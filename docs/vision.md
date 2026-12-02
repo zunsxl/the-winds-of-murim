@@ -1,6 +1,6 @@
 # The Winds of Murim — Vision
 
-> **Status:** Draft 4 (pending explicit owner approval; published by PR on the owner's instruction, [DEC-013](decisions.md#vision-decisions))
+> **Status:** Approved ([DEC-019](decisions.md#vision-decisions))
 > **Title:** *The Winds of Murim* ([DEC-009](decisions.md#vision-decisions))
 > **Target platform (initial):** PC (Windows), mouse-and-keyboard first ([DEC-009](decisions.md#vision-decisions))
 > **Decision log:** [docs/decisions.md](decisions.md)
@@ -75,5 +75,4 @@ The camera works like *Manor Lords*: an angled top-down view over the domain ([D
 
 ## Open Questions
 
-- No vision questions are open. [DEC-015](decisions.md#vision-decisions) to [DEC-018](decisions.md#vision-decisions), [ART-RULE-002](decisions.md#art-sourcing-rules) to [ART-RULE-004](decisions.md#art-sourcing-rules), and the ownership part of [DEC-000](decisions.md#standing-rules) were delegated by the owner and chosen by the PR #1 reviewer on 2026-12-02. The owner can override any of them before approving this draft.
-- Explicit owner approval of this draft is pending. Stage 2 (the Roadmap, `docs/scope.md`) starts after it, and Stage 3 (versioned product specs, `docs/specs/vX.Y.Z.md`) after that ([DEC-000](decisions.md#standing-rules), [DEC-013](decisions.md#vision-decisions)).
+None. Stage 2 (the Roadmap, `docs/scope.md`) starts next, and Stage 3 (versioned product specs, `docs/specs/vX.Y.Z.md`) after that ([DEC-000](decisions.md#standing-rules), [DEC-013](decisions.md#vision-decisions), [DEC-019](decisions.md#vision-decisions)).
