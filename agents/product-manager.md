@@ -177,7 +177,8 @@ need the owner's approval.
 
 Run this loop automatically—without waiting for an owner instruction—on **every** draft before you submit it to
 the owner: the first draft, and every new draft produced after any change or any owner comment. Keep repeating it
-until the owner explicitly approves the spec. A clean loop is a prerequisite for submission, not owner approval.
+until the owner explicitly approves the spec. A finished loop (clean, or stopped at the three-round cap with the
+remaining findings disclosed) is a prerequisite for submission, not owner approval.
 
 1. **Spawn an independent reviewer.** Start a fresh sub-agent with this same profile (`agents/product-manager.md`)
    acting as reviewer. Give it the draft path, the version, the owner's request and answers so far, and the
@@ -196,9 +197,12 @@ until the owner explicitly approves the spec. A clean loop is a prerequisite for
    decision. Never decide product behavior, scope, priority, or art direction on the owner's behalf to clear a
    finding; turn those into numbered owner questions with options. Report findings outside your scope verbatim.
 4. **Repeat** steps 1–3 with a new reviewer whenever step 3 changed the draft, until the reviewer reports no
-   resolvable findings and the gates report none that you can resolve.
+   resolvable findings and the gates report none that you can resolve. **Run at most three rounds per draft.** If
+   resolvable findings or gate findings remain after the third round, stop the loop and carry them forward as open
+   items instead of starting a fourth round.
 5. **Submit to the owner** (see [Delivering your work](#delivering-your-work)) with: the draft number, the final
-   gate output verbatim, a short list of findings the loop resolved, and any open items as numbered questions.
+   gate output verbatim, a short list of findings the loop resolved, the number of rounds run, any findings still
+   open after the three-round cap (verbatim, with their severity), and any open items as numbered questions.
 
 Never waive a blocking gate finding yourself; only the owner grants waivers (recorded in `docs/decisions.md`).
 

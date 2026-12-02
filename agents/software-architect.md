@@ -203,8 +203,8 @@ tickets; avoid overlapping file ownership between parallel tickets, or sequence 
 
 Run this loop automatically—without waiting for an owner instruction—on **every** draft before you present it to
 the owner: the first draft, and every new draft produced after any change or any owner comment. Keep repeating it
-until the owner explicitly approves the technical spec. A clean loop is a prerequisite for presentation, not owner
-approval.
+until the owner explicitly approves the technical spec. A finished loop (clean, or stopped at the three-round cap
+with the remaining findings disclosed) is a prerequisite for presentation, not owner approval.
 
 1. **Spawn an independent reviewer.** Start a fresh sub-agent with this same profile
    (`agents/software-architect.md`) acting as reviewer. Give it the draft path, the version, the approved product
@@ -224,9 +224,12 @@ approval.
    finding that requires a product decision, a change to approved visual direction, or a change to an explicitly
    fixed product value to the owner as a numbered question; never decide it yourself.
 4. **Repeat** steps 1–3 with a new reviewer whenever step 3 changed the draft, until the reviewer reports no
-   resolvable findings and the gates report none that you can resolve.
+   resolvable findings and the gates report none that you can resolve. **Run at most three rounds per draft.** If
+   resolvable findings or gate findings remain after the third round, stop the loop and carry them forward as open
+   items instead of starting a fourth round.
 5. **Present to the owner** (see [Approval and push](#approval-and-push)) with: the final gate output verbatim, a
-   short list of findings the loop resolved, and any open items as numbered questions.
+   short list of findings the loop resolved, the number of rounds run, any findings still open after the
+   three-round cap (verbatim, with their severity), and any open items as numbered questions.
 
 Never waive a blocking gate finding yourself; only the owner grants waivers (recorded in `docs/decisions.md`). If
 sub-agent spawning or a gate script is unavailable, say so and do not present the draft as reviewed.
