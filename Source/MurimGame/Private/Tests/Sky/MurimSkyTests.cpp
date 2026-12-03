@@ -690,9 +690,9 @@ void VerifySkyAndFxMaterialsCompileCleanly(FAutomationTestBase& Test)
                 }
                 if (!Res->IsCompilationFinished())
                 {
-                    Res->FinishCacheShaders();
+                    Res->FinishCompilation();
                 }
-                if (!Res->GetRenderingThreadShaderMap() && Res->GetCompileErrors().Num() == 0)
+                if (!Res->HasValidGameThreadShaderMap() && Res->GetCompileErrors().Num() == 0)
                 {
                     continue;
                 }
@@ -701,8 +701,8 @@ void VerifySkyAndFxMaterialsCompileCleanly(FAutomationTestBase& Test)
                               Res->IsCompilationFinished());
                 Test.TestEqual(FString::Printf(TEXT("T-ENG-09 %s zero shader compile errors"), *Mat->GetName()),
                                Res->GetCompileErrors().Num(), 0);
-                Test.TestNotNull(FString::Printf(TEXT("T-ENG-09 %s has valid shader map"), *Mat->GetName()),
-                                 Res->GetRenderingThreadShaderMap());
+                Test.TestTrue(FString::Printf(TEXT("T-ENG-09 %s has valid shader map"), *Mat->GetName()),
+                              Res->HasValidGameThreadShaderMap());
             }
             Test.TestTrue(FString::Printf(TEXT("T-ENG-09 %s has compiled MaterialResource"), *Mat->GetName()),
                           VerifiedCount > 0);

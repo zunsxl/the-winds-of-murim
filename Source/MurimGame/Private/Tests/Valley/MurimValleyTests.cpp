@@ -1590,9 +1590,9 @@ void VerifyMaterialCompiledCleanly(FAutomationTestBase& Test, UMaterialInterface
         }
         if (!Res->IsCompilationFinished())
         {
-            Res->FinishCacheShaders();
+            Res->FinishCompilation();
         }
-        if (!Res->GetRenderingThreadShaderMap() && Res->GetCompileErrors().Num() == 0)
+        if (!Res->HasValidGameThreadShaderMap() && Res->GetCompileErrors().Num() == 0)
         {
             continue;
         }
@@ -1601,8 +1601,8 @@ void VerifyMaterialCompiledCleanly(FAutomationTestBase& Test, UMaterialInterface
                       Res->IsCompilationFinished());
         Test.TestEqual(FString::Printf(TEXT("T-ENG-08 %s zero shader compile errors"), *MatInterface->GetName()),
                        Res->GetCompileErrors().Num(), 0);
-        Test.TestNotNull(FString::Printf(TEXT("T-ENG-08 %s has valid shader map"), *MatInterface->GetName()),
-                         Res->GetRenderingThreadShaderMap());
+        Test.TestTrue(FString::Printf(TEXT("T-ENG-08 %s has valid shader map"), *MatInterface->GetName()),
+                      Res->HasValidGameThreadShaderMap());
     }
     Test.TestTrue(FString::Printf(TEXT("T-ENG-08 %s has compiled MaterialResource"), *MatInterface->GetName()),
                   VerifiedCount > 0);
