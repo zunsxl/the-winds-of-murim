@@ -34,6 +34,7 @@ AMurimCameraPawn::AMurimCameraPawn()
     CameraComponent = CreateDefaultSubobject<UCameraComponent>(TEXT("CameraComponent"));
     CameraComponent->SetupAttachment(SceneRoot);
     CameraComponent->bUsePawnControlRotation = false;
+    CameraComponent->AspectRatio = 16.0f / 9.0f;
     CameraComponent->bOverrideAspectRatioAxisConstraint = true;
     CameraComponent->AspectRatioAxisConstraint = EAspectRatioAxisConstraint::AspectRatio_MaintainYFOV;
 
@@ -157,9 +158,7 @@ void AMurimCameraPawn::ApplyCameraFovSettings()
         return;
     }
 
-    const double VerticalFovDeg =
-        FMurimCameraRig::ComputeVerticalFovDegFromHorizontal16x9(Rig.GetConfig().HorizontalFovDeg);
-    CameraComponent->SetFieldOfView(static_cast<float>(VerticalFovDeg));
+    CameraComponent->SetFieldOfView(static_cast<float>(Rig.GetConfig().HorizontalFovDeg));
 }
 
 void AMurimCameraPawn::CacheMpcWorld()
