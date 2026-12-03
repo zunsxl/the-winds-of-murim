@@ -1,4 +1,4 @@
-"""Deterministic Security & Privacy Gate (SP-1 .. SP-8)."""
+"""Deterministic Security & Privacy Gate (SP-1 .. SP-8) for the Unreal Engine 5 project."""
 
 from __future__ import annotations
 
@@ -10,13 +10,15 @@ from pathlib import Path
 from typing import Dict, List, Optional, Sequence, Tuple
 
 from .common import (
+    CPP_EXTS,
     GateReport,
+    is_test_file,
     git_changed_files,
     git_rev_parse,
     is_git_repo,
     iter_repo_files,
     load_waivers,
-    strip_cs_comments_and_strings,
+    strip_cpp_comments_and_strings,
     strip_fenced_code_blocks,
 )
 
@@ -42,32 +44,54 @@ LOCAL_PATH_RE = re.compile(
     r"""(?:[A-Za-z]:\\{1,2}Users\\{1,2}(?![<\[])[^\s\\"'`<>]+|/(?:Users|home)/(?![<\[])[^\s/"'`<>]+)"""
 )
 PII_CODE_RE = re.compile(
-    r"\b(?:Environment\.UserName|Environment\.MachineName|Environment\.UserDomainName|SystemInfo\.deviceUniqueIdentifier)\b"
+    r"\bFPlatformProcess::(?:UserName|ComputerName|UserDir|UserHomeDir|UserSettingsDir)\s*\("
+    r"|\bFPlatformMisc::(?:GetLoginId|GetDeviceId|GetUniqueAdvertisingId|GetMacAddress\w*|GetOperatingSystemId|GetEpicAccountId|GetHashedMacAddressString)\s*\("
+    r"|\bFApp::GetSessionOwner\s*\("
 )
 
-# Unsafe deserialization & shell injection patterns
-UNSAFE_CS_PATTERNS: List[Tuple[re.Pattern[str], str, str]] = [
-    (re.compile(r"\b(?:BinaryFormatter|SoapFormatter|NetDataContractSerializer|LosFormatter)\b"), "CRITICAL", "unsafe .NET formatter deserialization"),
-    (re.compile(r"\bTypeNameHandling\.(?:All|Auto|Objects|Arrays)\b"), "CRITICAL", "unsafe polymorphic JSON deserialization"),
-    (re.compile(r"\bUseShellExecute\s*=\s*true\b"), "HIGH", "process execution with UseShellExecute=true"),
-    (re.compile(r"""\bProcess\.Start\s*\(\s*(?:"(?:cmd|powershell|bash|sh)"|\$")"""), "HIGH", "shell command execution via Process.Start"),
+# Unsafe deserialization, memory-unsafe C APIs, and command/shell injection sinks in C++
+UNSAFE_CPP_PATTERNS: List[Tuple[re.Pattern[str], str, str]] = [
+    (
+        re.compile(r"\bFObjectAndNameAsStringProxyArchive\s*\w*\s*[({]\s*[\w.*]+\s*,\s*true\b"),
+        "CRITICAL",
+        "archive that loads arbitrary objects by path from serialized data (bLoadIfFindFails=true)",
+    ),
+    (re.compile(r"(?<![\w.>:])(?:system|popen|_popen|_wsystem)\s*\("), "HIGH", "shell command execution via C runtime"),
+    (re.compile(r"\bShellExecute(?:A|W|Ex|ExA|ExW)?\s*\("), "HIGH", "shell command execution via ShellExecute"),
+    (re.compile(r"(?<![\w.>:])(?:strcpy|strcat|sprintf|vsprintf|gets|wcscpy|wcscat)\s*\("), "HIGH", "memory-unsafe C string API"),
+]
+# Checked on raw lines (string literals matter): shell interpreters launched through UE process APIs,
+# and console commands built from non-literal input.
+UNSAFE_CPP_RAW_PATTERNS: List[Tuple[re.Pattern[str], str, str]] = [
+    (
+        re.compile(r"""\bFPlatformProcess::(?:CreateProc|ExecProcess|LaunchURL)\s*\(\s*TEXT\s*\(\s*"(?:cmd(?:\.exe)?|powershell(?:\.exe)?|pwsh|bash|sh)\b""", re.IGNORECASE),
+        "HIGH",
+        "shell interpreter launched via FPlatformProcess",
+    ),
+    (
+        re.compile(r"""\b(?:GEngine\s*->\s*Exec|ConsoleCommand|ExecuteConsoleCommand)\s*\((?![^)]*TEXT\s*\(\s*")"""),
+        "HIGH",
+        "console command executed from non-literal input",
+    ),
 ]
 
 UNSAFE_SHELL_PATTERNS: List[Tuple[re.Pattern[str], str, str]] = [
     (re.compile(r"(?:^|[;&|]\s*)eval\s+"), "CRITICAL", "shell eval execution"),
     (re.compile(r"\b(?:Invoke-Expression|iex)\s+"), "CRITICAL", "PowerShell dynamic code execution"),
-    (re.compile(r"\b(?:curl|wget)\b[^|\n]*\|\s*(?:ba)?sh\b"), "CRITICAL", "piping remote content to shell"),
+    (re.compile(r"\b(?:curl|wget|Invoke-WebRequest|iwr)\b[^|\n]*\|\s*(?:ba)?sh\b"), "CRITICAL", "piping remote content to shell"),
 ]
 
-DEBUG_BUILD_FLAG_RE = re.compile(
-    r"\bBuildOptions\.(?:Development|AllowDebugging|ConnectWithProfiler|EnableDeepProfilingSupport)\b"
+# Shipping-target settings and definitions that re-enable logging, checks, cheats, or the console.
+SHIPPING_DEBUG_RE = re.compile(
+    r"\b(?:bUseLoggingInShipping|bUseChecksInShipping|bBuildDeveloperTools|bWithPerfCounters|bAllowGeneratedIniWhenCooked)\s*=\s*true\b"
+    r"|\b(?:ALLOW_CONSOLE_IN_SHIPPING|UE_WITH_CHEAT_MANAGER|WITH_CHEATS|ALLOW_DEBUG_FILES|UE_ALLOW_EXEC_COMMANDS_IN_SHIPPING)\s*=\s*1\b"
 )
 
 TEXT_SCAN_EXTS = {
-    ".md", ".cs", ".json", ".xml", ".csproj", ".props", ".targets",
+    ".md", ".cs", ".json", ".xml", ".ini", ".uproject", ".uplugin",
     ".sh", ".ps1", ".bat", ".cmd", ".py", ".js", ".ts", ".yml", ".yaml",
-    ".txt", ".cfg", ".ini", ".shader", ".hlsl", ".asmdef",
-}
+    ".txt", ".cfg", ".usf", ".ush", ".hlsl",
+} | CPP_EXTS
 
 
 def _redact(secret: str) -> str:
@@ -196,7 +220,7 @@ def run_security_privacy_gate(
                     f"Hardcoded local user path `{matched}` leaks machine/user identity.",
                     "Replace local user paths with repository-relative paths or placeholders like `<user>`.",
                 )
-            if fp.suffix.lower() == ".cs" and "tests" not in rel.lower().replace("\\", "/").split("/"):
+            if fp.suffix.lower() in CPP_EXTS and not is_test_file(rel):
                 cm = PII_CODE_RE.search(line)
                 if cm:
                     sp2_hits += 1
@@ -219,24 +243,26 @@ def run_security_privacy_gate(
     # SP-3: Unsafe deserialization & command/shell injection sinks
     # ------------------------------------------------------------------
     sp3_hits = 0
-    code_files = [f for f in scan_files if f.suffix.lower() in {".cs", ".sh", ".ps1", ".bat", ".cmd"}]
+    code_files = [f for f in scan_files if f.suffix.lower() in CPP_EXTS | {".sh", ".ps1", ".bat", ".cmd"}]
     for fp in code_files:
         rel = str(fp.relative_to(repo)) if fp.is_relative_to(repo) else str(fp)
         raw = fp.read_text(encoding="utf-8", errors="replace")
-        if fp.suffix.lower() == ".cs":
-            cleaned = strip_cs_comments_and_strings(raw)
+        if fp.suffix.lower() in CPP_EXTS:
+            cleaned = strip_cpp_comments_and_strings(raw)
             for ln, (raw_line, clean_line) in enumerate(zip(raw.splitlines(), cleaned.splitlines()), start=1):
-                for pat, sev, desc in UNSAFE_CS_PATTERNS:
-                    target_line = raw_line if "Process.Start" in desc else clean_line
-                    if pat.search(target_line):
-                        sp3_hits += 1
-                        report.add_finding(
-                            "SP-3",
-                            sev,
-                            f"{rel}:{ln}",
-                            f"Detected {desc}.",
-                            "Use safe typed serialization (`JsonUtility`) and argument-array process invocation (`UseShellExecute = false`).",
-                        )
+                hits = [(sev, desc) for pat, sev, desc in UNSAFE_CPP_PATTERNS if pat.search(clean_line)]
+                if clean_line.strip():
+                    hits += [(sev, desc) for pat, sev, desc in UNSAFE_CPP_RAW_PATTERNS if pat.search(raw_line)]
+                for sev, desc in hits:
+                    sp3_hits += 1
+                    report.add_finding(
+                        "SP-3",
+                        sev,
+                        f"{rel}:{ln}",
+                        f"Detected {desc}.",
+                        "Use typed `FJsonObjectConverter`/`USaveGame` serialization, bounded `FCString`/`FString` APIs, "
+                        "argument-array `FPlatformProcess::CreateProc` without a shell, and whitelisted console commands.",
+                    )
         else:
             for ln, line in enumerate(raw.splitlines(), start=1):
                 stripped = line.lstrip()
@@ -275,7 +301,7 @@ def run_security_privacy_gate(
         if mentions_dev:
             has_gate = bool(
                 re.search(
-                    r"(?:non-development|gated|release\s+build|UNITY_EDITOR|-devlog|disabled\s+in\s+release|no\s+debugger)",
+                    r"(?:non-development|gated|release\s+build|shipping|UE_BUILD_SHIPPING|WITH_EDITOR|-devlog|disabled\s+in\s+release|no\s+debugger)",
                     spec_text,
                     re.IGNORECASE,
                 )
@@ -290,33 +316,34 @@ def run_security_privacy_gate(
                     "Document explicitly how debug/developer controls are gated or disabled in release builds.",
                 )
 
-    build_scripts = [
+    target_rules = [
         f for f in scan_files
-        if f.suffix.lower() == ".cs"
-        and "buildscript" in f.name.lower()
-        and "tests" not in str(f).lower().replace("\\", "/").split("/")
+        if f.name.lower().endswith(".target.cs") and "editor" not in f.name.lower()
     ]
-    for fp in build_scripts:
+    for fp in target_rules:
         sp4_checked = True
         rel = str(fp.relative_to(repo)) if fp.is_relative_to(repo) else str(fp)
-        cleaned = strip_cs_comments_and_strings(fp.read_text(encoding="utf-8", errors="replace"))
+        cleaned = strip_cpp_comments_and_strings(fp.read_text(encoding="utf-8", errors="replace"))
+        raw_lines = fp.read_text(encoding="utf-8", errors="replace").splitlines()
         for ln, line in enumerate(cleaned.splitlines(), start=1):
-            m = DEBUG_BUILD_FLAG_RE.search(line)
+            # Definitions live in string literals (GlobalDefinitions.Add("X=1")); check the raw line too.
+            src = raw_lines[ln - 1] if ln - 1 < len(raw_lines) and line.strip() else line
+            m = SHIPPING_DEBUG_RE.search(line) or SHIPPING_DEBUG_RE.search(src)
             if m:
                 sp4_hits += 1
                 report.add_finding(
                     "SP-4",
                     "HIGH",
                     f"{rel}:{ln}",
-                    f"Release build script references debug flag `{m.group(0)}`.",
-                    "Keep Development, AllowDebugging, and Profiler flags out of release player builds.",
+                    f"Game target re-enables a debug/developer feature in Shipping builds: `{m.group(0)}`.",
+                    "Keep logging, checks, cheats, developer tools, and the console out of Shipping; gate them behind `!UE_BUILD_SHIPPING`.",
                 )
 
     report.add_check(
         "SP-4",
         "Debug/developer features gated out of release builds",
         "SKIP" if not sp4_checked else ("PASS" if sp4_hits == 0 else "FAIL"),
-        "No spec or build script in target" if not sp4_checked else f"{sp4_hits} gating issue(s)",
+        "No spec or game *.Target.cs in target" if not sp4_checked else f"{sp4_hits} gating issue(s)",
     )
 
     # ------------------------------------------------------------------
@@ -327,7 +354,7 @@ def run_security_privacy_gate(
     if spec_path and spec_path.is_file():
         sp5_checked = True
         spec_text = spec_path.read_text(encoding="utf-8", errors="replace")
-        mentions_json = bool(re.search(r"\b(?:StreamingAssets/Data|\.json|save\s+file|import\s+file|mod\s+file)\b", spec_text, re.IGNORECASE))
+        mentions_json = bool(re.search(r"(?:\bContent/Data\b|\.json\b|\bsave\s+(?:file|game)\b|\bimport\s+file\b|\bmod\s+file\b)", spec_text, re.IGNORECASE))
         if mentions_json:
             has_limit = bool(re.search(r"\b\d+\s*(?:KiB|KB|MiB|MB|bytes?)\b", spec_text, re.IGNORECASE))
             has_schema = bool(re.search(r"\b(?:schemaVersion|schema\s+version|format\s+version)\b", spec_text, re.IGNORECASE))
@@ -344,7 +371,7 @@ def run_security_privacy_gate(
 
     data_jsons = [
         f for f in scan_files
-        if f.suffix.lower() == ".json" and "streamingassets/data" in str(f).lower().replace("\\", "/")
+        if f.suffix.lower() == ".json" and "content/data" in str(f).lower().replace("\\", "/")
     ]
     for fp in data_jsons:
         sp5_checked = True
@@ -368,7 +395,7 @@ def run_security_privacy_gate(
                     "HIGH",
                     rel,
                     "Data JSON file is missing an integer `schemaVersion` field.",
-                    "Include an integer `schemaVersion` key in every StreamingAssets/Data JSON file.",
+                    "Include an integer `schemaVersion` key in every Content/Data JSON file.",
                 )
         except json.JSONDecodeError as exc:
             sp5_hits += 1
@@ -393,42 +420,59 @@ def run_security_privacy_gate(
     sp6_hits = 0
     dep_files = [
         f for f in scan_files
-        if f.name.lower() in {"manifest.json", "global.json", "package.json", "requirements.txt"}
-        or f.suffix.lower() == ".csproj"
+        if f.name.lower() in {"package.json", "requirements.txt", "vcpkg.json"}
+        or f.suffix.lower() in {".uproject", ".uplugin"}
     ]
     for fp in dep_files:
         rel = str(fp.relative_to(repo)) if fp.is_relative_to(repo) else str(fp)
         text = fp.read_text(encoding="utf-8", errors="replace")
-        if fp.name.lower() == "manifest.json" and "packages" in rel.lower().replace("\\", "/"):
+        if fp.suffix.lower() == ".uproject":
             try:
                 data = json.loads(text)
-                for pkg, ver in data.get("dependencies", {}).items():
-                    if not isinstance(ver, str) or ver.strip() in {"*", "latest", ""} or ver.startswith(("^", "~")):
+                assoc = str(data.get("EngineAssociation", "")).strip()
+                if not re.fullmatch(r"5\.\d+|\{[0-9A-Fa-f-]{36}\}", assoc):
+                    sp6_hits += 1
+                    report.add_finding(
+                        "SP-6",
+                        "HIGH",
+                        rel,
+                        f"`EngineAssociation` is `{assoc or '(empty)'}`; the engine version is not pinned.",
+                        "Pin `EngineAssociation` to an exact Unreal Engine 5 release (e.g. `\"5.6\"`) or a source-build GUID.",
+                    )
+            except json.JSONDecodeError:
+                sp6_hits += 1
+                report.add_finding("SP-6", "HIGH", rel, "Malformed `.uproject` JSON.", "Fix JSON syntax.")
+        elif fp.suffix.lower() == ".uplugin":
+            try:
+                data = json.loads(text)
+                if data.get("MarketplaceURL") or data.get("FabURL"):
+                    if not str(data.get("VersionName", "")).strip() or not str(data.get("EngineVersion", "")).strip():
                         sp6_hits += 1
                         report.add_finding(
                             "SP-6",
                             "HIGH",
                             rel,
-                            f"Unity package `{pkg}` has unpinned version `{ver}`.",
-                            "Pin every Unity package to an exact version.",
+                            "Third-party plugin does not record both `VersionName` and `EngineVersion`.",
+                            "Record the exact plugin `VersionName` and `EngineVersion` that were vetted.",
                         )
             except json.JSONDecodeError:
                 sp6_hits += 1
-                report.add_finding("SP-6", "HIGH", rel, "Malformed `Packages/manifest.json`.", "Fix JSON syntax.")
-        elif fp.suffix.lower() == ".csproj":
-            for ln, line in enumerate(text.splitlines(), start=1):
-                m = re.search(r'<PackageReference\s+[^>]*Include="([^"]+)"[^>]*Version="([^"]+)"', line)
-                if m:
-                    pkg, ver = m.group(1), m.group(2)
-                    if "*" in ver or ver.startswith(("[", "(")) and "," in ver:
-                        sp6_hits += 1
-                        report.add_finding(
-                            "SP-6",
-                            "HIGH",
-                            f"{rel}:{ln}",
-                            f"NuGet package `{pkg}` uses floating version `{ver}`.",
-                            "Pin NuGet package versions exactly and commit `packages.lock.json`.",
-                        )
+                report.add_finding("SP-6", "HIGH", rel, "Malformed `.uplugin` JSON.", "Fix JSON syntax.")
+        elif fp.name.lower() == "vcpkg.json":
+            try:
+                data = json.loads(text)
+                if not data.get("builtin-baseline"):
+                    sp6_hits += 1
+                    report.add_finding(
+                        "SP-6",
+                        "HIGH",
+                        rel,
+                        "`vcpkg.json` has no `builtin-baseline`, so dependency versions float.",
+                        "Add a `builtin-baseline` commit to pin vcpkg dependency versions.",
+                    )
+            except json.JSONDecodeError:
+                sp6_hits += 1
+                report.add_finding("SP-6", "HIGH", rel, "Malformed `vcpkg.json`.", "Fix JSON syntax.")
         elif fp.name.lower() == "requirements.txt":
             for ln, line in enumerate(text.splitlines(), start=1):
                 s = line.strip()
@@ -457,12 +501,12 @@ def run_security_privacy_gate(
     sp7_hits = 0
     sh_scripts = [
         f for f in scan_files
-        if f.suffix.lower() == ".sh" and "tools" in str(f).lower().replace("\\", "/").split("/")
+        if f.suffix.lower() in {".sh", ".ps1"} and "tools" in str(f).lower().replace("\\", "/").split("/")
     ]
     for fp in sh_scripts:
         rel = str(fp.relative_to(repo)) if fp.is_relative_to(repo) else str(fp)
         text = fp.read_text(encoding="utf-8", errors="replace")
-        if not re.search(r"set\s+-[a-z]*e[a-z]*u[a-z]*o\s+pipefail|set\s+-euo\s+pipefail", text):
+        if fp.suffix.lower() == ".sh" and not re.search(r"set\s+-[a-z]*e[a-z]*u[a-z]*o\s+pipefail|set\s+-euo\s+pipefail", text):
             sp7_hits += 1
             report.add_finding(
                 "SP-7",
@@ -471,14 +515,23 @@ def run_security_privacy_gate(
                 "Tooling shell script does not enable `set -euo pipefail`.",
                 "Add `set -euo pipefail` near the top of the script so failures cannot be silently ignored.",
             )
+        if fp.suffix.lower() == ".ps1" and not re.search(r"\$ErrorActionPreference\s*=\s*['\"]Stop['\"]", text, re.IGNORECASE):
+            sp7_hits += 1
+            report.add_finding(
+                "SP-7",
+                "HIGH",
+                f"{rel}:1",
+                "Tooling PowerShell script does not set `$ErrorActionPreference = 'Stop'`.",
+                "Set `$ErrorActionPreference = 'Stop'` and check `$LASTEXITCODE` after native commands (UnrealEditor-Cmd, RunUAT).",
+            )
         for ln, line in enumerate(text.splitlines(), start=1):
-            if re.search(r"\b(?:dotnet\s+test|pytest|unity)\b.*\|\|\s*true\b", line, re.IGNORECASE):
+            if re.search(r"\b(?:UnrealEditor(?:-Cmd)?|RunUAT|BuildCookRun|UnrealBuildTool|Build\.(?:bat|sh)|pytest|ctest)\b.*(?:\|\|\s*true\b|;\s*exit\s+0\b)", line, re.IGNORECASE):
                 sp7_hits += 1
                 report.add_finding(
                     "SP-7",
                     "CRITICAL",
                     f"{rel}:{ln}",
-                    "Verification script masks test/tool failure with `|| true`.",
+                    "Verification script masks a build/test failure (`|| true` or forced `exit 0`).",
                     "Propagate non-zero exit codes; never turn a failure into a pass.",
                 )
 
@@ -495,10 +548,10 @@ def run_security_privacy_gate(
     if spec_path and spec_path.is_file():
         spec_text = spec_path.read_text(encoding="utf-8", errors="replace")
         has_surface_stmt = bool(
-            re.search(r"\b(?:networking|save\s+data|mod\s+surface|trust\s+boundar|untrusted|StreamingAssets/Data)\b", spec_text, re.IGNORECASE)
+            re.search(r"\b(?:networking|save\s+data|save\s+game|mod\s+surface|trust\s+boundar|untrusted|Content/Data)\b", spec_text, re.IGNORECASE)
         )
         has_log_privacy = bool(
-            re.search(r"\b(?:log|Player\.log|personal\s+data|local\s+paths|user\s+or\s+machine\s+names)\b", spec_text, re.IGNORECASE)
+            re.search(r"\b(?:log|logs|Saved/Logs|personal\s+data|local\s+paths|user\s+or\s+machine\s+names)\b", spec_text, re.IGNORECASE)
         )
         if not (has_surface_stmt and has_log_privacy):
             report.add_finding(

@@ -1,17 +1,22 @@
-"""Deterministic Art Quality Gate (AQ-1 .. AQ-8).
+"""Deterministic Art Quality Gate (AQ-1 .. AQ-8) for the Unreal Engine 5 project.
 
-Compares supplied art assets (PNG seamless tiles, textures and 2D sprites,
-binary FBX 3D models where a contract still lists them, TTF/OTF fonts, and
-optional Unity .meta files) against an Art Delivery Contract using Python 3
-standard library only.
+Compares supplied source art (PNG textures, seamless tiles and sprites, binary FBX
+static or skeletal meshes, TTF/OTF fonts) under ``ArtSource/`` against an Art
+Delivery Contract using Python 3 standard library only, and checks Unreal import
+readiness: UE naming prefixes, power-of-two textures for mipmapped/streamed
+textures, maximum texture size, and (with ``--require-imported``) that each source
+file has its imported ``.uasset`` under ``Content/``.
+
+``.uasset`` files are binary, so import settings stored inside them (compression,
+sRGB, texture group, Nanite) are not read; the contract still records them for the
+importer and the gate checks every rule that is observable from the source files.
 
 Two contract styles are understood:
 
-* Strictly 2D contracts that describe **Seamless tile rules** and **Sprite
-  rules** separately, list sprites with a canvas, a pivot and a "Top" range,
+* Contracts that describe **Seamless tile rules** and **Sprite rules** separately
   and state that no 3D model file is accepted. Any model file found in the art
   tree is then a finding.
-* Earlier contracts with one set of common texture rules and FBX models.
+* Contracts with one set of common texture rules and FBX models.
 """
 
 from __future__ import annotations
@@ -48,7 +53,7 @@ WATERMARK_TEXT_RE = re.compile(
 
 TEXTURE_EXTS = {".png"}
 MODEL_EXTS = {".fbx"}
-# Every extension Unity imports through ModelImporter; scanned for when a contract forbids 3D models.
+# Every 3D interchange format Unreal can import; scanned for when a contract forbids 3D models.
 MODEL_SCAN_EXTS = {".fbx", ".obj", ".blend", ".dae", ".gltf", ".glb", ".3ds"}
 PAIR_RE = re.compile(r"\(\s*(\d{1,5})\s*,\s*(\d{1,5})\s*\)")
 PX_RANGE_RE = re.compile(r"(\d{1,5})\s*[–\-]\s*(\d{1,5})")
@@ -117,7 +122,8 @@ class TextureRule:
 @dataclass
 class ModelRule:
     binary_fbx: bool = True
-    y_up: bool = True
+    up_axis: str = "Z"  # Unreal Engine is Z-up; a contract may state "Y-up" to accept Y-up exports
+    allow_rig: bool = False  # skeletal meshes (SK_) may carry a skeleton and skin deformers
     one_mesh: bool = True
     one_material: bool = True
     uv0_in_0_1: bool = True
@@ -154,6 +160,7 @@ class ArtDeliverable:
     model_rule: Optional[ModelRule] = None
     font_rule: Optional[FontRule] = None
     companion_of: Optional[str] = None
+    ue_package_dir: str = ""  # e.g. "/Game/Environment/Rocks" when the contract names it
 
 
 @dataclass
@@ -162,6 +169,7 @@ class ParsedArtContract:
     require_art_readme_credits: bool = False
     forbid_models: bool = False
     deliverables: List[ArtDeliverable] = field(default_factory=list)
+    ue_dirs: Dict[str, str] = field(default_factory=dict)
     skipped_non_file_items: List[str] = field(default_factory=list)
 
 
@@ -175,7 +183,7 @@ def _norm_rel(path_str: str) -> str:
 
 def _resolve_rel_path(token: str, sub_dest: str, base_dir: str) -> str:
     tok = _norm_rel(token)
-    if tok.startswith("Assets/"):
+    if tok.startswith(("ArtSource/", "Content/")):
         return tok
     if sub_dest:
         dest_clean = _norm_rel(sub_dest)
@@ -199,70 +207,65 @@ def _resolve_rel_path(token: str, sub_dest: str, base_dir: str) -> str:
     return tok
 
 
+UE_COMPRESSION_NAMES = {
+    "default": "Default",
+    "normalmap": "Normalmap",
+    "masks": "Masks",
+    "grayscale": "Grayscale",
+    "hdr": "HDR",
+    "userinterface2d": "UserInterface2D",
+    "alpha": "Alpha",
+    "bc7": "BC7",
+    "displacementmap": "DisplacementMap",
+    "vectordisplacementmap": "VectorDisplacementmap",
+    "distancefieldfont": "DistanceFieldFont",
+}
+
+
 def _parse_import_clause(text: str, base_import: Dict[str, object]) -> Dict[str, object]:
+    """Read Unreal texture/mesh import settings named in contract prose.
+
+    Recognised: `compression <Default|Normalmap|Masks|Grayscale|HDR|UserInterface2D|BC7|...>`,
+    `sRGB on/off`, `no mipmaps`/`NoMipmaps`/`mipmaps on`, `texture group <Name>`,
+    `filter <Nearest|Bilinear|Trilinear|Default>`, `address Wrap|Clamp|Mirror` (or
+    `address X Wrap / Y Clamp`), `max size N`, and for meshes `Nanite on/off`.
+    """
     imp = dict(base_import)
-    if re.search(r"\bSprite\s*\(2D\s+and\s+UI\)", text, re.IGNORECASE):
-        imp["texture_type"] = "Sprite"
-    elif re.search(r"\b(?:texture\s+)?type\s+Default\b", text, re.IGNORECASE):
-        imp["texture_type"] = "Default"
-    # Unity option names are capitalised; lower-case "single"/"point" in prose are not settings.
-    if re.search(r"\bSingle\b", text):
-        imp["sprite_mode"] = "Single"
-    ppu_m = re.search(r"(\d+)\s+pixels\s+per\s+unit\b", text, re.IGNORECASE)
-    if ppu_m:
-        imp["ppu"] = int(ppu_m.group(1))
-    if re.search(r"\bno\s+mipmaps?\b|\bmipmaps?\s+off\b", text, re.IGNORECASE):
+    comp_m = re.search(r"\bcompression(?:\s+settings?)?\s+`?(?:TC_)?([A-Za-z0-9]+)`?", text, re.IGNORECASE)
+    if comp_m and comp_m.group(1).lower() in UE_COMPRESSION_NAMES:
+        imp["compression"] = UE_COMPRESSION_NAMES[comp_m.group(1).lower()]
+    if re.search(r"\bno\s+mipmaps?\b|\bmipmaps?\s+off\b|\bNoMipmaps\b", text, re.IGNORECASE):
         imp["mipmaps"] = False
-    elif re.search(r"\bmipmaps?\s+on\b", text, re.IGNORECASE):
+    elif re.search(r"\bmipmaps?\s+on\b|\bFromTextureGroup\b", text, re.IGNORECASE):
         imp["mipmaps"] = True
-    if re.search(r"\bBilinear\b", text, re.IGNORECASE):
-        imp["filter_mode"] = "Bilinear"
-    elif re.search(r"\bTrilinear\b", text, re.IGNORECASE):
-        imp["filter_mode"] = "Trilinear"
-    elif re.search(r"\bPoint\b", text):
-        imp["filter_mode"] = "Point"
-    aniso_m = re.search(r"\bAniso\s+(\d+)\b", text, re.IGNORECASE)
-    if aniso_m:
-        imp["aniso"] = int(aniso_m.group(1))
-    if re.search(r"\bcompression\s+None\b", text, re.IGNORECASE):
-        imp["compression"] = "None"
-    elif re.search(r"\bcompression\s+High\s+Quality\b", text, re.IGNORECASE):
-        imp["compression"] = "HighQuality"
-    if re.search(r"\balpha\s+is\s+transparency\b", text, re.IGNORECASE):
-        imp["alpha_is_transparency"] = True
-    if re.search(r"\bmesh\s+type\s+Tight\b|\bTight\s+mesh\b", text, re.IGNORECASE):
-        imp["sprite_mesh_type"] = "Tight"
-    elif re.search(r"\bFull\s+Rect\b", text, re.IGNORECASE):
-        imp["sprite_mesh_type"] = "FullRect"
-    max_m = re.search(r"\bmax\s+size\s+(\d{2,5})\b", text, re.IGNORECASE)
+    group_m = re.search(r"\btexture\s+group\s+`?(?:TEXTUREGROUP_)?([A-Za-z0-9_]+)`?", text, re.IGNORECASE)
+    if group_m:
+        imp["texture_group"] = group_m.group(1)
+    filt_m = re.search(r"\bfilter\s+`?(?:TF_)?(Nearest|Bilinear|Trilinear|Default)\b", text, re.IGNORECASE)
+    if filt_m:
+        imp["filter"] = filt_m.group(1).capitalize()
+    max_m = re.search(r"\bmax(?:imum)?\s+(?:texture\s+)?size\s+(\d{2,5})\b", text, re.IGNORECASE)
     if max_m:
         imp["max_texture_size"] = int(max_m.group(1))
     if re.search(r"\bsRGB\s+on\b", text, re.IGNORECASE):
         imp["srgb"] = True
     elif re.search(r"\bsRGB\s+off\b", text, re.IGNORECASE):
         imp["srgb"] = False
+    if re.search(r"\bNanite\s+(?:on|enabled)\b", text, re.IGNORECASE):
+        imp["nanite"] = True
+    elif re.search(r"\bNanite\s+(?:off|disabled)\b", text, re.IGNORECASE):
+        imp["nanite"] = False
 
-    # Wrap mode: handle "wrap Repeat (U) / Clamp (V)" before generic "wrap Repeat" / "wrap Clamp"
-    uv_wrap_m = re.search(
-        r"\bwrap\s+(Repeat|Clamp)\s*\(U\)\s*/\s*(Repeat|Clamp)\s*\(V\)",
-        text,
-        re.IGNORECASE,
-    )
-    if uv_wrap_m:
-        imp["wrap_u"] = uv_wrap_m.group(1).capitalize()
-        imp["wrap_v"] = uv_wrap_m.group(2).capitalize()
+    # Address (tiling) mode: handle "address X Wrap / Y Clamp" before generic "address Wrap"
+    xy_m = re.search(r"\baddress\s+X\s+(Wrap|Clamp|Mirror)\s*/\s*Y\s+(Wrap|Clamp|Mirror)\b", text, re.IGNORECASE)
+    if xy_m:
+        imp["address_x"] = xy_m.group(1).capitalize()
+        imp["address_y"] = xy_m.group(2).capitalize()
     else:
-        w_m = re.search(r"\bwrap\s+(Repeat|Clamp)\b", text, re.IGNORECASE)
-        if w_m and not re.search(r"for\s+seamless\s+textures", text, re.IGNORECASE):
-            val = w_m.group(1).capitalize()
-            imp["wrap_u"] = val
-            imp["wrap_v"] = val
-
-    # 9-slice border
-    b_all = re.search(r"(\d+)\s*px\s+all\s+sides\b", text, re.IGNORECASE)
-    if b_all:
-        px = int(b_all.group(1))
-        imp["sprite_border"] = (px, px, px, px)
+        a_m = re.search(r"\baddress\s+(Wrap|Clamp|Mirror)\b", text, re.IGNORECASE)
+        if a_m and not re.search(r"for\s+seamless\s+textures", text, re.IGNORECASE):
+            imp["address_x"] = a_m.group(1).capitalize()
+            imp["address_y"] = a_m.group(1).capitalize()
     return imp
 
 
@@ -348,16 +351,16 @@ def _apply_texture_clauses(rule: TextureRule, text: str, default_seamless_wrap: 
     rule.import_settings = _parse_import_clause(text, rule.import_settings)
 
     # Apply common default wrap policy if wrap wasn't explicitly set in this clause/subsection
-    if default_seamless_wrap and "wrap_u" not in rule.import_settings:
+    if default_seamless_wrap and "address_x" not in rule.import_settings:
         if rule.seamless_4way:
-            rule.import_settings["wrap_u"] = "Repeat"
-            rule.import_settings["wrap_v"] = "Repeat"
+            rule.import_settings["address_x"] = "Wrap"
+            rule.import_settings["address_y"] = "Wrap"
         elif rule.seamless_lr:
-            rule.import_settings["wrap_u"] = "Repeat"
-            rule.import_settings["wrap_v"] = "Clamp"
+            rule.import_settings["address_x"] = "Wrap"
+            rule.import_settings["address_y"] = "Clamp"
         else:
-            rule.import_settings["wrap_u"] = "Clamp"
-            rule.import_settings["wrap_v"] = "Clamp"
+            rule.import_settings["address_x"] = "Clamp"
+            rule.import_settings["address_y"] = "Clamp"
 
 
 def _parse_model_metrics(rule: ModelRule, row_map: Dict[str, str], full_row_text: str) -> None:
@@ -389,6 +392,12 @@ def _parse_model_metrics(rule: ModelRule, row_map: Dict[str, str], full_row_text
             tm2 = re.search(r"(?:≤|<=)\s*([\d,]+)\s*triangles?", full_row_text, re.IGNORECASE)
             if tm2:
                 rule.max_triangles = int(tm2.group(1).replace(",", ""))
+
+
+def _apply_skeletal(rule: ModelRule, filename: str, text: str) -> None:
+    """Skeletal meshes (`SK_` prefix or described as skeletal/rigged) may carry a skeleton and skinning."""
+    if filename.upper().startswith("SK_") or re.search(r"\bskeletal\b|\brigged\b", text, re.IGNORECASE):
+        rule.allow_rig = True
 
 
 def _apply_sprite_metrics(rule: TextureRule, row_map: Dict[str, str], text: str) -> None:
@@ -470,7 +479,7 @@ def parse_art_contract(text: str) -> ParsedArtContract:
     parsed = ParsedArtContract()
 
     # Base dir from preamble
-    base_m = re.search(r"under\s+`(Assets/[^`]+)`", preamble, re.IGNORECASE)
+    base_m = re.search(r"under\s+`(ArtSource(?:/[^`]*)?)`", preamble, re.IGNORECASE)
     if base_m:
         parsed.base_dir = _norm_rel(base_m.group(1))
 
@@ -493,7 +502,7 @@ def parse_art_contract(text: str) -> ParsedArtContract:
     common_tex.bit_depth = 8 if re.search(r"8\s+bits?\s+per\s+channel", preamble, re.IGNORECASE) else 8
     common_tex.srgb = True
     common_tex.import_settings = _parse_import_clause(generic_text if class_mode else preamble, {})
-    default_seamless_wrap = bool(re.search(r"wrap\s+Repeat\s+for\s+seamless", preamble, re.IGNORECASE))
+    default_seamless_wrap = bool(re.search(r"address\s+Wrap\s+for\s+seamless", preamble, re.IGNORECASE))
 
     tile_tex: Optional[TextureRule] = None
     if tile_text:
@@ -513,16 +522,11 @@ def parse_art_contract(text: str) -> ParsedArtContract:
     common_model = ModelRule()
     if re.search(r"±\s*(\d+(?:\.\d+)?)\s*%", preamble):
         common_model.height_tol_pct = float(re.search(r"±\s*(\d+(?:\.\d+)?)\s*%", preamble).group(1))
-    model_imp: Dict[str, object] = {}
-    if re.search(r"Read/Write\s+off", preamble, re.IGNORECASE):
-        model_imp["is_readable"] = False
-    if re.search(r"mesh\s+compression\s+off", preamble, re.IGNORECASE):
-        model_imp["mesh_compression"] = 0
-    if re.search(r"materials\s+not\s+imported", preamble, re.IGNORECASE):
-        model_imp["material_import_mode"] = 0
-    if re.search(r"animation\s+and\s+rig\s+off", preamble, re.IGNORECASE):
-        model_imp["import_animation"] = False
-        model_imp["animation_type"] = 0
+    if re.search(r"\bY-up\b", preamble) and not re.search(r"\bZ-up\b", preamble):
+        common_model.up_axis = "Y"
+    model_imp: Dict[str, object] = {k: v for k, v in _parse_import_clause(preamble, {}).items() if k == "nanite"}
+    if re.search(r"materials\s+not\s+imported|import\s+materials\s+off", preamble, re.IGNORECASE):
+        model_imp["import_materials"] = False
     common_model.import_settings = model_imp
     require_companion_albedo = bool(re.search(r"<model>_albedo\.png", preamble, re.IGNORECASE))
 
@@ -545,6 +549,14 @@ def parse_art_contract(text: str) -> ParsedArtContract:
             cand = _norm_rel(dest_m.group(1))
             if not cand.endswith((".png", ".fbx", ".ttf", ".otf")) and "..." not in cand:
                 sub_dest = cand
+
+        ue_dir_m = re.search(
+            r"^\s*-\s*\*{0,2}(?:Unreal|UE|Content)\s*(?:asset\s*|package\s*)?(?:path|folder)\s*:?\*{0,2}\s*:?\s*`(/Game/[^`]+?)/?`",
+            sub.body,
+            re.IGNORECASE | re.MULTILINE,
+        )
+        if ue_dir_m:
+            parsed.ue_dirs[art_id] = ue_dir_m.group(1).rstrip("/")
 
         # Subsection-level import overrides
         sub_tex_base = common_tex.clone_format()
@@ -613,7 +625,7 @@ def parse_art_contract(text: str) -> ParsedArtContract:
             lic_m = re.search(r"`<[^>]+>(-LICENSE\.txt)`|(-LICENSE\.txt)", sub.body)
             if lic_m:
                 f_rule.license_suffix = lic_m.group(1) or lic_m.group(2)
-            font_dir = sub_dest or parsed.base_dir or "Assets/Resources/Art/UI/Fonts"
+            font_dir = sub_dest or parsed.base_dir or "ArtSource/UI/Fonts"
             if font_dir not in seen_paths:
                 seen_paths.add(font_dir)
                 parsed.deliverables.append(
@@ -704,7 +716,7 @@ def parse_art_contract(text: str) -> ParsedArtContract:
                     elif ext in MODEL_EXTS:
                         m_rule = ModelRule(
                             binary_fbx=common_model.binary_fbx,
-                            y_up=common_model.y_up,
+                            up_axis=common_model.up_axis,
                             one_mesh=common_model.one_mesh,
                             one_material=common_model.one_material,
                             uv0_in_0_1=common_model.uv0_in_0_1,
@@ -717,6 +729,7 @@ def parse_art_contract(text: str) -> ParsedArtContract:
                             import_settings=dict(common_model.import_settings),
                         )
                         _parse_model_metrics(m_rule, row.by_header, full_row_text)
+                        _apply_skeletal(m_rule, filename, full_row_text)
                         if rel_path not in seen_paths:
                             seen_paths.add(rel_path)
                             d = ArtDeliverable(
@@ -800,7 +813,7 @@ def parse_art_contract(text: str) -> ParsedArtContract:
                         seen_paths.add(rel_path)
                         m_rule = ModelRule(
                             binary_fbx=common_model.binary_fbx,
-                            y_up=common_model.y_up,
+                            up_axis=common_model.up_axis,
                             one_mesh=common_model.one_mesh,
                             one_material=common_model.one_material,
                             uv0_in_0_1=common_model.uv0_in_0_1,
@@ -813,6 +826,7 @@ def parse_art_contract(text: str) -> ParsedArtContract:
                             import_settings=dict(common_model.import_settings),
                         )
                         _parse_model_metrics(m_rule, {}, line)
+                        _apply_skeletal(m_rule, filename, line)
                         parsed.deliverables.append(
                             ArtDeliverable(
                                 art_id=art_id,
@@ -824,11 +838,13 @@ def parse_art_contract(text: str) -> ParsedArtContract:
                             )
                         )
 
+    for d in parsed.deliverables:
+        d.ue_package_dir = parsed.ue_dirs.get(d.art_id, "")
     return parsed
 
 
 # ---------------------------------------------------------------------------
-# Pure-Python Binary Parsers (PNG, Binary FBX, SFNT Font, Unity .meta)
+# Pure-Python Binary Parsers (PNG, Binary FBX, SFNT Font)
 # ---------------------------------------------------------------------------
 
 PNG_SIG = b"\x89PNG\r\n\x1a\n"
@@ -1023,7 +1039,7 @@ class FbxInfo:
     error: str = ""
     version: int = 0
     unit_scale_factor: float = 100.0
-    up_axis: int = 1  # 1 = Y-up
+    up_axis: int = 1  # FBX GlobalSettings UpAxis: 0 = X, 1 = Y, 2 = Z
     mesh_count: int = 0
     material_count: int = 0
     triangle_count: int = 0
@@ -1032,8 +1048,8 @@ class FbxInfo:
     has_uv0: bool = False
     uv_min: Optional[Tuple[float, float]] = None
     uv_max: Optional[Tuple[float, float]] = None
-    min_y_m: Optional[float] = None
-    max_y_m: Optional[float] = None
+    min_up_m: Optional[float] = None  # extent along the file's UpAxis
+    max_up_m: Optional[float] = None
     max_radius_m: Optional[float] = None
     has_rig_or_anim: bool = False
     has_camera: bool = False
@@ -1232,10 +1248,12 @@ def inspect_fbx(path: Path) -> FbxInfo:
                     info.has_rig_or_anim = True
 
     if all_verts:
-        ys = [v[1] for v in all_verts]
-        radii = [math.hypot(v[0], v[2]) for v in all_verts]
-        info.min_y_m = min(ys)
-        info.max_y_m = max(ys)
+        up = info.up_axis if info.up_axis in (0, 1, 2) else 1
+        horiz = [a for a in (0, 1, 2) if a != up]
+        ups = [v[up] for v in all_verts]
+        radii = [math.hypot(v[horiz[0]], v[horiz[1]]) for v in all_verts]
+        info.min_up_m = min(ups)
+        info.max_up_m = max(ups)
         info.max_radius_m = max(radii)
     if all_uvs:
         us = [uv[0] for uv in all_uvs]
@@ -1322,95 +1340,6 @@ def inspect_font(path: Path) -> FontInfo:
                         intervals.append((s_cp, e_cp))
 
     return FontInfo(valid=True, is_variable=is_variable, intervals=intervals)
-
-
-# ---------------------------------------------------------------------------
-# Unity .meta Parser
-# ---------------------------------------------------------------------------
-
-META_TEXTURE_TYPE_MAP = {"0": "Default", "8": "Sprite"}
-META_SPRITE_MODE_MAP = {"0": "None", "1": "Single", "2": "Multiple"}
-META_FILTER_MODE_MAP = {"0": "Point", "1": "Bilinear", "2": "Trilinear"}
-META_WRAP_MODE_MAP = {"0": "Repeat", "1": "Clamp", "2": "Mirror", "3": "MirrorOnce"}
-# TextureImporterCompression: Uncompressed = 0, Compressed = 1, CompressedHQ = 2, CompressedLQ = 3.
-META_COMPRESSION_MAP = {"0": "None", "1": "NormalQuality", "2": "HighQuality", "3": "LowQuality"}
-META_SPRITE_MESH_TYPE_MAP = {"0": "FullRect", "1": "Tight"}
-META_SPRITE_ALIGNMENT_CUSTOM = 9
-PIVOT_TOLERANCE = 0.002
-
-
-def parse_unity_meta(meta_path: Path) -> Dict[str, object]:
-    text = meta_path.read_text(encoding="utf-8", errors="replace")
-    parsed: Dict[str, object] = {}
-
-    def _get(key: str) -> Optional[str]:
-        m = re.search(rf"^\s*{re.escape(key)}\s*:\s*(.+?)\s*$", text, re.MULTILINE)
-        return m.group(1).strip() if m else None
-
-    for key, dest, mapping in (
-        ("textureType", "texture_type", META_TEXTURE_TYPE_MAP),
-        ("spriteMode", "sprite_mode", META_SPRITE_MODE_MAP),
-        ("filterMode", "filter_mode", META_FILTER_MODE_MAP),
-        ("wrapU", "wrap_u", META_WRAP_MODE_MAP),
-        ("wrapV", "wrap_v", META_WRAP_MODE_MAP),
-        ("textureCompression", "compression", META_COMPRESSION_MAP),
-        ("spriteMeshType", "sprite_mesh_type", META_SPRITE_MESH_TYPE_MAP),
-    ):
-        val = _get(key)
-        if val is not None:
-            parsed[dest] = mapping.get(val, val)
-
-    if "wrap_u" not in parsed or "wrap_v" not in parsed:
-        wm = _get("wrapMode")
-        if wm is not None:
-            mapped = META_WRAP_MODE_MAP.get(wm, wm)
-            parsed.setdefault("wrap_u", mapped)
-            parsed.setdefault("wrap_v", mapped)
-
-    for key, dest in (
-        ("spritePixelsToUnits", "ppu"),
-        ("aniso", "aniso"),
-        ("maxTextureSize", "max_texture_size"),
-        ("alignment", "sprite_alignment"),
-        ("meshCompression", "mesh_compression"),
-        ("materialImportMode", "material_import_mode"),
-        ("animationType", "animation_type"),
-    ):
-        val = _get(key)
-        if val is not None:
-            try:
-                parsed[dest] = int(float(val))
-            except ValueError:
-                pass
-
-    for key, dest in (
-        ("sRGBTexture", "srgb"),
-        ("enableMipMap", "mipmaps"),
-        ("alphaIsTransparency", "alpha_is_transparency"),
-        ("isReadable", "is_readable"),
-        ("importAnimation", "import_animation"),
-    ):
-        val = _get(key)
-        if val is not None:
-            parsed[dest] = val in ("1", "true", "True")
-
-    bm = re.search(
-        r"spriteBorder:\s*\{x:\s*([0-9.]+),\s*y:\s*([0-9.]+),\s*z:\s*([0-9.]+),\s*w:\s*([0-9.]+)\}",
-        text,
-    )
-    if bm:
-        parsed["sprite_border"] = (
-            int(float(bm.group(1))),
-            int(float(bm.group(2))),
-            int(float(bm.group(3))),
-            int(float(bm.group(4))),
-        )
-
-    pm = re.search(r"spritePivot:\s*\{x:\s*(-?[0-9.]+),\s*y:\s*(-?[0-9.]+)\}", text)
-    if pm:
-        parsed["sprite_pivot"] = (float(pm.group(1)), float(pm.group(2)))
-
-    return parsed
 
 
 # ---------------------------------------------------------------------------
@@ -1735,11 +1664,11 @@ def _check_texture_pixels(
 def _resolve_supplied_path(repo: Path, art_dir: Optional[Path], rel_path: str) -> Path:
     if art_dir is None:
         return repo / rel_path
-    # Try direct relative to art_dir, then relative to Assets/Resources/Art strip, then filename match
+    # Try direct relative to art_dir, then with the ArtSource/ prefix stripped
     cand = art_dir / rel_path
     if cand.exists():
         return cand
-    for prefix in ("Assets/Resources/Art/", "Assets/Art/", "Assets/"):
+    for prefix in ("ArtSource/",):
         if rel_path.startswith(prefix):
             sub = rel_path[len(prefix) :]
             c2 = art_dir / sub
@@ -1748,77 +1677,106 @@ def _resolve_supplied_path(repo: Path, art_dir: Optional[Path], rel_path: str) -
     return cand
 
 
-def _check_meta(
+UE_MAX_TEXTURE_SIZE = 8192
+UE_PREFIX_BY_KIND = {"texture": ("T_",), "model": ("SM_", "SK_")}
+UE_NO_MIP_GROUPS = {"ui", "pixels2d", "hierarchicallod"}
+
+
+def _is_pot(v: int) -> bool:
+    return v > 0 and (v & (v - 1)) == 0
+
+
+def ue_asset_path_for(d: ArtDeliverable) -> str:
+    """Repo-relative `.uasset` path the importer creates for a source file.
+
+    Uses the contract's `/Game/...` folder when given; otherwise mirrors `ArtSource/<dir>` into `Content/<dir>`.
+    """
+    stem = Path(d.rel_path).stem
+    if d.ue_package_dir:
+        folder = d.ue_package_dir[len("/Game/") :].strip("/") if d.ue_package_dir.startswith("/Game/") else ""
+        return f"Content/{folder}/{stem}.uasset" if folder else f"Content/{stem}.uasset"
+    rel = d.rel_path
+    if rel.startswith("ArtSource/"):
+        rel = rel[len("ArtSource/") :]
+    parent = Path(rel).parent.as_posix()
+    return f"Content/{parent}/{stem}.uasset" if parent != "." else f"Content/{stem}.uasset"
+
+
+def _check_ue_import(
     report: GateReport,
     d: ArtDeliverable,
     asset_file: Path,
-    require_meta: bool,
-) -> Tuple[bool, int]:
-    """Return (meta_checked, fail_count)."""
-    meta_path = Path(str(asset_file) + ".meta")
-    if not meta_path.is_file():
-        if require_meta:
+    repo: Path,
+    require_imported: bool,
+    png: Optional["PngInfo"],
+) -> int:
+    """Check Unreal import readiness for one texture/model. Returns the number of blocking findings."""
+    fails = 0
+    stem = Path(d.filename).stem
+    prefixes = UE_PREFIX_BY_KIND.get(d.kind, ())
+    if prefixes and not stem.upper().startswith(prefixes):
+        report.add_finding(
+            "AQ-7",
+            "MEDIUM",
+            d.rel_path,
+            f"`{d.art_id}` file `{d.filename}` does not use the Unreal naming prefix ({' / '.join(prefixes)}).",
+            f"Name the asset `{prefixes[0]}{stem}` (contract and file) so Content Browser searches and validators find it.",
+        )
+    if d.kind == "model" and d.model_rule is not None:
+        want = "SK_" if d.model_rule.allow_rig else "SM_"
+        if stem.upper().startswith(("SM_", "SK_")) and not stem.upper().startswith(want):
             report.add_finding(
                 "AQ-7",
-                "HIGH",
-                d.rel_path + ".meta",
-                f"`{d.art_id}` is missing required Unity `.meta` file `{meta_path.name}`.",
-                "Generate and commit the Unity `.meta` file matching the contract's import settings.",
+                "MEDIUM",
+                d.rel_path,
+                f"`{d.art_id}` prefix of `{d.filename}` does not match its contracted mesh type (expected `{want}`).",
+                "Use `SM_` for static meshes and `SK_` for skeletal meshes.",
             )
-            return True, 1
-        return False, 0
 
-    meta = parse_unity_meta(meta_path)
-    fails = 0
-    expected: Dict[str, object] = {}
-    if d.kind == "texture" and d.texture_rule is not None:
-        expected = dict(d.texture_rule.import_settings)
-        if d.texture_rule.srgb is not None and "srgb" not in expected:
-            expected["srgb"] = d.texture_rule.srgb
-        rule = d.texture_rule
-        if rule.pivot_px is not None and rule.width and rule.height:
-            exp_pivot = (rule.pivot_px[0] / rule.width, rule.pivot_px[1] / rule.height)
-            got_pivot = meta.get("sprite_pivot")
-            got_align = meta.get("sprite_alignment")
-            if got_align is not None and got_align != META_SPRITE_ALIGNMENT_CUSTOM:
-                fails += 1
-                report.add_finding(
-                    "AQ-7",
-                    "HIGH",
-                    d.rel_path + ".meta",
-                    f"`{d.art_id}` Unity `.meta` sprite `alignment` is `{got_align}` (contract requires a custom pivot, `9`).",
-                    f"Set the sprite pivot mode of `{d.filename}` to Custom.",
-                )
-            if isinstance(got_pivot, tuple) and (
-                abs(got_pivot[0] - exp_pivot[0]) > PIVOT_TOLERANCE or abs(got_pivot[1] - exp_pivot[1]) > PIVOT_TOLERANCE
-            ):
-                fails += 1
-                report.add_finding(
-                    "AQ-7",
-                    "HIGH",
-                    d.rel_path + ".meta",
-                    f"`{d.art_id}` Unity `.meta` `spritePivot` is ({got_pivot[0]:.4f}, {got_pivot[1]:.4f}) "
-                    f"(contract pivot {rule.pivot_px} on a {rule.width}x{rule.height} canvas is "
-                    f"({exp_pivot[0]:.4f}, {exp_pivot[1]:.4f})).",
-                    f"Set `spritePivot` of `{d.filename}` to ({exp_pivot[0]:.4f}, {exp_pivot[1]:.4f}).",
-                )
-    elif d.kind == "model" and d.model_rule is not None:
-        expected = dict(d.model_rule.import_settings)
-
-    for key, exp_val in sorted(expected.items()):
-        if key not in meta:
-            continue
-        actual_val = meta[key]
-        if actual_val != exp_val:
+    if d.kind == "texture" and d.texture_rule is not None and png is not None and png.valid:
+        imp = d.texture_rule.import_settings
+        group = str(imp.get("texture_group", "")).lower()
+        no_mips = imp.get("mipmaps") is False or group in UE_NO_MIP_GROUPS or imp.get("compression") == "UserInterface2D"
+        if not no_mips and not (_is_pot(png.width) and _is_pot(png.height)):
             fails += 1
             report.add_finding(
                 "AQ-7",
                 "HIGH",
-                d.rel_path + ".meta",
-                f"`{d.art_id}` Unity `.meta` setting `{key}` is `{actual_val}` (contract requires `{exp_val}`).",
-                f"Update `{meta_path.name}` import setting `{key}` to `{exp_val}`.",
+                d.rel_path,
+                f"`{d.art_id}` texture is {png.width}x{png.height}; Unreal cannot generate mips or stream non-power-of-two textures.",
+                "Deliver power-of-two dimensions, or set the contract to `no mipmaps` / texture group `UI` for interface art.",
             )
-    return True, fails
+        limit = int(imp.get("max_texture_size", UE_MAX_TEXTURE_SIZE))
+        if max(png.width, png.height) > limit:
+            fails += 1
+            report.add_finding(
+                "AQ-7",
+                "HIGH",
+                d.rel_path,
+                f"`{d.art_id}` texture is {png.width}x{png.height}, above the {limit} px maximum.",
+                f"Deliver `{d.filename}` at or below {limit} px on its longest side.",
+            )
+        if imp.get("compression") == "Normalmap" and not re.search(r"_N(?:ormal)?$", stem, re.IGNORECASE):
+            report.add_finding(
+                "AQ-7",
+                "MEDIUM",
+                d.rel_path,
+                f"`{d.art_id}` normal map `{d.filename}` lacks the `_N` suffix.",
+                "Suffix normal maps with `_N` so the importer applies `Normalmap` compression and sRGB off.",
+            )
+
+    if require_imported:
+        uasset = ue_asset_path_for(d)
+        if not (repo / uasset).is_file():
+            fails += 1
+            report.add_finding(
+                "AQ-7",
+                "HIGH",
+                uasset,
+                f"`{d.art_id}` source `{d.rel_path}` has no imported Unreal asset at `{uasset}`.",
+                "Import the source file in the editor with the contract's settings and commit the `.uasset`.",
+            )
+    return fails
 
 
 def run_art_quality_gate(
@@ -1828,7 +1786,7 @@ def run_art_quality_gate(
     paths: Optional[Sequence[str]] = None,
     art_ids: Optional[Sequence[str]] = None,
     decisions_path: Optional[Path] = None,
-    require_meta: bool = False,
+    require_imported: bool = False,
 ) -> GateReport:
     report = GateReport(
         gate="Art Quality",
@@ -2154,14 +2112,15 @@ def run_art_quality_gate(
                 )
                 continue
 
-            if m_rule.y_up and fbx.up_axis != 1:
+            want_axis = {"X": 0, "Y": 1, "Z": 2}.get(m_rule.up_axis.upper(), 2)
+            if fbx.up_axis != want_axis:
                 aq5_fail += 1
                 report.add_finding(
                     "AQ-5",
                     "HIGH",
                     d.rel_path,
-                    f"`{d.art_id}` FBX UpAxis is `{fbx.up_axis}` (contract requires Y-up `1`).",
-                    f"Re-export `{d.filename}` with Y-up axis orientation.",
+                    f"`{d.art_id}` FBX UpAxis is `{fbx.up_axis}` (contract requires {m_rule.up_axis}-up `{want_axis}`).",
+                    f"Re-export `{d.filename}` {m_rule.up_axis}-up (Unreal Engine is Z-up, X-forward, centimeters).",
                 )
 
             if m_rule.one_mesh and fbx.mesh_count != 1:
@@ -2240,14 +2199,14 @@ def run_art_quality_gate(
                     )
 
             if m_rule.no_rig_anim_cam_light:
-                if fbx.has_rig_or_anim:
+                if fbx.has_rig_or_anim and not m_rule.allow_rig:
                     aq5_fail += 1
                     report.add_finding(
                         "AQ-5",
                         "HIGH",
                         d.rel_path,
-                        f"`{d.art_id}` FBX contains rig/deformer/animation nodes (forbidden by contract).",
-                        f"Remove all rigs, bones, and animation data from `{d.filename}`.",
+                        f"`{d.art_id}` static mesh FBX contains rig/deformer/animation nodes (forbidden by contract).",
+                        f"Remove rigs, bones, and animation from `{d.filename}`, or contract it as a skeletal mesh (`SK_`).",
                     )
                 if fbx.has_camera or fbx.has_light:
                     aq5_fail += 1
@@ -2259,15 +2218,15 @@ def run_art_quality_gate(
                         f"Strip cameras and lights from `{d.filename}`.",
                     )
 
-            if m_rule.height_m is not None and fbx.max_y_m is not None:
+            if m_rule.height_m is not None and fbx.max_up_m is not None:
                 tol = m_rule.height_m * (m_rule.height_tol_pct / 100.0)
-                if abs(fbx.max_y_m - m_rule.height_m) > tol + 1e-4:
+                if abs(fbx.max_up_m - m_rule.height_m) > tol + 1e-4:
                     aq5_fail += 1
                     report.add_finding(
                         "AQ-5",
                         "HIGH",
                         d.rel_path,
-                        f"`{d.art_id}` FBX height above origin is {fbx.max_y_m:.2f} m (contract requires {m_rule.height_m:.2f} m ±{m_rule.height_tol_pct:g}%).",
+                        f"`{d.art_id}` FBX height above origin is {fbx.max_up_m:.2f} m (contract requires {m_rule.height_m:.2f} m ±{m_rule.height_tol_pct:g}%).",
                         f"Scale `{d.filename}` so height from origin upward matches {m_rule.height_m:.2f} m ±{m_rule.height_tol_pct:g}%.",
                     )
 
@@ -2279,21 +2238,21 @@ def run_art_quality_gate(
                         "HIGH",
                         d.rel_path,
                         f"`{d.art_id}` FBX horizontal radius is {fbx.max_radius_m:.2f} m (exceeds max {m_rule.max_radius_m:.2f} m).",
-                        f"Keep XZ geometry of `{d.filename}` within radius {m_rule.max_radius_m:.2f} m.",
+                        f"Keep horizontal geometry of `{d.filename}` within radius {m_rule.max_radius_m:.2f} m of the pivot.",
                     )
 
-            if fbx.min_y_m is not None:
+            if fbx.min_up_m is not None:
                 req_below = m_rule.below_origin_m
                 if req_below is None and m_rule.below_origin_pct is not None and m_rule.height_m is not None:
                     req_below = m_rule.height_m * (m_rule.below_origin_pct / 100.0)
-                if req_below is not None and (-fbx.min_y_m) + 1e-4 < req_below:
+                if req_below is not None and (-fbx.min_up_m) + 1e-4 < req_below:
                     aq5_fail += 1
                     report.add_finding(
                         "AQ-5",
                         "HIGH",
                         d.rel_path,
-                        f"`{d.art_id}` FBX extends only {-fbx.min_y_m:.2f} m below origin (contract requires at least {req_below:.2f} m).",
-                        f"Extend geometry at least {req_below:.2f} m below Y=0 in `{d.filename}`.",
+                        f"`{d.art_id}` FBX extends only {-fbx.min_up_m:.2f} m below origin (contract requires at least {req_below:.2f} m).",
+                        f"Extend geometry at least {req_below:.2f} m below the pivot plane in `{d.filename}`.",
                     )
 
         report.add_check(
@@ -2371,25 +2330,26 @@ def run_art_quality_gate(
         )
 
     # ------------------------------------------------------------------
-    # AQ-7: Unity .meta import settings compliance
+    # AQ-7: Unreal import readiness (naming, power-of-two/max size, imported .uasset)
     # ------------------------------------------------------------------
-    meta_checked = 0
+    import_checked = 0
     aq7_fail = 0
     for d in deliverables:
         if d.kind in ("texture", "model") and d.rel_path in resolved_assets:
-            checked, fails = _check_meta(report, d, resolved_assets[d.rel_path], require_meta=require_meta)
-            if checked:
-                meta_checked += 1
-            aq7_fail += fails
+            png = png_cache.get(d.rel_path)
+            if d.kind == "texture" and png is None:
+                png = inspect_png(resolved_assets[d.rel_path])
+            import_checked += 1
+            aq7_fail += _check_ue_import(report, d, resolved_assets[d.rel_path], repo, require_imported, png)
 
-    if meta_checked == 0:
-        report.add_check("AQ-7", "Unity .meta import settings match contract", "SKIP", "No .meta files present (and --require-meta not set)")
+    if import_checked == 0:
+        report.add_check("AQ-7", "Unreal import readiness (naming, mips, size, imported asset)", "SKIP", "No supplied textures or models")
     else:
         report.add_check(
             "AQ-7",
-            "Unity .meta import settings match contract",
+            "Unreal import readiness (naming, mips, size, imported asset)",
             "PASS" if aq7_fail == 0 else "FAIL",
-            f"Checked {meta_checked} .meta file(s); {aq7_fail} mismatch(es)",
+            f"Checked {import_checked} asset(s){' incl. imported .uasset' if require_imported else ''}; {aq7_fail} blocking issue(s)",
         )
 
     # ------------------------------------------------------------------
@@ -2406,7 +2366,7 @@ def run_art_quality_gate(
                 "CRITICAL",
                 d.rel_path,
                 f"`{d.art_id}` attempts to ship from `docs/references/` (forbidden by standing rules).",
-                "Move shipping art under `Assets/Resources/Art/`.",
+                "Move shipping source art under `ArtSource/` and import it into `Content/`.",
             )
 
     for rel_path, png in png_cache.items():
@@ -2423,7 +2383,7 @@ def run_art_quality_gate(
                     "Replace with clean licensed/authorized production art.",
                 )
 
-    art_readme = repo / "Assets" / "Art" / "ART_README.md"
+    art_readme = repo / "ArtSource" / "ART_README.md"
     if contract.require_art_readme_credits and art_readme.is_file():
         readme_txt = art_readme.read_text(encoding="utf-8", errors="replace")
         supplied_ids = sorted({d.art_id for d in deliverables if d.rel_path in resolved_assets or d.art_id in font_files_by_id})
@@ -2433,9 +2393,9 @@ def run_art_quality_gate(
                 report.add_finding(
                     "AQ-8",
                     "MEDIUM",
-                    "Assets/Art/ART_README.md",
-                    f"Supplied family `{aid}` has no credit/license entry in `Assets/Art/ART_README.md`.",
-                    f"Add a credit and license row for `{aid}` in `Assets/Art/ART_README.md`.",
+                    "ArtSource/ART_README.md",
+                    f"Supplied family `{aid}` has no credit/license entry in `ArtSource/ART_README.md`.",
+                    f"Add a credit and license row for `{aid}` in `ArtSource/ART_README.md`.",
                 )
 
     report.add_check(
@@ -2457,7 +2417,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     parser.add_argument("--paths", nargs="*", default=None, help="Explicit supplied art file or directory paths")
     parser.add_argument("--art-id", nargs="*", dest="art_ids", default=None, help="Filter to specific ART-NNN ID(s)")
     parser.add_argument("--decisions", default=None, type=Path, help="Optional path to docs/decisions.md")
-    parser.add_argument("--require-meta", action="store_true", help="Require Unity .meta files to exist and match")
+    parser.add_argument("--require-imported", action="store_true", help="Require each source file's imported .uasset under Content/")
     parser.add_argument("--format", choices=("markdown", "json"), default="markdown")
     args = parser.parse_args(argv)
 
@@ -2468,7 +2428,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         paths=args.paths,
         art_ids=args.art_ids,
         decisions_path=args.decisions.resolve() if args.decisions else None,
-        require_meta=args.require_meta,
+        require_imported=args.require_imported,
     )
     if args.format == "json":
         print(json.dumps(report.to_dict(), indent=2))

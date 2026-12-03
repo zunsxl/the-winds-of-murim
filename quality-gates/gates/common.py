@@ -537,86 +537,124 @@ def git_show_file(repo: Path, ref: str, rel_path: str) -> Optional[str]:
 
 
 # ---------------------------------------------------------------------------
-# C# comment/string stripping and method parsing
+# Unreal Engine 5 project layout
+# ---------------------------------------------------------------------------
+#
+# The gates assume this module layout (see quality-gates/README.md):
+#
+#   Source/MurimCore/    pure C++ rules and state; depends only on the `Core` module
+#   Source/MurimGame/    game layer: actors, components, input, rendering, UI (UMG)
+#   Source/MurimEditor/  editor-only tooling module
+#   Source/*/.../Tests/  UE Automation tests (also files named *Test.cpp / *Tests.cpp / *Spec.cpp)
+#   Content/Data/        JSON configuration (staged as a non-asset directory)
+#   ArtSource/           source art (PNG, FBX, TTF/OTF) mirrored into Content/ as .uasset
+
+CPP_EXTS = {".cpp", ".h", ".hpp", ".inl", ".cc", ".cxx"}
+CORE_MODULE = "MurimCore"
+GAME_MODULE = "MurimGame"
+EDITOR_MODULE = "MurimEditor"
+
+
+def is_module_file(rel: str, module: str) -> bool:
+    low = rel.replace("\\", "/").lower()
+    mod = module.lower()
+    return low.startswith(f"source/{mod}/") or f"/source/{mod}/" in low
+
+
+def is_core_file(rel: str) -> bool:
+    return is_module_file(rel, CORE_MODULE)
+
+
+def is_game_file(rel: str) -> bool:
+    return is_module_file(rel, GAME_MODULE)
+
+
+def is_editor_file(rel: str) -> bool:
+    return is_module_file(rel, EDITOR_MODULE)
+
+
+# `RngTests.cpp`, `ShrineSpec.cpp`, `rng_test.cpp` -- but not `Contest.cpp`.
+TEST_FILE_RE = re.compile(r"(?:(?<=[a-z0-9])(?:Test|Tests|Spec)|[_.-](?:test|tests|spec))\.(?:cpp|h)$")
+
+
+def is_test_file(rel: str) -> bool:
+    low = rel.replace("\\", "/").lower()
+    parts = low.split("/")
+    if low.startswith("tests/") or "tests" in parts[:-1] or "test" in parts[:-1]:
+        return True
+    return bool(TEST_FILE_RE.search(rel.replace("\\", "/").split("/")[-1]))
+
+
+def is_build_rules_file(rel: str) -> bool:
+    low = rel.lower()
+    return low.endswith(".build.cs") or low.endswith(".target.cs")
+
+
+# ---------------------------------------------------------------------------
+# C++ comment/string stripping and function parsing
 # ---------------------------------------------------------------------------
 
-def strip_cs_comments_and_strings(source: str) -> str:
-    """Replace C# comments and string/char literals with spaces while preserving line numbers."""
+_RAW_STRING_RE = re.compile(r'(?:u8|u|U|L)?R"([^()\\\s]{0,16})\(')
+
+
+def strip_cpp_comments_and_strings(source: str) -> str:
+    """Replace C/C++ comments and string/char literals with spaces while preserving line numbers.
+
+    Handles `//` and `/* */` comments, escaped and raw string literals (`R"x(...)x"`, with
+    `u8`/`u`/`U`/`L` prefixes), character literals, and C++14 digit separators (`1'000`). Also
+    usable on UnrealBuildTool `.Build.cs`/`.Target.cs` rules files, which use the same syntax.
+    """
     out: List[str] = []
     i = 0
     n = len(source)
+
+    def blank(segment: str) -> None:
+        out.append("".join("\n" if c == "\n" else " " for c in segment))
+
     while i < n:
         ch = source[i]
         nxt = source[i + 1] if i + 1 < n else ""
-        # Line comment
         if ch == "/" and nxt == "/":
-            while i < n and source[i] != "\n":
-                out.append(" ")
-                i += 1
+            j = source.find("\n", i)
+            j = n if j == -1 else j
+            blank(source[i:j])
+            i = j
             continue
-        # Block comment
         if ch == "/" and nxt == "*":
-            out.append("  ")
-            i += 2
-            while i < n:
-                if source[i] == "*" and i + 1 < n and source[i + 1] == "/":
-                    out.append("  ")
-                    i += 2
-                    break
-                out.append("\n" if source[i] == "\n" else " ")
-                i += 1
+            j = source.find("*/", i + 2)
+            j = n if j == -1 else j + 2
+            blank(source[i:j])
+            i = j
             continue
-        # Verbatim string @"..." or $@"..." or @$"..."
-        if (ch == "@" and nxt == '"') or (
-            ch in ("$", "@") and nxt in ("$", "@") and i + 2 < n and source[i + 2] == '"'
-        ):
-            start_quote = i + 1 if ch == "@" and nxt == '"' else i + 2
-            while i <= start_quote:
+        if ch in "uULR" and (i == 0 or not (source[i - 1].isalnum() or source[i - 1] == "_")):
+            rm = _RAW_STRING_RE.match(source, i)
+            if rm:
+                terminator = ")" + rm.group(1) + '"'
+                j = source.find(terminator, rm.end())
+                j = n if j == -1 else j + len(terminator)
+                blank(source[i:j])
+                i = j
+                continue
+        if ch == '"':
+            j = i + 1
+            while j < n and source[j] != '"' and source[j] != "\n":
+                j += 2 if source[j] == "\\" else 1
+            j = min(n, j + 1)
+            blank(source[i:j])
+            i = j
+            continue
+        if ch == "'":
+            # C++14 digit separator: 1'000'000 or 0xFF'FF
+            if i > 0 and source[i - 1].isalnum() and nxt.isalnum():
                 out.append(" ")
                 i += 1
-            while i < n:
-                if source[i] == '"':
-                    if i + 1 < n and source[i + 1] == '"':
-                        out.append("  ")
-                        i += 2
-                        continue
-                    out.append(" ")
-                    i += 1
-                    break
-                out.append("\n" if source[i] == "\n" else " ")
-                i += 1
-            continue
-        # Regular string "..."
-        if ch == '"':
-            out.append(" ")
-            i += 1
-            while i < n:
-                if source[i] == "\\" and i + 1 < n:
-                    out.append("\n" if source[i + 1] == "\n" else "  ")
-                    i += 2
-                    continue
-                if source[i] == '"':
-                    out.append(" ")
-                    i += 1
-                    break
-                out.append("\n" if source[i] == "\n" else " ")
-                i += 1
-            continue
-        # Char literal '...'
-        if ch == "'":
-            out.append(" ")
-            i += 1
-            while i < n:
-                if source[i] == "\\" and i + 1 < n:
-                    out.append("  ")
-                    i += 2
-                    continue
-                if source[i] == "'":
-                    out.append(" ")
-                    i += 1
-                    break
-                out.append("\n" if source[i] == "\n" else " ")
-                i += 1
+                continue
+            j = i + 1
+            while j < n and source[j] != "'" and source[j] != "\n":
+                j += 2 if source[j] == "\\" else 1
+            j = min(n, j + 1)
+            blank(source[i:j])
+            i = j
             continue
         out.append(ch)
         i += 1
@@ -625,7 +663,8 @@ def strip_cs_comments_and_strings(source: str) -> str:
 
 @dataclass
 class ParsedMethod:
-    name: str
+    name: str  # unqualified name (e.g. `Tick` for `AMurimUnit::Tick`)
+    qualified_name: str
     start_line: int
     end_line: int
     param_count: int
@@ -634,32 +673,36 @@ class ParsedMethod:
     body: str
 
 
-CS_METHOD_HEADER_RE = re.compile(
-    r"(?:^|\n)[ \t]*"
-    r"(?:(?:public|private|protected|internal|static|virtual|override|sealed|async|extern|unsafe|new|partial)\s+)*"
-    r"(?:[\w<>\[\],.?]+\s+)"
-    r"([A-Za-z_]\w*)\s*"
-    r"(?:<[^>{;]+>)?\s*"
-    r"\(([^)]*)\)\s*"
-    r"(?:where\s+[^{;]+)?"
+CPP_FUNCTION_HEADER_RE = re.compile(
+    r"(?:^|\n|;|\}|\{)[ \t]*"
+    r"(?:template\s*<[^;{}]*>\s*)?"
+    r"(?:(?:inline|static|virtual|explicit|constexpr|consteval|FORCEINLINE|FORCENOINLINE|extern)\s+)*"
+    r"(?:[A-Za-z_][\w:<>,\s*&]*?[\s*&>]+)?"
+    r"((?:~?[A-Za-z_]\w*::)*~?[A-Za-z_]\w*)\s*"
+    r"\(((?:[^()]|\([^()]*\))*)\)\s*"
+    r"(?:const\s*)?(?:noexcept\s*(?:\([^()]*\))?\s*)?(?:(?:override|final)\s*)*"
+    r"(?:->\s*[\w:<>,\s*&]+?\s*)?"
+    r"(?::\s*[^{};]*?)?"
     r"\{",
-    re.MULTILINE,
 )
 
-CS_CONTROL_KEYWORDS = {"if", "for", "foreach", "while", "switch", "catch", "using", "lock", "fixed", "else"}
+CPP_NON_FUNCTION_NAMES = {
+    "if", "for", "while", "switch", "catch", "return", "sizeof", "decltype", "alignof", "do", "else",
+    "static_assert", "defined", "TEXT", "check", "checkf", "ensure", "ensureMsgf", "verify", "verifyf",
+    "UE_LOG", "UCLASS", "USTRUCT", "UENUM", "UINTERFACE", "UPROPERTY", "UFUNCTION", "GENERATED_BODY",
+}
 
 
 def _count_params(param_str: str) -> int:
     s = param_str.strip()
-    if not s:
+    if not s or s == "void":
         return 0
-    # Split on commas outside generic angle brackets
     depth = 0
     count = 1
     for ch in s:
-        if ch in ("<", "(", "["):
+        if ch in ("<", "(", "[", "{"):
             depth += 1
-        elif ch in (">", ")", "]"):
+        elif ch in (">", ")", "]", "}"):
             depth = max(0, depth - 1)
         elif ch == "," and depth == 0:
             count += 1
@@ -686,43 +729,64 @@ def _measure_brace_body(cleaned: str, open_brace_idx: int) -> Tuple[int, int]:
     return n - 1, max_depth
 
 
-CS_BRANCH_RE = re.compile(
-    r"\b(?:if|for|foreach|while|case|catch)\b|&&|\|\||\?\?|\?(?!\.)"
-)
+CPP_BRANCH_RE = re.compile(r"\b(?:if|for|while|case|catch)\b|&&|\|\||\?")
 
 
-def extract_cs_methods(source: str) -> List[ParsedMethod]:
-    """Deterministically extract C# methods with line count, params, nesting, and complexity."""
-    cleaned = strip_cs_comments_and_strings(source)
+def extract_cpp_methods(source: str) -> List[ParsedMethod]:
+    """Deterministically extract C++ function definitions with line span, params, nesting, and complexity.
+
+    Heuristic: matches `Type Class::Name(params) const override {` and in-class inline definitions,
+    including constructors with initializer lists. Control statements, lambdas, and macro invocations
+    are excluded. Preprocessor lines are ignored.
+    """
+    cleaned = strip_cpp_comments_and_strings(source)
+    # Blank preprocessor directives so macros never look like functions.
+    cleaned = re.sub(r"(?m)^[ \t]*#.*$", lambda m: " " * len(m.group(0)), cleaned)
     methods: List[ParsedMethod] = []
-    for m in CS_METHOD_HEADER_RE.finditer(cleaned):
-        name = m.group(1)
-        if name in CS_CONTROL_KEYWORDS:
-            continue
+    pos = 0
+    while True:
+        m = CPP_FUNCTION_HEADER_RE.search(cleaned, pos)
+        if not m:
+            break
+        qualified = m.group(1)
+        name = qualified.split("::")[-1]
         open_idx = m.end() - 1
+        if name in CPP_NON_FUNCTION_NAMES or name.isupper():
+            pos = open_idx + 1
+            continue
         close_idx, max_nesting = _measure_brace_body(cleaned, open_idx)
-        start_line = cleaned[: m.start()].count("\n") + (2 if cleaned[m.start() : m.start() + 1] == "\n" else 1)
+        header_start = m.start(1)
+        start_line = cleaned[:header_start].count("\n") + 1
         end_line = cleaned[:close_idx].count("\n") + 1
         body = cleaned[open_idx : close_idx + 1]
-        complexity = 1 + len(CS_BRANCH_RE.findall(body))
-        param_count = _count_params(m.group(2))
         methods.append(
             ParsedMethod(
                 name=name,
+                qualified_name=qualified,
                 start_line=start_line,
                 end_line=end_line,
-                param_count=param_count,
+                param_count=_count_params(m.group(2)),
                 max_nesting=max_nesting,
-                complexity=complexity,
+                complexity=1 + len(CPP_BRANCH_RE.findall(body)),
                 body=body,
             )
         )
+        # Continue after the body so locals inside a function are not parsed as functions.
+        pos = close_idx + 1
     return methods
+
+
+def line_of(text: str, index: int) -> int:
+    return text[:index].count("\n") + 1
 
 
 def iter_repo_files(repo: Path, paths: Optional[Sequence[str]] = None, exts: Optional[Set[str]] = None) -> List[Path]:
     """Collect deterministic sorted list of files from explicit paths or the repo."""
-    ignore_dirs = {".git", "Library", "Temp", "Obj", "Logs", "UserSettings", "Build", "artifacts", "bin", "obj", "node_modules", "__pycache__", ".venv"}
+    # Unreal-generated and machine-local folders are never scanned.
+    ignore_dirs = {
+        ".git", "Binaries", "Intermediate", "Saved", "DerivedDataCache", ".vs", ".idea",
+        "artifacts", "node_modules", "__pycache__", ".venv",
+    }
     found: List[Path] = []
     roots = [repo / p if not Path(p).is_absolute() else Path(p) for p in paths] if paths else [repo]
     for root in roots:

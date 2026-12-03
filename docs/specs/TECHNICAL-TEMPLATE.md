@@ -1,4 +1,4 @@
-# Murim Life Game vX.Y.Z · Technical spec: <Short Title>
+# The Winds of Murim vX.Y.Z · Technical spec: <Short Title>
 
 | | |
 |---|---|
@@ -14,24 +14,27 @@ and developer controls.>
 
 ## 2. Conventions and shared contracts
 
-- **Units and coordinates:** <Coordinate system and units>
-- **Determinism rules:** <Seeded RNG and deterministic math constraints>
-- **Configuration loading:** <JSON files under `Assets/StreamingAssets/Data/`, max `64 KiB`, integer `schemaVersion`,
-  fallback to defaults with warning on malformed/oversized/mismatched files>
-- **Developer controls:** <Gating in non-Development release builds>
+- **Units and coordinates:** <Unreal units (1 uu = 1 cm), Z-up, X-forward; any game-grid units and their conversion>
+- **Determinism rules:** <`MurimCore` uses only explicitly seeded RNG and deterministic math; no clocks, threads, or global `FMath::Rand`>
+- **Configuration loading:** <JSON files under `Content/Data/` (staged as a non-asset directory), max `64 KiB`,
+  integer `schemaVersion`, fallback to defaults with warning on malformed/oversized/mismatched files>
+- **Developer controls:** <Compiled out of Shipping builds (`#if !UE_BUILD_SHIPPING`); no console or cheats in Shipping>
 
 ## 3. Feature design
 
 ### 3.1 <Feature name> (F-01)
 
-<Exact rules, tunables, component ownership, contracts, and boundary handling.>
+<Exact rules, tunables, module ownership (`MurimCore` rules vs `MurimGame` actors/components/UI), contracts, and boundary handling.>
 
 ## 4. Art delivery contracts
 
 ### 4.1 ART-001 <Asset name> (integration ARCH-001)
 
-- **Destination path:** `Assets/...`
-- **Format & dimensions:** <Exact format, resolution, transparency, import settings>
+- **Destination path:** `ArtSource/...` (source file)
+- **Unreal path:** `/Game/...` (imported asset folder; defaults to the mirrored `Content/` folder)
+- **Format & dimensions:** <Exact format, resolution (power of two for mipmapped textures), transparency, mesh
+  height/triangle budget, Z-up FBX>
+- **Import:** <compression, sRGB on/off, mipmaps or `no mipmaps`, texture group, address mode, max size, Nanite on/off>
 
 ## 5. Implementation tickets
 
@@ -43,7 +46,7 @@ and developer controls.>
 
 | Group | Tickets | Parallel | Notes |
 |---|---|---|---|
-| 1 | ARCH-001 | — | Owns `Core/...` and `View/...`. |
+| 1 | ARCH-001 | — | Owns `Source/MurimCore/...` and `Source/MurimGame/...`. |
 
 ## 6. Test plan
 
@@ -54,13 +57,13 @@ and developer controls.>
 | F-01, CE-1, EC-1 | §3.1 | ARCH-001 | T-CORE-01, T-ENG-01 |
 | RC-1 | §3.1 | ARCH-001 | PT-1 |
 
-### 6.2 Core tests (`core` suite, `tests/Core/`)
+### 6.2 Core tests (`core` suite, Automation tests in `Source/MurimCore/Private/Tests/`)
 
 | ID | Setup and actions | Expected |
 |---|---|---|
 | T-CORE-01 | <Deterministic setup and inputs> | <Exact expected output> |
 
-### 6.3 Engine tests (`engine` suite, `Assets/Tests/Engine/`)
+### 6.3 Engine tests (`engine` suite, Automation/functional tests in `Source/MurimGame/Private/Tests/`)
 
 | ID | Ticket | Setup and actions | Expected |
 |---|---|---|---|
@@ -80,7 +83,7 @@ and developer controls.>
 
 ## 7. Version
 
-`ProjectSettings/ProjectSettings.asset` `bundleVersion: X.Y.Z`
+`Config/DefaultGame.ini` `[/Script/EngineSettings.GeneralProjectSettings]` `ProjectVersion=X.Y.Z`
 
 ## 8. Risks and technical decisions
 

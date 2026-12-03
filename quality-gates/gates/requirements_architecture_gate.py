@@ -26,7 +26,8 @@ from .common import (
 SHA_RE = re.compile(r"\b([0-9a-f]{7,40})\b", re.IGNORECASE)
 PLACEHOLDER_RE = re.compile(r"\b(?:TBD|TODO|FIXME|TBA|WIP)\b|\?\?\?")
 VERSION_FILE_RE = re.compile(r"v(\d+\.\d+\.\d+)-technical\.md$", re.IGNORECASE)
-BUNDLE_VERSION_RE = re.compile(r"bundleVersion[^0-9]*(\d+\.\d+\.\d+)", re.IGNORECASE)
+# Unreal Engine 5: Config/DefaultGame.ini [/Script/EngineSettings.GeneralProjectSettings] ProjectVersion=X.Y.Z
+PROJECT_VERSION_RE = re.compile(r"ProjectVersion[^0-9]*(\d+\.\d+\.\d+)", re.IGNORECASE)
 CHECK_PREFIXES = ("T-CORE", "T-ENG", "T-ART", "T-BLD", "T-TOOL", "T-BAL", "PT")
 REQ_PREFIXES = ("F", "CE", "CP", "CD", "EC", "RC", "AC")
 
@@ -606,7 +607,7 @@ def run_requirements_architecture_gate(
         )
 
     # ------------------------------------------------------------------
-    # RA-8: Version / bundleVersion matches spec filename
+    # RA-8: Version / ProjectVersion matches spec filename
     # ------------------------------------------------------------------
     ver_sec = find_section(sections, r"\bversion\b")
     vm_file = VERSION_FILE_RE.search(tech_spec_path.name)
@@ -617,19 +618,19 @@ def run_requirements_architecture_gate(
             "RA-8",
             "HIGH",
             tech_spec_path.name,
-            "Missing `Version` section specifying `bundleVersion`.",
-            "Add a `Version` section stating the exact `bundleVersion` for `ProjectSettings/ProjectSettings.asset`.",
+            "Missing `Version` section specifying `ProjectVersion`.",
+            "Add a `Version` section stating the exact `ProjectVersion` for `Config/DefaultGame.ini` (`[/Script/EngineSettings.GeneralProjectSettings]`).",
         )
     else:
-        bm = BUNDLE_VERSION_RE.search(ver_sec.body)
+        bm = PROJECT_VERSION_RE.search(ver_sec.body)
         if not bm:
             ra8_fail = True
             report.add_finding(
                 "RA-8",
                 "HIGH",
                 f"{tech_spec_path.name}:{ver_sec.start_line}",
-                "No `bundleVersion` (`X.Y.Z`) found in the `Version` section.",
-                "State `bundleVersion: X.Y.Z` explicitly.",
+                "No `ProjectVersion` (`X.Y.Z`) found in the `Version` section.",
+                "State `ProjectVersion=X.Y.Z` explicitly.",
             )
         elif vm_file and bm.group(1) != vm_file.group(1):
             ra8_fail = True
@@ -637,14 +638,14 @@ def run_requirements_architecture_gate(
                 "RA-8",
                 "HIGH",
                 f"{tech_spec_path.name}:{ver_sec.start_line}",
-                f"`bundleVersion` (`{bm.group(1)}`) does not match spec filename version (`{vm_file.group(1)}`).",
-                "Align `bundleVersion` with the spec's semantic version.",
+                f"`ProjectVersion` (`{bm.group(1)}`) does not match spec filename version (`{vm_file.group(1)}`).",
+                "Align `ProjectVersion` with the spec's semantic version.",
             )
     report.add_check(
         "RA-8",
-        "Version section declares bundleVersion matching spec version",
+        "Version section declares ProjectVersion matching spec version",
         "PASS" if not ra8_fail else "FAIL",
-        "bundleVersion matches spec version" if not ra8_fail else "Missing or mismatched bundleVersion",
+        "ProjectVersion matches spec version" if not ra8_fail else "Missing or mismatched ProjectVersion",
     )
 
     # ------------------------------------------------------------------
