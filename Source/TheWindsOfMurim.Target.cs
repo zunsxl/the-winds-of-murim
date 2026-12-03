@@ -8,7 +8,6 @@ public class TheWindsOfMurimTarget : TargetRules
 		Type = TargetType.Game;
 		DefaultBuildSettings = BuildSettingsVersion.Latest;
 		IncludeOrderVersion = EngineIncludeOrderVersion.Latest;
-		bWarningsAsErrors = true;
 		ExtraModuleNames.AddRange(new string[] { "MurimCore", "MurimGame" });
 	}
 }

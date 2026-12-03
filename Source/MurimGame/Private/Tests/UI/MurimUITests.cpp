@@ -240,7 +240,7 @@ bool FMurimGameUIClockPanelTest::RunTest(const FString& Parameters)
         TestNotNull(TEXT("T-ENG-11 button label non-null"), Lbl);
         if (Btn && Lbl)
         {
-            TestFalse(TEXT("T-ENG-11 button non-focusable"), Btn->IsFocusable);
+            TestFalse(TEXT("T-ENG-11 button non-focusable"), Btn->GetIsFocusable());
             TestNull(TEXT("T-ENG-11 button pressed sound empty"),
                      Btn->GetStyle().PressedSlateSound.GetResourceObject());
             TestNull(TEXT("T-ENG-11 button hovered sound empty"),

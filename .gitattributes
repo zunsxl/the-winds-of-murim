@@ -1,5 +1,6 @@
 # LFS for this production-art delivery; no renormalization of historical boards.
 # ARCH-001 still owns project scaffolding and repository-wide runtime rules.
+*.sh text eol=lf
 ArtSource/**/*.png filter=lfs diff=lfs merge=lfs -text
 ArtSource/**/*.fbx filter=lfs diff=lfs merge=lfs -text
 ArtSource/**/*.ttf filter=lfs diff=lfs merge=lfs -text

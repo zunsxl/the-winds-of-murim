@@ -506,6 +506,10 @@ void UMurimClockPanel::CreateControlButton(float PosX, const TCHAR* LabelText, T
 
 void UMurimClockPanel::ConfigureExistingButtons()
 {
+    if (SlipBackground)
+    {
+        SlipBackground->SetVisibility(ESlateVisibility::Visible);
+    }
     MurimUI::ConfigureNonFocusableButton(PauseButton, UnselectedButtonStyle);
     MurimUI::ConfigureNonFocusableButton(OrdinaryButton, UnselectedButtonStyle);
     MurimUI::ConfigureNonFocusableButton(FastButton, UnselectedButtonStyle);
