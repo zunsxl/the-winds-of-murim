@@ -2,13 +2,19 @@
 #include "Components/Button.h"
 #include "Engine/Engine.h"
 #include "Engine/GameInstance.h"
+#include "Engine/LocalPlayer.h"
 #include "Engine/World.h"
+#include "EnhancedInputSubsystems.h"
 #include "Framework/Application/NavigationConfig.h"
 #include "Framework/Application/SlateApplication.h"
 #include "GameFramework/PlayerInput.h"
 #include "GameFramework/WorldSettings.h"
 #include "HAL/FileManager.h"
+#include "InputAction.h"
 #include "InputCoreTypes.h"
+#include "InputMappingContext.h"
+#include "InputModifiers.h"
+#include "InputTriggers.h"
 #include "Layout/Geometry.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/Paths.h"
@@ -20,6 +26,7 @@
 #include "UI/MurimKeyReference.h"
 #include "UI/MurimLoadingScreen.h"
 #include "UObject/StrongObjectPtr.h"
+#include "UObject/UnrealType.h"
 #include "World/MurimWorldSubsystem.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
@@ -32,7 +39,10 @@ constexpr EAutomationTestFlags ShellTestFlags =
 struct FMurimShellTestRig
 {
     TStrongObjectPtr<UGameInstance> GameInstance;
+    TStrongObjectPtr<UInputMappingContext> TransientImc;
+    TArray<TStrongObjectPtr<UInputAction>> TransientActions;
     UWorld* World = nullptr;
+    ULocalPlayer* LocalPlayer = nullptr;
     AMurimCameraPawn* Pawn = nullptr;
     AMurimPlayerController* Controller = nullptr;
     UMurimWorldSubsystem* WorldSub = nullptr;
@@ -50,6 +60,133 @@ struct FMurimShellTestRig
             GEngine->DestroyWorldContext(World);
             World->DestroyWorld(false);
         }
+    }
+
+    static void SetControllerObjectProperty(AMurimPlayerController* PC, const TCHAR* PropName, UObject* Value)
+    {
+        if (FObjectProperty* Prop = FindFProperty<FObjectProperty>(AMurimPlayerController::StaticClass(), PropName))
+        {
+            Prop->SetObjectPropertyValue_InContainer(PC, Value);
+        }
+    }
+
+    static UObject* GetControllerObjectProperty(AMurimPlayerController* PC, const TCHAR* PropName)
+    {
+        if (FObjectProperty* Prop = FindFProperty<FObjectProperty>(AMurimPlayerController::StaticClass(), PropName))
+        {
+            return Prop->GetObjectPropertyValue_InContainer(PC);
+        }
+        return nullptr;
+    }
+
+    UInputAction* CreateTransientAction(const TCHAR* Name, EInputActionValueType ValueType, bool bPressedTrigger)
+    {
+        UInputAction* Action = NewObject<UInputAction>(Controller, Name);
+        Action->ValueType = ValueType;
+        if (bPressedTrigger)
+        {
+            Action->Triggers.Add(NewObject<UInputTriggerPressed>(Action));
+        }
+        TransientActions.Add(TStrongObjectPtr<UInputAction>(Action));
+        return Action;
+    }
+
+    void EnsureEnhancedInputMappings()
+    {
+        if (!Controller || !LocalPlayer)
+        {
+            return;
+        }
+        if (GetControllerObjectProperty(Controller, TEXT("MappingContext")) == nullptr)
+        {
+            UInputMappingContext* Imc = NewObject<UInputMappingContext>(Controller, TEXT("Test_IMC_Murim"));
+            TransientImc = TStrongObjectPtr<UInputMappingContext>(Imc);
+
+            UInputAction* PanAct = CreateTransientAction(TEXT("Test_IA_Pan"), EInputActionValueType::Axis2D, false);
+            UInputAction* PauseAct =
+                CreateTransientAction(TEXT("Test_IA_TogglePause"), EInputActionValueType::Boolean, true);
+            UInputAction* Speed1Act =
+                CreateTransientAction(TEXT("Test_IA_Speed1"), EInputActionValueType::Boolean, true);
+            UInputAction* Speed2Act =
+                CreateTransientAction(TEXT("Test_IA_Speed2"), EInputActionValueType::Boolean, true);
+            UInputAction* Speed3Act =
+                CreateTransientAction(TEXT("Test_IA_Speed3"), EInputActionValueType::Boolean, true);
+            UInputAction* KeyRefAct =
+                CreateTransientAction(TEXT("Test_IA_KeyReference"), EInputActionValueType::Boolean, true);
+            UInputAction* MenuAct = CreateTransientAction(TEXT("Test_IA_Menu"), EInputActionValueType::Boolean, true);
+
+            UInputModifierSwizzleAxis* SwizzleYxz = NewObject<UInputModifierSwizzleAxis>(Imc);
+            SwizzleYxz->Order = EInputAxisSwizzle::YXZ;
+            UInputModifierNegate* NegateAll = NewObject<UInputModifierNegate>(Imc);
+
+            Imc->MapKey(PanAct, EKeys::D);
+            Imc->MapKey(PanAct, EKeys::A).Modifiers.Add(NegateAll);
+            Imc->MapKey(PanAct, EKeys::W).Modifiers.Add(SwizzleYxz);
+            FEnhancedActionKeyMapping& MapS = Imc->MapKey(PanAct, EKeys::S);
+            MapS.Modifiers.Add(NegateAll);
+            MapS.Modifiers.Add(SwizzleYxz);
+
+            Imc->MapKey(PauseAct, EKeys::SpaceBar);
+            Imc->MapKey(Speed1Act, EKeys::One);
+            Imc->MapKey(Speed2Act, EKeys::Two);
+            Imc->MapKey(Speed3Act, EKeys::Three);
+            Imc->MapKey(KeyRefAct, EKeys::F1);
+            Imc->MapKey(MenuAct, EKeys::Escape);
+
+            SetControllerObjectProperty(Controller, TEXT("MappingContext"), Imc);
+            SetControllerObjectProperty(Controller, TEXT("PanAction"), PanAct);
+            SetControllerObjectProperty(Controller, TEXT("TogglePauseAction"), PauseAct);
+            SetControllerObjectProperty(Controller, TEXT("Speed1Action"), Speed1Act);
+            SetControllerObjectProperty(Controller, TEXT("Speed2Action"), Speed2Act);
+            SetControllerObjectProperty(Controller, TEXT("Speed3Action"), Speed3Act);
+            SetControllerObjectProperty(Controller, TEXT("KeyReferenceAction"), KeyRefAct);
+            SetControllerObjectProperty(Controller, TEXT("MenuAction"), MenuAct);
+
+            Controller->InputComponent = nullptr;
+            Controller->SetupInputComponent();
+        }
+
+        Controller->SetInputMappingEnabled(true);
+        RebuildMappingsImmediate();
+    }
+
+    void RebuildMappingsImmediate()
+    {
+        if (!LocalPlayer)
+        {
+            return;
+        }
+        if (UEnhancedInputLocalPlayerSubsystem* InputSub =
+                LocalPlayer->GetSubsystem<UEnhancedInputLocalPlayerSubsystem>())
+        {
+            FModifyContextOptions ForceOpts;
+            ForceOpts.bForceImmediately = true;
+            InputSub->RequestRebuildControlMappings(ForceOpts);
+        }
+    }
+
+    void TickFrame()
+    {
+        if (Controller)
+        {
+            Controller->PlayerTick(1.0f / 60.0f);
+        }
+        if (Pawn)
+        {
+            Pawn->Tick(1.0f / 60.0f);
+        }
+    }
+
+    void SendKeyAndTick(const FKey& Key)
+    {
+        if (!Controller)
+        {
+            return;
+        }
+        Controller->InputKey(FInputKeyParams(Key, IE_Pressed, 1.0, false));
+        TickFrame();
+        Controller->InputKey(FInputKeyParams(Key, IE_Released, 0.0, false));
+        TickFrame();
     }
 
     bool Setup(const TCHAR* WorldName)
@@ -71,6 +208,13 @@ struct FMurimShellTestRig
         World->SetGameInstance(GameInstance.Get());
         GameInstance->Init();
 
+        LocalPlayer = NewObject<ULocalPlayer>(GameInstance.Get());
+        if (!LocalPlayer)
+        {
+            return false;
+        }
+        GameInstance->AddLocalPlayer(LocalPlayer, FPlatformUserId::CreateFromInternalId(0));
+
         const FURL EmptyUrl;
         World->InitializeActorsForPlay(EmptyUrl);
         if (AWorldSettings* Settings = World->GetWorldSettings())
@@ -90,11 +234,14 @@ struct FMurimShellTestRig
         {
             return false;
         }
+        Controller->SetPlayer(LocalPlayer);
         Controller->Possess(Pawn);
+        EnsureEnhancedInputMappings();
 
         WorldSub = World->GetSubsystem<UMurimWorldSubsystem>();
         ShellSub = GameInstance->GetSubsystem<UMurimShellSubsystem>();
-        return WorldSub != nullptr && ShellSub != nullptr;
+        return WorldSub != nullptr && ShellSub != nullptr && Controller->PlayerInput != nullptr &&
+               Controller->InputComponent != nullptr;
     }
 };
 } // namespace
@@ -115,6 +262,7 @@ bool FMurimGameShellInputGatingTest::RunTest(const FString& Parameters)
     }
 
     Rig.ShellSub->BindRevealedWorldForTest(Rig.World);
+    Rig.RebuildMappingsImmediate();
     UMurimClockPanel* ClockPanel = Rig.ShellSub->GetClockPanelWidget();
     TestNotNull(TEXT("T-ENG-10 ClockPanel present"), ClockPanel);
     if (!ClockPanel)
@@ -183,24 +331,52 @@ bool FMurimGameShellInputGatingTest::RunTest(const FString& Parameters)
     TestTrue(TEXT("T-ENG-10 KeyReference consumes MMB"),
              KeyRef->NativeOnMouseButtonDown(DummyGeom, MmbEvent).IsEventHandled());
 
-    FMurimCameraRigInput PanWhileKeyRef;
-    PanWhileKeyRef.KeyDir = FVector2D(1.0, 0.0);
-    PanWhileKeyRef.bPointerOverPanel = true;
-    Rig.Pawn->SetContinuousInput(PanWhileKeyRef);
-    Rig.Pawn->Tick(1.0f / 60.0f);
+    Rig.Controller->InputKey(FInputKeyParams(EKeys::W, IE_Pressed, 1.0, false));
+    Rig.TickFrame();
     TestTrue(TEXT("T-ENG-10 W still pans while pointer over KeyReference"),
              Rig.Pawn->GetRig().GetPanVelocity().Size() > 0.0);
+    Rig.Controller->InputKey(FInputKeyParams(EKeys::W, IE_Released, 0.0, false));
+    Rig.TickFrame();
     KeyRef->NativeOnMouseLeave(DummyMouse);
-    Rig.Pawn->SetContinuousInput(FMurimCameraRigInput());
+    Rig.Pawn->GetRig().CancelMotionForFocusLoss();
 
     // Esc closes KeyReference, then Esc opens EscMenu.
-    Rig.ShellSub->HandleMenuRequested();
+    Rig.SendKeyAndTick(EKeys::Escape);
     TestFalse(TEXT("T-ENG-10 Esc closes KeyReference first"), Rig.ShellSub->IsKeyReferenceVisible());
     TestFalse(TEXT("T-ENG-10 EscMenu not open yet"), Rig.ShellSub->IsEscMenuVisible());
 
+    // Positive baseline via Controller->InputKey while menu is closed: W pans, Space pauses/resumes, 1-3 select
+    // speeds, F1 toggles KeyReference.
+    Rig.Controller->InputKey(FInputKeyParams(EKeys::W, IE_Pressed, 1.0, false));
+    Rig.TickFrame();
+    TestTrue(TEXT("T-ENG-10 baseline W pans via EnhancedInput"), Rig.Pawn->GetRig().GetPanVelocity().Size() > 0.0);
+    Rig.Controller->InputKey(FInputKeyParams(EKeys::W, IE_Released, 0.0, false));
+    Rig.TickFrame();
+    Rig.Pawn->GetRig().CancelMotionForFocusLoss();
+
+    Rig.SendKeyAndTick(EKeys::SpaceBar);
+    TestFalse(TEXT("T-ENG-10 baseline Space toggles pause"), Rig.WorldSub->IsRunning());
+    Rig.SendKeyAndTick(EKeys::SpaceBar);
+    TestTrue(TEXT("T-ENG-10 baseline Space resumes"), Rig.WorldSub->IsRunning());
+
+    Rig.SendKeyAndTick(EKeys::Two);
+    TestEqual(TEXT("T-ENG-10 baseline key 2 selects Fast"), static_cast<uint8>(Rig.WorldSub->GetSpeed()),
+              static_cast<uint8>(Murim::EClockSpeed::Fast));
+    Rig.SendKeyAndTick(EKeys::Three);
+    TestEqual(TEXT("T-ENG-10 baseline key 3 selects Fastest"), static_cast<uint8>(Rig.WorldSub->GetSpeed()),
+              static_cast<uint8>(Murim::EClockSpeed::Fastest));
+    Rig.SendKeyAndTick(EKeys::One);
+    TestEqual(TEXT("T-ENG-10 baseline key 1 selects Ordinary"), static_cast<uint8>(Rig.WorldSub->GetSpeed()),
+              static_cast<uint8>(Murim::EClockSpeed::Ordinary));
+
+    Rig.SendKeyAndTick(EKeys::F1);
+    TestTrue(TEXT("T-ENG-10 baseline F1 opens KeyReference"), Rig.ShellSub->IsKeyReferenceVisible());
+    Rig.SendKeyAndTick(EKeys::F1);
+    TestFalse(TEXT("T-ENG-10 baseline F1 closes KeyReference"), Rig.ShellSub->IsKeyReferenceVisible());
+
     // 4. EscMenu open: blocks W, Space, F1, 1-3, wheel, and ClockPanel clicks; Esc resumes.
-    Rig.ShellSub->HandleMenuRequested();
-    TestTrue(TEXT("T-ENG-10 EscMenu open"), Rig.ShellSub->IsEscMenuVisible());
+    Rig.SendKeyAndTick(EKeys::Escape);
+    TestTrue(TEXT("T-ENG-10 EscMenu open via Escape key"), Rig.ShellSub->IsEscMenuVisible());
     TestTrue(TEXT("T-ENG-10 Menu hold set"), EnumHasAnyFlags(Rig.WorldSub->GetHolds(), Murim::EHold::Menu));
 
     UMurimEscMenu* EscMenu = Rig.ShellSub->GetEscMenuWidget();
@@ -217,25 +393,27 @@ bool FMurimGameShellInputGatingTest::RunTest(const FString& Parameters)
     const FVector2D FocusAtMenu = Rig.Pawn->GetRig().GetFocus();
     const double YawAtMenu = Rig.Pawn->GetRig().GetYawDeg();
 
-    Rig.ShellSub->HandleKeyReferenceRequested();
-    TestFalse(TEXT("T-ENG-10 F1 ignored while Menu open"), Rig.ShellSub->IsKeyReferenceVisible());
+    Rig.Controller->InputKey(FInputKeyParams(EKeys::W, IE_Pressed, 1.0, false));
+    Rig.TickFrame();
+    Rig.Controller->InputKey(FInputKeyParams(EKeys::W, IE_Released, 0.0, false));
+    Rig.TickFrame();
 
-    const FKey MenuBlockedKeys[] = {EKeys::W, EKeys::SpaceBar, EKeys::One, EKeys::Two, EKeys::Three};
-    for (const FKey& Key : MenuBlockedKeys)
-    {
-        Rig.Controller->InputKey(FInputKeyParams(Key, IE_Pressed, 1.0));
-        Rig.Controller->InputKey(FInputKeyParams(Key, IE_Released, 0.0));
-    }
+    Rig.SendKeyAndTick(EKeys::SpaceBar);
+    Rig.SendKeyAndTick(EKeys::Two);
+    Rig.SendKeyAndTick(EKeys::Three);
+    Rig.SendKeyAndTick(EKeys::One);
+    Rig.SendKeyAndTick(EKeys::F1);
+
     Rig.Controller->SetOrbitHeldForTest(true);
     Rig.Controller->InjectOrbitRawMouseDelta(FVector2D(50.0, 0.0));
-    Rig.Controller->PlayerTick(1.0f / 60.0f);
-    Rig.Pawn->Tick(1.0f / 60.0f);
+    Rig.TickFrame();
     Rig.Controller->SetOrbitHeldForTest(false);
 
     TestEqual(TEXT("T-ENG-10 W pan ignored while Menu open"), Rig.Pawn->GetRig().GetPanVelocity(),
               FVector2D::ZeroVector);
     TestEqual(TEXT("T-ENG-10 focus unchanged while Menu open"), Rig.Pawn->GetRig().GetFocus(), FocusAtMenu);
     TestEqual(TEXT("T-ENG-10 orbit ignored while Menu open"), Rig.Pawn->GetRig().GetYawDeg(), YawAtMenu);
+    TestFalse(TEXT("T-ENG-10 F1 ignored while Menu open"), Rig.ShellSub->IsKeyReferenceVisible());
     TestFalse(TEXT("T-ENG-10 Space toggle ignored while Menu open"), Rig.WorldSub->IsRunning());
     TestEqual(TEXT("T-ENG-10 1-3 speeds ignored while Menu open"), static_cast<uint8>(Rig.WorldSub->GetSpeed()),
               static_cast<uint8>(Murim::EClockSpeed::Ordinary));
@@ -247,7 +425,7 @@ bool FMurimGameShellInputGatingTest::RunTest(const FString& Parameters)
     TestTrue(TEXT("T-ENG-10 Menu hold remains set"), EnumHasAnyFlags(Rig.WorldSub->GetHolds(), Murim::EHold::Menu));
     TestEqual(TEXT("T-ENG-10 tick unchanged while Menu open"), Rig.WorldSub->GetTick(), TickAtMenu);
 
-    Rig.ShellSub->HandleMenuRequested();
+    Rig.SendKeyAndTick(EKeys::Escape);
     TestFalse(TEXT("T-ENG-10 Esc resumes from Menu"), Rig.ShellSub->IsEscMenuVisible());
     TestFalse(TEXT("T-ENG-10 Menu hold cleared"), EnumHasAnyFlags(Rig.WorldSub->GetHolds(), Murim::EHold::Menu));
     TestTrue(TEXT("T-ENG-10 sim running after Esc resume"), Rig.WorldSub->IsRunning());
@@ -266,11 +444,11 @@ bool FMurimGameShellInputGatingTest::RunTest(const FString& Parameters)
     ClockPanel->HandleFastClicked();
     TestEqual(TEXT("T-ENG-10 Fast speed selected by click"), static_cast<uint8>(Rig.WorldSub->GetSpeed()),
               static_cast<uint8>(Murim::EClockSpeed::Fast));
-    Rig.WorldSub->TogglePause();
+    Rig.SendKeyAndTick(EKeys::SpaceBar);
     TestFalse(TEXT("T-ENG-10 Space toggles pause after button click"), Rig.WorldSub->IsRunning());
     TestEqual(TEXT("T-ENG-10 speed stays Fast on pause"), static_cast<uint8>(Rig.WorldSub->GetSpeed()),
               static_cast<uint8>(Murim::EClockSpeed::Fast));
-    Rig.WorldSub->TogglePause();
+    Rig.SendKeyAndTick(EKeys::SpaceBar);
     TestTrue(TEXT("T-ENG-10 Space resumes at Fast"), Rig.WorldSub->IsRunning());
 
     // 6. Left/right clicks on the land change nothing (no click events, no holds, no panels opened).

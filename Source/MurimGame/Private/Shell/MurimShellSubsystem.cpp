@@ -128,8 +128,8 @@ void UMurimShellSubsystem::Deinitialize()
     }
 
     UnbindViewportClose();
-    UnbindController();
     ClearAllWidgets();
+    UnbindController();
     RestoreNavigationConfig();
 
     StreamedHomeValley = nullptr;
