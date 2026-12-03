@@ -1,0 +1,210 @@
+[
+  {
+    "path": "ArtSource/v0.1.0/Ground/T_Earth_D.png",
+    "origin": "Poly Haven / Brown Mud Dry",
+    "authors": {
+      "Rob Tuytel": "All"
+    },
+    "asset_url": "https://polyhaven.com/a/brown_mud_dry",
+    "download_url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/brown_mud_dry/brown_mud_dry_diff_1k.png",
+    "source_sha256": "2e2ae48facfb3e5f682329b11b12aee6e2e02a733c4c2f44a4baca9ae0432ae1",
+    "license": "CC0 1.0",
+    "license_url": "https://polyhaven.com/license",
+    "license_file": "ArtSource/v0.1.0/Licenses/CC0-1.0.txt",
+    "processing": "8-bit RGB PNG encoding; image dimensions and appearance retained",
+    "sha256": "06713c1d17893858e3f7d6656301c18274f66970cf9661043c0d190a3f48d3a5"
+  },
+  {
+    "path": "ArtSource/v0.1.0/Ground/T_Earth_N.png",
+    "origin": "Poly Haven / Brown Mud Dry",
+    "authors": {
+      "Rob Tuytel": "All"
+    },
+    "asset_url": "https://polyhaven.com/a/brown_mud_dry",
+    "download_url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/brown_mud_dry/brown_mud_dry_nor_dx_1k.png",
+    "source_sha256": "4d61bed57780d4a1abfb3d28ad9935c7c4f5c0ae89dc2ac3b9b56829170136b5",
+    "license": "CC0 1.0",
+    "license_url": "https://polyhaven.com/license",
+    "license_file": "ArtSource/v0.1.0/Licenses/CC0-1.0.txt",
+    "processing": "8-bit RGB PNG encoding; image dimensions and appearance retained",
+    "sha256": "29cf2398ecec40d4df0a7cbd8b473323884147b23220a56097bc24df6bfdbb78"
+  },
+  {
+    "path": "ArtSource/v0.1.0/Ground/T_Scree_D.png",
+    "origin": "Poly Haven / Rocky Terrain",
+    "authors": {
+      "Amal Kumar": "All"
+    },
+    "asset_url": "https://polyhaven.com/a/rocky_terrain",
+    "download_url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/rocky_terrain/rocky_terrain_diff_1k.png",
+    "source_sha256": "9bf3e40f70fea60831c26379ccae673893778afb4941280e5d266536a78e22a0",
+    "license": "CC0 1.0",
+    "license_url": "https://polyhaven.com/license",
+    "license_file": "ArtSource/v0.1.0/Licenses/CC0-1.0.txt",
+    "processing": "8-bit RGB PNG encoding; image dimensions and appearance retained",
+    "sha256": "16aa2b11dcaa4e4c5e77587c7724fed31df4aea9e1f43bbb9a4d25c0f6da61d5"
+  },
+  {
+    "path": "ArtSource/v0.1.0/Ground/T_Scree_N.png",
+    "origin": "Poly Haven / Rocky Terrain",
+    "authors": {
+      "Amal Kumar": "All"
+    },
+    "asset_url": "https://polyhaven.com/a/rocky_terrain",
+    "download_url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/rocky_terrain/rocky_terrain_nor_dx_1k.png",
+    "source_sha256": "5382110446c09cc0af1c80889ce1afa2e406b9b3e48485507a35e3f43fb2ea65",
+    "license": "CC0 1.0",
+    "license_url": "https://polyhaven.com/license",
+    "license_file": "ArtSource/v0.1.0/Licenses/CC0-1.0.txt",
+    "processing": "8-bit RGB PNG encoding; image dimensions and appearance retained",
+    "sha256": "1802f18345b6d459926501d59989932f7956a41773008e69d7ad67e04aae5e10"
+  },
+  {
+    "path": "ArtSource/v0.1.0/Ground/T_Gravel_D.png",
+    "origin": "Poly Haven / Gravel",
+    "authors": {
+      "Dimitrios Savva": "All"
+    },
+    "asset_url": "https://polyhaven.com/a/gravel",
+    "download_url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/gravel/gravel_diff_1k.png",
+    "source_sha256": "3bde56109cf22b220586aeb0901ea93f4ea57792f7b4c91ac9f65ac4a1d59252",
+    "license": "CC0 1.0",
+    "license_url": "https://polyhaven.com/license",
+    "license_file": "ArtSource/v0.1.0/Licenses/CC0-1.0.txt",
+    "processing": "8-bit RGB PNG encoding; image dimensions and appearance retained",
+    "sha256": "da2752b92967af976e0e561dd5194d24bd23a4defa7e79247c8b9125f770b9fd"
+  },
+  {
+    "path": "ArtSource/v0.1.0/Ground/T_Gravel_N.png",
+    "origin": "Poly Haven / Gravel",
+    "authors": {
+      "Dimitrios Savva": "All"
+    },
+    "asset_url": "https://polyhaven.com/a/gravel",
+    "download_url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/gravel/gravel_nor_dx_1k.png",
+    "source_sha256": "e636abd51249ecfe10c3b3f73f70401b347d472bd0d642250e44584368d4274f",
+    "license": "CC0 1.0",
+    "license_url": "https://polyhaven.com/license",
+    "license_file": "ArtSource/v0.1.0/Licenses/CC0-1.0.txt",
+    "processing": "8-bit RGB PNG encoding; image dimensions and appearance retained",
+    "sha256": "781854d33a60e53a8ec9267828f3bd9391fa3b6c3d750a6eb22e4226ecc129af"
+  },
+  {
+    "path": "ArtSource/v0.1.0/Rock/T_CliffFace_D.png",
+    "origin": "Poly Haven / Rock Boulder Dry",
+    "authors": {
+      "Dimitrios Savva": "Photography",
+      "Rico Cilliers": "Processing"
+    },
+    "asset_url": "https://polyhaven.com/a/rock_boulder_dry",
+    "download_url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/rock_boulder_dry/rock_boulder_dry_diff_2k.png",
+    "source_sha256": "bba278641d6cda8c6907ee34b749b0b968a1731ca697470ba64a5819e8288085",
+    "license": "CC0 1.0",
+    "license_url": "https://polyhaven.com/license",
+    "license_file": "ArtSource/v0.1.0/Licenses/CC0-1.0.txt",
+    "processing": "8-bit RGB PNG encoding; image dimensions and appearance retained",
+    "sha256": "40397f5aa40d889fc5c5f8cc5a23c3b29846811d07dfdac4f6953e8fe46626f9"
+  },
+  {
+    "path": "ArtSource/v0.1.0/Rock/T_CliffFace_N.png",
+    "origin": "Poly Haven / Rock Boulder Dry",
+    "authors": {
+      "Dimitrios Savva": "Photography",
+      "Rico Cilliers": "Processing"
+    },
+    "asset_url": "https://polyhaven.com/a/rock_boulder_dry",
+    "download_url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/rock_boulder_dry/rock_boulder_dry_nor_dx_2k.png",
+    "source_sha256": "f2d6c1bb170ab6c2ffd182a4fbe516854ae0f013df15ef7cfa4582d054e0f1a7",
+    "license": "CC0 1.0",
+    "license_url": "https://polyhaven.com/license",
+    "license_file": "ArtSource/v0.1.0/Licenses/CC0-1.0.txt",
+    "processing": "8-bit RGB PNG encoding; image dimensions and appearance retained",
+    "sha256": "4079c2a7aa6ddc968cca7bf01021f91bb869cf85ad5fc0a8e78ef7970ed681a8"
+  },
+  {
+    "path": "ArtSource/v0.1.0/Rock/T_Outcrop_D.png",
+    "origin": "Poly Haven / Rock Boulder Dry",
+    "authors": {
+      "Dimitrios Savva": "Photography",
+      "Rico Cilliers": "Processing"
+    },
+    "asset_url": "https://polyhaven.com/a/rock_boulder_dry",
+    "download_url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/rock_boulder_dry/rock_boulder_dry_diff_2k.png",
+    "source_sha256": "bba278641d6cda8c6907ee34b749b0b968a1731ca697470ba64a5819e8288085",
+    "license": "CC0 1.0",
+    "license_url": "https://polyhaven.com/license",
+    "license_file": "ArtSource/v0.1.0/Licenses/CC0-1.0.txt",
+    "processing": "8-bit RGB PNG encoding; image dimensions and appearance retained",
+    "sha256": "40397f5aa40d889fc5c5f8cc5a23c3b29846811d07dfdac4f6953e8fe46626f9"
+  },
+  {
+    "path": "ArtSource/v0.1.0/Rock/T_Outcrop_N.png",
+    "origin": "Poly Haven / Rock Boulder Dry",
+    "authors": {
+      "Dimitrios Savva": "Photography",
+      "Rico Cilliers": "Processing"
+    },
+    "asset_url": "https://polyhaven.com/a/rock_boulder_dry",
+    "download_url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/rock_boulder_dry/rock_boulder_dry_nor_dx_2k.png",
+    "source_sha256": "f2d6c1bb170ab6c2ffd182a4fbe516854ae0f013df15ef7cfa4582d054e0f1a7",
+    "license": "CC0 1.0",
+    "license_url": "https://polyhaven.com/license",
+    "license_file": "ArtSource/v0.1.0/Licenses/CC0-1.0.txt",
+    "processing": "8-bit RGB PNG encoding; image dimensions and appearance retained",
+    "sha256": "4079c2a7aa6ddc968cca7bf01021f91bb869cf85ad5fc0a8e78ef7970ed681a8"
+  },
+  {
+    "path": "ArtSource/v0.1.0/Rock/T_Boulder_D.png",
+    "origin": "Poly Haven / Rock Boulder Dry",
+    "authors": {
+      "Dimitrios Savva": "Photography",
+      "Rico Cilliers": "Processing"
+    },
+    "asset_url": "https://polyhaven.com/a/rock_boulder_dry",
+    "download_url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/rock_boulder_dry/rock_boulder_dry_diff_1k.png",
+    "source_sha256": "0bfb547e1785e4639a3735b2412099dac8d3077e39777299e4e273da6efd8ed5",
+    "license": "CC0 1.0",
+    "license_url": "https://polyhaven.com/license",
+    "license_file": "ArtSource/v0.1.0/Licenses/CC0-1.0.txt",
+    "processing": "8-bit RGB PNG encoding; image dimensions and appearance retained",
+    "sha256": "b5fc6350281f80c21aeeb86c77e157704a0bbc457d049f09adcf97b749bc43eb"
+  },
+  {
+    "path": "ArtSource/v0.1.0/Rock/T_Boulder_N.png",
+    "origin": "Poly Haven / Rock Boulder Dry",
+    "authors": {
+      "Dimitrios Savva": "Photography",
+      "Rico Cilliers": "Processing"
+    },
+    "asset_url": "https://polyhaven.com/a/rock_boulder_dry",
+    "download_url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/rock_boulder_dry/rock_boulder_dry_nor_dx_1k.png",
+    "source_sha256": "f4cde83e23aed4a64abb056609940b999f7ee03e85ba0d303b64790234fdce7e",
+    "license": "CC0 1.0",
+    "license_url": "https://polyhaven.com/license",
+    "license_file": "ArtSource/v0.1.0/Licenses/CC0-1.0.txt",
+    "processing": "8-bit RGB PNG encoding; image dimensions and appearance retained",
+    "sha256": "eaa98c3cea57a8c9a1c1ba35ce73266ae7e063e08976073966d880c67c4c6ad4"
+  },
+  {
+    "path": "ArtSource/v0.1.0/UI/Fonts/EBGaramond-Regular.ttf",
+    "origin": "EB Garamond / EB Garamond Project Authors",
+    "download_url": "https://raw.githubusercontent.com/google/fonts/main/ofl/ebgaramond/EBGaramond%5Bwght%5D.ttf",
+    "source_sha256": "ef9512f92f6d579e5dc75af59a5a4b1b8b47d2eda89e00b954d44520e5369027",
+    "license": "SIL Open Font License 1.1",
+    "license_url": "https://raw.githubusercontent.com/google/fonts/main/ofl/ebgaramond/OFL.txt",
+    "license_file": "ArtSource/v0.1.0/UI/Fonts/EBGaramond-Regular-LICENSE.txt",
+    "processing": "Static instance of wght=400; static naming and style metadata set; glyph design unchanged",
+    "sha256": "d93b03c1b330b9c3e004630acf80737cd84f3ad0990dd8c14394123ed8908f0e"
+  },
+  {
+    "path": "ArtSource/v0.1.0/UI/Fonts/EBGaramond-Bold.ttf",
+    "origin": "EB Garamond / EB Garamond Project Authors",
+    "download_url": "https://raw.githubusercontent.com/google/fonts/main/ofl/ebgaramond/EBGaramond%5Bwght%5D.ttf",
+    "source_sha256": "ef9512f92f6d579e5dc75af59a5a4b1b8b47d2eda89e00b954d44520e5369027",
+    "license": "SIL Open Font License 1.1",
+    "license_url": "https://raw.githubusercontent.com/google/fonts/main/ofl/ebgaramond/OFL.txt",
+    "license_file": "ArtSource/v0.1.0/UI/Fonts/EBGaramond-Bold-LICENSE.txt",
+    "processing": "Static instance of wght=700; static naming and style metadata set; glyph design unchanged",
+    "sha256": "319271b745127d8f8fa2d10a2ce5dd6f8f63d426b4b94a213f063c71987cdf9f"
+  }
+]

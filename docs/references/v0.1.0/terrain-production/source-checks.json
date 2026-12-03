@@ -1,0 +1,66 @@
+{
+  "scope": "ART-001 source geometry and raster checks only; not Unreal acceptance or final art approval",
+  "shape": [
+    4033,
+    4033
+  ],
+  "height_range_m": [
+    -20.0,
+    313.3984375
+  ],
+  "weight_sum_range": [
+    255,
+    255
+  ],
+  "water_values": [
+    0,
+    255
+  ],
+  "turf_or_forest_on_water_pixels": 0,
+  "largest_connected_meadow_ha": 29.7096,
+  "shelf_areas_at_least_0_6_ha": [
+    1.7696,
+    1.5196,
+    0.7364,
+    0.6756
+  ],
+  "ridge_max_crest_offset_outside_gap_m": 16,
+  "west_crest_range_m": [
+    248.078369140625,
+    313.3740539550781
+  ],
+  "low_ridge_crest_range_m": [
+    68.64695739746094,
+    86.63954162597656
+  ],
+  "ridge_transition_note": "Mountain-to-low-ridge shoulders between east coordinates -470 and -240 m are gradual; inspect classification in Unreal.",
+  "water_connected_components_8_neighbour": 1,
+  "water_boundary_crossings": [
+    [
+      -774.3773584905657,
+      350.0
+    ]
+  ],
+  "cascade_channel_top_m": 0.0,
+  "cascade_channel_bottom_m": -8.0,
+  "outer_3500_3800_m_elevation_range": [
+    20.0,
+    20.0
+  ],
+  "outer_beyond_3800_m_values": [
+    -20.0
+  ],
+  "checks": {
+    "all_maps_4033_square": true,
+    "weights_sum_255": true,
+    "no_turf_or_forest_under_water": true,
+    "meadow_at_least_28_ha": true,
+    "at_least_three_shelves": true,
+    "crest_within_30_m": true,
+    "one_connected_water_network": true,
+    "one_outlet_within_50_m": true,
+    "cascade_drop_6_to_10_m": true,
+    "outer_annulus_0_to_40_m": true,
+    "buried_border_minus_20_m": true
+  }
+}

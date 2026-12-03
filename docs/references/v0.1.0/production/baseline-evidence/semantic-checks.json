@@ -1,0 +1,41 @@
+[
+  {
+    "check": "winter atlas split",
+    "result": "PASS",
+    "evidence": "3 deciduous atlases: bark opaque, leaf half entirely transparent"
+  },
+  {
+    "check": "rain flipbook",
+    "result": "PASS",
+    "frame_border_equal": 16,
+    "adjacent_frame_mean_differences": [
+      11.085205078125,
+      9.771916707356771,
+      8.602091471354166,
+      7.6250559488932295,
+      6.8817392985026045,
+      6.3276824951171875,
+      5.8471221923828125,
+      5.883087158203125,
+      6.3678741455078125,
+      7.019012451171875,
+      8.040471394856771,
+      8.842157999674479,
+      9.971491495768229,
+      11.398996988932291,
+      11.440663655598959,
+      11.498560587565104
+    ],
+    "loop_step_mean_difference": 11.498560587565104
+  },
+  {
+    "check": "font weights and glyphs",
+    "result": "PASS",
+    "evidence": "Static 400/700; U+0020\u2013007E and U+00B7"
+  },
+  {
+    "check": "runtime import and visual review",
+    "result": "NOT RUN",
+    "evidence": "No Unreal project or imported assets; source checks cannot establish PT-27"
+  }
+]

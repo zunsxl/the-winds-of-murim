@@ -1,0 +1,534 @@
+[
+  {
+    "file": "ArtSource/v0.1.0/Rock/SM_CliffFace_A.fbx",
+    "sha256": "29b192967b3367714a1bcc70d6060451564fef36298ae32833becbd5492e0ebe",
+    "object_types": [
+      "MESH"
+    ],
+    "triangles": 55200,
+    "all_faces_triangles": true,
+    "materials": 1,
+    "uv_layers": 1,
+    "uv_min": 0.0009705553529784083,
+    "uv_max": 0.9984316825866699,
+    "bounds_m": [
+      [
+        -15.21672534942627,
+        -16.42024040222168,
+        0.0
+      ],
+      [
+        15.21672534942627,
+        16.42024040222168,
+        30.0
+      ]
+    ],
+    "boundary_edges": 0,
+    "nonmanifold_edges": 0,
+    "closed_rock_check": "PASS"
+  },
+  {
+    "file": "ArtSource/v0.1.0/Rock/SM_CliffFace_B.fbx",
+    "sha256": "30b5a84a1f3919e4d45e3a957f3638e207ee5400e264b06b22f01b81fe757867",
+    "object_types": [
+      "MESH"
+    ],
+    "triangles": 55200,
+    "all_faces_triangles": true,
+    "materials": 1,
+    "uv_layers": 1,
+    "uv_min": 0.0009705553529784083,
+    "uv_max": 0.9984316825866699,
+    "bounds_m": [
+      [
+        -14.457874298095703,
+        -16.826702117919922,
+        0.0
+      ],
+      [
+        14.457874298095703,
+        16.826702117919922,
+        30.0
+      ]
+    ],
+    "boundary_edges": 0,
+    "nonmanifold_edges": 0,
+    "closed_rock_check": "PASS"
+  },
+  {
+    "file": "ArtSource/v0.1.0/Rock/SM_Outcrop_A.fbx",
+    "sha256": "da5606ccb2f520d655e4b60b16a345dd7a20472f2d585770ca3f3b53f28218fb",
+    "object_types": [
+      "MESH"
+    ],
+    "triangles": 12416,
+    "all_faces_triangles": true,
+    "materials": 1,
+    "uv_layers": 1,
+    "uv_min": 0.00021300000662449747,
+    "uv_max": 0.9997869729995728,
+    "bounds_m": [
+      [
+        -9.006532669067383,
+        -17.599889755249023,
+        0.0
+      ],
+      [
+        9.006532669067383,
+        17.599889755249023,
+        8.0
+      ]
+    ],
+    "boundary_edges": 0,
+    "nonmanifold_edges": 0,
+    "closed_rock_check": "PASS"
+  },
+  {
+    "file": "ArtSource/v0.1.0/Rock/SM_Outcrop_B.fbx",
+    "sha256": "a7613ef83c6d3d8099de9646224064d6309c2546d2f1a3f02ce82c878e80f6e8",
+    "object_types": [
+      "MESH"
+    ],
+    "triangles": 12416,
+    "all_faces_triangles": true,
+    "materials": 1,
+    "uv_layers": 1,
+    "uv_min": 0.00021300000662449747,
+    "uv_max": 0.9997869729995728,
+    "bounds_m": [
+      [
+        -11.155771255493164,
+        -18.118804931640625,
+        0.0
+      ],
+      [
+        11.155771255493164,
+        18.118804931640625,
+        8.0
+      ]
+    ],
+    "boundary_edges": 0,
+    "nonmanifold_edges": 0,
+    "closed_rock_check": "PASS"
+  },
+  {
+    "file": "ArtSource/v0.1.0/Rock/SM_Boulder_A.fbx",
+    "sha256": "45f7e6bf0aade9bea6c7b04a306c9df1c9b975aec787cf406d5466c7221b2297",
+    "object_types": [
+      "MESH"
+    ],
+    "triangles": 7360,
+    "all_faces_triangles": true,
+    "materials": 1,
+    "uv_layers": 1,
+    "uv_min": 0.0002054793731076643,
+    "uv_max": 0.9984440803527832,
+    "bounds_m": [
+      [
+        -1.1752254962921143,
+        -2.2267942428588867,
+        0.0
+      ],
+      [
+        1.1752254962921143,
+        2.2267942428588867,
+        2.0
+      ]
+    ],
+    "boundary_edges": 0,
+    "nonmanifold_edges": 0,
+    "closed_rock_check": "PASS"
+  },
+  {
+    "file": "ArtSource/v0.1.0/Rock/SM_Boulder_B.fbx",
+    "sha256": "93eac28584aec4b0dc83a1bc93c6d3fb49b34180de080a00073bf55905216e9e",
+    "object_types": [
+      "MESH"
+    ],
+    "triangles": 7360,
+    "all_faces_triangles": true,
+    "materials": 1,
+    "uv_layers": 1,
+    "uv_min": 0.0002054793731076643,
+    "uv_max": 0.9984440803527832,
+    "bounds_m": [
+      [
+        -1.4974373579025269,
+        -2.378091335296631,
+        0.0
+      ],
+      [
+        1.4974373579025269,
+        2.378091335296631,
+        2.0
+      ]
+    ],
+    "boundary_edges": 0,
+    "nonmanifold_edges": 0,
+    "closed_rock_check": "PASS"
+  },
+  {
+    "file": "ArtSource/v0.1.0/Trees/SM_TreeGold_A.fbx",
+    "sha256": "dd1814e8382df1f91707fe98035c937b41ab87ff6ada506a2e99ccce1b573518",
+    "object_types": [
+      "MESH"
+    ],
+    "triangles": 18708,
+    "all_faces_triangles": true,
+    "materials": 1,
+    "uv_layers": 1,
+    "uv_min": 0.0,
+    "uv_max": 1.0,
+    "bounds_m": [
+      [
+        -6.371339797973633,
+        -5.229426383972168,
+        0.0
+      ],
+      [
+        6.371339797973633,
+        5.229426383972168,
+        18.0
+      ]
+    ],
+    "boundary_edges": 13000,
+    "nonmanifold_edges": 13000,
+    "closed_rock_check": "Not required for foliage/range surfaces"
+  },
+  {
+    "file": "ArtSource/v0.1.0/Trees/SM_TreeGold_B.fbx",
+    "sha256": "7034d3ba862ee5f0f6d787c0c94a134368a6f166a05ef89b7ad917a821fb0093",
+    "object_types": [
+      "MESH"
+    ],
+    "triangles": 18708,
+    "all_faces_triangles": true,
+    "materials": 1,
+    "uv_layers": 1,
+    "uv_min": 0.0,
+    "uv_max": 1.0,
+    "bounds_m": [
+      [
+        -6.5320725440979,
+        -5.2769951820373535,
+        0.0
+      ],
+      [
+        6.5320725440979,
+        5.2769951820373535,
+        18.0
+      ]
+    ],
+    "boundary_edges": 13000,
+    "nonmanifold_edges": 13000,
+    "closed_rock_check": "Not required for foliage/range surfaces"
+  },
+  {
+    "file": "ArtSource/v0.1.0/Trees/SM_TreeRed_A.fbx",
+    "sha256": "447d85cd2b3c6d99467e6c67fd6acaf2d149f81c2e0e84ecc57dfa2c907de6ab",
+    "object_types": [
+      "MESH"
+    ],
+    "triangles": 18708,
+    "all_faces_triangles": true,
+    "materials": 1,
+    "uv_layers": 1,
+    "uv_min": 0.0,
+    "uv_max": 1.0,
+    "bounds_m": [
+      [
+        -5.216224193572998,
+        -5.298758506774902,
+        0.0
+      ],
+      [
+        5.216224193572998,
+        5.298758506774902,
+        16.0
+      ]
+    ],
+    "boundary_edges": 13000,
+    "nonmanifold_edges": 13000,
+    "closed_rock_check": "Not required for foliage/range surfaces"
+  },
+  {
+    "file": "ArtSource/v0.1.0/Trees/SM_TreeRed_B.fbx",
+    "sha256": "29c43a68fc2ed7b74a17b63c16df051101e6645d8781d73d7cb523709f8cd0e3",
+    "object_types": [
+      "MESH"
+    ],
+    "triangles": 18708,
+    "all_faces_triangles": true,
+    "materials": 1,
+    "uv_layers": 1,
+    "uv_min": 0.0,
+    "uv_max": 1.0,
+    "bounds_m": [
+      [
+        -4.950281620025635,
+        -5.428400993347168,
+        0.0
+      ],
+      [
+        4.950281620025635,
+        5.428400993347168,
+        16.0
+      ]
+    ],
+    "boundary_edges": 13000,
+    "nonmanifold_edges": 13000,
+    "closed_rock_check": "Not required for foliage/range surfaces"
+  },
+  {
+    "file": "ArtSource/v0.1.0/Trees/SM_TreeBlossom_A.fbx",
+    "sha256": "078991bb6fbc27a98aca4a2ab7afca1b91f2d5eb3fab8f6b2d1fac7174764249",
+    "object_types": [
+      "MESH"
+    ],
+    "triangles": 15628,
+    "all_faces_triangles": true,
+    "materials": 1,
+    "uv_layers": 1,
+    "uv_min": 0.0,
+    "uv_max": 1.0,
+    "bounds_m": [
+      [
+        -4.286200523376465,
+        -4.375973701477051,
+        0.0
+      ],
+      [
+        4.286200523376465,
+        4.375973701477051,
+        9.0
+      ]
+    ],
+    "boundary_edges": 10800,
+    "nonmanifold_edges": 10800,
+    "closed_rock_check": "Not required for foliage/range surfaces"
+  },
+  {
+    "file": "ArtSource/v0.1.0/Trees/SM_TreeBlossom_B.fbx",
+    "sha256": "0517f2f3729208dcea49ba6b5e6e61333f22348970b8fe1aaf5b59c9719fd895",
+    "object_types": [
+      "MESH"
+    ],
+    "triangles": 15628,
+    "all_faces_triangles": true,
+    "materials": 1,
+    "uv_layers": 1,
+    "uv_min": 0.0,
+    "uv_max": 1.0,
+    "bounds_m": [
+      [
+        -4.252933025360107,
+        -4.029472351074219,
+        0.0
+      ],
+      [
+        4.252933025360107,
+        4.029472351074219,
+        9.0
+      ]
+    ],
+    "boundary_edges": 10800,
+    "nonmanifold_edges": 10800,
+    "closed_rock_check": "Not required for foliage/range surfaces"
+  },
+  {
+    "file": "ArtSource/v0.1.0/Trees/SM_TreePine_A.fbx",
+    "sha256": "f18870cc6ad28a14117289f2c6ceb1a1548c9555cbbeb11ff71a704b07c67a9e",
+    "object_types": [
+      "MESH"
+    ],
+    "triangles": 13120,
+    "all_faces_triangles": true,
+    "materials": 1,
+    "uv_layers": 1,
+    "uv_min": 0.0,
+    "uv_max": 1.0,
+    "bounds_m": [
+      [
+        -3.839433193206787,
+        -3.558171272277832,
+        0.0
+      ],
+      [
+        3.839433193206787,
+        3.558171272277832,
+        20.0
+      ]
+    ],
+    "boundary_edges": 11180,
+    "nonmanifold_edges": 11180,
+    "closed_rock_check": "Not required for foliage/range surfaces"
+  },
+  {
+    "file": "ArtSource/v0.1.0/Trees/SM_TreePine_B.fbx",
+    "sha256": "b0909d092267b28516de1638ccc06d181b1f65dd51f6ee8730ff8b9dfc70ab54",
+    "object_types": [
+      "MESH"
+    ],
+    "triangles": 13120,
+    "all_faces_triangles": true,
+    "materials": 1,
+    "uv_layers": 1,
+    "uv_min": 0.0,
+    "uv_max": 1.0,
+    "bounds_m": [
+      [
+        -3.6315758228302,
+        -3.3489251136779785,
+        0.0
+      ],
+      [
+        3.6315758228302,
+        3.3489251136779785,
+        20.0
+      ]
+    ],
+    "boundary_edges": 11180,
+    "nonmanifold_edges": 11180,
+    "closed_rock_check": "Not required for foliage/range surfaces"
+  },
+  {
+    "file": "ArtSource/v0.1.0/Undergrowth/SM_TallGrass.fbx",
+    "sha256": "d39edf5e5205019d78e1124b4e85fe1652baa88af6ea9c24d2b60fe60a5c85d1",
+    "object_types": [
+      "MESH"
+    ],
+    "triangles": 60,
+    "all_faces_triangles": true,
+    "materials": 1,
+    "uv_layers": 1,
+    "uv_min": 0.03125,
+    "uv_max": 0.96875,
+    "bounds_m": [
+      [
+        -0.6635934114456177,
+        -0.6252768039703369,
+        0.0
+      ],
+      [
+        0.6635934114456177,
+        0.6252768039703369,
+        0.8999999761581421
+      ]
+    ],
+    "boundary_edges": 120,
+    "nonmanifold_edges": 120,
+    "closed_rock_check": "Not required for foliage/range surfaces"
+  },
+  {
+    "file": "ArtSource/v0.1.0/Undergrowth/SM_Shrub.fbx",
+    "sha256": "ccb0dae4a733b3c02010241ef1e10230a64d6aebc64e94154a87d6442542242d",
+    "object_types": [
+      "MESH"
+    ],
+    "triangles": 398,
+    "all_faces_triangles": true,
+    "materials": 1,
+    "uv_layers": 1,
+    "uv_min": 0.029296875,
+    "uv_max": 0.970703125,
+    "bounds_m": [
+      [
+        -0.7029927372932434,
+        -0.7555041909217834,
+        0.0
+      ],
+      [
+        0.7029927372932434,
+        0.7555041909217834,
+        1.5999999046325684
+      ]
+    ],
+    "boundary_edges": 340,
+    "nonmanifold_edges": 340,
+    "closed_rock_check": "Not required for foliage/range surfaces"
+  },
+  {
+    "file": "ArtSource/v0.1.0/Undergrowth/SM_Wildflower.fbx",
+    "sha256": "2b1e4f83ae02ebda02dc3e0ab47378fa0f729dc516e7014c9015c8ab0c9ea69d",
+    "object_types": [
+      "MESH"
+    ],
+    "triangles": 40,
+    "all_faces_triangles": true,
+    "materials": 1,
+    "uv_layers": 1,
+    "uv_min": 0.03125,
+    "uv_max": 0.96875,
+    "bounds_m": [
+      [
+        -0.4235896170139313,
+        -0.6123510003089905,
+        0.0
+      ],
+      [
+        0.4235896170139313,
+        0.6123510003089905,
+        0.5
+      ]
+    ],
+    "boundary_edges": 80,
+    "nonmanifold_edges": 80,
+    "closed_rock_check": "Not required for foliage/range surfaces"
+  },
+  {
+    "file": "ArtSource/v0.1.0/Undergrowth/SM_Reed.fbx",
+    "sha256": "ac35f313b2b074251b39f187a2c1cf20acc57915d9ee9c986cb1388c306baafd",
+    "object_types": [
+      "MESH"
+    ],
+    "triangles": 80,
+    "all_faces_triangles": true,
+    "materials": 1,
+    "uv_layers": 1,
+    "uv_min": 0.03125,
+    "uv_max": 0.96875,
+    "bounds_m": [
+      [
+        -0.5674054026603699,
+        -0.5858367085456848,
+        0.0
+      ],
+      [
+        0.5674054026603699,
+        0.5858367085456848,
+        2.0
+      ]
+    ],
+    "boundary_edges": 160,
+    "nonmanifold_edges": 160,
+    "closed_rock_check": "Not required for foliage/range surfaces"
+  },
+  {
+    "file": "ArtSource/v0.1.0/Ranges/SM_DistantRanges.fbx",
+    "sha256": "62b67c152f2f30ce293dba24a1395e699d0f9357369935a7f0ced70ca876ce70",
+    "object_types": [
+      "MESH"
+    ],
+    "triangles": 76800,
+    "all_faces_triangles": true,
+    "materials": 1,
+    "uv_layers": 1,
+    "uv_min": 0.0,
+    "uv_max": 1.0,
+    "bounds_m": [
+      [
+        -15999.9892578125,
+        -15999.9892578125,
+        -30.0
+      ],
+      [
+        15999.9892578125,
+        15999.9892578125,
+        2000.0
+      ]
+    ],
+    "boundary_edges": 1400,
+    "nonmanifold_edges": 1400,
+    "closed_rock_check": "Not required for foliage/range surfaces"
+  }
+]

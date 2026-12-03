@@ -1,0 +1,42 @@
+{
+  "schemaVersion": 1,
+  "sunPeakElevationDeg": 58.0,
+  "moonPeakElevationDeg": 50.0,
+  "autoExposureMinEv": -4.0,
+  "autoExposureMaxEv": 15.0,
+  "moods": {
+    "Spring_Dawn": { "keyLux": 25000.0, "keyTempK": 4000.0, "fogDensity": 0.015, "saturation": 1.00, "exposureBias": 0.0 },
+    "Spring_Day": { "keyLux": 90000.0, "keyTempK": 5600.0, "fogDensity": 0.008, "saturation": 1.00, "exposureBias": 0.0 },
+    "Spring_Dusk": { "keyLux": 22000.0, "keyTempK": 3400.0, "fogDensity": 0.010, "saturation": 1.00, "exposureBias": -0.3 },
+    "Spring_Night": { "keyLux": 0.6, "keyTempK": 8000.0, "fogDensity": 0.008, "saturation": 0.75, "exposureBias": -2.2 },
+    "Summer_Dawn": { "keyLux": 25000.0, "keyTempK": 4200.0, "fogDensity": 0.012, "saturation": 1.00, "exposureBias": 0.0 },
+    "Summer_Day": { "keyLux": 100000.0, "keyTempK": 5800.0, "fogDensity": 0.006, "saturation": 1.05, "exposureBias": 0.0 },
+    "Summer_Dusk": { "keyLux": 22000.0, "keyTempK": 3600.0, "fogDensity": 0.008, "saturation": 1.05, "exposureBias": -0.3 },
+    "Summer_Night": { "keyLux": 0.6, "keyTempK": 8000.0, "fogDensity": 0.006, "saturation": 0.75, "exposureBias": -2.2 },
+    "Autumn_Dawn": { "keyLux": 23000.0, "keyTempK": 3800.0, "fogDensity": 0.018, "saturation": 1.05, "exposureBias": 0.0 },
+    "Autumn_Day": { "keyLux": 85000.0, "keyTempK": 5400.0, "fogDensity": 0.010, "saturation": 1.05, "exposureBias": 0.0 },
+    "Autumn_Dusk": { "keyLux": 20000.0, "keyTempK": 3200.0, "fogDensity": 0.012, "saturation": 1.05, "exposureBias": -0.3 },
+    "Autumn_Night": { "keyLux": 0.6, "keyTempK": 8000.0, "fogDensity": 0.010, "saturation": 0.75, "exposureBias": -2.2 },
+    "Winter_Dawn": { "keyLux": 20000.0, "keyTempK": 4500.0, "fogDensity": 0.012, "saturation": 0.90, "exposureBias": 0.0 },
+    "Winter_Day": { "keyLux": 70000.0, "keyTempK": 6200.0, "fogDensity": 0.008, "saturation": 0.90, "exposureBias": 0.0 },
+    "Winter_Dusk": { "keyLux": 18000.0, "keyTempK": 3800.0, "fogDensity": 0.010, "saturation": 0.90, "exposureBias": -0.3 },
+    "Winter_Night": { "keyLux": 0.6, "keyTempK": 8500.0, "fogDensity": 0.008, "saturation": 0.70, "exposureBias": -2.2 }
+  },
+  "weatherModifiers": {
+    "Overcast": { "keyLuxScale": 0.25, "fogDensityAdd": 0.004, "saturationScale": 0.90, "exposureBiasAdd": -0.2 },
+    "Rain": { "keyLuxScale": 0.15, "fogDensityAdd": 0.012, "saturationScale": 0.85, "exposureBiasAdd": -0.3 },
+    "Mist": { "keyLuxScale": 0.70, "fogDensityAdd": 0.0, "saturationScale": 0.95, "exposureBiasAdd": 0.0 },
+    "Snow": { "keyLuxScale": 0.30, "fogDensityAdd": 0.010, "saturationScale": 0.85, "exposureBiasAdd": 0.1 }
+  },
+  "motion": {
+    "cloudDriftCmPerS": 1000.0,
+    "riverFlowCmPerS": 120.0,
+    "streamFlowCmPerS": 220.0,
+    "treeSwayMaxCm": 45.0,
+    "treeSwayPeriodS": 4.5,
+    "grassSwayMaxCm": 12.0,
+    "gustWavelengthCm": 4000.0,
+    "gustSpeedCmPerS": 500.0,
+    "gustBrightness": 0.08
+  }
+}

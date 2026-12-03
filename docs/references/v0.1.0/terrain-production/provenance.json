@@ -1,0 +1,55 @@
+{
+  "status": "Initial source-art pass; Unreal integration and visual approval pending",
+  "art_ids": [
+    "ART-001",
+    "ART-017"
+  ],
+  "basis_commit": "f9ab0821b0820685a6d9d0e0979361825a4288d7",
+  "origin": "Made for this project through original numerical terrain authoring; no external asset or reference pixels used",
+  "third_party_asset_license": "Not applicable: original project-made art",
+  "generator": "generate_landform.py",
+  "shelf_centres_north_east_m": [
+    [
+      430,
+      -405
+    ],
+    [
+      -25,
+      -425
+    ],
+    [
+      -400,
+      -400
+    ]
+  ],
+  "files": [
+    {
+      "path": "ArtSource/v0.1.0/Landform/T_HomeValley_Height.png",
+      "sha256": "65f9e6cad8fa02376c434962ecabf553823a53a35410761ef62454cead32c342"
+    },
+    {
+      "path": "ArtSource/v0.1.0/Landform/T_HomeValley_Layer_Earth.png",
+      "sha256": "76e5497da8486fd3de5270ba36d263dd65b90c78d0608590068bd74f5c4211d2"
+    },
+    {
+      "path": "ArtSource/v0.1.0/Landform/T_HomeValley_Layer_ForestFloor.png",
+      "sha256": "637a273b2eaf2766a365b25085d396f0194351fcf3a75ab940439e921d1ff891"
+    },
+    {
+      "path": "ArtSource/v0.1.0/Landform/T_HomeValley_Layer_Gravel.png",
+      "sha256": "0110a04554fcdb731e1137971fde0077c019eb9faf8fe508e8573ec8c5378315"
+    },
+    {
+      "path": "ArtSource/v0.1.0/Landform/T_HomeValley_Layer_Scree.png",
+      "sha256": "45f4bdd4adc57f49ce77ee71ce78efb3d3ae9161d03469a9c988905d7a327e95"
+    },
+    {
+      "path": "ArtSource/v0.1.0/Landform/T_HomeValley_Layer_Turf.png",
+      "sha256": "0a39fe02fc5bbee31bd08d0ee8903856bfcfaa35d686dfcbcdd10777cbb2a87f"
+    },
+    {
+      "path": "ArtSource/v0.1.0/Landform/T_HomeValley_Water.png",
+      "sha256": "4a87dd6c571a57f04f6ea139cd91965f567c5226dbc302a44fd34aaaea5d40cd"
+    }
+  ]
+}

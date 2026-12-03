@@ -1,0 +1,26 @@
+[
+  {
+    "asset": "Grass004",
+    "source_file": "fidelity-candidates/library/Grass004_1K-PNG_Color.png",
+    "source_url": "https://ambientcg.com/get?file=Grass004_1K-PNG.zip",
+    "source_sha256": "1c504b956e5550fedd8822e7e2135fe45f513bc1212f72ed67885de1002fabb6",
+    "archive_sha256": "9bdb8a28536f437e910824096dd8a3d8276d5186a27ad067dea4e2e762a6981b",
+    "archive_member": "Grass004_1K-PNG_Color.png",
+    "origin": "ambientCG / Grass 004",
+    "asset_url": "https://ambientcg.com/a/Grass004",
+    "license": "CC0 1.0",
+    "license_url": "https://docs.ambientcg.com/license/"
+  },
+  {
+    "asset": "Grass004",
+    "source_file": "fidelity-candidates/library/Grass004_1K-PNG_NormalDX.png",
+    "source_url": "https://ambientcg.com/get?file=Grass004_1K-PNG.zip",
+    "source_sha256": "9c09b8e57b2e83cebc93562de979f498c041b609be5e000700d9fbee9d93bd0e",
+    "archive_sha256": "9bdb8a28536f437e910824096dd8a3d8276d5186a27ad067dea4e2e762a6981b",
+    "archive_member": "Grass004_1K-PNG_NormalDX.png",
+    "origin": "ambientCG / Grass 004",
+    "asset_url": "https://ambientcg.com/a/Grass004",
+    "license": "CC0 1.0",
+    "license_url": "https://docs.ambientcg.com/license/"
+  }
+]

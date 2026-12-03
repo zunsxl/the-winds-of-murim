@@ -1,0 +1,26 @@
+{
+  "source_commit": "7f5da53",
+  "review_commit": "8557505",
+  "branch": "v0.1.0-spec",
+  "remote": "https://github.com/zunsxl/the-winds-of-murim.git",
+  "owner_approval": "Approved. Push it to the PR.",
+  "approval_decision": "DEC-062",
+  "initial_attempt": {
+    "push_status": "BLOCKED_HTTP_403",
+    "denied_login": "zunsxl",
+    "remote_head_at_attempt": "f9ab0821b0820685a6d9d0e0979361825a4288d7",
+    "remote_lfs_upload": "NOT_VERIFIED"
+  },
+  "retry_preflight": {
+    "github_has_push_permission": true,
+    "date": "2026-12-03",
+    "command": "git push origin HEAD:refs/heads/v0.1.0-spec"
+  },
+  "validation": {
+    "contracted_source_hashes_verified": 122,
+    "staged_binary_lfs_pointers_verified": 179,
+    "unreal_captures": 0,
+    "wwm_scored_passes": 0
+  },
+  "note": "Historical initial failure and retry preflight; final push result is reported on PR #3 and in the delivery response. In-engine scoring remains unmeasured."
+}

@@ -1,0 +1,1394 @@
+[
+  {
+    "path": "ArtSource/v0.1.0/Trees/T_TreeGold_Spring_D.png",
+    "sha256": "716904cb516ddeae6baa059e09bd159dffd2797350600df678e5ca08037b1f50",
+    "origin": "Original project artwork from retained image-generated botanical sources",
+    "license": "Original project art; no third-party image input",
+    "authoring_script": "prepare_fidelity_textures.py",
+    "processing": "2048 RGBA atlas; bark periodic and opaque; common registered summer sprig, padded alpha cleanup and RGB dilation; seasonal leaf colour only; winter foliage alpha zero; spring blossom overlays retain shared woody branch",
+    "inputs": [
+      {
+        "path": "docs/references/v0.1.0/production/fidelity-candidates/gold-summer-atlas-generated.png",
+        "sha256": "aaebe4bec52f808789f83626ab8320ccff9bf62c16b6fa67ea17360aeb65e027",
+        "origin": "Original OpenAI image_gen source for The Winds of Murim",
+        "license": "Original project art; no third-party image input"
+      }
+    ]
+  },
+  {
+    "path": "ArtSource/v0.1.0/Trees/T_TreeGold_Summer_D.png",
+    "sha256": "b5d1cc6f539f134eb7cf1267b3c6e7247ecebabfa4dc0463c2cd6645cc9fcc8c",
+    "origin": "Original project artwork from retained image-generated botanical sources",
+    "license": "Original project art; no third-party image input",
+    "authoring_script": "prepare_fidelity_textures.py",
+    "processing": "2048 RGBA atlas; bark periodic and opaque; common registered summer sprig, padded alpha cleanup and RGB dilation; seasonal leaf colour only; winter foliage alpha zero; spring blossom overlays retain shared woody branch",
+    "inputs": [
+      {
+        "path": "docs/references/v0.1.0/production/fidelity-candidates/gold-summer-atlas-generated.png",
+        "sha256": "aaebe4bec52f808789f83626ab8320ccff9bf62c16b6fa67ea17360aeb65e027",
+        "origin": "Original OpenAI image_gen source for The Winds of Murim",
+        "license": "Original project art; no third-party image input"
+      }
+    ]
+  },
+  {
+    "path": "ArtSource/v0.1.0/Trees/T_TreeGold_Autumn_D.png",
+    "sha256": "73ed14cd1f140b2388a1ea68fed427d848c6181dc62cce7899fa8fc9379669ed",
+    "origin": "Original project artwork from retained image-generated botanical sources",
+    "license": "Original project art; no third-party image input",
+    "authoring_script": "prepare_fidelity_textures.py",
+    "processing": "2048 RGBA atlas; bark periodic and opaque; common registered summer sprig, padded alpha cleanup and RGB dilation; seasonal leaf colour only; winter foliage alpha zero; spring blossom overlays retain shared woody branch",
+    "inputs": [
+      {
+        "path": "docs/references/v0.1.0/production/fidelity-candidates/gold-summer-atlas-generated.png",
+        "sha256": "aaebe4bec52f808789f83626ab8320ccff9bf62c16b6fa67ea17360aeb65e027",
+        "origin": "Original OpenAI image_gen source for The Winds of Murim",
+        "license": "Original project art; no third-party image input"
+      }
+    ]
+  },
+  {
+    "path": "ArtSource/v0.1.0/Trees/T_TreeGold_Winter_D.png",
+    "sha256": "a4d7c145d3c7c58f09b9a99a292a30c6696b2842db1f31109d04c8989e6238bf",
+    "origin": "Original project artwork from retained image-generated botanical sources",
+    "license": "Original project art; no third-party image input",
+    "authoring_script": "prepare_fidelity_textures.py",
+    "processing": "2048 RGBA atlas; bark periodic and opaque; common registered summer sprig, padded alpha cleanup and RGB dilation; seasonal leaf colour only; winter foliage alpha zero; spring blossom overlays retain shared woody branch",
+    "inputs": [
+      {
+        "path": "docs/references/v0.1.0/production/fidelity-candidates/gold-summer-atlas-generated.png",
+        "sha256": "aaebe4bec52f808789f83626ab8320ccff9bf62c16b6fa67ea17360aeb65e027",
+        "origin": "Original OpenAI image_gen source for The Winds of Murim",
+        "license": "Original project art; no third-party image input"
+      }
+    ]
+  },
+  {
+    "path": "ArtSource/v0.1.0/Trees/T_TreeGold_N.png",
+    "sha256": "022107f59687c7341c95c87b98107936a3351477d00af054a6e86064d2c504ab",
+    "origin": "Original project artwork from retained image-generated botanical sources",
+    "license": "Original project art; no third-party image input",
+    "authoring_script": "prepare_fidelity_textures.py",
+    "processing": "DirectX normal; restrained diffuse-derived bark relief, neutral shared foliage normal; no claim of measured geometry",
+    "inputs": [
+      {
+        "path": "docs/references/v0.1.0/production/fidelity-candidates/gold-summer-atlas-generated.png",
+        "sha256": "aaebe4bec52f808789f83626ab8320ccff9bf62c16b6fa67ea17360aeb65e027",
+        "origin": "Original OpenAI image_gen source for The Winds of Murim",
+        "license": "Original project art; no third-party image input"
+      }
+    ]
+  },
+  {
+    "path": "ArtSource/v0.1.0/Trees/T_TreeRed_Spring_D.png",
+    "sha256": "b9e7a0c19f6c0d05be836903d4c6dc522777005b4379c97c7216fc512ded6d73",
+    "origin": "Original project artwork from retained image-generated botanical sources",
+    "license": "Original project art; no third-party image input",
+    "authoring_script": "prepare_fidelity_textures.py",
+    "processing": "2048 RGBA atlas; bark periodic and opaque; common registered summer sprig, padded alpha cleanup and RGB dilation; seasonal leaf colour only; winter foliage alpha zero; spring blossom overlays retain shared woody branch",
+    "inputs": [
+      {
+        "path": "docs/references/v0.1.0/production/fidelity-candidates/red-summer-atlas-generated.png",
+        "sha256": "84c1ad1f58f8fa7e318858dfd057fcf2e7113fc7f645ccda6d21baf72394ac21",
+        "origin": "Original OpenAI image_gen source for The Winds of Murim",
+        "license": "Original project art; no third-party image input"
+      }
+    ]
+  },
+  {
+    "path": "ArtSource/v0.1.0/Trees/T_TreeRed_Summer_D.png",
+    "sha256": "e037ea3cba188f42a8ab89f6240b523e73d98422ff79b02f59b7f27994724651",
+    "origin": "Original project artwork from retained image-generated botanical sources",
+    "license": "Original project art; no third-party image input",
+    "authoring_script": "prepare_fidelity_textures.py",
+    "processing": "2048 RGBA atlas; bark periodic and opaque; common registered summer sprig, padded alpha cleanup and RGB dilation; seasonal leaf colour only; winter foliage alpha zero; spring blossom overlays retain shared woody branch",
+    "inputs": [
+      {
+        "path": "docs/references/v0.1.0/production/fidelity-candidates/red-summer-atlas-generated.png",
+        "sha256": "84c1ad1f58f8fa7e318858dfd057fcf2e7113fc7f645ccda6d21baf72394ac21",
+        "origin": "Original OpenAI image_gen source for The Winds of Murim",
+        "license": "Original project art; no third-party image input"
+      }
+    ]
+  },
+  {
+    "path": "ArtSource/v0.1.0/Trees/T_TreeRed_Autumn_D.png",
+    "sha256": "9d4d21749e34e826f300f7bd1d7786e2cc4036fd509f309322333f0b631bf575",
+    "origin": "Original project artwork from retained image-generated botanical sources",
+    "license": "Original project art; no third-party image input",
+    "authoring_script": "prepare_fidelity_textures.py",
+    "processing": "2048 RGBA atlas; bark periodic and opaque; common registered summer sprig, padded alpha cleanup and RGB dilation; seasonal leaf colour only; winter foliage alpha zero; spring blossom overlays retain shared woody branch",
+    "inputs": [
+      {
+        "path": "docs/references/v0.1.0/production/fidelity-candidates/red-summer-atlas-generated.png",
+        "sha256": "84c1ad1f58f8fa7e318858dfd057fcf2e7113fc7f645ccda6d21baf72394ac21",
+        "origin": "Original OpenAI image_gen source for The Winds of Murim",
+        "license": "Original project art; no third-party image input"
+      }
+    ]
+  },
+  {
+    "path": "ArtSource/v0.1.0/Trees/T_TreeRed_Winter_D.png",
+    "sha256": "2c11da98742bc0114d8d2f4ab7336eee8e9bad7591e937175ade5513eaa9ee1f",
+    "origin": "Original project artwork from retained image-generated botanical sources",
+    "license": "Original project art; no third-party image input",
+    "authoring_script": "prepare_fidelity_textures.py",
+    "processing": "2048 RGBA atlas; bark periodic and opaque; common registered summer sprig, padded alpha cleanup and RGB dilation; seasonal leaf colour only; winter foliage alpha zero; spring blossom overlays retain shared woody branch",
+    "inputs": [
+      {
+        "path": "docs/references/v0.1.0/production/fidelity-candidates/red-summer-atlas-generated.png",
+        "sha256": "84c1ad1f58f8fa7e318858dfd057fcf2e7113fc7f645ccda6d21baf72394ac21",
+        "origin": "Original OpenAI image_gen source for The Winds of Murim",
+        "license": "Original project art; no third-party image input"
+      }
+    ]
+  },
+  {
+    "path": "ArtSource/v0.1.0/Trees/T_TreeRed_N.png",
+    "sha256": "c8fdc547caf06337cbcdc831cf7b18560692fcdbcafbce02f72bb45d0422b2a0",
+    "origin": "Original project artwork from retained image-generated botanical sources",
+    "license": "Original project art; no third-party image input",
+    "authoring_script": "prepare_fidelity_textures.py",
+    "processing": "DirectX normal; restrained diffuse-derived bark relief, neutral shared foliage normal; no claim of measured geometry",
+    "inputs": [
+      {
+        "path": "docs/references/v0.1.0/production/fidelity-candidates/red-summer-atlas-generated.png",
+        "sha256": "84c1ad1f58f8fa7e318858dfd057fcf2e7113fc7f645ccda6d21baf72394ac21",
+        "origin": "Original OpenAI image_gen source for The Winds of Murim",
+        "license": "Original project art; no third-party image input"
+      }
+    ]
+  },
+  {
+    "path": "ArtSource/v0.1.0/Trees/T_TreeBlossom_Spring_D.png",
+    "sha256": "5f4f2db1d6e48ac4e5b1c59fde8e9872b06cf338f66d3a81ab5732c87c005aab",
+    "origin": "Original project artwork from retained image-generated botanical sources",
+    "license": "Original project art; no third-party image input",
+    "authoring_script": "prepare_fidelity_textures.py",
+    "processing": "2048 RGBA atlas; bark periodic and opaque; common registered summer sprig, padded alpha cleanup and RGB dilation; seasonal leaf colour only; winter foliage alpha zero; spring blossom overlays retain shared woody branch",
+    "inputs": [
+      {
+        "path": "docs/references/v0.1.0/production/fidelity-candidates/blossom-summer-atlas-generated.png",
+        "sha256": "450f6c1807f495283444b162bc8afd93f2b16e060e7405e06948dc2dac01354c",
+        "origin": "Original OpenAI image_gen source for The Winds of Murim",
+        "license": "Original project art; no third-party image input"
+      },
+      {
+        "path": "docs/references/v0.1.0/production/fidelity-candidates/blossom-spring-sprig-generated.png",
+        "sha256": "213b517cbbfb203895899697acc41cd5db2d3010d8965f5d00888ae9241bf5aa",
+        "origin": "Original OpenAI image_gen source for The Winds of Murim",
+        "license": "Original project art; no third-party image input"
+      }
+    ]
+  },
+  {
+    "path": "ArtSource/v0.1.0/Trees/T_TreeBlossom_Summer_D.png",
+    "sha256": "0d540cfadd5c10ad536596cf47245cd961b8ada6a4bca5369a0248b560823241",
+    "origin": "Original project artwork from retained image-generated botanical sources",
+    "license": "Original project art; no third-party image input",
+    "authoring_script": "prepare_fidelity_textures.py",
+    "processing": "2048 RGBA atlas; bark periodic and opaque; common registered summer sprig, padded alpha cleanup and RGB dilation; seasonal leaf colour only; winter foliage alpha zero; spring blossom overlays retain shared woody branch",
+    "inputs": [
+      {
+        "path": "docs/references/v0.1.0/production/fidelity-candidates/blossom-summer-atlas-generated.png",
+        "sha256": "450f6c1807f495283444b162bc8afd93f2b16e060e7405e06948dc2dac01354c",
+        "origin": "Original OpenAI image_gen source for The Winds of Murim",
+        "license": "Original project art; no third-party image input"
+      }
+    ]
+  },
+  {
+    "path": "ArtSource/v0.1.0/Trees/T_TreeBlossom_Autumn_D.png",
+    "sha256": "2da84c6be48360485761de6d74731c5eeda70dd963d7e488995da012b661e02f",
+    "origin": "Original project artwork from retained image-generated botanical sources",
+    "license": "Original project art; no third-party image input",
+    "authoring_script": "prepare_fidelity_textures.py",
+    "processing": "2048 RGBA atlas; bark periodic and opaque; common registered summer sprig, padded alpha cleanup and RGB dilation; seasonal leaf colour only; winter foliage alpha zero; spring blossom overlays retain shared woody branch",
+    "inputs": [
+      {
+        "path": "docs/references/v0.1.0/production/fidelity-candidates/blossom-summer-atlas-generated.png",
+        "sha256": "450f6c1807f495283444b162bc8afd93f2b16e060e7405e06948dc2dac01354c",
+        "origin": "Original OpenAI image_gen source for The Winds of Murim",
+        "license": "Original project art; no third-party image input"
+      }
+    ]
+  },
+  {
+    "path": "ArtSource/v0.1.0/Trees/T_TreeBlossom_Winter_D.png",
+    "sha256": "bc3bd9a662227bf5133c2ad543a0ae5624b348c1ff3dfff22227c396adcd0eed",
+    "origin": "Original project artwork from retained image-generated botanical sources",
+    "license": "Original project art; no third-party image input",
+    "authoring_script": "prepare_fidelity_textures.py",
+    "processing": "2048 RGBA atlas; bark periodic and opaque; common registered summer sprig, padded alpha cleanup and RGB dilation; seasonal leaf colour only; winter foliage alpha zero; spring blossom overlays retain shared woody branch",
+    "inputs": [
+      {
+        "path": "docs/references/v0.1.0/production/fidelity-candidates/blossom-summer-atlas-generated.png",
+        "sha256": "450f6c1807f495283444b162bc8afd93f2b16e060e7405e06948dc2dac01354c",
+        "origin": "Original OpenAI image_gen source for The Winds of Murim",
+        "license": "Original project art; no third-party image input"
+      }
+    ]
+  },
+  {
+    "path": "ArtSource/v0.1.0/Trees/T_TreeBlossom_N.png",
+    "sha256": "1307ac6e0d3b246e791996a13d79b9c271d72d3751b641e30b39999837a96f62",
+    "origin": "Original project artwork from retained image-generated botanical sources",
+    "license": "Original project art; no third-party image input",
+    "authoring_script": "prepare_fidelity_textures.py",
+    "processing": "DirectX normal; restrained diffuse-derived bark relief, neutral shared foliage normal; no claim of measured geometry",
+    "inputs": [
+      {
+        "path": "docs/references/v0.1.0/production/fidelity-candidates/blossom-summer-atlas-generated.png",
+        "sha256": "450f6c1807f495283444b162bc8afd93f2b16e060e7405e06948dc2dac01354c",
+        "origin": "Original OpenAI image_gen source for The Winds of Murim",
+        "license": "Original project art; no third-party image input"
+      }
+    ]
+  },
+  {
+    "path": "ArtSource/v0.1.0/Trees/T_TreePine_D.png",
+    "sha256": "af7266a38358827240b38bbd65ab26abad1c9fbcaa7d76035037f199bfb44cfb",
+    "origin": "Original project artwork from retained image-generated botanical sources",
+    "license": "Original project art; no third-party image input",
+    "authoring_script": "prepare_fidelity_textures.py",
+    "processing": "2048 RGBA atlas; bark periodic and opaque; common registered summer sprig, padded alpha cleanup and RGB dilation; seasonal leaf colour only; winter foliage alpha zero; spring blossom overlays retain shared woody branch",
+    "inputs": [
+      {
+        "path": "docs/references/v0.1.0/production/fidelity-candidates/pine-summer-atlas-generated.png",
+        "sha256": "cc86069ea42732747abb0174acb3c5ce3b556b6c27c74463274308a8b0bde4e8",
+        "origin": "Original OpenAI image_gen source for The Winds of Murim",
+        "license": "Original project art; no third-party image input"
+      }
+    ]
+  },
+  {
+    "path": "ArtSource/v0.1.0/Trees/T_TreePine_N.png",
+    "sha256": "4cf69df9dd380d12776b39791188fd2c364c60750b3644ab1e476217b1cf5dc1",
+    "origin": "Original project artwork from retained image-generated botanical sources",
+    "license": "Original project art; no third-party image input",
+    "authoring_script": "prepare_fidelity_textures.py",
+    "processing": "DirectX normal; restrained diffuse-derived bark relief, neutral shared foliage normal; no claim of measured geometry",
+    "inputs": [
+      {
+        "path": "docs/references/v0.1.0/production/fidelity-candidates/pine-summer-atlas-generated.png",
+        "sha256": "cc86069ea42732747abb0174acb3c5ce3b556b6c27c74463274308a8b0bde4e8",
+        "origin": "Original OpenAI image_gen source for The Winds of Murim",
+        "license": "Original project art; no third-party image input"
+      }
+    ]
+  },
+  {
+    "path": "ArtSource/v0.1.0/Ground/T_Turf_Spring_D.png",
+    "sha256": "6892c66725bcef1136f4bfebbc089309f97489dbccd07fb7f563c3ca384b4389",
+    "origin": "Licensed CC0 material derivative",
+    "license": "CC0 1.0 inputs; project-authored processing",
+    "authoring_script": "prepare_fidelity_textures.py",
+    "processing": "Photographic 1024 RGB seasonal colour; common source coordinates and matched scan relief; narrow periodic edge blend",
+    "inputs": [
+      {
+        "path": "docs/references/v0.1.0/production/fidelity-candidates/library/Grass004_1K-PNG_Color.png",
+        "sha256": "1c504b956e5550fedd8822e7e2135fe45f513bc1212f72ed67885de1002fabb6",
+        "asset": "Grass004",
+        "source_file": "fidelity-candidates/library/Grass004_1K-PNG_Color.png",
+        "source_url": "https://ambientcg.com/get?file=Grass004_1K-PNG.zip",
+        "source_sha256": "1c504b956e5550fedd8822e7e2135fe45f513bc1212f72ed67885de1002fabb6",
+        "archive_sha256": "9bdb8a28536f437e910824096dd8a3d8276d5186a27ad067dea4e2e762a6981b",
+        "archive_member": "Grass004_1K-PNG_Color.png",
+        "origin": "ambientCG / Grass 004",
+        "asset_url": "https://ambientcg.com/a/Grass004",
+        "license": "CC0 1.0",
+        "license_url": "https://docs.ambientcg.com/license/"
+      }
+    ]
+  },
+  {
+    "path": "ArtSource/v0.1.0/Ground/T_Turf_Summer_D.png",
+    "sha256": "3b214e7a62508678bb4bcf8095d4d0459db113ef3a60e2fbc8dd59556747c93f",
+    "origin": "Licensed CC0 material derivative",
+    "license": "CC0 1.0 inputs; project-authored processing",
+    "authoring_script": "prepare_fidelity_textures.py",
+    "processing": "Photographic 1024 RGB seasonal colour; common source coordinates and matched scan relief; narrow periodic edge blend",
+    "inputs": [
+      {
+        "path": "docs/references/v0.1.0/production/fidelity-candidates/library/Grass004_1K-PNG_Color.png",
+        "sha256": "1c504b956e5550fedd8822e7e2135fe45f513bc1212f72ed67885de1002fabb6",
+        "asset": "Grass004",
+        "source_file": "fidelity-candidates/library/Grass004_1K-PNG_Color.png",
+        "source_url": "https://ambientcg.com/get?file=Grass004_1K-PNG.zip",
+        "source_sha256": "1c504b956e5550fedd8822e7e2135fe45f513bc1212f72ed67885de1002fabb6",
+        "archive_sha256": "9bdb8a28536f437e910824096dd8a3d8276d5186a27ad067dea4e2e762a6981b",
+        "archive_member": "Grass004_1K-PNG_Color.png",
+        "origin": "ambientCG / Grass 004",
+        "asset_url": "https://ambientcg.com/a/Grass004",
+        "license": "CC0 1.0",
+        "license_url": "https://docs.ambientcg.com/license/"
+      }
+    ]
+  },
+  {
+    "path": "ArtSource/v0.1.0/Ground/T_Turf_Autumn_D.png",
+    "sha256": "097309a36a30ec4dd2b2cb807f3a99d761d4316ffa9ab33d81add692a07c5bb7",
+    "origin": "Licensed CC0 material derivative",
+    "license": "CC0 1.0 inputs; project-authored processing",
+    "authoring_script": "prepare_fidelity_textures.py",
+    "processing": "Photographic 1024 RGB seasonal colour; common source coordinates and matched scan relief; narrow periodic edge blend",
+    "inputs": [
+      {
+        "path": "docs/references/v0.1.0/production/fidelity-candidates/library/Grass004_1K-PNG_Color.png",
+        "sha256": "1c504b956e5550fedd8822e7e2135fe45f513bc1212f72ed67885de1002fabb6",
+        "asset": "Grass004",
+        "source_file": "fidelity-candidates/library/Grass004_1K-PNG_Color.png",
+        "source_url": "https://ambientcg.com/get?file=Grass004_1K-PNG.zip",
+        "source_sha256": "1c504b956e5550fedd8822e7e2135fe45f513bc1212f72ed67885de1002fabb6",
+        "archive_sha256": "9bdb8a28536f437e910824096dd8a3d8276d5186a27ad067dea4e2e762a6981b",
+        "archive_member": "Grass004_1K-PNG_Color.png",
+        "origin": "ambientCG / Grass 004",
+        "asset_url": "https://ambientcg.com/a/Grass004",
+        "license": "CC0 1.0",
+        "license_url": "https://docs.ambientcg.com/license/"
+      }
+    ]
+  },
+  {
+    "path": "ArtSource/v0.1.0/Ground/T_Turf_Winter_D.png",
+    "sha256": "5345d80190c25a43b499bcc88065cc09d422bf8ba4dd014a0f5d892bf072d887",
+    "origin": "Licensed CC0 material derivative",
+    "license": "CC0 1.0 inputs; project-authored processing",
+    "authoring_script": "prepare_fidelity_textures.py",
+    "processing": "Photographic 1024 RGB seasonal colour; common source coordinates and matched scan relief; narrow periodic edge blend",
+    "inputs": [
+      {
+        "path": "docs/references/v0.1.0/production/fidelity-candidates/library/Grass004_1K-PNG_Color.png",
+        "sha256": "1c504b956e5550fedd8822e7e2135fe45f513bc1212f72ed67885de1002fabb6",
+        "asset": "Grass004",
+        "source_file": "fidelity-candidates/library/Grass004_1K-PNG_Color.png",
+        "source_url": "https://ambientcg.com/get?file=Grass004_1K-PNG.zip",
+        "source_sha256": "1c504b956e5550fedd8822e7e2135fe45f513bc1212f72ed67885de1002fabb6",
+        "archive_sha256": "9bdb8a28536f437e910824096dd8a3d8276d5186a27ad067dea4e2e762a6981b",
+        "archive_member": "Grass004_1K-PNG_Color.png",
+        "origin": "ambientCG / Grass 004",
+        "asset_url": "https://ambientcg.com/a/Grass004",
+        "license": "CC0 1.0",
+        "license_url": "https://docs.ambientcg.com/license/"
+      }
+    ]
+  },
+  {
+    "path": "ArtSource/v0.1.0/Ground/T_Turf_N.png",
+    "sha256": "2ea986f801349741941b130a1faf854ce0d3eb4b139d17a3b6aa6ffe59877729",
+    "origin": "Licensed CC0 material derivative",
+    "license": "CC0 1.0 inputs; project-authored processing",
+    "authoring_script": "prepare_fidelity_textures.py",
+    "processing": "Matched photographic DirectX normal, RGB8 conversion and normalized periodic borders",
+    "inputs": [
+      {
+        "path": "docs/references/v0.1.0/production/fidelity-candidates/library/Grass004_1K-PNG_NormalDX.png",
+        "sha256": "9c09b8e57b2e83cebc93562de979f498c041b609be5e000700d9fbee9d93bd0e",
+        "asset": "Grass004",
+        "source_file": "fidelity-candidates/library/Grass004_1K-PNG_NormalDX.png",
+        "source_url": "https://ambientcg.com/get?file=Grass004_1K-PNG.zip",
+        "source_sha256": "9c09b8e57b2e83cebc93562de979f498c041b609be5e000700d9fbee9d93bd0e",
+        "archive_sha256": "9bdb8a28536f437e910824096dd8a3d8276d5186a27ad067dea4e2e762a6981b",
+        "archive_member": "Grass004_1K-PNG_NormalDX.png",
+        "origin": "ambientCG / Grass 004",
+        "asset_url": "https://ambientcg.com/a/Grass004",
+        "license": "CC0 1.0",
+        "license_url": "https://docs.ambientcg.com/license/"
+      }
+    ]
+  },
+  {
+    "path": "ArtSource/v0.1.0/Ground/T_ForestFloor_Spring_D.png",
+    "sha256": "185568779a66b54509b77be321c99bc8b42c2dbb1304712fc751c4d17071ea1a",
+    "origin": "Licensed CC0 material derivative",
+    "license": "CC0 1.0 inputs; project-authored processing",
+    "authoring_script": "prepare_fidelity_textures.py",
+    "processing": "Photographic 1024 RGB seasonal colour; common source coordinates and matched scan relief; narrow periodic edge blend",
+    "inputs": [
+      {
+        "path": "docs/references/v0.1.0/production/fidelity-candidates/library/forest_floor_Diffuse_1k.png",
+        "sha256": "83106f436061cf326c01175ad0d49291a4964bfd1c58a359aa1abdb983bd68b9",
+        "asset": "forest_floor",
+        "channel": "Diffuse",
+        "resolution": "1k",
+        "source_file": "fidelity-candidates/library/forest_floor_Diffuse_1k.png",
+        "source_url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/forest_floor/forest_floor_diff_1k.png",
+        "source_sha256": "83106f436061cf326c01175ad0d49291a4964bfd1c58a359aa1abdb983bd68b9",
+        "origin": "Poly Haven / Forest Floor",
+        "authors": {
+          "eye-candy.xyz": "All"
+        },
+        "asset_url": "https://polyhaven.com/a/forest_floor",
+        "license": "CC0 1.0",
+        "license_url": "https://polyhaven.com/license"
+      }
+    ]
+  },
+  {
+    "path": "ArtSource/v0.1.0/Ground/T_ForestFloor_Summer_D.png",
+    "sha256": "a394ae7b4e65d63c1ae9c7b89b0e2a8484265801f52123aa232f4e0565b1c16d",
+    "origin": "Licensed CC0 material derivative",
+    "license": "CC0 1.0 inputs; project-authored processing",
+    "authoring_script": "prepare_fidelity_textures.py",
+    "processing": "Photographic 1024 RGB seasonal colour; common source coordinates and matched scan relief; narrow periodic edge blend",
+    "inputs": [
+      {
+        "path": "docs/references/v0.1.0/production/fidelity-candidates/library/forest_floor_Diffuse_1k.png",
+        "sha256": "83106f436061cf326c01175ad0d49291a4964bfd1c58a359aa1abdb983bd68b9",
+        "asset": "forest_floor",
+        "channel": "Diffuse",
+        "resolution": "1k",
+        "source_file": "fidelity-candidates/library/forest_floor_Diffuse_1k.png",
+        "source_url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/forest_floor/forest_floor_diff_1k.png",
+        "source_sha256": "83106f436061cf326c01175ad0d49291a4964bfd1c58a359aa1abdb983bd68b9",
+        "origin": "Poly Haven / Forest Floor",
+        "authors": {
+          "eye-candy.xyz": "All"
+        },
+        "asset_url": "https://polyhaven.com/a/forest_floor",
+        "license": "CC0 1.0",
+        "license_url": "https://polyhaven.com/license"
+      }
+    ]
+  },
+  {
+    "path": "ArtSource/v0.1.0/Ground/T_ForestFloor_Autumn_D.png",
+    "sha256": "6923fd28ad7a0842564797bc95422916e906bcb668d21451f518428c55c1918d",
+    "origin": "Licensed CC0 material derivative",
+    "license": "CC0 1.0 inputs; project-authored processing",
+    "authoring_script": "prepare_fidelity_textures.py",
+    "processing": "Photographic 1024 RGB seasonal colour; common source coordinates and matched scan relief; narrow periodic edge blend",
+    "inputs": [
+      {
+        "path": "docs/references/v0.1.0/production/fidelity-candidates/library/forest_floor_Diffuse_1k.png",
+        "sha256": "83106f436061cf326c01175ad0d49291a4964bfd1c58a359aa1abdb983bd68b9",
+        "asset": "forest_floor",
+        "channel": "Diffuse",
+        "resolution": "1k",
+        "source_file": "fidelity-candidates/library/forest_floor_Diffuse_1k.png",
+        "source_url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/forest_floor/forest_floor_diff_1k.png",
+        "source_sha256": "83106f436061cf326c01175ad0d49291a4964bfd1c58a359aa1abdb983bd68b9",
+        "origin": "Poly Haven / Forest Floor",
+        "authors": {
+          "eye-candy.xyz": "All"
+        },
+        "asset_url": "https://polyhaven.com/a/forest_floor",
+        "license": "CC0 1.0",
+        "license_url": "https://polyhaven.com/license"
+      }
+    ]
+  },
+  {
+    "path": "ArtSource/v0.1.0/Ground/T_ForestFloor_Winter_D.png",
+    "sha256": "382605541253c2882936d1ddc16ba492eaaabad38689ecc92c0bfbeed65d632d",
+    "origin": "Licensed CC0 material derivative",
+    "license": "CC0 1.0 inputs; project-authored processing",
+    "authoring_script": "prepare_fidelity_textures.py",
+    "processing": "Photographic 1024 RGB seasonal colour; common source coordinates and matched scan relief; narrow periodic edge blend",
+    "inputs": [
+      {
+        "path": "docs/references/v0.1.0/production/fidelity-candidates/library/forest_floor_Diffuse_1k.png",
+        "sha256": "83106f436061cf326c01175ad0d49291a4964bfd1c58a359aa1abdb983bd68b9",
+        "asset": "forest_floor",
+        "channel": "Diffuse",
+        "resolution": "1k",
+        "source_file": "fidelity-candidates/library/forest_floor_Diffuse_1k.png",
+        "source_url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/forest_floor/forest_floor_diff_1k.png",
+        "source_sha256": "83106f436061cf326c01175ad0d49291a4964bfd1c58a359aa1abdb983bd68b9",
+        "origin": "Poly Haven / Forest Floor",
+        "authors": {
+          "eye-candy.xyz": "All"
+        },
+        "asset_url": "https://polyhaven.com/a/forest_floor",
+        "license": "CC0 1.0",
+        "license_url": "https://polyhaven.com/license"
+      }
+    ]
+  },
+  {
+    "path": "ArtSource/v0.1.0/Ground/T_ForestFloor_N.png",
+    "sha256": "a5ffd9ccd3484ea1dec78c07b9539ec01a2a8069aad8557ac16b9cb62d820066",
+    "origin": "Licensed CC0 material derivative",
+    "license": "CC0 1.0 inputs; project-authored processing",
+    "authoring_script": "prepare_fidelity_textures.py",
+    "processing": "Matched photographic DirectX normal, RGB8 conversion and normalized periodic borders",
+    "inputs": [
+      {
+        "path": "docs/references/v0.1.0/production/fidelity-candidates/library/forest_floor_nor_dx_1k.png",
+        "sha256": "3ea95aa737ced99d6ca942247f417721a5053eefbc25cf461b34a5dc617274d2",
+        "asset": "forest_floor",
+        "channel": "nor_dx",
+        "resolution": "1k",
+        "source_file": "fidelity-candidates/library/forest_floor_nor_dx_1k.png",
+        "source_url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/forest_floor/forest_floor_nor_dx_1k.png",
+        "source_sha256": "3ea95aa737ced99d6ca942247f417721a5053eefbc25cf461b34a5dc617274d2",
+        "origin": "Poly Haven / Forest Floor",
+        "authors": {
+          "eye-candy.xyz": "All"
+        },
+        "asset_url": "https://polyhaven.com/a/forest_floor",
+        "license": "CC0 1.0",
+        "license_url": "https://polyhaven.com/license"
+      }
+    ]
+  },
+  {
+    "path": "ArtSource/v0.1.0/Undergrowth/T_TallGrass_Spring_D.png",
+    "sha256": "0e077b06dd5b4c0984eacc1355d03fc403d7959c1a64bbf425955a703ff48db2",
+    "origin": "Licensed CC0 material derivative",
+    "license": "CC0 1.0 inputs; project-authored processing",
+    "authoring_script": "prepare_fidelity_textures.py",
+    "processing": "1024 RGBA isolated botanical card; registered seasonal colour, alpha cleanup, transparent margin and RGB edge dilation; source atlas islands extracted before card composition",
+    "inputs": [
+      {
+        "path": "docs/references/v0.1.0/production/fidelity-candidates/library/grass_medium_01_Diffuse_1k.png",
+        "sha256": "420dfd0fe7392244360b6f9ae1ada8893512941f73091d94718c8409e8658106",
+        "asset": "grass_medium_01",
+        "channel": "Diffuse",
+        "resolution": "1k",
+        "source_file": "fidelity-candidates/library/grass_medium_01_Diffuse_1k.png",
+        "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/png/1k/grass_medium_01/grass_medium_01_diff_1k.png",
+        "source_sha256": "420dfd0fe7392244360b6f9ae1ada8893512941f73091d94718c8409e8658106",
+        "origin": "Poly Haven / Grass Medium 01",
+        "authors": {
+          "Rob Tuytel": "Photography",
+          "Rico Cilliers": "Modeling"
+        },
+        "asset_url": "https://polyhaven.com/a/grass_medium_01",
+        "license": "CC0 1.0",
+        "license_url": "https://polyhaven.com/license"
+      },
+      {
+        "path": "docs/references/v0.1.0/production/fidelity-candidates/library/grass_medium_01_Alpha_1k.png",
+        "sha256": "711a8e49af758d6a6ce1f610db858899a27be19da6d1866bd35c13bc7b8ffeff",
+        "asset": "grass_medium_01",
+        "channel": "Alpha",
+        "resolution": "1k",
+        "source_file": "fidelity-candidates/library/grass_medium_01_Alpha_1k.png",
+        "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/png/1k/grass_medium_01/grass_medium_01_alpha_1k.png",
+        "source_sha256": "711a8e49af758d6a6ce1f610db858899a27be19da6d1866bd35c13bc7b8ffeff",
+        "origin": "Poly Haven / Grass Medium 01",
+        "authors": {
+          "Rob Tuytel": "Photography",
+          "Rico Cilliers": "Modeling"
+        },
+        "asset_url": "https://polyhaven.com/a/grass_medium_01",
+        "license": "CC0 1.0",
+        "license_url": "https://polyhaven.com/license"
+      }
+    ]
+  },
+  {
+    "path": "ArtSource/v0.1.0/Undergrowth/T_TallGrass_Summer_D.png",
+    "sha256": "7dd3d5b576940e62bf8e90b0c6ab7fb23be05352d595c5840c9e7fc63e6cea83",
+    "origin": "Licensed CC0 material derivative",
+    "license": "CC0 1.0 inputs; project-authored processing",
+    "authoring_script": "prepare_fidelity_textures.py",
+    "processing": "1024 RGBA isolated botanical card; registered seasonal colour, alpha cleanup, transparent margin and RGB edge dilation; source atlas islands extracted before card composition",
+    "inputs": [
+      {
+        "path": "docs/references/v0.1.0/production/fidelity-candidates/library/grass_medium_01_Diffuse_1k.png",
+        "sha256": "420dfd0fe7392244360b6f9ae1ada8893512941f73091d94718c8409e8658106",
+        "asset": "grass_medium_01",
+        "channel": "Diffuse",
+        "resolution": "1k",
+        "source_file": "fidelity-candidates/library/grass_medium_01_Diffuse_1k.png",
+        "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/png/1k/grass_medium_01/grass_medium_01_diff_1k.png",
+        "source_sha256": "420dfd0fe7392244360b6f9ae1ada8893512941f73091d94718c8409e8658106",
+        "origin": "Poly Haven / Grass Medium 01",
+        "authors": {
+          "Rob Tuytel": "Photography",
+          "Rico Cilliers": "Modeling"
+        },
+        "asset_url": "https://polyhaven.com/a/grass_medium_01",
+        "license": "CC0 1.0",
+        "license_url": "https://polyhaven.com/license"
+      },
+      {
+        "path": "docs/references/v0.1.0/production/fidelity-candidates/library/grass_medium_01_Alpha_1k.png",
+        "sha256": "711a8e49af758d6a6ce1f610db858899a27be19da6d1866bd35c13bc7b8ffeff",
+        "asset": "grass_medium_01",
+        "channel": "Alpha",
+        "resolution": "1k",
+        "source_file": "fidelity-candidates/library/grass_medium_01_Alpha_1k.png",
+        "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/png/1k/grass_medium_01/grass_medium_01_alpha_1k.png",
+        "source_sha256": "711a8e49af758d6a6ce1f610db858899a27be19da6d1866bd35c13bc7b8ffeff",
+        "origin": "Poly Haven / Grass Medium 01",
+        "authors": {
+          "Rob Tuytel": "Photography",
+          "Rico Cilliers": "Modeling"
+        },
+        "asset_url": "https://polyhaven.com/a/grass_medium_01",
+        "license": "CC0 1.0",
+        "license_url": "https://polyhaven.com/license"
+      }
+    ]
+  },
+  {
+    "path": "ArtSource/v0.1.0/Undergrowth/T_TallGrass_Autumn_D.png",
+    "sha256": "2f4655a0edd7fb402aa020f6b73b414003629b06394549b08f7580b1f92db52c",
+    "origin": "Licensed CC0 material derivative",
+    "license": "CC0 1.0 inputs; project-authored processing",
+    "authoring_script": "prepare_fidelity_textures.py",
+    "processing": "1024 RGBA isolated botanical card; registered seasonal colour, alpha cleanup, transparent margin and RGB edge dilation; source atlas islands extracted before card composition",
+    "inputs": [
+      {
+        "path": "docs/references/v0.1.0/production/fidelity-candidates/library/grass_medium_01_Diffuse_1k.png",
+        "sha256": "420dfd0fe7392244360b6f9ae1ada8893512941f73091d94718c8409e8658106",
+        "asset": "grass_medium_01",
+        "channel": "Diffuse",
+        "resolution": "1k",
+        "source_file": "fidelity-candidates/library/grass_medium_01_Diffuse_1k.png",
+        "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/png/1k/grass_medium_01/grass_medium_01_diff_1k.png",
+        "source_sha256": "420dfd0fe7392244360b6f9ae1ada8893512941f73091d94718c8409e8658106",
+        "origin": "Poly Haven / Grass Medium 01",
+        "authors": {
+          "Rob Tuytel": "Photography",
+          "Rico Cilliers": "Modeling"
+        },
+        "asset_url": "https://polyhaven.com/a/grass_medium_01",
+        "license": "CC0 1.0",
+        "license_url": "https://polyhaven.com/license"
+      },
+      {
+        "path": "docs/references/v0.1.0/production/fidelity-candidates/library/grass_medium_01_Alpha_1k.png",
+        "sha256": "711a8e49af758d6a6ce1f610db858899a27be19da6d1866bd35c13bc7b8ffeff",
+        "asset": "grass_medium_01",
+        "channel": "Alpha",
+        "resolution": "1k",
+        "source_file": "fidelity-candidates/library/grass_medium_01_Alpha_1k.png",
+        "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/png/1k/grass_medium_01/grass_medium_01_alpha_1k.png",
+        "source_sha256": "711a8e49af758d6a6ce1f610db858899a27be19da6d1866bd35c13bc7b8ffeff",
+        "origin": "Poly Haven / Grass Medium 01",
+        "authors": {
+          "Rob Tuytel": "Photography",
+          "Rico Cilliers": "Modeling"
+        },
+        "asset_url": "https://polyhaven.com/a/grass_medium_01",
+        "license": "CC0 1.0",
+        "license_url": "https://polyhaven.com/license"
+      }
+    ]
+  },
+  {
+    "path": "ArtSource/v0.1.0/Undergrowth/T_TallGrass_Winter_D.png",
+    "sha256": "66175ff4e61562638f427880318757bb28efa8d5514b6bef147338b28b8901e9",
+    "origin": "Licensed CC0 material derivative",
+    "license": "CC0 1.0 inputs; project-authored processing",
+    "authoring_script": "prepare_fidelity_textures.py",
+    "processing": "1024 RGBA isolated botanical card; registered seasonal colour, alpha cleanup, transparent margin and RGB edge dilation; source atlas islands extracted before card composition",
+    "inputs": [
+      {
+        "path": "docs/references/v0.1.0/production/fidelity-candidates/library/grass_medium_01_Diffuse_1k.png",
+        "sha256": "420dfd0fe7392244360b6f9ae1ada8893512941f73091d94718c8409e8658106",
+        "asset": "grass_medium_01",
+        "channel": "Diffuse",
+        "resolution": "1k",
+        "source_file": "fidelity-candidates/library/grass_medium_01_Diffuse_1k.png",
+        "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/png/1k/grass_medium_01/grass_medium_01_diff_1k.png",
+        "source_sha256": "420dfd0fe7392244360b6f9ae1ada8893512941f73091d94718c8409e8658106",
+        "origin": "Poly Haven / Grass Medium 01",
+        "authors": {
+          "Rob Tuytel": "Photography",
+          "Rico Cilliers": "Modeling"
+        },
+        "asset_url": "https://polyhaven.com/a/grass_medium_01",
+        "license": "CC0 1.0",
+        "license_url": "https://polyhaven.com/license"
+      },
+      {
+        "path": "docs/references/v0.1.0/production/fidelity-candidates/library/grass_medium_01_Alpha_1k.png",
+        "sha256": "711a8e49af758d6a6ce1f610db858899a27be19da6d1866bd35c13bc7b8ffeff",
+        "asset": "grass_medium_01",
+        "channel": "Alpha",
+        "resolution": "1k",
+        "source_file": "fidelity-candidates/library/grass_medium_01_Alpha_1k.png",
+        "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/png/1k/grass_medium_01/grass_medium_01_alpha_1k.png",
+        "source_sha256": "711a8e49af758d6a6ce1f610db858899a27be19da6d1866bd35c13bc7b8ffeff",
+        "origin": "Poly Haven / Grass Medium 01",
+        "authors": {
+          "Rob Tuytel": "Photography",
+          "Rico Cilliers": "Modeling"
+        },
+        "asset_url": "https://polyhaven.com/a/grass_medium_01",
+        "license": "CC0 1.0",
+        "license_url": "https://polyhaven.com/license"
+      }
+    ]
+  },
+  {
+    "path": "ArtSource/v0.1.0/Undergrowth/T_Shrub_Spring_D.png",
+    "sha256": "7d008bc2d91600e866a7217157489078d9d8b5077fe46a5d4841fd7a0d5e713f",
+    "origin": "Licensed CC0 material derivative",
+    "license": "CC0 1.0 inputs; project-authored processing",
+    "authoring_script": "prepare_fidelity_textures.py",
+    "processing": "1024 RGBA isolated botanical card; registered seasonal colour, alpha cleanup, transparent margin and RGB edge dilation; source atlas islands extracted before card composition",
+    "inputs": [
+      {
+        "path": "docs/references/v0.1.0/production/fidelity-candidates/library/shrub_01_Diffuse_1k.png",
+        "sha256": "4f4a46a0f96f8071e91692f38dd292446fdcc9b896b955d92298e1f7529f5484",
+        "asset": "shrub_01",
+        "channel": "Diffuse",
+        "resolution": "1k",
+        "source_file": "fidelity-candidates/library/shrub_01_Diffuse_1k.png",
+        "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/png/1k/shrub_01/shrub_01_diff_1k.png",
+        "source_sha256": "4f4a46a0f96f8071e91692f38dd292446fdcc9b896b955d92298e1f7529f5484",
+        "origin": "Poly Haven / Shrub 01",
+        "authors": {
+          "Rico Cilliers": "All"
+        },
+        "asset_url": "https://polyhaven.com/a/shrub_01",
+        "license": "CC0 1.0",
+        "license_url": "https://polyhaven.com/license"
+      },
+      {
+        "path": "docs/references/v0.1.0/production/fidelity-candidates/library/shrub_01_Alpha_1k.png",
+        "sha256": "eb693835205913dfc705a08fb45f3e8d1c338332bd0097e9837773765b421603",
+        "asset": "shrub_01",
+        "channel": "Alpha",
+        "resolution": "1k",
+        "source_file": "fidelity-candidates/library/shrub_01_Alpha_1k.png",
+        "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/png/1k/shrub_01/shrub_01_alpha_1k.png",
+        "source_sha256": "eb693835205913dfc705a08fb45f3e8d1c338332bd0097e9837773765b421603",
+        "origin": "Poly Haven / Shrub 01",
+        "authors": {
+          "Rico Cilliers": "All"
+        },
+        "asset_url": "https://polyhaven.com/a/shrub_01",
+        "license": "CC0 1.0",
+        "license_url": "https://polyhaven.com/license"
+      }
+    ]
+  },
+  {
+    "path": "ArtSource/v0.1.0/Undergrowth/T_Shrub_Summer_D.png",
+    "sha256": "9c856c37e42ab8cf9851d05c604b0171c3d28bee2e4d71dee28b777bb4a069db",
+    "origin": "Licensed CC0 material derivative",
+    "license": "CC0 1.0 inputs; project-authored processing",
+    "authoring_script": "prepare_fidelity_textures.py",
+    "processing": "1024 RGBA isolated botanical card; registered seasonal colour, alpha cleanup, transparent margin and RGB edge dilation; source atlas islands extracted before card composition",
+    "inputs": [
+      {
+        "path": "docs/references/v0.1.0/production/fidelity-candidates/library/shrub_01_Diffuse_1k.png",
+        "sha256": "4f4a46a0f96f8071e91692f38dd292446fdcc9b896b955d92298e1f7529f5484",
+        "asset": "shrub_01",
+        "channel": "Diffuse",
+        "resolution": "1k",
+        "source_file": "fidelity-candidates/library/shrub_01_Diffuse_1k.png",
+        "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/png/1k/shrub_01/shrub_01_diff_1k.png",
+        "source_sha256": "4f4a46a0f96f8071e91692f38dd292446fdcc9b896b955d92298e1f7529f5484",
+        "origin": "Poly Haven / Shrub 01",
+        "authors": {
+          "Rico Cilliers": "All"
+        },
+        "asset_url": "https://polyhaven.com/a/shrub_01",
+        "license": "CC0 1.0",
+        "license_url": "https://polyhaven.com/license"
+      },
+      {
+        "path": "docs/references/v0.1.0/production/fidelity-candidates/library/shrub_01_Alpha_1k.png",
+        "sha256": "eb693835205913dfc705a08fb45f3e8d1c338332bd0097e9837773765b421603",
+        "asset": "shrub_01",
+        "channel": "Alpha",
+        "resolution": "1k",
+        "source_file": "fidelity-candidates/library/shrub_01_Alpha_1k.png",
+        "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/png/1k/shrub_01/shrub_01_alpha_1k.png",
+        "source_sha256": "eb693835205913dfc705a08fb45f3e8d1c338332bd0097e9837773765b421603",
+        "origin": "Poly Haven / Shrub 01",
+        "authors": {
+          "Rico Cilliers": "All"
+        },
+        "asset_url": "https://polyhaven.com/a/shrub_01",
+        "license": "CC0 1.0",
+        "license_url": "https://polyhaven.com/license"
+      }
+    ]
+  },
+  {
+    "path": "ArtSource/v0.1.0/Undergrowth/T_Shrub_Autumn_D.png",
+    "sha256": "4a6e8b60dfb176cac4e6c01872a206512d24b22aa6046ee283a4c6927cf5dab5",
+    "origin": "Licensed CC0 material derivative",
+    "license": "CC0 1.0 inputs; project-authored processing",
+    "authoring_script": "prepare_fidelity_textures.py",
+    "processing": "1024 RGBA isolated botanical card; registered seasonal colour, alpha cleanup, transparent margin and RGB edge dilation; source atlas islands extracted before card composition",
+    "inputs": [
+      {
+        "path": "docs/references/v0.1.0/production/fidelity-candidates/library/shrub_01_Diffuse_1k.png",
+        "sha256": "4f4a46a0f96f8071e91692f38dd292446fdcc9b896b955d92298e1f7529f5484",
+        "asset": "shrub_01",
+        "channel": "Diffuse",
+        "resolution": "1k",
+        "source_file": "fidelity-candidates/library/shrub_01_Diffuse_1k.png",
+        "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/png/1k/shrub_01/shrub_01_diff_1k.png",
+        "source_sha256": "4f4a46a0f96f8071e91692f38dd292446fdcc9b896b955d92298e1f7529f5484",
+        "origin": "Poly Haven / Shrub 01",
+        "authors": {
+          "Rico Cilliers": "All"
+        },
+        "asset_url": "https://polyhaven.com/a/shrub_01",
+        "license": "CC0 1.0",
+        "license_url": "https://polyhaven.com/license"
+      },
+      {
+        "path": "docs/references/v0.1.0/production/fidelity-candidates/library/shrub_01_Alpha_1k.png",
+        "sha256": "eb693835205913dfc705a08fb45f3e8d1c338332bd0097e9837773765b421603",
+        "asset": "shrub_01",
+        "channel": "Alpha",
+        "resolution": "1k",
+        "source_file": "fidelity-candidates/library/shrub_01_Alpha_1k.png",
+        "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/png/1k/shrub_01/shrub_01_alpha_1k.png",
+        "source_sha256": "eb693835205913dfc705a08fb45f3e8d1c338332bd0097e9837773765b421603",
+        "origin": "Poly Haven / Shrub 01",
+        "authors": {
+          "Rico Cilliers": "All"
+        },
+        "asset_url": "https://polyhaven.com/a/shrub_01",
+        "license": "CC0 1.0",
+        "license_url": "https://polyhaven.com/license"
+      }
+    ]
+  },
+  {
+    "path": "ArtSource/v0.1.0/Undergrowth/T_Shrub_Winter_D.png",
+    "sha256": "f946ce5490e5f56ae23f86cea37bfb3d98c8bbbc19e14ec142cbd47ceda818ad",
+    "origin": "Licensed CC0 material derivative",
+    "license": "CC0 1.0 inputs; project-authored processing",
+    "authoring_script": "prepare_fidelity_textures.py",
+    "processing": "1024 RGBA isolated botanical card; registered seasonal colour, alpha cleanup, transparent margin and RGB edge dilation; source atlas islands extracted before card composition",
+    "inputs": [
+      {
+        "path": "docs/references/v0.1.0/production/fidelity-candidates/library/shrub_01_Diffuse_1k.png",
+        "sha256": "4f4a46a0f96f8071e91692f38dd292446fdcc9b896b955d92298e1f7529f5484",
+        "asset": "shrub_01",
+        "channel": "Diffuse",
+        "resolution": "1k",
+        "source_file": "fidelity-candidates/library/shrub_01_Diffuse_1k.png",
+        "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/png/1k/shrub_01/shrub_01_diff_1k.png",
+        "source_sha256": "4f4a46a0f96f8071e91692f38dd292446fdcc9b896b955d92298e1f7529f5484",
+        "origin": "Poly Haven / Shrub 01",
+        "authors": {
+          "Rico Cilliers": "All"
+        },
+        "asset_url": "https://polyhaven.com/a/shrub_01",
+        "license": "CC0 1.0",
+        "license_url": "https://polyhaven.com/license"
+      },
+      {
+        "path": "docs/references/v0.1.0/production/fidelity-candidates/library/shrub_01_Alpha_1k.png",
+        "sha256": "eb693835205913dfc705a08fb45f3e8d1c338332bd0097e9837773765b421603",
+        "asset": "shrub_01",
+        "channel": "Alpha",
+        "resolution": "1k",
+        "source_file": "fidelity-candidates/library/shrub_01_Alpha_1k.png",
+        "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/png/1k/shrub_01/shrub_01_alpha_1k.png",
+        "source_sha256": "eb693835205913dfc705a08fb45f3e8d1c338332bd0097e9837773765b421603",
+        "origin": "Poly Haven / Shrub 01",
+        "authors": {
+          "Rico Cilliers": "All"
+        },
+        "asset_url": "https://polyhaven.com/a/shrub_01",
+        "license": "CC0 1.0",
+        "license_url": "https://polyhaven.com/license"
+      }
+    ]
+  },
+  {
+    "path": "ArtSource/v0.1.0/Undergrowth/T_Wildflower_Spring_D.png",
+    "sha256": "bada98e6ef51bb0408fd5afb0d54f0287d4b959c569a5704fea1ea0e7e7fb978",
+    "origin": "Original project artwork from retained image-generated botanical sources",
+    "license": "Original project art; no third-party image input",
+    "authoring_script": "prepare_fidelity_textures.py",
+    "processing": "1024 RGBA isolated botanical card; registered seasonal colour, alpha cleanup, transparent margin and RGB edge dilation; source atlas islands extracted before card composition",
+    "inputs": [
+      {
+        "path": "docs/references/v0.1.0/production/fidelity-candidates/wildflower-clump-generated.png",
+        "sha256": "11b6588e6ec4aea30e61ce3602aee69074afb9042b94dfb96707fb51931bf50a",
+        "origin": "Original OpenAI image_gen source for The Winds of Murim",
+        "license": "Original project art; no third-party image input"
+      }
+    ]
+  },
+  {
+    "path": "ArtSource/v0.1.0/Undergrowth/T_Wildflower_Summer_D.png",
+    "sha256": "7a7f1976847361434fb9c016171ef59e03746722ba9c0a796b224cb84f1cfdf3",
+    "origin": "Original project artwork from retained image-generated botanical sources",
+    "license": "Original project art; no third-party image input",
+    "authoring_script": "prepare_fidelity_textures.py",
+    "processing": "1024 RGBA isolated botanical card; registered seasonal colour, alpha cleanup, transparent margin and RGB edge dilation; source atlas islands extracted before card composition",
+    "inputs": [
+      {
+        "path": "docs/references/v0.1.0/production/fidelity-candidates/wildflower-clump-generated.png",
+        "sha256": "11b6588e6ec4aea30e61ce3602aee69074afb9042b94dfb96707fb51931bf50a",
+        "origin": "Original OpenAI image_gen source for The Winds of Murim",
+        "license": "Original project art; no third-party image input"
+      }
+    ]
+  },
+  {
+    "path": "ArtSource/v0.1.0/Undergrowth/T_Reed_Spring_D.png",
+    "sha256": "5a215b52d0fa4201c6235d2c484e5d6cb6b38c4bc716bb145336bb850e374bb9",
+    "origin": "Original project artwork from retained image-generated botanical sources",
+    "license": "Original project art; no third-party image input",
+    "authoring_script": "prepare_fidelity_textures.py",
+    "processing": "1024 RGBA isolated botanical card; registered seasonal colour, alpha cleanup, transparent margin and RGB edge dilation; source atlas islands extracted before card composition",
+    "inputs": [
+      {
+        "path": "docs/references/v0.1.0/production/fidelity-candidates/reed-clump-generated.png",
+        "sha256": "eda198e24c68cbbab5aa9cb313d824f6426a8c809f004511916371eb86e9ee47",
+        "origin": "Original OpenAI image_gen source for The Winds of Murim",
+        "license": "Original project art; no third-party image input"
+      }
+    ]
+  },
+  {
+    "path": "ArtSource/v0.1.0/Undergrowth/T_Reed_Summer_D.png",
+    "sha256": "717fe1ec31a5dc22e3ed2222dbbe24f979c811b59b5fface13d5c72fadcda015",
+    "origin": "Original project artwork from retained image-generated botanical sources",
+    "license": "Original project art; no third-party image input",
+    "authoring_script": "prepare_fidelity_textures.py",
+    "processing": "1024 RGBA isolated botanical card; registered seasonal colour, alpha cleanup, transparent margin and RGB edge dilation; source atlas islands extracted before card composition",
+    "inputs": [
+      {
+        "path": "docs/references/v0.1.0/production/fidelity-candidates/reed-clump-generated.png",
+        "sha256": "eda198e24c68cbbab5aa9cb313d824f6426a8c809f004511916371eb86e9ee47",
+        "origin": "Original OpenAI image_gen source for The Winds of Murim",
+        "license": "Original project art; no third-party image input"
+      }
+    ]
+  },
+  {
+    "path": "ArtSource/v0.1.0/Undergrowth/T_Reed_Autumn_D.png",
+    "sha256": "33d52978aaa9ba52811c1447434cd930076c7370806d1f40065c535fc1aa1ec0",
+    "origin": "Original project artwork from retained image-generated botanical sources",
+    "license": "Original project art; no third-party image input",
+    "authoring_script": "prepare_fidelity_textures.py",
+    "processing": "1024 RGBA isolated botanical card; registered seasonal colour, alpha cleanup, transparent margin and RGB edge dilation; source atlas islands extracted before card composition",
+    "inputs": [
+      {
+        "path": "docs/references/v0.1.0/production/fidelity-candidates/reed-clump-generated.png",
+        "sha256": "eda198e24c68cbbab5aa9cb313d824f6426a8c809f004511916371eb86e9ee47",
+        "origin": "Original OpenAI image_gen source for The Winds of Murim",
+        "license": "Original project art; no third-party image input"
+      }
+    ]
+  },
+  {
+    "path": "ArtSource/v0.1.0/Undergrowth/T_Reed_Winter_D.png",
+    "sha256": "02652e1b251be893376d31ca9f566c77ad231f266401b3fbf1fe345cf4987d6a",
+    "origin": "Original project artwork from retained image-generated botanical sources",
+    "license": "Original project art; no third-party image input",
+    "authoring_script": "prepare_fidelity_textures.py",
+    "processing": "1024 RGBA isolated botanical card; registered seasonal colour, alpha cleanup, transparent margin and RGB edge dilation; source atlas islands extracted before card composition",
+    "inputs": [
+      {
+        "path": "docs/references/v0.1.0/production/fidelity-candidates/reed-clump-generated.png",
+        "sha256": "eda198e24c68cbbab5aa9cb313d824f6426a8c809f004511916371eb86e9ee47",
+        "origin": "Original OpenAI image_gen source for The Winds of Murim",
+        "license": "Original project art; no third-party image input"
+      }
+    ]
+  },
+  {
+    "path": "ArtSource/v0.1.0/Rock/T_CliffFace_D.png",
+    "sha256": "fb59f9e6e2cc5f0e7ccf70c741e79a3934112bc7dbdd0adf227951433c1323c3",
+    "origin": "Licensed CC0 material derivative",
+    "license": "CC0 1.0 inputs; project-authored processing",
+    "authoring_script": "prepare_fidelity_textures.py",
+    "processing": "Scan texture RGB8 normalization, unchanged UV layout and dimensions; DirectX convention retained",
+    "inputs": [
+      {
+        "path": "docs/references/v0.1.0/production/fidelity-candidates/library/boulder_01_Diffuse_2k.png",
+        "sha256": "e29bc8c99e8c5a738e59f41c6e0c9e6f8733d3abbd9a6ff882352163cd71fec1",
+        "asset": "boulder_01",
+        "channel": "Diffuse",
+        "resolution": "2k",
+        "source_file": "fidelity-candidates/library/boulder_01_Diffuse_2k.png",
+        "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/png/2k/boulder_01/boulder_01_diff_2k.png",
+        "source_sha256": "e29bc8c99e8c5a738e59f41c6e0c9e6f8733d3abbd9a6ff882352163cd71fec1",
+        "origin": "Poly Haven / Boulder 01",
+        "authors": {
+          "Rico Cilliers": "All"
+        },
+        "asset_url": "https://polyhaven.com/a/boulder_01",
+        "license": "CC0 1.0",
+        "license_url": "https://polyhaven.com/license"
+      }
+    ]
+  },
+  {
+    "path": "ArtSource/v0.1.0/Rock/T_CliffFace_N.png",
+    "sha256": "b4d31227649502ee29b6b5edd0f5223317de8f174fd9362f6b0279fc1ff4c7ba",
+    "origin": "Licensed CC0 material derivative",
+    "license": "CC0 1.0 inputs; project-authored processing",
+    "authoring_script": "prepare_fidelity_textures.py",
+    "processing": "Scan texture RGB8 normalization, unchanged UV layout and dimensions; DirectX convention retained; normal vectors renormalized after resampling, unused nonpositive-Z padding made neutral",
+    "inputs": [
+      {
+        "path": "docs/references/v0.1.0/production/fidelity-candidates/library/boulder_01_nor_dx_2k.png",
+        "sha256": "40877c2831c0dcd8dae53a55d000771ad1fb2f8cf8657ceacd4f2e2e078d761c",
+        "asset": "boulder_01",
+        "channel": "nor_dx",
+        "resolution": "2k",
+        "source_file": "fidelity-candidates/library/boulder_01_nor_dx_2k.png",
+        "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/png/2k/boulder_01/boulder_01_nor_dx_2k.png",
+        "source_sha256": "40877c2831c0dcd8dae53a55d000771ad1fb2f8cf8657ceacd4f2e2e078d761c",
+        "origin": "Poly Haven / Boulder 01",
+        "authors": {
+          "Rico Cilliers": "All"
+        },
+        "asset_url": "https://polyhaven.com/a/boulder_01",
+        "license": "CC0 1.0",
+        "license_url": "https://polyhaven.com/license"
+      }
+    ]
+  },
+  {
+    "path": "ArtSource/v0.1.0/Rock/T_Outcrop_D.png",
+    "sha256": "39c4b43b3d894a80b42af7c4c72b16cc38af9dfba8b54b51c6d17dcf6e3a1758",
+    "origin": "Licensed CC0 material derivative",
+    "license": "CC0 1.0 inputs; project-authored processing",
+    "authoring_script": "prepare_fidelity_textures.py",
+    "processing": "Scan texture RGB8 normalization, unchanged UV layout and dimensions; DirectX convention retained",
+    "inputs": [
+      {
+        "path": "docs/references/v0.1.0/production/fidelity-candidates/library/rock_09_Diffuse_2k.png",
+        "sha256": "1a6300ec3d4ed414f83a13078b857ba7a0acaa7d15f5d63cb53a13c395579c1b",
+        "asset": "rock_09",
+        "channel": "Diffuse",
+        "resolution": "2k",
+        "source_file": "fidelity-candidates/library/rock_09_Diffuse_2k.png",
+        "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/png/2k/rock_09/rock_09_diff_2k.png",
+        "source_sha256": "1a6300ec3d4ed414f83a13078b857ba7a0acaa7d15f5d63cb53a13c395579c1b",
+        "origin": "Poly Haven / Rock 09",
+        "authors": {
+          "Jenelle van Heerden": "All"
+        },
+        "asset_url": "https://polyhaven.com/a/rock_09",
+        "license": "CC0 1.0",
+        "license_url": "https://polyhaven.com/license"
+      }
+    ]
+  },
+  {
+    "path": "ArtSource/v0.1.0/Rock/T_Outcrop_N.png",
+    "sha256": "0202fde7a3d351a032230f4bd05b669ff9fbd2c8fd2431f3845ac5b188d1413c",
+    "origin": "Licensed CC0 material derivative",
+    "license": "CC0 1.0 inputs; project-authored processing",
+    "authoring_script": "prepare_fidelity_textures.py",
+    "processing": "Scan texture RGB8 normalization, unchanged UV layout and dimensions; DirectX convention retained; normal vectors renormalized after resampling, unused nonpositive-Z padding made neutral",
+    "inputs": [
+      {
+        "path": "docs/references/v0.1.0/production/fidelity-candidates/library/rock_09_nor_dx_2k.png",
+        "sha256": "c938bcce11b6cca65a983c9e9ef41b77ab9837ad77c34e4abab2822e16b8aa66",
+        "asset": "rock_09",
+        "channel": "nor_dx",
+        "resolution": "2k",
+        "source_file": "fidelity-candidates/library/rock_09_nor_dx_2k.png",
+        "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/png/2k/rock_09/rock_09_nor_dx_2k.png",
+        "source_sha256": "c938bcce11b6cca65a983c9e9ef41b77ab9837ad77c34e4abab2822e16b8aa66",
+        "origin": "Poly Haven / Rock 09",
+        "authors": {
+          "Jenelle van Heerden": "All"
+        },
+        "asset_url": "https://polyhaven.com/a/rock_09",
+        "license": "CC0 1.0",
+        "license_url": "https://polyhaven.com/license"
+      }
+    ]
+  },
+  {
+    "path": "ArtSource/v0.1.0/Rock/T_Boulder_D.png",
+    "sha256": "500530b25b76278ab370f6ad62b6e9c758acbceaf14e424ce35e42dfc024d611",
+    "origin": "Licensed CC0 material derivative",
+    "license": "CC0 1.0 inputs; project-authored processing",
+    "authoring_script": "prepare_fidelity_textures.py",
+    "processing": "Scan texture RGB8 normalization, unchanged UV layout and dimensions; DirectX convention retained",
+    "inputs": [
+      {
+        "path": "docs/references/v0.1.0/production/fidelity-candidates/library/rock_07_Diffuse_1k.png",
+        "sha256": "86e26fcb23e53288e23b04a1aa92ce90ff717b7da7b7f4713af6827b7cc0f3f2",
+        "asset": "rock_07",
+        "channel": "Diffuse",
+        "resolution": "1k",
+        "source_file": "fidelity-candidates/library/rock_07_Diffuse_1k.png",
+        "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/png/1k/rock_07/rock_07_diff_1k.png",
+        "source_sha256": "86e26fcb23e53288e23b04a1aa92ce90ff717b7da7b7f4713af6827b7cc0f3f2",
+        "origin": "Poly Haven / Rock 07",
+        "authors": {
+          "Jenelle van Heerden": "All"
+        },
+        "asset_url": "https://polyhaven.com/a/rock_07",
+        "license": "CC0 1.0",
+        "license_url": "https://polyhaven.com/license"
+      }
+    ]
+  },
+  {
+    "path": "ArtSource/v0.1.0/Rock/T_Boulder_N.png",
+    "sha256": "b0479c78f108a9f361be548067bb4b952f33fbcb83c5d601777d20f85f193c64",
+    "origin": "Licensed CC0 material derivative",
+    "license": "CC0 1.0 inputs; project-authored processing",
+    "authoring_script": "prepare_fidelity_textures.py",
+    "processing": "Scan texture RGB8 normalization, unchanged UV layout and dimensions; DirectX convention retained; normal vectors renormalized after resampling, unused nonpositive-Z padding made neutral",
+    "inputs": [
+      {
+        "path": "docs/references/v0.1.0/production/fidelity-candidates/library/rock_07_nor_dx_1k.png",
+        "sha256": "2eaa75b22189c1d12fd1a173c67c77eae0368af698ef9a38844763c2663d49f6",
+        "asset": "rock_07",
+        "channel": "nor_dx",
+        "resolution": "1k",
+        "source_file": "fidelity-candidates/library/rock_07_nor_dx_1k.png",
+        "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/png/1k/rock_07/rock_07_nor_dx_1k.png",
+        "source_sha256": "2eaa75b22189c1d12fd1a173c67c77eae0368af698ef9a38844763c2663d49f6",
+        "origin": "Poly Haven / Rock 07",
+        "authors": {
+          "Jenelle van Heerden": "All"
+        },
+        "asset_url": "https://polyhaven.com/a/rock_07",
+        "license": "CC0 1.0",
+        "license_url": "https://polyhaven.com/license"
+      }
+    ]
+  },
+  {
+    "path": "ArtSource/v0.1.0/Rock/SM_CliffFace_A.fbx",
+    "sha256": "29b192967b3367714a1bcc70d6060451564fef36298ae32833becbd5492e0ebe",
+    "authoring_script": "build_fidelity_meshes.py",
+    "origin": "CC0 scanned rock with project-authored mesh preparation",
+    "license": "CC0 1.0 inputs; project-authored geometry changes",
+    "inputs": [
+      {
+        "asset": "boulder_01",
+        "channel": "fbx",
+        "resolution": "2k",
+        "source_file": "fidelity-candidates/library/boulder_01_fbx_2k.fbx",
+        "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/fbx/2k/boulder_01/boulder_01_2k.fbx",
+        "source_sha256": "b1125cd1e08a425fa89bc62b96279b40e9a921618e12bfbbe0d575cb78f53c95",
+        "origin": "Poly Haven / Boulder 01",
+        "authors": {
+          "Rico Cilliers": "All"
+        },
+        "asset_url": "https://polyhaven.com/a/boulder_01",
+        "license": "CC0 1.0",
+        "license_url": "https://polyhaven.com/license"
+      }
+    ],
+    "processing": "One highest-detail closed scan LOD retained; UV-preserving budget reduction, moderate form/variant scaling, contract dimensions and base-centre pivot; no synthetic scan closure"
+  },
+  {
+    "path": "ArtSource/v0.1.0/Rock/SM_CliffFace_B.fbx",
+    "sha256": "30b5a84a1f3919e4d45e3a957f3638e207ee5400e264b06b22f01b81fe757867",
+    "authoring_script": "build_fidelity_meshes.py",
+    "origin": "CC0 scanned rock with project-authored mesh preparation",
+    "license": "CC0 1.0 inputs; project-authored geometry changes",
+    "inputs": [
+      {
+        "asset": "boulder_01",
+        "channel": "fbx",
+        "resolution": "2k",
+        "source_file": "fidelity-candidates/library/boulder_01_fbx_2k.fbx",
+        "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/fbx/2k/boulder_01/boulder_01_2k.fbx",
+        "source_sha256": "b1125cd1e08a425fa89bc62b96279b40e9a921618e12bfbbe0d575cb78f53c95",
+        "origin": "Poly Haven / Boulder 01",
+        "authors": {
+          "Rico Cilliers": "All"
+        },
+        "asset_url": "https://polyhaven.com/a/boulder_01",
+        "license": "CC0 1.0",
+        "license_url": "https://polyhaven.com/license"
+      }
+    ],
+    "processing": "One highest-detail closed scan LOD retained; UV-preserving budget reduction, moderate form/variant scaling, contract dimensions and base-centre pivot; no synthetic scan closure"
+  },
+  {
+    "path": "ArtSource/v0.1.0/Rock/SM_Outcrop_A.fbx",
+    "sha256": "da5606ccb2f520d655e4b60b16a345dd7a20472f2d585770ca3f3b53f28218fb",
+    "authoring_script": "build_fidelity_meshes.py",
+    "origin": "CC0 scanned rock with project-authored mesh preparation",
+    "license": "CC0 1.0 inputs; project-authored geometry changes",
+    "inputs": [
+      {
+        "asset": "rock_09",
+        "channel": "fbx",
+        "resolution": "2k",
+        "source_file": "fidelity-candidates/library/rock_09_fbx_2k.fbx",
+        "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/fbx/2k/rock_09/rock_09_2k.fbx",
+        "source_sha256": "a04920ea816c4a3ca88c57ce8cbe2a9ba9315130df1c32b589640819d5096333",
+        "origin": "Poly Haven / Rock 09",
+        "authors": {
+          "Jenelle van Heerden": "All"
+        },
+        "asset_url": "https://polyhaven.com/a/rock_09",
+        "license": "CC0 1.0",
+        "license_url": "https://polyhaven.com/license"
+      }
+    ],
+    "processing": "One highest-detail closed scan LOD retained; UV-preserving budget reduction, moderate form/variant scaling, contract dimensions and base-centre pivot; no synthetic scan closure"
+  },
+  {
+    "path": "ArtSource/v0.1.0/Rock/SM_Outcrop_B.fbx",
+    "sha256": "a7613ef83c6d3d8099de9646224064d6309c2546d2f1a3f02ce82c878e80f6e8",
+    "authoring_script": "build_fidelity_meshes.py",
+    "origin": "CC0 scanned rock with project-authored mesh preparation",
+    "license": "CC0 1.0 inputs; project-authored geometry changes",
+    "inputs": [
+      {
+        "asset": "rock_09",
+        "channel": "fbx",
+        "resolution": "2k",
+        "source_file": "fidelity-candidates/library/rock_09_fbx_2k.fbx",
+        "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/fbx/2k/rock_09/rock_09_2k.fbx",
+        "source_sha256": "a04920ea816c4a3ca88c57ce8cbe2a9ba9315130df1c32b589640819d5096333",
+        "origin": "Poly Haven / Rock 09",
+        "authors": {
+          "Jenelle van Heerden": "All"
+        },
+        "asset_url": "https://polyhaven.com/a/rock_09",
+        "license": "CC0 1.0",
+        "license_url": "https://polyhaven.com/license"
+      }
+    ],
+    "processing": "One highest-detail closed scan LOD retained; UV-preserving budget reduction, moderate form/variant scaling, contract dimensions and base-centre pivot; no synthetic scan closure"
+  },
+  {
+    "path": "ArtSource/v0.1.0/Rock/SM_Boulder_A.fbx",
+    "sha256": "45f7e6bf0aade9bea6c7b04a306c9df1c9b975aec787cf406d5466c7221b2297",
+    "authoring_script": "build_fidelity_meshes.py",
+    "origin": "CC0 scanned rock with project-authored mesh preparation",
+    "license": "CC0 1.0 inputs; project-authored geometry changes",
+    "inputs": [
+      {
+        "asset": "rock_07",
+        "channel": "fbx",
+        "resolution": "1k",
+        "source_file": "fidelity-candidates/library/rock_07_fbx_1k.fbx",
+        "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/fbx/1k/rock_07/rock_07_1k.fbx",
+        "source_sha256": "3c36fbebbedaca6deab892d7384ccbc6cd380fc1492af4fe401e23956da9ce0a",
+        "origin": "Poly Haven / Rock 07",
+        "authors": {
+          "Jenelle van Heerden": "All"
+        },
+        "asset_url": "https://polyhaven.com/a/rock_07",
+        "license": "CC0 1.0",
+        "license_url": "https://polyhaven.com/license"
+      }
+    ],
+    "processing": "One highest-detail closed scan LOD retained; UV-preserving budget reduction, moderate form/variant scaling, contract dimensions and base-centre pivot; no synthetic scan closure"
+  },
+  {
+    "path": "ArtSource/v0.1.0/Rock/SM_Boulder_B.fbx",
+    "sha256": "93eac28584aec4b0dc83a1bc93c6d3fb49b34180de080a00073bf55905216e9e",
+    "authoring_script": "build_fidelity_meshes.py",
+    "origin": "CC0 scanned rock with project-authored mesh preparation",
+    "license": "CC0 1.0 inputs; project-authored geometry changes",
+    "inputs": [
+      {
+        "asset": "rock_07",
+        "channel": "fbx",
+        "resolution": "1k",
+        "source_file": "fidelity-candidates/library/rock_07_fbx_1k.fbx",
+        "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/fbx/1k/rock_07/rock_07_1k.fbx",
+        "source_sha256": "3c36fbebbedaca6deab892d7384ccbc6cd380fc1492af4fe401e23956da9ce0a",
+        "origin": "Poly Haven / Rock 07",
+        "authors": {
+          "Jenelle van Heerden": "All"
+        },
+        "asset_url": "https://polyhaven.com/a/rock_07",
+        "license": "CC0 1.0",
+        "license_url": "https://polyhaven.com/license"
+      }
+    ],
+    "processing": "One highest-detail closed scan LOD retained; UV-preserving budget reduction, moderate form/variant scaling, contract dimensions and base-centre pivot; no synthetic scan closure"
+  },
+  {
+    "path": "ArtSource/v0.1.0/Trees/SM_TreeGold_A.fbx",
+    "sha256": "dd1814e8382df1f91707fe98035c937b41ab87ff6ada506a2e99ccce1b573518",
+    "authoring_script": "build_fidelity_meshes.py",
+    "origin": "Original project geometry",
+    "license": "Original project artwork; no third-party mesh input"
+  },
+  {
+    "path": "ArtSource/v0.1.0/Trees/SM_TreeGold_B.fbx",
+    "sha256": "7034d3ba862ee5f0f6d787c0c94a134368a6f166a05ef89b7ad917a821fb0093",
+    "authoring_script": "build_fidelity_meshes.py",
+    "origin": "Original project geometry",
+    "license": "Original project artwork; no third-party mesh input"
+  },
+  {
+    "path": "ArtSource/v0.1.0/Trees/SM_TreeRed_A.fbx",
+    "sha256": "447d85cd2b3c6d99467e6c67fd6acaf2d149f81c2e0e84ecc57dfa2c907de6ab",
+    "authoring_script": "build_fidelity_meshes.py",
+    "origin": "Original project geometry",
+    "license": "Original project artwork; no third-party mesh input"
+  },
+  {
+    "path": "ArtSource/v0.1.0/Trees/SM_TreeRed_B.fbx",
+    "sha256": "29c43a68fc2ed7b74a17b63c16df051101e6645d8781d73d7cb523709f8cd0e3",
+    "authoring_script": "build_fidelity_meshes.py",
+    "origin": "Original project geometry",
+    "license": "Original project artwork; no third-party mesh input"
+  },
+  {
+    "path": "ArtSource/v0.1.0/Trees/SM_TreeBlossom_A.fbx",
+    "sha256": "078991bb6fbc27a98aca4a2ab7afca1b91f2d5eb3fab8f6b2d1fac7174764249",
+    "authoring_script": "build_fidelity_meshes.py",
+    "origin": "Original project geometry",
+    "license": "Original project artwork; no third-party mesh input"
+  },
+  {
+    "path": "ArtSource/v0.1.0/Trees/SM_TreeBlossom_B.fbx",
+    "sha256": "0517f2f3729208dcea49ba6b5e6e61333f22348970b8fe1aaf5b59c9719fd895",
+    "authoring_script": "build_fidelity_meshes.py",
+    "origin": "Original project geometry",
+    "license": "Original project artwork; no third-party mesh input"
+  },
+  {
+    "path": "ArtSource/v0.1.0/Trees/SM_TreePine_A.fbx",
+    "sha256": "f18870cc6ad28a14117289f2c6ceb1a1548c9555cbbeb11ff71a704b07c67a9e",
+    "authoring_script": "build_fidelity_meshes.py",
+    "origin": "Original project geometry",
+    "license": "Original project artwork; no third-party mesh input"
+  },
+  {
+    "path": "ArtSource/v0.1.0/Trees/SM_TreePine_B.fbx",
+    "sha256": "b0909d092267b28516de1638ccc06d181b1f65dd51f6ee8730ff8b9dfc70ab54",
+    "authoring_script": "build_fidelity_meshes.py",
+    "origin": "Original project geometry",
+    "license": "Original project artwork; no third-party mesh input"
+  },
+  {
+    "path": "ArtSource/v0.1.0/Undergrowth/SM_TallGrass.fbx",
+    "sha256": "d39edf5e5205019d78e1124b4e85fe1652baa88af6ea9c24d2b60fe60a5c85d1",
+    "authoring_script": "build_fidelity_meshes.py",
+    "origin": "Original project geometry",
+    "license": "Original project artwork; no third-party mesh input"
+  },
+  {
+    "path": "ArtSource/v0.1.0/Undergrowth/SM_Shrub.fbx",
+    "sha256": "ccb0dae4a733b3c02010241ef1e10230a64d6aebc64e94154a87d6442542242d",
+    "authoring_script": "build_fidelity_meshes.py",
+    "origin": "Original project geometry",
+    "license": "Original project artwork; no third-party mesh input"
+  },
+  {
+    "path": "ArtSource/v0.1.0/Undergrowth/SM_Wildflower.fbx",
+    "sha256": "2b1e4f83ae02ebda02dc3e0ab47378fa0f729dc516e7014c9015c8ab0c9ea69d",
+    "authoring_script": "build_fidelity_meshes.py",
+    "origin": "Original project geometry",
+    "license": "Original project artwork; no third-party mesh input"
+  },
+  {
+    "path": "ArtSource/v0.1.0/Undergrowth/SM_Reed.fbx",
+    "sha256": "ac35f313b2b074251b39f187a2c1cf20acc57915d9ee9c986cb1388c306baafd",
+    "authoring_script": "build_fidelity_meshes.py",
+    "origin": "Original project geometry",
+    "license": "Original project artwork; no third-party mesh input"
+  },
+  {
+    "path": "ArtSource/v0.1.0/Ranges/SM_DistantRanges.fbx",
+    "sha256": "62b67c152f2f30ce293dba24a1395e699d0f9357369935a7f0ced70ca876ce70",
+    "authoring_script": "build_fidelity_meshes.py",
+    "origin": "Original project geometry",
+    "license": "Original project artwork; no third-party mesh input"
+  }
+]

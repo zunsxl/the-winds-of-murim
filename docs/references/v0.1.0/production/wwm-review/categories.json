@@ -1,0 +1,207 @@
+[
+  {
+    "art_id": "ART-001",
+    "name": "Crescent Meadow landform",
+    "priority": 1,
+    "reference_ids": [
+      "P2A",
+      "S02",
+      "S06"
+    ],
+    "evaluation": "Terrain relief, shoreline continuity and large-scale composition",
+    "integration_owner": "ARCH-005"
+  },
+  {
+    "art_id": "ART-002",
+    "name": "Ground surfaces",
+    "priority": 1,
+    "reference_ids": [
+      "S04",
+      "P2B",
+      "S06"
+    ],
+    "evaluation": "Turf/soil/mineral breakup at specified tile scale, wetness and snow",
+    "integration_owner": "ARCH-005/006"
+  },
+  {
+    "art_id": "ART-003",
+    "name": "Cliffs, outcrops and boulders",
+    "priority": 1,
+    "reference_ids": [
+      "S02",
+      "S06",
+      "W1"
+    ],
+    "evaluation": "Silhouette, scale-dependent erosion and rough surface response",
+    "integration_owner": "ARCH-005/006"
+  },
+  {
+    "art_id": "ART-004",
+    "name": "Trees",
+    "priority": 1,
+    "reference_ids": [
+      "P2A",
+      "S07",
+      "W1"
+    ],
+    "evaluation": "Crown/branch silhouette, bark, foliage translucency, seasons and snow",
+    "integration_owner": "ARCH-005/006"
+  },
+  {
+    "art_id": "ART-005",
+    "name": "Undergrowth",
+    "priority": 1,
+    "reference_ids": [
+      "S04",
+      "P2B",
+      "W1"
+    ],
+    "evaluation": "Rooted clump silhouettes, plant proportions, cutout detail and winter response",
+    "integration_owner": "ARCH-005/006"
+  },
+  {
+    "art_id": "ART-006",
+    "name": "Water",
+    "priority": 2,
+    "reference_ids": [
+      "S06",
+      "S07",
+      "P2A"
+    ],
+    "evaluation": "Flow/readable water, broken reflections, shore blending and ripples",
+    "integration_owner": "ARCH-005/006"
+  },
+  {
+    "art_id": "ART-007",
+    "name": "Distant ranges",
+    "priority": 1,
+    "reference_ids": [
+      "S02",
+      "P2A",
+      "S07"
+    ],
+    "evaluation": "Irregular skyline, atmospheric scale and no exposed terrain edge",
+    "integration_owner": "ARCH-005/006"
+  },
+  {
+    "art_id": "ART-008",
+    "name": "Sky",
+    "priority": 2,
+    "reference_ids": [
+      "P2A",
+      "S05",
+      "S08"
+    ],
+    "evaluation": "Cloud depth, natural sky palette and readable night, using contract moon scale",
+    "integration_owner": "ARCH-006"
+  },
+  {
+    "art_id": "ART-009",
+    "name": "Lighting tuning",
+    "priority": 1,
+    "reference_ids": [
+      "P2A",
+      "S00",
+      "S07",
+      "S05"
+    ],
+    "evaluation": "Warm/cool separation, restrained saturation, believable material response and readable night",
+    "integration_owner": "ARCH-003/006"
+  },
+  {
+    "art_id": "ART-010",
+    "name": "Weather particles",
+    "priority": 2,
+    "reference_ids": [
+      "S08",
+      "W1",
+      "S07"
+    ],
+    "evaluation": "Particle scale, atmosphere and scene readability in rain/snow/mist",
+    "integration_owner": "ARCH-006"
+  },
+  {
+    "art_id": "ART-011",
+    "name": "Falling leaves",
+    "priority": 2,
+    "reference_ids": [
+      "P2A",
+      "P2B",
+      "S04"
+    ],
+    "evaluation": "Natural leaf colour, fine irregular edge and scene scale; stills cannot establish motion",
+    "integration_owner": "ARCH-006"
+  },
+  {
+    "art_id": "ART-012",
+    "name": "Clock interface",
+    "priority": 2,
+    "reference_ids": [
+      "U1",
+      "U2",
+      "U3"
+    ],
+    "evaluation": "Ink/paper hierarchy, icon weights and restrained contrast; keep contracted clock design",
+    "integration_owner": "ARCH-007"
+  },
+  {
+    "art_id": "ART-013",
+    "name": "Key-reference interface",
+    "priority": 3,
+    "reference_ids": [
+      "U2",
+      "U1",
+      "U3"
+    ],
+    "evaluation": "Keycap contrast, thin rules, spacing and text clarity",
+    "integration_owner": "ARCH-007"
+  },
+  {
+    "art_id": "ART-014",
+    "name": "Menu",
+    "priority": 3,
+    "reference_ids": [
+      "U1",
+      "U2",
+      "U3"
+    ],
+    "evaluation": "Quiet hierarchy and clean state distinctions within Paper slip",
+    "integration_owner": "ARCH-007"
+  },
+  {
+    "art_id": "ART-015",
+    "name": "Typography",
+    "priority": 2,
+    "reference_ids": [
+      "U2",
+      "U1",
+      "U3"
+    ],
+    "evaluation": "Rendered weight, hierarchy and readability using contracted EB Garamond; no font copying",
+    "integration_owner": "ARCH-007"
+  },
+  {
+    "art_id": "ART-016",
+    "name": "Loading ink mark",
+    "priority": 3,
+    "reference_ids": [
+      "U3",
+      "U1",
+      "U2"
+    ],
+    "evaluation": "Original mark quality, scale and visual economy; no direct loading-animation reference yet",
+    "integration_owner": "ARCH-007"
+  },
+  {
+    "art_id": "ART-017",
+    "name": "Outer land",
+    "priority": 1,
+    "reference_ids": [
+      "S02",
+      "P2A",
+      "S07"
+    ],
+    "evaluation": "Continuous terrain, layered treeline and ranges in every reachable orbit",
+    "integration_owner": "ARCH-005/006"
+  }
+]

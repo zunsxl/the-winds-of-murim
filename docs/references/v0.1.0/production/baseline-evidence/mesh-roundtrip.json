@@ -1,0 +1,439 @@
+[
+  {
+    "file": "ArtSource/v0.1.0/Trees/SM_TreeGold_A.fbx",
+    "object_types": [
+      "MESH"
+    ],
+    "triangles": 27304,
+    "all_faces_triangles": true,
+    "bounds_m": [
+      [
+        -6.853869915008545,
+        -5.109795093536377,
+        0.0
+      ],
+      [
+        6.853869915008545,
+        5.109795093536377,
+        18.0
+      ]
+    ],
+    "materials": 1,
+    "uv_min": 0.0,
+    "uv_max": 1.0
+  },
+  {
+    "file": "ArtSource/v0.1.0/Trees/SM_TreeGold_B.fbx",
+    "object_types": [
+      "MESH"
+    ],
+    "triangles": 27304,
+    "all_faces_triangles": true,
+    "bounds_m": [
+      [
+        -6.481712341308594,
+        -4.89247989654541,
+        0.0
+      ],
+      [
+        6.481712341308594,
+        4.89247989654541,
+        18.0
+      ]
+    ],
+    "materials": 1,
+    "uv_min": 0.0,
+    "uv_max": 1.0
+  },
+  {
+    "file": "ArtSource/v0.1.0/Trees/SM_TreeRed_A.fbx",
+    "object_types": [
+      "MESH"
+    ],
+    "triangles": 23452,
+    "all_faces_triangles": true,
+    "bounds_m": [
+      [
+        -5.2681097984313965,
+        -5.113985538482666,
+        0.0
+      ],
+      [
+        5.2681097984313965,
+        5.113985538482666,
+        16.0
+      ]
+    ],
+    "materials": 1,
+    "uv_min": 0.0,
+    "uv_max": 1.0
+  },
+  {
+    "file": "ArtSource/v0.1.0/Trees/SM_TreeRed_B.fbx",
+    "object_types": [
+      "MESH"
+    ],
+    "triangles": 23452,
+    "all_faces_triangles": true,
+    "bounds_m": [
+      [
+        -4.783084392547607,
+        -4.749046325683594,
+        0.0
+      ],
+      [
+        4.783084392547607,
+        4.749046325683594,
+        16.0
+      ]
+    ],
+    "materials": 1,
+    "uv_min": 0.0,
+    "uv_max": 1.0
+  },
+  {
+    "file": "ArtSource/v0.1.0/Trees/SM_TreeBlossom_A.fbx",
+    "object_types": [
+      "MESH"
+    ],
+    "triangles": 19600,
+    "all_faces_triangles": true,
+    "bounds_m": [
+      [
+        -4.086799144744873,
+        -4.297310829162598,
+        0.0
+      ],
+      [
+        4.086799144744873,
+        4.297310829162598,
+        9.0
+      ]
+    ],
+    "materials": 1,
+    "uv_min": 0.0,
+    "uv_max": 1.0
+  },
+  {
+    "file": "ArtSource/v0.1.0/Trees/SM_TreeBlossom_B.fbx",
+    "object_types": [
+      "MESH"
+    ],
+    "triangles": 19600,
+    "all_faces_triangles": true,
+    "bounds_m": [
+      [
+        -4.2975897789001465,
+        -4.254307746887207,
+        0.0
+      ],
+      [
+        4.2975897789001465,
+        4.254307746887207,
+        9.0
+      ]
+    ],
+    "materials": 1,
+    "uv_min": 0.0,
+    "uv_max": 1.0
+  },
+  {
+    "file": "ArtSource/v0.1.0/Trees/SM_TreePine_A.fbx",
+    "object_types": [
+      "MESH"
+    ],
+    "triangles": 27604,
+    "all_faces_triangles": true,
+    "bounds_m": [
+      [
+        -3.4085333347320557,
+        -3.5695137977600098,
+        0.0
+      ],
+      [
+        3.4085333347320557,
+        3.5695137977600098,
+        20.0
+      ]
+    ],
+    "materials": 1,
+    "uv_min": 0.0,
+    "uv_max": 1.0
+  },
+  {
+    "file": "ArtSource/v0.1.0/Trees/SM_TreePine_B.fbx",
+    "object_types": [
+      "MESH"
+    ],
+    "triangles": 27604,
+    "all_faces_triangles": true,
+    "bounds_m": [
+      [
+        -3.4729936122894287,
+        -3.2603421211242676,
+        0.0
+      ],
+      [
+        3.4729936122894287,
+        3.2603421211242676,
+        20.0
+      ]
+    ],
+    "materials": 1,
+    "uv_min": 0.0,
+    "uv_max": 1.0
+  },
+  {
+    "file": "ArtSource/v0.1.0/Rock/SM_CliffFace_A.fbx",
+    "object_types": [
+      "MESH"
+    ],
+    "triangles": 5120,
+    "all_faces_triangles": true,
+    "bounds_m": [
+      [
+        -21.79261016845703,
+        -6.168196201324463,
+        0.0
+      ],
+      [
+        21.79261016845703,
+        6.168196201324463,
+        30.0
+      ]
+    ],
+    "materials": 1,
+    "uv_min": 0.00950037594884634,
+    "uv_max": 0.9904994964599609
+  },
+  {
+    "file": "ArtSource/v0.1.0/Rock/SM_CliffFace_B.fbx",
+    "object_types": [
+      "MESH"
+    ],
+    "triangles": 5120,
+    "all_faces_triangles": true,
+    "bounds_m": [
+      [
+        -22.08369255065918,
+        -6.041553974151611,
+        0.0
+      ],
+      [
+        22.08369255065918,
+        6.041553974151611,
+        30.0
+      ]
+    ],
+    "materials": 1,
+    "uv_min": 0.00953578669577837,
+    "uv_max": 0.9904641509056091
+  },
+  {
+    "file": "ArtSource/v0.1.0/Rock/SM_Outcrop_A.fbx",
+    "object_types": [
+      "MESH"
+    ],
+    "triangles": 5120,
+    "all_faces_triangles": true,
+    "bounds_m": [
+      [
+        -6.263875484466553,
+        -4.131747245788574,
+        0.0
+      ],
+      [
+        6.263875484466553,
+        4.131747245788574,
+        8.0
+      ]
+    ],
+    "materials": 1,
+    "uv_min": 0.010102256201207638,
+    "uv_max": 0.9898977279663086
+  },
+  {
+    "file": "ArtSource/v0.1.0/Rock/SM_Outcrop_B.fbx",
+    "object_types": [
+      "MESH"
+    ],
+    "triangles": 5120,
+    "all_faces_triangles": true,
+    "bounds_m": [
+      [
+        -6.347887992858887,
+        -4.059441566467285,
+        0.0
+      ],
+      [
+        6.347887992858887,
+        4.059441566467285,
+        8.0
+      ]
+    ],
+    "materials": 1,
+    "uv_min": 0.009624483995139599,
+    "uv_max": 0.9903754591941833
+  },
+  {
+    "file": "ArtSource/v0.1.0/Rock/SM_Boulder_A.fbx",
+    "object_types": [
+      "MESH"
+    ],
+    "triangles": 1280,
+    "all_faces_triangles": true,
+    "bounds_m": [
+      [
+        -1.8643603324890137,
+        -1.3529690504074097,
+        0.0
+      ],
+      [
+        1.8643603324890137,
+        1.3529690504074097,
+        2.0
+      ]
+    ],
+    "materials": 1,
+    "uv_min": 0.008673109114170074,
+    "uv_max": 0.9913268685340881
+  },
+  {
+    "file": "ArtSource/v0.1.0/Rock/SM_Boulder_B.fbx",
+    "object_types": [
+      "MESH"
+    ],
+    "triangles": 1280,
+    "all_faces_triangles": true,
+    "bounds_m": [
+      [
+        -1.8209905624389648,
+        -1.3019787073135376,
+        0.0
+      ],
+      [
+        1.8209905624389648,
+        1.3019787073135376,
+        2.0
+      ]
+    ],
+    "materials": 1,
+    "uv_min": 0.007724068593233824,
+    "uv_max": 0.9922757744789124
+  },
+  {
+    "file": "ArtSource/v0.1.0/Undergrowth/SM_TallGrass.fbx",
+    "object_types": [
+      "MESH"
+    ],
+    "triangles": 60,
+    "all_faces_triangles": true,
+    "bounds_m": [
+      [
+        -0.6535563468933105,
+        -0.6924678087234497,
+        0.0
+      ],
+      [
+        0.6535563468933105,
+        0.6924678087234497,
+        0.8999999761581421
+      ]
+    ],
+    "materials": 1,
+    "uv_min": 0.0,
+    "uv_max": 1.0
+  },
+  {
+    "file": "ArtSource/v0.1.0/Undergrowth/SM_Shrub.fbx",
+    "object_types": [
+      "MESH"
+    ],
+    "triangles": 200,
+    "all_faces_triangles": true,
+    "bounds_m": [
+      [
+        -0.7259993553161621,
+        -0.7478182315826416,
+        0.0
+      ],
+      [
+        0.7259993553161621,
+        0.7478182315826416,
+        1.5999999046325684
+      ]
+    ],
+    "materials": 1,
+    "uv_min": 0.0,
+    "uv_max": 1.0
+  },
+  {
+    "file": "ArtSource/v0.1.0/Undergrowth/SM_Wildflower.fbx",
+    "object_types": [
+      "MESH"
+    ],
+    "triangles": 40,
+    "all_faces_triangles": true,
+    "bounds_m": [
+      [
+        -0.5730913877487183,
+        -0.6042073965072632,
+        0.0
+      ],
+      [
+        0.5730913877487183,
+        0.6042073965072632,
+        0.5
+      ]
+    ],
+    "materials": 1,
+    "uv_min": 0.0,
+    "uv_max": 1.0
+  },
+  {
+    "file": "ArtSource/v0.1.0/Undergrowth/SM_Reed.fbx",
+    "object_types": [
+      "MESH"
+    ],
+    "triangles": 80,
+    "all_faces_triangles": true,
+    "bounds_m": [
+      [
+        -0.5463311672210693,
+        -0.5213642120361328,
+        0.0
+      ],
+      [
+        0.5463311672210693,
+        0.5213642120361328,
+        2.0
+      ]
+    ],
+    "materials": 1,
+    "uv_min": 0.0,
+    "uv_max": 1.0
+  },
+  {
+    "file": "ArtSource/v0.1.0/Ranges/SM_DistantRanges.fbx",
+    "object_types": [
+      "MESH"
+    ],
+    "triangles": 76800,
+    "all_faces_triangles": true,
+    "bounds_m": [
+      [
+        -15999.9892578125,
+        -15999.9892578125,
+        -30.0
+      ],
+      [
+        15999.9892578125,
+        15999.9892578125,
+        2000.0
+      ]
+    ],
+    "materials": 1,
+    "uv_min": 0.0,
+    "uv_max": 1.0
+  }
+]

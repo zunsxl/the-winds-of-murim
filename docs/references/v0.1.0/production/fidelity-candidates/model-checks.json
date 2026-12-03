@@ -1,0 +1,633 @@
+{
+  "status": "PASS",
+  "scope": "19 candidate FBX source files only; no texture, visual or runtime acceptance",
+  "models": [
+    {
+      "art_id": "ART-003",
+      "file": "docs/references/v0.1.0/production/fidelity-candidates/source-preview/Rock/SM_CliffFace_A.fbx",
+      "sha256": "29b192967b3367714a1bcc70d6060451564fef36298ae32833becbd5492e0ebe",
+      "inspection": {
+        "valid": true,
+        "is_binary": true,
+        "error": "",
+        "version": 7400,
+        "unit_scale_factor": 1.0,
+        "up_axis": 2,
+        "mesh_count": 1,
+        "material_count": 1,
+        "triangle_count": 55200,
+        "non_tri_polygon_count": 0,
+        "has_normals": true,
+        "has_uv0": true,
+        "uv_min": [
+          0.0009705553529784083,
+          0.0012631367426365614
+        ],
+        "uv_max": [
+          0.9984316825866699,
+          0.9982743859291077
+        ],
+        "min_up_m": 0.0,
+        "max_up_m": 30.0,
+        "max_radius_m": 19.34420335822863,
+        "has_rig_or_anim": false,
+        "has_camera": false,
+        "has_light": false
+      }
+    },
+    {
+      "art_id": "ART-003",
+      "file": "docs/references/v0.1.0/production/fidelity-candidates/source-preview/Rock/SM_CliffFace_B.fbx",
+      "sha256": "30b5a84a1f3919e4d45e3a957f3638e207ee5400e264b06b22f01b81fe757867",
+      "inspection": {
+        "valid": true,
+        "is_binary": true,
+        "error": "",
+        "version": 7400,
+        "unit_scale_factor": 1.0,
+        "up_axis": 2,
+        "mesh_count": 1,
+        "material_count": 1,
+        "triangle_count": 55200,
+        "non_tri_polygon_count": 0,
+        "has_normals": true,
+        "has_uv0": true,
+        "uv_min": [
+          0.0009705553529784083,
+          0.0012631367426365614
+        ],
+        "uv_max": [
+          0.9984316825866699,
+          0.9982743859291077
+        ],
+        "min_up_m": 0.0,
+        "max_up_m": 30.0,
+        "max_radius_m": 17.069483977819303,
+        "has_rig_or_anim": false,
+        "has_camera": false,
+        "has_light": false
+      }
+    },
+    {
+      "art_id": "ART-003",
+      "file": "docs/references/v0.1.0/production/fidelity-candidates/source-preview/Rock/SM_Outcrop_A.fbx",
+      "sha256": "da5606ccb2f520d655e4b60b16a345dd7a20472f2d585770ca3f3b53f28218fb",
+      "inspection": {
+        "valid": true,
+        "is_binary": true,
+        "error": "",
+        "version": 7400,
+        "unit_scale_factor": 1.0,
+        "up_axis": 2,
+        "mesh_count": 1,
+        "material_count": 1,
+        "triangle_count": 12416,
+        "non_tri_polygon_count": 0,
+        "has_normals": true,
+        "has_uv0": true,
+        "uv_min": [
+          0.00021300000662449747,
+          0.00021300000662449747
+        ],
+        "uv_max": [
+          0.9997869729995728,
+          0.9742680191993713
+        ],
+        "min_up_m": 0.0,
+        "max_up_m": 8.0,
+        "max_radius_m": 18.190879247736174,
+        "has_rig_or_anim": false,
+        "has_camera": false,
+        "has_light": false
+      }
+    },
+    {
+      "art_id": "ART-003",
+      "file": "docs/references/v0.1.0/production/fidelity-candidates/source-preview/Rock/SM_Outcrop_B.fbx",
+      "sha256": "a7613ef83c6d3d8099de9646224064d6309c2546d2f1a3f02ce82c878e80f6e8",
+      "inspection": {
+        "valid": true,
+        "is_binary": true,
+        "error": "",
+        "version": 7400,
+        "unit_scale_factor": 1.0,
+        "up_axis": 2,
+        "mesh_count": 1,
+        "material_count": 1,
+        "triangle_count": 12416,
+        "non_tri_polygon_count": 0,
+        "has_normals": true,
+        "has_uv0": true,
+        "uv_min": [
+          0.00021300000662449747,
+          0.00021300000662449747
+        ],
+        "uv_max": [
+          0.9997869729995728,
+          0.9742680191993713
+        ],
+        "min_up_m": 0.0,
+        "max_up_m": 8.0,
+        "max_radius_m": 19.558288027433328,
+        "has_rig_or_anim": false,
+        "has_camera": false,
+        "has_light": false
+      }
+    },
+    {
+      "art_id": "ART-003",
+      "file": "docs/references/v0.1.0/production/fidelity-candidates/source-preview/Rock/SM_Boulder_A.fbx",
+      "sha256": "45f7e6bf0aade9bea6c7b04a306c9df1c9b975aec787cf406d5466c7221b2297",
+      "inspection": {
+        "valid": true,
+        "is_binary": true,
+        "error": "",
+        "version": 7400,
+        "unit_scale_factor": 1.0,
+        "up_axis": 2,
+        "mesh_count": 1,
+        "material_count": 1,
+        "triangle_count": 7360,
+        "non_tri_polygon_count": 0,
+        "has_normals": true,
+        "has_uv0": true,
+        "uv_min": [
+          0.00020548260363284498,
+          0.0002054793731076643
+        ],
+        "uv_max": [
+          0.9273887276649475,
+          0.9984440803527832
+        ],
+        "min_up_m": 0.0,
+        "max_up_m": 2.0,
+        "max_radius_m": 2.287594185705504,
+        "has_rig_or_anim": false,
+        "has_camera": false,
+        "has_light": false
+      }
+    },
+    {
+      "art_id": "ART-003",
+      "file": "docs/references/v0.1.0/production/fidelity-candidates/source-preview/Rock/SM_Boulder_B.fbx",
+      "sha256": "93eac28584aec4b0dc83a1bc93c6d3fb49b34180de080a00073bf55905216e9e",
+      "inspection": {
+        "valid": true,
+        "is_binary": true,
+        "error": "",
+        "version": 7400,
+        "unit_scale_factor": 1.0,
+        "up_axis": 2,
+        "mesh_count": 1,
+        "material_count": 1,
+        "triangle_count": 7360,
+        "non_tri_polygon_count": 0,
+        "has_normals": true,
+        "has_uv0": true,
+        "uv_min": [
+          0.00020548260363284498,
+          0.0002054793731076643
+        ],
+        "uv_max": [
+          0.9273887276649475,
+          0.9984440803527832
+        ],
+        "min_up_m": 0.0,
+        "max_up_m": 2.0,
+        "max_radius_m": 2.5186020259074913,
+        "has_rig_or_anim": false,
+        "has_camera": false,
+        "has_light": false
+      }
+    },
+    {
+      "art_id": "ART-004",
+      "file": "docs/references/v0.1.0/production/fidelity-candidates/source-preview/Trees/SM_TreeGold_A.fbx",
+      "sha256": "dd1814e8382df1f91707fe98035c937b41ab87ff6ada506a2e99ccce1b573518",
+      "inspection": {
+        "valid": true,
+        "is_binary": true,
+        "error": "",
+        "version": 7400,
+        "unit_scale_factor": 1.0,
+        "up_axis": 2,
+        "mesh_count": 1,
+        "material_count": 1,
+        "triangle_count": 18708,
+        "non_tri_polygon_count": 0,
+        "has_normals": true,
+        "has_uv0": true,
+        "uv_min": [
+          0.014999999664723873,
+          0.0
+        ],
+        "uv_max": [
+          0.9950000047683716,
+          1.0
+        ],
+        "min_up_m": 0.0,
+        "max_up_m": 18.0,
+        "max_radius_m": 6.894999977017073,
+        "has_rig_or_anim": false,
+        "has_camera": false,
+        "has_light": false
+      }
+    },
+    {
+      "art_id": "ART-004",
+      "file": "docs/references/v0.1.0/production/fidelity-candidates/source-preview/Trees/SM_TreeGold_B.fbx",
+      "sha256": "7034d3ba862ee5f0f6d787c0c94a134368a6f166a05ef89b7ad917a821fb0093",
+      "inspection": {
+        "valid": true,
+        "is_binary": true,
+        "error": "",
+        "version": 7400,
+        "unit_scale_factor": 1.0,
+        "up_axis": 2,
+        "mesh_count": 1,
+        "material_count": 1,
+        "triangle_count": 18708,
+        "non_tri_polygon_count": 0,
+        "has_normals": true,
+        "has_uv0": true,
+        "uv_min": [
+          0.014999999664723873,
+          0.0
+        ],
+        "uv_max": [
+          0.9950000047683716,
+          1.0
+        ],
+        "min_up_m": 0.0,
+        "max_up_m": 18.0,
+        "max_radius_m": 6.895000267679326,
+        "has_rig_or_anim": false,
+        "has_camera": false,
+        "has_light": false
+      }
+    },
+    {
+      "art_id": "ART-004",
+      "file": "docs/references/v0.1.0/production/fidelity-candidates/source-preview/Trees/SM_TreeRed_A.fbx",
+      "sha256": "447d85cd2b3c6d99467e6c67fd6acaf2d149f81c2e0e84ecc57dfa2c907de6ab",
+      "inspection": {
+        "valid": true,
+        "is_binary": true,
+        "error": "",
+        "version": 7400,
+        "unit_scale_factor": 1.0,
+        "up_axis": 2,
+        "mesh_count": 1,
+        "material_count": 1,
+        "triangle_count": 18708,
+        "non_tri_polygon_count": 0,
+        "has_normals": true,
+        "has_uv0": true,
+        "uv_min": [
+          0.014999999664723873,
+          0.0
+        ],
+        "uv_max": [
+          0.9950000047683716,
+          1.0
+        ],
+        "min_up_m": 0.0,
+        "max_up_m": 16.0,
+        "max_radius_m": 5.909999827855563,
+        "has_rig_or_anim": false,
+        "has_camera": false,
+        "has_light": false
+      }
+    },
+    {
+      "art_id": "ART-004",
+      "file": "docs/references/v0.1.0/production/fidelity-candidates/source-preview/Trees/SM_TreeRed_B.fbx",
+      "sha256": "29c43a68fc2ed7b74a17b63c16df051101e6645d8781d73d7cb523709f8cd0e3",
+      "inspection": {
+        "valid": true,
+        "is_binary": true,
+        "error": "",
+        "version": 7400,
+        "unit_scale_factor": 1.0,
+        "up_axis": 2,
+        "mesh_count": 1,
+        "material_count": 1,
+        "triangle_count": 18708,
+        "non_tri_polygon_count": 0,
+        "has_normals": true,
+        "has_uv0": true,
+        "uv_min": [
+          0.014999999664723873,
+          0.0
+        ],
+        "uv_max": [
+          0.9950000047683716,
+          1.0
+        ],
+        "min_up_m": 0.0,
+        "max_up_m": 16.0,
+        "max_radius_m": 5.909999768663943,
+        "has_rig_or_anim": false,
+        "has_camera": false,
+        "has_light": false
+      }
+    },
+    {
+      "art_id": "ART-004",
+      "file": "docs/references/v0.1.0/production/fidelity-candidates/source-preview/Trees/SM_TreeBlossom_A.fbx",
+      "sha256": "078991bb6fbc27a98aca4a2ab7afca1b91f2d5eb3fab8f6b2d1fac7174764249",
+      "inspection": {
+        "valid": true,
+        "is_binary": true,
+        "error": "",
+        "version": 7400,
+        "unit_scale_factor": 1.0,
+        "up_axis": 2,
+        "mesh_count": 1,
+        "material_count": 1,
+        "triangle_count": 15628,
+        "non_tri_polygon_count": 0,
+        "has_normals": true,
+        "has_uv0": true,
+        "uv_min": [
+          0.014999999664723873,
+          0.0
+        ],
+        "uv_max": [
+          0.9950000047683716,
+          1.0
+        ],
+        "min_up_m": 0.0,
+        "max_up_m": 9.0,
+        "max_radius_m": 4.924999988986954,
+        "has_rig_or_anim": false,
+        "has_camera": false,
+        "has_light": false
+      }
+    },
+    {
+      "art_id": "ART-004",
+      "file": "docs/references/v0.1.0/production/fidelity-candidates/source-preview/Trees/SM_TreeBlossom_B.fbx",
+      "sha256": "0517f2f3729208dcea49ba6b5e6e61333f22348970b8fe1aaf5b59c9719fd895",
+      "inspection": {
+        "valid": true,
+        "is_binary": true,
+        "error": "",
+        "version": 7400,
+        "unit_scale_factor": 1.0,
+        "up_axis": 2,
+        "mesh_count": 1,
+        "material_count": 1,
+        "triangle_count": 15628,
+        "non_tri_polygon_count": 0,
+        "has_normals": true,
+        "has_uv0": true,
+        "uv_min": [
+          0.014999999664723873,
+          0.0
+        ],
+        "uv_max": [
+          0.9950000047683716,
+          1.0
+        ],
+        "min_up_m": 0.0,
+        "max_up_m": 9.0,
+        "max_radius_m": 4.924999937108296,
+        "has_rig_or_anim": false,
+        "has_camera": false,
+        "has_light": false
+      }
+    },
+    {
+      "art_id": "ART-004",
+      "file": "docs/references/v0.1.0/production/fidelity-candidates/source-preview/Trees/SM_TreePine_A.fbx",
+      "sha256": "f18870cc6ad28a14117289f2c6ceb1a1548c9555cbbeb11ff71a704b07c67a9e",
+      "inspection": {
+        "valid": true,
+        "is_binary": true,
+        "error": "",
+        "version": 7400,
+        "unit_scale_factor": 1.0,
+        "up_axis": 2,
+        "mesh_count": 1,
+        "material_count": 1,
+        "triangle_count": 13120,
+        "non_tri_polygon_count": 0,
+        "has_normals": true,
+        "has_uv0": true,
+        "uv_min": [
+          0.014999999664723873,
+          0.0
+        ],
+        "uv_max": [
+          0.9950000047683716,
+          1.0
+        ],
+        "min_up_m": 0.0,
+        "max_up_m": 20.0,
+        "max_radius_m": 3.9400000235110384,
+        "has_rig_or_anim": false,
+        "has_camera": false,
+        "has_light": false
+      }
+    },
+    {
+      "art_id": "ART-004",
+      "file": "docs/references/v0.1.0/production/fidelity-candidates/source-preview/Trees/SM_TreePine_B.fbx",
+      "sha256": "b0909d092267b28516de1638ccc06d181b1f65dd51f6ee8730ff8b9dfc70ab54",
+      "inspection": {
+        "valid": true,
+        "is_binary": true,
+        "error": "",
+        "version": 7400,
+        "unit_scale_factor": 1.0,
+        "up_axis": 2,
+        "mesh_count": 1,
+        "material_count": 1,
+        "triangle_count": 13120,
+        "non_tri_polygon_count": 0,
+        "has_normals": true,
+        "has_uv0": true,
+        "uv_min": [
+          0.014999999664723873,
+          0.0
+        ],
+        "uv_max": [
+          0.9950000047683716,
+          1.0
+        ],
+        "min_up_m": 0.0,
+        "max_up_m": 20.0,
+        "max_radius_m": 3.9399999770347347,
+        "has_rig_or_anim": false,
+        "has_camera": false,
+        "has_light": false
+      }
+    },
+    {
+      "art_id": "ART-005",
+      "file": "docs/references/v0.1.0/production/fidelity-candidates/source-preview/Undergrowth/SM_TallGrass.fbx",
+      "sha256": "d39edf5e5205019d78e1124b4e85fe1652baa88af6ea9c24d2b60fe60a5c85d1",
+      "inspection": {
+        "valid": true,
+        "is_binary": true,
+        "error": "",
+        "version": 7400,
+        "unit_scale_factor": 1.0,
+        "up_axis": 2,
+        "mesh_count": 1,
+        "material_count": 1,
+        "triangle_count": 60,
+        "non_tri_polygon_count": 0,
+        "has_normals": true,
+        "has_uv0": true,
+        "uv_min": [
+          0.03125,
+          0.03125
+        ],
+        "uv_max": [
+          0.96875,
+          0.4716796875
+        ],
+        "min_up_m": 0.0,
+        "max_up_m": 0.9,
+        "max_radius_m": 0.7387499977923173,
+        "has_rig_or_anim": false,
+        "has_camera": false,
+        "has_light": false
+      }
+    },
+    {
+      "art_id": "ART-005",
+      "file": "docs/references/v0.1.0/production/fidelity-candidates/source-preview/Undergrowth/SM_Shrub.fbx",
+      "sha256": "ccb0dae4a733b3c02010241ef1e10230a64d6aebc64e94154a87d6442542242d",
+      "inspection": {
+        "valid": true,
+        "is_binary": true,
+        "error": "",
+        "version": 7400,
+        "unit_scale_factor": 1.0,
+        "up_axis": 2,
+        "mesh_count": 1,
+        "material_count": 1,
+        "triangle_count": 398,
+        "non_tri_polygon_count": 0,
+        "has_normals": true,
+        "has_uv0": true,
+        "uv_min": [
+          0.10546875,
+          0.029296875
+        ],
+        "uv_max": [
+          0.8955078125,
+          0.970703125
+        ],
+        "min_up_m": 0.0,
+        "max_up_m": 1.6,
+        "max_radius_m": 0.7879999494404069,
+        "has_rig_or_anim": false,
+        "has_camera": false,
+        "has_light": false
+      }
+    },
+    {
+      "art_id": "ART-005",
+      "file": "docs/references/v0.1.0/production/fidelity-candidates/source-preview/Undergrowth/SM_Wildflower.fbx",
+      "sha256": "2b1e4f83ae02ebda02dc3e0ab47378fa0f729dc516e7014c9015c8ab0c9ea69d",
+      "inspection": {
+        "valid": true,
+        "is_binary": true,
+        "error": "",
+        "version": 7400,
+        "unit_scale_factor": 1.0,
+        "up_axis": 2,
+        "mesh_count": 1,
+        "material_count": 1,
+        "triangle_count": 40,
+        "non_tri_polygon_count": 0,
+        "has_normals": true,
+        "has_uv0": true,
+        "uv_min": [
+          0.1376953125,
+          0.03125
+        ],
+        "uv_max": [
+          0.861328125,
+          0.96875
+        ],
+        "min_up_m": 0.0,
+        "max_up_m": 0.5,
+        "max_radius_m": 0.7276393302781718,
+        "has_rig_or_anim": false,
+        "has_camera": false,
+        "has_light": false
+      }
+    },
+    {
+      "art_id": "ART-005",
+      "file": "docs/references/v0.1.0/production/fidelity-candidates/source-preview/Undergrowth/SM_Reed.fbx",
+      "sha256": "ac35f313b2b074251b39f187a2c1cf20acc57915d9ee9c986cb1388c306baafd",
+      "inspection": {
+        "valid": true,
+        "is_binary": true,
+        "error": "",
+        "version": 7400,
+        "unit_scale_factor": 1.0,
+        "up_axis": 2,
+        "mesh_count": 1,
+        "material_count": 1,
+        "triangle_count": 80,
+        "non_tri_polygon_count": 0,
+        "has_normals": true,
+        "has_uv0": true,
+        "uv_min": [
+          0.1181640625,
+          0.03125
+        ],
+        "uv_max": [
+          0.880859375,
+          0.96875
+        ],
+        "min_up_m": 0.0,
+        "max_up_m": 2.0,
+        "max_radius_m": 0.6402499959057535,
+        "has_rig_or_anim": false,
+        "has_camera": false,
+        "has_light": false
+      }
+    },
+    {
+      "art_id": "ART-007",
+      "file": "docs/references/v0.1.0/production/fidelity-candidates/source-preview/Ranges/SM_DistantRanges.fbx",
+      "sha256": "62b67c152f2f30ce293dba24a1395e699d0f9357369935a7f0ced70ca876ce70",
+      "inspection": {
+        "valid": true,
+        "is_binary": true,
+        "error": "",
+        "version": 7400,
+        "unit_scale_factor": 1.0,
+        "up_axis": 2,
+        "mesh_count": 1,
+        "material_count": 1,
+        "triangle_count": 76800,
+        "non_tri_polygon_count": 0,
+        "has_normals": true,
+        "has_uv0": true,
+        "uv_min": [
+          0.0,
+          0.0
+        ],
+        "uv_max": [
+          1.0,
+          1.0
+        ],
+        "min_up_m": -30.0,
+        "max_up_m": 2000.0,
+        "max_radius_m": 15999.990798310355,
+        "has_rig_or_anim": false,
+        "has_camera": false,
+        "has_light": false
+      }
+    }
+  ]
+}

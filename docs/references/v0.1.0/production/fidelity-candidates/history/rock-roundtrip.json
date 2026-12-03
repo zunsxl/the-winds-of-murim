@@ -1,0 +1,324 @@
+[
+  {
+    "file": "docs/references/v0.1.0/production/fidelity-candidates/source-preview/Rock/SM_CliffFace_A.fbx",
+    "object_types": [
+      "MESH"
+    ],
+    "triangles": 42124,
+    "all_faces_triangles": true,
+    "bounds_m": [
+      [
+        -18.55583953857422,
+        -16.57362174987793,
+        0.0
+      ],
+      [
+        18.55583953857422,
+        16.573619842529297,
+        30.0
+      ]
+    ],
+    "materials": 1,
+    "uv_min": 0.0036750000435858965,
+    "uv_max": 0.9951760172843933
+  },
+  {
+    "file": "docs/references/v0.1.0/production/fidelity-candidates/source-preview/Rock/SM_CliffFace_B.fbx",
+    "object_types": [
+      "MESH"
+    ],
+    "triangles": 42124,
+    "all_faces_triangles": true,
+    "bounds_m": [
+      [
+        -19.223621368408203,
+        -22.37750244140625,
+        0.0
+      ],
+      [
+        19.223621368408203,
+        22.377504348754883,
+        30.0
+      ]
+    ],
+    "materials": 1,
+    "uv_min": 0.0036750000435858965,
+    "uv_max": 0.9951760172843933
+  },
+  {
+    "file": "docs/references/v0.1.0/production/fidelity-candidates/source-preview/Rock/SM_Outcrop_A.fbx",
+    "object_types": [
+      "MESH"
+    ],
+    "triangles": 27600,
+    "all_faces_triangles": true,
+    "bounds_m": [
+      [
+        -3.813450336456299,
+        -3.349980354309082,
+        0.0
+      ],
+      [
+        3.813450336456299,
+        3.349980592727661,
+        8.0
+      ]
+    ],
+    "materials": 1,
+    "uv_min": 0.0034380732104182243,
+    "uv_max": 0.996584415435791
+  },
+  {
+    "file": "docs/references/v0.1.0/production/fidelity-candidates/source-preview/Rock/SM_Outcrop_B.fbx",
+    "object_types": [
+      "MESH"
+    ],
+    "triangles": 27600,
+    "all_faces_triangles": true,
+    "bounds_m": [
+      [
+        -4.273918628692627,
+        -3.8118932247161865,
+        0.0
+      ],
+      [
+        4.273918151855469,
+        3.8118932247161865,
+        8.0
+      ]
+    ],
+    "materials": 1,
+    "uv_min": 0.0034380732104182243,
+    "uv_max": 0.996584415435791
+  },
+  {
+    "file": "docs/references/v0.1.0/production/fidelity-candidates/source-preview/Rock/SM_Boulder_A.fbx",
+    "object_types": [
+      "MESH"
+    ],
+    "triangles": 7358,
+    "all_faces_triangles": true,
+    "bounds_m": [
+      [
+        -1.176064133644104,
+        -2.2333130836486816,
+        0.0
+      ],
+      [
+        1.176064133644104,
+        2.2333130836486816,
+        2.0
+      ]
+    ],
+    "materials": 1,
+    "uv_min": 0.00020548260363284498,
+    "uv_max": 0.9984440803527832
+  },
+  {
+    "file": "docs/references/v0.1.0/production/fidelity-candidates/source-preview/Rock/SM_Boulder_B.fbx",
+    "object_types": [
+      "MESH"
+    ],
+    "triangles": 7358,
+    "all_faces_triangles": true,
+    "bounds_m": [
+      [
+        -1.5004122257232666,
+        -2.381049633026123,
+        0.0
+      ],
+      [
+        1.5004122257232666,
+        2.381049633026123,
+        2.0
+      ]
+    ],
+    "materials": 1,
+    "uv_min": 0.00020548260363284498,
+    "uv_max": 0.9984440803527832
+  },
+  {
+    "file": "docs/references/v0.1.0/production/fidelity-candidates/source-preview/Rock/SM_CliffFace_A.fbx",
+    "object_types": [
+      "MESH"
+    ],
+    "triangles": 42124,
+    "all_faces_triangles": true,
+    "bounds_m": [
+      [
+        -18.55583953857422,
+        -16.57362174987793,
+        0.0
+      ],
+      [
+        18.55583953857422,
+        16.573619842529297,
+        30.0
+      ]
+    ],
+    "materials": 1,
+    "uv_min": 0.0036750000435858965,
+    "uv_max": 0.9951760172843933
+  },
+  {
+    "file": "docs/references/v0.1.0/production/fidelity-candidates/source-preview/Rock/SM_CliffFace_A.fbx",
+    "object_types": [
+      "MESH"
+    ],
+    "triangles": 42124,
+    "all_faces_triangles": true,
+    "bounds_m": [
+      [
+        -18.55583953857422,
+        -16.57362174987793,
+        0.0
+      ],
+      [
+        18.55583953857422,
+        16.573619842529297,
+        30.0
+      ]
+    ],
+    "materials": 1,
+    "uv_min": 0.0036750000435858965,
+    "uv_max": 0.9951760172843933
+  },
+  {
+    "file": "docs/references/v0.1.0/production/fidelity-candidates/source-preview/Rock/SM_CliffFace_A.fbx",
+    "object_types": [
+      "MESH"
+    ],
+    "triangles": 42124,
+    "all_faces_triangles": true,
+    "bounds_m": [
+      [
+        -18.55583953857422,
+        -16.57362174987793,
+        0.0
+      ],
+      [
+        18.55583953857422,
+        16.573619842529297,
+        30.0
+      ]
+    ],
+    "materials": 1,
+    "uv_min": 0.0036750000435858965,
+    "uv_max": 0.9951760172843933
+  },
+  {
+    "file": "docs/references/v0.1.0/production/fidelity-candidates/source-preview/Rock/SM_CliffFace_A.fbx",
+    "object_types": [
+      "MESH"
+    ],
+    "triangles": 42124,
+    "all_faces_triangles": true,
+    "bounds_m": [
+      [
+        -18.55583953857422,
+        -16.57362174987793,
+        0.0
+      ],
+      [
+        18.55583953857422,
+        16.573619842529297,
+        30.0
+      ]
+    ],
+    "materials": 1,
+    "uv_min": 0.0036750000435858965,
+    "uv_max": 0.9951760172843933
+  },
+  {
+    "file": "docs/references/v0.1.0/production/fidelity-candidates/source-preview/Rock/SM_Outcrop_A.fbx",
+    "object_types": [
+      "MESH"
+    ],
+    "triangles": 27600,
+    "all_faces_triangles": true,
+    "bounds_m": [
+      [
+        -3.813450336456299,
+        -3.349980354309082,
+        0.0
+      ],
+      [
+        3.813450336456299,
+        3.349980592727661,
+        8.0
+      ]
+    ],
+    "materials": 1,
+    "uv_min": 0.0034380732104182243,
+    "uv_max": 0.996584415435791
+  },
+  {
+    "file": "docs/references/v0.1.0/production/fidelity-candidates/source-preview/Rock/SM_Outcrop_A.fbx",
+    "object_types": [
+      "MESH"
+    ],
+    "triangles": 27600,
+    "all_faces_triangles": true,
+    "bounds_m": [
+      [
+        -3.813450336456299,
+        -3.349980354309082,
+        0.0
+      ],
+      [
+        3.813450336456299,
+        3.349980592727661,
+        8.0
+      ]
+    ],
+    "materials": 1,
+    "uv_min": 0.0034380732104182243,
+    "uv_max": 0.996584415435791
+  },
+  {
+    "file": "docs/references/v0.1.0/production/fidelity-candidates/source-preview/Rock/SM_Outcrop_A.fbx",
+    "object_types": [
+      "MESH"
+    ],
+    "triangles": 27600,
+    "all_faces_triangles": true,
+    "bounds_m": [
+      [
+        -3.813450336456299,
+        -3.349980354309082,
+        0.0
+      ],
+      [
+        3.813450336456299,
+        3.349980592727661,
+        8.0
+      ]
+    ],
+    "materials": 1,
+    "uv_min": 0.0034380732104182243,
+    "uv_max": 0.996584415435791
+  },
+  {
+    "file": "docs/references/v0.1.0/production/fidelity-candidates/source-preview/Rock/SM_Outcrop_A.fbx",
+    "object_types": [
+      "MESH"
+    ],
+    "triangles": 27600,
+    "all_faces_triangles": true,
+    "bounds_m": [
+      [
+        -3.813450336456299,
+        -3.349980354309082,
+        0.0
+      ],
+      [
+        3.813450336456299,
+        3.349980592727661,
+        8.0
+      ]
+    ],
+    "materials": 1,
+    "uv_min": 0.0034380732104182243,
+    "uv_max": 0.996584415435791
+  }
+]

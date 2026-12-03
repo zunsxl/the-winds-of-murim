@@ -1,0 +1,145 @@
+[
+  {
+    "id": "S00",
+    "title": "Sunset masonry",
+    "source_url": "https://store.steampowered.com/app/3564740/Where_Winds_Meet/",
+    "image_url": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/3564740/af0df561886ac8311c5ade34000f5cca518a7568/ss_af0df561886ac8311c5ade34000f5cca518a7568.1920x1080.jpg?t=1794552485",
+    "reviewed_utc": "2026-12-03",
+    "sha256": "38a8d50f1864cf472c72db2673699f311df3c30bbdefd9893419a381ed3e002d",
+    "focus": "Warm sun/cool shadow separation and atmospheric falloff.",
+    "limitations": "Masonry/architecture is outside v0.1.0; sunset only, not daytime palette.",
+    "usage": "Visual reference only; no pixels, geometry, motifs or layouts copied into production assets. External references are not distributed with the source pack."
+  },
+  {
+    "id": "S02",
+    "title": "High overlook",
+    "source_url": "https://store.steampowered.com/app/3564740/Where_Winds_Meet/",
+    "image_url": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/3564740/5b5b84d7cc24367a4ed50cb35a249eba4ea04c2e/ss_5b5b84d7cc24367a4ed50cb35a249eba4ea04c2e.1920x1080.jpg?t=1794552485",
+    "reviewed_utc": "2026-12-03",
+    "sha256": "00572755b20965268259d737650ec6d82a70ca3e71d5ab56cc0df78e3a5e3b7d",
+    "focus": "Large rock masses, broken ledges, irregular crowns and depth separation.",
+    "limitations": "Buildings, props and exact landform excluded.",
+    "usage": "Visual reference only; no pixels, geometry, motifs or layouts copied into production assets. External references are not distributed with the source pack."
+  },
+  {
+    "id": "S04",
+    "title": "Meadow close view",
+    "source_url": "https://store.steampowered.com/app/3564740/Where_Winds_Meet/",
+    "image_url": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/3564740/4198704b3e41eda2f9612c39517269f74e69eb13/ss_4198704b3e41eda2f9612c39517269f74e69eb13.1920x1080.jpg?t=1794552485",
+    "reviewed_utc": "2026-12-03",
+    "sha256": "940a2fefe46b573150b8f8c080ce02bd5683cec45f04e9583dd38744a32824da",
+    "focus": "Individual grass blades, uneven clumps, stones, soft soil and contact shadows.",
+    "limitations": "Saturated grass is a local lighting example, not a global grade; character and props excluded.",
+    "usage": "Visual reference only; no pixels, geometry, motifs or layouts copied into production assets. External references are not distributed with the source pack."
+  },
+  {
+    "id": "S05",
+    "title": "Moonlit scene",
+    "source_url": "https://store.steampowered.com/app/3564740/Where_Winds_Meet/",
+    "image_url": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/3564740/77da61d152813ca6a9c1d6817dc1ece9d446f962/ss_77da61d152813ca6a9c1d6817dc1ece9d446f962.1920x1080.jpg?t=1794552485",
+    "reviewed_utc": "2026-12-03",
+    "sha256": "db9f80303f55b563c9c33279cfefc529970e952ec69f8a5378a5127b0ec512eb",
+    "focus": "Cool night values, cloud layers and readable dark foreground.",
+    "limitations": "Oversized moon, floating masses and supernatural effects excluded; not a natural moon-scale reference.",
+    "usage": "Visual reference only; no pixels, geometry, motifs or layouts copied into production assets. External references are not distributed with the source pack."
+  },
+  {
+    "id": "S06",
+    "title": "Daylight shore",
+    "source_url": "https://store.steampowered.com/app/3564740/Where_Winds_Meet/",
+    "image_url": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/3564740/316bba97987bbbf02467b099c3520c799ee555ca/ss_316bba97987bbbf02467b099c3520c799ee555ca.1920x1080.jpg?t=1794552485",
+    "reviewed_utc": "2026-12-03",
+    "sha256": "f795f63718ac9f503ca1662a47094bf4b3773aa3d375c0066fd29ee00ec06082",
+    "focus": "Pale eroded shore rock, restrained turf and bright rippled water.",
+    "limitations": "Characters and structures excluded.",
+    "usage": "Visual reference only; no pixels, geometry, motifs or layouts copied into production assets. External references are not distributed with the source pack."
+  },
+  {
+    "id": "S07",
+    "title": "Misty pine shore",
+    "source_url": "https://store.steampowered.com/app/3564740/Where_Winds_Meet/",
+    "image_url": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/3564740/14df3d78c50beef478c33fed81593c350fca9f82/ss_14df3d78c50beef478c33fed81593c350fca9f82.1920x1080.jpg?t=1794552485",
+    "reviewed_utc": "2026-12-03",
+    "sha256": "610e2ba7fb63a5f441acc587e995d120ea9303cbc376b96cc35bce32c91229bc",
+    "focus": "Irregular needle silhouettes, layered grey-green values and broken reflections.",
+    "limitations": "Misty condition only; not the default clear-day atmosphere.",
+    "usage": "Visual reference only; no pixels, geometry, motifs or layouts copied into production assets. External references are not distributed with the source pack."
+  },
+  {
+    "id": "S08",
+    "title": "Rain at night",
+    "source_url": "https://store.steampowered.com/app/3564740/Where_Winds_Meet/",
+    "image_url": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/3564740/9322a44e666802bf3f66c7a449474e0592052635/ss_9322a44e666802bf3f66c7a449474e0592052635.1920x1080.jpg?t=1794552485",
+    "reviewed_utc": "2026-12-03",
+    "sha256": "4290bb87ba50fa21b3b36b914d5d41adb6217c4ac944fa8c4ba15aeea0b8d24b",
+    "focus": "Thin rain streaks and sparse illuminated droplets against dark forms.",
+    "limitations": "Combat, architecture and effects excluded; motion cannot be inferred from a still.",
+    "usage": "Visual reference only; no pixels, geometry, motifs or layouts copied into production assets. External references are not distributed with the source pack."
+  },
+  {
+    "id": "P2A",
+    "title": "Autumn wetland, page 2 upper image",
+    "source_url": "https://ir.netease.com/node/15146/pdf#page=2",
+    "image_url": null,
+    "reviewed_utc": "2026-12-03",
+    "sha256": "6912051748aa9d963689651813a3bdb987232be37839b656081917ca8c6d604f",
+    "focus": "Varied deciduous crown masses, warm seasonal accents, wetland reeds and distant blue-green hills.",
+    "limitations": "Published promotional screenshot; ruins, character and energy effects excluded.",
+    "usage": "Visual reference only; no pixels, geometry, motifs or layouts copied into production assets. External references are not distributed with the source pack."
+  },
+  {
+    "id": "P2B",
+    "title": "Forest floor, page 2 lower image",
+    "source_url": "https://ir.netease.com/node/15146/pdf#page=2",
+    "image_url": null,
+    "reviewed_utc": "2026-12-03",
+    "sha256": "6912051748aa9d963689651813a3bdb987232be37839b656081917ca8c6d604f",
+    "focus": "Fine understory silhouettes, moss/leaf variation, filtered light and coherent rough surfaces.",
+    "limitations": "Bamboo is a lighting/detail reference, not authorization to add a tree species; cinematic eye-level viewpoint.",
+    "usage": "Visual reference only; no pixels, geometry, motifs or layouts copied into production assets. External references are not distributed with the source pack."
+  },
+  {
+    "id": "W1",
+    "title": "Winter trees and snow",
+    "source_url": "https://store.playstation.com/en-us/concept/10011142",
+    "image_url": "https://image.api.playstation.com/vulcan/ap/rnd/202604/0114/bada7301e0a088c00f0ffbdeb13d8d19c2779e1e28b33232.JPG",
+    "reviewed_utc": "2026-12-03",
+    "sha256": "3887d9541b5e9b5f7a54f131b509a0878b8914ec9289bf893ce50a305bffcb62",
+    "focus": "Bare branch complexity, soft snow accumulation, cool white/grey separation and distinct particles.",
+    "limitations": "Fantasy scene; portal, floating rocks, moon scale, spirits and extreme frost coverage are excluded. Snow response must follow the approved contract.",
+    "usage": "Visual reference only; no pixels, geometry, motifs or layouts copied into production assets. External references are not distributed with the source pack."
+  },
+  {
+    "id": "U1",
+    "title": "Main menu",
+    "source_url": "https://www.phucanh.vn/huong-dan-choi-where-winds-meet-cho-nguoi-moi.html",
+    "image_url": "https://www.phucanh.vn/media/news/1711_HngdnchiWhereWindsMeet6.jpg",
+    "reviewed_utc": "2026-12-03",
+    "sha256": "6ef724af1afc82a525f0cd61dd7cff9d41a1b7b030724b4837c53d100566976e",
+    "focus": "Restrained icon weights, limited gold accent, clear grouping and subdued backdrop.",
+    "limitations": "Secondary-source cropped screenshot with annotation. Do not copy symbols, dark panel layout, labels or mechanics; approved Paper slip remains authoritative.",
+    "usage": "Visual reference only; no pixels, geometry, motifs or layouts copied into production assets. External references are not distributed with the source pack."
+  },
+  {
+    "id": "U2",
+    "title": "Keyboard reference",
+    "source_url": "https://wherewindsmeet.wiki.fextralife.com/Controls",
+    "image_url": "https://static0.fextralifeimages.com/file/wherewindsmeet/4/48/Pc-keyboard-controls-wwm-wiki-guide-min.png",
+    "reviewed_utc": "2026-12-03",
+    "sha256": "8c708ef8b11f01f0ff4187b3efb6c7a0f7e258d111a9b28b2fa42be4af45f91a",
+    "focus": "Light neutral field, subdued gold accents, thin rules, strong key-label contrast and restrained visual texture.",
+    "limitations": "Secondary-source control reference; screenshot provenance is less certain than publisher images. Not evidence for WWM font identity or game-resolution raster sharpness. Do not copy controls/layout.",
+    "usage": "Visual reference only; no pixels, geometry, motifs or layouts copied into production assets. External references are not distributed with the source pack."
+  },
+  {
+    "id": "U3",
+    "title": "Title menu",
+    "source_url": "https://news.bittopup.com/news/where-winds-meet-system-requirements-pc-specs-guide",
+    "image_url": "https://pic.bittopup.com/bitnews/1774031812693.jpg",
+    "reviewed_utc": "2026-12-03",
+    "sha256": "d26a4678c19d8be782fd574cc4512ae6f33d269df336450eed289e9501f757e7",
+    "focus": "Quiet menu hierarchy, negative space, subdued separator and small text over complex imagery.",
+    "limitations": "Secondary-source capture includes streaming chrome. Ignore logo, illustration and chrome. Does not show a loading spinner; use only hierarchy/mark economy, not an exact ART-016 analogue.",
+    "usage": "Visual reference only; no pixels, geometry, motifs or layouts copied into production assets. External references are not distributed with the source pack."
+  }
+]

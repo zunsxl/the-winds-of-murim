@@ -1,0 +1,645 @@
+{
+  "status": "PASS",
+  "scope": "47 prepared source textures only; not visual or runtime acceptance",
+  "checks": [
+    {
+      "file": "fidelity-candidates/prepared/Trees/T_TreeGold_Spring_D.png",
+      "mode": "RGBA",
+      "size": [
+        2048,
+        2048
+      ],
+      "sha256": "716904cb516ddeae6baa059e09bd159dffd2797350600df678e5ca08037b1f50",
+      "alpha_coverage_by_mip": {
+        "0": 0.36055421829223633,
+        "1": 0.3605518341064453,
+        "2": 0.36078643798828125,
+        "3": 0.360260009765625,
+        "4": 0.3570556640625,
+        "5": 0.35498046875
+      }
+    },
+    {
+      "file": "fidelity-candidates/prepared/Trees/T_TreeGold_Summer_D.png",
+      "mode": "RGBA",
+      "size": [
+        2048,
+        2048
+      ],
+      "sha256": "b5d1cc6f539f134eb7cf1267b3c6e7247ecebabfa4dc0463c2cd6645cc9fcc8c",
+      "alpha_coverage_by_mip": {
+        "0": 0.36055421829223633,
+        "1": 0.3605518341064453,
+        "2": 0.36078643798828125,
+        "3": 0.360260009765625,
+        "4": 0.3570556640625,
+        "5": 0.35498046875
+      }
+    },
+    {
+      "file": "fidelity-candidates/prepared/Trees/T_TreeGold_Autumn_D.png",
+      "mode": "RGBA",
+      "size": [
+        2048,
+        2048
+      ],
+      "sha256": "73ed14cd1f140b2388a1ea68fed427d848c6181dc62cce7899fa8fc9379669ed",
+      "alpha_coverage_by_mip": {
+        "0": 0.36055421829223633,
+        "1": 0.3605518341064453,
+        "2": 0.36078643798828125,
+        "3": 0.360260009765625,
+        "4": 0.3570556640625,
+        "5": 0.35498046875
+      }
+    },
+    {
+      "file": "fidelity-candidates/prepared/Trees/T_TreeGold_Winter_D.png",
+      "mode": "RGBA",
+      "size": [
+        2048,
+        2048
+      ],
+      "sha256": "a4d7c145d3c7c58f09b9a99a292a30c6696b2842db1f31109d04c8989e6238bf",
+      "alpha_coverage_by_mip": {
+        "0": 0.0,
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0,
+        "4": 0.0,
+        "5": 0.0
+      }
+    },
+    {
+      "file": "fidelity-candidates/prepared/Trees/T_TreeGold_N.png",
+      "mode": "RGB",
+      "size": [
+        2048,
+        2048
+      ],
+      "sha256": "022107f59687c7341c95c87b98107936a3351477d00af054a6e86064d2c504ab"
+    },
+    {
+      "file": "fidelity-candidates/prepared/Trees/T_TreeRed_Spring_D.png",
+      "mode": "RGBA",
+      "size": [
+        2048,
+        2048
+      ],
+      "sha256": "b9e7a0c19f6c0d05be836903d4c6dc522777005b4379c97c7216fc512ded6d73",
+      "alpha_coverage_by_mip": {
+        "0": 0.23865127563476562,
+        "1": 0.2387104034423828,
+        "2": 0.23871612548828125,
+        "3": 0.23846435546875,
+        "4": 0.2342529296875,
+        "5": 0.22509765625
+      }
+    },
+    {
+      "file": "fidelity-candidates/prepared/Trees/T_TreeRed_Summer_D.png",
+      "mode": "RGBA",
+      "size": [
+        2048,
+        2048
+      ],
+      "sha256": "e037ea3cba188f42a8ab89f6240b523e73d98422ff79b02f59b7f27994724651",
+      "alpha_coverage_by_mip": {
+        "0": 0.23865127563476562,
+        "1": 0.2387104034423828,
+        "2": 0.23871612548828125,
+        "3": 0.23846435546875,
+        "4": 0.2342529296875,
+        "5": 0.22509765625
+      }
+    },
+    {
+      "file": "fidelity-candidates/prepared/Trees/T_TreeRed_Autumn_D.png",
+      "mode": "RGBA",
+      "size": [
+        2048,
+        2048
+      ],
+      "sha256": "9d4d21749e34e826f300f7bd1d7786e2cc4036fd509f309322333f0b631bf575",
+      "alpha_coverage_by_mip": {
+        "0": 0.23865127563476562,
+        "1": 0.2387104034423828,
+        "2": 0.23871612548828125,
+        "3": 0.23846435546875,
+        "4": 0.2342529296875,
+        "5": 0.22509765625
+      }
+    },
+    {
+      "file": "fidelity-candidates/prepared/Trees/T_TreeRed_Winter_D.png",
+      "mode": "RGBA",
+      "size": [
+        2048,
+        2048
+      ],
+      "sha256": "2c11da98742bc0114d8d2f4ab7336eee8e9bad7591e937175ade5513eaa9ee1f",
+      "alpha_coverage_by_mip": {
+        "0": 0.0,
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0,
+        "4": 0.0,
+        "5": 0.0
+      }
+    },
+    {
+      "file": "fidelity-candidates/prepared/Trees/T_TreeRed_N.png",
+      "mode": "RGB",
+      "size": [
+        2048,
+        2048
+      ],
+      "sha256": "c8fdc547caf06337cbcdc831cf7b18560692fcdbcafbce02f72bb45d0422b2a0"
+    },
+    {
+      "file": "fidelity-candidates/prepared/Trees/T_TreeBlossom_Spring_D.png",
+      "mode": "RGBA",
+      "size": [
+        2048,
+        2048
+      ],
+      "sha256": "5f4f2db1d6e48ac4e5b1c59fde8e9872b06cf338f66d3a81ab5732c87c005aab",
+      "alpha_coverage_by_mip": {
+        "0": 0.3666701316833496,
+        "1": 0.36686134338378906,
+        "2": 0.36673736572265625,
+        "3": 0.3663330078125,
+        "4": 0.3671875,
+        "5": 0.35888671875
+      }
+    },
+    {
+      "file": "fidelity-candidates/prepared/Trees/T_TreeBlossom_Summer_D.png",
+      "mode": "RGBA",
+      "size": [
+        2048,
+        2048
+      ],
+      "sha256": "0d540cfadd5c10ad536596cf47245cd961b8ada6a4bca5369a0248b560823241",
+      "alpha_coverage_by_mip": {
+        "0": 0.35637474060058594,
+        "1": 0.3565807342529297,
+        "2": 0.356414794921875,
+        "3": 0.355865478515625,
+        "4": 0.3558349609375,
+        "5": 0.34375
+      }
+    },
+    {
+      "file": "fidelity-candidates/prepared/Trees/T_TreeBlossom_Autumn_D.png",
+      "mode": "RGBA",
+      "size": [
+        2048,
+        2048
+      ],
+      "sha256": "2da84c6be48360485761de6d74731c5eeda70dd963d7e488995da012b661e02f",
+      "alpha_coverage_by_mip": {
+        "0": 0.35637474060058594,
+        "1": 0.3565807342529297,
+        "2": 0.356414794921875,
+        "3": 0.355865478515625,
+        "4": 0.3558349609375,
+        "5": 0.34375
+      }
+    },
+    {
+      "file": "fidelity-candidates/prepared/Trees/T_TreeBlossom_Winter_D.png",
+      "mode": "RGBA",
+      "size": [
+        2048,
+        2048
+      ],
+      "sha256": "bc3bd9a662227bf5133c2ad543a0ae5624b348c1ff3dfff22227c396adcd0eed",
+      "alpha_coverage_by_mip": {
+        "0": 0.0,
+        "1": 0.0,
+        "2": 0.0,
+        "3": 0.0,
+        "4": 0.0,
+        "5": 0.0
+      }
+    },
+    {
+      "file": "fidelity-candidates/prepared/Trees/T_TreeBlossom_N.png",
+      "mode": "RGB",
+      "size": [
+        2048,
+        2048
+      ],
+      "sha256": "1307ac6e0d3b246e791996a13d79b9c271d72d3751b641e30b39999837a96f62"
+    },
+    {
+      "file": "fidelity-candidates/prepared/Trees/T_TreePine_D.png",
+      "mode": "RGBA",
+      "size": [
+        2048,
+        2048
+      ],
+      "sha256": "af7266a38358827240b38bbd65ab26abad1c9fbcaa7d76035037f199bfb44cfb",
+      "alpha_coverage_by_mip": {
+        "0": 0.25598859786987305,
+        "1": 0.25597190856933594,
+        "2": 0.25360870361328125,
+        "3": 0.249420166015625,
+        "4": 0.2490234375,
+        "5": 0.25537109375
+      }
+    },
+    {
+      "file": "fidelity-candidates/prepared/Trees/T_TreePine_N.png",
+      "mode": "RGB",
+      "size": [
+        2048,
+        2048
+      ],
+      "sha256": "4cf69df9dd380d12776b39791188fd2c364c60750b3644ab1e476217b1cf5dc1"
+    },
+    {
+      "file": "fidelity-candidates/prepared/Ground/T_Turf_Spring_D.png",
+      "mode": "RGB",
+      "size": [
+        1024,
+        1024
+      ],
+      "sha256": "6892c66725bcef1136f4bfebbc089309f97489dbccd07fb7f563c3ca384b4389"
+    },
+    {
+      "file": "fidelity-candidates/prepared/Ground/T_Turf_Summer_D.png",
+      "mode": "RGB",
+      "size": [
+        1024,
+        1024
+      ],
+      "sha256": "3b214e7a62508678bb4bcf8095d4d0459db113ef3a60e2fbc8dd59556747c93f"
+    },
+    {
+      "file": "fidelity-candidates/prepared/Ground/T_Turf_Autumn_D.png",
+      "mode": "RGB",
+      "size": [
+        1024,
+        1024
+      ],
+      "sha256": "097309a36a30ec4dd2b2cb807f3a99d761d4316ffa9ab33d81add692a07c5bb7"
+    },
+    {
+      "file": "fidelity-candidates/prepared/Ground/T_Turf_Winter_D.png",
+      "mode": "RGB",
+      "size": [
+        1024,
+        1024
+      ],
+      "sha256": "5345d80190c25a43b499bcc88065cc09d422bf8ba4dd014a0f5d892bf072d887"
+    },
+    {
+      "file": "fidelity-candidates/prepared/Ground/T_Turf_N.png",
+      "mode": "RGB",
+      "size": [
+        1024,
+        1024
+      ],
+      "sha256": "2ea986f801349741941b130a1faf854ce0d3eb4b139d17a3b6aa6ffe59877729"
+    },
+    {
+      "file": "fidelity-candidates/prepared/Ground/T_ForestFloor_Spring_D.png",
+      "mode": "RGB",
+      "size": [
+        1024,
+        1024
+      ],
+      "sha256": "185568779a66b54509b77be321c99bc8b42c2dbb1304712fc751c4d17071ea1a"
+    },
+    {
+      "file": "fidelity-candidates/prepared/Ground/T_ForestFloor_Summer_D.png",
+      "mode": "RGB",
+      "size": [
+        1024,
+        1024
+      ],
+      "sha256": "a394ae7b4e65d63c1ae9c7b89b0e2a8484265801f52123aa232f4e0565b1c16d"
+    },
+    {
+      "file": "fidelity-candidates/prepared/Ground/T_ForestFloor_Autumn_D.png",
+      "mode": "RGB",
+      "size": [
+        1024,
+        1024
+      ],
+      "sha256": "6923fd28ad7a0842564797bc95422916e906bcb668d21451f518428c55c1918d"
+    },
+    {
+      "file": "fidelity-candidates/prepared/Ground/T_ForestFloor_Winter_D.png",
+      "mode": "RGB",
+      "size": [
+        1024,
+        1024
+      ],
+      "sha256": "382605541253c2882936d1ddc16ba492eaaabad38689ecc92c0bfbeed65d632d"
+    },
+    {
+      "file": "fidelity-candidates/prepared/Ground/T_ForestFloor_N.png",
+      "mode": "RGB",
+      "size": [
+        1024,
+        1024
+      ],
+      "sha256": "a5ffd9ccd3484ea1dec78c07b9539ec01a2a8069aad8557ac16b9cb62d820066"
+    },
+    {
+      "file": "fidelity-candidates/prepared/Undergrowth/T_TallGrass_Spring_D.png",
+      "mode": "RGBA",
+      "size": [
+        1024,
+        1024
+      ],
+      "sha256": "0e077b06dd5b4c0984eacc1355d03fc403d7959c1a64bbf425955a703ff48db2",
+      "alpha_coverage_by_mip": {
+        "0": 0.18377017974853516,
+        "1": 0.18421554565429688,
+        "2": 0.1852569580078125,
+        "3": 0.1903076171875,
+        "4": 0.190673828125,
+        "5": 0.185546875
+      }
+    },
+    {
+      "file": "fidelity-candidates/prepared/Undergrowth/T_TallGrass_Summer_D.png",
+      "mode": "RGBA",
+      "size": [
+        1024,
+        1024
+      ],
+      "sha256": "7dd3d5b576940e62bf8e90b0c6ab7fb23be05352d595c5840c9e7fc63e6cea83",
+      "alpha_coverage_by_mip": {
+        "0": 0.18377017974853516,
+        "1": 0.18421554565429688,
+        "2": 0.1852569580078125,
+        "3": 0.1903076171875,
+        "4": 0.190673828125,
+        "5": 0.185546875
+      }
+    },
+    {
+      "file": "fidelity-candidates/prepared/Undergrowth/T_TallGrass_Autumn_D.png",
+      "mode": "RGBA",
+      "size": [
+        1024,
+        1024
+      ],
+      "sha256": "2f4655a0edd7fb402aa020f6b73b414003629b06394549b08f7580b1f92db52c",
+      "alpha_coverage_by_mip": {
+        "0": 0.18377017974853516,
+        "1": 0.18421554565429688,
+        "2": 0.1852569580078125,
+        "3": 0.1903076171875,
+        "4": 0.190673828125,
+        "5": 0.185546875
+      }
+    },
+    {
+      "file": "fidelity-candidates/prepared/Undergrowth/T_TallGrass_Winter_D.png",
+      "mode": "RGBA",
+      "size": [
+        1024,
+        1024
+      ],
+      "sha256": "66175ff4e61562638f427880318757bb28efa8d5514b6bef147338b28b8901e9",
+      "alpha_coverage_by_mip": {
+        "0": 0.18377017974853516,
+        "1": 0.18421554565429688,
+        "2": 0.1852569580078125,
+        "3": 0.1903076171875,
+        "4": 0.190673828125,
+        "5": 0.185546875
+      }
+    },
+    {
+      "file": "fidelity-candidates/prepared/Undergrowth/T_Shrub_Spring_D.png",
+      "mode": "RGBA",
+      "size": [
+        1024,
+        1024
+      ],
+      "sha256": "7d008bc2d91600e866a7217157489078d9d8b5077fe46a5d4841fd7a0d5e713f",
+      "alpha_coverage_by_mip": {
+        "0": 0.21326446533203125,
+        "1": 0.21317672729492188,
+        "2": 0.2136077880859375,
+        "3": 0.2135009765625,
+        "4": 0.208984375,
+        "5": 0.2021484375
+      }
+    },
+    {
+      "file": "fidelity-candidates/prepared/Undergrowth/T_Shrub_Summer_D.png",
+      "mode": "RGBA",
+      "size": [
+        1024,
+        1024
+      ],
+      "sha256": "9c856c37e42ab8cf9851d05c604b0171c3d28bee2e4d71dee28b777bb4a069db",
+      "alpha_coverage_by_mip": {
+        "0": 0.21326446533203125,
+        "1": 0.21317672729492188,
+        "2": 0.2136077880859375,
+        "3": 0.2135009765625,
+        "4": 0.208984375,
+        "5": 0.2021484375
+      }
+    },
+    {
+      "file": "fidelity-candidates/prepared/Undergrowth/T_Shrub_Autumn_D.png",
+      "mode": "RGBA",
+      "size": [
+        1024,
+        1024
+      ],
+      "sha256": "4a6e8b60dfb176cac4e6c01872a206512d24b22aa6046ee283a4c6927cf5dab5",
+      "alpha_coverage_by_mip": {
+        "0": 0.21326446533203125,
+        "1": 0.21317672729492188,
+        "2": 0.2136077880859375,
+        "3": 0.2135009765625,
+        "4": 0.208984375,
+        "5": 0.2021484375
+      }
+    },
+    {
+      "file": "fidelity-candidates/prepared/Undergrowth/T_Shrub_Winter_D.png",
+      "mode": "RGBA",
+      "size": [
+        1024,
+        1024
+      ],
+      "sha256": "f946ce5490e5f56ae23f86cea37bfb3d98c8bbbc19e14ec142cbd47ceda818ad",
+      "alpha_coverage_by_mip": {
+        "0": 0.21326446533203125,
+        "1": 0.21317672729492188,
+        "2": 0.2136077880859375,
+        "3": 0.2135009765625,
+        "4": 0.208984375,
+        "5": 0.2021484375
+      }
+    },
+    {
+      "file": "fidelity-candidates/prepared/Undergrowth/T_Wildflower_Spring_D.png",
+      "mode": "RGBA",
+      "size": [
+        1024,
+        1024
+      ],
+      "sha256": "bada98e6ef51bb0408fd5afb0d54f0287d4b959c569a5704fea1ea0e7e7fb978",
+      "alpha_coverage_by_mip": {
+        "0": 0.12604904174804688,
+        "1": 0.1260223388671875,
+        "2": 0.1265869140625,
+        "3": 0.12548828125,
+        "4": 0.11865234375,
+        "5": 0.095703125
+      }
+    },
+    {
+      "file": "fidelity-candidates/prepared/Undergrowth/T_Wildflower_Summer_D.png",
+      "mode": "RGBA",
+      "size": [
+        1024,
+        1024
+      ],
+      "sha256": "7a7f1976847361434fb9c016171ef59e03746722ba9c0a796b224cb84f1cfdf3",
+      "alpha_coverage_by_mip": {
+        "0": 0.12604904174804688,
+        "1": 0.1260223388671875,
+        "2": 0.1265869140625,
+        "3": 0.12548828125,
+        "4": 0.11865234375,
+        "5": 0.095703125
+      }
+    },
+    {
+      "file": "fidelity-candidates/prepared/Undergrowth/T_Reed_Spring_D.png",
+      "mode": "RGBA",
+      "size": [
+        1024,
+        1024
+      ],
+      "sha256": "5a215b52d0fa4201c6235d2c484e5d6cb6b38c4bc716bb145336bb850e374bb9",
+      "alpha_coverage_by_mip": {
+        "0": 0.0774526596069336,
+        "1": 0.07761001586914062,
+        "2": 0.075927734375,
+        "3": 0.07275390625,
+        "4": 0.055419921875,
+        "5": 0.0380859375
+      }
+    },
+    {
+      "file": "fidelity-candidates/prepared/Undergrowth/T_Reed_Summer_D.png",
+      "mode": "RGBA",
+      "size": [
+        1024,
+        1024
+      ],
+      "sha256": "717fe1ec31a5dc22e3ed2222dbbe24f979c811b59b5fface13d5c72fadcda015",
+      "alpha_coverage_by_mip": {
+        "0": 0.0774526596069336,
+        "1": 0.07761001586914062,
+        "2": 0.075927734375,
+        "3": 0.07275390625,
+        "4": 0.055419921875,
+        "5": 0.0380859375
+      }
+    },
+    {
+      "file": "fidelity-candidates/prepared/Undergrowth/T_Reed_Autumn_D.png",
+      "mode": "RGBA",
+      "size": [
+        1024,
+        1024
+      ],
+      "sha256": "33d52978aaa9ba52811c1447434cd930076c7370806d1f40065c535fc1aa1ec0",
+      "alpha_coverage_by_mip": {
+        "0": 0.0774526596069336,
+        "1": 0.07761001586914062,
+        "2": 0.075927734375,
+        "3": 0.07275390625,
+        "4": 0.055419921875,
+        "5": 0.0380859375
+      }
+    },
+    {
+      "file": "fidelity-candidates/prepared/Undergrowth/T_Reed_Winter_D.png",
+      "mode": "RGBA",
+      "size": [
+        1024,
+        1024
+      ],
+      "sha256": "02652e1b251be893376d31ca9f566c77ad231f266401b3fbf1fe345cf4987d6a",
+      "alpha_coverage_by_mip": {
+        "0": 0.0774526596069336,
+        "1": 0.07761001586914062,
+        "2": 0.075927734375,
+        "3": 0.07275390625,
+        "4": 0.055419921875,
+        "5": 0.0380859375
+      }
+    },
+    {
+      "file": "fidelity-candidates/prepared/Rock/T_CliffFace_D.png",
+      "mode": "RGB",
+      "size": [
+        2048,
+        2048
+      ],
+      "sha256": "fb59f9e6e2cc5f0e7ccf70c741e79a3934112bc7dbdd0adf227951433c1323c3"
+    },
+    {
+      "file": "fidelity-candidates/prepared/Rock/T_CliffFace_N.png",
+      "mode": "RGB",
+      "size": [
+        2048,
+        2048
+      ],
+      "sha256": "b4d31227649502ee29b6b5edd0f5223317de8f174fd9362f6b0279fc1ff4c7ba"
+    },
+    {
+      "file": "fidelity-candidates/prepared/Rock/T_Outcrop_D.png",
+      "mode": "RGB",
+      "size": [
+        2048,
+        2048
+      ],
+      "sha256": "39c4b43b3d894a80b42af7c4c72b16cc38af9dfba8b54b51c6d17dcf6e3a1758"
+    },
+    {
+      "file": "fidelity-candidates/prepared/Rock/T_Outcrop_N.png",
+      "mode": "RGB",
+      "size": [
+        2048,
+        2048
+      ],
+      "sha256": "0202fde7a3d351a032230f4bd05b669ff9fbd2c8fd2431f3845ac5b188d1413c"
+    },
+    {
+      "file": "fidelity-candidates/prepared/Rock/T_Boulder_D.png",
+      "mode": "RGB",
+      "size": [
+        1024,
+        1024
+      ],
+      "sha256": "500530b25b76278ab370f6ad62b6e9c758acbceaf14e424ce35e42dfc024d611"
+    },
+    {
+      "file": "fidelity-candidates/prepared/Rock/T_Boulder_N.png",
+      "mode": "RGB",
+      "size": [
+        1024,
+        1024
+      ],
+      "sha256": "b0479c78f108a9f361be548067bb4b952f33fbcb83c5d601777d20f85f193c64"
+    }
+  ]
+}

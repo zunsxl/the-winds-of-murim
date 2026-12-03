@@ -1,0 +1,2628 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-12-03",
+  "base_commit": "f9ab0821b0820685a6d9d0e0979361825a4288d7",
+  "status": "BLOCKED_ENGINE",
+  "scored_pass_count": 0,
+  "score_interpretation": "Structured visual judgment, not an objective similarity percentage or owner acceptance.",
+  "blockers": [
+    {
+      "id": "B01",
+      "description": "No .uproject, imported .uasset files, Development build or Content/Data/look.json in this checkout. ARCH-001 and relevant integration tickets must provide a capturable game.",
+      "owner": "Implementer"
+    },
+    {
+      "id": "B02",
+      "description": "No UnrealEditor or UnrealEditor-Cmd found on PATH or in /workspace, /opt, /usr/local. A compatible UE 5.8 runtime/editor and rendering-capable execution environment are needed.",
+      "owner": "Environment/tool provision"
+    }
+  ],
+  "assets": [
+    {
+      "asset": "ArtSource/v0.1.0/Landform/T_HomeValley_Height.png",
+      "art_id": "ART-001",
+      "source_sha256": "65f9e6cad8fa02376c434962ecabf553823a53a35410761ef62454cead32c342",
+      "priority": 1,
+      "reference_ids": [
+        "P2A",
+        "S02",
+        "S06"
+      ],
+      "evaluation_context": "Terrain relief, shoreline continuity and large-scale composition",
+      "start_score": null,
+      "final_score": null,
+      "status": "BLOCKED_ENGINE",
+      "completed_passes": 0,
+      "blocker_ids": [
+        "B01",
+        "B02"
+      ],
+      "passes": []
+    },
+    {
+      "asset": "ArtSource/v0.1.0/Landform/T_HomeValley_Layer_Turf.png",
+      "art_id": "ART-001",
+      "source_sha256": "0a39fe02fc5bbee31bd08d0ee8903856bfcfaa35d686dfcbcdd10777cbb2a87f",
+      "priority": 1,
+      "reference_ids": [
+        "P2A",
+        "S02",
+        "S06"
+      ],
+      "evaluation_context": "Terrain relief, shoreline continuity and large-scale composition",
+      "start_score": null,
+      "final_score": null,
+      "status": "BLOCKED_ENGINE",
+      "completed_passes": 0,
+      "blocker_ids": [
+        "B01",
+        "B02"
+      ],
+      "passes": []
+    },
+    {
+      "asset": "ArtSource/v0.1.0/Landform/T_HomeValley_Layer_ForestFloor.png",
+      "art_id": "ART-001",
+      "source_sha256": "637a273b2eaf2766a365b25085d396f0194351fcf3a75ab940439e921d1ff891",
+      "priority": 1,
+      "reference_ids": [
+        "P2A",
+        "S02",
+        "S06"
+      ],
+      "evaluation_context": "Terrain relief, shoreline continuity and large-scale composition",
+      "start_score": null,
+      "final_score": null,
+      "status": "BLOCKED_ENGINE",
+      "completed_passes": 0,
+      "blocker_ids": [
+        "B01",
+        "B02"
+      ],
+      "passes": []
+    },
+    {
+      "asset": "ArtSource/v0.1.0/Landform/T_HomeValley_Layer_Earth.png",
+      "art_id": "ART-001",
+      "source_sha256": "76e5497da8486fd3de5270ba36d263dd65b90c78d0608590068bd74f5c4211d2",
+      "priority": 1,
+      "reference_ids": [
+        "P2A",
+        "S02",
+        "S06"
+      ],
+      "evaluation_context": "Terrain relief, shoreline continuity and large-scale composition",
+      "start_score": null,
+      "final_score": null,
+      "status": "BLOCKED_ENGINE",
+      "completed_passes": 0,
+      "blocker_ids": [
+        "B01",
+        "B02"
+      ],
+      "passes": []
+    },
+    {
+      "asset": "ArtSource/v0.1.0/Landform/T_HomeValley_Layer_Scree.png",
+      "art_id": "ART-001",
+      "source_sha256": "45f4bdd4adc57f49ce77ee71ce78efb3d3ae9161d03469a9c988905d7a327e95",
+      "priority": 1,
+      "reference_ids": [
+        "P2A",
+        "S02",
+        "S06"
+      ],
+      "evaluation_context": "Terrain relief, shoreline continuity and large-scale composition",
+      "start_score": null,
+      "final_score": null,
+      "status": "BLOCKED_ENGINE",
+      "completed_passes": 0,
+      "blocker_ids": [
+        "B01",
+        "B02"
+      ],
+      "passes": []
+    },
+    {
+      "asset": "ArtSource/v0.1.0/Landform/T_HomeValley_Layer_Gravel.png",
+      "art_id": "ART-001",
+      "source_sha256": "0110a04554fcdb731e1137971fde0077c019eb9faf8fe508e8573ec8c5378315",
+      "priority": 1,
+      "reference_ids": [
+        "P2A",
+        "S02",
+        "S06"
+      ],
+      "evaluation_context": "Terrain relief, shoreline continuity and large-scale composition",
+      "start_score": null,
+      "final_score": null,
+      "status": "BLOCKED_ENGINE",
+      "completed_passes": 0,
+      "blocker_ids": [
+        "B01",
+        "B02"
+      ],
+      "passes": []
+    },
+    {
+      "asset": "ArtSource/v0.1.0/Landform/T_HomeValley_Water.png",
+      "art_id": "ART-001",
+      "source_sha256": "4a87dd6c571a57f04f6ea139cd91965f567c5226dbc302a44fd34aaaea5d40cd",
+      "priority": 1,
+      "reference_ids": [
+        "P2A",
+        "S02",
+        "S06"
+      ],
+      "evaluation_context": "Terrain relief, shoreline continuity and large-scale composition",
+      "start_score": null,
+      "final_score": null,
+      "status": "BLOCKED_ENGINE",
+      "completed_passes": 0,
+      "blocker_ids": [
+        "B01",
+        "B02"
+      ],
+      "passes": []
+    },
+    {
+      "asset": "ArtSource/v0.1.0/Ground/T_Turf_Spring_D.png",
+      "art_id": "ART-002",
+      "source_sha256": "6892c66725bcef1136f4bfebbc089309f97489dbccd07fb7f563c3ca384b4389",
+      "priority": 1,
+      "reference_ids": [
+        "S04",
+        "P2B",
+        "S06"
+      ],
+      "evaluation_context": "Turf/soil/mineral breakup at specified tile scale, wetness and snow",
+      "start_score": null,
+      "final_score": null,
+      "status": "BLOCKED_ENGINE",
+      "completed_passes": 0,
+      "blocker_ids": [
+        "B01",
+        "B02"
+      ],
+      "passes": []
+    },
+    {
+      "asset": "ArtSource/v0.1.0/Ground/T_Turf_Summer_D.png",
+      "art_id": "ART-002",
+      "source_sha256": "3b214e7a62508678bb4bcf8095d4d0459db113ef3a60e2fbc8dd59556747c93f",
+      "priority": 1,
+      "reference_ids": [
+        "S04",
+        "P2B",
+        "S06"
+      ],
+      "evaluation_context": "Turf/soil/mineral breakup at specified tile scale, wetness and snow",
+      "start_score": null,
+      "final_score": null,
+      "status": "BLOCKED_ENGINE",
+      "completed_passes": 0,
+      "blocker_ids": [
+        "B01",
+        "B02"
+      ],
+      "passes": []
+    },
+    {
+      "asset": "ArtSource/v0.1.0/Ground/T_Turf_Autumn_D.png",
+      "art_id": "ART-002",
+      "source_sha256": "097309a36a30ec4dd2b2cb807f3a99d761d4316ffa9ab33d81add692a07c5bb7",
+      "priority": 1,
+      "reference_ids": [
+        "S04",
+        "P2B",
+        "S06"
+      ],
+      "evaluation_context": "Turf/soil/mineral breakup at specified tile scale, wetness and snow",
+      "start_score": null,
+      "final_score": null,
+      "status": "BLOCKED_ENGINE",
+      "completed_passes": 0,
+      "blocker_ids": [
+        "B01",
+        "B02"
+      ],
+      "passes": []
+    },
+    {
+      "asset": "ArtSource/v0.1.0/Ground/T_Turf_Winter_D.png",
+      "art_id": "ART-002",
+      "source_sha256": "5345d80190c25a43b499bcc88065cc09d422bf8ba4dd014a0f5d892bf072d887",
+      "priority": 1,
+      "reference_ids": [
+        "S04",
+        "P2B",
+        "S06"
+      ],
+      "evaluation_context": "Turf/soil/mineral breakup at specified tile scale, wetness and snow",
+      "start_score": null,
+      "final_score": null,
+      "status": "BLOCKED_ENGINE",
+      "completed_passes": 0,
+      "blocker_ids": [
+        "B01",
+        "B02"
+      ],
+      "passes": []
+    },
+    {
+      "asset": "ArtSource/v0.1.0/Ground/T_ForestFloor_Spring_D.png",
+      "art_id": "ART-002",
+      "source_sha256": "185568779a66b54509b77be321c99bc8b42c2dbb1304712fc751c4d17071ea1a",
+      "priority": 1,
+      "reference_ids": [
+        "S04",
+        "P2B",
+        "S06"
+      ],
+      "evaluation_context": "Turf/soil/mineral breakup at specified tile scale, wetness and snow",
+      "start_score": null,
+      "final_score": null,
+      "status": "BLOCKED_ENGINE",
+      "completed_passes": 0,
+      "blocker_ids": [
+        "B01",
+        "B02"
+      ],
+      "passes": []
+    },
+    {
+      "asset": "ArtSource/v0.1.0/Ground/T_ForestFloor_Summer_D.png",
+      "art_id": "ART-002",
+      "source_sha256": "a394ae7b4e65d63c1ae9c7b89b0e2a8484265801f52123aa232f4e0565b1c16d",
+      "priority": 1,
+      "reference_ids": [
+        "S04",
+        "P2B",
+        "S06"
+      ],
+      "evaluation_context": "Turf/soil/mineral breakup at specified tile scale, wetness and snow",
+      "start_score": null,
+      "final_score": null,
+      "status": "BLOCKED_ENGINE",
+      "completed_passes": 0,
+      "blocker_ids": [
+        "B01",
+        "B02"
+      ],
+      "passes": []
+    },
+    {
+      "asset": "ArtSource/v0.1.0/Ground/T_ForestFloor_Autumn_D.png",
+      "art_id": "ART-002",
+      "source_sha256": "6923fd28ad7a0842564797bc95422916e906bcb668d21451f518428c55c1918d",
+      "priority": 1,
+      "reference_ids": [
+        "S04",
+        "P2B",
+        "S06"
+      ],
+      "evaluation_context": "Turf/soil/mineral breakup at specified tile scale, wetness and snow",
+      "start_score": null,
+      "final_score": null,
+      "status": "BLOCKED_ENGINE",
+      "completed_passes": 0,
+      "blocker_ids": [
+        "B01",
+        "B02"
+      ],
+      "passes": []
+    },
+    {
+      "asset": "ArtSource/v0.1.0/Ground/T_ForestFloor_Winter_D.png",
+      "art_id": "ART-002",
+      "source_sha256": "382605541253c2882936d1ddc16ba492eaaabad38689ecc92c0bfbeed65d632d",
+      "priority": 1,
+      "reference_ids": [
+        "S04",
+        "P2B",
+        "S06"
+      ],
+      "evaluation_context": "Turf/soil/mineral breakup at specified tile scale, wetness and snow",
+      "start_score": null,
+      "final_score": null,
+      "status": "BLOCKED_ENGINE",
+      "completed_passes": 0,
+      "blocker_ids": [
+        "B01",
+        "B02"
+      ],
+      "passes": []
+    },
+    {
+      "asset": "ArtSource/v0.1.0/Ground/T_Earth_D.png",
+      "art_id": "ART-002",
+      "source_sha256": "06713c1d17893858e3f7d6656301c18274f66970cf9661043c0d190a3f48d3a5",
+      "priority": 1,
+      "reference_ids": [
+        "S04",
+        "P2B",
+        "S06"
+      ],
+      "evaluation_context": "Turf/soil/mineral breakup at specified tile scale, wetness and snow",
+      "start_score": null,
+      "final_score": null,
+      "status": "BLOCKED_ENGINE",
+      "completed_passes": 0,
+      "blocker_ids": [
+        "B01",
+        "B02"
+      ],
+      "passes": []
+    },
+    {
+      "asset": "ArtSource/v0.1.0/Ground/T_Scree_D.png",
+      "art_id": "ART-002",
+      "source_sha256": "16aa2b11dcaa4e4c5e77587c7724fed31df4aea9e1f43bbb9a4d25c0f6da61d5",
+      "priority": 1,
+      "reference_ids": [
+        "S04",
+        "P2B",
+        "S06"
+      ],
+      "evaluation_context": "Turf/soil/mineral breakup at specified tile scale, wetness and snow",
+      "start_score": null,
+      "final_score": null,
+      "status": "BLOCKED_ENGINE",
+      "completed_passes": 0,
+      "blocker_ids": [
+        "B01",
+        "B02"
+      ],
+      "passes": []
+    },
+    {
+      "asset": "ArtSource/v0.1.0/Ground/T_Gravel_D.png",
+      "art_id": "ART-002",
+      "source_sha256": "da2752b92967af976e0e561dd5194d24bd23a4defa7e79247c8b9125f770b9fd",
+      "priority": 1,
+      "reference_ids": [
+        "S04",
+        "P2B",
+        "S06"
+      ],
+      "evaluation_context": "Turf/soil/mineral breakup at specified tile scale, wetness and snow",
+      "start_score": null,
+      "final_score": null,
+      "status": "BLOCKED_ENGINE",
+      "completed_passes": 0,
+      "blocker_ids": [
+        "B01",
+        "B02"
+      ],
+      "passes": []
+    },
+    {
+      "asset": "ArtSource/v0.1.0/Ground/T_Snow_D.png",
+      "art_id": "ART-002",
+      "source_sha256": "609ee0852f43afc4e169b74e6c36e6e768daac3b4cb62c4fcb2c99f45e81a4e2",
+      "priority": 1,
+      "reference_ids": [
+        "S04",
+        "P2B",
+        "S06"
+      ],
+      "evaluation_context": "Turf/soil/mineral breakup at specified tile scale, wetness and snow",
+      "start_score": null,
+      "final_score": null,
+      "status": "BLOCKED_ENGINE",
+      "completed_passes": 0,
+      "blocker_ids": [
+        "B01",
+        "B02"
+      ],
+      "passes": []
+    },
+    {
+      "asset": "ArtSource/v0.1.0/Ground/T_Turf_N.png",
+      "art_id": "ART-002",
+      "source_sha256": "2ea986f801349741941b130a1faf854ce0d3eb4b139d17a3b6aa6ffe59877729",
+      "priority": 1,
+      "reference_ids": [
+        "S04",
+        "P2B",
+        "S06"
+      ],
+      "evaluation_context": "Turf/soil/mineral breakup at specified tile scale, wetness and snow",
+      "start_score": null,
+      "final_score": null,
+      "status": "BLOCKED_ENGINE",
+      "completed_passes": 0,
+      "blocker_ids": [
+        "B01",
+        "B02"
+      ],
+      "passes": []
+    },
+    {
+      "asset": "ArtSource/v0.1.0/Ground/T_ForestFloor_N.png",
+      "art_id": "ART-002",
+      "source_sha256": "a5ffd9ccd3484ea1dec78c07b9539ec01a2a8069aad8557ac16b9cb62d820066",
+      "priority": 1,
+      "reference_ids": [
+        "S04",
+        "P2B",
+        "S06"
+      ],
+      "evaluation_context": "Turf/soil/mineral breakup at specified tile scale, wetness and snow",
+      "start_score": null,
+      "final_score": null,
+      "status": "BLOCKED_ENGINE",
+      "completed_passes": 0,
+      "blocker_ids": [
+        "B01",
+        "B02"
+      ],
+      "passes": []
+    },
+    {
+      "asset": "ArtSource/v0.1.0/Ground/T_Earth_N.png",
+      "art_id": "ART-002",
+      "source_sha256": "29cf2398ecec40d4df0a7cbd8b473323884147b23220a56097bc24df6bfdbb78",
+      "priority": 1,
+      "reference_ids": [
+        "S04",
+        "P2B",
+        "S06"
+      ],
+      "evaluation_context": "Turf/soil/mineral breakup at specified tile scale, wetness and snow",
+      "start_score": null,
+      "final_score": null,
+      "status": "BLOCKED_ENGINE",
+      "completed_passes": 0,
+      "blocker_ids": [
+        "B01",
+        "B02"
+      ],
+      "passes": []
+    },
+    {
+      "asset": "ArtSource/v0.1.0/Ground/T_Scree_N.png",
+      "art_id": "ART-002",
+      "source_sha256": "1802f18345b6d459926501d59989932f7956a41773008e69d7ad67e04aae5e10",
+      "priority": 1,
+      "reference_ids": [
+        "S04",
+        "P2B",
+        "S06"
+      ],
+      "evaluation_context": "Turf/soil/mineral breakup at specified tile scale, wetness and snow",
+      "start_score": null,
+      "final_score": null,
+      "status": "BLOCKED_ENGINE",
+      "completed_passes": 0,
+      "blocker_ids": [
+        "B01",
+        "B02"
+      ],
+      "passes": []
+    },
+    {
+      "asset": "ArtSource/v0.1.0/Ground/T_Gravel_N.png",
+      "art_id": "ART-002",
+      "source_sha256": "781854d33a60e53a8ec9267828f3bd9391fa3b6c3d750a6eb22e4226ecc129af",
+      "priority": 1,
+      "reference_ids": [
+        "S04",
+        "P2B",
+        "S06"
+      ],
+      "evaluation_context": "Turf/soil/mineral breakup at specified tile scale, wetness and snow",
+      "start_score": null,
+      "final_score": null,
+      "status": "BLOCKED_ENGINE",
+      "completed_passes": 0,
+      "blocker_ids": [
+        "B01",
+        "B02"
+      ],
+      "passes": []
+    },
+    {
+      "asset": "ArtSource/v0.1.0/Ground/T_Snow_N.png",
+      "art_id": "ART-002",
+      "source_sha256": "ed665cf4a1c992e20bea4be7aa13f0fe5d4ce8c659952f8cd92dd1cbe39475a2",
+      "priority": 1,
+      "reference_ids": [
+        "S04",
+        "P2B",
+        "S06"
+      ],
+      "evaluation_context": "Turf/soil/mineral breakup at specified tile scale, wetness and snow",
+      "start_score": null,
+      "final_score": null,
+      "status": "BLOCKED_ENGINE",
+      "completed_passes": 0,
+      "blocker_ids": [
+        "B01",
+        "B02"
+      ],
+      "passes": []
+    },
+    {
+      "asset": "ArtSource/v0.1.0/Rock/SM_CliffFace_A.fbx",
+      "art_id": "ART-003",
+      "source_sha256": "29b192967b3367714a1bcc70d6060451564fef36298ae32833becbd5492e0ebe",
+      "priority": 1,
+      "reference_ids": [
+        "S02",
+        "S06",
+        "W1"
+      ],
+      "evaluation_context": "Silhouette, scale-dependent erosion and rough surface response",
+      "start_score": null,
+      "final_score": null,
+      "status": "BLOCKED_ENGINE",
+      "completed_passes": 0,
+      "blocker_ids": [
+        "B01",
+        "B02"
+      ],
+      "passes": []
+    },
+    {
+      "asset": "ArtSource/v0.1.0/Rock/SM_CliffFace_B.fbx",
+      "art_id": "ART-003",
+      "source_sha256": "30b5a84a1f3919e4d45e3a957f3638e207ee5400e264b06b22f01b81fe757867",
+      "priority": 1,
+      "reference_ids": [
+        "S02",
+        "S06",
+        "W1"
+      ],
+      "evaluation_context": "Silhouette, scale-dependent erosion and rough surface response",
+      "start_score": null,
+      "final_score": null,
+      "status": "BLOCKED_ENGINE",
+      "completed_passes": 0,
+      "blocker_ids": [
+        "B01",
+        "B02"
+      ],
+      "passes": []
+    },
+    {
+      "asset": "ArtSource/v0.1.0/Rock/SM_Outcrop_A.fbx",
+      "art_id": "ART-003",
+      "source_sha256": "da5606ccb2f520d655e4b60b16a345dd7a20472f2d585770ca3f3b53f28218fb",
+      "priority": 1,
+      "reference_ids": [
+        "S02",
+        "S06",
+        "W1"
+      ],
+      "evaluation_context": "Silhouette, scale-dependent erosion and rough surface response",
+      "start_score": null,
+      "final_score": null,
+      "status": "BLOCKED_ENGINE",
+      "completed_passes": 0,
+      "blocker_ids": [
+        "B01",
+        "B02"
+      ],
+      "passes": []
+    },
+    {
+      "asset": "ArtSource/v0.1.0/Rock/SM_Outcrop_B.fbx",
+      "art_id": "ART-003",
+      "source_sha256": "a7613ef83c6d3d8099de9646224064d6309c2546d2f1a3f02ce82c878e80f6e8",
+      "priority": 1,
+      "reference_ids": [
+        "S02",
+        "S06",
+        "W1"
+      ],
+      "evaluation_context": "Silhouette, scale-dependent erosion and rough surface response",
+      "start_score": null,
+      "final_score": null,
+      "status": "BLOCKED_ENGINE",
+      "completed_passes": 0,
+      "blocker_ids": [
+        "B01",
+        "B02"
+      ],
+      "passes": []
+    },
+    {
+      "asset": "ArtSource/v0.1.0/Rock/SM_Boulder_A.fbx",
+      "art_id": "ART-003",
+      "source_sha256": "45f7e6bf0aade9bea6c7b04a306c9df1c9b975aec787cf406d5466c7221b2297",
+      "priority": 1,
+      "reference_ids": [
+        "S02",
+        "S06",
+        "W1"
+      ],
+      "evaluation_context": "Silhouette, scale-dependent erosion and rough surface response",
+      "start_score": null,
+      "final_score": null,
+      "status": "BLOCKED_ENGINE",
+      "completed_passes": 0,
+      "blocker_ids": [
+        "B01",
+        "B02"
+      ],
+      "passes": []
+    },
+    {
+      "asset": "ArtSource/v0.1.0/Rock/SM_Boulder_B.fbx",
+      "art_id": "ART-003",
+      "source_sha256": "93eac28584aec4b0dc83a1bc93c6d3fb49b34180de080a00073bf55905216e9e",
+      "priority": 1,
+      "reference_ids": [
+        "S02",
+        "S06",
+        "W1"
+      ],
+      "evaluation_context": "Silhouette, scale-dependent erosion and rough surface response",
+      "start_score": null,
+      "final_score": null,
+      "status": "BLOCKED_ENGINE",
+      "completed_passes": 0,
+      "blocker_ids": [
+        "B01",
+        "B02"
+      ],
+      "passes": []
+    },
+    {
+      "asset": "ArtSource/v0.1.0/Rock/T_CliffFace_D.png",
+      "art_id": "ART-003",
+      "source_sha256": "fb59f9e6e2cc5f0e7ccf70c741e79a3934112bc7dbdd0adf227951433c1323c3",
+      "priority": 1,
+      "reference_ids": [
+        "S02",
+        "S06",
+        "W1"
+      ],
+      "evaluation_context": "Silhouette, scale-dependent erosion and rough surface response",
+      "start_score": null,
+      "final_score": null,
+      "status": "BLOCKED_ENGINE",
+      "completed_passes": 0,
+      "blocker_ids": [
+        "B01",
+        "B02"
+      ],
+      "passes": []
+    },
+    {
+      "asset": "ArtSource/v0.1.0/Rock/T_CliffFace_N.png",
+      "art_id": "ART-003",
+      "source_sha256": "b4d31227649502ee29b6b5edd0f5223317de8f174fd9362f6b0279fc1ff4c7ba",
+      "priority": 1,
+      "reference_ids": [
+        "S02",
+        "S06",
+        "W1"
+      ],
+      "evaluation_context": "Silhouette, scale-dependent erosion and rough surface response",
+      "start_score": null,
+      "final_score": null,
+      "status": "BLOCKED_ENGINE",
+      "completed_passes": 0,
+      "blocker_ids": [
+        "B01",
+        "B02"
+      ],
+      "passes": []
+    },
+    {
+      "asset": "ArtSource/v0.1.0/Rock/T_Outcrop_D.png",
+      "art_id": "ART-003",
+      "source_sha256": "39c4b43b3d894a80b42af7c4c72b16cc38af9dfba8b54b51c6d17dcf6e3a1758",
+      "priority": 1,
+      "reference_ids": [
+        "S02",
+        "S06",
+        "W1"
+      ],
+      "evaluation_context": "Silhouette, scale-dependent erosion and rough surface response",
+      "start_score": null,
+      "final_score": null,
+      "status": "BLOCKED_ENGINE",
+      "completed_passes": 0,
+      "blocker_ids": [
+        "B01",
+        "B02"
+      ],
+      "passes": []
+    },
+    {
+      "asset": "ArtSource/v0.1.0/Rock/T_Outcrop_N.png",
+      "art_id": "ART-003",
+      "source_sha256": "0202fde7a3d351a032230f4bd05b669ff9fbd2c8fd2431f3845ac5b188d1413c",
+      "priority": 1,
+      "reference_ids": [
+        "S02",
+        "S06",
+        "W1"
+      ],
+      "evaluation_context": "Silhouette, scale-dependent erosion and rough surface response",
+      "start_score": null,
+      "final_score": null,
+      "status": "BLOCKED_ENGINE",
+      "completed_passes": 0,
+      "blocker_ids": [
+        "B01",
+        "B02"
+      ],
+      "passes": []
+    },
+    {
+      "asset": "ArtSource/v0.1.0/Rock/T_Boulder_D.png",
+      "art_id": "ART-003",
+      "source_sha256": "500530b25b76278ab370f6ad62b6e9c758acbceaf14e424ce35e42dfc024d611",
+      "priority": 1,
+      "reference_ids": [
+        "S02",
+        "S06",
+        "W1"
+      ],
+      "evaluation_context": "Silhouette, scale-dependent erosion and rough surface response",
+      "start_score": null,
+      "final_score": null,
+      "status": "BLOCKED_ENGINE",
+      "completed_passes": 0,
+      "blocker_ids": [
+        "B01",
+        "B02"
+      ],
+      "passes": []
+    },
+    {
+      "asset": "ArtSource/v0.1.0/Rock/T_Boulder_N.png",
+      "art_id": "ART-003",
+      "source_sha256": "b0479c78f108a9f361be548067bb4b952f33fbcb83c5d601777d20f85f193c64",
+      "priority": 1,
+      "reference_ids": [
+        "S02",
+        "S06",
+        "W1"
+      ],
+      "evaluation_context": "Silhouette, scale-dependent erosion and rough surface response",
+      "start_score": null,
+      "final_score": null,
+      "status": "BLOCKED_ENGINE",
+      "completed_passes": 0,
+      "blocker_ids": [
+        "B01",
+        "B02"
+      ],
+      "passes": []
+    },
+    {
+      "asset": "ArtSource/v0.1.0/Trees/SM_TreeGold_A.fbx",
+      "art_id": "ART-004",
+      "source_sha256": "dd1814e8382df1f91707fe98035c937b41ab87ff6ada506a2e99ccce1b573518",
+      "priority": 1,
+      "reference_ids": [
+        "P2A",
+        "S07",
+        "W1"
+      ],
+      "evaluation_context": "Crown/branch silhouette, bark, foliage translucency, seasons and snow",
+      "start_score": null,
+      "final_score": null,
+      "status": "BLOCKED_ENGINE",
+      "completed_passes": 0,
+      "blocker_ids": [
+        "B01",
+        "B02"
+      ],
+      "passes": []
+    },
+    {
+      "asset": "ArtSource/v0.1.0/Trees/SM_TreeGold_B.fbx",
+      "art_id": "ART-004",
+      "source_sha256": "7034d3ba862ee5f0f6d787c0c94a134368a6f166a05ef89b7ad917a821fb0093",
+      "priority": 1,
+      "reference_ids": [
+        "P2A",
+        "S07",
+        "W1"
+      ],
+      "evaluation_context": "Crown/branch silhouette, bark, foliage translucency, seasons and snow",
+      "start_score": null,
+      "final_score": null,
+      "status": "BLOCKED_ENGINE",
+      "completed_passes": 0,
+      "blocker_ids": [
+        "B01",
+        "B02"
+      ],
+      "passes": []
+    },
+    {
+      "asset": "ArtSource/v0.1.0/Trees/SM_TreeRed_A.fbx",
+      "art_id": "ART-004",
+      "source_sha256": "447d85cd2b3c6d99467e6c67fd6acaf2d149f81c2e0e84ecc57dfa2c907de6ab",
+      "priority": 1,
+      "reference_ids": [
+        "P2A",
+        "S07",
+        "W1"
+      ],
+      "evaluation_context": "Crown/branch silhouette, bark, foliage translucency, seasons and snow",
+      "start_score": null,
+      "final_score": null,
+      "status": "BLOCKED_ENGINE",
+      "completed_passes": 0,
+      "blocker_ids": [
+        "B01",
+        "B02"
+      ],
+      "passes": []
+    },
+    {
+      "asset": "ArtSource/v0.1.0/Trees/SM_TreeRed_B.fbx",
+      "art_id": "ART-004",
+      "source_sha256": "29c43a68fc2ed7b74a17b63c16df051101e6645d8781d73d7cb523709f8cd0e3",
+      "priority": 1,
+      "reference_ids": [
+        "P2A",
+        "S07",
+        "W1"
+      ],
+      "evaluation_context": "Crown/branch silhouette, bark, foliage translucency, seasons and snow",
+      "start_score": null,
+      "final_score": null,
+      "status": "BLOCKED_ENGINE",
+      "completed_passes": 0,
+      "blocker_ids": [
+        "B01",
+        "B02"
+      ],
+      "passes": []
+    },
+    {
+      "asset": "ArtSource/v0.1.0/Trees/SM_TreeBlossom_A.fbx",
+      "art_id": "ART-004",
+      "source_sha256": "078991bb6fbc27a98aca4a2ab7afca1b91f2d5eb3fab8f6b2d1fac7174764249",
+      "priority": 1,
+      "reference_ids": [
+        "P2A",
+        "S07",
+        "W1"
+      ],
+      "evaluation_context": "Crown/branch silhouette, bark, foliage translucency, seasons and snow",
+      "start_score": null,
+      "final_score": null,
+      "status": "BLOCKED_ENGINE",
+      "completed_passes": 0,
+      "blocker_ids": [
+        "B01",
+        "B02"
+      ],
+      "passes": []
+    },
+    {
+      "asset": "ArtSource/v0.1.0/Trees/SM_TreeBlossom_B.fbx",
+      "art_id": "ART-004",
+      "source_sha256": "0517f2f3729208dcea49ba6b5e6e61333f22348970b8fe1aaf5b59c9719fd895",
+      "priority": 1,
+      "reference_ids": [
+        "P2A",
+        "S07",
+        "W1"
+      ],
+      "evaluation_context": "Crown/branch silhouette, bark, foliage translucency, seasons and snow",
+      "start_score": null,
+      "final_score": null,
+      "status": "BLOCKED_ENGINE",
+      "completed_passes": 0,
+      "blocker_ids": [
+        "B01",
+        "B02"
+      ],
+      "passes": []
+    },
+    {
+      "asset": "ArtSource/v0.1.0/Trees/SM_TreePine_A.fbx",
+      "art_id": "ART-004",
+      "source_sha256": "f18870cc6ad28a14117289f2c6ceb1a1548c9555cbbeb11ff71a704b07c67a9e",
+      "priority": 1,
+      "reference_ids": [
+        "P2A",
+        "S07",
+        "W1"
+      ],
+      "evaluation_context": "Crown/branch silhouette, bark, foliage translucency, seasons and snow",
+      "start_score": null,
+      "final_score": null,
+      "status": "BLOCKED_ENGINE",
+      "completed_passes": 0,
+      "blocker_ids": [
+        "B01",
+        "B02"
+      ],
+      "passes": []
+    },
+    {
+      "asset": "ArtSource/v0.1.0/Trees/SM_TreePine_B.fbx",
+      "art_id": "ART-004",
+      "source_sha256": "b0909d092267b28516de1638ccc06d181b1f65dd51f6ee8730ff8b9dfc70ab54",
+      "priority": 1,
+      "reference_ids": [
+        "P2A",
+        "S07",
+        "W1"
+      ],
+      "evaluation_context": "Crown/branch silhouette, bark, foliage translucency, seasons and snow",
+      "start_score": null,
+      "final_score": null,
+      "status": "BLOCKED_ENGINE",
+      "completed_passes": 0,
+      "blocker_ids": [
+        "B01",
+        "B02"
+      ],
+      "passes": []
+    },
+    {
+      "asset": "ArtSource/v0.1.0/Trees/T_TreeGold_Spring_D.png",
+      "art_id": "ART-004",
+      "source_sha256": "716904cb516ddeae6baa059e09bd159dffd2797350600df678e5ca08037b1f50",
+      "priority": 1,
+      "reference_ids": [
+        "P2A",
+        "S07",
+        "W1"
+      ],
+      "evaluation_context": "Crown/branch silhouette, bark, foliage translucency, seasons and snow",
+      "start_score": null,
+      "final_score": null,
+      "status": "BLOCKED_ENGINE",
+      "completed_passes": 0,
+      "blocker_ids": [
+        "B01",
+        "B02"
+      ],
+      "passes": []
+    },
+    {
+      "asset": "ArtSource/v0.1.0/Trees/T_TreeGold_Summer_D.png",
+      "art_id": "ART-004",
+      "source_sha256": "b5d1cc6f539f134eb7cf1267b3c6e7247ecebabfa4dc0463c2cd6645cc9fcc8c",
+      "priority": 1,
+      "reference_ids": [
+        "P2A",
+        "S07",
+        "W1"
+      ],
+      "evaluation_context": "Crown/branch silhouette, bark, foliage translucency, seasons and snow",
+      "start_score": null,
+      "final_score": null,
+      "status": "BLOCKED_ENGINE",
+      "completed_passes": 0,
+      "blocker_ids": [
+        "B01",
+        "B02"
+      ],
+      "passes": []
+    },
+    {
+      "asset": "ArtSource/v0.1.0/Trees/T_TreeGold_Autumn_D.png",
+      "art_id": "ART-004",
+      "source_sha256": "73ed14cd1f140b2388a1ea68fed427d848c6181dc62cce7899fa8fc9379669ed",
+      "priority": 1,
+      "reference_ids": [
+        "P2A",
+        "S07",
+        "W1"
+      ],
+      "evaluation_context": "Crown/branch silhouette, bark, foliage translucency, seasons and snow",
+      "start_score": null,
+      "final_score": null,
+      "status": "BLOCKED_ENGINE",
+      "completed_passes": 0,
+      "blocker_ids": [
+        "B01",
+        "B02"
+      ],
+      "passes": []
+    },
+    {
+      "asset": "ArtSource/v0.1.0/Trees/T_TreeGold_Winter_D.png",
+      "art_id": "ART-004",
+      "source_sha256": "a4d7c145d3c7c58f09b9a99a292a30c6696b2842db1f31109d04c8989e6238bf",
+      "priority": 1,
+      "reference_ids": [
+        "P2A",
+        "S07",
+        "W1"
+      ],
+      "evaluation_context": "Crown/branch silhouette, bark, foliage translucency, seasons and snow",
+      "start_score": null,
+      "final_score": null,
+      "status": "BLOCKED_ENGINE",
+      "completed_passes": 0,
+      "blocker_ids": [
+        "B01",
+        "B02"
+      ],
+      "passes": []
+    },
+    {
+      "asset": "ArtSource/v0.1.0/Trees/T_TreeGold_N.png",
+      "art_id": "ART-004",
+      "source_sha256": "022107f59687c7341c95c87b98107936a3351477d00af054a6e86064d2c504ab",
+      "priority": 1,
+      "reference_ids": [
+        "P2A",
+        "S07",
+        "W1"
+      ],
+      "evaluation_context": "Crown/branch silhouette, bark, foliage translucency, seasons and snow",
+      "start_score": null,
+      "final_score": null,
+      "status": "BLOCKED_ENGINE",
+      "completed_passes": 0,
+      "blocker_ids": [
+        "B01",
+        "B02"
+      ],
+      "passes": []
+    },
+    {
+      "asset": "ArtSource/v0.1.0/Trees/T_TreeRed_Spring_D.png",
+      "art_id": "ART-004",
+      "source_sha256": "b9e7a0c19f6c0d05be836903d4c6dc522777005b4379c97c7216fc512ded6d73",
+      "priority": 1,
+      "reference_ids": [
+        "P2A",
+        "S07",
+        "W1"
+      ],
+      "evaluation_context": "Crown/branch silhouette, bark, foliage translucency, seasons and snow",
+      "start_score": null,
+      "final_score": null,
+      "status": "BLOCKED_ENGINE",
+      "completed_passes": 0,
+      "blocker_ids": [
+        "B01",
+        "B02"
+      ],
+      "passes": []
+    },
+    {
+      "asset": "ArtSource/v0.1.0/Trees/T_TreeRed_Summer_D.png",
+      "art_id": "ART-004",
+      "source_sha256": "e037ea3cba188f42a8ab89f6240b523e73d98422ff79b02f59b7f27994724651",
+      "priority": 1,
+      "reference_ids": [
+        "P2A",
+        "S07",
+        "W1"
+      ],
+      "evaluation_context": "Crown/branch silhouette, bark, foliage translucency, seasons and snow",
+      "start_score": null,
+      "final_score": null,
+      "status": "BLOCKED_ENGINE",
+      "completed_passes": 0,
+      "blocker_ids": [
+        "B01",
+        "B02"
+      ],
+      "passes": []
+    },
+    {
+      "asset": "ArtSource/v0.1.0/Trees/T_TreeRed_Autumn_D.png",
+      "art_id": "ART-004",
+      "source_sha256": "9d4d21749e34e826f300f7bd1d7786e2cc4036fd509f309322333f0b631bf575",
+      "priority": 1,
+      "reference_ids": [
+        "P2A",
+        "S07",
+        "W1"
+      ],
+      "evaluation_context": "Crown/branch silhouette, bark, foliage translucency, seasons and snow",
+      "start_score": null,
+      "final_score": null,
+      "status": "BLOCKED_ENGINE",
+      "completed_passes": 0,
+      "blocker_ids": [
+        "B01",
+        "B02"
+      ],
+      "passes": []
+    },
+    {
+      "asset": "ArtSource/v0.1.0/Trees/T_TreeRed_Winter_D.png",
+      "art_id": "ART-004",
+      "source_sha256": "2c11da98742bc0114d8d2f4ab7336eee8e9bad7591e937175ade5513eaa9ee1f",
+      "priority": 1,
+      "reference_ids": [
+        "P2A",
+        "S07",
+        "W1"
+      ],
+      "evaluation_context": "Crown/branch silhouette, bark, foliage translucency, seasons and snow",
+      "start_score": null,
+      "final_score": null,
+      "status": "BLOCKED_ENGINE",
+      "completed_passes": 0,
+      "blocker_ids": [
+        "B01",
+        "B02"
+      ],
+      "passes": []
+    },
+    {
+      "asset": "ArtSource/v0.1.0/Trees/T_TreeRed_N.png",
+      "art_id": "ART-004",
+      "source_sha256": "c8fdc547caf06337cbcdc831cf7b18560692fcdbcafbce02f72bb45d0422b2a0",
+      "priority": 1,
+      "reference_ids": [
+        "P2A",
+        "S07",
+        "W1"
+      ],
+      "evaluation_context": "Crown/branch silhouette, bark, foliage translucency, seasons and snow",
+      "start_score": null,
+      "final_score": null,
+      "status": "BLOCKED_ENGINE",
+      "completed_passes": 0,
+      "blocker_ids": [
+        "B01",
+        "B02"
+      ],
+      "passes": []
+    },
+    {
+      "asset": "ArtSource/v0.1.0/Trees/T_TreeBlossom_Spring_D.png",
+      "art_id": "ART-004",
+      "source_sha256": "5f4f2db1d6e48ac4e5b1c59fde8e9872b06cf338f66d3a81ab5732c87c005aab",
+      "priority": 1,
+      "reference_ids": [
+        "P2A",
+        "S07",
+        "W1"
+      ],
+      "evaluation_context": "Crown/branch silhouette, bark, foliage translucency, seasons and snow",
+      "start_score": null,
+      "final_score": null,
+      "status": "BLOCKED_ENGINE",
+      "completed_passes": 0,
+      "blocker_ids": [
+        "B01",
+        "B02"
+      ],
+      "passes": []
+    },
+    {
+      "asset": "ArtSource/v0.1.0/Trees/T_TreeBlossom_Summer_D.png",
+      "art_id": "ART-004",
+      "source_sha256": "0d540cfadd5c10ad536596cf47245cd961b8ada6a4bca5369a0248b560823241",
+      "priority": 1,
+      "reference_ids": [
+        "P2A",
+        "S07",
+        "W1"
+      ],
+      "evaluation_context": "Crown/branch silhouette, bark, foliage translucency, seasons and snow",
+      "start_score": null,
+      "final_score": null,
+      "status": "BLOCKED_ENGINE",
+      "completed_passes": 0,
+      "blocker_ids": [
+        "B01",
+        "B02"
+      ],
+      "passes": []
+    },
+    {
+      "asset": "ArtSource/v0.1.0/Trees/T_TreeBlossom_Autumn_D.png",
+      "art_id": "ART-004",
+      "source_sha256": "2da84c6be48360485761de6d74731c5eeda70dd963d7e488995da012b661e02f",
+      "priority": 1,
+      "reference_ids": [
+        "P2A",
+        "S07",
+        "W1"
+      ],
+      "evaluation_context": "Crown/branch silhouette, bark, foliage translucency, seasons and snow",
+      "start_score": null,
+      "final_score": null,
+      "status": "BLOCKED_ENGINE",
+      "completed_passes": 0,
+      "blocker_ids": [
+        "B01",
+        "B02"
+      ],
+      "passes": []
+    },
+    {
+      "asset": "ArtSource/v0.1.0/Trees/T_TreeBlossom_Winter_D.png",
+      "art_id": "ART-004",
+      "source_sha256": "bc3bd9a662227bf5133c2ad543a0ae5624b348c1ff3dfff22227c396adcd0eed",
+      "priority": 1,
+      "reference_ids": [
+        "P2A",
+        "S07",
+        "W1"
+      ],
+      "evaluation_context": "Crown/branch silhouette, bark, foliage translucency, seasons and snow",
+      "start_score": null,
+      "final_score": null,
+      "status": "BLOCKED_ENGINE",
+      "completed_passes": 0,
+      "blocker_ids": [
+        "B01",
+        "B02"
+      ],
+      "passes": []
+    },
+    {
+      "asset": "ArtSource/v0.1.0/Trees/T_TreeBlossom_N.png",
+      "art_id": "ART-004",
+      "source_sha256": "1307ac6e0d3b246e791996a13d79b9c271d72d3751b641e30b39999837a96f62",
+      "priority": 1,
+      "reference_ids": [
+        "P2A",
+        "S07",
+        "W1"
+      ],
+      "evaluation_context": "Crown/branch silhouette, bark, foliage translucency, seasons and snow",
+      "start_score": null,
+      "final_score": null,
+      "status": "BLOCKED_ENGINE",
+      "completed_passes": 0,
+      "blocker_ids": [
+        "B01",
+        "B02"
+      ],
+      "passes": []
+    },
+    {
+      "asset": "ArtSource/v0.1.0/Trees/T_TreePine_D.png",
+      "art_id": "ART-004",
+      "source_sha256": "af7266a38358827240b38bbd65ab26abad1c9fbcaa7d76035037f199bfb44cfb",
+      "priority": 1,
+      "reference_ids": [
+        "P2A",
+        "S07",
+        "W1"
+      ],
+      "evaluation_context": "Crown/branch silhouette, bark, foliage translucency, seasons and snow",
+      "start_score": null,
+      "final_score": null,
+      "status": "BLOCKED_ENGINE",
+      "completed_passes": 0,
+      "blocker_ids": [
+        "B01",
+        "B02"
+      ],
+      "passes": []
+    },
+    {
+      "asset": "ArtSource/v0.1.0/Trees/T_TreePine_N.png",
+      "art_id": "ART-004",
+      "source_sha256": "4cf69df9dd380d12776b39791188fd2c364c60750b3644ab1e476217b1cf5dc1",
+      "priority": 1,
+      "reference_ids": [
+        "P2A",
+        "S07",
+        "W1"
+      ],
+      "evaluation_context": "Crown/branch silhouette, bark, foliage translucency, seasons and snow",
+      "start_score": null,
+      "final_score": null,
+      "status": "BLOCKED_ENGINE",
+      "completed_passes": 0,
+      "blocker_ids": [
+        "B01",
+        "B02"
+      ],
+      "passes": []
+    },
+    {
+      "asset": "ArtSource/v0.1.0/Undergrowth/SM_TallGrass.fbx",
+      "art_id": "ART-005",
+      "source_sha256": "d39edf5e5205019d78e1124b4e85fe1652baa88af6ea9c24d2b60fe60a5c85d1",
+      "priority": 1,
+      "reference_ids": [
+        "S04",
+        "P2B",
+        "W1"
+      ],
+      "evaluation_context": "Rooted clump silhouettes, plant proportions, cutout detail and winter response",
+      "start_score": null,
+      "final_score": null,
+      "status": "BLOCKED_ENGINE",
+      "completed_passes": 0,
+      "blocker_ids": [
+        "B01",
+        "B02"
+      ],
+      "passes": []
+    },
+    {
+      "asset": "ArtSource/v0.1.0/Undergrowth/SM_Shrub.fbx",
+      "art_id": "ART-005",
+      "source_sha256": "ccb0dae4a733b3c02010241ef1e10230a64d6aebc64e94154a87d6442542242d",
+      "priority": 1,
+      "reference_ids": [
+        "S04",
+        "P2B",
+        "W1"
+      ],
+      "evaluation_context": "Rooted clump silhouettes, plant proportions, cutout detail and winter response",
+      "start_score": null,
+      "final_score": null,
+      "status": "BLOCKED_ENGINE",
+      "completed_passes": 0,
+      "blocker_ids": [
+        "B01",
+        "B02"
+      ],
+      "passes": []
+    },
+    {
+      "asset": "ArtSource/v0.1.0/Undergrowth/SM_Wildflower.fbx",
+      "art_id": "ART-005",
+      "source_sha256": "2b1e4f83ae02ebda02dc3e0ab47378fa0f729dc516e7014c9015c8ab0c9ea69d",
+      "priority": 1,
+      "reference_ids": [
+        "S04",
+        "P2B",
+        "W1"
+      ],
+      "evaluation_context": "Rooted clump silhouettes, plant proportions, cutout detail and winter response",
+      "start_score": null,
+      "final_score": null,
+      "status": "BLOCKED_ENGINE",
+      "completed_passes": 0,
+      "blocker_ids": [
+        "B01",
+        "B02"
+      ],
+      "passes": []
+    },
+    {
+      "asset": "ArtSource/v0.1.0/Undergrowth/SM_Reed.fbx",
+      "art_id": "ART-005",
+      "source_sha256": "ac35f313b2b074251b39f187a2c1cf20acc57915d9ee9c986cb1388c306baafd",
+      "priority": 1,
+      "reference_ids": [
+        "S04",
+        "P2B",
+        "W1"
+      ],
+      "evaluation_context": "Rooted clump silhouettes, plant proportions, cutout detail and winter response",
+      "start_score": null,
+      "final_score": null,
+      "status": "BLOCKED_ENGINE",
+      "completed_passes": 0,
+      "blocker_ids": [
+        "B01",
+        "B02"
+      ],
+      "passes": []
+    },
+    {
+      "asset": "ArtSource/v0.1.0/Undergrowth/T_TallGrass_Spring_D.png",
+      "art_id": "ART-005",
+      "source_sha256": "0e077b06dd5b4c0984eacc1355d03fc403d7959c1a64bbf425955a703ff48db2",
+      "priority": 1,
+      "reference_ids": [
+        "S04",
+        "P2B",
+        "W1"
+      ],
+      "evaluation_context": "Rooted clump silhouettes, plant proportions, cutout detail and winter response",
+      "start_score": null,
+      "final_score": null,
+      "status": "BLOCKED_ENGINE",
+      "completed_passes": 0,
+      "blocker_ids": [
+        "B01",
+        "B02"
+      ],
+      "passes": []
+    },
+    {
+      "asset": "ArtSource/v0.1.0/Undergrowth/T_TallGrass_Summer_D.png",
+      "art_id": "ART-005",
+      "source_sha256": "7dd3d5b576940e62bf8e90b0c6ab7fb23be05352d595c5840c9e7fc63e6cea83",
+      "priority": 1,
+      "reference_ids": [
+        "S04",
+        "P2B",
+        "W1"
+      ],
+      "evaluation_context": "Rooted clump silhouettes, plant proportions, cutout detail and winter response",
+      "start_score": null,
+      "final_score": null,
+      "status": "BLOCKED_ENGINE",
+      "completed_passes": 0,
+      "blocker_ids": [
+        "B01",
+        "B02"
+      ],
+      "passes": []
+    },
+    {
+      "asset": "ArtSource/v0.1.0/Undergrowth/T_TallGrass_Autumn_D.png",
+      "art_id": "ART-005",
+      "source_sha256": "2f4655a0edd7fb402aa020f6b73b414003629b06394549b08f7580b1f92db52c",
+      "priority": 1,
+      "reference_ids": [
+        "S04",
+        "P2B",
+        "W1"
+      ],
+      "evaluation_context": "Rooted clump silhouettes, plant proportions, cutout detail and winter response",
+      "start_score": null,
+      "final_score": null,
+      "status": "BLOCKED_ENGINE",
+      "completed_passes": 0,
+      "blocker_ids": [
+        "B01",
+        "B02"
+      ],
+      "passes": []
+    },
+    {
+      "asset": "ArtSource/v0.1.0/Undergrowth/T_TallGrass_Winter_D.png",
+      "art_id": "ART-005",
+      "source_sha256": "66175ff4e61562638f427880318757bb28efa8d5514b6bef147338b28b8901e9",
+      "priority": 1,
+      "reference_ids": [
+        "S04",
+        "P2B",
+        "W1"
+      ],
+      "evaluation_context": "Rooted clump silhouettes, plant proportions, cutout detail and winter response",
+      "start_score": null,
+      "final_score": null,
+      "status": "BLOCKED_ENGINE",
+      "completed_passes": 0,
+      "blocker_ids": [
+        "B01",
+        "B02"
+      ],
+      "passes": []
+    },
+    {
+      "asset": "ArtSource/v0.1.0/Undergrowth/T_Shrub_Spring_D.png",
+      "art_id": "ART-005",
+      "source_sha256": "7d008bc2d91600e866a7217157489078d9d8b5077fe46a5d4841fd7a0d5e713f",
+      "priority": 1,
+      "reference_ids": [
+        "S04",
+        "P2B",
+        "W1"
+      ],
+      "evaluation_context": "Rooted clump silhouettes, plant proportions, cutout detail and winter response",
+      "start_score": null,
+      "final_score": null,
+      "status": "BLOCKED_ENGINE",
+      "completed_passes": 0,
+      "blocker_ids": [
+        "B01",
+        "B02"
+      ],
+      "passes": []
+    },
+    {
+      "asset": "ArtSource/v0.1.0/Undergrowth/T_Shrub_Summer_D.png",
+      "art_id": "ART-005",
+      "source_sha256": "9c856c37e42ab8cf9851d05c604b0171c3d28bee2e4d71dee28b777bb4a069db",
+      "priority": 1,
+      "reference_ids": [
+        "S04",
+        "P2B",
+        "W1"
+      ],
+      "evaluation_context": "Rooted clump silhouettes, plant proportions, cutout detail and winter response",
+      "start_score": null,
+      "final_score": null,
+      "status": "BLOCKED_ENGINE",
+      "completed_passes": 0,
+      "blocker_ids": [
+        "B01",
+        "B02"
+      ],
+      "passes": []
+    },
+    {
+      "asset": "ArtSource/v0.1.0/Undergrowth/T_Shrub_Autumn_D.png",
+      "art_id": "ART-005",
+      "source_sha256": "4a6e8b60dfb176cac4e6c01872a206512d24b22aa6046ee283a4c6927cf5dab5",
+      "priority": 1,
+      "reference_ids": [
+        "S04",
+        "P2B",
+        "W1"
+      ],
+      "evaluation_context": "Rooted clump silhouettes, plant proportions, cutout detail and winter response",
+      "start_score": null,
+      "final_score": null,
+      "status": "BLOCKED_ENGINE",
+      "completed_passes": 0,
+      "blocker_ids": [
+        "B01",
+        "B02"
+      ],
+      "passes": []
+    },
+    {
+      "asset": "ArtSource/v0.1.0/Undergrowth/T_Shrub_Winter_D.png",
+      "art_id": "ART-005",
+      "source_sha256": "f946ce5490e5f56ae23f86cea37bfb3d98c8bbbc19e14ec142cbd47ceda818ad",
+      "priority": 1,
+      "reference_ids": [
+        "S04",
+        "P2B",
+        "W1"
+      ],
+      "evaluation_context": "Rooted clump silhouettes, plant proportions, cutout detail and winter response",
+      "start_score": null,
+      "final_score": null,
+      "status": "BLOCKED_ENGINE",
+      "completed_passes": 0,
+      "blocker_ids": [
+        "B01",
+        "B02"
+      ],
+      "passes": []
+    },
+    {
+      "asset": "ArtSource/v0.1.0/Undergrowth/T_Wildflower_Spring_D.png",
+      "art_id": "ART-005",
+      "source_sha256": "bada98e6ef51bb0408fd5afb0d54f0287d4b959c569a5704fea1ea0e7e7fb978",
+      "priority": 1,
+      "reference_ids": [
+        "S04",
+        "P2B",
+        "W1"
+      ],
+      "evaluation_context": "Rooted clump silhouettes, plant proportions, cutout detail and winter response",
+      "start_score": null,
+      "final_score": null,
+      "status": "BLOCKED_ENGINE",
+      "completed_passes": 0,
+      "blocker_ids": [
+        "B01",
+        "B02"
+      ],
+      "passes": []
+    },
+    {
+      "asset": "ArtSource/v0.1.0/Undergrowth/T_Wildflower_Summer_D.png",
+      "art_id": "ART-005",
+      "source_sha256": "7a7f1976847361434fb9c016171ef59e03746722ba9c0a796b224cb84f1cfdf3",
+      "priority": 1,
+      "reference_ids": [
+        "S04",
+        "P2B",
+        "W1"
+      ],
+      "evaluation_context": "Rooted clump silhouettes, plant proportions, cutout detail and winter response",
+      "start_score": null,
+      "final_score": null,
+      "status": "BLOCKED_ENGINE",
+      "completed_passes": 0,
+      "blocker_ids": [
+        "B01",
+        "B02"
+      ],
+      "passes": []
+    },
+    {
+      "asset": "ArtSource/v0.1.0/Undergrowth/T_Reed_Spring_D.png",
+      "art_id": "ART-005",
+      "source_sha256": "5a215b52d0fa4201c6235d2c484e5d6cb6b38c4bc716bb145336bb850e374bb9",
+      "priority": 1,
+      "reference_ids": [
+        "S04",
+        "P2B",
+        "W1"
+      ],
+      "evaluation_context": "Rooted clump silhouettes, plant proportions, cutout detail and winter response",
+      "start_score": null,
+      "final_score": null,
+      "status": "BLOCKED_ENGINE",
+      "completed_passes": 0,
+      "blocker_ids": [
+        "B01",
+        "B02"
+      ],
+      "passes": []
+    },
+    {
+      "asset": "ArtSource/v0.1.0/Undergrowth/T_Reed_Summer_D.png",
+      "art_id": "ART-005",
+      "source_sha256": "717fe1ec31a5dc22e3ed2222dbbe24f979c811b59b5fface13d5c72fadcda015",
+      "priority": 1,
+      "reference_ids": [
+        "S04",
+        "P2B",
+        "W1"
+      ],
+      "evaluation_context": "Rooted clump silhouettes, plant proportions, cutout detail and winter response",
+      "start_score": null,
+      "final_score": null,
+      "status": "BLOCKED_ENGINE",
+      "completed_passes": 0,
+      "blocker_ids": [
+        "B01",
+        "B02"
+      ],
+      "passes": []
+    },
+    {
+      "asset": "ArtSource/v0.1.0/Undergrowth/T_Reed_Autumn_D.png",
+      "art_id": "ART-005",
+      "source_sha256": "33d52978aaa9ba52811c1447434cd930076c7370806d1f40065c535fc1aa1ec0",
+      "priority": 1,
+      "reference_ids": [
+        "S04",
+        "P2B",
+        "W1"
+      ],
+      "evaluation_context": "Rooted clump silhouettes, plant proportions, cutout detail and winter response",
+      "start_score": null,
+      "final_score": null,
+      "status": "BLOCKED_ENGINE",
+      "completed_passes": 0,
+      "blocker_ids": [
+        "B01",
+        "B02"
+      ],
+      "passes": []
+    },
+    {
+      "asset": "ArtSource/v0.1.0/Undergrowth/T_Reed_Winter_D.png",
+      "art_id": "ART-005",
+      "source_sha256": "02652e1b251be893376d31ca9f566c77ad231f266401b3fbf1fe345cf4987d6a",
+      "priority": 1,
+      "reference_ids": [
+        "S04",
+        "P2B",
+        "W1"
+      ],
+      "evaluation_context": "Rooted clump silhouettes, plant proportions, cutout detail and winter response",
+      "start_score": null,
+      "final_score": null,
+      "status": "BLOCKED_ENGINE",
+      "completed_passes": 0,
+      "blocker_ids": [
+        "B01",
+        "B02"
+      ],
+      "passes": []
+    },
+    {
+      "asset": "ArtSource/v0.1.0/Water/T_Water_N.png",
+      "art_id": "ART-006",
+      "source_sha256": "0c4435a814a1277b9f87a9f3c4c8362524f35253c57be0a9b526f6f76420d16f",
+      "priority": 2,
+      "reference_ids": [
+        "S06",
+        "S07",
+        "P2A"
+      ],
+      "evaluation_context": "Flow/readable water, broken reflections, shore blending and ripples",
+      "start_score": null,
+      "final_score": null,
+      "status": "BLOCKED_ENGINE",
+      "completed_passes": 0,
+      "blocker_ids": [
+        "B01",
+        "B02"
+      ],
+      "passes": []
+    },
+    {
+      "asset": "ArtSource/v0.1.0/Water/T_WaterRain_N.png",
+      "art_id": "ART-006",
+      "source_sha256": "f8d2d3a008a0de9597986cb24454b26d1799b7bb8564e51a5636e39ae21ad2e9",
+      "priority": 2,
+      "reference_ids": [
+        "S06",
+        "S07",
+        "P2A"
+      ],
+      "evaluation_context": "Flow/readable water, broken reflections, shore blending and ripples",
+      "start_score": null,
+      "final_score": null,
+      "status": "BLOCKED_ENGINE",
+      "completed_passes": 0,
+      "blocker_ids": [
+        "B01",
+        "B02"
+      ],
+      "passes": []
+    },
+    {
+      "asset": "ArtSource/v0.1.0/Water/T_WaterFoam_D.png",
+      "art_id": "ART-006",
+      "source_sha256": "5ea7090d9bc44c2530dc2ddef0426ede701e08e1262bdf6fcb373435ce443313",
+      "priority": 2,
+      "reference_ids": [
+        "S06",
+        "S07",
+        "P2A"
+      ],
+      "evaluation_context": "Flow/readable water, broken reflections, shore blending and ripples",
+      "start_score": null,
+      "final_score": null,
+      "status": "BLOCKED_ENGINE",
+      "completed_passes": 0,
+      "blocker_ids": [
+        "B01",
+        "B02"
+      ],
+      "passes": []
+    },
+    {
+      "asset": "ArtSource/v0.1.0/Ranges/SM_DistantRanges.fbx",
+      "art_id": "ART-007",
+      "source_sha256": "62b67c152f2f30ce293dba24a1395e699d0f9357369935a7f0ced70ca876ce70",
+      "priority": 1,
+      "reference_ids": [
+        "S02",
+        "P2A",
+        "S07"
+      ],
+      "evaluation_context": "Irregular skyline, atmospheric scale and no exposed terrain edge",
+      "start_score": null,
+      "final_score": null,
+      "status": "BLOCKED_ENGINE",
+      "completed_passes": 0,
+      "blocker_ids": [
+        "B01",
+        "B02"
+      ],
+      "passes": []
+    },
+    {
+      "asset": "ArtSource/v0.1.0/Ranges/T_DistantRanges_Spring_D.png",
+      "art_id": "ART-007",
+      "source_sha256": "4621dda788b7efadfab7f959ee6a95de9bcb3528f1b4955fc28810fe7ad944bd",
+      "priority": 1,
+      "reference_ids": [
+        "S02",
+        "P2A",
+        "S07"
+      ],
+      "evaluation_context": "Irregular skyline, atmospheric scale and no exposed terrain edge",
+      "start_score": null,
+      "final_score": null,
+      "status": "BLOCKED_ENGINE",
+      "completed_passes": 0,
+      "blocker_ids": [
+        "B01",
+        "B02"
+      ],
+      "passes": []
+    },
+    {
+      "asset": "ArtSource/v0.1.0/Ranges/T_DistantRanges_Summer_D.png",
+      "art_id": "ART-007",
+      "source_sha256": "c74f41f7e1f438b29579cb5227e9ddda74cdfe8f1be79856546e1feb4f7d1ba7",
+      "priority": 1,
+      "reference_ids": [
+        "S02",
+        "P2A",
+        "S07"
+      ],
+      "evaluation_context": "Irregular skyline, atmospheric scale and no exposed terrain edge",
+      "start_score": null,
+      "final_score": null,
+      "status": "BLOCKED_ENGINE",
+      "completed_passes": 0,
+      "blocker_ids": [
+        "B01",
+        "B02"
+      ],
+      "passes": []
+    },
+    {
+      "asset": "ArtSource/v0.1.0/Ranges/T_DistantRanges_Autumn_D.png",
+      "art_id": "ART-007",
+      "source_sha256": "e5bf1578e0a0353203370a6d87a7be015d1a00c0dcd3d56a9c6bdff16422de63",
+      "priority": 1,
+      "reference_ids": [
+        "S02",
+        "P2A",
+        "S07"
+      ],
+      "evaluation_context": "Irregular skyline, atmospheric scale and no exposed terrain edge",
+      "start_score": null,
+      "final_score": null,
+      "status": "BLOCKED_ENGINE",
+      "completed_passes": 0,
+      "blocker_ids": [
+        "B01",
+        "B02"
+      ],
+      "passes": []
+    },
+    {
+      "asset": "ArtSource/v0.1.0/Ranges/T_DistantRanges_Winter_D.png",
+      "art_id": "ART-007",
+      "source_sha256": "11c2972dfef15930972ba189892e01354efda042251c601efd3774ec4dcdccf0",
+      "priority": 1,
+      "reference_ids": [
+        "S02",
+        "P2A",
+        "S07"
+      ],
+      "evaluation_context": "Irregular skyline, atmospheric scale and no exposed terrain edge",
+      "start_score": null,
+      "final_score": null,
+      "status": "BLOCKED_ENGINE",
+      "completed_passes": 0,
+      "blocker_ids": [
+        "B01",
+        "B02"
+      ],
+      "passes": []
+    },
+    {
+      "asset": "ArtSource/v0.1.0/Sky/T_Sky_Moon.png",
+      "art_id": "ART-008",
+      "source_sha256": "ac0dbe50c0d9408a440172609bd42e8968ab30e979036e977d3a96d9c79725e0",
+      "priority": 2,
+      "reference_ids": [
+        "P2A",
+        "S05",
+        "S08"
+      ],
+      "evaluation_context": "Cloud depth, natural sky palette and readable night, using contract moon scale",
+      "start_score": null,
+      "final_score": null,
+      "status": "BLOCKED_ENGINE",
+      "completed_passes": 0,
+      "blocker_ids": [
+        "B01",
+        "B02"
+      ],
+      "passes": []
+    },
+    {
+      "asset": "ArtSource/v0.1.0/Sky/T_Sky_Stars.png",
+      "art_id": "ART-008",
+      "source_sha256": "31a3cfed269606caa476e3906c30959f84419fc9abf224203bf38afa59e6c03e",
+      "priority": 2,
+      "reference_ids": [
+        "P2A",
+        "S05",
+        "S08"
+      ],
+      "evaluation_context": "Cloud depth, natural sky palette and readable night, using contract moon scale",
+      "start_score": null,
+      "final_score": null,
+      "status": "BLOCKED_ENGINE",
+      "completed_passes": 0,
+      "blocker_ids": [
+        "B01",
+        "B02"
+      ],
+      "passes": []
+    },
+    {
+      "asset": "ArtSource/v0.1.0/Sky/T_Cloud_Fair.png",
+      "art_id": "ART-008",
+      "source_sha256": "2c5245d8ceebe4e649c59ba97209c78804acc46f764f98da75649b1b97af6d19",
+      "priority": 2,
+      "reference_ids": [
+        "P2A",
+        "S05",
+        "S08"
+      ],
+      "evaluation_context": "Cloud depth, natural sky palette and readable night, using contract moon scale",
+      "start_score": null,
+      "final_score": null,
+      "status": "BLOCKED_ENGINE",
+      "completed_passes": 0,
+      "blocker_ids": [
+        "B01",
+        "B02"
+      ],
+      "passes": []
+    },
+    {
+      "asset": "ArtSource/v0.1.0/Sky/T_Cloud_Deck.png",
+      "art_id": "ART-008",
+      "source_sha256": "b102f9780e9b2f73fd2ffa183fdf1a617d3b0648f11f8067967f1157cae4343c",
+      "priority": 2,
+      "reference_ids": [
+        "P2A",
+        "S05",
+        "S08"
+      ],
+      "evaluation_context": "Cloud depth, natural sky palette and readable night, using contract moon scale",
+      "start_score": null,
+      "final_score": null,
+      "status": "BLOCKED_ENGINE",
+      "completed_passes": 0,
+      "blocker_ids": [
+        "B01",
+        "B02"
+      ],
+      "passes": []
+    },
+    {
+      "asset": "ArtSource/v0.1.0/Sky/T_Cloud_Precip.png",
+      "art_id": "ART-008",
+      "source_sha256": "8ab8baf06fcb50025f69aedc48acae8e838495ff31b64c92ab79a1aa58a324a7",
+      "priority": 2,
+      "reference_ids": [
+        "P2A",
+        "S05",
+        "S08"
+      ],
+      "evaluation_context": "Cloud depth, natural sky palette and readable night, using contract moon scale",
+      "start_score": null,
+      "final_score": null,
+      "status": "BLOCKED_ENGINE",
+      "completed_passes": 0,
+      "blocker_ids": [
+        "B01",
+        "B02"
+      ],
+      "passes": []
+    },
+    {
+      "asset": "ArtSource/v0.1.0/FX/T_FX_RainStreak.png",
+      "art_id": "ART-010",
+      "source_sha256": "def4c50e2616935308a1677aab979c9804fbfa336626c57ead6acb718d1ce43f",
+      "priority": 2,
+      "reference_ids": [
+        "S08",
+        "W1",
+        "S07"
+      ],
+      "evaluation_context": "Particle scale, atmosphere and scene readability in rain/snow/mist",
+      "start_score": null,
+      "final_score": null,
+      "status": "BLOCKED_ENGINE",
+      "completed_passes": 0,
+      "blocker_ids": [
+        "B01",
+        "B02"
+      ],
+      "passes": []
+    },
+    {
+      "asset": "ArtSource/v0.1.0/FX/T_FX_Snowflake.png",
+      "art_id": "ART-010",
+      "source_sha256": "d7e72960f3da96ee3c39a956b5086073bddb55831c9b0db436b875d2e9d8465e",
+      "priority": 2,
+      "reference_ids": [
+        "S08",
+        "W1",
+        "S07"
+      ],
+      "evaluation_context": "Particle scale, atmosphere and scene readability in rain/snow/mist",
+      "start_score": null,
+      "final_score": null,
+      "status": "BLOCKED_ENGINE",
+      "completed_passes": 0,
+      "blocker_ids": [
+        "B01",
+        "B02"
+      ],
+      "passes": []
+    },
+    {
+      "asset": "ArtSource/v0.1.0/FX/T_FX_Leaves.png",
+      "art_id": "ART-011",
+      "source_sha256": "049cd834e5fefabb0d146651f334d55faa8b2bff2fbcbae1b2d6216094fdc176",
+      "priority": 2,
+      "reference_ids": [
+        "P2A",
+        "P2B",
+        "S04"
+      ],
+      "evaluation_context": "Natural leaf colour, fine irregular edge and scene scale; stills cannot establish motion",
+      "start_score": null,
+      "final_score": null,
+      "status": "BLOCKED_ENGINE",
+      "completed_passes": 0,
+      "blocker_ids": [
+        "B01",
+        "B02"
+      ],
+      "passes": []
+    },
+    {
+      "asset": "ArtSource/v0.1.0/UI/T_UI_ClockFrame.png",
+      "art_id": "ART-012",
+      "source_sha256": "39978a272d7ec874e7722b75db349b25b3e851209fa474335bc19442e785de61",
+      "priority": 2,
+      "reference_ids": [
+        "U1",
+        "U2",
+        "U3"
+      ],
+      "evaluation_context": "Ink/paper hierarchy, icon weights and restrained contrast; keep contracted clock design",
+      "start_score": null,
+      "final_score": null,
+      "status": "BLOCKED_ENGINE",
+      "completed_passes": 0,
+      "blocker_ids": [
+        "B01",
+        "B02"
+      ],
+      "passes": []
+    },
+    {
+      "asset": "ArtSource/v0.1.0/UI/T_UI_DialFace.png",
+      "art_id": "ART-012",
+      "source_sha256": "3f24b18ea2868ac57e71cf9bc88454ae30a4ffd222c18f85455af5a3d823d92e",
+      "priority": 2,
+      "reference_ids": [
+        "U1",
+        "U2",
+        "U3"
+      ],
+      "evaluation_context": "Ink/paper hierarchy, icon weights and restrained contrast; keep contracted clock design",
+      "start_score": null,
+      "final_score": null,
+      "status": "BLOCKED_ENGINE",
+      "completed_passes": 0,
+      "blocker_ids": [
+        "B01",
+        "B02"
+      ],
+      "passes": []
+    },
+    {
+      "asset": "ArtSource/v0.1.0/UI/T_UI_DialSun.png",
+      "art_id": "ART-012",
+      "source_sha256": "f61ea1069890a4a62174b73199bd9cd03532178d7a6802c6d225271a7cadca61",
+      "priority": 2,
+      "reference_ids": [
+        "U1",
+        "U2",
+        "U3"
+      ],
+      "evaluation_context": "Ink/paper hierarchy, icon weights and restrained contrast; keep contracted clock design",
+      "start_score": null,
+      "final_score": null,
+      "status": "BLOCKED_ENGINE",
+      "completed_passes": 0,
+      "blocker_ids": [
+        "B01",
+        "B02"
+      ],
+      "passes": []
+    },
+    {
+      "asset": "ArtSource/v0.1.0/UI/T_UI_DialMoon.png",
+      "art_id": "ART-012",
+      "source_sha256": "730137ad344d9c2b99a669a385492054c010cde848bab459bb33f35bed1cc052",
+      "priority": 2,
+      "reference_ids": [
+        "U1",
+        "U2",
+        "U3"
+      ],
+      "evaluation_context": "Ink/paper hierarchy, icon weights and restrained contrast; keep contracted clock design",
+      "start_score": null,
+      "final_score": null,
+      "status": "BLOCKED_ENGINE",
+      "completed_passes": 0,
+      "blocker_ids": [
+        "B01",
+        "B02"
+      ],
+      "passes": []
+    },
+    {
+      "asset": "ArtSource/v0.1.0/UI/T_UI_Weather_Clear.png",
+      "art_id": "ART-012",
+      "source_sha256": "935209a5f571f67614718b07343d8b5d4b57f3db61086f1e8f8d58858b224679",
+      "priority": 2,
+      "reference_ids": [
+        "U1",
+        "U2",
+        "U3"
+      ],
+      "evaluation_context": "Ink/paper hierarchy, icon weights and restrained contrast; keep contracted clock design",
+      "start_score": null,
+      "final_score": null,
+      "status": "BLOCKED_ENGINE",
+      "completed_passes": 0,
+      "blocker_ids": [
+        "B01",
+        "B02"
+      ],
+      "passes": []
+    },
+    {
+      "asset": "ArtSource/v0.1.0/UI/T_UI_Weather_Overcast.png",
+      "art_id": "ART-012",
+      "source_sha256": "8ca87eafd9bd2bdd1f401d3cd558bd15e3275ca09b93fcc3a906aafc14133940",
+      "priority": 2,
+      "reference_ids": [
+        "U1",
+        "U2",
+        "U3"
+      ],
+      "evaluation_context": "Ink/paper hierarchy, icon weights and restrained contrast; keep contracted clock design",
+      "start_score": null,
+      "final_score": null,
+      "status": "BLOCKED_ENGINE",
+      "completed_passes": 0,
+      "blocker_ids": [
+        "B01",
+        "B02"
+      ],
+      "passes": []
+    },
+    {
+      "asset": "ArtSource/v0.1.0/UI/T_UI_Weather_Rain.png",
+      "art_id": "ART-012",
+      "source_sha256": "524c04d5edfcbaabd1e163385f56b667552aed53e2a71071b55da06b78119510",
+      "priority": 2,
+      "reference_ids": [
+        "U1",
+        "U2",
+        "U3"
+      ],
+      "evaluation_context": "Ink/paper hierarchy, icon weights and restrained contrast; keep contracted clock design",
+      "start_score": null,
+      "final_score": null,
+      "status": "BLOCKED_ENGINE",
+      "completed_passes": 0,
+      "blocker_ids": [
+        "B01",
+        "B02"
+      ],
+      "passes": []
+    },
+    {
+      "asset": "ArtSource/v0.1.0/UI/T_UI_Weather_Mist.png",
+      "art_id": "ART-012",
+      "source_sha256": "6a99f75493d1dab828fc361e8ba3deb5af4a20acffd452ad2a1d846f5be32264",
+      "priority": 2,
+      "reference_ids": [
+        "U1",
+        "U2",
+        "U3"
+      ],
+      "evaluation_context": "Ink/paper hierarchy, icon weights and restrained contrast; keep contracted clock design",
+      "start_score": null,
+      "final_score": null,
+      "status": "BLOCKED_ENGINE",
+      "completed_passes": 0,
+      "blocker_ids": [
+        "B01",
+        "B02"
+      ],
+      "passes": []
+    },
+    {
+      "asset": "ArtSource/v0.1.0/UI/T_UI_Weather_Snow.png",
+      "art_id": "ART-012",
+      "source_sha256": "cefd628f7a1a172b71cee5fd24ee975e3b3e55b6d08f1b41e8d76358cc3ff8df",
+      "priority": 2,
+      "reference_ids": [
+        "U1",
+        "U2",
+        "U3"
+      ],
+      "evaluation_context": "Ink/paper hierarchy, icon weights and restrained contrast; keep contracted clock design",
+      "start_score": null,
+      "final_score": null,
+      "status": "BLOCKED_ENGINE",
+      "completed_passes": 0,
+      "blocker_ids": [
+        "B01",
+        "B02"
+      ],
+      "passes": []
+    },
+    {
+      "asset": "ArtSource/v0.1.0/UI/T_UI_Button_Normal.png",
+      "art_id": "ART-012",
+      "source_sha256": "641a2a41de38785e4d32c17c3a7ab8039ca732a38d929f21c7e94003f326e44b",
+      "priority": 2,
+      "reference_ids": [
+        "U1",
+        "U2",
+        "U3"
+      ],
+      "evaluation_context": "Ink/paper hierarchy, icon weights and restrained contrast; keep contracted clock design",
+      "start_score": null,
+      "final_score": null,
+      "status": "BLOCKED_ENGINE",
+      "completed_passes": 0,
+      "blocker_ids": [
+        "B01",
+        "B02"
+      ],
+      "passes": []
+    },
+    {
+      "asset": "ArtSource/v0.1.0/UI/T_UI_Button_Hover.png",
+      "art_id": "ART-012",
+      "source_sha256": "7bb775c929666e7fa3a300b29b4cf08bf4b0bf83d73f6c9c74e6a980b5ec2ef1",
+      "priority": 2,
+      "reference_ids": [
+        "U1",
+        "U2",
+        "U3"
+      ],
+      "evaluation_context": "Ink/paper hierarchy, icon weights and restrained contrast; keep contracted clock design",
+      "start_score": null,
+      "final_score": null,
+      "status": "BLOCKED_ENGINE",
+      "completed_passes": 0,
+      "blocker_ids": [
+        "B01",
+        "B02"
+      ],
+      "passes": []
+    },
+    {
+      "asset": "ArtSource/v0.1.0/UI/T_UI_Button_Pressed.png",
+      "art_id": "ART-012",
+      "source_sha256": "934105c01d9276215793283bf207ff019a18e68cc5b296f1bf6060228e1720ea",
+      "priority": 2,
+      "reference_ids": [
+        "U1",
+        "U2",
+        "U3"
+      ],
+      "evaluation_context": "Ink/paper hierarchy, icon weights and restrained contrast; keep contracted clock design",
+      "start_score": null,
+      "final_score": null,
+      "status": "BLOCKED_ENGINE",
+      "completed_passes": 0,
+      "blocker_ids": [
+        "B01",
+        "B02"
+      ],
+      "passes": []
+    },
+    {
+      "asset": "ArtSource/v0.1.0/UI/T_UI_Button_Selected.png",
+      "art_id": "ART-012",
+      "source_sha256": "3d1c58ce1a8c5f694f1a3a6a973098eef6f3b6d2bf619c8d60ffc8e8493fd3fe",
+      "priority": 2,
+      "reference_ids": [
+        "U1",
+        "U2",
+        "U3"
+      ],
+      "evaluation_context": "Ink/paper hierarchy, icon weights and restrained contrast; keep contracted clock design",
+      "start_score": null,
+      "final_score": null,
+      "status": "BLOCKED_ENGINE",
+      "completed_passes": 0,
+      "blocker_ids": [
+        "B01",
+        "B02"
+      ],
+      "passes": []
+    },
+    {
+      "asset": "ArtSource/v0.1.0/UI/T_UI_KeyRefSheet.png",
+      "art_id": "ART-013",
+      "source_sha256": "39978a272d7ec874e7722b75db349b25b3e851209fa474335bc19442e785de61",
+      "priority": 3,
+      "reference_ids": [
+        "U2",
+        "U1",
+        "U3"
+      ],
+      "evaluation_context": "Keycap contrast, thin rules, spacing and text clarity",
+      "start_score": null,
+      "final_score": null,
+      "status": "BLOCKED_ENGINE",
+      "completed_passes": 0,
+      "blocker_ids": [
+        "B01",
+        "B02"
+      ],
+      "passes": []
+    },
+    {
+      "asset": "ArtSource/v0.1.0/UI/T_UI_KeyCap.png",
+      "art_id": "ART-013",
+      "source_sha256": "db68d16f2e58f22147c22c35dc45de2f7504c4e251d7b56769e0e3fc7d0ebf5f",
+      "priority": 3,
+      "reference_ids": [
+        "U2",
+        "U1",
+        "U3"
+      ],
+      "evaluation_context": "Keycap contrast, thin rules, spacing and text clarity",
+      "start_score": null,
+      "final_score": null,
+      "status": "BLOCKED_ENGINE",
+      "completed_passes": 0,
+      "blocker_ids": [
+        "B01",
+        "B02"
+      ],
+      "passes": []
+    },
+    {
+      "asset": "ArtSource/v0.1.0/UI/T_UI_Picto_Wheel.png",
+      "art_id": "ART-013",
+      "source_sha256": "76066592a4279438638bf515cb8f35c2a6034a26491902d609921bc79240af26",
+      "priority": 3,
+      "reference_ids": [
+        "U2",
+        "U1",
+        "U3"
+      ],
+      "evaluation_context": "Keycap contrast, thin rules, spacing and text clarity",
+      "start_score": null,
+      "final_score": null,
+      "status": "BLOCKED_ENGINE",
+      "completed_passes": 0,
+      "blocker_ids": [
+        "B01",
+        "B02"
+      ],
+      "passes": []
+    },
+    {
+      "asset": "ArtSource/v0.1.0/UI/T_UI_Picto_MiddleDrag.png",
+      "art_id": "ART-013",
+      "source_sha256": "56e0bec89e7fa27b1d9e38661c37c05ebb8b1c53c9e1b0ee596a420515540464",
+      "priority": 3,
+      "reference_ids": [
+        "U2",
+        "U1",
+        "U3"
+      ],
+      "evaluation_context": "Keycap contrast, thin rules, spacing and text clarity",
+      "start_score": null,
+      "final_score": null,
+      "status": "BLOCKED_ENGINE",
+      "completed_passes": 0,
+      "blocker_ids": [
+        "B01",
+        "B02"
+      ],
+      "passes": []
+    },
+    {
+      "asset": "ArtSource/v0.1.0/UI/T_UI_Picto_LeftClick.png",
+      "art_id": "ART-013",
+      "source_sha256": "d06e59b31e425636b6be888261dad1d2b711614b4ee913ea54e1baa78a991abc",
+      "priority": 3,
+      "reference_ids": [
+        "U2",
+        "U1",
+        "U3"
+      ],
+      "evaluation_context": "Keycap contrast, thin rules, spacing and text clarity",
+      "start_score": null,
+      "final_score": null,
+      "status": "BLOCKED_ENGINE",
+      "completed_passes": 0,
+      "blocker_ids": [
+        "B01",
+        "B02"
+      ],
+      "passes": []
+    },
+    {
+      "asset": "ArtSource/v0.1.0/UI/T_UI_Picto_ScreenEdge.png",
+      "art_id": "ART-013",
+      "source_sha256": "b6ad7edcdde44df25e3d92b3d3507124303478b0d684b852c2682f3b68216c7f",
+      "priority": 3,
+      "reference_ids": [
+        "U2",
+        "U1",
+        "U3"
+      ],
+      "evaluation_context": "Keycap contrast, thin rules, spacing and text clarity",
+      "start_score": null,
+      "final_score": null,
+      "status": "BLOCKED_ENGINE",
+      "completed_passes": 0,
+      "blocker_ids": [
+        "B01",
+        "B02"
+      ],
+      "passes": []
+    },
+    {
+      "asset": "ArtSource/v0.1.0/UI/T_UI_MenuSheet.png",
+      "art_id": "ART-014",
+      "source_sha256": "39978a272d7ec874e7722b75db349b25b3e851209fa474335bc19442e785de61",
+      "priority": 3,
+      "reference_ids": [
+        "U1",
+        "U2",
+        "U3"
+      ],
+      "evaluation_context": "Quiet hierarchy and clean state distinctions within Paper slip",
+      "start_score": null,
+      "final_score": null,
+      "status": "BLOCKED_ENGINE",
+      "completed_passes": 0,
+      "blocker_ids": [
+        "B01",
+        "B02"
+      ],
+      "passes": []
+    },
+    {
+      "asset": "ArtSource/v0.1.0/UI/T_UI_MenuButton_Normal.png",
+      "art_id": "ART-014",
+      "source_sha256": "18083055a13c923ecdb43e44a8f33371539786fafccaa6434badf62307135bb1",
+      "priority": 3,
+      "reference_ids": [
+        "U1",
+        "U2",
+        "U3"
+      ],
+      "evaluation_context": "Quiet hierarchy and clean state distinctions within Paper slip",
+      "start_score": null,
+      "final_score": null,
+      "status": "BLOCKED_ENGINE",
+      "completed_passes": 0,
+      "blocker_ids": [
+        "B01",
+        "B02"
+      ],
+      "passes": []
+    },
+    {
+      "asset": "ArtSource/v0.1.0/UI/T_UI_MenuButton_Hover.png",
+      "art_id": "ART-014",
+      "source_sha256": "5cbd3a0e93f114ad481688b51ebb4bcabd378d39f3d42d6a37e6eca54f4ad324",
+      "priority": 3,
+      "reference_ids": [
+        "U1",
+        "U2",
+        "U3"
+      ],
+      "evaluation_context": "Quiet hierarchy and clean state distinctions within Paper slip",
+      "start_score": null,
+      "final_score": null,
+      "status": "BLOCKED_ENGINE",
+      "completed_passes": 0,
+      "blocker_ids": [
+        "B01",
+        "B02"
+      ],
+      "passes": []
+    },
+    {
+      "asset": "ArtSource/v0.1.0/UI/T_UI_MenuButton_Pressed.png",
+      "art_id": "ART-014",
+      "source_sha256": "6ff5e7d54fe51332d2a5ec3025a130e195aa0f129fed787b49842b28df6cb7d6",
+      "priority": 3,
+      "reference_ids": [
+        "U1",
+        "U2",
+        "U3"
+      ],
+      "evaluation_context": "Quiet hierarchy and clean state distinctions within Paper slip",
+      "start_score": null,
+      "final_score": null,
+      "status": "BLOCKED_ENGINE",
+      "completed_passes": 0,
+      "blocker_ids": [
+        "B01",
+        "B02"
+      ],
+      "passes": []
+    },
+    {
+      "asset": "ArtSource/v0.1.0/UI/Fonts/EBGaramond-Bold.ttf",
+      "art_id": "ART-015",
+      "source_sha256": "319271b745127d8f8fa2d10a2ce5dd6f8f63d426b4b94a213f063c71987cdf9f",
+      "priority": 2,
+      "reference_ids": [
+        "U2",
+        "U1",
+        "U3"
+      ],
+      "evaluation_context": "Rendered weight, hierarchy and readability using contracted EB Garamond; no font copying",
+      "start_score": null,
+      "final_score": null,
+      "status": "BLOCKED_ENGINE",
+      "completed_passes": 0,
+      "blocker_ids": [
+        "B01",
+        "B02"
+      ],
+      "passes": []
+    },
+    {
+      "asset": "ArtSource/v0.1.0/UI/Fonts/EBGaramond-Regular.ttf",
+      "art_id": "ART-015",
+      "source_sha256": "d93b03c1b330b9c3e004630acf80737cd84f3ad0990dd8c14394123ed8908f0e",
+      "priority": 2,
+      "reference_ids": [
+        "U2",
+        "U1",
+        "U3"
+      ],
+      "evaluation_context": "Rendered weight, hierarchy and readability using contracted EB Garamond; no font copying",
+      "start_score": null,
+      "final_score": null,
+      "status": "BLOCKED_ENGINE",
+      "completed_passes": 0,
+      "blocker_ids": [
+        "B01",
+        "B02"
+      ],
+      "passes": []
+    },
+    {
+      "asset": "ArtSource/v0.1.0/UI/T_UI_LoadingMark.png",
+      "art_id": "ART-016",
+      "source_sha256": "0391862bd161069eb59cb11b817776758eea7875be348a16df0bfe7dd590bfc8",
+      "priority": 3,
+      "reference_ids": [
+        "U3",
+        "U1",
+        "U2"
+      ],
+      "evaluation_context": "Original mark quality, scale and visual economy; no direct loading-animation reference yet",
+      "start_score": null,
+      "final_score": null,
+      "status": "BLOCKED_ENGINE",
+      "completed_passes": 0,
+      "blocker_ids": [
+        "B01",
+        "B02"
+      ],
+      "passes": []
+    },
+    {
+      "asset": "Content/Data/look.json",
+      "art_id": "ART-009",
+      "source_sha256": null,
+      "priority": 1,
+      "reference_ids": [
+        "P2A",
+        "S00",
+        "S07",
+        "S05"
+      ],
+      "evaluation_context": "Warm/cool separation, restrained saturation, believable material response and readable night",
+      "start_score": null,
+      "final_score": null,
+      "status": "BLOCKED_ENGINE",
+      "completed_passes": 0,
+      "blocker_ids": [
+        "B01",
+        "B02"
+      ],
+      "passes": []
+    },
+    {
+      "asset": "Integrated outer-land scene; reuses ART-001/002/004/007",
+      "art_id": "ART-017",
+      "source_sha256": null,
+      "priority": 1,
+      "reference_ids": [
+        "S02",
+        "P2A",
+        "S07"
+      ],
+      "evaluation_context": "Continuous terrain, layered treeline and ranges in every reachable orbit",
+      "start_score": null,
+      "final_score": null,
+      "status": "BLOCKED_ENGINE",
+      "completed_passes": 0,
+      "blocker_ids": [
+        "B01",
+        "B02"
+      ],
+      "passes": []
+    }
+  ],
+  "source_commit": "7f5da53"
+}

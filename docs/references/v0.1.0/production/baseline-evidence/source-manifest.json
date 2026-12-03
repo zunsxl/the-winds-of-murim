@@ -1,0 +1,2560 @@
+{
+  "asset_count": 122,
+  "counts_by_art_id": {
+    "ART-001": 7,
+    "ART-002": 18,
+    "ART-003": 12,
+    "ART-004": 25,
+    "ART-005": 18,
+    "ART-006": 3,
+    "ART-007": 5,
+    "ART-008": 5,
+    "ART-010": 2,
+    "ART-011": 1,
+    "ART-012": 13,
+    "ART-013": 6,
+    "ART-014": 4,
+    "ART-015": 2,
+    "ART-016": 1
+  },
+  "assets": [
+    {
+      "art_id": "ART-001",
+      "path": "ArtSource/v0.1.0/Landform/T_HomeValley_Height.png",
+      "kind": "texture",
+      "bytes": 4534469,
+      "sha256": "65f9e6cad8fa02376c434962ecabf553823a53a35410761ef62454cead32c342",
+      "unreal_destination": "/Game/Environment/Landform",
+      "origin": "Made for The Winds of Murim; original procedural source art",
+      "license": "Original project source; no third-party art input",
+      "authoring_script": "../terrain-production/generate_landform.py",
+      "contract_import_settings": {
+        "compression": "Grayscale",
+        "mipmaps": false,
+        "texture_group": "World",
+        "max_texture_size": 4096,
+        "srgb": false,
+        "nanite": true,
+        "address_x": "Clamp",
+        "address_y": "Clamp"
+      }
+    },
+    {
+      "art_id": "ART-001",
+      "path": "ArtSource/v0.1.0/Landform/T_HomeValley_Layer_Turf.png",
+      "kind": "texture",
+      "bytes": 2755616,
+      "sha256": "0a39fe02fc5bbee31bd08d0ee8903856bfcfaa35d686dfcbcdd10777cbb2a87f",
+      "unreal_destination": "/Game/Environment/Landform",
+      "origin": "Made for The Winds of Murim; original procedural source art",
+      "license": "Original project source; no third-party art input",
+      "authoring_script": "../terrain-production/generate_landform.py",
+      "contract_import_settings": {
+        "compression": "Grayscale",
+        "mipmaps": false,
+        "texture_group": "World",
+        "max_texture_size": 4096,
+        "srgb": false,
+        "nanite": true,
+        "address_x": "Clamp",
+        "address_y": "Clamp"
+      }
+    },
+    {
+      "art_id": "ART-001",
+      "path": "ArtSource/v0.1.0/Landform/T_HomeValley_Layer_ForestFloor.png",
+      "kind": "texture",
+      "bytes": 3465977,
+      "sha256": "637a273b2eaf2766a365b25085d396f0194351fcf3a75ab940439e921d1ff891",
+      "unreal_destination": "/Game/Environment/Landform",
+      "origin": "Made for The Winds of Murim; original procedural source art",
+      "license": "Original project source; no third-party art input",
+      "authoring_script": "../terrain-production/generate_landform.py",
+      "contract_import_settings": {
+        "compression": "Grayscale",
+        "mipmaps": false,
+        "texture_group": "World",
+        "max_texture_size": 4096,
+        "srgb": false,
+        "nanite": true,
+        "address_x": "Clamp",
+        "address_y": "Clamp"
+      }
+    },
+    {
+      "art_id": "ART-001",
+      "path": "ArtSource/v0.1.0/Landform/T_HomeValley_Layer_Earth.png",
+      "kind": "texture",
+      "bytes": 2233332,
+      "sha256": "76e5497da8486fd3de5270ba36d263dd65b90c78d0608590068bd74f5c4211d2",
+      "unreal_destination": "/Game/Environment/Landform",
+      "origin": "Made for The Winds of Murim; original procedural source art",
+      "license": "Original project source; no third-party art input",
+      "authoring_script": "../terrain-production/generate_landform.py",
+      "contract_import_settings": {
+        "compression": "Grayscale",
+        "mipmaps": false,
+        "texture_group": "World",
+        "max_texture_size": 4096,
+        "srgb": false,
+        "nanite": true,
+        "address_x": "Clamp",
+        "address_y": "Clamp"
+      }
+    },
+    {
+      "art_id": "ART-001",
+      "path": "ArtSource/v0.1.0/Landform/T_HomeValley_Layer_Scree.png",
+      "kind": "texture",
+      "bytes": 212017,
+      "sha256": "45f4bdd4adc57f49ce77ee71ce78efb3d3ae9161d03469a9c988905d7a327e95",
+      "unreal_destination": "/Game/Environment/Landform",
+      "origin": "Made for The Winds of Murim; original procedural source art",
+      "license": "Original project source; no third-party art input",
+      "authoring_script": "../terrain-production/generate_landform.py",
+      "contract_import_settings": {
+        "compression": "Grayscale",
+        "mipmaps": false,
+        "texture_group": "World",
+        "max_texture_size": 4096,
+        "srgb": false,
+        "nanite": true,
+        "address_x": "Clamp",
+        "address_y": "Clamp"
+      }
+    },
+    {
+      "art_id": "ART-001",
+      "path": "ArtSource/v0.1.0/Landform/T_HomeValley_Layer_Gravel.png",
+      "kind": "texture",
+      "bytes": 81580,
+      "sha256": "0110a04554fcdb731e1137971fde0077c019eb9faf8fe508e8573ec8c5378315",
+      "unreal_destination": "/Game/Environment/Landform",
+      "origin": "Made for The Winds of Murim; original procedural source art",
+      "license": "Original project source; no third-party art input",
+      "authoring_script": "../terrain-production/generate_landform.py",
+      "contract_import_settings": {
+        "compression": "Grayscale",
+        "mipmaps": false,
+        "texture_group": "World",
+        "max_texture_size": 4096,
+        "srgb": false,
+        "nanite": true,
+        "address_x": "Clamp",
+        "address_y": "Clamp"
+      }
+    },
+    {
+      "art_id": "ART-001",
+      "path": "ArtSource/v0.1.0/Landform/T_HomeValley_Water.png",
+      "kind": "texture",
+      "bytes": 25833,
+      "sha256": "4a87dd6c571a57f04f6ea139cd91965f567c5226dbc302a44fd34aaaea5d40cd",
+      "unreal_destination": "/Game/Environment/Landform",
+      "origin": "Made for The Winds of Murim; original procedural source art",
+      "license": "Original project source; no third-party art input",
+      "authoring_script": "../terrain-production/generate_landform.py",
+      "contract_import_settings": {
+        "compression": "Grayscale",
+        "mipmaps": false,
+        "texture_group": "World",
+        "max_texture_size": 4096,
+        "srgb": false,
+        "nanite": true,
+        "address_x": "Clamp",
+        "address_y": "Clamp"
+      }
+    },
+    {
+      "art_id": "ART-002",
+      "path": "ArtSource/v0.1.0/Ground/T_Turf_Spring_D.png",
+      "kind": "texture",
+      "bytes": 659247,
+      "sha256": "89ccf62001f2de75352da543b1bb0dc050a67310d93985f8df0da37ea29d35f8",
+      "unreal_destination": "/Game/Environment/Ground",
+      "origin": "Made for The Winds of Murim; original procedural source art",
+      "license": "Original project source; no third-party art input",
+      "authoring_script": "paint_textures.py",
+      "contract_import_settings": {
+        "compression": "Default",
+        "mipmaps": true,
+        "texture_group": "World",
+        "max_texture_size": 1024,
+        "srgb": true,
+        "nanite": true,
+        "address_x": "Wrap",
+        "address_y": "Wrap"
+      }
+    },
+    {
+      "art_id": "ART-002",
+      "path": "ArtSource/v0.1.0/Ground/T_Turf_Summer_D.png",
+      "kind": "texture",
+      "bytes": 645040,
+      "sha256": "4bc0c205df1dec722229e06c2946ac8bfa36123a316b2cd0aaab2f4b4ccc7083",
+      "unreal_destination": "/Game/Environment/Ground",
+      "origin": "Made for The Winds of Murim; original procedural source art",
+      "license": "Original project source; no third-party art input",
+      "authoring_script": "paint_textures.py",
+      "contract_import_settings": {
+        "compression": "Default",
+        "mipmaps": true,
+        "texture_group": "World",
+        "max_texture_size": 1024,
+        "srgb": true,
+        "nanite": true,
+        "address_x": "Wrap",
+        "address_y": "Wrap"
+      }
+    },
+    {
+      "art_id": "ART-002",
+      "path": "ArtSource/v0.1.0/Ground/T_Turf_Autumn_D.png",
+      "kind": "texture",
+      "bytes": 659006,
+      "sha256": "2fb6f0207b6f23a8e0efae3c879e957d46ca5f10e37a4f341ded491c6d067270",
+      "unreal_destination": "/Game/Environment/Ground",
+      "origin": "Made for The Winds of Murim; original procedural source art",
+      "license": "Original project source; no third-party art input",
+      "authoring_script": "paint_textures.py",
+      "contract_import_settings": {
+        "compression": "Default",
+        "mipmaps": true,
+        "texture_group": "World",
+        "max_texture_size": 1024,
+        "srgb": true,
+        "nanite": true,
+        "address_x": "Wrap",
+        "address_y": "Wrap"
+      }
+    },
+    {
+      "art_id": "ART-002",
+      "path": "ArtSource/v0.1.0/Ground/T_Turf_Winter_D.png",
+      "kind": "texture",
+      "bytes": 653141,
+      "sha256": "fe42452ce7b87e10726f1612f6b76146a92b3865fd259729d605c8056fee9606",
+      "unreal_destination": "/Game/Environment/Ground",
+      "origin": "Made for The Winds of Murim; original procedural source art",
+      "license": "Original project source; no third-party art input",
+      "authoring_script": "paint_textures.py",
+      "contract_import_settings": {
+        "compression": "Default",
+        "mipmaps": true,
+        "texture_group": "World",
+        "max_texture_size": 1024,
+        "srgb": true,
+        "nanite": true,
+        "address_x": "Wrap",
+        "address_y": "Wrap"
+      }
+    },
+    {
+      "art_id": "ART-002",
+      "path": "ArtSource/v0.1.0/Ground/T_ForestFloor_Spring_D.png",
+      "kind": "texture",
+      "bytes": 921120,
+      "sha256": "d8ef54a34443ff4d1216d84987a6dac70b555ed19936145446cdfa0fc26c6838",
+      "unreal_destination": "/Game/Environment/Ground",
+      "origin": "Made for The Winds of Murim; original procedural source art",
+      "license": "Original project source; no third-party art input",
+      "authoring_script": "paint_textures.py",
+      "contract_import_settings": {
+        "compression": "Default",
+        "mipmaps": true,
+        "texture_group": "World",
+        "max_texture_size": 1024,
+        "srgb": true,
+        "nanite": true,
+        "address_x": "Wrap",
+        "address_y": "Wrap"
+      }
+    },
+    {
+      "art_id": "ART-002",
+      "path": "ArtSource/v0.1.0/Ground/T_ForestFloor_Summer_D.png",
+      "kind": "texture",
+      "bytes": 899258,
+      "sha256": "2c1e79e2bb79016dedf55c3d762ac404d8a53d49426cd91f270b2f50281383be",
+      "unreal_destination": "/Game/Environment/Ground",
+      "origin": "Made for The Winds of Murim; original procedural source art",
+      "license": "Original project source; no third-party art input",
+      "authoring_script": "paint_textures.py",
+      "contract_import_settings": {
+        "compression": "Default",
+        "mipmaps": true,
+        "texture_group": "World",
+        "max_texture_size": 1024,
+        "srgb": true,
+        "nanite": true,
+        "address_x": "Wrap",
+        "address_y": "Wrap"
+      }
+    },
+    {
+      "art_id": "ART-002",
+      "path": "ArtSource/v0.1.0/Ground/T_ForestFloor_Autumn_D.png",
+      "kind": "texture",
+      "bytes": 976350,
+      "sha256": "306a963e226cac8663ee4ee12cec8d32aacaffd030afcd210e0bc5e1031b5c00",
+      "unreal_destination": "/Game/Environment/Ground",
+      "origin": "Made for The Winds of Murim; original procedural source art",
+      "license": "Original project source; no third-party art input",
+      "authoring_script": "paint_textures.py",
+      "contract_import_settings": {
+        "compression": "Default",
+        "mipmaps": true,
+        "texture_group": "World",
+        "max_texture_size": 1024,
+        "srgb": true,
+        "nanite": true,
+        "address_x": "Wrap",
+        "address_y": "Wrap"
+      }
+    },
+    {
+      "art_id": "ART-002",
+      "path": "ArtSource/v0.1.0/Ground/T_ForestFloor_Winter_D.png",
+      "kind": "texture",
+      "bytes": 905901,
+      "sha256": "da4adfbe09067f149b531c4a49be5ff4475ade431935daf77786c38ae080f5f2",
+      "unreal_destination": "/Game/Environment/Ground",
+      "origin": "Made for The Winds of Murim; original procedural source art",
+      "license": "Original project source; no third-party art input",
+      "authoring_script": "paint_textures.py",
+      "contract_import_settings": {
+        "compression": "Default",
+        "mipmaps": true,
+        "texture_group": "World",
+        "max_texture_size": 1024,
+        "srgb": true,
+        "nanite": true,
+        "address_x": "Wrap",
+        "address_y": "Wrap"
+      }
+    },
+    {
+      "art_id": "ART-002",
+      "path": "ArtSource/v0.1.0/Ground/T_Earth_D.png",
+      "kind": "texture",
+      "bytes": 2598106,
+      "sha256": "06713c1d17893858e3f7d6656301c18274f66970cf9661043c0d190a3f48d3a5",
+      "unreal_destination": "/Game/Environment/Ground",
+      "origin": "Poly Haven / Brown Mud Dry",
+      "authors": {
+        "Rob Tuytel": "All"
+      },
+      "asset_url": "https://polyhaven.com/a/brown_mud_dry",
+      "download_url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/brown_mud_dry/brown_mud_dry_diff_1k.png",
+      "source_sha256": "2e2ae48facfb3e5f682329b11b12aee6e2e02a733c4c2f44a4baca9ae0432ae1",
+      "license": "CC0 1.0",
+      "license_url": "https://polyhaven.com/license",
+      "license_file": "ArtSource/v0.1.0/Licenses/CC0-1.0.txt",
+      "processing": "8-bit RGB PNG encoding; image dimensions and appearance retained",
+      "contract_import_settings": {
+        "compression": "Default",
+        "mipmaps": true,
+        "texture_group": "World",
+        "max_texture_size": 1024,
+        "srgb": true,
+        "nanite": true,
+        "address_x": "Wrap",
+        "address_y": "Wrap"
+      }
+    },
+    {
+      "art_id": "ART-002",
+      "path": "ArtSource/v0.1.0/Ground/T_Scree_D.png",
+      "kind": "texture",
+      "bytes": 1958203,
+      "sha256": "16aa2b11dcaa4e4c5e77587c7724fed31df4aea9e1f43bbb9a4d25c0f6da61d5",
+      "unreal_destination": "/Game/Environment/Ground",
+      "origin": "Poly Haven / Rocky Terrain",
+      "authors": {
+        "Amal Kumar": "All"
+      },
+      "asset_url": "https://polyhaven.com/a/rocky_terrain",
+      "download_url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/rocky_terrain/rocky_terrain_diff_1k.png",
+      "source_sha256": "9bf3e40f70fea60831c26379ccae673893778afb4941280e5d266536a78e22a0",
+      "license": "CC0 1.0",
+      "license_url": "https://polyhaven.com/license",
+      "license_file": "ArtSource/v0.1.0/Licenses/CC0-1.0.txt",
+      "processing": "8-bit RGB PNG encoding; image dimensions and appearance retained",
+      "contract_import_settings": {
+        "compression": "Default",
+        "mipmaps": true,
+        "texture_group": "World",
+        "max_texture_size": 1024,
+        "srgb": true,
+        "nanite": true,
+        "address_x": "Wrap",
+        "address_y": "Wrap"
+      }
+    },
+    {
+      "art_id": "ART-002",
+      "path": "ArtSource/v0.1.0/Ground/T_Gravel_D.png",
+      "kind": "texture",
+      "bytes": 1940284,
+      "sha256": "da2752b92967af976e0e561dd5194d24bd23a4defa7e79247c8b9125f770b9fd",
+      "unreal_destination": "/Game/Environment/Ground",
+      "origin": "Poly Haven / Gravel",
+      "authors": {
+        "Dimitrios Savva": "All"
+      },
+      "asset_url": "https://polyhaven.com/a/gravel",
+      "download_url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/gravel/gravel_diff_1k.png",
+      "source_sha256": "3bde56109cf22b220586aeb0901ea93f4ea57792f7b4c91ac9f65ac4a1d59252",
+      "license": "CC0 1.0",
+      "license_url": "https://polyhaven.com/license",
+      "license_file": "ArtSource/v0.1.0/Licenses/CC0-1.0.txt",
+      "processing": "8-bit RGB PNG encoding; image dimensions and appearance retained",
+      "contract_import_settings": {
+        "compression": "Default",
+        "mipmaps": true,
+        "texture_group": "World",
+        "max_texture_size": 1024,
+        "srgb": true,
+        "nanite": true,
+        "address_x": "Wrap",
+        "address_y": "Wrap"
+      }
+    },
+    {
+      "art_id": "ART-002",
+      "path": "ArtSource/v0.1.0/Ground/T_Snow_D.png",
+      "kind": "texture",
+      "bytes": 602445,
+      "sha256": "609ee0852f43afc4e169b74e6c36e6e768daac3b4cb62c4fcb2c99f45e81a4e2",
+      "unreal_destination": "/Game/Environment/Ground",
+      "origin": "Made for The Winds of Murim; original procedural source art",
+      "license": "Original project source; no third-party art input",
+      "authoring_script": "paint_textures.py",
+      "contract_import_settings": {
+        "compression": "Default",
+        "mipmaps": true,
+        "texture_group": "World",
+        "max_texture_size": 1024,
+        "srgb": true,
+        "nanite": true,
+        "address_x": "Wrap",
+        "address_y": "Wrap"
+      }
+    },
+    {
+      "art_id": "ART-002",
+      "path": "ArtSource/v0.1.0/Ground/T_Turf_N.png",
+      "kind": "texture",
+      "bytes": 1863000,
+      "sha256": "807d1bd2c6eff741b4f002c4b32e92d0ce34b831d3002644f0ef7b2ab3081711",
+      "unreal_destination": "/Game/Environment/Ground",
+      "origin": "Made for The Winds of Murim; original procedural source art",
+      "license": "Original project source; no third-party art input",
+      "authoring_script": "paint_textures.py",
+      "contract_import_settings": {
+        "compression": "Normalmap",
+        "mipmaps": true,
+        "texture_group": "World",
+        "max_texture_size": 1024,
+        "srgb": false,
+        "nanite": true,
+        "address_x": "Wrap",
+        "address_y": "Wrap"
+      }
+    },
+    {
+      "art_id": "ART-002",
+      "path": "ArtSource/v0.1.0/Ground/T_ForestFloor_N.png",
+      "kind": "texture",
+      "bytes": 1863000,
+      "sha256": "807d1bd2c6eff741b4f002c4b32e92d0ce34b831d3002644f0ef7b2ab3081711",
+      "unreal_destination": "/Game/Environment/Ground",
+      "origin": "Made for The Winds of Murim; original procedural source art",
+      "license": "Original project source; no third-party art input",
+      "authoring_script": "paint_textures.py",
+      "contract_import_settings": {
+        "compression": "Normalmap",
+        "mipmaps": true,
+        "texture_group": "World",
+        "max_texture_size": 1024,
+        "srgb": false,
+        "nanite": true,
+        "address_x": "Wrap",
+        "address_y": "Wrap"
+      }
+    },
+    {
+      "art_id": "ART-002",
+      "path": "ArtSource/v0.1.0/Ground/T_Earth_N.png",
+      "kind": "texture",
+      "bytes": 2636215,
+      "sha256": "29cf2398ecec40d4df0a7cbd8b473323884147b23220a56097bc24df6bfdbb78",
+      "unreal_destination": "/Game/Environment/Ground",
+      "origin": "Poly Haven / Brown Mud Dry",
+      "authors": {
+        "Rob Tuytel": "All"
+      },
+      "asset_url": "https://polyhaven.com/a/brown_mud_dry",
+      "download_url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/brown_mud_dry/brown_mud_dry_nor_dx_1k.png",
+      "source_sha256": "4d61bed57780d4a1abfb3d28ad9935c7c4f5c0ae89dc2ac3b9b56829170136b5",
+      "license": "CC0 1.0",
+      "license_url": "https://polyhaven.com/license",
+      "license_file": "ArtSource/v0.1.0/Licenses/CC0-1.0.txt",
+      "processing": "8-bit RGB PNG encoding; image dimensions and appearance retained",
+      "contract_import_settings": {
+        "compression": "Normalmap",
+        "mipmaps": true,
+        "texture_group": "World",
+        "max_texture_size": 1024,
+        "srgb": false,
+        "nanite": true,
+        "address_x": "Wrap",
+        "address_y": "Wrap"
+      }
+    },
+    {
+      "art_id": "ART-002",
+      "path": "ArtSource/v0.1.0/Ground/T_Scree_N.png",
+      "kind": "texture",
+      "bytes": 2127250,
+      "sha256": "1802f18345b6d459926501d59989932f7956a41773008e69d7ad67e04aae5e10",
+      "unreal_destination": "/Game/Environment/Ground",
+      "origin": "Poly Haven / Rocky Terrain",
+      "authors": {
+        "Amal Kumar": "All"
+      },
+      "asset_url": "https://polyhaven.com/a/rocky_terrain",
+      "download_url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/rocky_terrain/rocky_terrain_nor_dx_1k.png",
+      "source_sha256": "5382110446c09cc0af1c80889ce1afa2e406b9b3e48485507a35e3f43fb2ea65",
+      "license": "CC0 1.0",
+      "license_url": "https://polyhaven.com/license",
+      "license_file": "ArtSource/v0.1.0/Licenses/CC0-1.0.txt",
+      "processing": "8-bit RGB PNG encoding; image dimensions and appearance retained",
+      "contract_import_settings": {
+        "compression": "Normalmap",
+        "mipmaps": true,
+        "texture_group": "World",
+        "max_texture_size": 1024,
+        "srgb": false,
+        "nanite": true,
+        "address_x": "Wrap",
+        "address_y": "Wrap"
+      }
+    },
+    {
+      "art_id": "ART-002",
+      "path": "ArtSource/v0.1.0/Ground/T_Gravel_N.png",
+      "kind": "texture",
+      "bytes": 2707863,
+      "sha256": "781854d33a60e53a8ec9267828f3bd9391fa3b6c3d750a6eb22e4226ecc129af",
+      "unreal_destination": "/Game/Environment/Ground",
+      "origin": "Poly Haven / Gravel",
+      "authors": {
+        "Dimitrios Savva": "All"
+      },
+      "asset_url": "https://polyhaven.com/a/gravel",
+      "download_url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/gravel/gravel_nor_dx_1k.png",
+      "source_sha256": "e636abd51249ecfe10c3b3f73f70401b347d472bd0d642250e44584368d4274f",
+      "license": "CC0 1.0",
+      "license_url": "https://polyhaven.com/license",
+      "license_file": "ArtSource/v0.1.0/Licenses/CC0-1.0.txt",
+      "processing": "8-bit RGB PNG encoding; image dimensions and appearance retained",
+      "contract_import_settings": {
+        "compression": "Normalmap",
+        "mipmaps": true,
+        "texture_group": "World",
+        "max_texture_size": 1024,
+        "srgb": false,
+        "nanite": true,
+        "address_x": "Wrap",
+        "address_y": "Wrap"
+      }
+    },
+    {
+      "art_id": "ART-002",
+      "path": "ArtSource/v0.1.0/Ground/T_Snow_N.png",
+      "kind": "texture",
+      "bytes": 1311613,
+      "sha256": "ed665cf4a1c992e20bea4be7aa13f0fe5d4ce8c659952f8cd92dd1cbe39475a2",
+      "unreal_destination": "/Game/Environment/Ground",
+      "origin": "Made for The Winds of Murim; original procedural source art",
+      "license": "Original project source; no third-party art input",
+      "authoring_script": "paint_textures.py",
+      "contract_import_settings": {
+        "compression": "Normalmap",
+        "mipmaps": true,
+        "texture_group": "World",
+        "max_texture_size": 1024,
+        "srgb": false,
+        "nanite": true,
+        "address_x": "Wrap",
+        "address_y": "Wrap"
+      }
+    },
+    {
+      "art_id": "ART-003",
+      "path": "ArtSource/v0.1.0/Rock/SM_CliffFace_A.fbx",
+      "kind": "model",
+      "bytes": 190780,
+      "sha256": "f3b73fc4883ae0f2658728e035aef03f130e482f1f0114593150bb50d2c38140",
+      "unreal_destination": "/Game/Environment/Rock",
+      "origin": "Made for The Winds of Murim; original procedural source art",
+      "license": "Original project source; no third-party art input",
+      "authoring_script": "build_meshes.py",
+      "contract_import_settings": {
+        "nanite": true,
+        "import_materials": false
+      }
+    },
+    {
+      "art_id": "ART-003",
+      "path": "ArtSource/v0.1.0/Rock/SM_CliffFace_B.fbx",
+      "kind": "model",
+      "bytes": 191260,
+      "sha256": "c6191deba7daebc46d077803cdd3021512acd6b2d0219d208915d8bce4eeffec",
+      "unreal_destination": "/Game/Environment/Rock",
+      "origin": "Made for The Winds of Murim; original procedural source art",
+      "license": "Original project source; no third-party art input",
+      "authoring_script": "build_meshes.py",
+      "contract_import_settings": {
+        "nanite": true,
+        "import_materials": false
+      }
+    },
+    {
+      "art_id": "ART-003",
+      "path": "ArtSource/v0.1.0/Rock/SM_Outcrop_A.fbx",
+      "kind": "model",
+      "bytes": 189964,
+      "sha256": "735715e03b2382f3a6f04de5c79560d082c4588f0debf5392478017e499a2f48",
+      "unreal_destination": "/Game/Environment/Rock",
+      "origin": "Made for The Winds of Murim; original procedural source art",
+      "license": "Original project source; no third-party art input",
+      "authoring_script": "build_meshes.py",
+      "contract_import_settings": {
+        "nanite": true,
+        "import_materials": false
+      }
+    },
+    {
+      "art_id": "ART-003",
+      "path": "ArtSource/v0.1.0/Rock/SM_Outcrop_B.fbx",
+      "kind": "model",
+      "bytes": 185964,
+      "sha256": "d5b101e1377bb7dab5182d8ceabaabefe60fee820e0b367d478e888c6dc268ef",
+      "unreal_destination": "/Game/Environment/Rock",
+      "origin": "Made for The Winds of Murim; original procedural source art",
+      "license": "Original project source; no third-party art input",
+      "authoring_script": "build_meshes.py",
+      "contract_import_settings": {
+        "nanite": true,
+        "import_materials": false
+      }
+    },
+    {
+      "art_id": "ART-003",
+      "path": "ArtSource/v0.1.0/Rock/SM_Boulder_A.fbx",
+      "kind": "model",
+      "bytes": 62172,
+      "sha256": "4b962c027a892aa21d63e80e53153e9ea0e6d9c42986a0a442a8df203df867fd",
+      "unreal_destination": "/Game/Environment/Rock",
+      "origin": "Made for The Winds of Murim; original procedural source art",
+      "license": "Original project source; no third-party art input",
+      "authoring_script": "build_meshes.py",
+      "contract_import_settings": {
+        "nanite": true,
+        "import_materials": false
+      }
+    },
+    {
+      "art_id": "ART-003",
+      "path": "ArtSource/v0.1.0/Rock/SM_Boulder_B.fbx",
+      "kind": "model",
+      "bytes": 60988,
+      "sha256": "0f29f8bd7d10d1051c963695ba546a3e77fdce794e5dce6b93d66ef07766b498",
+      "unreal_destination": "/Game/Environment/Rock",
+      "origin": "Made for The Winds of Murim; original procedural source art",
+      "license": "Original project source; no third-party art input",
+      "authoring_script": "build_meshes.py",
+      "contract_import_settings": {
+        "nanite": true,
+        "import_materials": false
+      }
+    },
+    {
+      "art_id": "ART-003",
+      "path": "ArtSource/v0.1.0/Rock/T_CliffFace_D.png",
+      "kind": "texture",
+      "bytes": 8357137,
+      "sha256": "40397f5aa40d889fc5c5f8cc5a23c3b29846811d07dfdac4f6953e8fe46626f9",
+      "unreal_destination": "/Game/Environment/Rock",
+      "origin": "Poly Haven / Rock Boulder Dry",
+      "authors": {
+        "Dimitrios Savva": "Photography",
+        "Rico Cilliers": "Processing"
+      },
+      "asset_url": "https://polyhaven.com/a/rock_boulder_dry",
+      "download_url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/rock_boulder_dry/rock_boulder_dry_diff_2k.png",
+      "source_sha256": "bba278641d6cda8c6907ee34b749b0b968a1731ca697470ba64a5819e8288085",
+      "license": "CC0 1.0",
+      "license_url": "https://polyhaven.com/license",
+      "license_file": "ArtSource/v0.1.0/Licenses/CC0-1.0.txt",
+      "processing": "8-bit RGB PNG encoding; image dimensions and appearance retained",
+      "contract_import_settings": {
+        "compression": "Default",
+        "mipmaps": true,
+        "texture_group": "World",
+        "max_texture_size": 2048,
+        "srgb": true,
+        "nanite": true,
+        "address_x": "Clamp",
+        "address_y": "Clamp"
+      }
+    },
+    {
+      "art_id": "ART-003",
+      "path": "ArtSource/v0.1.0/Rock/T_CliffFace_N.png",
+      "kind": "texture",
+      "bytes": 7203444,
+      "sha256": "4079c2a7aa6ddc968cca7bf01021f91bb869cf85ad5fc0a8e78ef7970ed681a8",
+      "unreal_destination": "/Game/Environment/Rock",
+      "origin": "Poly Haven / Rock Boulder Dry",
+      "authors": {
+        "Dimitrios Savva": "Photography",
+        "Rico Cilliers": "Processing"
+      },
+      "asset_url": "https://polyhaven.com/a/rock_boulder_dry",
+      "download_url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/rock_boulder_dry/rock_boulder_dry_nor_dx_2k.png",
+      "source_sha256": "f2d6c1bb170ab6c2ffd182a4fbe516854ae0f013df15ef7cfa4582d054e0f1a7",
+      "license": "CC0 1.0",
+      "license_url": "https://polyhaven.com/license",
+      "license_file": "ArtSource/v0.1.0/Licenses/CC0-1.0.txt",
+      "processing": "8-bit RGB PNG encoding; image dimensions and appearance retained",
+      "contract_import_settings": {
+        "compression": "Normalmap",
+        "mipmaps": true,
+        "texture_group": "World",
+        "max_texture_size": 2048,
+        "srgb": false,
+        "nanite": true,
+        "address_x": "Clamp",
+        "address_y": "Clamp"
+      }
+    },
+    {
+      "art_id": "ART-003",
+      "path": "ArtSource/v0.1.0/Rock/T_Outcrop_D.png",
+      "kind": "texture",
+      "bytes": 8357137,
+      "sha256": "40397f5aa40d889fc5c5f8cc5a23c3b29846811d07dfdac4f6953e8fe46626f9",
+      "unreal_destination": "/Game/Environment/Rock",
+      "origin": "Poly Haven / Rock Boulder Dry",
+      "authors": {
+        "Dimitrios Savva": "Photography",
+        "Rico Cilliers": "Processing"
+      },
+      "asset_url": "https://polyhaven.com/a/rock_boulder_dry",
+      "download_url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/rock_boulder_dry/rock_boulder_dry_diff_2k.png",
+      "source_sha256": "bba278641d6cda8c6907ee34b749b0b968a1731ca697470ba64a5819e8288085",
+      "license": "CC0 1.0",
+      "license_url": "https://polyhaven.com/license",
+      "license_file": "ArtSource/v0.1.0/Licenses/CC0-1.0.txt",
+      "processing": "8-bit RGB PNG encoding; image dimensions and appearance retained",
+      "contract_import_settings": {
+        "compression": "Default",
+        "mipmaps": true,
+        "texture_group": "World",
+        "max_texture_size": 2048,
+        "srgb": true,
+        "nanite": true,
+        "address_x": "Clamp",
+        "address_y": "Clamp"
+      }
+    },
+    {
+      "art_id": "ART-003",
+      "path": "ArtSource/v0.1.0/Rock/T_Outcrop_N.png",
+      "kind": "texture",
+      "bytes": 7203444,
+      "sha256": "4079c2a7aa6ddc968cca7bf01021f91bb869cf85ad5fc0a8e78ef7970ed681a8",
+      "unreal_destination": "/Game/Environment/Rock",
+      "origin": "Poly Haven / Rock Boulder Dry",
+      "authors": {
+        "Dimitrios Savva": "Photography",
+        "Rico Cilliers": "Processing"
+      },
+      "asset_url": "https://polyhaven.com/a/rock_boulder_dry",
+      "download_url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/rock_boulder_dry/rock_boulder_dry_nor_dx_2k.png",
+      "source_sha256": "f2d6c1bb170ab6c2ffd182a4fbe516854ae0f013df15ef7cfa4582d054e0f1a7",
+      "license": "CC0 1.0",
+      "license_url": "https://polyhaven.com/license",
+      "license_file": "ArtSource/v0.1.0/Licenses/CC0-1.0.txt",
+      "processing": "8-bit RGB PNG encoding; image dimensions and appearance retained",
+      "contract_import_settings": {
+        "compression": "Normalmap",
+        "mipmaps": true,
+        "texture_group": "World",
+        "max_texture_size": 2048,
+        "srgb": false,
+        "nanite": true,
+        "address_x": "Clamp",
+        "address_y": "Clamp"
+      }
+    },
+    {
+      "art_id": "ART-003",
+      "path": "ArtSource/v0.1.0/Rock/T_Boulder_D.png",
+      "kind": "texture",
+      "bytes": 2039629,
+      "sha256": "b5fc6350281f80c21aeeb86c77e157704a0bbc457d049f09adcf97b749bc43eb",
+      "unreal_destination": "/Game/Environment/Rock",
+      "origin": "Poly Haven / Rock Boulder Dry",
+      "authors": {
+        "Dimitrios Savva": "Photography",
+        "Rico Cilliers": "Processing"
+      },
+      "asset_url": "https://polyhaven.com/a/rock_boulder_dry",
+      "download_url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/rock_boulder_dry/rock_boulder_dry_diff_1k.png",
+      "source_sha256": "0bfb547e1785e4639a3735b2412099dac8d3077e39777299e4e273da6efd8ed5",
+      "license": "CC0 1.0",
+      "license_url": "https://polyhaven.com/license",
+      "license_file": "ArtSource/v0.1.0/Licenses/CC0-1.0.txt",
+      "processing": "8-bit RGB PNG encoding; image dimensions and appearance retained",
+      "contract_import_settings": {
+        "compression": "Default",
+        "mipmaps": true,
+        "texture_group": "World",
+        "max_texture_size": 2048,
+        "srgb": true,
+        "nanite": true,
+        "address_x": "Clamp",
+        "address_y": "Clamp"
+      }
+    },
+    {
+      "art_id": "ART-003",
+      "path": "ArtSource/v0.1.0/Rock/T_Boulder_N.png",
+      "kind": "texture",
+      "bytes": 1730432,
+      "sha256": "eaa98c3cea57a8c9a1c1ba35ce73266ae7e063e08976073966d880c67c4c6ad4",
+      "unreal_destination": "/Game/Environment/Rock",
+      "origin": "Poly Haven / Rock Boulder Dry",
+      "authors": {
+        "Dimitrios Savva": "Photography",
+        "Rico Cilliers": "Processing"
+      },
+      "asset_url": "https://polyhaven.com/a/rock_boulder_dry",
+      "download_url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/rock_boulder_dry/rock_boulder_dry_nor_dx_1k.png",
+      "source_sha256": "f4cde83e23aed4a64abb056609940b999f7ee03e85ba0d303b64790234fdce7e",
+      "license": "CC0 1.0",
+      "license_url": "https://polyhaven.com/license",
+      "license_file": "ArtSource/v0.1.0/Licenses/CC0-1.0.txt",
+      "processing": "8-bit RGB PNG encoding; image dimensions and appearance retained",
+      "contract_import_settings": {
+        "compression": "Normalmap",
+        "mipmaps": true,
+        "texture_group": "World",
+        "max_texture_size": 2048,
+        "srgb": false,
+        "nanite": true,
+        "address_x": "Clamp",
+        "address_y": "Clamp"
+      }
+    },
+    {
+      "art_id": "ART-004",
+      "path": "ArtSource/v0.1.0/Trees/SM_TreeGold_A.fbx",
+      "kind": "model",
+      "bytes": 1154828,
+      "sha256": "616aac7b704465239966f1ef969ceb48a83e2548ac07d5b3882f03e47274fa56",
+      "unreal_destination": "/Game/Environment/Trees",
+      "origin": "Made for The Winds of Murim; original procedural source art",
+      "license": "Original project source; no third-party art input",
+      "authoring_script": "build_meshes.py",
+      "contract_import_settings": {
+        "nanite": true,
+        "import_materials": false
+      }
+    },
+    {
+      "art_id": "ART-004",
+      "path": "ArtSource/v0.1.0/Trees/SM_TreeGold_B.fbx",
+      "kind": "model",
+      "bytes": 1156332,
+      "sha256": "5adf177eb45ff40cada6534f856f7629944954418e56921554839304a84f4279",
+      "unreal_destination": "/Game/Environment/Trees",
+      "origin": "Made for The Winds of Murim; original procedural source art",
+      "license": "Original project source; no third-party art input",
+      "authoring_script": "build_meshes.py",
+      "contract_import_settings": {
+        "nanite": true,
+        "import_materials": false
+      }
+    },
+    {
+      "art_id": "ART-004",
+      "path": "ArtSource/v0.1.0/Trees/SM_TreeRed_A.fbx",
+      "kind": "model",
+      "bytes": 993436,
+      "sha256": "fd8ddd3a7b6426daab2f6f1d854d266989b69a152bbf5002fad5139ebb8c8795",
+      "unreal_destination": "/Game/Environment/Trees",
+      "origin": "Made for The Winds of Murim; original procedural source art",
+      "license": "Original project source; no third-party art input",
+      "authoring_script": "build_meshes.py",
+      "contract_import_settings": {
+        "nanite": true,
+        "import_materials": false
+      }
+    },
+    {
+      "art_id": "ART-004",
+      "path": "ArtSource/v0.1.0/Trees/SM_TreeRed_B.fbx",
+      "kind": "model",
+      "bytes": 994060,
+      "sha256": "c6a52ef077c199d8ca62497ea966bf236cde6b49b00947aa2ca015bb3e21b418",
+      "unreal_destination": "/Game/Environment/Trees",
+      "origin": "Made for The Winds of Murim; original procedural source art",
+      "license": "Original project source; no third-party art input",
+      "authoring_script": "build_meshes.py",
+      "contract_import_settings": {
+        "nanite": true,
+        "import_materials": false
+      }
+    },
+    {
+      "art_id": "ART-004",
+      "path": "ArtSource/v0.1.0/Trees/SM_TreeBlossom_A.fbx",
+      "kind": "model",
+      "bytes": 833740,
+      "sha256": "4b8c35545980cf94448fec6d2120c14c055b5a2276792454329f494e4a8c9ef3",
+      "unreal_destination": "/Game/Environment/Trees",
+      "origin": "Made for The Winds of Murim; original procedural source art",
+      "license": "Original project source; no third-party art input",
+      "authoring_script": "build_meshes.py",
+      "contract_import_settings": {
+        "nanite": true,
+        "import_materials": false
+      }
+    },
+    {
+      "art_id": "ART-004",
+      "path": "ArtSource/v0.1.0/Trees/SM_TreeBlossom_B.fbx",
+      "kind": "model",
+      "bytes": 833484,
+      "sha256": "95e8185929d7ab37d034e6a18d34b0260acf1cd8cdec19465501d3589da5e0c7",
+      "unreal_destination": "/Game/Environment/Trees",
+      "origin": "Made for The Winds of Murim; original procedural source art",
+      "license": "Original project source; no third-party art input",
+      "authoring_script": "build_meshes.py",
+      "contract_import_settings": {
+        "nanite": true,
+        "import_materials": false
+      }
+    },
+    {
+      "art_id": "ART-004",
+      "path": "ArtSource/v0.1.0/Trees/SM_TreePine_A.fbx",
+      "kind": "model",
+      "bytes": 1287196,
+      "sha256": "c25bec8f75f257dd72b16f3371527ed02f1be9b91c5485896233ff3d6ae396c2",
+      "unreal_destination": "/Game/Environment/Trees",
+      "origin": "Made for The Winds of Murim; original procedural source art",
+      "license": "Original project source; no third-party art input",
+      "authoring_script": "build_meshes.py",
+      "contract_import_settings": {
+        "nanite": true,
+        "import_materials": false
+      }
+    },
+    {
+      "art_id": "ART-004",
+      "path": "ArtSource/v0.1.0/Trees/SM_TreePine_B.fbx",
+      "kind": "model",
+      "bytes": 1287596,
+      "sha256": "830141d5761cefaf2f9e251974c0336672e059129e876c4fa9a8bd5c7a78be84",
+      "unreal_destination": "/Game/Environment/Trees",
+      "origin": "Made for The Winds of Murim; original procedural source art",
+      "license": "Original project source; no third-party art input",
+      "authoring_script": "build_meshes.py",
+      "contract_import_settings": {
+        "nanite": true,
+        "import_materials": false
+      }
+    },
+    {
+      "art_id": "ART-004",
+      "path": "ArtSource/v0.1.0/Trees/T_TreeGold_Spring_D.png",
+      "kind": "texture",
+      "bytes": 1802022,
+      "sha256": "448fc59bbf4576db9b063044dbf30358497820a74e5669831c492561d1a15ee5",
+      "unreal_destination": "/Game/Environment/Trees",
+      "origin": "Made for The Winds of Murim; original procedural source art",
+      "license": "Original project source; no third-party art input",
+      "authoring_script": "paint_textures.py",
+      "contract_import_settings": {
+        "compression": "Default",
+        "mipmaps": true,
+        "texture_group": "World",
+        "max_texture_size": 2048,
+        "srgb": true,
+        "nanite": true,
+        "address_x": "Clamp",
+        "address_y": "Clamp"
+      }
+    },
+    {
+      "art_id": "ART-004",
+      "path": "ArtSource/v0.1.0/Trees/T_TreeGold_Summer_D.png",
+      "kind": "texture",
+      "bytes": 1708784,
+      "sha256": "7d920c362eb1a61e96d3341c8c59f7a22513915ff36723d9f1a22741030c210b",
+      "unreal_destination": "/Game/Environment/Trees",
+      "origin": "Made for The Winds of Murim; original procedural source art",
+      "license": "Original project source; no third-party art input",
+      "authoring_script": "paint_textures.py",
+      "contract_import_settings": {
+        "compression": "Default",
+        "mipmaps": true,
+        "texture_group": "World",
+        "max_texture_size": 2048,
+        "srgb": true,
+        "nanite": true,
+        "address_x": "Clamp",
+        "address_y": "Clamp"
+      }
+    },
+    {
+      "art_id": "ART-004",
+      "path": "ArtSource/v0.1.0/Trees/T_TreeGold_Autumn_D.png",
+      "kind": "texture",
+      "bytes": 1859925,
+      "sha256": "1c5cc400e61f3e9bd06e9faabcdfc61fb9559696bded4154736d5933a13ab7a7",
+      "unreal_destination": "/Game/Environment/Trees",
+      "origin": "Made for The Winds of Murim; original procedural source art",
+      "license": "Original project source; no third-party art input",
+      "authoring_script": "paint_textures.py",
+      "contract_import_settings": {
+        "compression": "Default",
+        "mipmaps": true,
+        "texture_group": "World",
+        "max_texture_size": 2048,
+        "srgb": true,
+        "nanite": true,
+        "address_x": "Clamp",
+        "address_y": "Clamp"
+      }
+    },
+    {
+      "art_id": "ART-004",
+      "path": "ArtSource/v0.1.0/Trees/T_TreeGold_Winter_D.png",
+      "kind": "texture",
+      "bytes": 838157,
+      "sha256": "e2354c71476cdaf0c553622362b90bd2c5911be098da6e9a504ba648487e9235",
+      "unreal_destination": "/Game/Environment/Trees",
+      "origin": "Made for The Winds of Murim; original procedural source art",
+      "license": "Original project source; no third-party art input",
+      "authoring_script": "paint_textures.py",
+      "contract_import_settings": {
+        "compression": "Default",
+        "mipmaps": true,
+        "texture_group": "World",
+        "max_texture_size": 2048,
+        "srgb": true,
+        "nanite": true,
+        "address_x": "Clamp",
+        "address_y": "Clamp"
+      }
+    },
+    {
+      "art_id": "ART-004",
+      "path": "ArtSource/v0.1.0/Trees/T_TreeGold_N.png",
+      "kind": "texture",
+      "bytes": 1145584,
+      "sha256": "df4fe8b39871d880b84bd1d8d0ef76f3c3da38e905094d6de9322eaea1806938",
+      "unreal_destination": "/Game/Environment/Trees",
+      "origin": "Made for The Winds of Murim; original procedural source art",
+      "license": "Original project source; no third-party art input",
+      "authoring_script": "paint_textures.py",
+      "contract_import_settings": {
+        "compression": "Normalmap",
+        "mipmaps": true,
+        "texture_group": "World",
+        "max_texture_size": 2048,
+        "srgb": false,
+        "nanite": true,
+        "address_x": "Clamp",
+        "address_y": "Clamp"
+      }
+    },
+    {
+      "art_id": "ART-004",
+      "path": "ArtSource/v0.1.0/Trees/T_TreeRed_Spring_D.png",
+      "kind": "texture",
+      "bytes": 1873027,
+      "sha256": "efd517f420e822825c94e3834d45d787edf93f6176e80551fe96fd20490b1042",
+      "unreal_destination": "/Game/Environment/Trees",
+      "origin": "Made for The Winds of Murim; original procedural source art",
+      "license": "Original project source; no third-party art input",
+      "authoring_script": "paint_textures.py",
+      "contract_import_settings": {
+        "compression": "Default",
+        "mipmaps": true,
+        "texture_group": "World",
+        "max_texture_size": 2048,
+        "srgb": true,
+        "nanite": true,
+        "address_x": "Clamp",
+        "address_y": "Clamp"
+      }
+    },
+    {
+      "art_id": "ART-004",
+      "path": "ArtSource/v0.1.0/Trees/T_TreeRed_Summer_D.png",
+      "kind": "texture",
+      "bytes": 1775063,
+      "sha256": "ea11c69f49eb2605909ad56865075ecf7f05f2c4c733793b9538a56c55208e76",
+      "unreal_destination": "/Game/Environment/Trees",
+      "origin": "Made for The Winds of Murim; original procedural source art",
+      "license": "Original project source; no third-party art input",
+      "authoring_script": "paint_textures.py",
+      "contract_import_settings": {
+        "compression": "Default",
+        "mipmaps": true,
+        "texture_group": "World",
+        "max_texture_size": 2048,
+        "srgb": true,
+        "nanite": true,
+        "address_x": "Clamp",
+        "address_y": "Clamp"
+      }
+    },
+    {
+      "art_id": "ART-004",
+      "path": "ArtSource/v0.1.0/Trees/T_TreeRed_Autumn_D.png",
+      "kind": "texture",
+      "bytes": 1840320,
+      "sha256": "44f8277b29d549075f49e077387d6f18e4701e51931e0ef41848721e793cfab3",
+      "unreal_destination": "/Game/Environment/Trees",
+      "origin": "Made for The Winds of Murim; original procedural source art",
+      "license": "Original project source; no third-party art input",
+      "authoring_script": "paint_textures.py",
+      "contract_import_settings": {
+        "compression": "Default",
+        "mipmaps": true,
+        "texture_group": "World",
+        "max_texture_size": 2048,
+        "srgb": true,
+        "nanite": true,
+        "address_x": "Clamp",
+        "address_y": "Clamp"
+      }
+    },
+    {
+      "art_id": "ART-004",
+      "path": "ArtSource/v0.1.0/Trees/T_TreeRed_Winter_D.png",
+      "kind": "texture",
+      "bytes": 838156,
+      "sha256": "e6b84ea51fdb43aeac3cabae1f72752b68ffb24017f006a5d3fa956f44cfdf0d",
+      "unreal_destination": "/Game/Environment/Trees",
+      "origin": "Made for The Winds of Murim; original procedural source art",
+      "license": "Original project source; no third-party art input",
+      "authoring_script": "paint_textures.py",
+      "contract_import_settings": {
+        "compression": "Default",
+        "mipmaps": true,
+        "texture_group": "World",
+        "max_texture_size": 2048,
+        "srgb": true,
+        "nanite": true,
+        "address_x": "Clamp",
+        "address_y": "Clamp"
+      }
+    },
+    {
+      "art_id": "ART-004",
+      "path": "ArtSource/v0.1.0/Trees/T_TreeRed_N.png",
+      "kind": "texture",
+      "bytes": 1160070,
+      "sha256": "d0b6abe9133f31d3923574ecd32675e0eabff5c40983520032fa4657801a6693",
+      "unreal_destination": "/Game/Environment/Trees",
+      "origin": "Made for The Winds of Murim; original procedural source art",
+      "license": "Original project source; no third-party art input",
+      "authoring_script": "paint_textures.py",
+      "contract_import_settings": {
+        "compression": "Normalmap",
+        "mipmaps": true,
+        "texture_group": "World",
+        "max_texture_size": 2048,
+        "srgb": false,
+        "nanite": true,
+        "address_x": "Clamp",
+        "address_y": "Clamp"
+      }
+    },
+    {
+      "art_id": "ART-004",
+      "path": "ArtSource/v0.1.0/Trees/T_TreeBlossom_Spring_D.png",
+      "kind": "texture",
+      "bytes": 1511089,
+      "sha256": "a4bedd2e6fcb9594de54739ebed3c49b953a83f29aef6e9e0e3d1eb2554572e4",
+      "unreal_destination": "/Game/Environment/Trees",
+      "origin": "Made for The Winds of Murim; original procedural source art",
+      "license": "Original project source; no third-party art input",
+      "authoring_script": "paint_textures.py",
+      "contract_import_settings": {
+        "compression": "Default",
+        "mipmaps": true,
+        "texture_group": "World",
+        "max_texture_size": 2048,
+        "srgb": true,
+        "nanite": true,
+        "address_x": "Clamp",
+        "address_y": "Clamp"
+      }
+    },
+    {
+      "art_id": "ART-004",
+      "path": "ArtSource/v0.1.0/Trees/T_TreeBlossom_Summer_D.png",
+      "kind": "texture",
+      "bytes": 1766809,
+      "sha256": "51d7b46bdf509635f7a8dfb7abc7003bb2570a4e0967d2c279f701679e471ab1",
+      "unreal_destination": "/Game/Environment/Trees",
+      "origin": "Made for The Winds of Murim; original procedural source art",
+      "license": "Original project source; no third-party art input",
+      "authoring_script": "paint_textures.py",
+      "contract_import_settings": {
+        "compression": "Default",
+        "mipmaps": true,
+        "texture_group": "World",
+        "max_texture_size": 2048,
+        "srgb": true,
+        "nanite": true,
+        "address_x": "Clamp",
+        "address_y": "Clamp"
+      }
+    },
+    {
+      "art_id": "ART-004",
+      "path": "ArtSource/v0.1.0/Trees/T_TreeBlossom_Autumn_D.png",
+      "kind": "texture",
+      "bytes": 1927307,
+      "sha256": "c4a83813bf1325cdb45f0a70fe3f22b21436c64777c26b7c2998d829f7f1b96e",
+      "unreal_destination": "/Game/Environment/Trees",
+      "origin": "Made for The Winds of Murim; original procedural source art",
+      "license": "Original project source; no third-party art input",
+      "authoring_script": "paint_textures.py",
+      "contract_import_settings": {
+        "compression": "Default",
+        "mipmaps": true,
+        "texture_group": "World",
+        "max_texture_size": 2048,
+        "srgb": true,
+        "nanite": true,
+        "address_x": "Clamp",
+        "address_y": "Clamp"
+      }
+    },
+    {
+      "art_id": "ART-004",
+      "path": "ArtSource/v0.1.0/Trees/T_TreeBlossom_Winter_D.png",
+      "kind": "texture",
+      "bytes": 845064,
+      "sha256": "059781bca9e258e3a47b7e1dd447d15bb1430c533c27615633c76f55f6069c99",
+      "unreal_destination": "/Game/Environment/Trees",
+      "origin": "Made for The Winds of Murim; original procedural source art",
+      "license": "Original project source; no third-party art input",
+      "authoring_script": "paint_textures.py",
+      "contract_import_settings": {
+        "compression": "Default",
+        "mipmaps": true,
+        "texture_group": "World",
+        "max_texture_size": 2048,
+        "srgb": true,
+        "nanite": true,
+        "address_x": "Clamp",
+        "address_y": "Clamp"
+      }
+    },
+    {
+      "art_id": "ART-004",
+      "path": "ArtSource/v0.1.0/Trees/T_TreeBlossom_N.png",
+      "kind": "texture",
+      "bytes": 1146973,
+      "sha256": "f9a51f380489405e68a404f2e2ce76285501313396775eefeb5d4aea83e08f6c",
+      "unreal_destination": "/Game/Environment/Trees",
+      "origin": "Made for The Winds of Murim; original procedural source art",
+      "license": "Original project source; no third-party art input",
+      "authoring_script": "paint_textures.py",
+      "contract_import_settings": {
+        "compression": "Normalmap",
+        "mipmaps": true,
+        "texture_group": "World",
+        "max_texture_size": 2048,
+        "srgb": false,
+        "nanite": true,
+        "address_x": "Clamp",
+        "address_y": "Clamp"
+      }
+    },
+    {
+      "art_id": "ART-004",
+      "path": "ArtSource/v0.1.0/Trees/T_TreePine_D.png",
+      "kind": "texture",
+      "bytes": 1024091,
+      "sha256": "747aa6b0dc71737707af7c337a08e506390bc37bc9ca4485a8a72a409146ad70",
+      "unreal_destination": "/Game/Environment/Trees",
+      "origin": "Made for The Winds of Murim; original procedural source art",
+      "license": "Original project source; no third-party art input",
+      "authoring_script": "paint_textures.py",
+      "contract_import_settings": {
+        "compression": "Default",
+        "mipmaps": true,
+        "texture_group": "World",
+        "max_texture_size": 2048,
+        "srgb": true,
+        "nanite": true,
+        "address_x": "Clamp",
+        "address_y": "Clamp"
+      }
+    },
+    {
+      "art_id": "ART-004",
+      "path": "ArtSource/v0.1.0/Trees/T_TreePine_N.png",
+      "kind": "texture",
+      "bytes": 1176858,
+      "sha256": "5333881e2f4c608aef667c810f5577015c77ea3d03eea6088ea5aa840774ea7b",
+      "unreal_destination": "/Game/Environment/Trees",
+      "origin": "Made for The Winds of Murim; original procedural source art",
+      "license": "Original project source; no third-party art input",
+      "authoring_script": "paint_textures.py",
+      "contract_import_settings": {
+        "compression": "Normalmap",
+        "mipmaps": true,
+        "texture_group": "World",
+        "max_texture_size": 2048,
+        "srgb": false,
+        "nanite": true,
+        "address_x": "Clamp",
+        "address_y": "Clamp"
+      }
+    },
+    {
+      "art_id": "ART-005",
+      "path": "ArtSource/v0.1.0/Undergrowth/SM_TallGrass.fbx",
+      "kind": "model",
+      "bytes": 22124,
+      "sha256": "8993e1416bf8b42ddb76ddb5b9a836189bcd34b8c6a03843aa62209746ce6817",
+      "unreal_destination": "/Game/Environment/Undergrowth",
+      "origin": "Made for The Winds of Murim; original procedural source art",
+      "license": "Original project source; no third-party art input",
+      "authoring_script": "build_meshes.py",
+      "contract_import_settings": {
+        "nanite": true,
+        "import_materials": false
+      }
+    },
+    {
+      "art_id": "ART-005",
+      "path": "ArtSource/v0.1.0/Undergrowth/SM_Shrub.fbx",
+      "kind": "model",
+      "bytes": 29900,
+      "sha256": "cf6102c02d9476a0c95f3b40579f0e6bb5b7399fc44ba80a78c96132c46ad6e5",
+      "unreal_destination": "/Game/Environment/Undergrowth",
+      "origin": "Made for The Winds of Murim; original procedural source art",
+      "license": "Original project source; no third-party art input",
+      "authoring_script": "build_meshes.py",
+      "contract_import_settings": {
+        "nanite": true,
+        "import_materials": false
+      }
+    },
+    {
+      "art_id": "ART-005",
+      "path": "ArtSource/v0.1.0/Undergrowth/SM_Wildflower.fbx",
+      "kind": "model",
+      "bytes": 21052,
+      "sha256": "8a2fea6633cc13937ece1fd6b2c4078762ffaa73c89fc97ed12f0ec084f0b56f",
+      "unreal_destination": "/Game/Environment/Undergrowth",
+      "origin": "Made for The Winds of Murim; original procedural source art",
+      "license": "Original project source; no third-party art input",
+      "authoring_script": "build_meshes.py",
+      "contract_import_settings": {
+        "nanite": true,
+        "import_materials": false
+      }
+    },
+    {
+      "art_id": "ART-005",
+      "path": "ArtSource/v0.1.0/Undergrowth/SM_Reed.fbx",
+      "kind": "model",
+      "bytes": 23180,
+      "sha256": "dc01390f6a34e2d0ab189c0284b83f79c149859923d19dc89d2905f49ca27624",
+      "unreal_destination": "/Game/Environment/Undergrowth",
+      "origin": "Made for The Winds of Murim; original procedural source art",
+      "license": "Original project source; no third-party art input",
+      "authoring_script": "build_meshes.py",
+      "contract_import_settings": {
+        "nanite": true,
+        "import_materials": false
+      }
+    },
+    {
+      "art_id": "ART-005",
+      "path": "ArtSource/v0.1.0/Undergrowth/T_TallGrass_Spring_D.png",
+      "kind": "texture",
+      "bytes": 29355,
+      "sha256": "81f9cfdc09267ebc5697f4c52051501daec4b44070f77252f43a25ddeb270e43",
+      "unreal_destination": "/Game/Environment/Undergrowth",
+      "origin": "Made for The Winds of Murim; original procedural source art",
+      "license": "Original project source; no third-party art input",
+      "authoring_script": "paint_textures.py",
+      "contract_import_settings": {
+        "compression": "Default",
+        "mipmaps": true,
+        "texture_group": "World",
+        "max_texture_size": 1024,
+        "srgb": true,
+        "nanite": true,
+        "address_x": "Clamp",
+        "address_y": "Clamp"
+      }
+    },
+    {
+      "art_id": "ART-005",
+      "path": "ArtSource/v0.1.0/Undergrowth/T_TallGrass_Summer_D.png",
+      "kind": "texture",
+      "bytes": 29301,
+      "sha256": "f91e4dd72565ab7fc6c3a00617ac4521e4437a457931d4fbaf244a33e9f9a6f8",
+      "unreal_destination": "/Game/Environment/Undergrowth",
+      "origin": "Made for The Winds of Murim; original procedural source art",
+      "license": "Original project source; no third-party art input",
+      "authoring_script": "paint_textures.py",
+      "contract_import_settings": {
+        "compression": "Default",
+        "mipmaps": true,
+        "texture_group": "World",
+        "max_texture_size": 1024,
+        "srgb": true,
+        "nanite": true,
+        "address_x": "Clamp",
+        "address_y": "Clamp"
+      }
+    },
+    {
+      "art_id": "ART-005",
+      "path": "ArtSource/v0.1.0/Undergrowth/T_TallGrass_Autumn_D.png",
+      "kind": "texture",
+      "bytes": 29432,
+      "sha256": "9790bb218d8ebf331128f94bca1813fbfb42f6d153b5411d7e947d243889fd70",
+      "unreal_destination": "/Game/Environment/Undergrowth",
+      "origin": "Made for The Winds of Murim; original procedural source art",
+      "license": "Original project source; no third-party art input",
+      "authoring_script": "paint_textures.py",
+      "contract_import_settings": {
+        "compression": "Default",
+        "mipmaps": true,
+        "texture_group": "World",
+        "max_texture_size": 1024,
+        "srgb": true,
+        "nanite": true,
+        "address_x": "Clamp",
+        "address_y": "Clamp"
+      }
+    },
+    {
+      "art_id": "ART-005",
+      "path": "ArtSource/v0.1.0/Undergrowth/T_TallGrass_Winter_D.png",
+      "kind": "texture",
+      "bytes": 29373,
+      "sha256": "2506cf33b6634d529a8a685ba0eec8e794645b1986ef914002a128a8809e3235",
+      "unreal_destination": "/Game/Environment/Undergrowth",
+      "origin": "Made for The Winds of Murim; original procedural source art",
+      "license": "Original project source; no third-party art input",
+      "authoring_script": "paint_textures.py",
+      "contract_import_settings": {
+        "compression": "Default",
+        "mipmaps": true,
+        "texture_group": "World",
+        "max_texture_size": 1024,
+        "srgb": true,
+        "nanite": true,
+        "address_x": "Clamp",
+        "address_y": "Clamp"
+      }
+    },
+    {
+      "art_id": "ART-005",
+      "path": "ArtSource/v0.1.0/Undergrowth/T_Shrub_Spring_D.png",
+      "kind": "texture",
+      "bytes": 429120,
+      "sha256": "7c96d56f40ad8348a405c9db79464db845c3f377b85e457bfb19811d935fd69a",
+      "unreal_destination": "/Game/Environment/Undergrowth",
+      "origin": "Made for The Winds of Murim; original procedural source art",
+      "license": "Original project source; no third-party art input",
+      "authoring_script": "paint_textures.py",
+      "contract_import_settings": {
+        "compression": "Default",
+        "mipmaps": true,
+        "texture_group": "World",
+        "max_texture_size": 1024,
+        "srgb": true,
+        "nanite": true,
+        "address_x": "Clamp",
+        "address_y": "Clamp"
+      }
+    },
+    {
+      "art_id": "ART-005",
+      "path": "ArtSource/v0.1.0/Undergrowth/T_Shrub_Summer_D.png",
+      "kind": "texture",
+      "bytes": 462881,
+      "sha256": "2e8f219cbe0da1e5d4f1576eadee3c15e7c1f4ebc17820ea2a2e4d453598408d",
+      "unreal_destination": "/Game/Environment/Undergrowth",
+      "origin": "Made for The Winds of Murim; original procedural source art",
+      "license": "Original project source; no third-party art input",
+      "authoring_script": "paint_textures.py",
+      "contract_import_settings": {
+        "compression": "Default",
+        "mipmaps": true,
+        "texture_group": "World",
+        "max_texture_size": 1024,
+        "srgb": true,
+        "nanite": true,
+        "address_x": "Clamp",
+        "address_y": "Clamp"
+      }
+    },
+    {
+      "art_id": "ART-005",
+      "path": "ArtSource/v0.1.0/Undergrowth/T_Shrub_Autumn_D.png",
+      "kind": "texture",
+      "bytes": 524732,
+      "sha256": "286652a0946d40664ca83466b1148c680421f32c68512fac3a3042e530639e4d",
+      "unreal_destination": "/Game/Environment/Undergrowth",
+      "origin": "Made for The Winds of Murim; original procedural source art",
+      "license": "Original project source; no third-party art input",
+      "authoring_script": "paint_textures.py",
+      "contract_import_settings": {
+        "compression": "Default",
+        "mipmaps": true,
+        "texture_group": "World",
+        "max_texture_size": 1024,
+        "srgb": true,
+        "nanite": true,
+        "address_x": "Clamp",
+        "address_y": "Clamp"
+      }
+    },
+    {
+      "art_id": "ART-005",
+      "path": "ArtSource/v0.1.0/Undergrowth/T_Shrub_Winter_D.png",
+      "kind": "texture",
+      "bytes": 524888,
+      "sha256": "75699fc079a835d89c0586fa97e4eeda4d6f862a9e1caef7bfe1a11da61cd2b4",
+      "unreal_destination": "/Game/Environment/Undergrowth",
+      "origin": "Made for The Winds of Murim; original procedural source art",
+      "license": "Original project source; no third-party art input",
+      "authoring_script": "paint_textures.py",
+      "contract_import_settings": {
+        "compression": "Default",
+        "mipmaps": true,
+        "texture_group": "World",
+        "max_texture_size": 1024,
+        "srgb": true,
+        "nanite": true,
+        "address_x": "Clamp",
+        "address_y": "Clamp"
+      }
+    },
+    {
+      "art_id": "ART-005",
+      "path": "ArtSource/v0.1.0/Undergrowth/T_Wildflower_Spring_D.png",
+      "kind": "texture",
+      "bytes": 282345,
+      "sha256": "97842ad9901a033091de0523be2a0625824b5b87a40516f3c0e9f27ec455c439",
+      "unreal_destination": "/Game/Environment/Undergrowth",
+      "origin": "Made for The Winds of Murim; original procedural source art",
+      "license": "Original project source; no third-party art input",
+      "authoring_script": "paint_textures.py",
+      "contract_import_settings": {
+        "compression": "Default",
+        "mipmaps": true,
+        "texture_group": "World",
+        "max_texture_size": 1024,
+        "srgb": true,
+        "nanite": true,
+        "address_x": "Clamp",
+        "address_y": "Clamp"
+      }
+    },
+    {
+      "art_id": "ART-005",
+      "path": "ArtSource/v0.1.0/Undergrowth/T_Wildflower_Summer_D.png",
+      "kind": "texture",
+      "bytes": 264218,
+      "sha256": "5de2ae277bd70b7e0cf295f958094233468b0c6d434e7a7939f812f5e02c04a4",
+      "unreal_destination": "/Game/Environment/Undergrowth",
+      "origin": "Made for The Winds of Murim; original procedural source art",
+      "license": "Original project source; no third-party art input",
+      "authoring_script": "paint_textures.py",
+      "contract_import_settings": {
+        "compression": "Default",
+        "mipmaps": true,
+        "texture_group": "World",
+        "max_texture_size": 1024,
+        "srgb": true,
+        "nanite": true,
+        "address_x": "Clamp",
+        "address_y": "Clamp"
+      }
+    },
+    {
+      "art_id": "ART-005",
+      "path": "ArtSource/v0.1.0/Undergrowth/T_Reed_Spring_D.png",
+      "kind": "texture",
+      "bytes": 27451,
+      "sha256": "0b96e49773d94effd2026df16c0d07e30bd43d0c6d04898efbd6d86a735797cb",
+      "unreal_destination": "/Game/Environment/Undergrowth",
+      "origin": "Made for The Winds of Murim; original procedural source art",
+      "license": "Original project source; no third-party art input",
+      "authoring_script": "paint_textures.py",
+      "contract_import_settings": {
+        "compression": "Default",
+        "mipmaps": true,
+        "texture_group": "World",
+        "max_texture_size": 1024,
+        "srgb": true,
+        "nanite": true,
+        "address_x": "Clamp",
+        "address_y": "Clamp"
+      }
+    },
+    {
+      "art_id": "ART-005",
+      "path": "ArtSource/v0.1.0/Undergrowth/T_Reed_Summer_D.png",
+      "kind": "texture",
+      "bytes": 27436,
+      "sha256": "6ab962270a7cd72fd7ce4e7be4ddf32c74d4a15b952513061c8d006548291142",
+      "unreal_destination": "/Game/Environment/Undergrowth",
+      "origin": "Made for The Winds of Murim; original procedural source art",
+      "license": "Original project source; no third-party art input",
+      "authoring_script": "paint_textures.py",
+      "contract_import_settings": {
+        "compression": "Default",
+        "mipmaps": true,
+        "texture_group": "World",
+        "max_texture_size": 1024,
+        "srgb": true,
+        "nanite": true,
+        "address_x": "Clamp",
+        "address_y": "Clamp"
+      }
+    },
+    {
+      "art_id": "ART-005",
+      "path": "ArtSource/v0.1.0/Undergrowth/T_Reed_Autumn_D.png",
+      "kind": "texture",
+      "bytes": 27499,
+      "sha256": "9987fcd2baaca11789a02e62284a590eeb41ac1d316fd10b07beb696f825b416",
+      "unreal_destination": "/Game/Environment/Undergrowth",
+      "origin": "Made for The Winds of Murim; original procedural source art",
+      "license": "Original project source; no third-party art input",
+      "authoring_script": "paint_textures.py",
+      "contract_import_settings": {
+        "compression": "Default",
+        "mipmaps": true,
+        "texture_group": "World",
+        "max_texture_size": 1024,
+        "srgb": true,
+        "nanite": true,
+        "address_x": "Clamp",
+        "address_y": "Clamp"
+      }
+    },
+    {
+      "art_id": "ART-005",
+      "path": "ArtSource/v0.1.0/Undergrowth/T_Reed_Winter_D.png",
+      "kind": "texture",
+      "bytes": 27489,
+      "sha256": "81519c87a48ab1720ae70d7aa33845a79db0a8d39f957dc2742a07030a895cbe",
+      "unreal_destination": "/Game/Environment/Undergrowth",
+      "origin": "Made for The Winds of Murim; original procedural source art",
+      "license": "Original project source; no third-party art input",
+      "authoring_script": "paint_textures.py",
+      "contract_import_settings": {
+        "compression": "Default",
+        "mipmaps": true,
+        "texture_group": "World",
+        "max_texture_size": 1024,
+        "srgb": true,
+        "nanite": true,
+        "address_x": "Clamp",
+        "address_y": "Clamp"
+      }
+    },
+    {
+      "art_id": "ART-006",
+      "path": "ArtSource/v0.1.0/Water/T_Water_N.png",
+      "kind": "texture",
+      "bytes": 524136,
+      "sha256": "0c4435a814a1277b9f87a9f3c4c8362524f35253c57be0a9b526f6f76420d16f",
+      "unreal_destination": "/Game/Environment/Water",
+      "origin": "Made for The Winds of Murim; original procedural source art",
+      "license": "Original project source; no third-party art input",
+      "authoring_script": "paint_textures.py",
+      "contract_import_settings": {
+        "compression": "Normalmap",
+        "mipmaps": true,
+        "texture_group": "World",
+        "max_texture_size": 1024,
+        "srgb": false,
+        "nanite": true,
+        "address_x": "Wrap",
+        "address_y": "Wrap"
+      }
+    },
+    {
+      "art_id": "ART-006",
+      "path": "ArtSource/v0.1.0/Water/T_WaterRain_N.png",
+      "kind": "texture",
+      "bytes": 898659,
+      "sha256": "f8d2d3a008a0de9597986cb24454b26d1799b7bb8564e51a5636e39ae21ad2e9",
+      "unreal_destination": "/Game/Environment/Water",
+      "origin": "Made for The Winds of Murim; original procedural source art",
+      "license": "Original project source; no third-party art input",
+      "authoring_script": "paint_textures.py",
+      "contract_import_settings": {
+        "compression": "Normalmap",
+        "mipmaps": true,
+        "texture_group": "World",
+        "max_texture_size": 1024,
+        "srgb": false,
+        "nanite": true,
+        "address_x": "Wrap",
+        "address_y": "Wrap"
+      }
+    },
+    {
+      "art_id": "ART-006",
+      "path": "ArtSource/v0.1.0/Water/T_WaterFoam_D.png",
+      "kind": "texture",
+      "bytes": 504830,
+      "sha256": "5ea7090d9bc44c2530dc2ddef0426ede701e08e1262bdf6fcb373435ce443313",
+      "unreal_destination": "/Game/Environment/Water",
+      "origin": "Made for The Winds of Murim; original procedural source art",
+      "license": "Original project source; no third-party art input",
+      "authoring_script": "paint_textures.py",
+      "contract_import_settings": {
+        "compression": "Default",
+        "mipmaps": true,
+        "texture_group": "World",
+        "max_texture_size": 1024,
+        "srgb": true,
+        "nanite": true,
+        "address_x": "Wrap",
+        "address_y": "Wrap"
+      }
+    },
+    {
+      "art_id": "ART-007",
+      "path": "ArtSource/v0.1.0/Ranges/SM_DistantRanges.fbx",
+      "kind": "model",
+      "bytes": 1810860,
+      "sha256": "4768e027a4fe074b2747568278a7e7290ff2eb33763b5bc87b1cb65bde92297e",
+      "unreal_destination": "/Game/Environment/Ranges",
+      "origin": "Made for The Winds of Murim; original procedural source art",
+      "license": "Original project source; no third-party art input",
+      "authoring_script": "build_meshes.py",
+      "contract_import_settings": {
+        "nanite": true,
+        "import_materials": false
+      }
+    },
+    {
+      "art_id": "ART-007",
+      "path": "ArtSource/v0.1.0/Ranges/T_DistantRanges_Spring_D.png",
+      "kind": "texture",
+      "bytes": 513227,
+      "sha256": "4621dda788b7efadfab7f959ee6a95de9bcb3528f1b4955fc28810fe7ad944bd",
+      "unreal_destination": "/Game/Environment/Ranges",
+      "origin": "Made for The Winds of Murim; original procedural source art",
+      "license": "Original project source; no third-party art input",
+      "authoring_script": "paint_textures.py",
+      "contract_import_settings": {
+        "compression": "Default",
+        "mipmaps": true,
+        "texture_group": "World",
+        "max_texture_size": 4096,
+        "srgb": true,
+        "nanite": true,
+        "address_x": "Wrap",
+        "address_y": "Clamp"
+      }
+    },
+    {
+      "art_id": "ART-007",
+      "path": "ArtSource/v0.1.0/Ranges/T_DistantRanges_Summer_D.png",
+      "kind": "texture",
+      "bytes": 532352,
+      "sha256": "c74f41f7e1f438b29579cb5227e9ddda74cdfe8f1be79856546e1feb4f7d1ba7",
+      "unreal_destination": "/Game/Environment/Ranges",
+      "origin": "Made for The Winds of Murim; original procedural source art",
+      "license": "Original project source; no third-party art input",
+      "authoring_script": "paint_textures.py",
+      "contract_import_settings": {
+        "compression": "Default",
+        "mipmaps": true,
+        "texture_group": "World",
+        "max_texture_size": 4096,
+        "srgb": true,
+        "nanite": true,
+        "address_x": "Wrap",
+        "address_y": "Clamp"
+      }
+    },
+    {
+      "art_id": "ART-007",
+      "path": "ArtSource/v0.1.0/Ranges/T_DistantRanges_Autumn_D.png",
+      "kind": "texture",
+      "bytes": 530546,
+      "sha256": "e5bf1578e0a0353203370a6d87a7be015d1a00c0dcd3d56a9c6bdff16422de63",
+      "unreal_destination": "/Game/Environment/Ranges",
+      "origin": "Made for The Winds of Murim; original procedural source art",
+      "license": "Original project source; no third-party art input",
+      "authoring_script": "paint_textures.py",
+      "contract_import_settings": {
+        "compression": "Default",
+        "mipmaps": true,
+        "texture_group": "World",
+        "max_texture_size": 4096,
+        "srgb": true,
+        "nanite": true,
+        "address_x": "Wrap",
+        "address_y": "Clamp"
+      }
+    },
+    {
+      "art_id": "ART-007",
+      "path": "ArtSource/v0.1.0/Ranges/T_DistantRanges_Winter_D.png",
+      "kind": "texture",
+      "bytes": 509723,
+      "sha256": "11c2972dfef15930972ba189892e01354efda042251c601efd3774ec4dcdccf0",
+      "unreal_destination": "/Game/Environment/Ranges",
+      "origin": "Made for The Winds of Murim; original procedural source art",
+      "license": "Original project source; no third-party art input",
+      "authoring_script": "paint_textures.py",
+      "contract_import_settings": {
+        "compression": "Default",
+        "mipmaps": true,
+        "texture_group": "World",
+        "max_texture_size": 4096,
+        "srgb": true,
+        "nanite": true,
+        "address_x": "Wrap",
+        "address_y": "Clamp"
+      }
+    },
+    {
+      "art_id": "ART-008",
+      "path": "ArtSource/v0.1.0/Sky/T_Sky_Moon.png",
+      "kind": "texture",
+      "bytes": 215642,
+      "sha256": "ac0dbe50c0d9408a440172609bd42e8968ab30e979036e977d3a96d9c79725e0",
+      "unreal_destination": "/Game/Sky",
+      "origin": "Made for The Winds of Murim; original procedural source art",
+      "license": "Original project source; no third-party art input",
+      "authoring_script": "paint_textures.py",
+      "contract_import_settings": {
+        "compression": "Default",
+        "mipmaps": true,
+        "texture_group": "Skybox",
+        "max_texture_size": 4096,
+        "srgb": true,
+        "nanite": true,
+        "address_x": "Clamp",
+        "address_y": "Clamp"
+      }
+    },
+    {
+      "art_id": "ART-008",
+      "path": "ArtSource/v0.1.0/Sky/T_Sky_Stars.png",
+      "kind": "texture",
+      "bytes": 91511,
+      "sha256": "31a3cfed269606caa476e3906c30959f84419fc9abf224203bf38afa59e6c03e",
+      "unreal_destination": "/Game/Sky",
+      "origin": "Made for The Winds of Murim; original procedural source art",
+      "license": "Original project source; no third-party art input",
+      "authoring_script": "paint_textures.py",
+      "contract_import_settings": {
+        "compression": "Default",
+        "mipmaps": true,
+        "texture_group": "Skybox",
+        "max_texture_size": 4096,
+        "srgb": true,
+        "nanite": true,
+        "address_x": "Wrap",
+        "address_y": "Clamp"
+      }
+    },
+    {
+      "art_id": "ART-008",
+      "path": "ArtSource/v0.1.0/Sky/T_Cloud_Fair.png",
+      "kind": "texture",
+      "bytes": 1810520,
+      "sha256": "2c5245d8ceebe4e649c59ba97209c78804acc46f764f98da75649b1b97af6d19",
+      "unreal_destination": "/Game/Sky",
+      "origin": "Made for The Winds of Murim; original procedural source art",
+      "license": "Original project source; no third-party art input",
+      "authoring_script": "paint_textures.py",
+      "contract_import_settings": {
+        "compression": "Default",
+        "mipmaps": true,
+        "texture_group": "Skybox",
+        "max_texture_size": 4096,
+        "srgb": true,
+        "nanite": true,
+        "address_x": "Wrap",
+        "address_y": "Wrap"
+      }
+    },
+    {
+      "art_id": "ART-008",
+      "path": "ArtSource/v0.1.0/Sky/T_Cloud_Deck.png",
+      "kind": "texture",
+      "bytes": 1795892,
+      "sha256": "b102f9780e9b2f73fd2ffa183fdf1a617d3b0648f11f8067967f1157cae4343c",
+      "unreal_destination": "/Game/Sky",
+      "origin": "Made for The Winds of Murim; original procedural source art",
+      "license": "Original project source; no third-party art input",
+      "authoring_script": "paint_textures.py",
+      "contract_import_settings": {
+        "compression": "Default",
+        "mipmaps": true,
+        "texture_group": "Skybox",
+        "max_texture_size": 4096,
+        "srgb": true,
+        "nanite": true,
+        "address_x": "Wrap",
+        "address_y": "Wrap"
+      }
+    },
+    {
+      "art_id": "ART-008",
+      "path": "ArtSource/v0.1.0/Sky/T_Cloud_Precip.png",
+      "kind": "texture",
+      "bytes": 1623391,
+      "sha256": "8ab8baf06fcb50025f69aedc48acae8e838495ff31b64c92ab79a1aa58a324a7",
+      "unreal_destination": "/Game/Sky",
+      "origin": "Made for The Winds of Murim; original procedural source art",
+      "license": "Original project source; no third-party art input",
+      "authoring_script": "paint_textures.py",
+      "contract_import_settings": {
+        "compression": "Default",
+        "mipmaps": true,
+        "texture_group": "Skybox",
+        "max_texture_size": 4096,
+        "srgb": true,
+        "nanite": true,
+        "address_x": "Wrap",
+        "address_y": "Wrap"
+      }
+    },
+    {
+      "art_id": "ART-010",
+      "path": "ArtSource/v0.1.0/FX/T_FX_RainStreak.png",
+      "kind": "texture",
+      "bytes": 1350,
+      "sha256": "def4c50e2616935308a1677aab979c9804fbfa336626c57ead6acb718d1ce43f",
+      "unreal_destination": "/Game/FX",
+      "origin": "Made for The Winds of Murim; original procedural source art",
+      "license": "Original project source; no third-party art input",
+      "authoring_script": "paint_textures.py",
+      "contract_import_settings": {
+        "compression": "Default",
+        "mipmaps": true,
+        "texture_group": "Effects",
+        "max_texture_size": 256,
+        "srgb": true,
+        "nanite": true,
+        "address_x": "Clamp",
+        "address_y": "Clamp"
+      }
+    },
+    {
+      "art_id": "ART-010",
+      "path": "ArtSource/v0.1.0/FX/T_FX_Snowflake.png",
+      "kind": "texture",
+      "bytes": 4860,
+      "sha256": "d7e72960f3da96ee3c39a956b5086073bddb55831c9b0db436b875d2e9d8465e",
+      "unreal_destination": "/Game/FX",
+      "origin": "Made for The Winds of Murim; original procedural source art",
+      "license": "Original project source; no third-party art input",
+      "authoring_script": "paint_textures.py",
+      "contract_import_settings": {
+        "compression": "Default",
+        "mipmaps": true,
+        "texture_group": "Effects",
+        "max_texture_size": 256,
+        "srgb": true,
+        "nanite": true,
+        "address_x": "Clamp",
+        "address_y": "Clamp"
+      }
+    },
+    {
+      "art_id": "ART-011",
+      "path": "ArtSource/v0.1.0/FX/T_FX_Leaves.png",
+      "kind": "texture",
+      "bytes": 34383,
+      "sha256": "049cd834e5fefabb0d146651f334d55faa8b2bff2fbcbae1b2d6216094fdc176",
+      "unreal_destination": "/Game/FX",
+      "origin": "Made for The Winds of Murim; original procedural source art",
+      "license": "Original project source; no third-party art input",
+      "authoring_script": "paint_textures.py",
+      "contract_import_settings": {
+        "compression": "Default",
+        "mipmaps": true,
+        "texture_group": "Effects",
+        "max_texture_size": 256,
+        "srgb": true,
+        "nanite": true,
+        "address_x": "Clamp",
+        "address_y": "Clamp"
+      }
+    },
+    {
+      "art_id": "ART-012",
+      "path": "ArtSource/v0.1.0/UI/T_UI_ClockFrame.png",
+      "kind": "texture",
+      "bytes": 692,
+      "sha256": "39978a272d7ec874e7722b75db349b25b3e851209fa474335bc19442e785de61",
+      "unreal_destination": "/Game/UI/Art",
+      "origin": "Made for The Winds of Murim; original procedural source art",
+      "license": "Original project source; no third-party art input",
+      "authoring_script": "paint_ui.py",
+      "contract_import_settings": {
+        "compression": "UserInterface2D",
+        "mipmaps": false,
+        "texture_group": "UI",
+        "max_texture_size": 4096,
+        "srgb": true,
+        "nanite": true,
+        "address_x": "Clamp",
+        "address_y": "Clamp"
+      }
+    },
+    {
+      "art_id": "ART-012",
+      "path": "ArtSource/v0.1.0/UI/T_UI_DialFace.png",
+      "kind": "texture",
+      "bytes": 4980,
+      "sha256": "3f24b18ea2868ac57e71cf9bc88454ae30a4ffd222c18f85455af5a3d823d92e",
+      "unreal_destination": "/Game/UI/Art",
+      "origin": "Made for The Winds of Murim; original procedural source art",
+      "license": "Original project source; no third-party art input",
+      "authoring_script": "paint_ui.py",
+      "contract_import_settings": {
+        "compression": "UserInterface2D",
+        "mipmaps": false,
+        "texture_group": "UI",
+        "max_texture_size": 4096,
+        "srgb": true,
+        "nanite": true,
+        "address_x": "Clamp",
+        "address_y": "Clamp"
+      }
+    },
+    {
+      "art_id": "ART-012",
+      "path": "ArtSource/v0.1.0/UI/T_UI_DialSun.png",
+      "kind": "texture",
+      "bytes": 1156,
+      "sha256": "f61ea1069890a4a62174b73199bd9cd03532178d7a6802c6d225271a7cadca61",
+      "unreal_destination": "/Game/UI/Art",
+      "origin": "Made for The Winds of Murim; original procedural source art",
+      "license": "Original project source; no third-party art input",
+      "authoring_script": "paint_ui.py",
+      "contract_import_settings": {
+        "compression": "UserInterface2D",
+        "mipmaps": false,
+        "texture_group": "UI",
+        "max_texture_size": 4096,
+        "srgb": true,
+        "nanite": true,
+        "address_x": "Clamp",
+        "address_y": "Clamp"
+      }
+    },
+    {
+      "art_id": "ART-012",
+      "path": "ArtSource/v0.1.0/UI/T_UI_DialMoon.png",
+      "kind": "texture",
+      "bytes": 1107,
+      "sha256": "730137ad344d9c2b99a669a385492054c010cde848bab459bb33f35bed1cc052",
+      "unreal_destination": "/Game/UI/Art",
+      "origin": "Made for The Winds of Murim; original procedural source art",
+      "license": "Original project source; no third-party art input",
+      "authoring_script": "paint_ui.py",
+      "contract_import_settings": {
+        "compression": "UserInterface2D",
+        "mipmaps": false,
+        "texture_group": "UI",
+        "max_texture_size": 4096,
+        "srgb": true,
+        "nanite": true,
+        "address_x": "Clamp",
+        "address_y": "Clamp"
+      }
+    },
+    {
+      "art_id": "ART-012",
+      "path": "ArtSource/v0.1.0/UI/T_UI_Weather_Clear.png",
+      "kind": "texture",
+      "bytes": 1335,
+      "sha256": "935209a5f571f67614718b07343d8b5d4b57f3db61086f1e8f8d58858b224679",
+      "unreal_destination": "/Game/UI/Art",
+      "origin": "Made for The Winds of Murim; original procedural source art",
+      "license": "Original project source; no third-party art input",
+      "authoring_script": "paint_ui.py",
+      "contract_import_settings": {
+        "compression": "UserInterface2D",
+        "mipmaps": false,
+        "texture_group": "UI",
+        "max_texture_size": 4096,
+        "srgb": true,
+        "nanite": true,
+        "address_x": "Clamp",
+        "address_y": "Clamp"
+      }
+    },
+    {
+      "art_id": "ART-012",
+      "path": "ArtSource/v0.1.0/UI/T_UI_Weather_Overcast.png",
+      "kind": "texture",
+      "bytes": 1340,
+      "sha256": "8ca87eafd9bd2bdd1f401d3cd558bd15e3275ca09b93fcc3a906aafc14133940",
+      "unreal_destination": "/Game/UI/Art",
+      "origin": "Made for The Winds of Murim; original procedural source art",
+      "license": "Original project source; no third-party art input",
+      "authoring_script": "paint_ui.py",
+      "contract_import_settings": {
+        "compression": "UserInterface2D",
+        "mipmaps": false,
+        "texture_group": "UI",
+        "max_texture_size": 4096,
+        "srgb": true,
+        "nanite": true,
+        "address_x": "Clamp",
+        "address_y": "Clamp"
+      }
+    },
+    {
+      "art_id": "ART-012",
+      "path": "ArtSource/v0.1.0/UI/T_UI_Weather_Rain.png",
+      "kind": "texture",
+      "bytes": 1624,
+      "sha256": "524c04d5edfcbaabd1e163385f56b667552aed53e2a71071b55da06b78119510",
+      "unreal_destination": "/Game/UI/Art",
+      "origin": "Made for The Winds of Murim; original procedural source art",
+      "license": "Original project source; no third-party art input",
+      "authoring_script": "paint_ui.py",
+      "contract_import_settings": {
+        "compression": "UserInterface2D",
+        "mipmaps": false,
+        "texture_group": "UI",
+        "max_texture_size": 4096,
+        "srgb": true,
+        "nanite": true,
+        "address_x": "Clamp",
+        "address_y": "Clamp"
+      }
+    },
+    {
+      "art_id": "ART-012",
+      "path": "ArtSource/v0.1.0/UI/T_UI_Weather_Mist.png",
+      "kind": "texture",
+      "bytes": 348,
+      "sha256": "6a99f75493d1dab828fc361e8ba3deb5af4a20acffd452ad2a1d846f5be32264",
+      "unreal_destination": "/Game/UI/Art",
+      "origin": "Made for The Winds of Murim; original procedural source art",
+      "license": "Original project source; no third-party art input",
+      "authoring_script": "paint_ui.py",
+      "contract_import_settings": {
+        "compression": "UserInterface2D",
+        "mipmaps": false,
+        "texture_group": "UI",
+        "max_texture_size": 4096,
+        "srgb": true,
+        "nanite": true,
+        "address_x": "Clamp",
+        "address_y": "Clamp"
+      }
+    },
+    {
+      "art_id": "ART-012",
+      "path": "ArtSource/v0.1.0/UI/T_UI_Weather_Snow.png",
+      "kind": "texture",
+      "bytes": 2420,
+      "sha256": "cefd628f7a1a172b71cee5fd24ee975e3b3e55b6d08f1b41e8d76358cc3ff8df",
+      "unreal_destination": "/Game/UI/Art",
+      "origin": "Made for The Winds of Murim; original procedural source art",
+      "license": "Original project source; no third-party art input",
+      "authoring_script": "paint_ui.py",
+      "contract_import_settings": {
+        "compression": "UserInterface2D",
+        "mipmaps": false,
+        "texture_group": "UI",
+        "max_texture_size": 4096,
+        "srgb": true,
+        "nanite": true,
+        "address_x": "Clamp",
+        "address_y": "Clamp"
+      }
+    },
+    {
+      "art_id": "ART-012",
+      "path": "ArtSource/v0.1.0/UI/T_UI_Button_Normal.png",
+      "kind": "texture",
+      "bytes": 544,
+      "sha256": "641a2a41de38785e4d32c17c3a7ab8039ca732a38d929f21c7e94003f326e44b",
+      "unreal_destination": "/Game/UI/Art",
+      "origin": "Made for The Winds of Murim; original procedural source art",
+      "license": "Original project source; no third-party art input",
+      "authoring_script": "paint_ui.py",
+      "contract_import_settings": {
+        "compression": "UserInterface2D",
+        "mipmaps": false,
+        "texture_group": "UI",
+        "max_texture_size": 4096,
+        "srgb": true,
+        "nanite": true,
+        "address_x": "Clamp",
+        "address_y": "Clamp"
+      }
+    },
+    {
+      "art_id": "ART-012",
+      "path": "ArtSource/v0.1.0/UI/T_UI_Button_Hover.png",
+      "kind": "texture",
+      "bytes": 742,
+      "sha256": "7bb775c929666e7fa3a300b29b4cf08bf4b0bf83d73f6c9c74e6a980b5ec2ef1",
+      "unreal_destination": "/Game/UI/Art",
+      "origin": "Made for The Winds of Murim; original procedural source art",
+      "license": "Original project source; no third-party art input",
+      "authoring_script": "paint_ui.py",
+      "contract_import_settings": {
+        "compression": "UserInterface2D",
+        "mipmaps": false,
+        "texture_group": "UI",
+        "max_texture_size": 4096,
+        "srgb": true,
+        "nanite": true,
+        "address_x": "Clamp",
+        "address_y": "Clamp"
+      }
+    },
+    {
+      "art_id": "ART-012",
+      "path": "ArtSource/v0.1.0/UI/T_UI_Button_Pressed.png",
+      "kind": "texture",
+      "bytes": 668,
+      "sha256": "934105c01d9276215793283bf207ff019a18e68cc5b296f1bf6060228e1720ea",
+      "unreal_destination": "/Game/UI/Art",
+      "origin": "Made for The Winds of Murim; original procedural source art",
+      "license": "Original project source; no third-party art input",
+      "authoring_script": "paint_ui.py",
+      "contract_import_settings": {
+        "compression": "UserInterface2D",
+        "mipmaps": false,
+        "texture_group": "UI",
+        "max_texture_size": 4096,
+        "srgb": true,
+        "nanite": true,
+        "address_x": "Clamp",
+        "address_y": "Clamp"
+      }
+    },
+    {
+      "art_id": "ART-012",
+      "path": "ArtSource/v0.1.0/UI/T_UI_Button_Selected.png",
+      "kind": "texture",
+      "bytes": 828,
+      "sha256": "3d1c58ce1a8c5f694f1a3a6a973098eef6f3b6d2bf619c8d60ffc8e8493fd3fe",
+      "unreal_destination": "/Game/UI/Art",
+      "origin": "Made for The Winds of Murim; original procedural source art",
+      "license": "Original project source; no third-party art input",
+      "authoring_script": "paint_ui.py",
+      "contract_import_settings": {
+        "compression": "UserInterface2D",
+        "mipmaps": false,
+        "texture_group": "UI",
+        "max_texture_size": 4096,
+        "srgb": true,
+        "nanite": true,
+        "address_x": "Clamp",
+        "address_y": "Clamp"
+      }
+    },
+    {
+      "art_id": "ART-013",
+      "path": "ArtSource/v0.1.0/UI/T_UI_KeyRefSheet.png",
+      "kind": "texture",
+      "bytes": 692,
+      "sha256": "39978a272d7ec874e7722b75db349b25b3e851209fa474335bc19442e785de61",
+      "unreal_destination": "/Game/UI/Art",
+      "origin": "Made for The Winds of Murim; original procedural source art",
+      "license": "Original project source; no third-party art input",
+      "authoring_script": "paint_ui.py",
+      "contract_import_settings": {
+        "compression": "UserInterface2D",
+        "mipmaps": false,
+        "texture_group": "UI",
+        "max_texture_size": 4096,
+        "srgb": true,
+        "nanite": true,
+        "address_x": "Clamp",
+        "address_y": "Clamp"
+      }
+    },
+    {
+      "art_id": "ART-013",
+      "path": "ArtSource/v0.1.0/UI/T_UI_KeyCap.png",
+      "kind": "texture",
+      "bytes": 526,
+      "sha256": "db68d16f2e58f22147c22c35dc45de2f7504c4e251d7b56769e0e3fc7d0ebf5f",
+      "unreal_destination": "/Game/UI/Art",
+      "origin": "Made for The Winds of Murim; original procedural source art",
+      "license": "Original project source; no third-party art input",
+      "authoring_script": "paint_ui.py",
+      "contract_import_settings": {
+        "compression": "UserInterface2D",
+        "mipmaps": false,
+        "texture_group": "UI",
+        "max_texture_size": 4096,
+        "srgb": true,
+        "nanite": true,
+        "address_x": "Clamp",
+        "address_y": "Clamp"
+      }
+    },
+    {
+      "art_id": "ART-013",
+      "path": "ArtSource/v0.1.0/UI/T_UI_Picto_Wheel.png",
+      "kind": "texture",
+      "bytes": 2986,
+      "sha256": "76066592a4279438638bf515cb8f35c2a6034a26491902d609921bc79240af26",
+      "unreal_destination": "/Game/UI/Art",
+      "origin": "Made for The Winds of Murim; original procedural source art",
+      "license": "Original project source; no third-party art input",
+      "authoring_script": "paint_ui.py",
+      "contract_import_settings": {
+        "compression": "UserInterface2D",
+        "mipmaps": false,
+        "texture_group": "UI",
+        "max_texture_size": 4096,
+        "srgb": true,
+        "nanite": true,
+        "address_x": "Clamp",
+        "address_y": "Clamp"
+      }
+    },
+    {
+      "art_id": "ART-013",
+      "path": "ArtSource/v0.1.0/UI/T_UI_Picto_MiddleDrag.png",
+      "kind": "texture",
+      "bytes": 3244,
+      "sha256": "56e0bec89e7fa27b1d9e38661c37c05ebb8b1c53c9e1b0ee596a420515540464",
+      "unreal_destination": "/Game/UI/Art",
+      "origin": "Made for The Winds of Murim; original procedural source art",
+      "license": "Original project source; no third-party art input",
+      "authoring_script": "paint_ui.py",
+      "contract_import_settings": {
+        "compression": "UserInterface2D",
+        "mipmaps": false,
+        "texture_group": "UI",
+        "max_texture_size": 4096,
+        "srgb": true,
+        "nanite": true,
+        "address_x": "Clamp",
+        "address_y": "Clamp"
+      }
+    },
+    {
+      "art_id": "ART-013",
+      "path": "ArtSource/v0.1.0/UI/T_UI_Picto_LeftClick.png",
+      "kind": "texture",
+      "bytes": 2315,
+      "sha256": "d06e59b31e425636b6be888261dad1d2b711614b4ee913ea54e1baa78a991abc",
+      "unreal_destination": "/Game/UI/Art",
+      "origin": "Made for The Winds of Murim; original procedural source art",
+      "license": "Original project source; no third-party art input",
+      "authoring_script": "paint_ui.py",
+      "contract_import_settings": {
+        "compression": "UserInterface2D",
+        "mipmaps": false,
+        "texture_group": "UI",
+        "max_texture_size": 4096,
+        "srgb": true,
+        "nanite": true,
+        "address_x": "Clamp",
+        "address_y": "Clamp"
+      }
+    },
+    {
+      "art_id": "ART-013",
+      "path": "ArtSource/v0.1.0/UI/T_UI_Picto_ScreenEdge.png",
+      "kind": "texture",
+      "bytes": 1248,
+      "sha256": "b6ad7edcdde44df25e3d92b3d3507124303478b0d684b852c2682f3b68216c7f",
+      "unreal_destination": "/Game/UI/Art",
+      "origin": "Made for The Winds of Murim; original procedural source art",
+      "license": "Original project source; no third-party art input",
+      "authoring_script": "paint_ui.py",
+      "contract_import_settings": {
+        "compression": "UserInterface2D",
+        "mipmaps": false,
+        "texture_group": "UI",
+        "max_texture_size": 4096,
+        "srgb": true,
+        "nanite": true,
+        "address_x": "Clamp",
+        "address_y": "Clamp"
+      }
+    },
+    {
+      "art_id": "ART-014",
+      "path": "ArtSource/v0.1.0/UI/T_UI_MenuSheet.png",
+      "kind": "texture",
+      "bytes": 692,
+      "sha256": "39978a272d7ec874e7722b75db349b25b3e851209fa474335bc19442e785de61",
+      "unreal_destination": "/Game/UI/Art",
+      "origin": "Made for The Winds of Murim; original procedural source art",
+      "license": "Original project source; no third-party art input",
+      "authoring_script": "paint_ui.py",
+      "contract_import_settings": {
+        "compression": "UserInterface2D",
+        "mipmaps": false,
+        "texture_group": "UI",
+        "max_texture_size": 4096,
+        "srgb": true,
+        "nanite": true,
+        "address_x": "Clamp",
+        "address_y": "Clamp"
+      }
+    },
+    {
+      "art_id": "ART-014",
+      "path": "ArtSource/v0.1.0/UI/T_UI_MenuButton_Normal.png",
+      "kind": "texture",
+      "bytes": 548,
+      "sha256": "18083055a13c923ecdb43e44a8f33371539786fafccaa6434badf62307135bb1",
+      "unreal_destination": "/Game/UI/Art",
+      "origin": "Made for The Winds of Murim; original procedural source art",
+      "license": "Original project source; no third-party art input",
+      "authoring_script": "paint_ui.py",
+      "contract_import_settings": {
+        "compression": "UserInterface2D",
+        "mipmaps": false,
+        "texture_group": "UI",
+        "max_texture_size": 4096,
+        "srgb": true,
+        "nanite": true,
+        "address_x": "Clamp",
+        "address_y": "Clamp"
+      }
+    },
+    {
+      "art_id": "ART-014",
+      "path": "ArtSource/v0.1.0/UI/T_UI_MenuButton_Hover.png",
+      "kind": "texture",
+      "bytes": 731,
+      "sha256": "5cbd3a0e93f114ad481688b51ebb4bcabd378d39f3d42d6a37e6eca54f4ad324",
+      "unreal_destination": "/Game/UI/Art",
+      "origin": "Made for The Winds of Murim; original procedural source art",
+      "license": "Original project source; no third-party art input",
+      "authoring_script": "paint_ui.py",
+      "contract_import_settings": {
+        "compression": "UserInterface2D",
+        "mipmaps": false,
+        "texture_group": "UI",
+        "max_texture_size": 4096,
+        "srgb": true,
+        "nanite": true,
+        "address_x": "Clamp",
+        "address_y": "Clamp"
+      }
+    },
+    {
+      "art_id": "ART-014",
+      "path": "ArtSource/v0.1.0/UI/T_UI_MenuButton_Pressed.png",
+      "kind": "texture",
+      "bytes": 676,
+      "sha256": "6ff5e7d54fe51332d2a5ec3025a130e195aa0f129fed787b49842b28df6cb7d6",
+      "unreal_destination": "/Game/UI/Art",
+      "origin": "Made for The Winds of Murim; original procedural source art",
+      "license": "Original project source; no third-party art input",
+      "authoring_script": "paint_ui.py",
+      "contract_import_settings": {
+        "compression": "UserInterface2D",
+        "mipmaps": false,
+        "texture_group": "UI",
+        "max_texture_size": 4096,
+        "srgb": true,
+        "nanite": true,
+        "address_x": "Clamp",
+        "address_y": "Clamp"
+      }
+    },
+    {
+      "art_id": "ART-015",
+      "path": "ArtSource/v0.1.0/UI/Fonts/EBGaramond-Bold.ttf",
+      "kind": "font",
+      "bytes": 521700,
+      "sha256": "319271b745127d8f8fa2d10a2ce5dd6f8f63d426b4b94a213f063c71987cdf9f",
+      "unreal_destination": "/Game/UI/Fonts",
+      "origin": "EB Garamond / EB Garamond Project Authors",
+      "download_url": "https://raw.githubusercontent.com/google/fonts/main/ofl/ebgaramond/EBGaramond%5Bwght%5D.ttf",
+      "source_sha256": "ef9512f92f6d579e5dc75af59a5a4b1b8b47d2eda89e00b954d44520e5369027",
+      "license": "SIL Open Font License 1.1",
+      "license_url": "https://raw.githubusercontent.com/google/fonts/main/ofl/ebgaramond/OFL.txt",
+      "license_file": "ArtSource/v0.1.0/UI/Fonts/EBGaramond-Bold-LICENSE.txt",
+      "processing": "Static instance of wght=700; static naming and style metadata set; glyph design unchanged"
+    },
+    {
+      "art_id": "ART-015",
+      "path": "ArtSource/v0.1.0/UI/Fonts/EBGaramond-Regular.ttf",
+      "kind": "font",
+      "bytes": 519024,
+      "sha256": "d93b03c1b330b9c3e004630acf80737cd84f3ad0990dd8c14394123ed8908f0e",
+      "unreal_destination": "/Game/UI/Fonts",
+      "origin": "EB Garamond / EB Garamond Project Authors",
+      "download_url": "https://raw.githubusercontent.com/google/fonts/main/ofl/ebgaramond/EBGaramond%5Bwght%5D.ttf",
+      "source_sha256": "ef9512f92f6d579e5dc75af59a5a4b1b8b47d2eda89e00b954d44520e5369027",
+      "license": "SIL Open Font License 1.1",
+      "license_url": "https://raw.githubusercontent.com/google/fonts/main/ofl/ebgaramond/OFL.txt",
+      "license_file": "ArtSource/v0.1.0/UI/Fonts/EBGaramond-Regular-LICENSE.txt",
+      "processing": "Static instance of wght=400; static naming and style metadata set; glyph design unchanged"
+    },
+    {
+      "art_id": "ART-016",
+      "path": "ArtSource/v0.1.0/UI/T_UI_LoadingMark.png",
+      "kind": "texture",
+      "bytes": 3402,
+      "sha256": "0391862bd161069eb59cb11b817776758eea7875be348a16df0bfe7dd590bfc8",
+      "unreal_destination": "/Game/UI/Art",
+      "origin": "Made for The Winds of Murim; original procedural source art",
+      "license": "Original project source; no third-party art input",
+      "authoring_script": "paint_ui.py",
+      "contract_import_settings": {
+        "compression": "UserInterface2D",
+        "mipmaps": false,
+        "texture_group": "UI",
+        "max_texture_size": 4096,
+        "srgb": true,
+        "nanite": true,
+        "address_x": "Clamp",
+        "address_y": "Clamp"
+      }
+    }
+  ]
+}

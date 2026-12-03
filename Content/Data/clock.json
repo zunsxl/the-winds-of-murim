@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "ordinaryTicksPerSecond": 100,
+  "speedMultipliers": [1, 3, 8],
+  "daysPerSeason": 6,
+  "startTickOfDay": 2400,
+  "seasonBlendTicks": 36000,
+  "leafRampTicks": 12000,
+  "maxRealDeltaSeconds": 0.25
+}

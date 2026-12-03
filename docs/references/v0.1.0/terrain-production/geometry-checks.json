@@ -1,0 +1,78 @@
+{
+  "scope": "Exported source geometry regression checks; sampled camera poses, no Unreal runtime claim",
+  "channel_flow": [
+    {
+      "name": "North stream",
+      "samples": 451,
+      "max_downstream_rise_m": 0.0,
+      "rise_at_north_east_m": [
+        610.0,
+        -440.0
+      ],
+      "source_elevation_m": 104.0,
+      "mouth_elevation_m": 15.311640739440918
+    },
+    {
+      "name": "Middle stream",
+      "samples": 451,
+      "max_downstream_rise_m": 0.000873565673828125,
+      "rise_at_north_east_m": [
+        291.8709,
+        327.1015
+      ],
+      "source_elevation_m": 93.99609375,
+      "mouth_elevation_m": 12.731871604919434
+    },
+    {
+      "name": "South stream",
+      "samples": 451,
+      "max_downstream_rise_m": 0.004216432571411133,
+      "rise_at_north_east_m": [
+        -564.6424,
+        385.3772
+      ],
+      "source_elevation_m": 76.0,
+      "mouth_elevation_m": 2.53515625
+    },
+    {
+      "name": "River",
+      "samples": 1851,
+      "max_downstream_rise_m": 0.0,
+      "rise_at_north_east_m": [
+        500.0,
+        300.2199
+      ],
+      "source_elevation_m": 15.311640739440918,
+      "mouth_elevation_m": -15.2109375
+    }
+  ],
+  "cap_transition": [
+    {
+      "axis": 0,
+      "max_adjacent_2m_step_m": 2.078125,
+      "north_east_m": [
+        -838.0,
+        -462.0
+      ]
+    },
+    {
+      "axis": 1,
+      "max_adjacent_2m_step_m": 2.15625,
+      "north_east_m": [
+        14.0,
+        -700.0
+      ]
+    }
+  ],
+  "river_termination": {
+    "poses_tested": 127008,
+    "target_sightlines_in_frame": 63644,
+    "least_occlusion_margin_m": 87.9768115442871,
+    "visible_reproductions": []
+  },
+  "checks": {
+    "downhill_channels_within_3cm_raster_tolerance": true,
+    "no_5m_step_in_cap_transition": true,
+    "termination_occluded_in_sampled_views": true
+  }
+}

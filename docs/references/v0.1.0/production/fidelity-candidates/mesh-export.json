@@ -1,0 +1,192 @@
+[
+  {
+    "path": "docs/references/v0.1.0/production/fidelity-candidates/source-preview/Trees/SM_TreeGold_A.fbx",
+    "vertices": 19892,
+    "triangles": 18708,
+    "min_z_m": 0.0,
+    "max_z_m": 18.0,
+    "radius_m": 6.894999977017072,
+    "material_slots": 1,
+    "uv_layers": 1
+  },
+  {
+    "path": "docs/references/v0.1.0/production/fidelity-candidates/source-preview/Trees/SM_TreeGold_B.fbx",
+    "vertices": 19892,
+    "triangles": 18708,
+    "min_z_m": 0.0,
+    "max_z_m": 18.0,
+    "radius_m": 6.895000267679325,
+    "material_slots": 1,
+    "uv_layers": 1
+  },
+  {
+    "path": "docs/references/v0.1.0/production/fidelity-candidates/source-preview/Trees/SM_TreeRed_A.fbx",
+    "vertices": 19892,
+    "triangles": 18708,
+    "min_z_m": 0.0,
+    "max_z_m": 16.0,
+    "radius_m": 5.909999827855562,
+    "material_slots": 1,
+    "uv_layers": 1
+  },
+  {
+    "path": "docs/references/v0.1.0/production/fidelity-candidates/source-preview/Trees/SM_TreeRed_B.fbx",
+    "vertices": 19892,
+    "triangles": 18708,
+    "min_z_m": 0.0,
+    "max_z_m": 16.0,
+    "radius_m": 5.909999768663944,
+    "material_slots": 1,
+    "uv_layers": 1
+  },
+  {
+    "path": "docs/references/v0.1.0/production/fidelity-candidates/source-preview/Trees/SM_TreeBlossom_A.fbx",
+    "vertices": 16570,
+    "triangles": 15628,
+    "min_z_m": 0.0,
+    "max_z_m": 9.0,
+    "radius_m": 4.924999988986955,
+    "material_slots": 1,
+    "uv_layers": 1
+  },
+  {
+    "path": "docs/references/v0.1.0/production/fidelity-candidates/source-preview/Trees/SM_TreeBlossom_B.fbx",
+    "vertices": 16570,
+    "triangles": 15628,
+    "min_z_m": 0.0,
+    "max_z_m": 9.0,
+    "radius_m": 4.924999937108297,
+    "material_slots": 1,
+    "uv_layers": 1
+  },
+  {
+    "path": "docs/references/v0.1.0/production/fidelity-candidates/source-preview/Trees/SM_TreePine_A.fbx",
+    "vertices": 15463,
+    "triangles": 13120,
+    "min_z_m": 0.0,
+    "max_z_m": 20.0,
+    "radius_m": 3.9400000235110384,
+    "material_slots": 1,
+    "uv_layers": 1
+  },
+  {
+    "path": "docs/references/v0.1.0/production/fidelity-candidates/source-preview/Trees/SM_TreePine_B.fbx",
+    "vertices": 15463,
+    "triangles": 13120,
+    "min_z_m": 0.0,
+    "max_z_m": 20.0,
+    "radius_m": 3.9399999770347347,
+    "material_slots": 1,
+    "uv_layers": 1
+  },
+  {
+    "path": "docs/references/v0.1.0/production/fidelity-candidates/source-preview/Ranges/SM_DistantRanges.fbx",
+    "vertices": 39101,
+    "triangles": 76800,
+    "min_z_m": -30.0,
+    "max_z_m": 2000.0,
+    "radius_m": 15999.990798310353,
+    "material_slots": 1,
+    "uv_layers": 1
+  },
+  {
+    "path": "docs/references/v0.1.0/production/fidelity-candidates/source-preview/Undergrowth/SM_TallGrass.fbx",
+    "vertices": 120,
+    "triangles": 60,
+    "min_z_m": 0.0,
+    "max_z_m": 0.9,
+    "radius_m": 0.7387499977923174,
+    "material_slots": 1,
+    "uv_layers": 1
+  },
+  {
+    "path": "docs/references/v0.1.0/production/fidelity-candidates/source-preview/Undergrowth/SM_Shrub.fbx",
+    "vertices": 472,
+    "triangles": 398,
+    "min_z_m": 0.0,
+    "max_z_m": 1.6,
+    "radius_m": 0.7879999494404069,
+    "material_slots": 1,
+    "uv_layers": 1
+  },
+  {
+    "path": "docs/references/v0.1.0/production/fidelity-candidates/source-preview/Undergrowth/SM_Wildflower.fbx",
+    "vertices": 80,
+    "triangles": 40,
+    "min_z_m": 0.0,
+    "max_z_m": 0.5,
+    "radius_m": 0.7276393302781718,
+    "material_slots": 1,
+    "uv_layers": 1
+  },
+  {
+    "path": "docs/references/v0.1.0/production/fidelity-candidates/source-preview/Undergrowth/SM_Reed.fbx",
+    "vertices": 160,
+    "triangles": 80,
+    "min_z_m": 0.0,
+    "max_z_m": 2.0,
+    "radius_m": 0.6402499959057534,
+    "material_slots": 1,
+    "uv_layers": 1
+  },
+  {
+    "path": "docs/references/v0.1.0/production/fidelity-candidates/source-preview/Rock/SM_CliffFace_A.fbx",
+    "vertices": 27602,
+    "triangles": 55200,
+    "min_z_m": 0.0,
+    "max_z_m": 30.0,
+    "radius_m": 19.34420335822863,
+    "material_slots": 1,
+    "uv_layers": 1
+  },
+  {
+    "path": "docs/references/v0.1.0/production/fidelity-candidates/source-preview/Rock/SM_CliffFace_B.fbx",
+    "vertices": 27602,
+    "triangles": 55200,
+    "min_z_m": 0.0,
+    "max_z_m": 30.0,
+    "radius_m": 17.069483977819303,
+    "material_slots": 1,
+    "uv_layers": 1
+  },
+  {
+    "path": "docs/references/v0.1.0/production/fidelity-candidates/source-preview/Rock/SM_Outcrop_A.fbx",
+    "vertices": 6210,
+    "triangles": 12416,
+    "min_z_m": 0.0,
+    "max_z_m": 8.0,
+    "radius_m": 18.190879247736174,
+    "material_slots": 1,
+    "uv_layers": 1
+  },
+  {
+    "path": "docs/references/v0.1.0/production/fidelity-candidates/source-preview/Rock/SM_Outcrop_B.fbx",
+    "vertices": 6210,
+    "triangles": 12416,
+    "min_z_m": 0.0,
+    "max_z_m": 8.0,
+    "radius_m": 19.558288027433328,
+    "material_slots": 1,
+    "uv_layers": 1
+  },
+  {
+    "path": "docs/references/v0.1.0/production/fidelity-candidates/source-preview/Rock/SM_Boulder_A.fbx",
+    "vertices": 3682,
+    "triangles": 7360,
+    "min_z_m": 0.0,
+    "max_z_m": 2.0,
+    "radius_m": 2.287594185705504,
+    "material_slots": 1,
+    "uv_layers": 1
+  },
+  {
+    "path": "docs/references/v0.1.0/production/fidelity-candidates/source-preview/Rock/SM_Boulder_B.fbx",
+    "vertices": 3682,
+    "triangles": 7360,
+    "min_z_m": 0.0,
+    "max_z_m": 2.0,
+    "radius_m": 2.5186020259074913,
+    "material_slots": 1,
+    "uv_layers": 1
+  }
+]

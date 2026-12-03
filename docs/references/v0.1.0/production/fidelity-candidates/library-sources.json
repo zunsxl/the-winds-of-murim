@@ -1,0 +1,430 @@
+[
+  {
+    "asset": "rock_face_01",
+    "channel": "fbx",
+    "resolution": "2k",
+    "source_file": "fidelity-candidates/library/rock_face_01_fbx_2k.fbx",
+    "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/fbx/2k/rock_face_01/rock_face_01_2k.fbx",
+    "source_sha256": "c459ad32e8a0253db5efcf21d292a5c8308e1d07637dbbeb701ae193d9b622ae",
+    "origin": "Poly Haven / Rock Face 01",
+    "authors": {
+      "Dario Barresi": "All"
+    },
+    "asset_url": "https://polyhaven.com/a/rock_face_01",
+    "license": "CC0 1.0",
+    "license_url": "https://polyhaven.com/license"
+  },
+  {
+    "asset": "rock_face_01",
+    "channel": "Diffuse",
+    "resolution": "2k",
+    "source_file": "fidelity-candidates/library/rock_face_01_Diffuse_2k.png",
+    "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/png/2k/rock_face_01/rock_face_01_diff_2k.png",
+    "source_sha256": "458474a28ea83335b69dbe074aa71922036b70994e994c1609ab3b2f0e74f5e6",
+    "origin": "Poly Haven / Rock Face 01",
+    "authors": {
+      "Dario Barresi": "All"
+    },
+    "asset_url": "https://polyhaven.com/a/rock_face_01",
+    "license": "CC0 1.0",
+    "license_url": "https://polyhaven.com/license"
+  },
+  {
+    "asset": "rock_face_01",
+    "channel": "nor_dx",
+    "resolution": "2k",
+    "source_file": "fidelity-candidates/library/rock_face_01_nor_dx_2k.png",
+    "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/png/2k/rock_face_01/rock_face_01_nor_dx_2k.png",
+    "source_sha256": "c8956b588531508fe028b6e21c25a50e44b405888a1856cfc55ede6c78562aa9",
+    "origin": "Poly Haven / Rock Face 01",
+    "authors": {
+      "Dario Barresi": "All"
+    },
+    "asset_url": "https://polyhaven.com/a/rock_face_01",
+    "license": "CC0 1.0",
+    "license_url": "https://polyhaven.com/license"
+  },
+  {
+    "asset": "rock_face_02",
+    "channel": "fbx",
+    "resolution": "2k",
+    "source_file": "fidelity-candidates/library/rock_face_02_fbx_2k.fbx",
+    "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/fbx/2k/rock_face_02/rock_face_02_2k.fbx",
+    "source_sha256": "f8bc96d906e4ebfe5f038da1cd2a492131e14dc35d73639ce8802078c11df580",
+    "origin": "Poly Haven / Rock Face 02",
+    "authors": {
+      "Dario Barresi": "All",
+      "Rico Cilliers": "processing"
+    },
+    "asset_url": "https://polyhaven.com/a/rock_face_02",
+    "license": "CC0 1.0",
+    "license_url": "https://polyhaven.com/license"
+  },
+  {
+    "asset": "rock_face_02",
+    "channel": "Diffuse",
+    "resolution": "2k",
+    "source_file": "fidelity-candidates/library/rock_face_02_Diffuse_2k.png",
+    "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/png/2k/rock_face_02/rock_face_02_diff_2k.png",
+    "source_sha256": "fd1b30ecb2c1553837796684658813030cc9aecbbd5a26042ea58d05de6b55f8",
+    "origin": "Poly Haven / Rock Face 02",
+    "authors": {
+      "Dario Barresi": "All",
+      "Rico Cilliers": "processing"
+    },
+    "asset_url": "https://polyhaven.com/a/rock_face_02",
+    "license": "CC0 1.0",
+    "license_url": "https://polyhaven.com/license"
+  },
+  {
+    "asset": "rock_face_02",
+    "channel": "nor_dx",
+    "resolution": "2k",
+    "source_file": "fidelity-candidates/library/rock_face_02_nor_dx_2k.png",
+    "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/png/2k/rock_face_02/rock_face_02_nor_dx_2k.png",
+    "source_sha256": "3d6473c7667626265fcdfa29303d9ac59f1e1f24fb297cfbc367e86087cf5887",
+    "origin": "Poly Haven / Rock Face 02",
+    "authors": {
+      "Dario Barresi": "All",
+      "Rico Cilliers": "processing"
+    },
+    "asset_url": "https://polyhaven.com/a/rock_face_02",
+    "license": "CC0 1.0",
+    "license_url": "https://polyhaven.com/license"
+  },
+  {
+    "asset": "rock_07",
+    "channel": "fbx",
+    "resolution": "1k",
+    "source_file": "fidelity-candidates/library/rock_07_fbx_1k.fbx",
+    "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/fbx/1k/rock_07/rock_07_1k.fbx",
+    "source_sha256": "3c36fbebbedaca6deab892d7384ccbc6cd380fc1492af4fe401e23956da9ce0a",
+    "origin": "Poly Haven / Rock 07",
+    "authors": {
+      "Jenelle van Heerden": "All"
+    },
+    "asset_url": "https://polyhaven.com/a/rock_07",
+    "license": "CC0 1.0",
+    "license_url": "https://polyhaven.com/license"
+  },
+  {
+    "asset": "rock_07",
+    "channel": "Diffuse",
+    "resolution": "1k",
+    "source_file": "fidelity-candidates/library/rock_07_Diffuse_1k.png",
+    "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/png/1k/rock_07/rock_07_diff_1k.png",
+    "source_sha256": "86e26fcb23e53288e23b04a1aa92ce90ff717b7da7b7f4713af6827b7cc0f3f2",
+    "origin": "Poly Haven / Rock 07",
+    "authors": {
+      "Jenelle van Heerden": "All"
+    },
+    "asset_url": "https://polyhaven.com/a/rock_07",
+    "license": "CC0 1.0",
+    "license_url": "https://polyhaven.com/license"
+  },
+  {
+    "asset": "rock_07",
+    "channel": "nor_dx",
+    "resolution": "1k",
+    "source_file": "fidelity-candidates/library/rock_07_nor_dx_1k.png",
+    "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/png/1k/rock_07/rock_07_nor_dx_1k.png",
+    "source_sha256": "2eaa75b22189c1d12fd1a173c67c77eae0368af698ef9a38844763c2663d49f6",
+    "origin": "Poly Haven / Rock 07",
+    "authors": {
+      "Jenelle van Heerden": "All"
+    },
+    "asset_url": "https://polyhaven.com/a/rock_07",
+    "license": "CC0 1.0",
+    "license_url": "https://polyhaven.com/license"
+  },
+  {
+    "asset": "rock_boulder_dry",
+    "channel": "Diffuse",
+    "resolution": "2k",
+    "source_file": "fidelity-candidates/library/rock_boulder_dry_Diffuse_2k.png",
+    "source_url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/rock_boulder_dry/rock_boulder_dry_diff_2k.png",
+    "source_sha256": "bba278641d6cda8c6907ee34b749b0b968a1731ca697470ba64a5819e8288085",
+    "origin": "Poly Haven / Rock Boulder Dry",
+    "authors": {
+      "Dimitrios Savva": "Photography",
+      "Rico Cilliers": "Processing"
+    },
+    "asset_url": "https://polyhaven.com/a/rock_boulder_dry",
+    "license": "CC0 1.0",
+    "license_url": "https://polyhaven.com/license"
+  },
+  {
+    "asset": "rock_boulder_dry",
+    "channel": "nor_dx",
+    "resolution": "2k",
+    "source_file": "fidelity-candidates/library/rock_boulder_dry_nor_dx_2k.png",
+    "source_url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/rock_boulder_dry/rock_boulder_dry_nor_dx_2k.png",
+    "source_sha256": "f2d6c1bb170ab6c2ffd182a4fbe516854ae0f013df15ef7cfa4582d054e0f1a7",
+    "origin": "Poly Haven / Rock Boulder Dry",
+    "authors": {
+      "Dimitrios Savva": "Photography",
+      "Rico Cilliers": "Processing"
+    },
+    "asset_url": "https://polyhaven.com/a/rock_boulder_dry",
+    "license": "CC0 1.0",
+    "license_url": "https://polyhaven.com/license"
+  },
+  {
+    "asset": "grass_ground",
+    "channel": "Diffuse",
+    "resolution": "1k",
+    "source_file": "fidelity-candidates/library/grass_ground_Diffuse_1k.png",
+    "source_url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/grass_ground/grass_ground_diff_1k.png",
+    "source_sha256": "fbab95206455b849677a07372ea2050956afbb559d9da6db946e3e6c02aae6a1",
+    "origin": "Poly Haven / Grass Ground",
+    "authors": {
+      "Charlotte Baglioni": "All"
+    },
+    "asset_url": "https://polyhaven.com/a/grass_ground",
+    "license": "CC0 1.0",
+    "license_url": "https://polyhaven.com/license"
+  },
+  {
+    "asset": "grass_ground",
+    "channel": "nor_dx",
+    "resolution": "1k",
+    "source_file": "fidelity-candidates/library/grass_ground_nor_dx_1k.png",
+    "source_url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/grass_ground/grass_ground_nor_dx_1k.png",
+    "source_sha256": "23b614d2a37c193accf0ed8dbe62da8293a4a5834702fa080f02110f67b32828",
+    "origin": "Poly Haven / Grass Ground",
+    "authors": {
+      "Charlotte Baglioni": "All"
+    },
+    "asset_url": "https://polyhaven.com/a/grass_ground",
+    "license": "CC0 1.0",
+    "license_url": "https://polyhaven.com/license"
+  },
+  {
+    "asset": "leafy_grass",
+    "channel": "Diffuse",
+    "resolution": "1k",
+    "source_file": "fidelity-candidates/library/leafy_grass_Diffuse_1k.png",
+    "source_url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/leafy_grass/leafy_grass_diff_1k.png",
+    "source_sha256": "2a4356e6aef5db70bb803a31fa265321b733b1f77c7c80ac26ae9aa0552f345d",
+    "origin": "Poly Haven / Leafy Grass",
+    "authors": {
+      "Charlotte Baglioni": "All"
+    },
+    "asset_url": "https://polyhaven.com/a/leafy_grass",
+    "license": "CC0 1.0",
+    "license_url": "https://polyhaven.com/license"
+  },
+  {
+    "asset": "leafy_grass",
+    "channel": "nor_dx",
+    "resolution": "1k",
+    "source_file": "fidelity-candidates/library/leafy_grass_nor_dx_1k.png",
+    "source_url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/leafy_grass/leafy_grass_nor_dx_1k.png",
+    "source_sha256": "d4055bbc35c9945858d3139e4f1f30fd15872425c52ff8671b7460ad80e5b6bf",
+    "origin": "Poly Haven / Leafy Grass",
+    "authors": {
+      "Charlotte Baglioni": "All"
+    },
+    "asset_url": "https://polyhaven.com/a/leafy_grass",
+    "license": "CC0 1.0",
+    "license_url": "https://polyhaven.com/license"
+  },
+  {
+    "asset": "forest_floor",
+    "channel": "Diffuse",
+    "resolution": "1k",
+    "source_file": "fidelity-candidates/library/forest_floor_Diffuse_1k.png",
+    "source_url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/forest_floor/forest_floor_diff_1k.png",
+    "source_sha256": "83106f436061cf326c01175ad0d49291a4964bfd1c58a359aa1abdb983bd68b9",
+    "origin": "Poly Haven / Forest Floor",
+    "authors": {
+      "eye-candy.xyz": "All"
+    },
+    "asset_url": "https://polyhaven.com/a/forest_floor",
+    "license": "CC0 1.0",
+    "license_url": "https://polyhaven.com/license"
+  },
+  {
+    "asset": "forest_floor",
+    "channel": "nor_dx",
+    "resolution": "1k",
+    "source_file": "fidelity-candidates/library/forest_floor_nor_dx_1k.png",
+    "source_url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/forest_floor/forest_floor_nor_dx_1k.png",
+    "source_sha256": "3ea95aa737ced99d6ca942247f417721a5053eefbc25cf461b34a5dc617274d2",
+    "origin": "Poly Haven / Forest Floor",
+    "authors": {
+      "eye-candy.xyz": "All"
+    },
+    "asset_url": "https://polyhaven.com/a/forest_floor",
+    "license": "CC0 1.0",
+    "license_url": "https://polyhaven.com/license"
+  },
+  {
+    "asset": "grass_medium_01",
+    "channel": "Diffuse",
+    "resolution": "1k",
+    "source_file": "fidelity-candidates/library/grass_medium_01_Diffuse_1k.png",
+    "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/png/1k/grass_medium_01/grass_medium_01_diff_1k.png",
+    "source_sha256": "420dfd0fe7392244360b6f9ae1ada8893512941f73091d94718c8409e8658106",
+    "origin": "Poly Haven / Grass Medium 01",
+    "authors": {
+      "Rob Tuytel": "Photography",
+      "Rico Cilliers": "Modeling"
+    },
+    "asset_url": "https://polyhaven.com/a/grass_medium_01",
+    "license": "CC0 1.0",
+    "license_url": "https://polyhaven.com/license"
+  },
+  {
+    "asset": "grass_medium_01",
+    "channel": "Alpha",
+    "resolution": "1k",
+    "source_file": "fidelity-candidates/library/grass_medium_01_Alpha_1k.png",
+    "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/png/1k/grass_medium_01/grass_medium_01_alpha_1k.png",
+    "source_sha256": "711a8e49af758d6a6ce1f610db858899a27be19da6d1866bd35c13bc7b8ffeff",
+    "origin": "Poly Haven / Grass Medium 01",
+    "authors": {
+      "Rob Tuytel": "Photography",
+      "Rico Cilliers": "Modeling"
+    },
+    "asset_url": "https://polyhaven.com/a/grass_medium_01",
+    "license": "CC0 1.0",
+    "license_url": "https://polyhaven.com/license"
+  },
+  {
+    "asset": "grass_medium_01",
+    "channel": "dry_diff",
+    "resolution": "1k",
+    "source_file": "fidelity-candidates/library/grass_medium_01_dry_diff_1k.png",
+    "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/png/1k/grass_medium_01/grass_medium_01_dry_diff_1k.png",
+    "source_sha256": "da85639d6eb8f029b50e7920aaf7e649940541bb24fe6ad239dbae7400af2eb2",
+    "origin": "Poly Haven / Grass Medium 01",
+    "authors": {
+      "Rob Tuytel": "Photography",
+      "Rico Cilliers": "Modeling"
+    },
+    "asset_url": "https://polyhaven.com/a/grass_medium_01",
+    "license": "CC0 1.0",
+    "license_url": "https://polyhaven.com/license"
+  },
+  {
+    "asset": "shrub_01",
+    "channel": "Diffuse",
+    "resolution": "1k",
+    "source_file": "fidelity-candidates/library/shrub_01_Diffuse_1k.png",
+    "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/png/1k/shrub_01/shrub_01_diff_1k.png",
+    "source_sha256": "4f4a46a0f96f8071e91692f38dd292446fdcc9b896b955d92298e1f7529f5484",
+    "origin": "Poly Haven / Shrub 01",
+    "authors": {
+      "Rico Cilliers": "All"
+    },
+    "asset_url": "https://polyhaven.com/a/shrub_01",
+    "license": "CC0 1.0",
+    "license_url": "https://polyhaven.com/license"
+  },
+  {
+    "asset": "shrub_01",
+    "channel": "Alpha",
+    "resolution": "1k",
+    "source_file": "fidelity-candidates/library/shrub_01_Alpha_1k.png",
+    "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/png/1k/shrub_01/shrub_01_alpha_1k.png",
+    "source_sha256": "eb693835205913dfc705a08fb45f3e8d1c338332bd0097e9837773765b421603",
+    "origin": "Poly Haven / Shrub 01",
+    "authors": {
+      "Rico Cilliers": "All"
+    },
+    "asset_url": "https://polyhaven.com/a/shrub_01",
+    "license": "CC0 1.0",
+    "license_url": "https://polyhaven.com/license"
+  },
+  {
+    "asset": "boulder_01",
+    "channel": "fbx",
+    "resolution": "2k",
+    "source_file": "fidelity-candidates/library/boulder_01_fbx_2k.fbx",
+    "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/fbx/2k/boulder_01/boulder_01_2k.fbx",
+    "source_sha256": "b1125cd1e08a425fa89bc62b96279b40e9a921618e12bfbbe0d575cb78f53c95",
+    "origin": "Poly Haven / Boulder 01",
+    "authors": {
+      "Rico Cilliers": "All"
+    },
+    "asset_url": "https://polyhaven.com/a/boulder_01",
+    "license": "CC0 1.0",
+    "license_url": "https://polyhaven.com/license"
+  },
+  {
+    "asset": "boulder_01",
+    "channel": "Diffuse",
+    "resolution": "2k",
+    "source_file": "fidelity-candidates/library/boulder_01_Diffuse_2k.png",
+    "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/png/2k/boulder_01/boulder_01_diff_2k.png",
+    "source_sha256": "e29bc8c99e8c5a738e59f41c6e0c9e6f8733d3abbd9a6ff882352163cd71fec1",
+    "origin": "Poly Haven / Boulder 01",
+    "authors": {
+      "Rico Cilliers": "All"
+    },
+    "asset_url": "https://polyhaven.com/a/boulder_01",
+    "license": "CC0 1.0",
+    "license_url": "https://polyhaven.com/license"
+  },
+  {
+    "asset": "boulder_01",
+    "channel": "nor_dx",
+    "resolution": "2k",
+    "source_file": "fidelity-candidates/library/boulder_01_nor_dx_2k.png",
+    "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/png/2k/boulder_01/boulder_01_nor_dx_2k.png",
+    "source_sha256": "40877c2831c0dcd8dae53a55d000771ad1fb2f8cf8657ceacd4f2e2e078d761c",
+    "origin": "Poly Haven / Boulder 01",
+    "authors": {
+      "Rico Cilliers": "All"
+    },
+    "asset_url": "https://polyhaven.com/a/boulder_01",
+    "license": "CC0 1.0",
+    "license_url": "https://polyhaven.com/license"
+  },
+  {
+    "asset": "rock_09",
+    "channel": "fbx",
+    "resolution": "2k",
+    "source_file": "fidelity-candidates/library/rock_09_fbx_2k.fbx",
+    "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/fbx/2k/rock_09/rock_09_2k.fbx",
+    "source_sha256": "a04920ea816c4a3ca88c57ce8cbe2a9ba9315130df1c32b589640819d5096333",
+    "origin": "Poly Haven / Rock 09",
+    "authors": {
+      "Jenelle van Heerden": "All"
+    },
+    "asset_url": "https://polyhaven.com/a/rock_09",
+    "license": "CC0 1.0",
+    "license_url": "https://polyhaven.com/license"
+  },
+  {
+    "asset": "rock_09",
+    "channel": "Diffuse",
+    "resolution": "2k",
+    "source_file": "fidelity-candidates/library/rock_09_Diffuse_2k.png",
+    "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/png/2k/rock_09/rock_09_diff_2k.png",
+    "source_sha256": "1a6300ec3d4ed414f83a13078b857ba7a0acaa7d15f5d63cb53a13c395579c1b",
+    "origin": "Poly Haven / Rock 09",
+    "authors": {
+      "Jenelle van Heerden": "All"
+    },
+    "asset_url": "https://polyhaven.com/a/rock_09",
+    "license": "CC0 1.0",
+    "license_url": "https://polyhaven.com/license"
+  },
+  {
+    "asset": "rock_09",
+    "channel": "nor_dx",
+    "resolution": "2k",
+    "source_file": "fidelity-candidates/library/rock_09_nor_dx_2k.png",
+    "source_url": "https://dl.polyhaven.org/file/ph-assets/Models/png/2k/rock_09/rock_09_nor_dx_2k.png",
+    "source_sha256": "c938bcce11b6cca65a983c9e9ef41b77ab9837ad77c34e4abab2822e16b8aa66",
+    "origin": "Poly Haven / Rock 09",
+    "authors": {
+      "Jenelle van Heerden": "All"
+    },
+    "asset_url": "https://polyhaven.com/a/rock_09",
+    "license": "CC0 1.0",
+    "license_url": "https://polyhaven.com/license"
+  }
+]
