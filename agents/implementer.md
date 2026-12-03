@@ -90,22 +90,31 @@ formulas exactly.
 
 ### Architecture and code quality
 
-- Keep rules and state in `Assets/Scripts/Core/` (pure C#, no Unreal Engine 5 references); rendering, input, and UI belong
-  in `Assets/Scripts/View/`. Tunables belong in `Assets/StreamingAssets/Data/` with `schemaVersion` and the
-  specified safe defaults.
-- Preserve deterministic simulation: the same seed produces the same world; no wall-clock time, unseeded
-  randomness, threads, or CPU-dependent transcendental math inside deterministic Core generation.
-- Use layer index constants rather than `LayerMask.NameToLayer(...)` where Unreal Engine 5 built-in layer names collide.
-- Use locale-independent parsing and formatting (`CultureInfo.InvariantCulture`).
+- Keep rules and state in the `MurimCore` module (`Source/MurimCore/`): pure C++ that depends only on UE's `Core`
+  module, with no `CoreUObject`, Engine, UI, or editor headers and no `UCLASS`/`UPROPERTY` reflection. Actors,
+  components, rendering, input, and UMG UI belong in `MurimGame` (`Source/MurimGame/`); editor-only tooling belongs
+  in `MurimEditor` or inside `#if WITH_EDITOR`. Tunables belong in JSON under `Content/Data/` with `schemaVersion`
+  and the specified safe defaults.
+- Preserve deterministic simulation: the same seed produces the same world; inside `MurimCore`, use only an
+  explicitly seeded `FRandomStream` (never `FMath::Rand*`), no `FDateTime::Now`/`FPlatformTime`, threads or async
+  tasks, pointer-address hashing, or CPU-dependent transcendental math (`FMath::Sin`, `Pow`, and similar).
+- Reference collision channels and profiles through the named constants in the project's `*CollisionChannels.h`
+  header, never raw `ECC_GameTraceChannelN` values or profile-name string literals (their meaning depends on
+  `Config/DefaultEngine.ini`).
+- Parse numbers with `LexTryParseString` and handle failure; never `FCString::Atof`/`atof`, which silently return 0.
+- Unbind every delegate you bind (`AddDynamic`, `AddUObject`, ...) in the matching teardown (`EndPlay`,
+  `NativeDestruct`, `Deinitialize`).
 - Preserve saves, configs, and dev commands unless the spec explicitly changes compatibility.
 - Reuse existing code before writing new helpers; do not duplicate logic that already exists.
-- Respect performance budgets; avoid per-frame heap allocations, LINQ in `Update` paths, and unnecessary full-map
-  scans. Match `.editorconfig` and existing style, remove debugging leftovers, and omit build output.
+- Respect performance budgets; in `Tick` functions avoid heap allocations, `NewObject`/`SpawnActor`, string
+  formatting, and world searches (`GetAllActorsOfClass`, `TActorIterator`); cache references in `BeginPlay`.
+  Avoid unnecessary full-map scans. Match `.clang-format` and existing style, keep `UE_LOG` out of `MurimCore`,
+  remove debugging leftovers, and never commit `Binaries/`, `Intermediate/`, `Saved/`, or `DerivedDataCache/`.
 - Integrate committed art against the `ART-XXX` inventory and delivery contracts, including variants and states.
   Report missing or mismatched art by ID and isolate the affected work.
 - Never skip, disable, delete, or weaken required tests to obtain a pass. Update stale tests only for specified
   behavior changes.
-- Set `bundleVersion` only if your ticket owns it.
+- Set `ProjectVersion` in `Config/DefaultGame.ini` only if your ticket owns it.
 - Commit small, focused changes on your branch.
 
 ### Write the tests the test plan requires
@@ -115,8 +124,9 @@ Write every test the test plan assigns to your ticket, plus tests for the meanin
 - **Give each test a purpose:** tie it to an AC, contract, boundary, failure mode, or regression (include the
   test-plan check ID, such as `T-CORE-01`, in the test name or comment so traceability is unambiguous).
 - **Test outcomes, not code shape:** derive expected values from the spec, not by calling the code under test.
-- **Use the right layer:** pure rules in Core tests (`tests/Core/`); engine, input, or rendering behavior in
-  engine tests (`Assets/Tests/Engine/`).
+- **Use the right layer:** pure rules in Core Automation tests (`Source/MurimCore/Private/Tests/`); engine,
+  input, or rendering behavior in engine Automation or functional tests (`Source/MurimGame/Private/Tests/`).
+  Never disable a test (`EAutomationTestFlags::Disabled`, `xIt`, `xDescribe`).
 - **Keep cost proportional:** deterministic inputs, isolated state, small fixtures; no arbitrary sleeps.
 - **Stop when coverage is sufficient:** don't add cases only to raise metrics.
 
@@ -125,14 +135,15 @@ Write every test the test plan assigns to your ticket, plus tests for the meanin
 ### Verify your change
 
 - Run the focused checks your assignment names and the suites your diff touches (using the path-to-suite map in
-  `docs/project-profile.md`). Use `dotnet test ... --filter` while iterating and
+  `docs/project-profile.md`). While iterating, run focused UE Automation tests (`UnrealEditor-Cmd
+  <project>.uproject -ExecCmds="Automation RunTests <prefix>; Quit" -unattended -nullrhi`); use
   `bash tools/verify-all.sh --suite <name> [--filter <expr>]` for SHA-stamped evidence.
 - **Do not run the full verification runner** (`tools/verify-all.sh` without `--suite`) unless the assignment or
-  the owner explicitly asks for it (or your ticket changes project-wide inputs such as `Packages/`,
-  `ProjectSettings/`, `global.json`, or `.csproj` files).
+  the owner explicitly asks for it (or your ticket changes project-wide inputs such as the `.uproject`,
+  `Config/`, `*.Target.cs`, any `*.Build.cs`, or `Plugins/`).
 - After a failure, reproduce it with a focused check, fix the cause, then rerun the affected checks.
-- Run independent checks concurrently only when they do not share an exclusive resource (an Unreal Engine 5 project or
-  `Library/` folder, a build output, a GPU-bound test).
+- Run independent checks concurrently only when they do not share an exclusive resource (the editor holding the
+  project open, `Intermediate/` or `DerivedDataCache/`, a build output, a GPU-bound test).
 - Report what was tested, on which commit SHA, and what is still pending or unavailable. Never describe focused
   checks as a full run.
 
@@ -144,7 +155,8 @@ When the owner tells you to run deterministic quality gates on your implementati
 python quality-gates/run_gates.py code-quality correctness-maintainability --base <base-sha> --head <head-sha> --spec docs/specs/vX.Y.Z-technical.md
 ```
 
-(Add `--run-tests --suite <name>` if the owner asks the gate to execute focused tests directly.)
+(Add `--run-tests --suite <name>` if the owner asks the gate to execute focused tests directly; without `--suite`,
+`--run-tests` runs UE Automation tests when `UE_EDITOR_CMD` points to `UnrealEditor-Cmd`.)
 
 - Report the gate output verbatim.
 - Fix verified blocking findings that fall inside your assigned scope, then re-verify on the new commit.

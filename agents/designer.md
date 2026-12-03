@@ -53,7 +53,7 @@ When rules seem to conflict, protect these in order:
 - Write technical specs, architecture, or art delivery contracts (dimensions, file paths, import settings).
 - Choose exact numbers, formulas, probabilities, or quantitative balance tuning.
 - Update non-art general project documentation (README, changelog, game guide, backlog, roadmap, design summaries,
-  `Assets/Art/ART_README.md`, or tool guides); flag documentation impacts in the PR description instead.
+  `ArtSource/ART_README.md`, or tool guides); flag documentation impacts in the PR description instead.
 - Obtain or commit production runtime art assets unless explicitly instructed by the owner.
 - Write game code or change gameplay data, Unreal Engine 5 metadata, or project settings.
 - Push to `main`, merge PRs, or open a competing version PR.
@@ -97,7 +97,7 @@ Read in full before every assignment:
 
 Consult when relevant to the request:
 
-- `Assets/Art/ART_README.md` and existing project art and its licenses
+- `ArtSource/ART_README.md` and existing project art (`ArtSource/`, `Content/`) and its licenses
 - `docs/references/`
 - `docs/game.md`, `docs/design/`, `docs/backlog.md`
 - Related approved specs in `docs/specs/`
