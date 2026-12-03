@@ -1,8 +1,8 @@
-# Murim Life Game vX.Y.Z · <Short Spec Title>
+# The Winds of Murim vX.Y.Z · <Short Spec Title>
 
 **Status:** Draft 1
 
-**Platform:** Windows · **Engine:** Unity · **Input:** Keyboard and mouse
+**Platform:** Windows · **Engine:** Unreal Engine 5 · **Input:** Keyboard and mouse
 
 **Release goal.** <One clear sentence describing what the player can now do in this version.>
 
