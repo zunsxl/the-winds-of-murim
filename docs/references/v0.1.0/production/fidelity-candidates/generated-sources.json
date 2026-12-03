@@ -1,0 +1,54 @@
+[
+  {
+    "path": "docs/references/v0.1.0/production/fidelity-candidates/blossom-summer-atlas-generated.png",
+    "sha256": "450f6c1807f495283444b162bc8afd93f2b16e060e7405e06948dc2dac01354c",
+    "origin": "Original OpenAI image_gen botanical atlas candidate made for The Winds of Murim",
+    "shipping_status": "Retained raw source; reviewed prepared derivatives promoted into ArtSource; raw input does not ship",
+    "direction": "Naturalistic botanical material fidelity; left-half bark, right-half summer sprig on transparent background; original design inspired by approved grounded visual target, no copied game assets"
+  },
+  {
+    "path": "docs/references/v0.1.0/production/fidelity-candidates/gold-summer-atlas-generated.png",
+    "sha256": "aaebe4bec52f808789f83626ab8320ccff9bf62c16b6fa67ea17360aeb65e027",
+    "origin": "Original OpenAI image_gen botanical atlas candidate made for The Winds of Murim",
+    "shipping_status": "Retained raw source; reviewed prepared derivatives promoted into ArtSource; raw input does not ship",
+    "direction": "Naturalistic botanical material fidelity; left-half bark, right-half summer sprig on transparent background; original design inspired by approved grounded visual target, no copied game assets"
+  },
+  {
+    "path": "docs/references/v0.1.0/production/fidelity-candidates/pine-summer-atlas-generated.png",
+    "sha256": "cc86069ea42732747abb0174acb3c5ce3b556b6c27c74463274308a8b0bde4e8",
+    "origin": "Original OpenAI image_gen botanical atlas candidate made for The Winds of Murim",
+    "shipping_status": "Retained raw source; reviewed prepared derivatives promoted into ArtSource; raw input does not ship",
+    "direction": "Naturalistic botanical material fidelity; left-half bark, right-half summer sprig on transparent background; original design inspired by approved grounded visual target, no copied game assets"
+  },
+  {
+    "path": "docs/references/v0.1.0/production/fidelity-candidates/red-summer-atlas-generated.png",
+    "sha256": "84c1ad1f58f8fa7e318858dfd057fcf2e7113fc7f645ccda6d21baf72394ac21",
+    "origin": "Original OpenAI image_gen botanical atlas candidate made for The Winds of Murim",
+    "shipping_status": "Retained raw source; reviewed prepared derivatives promoted into ArtSource; raw input does not ship",
+    "direction": "Naturalistic botanical material fidelity; left-half bark, right-half summer sprig on transparent background; original design inspired by approved grounded visual target, no copied game assets"
+  },
+  {
+    "path": "docs/references/v0.1.0/production/fidelity-candidates/blossom-spring-sprig-generated.png",
+    "sha256": "213b517cbbfb203895899697acc41cd5db2d3010d8965f5d00888ae9241bf5aa",
+    "origin": "Original OpenAI image_gen botanical cutout made for The Winds of Murim",
+    "shipping_status": "Retained raw source; reviewed prepared derivatives promoted into ArtSource; raw input does not ship",
+    "direction": "Naturalistic neutral-lit botanical detail, isolated transparent full plant, no copied game assets",
+    "subject": "blossom-spring-sprig"
+  },
+  {
+    "path": "docs/references/v0.1.0/production/fidelity-candidates/wildflower-clump-generated.png",
+    "sha256": "11b6588e6ec4aea30e61ce3602aee69074afb9042b94dfb96707fb51931bf50a",
+    "origin": "Original OpenAI image_gen botanical cutout made for The Winds of Murim",
+    "shipping_status": "Retained raw source; reviewed prepared derivatives promoted into ArtSource; raw input does not ship",
+    "direction": "Naturalistic neutral-lit botanical detail, isolated transparent full plant, no copied game assets",
+    "subject": "wildflower-clump"
+  },
+  {
+    "path": "docs/references/v0.1.0/production/fidelity-candidates/reed-clump-generated.png",
+    "sha256": "eda198e24c68cbbab5aa9cb313d824f6426a8c809f004511916371eb86e9ee47",
+    "origin": "Original OpenAI image_gen botanical cutout made for The Winds of Murim",
+    "shipping_status": "Retained raw source; reviewed prepared derivatives promoted into ArtSource; raw input does not ship",
+    "direction": "Naturalistic neutral-lit botanical detail, isolated transparent full plant, no copied game assets",
+    "subject": "reed-clump"
+  }
+]

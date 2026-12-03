@@ -1,0 +1,72 @@
+{
+  "overall_decision": "PASS",
+  "exit_code": 0,
+  "gates": [
+    {
+      "gate": "Art Quality",
+      "target": "/workspace/the-winds-of-murim/docs/specs/v0.1.0-technical.md",
+      "decision": "PASS",
+      "exit_code": 0,
+      "counts": {
+        "CRITICAL": 0,
+        "HIGH": 0,
+        "MEDIUM": 0,
+        "LOW": 0
+      },
+      "waived_count": 0,
+      "blocked_reasons": [],
+      "notes": [],
+      "checks": [
+        {
+          "check_id": "AQ-1",
+          "description": "Art delivery contract parsed",
+          "status": "PASS",
+          "evidence": "7 contracted deliverable(s) (2 non-file item(s) skipped)"
+        },
+        {
+          "check_id": "AQ-2",
+          "description": "Supplied file presence, naming, and path containment",
+          "status": "PASS",
+          "evidence": "7 present, 0 issue(s)"
+        },
+        {
+          "check_id": "AQ-3",
+          "description": "PNG validity, dimensions, bit depth, and channels",
+          "status": "PASS",
+          "evidence": "Checked 7 PNG(s); 0 error(s)"
+        },
+        {
+          "check_id": "AQ-4",
+          "description": "Pixel, alpha, sprite, and seamless texture contract rules",
+          "status": "PASS",
+          "evidence": "Checked 7 PNG(s); 0 error(s), 0 warning(s)"
+        },
+        {
+          "check_id": "AQ-5",
+          "description": "FBX binary, topology, UVs, bounds, and forbidden elements",
+          "status": "SKIP",
+          "evidence": "No supplied FBX models to check"
+        },
+        {
+          "check_id": "AQ-6",
+          "description": "Font validity, static requirement, Unicode range, and license sidecar",
+          "status": "SKIP",
+          "evidence": "No supplied fonts to check"
+        },
+        {
+          "check_id": "AQ-7",
+          "description": "Unreal import readiness (naming, mips, size, imported asset)",
+          "status": "PASS",
+          "evidence": "Checked 7 asset(s); 0 blocking issue(s)"
+        },
+        {
+          "check_id": "AQ-8",
+          "description": "Sourcing hygiene and ART_README credit coverage",
+          "status": "PASS",
+          "evidence": "0 critical sourcing issue(s), 0 credit warning(s)"
+        }
+      ],
+      "findings": []
+    }
+  ]
+}

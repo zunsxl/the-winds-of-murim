@@ -1,0 +1,25 @@
+[
+  {
+    "file": "docs/references/v0.1.0/production/fidelity-candidates/source-preview/Ranges/SM_DistantRanges.fbx",
+    "object_types": [
+      "MESH"
+    ],
+    "triangles": 76800,
+    "all_faces_triangles": true,
+    "bounds_m": [
+      [
+        -15999.9892578125,
+        -15999.9892578125,
+        -30.0
+      ],
+      [
+        15999.9892578125,
+        15999.9892578125,
+        2000.0
+      ]
+    ],
+    "materials": 1,
+    "uv_min": 0.0,
+    "uv_max": 1.0
+  }
+]

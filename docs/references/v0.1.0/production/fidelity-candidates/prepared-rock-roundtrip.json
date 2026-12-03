@@ -1,0 +1,94 @@
+[
+  {
+    "file": "docs/references/v0.1.0/production/fidelity-candidates/source-preview/Rock/SM_Outcrop_A.fbx",
+    "object_types": [
+      "MESH"
+    ],
+    "triangles": 12416,
+    "all_faces_triangles": true,
+    "bounds_m": [
+      [
+        -9.006532669067383,
+        -17.599889755249023,
+        0.0
+      ],
+      [
+        9.006532669067383,
+        17.599889755249023,
+        8.0
+      ]
+    ],
+    "materials": 1,
+    "uv_min": 0.00021300000662449747,
+    "uv_max": 0.9997869729995728
+  },
+  {
+    "file": "docs/references/v0.1.0/production/fidelity-candidates/source-preview/Rock/SM_Outcrop_A.fbx",
+    "object_types": [
+      "MESH"
+    ],
+    "triangles": 12416,
+    "all_faces_triangles": true,
+    "bounds_m": [
+      [
+        -9.006532669067383,
+        -17.599889755249023,
+        0.0
+      ],
+      [
+        9.006532669067383,
+        17.599889755249023,
+        8.0
+      ]
+    ],
+    "materials": 1,
+    "uv_min": 0.00021300000662449747,
+    "uv_max": 0.9997869729995728
+  },
+  {
+    "file": "docs/references/v0.1.0/production/fidelity-candidates/source-preview/Rock/SM_Outcrop_A.fbx",
+    "object_types": [
+      "MESH"
+    ],
+    "triangles": 12416,
+    "all_faces_triangles": true,
+    "bounds_m": [
+      [
+        -9.006532669067383,
+        -17.599889755249023,
+        0.0
+      ],
+      [
+        9.006532669067383,
+        17.599889755249023,
+        8.0
+      ]
+    ],
+    "materials": 1,
+    "uv_min": 0.00021300000662449747,
+    "uv_max": 0.9997869729995728
+  },
+  {
+    "file": "docs/references/v0.1.0/production/fidelity-candidates/source-preview/Rock/SM_Outcrop_A.fbx",
+    "object_types": [
+      "MESH"
+    ],
+    "triangles": 12416,
+    "all_faces_triangles": true,
+    "bounds_m": [
+      [
+        -9.006532669067383,
+        -17.599889755249023,
+        0.0
+      ],
+      [
+        9.006532669067383,
+        17.599889755249023,
+        8.0
+      ]
+    ],
+    "materials": 1,
+    "uv_min": 0.00021300000662449747,
+    "uv_max": 0.9997869729995728
+  }
+]

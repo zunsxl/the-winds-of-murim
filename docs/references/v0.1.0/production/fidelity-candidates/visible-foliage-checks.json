@@ -1,0 +1,34 @@
+[
+  {
+    "kind": "TallGrass",
+    "contract_height_m": 0.9,
+    "mesh_height_m": 0.8999999761581421,
+    "sampled_alpha_top_m": 0.8999999761581421,
+    "sampled_alpha_base_m": 0.007834679633378989,
+    "result": "PASS"
+  },
+  {
+    "kind": "Shrub",
+    "contract_height_m": 1.6,
+    "mesh_height_m": 1.5999999046325684,
+    "sampled_alpha_top_m": 1.5661108493804932,
+    "sampled_alpha_base_m": 0.0,
+    "result": "PASS"
+  },
+  {
+    "kind": "Wildflower",
+    "contract_height_m": 0.5,
+    "mesh_height_m": 0.5,
+    "sampled_alpha_top_m": 0.49437500014901165,
+    "sampled_alpha_base_m": 0.004438391700387005,
+    "result": "PASS"
+  },
+  {
+    "kind": "Reed",
+    "contract_height_m": 2,
+    "mesh_height_m": 2.0,
+    "sampled_alpha_top_m": 1.9775000005960466,
+    "sampled_alpha_base_m": 0.01819653809070589,
+    "result": "PASS"
+  }
+]
