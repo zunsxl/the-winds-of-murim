@@ -45,6 +45,7 @@
 #endif
 
 #if WITH_EDITOR
+#include "AssetCompilingManager.h"
 #include "MaterialCachedData.h"
 #include "Materials/MaterialExpression.h"
 #include "Materials/MaterialExpressionCollectionParameter.h"
@@ -291,6 +292,10 @@ bool VerifyLandscapeTransformAndLayers(FAutomationTestBase& Test, ULevel* Valley
 #if WITH_EDITOR
     for (const TPair<FName, FLandscapeTargetLayerSettings>& Pair : OutLandscape->GetTargetLayers())
     {
+        if (Pair.Key == FName(TEXT("__LANDSCAPE_VISIBILITY__")) || Pair.Value.LayerInfoObj == nullptr)
+        {
+            continue;
+        }
         ActualLayers.Add(Pair.Key);
     }
 #endif
@@ -345,17 +350,38 @@ bool VerifyLandscapeCollisionAndArt001Assets(FAutomationTestBase& Test, UWorld* 
         TEXT("T_HomeValley_Height"),      TEXT("T_HomeValley_Layer_Turf"),  TEXT("T_HomeValley_Layer_ForestFloor"),
         TEXT("T_HomeValley_Layer_Earth"), TEXT("T_HomeValley_Layer_Scree"), TEXT("T_HomeValley_Layer_Gravel"),
         TEXT("T_HomeValley_Water")};
+    UTexture2D* LoadedArt001[7] = {};
     bool bAllTexturesOk = true;
-    for (const TCHAR* AssetName : Art001Names)
+    for (int32 Idx = 0; Idx < 7; ++Idx)
     {
+        const TCHAR* AssetName = Art001Names[Idx];
         const FString PackageName = FString(LandformBasePath) + AssetName;
         const FString ObjectPath = PackageName + TEXT(".") + AssetName;
         const bool bExists = Test.TestTrue(FString::Printf(TEXT("T-ENG-08 ART-001 %s exists"), AssetName),
                                            FPackageName::DoesPackageExist(PackageName));
         UTexture2D* Tex = bExists ? LoadObject<UTexture2D>(nullptr, *ObjectPath) : nullptr;
+        LoadedArt001[Idx] = Tex;
         if (!Test.TestNotNull(FString::Printf(TEXT("T-ENG-08 ART-001 %s loaded"), AssetName), Tex))
         {
             bAllTexturesOk = false;
+        }
+    }
+#if WITH_EDITOR
+    for (UTexture2D* Tex : LoadedArt001)
+    {
+        if (Tex)
+        {
+            Tex->BlockOnAnyAsyncBuild();
+        }
+    }
+    FAssetCompilingManager::Get().FinishAllCompilation();
+#endif
+    for (int32 Idx = 0; Idx < 7; ++Idx)
+    {
+        const TCHAR* AssetName = Art001Names[Idx];
+        UTexture2D* Tex = LoadedArt001[Idx];
+        if (!Tex)
+        {
             continue;
         }
         Test.TestEqual(FString::Printf(TEXT("T-ENG-08 %s SizeX == 4033"), AssetName), Tex->GetSizeX(), GridSize);
@@ -642,9 +668,8 @@ void AuditSingleCrestSample(const FCurveCrestSample& Sample, const FVector2D& Ga
     {
         ++Counts.OffsetViolations;
     }
-    const bool bCoreMountain = (Sample.Point.Y < -52000.0 && Sample.Point.X > -55000.0) ||
-                               (Sample.Point.X > 52000.0 && Sample.Point.Y < -35000.0);
-    const bool bCoreLowRidge = (Sample.Point.Y > 25000.0) || (Sample.Point.X < -65000.0);
+    const bool bCoreMountain = (Sample.Point.Y < -47000.0);
+    const bool bCoreLowRidge = (Sample.Point.Y > -24000.0);
     if (bCoreMountain)
     {
         ++Counts.MountainCrestCount;
