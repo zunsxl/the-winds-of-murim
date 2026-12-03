@@ -144,6 +144,7 @@ private:
     void ApplyDirectionalLight(ADirectionalLight* LightActor, const FVector& BodyDir, float IntensityLux, float TempK);
     void ApplyFogAndPostProcess(const FMurimSkyState& State, const FMurimLookConfig& LookConfig);
     void WriteMpcSkyParameters(const FMurimSkyState& State);
+    void UpdateNiagaraParameters(const UMurimWorldSubsystem& Subsystem);
 
     TWeakObjectPtr<UMurimWorldSubsystem> CachedWorldSubsystem;
     TWeakObjectPtr<APlayerController> CachedPlayerController;

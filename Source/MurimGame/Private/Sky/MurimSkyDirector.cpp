@@ -1,5 +1,6 @@
 #include "Sky/MurimSkyDirector.h"
 
+#include "Camera/MurimCameraPawn.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Components/DirectionalLightComponent.h"
 #include "Components/ExponentialHeightFogComponent.h"
@@ -343,6 +344,7 @@ void AMurimSkyDirector::ApplyCurrentSkyState()
     }
 
     WriteMpcSkyParameters(LastSkyState);
+    UpdateNiagaraParameters(*Subsystem);
 }
 
 void AMurimSkyDirector::DiscoverSkyActors()
@@ -588,4 +590,38 @@ void AMurimSkyDirector::WriteMpcSkyParameters(const FMurimSkyState& State)
     MpcInstance->SetVectorParameterValue(MoonDirName, FLinearColor(static_cast<float>(State.MoonDir.X),
                                                                    static_cast<float>(State.MoonDir.Y),
                                                                    static_cast<float>(State.MoonDir.Z), 0.0f));
+}
+
+void AMurimSkyDirector::UpdateNiagaraParameters(const UMurimWorldSubsystem& Subsystem)
+{
+    const Murim::FWeatherSample Weather = Subsystem.GetWeather();
+    const float RainAmount = static_cast<float>(Weather.RainPermille) / 1000.0f;
+    const float SnowAmount = static_cast<float>(Weather.SnowPermille) / 1000.0f;
+    const float LeafFall = static_cast<float>(Subsystem.GetLeafFallPermille()) / 1000.0f;
+
+    static const FName RainAmountParam(TEXT("User.RainAmount"));
+    static const FName SnowAmountParam(TEXT("User.SnowAmount"));
+    static const FName LeafFallParam(TEXT("User.LeafFall"));
+    static const FName FocusPointParam(TEXT("User.FocusPoint"));
+    static const FName LeafDiscRadiusParam(TEXT("User.LeafDiscRadius"));
+
+    if (RainComponent && RainComponent->GetAsset())
+    {
+        RainComponent->SetVariableFloat(RainAmountParam, RainAmount);
+    }
+    if (SnowComponent && SnowComponent->GetAsset())
+    {
+        SnowComponent->SetVariableFloat(SnowAmountParam, SnowAmount);
+    }
+    if (LeavesComponent && LeavesComponent->GetAsset())
+    {
+        LeavesComponent->SetVariableFloat(LeafFallParam, LeafFall);
+        if (const AMurimCameraPawn* CameraPawn = Cast<AMurimCameraPawn>(CachedAttachedPawn.Get()))
+        {
+            const FMurimCameraRig& Rig = CameraPawn->GetRig();
+            LeavesComponent->SetVariableVec3(FocusPointParam, Rig.GetFocusPoint());
+            LeavesComponent->SetVariableFloat(LeafDiscRadiusParam,
+                                              FMath::Max(3000.0f, 0.5f * static_cast<float>(Rig.GetArmCm())));
+        }
+    }
 }
