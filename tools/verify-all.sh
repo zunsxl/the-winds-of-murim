@@ -89,6 +89,21 @@ to_native_path() {
     fi
 }
 
+to_python_path() {
+    local py_bin="$1"
+    local p="$2"
+    local py_plat
+    py_plat="$("${py_bin}" -c "import sys; print(sys.platform)")"
+    case "${py_plat}" in
+        win32|msys|cygwin)
+            to_native_path "$p"
+            ;;
+        *)
+            printf '%s\n' "$p"
+            ;;
+    esac
+}
+
 find_python() {
     if command -v python >/dev/null 2>&1; then
         printf 'python\n'
@@ -239,10 +254,10 @@ run_art_suite() {
     local py_bin
     py_bin="$(find_python)"
 
-    local spec_native
-    spec_native="$(to_native_path "${spec_path}")"
+    local spec_py
+    spec_py="$(to_python_path "${py_bin}" "${spec_path}")"
 
-    local cmd=("${py_bin}" "quality-gates/run_gates.py" "art-quality" "--spec" "${spec_native}" "--require-imported")
+    local cmd=("${py_bin}" "quality-gates/run_gates.py" "art-quality" "--spec" "${spec_py}" "--require-imported")
     if [[ -n "${FILTER}" ]]; then
         read -r -a art_ids <<< "${FILTER}"
         cmd+=("--art-id" "${art_ids[@]}")
@@ -350,13 +365,14 @@ run_build_suite() {
         return 1
     fi
 
-    local repo_native pak_lists_native
-    repo_native="$(to_native_path "${REPO_ROOT}")"
-    pak_lists_native="$(to_native_path "${pak_lists_dir}")"
+    local repo_py archive_py pak_lists_py
+    repo_py="$(to_python_path "${py_bin}" "${REPO_ROOT}")"
+    archive_py="$(to_python_path "${py_bin}" "${archive_dir}")"
+    pak_lists_py="$(to_python_path "${py_bin}" "${pak_lists_dir}")"
 
     local check_exit=0
     set +e
-    "${py_bin}" - "${repo_native}" "${archive_native}" "${pak_lists_native}" "${REQUIRE_ALL}" <<'PY' >> "${log_file}" 2>&1
+    "${py_bin}" - "${repo_py}" "${archive_py}" "${pak_lists_py}" "${REQUIRE_ALL}" <<'PY' >> "${log_file}" 2>&1
 import json
 import re
 import struct

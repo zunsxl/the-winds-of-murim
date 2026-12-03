@@ -1,5 +1,6 @@
 #include "Containers/Ticker.h"
 #include "Engine/World.h"
+#include "HAL/CriticalSection.h"
 #include "HAL/FileManager.h"
 #include "HAL/IConsoleManager.h"
 #include "Materials/MaterialParameterCollection.h"
@@ -12,6 +13,7 @@
 #include "Misc/PackageName.h"
 #include "Misc/Paths.h"
 #include "Misc/ScopeExit.h"
+#include "Misc/ScopeLock.h"
 #include "MurimGameModule.h"
 #include "Sim/MurimSimConfigs.h"
 #include "Sim/MurimSimTypes.h"
@@ -48,15 +50,25 @@ public:
     {
         if (Verbosity == ELogVerbosity::Warning && Category == LogMurim.GetCategoryName())
         {
+            FScopeLock Lock(&Mutex);
             Warnings.Add(FMurimCapturedWarning{FString(V)});
         }
     }
 
     void Reset()
     {
+        FScopeLock Lock(&Mutex);
         Warnings.Reset();
     }
 
+    TArray<FMurimCapturedWarning> GetWarningsSnapshot() const
+    {
+        FScopeLock Lock(&Mutex);
+        return Warnings;
+    }
+
+private:
+    mutable FCriticalSection Mutex;
     TArray<FMurimCapturedWarning> Warnings;
 };
 
@@ -227,11 +239,12 @@ bool VerifySingleWarningForFile(FAutomationTestBase& Test, const FMurimWarningCa
                                 const TCHAR* CaseName)
 {
     const FString Context = FString::Printf(TEXT("T-ENG-01 [%s - %s]"), FileName, CaseName);
-    if (!Test.TestEqual(Context + TEXT(" warning count"), Capture.Warnings.Num(), 1))
+    const TArray<FMurimCapturedWarning> Warnings = Capture.GetWarningsSnapshot();
+    if (!Test.TestEqual(Context + TEXT(" warning count"), Warnings.Num(), 1))
     {
         return false;
     }
-    const FString& Msg = Capture.Warnings[0].Message;
+    const FString& Msg = Warnings[0].Message;
     const bool bHasFilename = Msg.Contains(FileName);
     const bool bHasPathSep = Msg.Contains(TEXT("/")) || Msg.Contains(TEXT("\\"));
     Test.TestTrue(Context + TEXT(" contains filename"), bHasFilename);
@@ -390,7 +403,7 @@ bool FMurimGameConfigLoaderTest::RunTest(const FString& Parameters)
     {
         Capture.Reset();
         const FMurimLoadedConfigs Loaded = FMurimConfigLoader::LoadAll(TempRoot);
-        TestEqual(TEXT("T-ENG-01 valid LoadAll warning count"), Capture.Warnings.Num(), 0);
+        TestEqual(TEXT("T-ENG-01 valid LoadAll warning count"), Capture.GetWarningsSnapshot().Num(), 0);
         TestEqual(TEXT("T-ENG-01 valid LoadAll WarningCount"), Loaded.WarningCount, 0);
         TestEqual(TEXT("T-ENG-01 valid clock ordinaryTicksPerSecond"), Loaded.Clock.OrdinaryTicksPerSecond, 200);
         TestEqual(TEXT("T-ENG-01 valid weather wetGainPerStep"), Loaded.Weather.WetGainPerStep, 6000);
@@ -467,7 +480,8 @@ bool FMurimGameConfigLoaderTest::RunTest(const FString& Parameters)
         const FMurimLoadedConfigs Loaded = FMurimConfigLoader::LoadAll(TempRoot);
         VerifyWeatherDefaults(*this, Loaded.Weather, TEXT("cross_rule"));
         VerifyClockDefaults(*this, Loaded.Clock, TEXT("cross_rule"));
-        TestEqual(TEXT("T-ENG-01 cross-rule emits two warnings (weather then clock)"), Capture.Warnings.Num(), 2);
+        TestEqual(TEXT("T-ENG-01 cross-rule emits two warnings (weather then clock)"),
+                  Capture.GetWarningsSnapshot().Num(), 2);
     }
 
     return true;
