@@ -1,0 +1,218 @@
+[
+  {
+    "page": 1,
+    "label": "Ordinary camera / terrain, trees and turf",
+    "path": "docs/references/v0.1.0/production/fidelity-candidates/prepared-previews/combined-ordinary-candidate.png",
+    "sha256": "3d12a096d382fed9272dc7cd22d6557bb4349003e73b853c80d2539bd54364ad"
+  },
+  {
+    "page": 1,
+    "label": "Close view / foliage detail",
+    "path": "docs/references/v0.1.0/production/fidelity-candidates/prepared-previews/combined-close-candidate.png",
+    "sha256": "7bc5db401f6cece06694cf9e6021c57ab66dcec3c64fd972fb63888e4b898a54"
+  },
+  {
+    "page": 1,
+    "label": "Terrain form",
+    "path": "docs/references/v0.1.0/terrain-production/terrain-perspective.png",
+    "sha256": "1f7e150bdf5f26e9d01424fbaa8328d38aec29b5606e0bbc057e3b0c01ace5c9"
+  },
+  {
+    "page": 2,
+    "label": "Valley overview",
+    "path": "docs/references/v0.1.0/terrain-production/terrain-overview.png",
+    "sha256": "cb3a8f53672afa04b51090b0934b80651fe38fdc27e2a8c042c59f616bf02801"
+  },
+  {
+    "page": 2,
+    "label": "Meadow and channels",
+    "path": "docs/references/v0.1.0/terrain-production/terrain-detail.png",
+    "sha256": "00e7530de305c8cef7a36c5d47510d41efb19c9f12093b5362c4c2b45d92dbac"
+  },
+  {
+    "page": 2,
+    "label": "Outer land",
+    "path": "docs/references/v0.1.0/terrain-production/outer-land.png",
+    "sha256": "e2ae4f0484fe24050f4c64e81a5959260a595300bbd591035c29301b0fe489c7"
+  },
+  {
+    "page": 2,
+    "label": "Relief study",
+    "path": "docs/references/v0.1.0/terrain-production/terrain-perspective.png",
+    "sha256": "1f7e150bdf5f26e9d01424fbaa8328d38aec29b5606e0bbc057e3b0c01ace5c9"
+  },
+  {
+    "page": 3,
+    "label": "Spring",
+    "path": "docs/references/v0.1.0/production/fidelity-candidates/prepared-previews/trees-spring.png",
+    "sha256": "43e40f0a11b9199317e5f4a923004df944ce4f57ec1d567dccc4b2a24e792464"
+  },
+  {
+    "page": 3,
+    "label": "Summer",
+    "path": "docs/references/v0.1.0/production/fidelity-candidates/prepared-previews/trees-summer.png",
+    "sha256": "2a2fd0565bab7e7155e766c8b898c5c2c6cd30cc0c133272670ddedd487191ca"
+  },
+  {
+    "page": 3,
+    "label": "Autumn",
+    "path": "docs/references/v0.1.0/production/fidelity-candidates/prepared-previews/trees-autumn.png",
+    "sha256": "4cd079ed14d941d94c09c67bf35d1d39ec5255d1183bff63f6a209f7ff5d001a"
+  },
+  {
+    "page": 3,
+    "label": "Winter",
+    "path": "docs/references/v0.1.0/production/fidelity-candidates/prepared-previews/trees-winter.png",
+    "sha256": "2db8092593e67e65a9734a6857144b83f5f3c98c413ea8e2ac7e042c0e2fba19"
+  },
+  {
+    "page": 4,
+    "label": "Summer undergrowth",
+    "path": "docs/references/v0.1.0/production/fidelity-candidates/prepared-previews/undergrowth-summer.png",
+    "sha256": "9c8e93ee721bc8075de7b0c31d70b2702f2bdb5cf9f5e5a8c77a3b1c50c72270"
+  },
+  {
+    "page": 4,
+    "label": "Winter undergrowth",
+    "path": "docs/references/v0.1.0/production/fidelity-candidates/prepared-previews/undergrowth-winter.png",
+    "sha256": "a2f5b8165a8ee6d0ef0fb07450657db05777d95776bf47115341d0721db074a8"
+  },
+  {
+    "page": 4,
+    "label": "Prepared botanical cutouts",
+    "path": "docs/references/v0.1.0/production/fidelity-candidates/prepared-previews/undergrowth-atlases.png",
+    "sha256": "e03e2a2f2c9213801ca2debaed83309cbd8a5eb6cc6e55e5082fdb36c7811968"
+  },
+  {
+    "page": 4,
+    "label": "Ground surfaces / four seasons",
+    "path": "docs/references/v0.1.0/production/fidelity-candidates/prepared-previews/ground-seasons.png",
+    "sha256": "e88959a803508d1e95f74d329c17d9b752e68d468eacf19f2931b6bcd782cc21"
+  },
+  {
+    "page": 5,
+    "label": "Cliff masses",
+    "path": "docs/references/v0.1.0/production/fidelity-candidates/prepared-previews/cliffface-orbit.png",
+    "sha256": "2e18928e2f488c598ce7764e874dfd079eca78cfb9afa62c7b34436a20272a1e"
+  },
+  {
+    "page": 5,
+    "label": "Outcrops",
+    "path": "docs/references/v0.1.0/production/fidelity-candidates/prepared-previews/outcrop-orbit.png",
+    "sha256": "5b88a46f6df06f3622b33ce5353a05e46850570decf1100541a012e754dae00b"
+  },
+  {
+    "page": 5,
+    "label": "Boulders",
+    "path": "docs/references/v0.1.0/production/fidelity-candidates/prepared-previews/boulder-orbit.png",
+    "sha256": "e112d34b089bff37c6b5325f3277ca7d7ffe42c0a952dd2ea31b4927984a23e3"
+  },
+  {
+    "page": 6,
+    "label": "Skyline / first facing",
+    "path": "docs/references/v0.1.0/production/fidelity-candidates/previews/ranges-fidelity-skyline-0.png",
+    "sha256": "cd5f166a644bda3fe7eb836a6ecfa2799fc25ace76e071f5f371e74dc6c79f7c"
+  },
+  {
+    "page": 6,
+    "label": "Skyline / opposite facing",
+    "path": "docs/references/v0.1.0/production/fidelity-candidates/previews/ranges-fidelity-skyline-180.png",
+    "sha256": "4e6b9b15df0f1b4a3bdc0512c8890faa650868cf0c976bfa28f7140a98cb1401"
+  },
+  {
+    "page": 6,
+    "label": "Range geometry",
+    "path": "docs/references/v0.1.0/production/fidelity-candidates/previews/ranges-fidelity-ring.png",
+    "sha256": "bbe66e3481e1195b2639691895b8007abb8a1b407b8e5d01d57815562e4e696c"
+  },
+  {
+    "page": 6,
+    "label": "Seasonal range textures",
+    "path": "docs/references/v0.1.0/production/previews/ranges-textures.png",
+    "sha256": "ca49f6855a32732e0e5553dfa1d5943ba899781f1051444e66909cda24d60c30"
+  },
+  {
+    "page": 7,
+    "label": "Water normal, rain ripples and foam",
+    "path": "docs/references/v0.1.0/production/previews/water-textures.png",
+    "sha256": "9184837030139aaacc9bc1cd67160b7a4c020ca5d0a9e8f175911e556b1697ea"
+  },
+  {
+    "page": 7,
+    "label": "Moon, stars and cloud masks",
+    "path": "docs/references/v0.1.0/production/previews/sky-textures.png",
+    "sha256": "fc6fb0964f02236f952225d3b5559d151a09489bb2b56c12086abea78fcaa676"
+  },
+  {
+    "page": 7,
+    "label": "Rain, snow and falling leaves",
+    "path": "docs/references/v0.1.0/production/previews/fx-textures.png",
+    "sha256": "4d04d6fb10c35d4d17c253b7e4899a70ab60f8fd6440b500f983739437c0295d"
+  },
+  {
+    "page": 8,
+    "label": "Clock and calendar / layout stress tests",
+    "path": "docs/references/v0.1.0/production/previews/ui-clock-proof.png",
+    "sha256": "d336dcd1ad337c0ab0732ed9345328de7263113d8673e19c0567d9c8c6d557f8"
+  },
+  {
+    "page": 8,
+    "label": "Key-reference panel",
+    "path": "docs/references/v0.1.0/production/previews/ui-controls-proof.png",
+    "sha256": "9b53c7ada078ad17fd7e7a51d4d6ebf6ae01afb365626bcc4162d17272feb769"
+  },
+  {
+    "page": 9,
+    "label": "Interface texture inventory",
+    "path": "docs/references/v0.1.0/production/previews/ui-textures.png",
+    "sha256": "c64d59d438e8db1a7fd3badc7012929b4011a165d1c56f12f54371a398a31e7d"
+  },
+  {
+    "page": 9,
+    "label": "EB Garamond / 400 and 700",
+    "path": "docs/references/v0.1.0/production/previews/font-proof.png",
+    "sha256": "37866f86d10b6cad874fca06fe5497d947951aa9a19817f0249888d90c97a006"
+  },
+  {
+    "page": 10,
+    "label": "Gold-tree atlas",
+    "path": "docs/references/v0.1.0/production/fidelity-candidates/gold-summer-atlas-generated.png",
+    "sha256": "aaebe4bec52f808789f83626ab8320ccff9bf62c16b6fa67ea17360aeb65e027"
+  },
+  {
+    "page": 10,
+    "label": "Red-tree atlas",
+    "path": "docs/references/v0.1.0/production/fidelity-candidates/red-summer-atlas-generated.png",
+    "sha256": "84c1ad1f58f8fa7e318858dfd057fcf2e7113fc7f645ccda6d21baf72394ac21"
+  },
+  {
+    "page": 10,
+    "label": "Blossom-tree atlas",
+    "path": "docs/references/v0.1.0/production/fidelity-candidates/blossom-summer-atlas-generated.png",
+    "sha256": "450f6c1807f495283444b162bc8afd93f2b16e060e7405e06948dc2dac01354c"
+  },
+  {
+    "page": 10,
+    "label": "Pine atlas",
+    "path": "docs/references/v0.1.0/production/fidelity-candidates/pine-summer-atlas-generated.png",
+    "sha256": "cc86069ea42732747abb0174acb3c5ce3b556b6c27c74463274308a8b0bde4e8"
+  },
+  {
+    "page": 10,
+    "label": "Blossom sprig",
+    "path": "docs/references/v0.1.0/production/fidelity-candidates/blossom-spring-sprig-generated.png",
+    "sha256": "213b517cbbfb203895899697acc41cd5db2d3010d8965f5d00888ae9241bf5aa"
+  },
+  {
+    "page": 10,
+    "label": "Wildflower clump",
+    "path": "docs/references/v0.1.0/production/fidelity-candidates/wildflower-clump-generated.png",
+    "sha256": "11b6588e6ec4aea30e61ce3602aee69074afb9042b94dfb96707fb51931bf50a"
+  },
+  {
+    "page": 10,
+    "label": "Reed clump",
+    "path": "docs/references/v0.1.0/production/fidelity-candidates/reed-clump-generated.png",
+    "sha256": "eda198e24c68cbbab5aa9cb313d824f6426a8c809f004511916371eb86e9ee47"
+  }
+]

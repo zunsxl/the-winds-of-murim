@@ -35,7 +35,7 @@ Each appended record contains `pass`, `date_utc`, `asset_paths`, `source_hashes_
 
 The Implementer supplies ARCH-001's Unreal project/build and the relevant ARCH-003/005/006/007 integration. A compatible UE 5.8 rendering environment is required. The Designer then owns the visual comparisons, source corrections and ART-009 tuning using `Murim.ReloadLook`; the initial spec numbers are not final tuning. No engine installation, budget change or substitute renderer is assumed authorized by this record.
 
-The Technical Writer still owns central `ArtSource/ART_README.md` credits; the complete [credit handoff](../credits-handoff.md) is ready. PT-27 owner acceptance remains separate from the numerical review. Local source commit `7f5da53` is ready for integration, but GitHub rejected its push with HTTP 403. PR #3 remains unchanged until access is repaired; remote LFS upload is unverified. Successful source publication will remove the art-source dependency without closing these runtime gates.
+The Technical Writer still owns central `ArtSource/ART_README.md` credits; the complete [credit handoff](../credits-handoff.md) is ready. PT-27 owner acceptance remains separate from the numerical review. The owner approved source-art publication in DEC-062 after seeing the portfolio and Blender approximation. The initial push received HTTP 403; GitHub write access was subsequently confirmed for the authorized retry. Source publication removes the art-source dependency without closing the runtime gates. See [publication history](../publication-status.json).
 
 ## Independent review
 
