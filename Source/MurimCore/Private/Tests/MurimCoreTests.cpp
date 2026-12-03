@@ -527,6 +527,24 @@ bool FMurimCoreWeatherTransitionsTest::RunTest(const FString& Parameters)
         TestEqual(TEXT("T-CORE-06: next spell Previous from override Mist"), static_cast<uint8>(NextSpell.Previous),
                   static_cast<uint8>(EWeather::Mist));
     }
+
+    {
+        FWorldSim Sim(1);
+        Sim.SetHold(EHold::Loading, false);
+        TestTrue(TEXT("T-CORE-06: repeated unaligned jump to tick 5"), Sim.DevSetTime(1, ESeason::Spring, 1, 5));
+        const TPair<EWeather, int32> TwoSpells[] = {{EWeather::Clear, 10000}, {EWeather::Rain, 134000}};
+        TestTrue(TEXT("T-CORE-06: repeated unaligned install spells"),
+                 Sim.DevSetSeasonSpells(ESeason::Spring, TwoSpells, EWeather::Clear));
+
+        TestTrue(TEXT("T-CORE-06: DevSetWeather Rain at tick 5"), Sim.DevSetWeather(EWeather::Rain));
+        Sim.AdvanceTicks(3010);
+        TestEqual(TEXT("T-CORE-06: at tick 3015"), Sim.GetTick(), int64(3015));
+
+        Sim.DevSetSurface(500000, 0);
+        TestTrue(TEXT("T-CORE-06: DevSetWeather Mist at tick 3015"), Sim.DevSetWeather(EWeather::Mist));
+        Sim.AdvanceTicks(5);
+        TestEqual(TEXT("T-CORE-06: step [3010,3020) uses prior Rain override"), Sim.GetSurface().WetnessPpm, 505000);
+    }
 #endif
     return true;
 }

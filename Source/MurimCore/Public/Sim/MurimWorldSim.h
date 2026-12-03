@@ -96,6 +96,7 @@ private:
 
     int32 DevClockRate = 1;
     FDevWeatherOverride DevWeatherOverride;
+    FDevWeatherOverride PrevStepOverride;
 #endif
 };
 } // namespace Murim
