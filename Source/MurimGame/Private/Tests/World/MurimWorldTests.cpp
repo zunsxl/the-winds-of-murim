@@ -1,6 +1,7 @@
 #include "Containers/Ticker.h"
 #include "Engine/World.h"
 #include "HAL/FileManager.h"
+#include "HAL/IConsoleManager.h"
 #include "Materials/MaterialParameterCollection.h"
 #include "Materials/MaterialParameterCollectionInstance.h"
 #include "Misc/AutomationTest.h"
@@ -305,6 +306,54 @@ void VerifyDefaultsForFile(FAutomationTestBase& Test, const FMurimLoadedConfigs&
             break;
     }
 }
+
+void VerifyMpcScalar(FAutomationTestBase& Test, UMaterialParameterCollectionInstance* MpcInst, const TCHAR* Name,
+                     float Expected, float Tolerance = 0.01f)
+{
+    float Actual = 0.0f;
+    const bool bFound = MpcInst->GetScalarParameterValue(FName(Name), Actual);
+    Test.TestTrue(FString::Printf(TEXT("T-ENG-02 MPC scalar %s exists"), Name), bFound);
+    Test.TestTrue(
+        FString::Printf(TEXT("T-ENG-02 MPC scalar %s matches (actual=%.4f expected=%.4f)"), Name, Actual, Expected),
+        FMath::IsNearlyEqual(Actual, Expected, Tolerance));
+}
+
+void VerifyAllMpcWorldScalars(FAutomationTestBase& Test, UMaterialParameterCollectionInstance* MpcInst,
+                              const UMurimWorldSubsystem* Subsystem)
+{
+    const Murim::FCalendarDate Date = Subsystem->GetDate();
+    const Murim::FSeasonBlend Blend = Subsystem->GetSeasonBlend();
+    const Murim::FWeatherSample Weather = Subsystem->GetWeather();
+    const Murim::FSurfaceState Surface = Subsystem->GetSurface();
+    const FMurimLookMotionConfig& Motion = Subsystem->GetLookConfig().Motion;
+    const float BlendT = static_cast<float>(Blend.Permille) / 1000.0f;
+
+    VerifyMpcScalar(Test, MpcInst, TEXT("AmbientTime"), static_cast<float>(Subsystem->GetAmbientSeconds()));
+    VerifyMpcScalar(Test, MpcInst, TEXT("CloudTime"),
+                    static_cast<float>(static_cast<double>(Subsystem->GetTick()) / 100.0), 0.02f);
+    VerifyMpcScalar(Test, MpcInst, TEXT("DayFraction"),
+                    static_cast<float>(Date.TickOfDay) / static_cast<float>(Murim::TicksPerDay), 0.001f);
+    VerifyMpcScalar(Test, MpcInst, TEXT("SeasonFrom"), static_cast<float>(static_cast<int32>(Blend.From)));
+    VerifyMpcScalar(Test, MpcInst, TEXT("SeasonTo"), static_cast<float>(static_cast<int32>(Blend.To)));
+    VerifyMpcScalar(Test, MpcInst, TEXT("SeasonAlpha"), FMath::SmoothStep(0.0f, 1.0f, BlendT), 0.001f);
+    VerifyMpcScalar(Test, MpcInst, TEXT("Wetness"),
+                    static_cast<float>(Surface.WetnessPpm) / static_cast<float>(Murim::MaxSurfacePpm), 0.001f);
+    VerifyMpcScalar(Test, MpcInst, TEXT("SnowCover"),
+                    static_cast<float>(Surface.SnowPpm) / static_cast<float>(Murim::MaxSurfacePpm), 0.001f);
+    VerifyMpcScalar(Test, MpcInst, TEXT("RainAmount"), static_cast<float>(Weather.RainPermille) / 1000.0f, 0.001f);
+    VerifyMpcScalar(Test, MpcInst, TEXT("SnowAmount"), static_cast<float>(Weather.SnowPermille) / 1000.0f, 0.001f);
+    VerifyMpcScalar(Test, MpcInst, TEXT("LeafFall"), static_cast<float>(Subsystem->GetLeafFallPermille()) / 1000.0f,
+                    0.001f);
+    VerifyMpcScalar(Test, MpcInst, TEXT("CloudDriftCmPerS"), Motion.CloudDriftCmPerS);
+    VerifyMpcScalar(Test, MpcInst, TEXT("RiverFlowCmPerS"), Motion.RiverFlowCmPerS);
+    VerifyMpcScalar(Test, MpcInst, TEXT("StreamFlowCmPerS"), Motion.StreamFlowCmPerS);
+    VerifyMpcScalar(Test, MpcInst, TEXT("TreeSwayMaxCm"), Motion.TreeSwayMaxCm);
+    VerifyMpcScalar(Test, MpcInst, TEXT("TreeSwayPeriodS"), Motion.TreeSwayPeriodS);
+    VerifyMpcScalar(Test, MpcInst, TEXT("GrassSwayMaxCm"), Motion.GrassSwayMaxCm);
+    VerifyMpcScalar(Test, MpcInst, TEXT("GustWavelengthCm"), Motion.GustWavelengthCm);
+    VerifyMpcScalar(Test, MpcInst, TEXT("GustSpeedCmPerS"), Motion.GustSpeedCmPerS);
+    VerifyMpcScalar(Test, MpcInst, TEXT("GustBrightness"), Motion.GustBrightness, 0.001f);
+}
 } // namespace
 
 // T-ENG-01: Validated JSON config loading, size/depth/schema/range fallbacks, and clean LogMurim warnings.
@@ -447,10 +496,16 @@ bool FMurimGameWorldSubsystemTest::RunTest(const FString& Parameters)
 
     ON_SCOPE_EXIT
     {
-        Subsystem->OnDateChanged.Remove(DateHandle);
-        Subsystem->OnWeatherChanged.Remove(WeatherHandle);
-        Subsystem->OnClockStateChanged.Remove(ClockHandle);
-        TestWorld->DestroyWorld(false);
+        if (TestWorld)
+        {
+            if (Subsystem)
+            {
+                Subsystem->OnDateChanged.Remove(DateHandle);
+                Subsystem->OnWeatherChanged.Remove(WeatherHandle);
+                Subsystem->OnClockStateChanged.Remove(ClockHandle);
+            }
+            TestWorld->DestroyWorld(false);
+        }
     };
 
     // Fresh state starts with Loading hold set.
@@ -488,7 +543,8 @@ bool FMurimGameWorldSubsystemTest::RunTest(const FString& Parameters)
     TestTrue(TEXT("T-ENG-02 Fastest 120 frames adds 16.0 CloudTime"),
              FMath::IsNearlyEqual(CloudTimeDelta, 16.0f, 0.02f));
 
-    // Verify MPC_World scalars if the asset exists in Content/World/.
+    // Verify all 20 subsystem-owned MPC_World scalars if the asset exists in Content/World/.
+    UMaterialParameterCollectionInstance* MpcInst = nullptr;
     if (FPackageName::DoesPackageExist(TEXT("/Game/World/MPC_World")))
     {
         UMaterialParameterCollection* Mpc =
@@ -496,33 +552,18 @@ bool FMurimGameWorldSubsystemTest::RunTest(const FString& Parameters)
         TestNotNull(TEXT("T-ENG-02 MPC_World asset loaded"), Mpc);
         if (Mpc)
         {
-            UMaterialParameterCollectionInstance* MpcInst = TestWorld->GetParameterCollectionInstance(Mpc);
+            MpcInst = TestWorld->GetParameterCollectionInstance(Mpc);
             TestNotNull(TEXT("T-ENG-02 MPC_World instance valid"), MpcInst);
             if (MpcInst)
             {
-                float MpcAmbient = 0.0f;
-                float MpcCloud = 0.0f;
-                float MpcDayFrac = 0.0f;
-                float MpcCloudDrift = 0.0f;
-                MpcInst->GetScalarParameterValue(FName(TEXT("AmbientTime")), MpcAmbient);
-                MpcInst->GetScalarParameterValue(FName(TEXT("CloudTime")), MpcCloud);
-                MpcInst->GetScalarParameterValue(FName(TEXT("DayFraction")), MpcDayFrac);
-                MpcInst->GetScalarParameterValue(FName(TEXT("CloudDriftCmPerS")), MpcCloudDrift);
-                TestTrue(TEXT("T-ENG-02 MPC AmbientTime matches"),
-                         FMath::IsNearlyEqual(MpcAmbient, static_cast<float>(Subsystem->GetAmbientSeconds()), 0.01f));
-                TestTrue(TEXT("T-ENG-02 MPC CloudTime matches"),
-                         FMath::IsNearlyEqual(
-                             MpcCloud, static_cast<float>(static_cast<double>(Subsystem->GetTick()) / 100.0), 0.02f));
-                TestTrue(TEXT("T-ENG-02 MPC DayFraction matches"),
-                         FMath::IsNearlyEqual(MpcDayFrac,
-                                              static_cast<float>(Subsystem->GetDate().TickOfDay) /
-                                                  static_cast<float>(Murim::TicksPerDay),
-                                              0.001f));
-                TestTrue(
-                    TEXT("T-ENG-02 MPC CloudDriftCmPerS matches"),
-                    FMath::IsNearlyEqual(MpcCloudDrift, Subsystem->GetLookConfig().Motion.CloudDriftCmPerS, 0.01f));
+                VerifyAllMpcWorldScalars(*this, MpcInst, Subsystem);
             }
         }
+    }
+    else
+    {
+        AddInfo(TEXT(
+            "T-ENG-02: /Game/World/MPC_World not yet present; MPC_World scalar check deferred until asset exists."));
     }
 
     // Paused state freezes Tick, AmbientSeconds, and CloudTime.
@@ -573,6 +614,13 @@ bool FMurimGameWorldSubsystemTest::RunTest(const FString& Parameters)
     Subsystem->Tick(0.1f);
     TestEqual(TEXT("T-ENG-02 OnWeatherChanged does not re-fire during blend"), WeatherChangedCount, 1);
 
+    if (MpcInst)
+    {
+        Subsystem->DevSetSurface(450000, 125000);
+        Subsystem->DevSetTime(1, Murim::ESeason::Autumn, 3, 12000);
+        VerifyAllMpcWorldScalars(*this, MpcInst, Subsystem);
+    }
+
     // Seed resolution with -MurimSeed and default UTC tick folding.
     TestEqual(TEXT("T-ENG-02 ResolveLaunchSeed honors -MurimSeed"),
               UMurimWorldSubsystem::ResolveLaunchSeed(TEXT("-MurimSeed=424242")), 424242);
@@ -583,6 +631,32 @@ bool FMurimGameWorldSubsystemTest::RunTest(const FString& Parameters)
     }
     const int32 SeedB = UMurimWorldSubsystem::ResolveLaunchSeed(TEXT(""));
     TestNotEqual(TEXT("T-ENG-02 default seeds differ at distinct UTC ticks"), SeedA, SeedB);
+
+    // Overlapping worlds keep Murim.* console commands registered until the last subsystem tears down.
+    UWorld* TestWorld2 = UWorld::CreateWorld(EWorldType::Game, false, TEXT("MurimWorldSubsystemTestWorld2"));
+    TestNotNull(TEXT("T-ENG-02 created second overlapping test world"), TestWorld2);
+    if (TestWorld2)
+    {
+        UMurimWorldSubsystem* Subsystem2 = TestWorld2->GetSubsystem<UMurimWorldSubsystem>();
+        TestNotNull(TEXT("T-ENG-02 second subsystem initialized"), Subsystem2);
+        Subsystem->OnDateChanged.Remove(DateHandle);
+        Subsystem->OnWeatherChanged.Remove(WeatherHandle);
+        Subsystem->OnClockStateChanged.Remove(ClockHandle);
+        Subsystem = nullptr;
+        TestWorld->DestroyWorld(false);
+        TestWorld = nullptr;
+
+#if !UE_BUILD_SHIPPING
+        TestNotNull(TEXT("T-ENG-02 Murim.SetTime remains registered while second subsystem is active"),
+                    IConsoleManager::Get().FindConsoleObject(TEXT("Murim.SetTime")));
+#endif
+        TestWorld2->DestroyWorld(false);
+        TestWorld2 = nullptr;
+#if !UE_BUILD_SHIPPING
+        TestNull(TEXT("T-ENG-02 Murim.SetTime unregistered after last subsystem tears down"),
+                 IConsoleManager::Get().FindConsoleObject(TEXT("Murim.SetTime")));
+#endif
+    }
 
     return true;
 }

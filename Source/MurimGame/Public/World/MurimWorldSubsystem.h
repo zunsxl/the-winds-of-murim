@@ -11,7 +11,6 @@
 #include "MurimWorldSubsystem.generated.h"
 
 class APlayerController;
-class IConsoleObject;
 class UCanvas;
 class UMaterialParameterCollection;
 class UMaterialParameterCollectionInstance;
@@ -114,6 +113,5 @@ private:
     bool bDebugHudEnabled = false;
     FDelegateHandle DebugDrawHandle;
     TFunction<FString()> DebugRigLineProvider;
-    TArray<IConsoleObject*> RegisteredConsoleCommands;
 #endif
 };

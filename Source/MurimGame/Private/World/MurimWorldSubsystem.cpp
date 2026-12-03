@@ -66,16 +66,48 @@ bool TryParseInt64Arg(const FString& Arg, int64 MinVal, int64 MaxVal, int64& Out
     return true;
 }
 
-void RegisterConsoleCmdIfMissing(TArray<IConsoleObject*>& OutRegistered, const TCHAR* Name, const TCHAR* Help,
-                                 FConsoleCommandWithArgsDelegate Delegate)
+struct FMurimDevConsoleRegistry
 {
-    if (!IConsoleManager::Get().FindConsoleObject(Name))
+    TArray<TWeakObjectPtr<UMurimWorldSubsystem>> ActiveSubsystems;
+    TArray<IConsoleObject*> Commands;
+
+    void PruneInvalid()
     {
-        if (IConsoleObject* Cmd =
-                IConsoleManager::Get().RegisterConsoleCommand(Name, Help, MoveTemp(Delegate), ECVF_Default))
+        ActiveSubsystems.RemoveAll([](const TWeakObjectPtr<UMurimWorldSubsystem>& Ptr) { return !Ptr.IsValid(); });
+    }
+
+    UMurimWorldSubsystem* GetActiveTarget()
+    {
+        PruneInvalid();
+        return (ActiveSubsystems.Num() > 0) ? ActiveSubsystems.Last().Get() : nullptr;
+    }
+};
+
+FMurimDevConsoleRegistry& GetDevConsoleRegistry()
+{
+    static FMurimDevConsoleRegistry Registry;
+    return Registry;
+}
+
+template <void (UMurimWorldSubsystem::*Handler)(const TArray<FString>&)>
+void RegisterSharedConsoleCmd(TArray<IConsoleObject*>& OutCommands, const TCHAR* Name, const TCHAR* Help)
+{
+    if (IConsoleManager::Get().FindConsoleObject(Name))
+    {
+        return;
+    }
+    FConsoleCommandWithArgsDelegate Delegate = FConsoleCommandWithArgsDelegate::CreateLambda(
+        [](const TArray<FString>& Args)
         {
-            OutRegistered.Add(Cmd);
-        }
+            if (UMurimWorldSubsystem* Target = GetDevConsoleRegistry().GetActiveTarget())
+            {
+                (Target->*Handler)(Args);
+            }
+        });
+    if (IConsoleObject* Cmd =
+            IConsoleManager::Get().RegisterConsoleCommand(Name, Help, MoveTemp(Delegate), ECVF_Default))
+    {
+        OutCommands.Add(Cmd);
     }
 }
 #endif
@@ -518,25 +550,26 @@ bool UMurimWorldSubsystem::IsDebugHudEnabled() const
 
 void UMurimWorldSubsystem::RegisterDevTools()
 {
-    RegisterConsoleCmdIfMissing(
-        RegisteredConsoleCommands, TEXT("Murim.SetTime"),
-        TEXT("Usage: Murim.SetTime <year> <season 0-3> <day> <tickOfDay>"),
-        FConsoleCommandWithArgsDelegate::CreateUObject(this, &UMurimWorldSubsystem::HandleCmdSetTime));
-    RegisterConsoleCmdIfMissing(
-        RegisteredConsoleCommands, TEXT("Murim.SetWeather"), TEXT("Usage: Murim.SetWeather <0-4>"),
-        FConsoleCommandWithArgsDelegate::CreateUObject(this, &UMurimWorldSubsystem::HandleCmdSetWeather));
-    RegisterConsoleCmdIfMissing(
-        RegisteredConsoleCommands, TEXT("Murim.SetSurface"), TEXT("Usage: Murim.SetSurface <wetPpm> <snowPpm>"),
-        FConsoleCommandWithArgsDelegate::CreateUObject(this, &UMurimWorldSubsystem::HandleCmdSetSurface));
-    RegisterConsoleCmdIfMissing(
-        RegisteredConsoleCommands, TEXT("Murim.ClockRate"), TEXT("Usage: Murim.ClockRate <1-64>"),
-        FConsoleCommandWithArgsDelegate::CreateUObject(this, &UMurimWorldSubsystem::HandleCmdClockRate));
-    RegisterConsoleCmdIfMissing(
-        RegisteredConsoleCommands, TEXT("Murim.DebugHud"), TEXT("Usage: Murim.DebugHud <0|1>"),
-        FConsoleCommandWithArgsDelegate::CreateUObject(this, &UMurimWorldSubsystem::HandleCmdDebugHud));
-    RegisterConsoleCmdIfMissing(
-        RegisteredConsoleCommands, TEXT("Murim.ReloadLook"), TEXT("Usage: Murim.ReloadLook"),
-        FConsoleCommandWithArgsDelegate::CreateUObject(this, &UMurimWorldSubsystem::HandleCmdReloadLook));
+    FMurimDevConsoleRegistry& Registry = GetDevConsoleRegistry();
+    Registry.PruneInvalid();
+    Registry.ActiveSubsystems.AddUnique(this);
+
+    if (Registry.Commands.Num() == 0)
+    {
+        RegisterSharedConsoleCmd<&UMurimWorldSubsystem::HandleCmdSetTime>(
+            Registry.Commands, TEXT("Murim.SetTime"),
+            TEXT("Usage: Murim.SetTime <year> <season 0-3> <day> <tickOfDay>"));
+        RegisterSharedConsoleCmd<&UMurimWorldSubsystem::HandleCmdSetWeather>(
+            Registry.Commands, TEXT("Murim.SetWeather"), TEXT("Usage: Murim.SetWeather <0-4>"));
+        RegisterSharedConsoleCmd<&UMurimWorldSubsystem::HandleCmdSetSurface>(
+            Registry.Commands, TEXT("Murim.SetSurface"), TEXT("Usage: Murim.SetSurface <wetPpm> <snowPpm>"));
+        RegisterSharedConsoleCmd<&UMurimWorldSubsystem::HandleCmdClockRate>(Registry.Commands, TEXT("Murim.ClockRate"),
+                                                                            TEXT("Usage: Murim.ClockRate <1-64>"));
+        RegisterSharedConsoleCmd<&UMurimWorldSubsystem::HandleCmdDebugHud>(Registry.Commands, TEXT("Murim.DebugHud"),
+                                                                           TEXT("Usage: Murim.DebugHud <0|1>"));
+        RegisterSharedConsoleCmd<&UMurimWorldSubsystem::HandleCmdReloadLook>(
+            Registry.Commands, TEXT("Murim.ReloadLook"), TEXT("Usage: Murim.ReloadLook"));
+    }
 
     DebugDrawHandle = UDebugDrawService::Register(
         TEXT("Game"), FDebugDrawDelegate::CreateUObject(this, &UMurimWorldSubsystem::DrawDebugHud));
@@ -544,14 +577,21 @@ void UMurimWorldSubsystem::RegisterDevTools()
 
 void UMurimWorldSubsystem::UnregisterDevTools()
 {
-    for (IConsoleObject* Cmd : RegisteredConsoleCommands)
+    FMurimDevConsoleRegistry& Registry = GetDevConsoleRegistry();
+    Registry.ActiveSubsystems.Remove(this);
+    Registry.PruneInvalid();
+
+    if (Registry.ActiveSubsystems.Num() == 0)
     {
-        if (Cmd)
+        for (IConsoleObject* Cmd : Registry.Commands)
         {
-            IConsoleManager::Get().UnregisterConsoleObject(Cmd, false);
+            if (Cmd)
+            {
+                IConsoleManager::Get().UnregisterConsoleObject(Cmd, false);
+            }
         }
+        Registry.Commands.Reset();
     }
-    RegisteredConsoleCommands.Reset();
 
     if (DebugDrawHandle.IsValid())
     {
