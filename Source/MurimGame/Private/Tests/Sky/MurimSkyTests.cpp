@@ -26,6 +26,7 @@
 #include "Materials/MaterialExpressionTime.h"
 #include "Materials/MaterialFunctionInterface.h"
 #include "Materials/MaterialInterface.h"
+#include "ShaderCompiler.h"
 #endif
 
 #if WITH_DEV_AUTOMATION_TESTS
@@ -648,6 +649,81 @@ bool HasTimeNodeInExpressions(TConstArrayView<TObjectPtr<UMaterialExpression>> E
     return false;
 }
 
+bool HasReadyPlatformResource(UMaterialInterface* Mat)
+{
+#if WITH_EDITOR
+    const EShaderPlatform Platforms[2] = {SP_PCD3D_SM5, SP_PCD3D_SM6};
+    for (EShaderPlatform Platform : Platforms)
+    {
+        if (const FMaterialResource* Res = Mat->GetMaterialResource(Platform))
+        {
+            if (Res->IsCompilationFinished() && Res->GetGameThreadShaderMap() && Res->IsGameThreadShaderMapComplete())
+            {
+                return true;
+            }
+        }
+    }
+#else
+    (void)Mat;
+#endif
+    return false;
+}
+
+void VerifySingleSkyMaterialCompiled(FAutomationTestBase& Test, UMaterialInterface* Mat)
+{
+#if WITH_EDITOR
+    if (!Mat || !FApp::CanEverRender())
+    {
+        return;
+    }
+    if (!HasReadyPlatformResource(Mat))
+    {
+        if (UMaterial* BaseMat = Mat->GetMaterial())
+        {
+            BaseMat->ForceRecompileForRendering(EMaterialShaderPrecompileMode::Synchronous);
+        }
+        if (Mat != Mat->GetMaterial())
+        {
+            Mat->ForceRecompileForRendering(EMaterialShaderPrecompileMode::Synchronous);
+        }
+        FAssetCompilingManager::Get().FinishAllCompilation();
+        if (GShaderCompilingManager)
+        {
+            GShaderCompilingManager->FinishAllCompilation();
+        }
+    }
+    const EShaderPlatform Platforms[2] = {SP_PCD3D_SM5, SP_PCD3D_SM6};
+    int32 VerifiedCount = 0;
+    for (EShaderPlatform Platform : Platforms)
+    {
+        FMaterialResource* Res = Mat->GetMaterialResource(Platform);
+        if (!Res)
+        {
+            continue;
+        }
+        Res->FinishCompilation();
+        if (!Res->GetGameThreadShaderMap() && Res->GetCompileErrors().Num() == 0)
+        {
+            continue;
+        }
+        ++VerifiedCount;
+        Test.TestTrue(FString::Printf(TEXT("T-ENG-09 %s shader compilation finished"), *Mat->GetName()),
+                      Res->IsCompilationFinished());
+        Test.TestEqual(FString::Printf(TEXT("T-ENG-09 %s zero shader compile errors"), *Mat->GetName()),
+                       Res->GetCompileErrors().Num(), 0);
+        Test.TestNotNull(FString::Printf(TEXT("T-ENG-09 %s has GameThreadShaderMap"), *Mat->GetName()),
+                         Res->GetGameThreadShaderMap());
+        Test.TestTrue(FString::Printf(TEXT("T-ENG-09 %s GameThreadShaderMap complete"), *Mat->GetName()),
+                      Res->IsGameThreadShaderMapComplete());
+    }
+    Test.TestTrue(FString::Printf(TEXT("T-ENG-09 %s has compiled MaterialResource"), *Mat->GetName()),
+                  VerifiedCount > 0);
+#else
+    (void)Test;
+    (void)Mat;
+#endif
+}
+
 void VerifySkyAndFxMaterialsCompileCleanly(FAutomationTestBase& Test)
 {
 #if WITH_EDITOR
@@ -675,38 +751,7 @@ void VerifySkyAndFxMaterialsCompileCleanly(FAutomationTestBase& Test)
         TSet<const UMaterialFunctionInterface*> Visited;
         const bool bHasTime = BaseMat && HasTimeNodeInExpressions(BaseMat->GetExpressions(), Visited);
         Test.TestFalse(FString::Printf(TEXT("T-ENG-09 %s forbids UMaterialExpressionTime"), *Mat->GetName()), bHasTime);
-
-        if (FApp::CanEverRender())
-        {
-            Mat->EnsureIsComplete();
-            const EShaderPlatform Platforms[2] = {SP_PCD3D_SM5, SP_PCD3D_SM6};
-            int32 VerifiedCount = 0;
-            for (EShaderPlatform Platform : Platforms)
-            {
-                FMaterialResource* Res = Mat->GetMaterialResource(Platform);
-                if (!Res)
-                {
-                    continue;
-                }
-                if (!Res->IsCompilationFinished())
-                {
-                    Res->FinishCompilation();
-                }
-                if (!Res->HasValidGameThreadShaderMap() && Res->GetCompileErrors().Num() == 0)
-                {
-                    continue;
-                }
-                ++VerifiedCount;
-                Test.TestTrue(FString::Printf(TEXT("T-ENG-09 %s shader compilation finished"), *Mat->GetName()),
-                              Res->IsCompilationFinished());
-                Test.TestEqual(FString::Printf(TEXT("T-ENG-09 %s zero shader compile errors"), *Mat->GetName()),
-                               Res->GetCompileErrors().Num(), 0);
-                Test.TestTrue(FString::Printf(TEXT("T-ENG-09 %s has valid shader map"), *Mat->GetName()),
-                              Res->HasValidGameThreadShaderMap());
-            }
-            Test.TestTrue(FString::Printf(TEXT("T-ENG-09 %s has compiled MaterialResource"), *Mat->GetName()),
-                          VerifiedCount > 0);
-        }
+        VerifySingleSkyMaterialCompiled(Test, Mat);
     }
 #else
     (void)Test;

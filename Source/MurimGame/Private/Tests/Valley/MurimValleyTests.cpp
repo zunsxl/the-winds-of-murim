@@ -52,6 +52,7 @@
 #include "Materials/MaterialExpressionCollectionParameter.h"
 #include "Materials/MaterialExpressionMaterialFunctionCall.h"
 #include "Materials/MaterialExpressionTime.h"
+#include "ShaderCompiler.h"
 #endif
 
 #if WITH_DEV_AUTOMATION_TESTS
@@ -1572,13 +1573,49 @@ void VerifyWetSnowMaterials(FAutomationTestBase& Test, const TSet<UMaterialInter
 }
 #endif
 
+bool HasReadyValleyPlatformResource(UMaterialInterface* MatInterface)
+{
+#if WITH_EDITOR
+    const EShaderPlatform Platforms[2] = {SP_PCD3D_SM5, SP_PCD3D_SM6};
+    for (EShaderPlatform Platform : Platforms)
+    {
+        if (const FMaterialResource* Res = MatInterface->GetMaterialResource(Platform))
+        {
+            if (Res->IsCompilationFinished() && Res->GetGameThreadShaderMap() && Res->IsGameThreadShaderMapComplete())
+            {
+                return true;
+            }
+        }
+    }
+#else
+    (void)MatInterface;
+#endif
+    return false;
+}
+
 void VerifyMaterialCompiledCleanly(FAutomationTestBase& Test, UMaterialInterface* MatInterface)
 {
+#if WITH_EDITOR
     if (!MatInterface || !FApp::CanEverRender())
     {
         return;
     }
-    MatInterface->EnsureIsComplete();
+    if (!HasReadyValleyPlatformResource(MatInterface))
+    {
+        if (UMaterial* BaseMat = MatInterface->GetMaterial())
+        {
+            BaseMat->ForceRecompileForRendering(EMaterialShaderPrecompileMode::Synchronous);
+        }
+        if (MatInterface != MatInterface->GetMaterial())
+        {
+            MatInterface->ForceRecompileForRendering(EMaterialShaderPrecompileMode::Synchronous);
+        }
+        FAssetCompilingManager::Get().FinishAllCompilation();
+        if (GShaderCompilingManager)
+        {
+            GShaderCompilingManager->FinishAllCompilation();
+        }
+    }
     const EShaderPlatform Platforms[2] = {SP_PCD3D_SM5, SP_PCD3D_SM6};
     int32 VerifiedCount = 0;
     for (EShaderPlatform Platform : Platforms)
@@ -1588,11 +1625,8 @@ void VerifyMaterialCompiledCleanly(FAutomationTestBase& Test, UMaterialInterface
         {
             continue;
         }
-        if (!Res->IsCompilationFinished())
-        {
-            Res->FinishCompilation();
-        }
-        if (!Res->HasValidGameThreadShaderMap() && Res->GetCompileErrors().Num() == 0)
+        Res->FinishCompilation();
+        if (!Res->GetGameThreadShaderMap() && Res->GetCompileErrors().Num() == 0)
         {
             continue;
         }
@@ -1601,11 +1635,17 @@ void VerifyMaterialCompiledCleanly(FAutomationTestBase& Test, UMaterialInterface
                       Res->IsCompilationFinished());
         Test.TestEqual(FString::Printf(TEXT("T-ENG-08 %s zero shader compile errors"), *MatInterface->GetName()),
                        Res->GetCompileErrors().Num(), 0);
-        Test.TestTrue(FString::Printf(TEXT("T-ENG-08 %s has valid shader map"), *MatInterface->GetName()),
-                      Res->HasValidGameThreadShaderMap());
+        Test.TestNotNull(FString::Printf(TEXT("T-ENG-08 %s has GameThreadShaderMap"), *MatInterface->GetName()),
+                         Res->GetGameThreadShaderMap());
+        Test.TestTrue(FString::Printf(TEXT("T-ENG-08 %s GameThreadShaderMap complete"), *MatInterface->GetName()),
+                      Res->IsGameThreadShaderMapComplete());
     }
     Test.TestTrue(FString::Printf(TEXT("T-ENG-08 %s has compiled MaterialResource"), *MatInterface->GetName()),
                   VerifiedCount > 0);
+#else
+    (void)Test;
+    (void)MatInterface;
+#endif
 }
 
 void VerifyMaterials(FAutomationTestBase& Test, ALandscape* Landscape, ULevel* ValleyLevel)
