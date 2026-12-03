@@ -1,4 +1,4 @@
-# v0.1.0 Designer mockups — MR-1, MR-2, MR-3
+# v0.1.0 Designer mockups — MR-1 through MR-4
 
 Illustrative references only. These are not production assets or captures from Unreal Engine. They respond to [the Designer request on PR #3](https://github.com/zunsxl/the-winds-of-murim/pull/3#issuecomment-7363016709), using product-spec Draft 3 at commit cf2418121c13de3b5b115ae8ab232cf9c037340a.
 
@@ -7,9 +7,9 @@ Illustrative references only. These are not production assets or captures from U
 - The owner requested “more... open flat space”, then “Give me three more options. Keep it balanced.” MR-1 was expanded with D, E, and F as explicitly requested exploration, without editing the inventory.
 - **Selected landform: E — Crescent Meadow.** Exact reply: “E — Crescent meadow”. It uses a broad continuous meadow along an inward-facing mountain flank, generous natural lower shelves, a river near the opposite edge, and balanced wooded slopes and edge groves.
 - E is not a currently listed L-A/L-B/L-C option. **PM action required:** incorporate the owner's E selection and its option text into Family L and the corresponding decision entry. Do not record it as L-B without describing the amendment. The Designer has not edited the PM-owned spec or its inventory.
-- **Family U remains awaiting owner choice.** All three clock-panel boards are ready.
-- **Family N remains awaiting owner choice.** All three material boards use selected E and the provisional S-A lighting requested for MR-3.
-- **MR-4 is waiting for Family N.** Do not assume S-A is selected merely because it is held constant in these comparisons.
+- **Selected Family U: U-A — Paper slip. Selected Family N: N-A — Fertile broadleaf valley.** Exact owner reply: “UA, NA”. All three material boards use selected E and the fixed S-A lighting requested for MR-3.
+- **Selected Family S: S-A — Clear mountain air.** Exact owner reply after the MR-4 comparisons: “S-A.”
+- **All four family choices are complete in the design conversation.** PM action required: update the family inventory selections and matching product decision entries, then take the product spec through its applicable approval process. Choosing these references does not independently approve the full product spec.
 
 ## MR-1 — landform
 
@@ -69,9 +69,25 @@ The Designer recommends N-A for the clearest four-season distinction. N-B streng
 ![N-B — Green floor under grey crags](ART-002-007-017-N-B.png)
 ![N-C — Maple valley](ART-002-007-017-N-C.png)
 
+## MR-4 — sky, light, weather, and motion
+
+All three boards use selected Crescent Meadow and N-A materials. Each shows Summer / Clear / Dusk as the main overview, a close management inset, and smaller Summer / Rain / Dusk, Summer / Mist / Dusk, and Winter / Clear / Day panels. This preserves the requested comparisons without changing the landform or vegetation family.
+
+| Option | Reference | Distinction | Status |
+|---|---|---|---|
+| S-A — Clear mountain air | [ART-008-011-S-A.png](ART-008-011-S-A.png) | Clean sun/shade separation, restrained fine rain, thin low mist bands | **Owner selected: “S-A.”** |
+| S-B — Bold weather | [ART-008-011-S-B.png](ART-008-011-S-B.png) | Cloud-shadow patches, slanting rain bands, denser localized mist | Not selected |
+| S-C — Soft seasonal light | [ART-008-011-S-C.png](ART-008-011-S-C.png) | Diffused lower-contrast light, lighter rain, distant haze, blue-white winter light | Not selected |
+
+![Selected S-A — Clear mountain air](ART-008-011-S-A.png)
+![S-B — Bold weather](ART-008-011-S-B.png)
+![S-C — Soft seasonal light](ART-008-011-S-C.png)
+
+The steep overview does not expose the sky dome; these images compare its effect on terrain. The spec's cloud-cover shapes, sun/moon positions, night appearance, falling snow and motion still require later visual/runtime review. Clear winter panels show settled snow, not active snowfall. Static illustrations cannot verify foliage sway, water speed, cloud drift, or leaf fall. None of these limits changes the selected S-A option's written requirements.
+
 ## Provenance and sourcing checks
 
-- Landscape generation: built-in image_gen. Original prompts and targeted edit instructions are saved in [landform-prompts.txt](landform-prompts.txt) and [material-prompts.txt](material-prompts.txt). Later studies used earlier project-generated illustrations as references. No external game image or extracted asset was used as an image input.
+- Landscape generation: built-in image_gen. Original prompts and targeted edit instructions are saved in [landform-prompts.txt](landform-prompts.txt), [material-prompts.txt](material-prompts.txt), and [sky-weather-prompts.txt](sky-weather-prompts.txt). Later studies used earlier project-generated illustrations as references. No external game image or extracted asset was used as an image input.
 - Clock panels: original programmatic drawings with Pillow and actual candidate font files. Weather marks, dial, controls, and matched schematic backdrops were drawn for these studies. They are illustrative art, not game UI implementation.
 - **Typeface availability and license checked:** [EB Garamond](https://github.com/google/fonts/tree/main/ofl/ebgaramond), [Source Sans](https://github.com/adobe-fonts/source-sans), and [Source Serif](https://github.com/adobe-fonts/source-serif). All three retrieved font distributions carry SIL Open Font License 1.1. Local license copies are under licenses/ and exact download URLs and SHA-256 hashes are in [font-provenance.json](font-provenance.json).
 - Fonts were downloaded only for mockup rendering; font binaries are not included as runtime assets. OFL notices must accompany any later font redistribution. Reserved-name restrictions apply to modifications. No new license clearance is claimed for environment assets.
@@ -83,4 +99,4 @@ Reviewed labels, landform distinctions, open-space balance, uninhabited scope, s
 
 The landscape boards are illustrative camera interpretations, not validated engine cameras. Exact vegetation identities, topology, terrain gradients, scale, weather animation and all-distance readability still require implementation review. UI backgrounds deliberately test light/dark contrast without proposing a competing landscape style. No production art gate is claimed passed; these are reference mockups without art-delivery contracts.
 
-No change is made to approved docs/art-direction.md, game code, the product spec, the ART inventory, or product decision entries. The pending owner choices are U and N; S follows the N choice through MR-4.
+No change is made to approved docs/art-direction.md, game code, the product spec, the ART inventory, or product decision entries. No family choice remains pending in this handoff: the owner selected E / U-A / N-A / S-A. The Product Manager must reconcile those choices into the spec and decisions, including the new E landform option, before requesting product-spec approval.
