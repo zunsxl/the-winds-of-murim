@@ -1,0 +1,18 @@
+{
+  "source_commit": "7f5da53",
+  "branch": "v0.1.0-spec",
+  "remote": "https://github.com/zunsxl/the-winds-of-murim.git",
+  "push_status": "BLOCKED_HTTP_403",
+  "denied_login": "zunsxl",
+  "remote_head_last_verified": "f9ab0821b0820685a6d9d0e0979361825a4288d7",
+  "remote_lfs_upload": "NOT_VERIFIED",
+  "recovery_url": "https://github.com/settings/installations/178760991",
+  "retry_rule": "Wait for user recovery, recheck environment_status GitHub push permission, then retry the original push once only if permission is confirmed.",
+  "validation": {
+    "contracted_source_hashes_verified": 122,
+    "staged_binary_lfs_pointers_verified": 179,
+    "unreal_captures": 0,
+    "wwm_scored_passes": 0
+  },
+  "note": "Local commits are not publication to PR #3. Historical reference PNGs were not renormalized; ARCH-001 retains project-wide tracking responsibility."
+}

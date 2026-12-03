@@ -29,3 +29,9 @@ The earlier baseline technical pass did not meet the later naturalistic fidelity
 The Blender proofs inspect source materials, silhouette, topology and scale. They omit Unreal's runtime material systems, Nanite behaviour, two-sided foliage response, water integration, fading, motion, weather, lighting tuning and scene assembly. The combined terrain renders validate foliage/ground composition only; final rock replacements were reviewed separately after those scenes were loaded.
 
 Central credits still need the documentation owner to incorporate the complete handoff. ART-009 requires the real Development build and `Murim.ReloadLook`. PT-27 and imported/packaged-build checks require the Unreal project, which is absent from this checkout. Neither the review nor the source-only gate invents those outcomes.
+
+## WWM iteration preflight review — 2026-12-03
+
+The same-profile Designer independently checked the new `wwm-review/` records: 124 unique deliverables (122 manifest sources plus ART-009/017), matching source hashes, null scores, zero completed passes, 17 category mappings and valid reference IDs. The 75-first rule, 90 target, three individual consecutive gains below two points, and ten edit-and-recapture cap are consistent. Blocked attempts and prior source checks do not count as passes.
+
+Verdict: “source delivery and blocked review preparation are ready; no in-engine fidelity score or runtime acceptance is established.” No additional source edit was requested. Motion and direct loading-animation reference coverage remain incomplete for animation judgments. The missing Unreal project/build/rendering environment prevents the first measured pass. GitHub rejected source publication with HTTP 403; source commit `7f5da53` is local, PR #3 is unchanged, and remote LFS upload is unverified.

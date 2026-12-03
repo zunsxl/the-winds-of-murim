@@ -4,7 +4,7 @@ Work for [PR #3](https://github.com/zunsxl/the-winds-of-murim/pull/3) on `v0.1.0
 
 **The revised production sources are ready for integration.** `ArtSource/v0.1.0/` contains all **122 contracted source files: 101 PNGs, 19 binary FBXs and two static fonts**, plus three licence sidecars. The fidelity pass replaced **47 textures and all 19 meshes**. The full source art-quality gate passes with no findings. Independent Designer review found no remaining blocking source defect.
 
-**The complete art contract is not closed.** This is source readiness, not final landscape quality, Unreal import, packaged-build testing or owner PT-27 acceptance. There is no Unreal project in this checkout. No game code, gameplay data or Unreal project metadata was produced. Publication now includes the contracted sources and curated evidence, with the already-specified Git LFS rules. See the [WWM iteration record](wwm-review/README.md) for the new in-engine review requirement and its verified blockers.
+**The complete art contract is not closed.** This is source readiness, not final landscape quality, Unreal import, packaged-build testing or owner PT-27 acceptance. There is no Unreal project in this checkout. No game code, gameplay data or Unreal project metadata was produced. Local commit `7f5da53` contains the contracted sources and curated evidence, with scoped Git LFS tracking. The push to `v0.1.0-spec` failed with HTTP 403; PR #3 is unchanged and remote LFS upload is unverified. See [publication status](publication-status.json). See the [WWM iteration record](wwm-review/README.md) for the new in-engine review requirement and its verified blockers.
 
 ## What was made
 
