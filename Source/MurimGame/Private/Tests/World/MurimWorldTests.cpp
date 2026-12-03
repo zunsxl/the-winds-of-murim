@@ -567,9 +567,10 @@ bool FMurimGameWorldSubsystemTest::RunTest(const FString& Parameters)
     TestTrue(TEXT("T-ENG-02 Fastest 120 frames adds 16.0 CloudTime"),
              FMath::IsNearlyEqual(CloudTimeDelta, 16.0f, 0.02f));
 
-    // Verify all 20 subsystem-owned MPC_World scalars if the asset exists in Content/World/.
+    // Verify all 20 subsystem-owned MPC_World scalars.
     UMaterialParameterCollectionInstance* MpcInst = nullptr;
-    if (FPackageName::DoesPackageExist(TEXT("/Game/World/MPC_World")))
+    if (TestTrue(TEXT("T-ENG-02 /Game/World/MPC_World exists"),
+                 FPackageName::DoesPackageExist(TEXT("/Game/World/MPC_World"))))
     {
         UMaterialParameterCollection* Mpc =
             LoadObject<UMaterialParameterCollection>(nullptr, TEXT("/Game/World/MPC_World.MPC_World"));
@@ -583,11 +584,6 @@ bool FMurimGameWorldSubsystemTest::RunTest(const FString& Parameters)
                 VerifyAllMpcWorldScalars(*this, MpcInst, Subsystem);
             }
         }
-    }
-    else
-    {
-        AddInfo(TEXT(
-            "T-ENG-02: /Game/World/MPC_World not yet present; MPC_World scalar check deferred until asset exists."));
     }
 
     // Paused state freezes Tick, AmbientSeconds, and CloudTime.

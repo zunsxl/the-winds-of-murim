@@ -676,13 +676,26 @@ bool FMurimGameCameraFloorTest::RunTest(const FString& Parameters)
     TestTrue(TEXT("T-ENG-07 flat ground 12 deg CameraZ = FocusZ + 2600"),
              FMath::IsNearlyEqual(Pawn->GetCurrentCameraZ(), 2600.0, 0.1));
 
-    UMaterialParameterCollectionInstance* MpcInst = nullptr;
-    if (FPackageName::DoesPackageExist(TEXT("/Game/World/MPC_World")))
+    if (TestTrue(TEXT("T-ENG-07 /Game/Maps/Tests/CameraFloorTest exists"),
+                 FPackageName::DoesPackageExist(TEXT("/Game/Maps/Tests/CameraFloorTest"))))
     {
-        if (UMaterialParameterCollection* Mpc =
-                LoadObject<UMaterialParameterCollection>(nullptr, TEXT("/Game/World/MPC_World.MPC_World")))
+        UPackage* FloorMapPkg = LoadPackage(nullptr, TEXT("/Game/Maps/Tests/CameraFloorTest"), LOAD_None);
+        TestNotNull(TEXT("T-ENG-07 CameraFloorTest package loaded"), FloorMapPkg);
+        UWorld* FloorMapWorld = FloorMapPkg ? UWorld::FindWorldInPackage(FloorMapPkg) : nullptr;
+        TestNotNull(TEXT("T-ENG-07 CameraFloorTest world loaded cleanly"), FloorMapWorld);
+    }
+
+    UMaterialParameterCollectionInstance* MpcInst = nullptr;
+    if (TestTrue(TEXT("T-ENG-07 /Game/World/MPC_World exists"),
+                 FPackageName::DoesPackageExist(TEXT("/Game/World/MPC_World"))))
+    {
+        UMaterialParameterCollection* Mpc =
+            LoadObject<UMaterialParameterCollection>(nullptr, TEXT("/Game/World/MPC_World.MPC_World"));
+        TestNotNull(TEXT("T-ENG-07 MPC_World loaded"), Mpc);
+        if (Mpc)
         {
             MpcInst = TestWorld->GetParameterCollectionInstance(Mpc);
+            TestNotNull(TEXT("T-ENG-07 MPC_World instance valid"), MpcInst);
         }
     }
 

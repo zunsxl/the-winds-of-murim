@@ -96,12 +96,16 @@ bool CreateSkyTestHarness(FAutomationTestBase& Test, FMurimSkyTestHarness& Out)
         WS->NotifyBeginPlay();
     }
 
-    if (FPackageName::DoesPackageExist(TEXT("/Game/World/MPC_World")))
+    if (Test.TestTrue(TEXT("T-ENG-09 /Game/World/MPC_World exists"),
+                      FPackageName::DoesPackageExist(TEXT("/Game/World/MPC_World"))))
     {
-        if (UMaterialParameterCollection* Mpc =
-                LoadObject<UMaterialParameterCollection>(nullptr, TEXT("/Game/World/MPC_World.MPC_World")))
+        UMaterialParameterCollection* Mpc =
+            LoadObject<UMaterialParameterCollection>(nullptr, TEXT("/Game/World/MPC_World.MPC_World"));
+        Test.TestNotNull(TEXT("T-ENG-09 MPC_World asset loaded"), Mpc);
+        if (Mpc)
         {
             Out.MpcInst = Out.World->GetParameterCollectionInstance(Mpc);
+            Test.TestNotNull(TEXT("T-ENG-09 MPC_World instance valid"), Out.MpcInst);
         }
     }
 

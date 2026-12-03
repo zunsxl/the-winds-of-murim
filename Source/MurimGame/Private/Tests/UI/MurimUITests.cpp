@@ -15,6 +15,7 @@
 #include "Layout/ArrangedWidget.h"
 #include "Layout/Geometry.h"
 #include "Misc/AutomationTest.h"
+#include "Misc/PackageName.h"
 #include "Misc/ScopeExit.h"
 #include "Rendering/SlateRenderer.h"
 #include "Shell/MurimShellSubsystem.h"
@@ -22,6 +23,7 @@
 #include "UI/MurimClockPanel.h"
 #include "UI/MurimEscMenu.h"
 #include "UI/MurimKeyReference.h"
+#include "UI/MurimLoadingScreen.h"
 #include "UI/MurimUIHelpers.h"
 #include "UObject/StrongObjectPtr.h"
 #include "Widgets/SWidget.h"
@@ -580,13 +582,14 @@ bool FMurimGameUIPanelLayoutAndKeyRefTest::RunTest(const FString& Parameters)
         }
     }
 
-    // Font minimum size (18 px = 13.5 pt) and F_Interface / U+00B7 glyph check when asset exists.
+    // Font minimum size (18 px = 13.5 pt), F_Interface / U+00B7 glyph check, and Widget Blueprint checks.
     TArray<UTextBlock*> AllTexts;
     AllTexts.Append(ClockPanel->GetAllTextBlocks());
     AllTexts.Append(KeyRef->GetAllTextBlocks());
     AllTexts.Append(EscMenu->GetAllTextBlocks());
 
     UFont* InterfaceFont = MurimUI::LoadInterfaceFont();
+    TestNotNull(TEXT("T-ENG-13 /Game/UI/Fonts/F_Interface loaded"), InterfaceFont);
     for (const UTextBlock* Block : AllTexts)
     {
         TestTrue(TEXT("T-ENG-13 font size >= 13.5pt (18px)"), Block->GetFont().Size >= 13.5f - 0.01f);
@@ -597,9 +600,13 @@ bool FMurimGameUIPanelLayoutAndKeyRefTest::RunTest(const FString& Parameters)
         }
     }
 
-    if (InterfaceFont && FSlateApplication::IsInitialized() && FSlateApplication::Get().GetRenderer())
+    const bool bSlateFontReady =
+        InterfaceFont && FSlateApplication::IsInitialized() && FSlateApplication::Get().GetRenderer();
+    TestTrue(TEXT("T-ENG-13 Slate renderer and F_Interface ready for U+00B7 glyph check"), bSlateFontReady);
+    if (bSlateFontReady)
     {
         TSharedPtr<FSlateFontCache> FontCache = FSlateApplication::Get().GetRenderer()->GetFontCache();
+        TestTrue(TEXT("T-ENG-13 FontCache valid"), FontCache.IsValid());
         if (FontCache.IsValid())
         {
             const FSlateFontInfo RegularInfo = MurimUI::MakeInterfaceFontInfo(18, false);
@@ -612,9 +619,32 @@ bool FMurimGameUIPanelLayoutAndKeyRefTest::RunTest(const FString& Parameters)
             TestTrue(TEXT("T-ENG-13 F_Interface Bold has U+00B7 glyph"), BoldEntry.Valid);
         }
     }
-    else
+
+    struct FWbpExpectation
     {
-        AddInfo(TEXT("T-ENG-13: /Game/UI/Fonts/F_Interface not yet imported; U+00B7 glyph check deferred to Phase 3."));
+        const TCHAR* PackagePath;
+        const TCHAR* ClassPath;
+        UClass* ExpectedBase;
+    };
+    const FWbpExpectation Wbps[] = {
+        {TEXT("/Game/UI/WBP_Loading"), TEXT("/Game/UI/WBP_Loading.WBP_Loading_C"), UMurimLoadingScreen::StaticClass()},
+        {TEXT("/Game/UI/WBP_ClockPanel"), TEXT("/Game/UI/WBP_ClockPanel.WBP_ClockPanel_C"),
+         UMurimClockPanel::StaticClass()},
+        {TEXT("/Game/UI/WBP_KeyReference"), TEXT("/Game/UI/WBP_KeyReference.WBP_KeyReference_C"),
+         UMurimKeyReference::StaticClass()},
+        {TEXT("/Game/UI/WBP_EscMenu"), TEXT("/Game/UI/WBP_EscMenu.WBP_EscMenu_C"), UMurimEscMenu::StaticClass()},
+    };
+    for (const FWbpExpectation& Wbp : Wbps)
+    {
+        TestTrue(FString::Printf(TEXT("T-ENG-13 %s exists"), Wbp.PackagePath),
+                 FPackageName::DoesPackageExist(Wbp.PackagePath));
+        UClass* LoadedClass = LoadClass<UUserWidget>(nullptr, Wbp.ClassPath);
+        TestNotNull(FString::Printf(TEXT("T-ENG-13 %s class loads"), Wbp.ClassPath), LoadedClass);
+        if (LoadedClass)
+        {
+            TestTrue(FString::Printf(TEXT("T-ENG-13 %s derives from %s"), Wbp.ClassPath, *Wbp.ExpectedBase->GetName()),
+                     LoadedClass->IsChildOf(Wbp.ExpectedBase));
+        }
     }
 
     return true;

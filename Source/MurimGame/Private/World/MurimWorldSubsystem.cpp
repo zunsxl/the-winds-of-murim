@@ -150,6 +150,16 @@ void UMurimWorldSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 #endif
 }
 
+void UMurimWorldSubsystem::PostInitialize()
+{
+    Super::PostInitialize();
+
+    // Re-bind after UWorld::SetupParameterCollectionInstances() replaces any instance created during Initialize().
+    CacheMpcWorld();
+    WriteMpcMotionParameters();
+    WriteMpcSimParameters();
+}
+
 void UMurimWorldSubsystem::Deinitialize()
 {
 #if !UE_BUILD_SHIPPING
