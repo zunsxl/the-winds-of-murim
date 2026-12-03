@@ -173,13 +173,14 @@ void EvaluateWeatherTargets(const Murim::FWeatherSample& Weather, const FMurimLo
     OutMod.ExposureBiasAdd = FMath::Lerp(PrevMod.ExposureBiasAdd, CurrMod.ExposureBiasAdd, Alpha);
 }
 
+UDirectionalLightComponent* GetDirLightComponent(const ADirectionalLight* LightActor)
+{
+    return LightActor ? Cast<UDirectionalLightComponent>(LightActor->GetLightComponent()) : nullptr;
+}
+
 void ConfigureDirectionalLightActor(ADirectionalLight* LightActor, int32 AtmosphereIndex)
 {
-    if (!LightActor)
-    {
-        return;
-    }
-    if (UDirectionalLightComponent* Comp = LightActor->GetComponent())
+    if (UDirectionalLightComponent* Comp = GetDirLightComponent(LightActor))
     {
         if (Comp->Mobility != EComponentMobility::Movable)
         {
@@ -285,7 +286,7 @@ FMurimSkyState AMurimSkyDirector::EvaluateSkyState(const Murim::FCalendarDate& D
     const double SunAngleDeg =
         (Tick < LightTicks) ? (180.0 * Tick / LightTicks) : (180.0 + 180.0 * (Tick - LightTicks) / NightTicks);
     const double MoonAngleDeg =
-        (Tick >= LightTicks) ? (180.0 * (Tick - LightTicks) / NightTicks) : (180.0 * Tick / LightTicks);
+        (Tick >= LightTicks) ? (180.0 * (Tick - LightTicks) / NightTicks) : (180.0 + 180.0 * Tick / LightTicks);
 
     State.SunDir = ComputeCelestialDirection(SunAngleDeg, static_cast<double>(LookConfig.SunPeakElevationDeg));
     State.MoonDir = ComputeCelestialDirection(MoonAngleDeg, static_cast<double>(LookConfig.MoonPeakElevationDeg));
@@ -356,7 +357,7 @@ void AMurimSkyDirector::DiscoverSkyActors()
         for (TActorIterator<ADirectionalLight> It(World); It; ++It)
         {
             ADirectionalLight* Light = *It;
-            const UDirectionalLightComponent* Comp = Light ? Light->GetComponent() : nullptr;
+            const UDirectionalLightComponent* Comp = GetDirLightComponent(Light);
             if (!Comp)
             {
                 continue;
@@ -528,7 +529,7 @@ void AMurimSkyDirector::ApplyDirectionalLight(ADirectionalLight* LightActor, con
         return;
     }
     LightActor->SetActorRotation((-BodyDir).Rotation());
-    if (UDirectionalLightComponent* Comp = LightActor->GetComponent())
+    if (UDirectionalLightComponent* Comp = GetDirLightComponent(LightActor))
     {
         Comp->SetIntensity(IntensityLux);
         Comp->SetTemperature(TempK);

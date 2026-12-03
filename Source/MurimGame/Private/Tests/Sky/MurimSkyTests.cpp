@@ -37,6 +37,11 @@ FVector ExpectedDirectionAtSouthElevation(double PeakElevationDeg)
     return FVector(-FMath::Cos(Rad), 0.0, FMath::Sin(Rad));
 }
 
+UDirectionalLightComponent* GetDirLightComp(const ADirectionalLight* LightActor)
+{
+    return LightActor ? Cast<UDirectionalLightComponent>(LightActor->GetLightComponent()) : nullptr;
+}
+
 struct FMurimSkyTestHarness
 {
     UWorld* World = nullptr;
@@ -191,6 +196,21 @@ void VerifyCelestialDirections(FAutomationTestBase& Test, FMurimSkyTestHarness& 
                   AngleBetweenDeg(State23999.MoonDir, West) <= 0.1);
     Test.TestTrue(TEXT("T-ENG-09 MoonLight forward == -MoonDir at tick 23999"),
                   AngleBetweenDeg(Harness.MoonLight->GetActorForwardVector(), -State23999.MoonDir) <= 0.1);
+
+    // Daytime MoonDir travels below the horizon: West at 0, nadir (-MoonPeak) at 8,000, East at 15,999.
+    const int32 DayMoonTicks[3] = {0, 8000, 15999};
+    const FVector DayMoonTargets[3] = {West, -MoonPeak, East};
+    for (int32 Idx = 0; Idx < 3; ++Idx)
+    {
+        Harness.Subsystem->DevSetTime(1, Murim::ESeason::Spring, 1, DayMoonTicks[Idx]);
+        Harness.Director->Tick(0.0f);
+        const FMurimSkyState& State = Harness.Director->GetLastSkyState();
+        Test.TestTrue(FString::Printf(TEXT("T-ENG-09 daytime MoonDir at tick %d within 0.1 deg"), DayMoonTicks[Idx]),
+                      AngleBetweenDeg(State.MoonDir, DayMoonTargets[Idx]) <= 0.1);
+        Test.TestTrue(
+            FString::Printf(TEXT("T-ENG-09 daytime MoonLight forward == -MoonDir at tick %d"), DayMoonTicks[Idx]),
+            AngleBetweenDeg(Harness.MoonLight->GetActorForwardVector(), -State.MoonDir) <= 0.1);
+    }
 }
 
 void VerifyExclusivityHorizonFadeAndMoonLux(FAutomationTestBase& Test, FMurimSkyTestHarness& Harness)
@@ -230,21 +250,27 @@ void VerifyExclusivityHorizonFadeAndMoonLux(FAutomationTestBase& Test, FMurimSky
         }
     }
 
+    UDirectionalLightComponent* SunComp = GetDirLightComp(Harness.SunLight);
+    UDirectionalLightComponent* MoonComp = GetDirLightComp(Harness.MoonLight);
+    Test.TestNotNull(TEXT("T-ENG-09 SunLight light component valid"), SunComp);
+    Test.TestNotNull(TEXT("T-ENG-09 MoonLight light component valid"), MoonComp);
+    if (!SunComp || !MoonComp)
+    {
+        return;
+    }
+
     const int32 NightTicks[3] = {16500, 20000, 23500};
     for (int32 Tick : NightTicks)
     {
         Harness.Subsystem->DevSetTime(1, Murim::ESeason::Spring, 1, Tick);
         Harness.Director->Tick(0.0f);
-        Test.TestEqual(FString::Printf(TEXT("T-ENG-09 Sun intensity 0 at tick %d"), Tick),
-                       Harness.SunLight->GetComponent()->Intensity, 0.0f);
-        Test.TestFalse(FString::Printf(TEXT("T-ENG-09 Sun shadows off at tick %d"), Tick),
-                       Harness.SunLight->GetComponent()->CastShadows != 0);
+        Test.TestEqual(FString::Printf(TEXT("T-ENG-09 Sun intensity 0 at tick %d"), Tick), SunComp->Intensity, 0.0f);
+        Test.TestFalse(FString::Printf(TEXT("T-ENG-09 Sun shadows off at tick %d"), Tick), SunComp->CastShadows != 0);
         Test.TestTrue(FString::Printf(TEXT("T-ENG-09 Moon illuminance == 0.6 lux at tick %d"), Tick),
-                      FMath::IsNearlyEqual(Harness.MoonLight->GetComponent()->Intensity, 0.6f, 1e-4f));
-        Test.TestEqual(FString::Printf(TEXT("T-ENG-09 Moon temp == 8000 K at tick %d"), Tick),
-                       Harness.MoonLight->GetComponent()->Temperature, 8000.0f);
-        Test.TestTrue(FString::Printf(TEXT("T-ENG-09 Moon shadows on at tick %d"), Tick),
-                      Harness.MoonLight->GetComponent()->CastShadows != 0);
+                      FMath::IsNearlyEqual(MoonComp->Intensity, 0.6f, 1e-4f));
+        Test.TestEqual(FString::Printf(TEXT("T-ENG-09 Moon temp == 8000 K at tick %d"), Tick), MoonComp->Temperature,
+                       8000.0f);
+        Test.TestTrue(FString::Printf(TEXT("T-ENG-09 Moon shadows on at tick %d"), Tick), MoonComp->CastShadows != 0);
     }
 }
 
@@ -275,10 +301,16 @@ void VerifyMoodKeysAndSeasonBlend(FAutomationTestBase& Test, FMurimSkyTestHarnes
         Harness.Director->Tick(0.0f);
 
         ADirectionalLight* ActiveLight = Key.bIsNight ? Harness.MoonLight : Harness.SunLight;
+        UDirectionalLightComponent* ActiveComp = GetDirLightComp(ActiveLight);
+        Test.TestNotNull(FString::Printf(TEXT("T-ENG-09 key tick %d active light component"), Key.Tick), ActiveComp);
+        if (!ActiveComp)
+        {
+            return;
+        }
         Test.TestTrue(FString::Printf(TEXT("T-ENG-09 key tick %d lux"), Key.Tick),
-                      FMath::IsNearlyEqual(ActiveLight->GetComponent()->Intensity, Key.Lux, 1e-2f));
+                      FMath::IsNearlyEqual(ActiveComp->Intensity, Key.Lux, 1e-2f));
         Test.TestTrue(FString::Printf(TEXT("T-ENG-09 key tick %d temp"), Key.Tick),
-                      FMath::IsNearlyEqual(ActiveLight->GetComponent()->Temperature, Key.TempK, 1e-2f));
+                      FMath::IsNearlyEqual(ActiveComp->Temperature, Key.TempK, 1e-2f));
         Test.TestTrue(FString::Printf(TEXT("T-ENG-09 key tick %d fogDensity"), Key.Tick),
                       FMath::IsNearlyEqual(Harness.HeightFog->GetComponent()->FogDensity, Key.Fog, 1e-5f));
         Test.TestTrue(FString::Printf(TEXT("T-ENG-09 key tick %d saturation"), Key.Tick),
@@ -329,9 +361,14 @@ void VerifyMoodKeysAndSeasonBlend(FAutomationTestBase& Test, FMurimSkyTestHarnes
         SpringDay6, {Murim::ESeason::Spring, Murim::ESeason::Spring, 0}, Murim::FWeatherSample(), DefaultLook);
     const FMurimSkyState SummerState = AMurimSkyDirector::EvaluateSkyState(
         SpringDay6, {Murim::ESeason::Summer, Murim::ESeason::Summer, 0}, Murim::FWeatherSample(), DefaultLook);
+    UDirectionalLightComponent* SunComp = GetDirLightComp(Harness.SunLight);
+    Test.TestNotNull(TEXT("T-ENG-09 SunLight component valid for season blend check"), SunComp);
+    if (!SunComp)
+    {
+        return;
+    }
     Test.TestTrue(TEXT("T-ENG-09 applied SunLux equals season mean on Day 6 tick 6000"),
-                  FMath::IsNearlyEqual(Harness.SunLight->GetComponent()->Intensity,
-                                       0.5f * (SpringState.SunLux + SummerState.SunLux), 1e-1f));
+                  FMath::IsNearlyEqual(SunComp->Intensity, 0.5f * (SpringState.SunLux + SummerState.SunLux), 1e-1f));
     Test.TestTrue(TEXT("T-ENG-09 applied FogDensity equals season mean on Day 6 tick 6000"),
                   FMath::IsNearlyEqual(Harness.HeightFog->GetComponent()->FogDensity,
                                        0.5f * (SpringState.FogDensity + SummerState.FogDensity), 1e-5f));
@@ -374,6 +411,13 @@ void VerifyWeatherTargetsTransitionsAndNightVisibility(FAutomationTestBase& Test
         {5, TEXT("Snow"), 1.00f, 0.0f, 0.0f, 1.0f, 0.0f, 0.30f, 0.010f, 0.85f, 0.1f, 0.0f},
     };
 
+    UDirectionalLightComponent* SunComp = GetDirLightComp(Harness.SunLight);
+    Test.TestNotNull(TEXT("T-ENG-09 SunLight component valid for weather check"), SunComp);
+    if (!SunComp)
+    {
+        return;
+    }
+
     // Winter Day (8000): keyLux=70000, fogDensity=0.008, saturation=0.90, exposureBias=0.0
     for (const FExpectedWeatherCase& Case : Cases)
     {
@@ -391,9 +435,8 @@ void VerifyWeatherTargetsTransitionsAndNightVisibility(FAutomationTestBase& Test
         Test.TestTrue(FString::Printf(TEXT("T-ENG-09 %s MistAmount"), Case.Name),
                       FMath::IsNearlyEqual(State.MistAmount, Case.MistAmount, 1e-4f));
 
-        Test.TestTrue(
-            FString::Printf(TEXT("T-ENG-09 %s SunLux"), Case.Name),
-            FMath::IsNearlyEqual(Harness.SunLight->GetComponent()->Intensity, 70000.0f * Case.LuxScale, 1e-1f));
+        Test.TestTrue(FString::Printf(TEXT("T-ENG-09 %s SunLux"), Case.Name),
+                      FMath::IsNearlyEqual(SunComp->Intensity, 70000.0f * Case.LuxScale, 1e-1f));
         Test.TestTrue(FString::Printf(TEXT("T-ENG-09 %s FogDensity"), Case.Name),
                       FMath::IsNearlyEqual(Harness.HeightFog->GetComponent()->FogDensity, 0.008f + Case.FogAdd, 1e-5f));
         Test.TestTrue(FString::Printf(TEXT("T-ENG-09 %s SecondFogDensity"), Case.Name),
@@ -424,6 +467,11 @@ void VerifyWeatherTargetsTransitionsAndNightVisibility(FAutomationTestBase& Test
         FMath::IsNearlyEqual(Harness.HeightFog->GetComponent()->SecondFogData.FogHeightOffset, -500.0f, 1e-2f));
 
     // Halfway through Clear -> Overcast transition (1500 ticks into Day 2 -> BlendPermille = 500, smoothstep = 0.5).
+    // Independently derive expected Winter Dawn->Day mood at TickOfDay=1500 (SunElev ~ 14.25 deg > 2 deg -> fade=1):
+    //   Winter_Dawn: lux=20000, fog=0.012, sat=0.90, exp=0.0
+    //   Winter_Day:  lux=70000, fog=0.008, sat=0.90, exp=0.0
+    //   Clear mod:    luxScale=1.00, fogAdd=0.000, satScale=1.00, expAdd=0.0
+    //   Overcast mod: luxScale=0.25, fogAdd=0.004, satScale=0.90, expAdd=-0.2
     Harness.Subsystem->DevSetTime(1, Murim::ESeason::Winter, 2, 1500);
     Harness.Director->Tick(0.0f);
     Test.TestEqual(TEXT("T-ENG-09 halfway weather transition BlendPermille == 500"),
@@ -435,8 +483,23 @@ void VerifyWeatherTargetsTransitionsAndNightVisibility(FAutomationTestBase& Test
                   FMath::IsNearlyEqual(HalfWeather.CloudFair, 0.50f, 1e-4f));
     Test.TestTrue(TEXT("T-ENG-09 halfway Clear->Overcast CloudDeck == 0.50"),
                   FMath::IsNearlyEqual(HalfWeather.CloudDeck, 0.50f, 1e-4f));
-    Test.TestTrue(TEXT("T-ENG-09 halfway Clear->Overcast FogDensity == 0.008 + 0.002 (at Dawn->Day mood)"),
-                  FMath::IsNearlyEqual(HalfWeather.FogDensity, Harness.HeightFog->GetComponent()->FogDensity, 1e-5f));
+
+    const float MoodAlpha1500 = FMath::SmoothStep(0.0f, 1.0f, 500.0f / 7000.0f);
+    const float ExpectedBaseSunLux = FMath::Lerp(20000.0f, 70000.0f, MoodAlpha1500);
+    const float ExpectedBaseFog = FMath::Lerp(0.012f, 0.008f, MoodAlpha1500);
+    const float ExpectedMidLux = ExpectedBaseSunLux * 0.625f;
+    const float ExpectedMidFog = ExpectedBaseFog + 0.002f;
+    const float ExpectedMidSat = 0.90f * 0.95f;
+    const float ExpectedMidExp = -0.1f;
+
+    Test.TestTrue(TEXT("T-ENG-09 halfway Clear->Overcast SunLux == 0.625 * base"),
+                  FMath::IsNearlyEqual(SunComp->Intensity, ExpectedMidLux, 1e-1f));
+    Test.TestTrue(TEXT("T-ENG-09 halfway Clear->Overcast FogDensity == base + 0.002"),
+                  FMath::IsNearlyEqual(Harness.HeightFog->GetComponent()->FogDensity, ExpectedMidFog, 1e-5f));
+    Test.TestTrue(TEXT("T-ENG-09 halfway Clear->Overcast Saturation == 0.90 * 0.95"),
+                  FMath::IsNearlyEqual(Harness.PostProcess->Settings.ColorSaturation.X, ExpectedMidSat, 1e-4f));
+    Test.TestTrue(TEXT("T-ENG-09 halfway Clear->Overcast ExposureBias == -0.1"),
+                  FMath::IsNearlyEqual(Harness.PostProcess->Settings.AutoExposureBias, ExpectedMidExp, 1e-4f));
 }
 
 void VerifyPauseAndFastestNiagaraAndCloudTime(FAutomationTestBase& Test, FMurimSkyTestHarness& Harness)
