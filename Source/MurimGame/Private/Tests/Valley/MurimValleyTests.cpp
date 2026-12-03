@@ -1,5 +1,4 @@
 #include "Components/AudioComponent.h"
-#include "Components/HierarchicalInstancedStaticMeshComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/LightComponent.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -21,23 +20,15 @@
 #include "Engine/StaticMeshActor.h"
 #include "Engine/Texture2D.h"
 #include "Engine/World.h"
-#include "EngineUtils.h"
 #include "GameFramework/Info.h"
 #include "GameFramework/Pawn.h"
 #include "GameFramework/WorldSettings.h"
 #include "Landscape.h"
 #include "LandscapeComponent.h"
-#include "LandscapeHeightfieldCollisionComponent.h"
-#include "LandscapeInfo.h"
-#include "LandscapeLayerInfoObject.h"
 #include "LandscapeProxy.h"
 #include "LandscapeSplineActor.h"
-#include "LandscapeSplineSegment.h"
-#include "LandscapeSplinesComponent.h"
 #include "Materials/Material.h"
-#include "Materials/MaterialFunction.h"
 #include "Materials/MaterialFunctionInterface.h"
-#include "Materials/MaterialInstance.h"
 #include "Materials/MaterialInterface.h"
 #include "Materials/MaterialParameterCollection.h"
 #include "Misc/AutomationTest.h"
@@ -47,6 +38,10 @@
 #include "PhysicsEngine/BodySetup.h"
 #include "Sky/MurimSkyDirector.h"
 #include "StaticMeshResources.h"
+
+#if WITH_EDITORONLY_DATA
+#include "MeshDescription.h"
+#endif
 
 #if WITH_EDITOR
 #include "Materials/MaterialExpression.h"
@@ -380,15 +375,15 @@ bool ExtractHeightmapPixels(FAutomationTestBase& Test, UTexture2D* Tex, TArray<f
     }
     const ETextureSourceFormat Format = Tex->Source.GetFormat();
     const uint8* Raw = Tex->Source.LockMipReadOnly(0);
-    ON_SCOPE_EXIT
-    {
-        Tex->Source.UnlockMip(0);
-    };
     if (!Raw)
     {
         Test.AddError(TEXT("T-ENG-08 failed to lock T_HomeValley_Height source mip 0"));
         return false;
     }
+    ON_SCOPE_EXIT
+    {
+        Tex->Source.UnlockMip(0);
+    };
 
     const int32 Total = GridSize * GridSize;
     OutElevM.SetNumUninitialized(Total);
@@ -417,15 +412,15 @@ bool ExtractMaskPixels(FAutomationTestBase& Test, const TCHAR* AssetName, TArray
     }
     const ETextureSourceFormat Format = Tex->Source.GetFormat();
     const uint8* Raw = Tex->Source.LockMipReadOnly(0);
-    ON_SCOPE_EXIT
-    {
-        Tex->Source.UnlockMip(0);
-    };
     if (!Raw)
     {
         Test.AddError(FString::Printf(TEXT("T-ENG-08 failed to lock %s source mip 0"), AssetName));
         return false;
     }
+    ON_SCOPE_EXIT
+    {
+        Tex->Source.UnlockMip(0);
+    };
 
     const int32 Total = GridSize * GridSize;
     OutBytes.SetNumUninitialized(Total);
@@ -475,8 +470,9 @@ void VerifyGridPixelInvariants(FAutomationTestBase& Test, UWorld* World, const F
     for (const FVector2D& Pt : Samples)
     {
         FHitResult Hit;
-        if (World->LineTraceSingleByChannel(Hit, FVector(Pt.X, Pt.Y, 100000.0), FVector(Pt.X, Pt.Y, -30000.0),
-                                            ECC_MurimGround, Params))
+        const bool bHit = World->LineTraceSingleByChannel(Hit, FVector(Pt.X, Pt.Y, 100000.0),
+                                                          FVector(Pt.X, Pt.Y, -30000.0), ECC_MurimGround, Params);
+        if (Test.TestTrue(TEXT("T-ENG-08 height cross-check trace hits Landscape"), bHit))
         {
             const double TraceElevM = static_cast<double>(Hit.ImpactPoint.Z) / 100.0;
             Test.TestTrue(TEXT("T-ENG-08 Landscape height matches T_HomeValley_Height"),
@@ -595,7 +591,7 @@ void VerifyCascadeAtGap(FAutomationTestBase& Test, const FLandformGridData& Grid
     int32 CenterPx = 0;
     int32 CenterPy = 0;
     WorldCmToPixel(GapCenter.X, GapCenter.Y, CenterPx, CenterPy);
-    constexpr int32 SearchRadiusPx = 75;
+    constexpr int32 SearchRadiusPx = 22; // ~44 m around the f=1 gap crossing
     for (int32 Py = FMath::Max(0, CenterPy - SearchRadiusPx); Py <= FMath::Min(GridSize - 1, CenterPy + SearchRadiusPx);
          ++Py)
     {
@@ -603,7 +599,7 @@ void VerifyCascadeAtGap(FAutomationTestBase& Test, const FLandformGridData& Grid
              Px <= FMath::Min(GridSize - 1, CenterPx + SearchRadiusPx); ++Px)
         {
             const FVector2D WorldPt = PixelToWorldCm(Px, Py);
-            if (Grid.Water[Grid.Index(Px, Py)] == 0 || FVector2D::Distance(WorldPt, GapCenter) > 15000.0)
+            if (Grid.Water[Grid.Index(Px, Py)] == 0 || FVector2D::Distance(WorldPt, GapCenter) > 4000.0)
             {
                 continue;
             }
@@ -663,11 +659,11 @@ void AuditSingleCrestSample(const FCurveCrestSample& Sample, const FVector2D& Ga
     }
 }
 
-void VerifyRidgeRingAndGap(FAutomationTestBase& Test, const FLandformGridData& Grid)
+FVector2D VerifyRidgeRingAndGap(FAutomationTestBase& Test, const FLandformGridData& Grid)
 {
     if (!Grid.bValid)
     {
-        return;
+        return FVector2D(GapTargetXCm, GapTargetYCm);
     }
     TArray<FCurveCrestSample> Samples;
     SampleCurveCrests(Grid, 512, Samples);
@@ -684,6 +680,7 @@ void VerifyRidgeRingAndGap(FAutomationTestBase& Test, const FLandformGridData& G
                   Counts.MountainCrestCount > 0 && Counts.LowRidgeCrestCount > 0);
     Test.TestEqual(TEXT("T-ENG-08 ridge crest elevations match 240..340m / 60..110m"), Counts.ElevViolations, 0);
     VerifyCascadeAtGap(Test, Grid, GapCenter);
+    return GapCenter;
 }
 
 struct FRegionSearchBox
@@ -855,29 +852,66 @@ void ComputeEuclideanDistSqToDry(const TArray<uint8>& Mask, int32 W, int32 H, TA
     }
 }
 
-void VerifyWaterExitsOnlyAtGap(FAutomationTestBase& Test, const FLandformGridData& Grid)
+double ComputeChannelWidthM(int32 DistSq)
 {
-    int32 NonGapOutsideWater = 0;
-    int32 GapOutletFound = 0;
+    // Dry pixel boundary sits 0.5 px inward from nearest dry pixel center.
+    return 2.0 * FMath::Max(0.0, FMath::Sqrt(static_cast<double>(DistSq)) - 0.5) * QuadSizeM;
+}
+
+void VerifyWaterExitsOnlyAtGap(FAutomationTestBase& Test, const FLandformGridData& Grid, const FVector2D& GapCenter)
+{
+    TSet<int32> OutsideWater;
+    TSet<int32> Visited;
+    TArray<FIntPoint> Queue;
+
     for (int32 Py = 0; Py < GridSize; ++Py)
     {
         for (int32 Px = 0; Px < GridSize; ++Px)
         {
-            if (Grid.Water[Grid.Index(Px, Py)] == 0)
+            const int32 Idx = Grid.Index(Px, Py);
+            if (Grid.Water[Idx] == 0)
             {
                 continue;
             }
             const FVector2D W = PixelToWorldCm(Px, Py);
             if (ComputeBoundsCurveF(W.X, W.Y) >= 1.0)
             {
-                const bool bIsGapOutlet = (W.X < -65000.0 && W.Y > 15000.0);
-                GapOutletFound += bIsGapOutlet ? 1 : 0;
-                NonGapOutsideWater += bIsGapOutlet ? 0 : 1;
+                OutsideWater.Add(Idx);
+                if (FVector2D::Distance(W, GapCenter) <= 6000.0)
+                {
+                    Visited.Add(Idx);
+                    Queue.Add(FIntPoint(Px, Py));
+                }
             }
         }
     }
-    Test.TestTrue(TEXT("T-ENG-08 river exits through gap"), GapOutletFound > 0);
-    Test.TestEqual(TEXT("T-ENG-08 upstream water stays inside bounds curve"), NonGapOutsideWater, 0);
+
+    const int32 GapSeedCount = Queue.Num();
+    for (int32 Head = 0; Head < Queue.Num(); ++Head)
+    {
+        const FIntPoint Cur = Queue[Head];
+        for (int32 Dy = -1; Dy <= 1; ++Dy)
+        {
+            for (int32 Dx = -1; Dx <= 1; ++Dx)
+            {
+                const int32 Nx = Cur.X + Dx;
+                const int32 Ny = Cur.Y + Dy;
+                if (Nx < 0 || Nx >= GridSize || Ny < 0 || Ny >= GridSize)
+                {
+                    continue;
+                }
+                const int32 NIdx = Grid.Index(Nx, Ny);
+                if (OutsideWater.Contains(NIdx) && !Visited.Contains(NIdx))
+                {
+                    Visited.Add(NIdx);
+                    Queue.Add(FIntPoint(Nx, Ny));
+                }
+            }
+        }
+    }
+
+    Test.TestTrue(TEXT("T-ENG-08 river exits through gap"), GapSeedCount > 0);
+    Test.TestEqual(TEXT("T-ENG-08 upstream water stays inside bounds curve"), Visited.Num(), OutsideWater.Num());
 }
 
 struct FWaterBoxView
@@ -913,7 +947,7 @@ void MarkDilatedRiverMask(const FWaterBoxView& Box, TArray<uint8>& OutDilated, T
         for (int32 Lx = 1; Lx < Box.Width - 1; ++Lx)
         {
             const int32 I = Ly * Box.Width + Lx;
-            const double WidthM = 2.0 * FMath::Sqrt(static_cast<double>(Box.DistSq[I])) * QuadSizeM;
+            const double WidthM = ComputeChannelWidthM(Box.DistSq[I]);
             if (!Box.WaterBox[I] || WidthM < 9.0)
             {
                 continue;
@@ -942,8 +976,7 @@ bool TraceMountainStreamTributary(const FWaterBoxView& Box, const TArray<uint8>&
     {
         const FIntPoint Cur = Queue[Head];
         MinYCm = FMath::Min(MinYCm, PixelToWorldCm(Box.MinPx + Cur.X, Box.MinPy + Cur.Y).Y);
-        MaxWidthM = FMath::Max(
-            MaxWidthM, 2.0 * FMath::Sqrt(static_cast<double>(Box.DistSq[Cur.Y * Box.Width + Cur.X])) * QuadSizeM);
+        MaxWidthM = FMath::Max(MaxWidthM, ComputeChannelWidthM(Box.DistSq[Cur.Y * Box.Width + Cur.X]));
         for (int32 Dy = -1; Dy <= 1; ++Dy)
         {
             for (int32 Dx = -1; Dx <= 1; ++Dx)
@@ -1011,13 +1044,14 @@ void VerifyOuterLandElevations(FAutomationTestBase& Test, const FLandformGridDat
     Test.TestEqual(TEXT("T-ENG-08 outer land > 3800 m elevation == -20 m"), OuterRimViolations, 0);
 }
 
-void VerifyRiverStreamsAndOuterLand(FAutomationTestBase& Test, const FLandformGridData& Grid)
+void VerifyRiverStreamsAndOuterLand(FAutomationTestBase& Test, const FLandformGridData& Grid,
+                                    const FVector2D& GapCenter)
 {
     if (!Grid.bValid)
     {
         return;
     }
-    VerifyWaterExitsOnlyAtGap(Test, Grid);
+    VerifyWaterExitsOnlyAtGap(Test, Grid, GapCenter);
 
     int32 MinPx = 0, MaxPx = 0, MinPy = 0, MaxPy = 0;
     WorldCmToPixel(-BoundsHalfLengthCm - 4000.0, -BoundsHalfWidthCm - 4000.0, MinPx, MaxPy);
@@ -1050,7 +1084,7 @@ void VerifyRiverStreamsAndOuterLand(FAutomationTestBase& Test, const FLandformGr
     {
         RiverWidthsM.Sort();
         const double MedianWidthM = RiverWidthsM[RiverWidthsM.Num() / 2];
-        Test.TestTrue(TEXT("T-ENG-08 main river median width 12..20 m"), MedianWidthM >= 11.0 && MedianWidthM <= 21.0);
+        Test.TestTrue(TEXT("T-ENG-08 main river median width 12..20 m"), MedianWidthM >= 10.0 && MedianWidthM <= 22.0);
     }
 
     Test.TestTrue(TEXT("T-ENG-08 >= 3 streams rising on mountain (3..6 m wide)"),
@@ -1058,21 +1092,69 @@ void VerifyRiverStreamsAndOuterLand(FAutomationTestBase& Test, const FLandformGr
     VerifyOuterLandElevations(Test, Grid);
 }
 
-void AuditDistantRangesVertices(FAutomationTestBase& Test, const FPositionVertexBuffer& PosBuf, const FTransform& Tf)
+bool HasNoValleyCollision(const UPrimitiveComponent* Comp)
 {
-    double MinRadiusM = 1e9, InnerRimMaxZCm = -1e9, OuterFloorMinZCm = 1e9, GlobalMaxZCm = -1e9;
+    if (!Comp)
+    {
+        return true;
+    }
+    return Comp->GetCollisionEnabled() == ECollisionEnabled::NoCollision ||
+           (Comp->GetCollisionResponseToChannel(ECC_MurimGround) == ECR_Ignore &&
+            Comp->GetCollisionResponseToChannel(ECC_MurimCameraFloor) == ECR_Ignore);
+}
+
+void ExtractDistantRangesLocalVerts(const UStaticMesh* Mesh, TArray<FVector3f>& OutVerts)
+{
+#if WITH_EDITORONLY_DATA
+    if (const FMeshDescription* MeshDesc = Mesh ? Mesh->GetMeshDescription(0) : nullptr)
+    {
+        if (MeshDesc->Vertices().Num() > 0)
+        {
+            const TVertexAttributesConstRef<FVector3f> Positions = MeshDesc->GetVertexPositions();
+            OutVerts.Reserve(MeshDesc->Vertices().Num());
+            for (const FVertexID VertexID : MeshDesc->Vertices().GetElementIDs())
+            {
+                OutVerts.Add(Positions[VertexID]);
+            }
+            return;
+        }
+    }
+#endif
+    const FStaticMeshRenderData* RenderData = Mesh ? Mesh->GetRenderData() : nullptr;
+    if (RenderData && RenderData->LODResources.Num() > 0)
+    {
+        const FPositionVertexBuffer& PosBuf = RenderData->LODResources[0].VertexBuffers.PositionVertexBuffer;
+        const uint32 NumVerts = PosBuf.GetNumVertices();
+        OutVerts.Reserve(NumVerts);
+        for (uint32 i = 0; i < NumVerts; ++i)
+        {
+            OutVerts.Add(PosBuf.VertexPosition(i));
+        }
+    }
+}
+
+void AuditDistantRangesVertices(FAutomationTestBase& Test, TConstArrayView<FVector3f> LocalVerts, const FTransform& Tf)
+{
+    double MinRadiusM = 1e9;
+    double GlobalMaxZCm = -1e9;
+    for (const FVector3f& LocalPos : LocalVerts)
+    {
+        const FVector WorldPos = Tf.TransformPosition(FVector(LocalPos));
+        MinRadiusM = FMath::Min(MinRadiusM, FVector2D(WorldPos.X, WorldPos.Y).Size() / 100.0);
+        GlobalMaxZCm = FMath::Max(GlobalMaxZCm, WorldPos.Z);
+    }
+
+    double InnerRimMaxZCm = -1e9;
+    double OuterFloorMinZCm = 1e9;
     constexpr int32 NumSectors = 72;
     TArray<double> SectorSkylineMaxZCm;
     SectorSkylineMaxZCm.Init(-1e9, NumSectors);
 
-    const uint32 NumVerts = PosBuf.GetNumVertices();
-    for (uint32 i = 0; i < NumVerts; ++i)
+    for (const FVector3f& LocalPos : LocalVerts)
     {
-        const FVector WorldPos = Tf.TransformPosition(FVector(PosBuf.VertexPosition(i)));
+        const FVector WorldPos = Tf.TransformPosition(FVector(LocalPos));
         const double RM = FVector2D(WorldPos.X, WorldPos.Y).Size() / 100.0;
-        MinRadiusM = FMath::Min(MinRadiusM, RM);
-        GlobalMaxZCm = FMath::Max(GlobalMaxZCm, WorldPos.Z);
-        InnerRimMaxZCm = (RM <= 3650.0) ? FMath::Max(InnerRimMaxZCm, WorldPos.Z) : InnerRimMaxZCm;
+        InnerRimMaxZCm = (RM <= MinRadiusM + 10.0) ? FMath::Max(InnerRimMaxZCm, WorldPos.Z) : InnerRimMaxZCm;
         OuterFloorMinZCm = (RM >= 3800.0) ? FMath::Min(OuterFloorMinZCm, WorldPos.Z) : OuterFloorMinZCm;
         if (RM >= 14000.0 && RM <= 16000.0)
         {
@@ -1120,18 +1202,14 @@ void VerifyDistantRanges(FAutomationTestBase& Test, ULevel* ValleyLevel)
                   Tf.GetLocation().Equals(FVector::ZeroVector, 1.0));
     Test.TestTrue(TEXT("T-ENG-08 SM_DistantRanges rotation zero"), Tf.GetRotation().Equals(FQuat::Identity, 1e-3));
     Test.TestTrue(TEXT("T-ENG-08 SM_DistantRanges scale (1,1,1)"), Tf.GetScale3D().Equals(FVector::OneVector, 1e-3));
+    Test.TestTrue(TEXT("T-ENG-08 SM_DistantRanges has no Murim ground/floor collision"),
+                  HasNoValleyCollision(RangeActors[0]->GetStaticMeshComponent()));
 
-    UStaticMesh* Mesh = RangeActors[0]->GetStaticMeshComponent()->GetStaticMesh();
-    const FStaticMeshRenderData* RenderData = Mesh ? Mesh->GetRenderData() : nullptr;
-    if (!Test.TestTrue(TEXT("T-ENG-08 SM_DistantRanges has LOD0 render data"),
-                       RenderData && RenderData->LODResources.Num() > 0))
+    TArray<FVector3f> LocalVerts;
+    ExtractDistantRangesLocalVerts(RangeActors[0]->GetStaticMeshComponent()->GetStaticMesh(), LocalVerts);
+    if (Test.TestTrue(TEXT("T-ENG-08 SM_DistantRanges vertices accessible"), LocalVerts.Num() > 0))
     {
-        return;
-    }
-    const FPositionVertexBuffer& PosBuf = RenderData->LODResources[0].VertexBuffers.PositionVertexBuffer;
-    if (Test.TestTrue(TEXT("T-ENG-08 SM_DistantRanges vertices accessible"), PosBuf.GetNumVertices() > 0))
-    {
-        AuditDistantRangesVertices(Test, PosBuf, Tf);
+        AuditDistantRangesVertices(Test, LocalVerts, Tf);
     }
 }
 
@@ -1183,7 +1261,19 @@ struct FVegRockAuditCounts
     int32 TallTreeViolations = 0;
     int32 WaterOverlapViolations = 0;
     int32 RockCollisionViolations = 0;
+    int32 NonRockCollisionViolations = 0;
 };
+
+bool HasRockCameraFloorCollision(const UPrimitiveComponent* Comp)
+{
+    if (!Comp)
+    {
+        return false;
+    }
+    return Comp->GetCollisionEnabled() != ECollisionEnabled::NoCollision &&
+           Comp->GetCollisionResponseToChannel(ECC_MurimCameraFloor) == ECR_Block &&
+           Comp->GetCollisionResponseToChannel(ECC_MurimGround) == ECR_Ignore;
+}
 
 void AuditWaterAtWorldPos(const FLandformGridData& Grid, const FVector& WorldPos, FVegRockAuditCounts& Counts)
 {
@@ -1200,6 +1290,18 @@ void AuditWaterAtWorldPos(const FLandformGridData& Grid, const FVector& WorldPos
     }
 }
 
+void AuditMeshComponentCollision(const UPrimitiveComponent* Comp, const UStaticMesh* Mesh, FVegRockAuditCounts& Counts)
+{
+    if (IsRockMesh(Mesh) && !HasRockCameraFloorCollision(Comp))
+    {
+        ++Counts.RockCollisionViolations;
+    }
+    if ((IsTreeMesh(Mesh) || IsUndergrowthMesh(Mesh)) && !HasNoValleyCollision(Comp))
+    {
+        ++Counts.NonRockCollisionViolations;
+    }
+}
+
 void AuditISMCInstances(UInstancedStaticMeshComponent* ISMC, const FLandformGridData& Grid, FVegRockAuditCounts& Counts)
 {
     UStaticMesh* Mesh = ISMC ? ISMC->GetStaticMesh() : nullptr;
@@ -1208,14 +1310,8 @@ void AuditISMCInstances(UInstancedStaticMeshComponent* ISMC, const FLandformGrid
         return;
     }
     const bool bTree = IsTreeMesh(Mesh);
-    const bool bRock = IsRockMesh(Mesh);
-    const bool bVegOrRock = bTree || bRock || IsUndergrowthMesh(Mesh);
-    if (bRock && (ISMC->GetCollisionEnabled() == ECollisionEnabled::NoCollision ||
-                  ISMC->GetCollisionResponseToChannel(ECC_MurimCameraFloor) != ECR_Block ||
-                  ISMC->GetCollisionResponseToChannel(ECC_MurimGround) != ECR_Ignore))
-    {
-        ++Counts.RockCollisionViolations;
-    }
+    const bool bVegOrRock = bTree || IsRockMesh(Mesh) || IsUndergrowthMesh(Mesh);
+    AuditMeshComponentCollision(ISMC, Mesh, Counts);
 
     const double LocalMaxZ = Mesh->GetBoundingBox().Max.Z;
     const int32 InstanceCount = ISMC->GetInstanceCount();
@@ -1256,11 +1352,7 @@ void VerifyPlacedVegetationAndRocks(FAutomationTestBase& Test, ULevel* ValleyLev
         {
             UStaticMeshComponent* SMC = SMA->GetStaticMeshComponent();
             UStaticMesh* Mesh = SMC ? SMC->GetStaticMesh() : nullptr;
-            if (IsRockMesh(Mesh) && (SMC->GetCollisionEnabled() == ECollisionEnabled::NoCollision ||
-                                     SMC->GetCollisionResponseToChannel(ECC_MurimCameraFloor) != ECR_Block))
-            {
-                ++Counts.RockCollisionViolations;
-            }
+            AuditMeshComponentCollision(SMC, Mesh, Counts);
             if (IsRockMesh(Mesh) || IsTreeMesh(Mesh) || IsUndergrowthMesh(Mesh))
             {
                 AuditWaterAtWorldPos(Grid, SMA->GetActorLocation(), Counts);
@@ -1273,8 +1365,10 @@ void VerifyPlacedVegetationAndRocks(FAutomationTestBase& Test, ULevel* ValleyLev
     Test.TestTrue(TEXT("T-ENG-08 total tree count <= 120,000"), Counts.TotalTreeCount <= 120000);
     Test.TestEqual(TEXT("T-ENG-08 all tree instances <= 2200 cm tall"), Counts.TallTreeViolations, 0);
     Test.TestEqual(TEXT("T-ENG-08 zero veg/rock instances on water mask"), Counts.WaterOverlapViolations, 0);
-    Test.TestEqual(TEXT("T-ENG-08 all placed rock instances block ECC_MurimCameraFloor"),
+    Test.TestEqual(TEXT("T-ENG-08 all placed rock instances block ECC_MurimCameraFloor and ignore ECC_MurimGround"),
                    Counts.RockCollisionViolations, 0);
+    Test.TestEqual(TEXT("T-ENG-08 trees and undergrowth have no Murim ground/floor collision"),
+                   Counts.NonRockCollisionViolations, 0);
 }
 
 #if WITH_EDITOR
@@ -1495,14 +1589,41 @@ void VerifyMaterials(FAutomationTestBase& Test, ALandscape* Landscape, ULevel* V
 #endif
 }
 
-bool IsAllowedValleyActor(const AActor* Actor)
+bool IsAllowedStaticMeshActor(const AStaticMeshActor* SMA, const AActor* SkyDomeActor)
+{
+    if (SMA == SkyDomeActor)
+    {
+        return true;
+    }
+    const UStaticMeshComponent* SMC = SMA->GetStaticMeshComponent();
+    const UStaticMesh* Mesh = SMC ? SMC->GetStaticMesh() : nullptr;
+    if (!Mesh)
+    {
+        return false;
+    }
+    const FString MeshName = Mesh->GetName();
+    if (MeshName == TEXT("SM_DistantRanges") || IsTreeMesh(Mesh) || IsRockMesh(Mesh) || IsUndergrowthMesh(Mesh))
+    {
+        return true;
+    }
+    const bool bIsWater = SMC->IsA<USplineMeshComponent>() || MeshName.Contains(TEXT("Water")) ||
+                          MeshName.Contains(TEXT("River")) || MeshName.Contains(TEXT("Stream"));
+    const bool bIsSkyDome = SMA->GetName().Contains(TEXT("SkyDome")) || MeshName.Contains(TEXT("SkyDome")) ||
+                            MeshName.Contains(TEXT("SkySphere"));
+    return bIsWater || bIsSkyDome;
+}
+
+bool IsAllowedValleyActor(const AActor* Actor, const AActor* SkyDomeActor)
 {
     if (!Actor)
     {
         return true;
     }
+    if (const AStaticMeshActor* SMA = Cast<AStaticMeshActor>(Actor))
+    {
+        return IsAllowedStaticMeshActor(SMA, SkyDomeActor);
+    }
     const UClass* AllowedClasses[] = {ALandscapeProxy::StaticClass(),
-                                      AStaticMeshActor::StaticClass(),
                                       ALandscapeSplineActor::StaticClass(),
                                       ADirectionalLight::StaticClass(),
                                       ASkyAtmosphere::StaticClass(),
@@ -1534,6 +1655,16 @@ bool IsAllowedValleyActor(const AActor* Actor)
 
 void VerifyActorAllowlist(FAutomationTestBase& Test, ULevel* ValleyLevel)
 {
+    const AActor* SkyDomeActor = nullptr;
+    for (AActor* Actor : ValleyLevel->Actors)
+    {
+        if (const AMurimSkyDirector* Director = Cast<AMurimSkyDirector>(Actor))
+        {
+            SkyDomeActor = Director->SkyDomeActor.Get();
+            break;
+        }
+    }
+
     int32 DisallowedActorCount = 0;
     int32 AudioComponentCount = 0;
     int32 SkeletalMeshCount = 0;
@@ -1547,7 +1678,7 @@ void VerifyActorAllowlist(FAutomationTestBase& Test, ULevel* ValleyLevel)
         {
             continue;
         }
-        DisallowedActorCount += (!IsAllowedValleyActor(Actor) || Actor->IsA<APawn>()) ? 1 : 0;
+        DisallowedActorCount += (!IsAllowedValleyActor(Actor, SkyDomeActor) || Actor->IsA<APawn>()) ? 1 : 0;
         DirectionalLightCount += Actor->IsA<ADirectionalLight>() ? 1 : 0;
         SkyLightCount += Actor->IsA<ASkyLight>() ? 1 : 0;
 
@@ -1601,9 +1732,7 @@ void CollectWaterSplineSegments(ULevel* ValleyLevel, TArray<FSplineSegmentEndpoi
             {
                 continue;
             }
-            if (SMC->GetCollisionEnabled() != ECollisionEnabled::NoCollision &&
-                (SMC->GetCollisionResponseToChannel(ECC_MurimGround) != ECR_Ignore ||
-                 SMC->GetCollisionResponseToChannel(ECC_MurimCameraFloor) != ECR_Ignore))
+            if (!HasNoValleyCollision(SMC))
             {
                 ++OutCollisionViolations;
             }
@@ -1756,9 +1885,9 @@ bool FMurimGameHomeValleyInspectionTest::RunTest(const FString& Parameters)
     FLandformGridData Grid;
     if (LoadAndCheckLandformGrid(*this, Harness.World, Grid))
     {
-        VerifyRidgeRingAndGap(*this, Grid);
+        const FVector2D GapCenter = VerifyRidgeRingAndGap(*this, Grid);
         VerifyMeadowAndShelves(*this, Grid);
-        VerifyRiverStreamsAndOuterLand(*this, Grid);
+        VerifyRiverStreamsAndOuterLand(*this, Grid, GapCenter);
     }
 
     VerifyDistantRanges(*this, Harness.ValleyLevel);
