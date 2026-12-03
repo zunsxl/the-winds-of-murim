@@ -259,10 +259,14 @@ void VerifyExclusivityHorizonFadeAndMoonLux(FAutomationTestBase& Test, FMurimSky
         return;
     }
 
+    const TPair<Murim::EWeather, int32> ClearSpring[] = {
+        TPair<Murim::EWeather, int32>(Murim::EWeather::Clear, 144000),
+    };
     const int32 NightTicks[3] = {16500, 20000, 23500};
     for (int32 Tick : NightTicks)
     {
         Harness.Subsystem->DevSetTime(1, Murim::ESeason::Spring, 1, Tick);
+        Harness.Subsystem->DevSetSeasonSpells(Murim::ESeason::Spring, ClearSpring, Murim::EWeather::Clear);
         Harness.Director->Tick(0.0f);
         Test.TestEqual(FString::Printf(TEXT("T-ENG-09 Sun intensity 0 at tick %d"), Tick), SunComp->Intensity, 0.0f);
         Test.TestFalse(FString::Printf(TEXT("T-ENG-09 Sun shadows off at tick %d"), Tick), SunComp->CastShadows != 0);
@@ -295,9 +299,13 @@ void VerifyMoodKeysAndSeasonBlend(FAutomationTestBase& Test, FMurimSkyTestHarnes
         {20000, true, 0.6f, 8000.0f, 0.008f, 0.75f, -2.2f},
     };
 
+    const TPair<Murim::EWeather, int32> ClearSpring[] = {
+        TPair<Murim::EWeather, int32>(Murim::EWeather::Clear, 144000),
+    };
     for (const FExpectedMoodKey& Key : SpringKeys)
     {
         Harness.Subsystem->DevSetTime(1, Murim::ESeason::Spring, 1, Key.Tick);
+        Harness.Subsystem->DevSetSeasonSpells(Murim::ESeason::Spring, ClearSpring, Murim::EWeather::Clear);
         Harness.Director->Tick(0.0f);
 
         ADirectionalLight* ActiveLight = Key.bIsNight ? Harness.MoonLight : Harness.SunLight;
@@ -350,6 +358,7 @@ void VerifyMoodKeysAndSeasonBlend(FAutomationTestBase& Test, FMurimSkyTestHarnes
 
     // Drive subsystem to exact halfway season blend tick (Day 6, TickOfDay 6000 -> 126,000 ticks into Spring).
     Harness.Subsystem->DevSetTime(1, Murim::ESeason::Spring, 6, 6000);
+    Harness.Subsystem->DevSetSeasonSpells(Murim::ESeason::Spring, ClearSpring, Murim::EWeather::Clear);
     Harness.Director->Tick(0.0f);
     Test.TestEqual(TEXT("T-ENG-09 subsystem SeasonBlend.Permille == 500 at Day 6 tick 6000"),
                    Harness.Subsystem->GetSeasonBlend().Permille, 500);
@@ -422,6 +431,7 @@ void VerifyWeatherTargetsTransitionsAndNightVisibility(FAutomationTestBase& Test
     for (const FExpectedWeatherCase& Case : Cases)
     {
         Harness.Subsystem->DevSetTime(1, Murim::ESeason::Winter, Case.Day, 8000);
+        Harness.Subsystem->DevSetSeasonSpells(Murim::ESeason::Winter, WinterSpells, Murim::EWeather::Clear);
         Harness.Director->Tick(0.0f);
         const FMurimSkyState& State = Harness.Director->GetLastSkyState();
         Test.TestTrue(FString::Printf(TEXT("T-ENG-09 %s CloudCover"), Case.Name),
@@ -452,6 +462,7 @@ void VerifyWeatherTargetsTransitionsAndNightVisibility(FAutomationTestBase& Test
 
         // Night star and moon visibility (NightAmount * CloudFair) at TickOfDay = 20000.
         Harness.Subsystem->DevSetTime(1, Murim::ESeason::Winter, Case.Day, 20000);
+        Harness.Subsystem->DevSetSeasonSpells(Murim::ESeason::Winter, WinterSpells, Murim::EWeather::Clear);
         Harness.Director->Tick(0.0f);
         const FMurimSkyState& NightState = Harness.Director->GetLastSkyState();
         const float StarMoonVisibility = NightState.NightAmount * NightState.CloudFair;
@@ -473,6 +484,7 @@ void VerifyWeatherTargetsTransitionsAndNightVisibility(FAutomationTestBase& Test
     //   Clear mod:    luxScale=1.00, fogAdd=0.000, satScale=1.00, expAdd=0.0
     //   Overcast mod: luxScale=0.25, fogAdd=0.004, satScale=0.90, expAdd=-0.2
     Harness.Subsystem->DevSetTime(1, Murim::ESeason::Winter, 2, 1500);
+    Harness.Subsystem->DevSetSeasonSpells(Murim::ESeason::Winter, WinterSpells, Murim::EWeather::Clear);
     Harness.Director->Tick(0.0f);
     Test.TestEqual(TEXT("T-ENG-09 halfway weather transition BlendPermille == 500"),
                    Harness.Subsystem->GetWeather().BlendPermille, 500);

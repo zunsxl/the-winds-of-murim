@@ -4,6 +4,7 @@
 #include "Engine/GameInstance.h"
 #include "Engine/LocalPlayer.h"
 #include "Engine/World.h"
+#include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
 #include "Framework/Application/NavigationConfig.h"
 #include "Framework/Application/SlateApplication.h"
@@ -142,7 +143,10 @@ struct FMurimShellTestRig
             SetControllerObjectProperty(Controller, TEXT("KeyReferenceAction"), KeyRefAct);
             SetControllerObjectProperty(Controller, TEXT("MenuAction"), MenuAct);
 
-            Controller->InputComponent = nullptr;
+            if (UEnhancedInputComponent* EnhancedInput = Cast<UEnhancedInputComponent>(Controller->InputComponent))
+            {
+                EnhancedInput->ClearActionBindings();
+            }
             Controller->SetupInputComponent();
         }
 
@@ -167,6 +171,10 @@ struct FMurimShellTestRig
 
     void TickFrame()
     {
+        if (WorldSub)
+        {
+            WorldSub->Tick(1.0f / 60.0f);
+        }
         if (Controller)
         {
             Controller->PlayerTick(1.0f / 60.0f);
@@ -177,15 +185,20 @@ struct FMurimShellTestRig
         }
     }
 
-    void SendKeyAndTick(const FKey& Key)
+    void SendKeyEvent(const FKey& Key, EInputEvent Event, float Amount)
     {
         if (!Controller)
         {
             return;
         }
-        Controller->InputKey(FInputKeyParams(Key, IE_Pressed, 1.0, false));
+        Controller->InputKey(FInputKeyEventArgs(nullptr, INPUTDEVICEID_NONE, Key, Event, Amount, false, 0u));
+    }
+
+    void SendKeyAndTick(const FKey& Key)
+    {
+        SendKeyEvent(Key, IE_Pressed, 1.0f);
         TickFrame();
-        Controller->InputKey(FInputKeyParams(Key, IE_Released, 0.0, false));
+        SendKeyEvent(Key, IE_Released, 0.0f);
         TickFrame();
     }
 
@@ -208,7 +221,7 @@ struct FMurimShellTestRig
         World->SetGameInstance(GameInstance.Get());
         GameInstance->Init();
 
-        LocalPlayer = NewObject<ULocalPlayer>(GameInstance.Get());
+        LocalPlayer = NewObject<ULocalPlayer>(GEngine);
         if (!LocalPlayer)
         {
             return false;
@@ -269,7 +282,7 @@ bool FMurimGameShellInputGatingTest::RunTest(const FString& Parameters)
     {
         return false;
     }
-    ClockPanel->TakeWidget();
+    TSharedPtr<SWidget> ClockSlate = ClockPanel->TakeWidget();
     ClockPanel->NativeConstruct();
 
     const FGeometry DummyGeom;
@@ -322,7 +335,7 @@ bool FMurimGameShellInputGatingTest::RunTest(const FString& Parameters)
     {
         return false;
     }
-    KeyRef->TakeWidget();
+    TSharedPtr<SWidget> KeyRefSlate = KeyRef->TakeWidget();
     KeyRef->NativeConstruct();
     KeyRef->NativeOnMouseEnter(DummyGeom, DummyMouse);
     TestTrue(TEXT("T-ENG-10 KeyReference reports pointer over panel"), Rig.Controller->IsAnyPointerOverPanel());
@@ -331,11 +344,11 @@ bool FMurimGameShellInputGatingTest::RunTest(const FString& Parameters)
     TestTrue(TEXT("T-ENG-10 KeyReference consumes MMB"),
              KeyRef->NativeOnMouseButtonDown(DummyGeom, MmbEvent).IsEventHandled());
 
-    Rig.Controller->InputKey(FInputKeyParams(EKeys::W, IE_Pressed, 1.0, false));
+    Rig.SendKeyEvent(EKeys::W, IE_Pressed, 1.0f);
     Rig.TickFrame();
     TestTrue(TEXT("T-ENG-10 W still pans while pointer over KeyReference"),
              Rig.Pawn->GetRig().GetPanVelocity().Size() > 0.0);
-    Rig.Controller->InputKey(FInputKeyParams(EKeys::W, IE_Released, 0.0, false));
+    Rig.SendKeyEvent(EKeys::W, IE_Released, 0.0f);
     Rig.TickFrame();
     KeyRef->NativeOnMouseLeave(DummyMouse);
     Rig.Pawn->GetRig().CancelMotionForFocusLoss();
@@ -347,10 +360,10 @@ bool FMurimGameShellInputGatingTest::RunTest(const FString& Parameters)
 
     // Positive baseline via Controller->InputKey while menu is closed: W pans, Space pauses/resumes, 1-3 select
     // speeds, F1 toggles KeyReference.
-    Rig.Controller->InputKey(FInputKeyParams(EKeys::W, IE_Pressed, 1.0, false));
+    Rig.SendKeyEvent(EKeys::W, IE_Pressed, 1.0f);
     Rig.TickFrame();
     TestTrue(TEXT("T-ENG-10 baseline W pans via EnhancedInput"), Rig.Pawn->GetRig().GetPanVelocity().Size() > 0.0);
-    Rig.Controller->InputKey(FInputKeyParams(EKeys::W, IE_Released, 0.0, false));
+    Rig.SendKeyEvent(EKeys::W, IE_Released, 0.0f);
     Rig.TickFrame();
     Rig.Pawn->GetRig().CancelMotionForFocusLoss();
 
@@ -393,9 +406,9 @@ bool FMurimGameShellInputGatingTest::RunTest(const FString& Parameters)
     const FVector2D FocusAtMenu = Rig.Pawn->GetRig().GetFocus();
     const double YawAtMenu = Rig.Pawn->GetRig().GetYawDeg();
 
-    Rig.Controller->InputKey(FInputKeyParams(EKeys::W, IE_Pressed, 1.0, false));
+    Rig.SendKeyEvent(EKeys::W, IE_Pressed, 1.0f);
     Rig.TickFrame();
-    Rig.Controller->InputKey(FInputKeyParams(EKeys::W, IE_Released, 0.0, false));
+    Rig.SendKeyEvent(EKeys::W, IE_Released, 0.0f);
     Rig.TickFrame();
 
     Rig.SendKeyAndTick(EKeys::SpaceBar);

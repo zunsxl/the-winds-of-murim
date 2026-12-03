@@ -60,8 +60,10 @@ void UMurimClockPanel::NativeConstruct()
     BindButtonClicks();
     MurimUI::RegisterPointerBlocker(this, this);
 
-    UMurimWorldSubsystem* Subsystem = GetWorld() ? GetWorld()->GetSubsystem<UMurimWorldSubsystem>() : nullptr;
-    BindToWorldSubsystem(Subsystem);
+    if (UMurimWorldSubsystem* Subsystem = GetWorld() ? GetWorld()->GetSubsystem<UMurimWorldSubsystem>() : nullptr)
+    {
+        BindToWorldSubsystem(Subsystem);
+    }
 }
 
 void UMurimClockPanel::NativeDestruct()
@@ -506,6 +508,10 @@ void UMurimClockPanel::CreateControlButton(float PosX, const TCHAR* LabelText, T
 
 void UMurimClockPanel::ConfigureExistingButtons()
 {
+    if (SlipBackground)
+    {
+        SlipBackground->SetVisibility(ESlateVisibility::Visible);
+    }
     MurimUI::ConfigureNonFocusableButton(PauseButton, UnselectedButtonStyle);
     MurimUI::ConfigureNonFocusableButton(OrdinaryButton, UnselectedButtonStyle);
     MurimUI::ConfigureNonFocusableButton(FastButton, UnselectedButtonStyle);

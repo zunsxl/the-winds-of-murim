@@ -240,7 +240,7 @@ bool FMurimGameUIClockPanelTest::RunTest(const FString& Parameters)
         TestNotNull(TEXT("T-ENG-11 button label non-null"), Lbl);
         if (Btn && Lbl)
         {
-            TestFalse(TEXT("T-ENG-11 button non-focusable"), Btn->IsFocusable);
+            TestFalse(TEXT("T-ENG-11 button non-focusable"), Btn->GetIsFocusable());
             TestNull(TEXT("T-ENG-11 button pressed sound empty"),
                      Btn->GetStyle().PressedSlateSound.GetResourceObject());
             TestNull(TEXT("T-ENG-11 button hovered sound empty"),
@@ -273,10 +273,13 @@ bool FMurimGameUIClockPanelTest::RunTest(const FString& Parameters)
     TestEqual(TEXT("T-ENG-11 weather switches immediately on first tick of Rain"), ClockPanel->GetWeatherString(),
               FString(TEXT("Rain")));
     WorldSub->DevSetTime(1, Murim::ESeason::Winter, 3, 2000);
+    WorldSub->DevSetSeasonSpells(Murim::ESeason::Winter, WinterSpells, Murim::EWeather::Clear);
     TestEqual(TEXT("T-ENG-11 weather Overcast"), ClockPanel->GetWeatherString(), FString(TEXT("Overcast")));
     WorldSub->DevSetTime(1, Murim::ESeason::Winter, 4, 3000);
+    WorldSub->DevSetSeasonSpells(Murim::ESeason::Winter, WinterSpells, Murim::EWeather::Clear);
     TestEqual(TEXT("T-ENG-11 weather Mist"), ClockPanel->GetWeatherString(), FString(TEXT("Mist")));
     WorldSub->DevSetTime(1, Murim::ESeason::Winter, 5, 4000);
+    WorldSub->DevSetSeasonSpells(Murim::ESeason::Winter, WinterSpells, Murim::EWeather::Clear);
     TestEqual(TEXT("T-ENG-11 weather Snow"), ClockPanel->GetWeatherString(), FString(TEXT("Snow")));
 
     // 4. Dial marker sun/moon visibility and exact semicircle angle math.
@@ -396,6 +399,18 @@ bool FMurimGameUIPanelLayoutAndKeyRefTest::RunTest(const FString& Parameters)
     {
         return false;
     }
+    TSharedPtr<SWidget> ClockSlate = ClockPanel->TakeWidget();
+    ClockPanel->NativeConstruct();
+    TSharedPtr<SWidget> KeyRefSlate = KeyRef->TakeWidget();
+    KeyRef->NativeConstruct();
+    TSharedPtr<SWidget> EscMenuSlate = EscMenu->TakeWidget();
+    EscMenu->NativeConstruct();
+    ON_SCOPE_EXIT
+    {
+        EscMenuSlate.Reset();
+        KeyRefSlate.Reset();
+        ClockSlate.Reset();
+    };
 
     // Check no UScrollBox in KeyReference WidgetTree.
     bool bHasScrollBox = false;

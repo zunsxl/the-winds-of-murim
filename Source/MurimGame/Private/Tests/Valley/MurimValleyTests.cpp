@@ -25,6 +25,7 @@
 #include "GameFramework/WorldSettings.h"
 #include "Landscape.h"
 #include "LandscapeComponent.h"
+#include "LandscapeLayerInfoObject.h"
 #include "LandscapeProxy.h"
 #include "LandscapeSplineActor.h"
 #include "Materials/Material.h"
@@ -44,6 +45,7 @@
 #endif
 
 #if WITH_EDITOR
+#include "MaterialCachedData.h"
 #include "Materials/MaterialExpression.h"
 #include "Materials/MaterialExpressionCollectionParameter.h"
 #include "Materials/MaterialExpressionMaterialFunctionCall.h"
@@ -297,7 +299,7 @@ bool VerifyLandscapeTransformAndLayers(FAutomationTestBase& Test, ULevel* Valley
         for (const FWeightmapLayerAllocationInfo& Alloc :
              OutLandscape->LandscapeComponents[0]->GetCurrentRuntimeWeightmapLayerAllocations())
         {
-            ActualLayers.AddUnique(Alloc.GetLayerName());
+            ActualLayers.AddUnique(Alloc.LayerInfo ? Alloc.LayerInfo->GetLayerName() : FName(NAME_None));
         }
     }
     Test.TestEqual(TEXT("T-ENG-08 Landscape paint layer count == 5"), ActualLayers.Num(), ExpectedLayers.Num());

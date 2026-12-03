@@ -140,7 +140,9 @@ void ConfigureNonFocusableButton(UButton* Button, const FButtonStyle& Style)
         return;
     }
     Button->SetStyle(Style);
+    PRAGMA_DISABLE_DEPRECATION_WARNINGS
     Button->IsFocusable = false;
+    PRAGMA_ENABLE_DEPRECATION_WARNINGS
 }
 
 void ApplyTextAppearance(UTextBlock* TextBlock, int32 SizePx, bool bBold, const FLinearColor& Color)

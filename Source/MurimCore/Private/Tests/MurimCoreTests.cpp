@@ -774,8 +774,14 @@ bool FMurimCoreConfigValidationTest::RunTest(const FString& Parameters)
         FWeatherConfig W = DefaultWeather;
         W.BagSummer = {3, 1, 2, 1};
         ExpectWeatherFail(W, TEXT("bagSummer"));
+    }
+    {
+        FWeatherConfig W = DefaultWeather;
         W.BagAutumn = {3, 2, 1, 1, 1};
         ExpectWeatherFail(W, TEXT("bagAutumn"));
+    }
+    {
+        FWeatherConfig W = DefaultWeather;
         W.BagWinter = {3, 2, 2, 1, 0};
         ExpectWeatherFail(W, TEXT("bagWinter"));
         W.BagWinter = {1, 1, 1, 1, 1073741825};
