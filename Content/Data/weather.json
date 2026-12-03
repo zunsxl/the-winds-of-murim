@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "spellsPerSeason": 8,
+  "bagSpring": [3, 1, 2, 2, 0],
+  "bagSummer": [4, 1, 2, 1, 0],
+  "bagAutumn": [3, 2, 1, 2, 0],
+  "bagWinter": [2, 2, 1, 1, 2],
+  "minSpellTicks": 8000,
+  "spellUnitTicks": 1000,
+  "transitionTicks": 3000,
+  "wetGainPerStep": 5000,
+  "wetFromMeltPerStep": 1000,
+  "dryPerStep": 1667,
+  "snowGainPerStep": 2500,
+  "snowMeltWinterPerStep": 417,
+  "snowMeltOtherPerStep": 3334,
+  "snowMeltRainPerStep": 3334
+}
