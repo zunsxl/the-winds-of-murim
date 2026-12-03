@@ -82,6 +82,8 @@ to_native_path() {
     local p="$1"
     if command -v cygpath >/dev/null 2>&1; then
         cygpath -w "$p"
+    elif command -v wslpath >/dev/null 2>&1; then
+        wslpath -w "$p"
     else
         printf '%s\n' "$p"
     fi

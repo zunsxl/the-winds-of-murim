@@ -34,6 +34,16 @@ struct FMurimCapturedWarning
 class FMurimWarningCapture final : public FOutputDevice
 {
 public:
+    virtual bool CanBeUsedOnAnyThread() const override
+    {
+        return true;
+    }
+
+    virtual bool CanBeUsedOnMultipleThreads() const override
+    {
+        return true;
+    }
+
     virtual void Serialize(const TCHAR* V, ELogVerbosity::Type Verbosity, const FName& Category) override
     {
         if (Verbosity == ELogVerbosity::Warning && Category == LogMurim.GetCategoryName())

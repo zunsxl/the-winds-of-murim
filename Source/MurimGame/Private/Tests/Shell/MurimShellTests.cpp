@@ -221,7 +221,7 @@ struct FMurimShellTestRig
         World->SetGameInstance(GameInstance.Get());
         GameInstance->Init();
 
-        LocalPlayer = NewObject<ULocalPlayer>(GameInstance.Get());
+        LocalPlayer = NewObject<ULocalPlayer>(GEngine);
         if (!LocalPlayer)
         {
             return false;
@@ -282,7 +282,7 @@ bool FMurimGameShellInputGatingTest::RunTest(const FString& Parameters)
     {
         return false;
     }
-    ClockPanel->TakeWidget();
+    TSharedPtr<SWidget> ClockSlate = ClockPanel->TakeWidget();
     ClockPanel->NativeConstruct();
 
     const FGeometry DummyGeom;
@@ -335,7 +335,7 @@ bool FMurimGameShellInputGatingTest::RunTest(const FString& Parameters)
     {
         return false;
     }
-    KeyRef->TakeWidget();
+    TSharedPtr<SWidget> KeyRefSlate = KeyRef->TakeWidget();
     KeyRef->NativeConstruct();
     KeyRef->NativeOnMouseEnter(DummyGeom, DummyMouse);
     TestTrue(TEXT("T-ENG-10 KeyReference reports pointer over panel"), Rig.Controller->IsAnyPointerOverPanel());

@@ -60,8 +60,10 @@ void UMurimClockPanel::NativeConstruct()
     BindButtonClicks();
     MurimUI::RegisterPointerBlocker(this, this);
 
-    UMurimWorldSubsystem* Subsystem = GetWorld() ? GetWorld()->GetSubsystem<UMurimWorldSubsystem>() : nullptr;
-    BindToWorldSubsystem(Subsystem);
+    if (UMurimWorldSubsystem* Subsystem = GetWorld() ? GetWorld()->GetSubsystem<UMurimWorldSubsystem>() : nullptr)
+    {
+        BindToWorldSubsystem(Subsystem);
+    }
 }
 
 void UMurimClockPanel::NativeDestruct()
