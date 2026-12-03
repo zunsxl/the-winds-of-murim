@@ -1,5 +1,6 @@
 #include "Sim/MurimSimConfigs.h"
 
+#include "Containers/ArrayView.h"
 #include "Math/UnrealMathUtility.h"
 
 namespace Murim
@@ -65,16 +66,20 @@ bool IsWeatherBagValid(const TArray<int32>& Bag, int32 SpellsPerSeason, bool bAl
     {
         return false;
     }
-    int32 Sum = 0;
+    int64 Sum = 0;
     for (int32 Index = 0; Index < NumWeatherTypes; ++Index)
     {
+        if (Bag[Index] < 0 || Bag[Index] > SpellsPerSeason)
+        {
+            return false;
+        }
         if (Index != SnowIndex && Bag[Index] < 1)
         {
             return false;
         }
-        Sum += Bag[Index];
+        Sum += int64(Bag[Index]);
     }
-    return Sum == SpellsPerSeason;
+    return Sum == int64(SpellsPerSeason);
 }
 } // namespace
 

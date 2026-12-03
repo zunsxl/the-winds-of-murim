@@ -62,6 +62,11 @@ private:
     void GenerateSeasonSchedule(int64 TargetSeasonIndexAbs);
     void BuildSeasonSchedule(int64 TargetSeasonIndexAbs, FWeatherSpell* OutSpells, int32& OutCount) const;
     bool TryComputeTickFromDate(int64 Year, ESeason Season, int32 Day, int32 TickOfDay, int64& OutTick) const;
+#if !UE_BUILD_SHIPPING
+    void FinalizeExpiredDevOverride();
+    void ApplyDevWeatherOverride(int64 SampleTick, int32 SpellIdx, EWeather& Current, EWeather& Previous,
+                                 int64& BlendStartTick) const;
+#endif
 
     int32 Seed = 0;
     FClockConfig ClockConfig;
@@ -82,6 +87,7 @@ private:
     struct FDevWeatherOverride
     {
         bool bActive = false;
+        int32 SpellIndex = 0;
         int64 StartTickAbs = 0;
         int64 EndTickAbs = 0;
         EWeather Weather = EWeather::Clear;

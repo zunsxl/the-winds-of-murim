@@ -103,6 +103,9 @@ void FWorldSim::AdvanceTicks(int64 DeltaTicks)
         {
             ApplySurfaceStep(CurrentStepStart);
         }
+#if !UE_BUILD_SHIPPING
+        FinalizeExpiredDevOverride();
+#endif
         if (Tick == NextSeasonTick)
         {
             PrevSeasonLastWeather = (SpellCount > 0) ? Spells[SpellCount - 1].Weather : EWeather::Clear;
@@ -303,8 +306,8 @@ bool FWorldSim::DevSetWeather(EWeather Weather)
     const int64 SeasonStartTick = GetSeasonIndexAbs() * SeasonTicks;
     const int32 SpellIdx = FindSpellIndexAtTickInSeason(Tick - SeasonStartTick);
     const int64 EndTickAbs = SeasonStartTick + Spells[SpellIdx].StartTickInSeason + int64(Spells[SpellIdx].LengthTicks);
-    Spells[SpellIdx].Weather = Weather;
-    DevWeatherOverride = FDevWeatherOverride{true, Tick, EndTickAbs, Weather, Prior};
+    FinalizeExpiredDevOverride();
+    DevWeatherOverride = FDevWeatherOverride{true, SpellIdx, Tick, EndTickAbs, Weather, Prior};
     return true;
 }
 
@@ -413,13 +416,7 @@ FWeatherSample FWorldSim::SampleWeatherAtTick(int64 SampleTick) const
     EWeather Previous = (SpellIdx > 0) ? Spells[SpellIdx - 1].Weather : PrevSeasonLastWeather;
     int64 BlendStartTick = SeasonStartTick + Spells[SpellIdx].StartTickInSeason;
 #if !UE_BUILD_SHIPPING
-    if (DevWeatherOverride.bActive && SampleTick >= DevWeatherOverride.StartTickAbs &&
-        SampleTick < DevWeatherOverride.EndTickAbs)
-    {
-        Current = DevWeatherOverride.Weather;
-        Previous = DevWeatherOverride.PrevWeather;
-        BlendStartTick = DevWeatherOverride.StartTickAbs;
-    }
+    ApplyDevWeatherOverride(SampleTick, SpellIdx, Current, Previous, BlendStartTick);
 #endif
     int32 BlendPermille = 1000;
     if (Current != Previous)
@@ -533,4 +530,38 @@ bool FWorldSim::TryComputeTickFromDate(int64 Year, ESeason Season, int32 Day, in
     OutTick = DayIndex * int64(TicksPerDay) + int64(TickOfDay);
     return true;
 }
+
+#if !UE_BUILD_SHIPPING
+void FWorldSim::FinalizeExpiredDevOverride()
+{
+    const int64 CurrentStepStart = (Tick / SurfaceStepTicks) * SurfaceStepTicks;
+    if (DevWeatherOverride.bActive && CurrentStepStart >= DevWeatherOverride.EndTickAbs)
+    {
+        if (DevWeatherOverride.SpellIndex >= 0 && DevWeatherOverride.SpellIndex < SpellCount)
+        {
+            Spells[DevWeatherOverride.SpellIndex].Weather = DevWeatherOverride.Weather;
+        }
+        DevWeatherOverride.bActive = false;
+    }
+}
+
+void FWorldSim::ApplyDevWeatherOverride(int64 SampleTick, int32 SpellIdx, EWeather& Current, EWeather& Previous,
+                                        int64& BlendStartTick) const
+{
+    if (!DevWeatherOverride.bActive)
+    {
+        return;
+    }
+    if (SampleTick >= DevWeatherOverride.StartTickAbs && SampleTick < DevWeatherOverride.EndTickAbs)
+    {
+        Current = DevWeatherOverride.Weather;
+        Previous = DevWeatherOverride.PrevWeather;
+        BlendStartTick = DevWeatherOverride.StartTickAbs;
+    }
+    else if (SampleTick >= DevWeatherOverride.EndTickAbs && SpellIdx == DevWeatherOverride.SpellIndex + 1)
+    {
+        Previous = DevWeatherOverride.Weather;
+    }
+}
+#endif
 } // namespace Murim

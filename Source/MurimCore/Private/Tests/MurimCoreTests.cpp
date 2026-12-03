@@ -499,6 +499,34 @@ bool FMurimCoreWeatherTransitionsTest::RunTest(const FString& Parameters)
         Sim.AdvanceTicks(1500);
         TestEqual(TEXT("T-CORE-06: resumed finishes Blend 1000"), Sim.GetWeather().BlendPermille, 1000);
     }
+
+    {
+        FWorldSim Sim(1);
+        Sim.SetHold(EHold::Loading, false);
+        TestTrue(TEXT("T-CORE-06: jump to tick 5"), Sim.DevSetTime(1, ESeason::Spring, 1, 5));
+        const TPair<EWeather, int32> TwoSpells[] = {{EWeather::Clear, 10000}, {EWeather::Rain, 134000}};
+        TestTrue(TEXT("T-CORE-06: install two spells"),
+                 Sim.DevSetSeasonSpells(ESeason::Spring, TwoSpells, EWeather::Clear));
+        Sim.DevSetSurface(0, 0);
+
+        TestTrue(TEXT("T-CORE-06: unaligned DevSetWeather Rain"), Sim.DevSetWeather(EWeather::Rain));
+        Sim.AdvanceTicks(5);
+        TestEqual(TEXT("T-CORE-06: step [0,10) stays dry from pre-override Clear"), Sim.GetSurface().WetnessPpm, 0);
+
+        TestTrue(TEXT("T-CORE-06: second DevSetWeather Mist in same spell"), Sim.DevSetWeather(EWeather::Mist));
+        const FWeatherSample Second = Sim.GetWeather();
+        TestEqual(TEXT("T-CORE-06: second override Current Mist"), static_cast<uint8>(Second.Current),
+                  static_cast<uint8>(EWeather::Mist));
+        TestEqual(TEXT("T-CORE-06: second override Previous Rain"), static_cast<uint8>(Second.Previous),
+                  static_cast<uint8>(EWeather::Rain));
+
+        Sim.AdvanceTicks(10000 - Sim.GetTick());
+        const FWeatherSample NextSpell = Sim.GetWeather();
+        TestEqual(TEXT("T-CORE-06: next spell Current Rain"), static_cast<uint8>(NextSpell.Current),
+                  static_cast<uint8>(EWeather::Rain));
+        TestEqual(TEXT("T-CORE-06: next spell Previous from override Mist"), static_cast<uint8>(NextSpell.Previous),
+                  static_cast<uint8>(EWeather::Mist));
+    }
 #endif
     return true;
 }
@@ -719,6 +747,10 @@ bool FMurimCoreConfigValidationTest::RunTest(const FString& Parameters)
         ExpectWeatherFail(W, TEXT("bagSpring"));
         W.BagSpring = {2, 1, 2, 2, 1};
         ExpectWeatherFail(W, TEXT("bagSpring"));
+        W.BagSpring = {1073741824, 1073741824, 1073741824, 1073741832, 0};
+        ExpectWeatherFail(W, TEXT("bagSpring"));
+        W.BagSpring = {3, 1, 2, 2, -1};
+        ExpectWeatherFail(W, TEXT("bagSpring"));
     }
     {
         FWeatherConfig W = DefaultWeather;
@@ -727,6 +759,8 @@ bool FMurimCoreConfigValidationTest::RunTest(const FString& Parameters)
         W.BagAutumn = {3, 2, 1, 1, 1};
         ExpectWeatherFail(W, TEXT("bagAutumn"));
         W.BagWinter = {3, 2, 2, 1, 0};
+        ExpectWeatherFail(W, TEXT("bagWinter"));
+        W.BagWinter = {1, 1, 1, 1, 1073741825};
         ExpectWeatherFail(W, TEXT("bagWinter"));
     }
     {
