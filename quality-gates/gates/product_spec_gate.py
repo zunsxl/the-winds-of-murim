@@ -37,9 +37,19 @@ SOFT_VAGUE_RE = re.compile(
 
 # Implementation-detail leakage forbidden in product specs
 IMPL_LEAK_PATTERNS = [
-    (re.compile(r"\bAssets/Scripts/[^\s)`]+"), "source code path"),
-    (re.compile(r"\b[\w/\\-]+\.(?:cs|csproj|asmdef|shader|hlsl|unity)\b"), "code or Unity asset file reference"),
-    (re.compile(r"\b(?:MonoBehaviour|ScriptableObject|UnityEngine\.|JsonUtility|GameObject\.Find|Physics\.Raycast)\b"), "Unity/C# API identifier"),
+    (re.compile(r"\b(?:Source|Plugins)/[A-Za-z_]\w*/[^\s)`]+"), "source code path"),
+    (
+        re.compile(r"\b[\w/\\-]+\.(?:cpp|h|hpp|inl|Build\.cs|Target\.cs|uasset|umap|uproject|uplugin|usf|ush|ini)\b"),
+        "code, config, or Unreal asset file reference",
+    ),
+    (
+        re.compile(
+            r"\b(?:UCLASS|USTRUCT|UENUM|UPROPERTY|UFUNCTION|GENERATED_BODY|AActor|APawn|ACharacter|AGameModeBase|UObject"
+            r"|UActorComponent|USceneComponent|UGameInstance|UGameplayStatics|UWorld|GEngine|FVector|FRotator|FTransform"
+            r"|TArray|TMap|FString|UMG|UUserWidget|NewObject|SpawnActor|Niagara|Nanite|Lumen)\b"
+        ),
+        "Unreal Engine/C++ API identifier",
+    ),
     (re.compile(r"\b(?:schemaVersion|struct\s+\w+|namespace\s+\w+|public\s+(?:class|void|int|float|bool))\b"), "code/schema implementation detail"),
 ]
 

@@ -57,7 +57,7 @@ When rules seem to conflict, protect these in order:
   mockup request for the Designer and tell the owner; never produce the images yourself.
 - Obtain or commit production art assets.
 - Update general project documentation (README, changelog, game guide, backlog, roadmap and milestone status,
-  design summaries, art documentation, `Assets/Art/ART_README.md`); flag documentation impacts in the PR
+  design summaries, art documentation, `ArtSource/ART_README.md`); flag documentation impacts in the PR
   description instead.
 - Write game code or change gameplay data, Unreal Engine 5 metadata, or project settings.
 - Push to `main`, merge PRs, or open a competing version PR.
@@ -101,7 +101,7 @@ Read in full before every assignment:
 Consult when relevant to the request:
 
 - `docs/game.md`, `docs/design/`, `docs/backlog.md`
-- `Assets/Art/ART_README.md`, existing project art, and its licenses before claiming reuse
+- `ArtSource/ART_README.md`, existing project art (`ArtSource/`, `Content/`), and its licenses before claiming reuse
 - `docs/references/`
 - Related approved specs in `docs/specs/`
 - Playtest feedback and review findings in `docs/reviews/`, as evidence

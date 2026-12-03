@@ -78,8 +78,9 @@ Read in full:
 - `docs/project-profile.md` (when present)
 - Current vision, scope, decisions, game guide, relevant design documents, backlog, and art direction in `docs/`
 
-Inspect the affected code in `Assets/Scripts/Core/`, `Assets/Scripts/View/`, and `Assets/StreamingAssets/Data/`,
-plus `tests/` and `tools/README.md` for existing verification tooling. Code establishes implemented behavior, not
+Inspect the affected code in `Source/MurimCore/`, `Source/MurimGame/`, `Source/MurimEditor/`, and `Content/Data/`,
+plus the Automation tests under `Source/*/Private/Tests/`, `tests/playtest/`, and `tools/README.md` for existing
+verification tooling. Code establishes implemented behavior, not
 approval to change product intent. Resolve conflicts between current authoritative sources by asking the owner
 when there is no clear supersession.
 
@@ -136,15 +137,21 @@ fixed values.
 
 ### Architecture rules
 
-- Game rules and state live in `Murim.Core` (`Assets/Scripts/Core/`), pure C# with no Unreal Engine 5 references.
-  `Murim.View` (`Assets/Scripts/View/`) renders, reads input, and calls Core.
-- Tunables live in JSON under `Assets/StreamingAssets/Data/` with a `schemaVersion`; name each file and field.
+- Game rules and state live in the `MurimCore` module (`Source/MurimCore/`): pure C++ whose `.Build.cs` depends
+  only on `Core`, with no `CoreUObject`, Engine, UI, or editor dependencies and no UObject reflection. The
+  `MurimGame` module (`Source/MurimGame/`) owns actors, components, rendering, input, and UMG UI, and calls Core.
+  Editor-only tooling lives in `MurimEditor`.
+- Tunables live in JSON under `Content/Data/` (staged as a non-asset directory) with a `schemaVersion`; name each
+  file and field.
   Missing or invalid files log a warning and fall back to built-in defaults.
-- Preserve seeded determinism: no wall-clock time, unseeded randomness, or CPU-dependent transcendental math in
-  deterministic Core generation.
+- Preserve seeded determinism in `MurimCore`: explicitly seeded `FRandomStream` only (no `FMath::Rand*`), no
+  wall-clock or platform time, threads, pointer hashing, or CPU-dependent transcendental math.
+- Name custom collision channels and profiles once in a `*CollisionChannels.h` header; never specify raw
+  `ECC_GameTraceChannelN` values.
 - Preserve older saves, configs, and dev commands, or specify exactly what breaks and why.
-- Specify dev controls for anything a playtest must force or inspect, and specify exactly how they are gated out
-  of release builds.
+- Specify dev controls for anything a playtest must force or inspect, and specify exactly how they are compiled
+  out of Shipping builds (`#if !UE_BUILD_SHIPPING`); Shipping targets never re-enable logging, checks, cheats, or
+  the console.
 - Specify validation, size/depth limits, path containment, and fail-safe behavior for any file or input that could
   originate from an untrusted source.
 - Specify that game logs exclude personal data (local paths, usernames, machine names).
@@ -154,17 +161,21 @@ fixed values.
 1. **Header:** product spec link, implementation baseline commit SHA, dependencies on other PRs or unmerged
    branches, and link to `docs/project-profile.md`.
 2. **Overview:** a short paragraph explaining the approach, compatibility impact, and dev controls.
-3. **Conventions and shared contracts:** units, coordinate system, determinism rules, shared types, layer index
-   constants, and config loading rules.
+3. **Conventions and shared contracts:** units and coordinate system (Unreal units are centimeters, Z-up,
+   X-forward), determinism rules, shared types, collision channel constants, and config loading rules.
 4. **Feature sections:** use product feature IDs (`F-XX`). Include rules and exact tunables, component ownership
    and input/output contracts, data/config changes, applicable UI layout and text, and boundary/edge handling.
 5. **Art delivery contracts:** for each approved `ART-XXX` item, define exact dimensions, format, transparency,
-   layers, animation frames/layout, naming, destination path, and Unreal Engine 5 import requirements. Reuse established
+   layers, animation frames/layout, naming (`T_`, `SM_`, `SK_` prefixes; `_N` for normal maps), source
+   destination path under `ArtSource/`, the imported `/Game/...` folder, mesh height and triangle budgets (FBX,
+   Z-up), power-of-two sizes for mipmapped textures, and Unreal import settings (compression, sRGB, mipmaps,
+   texture group, address mode, max size, Nanite). Reuse established
    contracts where sufficient. Link each contract to its `ART-XXX` ID and its integration `ARCH-XXX` ticket. Raise
    any needed change to approved visual direction or scope with the owner.
 6. **Implementation tickets and execution plan** (below).
 7. **Test plan** (below).
-8. **Version:** the `bundleVersion` for `ProjectSettings/ProjectSettings.asset`.
+8. **Version:** the `ProjectVersion` for `Config/DefaultGame.ini`
+   (`[/Script/EngineSettings.GeneralProjectSettings]`).
 9. **Risks and technical decisions:** chosen approaches, tradeoffs, security/privacy assumptions, and reasons,
    with no unresolved architectural decisions left open.
 
@@ -188,9 +199,10 @@ tickets; avoid overlapping file ownership between parallel tickets, or sequence 
 
 1. **Acceptance-criterion coverage:** map every product feature, control, edge case, release check, and art item
    to a spec section, a ticket (`ARCH-NNN`), and a check ID (`T-...` / `PT-...`), or an owner-approved deferral.
-2. **Automated tests:** assign each test to the right layer—Core (`tests/Core/`), Unreal Engine 5 engine/rendering/input
-   (`Assets/Tests/Engine/`), art validation (`Art` category), build, or tooling. Specify setup, actions, exact
-   expected values, and boundary/edge cases. Core-only checks cannot establish rendered or input behavior.
+2. **Automated tests:** assign each test to the right layer—Core Automation tests
+   (`Source/MurimCore/Private/Tests/`), engine/rendering/input Automation or functional tests
+   (`Source/MurimGame/Private/Tests/`), art validation (`art-quality` gate), build, or tooling. Specify setup,
+   actions, exact expected values, and boundary/edge cases. Core-only checks cannot establish rendered or input behavior.
 3. **Owner playtests:** define scripted checks in `tests/playtest/` for appearance, feel, and release checks:
    setup, steps, evidence, and pass/fail expectations; reference required dev controls.
 4. **Existing coverage updates:** stale tests and playtest scripts and the required updates.

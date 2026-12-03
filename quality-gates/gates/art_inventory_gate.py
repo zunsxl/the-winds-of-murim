@@ -25,7 +25,16 @@ FORBIDDEN_SOURCE_RE = re.compile(
     r"(?:docs/references/|shutterstock|gettyimages|istockphoto|adobe\s+stock\s+preview|watermarked?\s+preview|extracted\s+from)",
     re.IGNORECASE,
 )
-ASSET_PATH_RE = re.compile(r"(?:Assets/[^\s,)`]+)")
+# Existing assets are named by repo path (`Content/...`, `ArtSource/...`) or Unreal package path (`/Game/...`).
+ASSET_PATH_RE = re.compile(r"(?:(?<![\w/])(?:Content|ArtSource)/[^\s,)`]+|(?<![\w])/Game/[^\s,)`]+)")
+
+
+def _asset_exists(repo: Path, ref: str) -> bool:
+    """Resolve a repo path or `/Game/Path/Asset[.Asset]` package path to a file on disk."""
+    if ref.startswith("/Game/"):
+        pkg = ref[len("/Game/") :].split(".", 1)[0]
+        return any((repo / "Content" / f"{pkg}{ext}").is_file() for ext in (".uasset", ".umap"))
+    return (repo / ref).exists()
 
 
 def _lookup_col(row_map: Dict[str, str], *aliases: str) -> str:
@@ -251,7 +260,7 @@ def run_art_inventory_gate(
                     "Name the existing asset path or `ART-NNN` being reused or modified.",
                 )
             for p in paths:
-                if not (repo / p).exists():
+                if not _asset_exists(repo, p):
                     ai4_fail = True
                     report.add_finding(
                         "AI-4",

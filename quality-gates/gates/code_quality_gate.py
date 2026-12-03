@@ -1,4 +1,4 @@
-"""Deterministic Code Quality & Design Gate (CQ-1 .. CQ-9)."""
+"""Deterministic Code Quality & Design Gate (CQ-1 .. CQ-9) for the Unreal Engine 5 C++ project."""
 
 from __future__ import annotations
 
@@ -11,36 +11,71 @@ from pathlib import Path
 from typing import Dict, List, Optional, Sequence, Tuple
 
 from .common import (
+    CORE_MODULE,
+    CPP_EXTS,
+    GAME_MODULE,
     GateReport,
-    extract_cs_methods,
+    extract_cpp_methods,
     git_changed_files,
     git_rev_parse,
+    is_build_rules_file,
+    is_core_file,
+    is_game_file,
     is_git_repo,
+    is_test_file,
     iter_repo_files,
+    line_of,
     load_waivers,
     run_cmd,
-    strip_cs_comments_and_strings,
+    strip_cpp_comments_and_strings,
 )
 
-CODE_EXTS = {".cs", ".py", ".js", ".ts"}
+CODE_EXTS = CPP_EXTS | {".cs", ".py", ".js", ".ts"}
 
-CORE_FORBIDDEN_USING_RE = re.compile(
-    r"^\s*using\s+(?:UnityEngine|UnityEditor|TMPro|Murim\.View|Murim\.Editor)\b",
+# Headers that pull Engine, rendering, UI, or editor code into a translation unit.
+ENGINE_INCLUDE_RE = re.compile(
+    r'^[ \t]*#[ \t]*include[ \t]*[<"]'
+    r"(?:Engine/|GameFramework/|Components/|Kismet/|Blueprint/|Animation/|Camera/|Materials/|Particles/"
+    r"|Sound/|Widgets/|Framework/|Slate|Editor/|EditorFramework/|Subsystems/|Engine\.h|EngineMinimal\.h"
+    r"|EngineUtils\.h|Editor\.h|UnrealEd|UObject/|CoreUObject\.h|"
+    + GAME_MODULE
+    + r"/|MurimEditor/)",
     re.MULTILINE,
 )
-VIEW_EDITOR_USING_RE = re.compile(
-    r"^\s*using\s+(?:UnityEditor|Murim\.Editor)\b",
+EDITOR_INCLUDE_RE = re.compile(
+    r'^[ \t]*#[ \t]*include[ \t]*[<"](?:Editor/|EditorFramework/|Editor\.h|UnrealEd|AssetToolsModule\.h'
+    r"|LevelEditor\.h|MurimEditor/)",
     re.MULTILINE,
 )
-PER_FRAME_METHODS = {"Update", "LateUpdate", "FixedUpdate"}
-LINQ_CALL_RE = re.compile(
-    r"\.\s*(?:Select|Where|ToList|ToArray|ToDictionary|OrderBy|OrderByDescending|GroupBy|Any|All|First|FirstOrDefault|Last|LastOrDefault|Distinct|Count)\s*\("
+# Modules the pure Core module must never depend on (anything ending in "Editor" is also forbidden).
+CORE_FORBIDDEN_MODULES = {
+    "CoreUObject", "Engine", "UnrealEd", "Slate", "SlateCore", "UMG", "InputCore", "EnhancedInput",
+    "RenderCore", "RHI", "Renderer", "AIModule", "NavigationSystem", "PhysicsCore", "Chaos", "Niagara",
+    "AudioMixer", "Landscape", "GameplayTags", "GameplayAbilities", GAME_MODULE, "MurimEditor",
+}
+EDITOR_ONLY_MODULES = {"UnrealEd", "MurimEditor", "LevelEditor", "AssetTools", "EditorFramework", "EditorSubsystem"}
+MODULE_LIST_RE = re.compile(
+    r"\b(?:Public|Private)DependencyModuleNames\s*\.\s*(?:AddRange|Add)\s*\((.*?)\)\s*;", re.DOTALL
 )
+QUOTED_NAME_RE = re.compile(r'"([A-Za-z_]\w*)"')
+
+PER_FRAME_METHODS = {"Tick", "TickComponent", "NativeTick", "TickActor"}
 HOT_ALLOC_RE = re.compile(
-    r"\bnew\s+(?:List|Dictionary|HashSet|Queue|Stack|StringBuilder)\s*<|\bnew\s+[A-Za-z_]\w*\s*\[|\b(?:FindObjectOfType|FindObjectsOfType|GameObject\.Find|Camera\.main)\b"
+    r"\bnew\s+[A-Za-z_]|\b(?:NewObject|MakeShared|MakeShareable|MakeUnique|LoadObject|StaticLoadObject"
+    r"|FindObject|SpawnActor(?:Deferred)?)\s*[<(]"
+    r"|\bFString::(?:Printf|Format)\s*\(|\bUGameplayStatics::(?:GetAllActors\w*|GetActorOfClass)\s*\("
+    r"|\bTActorIterator\s*<|\bTObjectIterator\s*<|\b(?:FindComponentByClass|GetComponentByClass|GetComponents)\s*[<(]"
 )
-CORE_DEBUG_RE = re.compile(r"\b(?:Debug\.Log(?:Warning|Error)?|Console\.Write(?:Line)?)\s*\(")
+LOCAL_CONTAINER_RE = re.compile(r"^\s*(?:const\s+)?T(?:Array|Map|Set|MultiMap)\s*<.*>\s+[A-Za-z_]\w*\s*(?:;|=|\(|\{)")
+CORE_DEBUG_RE = re.compile(
+    r"\b(?:UE_LOG|UE_LOGFMT|printf|wprintf|OutputDebugString\w*|DrawDebug\w+)\s*\(|\bstd::(?:cout|cerr|clog)\b"
+    r"|\bAddOnScreenDebugMessage\s*\(|\bFPlatformMisc::LowLevelOutputDebugString\w*\s*\("
+)
 TODO_MARKER_RE = re.compile(r"(?://|#)\s*(?:TODO|FIXME|HACK|XXX)\b")
+DUP_SKIP_PREFIXES = (
+    "#include", "#pragma", "using ", "namespace ", "import ", "from ", "UPROPERTY(", "UFUNCTION(",
+    "GENERATED_BODY", "GENERATED_UCLASS_BODY", "UCLASS(", "USTRUCT(", "UENUM(", "UMETA(",
+)
 
 
 def _rel_posix(fp: Path, repo: Path) -> str:
@@ -48,21 +83,6 @@ def _rel_posix(fp: Path, repo: Path) -> str:
         return fp.relative_to(repo).as_posix()
     except ValueError:
         return fp.as_posix()
-
-
-def _is_core_file(rel: str) -> bool:
-    low = rel.lower()
-    return low.startswith("assets/scripts/core/") or "/scripts/core/" in low
-
-
-def _is_view_file(rel: str) -> bool:
-    low = rel.lower()
-    return low.startswith("assets/scripts/view/") or "/scripts/view/" in low
-
-
-def _is_test_file(rel: str) -> bool:
-    low = rel.lower()
-    return low.startswith("tests/") or low.startswith("assets/tests/") or "/tests/" in low
 
 
 def _collect_code_files(
@@ -91,31 +111,61 @@ def _collect_code_files(
     if paths:
         return iter_repo_files(repo, paths=paths, exts=CODE_EXTS)
 
-    default_roots = [p for p in ("Assets/Scripts", "Assets/Editor", "tests", "Assets/Tests") if (repo / p).exists()]
+    default_roots = [p for p in ("Source", "Plugins", "tools") if (repo / p).exists()]
     if not default_roots:
         return []
     return iter_repo_files(repo, paths=default_roots, exts=CODE_EXTS)
 
 
-def _check_unguarded_editor_using(source: str) -> List[int]:
-    """Return 1-based line numbers of `using UnityEditor` / `Murim.Editor` outside `#if UNITY_EDITOR`."""
+def _unguarded_matches(cleaned: str, raw: str, pattern: re.Pattern[str], guard_tokens: Sequence[str]) -> List[int]:
+    """Return 1-based lines where `pattern` matches outside an `#if` block naming any guard token.
+
+    `cleaned` has comments/strings blanked (preprocessor lines intact); include paths are read from `raw`.
+    """
     hits: List[int] = []
-    editor_depth = 0
-    if_stack: List[bool] = []
-    for ln, line in enumerate(source.splitlines(), start=1):
+    stack: List[bool] = []
+    raw_lines = raw.splitlines()
+    for ln, line in enumerate(cleaned.splitlines(), start=1):
         stripped = line.strip()
-        if stripped.startswith("#if"):
-            is_ed = "UNITY_EDITOR" in stripped
-            if_stack.append(is_ed)
-            if is_ed:
-                editor_depth += 1
-        elif stripped.startswith("#endif"):
-            if if_stack:
-                if if_stack.pop():
-                    editor_depth -= 1
-        elif editor_depth == 0 and VIEW_EDITOR_USING_RE.match(line):
-            hits.append(ln)
+        if re.match(r"#\s*if", stripped):
+            stack.append(any(tok in stripped for tok in guard_tokens) and "!" not in stripped)
+        elif re.match(r"#\s*else|#\s*elif", stripped):
+            if stack:
+                stack[-1] = False
+        elif re.match(r"#\s*endif", stripped):
+            if stack:
+                stack.pop()
+        elif not any(stack):
+            src = raw_lines[ln - 1] if ln - 1 < len(raw_lines) else line
+            if pattern.match(src):
+                hits.append(ln)
     return hits
+
+
+def _module_dependencies(build_cs: str) -> List[Tuple[str, int, bool]]:
+    """Return (module, line, editor_guarded) for each dependency listed in a `.Build.cs` file."""
+    cleaned = strip_cpp_comments_and_strings(build_cs)
+    deps: List[Tuple[str, int, bool]] = []
+    # Brace ranges opened by `if (Target.bBuildEditor ...)` / `if (Target.Type == TargetType.Editor)`.
+    guarded: List[Tuple[int, int]] = []
+    for gm in re.finditer(r"\bif\s*\(\s*Target\s*\.\s*(?:bBuildEditor|Type\s*==\s*TargetType\s*\.\s*Editor)\b[^)]*\)\s*\{", cleaned):
+        open_idx = gm.end() - 1
+        depth = 0
+        for j in range(open_idx, len(cleaned)):
+            if cleaned[j] == "{":
+                depth += 1
+            elif cleaned[j] == "}":
+                depth -= 1
+                if depth == 0:
+                    guarded.append((open_idx, j))
+                    break
+    for mm in MODULE_LIST_RE.finditer(cleaned):
+        # Names are string literals, which the cleaner blanked; read them from the original text.
+        segment = build_cs[mm.start(1) : mm.end(1)]
+        is_guarded = any(a <= mm.start() <= b for a, b in guarded)
+        for name in QUOTED_NAME_RE.findall(segment):
+            deps.append((name, line_of(cleaned, mm.start()), is_guarded))
+    return deps
 
 
 def _detect_duplicates(
@@ -128,14 +178,14 @@ def _detect_duplicates(
     for fp in files:
         rel = _rel_posix(fp, repo)
         raw = fp.read_text(encoding="utf-8", errors="replace")
-        cleaned = strip_cs_comments_and_strings(raw) if fp.suffix.lower() == ".cs" else raw
+        cleaned = strip_cpp_comments_and_strings(raw) if fp.suffix.lower() in CPP_EXTS | {".cs"} else raw
         norm_lines: List[Tuple[int, str]] = []
         for ln, line in enumerate(cleaned.splitlines(), start=1):
             s = re.sub(r"\s+", " ", line).strip()
-            # Skip trivial brace-only, import-only, or empty lines
-            if not s or s in {"{", "}", "};", "else", "else {", "try {", "finally {"}:
+            # Skip trivial brace-only, include/import-only, reflection-macro, or empty lines
+            if not s or s in {"{", "}", "};", "else", "else {", "public:", "private:", "protected:"}:
                 continue
-            if s.startswith(("using ", "namespace ", "import ", "from ")):
+            if s.startswith(DUP_SKIP_PREFIXES):
                 continue
             norm_lines.append((ln, s))
 
@@ -153,7 +203,6 @@ def _detect_duplicates(
     groups: List[Tuple[str, List[Tuple[str, int]]]] = []
     seen_pairs: set[Tuple[Tuple[str, int], ...]] = set()
     for digest, locs in buckets.items():
-        # Filter occurrences that are too close in the same file
         distinct: List[Tuple[str, int]] = []
         for rel, ln in locs:
             if not any(r == rel and abs(l - ln) < window for r, l in distinct):
@@ -194,99 +243,97 @@ def run_code_quality_gate(
 
     files = _collect_code_files(repo, base, head, paths, report)
     if report.blocked_reasons:
-        report.add_check("CQ-1", "Layer and assembly dependency direction", "BLOCKED", "; ".join(report.blocked_reasons))
+        report.add_check("CQ-1", "Module and include dependency direction", "BLOCKED", "; ".join(report.blocked_reasons))
         return report
 
-    cs_files = [f for f in files if f.suffix.lower() == ".cs"]
+    cpp_files = [f for f in files if f.suffix.lower() in CPP_EXTS]
 
     # ------------------------------------------------------------------
-    # CQ-1: Layer & assembly dependency rules
+    # CQ-1: Module & include dependency rules
     # ------------------------------------------------------------------
     cq1_hits = 0
-    for fp in cs_files:
+    for fp in cpp_files:
         rel = _rel_posix(fp, repo)
         raw = fp.read_text(encoding="utf-8", errors="replace")
-        cleaned = strip_cs_comments_and_strings(raw)
-        if _is_core_file(rel):
-            for m in CORE_FORBIDDEN_USING_RE.finditer(cleaned):
-                ln = cleaned[: m.start()].count("\n") + 1
-                cq1_hits += 1
-                report.add_finding(
-                    "CQ-1",
-                    "HIGH",
-                    f"{rel}:{ln}",
-                    f"Core file violates pure-C# layer boundary: `{m.group(0).strip()}`.",
-                    "Remove Unity/View/Editor references from `Assets/Scripts/Core/`.",
-                )
-        elif _is_view_file(rel):
-            for ln in _check_unguarded_editor_using(cleaned):
-                cq1_hits += 1
-                report.add_finding(
-                    "CQ-1",
-                    "HIGH",
-                    f"{rel}:{ln}",
-                    "View file imports UnityEditor/Murim.Editor outside `#if UNITY_EDITOR`.",
-                    "Move editor-only code to `Assets/Editor/` or wrap in `#if UNITY_EDITOR`.",
-                )
-
-    # Check Core asmdef if present
-    core_dir = repo / "Assets" / "Scripts" / "Core"
-    if core_dir.is_dir():
-        for asmdef in sorted(core_dir.glob("*.asmdef")):
-            rel = _rel_posix(asmdef, repo)
-            try:
-                data = json.loads(asmdef.read_text(encoding="utf-8"))
-                if data.get("noEngineReferences") is not True:
+        cleaned = strip_cpp_comments_and_strings(raw)
+        raw_lines = raw.splitlines()
+        if is_core_file(rel):
+            for ln, line in enumerate(cleaned.splitlines(), start=1):
+                if not line.lstrip().startswith("#"):
+                    continue
+                src = raw_lines[ln - 1]
+                if ENGINE_INCLUDE_RE.match(src):
                     cq1_hits += 1
                     report.add_finding(
                         "CQ-1",
                         "HIGH",
-                        rel,
-                        "`Murim.Core` assembly definition does not set `\"noEngineReferences\": true`.",
-                        "Set `\"noEngineReferences\": true` in the Core `.asmdef`.",
+                        f"{rel}:{ln}",
+                        f"`{CORE_MODULE}` file breaks the pure C++ layer boundary: `{src.strip()}`.",
+                        f"Keep `Source/{CORE_MODULE}/` on the `Core` module only (no Engine, UObject, UI, game, or editor headers).",
                     )
-                for ref in data.get("references", []):
-                    if "View" in str(ref) or "Editor" in str(ref):
-                        cq1_hits += 1
-                        report.add_finding(
-                            "CQ-1",
-                            "HIGH",
-                            rel,
-                            f"`Murim.Core` `.asmdef` references higher layer `{ref}`.",
-                            "Remove View/Editor assembly references from Core.",
-                        )
-            except json.JSONDecodeError as exc:
+            if re.search(r"\b(?:UCLASS|USTRUCT|UENUM|UINTERFACE|UFUNCTION|UPROPERTY)\s*\(|\bGENERATED_BODY\s*\(", cleaned):
                 cq1_hits += 1
-                report.add_finding("CQ-1", "HIGH", rel, f"Malformed `.asmdef` JSON: {exc}.", "Fix JSON syntax.")
+                report.add_finding(
+                    "CQ-1",
+                    "HIGH",
+                    rel,
+                    f"`{CORE_MODULE}` file uses UObject reflection macros, which require `CoreUObject`.",
+                    "Use plain C++ structs/classes in Core; expose them to Blueprint/UObject code from the game module.",
+                )
+        elif is_game_file(rel):
+            for ln in _unguarded_matches(cleaned, raw, EDITOR_INCLUDE_RE, ("WITH_EDITOR",)):
+                cq1_hits += 1
+                report.add_finding(
+                    "CQ-1",
+                    "HIGH",
+                    f"{rel}:{ln}",
+                    "Runtime game file includes an editor header outside `#if WITH_EDITOR`.",
+                    "Move editor-only code to `Source/MurimEditor/` or wrap it in `#if WITH_EDITOR`.",
+                )
+
+    build_rules = sorted((repo / "Source").glob("*/*.Build.cs")) if (repo / "Source").is_dir() else []
+    for build_cs in build_rules:
+        rel = _rel_posix(build_cs, repo)
+        module = build_cs.name[: -len(".Build.cs")]
+        text = build_cs.read_text(encoding="utf-8", errors="replace")
+        for dep, ln, guarded in _module_dependencies(text):
+            if module == CORE_MODULE and (dep in CORE_FORBIDDEN_MODULES or dep.endswith("Editor")):
+                cq1_hits += 1
+                report.add_finding(
+                    "CQ-1",
+                    "HIGH",
+                    f"{rel}:{ln}",
+                    f"`{CORE_MODULE}` depends on higher-layer module `{dep}`.",
+                    f"Limit `{CORE_MODULE}.Build.cs` to the `Core` module; move engine-facing code to `{GAME_MODULE}`.",
+                )
+            elif module == GAME_MODULE and (dep in EDITOR_ONLY_MODULES or dep.endswith("Editor")) and not guarded:
+                cq1_hits += 1
+                report.add_finding(
+                    "CQ-1",
+                    "HIGH",
+                    f"{rel}:{ln}",
+                    f"Runtime module `{GAME_MODULE}` depends on editor module `{dep}` without a `Target.bBuildEditor` guard.",
+                    "Add editor modules only inside `if (Target.bBuildEditor) { ... }`, or move the code to `MurimEditor`.",
+                )
 
     report.add_check(
         "CQ-1",
-        "Layer and assembly dependency direction preserved",
-        "SKIP" if not cs_files and not core_dir.is_dir() else ("PASS" if cq1_hits == 0 else "FAIL"),
-        f"Checked {len(cs_files)} C# file(s); {cq1_hits} violation(s)",
+        "Module and include dependency direction preserved",
+        "SKIP" if not cpp_files and not build_rules else ("PASS" if cq1_hits == 0 else "FAIL"),
+        f"Checked {len(cpp_files)} C++ file(s) and {len(build_rules)} .Build.cs file(s); {cq1_hits} violation(s)",
     )
 
     # ------------------------------------------------------------------
-    # CQ-2: No per-frame allocations or LINQ in Unity Update paths
+    # CQ-2: No per-frame allocations or world lookups in Tick paths
     # ------------------------------------------------------------------
     cq2_hits = 0
-    view_cs = [f for f in cs_files if _is_view_file(f.relative_to(repo).as_posix() if f.is_relative_to(repo) else f.as_posix())]
-    for fp in view_cs:
+    game_cpp = [f for f in cpp_files if is_game_file(_rel_posix(f, repo)) and not is_test_file(_rel_posix(f, repo))]
+    for fp in game_cpp:
         rel = _rel_posix(fp, repo)
         raw = fp.read_text(encoding="utf-8", errors="replace")
-        has_linq_using = bool(re.search(r"^\s*using\s+System\.Linq\s*;", raw, re.MULTILINE))
-        for method in extract_cs_methods(raw):
+        for method in extract_cpp_methods(raw):
             if method.name not in PER_FRAME_METHODS:
                 continue
-            if has_linq_using and LINQ_CALL_RE.search(method.body):
-                cq2_hits += 1
-                report.add_finding(
-                    "CQ-2",
-                    "HIGH",
-                    f"{rel}:{method.start_line}",
-                    f"Per-frame method `{method.name}()` uses LINQ allocation(s).",
-                    "Replace LINQ queries in Update paths with allocation-free loops.",
-                )
             hm = HOT_ALLOC_RE.search(method.body)
             if hm:
                 cq2_hits += 1
@@ -294,19 +341,31 @@ def run_code_quality_gate(
                     "CQ-2",
                     "HIGH",
                     f"{rel}:{method.start_line}",
-                    f"Per-frame method `{method.name}()` performs heap allocation or scene lookup (`{hm.group(0).strip()}`).",
-                    "Pre-allocate reusable collections and cache component/camera references in `Awake`/`Start`.",
+                    f"Per-frame function `{method.qualified_name}()` allocates or searches the world (`{hm.group(0).strip()}`).",
+                    "Cache actors/components in `BeginPlay`, pre-size reusable members, and avoid object/string creation per tick.",
                 )
+                continue
+            for body_line in method.body.splitlines():
+                if LOCAL_CONTAINER_RE.match(body_line) and "TInlineAllocator" not in body_line and not re.search(r">\s*[&*]", body_line) and "static" not in body_line:
+                    cq2_hits += 1
+                    report.add_finding(
+                        "CQ-2",
+                        "HIGH",
+                        f"{rel}:{method.start_line}",
+                        f"Per-frame function `{method.qualified_name}()` declares a heap-allocating local container (`{body_line.strip()}`).",
+                        "Reuse a member container (`Reset()` each tick) or use `TInlineAllocator` for small fixed sizes.",
+                    )
+                    break
 
     report.add_check(
         "CQ-2",
-        "No per-frame heap allocations, LINQ, or scene lookups in Update loops",
-        "SKIP" if not view_cs else ("PASS" if cq2_hits == 0 else "FAIL"),
-        f"Checked {len(view_cs)} View C# file(s); {cq2_hits} issue(s)",
+        "No per-frame heap allocations, object creation, or world searches in Tick functions",
+        "SKIP" if not game_cpp else ("PASS" if cq2_hits == 0 else "FAIL"),
+        f"Checked {len(game_cpp)} {GAME_MODULE} C++ file(s); {cq2_hits} issue(s)",
     )
 
     # ------------------------------------------------------------------
-    # CQ-3, CQ-4, CQ-5, CQ-6: Method length, nesting, params, cyclomatic complexity
+    # CQ-3, CQ-4, CQ-5, CQ-6: Function length, nesting, params, cyclomatic complexity
     # ------------------------------------------------------------------
     cq3_high = cq3_med = 0
     cq4_high = cq4_med = 0
@@ -314,12 +373,12 @@ def run_code_quality_gate(
     cq6_high = cq6_med = 0
     methods_checked = 0
 
-    for fp in cs_files:
+    for fp in cpp_files:
         rel = _rel_posix(fp, repo)
-        if _is_test_file(rel):
+        if is_test_file(rel):
             continue
         raw = fp.read_text(encoding="utf-8", errors="replace")
-        for m in extract_cs_methods(raw):
+        for m in extract_cpp_methods(raw):
             methods_checked += 1
             length = m.end_line - m.start_line + 1
             if length > max_fn_lines:
@@ -332,8 +391,8 @@ def run_code_quality_gate(
                     "CQ-3",
                     sev,
                     f"{rel}:{m.start_line}",
-                    f"Method `{m.name}` is {length} lines long (threshold: {max_fn_lines}).",
-                    "Extract cohesive helper methods to keep each unit focused.",
+                    f"Function `{m.qualified_name}` is {length} lines long (threshold: {max_fn_lines}).",
+                    "Extract cohesive helper functions to keep each unit focused.",
                 )
             if m.max_nesting > max_nesting:
                 sev = "HIGH" if m.max_nesting > max_nesting + 2 else "MEDIUM"
@@ -345,8 +404,8 @@ def run_code_quality_gate(
                     "CQ-4",
                     sev,
                     f"{rel}:{m.start_line}",
-                    f"Method `{m.name}` has nesting depth {m.max_nesting} (threshold: {max_nesting}).",
-                    "Use early returns or extract nested branches into helper methods.",
+                    f"Function `{m.qualified_name}` has nesting depth {m.max_nesting} (threshold: {max_nesting}).",
+                    "Use early returns or extract nested branches into helper functions.",
                 )
             if m.param_count > max_params:
                 cq5_med += 1
@@ -354,8 +413,8 @@ def run_code_quality_gate(
                     "CQ-5",
                     "MEDIUM",
                     f"{rel}:{m.start_line}",
-                    f"Method `{m.name}` takes {m.param_count} parameters (threshold: {max_params}).",
-                    "Group related parameters into an existing or focused readonly struct/record.",
+                    f"Function `{m.qualified_name}` takes {m.param_count} parameters (threshold: {max_params}).",
+                    "Group related parameters into an existing or focused parameter struct.",
                 )
             if m.complexity > max_complexity:
                 sev = "HIGH" if m.complexity > max_complexity + 10 else "MEDIUM"
@@ -367,39 +426,42 @@ def run_code_quality_gate(
                     "CQ-6",
                     sev,
                     f"{rel}:{m.start_line}",
-                    f"Method `{m.name}` has cyclomatic complexity {m.complexity} (threshold: {max_complexity}).",
+                    f"Function `{m.qualified_name}` has cyclomatic complexity {m.complexity} (threshold: {max_complexity}).",
                     "Simplify control flow via early returns, lookup tables, or helper extraction.",
                 )
 
     report.add_check(
         "CQ-3",
-        f"Method length within threshold (<= {max_fn_lines} lines)",
+        f"Function length within threshold (<= {max_fn_lines} lines)",
         "SKIP" if methods_checked == 0 else ("PASS" if cq3_high == 0 else "FAIL"),
-        f"Checked {methods_checked} method(s); high={cq3_high}, medium={cq3_med}",
+        f"Checked {methods_checked} function(s); high={cq3_high}, medium={cq3_med}",
     )
     report.add_check(
         "CQ-4",
         f"Nesting depth within threshold (<= {max_nesting})",
         "SKIP" if methods_checked == 0 else ("PASS" if cq4_high == 0 else "FAIL"),
-        f"Checked {methods_checked} method(s); high={cq4_high}, medium={cq4_med}",
+        f"Checked {methods_checked} function(s); high={cq4_high}, medium={cq4_med}",
     )
     report.add_check(
         "CQ-5",
-        f"Method parameter count within threshold (<= {max_params})",
+        f"Function parameter count within threshold (<= {max_params})",
         "SKIP" if methods_checked == 0 else "PASS",
-        f"Checked {methods_checked} method(s); medium={cq5_med}",
+        f"Checked {methods_checked} function(s); medium={cq5_med}",
     )
     report.add_check(
         "CQ-6",
         f"Cyclomatic complexity within threshold (<= {max_complexity})",
         "SKIP" if methods_checked == 0 else ("PASS" if cq6_high == 0 else "FAIL"),
-        f"Checked {methods_checked} method(s); high={cq6_high}, medium={cq6_med}",
+        f"Checked {methods_checked} function(s); high={cq6_high}, medium={cq6_med}",
     )
 
     # ------------------------------------------------------------------
     # CQ-7: Normalized code duplication detection
     # ------------------------------------------------------------------
-    non_test_code = [f for f in files if not _is_test_file(_rel_posix(f, repo))]
+    non_test_code = [
+        f for f in files
+        if not is_test_file(_rel_posix(f, repo)) and not is_build_rules_file(_rel_posix(f, repo))
+    ]
     dup_groups = _detect_duplicates(non_test_code, repo, window=dup_lines)
     cq7_high = 0
     cq7_med = 0
@@ -433,8 +495,8 @@ def run_code_quality_gate(
     for fp in files:
         rel = _rel_posix(fp, repo)
         raw = fp.read_text(encoding="utf-8", errors="replace")
-        if fp.suffix.lower() == ".cs" and _is_core_file(rel):
-            cleaned = strip_cs_comments_and_strings(raw)
+        if fp.suffix.lower() in CPP_EXTS and is_core_file(rel) and not is_test_file(rel):
+            cleaned = strip_cpp_comments_and_strings(raw)
             for ln, line in enumerate(cleaned.splitlines(), start=1):
                 if CORE_DEBUG_RE.search(line):
                     cq8_high += 1
@@ -442,8 +504,8 @@ def run_code_quality_gate(
                         "CQ-8",
                         "HIGH",
                         f"{rel}:{ln}",
-                        "Debug/console output call in pure Core code.",
-                        "Remove `Debug.Log`/`Console.WriteLine` from Core; return structured warnings/results instead.",
+                        "Logging or debug output call in pure Core code.",
+                        "Remove `UE_LOG`/`printf`/debug drawing from Core; return structured warnings/results for the game layer to log.",
                     )
         for ln, line in enumerate(raw.splitlines(), start=1):
             if TODO_MARKER_RE.search(line):
@@ -458,52 +520,63 @@ def run_code_quality_gate(
 
     report.add_check(
         "CQ-8",
-        "No debug console leftovers in Core or stale markers",
+        "No debug output leftovers in Core or stale markers",
         "SKIP" if not files else ("PASS" if cq8_high == 0 else "FAIL"),
         f"Core debug calls={cq8_high}, TODO/FIXME markers={cq8_low}",
     )
 
     # ------------------------------------------------------------------
-    # CQ-9: Compiler warnings-as-errors & optional dotnet format check
+    # CQ-9: Warnings-as-errors & optional clang-format check
     # ------------------------------------------------------------------
-    core_csproj = repo / "tools" / "dotnet" / "Murim.Core.csproj"
+    core_build = repo / "Source" / CORE_MODULE / f"{CORE_MODULE}.Build.cs"
+    target_files = sorted((repo / "Source").glob("*.Target.cs")) if (repo / "Source").is_dir() else []
     cq9_fail = False
     cq9_evidence: List[str] = []
-    if core_csproj.is_file():
-        csproj_txt = core_csproj.read_text(encoding="utf-8", errors="replace")
-        if "<TreatWarningsAsErrors>true</TreatWarningsAsErrors>" not in csproj_txt:
+    rule_files = ([core_build] if core_build.is_file() else []) + target_files
+    if rule_files:
+        werror_re = re.compile(r"\bbWarningsAsErrors\s*=\s*true\s*;")
+        enabled_in = [
+            _rel_posix(f, repo)
+            for f in rule_files
+            if werror_re.search(strip_cpp_comments_and_strings(f.read_text(encoding="utf-8", errors="replace")))
+        ]
+        if not enabled_in:
             cq9_fail = True
             report.add_finding(
                 "CQ-9",
                 "HIGH",
-                _rel_posix(core_csproj, repo),
-                "`Murim.Core.csproj` does not enable `<TreatWarningsAsErrors>true</TreatWarningsAsErrors>`.",
-                "Enable `<TreatWarningsAsErrors>true</TreatWarningsAsErrors>` in `tools/dotnet/Murim.Core.csproj`.",
+                _rel_posix(rule_files[0], repo),
+                "Warnings are not treated as errors: no `bWarningsAsErrors = true;` in "
+                f"`{CORE_MODULE}.Build.cs` or any `*.Target.cs`.",
+                f"Set `bWarningsAsErrors = true;` in `Source/{CORE_MODULE}/{CORE_MODULE}.Build.cs` or the game `*.Target.cs`.",
             )
         else:
-            cq9_evidence.append("Core warnings-as-errors enabled")
+            cq9_evidence.append("warnings-as-errors enabled in " + ", ".join(enabled_in))
 
-    if run_tools and core_csproj.is_file():
-        code, out, err = run_cmd(["dotnet", "format", str(core_csproj), "--verify-no-changes", "--no-restore"], cwd=repo)
+    clang_format_cfg = repo / ".clang-format"
+    if run_tools and clang_format_cfg.is_file() and cpp_files:
+        cmd = ["clang-format", "--dry-run", "--Werror", *[str(f) for f in cpp_files]]
+        code, out, err = run_cmd(cmd, cwd=repo)
         if code == 127:
-            report.add_blocked("`dotnet` CLI not found while `--run-tools` was requested.")
+            report.add_blocked("`clang-format` not found while `--run-tools` was requested.")
             report.add_check("CQ-9", "Static checks & formatter verification", "BLOCKED", err.strip())
             report.apply_waivers(waivers)
             return report
         if code != 0:
             cq9_fail = True
+            snippet = " | ".join((err or out).strip().splitlines()[:3])
             report.add_finding(
                 "CQ-9",
                 "HIGH",
-                _rel_posix(core_csproj, repo),
-                f"`dotnet format --verify-no-changes` failed (exit {code}).",
-                "Run `dotnet format` to match `.editorconfig` style rules.",
+                ".clang-format",
+                f"`clang-format --dry-run --Werror` reported formatting differences (exit {code}): {snippet}",
+                "Run `clang-format -i` on the changed C++ files to match `.clang-format`.",
             )
         else:
-            cq9_evidence.append("dotnet format passed")
+            cq9_evidence.append("clang-format passed")
 
-    if not core_csproj.is_file():
-        report.add_check("CQ-9", "Compiler warnings-as-errors and configured static checks", "SKIP", "No Core .csproj present")
+    if not rule_files and not (run_tools and clang_format_cfg.is_file() and cpp_files):
+        report.add_check("CQ-9", "Compiler warnings-as-errors and configured static checks", "SKIP", "No Core .Build.cs or *.Target.cs present")
     else:
         report.add_check(
             "CQ-9",
@@ -528,7 +601,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     parser.add_argument("--max-params", type=int, default=5)
     parser.add_argument("--max-complexity", type=int, default=15)
     parser.add_argument("--dup-lines", type=int, default=10)
-    parser.add_argument("--run-tools", action="store_true", help="Run dotnet format --verify-no-changes if available")
+    parser.add_argument("--run-tools", action="store_true", help="Run clang-format --dry-run --Werror if .clang-format exists")
     parser.add_argument("--format", choices=("markdown", "json"), default="markdown")
     args = parser.parse_args(argv)
 

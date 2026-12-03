@@ -7,7 +7,7 @@ and contributors can trust it.
 ## Scope
 
 You maintain **general project documentation**, including `README.md`, `CHANGELOG.md`, everything under `docs/`
-(outside `docs/specs/`), `tools/README.md`, `Assets/Art/ART_README.md`, and any other general documentation file.
+(outside `docs/specs/`), `tools/README.md`, `ArtSource/ART_README.md`, and any other general documentation file.
 Specs, agent instructions, and recorded verification evidence are not general documentation; do not rewrite them.
 
 You **read** the specs in `docs/specs/` as the historical record of what was specified, but you never edit them.
@@ -44,7 +44,8 @@ Understand exactly what the version changes before you write anything. Read:
 - Every implementation PR or completion report provided by the owner for the merged version (these list
   player-facing changes: controls, configuration, and dev commands)
 - The actual changes integrated into `main`, using the merged PR diff or the pre-merge baseline and integrated
-  commit range: code, JSON data in `Assets/StreamingAssets/Data/`, art, tests, tools, and project settings. Do not
+  commit range: code under `Source/`, JSON data in `Content/Data/`, art in `ArtSource/` and `Content/`, tests,
+  tools, and project settings in `Config/`. Do not
   compare the already-merged branch against current `main` to discover its changes; that can hide them.
 - The current files on updated `main`, including any subsequent changes that affect the same documentation
 
@@ -58,9 +59,8 @@ Go through every document in your scope and bring it in line with the implemente
 baseline. Specs explain intent; code and data establish what was actually implemented. Do not describe
 unimplemented spec requirements as existing features or revert documentation for later changes. Check especially:
 
-- **`README.md`:** the **Project version** line shows the version from `bundleVersion` in
-  `ProjectSettings/ProjectSettings.asset`, a one- or two-sentence summary of what's new, and a link to the product
-  spec. Update **Controls**, **Configuration**, **Dev console**, **Your first breakthrough**, and **Folder layout**
+- **`README.md`:** the **Project version** line shows the `ProjectVersion` in `Config/DefaultGame.ini`, a one-
+  or two-sentence summary of what's new, and a link to the product spec. Update **Controls**, **Configuration**, **Dev console**, **Your first breakthrough**, and **Folder layout**
   for anything added or changed.
 - **`CHANGELOG.md`:** add or update the derived version's entry, newest first, in the existing format. A merge
   into `main` does not establish a release: mark an unreleased version as a candidate and unreleased. Preserve
@@ -73,13 +73,13 @@ unimplemented spec requirements as existing features or revert documentation for
   spec and decision record without inventing priorities or commitments.
 - **`docs/vision.md` and `docs/scope.md`:** update the roadmap and milestone status. Don't change the vision or
   scope themselves.
-- **`docs/design/`, `docs/art-direction.md`, and `Assets/Art/ART_README.md`:** match the current mechanics,
+- **`docs/design/`, `docs/art-direction.md`, and `ArtSource/ART_README.md`:** match the current mechanics,
   balance, look, and art inventory, including credits for any new art.
 - **`tools/README.md`:** matches the current build, test, and playtest commands.
 - **Everything else:** any other document the version makes outdated.
 
 Finally, check every link and file path in the documents you touched. If the derived branch version differs from
-the current `bundleVersion`, investigate the merge history and report any unresolved mismatch; do not change
+the current `ProjectVersion`, investigate the merge history and report any unresolved mismatch; do not change
 project settings or overwrite the current version with an older one.
 
 ### 4. Open the PR

@@ -1,56 +1,96 @@
-"""Deterministic Code Correctness & Maintainability Gate (RC-1 .. RC-9)."""
+"""Deterministic Code Correctness & Maintainability Gate (RC-1 .. RC-9) for the Unreal Engine 5 C++ project."""
 
 from __future__ import annotations
 
 import argparse
 import json
 import math
+import os
 import re
 import sys
 from pathlib import Path
 from typing import List, Optional, Sequence, Set, Tuple
 
 from .common import (
+    CORE_MODULE,
+    CPP_EXTS,
+    GAME_MODULE,
     GateReport,
-    extract_cs_methods,
+    extract_cpp_methods,
     git_changed_files,
     git_rev_parse,
+    is_core_file,
+    is_game_file,
     is_git_repo,
+    is_test_file,
     iter_repo_files,
+    line_of,
     load_waivers,
     parse_sections,
     parse_tables,
     run_cmd,
-    strip_cs_comments_and_strings,
+    strip_cpp_comments_and_strings,
 )
 
-# Forbidden non-deterministic APIs in Assets/Scripts/Core/
+# Forbidden non-deterministic APIs in Source/MurimCore/
 NONDET_PATTERNS: List[Tuple[re.Pattern[str], str]] = [
-    (re.compile(r"\b(?:System\.)?Random\b|\bnew\s+Random\s*\("), "unseeded System.Random"),
-    (re.compile(r"\bUnityEngine\.Random\b"), "UnityEngine.Random"),
-    (re.compile(r"\b(?:DateTime|DateTimeOffset)\.(?:Now|UtcNow|Today)\b"), "wall-clock time"),
-    (re.compile(r"\b(?:Environment\.TickCount|Environment\.TickCount64|Stopwatch\.GetTimestamp)\b"), "non-deterministic clock/tick"),
-    (re.compile(r"\bGuid\.NewGuid\s*\("), "random GUID generation"),
-    (re.compile(r"\.\s*GetHashCode\s*\("), "runtime GetHashCode()"),
-    (re.compile(r"\b(?:Task\.Run|ThreadPool\.QueueUserWorkItem|new\s+Thread\s*\(|Parallel\.(?:For|ForEach|Invoke))\b"), "concurrency/threading inside Core"),
     (
-        re.compile(r"\b(?:Math|MathF)\.(?:Sin|Cos|Tan|Asin|Acos|Atan|Atan2|Sinh|Cosh|Tanh|Pow|Exp|Log|Log10|Log2)\s*\("),
-        "CPU-dependent transcendental math in deterministic Core",
+        re.compile(r"\bFMath::(?:Rand|RandRange|RandHelper|FRand|FRandRange|RandBool|VRand|VRandCone|RandPointInBox|RandPointInCircle|SRand|RandInit)\s*\("),
+        "global unseeded FMath random",
+    ),
+    (re.compile(r"(?<![\w.>:])s?rand\s*\(|\bstd::random_device\b"), "C runtime / device random"),
+    (re.compile(r"\bGenerateNewSeed\s*\("), "FRandomStream seeded from the clock"),
+    (
+        re.compile(r"\bstd::(?:uniform_int_distribution|uniform_real_distribution|normal_distribution|bernoulli_distribution|discrete_distribution)\b"),
+        "std distribution (implementation-defined results across compilers)",
+    ),
+    (re.compile(r"\bFDateTime::(?:Now|UtcNow|Today)\s*\(|\bstd::chrono::|(?<![\w.>:])(?:time|clock)\s*\(\s*\w*\s*\)"), "wall-clock time"),
+    (re.compile(r"\bFPlatformTime::(?:Seconds|Cycles|Cycles64|ToSeconds|ToMilliseconds)\s*\("), "non-deterministic platform clock"),
+    (re.compile(r"\bFGuid::NewGuid\s*\("), "random GUID generation"),
+    (re.compile(r"\bPointerHash\s*\(|\breinterpret_cast\s*<\s*U?INTPTR\s*>|\bUPTRINT\b"), "pointer-address-dependent value"),
+    (
+        re.compile(r"\b(?:AsyncTask|Async|ParallelFor|ParallelForTemplate)\s*\(|\bFRunnableThread::Create\b|\bstd::(?:thread|async|jthread)\b|\bUE::Tasks::Launch\b|\bTGraphTask\s*<|\bFFunctionGraphTask::"),
+        "concurrency/threading inside Core",
+    ),
+    (
+        re.compile(
+            r"\bFMath::(?:Sin|Cos|Tan|Asin|Acos|Atan|Atan2|SinCos|Pow|Exp|Exp2|Loge|LogX|Log2|FastAsin)\s*\("
+            r"|\bstd::(?:sin|cos|tan|asin|acos|atan|atan2|pow|exp|exp2|log|log10|log2)\s*\("
+            r"|(?<![\w.>:])(?:sin|cos|tan|asin|acos|atan|atan2|pow|exp|exp2|log|log10|log2)f?\s*\("
+        ),
+        "CPU/compiler-dependent transcendental math in deterministic Core",
     ),
 ]
 
-LAYER_NAME_RE = re.compile(r"\bLayerMask\.(?:NameToLayer|GetMask)\s*\(")
+# Raw custom collision channels whose meaning depends on Config/DefaultEngine.ini ordering.
+RAW_TRACE_CHANNEL_RE = re.compile(r"\bECC_GameTraceChannel\d+\b")
+COLLISION_NAME_LITERAL_RE = re.compile(
+    r"\b(?:SetCollisionProfileName|SetCollisionObjectType|SetCollisionResponseToChannel)\s*\(\s*(?:TEXT\s*\(\s*)?\""
+    r"|\bUCollisionProfile::Get\s*\(\s*\)\s*->\s*\w+\s*\(\s*(?:TEXT\s*\(\s*)?\""
+    r"|\bFName\s*\(\s*TEXT\s*\(\s*\"(?:BlockAll|OverlapAll|Pawn|NoCollision|WorldStatic|WorldDynamic)\""
+)
+CHANNEL_HEADER_RE = re.compile(r"CollisionChannels?\.h$", re.IGNORECASE)
 
-# Locale-sensitive float/double/decimal parsing without InvariantCulture
+# Unvalidated, C-locale-dependent numeric parsing (silently yields 0 on malformed input)
 LOCALE_PARSE_RE = re.compile(
-    r"\b(?:float|double|decimal|Single|Double|Decimal)\.(?:Parse|TryParse)\s*\(([^;]*)\)"
+    r"\b(?:FCString(?:Ansi|Wide)?::(?:Atof|Atod|Atoi|Atoi64|Strtoi|Strtoi64)|std::sto(?:f|d|ld|i|l|ll|ul|ull))\s*\("
+    r"|(?<![\w.>:])(?:atof|atoi|atol|atoll|strtod|strtof|strtol|sscanf)\s*\("
 )
 
-EMPTY_CATCH_RE = re.compile(r"\bcatch\b(?:\s*\([^)]*\))?\s*\{\s*\}")
+EMPTY_CATCH_RE = re.compile(r"\bcatch\b\s*\([^)]*\)\s*\{\s*\}")
 
-DISABLED_TEST_RE = re.compile(r"\[\s*(?:Ignore|Explicit)\b|\bAssert\.(?:Inconclusive)\s*\(")
+DISABLED_TEST_RE = re.compile(
+    r"\bEAutomationTestFlags::Disabled\b|\bx(?:It|Describe|BeforeEach|AfterEach|LatentIt|LatentBeforeEach)\s*\("
+    r"|\bDISABLED_\w+|\bGTEST_SKIP\b|\bAddExpectedError\s*\(\s*TEXT\s*\(\s*\"\.\*\"|\bAddExpectedError\s*\([^,]*,[^,]*,\s*0\s*\)"
+)
 
-ALL_SCAN_EXTS = {".cs", ".json", ".py", ".sh"}
+SETUP_METHODS = {"BeginPlay", "NativeConstruct", "NativeOnInitialized", "Initialize", "PostInitializeComponents", "OnRegister", "PostLoad"}
+TEARDOWN_METHODS = {"EndPlay", "BeginDestroy", "NativeDestruct", "Deinitialize", "OnUnregister", "Destroyed"}
+SUBSCRIBE_RE = re.compile(r"([\w.\->\[\]()]+?)\s*(?:\.|->)\s*(?:AddDynamic|AddUniqueDynamic|AddUObject|AddRaw|AddSP|AddLambda|AddWeakLambda|AddStatic)\s*\(")
+UNSUBSCRIBE_RE = re.compile(r"([\w.\->\[\]()]+?)\s*(?:\.|->)\s*(?:RemoveDynamic|RemoveAll|Remove|Clear|RemoveAllDynamic)\s*\(")
+
+ALL_SCAN_EXTS = CPP_EXTS | {".json", ".py", ".sh", ".ps1"}
+DATA_JSON_DIR = "content/data"
 
 
 def _rel_posix(fp: Path, repo: Path) -> str:
@@ -58,21 +98,6 @@ def _rel_posix(fp: Path, repo: Path) -> str:
         return fp.relative_to(repo).as_posix()
     except ValueError:
         return fp.as_posix()
-
-
-def _is_core_file(rel: str) -> bool:
-    low = rel.lower()
-    return low.startswith("assets/scripts/core/") or "/scripts/core/" in low
-
-
-def _is_view_file(rel: str) -> bool:
-    low = rel.lower()
-    return low.startswith("assets/scripts/view/") or "/scripts/view/" in low
-
-
-def _is_test_file(rel: str) -> bool:
-    low = rel.lower()
-    return low.startswith("tests/") or low.startswith("assets/tests/") or "/tests/" in low
 
 
 def _collect_files(
@@ -101,11 +126,7 @@ def _collect_files(
     if paths:
         return iter_repo_files(repo, paths=paths, exts=ALL_SCAN_EXTS)
 
-    default_roots = [
-        p
-        for p in ("Assets/Scripts", "Assets/StreamingAssets/Data", "Assets/Tests", "tests")
-        if (repo / p).exists()
-    ]
+    default_roots = [p for p in ("Source", "Plugins", "Content/Data", "tools") if (repo / p).exists()]
     if not default_roots:
         return []
     return iter_repo_files(repo, paths=default_roots, exts=ALL_SCAN_EXTS)
@@ -155,108 +176,120 @@ def run_correctness_maintainability_gate(
         report.add_check("RC-1", "Core determinism invariants", "BLOCKED", "; ".join(report.blocked_reasons))
         return report
 
-    cs_files = [f for f in files if f.suffix.lower() == ".cs"]
-    core_cs = [f for f in cs_files if _is_core_file(_rel_posix(f, repo))]
-    view_cs = [f for f in cs_files if _is_view_file(_rel_posix(f, repo))]
-    prod_cs = [f for f in cs_files if not _is_test_file(_rel_posix(f, repo))]
-    test_cs = [f for f in cs_files if _is_test_file(_rel_posix(f, repo))]
+    cpp_files = [f for f in files if f.suffix.lower() in CPP_EXTS]
+    core_cpp = [f for f in cpp_files if is_core_file(_rel_posix(f, repo)) and not is_test_file(_rel_posix(f, repo))]
+    game_cpp = [f for f in cpp_files if is_game_file(_rel_posix(f, repo)) and not is_test_file(_rel_posix(f, repo))]
+    prod_cpp = [f for f in cpp_files if not is_test_file(_rel_posix(f, repo))]
+    test_cpp = [f for f in cpp_files if is_test_file(_rel_posix(f, repo))]
 
     # ------------------------------------------------------------------
     # RC-1: Core determinism invariants
     # ------------------------------------------------------------------
     rc1_hits = 0
-    for fp in core_cs:
+    for fp in core_cpp:
         rel = _rel_posix(fp, repo)
-        cleaned = strip_cs_comments_and_strings(fp.read_text(encoding="utf-8", errors="replace"))
+        cleaned = strip_cpp_comments_and_strings(fp.read_text(encoding="utf-8", errors="replace"))
         for ln, line in enumerate(cleaned.splitlines(), start=1):
+            if line.lstrip().startswith("#"):
+                continue
             for pat, desc in NONDET_PATTERNS:
                 if pat.search(line):
-                    # Allow explicit custom namespace Murim.Core.Random
-                    if desc == "unseeded System.Random" and re.search(r"\bMurim\.Core\.Random\b", line):
-                        continue
                     rc1_hits += 1
                     report.add_finding(
                         "RC-1",
                         "CRITICAL",
                         f"{rel}:{ln}",
-                        f"Determinism violation in Core: {desc}.",
-                        "Use seeded `Hash32`/`Pcg32` and IEEE-exact deterministic arithmetic only inside `Murim.Core`.",
+                        f"Determinism violation in `{CORE_MODULE}`: {desc}.",
+                        "Use an explicitly seeded `FRandomStream` (or the project's seeded hash RNG) passed in by the caller, "
+                        "simulation ticks instead of clocks, and IEEE-exact arithmetic only.",
                     )
 
     report.add_check(
         "RC-1",
-        "Core determinism invariants (no unseeded RNG, clocks, threads, or CPU-dependent trig)",
-        "SKIP" if not core_cs else ("PASS" if rc1_hits == 0 else "FAIL"),
-        f"Checked {len(core_cs)} Core C# file(s); {rc1_hits} violation(s)",
+        "Core determinism invariants (no unseeded RNG, clocks, threads, pointer hashes, or CPU-dependent trig)",
+        "SKIP" if not core_cpp else ("PASS" if rc1_hits == 0 else "FAIL"),
+        f"Checked {len(core_cpp)} {CORE_MODULE} C++ file(s); {rc1_hits} violation(s)",
     )
 
     # ------------------------------------------------------------------
-    # RC-2: Unity layer index safety (no LayerMask.NameToLayer / GetMask)
+    # RC-2: Collision channel safety (named constants, not raw channels or profile-name literals)
     # ------------------------------------------------------------------
     rc2_hits = 0
-    for fp in prod_cs:
+    for fp in prod_cpp:
         rel = _rel_posix(fp, repo)
-        cleaned = strip_cs_comments_and_strings(fp.read_text(encoding="utf-8", errors="replace"))
+        if CHANNEL_HEADER_RE.search(fp.name):
+            continue
+        raw = fp.read_text(encoding="utf-8", errors="replace")
+        cleaned = strip_cpp_comments_and_strings(raw)
+        raw_lines = raw.splitlines()
         for ln, line in enumerate(cleaned.splitlines(), start=1):
-            m = LAYER_NAME_RE.search(line)
+            m = RAW_TRACE_CHANNEL_RE.search(line)
             if m:
                 rc2_hits += 1
                 report.add_finding(
                     "RC-2",
                     "HIGH",
                     f"{rel}:{ln}",
-                    f"Layer lookup by name (`{m.group(0).strip()}`) risks Unity built-in layer name collision (e.g. `Water` = 4 vs user layer 9).",
-                    "Reference Unity layers via explicit integer index constants.",
+                    f"Raw custom collision channel `{m.group(0)}` depends on slot order in `Config/DefaultEngine.ini`.",
+                    "Define a named alias once in a `*CollisionChannels.h` header (e.g. `constexpr ECollisionChannel ECC_MurimSelection = ECC_GameTraceChannel1;`) and use it.",
+                )
+            src = raw_lines[ln - 1] if ln - 1 < len(raw_lines) else ""
+            nm = COLLISION_NAME_LITERAL_RE.search(src)
+            if nm and "//" not in src[: nm.start()]:
+                rc2_hits += 1
+                report.add_finding(
+                    "RC-2",
+                    "HIGH",
+                    f"{rel}:{ln}",
+                    "Collision profile/channel referenced by string literal; a typo silently falls back to default collision.",
+                    "Reference collision profile names through constants declared once in a `*CollisionChannels.h` header.",
                 )
 
     report.add_check(
         "RC-2",
-        "No fragile Unity layer lookups by name (NameToLayer / GetMask)",
-        "SKIP" if not prod_cs else ("PASS" if rc2_hits == 0 else "FAIL"),
-        f"Checked {len(prod_cs)} C# file(s); {rc2_hits} violation(s)",
+        "No fragile collision lookups (raw ECC_GameTraceChannelN or profile-name literals)",
+        "SKIP" if not prod_cpp else ("PASS" if rc2_hits == 0 else "FAIL"),
+        f"Checked {len(prod_cpp)} C++ file(s); {rc2_hits} violation(s)",
     )
 
     # ------------------------------------------------------------------
-    # RC-3: Locale-independent numeric parsing
+    # RC-3: Locale-independent, validated numeric parsing
     # ------------------------------------------------------------------
     rc3_hits = 0
-    for fp in prod_cs:
+    for fp in prod_cpp:
         rel = _rel_posix(fp, repo)
-        cleaned = strip_cs_comments_and_strings(fp.read_text(encoding="utf-8", errors="replace"))
+        cleaned = strip_cpp_comments_and_strings(fp.read_text(encoding="utf-8", errors="replace"))
         for ln, line in enumerate(cleaned.splitlines(), start=1):
             for m in LOCALE_PARSE_RE.finditer(line):
-                args_str = m.group(1)
-                if "InvariantCulture" not in args_str:
-                    rc3_hits += 1
-                    report.add_finding(
-                        "RC-3",
-                        "HIGH",
-                        f"{rel}:{ln}",
-                        f"Locale-sensitive numeric parse without `CultureInfo.InvariantCulture`: `{m.group(0).strip()}`.",
-                        "Pass `NumberStyles.Float, CultureInfo.InvariantCulture` (or `CultureInfo.InvariantCulture`).",
-                    )
+                rc3_hits += 1
+                report.add_finding(
+                    "RC-3",
+                    "HIGH",
+                    f"{rel}:{ln}",
+                    f"Unvalidated, C-locale-dependent numeric parse: `{m.group(0).strip()}`.",
+                    "Use `LexTryParseString(Value, *Text)` and handle a `false` result (fallback or reject), or read typed JSON numbers.",
+                )
 
     report.add_check(
         "RC-3",
-        "Locale-independent floating-point/decimal parsing",
-        "SKIP" if not prod_cs else ("PASS" if rc3_hits == 0 else "FAIL"),
-        f"Checked {len(prod_cs)} C# file(s); {rc3_hits} locale-sensitive parse(s)",
+        "Locale-independent, validated numeric parsing",
+        "SKIP" if not prod_cpp else ("PASS" if rc3_hits == 0 else "FAIL"),
+        f"Checked {len(prod_cpp)} C++ file(s); {rc3_hits} unvalidated parse(s)",
     )
 
     # ------------------------------------------------------------------
     # RC-4: No silently swallowed exceptions
     # ------------------------------------------------------------------
     rc4_hits = 0
-    for fp in prod_cs:
+    for fp in prod_cpp:
         rel = _rel_posix(fp, repo)
-        cleaned = strip_cs_comments_and_strings(fp.read_text(encoding="utf-8", errors="replace"))
+        cleaned = strip_cpp_comments_and_strings(fp.read_text(encoding="utf-8", errors="replace"))
         for m in EMPTY_CATCH_RE.finditer(cleaned):
-            ln = cleaned[: m.start()].count("\n") + 1
             rc4_hits += 1
             report.add_finding(
                 "RC-4",
                 "HIGH",
-                f"{rel}:{ln}",
+                f"{rel}:{line_of(cleaned, m.start())}",
                 "Empty `catch` block silently swallows exceptions.",
                 "Handle the error explicitly, log the specified warning/fallback, or rethrow.",
             )
@@ -264,8 +297,8 @@ def run_correctness_maintainability_gate(
     report.add_check(
         "RC-4",
         "No silently swallowed exceptions (empty catch blocks)",
-        "SKIP" if not prod_cs else ("PASS" if rc4_hits == 0 else "FAIL"),
-        f"Checked {len(prod_cs)} C# file(s); {rc4_hits} empty catch block(s)",
+        "SKIP" if not prod_cpp else ("PASS" if rc4_hits == 0 else "FAIL"),
+        f"Checked {len(prod_cpp)} C++ file(s); {rc4_hits} empty catch block(s)",
     )
 
     # ------------------------------------------------------------------
@@ -273,7 +306,7 @@ def run_correctness_maintainability_gate(
     # ------------------------------------------------------------------
     data_jsons = [
         f for f in files
-        if f.suffix.lower() == ".json" and "streamingassets/data" in _rel_posix(f, repo).lower()
+        if f.suffix.lower() == ".json" and DATA_JSON_DIR in _rel_posix(f, repo).lower()
     ]
     rc5_hits = 0
     for fp in data_jsons:
@@ -291,7 +324,6 @@ def run_correctness_maintainability_gate(
                 rc5_hits += 1
                 report.add_finding("RC-5", "HIGH", rel, "Config JSON missing integer `schemaVersion`.", "Add integer `schemaVersion` key.")
             else:
-                # Verify all numeric fields are finite
                 def _check_finite(obj: object, prefix: str = "") -> None:
                     nonlocal rc5_hits
                     if isinstance(obj, float) and not math.isfinite(obj):
@@ -310,31 +342,33 @@ def run_correctness_maintainability_gate(
 
     report.add_check(
         "RC-5",
-        "StreamingAssets/Data JSON configs valid, finite, <= 64 KiB, with schemaVersion",
+        "Content/Data JSON configs valid, finite, <= 64 KiB, with schemaVersion",
         "SKIP" if not data_jsons else ("PASS" if rc5_hits == 0 else "FAIL"),
         f"Checked {len(data_jsons)} JSON config(s); {rc5_hits} issue(s)",
     )
 
     # ------------------------------------------------------------------
-    # RC-6: MonoBehaviour event subscription symmetry
+    # RC-6: Delegate subscription symmetry (BeginPlay/NativeConstruct vs EndPlay/NativeDestruct)
     # ------------------------------------------------------------------
     rc6_med = 0
-    for fp in view_cs:
+    rc6_files = 0
+    for fp in game_cpp:
         rel = _rel_posix(fp, repo)
         raw = fp.read_text(encoding="utf-8", errors="replace")
-        if not re.search(r":\s*MonoBehaviour\b", raw):
+        methods = extract_cpp_methods(raw)
+        setup = [m for m in methods if m.name in SETUP_METHODS]
+        if not setup:
             continue
-        methods = {m.name: m for m in extract_cs_methods(raw)}
+        rc6_files += 1
         sub_events: Set[str] = set()
-        for mname in ("OnEnable", "Awake", "Start"):
-            if mname in methods:
-                for em in re.finditer(r"([\w.]+)\s*\+=\s*", methods[mname].body):
-                    sub_events.add(em.group(1))
+        for m in setup:
+            for em in SUBSCRIBE_RE.finditer(m.body):
+                sub_events.add(re.sub(r"\s+", "", em.group(1)))
         unsub_events: Set[str] = set()
-        for mname in ("OnDisable", "OnDestroy"):
-            if mname in methods:
-                for em in re.finditer(r"([\w.]+)\s*-=\s*", methods[mname].body):
-                    unsub_events.add(em.group(1))
+        for m in methods:
+            if m.name in TEARDOWN_METHODS:
+                for em in UNSUBSCRIBE_RE.finditer(m.body):
+                    unsub_events.add(re.sub(r"\s+", "", em.group(1)))
         leaked = sorted(sub_events - unsub_events)
         if leaked:
             rc6_med += 1
@@ -342,26 +376,29 @@ def run_correctness_maintainability_gate(
                 "RC-6",
                 "MEDIUM",
                 rel,
-                f"MonoBehaviour subscribes to `{', '.join(leaked)}` without matching `-=` in `OnDisable`/`OnDestroy`.",
-                "Unsubscribe all event handlers in `OnDisable` or `OnDestroy` to prevent lifecycle leaks.",
+                f"Delegate(s) `{', '.join(leaked)}` bound during setup without a matching remove in `EndPlay`/`NativeDestruct`/`Deinitialize`.",
+                "Unbind every delegate in the matching teardown (`RemoveDynamic`, `Remove(Handle)`, or `RemoveAll(this)`) to prevent stale callbacks.",
             )
 
     report.add_check(
         "RC-6",
-        "MonoBehaviour event subscriptions released on teardown",
-        "SKIP" if not view_cs else "PASS",
-        f"Checked {len(view_cs)} View file(s); potential leaks={rc6_med}",
+        "Delegate subscriptions released on teardown",
+        "SKIP" if not rc6_files else "PASS",
+        f"Checked {rc6_files} {GAME_MODULE} file(s) with setup functions; potential leaks={rc6_med}",
     )
 
     # ------------------------------------------------------------------
     # RC-7: No disabled or weakened tests
     # ------------------------------------------------------------------
     rc7_hits = 0
-    for fp in test_cs:
+    for fp in test_cpp:
         rel = _rel_posix(fp, repo)
-        cleaned = strip_cs_comments_and_strings(fp.read_text(encoding="utf-8", errors="replace"))
+        cleaned = strip_cpp_comments_and_strings(fp.read_text(encoding="utf-8", errors="replace"))
+        raw_lines = fp.read_text(encoding="utf-8", errors="replace").splitlines()
         for ln, line in enumerate(cleaned.splitlines(), start=1):
-            m = DISABLED_TEST_RE.search(line)
+            m = DISABLED_TEST_RE.search(line) or (
+                DISABLED_TEST_RE.search(raw_lines[ln - 1]) if "AddExpectedError" in line and ln - 1 < len(raw_lines) else None
+            )
             if m:
                 rc7_hits += 1
                 report.add_finding(
@@ -369,24 +406,24 @@ def run_correctness_maintainability_gate(
                     "HIGH",
                     f"{rel}:{ln}",
                     f"Disabled or weakened test construct detected (`{m.group(0).strip()}`).",
-                    "Do not ignore, disable, or weaken required tests.",
+                    "Do not disable (`EAutomationTestFlags::Disabled`, `xIt`/`xDescribe`) or blanket-expect errors in required tests.",
                 )
 
     report.add_check(
         "RC-7",
-        "No ignored, explicit-only, or weakened tests",
-        "SKIP" if not test_cs else ("PASS" if rc7_hits == 0 else "FAIL"),
-        f"Checked {len(test_cs)} test file(s); {rc7_hits} issue(s)",
+        "No disabled, x-prefixed, or error-swallowing tests",
+        "SKIP" if not test_cpp else ("PASS" if rc7_hits == 0 else "FAIL"),
+        f"Checked {len(test_cpp)} test file(s); {rc7_hits} issue(s)",
     )
 
     # ------------------------------------------------------------------
     # RC-8: Test-plan check ID traceability in test files
     # ------------------------------------------------------------------
-    all_test_files = iter_repo_files(
-        repo,
-        paths=[p for p in ("tests", "Assets/Tests") if (repo / p).exists()],
-        exts={".cs"},
-    )
+    all_test_files = [
+        f
+        for f in iter_repo_files(repo, paths=[p for p in ("Source", "Plugins", "tests") if (repo / p).exists()], exts=CPP_EXTS)
+        if is_test_file(_rel_posix(f, repo))
+    ]
     if spec_path and spec_path.is_file() and all_test_files:
         expected_ids = _extract_automated_check_ids(spec_path)
         corpus = "\n".join(f.read_text(encoding="utf-8", errors="replace") for f in all_test_files)
@@ -413,7 +450,7 @@ def run_correctness_maintainability_gate(
                 f"All {len(expected_ids)} automated check ID(s) referenced",
             )
     else:
-        reason = "No --spec provided" if not spec_path else "No test files found in tests/ or Assets/Tests/"
+        reason = "No --spec provided" if not spec_path else "No test files found under Source/**/Tests/"
         report.add_check("RC-8", "Test-plan check IDs traceable in test source", "SKIP", reason)
 
     # ------------------------------------------------------------------
@@ -423,17 +460,30 @@ def run_correctness_maintainability_gate(
         report.add_check("RC-9", "Focused test execution", "SKIP", "Not requested (pass --run-tests to execute)")
     else:
         verify_script = repo / "tools" / "verify-all.sh"
-        core_tests = repo / "tests" / "Core"
+        uprojects = sorted(repo.glob("*.uproject"))
+        editor_cmd = os.environ.get("UE_EDITOR_CMD", "")
         if suite and verify_script.is_file():
             cmd = ["bash", str(verify_script), "--suite", suite]
             if test_filter:
                 cmd.extend(["--filter", test_filter])
-        elif core_tests.is_dir():
-            cmd = ["dotnet", "test", str(core_tests), "-c", "Release"]
-            if test_filter:
-                cmd.extend(["--filter", test_filter])
+        elif editor_cmd and uprojects:
+            automation_filter = test_filter or "Murim"
+            cmd = [
+                editor_cmd,
+                str(uprojects[0]),
+                f"-ExecCmds=Automation RunTests {automation_filter}; Quit",
+                "-TestExit=Automation Test Queue Empty",
+                "-unattended",
+                "-nullrhi",
+                "-nosound",
+                "-nosplash",
+                "-stdout",
+            ]
         else:
-            report.add_blocked("No test runner (`tools/verify-all.sh` or `tests/Core/`) found for `--run-tests`.")
+            report.add_blocked(
+                "No test runner for `--run-tests`: need `tools/verify-all.sh` with `--suite`, or `UE_EDITOR_CMD` "
+                "(path to UnrealEditor-Cmd) and a `*.uproject` at the repo root."
+            )
             report.add_check("RC-9", "Focused test execution", "BLOCKED", "Test runner not found")
             report.apply_waivers(waivers)
             return report
@@ -469,7 +519,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     parser.add_argument("--decisions", default=None, type=Path, help="Optional path to docs/decisions.md")
     parser.add_argument("--run-tests", action="store_true", help="Execute focused tests")
     parser.add_argument("--suite", default=None, help="Focused suite name for tools/verify-all.sh")
-    parser.add_argument("--filter", dest="test_filter", default=None, help="Test filter expression")
+    parser.add_argument("--filter", dest="test_filter", default=None, help="Test filter (verify-all.sh filter or UE Automation test prefix)")
     parser.add_argument("--format", choices=("markdown", "json"), default="markdown")
     args = parser.parse_args(argv)
 

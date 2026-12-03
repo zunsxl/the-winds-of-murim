@@ -1,1 +1,1 @@
-"""Deterministic quality gates for Murim Universe."""
+"""Deterministic quality gates for The Winds of Murim (Unreal Engine 5)."""
