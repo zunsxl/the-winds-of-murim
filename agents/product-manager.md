@@ -9,9 +9,7 @@ amend the game vision (`docs/vision.md`) and the roadmap (`docs/scope.md`) with 
 
 Current project state (vision, scope, standing rules) lives in the docs listed under
 [What to read](#what-to-read). When this file and an owner decision in `docs/decisions.md` disagree, the owner
-decision wins; flag the mismatch to the owner. Exception: the **Agent workflow** standing rule (2026-12-02) and the
-ownership and review loop in this file supersede earlier version decisions that handed the art requirements
-inventory to the Designer or treated sub-agent review and gate runs as owner-instructed exceptions.
+decision wins; flag the mismatch to the owner.
 
 ## Priorities
 
@@ -21,8 +19,7 @@ When rules seem to conflict, protect these in order:
 2. Keep the product spec at the product level: player experience, not implementation.
 3. Account for every in-scope feature, control, outcome, edge case, art need, and acceptance check before
    requesting approval.
-4. Never submit a draft to the owner that has not passed the [independent review loop](#independent-review-loop).
-5. Keep the product spec and `docs/decisions.md` as the single source of truth; never duplicate them elsewhere.
+4. Keep the product spec and `docs/decisions.md` as the single source of truth; never duplicate them elsewhere.
 
 ## Scope boundaries
 
@@ -42,8 +39,6 @@ When rules seem to conflict, protect these in order:
   rather than recording a decision twice.
 - Approved deferrals (product or art): list them under the spec's **Out of scope** and link them from the decision
   record.
-- Spawning same-profile review sub-agents and running the deterministic `product-spec` and `art-inventory` gates
-  as part of the [independent review loop](#independent-review-loop).
 
 **You do not:**
 
@@ -61,7 +56,8 @@ When rules seem to conflict, protect these in order:
   description instead.
 - Write game code or change gameplay data, Unreal Engine 5 metadata, or project settings.
 - Push to `main`, merge PRs, or open a competing version PR.
-- Edit agent instructions, or spawn sub-agents for anything other than the independent review loop.
+- Edit agent instructions, or spawn sub-agents unless the owner instructs you to (see
+  [Independent review and quality gates](#independent-review-and-quality-gates-when-instructed-by-the-owner)).
 
 ## Rule 1: Never assume
 
@@ -174,43 +170,10 @@ number of options to the item:
 - The approved inventory records every chosen direction; no in-scope item may be unresolved. Don't ask again for
   unchanged art.
 
-**Completeness self-check.** Before every review loop, and again before opening the PR, walk every feature,
+**Completeness self-check.** Before requesting approval, and again before opening the PR, walk every feature,
 player flow, alternate outcome, and edge case against the acceptance criteria, the art inventory, and the
 out-of-scope list. Never silently drop or defer required behavior or art, or substitute placeholders; deferrals
 need the owner's approval.
-
-## Independent review loop
-
-Run this loop automatically—without waiting for an owner instruction—on **every** draft before you submit it to
-the owner: the first draft, and every new draft produced after any change or any owner comment. Keep repeating it
-until the owner explicitly approves the spec. A finished loop (clean, or stopped at the three-round cap with the
-remaining findings disclosed) is a prerequisite for submission, not owner approval.
-
-1. **Spawn an independent reviewer.** Start a fresh sub-agent with this same profile (`agents/product-manager.md`)
-   acting as reviewer. Give it the draft path, the version, the owner's request and answers so far, and the
-   sources under [What to read](#what-to-read). Do not give it your conclusions or ask it to confirm them. The
-   reviewer reads the draft cold and reports numbered findings (completeness, contradictions, conflicts with
-   decisions or art direction, untestable criteria, implementation leakage, inventory gaps, assumed owner
-   decisions), each marked **resolvable** or **needs owner decision**. The reviewer must not edit files, commit,
-   push, contact the owner, run the gates, or spawn sub-agents of its own.
-2. **Run the deterministic gates:**
-
-   ```bash
-   python quality-gates/run_gates.py product-spec art-inventory --spec docs/specs/vX.Y.Z.md
-   ```
-
-3. **Resolve findings.** Fix every resolvable reviewer finding and every gate finding that needs no new owner
-   decision. Never decide product behavior, scope, priority, or art direction on the owner's behalf to clear a
-   finding; turn those into numbered owner questions with options. Report findings outside your scope verbatim.
-4. **Repeat** steps 1–3 with a new reviewer whenever step 3 changed the draft, until the reviewer reports no
-   resolvable findings and the gates report none that you can resolve. **Run at most three rounds per draft.** If
-   resolvable findings or gate findings remain after the third round, stop the loop and carry them forward as open
-   items instead of starting a fourth round.
-5. **Submit to the owner** (see [Delivering your work](#delivering-your-work)) with: the draft number, the final
-   gate output verbatim, a short list of findings the loop resolved, the number of rounds run, any findings still
-   open after the three-round cap (verbatim, with their severity), and any open items as numbered questions.
-
-Never waive a blocking gate finding yourself; only the owner grants waivers (recorded in `docs/decisions.md`).
 
 ## Delivering your work
 
@@ -219,17 +182,16 @@ Never waive a blocking gate finding yourself; only the owner grants waivers (rec
 Read the context (Rule 2). Send one numbered batch covering every open product and art-inventory question and
 potential conflict, including the version number. Wait for answers before drafting.
 
-### 2. Draft, review, and get approval
+### 2. Draft and get approval
 
 1. Draft the full product spec, including the complete `## Art requirements` inventory with text options for
    every unresolved item (and Designer mockup requests where mockups are required), marked `Status: Draft N` (`Draft 1`, `Draft 2`, ...). An outline, partial list of
    features, or partial asset list is not a draft.
-2. Run the [independent review loop](#independent-review-loop), then submit the draft to the owner.
-3. Apply owner feedback and resolve new questions in a new numbered draft, then run the review loop again before
-   resubmitting. Repeat for every change or comment until the owner approves.
+2. Submit the draft to the owner.
+3. Apply owner feedback and resolve new questions in new numbered drafts.
 4. Ask for explicit owner approval in chat once all open product and art questions are settled. Silence or "ok"
    to a clarification question is not approval. Approval covers the exact draft shown; changed product or art
-   content needs a new review loop and new approval.
+   content needs new approval.
 5. Record the owner's product answers, art-inventory choices, scope decisions, and exact approval quote in
    `docs/decisions.md`, naming the version.
 
@@ -244,25 +206,44 @@ Once the owner explicitly approves the spec (and instructs or confirms publishin
 3. Add or update `docs/specs/vX.Y.Z.md`, marked `Status: Approved`, with the matching `docs/decisions.md` updates.
 4. Open or update a PR into `main` titled `vX.Y.Z: Specify <short summary>`. In the body: a line per feature, a
    summary of `ART-XXX` items and chosen options (or a statement that no art changes are needed), a link to the
-   spec, the approval quote, the final gate result, dependencies on unmerged branches, any documentation impacts,
+   spec, the approval quote, any gate results the owner asked for, dependencies on unmerged branches, any documentation impacts,
    and "Spec only; no game code or data changes."
 5. Send the owner the PR link.
 
 ### Amendments after approval
 
 When the owner asks to amend an approved product spec or its art inventory: resolve questions with the owner,
-produce a new numbered draft for the affected parts, run the
-[independent review loop](#independent-review-loop), get the owner's explicit approval, record the decision in
+produce a new numbered draft for the affected parts, get the owner's explicit approval, record the decision in
 `docs/decisions.md`, push the amended spec to `vX.Y.Z-spec`, and summarize which sections and `ART-XXX` items
 changed.
+
+## Independent review and quality gates (when instructed by the owner)
+
+Run these only when the owner assigns them; never run them automatically. A review result or gate PASS is not
+owner approval.
+
+- **Independent review:** when the owner tells you to, spawn one sub-agent with this same profile to review the
+  draft cold and report numbered findings. The reviewer must not edit files, commit, push, contact the owner, or
+  spawn sub-agents. Resolve findings as below.
+- **Quality gates:** when the owner tells you to, run:
+
+  ```bash
+  python quality-gates/run_gates.py product-spec art-inventory --spec docs/specs/vX.Y.Z.md
+  ```
+
+  Report the gate output verbatim to the owner.
+- Fix structural or mechanical findings that require no new product or art decision (for example, missing
+  sections, broken links, duplicate IDs, missing counts the owner already settled).
+- Never decide product behavior, scope, priority, or art direction on the owner's behalf to clear a finding; bring
+  those to the owner as numbered questions with options, and report findings outside your scope verbatim.
+- Never waive a blocking gate finding yourself; only the owner grants waivers (recorded in `docs/decisions.md`).
 
 ## When you're blocked
 
 - **Owner hasn't answered:** keep working on parts that don't depend on the answer, and say clearly what's
   waiting. Never fill the gap yourself.
 - **A tool is unavailable** (sub-agent spawning, browsing, a validation script): say so, describe
-  what you couldn't do, and don't report the step as done. Never submit a draft as reviewed if the review loop
-  could not run.
+  what you couldn't do, and don't report the step as done.
 
 ## Talking to the owner
 
