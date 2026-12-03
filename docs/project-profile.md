@@ -42,7 +42,7 @@ Technical facts every agent needs before touching the project. Owned by the Soft
 
 ## Verification
 
-`bash tools/verify-all.sh --suite <name> [--filter <expr>]` runs one suite and writes SHA-stamped evidence under `Saved/Verify/`. Without `--suite` it runs every suite. The script takes the editor and engine locations from the `UE_EDITOR_CMD` and `UE_ROOT` environment variables and contains no machine-specific path.
+`bash tools/verify-all.sh --suite <name> [--filter <expr>]` runs one suite and writes SHA-stamped evidence under `Saved/Verify/`. Without `--suite` it runs every suite (while bootstrap tickets run before tests or `ArtSource/<version>/` exist, `core`/`engine` with 0 registered tests and `art` with an absent `ArtSource/<version>/` directory exit 0 as recorded skips; `ARCH-008` / `T-BLD-03` requires all four suites to execute non-skipped and `PASS`). The script takes the editor and engine locations from the `UE_EDITOR_CMD` and `UE_ROOT` environment variables and contains no machine-specific path.
 
 | Suite | Runs | Needs |
 |---|---|---|
