@@ -1,0 +1,343 @@
+#include "Camera/MurimCameraPawn.h"
+
+#include "Camera/CameraComponent.h"
+#include "CollisionQueryParams.h"
+#include "CollisionShape.h"
+#include "Components/SceneComponent.h"
+#include "Engine/HitResult.h"
+#include "Engine/World.h"
+#include "Materials/MaterialParameterCollection.h"
+#include "Materials/MaterialParameterCollectionInstance.h"
+#include "Misc/PackageName.h"
+#include "MurimCollisionChannels.h"
+#include "World/MurimWorldSubsystem.h"
+
+namespace
+{
+constexpr double TraceTopZCm = 100000.0;
+constexpr double TraceBottomZCm = -30000.0;
+constexpr double GroundFollowTimeConstantS = 0.1;
+constexpr double CameraDescendTimeConstantS = 0.2;
+} // namespace
+
+AMurimCameraPawn::AMurimCameraPawn()
+{
+    PrimaryActorTick.bCanEverTick = true;
+    bUseControllerRotationPitch = false;
+    bUseControllerRotationYaw = false;
+    bUseControllerRotationRoll = false;
+    SetActorEnableCollision(false);
+
+    SceneRoot = CreateDefaultSubobject<USceneComponent>(TEXT("SceneRoot"));
+    RootComponent = SceneRoot;
+
+    CameraComponent = CreateDefaultSubobject<UCameraComponent>(TEXT("CameraComponent"));
+    CameraComponent->SetupAttachment(SceneRoot);
+    CameraComponent->bUsePawnControlRotation = false;
+    CameraComponent->bOverrideAspectRatioAxisConstraint = true;
+    CameraComponent->AspectRatioAxisConstraint = EAspectRatioAxisConstraint::AspectRatio_MaintainYFOV;
+
+    ApplyCameraFovSettings();
+}
+
+void AMurimCameraPawn::BeginPlay()
+{
+    Super::BeginPlay();
+
+    if (!bRigConfigInitialized)
+    {
+        if (const UWorld* World = GetWorld())
+        {
+            if (const UMurimWorldSubsystem* WorldSubsystem = World->GetSubsystem<UMurimWorldSubsystem>())
+            {
+                InitializeRigConfig(WorldSubsystem->GetCameraConfig());
+            }
+        }
+    }
+
+    CacheMpcWorld();
+    InitializeFocusZFromGround();
+
+#if !UE_BUILD_SHIPPING
+    RegisterDebugLineProvider();
+#endif
+}
+
+void AMurimCameraPawn::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+#if !UE_BUILD_SHIPPING
+    UnregisterDebugLineProvider();
+#endif
+
+    MpcInstance = nullptr;
+    MpcWorld = nullptr;
+
+    Super::EndPlay(EndPlayReason);
+}
+
+void AMurimCameraPawn::Tick(float DeltaTime)
+{
+    Super::Tick(DeltaTime);
+
+    const double Dt = static_cast<double>(DeltaTime);
+    Rig.Step(Dt, PendingInput);
+    PendingInput.OrbitDeltaCounts = FVector2D::ZeroVector;
+    PendingInput.WheelNotches = 0.0;
+    PendingInput.bHomePressed = false;
+
+    UpdateGroundAndFloor(Dt, false);
+}
+
+void AMurimCameraPawn::PossessedBy(AController* NewController)
+{
+    Super::PossessedBy(NewController);
+    if (NewController)
+    {
+        AddTickPrerequisiteActor(NewController);
+    }
+}
+
+void AMurimCameraPawn::UnPossessed()
+{
+    if (AController* PrevController = GetController())
+    {
+        RemoveTickPrerequisiteActor(PrevController);
+    }
+    Super::UnPossessed();
+}
+
+void AMurimCameraPawn::InitializeRigConfig(const FMurimCameraConfig& InConfig)
+{
+    Rig.Initialize(InConfig);
+    bRigConfigInitialized = true;
+    bHasCameraZ = false;
+    ApplyCameraFovSettings();
+}
+
+void AMurimCameraPawn::InitializeFocusZFromGround()
+{
+    bHasCameraZ = false;
+    UpdateGroundAndFloor(0.0, true);
+}
+
+void AMurimCameraPawn::SetContinuousInput(const FMurimCameraRigInput& Continuous)
+{
+    PendingInput.KeyDir = Continuous.KeyDir;
+    PendingInput.EdgeDir = Continuous.EdgeDir;
+    PendingInput.TurnAxis = Continuous.TurnAxis;
+    PendingInput.bFastPanHeld = Continuous.bFastPanHeld;
+    PendingInput.bOrbitHeld = Continuous.bOrbitHeld;
+    PendingInput.bPointerOverPanel = Continuous.bPointerOverPanel;
+}
+
+void AMurimCameraPawn::AddOrbitDeltaCounts(const FVector2D& DeltaCounts)
+{
+    PendingInput.OrbitDeltaCounts += DeltaCounts;
+}
+
+void AMurimCameraPawn::AddWheelNotches(double Notches)
+{
+    PendingInput.WheelNotches += Notches;
+}
+
+void AMurimCameraPawn::TriggerHome()
+{
+    PendingInput.bHomePressed = true;
+}
+
+void AMurimCameraPawn::ClearPendingInput()
+{
+    PendingInput = FMurimCameraRigInput();
+}
+
+void AMurimCameraPawn::ApplyCameraFovSettings()
+{
+    if (!CameraComponent)
+    {
+        return;
+    }
+
+    const double VerticalFovDeg =
+        FMurimCameraRig::ComputeVerticalFovDegFromHorizontal16x9(Rig.GetConfig().HorizontalFovDeg);
+    CameraComponent->SetFieldOfView(static_cast<float>(VerticalFovDeg));
+}
+
+void AMurimCameraPawn::CacheMpcWorld()
+{
+    static const TCHAR* const MpcAssetPath = TEXT("/Game/World/MPC_World.MPC_World");
+    static const TCHAR* const MpcPackagePath = TEXT("/Game/World/MPC_World");
+
+    UMaterialParameterCollection* FoundMpc = FindObject<UMaterialParameterCollection>(nullptr, MpcAssetPath);
+    if (!FoundMpc && FPackageName::DoesPackageExist(MpcPackagePath))
+    {
+        FoundMpc = LoadObject<UMaterialParameterCollection>(nullptr, MpcAssetPath);
+    }
+
+    MpcWorld = FoundMpc;
+    if (MpcWorld && GetWorld())
+    {
+        MpcInstance = GetWorld()->GetParameterCollectionInstance(MpcWorld);
+    }
+}
+
+void AMurimCameraPawn::UpdateGroundAndFloor(double DeltaSeconds, bool bSnapImmediately)
+{
+    double HitGroundZ = 0.0;
+    if (TraceGroundZ(Rig.GetFocus(), HitGroundZ))
+    {
+        if (bSnapImmediately || DeltaSeconds <= 0.0)
+        {
+            Rig.SetFocusZ(HitGroundZ);
+        }
+        else
+        {
+            const double Alpha = 1.0 - FMath::Exp(-DeltaSeconds / GroundFollowTimeConstantS);
+            Rig.SetFocusZ(FMath::Lerp(Rig.GetFocusZ(), HitGroundZ, Alpha));
+        }
+    }
+
+    const FVector RigCameraPos = Rig.GetRigCameraPosition();
+    LastFloorZ = QueryFloorZ(FVector2D(RigCameraPos.X, RigCameraPos.Y), Rig.GetFocusZ());
+    const double TargetCameraZ = FMath::Max(RigCameraPos.Z, LastFloorZ);
+
+    if (bSnapImmediately || !bHasCameraZ)
+    {
+        CurrentCameraZ = TargetCameraZ;
+        bHasCameraZ = true;
+    }
+    else if (TargetCameraZ >= CurrentCameraZ || DeltaSeconds <= 0.0)
+    {
+        CurrentCameraZ = TargetCameraZ;
+    }
+    else
+    {
+        const double DescendAlpha = 1.0 - FMath::Exp(-DeltaSeconds / CameraDescendTimeConstantS);
+        CurrentCameraZ = FMath::Lerp(CurrentCameraZ, TargetCameraZ, DescendAlpha);
+    }
+
+    const FVector FinalCameraPos(RigCameraPos.X, RigCameraPos.Y, CurrentCameraZ);
+    const FVector FocusPoint = Rig.GetFocusPoint();
+    ApplyCameraTransformAndSight(FinalCameraPos, FocusPoint);
+}
+
+bool AMurimCameraPawn::TraceGroundZ(const FVector2D& XY, double& OutGroundZ) const
+{
+    const UWorld* World = GetWorld();
+    if (!World)
+    {
+        return false;
+    }
+
+    const FVector Start(XY.X, XY.Y, TraceTopZCm);
+    const FVector End(XY.X, XY.Y, TraceBottomZCm);
+    FHitResult Hit;
+    FCollisionQueryParams Params(SCENE_QUERY_STAT(MurimCameraGroundTrace), false, this);
+    if (World->LineTraceSingleByChannel(Hit, Start, End, ECC_MurimGround, Params))
+    {
+        OutGroundZ = static_cast<double>(Hit.ImpactPoint.Z);
+        return true;
+    }
+    return false;
+}
+
+double AMurimCameraPawn::QueryFloorZ(const FVector2D& CameraXY, double FallbackFocusZ) const
+{
+    const FMurimCameraConfig& Config = Rig.GetConfig();
+    const UWorld* World = GetWorld();
+    if (!World)
+    {
+        return FallbackFocusZ + Config.TreetopClearanceCm;
+    }
+
+    const FVector Start(CameraXY.X, CameraXY.Y, TraceTopZCm);
+    const FVector End(CameraXY.X, CameraXY.Y, TraceBottomZCm);
+    FHitResult Hit;
+    FCollisionQueryParams Params(SCENE_QUERY_STAT(MurimCameraFloorSweep), false, this);
+    const FCollisionShape Sphere = FCollisionShape::MakeSphere(static_cast<float>(Config.FloorSweepRadiusCm));
+    if (World->SweepSingleByChannel(Hit, Start, End, FQuat::Identity, ECC_MurimCameraFloor, Sphere, Params))
+    {
+        return static_cast<double>(Hit.Location.Z) + Config.TreetopClearanceCm - Config.FloorSweepRadiusCm;
+    }
+    return FallbackFocusZ + Config.TreetopClearanceCm;
+}
+
+void AMurimCameraPawn::ApplyCameraTransformAndSight(const FVector& CameraPos, const FVector& FocusPoint)
+{
+    const FVector LookDelta = FocusPoint - CameraPos;
+    const FRotator LookRotation =
+        LookDelta.IsNearlyZero() ? FRotator(-Rig.GetPitchDeg(), Rig.GetYawDeg(), 0.0) : LookDelta.Rotation();
+
+    SetActorLocationAndRotation(CameraPos, LookRotation);
+    LastSightStart = CameraPos;
+    LastSightEnd = FocusPoint;
+    WriteMpcCameraParameters(CameraPos, FocusPoint);
+}
+
+void AMurimCameraPawn::WriteMpcCameraParameters(const FVector& SightStart, const FVector& SightEnd)
+{
+    if (!MpcInstance)
+    {
+        return;
+    }
+
+    static const FName SightStartName(TEXT("SightStart"));
+    static const FName SightEndName(TEXT("SightEnd"));
+    static const FName FadeInnerName(TEXT("FadeInner"));
+    static const FName FadeOuterName(TEXT("FadeOuter"));
+    static const FName FadeMinOpacityName(TEXT("FadeMinOpacity"));
+
+    const FMurimCameraConfig& Config = Rig.GetConfig();
+    MpcInstance->SetVectorParameterValue(SightStartName, FLinearColor(SightStart));
+    MpcInstance->SetVectorParameterValue(SightEndName, FLinearColor(SightEnd));
+    MpcInstance->SetScalarParameterValue(FadeInnerName, static_cast<float>(Config.FadeInnerCm));
+    MpcInstance->SetScalarParameterValue(FadeOuterName, static_cast<float>(Config.FadeOuterCm));
+    MpcInstance->SetScalarParameterValue(FadeMinOpacityName, static_cast<float>(Config.FadeMinOpacity));
+}
+
+#if !UE_BUILD_SHIPPING
+void AMurimCameraPawn::RegisterDebugLineProvider()
+{
+    UWorld* World = GetWorld();
+    if (!World)
+    {
+        return;
+    }
+
+    if (UMurimWorldSubsystem* WorldSubsystem = World->GetSubsystem<UMurimWorldSubsystem>())
+    {
+        TWeakObjectPtr<AMurimCameraPawn> WeakThis(this);
+        WorldSubsystem->SetDebugRigLineProvider(
+            [WeakThis]() -> FString
+            {
+                if (const AMurimCameraPawn* Self = WeakThis.Get())
+                {
+                    return Self->BuildDebugLine();
+                }
+                return FString();
+            });
+    }
+}
+
+void AMurimCameraPawn::UnregisterDebugLineProvider()
+{
+    UWorld* World = GetWorld();
+    if (!World)
+    {
+        return;
+    }
+
+    if (UMurimWorldSubsystem* WorldSubsystem = World->GetSubsystem<UMurimWorldSubsystem>())
+    {
+        WorldSubsystem->SetDebugRigLineProvider(nullptr);
+    }
+}
+
+FString AMurimCameraPawn::BuildDebugLine() const
+{
+    const FVector2D& Focus = Rig.GetFocus();
+    return FString::Printf(
+        TEXT("Camera: Focus=(%.0f, %.0f, %.0f) Yaw=%.1f Arm=%.0f (Eff=%.0f) Pitch=%.1f CamZ=%.0f FloorZ=%.0f"), Focus.X,
+        Focus.Y, Rig.GetFocusZ(), Rig.GetYawDeg(), Rig.GetArmCm(), Rig.GetEffectiveArmCm(), Rig.GetPitchDeg(),
+        CurrentCameraZ, LastFloorZ);
+}
+#endif
