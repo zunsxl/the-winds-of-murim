@@ -193,7 +193,7 @@ run_automation_suite() {
         return 1
     fi
 
-    if grep -Eq 'Found 0 automation tests|0 tests found|No automation tests matched' "${log_file}"; then
+    if grep -Eiq 'Found 0 automation tests|0 tests found|No automation tests matched' "${log_file}"; then
         if [[ ${REQUIRE_ALL} -eq 1 ]]; then
             echo "FAIL: 0 tests registered for '${test_prefix}' with --require-all." | tee -a "${log_file}" >&2
             return 1
@@ -206,8 +206,8 @@ run_automation_suite() {
         return 0
     fi
 
-    if ! grep -Eq 'Test Completed\. Result=\{Success\}|Automation Test Queue Empty' "${log_file}"; then
-        echo "FAIL: Did not observe expected automation completion marker in ${log_file}" >&2
+    if ! grep -Eq 'Test Completed\. Result=\{Success\}' "${log_file}"; then
+        echo "FAIL: Did not observe any passing automation test ('Test Completed. Result={Success}') in ${log_file}" >&2
         return 1
     fi
 
@@ -313,18 +313,36 @@ run_build_suite() {
     py_bin="$(find_python)"
 
     local unreal_pak="${UE_ROOT}/Engine/Binaries/Win64/UnrealPak.exe"
+    if [[ ! -f "${unreal_pak}" ]]; then
+        unreal_pak="${UE_ROOT}/Engine/Binaries/Linux/UnrealPak"
+    fi
+    if [[ ! -f "${unreal_pak}" ]]; then
+        echo "FAIL: UnrealPak not found under UE_ROOT='${UE_ROOT}'." | tee -a "${log_file}" >&2
+        return 1
+    fi
+
     local pak_lists_dir="${VERIFY_DIR}/PakLists-${GIT_SHA}"
     rm -rf "${pak_lists_dir}"
     mkdir -p "${pak_lists_dir}"
 
-    if [[ -f "${unreal_pak}" ]]; then
-        local idx=0
-        while IFS= read -r -d '' pak_file; do
-            local pak_native
-            pak_native="$(to_native_path "${pak_file}")"
-            "${unreal_pak}" "${pak_native}" -List > "${pak_lists_dir}/pak_${idx}.txt" 2>&1
-            idx=$((idx + 1))
-        done < <(find "${archive_dir}" -type f -name '*.pak' -print0)
+    local idx=0
+    while IFS= read -r -d '' container_file; do
+        local container_native list_exit=0
+        container_native="$(to_native_path "${container_file}")"
+        set +e
+        "${unreal_pak}" "${container_native}" -List > "${pak_lists_dir}/container_${idx}.txt" 2>&1
+        list_exit=$?
+        set -e
+        if [[ ${list_exit} -ne 0 ]]; then
+            echo "FAIL: UnrealPak -List failed (exit ${list_exit}) on '${container_file}'." | tee -a "${log_file}" >&2
+            return "${list_exit}"
+        fi
+        idx=$((idx + 1))
+    done < <(find "${archive_dir}" -type f \( -name '*.pak' -o -name '*.utoc' \) -print0)
+
+    if [[ ${idx} -eq 0 ]]; then
+        echo "FAIL: No .pak or .utoc containers found in '${archive_dir}'." | tee -a "${log_file}" >&2
+        return 1
     fi
 
     local check_exit=0
@@ -420,14 +438,23 @@ for sdir in staged_data_dirs:
         except Exception as exc:
             errors.append(f"T-BLD-02: staged {jf.name} invalid JSON: {exc}")
 
-for pak_list in sorted(pak_lists.glob("pak_*.txt")):
-    text = pak_list.read_text(encoding="utf-8", errors="replace")
+container_lists = sorted(pak_lists.glob("container_*.txt"))
+if not container_lists:
+    errors.append("T-BLD-02: no container manifests generated for packaged build")
+
+sound_re = re.compile(r"(?:/sound/|/sounds/|/audio/|\.(?:wav|ogg|opus)$|soundwave|soundcue|metasound)")
+
+for container_list in container_lists:
+    text = container_list.read_text(encoding="utf-8", errors="replace")
+    if not text.strip():
+        errors.append(f"T-BLD-02: empty container manifest {container_list.name}")
+        continue
     for line in text.splitlines():
         low = line.lower()
         if "/maps/tests/" in low or "\\maps\\tests\\" in low:
-            errors.append(f"T-BLD-02: test map asset packaged in {pak_list.name}: {line.strip()}")
-        if re.search(r"(?:/sound/|\.(?:wav|ogg|opus)$|soundwave|soundcue)", low):
-            errors.append(f"T-BLD-02: sound asset packaged in {pak_list.name}: {line.strip()}")
+            errors.append(f"T-BLD-02: test map asset packaged in {container_list.name}: {line.strip()}")
+        if sound_re.search(low):
+            errors.append(f"T-BLD-02: sound asset packaged in {container_list.name}: {line.strip()}")
 
 cooked_dir = repo / "Saved" / "Cooked"
 if cooked_dir.is_dir():
@@ -435,6 +462,8 @@ if cooked_dir.is_dir():
         low = item.as_posix().lower()
         if "/maps/tests/" in low:
             errors.append(f"T-BLD-02: test map asset cooked: {item.name}")
+        if sound_re.search(low):
+            errors.append(f"T-BLD-02: sound asset cooked: {item.name}")
 
 if errors:
     for err in errors:
