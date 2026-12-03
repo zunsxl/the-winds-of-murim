@@ -17,6 +17,17 @@
 #include "World/MurimWorldConfigs.h"
 #include "World/MurimWorldSubsystem.h"
 
+#if WITH_EDITOR
+#include "AssetCompilingManager.h"
+#include "MaterialShared.h"
+#include "Materials/Material.h"
+#include "Materials/MaterialExpression.h"
+#include "Materials/MaterialExpressionMaterialFunctionCall.h"
+#include "Materials/MaterialExpressionTime.h"
+#include "Materials/MaterialFunctionInterface.h"
+#include "Materials/MaterialInterface.h"
+#endif
+
 #if WITH_DEV_AUTOMATION_TESTS
 
 namespace
@@ -603,6 +614,104 @@ void VerifyPauseAndFastestNiagaraAndCloudTime(FAutomationTestBase& Test, FMurimS
     Test.TestTrue(TEXT("T-ENG-09 Fastest ambient/Niagara real delta unchanged vs Ordinary"),
                   FMath::IsNearlyEqual(FastAmbientDelta, OrdAmbientDelta, 0.002));
 }
+
+bool HasTimeNodeInExpressions(TConstArrayView<TObjectPtr<UMaterialExpression>> Expressions,
+                              TSet<const UMaterialFunctionInterface*>& Visited)
+{
+#if WITH_EDITOR
+    for (UMaterialExpression* Expr : Expressions)
+    {
+        if (!Expr)
+        {
+            continue;
+        }
+        if (Expr->IsA<UMaterialExpressionTime>())
+        {
+            return true;
+        }
+        if (const UMaterialExpressionMaterialFunctionCall* FnCall = Cast<UMaterialExpressionMaterialFunctionCall>(Expr))
+        {
+            if (UMaterialFunctionInterface* Fn = FnCall->MaterialFunction; Fn && !Visited.Contains(Fn))
+            {
+                Visited.Add(Fn);
+                if (HasTimeNodeInExpressions(Fn->GetExpressions(), Visited))
+                {
+                    return true;
+                }
+            }
+        }
+    }
+#else
+    (void)Expressions;
+    (void)Visited;
+#endif
+    return false;
+}
+
+void VerifySkyAndFxMaterialsCompileCleanly(FAutomationTestBase& Test)
+{
+#if WITH_EDITOR
+    static constexpr const TCHAR* SkyFxMaterialPaths[5] = {
+        TEXT("/Game/Sky/M_Clouds.M_Clouds"),      TEXT("/Game/Sky/M_SkyDome.M_SkyDome"),
+        TEXT("/Game/FX/M_FX_Rain.M_FX_Rain"),     TEXT("/Game/FX/M_FX_Snow.M_FX_Snow"),
+        TEXT("/Game/FX/M_FX_Leaves.M_FX_Leaves"),
+    };
+    TArray<UMaterialInterface*> Mats;
+    for (const TCHAR* ObjPath : SkyFxMaterialPaths)
+    {
+        UMaterialInterface* Mat = LoadObject<UMaterialInterface>(nullptr, ObjPath);
+        Test.TestNotNull(FString::Printf(TEXT("T-ENG-09 loaded %s"), ObjPath), Mat);
+        if (Mat)
+        {
+            Mats.Add(Mat);
+        }
+    }
+
+    FAssetCompilingManager::Get().FinishAllCompilation();
+
+    for (UMaterialInterface* Mat : Mats)
+    {
+        UMaterial* BaseMat = Mat->GetMaterial();
+        TSet<const UMaterialFunctionInterface*> Visited;
+        const bool bHasTime = BaseMat && HasTimeNodeInExpressions(BaseMat->GetExpressions(), Visited);
+        Test.TestFalse(FString::Printf(TEXT("T-ENG-09 %s forbids UMaterialExpressionTime"), *Mat->GetName()), bHasTime);
+
+        if (FApp::CanEverRender())
+        {
+            Mat->EnsureIsComplete();
+            const EShaderPlatform Platforms[2] = {SP_PCD3D_SM5, SP_PCD3D_SM6};
+            int32 VerifiedCount = 0;
+            for (EShaderPlatform Platform : Platforms)
+            {
+                FMaterialResource* Res = Mat->GetMaterialResource(Platform);
+                if (!Res)
+                {
+                    continue;
+                }
+                if (!Res->IsCompilationFinished())
+                {
+                    Res->FinishCacheShaders();
+                }
+                if (!Res->GetRenderingThreadShaderMap() && Res->GetCompileErrors().Num() == 0)
+                {
+                    continue;
+                }
+                ++VerifiedCount;
+                Test.TestTrue(FString::Printf(TEXT("T-ENG-09 %s shader compilation finished"), *Mat->GetName()),
+                              Res->IsCompilationFinished());
+                Test.TestEqual(FString::Printf(TEXT("T-ENG-09 %s zero shader compile errors"), *Mat->GetName()),
+                               Res->GetCompileErrors().Num(), 0);
+                Test.TestNotNull(FString::Printf(TEXT("T-ENG-09 %s has valid shader map"), *Mat->GetName()),
+                                 Res->GetRenderingThreadShaderMap());
+            }
+            Test.TestTrue(FString::Printf(TEXT("T-ENG-09 %s has compiled MaterialResource"), *Mat->GetName()),
+                          VerifiedCount > 0);
+        }
+    }
+#else
+    (void)Test;
+#endif
+}
 } // namespace
 
 // T-ENG-09: AMurimSkyDirector sun/moon vectors, horizon fade, moods, weather targets, star/moon visibility, and
@@ -632,6 +741,7 @@ bool FMurimGameSkyDirectorTest::RunTest(const FString& Parameters)
     VerifyMoodKeysAndSeasonBlend(*this, Harness);
     VerifyWeatherTargetsTransitionsAndNightVisibility(*this, Harness);
     VerifyPauseAndFastestNiagaraAndCloudTime(*this, Harness);
+    VerifySkyAndFxMaterialsCompileCleanly(*this);
 
     return true;
 }

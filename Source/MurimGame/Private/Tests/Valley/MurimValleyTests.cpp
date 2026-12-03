@@ -47,6 +47,7 @@
 #if WITH_EDITOR
 #include "AssetCompilingManager.h"
 #include "MaterialCachedData.h"
+#include "MaterialShared.h"
 #include "Materials/MaterialExpression.h"
 #include "Materials/MaterialExpressionCollectionParameter.h"
 #include "Materials/MaterialExpressionMaterialFunctionCall.h"
@@ -1571,9 +1572,47 @@ void VerifyWetSnowMaterials(FAutomationTestBase& Test, const TSet<UMaterialInter
 }
 #endif
 
+void VerifyMaterialCompiledCleanly(FAutomationTestBase& Test, UMaterialInterface* MatInterface)
+{
+    if (!MatInterface || !FApp::CanEverRender())
+    {
+        return;
+    }
+    MatInterface->EnsureIsComplete();
+    const EShaderPlatform Platforms[2] = {SP_PCD3D_SM5, SP_PCD3D_SM6};
+    int32 VerifiedCount = 0;
+    for (EShaderPlatform Platform : Platforms)
+    {
+        FMaterialResource* Res = MatInterface->GetMaterialResource(Platform);
+        if (!Res)
+        {
+            continue;
+        }
+        if (!Res->IsCompilationFinished())
+        {
+            Res->FinishCacheShaders();
+        }
+        if (!Res->GetRenderingThreadShaderMap() && Res->GetCompileErrors().Num() == 0)
+        {
+            continue;
+        }
+        ++VerifiedCount;
+        Test.TestTrue(FString::Printf(TEXT("T-ENG-08 %s shader compilation finished"), *MatInterface->GetName()),
+                      Res->IsCompilationFinished());
+        Test.TestEqual(FString::Printf(TEXT("T-ENG-08 %s zero shader compile errors"), *MatInterface->GetName()),
+                       Res->GetCompileErrors().Num(), 0);
+        Test.TestNotNull(FString::Printf(TEXT("T-ENG-08 %s has valid shader map"), *MatInterface->GetName()),
+                         Res->GetRenderingThreadShaderMap());
+    }
+    Test.TestTrue(FString::Printf(TEXT("T-ENG-08 %s has compiled MaterialResource"), *MatInterface->GetName()),
+                  VerifiedCount > 0);
+}
+
 void VerifyMaterials(FAutomationTestBase& Test, ALandscape* Landscape, ULevel* ValleyLevel)
 {
 #if WITH_EDITOR
+    FAssetCompilingManager::Get().FinishAllCompilation();
+
     FValleyMaterialSets Sets;
     CollectValleyMaterials(Landscape, ValleyLevel, Sets);
 
@@ -1581,6 +1620,17 @@ void VerifyMaterials(FAutomationTestBase& Test, ALandscape* Landscape, ULevel* V
     Test.TestTrue(TEXT("T-ENG-08 tree materials present"), Sets.Tree.Num() > 0);
     Test.TestTrue(TEXT("T-ENG-08 rock materials present"), Sets.Rock.Num() > 0);
     Test.TestTrue(TEXT("T-ENG-08 water material present"), Sets.Water.Num() > 0);
+
+    TSet<UMaterialInterface*> AllValleyMaterials;
+    AllValleyMaterials.Append(Sets.Ground);
+    AllValleyMaterials.Append(Sets.Tree);
+    AllValleyMaterials.Append(Sets.Rock);
+    AllValleyMaterials.Append(Sets.Water);
+    AllValleyMaterials.Append(Sets.Other);
+    for (UMaterialInterface* Mat : AllValleyMaterials)
+    {
+        VerifyMaterialCompiledCleanly(Test, Mat);
+    }
 
     for (UMaterialInterface* Mat : Sets.Tree)
     {
