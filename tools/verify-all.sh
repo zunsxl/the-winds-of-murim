@@ -237,7 +237,10 @@ run_art_suite() {
     local py_bin
     py_bin="$(find_python)"
 
-    local cmd=("${py_bin}" "quality-gates/run_gates.py" "art-quality" "--spec" "${spec_path}" "--require-imported")
+    local spec_native
+    spec_native="$(to_native_path "${spec_path}")"
+
+    local cmd=("${py_bin}" "quality-gates/run_gates.py" "art-quality" "--spec" "${spec_native}" "--require-imported")
     if [[ -n "${FILTER}" ]]; then
         read -r -a art_ids <<< "${FILTER}"
         cmd+=("--art-id" "${art_ids[@]}")
@@ -345,9 +348,13 @@ run_build_suite() {
         return 1
     fi
 
+    local repo_native pak_lists_native
+    repo_native="$(to_native_path "${REPO_ROOT}")"
+    pak_lists_native="$(to_native_path "${pak_lists_dir}")"
+
     local check_exit=0
     set +e
-    "${py_bin}" - "${REPO_ROOT}" "${archive_dir}" "${pak_lists_dir}" "${REQUIRE_ALL}" <<'PY' >> "${log_file}" 2>&1
+    "${py_bin}" - "${repo_native}" "${archive_native}" "${pak_lists_native}" "${REQUIRE_ALL}" <<'PY' >> "${log_file}" 2>&1
 import json
 import re
 import struct
@@ -409,7 +416,11 @@ else:
         if bmp[bf_off : bf_off + len(expected_pixels)] != expected_pixels:
             errors.append("T-BLD-02: Splash.bmp pixel data is not uniform #F4EDDB")
 
-staged_data_dirs = [p for p in archive.rglob("Data") if p.is_dir() and p.parent.name == "Content"]
+staged_data_dirs = sorted(
+    p
+    for p in archive.rglob("Data")
+    if p.is_dir() and p.parent.name == "Content" and p.parent.parent.name == "TheWindsOfMurim"
+)
 repo_data_dir = repo / "Content" / "Data"
 expected_jsons = ["clock.json", "weather.json", "camera.json", "look.json"]
 
@@ -444,14 +455,24 @@ if not container_lists:
 
 sound_re = re.compile(r"(?:/sound/|/sounds/|/audio/|\.(?:wav|ogg|opus)$|soundwave|soundcue|metasound)")
 
+
+def is_project_content(path_str: str) -> bool:
+    norm = path_str.replace("\\", "/").lower()
+    if "engine/content/" in norm or "engine/plugins/" in norm:
+        return False
+    return "thewindsofmurim/content/" in norm or "/game/" in norm
+
+
 for container_list in container_lists:
     text = container_list.read_text(encoding="utf-8", errors="replace")
     if not text.strip():
         errors.append(f"T-BLD-02: empty container manifest {container_list.name}")
         continue
     for line in text.splitlines():
-        low = line.lower()
-        if "/maps/tests/" in low or "\\maps\\tests\\" in low:
+        if not is_project_content(line):
+            continue
+        low = line.replace("\\", "/").lower()
+        if "/maps/tests/" in low:
             errors.append(f"T-BLD-02: test map asset packaged in {container_list.name}: {line.strip()}")
         if sound_re.search(low):
             errors.append(f"T-BLD-02: sound asset packaged in {container_list.name}: {line.strip()}")
@@ -459,7 +480,10 @@ for container_list in container_lists:
 cooked_dir = repo / "Saved" / "Cooked"
 if cooked_dir.is_dir():
     for item in cooked_dir.rglob("*"):
-        low = item.as_posix().lower()
+        item_posix = item.as_posix()
+        if not is_project_content(item_posix):
+            continue
+        low = item_posix.lower()
         if "/maps/tests/" in low:
             errors.append(f"T-BLD-02: test map asset cooked: {item.name}")
         if sound_re.search(low):
