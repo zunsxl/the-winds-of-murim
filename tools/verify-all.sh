@@ -95,7 +95,7 @@ to_python_path() {
     local py_plat
     py_plat="$("${py_bin}" -c "import sys; print(sys.platform)")"
     case "${py_plat}" in
-        win32|msys|cygwin)
+        win32)
             to_native_path "$p"
             ;;
         *)
@@ -349,6 +349,14 @@ run_build_suite() {
     while IFS= read -r -d '' container_file; do
         local container_native list_exit=0
         container_native="$(to_native_path "${container_file}")"
+        if [[ "$(basename "${container_file}")" == "global.utoc" ]]; then
+            local info_out=""
+            info_out="$("${unreal_pak}" "${container_native}" -Info 2>&1)" || true
+            if echo "${info_out}" | grep -Eq 'Indexed:[[:space:]]*0' && echo "${info_out}" | grep -Eq 'Id:[[:space:]]*0xFFFFFFFFFFFFFFFF'; then
+                echo "Skipping unindexed IoStore global metadata container: $(basename "${container_file}")" >> "${log_file}"
+                continue
+            fi
+        fi
         set +e
         "${unreal_pak}" "${container_native}" -List > "${pak_lists_dir}/container_${idx}.txt" 2>&1
         list_exit=$?
