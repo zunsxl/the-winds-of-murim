@@ -29,6 +29,9 @@ TSharedRef<SWidget> UMurimKeyReference::RebuildWidget()
 void UMurimKeyReference::NativeConstruct()
 {
     Super::NativeConstruct();
+    EnsureResourcesLoaded();
+    EnsureWidgetTreeBuilt();
+    ConfigureContainerWidgets();
     SetVisibility(ESlateVisibility::SelfHitTestInvisible);
     MurimUI::RegisterPointerBlocker(this, this);
 }
@@ -114,6 +117,11 @@ UWidget* UMurimKeyReference::GetSheetContainer() const
     return SheetPanel;
 }
 
+UCanvasPanel* UMurimKeyReference::GetContentCanvas() const
+{
+    return ContentCanvas;
+}
+
 TArray<UTextBlock*> UMurimKeyReference::GetBuiltHeadingBlocks() const
 {
     TArray<UTextBlock*> Out;
@@ -188,11 +196,39 @@ void UMurimKeyReference::EnsureResourcesLoaded()
 
 void UMurimKeyReference::EnsureWidgetTreeBuilt()
 {
-    if (!WidgetTree || WidgetTree->RootWidget)
+    if (!WidgetTree)
     {
         return;
     }
+    if (!WidgetTree->RootWidget)
+    {
+        BuildFallbackContainer();
+    }
+    else
+    {
+        if (!SheetPanel)
+        {
+            SheetPanel = Cast<UCanvasPanel>(WidgetTree->FindWidget(TEXT("SheetPanel")));
+        }
+        if (!SheetBackground)
+        {
+            SheetBackground = Cast<UBorder>(WidgetTree->FindWidget(TEXT("SheetBackground")));
+        }
+        if (!ContentCanvas)
+        {
+            ContentCanvas = Cast<UCanvasPanel>(WidgetTree->FindWidget(TEXT("ContentCanvas")));
+        }
+    }
 
+    if (ContentCanvas && BuiltHeadingBlocks.IsEmpty())
+    {
+        ContentCanvas->ClearChildren();
+        BuildSectionRows();
+    }
+}
+
+void UMurimKeyReference::BuildFallbackContainer()
+{
     RootCanvas = WidgetTree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass(), TEXT("RootCanvas"));
     RootCanvas->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
     WidgetTree->RootWidget = RootCanvas;
@@ -213,8 +249,26 @@ void UMurimKeyReference::EnsureWidgetTreeBuilt()
     ContentCanvas->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
     MurimUI::AddWidgetToCanvas(SheetPanel, ContentCanvas, FVector2D(PaddingX, PaddingY),
                                FVector2D(SheetWidth - 2.0f * PaddingX, SheetHeight - 2.0f * PaddingY));
+}
 
-    BuildSectionRows();
+void UMurimKeyReference::ConfigureContainerWidgets()
+{
+    if (RootCanvas)
+    {
+        RootCanvas->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
+    }
+    if (SheetPanel)
+    {
+        SheetPanel->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
+    }
+    if (SheetBackground)
+    {
+        SheetBackground->SetVisibility(ESlateVisibility::Visible);
+    }
+    if (ContentCanvas)
+    {
+        ContentCanvas->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
+    }
 }
 
 void UMurimKeyReference::BuildSectionRows()

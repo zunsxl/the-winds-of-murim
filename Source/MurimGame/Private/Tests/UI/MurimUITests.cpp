@@ -1,5 +1,7 @@
 #include "Blueprint/WidgetTree.h"
+#include "Components/Border.h"
 #include "Components/Button.h"
+#include "Components/CanvasPanel.h"
 #include "Components/ScrollBox.h"
 #include "Components/TextBlock.h"
 #include "Engine/Engine.h"
@@ -433,6 +435,43 @@ bool FMurimGameUIPanelLayoutAndKeyRefTest::RunTest(const FString& Parameters)
                   ExpectedRows[i].InputLabel);
         TestEqual(TEXT("T-ENG-13 row description matches §3.8"), BuiltDescs[i]->GetText().ToString(),
                   ExpectedRows[i].Description);
+    }
+
+    // Verify pre-built WidgetTree (simulating WBP_KeyReference with RootWidget + ContentCanvas) populates rows.
+    {
+        UMurimKeyReference* PrebuiltKeyRef = NewObject<UMurimKeyReference>(TestWorld);
+        PrebuiltKeyRef->WidgetTree = NewObject<UWidgetTree>(PrebuiltKeyRef, TEXT("WidgetTree"));
+        UCanvasPanel* WbpRoot =
+            PrebuiltKeyRef->WidgetTree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass(), TEXT("RootCanvas"));
+        PrebuiltKeyRef->WidgetTree->RootWidget = WbpRoot;
+        UCanvasPanel* WbpSheet =
+            PrebuiltKeyRef->WidgetTree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass(), TEXT("SheetPanel"));
+        WbpRoot->AddChild(WbpSheet);
+        UBorder* WbpBg =
+            PrebuiltKeyRef->WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("SheetBackground"));
+        WbpSheet->AddChild(WbpBg);
+        UCanvasPanel* WbpContent = PrebuiltKeyRef->WidgetTree->ConstructWidget<UCanvasPanel>(
+            UCanvasPanel::StaticClass(), TEXT("ContentCanvas"));
+        WbpSheet->AddChild(WbpContent);
+        UTextBlock* Placeholder =
+            PrebuiltKeyRef->WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("Placeholder"));
+        WbpContent->AddChild(Placeholder);
+
+        PrebuiltKeyRef->NativeOnInitialized();
+        PrebuiltKeyRef->TakeWidget();
+        PrebuiltKeyRef->NativeConstruct();
+        ON_SCOPE_EXIT
+        {
+            PrebuiltKeyRef->NativeDestruct();
+        };
+
+        TestEqual(TEXT("T-ENG-13 prebuilt WBP heading widgets == 3"), PrebuiltKeyRef->GetBuiltHeadingBlocks().Num(), 3);
+        TestEqual(TEXT("T-ENG-13 prebuilt WBP input widgets == 16"), PrebuiltKeyRef->GetBuiltInputLabelBlocks().Num(),
+                  16);
+        TestEqual(TEXT("T-ENG-13 prebuilt WBP description widgets == 16"),
+                  PrebuiltKeyRef->GetBuiltDescriptionBlocks().Num(), 16);
+        TestEqual(TEXT("T-ENG-13 prebuilt WBP placeholder cleared (3 headings + 32 row widgets = 35)"),
+                  WbpContent->GetChildrenCount(), 35);
     }
 
     // Check EscMenu buttons and text blocks.

@@ -5,6 +5,7 @@
 #include "Engine/World.h"
 #include "Framework/Application/NavigationConfig.h"
 #include "Framework/Application/SlateApplication.h"
+#include "GameFramework/PlayerInput.h"
 #include "GameFramework/WorldSettings.h"
 #include "HAL/FileManager.h"
 #include "InputCoreTypes.h"
@@ -202,9 +203,42 @@ bool FMurimGameShellInputGatingTest::RunTest(const FString& Parameters)
     TestTrue(TEXT("T-ENG-10 EscMenu open"), Rig.ShellSub->IsEscMenuVisible());
     TestTrue(TEXT("T-ENG-10 Menu hold set"), EnumHasAnyFlags(Rig.WorldSub->GetHolds(), Murim::EHold::Menu));
 
+    UMurimEscMenu* EscMenu = Rig.ShellSub->GetEscMenuWidget();
+    TestNotNull(TEXT("T-ENG-10 EscMenu widget valid"), EscMenu);
+    if (EscMenu)
+    {
+        TestTrue(TEXT("T-ENG-10 EscMenu consumes mouse wheel"),
+                 EscMenu->NativeOnMouseWheel(DummyGeom, DummyMouse).IsEventHandled());
+        TestTrue(TEXT("T-ENG-10 EscMenu consumes MMB down"),
+                 EscMenu->NativeOnMouseButtonDown(DummyGeom, MmbEvent).IsEventHandled());
+    }
+
     const int64 TickAtMenu = Rig.WorldSub->GetTick();
+    const FVector2D FocusAtMenu = Rig.Pawn->GetRig().GetFocus();
+    const double YawAtMenu = Rig.Pawn->GetRig().GetYawDeg();
+
     Rig.ShellSub->HandleKeyReferenceRequested();
     TestFalse(TEXT("T-ENG-10 F1 ignored while Menu open"), Rig.ShellSub->IsKeyReferenceVisible());
+
+    const FKey MenuBlockedKeys[] = {EKeys::W, EKeys::SpaceBar, EKeys::One, EKeys::Two, EKeys::Three};
+    for (const FKey& Key : MenuBlockedKeys)
+    {
+        Rig.Controller->InputKey(FInputKeyParams(Key, IE_Pressed, 1.0));
+        Rig.Controller->InputKey(FInputKeyParams(Key, IE_Released, 0.0));
+    }
+    Rig.Controller->SetOrbitHeldForTest(true);
+    Rig.Controller->InjectOrbitRawMouseDelta(FVector2D(50.0, 0.0));
+    Rig.Controller->PlayerTick(1.0f / 60.0f);
+    Rig.Pawn->Tick(1.0f / 60.0f);
+    Rig.Controller->SetOrbitHeldForTest(false);
+
+    TestEqual(TEXT("T-ENG-10 W pan ignored while Menu open"), Rig.Pawn->GetRig().GetPanVelocity(),
+              FVector2D::ZeroVector);
+    TestEqual(TEXT("T-ENG-10 focus unchanged while Menu open"), Rig.Pawn->GetRig().GetFocus(), FocusAtMenu);
+    TestEqual(TEXT("T-ENG-10 orbit ignored while Menu open"), Rig.Pawn->GetRig().GetYawDeg(), YawAtMenu);
+    TestFalse(TEXT("T-ENG-10 Space toggle ignored while Menu open"), Rig.WorldSub->IsRunning());
+    TestEqual(TEXT("T-ENG-10 1-3 speeds ignored while Menu open"), static_cast<uint8>(Rig.WorldSub->GetSpeed()),
+              static_cast<uint8>(Murim::EClockSpeed::Ordinary));
 
     ClockPanel->HandleFastestClicked();
     ClockPanel->HandlePauseClicked();

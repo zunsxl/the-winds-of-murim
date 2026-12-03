@@ -66,6 +66,7 @@ public:
 
     /** Inspection accessors for layout and text verification (T-ENG-13). */
     UWidget* GetSheetContainer() const;
+    UCanvasPanel* GetContentCanvas() const;
     TArray<UTextBlock*> GetBuiltHeadingBlocks() const;
     TArray<UTextBlock*> GetBuiltInputLabelBlocks() const;
     TArray<UTextBlock*> GetBuiltDescriptionBlocks() const;
@@ -89,6 +90,8 @@ protected:
 private:
     void EnsureResourcesLoaded();
     void EnsureWidgetTreeBuilt();
+    void BuildFallbackContainer();
+    void ConfigureContainerWidgets();
     void BuildSectionRows();
     void AddHeadingWidget(const FString& HeadingText, float PosY, int32 Index);
     void AddRowWidget(const FMurimKeyRefRow& Row, float PosY, int32 Index);

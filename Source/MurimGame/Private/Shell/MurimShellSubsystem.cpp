@@ -6,10 +6,12 @@
 #include "Engine/GameViewportClient.h"
 #include "Engine/LevelStreamingDynamic.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "Framework/Application/NavigationConfig.h"
 #include "Framework/Application/SlateApplication.h"
 #include "GameFramework/GameUserSettings.h"
 #include "GenericPlatform/GenericApplication.h"
+#include "LandscapeProxy.h"
 #include "LandscapeSubsystem.h"
 #include "Misc/App.h"
 #include "Misc/CoreDelegates.h"
@@ -42,32 +44,46 @@ template <typename TWidget> TSubclassOf<TWidget> ResolveWidgetClass(const TCHAR*
     return TWidget::StaticClass();
 }
 
-template <typename TLandscapeSub> bool CheckLandscapeGrassReady(TLandscapeSub* Sub, bool& bInOutPrioritized)
+bool CheckLandscapeGrassReady(UWorld* World, bool& bInOutPrioritized)
 {
-    if (!Sub)
+    if (!World)
     {
         return true;
     }
     if (!bInOutPrioritized)
     {
         bInOutPrioritized = true;
-        if constexpr (requires(TLandscapeSub* S) { S->PrioritizeGrassCreation(true); })
+        if (ULandscapeSubsystem* LandscapeSub = World->GetSubsystem<ULandscapeSubsystem>())
         {
-            Sub->PrioritizeGrassCreation(true);
+            LandscapeSub->PrioritizeGrassCreation(true);
         }
     }
-    if constexpr (requires(TLandscapeSub* S) { S->GetOutdatedGrassMapCount(); })
+    for (TActorIterator<ALandscapeProxy> It(World); It; ++It)
     {
-        return Sub->GetOutdatedGrassMapCount() == 0;
+        const ALandscapeProxy* Proxy = *It;
+        if (!Proxy)
+        {
+            continue;
+        }
+        if (!Proxy->AsyncFoliageTasks.IsEmpty())
+        {
+            return false;
+        }
+        for (const FCachedLandscapeFoliage::FGrassComp& Comp : Proxy->FoliageCache.CachedGrassComps)
+        {
+            if (Comp.Pending || Comp.PendingRemovalRebuild)
+            {
+                return false;
+            }
+        }
+#if WITH_EDITOR
+        if (Proxy->GetOutdatedGrassMapCount() > 0)
+        {
+            return false;
+        }
+#endif
     }
-    else if constexpr (requires(TLandscapeSub* S) { S->HasPendingGrassMapBuilds(); })
-    {
-        return !Sub->HasPendingGrassMapBuilds();
-    }
-    else
-    {
-        return true;
-    }
+    return true;
 }
 } // namespace
 
@@ -483,8 +499,7 @@ bool UMurimShellSubsystem::AreValleyReadyConditionsMet(UWorld* World)
     }
 #endif
 
-    ULandscapeSubsystem* LandscapeSub = World ? World->GetSubsystem<ULandscapeSubsystem>() : nullptr;
-    return CheckLandscapeGrassReady(LandscapeSub, bGrassPrioritized);
+    return CheckLandscapeGrassReady(World, bGrassPrioritized);
 }
 
 void UMurimShellSubsystem::RevealValley()
