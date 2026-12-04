@@ -1471,6 +1471,9 @@ bool FMurimGameHomeValleySkyAndNiagaraTest::RunTest(const FString& Parameters)
                 Cap->bCaptureEveryFrame = false;
                 Cap->bCaptureOnMovement = false;
                 Cap->FOVAngle = 60.0f;
+                // First capture dispatches GPUComputeSim Niagara stages on the render thread; second captures simulated sprites.
+                Cap->CaptureScene();
+                FlushRenderingCommands();
                 Cap->CaptureScene();
                 FlushRenderingCommands();
 
