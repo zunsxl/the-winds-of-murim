@@ -1,4 +1,4 @@
-"""Deterministic Requirements & Architecture Gate (RA-1 .. RA-9)."""
+"""Deterministic Requirements & Architecture Gate (RA-1 .. RA-10)."""
 
 from __future__ import annotations
 
@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Dict, List, Optional, Set, Tuple
 
 from .common import (
+    HUMAN_JUDGEMENT_RE,
     GateReport,
     expand_prefixed_ids,
     extract_markdown_links,
@@ -697,6 +698,60 @@ def run_requirements_architecture_gate(
         "No unresolved placeholders and all local links/anchors resolve",
         "PASS" if ra9_hits == 0 else "FAIL",
         "No placeholders or broken links" if ra9_hits == 0 else f"{ra9_hits} placeholder/link issue(s)",
+    )
+
+    # ------------------------------------------------------------------
+    # RA-10: Playtests are automated (DEC-063): no owner/manual playtests, every PT has a kind
+    # ------------------------------------------------------------------
+    ra10_hits = 0
+    pt_rows = 0
+    for sec in sections:
+        if re.search(r"\bplay[- ]?tests?\b", sec.title, re.IGNORECASE) and re.search(
+            r"\b(?:owner|manual|human)\b", sec.title, re.IGNORECASE
+        ):
+            ra10_hits += 1
+            report.add_finding(
+                "RA-10",
+                "HIGH",
+                f"{tech_spec_path.name}:{sec.start_line}",
+                f"Section `{sec.title}` defines playtests run by a person; the owner runs no playtests (DEC-063).",
+                "Replace it with `Automated playtests` (`playtest` suite) covering each release check as Assert, Measure, or Capture.",
+            )
+    test_sec = find_section(sections, r"\btest\s+plan\b")
+    if test_sec is not None:
+        for table in parse_tables(test_sec.body, test_sec.start_line + 1):
+            kind_key = "kind" if any(h.strip().lower() == "kind" for h in table.headers) else None
+            for row in table.rows:
+                first = row.cells[0].strip().strip("`") if row.cells else ""
+                if not re.fullmatch(r"PT-\d+", first):
+                    continue
+                pt_rows += 1
+                row_text = " | ".join(row.cells)
+                m = HUMAN_JUDGEMENT_RE.search(row_text)
+                if m:
+                    ra10_hits += 1
+                    report.add_finding(
+                        "RA-10",
+                        "HIGH",
+                        f"{tech_spec_path.name}:{row.line_no}",
+                        f"`{first}` passes on a person's action or judgement (`{m.group(0)}`).",
+                        "Make it an automated Assert, Measure (metric and threshold), or Capture (baseline or Designer review).",
+                    )
+                kind = (row.by_header.get(kind_key, "") if kind_key else "").strip().strip("*").lower()
+                if kind not in {"assert", "measure", "capture"}:
+                    ra10_hits += 1
+                    report.add_finding(
+                        "RA-10",
+                        "HIGH",
+                        f"{tech_spec_path.name}:{row.line_no}",
+                        f"`{first}` has no automated playtest kind (`Assert`, `Measure`, or `Capture`).",
+                        "Add a `Kind` column to the automated playtest table and set it for every `PT-N`.",
+                    )
+    report.add_check(
+        "RA-10",
+        "Playtests are automated (Assert/Measure/Capture), with no owner or manual playtests",
+        "SKIP" if pt_rows == 0 and ra10_hits == 0 else ("PASS" if ra10_hits == 0 else "FAIL"),
+        f"Checked {pt_rows} playtest row(s); {ra10_hits} issue(s)",
     )
 
     report.apply_waivers(waivers)

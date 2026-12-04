@@ -257,6 +257,18 @@ class MarkdownTable:
     rows: List[TableRow]
 
 
+# Pass criteria that depend on a person running or judging a playtest (DEC-063: the owner runs no playtests).
+HUMAN_JUDGEMENT_RE = re.compile(
+    r"\b(?:play[- ]?testers?|testers?|owner\s+playtests?"
+    r"|(?:the\s+)?owner\s+(?:records|judges|checks|confirms|decides|watches|plays|runs|verifies|reviews|tests)"
+    r"|manual(?:ly)?(?:\s+(?:check|checks|test|tests|tested|checked|review|reviewed|playtest|playtests))?"
+    r"|by\s+eye|eyeball(?:ed|ing)?"
+    r"|feels?\s+(?:right|good|natural|fair|smooth|responsive|nice|correct)"
+    r"|looks?\s+(?:right|good|nice|natural|correct|great)"
+    r"|subjective(?:ly)?)\b",
+    re.IGNORECASE,
+)
+
 HEADING_RE = re.compile(r"^(#{1,6})\s+(.*?)\s*#*\s*$")
 FENCE_RE = re.compile(r"^\s*(`{3,}|~{3,})")
 

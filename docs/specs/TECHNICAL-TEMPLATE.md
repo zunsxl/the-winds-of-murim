@@ -69,11 +69,20 @@ and developer controls.>
 |---|---|---|---|
 | T-ENG-01 | 001 | <Engine test setup> | <Exact expected output> |
 
-### 6.4 Owner playtests (`tests/playtest/vX.Y.Z.md`)
+### 6.4 Automated playtests (`playtest` suite, `Source/MurimGame/Private/Tests/Playtest/`)
 
-| ID | Release check | Pass |
-|---|---|---|
-| PT-1 | RC-1 | <Observable playtest pass condition> |
+Run by Gauntlet against the packaged Win64 `Test` build with scripted input; no owner involvement. Kind is
+**Assert** (game state or UI checked in code), **Measure** (a number against a threshold), or **Capture** (fixed
+camera, time, season, and weather screenshots: compared with approved baselines in
+`tests/playtest/baselines/` when they exist, otherwise reviewed by the Designer against the art direction and the
+product spec's visual requirements). Evidence is written to `Saved/Verify/<sha>-playtest/`; the run's report is
+committed as `tests/playtest/vX.Y.Z.md`.
+
+| ID | Release check | Kind | Scenario (setup, scripted input, dev controls) | Pass | Evidence |
+|---|---|---|---|---|---|
+| PT-1 | RC-1 | Assert | <Launch state and scripted inputs> | <Exact asserted outcome> | Log |
+| PT-2 | ART-001 | Capture | <Camera view, time, season, weather> | <Visual requirements reviewed or baseline tolerance> | Screenshots |
+| PT-3 | Pacing | Measure | <Run length and conditions> | <Metric and threshold, e.g. average frame time <= 16.7 ms over 60 s> | Metrics CSV |
 
 ### 6.5 Verification per ticket
 

@@ -121,8 +121,11 @@ spec describes **what the player experiences and why**, not how it's built.
 
 **Include:** goal (one sentence on what the player can now do), intent and feel, player experience, features
 (with stable `F-XX` IDs), design principles, controls and interactions, edge cases from the player's view,
-acceptance criteria a playtester could confirm (with stable IDs), the art requirements inventory, out of scope,
-and open questions.
+acceptance criteria that an automated playtest can verify (with stable IDs), the art requirements inventory, out
+of scope, and open questions. The owner never runs playtests (`DEC-063`): write each release check and art
+acceptance item as a situation, the player's actions, and an outcome that can be observed or measured on screen.
+Keep "feel" in the intent and player-experience sections; never make a check pass on someone's judgement ("feels
+right", "looks good").
 
 **Leave out:** code, classes, data files, algorithms, Unreal Engine 5 internals, source file paths, architecture, exact
 formulas, tuning numbers, performance targets, and art delivery contracts (file dimensions, delivery paths, import

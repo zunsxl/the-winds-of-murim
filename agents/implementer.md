@@ -127,6 +127,10 @@ Write every test the test plan assigns to your ticket, plus tests for the meanin
 - **Use the right layer:** pure rules in Core Automation tests (`Source/MurimCore/Private/Tests/`); engine,
   input, or rendering behavior in engine Automation or functional tests (`Source/MurimGame/Private/Tests/`).
   Never disable a test (`EAutomationTestFlags::Disabled`, `xIt`, `xDescribe`).
+- **Automated playtests:** implement the `PT-N` playtests your ticket owns as `Murim.Playtest.*` tests in
+  `Source/MurimGame/Private/Tests/Playtest/`, driving the packaged `Test` build through scripted input and the
+  specified dev controls, and writing their asserts, metrics, and captures as evidence. Never mark a playtest as
+  needing a human, and never change a baseline image unless the Designer has passed the new capture.
 - **Keep cost proportional:** deterministic inputs, isolated state, small fixtures; no arbitrary sleeps.
 - **Stop when coverage is sufficient:** don't add cases only to raise metrics.
 
@@ -135,7 +139,7 @@ Write every test the test plan assigns to your ticket, plus tests for the meanin
 ### Verify your change
 
 - Run the focused checks your assignment names and the suites your diff touches (using the path-to-suite map in
-  `docs/project-profile.md`). While iterating, run focused UE Automation tests (`UnrealEditor-Cmd
+  `docs/project-profile.md`; include `playtest` when your ticket owns a `PT-N` or changes what one covers). While iterating, run focused UE Automation tests (`UnrealEditor-Cmd
   <project>.uproject -ExecCmds="Automation RunTests <prefix>; Quit" -unattended -nullrhi`); use
   `bash tools/verify-all.sh --suite <name> [--filter <expr>]` for SHA-stamped evidence.
 - **Do not run the full verification runner** (`tools/verify-all.sh` without `--suite`) unless the assignment or

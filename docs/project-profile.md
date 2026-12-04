@@ -22,11 +22,12 @@ Technical facts every agent needs before touching the project. Owned by the Soft
 | `Source/MurimGame/` | Subsystems, config loading, camera, input, sky, UMG. Subfolders under `Public/` and `Private/`: `World`, `Camera`, `Player`, `Sky`, `UI`, `Shell`. |
 | `Source/MurimCore/Private/Tests/` | Core Automation tests, names `Murim.Core.*` |
 | `Source/MurimGame/Private/Tests/<Area>/` | Engine Automation tests, names `Murim.Game.<Area>.*` |
+| `Source/MurimGame/Private/Tests/Playtest/` | Automated playtests `PT-N`, names `Murim.Playtest.*`, run by Gauntlet on the packaged `Test` build |
 | `Content/Data/*.json` | Tunables, staged loose; integer `schemaVersion`; at most 64 KiB each; whole-file fallback to built-in defaults |
 | `Content/Maps/` | `Boot` (default map), `HomeValley`, `Tests/` |
 | `Content/World/MPC_World` | The one Material Parameter Collection for time, season, weather, and sight line |
 | `ArtSource/vX.Y.Z/` | Source art by version; credits and licences in `ArtSource/ART_README.md` |
-| `tests/playtest/` | Owner playtest scripts, one per version |
+| `tests/playtest/` | Per-version automated playtest report (`vX.Y.Z.md`), the Designer's visual review (`vX.Y.Z-visual-review.md`), and approved capture baselines (`baselines/vX.Y.Z/`) |
 | `tools/` | `verify-all.sh` and helpers; documented in `tools/README.md` |
 
 `MurimEditor` does not exist yet; create it only when a spec needs editor-only code.
@@ -39,6 +40,7 @@ Technical facts every agent needs before touching the project. Owned by the Soft
 - `LogMurim` records versions, seeds, counts, timings, file names, and field names. Never paths, user names, machine names, or device identifiers.
 - Nothing read from a data file is used as a path, a command, or an asset reference.
 - A third-party art file is committed only if its licence permits redistribution at the repository's current visibility.
+- The owner runs no playtests (`DEC-063`). Release checks, art acceptance, pacing, and performance are verified by the `playtest` suite: asserts, measurements against stated thresholds, and captures compared with approved baselines or reviewed by the Designer. Automation hooks live with the developer controls inside `#if !UE_BUILD_SHIPPING`, so the `Test` configuration has them and Shipping does not.
 
 ## Verification
 
@@ -50,15 +52,19 @@ Technical facts every agent needs before touching the project. Owned by the Soft
 | `engine` | Automation tests `Murim.Game`, off-screen rendering | Editor build, GPU |
 | `art` | `python quality-gates/run_gates.py art-quality --spec docs/specs/<version>-technical.md --require-imported` | Python 3 |
 | `build` | Packages Win64 Shipping and inspects the package | Engine build tools |
+| `playtest` | Packages Win64 `Test`, runs `Murim.Playtest.*` through Gauntlet (`RunUAT RunUnreal`) with scripted input; writes asserts, metrics CSVs, and captures under `Saved/Verify/<sha>-playtest/`; compares captures with `tests/playtest/baselines/` | Engine build tools, GPU; reference hardware for `Measure` playtests |
+
+`tools/verify-all.sh` gains the `playtest` suite with the first ticket that adds a `PT-N` playtest. v0.1.0 was specified before `DEC-063` and still lists owner playtests until its technical spec is revised.
 
 Path-to-suite map:
 
 | Changed path | Suites |
 |---|---|
 | `Source/MurimCore/**` | `core` |
-| `Source/MurimGame/**` | `engine` |
+| `Source/MurimGame/**` | `engine`, `playtest` |
 | `Content/Data/**` | `core`, `engine` |
-| `Content/**` other than `Content/Data/**` | `engine` |
-| `ArtSource/**` | `art` |
+| `Content/**` other than `Content/Data/**` | `engine`, `playtest` |
+| `ArtSource/**` | `art`, `playtest` |
+| `tests/playtest/baselines/**` | `playtest` |
 | `*.uproject`, `Source/*.Target.cs`, `**/*.Build.cs`, `Config/**`, `tools/**`, `Build/**` | all (full run) |
-| `docs/**`, `agents/**`, `quality-gates/**`, `tests/playtest/**` | none |
+| `docs/**`, `agents/**`, `quality-gates/**`, `tests/playtest/*.md` | none |

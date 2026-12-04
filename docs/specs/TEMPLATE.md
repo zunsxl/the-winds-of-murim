@@ -44,7 +44,8 @@
 
 - **Variants (<N>):** <Explicit enumeration of every variant/state.>
 - **Visual requirements:** <Readability and direction requirements.>
-- **Acceptance:** <Observable acceptance criteria, e.g. release check 1 passes.>
+- **Acceptance:** <Observable acceptance criteria an automated playtest capture can show, e.g. release check 1
+  passes and the item is visible and distinct at the closest and farthest views.>
 
 ### Areas that need no art
 
@@ -54,7 +55,11 @@
 
 ## Release acceptance
 
-1. **<Check title>.** <Concrete steps a playtester performs and the observable pass/fail outcome.>
+Every check is verified by an automated playtest, never by the owner. Describe the situation and the player's
+actions, then an outcome that can be observed or measured (what is on screen, what changes, how long something
+takes), not a judgement such as "feels right" or "looks good".
+
+1. **<Check title>.** <Situation and player actions, and the observable pass/fail outcome.>
 
 ## Out of scope
 

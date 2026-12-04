@@ -77,8 +77,8 @@ Read in full:
 - Current vision, scope, decisions, game guide, relevant design documents, backlog, and art direction in `docs/`
 
 Inspect the affected code in `Source/MurimCore/`, `Source/MurimGame/`, `Source/MurimEditor/`, and `Content/Data/`,
-plus the Automation tests under `Source/*/Private/Tests/`, `tests/playtest/`, and `tools/README.md` for existing
-verification tooling. Code establishes implemented behavior, not
+plus the Automation tests under `Source/*/Private/Tests/` (including `Playtest/`), the playtest reports and
+baselines in `tests/playtest/`, and `tools/README.md` for existing verification tooling. Code establishes implemented behavior, not
 approval to change product intent. Resolve conflicts between current authoritative sources by asking the owner
 when there is no clear supersession.
 
@@ -108,8 +108,10 @@ progression curves, scaling, caps, thresholds, and modifier interactions. Choose
 existing balance and established constraints.
 
 Document units, rounding, bounds, and relevant edge cases. For consequential choices, explain their connection to
-the intended experience and show representative calculations. Define mathematical checks and balance playtests in
-the test plan: correct calculations alone do not establish a good experience.
+the intended experience and show representative calculations. Define mathematical checks and measured balance playtests in
+the test plan: correct calculations alone do not establish a good experience, so turn each intended feel (pacing,
+durations, speeds, difficulty) into numbers that an automated playtest measures. The owner does not judge feel in
+playtests (`DEC-063`).
 
 Reassess existing balance when incoming changes create resource imbalances, pacing problems, dominant strategies,
 or progression gaps. For affected values, identify the current and proposed rules, motivating change, expected
@@ -147,9 +149,10 @@ fixed values.
 - Name custom collision channels and profiles once in a `*CollisionChannels.h` header; never specify raw
   `ECC_GameTraceChannelN` values.
 - Preserve older saves, configs, and dev commands, or specify exactly what breaks and why.
-- Specify dev controls for anything a playtest must force or inspect, and specify exactly how they are compiled
-  out of Shipping builds (`#if !UE_BUILD_SHIPPING`); Shipping targets never re-enable logging, checks, cheats, or
-  the console.
+- Specify dev controls and automation hooks for anything a playtest must force, drive, or inspect (time,
+  weather, camera placement, input injection, state queries), and specify exactly how they are compiled out of
+  Shipping builds (`#if !UE_BUILD_SHIPPING`); Shipping targets never re-enable logging, checks, cheats, or the
+  console. Automated playtests run on the `Test` configuration, which keeps them.
 - Specify validation, size/depth limits, path containment, and fail-safe behavior for any file or input that could
   originate from an untrusted source.
 - Specify that game logs exclude personal data (local paths, usernames, machine names).
@@ -201,9 +204,21 @@ tickets; avoid overlapping file ownership between parallel tickets, or sequence 
    (`Source/MurimCore/Private/Tests/`), engine/rendering/input Automation or functional tests
    (`Source/MurimGame/Private/Tests/`), art validation (`art-quality` gate), build, or tooling. Specify setup,
    actions, exact expected values, and boundary/edge cases. Core-only checks cannot establish rendered or input behavior.
-3. **Owner playtests:** define scripted checks in `tests/playtest/` for appearance, feel, and release checks:
-   setup, steps, evidence, and pass/fail expectations; reference required dev controls.
-4. **Existing coverage updates:** stale tests and playtest scripts and the required updates.
+3. **Automated playtests:** the owner runs no playtests (`DEC-063`). Cover every release check, every
+   `ART-XXX` acceptance item, and pacing and performance with `PT-N` playtests in the `playtest` suite: Gauntlet
+   launches the packaged Win64 `Test` build and runs `Murim.Playtest.*` tests from
+   `Source/MurimGame/Private/Tests/Playtest/` with scripted input and the dev controls they need. Give each one a
+   kind and an exact pass condition:
+   - **Assert:** game state, UI, or input outcome checked in code.
+   - **Measure:** a metric (duration, frame time, count) against a threshold, on the reference hardware where it
+     matters.
+   - **Capture:** screenshots at fixed views, times, seasons, and weather. Compare them with the approved baselines
+     in `tests/playtest/baselines/` and a stated tolerance; where no baseline exists yet, the Designer reviews the
+     captures against `docs/art-direction.md` and the product spec's visual requirements, and the captures it
+     passes become the baselines.
+   A product check that cannot be stated this way is a product gap: raise it with the owner, never turn it into an
+   owner playtest.
+4. **Existing coverage updates:** stale tests, playtests, and baselines, and the required updates.
 5. **Verification per ticket:** the focused suites each ticket's diff requires (referencing the path-to-suite map
    in `docs/project-profile.md`) and when a full verification run is required.
 

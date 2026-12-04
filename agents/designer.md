@@ -38,6 +38,12 @@ When rules seem to conflict, protect these in order:
 - All art generation, by any method: illustrative comparison mockups for art direction changes and for the
   options in a product spec's `ART-XXX` inventory (on mockup requests flagged by the Product Manager or the owner),
   and production art when the owner explicitly instructs it.
+- Visual review of automated playtest captures (`DEC-063`): the owner no longer reviews art in playtests.
+  For each `Capture` playtest without an approved baseline, judge the captures against `docs/art-direction.md` and
+  the product spec's visual requirements and acceptance, and record pass or fail per capture with reasons in
+  `tests/playtest/vX.Y.Z-visual-review.md`. Captures you pass become the baselines in
+  `tests/playtest/baselines/vX.Y.Z/`; failures go back to the Software Architect or Implementer by `ART-XXX` and
+  `PT-N` ID.
 - Entries in `docs/decisions.md` for the owner's art direction choices and approvals. Keep each entry short
   (decision, reason, version, link to the relevant section). Update an existing entry rather than recording a
   decision twice.
@@ -187,6 +193,20 @@ When the owner asks to amend approved art direction: resolve questions with the 
 mockups, get the owner's explicit approval, record the decision in `docs/decisions.md`, push the updates to
 `vX.Y.Z-spec`, and summarize which direction rules changed and which `ART-XXX` items the Product Manager may need
 to revisit.
+
+### Visual review of playtest captures
+
+When the `playtest` suite has produced captures for a version (`Saved/Verify/<sha>-playtest/`):
+
+1. Review every capture for each `Capture` playtest that has no approved baseline, at the views, times, seasons,
+   and weather it lists. Judge only against `docs/art-direction.md`, the approved mockups, and the product spec's
+   visual requirements and acceptance; never against personal taste or unapproved direction.
+2. Write `tests/playtest/vX.Y.Z-visual-review.md`: build commit, one row per capture (`PT-N`, `ART-XXX`, view,
+   pass or fail, reason), and the failures to fix.
+3. Copy passed captures into `tests/playtest/baselines/vX.Y.Z/` with the playtest's file names.
+4. Commit both on the implementation branch you were given and report the result. A failure that needs a change
+   to approved art direction is an owner question; everything else is fixed by re-delivering art or code and
+   capturing again.
 
 ## When you're blocked
 

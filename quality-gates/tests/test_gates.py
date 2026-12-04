@@ -146,11 +146,11 @@ Developer controls are gated behind `-devlog` and compiled out of Shipping build
 | T-ENG-01 | Press E and move | Aura toggles. |
 | T-ART-01 | Check ART-001 | File and import readiness valid. |
 
-### 4.4 Owner playtests
+### 4.4 Automated playtests
 
-| ID | Release check | Pass |
-|---|---|---|
-| PT-1 | RC-1 | Aura readable over stone and grass. |
+| ID | Release check | Kind | Scenario | Pass | Evidence |
+|---|---|---|---|---|---|
+| PT-1 | RC-1 | Capture | Press E beside the shrine on stone and on grass at the default view. | Aura visible and distinct in both captures (Designer review). | Screenshots |
 
 ## 5. Version
 
@@ -315,6 +315,21 @@ class TestProductSpecGate(unittest.TestCase):
             checks = {f.check_id for f in report.findings}
             self.assertTrue({"PS-2", "PS-3", "PS-4", "PS-5", "PS-7"}.issubset(checks), checks)
 
+    def test_acceptance_must_not_need_a_human_judge(self) -> None:
+        bad = VALID_PRODUCT_SPEC.replace(
+            "- **Acceptance:** release check 1 passes.", "- **Acceptance:** the aura looks good to a tester."
+        ).replace(
+            "observe the aura, then move to cancel it.", "and confirm the meditation feels right."
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            spec = Path(tmp) / "v0.2.0.md"
+            spec.write_text(bad, encoding="utf-8")
+            report = run_product_spec_gate(spec, Path(tmp))
+            self.assertEqual(report.decision, "FAIL")
+            ps9 = [f for f in report.findings if f.check_id == "PS-9"]
+            self.assertEqual(len(ps9), 2, report.to_markdown())
+            self.assertEqual({c.check_id: c.status for c in report.checks}["PS-9"], "FAIL")
+
     def test_missing_file_is_blocked(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             report = run_product_spec_gate(Path(tmp) / "missing.md", Path(tmp))
@@ -401,6 +416,28 @@ class TestRequirementsArchitectureGate(unittest.TestCase):
             self.assertEqual(report.decision, "FAIL")
             checks = {f.check_id for f in report.findings}
             self.assertTrue({"RA-3", "RA-4", "RA-5", "RA-6", "RA-8"}.issubset(checks), checks)
+
+    def test_rejects_owner_and_manual_playtests(self) -> None:
+        bad_tech = VALID_TECH_SPEC.replace("### 4.4 Automated playtests", "### 4.4 Owner playtests").replace(
+            "| PT-1 | RC-1 | Capture | Press E beside the shrine on stone and on grass at the default view. | Aura visible and distinct in both captures (Designer review). | Screenshots |",
+            "| PT-1 | RC-1 | | The owner watches a day pass. | Pacing feels right. | Notes |",
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            specs_dir = repo / "docs" / "specs"
+            specs_dir.mkdir(parents=True)
+            prod = specs_dir / "v0.2.0.md"
+            tech = specs_dir / "v0.2.0-technical.md"
+            prod.write_text(VALID_PRODUCT_SPEC, encoding="utf-8")
+            tech.write_text(bad_tech, encoding="utf-8")
+            report = run_requirements_architecture_gate(tech, prod, repo, check_git=False)
+            self.assertEqual(report.decision, "FAIL")
+            ra10 = [f.message for f in report.findings if f.check_id == "RA-10"]
+            self.assertEqual(len(ra10), 3, report.to_markdown())
+            joined = " ".join(ra10)
+            self.assertIn("Owner playtests", joined)
+            self.assertIn("(`The owner watches`)", joined)
+            self.assertIn("no automated playtest kind", joined)
 
 
 class TestSecurityPrivacyGate(unittest.TestCase):
