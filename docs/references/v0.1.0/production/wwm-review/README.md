@@ -9,27 +9,9 @@ The owner requested original assets approaching a 90/100 Where Winds Meet style 
 - [Full summary table](asset-status.md): one row per deliverable.
 - [Category priorities](categories.json): terrain, ground, rock, trees, undergrowth, skyline, outer land and shared lighting first; then water, sky, weather, leaves and persistent UI; then occasional panels/loading.
 
-## How a measured pass works
+## Procedure
 
-1. Import the exact source revision into the approved Unreal project. Record the source SHA-256, game/build commit, engine version, material/configuration hashes, graphics settings and resolution. A mask, normal map or atlas is evaluated through its rendered material, never by comparing the raw data image to a game screenshot.
-2. Capture the unchanged baseline at the approved ordinary, close and overview camera positions. Record camera transform, zoom/FOV, season, time, weather and exposure state. Include the asset's relevant seasonal/wet/snow variants, all exposed rock faces, terrain seam/border views and UI states. Use the same setup for before and after; a shared light/material change requires rechecking all affected assets.
-3. Place each ungraded game capture beside the relevant reference view. Label source, crop and scale. Preserve the original capture separately; comparison resizing must not hide defects. Compare at similar on-screen asset size. WWM's third-person framing does not replace the contracted management camera. Compare animation with short, repeatable clips as well as stills.
-4. Record six component judgments, each from 0 to 100: palette, lighting, materials, silhouettes, proportions and detail. Use equal weights across applicable components; mark genuinely inapplicable components N/A with a reason. Do not award points for missing components. The mean is the visual-review score, with the weakest required camera/state determining the final asset score. Record the three largest observed gaps and the specific corrective change.
-5. Fix the largest visible gaps, capture again under the same conditions, and append a pass. Keep before/after images, comparison image, component scores, total, delta, changes, remaining gaps and reviewer notes. Link all dependent source files to this evaluated appearance without inventing independent raw-texture scores. Commit the changed source files, provenance, evidence and ledger to `v0.1.0-spec` after each completed pass or coherent batch.
-
-Scores are structured visual judgments, not measured percentages of WWM content. A score around 75 means the visual language is coherent but visible gaps remain; 90 means only minor differences in treatment remain at every required view/state. Technical contract compliance and originality are separate gates. Do not relax dimensions, triangle budgets, species, content scope or approved UI choices to raise a score. Report a demonstrated conflict if those limits prevent further progress.
-
-## Order and stopping rules
-
-- Work through the priority groups, fixing the weakest visible assets first. Bring **every deliverable** to at least 75 before deliberately polishing one toward 90. A blocked or unmeasured deliverable does not satisfy that gate. If an initial score is already 90, stop work on it while the rest catch up.
-- Stop an asset at 90. Preserve its evidence and re-open only if a later shared change regresses it.
-- A baseline is pass 0. After each edit-and-recapture pass, compare its score with the preceding comparable score. If each of the last three consecutive pass deltas is below 2 points, stop as plateau-blocked and explain the remaining bottleneck. A negative delta counts as below 2. Do not substitute a three-pass total gain.
-- Stop after ten edit-and-recapture passes even without a plateau. Record the unresolved gap and what would unblock it. Reference changes or capture-setting changes require an explicit comparability note; never reset counters to evade a limit.
-- Missing engine access is a dependency block, not a failed pass. Prior source iterations and format checks do not consume these ten passes. No 75/90 completion may be inferred from them.
-
-## Required pass record
-
-Each appended record contains `pass`, `date_utc`, `asset_paths`, `source_hashes_before`, `source_hashes_after`, `engine_version`, `build_commit`, `capture_settings`, `reference_ids`, `before_capture`, `after_capture`, `side_by_side`, `component_scores_before`, `component_scores_after`, `score_before`, `score_after`, `delta`, `biggest_gaps`, `changes`, `remaining_gaps`, `reviewer`, `status` and `commit`. Evidence paths and hashes must resolve to committed artifacts. Null scores are allowed only for an explicitly blocked/preflight record, never a completed pass.
+The measured-pass procedure, stopping rules, and required pass record now live in the version-independent [*Where Winds Meet* likeness review](../../../../wwm-likeness-review.md) ([DEC-094](../../../../decisions.md#art-direction-decisions)). Scoring is done by the [Art Reviewer](../../../../../agents/art-reviewer.md). This folder keeps v0.1.0's status, selected references, ledger, and category priorities.
 
 ## Current dependency handoff
 

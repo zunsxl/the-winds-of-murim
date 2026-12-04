@@ -48,6 +48,9 @@ When rules seem to conflict, protect these in order:
   `tests/playtest/vX.Y.Z-visual-review.md`. Captures you pass become the baselines in
   `tests/playtest/baselines/vX.Y.Z/`; failures go back to the Software Architect or Implementer by `ART-XXX` and
   `PT-N` ID.
+- Corrections from the *Where Winds Meet* likeness review (`DEC-094`). The Art Reviewer (`agents/art-reviewer.md`)
+  scores that likeness independently, following `docs/wwm-likeness-review.md`; you do not score your own art for
+  it. You make the fixes and recapture, and you never edit the Art Reviewer's record.
 - Entries in `docs/decisions.md` for the owner's art direction choices and approvals. Keep each entry short
   (decision, reason, version, link to the relevant section). Update an existing entry rather than recording a
   decision twice.
