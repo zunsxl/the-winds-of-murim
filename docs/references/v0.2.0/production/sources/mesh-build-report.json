@@ -1,0 +1,1180 @@
+[
+  {
+    "file": "Stages/SM_Dwelling_A_Frame.fbx",
+    "triangles": 5820,
+    "bounds_m": [
+      [
+        -2.7741916179656982,
+        2.4346916675567627
+      ],
+      [
+        -3.8529999256134033,
+        3.8529999256134033
+      ],
+      [
+        -0.6000000238418579,
+        6.059999942779541
+      ]
+    ],
+    "radius_m": 4.662904409324226,
+    "limits": {
+      "width": 9,
+      "depth": 7,
+      "height": 6.5,
+      "budget": 25000,
+      "radius": 5.7,
+      "stage": 1
+    },
+    "material_slots": 1,
+    "uv_layers": 1
+  },
+  {
+    "file": "Stages/SM_Dwelling_A_Roof.fbx",
+    "triangles": 12424,
+    "bounds_m": [
+      [
+        -3.4310498237609863,
+        3.091549873352051
+      ],
+      [
+        -4.303600311279297,
+        4.303600311279297
+      ],
+      [
+        -0.6000000238418579,
+        6.315000057220459
+      ]
+    ],
+    "radius_m": 5.466019455424914,
+    "limits": {
+      "width": 9,
+      "depth": 7,
+      "height": 6.5,
+      "budget": 25000,
+      "radius": 5.7,
+      "stage": 2
+    },
+    "material_slots": 1,
+    "uv_layers": 1
+  },
+  {
+    "file": "Village/SM_Dwelling_A.fbx",
+    "triangles": 13566,
+    "bounds_m": [
+      [
+        -3.4310498237609863,
+        3.263200044631958
+      ],
+      [
+        -4.303600311279297,
+        4.303600311279297
+      ],
+      [
+        -0.6000000238418579,
+        6.315000057220459
+      ]
+    ],
+    "radius_m": 5.466019455424914,
+    "limits": {
+      "width": 9,
+      "depth": 7,
+      "height": 6.5,
+      "budget": 25000,
+      "radius": 5.7,
+      "stage": 3
+    },
+    "material_slots": 1,
+    "uv_layers": 1
+  },
+  {
+    "file": "Stages/SM_Dwelling_B_Frame.fbx",
+    "triangles": 7704,
+    "bounds_m": [
+      [
+        -2.8132011890411377,
+        2.1619956493377686
+      ],
+      [
+        -3.8350000381469727,
+        4.123000144958496
+      ],
+      [
+        -0.6000000238418579,
+        6.059999942779541
+      ]
+    ],
+    "radius_m": 4.676420178782511,
+    "limits": {
+      "width": 9,
+      "depth": 7,
+      "height": 6.5,
+      "budget": 25000,
+      "radius": 5.7,
+      "stage": 1
+    },
+    "material_slots": 1,
+    "uv_layers": 1
+  },
+  {
+    "file": "Stages/SM_Dwelling_B_Roof.fbx",
+    "triangles": 12524,
+    "bounds_m": [
+      [
+        -3.3187499046325684,
+        2.4840500354766846
+      ],
+      [
+        -4.01200008392334,
+        4.177600383758545
+      ],
+      [
+        -0.6000000238418579,
+        6.315000057220459
+      ]
+    ],
+    "radius_m": 5.174132506865328,
+    "limits": {
+      "width": 9,
+      "depth": 7,
+      "height": 6.5,
+      "budget": 25000,
+      "radius": 5.7,
+      "stage": 2
+    },
+    "material_slots": 1,
+    "uv_layers": 1
+  },
+  {
+    "file": "Village/SM_Dwelling_B.fbx",
+    "triangles": 14352,
+    "bounds_m": [
+      [
+        -3.3187499046325684,
+        2.5332000255584717
+      ],
+      [
+        -4.01200008392334,
+        4.177600383758545
+      ],
+      [
+        -0.6000000238418579,
+        6.315000057220459
+      ]
+    ],
+    "radius_m": 5.174132506865328,
+    "limits": {
+      "width": 9,
+      "depth": 7,
+      "height": 6.5,
+      "budget": 25000,
+      "radius": 5.7,
+      "stage": 3
+    },
+    "material_slots": 1,
+    "uv_layers": 1
+  },
+  {
+    "file": "Stages/SM_Dwelling_C_Frame.fbx",
+    "triangles": 7956,
+    "bounds_m": [
+      [
+        -2.683201313018799,
+        3.3350000381469727
+      ],
+      [
+        -3.7090001106262207,
+        3.7090001106262207
+      ],
+      [
+        -0.6000000238418579,
+        6.059999942779541
+      ]
+    ],
+    "radius_m": 4.498632334379928,
+    "limits": {
+      "width": 9,
+      "depth": 7,
+      "height": 6.5,
+      "budget": 25000,
+      "radius": 5.7,
+      "stage": 1
+    },
+    "material_slots": 1,
+    "uv_layers": 1
+  },
+  {
+    "file": "Stages/SM_Dwelling_C_Roof.fbx",
+    "triangles": 14176,
+    "bounds_m": [
+      [
+        -3.1887500286102295,
+        3.3350000381469727
+      ],
+      [
+        -4.130800247192383,
+        4.130800247192383
+      ],
+      [
+        -0.6000000238418579,
+        6.315000057220459
+      ]
+    ],
+    "radius_m": 5.187138508812926,
+    "limits": {
+      "width": 9,
+      "depth": 7,
+      "height": 6.5,
+      "budget": 25000,
+      "radius": 5.7,
+      "stage": 2
+    },
+    "material_slots": 1,
+    "uv_layers": 1
+  },
+  {
+    "file": "Village/SM_Dwelling_C.fbx",
+    "triangles": 16136,
+    "bounds_m": [
+      [
+        -3.1887500286102295,
+        3.3350000381469727
+      ],
+      [
+        -4.130800247192383,
+        4.130800247192383
+      ],
+      [
+        -0.6000000238418579,
+        6.315000057220459
+      ]
+    ],
+    "radius_m": 5.187138508812926,
+    "limits": {
+      "width": 9,
+      "depth": 7,
+      "height": 6.5,
+      "budget": 25000,
+      "radius": 5.7,
+      "stage": 3
+    },
+    "material_slots": 1,
+    "uv_layers": 1
+  },
+  {
+    "file": "Stages/SM_Storehouse_Frame.fbx",
+    "triangles": 7128,
+    "bounds_m": [
+      [
+        -3.1659514904022217,
+        2.77795147895813
+      ],
+      [
+        -5.0289998054504395,
+        5.0289998054504395
+      ],
+      [
+        -0.6000000238418579,
+        7.53000020980835
+      ]
+    ],
+    "radius_m": 5.856559816840949,
+    "limits": {
+      "width": 12,
+      "depth": 8,
+      "height": 8,
+      "budget": 30000,
+      "radius": 7.3,
+      "stage": 1
+    },
+    "material_slots": 1,
+    "uv_layers": 1
+  },
+  {
+    "file": "Stages/SM_Storehouse_Roof.fbx",
+    "triangles": 16760,
+    "bounds_m": [
+      [
+        -3.9112000465393066,
+        3.523200035095215
+      ],
+      [
+        -5.7148003578186035,
+        5.7148003578186035
+      ],
+      [
+        -0.6000000238418579,
+        7.785000324249268
+      ]
+    ],
+    "radius_m": 6.8915844307903456,
+    "limits": {
+      "width": 12,
+      "depth": 8,
+      "height": 8,
+      "budget": 30000,
+      "radius": 7.3,
+      "stage": 2
+    },
+    "material_slots": 1,
+    "uv_layers": 1
+  },
+  {
+    "file": "Village/SM_Storehouse.fbx",
+    "triangles": 18502,
+    "bounds_m": [
+      [
+        -3.9112000465393066,
+        3.728800058364868
+      ],
+      [
+        -5.7148003578186035,
+        5.7148003578186035
+      ],
+      [
+        -0.6000000238418579,
+        7.785000324249268
+      ]
+    ],
+    "radius_m": 6.8915844307903456,
+    "limits": {
+      "width": 12,
+      "depth": 8,
+      "height": 8,
+      "budget": 30000,
+      "radius": 7.3,
+      "stage": 3
+    },
+    "material_slots": 1,
+    "uv_layers": 1
+  },
+  {
+    "file": "Stages/SM_Workshop_Frame.fbx",
+    "triangles": 7390,
+    "bounds_m": [
+      [
+        -3.547499418258667,
+        3.110999345779419
+      ],
+      [
+        -5.0289998054504395,
+        5.0289998054504395
+      ],
+      [
+        -0.6000000238418579,
+        6.550000190734863
+      ]
+    ],
+    "radius_m": 6.060707694310996,
+    "limits": {
+      "width": 12,
+      "depth": 9,
+      "height": 7,
+      "budget": 30000,
+      "radius": 7.5,
+      "stage": 1
+    },
+    "material_slots": 1,
+    "uv_layers": 1
+  },
+  {
+    "file": "Stages/SM_Workshop_Roof.fbx",
+    "triangles": 18062,
+    "bounds_m": [
+      [
+        -4.391350269317627,
+        3.9548499584198
+      ],
+      [
+        -5.7148003578186035,
+        5.7148003578186035
+      ],
+      [
+        -0.6000000238418579,
+        6.805000305175781
+      ]
+    ],
+    "radius_m": 7.1678387310111855,
+    "limits": {
+      "width": 12,
+      "depth": 9,
+      "height": 7,
+      "budget": 30000,
+      "radius": 7.5,
+      "stage": 2
+    },
+    "material_slots": 1,
+    "uv_layers": 1
+  },
+  {
+    "file": "Village/SM_Workshop.fbx",
+    "triangles": 18628,
+    "bounds_m": [
+      [
+        -4.391350269317627,
+        4.194399833679199
+      ],
+      [
+        -5.7148003578186035,
+        5.7148003578186035
+      ],
+      [
+        -0.6000000238418579,
+        6.805000305175781
+      ]
+    ],
+    "radius_m": 7.1678387310111855,
+    "limits": {
+      "width": 12,
+      "depth": 9,
+      "height": 7,
+      "budget": 30000,
+      "radius": 7.5,
+      "stage": 3
+    },
+    "material_slots": 1,
+    "uv_layers": 1
+  },
+  {
+    "file": "Stages/SM_Well_Frame.fbx",
+    "triangles": 760,
+    "bounds_m": [
+      [
+        -1.625,
+        1.625
+      ],
+      [
+        -1.7350000143051147,
+        1.7350000143051147
+      ],
+      [
+        -0.6000000238418579,
+        3.7573530673980713
+      ]
+    ],
+    "radius_m": 2.1931712373396532,
+    "limits": {
+      "width": 5,
+      "depth": 5,
+      "height": 4,
+      "budget": 8000,
+      "radius": 3.6,
+      "stage": 1
+    },
+    "material_slots": 1,
+    "uv_layers": 1
+  },
+  {
+    "file": "Stages/SM_Well_Roof.fbx",
+    "triangles": 3696,
+    "bounds_m": [
+      [
+        -2.0199999809265137,
+        2.0199999809265137
+      ],
+      [
+        -2.194999933242798,
+        2.194999933242798
+      ],
+      [
+        -0.6000000238418579,
+        3.994999885559082
+      ]
+    ],
+    "radius_m": 2.9387259049929066,
+    "limits": {
+      "width": 5,
+      "depth": 5,
+      "height": 4,
+      "budget": 8000,
+      "radius": 3.6,
+      "stage": 2
+    },
+    "material_slots": 1,
+    "uv_layers": 1
+  },
+  {
+    "file": "Village/SM_Well.fbx",
+    "triangles": 4228,
+    "bounds_m": [
+      [
+        -2.0199999809265137,
+        2.0199999809265137
+      ],
+      [
+        -2.194999933242798,
+        2.194999933242798
+      ],
+      [
+        -0.6000000238418579,
+        3.994999885559082
+      ]
+    ],
+    "radius_m": 2.9387259049929066,
+    "limits": {
+      "width": 5,
+      "depth": 5,
+      "height": 4,
+      "budget": 8000,
+      "radius": 3.6,
+      "stage": 3
+    },
+    "material_slots": 1,
+    "uv_layers": 1
+  },
+  {
+    "file": "Stages/SM_MarketSquare_Frame.fbx",
+    "triangles": 10260,
+    "bounds_m": [
+      [
+        -9.399999618530273,
+        9.399999618530273
+      ],
+      [
+        -11.279999732971191,
+        11.279999732971191
+      ],
+      [
+        -0.6000000238418579,
+        4.539318084716797
+      ]
+    ],
+    "radius_m": 14.68326894135633,
+    "limits": {
+      "width": 24,
+      "depth": 20,
+      "height": 5,
+      "budget": 40000,
+      "radius": 15.7,
+      "stage": 1
+    },
+    "material_slots": 1,
+    "uv_layers": 1
+  },
+  {
+    "file": "Stages/SM_MarketSquare_Roof.fbx",
+    "triangles": 18532,
+    "bounds_m": [
+      [
+        -9.399999618530273,
+        9.399999618530273
+      ],
+      [
+        -11.279999732971191,
+        11.279999732971191
+      ],
+      [
+        -0.6000000238418579,
+        4.875
+      ]
+    ],
+    "radius_m": 14.68326894135633,
+    "limits": {
+      "width": 24,
+      "depth": 20,
+      "height": 5,
+      "budget": 40000,
+      "radius": 15.7,
+      "stage": 2
+    },
+    "material_slots": 1,
+    "uv_layers": 1
+  },
+  {
+    "file": "Village/SM_MarketSquare.fbx",
+    "triangles": 19708,
+    "bounds_m": [
+      [
+        -9.399999618530273,
+        9.399999618530273
+      ],
+      [
+        -11.279999732971191,
+        11.279999732971191
+      ],
+      [
+        -0.6000000238418579,
+        4.875
+      ]
+    ],
+    "radius_m": 14.68326894135633,
+    "limits": {
+      "width": 24,
+      "depth": 20,
+      "height": 5,
+      "budget": 40000,
+      "radius": 15.7,
+      "stage": 3
+    },
+    "material_slots": 1,
+    "uv_layers": 1
+  },
+  {
+    "file": "Stages/SM_MountainGate_Frame.fbx",
+    "triangles": 4540,
+    "bounds_m": [
+      [
+        -2.171999931335449,
+        2.171999931335449
+      ],
+      [
+        -5.625,
+        5.625
+      ],
+      [
+        -0.6000000238418579,
+        9.654000282287598
+      ]
+    ],
+    "radius_m": 5.942685774300242,
+    "limits": {
+      "width": 14,
+      "depth": 6,
+      "height": 10,
+      "budget": 40000,
+      "radius": 7.7,
+      "stage": 1
+    },
+    "material_slots": 1,
+    "uv_layers": 1
+  },
+  {
+    "file": "Stages/SM_MountainGate_Roof.fbx",
+    "triangles": 12252,
+    "bounds_m": [
+      [
+        -2.799999952316284,
+        2.799999952316284
+      ],
+      [
+        -6.645856857299805,
+        6.645856857299805
+      ],
+      [
+        -0.6000000238418579,
+        9.994999885559082
+      ]
+    ],
+    "radius_m": 7.172351360164793,
+    "limits": {
+      "width": 14,
+      "depth": 6,
+      "height": 10,
+      "budget": 40000,
+      "radius": 7.7,
+      "stage": 2
+    },
+    "material_slots": 1,
+    "uv_layers": 1
+  },
+  {
+    "file": "Sect/SM_MountainGate.fbx",
+    "triangles": 12372,
+    "bounds_m": [
+      [
+        -2.799999952316284,
+        2.8540000915527344
+      ],
+      [
+        -6.645856857299805,
+        6.645856857299805
+      ],
+      [
+        -0.6000000238418579,
+        9.994999885559082
+      ]
+    ],
+    "radius_m": 7.172351360164793,
+    "limits": {
+      "width": 14,
+      "depth": 6,
+      "height": 10,
+      "budget": 40000,
+      "radius": 7.7,
+      "stage": 3
+    },
+    "material_slots": 1,
+    "uv_layers": 1
+  },
+  {
+    "file": "Stages/SM_MainHall_Frame.fbx",
+    "triangles": 20332,
+    "bounds_m": [
+      [
+        -7.079322338104248,
+        6.206322193145752
+      ],
+      [
+        -11.815656661987305,
+        11.815656661987305
+      ],
+      [
+        -0.6000000238418579,
+        13.40999984741211
+      ]
+    ],
+    "radius_m": 13.213006436269897,
+    "limits": {
+      "width": 28,
+      "depth": 18,
+      "height": 14,
+      "budget": 80000,
+      "radius": 16.7,
+      "stage": 1
+    },
+    "material_slots": 1,
+    "uv_layers": 1
+  },
+  {
+    "file": "Stages/SM_MainHall_Roof.fbx",
+    "triangles": 48002,
+    "bounds_m": [
+      [
+        -8.712699890136719,
+        7.839700222015381
+      ],
+      [
+        -13.232392311096191,
+        13.232392311096191
+      ],
+      [
+        -0.6000000238418579,
+        13.694999694824219
+      ]
+    ],
+    "radius_m": 15.792138661682502,
+    "limits": {
+      "width": 28,
+      "depth": 18,
+      "height": 14,
+      "budget": 80000,
+      "radius": 16.7,
+      "stage": 2
+    },
+    "material_slots": 1,
+    "uv_layers": 1
+  },
+  {
+    "file": "Sect/SM_MainHall.fbx",
+    "triangles": 51494,
+    "bounds_m": [
+      [
+        -8.712699890136719,
+        8.140399932861328
+      ],
+      [
+        -13.232392311096191,
+        13.232392311096191
+      ],
+      [
+        -0.6000000238418579,
+        13.694999694824219
+      ]
+    ],
+    "radius_m": 15.792138661682502,
+    "limits": {
+      "width": 28,
+      "depth": 18,
+      "height": 14,
+      "budget": 80000,
+      "radius": 16.7,
+      "stage": 3
+    },
+    "material_slots": 1,
+    "uv_layers": 1
+  },
+  {
+    "file": "Stages/SM_TrainingCourt_Frame.fbx",
+    "triangles": 5996,
+    "bounds_m": [
+      [
+        -9.399999618530273,
+        9.399999618530273
+      ],
+      [
+        -12.220000267028809,
+        12.220000267028809
+      ],
+      [
+        -0.6000000238418579,
+        4.534607887268066
+      ]
+    ],
+    "radius_m": 15.41714627791257,
+    "limits": {
+      "width": 26,
+      "depth": 20,
+      "height": 5,
+      "budget": 40000,
+      "radius": 16.5,
+      "stage": 1
+    },
+    "material_slots": 1,
+    "uv_layers": 1
+  },
+  {
+    "file": "Stages/SM_TrainingCourt_Roof.fbx",
+    "triangles": 12590,
+    "bounds_m": [
+      [
+        -9.399999618530273,
+        9.399999618530273
+      ],
+      [
+        -12.220000267028809,
+        12.220000267028809
+      ],
+      [
+        -0.6000000238418579,
+        4.904999732971191
+      ]
+    ],
+    "radius_m": 15.41714627791257,
+    "limits": {
+      "width": 26,
+      "depth": 20,
+      "height": 5,
+      "budget": 40000,
+      "radius": 16.5,
+      "stage": 2
+    },
+    "material_slots": 1,
+    "uv_layers": 1
+  },
+  {
+    "file": "Sect/SM_TrainingCourt.fbx",
+    "triangles": 14762,
+    "bounds_m": [
+      [
+        -9.399999618530273,
+        9.399999618530273
+      ],
+      [
+        -12.220000267028809,
+        12.220000267028809
+      ],
+      [
+        -0.6000000238418579,
+        4.904999732971191
+      ]
+    ],
+    "radius_m": 15.41714627791257,
+    "limits": {
+      "width": 26,
+      "depth": 20,
+      "height": 5,
+      "budget": 40000,
+      "radius": 16.5,
+      "stage": 3
+    },
+    "material_slots": 1,
+    "uv_layers": 1
+  },
+  {
+    "file": "Stages/SM_DisciplesQuarters_Frame.fbx",
+    "triangles": 14694,
+    "bounds_m": [
+      [
+        -3.9641268253326416,
+        3.7320001125335693
+      ],
+      [
+        -9.463656425476074,
+        9.463656425476074
+      ],
+      [
+        -0.6000000238418579,
+        7.53000020980835
+      ]
+    ],
+    "radius_m": 10.066361080946148,
+    "limits": {
+      "width": 22,
+      "depth": 10,
+      "height": 8,
+      "budget": 60000,
+      "radius": 12.1,
+      "stage": 1
+    },
+    "material_slots": 1,
+    "uv_layers": 1
+  },
+  {
+    "file": "Stages/SM_DisciplesQuarters_Roof.fbx",
+    "triangles": 27766,
+    "bounds_m": [
+      [
+        -4.871500015258789,
+        4.386500358581543
+      ],
+      [
+        -10.412508964538574,
+        10.412508964538574
+      ],
+      [
+        -0.6000000238418579,
+        7.815000057220459
+      ]
+    ],
+    "radius_m": 11.447862329970622,
+    "limits": {
+      "width": 22,
+      "depth": 10,
+      "height": 8,
+      "budget": 60000,
+      "radius": 12.1,
+      "stage": 2
+    },
+    "material_slots": 1,
+    "uv_layers": 1
+  },
+  {
+    "file": "Sect/SM_DisciplesQuarters.fbx",
+    "triangles": 30670,
+    "bounds_m": [
+      [
+        -4.871500015258789,
+        4.659999847412109
+      ],
+      [
+        -10.412508964538574,
+        10.412508964538574
+      ],
+      [
+        -0.6000000238418579,
+        7.815000057220459
+      ]
+    ],
+    "radius_m": 11.447862329970622,
+    "limits": {
+      "width": 22,
+      "depth": 10,
+      "height": 8,
+      "budget": 60000,
+      "radius": 12.1,
+      "stage": 3
+    },
+    "material_slots": 1,
+    "uv_layers": 1
+  },
+  {
+    "file": "Stages/SM_EldersResidence_Frame.fbx",
+    "triangles": 16186,
+    "bounds_m": [
+      [
+        -4.487499713897705,
+        5.0929999351501465
+      ],
+      [
+        -6.939657211303711,
+        7.847657203674316
+      ],
+      [
+        -0.6000000238418579,
+        8.510000228881836
+      ]
+    ],
+    "radius_m": 9.25947807770707,
+    "limits": {
+      "width": 16,
+      "depth": 12,
+      "height": 9,
+      "budget": 60000,
+      "radius": 10,
+      "stage": 1
+    },
+    "material_slots": 1,
+    "uv_layers": 1
+  },
+  {
+    "file": "Stages/SM_EldersResidence_Roof.fbx",
+    "triangles": 26186,
+    "bounds_m": [
+      [
+        -5.343800067901611,
+        5.0929999351501465
+      ],
+      [
+        -7.123779296875,
+        7.847657203674316
+      ],
+      [
+        -0.6000000238418579,
+        8.795000076293945
+      ]
+    ],
+    "radius_m": 9.25947807770707,
+    "limits": {
+      "width": 16,
+      "depth": 12,
+      "height": 9,
+      "budget": 60000,
+      "radius": 10,
+      "stage": 2
+    },
+    "material_slots": 1,
+    "uv_layers": 1
+  },
+  {
+    "file": "Sect/SM_EldersResidence.fbx",
+    "triangles": 29402,
+    "bounds_m": [
+      [
+        -5.343800067901611,
+        5.188000202178955
+      ],
+      [
+        -7.123779296875,
+        7.847657203674316
+      ],
+      [
+        -0.6000000238418579,
+        8.795000076293945
+      ]
+    ],
+    "radius_m": 9.25947807770707,
+    "limits": {
+      "width": 16,
+      "depth": 12,
+      "height": 9,
+      "budget": 60000,
+      "radius": 10,
+      "stage": 3
+    },
+    "material_slots": 1,
+    "uv_layers": 1
+  },
+  {
+    "file": "Stages/SM_OutlineStake.fbx",
+    "triangles": 12,
+    "bounds_m": [
+      [
+        -0.06499999761581421,
+        0.06499999761581421
+      ],
+      [
+        -0.06499999761581421,
+        0.06499999761581421
+      ],
+      [
+        -0.6000000238418579,
+        0.800000011920929
+      ]
+    ],
+    "radius_m": 0.09192387818250329,
+    "material_slots": 1,
+    "uv_layers": 1,
+    "limits": {
+      "height": 0.8,
+      "budget": 300,
+      "stage": 3
+    }
+  },
+  {
+    "file": "Bridges/SM_BridgeEarth_Span.fbx",
+    "triangles": 1848,
+    "bounds_m": [
+      [
+        -2.0,
+        2.0
+      ],
+      [
+        -1.996000051498413,
+        1.996000051498413
+      ],
+      [
+        -4.0,
+        1.2000000476837158
+      ]
+    ],
+    "radius_m": 2.8121836700308256,
+    "material_slots": 1,
+    "uv_layers": 1,
+    "limits": {
+      "height": 1.2,
+      "budget": 6000,
+      "radius": 3.1,
+      "bridge": true
+    }
+  },
+  {
+    "file": "Bridges/SM_BridgeEarth_End.fbx",
+    "triangles": 1848,
+    "bounds_m": [
+      [
+        -2.0,
+        2.0
+      ],
+      [
+        -1.996000051498413,
+        1.996000051498413
+      ],
+      [
+        -4.0,
+        1.1579999923706055
+      ]
+    ],
+    "radius_m": 2.8121836700308256,
+    "material_slots": 1,
+    "uv_layers": 1,
+    "limits": {
+      "height": 1.2,
+      "budget": 6000,
+      "radius": 3.1,
+      "bridge": true
+    }
+  },
+  {
+    "file": "Bridges/SM_BridgePaved_Span.fbx",
+    "triangles": 2520,
+    "bounds_m": [
+      [
+        -2.0,
+        2.0
+      ],
+      [
+        -2.0,
+        2.0
+      ],
+      [
+        -4.0,
+        1.2000000476837158
+      ]
+    ],
+    "radius_m": 2.8121836700308256,
+    "material_slots": 1,
+    "uv_layers": 1,
+    "limits": {
+      "height": 1.2,
+      "budget": 6000,
+      "radius": 3.1,
+      "bridge": true
+    }
+  },
+  {
+    "file": "Bridges/SM_BridgePaved_End.fbx",
+    "triangles": 2520,
+    "bounds_m": [
+      [
+        -2.0,
+        2.0
+      ],
+      [
+        -2.0,
+        2.0
+      ],
+      [
+        -4.0,
+        1.1579999923706055
+      ]
+    ],
+    "radius_m": 2.8121836700308256,
+    "material_slots": 1,
+    "uv_layers": 1,
+    "limits": {
+      "height": 1.2,
+      "budget": 6000,
+      "radius": 3.1,
+      "bridge": true
+    }
+  }
+]

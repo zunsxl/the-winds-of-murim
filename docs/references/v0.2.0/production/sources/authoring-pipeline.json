@@ -1,0 +1,20 @@
+{
+  "requirements": [
+    "Blender 4.5 LTS with Cycles",
+    "Python 3 with Pillow and NumPy for interface and validation"
+  ],
+  "order": [
+    "paint_interface.py: original project-native UI and world marks only",
+    "bake_architecture_materials.py: 4096px village and sect atlases",
+    "bake_final_bridges.py: 2048px bridge atlases",
+    "bake_final_surfaces.py: 1024px seamless ground and masonry materials",
+    "build_final.py: all 41 binary FBX files and editable Blender library",
+    "render_final.py -- --all: full gallery renders; uses OptiX when available, CPU otherwise",
+    "check_final_delivery.py: source contract checks and provenance manifest",
+    "check_final_roundtrip.py: actual binary FBX reimports"
+  ],
+  "run": "Run Blender scripts with blender --background --python sources/SCRIPT.py. Run interface/contract scripts with python sources/SCRIPT.py.",
+  "scene_coordinates": "FBX objects are exported at their required origin. The editable Blender library arranges objects for inspection without changing mesh-local coordinates.",
+  "authored_paint": "Five original image-generation paint sources are preserved without repainting. Shader baking produces material atlases and seamless surface maps. No concept-board pixels are used in runtime art.",
+  "implementation_handoff": "Import materials off; use the unchanged technical contract and import-settings.json. Technical Writer: record source-manifest.json credits in ArtSource/ART_README.md. That file is not edited by this delivery."
+}

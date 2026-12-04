@@ -1,0 +1,35 @@
+{
+  "status": "Complete source-art gallery and 102-file source package; Unreal release acceptance pending",
+  "scope_completed": {
+    "source_files": 102,
+    "fbx_meshes": 41,
+    "png_textures": 61,
+    "building_families": 12,
+    "building_stage_meshes": 24,
+    "finished_building_meshes": 12,
+    "bridge_meshes": 4,
+    "outline_stake": 1,
+    "actual_source_renders": 33
+  },
+  "source_checks": {
+    "contract_assertions": 379,
+    "binary_fbx_reimports": 41,
+    "result": "PASS"
+  },
+  "gallery": "Finished buildings, every construction sequence, both bridge families at 0.75 and 1.25 X scale, surface material studies, all UI and ghost/overlay PNGs, separate illustrative direction boards.",
+  "art_024": "NOT DELIVERED AS TUNED: requires integrated Unreal captures and Murim.ReloadLook. runtime-look-starting-values.json is explicitly untuned and is not a final Content/Data/look.json.",
+  "engine_acceptance_pending": [
+    "Unreal importer/material/Nanite integration and gameplay camera review",
+    "ART-024 rain-wet and snow-settled roof, road, terrace and bridge looks; capture-tuned look.json",
+    "ART-025\u2013027 placement, overlays, hover/selected outlines and sight fade in the actual game",
+    "Night/snow UI contrast, all-kind shuffled construction recognition, bridge bank integration and end Z-scale extremes",
+    "ART-014 menu and reused v0.1.0 ground, clock, typeface and loading-screen regression captures"
+  ],
+  "available_environment": "No running Unreal Editor or v0.2.0 playtest capture set was found in this workspace. Engine-only checks are not replaced by Blender previews.",
+  "handoffs": [
+    "Implementer: import according to the unchanged art contract and supplied source manifest/import settings.",
+    "Designer: review the integrated playtest captures and tune the ART-024 values when available.",
+    "Technical Writer: add the per-file ART IDs, origin and licence provenance from source-manifest.json to ArtSource/ART_README.md."
+  ],
+  "publication": "Delivered on v0.2.0-spec for PR #6; no merge, game-code changes or Unreal metadata edits."
+}

@@ -1,0 +1,17 @@
+{
+  "status": "PASS",
+  "all_links_resolve": true,
+  "render_count": 33,
+  "image_dimensions": [
+    1440,
+    1080
+  ],
+  "browser_checks": [
+    "Village category filters the visible buildings",
+    "Building search filters results",
+    "Image opens in an enlarged dialog and closes correctly",
+    "Reset returns all twelve buildings",
+    "Narrow layout inspected in the in-app browser"
+  ],
+  "limitations": "Gallery browser checks do not validate Unreal runtime UI."
+}

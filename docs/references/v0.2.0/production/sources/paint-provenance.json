@@ -1,0 +1,22 @@
+{
+  "atlas": "Create one production material-paint atlas for original naturalistic historical-China-inspired village architecture. This is a flat UV colour texture, not an illustration of a building. Square 4096 x 4096 if supported, maximum detail. Exactly four equal-width columns and two equal-height rows, no gutters, no borders, no lettering, no perspective, absolutely flat orthographic surface scans. Every cell is filled completely to its edges with its material. Uniform diffuse illumination, no cast shadows, no ambient-occlusion dark outlines, no specular glints. Rich photoreal microtexture with restrained low-frequency variation, subtle credible wear, no excessively noisy gritty filter.\nTop row left-to-right: (1) individual grey fired-clay roofing material, plain grey ceramic surface with mottled mineral speckles and faint abrasion; no depicted roof or rows, as geometry will form curved tiles. (2) weathered warm dark-brown structural wood, longitudinal grain running vertically with fine age checks, subtle knots, no plank seams; not orange. (3) warm pale ivory earthy lime plaster wall, organically uneven trowelling, fine hairline age cracks, slight earth discoloration strongest near its bottom edge, no horizontal stripes, not ruined. (4) rough warm grey fieldstone surface, fine mineral structure and shallow pitting, unpatterned stone with no masonry joints, as each stone is modelled.\nBottom row left-to-right: (5) muted cinnabar red lacquer on timber with selective fine worn grain and small rubbed patches, understated dusty deep red not bright. (6) pale freshly cut structural timber with vertical wood grain, no seams. (7) slightly weathered grey dressed limestone, irregular fine pores and soft worn marks, no paving joints or grout. (8) packed warm earth with fine embedded gravel, dry neutral brown, no grass and no large stones.\nMaintain exact equal-cell 4x2 atlas layout. Each sample is a neutral original material source intended to be UV mapped onto authored 3D architecture. No objects, no tools, no scene, no labels, no watermark.",
+  "materials": [
+    [
+      "timber",
+      "Aged dark brown structural timber. Close, straight vertical longitudinal grain; fine silvered abrasion on some fibres; small knots and narrow age checks; warm brown undertone, NOT orange. No plank joins. Credible old roof beams, not rotten wood."
+    ],
+    [
+      "plaster",
+      "Warm ivory lime-and-earth plaster. Off-white cream broad quiet areas with delicate trowel variation; occasional fine hairline cracks, small organically rubbed areas, subtle ochre earth discoloration near bottom. Do not make it ruined or flaking heavily. Absolutely no horizontal linear bands, no wood grain, no bricks."
+    ],
+    [
+      "tile",
+      "Grey fired-clay roof ceramic material surface. Cool neutral charcoal-grey with subtle dusty mineral mottling, very fine pits, a few shallow scratches and softened small worn spots. Not slate, not concrete, not metallic, not glossy. Unpatterned surface only; no depicted roof tiles or tile rows because the tiles will be modelled."
+    ],
+    [
+      "stone",
+      "Natural warm grey limestone building stone. Fine crystalline mineral grain, organic shallow pits, subtle variation in grey and buff, softly weathered matte texture. No masonry joints, no separate stones, no geometric divisions, no cracks resembling grout. Unpatterned continuous rock surface used on individually modelled stones."
+    ]
+  ],
+  "method": "OpenAI built-in image generation; original paint sources preserved. Blender shader baking creates the contractual UV atlases. Gallery images are actual geometry renders."
+}

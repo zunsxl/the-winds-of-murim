@@ -1,0 +1,1637 @@
+[
+  {
+    "source": "ArtSource/v0.2.0/Bridges/SM_BridgeEarth_End.fbx",
+    "target": "/Game/Built/Bridges",
+    "art_ids": [
+      "ART-023"
+    ],
+    "nanite": true,
+    "import_materials": false,
+    "one_material_slot": true,
+    "units": "centimetres",
+    "up": "Z",
+    "front": "+X"
+  },
+  {
+    "source": "ArtSource/v0.2.0/Bridges/SM_BridgeEarth_Span.fbx",
+    "target": "/Game/Built/Bridges",
+    "art_ids": [
+      "ART-023"
+    ],
+    "nanite": true,
+    "import_materials": false,
+    "one_material_slot": true,
+    "units": "centimetres",
+    "up": "Z",
+    "front": "+X"
+  },
+  {
+    "source": "ArtSource/v0.2.0/Bridges/SM_BridgePaved_End.fbx",
+    "target": "/Game/Built/Bridges",
+    "art_ids": [
+      "ART-023"
+    ],
+    "nanite": true,
+    "import_materials": false,
+    "one_material_slot": true,
+    "units": "centimetres",
+    "up": "Z",
+    "front": "+X"
+  },
+  {
+    "source": "ArtSource/v0.2.0/Bridges/SM_BridgePaved_Span.fbx",
+    "target": "/Game/Built/Bridges",
+    "art_ids": [
+      "ART-023"
+    ],
+    "nanite": true,
+    "import_materials": false,
+    "one_material_slot": true,
+    "units": "centimetres",
+    "up": "Z",
+    "front": "+X"
+  },
+  {
+    "source": "ArtSource/v0.2.0/Bridges/T_BridgeEarth_D.png",
+    "target": "/Game/Built/Bridges",
+    "art_ids": [
+      "ART-023"
+    ],
+    "size": [
+      2048,
+      2048
+    ],
+    "channels": "RGB",
+    "compression": "Default",
+    "srgb": true,
+    "mipmaps": true,
+    "texture_group": "World",
+    "address_x": "Clamp",
+    "address_y": "Clamp"
+  },
+  {
+    "source": "ArtSource/v0.2.0/Bridges/T_BridgeEarth_N.png",
+    "target": "/Game/Built/Bridges",
+    "art_ids": [
+      "ART-023"
+    ],
+    "size": [
+      2048,
+      2048
+    ],
+    "channels": "RGB",
+    "compression": "Normalmap",
+    "srgb": false,
+    "mipmaps": true,
+    "texture_group": "World",
+    "address_x": "Clamp",
+    "address_y": "Clamp"
+  },
+  {
+    "source": "ArtSource/v0.2.0/Bridges/T_BridgePaved_D.png",
+    "target": "/Game/Built/Bridges",
+    "art_ids": [
+      "ART-023"
+    ],
+    "size": [
+      2048,
+      2048
+    ],
+    "channels": "RGB",
+    "compression": "Default",
+    "srgb": true,
+    "mipmaps": true,
+    "texture_group": "World",
+    "address_x": "Clamp",
+    "address_y": "Clamp"
+  },
+  {
+    "source": "ArtSource/v0.2.0/Bridges/T_BridgePaved_N.png",
+    "target": "/Game/Built/Bridges",
+    "art_ids": [
+      "ART-023"
+    ],
+    "size": [
+      2048,
+      2048
+    ],
+    "channels": "RGB",
+    "compression": "Normalmap",
+    "srgb": false,
+    "mipmaps": true,
+    "texture_group": "World",
+    "address_x": "Clamp",
+    "address_y": "Clamp"
+  },
+  {
+    "source": "ArtSource/v0.2.0/Ghost/T_Ghost_Refused.png",
+    "target": "/Game/Built/Ghost",
+    "art_ids": [
+      "ART-025"
+    ],
+    "size": [
+      256,
+      256
+    ],
+    "channels": "RGBA",
+    "compression": "Default",
+    "srgb": true,
+    "mipmaps": true,
+    "texture_group": "World",
+    "address_x": "Wrap",
+    "address_y": "Wrap"
+  },
+  {
+    "source": "ArtSource/v0.2.0/Ghost/T_Ghost_Valid.png",
+    "target": "/Game/Built/Ghost",
+    "art_ids": [
+      "ART-025"
+    ],
+    "size": [
+      256,
+      256
+    ],
+    "channels": "RGBA",
+    "compression": "Default",
+    "srgb": true,
+    "mipmaps": true,
+    "texture_group": "World",
+    "address_x": "Wrap",
+    "address_y": "Wrap"
+  },
+  {
+    "source": "ArtSource/v0.2.0/Ghost/T_Overlay_Sect.png",
+    "target": "/Game/Built/Ghost",
+    "art_ids": [
+      "ART-026"
+    ],
+    "size": [
+      512,
+      512
+    ],
+    "channels": "RGBA",
+    "compression": "Default",
+    "srgb": true,
+    "mipmaps": true,
+    "texture_group": "World",
+    "address_x": "Wrap",
+    "address_y": "Wrap"
+  },
+  {
+    "source": "ArtSource/v0.2.0/Ghost/T_Overlay_Village.png",
+    "target": "/Game/Built/Ghost",
+    "art_ids": [
+      "ART-026"
+    ],
+    "size": [
+      512,
+      512
+    ],
+    "channels": "RGBA",
+    "compression": "Default",
+    "srgb": true,
+    "mipmaps": true,
+    "texture_group": "World",
+    "address_x": "Wrap",
+    "address_y": "Wrap"
+  },
+  {
+    "source": "ArtSource/v0.2.0/Ghost/T_UI_ReasonLabel.png",
+    "target": "/Game/Built/Ghost",
+    "art_ids": [
+      "ART-025"
+    ],
+    "size": [
+      48,
+      48
+    ],
+    "channels": "RGBA",
+    "compression": "UserInterface2D",
+    "srgb": true,
+    "mipmaps": false,
+    "texture_group": "UI",
+    "address_x": "Clamp",
+    "address_y": "Clamp"
+  },
+  {
+    "source": "ArtSource/v0.2.0/Ghost/T_World_SelectCorner.png",
+    "target": "/Game/Built/Ghost",
+    "art_ids": [
+      "ART-027"
+    ],
+    "size": [
+      256,
+      256
+    ],
+    "channels": "RGBA",
+    "compression": "Default",
+    "srgb": true,
+    "mipmaps": true,
+    "texture_group": "World",
+    "address_x": "Clamp",
+    "address_y": "Clamp"
+  },
+  {
+    "source": "ArtSource/v0.2.0/Roads/T_RoadEarth_D.png",
+    "target": "/Game/Built/Roads",
+    "art_ids": [
+      "ART-022"
+    ],
+    "size": [
+      1024,
+      1024
+    ],
+    "channels": "RGBA",
+    "compression": "Default",
+    "srgb": true,
+    "mipmaps": true,
+    "texture_group": "World",
+    "address_x": "Wrap",
+    "address_y": "Clamp"
+  },
+  {
+    "source": "ArtSource/v0.2.0/Roads/T_RoadEarth_N.png",
+    "target": "/Game/Built/Roads",
+    "art_ids": [
+      "ART-022"
+    ],
+    "size": [
+      1024,
+      1024
+    ],
+    "channels": "RGB",
+    "compression": "Normalmap",
+    "srgb": false,
+    "mipmaps": true,
+    "texture_group": "World",
+    "address_x": "Wrap",
+    "address_y": "Clamp"
+  },
+  {
+    "source": "ArtSource/v0.2.0/Roads/T_RoadPaved_D.png",
+    "target": "/Game/Built/Roads",
+    "art_ids": [
+      "ART-022"
+    ],
+    "size": [
+      1024,
+      1024
+    ],
+    "channels": "RGBA",
+    "compression": "Default",
+    "srgb": true,
+    "mipmaps": true,
+    "texture_group": "World",
+    "address_x": "Wrap",
+    "address_y": "Clamp"
+  },
+  {
+    "source": "ArtSource/v0.2.0/Roads/T_RoadPaved_N.png",
+    "target": "/Game/Built/Roads",
+    "art_ids": [
+      "ART-022"
+    ],
+    "size": [
+      1024,
+      1024
+    ],
+    "channels": "RGB",
+    "compression": "Normalmap",
+    "srgb": false,
+    "mipmaps": true,
+    "texture_group": "World",
+    "address_x": "Wrap",
+    "address_y": "Clamp"
+  },
+  {
+    "source": "ArtSource/v0.2.0/Roads/T_RoadSteps_D.png",
+    "target": "/Game/Built/Roads",
+    "art_ids": [
+      "ART-022"
+    ],
+    "size": [
+      1024,
+      1024
+    ],
+    "channels": "RGB",
+    "compression": "Default",
+    "srgb": true,
+    "mipmaps": true,
+    "texture_group": "World",
+    "address_x": "Wrap",
+    "address_y": "Wrap"
+  },
+  {
+    "source": "ArtSource/v0.2.0/Roads/T_RoadSteps_N.png",
+    "target": "/Game/Built/Roads",
+    "art_ids": [
+      "ART-022"
+    ],
+    "size": [
+      1024,
+      1024
+    ],
+    "channels": "RGB",
+    "compression": "Normalmap",
+    "srgb": false,
+    "mipmaps": true,
+    "texture_group": "World",
+    "address_x": "Wrap",
+    "address_y": "Wrap"
+  },
+  {
+    "source": "ArtSource/v0.2.0/Sect/SM_DisciplesQuarters.fbx",
+    "target": "/Game/Built/Sect",
+    "art_ids": [
+      "ART-019"
+    ],
+    "nanite": true,
+    "import_materials": false,
+    "one_material_slot": true,
+    "units": "centimetres",
+    "up": "Z",
+    "front": "+X"
+  },
+  {
+    "source": "ArtSource/v0.2.0/Sect/SM_EldersResidence.fbx",
+    "target": "/Game/Built/Sect",
+    "art_ids": [
+      "ART-019"
+    ],
+    "nanite": true,
+    "import_materials": false,
+    "one_material_slot": true,
+    "units": "centimetres",
+    "up": "Z",
+    "front": "+X"
+  },
+  {
+    "source": "ArtSource/v0.2.0/Sect/SM_MainHall.fbx",
+    "target": "/Game/Built/Sect",
+    "art_ids": [
+      "ART-019"
+    ],
+    "nanite": true,
+    "import_materials": false,
+    "one_material_slot": true,
+    "units": "centimetres",
+    "up": "Z",
+    "front": "+X"
+  },
+  {
+    "source": "ArtSource/v0.2.0/Sect/SM_MountainGate.fbx",
+    "target": "/Game/Built/Sect",
+    "art_ids": [
+      "ART-019"
+    ],
+    "nanite": true,
+    "import_materials": false,
+    "one_material_slot": true,
+    "units": "centimetres",
+    "up": "Z",
+    "front": "+X"
+  },
+  {
+    "source": "ArtSource/v0.2.0/Sect/SM_TrainingCourt.fbx",
+    "target": "/Game/Built/Sect",
+    "art_ids": [
+      "ART-019"
+    ],
+    "nanite": true,
+    "import_materials": false,
+    "one_material_slot": true,
+    "units": "centimetres",
+    "up": "Z",
+    "front": "+X"
+  },
+  {
+    "source": "ArtSource/v0.2.0/Sect/T_SectKit_D.png",
+    "target": "/Game/Built/Sect",
+    "art_ids": [
+      "ART-019",
+      "ART-020"
+    ],
+    "size": [
+      4096,
+      4096
+    ],
+    "channels": "RGB",
+    "compression": "Default",
+    "srgb": true,
+    "mipmaps": true,
+    "texture_group": "World",
+    "address_x": "Clamp",
+    "address_y": "Clamp"
+  },
+  {
+    "source": "ArtSource/v0.2.0/Sect/T_SectKit_N.png",
+    "target": "/Game/Built/Sect",
+    "art_ids": [
+      "ART-019",
+      "ART-020"
+    ],
+    "size": [
+      4096,
+      4096
+    ],
+    "channels": "RGB",
+    "compression": "Normalmap",
+    "srgb": false,
+    "mipmaps": true,
+    "texture_group": "World",
+    "address_x": "Clamp",
+    "address_y": "Clamp"
+  },
+  {
+    "source": "ArtSource/v0.2.0/Stages/SM_DisciplesQuarters_Frame.fbx",
+    "target": "/Game/Built/Stages",
+    "art_ids": [
+      "ART-020"
+    ],
+    "nanite": true,
+    "import_materials": false,
+    "one_material_slot": true,
+    "units": "centimetres",
+    "up": "Z",
+    "front": "+X"
+  },
+  {
+    "source": "ArtSource/v0.2.0/Stages/SM_DisciplesQuarters_Roof.fbx",
+    "target": "/Game/Built/Stages",
+    "art_ids": [
+      "ART-020"
+    ],
+    "nanite": true,
+    "import_materials": false,
+    "one_material_slot": true,
+    "units": "centimetres",
+    "up": "Z",
+    "front": "+X"
+  },
+  {
+    "source": "ArtSource/v0.2.0/Stages/SM_Dwelling_A_Frame.fbx",
+    "target": "/Game/Built/Stages",
+    "art_ids": [
+      "ART-020"
+    ],
+    "nanite": true,
+    "import_materials": false,
+    "one_material_slot": true,
+    "units": "centimetres",
+    "up": "Z",
+    "front": "+X"
+  },
+  {
+    "source": "ArtSource/v0.2.0/Stages/SM_Dwelling_A_Roof.fbx",
+    "target": "/Game/Built/Stages",
+    "art_ids": [
+      "ART-020"
+    ],
+    "nanite": true,
+    "import_materials": false,
+    "one_material_slot": true,
+    "units": "centimetres",
+    "up": "Z",
+    "front": "+X"
+  },
+  {
+    "source": "ArtSource/v0.2.0/Stages/SM_Dwelling_B_Frame.fbx",
+    "target": "/Game/Built/Stages",
+    "art_ids": [
+      "ART-020"
+    ],
+    "nanite": true,
+    "import_materials": false,
+    "one_material_slot": true,
+    "units": "centimetres",
+    "up": "Z",
+    "front": "+X"
+  },
+  {
+    "source": "ArtSource/v0.2.0/Stages/SM_Dwelling_B_Roof.fbx",
+    "target": "/Game/Built/Stages",
+    "art_ids": [
+      "ART-020"
+    ],
+    "nanite": true,
+    "import_materials": false,
+    "one_material_slot": true,
+    "units": "centimetres",
+    "up": "Z",
+    "front": "+X"
+  },
+  {
+    "source": "ArtSource/v0.2.0/Stages/SM_Dwelling_C_Frame.fbx",
+    "target": "/Game/Built/Stages",
+    "art_ids": [
+      "ART-020"
+    ],
+    "nanite": true,
+    "import_materials": false,
+    "one_material_slot": true,
+    "units": "centimetres",
+    "up": "Z",
+    "front": "+X"
+  },
+  {
+    "source": "ArtSource/v0.2.0/Stages/SM_Dwelling_C_Roof.fbx",
+    "target": "/Game/Built/Stages",
+    "art_ids": [
+      "ART-020"
+    ],
+    "nanite": true,
+    "import_materials": false,
+    "one_material_slot": true,
+    "units": "centimetres",
+    "up": "Z",
+    "front": "+X"
+  },
+  {
+    "source": "ArtSource/v0.2.0/Stages/SM_EldersResidence_Frame.fbx",
+    "target": "/Game/Built/Stages",
+    "art_ids": [
+      "ART-020"
+    ],
+    "nanite": true,
+    "import_materials": false,
+    "one_material_slot": true,
+    "units": "centimetres",
+    "up": "Z",
+    "front": "+X"
+  },
+  {
+    "source": "ArtSource/v0.2.0/Stages/SM_EldersResidence_Roof.fbx",
+    "target": "/Game/Built/Stages",
+    "art_ids": [
+      "ART-020"
+    ],
+    "nanite": true,
+    "import_materials": false,
+    "one_material_slot": true,
+    "units": "centimetres",
+    "up": "Z",
+    "front": "+X"
+  },
+  {
+    "source": "ArtSource/v0.2.0/Stages/SM_MainHall_Frame.fbx",
+    "target": "/Game/Built/Stages",
+    "art_ids": [
+      "ART-020"
+    ],
+    "nanite": true,
+    "import_materials": false,
+    "one_material_slot": true,
+    "units": "centimetres",
+    "up": "Z",
+    "front": "+X"
+  },
+  {
+    "source": "ArtSource/v0.2.0/Stages/SM_MainHall_Roof.fbx",
+    "target": "/Game/Built/Stages",
+    "art_ids": [
+      "ART-020"
+    ],
+    "nanite": true,
+    "import_materials": false,
+    "one_material_slot": true,
+    "units": "centimetres",
+    "up": "Z",
+    "front": "+X"
+  },
+  {
+    "source": "ArtSource/v0.2.0/Stages/SM_MarketSquare_Frame.fbx",
+    "target": "/Game/Built/Stages",
+    "art_ids": [
+      "ART-020"
+    ],
+    "nanite": true,
+    "import_materials": false,
+    "one_material_slot": true,
+    "units": "centimetres",
+    "up": "Z",
+    "front": "+X"
+  },
+  {
+    "source": "ArtSource/v0.2.0/Stages/SM_MarketSquare_Roof.fbx",
+    "target": "/Game/Built/Stages",
+    "art_ids": [
+      "ART-020"
+    ],
+    "nanite": true,
+    "import_materials": false,
+    "one_material_slot": true,
+    "units": "centimetres",
+    "up": "Z",
+    "front": "+X"
+  },
+  {
+    "source": "ArtSource/v0.2.0/Stages/SM_MountainGate_Frame.fbx",
+    "target": "/Game/Built/Stages",
+    "art_ids": [
+      "ART-020"
+    ],
+    "nanite": true,
+    "import_materials": false,
+    "one_material_slot": true,
+    "units": "centimetres",
+    "up": "Z",
+    "front": "+X"
+  },
+  {
+    "source": "ArtSource/v0.2.0/Stages/SM_MountainGate_Roof.fbx",
+    "target": "/Game/Built/Stages",
+    "art_ids": [
+      "ART-020"
+    ],
+    "nanite": true,
+    "import_materials": false,
+    "one_material_slot": true,
+    "units": "centimetres",
+    "up": "Z",
+    "front": "+X"
+  },
+  {
+    "source": "ArtSource/v0.2.0/Stages/SM_OutlineStake.fbx",
+    "target": "/Game/Built/Stages",
+    "art_ids": [
+      "ART-020"
+    ],
+    "nanite": true,
+    "import_materials": false,
+    "one_material_slot": true,
+    "units": "centimetres",
+    "up": "Z",
+    "front": "+X"
+  },
+  {
+    "source": "ArtSource/v0.2.0/Stages/SM_Storehouse_Frame.fbx",
+    "target": "/Game/Built/Stages",
+    "art_ids": [
+      "ART-020"
+    ],
+    "nanite": true,
+    "import_materials": false,
+    "one_material_slot": true,
+    "units": "centimetres",
+    "up": "Z",
+    "front": "+X"
+  },
+  {
+    "source": "ArtSource/v0.2.0/Stages/SM_Storehouse_Roof.fbx",
+    "target": "/Game/Built/Stages",
+    "art_ids": [
+      "ART-020"
+    ],
+    "nanite": true,
+    "import_materials": false,
+    "one_material_slot": true,
+    "units": "centimetres",
+    "up": "Z",
+    "front": "+X"
+  },
+  {
+    "source": "ArtSource/v0.2.0/Stages/SM_TrainingCourt_Frame.fbx",
+    "target": "/Game/Built/Stages",
+    "art_ids": [
+      "ART-020"
+    ],
+    "nanite": true,
+    "import_materials": false,
+    "one_material_slot": true,
+    "units": "centimetres",
+    "up": "Z",
+    "front": "+X"
+  },
+  {
+    "source": "ArtSource/v0.2.0/Stages/SM_TrainingCourt_Roof.fbx",
+    "target": "/Game/Built/Stages",
+    "art_ids": [
+      "ART-020"
+    ],
+    "nanite": true,
+    "import_materials": false,
+    "one_material_slot": true,
+    "units": "centimetres",
+    "up": "Z",
+    "front": "+X"
+  },
+  {
+    "source": "ArtSource/v0.2.0/Stages/SM_Well_Frame.fbx",
+    "target": "/Game/Built/Stages",
+    "art_ids": [
+      "ART-020"
+    ],
+    "nanite": true,
+    "import_materials": false,
+    "one_material_slot": true,
+    "units": "centimetres",
+    "up": "Z",
+    "front": "+X"
+  },
+  {
+    "source": "ArtSource/v0.2.0/Stages/SM_Well_Roof.fbx",
+    "target": "/Game/Built/Stages",
+    "art_ids": [
+      "ART-020"
+    ],
+    "nanite": true,
+    "import_materials": false,
+    "one_material_slot": true,
+    "units": "centimetres",
+    "up": "Z",
+    "front": "+X"
+  },
+  {
+    "source": "ArtSource/v0.2.0/Stages/SM_Workshop_Frame.fbx",
+    "target": "/Game/Built/Stages",
+    "art_ids": [
+      "ART-020"
+    ],
+    "nanite": true,
+    "import_materials": false,
+    "one_material_slot": true,
+    "units": "centimetres",
+    "up": "Z",
+    "front": "+X"
+  },
+  {
+    "source": "ArtSource/v0.2.0/Stages/SM_Workshop_Roof.fbx",
+    "target": "/Game/Built/Stages",
+    "art_ids": [
+      "ART-020"
+    ],
+    "nanite": true,
+    "import_materials": false,
+    "one_material_slot": true,
+    "units": "centimetres",
+    "up": "Z",
+    "front": "+X"
+  },
+  {
+    "source": "ArtSource/v0.2.0/Stages/T_MarkedOutline_D.png",
+    "target": "/Game/Built/Stages",
+    "art_ids": [
+      "ART-020"
+    ],
+    "size": [
+      1024,
+      1024
+    ],
+    "channels": "RGB",
+    "compression": "Default",
+    "srgb": true,
+    "mipmaps": true,
+    "texture_group": "World",
+    "address_x": "Wrap",
+    "address_y": "Wrap"
+  },
+  {
+    "source": "ArtSource/v0.2.0/Stages/T_MarkedOutline_N.png",
+    "target": "/Game/Built/Stages",
+    "art_ids": [
+      "ART-020"
+    ],
+    "size": [
+      1024,
+      1024
+    ],
+    "channels": "RGB",
+    "compression": "Normalmap",
+    "srgb": false,
+    "mipmaps": true,
+    "texture_group": "World",
+    "address_x": "Wrap",
+    "address_y": "Wrap"
+  },
+  {
+    "source": "ArtSource/v0.2.0/Terraces/T_Footing_D.png",
+    "target": "/Game/Built/Terraces",
+    "art_ids": [
+      "ART-021"
+    ],
+    "size": [
+      1024,
+      1024
+    ],
+    "channels": "RGB",
+    "compression": "Default",
+    "srgb": true,
+    "mipmaps": true,
+    "texture_group": "World",
+    "address_x": "Wrap",
+    "address_y": "Wrap"
+  },
+  {
+    "source": "ArtSource/v0.2.0/Terraces/T_Footing_N.png",
+    "target": "/Game/Built/Terraces",
+    "art_ids": [
+      "ART-021"
+    ],
+    "size": [
+      1024,
+      1024
+    ],
+    "channels": "RGB",
+    "compression": "Normalmap",
+    "srgb": false,
+    "mipmaps": true,
+    "texture_group": "World",
+    "address_x": "Wrap",
+    "address_y": "Wrap"
+  },
+  {
+    "source": "ArtSource/v0.2.0/Terraces/T_Terrace_D.png",
+    "target": "/Game/Built/Terraces",
+    "art_ids": [
+      "ART-021"
+    ],
+    "size": [
+      1024,
+      1024
+    ],
+    "channels": "RGB",
+    "compression": "Default",
+    "srgb": true,
+    "mipmaps": true,
+    "texture_group": "World",
+    "address_x": "Wrap",
+    "address_y": "Wrap"
+  },
+  {
+    "source": "ArtSource/v0.2.0/Terraces/T_Terrace_N.png",
+    "target": "/Game/Built/Terraces",
+    "art_ids": [
+      "ART-021"
+    ],
+    "size": [
+      1024,
+      1024
+    ],
+    "channels": "RGB",
+    "compression": "Normalmap",
+    "srgb": false,
+    "mipmaps": true,
+    "texture_group": "World",
+    "address_x": "Wrap",
+    "address_y": "Wrap"
+  },
+  {
+    "source": "ArtSource/v0.2.0/UI/T_UI_BuildBar.png",
+    "target": "/Game/UI/Art",
+    "art_ids": [
+      "ART-028"
+    ],
+    "size": [
+      96,
+      96
+    ],
+    "channels": "RGBA",
+    "compression": "UserInterface2D",
+    "srgb": true,
+    "mipmaps": false,
+    "texture_group": "UI",
+    "address_x": "Clamp",
+    "address_y": "Clamp"
+  },
+  {
+    "source": "ArtSource/v0.2.0/UI/T_UI_BuildEntry_Hover.png",
+    "target": "/Game/UI/Art",
+    "art_ids": [
+      "ART-028"
+    ],
+    "size": [
+      64,
+      64
+    ],
+    "channels": "RGBA",
+    "compression": "UserInterface2D",
+    "srgb": true,
+    "mipmaps": false,
+    "texture_group": "UI",
+    "address_x": "Clamp",
+    "address_y": "Clamp"
+  },
+  {
+    "source": "ArtSource/v0.2.0/UI/T_UI_BuildEntry_InHand.png",
+    "target": "/Game/UI/Art",
+    "art_ids": [
+      "ART-028"
+    ],
+    "size": [
+      64,
+      64
+    ],
+    "channels": "RGBA",
+    "compression": "UserInterface2D",
+    "srgb": true,
+    "mipmaps": false,
+    "texture_group": "UI",
+    "address_x": "Clamp",
+    "address_y": "Clamp"
+  },
+  {
+    "source": "ArtSource/v0.2.0/UI/T_UI_BuildEntry_Normal.png",
+    "target": "/Game/UI/Art",
+    "art_ids": [
+      "ART-028"
+    ],
+    "size": [
+      64,
+      64
+    ],
+    "channels": "RGBA",
+    "compression": "UserInterface2D",
+    "srgb": true,
+    "mipmaps": false,
+    "texture_group": "UI",
+    "address_x": "Clamp",
+    "address_y": "Clamp"
+  },
+  {
+    "source": "ArtSource/v0.2.0/UI/T_UI_BuildEntry_Pressed.png",
+    "target": "/Game/UI/Art",
+    "art_ids": [
+      "ART-028"
+    ],
+    "size": [
+      64,
+      64
+    ],
+    "channels": "RGBA",
+    "compression": "UserInterface2D",
+    "srgb": true,
+    "mipmaps": false,
+    "texture_group": "UI",
+    "address_x": "Clamp",
+    "address_y": "Clamp"
+  },
+  {
+    "source": "ArtSource/v0.2.0/UI/T_UI_BuildEntry_Unavailable.png",
+    "target": "/Game/UI/Art",
+    "art_ids": [
+      "ART-028"
+    ],
+    "size": [
+      64,
+      64
+    ],
+    "channels": "RGBA",
+    "compression": "UserInterface2D",
+    "srgb": true,
+    "mipmaps": false,
+    "texture_group": "UI",
+    "address_x": "Clamp",
+    "address_y": "Clamp"
+  },
+  {
+    "source": "ArtSource/v0.2.0/UI/T_UI_BuildTab_Hover.png",
+    "target": "/Game/UI/Art",
+    "art_ids": [
+      "ART-028"
+    ],
+    "size": [
+      64,
+      64
+    ],
+    "channels": "RGBA",
+    "compression": "UserInterface2D",
+    "srgb": true,
+    "mipmaps": false,
+    "texture_group": "UI",
+    "address_x": "Clamp",
+    "address_y": "Clamp"
+  },
+  {
+    "source": "ArtSource/v0.2.0/UI/T_UI_BuildTab_Normal.png",
+    "target": "/Game/UI/Art",
+    "art_ids": [
+      "ART-028"
+    ],
+    "size": [
+      64,
+      64
+    ],
+    "channels": "RGBA",
+    "compression": "UserInterface2D",
+    "srgb": true,
+    "mipmaps": false,
+    "texture_group": "UI",
+    "address_x": "Clamp",
+    "address_y": "Clamp"
+  },
+  {
+    "source": "ArtSource/v0.2.0/UI/T_UI_BuildTab_Pressed.png",
+    "target": "/Game/UI/Art",
+    "art_ids": [
+      "ART-028"
+    ],
+    "size": [
+      64,
+      64
+    ],
+    "channels": "RGBA",
+    "compression": "UserInterface2D",
+    "srgb": true,
+    "mipmaps": false,
+    "texture_group": "UI",
+    "address_x": "Clamp",
+    "address_y": "Clamp"
+  },
+  {
+    "source": "ArtSource/v0.2.0/UI/T_UI_BuildTab_Selected.png",
+    "target": "/Game/UI/Art",
+    "art_ids": [
+      "ART-028"
+    ],
+    "size": [
+      64,
+      64
+    ],
+    "channels": "RGBA",
+    "compression": "UserInterface2D",
+    "srgb": true,
+    "mipmaps": false,
+    "texture_group": "UI",
+    "address_x": "Clamp",
+    "address_y": "Clamp"
+  },
+  {
+    "source": "ArtSource/v0.2.0/UI/T_UI_Demolish_Hover.png",
+    "target": "/Game/UI/Art",
+    "art_ids": [
+      "ART-029"
+    ],
+    "size": [
+      64,
+      64
+    ],
+    "channels": "RGBA",
+    "compression": "UserInterface2D",
+    "srgb": true,
+    "mipmaps": false,
+    "texture_group": "UI",
+    "address_x": "Clamp",
+    "address_y": "Clamp"
+  },
+  {
+    "source": "ArtSource/v0.2.0/UI/T_UI_Demolish_Normal.png",
+    "target": "/Game/UI/Art",
+    "art_ids": [
+      "ART-029"
+    ],
+    "size": [
+      64,
+      64
+    ],
+    "channels": "RGBA",
+    "compression": "UserInterface2D",
+    "srgb": true,
+    "mipmaps": false,
+    "texture_group": "UI",
+    "address_x": "Clamp",
+    "address_y": "Clamp"
+  },
+  {
+    "source": "ArtSource/v0.2.0/UI/T_UI_Demolish_Pressed.png",
+    "target": "/Game/UI/Art",
+    "art_ids": [
+      "ART-029"
+    ],
+    "size": [
+      64,
+      64
+    ],
+    "channels": "RGBA",
+    "compression": "UserInterface2D",
+    "srgb": true,
+    "mipmaps": false,
+    "texture_group": "UI",
+    "address_x": "Clamp",
+    "address_y": "Clamp"
+  },
+  {
+    "source": "ArtSource/v0.2.0/UI/T_UI_Dialog.png",
+    "target": "/Game/UI/Art",
+    "art_ids": [
+      "ART-030"
+    ],
+    "size": [
+      96,
+      96
+    ],
+    "channels": "RGBA",
+    "compression": "UserInterface2D",
+    "srgb": true,
+    "mipmaps": false,
+    "texture_group": "UI",
+    "address_x": "Clamp",
+    "address_y": "Clamp"
+  },
+  {
+    "source": "ArtSource/v0.2.0/UI/T_UI_DialogButton_Hover.png",
+    "target": "/Game/UI/Art",
+    "art_ids": [
+      "ART-030"
+    ],
+    "size": [
+      64,
+      64
+    ],
+    "channels": "RGBA",
+    "compression": "UserInterface2D",
+    "srgb": true,
+    "mipmaps": false,
+    "texture_group": "UI",
+    "address_x": "Clamp",
+    "address_y": "Clamp"
+  },
+  {
+    "source": "ArtSource/v0.2.0/UI/T_UI_DialogButton_Normal.png",
+    "target": "/Game/UI/Art",
+    "art_ids": [
+      "ART-030"
+    ],
+    "size": [
+      64,
+      64
+    ],
+    "channels": "RGBA",
+    "compression": "UserInterface2D",
+    "srgb": true,
+    "mipmaps": false,
+    "texture_group": "UI",
+    "address_x": "Clamp",
+    "address_y": "Clamp"
+  },
+  {
+    "source": "ArtSource/v0.2.0/UI/T_UI_DialogButton_Pressed.png",
+    "target": "/Game/UI/Art",
+    "art_ids": [
+      "ART-030"
+    ],
+    "size": [
+      64,
+      64
+    ],
+    "channels": "RGBA",
+    "compression": "UserInterface2D",
+    "srgb": true,
+    "mipmaps": false,
+    "texture_group": "UI",
+    "address_x": "Clamp",
+    "address_y": "Clamp"
+  },
+  {
+    "source": "ArtSource/v0.2.0/UI/T_UI_DialogConfirm_Hover.png",
+    "target": "/Game/UI/Art",
+    "art_ids": [
+      "ART-030"
+    ],
+    "size": [
+      64,
+      64
+    ],
+    "channels": "RGBA",
+    "compression": "UserInterface2D",
+    "srgb": true,
+    "mipmaps": false,
+    "texture_group": "UI",
+    "address_x": "Clamp",
+    "address_y": "Clamp"
+  },
+  {
+    "source": "ArtSource/v0.2.0/UI/T_UI_DialogConfirm_Normal.png",
+    "target": "/Game/UI/Art",
+    "art_ids": [
+      "ART-030"
+    ],
+    "size": [
+      64,
+      64
+    ],
+    "channels": "RGBA",
+    "compression": "UserInterface2D",
+    "srgb": true,
+    "mipmaps": false,
+    "texture_group": "UI",
+    "address_x": "Clamp",
+    "address_y": "Clamp"
+  },
+  {
+    "source": "ArtSource/v0.2.0/UI/T_UI_DialogConfirm_Pressed.png",
+    "target": "/Game/UI/Art",
+    "art_ids": [
+      "ART-030"
+    ],
+    "size": [
+      64,
+      64
+    ],
+    "channels": "RGBA",
+    "compression": "UserInterface2D",
+    "srgb": true,
+    "mipmaps": false,
+    "texture_group": "UI",
+    "address_x": "Clamp",
+    "address_y": "Clamp"
+  },
+  {
+    "source": "ArtSource/v0.2.0/UI/T_UI_Picto_RightClick.png",
+    "target": "/Game/UI/Art",
+    "art_ids": [
+      "ART-013"
+    ],
+    "size": [
+      64,
+      64
+    ],
+    "channels": "RGBA",
+    "compression": "UserInterface2D",
+    "srgb": true,
+    "mipmaps": false,
+    "texture_group": "UI",
+    "address_x": "Clamp",
+    "address_y": "Clamp"
+  },
+  {
+    "source": "ArtSource/v0.2.0/UI/T_UI_Progress_Fill.png",
+    "target": "/Game/UI/Art",
+    "art_ids": [
+      "ART-029"
+    ],
+    "size": [
+      32,
+      16
+    ],
+    "channels": "RGBA",
+    "compression": "UserInterface2D",
+    "srgb": true,
+    "mipmaps": false,
+    "texture_group": "UI",
+    "address_x": "Clamp",
+    "address_y": "Clamp"
+  },
+  {
+    "source": "ArtSource/v0.2.0/UI/T_UI_Progress_Track.png",
+    "target": "/Game/UI/Art",
+    "art_ids": [
+      "ART-029"
+    ],
+    "size": [
+      32,
+      16
+    ],
+    "channels": "RGBA",
+    "compression": "UserInterface2D",
+    "srgb": true,
+    "mipmaps": false,
+    "texture_group": "UI",
+    "address_x": "Clamp",
+    "address_y": "Clamp"
+  },
+  {
+    "source": "ArtSource/v0.2.0/UI/T_UI_SelectPanel.png",
+    "target": "/Game/UI/Art",
+    "art_ids": [
+      "ART-029"
+    ],
+    "size": [
+      96,
+      96
+    ],
+    "channels": "RGBA",
+    "compression": "UserInterface2D",
+    "srgb": true,
+    "mipmaps": false,
+    "texture_group": "UI",
+    "address_x": "Clamp",
+    "address_y": "Clamp"
+  },
+  {
+    "source": "ArtSource/v0.2.0/UI/T_UI_Symbol_DisciplesQuarters.png",
+    "target": "/Game/UI/Art",
+    "art_ids": [
+      "ART-028"
+    ],
+    "size": [
+      96,
+      96
+    ],
+    "channels": "RGBA",
+    "compression": "UserInterface2D",
+    "srgb": true,
+    "mipmaps": false,
+    "texture_group": "UI",
+    "address_x": "Clamp",
+    "address_y": "Clamp"
+  },
+  {
+    "source": "ArtSource/v0.2.0/UI/T_UI_Symbol_Dwelling.png",
+    "target": "/Game/UI/Art",
+    "art_ids": [
+      "ART-028"
+    ],
+    "size": [
+      96,
+      96
+    ],
+    "channels": "RGBA",
+    "compression": "UserInterface2D",
+    "srgb": true,
+    "mipmaps": false,
+    "texture_group": "UI",
+    "address_x": "Clamp",
+    "address_y": "Clamp"
+  },
+  {
+    "source": "ArtSource/v0.2.0/UI/T_UI_Symbol_EldersResidence.png",
+    "target": "/Game/UI/Art",
+    "art_ids": [
+      "ART-028"
+    ],
+    "size": [
+      96,
+      96
+    ],
+    "channels": "RGBA",
+    "compression": "UserInterface2D",
+    "srgb": true,
+    "mipmaps": false,
+    "texture_group": "UI",
+    "address_x": "Clamp",
+    "address_y": "Clamp"
+  },
+  {
+    "source": "ArtSource/v0.2.0/UI/T_UI_Symbol_MainHall.png",
+    "target": "/Game/UI/Art",
+    "art_ids": [
+      "ART-028"
+    ],
+    "size": [
+      96,
+      96
+    ],
+    "channels": "RGBA",
+    "compression": "UserInterface2D",
+    "srgb": true,
+    "mipmaps": false,
+    "texture_group": "UI",
+    "address_x": "Clamp",
+    "address_y": "Clamp"
+  },
+  {
+    "source": "ArtSource/v0.2.0/UI/T_UI_Symbol_MarketSquare.png",
+    "target": "/Game/UI/Art",
+    "art_ids": [
+      "ART-028"
+    ],
+    "size": [
+      96,
+      96
+    ],
+    "channels": "RGBA",
+    "compression": "UserInterface2D",
+    "srgb": true,
+    "mipmaps": false,
+    "texture_group": "UI",
+    "address_x": "Clamp",
+    "address_y": "Clamp"
+  },
+  {
+    "source": "ArtSource/v0.2.0/UI/T_UI_Symbol_MountainGate.png",
+    "target": "/Game/UI/Art",
+    "art_ids": [
+      "ART-028"
+    ],
+    "size": [
+      96,
+      96
+    ],
+    "channels": "RGBA",
+    "compression": "UserInterface2D",
+    "srgb": true,
+    "mipmaps": false,
+    "texture_group": "UI",
+    "address_x": "Clamp",
+    "address_y": "Clamp"
+  },
+  {
+    "source": "ArtSource/v0.2.0/UI/T_UI_Symbol_Road.png",
+    "target": "/Game/UI/Art",
+    "art_ids": [
+      "ART-028"
+    ],
+    "size": [
+      96,
+      96
+    ],
+    "channels": "RGBA",
+    "compression": "UserInterface2D",
+    "srgb": true,
+    "mipmaps": false,
+    "texture_group": "UI",
+    "address_x": "Clamp",
+    "address_y": "Clamp"
+  },
+  {
+    "source": "ArtSource/v0.2.0/UI/T_UI_Symbol_Storehouse.png",
+    "target": "/Game/UI/Art",
+    "art_ids": [
+      "ART-028"
+    ],
+    "size": [
+      96,
+      96
+    ],
+    "channels": "RGBA",
+    "compression": "UserInterface2D",
+    "srgb": true,
+    "mipmaps": false,
+    "texture_group": "UI",
+    "address_x": "Clamp",
+    "address_y": "Clamp"
+  },
+  {
+    "source": "ArtSource/v0.2.0/UI/T_UI_Symbol_TrainingCourt.png",
+    "target": "/Game/UI/Art",
+    "art_ids": [
+      "ART-028"
+    ],
+    "size": [
+      96,
+      96
+    ],
+    "channels": "RGBA",
+    "compression": "UserInterface2D",
+    "srgb": true,
+    "mipmaps": false,
+    "texture_group": "UI",
+    "address_x": "Clamp",
+    "address_y": "Clamp"
+  },
+  {
+    "source": "ArtSource/v0.2.0/UI/T_UI_Symbol_Well.png",
+    "target": "/Game/UI/Art",
+    "art_ids": [
+      "ART-028"
+    ],
+    "size": [
+      96,
+      96
+    ],
+    "channels": "RGBA",
+    "compression": "UserInterface2D",
+    "srgb": true,
+    "mipmaps": false,
+    "texture_group": "UI",
+    "address_x": "Clamp",
+    "address_y": "Clamp"
+  },
+  {
+    "source": "ArtSource/v0.2.0/UI/T_UI_Symbol_Workshop.png",
+    "target": "/Game/UI/Art",
+    "art_ids": [
+      "ART-028"
+    ],
+    "size": [
+      96,
+      96
+    ],
+    "channels": "RGBA",
+    "compression": "UserInterface2D",
+    "srgb": true,
+    "mipmaps": false,
+    "texture_group": "UI",
+    "address_x": "Clamp",
+    "address_y": "Clamp"
+  },
+  {
+    "source": "ArtSource/v0.2.0/Village/SM_Dwelling_A.fbx",
+    "target": "/Game/Built/Village",
+    "art_ids": [
+      "ART-018"
+    ],
+    "nanite": true,
+    "import_materials": false,
+    "one_material_slot": true,
+    "units": "centimetres",
+    "up": "Z",
+    "front": "+X"
+  },
+  {
+    "source": "ArtSource/v0.2.0/Village/SM_Dwelling_B.fbx",
+    "target": "/Game/Built/Village",
+    "art_ids": [
+      "ART-018"
+    ],
+    "nanite": true,
+    "import_materials": false,
+    "one_material_slot": true,
+    "units": "centimetres",
+    "up": "Z",
+    "front": "+X"
+  },
+  {
+    "source": "ArtSource/v0.2.0/Village/SM_Dwelling_C.fbx",
+    "target": "/Game/Built/Village",
+    "art_ids": [
+      "ART-018"
+    ],
+    "nanite": true,
+    "import_materials": false,
+    "one_material_slot": true,
+    "units": "centimetres",
+    "up": "Z",
+    "front": "+X"
+  },
+  {
+    "source": "ArtSource/v0.2.0/Village/SM_MarketSquare.fbx",
+    "target": "/Game/Built/Village",
+    "art_ids": [
+      "ART-018"
+    ],
+    "nanite": true,
+    "import_materials": false,
+    "one_material_slot": true,
+    "units": "centimetres",
+    "up": "Z",
+    "front": "+X"
+  },
+  {
+    "source": "ArtSource/v0.2.0/Village/SM_Storehouse.fbx",
+    "target": "/Game/Built/Village",
+    "art_ids": [
+      "ART-018"
+    ],
+    "nanite": true,
+    "import_materials": false,
+    "one_material_slot": true,
+    "units": "centimetres",
+    "up": "Z",
+    "front": "+X"
+  },
+  {
+    "source": "ArtSource/v0.2.0/Village/SM_Well.fbx",
+    "target": "/Game/Built/Village",
+    "art_ids": [
+      "ART-018"
+    ],
+    "nanite": true,
+    "import_materials": false,
+    "one_material_slot": true,
+    "units": "centimetres",
+    "up": "Z",
+    "front": "+X"
+  },
+  {
+    "source": "ArtSource/v0.2.0/Village/SM_Workshop.fbx",
+    "target": "/Game/Built/Village",
+    "art_ids": [
+      "ART-018"
+    ],
+    "nanite": true,
+    "import_materials": false,
+    "one_material_slot": true,
+    "units": "centimetres",
+    "up": "Z",
+    "front": "+X"
+  },
+  {
+    "source": "ArtSource/v0.2.0/Village/T_VillageKit_D.png",
+    "target": "/Game/Built/Village",
+    "art_ids": [
+      "ART-018",
+      "ART-020"
+    ],
+    "size": [
+      4096,
+      4096
+    ],
+    "channels": "RGB",
+    "compression": "Default",
+    "srgb": true,
+    "mipmaps": true,
+    "texture_group": "World",
+    "address_x": "Clamp",
+    "address_y": "Clamp"
+  },
+  {
+    "source": "ArtSource/v0.2.0/Village/T_VillageKit_N.png",
+    "target": "/Game/Built/Village",
+    "art_ids": [
+      "ART-018",
+      "ART-020"
+    ],
+    "size": [
+      4096,
+      4096
+    ],
+    "channels": "RGB",
+    "compression": "Normalmap",
+    "srgb": false,
+    "mipmaps": true,
+    "texture_group": "World",
+    "address_x": "Clamp",
+    "address_y": "Clamp"
+  }
+]

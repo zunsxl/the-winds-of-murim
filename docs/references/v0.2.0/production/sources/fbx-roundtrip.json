@@ -1,0 +1,211 @@
+{
+  "status": "PASS",
+  "checks": [
+    {
+      "file": "Stages/SM_Dwelling_A_Frame.fbx",
+      "pass": true,
+      "errors": []
+    },
+    {
+      "file": "Stages/SM_Dwelling_A_Roof.fbx",
+      "pass": true,
+      "errors": []
+    },
+    {
+      "file": "Village/SM_Dwelling_A.fbx",
+      "pass": true,
+      "errors": []
+    },
+    {
+      "file": "Stages/SM_Dwelling_B_Frame.fbx",
+      "pass": true,
+      "errors": []
+    },
+    {
+      "file": "Stages/SM_Dwelling_B_Roof.fbx",
+      "pass": true,
+      "errors": []
+    },
+    {
+      "file": "Village/SM_Dwelling_B.fbx",
+      "pass": true,
+      "errors": []
+    },
+    {
+      "file": "Stages/SM_Dwelling_C_Frame.fbx",
+      "pass": true,
+      "errors": []
+    },
+    {
+      "file": "Stages/SM_Dwelling_C_Roof.fbx",
+      "pass": true,
+      "errors": []
+    },
+    {
+      "file": "Village/SM_Dwelling_C.fbx",
+      "pass": true,
+      "errors": []
+    },
+    {
+      "file": "Stages/SM_Storehouse_Frame.fbx",
+      "pass": true,
+      "errors": []
+    },
+    {
+      "file": "Stages/SM_Storehouse_Roof.fbx",
+      "pass": true,
+      "errors": []
+    },
+    {
+      "file": "Village/SM_Storehouse.fbx",
+      "pass": true,
+      "errors": []
+    },
+    {
+      "file": "Stages/SM_Workshop_Frame.fbx",
+      "pass": true,
+      "errors": []
+    },
+    {
+      "file": "Stages/SM_Workshop_Roof.fbx",
+      "pass": true,
+      "errors": []
+    },
+    {
+      "file": "Village/SM_Workshop.fbx",
+      "pass": true,
+      "errors": []
+    },
+    {
+      "file": "Stages/SM_Well_Frame.fbx",
+      "pass": true,
+      "errors": []
+    },
+    {
+      "file": "Stages/SM_Well_Roof.fbx",
+      "pass": true,
+      "errors": []
+    },
+    {
+      "file": "Village/SM_Well.fbx",
+      "pass": true,
+      "errors": []
+    },
+    {
+      "file": "Stages/SM_MarketSquare_Frame.fbx",
+      "pass": true,
+      "errors": []
+    },
+    {
+      "file": "Stages/SM_MarketSquare_Roof.fbx",
+      "pass": true,
+      "errors": []
+    },
+    {
+      "file": "Village/SM_MarketSquare.fbx",
+      "pass": true,
+      "errors": []
+    },
+    {
+      "file": "Stages/SM_MountainGate_Frame.fbx",
+      "pass": true,
+      "errors": []
+    },
+    {
+      "file": "Stages/SM_MountainGate_Roof.fbx",
+      "pass": true,
+      "errors": []
+    },
+    {
+      "file": "Sect/SM_MountainGate.fbx",
+      "pass": true,
+      "errors": []
+    },
+    {
+      "file": "Stages/SM_MainHall_Frame.fbx",
+      "pass": true,
+      "errors": []
+    },
+    {
+      "file": "Stages/SM_MainHall_Roof.fbx",
+      "pass": true,
+      "errors": []
+    },
+    {
+      "file": "Sect/SM_MainHall.fbx",
+      "pass": true,
+      "errors": []
+    },
+    {
+      "file": "Stages/SM_TrainingCourt_Frame.fbx",
+      "pass": true,
+      "errors": []
+    },
+    {
+      "file": "Stages/SM_TrainingCourt_Roof.fbx",
+      "pass": true,
+      "errors": []
+    },
+    {
+      "file": "Sect/SM_TrainingCourt.fbx",
+      "pass": true,
+      "errors": []
+    },
+    {
+      "file": "Stages/SM_DisciplesQuarters_Frame.fbx",
+      "pass": true,
+      "errors": []
+    },
+    {
+      "file": "Stages/SM_DisciplesQuarters_Roof.fbx",
+      "pass": true,
+      "errors": []
+    },
+    {
+      "file": "Sect/SM_DisciplesQuarters.fbx",
+      "pass": true,
+      "errors": []
+    },
+    {
+      "file": "Stages/SM_EldersResidence_Frame.fbx",
+      "pass": true,
+      "errors": []
+    },
+    {
+      "file": "Stages/SM_EldersResidence_Roof.fbx",
+      "pass": true,
+      "errors": []
+    },
+    {
+      "file": "Sect/SM_EldersResidence.fbx",
+      "pass": true,
+      "errors": []
+    },
+    {
+      "file": "Stages/SM_OutlineStake.fbx",
+      "pass": true,
+      "errors": []
+    },
+    {
+      "file": "Bridges/SM_BridgeEarth_Span.fbx",
+      "pass": true,
+      "errors": []
+    },
+    {
+      "file": "Bridges/SM_BridgeEarth_End.fbx",
+      "pass": true,
+      "errors": []
+    },
+    {
+      "file": "Bridges/SM_BridgePaved_Span.fbx",
+      "pass": true,
+      "errors": []
+    },
+    {
+      "file": "Bridges/SM_BridgePaved_End.fbx",
+      "pass": true,
+      "errors": []
+    }
+  ],
+  "scope": "Blender binary FBX reimport; Unreal import remains pending."
+}

@@ -1,0 +1,23 @@
+{
+  "scope": "Designer review of the actual Blender source renders. This is not Unreal playtest approval or a baseline capture.",
+  "result": "Source gallery accepted for delivery",
+  "architecture": {
+    "Dwelling_A": "Single gable and covered porch; exposed frame, unfinished shell and closed finished walls are distinct.",
+    "Dwelling_B": "Offset subordinate wing gives a distinct stepped silhouette; both parts remain within the footprint.",
+    "Dwelling_C": "Cross-gabled entrance distinguishes the third plan; timber and plaster remain consistent with the village set.",
+    "Storehouse": "Enclosed long building with central timber doors and complete tiled roof.",
+    "Workshop": "Open front remains readable in the finished state; temporary diagonal bracing distinguishes the roofed shell.",
+    "Well": "Roof frame has tie beams and vertical supports. The roofed shell has a low incomplete rim and temporary brace; the finished well gains a capped rim and winding mechanism.",
+    "MarketSquare": "Open earthen centre and empty perimeter shelters; material scale corrected, and rafters stay beneath the curved tiles.",
+    "MountainGate": "Freestanding gateway; frame trusses now meet their supports, shell has a temporary brace, finished state has entry steps.",
+    "MainHall": "Broad hipped roof, restrained cinnabar columns and raised masonry; frame follows the hipped roof profile.",
+    "TrainingCourt": "Open paved centre; incomplete paving distinguishes the roofed shell; shelter rafters remain below the roof surface.",
+    "DisciplesQuarters": "Long repeated residential entrances without overlapping door/window panels.",
+    "EldersResidence": "Compact formal main residence with a subordinate roofed wing; staged forms remain coherent."
+  },
+  "bridges": "Timber and stone remain distinct. Joined span/end views were inspected; timber end braces were corrected to remain below the sloped deck. Engine bank placement and end-height scaling remain pending.",
+  "surfaces": "Colour and normal maps inspected as flat textures and on simple study geometry. Texture scale in study geometry corrected. Automated seamless-edge and road-opacity checks passed.",
+  "interface": "Project-native paper-and-ink artwork retained from the earlier source pass. All 35 UI PNGs and six world marks are exposed in the gallery. Engine-size contrast and shader behaviour require integrated captures.",
+  "presentation": "Source renders are unretouched. Concept references are separate and explicitly labelled. Browser filter, search, enlarged image and narrow layout were checked.",
+  "release_acceptance": "Pending the engine-only checks enumerated in delivery-status.json. No owner approval or Unreal baseline is inferred."
+}

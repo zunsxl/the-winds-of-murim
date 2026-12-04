@@ -1,0 +1,1523 @@
+{
+  "status": "PASS",
+  "checks": [
+    {
+      "pass": true,
+      "check": "61 contracted PNGs enumerated"
+    },
+    {
+      "pass": true,
+      "check": "PNG filename coverage exactly matches contract"
+    },
+    {
+      "pass": true,
+      "check": "Village/T_VillageKit_D.png dimensions and channels"
+    },
+    {
+      "pass": true,
+      "check": "Village/T_VillageKit_N.png dimensions and channels"
+    },
+    {
+      "pass": true,
+      "check": "Village/T_VillageKit_N.png tangent normals point outward"
+    },
+    {
+      "pass": true,
+      "check": "Sect/T_SectKit_D.png dimensions and channels"
+    },
+    {
+      "pass": true,
+      "check": "Sect/T_SectKit_N.png dimensions and channels"
+    },
+    {
+      "pass": true,
+      "check": "Sect/T_SectKit_N.png tangent normals point outward"
+    },
+    {
+      "pass": true,
+      "check": "Bridges/T_BridgeEarth_D.png dimensions and channels"
+    },
+    {
+      "pass": true,
+      "check": "Bridges/T_BridgeEarth_N.png dimensions and channels"
+    },
+    {
+      "pass": true,
+      "check": "Bridges/T_BridgeEarth_N.png tangent normals point outward"
+    },
+    {
+      "pass": true,
+      "check": "Bridges/T_BridgePaved_D.png dimensions and channels"
+    },
+    {
+      "pass": true,
+      "check": "Bridges/T_BridgePaved_N.png dimensions and channels"
+    },
+    {
+      "pass": true,
+      "check": "Bridges/T_BridgePaved_N.png tangent normals point outward"
+    },
+    {
+      "pass": true,
+      "check": "Stages/T_MarkedOutline_D.png dimensions and channels"
+    },
+    {
+      "pass": true,
+      "check": "Stages/T_MarkedOutline_D.png seamless left/right (<=2 levels)"
+    },
+    {
+      "pass": true,
+      "check": "Stages/T_MarkedOutline_D.png seamless top/bottom (<=2 levels)"
+    },
+    {
+      "pass": true,
+      "check": "Stages/T_MarkedOutline_N.png dimensions and channels"
+    },
+    {
+      "pass": true,
+      "check": "Stages/T_MarkedOutline_N.png seamless left/right (<=2 levels)"
+    },
+    {
+      "pass": true,
+      "check": "Stages/T_MarkedOutline_N.png seamless top/bottom (<=2 levels)"
+    },
+    {
+      "pass": true,
+      "check": "Stages/T_MarkedOutline_N.png tangent normals point outward"
+    },
+    {
+      "pass": true,
+      "check": "Terraces/T_Terrace_D.png dimensions and channels"
+    },
+    {
+      "pass": true,
+      "check": "Terraces/T_Terrace_D.png seamless left/right (<=2 levels)"
+    },
+    {
+      "pass": true,
+      "check": "Terraces/T_Terrace_D.png seamless top/bottom (<=2 levels)"
+    },
+    {
+      "pass": true,
+      "check": "Terraces/T_Terrace_N.png dimensions and channels"
+    },
+    {
+      "pass": true,
+      "check": "Terraces/T_Terrace_N.png seamless left/right (<=2 levels)"
+    },
+    {
+      "pass": true,
+      "check": "Terraces/T_Terrace_N.png seamless top/bottom (<=2 levels)"
+    },
+    {
+      "pass": true,
+      "check": "Terraces/T_Terrace_N.png tangent normals point outward"
+    },
+    {
+      "pass": true,
+      "check": "Terraces/T_Footing_D.png dimensions and channels"
+    },
+    {
+      "pass": true,
+      "check": "Terraces/T_Footing_D.png seamless left/right (<=2 levels)"
+    },
+    {
+      "pass": true,
+      "check": "Terraces/T_Footing_D.png seamless top/bottom (<=2 levels)"
+    },
+    {
+      "pass": true,
+      "check": "Terraces/T_Footing_N.png dimensions and channels"
+    },
+    {
+      "pass": true,
+      "check": "Terraces/T_Footing_N.png seamless left/right (<=2 levels)"
+    },
+    {
+      "pass": true,
+      "check": "Terraces/T_Footing_N.png seamless top/bottom (<=2 levels)"
+    },
+    {
+      "pass": true,
+      "check": "Terraces/T_Footing_N.png tangent normals point outward"
+    },
+    {
+      "pass": true,
+      "check": "Roads/T_RoadEarth_D.png dimensions and channels"
+    },
+    {
+      "pass": true,
+      "check": "Roads/T_RoadEarth_D.png outer rows transparent"
+    },
+    {
+      "pass": true,
+      "check": "Roads/T_RoadEarth_D.png full alpha within outer eighth"
+    },
+    {
+      "pass": true,
+      "check": "Roads/T_RoadEarth_D.png seamless left/right (<=2 levels)"
+    },
+    {
+      "pass": true,
+      "check": "Roads/T_RoadEarth_N.png dimensions and channels"
+    },
+    {
+      "pass": true,
+      "check": "Roads/T_RoadEarth_N.png seamless left/right (<=2 levels)"
+    },
+    {
+      "pass": true,
+      "check": "Roads/T_RoadEarth_N.png tangent normals point outward"
+    },
+    {
+      "pass": true,
+      "check": "Roads/T_RoadPaved_D.png dimensions and channels"
+    },
+    {
+      "pass": true,
+      "check": "Roads/T_RoadPaved_D.png outer rows transparent"
+    },
+    {
+      "pass": true,
+      "check": "Roads/T_RoadPaved_D.png full alpha within outer eighth"
+    },
+    {
+      "pass": true,
+      "check": "Roads/T_RoadPaved_D.png seamless left/right (<=2 levels)"
+    },
+    {
+      "pass": true,
+      "check": "Roads/T_RoadPaved_N.png dimensions and channels"
+    },
+    {
+      "pass": true,
+      "check": "Roads/T_RoadPaved_N.png seamless left/right (<=2 levels)"
+    },
+    {
+      "pass": true,
+      "check": "Roads/T_RoadPaved_N.png tangent normals point outward"
+    },
+    {
+      "pass": true,
+      "check": "Roads/T_RoadSteps_D.png dimensions and channels"
+    },
+    {
+      "pass": true,
+      "check": "Roads/T_RoadSteps_D.png seamless left/right (<=2 levels)"
+    },
+    {
+      "pass": true,
+      "check": "Roads/T_RoadSteps_D.png seamless top/bottom (<=2 levels)"
+    },
+    {
+      "pass": true,
+      "check": "Roads/T_RoadSteps_N.png dimensions and channels"
+    },
+    {
+      "pass": true,
+      "check": "Roads/T_RoadSteps_N.png seamless left/right (<=2 levels)"
+    },
+    {
+      "pass": true,
+      "check": "Roads/T_RoadSteps_N.png seamless top/bottom (<=2 levels)"
+    },
+    {
+      "pass": true,
+      "check": "Roads/T_RoadSteps_N.png tangent normals point outward"
+    },
+    {
+      "pass": true,
+      "check": "Ghost/T_Ghost_Valid.png dimensions and channels"
+    },
+    {
+      "pass": true,
+      "check": "Ghost/T_Ghost_Refused.png dimensions and channels"
+    },
+    {
+      "pass": true,
+      "check": "Ghost/T_Overlay_Village.png dimensions and channels"
+    },
+    {
+      "pass": true,
+      "check": "Ghost/T_Overlay_Village.png at least half fully transparent"
+    },
+    {
+      "pass": true,
+      "check": "Ghost/T_Overlay_Sect.png dimensions and channels"
+    },
+    {
+      "pass": true,
+      "check": "Ghost/T_Overlay_Sect.png at least half fully transparent"
+    },
+    {
+      "pass": true,
+      "check": "Ghost/T_World_SelectCorner.png dimensions and channels"
+    },
+    {
+      "pass": true,
+      "check": "Ghost/T_UI_ReasonLabel.png dimensions and channels"
+    },
+    {
+      "pass": true,
+      "check": "UI/T_UI_BuildBar.png dimensions and channels"
+    },
+    {
+      "pass": true,
+      "check": "UI/T_UI_SelectPanel.png dimensions and channels"
+    },
+    {
+      "pass": true,
+      "check": "UI/T_UI_Dialog.png dimensions and channels"
+    },
+    {
+      "pass": true,
+      "check": "UI/T_UI_BuildTab_Normal.png dimensions and channels"
+    },
+    {
+      "pass": true,
+      "check": "UI/T_UI_BuildTab_Hover.png dimensions and channels"
+    },
+    {
+      "pass": true,
+      "check": "UI/T_UI_BuildTab_Pressed.png dimensions and channels"
+    },
+    {
+      "pass": true,
+      "check": "UI/T_UI_BuildTab_Selected.png dimensions and channels"
+    },
+    {
+      "pass": true,
+      "check": "UI/T_UI_BuildEntry_Normal.png dimensions and channels"
+    },
+    {
+      "pass": true,
+      "check": "UI/T_UI_BuildEntry_Hover.png dimensions and channels"
+    },
+    {
+      "pass": true,
+      "check": "UI/T_UI_BuildEntry_Pressed.png dimensions and channels"
+    },
+    {
+      "pass": true,
+      "check": "UI/T_UI_BuildEntry_InHand.png dimensions and channels"
+    },
+    {
+      "pass": true,
+      "check": "UI/T_UI_BuildEntry_Unavailable.png dimensions and channels"
+    },
+    {
+      "pass": true,
+      "check": "UI/T_UI_Demolish_Normal.png dimensions and channels"
+    },
+    {
+      "pass": true,
+      "check": "UI/T_UI_Demolish_Hover.png dimensions and channels"
+    },
+    {
+      "pass": true,
+      "check": "UI/T_UI_Demolish_Pressed.png dimensions and channels"
+    },
+    {
+      "pass": true,
+      "check": "UI/T_UI_DialogConfirm_Normal.png dimensions and channels"
+    },
+    {
+      "pass": true,
+      "check": "UI/T_UI_DialogConfirm_Hover.png dimensions and channels"
+    },
+    {
+      "pass": true,
+      "check": "UI/T_UI_DialogConfirm_Pressed.png dimensions and channels"
+    },
+    {
+      "pass": true,
+      "check": "UI/T_UI_DialogButton_Normal.png dimensions and channels"
+    },
+    {
+      "pass": true,
+      "check": "UI/T_UI_DialogButton_Hover.png dimensions and channels"
+    },
+    {
+      "pass": true,
+      "check": "UI/T_UI_DialogButton_Pressed.png dimensions and channels"
+    },
+    {
+      "pass": true,
+      "check": "UI/T_UI_Symbol_Dwelling.png dimensions and channels"
+    },
+    {
+      "pass": true,
+      "check": "UI/T_UI_Symbol_Storehouse.png dimensions and channels"
+    },
+    {
+      "pass": true,
+      "check": "UI/T_UI_Symbol_Workshop.png dimensions and channels"
+    },
+    {
+      "pass": true,
+      "check": "UI/T_UI_Symbol_Well.png dimensions and channels"
+    },
+    {
+      "pass": true,
+      "check": "UI/T_UI_Symbol_MarketSquare.png dimensions and channels"
+    },
+    {
+      "pass": true,
+      "check": "UI/T_UI_Symbol_MountainGate.png dimensions and channels"
+    },
+    {
+      "pass": true,
+      "check": "UI/T_UI_Symbol_MainHall.png dimensions and channels"
+    },
+    {
+      "pass": true,
+      "check": "UI/T_UI_Symbol_TrainingCourt.png dimensions and channels"
+    },
+    {
+      "pass": true,
+      "check": "UI/T_UI_Symbol_DisciplesQuarters.png dimensions and channels"
+    },
+    {
+      "pass": true,
+      "check": "UI/T_UI_Symbol_EldersResidence.png dimensions and channels"
+    },
+    {
+      "pass": true,
+      "check": "UI/T_UI_Symbol_Road.png dimensions and channels"
+    },
+    {
+      "pass": true,
+      "check": "UI/T_UI_Picto_RightClick.png dimensions and channels"
+    },
+    {
+      "pass": true,
+      "check": "UI/T_UI_Progress_Track.png dimensions and channels"
+    },
+    {
+      "pass": true,
+      "check": "UI/T_UI_Progress_Fill.png dimensions and channels"
+    },
+    {
+      "pass": true,
+      "check": "41 contracted FBX meshes"
+    },
+    {
+      "pass": true,
+      "check": "FBX filenames exactly match independent technical contract"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_Dwelling_A_Frame.fbx triangle budget"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_Dwelling_A_Frame.fbx one material and UV0"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_Dwelling_A_Frame.fbx binary FBX"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_Dwelling_A_Frame.fbx footprint"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_Dwelling_A_Frame.fbx 0.6m buried base"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_Dwelling_A_Frame.fbx plan radius"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_Dwelling_A_Frame.fbx maximum height"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_Dwelling_A_Roof.fbx triangle budget"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_Dwelling_A_Roof.fbx one material and UV0"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_Dwelling_A_Roof.fbx binary FBX"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_Dwelling_A_Roof.fbx footprint"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_Dwelling_A_Roof.fbx 0.6m buried base"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_Dwelling_A_Roof.fbx plan radius"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_Dwelling_A_Roof.fbx maximum height"
+    },
+    {
+      "pass": true,
+      "check": "Village/SM_Dwelling_A.fbx triangle budget"
+    },
+    {
+      "pass": true,
+      "check": "Village/SM_Dwelling_A.fbx one material and UV0"
+    },
+    {
+      "pass": true,
+      "check": "Village/SM_Dwelling_A.fbx binary FBX"
+    },
+    {
+      "pass": true,
+      "check": "Village/SM_Dwelling_A.fbx footprint"
+    },
+    {
+      "pass": true,
+      "check": "Village/SM_Dwelling_A.fbx 0.6m buried base"
+    },
+    {
+      "pass": true,
+      "check": "Village/SM_Dwelling_A.fbx plan radius"
+    },
+    {
+      "pass": true,
+      "check": "Village/SM_Dwelling_A.fbx finished height tolerance"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_Dwelling_B_Frame.fbx triangle budget"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_Dwelling_B_Frame.fbx one material and UV0"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_Dwelling_B_Frame.fbx binary FBX"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_Dwelling_B_Frame.fbx footprint"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_Dwelling_B_Frame.fbx 0.6m buried base"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_Dwelling_B_Frame.fbx plan radius"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_Dwelling_B_Frame.fbx maximum height"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_Dwelling_B_Roof.fbx triangle budget"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_Dwelling_B_Roof.fbx one material and UV0"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_Dwelling_B_Roof.fbx binary FBX"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_Dwelling_B_Roof.fbx footprint"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_Dwelling_B_Roof.fbx 0.6m buried base"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_Dwelling_B_Roof.fbx plan radius"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_Dwelling_B_Roof.fbx maximum height"
+    },
+    {
+      "pass": true,
+      "check": "Village/SM_Dwelling_B.fbx triangle budget"
+    },
+    {
+      "pass": true,
+      "check": "Village/SM_Dwelling_B.fbx one material and UV0"
+    },
+    {
+      "pass": true,
+      "check": "Village/SM_Dwelling_B.fbx binary FBX"
+    },
+    {
+      "pass": true,
+      "check": "Village/SM_Dwelling_B.fbx footprint"
+    },
+    {
+      "pass": true,
+      "check": "Village/SM_Dwelling_B.fbx 0.6m buried base"
+    },
+    {
+      "pass": true,
+      "check": "Village/SM_Dwelling_B.fbx plan radius"
+    },
+    {
+      "pass": true,
+      "check": "Village/SM_Dwelling_B.fbx finished height tolerance"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_Dwelling_C_Frame.fbx triangle budget"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_Dwelling_C_Frame.fbx one material and UV0"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_Dwelling_C_Frame.fbx binary FBX"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_Dwelling_C_Frame.fbx footprint"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_Dwelling_C_Frame.fbx 0.6m buried base"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_Dwelling_C_Frame.fbx plan radius"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_Dwelling_C_Frame.fbx maximum height"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_Dwelling_C_Roof.fbx triangle budget"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_Dwelling_C_Roof.fbx one material and UV0"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_Dwelling_C_Roof.fbx binary FBX"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_Dwelling_C_Roof.fbx footprint"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_Dwelling_C_Roof.fbx 0.6m buried base"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_Dwelling_C_Roof.fbx plan radius"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_Dwelling_C_Roof.fbx maximum height"
+    },
+    {
+      "pass": true,
+      "check": "Village/SM_Dwelling_C.fbx triangle budget"
+    },
+    {
+      "pass": true,
+      "check": "Village/SM_Dwelling_C.fbx one material and UV0"
+    },
+    {
+      "pass": true,
+      "check": "Village/SM_Dwelling_C.fbx binary FBX"
+    },
+    {
+      "pass": true,
+      "check": "Village/SM_Dwelling_C.fbx footprint"
+    },
+    {
+      "pass": true,
+      "check": "Village/SM_Dwelling_C.fbx 0.6m buried base"
+    },
+    {
+      "pass": true,
+      "check": "Village/SM_Dwelling_C.fbx plan radius"
+    },
+    {
+      "pass": true,
+      "check": "Village/SM_Dwelling_C.fbx finished height tolerance"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_Storehouse_Frame.fbx triangle budget"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_Storehouse_Frame.fbx one material and UV0"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_Storehouse_Frame.fbx binary FBX"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_Storehouse_Frame.fbx footprint"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_Storehouse_Frame.fbx 0.6m buried base"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_Storehouse_Frame.fbx plan radius"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_Storehouse_Frame.fbx maximum height"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_Storehouse_Roof.fbx triangle budget"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_Storehouse_Roof.fbx one material and UV0"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_Storehouse_Roof.fbx binary FBX"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_Storehouse_Roof.fbx footprint"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_Storehouse_Roof.fbx 0.6m buried base"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_Storehouse_Roof.fbx plan radius"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_Storehouse_Roof.fbx maximum height"
+    },
+    {
+      "pass": true,
+      "check": "Village/SM_Storehouse.fbx triangle budget"
+    },
+    {
+      "pass": true,
+      "check": "Village/SM_Storehouse.fbx one material and UV0"
+    },
+    {
+      "pass": true,
+      "check": "Village/SM_Storehouse.fbx binary FBX"
+    },
+    {
+      "pass": true,
+      "check": "Village/SM_Storehouse.fbx footprint"
+    },
+    {
+      "pass": true,
+      "check": "Village/SM_Storehouse.fbx 0.6m buried base"
+    },
+    {
+      "pass": true,
+      "check": "Village/SM_Storehouse.fbx plan radius"
+    },
+    {
+      "pass": true,
+      "check": "Village/SM_Storehouse.fbx finished height tolerance"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_Workshop_Frame.fbx triangle budget"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_Workshop_Frame.fbx one material and UV0"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_Workshop_Frame.fbx binary FBX"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_Workshop_Frame.fbx footprint"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_Workshop_Frame.fbx 0.6m buried base"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_Workshop_Frame.fbx plan radius"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_Workshop_Frame.fbx maximum height"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_Workshop_Roof.fbx triangle budget"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_Workshop_Roof.fbx one material and UV0"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_Workshop_Roof.fbx binary FBX"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_Workshop_Roof.fbx footprint"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_Workshop_Roof.fbx 0.6m buried base"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_Workshop_Roof.fbx plan radius"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_Workshop_Roof.fbx maximum height"
+    },
+    {
+      "pass": true,
+      "check": "Village/SM_Workshop.fbx triangle budget"
+    },
+    {
+      "pass": true,
+      "check": "Village/SM_Workshop.fbx one material and UV0"
+    },
+    {
+      "pass": true,
+      "check": "Village/SM_Workshop.fbx binary FBX"
+    },
+    {
+      "pass": true,
+      "check": "Village/SM_Workshop.fbx footprint"
+    },
+    {
+      "pass": true,
+      "check": "Village/SM_Workshop.fbx 0.6m buried base"
+    },
+    {
+      "pass": true,
+      "check": "Village/SM_Workshop.fbx plan radius"
+    },
+    {
+      "pass": true,
+      "check": "Village/SM_Workshop.fbx finished height tolerance"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_Well_Frame.fbx triangle budget"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_Well_Frame.fbx one material and UV0"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_Well_Frame.fbx binary FBX"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_Well_Frame.fbx footprint"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_Well_Frame.fbx 0.6m buried base"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_Well_Frame.fbx plan radius"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_Well_Frame.fbx maximum height"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_Well_Roof.fbx triangle budget"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_Well_Roof.fbx one material and UV0"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_Well_Roof.fbx binary FBX"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_Well_Roof.fbx footprint"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_Well_Roof.fbx 0.6m buried base"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_Well_Roof.fbx plan radius"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_Well_Roof.fbx maximum height"
+    },
+    {
+      "pass": true,
+      "check": "Village/SM_Well.fbx triangle budget"
+    },
+    {
+      "pass": true,
+      "check": "Village/SM_Well.fbx one material and UV0"
+    },
+    {
+      "pass": true,
+      "check": "Village/SM_Well.fbx binary FBX"
+    },
+    {
+      "pass": true,
+      "check": "Village/SM_Well.fbx footprint"
+    },
+    {
+      "pass": true,
+      "check": "Village/SM_Well.fbx 0.6m buried base"
+    },
+    {
+      "pass": true,
+      "check": "Village/SM_Well.fbx plan radius"
+    },
+    {
+      "pass": true,
+      "check": "Village/SM_Well.fbx finished height tolerance"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_MarketSquare_Frame.fbx triangle budget"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_MarketSquare_Frame.fbx one material and UV0"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_MarketSquare_Frame.fbx binary FBX"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_MarketSquare_Frame.fbx footprint"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_MarketSquare_Frame.fbx 0.6m buried base"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_MarketSquare_Frame.fbx plan radius"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_MarketSquare_Frame.fbx maximum height"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_MarketSquare_Roof.fbx triangle budget"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_MarketSquare_Roof.fbx one material and UV0"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_MarketSquare_Roof.fbx binary FBX"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_MarketSquare_Roof.fbx footprint"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_MarketSquare_Roof.fbx 0.6m buried base"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_MarketSquare_Roof.fbx plan radius"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_MarketSquare_Roof.fbx maximum height"
+    },
+    {
+      "pass": true,
+      "check": "Village/SM_MarketSquare.fbx triangle budget"
+    },
+    {
+      "pass": true,
+      "check": "Village/SM_MarketSquare.fbx one material and UV0"
+    },
+    {
+      "pass": true,
+      "check": "Village/SM_MarketSquare.fbx binary FBX"
+    },
+    {
+      "pass": true,
+      "check": "Village/SM_MarketSquare.fbx footprint"
+    },
+    {
+      "pass": true,
+      "check": "Village/SM_MarketSquare.fbx 0.6m buried base"
+    },
+    {
+      "pass": true,
+      "check": "Village/SM_MarketSquare.fbx plan radius"
+    },
+    {
+      "pass": true,
+      "check": "Village/SM_MarketSquare.fbx finished height tolerance"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_MountainGate_Frame.fbx triangle budget"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_MountainGate_Frame.fbx one material and UV0"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_MountainGate_Frame.fbx binary FBX"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_MountainGate_Frame.fbx footprint"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_MountainGate_Frame.fbx 0.6m buried base"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_MountainGate_Frame.fbx plan radius"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_MountainGate_Frame.fbx maximum height"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_MountainGate_Roof.fbx triangle budget"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_MountainGate_Roof.fbx one material and UV0"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_MountainGate_Roof.fbx binary FBX"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_MountainGate_Roof.fbx footprint"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_MountainGate_Roof.fbx 0.6m buried base"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_MountainGate_Roof.fbx plan radius"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_MountainGate_Roof.fbx maximum height"
+    },
+    {
+      "pass": true,
+      "check": "Sect/SM_MountainGate.fbx triangle budget"
+    },
+    {
+      "pass": true,
+      "check": "Sect/SM_MountainGate.fbx one material and UV0"
+    },
+    {
+      "pass": true,
+      "check": "Sect/SM_MountainGate.fbx binary FBX"
+    },
+    {
+      "pass": true,
+      "check": "Sect/SM_MountainGate.fbx footprint"
+    },
+    {
+      "pass": true,
+      "check": "Sect/SM_MountainGate.fbx 0.6m buried base"
+    },
+    {
+      "pass": true,
+      "check": "Sect/SM_MountainGate.fbx plan radius"
+    },
+    {
+      "pass": true,
+      "check": "Sect/SM_MountainGate.fbx finished height tolerance"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_MainHall_Frame.fbx triangle budget"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_MainHall_Frame.fbx one material and UV0"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_MainHall_Frame.fbx binary FBX"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_MainHall_Frame.fbx footprint"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_MainHall_Frame.fbx 0.6m buried base"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_MainHall_Frame.fbx plan radius"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_MainHall_Frame.fbx maximum height"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_MainHall_Roof.fbx triangle budget"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_MainHall_Roof.fbx one material and UV0"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_MainHall_Roof.fbx binary FBX"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_MainHall_Roof.fbx footprint"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_MainHall_Roof.fbx 0.6m buried base"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_MainHall_Roof.fbx plan radius"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_MainHall_Roof.fbx maximum height"
+    },
+    {
+      "pass": true,
+      "check": "Sect/SM_MainHall.fbx triangle budget"
+    },
+    {
+      "pass": true,
+      "check": "Sect/SM_MainHall.fbx one material and UV0"
+    },
+    {
+      "pass": true,
+      "check": "Sect/SM_MainHall.fbx binary FBX"
+    },
+    {
+      "pass": true,
+      "check": "Sect/SM_MainHall.fbx footprint"
+    },
+    {
+      "pass": true,
+      "check": "Sect/SM_MainHall.fbx 0.6m buried base"
+    },
+    {
+      "pass": true,
+      "check": "Sect/SM_MainHall.fbx plan radius"
+    },
+    {
+      "pass": true,
+      "check": "Sect/SM_MainHall.fbx finished height tolerance"
+    },
+    {
+      "pass": true,
+      "check": "Sect/SM_MainHall.fbx 14m hard limit"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_TrainingCourt_Frame.fbx triangle budget"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_TrainingCourt_Frame.fbx one material and UV0"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_TrainingCourt_Frame.fbx binary FBX"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_TrainingCourt_Frame.fbx footprint"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_TrainingCourt_Frame.fbx 0.6m buried base"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_TrainingCourt_Frame.fbx plan radius"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_TrainingCourt_Frame.fbx maximum height"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_TrainingCourt_Roof.fbx triangle budget"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_TrainingCourt_Roof.fbx one material and UV0"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_TrainingCourt_Roof.fbx binary FBX"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_TrainingCourt_Roof.fbx footprint"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_TrainingCourt_Roof.fbx 0.6m buried base"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_TrainingCourt_Roof.fbx plan radius"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_TrainingCourt_Roof.fbx maximum height"
+    },
+    {
+      "pass": true,
+      "check": "Sect/SM_TrainingCourt.fbx triangle budget"
+    },
+    {
+      "pass": true,
+      "check": "Sect/SM_TrainingCourt.fbx one material and UV0"
+    },
+    {
+      "pass": true,
+      "check": "Sect/SM_TrainingCourt.fbx binary FBX"
+    },
+    {
+      "pass": true,
+      "check": "Sect/SM_TrainingCourt.fbx footprint"
+    },
+    {
+      "pass": true,
+      "check": "Sect/SM_TrainingCourt.fbx 0.6m buried base"
+    },
+    {
+      "pass": true,
+      "check": "Sect/SM_TrainingCourt.fbx plan radius"
+    },
+    {
+      "pass": true,
+      "check": "Sect/SM_TrainingCourt.fbx finished height tolerance"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_DisciplesQuarters_Frame.fbx triangle budget"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_DisciplesQuarters_Frame.fbx one material and UV0"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_DisciplesQuarters_Frame.fbx binary FBX"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_DisciplesQuarters_Frame.fbx footprint"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_DisciplesQuarters_Frame.fbx 0.6m buried base"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_DisciplesQuarters_Frame.fbx plan radius"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_DisciplesQuarters_Frame.fbx maximum height"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_DisciplesQuarters_Roof.fbx triangle budget"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_DisciplesQuarters_Roof.fbx one material and UV0"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_DisciplesQuarters_Roof.fbx binary FBX"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_DisciplesQuarters_Roof.fbx footprint"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_DisciplesQuarters_Roof.fbx 0.6m buried base"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_DisciplesQuarters_Roof.fbx plan radius"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_DisciplesQuarters_Roof.fbx maximum height"
+    },
+    {
+      "pass": true,
+      "check": "Sect/SM_DisciplesQuarters.fbx triangle budget"
+    },
+    {
+      "pass": true,
+      "check": "Sect/SM_DisciplesQuarters.fbx one material and UV0"
+    },
+    {
+      "pass": true,
+      "check": "Sect/SM_DisciplesQuarters.fbx binary FBX"
+    },
+    {
+      "pass": true,
+      "check": "Sect/SM_DisciplesQuarters.fbx footprint"
+    },
+    {
+      "pass": true,
+      "check": "Sect/SM_DisciplesQuarters.fbx 0.6m buried base"
+    },
+    {
+      "pass": true,
+      "check": "Sect/SM_DisciplesQuarters.fbx plan radius"
+    },
+    {
+      "pass": true,
+      "check": "Sect/SM_DisciplesQuarters.fbx finished height tolerance"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_EldersResidence_Frame.fbx triangle budget"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_EldersResidence_Frame.fbx one material and UV0"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_EldersResidence_Frame.fbx binary FBX"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_EldersResidence_Frame.fbx footprint"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_EldersResidence_Frame.fbx 0.6m buried base"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_EldersResidence_Frame.fbx plan radius"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_EldersResidence_Frame.fbx maximum height"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_EldersResidence_Roof.fbx triangle budget"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_EldersResidence_Roof.fbx one material and UV0"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_EldersResidence_Roof.fbx binary FBX"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_EldersResidence_Roof.fbx footprint"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_EldersResidence_Roof.fbx 0.6m buried base"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_EldersResidence_Roof.fbx plan radius"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_EldersResidence_Roof.fbx maximum height"
+    },
+    {
+      "pass": true,
+      "check": "Sect/SM_EldersResidence.fbx triangle budget"
+    },
+    {
+      "pass": true,
+      "check": "Sect/SM_EldersResidence.fbx one material and UV0"
+    },
+    {
+      "pass": true,
+      "check": "Sect/SM_EldersResidence.fbx binary FBX"
+    },
+    {
+      "pass": true,
+      "check": "Sect/SM_EldersResidence.fbx footprint"
+    },
+    {
+      "pass": true,
+      "check": "Sect/SM_EldersResidence.fbx 0.6m buried base"
+    },
+    {
+      "pass": true,
+      "check": "Sect/SM_EldersResidence.fbx plan radius"
+    },
+    {
+      "pass": true,
+      "check": "Sect/SM_EldersResidence.fbx finished height tolerance"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_OutlineStake.fbx triangle budget"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_OutlineStake.fbx one material and UV0"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_OutlineStake.fbx binary FBX"
+    },
+    {
+      "pass": true,
+      "check": "Stages/SM_OutlineStake.fbx finished height tolerance"
+    },
+    {
+      "pass": true,
+      "check": "Bridges/SM_BridgeEarth_Span.fbx triangle budget"
+    },
+    {
+      "pass": true,
+      "check": "Bridges/SM_BridgeEarth_Span.fbx one material and UV0"
+    },
+    {
+      "pass": true,
+      "check": "Bridges/SM_BridgeEarth_Span.fbx binary FBX"
+    },
+    {
+      "pass": true,
+      "check": "Bridges/SM_BridgeEarth_Span.fbx maximum height"
+    },
+    {
+      "pass": true,
+      "check": "Bridges/SM_BridgeEarth_Span.fbx 4m module and 4m supports"
+    },
+    {
+      "pass": true,
+      "check": "Bridges/SM_BridgeEarth_End.fbx triangle budget"
+    },
+    {
+      "pass": true,
+      "check": "Bridges/SM_BridgeEarth_End.fbx one material and UV0"
+    },
+    {
+      "pass": true,
+      "check": "Bridges/SM_BridgeEarth_End.fbx binary FBX"
+    },
+    {
+      "pass": true,
+      "check": "Bridges/SM_BridgeEarth_End.fbx maximum height"
+    },
+    {
+      "pass": true,
+      "check": "Bridges/SM_BridgeEarth_End.fbx 4m module and 4m supports"
+    },
+    {
+      "pass": true,
+      "check": "Bridges/SM_BridgePaved_Span.fbx triangle budget"
+    },
+    {
+      "pass": true,
+      "check": "Bridges/SM_BridgePaved_Span.fbx one material and UV0"
+    },
+    {
+      "pass": true,
+      "check": "Bridges/SM_BridgePaved_Span.fbx binary FBX"
+    },
+    {
+      "pass": true,
+      "check": "Bridges/SM_BridgePaved_Span.fbx maximum height"
+    },
+    {
+      "pass": true,
+      "check": "Bridges/SM_BridgePaved_Span.fbx 4m module and 4m supports"
+    },
+    {
+      "pass": true,
+      "check": "Bridges/SM_BridgePaved_End.fbx triangle budget"
+    },
+    {
+      "pass": true,
+      "check": "Bridges/SM_BridgePaved_End.fbx one material and UV0"
+    },
+    {
+      "pass": true,
+      "check": "Bridges/SM_BridgePaved_End.fbx binary FBX"
+    },
+    {
+      "pass": true,
+      "check": "Bridges/SM_BridgePaved_End.fbx maximum height"
+    },
+    {
+      "pass": true,
+      "check": "Bridges/SM_BridgePaved_End.fbx 4m module and 4m supports"
+    },
+    {
+      "pass": true,
+      "check": "102 shipping source files total"
+    }
+  ],
+  "failures": [],
+  "scope": "Source files only; not Unreal import or playtest acceptance."
+}

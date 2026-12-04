@@ -1,0 +1,22 @@
+{
+  "status": "Contract starting values; not capture-tuned or runtime-accepted",
+  "target": "Merge built object into Content/Data/look.json during integration; retain all existing fields",
+  "built": {
+    "roofs": { "wetDarken": 0.6, "snowBias": 0 },
+    "roads": { "wetDarken": 0.6, "snowBias": 0 },
+    "terraces": { "wetDarken": 0.6, "snowBias": 0 },
+    "bridges": { "wetDarken": 0.6, "snowBias": 0 },
+    "overlayOpacity": 0.35,
+    "ghostOpacity": 0.55,
+    "ghostValidRgb": [0.20, 0.45, 0.30],
+    "ghostRefusedRgb": [0.62, 0.20, 0.16],
+    "hoverOutlinePx": 2,
+    "selectedOutlinePx": 4,
+    "outlineRgb": [0.96, 0.93, 0.86]
+  },
+  "pending": [
+    "ART-024: tune all four surface groups against wet/dry and snow captures using Murim.ReloadLook",
+    "ART-025/026/027: verify marks and outlines in greyscale, snow daylight and overcast night at required cameras",
+    "Existing tree fade remains unchanged; no road or bridge fading"
+  ]
+}

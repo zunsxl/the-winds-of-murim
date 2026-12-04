@@ -1,0 +1,1133 @@
+{
+  "contract_commit": "e77ef60f6d3d6f252888a42f985997c0f05bf0f2",
+  "asset_count": 102,
+  "assets": [
+    {
+      "path": "ArtSource/v0.2.0/Bridges/SM_BridgeEarth_End.fbx",
+      "art_ids": [
+        "ART-023"
+      ],
+      "bytes": 69116,
+      "sha256": "a8f748f622051625b080b7f1385baa338ae38c734abaabecbb4a81f10748d57a",
+      "origin": "Made for The Winds of Murim; authored geometry, baked original paint sources and shader materials, or project-native UI drawing source. See paint-provenance.json and included authoring scripts.",
+      "third_party_art": false,
+      "authoring_source": "sources/build_final.py"
+    },
+    {
+      "path": "ArtSource/v0.2.0/Bridges/SM_BridgeEarth_Span.fbx",
+      "art_ids": [
+        "ART-023"
+      ],
+      "bytes": 59820,
+      "sha256": "2e1fb54eaebb31cc98a224fd8c0651f6f5d29ab57576cfff982c8fd378a197f0",
+      "origin": "Made for The Winds of Murim; authored geometry, baked original paint sources and shader materials, or project-native UI drawing source. See paint-provenance.json and included authoring scripts.",
+      "third_party_art": false,
+      "authoring_source": "sources/build_final.py"
+    },
+    {
+      "path": "ArtSource/v0.2.0/Bridges/SM_BridgePaved_End.fbx",
+      "art_ids": [
+        "ART-023"
+      ],
+      "bytes": 114652,
+      "sha256": "0dc0d7aef000695dc265cc4ff170166ae34c4170949df0eebbb25ab856b95e50",
+      "origin": "Made for The Winds of Murim; authored geometry, baked original paint sources and shader materials, or project-native UI drawing source. See paint-provenance.json and included authoring scripts.",
+      "third_party_art": false,
+      "authoring_source": "sources/build_final.py"
+    },
+    {
+      "path": "ArtSource/v0.2.0/Bridges/SM_BridgePaved_Span.fbx",
+      "art_ids": [
+        "ART-023"
+      ],
+      "bytes": 105180,
+      "sha256": "808ab6cb8fa5f1de9693a57bc5b0e81b59b5725b722f193b4af53b4d6d846cb7",
+      "origin": "Made for The Winds of Murim; authored geometry, baked original paint sources and shader materials, or project-native UI drawing source. See paint-provenance.json and included authoring scripts.",
+      "third_party_art": false,
+      "authoring_source": "sources/build_final.py"
+    },
+    {
+      "path": "ArtSource/v0.2.0/Bridges/T_BridgeEarth_D.png",
+      "art_ids": [
+        "ART-023"
+      ],
+      "bytes": 7240732,
+      "sha256": "a8ae75c35d294f3b57968d0ecc68c58eb234b69400643123036996e0b42f59e8",
+      "origin": "Made for The Winds of Murim; authored geometry, baked original paint sources and shader materials, or project-native UI drawing source. See paint-provenance.json and included authoring scripts.",
+      "third_party_art": false,
+      "authoring_source": "sources/bake_final_bridges.py; preserved original material paint sources"
+    },
+    {
+      "path": "ArtSource/v0.2.0/Bridges/T_BridgeEarth_N.png",
+      "art_ids": [
+        "ART-023"
+      ],
+      "bytes": 6172426,
+      "sha256": "4664c559c1708a77b880cdf3cd1f340bb762bac898ae2ccea6f3d92285ab0104",
+      "origin": "Made for The Winds of Murim; authored geometry, baked original paint sources and shader materials, or project-native UI drawing source. See paint-provenance.json and included authoring scripts.",
+      "third_party_art": false,
+      "authoring_source": "sources/bake_final_bridges.py; preserved original material paint sources"
+    },
+    {
+      "path": "ArtSource/v0.2.0/Bridges/T_BridgePaved_D.png",
+      "art_ids": [
+        "ART-023"
+      ],
+      "bytes": 7240732,
+      "sha256": "a8ae75c35d294f3b57968d0ecc68c58eb234b69400643123036996e0b42f59e8",
+      "origin": "Made for The Winds of Murim; authored geometry, baked original paint sources and shader materials, or project-native UI drawing source. See paint-provenance.json and included authoring scripts.",
+      "third_party_art": false,
+      "authoring_source": "sources/bake_final_bridges.py; preserved original material paint sources"
+    },
+    {
+      "path": "ArtSource/v0.2.0/Bridges/T_BridgePaved_N.png",
+      "art_ids": [
+        "ART-023"
+      ],
+      "bytes": 6172426,
+      "sha256": "4664c559c1708a77b880cdf3cd1f340bb762bac898ae2ccea6f3d92285ab0104",
+      "origin": "Made for The Winds of Murim; authored geometry, baked original paint sources and shader materials, or project-native UI drawing source. See paint-provenance.json and included authoring scripts.",
+      "third_party_art": false,
+      "authoring_source": "sources/bake_final_bridges.py; preserved original material paint sources"
+    },
+    {
+      "path": "ArtSource/v0.2.0/Ghost/T_Ghost_Refused.png",
+      "art_ids": [
+        "ART-025"
+      ],
+      "bytes": 2086,
+      "sha256": "67e5c4d9338763f7f617c3f64633782e723f30b0b9d22fd84d7d8edbe918ce3e",
+      "origin": "Made for The Winds of Murim; authored geometry, baked original paint sources and shader materials, or project-native UI drawing source. See paint-provenance.json and included authoring scripts.",
+      "third_party_art": false,
+      "authoring_source": "sources/paint_interface.py; extension of project-native paint_ui_base.py"
+    },
+    {
+      "path": "ArtSource/v0.2.0/Ghost/T_Ghost_Valid.png",
+      "art_ids": [
+        "ART-025"
+      ],
+      "bytes": 3163,
+      "sha256": "e9a2f1eef7a73b8dcd9a48244d5829eb41cb141d4f669e68bae0f9407753d491",
+      "origin": "Made for The Winds of Murim; authored geometry, baked original paint sources and shader materials, or project-native UI drawing source. See paint-provenance.json and included authoring scripts.",
+      "third_party_art": false,
+      "authoring_source": "sources/paint_interface.py; extension of project-native paint_ui_base.py"
+    },
+    {
+      "path": "ArtSource/v0.2.0/Ghost/T_Overlay_Sect.png",
+      "art_ids": [
+        "ART-026"
+      ],
+      "bytes": 3562,
+      "sha256": "2b9b2cf38b68290f844b78311b274b69ee78fade5d0fdaf0e75c8369f40a620f",
+      "origin": "Made for The Winds of Murim; authored geometry, baked original paint sources and shader materials, or project-native UI drawing source. See paint-provenance.json and included authoring scripts.",
+      "third_party_art": false,
+      "authoring_source": "sources/paint_interface.py; extension of project-native paint_ui_base.py"
+    },
+    {
+      "path": "ArtSource/v0.2.0/Ghost/T_Overlay_Village.png",
+      "art_ids": [
+        "ART-026"
+      ],
+      "bytes": 3538,
+      "sha256": "a108d310a4e8ae592ea5eaa4dfdd6595992ae79d96e9beee4a1c03f0a224bcd3",
+      "origin": "Made for The Winds of Murim; authored geometry, baked original paint sources and shader materials, or project-native UI drawing source. See paint-provenance.json and included authoring scripts.",
+      "third_party_art": false,
+      "authoring_source": "sources/paint_interface.py; extension of project-native paint_ui_base.py"
+    },
+    {
+      "path": "ArtSource/v0.2.0/Ghost/T_UI_ReasonLabel.png",
+      "art_ids": [
+        "ART-025"
+      ],
+      "bytes": 523,
+      "sha256": "49f2701829dace3272d4c0205c24c80e1698030f5fa4d5f36bd7d06dc5f3f2a9",
+      "origin": "Made for The Winds of Murim; authored geometry, baked original paint sources and shader materials, or project-native UI drawing source. See paint-provenance.json and included authoring scripts.",
+      "third_party_art": false,
+      "authoring_source": "sources/paint_interface.py; extension of project-native paint_ui_base.py"
+    },
+    {
+      "path": "ArtSource/v0.2.0/Ghost/T_World_SelectCorner.png",
+      "art_ids": [
+        "ART-027"
+      ],
+      "bytes": 1083,
+      "sha256": "4fdf1752e90bc4702bb8a6bbb574902eea8a2bf4e832bf3a4ca663537239e9b2",
+      "origin": "Made for The Winds of Murim; authored geometry, baked original paint sources and shader materials, or project-native UI drawing source. See paint-provenance.json and included authoring scripts.",
+      "third_party_art": false,
+      "authoring_source": "sources/paint_interface.py; extension of project-native paint_ui_base.py"
+    },
+    {
+      "path": "ArtSource/v0.2.0/Roads/T_RoadEarth_D.png",
+      "art_ids": [
+        "ART-022"
+      ],
+      "bytes": 2087426,
+      "sha256": "bfc60600569b807844ad9413ac264d0f684278845fae23d9e05d16c56152e02a",
+      "origin": "Made for The Winds of Murim; authored geometry, baked original paint sources and shader materials, or project-native UI drawing source. See paint-provenance.json and included authoring scripts.",
+      "third_party_art": false,
+      "authoring_source": "sources/bake_final_surfaces.py; original paint sources and authored periodic shader fields"
+    },
+    {
+      "path": "ArtSource/v0.2.0/Roads/T_RoadEarth_N.png",
+      "art_ids": [
+        "ART-022"
+      ],
+      "bytes": 2160645,
+      "sha256": "e60ec5217924f75a4445887b42f715ea645a34bf6726f93721446449b386ef34",
+      "origin": "Made for The Winds of Murim; authored geometry, baked original paint sources and shader materials, or project-native UI drawing source. See paint-provenance.json and included authoring scripts.",
+      "third_party_art": false,
+      "authoring_source": "sources/bake_final_surfaces.py; original paint sources and authored periodic shader fields"
+    },
+    {
+      "path": "ArtSource/v0.2.0/Roads/T_RoadPaved_D.png",
+      "art_ids": [
+        "ART-022"
+      ],
+      "bytes": 2384182,
+      "sha256": "c111c392e8c86bde6fe4c0a3660e6379b886dade453438b8c5d2cb5cf37dcbf9",
+      "origin": "Made for The Winds of Murim; authored geometry, baked original paint sources and shader materials, or project-native UI drawing source. See paint-provenance.json and included authoring scripts.",
+      "third_party_art": false,
+      "authoring_source": "sources/bake_final_surfaces.py; original paint sources and authored periodic shader fields"
+    },
+    {
+      "path": "ArtSource/v0.2.0/Roads/T_RoadPaved_N.png",
+      "art_ids": [
+        "ART-022"
+      ],
+      "bytes": 1710233,
+      "sha256": "beb87879c3f0d4dbbd6b70a4d961c40371e423c6b86dedb634473312bb34433b",
+      "origin": "Made for The Winds of Murim; authored geometry, baked original paint sources and shader materials, or project-native UI drawing source. See paint-provenance.json and included authoring scripts.",
+      "third_party_art": false,
+      "authoring_source": "sources/bake_final_surfaces.py; original paint sources and authored periodic shader fields"
+    },
+    {
+      "path": "ArtSource/v0.2.0/Roads/T_RoadSteps_D.png",
+      "art_ids": [
+        "ART-022"
+      ],
+      "bytes": 2064130,
+      "sha256": "8262def11a09cd869c93ff90761df4756e275e4b68e96c701d98e306fcbdf910",
+      "origin": "Made for The Winds of Murim; authored geometry, baked original paint sources and shader materials, or project-native UI drawing source. See paint-provenance.json and included authoring scripts.",
+      "third_party_art": false,
+      "authoring_source": "sources/bake_final_surfaces.py; original paint sources and authored periodic shader fields"
+    },
+    {
+      "path": "ArtSource/v0.2.0/Roads/T_RoadSteps_N.png",
+      "art_ids": [
+        "ART-022"
+      ],
+      "bytes": 1713499,
+      "sha256": "96bf072160b87fdf0325b808a90218dd92b5dc4e337b53b8f350991802202d9d",
+      "origin": "Made for The Winds of Murim; authored geometry, baked original paint sources and shader materials, or project-native UI drawing source. See paint-provenance.json and included authoring scripts.",
+      "third_party_art": false,
+      "authoring_source": "sources/bake_final_surfaces.py; original paint sources and authored periodic shader fields"
+    },
+    {
+      "path": "ArtSource/v0.2.0/Sect/SM_DisciplesQuarters.fbx",
+      "art_ids": [
+        "ART-019"
+      ],
+      "bytes": 1222012,
+      "sha256": "6f2ba24a224074acf0d2ea66dc0124131cdbfaa68c0558a7590ac5e32da612b4",
+      "origin": "Made for The Winds of Murim; authored geometry, baked original paint sources and shader materials, or project-native UI drawing source. See paint-provenance.json and included authoring scripts.",
+      "third_party_art": false,
+      "authoring_source": "sources/build_final.py"
+    },
+    {
+      "path": "ArtSource/v0.2.0/Sect/SM_EldersResidence.fbx",
+      "art_ids": [
+        "ART-019"
+      ],
+      "bytes": 1165580,
+      "sha256": "3db52e32ec0f30f1a046d23896f85dbc891d42e6412e6c1d9275d3caaec882b8",
+      "origin": "Made for The Winds of Murim; authored geometry, baked original paint sources and shader materials, or project-native UI drawing source. See paint-provenance.json and included authoring scripts.",
+      "third_party_art": false,
+      "authoring_source": "sources/build_final.py"
+    },
+    {
+      "path": "ArtSource/v0.2.0/Sect/SM_MainHall.fbx",
+      "art_ids": [
+        "ART-019"
+      ],
+      "bytes": 2135772,
+      "sha256": "8c7b7ad972ae15f60b044b19ef8e4c218cba932c7e71d4fa8db98b9e7443e488",
+      "origin": "Made for The Winds of Murim; authored geometry, baked original paint sources and shader materials, or project-native UI drawing source. See paint-provenance.json and included authoring scripts.",
+      "third_party_art": false,
+      "authoring_source": "sources/build_final.py"
+    },
+    {
+      "path": "ArtSource/v0.2.0/Sect/SM_MountainGate.fbx",
+      "art_ids": [
+        "ART-019"
+      ],
+      "bytes": 546444,
+      "sha256": "0b7c11e5b9db9fd79587287392f0420b3105a83ae22b022b56d489404bbf60ea",
+      "origin": "Made for The Winds of Murim; authored geometry, baked original paint sources and shader materials, or project-native UI drawing source. See paint-provenance.json and included authoring scripts.",
+      "third_party_art": false,
+      "authoring_source": "sources/build_final.py"
+    },
+    {
+      "path": "ArtSource/v0.2.0/Sect/SM_TrainingCourt.fbx",
+      "art_ids": [
+        "ART-019"
+      ],
+      "bytes": 590236,
+      "sha256": "f21bf091cabce8cb5fc207decfe4e2f28a12ac45e0d4288fb05ecb1b3e6fb8cd",
+      "origin": "Made for The Winds of Murim; authored geometry, baked original paint sources and shader materials, or project-native UI drawing source. See paint-provenance.json and included authoring scripts.",
+      "third_party_art": false,
+      "authoring_source": "sources/build_final.py"
+    },
+    {
+      "path": "ArtSource/v0.2.0/Sect/T_SectKit_D.png",
+      "art_ids": [
+        "ART-019",
+        "ART-020"
+      ],
+      "bytes": 23702983,
+      "sha256": "1cd63e561f2831a0d03c7e15b36d85456d27929f553ca20bdf10deb829f9670a",
+      "origin": "Made for The Winds of Murim; authored geometry, baked original paint sources and shader materials, or project-native UI drawing source. See paint-provenance.json and included authoring scripts.",
+      "third_party_art": false,
+      "authoring_source": "sources/bake_architecture_materials.py; preserved original material paint sources"
+    },
+    {
+      "path": "ArtSource/v0.2.0/Sect/T_SectKit_N.png",
+      "art_ids": [
+        "ART-019",
+        "ART-020"
+      ],
+      "bytes": 19626753,
+      "sha256": "c59472cb2012cf28e327a58ca16ce6801860d52ac8a6263bad54e290ee3ff3d7",
+      "origin": "Made for The Winds of Murim; authored geometry, baked original paint sources and shader materials, or project-native UI drawing source. See paint-provenance.json and included authoring scripts.",
+      "third_party_art": false,
+      "authoring_source": "sources/bake_architecture_materials.py; preserved original material paint sources"
+    },
+    {
+      "path": "ArtSource/v0.2.0/Stages/SM_DisciplesQuarters_Frame.fbx",
+      "art_ids": [
+        "ART-020"
+      ],
+      "bytes": 516716,
+      "sha256": "ad19b7586ded493cf7665580a99c681612bebb36f8e996c9f953b7ae25011a95",
+      "origin": "Made for The Winds of Murim; authored geometry, baked original paint sources and shader materials, or project-native UI drawing source. See paint-provenance.json and included authoring scripts.",
+      "third_party_art": false,
+      "authoring_source": "sources/build_final.py"
+    },
+    {
+      "path": "ArtSource/v0.2.0/Stages/SM_DisciplesQuarters_Roof.fbx",
+      "art_ids": [
+        "ART-020"
+      ],
+      "bytes": 1151644,
+      "sha256": "387d2783d3b945aa9c49fd9be600850911c982c97e28fa39033c41aac2ad0ceb",
+      "origin": "Made for The Winds of Murim; authored geometry, baked original paint sources and shader materials, or project-native UI drawing source. See paint-provenance.json and included authoring scripts.",
+      "third_party_art": false,
+      "authoring_source": "sources/build_final.py"
+    },
+    {
+      "path": "ArtSource/v0.2.0/Stages/SM_Dwelling_A_Frame.fbx",
+      "art_ids": [
+        "ART-020"
+      ],
+      "bytes": 221676,
+      "sha256": "6e3139ede36ee629dbf561a0f8f071fc6e0da30794ce796417bff1d975347006",
+      "origin": "Made for The Winds of Murim; authored geometry, baked original paint sources and shader materials, or project-native UI drawing source. See paint-provenance.json and included authoring scripts.",
+      "third_party_art": false,
+      "authoring_source": "sources/build_final.py"
+    },
+    {
+      "path": "ArtSource/v0.2.0/Stages/SM_Dwelling_A_Roof.fbx",
+      "art_ids": [
+        "ART-020"
+      ],
+      "bytes": 468188,
+      "sha256": "ca8f4c9b7c280623b277fd444938c67ed780ded3c9808956926f8222ef63a6b6",
+      "origin": "Made for The Winds of Murim; authored geometry, baked original paint sources and shader materials, or project-native UI drawing source. See paint-provenance.json and included authoring scripts.",
+      "third_party_art": false,
+      "authoring_source": "sources/build_final.py"
+    },
+    {
+      "path": "ArtSource/v0.2.0/Stages/SM_Dwelling_B_Frame.fbx",
+      "art_ids": [
+        "ART-020"
+      ],
+      "bytes": 288860,
+      "sha256": "348844b900f2b89bf2362a36615afd40ecbe43ce475874e5e9b9c139391198fc",
+      "origin": "Made for The Winds of Murim; authored geometry, baked original paint sources and shader materials, or project-native UI drawing source. See paint-provenance.json and included authoring scripts.",
+      "third_party_art": false,
+      "authoring_source": "sources/build_final.py"
+    },
+    {
+      "path": "ArtSource/v0.2.0/Stages/SM_Dwelling_B_Roof.fbx",
+      "art_ids": [
+        "ART-020"
+      ],
+      "bytes": 478588,
+      "sha256": "9bfef5b207236914da8a02d50da0f98c15b4bf0aa8cd50247669379ac2780355",
+      "origin": "Made for The Winds of Murim; authored geometry, baked original paint sources and shader materials, or project-native UI drawing source. See paint-provenance.json and included authoring scripts.",
+      "third_party_art": false,
+      "authoring_source": "sources/build_final.py"
+    },
+    {
+      "path": "ArtSource/v0.2.0/Stages/SM_Dwelling_C_Frame.fbx",
+      "art_ids": [
+        "ART-020"
+      ],
+      "bytes": 296700,
+      "sha256": "73602591c87527f423cbeb956a4ba24428a7a5dcc6cc090f99f75a6255260199",
+      "origin": "Made for The Winds of Murim; authored geometry, baked original paint sources and shader materials, or project-native UI drawing source. See paint-provenance.json and included authoring scripts.",
+      "third_party_art": false,
+      "authoring_source": "sources/build_final.py"
+    },
+    {
+      "path": "ArtSource/v0.2.0/Stages/SM_Dwelling_C_Roof.fbx",
+      "art_ids": [
+        "ART-020"
+      ],
+      "bytes": 533516,
+      "sha256": "3ca2d1c0d3a03eed7d98c2e8ac0c0480e2104ea7be1540005edb7ca925eed767",
+      "origin": "Made for The Winds of Murim; authored geometry, baked original paint sources and shader materials, or project-native UI drawing source. See paint-provenance.json and included authoring scripts.",
+      "third_party_art": false,
+      "authoring_source": "sources/build_final.py"
+    },
+    {
+      "path": "ArtSource/v0.2.0/Stages/SM_EldersResidence_Frame.fbx",
+      "art_ids": [
+        "ART-020"
+      ],
+      "bytes": 571116,
+      "sha256": "dabdd57527562dc60cd19ddcecf071a6308bf41b04146147294dd030d4068087",
+      "origin": "Made for The Winds of Murim; authored geometry, baked original paint sources and shader materials, or project-native UI drawing source. See paint-provenance.json and included authoring scripts.",
+      "third_party_art": false,
+      "authoring_source": "sources/build_final.py"
+    },
+    {
+      "path": "ArtSource/v0.2.0/Stages/SM_EldersResidence_Roof.fbx",
+      "art_ids": [
+        "ART-020"
+      ],
+      "bytes": 1083052,
+      "sha256": "c668875edb3267bfde8cb2becd4afebd44163d4f003af6e3fa441fc56cf8bcc7",
+      "origin": "Made for The Winds of Murim; authored geometry, baked original paint sources and shader materials, or project-native UI drawing source. See paint-provenance.json and included authoring scripts.",
+      "third_party_art": false,
+      "authoring_source": "sources/build_final.py"
+    },
+    {
+      "path": "ArtSource/v0.2.0/Stages/SM_MainHall_Frame.fbx",
+      "art_ids": [
+        "ART-020"
+      ],
+      "bytes": 704748,
+      "sha256": "54543030c5738a28fdaac5673a5bb8d92ec8f328fae4178568f3efea8ca64062",
+      "origin": "Made for The Winds of Murim; authored geometry, baked original paint sources and shader materials, or project-native UI drawing source. See paint-provenance.json and included authoring scripts.",
+      "third_party_art": false,
+      "authoring_source": "sources/build_final.py"
+    },
+    {
+      "path": "ArtSource/v0.2.0/Stages/SM_MainHall_Roof.fbx",
+      "art_ids": [
+        "ART-020"
+      ],
+      "bytes": 2049772,
+      "sha256": "78ee194e83dfc2c8c94777d8673867cffd613a7e37dc8f0b79260e3c02e4bcee",
+      "origin": "Made for The Winds of Murim; authored geometry, baked original paint sources and shader materials, or project-native UI drawing source. See paint-provenance.json and included authoring scripts.",
+      "third_party_art": false,
+      "authoring_source": "sources/build_final.py"
+    },
+    {
+      "path": "ArtSource/v0.2.0/Stages/SM_MarketSquare_Frame.fbx",
+      "art_ids": [
+        "ART-020"
+      ],
+      "bytes": 363372,
+      "sha256": "9348def9953ce16c8f88f944409c937a9c3fbe85c79c312df1da312f979dfb7f",
+      "origin": "Made for The Winds of Murim; authored geometry, baked original paint sources and shader materials, or project-native UI drawing source. See paint-provenance.json and included authoring scripts.",
+      "third_party_art": false,
+      "authoring_source": "sources/build_final.py"
+    },
+    {
+      "path": "ArtSource/v0.2.0/Stages/SM_MarketSquare_Roof.fbx",
+      "art_ids": [
+        "ART-020"
+      ],
+      "bytes": 661884,
+      "sha256": "e4ed381523fa1d190803f1402b366bcff5fec6563f5c369202c620c084495ae5",
+      "origin": "Made for The Winds of Murim; authored geometry, baked original paint sources and shader materials, or project-native UI drawing source. See paint-provenance.json and included authoring scripts.",
+      "third_party_art": false,
+      "authoring_source": "sources/build_final.py"
+    },
+    {
+      "path": "ArtSource/v0.2.0/Stages/SM_MountainGate_Frame.fbx",
+      "art_ids": [
+        "ART-020"
+      ],
+      "bytes": 176044,
+      "sha256": "2a8eef214fed51af9a494f92add6fee1c90d44e36d7ecbe20596c915cf1bdfe1",
+      "origin": "Made for The Winds of Murim; authored geometry, baked original paint sources and shader materials, or project-native UI drawing source. See paint-provenance.json and included authoring scripts.",
+      "third_party_art": false,
+      "authoring_source": "sources/build_final.py"
+    },
+    {
+      "path": "ArtSource/v0.2.0/Stages/SM_MountainGate_Roof.fbx",
+      "art_ids": [
+        "ART-020"
+      ],
+      "bytes": 541932,
+      "sha256": "f8a374606db11c0152d4181f4d79b7a6c9a4d75bb4f120c1ce7f40a54e29c351",
+      "origin": "Made for The Winds of Murim; authored geometry, baked original paint sources and shader materials, or project-native UI drawing source. See paint-provenance.json and included authoring scripts.",
+      "third_party_art": false,
+      "authoring_source": "sources/build_final.py"
+    },
+    {
+      "path": "ArtSource/v0.2.0/Stages/SM_OutlineStake.fbx",
+      "art_ids": [
+        "ART-020"
+      ],
+      "bytes": 20300,
+      "sha256": "0861fe8b9bb0f36df8cdd0aa1c098a5a9e284415204514de491eadfa358c9aaa",
+      "origin": "Made for The Winds of Murim; authored geometry, baked original paint sources and shader materials, or project-native UI drawing source. See paint-provenance.json and included authoring scripts.",
+      "third_party_art": false,
+      "authoring_source": "sources/build_final.py"
+    },
+    {
+      "path": "ArtSource/v0.2.0/Stages/SM_Storehouse_Frame.fbx",
+      "art_ids": [
+        "ART-020"
+      ],
+      "bytes": 265500,
+      "sha256": "de05b1dd397cc84c9c3e2c1a932fd037be2b2d2d9d97c5bf735781c58fffb15c",
+      "origin": "Made for The Winds of Murim; authored geometry, baked original paint sources and shader materials, or project-native UI drawing source. See paint-provenance.json and included authoring scripts.",
+      "third_party_art": false,
+      "authoring_source": "sources/build_final.py"
+    },
+    {
+      "path": "ArtSource/v0.2.0/Stages/SM_Storehouse_Roof.fbx",
+      "art_ids": [
+        "ART-020"
+      ],
+      "bytes": 624444,
+      "sha256": "525d50cfbbce351317fec3ed90f249d27f23ddb22649c528b9b578ec87213b43",
+      "origin": "Made for The Winds of Murim; authored geometry, baked original paint sources and shader materials, or project-native UI drawing source. See paint-provenance.json and included authoring scripts.",
+      "third_party_art": false,
+      "authoring_source": "sources/build_final.py"
+    },
+    {
+      "path": "ArtSource/v0.2.0/Stages/SM_TrainingCourt_Frame.fbx",
+      "art_ids": [
+        "ART-020"
+      ],
+      "bytes": 219484,
+      "sha256": "7a9dfdb19369319ff1ada3dd586d17604ad5eb3991186fb2e9d0d0da984209c1",
+      "origin": "Made for The Winds of Murim; authored geometry, baked original paint sources and shader materials, or project-native UI drawing source. See paint-provenance.json and included authoring scripts.",
+      "third_party_art": false,
+      "authoring_source": "sources/build_final.py"
+    },
+    {
+      "path": "ArtSource/v0.2.0/Stages/SM_TrainingCourt_Roof.fbx",
+      "art_ids": [
+        "ART-020"
+      ],
+      "bytes": 514908,
+      "sha256": "8ebfb762e50603e5ae238ca8da15422ba607b357ddcf68c353fcf680389877fc",
+      "origin": "Made for The Winds of Murim; authored geometry, baked original paint sources and shader materials, or project-native UI drawing source. See paint-provenance.json and included authoring scripts.",
+      "third_party_art": false,
+      "authoring_source": "sources/build_final.py"
+    },
+    {
+      "path": "ArtSource/v0.2.0/Stages/SM_Well_Frame.fbx",
+      "art_ids": [
+        "ART-020"
+      ],
+      "bytes": 46076,
+      "sha256": "b72b66446347143f8f9fe1db93a8d39b68b630ec8fb00712c503267b45f8f779",
+      "origin": "Made for The Winds of Murim; authored geometry, baked original paint sources and shader materials, or project-native UI drawing source. See paint-provenance.json and included authoring scripts.",
+      "third_party_art": false,
+      "authoring_source": "sources/build_final.py"
+    },
+    {
+      "path": "ArtSource/v0.2.0/Stages/SM_Well_Roof.fbx",
+      "art_ids": [
+        "ART-020"
+      ],
+      "bytes": 154716,
+      "sha256": "b91d257e08a2a991fe55d4713ca9c34d02b81bd3c3afd8c876ee7fd38723163f",
+      "origin": "Made for The Winds of Murim; authored geometry, baked original paint sources and shader materials, or project-native UI drawing source. See paint-provenance.json and included authoring scripts.",
+      "third_party_art": false,
+      "authoring_source": "sources/build_final.py"
+    },
+    {
+      "path": "ArtSource/v0.2.0/Stages/SM_Workshop_Frame.fbx",
+      "art_ids": [
+        "ART-020"
+      ],
+      "bytes": 273596,
+      "sha256": "17da05922cc862e0dd49efd485e78ef8a1e61c088c7c85091bbeb37c1682144a",
+      "origin": "Made for The Winds of Murim; authored geometry, baked original paint sources and shader materials, or project-native UI drawing source. See paint-provenance.json and included authoring scripts.",
+      "third_party_art": false,
+      "authoring_source": "sources/build_final.py"
+    },
+    {
+      "path": "ArtSource/v0.2.0/Stages/SM_Workshop_Roof.fbx",
+      "art_ids": [
+        "ART-020"
+      ],
+      "bytes": 669676,
+      "sha256": "0f87673ccf9fa8baa5d6053e40b55b0857bda08deed55b3975078ca669a1feba",
+      "origin": "Made for The Winds of Murim; authored geometry, baked original paint sources and shader materials, or project-native UI drawing source. See paint-provenance.json and included authoring scripts.",
+      "third_party_art": false,
+      "authoring_source": "sources/build_final.py"
+    },
+    {
+      "path": "ArtSource/v0.2.0/Stages/T_MarkedOutline_D.png",
+      "art_ids": [
+        "ART-020"
+      ],
+      "bytes": 1830701,
+      "sha256": "25af889505bd01ec7e96b532c1593da560e564dfa00dde24eeb88fd558c0fc25",
+      "origin": "Made for The Winds of Murim; authored geometry, baked original paint sources and shader materials, or project-native UI drawing source. See paint-provenance.json and included authoring scripts.",
+      "third_party_art": false,
+      "authoring_source": "sources/bake_final_surfaces.py; original paint sources and authored periodic shader fields"
+    },
+    {
+      "path": "ArtSource/v0.2.0/Stages/T_MarkedOutline_N.png",
+      "art_ids": [
+        "ART-020"
+      ],
+      "bytes": 2160645,
+      "sha256": "e60ec5217924f75a4445887b42f715ea645a34bf6726f93721446449b386ef34",
+      "origin": "Made for The Winds of Murim; authored geometry, baked original paint sources and shader materials, or project-native UI drawing source. See paint-provenance.json and included authoring scripts.",
+      "third_party_art": false,
+      "authoring_source": "sources/bake_final_surfaces.py; original paint sources and authored periodic shader fields"
+    },
+    {
+      "path": "ArtSource/v0.2.0/Terraces/T_Footing_D.png",
+      "art_ids": [
+        "ART-021"
+      ],
+      "bytes": 2056070,
+      "sha256": "9fa2c7860d4a44a479c2346e1dfc385a737e2901e957fafa3c7f22c4a3de513e",
+      "origin": "Made for The Winds of Murim; authored geometry, baked original paint sources and shader materials, or project-native UI drawing source. See paint-provenance.json and included authoring scripts.",
+      "third_party_art": false,
+      "authoring_source": "sources/bake_final_surfaces.py; original paint sources and authored periodic shader fields"
+    },
+    {
+      "path": "ArtSource/v0.2.0/Terraces/T_Footing_N.png",
+      "art_ids": [
+        "ART-021"
+      ],
+      "bytes": 1900146,
+      "sha256": "1f4ad806a8803658a5bc021b24dd51e7e0edecabb9a1f811f5def61b0f355f8a",
+      "origin": "Made for The Winds of Murim; authored geometry, baked original paint sources and shader materials, or project-native UI drawing source. See paint-provenance.json and included authoring scripts.",
+      "third_party_art": false,
+      "authoring_source": "sources/bake_final_surfaces.py; original paint sources and authored periodic shader fields"
+    },
+    {
+      "path": "ArtSource/v0.2.0/Terraces/T_Terrace_D.png",
+      "art_ids": [
+        "ART-021"
+      ],
+      "bytes": 2070867,
+      "sha256": "200b0175b19678fe4dfccbaa451fe83416b8048cd38ad1be9f06c979222ed0f2",
+      "origin": "Made for The Winds of Murim; authored geometry, baked original paint sources and shader materials, or project-native UI drawing source. See paint-provenance.json and included authoring scripts.",
+      "third_party_art": false,
+      "authoring_source": "sources/bake_final_surfaces.py; original paint sources and authored periodic shader fields"
+    },
+    {
+      "path": "ArtSource/v0.2.0/Terraces/T_Terrace_N.png",
+      "art_ids": [
+        "ART-021"
+      ],
+      "bytes": 1705554,
+      "sha256": "36c690c8abab605bcc3592bc1663d5bdee1fff8d5c8d5f5b0f037352accb3669",
+      "origin": "Made for The Winds of Murim; authored geometry, baked original paint sources and shader materials, or project-native UI drawing source. See paint-provenance.json and included authoring scripts.",
+      "third_party_art": false,
+      "authoring_source": "sources/bake_final_surfaces.py; original paint sources and authored periodic shader fields"
+    },
+    {
+      "path": "ArtSource/v0.2.0/UI/T_UI_BuildBar.png",
+      "art_ids": [
+        "ART-028"
+      ],
+      "bytes": 689,
+      "sha256": "36f44a8f43fa7547e3daa15bcd17c970251db96cd533f3d3373b77c6a1953def",
+      "origin": "Made for The Winds of Murim; authored geometry, baked original paint sources and shader materials, or project-native UI drawing source. See paint-provenance.json and included authoring scripts.",
+      "third_party_art": false,
+      "authoring_source": "sources/paint_interface.py; extension of project-native paint_ui_base.py"
+    },
+    {
+      "path": "ArtSource/v0.2.0/UI/T_UI_BuildEntry_Hover.png",
+      "art_ids": [
+        "ART-028"
+      ],
+      "bytes": 696,
+      "sha256": "b89a582920feb52788b3fb927ce7ba84f0871ca43f73d264aaf97e4a07697689",
+      "origin": "Made for The Winds of Murim; authored geometry, baked original paint sources and shader materials, or project-native UI drawing source. See paint-provenance.json and included authoring scripts.",
+      "third_party_art": false,
+      "authoring_source": "sources/paint_interface.py; extension of project-native paint_ui_base.py"
+    },
+    {
+      "path": "ArtSource/v0.2.0/UI/T_UI_BuildEntry_InHand.png",
+      "art_ids": [
+        "ART-028"
+      ],
+      "bytes": 794,
+      "sha256": "1d5e56d945843f08deca8e533219e2dfa3d42ce507ca73e1fab4bf16cb46d49b",
+      "origin": "Made for The Winds of Murim; authored geometry, baked original paint sources and shader materials, or project-native UI drawing source. See paint-provenance.json and included authoring scripts.",
+      "third_party_art": false,
+      "authoring_source": "sources/paint_interface.py; extension of project-native paint_ui_base.py"
+    },
+    {
+      "path": "ArtSource/v0.2.0/UI/T_UI_BuildEntry_Normal.png",
+      "art_ids": [
+        "ART-028"
+      ],
+      "bytes": 522,
+      "sha256": "9b66fd2a66357ca990432d188f10b246577e04eb7962661cfe6c184553b415df",
+      "origin": "Made for The Winds of Murim; authored geometry, baked original paint sources and shader materials, or project-native UI drawing source. See paint-provenance.json and included authoring scripts.",
+      "third_party_art": false,
+      "authoring_source": "sources/paint_interface.py; extension of project-native paint_ui_base.py"
+    },
+    {
+      "path": "ArtSource/v0.2.0/UI/T_UI_BuildEntry_Pressed.png",
+      "art_ids": [
+        "ART-028"
+      ],
+      "bytes": 653,
+      "sha256": "fb641654ed23ee5a1de625e2c47bffffbba662fed8c62804488f4f0743fb2f5b",
+      "origin": "Made for The Winds of Murim; authored geometry, baked original paint sources and shader materials, or project-native UI drawing source. See paint-provenance.json and included authoring scripts.",
+      "third_party_art": false,
+      "authoring_source": "sources/paint_interface.py; extension of project-native paint_ui_base.py"
+    },
+    {
+      "path": "ArtSource/v0.2.0/UI/T_UI_BuildEntry_Unavailable.png",
+      "art_ids": [
+        "ART-028"
+      ],
+      "bytes": 850,
+      "sha256": "86843873f0b8e383562fe1ddd812077a5f3de4e1cd8f959a7f658c9af46f3298",
+      "origin": "Made for The Winds of Murim; authored geometry, baked original paint sources and shader materials, or project-native UI drawing source. See paint-provenance.json and included authoring scripts.",
+      "third_party_art": false,
+      "authoring_source": "sources/paint_interface.py; extension of project-native paint_ui_base.py"
+    },
+    {
+      "path": "ArtSource/v0.2.0/UI/T_UI_BuildTab_Hover.png",
+      "art_ids": [
+        "ART-028"
+      ],
+      "bytes": 696,
+      "sha256": "b89a582920feb52788b3fb927ce7ba84f0871ca43f73d264aaf97e4a07697689",
+      "origin": "Made for The Winds of Murim; authored geometry, baked original paint sources and shader materials, or project-native UI drawing source. See paint-provenance.json and included authoring scripts.",
+      "third_party_art": false,
+      "authoring_source": "sources/paint_interface.py; extension of project-native paint_ui_base.py"
+    },
+    {
+      "path": "ArtSource/v0.2.0/UI/T_UI_BuildTab_Normal.png",
+      "art_ids": [
+        "ART-028"
+      ],
+      "bytes": 522,
+      "sha256": "9b66fd2a66357ca990432d188f10b246577e04eb7962661cfe6c184553b415df",
+      "origin": "Made for The Winds of Murim; authored geometry, baked original paint sources and shader materials, or project-native UI drawing source. See paint-provenance.json and included authoring scripts.",
+      "third_party_art": false,
+      "authoring_source": "sources/paint_interface.py; extension of project-native paint_ui_base.py"
+    },
+    {
+      "path": "ArtSource/v0.2.0/UI/T_UI_BuildTab_Pressed.png",
+      "art_ids": [
+        "ART-028"
+      ],
+      "bytes": 653,
+      "sha256": "fb641654ed23ee5a1de625e2c47bffffbba662fed8c62804488f4f0743fb2f5b",
+      "origin": "Made for The Winds of Murim; authored geometry, baked original paint sources and shader materials, or project-native UI drawing source. See paint-provenance.json and included authoring scripts.",
+      "third_party_art": false,
+      "authoring_source": "sources/paint_interface.py; extension of project-native paint_ui_base.py"
+    },
+    {
+      "path": "ArtSource/v0.2.0/UI/T_UI_BuildTab_Selected.png",
+      "art_ids": [
+        "ART-028"
+      ],
+      "bytes": 703,
+      "sha256": "4349aebd37ea9ce3ae812dc2c497e4a07886586e28df0476706dfb6d7917acf8",
+      "origin": "Made for The Winds of Murim; authored geometry, baked original paint sources and shader materials, or project-native UI drawing source. See paint-provenance.json and included authoring scripts.",
+      "third_party_art": false,
+      "authoring_source": "sources/paint_interface.py; extension of project-native paint_ui_base.py"
+    },
+    {
+      "path": "ArtSource/v0.2.0/UI/T_UI_Demolish_Hover.png",
+      "art_ids": [
+        "ART-029"
+      ],
+      "bytes": 950,
+      "sha256": "254c427704e8f7182031a0de940bd01c6355e50076a59f67dc1bb8ea2e29b0bd",
+      "origin": "Made for The Winds of Murim; authored geometry, baked original paint sources and shader materials, or project-native UI drawing source. See paint-provenance.json and included authoring scripts.",
+      "third_party_art": false,
+      "authoring_source": "sources/paint_interface.py; extension of project-native paint_ui_base.py"
+    },
+    {
+      "path": "ArtSource/v0.2.0/UI/T_UI_Demolish_Normal.png",
+      "art_ids": [
+        "ART-029"
+      ],
+      "bytes": 827,
+      "sha256": "67470f26987f05060d56f9bc03d75b0c05aa306882f8cf9a2035fd99ae74341e",
+      "origin": "Made for The Winds of Murim; authored geometry, baked original paint sources and shader materials, or project-native UI drawing source. See paint-provenance.json and included authoring scripts.",
+      "third_party_art": false,
+      "authoring_source": "sources/paint_interface.py; extension of project-native paint_ui_base.py"
+    },
+    {
+      "path": "ArtSource/v0.2.0/UI/T_UI_Demolish_Pressed.png",
+      "art_ids": [
+        "ART-029"
+      ],
+      "bytes": 903,
+      "sha256": "c149fae924cb31b89d5ece29e1b3b0eab2621dbf7f948073ff9d1506fea3b728",
+      "origin": "Made for The Winds of Murim; authored geometry, baked original paint sources and shader materials, or project-native UI drawing source. See paint-provenance.json and included authoring scripts.",
+      "third_party_art": false,
+      "authoring_source": "sources/paint_interface.py; extension of project-native paint_ui_base.py"
+    },
+    {
+      "path": "ArtSource/v0.2.0/UI/T_UI_Dialog.png",
+      "art_ids": [
+        "ART-030"
+      ],
+      "bytes": 689,
+      "sha256": "36f44a8f43fa7547e3daa15bcd17c970251db96cd533f3d3373b77c6a1953def",
+      "origin": "Made for The Winds of Murim; authored geometry, baked original paint sources and shader materials, or project-native UI drawing source. See paint-provenance.json and included authoring scripts.",
+      "third_party_art": false,
+      "authoring_source": "sources/paint_interface.py; extension of project-native paint_ui_base.py"
+    },
+    {
+      "path": "ArtSource/v0.2.0/UI/T_UI_DialogButton_Hover.png",
+      "art_ids": [
+        "ART-030"
+      ],
+      "bytes": 696,
+      "sha256": "b89a582920feb52788b3fb927ce7ba84f0871ca43f73d264aaf97e4a07697689",
+      "origin": "Made for The Winds of Murim; authored geometry, baked original paint sources and shader materials, or project-native UI drawing source. See paint-provenance.json and included authoring scripts.",
+      "third_party_art": false,
+      "authoring_source": "sources/paint_interface.py; extension of project-native paint_ui_base.py"
+    },
+    {
+      "path": "ArtSource/v0.2.0/UI/T_UI_DialogButton_Normal.png",
+      "art_ids": [
+        "ART-030"
+      ],
+      "bytes": 522,
+      "sha256": "9b66fd2a66357ca990432d188f10b246577e04eb7962661cfe6c184553b415df",
+      "origin": "Made for The Winds of Murim; authored geometry, baked original paint sources and shader materials, or project-native UI drawing source. See paint-provenance.json and included authoring scripts.",
+      "third_party_art": false,
+      "authoring_source": "sources/paint_interface.py; extension of project-native paint_ui_base.py"
+    },
+    {
+      "path": "ArtSource/v0.2.0/UI/T_UI_DialogButton_Pressed.png",
+      "art_ids": [
+        "ART-030"
+      ],
+      "bytes": 653,
+      "sha256": "fb641654ed23ee5a1de625e2c47bffffbba662fed8c62804488f4f0743fb2f5b",
+      "origin": "Made for The Winds of Murim; authored geometry, baked original paint sources and shader materials, or project-native UI drawing source. See paint-provenance.json and included authoring scripts.",
+      "third_party_art": false,
+      "authoring_source": "sources/paint_interface.py; extension of project-native paint_ui_base.py"
+    },
+    {
+      "path": "ArtSource/v0.2.0/UI/T_UI_DialogConfirm_Hover.png",
+      "art_ids": [
+        "ART-030"
+      ],
+      "bytes": 950,
+      "sha256": "254c427704e8f7182031a0de940bd01c6355e50076a59f67dc1bb8ea2e29b0bd",
+      "origin": "Made for The Winds of Murim; authored geometry, baked original paint sources and shader materials, or project-native UI drawing source. See paint-provenance.json and included authoring scripts.",
+      "third_party_art": false,
+      "authoring_source": "sources/paint_interface.py; extension of project-native paint_ui_base.py"
+    },
+    {
+      "path": "ArtSource/v0.2.0/UI/T_UI_DialogConfirm_Normal.png",
+      "art_ids": [
+        "ART-030"
+      ],
+      "bytes": 827,
+      "sha256": "67470f26987f05060d56f9bc03d75b0c05aa306882f8cf9a2035fd99ae74341e",
+      "origin": "Made for The Winds of Murim; authored geometry, baked original paint sources and shader materials, or project-native UI drawing source. See paint-provenance.json and included authoring scripts.",
+      "third_party_art": false,
+      "authoring_source": "sources/paint_interface.py; extension of project-native paint_ui_base.py"
+    },
+    {
+      "path": "ArtSource/v0.2.0/UI/T_UI_DialogConfirm_Pressed.png",
+      "art_ids": [
+        "ART-030"
+      ],
+      "bytes": 903,
+      "sha256": "c149fae924cb31b89d5ece29e1b3b0eab2621dbf7f948073ff9d1506fea3b728",
+      "origin": "Made for The Winds of Murim; authored geometry, baked original paint sources and shader materials, or project-native UI drawing source. See paint-provenance.json and included authoring scripts.",
+      "third_party_art": false,
+      "authoring_source": "sources/paint_interface.py; extension of project-native paint_ui_base.py"
+    },
+    {
+      "path": "ArtSource/v0.2.0/UI/T_UI_Picto_RightClick.png",
+      "art_ids": [
+        "ART-013"
+      ],
+      "bytes": 2250,
+      "sha256": "19fcf7182b1970d6467559325f9349740dbdb230d74e177c9180930f160094b9",
+      "origin": "Made for The Winds of Murim; authored geometry, baked original paint sources and shader materials, or project-native UI drawing source. See paint-provenance.json and included authoring scripts.",
+      "third_party_art": false,
+      "authoring_source": "sources/paint_interface.py; extension of project-native paint_ui_base.py"
+    },
+    {
+      "path": "ArtSource/v0.2.0/UI/T_UI_Progress_Fill.png",
+      "art_ids": [
+        "ART-029"
+      ],
+      "bytes": 292,
+      "sha256": "e37117940b20877b7bbf1ccd69998c6a5cd6459c82bc15954f6d7b5d4e85e112",
+      "origin": "Made for The Winds of Murim; authored geometry, baked original paint sources and shader materials, or project-native UI drawing source. See paint-provenance.json and included authoring scripts.",
+      "third_party_art": false,
+      "authoring_source": "sources/paint_interface.py; extension of project-native paint_ui_base.py"
+    },
+    {
+      "path": "ArtSource/v0.2.0/UI/T_UI_Progress_Track.png",
+      "art_ids": [
+        "ART-029"
+      ],
+      "bytes": 298,
+      "sha256": "3cd6a031978c97b4cee6c9321a9dcefa1547cd901cfa6f26d4593115c8955346",
+      "origin": "Made for The Winds of Murim; authored geometry, baked original paint sources and shader materials, or project-native UI drawing source. See paint-provenance.json and included authoring scripts.",
+      "third_party_art": false,
+      "authoring_source": "sources/paint_interface.py; extension of project-native paint_ui_base.py"
+    },
+    {
+      "path": "ArtSource/v0.2.0/UI/T_UI_SelectPanel.png",
+      "art_ids": [
+        "ART-029"
+      ],
+      "bytes": 689,
+      "sha256": "36f44a8f43fa7547e3daa15bcd17c970251db96cd533f3d3373b77c6a1953def",
+      "origin": "Made for The Winds of Murim; authored geometry, baked original paint sources and shader materials, or project-native UI drawing source. See paint-provenance.json and included authoring scripts.",
+      "third_party_art": false,
+      "authoring_source": "sources/paint_interface.py; extension of project-native paint_ui_base.py"
+    },
+    {
+      "path": "ArtSource/v0.2.0/UI/T_UI_Symbol_DisciplesQuarters.png",
+      "art_ids": [
+        "ART-028"
+      ],
+      "bytes": 2042,
+      "sha256": "38ab5329fb9c2af31bee67022609a431c7f39dab64d994398b296ccf4df7b234",
+      "origin": "Made for The Winds of Murim; authored geometry, baked original paint sources and shader materials, or project-native UI drawing source. See paint-provenance.json and included authoring scripts.",
+      "third_party_art": false,
+      "authoring_source": "sources/paint_interface.py; extension of project-native paint_ui_base.py"
+    },
+    {
+      "path": "ArtSource/v0.2.0/UI/T_UI_Symbol_Dwelling.png",
+      "art_ids": [
+        "ART-028"
+      ],
+      "bytes": 1904,
+      "sha256": "2ff6f306412d6333ba9a4ab7aa20a6e8522d6a36951c8cce2a6d343cdbdc1894",
+      "origin": "Made for The Winds of Murim; authored geometry, baked original paint sources and shader materials, or project-native UI drawing source. See paint-provenance.json and included authoring scripts.",
+      "third_party_art": false,
+      "authoring_source": "sources/paint_interface.py; extension of project-native paint_ui_base.py"
+    },
+    {
+      "path": "ArtSource/v0.2.0/UI/T_UI_Symbol_EldersResidence.png",
+      "art_ids": [
+        "ART-028"
+      ],
+      "bytes": 2513,
+      "sha256": "9bbfa3ed5733374581b8c0154a0750955ee57522a2ac0d9841f7bea8b6e71268",
+      "origin": "Made for The Winds of Murim; authored geometry, baked original paint sources and shader materials, or project-native UI drawing source. See paint-provenance.json and included authoring scripts.",
+      "third_party_art": false,
+      "authoring_source": "sources/paint_interface.py; extension of project-native paint_ui_base.py"
+    },
+    {
+      "path": "ArtSource/v0.2.0/UI/T_UI_Symbol_MainHall.png",
+      "art_ids": [
+        "ART-028"
+      ],
+      "bytes": 1979,
+      "sha256": "b607394f365fafa31feb39f3057a7d3d5e331c6d25eb98bdaef4f99d2eb2cb7d",
+      "origin": "Made for The Winds of Murim; authored geometry, baked original paint sources and shader materials, or project-native UI drawing source. See paint-provenance.json and included authoring scripts.",
+      "third_party_art": false,
+      "authoring_source": "sources/paint_interface.py; extension of project-native paint_ui_base.py"
+    },
+    {
+      "path": "ArtSource/v0.2.0/UI/T_UI_Symbol_MarketSquare.png",
+      "art_ids": [
+        "ART-028"
+      ],
+      "bytes": 1985,
+      "sha256": "c11564ec05f5483bef7d342d43f0a3f01fe3ee3f6248d174f20b8a3a70ba5670",
+      "origin": "Made for The Winds of Murim; authored geometry, baked original paint sources and shader materials, or project-native UI drawing source. See paint-provenance.json and included authoring scripts.",
+      "third_party_art": false,
+      "authoring_source": "sources/paint_interface.py; extension of project-native paint_ui_base.py"
+    },
+    {
+      "path": "ArtSource/v0.2.0/UI/T_UI_Symbol_MountainGate.png",
+      "art_ids": [
+        "ART-028"
+      ],
+      "bytes": 1572,
+      "sha256": "f84916a8a93e4c3a19fd5cd61f54d620db3d6bc38507e12920a333931e16bfde",
+      "origin": "Made for The Winds of Murim; authored geometry, baked original paint sources and shader materials, or project-native UI drawing source. See paint-provenance.json and included authoring scripts.",
+      "third_party_art": false,
+      "authoring_source": "sources/paint_interface.py; extension of project-native paint_ui_base.py"
+    },
+    {
+      "path": "ArtSource/v0.2.0/UI/T_UI_Symbol_Road.png",
+      "art_ids": [
+        "ART-028"
+      ],
+      "bytes": 3327,
+      "sha256": "d80b9aa4a0da6f331a61970b796987f97489f51ec3d7d83d55ca78e25e11ecc0",
+      "origin": "Made for The Winds of Murim; authored geometry, baked original paint sources and shader materials, or project-native UI drawing source. See paint-provenance.json and included authoring scripts.",
+      "third_party_art": false,
+      "authoring_source": "sources/paint_interface.py; extension of project-native paint_ui_base.py"
+    },
+    {
+      "path": "ArtSource/v0.2.0/UI/T_UI_Symbol_Storehouse.png",
+      "art_ids": [
+        "ART-028"
+      ],
+      "bytes": 2056,
+      "sha256": "fef2fc63e38b65dd618f5a22aa2f16c771e4300ca69af37345fcae5b1a9055db",
+      "origin": "Made for The Winds of Murim; authored geometry, baked original paint sources and shader materials, or project-native UI drawing source. See paint-provenance.json and included authoring scripts.",
+      "third_party_art": false,
+      "authoring_source": "sources/paint_interface.py; extension of project-native paint_ui_base.py"
+    },
+    {
+      "path": "ArtSource/v0.2.0/UI/T_UI_Symbol_TrainingCourt.png",
+      "art_ids": [
+        "ART-028"
+      ],
+      "bytes": 1884,
+      "sha256": "e403cb0ee8988d51390124a96c840b273681be25ed87af541415b257e8737b7b",
+      "origin": "Made for The Winds of Murim; authored geometry, baked original paint sources and shader materials, or project-native UI drawing source. See paint-provenance.json and included authoring scripts.",
+      "third_party_art": false,
+      "authoring_source": "sources/paint_interface.py; extension of project-native paint_ui_base.py"
+    },
+    {
+      "path": "ArtSource/v0.2.0/UI/T_UI_Symbol_Well.png",
+      "art_ids": [
+        "ART-028"
+      ],
+      "bytes": 2963,
+      "sha256": "a4048d374ec482ba8a5ccfffc17e0af8d7e928f2e5608f8a23c2ac6aef373a5c",
+      "origin": "Made for The Winds of Murim; authored geometry, baked original paint sources and shader materials, or project-native UI drawing source. See paint-provenance.json and included authoring scripts.",
+      "third_party_art": false,
+      "authoring_source": "sources/paint_interface.py; extension of project-native paint_ui_base.py"
+    },
+    {
+      "path": "ArtSource/v0.2.0/UI/T_UI_Symbol_Workshop.png",
+      "art_ids": [
+        "ART-028"
+      ],
+      "bytes": 1870,
+      "sha256": "971e68e2138e1d40e47cf1bea9e436f4654a8f0a9050281efdfdc212abd31fa7",
+      "origin": "Made for The Winds of Murim; authored geometry, baked original paint sources and shader materials, or project-native UI drawing source. See paint-provenance.json and included authoring scripts.",
+      "third_party_art": false,
+      "authoring_source": "sources/paint_interface.py; extension of project-native paint_ui_base.py"
+    },
+    {
+      "path": "ArtSource/v0.2.0/Village/SM_Dwelling_A.fbx",
+      "art_ids": [
+        "ART-018"
+      ],
+      "bytes": 494860,
+      "sha256": "3ea1685336275dfdcbd9a6fb5e9bc78c20972e0faa8a62f539048860da660f87",
+      "origin": "Made for The Winds of Murim; authored geometry, baked original paint sources and shader materials, or project-native UI drawing source. See paint-provenance.json and included authoring scripts.",
+      "third_party_art": false,
+      "authoring_source": "sources/build_final.py"
+    },
+    {
+      "path": "ArtSource/v0.2.0/Village/SM_Dwelling_B.fbx",
+      "art_ids": [
+        "ART-018"
+      ],
+      "bytes": 522940,
+      "sha256": "d949b3a0195f1638abdffb4132ab86b6bbfad55b4302593557de68abad57a88d",
+      "origin": "Made for The Winds of Murim; authored geometry, baked original paint sources and shader materials, or project-native UI drawing source. See paint-provenance.json and included authoring scripts.",
+      "third_party_art": false,
+      "authoring_source": "sources/build_final.py"
+    },
+    {
+      "path": "ArtSource/v0.2.0/Village/SM_Dwelling_C.fbx",
+      "art_ids": [
+        "ART-018"
+      ],
+      "bytes": 580364,
+      "sha256": "507febff4e0e15de69f31c82eab4faf6494f486ebed335836e2f77df7568cedf",
+      "origin": "Made for The Winds of Murim; authored geometry, baked original paint sources and shader materials, or project-native UI drawing source. See paint-provenance.json and included authoring scripts.",
+      "third_party_art": false,
+      "authoring_source": "sources/build_final.py"
+    },
+    {
+      "path": "ArtSource/v0.2.0/Village/SM_MarketSquare.fbx",
+      "art_ids": [
+        "ART-018"
+      ],
+      "bytes": 703644,
+      "sha256": "889f56327398005dae9036a30ca936da335028cee81646695daf3c7e35f5730c",
+      "origin": "Made for The Winds of Murim; authored geometry, baked original paint sources and shader materials, or project-native UI drawing source. See paint-provenance.json and included authoring scripts.",
+      "third_party_art": false,
+      "authoring_source": "sources/build_final.py"
+    },
+    {
+      "path": "ArtSource/v0.2.0/Village/SM_Storehouse.fbx",
+      "art_ids": [
+        "ART-018"
+      ],
+      "bytes": 661644,
+      "sha256": "6f077c4562f9d61a770329479dd9c47929cfda88c6a837e98184b0c4fe1ccc5b",
+      "origin": "Made for The Winds of Murim; authored geometry, baked original paint sources and shader materials, or project-native UI drawing source. See paint-provenance.json and included authoring scripts.",
+      "third_party_art": false,
+      "authoring_source": "sources/build_final.py"
+    },
+    {
+      "path": "ArtSource/v0.2.0/Village/SM_Well.fbx",
+      "art_ids": [
+        "ART-018"
+      ],
+      "bytes": 174284,
+      "sha256": "b305899a50fd2cb7d7e6c27999cdd88cd60b1d51b3dea2cb3d08cc91a996559b",
+      "origin": "Made for The Winds of Murim; authored geometry, baked original paint sources and shader materials, or project-native UI drawing source. See paint-provenance.json and included authoring scripts.",
+      "third_party_art": false,
+      "authoring_source": "sources/build_final.py"
+    },
+    {
+      "path": "ArtSource/v0.2.0/Village/SM_Workshop.fbx",
+      "art_ids": [
+        "ART-018"
+      ],
+      "bytes": 684780,
+      "sha256": "7a3598512d6ca13955cc3ce437298c36307d96b2bdc6b8215122e8e3de8993f6",
+      "origin": "Made for The Winds of Murim; authored geometry, baked original paint sources and shader materials, or project-native UI drawing source. See paint-provenance.json and included authoring scripts.",
+      "third_party_art": false,
+      "authoring_source": "sources/build_final.py"
+    },
+    {
+      "path": "ArtSource/v0.2.0/Village/T_VillageKit_D.png",
+      "art_ids": [
+        "ART-018",
+        "ART-020"
+      ],
+      "bytes": 23702983,
+      "sha256": "1cd63e561f2831a0d03c7e15b36d85456d27929f553ca20bdf10deb829f9670a",
+      "origin": "Made for The Winds of Murim; authored geometry, baked original paint sources and shader materials, or project-native UI drawing source. See paint-provenance.json and included authoring scripts.",
+      "third_party_art": false,
+      "authoring_source": "sources/bake_architecture_materials.py; preserved original material paint sources"
+    },
+    {
+      "path": "ArtSource/v0.2.0/Village/T_VillageKit_N.png",
+      "art_ids": [
+        "ART-018",
+        "ART-020"
+      ],
+      "bytes": 19626753,
+      "sha256": "c59472cb2012cf28e327a58ca16ce6801860d52ac8a6263bad54e290ee3ff3d7",
+      "origin": "Made for The Winds of Murim; authored geometry, baked original paint sources and shader materials, or project-native UI drawing source. See paint-provenance.json and included authoring scripts.",
+      "third_party_art": false,
+      "authoring_source": "sources/bake_architecture_materials.py; preserved original material paint sources"
+    }
+  ],
+  "license_note": "Original project-made art; no third-party art pack or reference extracts. No new license grant is asserted. UI source follows existing repository source terms. Technical Writer must add the per-file provenance to ArtSource/ART_README.md."
+}
