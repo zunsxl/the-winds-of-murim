@@ -9,11 +9,13 @@
 #include "Framework/Application/SlateApplication.h"
 #include "GameFramework/PlayerInput.h"
 #include "GenericPlatform/GenericApplication.h"
+#include "GenericPlatform/GenericWindow.h"
 #include "InputAction.h"
 #include "InputActionValue.h"
 #include "InputMappingContext.h"
 #include "Misc/PackageName.h"
 #include "Player/MurimPointerBlocker.h"
+#include "Widgets/SWindow.h"
 #include "World/MurimWorldSubsystem.h"
 
 #if PLATFORM_WINDOWS
@@ -376,8 +378,16 @@ void AMurimPlayerController::BindClockAndShellActions(UEnhancedInputComponent* E
 void AMurimPlayerController::RegisterRawMouseHandler()
 {
 #if PLATFORM_WINDOWS
+    if (bRawMouseRegistered || !FSlateApplication::IsInitialized() || FSlateApplication::Get().IsRenderingOffScreen())
+    {
+        return;
+    }
+
     const UWorld* World = GetWorld();
-    if (!World || !World->GetGameViewport() || !FSlateApplication::IsInitialized() || bRawMouseRegistered)
+    UGameViewportClient* Viewport = World ? World->GetGameViewport() : nullptr;
+    TSharedPtr<SWindow> Window = Viewport ? Viewport->GetWindow() : nullptr;
+    if (!Window.IsValid() || !Window->GetNativeWindow().IsValid() ||
+        Window->GetNativeWindow()->GetOSWindowHandle() == nullptr)
     {
         return;
     }
@@ -410,7 +420,8 @@ void AMurimPlayerController::UnregisterRawMouseHandler()
     {
         return;
     }
-    if (FSlateApplication::IsInitialized() && RawMouseHandler.IsValid())
+    if (FSlateApplication::IsInitialized() && !FSlateApplication::Get().IsRenderingOffScreen() &&
+        RawMouseHandler.IsValid())
     {
         const TSharedPtr<GenericApplication> GenericApp = FSlateApplication::Get().GetPlatformApplication();
         if (GenericApp.IsValid())

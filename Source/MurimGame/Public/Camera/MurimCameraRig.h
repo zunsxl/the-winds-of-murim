@@ -104,6 +104,10 @@ public:
     {
         return bEdgePanLatched;
     }
+    uint32 GetPoseRevision() const
+    {
+        return PoseRevision;
+    }
 
     double GetNormalizedZoom() const;
     double GetAutoPitchDeg() const;
@@ -155,4 +159,5 @@ private:
     bool bPanKeysLatched = false;
     bool bEdgePanLatched = false;
     bool bTurnKeysLatched = false;
+    uint32 PoseRevision = 0;
 };

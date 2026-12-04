@@ -57,6 +57,7 @@ void AMurimCameraPawn::BeginPlay()
     }
 
     CacheMpcWorld();
+    WriteMpcFadeParameters();
     InitializeFocusZFromGround();
 
 #if !UE_BUILD_SHIPPING
@@ -112,13 +113,26 @@ void AMurimCameraPawn::InitializeRigConfig(const FMurimCameraConfig& InConfig)
     Rig.Initialize(InConfig);
     bRigConfigInitialized = true;
     bHasCameraZ = false;
+    InvalidateGroundAndFloorCaches();
+    LastObservedPoseRevision = Rig.GetPoseRevision();
     ApplyCameraFovSettings();
+    WriteMpcFadeParameters();
 }
 
 void AMurimCameraPawn::InitializeFocusZFromGround()
 {
     bHasCameraZ = false;
+    InvalidateGroundAndFloorCaches();
+    LastObservedPoseRevision = Rig.GetPoseRevision();
     UpdateGroundAndFloor(0.0, true);
+}
+
+void AMurimCameraPawn::SetPose(const FVector2D& InFocus, double InYawDeg, double InArmCm, double InTiltOffsetDeg)
+{
+    Rig.SetPose(InFocus, InYawDeg, InArmCm, InTiltOffsetDeg);
+    bHasCameraZ = false;
+    InvalidateGroundAndFloorCaches();
+    LastObservedPoseRevision = Rig.GetPoseRevision();
 }
 
 void AMurimCameraPawn::SetContinuousInput(const FMurimCameraRigInput& Continuous)
@@ -177,27 +191,83 @@ void AMurimCameraPawn::CacheMpcWorld()
     {
         MpcInstance = GetWorld()->GetParameterCollectionInstance(MpcWorld);
     }
+    bHasPublishedSight = false;
+}
+
+void AMurimCameraPawn::InvalidateGroundAndFloorCaches()
+{
+    bHasGroundTraceCache = false;
+    bHasFloorQueryCache = false;
+    bHasPublishedSight = false;
+}
+
+void AMurimCameraPawn::WriteMpcFadeParameters()
+{
+    if (!MpcInstance)
+    {
+        return;
+    }
+
+    static const FName FadeInnerName(TEXT("FadeInner"));
+    static const FName FadeOuterName(TEXT("FadeOuter"));
+    static const FName FadeMinOpacityName(TEXT("FadeMinOpacity"));
+
+    const FMurimCameraConfig& Config = Rig.GetConfig();
+    MpcInstance->SetScalarParameterValue(FadeInnerName, static_cast<float>(Config.FadeInnerCm));
+    MpcInstance->SetScalarParameterValue(FadeOuterName, static_cast<float>(Config.FadeOuterCm));
+    MpcInstance->SetScalarParameterValue(FadeMinOpacityName, static_cast<float>(Config.FadeMinOpacity));
 }
 
 void AMurimCameraPawn::UpdateGroundAndFloor(double DeltaSeconds, bool bSnapImmediately)
 {
-    double HitGroundZ = 0.0;
-    if (TraceGroundZ(Rig.GetFocus(), HitGroundZ))
+    if (Rig.GetPoseRevision() != LastObservedPoseRevision)
     {
-        if (bSnapImmediately || DeltaSeconds <= 0.0)
+        InvalidateGroundAndFloorCaches();
+        LastObservedPoseRevision = Rig.GetPoseRevision();
+    }
+
+    const FVector2D FocusXY = Rig.GetFocus();
+    const bool bCanSkipGroundTrace = !bSnapImmediately && bHasGroundTraceCache && !Rig.IsHomeGliding() &&
+        FVector2D::Distance(FocusXY, LastGroundTraceXY) <= 0.01 &&
+        FMath::Abs(Rig.GetFocusZ() - LastHitGroundZ) <= 0.01;
+
+    if (!bCanSkipGroundTrace)
+    {
+        double HitGroundZ = 0.0;
+        if (TraceGroundZ(FocusXY, HitGroundZ))
         {
-            Rig.SetFocusZ(HitGroundZ);
-        }
-        else
-        {
-            const double Alpha = 1.0 - FMath::Exp(-DeltaSeconds / GroundFollowTimeConstantS);
-            Rig.SetFocusZ(FMath::Lerp(Rig.GetFocusZ(), HitGroundZ, Alpha));
+            LastGroundTraceXY = FocusXY;
+            LastHitGroundZ = HitGroundZ;
+            bHasGroundTraceCache = true;
+
+            if (bSnapImmediately || DeltaSeconds <= 0.0)
+            {
+                Rig.SetFocusZ(HitGroundZ);
+            }
+            else
+            {
+                const double Alpha = 1.0 - FMath::Exp(-DeltaSeconds / GroundFollowTimeConstantS);
+                Rig.SetFocusZ(FMath::Lerp(Rig.GetFocusZ(), HitGroundZ, Alpha));
+            }
         }
     }
 
     const FVector RigCameraPos = Rig.GetRigCameraPosition();
-    LastFloorZ = QueryFloorZ(FVector2D(RigCameraPos.X, RigCameraPos.Y), Rig.GetFocusZ());
+    const FVector2D RigCameraXY(RigCameraPos.X, RigCameraPos.Y);
+    const bool bCanSkipFloorQuery = !bSnapImmediately && bHasFloorQueryCache && bHasCameraZ && !Rig.IsHomeGliding() &&
+        FVector2D::Distance(RigCameraXY, LastFloorQueryCameraXY) <= 0.01 &&
+        FMath::Abs(CurrentCameraZ - LastTargetCameraZ) <= 0.01 &&
+        FMath::Abs(Rig.GetArmCm() - Rig.GetArmTargetCm()) <= 0.01;
+
+    if (!bCanSkipFloorQuery)
+    {
+        LastFloorZ = QueryFloorZ(RigCameraXY, Rig.GetFocusZ());
+        LastFloorQueryCameraXY = RigCameraXY;
+        bHasFloorQueryCache = true;
+    }
+
     const double TargetCameraZ = FMath::Max(RigCameraPos.Z, LastFloorZ);
+    LastTargetCameraZ = TargetCameraZ;
 
     if (bSnapImmediately || !bHasCameraZ)
     {
@@ -279,18 +349,21 @@ void AMurimCameraPawn::WriteMpcCameraParameters(const FVector& SightStart, const
         return;
     }
 
+    constexpr double SightDeltaThresholdSq = 0.01 * 0.01;
+    if (bHasPublishedSight && FVector::DistSquared(SightStart, LastPublishedSightStart) <= SightDeltaThresholdSq &&
+        FVector::DistSquared(SightEnd, LastPublishedSightEnd) <= SightDeltaThresholdSq)
+    {
+        return;
+    }
+
     static const FName SightStartName(TEXT("SightStart"));
     static const FName SightEndName(TEXT("SightEnd"));
-    static const FName FadeInnerName(TEXT("FadeInner"));
-    static const FName FadeOuterName(TEXT("FadeOuter"));
-    static const FName FadeMinOpacityName(TEXT("FadeMinOpacity"));
 
-    const FMurimCameraConfig& Config = Rig.GetConfig();
     MpcInstance->SetVectorParameterValue(SightStartName, FLinearColor(SightStart));
     MpcInstance->SetVectorParameterValue(SightEndName, FLinearColor(SightEnd));
-    MpcInstance->SetScalarParameterValue(FadeInnerName, static_cast<float>(Config.FadeInnerCm));
-    MpcInstance->SetScalarParameterValue(FadeOuterName, static_cast<float>(Config.FadeOuterCm));
-    MpcInstance->SetScalarParameterValue(FadeMinOpacityName, static_cast<float>(Config.FadeMinOpacity));
+    LastPublishedSightStart = SightStart;
+    LastPublishedSightEnd = SightEnd;
+    bHasPublishedSight = true;
 }
 
 #if !UE_BUILD_SHIPPING
