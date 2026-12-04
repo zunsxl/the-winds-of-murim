@@ -30,6 +30,10 @@
 #include "ShaderCompiler.h"
 #endif
 
+#if !UE_BUILD_SHIPPING
+#include "Sky/MurimSkyDirector.h"
+#endif
+
 namespace
 {
 template <typename TWidget> TSubclassOf<TWidget> ResolveWidgetClass(const TCHAR* PackagePath, const TCHAR* ClassPath)
@@ -376,7 +380,9 @@ void UMurimShellSubsystem::ApplyStartupDisplaySettings()
         }
     }
 
-    if (!GIsEditor && !IsRunningCommandlet() && !FApp::IsUnattended() && GEngine)
+    const bool bRenderingOffScreen =
+        FSlateApplication::IsInitialized() && FSlateApplication::Get().IsRenderingOffScreen();
+    if (!GIsEditor && !IsRunningCommandlet() && !bRenderingOffScreen && GEngine)
     {
         if (UGameUserSettings* Settings = GEngine->GetGameUserSettings())
         {
@@ -721,3 +727,163 @@ void UMurimShellSubsystem::AddWidgetIfViewportPresent(UWorld* World, UUserWidget
         Widget->AddToViewport(ZOrder);
     }
 }
+
+#if !UE_BUILD_SHIPPING
+bool UMurimShellSubsystem::SimulateWidgetClick(FName ButtonName)
+{
+    if (bBootActive && !bValleyRevealed)
+    {
+        return false;
+    }
+
+    const FString NameStr = ButtonName.ToString();
+    if (bEscMenuVisible && EscMenuWidget)
+    {
+        if (NameStr.Equals(TEXT("Resume"), ESearchCase::IgnoreCase) ||
+            NameStr.Equals(TEXT("ResumeButton"), ESearchCase::IgnoreCase))
+        {
+            EscMenuWidget->HandleResumeClicked();
+            return true;
+        }
+        if (NameStr.Equals(TEXT("Quit"), ESearchCase::IgnoreCase) ||
+            NameStr.Equals(TEXT("QuitButton"), ESearchCase::IgnoreCase))
+        {
+            EscMenuWidget->HandleQuitClicked();
+            return true;
+        }
+        // Veil covers the viewport while EscMenu is open, blocking ClockPanel clicks (§3.9.2).
+        return false;
+    }
+
+    if (!IsPlayingInputAllowed() || !bClockPanelVisible || !ClockPanelWidget)
+    {
+        return false;
+    }
+
+    if (NameStr.Equals(TEXT("Pause"), ESearchCase::IgnoreCase) ||
+        NameStr.Equals(TEXT("PauseButton"), ESearchCase::IgnoreCase))
+    {
+        ClockPanelWidget->HandlePauseClicked();
+        return true;
+    }
+    if (NameStr.Equals(TEXT("Ordinary"), ESearchCase::IgnoreCase) ||
+        NameStr.Equals(TEXT("OrdinaryButton"), ESearchCase::IgnoreCase))
+    {
+        ClockPanelWidget->HandleOrdinaryClicked();
+        return true;
+    }
+    if (NameStr.Equals(TEXT("Fast"), ESearchCase::IgnoreCase) ||
+        NameStr.Equals(TEXT("FastButton"), ESearchCase::IgnoreCase))
+    {
+        ClockPanelWidget->HandleFastClicked();
+        return true;
+    }
+    if (NameStr.Equals(TEXT("Fastest"), ESearchCase::IgnoreCase) ||
+        NameStr.Equals(TEXT("FastestButton"), ESearchCase::IgnoreCase))
+    {
+        ClockPanelWidget->HandleFastestClicked();
+        return true;
+    }
+    return false;
+}
+
+void UMurimShellSubsystem::SimulateWindowFocusChange(bool bFocused)
+{
+    if (bFocused)
+    {
+        HandleApplicationHasReactivated();
+    }
+    else
+    {
+        HandleApplicationWillDeactivate();
+    }
+}
+
+FMurimCameraRigSnapshot UMurimShellSubsystem::GetCameraRigSnapshot() const
+{
+    if (const AMurimPlayerController* PC = ActiveController.Get())
+    {
+        if (const AMurimCameraPawn* CamPawn = Cast<AMurimCameraPawn>(PC->GetPawn()))
+        {
+            return CamPawn->GetCameraRigSnapshot();
+        }
+    }
+    if (const UWorld* World = ActiveWorld.Get())
+    {
+        if (const APlayerController* PC = World->GetFirstPlayerController())
+        {
+            if (const AMurimCameraPawn* CamPawn = Cast<AMurimCameraPawn>(PC->GetPawn()))
+            {
+                return CamPawn->GetCameraRigSnapshot();
+            }
+        }
+    }
+    return FMurimCameraRigSnapshot();
+}
+
+FMurimClockPanelSnapshot UMurimShellSubsystem::GetClockPanelSnapshot() const
+{
+    return ClockPanelWidget ? ClockPanelWidget->GetClockPanelSnapshot() : FMurimClockPanelSnapshot();
+}
+
+FMurimKeyRefSnapshot UMurimShellSubsystem::GetKeyRefSnapshot() const
+{
+    return KeyReferenceWidget ? KeyReferenceWidget->GetKeyRefSnapshot() : FMurimKeyRefSnapshot();
+}
+
+FMurimEscMenuSnapshot UMurimShellSubsystem::GetEscMenuSnapshot() const
+{
+    return EscMenuWidget ? EscMenuWidget->GetEscMenuSnapshot() : FMurimEscMenuSnapshot();
+}
+
+FMurimWorldStateSnapshot UMurimShellSubsystem::GetWorldStateSnapshot() const
+{
+    const UMurimWorldSubsystem* WorldSub = GetActiveWorldSubsystem();
+    return WorldSub ? WorldSub->GetWorldStateSnapshot() : FMurimWorldStateSnapshot();
+}
+
+bool UMurimShellSubsystem::SetDeterministicCameraAndWorld(const FMurimCameraPoseSpec& Pose, int32 TickOfDay,
+                                                          Murim::ESeason Season, Murim::EWeather Weather, int32 WetPpm,
+                                                          int32 SnowPpm, int64 Year, int32 Day, bool bPauseClock,
+                                                          bool bImmediateWeather)
+{
+    UMurimWorldSubsystem* WorldSub = GetActiveWorldSubsystem();
+    if (!WorldSub ||
+        !WorldSub->SetDeterministicWorldState(Year, Season, Day, TickOfDay, Weather, WetPpm, SnowPpm, bPauseClock,
+                                              bImmediateWeather))
+    {
+        return false;
+    }
+
+    AMurimCameraPawn* CamPawn = nullptr;
+    if (AMurimPlayerController* PC = ActiveController.Get())
+    {
+        CamPawn = Cast<AMurimCameraPawn>(PC->GetPawn());
+        PC->ClearSimulatedCursorPosition();
+    }
+    if (!CamPawn && ActiveWorld.IsValid())
+    {
+        if (APlayerController* PC = ActiveWorld->GetFirstPlayerController())
+        {
+            CamPawn = Cast<AMurimCameraPawn>(PC->GetPawn());
+        }
+    }
+    if (CamPawn)
+    {
+        CamPawn->ApplyPoseSpec(Pose);
+    }
+
+    if (UWorld* World = ActiveWorld.Get())
+    {
+        for (TActorIterator<AMurimSkyDirector> It(World); It; ++It)
+        {
+            if (AMurimSkyDirector* Director = *It)
+            {
+                Director->ApplyCurrentSkyState();
+            }
+        }
+    }
+
+    return true;
+}
+#endif

@@ -31,6 +31,13 @@
 		{
 			"Name": "Volumetrics",
 			"Enabled": true
+		},
+		{
+			"Name": "Gauntlet",
+			"Enabled": true,
+			"TargetConfigurationDenyList": [
+				"Shipping"
+			]
 		}
 	]
 }

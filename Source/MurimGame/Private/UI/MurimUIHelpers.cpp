@@ -14,6 +14,12 @@
 #include "Sound/SlateSound.h"
 #include "Styling/CoreStyle.h"
 
+#if !UE_BUILD_SHIPPING
+#include "Engine/GameViewportClient.h"
+#include "Layout/Geometry.h"
+#include "Layout/SlateRect.h"
+#endif
+
 namespace MurimUI
 {
 namespace
@@ -229,4 +235,76 @@ FReply HandlePanelMouseButtonDown(const FPointerEvent& MouseEvent)
     }
     return FReply::Unhandled();
 }
+
+#if !UE_BUILD_SHIPPING
+FIntPoint ResolveViewportSizeOrDefault(const UUserWidget* Widget)
+{
+    if (Widget && Widget->GetWorld())
+    {
+        if (UGameViewportClient* Viewport = Widget->GetWorld()->GetGameViewport())
+        {
+            FVector2D ViewportSizeF = FVector2D::ZeroVector;
+            Viewport->GetViewportSize(ViewportSizeF);
+            const FIntPoint SizeInt(FMath::RoundToInt32(ViewportSizeF.X), FMath::RoundToInt32(ViewportSizeF.Y));
+            if (SizeInt.X > 0 && SizeInt.Y > 0)
+            {
+                return SizeInt;
+            }
+        }
+    }
+    return FIntPoint(1920, 1080);
+}
+
+FBox2D ComputeWidgetViewportBounds(const UUserWidget* RootWidget, const UWidget* PanelWidget,
+                                   const FIntPoint& ViewportSize, float FallbackWidth1080, float FallbackHeight1080,
+                                   float FallbackTopY1080)
+{
+    const float ViewW = (ViewportSize.X > 0) ? static_cast<float>(ViewportSize.X) : 1920.0f;
+    const float ViewH = (ViewportSize.Y > 0) ? static_cast<float>(ViewportSize.Y) : 1080.0f;
+
+    if (RootWidget && PanelWidget)
+    {
+        const FGeometry& RootGeom = RootWidget->GetCachedGeometry();
+        const FGeometry& PanelGeom = PanelWidget->GetCachedGeometry();
+        if (RootGeom.GetLocalSize().X > 1.0f && RootGeom.GetLocalSize().Y > 1.0f &&
+            PanelGeom.GetLocalSize().X > 1.0f && PanelGeom.GetLocalSize().Y > 1.0f)
+        {
+            const FSlateRect RootRect = RootGeom.GetLayoutBoundingRect();
+            const FSlateRect PanelRect = PanelGeom.GetLayoutBoundingRect();
+            const FVector2D RootSize = RootRect.GetSize();
+            if (RootSize.X > 1.0f && RootSize.Y > 1.0f)
+            {
+                const float ScaleX = ViewW / RootSize.X;
+                const float ScaleY = ViewH / RootSize.Y;
+                const FVector2D Min((PanelRect.Left - RootRect.Left) * ScaleX,
+                                    (PanelRect.Top - RootRect.Top) * ScaleY);
+                const FVector2D Max((PanelRect.Right - RootRect.Left) * ScaleX,
+                                    (PanelRect.Bottom - RootRect.Top) * ScaleY);
+                return FBox2D(Min, Max);
+            }
+        }
+    }
+
+    const float DpiScale = ViewH / 1080.0f;
+    const float Width = FallbackWidth1080 * DpiScale;
+    const float Height = FallbackHeight1080 * DpiScale;
+    const float Left = (ViewW - Width) * 0.5f;
+    const float Top = FallbackTopY1080 * DpiScale;
+    return FBox2D(FVector2D(Left, Top), FVector2D(Left + Width, Top + Height));
+}
+
+bool IsViewportPosInsidePanel(const UUserWidget* RootWidget, const UWidget* PanelWidget, const FVector2D& ViewportPos,
+                              const FIntPoint& ViewportSize, float FallbackWidth1080, float FallbackHeight1080,
+                              float FallbackTopY1080)
+{
+    if (!RootWidget || !RootWidget->IsInViewport() || !RootWidget->IsVisible())
+    {
+        return false;
+    }
+    const FBox2D Bounds = ComputeWidgetViewportBounds(RootWidget, PanelWidget, ViewportSize, FallbackWidth1080,
+                                                      FallbackHeight1080, FallbackTopY1080);
+    return Bounds.bIsValid && ViewportPos.X >= Bounds.Min.X && ViewportPos.X <= Bounds.Max.X &&
+           ViewportPos.Y >= Bounds.Min.Y && ViewportPos.Y <= Bounds.Max.Y;
+}
+#endif
 } // namespace MurimUI

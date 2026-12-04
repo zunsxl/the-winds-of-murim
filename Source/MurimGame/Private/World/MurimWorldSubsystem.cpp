@@ -18,6 +18,7 @@
 #include "Engine/Engine.h"
 #include "HAL/IConsoleManager.h"
 #include "Misc/App.h"
+#include "Misc/SecureHash.h"
 #endif
 
 namespace
@@ -589,6 +590,172 @@ void UMurimWorldSubsystem::SetDebugHudEnabled(bool bEnabled)
 bool UMurimWorldSubsystem::IsDebugHudEnabled() const
 {
     return bDebugHudEnabled;
+}
+
+FMurimWorldStateSnapshot UMurimWorldSubsystem::GetWorldStateSnapshot() const
+{
+    FMurimWorldStateSnapshot Snap;
+    if (Sim.IsValid())
+    {
+        Snap.Seed = Sim->GetSeed();
+        Snap.Tick = Sim->GetTick();
+        Snap.Date = Sim->GetDate();
+        Snap.SeasonBlend = Sim->GetSeasonBlend();
+        Snap.Weather = Sim->GetWeather();
+        Snap.Surface = Sim->GetSurface();
+        Snap.LeafFallPermille = Sim->GetLeafFallPermille();
+        Snap.bRunning = Sim->IsRunning();
+        Snap.bUserPaused = Sim->IsUserPaused();
+        Snap.Speed = Sim->GetSpeed();
+        Snap.Holds = Sim->GetHolds();
+        Snap.AmbientSeconds = AmbientSeconds;
+        Snap.CloudTime = static_cast<double>(Snap.Tick) / 100.0;
+        Snap.LookConfigRevision = LookConfigRevision;
+    }
+
+    if (MpcInstance)
+    {
+        MpcInstance->GetScalarParameterValue(FName(TEXT("AmbientTime")), Snap.MpcAmbientTime);
+        MpcInstance->GetScalarParameterValue(FName(TEXT("CloudTime")), Snap.MpcCloudTime);
+        MpcInstance->GetScalarParameterValue(FName(TEXT("DayFraction")), Snap.MpcDayFraction);
+        MpcInstance->GetScalarParameterValue(FName(TEXT("SeasonFrom")), Snap.MpcSeasonFrom);
+        MpcInstance->GetScalarParameterValue(FName(TEXT("SeasonTo")), Snap.MpcSeasonTo);
+        MpcInstance->GetScalarParameterValue(FName(TEXT("SeasonAlpha")), Snap.MpcSeasonAlpha);
+        MpcInstance->GetScalarParameterValue(FName(TEXT("Wetness")), Snap.MpcWetness);
+        MpcInstance->GetScalarParameterValue(FName(TEXT("SnowCover")), Snap.MpcSnowCover);
+        MpcInstance->GetScalarParameterValue(FName(TEXT("RainAmount")), Snap.MpcRainAmount);
+        MpcInstance->GetScalarParameterValue(FName(TEXT("SnowAmount")), Snap.MpcSnowAmount);
+        MpcInstance->GetScalarParameterValue(FName(TEXT("MistAmount")), Snap.MpcMistAmount);
+        MpcInstance->GetScalarParameterValue(FName(TEXT("CloudCover")), Snap.MpcCloudCover);
+        MpcInstance->GetScalarParameterValue(FName(TEXT("CloudFair")), Snap.MpcCloudFair);
+        MpcInstance->GetScalarParameterValue(FName(TEXT("CloudDeck")), Snap.MpcCloudDeck);
+        MpcInstance->GetScalarParameterValue(FName(TEXT("CloudPrecip")), Snap.MpcCloudPrecip);
+        MpcInstance->GetScalarParameterValue(FName(TEXT("LeafFall")), Snap.MpcLeafFall);
+        MpcInstance->GetScalarParameterValue(FName(TEXT("NightAmount")), Snap.MpcNightAmount);
+        MpcInstance->GetScalarParameterValue(FName(TEXT("TreeSwayMaxCm")), Snap.MpcTreeSwayMaxCm);
+        MpcInstance->GetScalarParameterValue(FName(TEXT("GrassSwayMaxCm")), Snap.MpcGrassSwayMaxCm);
+        MpcInstance->GetScalarParameterValue(FName(TEXT("RiverFlowCmPerS")), Snap.MpcRiverFlowCmPerS);
+        MpcInstance->GetScalarParameterValue(FName(TEXT("StreamFlowCmPerS")), Snap.MpcStreamFlowCmPerS);
+        MpcInstance->GetScalarParameterValue(FName(TEXT("CloudDriftCmPerS")), Snap.MpcCloudDriftCmPerS);
+
+        FLinearColor VecVal = FLinearColor::Black;
+        if (MpcInstance->GetVectorParameterValue(FName(TEXT("MoonDir")), VecVal))
+        {
+            Snap.MpcMoonDir = FVector(VecVal.R, VecVal.G, VecVal.B);
+        }
+        if (MpcInstance->GetVectorParameterValue(FName(TEXT("SightStart")), VecVal))
+        {
+            Snap.MpcSightStart = FVector(VecVal.R, VecVal.G, VecVal.B);
+        }
+        if (MpcInstance->GetVectorParameterValue(FName(TEXT("SightEnd")), VecVal))
+        {
+            Snap.MpcSightEnd = FVector(VecVal.R, VecVal.G, VecVal.B);
+        }
+    }
+
+    return Snap;
+}
+
+void UMurimWorldSubsystem::SetUserPausedForTest(bool bPaused)
+{
+    if (!Sim.IsValid() || Sim->IsUserPaused() == bPaused)
+    {
+        return;
+    }
+    TogglePause();
+}
+
+bool UMurimWorldSubsystem::SetDeterministicWorldState(int64 Year, Murim::ESeason Season, int32 Day, int32 TickOfDay,
+                                                      Murim::EWeather Weather, int32 WetPpm, int32 SnowPpm,
+                                                      bool bPauseClock, bool bImmediateWeather)
+{
+    if (!Sim.IsValid())
+    {
+        return false;
+    }
+
+    if (!DevSetTime(Year, Season, Day, TickOfDay))
+    {
+        return false;
+    }
+
+    bool bWeatherOk = false;
+    if (bImmediateWeather)
+    {
+        const int32 SeasonTicks = ClockConfig.DaysPerSeason * Murim::TicksPerDay;
+        const TPair<Murim::EWeather, int32> SingleSpell[] = {TPair<Murim::EWeather, int32>(Weather, SeasonTicks)};
+        bWeatherOk = DevSetSeasonSpells(Season, SingleSpell, Weather);
+    }
+    if (!bWeatherOk)
+    {
+        bWeatherOk = DevSetWeather(Weather);
+    }
+    if (!bWeatherOk)
+    {
+        return false;
+    }
+
+    DevSetSurface(WetPpm, SnowPpm);
+    SetUserPausedForTest(bPauseClock);
+    return true;
+}
+
+FString UMurimWorldSubsystem::Compute30DayWeatherScheduleHash(TArray<FString>* OutSpellSummaries) const
+{
+    if (OutSpellSummaries)
+    {
+        OutSpellSummaries->Reset();
+    }
+    if (!Sim.IsValid())
+    {
+        return FString();
+    }
+
+    Murim::FWorldSim TempSim(Sim->GetSeed(), ClockConfig, WeatherConfig);
+    TempSim.SetHold(Murim::EHold::Loading, false);
+
+    const int64 TargetTicks = 30LL * static_cast<int64>(Murim::TicksPerDay);
+    const int64 SeasonTicks =
+        static_cast<int64>(ClockConfig.DaysPerSeason) * static_cast<int64>(Murim::TicksPerDay);
+    if (SeasonTicks <= 0)
+    {
+        return FString();
+    }
+
+    FSHA1 Hasher;
+    int64 SeasonStartTick = 0;
+    while (SeasonStartTick < TargetTicks)
+    {
+        const int32 SpellCount = TempSim.GetCurrentSpellCount();
+        for (int32 Idx = 0; Idx < SpellCount; ++Idx)
+        {
+            const Murim::FWeatherSpell Spell = TempSim.GetSpell(Idx);
+            const int64 SpellAbsStart = SeasonStartTick + Spell.StartTickInSeason;
+            if (SpellAbsStart >= TargetTicks)
+            {
+                break;
+            }
+            const FString Entry = FString::Printf(TEXT("%lld:%s:%lld:%d"), SeasonStartTick,
+                                                  WeatherToText(Spell.Weather), Spell.StartTickInSeason,
+                                                  Spell.LengthTicks);
+            auto AnsiEntry = StringCast<ANSICHAR>(*Entry);
+            Hasher.Update(reinterpret_cast<const uint8*>(AnsiEntry.Get()), AnsiEntry.Length());
+            if (OutSpellSummaries)
+            {
+                OutSpellSummaries->Add(Entry);
+            }
+        }
+        SeasonStartTick += SeasonTicks;
+        if (SeasonStartTick < TargetTicks)
+        {
+            TempSim.AdvanceTicks(SeasonTicks);
+        }
+    }
+
+    Hasher.Final();
+    FSHAHash Digest;
+    Hasher.GetHash(Digest.Hash);
+    return Digest.ToString();
 }
 
 void UMurimWorldSubsystem::RegisterDevTools()

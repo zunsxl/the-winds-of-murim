@@ -12,6 +12,10 @@
 #include "Engine/Texture2D.h"
 #include "UI/MurimUIHelpers.h"
 
+#if !UE_BUILD_SHIPPING
+#include "Components/ScrollBox.h"
+#endif
+
 void UMurimKeyReference::NativeOnInitialized()
 {
     Super::NativeOnInitialized();
@@ -77,6 +81,53 @@ bool UMurimKeyReference::IsPointerOverPanel() const
 {
     return bPointerOverPanel || IsHovered() || (SheetBackground && SheetBackground->IsHovered());
 }
+
+#if !UE_BUILD_SHIPPING
+bool UMurimKeyReference::ContainsViewportPosition(const FVector2D& ViewportPos, const FIntPoint& ViewportSize) const
+{
+    return MurimUI::IsViewportPosInsidePanel(this, SheetPanel, ViewportPos, ViewportSize, SheetWidth, SheetHeight,
+                                             SheetTopY);
+}
+
+FMurimKeyRefSnapshot UMurimKeyReference::GetKeyRefSnapshot() const
+{
+    FMurimKeyRefSnapshot Snap;
+    Snap.bVisible = IsInViewport() && IsVisible();
+    Snap.bSupportsKeyboardFocus = NativeSupportsKeyboardFocus();
+
+    if (WidgetTree)
+    {
+        WidgetTree->ForEachWidget(
+            [&Snap](UWidget* Widget)
+            {
+                if (Cast<UScrollBox>(Widget))
+                {
+                    Snap.bHasScrollBox = true;
+                }
+            });
+    }
+
+    for (const UTextBlock* Block : GetBuiltHeadingBlocks())
+    {
+        Snap.Headings.Add(Block->GetText().ToString());
+    }
+    for (const UTextBlock* Block : GetBuiltInputLabelBlocks())
+    {
+        Snap.RowInputs.Add(Block->GetText().ToString());
+    }
+    for (const UTextBlock* Block : GetBuiltDescriptionBlocks())
+    {
+        Snap.RowDescriptions.Add(Block->GetText().ToString());
+    }
+    Snap.HeadingCount = Snap.Headings.Num();
+    Snap.RowCount = Snap.RowDescriptions.Num();
+
+    const FIntPoint ViewportSize = MurimUI::ResolveViewportSizeOrDefault(this);
+    Snap.SheetBounds =
+        MurimUI::ComputeWidgetViewportBounds(this, SheetPanel, ViewportSize, SheetWidth, SheetHeight, SheetTopY);
+    return Snap;
+}
+#endif
 
 const TArray<FString>& UMurimKeyReference::GetHeadings()
 {

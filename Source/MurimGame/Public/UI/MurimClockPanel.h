@@ -25,6 +25,29 @@ enum class EMurimClockButton : uint8
     Fastest = 3
 };
 
+#if !UE_BUILD_SHIPPING
+/** Read-only snapshot of UMurimClockPanel text, dial, selection, and bounds for automated playtests (§3.4.3). */
+struct MURIMGAME_API FMurimClockPanelSnapshot
+{
+    bool bVisible = false;
+    FString DateString;
+    FString StateString;
+    FString WeatherString;
+    FString HintString;
+    FVector2D DialMarkerCenter = FVector2D::ZeroVector;
+    bool bSunMarkerVisible = false;
+    bool bMoonMarkerVisible = false;
+    bool bPauseSelected = false;
+    bool bOrdinarySelected = false;
+    bool bFastSelected = false;
+    bool bFastestSelected = false;
+    bool bSupportsKeyboardFocus = false;
+    bool bAnyButtonFocusable = false;
+    bool bAnyTextOutOfSlipBounds = false;
+    FBox2D SlipBounds = FBox2D(ForceInit);
+};
+#endif
+
 /**
  * Top-centre paper-slip clock panel (§3.7, ART-012).
  * Text and button styles update strictly on subsystem change delegates;
@@ -56,6 +79,11 @@ public:
     virtual void NativeOnMouseLeave(const FPointerEvent& InMouseEvent) override;
 
     virtual bool IsPointerOverPanel() const override;
+
+#if !UE_BUILD_SHIPPING
+    virtual bool ContainsViewportPosition(const FVector2D& ViewportPos, const FIntPoint& ViewportSize) const override;
+    FMurimClockPanelSnapshot GetClockPanelSnapshot() const;
+#endif
 
     /** Binds to the given world subsystem (or unbinds if null) and performs initial text/style/dial sync. */
     void BindToWorldSubsystem(UMurimWorldSubsystem* InSubsystem);

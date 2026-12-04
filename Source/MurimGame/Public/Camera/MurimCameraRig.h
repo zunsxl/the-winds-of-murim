@@ -104,6 +104,12 @@ public:
     {
         return bEdgePanLatched;
     }
+#if !UE_BUILD_SHIPPING
+    bool AreTurnKeysLatched() const
+    {
+        return bTurnKeysLatched;
+    }
+#endif
     uint32 GetPoseRevision() const
     {
         return PoseRevision;

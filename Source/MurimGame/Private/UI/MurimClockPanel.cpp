@@ -119,6 +119,67 @@ bool UMurimClockPanel::IsPointerOverPanel() const
     return bPointerOverPanel || IsHovered() || (SlipBackground && SlipBackground->IsHovered());
 }
 
+#if !UE_BUILD_SHIPPING
+bool UMurimClockPanel::ContainsViewportPosition(const FVector2D& ViewportPos, const FIntPoint& ViewportSize) const
+{
+    return MurimUI::IsViewportPosInsidePanel(this, SlipPanel, ViewportPos, ViewportSize, SlipWidth, SlipHeight, 0.0f);
+}
+
+FMurimClockPanelSnapshot UMurimClockPanel::GetClockPanelSnapshot() const
+{
+    FMurimClockPanelSnapshot Snap;
+    Snap.bVisible = IsInViewport() && IsVisible();
+    Snap.DateString = GetDateString();
+    Snap.StateString = GetStateString();
+    Snap.WeatherString = GetWeatherString();
+    Snap.HintString = GetHintString();
+    Snap.DialMarkerCenter = GetDialMarkerPosition();
+    Snap.bSunMarkerVisible = IsSunMarkerVisible();
+    Snap.bMoonMarkerVisible = IsMoonMarkerVisible();
+    Snap.bPauseSelected = IsButtonSelected(EMurimClockButton::Pause);
+    Snap.bOrdinarySelected = IsButtonSelected(EMurimClockButton::Ordinary);
+    Snap.bFastSelected = IsButtonSelected(EMurimClockButton::Fast);
+    Snap.bFastestSelected = IsButtonSelected(EMurimClockButton::Fastest);
+    Snap.bSupportsKeyboardFocus = NativeSupportsKeyboardFocus();
+
+    const EMurimClockButton AllBtns[] = {EMurimClockButton::Pause, EMurimClockButton::Ordinary, EMurimClockButton::Fast,
+                                         EMurimClockButton::Fastest};
+    for (EMurimClockButton Kind : AllBtns)
+    {
+        if (const UButton* Btn = GetClockButton(Kind))
+        {
+            if (Btn->GetIsFocusable())
+            {
+                Snap.bAnyButtonFocusable = true;
+            }
+        }
+    }
+
+    const FIntPoint ViewportSize = MurimUI::ResolveViewportSizeOrDefault(this);
+    Snap.SlipBounds = MurimUI::ComputeWidgetViewportBounds(this, SlipPanel, ViewportSize, SlipWidth, SlipHeight, 0.0f);
+
+    if (SlipPanel && SlipPanel->GetCachedGeometry().GetLocalSize().X > 1.0f)
+    {
+        const FSlateRect SlipRect = SlipPanel->GetCachedGeometry().GetLayoutBoundingRect();
+        for (const UTextBlock* Block : GetAllTextBlocks())
+        {
+            if (Block && Block->GetCachedGeometry().GetLocalSize().X > 1.0f)
+            {
+                const FSlateRect TextRect = Block->GetCachedGeometry().GetLayoutBoundingRect();
+                if (TextRect.Left < SlipRect.Left - 1.5f || TextRect.Top < SlipRect.Top - 1.5f ||
+                    TextRect.Right > SlipRect.Right + 1.5f || TextRect.Bottom > SlipRect.Bottom + 1.5f)
+                {
+                    Snap.bAnyTextOutOfSlipBounds = true;
+                    break;
+                }
+            }
+        }
+    }
+
+    return Snap;
+}
+#endif
+
 void UMurimClockPanel::BindToWorldSubsystem(UMurimWorldSubsystem* InSubsystem)
 {
     if (UMurimWorldSubsystem* Prev = BoundWorldSubsystem.Get())

@@ -231,3 +231,34 @@ void UMurimEscMenu::UnbindButtonClicks()
         QuitButton->OnClicked.RemoveDynamic(this, &UMurimEscMenu::HandleQuitClicked);
     }
 }
+
+#if !UE_BUILD_SHIPPING
+FMurimEscMenuSnapshot UMurimEscMenu::GetEscMenuSnapshot() const
+{
+    FMurimEscMenuSnapshot Snap;
+    Snap.bVisible = IsInViewport() && IsVisible();
+    Snap.bVeilVisible = VeilBackground && VeilBackground->IsVisible();
+    if (VeilBackground)
+    {
+        Snap.VeilAlpha = VeilBackground->Background.TintColor.GetSpecifiedColor().A;
+    }
+    const TArray<UButton*> Buttons = GetMenuButtons();
+    Snap.ButtonCount = Buttons.Num();
+    Snap.bResumeButtonValid = (ResumeButton != nullptr);
+    Snap.bQuitButtonValid = (QuitButton != nullptr);
+    Snap.bSupportsKeyboardFocus = NativeSupportsKeyboardFocus();
+    for (const UButton* Btn : Buttons)
+    {
+        if (Btn && Btn->GetIsFocusable())
+        {
+            Snap.bAnyButtonFocusable = true;
+        }
+    }
+
+    const FIntPoint ViewportSize = MurimUI::ResolveViewportSizeOrDefault(this);
+    const float TopY1080 = (1080.0f - SheetHeight) * 0.5f;
+    Snap.MenuSheetBounds =
+        MurimUI::ComputeWidgetViewportBounds(this, MenuSheetPanel, ViewportSize, SheetWidth, SheetHeight, TopY1080);
+    return Snap;
+}
+#endif

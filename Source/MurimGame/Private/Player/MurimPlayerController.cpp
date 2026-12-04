@@ -198,12 +198,32 @@ void AMurimPlayerController::UnregisterPointerBlocker(const IMurimPointerBlocker
 
 bool AMurimPlayerController::IsAnyPointerOverPanel() const
 {
+#if !UE_BUILD_SHIPPING
+    int32 ViewportSizeX = 0;
+    int32 ViewportSizeY = 0;
+    if (bHasSimulatedCursorPos)
+    {
+        GetViewportSize(ViewportSizeX, ViewportSizeY);
+    }
+#endif
+
     for (const IMurimPointerBlocker* Blocker : PointerBlockers)
     {
-        if (Blocker && Blocker->IsPointerOverPanel())
+        if (!Blocker)
+        {
+            continue;
+        }
+        if (Blocker->IsPointerOverPanel())
         {
             return true;
         }
+#if !UE_BUILD_SHIPPING
+        if (bHasSimulatedCursorPos && ViewportSizeX > 0 && ViewportSizeY > 0 &&
+            Blocker->ContainsViewportPosition(SimulatedCursorPos, FIntPoint(ViewportSizeX, ViewportSizeY)))
+        {
+            return true;
+        }
+#endif
     }
     return false;
 }
@@ -220,6 +240,40 @@ void AMurimPlayerController::SetOrbitHeldForTest(bool bHeld)
 {
     bOrbitHeld = bHeld;
 }
+
+#if !UE_BUILD_SHIPPING
+void AMurimPlayerController::InjectKeyInput(const FKey& Key, bool bPressed)
+{
+    if (!IsLocalController() || !Key.IsValid())
+    {
+        return;
+    }
+
+    const EInputEvent Event = bPressed ? IE_Pressed : IE_Released;
+    const float Amount = bPressed ? 1.0f : 0.0f;
+    InputKey(FInputKeyEventArgs(nullptr, INPUTDEVICEID_NONE, Key, Event, Amount, false, 0u));
+}
+
+void AMurimPlayerController::InjectWheelNotches(float Notches)
+{
+    if (!IsCameraAndClockInputBlocked() && !IsAnyPointerOverPanel())
+    {
+        PendingWheelNotches += static_cast<double>(Notches);
+    }
+}
+
+void AMurimPlayerController::SetSimulatedCursorPosition(const FVector2D& ViewportPos)
+{
+    bHasSimulatedCursorPos = true;
+    SimulatedCursorPos = ViewportPos;
+}
+
+void AMurimPlayerController::ClearSimulatedCursorPosition()
+{
+    bHasSimulatedCursorPos = false;
+    SimulatedCursorPos = FVector2D::ZeroVector;
+}
+#endif
 
 FVector2D AMurimPlayerController::ComputeEdgePanDirection(const FVector2D& MousePos, const FIntPoint& ViewportSize,
                                                           int32 EdgePanZonePx)
@@ -499,6 +553,14 @@ FVector2D AMurimPlayerController::ComputeCurrentEdgePanDirection(bool bOverPanel
     float MouseY = 0.0f;
     int32 SizeX = 0;
     int32 SizeY = 0;
+#if !UE_BUILD_SHIPPING
+    if (bHasSimulatedCursorPos)
+    {
+        MouseX = static_cast<float>(SimulatedCursorPos.X);
+        MouseY = static_cast<float>(SimulatedCursorPos.Y);
+    }
+    else
+#endif
     if (!GetMousePosition(MouseX, MouseY))
     {
         return FVector2D::ZeroVector;
