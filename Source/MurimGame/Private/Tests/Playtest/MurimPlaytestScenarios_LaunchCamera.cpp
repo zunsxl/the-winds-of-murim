@@ -153,7 +153,7 @@ protected:
     {
         (void)DeltaTime;
         const int32 MinFrames = (StepIndex == 0) ? 30 : 16;
-        const double MinElapsedS = (StepIndex == 0) ? 2.5 : 0.8;
+        const double MinElapsedS = (StepIndex == 0) ? 6.0 : 0.8;
         if (StepFrames < MinFrames || StepElapsedS < MinElapsedS)
         {
             return EMurimPlaytestStatus::Running;
