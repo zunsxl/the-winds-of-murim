@@ -20,6 +20,8 @@
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/WorldSettings.h"
 #include "Landscape.h"
+#include "MaterialShared.h"
+#include "Materials/Material.h"
 #include "Materials/MaterialParameterCollection.h"
 #include "Materials/MaterialParameterCollectionInstance.h"
 #include "Misc/AutomationTest.h"
@@ -1502,6 +1504,14 @@ bool FMurimGameHomeValleySkyAndNiagaraTest::RunTest(const FString& Parameters)
         Harness.WorldSubsystem->SetUserPausedForTest(false);
         Harness.CameraPawn->SetPose(ForestXY, 0.0, 4000.0, 0.0);
         Harness.CameraPawn->InitializeFocusZFromGround();
+        if (UMaterial* LeafMat = LoadObject<UMaterial>(nullptr, TEXT("/Game/FX/M_FX_Leaves.M_FX_Leaves")))
+        {
+            if (FMaterialResource* LeafMatRes = LeafMat->GetMaterialResource(GMaxRHIShaderPlatform))
+            {
+                LeafMatRes->FinishCompilation();
+            }
+        }
+        FlushRenderingCommands();
 #if WITH_EDITOR
         if (UNiagaraSystem* LeavesAsset = LeavesComp->GetAsset())
         {
