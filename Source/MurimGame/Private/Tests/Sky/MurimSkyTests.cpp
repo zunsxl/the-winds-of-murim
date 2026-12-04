@@ -1470,6 +1470,8 @@ bool FMurimGameHomeValleySkyAndNiagaraTest::RunTest(const FString& Parameters)
                 Cap->ShowOnlyComponent(LeavesComp);
                 Cap->ShowFlags.SetAtmosphere(false);
                 Cap->ShowFlags.SetFog(false);
+                Cap->ShowFlags.SetPostProcessing(false);
+                Cap->ShowFlags.SetEyeAdaptation(false);
                 Cap->bCaptureEveryFrame = false;
                 Cap->bCaptureOnMovement = false;
                 Cap->FOVAngle = 60.0f;
@@ -1519,6 +1521,7 @@ bool FMurimGameHomeValleySkyAndNiagaraTest::RunTest(const FString& Parameters)
             LeavesAsset->WaitForCompilationComplete(true, true);
         }
 #endif
+        LeavesComp->MarkRenderStateDirty();
         LeavesComp->ReinitializeSystem();
         for (int32 Step = 0; Step < 40; ++Step)
         {
