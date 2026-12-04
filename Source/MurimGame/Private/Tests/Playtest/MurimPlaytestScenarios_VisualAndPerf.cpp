@@ -291,8 +291,26 @@ protected:
     {
         ResetCleanPlayingState(Ctx);
         SegmentIndex = -1;
+        bHeldW = false;
+        bHeldS = false;
+        bHeldA = false;
+        bHeldD = false;
+        bHeldShift = false;
+        bHeldE = false;
+
+        const FDynamicSeg& Seg0 = GetSegments()[0];
+        FMurimCameraPoseSpec Pose;
+        Pose.Focus = Seg0.Focus;
+        Pose.YawDeg = 0.0;
+        Pose.ArmCm = Seg0.ArmCm;
+        SetCleanCameraAndWorld(Ctx, Pose, 8000, Seg0.Season, Seg0.Weather, 0, 0, 1, 3, false, true);
+        if (UMurimWorldSubsystem* WorldSub = Ctx.GetWorldSubsystem())
+        {
+            WorldSub->SelectSpeed(Murim::EClockSpeed::Fastest);
+        }
+
         Ctx.StartTelemetry(TEXT("PT-30"), 15.0);
-        ApplySegment(Ctx, 0);
+        SegmentIndex = 0;
     }
 
     virtual EMurimPlaytestStatus OnTickStep(FMurimPlaytestContext& Ctx, float DeltaTime) override
@@ -304,8 +322,11 @@ protected:
             ApplySegment(Ctx, TargetSeg);
         }
 
+        UpdateFlightInputs(Ctx, GetSegments()[SegmentIndex]);
+
         if (StepElapsedS >= 120.0)
         {
+            ReleaseFlightKeys(Ctx);
             ReleaseAllMovementKeys(Ctx);
             FMurimPerfSummary Summary;
             Ctx.ExpectTrue(Ctx.StopTelemetryAndWrite(Summary), TEXT("PT-30: Wrote telemetry CSV and JSON"));
@@ -330,57 +351,111 @@ protected:
     }
 
 private:
+    struct FDynamicSeg
+    {
+        FVector2D Focus;
+        double ArmCm;
+        Murim::ESeason Season;
+        Murim::EWeather Weather;
+    };
+
+    static const TArray<FDynamicSeg>& GetSegments()
+    {
+        static const TArray<FDynamicSeg> Segs = {
+            {FVector2D(25000.0, 20000.0), 4000.0, Murim::ESeason::Spring, Murim::EWeather::Clear},
+            {FVector2D(25000.0, -20000.0), 30000.0, Murim::ESeason::Summer, Murim::EWeather::Overcast},
+            {FVector2D(-25000.0, -20000.0), 235000.0, Murim::ESeason::Autumn, Murim::EWeather::Rain},
+            {FVector2D(-25000.0, 20000.0), 30000.0, Murim::ESeason::Winter, Murim::EWeather::Snow},
+            {FVector2D(30000.0, 25000.0), 4000.0, Murim::ESeason::Spring, Murim::EWeather::Mist},
+            {FVector2D(30000.0, -25000.0), 235000.0, Murim::ESeason::Summer, Murim::EWeather::Rain},
+            {FVector2D(-30000.0, -25000.0), 30000.0, Murim::ESeason::Autumn, Murim::EWeather::Overcast},
+            {FVector2D(-30000.0, 25000.0), 4000.0, Murim::ESeason::Winter, Murim::EWeather::Clear},
+        };
+        return Segs;
+    }
+
+    static void SyncKeyHeld(FMurimPlaytestContext& Ctx, const FKey& Key, bool& bState, bool bDesired)
+    {
+        if (bState != bDesired)
+        {
+            bState = bDesired;
+            Ctx.InjectKeyInput(Key, bDesired);
+        }
+    }
+
+    void ReleaseFlightKeys(FMurimPlaytestContext& Ctx)
+    {
+        SyncKeyHeld(Ctx, EKeys::W, bHeldW, false);
+        SyncKeyHeld(Ctx, EKeys::S, bHeldS, false);
+        SyncKeyHeld(Ctx, EKeys::A, bHeldA, false);
+        SyncKeyHeld(Ctx, EKeys::D, bHeldD, false);
+        SyncKeyHeld(Ctx, EKeys::LeftShift, bHeldShift, false);
+        SyncKeyHeld(Ctx, EKeys::E, bHeldE, false);
+    }
+
     void ApplySegment(FMurimPlaytestContext& Ctx, int32 Seg)
     {
         SegmentIndex = Seg;
-        ReleaseAllMovementKeys(Ctx);
-
-        struct FDynamicSeg
-        {
-            FVector2D Focus;
-            double YawDeg;
-            double ArmCm;
-            Murim::ESeason Season;
-            Murim::EWeather Weather;
-            int32 WetPpm;
-            int32 SnowPpm;
-            FKey PanKey;
-            FKey TurnKey;
-        };
-        static const FDynamicSeg Segs[8] = {
-            {FVector2D(25000.0, 20000.0), 0.0, 30000.0, Murim::ESeason::Spring, Murim::EWeather::Clear, 0, 0,
-             EKeys::W, EKeys::E},
-            {FVector2D(25000.0, -20000.0), 90.0, 4000.0, Murim::ESeason::Summer, Murim::EWeather::Overcast, 0, 0,
-             EKeys::D, EKeys::Q},
-            {FVector2D(-25000.0, -20000.0), 180.0, 235000.0, Murim::ESeason::Autumn, Murim::EWeather::Rain, 1000000,
-             0, EKeys::A, EKeys::E},
-            {FVector2D(-25000.0, 20000.0), 270.0, 30000.0, Murim::ESeason::Winter, Murim::EWeather::Snow, 0, 1000000,
-             EKeys::S, EKeys::Q},
-            {FVector2D(30000.0, 25000.0), 45.0, 4000.0, Murim::ESeason::Spring, Murim::EWeather::Mist, 0, 0,
-             EKeys::W, EKeys::Q},
-            {FVector2D(30000.0, -25000.0), 135.0, 235000.0, Murim::ESeason::Summer, Murim::EWeather::Rain, 1000000, 0,
-             EKeys::S, EKeys::E},
-            {FVector2D(-30000.0, -25000.0), 225.0, 30000.0, Murim::ESeason::Autumn, Murim::EWeather::Overcast, 0, 0,
-             EKeys::D, EKeys::Q},
-            {FVector2D(-30000.0, 25000.0), 315.0, 4000.0, Murim::ESeason::Winter, Murim::EWeather::Clear, 0, 0,
-             EKeys::W, EKeys::E},
-        };
-
-        const FDynamicSeg& S = Segs[Seg % 8];
-        FMurimCameraPoseSpec Pose;
-        Pose.Focus = S.Focus;
-        Pose.YawDeg = S.YawDeg;
-        Pose.ArmCm = S.ArmCm;
-        SetCleanCameraAndWorld(Ctx, Pose, 8000, S.Season, S.Weather, S.WetPpm, S.SnowPpm, 1, 3, false, true);
+        const FDynamicSeg& S = GetSegments()[Seg % 8];
         if (UMurimWorldSubsystem* WorldSub = Ctx.GetWorldSubsystem())
         {
+            const Murim::FCalendarDate CurDate = WorldSub->GetDate();
+            if (CurDate.Season != S.Season)
+            {
+                WorldSub->DevSetTime(CurDate.Year, S.Season, 3, CurDate.TickOfDay);
+            }
+            WorldSub->DevSetWeather(S.Weather);
             WorldSub->SelectSpeed(Murim::EClockSpeed::Fastest);
         }
-        Ctx.InjectKeyInput(S.PanKey, true);
-        Ctx.InjectKeyInput(S.TurnKey, true);
+    }
+
+    void UpdateFlightInputs(FMurimPlaytestContext& Ctx, const FDynamicSeg& Seg)
+    {
+        const FMurimCameraRigSnapshot Snap = Ctx.GetCameraRigSnapshot();
+        const FVector2D DeltaWorld = Seg.Focus - Snap.Focus;
+        const double Dist = DeltaWorld.Size();
+
+        const double YawRad = FMath::DegreesToRadians(Snap.YawDeg);
+        const FVector2D FwdDir(FMath::Cos(YawRad), FMath::Sin(YawRad));
+        const FVector2D RightDir(-FMath::Sin(YawRad), FMath::Cos(YawRad));
+        const double FwdComp = FVector2D::DotProduct(DeltaWorld, FwdDir);
+        const double RightComp = FVector2D::DotProduct(DeltaWorld, RightDir);
+
+        constexpr double ArriveThresholdCm = 3500.0;
+        const bool bNeedW = (Dist > ArriveThresholdCm) && (FwdComp > 1500.0);
+        const bool bNeedS = (Dist > ArriveThresholdCm) && (FwdComp < -1500.0);
+        const bool bNeedD = (Dist > ArriveThresholdCm) && (RightComp > 1500.0);
+        const bool bNeedA = (Dist > ArriveThresholdCm) && (RightComp < -1500.0);
+        const bool bNeedShift = (Dist > 12000.0) && (Snap.ArmCm <= 60000.0);
+        const bool bNeedOrbit = (Dist <= ArriveThresholdCm);
+
+        SyncKeyHeld(Ctx, EKeys::W, bHeldW, bNeedW);
+        SyncKeyHeld(Ctx, EKeys::S, bHeldS, bNeedS);
+        SyncKeyHeld(Ctx, EKeys::D, bHeldD, bNeedD);
+        SyncKeyHeld(Ctx, EKeys::A, bHeldA, bNeedA);
+        SyncKeyHeld(Ctx, EKeys::LeftShift, bHeldShift, bNeedShift);
+        SyncKeyHeld(Ctx, EKeys::E, bHeldE, bNeedOrbit);
+
+        if ((StepFrames % 12) == 0)
+        {
+            if (Snap.ArmCm > Seg.ArmCm * 1.08)
+            {
+                Ctx.InjectWheelNotches(1.0f);
+            }
+            else if (Snap.ArmCm < Seg.ArmCm * 0.92)
+            {
+                Ctx.InjectWheelNotches(-1.0f);
+            }
+        }
     }
 
     int32 SegmentIndex = -1;
+    bool bHeldW = false;
+    bool bHeldS = false;
+    bool bHeldA = false;
+    bool bHeldD = false;
+    bool bHeldShift = false;
+    bool bHeldE = false;
 };
 } // namespace MurimPlaytest
 

@@ -108,6 +108,7 @@ private:
     void BindButtonClicks();
     void UnbindButtonClicks();
 
+    UPROPERTY(Transient)
     FButtonStyle MenuButtonStyle;
     bool bResourcesLoaded = false;
     bool bButtonsBound = false;

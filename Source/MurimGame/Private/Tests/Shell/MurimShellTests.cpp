@@ -857,10 +857,14 @@ bool FMurimGameBootStreamingAndRawMouseTest::RunTest(const FString& Parameters)
 #endif
             }
         }
+#if WITH_EDITOR
+        const int32 ShaderCompilingFlag = (GShaderCompilingManager && GShaderCompilingManager->IsCompiling()) ? 1 : 0;
+#else
+        const int32 ShaderCompilingFlag = 0;
+#endif
         AddInfo(FString::Printf(
             TEXT("T-ENG-17 Reveal timeout diag: Proxies=%d AsyncTasks=%d PendingGrass=%d OutdatedGrass=%d ShaderCompile=%d"),
-            ProxyCount, AsyncTasks, PendingComps, OutdatedGrass,
-            (GShaderCompilingManager && GShaderCompilingManager->IsCompiling()) ? 1 : 0));
+            ProxyCount, AsyncTasks, PendingComps, OutdatedGrass, ShaderCompilingFlag));
     }
 
     TestTrue(TEXT("T-ENG-17 real HomeValley streaming transitioned cleanly to revealed"), Shell->IsValleyRevealed());

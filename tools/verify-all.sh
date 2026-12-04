@@ -153,6 +153,36 @@ resolve_editor_cmd() {
     return 1
 }
 
+run_uat_cli() {
+    local run_uat_path="$1"
+    shift
+    if [[ "${run_uat_path}" == *.bat ]] || [[ "${run_uat_path}" == *.BAT ]]; then
+        local py_bin run_uat_win
+        py_bin="$(find_python)"
+        run_uat_win="$(to_native_path "${run_uat_path}")"
+        "${py_bin}" - "${run_uat_win}" "$@" <<'PY'
+import subprocess
+import sys
+
+
+def quote_cmd_arg(arg: str) -> str:
+    if not arg:
+        return '""'
+    if any(ch in arg for ch in (' ', '\t', '"', '&', '|', '<', '>', '^', '%')):
+        return '"' + arg.replace('"', '\\"') + '"'
+    return arg
+
+
+bat_path = sys.argv[1]
+args_str = " ".join(quote_cmd_arg(a) for a in sys.argv[2:])
+cmd_line = f'cmd.exe /s /c ""{bat_path}" {args_str}"'
+sys.exit(subprocess.run(cmd_line).returncode)
+PY
+    else
+        "${run_uat_path}" "$@"
+    fi
+}
+
 read_project_version() {
     local ini_path="${REPO_ROOT}/Config/DefaultGame.ini"
     if [[ -f "${ini_path}" ]]; then
@@ -416,7 +446,7 @@ run_build_suite() {
 
     local uat_exit=0
     set +e
-    "${run_uat}" BuildCookRun \
+    run_uat_cli "${run_uat}" BuildCookRun \
         -project="${project_native}" \
         -noP4 \
         -platform=Win64 \
@@ -929,7 +959,7 @@ run_playtest_suite() {
 
     local build_exit=0
     set +e
-    "${run_uat}" BuildCookRun \
+    run_uat_cli "${run_uat}" BuildCookRun \
         -project="${project_native}" \
         -noP4 \
         -platform=Win64 \
@@ -978,7 +1008,7 @@ run_playtest_suite() {
         echo "--- Pass 1 (Main Gauntlet session) ---" >> "${log_file}"
         local p1_exit=0
         set +e
-        "${run_uat}" RunUnreal \
+        run_uat_cli "${run_uat}" RunUnreal \
             -project="${project_native}" \
             -build="${archive_native}" \
             -platform=Win64 \
@@ -1026,7 +1056,7 @@ run_playtest_suite() {
             echo "Running PT-25 session: ${tag}" >> "${log_file}"
             local p2_exit=0
             set +e
-            "${run_uat}" RunUnreal \
+            run_uat_cli "${run_uat}" RunUnreal \
                 -project="${project_native}" \
                 -build="${archive_native}" \
                 -platform=Win64 \

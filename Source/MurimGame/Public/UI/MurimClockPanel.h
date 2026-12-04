@@ -214,13 +214,26 @@ private:
     FDelegateHandle WeatherChangedHandle;
     FDelegateHandle ClockStateChangedHandle;
 
+    UPROPERTY(Transient)
     FSlateBrush ButtonNormalBrush;
+
+    UPROPERTY(Transient)
     FSlateBrush ButtonHoverBrush;
+
+    UPROPERTY(Transient)
     FSlateBrush ButtonPressedBrush;
+
+    UPROPERTY(Transient)
     FSlateBrush ButtonSelectedBrush;
+
+    UPROPERTY(Transient)
     FButtonStyle UnselectedButtonStyle;
+
+    UPROPERTY(Transient)
     FButtonStyle SelectedButtonStyle;
-    FSlateBrush WeatherBrushes[Murim::NumWeatherTypes];
+
+    UPROPERTY(Transient)
+    TArray<FSlateBrush> WeatherBrushes;
 
     FVector2D LastDialMarkerCenter = FVector2D(DialCenterX, DialCenterY);
     bool bResourcesLoaded = false;
