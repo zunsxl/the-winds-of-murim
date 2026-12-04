@@ -67,17 +67,10 @@ void FMurimPlaytestTelemetry::StopRecording()
     bRecording = false;
 }
 
-FMurimPerfSummary FMurimPlaytestTelemetry::ComputeSummary() const
+namespace
 {
-    FMurimPerfSummary Summary;
-    Summary.ScenarioId = ScenarioId;
-    Summary.WarmupSeconds = WarmupSeconds;
-
-    if (Samples.Num() == 0)
-    {
-        return Summary;
-    }
-
+TArray<const FMurimPerfSample*> CollectWindowSamples(const TArray<FMurimPerfSample>& Samples, double WarmupSeconds)
+{
     TArray<const FMurimPerfSample*> WindowSamples;
     WindowSamples.Reserve(Samples.Num());
     for (const FMurimPerfSample& Sample : Samples)
@@ -94,12 +87,33 @@ FMurimPerfSummary FMurimPlaytestTelemetry::ComputeSummary() const
             WindowSamples.Add(&Sample);
         }
     }
+    return WindowSamples;
+}
 
+double ComputeP99Value(TArray<double>& FrameMsValues)
+{
+    FrameMsValues.Sort();
+    const int32 P99Idx = FMath::Clamp(FMath::CeilToInt32(0.99 * static_cast<double>(FrameMsValues.Num())) - 1, 0,
+                                      FrameMsValues.Num() - 1);
+    return FrameMsValues[P99Idx];
+}
+} // namespace
+
+FMurimPerfSummary FMurimPlaytestTelemetry::ComputeSummary() const
+{
+    FMurimPerfSummary Summary;
+    Summary.ScenarioId = ScenarioId;
+    Summary.WarmupSeconds = WarmupSeconds;
+    if (Samples.Num() == 0)
+    {
+        return Summary;
+    }
+
+    const TArray<const FMurimPerfSample*> WindowSamples = CollectWindowSamples(Samples, WarmupSeconds);
     Summary.SampleCount = WindowSamples.Num();
 
     TArray<double> FrameMsValues;
     FrameMsValues.Reserve(WindowSamples.Num());
-
     double SumFrame = 0.0;
     double SumGame = 0.0;
     double SumRender = 0.0;
@@ -112,23 +126,10 @@ FMurimPerfSummary FMurimPlaytestTelemetry::ComputeSummary() const
         SumGame += Sample->GameMs;
         SumRender += Sample->RenderMs;
         SumGpu += Sample->GpuMs;
-
-        if (Sample->FrameMs > Summary.MaxMs)
-        {
-            Summary.MaxMs = Sample->FrameMs;
-        }
-        if (Sample->FrameMs > 50.0)
-        {
-            ++Summary.HitchCount;
-        }
-        if (Sample->DrawCalls > Summary.PeakDraws)
-        {
-            Summary.PeakDraws = Sample->DrawCalls;
-        }
-        if (Sample->VramMiB > Summary.PeakVramMiB)
-        {
-            Summary.PeakVramMiB = Sample->VramMiB;
-        }
+        Summary.MaxMs = FMath::Max(Summary.MaxMs, Sample->FrameMs);
+        Summary.HitchCount += (Sample->FrameMs > 50.0) ? 1 : 0;
+        Summary.PeakDraws = FMath::Max(Summary.PeakDraws, Sample->DrawCalls);
+        Summary.PeakVramMiB = FMath::Max(Summary.PeakVramMiB, Sample->VramMiB);
     }
 
     const double InvCount = 1.0 / static_cast<double>(WindowSamples.Num());
@@ -136,16 +137,8 @@ FMurimPerfSummary FMurimPlaytestTelemetry::ComputeSummary() const
     Summary.AvgGameMs = SumGame * InvCount;
     Summary.AvgRenderMs = SumRender * InvCount;
     Summary.AvgGpuMs = SumGpu * InvCount;
-
-    FrameMsValues.Sort();
-    const int32 P99Idx =
-        FMath::Clamp(FMath::CeilToInt32(0.99 * static_cast<double>(FrameMsValues.Num())) - 1, 0, FrameMsValues.Num() - 1);
-    Summary.P99Ms = FrameMsValues[P99Idx];
-
-    const double StartMemMiB = WindowSamples[0]->PhysMemMiB;
-    const double EndMemMiB = WindowSamples.Last()->PhysMemMiB;
-    Summary.MemDriftMiB = EndMemMiB - StartMemMiB;
-
+    Summary.P99Ms = ComputeP99Value(FrameMsValues);
+    Summary.MemDriftMiB = WindowSamples.Last()->PhysMemMiB - WindowSamples[0]->PhysMemMiB;
     return Summary;
 }
 

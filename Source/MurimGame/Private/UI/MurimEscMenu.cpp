@@ -256,9 +256,8 @@ FMurimEscMenuSnapshot UMurimEscMenu::GetEscMenuSnapshot() const
     }
 
     const FIntPoint ViewportSize = MurimUI::ResolveViewportSizeOrDefault(this);
-    const float TopY1080 = (1080.0f - SheetHeight) * 0.5f;
-    Snap.MenuSheetBounds =
-        MurimUI::ComputeWidgetViewportBounds(this, MenuSheetPanel, ViewportSize, SheetWidth, SheetHeight, TopY1080);
+    const MurimUI::FPanelFallbackLayout1080 Layout{SheetWidth, SheetHeight, (1080.0f - SheetHeight) * 0.5f};
+    Snap.MenuSheetBounds = MurimUI::ComputeWidgetViewportBounds(this, MenuSheetPanel, ViewportSize, Layout);
     return Snap;
 }
 #endif

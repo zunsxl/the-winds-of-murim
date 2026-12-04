@@ -92,10 +92,8 @@ public:
     virtual FMurimKeyRefSnapshot GetKeyRefSnapshot() const = 0;
     virtual FMurimEscMenuSnapshot GetEscMenuSnapshot() const = 0;
     virtual FMurimWorldStateSnapshot GetWorldStateSnapshot() const = 0;
-    virtual bool SetDeterministicCameraAndWorld(const FMurimCameraPoseSpec& Pose, int32 TickOfDay,
-                                                Murim::ESeason Season, Murim::EWeather Weather, int32 WetPpm,
-                                                int32 SnowPpm, int64 Year = 1, int32 Day = 1, bool bPauseClock = true,
-                                                bool bImmediateWeather = true) = 0;
+    virtual bool SetDeterministicCameraAndWorld(const FMurimCameraPoseSpec& Pose,
+                                                const FMurimDeterministicWorldSpec& WorldSpec) = 0;
 
     /** Deterministic 1920x1080 PNG viewport capture (§3.4.3). */
     virtual bool RequestCapture(const FString& CaptureName) = 0;

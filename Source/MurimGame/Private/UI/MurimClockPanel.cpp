@@ -122,7 +122,8 @@ bool UMurimClockPanel::IsPointerOverPanel() const
 #if !UE_BUILD_SHIPPING
 bool UMurimClockPanel::ContainsViewportPosition(const FVector2D& ViewportPos, const FIntPoint& ViewportSize) const
 {
-    return MurimUI::IsViewportPosInsidePanel(this, SlipPanel, ViewportPos, ViewportSize, SlipWidth, SlipHeight, 0.0f);
+    const MurimUI::FPanelFallbackLayout1080 Layout{SlipWidth, SlipHeight, 0.0f};
+    return MurimUI::IsViewportPosInsidePanel(this, SlipPanel, ViewportPos, ViewportSize, Layout);
 }
 
 FMurimClockPanelSnapshot UMurimClockPanel::GetClockPanelSnapshot() const
@@ -156,7 +157,8 @@ FMurimClockPanelSnapshot UMurimClockPanel::GetClockPanelSnapshot() const
     }
 
     const FIntPoint ViewportSize = MurimUI::ResolveViewportSizeOrDefault(this);
-    Snap.SlipBounds = MurimUI::ComputeWidgetViewportBounds(this, SlipPanel, ViewportSize, SlipWidth, SlipHeight, 0.0f);
+    const MurimUI::FPanelFallbackLayout1080 Layout{SlipWidth, SlipHeight, 0.0f};
+    Snap.SlipBounds = MurimUI::ComputeWidgetViewportBounds(this, SlipPanel, ViewportSize, Layout);
 
     if (SlipPanel && SlipPanel->GetCachedGeometry().GetLocalSize().X > 1.0f)
     {

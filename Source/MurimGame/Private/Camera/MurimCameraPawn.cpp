@@ -226,49 +226,69 @@ void AMurimCameraPawn::UpdateGroundAndFloor(double DeltaSeconds, bool bSnapImmed
         LastObservedPoseRevision = Rig.GetPoseRevision();
     }
 
+    UpdateFocusGroundHeight(DeltaSeconds, bSnapImmediately);
+
+    const FVector RigCameraPos = Rig.GetRigCameraPosition();
+    const FVector2D RigCameraXY(RigCameraPos.X, RigCameraPos.Y);
+    UpdateFloorQueryCache(RigCameraXY, bSnapImmediately);
+
+    const double TargetCameraZ = FMath::Max(RigCameraPos.Z, LastFloorZ);
+    LastTargetCameraZ = TargetCameraZ;
+    UpdateCameraElevation(TargetCameraZ, DeltaSeconds, bSnapImmediately);
+
+    const FVector FinalCameraPos(RigCameraPos.X, RigCameraPos.Y, CurrentCameraZ);
+    ApplyCameraTransformAndSight(FinalCameraPos, Rig.GetFocusPoint());
+}
+
+void AMurimCameraPawn::UpdateFocusGroundHeight(double DeltaSeconds, bool bSnapImmediately)
+{
     const FVector2D FocusXY = Rig.GetFocus();
     const bool bCanSkipGroundTrace = !bSnapImmediately && bHasGroundTraceCache && !Rig.IsHomeGliding() &&
         FVector2D::Distance(FocusXY, LastGroundTraceXY) <= 0.01 &&
         FMath::Abs(Rig.GetFocusZ() - LastHitGroundZ) <= 0.01;
-
-    if (!bCanSkipGroundTrace)
+    if (bCanSkipGroundTrace)
     {
-        double HitGroundZ = 0.0;
-        if (TraceGroundZ(FocusXY, HitGroundZ))
-        {
-            LastGroundTraceXY = FocusXY;
-            LastHitGroundZ = HitGroundZ;
-            bHasGroundTraceCache = true;
-
-            if (bSnapImmediately || DeltaSeconds <= 0.0)
-            {
-                Rig.SetFocusZ(HitGroundZ);
-            }
-            else
-            {
-                const double Alpha = 1.0 - FMath::Exp(-DeltaSeconds / GroundFollowTimeConstantS);
-                Rig.SetFocusZ(FMath::Lerp(Rig.GetFocusZ(), HitGroundZ, Alpha));
-            }
-        }
+        return;
     }
 
-    const FVector RigCameraPos = Rig.GetRigCameraPosition();
-    const FVector2D RigCameraXY(RigCameraPos.X, RigCameraPos.Y);
+    double HitGroundZ = 0.0;
+    if (!TraceGroundZ(FocusXY, HitGroundZ))
+    {
+        return;
+    }
+
+    LastGroundTraceXY = FocusXY;
+    LastHitGroundZ = HitGroundZ;
+    bHasGroundTraceCache = true;
+
+    if (bSnapImmediately || DeltaSeconds <= 0.0)
+    {
+        Rig.SetFocusZ(HitGroundZ);
+        return;
+    }
+
+    const double Alpha = 1.0 - FMath::Exp(-DeltaSeconds / GroundFollowTimeConstantS);
+    Rig.SetFocusZ(FMath::Lerp(Rig.GetFocusZ(), HitGroundZ, Alpha));
+}
+
+void AMurimCameraPawn::UpdateFloorQueryCache(const FVector2D& RigCameraXY, bool bSnapImmediately)
+{
     const bool bCanSkipFloorQuery = !bSnapImmediately && bHasFloorQueryCache && bHasCameraZ && !Rig.IsHomeGliding() &&
         FVector2D::Distance(RigCameraXY, LastFloorQueryCameraXY) <= 0.01 &&
         FMath::Abs(CurrentCameraZ - LastTargetCameraZ) <= 0.01 &&
         FMath::Abs(Rig.GetArmCm() - Rig.GetArmTargetCm()) <= 0.01;
-
-    if (!bCanSkipFloorQuery)
+    if (bCanSkipFloorQuery)
     {
-        LastFloorZ = QueryFloorZ(RigCameraXY, Rig.GetFocusZ());
-        LastFloorQueryCameraXY = RigCameraXY;
-        bHasFloorQueryCache = true;
+        return;
     }
 
-    const double TargetCameraZ = FMath::Max(RigCameraPos.Z, LastFloorZ);
-    LastTargetCameraZ = TargetCameraZ;
+    LastFloorZ = QueryFloorZ(RigCameraXY, Rig.GetFocusZ());
+    LastFloorQueryCameraXY = RigCameraXY;
+    bHasFloorQueryCache = true;
+}
 
+void AMurimCameraPawn::UpdateCameraElevation(double TargetCameraZ, double DeltaSeconds, bool bSnapImmediately)
+{
     if (bSnapImmediately || !bHasCameraZ)
     {
         CurrentCameraZ = TargetCameraZ;
@@ -283,10 +303,6 @@ void AMurimCameraPawn::UpdateGroundAndFloor(double DeltaSeconds, bool bSnapImmed
         const double DescendAlpha = 1.0 - FMath::Exp(-DeltaSeconds / CameraDescendTimeConstantS);
         CurrentCameraZ = FMath::Lerp(CurrentCameraZ, TargetCameraZ, DescendAlpha);
     }
-
-    const FVector FinalCameraPos(RigCameraPos.X, RigCameraPos.Y, CurrentCameraZ);
-    const FVector FocusPoint = Rig.GetFocusPoint();
-    ApplyCameraTransformAndSight(FinalCameraPos, FocusPoint);
 }
 
 bool AMurimCameraPawn::TraceGroundZ(const FVector2D& XY, double& OutGroundZ) const

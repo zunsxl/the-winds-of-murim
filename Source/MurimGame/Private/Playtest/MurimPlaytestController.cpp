@@ -368,34 +368,7 @@ void UMurimPlaytestController::AdvanceScenarioStateMachine(double WallDeltaSecon
 
     if (QueuedScenarios.Num() == 0)
     {
-        if (bPt25Mode)
-        {
-            if (!ShellSub->IsValleyRevealed())
-            {
-                BootWaitSeconds += WallDeltaSeconds;
-                if (BootWaitSeconds < BootRevealTimeoutSeconds)
-                {
-                    return;
-                }
-            }
-            const FString FileName = FString::Printf(TEXT("pt25_%s.json"), *RunTag);
-            ExportSeedScheduleJson(FileName);
-            FinishPlaytestSession();
-            return;
-        }
-
-        if (bRequireScenarios)
-        {
-            UE_LOG(LogMurim, Error, TEXT("MurimPlaytestController: 0 scenarios matched filter '%s'."), *FilterExpr);
-            WriteResultsManifest();
-            bFinishedSession = true;
-            TeardownControllerResources();
-            EndTest(1);
-            return;
-        }
-
-        UE_LOG(LogMurim, Display, TEXT("MurimPlaytestController: 0 scenarios registered; completing cleanly."));
-        FinishPlaytestSession();
+        HandleEmptyScenarioQueue(*ShellSub, WallDeltaSeconds);
         return;
     }
 
@@ -405,50 +378,9 @@ void UMurimPlaytestController::AdvanceScenarioStateMachine(double WallDeltaSecon
         return;
     }
 
-    const FMurimPlaytestScenarioDesc& Desc = QueuedScenarios[ActiveScenarioIndex];
     if (!bActiveScenarioStarted)
     {
-        if (!Desc.bRunDuringBoot && !ShellSub->IsValleyRevealed())
-        {
-            if (!ShellSub->IsBootActive() && !World->GetMapName().Contains(TEXT("Boot")))
-            {
-                ShellSub->BindRevealedWorldForTest(World);
-            }
-            else
-            {
-                BootWaitSeconds += WallDeltaSeconds;
-                if (BootWaitSeconds > BootRevealTimeoutSeconds)
-                {
-                    CurrentScenarioErrors.Reset();
-                    CurrentScenarioInfos.Reset();
-                    ScenarioCapturedPaths.Reset();
-                    CurrentMetricsCsvPath.Reset();
-                    CurrentSummaryJsonPath.Reset();
-                    ScenarioStartWallSeconds = FPlatformTime::Seconds();
-                    AddError(TEXT("Timed out waiting for Boot -> HomeValley reveal."));
-                    FinalizeCurrentScenario(false);
-                }
-                return;
-            }
-        }
-
-        CurrentScenarioErrors.Reset();
-        CurrentScenarioInfos.Reset();
-        ScenarioCapturedPaths.Reset();
-        CurrentMetricsCsvPath.Reset();
-        CurrentSummaryJsonPath.Reset();
-        ScenarioStartWallSeconds = FPlatformTime::Seconds();
-
-        if (!Desc.CreateRunner)
-        {
-            AddError(FString::Printf(TEXT("Scenario %s has null CreateRunner."), *Desc.Id));
-            FinalizeCurrentScenario(false);
-            return;
-        }
-
-        ActiveRunner = Desc.CreateRunner();
-        bActiveScenarioStarted = true;
-        ActiveRunner->Start(*this);
+        TryStartActiveScenario(*World, *ShellSub, WallDeltaSeconds);
         return;
     }
 
@@ -467,6 +399,94 @@ void UMurimPlaytestController::AdvanceScenarioStateMachine(double WallDeltaSecon
     {
         FinalizeCurrentScenario(false);
     }
+}
+
+void UMurimPlaytestController::HandleEmptyScenarioQueue(UMurimShellSubsystem& ShellSub, double WallDeltaSeconds)
+{
+    if (bPt25Mode)
+    {
+        if (!ShellSub.IsValleyRevealed())
+        {
+            BootWaitSeconds += WallDeltaSeconds;
+            if (BootWaitSeconds < BootRevealTimeoutSeconds)
+            {
+                return;
+            }
+        }
+        const FString FileName = FString::Printf(TEXT("pt25_%s.json"), *RunTag);
+        ExportSeedScheduleJson(FileName);
+        FinishPlaytestSession();
+        return;
+    }
+
+    if (bRequireScenarios)
+    {
+        UE_LOG(LogMurim, Error, TEXT("MurimPlaytestController: 0 scenarios matched filter '%s'."), *FilterExpr);
+        WriteResultsManifest();
+        bFinishedSession = true;
+        TeardownControllerResources();
+        EndTest(1);
+        return;
+    }
+
+    UE_LOG(LogMurim, Display, TEXT("MurimPlaytestController: 0 scenarios registered; completing cleanly."));
+    FinishPlaytestSession();
+}
+
+void UMurimPlaytestController::ResetCurrentScenarioState()
+{
+    CurrentScenarioErrors.Reset();
+    CurrentScenarioInfos.Reset();
+    ScenarioCapturedPaths.Reset();
+    CurrentMetricsCsvPath.Reset();
+    CurrentSummaryJsonPath.Reset();
+    ScenarioStartWallSeconds = FPlatformTime::Seconds();
+}
+
+bool UMurimPlaytestController::WaitForScenarioBootReveal(UWorld& World, UMurimShellSubsystem& ShellSub,
+                                                         double WallDeltaSeconds)
+{
+    if (ShellSub.IsValleyRevealed())
+    {
+        return true;
+    }
+    if (!ShellSub.IsBootActive() && !World.GetMapName().Contains(TEXT("Boot")))
+    {
+        ShellSub.BindRevealedWorldForTest(&World);
+        return true;
+    }
+
+    BootWaitSeconds += WallDeltaSeconds;
+    if (BootWaitSeconds > BootRevealTimeoutSeconds)
+    {
+        ResetCurrentScenarioState();
+        AddError(TEXT("Timed out waiting for Boot -> HomeValley reveal."));
+        FinalizeCurrentScenario(false);
+    }
+    return false;
+}
+
+void UMurimPlaytestController::TryStartActiveScenario(UWorld& World, UMurimShellSubsystem& ShellSub,
+                                                      double WallDeltaSeconds)
+{
+    const FMurimPlaytestScenarioDesc& Desc = QueuedScenarios[ActiveScenarioIndex];
+    if (!Desc.bRunDuringBoot && !WaitForScenarioBootReveal(World, ShellSub, WallDeltaSeconds))
+    {
+        return;
+    }
+
+    ResetCurrentScenarioState();
+
+    if (!Desc.CreateRunner)
+    {
+        AddError(FString::Printf(TEXT("Scenario %s has null CreateRunner."), *Desc.Id));
+        FinalizeCurrentScenario(false);
+        return;
+    }
+
+    ActiveRunner = Desc.CreateRunner();
+    bActiveScenarioStarted = true;
+    ActiveRunner->Start(*this);
 }
 
 void UMurimPlaytestController::FinalizeCurrentScenario(bool bPassed)
@@ -531,6 +551,42 @@ void UMurimPlaytestController::FinishPlaytestSession()
     EndTest(ExitCode);
 }
 
+namespace
+{
+TArray<TSharedPtr<FJsonValue>> MakeJsonStringArray(const TArray<FString>& Values, bool bCleanFilename)
+{
+    TArray<TSharedPtr<FJsonValue>> Arr;
+    Arr.Reserve(Values.Num());
+    for (const FString& Value : Values)
+    {
+        Arr.Add(MakeShared<FJsonValueString>(bCleanFilename ? FPaths::GetCleanFilename(Value) : Value));
+    }
+    return Arr;
+}
+} // namespace
+
+TSharedRef<FJsonObject> UMurimPlaytestController::BuildScenarioResultJson(const FScenarioResultRecord& Rec) const
+{
+    TSharedRef<FJsonObject> ItemObj = MakeShared<FJsonObject>();
+    ItemObj->SetStringField(TEXT("id"), Rec.Id);
+    ItemObj->SetStringField(TEXT("name"), Rec.Name);
+    ItemObj->SetStringField(TEXT("kind"), KindToString(Rec.Kind));
+    ItemObj->SetStringField(TEXT("status"), Rec.bPassed ? TEXT("PASS") : TEXT("FAIL"));
+    ItemObj->SetNumberField(TEXT("duration_s"), Rec.DurationSeconds);
+    if (!Rec.MetricsCsvPath.IsEmpty())
+    {
+        ItemObj->SetStringField(TEXT("metrics_csv"), FPaths::GetCleanFilename(Rec.MetricsCsvPath));
+    }
+    if (!Rec.SummaryJsonPath.IsEmpty())
+    {
+        ItemObj->SetStringField(TEXT("summary_json"), FPaths::GetCleanFilename(Rec.SummaryJsonPath));
+    }
+    ItemObj->SetArrayField(TEXT("captures"), MakeJsonStringArray(Rec.Captures, true));
+    ItemObj->SetArrayField(TEXT("errors"), MakeJsonStringArray(Rec.Errors, false));
+    ItemObj->SetArrayField(TEXT("notes"), MakeJsonStringArray(Rec.Infos, false));
+    return ItemObj;
+}
+
 void UMurimPlaytestController::WriteResultsManifest() const
 {
     TSharedRef<FJsonObject> RootObj = MakeShared<FJsonObject>();
@@ -540,52 +596,9 @@ void UMurimPlaytestController::WriteResultsManifest() const
 
     for (const FScenarioResultRecord& Rec : CompletedResults)
     {
-        if (Rec.bPassed)
-        {
-            ++PassedCount;
-        }
-        else
-        {
-            ++FailedCount;
-        }
-
-        TSharedRef<FJsonObject> ItemObj = MakeShared<FJsonObject>();
-        ItemObj->SetStringField(TEXT("id"), Rec.Id);
-        ItemObj->SetStringField(TEXT("name"), Rec.Name);
-        ItemObj->SetStringField(TEXT("kind"), KindToString(Rec.Kind));
-        ItemObj->SetStringField(TEXT("status"), Rec.bPassed ? TEXT("PASS") : TEXT("FAIL"));
-        ItemObj->SetNumberField(TEXT("duration_s"), Rec.DurationSeconds);
-        if (!Rec.MetricsCsvPath.IsEmpty())
-        {
-            ItemObj->SetStringField(TEXT("metrics_csv"), FPaths::GetCleanFilename(Rec.MetricsCsvPath));
-        }
-        if (!Rec.SummaryJsonPath.IsEmpty())
-        {
-            ItemObj->SetStringField(TEXT("summary_json"), FPaths::GetCleanFilename(Rec.SummaryJsonPath));
-        }
-
-        TArray<TSharedPtr<FJsonValue>> CapturesArr;
-        for (const FString& CapPath : Rec.Captures)
-        {
-            CapturesArr.Add(MakeShared<FJsonValueString>(FPaths::GetCleanFilename(CapPath)));
-        }
-        ItemObj->SetArrayField(TEXT("captures"), CapturesArr);
-
-        TArray<TSharedPtr<FJsonValue>> ErrorsArr;
-        for (const FString& Err : Rec.Errors)
-        {
-            ErrorsArr.Add(MakeShared<FJsonValueString>(Err));
-        }
-        ItemObj->SetArrayField(TEXT("errors"), ErrorsArr);
-
-        TArray<TSharedPtr<FJsonValue>> InfosArr;
-        for (const FString& Info : Rec.Infos)
-        {
-            InfosArr.Add(MakeShared<FJsonValueString>(Info));
-        }
-        ItemObj->SetArrayField(TEXT("notes"), InfosArr);
-
-        ResultsArr.Add(MakeShared<FJsonValueObject>(ItemObj));
+        PassedCount += Rec.bPassed ? 1 : 0;
+        FailedCount += Rec.bPassed ? 0 : 1;
+        ResultsArr.Add(MakeShared<FJsonValueObject>(BuildScenarioResultJson(Rec)));
     }
 
     RootObj->SetNumberField(TEXT("total"), CompletedResults.Num());
@@ -762,15 +775,11 @@ FMurimWorldStateSnapshot UMurimPlaytestController::GetWorldStateSnapshot() const
     return ShellSub ? ShellSub->GetWorldStateSnapshot() : FMurimWorldStateSnapshot();
 }
 
-bool UMurimPlaytestController::SetDeterministicCameraAndWorld(const FMurimCameraPoseSpec& Pose, int32 TickOfDay,
-                                                            Murim::ESeason Season, Murim::EWeather Weather,
-                                                            int32 WetPpm, int32 SnowPpm, int64 Year, int32 Day,
-                                                            bool bPauseClock, bool bImmediateWeather)
+bool UMurimPlaytestController::SetDeterministicCameraAndWorld(const FMurimCameraPoseSpec& Pose,
+                                                            const FMurimDeterministicWorldSpec& WorldSpec)
 {
     UMurimShellSubsystem* ShellSub = GetShellSubsystem();
-    return ShellSub &&
-           ShellSub->SetDeterministicCameraAndWorld(Pose, TickOfDay, Season, Weather, WetPpm, SnowPpm, Year, Day,
-                                                    bPauseClock, bImmediateWeather);
+    return ShellSub && ShellSub->SetDeterministicCameraAndWorld(Pose, WorldSpec);
 }
 
 bool UMurimPlaytestController::RequestCapture(const FString& CaptureName)

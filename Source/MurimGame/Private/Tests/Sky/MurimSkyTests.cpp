@@ -977,8 +977,8 @@ bool VerifyRealHomeValleySkyBindingsAndBehavior(FAutomationTestBase& Test, FHome
         {
             const int32 WetPpm = (Weather == Murim::EWeather::Rain) ? 1000000 : 0;
             const int32 SnowPpm = (Weather == Murim::EWeather::Snow) ? 1000000 : 0;
-            Harness.WorldSubsystem->SetDeterministicWorldState(1, Murim::ESeason::Spring, 1, Phase.TickOfDay, Weather,
-                                                             WetPpm, SnowPpm, true, true);
+            Harness.WorldSubsystem->SetDeterministicWorldState(
+                {1, Murim::ESeason::Spring, 1, Phase.TickOfDay, Weather, WetPpm, SnowPpm, true, true});
             Director->ApplyCurrentSkyState();
             Harness.World->Tick(LEVELTICK_All, 0.016f);
 
@@ -1019,22 +1019,22 @@ bool VerifyRealHomeValleySkyBindingsAndBehavior(FAutomationTestBase& Test, FHome
     }
 
     // Verify Rain increases primary fog density and Mist increases secondary fog density + MistAmount vs Clear at Day.
-    Harness.WorldSubsystem->SetDeterministicWorldState(1, Murim::ESeason::Spring, 1, 6000, Murim::EWeather::Clear, 0,
-                                                     0, true, true);
+    Harness.WorldSubsystem->SetDeterministicWorldState(
+        {1, Murim::ESeason::Spring, 1, 6000, Murim::EWeather::Clear, 0, 0, true, true});
     Director->ApplyCurrentSkyState();
     const UExponentialHeightFogComponent* FogComp = Director->HeightFog->GetComponent();
     const float ClearFog = FogComp->FogDensity;
     const float ClearSecondFog = FogComp->SecondFogData.FogDensity;
 
-    Harness.WorldSubsystem->SetDeterministicWorldState(1, Murim::ESeason::Spring, 1, 6000, Murim::EWeather::Rain, 0,
-                                                     0, true, true);
+    Harness.WorldSubsystem->SetDeterministicWorldState(
+        {1, Murim::ESeason::Spring, 1, 6000, Murim::EWeather::Rain, 0, 0, true, true});
     Director->ApplyCurrentSkyState();
     const float RainFog = FogComp->FogDensity;
     Test.TestTrue(FString::Printf(TEXT("%s Rain primary fog (%f) > Clear fog (%f)"), Prefix, RainFog, ClearFog),
                   RainFog > ClearFog + 0.005f);
 
-    Harness.WorldSubsystem->SetDeterministicWorldState(1, Murim::ESeason::Spring, 1, 6000, Murim::EWeather::Mist, 0,
-                                                     0, true, true);
+    Harness.WorldSubsystem->SetDeterministicWorldState(
+        {1, Murim::ESeason::Spring, 1, 6000, Murim::EWeather::Mist, 0, 0, true, true});
     Director->ApplyCurrentSkyState();
     const float MistSecondFog = FogComp->SecondFogData.FogDensity;
     const FMurimSkyState MistState = Director->GetLastSkyState();
@@ -1252,8 +1252,8 @@ bool FMurimGameHomeValleySkyAndNiagaraTest::RunTest(const FString& Parameters)
     }
 
     // 4. Night Clear SkyDome capture: NightAmount * CloudFair == 1.0 and zero warning-glyph pixels.
-    Harness.WorldSubsystem->SetDeterministicWorldState(1, Murim::ESeason::Spring, 1, 20000, Murim::EWeather::Clear, 0,
-                                                     0, true, true);
+    Harness.WorldSubsystem->SetDeterministicWorldState(
+        {1, Murim::ESeason::Spring, 1, 20000, Murim::EWeather::Clear, 0, 0, true, true});
     Harness.SkyDirector->ApplyCurrentSkyState();
     Harness.World->Tick(LEVELTICK_All, 0.016f);
 
@@ -1503,8 +1503,8 @@ bool FMurimGameHomeValleySkyAndNiagaraTest::RunTest(const FString& Parameters)
 
         // Switch to Autumn Clear Day (Day 3 of 6-day season) and move focus over forest floor.
         TestTrue(TEXT("T-ENG-16 SetDeterministicWorldState Autumn Day 3 succeeded"),
-                 Harness.WorldSubsystem->SetDeterministicWorldState(1, Murim::ESeason::Autumn, 3, 6000,
-                                                                    Murim::EWeather::Clear, 0, 0, false, true));
+                 Harness.WorldSubsystem->SetDeterministicWorldState(
+                     {1, Murim::ESeason::Autumn, 3, 6000, Murim::EWeather::Clear, 0, 0, false, true}));
         Harness.WorldSubsystem->SetHold(Murim::EHold::Loading, false);
         Harness.WorldSubsystem->SetUserPausedForTest(false);
         Harness.CameraPawn->SetPose(ForestXY, 0.0, 4000.0, 0.0);

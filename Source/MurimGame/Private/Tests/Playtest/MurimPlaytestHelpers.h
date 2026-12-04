@@ -126,8 +126,9 @@ inline bool SetCleanCameraAndWorld(FMurimPlaytestContext& Ctx, const FMurimCamer
                                    int64 Year = 1, int32 Day = 1, bool bPauseClock = true,
                                    bool bImmediateWeather = true)
 {
-    const bool bOk = Ctx.SetDeterministicCameraAndWorld(Pose, TickOfDay, Season, Weather, WetPpm, SnowPpm, Year, Day,
-                                                        bPauseClock, bImmediateWeather);
+    const FMurimDeterministicWorldSpec WorldSpec{Year, Season, Day, TickOfDay, Weather, WetPpm, SnowPpm, bPauseClock,
+                                                 bImmediateWeather};
+    const bool bOk = Ctx.SetDeterministicCameraAndWorld(Pose, WorldSpec);
     if (AMurimPlayerController* PC = Ctx.GetPlayerController())
     {
         PC->FlushInputsForFocusLoss();

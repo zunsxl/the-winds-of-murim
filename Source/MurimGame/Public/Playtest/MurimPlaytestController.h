@@ -90,10 +90,8 @@ public:
     virtual FMurimKeyRefSnapshot GetKeyRefSnapshot() const override;
     virtual FMurimEscMenuSnapshot GetEscMenuSnapshot() const override;
     virtual FMurimWorldStateSnapshot GetWorldStateSnapshot() const override;
-    virtual bool SetDeterministicCameraAndWorld(const FMurimCameraPoseSpec& Pose, int32 TickOfDay,
-                                                Murim::ESeason Season, Murim::EWeather Weather, int32 WetPpm,
-                                                int32 SnowPpm, int64 Year = 1, int32 Day = 1, bool bPauseClock = true,
-                                                bool bImmediateWeather = true) override;
+    virtual bool SetDeterministicCameraAndWorld(const FMurimCameraPoseSpec& Pose,
+                                                const FMurimDeterministicWorldSpec& WorldSpec) override;
 
     virtual bool RequestCapture(const FString& CaptureName) override;
     virtual bool IsCapturePending() const override
@@ -151,8 +149,13 @@ private:
     bool HandleFrameTick(float DeltaTime);
     void HandleScreenshotCaptured(int32 Width, int32 Height, const TArray<FColor>& Colors);
     void AdvanceScenarioStateMachine(double WallDeltaSeconds);
+    void HandleEmptyScenarioQueue(UMurimShellSubsystem& ShellSub, double WallDeltaSeconds);
+    void ResetCurrentScenarioState();
+    bool WaitForScenarioBootReveal(UWorld& World, UMurimShellSubsystem& ShellSub, double WallDeltaSeconds);
+    void TryStartActiveScenario(UWorld& World, UMurimShellSubsystem& ShellSub, double WallDeltaSeconds);
     void FinalizeCurrentScenario(bool bPassed);
     void FinishPlaytestSession();
+    TSharedRef<class FJsonObject> BuildScenarioResultJson(const FScenarioResultRecord& Rec) const;
     void WriteResultsManifest() const;
     void TeardownControllerResources();
     void InstallLogMonitor();

@@ -136,9 +136,8 @@ public:
     FMurimKeyRefSnapshot GetKeyRefSnapshot() const;
     FMurimEscMenuSnapshot GetEscMenuSnapshot() const;
     FMurimWorldStateSnapshot GetWorldStateSnapshot() const;
-    bool SetDeterministicCameraAndWorld(const FMurimCameraPoseSpec& Pose, int32 TickOfDay, Murim::ESeason Season,
-                                        Murim::EWeather Weather, int32 WetPpm, int32 SnowPpm, int64 Year = 1,
-                                        int32 Day = 1, bool bPauseClock = true, bool bImmediateWeather = true);
+    bool SetDeterministicCameraAndWorld(const FMurimCameraPoseSpec& Pose,
+                                        const FMurimDeterministicWorldSpec& WorldSpec);
 #endif
 
 private:

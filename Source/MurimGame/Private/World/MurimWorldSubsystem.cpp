@@ -592,6 +592,49 @@ bool UMurimWorldSubsystem::IsDebugHudEnabled() const
     return bDebugHudEnabled;
 }
 
+namespace
+{
+void PopulateSnapshotMpcValues(const UMaterialParameterCollectionInstance& Mpc, FMurimWorldStateSnapshot& OutSnap)
+{
+    Mpc.GetScalarParameterValue(FName(TEXT("AmbientTime")), OutSnap.MpcAmbientTime);
+    Mpc.GetScalarParameterValue(FName(TEXT("CloudTime")), OutSnap.MpcCloudTime);
+    Mpc.GetScalarParameterValue(FName(TEXT("DayFraction")), OutSnap.MpcDayFraction);
+    Mpc.GetScalarParameterValue(FName(TEXT("SeasonFrom")), OutSnap.MpcSeasonFrom);
+    Mpc.GetScalarParameterValue(FName(TEXT("SeasonTo")), OutSnap.MpcSeasonTo);
+    Mpc.GetScalarParameterValue(FName(TEXT("SeasonAlpha")), OutSnap.MpcSeasonAlpha);
+    Mpc.GetScalarParameterValue(FName(TEXT("Wetness")), OutSnap.MpcWetness);
+    Mpc.GetScalarParameterValue(FName(TEXT("SnowCover")), OutSnap.MpcSnowCover);
+    Mpc.GetScalarParameterValue(FName(TEXT("RainAmount")), OutSnap.MpcRainAmount);
+    Mpc.GetScalarParameterValue(FName(TEXT("SnowAmount")), OutSnap.MpcSnowAmount);
+    Mpc.GetScalarParameterValue(FName(TEXT("MistAmount")), OutSnap.MpcMistAmount);
+    Mpc.GetScalarParameterValue(FName(TEXT("CloudCover")), OutSnap.MpcCloudCover);
+    Mpc.GetScalarParameterValue(FName(TEXT("CloudFair")), OutSnap.MpcCloudFair);
+    Mpc.GetScalarParameterValue(FName(TEXT("CloudDeck")), OutSnap.MpcCloudDeck);
+    Mpc.GetScalarParameterValue(FName(TEXT("CloudPrecip")), OutSnap.MpcCloudPrecip);
+    Mpc.GetScalarParameterValue(FName(TEXT("LeafFall")), OutSnap.MpcLeafFall);
+    Mpc.GetScalarParameterValue(FName(TEXT("NightAmount")), OutSnap.MpcNightAmount);
+    Mpc.GetScalarParameterValue(FName(TEXT("TreeSwayMaxCm")), OutSnap.MpcTreeSwayMaxCm);
+    Mpc.GetScalarParameterValue(FName(TEXT("GrassSwayMaxCm")), OutSnap.MpcGrassSwayMaxCm);
+    Mpc.GetScalarParameterValue(FName(TEXT("RiverFlowCmPerS")), OutSnap.MpcRiverFlowCmPerS);
+    Mpc.GetScalarParameterValue(FName(TEXT("StreamFlowCmPerS")), OutSnap.MpcStreamFlowCmPerS);
+    Mpc.GetScalarParameterValue(FName(TEXT("CloudDriftCmPerS")), OutSnap.MpcCloudDriftCmPerS);
+
+    FLinearColor VecVal = FLinearColor::Black;
+    if (Mpc.GetVectorParameterValue(FName(TEXT("MoonDir")), VecVal))
+    {
+        OutSnap.MpcMoonDir = FVector(VecVal.R, VecVal.G, VecVal.B);
+    }
+    if (Mpc.GetVectorParameterValue(FName(TEXT("SightStart")), VecVal))
+    {
+        OutSnap.MpcSightStart = FVector(VecVal.R, VecVal.G, VecVal.B);
+    }
+    if (Mpc.GetVectorParameterValue(FName(TEXT("SightEnd")), VecVal))
+    {
+        OutSnap.MpcSightEnd = FVector(VecVal.R, VecVal.G, VecVal.B);
+    }
+}
+} // namespace
+
 FMurimWorldStateSnapshot UMurimWorldSubsystem::GetWorldStateSnapshot() const
 {
     FMurimWorldStateSnapshot Snap;
@@ -615,42 +658,7 @@ FMurimWorldStateSnapshot UMurimWorldSubsystem::GetWorldStateSnapshot() const
 
     if (MpcInstance)
     {
-        MpcInstance->GetScalarParameterValue(FName(TEXT("AmbientTime")), Snap.MpcAmbientTime);
-        MpcInstance->GetScalarParameterValue(FName(TEXT("CloudTime")), Snap.MpcCloudTime);
-        MpcInstance->GetScalarParameterValue(FName(TEXT("DayFraction")), Snap.MpcDayFraction);
-        MpcInstance->GetScalarParameterValue(FName(TEXT("SeasonFrom")), Snap.MpcSeasonFrom);
-        MpcInstance->GetScalarParameterValue(FName(TEXT("SeasonTo")), Snap.MpcSeasonTo);
-        MpcInstance->GetScalarParameterValue(FName(TEXT("SeasonAlpha")), Snap.MpcSeasonAlpha);
-        MpcInstance->GetScalarParameterValue(FName(TEXT("Wetness")), Snap.MpcWetness);
-        MpcInstance->GetScalarParameterValue(FName(TEXT("SnowCover")), Snap.MpcSnowCover);
-        MpcInstance->GetScalarParameterValue(FName(TEXT("RainAmount")), Snap.MpcRainAmount);
-        MpcInstance->GetScalarParameterValue(FName(TEXT("SnowAmount")), Snap.MpcSnowAmount);
-        MpcInstance->GetScalarParameterValue(FName(TEXT("MistAmount")), Snap.MpcMistAmount);
-        MpcInstance->GetScalarParameterValue(FName(TEXT("CloudCover")), Snap.MpcCloudCover);
-        MpcInstance->GetScalarParameterValue(FName(TEXT("CloudFair")), Snap.MpcCloudFair);
-        MpcInstance->GetScalarParameterValue(FName(TEXT("CloudDeck")), Snap.MpcCloudDeck);
-        MpcInstance->GetScalarParameterValue(FName(TEXT("CloudPrecip")), Snap.MpcCloudPrecip);
-        MpcInstance->GetScalarParameterValue(FName(TEXT("LeafFall")), Snap.MpcLeafFall);
-        MpcInstance->GetScalarParameterValue(FName(TEXT("NightAmount")), Snap.MpcNightAmount);
-        MpcInstance->GetScalarParameterValue(FName(TEXT("TreeSwayMaxCm")), Snap.MpcTreeSwayMaxCm);
-        MpcInstance->GetScalarParameterValue(FName(TEXT("GrassSwayMaxCm")), Snap.MpcGrassSwayMaxCm);
-        MpcInstance->GetScalarParameterValue(FName(TEXT("RiverFlowCmPerS")), Snap.MpcRiverFlowCmPerS);
-        MpcInstance->GetScalarParameterValue(FName(TEXT("StreamFlowCmPerS")), Snap.MpcStreamFlowCmPerS);
-        MpcInstance->GetScalarParameterValue(FName(TEXT("CloudDriftCmPerS")), Snap.MpcCloudDriftCmPerS);
-
-        FLinearColor VecVal = FLinearColor::Black;
-        if (MpcInstance->GetVectorParameterValue(FName(TEXT("MoonDir")), VecVal))
-        {
-            Snap.MpcMoonDir = FVector(VecVal.R, VecVal.G, VecVal.B);
-        }
-        if (MpcInstance->GetVectorParameterValue(FName(TEXT("SightStart")), VecVal))
-        {
-            Snap.MpcSightStart = FVector(VecVal.R, VecVal.G, VecVal.B);
-        }
-        if (MpcInstance->GetVectorParameterValue(FName(TEXT("SightEnd")), VecVal))
-        {
-            Snap.MpcSightEnd = FVector(VecVal.R, VecVal.G, VecVal.B);
-        }
+        PopulateSnapshotMpcValues(*MpcInstance, Snap);
     }
 
     return Snap;
@@ -665,38 +673,36 @@ void UMurimWorldSubsystem::SetUserPausedForTest(bool bPaused)
     TogglePause();
 }
 
-bool UMurimWorldSubsystem::SetDeterministicWorldState(int64 Year, Murim::ESeason Season, int32 Day, int32 TickOfDay,
-                                                      Murim::EWeather Weather, int32 WetPpm, int32 SnowPpm,
-                                                      bool bPauseClock, bool bImmediateWeather)
+bool UMurimWorldSubsystem::SetDeterministicWorldState(const FMurimDeterministicWorldSpec& Spec)
 {
     if (!Sim.IsValid())
     {
         return false;
     }
 
-    if (!DevSetTime(Year, Season, Day, TickOfDay))
+    if (!DevSetTime(Spec.Year, Spec.Season, Spec.Day, Spec.TickOfDay))
     {
         return false;
     }
 
     bool bWeatherOk = false;
-    if (bImmediateWeather)
+    if (Spec.bImmediateWeather)
     {
         const int32 SeasonTicks = ClockConfig.DaysPerSeason * Murim::TicksPerDay;
-        const TPair<Murim::EWeather, int32> SingleSpell[] = {TPair<Murim::EWeather, int32>(Weather, SeasonTicks)};
-        bWeatherOk = DevSetSeasonSpells(Season, SingleSpell, Weather);
+        const TPair<Murim::EWeather, int32> SingleSpell[] = {TPair<Murim::EWeather, int32>(Spec.Weather, SeasonTicks)};
+        bWeatherOk = DevSetSeasonSpells(Spec.Season, SingleSpell, Spec.Weather);
     }
     if (!bWeatherOk)
     {
-        bWeatherOk = DevSetWeather(Weather);
+        bWeatherOk = DevSetWeather(Spec.Weather);
     }
     if (!bWeatherOk)
     {
         return false;
     }
 
-    DevSetSurface(WetPpm, SnowPpm);
-    SetUserPausedForTest(bPauseClock);
+    DevSetSurface(Spec.WetPpm, Spec.SnowPpm);
+    SetUserPausedForTest(Spec.bPauseClock);
     return true;
 }
 

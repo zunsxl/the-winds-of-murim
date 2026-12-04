@@ -85,8 +85,8 @@ bool UMurimKeyReference::IsPointerOverPanel() const
 #if !UE_BUILD_SHIPPING
 bool UMurimKeyReference::ContainsViewportPosition(const FVector2D& ViewportPos, const FIntPoint& ViewportSize) const
 {
-    return MurimUI::IsViewportPosInsidePanel(this, SheetPanel, ViewportPos, ViewportSize, SheetWidth, SheetHeight,
-                                             SheetTopY);
+    const MurimUI::FPanelFallbackLayout1080 Layout{SheetWidth, SheetHeight, SheetTopY};
+    return MurimUI::IsViewportPosInsidePanel(this, SheetPanel, ViewportPos, ViewportSize, Layout);
 }
 
 FMurimKeyRefSnapshot UMurimKeyReference::GetKeyRefSnapshot() const
@@ -123,8 +123,8 @@ FMurimKeyRefSnapshot UMurimKeyReference::GetKeyRefSnapshot() const
     Snap.RowCount = Snap.RowDescriptions.Num();
 
     const FIntPoint ViewportSize = MurimUI::ResolveViewportSizeOrDefault(this);
-    Snap.SheetBounds =
-        MurimUI::ComputeWidgetViewportBounds(this, SheetPanel, ViewportSize, SheetWidth, SheetHeight, SheetTopY);
+    const MurimUI::FPanelFallbackLayout1080 Layout{SheetWidth, SheetHeight, SheetTopY};
+    Snap.SheetBounds = MurimUI::ComputeWidgetViewportBounds(this, SheetPanel, ViewportSize, Layout);
     return Snap;
 }
 #endif

@@ -136,6 +136,9 @@ private:
     void InvalidateGroundAndFloorCaches();
     void WriteMpcFadeParameters();
     void UpdateGroundAndFloor(double DeltaSeconds, bool bSnapImmediately);
+    void UpdateFocusGroundHeight(double DeltaSeconds, bool bSnapImmediately);
+    void UpdateFloorQueryCache(const FVector2D& RigCameraXY, bool bSnapImmediately);
+    void UpdateCameraElevation(double TargetCameraZ, double DeltaSeconds, bool bSnapImmediately);
     bool TraceGroundZ(const FVector2D& XY, double& OutGroundZ) const;
     double QueryFloorZ(const FVector2D& CameraXY, double FallbackFocusZ) const;
     void ApplyCameraTransformAndSight(const FVector& CameraPos, const FVector& FocusPoint);

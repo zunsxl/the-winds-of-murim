@@ -60,12 +60,17 @@ void UnregisterPointerBlocker(const UUserWidget* Widget, const IMurimPointerBloc
 FReply HandlePanelMouseButtonDown(const FPointerEvent& MouseEvent);
 
 #if !UE_BUILD_SHIPPING
+struct FPanelFallbackLayout1080
+{
+    float Width = 0.0f;
+    float Height = 0.0f;
+    float TopY = 0.0f;
+};
+
 FBox2D ComputeWidgetViewportBounds(const UUserWidget* RootWidget, const UWidget* PanelWidget,
-                                   const FIntPoint& ViewportSize, float FallbackWidth1080, float FallbackHeight1080,
-                                   float FallbackTopY1080);
+                                   const FIntPoint& ViewportSize, const FPanelFallbackLayout1080& FallbackLayout);
 bool IsViewportPosInsidePanel(const UUserWidget* RootWidget, const UWidget* PanelWidget, const FVector2D& ViewportPos,
-                              const FIntPoint& ViewportSize, float FallbackWidth1080, float FallbackHeight1080,
-                              float FallbackTopY1080);
+                              const FIntPoint& ViewportSize, const FPanelFallbackLayout1080& FallbackLayout);
 FIntPoint ResolveViewportSizeOrDefault(const UUserWidget* Widget);
 #endif
 } // namespace MurimUI

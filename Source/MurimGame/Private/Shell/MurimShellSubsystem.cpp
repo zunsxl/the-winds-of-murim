@@ -729,6 +729,57 @@ void UMurimShellSubsystem::AddWidgetIfViewportPresent(UWorld* World, UUserWidget
 }
 
 #if !UE_BUILD_SHIPPING
+namespace
+{
+bool MatchesWidgetButtonName(const FString& NameStr, const TCHAR* ShortName, const TCHAR* FullName)
+{
+    return NameStr.Equals(ShortName, ESearchCase::IgnoreCase) || NameStr.Equals(FullName, ESearchCase::IgnoreCase);
+}
+
+bool TryClickEscMenuWidget(UMurimEscMenu& EscMenu, const FString& NameStr)
+{
+    if (MatchesWidgetButtonName(NameStr, TEXT("Resume"), TEXT("ResumeButton")))
+    {
+        EscMenu.HandleResumeClicked();
+        return true;
+    }
+    if (MatchesWidgetButtonName(NameStr, TEXT("Quit"), TEXT("QuitButton")))
+    {
+        EscMenu.HandleQuitClicked();
+        return true;
+    }
+    // Veil covers the viewport while EscMenu is open, blocking ClockPanel clicks (§3.9.2).
+    return false;
+}
+
+bool TryClickClockPanelWidget(UMurimClockPanel& ClockPanel, const FString& NameStr)
+{
+    struct FClockClickBinding
+    {
+        const TCHAR* ShortName;
+        const TCHAR* FullName;
+        void (UMurimClockPanel::*Handler)();
+    };
+
+    static const FClockClickBinding Bindings[] = {
+        {TEXT("Pause"), TEXT("PauseButton"), &UMurimClockPanel::HandlePauseClicked},
+        {TEXT("Ordinary"), TEXT("OrdinaryButton"), &UMurimClockPanel::HandleOrdinaryClicked},
+        {TEXT("Fast"), TEXT("FastButton"), &UMurimClockPanel::HandleFastClicked},
+        {TEXT("Fastest"), TEXT("FastestButton"), &UMurimClockPanel::HandleFastestClicked},
+    };
+
+    for (const FClockClickBinding& Binding : Bindings)
+    {
+        if (MatchesWidgetButtonName(NameStr, Binding.ShortName, Binding.FullName))
+        {
+            (ClockPanel.*(Binding.Handler))();
+            return true;
+        }
+    }
+    return false;
+}
+} // namespace
+
 bool UMurimShellSubsystem::SimulateWidgetClick(FName ButtonName)
 {
     if (bBootActive && !bValleyRevealed)
@@ -739,52 +790,14 @@ bool UMurimShellSubsystem::SimulateWidgetClick(FName ButtonName)
     const FString NameStr = ButtonName.ToString();
     if (bEscMenuVisible && EscMenuWidget)
     {
-        if (NameStr.Equals(TEXT("Resume"), ESearchCase::IgnoreCase) ||
-            NameStr.Equals(TEXT("ResumeButton"), ESearchCase::IgnoreCase))
-        {
-            EscMenuWidget->HandleResumeClicked();
-            return true;
-        }
-        if (NameStr.Equals(TEXT("Quit"), ESearchCase::IgnoreCase) ||
-            NameStr.Equals(TEXT("QuitButton"), ESearchCase::IgnoreCase))
-        {
-            EscMenuWidget->HandleQuitClicked();
-            return true;
-        }
-        // Veil covers the viewport while EscMenu is open, blocking ClockPanel clicks (§3.9.2).
-        return false;
+        return TryClickEscMenuWidget(*EscMenuWidget, NameStr);
     }
 
     if (!IsPlayingInputAllowed() || !bClockPanelVisible || !ClockPanelWidget)
     {
         return false;
     }
-
-    if (NameStr.Equals(TEXT("Pause"), ESearchCase::IgnoreCase) ||
-        NameStr.Equals(TEXT("PauseButton"), ESearchCase::IgnoreCase))
-    {
-        ClockPanelWidget->HandlePauseClicked();
-        return true;
-    }
-    if (NameStr.Equals(TEXT("Ordinary"), ESearchCase::IgnoreCase) ||
-        NameStr.Equals(TEXT("OrdinaryButton"), ESearchCase::IgnoreCase))
-    {
-        ClockPanelWidget->HandleOrdinaryClicked();
-        return true;
-    }
-    if (NameStr.Equals(TEXT("Fast"), ESearchCase::IgnoreCase) ||
-        NameStr.Equals(TEXT("FastButton"), ESearchCase::IgnoreCase))
-    {
-        ClockPanelWidget->HandleFastClicked();
-        return true;
-    }
-    if (NameStr.Equals(TEXT("Fastest"), ESearchCase::IgnoreCase) ||
-        NameStr.Equals(TEXT("FastestButton"), ESearchCase::IgnoreCase))
-    {
-        ClockPanelWidget->HandleFastestClicked();
-        return true;
-    }
-    return false;
+    return TryClickClockPanelWidget(*ClockPanelWidget, NameStr);
 }
 
 void UMurimShellSubsystem::SimulateWindowFocusChange(bool bFocused)
@@ -842,15 +855,11 @@ FMurimWorldStateSnapshot UMurimShellSubsystem::GetWorldStateSnapshot() const
     return WorldSub ? WorldSub->GetWorldStateSnapshot() : FMurimWorldStateSnapshot();
 }
 
-bool UMurimShellSubsystem::SetDeterministicCameraAndWorld(const FMurimCameraPoseSpec& Pose, int32 TickOfDay,
-                                                          Murim::ESeason Season, Murim::EWeather Weather, int32 WetPpm,
-                                                          int32 SnowPpm, int64 Year, int32 Day, bool bPauseClock,
-                                                          bool bImmediateWeather)
+bool UMurimShellSubsystem::SetDeterministicCameraAndWorld(const FMurimCameraPoseSpec& Pose,
+                                                          const FMurimDeterministicWorldSpec& WorldSpec)
 {
     UMurimWorldSubsystem* WorldSub = GetActiveWorldSubsystem();
-    if (!WorldSub ||
-        !WorldSub->SetDeterministicWorldState(Year, Season, Day, TickOfDay, Weather, WetPpm, SnowPpm, bPauseClock,
-                                              bImmediateWeather))
+    if (!WorldSub || !WorldSub->SetDeterministicWorldState(WorldSpec))
     {
         return false;
     }

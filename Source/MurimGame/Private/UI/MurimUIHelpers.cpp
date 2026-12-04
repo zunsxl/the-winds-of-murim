@@ -256,8 +256,7 @@ FIntPoint ResolveViewportSizeOrDefault(const UUserWidget* Widget)
 }
 
 FBox2D ComputeWidgetViewportBounds(const UUserWidget* RootWidget, const UWidget* PanelWidget,
-                                   const FIntPoint& ViewportSize, float FallbackWidth1080, float FallbackHeight1080,
-                                   float FallbackTopY1080)
+                                   const FIntPoint& ViewportSize, const FPanelFallbackLayout1080& FallbackLayout)
 {
     const float ViewW = (ViewportSize.X > 0) ? static_cast<float>(ViewportSize.X) : 1920.0f;
     const float ViewH = (ViewportSize.Y > 0) ? static_cast<float>(ViewportSize.Y) : 1080.0f;
@@ -286,23 +285,21 @@ FBox2D ComputeWidgetViewportBounds(const UUserWidget* RootWidget, const UWidget*
     }
 
     const float DpiScale = ViewH / 1080.0f;
-    const float Width = FallbackWidth1080 * DpiScale;
-    const float Height = FallbackHeight1080 * DpiScale;
+    const float Width = FallbackLayout.Width * DpiScale;
+    const float Height = FallbackLayout.Height * DpiScale;
     const float Left = (ViewW - Width) * 0.5f;
-    const float Top = FallbackTopY1080 * DpiScale;
+    const float Top = FallbackLayout.TopY * DpiScale;
     return FBox2D(FVector2D(Left, Top), FVector2D(Left + Width, Top + Height));
 }
 
 bool IsViewportPosInsidePanel(const UUserWidget* RootWidget, const UWidget* PanelWidget, const FVector2D& ViewportPos,
-                              const FIntPoint& ViewportSize, float FallbackWidth1080, float FallbackHeight1080,
-                              float FallbackTopY1080)
+                              const FIntPoint& ViewportSize, const FPanelFallbackLayout1080& FallbackLayout)
 {
     if (!RootWidget || !RootWidget->IsInViewport() || !RootWidget->IsVisible())
     {
         return false;
     }
-    const FBox2D Bounds = ComputeWidgetViewportBounds(RootWidget, PanelWidget, ViewportSize, FallbackWidth1080,
-                                                      FallbackHeight1080, FallbackTopY1080);
+    const FBox2D Bounds = ComputeWidgetViewportBounds(RootWidget, PanelWidget, ViewportSize, FallbackLayout);
     return Bounds.bIsValid && ViewportPos.X >= Bounds.Min.X && ViewportPos.X <= Bounds.Max.X &&
            ViewportPos.Y >= Bounds.Min.Y && ViewportPos.Y <= Bounds.Max.Y;
 }

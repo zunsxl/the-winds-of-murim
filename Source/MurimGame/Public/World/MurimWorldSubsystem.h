@@ -60,6 +60,20 @@ struct MURIMGAME_API FMurimWorldStateSnapshot
     FVector MpcSightStart = FVector::ZeroVector;
     FVector MpcSightEnd = FVector::ZeroVector;
 };
+
+/** Deterministic world/weather/surface setup parameters for automated tests and playtests (§3.4.3). */
+struct MURIMGAME_API FMurimDeterministicWorldSpec
+{
+    int64 Year = 1;
+    Murim::ESeason Season = Murim::ESeason::Spring;
+    int32 Day = 1;
+    int32 TickOfDay = 8000;
+    Murim::EWeather Weather = Murim::EWeather::Clear;
+    int32 WetPpm = 0;
+    int32 SnowPpm = 0;
+    bool bPauseClock = true;
+    bool bImmediateWeather = true;
+};
 #endif
 
 DECLARE_MULTICAST_DELEGATE(FOnMurimWorldEvent);
@@ -128,9 +142,7 @@ public:
     bool IsDebugHudEnabled() const;
     FMurimWorldStateSnapshot GetWorldStateSnapshot() const;
     void SetUserPausedForTest(bool bPaused);
-    bool SetDeterministicWorldState(int64 Year, Murim::ESeason Season, int32 Day, int32 TickOfDay,
-                                    Murim::EWeather Weather, int32 WetPpm, int32 SnowPpm, bool bPauseClock = true,
-                                    bool bImmediateWeather = true);
+    bool SetDeterministicWorldState(const FMurimDeterministicWorldSpec& Spec);
     FString Compute30DayWeatherScheduleHash(TArray<FString>* OutSpellSummaries = nullptr) const;
 #endif
 

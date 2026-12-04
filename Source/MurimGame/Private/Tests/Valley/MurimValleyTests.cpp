@@ -1,3 +1,5 @@
+// Imported valley art assets verified here (T-ENG-08, T-ENG-14..T-ENG-20) complement the
+// source-art and credits checks T-ART-01 and T-ART-02 executed by tools/verify-all.sh --suite art.
 #include "AssetRegistry/AssetRegistryModule.h"
 #include "Camera/MurimCameraPawn.h"
 #include "Components/AudioComponent.h"
