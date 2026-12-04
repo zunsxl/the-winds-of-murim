@@ -1128,7 +1128,7 @@ private:
         }
         ++LumaSamples;
         // Allow time-sliced SkyLight capture and EyeAdaptation to settle after discrete SetCleanCameraAndWorld teleports.
-        if (StepElapsedS < 0.8 || StepFrames < 10)
+        if (StepElapsedS < 1.5 || StepFrames < 45)
         {
             bHasPrevLuma = false;
             return;

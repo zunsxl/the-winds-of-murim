@@ -152,7 +152,9 @@ protected:
     virtual EMurimPlaytestStatus OnTickStep(FMurimPlaytestContext& Ctx, float DeltaTime) override
     {
         (void)DeltaTime;
-        if (StepFrames < 16 || StepElapsedS < 0.8)
+        const int32 MinFrames = (StepIndex == 0) ? 30 : 16;
+        const double MinElapsedS = (StepIndex == 0) ? 2.5 : 0.8;
+        if (StepFrames < MinFrames || StepElapsedS < MinElapsedS)
         {
             return EMurimPlaytestStatus::Running;
         }
