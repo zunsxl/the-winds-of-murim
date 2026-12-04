@@ -2,7 +2,7 @@
 
 Technical facts every agent needs before touching the project. Owned by the Software Architect; updated when an approved technical spec changes a fact here. Where this file and an approved technical spec disagree, the spec for the version being built wins and the mismatch is reported.
 
-**Established by:** [v0.1.0 technical spec](specs/v0.1.0-technical.md). The project does not exist in the repository until ARCH-001 of that spec lands; until then this file describes the target, not the current tree.
+**Established by:** [v0.1.0 technical spec](specs/v0.1.0-technical.md); updated by [v0.1.1 technical spec](specs/v0.1.1-technical.md).
 
 ## Engine and platform
 
@@ -11,7 +11,7 @@ Technical facts every agent needs before touching the project. Owned by the Soft
 | Engine | Unreal Engine 5.8; `EngineAssociation` `"5.8"` in `TheWindsOfMurim.uproject` |
 | Platform | Windows 64-bit, DirectX 12 (`PCD3D_SM6` only; SM5/DX11 disabled); keyboard and mouse |
 | Version | `ProjectVersion` in `Config/DefaultGame.ini` under `[/Script/EngineSettings.GeneralProjectSettings]` |
-| Engine plugins | `EnhancedInput`, `Niagara`, `PCG`, `Volumetrics`. No third-party plugins. |
+| Engine plugins | `EnhancedInput`, `Niagara`, `PCG`, `Volumetrics`; `Gauntlet` (non-Shipping only via `"TargetConfigurationDenyList": ["Shipping"]`). No third-party plugins. |
 | Packaging | `DirectoriesToAlwaysCook`: `/Game/UI`, `/Game/Input`, `/Game/World`; `DirectoriesToAlwaysStageAsNonUFS`: `Data`; `DirectoriesToNeverCook`: `/Game/Maps/Tests`; Shipping built with `-nodebuginfo` (`IncludeDebugFiles=False`) |
 | Large files | Git LFS for `.uasset`, `.umap`, `.png`, `.fbx`, `.ttf`, `.otf`, `.bmp` |
 
@@ -51,9 +51,9 @@ Technical facts every agent needs before touching the project. Owned by the Soft
 |---|---|---|
 | `core` | Automation tests `Murim.Core`, headless (`-nullrhi`) | Editor build |
 | `engine` | Automation tests `Murim.Game`, off-screen rendering | Editor build, GPU |
-| `art` | `python quality-gates/run_gates.py art-quality --spec docs/specs/<version>-technical.md --require-imported` | Python 3 |
+| `art` | `python quality-gates/run_gates.py art-quality --spec docs/specs/<ver>-technical.md --require-imported` for each committed `ArtSource/<ver>/` directory, plus `ArtSource/ART_README.md` completeness (`T-ART-02`) | Python 3 |
 | `build` | Packages Win64 Shipping (`-nodebuginfo`), inspects the package (`T-BLD-01`, `T-BLD-02`), and runs the packaged Windows launch smoke check (`T-BLD-04`) | Engine build tools, Windows GPU/display for smoke check |
-| `playtest` | Packages Win64 `Test`, runs `Murim.Playtest.*` through Gauntlet (`RunUAT RunUnreal`) with scripted input; writes asserts, metrics CSVs, and captures under `Saved/Verify/<sha>-playtest/`; compares captures with `tests/playtest/baselines/` | Engine build tools, GPU; reference hardware for `Measure` playtests |
+| `playtest` | Packages Win64 `Test`, runs `Murim.Playtest.*` via Gauntlet (`RunUAT RunUnreal -test=BootTest -args="-gauntlet.TestController=MurimPlaytestController ..."`) with scripted input; writes asserts, metrics CSVs, and captures under `Saved/Verify/<sha>-playtest/`; compares captures with `tests/playtest/baselines/` | Engine build tools, GPU; reference hardware for `Measure` playtests |
 
 `v0.1.1` activates the `playtest` suite (`PT-1`–`PT-30`) in `tools/verify-all.sh` and `T-BLD-04` per [v0.1.1 technical spec](specs/v0.1.1-technical.md); `v0.1.0` was specified before `DEC-063`.
 
