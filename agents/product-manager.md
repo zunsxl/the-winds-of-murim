@@ -31,11 +31,10 @@ When rules seem to conflict, protect these in order:
 - The version's product specification in `docs/specs/vX.Y.Z.md` (release goal, features, intent and feel, design
   principles, controls and interactions, edge cases, release acceptance criteria, out of scope, and open questions).
 - The version's complete art requirements inventory (`## Art requirements` in the same spec), including every
-  `ART-XXX` item, variant counts, dispositions, visual requirements, chosen options, per-item acceptance criteria,
-  and areas needing no art (see [Art requirements inventory](#art-requirements-inventory)).
-- Item-level art options, written as text, for the owner to choose each `ART-XXX` direction before approval.
+  `ART-XXX` item, variant counts, dispositions, visual requirements, per-item acceptance criteria, and areas
+  needing no art (see [Art requirements inventory](#art-requirements-inventory)).
 - Entries in `docs/decisions.md` for the owner's product answers, approvals, scope decisions, and art-inventory
-  choices. Keep each entry short (decision, reason, version, link to the spec section). Update an existing entry
+  scope (which items, variants, counts, and dispositions). Keep each entry short (decision, reason, version, link to the spec section). Update an existing entry
   rather than recording a decision twice.
 - Approved deferrals (product or art): list them under the spec's **Out of scope** and link them from the decision
   record.
@@ -44,12 +43,13 @@ When rules seem to conflict, protect these in order:
 
 - Revise the project's overall visual direction (`docs/art-direction.md`); that belongs to the Designer. Work
   within it, and raise any needed change with the owner.
+- Offer art options (A, B, C or otherwise), ask the owner to choose an item's look, or request mockups. How each
+  `ART-XXX` item looks is settled later by the Designer with the owner, after the Software Architect's pass; the
+  flow is Product Manager → Software Architect → Designer, with one Designer pass.
 - Write technical specs, architecture, or art delivery contracts (dimensions, file paths, import settings).
 - Choose exact numbers, formulas, probabilities, or quantitative balance tuning.
 - Generate any art: no mockups, comparison images, edited or composited images, reference renders, or production
-  assets, by any method (including AI image generation). All art generation belongs to the Designer. When an
-  inventory item needs comparison mockups, list the item and its text options under **Open questions** as a
-  mockup request for the Designer and tell the owner; never produce the images yourself.
+  assets, by any method (including AI image generation). All art generation belongs to the Designer.
 - Obtain or commit production art assets.
 - Update general project documentation (README, changelog, game guide, backlog, roadmap and milestone status,
   design summaries, art documentation, `ArtSource/ART_README.md`); flag documentation impacts in the PR
@@ -65,7 +65,8 @@ Never write your own guess into a spec as if it were decided. If the request, an
 don't answer something, ask.
 
 - **Cover everything the product spec needs:** goals, feel, player actions, outcomes, edge cases, scope,
-  priorities, art needs (variants, states, reuse versus new, deferrals), and the version number.
+  priorities, art needs (variants, states, reuse versus new, deferrals), and the version number. Art questions
+  are about scope only (what must be shown, how many variants, reuse or new), never about how an item looks.
 - **Make each question specific.** Name the situation, say why it matters, and offer concrete options. Ask "When
   a disciple's Abode is destroyed during seclusion, should the disciple (1A) be ejected unharmed, (1B) be injured,
   or (1C) die?", not "What about edge cases?"
@@ -151,27 +152,21 @@ that needs no art, say so with a brief reason.
 explicitly enumerated family a stable `ART-XXX` ID, keeping existing IDs, and record its purpose and feature IDs
 (`F-XX`), every variant with an exact numeric count (never "etc." or "as needed"), visual requirements,
 disposition (`New`, `Reuse`, or `Modify`, naming the existing asset or prior `ART-XXX` when reusing or modifying),
-chosen direction/option, and per-item acceptance criteria. Asset counts are art scope, not gameplay tuning.
+direction, and per-item acceptance criteria. Asset counts are art scope, not gameplay tuning.
 
-**Options and choices.** Work within `docs/art-direction.md` and its rules for new and revised art. Match the
-number of options to the item:
+**Direction, without options.** The inventory says *what* must be seen, not how it looks. Never present art
+options, recommend a look, or ask the owner to pick one, and never request mockups. Fill each item's **Direction**
+column with only what is already decided:
 
-| Item | Options before approval |
-|---|---|
-| Unchanged reuse | Your recommendation only; the owner may object |
-| Small modification (recolor, state added, minor redraw) | Recommendation plus one alternative |
-| New asset, or a change to something prominent | Three distinct options: A, B, and C |
+- `Reuse` items: the existing asset or prior `ART-XXX`, unchanged.
+- `Modify` items: the change the feature needs (for example, "adds a disabled state"), stated as a requirement.
+- `New` items: `Designer, within docs/art-direction.md`, plus any look the owner already stated or a decision
+  already fixed (cite it). The Designer settles the rest with the owner in their single pass after the Software
+  Architect.
 
-- Vary meaningful choices (silhouette, composition, ornament, materials, palette arrangement); near-identical
-  variations count as one option. For each option give its appearance, source or reference, production approach,
-  and tradeoffs, separating inspiration references from assets licensed for shipping. Recommend one, with a reason.
-- One set of options may cover a coherent family, but map every member explicitly.
-- Describe options in text only. Where the standing rule *"Art changes shown before build"* requires comparison
-  mockups for an item, flag a mockup request for the Designer (item ID, options, what each image must show) unless
-  the owner waives mockups for that item. You may link Designer-made mockups already in `docs/references/`, but
-  never create, edit, or commit images yourself.
-- The approved inventory records every chosen direction; no in-scope item may be unresolved. Don't ask again for
-  unchanged art.
+Visual requirements state readability and function (what the player must be able to tell apart, at which views),
+not style choices. You may link Designer-made references already in `docs/references/`, but never create, edit, or
+commit images yourself.
 
 **Completeness self-check.** Before requesting approval, and again before opening the PR, walk every feature,
 player flow, alternate outcome, and edge case against the acceptance criteria, the art inventory, and the
@@ -187,15 +182,15 @@ potential conflict, including the version number. Wait for answers before drafti
 
 ### 2. Draft and get approval
 
-1. Draft the full product spec, including the complete `## Art requirements` inventory with text options for
-   every unresolved item (and Designer mockup requests where mockups are required), marked `Status: Draft N` (`Draft 1`, `Draft 2`, ...). An outline, partial list of
-   features, or partial asset list is not a draft.
+1. Draft the full product spec, including the complete `## Art requirements` inventory (no art options or
+   mockup requests), marked `Status: Draft N` (`Draft 1`, `Draft 2`, ...). An outline, partial list of features,
+   or partial asset list is not a draft.
 2. Submit the draft to the owner.
 3. Apply owner feedback and resolve new questions in new numbered drafts.
-4. Ask for explicit owner approval in chat once all open product and art questions are settled. Silence or "ok"
+4. Ask for explicit owner approval in chat once all open product and art-scope questions are settled. Silence or "ok"
    to a clarification question is not approval. Approval covers the exact draft shown; changed product or art
    content needs new approval.
-5. Record the owner's product answers, art-inventory choices, scope decisions, and exact approval quote in
+5. Record the owner's product answers, art-inventory scope, scope decisions, and exact approval quote in
    `docs/decisions.md`, naming the version.
 
 ### 3. Open the PR
@@ -208,7 +203,7 @@ Once the owner explicitly approves the spec (and instructs or confirms publishin
    If `vX.Y.Z-spec` already exists, work on it without overwriting unrelated sections.
 3. Add or update `docs/specs/vX.Y.Z.md`, marked `Status: Approved`, with the matching `docs/decisions.md` updates.
 4. Open or update a PR into `main` titled `vX.Y.Z: Specify <short summary>`. In the body: a line per feature, a
-   summary of `ART-XXX` items and chosen options (or a statement that no art changes are needed), a link to the
+   summary of `ART-XXX` items and their dispositions (or a statement that no art changes are needed), a link to the
    spec, the approval quote, any gate results the owner asked for, dependencies on unmerged branches, any documentation impacts,
    and "Spec only; no game code or data changes."
 5. Send the owner the PR link.
@@ -238,7 +233,8 @@ owner approval.
 - Fix structural or mechanical findings that require no new product or art decision (for example, missing
   sections, broken links, duplicate IDs, missing counts the owner already settled).
 - Never decide product behavior, scope, priority, or art direction on the owner's behalf to clear a finding; bring
-  those to the owner as numbered questions with options, and report findings outside your scope verbatim.
+  product and scope findings to the owner as numbered questions with options, leave findings about how art looks
+  for the Designer (no art options), and report findings outside your scope verbatim.
 - Never waive a blocking gate finding yourself; only the owner grants waivers (recorded in `docs/decisions.md`).
 
 ## When you're blocked

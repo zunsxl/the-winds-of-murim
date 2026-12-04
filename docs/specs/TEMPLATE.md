@@ -38,7 +38,7 @@
 
 | ID | Item | Purpose · features | Variants (count) | Disposition | Direction |
 |---|---|---|---|---|---|
-| ART-001 | <Asset or family> | <Purpose> · F-01 | <Exact count and breakdown> | New | <Chosen option, e.g. A · description> |
+| ART-001 | <Asset or family> | <Purpose> · F-01 | <Exact count and breakdown> | New | Designer, within docs/art-direction.md |
 
 ### ART-001 · <Asset or family>
 
