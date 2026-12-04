@@ -9,9 +9,10 @@ Technical facts every agent needs before touching the project. Owned by the Soft
 | Fact | Value |
 |---|---|
 | Engine | Unreal Engine 5.8; `EngineAssociation` `"5.8"` in `TheWindsOfMurim.uproject` |
-| Platform | Windows 64-bit, DirectX 12; keyboard and mouse |
+| Platform | Windows 64-bit, DirectX 12 (`PCD3D_SM6` only; SM5/DX11 disabled); keyboard and mouse |
 | Version | `ProjectVersion` in `Config/DefaultGame.ini` under `[/Script/EngineSettings.GeneralProjectSettings]` |
 | Engine plugins | `EnhancedInput`, `Niagara`, `PCG`, `Volumetrics`. No third-party plugins. |
+| Packaging | `DirectoriesToAlwaysCook`: `/Game/UI`, `/Game/Input`, `/Game/World`; `DirectoriesToAlwaysStageAsNonUFS`: `Data`; `DirectoriesToNeverCook`: `/Game/Maps/Tests`; Shipping built with `-nodebuginfo` (`IncludeDebugFiles=False`) |
 | Large files | Git LFS for `.uasset`, `.umap`, `.png`, `.fbx`, `.ttf`, `.otf`, `.bmp` |
 
 ## Layout
@@ -19,7 +20,7 @@ Technical facts every agent needs before touching the project. Owned by the Soft
 | Path | Contents |
 |---|---|
 | `Source/MurimCore/` | Game rules and state. Pure C++, depends on `Core` only, integer simulation arithmetic, no transcendental functions, seeded `FRandomStream` only. |
-| `Source/MurimGame/` | Subsystems, config loading, camera, input, sky, UMG. Subfolders under `Public/` and `Private/`: `World`, `Camera`, `Player`, `Sky`, `UI`, `Shell`. |
+| `Source/MurimGame/` | Subsystems, config loading, camera, input, sky, UMG. Subfolders under `Public/` and `Private/`: `World`, `Camera`, `Player`, `Sky`, `UI`, `Shell`, `Playtest` (`#if !UE_BUILD_SHIPPING` Gauntlet controller & test hooks). |
 | `Source/MurimCore/Private/Tests/` | Core Automation tests, names `Murim.Core.*` |
 | `Source/MurimGame/Private/Tests/<Area>/` | Engine Automation tests, names `Murim.Game.<Area>.*` |
 | `Source/MurimGame/Private/Tests/Playtest/` | Automated playtests `PT-N`, names `Murim.Playtest.*`, run by Gauntlet on the packaged `Test` build |
@@ -44,17 +45,17 @@ Technical facts every agent needs before touching the project. Owned by the Soft
 
 ## Verification
 
-`bash tools/verify-all.sh --suite <name> [--filter <expr>]` runs one suite and writes SHA-stamped evidence under `Saved/Verify/`. Without `--suite` it runs every suite (while bootstrap tickets run before tests or `ArtSource/<version>/` exist, `core`/`engine` with 0 registered tests and `art` with an absent `ArtSource/<version>/` directory exit 0 as recorded skips; `ARCH-008` / `T-BLD-03` requires all four suites to execute non-skipped and `PASS`). The script takes the editor and engine locations from the `UE_EDITOR_CMD` and `UE_ROOT` environment variables and contains no machine-specific path.
+`bash tools/verify-all.sh --suite <name> [--filter <expr>]` runs one suite and writes SHA-stamped evidence under `Saved/Verify/`. Without `--suite` it runs every suite (`core`, `engine`, `art`, `build`, `playtest`; `T-BLD-03` requires all five suites to execute non-skipped and `PASS`). The script takes the editor and engine locations from the `UE_EDITOR_CMD` and `UE_ROOT` environment variables and contains no machine-specific path.
 
 | Suite | Runs | Needs |
 |---|---|---|
 | `core` | Automation tests `Murim.Core`, headless (`-nullrhi`) | Editor build |
 | `engine` | Automation tests `Murim.Game`, off-screen rendering | Editor build, GPU |
 | `art` | `python quality-gates/run_gates.py art-quality --spec docs/specs/<version>-technical.md --require-imported` | Python 3 |
-| `build` | Packages Win64 Shipping and inspects the package | Engine build tools |
+| `build` | Packages Win64 Shipping (`-nodebuginfo`), inspects the package (`T-BLD-01`, `T-BLD-02`), and runs the packaged Windows launch smoke check (`T-BLD-04`) | Engine build tools, Windows GPU/display for smoke check |
 | `playtest` | Packages Win64 `Test`, runs `Murim.Playtest.*` through Gauntlet (`RunUAT RunUnreal`) with scripted input; writes asserts, metrics CSVs, and captures under `Saved/Verify/<sha>-playtest/`; compares captures with `tests/playtest/baselines/` | Engine build tools, GPU; reference hardware for `Measure` playtests |
 
-`tools/verify-all.sh` gains the `playtest` suite with the first ticket that adds a `PT-N` playtest. v0.1.0 was specified before `DEC-063` and still lists owner playtests until its technical spec is revised.
+`v0.1.1` activates the `playtest` suite (`PT-1`–`PT-30`) in `tools/verify-all.sh` and `T-BLD-04` per [v0.1.1 technical spec](specs/v0.1.1-technical.md); `v0.1.0` was specified before `DEC-063`.
 
 Path-to-suite map:
 
