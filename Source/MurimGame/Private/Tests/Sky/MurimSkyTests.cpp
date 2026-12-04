@@ -1455,11 +1455,12 @@ bool FMurimGameHomeValleySkyAndNiagaraTest::RunTest(const FString& Parameters)
         {
             UTextureRenderTarget2D* LeafRT = NewObject<UTextureRenderTarget2D>(GetTransientPackage());
             LeafRT->RenderTargetFormat = RTF_RGBA16f;
-            LeafRT->InitAutoFormat(512, 512);
+            LeafRT->InitAutoFormat(1024, 1024);
             LeafRT->UpdateResourceImmediate(true);
 
+            // Frame the 3,000 cm leaf spawn disc (500..2,000 cm above FocusCenter) at >= 2 px per 12 cm leaf.
             ASceneCapture2D* LeafCapActor = Harness.World->SpawnActor<ASceneCapture2D>(
-                FocusCenter + FVector(0.0, 0.0, 2200.0), FRotator(-90.0, 0.0, 0.0), CaptureSpawn);
+                FocusCenter + FVector(0.0, 0.0, 3500.0), FRotator(-90.0, 0.0, 0.0), CaptureSpawn);
             int32 NonZeroLeafPixels = 0;
             if (LeafCapActor && LeafCapActor->GetCaptureComponent2D())
             {
@@ -1474,7 +1475,7 @@ bool FMurimGameHomeValleySkyAndNiagaraTest::RunTest(const FString& Parameters)
                 Cap->ShowFlags.SetEyeAdaptation(false);
                 Cap->bCaptureEveryFrame = false;
                 Cap->bCaptureOnMovement = false;
-                Cap->FOVAngle = 60.0f;
+                Cap->FOVAngle = 90.0f;
                 // First capture dispatches GPUComputeSim Niagara stages on the render thread; second captures simulated sprites.
                 Cap->CaptureScene();
                 FlushRenderingCommands();
@@ -1521,6 +1522,8 @@ bool FMurimGameHomeValleySkyAndNiagaraTest::RunTest(const FString& Parameters)
             LeavesAsset->WaitForCompilationComplete(true, true);
         }
 #endif
+        ++GFrameCounter;
+        Harness.World->Tick(LEVELTICK_All, 0.05f);
         LeavesComp->MarkRenderStateDirty();
         LeavesComp->ReinitializeSystem();
         for (int32 Step = 0; Step < 40; ++Step)
