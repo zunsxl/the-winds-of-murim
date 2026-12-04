@@ -460,19 +460,20 @@ private:
 } // namespace MurimPlaytest
 
 REGISTER_MURIM_PLAYTEST(TEXT("PT-27"), TEXT("Murim.Playtest.PT27_ArtReview24Scenes"), EMurimPlaytestKind::Capture,
-                        EMurimPlaytestPass::Pass1_Main, 27, false,
+                        EMurimPlaytestPass::Pass1_Main, 35, false,
                         []() { return MakeShared<MurimPlaytest::FPt27ArtReview24ScenesRunner>(); });
 
+// Order performance scenarios early in Pass 1 (right after PT-1 & PT-2, before thermal soak and 26 PNG captures).
 REGISTER_MURIM_PLAYTEST(TEXT("PT-28"), TEXT("Murim.Playtest.PT28_HomePerf"), EMurimPlaytestKind::Measure,
-                        EMurimPlaytestPass::Pass1_Main, 28, false,
+                        EMurimPlaytestPass::Pass1_Main, 3, false,
                         []() { return MakeShared<MurimPlaytest::FPt28HomePerfRunner>(); });
 
 REGISTER_MURIM_PLAYTEST(TEXT("PT-29"), TEXT("Murim.Playtest.PT29_FarthestRainPerf"), EMurimPlaytestKind::Measure,
-                        EMurimPlaytestPass::Pass1_Main, 29, false,
+                        EMurimPlaytestPass::Pass1_Main, 4, false,
                         []() { return MakeShared<MurimPlaytest::FPt29FarthestRainPerfRunner>(); });
 
 REGISTER_MURIM_PLAYTEST(TEXT("PT-30"), TEXT("Murim.Playtest.PT30_DynamicPerf"), EMurimPlaytestKind::Measure,
-                        EMurimPlaytestPass::Pass1_Main, 30, false,
+                        EMurimPlaytestPass::Pass1_Main, 5, false,
                         []() { return MakeShared<MurimPlaytest::FPt30DynamicPerfRunner>(); });
 
 #endif // !UE_BUILD_SHIPPING
