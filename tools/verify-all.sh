@@ -12,22 +12,25 @@ SUITE=""
 FILTER=""
 REQUIRE_ALL=0
 SKIP_LAUNCH_SMOKE=0
+REQUIRE_BASELINES=0
 
 usage() {
     cat <<'EOF'
-Usage: bash tools/verify-all.sh [--suite <core|engine|art|build>] [--filter <expr>] [--require-all] [--skip-launch-smoke]
+Usage: bash tools/verify-all.sh [--suite <core|engine|art|build|playtest>] [--filter <expr>] [--require-all] [--skip-launch-smoke] [--require-baselines]
 
 Options:
-  --suite <name>       Run a single verification suite: core, engine, art, or build.
-                       If omitted, runs all four suites in order.
-  --filter <expr>      Optional Automation test prefix (for core/engine) or ART-ID list (for art).
+  --suite <name>       Run a single verification suite: core, engine, art, build, or playtest.
+                       If omitted, runs all five suites in order.
+  --filter <expr>      Optional test prefix (core/engine), ART-ID list (art), or playtest IDs/names (playtest).
   --require-all        Fail instead of skipping when tests or ArtSource/v* are absent; rejects --skip-launch-smoke.
   --skip-launch-smoke  Skip T-BLD-04 Shipping launch smoke check (local headless iteration only; invalid with --require-all).
+  --require-baselines  Fail playtest suite if any capture lacks an approved PNG baseline in tests/playtest/baselines/.
   -h, --help           Show this help text.
 
 Environment variables:
-  UE_ROOT          Root directory of Unreal Engine 5.8 (required for build; fallback for UE_EDITOR_CMD).
-  UE_EDITOR_CMD    Path to UnrealEditor-Cmd executable (required for core and engine suites).
+  UE_ROOT              Root directory of Unreal Engine 5.8 (required for build/playtest; fallback for UE_EDITOR_CMD).
+  UE_EDITOR_CMD        Path to UnrealEditor-Cmd executable (required for core and engine suites).
+  MURIM_PLAYTEST_CONFIG  Playtest client build config (Development or Test; defaults to Development for installed UE 5.8).
 EOF
 }
 
@@ -57,6 +60,10 @@ while [[ $# -gt 0 ]]; do
             SKIP_LAUNCH_SMOKE=1
             shift
             ;;
+        --require-baselines)
+            REQUIRE_BASELINES=1
+            shift
+            ;;
         -h|--help)
             usage
             exit 0
@@ -76,9 +83,9 @@ fi
 
 if [[ -n "${SUITE}" ]]; then
     case "${SUITE}" in
-        core|engine|art|build) ;;
+        core|engine|art|build|playtest) ;;
         *)
-            echo "Error: invalid suite '${SUITE}'. Expected one of: core, engine, art, build." >&2
+            echo "Error: invalid suite '${SUITE}'. Expected one of: core, engine, art, build, playtest." >&2
             exit 2
             ;;
     esac
@@ -870,6 +877,657 @@ PY
     return 0
 }
 
+run_playtest_suite() {
+    local log_file="${VERIFY_DIR}/${GIT_SHA}-playtest.log"
+    write_log_header "${log_file}" "playtest"
+
+    if [[ -z "${UE_ROOT:-}" ]]; then
+        echo "FAIL: UE_ROOT environment variable is not set." | tee -a "${log_file}" >&2
+        return 1
+    fi
+    if [[ ! -d "${UE_ROOT}" ]]; then
+        echo "FAIL: UE_ROOT directory does not exist: '${UE_ROOT}'." | tee -a "${log_file}" >&2
+        return 1
+    fi
+
+    local run_uat=""
+    if [[ -f "${UE_ROOT}/Engine/Build/BatchFiles/RunUAT.bat" ]]; then
+        run_uat="${UE_ROOT}/Engine/Build/BatchFiles/RunUAT.bat"
+    elif [[ -f "${UE_ROOT}/Engine/Build/BatchFiles/RunUAT.sh" ]]; then
+        run_uat="${UE_ROOT}/Engine/Build/BatchFiles/RunUAT.sh"
+    else
+        echo "FAIL: RunUAT not found under UE_ROOT='${UE_ROOT}'." | tee -a "${log_file}" >&2
+        return 1
+    fi
+
+    local playtest_config="${MURIM_PLAYTEST_CONFIG:-Development}"
+    case "${playtest_config}" in
+        Development|Test) ;;
+        *)
+            echo "FAIL: MURIM_PLAYTEST_CONFIG must be 'Development' or 'Test' (got '${playtest_config}')." | tee -a "${log_file}" >&2
+            return 1
+            ;;
+    esac
+
+    local project_ver
+    project_ver="$(read_project_version)"
+    local git_full_sha
+    git_full_sha="$(git rev-parse HEAD 2>/dev/null || echo "${GIT_SHA}")"
+
+    local playtest_archive_dir="${VERIFY_DIR}/PlaytestBuild-${GIT_SHA}"
+    local playtest_out_dir="${VERIFY_DIR}/${GIT_SHA}-playtest"
+    local gauntlet_tmp_root="${VERIFY_DIR}/GauntletTmp-${GIT_SHA}"
+    rm -rf "${playtest_archive_dir}" "${playtest_out_dir}" "${gauntlet_tmp_root}"
+    mkdir -p "${playtest_archive_dir}" "${playtest_out_dir}/captures" "${playtest_out_dir}/metrics" "${gauntlet_tmp_root}"
+
+    local project_native archive_native out_native
+    project_native="$(to_native_path "${PROJECT_FILE}")"
+    archive_native="$(to_native_path "${playtest_archive_dir}")"
+    out_native="$(to_native_path "${playtest_out_dir}")"
+
+    echo "Playtest config: ${playtest_config}" | tee -a "${log_file}"
+
+    local build_exit=0
+    set +e
+    "${run_uat}" BuildCookRun \
+        -project="${project_native}" \
+        -noP4 \
+        -platform=Win64 \
+        -clientconfig="${playtest_config}" \
+        -serverconfig="${playtest_config}" \
+        -cook -build -stage -pak -archive \
+        -archivedirectory="${archive_native}" \
+        -utf8output -unattended \
+        >> "${log_file}" 2>&1
+    build_exit=$?
+    set -e
+
+    if [[ ${build_exit} -ne 0 ]]; then
+        echo "FAIL: Playtest BuildCookRun (${playtest_config}) exited with code ${build_exit}. See ${log_file}" >&2
+        return "${build_exit}"
+    fi
+
+    local run_pass1=1
+    local run_pass2=0
+    if [[ -z "${FILTER}" ]]; then
+        run_pass1=1
+        run_pass2=1
+    else
+        if echo "${FILTER}" | grep -Eiq '(^|,)[[:space:]]*(PT-?25|Murim\.Playtest\.PT25)'; then
+            run_pass2=1
+        fi
+        # If filter is strictly PT-25 only, skip Pass 1.
+        if echo "${FILTER}" | grep -Eiq '^[[:space:]]*(PT-?25|Murim\.Playtest\.PT25[^,]*)[[:space:]]*$'; then
+            run_pass1=0
+        fi
+    fi
+
+    if [[ ${run_pass1} -eq 1 ]]; then
+        local pass1_tmp="${gauntlet_tmp_root}/pass1"
+        local pass1_logs="${gauntlet_tmp_root}/pass1_logs"
+        mkdir -p "${pass1_tmp}" "${pass1_logs}"
+        local pass1_tmp_native pass1_logs_native
+        pass1_tmp_native="$(to_native_path "${pass1_tmp}")"
+        pass1_logs_native="$(to_native_path "${pass1_logs}")"
+
+        local filter_arg=""
+        if [[ -n "${FILTER}" ]]; then
+            filter_arg=" -MurimPlaytestFilter=\"${FILTER}\""
+        fi
+
+        echo "--- Pass 1 (Main Gauntlet session) ---" >> "${log_file}"
+        local p1_exit=0
+        set +e
+        "${run_uat}" RunUnreal \
+            -project="${project_native}" \
+            -build="${archive_native}" \
+            -platform=Win64 \
+            -configuration="${playtest_config}" \
+            -test=DefaultTest \
+            -WindowMode=WindowedFullscreen \
+            -ResX=1920 -ResY=1080 \
+            -unattended \
+            -MaxDuration=1200 \
+            -TempDir="${pass1_tmp_native}" \
+            -LogDir="${pass1_logs_native}" \
+            -args="-gauntlet=MurimPlaytestController -MurimPlaytestOutDir=${out_native} -MurimPlaytestRequireScenarios -ResX=1920 -ResY=1080 -WindowedFullscreen -NoSound${filter_arg}" \
+            >> "${log_file}" 2>&1
+        p1_exit=$?
+        set -e
+
+        if [[ ${p1_exit} -ne 0 ]]; then
+            echo "FAIL: Gauntlet Pass 1 exited with code ${p1_exit}. See ${log_file}" >&2
+            return "${p1_exit}"
+        fi
+    fi
+
+    if [[ ${run_pass2} -eq 1 ]]; then
+        echo "--- Pass 2 (PT-25 4-launch seed isolation) ---" >> "${log_file}"
+        local -a pt25_tags=("unseeded_1" "unseeded_2" "seeded_1" "seeded_2")
+        local -a pt25_seeds=("" "" "-MurimSeed=1337" "-MurimSeed=1337")
+        local idx
+        for idx in 0 1 2 3; do
+            local tag="${pt25_tags[$idx]}"
+            local seed_arg="${pt25_seeds[$idx]}"
+            local p2_out="${playtest_out_dir}/pt25_${tag}"
+            local p2_tmp="${gauntlet_tmp_root}/pt25_${tag}"
+            local p2_logs="${gauntlet_tmp_root}/pt25_${tag}_logs"
+            mkdir -p "${p2_out}" "${p2_tmp}" "${p2_logs}"
+            local p2_out_native p2_tmp_native p2_logs_native
+            p2_out_native="$(to_native_path "${p2_out}")"
+            p2_tmp_native="$(to_native_path "${p2_tmp}")"
+            p2_logs_native="$(to_native_path "${p2_logs}")"
+
+            local extra_seed=""
+            if [[ -n "${seed_arg}" ]]; then
+                extra_seed=" ${seed_arg}"
+            fi
+
+            echo "Running PT-25 session: ${tag}" >> "${log_file}"
+            local p2_exit=0
+            set +e
+            "${run_uat}" RunUnreal \
+                -project="${project_native}" \
+                -build="${archive_native}" \
+                -platform=Win64 \
+                -configuration="${playtest_config}" \
+                -test=DefaultTest \
+                -WindowMode=WindowedFullscreen \
+                -ResX=1920 -ResY=1080 \
+                -unattended \
+                -MaxDuration=240 \
+                -TempDir="${p2_tmp_native}" \
+                -LogDir="${p2_logs_native}" \
+                -args="-gauntlet=MurimPlaytestController -MurimPlaytestMode=PT25 -MurimPlaytestFilter=PT-25 -MurimPlaytestTag=${tag} -MurimPlaytestOutDir=${p2_out_native} -MurimPlaytestRequireScenarios -ResX=1920 -ResY=1080 -WindowedFullscreen -NoSound${extra_seed}" \
+                >> "${log_file}" 2>&1
+            p2_exit=$?
+            set -e
+
+            if [[ ${p2_exit} -ne 0 ]]; then
+                echo "FAIL: Gauntlet PT-25 (${tag}) exited with code ${p2_exit}. See ${log_file}" >&2
+                return "${p2_exit}"
+            fi
+            if [[ -f "${p2_out}/pt25_${tag}.json" ]]; then
+                cp "${p2_out}/pt25_${tag}.json" "${playtest_out_dir}/pt25_${tag}.json"
+            fi
+        done
+    fi
+
+    local py_bin
+    py_bin="$(find_python)"
+    local repo_py out_py
+    repo_py="$(to_python_path "${py_bin}" "${REPO_ROOT}")"
+    out_py="$(to_python_path "${py_bin}" "${playtest_out_dir}")"
+
+    local eval_exit=0
+    set +e
+    "${py_bin}" - "${repo_py}" "${out_py}" "${project_ver}" "${GIT_SHA}" "${git_full_sha}" "${UTC_NOW}" "${playtest_config}" "${run_pass1}" "${run_pass2}" "${FILTER}" "${REQUIRE_BASELINES}" <<'PY' >> "${log_file}" 2>&1
+import json
+import struct
+import sys
+import zlib
+from pathlib import Path
+
+repo = Path(sys.argv[1])
+out_dir = Path(sys.argv[2])
+project_ver = sys.argv[3]
+short_sha = sys.argv[4]
+full_sha = sys.argv[5]
+utc_now = sys.argv[6]
+playtest_config = sys.argv[7]
+ran_pass1 = sys.argv[8] == "1"
+ran_pass2 = sys.argv[9] == "1"
+filter_expr = sys.argv[10].strip()
+require_baselines = sys.argv[11] == "1"
+
+errors = []
+
+
+def paeth_predictor(a: int, b: int, c: int) -> int:
+    p = a + b - c
+    pa = abs(p - a)
+    pb = abs(p - b)
+    pc = abs(p - c)
+    if pa <= pb and pa <= pc:
+        return a
+    if pb <= pc:
+        return b
+    return c
+
+
+def decode_png_rgb(png_path: Path):
+    raw = png_path.read_bytes()
+    if raw[:8] != b"\x89PNG\r\n\x1a\n":
+        raise ValueError(f"Invalid PNG signature: {png_path.name}")
+    pos = 8
+    width = height = bit_depth = color_type = interlace = 0
+    idat_parts = []
+    while pos + 8 <= len(raw):
+        length, ctype = struct.unpack_from(">I4s", raw, pos)
+        pos += 8
+        data = raw[pos : pos + length]
+        pos += length + 4  # skip CRC
+        if ctype == b"IHDR":
+            width, height, bit_depth, color_type, comp, filt, interlace = struct.unpack(">IIBBBBB", data)
+            if comp != 0 or filt != 0 or interlace != 0:
+                raise ValueError(f"Unsupported PNG compression/filter/interlace in {png_path.name}")
+        elif ctype == b"IDAT":
+            idat_parts.append(data)
+        elif ctype == b"IEND":
+            break
+
+    if width <= 0 or height <= 0 or bit_depth != 8 or color_type not in (2, 6, 0, 4):
+        raise ValueError(f"Unsupported PNG format ({width}x{height} bpp={bit_depth} ct={color_type}) in {png_path.name}")
+
+    bpp = {0: 1, 2: 3, 4: 2, 6: 4}[color_type]
+    stride = width * bpp
+    decompressed = zlib.decompress(b"".join(idat_parts))
+    expected_len = height * (1 + stride)
+    if len(decompressed) != expected_len:
+        raise ValueError(f"Unexpected decompressed PNG size in {png_path.name}")
+
+    rgb = bytearray(width * height * 3)
+    prev_row = bytearray(stride)
+    src = 0
+    dst = 0
+    for _ in range(height):
+        ftype = decompressed[src]
+        src += 1
+        row = bytearray(decompressed[src : src + stride])
+        src += stride
+        if ftype == 1:
+            for i in range(bpp, stride):
+                row[i] = (row[i] + row[i - bpp]) & 0xFF
+        elif ftype == 2:
+            for i in range(stride):
+                row[i] = (row[i] + prev_row[i]) & 0xFF
+        elif ftype == 3:
+            for i in range(stride):
+                left = row[i - bpp] if i >= bpp else 0
+                row[i] = (row[i] + ((left + prev_row[i]) >> 1)) & 0xFF
+        elif ftype == 4:
+            for i in range(stride):
+                a = row[i - bpp] if i >= bpp else 0
+                b = prev_row[i]
+                c = prev_row[i - bpp] if i >= bpp else 0
+                row[i] = (row[i] + paeth_predictor(a, b, c)) & 0xFF
+        elif ftype != 0:
+            raise ValueError(f"Unknown PNG filter {ftype} in {png_path.name}")
+
+        if color_type == 2:
+            rgb[dst : dst + width * 3] = row
+            dst += width * 3
+        elif color_type == 6:
+            for x in range(0, stride, 4):
+                rgb[dst] = row[x]
+                rgb[dst + 1] = row[x + 1]
+                rgb[dst + 2] = row[x + 2]
+                dst += 3
+        elif color_type == 0:
+            for x in range(stride):
+                v = row[x]
+                rgb[dst] = v
+                rgb[dst + 1] = v
+                rgb[dst + 2] = v
+                dst += 3
+        elif color_type == 4:
+            for x in range(0, stride, 2):
+                v = row[x]
+                rgb[dst] = v
+                rgb[dst + 1] = v
+                rgb[dst + 2] = v
+                dst += 3
+        prev_row = row
+
+    return width, height, rgb
+
+
+def compare_png_ssim_mae(cand_path: Path, base_path: Path):
+    w1, h1, rgb1 = decode_png_rgb(cand_path)
+    w2, h2, rgb2 = decode_png_rgb(base_path)
+    if (w1, h1) != (w2, h2):
+        raise ValueError(f"Resolution mismatch for {cand_path.name}: {w1}x{h1} vs {w2}x{h2}")
+
+    npix = w1 * h1
+    sum_abs = [0, 0, 0]
+    y1 = [0.0] * npix
+    y2 = [0.0] * npix
+    for i in range(npix):
+        p = i * 3
+        r1, g1, b1 = rgb1[p], rgb1[p + 1], rgb1[p + 2]
+        r2, g2, b2 = rgb2[p], rgb2[p + 1], rgb2[p + 2]
+        sum_abs[0] += abs(r1 - r2)
+        sum_abs[1] += abs(g1 - g2)
+        sum_abs[2] += abs(b1 - b2)
+        y1[i] = 0.2126 * r1 + 0.7152 * g1 + 0.0722 * b1
+        y2[i] = 0.2126 * r2 + 0.7152 * g2 + 0.0722 * b2
+
+    max_mae = max(s / (npix * 255.0) for s in sum_abs)
+
+    # Wang et al. 8x8 non-overlapping block luminance SSIM (L=255, C1=6.5025, C2=58.5225)
+    c1 = 6.5025
+    c2 = 58.5225
+    blocks_x = w1 // 8
+    blocks_y = h1 // 8
+    ssim_sum = 0.0
+    block_count = blocks_x * blocks_y
+    for by in range(blocks_y):
+        y_off = by * 8
+        for bx in range(blocks_x):
+            x_off = bx * 8
+            s1 = 0.0
+            s2 = 0.0
+            for dy in range(8):
+                row_idx = (y_off + dy) * w1 + x_off
+                for dx in range(8):
+                    idx = row_idx + dx
+                    s1 += y1[idx]
+                    s2 += y2[idx]
+            mu1 = s1 / 64.0
+            mu2 = s2 / 64.0
+            v1 = 0.0
+            v2 = 0.0
+            cov = 0.0
+            for dy in range(8):
+                row_idx = (y_off + dy) * w1 + x_off
+                for dx in range(8):
+                    idx = row_idx + dx
+                    d1 = y1[idx] - mu1
+                    d2 = y2[idx] - mu2
+                    v1 += d1 * d1
+                    v2 += d2 * d2
+                    cov += d1 * d2
+            v1 /= 63.0
+            v2 /= 63.0
+            cov /= 63.0
+            num = (2.0 * mu1 * mu2 + c1) * (2.0 * cov + c2)
+            den = (mu1 * mu1 + mu2 * mu2 + c1) * (v1 + v2 + c2)
+            ssim_sum += (num / den) if den != 0.0 else 1.0
+
+    mean_ssim = (ssim_sum / block_count) if block_count > 0 else 0.0
+    return mean_ssim, max_mae
+
+
+scenarios_by_id = {}
+quit_requested_by_scenario = False
+
+if ran_pass1:
+    manifest_path = out_dir / "playtest_results.json"
+    if not manifest_path.is_file():
+        errors.append(f"Missing Pass 1 results manifest: {manifest_path.name}")
+    else:
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        quit_requested_by_scenario = bool(manifest.get("quit_requested_by_scenario", False))
+        for item in manifest.get("scenarios", []):
+            sid = item.get("id", "")
+            scenarios_by_id[sid] = item
+            if item.get("status") != "PASS":
+                errs = "; ".join(item.get("errors", []))
+                errors.append(f"{sid} ({item.get('name')}) failed: {errs}")
+        if not filter_expr:
+            expected_pass1 = [f"PT-{i}" for i in range(1, 31) if i != 25]
+            missing = [sid for sid in expected_pass1 if sid not in scenarios_by_id]
+            if missing:
+                errors.append(f"Pass 1 missing expected scenarios: {', '.join(missing)}")
+            if not quit_requested_by_scenario:
+                errors.append("Pass 1 PT-22 did not record quit_requested_by_scenario=true")
+
+pt25_summary = {}
+if ran_pass2:
+    tags = ["unseeded_1", "unseeded_2", "seeded_1", "seeded_2"]
+    pt25_data = {}
+    for tag in tags:
+        p = out_dir / f"pt25_{tag}.json"
+        if not p.is_file():
+            errors.append(f"PT-25 missing output JSON: {p.name}")
+            continue
+        obj = json.loads(p.read_text(encoding="utf-8"))
+        pt25_data[tag] = obj
+        if (obj.get("year"), obj.get("season"), obj.get("day"), obj.get("weather"), obj.get("speed")) != (
+            1,
+            "Spring",
+            1,
+            "Clear",
+            "Ordinary",
+        ):
+            errors.append(f"PT-25 {tag} did not start at Year 1 Spring Day 1 Clear Ordinary: {obj}")
+        if obj.get("save_file_count", -1) != 0:
+            errors.append(f"PT-25 {tag} reported non-zero save_file_count: {obj.get('save_file_count')}")
+
+    if len(pt25_data) == 4:
+        u1, u2 = pt25_data["unseeded_1"], pt25_data["unseeded_2"]
+        s1, s2 = pt25_data["seeded_1"], pt25_data["seeded_2"]
+        if u1.get("schedule_hash_30d") == u2.get("schedule_hash_30d") or u1.get("spells_30d") == u2.get("spells_30d"):
+            errors.append(
+                f"PT-25 unseeded sessions did not diverge (hash1={u1.get('schedule_hash_30d')} hash2={u2.get('schedule_hash_30d')})"
+            )
+        if s1.get("seed") != 1337 or s2.get("seed") != 1337:
+            errors.append(f"PT-25 seeded runs had unexpected seeds: {s1.get('seed')}, {s2.get('seed')}")
+        if s1.get("schedule_hash_30d") != s2.get("schedule_hash_30d") or s1.get("spells_30d") != s2.get("spells_30d"):
+            errors.append("PT-25 seeded (-MurimSeed=1337) 30-day weather schedules were not bit-identical")
+
+        pt25_ok = not any(e.startswith("PT-25") for e in errors)
+        pt25_summary = {
+            "unseeded_seeds": [u1.get("seed"), u2.get("seed")],
+            "unseeded_hashes": [u1.get("schedule_hash_30d"), u2.get("schedule_hash_30d")],
+            "seeded_hash": s1.get("schedule_hash_30d"),
+            "status": "PASS" if pt25_ok else "FAIL",
+        }
+        scenarios_by_id["PT-25"] = {
+            "id": "PT-25",
+            "name": "Murim.Playtest.PT25_FreshStartSeedIsolation",
+            "kind": "Assert",
+            "status": "PASS" if pt25_ok else "FAIL",
+            "duration_s": 0.0,
+            "captures": [],
+            "notes": [
+                f"unseeded hashes {u1.get('schedule_hash_30d')[:8]} != {u2.get('schedule_hash_30d')[:8]}; "
+                f"seeded(1337) hash {s1.get('schedule_hash_30d')[:8]} identical; 0 saves"
+            ],
+        }
+
+# Verify performance telemetry files & thresholds for PT-28, PT-29, PT-30 (and PT-18 CSV presence).
+metrics_dir = out_dir / "metrics"
+perf_summaries = {}
+for pid in ("PT-18", "PT-28", "PT-29", "PT-30"):
+    if pid not in scenarios_by_id:
+        continue
+    csv_path = metrics_dir / f"{pid}.csv"
+    sum_path = metrics_dir / f"{pid}_summary.json"
+    if not csv_path.is_file() or not sum_path.is_file():
+        errors.append(f"{pid} missing metrics CSV or summary JSON")
+        continue
+    summary = json.loads(sum_path.read_text(encoding="utf-8"))
+    perf_summaries[pid] = summary
+    if pid == "PT-28":
+        if summary.get("avg_ms", 999.0) > 16.7:
+            errors.append(f"PT-28 avg_ms {summary.get('avg_ms'):.3f} > 16.7")
+        if summary.get("p99_ms", 999.0) > 22.0:
+            errors.append(f"PT-28 p99_ms {summary.get('p99_ms'):.3f} > 22.0")
+        if summary.get("avg_gpu_ms", 999.0) > 15.5:
+            errors.append(f"PT-28 avg_gpu_ms {summary.get('avg_gpu_ms'):.3f} > 15.5")
+        if summary.get("avg_game_ms", 999.0) > 8.0:
+            errors.append(f"PT-28 avg_game_ms {summary.get('avg_game_ms'):.3f} > 8.0")
+    elif pid == "PT-29":
+        if summary.get("avg_ms", 999.0) > 22.0:
+            errors.append(f"PT-29 avg_ms {summary.get('avg_ms'):.3f} > 22.0")
+        if summary.get("p99_ms", 999.0) > 28.0:
+            errors.append(f"PT-29 p99_ms {summary.get('p99_ms'):.3f} > 28.0")
+        if summary.get("avg_gpu_ms", 999.0) > 20.5:
+            errors.append(f"PT-29 avg_gpu_ms {summary.get('avg_gpu_ms'):.3f} > 20.5")
+    elif pid == "PT-30":
+        if summary.get("hitch_count", 999) > 0:
+            errors.append(f"PT-30 hitch_count {summary.get('hitch_count')} > 0")
+        if summary.get("peak_draws", 999999) > 2500:
+            errors.append(f"PT-30 peak_draws {summary.get('peak_draws')} > 2500")
+        if summary.get("mem_drift_mib", 999.0) > 50.0:
+            errors.append(f"PT-30 mem_drift_mib {summary.get('mem_drift_mib'):.2f} > 50.0")
+        if summary.get("peak_vram_mib", 999999.0) > 5500.0:
+            errors.append(f"PT-30 peak_vram_mib {summary.get('peak_vram_mib'):.2f} > 5500.0")
+
+# Compare captures against tests/playtest/baselines/v<project_ver>/
+captures_dir = out_dir / "captures"
+baselines_dir = repo / "tests" / "playtest" / "baselines" / f"v{project_ver}"
+capture_files = sorted(captures_dir.glob("*.png")) if captures_dir.is_dir() else []
+
+capture_results = []
+needs_visual_review_count = 0
+baseline_pass_count = 0
+
+for cap_path in capture_files:
+    try:
+        cw, ch, _ = decode_png_rgb(cap_path)
+    except Exception as exc:
+        errors.append(f"Invalid PNG capture {cap_path.name}: {exc}")
+        capture_results.append((cap_path.name, "FAIL", "-", "-", str(exc)))
+        continue
+
+    base_path = baselines_dir / cap_path.name
+    if not base_path.is_file():
+        needs_visual_review_count += 1
+        capture_results.append((cap_path.name, "NEEDS_VISUAL_REVIEW", "-", "-", f"{cw}x{ch}; no approved baseline"))
+        if require_baselines:
+            errors.append(f"Missing approved baseline (--require-baselines): {base_path.as_posix()}")
+        continue
+
+    try:
+        ssim, mae = compare_png_ssim_mae(cap_path, base_path)
+    except Exception as exc:
+        errors.append(f"Baseline comparison error for {cap_path.name}: {exc}")
+        capture_results.append((cap_path.name, "FAIL", "-", "-", str(exc)))
+        continue
+
+    ok = (ssim >= 0.96) and (mae <= 6.0 / 255.0)
+    status = "PASS" if ok else "FAIL"
+    if ok:
+        baseline_pass_count += 1
+    else:
+        errors.append(f"Visual regression for {cap_path.name}: SSIM={ssim:.4f} (min 0.96), MAE={mae:.5f} (max {6.0/255.0:.5f})")
+    capture_results.append((cap_path.name, status, f"{ssim:.4f}", f"{mae*255.0:.2f}/255", f"{cw}x{ch}"))
+
+if not filter_expr and len(capture_files) < 40:
+    errors.append(f"Expected >= 40 playtest capture PNGs, found {len(capture_files)}")
+
+visual_overall_status = "PASS"
+if any(r[1] == "FAIL" for r in capture_results):
+    visual_overall_status = "FAIL"
+elif needs_visual_review_count > 0:
+    visual_overall_status = "NEEDS_VISUAL_REVIEW"
+
+# Write tests/playtest/v<project_ver>.md when running full unfiltered playtest suite.
+if not filter_expr:
+    report_path = repo / "tests" / "playtest" / f"v{project_ver}.md"
+    report_path.parent.mkdir(parents=True, exist_ok=True)
+    lines = [
+        f"# The Winds of Murim — v{project_ver} Automated Playtest Report (`DEC-063`)",
+        "",
+        "| Field | Value |",
+        "|---|---|",
+        f"| **Version** | `{project_ver}` |",
+        f"| **Specs** | `docs/specs/v0.1.0.md`, `docs/specs/v{project_ver}-technical.md` (§3.3.4, §3.4.3, §3.4.4, §6.5) |",
+        f"| **Verified Code Commit** | `{full_sha}` (`{short_sha}`) |",
+        f"| **Build Configuration** | `Win64 {playtest_config}` (Gauntlet `UMurimPlaytestController`) |",
+        f"| **Execution Timestamp (UTC)** | `{utc_now}` |",
+        f"| **Visual Review Status** | `{visual_overall_status}` ({baseline_pass_count} baseline-matched, {needs_visual_review_count} awaiting Designer baseline approval in `tests/playtest/baselines/v{project_ver}/`) |",
+        f"| **Candidate Captures Path** | `Saved/Verify/{short_sha}-playtest/captures/` ({len(capture_files)} PNGs @ `1920x1080`) |",
+        "",
+        "---",
+        "",
+        "## Playtest Scenarios (`PT-1`–`PT-30`)",
+        "",
+        "| ID | Name | Kind | Status | Duration (s) | Captures / Notes |",
+        "|---|---|---|---|---|---|",
+    ]
+    for idx in range(1, 31):
+        sid = f"PT-{idx}"
+        rec = scenarios_by_id.get(sid)
+        if not rec:
+            lines.append(f"| `{sid}` | `<missing>` | - | FAIL | 0.00 | Missing from run |")
+            continue
+        caps = ", ".join(rec.get("captures", []))
+        notes = "; ".join(rec.get("notes", []))
+        detail = "; ".join(part for part in (caps, notes) if part) or "-"
+        lines.append(
+            f"| `{sid}` | `{rec.get('name')}` | {rec.get('kind')} | {rec.get('status')} | {rec.get('duration_s', 0.0):.2f} | {detail} |"
+        )
+
+    lines.extend(
+        [
+            "",
+            "---",
+            "",
+            "## Performance Telemetry (`§3.3.4`, `PT-28`–`PT-30`)",
+            "",
+            "| Scenario | Samples | Avg Frame (ms) | P99 Frame (ms) | Avg GPU (ms) | Avg Game (ms) | Hitches (>50 ms) | Peak Draws | Mem Drift (MiB) | Peak VRAM (MiB) | Budget |",
+            "|---|---|---|---|---|---|---|---|---|---|---|",
+        ]
+    )
+    budgets = {
+        "PT-28": "Avg<=16.7, P99<=22.0, GPU<=15.5, Game<=8.0",
+        "PT-29": "Avg<=22.0, P99<=28.0, GPU<=20.5",
+        "PT-30": "Hitches==0, Draws<=2500, Drift<=50.0, VRAM<=5500",
+    }
+    for pid in ("PT-28", "PT-29", "PT-30"):
+        s = perf_summaries.get(pid, {})
+        lines.append(
+            f"| `{pid}` | {s.get('sample_count', 0)} | {s.get('avg_ms', 0.0):.3f} | {s.get('p99_ms', 0.0):.3f} | "
+            f"{s.get('avg_gpu_ms', 0.0):.3f} | {s.get('avg_game_ms', 0.0):.3f} | {s.get('hitch_count', 0)} | "
+            f"{s.get('peak_draws', 0)} | {s.get('mem_drift_mib', 0.0):.2f} | {s.get('peak_vram_mib', 0.0):.2f} | {budgets[pid]} |"
+        )
+
+    if pt25_summary:
+        lines.extend(
+            [
+                "",
+                "---",
+                "",
+                "## Seed Isolation (`PT-25`)",
+                "",
+                f"- **Unseeded launch seeds:** `{pt25_summary['unseeded_seeds'][0]}` vs `{pt25_summary['unseeded_seeds'][1]}`",
+                f"- **Unseeded 30-day weather hashes:** `{pt25_summary['unseeded_hashes'][0]}` != `{pt25_summary['unseeded_hashes'][1]}`",
+                f"- **Seeded (`-MurimSeed=1337`) 30-day hash (2 launches):** `{pt25_summary['seeded_hash']}` (bit-identical)",
+                "- **Save files on disk:** `0`",
+            ]
+        )
+
+    lines.extend(
+        [
+            "",
+            "---",
+            "",
+            "## Visual Captures (`DEC-068`)",
+            "",
+            "| Capture | Status | SSIM (>= 0.96) | Max Channel MAE (<= 6/255) | Notes |",
+            "|---|---|---|---|---|",
+        ]
+    )
+    for cname, cstatus, ssim_s, mae_s, cnote in capture_results:
+        lines.append(f"| `{cname}` | {cstatus} | {ssim_s} | {mae_s} | {cnote} |")
+
+    report_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    print(f"Wrote playtest report: {report_path.as_posix()}")
+
+if errors:
+    for err in errors:
+        print(f"FAIL: {err}")
+    sys.exit(1)
+
+print(
+    f"Playtest verification passed ({len(scenarios_by_id)} scenarios, {len(capture_files)} captures, visual={visual_overall_status})."
+)
+PY
+    eval_exit=$?
+    set -e
+
+    if [[ ${eval_exit} -ne 0 ]]; then
+        echo "FAIL: Playtest verification/comparison failed. See ${log_file}" >&2
+        return "${eval_exit}"
+    fi
+
+    echo "RESULT: PASS" | tee -a "${log_file}"
+    return 0
+}
+
 run_selected_suite() {
     local s="$1"
     case "${s}" in
@@ -885,6 +1543,9 @@ run_selected_suite() {
         build)
             run_build_suite
             ;;
+        playtest)
+            run_playtest_suite
+            ;;
     esac
 }
 
@@ -896,7 +1557,7 @@ fi
 SUMMARY_LOG="${VERIFY_DIR}/${GIT_SHA}-all.log"
 write_log_header "${SUMMARY_LOG}" "all"
 
-for s in core engine art build; do
+for s in core engine art build playtest; do
     echo ">>> Running suite: ${s}" | tee -a "${SUMMARY_LOG}"
     run_selected_suite "${s}"
     echo ">>> Completed suite: ${s}" | tee -a "${SUMMARY_LOG}"
