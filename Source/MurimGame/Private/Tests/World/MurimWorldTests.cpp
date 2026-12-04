@@ -681,4 +681,267 @@ bool FMurimGameWorldSubsystemTest::RunTest(const FString& Parameters)
     return true;
 }
 
+namespace
+{
+FString InjectJsonObjectFields(const FString& ValidJson, const FString& ExtraFields)
+{
+    int32 LastBrace = INDEX_NONE;
+    if (!ValidJson.FindLastChar(TEXT('}'), LastBrace))
+    {
+        return ValidJson;
+    }
+    return ValidJson.Left(LastBrace) + TEXT(",\n") + ExtraFields + TEXT("\n}");
+}
+
+FString BuildOversizedArrayString(int32 Count)
+{
+    FString Arr = TEXT("[");
+    for (int32 i = 0; i < Count; ++i)
+    {
+        if (i > 0)
+        {
+            Arr += TEXT(", ");
+        }
+        Arr += FString::FromInt(i);
+    }
+    Arr += TEXT("]");
+    return Arr;
+}
+} // namespace
+
+// T-ENG-19: FMurimConfigLoader security payloads (unknown fields + path-like strings, >64 array items,
+// NaN/Inf/1e400) and all 6 Murim.* developer console commands with valid and malformed args.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimGameConfigSecurityAndConsoleTest,
+                                 "Murim.Game.World.T_ENG_19_ConfigSecurityAndConsoleCommands",
+                                 EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+bool FMurimGameConfigSecurityAndConsoleTest::RunTest(const FString& Parameters)
+{
+    (void)Parameters;
+
+    const FString TempRoot = FPaths::Combine(
+        FPaths::ProjectSavedDir(), TEXT("TempTests"), FGuid::NewGuid().ToString(EGuidFormats::Digits));
+    const FString DataDir = TempRoot / TEXT("Data");
+    IFileManager::Get().MakeDirectory(*DataDir, true);
+    ON_SCOPE_EXIT
+    {
+        IFileManager::Get().DeleteDirectory(*TempRoot, false, true);
+    };
+
+    FMurimWarningCapture Capture;
+    GLog->AddOutputDevice(&Capture);
+    ON_SCOPE_EXIT
+    {
+        GLog->RemoveOutputDevice(&Capture);
+    };
+    static constexpr const TCHAR* FileNames[4] = {
+        TEXT("clock.json"),
+        TEXT("weather.json"),
+        TEXT("camera.json"),
+        TEXT("look.json"),
+    };
+
+    // (a) Valid JSON with unknown extra fields and path-like strings: safely ignored with zero warnings/fallback.
+    const FString UnknownFieldsSnippet =
+        TEXT("  \"unknownDebugPath\": \"C:/Windows/System32/cmd.exe\",\n"
+             "  \"unknownTraversal\": \"../../../../etc/passwd\",\n"
+             "  \"unknownUnc\": \"\\\\\\\\server\\\\share\\\\payload.dll\",\n"
+             "  \"unknownSmallArr\": [\"../a\", \"D:/b\", \"/Game/Maps/Boot\"]");
+    const FString BasePayloads[4] = {
+        MakeValidClockJson(),
+        MakeValidWeatherJson(),
+        MakeValidCameraJson(),
+        MakeValidLookJson(),
+    };
+    for (int32 Idx = 0; Idx < 4; ++Idx)
+    {
+        FFileHelper::SaveStringToFile(InjectJsonObjectFields(BasePayloads[Idx], UnknownFieldsSnippet),
+                                      *(DataDir / FileNames[Idx]));
+    }
+    Capture.Reset();
+    {
+        const FMurimLoadedConfigs Loaded = FMurimConfigLoader::LoadAll(TempRoot);
+        TestEqual(TEXT("T-ENG-19 extra fields + path strings emit 0 warnings"), Capture.GetWarningsSnapshot().Num(), 0);
+        TestEqual(TEXT("T-ENG-19 extra fields + path strings WarningCount == 0"), Loaded.WarningCount, 0);
+        TestEqual(TEXT("T-ENG-19 clock kept parsed ordinaryTicksPerSecond"), Loaded.Clock.OrdinaryTicksPerSecond, 200);
+        TestEqual(TEXT("T-ENG-19 weather kept parsed wetGainPerStep"), Loaded.Weather.WetGainPerStep, 6000);
+        TestEqual(TEXT("T-ENG-19 camera kept parsed boundsHalfLengthCm"), Loaded.Camera.BoundsHalfLengthCm, 90000.0);
+        TestEqual(TEXT("T-ENG-19 look kept parsed sunPeakElevationDeg"), Loaded.Look.SunPeakElevationDeg, 60.0f);
+    }
+
+    // (b) Malformed JSON: arrays > 64 items and NaN / Infinity / 1e400 trigger whole-file default fallback with 1
+    // basename-only warning.
+    const FString Array65Snippet = FString::Printf(TEXT("  \"oversizedArray\": %s"), *BuildOversizedArrayString(65));
+    const FString NonFiniteTokens[3] = {TEXT("NaN"), TEXT("Infinity"), TEXT("1e400")};
+
+    for (int32 Idx = 0; Idx < 4; ++Idx)
+    {
+        const FString TargetPath = DataDir / FileNames[Idx];
+
+        // Array > 64 items.
+        WriteAllValidFiles(DataDir);
+        FFileHelper::SaveStringToFile(InjectJsonObjectFields(BasePayloads[Idx], Array65Snippet), *TargetPath);
+        Capture.Reset();
+        VerifyDefaultsForFile(*this, FMurimConfigLoader::LoadAll(TempRoot), Idx, TEXT("T-ENG-19 array_65"));
+        VerifySingleWarningForFile(*this, Capture, FileNames[Idx], TEXT("T-ENG-19 array_65"));
+
+        // NaN, Infinity, 1e400 payloads.
+        for (const FString& Token : NonFiniteTokens)
+        {
+            WriteAllValidFiles(DataDir);
+            FString MutatedPayload = BasePayloads[Idx];
+            if (Idx == 0)
+            {
+                MutatedPayload.ReplaceInline(TEXT("200"), *Token);
+            }
+            else if (Idx == 1)
+            {
+                MutatedPayload.ReplaceInline(TEXT("6000"), *Token);
+            }
+            else if (Idx == 2)
+            {
+                MutatedPayload.ReplaceInline(TEXT("90000.0"), *Token);
+            }
+            else
+            {
+                MutatedPayload.ReplaceInline(TEXT("60.0"), *Token);
+            }
+            FFileHelper::SaveStringToFile(MutatedPayload, *TargetPath);
+            Capture.Reset();
+            const FString CaseLabel = FString::Printf(TEXT("T-ENG-19 %s"), *Token);
+            VerifyDefaultsForFile(*this, FMurimConfigLoader::LoadAll(TempRoot), Idx, *CaseLabel);
+            VerifySingleWarningForFile(*this, Capture, FileNames[Idx], *CaseLabel);
+        }
+    }
+
+    // (c) Developer console command matrix: all 6 Murim.* commands with valid and malformed arguments.
+    UWorld* TestWorld = UWorld::CreateWorld(EWorldType::Game, false, TEXT("T_ENG_19_ConsoleWorld"));
+    TestNotNull(TEXT("T-ENG-19 created console test UWorld"), TestWorld);
+    if (!TestWorld)
+    {
+        return false;
+    }
+    ON_SCOPE_EXIT
+    {
+        TestWorld->DestroyWorld(false);
+    };
+
+    UMurimWorldSubsystem* Subsystem = TestWorld->GetSubsystem<UMurimWorldSubsystem>();
+    TestNotNull(TEXT("T-ENG-19 resolved UMurimWorldSubsystem"), Subsystem);
+    if (!Subsystem)
+    {
+        return false;
+    }
+    Subsystem->SetHold(Murim::EHold::Loading, false);
+    Subsystem->SetUserPausedForTest(false);
+
+    auto RunCmd = [&](const TCHAR* Cmd)
+    {
+        const bool bHandled = IConsoleManager::Get().ProcessUserConsoleInput(Cmd, *GLog, TestWorld);
+        TestTrue(FString::Printf(TEXT("T-ENG-19 console command recognized: %s"), Cmd), bHandled);
+    };
+
+    // Valid command exercise:
+    RunCmd(TEXT("Murim.SetTime 2 3 5 18000"));
+    {
+        const Murim::FCalendarDate D = Subsystem->GetDate();
+        TestEqual(TEXT("T-ENG-19 Murim.SetTime Year"), D.Year, int64(2));
+        TestEqual(TEXT("T-ENG-19 Murim.SetTime Season Winter"), D.Season, Murim::ESeason::Winter);
+        TestEqual(TEXT("T-ENG-19 Murim.SetTime Day"), D.Day, 5);
+        TestEqual(TEXT("T-ENG-19 Murim.SetTime TickOfDay"), D.TickOfDay, 18000);
+    }
+
+    RunCmd(TEXT("Murim.SetWeather 4"));
+    TestEqual(TEXT("T-ENG-19 Murim.SetWeather Snow in Winter"), Subsystem->GetWeather().Current, Murim::EWeather::Snow);
+    RunCmd(TEXT("Murim.SetWeather 2"));
+    TestEqual(TEXT("T-ENG-19 Murim.SetWeather Rain"), Subsystem->GetWeather().Current, Murim::EWeather::Rain);
+
+    RunCmd(TEXT("Murim.SetSurface 450000 750000"));
+    {
+        const Murim::FSurfaceState S = Subsystem->GetSurface();
+        TestEqual(TEXT("T-ENG-19 Murim.SetSurface WetnessPpm"), S.WetnessPpm, 450000);
+        TestEqual(TEXT("T-ENG-19 Murim.SetSurface SnowPpm"), S.SnowPpm, 750000);
+    }
+
+    RunCmd(TEXT("Murim.ClockRate 8"));
+    const int64 TickBeforeRate8 = Subsystem->GetTick();
+    Subsystem->Tick(0.1f);
+    const int64 TickDeltaRate8 = Subsystem->GetTick() - TickBeforeRate8;
+    RunCmd(TEXT("Murim.ClockRate 1"));
+    const int64 TickBeforeRate1 = Subsystem->GetTick();
+    Subsystem->Tick(0.1f);
+    const int64 TickDeltaRate1 = Subsystem->GetTick() - TickBeforeRate1;
+    TestTrue(FString::Printf(TEXT("T-ENG-19 Murim.ClockRate 8 (%lld) > rate 1 (%lld)"), TickDeltaRate8, TickDeltaRate1),
+             TickDeltaRate8 >= TickDeltaRate1 * 7 && TickDeltaRate1 > 0);
+
+    RunCmd(TEXT("Murim.DebugHud 1"));
+    TestTrue(TEXT("T-ENG-19 Murim.DebugHud 1 enabled"), Subsystem->IsDebugHudEnabled());
+    RunCmd(TEXT("Murim.DebugHud 0"));
+    TestFalse(TEXT("T-ENG-19 Murim.DebugHud 0 disabled"), Subsystem->IsDebugHudEnabled());
+
+    const uint32 RevBefore = Subsystem->GetLookConfigRevision();
+    RunCmd(TEXT("Murim.ReloadLook"));
+    TestEqual(TEXT("T-ENG-19 Murim.ReloadLook incremented LookConfigRevision"), Subsystem->GetLookConfigRevision(),
+              RevBefore + 1);
+
+    // Malformed / out-of-range arguments must fail cleanly without corrupting state:
+    RunCmd(TEXT("Murim.SetTime 1 0 3 6000")); // Spring Day 3 Tick 6000
+    RunCmd(TEXT("Murim.SetWeather 1"));       // Overcast
+    RunCmd(TEXT("Murim.SetSurface 12345 23456"));
+    RunCmd(TEXT("Murim.DebugHud 0"));
+
+    const Murim::FCalendarDate ExpectedDate = Subsystem->GetDate();
+    const Murim::EWeather ExpectedWeather = Subsystem->GetWeather().Current;
+    const Murim::FSurfaceState ExpectedSurface = Subsystem->GetSurface();
+    const uint32 ExpectedLookRev = Subsystem->GetLookConfigRevision();
+
+    static constexpr const TCHAR* MalformedCommands[] = {
+        TEXT("Murim.SetTime"),
+        TEXT("Murim.SetTime 0 0 1 0"),
+        TEXT("Murim.SetTime 1 4 1 0"),
+        TEXT("Murim.SetTime 1 0 0 0"),
+        TEXT("Murim.SetTime 1 0 1 24000"),
+        TEXT("Murim.SetTime a b c d"),
+        TEXT("Murim.SetWeather"),
+        TEXT("Murim.SetWeather -1"),
+        TEXT("Murim.SetWeather 5"),
+        TEXT("Murim.SetWeather 4"), // Snow disallowed in Spring
+        TEXT("Murim.SetWeather clear"),
+        TEXT("Murim.SetSurface"),
+        TEXT("Murim.SetSurface 100"),
+        TEXT("Murim.SetSurface -1 0"),
+        TEXT("Murim.SetSurface 0 1000001"),
+        TEXT("Murim.SetSurface foo bar"),
+        TEXT("Murim.ClockRate"),
+        TEXT("Murim.ClockRate 0"),
+        TEXT("Murim.ClockRate 65"),
+        TEXT("Murim.ClockRate fast"),
+        TEXT("Murim.DebugHud"),
+        TEXT("Murim.DebugHud -1"),
+        TEXT("Murim.DebugHud 2"),
+        TEXT("Murim.DebugHud true"),
+        TEXT("Murim.ReloadLook unexpected_arg"),
+    };
+    for (const TCHAR* BadCmd : MalformedCommands)
+    {
+        RunCmd(BadCmd);
+    }
+
+    TestEqual(TEXT("T-ENG-19 malformed SetTime left Year unchanged"), Subsystem->GetDate().Year, ExpectedDate.Year);
+    TestEqual(TEXT("T-ENG-19 malformed SetTime left Season unchanged"), Subsystem->GetDate().Season,
+              ExpectedDate.Season);
+    TestEqual(TEXT("T-ENG-19 malformed SetTime left Day unchanged"), Subsystem->GetDate().Day, ExpectedDate.Day);
+    TestEqual(TEXT("T-ENG-19 malformed SetWeather left weather unchanged"), Subsystem->GetWeather().Current,
+              ExpectedWeather);
+    TestEqual(TEXT("T-ENG-19 malformed SetSurface left WetnessPpm unchanged"), Subsystem->GetSurface().WetnessPpm,
+              ExpectedSurface.WetnessPpm);
+    TestEqual(TEXT("T-ENG-19 malformed SetSurface left SnowPpm unchanged"), Subsystem->GetSurface().SnowPpm,
+              ExpectedSurface.SnowPpm);
+    TestFalse(TEXT("T-ENG-19 malformed DebugHud left flag false"), Subsystem->IsDebugHudEnabled());
+    TestEqual(TEXT("T-ENG-19 malformed ReloadLook left LookConfigRevision unchanged"),
+              Subsystem->GetLookConfigRevision(), ExpectedLookRev);
+
+    return true;
+}
+
 #endif // WITH_DEV_AUTOMATION_TESTS
