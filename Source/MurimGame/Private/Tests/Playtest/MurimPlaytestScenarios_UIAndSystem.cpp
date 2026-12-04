@@ -671,9 +671,26 @@ private:
 class FPt25FreshStartSeedIsolationRunner final : public FMurimStepPlaytestRunner
 {
 protected:
+    virtual void OnStart(FMurimPlaytestContext& Ctx) override
+    {
+        CenterSimulatedCursor(Ctx);
+    }
+
     virtual EMurimPlaytestStatus OnTickStep(FMurimPlaytestContext& Ctx, float DeltaTime) override
     {
         (void)DeltaTime;
+        CenterSimulatedCursor(Ctx);
+        UMurimShellSubsystem* ShellSub = Ctx.GetShellSubsystem();
+        if (!ShellSub || !ShellSub->IsValleyRevealed())
+        {
+            if (StepElapsedS > 30.0)
+            {
+                Ctx.AddError(TEXT("PT-25: Timed out waiting for Boot -> HomeValley reveal"));
+                return EMurimPlaytestStatus::Failed;
+            }
+            return EMurimPlaytestStatus::Running;
+        }
+
         const FMurimWorldStateSnapshot W = Ctx.GetWorldStateSnapshot();
         const FMurimCameraRigSnapshot Cam = Ctx.GetCameraRigSnapshot();
 
@@ -857,7 +874,7 @@ REGISTER_MURIM_PLAYTEST(TEXT("PT-24"), TEXT("Murim.Playtest.PT24_DisplayAndAppea
                         []() { return MakeShared<MurimPlaytest::FPt24DisplayAndAppearanceOnlyRunner>(); });
 
 REGISTER_MURIM_PLAYTEST(TEXT("PT-25"), TEXT("Murim.Playtest.PT25_FreshStartSeedIsolation"),
-                        EMurimPlaytestKind::Assert, EMurimPlaytestPass::Pass2_SeedIsolation, 25, false,
+                        EMurimPlaytestKind::Assert, EMurimPlaytestPass::Pass2_SeedIsolation, 25, true,
                         []() { return MakeShared<MurimPlaytest::FPt25FreshStartSeedIsolationRunner>(); });
 
 REGISTER_MURIM_PLAYTEST(TEXT("PT-26"), TEXT("Murim.Playtest.PT26_SilenceAndLogPrivacy"), EMurimPlaytestKind::Assert,
