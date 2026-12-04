@@ -42,6 +42,7 @@
 #include "UI/MurimLoadingScreen.h"
 #include "World/MurimWorldSubsystem.h"
 
+#ifndef REGISTER_MURIM_PLAYTEST
 struct FMurimPlaytestScenarioRegistrar
 {
     explicit FMurimPlaytestScenarioRegistrar(FMurimPlaytestScenarioDesc Desc);
@@ -54,6 +55,7 @@ struct FMurimPlaytestScenarioRegistrar
     static FMurimPlaytestScenarioRegistrar MURIM_PLAYTEST_CONCAT(GMurimPlaytestReg_, __LINE__)(                         \
         FMurimPlaytestScenarioDesc{IdLiteral, NameLiteral, KindEnum, PassEnum, OrderInt, RunDuringBootBool,           \
                                    FactoryExpr});
+#endif
 
 namespace MurimPlaytest
 {
