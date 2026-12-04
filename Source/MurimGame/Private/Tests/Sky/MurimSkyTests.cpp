@@ -1453,11 +1453,11 @@ bool FMurimGameHomeValleySkyAndNiagaraTest::RunTest(const FString& Parameters)
         {
             UTextureRenderTarget2D* LeafRT = NewObject<UTextureRenderTarget2D>(GetTransientPackage());
             LeafRT->RenderTargetFormat = RTF_RGBA16f;
-            LeafRT->InitAutoFormat(128, 128);
+            LeafRT->InitAutoFormat(512, 512);
             LeafRT->UpdateResourceImmediate(true);
 
             ASceneCapture2D* LeafCapActor = Harness.World->SpawnActor<ASceneCapture2D>(
-                FocusCenter + FVector(0.0, 0.0, 3500.0), FRotator(-90.0, 0.0, 0.0), CaptureSpawn);
+                FocusCenter + FVector(0.0, 0.0, 2200.0), FRotator(-90.0, 0.0, 0.0), CaptureSpawn);
             int32 NonZeroLeafPixels = 0;
             if (LeafCapActor && LeafCapActor->GetCaptureComponent2D())
             {
@@ -1470,7 +1470,7 @@ bool FMurimGameHomeValleySkyAndNiagaraTest::RunTest(const FString& Parameters)
                 Cap->ShowFlags.SetFog(false);
                 Cap->bCaptureEveryFrame = false;
                 Cap->bCaptureOnMovement = false;
-                Cap->FOVAngle = 90.0f;
+                Cap->FOVAngle = 60.0f;
                 Cap->CaptureScene();
                 FlushRenderingCommands();
 
@@ -1499,6 +1499,13 @@ bool FMurimGameHomeValleySkyAndNiagaraTest::RunTest(const FString& Parameters)
         Harness.WorldSubsystem->SetUserPausedForTest(false);
         Harness.CameraPawn->SetPose(ForestXY, 0.0, 4000.0, 0.0);
         Harness.CameraPawn->InitializeFocusZFromGround();
+#if WITH_EDITOR
+        if (UNiagaraSystem* LeavesAsset = LeavesComp->GetAsset())
+        {
+            LeavesAsset->RequestCompile(true);
+            LeavesAsset->WaitForCompilationComplete(true, true);
+        }
+#endif
         LeavesComp->ReinitializeSystem();
         for (int32 Step = 0; Step < 40; ++Step)
         {
