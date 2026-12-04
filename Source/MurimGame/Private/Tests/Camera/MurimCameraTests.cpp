@@ -1,10 +1,16 @@
 #include "Camera/MurimCameraPawn.h"
 #include "Camera/MurimCameraRig.h"
 #include "Components/BoxComponent.h"
+#include "Components/InstancedStaticMeshComponent.h"
+#include "Components/PrimitiveComponent.h"
 #include "Engine/Engine.h"
+#include "Engine/LevelStreamingDynamic.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "GameFramework/Actor.h"
+#include "GameFramework/PlayerController.h"
 #include "GameFramework/WorldSettings.h"
+#include "Landscape.h"
 #include "Materials/MaterialParameterCollection.h"
 #include "Materials/MaterialParameterCollectionInstance.h"
 #include "Math/RandomStream.h"
@@ -14,6 +20,7 @@
 #include "MurimCollisionChannels.h"
 #include "Player/MurimPlayerController.h"
 #include "World/MurimWorldConfigs.h"
+#include "World/MurimWorldSubsystem.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -706,6 +713,323 @@ bool FMurimGameCameraFloorTest::RunTest(const FString& Parameters)
         VerifyFloorFlightLeg(*this, TestWorld, Pawn, MpcInst, FVector2D(-1.0, 0.0), 720, TEXT("T-ENG-07 backward"));
 
     return bForwardOk && bBackwardOk;
+}
+
+namespace
+{
+bool VerifySingleCameraStepInvariants(FAutomationTestBase& Test, UWorld* World, AMurimCameraPawn* Pawn,
+                                      UMaterialParameterCollectionInstance* MpcInst, const FString& StepLabel)
+{
+    const FVector CamPos(Pawn->GetActorLocation().X, Pawn->GetActorLocation().Y, Pawn->GetCurrentCameraZ());
+    if (!Test.TestTrue(StepLabel + TEXT(" CameraZ >= FloorZ"), CamPos.Z >= Pawn->GetLastFloorZ() - 0.01))
+    {
+        return false;
+    }
+
+    FCollisionQueryParams TraceParams(SCENE_QUERY_STAT(MurimCameraInvariant), false, Pawn);
+    FHitResult BelowHit;
+    const FVector BelowStart(CamPos.X, CamPos.Y, CamPos.Z - 1.0);
+    const FVector BelowEnd(CamPos.X, CamPos.Y, -100000.0);
+    if (World->LineTraceSingleByChannel(BelowHit, BelowStart, BelowEnd, ECC_MurimGround, TraceParams))
+    {
+        if (!Test.TestTrue(StepLabel + TEXT(" CameraZ >= GroundZ + 2600"),
+                           CamPos.Z >= static_cast<double>(BelowHit.ImpactPoint.Z) + 2600.0 - 0.1))
+        {
+            return false;
+        }
+    }
+
+    const FCollisionShape Probe = FCollisionShape::MakeSphere(25.0f);
+    if (!Test.TestFalse(StepLabel + TEXT(" outside ECC_MurimCameraFloor"),
+                        World->OverlapAnyTestByChannel(CamPos, FQuat::Identity, ECC_MurimCameraFloor, Probe)) ||
+        !Test.TestFalse(StepLabel + TEXT(" outside ECC_MurimGround"),
+                        World->OverlapAnyTestByChannel(CamPos, FQuat::Identity, ECC_MurimGround, Probe)))
+    {
+        return false;
+    }
+
+    FLinearColor SightStart = FLinearColor::Black;
+    FLinearColor SightEnd = FLinearColor::Black;
+    MpcInst->GetVectorParameterValue(TEXT("SightStart"), SightStart);
+    MpcInst->GetVectorParameterValue(TEXT("SightEnd"), SightEnd);
+    const bool bSightFinite = FMath::IsFinite(SightStart.R) && FMath::IsFinite(SightStart.G) &&
+                              FMath::IsFinite(SightStart.B) && FMath::IsFinite(SightEnd.R) &&
+                              FMath::IsFinite(SightEnd.G) && FMath::IsFinite(SightEnd.B);
+    const double SightLen = FVector(SightEnd.R - SightStart.R, SightEnd.G - SightStart.G, SightEnd.B - SightStart.B).Size();
+    if (!Test.TestTrue(StepLabel + TEXT(" valid SightStart/SightEnd"), bSightFinite && SightLen > 10.0))
+    {
+        return false;
+    }
+
+    return true;
+}
+
+bool CreateStreamedCameraTestWorld(FAutomationTestBase& Test, const TCHAR* MapPath, const TCHAR* WorldName,
+                                   UWorld*& OutWorld, AMurimCameraPawn*& OutPawn,
+                                   UMaterialParameterCollectionInstance*& OutMpcInst)
+{
+    UWorld* World = UWorld::CreateWorld(EWorldType::Game, false, FName(WorldName));
+    Test.TestNotNull(FString::Printf(TEXT("T-ENG-18 created %s test world"), WorldName), World);
+    if (!World || !GEngine)
+    {
+        return false;
+    }
+
+    FWorldContext& WorldContext = GEngine->CreateNewWorldContext(EWorldType::Game);
+    WorldContext.SetCurrentWorld(World);
+    OutWorld = World;
+
+    World->InitializeActorsForPlay(FURL());
+    if (AWorldSettings* WS = World->GetWorldSettings())
+    {
+        WS->NotifyBeginPlay();
+        WS->NotifyMatchStarted();
+    }
+    World->BeginPlay();
+
+    bool bStreamOk = false;
+    ULevelStreamingDynamic* Streaming =
+        ULevelStreamingDynamic::LoadLevelInstance(World, MapPath, FVector::ZeroVector, FRotator::ZeroRotator, bStreamOk);
+    Test.TestTrue(FString::Printf(TEXT("T-ENG-18 LoadLevelInstance %s succeeded"), MapPath), bStreamOk);
+    World->UpdateLevelStreaming();
+    World->FlushLevelStreaming(EFlushLevelStreamingType::Full);
+    if (!bStreamOk || !Streaming || !Streaming->GetLoadedLevel())
+    {
+        return false;
+    }
+
+    int32 ActorCount = Streaming->GetLoadedLevel()->Actors.Num();
+    Test.AddInfo(FString::Printf(TEXT("T-ENG-18 %s streamed %d actors, Loaded=%d, Visible=%d"), MapPath, ActorCount,
+                                 Streaming->IsLevelLoaded() ? 1 : 0, Streaming->IsLevelVisible() ? 1 : 0));
+
+    FActorSpawnParameters SpawnParams;
+    SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+    APlayerController* PC = World->SpawnActor<APlayerController>(SpawnParams);
+    AMurimCameraPawn* Pawn = World->SpawnActor<AMurimCameraPawn>(SpawnParams);
+    Test.TestNotNull(TEXT("T-ENG-18 spawned APlayerController"), PC);
+    Test.TestNotNull(TEXT("T-ENG-18 spawned AMurimCameraPawn"), Pawn);
+    if (!PC || !Pawn)
+    {
+        return false;
+    }
+    PC->Possess(Pawn);
+
+    FMurimCameraConfig CamCfg;
+    if (const UMurimWorldSubsystem* WorldSub = World->GetSubsystem<UMurimWorldSubsystem>())
+    {
+        CamCfg = WorldSub->GetCameraConfig();
+    }
+    Pawn->InitializeRigConfig(CamCfg);
+    OutPawn = Pawn;
+
+    UMaterialParameterCollection* Mpc =
+        LoadObject<UMaterialParameterCollection>(nullptr, TEXT("/Game/World/MPC_World.MPC_World"));
+    Test.TestNotNull(TEXT("T-ENG-18 loaded /Game/World/MPC_World"), Mpc);
+    OutMpcInst = Mpc ? World->GetParameterCollectionInstance(Mpc) : nullptr;
+    Test.TestNotNull(TEXT("T-ENG-18 resolved MPC_World instance"), OutMpcInst);
+
+    return OutMpcInst != nullptr;
+}
+} // namespace
+
+// T-ENG-18: Real /Game/Maps/Tests/CameraFloorTest traversal & /Game/Maps/HomeValley 8 radial legs + cliff/rock orbit.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimGameCameraFloorTestAndValleyFlightTest,
+                                 "Murim.Game.Camera.T_ENG_18_CameraFloorTestAndValleyFlight",
+                                 EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+bool FMurimGameCameraFloorTestAndValleyFlightTest::RunTest(const FString& Parameters)
+{
+    (void)Parameters;
+
+    // 1. Load real /Game/Maps/Tests/CameraFloorTest and drive across slope, 60m cliff, and rock geometry.
+    {
+        UWorld* FloorTestWorld = nullptr;
+        AMurimCameraPawn* Pawn = nullptr;
+        UMaterialParameterCollectionInstance* MpcInst = nullptr;
+        ON_SCOPE_EXIT
+        {
+            if (FloorTestWorld)
+            {
+                if (GEngine)
+                {
+                    GEngine->DestroyWorldContext(FloorTestWorld);
+                }
+                FloorTestWorld->DestroyWorld(false);
+            }
+        };
+
+        if (!CreateStreamedCameraTestWorld(*this, TEXT("/Game/Maps/Tests/CameraFloorTest"),
+                                           TEXT("T_ENG_18_CameraFloorTestWorld"), FloorTestWorld, Pawn, MpcInst))
+        {
+            return false;
+        }
+
+        FBox CollisionBounds(ForceInit);
+        for (TActorIterator<AActor> It(FloorTestWorld); It; ++It)
+        {
+            const AActor* Actor = *It;
+            if (!Actor || Actor == Pawn)
+            {
+                continue;
+            }
+            TArray<UPrimitiveComponent*> Prims;
+            Actor->GetComponents<UPrimitiveComponent>(Prims);
+            for (const UPrimitiveComponent* Prim : Prims)
+            {
+                if (Prim && Prim->IsCollisionEnabled() &&
+                    (Prim->GetCollisionResponseToChannel(ECC_MurimGround) == ECR_Block ||
+                     Prim->GetCollisionResponseToChannel(ECC_MurimCameraFloor) == ECR_Block))
+                {
+                    CollisionBounds += Prim->Bounds.GetBox();
+                }
+            }
+        }
+        if (!CollisionBounds.IsValid)
+        {
+            for (TActorIterator<AActor> It(FloorTestWorld); It; ++It)
+            {
+                const AActor* Actor = *It;
+                if (!Actor || Actor == Pawn)
+                {
+                    continue;
+                }
+                TArray<UPrimitiveComponent*> Prims;
+                Actor->GetComponents<UPrimitiveComponent>(Prims);
+                AddInfo(FString::Printf(TEXT("T-ENG-18 CameraFloorTest actor: %s (%s), Prims=%d"),
+                                        *Actor->GetName(), *Actor->GetClass()->GetName(), Prims.Num()));
+                for (const UPrimitiveComponent* Prim : Prims)
+                {
+                    AddInfo(FString::Printf(
+                        TEXT("  Prim=%s ColEnabled=%d Ground=%d CamFloor=%d WorldStatic=%d Profile=%s BoxExtent=%s"),
+                        *Prim->GetName(), int32(Prim->GetCollisionEnabled()),
+                        int32(Prim->GetCollisionResponseToChannel(ECC_MurimGround)),
+                        int32(Prim->GetCollisionResponseToChannel(ECC_MurimCameraFloor)),
+                        int32(Prim->GetCollisionResponseToChannel(ECC_WorldStatic)),
+                        *Prim->GetCollisionProfileName().ToString(),
+                        *Prim->Bounds.BoxExtent.ToCompactString()));
+                }
+            }
+        }
+        TestTrue(TEXT("T-ENG-18 CameraFloorTest contains collision geometry"), CollisionBounds.IsValid != 0);
+
+        if (CollisionBounds.IsValid)
+        {
+            const double StartX = CollisionBounds.Min.X + 2000.0;
+            const double MidY = CollisionBounds.GetCenter().Y;
+            Pawn->SetPoseWithPitch(FVector2D(StartX, MidY), 0.0, 4000.0, -12.0);
+            Pawn->ClearPendingInput();
+
+            VerifyFloorFlightLeg(*this, FloorTestWorld, Pawn, MpcInst, FVector2D(1.0, 0.0), 720,
+                                 TEXT("T-ENG-18 CameraFloorTest forward"));
+            VerifyFloorFlightLeg(*this, FloorTestWorld, Pawn, MpcInst, FVector2D(-1.0, 0.0), 720,
+                                 TEXT("T-ENG-18 CameraFloorTest backward"));
+        }
+    }
+
+    // 2. Load real /Game/Maps/HomeValley: 8 radial legs (N, NE, E, SE, S, SW, W, NW) at Arm=4000, 12 deg tilt, Shift.
+    UWorld* ValleyWorld = nullptr;
+    AMurimCameraPawn* ValleyPawn = nullptr;
+    UMaterialParameterCollectionInstance* ValleyMpc = nullptr;
+    ON_SCOPE_EXIT
+    {
+        if (ValleyWorld)
+        {
+            if (GEngine)
+            {
+                GEngine->DestroyWorldContext(ValleyWorld);
+            }
+            ValleyWorld->DestroyWorld(false);
+        }
+    };
+
+    if (!CreateStreamedCameraTestWorld(*this, TEXT("/Game/Maps/HomeValley"), TEXT("T_ENG_18_HomeValleyFlightWorld"),
+                                       ValleyWorld, ValleyPawn, ValleyMpc))
+    {
+        return false;
+    }
+
+    struct FRadialLeg
+    {
+        const TCHAR* Name;
+        double YawDeg;
+    };
+    const FRadialLeg Legs[8] = {
+        {TEXT("N"), 0.0},    {TEXT("NE"), 45.0},  {TEXT("E"), 90.0},   {TEXT("SE"), 135.0},
+        {TEXT("S"), 180.0},  {TEXT("SW"), 225.0}, {TEXT("W"), 270.0},  {TEXT("NW"), 315.0},
+    };
+
+    for (const FRadialLeg& Leg : Legs)
+    {
+        ValleyPawn->SetPoseWithPitch(FVector2D(-22000.0, 0.0), Leg.YawDeg, 4000.0, -12.0);
+        const FString Label = FString::Printf(TEXT("T-ENG-18 HomeValley leg %s"), Leg.Name);
+        if (!VerifyFloorFlightLeg(*this, ValleyWorld, ValleyPawn, ValleyMpc, FVector2D(1.0, 0.0), 450, Label))
+        {
+            return false;
+        }
+    }
+
+    // 3. Orbit + zoom around a fixed focus near placed RockISMC / cliff geometry on HomeValley.
+    FVector2D RockFocus(-22000.0, 0.0);
+    bool bFoundRock = false;
+    double BestDistSq = TNumericLimits<double>::Max();
+    for (TActorIterator<AActor> It(ValleyWorld); It; ++It)
+    {
+        TArray<UInstancedStaticMeshComponent*> Ismcs;
+        (*It)->GetComponents<UInstancedStaticMeshComponent>(Ismcs);
+        for (const UInstancedStaticMeshComponent* Ismc : Ismcs)
+        {
+            if (!Ismc || !Ismc->GetName().Contains(TEXT("Rock")))
+            {
+                continue;
+            }
+            const int32 Count = Ismc->GetInstanceCount();
+            for (int32 Idx = 0; Idx < Count; ++Idx)
+            {
+                FTransform InstXf;
+                if (Ismc->GetInstanceTransform(Idx, InstXf, true))
+                {
+                    const FVector Loc = InstXf.GetLocation();
+                    const FVector2D CandidateXY(Loc.X, Loc.Y);
+                    if (ValleyPawn->GetRig().GetBoundsValue(CandidateXY) < 0.75)
+                    {
+                        const double DistSq = FVector2D::DistSquared(CandidateXY, FVector2D(-22000.0, 0.0));
+                        if (DistSq < BestDistSq)
+                        {
+                            BestDistSq = DistSq;
+                            RockFocus = CandidateXY + FVector2D(-1500.0, 0.0);
+                            bFoundRock = true;
+                        }
+                    }
+                }
+            }
+        }
+    }
+    TestTrue(TEXT("T-ENG-18 located placed RockISMC instance inside HomeValley bounds"), bFoundRock);
+
+    ValleyPawn->SetPoseWithPitch(RockFocus, 0.0, 4000.0, -12.0);
+    for (int32 Step = 0; Step < 360; ++Step)
+    {
+        FMurimCameraRigInput Idle;
+        ValleyPawn->SetContinuousInput(Idle);
+        ValleyPawn->AddOrbitDeltaCounts(FVector2D(8.0, 0.0));
+        if (Step < 60)
+        {
+            ValleyPawn->AddWheelNotches(-0.5);
+        }
+        else if (Step >= 180 && Step < 240)
+        {
+            ValleyPawn->AddWheelNotches(0.5);
+        }
+        ValleyPawn->Tick(1.0f / 60.0f);
+
+        const FString StepLabel = FString::Printf(TEXT("T-ENG-18 Rock orbit/zoom step %d"), Step);
+        if (!VerifySingleCameraStepInvariants(*this, ValleyWorld, ValleyPawn, ValleyMpc, StepLabel))
+        {
+            return false;
+        }
+    }
+
+    return true;
 }
 
 #endif // WITH_DEV_AUTOMATION_TESTS

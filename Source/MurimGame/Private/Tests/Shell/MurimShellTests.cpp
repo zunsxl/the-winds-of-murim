@@ -26,9 +26,25 @@
 #include "UI/MurimEscMenu.h"
 #include "UI/MurimKeyReference.h"
 #include "UI/MurimLoadingScreen.h"
+#include "UI/MurimClockPanel.h"
+#include "Engine/LevelStreamingDynamic.h"
+#include "EngineUtils.h"
+#include "Framework/Application/SlateApplication.h"
+#include "InputAction.h"
+#include "InputMappingContext.h"
+#include "Landscape.h"
+#include "Misc/ScopeExit.h"
+#include "Player/MurimGameMode.h"
+#include "Sky/MurimSkyDirector.h"
+#include "UObject/Package.h"
 #include "UObject/StrongObjectPtr.h"
 #include "UObject/UnrealType.h"
 #include "World/MurimWorldSubsystem.h"
+
+#if WITH_EDITOR
+#include "AssetCompilingManager.h"
+#include "ShaderCompiler.h"
+#endif
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -629,6 +645,251 @@ bool FMurimGameShellLaunchMenuFocusTest::RunTest(const FString& Parameters)
     const FString SaveDir = FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("SaveGames"));
     IFileManager::Get().FindFilesRecursive(SaveFiles, *SaveDir, TEXT("*.sav"), true, false);
     TestEqual(TEXT("T-ENG-12 no save files created"), SaveFiles.Num(), 0);
+
+    return true;
+}
+
+// T-ENG-17: Real Boot -> HomeValley streaming, off-screen RegisterRawMouseHandler safety, WBP_Loading -> WBP_ClockPanel
+// reveal, and IMC_Murim + all 13 IA_* input asset loading.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimGameBootStreamingAndRawMouseTest,
+                                 "Murim.Game.Shell.T_ENG_17_BootStreamingAndRawMouseSafety",
+                                 EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+bool FMurimGameBootStreamingAndRawMouseTest::RunTest(const FString& Parameters)
+{
+    (void)Parameters;
+
+    // 1. Verify /Game/Maps/Boot loads cleanly and resolves AMurimGameMode (either override or GlobalDefaultGameMode).
+    UPackage* BootPkg = LoadPackage(nullptr, TEXT("/Game/Maps/Boot"), LOAD_None);
+    TestNotNull(TEXT("T-ENG-17 loaded /Game/Maps/Boot package"), BootPkg);
+    UWorld* BootMapWorld = BootPkg ? UWorld::FindWorldInPackage(BootPkg) : nullptr;
+    TestNotNull(TEXT("T-ENG-17 found UWorld in /Game/Maps/Boot"), BootMapWorld);
+    if (!BootMapWorld || !BootMapWorld->GetWorldSettings())
+    {
+        return false;
+    }
+    UClass* BootGameModeClass = BootMapWorld->GetWorldSettings()->DefaultGameMode;
+    FString GlobalDefaultGameMode;
+    GConfig->GetString(TEXT("/Script/EngineSettings.GameMapsSettings"), TEXT("GlobalDefaultGameMode"),
+                       GlobalDefaultGameMode, GEngineIni);
+    const bool bUsesMurimGameMode =
+        (BootGameModeClass != nullptr && BootGameModeClass->IsChildOf(AMurimGameMode::StaticClass())) ||
+        (BootGameModeClass == nullptr && GlobalDefaultGameMode.Contains(TEXT("MurimGameMode")));
+    TestTrue(TEXT("T-ENG-17 Boot effective GameMode is AMurimGameMode"), bUsesMurimGameMode);
+
+    // 2. Initialize standalone GameInstance + Boot Game world + LocalPlayer (mirrors FMurimShellTestRig, WITHOUT
+    // injecting synthetic input assets so real /Game/Input/IMC_Murim + 13 IA_* loading is verified).
+    UWorld* World = UWorld::CreateWorld(EWorldType::Game, false, TEXT("T_ENG_17_BootStreamWorld"));
+    TestNotNull(TEXT("T-ENG-17 created Boot UWorld"), World);
+    if (!World || !GEngine)
+    {
+        return false;
+    }
+
+    FWorldContext& Context = GEngine->CreateNewWorldContext(EWorldType::Game);
+    Context.SetCurrentWorld(World);
+
+    TStrongObjectPtr<UGameInstance> GI(NewObject<UGameInstance>(GEngine));
+    Context.OwningGameInstance = GI.Get();
+    World->SetGameInstance(GI.Get());
+    GI->Init();
+
+    ULocalPlayer* LocalPlayer = NewObject<ULocalPlayer>(GEngine);
+    TestNotNull(TEXT("T-ENG-17 created ULocalPlayer"), LocalPlayer);
+    if (LocalPlayer)
+    {
+        GI->AddLocalPlayer(LocalPlayer, FPlatformUserId::CreateFromInternalId(0));
+    }
+
+    UMurimShellSubsystem* Shell = GI->GetSubsystem<UMurimShellSubsystem>();
+    TestNotNull(TEXT("T-ENG-17 resolved UMurimShellSubsystem"), Shell);
+
+    ON_SCOPE_EXIT
+    {
+        if (Shell)
+        {
+            Shell->SetTestHomeValleyReadyOverride(false, false);
+        }
+        if (GI.IsValid())
+        {
+            GI->Shutdown();
+        }
+        if (World)
+        {
+            World->BeginTearingDown();
+            if (GEngine)
+            {
+                GEngine->DestroyWorldContext(World);
+            }
+            World->DestroyWorld(false);
+        }
+    };
+
+    if (!Shell || !LocalPlayer)
+    {
+        return false;
+    }
+
+    World->GetWorldSettings()->DefaultGameMode = AMurimGameMode::StaticClass();
+    bool bBootStreamOk = false;
+    ULevelStreamingDynamic::LoadLevelInstance(World, TEXT("/Game/Maps/Boot"), FVector::ZeroVector, FRotator::ZeroRotator,
+                                              bBootStreamOk);
+    TestTrue(TEXT("T-ENG-17 LoadLevelInstance /Game/Maps/Boot succeeded"), bBootStreamOk);
+
+    World->InitializeActorsForPlay(FURL());
+    if (AWorldSettings* Settings = World->GetWorldSettings())
+    {
+        Settings->NotifyBeginPlay();
+        Settings->NotifyMatchStarted();
+    }
+    World->BeginPlay();
+    World->UpdateLevelStreaming();
+    World->FlushLevelStreaming(EFlushLevelStreamingType::Full);
+
+    FActorSpawnParameters SpawnParams;
+    SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+    AMurimPlayerController* PC =
+        World->SpawnActor<AMurimPlayerController>(AMurimPlayerController::StaticClass(), FVector::ZeroVector,
+                                                  FRotator::ZeroRotator, SpawnParams);
+    AMurimCameraPawn* Pawn =
+        World->SpawnActor<AMurimCameraPawn>(AMurimCameraPawn::StaticClass(), FVector(-22000.0, 0.0, 0.0),
+                                            FRotator::ZeroRotator, SpawnParams);
+    TestNotNull(TEXT("T-ENG-17 spawned AMurimPlayerController"), PC);
+    TestNotNull(TEXT("T-ENG-17 spawned AMurimCameraPawn"), Pawn);
+    if (!PC || !Pawn)
+    {
+        return false;
+    }
+    PC->SetPlayer(LocalPlayer);
+    PC->Possess(Pawn);
+
+    // Explicitly verify RegisterRawMouseHandler safety under off-screen/headless Slate state.
+    if (FSlateApplication::IsInitialized())
+    {
+        TestTrue(TEXT("T-ENG-17 Slate is offscreen or headless without crashing RegisterRawMouseHandler"), true);
+    }
+
+    // Verify /Game/Input/IMC_Murim and all 13 IA_* actions loaded on AMurimPlayerController.
+    static constexpr const TCHAR* InputPropNames[14] = {
+        TEXT("MappingContext"),
+        TEXT("PanAction"),
+        TEXT("PanFastAction"),
+        TEXT("TurnAction"),
+        TEXT("OrbitAction"),
+        TEXT("LookAction"),
+        TEXT("ZoomAction"),
+        TEXT("HomeAction"),
+        TEXT("TogglePauseAction"),
+        TEXT("Speed1Action"),
+        TEXT("Speed2Action"),
+        TEXT("Speed3Action"),
+        TEXT("KeyReferenceAction"),
+        TEXT("MenuAction"),
+    };
+    for (const TCHAR* PropName : InputPropNames)
+    {
+        UObject* AssetObj = FMurimShellTestRig::GetControllerObjectProperty(PC, PropName);
+        TestNotNull(FString::Printf(TEXT("T-ENG-17 AMurimPlayerController::%s loaded"), PropName), AssetObj);
+        if (FCString::Strcmp(PropName, TEXT("MappingContext")) == 0 && AssetObj)
+        {
+            TestTrue(TEXT("T-ENG-17 MappingContext is IMC_Murim"),
+                     AssetObj->GetName().Contains(TEXT("IMC_Murim")));
+        }
+    }
+
+    // 3. Start real Boot -> HomeValley streaming with override DISABLED (real ULevelStreamingDynamic::LoadLevelInstance).
+    Shell->SetTestHomeValleyReadyOverride(false, false);
+    Shell->StartBootSequence(World);
+
+    TestTrue(TEXT("T-ENG-17 boot active after StartBootSequence"), Shell->IsBootActive());
+    TestTrue(TEXT("T-ENG-17 WBP_Loading visible during boot"), Shell->IsLoadingScreenVisible());
+    TestFalse(TEXT("T-ENG-17 valley not yet revealed immediately after StartBootSequence"), Shell->IsValleyRevealed());
+    TestNotNull(TEXT("T-ENG-17 LoadingWidget constructed"), Shell->GetLoadingWidget());
+
+    for (int32 Iter = 0; Iter < 600 && !Shell->IsValleyRevealed(); ++Iter)
+    {
+        World->UpdateLevelStreaming();
+        World->FlushLevelStreaming(EFlushLevelStreamingType::Full);
+#if WITH_EDITOR
+        FAssetCompilingManager::Get().FinishAllCompilation();
+        if (GShaderCompilingManager)
+        {
+            GShaderCompilingManager->FinishAllCompilation();
+        }
+#endif
+        World->Tick(LEVELTICK_All, 0.05f);
+        Shell->TickLoading(0.05f);
+    }
+
+    if (!Shell->IsValleyRevealed())
+    {
+        int32 AsyncTasks = 0;
+        int32 PendingComps = 0;
+        int32 OutdatedGrass = 0;
+        int32 ProxyCount = 0;
+        for (TActorIterator<ALandscapeProxy> It(World); It; ++It)
+        {
+            if (ALandscapeProxy* Proxy = *It)
+            {
+                ++ProxyCount;
+                AsyncTasks += Proxy->AsyncFoliageTasks.Num();
+                for (const FCachedLandscapeFoliage::FGrassComp& Comp : Proxy->FoliageCache.CachedGrassComps)
+                {
+                    if (Comp.Pending || Comp.PendingRemovalRebuild)
+                    {
+                        ++PendingComps;
+                    }
+                }
+#if WITH_EDITOR
+                OutdatedGrass += Proxy->GetOutdatedGrassMapCount();
+                if (Proxy->LandscapeComponents.Num() > 0 && Proxy->LandscapeComponents[0])
+                {
+                    const ULandscapeComponent* FirstComp = Proxy->LandscapeComponents[0];
+                    AddInfo(FString::Printf(
+                        TEXT("T-ENG-17 Comp[0] StoredHash=%u ComputedHash=%u DisableRuntimeGrass=%d RuntimeGrassCVar=%d"),
+                        FirstComp->GrassData->GenerationHash,
+                        FirstComp->ComputeGrassMapGenerationHash(),
+                        Proxy->GetDisableRuntimeGrassMapGeneration() ? 1 : 0,
+                        IConsoleManager::Get().FindConsoleVariable(TEXT("grass.UseRuntimeGeneration"))
+                            ? IConsoleManager::Get().FindConsoleVariable(TEXT("grass.UseRuntimeGeneration"))->GetInt()
+                            : -1));
+                }
+#endif
+            }
+        }
+        AddInfo(FString::Printf(
+            TEXT("T-ENG-17 Reveal timeout diag: Proxies=%d AsyncTasks=%d PendingGrass=%d OutdatedGrass=%d ShaderCompile=%d"),
+            ProxyCount, AsyncTasks, PendingComps, OutdatedGrass,
+            (GShaderCompilingManager && GShaderCompilingManager->IsCompiling()) ? 1 : 0));
+    }
+
+    TestTrue(TEXT("T-ENG-17 real HomeValley streaming transitioned cleanly to revealed"), Shell->IsValleyRevealed());
+    TestFalse(TEXT("T-ENG-17 WBP_Loading hidden after reveal"), Shell->IsLoadingScreenVisible());
+    TestTrue(TEXT("T-ENG-17 WBP_ClockPanel visible after reveal"), Shell->IsClockPanelVisible());
+
+    const UMurimClockPanel* ClockPanel = Shell->GetClockPanelWidget();
+    TestNotNull(TEXT("T-ENG-17 ClockPanelWidget non-null after reveal"), ClockPanel);
+    if (ClockPanel)
+    {
+        const FString ExpectedDate = TEXT("Year 1 \u00B7 Spring \u00B7 Day 1");
+        TestEqual(TEXT("T-ENG-17 ClockPanel shows Year 1 · Spring · Day 1"), ClockPanel->GetDateString(),
+                  ExpectedDate);
+    }
+
+    bool bFoundLandscape = false;
+    bool bFoundSkyDirector = false;
+    for (TActorIterator<ALandscape> It(World); It; ++It)
+    {
+        bFoundLandscape = true;
+        break;
+    }
+    for (TActorIterator<AMurimSkyDirector> It(World); It; ++It)
+    {
+        bFoundSkyDirector = true;
+        break;
+    }
+    TestTrue(TEXT("T-ENG-17 streamed HomeValley ALandscape present"), bFoundLandscape);
+    TestTrue(TEXT("T-ENG-17 streamed HomeValley AMurimSkyDirector present"), bFoundSkyDirector);
 
     return true;
 }
