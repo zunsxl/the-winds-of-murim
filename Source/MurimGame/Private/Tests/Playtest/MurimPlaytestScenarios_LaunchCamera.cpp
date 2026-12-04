@@ -152,7 +152,7 @@ protected:
     virtual EMurimPlaytestStatus OnTickStep(FMurimPlaytestContext& Ctx, float DeltaTime) override
     {
         (void)DeltaTime;
-        if (StepFrames < 4)
+        if (StepFrames < 16 || StepElapsedS < 0.8)
         {
             return EMurimPlaytestStatus::Running;
         }
@@ -256,7 +256,9 @@ private:
         TArray<FLinearColor> DepthPx, NormPx;
         const FVector CamPos(-38610.0, 0.0, 26810.0);
         const FRotator CamRot(-56.4, 0.0, 0.0);
-        if (CaptureSmallSceneDepthAndNormal(World, CamPos, CamRot, 64, 70.0f, DepthPx, NormPx))
+        const bool bDepthCaptured = CaptureSmallSceneDepthAndNormal(World, CamPos, CamRot, 64, 70.0f, DepthPx, NormPx);
+        Ctx.ExpectTrue(bDepthCaptured, TEXT("PT-2: SceneCapture2D depth/normal capture succeeded"));
+        if (bDepthCaptured)
         {
             int32 FiniteCount = 0;
             double SumNz = 0.0;
@@ -896,7 +898,7 @@ protected:
     virtual EMurimPlaytestStatus OnTickStep(FMurimPlaytestContext& Ctx, float DeltaTime) override
     {
         (void)DeltaTime;
-        if (StepFrames < 4)
+        if (StepFrames < 16 || StepElapsedS < 0.8)
         {
             return EMurimPlaytestStatus::Running;
         }
@@ -917,8 +919,10 @@ protected:
         // Sample SceneDepth across central viewport band around FocusPoint.
         TArray<FLinearColor> DepthPx, NormPx;
         const double ExpectedDist = FVector::Distance(Snap.CameraLocation, Snap.FocusPoint);
-        if (CaptureSmallSceneDepthAndNormal(Ctx.GetWorld(), Snap.CameraLocation, Snap.CameraRotation, 64, 70.0f,
-                                            DepthPx, NormPx))
+        const bool bDepthCaptured = CaptureSmallSceneDepthAndNormal(
+            Ctx.GetWorld(), Snap.CameraLocation, Snap.CameraRotation, 64, 70.0f, DepthPx, NormPx);
+        Ctx.ExpectTrue(bDepthCaptured, TEXT("PT-7: SceneCapture2D depth/normal capture succeeded"));
+        if (bDepthCaptured)
         {
             int32 UnobstructedCenterPixels = 0;
             int32 TotalCenterPixels = 0;
@@ -1003,8 +1007,10 @@ protected:
 
                 // Verify lower half / horizon rays see distant ranges / outer terrain (finite SceneDepth).
                 TArray<FLinearColor> DepthPx, NormPx;
-                if (CaptureSmallSceneDepthAndNormal(Ctx.GetWorld(), Snap.CameraLocation, Snap.CameraRotation, 64,
-                                                    70.0f, DepthPx, NormPx))
+                const bool bDepthCaptured = CaptureSmallSceneDepthAndNormal(
+                    Ctx.GetWorld(), Snap.CameraLocation, Snap.CameraRotation, 64, 70.0f, DepthPx, NormPx);
+                Ctx.ExpectTrue(bDepthCaptured, TEXT("PT-8: SceneCapture2D depth/normal capture succeeded"));
+                if (bDepthCaptured)
                 {
                     int32 FiniteLowerHalf = 0;
                     for (int32 Y = 40; Y < 60; ++Y)

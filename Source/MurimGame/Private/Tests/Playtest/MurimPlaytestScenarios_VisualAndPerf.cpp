@@ -27,8 +27,8 @@ protected:
         }
 
         const FArtSceneSpec& S = GetScenes()[SceneIndex];
-        const double MinWaitS = (S.Weather == Murim::EWeather::Rain || S.Weather == Murim::EWeather::Snow) ? 0.5 : 0.05;
-        if (StepElapsedS < MinWaitS || StepFrames < 4)
+        const double MinWaitS = 1.2;
+        if (StepElapsedS < MinWaitS || StepFrames < 16)
         {
             return EMurimPlaytestStatus::Running;
         }

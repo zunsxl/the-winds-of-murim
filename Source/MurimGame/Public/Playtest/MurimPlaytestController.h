@@ -116,8 +116,8 @@ public:
 
     virtual int32 GetCapturedErrorCount() const override;
     virtual int32 GetCapturedEnsureCount() const override;
-    virtual const TArray<FString>& GetCapturedLogErrors() const override;
-    virtual const TArray<FString>& GetCapturedMurimLogs() const override;
+    virtual TArray<FString> GetCapturedLogErrors() const override;
+    virtual TArray<FString> GetCapturedMurimLogs() const override;
     virtual bool ExportSeedScheduleJson(const FString& FileName, FString* OutJsonPath = nullptr) const override;
 
     virtual void AddError(const FString& Message) override;

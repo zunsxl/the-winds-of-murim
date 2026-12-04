@@ -975,10 +975,17 @@ bool VerifyRealHomeValleySkyBindingsAndBehavior(FAutomationTestBase& Test, FHome
     {
         for (Murim::EWeather Weather : Weathers)
         {
+            const Murim::ESeason Season =
+                (Weather == Murim::EWeather::Snow) ? Murim::ESeason::Winter : Murim::ESeason::Spring;
             const int32 WetPpm = (Weather == Murim::EWeather::Rain) ? 1000000 : 0;
             const int32 SnowPpm = (Weather == Murim::EWeather::Snow) ? 1000000 : 0;
-            Harness.WorldSubsystem->SetDeterministicWorldState(
-                {1, Murim::ESeason::Spring, 1, Phase.TickOfDay, Weather, WetPpm, SnowPpm, true, true});
+            Test.TestTrue(FString::Printf(TEXT("%s %s/%d SetDeterministicWorldState succeeded"), Prefix, Phase.Name,
+                                          int32(Weather)),
+                          Harness.WorldSubsystem->SetDeterministicWorldState(
+                              {1, Season, 1, Phase.TickOfDay, Weather, WetPpm, SnowPpm, true, true}));
+            Test.TestTrue(FString::Printf(TEXT("%s %s/%d applied requested weather"), Prefix, Phase.Name,
+                                          int32(Weather)),
+                          Harness.WorldSubsystem->GetWeather().Current == Weather);
             Director->ApplyCurrentSkyState();
             Harness.World->Tick(LEVELTICK_All, 0.016f);
 

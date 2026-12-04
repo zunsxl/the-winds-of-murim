@@ -3547,8 +3547,9 @@ bool FMurimGamePerfInvariantsAndTickGatingTest::RunTest(const FString& Parameter
     WorldSub->TogglePause();
     TestFalse(TEXT("T-ENG-20 simulation paused"), WorldSub->IsRunning());
 
-    // Advance 3 settled paused ticks so SkyLight real-time capture disables after 2 settled paused frames (§3.3.3).
-    for (int32 i = 0; i < 3; ++i)
+    // Advance 13 settled paused ticks so SkyLight real-time capture finishes its 12-frame time-sliced cycle before
+    // disabling (§3.3.3, DEC-070).
+    for (int32 i = 0; i < 13; ++i)
     {
         WorldSub->Tick(1.0f / 60.0f);
         Pawn->Tick(1.0f / 60.0f);

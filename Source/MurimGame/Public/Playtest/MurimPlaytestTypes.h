@@ -109,8 +109,8 @@ public:
     /** Log audit & PT-25 seed schedule export (§6.5). */
     virtual int32 GetCapturedErrorCount() const = 0;
     virtual int32 GetCapturedEnsureCount() const = 0;
-    virtual const TArray<FString>& GetCapturedLogErrors() const = 0;
-    virtual const TArray<FString>& GetCapturedMurimLogs() const = 0;
+    virtual TArray<FString> GetCapturedLogErrors() const = 0;
+    virtual TArray<FString> GetCapturedMurimLogs() const = 0;
     virtual bool ExportSeedScheduleJson(const FString& FileName, FString* OutJsonPath = nullptr) const = 0;
 
     /** Assertion & lifecycle reporting. */

@@ -205,9 +205,19 @@ protected:
                     if (FSlateApplication::IsInitialized())
                     {
                         const TSharedPtr<SWidget> Focused = FSlateApplication::Get().GetKeyboardFocusedWidget();
-                        const bool bFocusInClock =
-                            Focused.IsValid() && ClockPanel->GetCachedWidget().IsValid() &&
-                            Focused == ClockPanel->GetCachedWidget();
+                        const TSharedPtr<SWidget> ClockRoot = ClockPanel->GetCachedWidget();
+                        bool bFocusInClock = false;
+                        if (Focused.IsValid() && ClockRoot.IsValid())
+                        {
+                            for (TSharedPtr<SWidget> Cursor = Focused; Cursor.IsValid(); Cursor = Cursor->GetParentWidget())
+                            {
+                                if (Cursor == ClockRoot)
+                                {
+                                    bFocusInClock = true;
+                                    break;
+                                }
+                            }
+                        }
                         Ctx.ExpectTrue(!bFocusInClock, TEXT("PT-20: Tab/Up/Down give 0 keyboard focus to ClockPanel"));
                     }
                     // Restore paused Clear Day pose before capture so screenshot is deterministic.
@@ -218,7 +228,7 @@ protected:
                 }
                 break;
             case 4:
-                if (StepFrames >= 4)
+                if (StepFrames >= 16 && StepElapsedS >= 0.8)
                 {
                     if (!BeginCapture(Ctx, TEXT("PT-20_ClockPanel")))
                     {

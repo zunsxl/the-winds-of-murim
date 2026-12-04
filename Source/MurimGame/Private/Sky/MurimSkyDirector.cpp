@@ -716,16 +716,20 @@ bool AMurimSkyDirector::UpdateSkyLightingAndAtmosphere(const UMurimWorldSubsyste
 
 void AMurimSkyDirector::UpdateSkyLightCaptureGate(bool bIsRunning, bool bKeyChanged)
 {
+    // UE 5.8 time-sliced real-time SkyLight capture spans ~9-12 frames; keep capture enabled
+    // across a full 12-frame cycle after pause or discrete lighting changes before idling.
+    constexpr int32 SettledPausedSkyLightFrames = 12;
+
     if (bIsRunning || bKeyChanged)
     {
         SettledPausedFrames = 0;
     }
-    else if (SettledPausedFrames < 2)
+    else if (SettledPausedFrames < SettledPausedSkyLightFrames)
     {
         ++SettledPausedFrames;
     }
 
-    const bool bShouldCapture = bIsRunning || bKeyChanged || (SettledPausedFrames < 2);
+    const bool bShouldCapture = bIsRunning || bKeyChanged || (SettledPausedFrames < SettledPausedSkyLightFrames);
     if (SkyLight)
     {
         if (USkyLightComponent* SkyLightComp = SkyLight->GetLightComponent())

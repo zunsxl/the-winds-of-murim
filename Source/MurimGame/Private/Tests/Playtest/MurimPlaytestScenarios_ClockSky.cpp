@@ -446,7 +446,7 @@ protected:
                 }
                 break;
             case 1:
-                if (StepFrames >= 4)
+                if (StepFrames >= 16 && StepElapsedS >= 1.2)
                 {
                     if (!BeginCapture(Ctx, TEXT("PT-14_Dawn")))
                     {
@@ -459,7 +459,7 @@ protected:
                 AdvanceStep(3);
                 break;
             case 3:
-                if (StepFrames >= 4)
+                if (StepFrames >= 16 && StepElapsedS >= 1.2)
                 {
                     if (!BeginCapture(Ctx, TEXT("PT-14_Day")))
                     {
@@ -472,7 +472,7 @@ protected:
                 AdvanceStep(5);
                 break;
             case 5:
-                if (StepFrames >= 4)
+                if (StepFrames >= 16 && StepElapsedS >= 1.2)
                 {
                     if (!BeginCapture(Ctx, TEXT("PT-14_Dusk")))
                     {
@@ -485,7 +485,7 @@ protected:
                 AdvanceStep(7);
                 break;
             case 7:
-                if (StepFrames >= 4)
+                if (StepFrames >= 16 && StepElapsedS >= 1.2)
                 {
                     if (!BeginCapture(Ctx, TEXT("PT-14_Night")))
                     {
@@ -582,7 +582,7 @@ protected:
     virtual EMurimPlaytestStatus OnTickStep(FMurimPlaytestContext& Ctx, float DeltaTime) override
     {
         (void)DeltaTime;
-        if (StepFrames < 4)
+        if (StepFrames < 16 || StepElapsedS < 0.8)
         {
             return EMurimPlaytestStatus::Running;
         }
@@ -718,9 +718,8 @@ protected:
         }
 
         const FWeatherCaseSpec& C = Cases[CaseIndex];
-        const double WaitSec =
-            (C.Weather == Murim::EWeather::Rain || C.Weather == Murim::EWeather::Snow) ? 0.6 : 0.1;
-        if (StepElapsedS < WaitSec || StepFrames < 4)
+        const double WaitSec = 1.2;
+        if (StepElapsedS < WaitSec || StepFrames < 16)
         {
             return EMurimPlaytestStatus::Running;
         }

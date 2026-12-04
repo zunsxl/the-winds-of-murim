@@ -916,7 +916,7 @@ bool FMurimGameCameraFloorTestAndValleyFlightTest::RunTest(const FString& Parame
         {
             const double StartX = CollisionBounds.Min.X + 2000.0;
             const double MidY = CollisionBounds.GetCenter().Y;
-            Pawn->SetPoseWithPitch(FVector2D(StartX, MidY), 0.0, 4000.0, -12.0);
+            Pawn->SetPoseWithPitch(FVector2D(StartX, MidY), 0.0, 4000.0, 12.0);
             Pawn->ClearPendingInput();
 
             VerifyFloorFlightLeg(*this, FloorTestWorld, Pawn, MpcInst, FVector2D(1.0, 0.0), 720,
@@ -960,7 +960,7 @@ bool FMurimGameCameraFloorTestAndValleyFlightTest::RunTest(const FString& Parame
 
     for (const FRadialLeg& Leg : Legs)
     {
-        ValleyPawn->SetPoseWithPitch(FVector2D(-22000.0, 0.0), Leg.YawDeg, 4000.0, -12.0);
+        ValleyPawn->SetPoseWithPitch(FVector2D(-22000.0, 0.0), Leg.YawDeg, 4000.0, 12.0);
         const FString Label = FString::Printf(TEXT("T-ENG-18 HomeValley leg %s"), Leg.Name);
         if (!VerifyFloorFlightLeg(*this, ValleyWorld, ValleyPawn, ValleyMpc, FVector2D(1.0, 0.0), 450, Label))
         {
@@ -1006,7 +1006,7 @@ bool FMurimGameCameraFloorTestAndValleyFlightTest::RunTest(const FString& Parame
     }
     TestTrue(TEXT("T-ENG-18 located placed RockISMC instance inside HomeValley bounds"), bFoundRock);
 
-    ValleyPawn->SetPoseWithPitch(RockFocus, 0.0, 4000.0, -12.0);
+    ValleyPawn->SetPoseWithPitch(RockFocus, 0.0, 4000.0, 12.0);
     for (int32 Step = 0; Step < 360; ++Step)
     {
         FMurimCameraRigInput Idle;

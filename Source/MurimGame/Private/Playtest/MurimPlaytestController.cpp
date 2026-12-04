@@ -69,13 +69,15 @@ public:
         return EnsureCount;
     }
 
-    const TArray<FString>& GetCapturedErrors() const
+    TArray<FString> GetCapturedErrors() const
     {
+        FScopeLock Lock(&Mutex);
         return CapturedErrors;
     }
 
-    const TArray<FString>& GetCapturedMurimLogs() const
+    TArray<FString> GetCapturedMurimLogs() const
     {
+        FScopeLock Lock(&Mutex);
         return CapturedMurimLogs;
     }
 
@@ -188,12 +190,13 @@ TArray<FMurimPlaytestScenarioDesc> UMurimPlaytestController::SelectScenarios(con
     TArray<FMurimPlaytestScenarioDesc> Selected;
     for (const FMurimPlaytestScenarioDesc& Desc : GetMutableRegistry())
     {
+        if (!bIncludePass2 && Desc.Pass != EMurimPlaytestPass::Pass1_Main)
+        {
+            continue;
+        }
         if (Tokens.Num() == 0)
         {
-            if (bIncludePass2 || Desc.Pass == EMurimPlaytestPass::Pass1_Main)
-            {
-                Selected.Add(Desc);
-            }
+            Selected.Add(Desc);
             continue;
         }
 
@@ -881,16 +884,14 @@ int32 UMurimPlaytestController::GetCapturedEnsureCount() const
     return LogMonitor.IsValid() ? LogMonitor->GetEnsureCount() : 0;
 }
 
-const TArray<FString>& UMurimPlaytestController::GetCapturedLogErrors() const
+TArray<FString> UMurimPlaytestController::GetCapturedLogErrors() const
 {
-    static const TArray<FString> Empty;
-    return LogMonitor.IsValid() ? LogMonitor->GetCapturedErrors() : Empty;
+    return LogMonitor.IsValid() ? LogMonitor->GetCapturedErrors() : TArray<FString>();
 }
 
-const TArray<FString>& UMurimPlaytestController::GetCapturedMurimLogs() const
+TArray<FString> UMurimPlaytestController::GetCapturedMurimLogs() const
 {
-    static const TArray<FString> Empty;
-    return LogMonitor.IsValid() ? LogMonitor->GetCapturedMurimLogs() : Empty;
+    return LogMonitor.IsValid() ? LogMonitor->GetCapturedMurimLogs() : TArray<FString>();
 }
 
 bool UMurimPlaytestController::ExportSeedScheduleJson(const FString& FileName, FString* OutJsonPath) const

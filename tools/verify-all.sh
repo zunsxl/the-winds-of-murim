@@ -1002,7 +1002,11 @@ run_playtest_suite() {
 
         local filter_arg=""
         if [[ -n "${FILTER}" ]]; then
-            filter_arg=" -MurimPlaytestFilter=\"${FILTER}\""
+            if [[ "${FILTER}" =~ [[:space:]\"\'\&\|\;\<\>\^\`] ]]; then
+                echo "FAIL: --filter for playtest must not contain whitespace or shell metacharacters: ${FILTER}" >&2
+                return 2
+            fi
+            filter_arg=" -MurimPlaytestFilter=${FILTER}"
         fi
 
         echo "--- Pass 1 (Main Gauntlet session) ---" >> "${log_file}"
