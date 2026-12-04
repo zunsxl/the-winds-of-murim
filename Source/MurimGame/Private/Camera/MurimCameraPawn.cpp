@@ -367,6 +367,83 @@ void AMurimCameraPawn::WriteMpcCameraParameters(const FVector& SightStart, const
 }
 
 #if !UE_BUILD_SHIPPING
+void AMurimCameraPawn::SetPoseWithPitch(const FVector2D& InFocus, double InYawDeg, double InArmCm,
+                                        double TargetPitchDeg)
+{
+    FMurimCameraRig TempRig(Rig.GetConfig());
+    TempRig.SetPose(InFocus, InYawDeg, InArmCm, 0.0);
+    const double AutoPitch = TempRig.GetAutoPitchDeg();
+    SetPose(InFocus, InYawDeg, InArmCm, TargetPitchDeg - AutoPitch);
+    ClearPendingInput();
+    InitializeFocusZFromGround();
+}
+
+void AMurimCameraPawn::ApplyPoseSpec(const FMurimCameraPoseSpec& PoseSpec)
+{
+    if (PoseSpec.bUseTargetPitch)
+    {
+        SetPoseWithPitch(PoseSpec.Focus, PoseSpec.YawDeg, PoseSpec.ArmCm, PoseSpec.TargetPitchDeg);
+    }
+    else
+    {
+        SetPose(PoseSpec.Focus, PoseSpec.YawDeg, PoseSpec.ArmCm, PoseSpec.TiltOffsetDeg);
+        ClearPendingInput();
+        InitializeFocusZFromGround();
+    }
+}
+
+FMurimCameraRigSnapshot AMurimCameraPawn::GetCameraRigSnapshot() const
+{
+    FMurimCameraRigSnapshot Snap;
+    Snap.Focus = Rig.GetFocus();
+    Snap.FocusZ = Rig.GetFocusZ();
+    Snap.FocusPoint = Rig.GetFocusPoint();
+    Snap.YawDeg = Rig.GetYawDeg();
+    Snap.ArmCm = Rig.GetArmCm();
+    Snap.ArmTargetCm = Rig.GetArmTargetCm();
+    Snap.EffectiveArmCm = Rig.GetEffectiveArmCm();
+    Snap.PitchDeg = Rig.GetPitchDeg();
+    Snap.AutoPitchDeg = Rig.GetAutoPitchDeg();
+    Snap.TiltOffsetDeg = Rig.GetTiltOffsetDeg();
+    Snap.PanVelocity = Rig.GetPanVelocity();
+    Snap.YawVelocity = Rig.GetYawVelocity();
+    Snap.CurrentCameraZ = CurrentCameraZ;
+    Snap.LastFloorZ = LastFloorZ;
+    Snap.bHasGroundHit = TraceGroundZ(Snap.Focus, Snap.GroundZ);
+    if (!Snap.bHasGroundHit)
+    {
+        Snap.GroundZ = LastHitGroundZ;
+    }
+    Snap.CameraLocation = GetActorLocation();
+    Snap.CameraRotation = GetActorRotation();
+    Snap.SightStart = LastSightStart;
+    Snap.SightEnd = LastSightEnd;
+    Snap.BoundsValue = Rig.GetBoundsValue();
+    Snap.bHomeGliding = Rig.IsHomeGliding();
+    Snap.bPanKeysLatched = Rig.ArePanKeysLatched();
+    Snap.bEdgePanLatched = Rig.IsEdgePanLatched();
+    Snap.bTurnKeysLatched = Rig.AreTurnKeysLatched();
+    Snap.bOrbitHeld = PendingInput.bOrbitHeld;
+
+    if (MpcInstance)
+    {
+        FLinearColor VecVal = FLinearColor::Black;
+        if (MpcInstance->GetVectorParameterValue(FName(TEXT("SightStart")), VecVal))
+        {
+            Snap.MpcSightStart = FVector(VecVal.R, VecVal.G, VecVal.B);
+        }
+        if (MpcInstance->GetVectorParameterValue(FName(TEXT("SightEnd")), VecVal))
+        {
+            Snap.MpcSightEnd = FVector(VecVal.R, VecVal.G, VecVal.B);
+        }
+        MpcInstance->GetScalarParameterValue(FName(TEXT("FadeInner")), Snap.MpcFadeInner);
+        MpcInstance->GetScalarParameterValue(FName(TEXT("FadeOuter")), Snap.MpcFadeOuter);
+        MpcInstance->GetScalarParameterValue(FName(TEXT("FadeMinOpacity")), Snap.MpcFadeMinOpacity);
+    }
+
+    return Snap;
+}
+
 void AMurimCameraPawn::RegisterDebugLineProvider()
 {
     UWorld* World = GetWorld();

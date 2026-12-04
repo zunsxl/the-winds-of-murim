@@ -15,6 +15,53 @@ class UCanvas;
 class UMaterialParameterCollection;
 class UMaterialParameterCollectionInstance;
 
+#if !UE_BUILD_SHIPPING
+/** Read-only snapshot of simulation state and MPC_World parameters for automated playtests (§3.4.3). */
+struct MURIMGAME_API FMurimWorldStateSnapshot
+{
+    int32 Seed = 0;
+    int64 Tick = 0;
+    Murim::FCalendarDate Date;
+    Murim::FSeasonBlend SeasonBlend;
+    Murim::FWeatherSample Weather;
+    Murim::FSurfaceState Surface;
+    int32 LeafFallPermille = 0;
+    bool bRunning = false;
+    bool bUserPaused = false;
+    Murim::EClockSpeed Speed = Murim::EClockSpeed::Ordinary;
+    Murim::EHold Holds = Murim::EHold::None;
+    double AmbientSeconds = 0.0;
+    double CloudTime = 0.0;
+    uint32 LookConfigRevision = 0;
+
+    float MpcAmbientTime = 0.0f;
+    float MpcCloudTime = 0.0f;
+    float MpcDayFraction = 0.0f;
+    float MpcSeasonFrom = 0.0f;
+    float MpcSeasonTo = 0.0f;
+    float MpcSeasonAlpha = 0.0f;
+    float MpcWetness = 0.0f;
+    float MpcSnowCover = 0.0f;
+    float MpcRainAmount = 0.0f;
+    float MpcSnowAmount = 0.0f;
+    float MpcMistAmount = 0.0f;
+    float MpcCloudCover = 0.0f;
+    float MpcCloudFair = 0.0f;
+    float MpcCloudDeck = 0.0f;
+    float MpcCloudPrecip = 0.0f;
+    float MpcLeafFall = 0.0f;
+    float MpcNightAmount = 0.0f;
+    float MpcTreeSwayMaxCm = 0.0f;
+    float MpcGrassSwayMaxCm = 0.0f;
+    float MpcRiverFlowCmPerS = 0.0f;
+    float MpcStreamFlowCmPerS = 0.0f;
+    float MpcCloudDriftCmPerS = 0.0f;
+    FVector MpcMoonDir = FVector::ZeroVector;
+    FVector MpcSightStart = FVector::ZeroVector;
+    FVector MpcSightEnd = FVector::ZeroVector;
+};
+#endif
+
 DECLARE_MULTICAST_DELEGATE(FOnMurimWorldEvent);
 
 /**
@@ -79,6 +126,12 @@ public:
                             Murim::EWeather PrevWeather);
     void SetDebugHudEnabled(bool bEnabled);
     bool IsDebugHudEnabled() const;
+    FMurimWorldStateSnapshot GetWorldStateSnapshot() const;
+    void SetUserPausedForTest(bool bPaused);
+    bool SetDeterministicWorldState(int64 Year, Murim::ESeason Season, int32 Day, int32 TickOfDay,
+                                    Murim::EWeather Weather, int32 WetPpm, int32 SnowPpm, bool bPauseClock = true,
+                                    bool bImmediateWeather = true);
+    FString Compute30DayWeatherScheduleHash(TArray<FString>* OutSpellSummaries = nullptr) const;
 #endif
 
 private:

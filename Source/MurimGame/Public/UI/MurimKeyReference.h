@@ -29,6 +29,22 @@ struct MURIMGAME_API FMurimKeyRefRow
     EMurimKeyRefIconKind IconKind = EMurimKeyRefIconKind::KeyCap;
 };
 
+#if !UE_BUILD_SHIPPING
+/** Read-only snapshot of UMurimKeyReference layout, rows, and bounds for automated playtests (§3.4.3). */
+struct MURIMGAME_API FMurimKeyRefSnapshot
+{
+    bool bVisible = false;
+    int32 HeadingCount = 0;
+    int32 RowCount = 0;
+    bool bHasScrollBox = false;
+    bool bSupportsKeyboardFocus = false;
+    FBox2D SheetBounds = FBox2D(ForceInit);
+    TArray<FString> Headings;
+    TArray<FString> RowInputs;
+    TArray<FString> RowDescriptions;
+};
+#endif
+
 /**
  * Mid-screen key-reference sheet (§3.8, ART-013).
  * Does not pause the simulation, has no scroll box, and blocks wheel/MMB/edge-pan while hovered.
@@ -59,6 +75,11 @@ public:
     virtual void NativeOnMouseLeave(const FPointerEvent& InMouseEvent) override;
 
     virtual bool IsPointerOverPanel() const override;
+
+#if !UE_BUILD_SHIPPING
+    virtual bool ContainsViewportPosition(const FVector2D& ViewportPos, const FIntPoint& ViewportSize) const override;
+    FMurimKeyRefSnapshot GetKeyRefSnapshot() const;
+#endif
 
     /** Authoritative headings and rows in §3.8 order. */
     static const TArray<FString>& GetHeadings();

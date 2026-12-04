@@ -58,4 +58,14 @@ AMurimPlayerController* FindMurimPlayerController(const UUserWidget* Widget);
 void RegisterPointerBlocker(const UUserWidget* Widget, const IMurimPointerBlocker* Blocker);
 void UnregisterPointerBlocker(const UUserWidget* Widget, const IMurimPointerBlocker* Blocker);
 FReply HandlePanelMouseButtonDown(const FPointerEvent& MouseEvent);
+
+#if !UE_BUILD_SHIPPING
+FBox2D ComputeWidgetViewportBounds(const UUserWidget* RootWidget, const UWidget* PanelWidget,
+                                   const FIntPoint& ViewportSize, float FallbackWidth1080, float FallbackHeight1080,
+                                   float FallbackTopY1080);
+bool IsViewportPosInsidePanel(const UUserWidget* RootWidget, const UWidget* PanelWidget, const FVector2D& ViewportPos,
+                              const FIntPoint& ViewportSize, float FallbackWidth1080, float FallbackHeight1080,
+                              float FallbackTopY1080);
+FIntPoint ResolveViewportSizeOrDefault(const UUserWidget* Widget);
+#endif
 } // namespace MurimUI
