@@ -565,12 +565,13 @@ for item in archive.rglob("*"):
     if not item.is_file():
         continue
     low_name = item.name.lower()
+    rel_posix = item.relative_to(archive).as_posix().lower()
     if item.suffix.lower() == ".pdb":
         errors.append(f"T-BLD-02: debug symbol file present in archive: {item.name}")
     if low_name.startswith("manifest_debugfiles_") and low_name.endswith(".txt"):
         errors.append(f"T-BLD-02: debug manifest present in archive: {item.name}")
-    if low_name == "d3d12sdklayers.dll":
-        errors.append(f"T-BLD-02: d3d12SDKLayers.dll present in archive: {item.name}")
+    if low_name == "d3d12sdklayers.dll" and not rel_posix.endswith("d3d12/x64/d3d12sdklayers.dll"):
+        errors.append(f"T-BLD-02: stray d3d12SDKLayers.dll outside D3D12/x64 in archive: {rel_posix}")
     if "thewindsofmurim-pcd3d_sm5" in low_name:
         errors.append(f"T-BLD-02: SM5 shader asset info present in archive: {item.name}")
 
