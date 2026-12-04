@@ -12,6 +12,22 @@ class UTextBlock;
 
 DECLARE_MULTICAST_DELEGATE(FOnMurimEscMenuAction);
 
+#if !UE_BUILD_SHIPPING
+/** Read-only snapshot of UMurimEscMenu state and bounds for automated playtests (§3.4.3). */
+struct MURIMGAME_API FMurimEscMenuSnapshot
+{
+    bool bVisible = false;
+    bool bVeilVisible = false;
+    float VeilAlpha = 0.0f;
+    int32 ButtonCount = 0;
+    bool bResumeButtonValid = false;
+    bool bQuitButtonValid = false;
+    bool bSupportsKeyboardFocus = false;
+    bool bAnyButtonFocusable = false;
+    FBox2D MenuSheetBounds = FBox2D(ForceInit);
+};
+#endif
+
 /**
  * Full-screen 50% paper-tone veil and centred 360x240 Esc menu with Resume and Quit (§3.9.2, ART-014).
  * Consumes pointer clicks/wheel on the veil and disables keyboard focus on both buttons.
@@ -52,6 +68,10 @@ public:
     TArray<UButton*> GetMenuButtons() const;
     TArray<UTextBlock*> GetAllTextBlocks() const;
 
+#if !UE_BUILD_SHIPPING
+    FMurimEscMenuSnapshot GetEscMenuSnapshot() const;
+#endif
+
 protected:
     virtual TSharedRef<SWidget> RebuildWidget() override;
 
@@ -88,6 +108,7 @@ private:
     void BindButtonClicks();
     void UnbindButtonClicks();
 
+    UPROPERTY(Transient)
     FButtonStyle MenuButtonStyle;
     bool bResourcesLoaded = false;
     bool bButtonsBound = false;

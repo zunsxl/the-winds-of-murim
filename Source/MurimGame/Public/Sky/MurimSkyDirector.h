@@ -144,7 +144,31 @@ private:
     void ApplyDirectionalLight(ADirectionalLight* LightActor, const FVector& BodyDir, float IntensityLux, float TempK);
     void ApplyFogAndPostProcess(const FMurimSkyState& State, const FMurimLookConfig& LookConfig);
     void WriteMpcSkyParameters(const FMurimSkyState& State);
-    void UpdateNiagaraParameters(const UMurimWorldSubsystem& Subsystem);
+    void UpdateNiagaraWeatherParameters(const UMurimWorldSubsystem& Subsystem);
+    void UpdateSkyDomeTransform();
+    void UpdateLeavesFocusParameters(const UMurimWorldSubsystem& Subsystem);
+    bool UpdateSkyLightingAndAtmosphere(const UMurimWorldSubsystem& Subsystem);
+    void UpdateSkyLightCaptureGate(bool bIsRunning, bool bKeyChanged);
+
+    struct FSkyLightingStateKey
+    {
+        int64 SimTick = -1;
+        Murim::EWeather WeatherCurrent = Murim::EWeather::Clear;
+        Murim::EWeather WeatherPrevious = Murim::EWeather::Clear;
+        int32 BlendPermille = -1;
+        uint32 LookConfigRevision = 0;
+
+        bool operator==(const FSkyLightingStateKey& Other) const
+        {
+            return SimTick == Other.SimTick && WeatherCurrent == Other.WeatherCurrent &&
+                WeatherPrevious == Other.WeatherPrevious && BlendPermille == Other.BlendPermille &&
+                LookConfigRevision == Other.LookConfigRevision;
+        }
+        bool operator!=(const FSkyLightingStateKey& Other) const
+        {
+            return !(*this == Other);
+        }
+    };
 
     TWeakObjectPtr<UMurimWorldSubsystem> CachedWorldSubsystem;
     TWeakObjectPtr<APlayerController> CachedPlayerController;
@@ -158,4 +182,13 @@ private:
     TObjectPtr<UMaterialParameterCollectionInstance> MpcInstance;
 
     FMurimSkyState LastSkyState;
+    FSkyLightingStateKey LastLightingKey;
+    bool bHasLightingKey = false;
+    int32 SettledPausedFrames = 0;
+    bool bSkyLightRealTimeCaptureEnabled = false;
+    bool bHasSkyDomeCameraLocation = false;
+    FVector LastSkyDomeCameraLocation = FVector::ZeroVector;
+    bool bHasLeavesFocusCache = false;
+    FVector LastLeavesFocusPoint = FVector::ZeroVector;
+    double LastLeavesArmCm = 0.0;
 };
