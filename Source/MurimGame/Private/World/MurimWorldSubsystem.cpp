@@ -132,6 +132,8 @@ void UMurimWorldSubsystem::Initialize(FSubsystemCollectionBase& Collection)
     const int32 Seed = ResolveLaunchSeed();
     Sim = MakeUnique<Murim::FWorldSim>(Seed, ClockConfig, WeatherConfig);
     AmbientSeconds = 0.0;
+    LookConfigRevision = 0;
+    bSimStateDirty = true;
 
     FString ProjectVersion = TEXT("0.1.0");
     if (GConfig)
@@ -143,7 +145,8 @@ void UMurimWorldSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 
     CacheMpcWorld();
     WriteMpcMotionParameters();
-    WriteMpcSimParameters();
+    PushAmbientTimeMpc();
+    PushSimStateMpc();
 
 #if !UE_BUILD_SHIPPING
     RegisterDevTools();
@@ -156,8 +159,10 @@ void UMurimWorldSubsystem::PostInitialize()
 
     // Re-bind after UWorld::SetupParameterCollectionInstances() replaces any instance created during Initialize().
     CacheMpcWorld();
+    bSimStateDirty = true;
     WriteMpcMotionParameters();
-    WriteMpcSimParameters();
+    PushAmbientTimeMpc();
+    PushSimStateMpc();
 }
 
 void UMurimWorldSubsystem::Deinitialize()
@@ -183,16 +188,26 @@ void UMurimWorldSubsystem::Tick(float DeltaTime)
         return;
     }
 
+    const int64 PrevTick = Sim->GetTick();
     const Murim::FCalendarDate PrevDate = Sim->GetDate();
     const Murim::EWeather PrevWeather = Sim->GetWeather().Current;
 
     Sim->Advance(static_cast<double>(DeltaTime));
+    if (Sim->GetTick() != PrevTick)
+    {
+        bSimStateDirty = true;
+    }
+
     if (Sim->IsRunning() && FMath::IsFinite(DeltaTime) && DeltaTime > 0.0f)
     {
         AmbientSeconds += static_cast<double>(DeltaTime);
+        PushAmbientTimeMpc();
     }
 
-    WriteMpcSimParameters();
+    if (bSimStateDirty)
+    {
+        PushSimStateMpc();
+    }
     BroadcastSimChanges(PrevDate, PrevWeather);
 }
 
@@ -364,14 +379,24 @@ void UMurimWorldSubsystem::CacheMpcWorld()
     }
 }
 
-void UMurimWorldSubsystem::WriteMpcSimParameters()
+void UMurimWorldSubsystem::PushAmbientTimeMpc()
+{
+    if (!MpcInstance)
+    {
+        return;
+    }
+
+    static const FName AmbientTimeName(TEXT("AmbientTime"));
+    MpcInstance->SetScalarParameterValue(AmbientTimeName, static_cast<float>(AmbientSeconds));
+}
+
+void UMurimWorldSubsystem::PushSimStateMpc()
 {
     if (!MpcInstance || !Sim.IsValid())
     {
         return;
     }
 
-    static const FName AmbientTimeName(TEXT("AmbientTime"));
     static const FName CloudTimeName(TEXT("CloudTime"));
     static const FName DayFractionName(TEXT("DayFraction"));
     static const FName SeasonFromName(TEXT("SeasonFrom"));
@@ -389,7 +414,6 @@ void UMurimWorldSubsystem::WriteMpcSimParameters()
     const Murim::FSurfaceState Surface = Sim->GetSurface();
     const float BlendT = static_cast<float>(Blend.Permille) / 1000.0f;
 
-    MpcInstance->SetScalarParameterValue(AmbientTimeName, static_cast<float>(AmbientSeconds));
     MpcInstance->SetScalarParameterValue(CloudTimeName,
                                          static_cast<float>(static_cast<double>(Sim->GetTick()) / 100.0));
     MpcInstance->SetScalarParameterValue(DayFractionName,
@@ -404,6 +428,7 @@ void UMurimWorldSubsystem::WriteMpcSimParameters()
     MpcInstance->SetScalarParameterValue(RainAmountName, static_cast<float>(Weather.RainPermille) / 1000.0f);
     MpcInstance->SetScalarParameterValue(SnowAmountName, static_cast<float>(Weather.SnowPermille) / 1000.0f);
     MpcInstance->SetScalarParameterValue(LeafFallName, static_cast<float>(Sim->GetLeafFallPermille()) / 1000.0f);
+    bSimStateDirty = false;
 }
 
 void UMurimWorldSubsystem::WriteMpcMotionParameters()
@@ -443,6 +468,7 @@ void UMurimWorldSubsystem::BroadcastClockChangeIfNeeded(bool bWasRunning, Murim:
     }
     if (Sim->IsRunning() != bWasRunning || Sim->GetSpeed() != PrevSpeed)
     {
+        bSimStateDirty = true;
         OnClockStateChanged.Broadcast();
     }
 }
@@ -468,7 +494,10 @@ void UMurimWorldSubsystem::BroadcastSimChanges(const Murim::FCalendarDate& PrevD
 void UMurimWorldSubsystem::ReloadLook()
 {
     LookConfig = FMurimConfigLoader::LoadLookConfig();
+    ++LookConfigRevision;
+    bSimStateDirty = true;
     WriteMpcMotionParameters();
+    PushSimStateMpc();
 }
 
 void UMurimWorldSubsystem::SetDebugRigLineProvider(TFunction<FString()> Provider)
@@ -488,7 +517,8 @@ bool UMurimWorldSubsystem::DevSetTime(int64 Year, Murim::ESeason Season, int32 D
     {
         return false;
     }
-    WriteMpcSimParameters();
+    bSimStateDirty = true;
+    PushSimStateMpc();
     BroadcastSimChanges(PrevDate, PrevWeather);
     return true;
 }
@@ -504,7 +534,8 @@ bool UMurimWorldSubsystem::DevSetWeather(Murim::EWeather Weather)
     {
         return false;
     }
-    WriteMpcSimParameters();
+    bSimStateDirty = true;
+    PushSimStateMpc();
     if (Sim->GetWeather().Current != PrevWeather)
     {
         OnWeatherChanged.Broadcast();
@@ -519,7 +550,8 @@ void UMurimWorldSubsystem::DevSetSurface(int32 WetPpm, int32 SnowPpm)
         return;
     }
     Sim->DevSetSurface(WetPpm, SnowPpm);
-    WriteMpcSimParameters();
+    bSimStateDirty = true;
+    PushSimStateMpc();
 }
 
 bool UMurimWorldSubsystem::DevSetClockRate(int32 Multiplier)
@@ -540,7 +572,8 @@ bool UMurimWorldSubsystem::DevSetSeasonSpells(Murim::ESeason Season,
     {
         return false;
     }
-    WriteMpcSimParameters();
+    bSimStateDirty = true;
+    PushSimStateMpc();
     if (Sim->GetWeather().Current != OldWeather)
     {
         OnWeatherChanged.Broadcast();

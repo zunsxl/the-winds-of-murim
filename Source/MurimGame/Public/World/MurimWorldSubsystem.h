@@ -56,6 +56,10 @@ public:
     const Murim::FWeatherConfig& GetWeatherConfig() const;
     const FMurimCameraConfig& GetCameraConfig() const;
     const FMurimLookConfig& GetLookConfig() const;
+    uint32 GetLookConfigRevision() const
+    {
+        return LookConfigRevision;
+    }
 
     /** Resolves the launch seed from UTC ticks (and -MurimSeed in non-Shipping builds). */
     static int32 ResolveLaunchSeed(const TCHAR* CommandLineOverride = nullptr);
@@ -79,7 +83,8 @@ public:
 
 private:
     void CacheMpcWorld();
-    void WriteMpcSimParameters();
+    void PushAmbientTimeMpc();
+    void PushSimStateMpc();
     void WriteMpcMotionParameters();
     void BroadcastClockChangeIfNeeded(bool bWasRunning, Murim::EClockSpeed PrevSpeed);
     void BroadcastSimChanges(const Murim::FCalendarDate& PrevDate, Murim::EWeather PrevWeather);
@@ -103,6 +108,8 @@ private:
 
     TUniquePtr<Murim::FWorldSim> Sim;
     double AmbientSeconds = 0.0;
+    uint32 LookConfigRevision = 0;
+    bool bSimStateDirty = true;
 
     UPROPERTY(Transient)
     TObjectPtr<UMaterialParameterCollection> MpcWorld;

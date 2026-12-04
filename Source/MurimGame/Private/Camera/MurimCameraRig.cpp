@@ -50,6 +50,7 @@ void FMurimCameraRig::Initialize(const FMurimCameraConfig& InConfig)
     bPanKeysLatched = false;
     bEdgePanLatched = false;
     bTurnKeysLatched = false;
+    ++PoseRevision;
 }
 
 void FMurimCameraRig::Step(double DeltaSeconds, const FMurimCameraRigInput& Input)
@@ -125,6 +126,7 @@ void FMurimCameraRig::SetPose(const FVector2D& InFocus, double InYawDeg, double 
 
     const double AutoPitch = GetAutoPitchDeg();
     TiltOffsetDeg = FMath::Clamp(InTiltOffsetDeg, Config.PitchMinDeg - AutoPitch, Config.PitchMaxDeg - AutoPitch);
+    ++PoseRevision;
 }
 
 double FMurimCameraRig::GetNormalizedZoom() const

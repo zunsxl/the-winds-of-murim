@@ -35,6 +35,9 @@ public:
     /** Synchronously snaps FocusZ and camera Z to the ground/floor under the current rig pose (§3.9.1). */
     void InitializeFocusZFromGround();
 
+    /** Sets the rig pose directly and invalidates cached ground/floor traces (§3.3.3). */
+    void SetPose(const FVector2D& InFocus, double InYawDeg, double InArmCm, double InTiltOffsetDeg);
+
     /** Copies continuous pan/turn/hold flags from controller input without overwriting frame-accumulated deltas. */
     void SetContinuousInput(const FMurimCameraRigInput& Continuous);
     void AddOrbitDeltaCounts(const FVector2D& DeltaCounts);
@@ -74,6 +77,8 @@ public:
 private:
     void ApplyCameraFovSettings();
     void CacheMpcWorld();
+    void InvalidateGroundAndFloorCaches();
+    void WriteMpcFadeParameters();
     void UpdateGroundAndFloor(double DeltaSeconds, bool bSnapImmediately);
     bool TraceGroundZ(const FVector2D& XY, double& OutGroundZ) const;
     double QueryFloorZ(const FVector2D& CameraXY, double FallbackFocusZ) const;
@@ -102,8 +107,18 @@ private:
     FMurimCameraRigInput PendingInput;
     bool bRigConfigInitialized = false;
     bool bHasCameraZ = false;
+    bool bHasGroundTraceCache = false;
+    bool bHasFloorQueryCache = false;
+    bool bHasPublishedSight = false;
     double CurrentCameraZ = 0.0;
     double LastFloorZ = 0.0;
+    double LastHitGroundZ = 0.0;
+    double LastTargetCameraZ = 0.0;
+    FVector2D LastGroundTraceXY = FVector2D::ZeroVector;
+    FVector2D LastFloorQueryCameraXY = FVector2D::ZeroVector;
     FVector LastSightStart = FVector::ZeroVector;
     FVector LastSightEnd = FVector::ZeroVector;
+    FVector LastPublishedSightStart = FVector::ZeroVector;
+    FVector LastPublishedSightEnd = FVector::ZeroVector;
+    uint32 LastObservedPoseRevision = 0;
 };

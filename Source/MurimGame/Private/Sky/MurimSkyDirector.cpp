@@ -250,6 +250,11 @@ void AMurimSkyDirector::EndPlay(const EEndPlayReason::Type EndPlayReason)
     MpcWorld = nullptr;
     CachedWorldSubsystem.Reset();
     CachedPlayerController.Reset();
+    bHasLightingKey = false;
+    SettledPausedFrames = 0;
+    bSkyLightRealTimeCaptureEnabled = false;
+    bHasSkyDomeCameraLocation = false;
+    bHasLeavesFocusCache = false;
 
     Super::EndPlay(EndPlayReason);
 }
@@ -329,22 +334,10 @@ void AMurimSkyDirector::ApplyCurrentSkyState()
         return;
     }
 
-    const FMurimLookConfig& LookConfig = Subsystem->GetLookConfig();
-    LastSkyState =
-        EvaluateSkyState(Subsystem->GetDate(), Subsystem->GetSeasonBlend(), Subsystem->GetWeather(), LookConfig);
-
-    ApplyDirectionalLight(SunLight, LastSkyState.SunDir, LastSkyState.SunLux, LastSkyState.SunTempK);
-    ApplyDirectionalLight(MoonLight, LastSkyState.MoonDir, LastSkyState.MoonLux, LastSkyState.MoonTempK);
-    ApplyFogAndPostProcess(LastSkyState, LookConfig);
-
-    FVector CameraLocation = FVector::ZeroVector;
-    if (SkyDomeActor && TryGetActiveCameraLocation(CameraLocation))
-    {
-        SkyDomeActor->SetActorLocationAndRotation(CameraLocation, FQuat::Identity);
-    }
-
-    WriteMpcSkyParameters(LastSkyState);
-    UpdateNiagaraParameters(*Subsystem);
+    const bool bKeyChanged = UpdateSkyLightingAndAtmosphere(*Subsystem);
+    UpdateSkyLightCaptureGate(Subsystem->IsRunning(), bKeyChanged);
+    UpdateSkyDomeTransform();
+    UpdateLeavesFocusParameters(*Subsystem);
 }
 
 void AMurimSkyDirector::DiscoverSkyActors()
@@ -389,7 +382,12 @@ void AMurimSkyDirector::ConfigureSkyActors()
     if (SkyLight && SkyLight->GetLightComponent())
     {
         SkyLight->GetLightComponent()->SetRealTimeCapture(true);
+        bSkyLightRealTimeCaptureEnabled = true;
     }
+    SettledPausedFrames = 0;
+    bHasLightingKey = false;
+    bHasSkyDomeCameraLocation = false;
+    bHasLeavesFocusCache = false;
     if (SkyDomeActor && SkyDomeActor->GetRootComponent() &&
         SkyDomeActor->GetRootComponent()->Mobility != EComponentMobility::Movable)
     {
@@ -433,7 +431,8 @@ void AMurimSkyDirector::CacheSubsystemAndMpc()
 
 void AMurimSkyDirector::HandleClockStateChanged()
 {
-    const bool bPaused = !CachedWorldSubsystem.IsValid() || !CachedWorldSubsystem->IsRunning();
+    const bool bIsRunning = CachedWorldSubsystem.IsValid() && CachedWorldSubsystem->IsRunning();
+    const bool bPaused = !bIsRunning;
     if (RainComponent)
     {
         RainComponent->SetPaused(bPaused);
@@ -445,6 +444,15 @@ void AMurimSkyDirector::HandleClockStateChanged()
     if (LeavesComponent)
     {
         LeavesComponent->SetPaused(bPaused);
+    }
+    if (bIsRunning)
+    {
+        SettledPausedFrames = 0;
+        if (SkyLight && SkyLight->GetLightComponent() && !bSkyLightRealTimeCaptureEnabled)
+        {
+            SkyLight->GetLightComponent()->SetRealTimeCapture(true);
+            bSkyLightRealTimeCaptureEnabled = true;
+        }
     }
 }
 
@@ -463,6 +471,7 @@ void AMurimSkyDirector::TryAttachNiagaraToPawn()
     }
 
     CachedAttachedPawn = Pawn;
+    bHasLeavesFocusCache = false;
     USceneComponent* TargetRoot = Pawn->GetRootComponent();
     const FAttachmentTransformRules Rules = FAttachmentTransformRules::SnapToTargetNotIncludingScale;
     if (RainComponent)
@@ -592,7 +601,7 @@ void AMurimSkyDirector::WriteMpcSkyParameters(const FMurimSkyState& State)
                                                                    static_cast<float>(State.MoonDir.Z), 0.0f));
 }
 
-void AMurimSkyDirector::UpdateNiagaraParameters(const UMurimWorldSubsystem& Subsystem)
+void AMurimSkyDirector::UpdateNiagaraWeatherParameters(const UMurimWorldSubsystem& Subsystem)
 {
     const Murim::FWeatherSample Weather = Subsystem.GetWeather();
     const float RainAmount = static_cast<float>(Weather.RainPermille) / 1000.0f;
@@ -602,8 +611,6 @@ void AMurimSkyDirector::UpdateNiagaraParameters(const UMurimWorldSubsystem& Subs
     static const FName RainAmountParam(TEXT("User.RainAmount"));
     static const FName SnowAmountParam(TEXT("User.SnowAmount"));
     static const FName LeafFallParam(TEXT("User.LeafFall"));
-    static const FName FocusPointParam(TEXT("User.FocusPoint"));
-    static const FName LeafDiscRadiusParam(TEXT("User.LeafDiscRadius"));
 
     if (RainComponent && RainComponent->GetAsset())
     {
@@ -616,12 +623,118 @@ void AMurimSkyDirector::UpdateNiagaraParameters(const UMurimWorldSubsystem& Subs
     if (LeavesComponent && LeavesComponent->GetAsset())
     {
         LeavesComponent->SetVariableFloat(LeafFallParam, LeafFall);
-        if (const AMurimCameraPawn* CameraPawn = Cast<AMurimCameraPawn>(CachedAttachedPawn.Get()))
+    }
+}
+
+void AMurimSkyDirector::UpdateSkyDomeTransform()
+{
+    FVector CameraLocation = FVector::ZeroVector;
+    if (!SkyDomeActor || !TryGetActiveCameraLocation(CameraLocation))
+    {
+        return;
+    }
+
+    constexpr double MoveThresholdSq = 1.0 * 1.0;
+    if (!bHasSkyDomeCameraLocation || FVector::DistSquared(CameraLocation, LastSkyDomeCameraLocation) > MoveThresholdSq)
+    {
+        SkyDomeActor->SetActorLocationAndRotation(CameraLocation, FQuat::Identity);
+        LastSkyDomeCameraLocation = CameraLocation;
+        bHasSkyDomeCameraLocation = true;
+    }
+}
+
+void AMurimSkyDirector::UpdateLeavesFocusParameters(const UMurimWorldSubsystem& Subsystem)
+{
+    if (!LeavesComponent || !LeavesComponent->GetAsset())
+    {
+        return;
+    }
+
+    const AMurimCameraPawn* CameraPawn = Cast<AMurimCameraPawn>(CachedAttachedPawn.Get());
+    if (!CameraPawn)
+    {
+        return;
+    }
+
+    if (bHasLeavesFocusCache && !Subsystem.IsRunning())
+    {
+        return;
+    }
+
+    const FMurimCameraRig& Rig = CameraPawn->GetRig();
+    const FVector FocusPoint = Rig.GetFocusPoint();
+    const double ArmCm = Rig.GetArmCm();
+
+    constexpr double DeltaThreshold = 1.0;
+    constexpr double DeltaThresholdSq = DeltaThreshold * DeltaThreshold;
+    if (bHasLeavesFocusCache && FVector::DistSquared(FocusPoint, LastLeavesFocusPoint) <= DeltaThresholdSq &&
+        FMath::Abs(ArmCm - LastLeavesArmCm) <= DeltaThreshold)
+    {
+        return;
+    }
+
+    static const FName FocusPointParam(TEXT("User.FocusPoint"));
+    static const FName LeafDiscRadiusParam(TEXT("User.LeafDiscRadius"));
+    LeavesComponent->SetVariableVec3(FocusPointParam, FocusPoint);
+    LeavesComponent->SetVariableFloat(LeafDiscRadiusParam,
+                                      FMath::Max(3000.0f, 0.5f * static_cast<float>(ArmCm)));
+
+    LastLeavesFocusPoint = FocusPoint;
+    LastLeavesArmCm = ArmCm;
+    bHasLeavesFocusCache = true;
+}
+
+bool AMurimSkyDirector::UpdateSkyLightingAndAtmosphere(const UMurimWorldSubsystem& Subsystem)
+{
+    const Murim::FWeatherSample Weather = Subsystem.GetWeather();
+    const FSkyLightingStateKey CurrentKey{
+        Subsystem.GetTick(),
+        Weather.Current,
+        Weather.Previous,
+        Weather.BlendPermille,
+        Subsystem.GetLookConfigRevision(),
+    };
+
+    if (bHasLightingKey && CurrentKey == LastLightingKey)
+    {
+        return false;
+    }
+
+    const FMurimLookConfig& LookConfig = Subsystem.GetLookConfig();
+    LastSkyState = EvaluateSkyState(Subsystem.GetDate(), Subsystem.GetSeasonBlend(), Weather, LookConfig);
+
+    ApplyDirectionalLight(SunLight, LastSkyState.SunDir, LastSkyState.SunLux, LastSkyState.SunTempK);
+    ApplyDirectionalLight(MoonLight, LastSkyState.MoonDir, LastSkyState.MoonLux, LastSkyState.MoonTempK);
+    ApplyFogAndPostProcess(LastSkyState, LookConfig);
+    WriteMpcSkyParameters(LastSkyState);
+    UpdateNiagaraWeatherParameters(Subsystem);
+
+    LastLightingKey = CurrentKey;
+    bHasLightingKey = true;
+    return true;
+}
+
+void AMurimSkyDirector::UpdateSkyLightCaptureGate(bool bIsRunning, bool bKeyChanged)
+{
+    if (bIsRunning || bKeyChanged)
+    {
+        SettledPausedFrames = 0;
+    }
+    else if (SettledPausedFrames < 2)
+    {
+        ++SettledPausedFrames;
+    }
+
+    const bool bShouldCapture = bIsRunning || bKeyChanged || (SettledPausedFrames < 2);
+    if (SkyLight)
+    {
+        if (USkyLightComponent* SkyLightComp = SkyLight->GetLightComponent())
         {
-            const FMurimCameraRig& Rig = CameraPawn->GetRig();
-            LeavesComponent->SetVariableVec3(FocusPointParam, Rig.GetFocusPoint());
-            LeavesComponent->SetVariableFloat(LeafDiscRadiusParam,
-                                              FMath::Max(3000.0f, 0.5f * static_cast<float>(Rig.GetArmCm())));
+            if (bShouldCapture != bSkyLightRealTimeCaptureEnabled)
+            {
+                SkyLightComp->SetRealTimeCapture(bShouldCapture);
+                bSkyLightRealTimeCaptureEnabled = bShouldCapture;
+            }
         }
     }
 }
