@@ -2,7 +2,7 @@
 
 Technical facts every agent needs before touching the project. Owned by the Software Architect; updated when an approved technical spec changes a fact here. Where this file and an approved technical spec disagree, the spec for the version being built wins and the mismatch is reported.
 
-**Established by:** [v0.1.0 technical spec](specs/v0.1.0-technical.md). The project does not exist in the repository until ARCH-001 of that spec lands; until then this file describes the target, not the current tree.
+**Established by:** [v0.1.0 technical spec](specs/v0.1.0-technical.md); extended by the [v0.2.0 technical spec](specs/v0.2.0-technical.md) (the entries marked v0.2.0 hold once its tickets land). The project does not exist in the repository until ARCH-001 of that spec lands; until then this file describes the target, not the current tree.
 
 ## Engine and platform
 
@@ -11,7 +11,7 @@ Technical facts every agent needs before touching the project. Owned by the Soft
 | Engine | Unreal Engine 5.8; `EngineAssociation` `"5.8"` in `TheWindsOfMurim.uproject` |
 | Platform | Windows 64-bit, DirectX 12; keyboard and mouse |
 | Version | `ProjectVersion` in `Config/DefaultGame.ini` under `[/Script/EngineSettings.GeneralProjectSettings]` |
-| Engine plugins | `EnhancedInput`, `Niagara`, `PCG`, `Volumetrics`. No third-party plugins. |
+| Engine plugins | `EnhancedInput`, `Niagara`, `PCG`, `Volumetrics`; from v0.2.0 also `ProceduralMeshComponent`. No third-party plugins. |
 | Large files | Git LFS for `.uasset`, `.umap`, `.png`, `.fbx`, `.ttf`, `.otf`, `.bmp` |
 
 ## Layout
@@ -30,7 +30,16 @@ Technical facts every agent needs before touching the project. Owned by the Soft
 | `tests/playtest/` | Per-version automated playtest report (`vX.Y.Z.md`), the Designer's visual review (`vX.Y.Z-visual-review.md`), and approved capture baselines (`baselines/vX.Y.Z/`) |
 | `tools/` | `verify-all.sh` and helpers; documented in `tools/README.md` |
 
-`MurimEditor` does not exist yet; create it only when a spec needs editor-only code.
+From v0.2.0:
+
+| Path | Contents |
+|---|---|
+| `Source/MurimCore/Public/Domain/`, `Private/Domain/` | Domain rules: valley grid, building catalogue, placement, construction, roads, clearing, and the kept-valley format |
+| `Source/MurimGame/` subfolders `Domain`, `Build`, `Built`, `Playtest` | Domain subsystem and keep store; build tool, road curve, selection; the view that draws built things; the playtest driver (non-Shipping) |
+| `Source/MurimEditor/` | Editor-only module. Holds the `MurimBakeValleyGrid` commandlet, which must be re-run (and `/Game/World/DA_ValleyGrid` committed) whenever the Landscape, the water mask, or rock instances change |
+| `Content/World/DA_ValleyGrid`, `Content/World/RT_ValleyMask` | The baked rule grid; the run-time mask for ground overlays and cleared ground |
+| `Content/Built/` | Buildings, stages, terraces, roads, bridges, ghosts, and their materials |
+| `<project saved directory>/SaveGames/KeptValley.sav` | The one kept valley: a versioned binary file, written by the game and treated as untrusted input when read |
 
 ## Standing technical rules
 
@@ -39,6 +48,9 @@ Technical facts every agent needs before touching the project. Owned by the Soft
 - Developer controls are inside `#if !UE_BUILD_SHIPPING`. Shipping targets never enable the console, cheats, logging, or checks.
 - `LogMurim` records versions, seeds, counts, timings, file names, and field names. Never paths, user names, machine names, or device identifiers.
 - Nothing read from a data file is used as a path, a command, or an asset reference.
+- The kept-valley file is parsed only by `Murim::FKeptValley` in `MurimCore`: size-capped, checksummed, every count and reference bounded, rejected whole on any fault. Its path is a compile-time name under the project saved directory. A change to its contents raises its `FormatVersion`.
+- The Landscape is never changed at run time. Rules read the baked valley grid, not the live land.
+- Building art obeys the height limit in its contract: height plus allowed ground variation stays under 22 m, which is what keeps the camera above rooftops.
 - A third-party art file is committed only if its licence permits redistribution at the repository's current visibility.
 - The owner runs no playtests (`DEC-063`). Release checks, art acceptance, pacing, and performance are verified by the `playtest` suite: asserts, measurements against stated thresholds, and captures compared with approved baselines or reviewed by the Designer. Automation hooks live with the developer controls inside `#if !UE_BUILD_SHIPPING`, so the `Test` configuration has them and Shipping does not.
 
@@ -54,7 +66,7 @@ Technical facts every agent needs before touching the project. Owned by the Soft
 | `build` | Packages Win64 Shipping and inspects the package | Engine build tools |
 | `playtest` | Packages Win64 `Test`, runs `Murim.Playtest.*` through Gauntlet (`RunUAT RunUnreal`) with scripted input; writes asserts, metrics CSVs, and captures under `Saved/Verify/<sha>-playtest/`; compares captures with `tests/playtest/baselines/` | Engine build tools, GPU; reference hardware for `Measure` playtests |
 
-`tools/verify-all.sh` gains the `playtest` suite with the first ticket that adds a `PT-N` playtest. v0.1.0 was specified before `DEC-063` and still lists owner playtests until its technical spec is revised.
+`tools/verify-all.sh` gains the `playtest` suite with ARCH-009 of the v0.2.0 technical spec, which also redefines v0.1.0's playtests as automated ones; from then a full run is five suites. The game target compiles Automation tests into the `Test` configuration only (`bForceCompileDevelopmentAutomationTests`). v0.1.0 was specified before `DEC-063` and still lists owner playtests until its technical spec is revised.
 
 Path-to-suite map:
 
