@@ -5,6 +5,7 @@
 #include "Components/AudioComponent.h"
 #include "Components/TextBlock.h"
 #include "Components/Widget.h"
+#include "Engine/EngineBaseTypes.h"
 #include "Layout/ArrangedChildren.h"
 #include "Layout/ArrangedWidget.h"
 #include "Layout/Geometry.h"
@@ -18,6 +19,31 @@ namespace MurimPlaytest
 {
 namespace
 {
+void RestoreLitViewMode(FMurimPlaytestContext& Ctx)
+{
+#if !UE_BUILD_SHIPPING && !UE_BUILD_TEST
+    if (UWorld* World = Ctx.GetWorld())
+    {
+        if (UGameViewportClient* GVC = World->GetGameViewport())
+        {
+            if (GVC->ViewModeIndex != VMI_Lit)
+            {
+                if (AMurimPlayerController* PC = Ctx.GetPlayerController())
+                {
+                    PC->ConsoleCommand(TEXT("viewmode lit"), false);
+                }
+                else
+                {
+                    GVC->SetViewMode(VMI_Lit);
+                }
+            }
+        }
+    }
+#else
+    (void)Ctx;
+#endif
+}
+
 void CollectLayoutRects(const TSharedRef<SWidget>& Widget, const FGeometry& Geometry,
                         TMap<const SWidget*, FSlateRect>& OutRects)
 {
@@ -239,12 +265,14 @@ protected:
                 {
                     TickAtOpen = Ctx.GetWorldStateSnapshot().Tick;
                     TapKey(Ctx, EKeys::F1);
+                    RestoreLitViewMode(Ctx);
                     AdvanceStep(1);
                 }
                 break;
             case 1:
                 if (StepFrames >= 3)
                 {
+                    RestoreLitViewMode(Ctx);
                     const FMurimKeyRefSnapshot KeyRef = Ctx.GetKeyRefSnapshot();
                     const FMurimClockPanelSnapshot Clock = Ctx.GetClockPanelSnapshot();
                     Ctx.ExpectTrue(KeyRef.bVisible, TEXT("PT-21: KeyRef visible after F1"));
@@ -299,6 +327,7 @@ protected:
             case 4:
                 if (StepFrames >= 4)
                 {
+                    RestoreLitViewMode(Ctx);
                     if (!BeginCapture(Ctx, TEXT("PT-21_KeyRef")))
                     {
                         return EMurimPlaytestStatus::Failed;
@@ -317,25 +346,30 @@ protected:
                                    TEXT("PT-21: Esc closing KeyRef does not open EscMenu"));
                     // Also verify F1 toggle opens and closes cleanly.
                     TapKey(Ctx, EKeys::F1);
+                    RestoreLitViewMode(Ctx);
                     AdvanceStep(7);
                 }
                 break;
             case 7:
                 if (StepFrames >= 2)
                 {
+                    RestoreLitViewMode(Ctx);
                     Ctx.ExpectTrue(Ctx.GetKeyRefSnapshot().bVisible, TEXT("PT-21: F1 reopens KeyRef"));
                     TapKey(Ctx, EKeys::F1);
+                    RestoreLitViewMode(Ctx);
                     AdvanceStep(8);
                 }
                 break;
             case 8:
                 if (StepFrames >= 2)
                 {
+                    RestoreLitViewMode(Ctx);
                     Ctx.ExpectTrue(!Ctx.GetKeyRefSnapshot().bVisible, TEXT("PT-21: F1 closes KeyRef"));
                     return EMurimPlaytestStatus::Passed;
                 }
                 break;
             default:
+                RestoreLitViewMode(Ctx);
                 return EMurimPlaytestStatus::Passed;
         }
         return EMurimPlaytestStatus::Running;
@@ -360,6 +394,7 @@ protected:
     virtual void OnStart(FMurimPlaytestContext& Ctx) override
     {
         ResetCleanPlayingState(Ctx);
+        RestoreLitViewMode(Ctx);
         FMurimCameraPoseSpec Pose;
         SetCleanCameraAndWorld(Ctx, Pose, 8000, Murim::ESeason::Spring, Murim::EWeather::Clear, 0, 0, 1, 1,
                                            false, true);
@@ -858,19 +893,19 @@ private:
 } // namespace MurimPlaytest
 
 REGISTER_MURIM_PLAYTEST(TEXT("PT-20"), TEXT("Murim.Playtest.PT20_ClockPanel"), EMurimPlaytestKind::Assert,
-                        EMurimPlaytestPass::Pass1_Main, 20, false,
+                        EMurimPlaytestPass::Pass1_Main, 30, false,
                         []() { return MakeShared<MurimPlaytest::FPt20ClockPanelRunner>(); });
 
 REGISTER_MURIM_PLAYTEST(TEXT("PT-21"), TEXT("Murim.Playtest.PT21_KeyReference"), EMurimPlaytestKind::Assert,
-                        EMurimPlaytestPass::Pass1_Main, 21, false,
+                        EMurimPlaytestPass::Pass1_Main, 31, false,
                         []() { return MakeShared<MurimPlaytest::FPt21KeyReferenceRunner>(); });
 
 REGISTER_MURIM_PLAYTEST(TEXT("PT-23"), TEXT("Murim.Playtest.PT23_WindowFocusLoss"), EMurimPlaytestKind::Assert,
-                        EMurimPlaytestPass::Pass1_Main, 23, false,
+                        EMurimPlaytestPass::Pass1_Main, 32, false,
                         []() { return MakeShared<MurimPlaytest::FPt23WindowFocusLossRunner>(); });
 
 REGISTER_MURIM_PLAYTEST(TEXT("PT-24"), TEXT("Murim.Playtest.PT24_DisplayAndAppearanceOnly"),
-                        EMurimPlaytestKind::Assert, EMurimPlaytestPass::Pass1_Main, 24, false,
+                        EMurimPlaytestKind::Assert, EMurimPlaytestPass::Pass1_Main, 33, false,
                         []() { return MakeShared<MurimPlaytest::FPt24DisplayAndAppearanceOnlyRunner>(); });
 
 REGISTER_MURIM_PLAYTEST(TEXT("PT-25"), TEXT("Murim.Playtest.PT25_FreshStartSeedIsolation"),
@@ -878,12 +913,12 @@ REGISTER_MURIM_PLAYTEST(TEXT("PT-25"), TEXT("Murim.Playtest.PT25_FreshStartSeedI
                         []() { return MakeShared<MurimPlaytest::FPt25FreshStartSeedIsolationRunner>(); });
 
 REGISTER_MURIM_PLAYTEST(TEXT("PT-26"), TEXT("Murim.Playtest.PT26_SilenceAndLogPrivacy"), EMurimPlaytestKind::Assert,
-                        EMurimPlaytestPass::Pass1_Main, 26, false,
+                        EMurimPlaytestPass::Pass1_Main, 34, false,
                         []() { return MakeShared<MurimPlaytest::FPt26SilenceAndLogPrivacyRunner>(); });
 
 // PT-22 is executed as the final scenario of Pass 1 and triggers Quit cleanly (exit == 0).
 REGISTER_MURIM_PLAYTEST(TEXT("PT-22"), TEXT("Murim.Playtest.PT22_EscMenu"), EMurimPlaytestKind::Assert,
-                        EMurimPlaytestPass::Pass1_Main, 31, false,
+                        EMurimPlaytestPass::Pass1_Main, 99, false,
                         []() { return MakeShared<MurimPlaytest::FPt22EscMenuRunner>(); });
 
 #endif // !UE_BUILD_SHIPPING

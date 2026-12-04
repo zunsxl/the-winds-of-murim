@@ -1176,31 +1176,31 @@ REGISTER_MURIM_PLAYTEST(TEXT("PT-2"), TEXT("Murim.Playtest.PT02_UntouchedValley"
                         []() { return MakeShared<MurimPlaytest::FPt02UntouchedValleyRunner>(); });
 
 REGISTER_MURIM_PLAYTEST(TEXT("PT-3"), TEXT("Murim.Playtest.PT03_Pan"), EMurimPlaytestKind::Assert,
-                        EMurimPlaytestPass::Pass1_Main, 3, false,
+                        EMurimPlaytestPass::Pass1_Main, 10, false,
                         []() { return MakeShared<MurimPlaytest::FPt03PanRunner>(); });
 
 REGISTER_MURIM_PLAYTEST(TEXT("PT-4"), TEXT("Murim.Playtest.PT04_Rotate"), EMurimPlaytestKind::Assert,
-                        EMurimPlaytestPass::Pass1_Main, 4, false,
+                        EMurimPlaytestPass::Pass1_Main, 11, false,
                         []() { return MakeShared<MurimPlaytest::FPt04RotateRunner>(); });
 
 REGISTER_MURIM_PLAYTEST(TEXT("PT-5"), TEXT("Murim.Playtest.PT05_ZoomAndTilt"), EMurimPlaytestKind::Assert,
-                        EMurimPlaytestPass::Pass1_Main, 5, false,
+                        EMurimPlaytestPass::Pass1_Main, 12, false,
                         []() { return MakeShared<MurimPlaytest::FPt05ZoomAndTiltRunner>(); });
 
 REGISTER_MURIM_PLAYTEST(TEXT("PT-6"), TEXT("Murim.Playtest.PT06_AboveTreetops"), EMurimPlaytestKind::Assert,
-                        EMurimPlaytestPass::Pass1_Main, 6, false,
+                        EMurimPlaytestPass::Pass1_Main, 13, false,
                         []() { return MakeShared<MurimPlaytest::FPt06AboveTreetopsRunner>(); });
 
 REGISTER_MURIM_PLAYTEST(TEXT("PT-7"), TEXT("Murim.Playtest.PT07_SightFade"), EMurimPlaytestKind::Assert,
-                        EMurimPlaytestPass::Pass1_Main, 7, false,
+                        EMurimPlaytestPass::Pass1_Main, 14, false,
                         []() { return MakeShared<MurimPlaytest::FPt07SightFadeRunner>(); });
 
 REGISTER_MURIM_PLAYTEST(TEXT("PT-8"), TEXT("Murim.Playtest.PT08_ValleyEdge"), EMurimPlaytestKind::Assert,
-                        EMurimPlaytestPass::Pass1_Main, 8, false,
+                        EMurimPlaytestPass::Pass1_Main, 15, false,
                         []() { return MakeShared<MurimPlaytest::FPt08ValleyEdgeRunner>(); });
 
 REGISTER_MURIM_PLAYTEST(TEXT("PT-9"), TEXT("Murim.Playtest.PT09_Home"), EMurimPlaytestKind::Assert,
-                        EMurimPlaytestPass::Pass1_Main, 9, false,
+                        EMurimPlaytestPass::Pass1_Main, 16, false,
                         []() { return MakeShared<MurimPlaytest::FPt09HomeRunner>(); });
 
 #endif // !UE_BUILD_SHIPPING

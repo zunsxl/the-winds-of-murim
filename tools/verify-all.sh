@@ -1020,7 +1020,7 @@ run_playtest_suite() {
             -MaxDuration=1200 \
             -TempDir="${pass1_tmp_native}" \
             -LogDir="${pass1_logs_native}" \
-            -args="-gauntlet=MurimPlaytestController -MurimPlaytestOutDir=${out_native} -MurimPlaytestRequireScenarios -ResX=1920 -ResY=1080 -WindowedFullscreen -NoSound${filter_arg}" \
+            -args="-gauntlet=MurimPlaytestController -MurimPlaytestOutDir=${out_native} -MurimPlaytestRequireScenarios -ResX=1920 -ResY=1080 -WindowedFullscreen -NoSound -NoVSync${filter_arg}" \
             >> "${log_file}" 2>&1
         p1_exit=$?
         set -e
@@ -1068,7 +1068,7 @@ run_playtest_suite() {
                 -MaxDuration=240 \
                 -TempDir="${p2_tmp_native}" \
                 -LogDir="${p2_logs_native}" \
-                -args="-gauntlet=MurimPlaytestController -MurimPlaytestMode=PT25 -MurimPlaytestFilter=PT-25 -MurimPlaytestTag=${tag} -MurimPlaytestOutDir=${p2_out_native} -MurimPlaytestRequireScenarios -ResX=1920 -ResY=1080 -WindowedFullscreen -NoSound${extra_seed}" \
+                -args="-gauntlet=MurimPlaytestController -MurimPlaytestMode=PT25 -MurimPlaytestFilter=PT-25 -MurimPlaytestTag=${tag} -MurimPlaytestOutDir=${p2_out_native} -MurimPlaytestRequireScenarios -ResX=1920 -ResY=1080 -WindowedFullscreen -NoSound -NoVSync${extra_seed}" \
                 >> "${log_file}" 2>&1
             p2_exit=$?
             set -e

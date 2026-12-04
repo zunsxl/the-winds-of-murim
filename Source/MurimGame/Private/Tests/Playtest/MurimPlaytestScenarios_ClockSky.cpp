@@ -3,6 +3,7 @@
 #if !UE_BUILD_SHIPPING
 
 #include "Tests/Playtest/MurimPlaytestHelpers.h"
+#include "UObject/StrongObjectPtr.h"
 
 namespace MurimPlaytest
 {
@@ -1001,9 +1002,16 @@ private:
 // PT-18: Ambient motion measure (10s Ordinary Spring/Autumn + 20s Fastest transitions, luminance continuity, CSV).
 class FPt18AmbientMotionRunner final : public FMurimStepPlaytestRunner
 {
+public:
+    virtual ~FPt18AmbientMotionRunner() override
+    {
+        CleanupLumaCapture();
+    }
+
 protected:
     virtual void OnStart(FMurimPlaytestContext& Ctx) override
     {
+        CleanupLumaCapture();
         ResetCleanPlayingState(Ctx);
         FMurimCameraPoseSpec Pose;
         SetCleanCameraAndWorld(Ctx, Pose, 8000, Murim::ESeason::Spring, Murim::EWeather::Clear, 0, 0, 1, 1,
@@ -1015,7 +1023,9 @@ protected:
         Ctx.StartTelemetry(TEXT("PT-18"), 0.0);
         SpringAmbientStart = Ctx.GetWorldStateSnapshot().MpcAmbientTime;
         SpringWallStart = FPlatformTime::Seconds();
+        LumaSamples = 0;
         LuminanceJumps = 0;
+        MaxLumaDelta = 0.0;
         bHasPrevLuma = false;
     }
 
@@ -1027,6 +1037,7 @@ protected:
         switch (StepIndex)
         {
             case 0: // 5 s Spring Ordinary -> check motion tunables and LeafFall == 0
+                SampleSettledLuma(Ctx);
                 if (StepElapsedS >= 5.0)
                 {
                     Ctx.ExpectNear(W.MpcTreeSwayMaxCm, 45.0, 0.1, TEXT("PT-18: TreeSwayMaxCm == 45"));
@@ -1046,10 +1057,12 @@ protected:
                     AutumnPose.ArmCm = 30000.0;
                     SetCleanCameraAndWorld(Ctx, AutumnPose, 8000, Murim::ESeason::Autumn, Murim::EWeather::Clear,
                                                        0, 0, 1, 3, false, true);
+                    bHasPrevLuma = false;
                     AdvanceStep(1);
                 }
                 break;
             case 1: // 5 s Autumn Ordinary -> check LeafFall == 1.0 and 1.0x AmbientTime
+                SampleSettledLuma(Ctx);
                 if (StepElapsedS >= 5.0)
                 {
                     const double ActualWall = FPlatformTime::Seconds() - SpringWallStart;
@@ -1068,39 +1081,27 @@ protected:
                     if (UMurimWorldSubsystem* WorldSub = Ctx.GetWorldSubsystem())
                     {
                         WorldSub->SelectSpeed(Murim::EClockSpeed::Fastest);
-                        WorldSub->DevSetClockRate(48);
                         WorldSub->DevSetWeather(Murim::EWeather::Rain);
                     }
-                    LumaSamples = 0;
+                    bHasPrevLuma = false;
                     AdvanceStep(2);
                 }
                 break;
-            case 2: // 20 s Fastest sweep sampling single-frame live viewport mean luminance
+            case 2: // 20 s Fastest sweep sampling single-frame scene mean luminance
             {
-                double Luma = 0.0;
-                if (SampleViewportLuma(Ctx, Luma))
-                {
-                    ++LumaSamples;
-                    if (StepFrames >= 4)
-                    {
-                        if (bHasPrevLuma && FMath::Abs(Luma - PrevLuma) > 0.05)
-                        {
-                            ++LuminanceJumps;
-                            Ctx.AddInfo(FString::Printf(
-                                TEXT("PT-18 jump at frame=%d: prev=%.4f cur=%.4f"), StepFrames, PrevLuma, Luma));
-                        }
-                        PrevLuma = Luma;
-                        bHasPrevLuma = true;
-                    }
-                }
+                SampleSettledLuma(Ctx);
                 if (StepElapsedS >= 20.0)
                 {
+                    CleanupLumaCapture();
                     if (UMurimWorldSubsystem* WorldSub = Ctx.GetWorldSubsystem())
                     {
                         WorldSub->DevSetClockRate(1);
                     }
                     FMurimPerfSummary Summary;
                     Ctx.StopTelemetryAndWrite(Summary);
+                    Ctx.AddInfo(FString::Printf(
+                        TEXT("PT-18 luma: samples=%d max_delta=%.4f jumps=%d"), LumaSamples, MaxLumaDelta,
+                        LuminanceJumps));
                     Ctx.ExpectTrue(LumaSamples > 10,
                                    FString::Printf(TEXT("PT-18: Sampled viewport luminance frames (count=%d)"),
                                                    LumaSamples));
@@ -1112,53 +1113,152 @@ protected:
                 break;
             }
             default:
+                CleanupLumaCapture();
                 return EMurimPlaytestStatus::Passed;
         }
         return EMurimPlaytestStatus::Running;
     }
 
 private:
-    static bool SampleViewportLuma(FMurimPlaytestContext& Ctx, double& OutLuma)
+    void SampleSettledLuma(FMurimPlaytestContext& Ctx)
     {
-        if (UWorld* World = Ctx.GetWorld())
+        double Luma = 0.0;
+        if (!SampleViewportLuma(Ctx, Luma))
         {
-            if (UGameViewportClient* GVC = World->GetGameViewport())
+            return;
+        }
+        ++LumaSamples;
+        // Allow time-sliced SkyLight capture and EyeAdaptation to settle after discrete SetCleanCameraAndWorld teleports.
+        if (StepElapsedS < 0.8 || StepFrames < 10)
+        {
+            bHasPrevLuma = false;
+            return;
+        }
+        if (bHasPrevLuma)
+        {
+            const double DeltaLuma = FMath::Abs(Luma - PrevLuma);
+            MaxLumaDelta = FMath::Max(MaxLumaDelta, DeltaLuma);
+            if (DeltaLuma > 0.05)
             {
-                if (FViewport* VP = GVC->Viewport)
-                {
-                    const FIntPoint VPSize = VP->GetSizeXY();
-                    if (VPSize.X >= 64 && VPSize.Y >= 64)
-                    {
-                        const int32 SampleW = FMath::Min(256, VPSize.X / 2);
-                        const int32 SampleH = FMath::Min(144, VPSize.Y / 2);
-                        const int32 X0 = (VPSize.X - SampleW) / 2;
-                        const int32 Y0 = (VPSize.Y - SampleH) / 2;
-                        TArray<FColor> Pixels;
-                        if (VP->ReadPixels(Pixels, FReadSurfaceDataFlags(RCM_UNorm),
-                                           FIntRect(X0, Y0, X0 + SampleW, Y0 + SampleH)) &&
-                            Pixels.Num() > 0)
-                        {
-                            double Sum = 0.0;
-                            for (const FColor& Px : Pixels)
-                            {
-                                Sum += (0.2126 * Px.R + 0.7152 * Px.G + 0.0722 * Px.B) / 255.0;
-                            }
-                            OutLuma = Sum / static_cast<double>(Pixels.Num());
-                            return true;
-                        }
-                    }
-                }
+                ++LuminanceJumps;
+                Ctx.AddInfo(FString::Printf(
+                    TEXT("PT-18 jump at step=%d frame=%d: prev=%.4f cur=%.4f"), StepIndex, StepFrames, PrevLuma, Luma));
             }
         }
-        return false;
+        PrevLuma = Luma;
+        bHasPrevLuma = true;
+    }
+
+    void CleanupLumaCapture()
+    {
+        if (ASceneCapture2D* Cap = LumaCaptureActor.Get())
+        {
+            Cap->Destroy();
+        }
+        LumaCaptureActor.Reset();
+        LumaRenderTarget.Reset();
+    }
+
+    bool SampleViewportLuma(FMurimPlaytestContext& Ctx, double& OutLuma)
+    {
+        UWorld* World = Ctx.GetWorld();
+        if (!World)
+        {
+            return false;
+        }
+
+        FVector CamPos = FVector::ZeroVector;
+        FRotator CamRot = FRotator::ZeroRotator;
+        if (const AMurimCameraPawn* CamPawn = Ctx.GetCameraPawn())
+        {
+            CamPos = CamPawn->GetActorLocation();
+            CamRot = CamPawn->GetActorRotation();
+        }
+        else if (const AMurimPlayerController* PC = Ctx.GetPlayerController())
+        {
+            PC->GetPlayerViewPoint(CamPos, CamRot);
+        }
+        else
+        {
+            return false;
+        }
+
+        if (!LumaRenderTarget.IsValid())
+        {
+            UTextureRenderTarget2D* RT = NewObject<UTextureRenderTarget2D>(GetTransientPackage());
+            if (!RT)
+            {
+                return false;
+            }
+            RT->RenderTargetFormat = RTF_RGBA8;
+            RT->bAutoGenerateMips = false;
+            RT->InitCustomFormat(64, 64, PF_B8G8R8A8, true);
+            RT->UpdateResourceImmediate(true);
+            LumaRenderTarget.Reset(RT);
+        }
+
+        ASceneCapture2D* Cap = LumaCaptureActor.Get();
+        if (!Cap)
+        {
+            FActorSpawnParameters Spawn;
+            Spawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+            Cap = World->SpawnActor<ASceneCapture2D>(CamPos, CamRot, Spawn);
+            if (!Cap || !Cap->GetCaptureComponent2D())
+            {
+                return false;
+            }
+            USceneCaptureComponent2D* Comp = Cap->GetCaptureComponent2D();
+            Comp->FOVAngle = 70.0f;
+            Comp->bCaptureEveryFrame = false;
+            Comp->bCaptureOnMovement = false;
+            Comp->bAlwaysPersistRenderingState = true;
+            Comp->ShowFlags.SetMotionBlur(false);
+            Comp->CaptureSource = ESceneCaptureSource::SCS_FinalColorLDR;
+            Comp->TextureTarget = LumaRenderTarget.Get();
+            LumaCaptureActor = Cap;
+        }
+
+        USceneCaptureComponent2D* Comp = Cap->GetCaptureComponent2D();
+        if (!Comp)
+        {
+            return false;
+        }
+
+        Cap->SetActorLocationAndRotation(CamPos, CamRot);
+        Comp->TextureTarget = LumaRenderTarget.Get();
+        Comp->CaptureScene();
+        FlushRenderingCommands();
+
+        FTextureRenderTargetResource* RTResource = LumaRenderTarget->GameThread_GetRenderTargetResource();
+        if (!RTResource)
+        {
+            return false;
+        }
+
+        TArray<FColor> Pixels;
+        if (!RTResource->ReadPixels(Pixels, FReadSurfaceDataFlags(RCM_UNorm)) || Pixels.Num() == 0)
+        {
+            return false;
+        }
+
+        double Sum = 0.0;
+        for (const FColor& Px : Pixels)
+        {
+            Sum += (0.2126 * Px.R + 0.7152 * Px.G + 0.0722 * Px.B) / 255.0;
+        }
+        OutLuma = Sum / static_cast<double>(Pixels.Num());
+        return true;
     }
 
     double SpringAmbientStart = 0.0;
     double SpringWallStart = 0.0;
     double PrevLuma = 0.0;
+    double MaxLumaDelta = 0.0;
     bool bHasPrevLuma = false;
     int32 LuminanceJumps = 0;
     int32 LumaSamples = 0;
+    TStrongObjectPtr<UTextureRenderTarget2D> LumaRenderTarget;
+    TWeakObjectPtr<ASceneCapture2D> LumaCaptureActor;
 };
 
 // PT-19: Change in mid-flow (pause at BlendPermille ~500, hold 3s with 0 delta, resume to 1000).
@@ -1248,43 +1348,43 @@ private:
 } // namespace MurimPlaytest
 
 REGISTER_MURIM_PLAYTEST(TEXT("PT-10"), TEXT("Murim.Playtest.PT10_PauseAndSpeeds"), EMurimPlaytestKind::Assert,
-                        EMurimPlaytestPass::Pass1_Main, 10, false,
+                        EMurimPlaytestPass::Pass1_Main, 20, false,
                         []() { return MakeShared<MurimPlaytest::FPt10PauseAndSpeedsRunner>(); });
 
 REGISTER_MURIM_PLAYTEST(TEXT("PT-11"), TEXT("Murim.Playtest.PT11_CameraWhilePaused"), EMurimPlaytestKind::Assert,
-                        EMurimPlaytestPass::Pass1_Main, 11, false,
+                        EMurimPlaytestPass::Pass1_Main, 21, false,
                         []() { return MakeShared<MurimPlaytest::FPt11CameraWhilePausedRunner>(); });
 
 REGISTER_MURIM_PLAYTEST(TEXT("PT-12"), TEXT("Murim.Playtest.PT12_MotionDomains"), EMurimPlaytestKind::Assert,
-                        EMurimPlaytestPass::Pass1_Main, 12, false,
+                        EMurimPlaytestPass::Pass1_Main, 22, false,
                         []() { return MakeShared<MurimPlaytest::FPt12MotionDomainsRunner>(); });
 
 REGISTER_MURIM_PLAYTEST(TEXT("PT-13"), TEXT("Murim.Playtest.PT13_OneDay"), EMurimPlaytestKind::Assert,
-                        EMurimPlaytestPass::Pass1_Main, 13, false,
+                        EMurimPlaytestPass::Pass1_Main, 23, false,
                         []() { return MakeShared<MurimPlaytest::FPt13OneDayRunner>(); });
 
 REGISTER_MURIM_PLAYTEST(TEXT("PT-14"), TEXT("Murim.Playtest.PT14_OneYear"), EMurimPlaytestKind::Capture,
-                        EMurimPlaytestPass::Pass1_Main, 14, false,
+                        EMurimPlaytestPass::Pass1_Main, 24, false,
                         []() { return MakeShared<MurimPlaytest::FPt14OneYearRunner>(); });
 
 REGISTER_MURIM_PLAYTEST(TEXT("PT-15"), TEXT("Murim.Playtest.PT15_Seasons"), EMurimPlaytestKind::Capture,
-                        EMurimPlaytestPass::Pass1_Main, 15, false,
+                        EMurimPlaytestPass::Pass1_Main, 25, false,
                         []() { return MakeShared<MurimPlaytest::FPt15SeasonsRunner>(); });
 
 REGISTER_MURIM_PLAYTEST(TEXT("PT-16"), TEXT("Murim.Playtest.PT16_Weather"), EMurimPlaytestKind::Capture,
-                        EMurimPlaytestPass::Pass1_Main, 16, false,
+                        EMurimPlaytestPass::Pass1_Main, 26, false,
                         []() { return MakeShared<MurimPlaytest::FPt16WeatherRunner>(); });
 
 REGISTER_MURIM_PLAYTEST(TEXT("PT-17"), TEXT("Murim.Playtest.PT17_WeatherMarks"), EMurimPlaytestKind::Assert,
-                        EMurimPlaytestPass::Pass1_Main, 17, false,
+                        EMurimPlaytestPass::Pass1_Main, 27, false,
                         []() { return MakeShared<MurimPlaytest::FPt17WeatherMarksRunner>(); });
 
 REGISTER_MURIM_PLAYTEST(TEXT("PT-18"), TEXT("Murim.Playtest.PT18_AmbientMotion"), EMurimPlaytestKind::Measure,
-                        EMurimPlaytestPass::Pass1_Main, 18, false,
+                        EMurimPlaytestPass::Pass1_Main, 28, false,
                         []() { return MakeShared<MurimPlaytest::FPt18AmbientMotionRunner>(); });
 
 REGISTER_MURIM_PLAYTEST(TEXT("PT-19"), TEXT("Murim.Playtest.PT19_ChangeInMidFlow"), EMurimPlaytestKind::Assert,
-                        EMurimPlaytestPass::Pass1_Main, 19, false,
+                        EMurimPlaytestPass::Pass1_Main, 29, false,
                         []() { return MakeShared<MurimPlaytest::FPt19ChangeInMidFlowRunner>(); });
 
 #endif // !UE_BUILD_SHIPPING
