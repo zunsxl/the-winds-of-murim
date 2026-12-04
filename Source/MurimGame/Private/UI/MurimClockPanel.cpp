@@ -435,6 +435,7 @@ void UMurimClockPanel::EnsureResourcesLoaded()
         TEXT("/Game/UI/Art/T_UI_Weather_Clear"), TEXT("/Game/UI/Art/T_UI_Weather_Overcast"),
         TEXT("/Game/UI/Art/T_UI_Weather_Rain"), TEXT("/Game/UI/Art/T_UI_Weather_Mist"),
         TEXT("/Game/UI/Art/T_UI_Weather_Snow")};
+    WeatherBrushes.SetNum(Murim::NumWeatherTypes);
     for (int32 Idx = 0; Idx < Murim::NumWeatherTypes; ++Idx)
     {
         WeatherBrushes[Idx] =
@@ -517,7 +518,10 @@ void UMurimClockPanel::BuildInfoTextWidgets(const FLinearColor& InkColor)
 
     WeatherIcon = WidgetTree->ConstructWidget<UImage>(UImage::StaticClass(), TEXT("WeatherIcon"));
     WeatherIcon->SetVisibility(ESlateVisibility::HitTestInvisible);
-    WeatherIcon->SetBrush(WeatherBrushes[0]);
+    if (WeatherBrushes.IsValidIndex(0))
+    {
+        WeatherIcon->SetBrush(WeatherBrushes[0]);
+    }
     MurimUI::AddWidgetToCanvas(SlipPanel, WeatherIcon, FVector2D(120.0f, 66.0f), FVector2D(32.0f, 32.0f));
 
     WeatherText = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("WeatherText"));
@@ -657,7 +661,10 @@ void UMurimClockPanel::HandleWeatherChanged()
         if (WeatherIcon)
         {
             const int32 Idx = FMath::Clamp(static_cast<int32>(Current), 0, Murim::NumWeatherTypes - 1);
-            WeatherIcon->SetBrush(WeatherBrushes[Idx]);
+            if (WeatherBrushes.IsValidIndex(Idx))
+            {
+                WeatherIcon->SetBrush(WeatherBrushes[Idx]);
+            }
         }
     }
 }

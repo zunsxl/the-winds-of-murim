@@ -2434,6 +2434,7 @@ double ComputeMeanL1DiffVsWorldGrid(TConstArrayView<FLinearColor> TerrainBaseCol
 float SampleDesktopLayerWeightAtWorld(ALandscape* Landscape, ULandscapeLayerInfoObject* LayerInfo,
                                       const FVector2D& WorldXY)
 {
+#if WITH_EDITOR
     if (!Landscape || !LayerInfo)
     {
         return 0.0f;
@@ -2452,6 +2453,11 @@ float SampleDesktopLayerWeightAtWorld(ALandscape* Landscape, ULandscapeLayerInfo
             return Comp->GetLayerWeightAtLocation(Probe, LayerInfo, nullptr, false);
         }
     }
+#else
+    (void)Landscape;
+    (void)LayerInfo;
+    (void)WorldXY;
+#endif
     return 0.0f;
 }
 

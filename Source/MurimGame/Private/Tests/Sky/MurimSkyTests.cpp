@@ -1340,6 +1340,7 @@ bool FMurimGameHomeValleySkyAndNiagaraTest::RunTest(const FString& Parameters)
                     {
                         return;
                     }
+#if WITH_EDITORONLY_DATA
                     for (const FNiagaraScriptDataInterfaceInfo& DIInfo : Script->GetCachedDefaultDataInterfaces())
                     {
                         if (const UNiagaraDataInterfaceTexture* TexDI =
@@ -1358,6 +1359,7 @@ bool FMurimGameHomeValleySkyAndNiagaraTest::RunTest(const FString& Parameters)
                             }
                         }
                     }
+#endif
 
                     TArray<FNiagaraVariable> RapidVars;
                     Script->RapidIterationParameters.GetParameters(RapidVars);
@@ -1507,6 +1509,7 @@ bool FMurimGameHomeValleySkyAndNiagaraTest::RunTest(const FString& Parameters)
         Harness.WorldSubsystem->SetUserPausedForTest(false);
         Harness.CameraPawn->SetPose(ForestXY, 0.0, 4000.0, 0.0);
         Harness.CameraPawn->InitializeFocusZFromGround();
+#if WITH_EDITOR
         if (UMaterial* LeafMat = LoadObject<UMaterial>(nullptr, TEXT("/Game/FX/M_FX_Leaves.M_FX_Leaves")))
         {
             if (FMaterialResource* LeafMatRes = LeafMat->GetMaterialResource(GMaxRHIShaderPlatform))
@@ -1514,6 +1517,7 @@ bool FMurimGameHomeValleySkyAndNiagaraTest::RunTest(const FString& Parameters)
                 LeafMatRes->FinishCompilation();
             }
         }
+#endif
         FlushRenderingCommands();
 #if WITH_EDITOR
         if (UNiagaraSystem* LeavesAsset = LeavesComp->GetAsset())

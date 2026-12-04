@@ -128,10 +128,19 @@ private:
     UPROPERTY(Transient)
     TArray<TObjectPtr<UTextBlock>> BuiltDescriptionBlocks;
 
+    UPROPERTY(Transient)
     FSlateBrush KeyCapBrush;
+
+    UPROPERTY(Transient)
     FSlateBrush PictoWheelBrush;
+
+    UPROPERTY(Transient)
     FSlateBrush PictoMiddleDragBrush;
+
+    UPROPERTY(Transient)
     FSlateBrush PictoLeftClickBrush;
+
+    UPROPERTY(Transient)
     FSlateBrush PictoScreenEdgeBrush;
 
     bool bResourcesLoaded = false;
