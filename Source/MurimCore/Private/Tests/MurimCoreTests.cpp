@@ -4,6 +4,8 @@
 #include "Sim/MurimSimTypes.h"
 #include "Sim/MurimWorldSim.h"
 
+#include <limits>
+
 #if WITH_DEV_AUTOMATION_TESTS
 
 namespace
@@ -852,6 +854,806 @@ bool FMurimCoreConfigValidationTest::RunTest(const FString& Parameters)
         TestTrue(TEXT("T-CORE-08: negative remainder"), Cross3.IsSet() && Cross3.GetValue() == TEXT("minSpellTicks"));
     }
 
+    return true;
+}
+
+// T-CORE-09: Config validation and cross-rules with extreme boundary values, non-finite doubles, and swapped bounds.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimCoreExtremeConfigBoundaryTest, "Murim.Core.T_CORE_09_ExtremeConfigBoundaries",
+                                 CoreTestFlags)
+
+bool FMurimCoreExtremeConfigBoundaryTest::RunTest(const FString& Parameters)
+{
+    const FClockConfig DefaultClock;
+    const FWeatherConfig DefaultWeather;
+
+    auto ExpectClockFail = [this](const FClockConfig& Cfg, const TCHAR* ExpectedField, const TCHAR* CaseLabel)
+    {
+        const TOptional<FString> Res = Cfg.Validate();
+        TestTrue(FString::Printf(TEXT("T-CORE-09 clock [%s] rejected"), CaseLabel), Res.IsSet());
+        if (Res.IsSet())
+        {
+            TestEqual(FString::Printf(TEXT("T-CORE-09 clock [%s] field"), CaseLabel), Res.GetValue(),
+                      FString(ExpectedField));
+        }
+    };
+
+    auto ExpectWeatherFail = [this](const FWeatherConfig& Cfg, const TCHAR* ExpectedField, const TCHAR* CaseLabel)
+    {
+        const TOptional<FString> Res = Cfg.Validate();
+        TestTrue(FString::Printf(TEXT("T-CORE-09 weather [%s] rejected"), CaseLabel), Res.IsSet());
+        if (Res.IsSet())
+        {
+            TestEqual(FString::Printf(TEXT("T-CORE-09 weather [%s] field"), CaseLabel), Res.GetValue(),
+                      FString(ExpectedField));
+        }
+    };
+
+    auto ExpectCrossFail = [this](const FClockConfig& Clk, const FWeatherConfig& Wth, const TCHAR* ExpectedField,
+                                  const TCHAR* CaseLabel)
+    {
+        const TOptional<FString> Res = ValidateClockWeatherCrossRules(Clk, Wth);
+        TestTrue(FString::Printf(TEXT("T-CORE-09 cross [%s] rejected"), CaseLabel), Res.IsSet());
+        if (Res.IsSet())
+        {
+            TestEqual(FString::Printf(TEXT("T-CORE-09 cross [%s] field"), CaseLabel), Res.GetValue(),
+                      FString(ExpectedField));
+        }
+    };
+
+    // Valid extreme inclusive boundaries for FClockConfig.
+    {
+        FClockConfig MinValid = DefaultClock;
+        MinValid.OrdinaryTicksPerSecond = 10;
+        MinValid.SpeedMultipliers = {1, 2, 3};
+        MinValid.DaysPerSeason = 2;
+        MinValid.StartTickOfDay = 2000;
+        MinValid.SeasonBlendTicks = 1000;
+        MinValid.LeafRampTicks = 1000;
+        MinValid.MaxRealDeltaSeconds = 0.05;
+        TestFalse(TEXT("T-CORE-09: min valid FClockConfig passes"), MinValid.Validate().IsSet());
+
+        FClockConfig MaxValid = DefaultClock;
+        MaxValid.OrdinaryTicksPerSecond = 1000;
+        MaxValid.SpeedMultipliers = {62, 63, 64};
+        MaxValid.DaysPerSeason = 30;
+        MaxValid.StartTickOfDay = 5000;
+        MaxValid.SeasonBlendTicks = 30 * TicksPerDay - 5000 - 1;
+        MaxValid.LeafRampTicks = 30 * 12000;
+        MaxValid.MaxRealDeltaSeconds = 1.0;
+        TestFalse(TEXT("T-CORE-09: max valid FClockConfig passes"), MaxValid.Validate().IsSet());
+    }
+
+    // Extreme integer boundaries on FClockConfig fields.
+    const int32 ExtremeInts[] = {MIN_int32, -1000, -1, 0, MAX_int32};
+    for (const int32 Val : ExtremeInts)
+    {
+        {
+            FClockConfig C = DefaultClock;
+            C.OrdinaryTicksPerSecond = Val;
+            ExpectClockFail(C, TEXT("ordinaryTicksPerSecond"), TEXT("ordinaryTicksPerSecond extreme"));
+        }
+        {
+            FClockConfig C = DefaultClock;
+            C.DaysPerSeason = Val;
+            ExpectClockFail(C, TEXT("daysPerSeason"), TEXT("daysPerSeason extreme"));
+        }
+        {
+            FClockConfig C = DefaultClock;
+            C.StartTickOfDay = Val;
+            ExpectClockFail(C, TEXT("startTickOfDay"), TEXT("startTickOfDay extreme"));
+        }
+        {
+            FClockConfig C = DefaultClock;
+            C.SeasonBlendTicks = Val;
+            ExpectClockFail(C, TEXT("seasonBlendTicks"), TEXT("seasonBlendTicks extreme"));
+        }
+        {
+            FClockConfig C = DefaultClock;
+            C.LeafRampTicks = Val;
+            ExpectClockFail(C, TEXT("leafRampTicks"), TEXT("leafRampTicks extreme"));
+        }
+        {
+            FClockConfig C = DefaultClock;
+            C.SpeedMultipliers = {Val, 3, 8};
+            if (Val < 1 || Val >= 3)
+            {
+                ExpectClockFail(C, TEXT("speedMultipliers"), TEXT("speedMultipliers[0] extreme"));
+            }
+            C.SpeedMultipliers = {1, 3, Val};
+            if (Val <= 3 || Val > 64)
+            {
+                ExpectClockFail(C, TEXT("speedMultipliers"), TEXT("speedMultipliers[2] extreme"));
+            }
+        }
+    }
+
+    // Swapped / empty / unsorted SpeedMultipliers and dependent SeasonBlendTicks/LeafRampTicks limits.
+    {
+        FClockConfig C = DefaultClock;
+        C.SpeedMultipliers.Empty();
+        ExpectClockFail(C, TEXT("speedMultipliers"), TEXT("empty speedMultipliers"));
+        C.SpeedMultipliers = {8, 3, 1};
+        ExpectClockFail(C, TEXT("speedMultipliers"), TEXT("reversed speedMultipliers"));
+    }
+    {
+        FClockConfig C = DefaultClock;
+        C.DaysPerSeason = 2;
+        C.StartTickOfDay = 5000;
+        C.SeasonBlendTicks = 2 * TicksPerDay - 5000;
+        ExpectClockFail(C, TEXT("seasonBlendTicks"), TEXT("seasonBlendTicks exceeds Days*24000-Start"));
+        C.SeasonBlendTicks = 1000;
+        C.LeafRampTicks = 2 * 12000 + 1;
+        ExpectClockFail(C, TEXT("leafRampTicks"), TEXT("leafRampTicks exceeds Days*12000"));
+    }
+
+    // Extreme doubles (0, -0, negative, NaN, +Inf, -Inf, DBL_MAX) on MaxRealDeltaSeconds.
+    const double ExtremeDoubles[] = {
+        0.0,
+        -0.0,
+        -1.0,
+        -std::numeric_limits<double>::max(),
+        std::numeric_limits<double>::max(),
+        std::numeric_limits<double>::quiet_NaN(),
+        std::numeric_limits<double>::infinity(),
+        -std::numeric_limits<double>::infinity(),
+    };
+    for (const double Val : ExtremeDoubles)
+    {
+        FClockConfig C = DefaultClock;
+        C.MaxRealDeltaSeconds = Val;
+        ExpectClockFail(C, TEXT("maxRealDeltaSeconds"), TEXT("maxRealDeltaSeconds extreme"));
+    }
+
+    // Valid extreme inclusive boundaries for FWeatherConfig.
+    {
+        FWeatherConfig MinW = DefaultWeather;
+        MinW.SpellsPerSeason = 5;
+        MinW.BagSpring = {1, 2, 1, 1, 0};
+        MinW.BagSummer = {1, 1, 2, 1, 0};
+        MinW.BagAutumn = {2, 1, 1, 1, 0};
+        MinW.BagWinter = {1, 1, 1, 1, 1};
+        MinW.MinSpellTicks = 2000;
+        MinW.SpellUnitTicks = 100;
+        MinW.TransitionTicks = 500;
+        MinW.WetGainPerStep = 1;
+        MinW.WetFromMeltPerStep = 0;
+        MinW.DryPerStep = 1;
+        MinW.SnowGainPerStep = 1;
+        MinW.SnowMeltWinterPerStep = 1;
+        MinW.SnowMeltOtherPerStep = 1;
+        MinW.SnowMeltRainPerStep = 1;
+        TestFalse(TEXT("T-CORE-09: min valid FWeatherConfig passes"), MinW.Validate().IsSet());
+
+        FWeatherConfig MaxW = DefaultWeather;
+        MaxW.SpellsPerSeason = 32;
+        MaxW.BagSpring = {29, 1, 1, 1, 0};
+        MaxW.BagSummer = {1, 29, 1, 1, 0};
+        MaxW.BagAutumn = {1, 1, 29, 1, 0};
+        MaxW.BagWinter = {1, 1, 1, 1, 28};
+        MaxW.MinSpellTicks = 48000;
+        MaxW.SpellUnitTicks = 8000;
+        MaxW.TransitionTicks = 48000;
+        MaxW.WetGainPerStep = MaxSurfacePpm;
+        MaxW.WetFromMeltPerStep = MaxSurfacePpm;
+        MaxW.DryPerStep = MaxSurfacePpm;
+        MaxW.SnowGainPerStep = MaxSurfacePpm;
+        MaxW.SnowMeltWinterPerStep = MaxSurfacePpm;
+        MaxW.SnowMeltOtherPerStep = MaxSurfacePpm;
+        MaxW.SnowMeltRainPerStep = MaxSurfacePpm;
+        TestFalse(TEXT("T-CORE-09: max valid FWeatherConfig passes"), MaxW.Validate().IsSet());
+    }
+
+    // Extreme integer boundaries on FWeatherConfig fields.
+    for (const int32 Val : ExtremeInts)
+    {
+        {
+            FWeatherConfig W = DefaultWeather;
+            W.SpellsPerSeason = Val;
+            ExpectWeatherFail(W, TEXT("spellsPerSeason"), TEXT("spellsPerSeason extreme"));
+        }
+        {
+            FWeatherConfig W = DefaultWeather;
+            W.BagSpring = {Val, 1, 2, 2, 0};
+            ExpectWeatherFail(W, TEXT("bagSpring"), TEXT("bagSpring extreme"));
+        }
+        {
+            FWeatherConfig W = DefaultWeather;
+            W.BagWinter = {2, 2, 1, 1, Val};
+            ExpectWeatherFail(W, TEXT("bagWinter"), TEXT("bagWinter snow extreme"));
+        }
+        {
+            FWeatherConfig W = DefaultWeather;
+            W.MinSpellTicks = Val;
+            ExpectWeatherFail(W, TEXT("minSpellTicks"), TEXT("minSpellTicks extreme"));
+        }
+        {
+            FWeatherConfig W = DefaultWeather;
+            W.SpellUnitTicks = Val;
+            ExpectWeatherFail(W, TEXT("spellUnitTicks"), TEXT("spellUnitTicks extreme"));
+        }
+        {
+            FWeatherConfig W = DefaultWeather;
+            W.TransitionTicks = Val;
+            ExpectWeatherFail(W, TEXT("transitionTicks"), TEXT("transitionTicks extreme"));
+        }
+
+        {
+            FWeatherConfig W = DefaultWeather;
+            W.WetGainPerStep = Val;
+            ExpectWeatherFail(W, TEXT("wetGainPerStep"), TEXT("wetGainPerStep extreme"));
+        }
+        if (Val != 0)
+        {
+            FWeatherConfig W = DefaultWeather;
+            W.WetFromMeltPerStep = Val;
+            ExpectWeatherFail(W, TEXT("wetFromMeltPerStep"), TEXT("wetFromMeltPerStep extreme"));
+        }
+        {
+            FWeatherConfig W = DefaultWeather;
+            W.DryPerStep = Val;
+            ExpectWeatherFail(W, TEXT("dryPerStep"), TEXT("dryPerStep extreme"));
+        }
+        {
+            FWeatherConfig W = DefaultWeather;
+            W.SnowGainPerStep = Val;
+            ExpectWeatherFail(W, TEXT("snowGainPerStep"), TEXT("snowGainPerStep extreme"));
+        }
+        {
+            FWeatherConfig W = DefaultWeather;
+            W.SnowMeltWinterPerStep = Val;
+            ExpectWeatherFail(W, TEXT("snowMeltWinterPerStep"), TEXT("snowMeltWinterPerStep extreme"));
+        }
+        {
+            FWeatherConfig W = DefaultWeather;
+            W.SnowMeltOtherPerStep = Val;
+            ExpectWeatherFail(W, TEXT("snowMeltOtherPerStep"), TEXT("snowMeltOtherPerStep extreme"));
+        }
+        {
+            FWeatherConfig W = DefaultWeather;
+            W.SnowMeltRainPerStep = Val;
+            ExpectWeatherFail(W, TEXT("snowMeltRainPerStep"), TEXT("snowMeltRainPerStep extreme"));
+        }
+    }
+
+    // Empty / oversized / snow-rule bags and swapped TransitionTicks > MinSpellTicks bound.
+    {
+        FWeatherConfig W = DefaultWeather;
+        W.BagSpring.Empty();
+        ExpectWeatherFail(W, TEXT("bagSpring"), TEXT("empty bagSpring"));
+        W = DefaultWeather;
+        W.BagSummer = {4, 1, 2, 1, 0, 0};
+        ExpectWeatherFail(W, TEXT("bagSummer"), TEXT("6-element bagSummer"));
+        W = DefaultWeather;
+        W.MinSpellTicks = 2000;
+        W.TransitionTicks = 3000; // Swapped relative to MinSpellTicks ceiling.
+        ExpectWeatherFail(W, TEXT("transitionTicks"), TEXT("transitionTicks > minSpellTicks"));
+    }
+
+    // Extreme cross-rule checks: zero/negative SpellUnitTicks, MIN_int32/MAX_int32, non-divisible remainder,
+    // and swapped bounds.
+    {
+        FClockConfig C = DefaultClock;
+        FWeatherConfig W = DefaultWeather;
+        W.SpellUnitTicks = 0;
+        ExpectCrossFail(C, W, TEXT("spellUnitTicks"), TEXT("SpellUnitTicks == 0"));
+
+        W.SpellUnitTicks = -1;
+        ExpectCrossFail(C, W, TEXT("spellUnitTicks"), TEXT("SpellUnitTicks == -1"));
+
+        W.SpellUnitTicks = MIN_int32;
+        ExpectCrossFail(C, W, TEXT("spellUnitTicks"), TEXT("SpellUnitTicks == MIN_int32"));
+    }
+    {
+        FClockConfig C = DefaultClock;
+        FWeatherConfig W = DefaultWeather;
+        W.SpellUnitTicks = 7999; // 144000 - 64000 = 80000; 80000 % 7999 != 0
+        ExpectCrossFail(C, W, TEXT("spellUnitTicks"), TEXT("Remainder % SpellUnitTicks != 0"));
+
+        C.DaysPerSeason = 7; // SeasonTicks = 168000, Remainder = 104000; 104000 % 3000 != 0
+        W.SpellUnitTicks = 3000;
+        ExpectCrossFail(C, W, TEXT("spellUnitTicks"), TEXT("7-day season non-divisible"));
+    }
+    {
+        FClockConfig C = DefaultClock;
+        FWeatherConfig W = DefaultWeather;
+        C.StartTickOfDay = 5000;
+        W.MinSpellTicks = 2000; // StartTickOfDay >= MinSpellTicks (swapped bound)
+        ExpectCrossFail(C, W, TEXT("minSpellTicks"), TEXT("StartTickOfDay >= MinSpellTicks"));
+
+        C.StartTickOfDay = MAX_int32;
+        W.MinSpellTicks = MAX_int32;
+        ExpectCrossFail(C, W, TEXT("minSpellTicks"), TEXT("MAX_int32 StartTickOfDay == MinSpellTicks"));
+
+        C.StartTickOfDay = MIN_int32;
+        W.MinSpellTicks = MIN_int32;
+        ExpectCrossFail(C, W, TEXT("minSpellTicks"), TEXT("MIN_int32 StartTickOfDay == MinSpellTicks"));
+
+        C.StartTickOfDay = MIN_int32;
+        C.DaysPerSeason = MAX_int32;
+        W.SpellsPerSeason = MAX_int32;
+        W.MinSpellTicks = MAX_int32;
+        W.SpellUnitTicks = MAX_int32;
+        ExpectCrossFail(C, W, TEXT("minSpellTicks"), TEXT("MAX_int32 product remainder negative without overflow"));
+
+        C.StartTickOfDay = MIN_int32;
+        C.DaysPerSeason = MIN_int32;
+        W.SpellsPerSeason = MIN_int32;
+        W.MinSpellTicks = MAX_int32;
+        W.SpellUnitTicks = 1;
+        // (-2147483648 * 24000) - (-2147483648 * 2147483647) > 0, divisible by 1; must complete with no int64 UB.
+        TestFalse(TEXT("T-CORE-09: MIN_int32*MAX_int32 cross-rule completes without overflow"),
+                  ValidateClockWeatherCrossRules(C, W).IsSet());
+    }
+
+    return true;
+}
+
+// T-CORE-10: 10-year (40 seasons, 240 days, 5,760,000 ticks) deterministic simulation with mixed Advance/AdvanceTicks.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimCoreTenYearDeterminismTest, "Murim.Core.T_CORE_10_TenYearDeterminism",
+                                 CoreTestFlags)
+
+bool FMurimCoreTenYearDeterminismTest::RunTest(const FString& Parameters)
+{
+    constexpr int32 TotalYears = 10;
+    constexpr int32 SeasonsPerYear = NumSeasons;
+    constexpr int32 TotalSeasons = TotalYears * SeasonsPerYear; // 40
+    const int64 SeasonTicks = int64(FClockConfig().DaysPerSeason) * int64(TicksPerDay); // 144,000
+    const int64 YearTicks = SeasonTicks * int64(SeasonsPerYear);                       // 576,000
+
+    FWorldSim Sim42A(42);
+    FWorldSim Sim42B(42);
+    FWorldSim Sim43(43);
+    Sim42A.SetHold(EHold::Loading, false);
+    Sim42B.SetHold(EHold::Loading, false);
+    Sim43.SetHold(EHold::Loading, false);
+
+    // Year 1 Season 0 spell sequence: seed 42 matches itself, seed 43 diverges.
+    bool bSeed43DivergedSeason0 = false;
+    for (int32 SpellIdx = 0; SpellIdx < 8; ++SpellIdx)
+    {
+        const FWeatherSpell S42A = Sim42A.GetSpell(SpellIdx);
+        const FWeatherSpell S42B = Sim42B.GetSpell(SpellIdx);
+        const FWeatherSpell S43 = Sim43.GetSpell(SpellIdx);
+        TestTrue(TEXT("T-CORE-10: seed 42 Season 0 spell weather identical"), S42A.Weather == S42B.Weather);
+        TestEqual(TEXT("T-CORE-10: seed 42 Season 0 spell length identical"), S42A.LengthTicks, S42B.LengthTicks);
+        if (S42A.Weather != S43.Weather || S42A.LengthTicks != S43.LengthTicks)
+        {
+            bSeed43DivergedSeason0 = true;
+        }
+    }
+    TestTrue(TEXT("T-CORE-10: seed 43 diverges on Year 1 Season 0 spell sequence"), bSeed43DivergedSeason0);
+
+    bool YearHasWeather42[NumWeatherTypes] = {};
+    bool YearHasWeather43[NumWeatherTypes] = {};
+    const EClockSpeed Speeds[] = {EClockSpeed::Ordinary, EClockSpeed::Fast, EClockSpeed::Fastest};
+
+    for (int32 SeasonIdx = 0; SeasonIdx < TotalSeasons; ++SeasonIdx)
+    {
+        TestEqual(TEXT("T-CORE-10: Sim42A 8 spells"), Sim42A.GetCurrentSpellCount(), 8);
+        TestEqual(TEXT("T-CORE-10: Sim42B 8 spells"), Sim42B.GetCurrentSpellCount(), 8);
+        TestEqual(TEXT("T-CORE-10: Sim43 8 spells"), Sim43.GetCurrentSpellCount(), 8);
+
+        for (int32 SpellIdx = 0; SpellIdx < 8; ++SpellIdx)
+        {
+            const FWeatherSpell S42A = Sim42A.GetSpell(SpellIdx);
+            const FWeatherSpell S42B = Sim42B.GetSpell(SpellIdx);
+            const FWeatherSpell S43 = Sim43.GetSpell(SpellIdx);
+            TestTrue(TEXT("T-CORE-10: seed 42 spell weather identical across 40 seasons"),
+                     S42A.Weather == S42B.Weather);
+            TestEqual(TEXT("T-CORE-10: seed 42 spell length identical across 40 seasons"), S42A.LengthTicks,
+                      S42B.LengthTicks);
+            YearHasWeather42[static_cast<int32>(S42A.Weather)] = true;
+            YearHasWeather43[static_cast<int32>(S43.Weather)] = true;
+        }
+
+        const int64 NextSeasonTick = int64(SeasonIdx + 1) * SeasonTicks;
+
+        // Run 42A: mix Advance(1/60) at rotating speeds with AdvanceTicks chunks.
+        Sim42A.SelectSpeed(Speeds[SeasonIdx % 3]);
+        for (int32 Frame = 0; Frame < 900; ++Frame)
+        {
+            Sim42A.Advance(1.0 / 60.0);
+        }
+        if (Sim42A.GetTick() + 1777 < NextSeasonTick)
+        {
+            Sim42A.AdvanceTicks(1777);
+        }
+        Sim42A.AdvanceTicks(NextSeasonTick - Sim42A.GetTick());
+
+        // Run 42B: different mix of Advance(1/60) frame counts/speeds and AdvanceTicks chunks.
+        Sim42B.SelectSpeed(Speeds[(SeasonIdx + 1) % 3]);
+        for (int32 Frame = 0; Frame < 450; ++Frame)
+        {
+            Sim42B.Advance(1.0 / 60.0);
+        }
+        Sim42B.SelectSpeed(Speeds[(SeasonIdx + 2) % 3]);
+        for (int32 Frame = 0; Frame < 600; ++Frame)
+        {
+            Sim42B.Advance(1.0 / 60.0);
+        }
+        if (Sim42B.GetTick() + 5000 < NextSeasonTick)
+        {
+            Sim42B.AdvanceTicks(5000);
+        }
+        Sim42B.AdvanceTicks(NextSeasonTick - Sim42B.GetTick());
+
+        // Run 43: advance to the same season boundary.
+        Sim43.SelectSpeed(EClockSpeed::Fastest);
+        for (int32 Frame = 0; Frame < 600; ++Frame)
+        {
+            Sim43.Advance(1.0 / 60.0);
+        }
+        Sim43.AdvanceTicks(NextSeasonTick - Sim43.GetTick());
+
+        if ((SeasonIdx % SeasonsPerYear) == (SeasonsPerYear - 1))
+        {
+            const int32 CompletedYear = SeasonIdx / SeasonsPerYear + 1;
+            for (int32 W = 0; W < NumWeatherTypes; ++W)
+            {
+                TestTrue(FString::Printf(TEXT("T-CORE-10: seed 42 year %d has weather %d"), CompletedYear, W),
+                         YearHasWeather42[W]);
+                TestTrue(FString::Printf(TEXT("T-CORE-10: seed 43 year %d has weather %d"), CompletedYear, W),
+                         YearHasWeather43[W]);
+                YearHasWeather42[W] = false;
+                YearHasWeather43[W] = false;
+            }
+
+            const int64 ExpectedBoundaryTick = int64(CompletedYear) * YearTicks;
+            TestEqual(TEXT("T-CORE-10: Sim42A year boundary tick"), Sim42A.GetTick(), ExpectedBoundaryTick);
+            TestEqual(TEXT("T-CORE-10: Sim42B year boundary tick"), Sim42B.GetTick(), ExpectedBoundaryTick);
+
+            const FCalendarDate D42A = Sim42A.GetDate();
+            const FCalendarDate D42B = Sim42B.GetDate();
+            TestEqual(TEXT("T-CORE-10: boundary Year"), D42A.Year, int64(CompletedYear + 1));
+            TestTrue(TEXT("T-CORE-10: bit-identical Date at year boundary"), DatesEqual(D42A, D42B));
+
+            const FSeasonBlend B42A = Sim42A.GetSeasonBlend();
+            const FSeasonBlend B42B = Sim42B.GetSeasonBlend();
+            TestTrue(TEXT("T-CORE-10: bit-identical SeasonBlend at year boundary"), SeasonBlendsEqual(B42A, B42B));
+
+            const FWeatherSample W42A = Sim42A.GetWeather();
+            const FWeatherSample W42B = Sim42B.GetWeather();
+            TestTrue(TEXT("T-CORE-10: bit-identical WeatherSample at year boundary"), WeatherSamplesEqual(W42A, W42B));
+
+            const FSurfaceState S42A = Sim42A.GetSurface();
+            const FSurfaceState S42B = Sim42B.GetSurface();
+            TestEqual(TEXT("T-CORE-10: bit-identical WetnessPpm at year boundary"), S42A.WetnessPpm, S42B.WetnessPpm);
+            TestEqual(TEXT("T-CORE-10: bit-identical SnowPpm at year boundary"), S42A.SnowPpm, S42B.SnowPpm);
+        }
+    }
+
+    // Advance the remaining 2,400 ticks so exactly 5,760,000 ticks have elapsed since StartTickOfDay (2,400).
+    Sim42A.AdvanceTicks(2400);
+    Sim42B.AdvanceTicks(2400);
+    TestEqual(TEXT("T-CORE-10: final tick after 5,760,000 elapsed ticks"), Sim42A.GetTick(),
+              YearTicks * int64(TotalYears) + int64(FClockConfig().StartTickOfDay));
+    TestTrue(TEXT("T-CORE-10: bit-identical final state after 5,760,000 ticks"), SimStatesEqual(Sim42A, Sim42B));
+
+    return true;
+}
+
+// T-CORE-11: Exhaustive 8-hold-bitmask x UserPaused x Speed (48 states) and all hold-flag permutations.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimCoreHoldMatrixTest, "Murim.Core.T_CORE_11_ExhaustiveHoldMatrix", CoreTestFlags)
+
+bool FMurimCoreHoldMatrixTest::RunTest(const FString& Parameters)
+{
+    const EHold HoldFlags[3] = {EHold::Loading, EHold::Menu, EHold::Unfocused};
+    const EClockSpeed Speeds[3] = {EClockSpeed::Ordinary, EClockSpeed::Fast, EClockSpeed::Fastest};
+    const int32 Permutations[6][3] = {
+        {0, 1, 2}, {0, 2, 1}, {1, 0, 2}, {1, 2, 0}, {2, 0, 1}, {2, 1, 0},
+    };
+
+    auto ApplyHoldMask = [&HoldFlags](FWorldSim& Sim, uint8 Mask, const int32 Order[3])
+    {
+        for (int32 Step = 0; Step < 3; ++Step)
+        {
+            const int32 BitIdx = Order[Step];
+            const bool bOn = (Mask & (1u << BitIdx)) != 0;
+            Sim.SetHold(HoldFlags[BitIdx], bOn);
+        }
+    };
+
+    // 1. All 48 states: 8 hold masks x 2 UserPaused x 3 Speeds.
+    for (uint8 Mask = 0; Mask < 8; ++Mask)
+    {
+        for (int32 PausedInt = 0; PausedInt < 2; ++PausedInt)
+        {
+            const bool bUserPaused = (PausedInt != 0);
+            for (const EClockSpeed Speed : Speeds)
+            {
+                FWorldSim Sim(1);
+                Sim.SelectSpeed(Speed);
+                if (bUserPaused)
+                {
+                    Sim.TogglePause();
+                }
+                ApplyHoldMask(Sim, Mask, Permutations[0]);
+
+                const bool bExpectedRunning = (Mask == 0 && !bUserPaused);
+                TestEqual(TEXT("T-CORE-11: Holds bitmask"), static_cast<uint8>(Sim.GetHolds()), Mask);
+                TestEqual(TEXT("T-CORE-11: UserPaused preserved"), Sim.IsUserPaused(), bUserPaused);
+                TestEqual(TEXT("T-CORE-11: Speed preserved"), static_cast<uint8>(Sim.GetSpeed()),
+                          static_cast<uint8>(Speed));
+                TestEqual(TEXT("T-CORE-11: IsRunning == (HoldMask == 0 && !UserPaused)"), Sim.IsRunning(),
+                          bExpectedRunning);
+
+                const int64 BeforeTick = Sim.GetTick();
+                Sim.Advance(0.25);
+                Sim.AdvanceTicks(100);
+                if (bExpectedRunning)
+                {
+                    TestTrue(TEXT("T-CORE-11: ticks advance when running"), Sim.GetTick() > BeforeTick);
+                }
+                else
+                {
+                    TestEqual(TEXT("T-CORE-11: zero ticks advance when held or paused"), Sim.GetTick(), BeforeTick);
+                }
+            }
+        }
+    }
+
+    // 2. Exhaustive mask-to-mask transitions across all 6 permutations of setting and clearing hold flags.
+    for (int32 PausedInt = 0; PausedInt < 2; ++PausedInt)
+    {
+        const bool bUserPaused = (PausedInt != 0);
+        for (const EClockSpeed Speed : Speeds)
+        {
+            for (uint8 FromMask = 0; FromMask < 8; ++FromMask)
+            {
+                for (uint8 ToMask = 0; ToMask < 8; ++ToMask)
+                {
+                    for (int32 PermIdx = 0; PermIdx < 6; ++PermIdx)
+                    {
+                        FWorldSim Sim(1);
+                        Sim.SelectSpeed(Speed);
+                        if (bUserPaused)
+                        {
+                            Sim.TogglePause();
+                        }
+                        ApplyHoldMask(Sim, FromMask, Permutations[PermIdx]);
+
+                        uint8 TrackingMask = FromMask;
+                        for (int32 Step = 0; Step < 3; ++Step)
+                        {
+                            const int32 BitIdx = Permutations[PermIdx][Step];
+                            const bool bOn = (ToMask & (1u << BitIdx)) != 0;
+                            Sim.SetHold(HoldFlags[BitIdx], bOn);
+                            if (bOn)
+                            {
+                                TrackingMask |= static_cast<uint8>(1u << BitIdx);
+                            }
+                            else
+                            {
+                                TrackingMask &= static_cast<uint8>(~(1u << BitIdx));
+                            }
+                            TestEqual(TEXT("T-CORE-11: intermediate Holds match"), static_cast<uint8>(Sim.GetHolds()),
+                                      TrackingMask);
+                            TestEqual(TEXT("T-CORE-11: intermediate IsRunning"), Sim.IsRunning(),
+                                      TrackingMask == 0 && !bUserPaused);
+                        }
+
+                        // Clear all holds in reverse-index permutation order and verify pre-hold state restoration.
+                        ApplyHoldMask(Sim, 0, Permutations[5 - PermIdx]);
+                        TestEqual(TEXT("T-CORE-11: cleared Holds == None"), static_cast<uint8>(Sim.GetHolds()),
+                                  uint8(0));
+                        TestEqual(TEXT("T-CORE-11: restored UserPaused"), Sim.IsUserPaused(), bUserPaused);
+                        TestEqual(TEXT("T-CORE-11: restored Speed"), static_cast<uint8>(Sim.GetSpeed()),
+                                  static_cast<uint8>(Speed));
+                        TestEqual(TEXT("T-CORE-11: restored IsRunning"), Sim.IsRunning(), !bUserPaused);
+                    }
+                }
+            }
+        }
+    }
+
+    return true;
+}
+
+// T-CORE-12: Same-weather transitions, rapid 1-tick DevSetWeather overrides, and 100k-tick surface saturation clamps.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimCoreWeatherAndSurfaceSaturationTest,
+                                 "Murim.Core.T_CORE_12_WeatherAndSurfaceSaturation", CoreTestFlags)
+
+bool FMurimCoreWeatherAndSurfaceSaturationTest::RunTest(const FString& Parameters)
+{
+#if !UE_BUILD_SHIPPING
+    auto AssertValidSample = [this](const FWeatherSample& S, const TCHAR* Context)
+    {
+        TestTrue(Context, S.BlendPermille >= 0 && S.BlendPermille <= 1000);
+        TestTrue(Context, S.RainPermille >= 0 && S.RainPermille <= 1000);
+        TestTrue(Context, S.SnowPermille >= 0 && S.SnowPermille <= 1000);
+        TestTrue(Context, S.RainPermille + S.SnowPermille <= 1000);
+        const double BlendFloat = static_cast<double>(S.BlendPermille) / 1000.0;
+        const double RainFloat = static_cast<double>(S.RainPermille) / 1000.0;
+        const double SnowFloat = static_cast<double>(S.SnowPermille) / 1000.0;
+        TestTrue(Context, FMath::IsFinite(BlendFloat) && BlendFloat >= 0.0 && BlendFloat <= 1.0);
+        TestTrue(Context, FMath::IsFinite(RainFloat) && RainFloat >= 0.0 && RainFloat <= 1.0);
+        TestTrue(Context, FMath::IsFinite(SnowFloat) && SnowFloat >= 0.0 && SnowFloat <= 1.0);
+    };
+
+    // 1. Same-weather transitions (Snow->Snow in Winter, Mist->Mist in Spring/Summer) preserve BlendPermille == 1000.
+    {
+        FWorldSim Sim(1);
+        Sim.SetHold(EHold::Loading, false);
+        TestTrue(TEXT("T-CORE-12: Winter tick 0"), Sim.DevSetTime(1, ESeason::Winter, 1, 0));
+        const TPair<EWeather, int32> WinterSnowPairs[] = {
+            {EWeather::Snow, 72000},
+            {EWeather::Snow, 72000},
+        };
+        TestTrue(TEXT("T-CORE-12: Snow->Snow season setup"),
+                 Sim.DevSetSeasonSpells(ESeason::Winter, WinterSnowPairs, EWeather::Snow));
+        FWeatherSample S = Sim.GetWeather();
+        TestEqual(TEXT("T-CORE-12: Snow->Snow at tick 0 Current"), static_cast<uint8>(S.Current),
+                  static_cast<uint8>(EWeather::Snow));
+        TestEqual(TEXT("T-CORE-12: Snow->Snow at tick 0 Blend == 1000"), S.BlendPermille, 1000);
+        TestEqual(TEXT("T-CORE-12: Snow->Snow at tick 0 SnowPermille == 1000"), S.SnowPermille, 1000);
+
+        Sim.AdvanceTicks(72000);
+        S = Sim.GetWeather();
+        TestEqual(TEXT("T-CORE-12: Snow->Snow spell boundary Blend == 1000"), S.BlendPermille, 1000);
+        TestEqual(TEXT("T-CORE-12: Snow->Snow spell boundary SnowPermille == 1000"), S.SnowPermille, 1000);
+        TestTrue(TEXT("T-CORE-12: DevSetWeather(Snow) on Snow succeeds"), Sim.DevSetWeather(EWeather::Snow));
+        TestEqual(TEXT("T-CORE-12: DevSetWeather(Snow->Snow) Blend == 1000"), Sim.GetWeather().BlendPermille, 1000);
+
+        TestTrue(TEXT("T-CORE-12: Spring tick 0"), Sim.DevSetTime(1, ESeason::Spring, 1, 0));
+        const TPair<EWeather, int32> SpringMistPairs[] = {
+            {EWeather::Mist, 72000},
+            {EWeather::Mist, 72000},
+        };
+        TestTrue(TEXT("T-CORE-12: Mist->Mist season setup"),
+                 Sim.DevSetSeasonSpells(ESeason::Spring, SpringMistPairs, EWeather::Mist));
+        S = Sim.GetWeather();
+        TestEqual(TEXT("T-CORE-12: Mist->Mist at tick 0 Blend == 1000"), S.BlendPermille, 1000);
+        Sim.AdvanceTicks(72000);
+        S = Sim.GetWeather();
+        TestEqual(TEXT("T-CORE-12: Mist->Mist spell boundary Blend == 1000"), S.BlendPermille, 1000);
+        TestEqual(TEXT("T-CORE-12: Mist->Mist RainPermille == 0"), S.RainPermille, 0);
+        TestEqual(TEXT("T-CORE-12: Mist->Mist SnowPermille == 0"), S.SnowPermille, 0);
+        TestTrue(TEXT("T-CORE-12: DevSetWeather(Mist) on Mist succeeds"), Sim.DevSetWeather(EWeather::Mist));
+        TestEqual(TEXT("T-CORE-12: DevSetWeather(Mist->Mist) Blend == 1000"), Sim.GetWeather().BlendPermille, 1000);
+    }
+
+    // 2. Rapid 1-tick back-to-back DevSetWeather overrides and monotonic completion without NaN or negative weights.
+    {
+        FWorldSim Sim(1);
+        Sim.SetHold(EHold::Loading, false);
+        TestTrue(TEXT("T-CORE-12: jump to Winter for rapid overrides"), Sim.DevSetTime(1, ESeason::Winter, 1, 0));
+        const TPair<EWeather, int32> LongClear[] = {{EWeather::Clear, 144000}};
+        TestTrue(TEXT("T-CORE-12: install long Clear"),
+                 Sim.DevSetSeasonSpells(ESeason::Winter, LongClear, EWeather::Clear));
+
+        const EWeather RapidSequence[] = {
+            EWeather::Rain,     EWeather::Snow,     EWeather::Mist, EWeather::Overcast, EWeather::Rain,
+            EWeather::Clear,    EWeather::Snow,     EWeather::Rain, EWeather::Mist,     EWeather::Snow,
+            EWeather::Overcast, EWeather::Rain,
+        };
+        for (const EWeather W : RapidSequence)
+        {
+            TestTrue(TEXT("T-CORE-12: rapid DevSetWeather succeeds"), Sim.DevSetWeather(W));
+            AssertValidSample(Sim.GetWeather(), TEXT("T-CORE-12: rapid override sample valid"));
+            Sim.AdvanceTicks(1);
+            AssertValidSample(Sim.GetWeather(), TEXT("T-CORE-12: post-1-tick rapid override sample valid"));
+        }
+
+        // Transition from final Rain override to Snow, then step 1 tick at a time across full TransitionTicks.
+        TestTrue(TEXT("T-CORE-12: DevSetWeather(Snow) after rapid sequence"), Sim.DevSetWeather(EWeather::Snow));
+        FWeatherSample PrevSample = Sim.GetWeather();
+        AssertValidSample(PrevSample, TEXT("T-CORE-12: Rain->Snow start sample valid"));
+        TestEqual(TEXT("T-CORE-12: Rain->Snow Blend starts at 0"), PrevSample.BlendPermille, 0);
+        TestEqual(TEXT("T-CORE-12: Rain->Snow RainPermille starts at 1000"), PrevSample.RainPermille, 1000);
+        TestEqual(TEXT("T-CORE-12: Rain->Snow SnowPermille starts at 0"), PrevSample.SnowPermille, 0);
+
+        const int32 TransitionTicks = Sim.GetWeatherConfig().TransitionTicks;
+        for (int32 T = 1; T <= TransitionTicks + 10; ++T)
+        {
+            Sim.AdvanceTicks(1);
+            const FWeatherSample Cur = Sim.GetWeather();
+            AssertValidSample(Cur, TEXT("T-CORE-12: monotonic blend sample valid"));
+            TestTrue(TEXT("T-CORE-12: BlendPermille monotonically non-decreasing"),
+                     Cur.BlendPermille >= PrevSample.BlendPermille);
+            TestTrue(TEXT("T-CORE-12: SnowPermille monotonically non-decreasing"),
+                     Cur.SnowPermille >= PrevSample.SnowPermille);
+            TestTrue(TEXT("T-CORE-12: RainPermille monotonically non-increasing"),
+                     Cur.RainPermille <= PrevSample.RainPermille);
+            PrevSample = Cur;
+        }
+        TestEqual(TEXT("T-CORE-12: Rain->Snow completes Blend == 1000"), PrevSample.BlendPermille, 1000);
+        TestEqual(TEXT("T-CORE-12: Rain->Snow completes Snow == 1000"), PrevSample.SnowPermille, 1000);
+        TestEqual(TEXT("T-CORE-12: Rain->Snow completes Rain == 0"), PrevSample.RainPermille, 0);
+    }
+
+    // 3. Surface saturation clamps [0, 1,000,000] over 100,000 Rain, Dry, and Snow ticks.
+    auto AssertSurfaceInBounds = [this](const FSurfaceState& Surf, const TCHAR* Context)
+    {
+        TestTrue(Context, Surf.WetnessPpm >= 0 && Surf.WetnessPpm <= MaxSurfacePpm);
+        TestTrue(Context, Surf.SnowPpm >= 0 && Surf.SnowPpm <= MaxSurfacePpm);
+    };
+
+    // 3a. 100,000 Rain ticks in Spring from (0, 0): saturates at 1,000,000 and blocks further gain.
+    {
+        FWorldSim Sim(1);
+        Sim.SetHold(EHold::Loading, false);
+        TestTrue(TEXT("T-CORE-12: Spring tick 0 for 100k Rain"), Sim.DevSetTime(1, ESeason::Spring, 1, 0));
+        const TPair<EWeather, int32> RainAll[] = {{EWeather::Rain, 144000}};
+        TestTrue(TEXT("T-CORE-12: install Spring Rain"),
+                 Sim.DevSetSeasonSpells(ESeason::Spring, RainAll, EWeather::Rain));
+        Sim.DevSetSurface(0, 0);
+
+        for (int32 T = 0; T < 100000; T += 10)
+        {
+            Sim.AdvanceTicks(10);
+            const FSurfaceState S = Sim.GetSurface();
+            AssertSurfaceInBounds(S, TEXT("T-CORE-12: 100k Rain bounds"));
+            if (T + 10 >= 2000)
+            {
+                TestEqual(TEXT("T-CORE-12: Wetness == 1,000,000 blocks further gain"), S.WetnessPpm, MaxSurfacePpm);
+            }
+            TestEqual(TEXT("T-CORE-12: Snow stays 0 during Spring Rain"), S.SnowPpm, 0);
+        }
+    }
+
+    // 3b. 100,000 Dry (Clear) ticks in Spring from (1,000,000, 0): clamps at 0 without underflow.
+    {
+        FWorldSim Sim(1);
+        Sim.SetHold(EHold::Loading, false);
+        TestTrue(TEXT("T-CORE-12: Spring tick 0 for 100k Dry"), Sim.DevSetTime(1, ESeason::Spring, 1, 0));
+        const TPair<EWeather, int32> ClearAll[] = {{EWeather::Clear, 144000}};
+        TestTrue(TEXT("T-CORE-12: install Spring Clear"),
+                 Sim.DevSetSeasonSpells(ESeason::Spring, ClearAll, EWeather::Clear));
+        Sim.DevSetSurface(MaxSurfacePpm, 0);
+
+        for (int32 T = 0; T < 100000; T += 10)
+        {
+            Sim.AdvanceTicks(10);
+            const FSurfaceState S = Sim.GetSurface();
+            AssertSurfaceInBounds(S, TEXT("T-CORE-12: 100k Dry bounds"));
+            if (T + 10 >= 6000)
+            {
+                TestEqual(TEXT("T-CORE-12: Wetness == 0 blocks further drying"), S.WetnessPpm, 0);
+            }
+        }
+    }
+
+    // 3c. 100,000 Snow ticks in Winter from (0, 0): saturates at 1,000,000 and blocks further gain.
+    {
+        FWorldSim Sim(1);
+        Sim.SetHold(EHold::Loading, false);
+        TestTrue(TEXT("T-CORE-12: Winter tick 0 for 100k Snow"), Sim.DevSetTime(1, ESeason::Winter, 1, 0));
+        const TPair<EWeather, int32> SnowAll[] = {{EWeather::Snow, 144000}};
+        TestTrue(TEXT("T-CORE-12: install Winter Snow"),
+                 Sim.DevSetSeasonSpells(ESeason::Winter, SnowAll, EWeather::Snow));
+        Sim.DevSetSurface(0, 0);
+
+        for (int32 T = 0; T < 100000; T += 10)
+        {
+            Sim.AdvanceTicks(10);
+            const FSurfaceState S = Sim.GetSurface();
+            AssertSurfaceInBounds(S, TEXT("T-CORE-12: 100k Snow bounds"));
+            if (T + 10 >= 4000)
+            {
+                TestEqual(TEXT("T-CORE-12: Snow == 1,000,000 blocks further gain"), S.SnowPpm, MaxSurfacePpm);
+            }
+        }
+    }
+
+    // 3d. 100,000 Dry (Clear) ticks in Winter from (0, 1,000,000): melt-to-wet saturation & clamp to (0, 0).
+    {
+        FWorldSim Sim(1);
+        Sim.SetHold(EHold::Loading, false);
+        TestTrue(TEXT("T-CORE-12: Winter tick 0 for 100k Clear melt"), Sim.DevSetTime(1, ESeason::Winter, 1, 0));
+        const TPair<EWeather, int32> ClearAll[] = {{EWeather::Clear, 144000}};
+        TestTrue(TEXT("T-CORE-12: install Winter Clear"),
+                 Sim.DevSetSeasonSpells(ESeason::Winter, ClearAll, EWeather::Clear));
+        Sim.DevSetSurface(0, MaxSurfacePpm);
+
+        for (int32 T = 0; T < 100000; T += 10)
+        {
+            Sim.AdvanceTicks(10);
+            AssertSurfaceInBounds(Sim.GetSurface(), TEXT("T-CORE-12: 100k Winter melt bounds"));
+        }
+        TestEqual(TEXT("T-CORE-12: Snow settles at 0 after 100k Winter Clear"), Sim.GetSurface().SnowPpm, 0);
+        TestEqual(TEXT("T-CORE-12: Wetness settles at 0 after 100k Winter Clear"), Sim.GetSurface().WetnessPpm, 0);
+    }
+#endif
     return true;
 }
 

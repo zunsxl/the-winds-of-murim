@@ -2,16 +2,17 @@
 
 Technical facts every agent needs before touching the project. Owned by the Software Architect; updated when an approved technical spec changes a fact here. Where this file and an approved technical spec disagree, the spec for the version being built wins and the mismatch is reported.
 
-**Established by:** [v0.1.0 technical spec](specs/v0.1.0-technical.md). The project does not exist in the repository until ARCH-001 of that spec lands; until then this file describes the target, not the current tree.
+**Established by:** [v0.1.0 technical spec](specs/v0.1.0-technical.md); updated by [v0.1.1 technical spec](specs/v0.1.1-technical.md).
 
 ## Engine and platform
 
 | Fact | Value |
 |---|---|
 | Engine | Unreal Engine 5.8; `EngineAssociation` `"5.8"` in `TheWindsOfMurim.uproject` |
-| Platform | Windows 64-bit, DirectX 12; keyboard and mouse |
+| Platform | Windows 64-bit, DirectX 12 (`PCD3D_SM6` only; SM5/DX11 disabled); keyboard and mouse |
 | Version | `ProjectVersion` in `Config/DefaultGame.ini` under `[/Script/EngineSettings.GeneralProjectSettings]` |
-| Engine plugins | `EnhancedInput`, `Niagara`, `PCG`, `Volumetrics`. No third-party plugins. |
+| Engine plugins | `EnhancedInput`, `Niagara`, `PCG`, `Volumetrics`; `Gauntlet` (non-Shipping only via `"TargetConfigurationDenyList": ["Shipping"]`). No third-party plugins. |
+| Packaging | `DirectoriesToAlwaysCook`: `/Game/UI`, `/Game/Input`, `/Game/World`; `DirectoriesToAlwaysStageAsNonUFS`: `Data`; `DirectoriesToNeverCook`: `/Game/Maps/Tests`; Shipping built with `-nodebuginfo` (`IncludeDebugFiles=False`) |
 | Large files | Git LFS for `.uasset`, `.umap`, `.png`, `.fbx`, `.ttf`, `.otf`, `.bmp` |
 
 ## Layout
@@ -19,10 +20,10 @@ Technical facts every agent needs before touching the project. Owned by the Soft
 | Path | Contents |
 |---|---|
 | `Source/MurimCore/` | Game rules and state. Pure C++, depends on `Core` only, integer simulation arithmetic, no transcendental functions, seeded `FRandomStream` only. |
-| `Source/MurimGame/` | Subsystems, config loading, camera, input, sky, UMG. Subfolders under `Public/` and `Private/`: `World`, `Camera`, `Player`, `Sky`, `UI`, `Shell`. |
+| `Source/MurimGame/` | Subsystems, config loading, camera, input, sky, UMG. Subfolders under `Public/` and `Private/`: `World`, `Camera`, `Player`, `Sky`, `UI`, `Shell`, `Playtest` (`#if !UE_BUILD_SHIPPING` Gauntlet controller & test hooks). |
 | `Source/MurimCore/Private/Tests/` | Core Automation tests, names `Murim.Core.*` |
 | `Source/MurimGame/Private/Tests/<Area>/` | Engine Automation tests, names `Murim.Game.<Area>.*` |
-| `Source/MurimGame/Private/Tests/Playtest/` | Automated playtests `PT-N`, names `Murim.Playtest.*`, run by Gauntlet on the packaged `Test` build |
+| `Source/MurimGame/Private/Tests/Playtest/` | Automated playtests `PT-N`, names `Murim.Playtest.*`, run by Gauntlet on packaged `Development` (or `Test` on source builds) |
 | `Content/Data/*.json` | Tunables, staged loose; integer `schemaVersion`; at most 64 KiB each; whole-file fallback to built-in defaults |
 | `Content/Maps/` | `Boot` (default map), `HomeValley`, `Tests/` |
 | `Content/World/MPC_World` | The one Material Parameter Collection for time, season, weather, and sight line |
@@ -40,21 +41,21 @@ Technical facts every agent needs before touching the project. Owned by the Soft
 - `LogMurim` records versions, seeds, counts, timings, file names, and field names. Never paths, user names, machine names, or device identifiers.
 - Nothing read from a data file is used as a path, a command, or an asset reference.
 - A third-party art file is committed only if its licence permits redistribution at the repository's current visibility.
-- The owner runs no playtests (`DEC-063`). Release checks, art acceptance, pacing, and performance are verified by the `playtest` suite: asserts, measurements against stated thresholds, and captures compared with approved baselines or reviewed by the Designer. Automation hooks live with the developer controls inside `#if !UE_BUILD_SHIPPING`, so the `Test` configuration has them and Shipping does not.
+- The owner runs no playtests (`DEC-063`). Release checks, art acceptance, pacing, and performance are verified by the `playtest` suite: asserts, measurements against stated thresholds, and captures compared with approved baselines or reviewed by the Designer. Automation hooks live with the developer controls inside `#if !UE_BUILD_SHIPPING`, so non-Shipping builds (`Development` / `Test`) have them and `Shipping` does not.
 
 ## Verification
 
-`bash tools/verify-all.sh --suite <name> [--filter <expr>]` runs one suite and writes SHA-stamped evidence under `Saved/Verify/`. Without `--suite` it runs every suite (while bootstrap tickets run before tests or `ArtSource/<version>/` exist, `core`/`engine` with 0 registered tests and `art` with an absent `ArtSource/<version>/` directory exit 0 as recorded skips; `ARCH-008` / `T-BLD-03` requires all four suites to execute non-skipped and `PASS`). The script takes the editor and engine locations from the `UE_EDITOR_CMD` and `UE_ROOT` environment variables and contains no machine-specific path.
+`bash tools/verify-all.sh --suite <name> [--filter <expr>]` runs one suite and writes SHA-stamped evidence under `Saved/Verify/`. Without `--suite` it runs every suite (`core`, `engine`, `art`, `build`, `playtest`; `T-BLD-03` requires all five suites to execute non-skipped and `PASS`). The script takes the editor and engine locations from the `UE_EDITOR_CMD` and `UE_ROOT` environment variables and contains no machine-specific path.
 
 | Suite | Runs | Needs |
 |---|---|---|
 | `core` | Automation tests `Murim.Core`, headless (`-nullrhi`) | Editor build |
 | `engine` | Automation tests `Murim.Game`, off-screen rendering | Editor build, GPU |
-| `art` | `python quality-gates/run_gates.py art-quality --spec docs/specs/<version>-technical.md --require-imported` | Python 3 |
-| `build` | Packages Win64 Shipping and inspects the package | Engine build tools |
-| `playtest` | Packages Win64 `Test`, runs `Murim.Playtest.*` through Gauntlet (`RunUAT RunUnreal`) with scripted input; writes asserts, metrics CSVs, and captures under `Saved/Verify/<sha>-playtest/`; compares captures with `tests/playtest/baselines/` | Engine build tools, GPU; reference hardware for `Measure` playtests |
+| `art` | `python quality-gates/run_gates.py art-quality --spec docs/specs/<ver>-technical.md --require-imported` for each committed `ArtSource/<ver>/` directory, plus `ArtSource/ART_README.md` completeness (`T-ART-02`) | Python 3 |
+| `build` | Packages Win64 Shipping (`-nodebuginfo`), inspects the package (`T-BLD-01`, `T-BLD-02`), and runs the packaged Windows launch smoke check (`T-BLD-04`) | Engine build tools, Windows GPU/display for smoke check |
+| `playtest` | Packages Win64 `${MURIM_PLAYTEST_CONFIG:-Development}` (overrideable to `Test` on source builds), runs `Murim.Playtest.*` via Gauntlet (`RunUAT RunUnreal -test=DefaultTest -args="-gauntlet=MurimPlaytestController ..."`) with scripted input and `-NoVSync`; writes asserts, metrics CSVs, and captures under `Saved/Verify/<sha>-playtest/`; compares captures with `tests/playtest/baselines/` | Engine build tools, GPU; reference hardware for `Measure` playtests |
 
-`tools/verify-all.sh` gains the `playtest` suite with the first ticket that adds a `PT-N` playtest. v0.1.0 was specified before `DEC-063` and still lists owner playtests until its technical spec is revised.
+`v0.1.1` activates the `playtest` suite (`PT-1`–`PT-30`) in `tools/verify-all.sh` and `T-BLD-04` per [v0.1.1 technical spec](specs/v0.1.1-technical.md); `v0.1.0` was specified before `DEC-063`.
 
 Path-to-suite map:
 

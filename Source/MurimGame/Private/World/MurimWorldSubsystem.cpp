@@ -18,6 +18,7 @@
 #include "Engine/Engine.h"
 #include "HAL/IConsoleManager.h"
 #include "Misc/App.h"
+#include "Misc/SecureHash.h"
 #endif
 
 namespace
@@ -132,6 +133,8 @@ void UMurimWorldSubsystem::Initialize(FSubsystemCollectionBase& Collection)
     const int32 Seed = ResolveLaunchSeed();
     Sim = MakeUnique<Murim::FWorldSim>(Seed, ClockConfig, WeatherConfig);
     AmbientSeconds = 0.0;
+    LookConfigRevision = 0;
+    bSimStateDirty = true;
 
     FString ProjectVersion = TEXT("0.1.0");
     if (GConfig)
@@ -143,7 +146,8 @@ void UMurimWorldSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 
     CacheMpcWorld();
     WriteMpcMotionParameters();
-    WriteMpcSimParameters();
+    PushAmbientTimeMpc();
+    PushSimStateMpc();
 
 #if !UE_BUILD_SHIPPING
     RegisterDevTools();
@@ -156,8 +160,10 @@ void UMurimWorldSubsystem::PostInitialize()
 
     // Re-bind after UWorld::SetupParameterCollectionInstances() replaces any instance created during Initialize().
     CacheMpcWorld();
+    bSimStateDirty = true;
     WriteMpcMotionParameters();
-    WriteMpcSimParameters();
+    PushAmbientTimeMpc();
+    PushSimStateMpc();
 }
 
 void UMurimWorldSubsystem::Deinitialize()
@@ -183,16 +189,26 @@ void UMurimWorldSubsystem::Tick(float DeltaTime)
         return;
     }
 
+    const int64 PrevTick = Sim->GetTick();
     const Murim::FCalendarDate PrevDate = Sim->GetDate();
     const Murim::EWeather PrevWeather = Sim->GetWeather().Current;
 
     Sim->Advance(static_cast<double>(DeltaTime));
+    if (Sim->GetTick() != PrevTick)
+    {
+        bSimStateDirty = true;
+    }
+
     if (Sim->IsRunning() && FMath::IsFinite(DeltaTime) && DeltaTime > 0.0f)
     {
         AmbientSeconds += static_cast<double>(DeltaTime);
+        PushAmbientTimeMpc();
     }
 
-    WriteMpcSimParameters();
+    if (bSimStateDirty)
+    {
+        PushSimStateMpc();
+    }
     BroadcastSimChanges(PrevDate, PrevWeather);
 }
 
@@ -364,14 +380,24 @@ void UMurimWorldSubsystem::CacheMpcWorld()
     }
 }
 
-void UMurimWorldSubsystem::WriteMpcSimParameters()
+void UMurimWorldSubsystem::PushAmbientTimeMpc()
+{
+    if (!MpcInstance)
+    {
+        return;
+    }
+
+    static const FName AmbientTimeName(TEXT("AmbientTime"));
+    MpcInstance->SetScalarParameterValue(AmbientTimeName, static_cast<float>(AmbientSeconds));
+}
+
+void UMurimWorldSubsystem::PushSimStateMpc()
 {
     if (!MpcInstance || !Sim.IsValid())
     {
         return;
     }
 
-    static const FName AmbientTimeName(TEXT("AmbientTime"));
     static const FName CloudTimeName(TEXT("CloudTime"));
     static const FName DayFractionName(TEXT("DayFraction"));
     static const FName SeasonFromName(TEXT("SeasonFrom"));
@@ -389,7 +415,6 @@ void UMurimWorldSubsystem::WriteMpcSimParameters()
     const Murim::FSurfaceState Surface = Sim->GetSurface();
     const float BlendT = static_cast<float>(Blend.Permille) / 1000.0f;
 
-    MpcInstance->SetScalarParameterValue(AmbientTimeName, static_cast<float>(AmbientSeconds));
     MpcInstance->SetScalarParameterValue(CloudTimeName,
                                          static_cast<float>(static_cast<double>(Sim->GetTick()) / 100.0));
     MpcInstance->SetScalarParameterValue(DayFractionName,
@@ -404,6 +429,7 @@ void UMurimWorldSubsystem::WriteMpcSimParameters()
     MpcInstance->SetScalarParameterValue(RainAmountName, static_cast<float>(Weather.RainPermille) / 1000.0f);
     MpcInstance->SetScalarParameterValue(SnowAmountName, static_cast<float>(Weather.SnowPermille) / 1000.0f);
     MpcInstance->SetScalarParameterValue(LeafFallName, static_cast<float>(Sim->GetLeafFallPermille()) / 1000.0f);
+    bSimStateDirty = false;
 }
 
 void UMurimWorldSubsystem::WriteMpcMotionParameters()
@@ -443,6 +469,7 @@ void UMurimWorldSubsystem::BroadcastClockChangeIfNeeded(bool bWasRunning, Murim:
     }
     if (Sim->IsRunning() != bWasRunning || Sim->GetSpeed() != PrevSpeed)
     {
+        bSimStateDirty = true;
         OnClockStateChanged.Broadcast();
     }
 }
@@ -468,7 +495,10 @@ void UMurimWorldSubsystem::BroadcastSimChanges(const Murim::FCalendarDate& PrevD
 void UMurimWorldSubsystem::ReloadLook()
 {
     LookConfig = FMurimConfigLoader::LoadLookConfig();
+    ++LookConfigRevision;
+    bSimStateDirty = true;
     WriteMpcMotionParameters();
+    PushSimStateMpc();
 }
 
 void UMurimWorldSubsystem::SetDebugRigLineProvider(TFunction<FString()> Provider)
@@ -488,7 +518,8 @@ bool UMurimWorldSubsystem::DevSetTime(int64 Year, Murim::ESeason Season, int32 D
     {
         return false;
     }
-    WriteMpcSimParameters();
+    bSimStateDirty = true;
+    PushSimStateMpc();
     BroadcastSimChanges(PrevDate, PrevWeather);
     return true;
 }
@@ -504,7 +535,8 @@ bool UMurimWorldSubsystem::DevSetWeather(Murim::EWeather Weather)
     {
         return false;
     }
-    WriteMpcSimParameters();
+    bSimStateDirty = true;
+    PushSimStateMpc();
     if (Sim->GetWeather().Current != PrevWeather)
     {
         OnWeatherChanged.Broadcast();
@@ -519,7 +551,8 @@ void UMurimWorldSubsystem::DevSetSurface(int32 WetPpm, int32 SnowPpm)
         return;
     }
     Sim->DevSetSurface(WetPpm, SnowPpm);
-    WriteMpcSimParameters();
+    bSimStateDirty = true;
+    PushSimStateMpc();
 }
 
 bool UMurimWorldSubsystem::DevSetClockRate(int32 Multiplier)
@@ -540,7 +573,8 @@ bool UMurimWorldSubsystem::DevSetSeasonSpells(Murim::ESeason Season,
     {
         return false;
     }
-    WriteMpcSimParameters();
+    bSimStateDirty = true;
+    PushSimStateMpc();
     if (Sim->GetWeather().Current != OldWeather)
     {
         OnWeatherChanged.Broadcast();
@@ -556,6 +590,178 @@ void UMurimWorldSubsystem::SetDebugHudEnabled(bool bEnabled)
 bool UMurimWorldSubsystem::IsDebugHudEnabled() const
 {
     return bDebugHudEnabled;
+}
+
+namespace
+{
+void PopulateSnapshotMpcValues(const UMaterialParameterCollectionInstance& Mpc, FMurimWorldStateSnapshot& OutSnap)
+{
+    Mpc.GetScalarParameterValue(FName(TEXT("AmbientTime")), OutSnap.MpcAmbientTime);
+    Mpc.GetScalarParameterValue(FName(TEXT("CloudTime")), OutSnap.MpcCloudTime);
+    Mpc.GetScalarParameterValue(FName(TEXT("DayFraction")), OutSnap.MpcDayFraction);
+    Mpc.GetScalarParameterValue(FName(TEXT("SeasonFrom")), OutSnap.MpcSeasonFrom);
+    Mpc.GetScalarParameterValue(FName(TEXT("SeasonTo")), OutSnap.MpcSeasonTo);
+    Mpc.GetScalarParameterValue(FName(TEXT("SeasonAlpha")), OutSnap.MpcSeasonAlpha);
+    Mpc.GetScalarParameterValue(FName(TEXT("Wetness")), OutSnap.MpcWetness);
+    Mpc.GetScalarParameterValue(FName(TEXT("SnowCover")), OutSnap.MpcSnowCover);
+    Mpc.GetScalarParameterValue(FName(TEXT("RainAmount")), OutSnap.MpcRainAmount);
+    Mpc.GetScalarParameterValue(FName(TEXT("SnowAmount")), OutSnap.MpcSnowAmount);
+    Mpc.GetScalarParameterValue(FName(TEXT("MistAmount")), OutSnap.MpcMistAmount);
+    Mpc.GetScalarParameterValue(FName(TEXT("CloudCover")), OutSnap.MpcCloudCover);
+    Mpc.GetScalarParameterValue(FName(TEXT("CloudFair")), OutSnap.MpcCloudFair);
+    Mpc.GetScalarParameterValue(FName(TEXT("CloudDeck")), OutSnap.MpcCloudDeck);
+    Mpc.GetScalarParameterValue(FName(TEXT("CloudPrecip")), OutSnap.MpcCloudPrecip);
+    Mpc.GetScalarParameterValue(FName(TEXT("LeafFall")), OutSnap.MpcLeafFall);
+    Mpc.GetScalarParameterValue(FName(TEXT("NightAmount")), OutSnap.MpcNightAmount);
+    Mpc.GetScalarParameterValue(FName(TEXT("TreeSwayMaxCm")), OutSnap.MpcTreeSwayMaxCm);
+    Mpc.GetScalarParameterValue(FName(TEXT("GrassSwayMaxCm")), OutSnap.MpcGrassSwayMaxCm);
+    Mpc.GetScalarParameterValue(FName(TEXT("RiverFlowCmPerS")), OutSnap.MpcRiverFlowCmPerS);
+    Mpc.GetScalarParameterValue(FName(TEXT("StreamFlowCmPerS")), OutSnap.MpcStreamFlowCmPerS);
+    Mpc.GetScalarParameterValue(FName(TEXT("CloudDriftCmPerS")), OutSnap.MpcCloudDriftCmPerS);
+
+    FLinearColor VecVal = FLinearColor::Black;
+    if (Mpc.GetVectorParameterValue(FName(TEXT("MoonDir")), VecVal))
+    {
+        OutSnap.MpcMoonDir = FVector(VecVal.R, VecVal.G, VecVal.B);
+    }
+    if (Mpc.GetVectorParameterValue(FName(TEXT("SightStart")), VecVal))
+    {
+        OutSnap.MpcSightStart = FVector(VecVal.R, VecVal.G, VecVal.B);
+    }
+    if (Mpc.GetVectorParameterValue(FName(TEXT("SightEnd")), VecVal))
+    {
+        OutSnap.MpcSightEnd = FVector(VecVal.R, VecVal.G, VecVal.B);
+    }
+}
+} // namespace
+
+FMurimWorldStateSnapshot UMurimWorldSubsystem::GetWorldStateSnapshot() const
+{
+    FMurimWorldStateSnapshot Snap;
+    if (Sim.IsValid())
+    {
+        Snap.Seed = Sim->GetSeed();
+        Snap.Tick = Sim->GetTick();
+        Snap.Date = Sim->GetDate();
+        Snap.SeasonBlend = Sim->GetSeasonBlend();
+        Snap.Weather = Sim->GetWeather();
+        Snap.Surface = Sim->GetSurface();
+        Snap.LeafFallPermille = Sim->GetLeafFallPermille();
+        Snap.bRunning = Sim->IsRunning();
+        Snap.bUserPaused = Sim->IsUserPaused();
+        Snap.Speed = Sim->GetSpeed();
+        Snap.Holds = Sim->GetHolds();
+        Snap.AmbientSeconds = AmbientSeconds;
+        Snap.CloudTime = static_cast<double>(Snap.Tick) / 100.0;
+        Snap.LookConfigRevision = LookConfigRevision;
+    }
+
+    if (MpcInstance)
+    {
+        PopulateSnapshotMpcValues(*MpcInstance, Snap);
+    }
+
+    return Snap;
+}
+
+void UMurimWorldSubsystem::SetUserPausedForTest(bool bPaused)
+{
+    if (!Sim.IsValid() || Sim->IsUserPaused() == bPaused)
+    {
+        return;
+    }
+    TogglePause();
+}
+
+bool UMurimWorldSubsystem::SetDeterministicWorldState(const FMurimDeterministicWorldSpec& Spec)
+{
+    if (!Sim.IsValid())
+    {
+        return false;
+    }
+
+    if (!DevSetTime(Spec.Year, Spec.Season, Spec.Day, Spec.TickOfDay))
+    {
+        return false;
+    }
+
+    bool bWeatherOk = false;
+    if (Spec.bImmediateWeather)
+    {
+        const int32 SeasonTicks = ClockConfig.DaysPerSeason * Murim::TicksPerDay;
+        const TPair<Murim::EWeather, int32> SingleSpell[] = {TPair<Murim::EWeather, int32>(Spec.Weather, SeasonTicks)};
+        bWeatherOk = DevSetSeasonSpells(Spec.Season, SingleSpell, Spec.Weather);
+    }
+    if (!bWeatherOk)
+    {
+        bWeatherOk = DevSetWeather(Spec.Weather);
+    }
+    if (!bWeatherOk)
+    {
+        return false;
+    }
+
+    DevSetSurface(Spec.WetPpm, Spec.SnowPpm);
+    SetUserPausedForTest(Spec.bPauseClock);
+    return true;
+}
+
+FString UMurimWorldSubsystem::Compute30DayWeatherScheduleHash(TArray<FString>* OutSpellSummaries) const
+{
+    if (OutSpellSummaries)
+    {
+        OutSpellSummaries->Reset();
+    }
+    if (!Sim.IsValid())
+    {
+        return FString();
+    }
+
+    Murim::FWorldSim TempSim(Sim->GetSeed(), ClockConfig, WeatherConfig);
+    TempSim.SetHold(Murim::EHold::Loading, false);
+
+    const int64 TargetTicks = 30LL * static_cast<int64>(Murim::TicksPerDay);
+    const int64 SeasonTicks =
+        static_cast<int64>(ClockConfig.DaysPerSeason) * static_cast<int64>(Murim::TicksPerDay);
+    if (SeasonTicks <= 0)
+    {
+        return FString();
+    }
+
+    FSHA1 Hasher;
+    int64 SeasonStartTick = 0;
+    while (SeasonStartTick < TargetTicks)
+    {
+        const int32 SpellCount = TempSim.GetCurrentSpellCount();
+        for (int32 Idx = 0; Idx < SpellCount; ++Idx)
+        {
+            const Murim::FWeatherSpell Spell = TempSim.GetSpell(Idx);
+            const int64 SpellAbsStart = SeasonStartTick + Spell.StartTickInSeason;
+            if (SpellAbsStart >= TargetTicks)
+            {
+                break;
+            }
+            const FString Entry = FString::Printf(TEXT("%lld:%s:%lld:%d"), SeasonStartTick,
+                                                  WeatherToText(Spell.Weather), Spell.StartTickInSeason,
+                                                  Spell.LengthTicks);
+            auto AnsiEntry = StringCast<ANSICHAR>(*Entry);
+            Hasher.Update(reinterpret_cast<const uint8*>(AnsiEntry.Get()), AnsiEntry.Length());
+            if (OutSpellSummaries)
+            {
+                OutSpellSummaries->Add(Entry);
+            }
+        }
+        SeasonStartTick += SeasonTicks;
+        if (SeasonStartTick < TargetTicks)
+        {
+            TempSim.AdvanceTicks(SeasonTicks);
+        }
+    }
+
+    Hasher.Final();
+    FSHAHash Digest;
+    Hasher.GetHash(Digest.Hash);
+    return Digest.ToString();
 }
 
 void UMurimWorldSubsystem::RegisterDevTools()

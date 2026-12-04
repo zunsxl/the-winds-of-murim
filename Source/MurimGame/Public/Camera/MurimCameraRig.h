@@ -104,6 +104,16 @@ public:
     {
         return bEdgePanLatched;
     }
+#if !UE_BUILD_SHIPPING
+    bool AreTurnKeysLatched() const
+    {
+        return bTurnKeysLatched;
+    }
+#endif
+    uint32 GetPoseRevision() const
+    {
+        return PoseRevision;
+    }
 
     double GetNormalizedZoom() const;
     double GetAutoPitchDeg() const;
@@ -155,4 +165,5 @@ private:
     bool bPanKeysLatched = false;
     bool bEdgePanLatched = false;
     bool bTurnKeysLatched = false;
+    uint32 PoseRevision = 0;
 };

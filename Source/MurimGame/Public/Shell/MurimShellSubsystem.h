@@ -5,6 +5,15 @@
 #include "GenericPlatform/GenericWindow.h"
 #include "Subsystems/GameInstanceSubsystem.h"
 #include "Templates/Function.h"
+
+#if !UE_BUILD_SHIPPING
+#include "Camera/MurimCameraPawn.h"
+#include "UI/MurimClockPanel.h"
+#include "UI/MurimEscMenu.h"
+#include "UI/MurimKeyReference.h"
+#include "World/MurimWorldSubsystem.h"
+#endif
+
 #include "MurimShellSubsystem.generated.h"
 
 class AMurimPlayerController;
@@ -117,6 +126,19 @@ public:
     {
         return EscMenuWidget;
     }
+
+#if !UE_BUILD_SHIPPING
+    /** Scripted UI click, focus, snapshot readers, and deterministic setup for automated playtests (§3.4.3). */
+    bool SimulateWidgetClick(FName ButtonName);
+    void SimulateWindowFocusChange(bool bFocused);
+    FMurimCameraRigSnapshot GetCameraRigSnapshot() const;
+    FMurimClockPanelSnapshot GetClockPanelSnapshot() const;
+    FMurimKeyRefSnapshot GetKeyRefSnapshot() const;
+    FMurimEscMenuSnapshot GetEscMenuSnapshot() const;
+    FMurimWorldStateSnapshot GetWorldStateSnapshot() const;
+    bool SetDeterministicCameraAndWorld(const FMurimCameraPoseSpec& Pose,
+                                        const FMurimDeterministicWorldSpec& WorldSpec);
+#endif
 
 private:
     void InstallNavigationSuppression();

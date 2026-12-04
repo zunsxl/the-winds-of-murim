@@ -32,5 +32,16 @@ public class MurimGame : ModuleRules
 				"ApplicationCore"
 			}
 		);
+
+		if (Target.Configuration != UnrealTargetConfiguration.Shipping)
+		{
+			PrivateDependencyModuleNames.AddRange(
+				new string[]
+				{
+					"Gauntlet",
+					"RHI"
+				}
+			);
+		}
 	}
 }

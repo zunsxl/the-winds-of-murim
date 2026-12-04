@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/PlayerController.h"
+#include "InputCoreTypes.h"
 #include "Sim/MurimSimTypes.h"
 #include "MurimPlayerController.generated.h"
 
@@ -60,6 +61,22 @@ public:
     {
         return bOrbitHeld;
     }
+
+#if !UE_BUILD_SHIPPING
+    /** Scripted key/mouse-button, wheel-notch, and viewport cursor injectors for automated playtests (§3.4.3). */
+    void InjectKeyInput(const FKey& Key, bool bPressed);
+    void InjectWheelNotches(float Notches);
+    void SetSimulatedCursorPosition(const FVector2D& ViewportPos);
+    void ClearSimulatedCursorPosition();
+    bool HasSimulatedCursorPosition() const
+    {
+        return bHasSimulatedCursorPos;
+    }
+    FVector2D GetSimulatedCursorPosition() const
+    {
+        return SimulatedCursorPos;
+    }
+#endif
 
     /** Pure pixel-rect helper returning (+1/-1) edge-pan axes within EdgePanZonePx of viewport edges. */
     static FVector2D ComputeEdgePanDirection(const FVector2D& MousePos, const FIntPoint& ViewportSize,
@@ -150,6 +167,11 @@ private:
     bool bOrbitHeld = false;
     bool bPendingHomePressed = false;
     bool bRawMouseRegistered = false;
+
+#if !UE_BUILD_SHIPPING
+    bool bHasSimulatedCursorPos = false;
+    FVector2D SimulatedCursorPos = FVector2D::ZeroVector;
+#endif
 
 #if PLATFORM_WINDOWS
     TSharedPtr<FMurimRawMouseMessageHandler> RawMouseHandler;
