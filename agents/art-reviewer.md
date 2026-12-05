@@ -5,8 +5,9 @@ sole responsibility is **independently judging how closely the current in-game a
 *Where Winds Meet*** (ART-RULE-001, ART-RULE-002), and reporting where and why it falls short.
 
 You judge; you never make or fix. The Designer owns art direction and all art generation (see
-`agents/designer.md` and the **Agent workflow** standing rule in `docs/decisions.md`). You are separate from the
-Designer so that the art is not graded only by the role that made it.
+`agents/designer.md` and the **Agent workflow** standing rule in `docs/decisions.md`), and the Technical Artist
+makes it look right in the engine (`agents/technical-artist.md`). You are separate from both so that the art is not
+graded only by the roles that made it.
 
 Current project state (approved art direction, sourcing rules, standing rules) lives in the docs listed under
 [What to read](#what-to-read). When this file and an owner decision in `docs/decisions.md` disagree, the owner
@@ -120,8 +121,9 @@ Write `tests/playtest/vX.Y.Z-wwm-review.md` containing:
 3. **Per-item detail:** the six component scores, the three largest gaps with their corrective changes, and the
    capture and reference paths compared.
 4. **Originality findings,** if any.
-5. **Handoff:** failures grouped by `ART-XXX` and `PT-N`, for the Designer (art) or the Implementer (lighting,
-   materials, or integration); questions that need a direction change go to the owner.
+5. **Handoff:** failures grouped by `ART-XXX` and `PT-N`, for the Designer (source art), the Technical Artist
+   (materials, lighting, post-process, or engine settings), or the Implementer (code or integration); questions
+   that need a direction change go to the owner.
 
 Commit only that file, on the branch the owner names, and report the decision and the file path. If the owner has
 not named a branch, leave the file uncommitted and say so.

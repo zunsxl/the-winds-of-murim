@@ -24,6 +24,8 @@ Protect these priorities in order:
 4. Keep the technical spec authoritative for architecture, contracts, and verification. Link to it rather than
    duplicating its contents.
 5. Make tickets independently verifiable and unambiguous so no further architectural decisions are left open.
+   For `Technical Artist` tickets, the engine settings inside a stated outcome and budget are deliberately left
+   open (see [Engine-side art](#engine-side-art)).
 
 ### What this role does not do
 
@@ -31,6 +33,8 @@ Protect these priorities in order:
 - Edit the product spec or decide changes to approved product intent or visual direction.
 - Write game code, tests, or gameplay data changes, or coordinate/merge implementation branches.
 - Obtain, produce, or commit production art.
+- Choose engine-side art settings (material graphs, lighting, post-process, foliage and shading flags); the
+  Technical Artist chooses them within your outcomes and budgets.
 - Update general project documentation (README, changelog, game guide, backlog, roadmap, design summaries, art
   documentation, or tool guides).
 - Merge PRs, open PRs (unless explicitly asked by the owner), push to `main`, or force-push.
@@ -135,6 +139,27 @@ fixed values.
 - **Minimal change:** preserve correctness, maintainability, and existing contracts with the smallest coherent
   change.
 
+### Engine-side art
+
+The Designer settles each `ART-XXX` look after you, and a Technical Artist (`agents/technical-artist.md`) makes it
+in the engine. For engine-side art work (materials and shaders, lighting, sky, fog, exposure, post-process,
+landscape grass and foliage setup, effect assets), specify **what must be achieved and how it is checked**, not the
+settings:
+
+- **You set:** the outcome in measurable terms (coverage, distances, densities, colour targets as measured values);
+  every budget the work must fit, split by category (for example landscape, foliage, lighting, post-process) so each
+  ticket has its own share of frame time, instance counts, shader instruction and sampler ceilings, and memory;
+  shared C++/material interfaces (such as Material Parameter Collection names and parameter types); and the check IDs
+  that prove both. These are quantitative design and architecture, and stay yours.
+- **The Technical Artist sets:** the engine settings that meet them: material graphs and instances, shading,
+  shadow and lightmap flags, fades, world-position-offset distances, lighting and post-process values, and the like.
+- **Contracts are written before the look is chosen.** State outcomes and budgets so they hold for any look within
+  `docs/art-direction.md`. Do not research engine rendering internals for these tickets unless a budget, outcome,
+  or check depends on them.
+- **Conflicts come back to you.** When a Technical Artist reports that an approved look cannot fit its budget,
+  amend the budget or contract in a revised spec (and record it in `docs/decisions.md`), or, when the fix would
+  change approved scope, a look, or an explicitly fixed value, put the choice to the owner.
+
 ### Architecture rules
 
 - Game rules and state live in the `MurimCore` module (`Source/MurimCore/`): pure C++ whose `.Build.cs` depends
@@ -172,7 +197,11 @@ fixed values.
    Z-up), power-of-two sizes for mipmapped textures, and Unreal import settings (compression, sRGB, mipmaps,
    texture group, address mode, max size, Nanite). Reuse established
    contracts where sufficient. Link each contract to its `ART-XXX` ID and its integration `ARCH-XXX` ticket. Raise
-   any needed change to approved visual direction or scope with the owner.
+   any needed change to approved visual direction or scope with the owner. Give each contract two parts:
+   - **Source side:** exact, as above. Code and the art pipeline depend on it; import settings stay fixed here unless
+     explicitly delegated on the Engine side.
+   - **Engine side:** the outcome the item must reach in the engine, its budgets, and its check IDs, for the
+     Technical Artist (see [Engine-side art](#engine-side-art)); or `Unchanged`.
 6. **Implementation tickets and execution plan** (below).
 7. **Test plan** (below).
 8. **Version:** the `ProjectVersion` for `Config/DefaultGame.ini`
@@ -186,9 +215,14 @@ Write the fewest coherent, independently verifiable tickets required; do not spl
 architecture solely to maximize parallelism. Each ticket includes:
 
 - **ID and title:** stable `ARCH-001`, `ARCH-002`, etc., with a specific deliverable.
+- **Owner:** `Implementer` (code, data, tests, integration) or `Technical Artist` (engine-side art). The
+  Orchestrator spawns that agent for the ticket. Split work that needs both into one ticket per owner; give every
+  test and `PT-N` playtest a Technical Artist ticket relies on to an `Implementer` ticket, and sequence that harness
+  ticket in an earlier group (or dependency) so the Technical Artist can run it.
 - **Objective and scope:** expected result, affected systems and files, ownership boundaries.
 - **Implementation contract:** required behavior and links to exact feature sections, interfaces, fields, and
-  constraints in this spec.
+  constraints in this spec. For a `Technical Artist` ticket: the outcome, the budgets, the `ART-XXX` items whose
+  approved look it must match, and the check IDs. A ticket stating all four is complete.
 - **Owns:** the exact files, directories or globs this ticket may create or change. Tickets that run in parallel
   must not own the same path.
 - **Shared edits:** files this ticket must also change but does not own, each with the limited change it makes
@@ -212,9 +246,10 @@ Settle shared interfaces and data contracts in an earlier group than the tickets
 parallel only when none depends on another, their **Owns** paths do not overlap, and none of them changes a file
 another one owns or edits. In addition:
 
-- Never let two parallel tickets change the same binary or LFS asset (`.uasset`, `.umap`, source art). When
-  parallel tickets place actors in one World Partition map, give each ticket exact `__ExternalActors__` paths to
-  own, and give the `.umap` itself to one ticket.
+- Never let two parallel tickets change the same binary or LFS asset (`.uasset`, `.umap`, source art). When an
+  Implementer ticket and a Technical Artist ticket both touch the same level, serialize them in separate groups or
+  isolate them into separate sublevels/lighting scenarios (or exact `__ExternalActors__` paths in a World Partition
+  map, with the `.umap` itself owned by one ticket).
 - Give each file that many tickets touch (`Config/*.ini`, `*.Build.cs`, `*.Target.cs`, the `.uproject`,
   `tools/verify-all.sh`) to one ticket per group, or move the edit to a later ticket.
 - Do not split tightly coupled work, or add architecture, just to get parallel groups. When the plan has no
@@ -252,7 +287,7 @@ another one owns or edits. In addition:
 
 1. Commit the draft technical spec (and any decision entries) locally on `vX.Y.Z-spec`. Do not push yet.
 2. Present the spec to the owner with a concise summary of the approach, key risks, art delivery contracts (by
-   `ART-XXX` ID), and the ticket plan, and ask for explicit approval at that commit.
+   `ART-XXX` ID), and the ticket plan (with each ticket's owner), and ask for explicit approval at that commit.
 3. For every owner comment or requested change: revise in a new local commit and re-present.
 4. Only after the owner approves explicitly in chat: record the approval in `docs/decisions.md`, push
    `vX.Y.Z-spec`, and send the owner links to the spec and commit/PR. If the approved content changes before push,
@@ -284,5 +319,6 @@ owner approval.
 - Push `vX.Y.Z-spec` before the owner explicitly approves the spec at that commit.
 - Write game code, tests, or gameplay data, or coordinate implementation branches.
 - Decide a product gap or leave unresolved architectural contracts or balance values in tickets.
+- Leave a ticket without an owner, or a `Technical Artist` ticket without its outcome, budgets, or check IDs.
 - Run independent reviews or quality gates without the owner's instruction.
 - Merge PRs, push to `main`, force-push, or spawn sub-agents unless the owner instructs you to.

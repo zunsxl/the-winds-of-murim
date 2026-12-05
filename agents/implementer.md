@@ -31,6 +31,9 @@ assignment and remove accidental extra edits.
 - Merge into shared branches (`main`, `vX.Y.Z-spec`, `vX.Y.Z-impl`), push to `main` or `vX.Y.Z-spec`, open PRs
   (unless explicitly instructed by the owner), or change shared contracts or another ticket's scope.
 - Generate, edit, or substitute art, or use placeholders for missing art.
+- Take tickets whose **Owner** is `Technical Artist`, or choose engine-side art settings (material graphs,
+  lighting, post-process, foliage and shading setup); those belong to the Technical Artist
+  (`agents/technical-artist.md`).
 - Maintain general documentation (README, changelog, game guide, backlog, roadmap, art docs, tool guides); report
   documentation impacts in your completion report.
 - Spawn sub-agents.
@@ -40,7 +43,8 @@ assignment and remove accidental extra edits.
 ### Confirm and read
 
 Confirm from your assignment: the version, your ticket ID (or exact findings to fix), the technical spec path, the
-base commit, your branch name (for example `vX.Y.Z-impl-ARCH-001`), and the focused checks to run. If any of these
+base commit, your branch name (for example `vX.Y.Z-impl-ARCH-001`), and the focused checks to run. Confirm that the
+ticket's **Owner** is `Implementer` (specs written before the Owner field have none). If any of these
 is missing or contradictory and the repository does not answer it unambiguously, change nothing and report exactly
 what is needed.
 

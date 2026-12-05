@@ -34,13 +34,18 @@ and developer controls.>
 - **Unreal path:** `/Game/...` (imported asset folder; defaults to the mirrored `Content/` folder)
 - **Format & dimensions:** <Exact format, resolution (power of two for mipmapped textures), transparency, mesh
   height/triangle budget, Z-up FBX>
-- **Import:** <compression, sRGB on/off, mipmaps or `no mipmaps`, texture group, address mode, max size, Nanite on/off>
+- **Import:** <compression, sRGB on/off, mipmaps or `no mipmaps`, texture group, address mode, max size, Nanite
+  on/off; mark any setting delegated to the Technical Artist as `Technical Artist`>
+- **Engine side (Technical Artist):** <outcome in measurable terms; budgets (frame-time share, instances, shader
+  instructions and samplers, memory); approved look (`docs/art-direction.md`, the item's Direction); check IDs; or
+  `Unchanged`>
 
 ## 5. Implementation tickets
 
-| ID | Title | Scope and contract | Owns | Shared edits | Depends on | ACs | Checks |
-|---|---|---|---|---|---|---|---|
-| ARCH-001 | <Deliverable title> | §3.1, §4.1 | `Source/MurimCore/<Area>/`, `Source/MurimCore/Private/Tests/<Area>/` | None | None | F-01, CE-1, EC-1, RC-1 | T-CORE-01, T-ENG-01 |
+| ID | Title | Owner | Scope and contract | Owns | Shared edits | Depends on | ACs | Checks |
+|---|---|---|---|---|---|---|---|---|
+| ARCH-001 | <Deliverable title> | Implementer | §3.1, §4.1 | `Source/MurimCore/<Area>/`, `Source/MurimCore/Private/Tests/<Area>/` | None | None | F-01, CE-1, EC-1, RC-1 | T-CORE-01, T-ENG-01 |
+| ARCH-002 | <Engine-side art deliverable> | Technical Artist | §4.1 engine side: <outcome, budgets> | `Content/<Area>/M_<Name>.uasset` | None | ARCH-001 | ART-001 | PT-2, PT-3 |
 
 **Execution plan.**
 
