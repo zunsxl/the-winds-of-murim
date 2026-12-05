@@ -189,12 +189,36 @@ architecture solely to maximize parallelism. Each ticket includes:
 - **Objective and scope:** expected result, affected systems and files, ownership boundaries.
 - **Implementation contract:** required behavior and links to exact feature sections, interfaces, fields, and
   constraints in this spec.
+- **Owns:** the exact files, directories or globs this ticket may create or change. Tickets that run in parallel
+  must not own the same path.
+- **Shared edits:** files this ticket must also change but does not own, each with the limited change it makes
+  (for example "adds one `[/Script/...]` line to `Config/DefaultEngine.ini`"), or `None`. A ticket with a shared
+  edit cannot run in parallel with any other ticket that owns or edits the same file.
 - **Dependencies:** prerequisite ticket IDs or `None` (must form an acyclic graph).
 - **Acceptance and verification:** covered product AC IDs and test-plan check IDs the ticket must satisfy.
 
-Follow the tickets with a compact **Execution plan**: dependency-ordered groups, which tickets can run in
-parallel, which must wait, and the integration order. Settle shared interfaces and data contracts before dependent
-tickets; avoid overlapping file ownership between parallel tickets, or sequence them.
+Follow the tickets with a compact **Execution plan**. Each ticket in it is worked in its own worktree and branch
+(`vX.Y.Z-impl-ARCH-NNN`). Give one row per dependency-ordered group with:
+
+- **Tickets** and whether they run **in parallel**.
+- **Base:** the tickets that must already be merged into `vX.Y.Z-impl` before this group's branches are cut.
+  By default that is every earlier group.
+- **Integration order** within the group.
+- **Exclusive verification:** the checks that need hardware only one ticket can use at a time. These are the
+  `playtest` suite, Measure checks on the reference GPU and display, and any full verification run. They run one
+  ticket at a time even when the tickets run in parallel. Focused `core`/`engine` suites can run concurrently.
+
+Settle shared interfaces and data contracts in an earlier group than the tickets that use them. Tickets can run in
+parallel only when none depends on another, their **Owns** paths do not overlap, and none of them changes a file
+another one owns or edits. In addition:
+
+- Never let two parallel tickets change the same binary or LFS asset (`.uasset`, `.umap`, source art). When
+  parallel tickets place actors in one World Partition map, give each ticket exact `__ExternalActors__` paths to
+  own, and give the `.umap` itself to one ticket.
+- Give each file that many tickets touch (`Config/*.ini`, `*.Build.cs`, `*.Target.cs`, the `.uproject`,
+  `tools/verify-all.sh`) to one ticket per group, or move the edit to a later ticket.
+- Do not split tightly coupled work, or add architecture, just to get parallel groups. When the plan has no
+  parallel group, say why in one sentence.
 
 ### Test plan
 

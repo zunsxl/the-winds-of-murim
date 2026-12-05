@@ -38,15 +38,18 @@ and developer controls.>
 
 ## 5. Implementation tickets
 
-| ID | Title | Scope and contract | Depends on | ACs | Checks |
-|---|---|---|---|---|---|
-| ARCH-001 | <Deliverable title> | §3.1, §4.1 | None | F-01, CE-1, EC-1, RC-1 | T-CORE-01, T-ENG-01 |
+| ID | Title | Scope and contract | Owns | Shared edits | Depends on | ACs | Checks |
+|---|---|---|---|---|---|---|---|
+| ARCH-001 | <Deliverable title> | §3.1, §4.1 | `Source/MurimCore/<Area>/`, `Source/MurimCore/Private/Tests/<Area>/` | None | None | F-01, CE-1, EC-1, RC-1 | T-CORE-01, T-ENG-01 |
 
 **Execution plan.**
 
-| Group | Tickets | Parallel | Notes |
-|---|---|---|---|
-| 1 | ARCH-001 | — | Owns `Source/MurimCore/...` and `Source/MurimGame/...`. |
+Each ticket gets its own worktree and branch `vX.Y.Z-impl-ARCH-NNN`, cut from `vX.Y.Z-impl` at its group's base.
+
+| Group | Tickets | Parallel | Base (merged into `vX.Y.Z-impl` first) | Integration order | Exclusive verification |
+|---|---|---|---|---|---|
+| 1 | ARCH-001 | — | Implementation baseline | ARCH-001 | — |
+| 2 | ARCH-002, ARCH-003 | Yes | ARCH-001 | ARCH-002, ARCH-003 | `playtest --filter PT-1` (reference GPU) |
 
 ## 6. Test plan
 
