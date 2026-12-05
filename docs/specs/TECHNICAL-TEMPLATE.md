@@ -34,7 +34,8 @@ and developer controls.>
 - **Unreal path:** `/Game/...` (imported asset folder; defaults to the mirrored `Content/` folder)
 - **Format & dimensions:** <Exact format, resolution (power of two for mipmapped textures), transparency, mesh
   height/triangle budget, Z-up FBX>
-- **Import:** <compression, sRGB on/off, mipmaps or `no mipmaps`, texture group, address mode, max size, Nanite on/off>
+- **Import:** <compression, sRGB on/off, mipmaps or `no mipmaps`, texture group, address mode, max size, Nanite
+  on/off; mark any setting delegated to the Technical Artist as `Technical Artist`>
 - **Engine side (Technical Artist):** <outcome in measurable terms; budgets (frame-time share, instances, shader
   instructions and samplers, memory); approved look (`docs/art-direction.md`, the item's Direction); check IDs; or
   `Unchanged`>

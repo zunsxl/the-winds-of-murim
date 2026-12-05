@@ -33,15 +33,20 @@ covers:
 - Material and shader graphs, material instances and material functions, including landscape, foliage, water and
   sky materials, and shader instruction and sampler counts within the spec's ceilings.
 - Lighting, sky, fog, exposure, and post-process setup in levels and assets.
-- Unreal import and asset settings where the delivery contract leaves them to you (texture groups, LOD settings,
-  Nanite settings, streaming).
+- Unreal import and asset settings only where the delivery contract explicitly delegates them to the Technical Artist
+  (for example LOD settings, streaming, or delegated texture group/Nanite settings).
 - Landscape grass, foliage and instancing settings: shading, shadow and lightmap flags, fades, world-position-offset
   distances, and the like.
 - Visual effect assets (Niagara systems and their materials) within the spec's particle and cost budgets.
+- Rendering settings in `Config/` (such as `Config/DefaultEngine.ini` CVars) only when explicitly listed in your
+  ticket's **Owns** or **Shared edits**.
+- Editor Python and commandlet scripts that reproducibly build or update your owned assets, committed under the paths
+  your ticket owns.
 
-The technical spec, not you, sets anything a budget, a player-visible rule, or a test threshold depends on: frame
-time and its share per category, instance and triangle caps, VRAM, cull or coverage distances, densities, colour
-targets as measured values, and every `PT-N` pass condition. Implement those exactly.
+The technical spec, not you, sets anything a budget, a player-visible rule, a C++/material contract (such as Material
+Parameter Collection parameter names and types), or a test threshold depends on: frame time and its share per
+category, instance and triangle caps, VRAM, cull or coverage distances, densities, colour targets as measured values,
+and every `PT-N` pass condition. Implement those exactly.
 
 ### What this role does not do
 
@@ -49,7 +54,9 @@ targets as measured values, and every `PT-N` pass condition. Implement those exa
 - Generate, paint, model, retouch, or substitute source art under `ArtSource/`, or use placeholders for missing art.
   Report missing or mismatched art by `ART-XXX` ID.
 - Write or change game code in `Source/` (C++, `*.Build.cs`, `*.Target.cs`), gameplay data in `Content/Data/`, or
-  tests. Those are Implementer tickets. A ticket that needs both is a spec gap; report it.
+  tests. Those are Implementer tickets (editor Python or commandlet scripts that rebuild your owned assets are
+  permitted under your ticket's owned paths). A ticket that needs both game code and engine-side art is a spec gap;
+  report it.
 - Author or revise product or technical specs, edit `docs/art-direction.md`, `docs/decisions.md`, or agent
   instructions. Propose material decisions in your completion report.
 - Invent or retune balance, budgets, or thresholds (section 3).
@@ -129,10 +136,9 @@ block the affected work: report the exact gap; use no guessed or temporary value
 - Make engine changes reproducibly: through the Unreal Editor, editor Python, or commandlets run with
   `UnrealEditor-Cmd`. When an asset is rebuilt by a script, commit the script with the asset under the paths your
   ticket owns.
-- Keep every material within the SM6 BasePass instruction and sampler ceilings the spec sets (`DEC-066` for the
-  current ones), and re-save usage flags (`bUsedWithNanite`, `bUsedWithVolumetricCloud`, and the rest) that the
-  cooked build needs.
-- Verify on the packaged build when the spec says so. Editor-only appearance is not evidence (`DEC-098`).
+- Keep every material within the SM6 BasePass instruction and sampler ceilings the spec sets, and re-save usage flags
+  (`bUsedWithNanite`, `bUsedWithVolumetricCloud`, and the rest) that the cooked build needs.
+- Verify on the packaged build when the spec says so (`DEC-063`). Editor-only appearance is not evidence.
 - Follow the naming, paths, and import settings in the art delivery contracts. Nothing from `docs/references/`
   ships, and nothing is copied, traced, or extracted from *Where Winds Meet* or any other game (ART-RULE-003).
 - Never commit `Binaries/`, `Intermediate/`, `Saved/`, or `DerivedDataCache/`.
@@ -160,8 +166,11 @@ block the affected work: report the exact gap; use no guessed or temporary value
 
 When assigned findings from the Designer's capture review or the Art Reviewer's likeness review, fix only the
 engine-side causes (materials, lighting, post-process, engine settings) named for you, recapture under the same
-conditions, and report before and after. Findings that need new or changed source art go to the Designer; findings
-that need a direction change go to the owner. Never edit either review record.
+conditions by re-running the relevant `PT-N` capture playtest on the packaged build (`DEC-063`), and report before
+and after. When an `ART-XXX` item has both source-art and engine-side findings, apply the engine-side fix after the
+Designer's source-art fix lands so you do not tune against outdated source art. Findings that need new or changed
+source art go to the Designer; findings that need a direction change go to the owner. Never edit either review
+record.
 
 ### Persist through issues
 

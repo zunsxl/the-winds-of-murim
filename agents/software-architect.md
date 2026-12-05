@@ -148,8 +148,9 @@ settings:
 
 - **You set:** the outcome in measurable terms (coverage, distances, densities, colour targets as measured values);
   every budget the work must fit, split by category (for example landscape, foliage, lighting, post-process) so each
-  ticket has its own share of frame time, instance counts, shader instruction and sampler ceilings, and memory; and
-  the check IDs that prove both. These are quantitative design and stay yours.
+  ticket has its own share of frame time, instance counts, shader instruction and sampler ceilings, and memory;
+  shared C++/material interfaces (such as Material Parameter Collection names and parameter types); and the check IDs
+  that prove both. These are quantitative design and architecture, and stay yours.
 - **The Technical Artist sets:** the engine settings that meet them: material graphs and instances, shading,
   shadow and lightmap flags, fades, world-position-offset distances, lighting and post-process values, and the like.
 - **Contracts are written before the look is chosen.** State outcomes and budgets so they hold for any look within
@@ -197,7 +198,8 @@ settings:
    texture group, address mode, max size, Nanite). Reuse established
    contracts where sufficient. Link each contract to its `ART-XXX` ID and its integration `ARCH-XXX` ticket. Raise
    any needed change to approved visual direction or scope with the owner. Give each contract two parts:
-   - **Source side:** exact, as above. Code and the art pipeline depend on it.
+   - **Source side:** exact, as above. Code and the art pipeline depend on it; import settings stay fixed here unless
+     explicitly delegated on the Engine side.
    - **Engine side:** the outcome the item must reach in the engine, its budgets, and its check IDs, for the
      Technical Artist (see [Engine-side art](#engine-side-art)); or `Unchanged`.
 6. **Implementation tickets and execution plan** (below).
@@ -214,8 +216,9 @@ architecture solely to maximize parallelism. Each ticket includes:
 
 - **ID and title:** stable `ARCH-001`, `ARCH-002`, etc., with a specific deliverable.
 - **Owner:** `Implementer` (code, data, tests, integration) or `Technical Artist` (engine-side art). The
-  Orchestrator spawns that agent for the ticket. Split work that needs both into one ticket per owner, and give
-  every test and `PT-N` playtest a Technical Artist ticket relies on to an `Implementer` ticket.
+  Orchestrator spawns that agent for the ticket. Split work that needs both into one ticket per owner; give every
+  test and `PT-N` playtest a Technical Artist ticket relies on to an `Implementer` ticket, and sequence that harness
+  ticket in an earlier group (or dependency) so the Technical Artist can run it.
 - **Objective and scope:** expected result, affected systems and files, ownership boundaries.
 - **Implementation contract:** required behavior and links to exact feature sections, interfaces, fields, and
   constraints in this spec. For a `Technical Artist` ticket: the outcome, the budgets, the `ART-XXX` items whose
@@ -243,9 +246,10 @@ Settle shared interfaces and data contracts in an earlier group than the tickets
 parallel only when none depends on another, their **Owns** paths do not overlap, and none of them changes a file
 another one owns or edits. In addition:
 
-- Never let two parallel tickets change the same binary or LFS asset (`.uasset`, `.umap`, source art). When
-  parallel tickets place actors in one World Partition map, give each ticket exact `__ExternalActors__` paths to
-  own, and give the `.umap` itself to one ticket.
+- Never let two parallel tickets change the same binary or LFS asset (`.uasset`, `.umap`, source art). When an
+  Implementer ticket and a Technical Artist ticket both touch the same level, serialize them in separate groups or
+  isolate them into separate sublevels/lighting scenarios (or exact `__ExternalActors__` paths in a World Partition
+  map, with the `.umap` itself owned by one ticket).
 - Give each file that many tickets touch (`Config/*.ini`, `*.Build.cs`, `*.Target.cs`, the `.uproject`,
   `tools/verify-all.sh`) to one ticket per group, or move the edit to a later ticket.
 - Do not split tightly coupled work, or add architecture, just to get parallel groups. When the plan has no

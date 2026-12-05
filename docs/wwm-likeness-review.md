@@ -50,7 +50,9 @@ the Designer's capture review judges it against [docs/art-direction.md](art-dire
    or state determines the final asset score. Record the three largest observed gaps and the specific corrective
    change for each.
 5. The Designer (source art) or the Technical Artist (engine side) fixes the largest visible gaps and captures
-   again under the same conditions; the Art Reviewer scores the new pass. Keep before/after images, the comparison image, component scores, total, delta, changes,
+   again under the same conditions via the `PT-N` capture playtest (`DEC-063`); when an item has both source-art and
+   engine-side findings, land the source-art fix before tuning the engine side. The Art Reviewer scores the new pass.
+   Keep before/after images, the comparison image, component scores, total, delta, changes,
    remaining gaps, and reviewer notes. Link all dependent source files to the evaluated appearance, without
    inventing independent raw-texture scores. Commit the changed source files, provenance, evidence, and record to
    the version's branch after each completed pass or coherent batch.
