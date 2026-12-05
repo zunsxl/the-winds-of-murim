@@ -2,7 +2,7 @@
 
 Technical facts every agent needs before touching the project. Owned by the Software Architect; updated when an approved technical spec changes a fact here. Where this file and an approved technical spec disagree, the spec for the version being built wins and the mismatch is reported.
 
-**Established by:** [v0.1.0 technical spec](specs/v0.1.0-technical.md); updated by [v0.1.1 technical spec](specs/v0.1.1-technical.md).
+**Established by:** [v0.1.0 technical spec](specs/v0.1.0-technical.md); updated by [v0.1.1 technical spec](specs/v0.1.1-technical.md) and the [v0.1.2 technical spec](specs/v0.1.2-technical.md).
 
 ## Engine and platform
 
@@ -40,6 +40,7 @@ Technical facts every agent needs before touching the project. Owned by the Soft
 - Developer controls are inside `#if !UE_BUILD_SHIPPING`. Shipping targets never enable the console, cheats, logging, or checks.
 - `LogMurim` records versions, seeds, counts, timings, file names, and field names. Never paths, user names, machine names, or device identifiers.
 - Nothing read from a data file is used as a path, a command, or an asset reference.
+- Terrain and grass appearance is verified on the packaged build, not only in the Editor: rendered colour targets per ground surface and grass coverage at the Home view (v0.1.2 §3.1.3, §3.2).
 - A third-party art file is committed only if its licence permits redistribution at the repository's current visibility.
 - The owner runs no playtests (`DEC-063`). Release checks, art acceptance, pacing, and performance are verified by the `playtest` suite: asserts, measurements against stated thresholds, and captures compared with approved baselines or reviewed by the Designer. Automation hooks live with the developer controls inside `#if !UE_BUILD_SHIPPING`, so non-Shipping builds (`Development` / `Test`) have them and `Shipping` does not.
 
@@ -56,6 +57,17 @@ Technical facts every agent needs before touching the project. Owned by the Soft
 | `playtest` | Packages Win64 `${MURIM_PLAYTEST_CONFIG:-Development}` (overrideable to `Test` on source builds), runs `Murim.Playtest.*` via Gauntlet (`RunUAT RunUnreal -test=DefaultTest -args="-gauntlet=MurimPlaytestController ..."`) with scripted input and `-NoVSync`; writes asserts, metrics CSVs, and captures under `Saved/Verify/<sha>-playtest/`; compares captures with `tests/playtest/baselines/` | Engine build tools, GPU; reference hardware for `Measure` playtests |
 
 `v0.1.1` activates the `playtest` suite (`PT-1`–`PT-30`) in `tools/verify-all.sh` and `T-BLD-04` per [v0.1.1 technical spec](specs/v0.1.1-technical.md); `v0.1.0` was specified before `DEC-063`.
+
+From `v0.1.2` ([technical spec](specs/v0.1.2-technical.md)):
+
+- **Performance reference:** 2560 × 1440 on an RTX 3060-class GPU, TSR, with render resolution set by the display (1600 × 900 at 1440p, pinned in `Config/DefaultEngine.ini`). Budgets are in v0.1.2 §3.3.2.
+- **Playtest passes:**
+  - Pass 1 runs at 1920 × 1080 and holds the asserts and captures, including PT-31 to PT-33, which read ground colour and grass from the final frame.
+  - Pass 2 is PT-25's seed isolation.
+  - Pass 3 runs at 2560 × 1440 and holds the Measure playtests PT-28 to PT-30 and PT-34.
+- **Baselines:** `--require-all` implies `--require-baselines`. Approved captures live in `tests/playtest/baselines/v0.1.2/`.
+- **Build suite:** `T-BLD-05` fails it on landscape or material fix-up warnings in the cook log.
+- **Ground probes:** six fixed ground probe points in `Source/MurimGame/Public/World/MurimGroundProbes.h`, shared by `Murim.DumpLandscape` (non-Shipping) and the terrain checks.
 
 Path-to-suite map:
 
