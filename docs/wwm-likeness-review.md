@@ -2,8 +2,9 @@
 
 > **Status:** Standing procedure, every version; see [DEC-094](decisions.md#art-direction-decisions).
 > **Applies:** ART-RULE-001 and ART-RULE-002 ([Art sourcing rules](decisions.md#art-sourcing-rules)).
-> **Roles:** The [Art Reviewer](../agents/art-reviewer.md) scores; the [Designer](../agents/designer.md) makes the
-> corrections and recaptures.
+> **Roles:** The [Art Reviewer](../agents/art-reviewer.md) scores; the [Designer](../agents/designer.md) corrects
+> source art and the [Technical Artist](../agents/technical-artist.md) corrects materials, lighting, and engine
+> settings ([DEC-102](decisions.md#standing-rules)); each recaptures after its fixes.
 
 This procedure scores how closely in-game art matches the visual style of *Where Winds Meet*. It uses in-engine
 captures taken from this game's camera. It moved here from the
@@ -48,8 +49,8 @@ the Designer's capture review judges it against [docs/art-direction.md](art-dire
    not award points for missing components. The mean is the visual-review score, and the weakest required camera
    or state determines the final asset score. Record the three largest observed gaps and the specific corrective
    change for each.
-5. The Designer fixes the largest visible gaps and captures again under the same conditions; the Art Reviewer
-   scores the new pass. Keep before/after images, the comparison image, component scores, total, delta, changes,
+5. The Designer (source art) or the Technical Artist (engine side) fixes the largest visible gaps and captures
+   again under the same conditions; the Art Reviewer scores the new pass. Keep before/after images, the comparison image, component scores, total, delta, changes,
    remaining gaps, and reviewer notes. Link all dependent source files to the evaluated appearance, without
    inventing independent raw-texture scores. Commit the changed source files, provenance, evidence, and record to
    the version's branch after each completed pass or coherent batch.
