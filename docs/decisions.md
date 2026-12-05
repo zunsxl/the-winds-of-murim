@@ -130,22 +130,26 @@ Architecture and verification decisions made by the Software Architect in the v0
 
 ## v0.1.2 technical decisions
 
-Technical-only patch decisions made by the Software Architect in [docs/specs/v0.1.2-technical.md](specs/v0.1.2-technical.md), proposed in Draft 2 and **pending owner approval**. No product specification, control, or balance rule from [v0.1.0](specs/v0.1.0.md) changes. The owner chose the performance target in chat ("60 FPS at 1440p, RTX 3060"). IDs start at DEC-098 because the local `v0.2.0-spec` branch already uses up to DEC-097.
+Technical-only patch decisions made by the Software Architect in [docs/specs/v0.1.2-technical.md](specs/v0.1.2-technical.md), approved by the owner in DEC-101. No product specification, control, or balance rule from [v0.1.0](specs/v0.1.0.md) changes. The owner chose the performance target in chat ("60 FPS at 1440p, RTX 3060"). IDs start at DEC-098 because the local `v0.2.0-spec` branch already uses up to DEC-097.
 
-- **DEC-098 — Terrain repaired against the cooked build, as a native edit-layer landscape** (2026-12-05, v0.1.2, technical; proposed): The grey-white and beige ground in the packaged v0.1.1 build is diagnosed and fixed on the packaged build, not in the Editor alone.
+- **DEC-098 — Terrain repaired against the cooked build, as a native edit-layer landscape** (2026-12-05, v0.1.2, technical): The grey-white and beige ground in the packaged v0.1.1 build is diagnosed and fixed on the packaged build, not in the Editor alone.
   - A non-Shipping `Murim.DumpLandscape` reports cooked weightmaps, layer allocations, material layer parameters, ground-texture residency, and whether `MPC_World` is bound with spring/no-snow values.
   - Four named causes each have one fixed repair, and a cause outside them returns to the Architect.
   - `HomeValleyLandscape` becomes a native edit-layer landscape with one `Base` layer re-imported from ART-001, because UE 5.8 deprecates landscapes without edit layers and converts them on load.
   - The 18 ground textures never stream.
   - Rendered ground colour gets numeric targets, checked in the Editor, on the packaged build, and on the Shipping build (T-BLD-04).
   *Amends:* [DEC-064](#v011-technical-decisions) (the non-edit-layer bake). *Reason:* v0.1.1's Editor-verified repair and its WorldGrid-only colour check let snow-white and beige ground reach the owner's build. ([Terrain](specs/v0.1.2-technical.md#31-cooked-build-terrain-diagnosis-and-repair-f-01-f-07-f-09-art-001-art-002-ac-02-ac-15))
-- **DEC-099 — Grass covers the view, fades, is ready at reveal, and reads green** (2026-12-05, v0.1.2, technical, balance; proposed): Tall grass and wildflowers each get a near band (to 200 m) and a far band of the same mesh (to 550 m, fading by 650 m), so the whole Home view has grass while the density near the camera stays at v0.1.0's 60 and 8 per 100 m².
+- **DEC-099 — Grass covers the view, fades, is ready at reveal, and reads green** (2026-12-05, v0.1.2, technical, balance): Tall grass and wildflowers each get a near band (to 200 m) and a far band of the same mesh (to 550 m, fading by 650 m), so the whole Home view has grass while the density near the camera stays at v0.1.0's 60 and 8 per 100 m².
   - Clumps shrink into the ground instead of popping.
   - Beyond 200 m the meadow ground blends toward the grass's own mean colour, reaching it where the grass ends, so the zoomed-out meadow reads as grass.
   - Grass cards use foliage shading with upward-bent normals and cast no shadow.
   - Grass around the Home view is built before the loading screen lifts, grass prioritization ends at reveal, and v0.1.1's grass throttles return to engine defaults.
   *Reason:* the v0.1.0 cull (300–450 m) ended grass at the Home view's focus, and v0.1.1 throttled grass building and left it prioritized for the whole session, which the owner saw as "loading". ([Grass](specs/v0.1.2-technical.md#32-grass-coverage-transitions-and-look-f-01-f-07-f-10-f-13-art-005-ac-01-ac-02-ac-15-ac-18))
-- **DEC-100 — 60 FPS at 2560 × 1440 on an RTX 3060-class GPU** (2026-12-05, v0.1.2, technical; proposed): The performance reference moves from 1920 × 1080 to 2560 × 1440 with TSR, keeping v0.1.1's frame-time budgets. UE 5.8's display-based render resolution (about 1551 × 873 at 1440p) is pinned in config.
+- **DEC-100 — 60 FPS at 2560 × 1440 on an RTX 3060-class GPU** (2026-12-05, v0.1.2, technical): The performance reference moves from 1920 × 1080 to 2560 × 1440 with TSR, keeping v0.1.1's frame-time budgets. UE 5.8's display-based render resolution (about 1551 × 873 at 1440p) is pinned in config.
   - Budgets may be met only through six fixed, ordered levers; beyond them is an owner decision.
   - The 1440p Measure playtests run in their own Gauntlet pass on a physical 1440p display.
   *Reason:* owner's chosen target. ([Performance](specs/v0.1.2-technical.md#33-60-fps-at-2560--1440-f-01-to-f-10-v010-367))
+- **DEC-101 — v0.1.2 technical spec approved** (2026-12-05, v0.1.2, technical): Technical spec Draft 2 ([docs/specs/v0.1.2-technical.md](specs/v0.1.2-technical.md), commit `bc95d13`) and the matching updates to [docs/project-profile.md](project-profile.md) are approved as the v0.1.2 technical specification, confirming [DEC-098](#v012-technical-decisions) to [DEC-100](#v012-technical-decisions). Draft 2 resolved the independent same-profile review and passed the requirements-architecture and security-privacy gates with no findings. The owner also accepted the two points put to them:
+  1. Beyond 200 m, the meadow ground blends toward the grass's mean colour, and grass cards use foliage shading with upward-bent normals and no shadow. The Designer's capture review judges both against N-A.
+  2. "60 FPS" means 16.7 ms at the Home view, with the Farthest view in Rain keeping its 22 ms allowance.
+  *Reason:* Owner approval in chat: "Accepted and accepted. Approved." ([docs/specs/v0.1.2-technical.md](specs/v0.1.2-technical.md))
