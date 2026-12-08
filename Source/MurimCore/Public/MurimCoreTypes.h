@@ -1,0 +1,245 @@
+#pragma once
+
+#include "Containers/Array.h"
+#include "Containers/UnrealString.h"
+#include "CoreTypes.h"
+
+enum class EMurimSeason : uint8
+{
+	Spring = 0,
+	Summer = 1,
+	Autumn = 2,
+	Winter = 3
+};
+
+enum class EMurimDayPhase : uint8
+{
+	Dawn = 0,
+	Day = 1,
+	Dusk = 2,
+	Night = 3
+};
+
+enum class EMurimClockSpeed : uint8
+{
+	Paused = 0,
+	Normal = 1,
+	Fast = 2,
+	Fastest = 3
+};
+
+enum class EMurimWeatherState : uint8
+{
+	Clear = 0,
+	OvercastMist = 1,
+	Rain = 2,
+	Snow = 3
+};
+
+struct MURIMCORE_API FMurimVec2
+{
+	double X = 0.0;
+	double Y = 0.0;
+};
+
+struct MURIMCORE_API FMurimVec3
+{
+	double X = 0.0;
+	double Y = 0.0;
+	double Z = 0.0;
+};
+
+struct MURIMCORE_API FMurimLinearColor
+{
+	float R = 0.0f;
+	float G = 0.0f;
+	float B = 0.0f;
+	float A = 1.0f;
+};
+
+struct MURIMCORE_API FMurimConfigValidationResult
+{
+	bool bValid = true;
+	TArray<FString> Warnings;
+};
+
+/** Spatial bounds matching Content/Data/ValleyBounds.json (v0.1.0 DEC-043). */
+struct MURIMCORE_API FMurimValleyBoundsConfig
+{
+	int32 SchemaVersion = 1;
+	int32 LandscapeResolution = 2521;
+	double VertexSpacingCm = 100.0;
+	double LandscapeHalfExtentCm = 126000.0;
+	double LandscapeZScale = 100.0;
+	double PlayableMinXCm = -70000.0;
+	double PlayableMaxXCm = 70000.0;
+	double PlayableMinYCm = -70000.0;
+	double PlayableMaxYCm = 70000.0;
+	double SoftClampMarginCm = 5000.0;
+	double HorizonInnerRadiusCm = 124000.0;
+	double HorizonOuterRadiusCm = 600000.0;
+};
+
+/** Camera tunables matching Content/Data/CameraConfig.json. */
+struct MURIMCORE_API FMurimCameraConfig
+{
+	int32 SchemaVersion = 1;
+	double MinZoomCm = 1800.0;
+	double MaxZoomCm = 16000.0;
+	double HomeZoomCm = 9500.0;
+	double WheelZoomFactor = 0.12;
+	double WheelZoomBaseStepCm = 250.0;
+	double ZoomSettleTauSec = 0.13;
+	double BasePitchShallowDeg = -28.0;
+	double BasePitchSteepDeg = -58.0;
+	double HardPitchMinDeg = -72.0;
+	double HardPitchMaxDeg = -22.0;
+	double ManualPitchRateDegPerSec = 45.0;
+	double MmbPitchDegPerPx = 0.20;
+	double WheelPitchDecayPerNotch = 0.60;
+	double PanBaseSpeedCmPerSec = 1400.0;
+	double PanZoomSpeedRangeCmPerSec = 7100.0;
+	double ShiftBoostMultiplier = 2.25;
+	double EdgePanTriggerBandPx = 12.0;
+	double RmbDragMaxStepCmPerFrame = 4000.0;
+	double YawKeyRateDegPerSec = 90.0;
+	double MmbYawDegPerPx = 0.22;
+	double TerrainFollowTauSec = 0.12;
+	double EyeSafetyProbeOffsetCm = 300.0;
+	double MinEyeClearanceCm = 450.0;
+	double HomeFocusXCm = -15000.0;
+	double HomeFocusYCm = 0.0;
+	double HomeYawDeg = 0.0;
+	double HomeTransitionDurationSec = 0.65;
+	double NorthResetDurationSec = 0.40;
+	double DefaultSensitivity = 1.0;
+	double MinSensitivity = 0.25;
+	double MaxSensitivity = 2.50;
+	double MaxFrameDtSec = 0.10;
+	double TitleOrbitCenterXCm = -6000.0;
+	double TitleOrbitCenterYCm = 0.0;
+	double TitleOrbitRadiusXCm = 22000.0;
+	double TitleOrbitRadiusYCm = 18000.0;
+	double TitleOrbitInitialAngleDeg = 0.0;
+	double TitleOrbitAngularVelDegPerSec = 1.8;
+	double TitleOrbitArmLengthCm = 10500.0;
+	double TitleOrbitPitchDeg = -36.0;
+};
+
+/** Simulation clock tunables matching Content/Data/ClockConfig.json. */
+struct MURIMCORE_API FMurimClockConfig
+{
+	int32 SchemaVersion = 1;
+	double BaseTickSeconds = 0.05;
+	double MaxDeltaSeconds = 0.10;
+	int32 TicksPerGameHour = 100;
+	int32 TicksPerGameDay = 2400;
+	int32 DaysPerSeason = 6;
+	int32 SeasonsPerYear = 4;
+	int32 NormalMultiplier = 1;
+	int32 FastMultiplier = 4;
+	int32 FastestMultiplier = 12;
+	int32 InitialYear = 1;
+	int32 InitialSeasonIndex = 0;
+	int32 InitialDayOfSeason = 1;
+	int32 InitialTickInDay = 750;
+	int32 TitleTickInDay = 950;
+	int32 DawnStartTick = 500;
+	int32 DayStartTick = 700;
+	int32 DuskStartTick = 1800;
+	int32 NightStartTick = 2000;
+};
+
+/** Weather and seasonal surface tunables matching Content/Data/WeatherConfig.json. */
+struct MURIMCORE_API FMurimWeatherConfig
+{
+	int32 SchemaVersion = 1;
+	uint64 DefaultWorldSeed = 20260101ULL;
+	int32 InitialClearTicks = 800;
+	int32 MinHoldTicks = 600;
+	int32 MaxHoldTicks = 1600;
+	int32 WeatherBlendTicks = 150;
+
+	/** MarkovTransition[Season][FromState][ToState] rows sum to 1.00. */
+	double MarkovTransitions[4][4][4] = {
+		// Spring
+		{
+			{0.40, 0.30, 0.30, 0.00},
+			{0.35, 0.25, 0.40, 0.00},
+			{0.45, 0.35, 0.20, 0.00},
+			{0.30, 0.50, 0.20, 0.00}
+		},
+		// Summer
+		{
+			{0.55, 0.25, 0.20, 0.00},
+			{0.50, 0.20, 0.30, 0.00},
+			{0.60, 0.25, 0.15, 0.00},
+			{0.30, 0.50, 0.20, 0.00}
+		},
+		// Autumn
+		{
+			{0.35, 0.40, 0.25, 0.00},
+			{0.30, 0.35, 0.35, 0.00},
+			{0.40, 0.40, 0.20, 0.00},
+			{0.30, 0.50, 0.20, 0.00}
+		},
+		// Winter
+		{
+			{0.30, 0.35, 0.00, 0.35},
+			{0.25, 0.25, 0.00, 0.50},
+			{0.00, 0.50, 0.00, 0.50},
+			{0.30, 0.35, 0.00, 0.35}
+		}
+	};
+
+	double CloudTargetClear = 0.15;
+	double CloudTargetOvercast = 1.00;
+	double CloudSlewPerTick = 0.006;
+
+	double WetnessGainRainPerTick = 0.005;
+	double WetnessLossClearPerTick = 0.0035;
+	double WetnessLossMistPerTick = 0.0015;
+	double WetnessLossWinterPerTick = 0.004;
+
+	double SnowGainPerTick = 0.0025;
+	double SnowWinterAmbientFloorMax = 0.25;
+	double SnowWinterAmbientRampDays = 2.0;
+	double SnowMeltPerTick = 0.002;
+
+	double FrostWinterRampDays = 1.5;
+	double FrostSpringMeltDays = 1.0;
+
+	double MistTargetClear = 0.05;
+	double MistTargetOvercast = 0.85;
+	double MistTargetRain = 0.35;
+	double MistTargetSnow = 0.45;
+	double MistSlewPerTick = 0.006;
+
+	double WindTargetClear = 0.25;
+	double WindTargetOvercast = 0.40;
+	double WindTargetRain = 0.85;
+	double WindTargetSnow = 0.60;
+	double WindSlewPerTick = 0.008;
+	double WindTimeBaseScale = 0.6;
+	double WindTimeStrengthScale = 1.4;
+	double WindPrevailingX = 0.8660254;
+	double WindPrevailingY = 0.500;
+	double WindOscillationDeg = 25.0;
+	int32 WindCycleTicks = 7200;
+
+	double BarenessAutumnStartDay = 4.0;
+	double BarenessWinterEndDay = 1.5;
+	double BarenessSpringRecoverDays = 1.0;
+
+	double BlossomSpringRampStartDay = 0.5;
+	double BlossomSpringFullStartDay = 1.5;
+	double BlossomSpringFadeStartDay = 4.5;
+	double BlossomSpringFadeEndDay = 5.5;
+
+	double AutumnLeafMaxWetness = 0.35;
+
+	FMurimLinearColor SeasonalTintSpring{0.62f, 0.85f, 0.42f, 1.0f};
+	FMurimLinearColor SeasonalTintSummer{0.38f, 0.68f, 0.30f, 1.0f};
+	FMurimLinearColor SeasonalTintAutumn{0.92f, 0.36f, 0.14f, 1.0f};
+	FMurimLinearColor SeasonalTintWinter{0.55f, 0.50f, 0.44f, 1.0f};
+};
