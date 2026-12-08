@@ -7,9 +7,13 @@
 #include "Core/MurimTimeWeatherSubsystem.h"
 #include "Dom/JsonObject.h"
 #include "Dom/JsonValue.h"
+#include "Engine/Engine.h"
 #include "Engine/GameInstance.h"
+#include "Engine/GameViewportClient.h"
 #include "Engine/World.h"
+#include "HAL/FileManager.h"
 #include "HAL/IConsoleManager.h"
+#include "ImageUtils.h"
 #include "Misc/CommandLine.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
@@ -48,6 +52,16 @@ void UMurimPlaytestHookSubsystem::Initialize(FSubsystemCollectionBase& Collectio
 void UMurimPlaytestHookSubsystem::Deinitialize()
 {
 #if !UE_BUILD_SHIPPING
+	UnbindScreenshotDelegate();
+	if (bWaitingForScreenshot && FScreenshotRequest::IsScreenshotRequested())
+	{
+		FScreenshotRequest::Reset();
+	}
+	bWaitingForScreenshot = false;
+	bScreenshotCallbackCompleted = false;
+	PendingScreenshotPath.Reset();
+	WorkingBitmap.Reset();
+	WorkingPngBytes.Reset();
 	UiHookHandler.Unbind();
 	UnregisterConsoleCommands();
 	Steps.Reset();
@@ -217,6 +231,7 @@ void UMurimPlaytestHookSubsystem::UnregisterConsoleCommands()
 
 bool UMurimPlaytestHookSubsystem::LoadPlaytestScriptFromFile(const FString& RelativeOrTestPath)
 {
+	UnbindScreenshotDelegate();
 	Steps.Reset();
 	AssertionLogLines.Reset();
 	CurrentStepIndex = 0;
@@ -224,6 +239,11 @@ bool UMurimPlaytestHookSubsystem::LoadPlaytestScriptFromFile(const FString& Rela
 	RemainingWaitSec = 0.0;
 	bScriptRunning = false;
 	bScriptPassed = true;
+	bWaitingForScreenshot = false;
+	bScreenshotCallbackCompleted = false;
+	ScreenshotTimeoutFrames = 0;
+	FramesSinceVisualOverride = 0;
+	PendingScreenshotPath.Reset();
 
 	const FString SafeRel = RelativeOrTestPath.Replace(TEXT(".."), TEXT(""));
 	const FString FullPath = FPaths::IsRelative(SafeRel)
@@ -257,6 +277,10 @@ bool UMurimPlaytestHookSubsystem::LoadPlaytestScriptFromFile(const FString& Rela
 	}
 
 	bScriptRunning = Steps.Num() > 0;
+	if (bScriptRunning)
+	{
+		RemainingWaitFrames = InitialWarmupFrames;
+	}
 	return bScriptRunning;
 }
 
@@ -280,10 +304,15 @@ void UMurimPlaytestHookSubsystem::AdvanceScript(float DeltaTime)
 	TotalElapsedPerfSec += static_cast<double>(DeltaTime);
 	PeakFrameMs = FMath::Max(PeakFrameMs, FrameMs);
 	++PerfFrameCount;
+	++FramesSinceVisualOverride;
 
 	if (RemainingWaitFrames > 0)
 	{
 		--RemainingWaitFrames;
+		return;
+	}
+	if (UpdateScreenshotWait())
+	{
 		return;
 	}
 	if (RemainingWaitSec > 0.0)
@@ -300,6 +329,11 @@ void UMurimPlaytestHookSubsystem::ExecuteCurrentStep()
 	while (bScriptRunning && CurrentStepIndex < Steps.Num())
 	{
 		const FMurimPlaytestStep& Step = Steps[CurrentStepIndex];
+		if (Step.Op == TEXT("capture_screenshot") && FramesSinceVisualOverride < MinPostOverrideCaptureFrames)
+		{
+			RemainingWaitFrames = MinPostOverrideCaptureFrames - FramesSinceVisualOverride;
+			return;
+		}
 		++CurrentStepIndex;
 
 		if (Step.Op == TEXT("wait_frames"))
@@ -313,6 +347,10 @@ void UMurimPlaytestHookSubsystem::ExecuteCurrentStep()
 			return;
 		}
 		DispatchStep(Step);
+		if (RemainingWaitFrames > 0 || RemainingWaitSec > 0.0 || bWaitingForScreenshot)
+		{
+			return;
+		}
 	}
 
 	if (bScriptRunning && CurrentStepIndex >= Steps.Num())
@@ -356,26 +394,31 @@ bool UMurimPlaytestHookSubsystem::DispatchSessionStep(const FMurimPlaytestStep& 
 	if (Step.Op == TEXT("start_session"))
 	{
 		GM->StartNewSession();
+		FramesSinceVisualOverride = 0;
 		return true;
 	}
 	if (Step.Op == TEXT("return_to_title"))
 	{
 		GM->ReturnToTitle();
+		FramesSinceVisualOverride = 0;
 		return true;
 	}
 	if (Step.Op == TEXT("open_pause_menu"))
 	{
 		GM->OpenPauseMenu();
+		FramesSinceVisualOverride = 0;
 		return true;
 	}
 	if (Step.Op == TEXT("close_pause_menu"))
 	{
 		GM->ClosePauseMenu();
+		FramesSinceVisualOverride = 0;
 		return true;
 	}
 	if (Step.Op == TEXT("toggle_hud"))
 	{
 		GM->ToggleHudVisibility();
+		FramesSinceVisualOverride = 0;
 		return true;
 	}
 	if (Step.Op == TEXT("quit_app"))
@@ -397,11 +440,13 @@ bool UMurimPlaytestHookSubsystem::DispatchClockStep(const FMurimPlaytestStep& St
 		TW->ForceClockState(Step.Year, IntToSeason(Step.Season), Step.Day, Step.TickInDay);
 		TW->SetSpeed(IntToSpeed(Step.Speed));
 		TW->SetPaused(Step.bFlag);
+		FramesSinceVisualOverride = 0;
 		return true;
 	}
 	if (Step.Op == TEXT("force_weather"))
 	{
 		TW->ForceWeather(IntToWeather(Step.Speed), Step.bFlag);
+		FramesSinceVisualOverride = 0;
 		return true;
 	}
 	if (Step.Op == TEXT("toggle_pause"))
@@ -426,16 +471,19 @@ bool UMurimPlaytestHookSubsystem::DispatchCameraStep(const FMurimPlaytestStep& S
 	if (Step.Op == TEXT("set_camera_pose"))
 	{
 		Rig->SetCameraPoseForPlaytest(Step.X, Step.Y, Step.YawDeg, Step.ArmLengthCm, Step.PitchOffsetDeg);
+		FramesSinceVisualOverride = 0;
 		return true;
 	}
 	if (Step.Op == TEXT("home_reset"))
 	{
 		Rig->RequestHomeTransition();
+		FramesSinceVisualOverride = 0;
 		return true;
 	}
 	if (Step.Op == TEXT("compass_north"))
 	{
 		Rig->RequestNorthReset();
+		FramesSinceVisualOverride = 0;
 		return true;
 	}
 	return false;
@@ -524,9 +572,9 @@ bool UMurimPlaytestHookSubsystem::DispatchArtifactStep(const FMurimPlaytestStep&
 {
 	if (Step.Op == TEXT("capture_screenshot") && !Step.OutputName.IsEmpty())
 	{
-		const FString OutPath = FPaths::Combine(FPaths::ProjectSavedDir(), PlaytestOutDirRel, Step.OutputName);
-		FScreenshotRequest::RequestScreenshot(OutPath, false, false);
-		return true;
+		const FString SafeName = FPaths::GetCleanFilename(Step.OutputName);
+		const FString OutPath = FPaths::Combine(FPaths::ProjectSavedDir(), PlaytestOutDirRel, SafeName);
+		return RequestPlaytestScreenshot(OutPath);
 	}
 	if (Step.Op == TEXT("sample_telemetry") && !Step.OutputName.IsEmpty())
 	{
@@ -543,6 +591,91 @@ bool UMurimPlaytestHookSubsystem::DispatchArtifactStep(const FMurimPlaytestStep&
 	return false;
 }
 
+bool UMurimPlaytestHookSubsystem::UpdateScreenshotWait()
+{
+	if (!bWaitingForScreenshot)
+	{
+		return false;
+	}
+	if (ScreenshotTimeoutFrames > 0)
+	{
+		--ScreenshotTimeoutFrames;
+	}
+	const bool bHasViewport = (GEngine != nullptr && GEngine->GameViewport != nullptr && GEngine->GameViewport->Viewport != nullptr);
+	const bool bStillRequested = FScreenshotRequest::IsScreenshotRequested();
+	if (bHasViewport && (bStillRequested || !bScreenshotCallbackCompleted) && ScreenshotTimeoutFrames > 0)
+	{
+		return true;
+	}
+	bWaitingForScreenshot = false;
+	UnbindScreenshotDelegate();
+	PendingScreenshotPath.Reset();
+	if (bStillRequested)
+	{
+		FScreenshotRequest::Reset();
+	}
+	return false;
+}
+
+bool UMurimPlaytestHookSubsystem::RequestPlaytestScreenshot(const FString& OutPath)
+{
+	UnbindScreenshotDelegate();
+	PendingScreenshotPath = OutPath;
+	bScreenshotCallbackCompleted = false;
+	bWaitingForScreenshot = true;
+	ScreenshotTimeoutFrames = MaxScreenshotWaitFrames;
+	RemainingWaitFrames = FMath::Max(RemainingWaitFrames, MinPostCaptureWaitFrames);
+
+	const FString OutDir = FPaths::GetPath(OutPath);
+	if (!OutDir.IsEmpty())
+	{
+		IFileManager::Get().MakeDirectory(*OutDir, true);
+	}
+
+	if (GEngine && GEngine->GameViewport && GEngine->GameViewport->Viewport)
+	{
+		ScreenshotCapturedHandle = UGameViewportClient::OnScreenshotCaptured().AddUObject(
+			this, &UMurimPlaytestHookSubsystem::HandleScreenshotCaptured);
+	}
+
+	// bShowUI=true ensures Title Screen, HUD, and world render together cleanly onto the swapchain.
+	FScreenshotRequest::RequestScreenshot(OutPath, true, false);
+	return true;
+}
+
+void UMurimPlaytestHookSubsystem::HandleScreenshotCaptured(int32 InWidth, int32 InHeight, const TArray<FColor>& InBitmap)
+{
+	UnbindScreenshotDelegate();
+	bScreenshotCallbackCompleted = true;
+
+	if (InWidth <= 0 || InHeight <= 0 || InBitmap.Num() == 0 || PendingScreenshotPath.IsEmpty())
+	{
+		return;
+	}
+
+	WorkingBitmap = InBitmap;
+	for (FColor& Pixel : WorkingBitmap)
+	{
+		Pixel.A = 255;
+	}
+
+	WorkingPngBytes.Reset();
+	FImageUtils::PNGCompressImageArray(InWidth, InHeight, WorkingBitmap, WorkingPngBytes);
+	if (WorkingPngBytes.Num() > 0)
+	{
+		FFileHelper::SaveArrayToFile(WorkingPngBytes, *PendingScreenshotPath);
+	}
+}
+
+void UMurimPlaytestHookSubsystem::UnbindScreenshotDelegate()
+{
+	if (ScreenshotCapturedHandle.IsValid())
+	{
+		UGameViewportClient::OnScreenshotCaptured().Remove(ScreenshotCapturedHandle);
+		ScreenshotCapturedHandle.Reset();
+	}
+}
+
 void UMurimPlaytestHookSubsystem::RecordAssertionResult(const FString& Name, bool bPassed, const FString& Detail)
 {
 	if (!bPassed)
@@ -554,6 +687,9 @@ void UMurimPlaytestHookSubsystem::RecordAssertionResult(const FString& Name, boo
 
 void UMurimPlaytestHookSubsystem::FinalizeScriptRun(bool bAllPassed)
 {
+	UnbindScreenshotDelegate();
+	bWaitingForScreenshot = false;
+	PendingScreenshotPath.Reset();
 	bScriptRunning = false;
 	bScriptPassed = bAllPassed;
 	if (bDevLogEnabled)

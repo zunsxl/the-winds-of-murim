@@ -97,6 +97,10 @@ private:
 	bool DispatchInputStep(const FMurimPlaytestStep& Step, AMurimPlayerController* PC);
 	bool DispatchAssertStep(const FMurimPlaytestStep& Step, AMurimGameMode* GM, AMurimCameraRig* Rig, UMurimTimeWeatherSubsystem* TW);
 	bool DispatchArtifactStep(const FMurimPlaytestStep& Step);
+	bool UpdateScreenshotWait();
+	bool RequestPlaytestScreenshot(const FString& OutPath);
+	void HandleScreenshotCaptured(int32 InWidth, int32 InHeight, const TArray<FColor>& InBitmap);
+	void UnbindScreenshotDelegate();
 	void RecordAssertionResult(const FString& Name, bool bPassed, const FString& Detail);
 	void FinalizeScriptRun(bool bAllPassed);
 
@@ -104,6 +108,11 @@ private:
 	AMurimPlayerController* ResolvePlayerController() const;
 	AMurimCameraRig* ResolveCameraRig() const;
 	UMurimTimeWeatherSubsystem* ResolveTimeWeather() const;
+
+	static constexpr int32 InitialWarmupFrames = 15;
+	static constexpr int32 MinPostOverrideCaptureFrames = 6;
+	static constexpr int32 MinPostCaptureWaitFrames = 4;
+	static constexpr int32 MaxScreenshotWaitFrames = 180;
 
 	bool bDevLogEnabled = false;
 	bool bHasForcedSeed = false;
@@ -118,6 +127,15 @@ private:
 	double TotalElapsedPerfSec = 0.0;
 	double PeakFrameMs = 0.0;
 	int32 PerfFrameCount = 0;
+
+	bool bWaitingForScreenshot = false;
+	bool bScreenshotCallbackCompleted = false;
+	int32 ScreenshotTimeoutFrames = 0;
+	int32 FramesSinceVisualOverride = 0;
+	FString PendingScreenshotPath;
+	FDelegateHandle ScreenshotCapturedHandle;
+	TArray<FColor> WorkingBitmap;
+	TArray64<uint8> WorkingPngBytes;
 
 	TArray<FMurimPlaytestStep> Steps;
 	TArray<FString> AssertionLogLines;
