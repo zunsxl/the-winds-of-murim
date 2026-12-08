@@ -1,0 +1,116 @@
+# Project Profile
+
+Single technical source of truth for *The Winds of Murim* across all agent profiles (`agents/product-manager.md`, `agents/software-architect.md`, `agents/designer.md`, `agents/implementer.md`, `agents/technical-artist.md`, and `agents/art-reviewer.md`). Override machine-local binary install paths in `.env.local` (never commit `.env.local`).
+
+---
+
+## 1. Engine, Language & Environment
+
+| Setting | Value |
+| :--- | :--- |
+| **Game Engine** | Unreal Engine 5.8 (update path if pinned to another 5.x release) |
+| **Primary Languages** | C++20 (Core & Runtime), Python 3.11+ (UE5 Editor API, Blender `bpy`, Terrain/Linting scripts) |
+| **Required UE5 Plugins** | `PythonScriptPlugin`, `EditorScriptingUtilities`, `PCG` (Procedural Content Generation), `WorldPartition`, `AutomationDriver` / `FunctionalTestingEditor` |
+| **Dev OS & Shell** | Windows 11 · PowerShell 7 (`pwsh`) + Git Bash (for `tools/verify-all.sh`) |
+| **Agent CLI & Parallelism** | Antigravity CLI (`agy`) using isolated Git worktrees (`vX.Y.Z-impl-ARCH-NNN`) |
+| **Version Control & LFS** | Git + Git LFS tracking `*.uasset`, `*.umap`, `*.fbx`, `*.glb`, `*.blend`, `*.terrain`, `*.png`, `*.exr`, `*.tga`, `*.wav` |
+| **Project Version Files** | `VERSION` (root semver string) and `Config/DefaultGame.ini` (`ProjectVersion=`) |
+
+### Local Tool Paths (Override via `.env.local` — never commit `.env.local`)
+- `UE_ROOT`: `C:\Program Files\Epic Games\UE_5.8`
+- `UE_EDITOR_CMD`: `%UE_ROOT%\Engine\Binaries\Win64\UnrealEditor-Cmd.exe`
+- `UE_UAT`: `%UE_ROOT%\Engine\Build\BatchFiles\RunUAT.bat`
+- `BLENDER_BIN`: `C:\Program Files\Blender Foundation\Blender 5.2\blender.exe`
+- `GAEA_SWARM`: `C:\Program Files\QuadSpinner\Gaea 2\Gaea.Swarm.exe`
+- `PYTHON_VENV`: `.venv\Scripts\python.exe` (project tooling venv for terrain, PBR packing, linting, and quality gates)
+
+### Build Targets & Dev Hooks
+- **`DevelopmentEditor`:** Local builds and headless Python asset-import commandlets.
+- **`Test`:** Packaged build used exclusively by automated `PT-N` playtests. Enables dev automation hooks (seed forcing, camera placement, time/weather overrides, telemetry dumps, input injection).
+- **`Shipping`:** Production build. All dev controls, cheats, automation consoles, and verbose debug logs **must** compile out via `#if !UE_BUILD_SHIPPING`.
+
+---
+
+## 2. Repository & Module Layout
+
+```text
+<REPO_ROOT>/
+├── TheWindsOfMurim.uproject
+├── VERSION
+├── Config/                      # DefaultEngine.ini, DefaultGame.ini, DefaultInput.ini
+├── Source/
+│   ├── MurimCore/               # Pure headless C++ rules & simulation (Core module ONLY; NO CoreUObject/Engine/UMG/Slate/Audio/UnrealEd)
+│   ├── MurimGame/               # UE5 Actors, Components, Subsystems, Input, UI, Test-build dev hooks
+│   └── MurimEditor/             # Editor-only C++ utilities (stripped from Test & Shipping builds)
+├── ArtSource/                   # Raw 2D/3D source assets & templates (never packaged directly)
+│   ├── ART_README.md            # Asset inventory & license manifest
+│   ├── Concepts_2D/             # 2D textures, trim sheets, foliage cards, UI/icons, fonts
+│   ├── Terrain/                 # Parameterized Gaea .terrain templates + vars JSON / Python terrain specs
+│   └── Raw3D/                   # Unprocessed Image-to-3D outputs prior to Blender cleanup
+├── Staging/                     # Deterministic pre-import outputs (.fbx, packed _ORM, 16-bit _H16)
+├── Content/                     # Imported UE5 assets (strictly generated/imported via headless pipelines)
+│   ├── Core/                    # Master Materials (M_), Material Functions (MF_), Parameter Collections
+│   ├── Data/                    # Versioned JSON/CSV tunables (schemaVersion integer required, <= 64 KiB)
+│   ├── Environment/             # Landscapes, Biomes, Modular Kits, Foliage, PCG Graphs
+│   ├── Entities/                # Characters, Props, Interactables
+│   ├── VFX/                     # Niagara Systems (NS_)
+│   ├── UI/                      # Widgets, Icons, Fonts
+│   └── Maps/                    # Persistent levels + Data Layers / Sublevels (isolated per ticket)
+├── tools/
+│   ├── verify-all.sh            # SHA-stamped focused & full verification wrapper
+│   ├── terrain/                 # Python 16-bit heightmap & hydraulic/thermal erosion generators
+│   ├── dcc/                     # Headless Blender (bpy) mesh, UV, LOD, UCX, and wind-weight scripts
+│   ├── art/                     # PBR normal derivation, _ORM channel packer, LINT-ART-* validator
+│   └── ue_import/               # Headless UnrealEditor-Cmd Python import & Material Instance wiring
+├── quality-gates/
+│   └── run_gates.py             # Deterministic spec, architecture, security, code, and art gates
+├── tests/
+│   ├── core/                    # Fast headless Core C++ unit tests (T-CORE-*)
+│   ├── engine/                  # UE5 Automation / Functional tests (T-ENG-*)
+│   └── playtest/                # Packaged Test-build scripted playtests (PT-*) & baselines/
+└── docs/
+    ├── project-profile.md       # This file
+    ├── decisions.md             # Owner approvals, standing rules, art sourcing rules
+    ├── vision.md                # Player-facing game vision
+    ├── scope.md                 # Release roadmap
+    ├── art-direction.md         # Locked visual bible
+    ├── references/vX.Y.Z/       # Designer A/B/C mockups (NEVER shipped)
+    └── specs/vX.Y.Z.md          # Unified PM + Software Architect + Designer release specs
+```
+
+---
+
+## 3. Asset Naming, Staging & Tooling Conventions
+
+- **Asset Pipeline Flow:** `ArtSource/` (2D Designer source art, raw inputs, terrain specs) → `Staging/` (headless Blender `bpy` `.fbx`, packed `_ORM`, 16-bit `_H16`, validated via `LINT-ART-*` / `art-quality`) → `Content/` (headless `UnrealEditor-Cmd` batch import into `.uasset`/`.umap`).
+- **Role Split (`PROC-003`):**
+  - **Designer:** `docs/references/` look-dev mockups and 2D production source art (`ArtSource/` UI, icons, trim sheets, foliage cards, base textures, static fonts + `-LICENSE.txt`).
+  - **Technical Artist:** Headless Blender `bpy` 3D/LOD/UV/`UCX_` collision scripts, terrain generators, `_ORM` channel packing, `LINT-ART-*`, headless UE5 batch imports, Master Materials (`M_`), PCG, VFX (`NS_`), lighting, and post-process.
+- **Unreal Naming Prefixes & Channel Suffixes:**
+  - `T_` (textures), `SM_` (static meshes), `SK_` (skeletal meshes), `M_` (Master Materials), `MI_` (Material Instances), `MF_` (Material Functions), `NS_` (Niagara Systems), `UCX_` / `UBX_` / `UCP_` / `USP_` (UE5 collision hulls bundled in static mesh FBX exports).
+  - Texture suffixes: `_D` (albedo/diffuse, sRGB), `_N` (tangent-space normal map, `Normalmap` compression, sRGB off), `_ORM` (AO / Roughness / Metallic, `Masks` compression, sRGB off), `_H16` (16-bit grayscale heightmap).
+- **FBX & Texture Invariants:** Z-up, X-forward, centimeters (`UnitScaleFactor = 1.0`), binary FBX 7.4+, triangulated, UV0 inside `[0, 1]`, bottom-center pivot unless contracted otherwise; power-of-two PNGs for mipmapped World/Effects textures (UI/no-mip sprites may be non-POT), max size `<= 8192`.
+
+---
+
+## 4. Reference Hardware & Performance Baseline
+
+- **Reference Target (`PROC-005`):** Windows 11, mid-range desktop PC at **1920×1080 (1080p) @ 60 FPS** (16.6 ms total frame budget).
+- **Automated Playtest Execution (`PROC-002`):** `PT-N` (`Assert`, `Measure`, `Capture`) tests execute strictly against a packaged `Test` Win64 build using dev automation hooks (compiled out of `Shipping` via `#if !UE_BUILD_SHIPPING`).
+- **Exclusive Hardware Verification:** Headless `core` and `art` checks run concurrently across worktrees; GPU-bound `engine` and `playtest` (`Measure` / `Capture`) suites must serialize one worktree at a time per the spec's Execution Plan.
+
+---
+
+## 5. Verification Suites & Quality Gates
+
+- **Focused & Full Suites:** `bash tools/verify-all.sh --suite <name> [--filter <expr>]`
+  - `core`: Fast headless `MurimCore` C++ tests (`T-CORE-*`).
+  - `engine`: Unreal Automation / Functional tests (`T-ENG-*`).
+  - `art`: Staging lint (`LINT-ART-*`) and asset import validation.
+  - `playtest`: Packaged `Test` build `PT-N` (`Assert` / `Measure` / `Capture`).
+  - `all`: Full sequential verification across all suites.
+- **Deterministic Quality Gates (`quality-gates/run_gates.py`):**
+  - Product Spec & Art Inventory: `python quality-gates/run_gates.py product-spec art-inventory --spec docs/specs/vX.Y.Z.md`
+  - Technical Spec & Security: `python quality-gates/run_gates.py requirements-architecture security-privacy --spec docs/specs/vX.Y.Z.md`
+  - Source/Staging Art: `python quality-gates/run_gates.py art-quality --spec docs/specs/vX.Y.Z.md [--require-imported]`
+  - Implementation Diff: `python quality-gates/run_gates.py code-quality correctness-maintainability --base <base-sha> --head <head-sha> --spec docs/specs/vX.Y.Z.md`

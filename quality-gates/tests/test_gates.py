@@ -1,0 +1,1914 @@
+"""Comprehensive deterministic tests for all seven The Winds of Murim (Unreal Engine 5) quality gates and CLI runner."""
+
+from __future__ import annotations
+
+import json
+import math
+import struct
+import subprocess
+import sys
+import tempfile
+import unittest
+import zlib
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from gates.art_inventory_gate import run_art_inventory_gate
+from gates.art_quality_gate import parse_art_contract, run_art_quality_gate, ue_asset_path_for
+from gates.code_quality_gate import run_code_quality_gate
+from gates.common import (
+    EXIT_BLOCKED,
+    EXIT_FAIL,
+    EXIT_PASS,
+    expand_prefixed_ids,
+    extract_cpp_methods,
+    is_test_file,
+    strip_cpp_comments_and_strings,
+)
+from gates.correctness_maintainability_gate import run_correctness_maintainability_gate
+from gates.product_spec_gate import run_product_spec_gate
+from gates.requirements_architecture_gate import run_requirements_architecture_gate
+from gates.security_privacy_gate import run_security_privacy_gate
+
+
+VALID_PRODUCT_SPEC = """# The Winds of Murim v0.2.0 · Sample spec
+
+**Status:** Approved
+
+**Release goal.** A player can meditate at a shrine and observe a visual aura change.
+
+## Features
+
+| ID | Feature |
+|---|---|
+| F-01 | Shrine meditation |
+
+## Controls
+
+| ID | Input | Expected behavior |
+|---|---|---|
+| CE-1 | Press E near shrine | Start meditating and display the aura. |
+
+## Edge cases
+
+| ID | Situation | What the player experiences |
+|---|---|---|
+| EC-1 | Moving while meditating | Meditation cancels immediately and the aura hides. |
+
+## Art requirements
+
+| ID | Item | Purpose · features | Variants (count) | Disposition | Direction |
+|---|---|---|---|---|---|
+| ART-001 | Shrine aura | Visual feedback · F-01 | 2 states (idle, active) | New | A · pale jade glow |
+
+### ART-001 · Shrine aura
+
+- **Variants (2):** idle ring, active pulse.
+- **Visual requirements:** readable over stone and grass at default zoom.
+- **Acceptance:** release check 1 passes.
+
+### Areas that need no art
+
+| Area | Reason |
+|---|---|
+| Characters | Reuses existing disciple models. |
+
+## Release acceptance
+
+1. **Meditate at shrine.** Stand near the shrine, press E, observe the aura, then move to cancel it.
+
+## Out of scope
+
+- Combat interruptions
+
+## Open questions
+
+None.
+"""
+
+
+VALID_TECH_SPEC = """# The Winds of Murim v0.2.0 · Technical spec
+
+| | |
+|---|---|
+| Product spec | [v0.2.0](v0.2.0.md) |
+| Implementation baseline | `1234567` |
+
+## 1. Overview
+
+Pure `MurimCore` meditation state machine and `MurimGame` aura component. No networking or save games.
+Logs record only event names and no local paths or personal data.
+Tunable data lives in `Content/Data/shrine.json` (max 64 KiB, `schemaVersion` 1, fallback to defaults on malformed files).
+Developer controls are gated behind `-devlog` and compiled out of Shipping builds.
+
+## 2. Art delivery contracts
+
+### 2.1 ART-001 Shrine aura (integration ARCH-002)
+
+- Path: `ArtSource/Shrine/T_Shrine_Aura.png`, 512x512 RGBA PNG.
+
+## 3. Implementation tickets
+
+| ID | Title | Scope and contract | Depends on | ACs | Checks |
+|---|---|---|---|---|---|
+| ARCH-001 | Core meditation rules | `Source/MurimCore/Shrine/` | None | F-01, CE-1, EC-1 | T-CORE-01 |
+| ARCH-002 | Aura component | `Source/MurimGame/Shrine/`, §2.1 | ARCH-001 | F-01, RC-1 | T-ENG-01, T-ART-01 |
+
+**Execution plan.**
+
+| Group | Tickets | Parallel | Notes |
+|---|---|---|---|
+| 1 | ARCH-001 | — | Foundation in `Source/MurimCore/Shrine/`. |
+| 2 | ARCH-002 | — | Depends on ARCH-001 in `Source/MurimGame/Shrine/`. |
+
+## 4. Test plan
+
+### 4.1 Acceptance-criterion coverage
+
+| Product AC | Spec | Ticket | Checks |
+|---|---|---|---|
+| F-01, CE-1, EC-1 | §1 | ARCH-001 | T-CORE-01 |
+| RC-1 | §2.1 | ARCH-002 | T-ENG-01, T-ART-01, PT-1 |
+
+### 4.2 Core tests
+
+| ID | Setup | Expected |
+|---|---|---|
+| T-CORE-01 | Start and cancel meditation | State toggles cleanly. |
+
+### 4.3 Engine tests
+
+| ID | Setup | Expected |
+|---|---|---|
+| T-ENG-01 | Press E and move | Aura toggles. |
+| T-ART-01 | Check ART-001 | File and import readiness valid. |
+
+### 4.4 Automated playtests
+
+| ID | Release check | Kind | Scenario | Pass | Evidence |
+|---|---|---|---|---|---|
+| PT-1 | RC-1 | Capture | Press E beside the shrine on stone and on grass at the default view. | Aura visible and distinct in both captures (Designer review). | Screenshots |
+
+## 5. Version
+
+`Config/DefaultGame.ini` `ProjectVersion=0.2.0`
+
+## 6. Risks and technical decisions
+
+| Topic | Decision |
+|---|---|
+| Logs | Omit user paths and machine names. |
+"""
+
+
+def _write(repo: Path, rel: str, text: str) -> Path:
+    fp = repo / rel
+    fp.parent.mkdir(parents=True, exist_ok=True)
+    fp.write_text(text, encoding="utf-8")
+    return fp
+
+
+CORE_BUILD_CS_OK = """using UnrealBuildTool;
+
+public class MurimCore : ModuleRules
+{
+    public MurimCore(ReadOnlyTargetRules Target) : base(Target)
+    {
+        PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
+        bWarningsAsErrors = true;
+        PublicDependencyModuleNames.AddRange(new string[] { "Core" });
+    }
+}
+"""
+
+GAME_BUILD_CS_OK = """using UnrealBuildTool;
+
+public class MurimGame : ModuleRules
+{
+    public MurimGame(ReadOnlyTargetRules Target) : base(Target)
+    {
+        PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine", "InputCore", "MurimCore" });
+        if (Target.bBuildEditor)
+        {
+            PrivateDependencyModuleNames.Add("UnrealEd");
+        }
+    }
+}
+"""
+
+
+class TestIdExpansion(unittest.TestCase):
+    def test_expand_ranges_and_shorthand(self) -> None:
+        self.assertEqual(
+            expand_prefixed_ids("T-CORE-01–03, 09, 14 (camera), 15", "T-CORE"),
+            {"T-CORE-01", "T-CORE-02", "T-CORE-03", "T-CORE-09", "T-CORE-14", "T-CORE-15"},
+        )
+        self.assertEqual(
+            expand_prefixed_ids("CE-1–CE-4", "CE"),
+            {"CE-1", "CE-2", "CE-3", "CE-4"},
+        )
+        self.assertEqual(
+            expand_prefixed_ids("ARCH-001–003", "ARCH"),
+            {"ARCH-001", "ARCH-002", "ARCH-003"},
+        )
+
+
+class TestCppParsing(unittest.TestCase):
+    SOURCE = r"""#include "MurimUnit.h"
+// void Commented(int A) { if (A) {} }
+static const TCHAR* Brace = TEXT("{ not a block }");
+static const char* Raw = R"json({"a": {"b": 1}})json";
+constexpr int64 Big = 1'000'000;
+
+AMurimUnit::AMurimUnit(const FObjectInitializer& Init)
+    : Super(Init)
+    , Speed(1.0f)
+{
+    PrimaryActorTick.bCanEverTick = true;
+}
+
+void AMurimUnit::Tick(float DeltaTime)
+{
+    Super::Tick(DeltaTime);
+    auto Pick = [this](int32 X) { return X > 0 ? X : -X; };
+    for (int32 I = 0; I < 3; ++I)
+    {
+        if (I == 1 && DeltaTime > 0.f)
+        {
+            Speed += Pick(I);
+        }
+    }
+}
+
+template <typename T>
+T Murim::Lerp(const T& A, const T& B, float Alpha) const
+{
+    return A + (B - A) * Alpha;
+}
+
+bool UMurimSubsystem::Route(int32 A, int32 B, int32 C, int32 D, int32 E, TFunction<void(int32)> F) override
+{
+    return A || B;
+}
+"""
+
+    def test_strip_keeps_lines_and_blanks_strings_comments_raw_strings(self) -> None:
+        cleaned = strip_cpp_comments_and_strings(self.SOURCE)
+        self.assertEqual(cleaned.count("\n"), self.SOURCE.count("\n"))
+        self.assertNotIn("Commented", cleaned)
+        self.assertNotIn("not a block", cleaned)
+        self.assertNotIn('"b"', cleaned)
+        self.assertIn("1 000 000", cleaned)
+
+    def test_extract_functions_with_ctor_init_lists_lambdas_and_templates(self) -> None:
+        methods = {m.qualified_name: m for m in extract_cpp_methods(self.SOURCE)}
+        self.assertEqual(
+            set(methods),
+            {"AMurimUnit::AMurimUnit", "AMurimUnit::Tick", "Murim::Lerp", "UMurimSubsystem::Route"},
+        )
+        tick = methods["AMurimUnit::Tick"]
+        self.assertEqual(tick.name, "Tick")
+        self.assertEqual(tick.param_count, 1)
+        self.assertEqual(tick.start_line, 14)
+        # for + if + && + lambda ternary
+        self.assertEqual(tick.complexity, 5)
+        self.assertEqual(tick.max_nesting, 2)
+        self.assertEqual(methods["UMurimSubsystem::Route"].param_count, 6)
+        self.assertEqual(methods["AMurimUnit::AMurimUnit"].param_count, 1)
+
+    def test_test_file_detection(self) -> None:
+        self.assertTrue(is_test_file("Source/MurimCore/Private/Tests/RngTests.cpp"))
+        self.assertTrue(is_test_file("Source/MurimGame/Private/ShrineSpec.cpp"))
+        self.assertFalse(is_test_file("Source/MurimCore/Private/Contest.cpp"))
+
+
+class TestProductSpecGate(unittest.TestCase):
+    def test_valid_spec_passes(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            spec = repo / "docs" / "specs" / "v0.2.0.md"
+            spec.parent.mkdir(parents=True)
+            spec.write_text(VALID_PRODUCT_SPEC, encoding="utf-8")
+            (repo / "docs" / "decisions.md").write_text("# Decisions\n## v0.2.0\nApproved.\n", encoding="utf-8")
+
+            report = run_product_spec_gate(spec, repo)
+            self.assertEqual(report.decision, "PASS", report.to_markdown())
+            self.assertEqual(report.exit_code, EXIT_PASS)
+
+    def test_detects_placeholders_dups_impl_leaks_and_dangling_art(self) -> None:
+        bad_spec = VALID_PRODUCT_SPEC.replace("Press E near shrine", "Press E etc. TBD").replace(
+            "Meditation cancels immediately", "Uses an AActor in Source/MurimCore/Shrine.cpp and ART-999"
+        )
+        # Add duplicate ID
+        bad_spec = bad_spec.replace("| F-01 | Shrine meditation |", "| F-01 | Shrine meditation |\n| F-01 | Duplicate |")
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            spec = repo / "v0.2.0.md"
+            spec.write_text(bad_spec, encoding="utf-8")
+
+            report = run_product_spec_gate(spec, repo)
+            self.assertEqual(report.decision, "FAIL")
+            self.assertEqual(report.exit_code, EXIT_FAIL)
+            checks = {f.check_id for f in report.findings}
+            self.assertTrue({"PS-2", "PS-3", "PS-4", "PS-5", "PS-7"}.issubset(checks), checks)
+
+    def test_acceptance_must_not_need_a_human_judge(self) -> None:
+        bad = VALID_PRODUCT_SPEC.replace(
+            "- **Acceptance:** release check 1 passes.", "- **Acceptance:** the aura looks good to a tester."
+        ).replace(
+            "observe the aura, then move to cancel it.", "and confirm the meditation feels right."
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            spec = Path(tmp) / "v0.2.0.md"
+            spec.write_text(bad, encoding="utf-8")
+            report = run_product_spec_gate(spec, Path(tmp))
+            self.assertEqual(report.decision, "FAIL")
+            ps9 = [f for f in report.findings if f.check_id == "PS-9"]
+            self.assertEqual(len(ps9), 2, report.to_markdown())
+            self.assertEqual({c.check_id: c.status for c in report.checks}["PS-9"], "FAIL")
+
+    def test_missing_file_is_blocked(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            report = run_product_spec_gate(Path(tmp) / "missing.md", Path(tmp))
+            self.assertEqual(report.decision, "BLOCKED")
+            self.assertEqual(report.exit_code, EXIT_BLOCKED)
+
+
+class TestArtInventoryGate(unittest.TestCase):
+    def test_valid_inventory_passes(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            spec = repo / "v0.2.0.md"
+            spec.write_text(VALID_PRODUCT_SPEC, encoding="utf-8")
+            report = run_art_inventory_gate(spec, repo)
+            self.assertEqual(report.decision, "PASS", report.to_markdown())
+
+    def test_detects_vague_counts_unresolved_direction_and_forbidden_source(self) -> None:
+        bad = VALID_PRODUCT_SPEC.replace("2 states (idle, active)", "several states, etc.").replace(
+            "A · pale jade glow", "TBD"
+        ).replace(
+            "readable over stone and grass at default zoom.", "ship directly from docs/references/ref.png"
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            spec = repo / "v0.2.0.md"
+            spec.write_text(bad, encoding="utf-8")
+            report = run_art_inventory_gate(spec, repo)
+            self.assertEqual(report.decision, "FAIL")
+            checks = {f.check_id for f in report.findings}
+            self.assertTrue({"AI-3", "AI-5", "AI-7"}.issubset(checks), checks)
+            self.assertTrue(any(f.severity == "CRITICAL" for f in report.findings))
+
+    def test_reuse_resolves_game_package_paths(self) -> None:
+        reuse = VALID_PRODUCT_SPEC.replace(
+            "| 2 states (idle, active) | New |", "| 2 states (idle, active) | Reuse `/Game/Shrine/T_Shrine_Aura` |"
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            spec = repo / "v0.2.0.md"
+            spec.write_text(reuse, encoding="utf-8")
+            report = run_art_inventory_gate(spec, repo)
+            self.assertTrue(any(f.check_id == "AI-4" for f in report.findings), report.to_markdown())
+            (repo / "Content" / "Shrine").mkdir(parents=True)
+            (repo / "Content" / "Shrine" / "T_Shrine_Aura.uasset").write_bytes(b"\x00")
+            report = run_art_inventory_gate(spec, repo)
+            self.assertFalse(any(f.check_id == "AI-4" for f in report.findings), report.to_markdown())
+
+
+class TestRequirementsArchitectureGate(unittest.TestCase):
+    def test_valid_tech_spec_passes(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            specs_dir = repo / "docs" / "specs"
+            specs_dir.mkdir(parents=True)
+            prod = specs_dir / "v0.2.0.md"
+            tech = specs_dir / "v0.2.0-technical.md"
+            prod.write_text(VALID_PRODUCT_SPEC, encoding="utf-8")
+            tech.write_text(VALID_TECH_SPEC, encoding="utf-8")
+
+            report = run_requirements_architecture_gate(tech, prod, repo, check_git=False)
+            self.assertEqual(report.decision, "PASS", report.to_markdown())
+
+    def test_detects_cycle_untraced_ac_missing_check_and_parallel_overlap(self) -> None:
+        bad_tech = (
+            VALID_TECH_SPEC
+            .replace("| ARCH-001 | Core meditation rules | `Source/MurimCore/Shrine/` | None | F-01, CE-1, EC-1 | T-CORE-01 |",
+                     "| ARCH-001 | Core meditation rules | `Source/MurimCore/Shrine/` | ARCH-002 | F-01, CE-1 | T-CORE-01, T-CORE-99 |")
+            .replace("| 1 | ARCH-001 | — | Foundation in `Source/MurimCore/Shrine/`. |\n| 2 | ARCH-002 | — | Depends on ARCH-001 in `Source/MurimGame/Shrine/`. |",
+                     "| 1 | ARCH-001, ARCH-002 | yes | ARCH-001 owns `Source/MurimCore/Shrine/`; ARCH-002 owns `Source/MurimCore/Shrine/Sub.cpp`. |")
+            .replace("| F-01, CE-1, EC-1 | §1 | ARCH-001 | T-CORE-01 |",
+                     "| F-01, CE-1 | §1 | ARCH-001 | T-CORE-01 |")
+            .replace("`ProjectVersion=0.2.0`", "`ProjectVersion=0.9.9`")
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            specs_dir = repo / "docs" / "specs"
+            specs_dir.mkdir(parents=True)
+            prod = specs_dir / "v0.2.0.md"
+            tech = specs_dir / "v0.2.0-technical.md"
+            prod.write_text(VALID_PRODUCT_SPEC, encoding="utf-8")
+            tech.write_text(bad_tech, encoding="utf-8")
+
+            report = run_requirements_architecture_gate(tech, prod, repo, check_git=False)
+            self.assertEqual(report.decision, "FAIL")
+            checks = {f.check_id for f in report.findings}
+            self.assertTrue({"RA-3", "RA-4", "RA-5", "RA-6", "RA-8"}.issubset(checks), checks)
+
+    def test_rejects_owner_and_manual_playtests(self) -> None:
+        bad_tech = VALID_TECH_SPEC.replace("### 4.4 Automated playtests", "### 4.4 Owner playtests").replace(
+            "| PT-1 | RC-1 | Capture | Press E beside the shrine on stone and on grass at the default view. | Aura visible and distinct in both captures (Designer review). | Screenshots |",
+            "| PT-1 | RC-1 | | The owner watches a day pass. | Pacing feels right. | Notes |",
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            specs_dir = repo / "docs" / "specs"
+            specs_dir.mkdir(parents=True)
+            prod = specs_dir / "v0.2.0.md"
+            tech = specs_dir / "v0.2.0-technical.md"
+            prod.write_text(VALID_PRODUCT_SPEC, encoding="utf-8")
+            tech.write_text(bad_tech, encoding="utf-8")
+            report = run_requirements_architecture_gate(tech, prod, repo, check_git=False)
+            self.assertEqual(report.decision, "FAIL")
+            ra10 = [f.message for f in report.findings if f.check_id == "RA-10"]
+            self.assertEqual(len(ra10), 3, report.to_markdown())
+            joined = " ".join(ra10)
+            self.assertIn("Owner playtests", joined)
+            self.assertIn("(`The owner watches`)", joined)
+            self.assertIn("no automated playtest kind", joined)
+
+
+class TestSecurityPrivacyGate(unittest.TestCase):
+    def test_detects_secret_local_path_pii_unsafe_sinks_shipping_debug_unpinned_engine_and_masked_failure(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            _write(
+                repo,
+                "Source/MurimGame/Private/Telemetry.cpp",
+                '#include "Telemetry.h"\n'
+                'static const TCHAR* Token = TEXT("' + 'ghp_' + '1234567890abcdefghijklmnopqrstuvwxyz1234");\n'
+                'static const TCHAR* LogPath = TEXT("C:\\\\Users\\\\johndoe\\\\secret.txt");\n'
+                "void FTelemetry::Run()\n"
+                "{\n"
+                "    const FString Who = FPlatformProcess::UserName();\n"
+                '    system("rm -rf /tmp/x");\n'
+                '    char Buf[8]; strcpy(Buf, "abc");\n'
+                "    GEngine->Exec(GetWorld(), *PlayerCommand);\n"
+                "}\n",
+            )
+            _write(
+                repo,
+                "Source/TheWindsOfMurim.Target.cs",
+                "using UnrealBuildTool;\n"
+                "public class TheWindsOfMurimTarget : TargetRules\n"
+                "{\n"
+                "    public TheWindsOfMurimTarget(TargetInfo Target) : base(Target)\n"
+                "    {\n"
+                "        Type = TargetType.Game;\n"
+                "        bUseLoggingInShipping = true;\n"
+                '        GlobalDefinitions.Add("ALLOW_CONSOLE_IN_SHIPPING=1");\n'
+                "    }\n"
+                "}\n",
+            )
+            _write(repo, "TheWindsOfMurim.uproject", json.dumps({"FileVersion": 3, "EngineAssociation": ""}))
+            _write(repo, "tools/verify-all.sh", "#!/usr/bin/env bash\nUnrealEditor-Cmd TheWindsOfMurim.uproject -ExecCmds=Quit || true\n")
+
+            report = run_security_privacy_gate(repo, paths=["Source", "tools", "TheWindsOfMurim.uproject"])
+            self.assertEqual(report.decision, "FAIL")
+            checks = {f.check_id for f in report.findings}
+            self.assertTrue({"SP-1", "SP-2", "SP-3", "SP-4", "SP-6", "SP-7"}.issubset(checks), checks)
+            sp3 = " ".join(f.message for f in report.findings if f.check_id == "SP-3")
+            self.assertIn("shell command execution via C runtime", sp3)
+            self.assertIn("memory-unsafe C string API", sp3)
+            self.assertIn("console command executed from non-literal input", sp3)
+            sp4 = [f for f in report.findings if f.check_id == "SP-4"]
+            self.assertEqual(len(sp4), 2, report.to_markdown())
+            # Ensure full secret is NEVER echoed in markdown report
+            self.assertNotIn("1234567890abcdefghijklmnopqrstuvwxyz", report.to_markdown())
+
+    def test_clean_project_files_pass(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            _write(repo, "TheWindsOfMurim.uproject", json.dumps({"FileVersion": 3, "EngineAssociation": "5.6"}))
+            _write(
+                repo,
+                "Source/TheWindsOfMurim.Target.cs",
+                "public class TheWindsOfMurimTarget : TargetRules\n{\n"
+                "    public TheWindsOfMurimTarget(TargetInfo Target) : base(Target) { Type = TargetType.Game; bUseLoggingInShipping = false; }\n}\n",
+            )
+            _write(repo, "tools/verify-all.ps1", "$ErrorActionPreference = 'Stop'\n& $env:UE_EDITOR_CMD TheWindsOfMurim.uproject\n")
+            _write(
+                repo,
+                "Source/MurimGame/Private/Console.cpp",
+                'void FConsole::Reset(UWorld* World) { GEngine->Exec(World, TEXT("stat none")); }\n',
+            )
+            report = run_security_privacy_gate(repo, paths=["Source", "tools", "TheWindsOfMurim.uproject"])
+            self.assertEqual(report.decision, "PASS", report.to_markdown())
+
+    def test_waiver_in_decisions_file(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            p = repo / "notes.md"
+            p.write_text("Path: /home/" + "jdoe/file.txt\n", encoding="utf-8")
+            dec = repo / "docs" / "decisions.md"
+            dec.parent.mkdir(parents=True)
+            dec.write_text("Owner waiver: WAIVED: SP-F-001 (intentional fixture).\n", encoding="utf-8")
+
+            report = run_security_privacy_gate(repo, paths=["notes.md"], decisions_path=dec)
+            self.assertEqual(report.decision, "PASS", report.to_markdown())
+            self.assertTrue(report.findings[0].waived)
+
+
+class TestCodeQualityGate(unittest.TestCase):
+    def test_clean_core_and_game_pass(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            _write(repo, "Source/MurimCore/MurimCore.Build.cs", CORE_BUILD_CS_OK)
+            _write(repo, "Source/MurimGame/MurimGame.Build.cs", GAME_BUILD_CS_OK)
+            _write(
+                repo,
+                "Source/MurimCore/Public/MathUtil.h",
+                "#pragma once\n"
+                '#include "CoreMinimal.h"\n'
+                "namespace Murim\n"
+                "{\n"
+                "    inline double ClampValue(double V, double A, double B)\n"
+                "    {\n"
+                "        if (V < A) { return A; }\n"
+                "        if (V > B) { return B; }\n"
+                "        return V;\n"
+                "    }\n"
+                "}\n",
+            )
+            _write(
+                repo,
+                "Source/MurimGame/Private/MurimUnit.cpp",
+                '#include "MurimUnit.h"\n'
+                "#if WITH_EDITOR\n"
+                '#include "Editor.h"\n'
+                "#endif\n"
+                "\n"
+                "AMurimUnit::AMurimUnit()\n"
+                "{\n"
+                "    PrimaryActorTick.bCanEverTick = true;\n"
+                "}\n"
+                "\n"
+                "void AMurimUnit::Tick(float DeltaTime)\n"
+                "{\n"
+                "    Super::Tick(DeltaTime);\n"
+                "    CachedTargets.Reset();\n"
+                "    TArray<FVector, TInlineAllocator<8>> Points;\n"
+                "    const TArray<AActor*>& Known = KnownActors;\n"
+                "    Elapsed += DeltaTime;\n"
+                "}\n",
+            )
+            report = run_code_quality_gate(repo, paths=["Source"])
+            self.assertEqual(report.decision, "PASS", report.to_markdown())
+            statuses = {c.check_id: c.status for c in report.checks}
+            self.assertEqual(statuses["CQ-1"], "PASS")
+            self.assertEqual(statuses["CQ-2"], "PASS")
+            self.assertEqual(statuses["CQ-9"], "PASS")
+
+    def test_detects_module_and_include_violations_hot_tick_duplication_logging_and_no_werror(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            _write(
+                repo,
+                "Source/MurimCore/MurimCore.Build.cs",
+                CORE_BUILD_CS_OK.replace("bWarningsAsErrors = true;\n", "").replace('{ "Core" }', '{ "Core", "Engine" }'),
+            )
+            _write(
+                repo,
+                "Source/MurimGame/MurimGame.Build.cs",
+                GAME_BUILD_CS_OK.replace('"MurimCore" });', '"MurimCore", "UnrealEd" });'),
+            )
+            _write(
+                repo,
+                "Source/MurimCore/Private/BadCore.cpp",
+                '#include "GameFramework/Actor.h"\n'
+                '#include "CoreMinimal.h"\n'
+                "\n"
+                "void FBadCore::LogIt()\n"
+                "{\n"
+                '    UE_LOG(LogTemp, Warning, TEXT("hi"));\n'
+                "}\n",
+            )
+            _write(
+                repo,
+                "Source/MurimGame/Private/BadView.cpp",
+                '#include "BadView.h"\n'
+                '#include "Editor.h"\n'
+                '#include "Kismet/GameplayStatics.h"\n'
+                "\n"
+                "void ABadView::Tick(float DeltaTime)\n"
+                "{\n"
+                "    Super::Tick(DeltaTime);\n"
+                "    TArray<AActor*> Found;\n"
+                "    UGameplayStatics::GetAllActorsOfClass(this, AActor::StaticClass(), Found);\n"
+                "}\n"
+                "\n"
+                "void UBadPanel::NativeTick(const FGeometry& Geometry, float DeltaTime)\n"
+                "{\n"
+                "    TArray<FString> Labels;\n"
+                "}\n",
+            )
+            block = "".join(f"    Total += Weights[{i}] * Values[{i}] + Offsets[{i}] * Scale;\n" for i in range(12))
+            for name in ("A", "B", "C"):
+                _write(
+                    repo,
+                    f"Source/MurimCore/Private/Sum{name}.cpp",
+                    f"double FSum{name}::Compute() const\n{{\n    double Total = 0.0;\n{block}    return Total;\n}}\n",
+                )
+            report = run_code_quality_gate(repo, paths=["Source"])
+            self.assertEqual(report.decision, "FAIL")
+            checks = {f.check_id for f in report.findings}
+            self.assertTrue({"CQ-1", "CQ-2", "CQ-7", "CQ-8", "CQ-9"}.issubset(checks), checks)
+            cq1 = "\n".join(f.message for f in report.findings if f.check_id == "CQ-1")
+            self.assertIn("`GameFramework/Actor.h`", cq1.replace('#include "', "`").replace('.h"', ".h`"))
+            self.assertIn("depends on higher-layer module `Engine`", cq1)
+            self.assertIn("editor module `UnrealEd` without a `Target.bBuildEditor` guard", cq1)
+            self.assertIn("editor header outside `#if WITH_EDITOR`", cq1)
+            cq2 = [f for f in report.findings if f.check_id == "CQ-2"]
+            self.assertEqual(len(cq2), 2, report.to_markdown())
+            self.assertTrue(any("GetAllActorsOfClass" in f.message for f in cq2))
+            self.assertTrue(any("UBadPanel::NativeTick" in f.message for f in cq2))
+
+
+class TestCorrectnessMaintainabilityGate(unittest.TestCase):
+    def test_detects_nondeterminism_channels_parsing_catch_json_delegates_and_disabled_tests(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            _write(
+                repo,
+                "Source/MurimCore/Private/Gen.cpp",
+                '#include "Gen.h"\n'
+                "double FGen::Next()\n"
+                "{\n"
+                "    const int32 R = FMath::RandRange(0, 10);\n"
+                "    const FDateTime T = FDateTime::UtcNow();\n"
+                "    const double X = FMath::Sin(1.0);\n"
+                '    const float F = FCString::Atof(TEXT("1.5"));\n'
+                "    try { return X + F + R; } catch (...) { }\n"
+                "    return 0;\n"
+                "}\n",
+            )
+            _write(
+                repo,
+                "Source/MurimGame/Private/Picker.cpp",
+                '#include "Picker.h"\n'
+                "void APicker::BeginPlay()\n"
+                "{\n"
+                "    Super::BeginPlay();\n"
+                "    GetWorld()->LineTraceSingleByChannel(Hit, Start, End, ECC_GameTraceChannel1);\n"
+                '    Mesh->SetCollisionProfileName(TEXT("Selectable"));\n'
+                "    OnClicked.AddDynamic(this, &APicker::HandleClicked);\n"
+                "}\n"
+                "\n"
+                "void APicker::EndPlay(const EEndPlayReason::Type Reason)\n"
+                "{\n"
+                "    Super::EndPlay(Reason);\n"
+                "}\n",
+            )
+            _write(repo, "Content/Data/water.json", '{"flowSpeed": 1.0}')
+            _write(
+                repo,
+                "Source/MurimCore/Private/Tests/GenTests.cpp",
+                "IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGenTest, \"Murim.Core.Gen\", "
+                "EAutomationTestFlags::EditorContext | EAutomationTestFlags::Disabled)\n"
+                "bool FGenTest::RunTest(const FString& Parameters) { return true; }\n",
+            )
+
+            report = run_correctness_maintainability_gate(repo)
+            self.assertEqual(report.decision, "FAIL")
+            checks = {f.check_id for f in report.findings}
+            self.assertTrue({"RC-1", "RC-2", "RC-3", "RC-4", "RC-5", "RC-6", "RC-7"}.issubset(checks), checks)
+            self.assertTrue(any(f.check_id == "RC-1" and f.severity == "CRITICAL" for f in report.findings))
+            rc1 = " ".join(f.message for f in report.findings if f.check_id == "RC-1")
+            for desc in ("global unseeded FMath random", "wall-clock time", "transcendental math"):
+                self.assertIn(desc, rc1)
+            self.assertEqual(len([f for f in report.findings if f.check_id == "RC-2"]), 2, report.to_markdown())
+            self.assertTrue(any(f.check_id == "RC-6" and "OnClicked" in f.message for f in report.findings))
+
+    def test_clean_core_channel_header_and_symmetric_delegates_pass(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            _write(
+                repo,
+                "Source/MurimCore/Private/Rng.cpp",
+                '#include "Rng.h"\n'
+                "int32 FMurimRng::Roll(int32 Seed, int32 Max)\n"
+                "{\n"
+                "    FRandomStream Stream(Seed);\n"
+                "    return Stream.RandRange(0, Max);\n"
+                "}\n",
+            )
+            _write(
+                repo,
+                "Source/MurimGame/Public/MurimCollisionChannels.h",
+                "#pragma once\nconstexpr ECollisionChannel ECC_MurimSelection = ECC_GameTraceChannel1;\n",
+            )
+            _write(
+                repo,
+                "Source/MurimGame/Private/Picker.cpp",
+                '#include "Picker.h"\n'
+                "void APicker::BeginPlay()\n"
+                "{\n"
+                "    Super::BeginPlay();\n"
+                "    OnClicked.AddDynamic(this, &APicker::HandleClicked);\n"
+                "    float Value = 0.f;\n"
+                "    if (!LexTryParseString(Value, *Text)) { Value = 1.f; }\n"
+                "}\n"
+                "\n"
+                "void APicker::EndPlay(const EEndPlayReason::Type Reason)\n"
+                "{\n"
+                "    OnClicked.RemoveDynamic(this, &APicker::HandleClicked);\n"
+                "    Super::EndPlay(Reason);\n"
+                "}\n",
+            )
+            _write(repo, "Content/Data/water.json", '{"schemaVersion": 1, "flowSpeed": 1.0}')
+            report = run_correctness_maintainability_gate(repo)
+            self.assertEqual(report.decision, "PASS", report.to_markdown())
+            self.assertEqual(report.findings, [], report.to_markdown())
+
+
+def _png_chunk(ctype: bytes, payload: bytes) -> bytes:
+    return (
+        struct.pack(">I", len(payload))
+        + ctype
+        + payload
+        + struct.pack(">I", zlib.crc32(ctype + payload) & 0xFFFFFFFF)
+    )
+
+
+def _make_png(
+    width: int,
+    height: int,
+    color_type: int = 6,
+    bit_depth: int = 8,
+    pixel_fn=None,
+    srgb: bool = True,
+    text_chunks: list[tuple[str, str]] | None = None,
+) -> bytes:
+    ihdr = struct.pack(">IIBBBBB", width, height, bit_depth, color_type, 0, 0, 0)
+    chunks = [b"\x89PNG\r\n\x1a\n", _png_chunk(b"IHDR", ihdr)]
+    if srgb:
+        chunks.append(_png_chunk(b"sRGB", b"\x00"))
+    if text_chunks:
+        for k, v in text_chunks:
+            chunks.append(_png_chunk(b"tEXt", k.encode("latin-1") + b"\x00" + v.encode("latin-1")))
+
+    bpp = (4 if color_type == 6 else 3) * (bit_depth // 8)
+    raw = bytearray()
+    for y in range(height):
+        raw.append(0)  # Filter type 0 (None)
+        for x in range(width):
+            vals = pixel_fn(x, y) if pixel_fn else ((100, 120, 90, 255) if color_type == 6 else (100, 120, 90))
+            if bit_depth == 8:
+                raw.extend(vals[: (4 if color_type == 6 else 3)])
+            else:
+                for ch in vals[: (4 if color_type == 6 else 3)]:
+                    raw.extend(struct.pack(">H", ch * 257))
+    chunks.append(_png_chunk(b"IDAT", zlib.compress(bytes(raw))))
+    chunks.append(_png_chunk(b"IEND", b""))
+    return b"".join(chunks)
+
+
+def _fbx_encode_prop(ptype: str, val) -> bytes:
+    if ptype == "I":
+        return b"I" + struct.pack("<i", val)
+    if ptype == "D":
+        return b"D" + struct.pack("<d", val)
+    if ptype == "S":
+        raw = val.encode("utf-8")
+        return b"S" + struct.pack("<I", len(raw)) + raw
+    if ptype == "d":
+        packed = struct.pack(f"<{len(val)}d", *val)
+        return b"d" + struct.pack("<III", len(val), 0, len(packed)) + packed
+    if ptype == "i":
+        packed = struct.pack(f"<{len(val)}i", *val)
+        return b"i" + struct.pack("<III", len(val), 0, len(packed)) + packed
+    raise ValueError(ptype)
+
+
+def _fbx_node(name: str, props: list[tuple[str, object]], children: list[tuple], start_off: int) -> bytes:
+    name_b = name.encode("utf-8")
+    prop_bytes = b"".join(_fbx_encode_prop(t, v) for t, v in props)
+    hdr_size = 13 + len(name_b)
+    cur = start_off + hdr_size + len(prop_bytes)
+    child_bytes = bytearray()
+    for ch in children:
+        cb = _fbx_node(ch[0], ch[1], ch[2], cur)
+        child_bytes.extend(cb)
+        cur += len(cb)
+    if children:
+        child_bytes.extend(b"\x00" * 13)
+        cur += 13
+    header = struct.pack("<IIIB", cur, len(props), len(prop_bytes), len(name_b)) + name_b
+    return header + prop_bytes + bytes(child_bytes)
+
+
+def _make_fbx(
+    height_m: float = 1.8,
+    min_y_m: float = -0.5,
+    radius_m: float = 1.0,
+    num_tris: int = 2,
+    quad: bool = False,
+    up_axis: int = 2,
+    has_normals: bool = True,
+    uv_range: tuple[float, float] = (0.0, 1.0),
+    mesh_count: int = 1,
+    material_count: int = 1,
+    has_rig: bool = False,
+    has_camera: bool = False,
+) -> bytes:
+    """Binary FBX 7.4 in centimeters. Geometry is authored with height along `up_axis` (2 = Z-up, Unreal)."""
+    # UnitScaleFactor 1.0 -> 1 FBX unit = 1 cm -> 1 m = 100 units
+    verts = []
+    indices = []
+    uvs = []
+    normals = []
+    if quad:
+        verts = [0.0, min_y_m * 100, 0.0, radius_m * 100, min_y_m * 100, 0.0, radius_m * 100, height_m * 100, 0.0, 0.0, height_m * 100, 0.0]
+        indices = [0, 1, 2, ~3]
+        uvs = [uv_range[0], uv_range[0], uv_range[1], uv_range[0], uv_range[1], uv_range[1], uv_range[0], uv_range[1]]
+        normals = [0.0, 0.0, 1.0] * 4
+    else:
+        for t in range(num_tris):
+            base = len(verts) // 3
+            y_top = height_m * 100 if t == 0 else height_m * 50
+            verts.extend([
+                0.0, min_y_m * 100, 0.0,
+                radius_m * 100, 0.0, 0.0,
+                0.0, y_top, 0.0,
+            ])
+            indices.extend([base, base + 1, ~(base + 2)])
+            uvs.extend([uv_range[0], uv_range[0], uv_range[1], uv_range[0], uv_range[0], uv_range[1]])
+            normals.extend([0.0, 0.0, 1.0] * 3)
+    if up_axis == 2:
+        # Rotate the Y-up authoring frame to Z-up: (x, y, z) -> (x, -z, y)
+        verts = [c for i in range(0, len(verts), 3) for c in (verts[i], -verts[i + 2], verts[i + 1])]
+
+    geom_children = [
+        ("Vertices", [("d", verts)], []),
+        ("PolygonVertexIndex", [("i", indices)], []),
+    ]
+    if has_normals:
+        geom_children.append(("LayerElementNormal", [("I", 0)], [("Normals", [("d", normals)], [])]))
+    if uv_range is not None:
+        geom_children.append(("LayerElementUV", [("I", 0)], [("UV", [("d", uvs)], [])]))
+
+    obj_children = []
+    for m_idx in range(mesh_count):
+        obj_children.append(("Geometry", [("S", f"Mesh{m_idx}"), ("S", "Mesh")], geom_children))
+    for mat_idx in range(material_count):
+        obj_children.append(("Material", [("S", f"Mat{mat_idx}"), ("S", "")], []))
+    if has_rig:
+        obj_children.append(("Deformer", [("S", "Skin"), ("S", "Skin")], []))
+        obj_children.append(("NodeAttribute", [("S", "Root"), ("S", "LimbNode")], []))
+    if has_camera:
+        obj_children.append(("NodeAttribute", [("S", "Cam"), ("S", "Camera")], []))
+
+    gs = (
+        "GlobalSettings",
+        [],
+        [
+            (
+                "Properties70",
+                [],
+                [
+                    ("P", [("S", "UnitScaleFactor"), ("S", "double"), ("S", "Number"), ("S", ""), ("D", 1.0)], []),
+                    ("P", [("S", "UpAxis"), ("S", "int"), ("S", "Integer"), ("S", ""), ("I", up_axis)], []),
+                ],
+            )
+        ],
+    )
+    objs = ("Objects", [], obj_children)
+
+    header = b"Kaydara FBX Binary  \x00\x1a\x00" + struct.pack("<I", 7400)
+    pos = len(header)
+    gs_b = _fbx_node(gs[0], gs[1], gs[2], pos)
+    pos += len(gs_b)
+    objs_b = _fbx_node(objs[0], objs[1], objs[2], pos)
+    return header + gs_b + objs_b + (b"\x00" * 13)
+
+
+def _make_ttf(intervals: list[tuple[int, int]] | None = None, variable: bool = False) -> bytes:
+    if intervals is None:
+        intervals = [(0x0020, 0x007E)]
+    # Build cmap format 4 subtable
+    segs = list(intervals) + [(0xFFFF, 0xFFFF)]
+    seg_count = len(segs)
+    end_codes = struct.pack(f">{seg_count}H", *[e for _, e in segs])
+    start_codes = struct.pack(f">{seg_count}H", *[s for s, _ in segs])
+    id_delta = struct.pack(f">{seg_count}h", *([0] * seg_count))
+    id_range = struct.pack(f">{seg_count}H", *([0] * seg_count))
+    sub_len = 16 + len(end_codes) + len(start_codes) + len(id_delta) + len(id_range)
+    sub_hdr = struct.pack(">HHHHHHH", 4, sub_len, 0, seg_count * 2, 2, 0, 0)
+    cmap_sub = sub_hdr + end_codes + b"\x00\x00" + start_codes + id_delta + id_range
+    cmap_tbl = struct.pack(">HH", 0, 1) + struct.pack(">HHI", 3, 1, 12) + cmap_sub
+
+    tables = [(b"cmap", cmap_tbl)]
+    if variable:
+        tables.append((b"fvar", b"\x00\x01\x00\x00" + b"\x00" * 12))
+
+    num_tables = len(tables)
+    dir_end = 12 + num_tables * 16
+    records = bytearray()
+    body = bytearray()
+    cur_off = dir_end
+    for tag, tbl_bytes in tables:
+        records.extend(struct.pack(">4sIII", tag, 0, cur_off, len(tbl_bytes)))
+        body.extend(tbl_bytes)
+        cur_off += len(tbl_bytes)
+    sfnt_hdr = struct.pack(">4sHHHH", b"\x00\x01\x00\x00", num_tables, 16, 0, 0)
+    return sfnt_hdr + bytes(records) + bytes(body)
+
+
+ART_CONTRACT_SPEC = """# The Winds of Murim v0.2.0 · Technical spec
+
+## 4. Art delivery contracts
+
+Source files go under `ArtSource/` with exact names and are imported into the mirrored `Content/` folder. Credit each
+family in `ArtSource/ART_README.md`.
+
+**Common texture rules.** PNG, 8 bits per channel, sRGB, power-of-two sizes as listed. Import: sRGB on, mipmaps on,
+filter Trilinear, compression Default, texture group World, address Wrap for seamless textures and Clamp otherwise.
+
+**Common model rules.** FBX (binary), Z-up, X-forward, centimeters, one mesh, one material slot, UV0 inside 0–1,
+vertex normals, triangulated, no rig, animation, cameras, or lights on static meshes. Import: Nanite on, import
+materials off. Heights within ±10 %.
+
+### 4.1 ART-001 Ground Turf
+
+- **Destination:** `ArtSource/Terrain/`
+- **Files (1):** `T_Terrain_Turf_D.png`
+- **Format:** 16 × 16 RGB, seamless
+
+### 4.2 ART-002 Waterfall & Foam
+
+- **Destination:** `ArtSource/Water/`
+
+| Variant | Deliverable |
+|---|---|
+| Cascade | `T_Water_Fall.png`: 16 × 16 RGBA, outer 10 % on each side fading to alpha 0, address Clamp |
+| Foam | `T_Water_Foam.png`: 32 × 32 RGBA, ring centred in the image, fully transparent inside 35 % and outside 48 % of the image width from the centre, address Clamp |
+
+### 4.3 ART-003 Horizon Sky
+
+- **Destination:** `ArtSource/Backdrop/`
+
+| File | Format | Composition |
+|---|---|---|
+| `T_Backdrop_Sky.png` | 8 × 16 RGB, address Clamp | bottom row exactly `#EFD3A0` |
+| `T_Backdrop_PeaksFar.png` | 16 × 16 RGBA, seamless left-right, address X Wrap / Y Clamp | top 10 % fully transparent |
+| `T_Backdrop_PeaksNear.png` | same | same |
+
+### 4.4 ART-004 UI Frame
+
+- **Destination:** `ArtSource/UI/`
+- **Unreal path:** `/Game/UI/Frames/`
+- **Import (all):** texture group UI, compression UserInterface2D, no mipmaps, address Clamp, filter Bilinear.
+
+| File | Size | Brush margin | Notes |
+|---|---|---|---|
+| `T_UI_OverlayPanel.png` | 24 × 12 RGBA | 4 px all sides | centre translucent (alpha 0.85–0.92) |
+
+### 4.5 ART-005 Boulders
+
+- **Destination:** `ArtSource/Props/Rocks/`
+
+| File | Height | Footprint radius | Triangles | Albedo |
+|---|---|---|---|---|
+| `SM_Rock_Boulder.fbx` | 1.8 m | ≤ 1.5 m | ≤ 500 | `T_Rock_Boulder_D.png` 16 × 16 RGB |
+
+Geometry continues below the origin by at least 25 % of the height.
+
+### 4.6 ART-006 Overlay Typography
+
+- **Destination:** `ArtSource/UI/Fonts/`
+- **Typeface:** exactly one static (non-variable) `.ttf` or `.otf` classical serif covering at least U+0020–U+007E, with `<font>-LICENSE.txt` beside it.
+
+### 4.7 ART-007 Lighting Mood
+
+| Variant | Deliverable |
+|---|---|
+| Golden mood | No image file. Delivered as post-process and sky light values. |
+
+### 4.8 ART-008 Disciple
+
+- **Destination:** `ArtSource/Characters/Disciple/`
+
+| File | Height | Triangles |
+|---|---|---|
+| `SK_Disciple.fbx` (skeletal) | 1.8 m | ≤ 500 |
+"""
+
+
+def _write_valid_art_set(repo: Path) -> None:
+    art_root = repo / "ArtSource"
+    for sub in ("Terrain", "Water", "Backdrop", "UI/Fonts", "Props/Rocks", "Characters/Disciple"):
+        (art_root / sub).mkdir(parents=True, exist_ok=True)
+    (art_root / "ART_README.md").write_text(
+        "# Credits\nART-001 ART-002 ART-003 ART-004 ART-005 ART-006 ART-008\n",
+        encoding="utf-8",
+    )
+
+    # ART-001 (16x16 RGB seamless)
+    (art_root / "Terrain" / "T_Terrain_Turf_D.png").write_bytes(
+        _make_png(16, 16, color_type=2, pixel_fn=lambda x, y: (60, 110, 55))
+    )
+    # ART-002 fall (16x16 RGBA, outer edges alpha 0)
+    (art_root / "Water" / "T_Water_Fall.png").write_bytes(
+        _make_png(16, 16, color_type=6, pixel_fn=lambda x, y: (200, 220, 240, 0 if x in (0, 1, 14, 15) else 200))
+    )
+    # ART-002 foam (32x32 RGBA, ring between 35% and 48% of width=32)
+    def foam_px(x: int, y: int):
+        d = math.hypot(x + 0.5 - 16.0, y + 0.5 - 16.0)
+        a = 220 if (0.35 * 32 <= d <= 0.48 * 32) else 0
+        return (240, 245, 250, a)
+    (art_root / "Water" / "T_Water_Foam.png").write_bytes(_make_png(32, 32, color_type=6, pixel_fn=foam_px))
+
+    # ART-003 sky (8x16 RGB, bottom row #EFD3A0)
+    (art_root / "Backdrop" / "T_Backdrop_Sky.png").write_bytes(
+        _make_png(8, 16, color_type=2, pixel_fn=lambda x, y: (0xEF, 0xD3, 0xA0) if y == 15 else (180, 140, 90))
+    )
+    # ART-003 peaks (16x16 RGBA, top 10% = rows 0-1 alpha 0)
+    for fn in ("T_Backdrop_PeaksFar.png", "T_Backdrop_PeaksNear.png"):
+        (art_root / "Backdrop" / fn).write_bytes(
+            _make_png(16, 16, color_type=6, pixel_fn=lambda x, y: (80, 90, 100, 0 if y < 2 else 220))
+        )
+
+    # ART-004 UI panel: non-power-of-two is fine for the UI group with no mipmaps
+    (art_root / "UI" / "T_UI_OverlayPanel.png").write_bytes(
+        _make_png(24, 12, color_type=6, pixel_fn=lambda x, y: (30, 50, 45, 225))
+    )
+
+    # ART-005 static mesh (Z-up) and its texture
+    (art_root / "Props" / "Rocks" / "SM_Rock_Boulder.fbx").write_bytes(
+        _make_fbx(height_m=1.8, min_y_m=-0.5, radius_m=1.0, num_tris=4)
+    )
+    (art_root / "Props" / "Rocks" / "T_Rock_Boulder_D.png").write_bytes(
+        _make_png(16, 16, color_type=2, pixel_fn=lambda x, y: (110, 105, 95))
+    )
+
+    # ART-006 font + license
+    (art_root / "UI" / "Fonts" / "MurimSerif.ttf").write_bytes(_make_ttf())
+    (art_root / "UI" / "Fonts" / "MurimSerif-LICENSE.txt").write_text("SIL Open Font License 1.1\n", encoding="utf-8")
+
+    # ART-008 skeletal mesh: a skeleton and skin deformer are allowed
+    (art_root / "Characters" / "Disciple" / "SK_Disciple.fbx").write_bytes(
+        _make_fbx(height_m=1.8, min_y_m=0.0, radius_m=0.4, num_tris=4, has_rig=True)
+    )
+
+
+def _write_imported_assets(repo: Path, parsed) -> None:
+    for d in parsed.deliverables:
+        if d.kind in ("texture", "model"):
+            uasset = repo / ue_asset_path_for(d)
+            uasset.parent.mkdir(parents=True, exist_ok=True)
+            uasset.write_bytes(b"\xc1\x83\x2a\x9e")
+
+
+class TestArtQualityGate(unittest.TestCase):
+    def _repo(self, tmp: str) -> tuple[Path, Path]:
+        repo = Path(tmp)
+        spec = repo / "docs" / "specs" / "v0.2.0-technical.md"
+        spec.parent.mkdir(parents=True)
+        spec.write_text(ART_CONTRACT_SPEC, encoding="utf-8")
+        _write_valid_art_set(repo)
+        return repo, spec
+
+    def test_parses_ue_import_settings_axes_and_skeletal_meshes(self) -> None:
+        parsed = parse_art_contract(ART_CONTRACT_SPEC)
+        # 1 turf + 2 water + 3 backdrop + 1 ui + 2 rock (fbx + texture) + 1 font + 1 skeletal = 11; ART-007 skipped
+        self.assertEqual(len(parsed.deliverables), 11)
+        self.assertEqual(len(parsed.skipped_non_file_items), 1)
+        by_name = {d.filename: d for d in parsed.deliverables}
+
+        turf = by_name["T_Terrain_Turf_D.png"].texture_rule.import_settings
+        self.assertEqual(
+            (turf["compression"], turf["srgb"], turf["mipmaps"], turf["filter"], turf["texture_group"]),
+            ("Default", True, True, "Trilinear", "World"),
+        )
+        self.assertEqual((turf["address_x"], turf["address_y"]), ("Wrap", "Wrap"))
+        peaks = by_name["T_Backdrop_PeaksFar.png"].texture_rule.import_settings
+        self.assertEqual((peaks["address_x"], peaks["address_y"]), ("Wrap", "Clamp"))
+        self.assertEqual(by_name["T_Water_Fall.png"].texture_rule.import_settings["address_x"], "Clamp")
+
+        panel = by_name["T_UI_OverlayPanel.png"]
+        imp = panel.texture_rule.import_settings
+        self.assertEqual((imp["texture_group"], imp["compression"], imp["mipmaps"]), ("UI", "UserInterface2D", False))
+        self.assertEqual(ue_asset_path_for(panel), "Content/UI/Frames/T_UI_OverlayPanel.uasset")
+        self.assertEqual(ue_asset_path_for(by_name["T_Rock_Boulder_D.png"]), "Content/Props/Rocks/T_Rock_Boulder_D.uasset")
+
+        rock = by_name["SM_Rock_Boulder.fbx"].model_rule
+        self.assertEqual((rock.up_axis, rock.allow_rig, rock.height_m, rock.max_triangles), ("Z", False, 1.8, 500))
+        self.assertEqual(rock.import_settings, {"nanite": True, "import_materials": False})
+        self.assertTrue(by_name["SK_Disciple.fbx"].model_rule.allow_rig)
+
+    def test_valid_art_delivery_passes(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            repo, spec = self._repo(tmp)
+            report = run_art_quality_gate(spec, repo)
+            self.assertEqual(report.decision, "PASS", report.to_markdown())
+            self.assertEqual(report.exit_code, EXIT_PASS)
+            self.assertEqual(report.findings, [], report.to_markdown())
+
+    def test_require_imported_checks_uasset_per_source_file(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            repo, spec = self._repo(tmp)
+            report = run_art_quality_gate(spec, repo, require_imported=True)
+            self.assertEqual(report.decision, "FAIL")
+            missing = sorted(f.location for f in report.findings if f.check_id == "AQ-7")
+            self.assertIn("Content/UI/Frames/T_UI_OverlayPanel.uasset", missing)
+            self.assertIn("Content/Characters/Disciple/SK_Disciple.uasset", missing)
+            self.assertEqual(len(missing), 10)
+
+            _write_imported_assets(repo, parse_art_contract(ART_CONTRACT_SPEC))
+            report = run_art_quality_gate(spec, repo, require_imported=True)
+            self.assertEqual(report.decision, "PASS", report.to_markdown())
+
+    def test_detects_png_dimension_channel_bitdepth_corrupt_and_pixel_failures(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            repo, spec = self._repo(tmp)
+            art_root = repo / "ArtSource"
+            # Wrong dimensions + wrong channel (RGBA instead of RGB) + watermarked metadata
+            (art_root / "Terrain" / "T_Terrain_Turf_D.png").write_bytes(
+                _make_png(8, 8, color_type=6, text_chunks=[("Copyright", "Shutterstock Preview")])
+            )
+            # Wrong bit depth (16-bit) on the rock texture
+            (art_root / "Props" / "Rocks" / "T_Rock_Boulder_D.png").write_bytes(
+                _make_png(16, 16, color_type=2, bit_depth=16)
+            )
+            # Corrupt PNG
+            (art_root / "Water" / "T_Water_Fall.png").write_bytes(b"not a png")
+            # Wrong bottom row hex color on sky
+            (art_root / "Backdrop" / "T_Backdrop_Sky.png").write_bytes(
+                _make_png(8, 16, color_type=2, pixel_fn=lambda x, y: (10, 20, 30))
+            )
+            # Non-transparent top band on peaks
+            (art_root / "Backdrop" / "T_Backdrop_PeaksFar.png").write_bytes(
+                _make_png(16, 16, color_type=6, pixel_fn=lambda x, y: (80, 90, 100, 255))
+            )
+            # Opaque outside ring on foam
+            (art_root / "Water" / "T_Water_Foam.png").write_bytes(
+                _make_png(32, 32, color_type=6, pixel_fn=lambda x, y: (255, 255, 255, 255))
+            )
+
+            report = run_art_quality_gate(spec, repo)
+            self.assertEqual(report.decision, "FAIL")
+            checks = {f.check_id for f in report.findings}
+            self.assertTrue({"AQ-3", "AQ-4", "AQ-8"}.issubset(checks), checks)
+            self.assertTrue(any(f.severity == "CRITICAL" for f in report.findings))
+
+    def test_detects_fbx_font_and_unreal_import_readiness_failures(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            repo, spec = self._repo(tmp)
+            art_root = repo / "ArtSource"
+            # Bad static mesh: Y-up export, quad, height wrong, UV > 1, rig + camera, shallow embed, extra mesh/material
+            (art_root / "Props" / "Rocks" / "SM_Rock_Boulder.fbx").write_bytes(
+                _make_fbx(
+                    height_m=4.0,
+                    min_y_m=-0.05,
+                    radius_m=3.0,
+                    quad=True,
+                    up_axis=1,
+                    has_normals=False,
+                    uv_range=(0.0, 1.5),
+                    mesh_count=2,
+                    material_count=2,
+                    has_rig=True,
+                    has_camera=True,
+                )
+            )
+            # Missing texture deliverable
+            (art_root / "Props" / "Rocks" / "T_Rock_Boulder_D.png").unlink()
+            # Variable font missing ASCII glyphs + missing license
+            (art_root / "UI" / "Fonts" / "MurimSerif.ttf").write_bytes(_make_ttf(intervals=[(0x0041, 0x0042)], variable=True))
+            (art_root / "UI" / "Fonts" / "MurimSerif-LICENSE.txt").unlink()
+            # Mipmapped world texture that is not a power of two (contract dimensions changed to match)
+            spec.write_text(ART_CONTRACT_SPEC.replace("**Format:** 16 × 16 RGB, seamless", "**Format:** 24 × 16 RGB, seamless"), encoding="utf-8")
+            (art_root / "Terrain" / "T_Terrain_Turf_D.png").write_bytes(
+                _make_png(24, 16, color_type=2, pixel_fn=lambda x, y: (60, 110, 55))
+            )
+
+            report = run_art_quality_gate(spec, repo)
+            self.assertEqual(report.decision, "FAIL")
+            checks = {f.check_id for f in report.findings}
+            self.assertTrue({"AQ-2", "AQ-5", "AQ-6", "AQ-7"}.issubset(checks), checks)
+            aq5 = " ".join(f.message for f in report.findings if f.check_id == "AQ-5")
+            self.assertIn("UpAxis is `1` (contract requires Z-up `2`)", aq5)
+            self.assertIn("static mesh FBX contains rig/deformer/animation nodes", aq5)
+            self.assertIn("embedded cameras or lights", aq5)
+            self.assertNotIn("SK_Disciple", " ".join(f.location for f in report.findings))
+            aq7 = " ".join(f.message for f in report.findings if f.check_id == "AQ-7")
+            self.assertIn("texture is 24x16; Unreal cannot generate mips", aq7)
+
+    def test_naming_prefixes_and_max_size_are_checked(self) -> None:
+        snippet = """# Technical spec
+## 4. Art delivery contracts
+Source files go under `ArtSource/`.
+
+### 4.1 ART-001 Rock
+- **Destination:** `ArtSource/Props/`
+
+| File | Height |
+|---|---|
+| `rock.fbx` | 1.8 m |
+| `SK_Pebble.fbx` | 1.8 m |
+
+### 4.2 ART-002 Normal
+- **Destination:** `ArtSource/Props/`
+- **Import:** compression Normalmap, sRGB off, max size 16
+
+| File | Size |
+|---|---|
+| `T_Rock_Normal_Map.png` | 32 × 32 RGB |
+"""
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            spec = repo / "art.md"
+            spec.write_text(snippet, encoding="utf-8")
+            (repo / "ArtSource" / "Props").mkdir(parents=True)
+            (repo / "ArtSource" / "Props" / "rock.fbx").write_bytes(_make_fbx(height_m=1.8, num_tris=2))
+            (repo / "ArtSource" / "Props" / "SK_Pebble.fbx").write_bytes(_make_fbx(height_m=1.8, num_tris=2))
+            (repo / "ArtSource" / "Props" / "T_Rock_Normal_Map.png").write_bytes(_make_png(32, 32, color_type=2))
+            report = run_art_quality_gate(spec, repo)
+            aq7 = {f.message: f.severity for f in report.findings if f.check_id == "AQ-7"}
+            joined = " ".join(aq7)
+            self.assertIn("`rock.fbx` does not use the Unreal naming prefix (SM_ / SK_)", joined)
+            self.assertIn("normal map `T_Rock_Normal_Map.png` lacks the `_N` suffix", joined)
+            self.assertIn("texture is 32x32, above the 16 px maximum", joined)
+            self.assertEqual(report.decision, "FAIL")
+            self.assertFalse(any("SK_Pebble" in f.location for f in report.findings), report.to_markdown())
+
+    def test_ascii_fbx_and_scoping_and_waiver(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            repo, spec = self._repo(tmp)
+            fbx_p = repo / "ArtSource" / "Props" / "Rocks" / "SM_Rock_Boulder.fbx"
+            fbx_p.write_text("; FBX 7.4.0 project file\nFBXHeaderExtension: {}\n", encoding="utf-8")
+
+            # Scope to ART-005 only -> fails AQ-5
+            rep_fail = run_art_quality_gate(spec, repo, art_ids=["ART-005"])
+            self.assertEqual(rep_fail.decision, "FAIL")
+            self.assertEqual({f.check_id for f in rep_fail.findings}, {"AQ-5"})
+
+            # Waive AQ-F-001
+            dec = repo / "docs" / "decisions.md"
+            dec.write_text("WAIVED: AQ-F-001 (temporary test waiver)\n", encoding="utf-8")
+            rep_waived = run_art_quality_gate(spec, repo, art_ids=["ART-005"], decisions_path=dec)
+            self.assertEqual(rep_waived.decision, "PASS", rep_waived.to_markdown())
+
+            # Uncontracted file via --paths (remove temporary waiver first)
+            dec.unlink()
+            stray = repo / "ArtSource" / "Terrain" / "T_Extra.png"
+            stray.write_bytes(_make_png(16, 16, color_type=2))
+            rep_stray = run_art_quality_gate(spec, repo, paths=["ArtSource/Terrain"])
+            self.assertEqual(rep_stray.decision, "FAIL")
+            self.assertTrue(any(f.check_id == "AQ-2" and "T_Extra.png" in f.message for f in rep_stray.findings))
+
+    def test_missing_spec_is_blocked(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            report = run_art_quality_gate(Path(tmp) / "missing.md", Path(tmp))
+            self.assertEqual(report.decision, "BLOCKED")
+            self.assertEqual(report.exit_code, EXIT_BLOCKED)
+
+    def test_parses_single_digit_dimensions_inline_albedo_and_height_phrase(self) -> None:
+        snippet = """# Technical spec
+## 4. Art delivery contracts
+Source files go under `ArtSource/`.
+**Common model rules.** FBX (binary), each model has `<model>_albedo.png` beside it.
+
+### 4.1 ART-002 Bank Lip
+| Variant | Deliverable |
+|---|---|
+| Lip | `Props/Banks/SM_Bank_Lip.fbx` + `SM_Bank_Lip_albedo.png` (1024 × 1024 RGBA): 3.0 m long (X), height 0.6 m, ≤ 300 triangles |
+
+### 4.2 ART-009 Divider
+- **Destination:** `ArtSource/UI/`
+
+| File | Size |
+|---|---|
+| `T_UI_Divider.png` | 512 × 8 RGBA |
+"""
+        parsed = parse_art_contract(snippet)
+        by_path = {d.rel_path: d for d in parsed.deliverables}
+        self.assertIn("ArtSource/Props/Banks/SM_Bank_Lip.fbx", by_path)
+        self.assertIn("ArtSource/Props/Banks/SM_Bank_Lip_albedo.png", by_path)
+        self.assertNotIn("ArtSource/SM_Bank_Lip_albedo.png", by_path)
+        self.assertEqual(by_path["ArtSource/Props/Banks/SM_Bank_Lip.fbx"].model_rule.height_m, 0.6)
+        self.assertEqual(by_path["ArtSource/Props/Banks/SM_Bank_Lip_albedo.png"].texture_rule.width, 1024)
+        self.assertEqual(by_path["ArtSource/UI/T_UI_Divider.png"].texture_rule.width, 512)
+        self.assertEqual(by_path["ArtSource/UI/T_UI_Divider.png"].texture_rule.height, 8)
+
+
+class TestUnifiedSpecAndEdgeCases(unittest.TestCase):
+    UNIFIED_SPEC = """# The Winds of Murim v0.3.0 · Unified spec
+
+**Status:** Approved
+
+**Release goal.** A player can place a shrine and validate its staged collision mesh.
+
+## Features
+
+| ID | Feature |
+|---|---|
+| `F-01` | Shrine placement |
+
+## Controls
+
+| ID | Input | Expected behavior |
+|---|---|---|
+| `CE-1` | Click terrain | Places shrine preview. |
+
+## Player-Visible Edge Cases
+
+| ID | Situation | What the player experiences |
+|---|---|---|
+| `EC-1` | Slope too steep | Placement stays blocked with red outline. |
+
+## Art requirements
+
+| ID | Item | Purpose · features | Variants (count) | Disposition | Direction |
+|---|---|---|---|---|---|
+| `ART-001` | Shrine mesh | Visual feedback · F-01 | 1 variant | New | A · stone plinth; reference only: docs/references/v0.3.0/ART-001-A.png |
+
+### ART-001 · Shrine mesh
+
+- **Variants (1):** base stone plinth.
+- **Functional readability requirements:** silhouette reads clearly at default zoom.
+- **Acceptance:** release check 1 passes.
+
+Other domains: None required — no UI or character changes in scope.
+
+## Acceptance criteria
+
+1. **Place shrine.** Click flat terrain to place shrine and observe it on the map.
+
+## Out of scope
+
+- Multi-region shrines
+
+## Open questions
+
+None.
+
+---
+
+| | |
+|---|---|
+| Implementation baseline | `1234567` |
+
+## Overview
+
+Pure `MurimCore` placement grid and `MurimGame` preview actor. No networking or save games.
+Logs record only event names and no local paths or personal data.
+Tunable data lives in `Content/Data/shrine.json` (max 64 KiB, `schemaVersion` 1, fallback to defaults on malformed files).
+Developer controls are gated behind `-devlog` and compiled out of Shipping builds.
+
+## Art delivery contracts
+
+### ART-001 Shrine mesh (ARCH-002)
+
+- **Destination:** `Staging/Props/`
+- `SM_Shrine_Base.fbx`: Z-up, height 1.8 m, ≤ 500 triangles.
+
+## Implementation tickets
+
+| ID | Title | Owner | Scope and contract | Depends on | ACs | Checks |
+|---|---|---|---|---|---|---|
+| **ARCH-001** | Core placement rules | Implementer | `Source/MurimCore/Shrine/` | None | F-01, CE-1, EC-1 | T-CORE-01 |
+| **ARCH-002** | Shrine mesh & preview | Technical Artist | `Staging/Props/`, `Source/MurimGame/Shrine/` | ARCH-001 | F-01, RC-1 | LINT-ART-01, PT-1 |
+
+**Execution plan.**
+
+| Group | Tickets | Parallel | Notes |
+|---|---|---|---|
+| 1 | ARCH-001 | — | Foundation in `Source/MurimCore/Shrine/`. |
+| 2 | ARCH-002 | — | Depends on ARCH-001 in `Staging/Props/` and `Source/MurimGame/Shrine/`. |
+
+## Test plan
+
+### Acceptance-criterion coverage
+
+| Product AC | Spec | Ticket | Checks |
+|---|---|---|---|
+| F-01, CE-1, EC-1 | §Overview | ARCH-001 | T-CORE-01 |
+| RC-1 | §Art delivery contracts | ARCH-002 | LINT-ART-01, PT-1 |
+
+### Core tests
+
+| ID | Setup | Expected |
+|---|---|---|
+| `T-CORE-01` | Validate slope threshold | Rejects steep slope. |
+
+### Art & staging lint
+
+| ID | Setup | Expected |
+|---|---|---|
+| `LINT-ART-01` | Inspect `SM_Shrine_Base.fbx` | Passes UCX and bounds check. |
+
+### Automated playtests
+
+| ID | Release check | Kind | Scenario | Pass | Evidence |
+|---|---|---|---|---|---|
+| PT-1 | RC-1 | Assert | Place shrine on flat terrain via dev hook. | Shrine actor spawns on valid tile. | Playtest log |
+
+## Version
+
+`Config/DefaultGame.ini` `ProjectVersion=0.3.0`
+
+## Risks and technical decisions
+
+| Topic | Decision |
+|---|---|
+| Logs | Omit user paths and machine names. |
+"""
+
+    def test_unified_spec_passes_product_art_inventory_and_arch_gates(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            spec = repo / "docs" / "specs" / "v0.3.0.md"
+            spec.parent.mkdir(parents=True)
+            spec.write_text(self.UNIFIED_SPEC, encoding="utf-8")
+            (repo / "docs" / "decisions.md").write_text("# Decisions\n## v0.3.0\nApproved.\n", encoding="utf-8")
+
+            ps_rep = run_product_spec_gate(spec, repo)
+            self.assertEqual(ps_rep.decision, "PASS", ps_rep.to_markdown())
+
+            ai_rep = run_art_inventory_gate(spec, repo)
+            self.assertEqual(ai_rep.decision, "PASS", ai_rep.to_markdown())
+
+            ra_rep = run_requirements_architecture_gate(spec, None, repo, check_git=False)
+            self.assertEqual(ra_rep.decision, "PASS", ra_rep.to_markdown())
+
+    def test_tier1_greybox_proxy_and_look_lock_advisory(self) -> None:
+        tier1 = VALID_PRODUCT_SPEC.replace(
+            "**Release goal.**", "**Release Tier:** Tier 1: Greybox\n\n**Release goal.**"
+        ).replace(
+            "| ART-001 | Shrine aura | Visual feedback · F-01 | 2 states (idle, active) | New | A · pale jade glow |",
+            "| ART-001 | Shrine aura | Visual feedback · F-01 | 2 states (idle, active) | Greybox Proxy | TBD |\n"
+            "| ART-002 | Shrine plinth | Visual feedback · F-01 | 1 variant | New | Designer, within docs/art-direction.md |",
+        ).replace(
+            "### ART-001 · Shrine aura",
+            "### ART-002 · Shrine plinth\n\n- **Visual requirements:** distinct silhouette.\n- **Acceptance:** release check 1 passes.\n\n### ART-001 · Shrine aura",
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            spec = repo / "v0.1.0-proto.md"
+            spec.write_text(tier1, encoding="utf-8")
+            rep_t1 = run_art_inventory_gate(spec, repo)
+            self.assertEqual(rep_t1.decision, "PASS", rep_t1.to_markdown())
+            self.assertTrue(
+                any(f.check_id == "AI-5" and f.severity == "MEDIUM" and "Look Lock" in f.message for f in rep_t1.findings),
+                rep_t1.to_markdown(),
+            )
+
+            # Tier 2 Production must reject Greybox Proxy
+            tier2 = tier1.replace("Tier 1: Greybox", "Tier 2: Production")
+            spec2 = repo / "v0.2.0.md"
+            spec2.write_text(tier2, encoding="utf-8")
+            rep_t2 = run_art_inventory_gate(spec2, repo)
+            self.assertEqual(rep_t2.decision, "FAIL", rep_t2.to_markdown())
+            self.assertTrue(any(f.check_id == "AI-4" and "Greybox Proxy" in f.message for f in rep_t2.findings))
+
+    def test_fbx_ucx_collision_staging_and_default_unit_scale(self) -> None:
+        # Build FBX with 1 render mesh + 1 UCX_ collision mesh and NO UnitScaleFactor property
+        verts = [0.0, 0.0, 0.0, 50.0, 0.0, 0.0, 0.0, 0.0, 180.0]
+        indices = [0, 1, ~2]
+        uvs = [0.0, 0.0, 1.0, 0.0, 0.0, 1.0]
+        normals = [0.0, 0.0, 1.0] * 3
+        geom_children = [
+            ("Vertices", [("d", verts)], []),
+            ("PolygonVertexIndex", [("i", indices)], []),
+            ("LayerElementNormal", [("I", 0)], [("Normals", [("d", normals)], [])]),
+            ("LayerElementUV", [("I", 0)], [("UV", [("d", uvs)], [])]),
+        ]
+        ucx_children = [
+            ("Vertices", [("d", verts)], []),
+            ("PolygonVertexIndex", [("i", indices)], []),
+        ]
+        gs = ("GlobalSettings", [], [("Properties70", [], [("P", [("S", "UpAxis"), ("S", "int"), ("S", "Integer"), ("S", ""), ("I", 2)], [])])])
+        objs = (
+            "Objects",
+            [],
+            [
+                ("Geometry", [("S", "SM_Shrine_Base\x00\x01Geometry"), ("S", "Mesh")], geom_children),
+                ("Geometry", [("S", "UCX_SM_Shrine_Base\x00\x01Geometry"), ("S", "Mesh")], ucx_children),
+                ("Material", [("S", "M_Shrine"), ("S", "")], []),
+            ],
+        )
+        header = b"Kaydara FBX Binary  \x00\x1a\x00" + struct.pack("<I", 7400)
+        gs_b = _fbx_node(gs[0], gs[1], gs[2], len(header))
+        objs_b = _fbx_node(objs[0], objs[1], objs[2], len(header) + len(gs_b))
+        fbx_bytes = header + gs_b + objs_b + (b"\x00" * 13)
+
+        spec_txt = """# Spec
+## Art delivery contracts
+Source files go under `Staging/`.
+### ART-001 Shrine
+- **Destination:** `Staging/Props/`
+| File | Height | Triangles |
+|---|---|---|
+| `SM_Shrine_Base.fbx` | 1.8 m | ≤ 500 |
+"""
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            spec = repo / "v0.3.0.md"
+            spec.write_text(spec_txt, encoding="utf-8")
+            (repo / "Staging" / "Props").mkdir(parents=True)
+            (repo / "Staging" / "Props" / "SM_Shrine_Base.fbx").write_bytes(fbx_bytes)
+
+            rep = run_art_quality_gate(spec, repo)
+            self.assertEqual(rep.decision, "PASS", rep.to_markdown())
+            self.assertEqual(ue_asset_path_for(parse_art_contract(spec_txt).deliverables[0]), "Content/Props/SM_Shrine_Base.uasset")
+
+    def test_sp6_package_json_and_rc8_word_boundary(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            _write(repo, "package.json", json.dumps({"name": "tools", "dependencies": {"esbuild": "^0.20.0"}}))
+            sp_rep = run_security_privacy_gate(repo, paths=["package.json"])
+            self.assertEqual(sp_rep.decision, "FAIL", sp_rep.to_markdown())
+            self.assertTrue(any(f.check_id == "SP-6" and "esbuild" in f.message for f in sp_rep.findings))
+
+            # RC-8: T-CORE-10 in test source must NOT satisfy T-CORE-1
+            spec = repo / "docs" / "specs" / "v0.2.0.md"
+            spec.parent.mkdir(parents=True)
+            spec.write_text(
+                "## Test plan\n| ID | Setup | Expected |\n|---|---|---|\n| T-CORE-1 | One | Pass |\n",
+                encoding="utf-8",
+            )
+            _write(repo, "Source/MurimCore/Private/Tests/CoreTests.cpp", "// Covers T-CORE-10\n")
+            rc_rep = run_correctness_maintainability_gate(repo, spec_path=spec)
+            self.assertTrue(any(f.check_id == "RC-8" and "T-CORE-1" in f.message for f in rc_rep.findings), rc_rep.to_markdown())
+
+
+ART_CONTRACT_SPRITE_SPEC = """# The Winds of Murim v0.3.0 · Technical spec
+
+## 4. Art delivery contracts
+
+Every art file is a flat painted texture or sprite: **no 3D model file of any kind is delivered or
+accepted**. Source files go under `ArtSource/` with exact names. Credit each family in
+`ArtSource/ART_README.md`.
+
+**Common rules for all world art (ART-001–ART-004).**
+
+- **Scale.** 128 pixels = 1 metre of screen plane.
+- **Format.** PNG, 8 bits per channel, sRGB, straight alpha where RGBA, exact pixel sizes as listed.
+
+**Seamless tile rules.** RGB, tiles without a visible seam on all four edges, no single feature that would make the
+repeat obvious. Import: compression Default, texture group World, sRGB on, mipmaps on, filter Trilinear, address Wrap.
+
+**Sprite rules.** RGBA with a fully transparent background (alpha 0, no matte or halo); the outer 2 pixels of the
+canvas are fully transparent unless stated; the canvas and pivot are exactly as listed, with the pivot given in pixels
+from the bottom-left corner. Import: texture group Pixels2D, compression UserInterface2D, no mipmaps, filter Nearest,
+address Clamp, max size 4096.
+
+**Sprite atlas (integration asset, ARCH-007).** `Content/Props/WorldProps` packs every sprite into one Paper2D atlas
+page: max texture size 8192, padding 8.
+
+### 4.1 ART-001 Ground Tiles
+
+- **Destination:** `ArtSource/Terrain/`
+- **Files (1):** `T_Terrain_MossTurf.png`
+- **Format:** 16 × 16 RGB seamless tile; each depicts 16 m × 16 m of the screen plane.
+
+### 4.2 ART-002 Banks
+
+| Variant | Deliverable |
+|---|---|
+| Earth bank | `Terrain/T_Terrain_BankEarth.png`: 16 × 16 RGB seamless tile; the large embedded boulders are `T_Rock_Boulder` sprites (ART-004) |
+| Lip sprite | `Props/Banks/T_Bank_Lip.png`: sprite, canvas 32 × 16, pivot `(16, 8)`. The outer 3 px at the left and right ends fade to alpha 0 |
+
+### 4.3 ART-003 Water
+
+- **Destination:** `ArtSource/Water/`
+
+| Variant | Deliverable |
+|---|---|
+| Stream | `T_Water_Stream.png`: 16 × 16 RGB seamless tile |
+| Fall and foam | `T_Water_Fall.png`: 16 × 32 RGBA; the outer 10 % on each side fades to alpha 0; address Clamp. And `T_Water_Foam.png`: 40 × 24 RGBA, an oblique foam ring centred in the image, fully transparent inside 35 % and outside 48 % of the image width from the centre measured horizontally (scaled by 0.6 vertically), address Clamp |
+
+Water files import as textures (compression Default, texture group Effects, no mipmaps, filter Trilinear), not sprites.
+
+### 4.4 ART-004 Rocks and Shadow
+
+- **Destination:** `ArtSource/Props/Rocks/`; sprite rules above.
+
+| File | Canvas px | Pivot px | Top px | Logical height |
+|---|---|---|---|---|
+| `T_Rock_Boulder.png` | 24 × 32 | `(12, 8)` | 14–20 | 1.8 m |
+
+| Variant | Deliverable |
+|---|---|
+| Ground shadow | `ArtSource/Props/Shadows/T_Shadow_Soft.png`: sprite, canvas 32 × 20, pivot `(10, 12)`. Soft dark patch; alpha at most 0.50 anywhere and 0 on the outer 2 px |
+| Atmosphere | No image file. Delivered as material parameter values |
+
+### 4.5 ART-005 UI Frame
+
+- **Destination:** `ArtSource/UI/`
+- **Import (all):** texture group UI, compression UserInterface2D, no mipmaps, address Clamp,
+  filter Bilinear.
+
+| File | Size | Brush margin | Notes |
+|---|---|---|---|
+| `T_UI_OverlayPanel.png` | 16 × 16 RGBA | 4 px all sides | centre translucent (alpha 0.85–0.92) |
+"""
+
+
+def _sprite_png(w: int, h: int, pivot: tuple[int, int], top_px: int, margin: int = 2, alpha: int = 255) -> bytes:
+    """A solid block standing on the pivot, reaching `top_px` above the pivot row."""
+    px, py = pivot
+    top_row = (h - py) - top_px
+    x0, x1 = max(margin, px - 4), min(w - margin, px + 4)
+    return _make_png(
+        w,
+        h,
+        color_type=6,
+        pixel_fn=lambda x, y: (90, 100, 80, alpha if (x0 <= x < x1 and top_row <= y < h - margin) else 0),
+    )
+
+
+def _oblique_foam_png(w: int = 40, h: int = 24, v_scale: float = 0.6) -> bytes:
+    def px(x: int, y: int):
+        d = math.hypot(x + 0.5 - w / 2.0, (y + 0.5 - h / 2.0) / v_scale)
+        return (240, 245, 250, 220 if 0.37 * w <= d <= 0.46 * w else 0)
+
+    return _make_png(w, h, color_type=6, pixel_fn=px)
+
+
+def _write_valid_sprite_art_set(repo: Path) -> None:
+    art_root = repo / "ArtSource"
+    for sub in ("Terrain", "Water", "UI", "Props/Banks", "Props/Rocks", "Props/Shadows"):
+        (art_root / sub).mkdir(parents=True, exist_ok=True)
+    (art_root / "ART_README.md").write_text("# Credits\nART-001 ART-002 ART-003 ART-004 ART-005\n", encoding="utf-8")
+
+    for rel in ("Terrain/T_Terrain_MossTurf.png", "Terrain/T_Terrain_BankEarth.png", "Water/T_Water_Stream.png"):
+        (art_root / rel).write_bytes(_make_png(16, 16, color_type=2, pixel_fn=lambda x, y: (60, 110, 55)))
+
+    (art_root / "Water" / "T_Water_Fall.png").write_bytes(
+        _make_png(16, 32, color_type=6, pixel_fn=lambda x, y: (230, 235, 240, 0 if x in (0, 1, 14, 15) else 210))
+    )
+    (art_root / "Water" / "T_Water_Foam.png").write_bytes(_oblique_foam_png())
+
+    # Lip: 32x16, pivot (16, 8); ends fade to alpha 0
+    (art_root / "Props" / "Banks" / "T_Bank_Lip.png").write_bytes(
+        _make_png(32, 16, color_type=6, pixel_fn=lambda x, y: (70, 100, 60, 255 if (3 <= x < 29 and 2 <= y < 14) else 0))
+    )
+    # Boulder: 24x32, pivot (12, 8), top 14-20 px above the pivot row
+    (art_root / "Props" / "Rocks" / "T_Rock_Boulder.png").write_bytes(_sprite_png(24, 32, (12, 8), 17))
+    # Shadow: 32x20, pivot (10, 12), alpha <= 0.5
+    (art_root / "Props" / "Shadows" / "T_Shadow_Soft.png").write_bytes(_sprite_png(32, 20, (10, 12), 4, alpha=110))
+
+    (art_root / "UI" / "T_UI_OverlayPanel.png").write_bytes(
+        _make_png(16, 16, color_type=6, pixel_fn=lambda x, y: (30, 50, 45, 225))
+    )
+
+
+class TestArtQualityGateSpriteContract(unittest.TestCase):
+    def _repo(self, tmp: str) -> tuple[Path, Path]:
+        repo = Path(tmp)
+        spec = repo / "docs" / "specs" / "v0.3.0-technical.md"
+        spec.parent.mkdir(parents=True)
+        spec.write_text(ART_CONTRACT_SPRITE_SPEC, encoding="utf-8")
+        _write_valid_sprite_art_set(repo)
+        return repo, spec
+
+    def test_parses_tile_sprite_and_texture_rules_separately(self) -> None:
+        parsed = parse_art_contract(ART_CONTRACT_SPRITE_SPEC)
+        self.assertTrue(parsed.forbid_models)
+        self.assertEqual(len(parsed.skipped_non_file_items), 1)
+        by_name = {d.filename: d for d in parsed.deliverables}
+        self.assertEqual(
+            set(by_name),
+            {
+                "T_Terrain_MossTurf.png",
+                "T_Terrain_BankEarth.png",
+                "T_Bank_Lip.png",
+                "T_Water_Stream.png",
+                "T_Water_Fall.png",
+                "T_Water_Foam.png",
+                "T_Rock_Boulder.png",
+                "T_Shadow_Soft.png",
+                "T_UI_OverlayPanel.png",
+            },
+        )
+        self.assertTrue(all(d.kind == "texture" for d in parsed.deliverables))
+
+        # Seamless tiles: wrapped world textures; never sprite settings.
+        for name in ("T_Terrain_MossTurf.png", "T_Terrain_BankEarth.png", "T_Water_Stream.png"):
+            rule = by_name[name].texture_rule
+            self.assertFalse(rule.is_sprite, name)
+            self.assertTrue(rule.seamless_4way, name)
+            self.assertEqual((rule.width, rule.height, rule.channels), (16, 16, "RGB"), name)
+            imp = rule.import_settings
+            self.assertEqual((imp["address_x"], imp["address_y"]), ("Wrap", "Wrap"), name)
+            expected = ("Effects", False) if name == "T_Water_Stream.png" else ("World", True)
+            # The water subsection's "import as textures (...)" clause applies to its tile too.
+            self.assertEqual((imp["texture_group"], imp["mipmaps"]), expected, name)
+            self.assertEqual(imp["compression"], "Default", name)
+
+        # World sprites: sprite rules, pivot, top range, transparent margin.
+        boulder = by_name["T_Rock_Boulder.png"].texture_rule
+        self.assertTrue(boulder.is_sprite)
+        self.assertEqual((boulder.width, boulder.height, boulder.channels), (24, 32, "RGBA"))
+        self.assertEqual(boulder.pivot_px, (12, 8))
+        self.assertEqual((boulder.top_px_min, boulder.top_px_max), (14, 20))
+        self.assertEqual(boulder.margin_px, 2)
+        imp = boulder.import_settings
+        self.assertEqual(
+            (imp["texture_group"], imp["compression"], imp["mipmaps"], imp["filter"], imp["max_texture_size"]),
+            ("Pixels2D", "UserInterface2D", False, "Nearest", 4096),
+        )
+        self.assertEqual((imp["address_x"], imp["address_y"]), ("Clamp", "Clamp"))
+
+        lip = by_name["T_Bank_Lip.png"].texture_rule
+        self.assertTrue(lip.is_sprite)
+        self.assertEqual((lip.width, lip.height, lip.pivot_px, lip.outer_lr_fade_px), (32, 16, (16, 8), 3))
+        self.assertEqual(by_name["T_Bank_Lip.png"].rel_path, "ArtSource/Props/Banks/T_Bank_Lip.png")
+
+        shadow = by_name["T_Shadow_Soft.png"].texture_rule
+        self.assertTrue(shadow.is_sprite)
+        self.assertEqual((shadow.pivot_px, shadow.max_alpha, shadow.margin_px), ((10, 12), 0.5, 2))
+        self.assertEqual(by_name["T_Shadow_Soft.png"].rel_path, "ArtSource/Props/Shadows/T_Shadow_Soft.png")
+
+        # Plain textures take the subsection's "import as textures (...)" settings.
+        fall = by_name["T_Water_Fall.png"].texture_rule
+        self.assertFalse(fall.is_sprite)
+        self.assertEqual(fall.outer_lr_fade_pct, 10.0)
+        self.assertEqual((fall.import_settings["texture_group"], fall.import_settings["mipmaps"]), ("Effects", False))
+        self.assertEqual(fall.import_settings["address_x"], "Clamp")
+        foam = by_name["T_Water_Foam.png"].texture_rule
+        self.assertEqual(
+            (foam.ring_inner_transparent_pct, foam.ring_outer_transparent_pct, foam.ring_vertical_scale),
+            (35.0, 48.0, 0.6),
+        )
+
+        # UI textures keep their own subsection import settings, including the wrapped second line.
+        panel = by_name["T_UI_OverlayPanel.png"].texture_rule.import_settings
+        self.assertEqual((panel["texture_group"], panel["compression"], panel["filter"]), ("UI", "UserInterface2D", "Bilinear"))
+        self.assertFalse(panel["mipmaps"])
+        self.assertNotIn("max_texture_size", panel)
+
+    def test_valid_sprite_art_delivery_passes(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            repo, spec = self._repo(tmp)
+            report = run_art_quality_gate(spec, repo)
+            self.assertEqual(report.decision, "PASS", report.to_markdown())
+            self.assertEqual(report.exit_code, EXIT_PASS)
+            self.assertEqual(report.findings, [], report.to_markdown())
+            statuses = {c.check_id: c.status for c in report.checks}
+            self.assertEqual(statuses["AQ-5"], "PASS")
+            self.assertEqual(statuses["AQ-7"], "PASS")
+
+    def test_detects_sprite_pixel_failures(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            repo, spec = self._repo(tmp)
+            art_root = repo / "ArtSource"
+            # Too tall: 26 px above the pivot row (contract 14-20), and it reaches the canvas edge
+            (art_root / "Props" / "Rocks" / "T_Rock_Boulder.png").write_bytes(_sprite_png(24, 32, (12, 8), 24, margin=0))
+            # Shadow too opaque
+            (art_root / "Props" / "Shadows" / "T_Shadow_Soft.png").write_bytes(_sprite_png(32, 20, (10, 12), 4, alpha=200))
+            # Lip ends do not fade out, and no transparency at all
+            (art_root / "Props" / "Banks" / "T_Bank_Lip.png").write_bytes(
+                _make_png(32, 16, color_type=6, pixel_fn=lambda x, y: (70, 100, 60, 255))
+            )
+            # A top-down (circular) ring is not the contracted oblique ring
+            (art_root / "Water" / "T_Water_Foam.png").write_bytes(_oblique_foam_png(v_scale=1.0))
+
+            report = run_art_quality_gate(spec, repo)
+            self.assertEqual(report.decision, "FAIL", report.to_markdown())
+            msgs = [f"{f.location}: {f.message}" for f in report.findings if f.check_id == "AQ-4"]
+            joined = "\n".join(msgs)
+            self.assertIn("T_Rock_Boulder.png: `ART-004` highest opaque pixel is 24 px above the pivot row", joined)
+            self.assertIn("T_Rock_Boulder.png: `ART-004` outer 2 px of the canvas contains", joined)
+            self.assertIn("T_Shadow_Soft.png: `ART-004` maximum alpha is 0.78", joined)
+            self.assertIn("T_Bank_Lip.png: `ART-002` requires alpha transparency", joined)
+            self.assertIn("T_Bank_Lip.png: `ART-002` left/right outer edges", joined)
+            self.assertIn("T_Water_Foam.png: `ART-003` radial foam ring", joined)
+
+    def test_detects_sprite_off_pivot_and_empty_sprite(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            repo, spec = self._repo(tmp)
+            # A canvas large enough for the subject to sit well away from its pivot.
+            spec.write_text(
+                ART_CONTRACT_SPRITE_SPEC.replace(
+                    "| `T_Rock_Boulder.png` | 24 × 32 | `(12, 8)` |", "| `T_Rock_Boulder.png` | 64 × 64 | `(32, 8)` |"
+                ),
+                encoding="utf-8",
+            )
+            boulder = repo / "ArtSource" / "Props" / "Rocks" / "T_Rock_Boulder.png"
+            # Right height (18 px above the pivot row) but floating at the left edge, away from the pivot
+            boulder.write_bytes(
+                _make_png(64, 64, color_type=6, pixel_fn=lambda x, y: (90, 100, 80, 255 if (2 <= x < 7 and 38 <= y < 42) else 0))
+            )
+            report = run_art_quality_gate(spec, repo, art_ids=["ART-004"])
+            self.assertEqual(report.decision, "PASS", report.to_markdown())  # advisory only
+            self.assertTrue(
+                any(f.check_id == "AQ-4" and f.severity == "MEDIUM" and "within 16 px of its pivot" in f.message for f in report.findings),
+                report.to_markdown(),
+            )
+            # Faint pixels only: nothing opaque to measure
+            boulder.write_bytes(
+                _make_png(64, 64, color_type=6, pixel_fn=lambda x, y: (90, 100, 80, 40 if (24 <= x < 40 and 30 <= y < 60) else 0))
+            )
+            report = run_art_quality_gate(spec, repo, art_ids=["ART-004"])
+            self.assertEqual(report.decision, "FAIL")
+            self.assertTrue(any("no opaque pixels" in f.message for f in report.findings), report.to_markdown())
+
+    def test_mipmapped_non_power_of_two_tile_fails_but_ui_and_no_mip_sprites_pass(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            repo, spec = self._repo(tmp)
+            spec.write_text(
+                ART_CONTRACT_SPRITE_SPEC.replace(
+                    "- **Format:** 16 × 16 RGB seamless tile;", "- **Format:** 20 × 16 RGB seamless tile;"
+                ),
+                encoding="utf-8",
+            )
+            (repo / "ArtSource" / "Terrain" / "T_Terrain_MossTurf.png").write_bytes(
+                _make_png(20, 16, color_type=2, pixel_fn=lambda x, y: (60, 110, 55))
+            )
+            report = run_art_quality_gate(spec, repo)
+            self.assertEqual(report.decision, "FAIL", report.to_markdown())
+            aq7 = [f for f in report.findings if f.check_id == "AQ-7"]
+            self.assertEqual([f.location for f in aq7], ["ArtSource/Terrain/T_Terrain_MossTurf.png"], report.to_markdown())
+
+    def test_sprite_contract_rejects_any_model_file(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            repo, spec = self._repo(tmp)
+            rocks = repo / "ArtSource" / "Props" / "Rocks"
+            (rocks / "SM_Rock_Boulder.fbx").write_bytes(_make_fbx(height_m=1.8, min_y_m=-0.5, radius_m=1.0, num_tris=4))
+            (rocks / "rock_extra.obj").write_text("v 0 0 0\n", encoding="utf-8")
+
+            report = run_art_quality_gate(spec, repo)
+            self.assertEqual(report.decision, "FAIL", report.to_markdown())
+            aq5 = sorted(f.location for f in report.findings if f.check_id == "AQ-5")
+            self.assertEqual(
+                aq5,
+                [
+                    "ArtSource/Props/Rocks/SM_Rock_Boulder.fbx",
+                    "ArtSource/Props/Rocks/rock_extra.obj",
+                ],
+            )
+            # Explicit --paths are scanned too, and the model is reported once (AQ-5, not AQ-2)
+            scoped = run_art_quality_gate(spec, repo, paths=["ArtSource/Props/Rocks"])
+            self.assertEqual(scoped.decision, "FAIL")
+            self.assertEqual(len([f for f in scoped.findings if f.check_id == "AQ-5"]), 2)
+            self.assertFalse([f for f in scoped.findings if f.check_id == "AQ-2"], scoped.to_markdown())
+
+    def test_mesh_contract_keeps_fbx_checks(self) -> None:
+        parsed = parse_art_contract(ART_CONTRACT_SPEC)
+        self.assertFalse(parsed.forbid_models)
+        self.assertTrue(any(d.kind == "model" for d in parsed.deliverables))
+        self.assertFalse(any(d.texture_rule.is_sprite for d in parsed.deliverables if d.texture_rule))
+
+
+class TestCliRunner(unittest.TestCase):
+    def test_cli_list_and_json_output(self) -> None:
+        runner = ROOT / "run_gates.py"
+        proc = subprocess.run(
+            [sys.executable, str(runner), "--list"],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(proc.returncode, 0)
+        self.assertIn("product-spec", proc.stdout)
+        self.assertIn("art-quality", proc.stdout)
+        self.assertIn("correctness-maintainability", proc.stdout)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            spec = repo / "v0.2.0.md"
+            spec.write_text(VALID_PRODUCT_SPEC, encoding="utf-8")
+            proc2 = subprocess.run(
+                [sys.executable, str(runner), "product-spec", "art-inventory", "--spec", str(spec), "--repo", str(repo), "--format", "json"],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(proc2.returncode, 0, proc2.stdout + proc2.stderr)
+            payload = json.loads(proc2.stdout)
+            self.assertEqual(payload["overall_decision"], "PASS")
+            self.assertEqual(len(payload["gates"]), 2)
+
+            tech_spec = repo / "docs" / "specs" / "v0.2.0-technical.md"
+            tech_spec.parent.mkdir(parents=True, exist_ok=True)
+            tech_spec.write_text(ART_CONTRACT_SPEC, encoding="utf-8")
+            _write_valid_art_set(repo)
+            proc3 = subprocess.run(
+                [sys.executable, str(runner), "art-quality", "--spec", str(tech_spec), "--repo", str(repo), "--format", "json"],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(proc3.returncode, 0, proc3.stdout + proc3.stderr)
+            payload3 = json.loads(proc3.stdout)
+            self.assertEqual(payload3["overall_decision"], "PASS")
+            self.assertEqual(payload3["gates"][0]["gate"], "Art Quality")
+
+
+if __name__ == "__main__":
+    unittest.main()
