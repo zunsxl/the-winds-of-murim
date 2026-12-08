@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "id": "PT-12",
+  "kind": "Assert",
+  "releaseChecks": ["AC-018", "AC-020", "EC-13", "EC-14"],
+  "resolution": [1920, 1080],
+  "evidence": ["PT-12-assert.json"],
+  "steps": [
+    {"op": "start_session"},
+    {"op": "set_camera_settings", "flag": true, "sensitivity": 1.25},
+    {"op": "wait_frames", "frames": 4},
+    {"op": "set_camera_settings", "flag": true, "sensitivity": 1.0},
+    {"op": "sample_telemetry", "target": "PT-12", "output": "PT-12-assert.json"},
+    {"op": "quit_app"}
+  ]
+}

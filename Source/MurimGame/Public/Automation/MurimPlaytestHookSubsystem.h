@@ -1,0 +1,127 @@
+#pragma once
+
+#include "Core/MurimGameTypes.h"
+#include "CoreMinimal.h"
+#include "Subsystems/GameInstanceSubsystem.h"
+#include "Tickable.h"
+#include "MurimPlaytestHookSubsystem.generated.h"
+
+class AMurimCameraRig;
+class AMurimGameMode;
+class AMurimPlayerController;
+class FJsonObject;
+class IConsoleObject;
+class UMurimTimeWeatherSubsystem;
+
+#if !UE_BUILD_SHIPPING
+struct FMurimPlaytestStep
+{
+	FString Op;
+	FString Target;
+	FString OutputName;
+	double DurationSec = 0.0;
+	int32 WaitFrames = 0;
+	int32 Year = 1;
+	int32 Season = 0;
+	int32 Day = 1;
+	int32 TickInDay = 750;
+	int32 Speed = 1;
+	bool bFlag = false;
+	double X = 0.0;
+	double Y = 0.0;
+	double YawDeg = 0.0;
+	double ArmLengthCm = 9500.0;
+	double PitchOffsetDeg = 0.0;
+	int32 Forward = 0;
+	int32 Right = 0;
+	int32 YawAxis = 0;
+	int32 PitchAxis = 0;
+	float WheelNotches = 0.0f;
+	float Sensitivity = 1.0f;
+	int32 Width = 1920;
+	int32 Height = 1080;
+	double MinDelta = -1e12;
+	double MaxDelta = 1e12;
+};
+
+DECLARE_DELEGATE_RetVal_OneParam(bool, FMurimPlaytestUiHook, const FMurimPlaytestStep&);
+#endif
+
+/**
+ * Automated playtest driver and dev-override subsystem.
+ * All hooks, console commands, CLI overrides, and script execution compile out in Shipping builds.
+ */
+UCLASS()
+class MURIMGAME_API UMurimPlaytestHookSubsystem : public UGameInstanceSubsystem, public FTickableGameObject
+{
+	GENERATED_BODY()
+
+public:
+	virtual bool ShouldCreateSubsystem(UObject* Outer) const override;
+	virtual void Initialize(FSubsystemCollectionBase& Collection) override;
+	virtual void Deinitialize() override;
+
+	virtual void Tick(float DeltaTime) override;
+	virtual TStatId GetStatId() const override;
+	virtual bool IsTickable() const override;
+	virtual bool IsTickableInEditor() const override { return false; }
+
+	static bool AreDevHooksEnabledInBuild();
+
+#if !UE_BUILD_SHIPPING
+	bool LoadPlaytestScriptFromFile(const FString& RelativeOrTestPath);
+	void SetUiHookHandler(FMurimPlaytestUiHook InHandler);
+	void ClearUiHookHandler();
+
+	bool HasForcedSeed() const { return bHasForcedSeed; }
+	uint64 GetForcedSeed() const { return ForcedSeed; }
+	bool IsScriptRunning() const { return bScriptRunning; }
+	bool DidScriptPass() const { return bScriptPassed; }
+	int32 GetStepCount() const { return Steps.Num(); }
+
+	FString BuildSanitizedTelemetryJson(const FString& CheckId) const;
+	bool WriteSanitizedJsonArtifact(const FString& Filename, const FString& JsonContent) const;
+#endif
+
+private:
+#if !UE_BUILD_SHIPPING
+	void ParseCommandLineFlags();
+	void RegisterConsoleCommands();
+	void UnregisterConsoleCommands();
+	void AdvanceScript(float DeltaTime);
+	void ExecuteCurrentStep();
+	bool DispatchStep(const FMurimPlaytestStep& Step);
+	bool DispatchSessionStep(const FMurimPlaytestStep& Step, AMurimGameMode* GM);
+	bool DispatchClockStep(const FMurimPlaytestStep& Step, UMurimTimeWeatherSubsystem* TW);
+	bool DispatchCameraStep(const FMurimPlaytestStep& Step, AMurimCameraRig* Rig);
+	bool DispatchInputStep(const FMurimPlaytestStep& Step, AMurimPlayerController* PC);
+	bool DispatchAssertStep(const FMurimPlaytestStep& Step, AMurimGameMode* GM, AMurimCameraRig* Rig, UMurimTimeWeatherSubsystem* TW);
+	bool DispatchArtifactStep(const FMurimPlaytestStep& Step);
+	void RecordAssertionResult(const FString& Name, bool bPassed, const FString& Detail);
+	void FinalizeScriptRun(bool bAllPassed);
+
+	AMurimGameMode* ResolveGameMode() const;
+	AMurimPlayerController* ResolvePlayerController() const;
+	AMurimCameraRig* ResolveCameraRig() const;
+	UMurimTimeWeatherSubsystem* ResolveTimeWeather() const;
+
+	bool bDevLogEnabled = false;
+	bool bHasForcedSeed = false;
+	uint64 ForcedSeed = 20260101ULL;
+	FString PlaytestOutDirRel = TEXT("PlaytestCaptures");
+
+	bool bScriptRunning = false;
+	bool bScriptPassed = true;
+	int32 CurrentStepIndex = 0;
+	int32 RemainingWaitFrames = 0;
+	double RemainingWaitSec = 0.0;
+	double TotalElapsedPerfSec = 0.0;
+	double PeakFrameMs = 0.0;
+	int32 PerfFrameCount = 0;
+
+	TArray<FMurimPlaytestStep> Steps;
+	TArray<FString> AssertionLogLines;
+	TArray<IConsoleObject*> ConsoleCommands;
+	FMurimPlaytestUiHook UiHookHandler;
+#endif
+};

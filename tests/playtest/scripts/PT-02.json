@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "id": "PT-02",
+  "kind": "Assert",
+  "releaseChecks": ["AC-001", "AC-002", "AC-017", "EC-12"],
+  "resolution": [1920, 1080],
+  "evidence": ["PT-02-assert.json"],
+  "steps": [
+    {"op": "start_session"},
+    {"op": "wait_frames", "frames": 2},
+    {"op": "assert_state", "target": "paused", "flag": false},
+    {"op": "force_clock", "year": 1, "season": 0, "day": 3, "tickInDay": 900, "speed": 1, "flag": false},
+    {"op": "open_pause_menu"},
+    {"op": "return_to_title"},
+    {"op": "assert_state", "target": "paused", "flag": true},
+    {"op": "start_session"},
+    {"op": "assert_state", "target": "paused", "flag": false},
+    {"op": "sample_telemetry", "target": "PT-02", "output": "PT-02-assert.json"},
+    {"op": "quit_app"}
+  ]
+}

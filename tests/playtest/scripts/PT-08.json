@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "id": "PT-08",
+  "kind": "Capture",
+  "releaseChecks": ["AC-012", "ART-008", "ART-012", "EC-9", "EC-11"],
+  "resolution": [1920, 1080],
+  "evidence": ["PT-08-dawn.png", "PT-08-day.png", "PT-08-dusk.png", "PT-08-night.png"],
+  "steps": [
+    {"op": "start_session"},
+    {"op": "force_weather", "speed": 0, "flag": true},
+    {"op": "force_clock", "year": 1, "season": 0, "day": 1, "tickInDay": 600, "speed": 1, "flag": true},
+    {"op": "wait_frames", "frames": 4},
+    {"op": "capture_screenshot", "output": "PT-08-dawn.png"},
+    {"op": "force_clock", "year": 1, "season": 0, "day": 1, "tickInDay": 1200, "speed": 1, "flag": true},
+    {"op": "wait_frames", "frames": 4},
+    {"op": "capture_screenshot", "output": "PT-08-day.png"},
+    {"op": "force_clock", "year": 1, "season": 0, "day": 1, "tickInDay": 1900, "speed": 1, "flag": true},
+    {"op": "wait_frames", "frames": 4},
+    {"op": "capture_screenshot", "output": "PT-08-dusk.png"},
+    {"op": "force_clock", "year": 1, "season": 0, "day": 1, "tickInDay": 2350, "speed": 1, "flag": true},
+    {"op": "wait_frames", "frames": 4},
+    {"op": "capture_screenshot", "output": "PT-08-night.png"},
+    {"op": "quit_app"}
+  ]
+}
