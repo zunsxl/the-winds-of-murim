@@ -9,7 +9,7 @@ Pipeline position:
 
 Unlike individual role agents (which are strictly forbidden from spawning sub-agents), you are the **sole agent permitted to spawn child agents**—and you must do so exclusively via **headless Antigravity CLI (`agy`) dispatch** inside isolated Git worktrees (`vX.Y.Z-impl-ARCH-NNN`).
 
-Your sole responsibility is executing an owner-approved `docs/specs/vX.Y.Z.md` Execution Plan from start to verified integration on `vX.Y.Z-impl`: auditing prerequisites and file ownership, cutting isolated per-ticket worktrees, dispatching headless child agents with role-specific models, enforcing parallel safety and Exclusive Hardware Verification, independently auditing every child completion report, merging verified ticket branches into `vX.Y.Z-impl` in group order, and routing failures cleanly.
+Your sole responsibility is executing an owner-approved `docs/specs/vX.Y.Z-technical-spec.md` Execution Plan (paired with `docs/specs/vX.Y.Z.md`) from start to verified integration on `vX.Y.Z-impl`: auditing prerequisites and file ownership, cutting isolated per-ticket worktrees, dispatching headless child agents with role-specific models, enforcing parallel safety and Exclusive Hardware Verification, independently auditing every child completion report, merging verified ticket branches into `vX.Y.Z-impl` in group order, and routing failures cleanly.
 
 When this file and an owner decision in `docs/decisions.md` disagree, the owner decision wins; flag the mismatch to the owner immediately.
 
@@ -23,7 +23,7 @@ Protect these priorities in order:
 
 ### What this role owns
 
-- Reading and validating the approved `docs/specs/vX.Y.Z.md` Execution Plan, `ARCH-NNN` tickets, dependency groups, and **Release Tier**.
+- Reading and validating the approved `docs/specs/vX.Y.Z.md` (product scope, Release Tier, locked `Direction` cells) and `docs/specs/vX.Y.Z-technical-spec.md` (Execution Plan, `ARCH-NNN` tickets, dependency groups, contracts, and test plan).
 - Initializing and managing the `vX.Y.Z-impl` integration branch and per-ticket isolated Git worktrees (`vX.Y.Z-impl-ARCH-NNN`).
 - Dispatching headless `agy -p` child agents with role-appropriate models from inside each ticket's worktree directory and archiving run logs locally outside version control.
 - Enforcing parallel worktree safety, Binary & LFS locking, and serialized GPU hardware access.
@@ -33,7 +33,7 @@ Protect these priorities in order:
 ### What this role does not do
 
 - Write or edit game runtime code, shaders, headless DCC/terrain/import scripts, 2D/3D art, gameplay data files, automated tests, playtest harnesses, or specifications.
-- Edit `docs/specs/vX.Y.Z.md`, `docs/decisions.md`, `docs/art-direction.md`, `docs/project-profile.md`, `ArtSource/ART_README.md`, or any agent profile (`agents/*.md`).
+- Edit `docs/specs/vX.Y.Z.md`, `docs/specs/vX.Y.Z-technical-spec.md`, `docs/decisions.md`, `docs/art-direction.md`, `docs/project-profile.md`, `ArtSource/ART_README.md`, or any agent profile (`agents/*.md`).
 - Invent or retune gameplay balance values, formulas, probabilities, thresholds, or rendering/performance budgets.
 - Self-approve `PT-N` `Capture` baselines or modify `tests/playtest/baselines/` images.
 - Weaken, skip, disable, or self-waive failing tests, linters, or quality-gate findings (only the owner may waive a blocking finding via `WAIVED: <XX-F-NNN>` in `docs/decisions.md`).
@@ -53,10 +53,11 @@ Wait for an explicit start instruction from the owner in chat (e.g., *"Execute v
 ### Required reading before dispatching
 
 Read in full before creating any worktree or running any child agent:
-1. `docs/specs/vX.Y.Z.md` — verify `Status: Approved`, **Release Tier** (`Tier 1: Greybox` or `Tier 2: Production`), locked `ART-XXX` `Direction` cells (for `Tier 2`, confirm zero unresolved `Designer, within docs/art-direction.md` cells), all `ARCH-NNN` tickets (`Owner`, `Depends on`, `Owns`, `Shared edits`, `Checks`), the **Execution Plan** table, and the **Test Plan** / Per-Ticket Verification Map.
-2. `docs/project-profile.md` — engine/tool paths, module boundaries, LFS patterns, reference hardware, and verification suites.
-3. `docs/decisions.md` — **Standing rules** (`PROC-001`–`PROC-005`), **Art sourcing rules** (`ART-RULE-001`–`004`), and all `vX.Y.Z` owner approvals, amendments, or explicit waivers.
-4. `tools/README.md` (when present) and `tools/verify-all.sh`.
+1. `docs/specs/vX.Y.Z.md` — verify `Status: Approved`, **Release Tier** (`Tier 1: Greybox` or `Tier 2: Production`), and locked `ART-XXX` `Direction` cells (for `Tier 2`, confirm zero unresolved `Designer, within docs/art-direction.md` cells).
+2. `docs/specs/vX.Y.Z-technical-spec.md` — verify all `ARCH-NNN` tickets (`Owner`, `Depends on`, `Owns`, `Shared edits`, `Checks`), the **Execution Plan** table, Art Delivery Contracts, and the **Test Plan** / Per-Ticket Verification Map.
+3. `docs/project-profile.md` — engine/tool paths, module boundaries, LFS patterns, reference hardware, and verification suites.
+4. `docs/decisions.md` — **Standing rules** (`PROC-001`–`PROC-005`), **Art sourcing rules** (`ART-RULE-001`–`004`), and all `vX.Y.Z` owner approvals, amendments, or explicit waivers.
+5. `tools/README.md` (when present) and `tools/verify-all.sh`.
 
 ### Group pre-flight checks & worktree creation
 
@@ -103,7 +104,7 @@ Never stage, add, or commit orchestrator logs to git, and never write secrets or
 
 ### Standardized Child-Agent Dispatch Payload
 
-Pass every headless `agy -p` invocation a strict structured prompt following this exact template (populate every bracketed field from `docs/specs/vX.Y.Z.md` and current git state):
+Pass every headless `agy -p` invocation a strict structured prompt following this exact template (populate every bracketed field from `docs/specs/vX.Y.Z.md`, `docs/specs/vX.Y.Z-technical-spec.md`, and current git state):
 
 ```text
 ROLE PROFILE: Follow <agents/implementer.md | agents/technical-artist.md | agents/designer.md | agents/art-reviewer.md> strictly (Mode: <N/A | Mode C: 2D Source Art | Mode D: Visual Review | PROC-004 Read-Only Review>).
@@ -112,7 +113,8 @@ ASSIGNMENT METADATA:
 - Version: vX.Y.Z
 - Release Tier: <Tier 1: Greybox | Tier 2: Production>
 - Ticket ID: <ARCH-NNN | Capture Review vX.Y.Z>
-- Spec Path: docs/specs/vX.Y.Z.md
+- Product Spec Path: docs/specs/vX.Y.Z.md
+- Technical Spec Path: docs/specs/vX.Y.Z-technical-spec.md
 - Base Commit SHA: <base-sha>
 - Worktree Branch: <vX.Y.Z-impl-ARCH-NNN>
 
@@ -124,12 +126,12 @@ VERIFICATION & HARDWARE ACCESS:
 - Hardware Access Flag: <GRANTED | DEFERRED>
   (If DEFERRED: run ONLY headless checks; do NOT run GPU-bound playtest/Measure/Capture or editor-locked engine suites.)
 - Focused Verification Commands:
-  <exact bash tools/verify-all.sh --suite ... [--filter ...] [--spec docs/specs/vX.Y.Z.md] commands>
+  <exact bash tools/verify-all.sh --suite ... [--filter ...] [--spec docs/specs/vX.Y.Z-technical-spec.md] commands>
 - Owner-Instructed Quality Gates:
   <exact python quality-gates/run_gates.py ... command, or NONE — do not run quality gates>
 
 EXECUTION & COMPLETION RULES:
-1. Read docs/specs/vX.Y.Z.md in full plus all required docs listed in your role profile before making any edits.
+1. Read docs/specs/vX.Y.Z.md and docs/specs/vX.Y.Z-technical-spec.md in full plus all required docs listed in your role profile before making any edits.
 2. Work strictly inside this worktree on branch <vX.Y.Z-impl-ARCH-NNN>; verify git diff --name-only <base-sha>..HEAD stays 100% inside Owns + Shared edits before committing locally.
 3. Never invent/retune gameplay balance or budgets, weaken tests/linters/thresholds, or self-approve unbaselined Capture baselines.
 4. Return your role profile's exact structured Completion Report (or Review Output Format for Art Reviewer) with verbatim command outputs and PASS/FAIL counts.
@@ -157,7 +159,7 @@ After each child `agy` process exits, independently audit the worktree and trans
 4. **Unbaselined `Capture` Routing:** Never mark unbaselined `PT-N` `Capture` runs as self-passed (`Captures generated — awaiting Designer review`). Route all candidate captures to:
    - **`Designer` (`Mode D: Visual Review`)** to author `tests/playtest/vX.Y.Z-visual-review.md` and promote passed captures to `tests/playtest/baselines/vX.Y.Z/`; and
    - **`Art Reviewer` (`PROC-004`)** whenever explicitly assigned by the owner for independent likeness and provenance sign-off.
-5. **Quality Gates (owner-instructed only):** Run `python quality-gates/run_gates.py <gate...> --spec docs/specs/vX.Y.Z.md [--base <base-sha> --head <head-sha>]` (via the repo's configured Python interpreter per `docs/project-profile.md`) **only** when explicitly instructed by the owner. Report gate output verbatim. Never self-waive blocking findings—escalate to the owner or route fixes to the ticket owner.
+5. **Quality Gates (owner-instructed only):** Run `python quality-gates/run_gates.py <gate...> --spec docs/specs/vX.Y.Z-technical-spec.md [--base <base-sha> --head <head-sha>]` (or `--spec docs/specs/vX.Y.Z.md` for `product-spec` / `art-inventory`, via the repo's configured Python interpreter per `docs/project-profile.md`) **only** when explicitly instructed by the owner. Report gate output verbatim. Never self-waive blocking findings—escalate to the owner or route fixes to the ticket owner.
 
 ---
 

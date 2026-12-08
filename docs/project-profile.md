@@ -75,7 +75,9 @@ Single technical source of truth for *The Winds of Murim* across all agent profi
     ├── scope.md                 # Release roadmap
     ├── art-direction.md         # Locked visual bible
     ├── references/vX.Y.Z/       # Designer A/B/C mockups (NEVER shipped)
-    └── specs/vX.Y.Z.md          # Unified PM + Software Architect + Designer release specs
+    └── specs/
+        ├── vX.Y.Z.md                # PM product spec, ART-XXX inventory & Designer look lock
+        └── vX.Y.Z-technical-spec.md # Software Architect technical, pipeline & execution spec (same vX.Y.Z-spec branch/PR)
 ```
 
 ---
@@ -111,6 +113,6 @@ Single technical source of truth for *The Winds of Murim* across all agent profi
   - `all`: Full sequential verification across all suites.
 - **Deterministic Quality Gates (`quality-gates/run_gates.py`):**
   - Product Spec & Art Inventory: `python quality-gates/run_gates.py product-spec art-inventory --spec docs/specs/vX.Y.Z.md`
-  - Technical Spec & Security: `python quality-gates/run_gates.py requirements-architecture security-privacy --spec docs/specs/vX.Y.Z.md`
-  - Source/Staging Art: `python quality-gates/run_gates.py art-quality --spec docs/specs/vX.Y.Z.md [--require-imported]`
-  - Implementation Diff: `python quality-gates/run_gates.py code-quality correctness-maintainability --base <base-sha> --head <head-sha> --spec docs/specs/vX.Y.Z.md`
+  - Technical Spec & Security: `python quality-gates/run_gates.py requirements-architecture security-privacy --spec docs/specs/vX.Y.Z-technical-spec.md`
+  - Source/Staging Art: `python quality-gates/run_gates.py art-quality --spec docs/specs/vX.Y.Z-technical-spec.md [--require-imported]`
+  - Implementation Diff: `python quality-gates/run_gates.py code-quality correctness-maintainability --base <base-sha> --head <head-sha> --spec docs/specs/vX.Y.Z-technical-spec.md`
