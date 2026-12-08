@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "id": "PT-01",
+  "kind": "Capture",
+  "releaseChecks": ["AC-001", "ART-011", "ART-015"],
+  "resolution": [1920, 1080],
+  "evidence": ["PT-01-title.png", "PT-01-telemetry.json"],
+  "steps": [
+    {"op": "wait_seconds", "durationSec": 0.5},
+    {"op": "assert_state", "target": "paused", "flag": true},
+    {"op": "capture_screenshot", "output": "PT-01-title.png"},
+    {"op": "wait_seconds", "durationSec": 4.0},
+    {"op": "sample_telemetry", "target": "PT-01", "output": "PT-01-telemetry.json"},
+    {"op": "quit_app"}
+  ]
+}

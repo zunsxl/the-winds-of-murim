@@ -1,0 +1,634 @@
+#include "Automation/MurimPlaytestHookSubsystem.h"
+#include "Camera/MurimCameraRig.h"
+#include "Camera/MurimPlayerController.h"
+#include "Core/MurimConfigFileLoader.h"
+#include "Core/MurimConstants.h"
+#include "Core/MurimGameMode.h"
+#include "Core/MurimTimeWeatherSubsystem.h"
+#include "Dom/JsonObject.h"
+#include "Dom/JsonValue.h"
+#include "Engine/GameInstance.h"
+#include "Engine/World.h"
+#include "HAL/IConsoleManager.h"
+#include "Misc/CommandLine.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
+#include "Serialization/JsonSerializer.h"
+#include "Serialization/JsonWriter.h"
+#include "Settings/MurimUserSettings.h"
+#include "UnrealClient.h"
+
+bool UMurimPlaytestHookSubsystem::AreDevHooksEnabledInBuild()
+{
+#if !UE_BUILD_SHIPPING
+	return true;
+#else
+	return false;
+#endif
+}
+
+bool UMurimPlaytestHookSubsystem::ShouldCreateSubsystem(UObject* Outer) const
+{
+#if !UE_BUILD_SHIPPING
+	return Super::ShouldCreateSubsystem(Outer);
+#else
+	return false;
+#endif
+}
+
+void UMurimPlaytestHookSubsystem::Initialize(FSubsystemCollectionBase& Collection)
+{
+	Super::Initialize(Collection);
+#if !UE_BUILD_SHIPPING
+	ParseCommandLineFlags();
+	RegisterConsoleCommands();
+#endif
+}
+
+void UMurimPlaytestHookSubsystem::Deinitialize()
+{
+#if !UE_BUILD_SHIPPING
+	UiHookHandler.Unbind();
+	UnregisterConsoleCommands();
+	Steps.Reset();
+	AssertionLogLines.Reset();
+#endif
+	Super::Deinitialize();
+}
+
+void UMurimPlaytestHookSubsystem::Tick(float DeltaTime)
+{
+#if !UE_BUILD_SHIPPING
+	AdvanceScript(DeltaTime);
+#endif
+}
+
+TStatId UMurimPlaytestHookSubsystem::GetStatId() const
+{
+	RETURN_QUICK_DECLARE_CYCLE_STAT(UMurimPlaytestHookSubsystem, STATGROUP_Tickables);
+}
+
+bool UMurimPlaytestHookSubsystem::IsTickable() const
+{
+#if !UE_BUILD_SHIPPING
+	return bScriptRunning;
+#else
+	return false;
+#endif
+}
+
+#if !UE_BUILD_SHIPPING
+namespace
+{
+	EMurimSeason IntToSeason(int32 Idx)
+	{
+		return static_cast<EMurimSeason>(FMath::Clamp(Idx, 0, 3));
+	}
+
+	EMurimWeatherState IntToWeather(int32 Idx)
+	{
+		return static_cast<EMurimWeatherState>(FMath::Clamp(Idx, 0, 3));
+	}
+
+	EMurimClockSpeed IntToSpeed(int32 Idx)
+	{
+		return static_cast<EMurimClockSpeed>(FMath::Clamp(Idx, 0, 3));
+	}
+
+	bool ParseStepObject(const FJsonObject& Obj, FMurimPlaytestStep& OutStep)
+	{
+		if (!Obj.TryGetStringField(TEXT("op"), OutStep.Op) || OutStep.Op.IsEmpty())
+		{
+			return false;
+		}
+		Obj.TryGetStringField(TEXT("target"), OutStep.Target);
+		Obj.TryGetStringField(TEXT("output"), OutStep.OutputName);
+		Obj.TryGetNumberField(TEXT("durationSec"), OutStep.DurationSec);
+		Obj.TryGetNumberField(TEXT("frames"), OutStep.WaitFrames);
+		Obj.TryGetNumberField(TEXT("year"), OutStep.Year);
+		Obj.TryGetNumberField(TEXT("season"), OutStep.Season);
+		Obj.TryGetNumberField(TEXT("day"), OutStep.Day);
+		Obj.TryGetNumberField(TEXT("tickInDay"), OutStep.TickInDay);
+		Obj.TryGetNumberField(TEXT("speed"), OutStep.Speed);
+		Obj.TryGetBoolField(TEXT("flag"), OutStep.bFlag);
+		Obj.TryGetNumberField(TEXT("x"), OutStep.X);
+		Obj.TryGetNumberField(TEXT("y"), OutStep.Y);
+		Obj.TryGetNumberField(TEXT("yaw"), OutStep.YawDeg);
+		Obj.TryGetNumberField(TEXT("armLength"), OutStep.ArmLengthCm);
+		Obj.TryGetNumberField(TEXT("pitchOffset"), OutStep.PitchOffsetDeg);
+		Obj.TryGetNumberField(TEXT("forward"), OutStep.Forward);
+		Obj.TryGetNumberField(TEXT("right"), OutStep.Right);
+		Obj.TryGetNumberField(TEXT("yawAxis"), OutStep.YawAxis);
+		Obj.TryGetNumberField(TEXT("pitchAxis"), OutStep.PitchAxis);
+		double TmpNum = 0.0;
+		if (Obj.TryGetNumberField(TEXT("wheel"), TmpNum))
+		{
+			OutStep.WheelNotches = static_cast<float>(TmpNum);
+		}
+		if (Obj.TryGetNumberField(TEXT("sensitivity"), TmpNum))
+		{
+			OutStep.Sensitivity = static_cast<float>(TmpNum);
+		}
+		Obj.TryGetNumberField(TEXT("width"), OutStep.Width);
+		Obj.TryGetNumberField(TEXT("height"), OutStep.Height);
+		Obj.TryGetNumberField(TEXT("minValue"), OutStep.MinDelta);
+		Obj.TryGetNumberField(TEXT("maxValue"), OutStep.MaxDelta);
+		return true;
+	}
+}
+
+void UMurimPlaytestHookSubsystem::ParseCommandLineFlags()
+{
+	const TCHAR* CmdLine = FCommandLine::Get();
+	bDevLogEnabled = FParse::Param(CmdLine, TEXT("devlog"));
+
+	FString SeedStr;
+	if (FParse::Value(CmdLine, TEXT("ForceSeed="), SeedStr))
+	{
+		uint64 ParsedSeed = 0;
+		if (LexTryParseString(ParsedSeed, *SeedStr) && ParsedSeed > 0)
+		{
+			bHasForcedSeed = true;
+			ForcedSeed = ParsedSeed;
+			if (UMurimTimeWeatherSubsystem* TW = ResolveTimeWeather())
+			{
+				TW->SetForcedSeed(ForcedSeed);
+			}
+		}
+	}
+
+	FString ScriptRel;
+	if (FParse::Value(CmdLine, TEXT("PlaytestScript="), ScriptRel))
+	{
+		LoadPlaytestScriptFromFile(ScriptRel);
+	}
+}
+
+void UMurimPlaytestHookSubsystem::RegisterConsoleCommands()
+{
+	IConsoleManager& CM = IConsoleManager::Get();
+	ConsoleCommands.Add(CM.RegisterConsoleCommand(
+		TEXT("Murim.ForceSeed"),
+		TEXT("Overrides deterministic world seed (non-Shipping only)."),
+		FConsoleCommandWithArgsDelegate::CreateLambda([this](const TArray<FString>& Args)
+		{
+			uint64 Seed = 0;
+			if (Args.Num() >= 1 && LexTryParseString(Seed, *Args[0]) && Seed > 0)
+			{
+				bHasForcedSeed = true;
+				ForcedSeed = Seed;
+				if (UMurimTimeWeatherSubsystem* TW = ResolveTimeWeather())
+				{
+					TW->SetForcedSeed(Seed);
+				}
+			}
+		}),
+		ECVF_Cheat));
+
+	ConsoleCommands.Add(CM.RegisterConsoleCommand(
+		TEXT("Murim.SetWeather"),
+		TEXT("Forces weather state 0..3 (non-Shipping only)."),
+		FConsoleCommandWithArgsDelegate::CreateLambda([this](const TArray<FString>& Args)
+		{
+			int32 WIdx = 0;
+			if (Args.Num() >= 1 && LexTryParseString(WIdx, *Args[0]))
+			{
+				if (UMurimTimeWeatherSubsystem* TW = ResolveTimeWeather())
+				{
+					TW->ForceWeather(IntToWeather(WIdx), true);
+				}
+			}
+		}),
+		ECVF_Cheat));
+}
+
+void UMurimPlaytestHookSubsystem::UnregisterConsoleCommands()
+{
+	IConsoleManager& CM = IConsoleManager::Get();
+	for (IConsoleObject* Cmd : ConsoleCommands)
+	{
+		if (Cmd)
+		{
+			CM.UnregisterConsoleObject(Cmd, false);
+		}
+	}
+	ConsoleCommands.Reset();
+}
+
+bool UMurimPlaytestHookSubsystem::LoadPlaytestScriptFromFile(const FString& RelativeOrTestPath)
+{
+	Steps.Reset();
+	AssertionLogLines.Reset();
+	CurrentStepIndex = 0;
+	RemainingWaitFrames = 0;
+	RemainingWaitSec = 0.0;
+	bScriptRunning = false;
+	bScriptPassed = true;
+
+	const FString SafeRel = RelativeOrTestPath.Replace(TEXT(".."), TEXT(""));
+	const FString FullPath = FPaths::IsRelative(SafeRel)
+		? FPaths::Combine(FPaths::ProjectDir(), SafeRel)
+		: SafeRel;
+
+	TSharedPtr<FJsonObject> Root;
+	FString Warning;
+	if (!UMurimConfigFileLoader::LoadBoundedJsonFromDisk(FullPath, FPaths::GetCleanFilename(SafeRel), Root, Warning))
+	{
+		UE_LOG(LogMurimGame, Warning, TEXT("Playtest script failed to load (%s)."), *Warning);
+		return false;
+	}
+
+	const TArray<TSharedPtr<FJsonValue>>* StepsArr = nullptr;
+	if (!Root->TryGetArrayField(TEXT("steps"), StepsArr) || !StepsArr)
+	{
+		return false;
+	}
+	for (const TSharedPtr<FJsonValue>& Val : *StepsArr)
+	{
+		const TSharedPtr<FJsonObject>* StepObj = nullptr;
+		if (Val.IsValid() && Val->TryGetObject(StepObj) && StepObj && StepObj->IsValid())
+		{
+			FMurimPlaytestStep Parsed;
+			if (ParseStepObject(**StepObj, Parsed))
+			{
+				Steps.Add(Parsed);
+			}
+		}
+	}
+
+	bScriptRunning = Steps.Num() > 0;
+	return bScriptRunning;
+}
+
+void UMurimPlaytestHookSubsystem::SetUiHookHandler(FMurimPlaytestUiHook InHandler)
+{
+	UiHookHandler = MoveTemp(InHandler);
+}
+
+void UMurimPlaytestHookSubsystem::ClearUiHookHandler()
+{
+	UiHookHandler.Unbind();
+}
+
+void UMurimPlaytestHookSubsystem::AdvanceScript(float DeltaTime)
+{
+	if (!bScriptRunning)
+	{
+		return;
+	}
+	const double FrameMs = static_cast<double>(DeltaTime) * 1000.0;
+	TotalElapsedPerfSec += static_cast<double>(DeltaTime);
+	PeakFrameMs = FMath::Max(PeakFrameMs, FrameMs);
+	++PerfFrameCount;
+
+	if (RemainingWaitFrames > 0)
+	{
+		--RemainingWaitFrames;
+		return;
+	}
+	if (RemainingWaitSec > 0.0)
+	{
+		RemainingWaitSec -= static_cast<double>(DeltaTime);
+		return;
+	}
+
+	ExecuteCurrentStep();
+}
+
+void UMurimPlaytestHookSubsystem::ExecuteCurrentStep()
+{
+	while (bScriptRunning && CurrentStepIndex < Steps.Num())
+	{
+		const FMurimPlaytestStep& Step = Steps[CurrentStepIndex];
+		++CurrentStepIndex;
+
+		if (Step.Op == TEXT("wait_frames"))
+		{
+			RemainingWaitFrames = FMath::Max(0, Step.WaitFrames);
+			return;
+		}
+		if (Step.Op == TEXT("wait_seconds"))
+		{
+			RemainingWaitSec = FMath::Max(0.0, Step.DurationSec);
+			return;
+		}
+		DispatchStep(Step);
+	}
+
+	if (bScriptRunning && CurrentStepIndex >= Steps.Num())
+	{
+		FinalizeScriptRun(bScriptPassed);
+	}
+}
+
+bool UMurimPlaytestHookSubsystem::DispatchStep(const FMurimPlaytestStep& Step)
+{
+	AMurimGameMode* GM = ResolveGameMode();
+	AMurimPlayerController* PC = ResolvePlayerController();
+	AMurimCameraRig* Rig = ResolveCameraRig();
+	UMurimTimeWeatherSubsystem* TW = ResolveTimeWeather();
+
+	if (UiHookHandler.IsBound() && UiHookHandler.Execute(Step))
+	{
+		return true;
+	}
+	if (DispatchSessionStep(Step, GM) || DispatchClockStep(Step, TW))
+	{
+		return true;
+	}
+	if (DispatchCameraStep(Step, Rig) || DispatchInputStep(Step, PC))
+	{
+		return true;
+	}
+	if (DispatchAssertStep(Step, GM, Rig, TW))
+	{
+		return true;
+	}
+	return DispatchArtifactStep(Step);
+}
+
+bool UMurimPlaytestHookSubsystem::DispatchSessionStep(const FMurimPlaytestStep& Step, AMurimGameMode* GM)
+{
+	if (!GM)
+	{
+		return false;
+	}
+	if (Step.Op == TEXT("start_session"))
+	{
+		GM->StartNewSession();
+		return true;
+	}
+	if (Step.Op == TEXT("return_to_title"))
+	{
+		GM->ReturnToTitle();
+		return true;
+	}
+	if (Step.Op == TEXT("open_pause_menu"))
+	{
+		GM->OpenPauseMenu();
+		return true;
+	}
+	if (Step.Op == TEXT("close_pause_menu"))
+	{
+		GM->ClosePauseMenu();
+		return true;
+	}
+	if (Step.Op == TEXT("toggle_hud"))
+	{
+		GM->ToggleHudVisibility();
+		return true;
+	}
+	if (Step.Op == TEXT("quit_app"))
+	{
+		GM->RequestQuit();
+		return true;
+	}
+	return false;
+}
+
+bool UMurimPlaytestHookSubsystem::DispatchClockStep(const FMurimPlaytestStep& Step, UMurimTimeWeatherSubsystem* TW)
+{
+	if (!TW)
+	{
+		return false;
+	}
+	if (Step.Op == TEXT("force_clock"))
+	{
+		TW->ForceClockState(Step.Year, IntToSeason(Step.Season), Step.Day, Step.TickInDay);
+		TW->SetSpeed(IntToSpeed(Step.Speed));
+		TW->SetPaused(Step.bFlag);
+		return true;
+	}
+	if (Step.Op == TEXT("force_weather"))
+	{
+		TW->ForceWeather(IntToWeather(Step.Speed), Step.bFlag);
+		return true;
+	}
+	if (Step.Op == TEXT("toggle_pause"))
+	{
+		TW->TogglePause();
+		return true;
+	}
+	if (Step.Op == TEXT("set_speed"))
+	{
+		TW->SetSpeed(IntToSpeed(Step.Speed));
+		return true;
+	}
+	return false;
+}
+
+bool UMurimPlaytestHookSubsystem::DispatchCameraStep(const FMurimPlaytestStep& Step, AMurimCameraRig* Rig)
+{
+	if (!Rig)
+	{
+		return false;
+	}
+	if (Step.Op == TEXT("set_camera_pose"))
+	{
+		Rig->SetCameraPoseForPlaytest(Step.X, Step.Y, Step.YawDeg, Step.ArmLengthCm, Step.PitchOffsetDeg);
+		return true;
+	}
+	if (Step.Op == TEXT("home_reset"))
+	{
+		Rig->RequestHomeTransition();
+		return true;
+	}
+	if (Step.Op == TEXT("compass_north"))
+	{
+		Rig->RequestNorthReset();
+		return true;
+	}
+	return false;
+}
+
+bool UMurimPlaytestHookSubsystem::DispatchInputStep(const FMurimPlaytestStep& Step, AMurimPlayerController* PC)
+{
+	if (Step.Op == TEXT("set_camera_settings"))
+	{
+		if (UMurimUserSettings* Settings = UMurimUserSettings::Get())
+		{
+			Settings->SetCameraSettingsImmediate(Step.bFlag, Step.Sensitivity);
+		}
+		return true;
+	}
+	if (!PC)
+	{
+		return false;
+	}
+	if (Step.Op == TEXT("inject_key"))
+	{
+		PC->InjectSyntheticKeyAxis(Step.Forward, Step.Right, Step.YawAxis, Step.PitchAxis, Step.bFlag);
+		return true;
+	}
+	if (Step.Op == TEXT("inject_wheel"))
+	{
+		PC->InjectSyntheticWheelNotches(Step.WheelNotches);
+		return true;
+	}
+	if (Step.Op == TEXT("inject_mouse_drag"))
+	{
+		PC->InjectSyntheticMouseDrag(Step.Speed == 1, Step.Speed == 2, FVector2D(Step.X, Step.Y));
+		return true;
+	}
+	if (Step.Op == TEXT("set_pointer_over_hud"))
+	{
+		PC->SetPointerOverHud(Step.bFlag);
+		return true;
+	}
+	if (Step.Op == TEXT("simulate_focus"))
+	{
+		PC->SimulateApplicationFocusChanged(Step.bFlag);
+		return true;
+	}
+	return false;
+}
+
+bool UMurimPlaytestHookSubsystem::DispatchAssertStep(
+	const FMurimPlaytestStep& Step,
+	AMurimGameMode* GM,
+	AMurimCameraRig* Rig,
+	UMurimTimeWeatherSubsystem* TW)
+{
+	if (Step.Op != TEXT("assert_state"))
+	{
+		return false;
+	}
+
+	bool bPass = true;
+	FString Detail = TEXT("ok");
+	if (Step.Target == TEXT("paused") && TW)
+	{
+		bPass = (TW->IsPaused() == Step.bFlag);
+	}
+	else if (Step.Target == TEXT("hud_hidden") && GM)
+	{
+		bPass = (GM->IsHudHidden() == Step.bFlag);
+	}
+	else if (Step.Target == TEXT("eye_clearance") && Rig)
+	{
+		const double Clearance = Rig->GetLastMeasuredEyeClearanceCm();
+		bPass = (Clearance >= Step.MinDelta);
+		Detail = FString::Printf(TEXT("clearance=%.2f"), Clearance);
+	}
+	else if (Step.Target == TEXT("bounds_x") && Rig)
+	{
+		const double X = Rig->GetPose().FocusXCm;
+		bPass = (X >= Step.MinDelta && X <= Step.MaxDelta);
+	}
+
+	RecordAssertionResult(Step.Target, bPass, Detail);
+	return true;
+}
+
+bool UMurimPlaytestHookSubsystem::DispatchArtifactStep(const FMurimPlaytestStep& Step)
+{
+	if (Step.Op == TEXT("capture_screenshot") && !Step.OutputName.IsEmpty())
+	{
+		const FString OutPath = FPaths::Combine(FPaths::ProjectSavedDir(), PlaytestOutDirRel, Step.OutputName);
+		FScreenshotRequest::RequestScreenshot(OutPath, false, false);
+		return true;
+	}
+	if (Step.Op == TEXT("sample_telemetry") && !Step.OutputName.IsEmpty())
+	{
+		const FString Json = BuildSanitizedTelemetryJson(Step.Target);
+		WriteSanitizedJsonArtifact(Step.OutputName, Json);
+		if (Step.Target == TEXT("PT-15"))
+		{
+			const double MeanMs = PerfFrameCount > 0 ? (TotalElapsedPerfSec * 1000.0) / static_cast<double>(PerfFrameCount) : 0.0;
+			const FString Csv = FString::Printf(TEXT("frames,meanFrameMs,peakFrameMs\n%d,%.3f,%.3f\n"), PerfFrameCount, MeanMs, PeakFrameMs);
+			WriteSanitizedJsonArtifact(TEXT("PT-15-perf.csv"), Csv);
+		}
+		return true;
+	}
+	return false;
+}
+
+void UMurimPlaytestHookSubsystem::RecordAssertionResult(const FString& Name, bool bPassed, const FString& Detail)
+{
+	if (!bPassed)
+	{
+		bScriptPassed = false;
+	}
+	AssertionLogLines.Add(FString::Printf(TEXT("%s: %s (%s)"), *Name, bPassed ? TEXT("PASS") : TEXT("FAIL"), *Detail));
+}
+
+void UMurimPlaytestHookSubsystem::FinalizeScriptRun(bool bAllPassed)
+{
+	bScriptRunning = false;
+	bScriptPassed = bAllPassed;
+	if (bDevLogEnabled)
+	{
+		UE_LOG(LogMurimGame, Display, TEXT("Playtest script finished: %s"), bAllPassed ? TEXT("PASS") : TEXT("FAIL"));
+	}
+}
+
+FString UMurimPlaytestHookSubsystem::BuildSanitizedTelemetryJson(const FString& CheckId) const
+{
+	TSharedRef<FJsonObject> Root = MakeShared<FJsonObject>();
+	Root->SetNumberField(TEXT("schemaVersion"), 1);
+	Root->SetStringField(TEXT("checkId"), CheckId);
+	Root->SetBoolField(TEXT("passed"), bScriptPassed);
+
+	if (const UMurimTimeWeatherSubsystem* TW = ResolveTimeWeather())
+	{
+		Root->SetNumberField(TEXT("year"), TW->GetYear());
+		Root->SetNumberField(TEXT("season"), static_cast<int32>(TW->GetSeason()));
+		Root->SetNumberField(TEXT("day"), TW->GetDayOfSeason());
+		Root->SetNumberField(TEXT("tickInDay"), TW->GetTickInDay());
+		Root->SetNumberField(TEXT("totalTicks"), static_cast<double>(TW->GetClockModel().GetTotalTicks()));
+		Root->SetBoolField(TEXT("paused"), TW->IsPaused());
+		Root->SetNumberField(TEXT("weather"), static_cast<int32>(TW->GetDisplayWeather()));
+	}
+	if (const AMurimCameraRig* Rig = ResolveCameraRig())
+	{
+		const FMurimCameraPose& Pose = Rig->GetPose();
+		Root->SetNumberField(TEXT("focusXCm"), Pose.FocusXCm);
+		Root->SetNumberField(TEXT("focusYCm"), Pose.FocusYCm);
+		Root->SetNumberField(TEXT("focusZCm"), Pose.FocusZCm);
+		Root->SetNumberField(TEXT("yawDeg"), Pose.YawDeg);
+		Root->SetNumberField(TEXT("armLengthCm"), Pose.ArmLengthCm);
+		Root->SetNumberField(TEXT("effectivePitchDeg"), Pose.EffectivePitchDeg);
+		Root->SetNumberField(TEXT("minEyeClearanceCm"), Rig->GetLastMeasuredEyeClearanceCm());
+	}
+
+	const double MeanFrameMs = PerfFrameCount > 0 ? (TotalElapsedPerfSec * 1000.0) / static_cast<double>(PerfFrameCount) : 0.0;
+	Root->SetNumberField(TEXT("meanFrameMs"), MeanFrameMs);
+	Root->SetNumberField(TEXT("peakFrameMs"), PeakFrameMs);
+
+	FString OutJson;
+	const TSharedRef<TJsonWriter<>> Writer = TJsonWriterFactory<>::Create(&OutJson);
+	FJsonSerializer::Serialize(Root, Writer);
+	return OutJson;
+}
+
+bool UMurimPlaytestHookSubsystem::WriteSanitizedJsonArtifact(const FString& Filename, const FString& JsonContent) const
+{
+	const FString SafeName = FPaths::GetCleanFilename(Filename);
+	const FString FullPath = FPaths::Combine(FPaths::ProjectSavedDir(), PlaytestOutDirRel, SafeName);
+	return FFileHelper::SaveStringToFile(JsonContent, *FullPath, FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM);
+}
+
+AMurimGameMode* UMurimPlaytestHookSubsystem::ResolveGameMode() const
+{
+	const UWorld* World = GetWorld();
+	return World ? World->GetAuthGameMode<AMurimGameMode>() : nullptr;
+}
+
+AMurimPlayerController* UMurimPlaytestHookSubsystem::ResolvePlayerController() const
+{
+	const UWorld* World = GetWorld();
+	return World ? Cast<AMurimPlayerController>(World->GetFirstPlayerController()) : nullptr;
+}
+
+AMurimCameraRig* UMurimPlaytestHookSubsystem::ResolveCameraRig() const
+{
+	const AMurimGameMode* GM = ResolveGameMode();
+	return GM ? GM->GetCameraRig() : nullptr;
+}
+
+UMurimTimeWeatherSubsystem* UMurimPlaytestHookSubsystem::ResolveTimeWeather() const
+{
+	const UWorld* World = GetWorld();
+	return World ? World->GetSubsystem<UMurimTimeWeatherSubsystem>() : nullptr;
+}
+#endif

@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "id": "PT-16",
+  "kind": "Measure",
+  "releaseChecks": ["F-02", "AC-004", "AC-007", "AC-018"],
+  "resolution": [1920, 1080],
+  "evidence": ["PT-16-camera-feel.json"],
+  "steps": [
+    {"op": "start_session"},
+    {"op": "set_camera_settings", "flag": true, "sensitivity": 0.5},
+    {"op": "inject_key", "forward": 1, "right": 0, "yawAxis": 0, "pitchAxis": 0, "flag": false},
+    {"op": "wait_seconds", "durationSec": 0.5},
+    {"op": "set_camera_settings", "flag": true, "sensitivity": 2.0},
+    {"op": "wait_seconds", "durationSec": 0.5},
+    {"op": "inject_key", "forward": 1, "right": 0, "yawAxis": 0, "pitchAxis": 0, "flag": true},
+    {"op": "wait_seconds", "durationSec": 0.5},
+    {"op": "inject_key", "forward": 0, "right": 0, "yawAxis": 0, "pitchAxis": 0, "flag": false},
+    {"op": "assert_state", "target": "eye_clearance", "minValue": 450.0},
+    {"op": "sample_telemetry", "target": "PT-16", "output": "PT-16-camera-feel.json"},
+    {"op": "quit_app"}
+  ]
+}

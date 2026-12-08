@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "id": "PT-13",
+  "kind": "Capture",
+  "releaseChecks": ["AC-021", "ART-011", "ART-012", "ART-013", "ART-014", "ART-015"],
+  "resolution": [1920, 1080],
+  "evidence": ["PT-13-hud-snow.png", "PT-13-hud-night.png", "PT-13-settings-720p.png", "PT-13-states.png"],
+  "steps": [
+    {"op": "start_session"},
+    {"op": "force_clock", "year": 1, "season": 3, "day": 3, "tickInDay": 1100, "speed": 1, "flag": true},
+    {"op": "force_weather", "speed": 3, "flag": true},
+    {"op": "wait_frames", "frames": 4},
+    {"op": "capture_screenshot", "output": "PT-13-hud-snow.png"},
+    {"op": "force_clock", "year": 1, "season": 0, "day": 1, "tickInDay": 2300, "speed": 1, "flag": true},
+    {"op": "force_weather", "speed": 0, "flag": true},
+    {"op": "wait_frames", "frames": 4},
+    {"op": "capture_screenshot", "output": "PT-13-hud-night.png"},
+    {"op": "open_pause_menu"},
+    {"op": "wait_frames", "frames": 4},
+    {"op": "capture_screenshot", "output": "PT-13-states.png"},
+    {"op": "capture_screenshot", "output": "PT-13-settings-720p.png"},
+    {"op": "quit_app"}
+  ]
+}
