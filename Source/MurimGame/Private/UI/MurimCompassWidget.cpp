@@ -30,11 +30,11 @@ void UMurimCompassWidget::BuildWidgetTree()
 	USizeBox* Sizer = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("CompassSizer"));
 	Sizer->SetWidthOverride(104.0f);
 	Sizer->SetHeightOverride(104.0f);
-	if (UCanvasPanelSlot* Slot = RootCanvas->AddChildToCanvas(Sizer))
+	if (UCanvasPanelSlot* SizerSlot = RootCanvas->AddChildToCanvas(Sizer))
 	{
-		Slot->SetAnchors(FAnchors(0.985f, 0.015f, 0.985f, 0.015f));
-		Slot->SetAlignment(FVector2D(1.0f, 0.0f));
-		Slot->SetAutoSize(true);
+		SizerSlot->SetAnchors(FAnchors(0.985f, 0.015f, 0.985f, 0.015f));
+		SizerSlot->SetAlignment(FVector2D(1.0f, 0.0f));
+		SizerSlot->SetAutoSize(true);
 	}
 
 	CompassBorder = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("CompassBorder"));

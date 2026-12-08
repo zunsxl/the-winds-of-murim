@@ -93,7 +93,7 @@ void UMurimCursorWidget::SetCursorState(EMurimCursorVisualState NewState)
 	if (CursorImage)
 	{
 		CursorImage->SetBrush(Helper->MakeImageBrush(Path, Theme.CursorSizePx, Tint));
-		CursorImage->SetRenderTransformTranslation(FVector2D(
+		CursorImage->SetRenderTranslation(FVector2D(
 			-Hotspot.X * Theme.CursorSizePx.X,
 			-Hotspot.Y * Theme.CursorSizePx.Y));
 	}
