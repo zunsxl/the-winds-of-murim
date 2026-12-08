@@ -109,6 +109,16 @@ if [[ -z "${SUITE}" ]]; then
   exit 2
 fi
 
+# Convert POSIX path to Windows UNC path when invoking Windows .exe tools from WSL2
+to_ue_path() {
+  local target_path="$1"
+  if [[ "${UE_EDITOR_CMD:-}" == *.exe ]] && command -v wslpath >/dev/null 2>&1; then
+    wslpath -w "${target_path}"
+  else
+    printf '%s\n' "${target_path}"
+  fi
+}
+
 PYTHON_BIN="$(resolve_python)"
 HEAD_SHA="$(git rev-parse --short HEAD 2>/dev/null || echo 'no-git')"
 echo "=== The Winds of Murim Verification ==="
@@ -160,10 +170,12 @@ run_core_suite() {
     local test_filter="${FILTER:-MurimCore}"
     echo ""
     echo "--- [core] UE Automation Tests (${test_filter}) ---"
-    "${UE_EDITOR_CMD}" "${REPO_ROOT}/TheWindsOfMurim.uproject" \
+    local uproject_arg
+    uproject_arg="$(to_ue_path "${REPO_ROOT}/TheWindsOfMurim.uproject")"
+    "${UE_EDITOR_CMD}" "${uproject_arg}" \
       "-ExecCmds=Automation RunTests ${test_filter}; Quit" \
       -TestExit="Automation Test Queue Empty" \
-      -unattended -nullrhi -nosound -nosplash -stdout
+      -unattended -nullrhi -nosound -nosplash -stdout < /dev/null
   elif [[ -d "${REPO_ROOT}/tests/core" && -x "${REPO_ROOT}/tests/core/run_core_tests.sh" ]]; then
     bash "${REPO_ROOT}/tests/core/run_core_tests.sh" ${FILTER:+--filter "${FILTER}"}
   else
@@ -184,10 +196,12 @@ run_engine_suite() {
     return 2
   fi
   local test_filter="${FILTER:-Murim}"
-  "${UE_EDITOR_CMD}" "${REPO_ROOT}/TheWindsOfMurim.uproject" \
+  local uproject_arg
+  uproject_arg="$(to_ue_path "${REPO_ROOT}/TheWindsOfMurim.uproject")"
+  "${UE_EDITOR_CMD}" "${uproject_arg}" \
     "-ExecCmds=Automation RunTests ${test_filter}; Quit" \
     -TestExit="Automation Test Queue Empty" \
-    -unattended -nullrhi -nosound -nosplash -stdout
+    -unattended -nullrhi -nosound -nosplash -stdout < /dev/null
 }
 
 run_art_suite() {
