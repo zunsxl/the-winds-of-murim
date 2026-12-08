@@ -10,6 +10,7 @@ public class TheWindsOfMurimTarget : TargetRules
         IncludeOrderVersion = EngineIncludeOrderVersion.Latest;
         CppStandard = CppStandardVersion.Cpp20;
         bWarningsAsErrors = true;
+        bOverrideBuildEnvironment = true;
         bUseLoggingInShipping = false;
         bUseChecksInShipping = false;
 

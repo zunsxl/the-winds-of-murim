@@ -1,4 +1,5 @@
 #include "Misc/AutomationTest.h"
+#include "Math/UnrealMathUtility.h"
 #include "MurimClockModel.h"
 #include "MurimWeatherSeasonModel.h"
 

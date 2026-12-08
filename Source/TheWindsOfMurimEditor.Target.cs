@@ -10,6 +10,7 @@ public class TheWindsOfMurimEditorTarget : TargetRules
         IncludeOrderVersion = EngineIncludeOrderVersion.Latest;
         CppStandard = CppStandardVersion.Cpp20;
         bWarningsAsErrors = true;
+        bOverrideBuildEnvironment = true;
 
         ExtraModuleNames.AddRange(new string[] { "MurimCore", "MurimGame", "MurimEditor" });
     }
