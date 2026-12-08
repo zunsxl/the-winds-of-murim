@@ -1,0 +1,251 @@
+#!/usr/bin/env bash
+# SHA-stamped focused and full verification wrapper for The Winds of Murim.
+# See docs/project-profile.md Section 5 and quality-gates/README.md.
+
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
+cd "${REPO_ROOT}"
+
+# Load optional machine-local binary path overrides (never committed)
+if [[ -f "${REPO_ROOT}/.env.local" ]]; then
+  set -a
+  # shellcheck disable=SC1091
+  source "${REPO_ROOT}/.env.local"
+  set +a
+fi
+
+# Resolve Python interpreter (.env.local PYTHON_VENV -> .venv -> python3 -> python)
+resolve_python() {
+  if [[ -n "${PYTHON_VENV:-}" && -x "${PYTHON_VENV}" ]]; then
+    printf '%s\n' "${PYTHON_VENV}"
+    return 0
+  fi
+  if [[ -x "${REPO_ROOT}/.venv/bin/python" ]]; then
+    printf '%s\n' "${REPO_ROOT}/.venv/bin/python"
+    return 0
+  fi
+  if [[ -x "${REPO_ROOT}/.venv/Scripts/python.exe" ]]; then
+    printf '%s\n' "${REPO_ROOT}/.venv/Scripts/python.exe"
+    return 0
+  fi
+  if command -v python3 >/dev/null 2>&1; then
+    command -v python3
+    return 0
+  fi
+  if command -v python >/dev/null 2>&1; then
+    command -v python
+    return 0
+  fi
+  echo "ERROR: Python 3.11+ not found. Create .venv or set PYTHON_VENV in .env.local." >&2
+  return 2
+}
+
+SUITE=""
+FILTER=""
+SPEC_PATH=""
+BASE_REF=""
+HEAD_REF="HEAD"
+
+usage() {
+  cat <<'EOF'
+Usage: bash tools/verify-all.sh --suite <name> [options]
+
+Suites:
+  gates     Run deterministic quality-gates unit tests and repo security/code checks
+  core      Run headless MurimCore C++ tests (T-CORE-*) and core quality gates
+  engine    Run UE5 Automation / Functional tests (T-ENG-*) via UnrealEditor-Cmd
+  art       Run staging art lint (LINT-ART-*) and art-quality gate
+  playtest  Run packaged Test-build scripted playtests (PT-*)
+  all       Run all verification suites sequentially
+
+Options:
+  --filter <expr>   Optional test filter expression (default: Murim)
+  --spec <path>     Optional spec path (product spec docs/specs/vX.Y.Z.md or technical spec docs/specs/vX.Y.Z-technical-spec.md)
+  --base <sha>      Optional base git revision for diff-scoped gates
+  --head <sha>      Optional head git revision (default: HEAD)
+  -h, --help        Show this help
+EOF
+}
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --suite)
+      SUITE="${2:-}"
+      shift 2
+      ;;
+    --filter)
+      FILTER="${2:-}"
+      shift 2
+      ;;
+    --spec)
+      SPEC_PATH="${2:-}"
+      shift 2
+      ;;
+    --base)
+      BASE_REF="${2:-}"
+      shift 2
+      ;;
+    --head)
+      HEAD_REF="${2:-}"
+      shift 2
+      ;;
+    -h|--help)
+      usage
+      exit 0
+      ;;
+    *)
+      echo "ERROR: Unknown argument: $1" >&2
+      usage >&2
+      exit 2
+      ;;
+  esac
+done
+
+if [[ -z "${SUITE}" ]]; then
+  echo "ERROR: --suite is required." >&2
+  usage >&2
+  exit 2
+fi
+
+PYTHON_BIN="$(resolve_python)"
+HEAD_SHA="$(git rev-parse --short HEAD 2>/dev/null || echo 'no-git')"
+echo "=== The Winds of Murim Verification ==="
+echo "Suite:  ${SUITE}"
+echo "Commit: ${HEAD_SHA}"
+echo "Python: ${PYTHON_BIN}"
+
+run_gates_suite() {
+  echo ""
+  echo "--- [gates] Quality Gate Unit Tests ---"
+  "${PYTHON_BIN}" -m unittest discover -s quality-gates/tests -v
+
+  echo ""
+  echo "--- [gates] Security & Privacy Gate ---"
+  if [[ -n "${BASE_REF}" ]]; then
+    "${PYTHON_BIN}" quality-gates/run_gates.py security-privacy \
+      --repo "${REPO_ROOT}" --base "${BASE_REF}" --head "${HEAD_REF}"
+  else
+    "${PYTHON_BIN}" quality-gates/run_gates.py security-privacy \
+      --repo "${REPO_ROOT}"
+  fi
+
+  if [[ -n "${SPEC_PATH}" ]]; then
+    echo ""
+    echo "--- [gates] Spec Gates (${SPEC_PATH}) ---"
+    if [[ "${SPEC_PATH}" == *-technical-spec.md || "${SPEC_PATH}" == *-technical.md ]]; then
+      "${PYTHON_BIN}" quality-gates/run_gates.py requirements-architecture security-privacy \
+        --repo "${REPO_ROOT}" --spec "${SPEC_PATH}"
+    else
+      "${PYTHON_BIN}" quality-gates/run_gates.py product-spec art-inventory \
+        --repo "${REPO_ROOT}" --spec "${SPEC_PATH}"
+    fi
+  fi
+}
+
+run_core_suite() {
+  echo ""
+  echo "--- [core] Core Code Quality & Correctness Gates ---"
+  local gate_args=(--repo "${REPO_ROOT}")
+  if [[ -n "${BASE_REF}" ]]; then
+    gate_args+=(--base "${BASE_REF}" --head "${HEAD_REF}")
+  fi
+  if [[ -n "${SPEC_PATH}" ]]; then
+    gate_args+=(--spec "${SPEC_PATH}")
+  fi
+  "${PYTHON_BIN}" quality-gates/run_gates.py code-quality correctness-maintainability "${gate_args[@]}"
+
+  if [[ -f "${REPO_ROOT}/TheWindsOfMurim.uproject" && -n "${UE_EDITOR_CMD:-}" && -x "${UE_EDITOR_CMD}" ]]; then
+    local test_filter="${FILTER:-MurimCore}"
+    echo ""
+    echo "--- [core] UE Automation Tests (${test_filter}) ---"
+    "${UE_EDITOR_CMD}" "${REPO_ROOT}/TheWindsOfMurim.uproject" \
+      "-ExecCmds=Automation RunTests ${test_filter}; Quit" \
+      -TestExit="Automation Test Queue Empty" \
+      -unattended -nullrhi -nosound -nosplash -stdout
+  elif [[ -d "${REPO_ROOT}/tests/core" && -x "${REPO_ROOT}/tests/core/run_core_tests.sh" ]]; then
+    bash "${REPO_ROOT}/tests/core/run_core_tests.sh" ${FILTER:+--filter "${FILTER}"}
+  else
+    echo "BLOCKED: Core test executable not configured (missing TheWindsOfMurim.uproject or UE_EDITOR_CMD in .env.local)." >&2
+    return 2
+  fi
+}
+
+run_engine_suite() {
+  echo ""
+  echo "--- [engine] UE5 Automation / Functional Tests ---"
+  if [[ ! -f "${REPO_ROOT}/TheWindsOfMurim.uproject" ]]; then
+    echo "BLOCKED: TheWindsOfMurim.uproject not found at repository root." >&2
+    return 2
+  fi
+  if [[ -z "${UE_EDITOR_CMD:-}" || ! -x "${UE_EDITOR_CMD}" ]]; then
+    echo "BLOCKED: UE_EDITOR_CMD is not set or executable. Configure it in .env.local." >&2
+    return 2
+  fi
+  local test_filter="${FILTER:-Murim}"
+  "${UE_EDITOR_CMD}" "${REPO_ROOT}/TheWindsOfMurim.uproject" \
+    "-ExecCmds=Automation RunTests ${test_filter}; Quit" \
+    -TestExit="Automation Test Queue Empty" \
+    -unattended -nullrhi -nosound -nosplash -stdout
+}
+
+run_art_suite() {
+  echo ""
+  echo "--- [art] Art Staging Lint & Art Quality Gate ---"
+  if [[ -f "${REPO_ROOT}/tools/art/lint_art.py" ]]; then
+    "${PYTHON_BIN}" "${REPO_ROOT}/tools/art/lint_art.py" ${FILTER:+--filter "${FILTER}"}
+  fi
+  if [[ -n "${SPEC_PATH}" ]]; then
+    local art_args=(--repo "${REPO_ROOT}" --spec "${SPEC_PATH}")
+    if [[ -n "${BASE_REF}" ]]; then
+      art_args+=(--base "${BASE_REF}" --head "${HEAD_REF}")
+    fi
+    "${PYTHON_BIN}" quality-gates/run_gates.py art-quality "${art_args[@]}"
+  else
+    echo "BLOCKED: Pass --spec docs/specs/vX.Y.Z-technical-spec.md to run the art-quality gate." >&2
+    return 2
+  fi
+}
+
+run_playtest_suite() {
+  echo ""
+  echo "--- [playtest] Packaged Test-Build Automated Playtests (PT-*) ---"
+  if [[ -x "${REPO_ROOT}/tests/playtest/run_playtests.sh" ]]; then
+    bash "${REPO_ROOT}/tests/playtest/run_playtests.sh" ${FILTER:+--filter "${FILTER}"}
+  elif [[ -f "${REPO_ROOT}/tests/playtest/run_playtests.py" ]]; then
+    "${PYTHON_BIN}" "${REPO_ROOT}/tests/playtest/run_playtests.py" ${FILTER:+--filter "${FILTER}"}
+  else
+    echo "BLOCKED: Playtest runner not yet implemented under tests/playtest/." >&2
+    return 2
+  fi
+}
+
+case "${SUITE}" in
+  gates)
+    run_gates_suite
+    ;;
+  core)
+    run_core_suite
+    ;;
+  engine)
+    run_engine_suite
+    ;;
+  art)
+    run_art_suite
+    ;;
+  playtest)
+    run_playtest_suite
+    ;;
+  all)
+    run_gates_suite
+    run_core_suite
+    run_art_suite
+    run_engine_suite
+    run_playtest_suite
+    ;;
+  *)
+    echo "ERROR: Unknown suite '${SUITE}'. Expected: gates, core, engine, art, playtest, all." >&2
+    exit 2
+    ;;
+esac

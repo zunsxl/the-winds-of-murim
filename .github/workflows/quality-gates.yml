@@ -1,0 +1,52 @@
+name: Deterministic Quality Gates
+
+on:
+  push:
+    branches: [main, "v*-spec", "v*-impl"]
+  pull_request:
+    branches: [main, "v*-spec", "v*-impl"]
+
+jobs:
+  quality-gates:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run quality-gates unit test suite
+        run: python -m unittest discover -s quality-gates/tests -v
+
+      - name: Run repository security-privacy gate
+        run: python quality-gates/run_gates.py security-privacy
+
+      - name: Run PR diff code-quality and correctness-maintainability gates
+        if: github.event_name == 'pull_request'
+        run: |
+          python quality-gates/run_gates.py code-quality correctness-maintainability security-privacy \
+            --base "${{ github.event.pull_request.base.sha }}" \
+            --head "${{ github.event.pull_request.head.sha }}"
+
+      - name: Validate modified version specs
+        if: github.event_name == 'pull_request'
+        shell: bash
+        run: |
+          set -euo pipefail
+          mapfile -t specs < <(git diff --name-only --diff-filter=ACMR "${{ github.event.pull_request.base.sha }}...${{ github.event.pull_request.head.sha }}" -- 'docs/specs/v*.md')
+          for spec in "${specs[@]}"; do
+            echo "Validating spec: ${spec}"
+            if [[ "${spec}" == *-technical-spec.md || "${spec}" == *-technical.md ]]; then
+              python quality-gates/run_gates.py requirements-architecture security-privacy --spec "${spec}"
+            else
+              python quality-gates/run_gates.py product-spec art-inventory --spec "${spec}"
+              if grep -qiE '^##[[:space:]]+(Implementation tickets|Test plan|Overview)\b' "${spec}"; then
+                python quality-gates/run_gates.py requirements-architecture security-privacy --spec "${spec}"
+              fi
+            fi
+          done
