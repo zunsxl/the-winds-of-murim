@@ -67,6 +67,7 @@ AMurimPlayerController::AMurimPlayerController()
 	bShowMouseCursor = true;
 	bEnableClickEvents = true;
 	bEnableMouseOverEvents = true;
+	bAutoManageActiveCameraTarget = false;
 }
 
 void AMurimPlayerController::BeginPlay()
@@ -80,6 +81,17 @@ void AMurimPlayerController::BeginPlay()
 		InitInputSystem();
 	}
 	RefreshInputMappingPriority();
+
+	if (UWorld* World = GetWorld())
+	{
+		if (AMurimGameMode* GM = World->GetAuthGameMode<AMurimGameMode>())
+		{
+			if (AMurimCameraRig* Rig = GM->GetCameraRig())
+			{
+				SetCameraRig(Rig);
+			}
+		}
+	}
 
 	FInputModeGameAndUI InputMode;
 	InputMode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);

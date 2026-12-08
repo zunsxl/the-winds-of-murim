@@ -163,7 +163,34 @@ def _unfilter_png_scanlines(raw_pixels: bytes, height: int, bpp: int, stride: in
     return rows
 
 
-def _max_rgb_stdlib(png_path: Path) -> int:
+def _scan_png_row_max(
+    row: bytes,
+    fmt: Tuple[int, int, int, int, bytes],
+) -> int:
+    color_type, bytes_per_sample, bpp, rgb_channels, palette = fmt
+    max_val = 0
+    if color_type == 3:
+        for idx in row:
+            base = idx * 3
+            if base + 2 < len(palette):
+                max_val = max(max_val, palette[base], palette[base + 1], palette[base + 2])
+    elif bytes_per_sample == 1:
+        for ch in range(rgb_channels):
+            if row:
+                ch_max = max(row[ch::bpp])
+                if ch_max > max_val:
+                    max_val = ch_max
+    else:
+        for x in range(0, len(row), bpp):
+            for ch in range(rgb_channels):
+                off = x + ch * 2
+                val = (row[off] << 8) | row[off + 1]
+                if val > max_val:
+                    max_val = val
+    return max_val
+
+
+def _max_rgb_stdlib(png_path: Path) -> Tuple[int, int]:
     width, height, bit_depth, color_type, _, palette, decompressed = _parse_png_chunks(png_path.read_bytes())
     samples_map = {0: 1, 2: 3, 3: 1, 4: 2, 6: 4}
     if color_type not in samples_map or bit_depth not in {8, 16} or width <= 0 or height <= 0:
@@ -174,26 +201,25 @@ def _max_rgb_stdlib(png_path: Path) -> int:
     stride = width * bpp
     rows = _unfilter_png_scanlines(decompressed, height, bpp, stride)
     rgb_channels = 1 if color_type in {0, 3, 4} else 3
+    fmt = (color_type, bytes_per_sample, bpp, rgb_channels, palette)
+
+    x0 = min(width - 1, int(width * 0.55))
+    y0 = min(height - 1, int(height * 0.30))
+    x1 = max(x0 + 1, min(width, int(width * 0.95)))
+    y1 = max(y0 + 1, min(height, int(height * 0.85)))
+
     max_val = 0
-    for row in rows:
-        if color_type == 3:
-            for idx in row:
-                base = idx * 3
-                if base + 2 < len(palette):
-                    max_val = max(max_val, palette[base], palette[base + 1], palette[base + 2])
-        elif bytes_per_sample == 1:
-            for ch in range(rgb_channels):
-                ch_max = max(row[ch::bpp])
-                if ch_max > max_val:
-                    max_val = ch_max
-        else:
-            for x in range(0, stride, bpp):
-                for ch in range(rgb_channels):
-                    off = x + ch * 2
-                    val = (row[off] << 8) | row[off + 1]
-                    if val > max_val:
-                        max_val = val
-    return max_val
+    region_max_val = 0
+    for row_idx, row in enumerate(rows):
+        row_max = _scan_png_row_max(row, fmt)
+        if row_max > max_val:
+            max_val = row_max
+        if y0 <= row_idx < y1:
+            region_slice = row[x0 * bpp : x1 * bpp]
+            reg_max = _scan_png_row_max(region_slice, fmt)
+            if reg_max > region_max_val:
+                region_max_val = reg_max
+    return max_val, region_max_val
 
 
 def check_png_non_blank(png_path: Path) -> Tuple[bool, str]:
@@ -201,11 +227,19 @@ def check_png_non_blank(png_path: Path) -> Tuple[bool, str]:
         from PIL import Image  # type: ignore
 
         with Image.open(png_path) as img:
-            extrema = img.convert("RGB").getextrema()
+            rgb = img.convert("RGB")
+            extrema = rgb.getextrema()
+            width, height = rgb.size
+            x0 = min(max(0, width - 1), int(width * 0.55))
+            y0 = min(max(0, height - 1), int(height * 0.30))
+            x1 = max(x0 + 1, min(width, int(width * 0.95)))
+            y1 = max(y0 + 1, min(height, int(height * 0.85)))
+            region_extrema = rgb.crop((x0, y0, x1, y1)).getextrema()
         max_rgb = max(ch_max for _, ch_max in extrema)
+        region_max_rgb = max(ch_max for _, ch_max in region_extrema)
     except ImportError:
         try:
-            max_rgb = _max_rgb_stdlib(png_path)
+            max_rgb, region_max_rgb = _max_rgb_stdlib(png_path)
         except Exception as exc:  # noqa: BLE001
             return False, f"Invalid PNG ({exc})"
     except Exception as exc:  # noqa: BLE001
@@ -213,7 +247,9 @@ def check_png_non_blank(png_path: Path) -> Tuple[bool, str]:
 
     if max_rgb <= 0:
         return False, "All-black capture (max RGB == 0)"
-    return True, f"max_rgb={max_rgb}"
+    if region_max_rgb <= 0:
+        return False, "All-black 3D viewport region (x in [55%,95%], y in [30%,85%] max RGB == 0)"
+    return True, f"max_rgb={max_rgb}, viewport_max_rgb={region_max_rgb}"
 
 
 def compare_capture_rmse(actual_png: Path, baseline_png: Path) -> Tuple[bool, str]:

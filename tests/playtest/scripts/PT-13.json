@@ -18,7 +18,11 @@
     {"op": "open_pause_menu"},
     {"op": "wait_frames", "frames": 8},
     {"op": "capture_screenshot", "output": "PT-13-states.png"},
+    {"op": "set_resolution", "width": 1280, "height": 720},
+    {"op": "open_settings_modal"},
+    {"op": "wait_frames", "frames": 8},
     {"op": "capture_screenshot", "output": "PT-13-settings-720p.png"},
+    {"op": "set_resolution", "width": 1920, "height": 1080},
     {"op": "quit_app"}
   ]
 }

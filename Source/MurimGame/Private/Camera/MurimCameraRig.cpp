@@ -25,6 +25,8 @@ AMurimCameraRig::AMurimCameraRig()
 
 	CameraComponent = CreateDefaultSubobject<UCameraComponent>(TEXT("CameraComponent"));
 	CameraComponent->SetupAttachment(SpringArm, USpringArmComponent::SocketName);
+	CameraComponent->bUsePawnControlRotation = false;
+	CameraComponent->SetActive(true);
 
 	TitleOrbitPose = CameraModel.EvaluateTitleOrbit(0.0, 0.0);
 }
@@ -32,6 +34,12 @@ AMurimCameraRig::AMurimCameraRig()
 void AMurimCameraRig::BeginPlay()
 {
 	Super::BeginPlay();
+
+	if (CameraComponent)
+	{
+		CameraComponent->bUsePawnControlRotation = false;
+		CameraComponent->SetActive(true);
+	}
 
 	UMurimConfigFileLoader::LoadCameraConfig(CameraConfig);
 	UMurimConfigFileLoader::LoadValleyBoundsConfig(BoundsConfig);
@@ -141,7 +149,16 @@ void AMurimCameraRig::ApplyPoseAndSafetyProbe(const FMurimCameraPose& Pose)
 
 	SpringArm->TargetOffset = FVector(0.0, 0.0, LiftZ);
 	const FVector SafeEye(ExpectedEye.X, ExpectedEye.Y, ExpectedEye.Z + LiftZ);
-	CameraComponent->SetWorldLocationAndRotation(SafeEye, ArmRot);
+	// Keep CameraComponent zero-offset from SpringEndpoint so SpringArm::UpdateDesiredArmLocation matches SafeEye/ArmRot.
+	CameraComponent->SetRelativeLocationAndRotation(FVector::ZeroVector, FRotator::ZeroRotator);
+	if (SpringArm->IsRegistered())
+	{
+		SpringArm->TickComponent(0.0f, LEVELTICK_All, nullptr);
+	}
+	else
+	{
+		CameraComponent->SetWorldLocationAndRotation(SafeEye, ArmRot);
+	}
 
 	LastMeasuredEyeClearanceCm = (MaxTerrainZ > -99999.0)
 		? (SafeEye.Z - MaxTerrainZ)
