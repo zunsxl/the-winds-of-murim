@@ -58,7 +58,7 @@ void UMurimTimeWeatherSubsystem::Initialize(FSubsystemCollectionBase& Collection
 	ClockModel.Configure(ClockConfig);
 	WeatherModel.Configure(WeatherConfig, ActiveWorldSeed);
 
-	const FString PackageName = FPackageName::ObjectPathToPackageName(MurimAssetPaths::MpcWorldState);
+	const FString PackageName = FPackageName::ObjectPathToPackageName(FString(MurimAssetPaths::MpcWorldState));
 	if (FPackageName::DoesPackageExist(PackageName))
 	{
 		CachedMpcAsset = LoadObject<UMaterialParameterCollection>(nullptr, MurimAssetPaths::MpcWorldState);
