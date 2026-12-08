@@ -110,6 +110,7 @@ bool FMurimHudBarBindingT07Test::RunTest(const FString& Parameters)
 	TestEqual(TEXT("T-ENG-07 Initial Normal speed Selected"), static_cast<uint8>(Hud->GetClockButtonState(EMurimClockSpeed::Normal)), static_cast<uint8>(EMurimControlState::Selected));
 	TestEqual(TEXT("T-ENG-07 Initial Pause Idle"), static_cast<uint8>(Hud->GetClockButtonState(EMurimClockSpeed::Paused)), static_cast<uint8>(EMurimControlState::Idle));
 
+#if !UE_BUILD_SHIPPING
 	// Sweep all 4 seasons and 4 phases
 	const EMurimSeason Seasons[] = {EMurimSeason::Spring, EMurimSeason::Summer, EMurimSeason::Autumn, EMurimSeason::Winter};
 	const TCHAR* SeasonNames[] = {TEXT("Spring"), TEXT("Summer"), TEXT("Autumn"), TEXT("Winter")};
@@ -142,6 +143,7 @@ bool FMurimHudBarBindingT07Test::RunTest(const FString& Parameters)
 		Hud->RefreshFromTimeWeather();
 		TestEqual(TEXT("T-ENG-07 Weather label matches"), Hud->GetWeatherText(), FString(WeatherNames[Idx]));
 	}
+#endif
 
 	// EC-8: Pause highlights Pause ALONE and preserves Fast on resume
 	Hud->ClickFastButton();
@@ -185,6 +187,7 @@ bool FMurimCompassRotationAndResetT08Test::RunTest(const FString& Parameters)
 		return false;
 	}
 
+#if !UE_BUILD_SHIPPING
 	const double YawSamples[] = {0.0, 45.0, 90.0, 180.0, 270.0, 359.0};
 	for (double Yaw : YawSamples)
 	{
@@ -211,6 +214,7 @@ bool FMurimCompassRotationAndResetT08Test::RunTest(const FString& Parameters)
 	TestTrue(TEXT("T-ENG-08 FocusY preserved on North reset"), FMath::IsNearlyEqual(AfterClick.FocusYCm, BeforeClick.FocusYCm, 1.0));
 	TestTrue(TEXT("T-ENG-08 ArmLength preserved on North reset"), FMath::IsNearlyEqual(AfterClick.ArmLengthCm, BeforeClick.ArmLengthCm, 1.0));
 	TestTrue(TEXT("T-ENG-08 Pitch preserved on North reset"), FMath::IsNearlyEqual(AfterClick.EffectivePitchDeg, BeforeClick.EffectivePitchDeg, 0.2));
+#endif
 
 	return true;
 }

@@ -4,6 +4,9 @@
 #include "CoreMinimal.h"
 #include "Subsystems/GameInstanceSubsystem.h"
 #include "Tickable.h"
+#if !UE_BUILD_SHIPPING
+#include "ChartCreation.h"
+#endif
 #include "MurimPlaytestHookSubsystem.generated.h"
 
 class AMurimCameraRig;
@@ -124,9 +127,30 @@ private:
 	int32 CurrentStepIndex = 0;
 	int32 RemainingWaitFrames = 0;
 	double RemainingWaitSec = 0.0;
-	double TotalElapsedPerfSec = 0.0;
-	double PeakFrameMs = 0.0;
-	int32 PerfFrameCount = 0;
+	struct FMurimPerfAccum
+	{
+		double TotalElapsedSec = 0.0;
+		double TotalGameThreadMs = 0.0;
+		double TotalRenderThreadMs = 0.0;
+		double TotalGpuMs = 0.0;
+		double PeakFrameMs = 0.0;
+		int32 PeakDrawCalls = 0;
+		int32 FrameCount = 0;
+	};
+	struct FMurimPerfSummary
+	{
+		int32 FrameCount = 0;
+		double MeanFrameMs = 0.0;
+		double PeakFrameMs = 0.0;
+		double MeanGameThreadMs = 0.0;
+		double MeanRenderThreadMs = 0.0;
+		double MeanGpuMs = 0.0;
+		int32 PeakDrawCalls = 0;
+		double AssetVramMiB = 0.0;
+	};
+	FMurimPerfSummary BuildPerfSummary() const;
+	FMurimPerfAccum PerfAccum;
+	FPerformanceTrackingSystem PerfTracker;
 
 	bool bWaitingForScreenshot = false;
 	bool bScreenshotCallbackCompleted = false;

@@ -1,12 +1,14 @@
 #include "Automation/MurimPlaytestHookSubsystem.h"
 #include "Camera/MurimCameraRig.h"
 #include "Camera/MurimPlayerController.h"
+#include "Camera/PlayerCameraManager.h"
 #include "Core/MurimConfigFileLoader.h"
 #include "Core/MurimConstants.h"
 #include "Core/MurimGameMode.h"
 #include "Core/MurimTimeWeatherSubsystem.h"
 #include "Dom/JsonObject.h"
 #include "Dom/JsonValue.h"
+#include "DynamicRHI.h"
 #include "Engine/Engine.h"
 #include "Engine/GameInstance.h"
 #include "Engine/GameViewportClient.h"
@@ -17,6 +19,7 @@
 #include "Misc/CommandLine.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
+#include "RHIStats.h"
 #include "Serialization/JsonSerializer.h"
 #include "Serialization/JsonWriter.h"
 #include "Settings/MurimUserSettings.h"
@@ -107,6 +110,17 @@ namespace
 	EMurimClockSpeed IntToSpeed(int32 Idx)
 	{
 		return static_cast<EMurimClockSpeed>(FMath::Clamp(Idx, 0, 3));
+	}
+
+	double QueryAssetVramMiB()
+	{
+		if (GDynamicRHI == nullptr)
+		{
+			return 0.0;
+		}
+		FTextureMemoryStats TexStats;
+		RHIGetTextureMemoryStats(TexStats);
+		return static_cast<double>(TexStats.StreamingMemorySize + TexStats.NonStreamingMemorySize) / (1024.0 * 1024.0);
 	}
 
 	bool ParseStepObject(const FJsonObject& Obj, FMurimPlaytestStep& OutStep)
@@ -237,6 +251,7 @@ bool UMurimPlaytestHookSubsystem::LoadPlaytestScriptFromFile(const FString& Rela
 	CurrentStepIndex = 0;
 	RemainingWaitFrames = 0;
 	RemainingWaitSec = 0.0;
+	PerfAccum = FMurimPerfAccum{};
 	bScriptRunning = false;
 	bScriptPassed = true;
 	bWaitingForScreenshot = false;
@@ -301,9 +316,14 @@ void UMurimPlaytestHookSubsystem::AdvanceScript(float DeltaTime)
 		return;
 	}
 	const double FrameMs = static_cast<double>(DeltaTime) * 1000.0;
-	TotalElapsedPerfSec += static_cast<double>(DeltaTime);
-	PeakFrameMs = FMath::Max(PeakFrameMs, FrameMs);
-	++PerfFrameCount;
+	const IPerformanceDataConsumer::FFrameData FramePerf = PerfTracker.AnalyzeFrame(DeltaTime);
+	PerfAccum.TotalElapsedSec += static_cast<double>(DeltaTime);
+	PerfAccum.TotalGameThreadMs += FramePerf.GameThreadTimeSeconds * 1000.0;
+	PerfAccum.TotalRenderThreadMs += FramePerf.RenderThreadTimeSeconds * 1000.0;
+	PerfAccum.TotalGpuMs += FramePerf.GPUTimeSeconds * 1000.0;
+	PerfAccum.PeakFrameMs = FMath::Max(PerfAccum.PeakFrameMs, FrameMs);
+	PerfAccum.PeakDrawCalls = FMath::Max(PerfAccum.PeakDrawCalls, GNumDrawCallsRHI[0]);
+	++PerfAccum.FrameCount;
 	++FramesSinceVisualOverride;
 
 	if (RemainingWaitFrames > 0)
@@ -415,6 +435,15 @@ bool UMurimPlaytestHookSubsystem::DispatchSessionStep(const FMurimPlaytestStep& 
 		FramesSinceVisualOverride = 0;
 		return true;
 	}
+	if (Step.Op == TEXT("open_settings_modal"))
+	{
+		const EMurimModalCaller Caller = (GM->GetSessionState() == EMurimGameSessionState::TitleScreen)
+			? EMurimModalCaller::TitleScreen
+			: EMurimModalCaller::PauseMenu;
+		GM->OpenSettingsModal(Caller);
+		FramesSinceVisualOverride = 0;
+		return true;
+	}
 	if (Step.Op == TEXT("toggle_hud"))
 	{
 		GM->ToggleHudVisibility();
@@ -497,6 +526,21 @@ bool UMurimPlaytestHookSubsystem::DispatchInputStep(const FMurimPlaytestStep& St
 		{
 			Settings->SetCameraSettingsImmediate(Step.bFlag, Step.Sensitivity);
 		}
+		return true;
+	}
+	if (Step.Op == TEXT("set_resolution"))
+	{
+		const int32 TargetW = FMath::Max(1280, Step.Width);
+		const int32 TargetH = FMath::Max(720, Step.Height);
+		if (UMurimUserSettings* Settings = UMurimUserSettings::Get())
+		{
+			Settings->ApplyDisplaySettings(
+				EMurimWindowModeOption::Windowed,
+				TargetW,
+				TargetH,
+				Settings->IsVSyncEnabled());
+		}
+		FramesSinceVisualOverride = 0;
 		return true;
 	}
 	if (!PC)
@@ -582,8 +626,10 @@ bool UMurimPlaytestHookSubsystem::DispatchArtifactStep(const FMurimPlaytestStep&
 		WriteSanitizedJsonArtifact(Step.OutputName, Json);
 		if (Step.Target == TEXT("PT-15"))
 		{
-			const double MeanMs = PerfFrameCount > 0 ? (TotalElapsedPerfSec * 1000.0) / static_cast<double>(PerfFrameCount) : 0.0;
-			const FString Csv = FString::Printf(TEXT("frames,meanFrameMs,peakFrameMs\n%d,%.3f,%.3f\n"), PerfFrameCount, MeanMs, PeakFrameMs);
+			const FMurimPerfSummary Perf = BuildPerfSummary();
+			const FString Csv = FString::Printf(
+				TEXT("frames,meanFrameMs,peakFrameMs,meanGameThreadMs,meanRenderThreadMs,meanGpuMs,peakDrawCalls,assetVramMiB\n%d,%.3f,%.3f,%.3f,%.3f,%.3f,%d,%.3f\n"),
+				Perf.FrameCount, Perf.MeanFrameMs, Perf.PeakFrameMs, Perf.MeanGameThreadMs, Perf.MeanRenderThreadMs, Perf.MeanGpuMs, Perf.PeakDrawCalls, Perf.AssetVramMiB);
 			WriteSanitizedJsonArtifact(TEXT("PT-15-perf.csv"), Csv);
 		}
 		return true;
@@ -726,15 +772,53 @@ FString UMurimPlaytestHookSubsystem::BuildSanitizedTelemetryJson(const FString& 
 		Root->SetNumberField(TEXT("effectivePitchDeg"), Pose.EffectivePitchDeg);
 		Root->SetNumberField(TEXT("minEyeClearanceCm"), Rig->GetLastMeasuredEyeClearanceCm());
 	}
+	if (const AMurimPlayerController* PC = ResolvePlayerController())
+	{
+		const AActor* ViewTarget = PC->GetViewTarget();
+		Root->SetStringField(TEXT("viewTarget"), ViewTarget ? ViewTarget->GetName() : TEXT("None"));
+		if (const APlayerCameraManager* CamMgr = PC->PlayerCameraManager)
+		{
+			const FVector CamLoc = CamMgr->GetCameraLocation();
+			const FRotator CamRot = CamMgr->GetCameraRotation();
+			Root->SetNumberField(TEXT("cameraXCm"), CamLoc.X);
+			Root->SetNumberField(TEXT("cameraYCm"), CamLoc.Y);
+			Root->SetNumberField(TEXT("cameraZCm"), CamLoc.Z);
+			Root->SetNumberField(TEXT("cameraPitchDeg"), CamRot.Pitch);
+			Root->SetNumberField(TEXT("cameraYawDeg"), CamRot.Yaw);
+		}
+	}
 
-	const double MeanFrameMs = PerfFrameCount > 0 ? (TotalElapsedPerfSec * 1000.0) / static_cast<double>(PerfFrameCount) : 0.0;
-	Root->SetNumberField(TEXT("meanFrameMs"), MeanFrameMs);
-	Root->SetNumberField(TEXT("peakFrameMs"), PeakFrameMs);
+	const FMurimPerfSummary Perf = BuildPerfSummary();
+	Root->SetNumberField(TEXT("meanFrameMs"), Perf.MeanFrameMs);
+	Root->SetNumberField(TEXT("peakFrameMs"), Perf.PeakFrameMs);
+	Root->SetNumberField(TEXT("meanGameThreadMs"), Perf.MeanGameThreadMs);
+	Root->SetNumberField(TEXT("meanRenderThreadMs"), Perf.MeanRenderThreadMs);
+	Root->SetNumberField(TEXT("meanGpuMs"), Perf.MeanGpuMs);
+	Root->SetNumberField(TEXT("peakDrawCalls"), Perf.PeakDrawCalls);
+	Root->SetNumberField(TEXT("assetVramMiB"), Perf.AssetVramMiB);
 
 	FString OutJson;
 	const TSharedRef<TJsonWriter<>> Writer = TJsonWriterFactory<>::Create(&OutJson);
 	FJsonSerializer::Serialize(Root, Writer);
 	return OutJson;
+}
+
+UMurimPlaytestHookSubsystem::FMurimPerfSummary UMurimPlaytestHookSubsystem::BuildPerfSummary() const
+{
+	FMurimPerfSummary Out;
+	Out.FrameCount = PerfAccum.FrameCount;
+	Out.PeakFrameMs = PerfAccum.PeakFrameMs;
+	Out.PeakDrawCalls = PerfAccum.PeakDrawCalls;
+	Out.AssetVramMiB = QueryAssetVramMiB();
+	if (PerfAccum.FrameCount > 0)
+	{
+		const double Denom = static_cast<double>(PerfAccum.FrameCount);
+		Out.MeanFrameMs = (PerfAccum.TotalElapsedSec * 1000.0) / Denom;
+		Out.MeanGameThreadMs = PerfAccum.TotalGameThreadMs / Denom;
+		Out.MeanRenderThreadMs = PerfAccum.TotalRenderThreadMs / Denom;
+		Out.MeanGpuMs = PerfAccum.TotalGpuMs / Denom;
+	}
+	return Out;
 }
 
 bool UMurimPlaytestHookSubsystem::WriteSanitizedJsonArtifact(const FString& Filename, const FString& JsonContent) const

@@ -179,9 +179,6 @@ bool FMurimConfigAndPlaytestHooksT06Test::RunTest(const FString& Parameters)
 
 #if !UE_BUILD_SHIPPING
 	TestTrue(TEXT("T-ENG-06 Dev hooks enabled in non-Shipping build"), UMurimPlaytestHookSubsystem::AreDevHooksEnabledInBuild());
-#else
-	TestFalse(TEXT("T-ENG-06 Dev hooks compiled out in Shipping build"), UMurimPlaytestHookSubsystem::AreDevHooksEnabledInBuild());
-#endif
 
 	// Audit telemetry JSON for zero local user paths or PII
 	UGameInstance* TempGI = NewObject<UGameInstance>();
@@ -191,6 +188,9 @@ bool FMurimConfigAndPlaytestHooksT06Test::RunTest(const FString& Parameters)
 	TestFalse(TEXT("T-ENG-06 Telemetry omits /home/"), Telemetry.Contains(TEXT("/home/")));
 	TestFalse(TEXT("T-ENG-06 Telemetry omits C:\\Users"), Telemetry.Contains(TEXT("C:\\Users")));
 	TestTrue(TEXT("T-ENG-06 Telemetry contains checkId"), Telemetry.Contains(TEXT("T-ENG-06")));
+#else
+	TestFalse(TEXT("T-ENG-06 Dev hooks compiled out in Shipping build"), UMurimPlaytestHookSubsystem::AreDevHooksEnabledInBuild());
+#endif
 
 	return true;
 }

@@ -34,6 +34,17 @@ void AMurimGameMode::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	Super::EndPlay(EndPlayReason);
 }
 
+void AMurimGameMode::PostLogin(APlayerController* NewPlayer)
+{
+	Super::PostLogin(NewPlayer);
+
+	if (AMurimPlayerController* PC = Cast<AMurimPlayerController>(NewPlayer))
+	{
+		PC->SetCameraRig(EnsureCameraRig());
+		PC->SetInputModeState(SessionState);
+	}
+}
+
 AMurimCameraRig* AMurimGameMode::EnsureCameraRig()
 {
 	UWorld* World = GetWorld();
