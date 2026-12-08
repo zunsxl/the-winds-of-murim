@@ -774,7 +774,7 @@ def parse_art_contract(text: str) -> ParsedArtContract:
                             )
                             emitted_in_sub += 1
 
-        # Non-table bullet format (e.g., ART-001 in v0.1.0-technical.md or VALID_TECH_SPEC)
+        # Non-table bullet format (e.g., ART-001 in v0.1.0-technical-spec.md or VALID_TECH_SPEC)
         if emitted_in_sub == 0:
             non_table_lines = [
                 (offset, line)

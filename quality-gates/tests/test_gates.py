@@ -385,12 +385,38 @@ class TestRequirementsArchitectureGate(unittest.TestCase):
             specs_dir = repo / "docs" / "specs"
             specs_dir.mkdir(parents=True)
             prod = specs_dir / "v0.2.0.md"
-            tech = specs_dir / "v0.2.0-technical.md"
+            tech = specs_dir / "v0.2.0-technical-spec.md"
             prod.write_text(VALID_PRODUCT_SPEC, encoding="utf-8")
             tech.write_text(VALID_TECH_SPEC, encoding="utf-8")
 
             report = run_requirements_architecture_gate(tech, prod, repo, check_git=False)
             self.assertEqual(report.decision, "PASS", report.to_markdown())
+
+    def test_auto_detects_sibling_product_spec_for_technical_spec_and_proto(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            specs_dir = repo / "docs" / "specs"
+            specs_dir.mkdir(parents=True)
+            (specs_dir / "v0.2.0.md").write_text(VALID_PRODUCT_SPEC, encoding="utf-8")
+            tech = specs_dir / "v0.2.0-technical-spec.md"
+            tech.write_text(VALID_TECH_SPEC, encoding="utf-8")
+
+            report = run_requirements_architecture_gate(tech, None, repo, check_git=False)
+            self.assertEqual(report.decision, "PASS", report.to_markdown())
+
+            # Tier 1 Greybox prototype naming (-proto-technical-spec.md -> -proto.md)
+            proto_prod = specs_dir / "v0.2.0-proto.md"
+            proto_tech = specs_dir / "v0.2.0-proto-technical-spec.md"
+            proto_prod.write_text(VALID_PRODUCT_SPEC, encoding="utf-8")
+            proto_tech.write_text(VALID_TECH_SPEC.replace("v0.2.0.md", "v0.2.0-proto.md"), encoding="utf-8")
+            proto_report = run_requirements_architecture_gate(proto_tech, None, repo, check_git=False)
+            self.assertEqual(proto_report.decision, "PASS", proto_report.to_markdown())
+
+            # Legacy -technical.md naming remains supported
+            legacy = specs_dir / "v0.2.0-technical.md"
+            legacy.write_text(VALID_TECH_SPEC, encoding="utf-8")
+            legacy_report = run_requirements_architecture_gate(legacy, None, repo, check_git=False)
+            self.assertEqual(legacy_report.decision, "PASS", legacy_report.to_markdown())
 
     def test_detects_cycle_untraced_ac_missing_check_and_parallel_overlap(self) -> None:
         bad_tech = (
@@ -408,7 +434,7 @@ class TestRequirementsArchitectureGate(unittest.TestCase):
             specs_dir = repo / "docs" / "specs"
             specs_dir.mkdir(parents=True)
             prod = specs_dir / "v0.2.0.md"
-            tech = specs_dir / "v0.2.0-technical.md"
+            tech = specs_dir / "v0.2.0-technical-spec.md"
             prod.write_text(VALID_PRODUCT_SPEC, encoding="utf-8")
             tech.write_text(bad_tech, encoding="utf-8")
 
@@ -1894,7 +1920,7 @@ class TestCliRunner(unittest.TestCase):
             self.assertEqual(payload["overall_decision"], "PASS")
             self.assertEqual(len(payload["gates"]), 2)
 
-            tech_spec = repo / "docs" / "specs" / "v0.2.0-technical.md"
+            tech_spec = repo / "docs" / "specs" / "v0.2.0-technical-spec.md"
             tech_spec.parent.mkdir(parents=True, exist_ok=True)
             tech_spec.write_text(ART_CONTRACT_SPEC, encoding="utf-8")
             _write_valid_art_set(repo)
@@ -1908,6 +1934,37 @@ class TestCliRunner(unittest.TestCase):
             payload3 = json.loads(proc3.stdout)
             self.assertEqual(payload3["overall_decision"], "PASS")
             self.assertEqual(payload3["gates"][0]["gate"], "Art Quality")
+
+            # Combined product + technical spec run using --spec and --product-spec
+            prod_in_specs = repo / "docs" / "specs" / "v0.2.0.md"
+            prod_in_specs.write_text(VALID_PRODUCT_SPEC, encoding="utf-8")
+            tech_spec.write_text(VALID_TECH_SPEC, encoding="utf-8")
+            proc4 = subprocess.run(
+                [
+                    sys.executable,
+                    str(runner),
+                    "product-spec",
+                    "art-inventory",
+                    "requirements-architecture",
+                    "security-privacy",
+                    "--spec",
+                    str(tech_spec),
+                    "--product-spec",
+                    str(prod_in_specs),
+                    "--repo",
+                    str(repo),
+                    "--no-git",
+                    "--format",
+                    "json",
+                ],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(proc4.returncode, 0, proc4.stdout + proc4.stderr)
+            payload4 = json.loads(proc4.stdout)
+            self.assertEqual(payload4["overall_decision"], "PASS")
+            self.assertEqual(len(payload4["gates"]), 4)
 
 
 if __name__ == "__main__":

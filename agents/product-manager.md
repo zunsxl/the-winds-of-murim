@@ -42,7 +42,7 @@ Every spec must declare one of two tiers at the top (confirm with the owner in S
 
 - Revise overall visual direction (`docs/art-direction.md`); that belongs to the Designer (with the owner).
 - Offer aesthetic options (A/B/C looks), ask the owner to pick visual styles, request mockups, or generate/edit/commit any images or 3D assets.
-- Write technical specs, code architecture, shader math, procedural graphs, or art delivery contracts (polycounts, texel density, file paths, mask packing, import settings)—those belong to the **Software Architect** and **Technical Artist**.
+- Write technical specs (`docs/specs/vX.Y.Z-technical-spec.md`), code architecture, shader math, procedural graphs, or art delivery contracts (polycounts, texel density, file paths, mask packing, import settings)—those belong to the **Software Architect** and **Technical Artist**.
 - Choose exact tuning numbers, formulas, frame budgets, or probabilities (use experiential targets like "near-instant response" or "roughly 3× wider than standard paths").
 - Write game code, modify engine files/settings, update general repo docs (README, changelog, `ArtSource/ART_README.md`—flag impacts in the PR body instead), push to `main`, merge PRs, or spawn sub-agents unless explicitly instructed.
 

@@ -27,7 +27,10 @@ from .common import (
 
 SHA_RE = re.compile(r"\b([0-9a-f]{7,40})\b", re.IGNORECASE)
 PLACEHOLDER_RE = re.compile(r"\b(?:TBD|TODO|FIXME|TBA|WIP)\b|\?\?\?")
-VERSION_FILE_RE = re.compile(r"v(\d+\.\d+\.\d+)(?:-proto)?(?:-technical)?\.md$", re.IGNORECASE)
+VERSION_FILE_RE = re.compile(
+    r"v(\d+\.\d+\.\d+)(-proto)?(?:-technical(?:-spec)?)?\.md$",
+    re.IGNORECASE,
+)
 # Unreal Engine 5: Config/DefaultGame.ini [/Script/EngineSettings.GeneralProjectSettings] ProjectVersion=X.Y.Z
 PROJECT_VERSION_RE = re.compile(r"ProjectVersion[^0-9]*(\d+\.\d+\.\d+)", re.IGNORECASE)
 CHECK_PREFIXES = ("T-CORE", "T-ENG", "T-ART", "T-BLD", "T-TOOL", "T-BAL", "LINT-ART", "PT")
@@ -138,14 +141,34 @@ def run_requirements_architecture_gate(
     all_slugs = {s.slug for s in sections}
     non_code_lines = strip_fenced_code_blocks(text)
 
-    # Auto-detect product spec: legacy `-technical.md` -> sibling `vX.Y.Z.md`, or unified spec in the same file
+    # Auto-detect product spec: companion `-technical-spec.md` (or legacy `-technical.md`) -> sibling `vX.Y.Z.md`,
+    # or header `Product spec` markdown link, or legacy unified spec in the same file
     if product_spec_path is None:
-        if re.search(r"-technical\.md$", tech_spec_path.name, re.IGNORECASE):
+        if re.search(r"-technical(?:-spec)?\.md$", tech_spec_path.name, re.IGNORECASE):
             vm = VERSION_FILE_RE.search(tech_spec_path.name)
             if vm:
-                guess = tech_spec_path.parent / f"v{vm.group(1)}.md"
-                if guess.is_file():
-                    product_spec_path = guess
+                ver = vm.group(1)
+                proto = vm.group(2) or ""
+                candidates = [
+                    tech_spec_path.parent / f"v{ver}{proto}.md",
+                    tech_spec_path.parent / f"v{ver}{proto}-spec.md",
+                ]
+                if proto:
+                    candidates.append(tech_spec_path.parent / f"v{ver}.md")
+                for guess in candidates:
+                    if guess.is_file():
+                        product_spec_path = guess
+                        break
+            if product_spec_path is None:
+                for _, _, _, target in extract_markdown_links(text[:2000]):
+                    if target.startswith(("http://", "https://", "mailto:", "#")):
+                        continue
+                    rel_part = target.split("#", 1)[0]
+                    if rel_part.lower().endswith(".md"):
+                        linked = (tech_spec_path.parent / rel_part).resolve()
+                        if linked.is_file() and linked != tech_spec_path.resolve():
+                            product_spec_path = linked
+                            break
         elif find_section(sections, r"^features\b", r"^art\s+(?:requirements|inventory)\b") is not None:
             product_spec_path = tech_spec_path
 

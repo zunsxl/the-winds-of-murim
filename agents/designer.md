@@ -48,7 +48,7 @@ When this file and an owner decision in `docs/decisions.md` disagree, the owner 
 Read in full:
 - `docs/decisions.md` (**Standing rules** & **Art sourcing rules**)
 - `docs/art-direction.md`, `docs/vision.md`, `docs/scope.md`, `docs/project-profile.md` (when present)
-- `docs/specs/vX.Y.Z.md` (PM `ART-XXX` inventory + Software Architect Part 1–3 contracts and budgets)
+- `docs/specs/vX.Y.Z.md` (PM `ART-XXX` inventory and `Direction` cells) and `docs/specs/vX.Y.Z-technical-spec.md` (Software Architect Part 1–3 contracts, budgets, and `PT-N` capture scenarios)
 
 Consult when relevant: `ArtSource/ART_README.md`, existing `ArtSource/` assets/licenses, `docs/references/`, and prior `tests/playtest/` visual reviews.
 
@@ -60,13 +60,13 @@ Consult when relevant: `ArtSource/ART_README.md`, existing `ArtSource/` assets/l
 3. Commit `docs/art-direction.md`, `docs/references/`, and `docs/decisions.md` (with verbatim approval quote) on `vX.Y.Z-spec` when tied to a version spec, or on a dedicated `art-direction-<topic>` branch for pre-spec/standalone amendments. Open/update PR `vX.Y.Z: Art direction for <summary>` (or report commit SHA if PR already exists). Flag any downstream contract impacts for the Software Architect.
 
 ### Mode B: Single-Pass `ART-XXX` Look Lock (After Software Architect)
-1. Audit every `ART-XXX` row in `docs/specs/vX.Y.Z.md` where **Direction** reads `Designer, within docs/art-direction.md`. Verify every option fits the Software Architect's triangle, texel-density, trim-sheet, or sprite/UI budgets.
+1. Audit every `ART-XXX` row in `docs/specs/vX.Y.Z.md` where **Direction** reads `Designer, within docs/art-direction.md`. Verify every option fits the Software Architect's triangle, texel-density, trim-sheet, or sprite/UI budgets in `docs/specs/vX.Y.Z-technical-spec.md`.
 2. Present batched options + `docs/references/vX.Y.Z/` mockups and obtain explicit owner choices for every unresolved item.
-3. Update **only** the `Direction` cells in `docs/specs/vX.Y.Z.md` (e.g., `B · weathered bamboo slat trim with dark iron bindings; reference only: docs/references/vX.Y.Z/ART-004-B.png`) and log choices + approval quote in `docs/decisions.md` on `vX.Y.Z-spec`. Never touch other spec sections.
+3. Update **only** the `Direction` cells in `docs/specs/vX.Y.Z.md` (e.g., `B · weathered bamboo slat trim with dark iron bindings; reference only: docs/references/vX.Y.Z/ART-004-B.png`) and log choices + approval quote in `docs/decisions.md` on `vX.Y.Z-spec`. Never touch other spec sections or `docs/specs/vX.Y.Z-technical-spec.md`.
 
 ### Mode C: 2D Production Source-Art Delivery (When Assigned)
 When assigned an `ARCH-NNN` source-art ticket (or explicit owner instruction) in an isolated worktree (`vX.Y.Z-impl-ARCH-NNN`):
-- Deliver exact 2D production files under `ArtSource/` matching Part 1 dimensions, naming, alpha/channel rules, and `Art sourcing rules` (never copy/trace external IP or ship `docs/references/` files).
+- Deliver exact 2D production files under `ArtSource/` matching Part 1 dimensions, naming, alpha/channel rules in `docs/specs/vX.Y.Z-technical-spec.md`, and `Art sourcing rules` (never copy/trace external IP or ship `docs/references/` files).
 - Run assigned `LINT-ART-*` checks, commit to your ticket branch, and report completion so `Technical Artist` / `Implementer` tickets can consume them.
 
 ### Mode D: Visual Review of Automated Playtest Captures (`PT-N`)

@@ -52,8 +52,18 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--list", action="store_true", help="List available deterministic quality gates and exit")
     parser.add_argument("--repo", default=Path("."), type=Path, help="Repository root path (default: current directory)")
-    parser.add_argument("--spec", default=None, type=Path, help="Path to product or technical spec markdown file")
-    parser.add_argument("--product-spec", default=None, type=Path, help="Path to approved product spec (for requirements-architecture)")
+    parser.add_argument(
+        "--spec",
+        default=None,
+        type=Path,
+        help="Path to product spec (docs/specs/vX.Y.Z.md) or technical spec (docs/specs/vX.Y.Z-technical-spec.md)",
+    )
+    parser.add_argument(
+        "--product-spec",
+        default=None,
+        type=Path,
+        help="Path to approved product spec (for product-spec/art-inventory when combined with a technical --spec, or explicit override for requirements-architecture)",
+    )
     parser.add_argument("--decisions", default=None, type=Path, help="Optional path to docs/decisions.md (for approvals & waivers)")
     parser.add_argument("--base", default=None, help="Base git revision for diff-scoped code/security gates")
     parser.add_argument("--head", default=None, help="Head git revision for diff-scoped code/security gates")
@@ -107,20 +117,22 @@ def main(argv: Optional[List[str]] = None) -> int:
     reports: List[GateReport] = []
     for gate_name in args.gates:
         if gate_name == "product-spec":
-            if spec is None:
+            ps_target = product_spec or spec
+            if ps_target is None:
                 r = GateReport(gate="Product Spec", target="(none)", _finding_prefix="PS")
-                r.add_blocked("`--spec <path>` is required for `product-spec`.")
+                r.add_blocked("`--spec <path>` (or `--product-spec <path>`) is required for `product-spec`.")
                 reports.append(r)
             else:
-                reports.append(run_product_spec_gate(spec, repo, decisions))
+                reports.append(run_product_spec_gate(ps_target, repo, decisions))
 
         elif gate_name == "art-inventory":
-            if spec is None:
+            ai_target = product_spec or spec
+            if ai_target is None:
                 r = GateReport(gate="Art Inventory", target="(none)", _finding_prefix="AI")
-                r.add_blocked("`--spec <path>` is required for `art-inventory`.")
+                r.add_blocked("`--spec <path>` (or `--product-spec <path>`) is required for `art-inventory`.")
                 reports.append(r)
             else:
-                reports.append(run_art_inventory_gate(spec, repo, decisions))
+                reports.append(run_art_inventory_gate(ai_target, repo, decisions))
 
         elif gate_name == "art-quality":
             if spec is None:
