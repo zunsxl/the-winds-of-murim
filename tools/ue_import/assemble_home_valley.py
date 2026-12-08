@@ -447,7 +447,9 @@ def build_terrain_static_mesh(
         obj_path = Path(tmp_dir) / "SM_HomeValleyTerrain.obj"
         lines: List[str] = ["o SM_HomeValleyTerrain\n"]
 
-        # With convert_scene=False, UE5 OBJ importer preserves (X, Y, Z) directly in cm.
+        # UE5 OBJ importer negates Y (y_ue = -y_obj) even with convert_scene=False;
+        # write -y_cm so vertices land at exact (x_cm, +y_cm, z_cm) matching TerrainFieldSampler,
+        # stream, pool, and biome foliage coordinates.
         for r in range(grid_n):
             y_cm = -half_cm + r * step_cm
             v_uv = r / float(grid_n - 1)
@@ -455,7 +457,7 @@ def build_terrain_static_mesh(
                 x_cm = -half_cm + c * step_cm
                 u_uv = c / float(grid_n - 1)
                 z_cm = sampler.height_cm(x_cm, y_cm)
-                lines.append(f"v {x_cm:.2f} {y_cm:.2f} {z_cm:.2f}\n")
+                lines.append(f"v {x_cm:.2f} {-y_cm:.2f} {z_cm:.2f}\n")
                 # Flip V for OBJ UV convention so texture V=0 is row=0 (-Y)
                 lines.append(f"vt {u_uv:.6f} {1.0 - v_uv:.6f}\n")
 
@@ -467,9 +469,9 @@ def build_terrain_static_mesh(
                 i10 = row0 + c + 1
                 i01 = row1 + c
                 i11 = row1 + c + 1
-                # Upward-facing (+Z normal) winding in UE5 OBJ import
-                lines.append(f"f {i00}/{i00} {i10}/{i10} {i01}/{i01}\n")
-                lines.append(f"f {i10}/{i10} {i11}/{i11} {i01}/{i01}\n")
+                # Upward-facing (+Z normal) winding after UE5 OBJ Y-negation (-y_cm -> +y_cm)
+                lines.append(f"f {i00}/{i00} {i01}/{i01} {i10}/{i10}\n")
+                lines.append(f"f {i10}/{i10} {i01}/{i01} {i11}/{i11}\n")
 
         obj_path.write_text("".join(lines), encoding="utf-8")
 
@@ -563,7 +565,15 @@ def place_terrain_and_horizon(
     hc.set_material(0, mi_horizon)
     hc.set_collision_profile_name("NoCollision")
     hc.set_editor_property("cast_shadow", False)
-    unreal.log(f"[ARCH-008] Placed HomeValley_Terrain (MurimTerrain) & SM_HorizonRidgeRing (scale={h_scale}, NoCollision).")
+
+    player_start = eas.spawn_actor_from_class(
+        unreal.PlayerStart,
+        unreal.Vector(-15000.0, 0.0, 2500.0),
+        unreal.Rotator(0.0, 0.0, 0.0),
+    )
+    player_start.set_actor_label("PlayerStart_HomeValley")
+    player_start.set_folder_path("DL_TerrainWater")
+    unreal.log(f"[ARCH-008] Placed HomeValley_Terrain (MurimTerrain), SM_HorizonRidgeRing (scale={h_scale}, NoCollision) & PlayerStart_HomeValley.")
 
 
 # ---------------------------------------------------------------------------
@@ -1087,14 +1097,15 @@ def configure_lighting_and_vfx(
         atmo_c.set_editor_property("mie_scattering_scale", 0.0025)
         atmo_c.set_editor_property("rayleigh_scattering_scale", 0.0331)
 
-    # 4. SkyLight (non-black lower hemisphere for >= 18% Night contrast; real_time_capture=False avoids RDG LowResCloudTexture ensure)
+    # 4. SkyLight (real-time capture enabled with UsedWithVolumetricCloud=True on M_MurimSkyCloud;
+    #    non-black lower hemisphere for >= 18% readable Night contrast)
     sky_light = eas.spawn_actor_from_class(unreal.SkyLight, unreal.Vector(0.0, 0.0, 4000.0), unreal.Rotator(0.0, 0.0, 0.0))
     sky_light.set_actor_label("SkyLight_HomeValley")
     sky_light.set_folder_path("DL_LightingVFX")
     sl_c = sky_light.light_component
     sl_c.set_editor_property("mobility", unreal.ComponentMobility.MOVABLE)
-    sl_c.set_editor_property("real_time_capture", False)
-    sl_c.set_intensity(1.15)
+    sl_c.set_editor_property("real_time_capture", True)
+    sl_c.set_intensity(1.25)
     sl_c.set_editor_property("lower_hemisphere_is_black", False)
     sl_c.set_editor_property("lower_hemisphere_color", unreal.LinearColor(0.09, 0.11, 0.14, 1.0))
 
@@ -1126,7 +1137,8 @@ def configure_lighting_and_vfx(
     fog_c.set_editor_property("fog_max_opacity", 0.65)
     fog_c.set_editor_property("fog_inscattering_luminance", unreal.LinearColor(0.55, 0.66, 0.78, 1.0))
 
-    # 7. Unbound PostProcessVolume (balanced exposure for crisp Day & readable Night)
+    # 7. Unbound PostProcessVolume (EV100 exposure for ExtendDefaultLuminanceRange=True:
+    #    crisp sunlit Golden Loess & Sandstone Day and readable silver-blue Night)
     ppv = eas.spawn_actor_from_class(unreal.PostProcessVolume, unreal.Vector(0.0, 0.0, 0.0), unreal.Rotator(0.0, 0.0, 0.0))
     ppv.set_actor_label("PostProcessVolume_HomeValley")
     ppv.set_folder_path("DL_LightingVFX")
@@ -1136,11 +1148,15 @@ def configure_lighting_and_vfx(
     if settings is not None:
         try:
             settings.set_editor_property("override_auto_exposure_min_brightness", True)
-            settings.set_editor_property("auto_exposure_min_brightness", -2.0)
+            settings.set_editor_property("auto_exposure_min_brightness", -1.5)
             settings.set_editor_property("override_auto_exposure_max_brightness", True)
             settings.set_editor_property("auto_exposure_max_brightness", 4.0)
             settings.set_editor_property("override_auto_exposure_bias", True)
             settings.set_editor_property("auto_exposure_bias", 0.5)
+            settings.set_editor_property("override_auto_exposure_speed_up", True)
+            settings.set_editor_property("auto_exposure_speed_up", 20.0)
+            settings.set_editor_property("override_auto_exposure_speed_down", True)
+            settings.set_editor_property("auto_exposure_speed_down", 20.0)
             ppv.set_editor_property("settings", settings)
         except Exception:
             pass

@@ -755,6 +755,13 @@ def build_m_murim_sky_cloud(mpc: unreal.MaterialParameterCollection) -> unreal.M
     MEL.delete_all_material_expressions(mat)
     mat.set_editor_property("material_domain", unreal.MaterialDomain.MD_VOLUME)
     mat.set_editor_property("blend_mode", unreal.BlendMode.BLEND_ADDITIVE)
+    _set_usage(mat, "MATUSAGE_VOLUMETRIC_CLOUD")
+    try:
+        mat.set_editor_property("used_with_volumetric_cloud", True)
+    except Exception:  # noqa: BLE001
+        pass
+    if not bool(mat.get_editor_property("used_with_volumetric_cloud")):
+        raise RuntimeError("M_MurimSkyCloud failed to set used_with_volumetric_cloud=True")
 
     mpc_cov = _mpc_param(mat, mpc, "CloudCoverage", -800, -180)
     mpc_wtime = _mpc_param(mat, mpc, "WindTime", -800, 40)
