@@ -38,15 +38,7 @@
       "Enabled": true
     },
     {
-      "Name": "WorldPartition",
-      "Enabled": true
-    },
-    {
       "Name": "Niagara",
-      "Enabled": true
-    },
-    {
-      "Name": "AutomationDriver",
       "Enabled": true
     },
     {
