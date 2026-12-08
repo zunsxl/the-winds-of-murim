@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Automated Playtest Harness (PT-01 .. PT-16) for packaged Win64 Test builds."""
+"""Automated Playtest Harness (PT-01 .. PT-16) for packaged Win64 Test/Development builds."""
 
 from __future__ import annotations
 
@@ -8,8 +8,10 @@ import json
 import math
 import os
 import re
+import struct
 import subprocess
 import sys
+import zlib
 from pathlib import Path
 from typing import Dict, List, Optional, Sequence, Tuple
 
@@ -21,6 +23,7 @@ DEFAULT_BASELINES_DIR = REPO_ROOT / "tests" / "playtest" / "baselines"
 PII_LEAK_RE = re.compile(
     r"(?:[A-Za-z]:\\{1,2}Users\\{1,2}[^\s\\]+|/(?:Users|home)/[^\s/]+)"
 )
+PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 
 PERF_BUDGETS = {
     "p95_frame_ms": 16.6,
@@ -37,7 +40,8 @@ def discover_scripts(scripts_dir: Path, filter_expr: Optional[str]) -> List[Path
         return []
     scripts = sorted(scripts_dir.glob("PT-*.json"))
     if filter_expr:
-        scripts = [s for s in scripts if filter_expr.lower() in s.stem.lower()]
+        pattern = re.compile(filter_expr, re.IGNORECASE)
+        scripts = [s for s in scripts if pattern.search(s.stem)]
     return scripts
 
 
@@ -66,20 +70,150 @@ def audit_artifact_privacy(artifact_path: Path) -> List[str]:
 
 
 def find_packaged_exe(explicit_exe: Optional[str]) -> Optional[Path]:
-    candidates: List[Path] = []
     if explicit_exe:
-        candidates.append(Path(explicit_exe))
+        cand = Path(explicit_exe)
+        return cand if cand.is_file() else None
+    candidates: List[Path] = []
     env_exe = os.environ.get("MURIM_TEST_EXE", "").strip()
     if env_exe:
         candidates.append(Path(env_exe))
     candidates.extend([
-        REPO_ROOT / "Saved" / "StagedBuilds" / "Windows" / "TheWindsOfMurim" / "Binaries" / "Win64" / "TheWindsOfMurim-Win64-Test.exe",
         REPO_ROOT / "Saved" / "StagedBuilds" / "Windows" / "TheWindsOfMurim.exe",
+        REPO_ROOT / "Saved" / "StagedBuilds" / "Windows" / "TheWindsOfMurim" / "Binaries" / "Win64" / "TheWindsOfMurim-Win64-Test.exe",
+        REPO_ROOT / "Saved" / "StagedBuilds" / "Windows" / "TheWindsOfMurim" / "Binaries" / "Win64" / "TheWindsOfMurim.exe",
     ])
     for cand in candidates:
         if cand.is_file():
             return cand
     return None
+
+
+def _paeth_predictor(a: int, b: int, c: int) -> int:
+    p = a + b - c
+    pa = abs(p - a)
+    pb = abs(p - b)
+    pc = abs(p - c)
+    if pa <= pb and pa <= pc:
+        return a
+    return b if pb <= pc else c
+
+
+def _parse_png_chunks(raw: bytes) -> Tuple[int, int, int, int, int, bytes, bytes]:
+    if not raw.startswith(PNG_SIGNATURE):
+        raise ValueError("Invalid PNG signature")
+    pos = len(PNG_SIGNATURE)
+    ihdr: Optional[bytes] = None
+    palette = b""
+    idat_parts: List[bytes] = []
+    while pos + 8 <= len(raw):
+        length, chunk_type = struct.unpack(">I4s", raw[pos : pos + 8])
+        pos += 8
+        if pos + length + 4 > len(raw):
+            raise ValueError("Truncated PNG chunk")
+        chunk_data = raw[pos : pos + length]
+        pos += length + 4
+        if chunk_type == b"IHDR":
+            ihdr = chunk_data
+        elif chunk_type == b"PLTE":
+            palette = chunk_data
+        elif chunk_type == b"IDAT":
+            idat_parts.append(chunk_data)
+        elif chunk_type == b"IEND":
+            break
+    if ihdr is None or len(ihdr) != 13 or not idat_parts:
+        raise ValueError("Missing IHDR or IDAT chunk")
+    width, height, bit_depth, color_type, comp, filt, interlace = struct.unpack(">IIBBBBB", ihdr)
+    if comp != 0 or filt != 0 or interlace != 0:
+        raise ValueError(f"Unsupported PNG compression/filter/interlace ({comp}/{filt}/{interlace})")
+    return width, height, bit_depth, color_type, interlace, palette, zlib.decompress(b"".join(idat_parts))
+
+
+def _unfilter_png_scanlines(raw_pixels: bytes, height: int, bpp: int, stride: int) -> List[bytes]:
+    expected_len = height * (1 + stride)
+    if len(raw_pixels) < expected_len:
+        raise ValueError("Truncated PNG image data")
+    rows: List[bytes] = []
+    prev = bytes(stride)
+    pos = 0
+    for _ in range(height):
+        ftype = raw_pixels[pos]
+        scan = raw_pixels[pos + 1 : pos + 1 + stride]
+        pos += 1 + stride
+        if ftype == 0:
+            prev = scan
+            rows.append(prev)
+            continue
+        out = bytearray(stride)
+        for i in range(stride):
+            a = out[i - bpp] if i >= bpp else 0
+            b = prev[i]
+            c = prev[i - bpp] if i >= bpp else 0
+            if ftype == 1:
+                out[i] = (scan[i] + a) & 0xFF
+            elif ftype == 2:
+                out[i] = (scan[i] + b) & 0xFF
+            elif ftype == 3:
+                out[i] = (scan[i] + ((a + b) >> 1)) & 0xFF
+            elif ftype == 4:
+                out[i] = (scan[i] + _paeth_predictor(a, b, c)) & 0xFF
+            else:
+                raise ValueError(f"Unsupported PNG filter type: {ftype}")
+        prev = bytes(out)
+        rows.append(prev)
+    return rows
+
+
+def _max_rgb_stdlib(png_path: Path) -> int:
+    width, height, bit_depth, color_type, _, palette, decompressed = _parse_png_chunks(png_path.read_bytes())
+    samples_map = {0: 1, 2: 3, 3: 1, 4: 2, 6: 4}
+    if color_type not in samples_map or bit_depth not in {8, 16} or width <= 0 or height <= 0:
+        raise ValueError(f"Unsupported PNG format (color_type={color_type}, bit_depth={bit_depth})")
+    samples = samples_map[color_type]
+    bytes_per_sample = bit_depth // 8
+    bpp = samples * bytes_per_sample
+    stride = width * bpp
+    rows = _unfilter_png_scanlines(decompressed, height, bpp, stride)
+    rgb_channels = 1 if color_type in {0, 3, 4} else 3
+    max_val = 0
+    for row in rows:
+        if color_type == 3:
+            for idx in row:
+                base = idx * 3
+                if base + 2 < len(palette):
+                    max_val = max(max_val, palette[base], palette[base + 1], palette[base + 2])
+        elif bytes_per_sample == 1:
+            for ch in range(rgb_channels):
+                ch_max = max(row[ch::bpp])
+                if ch_max > max_val:
+                    max_val = ch_max
+        else:
+            for x in range(0, stride, bpp):
+                for ch in range(rgb_channels):
+                    off = x + ch * 2
+                    val = (row[off] << 8) | row[off + 1]
+                    if val > max_val:
+                        max_val = val
+    return max_val
+
+
+def check_png_non_blank(png_path: Path) -> Tuple[bool, str]:
+    try:
+        from PIL import Image  # type: ignore
+
+        with Image.open(png_path) as img:
+            extrema = img.convert("RGB").getextrema()
+        max_rgb = max(ch_max for _, ch_max in extrema)
+    except ImportError:
+        try:
+            max_rgb = _max_rgb_stdlib(png_path)
+        except Exception as exc:  # noqa: BLE001
+            return False, f"Invalid PNG ({exc})"
+    except Exception as exc:  # noqa: BLE001
+        return False, f"Invalid PNG ({exc})"
+
+    if max_rgb <= 0:
+        return False, "All-black capture (max RGB == 0)"
+    return True, f"max_rgb={max_rgb}"
 
 
 def compare_capture_rmse(actual_png: Path, baseline_png: Path) -> Tuple[bool, str]:
@@ -137,14 +271,19 @@ def verify_evidence(
                 ok = False
                 notes.append(f"INVALID JSON in {art_name}: {exc}")
         elif art_path.suffix.lower() == ".png":
+            non_blank_ok, non_blank_msg = check_png_non_blank(art_path)
+            if not non_blank_ok:
+                ok = False
+                notes.append(f"{art_name}: BLANK/INVALID CAPTURE ({non_blank_msg})")
+                continue
             baseline = baselines_dir / art_name
             if baseline.is_file():
                 matched, msg = compare_capture_rmse(art_path, baseline)
-                notes.append(f"{art_name}: {msg}")
+                notes.append(f"{art_name}: {non_blank_msg}; {msg}")
                 if not matched:
                     ok = False
             else:
-                notes.append(f"{art_name}: UNBASELINED (routed for Designer sign-off)")
+                notes.append(f"{art_name}: {non_blank_msg}; UNBASELINED (routed for Designer sign-off)")
     return ok, notes
 
 
@@ -158,18 +297,34 @@ def run_single_playtest(
     res = script_data.get("resolution", [1920, 1080])
     res_x = int(res[0]) if isinstance(res, list) and len(res) == 2 else 1920
     res_y = int(res[1]) if isinstance(res, list) and len(res) == 2 else 1080
-    rel_script = script_path.relative_to(REPO_ROOT).as_posix()
+    try:
+        rel_script = script_path.resolve().relative_to(REPO_ROOT).as_posix()
+    except ValueError:
+        rel_script = script_path.as_posix()
+
+    for item in script_data.get("evidence", []) if isinstance(script_data.get("evidence"), list) else []:
+        stale = captures_dir / str(item)
+        if stale.is_file():
+            stale.unlink()
 
     cmd = [
         str(exe_path),
         f"-PlaytestScript={rel_script}",
         "-ForceSeed=20260101",
-        "-unattended",
-        "-nosound",
+        "-Windowed",
         f"-ResX={res_x}",
         f"-ResY={res_y}",
+        "-nosound",
+        "-unattended",
     ]
-    proc = subprocess.run(cmd, cwd=REPO_ROOT, capture_output=True, text=True, timeout=300)
+    proc = subprocess.run(
+        cmd,
+        cwd=REPO_ROOT,
+        stdin=subprocess.DEVNULL,
+        capture_output=True,
+        text=True,
+        timeout=300,
+    )
     if proc.returncode != 0:
         return False, f"Process exited with code {proc.returncode}"
 
@@ -179,15 +334,19 @@ def run_single_playtest(
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
     parser = argparse.ArgumentParser(description="Run The Winds of Murim PT-01..PT-16 playtests.")
-    parser.add_argument("--filter", default=None, help="Filter playtests by substring (e.g. PT-01)")
-    parser.add_argument("--exe", default=None, help="Path to packaged Win64 Test executable")
+    parser.add_argument("--filter", default=None, help="Regex filter for playtest IDs (e.g. 'PT-03|PT-08')")
+    parser.add_argument("--exe", default=None, help="Path to packaged Win64 Test/Development executable")
     parser.add_argument("--scripts-dir", type=Path, default=DEFAULT_SCRIPTS_DIR)
     parser.add_argument("--captures-dir", type=Path, default=DEFAULT_CAPTURES_DIR)
     parser.add_argument("--baselines-dir", type=Path, default=DEFAULT_BASELINES_DIR)
     parser.add_argument("--validate-only", action="store_true", help="Validate PT-* JSON scripts without running UE5")
     args = parser.parse_args(argv)
 
-    scripts = discover_scripts(args.scripts_dir, args.filter)
+    try:
+        scripts = discover_scripts(args.scripts_dir, args.filter)
+    except re.error as exc:
+        print(f"ERROR: Invalid --filter regex '{args.filter}': {exc}", file=sys.stderr)
+        return 2
     if not scripts:
         print(f"ERROR: No playtest scripts found under {args.scripts_dir}", file=sys.stderr)
         return 2
@@ -206,7 +365,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
 
     exe_path = find_packaged_exe(args.exe)
     if exe_path is None:
-        print("BLOCKED: Packaged Test executable not found. Pass --exe or set MURIM_TEST_EXE.", file=sys.stderr)
+        print("BLOCKED: Packaged executable not found. Pass --exe or set MURIM_TEST_EXE.", file=sys.stderr)
         return 2
 
     args.captures_dir.mkdir(parents=True, exist_ok=True)
