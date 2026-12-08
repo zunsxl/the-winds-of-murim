@@ -37,7 +37,7 @@ public:
 	bool TraceTerrainZ(double XCm, double YCm, double& OutZCm) const;
 
 	const FMurimCameraModel& GetCameraModel() const { return CameraModel; }
-	const FMurimCameraPose& GetPose() const { return CameraModel.GetPose(); }
+	const FMurimCameraPose& GetPose() const { return bTitleOrbitMode ? TitleOrbitPose : CameraModel.GetPose(); }
 	double GetLastMeasuredEyeClearanceCm() const { return LastMeasuredEyeClearanceCm; }
 	FVector GetEyeWorldLocation() const;
 
@@ -67,6 +67,7 @@ private:
 	FMurimCameraConfig CameraConfig;
 	FMurimValleyBoundsConfig BoundsConfig;
 	FMurimCameraModel CameraModel;
+	FMurimCameraPose TitleOrbitPose;
 
 	bool bTitleOrbitMode = true;
 	double TitleElapsedSec = 0.0;

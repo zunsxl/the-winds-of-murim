@@ -46,6 +46,7 @@ public:
 	bool IsPointerOverHud() const { return bPointerOverHud; }
 	bool IsWindowFocused() const { return bWindowFocused; }
 	bool IsLiveValleyInputEnabled() const { return SessionState == EMurimGameSessionState::LiveValley; }
+	bool IsEdgePanAllowed() const;
 
 	UInputMappingContext* GetLiveValleyMappingContext() const { return LiveValleyMappingContext; }
 	UInputMappingContext* GetModalUiMappingContext() const { return ModalUiMappingContext; }

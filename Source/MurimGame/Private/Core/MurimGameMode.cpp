@@ -36,25 +36,24 @@ void AMurimGameMode::EndPlay(const EEndPlayReason::Type EndPlayReason)
 
 AMurimCameraRig* AMurimGameMode::EnsureCameraRig()
 {
-	if (CachedCameraRig.IsValid())
-	{
-		return CachedCameraRig.Get();
-	}
 	UWorld* World = GetWorld();
 	if (!World)
 	{
 		return nullptr;
 	}
-	for (TActorIterator<AMurimCameraRig> It(World); It; ++It)
-	{
-		CachedCameraRig = *It;
-		break;
-	}
 	if (!CachedCameraRig.IsValid())
 	{
-		FActorSpawnParameters SpawnParams;
-		SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-		CachedCameraRig = World->SpawnActor<AMurimCameraRig>(AMurimCameraRig::StaticClass(), FVector::ZeroVector, FRotator::ZeroRotator, SpawnParams);
+		for (TActorIterator<AMurimCameraRig> It(World); It; ++It)
+		{
+			CachedCameraRig = *It;
+			break;
+		}
+		if (!CachedCameraRig.IsValid())
+		{
+			FActorSpawnParameters SpawnParams;
+			SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+			CachedCameraRig = World->SpawnActor<AMurimCameraRig>(AMurimCameraRig::StaticClass(), FVector::ZeroVector, FRotator::ZeroRotator, SpawnParams);
+		}
 	}
 	if (AMurimPlayerController* PC = Cast<AMurimPlayerController>(World->GetFirstPlayerController()))
 	{

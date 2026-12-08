@@ -25,6 +25,8 @@ AMurimCameraRig::AMurimCameraRig()
 
 	CameraComponent = CreateDefaultSubobject<UCameraComponent>(TEXT("CameraComponent"));
 	CameraComponent->SetupAttachment(SpringArm, USpringArmComponent::SocketName);
+
+	TitleOrbitPose = CameraModel.EvaluateTitleOrbit(0.0, 0.0);
 }
 
 void AMurimCameraRig::BeginPlay()
@@ -119,8 +121,8 @@ void AMurimCameraRig::StepTitleOrbit(float DeltaSeconds)
 	const FMurimCameraPose Preview = CameraModel.EvaluateTitleOrbit(TitleElapsedSec, 0.0);
 	double TerrainZ = 0.0;
 	TraceTerrainZ(Preview.FocusXCm, Preview.FocusYCm, TerrainZ);
-	const FMurimCameraPose Pose = CameraModel.EvaluateTitleOrbit(TitleElapsedSec, TerrainZ);
-	ApplyPoseAndSafetyProbe(Pose);
+	TitleOrbitPose = CameraModel.EvaluateTitleOrbit(TitleElapsedSec, TerrainZ);
+	ApplyPoseAndSafetyProbe(TitleOrbitPose);
 }
 
 void AMurimCameraRig::ApplyPoseAndSafetyProbe(const FMurimCameraPose& Pose)
@@ -206,7 +208,7 @@ bool AMurimCameraRig::RaycastGroundPlane(
 	{
 		return false;
 	}
-	const double PlaneZ = CameraModel.GetPose().FocusZCm;
+	const double PlaneZ = GetPose().FocusZCm;
 	const double T = (PlaneZ - static_cast<double>(RayOrigin.Z)) / static_cast<double>(RayDir.Z);
 	if (T <= 0.0)
 	{

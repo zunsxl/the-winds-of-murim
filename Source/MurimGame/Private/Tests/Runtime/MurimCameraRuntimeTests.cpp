@@ -92,7 +92,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(
 
 bool FMurimCameraInputT03Test::RunTest(const FString& Parameters)
 {
-	FMurimScopedTestWorld TestWorld(false);
+	FMurimScopedTestWorld TestWorld(false, AMurimGameMode::StaticClass());
 	UWorld* World = TestWorld.World;
 	TestNotNull(TEXT("T-ENG-03 Test World created"), World);
 	if (!World)
@@ -102,11 +102,11 @@ bool FMurimCameraInputT03Test::RunTest(const FString& Parameters)
 
 	FActorSpawnParameters SpawnParams;
 	SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-	AMurimGameMode* GM = World->SpawnActor<AMurimGameMode>(AMurimGameMode::StaticClass(), FVector::ZeroVector, FRotator::ZeroRotator, SpawnParams);
 	AMurimPlayerController* PC = World->SpawnActor<AMurimPlayerController>(AMurimPlayerController::StaticClass(), FVector::ZeroVector, FRotator::ZeroRotator, SpawnParams);
 	World->InitializeActorsForPlay(FURL());
 	World->BeginPlay();
 
+	AMurimGameMode* GM = World->GetAuthGameMode<AMurimGameMode>();
 	UMurimTimeWeatherSubsystem* TW = World->GetSubsystem<UMurimTimeWeatherSubsystem>();
 	AMurimCameraRig* Rig = GM ? GM->GetCameraRig() : nullptr;
 	TestNotNull(TEXT("T-ENG-03 GameMode valid"), GM);
@@ -118,7 +118,6 @@ bool FMurimCameraInputT03Test::RunTest(const FString& Parameters)
 		return false;
 	}
 
-	PC->SetCameraRig(Rig);
 	TestEqual(TEXT("T-ENG-03 Programmatic 14 Enhanced Input Actions"), PC->GetRegisteredActions().Num(), 14);
 	TestNotNull(TEXT("T-ENG-03 IMC_LiveValley created"), PC->GetLiveValleyMappingContext());
 	TestNotNull(TEXT("T-ENG-03 IMC_ModalUI created"), PC->GetModalUiMappingContext());
@@ -126,6 +125,9 @@ bool FMurimCameraInputT03Test::RunTest(const FString& Parameters)
 	// Verify Title orbit starts at theta=0 and drifts while clock stays stationary
 	TestTrue(TEXT("T-ENG-03 Starts in TitleOrbitMode"), Rig->IsTitleOrbitMode());
 	const FVector TitleStartPos = FVector(Rig->GetPose().FocusXCm, Rig->GetPose().FocusYCm, 0.0);
+	TestTrue(TEXT("T-ENG-03 Title orbit starts at theta=0 FocusX=16000"), FMath::IsNearlyEqual(Rig->GetPose().FocusXCm, 16000.0, 1.0));
+	TestTrue(TEXT("T-ENG-03 Title orbit starts at theta=0 FocusY=0"), FMath::IsNearlyEqual(Rig->GetPose().FocusYCm, 0.0, 1.0));
+	TestTrue(TEXT("T-ENG-03 Title orbit starts facing valley Yaw=180"), FMath::IsNearlyEqual(Rig->GetPose().YawDeg, 180.0, 0.5));
 	for (int32 i = 0; i < 80; ++i)
 	{
 		Rig->Tick(0.05f);
@@ -135,10 +137,12 @@ bool FMurimCameraInputT03Test::RunTest(const FString& Parameters)
 	TestTrue(TEXT("T-ENG-03 Title orbit moved > 200 cm"), FVector::Dist(TitleStartPos, TitleEndPos) > 200.0);
 	TestEqual(TEXT("T-ENG-03 Clock ticks == 0 during Title"), TW->GetClockModel().GetTotalTicks(), uint64(0));
 
-	// Start session, pause clock, and verify camera navigation still works
+	// Start session, pause clock, and verify camera navigation (CE-1..CE-9) still works
 	GM->StartNewSession();
 	TW->SetPaused(true);
 	const double HomeX = Rig->GetPose().FocusXCm;
+	const double HomePitch = Rig->GetPose().EffectivePitchDeg;
+	const double HomeArm = Rig->GetPose().ArmLengthCm;
 	PC->InjectSyntheticKeyAxis(1, 0, 1, 1, true);
 	PC->InjectSyntheticWheelNotches(1.0f);
 	for (int32 i = 0; i < 10; ++i)
@@ -147,7 +151,19 @@ bool FMurimCameraInputT03Test::RunTest(const FString& Parameters)
 	}
 	TestTrue(TEXT("T-ENG-03 Camera moved while simulation paused"), Rig->GetPose().FocusXCm > HomeX + 500.0);
 	TestTrue(TEXT("T-ENG-03 Camera yaw rotated while simulation paused"), Rig->GetPose().YawDeg > 10.0);
+	TestTrue(TEXT("T-ENG-03 Camera pitch tilted while simulation paused"), Rig->GetPose().EffectivePitchDeg > HomePitch + 5.0);
+	TestTrue(TEXT("T-ENG-03 Camera zoomed in while simulation paused"), Rig->GetPose().ArmLengthCm < HomeArm - 100.0);
 	TestTrue(TEXT("T-ENG-03 Clock remains paused"), TW->IsPaused());
+
+	// Verify Home transition (CE-9) works while paused
+	PC->ClearHeldInputs();
+	Rig->RequestHomeTransition();
+	for (int32 i = 0; i < 15; ++i)
+	{
+		PC->PlayerTick(0.05f);
+	}
+	TestTrue(TEXT("T-ENG-03 Home transition returns FocusX while paused"), FMath::IsNearlyEqual(Rig->GetPose().FocusXCm, HomeX, 5.0));
+	TestTrue(TEXT("T-ENG-03 Clock remains paused after Home transition"), TW->IsPaused());
 
 	return true;
 }
@@ -160,8 +176,9 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(
 
 bool FMurimFocusAndInputClearT04Test::RunTest(const FString& Parameters)
 {
-	FMurimScopedTestWorld TestWorld(false);
+	FMurimScopedTestWorld TestWorld(false, AMurimGameMode::StaticClass());
 	UWorld* World = TestWorld.World;
+	TestNotNull(TEXT("T-ENG-04 Test World created"), World);
 	if (!World)
 	{
 		return false;
@@ -169,19 +186,23 @@ bool FMurimFocusAndInputClearT04Test::RunTest(const FString& Parameters)
 
 	FActorSpawnParameters SpawnParams;
 	SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-	AMurimGameMode* GM = World->SpawnActor<AMurimGameMode>(AMurimGameMode::StaticClass(), FVector::ZeroVector, FRotator::ZeroRotator, SpawnParams);
 	AMurimPlayerController* PC = World->SpawnActor<AMurimPlayerController>(AMurimPlayerController::StaticClass(), FVector::ZeroVector, FRotator::ZeroRotator, SpawnParams);
 	World->InitializeActorsForPlay(FURL());
 	World->BeginPlay();
 
+	AMurimGameMode* GM = World->GetAuthGameMode<AMurimGameMode>();
 	UMurimTimeWeatherSubsystem* TW = World->GetSubsystem<UMurimTimeWeatherSubsystem>();
 	AMurimCameraRig* Rig = GM ? GM->GetCameraRig() : nullptr;
+	TestNotNull(TEXT("T-ENG-04 GameMode valid"), GM);
+	TestNotNull(TEXT("T-ENG-04 PlayerController valid"), PC);
+	TestNotNull(TEXT("T-ENG-04 CameraRig valid"), Rig);
+	TestNotNull(TEXT("T-ENG-04 TimeWeather subsystem valid"), TW);
 	if (!GM || !PC || !Rig || !TW)
 	{
 		return false;
 	}
-	PC->SetCameraRig(Rig);
 	GM->StartNewSession();
+	TestTrue(TEXT("T-ENG-04 Edge-pan allowed in LiveValley"), PC->IsEdgePanAllowed());
 
 	// Case A: Hold W + Q + RMB drag, then press Esc -> inputs and drag cursor clear immediately
 	PC->InjectSyntheticKeyAxis(1, 0, -1, 0, false);
@@ -190,10 +211,12 @@ bool FMurimFocusAndInputClearT04Test::RunTest(const FString& Parameters)
 
 	GM->HandleEscapePressed();
 	TestFalse(TEXT("T-ENG-04 Camera drag cursor reverted on Esc"), PC->IsCameraDragActive());
+	TestFalse(TEXT("T-ENG-04 Edge-pan suspended while Esc menu open"), PC->IsEdgePanAllowed());
 	GM->HandleEscapePressed(); // Close menu
 	const FMurimCameraPose PoseAfterClose = Rig->GetPose();
 	PC->PlayerTick(0.05f);
 	TestEqual(TEXT("T-ENG-04 Zero post-Esc camera X drift"), Rig->GetPose().FocusXCm, PoseAfterClose.FocusXCm);
+	TestEqual(TEXT("T-ENG-04 Zero post-Esc camera Y drift"), Rig->GetPose().FocusYCm, PoseAfterClose.FocusYCm);
 	TestEqual(TEXT("T-ENG-04 Zero post-Esc camera yaw drift"), Rig->GetPose().YawDeg, PoseAfterClose.YawDeg);
 
 	// Case B: OS focus loss auto-pauses clock and clears held inputs; remains paused on return
@@ -204,7 +227,11 @@ bool FMurimFocusAndInputClearT04Test::RunTest(const FString& Parameters)
 	PC->SimulateApplicationFocusChanged(false);
 	TestFalse(TEXT("T-ENG-04 Window focus false"), PC->IsWindowFocused());
 	TestFalse(TEXT("T-ENG-04 Drag cleared on focus loss"), PC->IsCameraDragActive());
+	TestFalse(TEXT("T-ENG-04 Edge-pan suspended on focus loss"), PC->IsEdgePanAllowed());
 	TestTrue(TEXT("T-ENG-04 Clock auto-paused on OS focus loss"), TW->IsPaused());
+	const FMurimCameraPose PoseWhileUnfocused = Rig->GetPose();
+	PC->PlayerTick(0.05f);
+	TestEqual(TEXT("T-ENG-04 Zero camera movement while unfocused"), Rig->GetPose().FocusXCm, PoseWhileUnfocused.FocusXCm);
 
 	PC->SimulateApplicationFocusChanged(true);
 	TestTrue(TEXT("T-ENG-04 Window focus restored"), PC->IsWindowFocused());
@@ -212,6 +239,7 @@ bool FMurimFocusAndInputClearT04Test::RunTest(const FString& Parameters)
 	const FMurimCameraPose PoseOnReturn = Rig->GetPose();
 	PC->PlayerTick(0.05f);
 	TestEqual(TEXT("T-ENG-04 Zero drift after OS focus return"), Rig->GetPose().FocusXCm, PoseOnReturn.FocusXCm);
+	TestEqual(TEXT("T-ENG-04 Zero yaw drift after OS focus return"), Rig->GetPose().YawDeg, PoseOnReturn.YawDeg);
 
 	return true;
 }

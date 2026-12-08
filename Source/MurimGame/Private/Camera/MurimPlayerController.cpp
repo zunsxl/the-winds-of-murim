@@ -4,6 +4,8 @@
 #include "Core/MurimConstants.h"
 #include "Core/MurimGameMode.h"
 #include "Core/MurimTimeWeatherSubsystem.h"
+#include "Engine/Engine.h"
+#include "Engine/GameViewportClient.h"
 #include "Engine/LocalPlayer.h"
 #include "Engine/World.h"
 #include "EnhancedInputComponent.h"
@@ -73,6 +75,10 @@ void AMurimPlayerController::BeginPlay()
 	UMurimConfigFileLoader::LoadCameraConfig(CachedCameraConfig);
 
 	CreateProgrammaticInputAssets();
+	if (!PlayerInput)
+	{
+		InitInputSystem();
+	}
 	RefreshInputMappingPriority();
 
 	FInputModeGameAndUI InputMode;
@@ -332,7 +338,10 @@ void AMurimPlayerController::InjectSyntheticWheelNotches(float Notches)
 
 void AMurimPlayerController::PlayerTick(float DeltaTime)
 {
-	Super::PlayerTick(DeltaTime);
+	if (PlayerInput)
+	{
+		Super::PlayerTick(DeltaTime);
+	}
 
 	AMurimCameraRig* Rig = CachedCameraRig.Get();
 	if (!Rig || !IsLiveValleyInputEnabled() || !bWindowFocused)
@@ -352,7 +361,7 @@ void AMurimPlayerController::PlayerTick(float DeltaTime)
 	if (const UMurimUserSettings* Settings = UMurimUserSettings::Get())
 	{
 		CamIn.Sensitivity = static_cast<double>(Settings->GetCameraSensitivity());
-		if (Settings->IsScreenEdgePanningEnabled() && !bPointerOverHud)
+		if (IsEdgePanAllowed())
 		{
 			ComputeEdgePanInput(CamIn.EdgePanX, CamIn.EdgePanY);
 		}
@@ -484,6 +493,16 @@ void AMurimPlayerController::ComputeRmbGroundDelta(double& OutDeltaXCm, double& 
 		}
 	}
 	PrevDragCursorPx = CurrPx;
+}
+
+bool AMurimPlayerController::IsEdgePanAllowed() const
+{
+	if (!IsLiveValleyInputEnabled() || !bWindowFocused || bPointerOverHud)
+	{
+		return false;
+	}
+	const UMurimUserSettings* Settings = UMurimUserSettings::Get();
+	return !Settings || Settings->IsScreenEdgePanningEnabled();
 }
 
 void AMurimPlayerController::UpdateCameraDragCursorState()
