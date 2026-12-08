@@ -1,0 +1,75 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "UI/MurimBaseWidget.h"
+#include "UI/MurimUIStyleHelper.h"
+#include "MurimTitleScreenWidget.generated.h"
+
+class UBorder;
+class UImage;
+class UTextBlock;
+
+/**
+ * Ink-and-paper Title Screen overlay (ART-011) presenting Start, Settings, and Quit
+ * over the live drifting home valley while leaving >= 65% of the valley visible.
+ */
+UCLASS()
+class MURIMGAME_API UMurimTitleScreenWidget : public UMurimBaseWidget
+{
+	GENERATED_BODY()
+
+public:
+	UMurimTitleScreenWidget(const FObjectInitializer& ObjectInitializer);
+
+	UFUNCTION()
+	void ClickStart();
+
+	UFUNCTION()
+	void ClickSettings();
+
+	UFUNCTION()
+	void ClickQuit();
+
+	UButton* GetStartButton() const { return StartBtn.Button; }
+	UButton* GetSettingsButton() const { return SettingsBtn.Button; }
+	UButton* GetQuitButton() const { return QuitBtn.Button; }
+	FString GetWordmarkTitleText() const;
+	float GetOverlayCoverageFraction() const { return 0.18f; }
+
+protected:
+	virtual void BuildWidgetTree() override;
+	virtual void ApplyThemeStyles() override;
+	virtual void NativeConstruct() override;
+	virtual void NativeDestruct() override;
+
+private:
+	UFUNCTION()
+	void HandleStartClicked();
+
+	UFUNCTION()
+	void HandleSettingsClicked();
+
+	UFUNCTION()
+	void HandleQuitClicked();
+
+	UPROPERTY()
+	TObjectPtr<UBorder> TitlePanelBorder = nullptr;
+
+	UPROPERTY()
+	TObjectPtr<UImage> WordmarkImage = nullptr;
+
+	UPROPERTY()
+	TObjectPtr<UTextBlock> WordmarkFallbackText = nullptr;
+
+	UPROPERTY()
+	TObjectPtr<UImage> DividerImage = nullptr;
+
+	UPROPERTY()
+	FMurimInkButtonRefs StartBtn;
+
+	UPROPERTY()
+	FMurimInkButtonRefs SettingsBtn;
+
+	UPROPERTY()
+	FMurimInkButtonRefs QuitBtn;
+};
