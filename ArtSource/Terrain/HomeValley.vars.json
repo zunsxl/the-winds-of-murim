@@ -1,0 +1,68 @@
+{
+  "schemaVersion": 1,
+  "regionName": "HomeValley",
+  "seed": 20260101,
+  "resolution": 2521,
+  "vertexSpacingCm": 100.0,
+  "landscapeHalfExtentCm": 126000.0,
+  "landscapeZScale": 100.0,
+  "u16ZeroElevation": 32768,
+  "u16UnitsPerMeter": 128.0,
+  "playableBoundsCm": {
+    "minX": -70000.0,
+    "maxX": 70000.0,
+    "minY": -70000.0,
+    "maxY": 70000.0
+  },
+  "coordinateConvention": {
+    "northAxis": "+X",
+    "eastAxis": "+Y",
+    "upAxis": "+Z",
+    "pixelXToWorldX": "world_x_m = -1260.0 + col * 1.0",
+    "pixelYToWorldY": "world_y_m = -1260.0 + row * 1.0"
+  },
+  "elevationTargetsMeters": {
+    "valleyFloorMin": 4.0,
+    "valleyFloorMax": 15.0,
+    "eastPoolsideMeadowMin": 4.5,
+    "eastPoolsideMeadowMax": 14.0,
+    "lowerSectBench": 52.0,
+    "upperSectBench": 80.0,
+    "springElevation": 135.0,
+    "naturalPoolElevation": 4.0,
+    "outerRidgeMin": 160.0,
+    "outerRidgeMax": 240.0
+  },
+  "streamWaypointsMeters": [
+    [680.0, 560.0, 152.0, 9.0],
+    [560.0, 460.0, 135.0, 11.0],
+    [450.0, 375.0, 96.0, 13.0],
+    [330.0, 275.0, 56.0, 15.0],
+    [200.0, 175.0, 26.0, 17.0],
+    [70.0, 95.0, 12.5, 19.0],
+    [-40.0, 65.0, 8.0, 21.0],
+    [-145.0, 105.0, 5.8, 22.0],
+    [-255.0, 175.0, 4.4, 26.0],
+    [-340.0, 210.0, 4.0, 62.0],
+    [-435.0, 235.0, 3.6, 26.0],
+    [-560.0, 285.0, 2.9, 22.0],
+    [-700.0, 345.0, 2.2, 22.0],
+    [-950.0, 415.0, 1.4, 24.0],
+    [-1260.0, 470.0, 0.8, 26.0]
+  ],
+  "naturalPoolMeters": {
+    "centerX": -340.0,
+    "centerY": 210.0,
+    "waterSurfaceZ": 4.0,
+    "bedDepth": 1.8,
+    "radiusX": 74.0,
+    "radiusY": 58.0,
+    "rotationDeg": -22.0
+  },
+  "erosion": {
+    "thermalIterations": 14,
+    "talusAngleDeg": 36.0,
+    "hydraulicBlurSigma": 1.35,
+    "detailNoiseAmplitudeM": 3.2
+  }
+}
