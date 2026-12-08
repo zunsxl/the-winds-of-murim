@@ -78,6 +78,7 @@ private:
 
 	void ComputeEdgePanInput(double& OutEdgeX, double& OutEdgeY) const;
 	void ComputeRmbGroundDelta(double& OutDeltaXCm, double& OutDeltaYCm);
+	void ComputeMmbDragDelta(double& OutDeltaXPx, double& OutDeltaYPx);
 	void UpdateCameraDragCursorState();
 	void HandleApplicationActivationChanged(bool bIsFocused);
 	void HandleViewportResized(FViewport* InViewport, uint32 ResizeFlags);

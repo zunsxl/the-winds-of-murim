@@ -375,23 +375,7 @@ void AMurimPlayerController::PlayerTick(float DeltaTime)
 		}
 		if (bMmbHeld)
 		{
-			double MouseX = 0.0;
-			double MouseY = 0.0;
-			if (!SyntheticDragDeltaPx.IsZero())
-			{
-				CamIn.MmbDeltaXPx = static_cast<double>(SyntheticDragDeltaPx.X);
-				CamIn.MmbDeltaYPx = static_cast<double>(SyntheticDragDeltaPx.Y);
-			}
-			else if (GetMousePosition(MouseX, MouseY))
-			{
-				if (bHasPrevDragCursor)
-				{
-					CamIn.MmbDeltaXPx = MouseX - static_cast<double>(PrevDragCursorPx.X);
-					CamIn.MmbDeltaYPx = MouseY - static_cast<double>(PrevDragCursorPx.Y);
-				}
-				PrevDragCursorPx = FVector2D(MouseX, MouseY);
-				bHasPrevDragCursor = true;
-			}
+			ComputeMmbDragDelta(CamIn.MmbDeltaXPx, CamIn.MmbDeltaYPx);
 		}
 		SyntheticDragDeltaPx = FVector2D::ZeroVector;
 	}
@@ -493,6 +477,29 @@ void AMurimPlayerController::ComputeRmbGroundDelta(double& OutDeltaXCm, double& 
 		}
 	}
 	PrevDragCursorPx = CurrPx;
+}
+
+void AMurimPlayerController::ComputeMmbDragDelta(double& OutDeltaXPx, double& OutDeltaYPx)
+{
+	if (!SyntheticDragDeltaPx.IsZero())
+	{
+		OutDeltaXPx = static_cast<double>(SyntheticDragDeltaPx.X);
+		OutDeltaYPx = static_cast<double>(SyntheticDragDeltaPx.Y);
+		return;
+	}
+	double MouseX = 0.0;
+	double MouseY = 0.0;
+	if (!GetMousePosition(MouseX, MouseY))
+	{
+		return;
+	}
+	if (bHasPrevDragCursor)
+	{
+		OutDeltaXPx = MouseX - static_cast<double>(PrevDragCursorPx.X);
+		OutDeltaYPx = MouseY - static_cast<double>(PrevDragCursorPx.Y);
+	}
+	PrevDragCursorPx = FVector2D(MouseX, MouseY);
+	bHasPrevDragCursor = true;
 }
 
 bool AMurimPlayerController::IsEdgePanAllowed() const
