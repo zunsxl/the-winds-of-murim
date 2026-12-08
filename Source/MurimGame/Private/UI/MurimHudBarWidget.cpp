@@ -46,7 +46,7 @@ void UMurimHudBarWidget::BuildWidgetTree()
 	WidgetTree->RootWidget = RootCanvas;
 
 	HudBarBorder = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("HudBarFrame"));
-	HudBarBorder->SetPadding(FMargin(14.0f, 8.0f));
+	HudBarBorder->SetPadding(FMargin(10.0f, 6.0f));
 	HudBarBorder->SetVisibility(ESlateVisibility::Visible);
 	if (UCanvasPanelSlot* BarSlot = RootCanvas->AddChildToCanvas(HudBarBorder))
 	{
@@ -59,12 +59,12 @@ void UMurimHudBarWidget::BuildWidgetTree()
 	HudBarBorder->SetContent(BarRow);
 
 	CalendarText = Helper->ConstructStyledText(WidgetTree, TEXT("HudCalendarText"), TEXT("Year 1 \u00B7 Spring \u00B7 Day 1"), BodyPt);
-	AddRowItem(BarRow, CalendarText, FMargin(4.0f, 0.0f, 10.0f, 0.0f));
+	AddRowItem(BarRow, CalendarText, FMargin(2.0f, 0.0f, 6.0f, 0.0f));
 
 	SeasonIconImage = WidgetTree->ConstructWidget<UImage>(UImage::StaticClass(), TEXT("HudSeasonIcon"));
-	AddRowItem(BarRow, SeasonIconImage, FMargin(2.0f, 0.0f, 4.0f, 0.0f));
+	AddRowItem(BarRow, SeasonIconImage, FMargin(0.0f, 0.0f, 4.0f, 0.0f));
 	SeasonLabelText = Helper->ConstructStyledText(WidgetTree, TEXT("HudSeasonLabel"), TEXT("Spring"), BodyPt);
-	AddRowItem(BarRow, SeasonLabelText, FMargin(0.0f, 0.0f, 12.0f, 0.0f));
+	AddRowItem(BarRow, SeasonLabelText, FMargin(0.0f, 0.0f, 8.0f, 0.0f));
 
 	USizeBox* DialSizer = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("HudDialSizer"));
 	DialSizer->SetWidthOverride(34.0f);
@@ -75,15 +75,15 @@ void UMurimHudBarWidget::BuildWidgetTree()
 	SunMoonDialNeedleImage = WidgetTree->ConstructWidget<UImage>(UImage::StaticClass(), TEXT("HudDialNeedle"));
 	DialOverlay->AddChildToOverlay(SunMoonDialBgImage);
 	DialOverlay->AddChildToOverlay(SunMoonDialNeedleImage);
-	AddRowItem(BarRow, DialSizer, FMargin(2.0f, 0.0f, 6.0f, 0.0f));
+	AddRowItem(BarRow, DialSizer, FMargin(0.0f, 0.0f, 4.0f, 0.0f));
 
 	DayPhaseLabelText = Helper->ConstructStyledText(WidgetTree, TEXT("HudDayPhaseLabel"), TEXT("Day"), BodyPt);
-	AddRowItem(BarRow, DayPhaseLabelText, FMargin(0.0f, 0.0f, 12.0f, 0.0f));
+	AddRowItem(BarRow, DayPhaseLabelText, FMargin(0.0f, 0.0f, 8.0f, 0.0f));
 
 	WeatherIconImage = WidgetTree->ConstructWidget<UImage>(UImage::StaticClass(), TEXT("HudWeatherIcon"));
-	AddRowItem(BarRow, WeatherIconImage, FMargin(2.0f, 0.0f, 4.0f, 0.0f));
+	AddRowItem(BarRow, WeatherIconImage, FMargin(0.0f, 0.0f, 4.0f, 0.0f));
 	WeatherLabelText = Helper->ConstructStyledText(WidgetTree, TEXT("HudWeatherLabel"), TEXT("Clear"), BodyPt);
-	AddRowItem(BarRow, WeatherLabelText, FMargin(0.0f, 0.0f, 12.0f, 0.0f));
+	AddRowItem(BarRow, WeatherLabelText, FMargin(0.0f, 0.0f, 8.0f, 0.0f));
 
 	BuildClockButtonsSection(BarRow, Helper, Helper->GetTheme().BodySmallPt);
 }
@@ -100,7 +100,7 @@ void UMurimHudBarWidget::BuildClockButtonsSection(UHorizontalBox* BarRow, UMurim
 	AddRowItem(BarRow, NormalBtn.OuterFrame, FMargin(2.0f, 0.0f));
 	AddRowItem(BarRow, FastBtn.OuterFrame, FMargin(2.0f, 0.0f));
 	AddRowItem(BarRow, FastestBtn.OuterFrame, FMargin(2.0f, 0.0f));
-	AddRowItem(BarRow, MenuBtn.OuterFrame, FMargin(10.0f, 0.0f, 2.0f, 0.0f));
+	AddRowItem(BarRow, MenuBtn.OuterFrame, FMargin(6.0f, 0.0f, 2.0f, 0.0f));
 }
 
 void UMurimHudBarWidget::ApplyThemeStyles()

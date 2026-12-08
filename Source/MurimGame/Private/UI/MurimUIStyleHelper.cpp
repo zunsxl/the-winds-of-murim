@@ -344,17 +344,36 @@ UTexture2D* UMurimUIStyleHelper::ResolveTexture(const FString& AssetPath)
 
 UFont* UMurimUIStyleHelper::ResolveFontAsset(const FString& AssetPath)
 {
-	const FString PackageName = FPackageName::ObjectPathToPackageName(FString(AssetPath));
+	if (AssetPath.IsEmpty())
+	{
+		return nullptr;
+	}
+	const FString PackageName = FPackageName::ObjectPathToPackageName(AssetPath);
 	if (PackageName.IsEmpty() || !FPackageName::DoesPackageExist(PackageName))
 	{
 		return nullptr;
 	}
 	UObject* Loaded = LoadObject<UObject>(nullptr, *AssetPath);
+	UFontFace* FaceAsset = Cast<UFontFace>(Loaded);
 	if (UFont* FontAsset = Cast<UFont>(Loaded))
 	{
-		return FontAsset;
+		const FCompositeFont* Composite = FontAsset->GetCompositeFont();
+		if (Composite && Composite->DefaultTypeface.Fonts.Num() > 0)
+		{
+			return FontAsset;
+		}
+		// Imported UFont assets may have an empty DefaultTypeface; resolve the sibling *_Face UFontFace.
+		const FString SiblingPackage = PackageName + TEXT("_Face");
+		if (FPackageName::DoesPackageExist(SiblingPackage))
+		{
+			const FString SiblingObjectPath = FString::Printf(
+				TEXT("%s.%s"),
+				*SiblingPackage,
+				*FPackageName::GetLongPackageAssetName(SiblingPackage));
+			FaceAsset = LoadObject<UFontFace>(nullptr, *SiblingObjectPath);
+		}
 	}
-	if (UFontFace* FaceAsset = Cast<UFontFace>(Loaded))
+	if (FaceAsset)
 	{
 		UFont* Wrapper = NewObject<UFont>(this);
 		Wrapper->FontCacheType = EFontCacheType::Runtime;
@@ -372,7 +391,7 @@ FSlateFontInfo UMurimUIStyleHelper::BuildDisplayFontInfo(int32 PointSize) const
 	const float ClampedPt = static_cast<float>(FMath::Clamp(PointSize, 10, 72));
 	if (CachedDisplayFont)
 	{
-		return FSlateFontInfo(CachedDisplayFont, ClampedPt);
+		return FSlateFontInfo(CachedDisplayFont, ClampedPt, FName(TEXT("Regular")));
 	}
 	return FCoreStyle::GetDefaultFontStyle(TEXT("Bold"), ClampedPt);
 }
@@ -382,7 +401,7 @@ FSlateFontInfo UMurimUIStyleHelper::BuildBodyFontInfo(int32 PointSize) const
 	const float ClampedPt = static_cast<float>(FMath::Clamp(PointSize, 10, 48));
 	if (CachedBodyFont)
 	{
-		return FSlateFontInfo(CachedBodyFont, ClampedPt);
+		return FSlateFontInfo(CachedBodyFont, ClampedPt, FName(TEXT("Regular")));
 	}
 	return FCoreStyle::GetDefaultFontStyle(TEXT("Regular"), ClampedPt);
 }
