@@ -23,6 +23,7 @@ class MURIMGAME_API UMurimHudBarWidget : public UMurimBaseWidget
 public:
 	UMurimHudBarWidget(const FObjectInitializer& ObjectInitializer);
 
+	void BindToTimeWeather(UMurimTimeWeatherSubsystem* InTimeWeather);
 	void RefreshFromTimeWeather();
 
 	UFUNCTION()
@@ -61,6 +62,7 @@ protected:
 	virtual void NativeDestruct() override;
 
 private:
+	void UnbindTimeWeather();
 	void BuildClockButtonsSection(class UHorizontalBox* BarRow, UMurimUIStyleHelper* Helper, int32 BodyPt);
 	void UpdateClockButtonStates(bool bPaused, EMurimClockSpeed ActiveSpeed);
 	void ApplySeasonDisplay(EMurimSeason Season, UMurimUIStyleHelper* Helper);

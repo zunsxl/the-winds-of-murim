@@ -2,6 +2,7 @@
 #include "Automation/MurimPlaytestHookSubsystem.h"
 #include "Camera/MurimPlayerController.h"
 #include "Core/MurimGameMode.h"
+#include "Core/MurimTimeWeatherSubsystem.h"
 #include "Engine/Engine.h"
 #include "Engine/GameInstance.h"
 #include "Engine/GameViewportClient.h"
@@ -62,6 +63,15 @@ void UMurimUISubsystem::Deinitialize()
 		Hooks->ClearUiHookHandler();
 	}
 #endif
+
+	if (HudBarWidget)
+	{
+		HudBarWidget->BindToTimeWeather(nullptr);
+	}
+	if (CursorWidget)
+	{
+		CursorWidget->BindToPlayerController(nullptr);
+	}
 
 	RemoveWidgetCleanly(TitleScreenWidget);
 	RemoveWidgetCleanly(HudBarWidget);
@@ -185,6 +195,14 @@ void UMurimUISubsystem::BindWorldDelegates(UWorld& World)
 		if (CompassWidget)
 		{
 			CompassWidget->SetCameraRig(GM->GetCameraRig());
+		}
+	}
+
+	if (UMurimTimeWeatherSubsystem* TW = World.GetSubsystem<UMurimTimeWeatherSubsystem>())
+	{
+		if (HudBarWidget)
+		{
+			HudBarWidget->BindToTimeWeather(TW);
 		}
 	}
 

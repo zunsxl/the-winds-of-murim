@@ -29,6 +29,7 @@ public:
 	void HandleSimulatedMouseLeave(const FPointerEvent& MouseEvent);
 
 protected:
+	void BuildWidgetTreeIfNeeded();
 	virtual TSharedRef<SWidget> RebuildWidget() override;
 	virtual void BuildWidgetTree() {}
 	virtual void ApplyThemeStyles() {}

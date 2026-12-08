@@ -180,9 +180,10 @@ void UMurimHudBarWidget::NativeConstruct()
 	{
 		if (UMurimTimeWeatherSubsystem* TW = World->GetSubsystem<UMurimTimeWeatherSubsystem>())
 		{
-			CachedTimeWeather = TW;
-			if (!TimeWeatherChangedHandle.IsValid())
+			if (CachedTimeWeather.Get() != TW || !TimeWeatherChangedHandle.IsValid())
 			{
+				UnbindTimeWeather();
+				CachedTimeWeather = TW;
 				TimeWeatherChangedHandle = TW->OnTimeWeatherChanged().AddUObject(this, &UMurimHudBarWidget::RefreshFromTimeWeather);
 			}
 		}
@@ -217,7 +218,40 @@ void UMurimHudBarWidget::NativeDestruct()
 		TW->OnTimeWeatherChanged().Remove(TimeWeatherChangedHandle);
 	}
 	TimeWeatherChangedHandle.Reset();
+	CachedTimeWeather.Reset();
 	Super::NativeDestruct();
+}
+
+void UMurimHudBarWidget::UnbindTimeWeather()
+{
+	if (UMurimTimeWeatherSubsystem* OldTW = CachedTimeWeather.Get())
+	{
+		if (TimeWeatherChangedHandle.IsValid())
+		{
+			OldTW->OnTimeWeatherChanged().Remove(TimeWeatherChangedHandle);
+		}
+	}
+	TimeWeatherChangedHandle.Reset();
+	CachedTimeWeather.Reset();
+}
+
+void UMurimHudBarWidget::BindToTimeWeather(UMurimTimeWeatherSubsystem* InTimeWeather)
+{
+	if (CachedTimeWeather.Get() == InTimeWeather && (!InTimeWeather || TimeWeatherChangedHandle.IsValid()))
+	{
+		if (InTimeWeather)
+		{
+			RefreshFromTimeWeather();
+		}
+		return;
+	}
+	UnbindTimeWeather();
+	CachedTimeWeather = InTimeWeather;
+	if (InTimeWeather)
+	{
+		TimeWeatherChangedHandle = InTimeWeather->OnTimeWeatherChanged().AddUObject(this, &UMurimHudBarWidget::RefreshFromTimeWeather);
+		RefreshFromTimeWeather();
+	}
 }
 
 void UMurimHudBarWidget::RefreshFromTimeWeather()

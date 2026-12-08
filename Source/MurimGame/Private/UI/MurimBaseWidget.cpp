@@ -27,11 +27,11 @@ void UMurimBaseWidget::EnsureWidgetTreeBuilt()
 	if (!bTreeBuilt)
 	{
 		Initialize();
-		TakeWidget();
+		BuildWidgetTreeIfNeeded();
 	}
 }
 
-TSharedRef<SWidget> UMurimBaseWidget::RebuildWidget()
+void UMurimBaseWidget::BuildWidgetTreeIfNeeded()
 {
 	if (WidgetTree && WidgetTree->RootWidget == nullptr)
 	{
@@ -40,6 +40,11 @@ TSharedRef<SWidget> UMurimBaseWidget::RebuildWidget()
 		bTreeBuilt = true;
 		ApplyThemeStyles();
 	}
+}
+
+TSharedRef<SWidget> UMurimBaseWidget::RebuildWidget()
+{
+	BuildWidgetTreeIfNeeded();
 	return Super::RebuildWidget();
 }
 
