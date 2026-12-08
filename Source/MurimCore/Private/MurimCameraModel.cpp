@@ -174,11 +174,12 @@ void FMurimCameraModel::ApplyManualControls(double FrameDt, const FMurimCameraIn
 
 	ApplyWheelAndPitch(FrameDt, Input, EffSens);
 
+	// Evaluate panning against the frame-start yaw so simultaneous yaw+pan scales linearly with Sensitivity.
+	ApplyPanAndPerimeterClamp(FrameDt, Input, EffSens);
+
 	const double KeyYawDelta = static_cast<double>(Input.YawAxis) * CameraConfig.YawKeyRateDegPerSec * FrameDt * EffSens;
 	const double MmbYawDelta = Input.MmbDeltaXPx * CameraConfig.MmbYawDegPerPx * EffSens;
 	Pose.YawDeg = MurimCoreMath::WrapAngle360(Pose.YawDeg + KeyYawDelta + MmbYawDelta);
-
-	ApplyPanAndPerimeterClamp(FrameDt, Input, EffSens);
 }
 
 void FMurimCameraModel::ApplyWheelAndPitch(double FrameDt, const FMurimCameraInput& Input, double EffSens)
