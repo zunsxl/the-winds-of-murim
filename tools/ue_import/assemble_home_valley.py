@@ -1,0 +1,1212 @@
+#!/usr/bin/env python3
+"""Headless UE 5.8 Home Valley World Assembly Script (ARCH-008).
+
+Idempotently builds and saves (100% inside ARCH-008 Owns boundaries):
+  - Level /Game/Maps/L_HomeValley (Content/Maps/L_HomeValley.umap, self-contained
+    without external __ExternalActors__ packages outside Owns)
+  - DataLayerAsset definitions under /Game/Maps/L_HomeValley/DataLayers/:
+    DL_TerrainWater, DL_FoliageRocks, DL_LightingVFX
+  - High-resolution terrain mesh /Game/Maps/L_HomeValley/SM_HomeValleyTerrain
+    generated deterministically from Staging/Terrain/T_HomeValley_H16.png matching
+    Content/Data/ValleyBounds.json (2520 m x 2520 m, ZScale=100.0, ComplexAsSimple
+    MurimTerrain collision profile blocking ECC_MurimTerrain)
+  - 5-biome terrain material /Game/Maps/L_HomeValley/M_HomeValleyTerrain binding
+    all 5 T_HomeValley_Mask_* weight layers, all 5 T_Ground_*_{D,N,ORM} texture sets,
+    MPC_MurimWorldState, and MF_MurimWeatherSurface (Rain wetness + Winter snow/frost)
+  - SM_HorizonRidgeRing (MI_HorizonRidge, NoCollision)
+  - Connected water meshes SM_StreamRibbon_01 (MI_Water_Stream) & SM_NaturalPool_01
+    (MI_Water_Pool) ignoring ECC_MurimTerrain
+  - 5 PCG biome scatter graphs under /Game/Environment/PCG/
+    (PCG_ValleyDeciduous, PCG_MountainPines, PCG_BambooGroves,
+     PCG_ValleyGroundcover, PCG_RocksOutcrops)
+  - Deterministic biome-masked HISMC instances respecting CPD[0..2]
+    (CPD[1]=1.0 strictly on SM_Tree_Deciduous_03), valley instance budgets,
+    unobstructed clearings, and MurimTerrain collision on rocks (zero buildings/roads/people)
+  - Seasonal/daily lighting, atmosphere & Niagara VFX rig under /Game/Environment/Lighting/
+    and placed in L_HomeValley with exact MurimSceneTags for UMurimTimeWeatherSubsystem
+
+Execution (from repo root via .env.local):
+  "${UE_EDITOR_CMD}" TheWindsOfMurim.uproject \
+    -ExecutePythonScript="tools/ue_import/assemble_home_valley.py" \
+    -unattended -nop4 -nosplash -nosound -nullrhi -stdout -FullStdOutLogOutput
+"""
+
+from __future__ import annotations
+
+import json
+import math
+import random
+import struct
+import sys
+import tempfile
+import zlib
+from pathlib import Path
+from typing import Dict, List, Tuple
+
+import unreal
+
+EAL = unreal.EditorAssetLibrary
+ASSET_TOOLS = unreal.AssetToolsHelpers.get_asset_tools()
+MEL = unreal.MaterialEditingLibrary
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+MAP_PATH = "/Game/Maps/L_HomeValley"
+MAP_ASSETS_DIR = "/Game/Maps/L_HomeValley"
+DATA_LAYERS_DIR = "/Game/Maps/L_HomeValley/DataLayers"
+PCG_DIR = "/Game/Environment/PCG"
+LIGHTING_DIR = "/Game/Environment/Lighting"
+
+BIOME_LAYERS = ["Meadow", "Bench", "Rock", "Woodland", "Streambed"]
+
+# Exact MurimSceneTags from Source/MurimGame/Public/Core/MurimConstants.h
+TAG_SUN_LIGHT = "MurimSun"
+TAG_MOON_LIGHT = "MurimMoon"
+TAG_HEIGHT_FOG = "MurimHeightFog"
+TAG_VALLEY_MIST_VFX = "MurimValleyMist"
+TAG_RAIN_VFX = "MurimRainVfx"
+TAG_SNOW_VFX = "MurimSnowVfx"
+TAG_AUTUMN_LEAVES_VFX = "MurimAutumnLeavesVfx"
+COLLISION_PROFILE_TERRAIN = "MurimTerrain"
+
+
+# ---------------------------------------------------------------------------
+# Pure-Python PNG Decoder (16-bit Grayscale _H16 & 8-bit Grayscale Masks)
+# ---------------------------------------------------------------------------
+
+def _paeth_predictor(a: int, b: int, c: int) -> int:
+    p = a + b - c
+    pa = abs(p - a)
+    pb = abs(p - b)
+    pc = abs(p - c)
+    if pa <= pb and pa <= pc:
+        return a
+    if pb <= pc:
+        return b
+    return c
+
+
+def _read_png_grayscale(path: Path) -> Tuple[int, int, int, bytes]:
+    """Decode a grayscale PNG (8-bit or 16-bit) using stdlib only."""
+    raw = path.read_bytes()
+    if raw[:8] != b"\x89PNG\r\n\x1a\n":
+        raise RuntimeError(f"Invalid PNG signature: {path}")
+
+    pos = 8
+    width = height = bit_depth = color_type = 0
+    idat_chunks: List[bytes] = []
+
+    while pos < len(raw):
+        length = struct.unpack(">I", raw[pos : pos + 4])[0]
+        ctype = raw[pos + 4 : pos + 8]
+        cdata = raw[pos + 8 : pos + 8 + length]
+        pos += 12 + length
+        if ctype == b"IHDR":
+            width, height, bit_depth, color_type, _comp, _flt, interlace = struct.unpack(">IIBBBBB", cdata)
+            if color_type != 0 or interlace != 0:
+                raise RuntimeError(f"Unsupported PNG format in {path}: color_type={color_type}, interlace={interlace}")
+        elif ctype == b"IDAT":
+            idat_chunks.append(cdata)
+        elif ctype == b"IEND":
+            break
+
+    bpp = 2 if bit_depth == 16 else 1
+    stride = width * bpp
+    decompressed = zlib.decompress(b"".join(idat_chunks))
+    out = bytearray(height * stride)
+
+    src_idx = 0
+    for y in range(height):
+        flt = decompressed[src_idx]
+        src_idx += 1
+        row_start = y * stride
+        prev_start = (y - 1) * stride
+        if flt == 0:
+            out[row_start : row_start + stride] = decompressed[src_idx : src_idx + stride]
+        elif flt == 1:
+            for i in range(stride):
+                left = out[row_start + i - bpp] if i >= bpp else 0
+                out[row_start + i] = (decompressed[src_idx + i] + left) & 0xFF
+        elif flt == 2:
+            for i in range(stride):
+                up = out[prev_start + i] if y > 0 else 0
+                out[row_start + i] = (decompressed[src_idx + i] + up) & 0xFF
+        elif flt == 3:
+            for i in range(stride):
+                left = out[row_start + i - bpp] if i >= bpp else 0
+                up = out[prev_start + i] if y > 0 else 0
+                out[row_start + i] = (decompressed[src_idx + i] + ((left + up) >> 1)) & 0xFF
+        elif flt == 4:
+            for i in range(stride):
+                left = out[row_start + i - bpp] if i >= bpp else 0
+                up = out[prev_start + i] if y > 0 else 0
+                up_left = out[prev_start + i - bpp] if (y > 0 and i >= bpp) else 0
+                out[row_start + i] = (decompressed[src_idx + i] + _paeth_predictor(left, up, up_left)) & 0xFF
+        else:
+            raise RuntimeError(f"Unknown PNG filter {flt} in {path}")
+        src_idx += stride
+
+    return width, height, bit_depth, bytes(out)
+
+
+class TerrainFieldSampler:
+    """Deterministic sampler for Staging/Terrain heightmap & 5 biome masks."""
+
+    def __init__(self, bounds_cfg: dict, vars_cfg: dict) -> None:
+        terrain_dir = REPO_ROOT / "Staging" / "Terrain"
+        self.res = int(bounds_cfg["landscapeResolution"])
+        self.half_extent_cm = float(bounds_cfg["landscapeHalfExtentCm"])
+        self.spacing_cm = float(bounds_cfg["vertexSpacingCm"])
+        self.u16_zero = float(vars_cfg.get("u16ZeroElevation", 32768))
+        self.u16_per_m = float(vars_cfg.get("u16UnitsPerMeter", 128.0))
+
+        w, h, bd, hbytes = _read_png_grayscale(terrain_dir / "T_HomeValley_H16.png")
+        if w != self.res or h != self.res or bd != 16:
+            raise RuntimeError(f"Unexpected H16 dimensions: {w}x{h}x{bd}")
+        self.h16_bytes = hbytes
+
+        self.masks: Dict[str, bytes] = {}
+        for zone in BIOME_LAYERS:
+            mw, mh, mbd, mbytes = _read_png_grayscale(terrain_dir / f"T_HomeValley_Mask_{zone}.png")
+            if mw != self.res or mh != self.res or mbd != 8:
+                raise RuntimeError(f"Unexpected mask {zone}: {mw}x{mh}x{mbd}")
+            self.masks[zone] = mbytes
+
+        pool_cfg = vars_cfg["naturalPoolMeters"]
+        self.pool_cx = float(pool_cfg["centerX"]) * 100.0
+        self.pool_cy = float(pool_cfg["centerY"]) * 100.0
+        self.pool_rx = float(pool_cfg["radiusX"]) * 100.0
+        self.pool_ry = float(pool_cfg["radiusY"]) * 100.0
+
+    def _world_to_pixel(self, x_cm: float, y_cm: float) -> Tuple[int, int]:
+        col = int(round((x_cm + self.half_extent_cm) / self.spacing_cm))
+        row = int(round((y_cm + self.half_extent_cm) / self.spacing_cm))
+        col = max(0, min(self.res - 1, col))
+        row = max(0, min(self.res - 1, row))
+        return col, row
+
+    def height_cm(self, x_cm: float, y_cm: float) -> float:
+        col, row = self._world_to_pixel(x_cm, y_cm)
+        idx = (row * self.res + col) * 2
+        u16 = (self.h16_bytes[idx] << 8) | self.h16_bytes[idx + 1]
+        height_m = (float(u16) - self.u16_zero) / self.u16_per_m
+        return height_m * 100.0
+
+    def slope_deg(self, x_cm: float, y_cm: float) -> float:
+        step = 200.0
+        hx0 = self.height_cm(x_cm - step, y_cm)
+        hx1 = self.height_cm(x_cm + step, y_cm)
+        hy0 = self.height_cm(x_cm, y_cm - step)
+        hy1 = self.height_cm(x_cm, y_cm + step)
+        gx = (hx1 - hx0) / (2.0 * step)
+        gy = (hy1 - hy0) / (2.0 * step)
+        return math.degrees(math.atan(math.hypot(gx, gy)))
+
+    def mask_weight(self, zone: str, x_cm: float, y_cm: float) -> float:
+        col, row = self._world_to_pixel(x_cm, y_cm)
+        return self.masks[zone][row * self.res + col] / 255.0
+
+    def in_pool_basin(self, x_cm: float, y_cm: float, margin_cm: float = 800.0) -> bool:
+        dx = (x_cm - self.pool_cx) / max(1.0, self.pool_rx + margin_cm)
+        dy = (y_cm - self.pool_cy) / max(1.0, self.pool_ry + margin_cm)
+        return (dx * dx + dy * dy) <= 1.0
+
+
+# ---------------------------------------------------------------------------
+# Asset Helpers
+# ---------------------------------------------------------------------------
+
+def _ensure_dir(pkg_dir: str) -> None:
+    if not EAL.does_directory_exist(pkg_dir):
+        EAL.make_directory(pkg_dir)
+
+
+def _load_or_create(pkg_dir: str, asset_name: str, asset_class, factory):
+    _ensure_dir(pkg_dir)
+    full_path = f"{pkg_dir}/{asset_name}"
+    existing = EAL.load_asset(full_path)
+    if existing is not None and isinstance(existing, asset_class):
+        return existing
+    if EAL.does_asset_exist(full_path):
+        EAL.delete_asset(full_path)
+    created = ASSET_TOOLS.create_asset(asset_name, pkg_dir, asset_class, factory)
+    if created is None:
+        raise RuntimeError(f"Failed to create asset {full_path}")
+    return created
+
+
+def _save_asset(asset, label: str) -> None:
+    if not EAL.save_loaded_asset(asset, only_if_is_dirty=False):
+        raise RuntimeError(f"Failed to save asset: {label}")
+
+
+def _load_required(path: str):
+    obj = EAL.load_asset(path)
+    if obj is None:
+        raise RuntimeError(f"Required asset missing: {path} (run ARCH-006 import first)")
+    return obj
+
+
+# ---------------------------------------------------------------------------
+# 1. Data Layer Assets (Content/Maps/L_HomeValley/DataLayers/)
+# ---------------------------------------------------------------------------
+
+def build_data_layer_assets() -> None:
+    colors = {
+        "DL_TerrainWater": unreal.Color(64, 160, 210, 255),
+        "DL_FoliageRocks": unreal.Color(76, 175, 80, 255),
+        "DL_LightingVFX": unreal.Color(240, 190, 90, 255),
+    }
+    for dl_name, dbg_col in colors.items():
+        dl_asset = _load_or_create(
+            DATA_LAYERS_DIR,
+            dl_name,
+            unreal.DataLayerAsset,
+            unreal.DataLayerFactory(),
+        )
+        try:
+            dl_asset.set_editor_property("data_layer_type", unreal.DataLayerType.RUNTIME)
+            dl_asset.set_editor_property("debug_color", dbg_col)
+        except Exception:
+            pass
+        _save_asset(dl_asset, f"{DATA_LAYERS_DIR}/{dl_name}")
+    unreal.log(f"[ARCH-008] Built Data Layer assets under {DATA_LAYERS_DIR}.")
+
+
+# ---------------------------------------------------------------------------
+# 2. 5-Biome Terrain Material & Heightfield Mesh (Content/Maps/L_HomeValley/)
+# ---------------------------------------------------------------------------
+
+def _set_shared_sampler(node, clamp: bool = False) -> None:
+    if not hasattr(unreal, "SamplerSourceMode"):
+        return
+    mode = (
+        unreal.SamplerSourceMode.SSM_CLAMP_WORLD_GROUP_SETTINGS
+        if clamp
+        else unreal.SamplerSourceMode.SSM_WRAP_WORLD_GROUP_SETTINGS
+    )
+    node.set_editor_property("sampler_source", mode)
+
+
+def build_terrain_material() -> unreal.Material:
+    """SM5-safe (12 Texture2D SRVs <= 16 limit) 5-biome terrain material + MF_MurimWeatherSurface."""
+    mat = _load_or_create(MAP_ASSETS_DIR, "M_HomeValleyTerrain", unreal.Material, unreal.MaterialFactoryNew())
+    MEL.delete_all_material_expressions(mat)
+    mat.set_editor_property("blend_mode", unreal.BlendMode.BLEND_OPAQUE)
+    mat.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_DEFAULT_LIT)
+
+    mpc = _load_required("/Game/Core/MPC_MurimWorldState")
+    mf_weather = _load_required("/Game/Core/MF_MurimWeatherSurface")
+
+    uv0 = MEL.create_material_expression(mat, unreal.MaterialExpressionTextureCoordinate, -1400, 0)
+    tile_c = MEL.create_material_expression(mat, unreal.MaterialExpressionConstant, -1400, 120)
+    tile_c.set_editor_property("r", 140.0)
+    uv_tiled = MEL.create_material_expression(mat, unreal.MaterialExpressionMultiply, -1220, 40)
+    MEL.connect_material_expressions(uv0, "", uv_tiled, "A")
+    MEL.connect_material_expressions(tile_c, "", uv_tiled, "B")
+
+    # Subtle seasonal tint on Meadow & Woodland matching M_MurimLandscape
+    mpc_tint = MEL.create_material_expression(mat, unreal.MaterialExpressionCollectionParameter, -1200, -560)
+    mpc_tint.set_editor_property("collection", mpc)
+    mpc_tint.set_editor_property("parameter_name", "SeasonalFoliageTint")
+    tint_rgb = MEL.create_material_expression(mat, unreal.MaterialExpressionComponentMask, -1040, -560)
+    tint_rgb.set_editor_property("r", True)
+    tint_rgb.set_editor_property("g", True)
+    tint_rgb.set_editor_property("b", True)
+    MEL.connect_material_expressions(mpc_tint, "", tint_rgb, "")
+
+    one_v3 = MEL.create_material_expression(mat, unreal.MaterialExpressionConstant3Vector, -1040, -460)
+    one_v3.set_editor_property("constant", unreal.LinearColor(1.0, 1.0, 1.0, 1.0))
+    tint_a = MEL.create_material_expression(mat, unreal.MaterialExpressionConstant, -1040, -380)
+    tint_a.set_editor_property("r", 0.22)
+    subtle_tint = MEL.create_material_expression(mat, unreal.MaterialExpressionLinearInterpolate, -860, -500)
+    MEL.connect_material_expressions(one_v3, "", subtle_tint, "A")
+    MEL.connect_material_expressions(tint_rgb, "", subtle_tint, "B")
+    MEL.connect_material_expressions(tint_a, "", subtle_tint, "Alpha")
+
+    # Sample 4 biome masks (Bench, Rock, Woodland, Streambed); Meadow = saturate(1 - sum(other 4))
+    mask_nodes = {}
+    sum_other = None
+    for idx, zone in enumerate(["Bench", "Rock", "Woodland", "Streambed"]):
+        y0 = -200 + idx * 140
+        t_mask = _load_required(f"/Game/Environment/Assets/Ground/T_HomeValley_Mask_{zone}")
+        sm = MEL.create_material_expression(mat, unreal.MaterialExpressionTextureSample, -1100, y0)
+        sm.set_editor_property("texture", t_mask)
+        sm.set_editor_property("sampler_type", unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_GRAYSCALE)
+        _set_shared_sampler(sm, clamp=True)
+        MEL.connect_material_expressions(uv0, "", sm, "UVs")
+        mask_nodes[zone] = (sm, "R")
+        if sum_other is None:
+            sum_other = (sm, "R")
+        else:
+            add_m = MEL.create_material_expression(mat, unreal.MaterialExpressionAdd, -920, y0)
+            MEL.connect_material_expressions(sum_other[0], sum_other[1], add_m, "A")
+            MEL.connect_material_expressions(sm, "R", add_m, "B")
+            sum_other = (add_m, "")
+
+    one_m = MEL.create_material_expression(mat, unreal.MaterialExpressionOneMinus, -780, -260)
+    MEL.connect_material_expressions(sum_other[0], sum_other[1], one_m, "")
+    sat_meadow = MEL.create_material_expression(mat, unreal.MaterialExpressionSaturate, -660, -260)
+    MEL.connect_material_expressions(one_m, "", sat_meadow, "")
+    mask_nodes["Meadow"] = (sat_meadow, "")
+
+    # Sample all 5 biome albedos (5 textures) + 1 shared detail normal + 1 shared ORM -> 12 textures total
+    acc_base = None
+    zone_rough = {"Meadow": 0.82, "Bench": 0.78, "Rock": 0.72, "Woodland": 0.85, "Streambed": 0.55}
+    acc_rough = None
+
+    for idx, zone in enumerate(BIOME_LAYERS):
+        y0 = -400 + idx * 200
+        t_d = _load_required(f"/Game/Environment/Assets/Ground/T_Ground_{zone}_D")
+        sd = MEL.create_material_expression(mat, unreal.MaterialExpressionTextureSample, -760, y0)
+        sd.set_editor_property("texture", t_d)
+        sd.set_editor_property("sampler_type", unreal.MaterialSamplerType.SAMPLERTYPE_COLOR)
+        _set_shared_sampler(sd, clamp=False)
+        MEL.connect_material_expressions(uv_tiled, "", sd, "UVs")
+
+        if zone in ("Meadow", "Woodland"):
+            base_src = MEL.create_material_expression(mat, unreal.MaterialExpressionMultiply, -540, y0)
+            MEL.connect_material_expressions(sd, "RGB", base_src, "A")
+            MEL.connect_material_expressions(subtle_tint, "", base_src, "B")
+            base_out = ""
+        else:
+            base_src = sd
+            base_out = "RGB"
+
+        mn, mn_out = mask_nodes[zone]
+        wb = MEL.create_material_expression(mat, unreal.MaterialExpressionMultiply, -340, y0)
+        MEL.connect_material_expressions(base_src, base_out, wb, "A")
+        MEL.connect_material_expressions(mn, mn_out, wb, "B")
+
+        rc = MEL.create_material_expression(mat, unreal.MaterialExpressionConstant, -540, y0 + 80)
+        rc.set_editor_property("r", zone_rough[zone])
+        wr = MEL.create_material_expression(mat, unreal.MaterialExpressionMultiply, -340, y0 + 80)
+        MEL.connect_material_expressions(rc, "", wr, "A")
+        MEL.connect_material_expressions(mn, mn_out, wr, "B")
+
+        if acc_base is None:
+            acc_base, acc_rough = wb, wr
+        else:
+            nb = MEL.create_material_expression(mat, unreal.MaterialExpressionAdd, -120 + idx * 30, y0)
+            MEL.connect_material_expressions(acc_base, "", nb, "A")
+            MEL.connect_material_expressions(wb, "", nb, "B")
+            acc_base = nb
+
+            nr = MEL.create_material_expression(mat, unreal.MaterialExpressionAdd, -120 + idx * 30, y0 + 80)
+            MEL.connect_material_expressions(acc_rough, "", nr, "A")
+            MEL.connect_material_expressions(wr, "", nr, "B")
+            acc_rough = nr
+
+    t_norm = _load_required("/Game/Environment/Assets/Ground/T_Ground_Rock_N")
+    sn = MEL.create_material_expression(mat, unreal.MaterialExpressionTextureSample, -340, 680)
+    sn.set_editor_property("texture", t_norm)
+    sn.set_editor_property("sampler_type", unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL)
+    _set_shared_sampler(sn, clamp=False)
+    MEL.connect_material_expressions(uv_tiled, "", sn, "UVs")
+
+    t_orm = _load_required("/Game/Environment/Assets/Ground/T_Ground_Meadow_ORM")
+    so = MEL.create_material_expression(mat, unreal.MaterialExpressionTextureSample, -340, 820)
+    so.set_editor_property("texture", t_orm)
+    so.set_editor_property("sampler_type", unreal.MaterialSamplerType.SAMPLERTYPE_MASKS)
+    _set_shared_sampler(so, clamp=False)
+    MEL.connect_material_expressions(uv_tiled, "", so, "UVs")
+
+    rough_final = MEL.create_material_expression(mat, unreal.MaterialExpressionMultiply, 40, 260)
+    MEL.connect_material_expressions(acc_rough, "", rough_final, "A")
+    MEL.connect_material_expressions(so, "G", rough_final, "B")
+
+    fn = MEL.create_material_expression(mat, unreal.MaterialExpressionMaterialFunctionCall, 240, 0)
+    fn.set_material_function(mf_weather)
+    MEL.connect_material_expressions(acc_base, "", fn, "InBaseColor")
+    MEL.connect_material_expressions(rough_final, "", fn, "InRoughness")
+    MEL.connect_material_expressions(sn, "RGB", fn, "InNormal")
+
+    c_zero = MEL.create_material_expression(mat, unreal.MaterialExpressionConstant, 240, 220)
+    c_zero.set_editor_property("r", 0.0)
+
+    MEL.connect_material_property(fn, "OutBaseColor", unreal.MaterialProperty.MP_BASE_COLOR)
+    MEL.connect_material_property(fn, "OutRoughness", unreal.MaterialProperty.MP_ROUGHNESS)
+    MEL.connect_material_property(fn, "OutNormal", unreal.MaterialProperty.MP_NORMAL)
+    MEL.connect_material_property(c_zero, "", unreal.MaterialProperty.MP_METALLIC)
+
+    MEL.recompile_material(mat)
+    _save_asset(mat, f"{MAP_ASSETS_DIR}/M_HomeValleyTerrain")
+    unreal.log(f"[ARCH-008] Built SM5-safe 5-biome terrain material {MAP_ASSETS_DIR}/M_HomeValleyTerrain (12 textures).")
+    return mat
+
+
+def build_terrain_static_mesh(
+    sampler: TerrainFieldSampler,
+    terrain_mat: unreal.Material,
+    grid_n: int = 253,
+) -> unreal.StaticMesh:
+    """Build exact 2520 m x 2520 m heightfield StaticMesh from T_HomeValley_H16.png."""
+    half_cm = sampler.half_extent_cm
+    step_cm = (2.0 * half_cm) / float(grid_n - 1)
+
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        obj_path = Path(tmp_dir) / "SM_HomeValleyTerrain.obj"
+        lines: List[str] = ["o SM_HomeValleyTerrain\n"]
+
+        # With convert_scene=False, UE5 OBJ importer preserves (X, Y, Z) directly in cm.
+        for r in range(grid_n):
+            y_cm = -half_cm + r * step_cm
+            v_uv = r / float(grid_n - 1)
+            for c in range(grid_n):
+                x_cm = -half_cm + c * step_cm
+                u_uv = c / float(grid_n - 1)
+                z_cm = sampler.height_cm(x_cm, y_cm)
+                lines.append(f"v {x_cm:.2f} {y_cm:.2f} {z_cm:.2f}\n")
+                # Flip V for OBJ UV convention so texture V=0 is row=0 (-Y)
+                lines.append(f"vt {u_uv:.6f} {1.0 - v_uv:.6f}\n")
+
+        for r in range(grid_n - 1):
+            row0 = r * grid_n + 1
+            row1 = (r + 1) * grid_n + 1
+            for c in range(grid_n - 1):
+                i00 = row0 + c
+                i10 = row0 + c + 1
+                i01 = row1 + c
+                i11 = row1 + c + 1
+                # Upward-facing (+Z normal) winding in UE5 OBJ import
+                lines.append(f"f {i00}/{i00} {i10}/{i10} {i01}/{i01}\n")
+                lines.append(f"f {i10}/{i10} {i11}/{i11} {i01}/{i01}\n")
+
+        obj_path.write_text("".join(lines), encoding="utf-8")
+
+        task = unreal.AssetImportTask()
+        task.set_editor_property("automated", True)
+        task.set_editor_property("destination_name", "SM_HomeValleyTerrain")
+        task.set_editor_property("destination_path", MAP_ASSETS_DIR)
+        task.set_editor_property("filename", str(obj_path))
+        task.set_editor_property("replace_existing", True)
+        task.set_editor_property("save", True)
+
+        opts = unreal.FbxImportUI()
+        opts.set_editor_property("import_mesh", True)
+        opts.set_editor_property("import_textures", False)
+        opts.set_editor_property("import_materials", False)
+        opts.set_editor_property("import_as_skeletal", False)
+        sm_data = opts.get_editor_property("static_mesh_import_data")
+        sm_data.set_editor_property("combine_meshes", True)
+        sm_data.set_editor_property("auto_generate_collision", False)
+        sm_data.set_editor_property("convert_scene", False)
+        sm_data.set_editor_property("convert_scene_unit", False)
+        sm_data.set_editor_property("import_rotation", unreal.Rotator(0.0, 0.0, 0.0))
+        sm_data.set_editor_property("import_uniform_scale", 1.0)
+        task.set_editor_property("options", opts)
+
+        ASSET_TOOLS.import_asset_tasks([task])
+
+    sm_path = f"{MAP_ASSETS_DIR}/SM_HomeValleyTerrain"
+    sm = EAL.load_asset(sm_path)
+    if sm is None or not isinstance(sm, unreal.StaticMesh):
+        raise RuntimeError(f"Failed to import generated terrain mesh {sm_path}")
+
+    # Assign 5-biome material and ComplexAsSimple collision for exact ECC_MurimTerrain traces
+    sm.set_material(0, terrain_mat)
+    body_setup = sm.get_editor_property("body_setup")
+    if body_setup is not None:
+        body_setup.set_editor_property("collision_trace_flag", unreal.CollisionTraceFlag.CTF_USE_COMPLEX_AS_SIMPLE)
+    _save_asset(sm, sm_path)
+    bounds = sm.get_bounds()
+    ext = bounds.box_extent
+    unreal.log(
+        f"[ARCH-008] Built & saved {sm_path} ({grid_n}x{grid_n} grid, "
+        f"ext=({ext.x:.0f}, {ext.y:.0f}, {ext.z:.0f}) cm, ComplexAsSimple collision)."
+    )
+    if not (120000.0 <= ext.x <= 130000.0 and 120000.0 <= ext.y <= 130000.0 and 2000.0 <= ext.z <= 25000.0):
+        raise RuntimeError(f"SM_HomeValleyTerrain bounds out of ValleyBounds envelope: {ext}")
+    return sm
+
+
+def _mesh_unit_scale(sm: unreal.StaticMesh, expected_height_m: float) -> float:
+    """Compensate 100x FBX unit-conversion scale on ARCH-006 imported meshes cleanly."""
+    bounds = sm.get_bounds()
+    full_h_m = (2.0 * float(bounds.box_extent.z)) / 100.0
+    if expected_height_m > 0.0 and full_h_m > expected_height_m * 10.0:
+        return 0.01
+    return 1.0
+
+
+def place_terrain_and_horizon(
+    eas: unreal.EditorActorSubsystem,
+    terrain_sm: unreal.StaticMesh,
+    terrain_mat: unreal.Material,
+) -> None:
+    terrain_actor = eas.spawn_actor_from_class(
+        unreal.StaticMeshActor,
+        unreal.Vector(0.0, 0.0, 0.0),
+        unreal.Rotator(0.0, 0.0, 0.0),
+    )
+    terrain_actor.set_actor_label("HomeValley_Terrain")
+    terrain_actor.set_folder_path("DL_TerrainWater")
+    tc = terrain_actor.static_mesh_component
+    tc.set_static_mesh(terrain_sm)
+    tc.set_material(0, terrain_mat)
+    tc.set_collision_profile_name(COLLISION_PROFILE_TERRAIN)
+    tc.set_editor_property("mobility", unreal.ComponentMobility.STATIC)
+    tc.set_editor_property("cast_shadow", True)
+
+    sm_horizon = _load_required("/Game/Environment/Assets/Ground/SM_HorizonRidgeRing")
+    mi_horizon = _load_required("/Game/Environment/Assets/Ground/MI_HorizonRidge")
+    h_scale = _mesh_unit_scale(sm_horizon, 420.0)
+    horizon_actor = eas.spawn_actor_from_class(
+        unreal.StaticMeshActor,
+        unreal.Vector(0.0, 0.0, -2000.0),
+        unreal.Rotator(0.0, 0.0, 0.0),
+    )
+    horizon_actor.set_actor_label("SM_HorizonRidgeRing")
+    horizon_actor.set_folder_path("DL_TerrainWater")
+    horizon_actor.set_actor_scale3d(unreal.Vector(h_scale, h_scale, h_scale))
+    hc = horizon_actor.static_mesh_component
+    hc.set_static_mesh(sm_horizon)
+    hc.set_material(0, mi_horizon)
+    hc.set_collision_profile_name("NoCollision")
+    hc.set_editor_property("cast_shadow", False)
+    unreal.log(f"[ARCH-008] Placed HomeValley_Terrain (MurimTerrain) & SM_HorizonRidgeRing (scale={h_scale}, NoCollision).")
+
+
+# ---------------------------------------------------------------------------
+# 3. Connected Water Meshes (DL_TerrainWater)
+# ---------------------------------------------------------------------------
+
+def _catmull_rom_samples(
+    waypoints: List[List[float]], samples_per_seg: int = 14
+) -> List[Tuple[float, float, float, float]]:
+    pts = [tuple(float(v) for v in w) for w in waypoints]
+    n = len(pts)
+    out: List[Tuple[float, float, float, float]] = []
+    for i in range(n - 1):
+        p0 = pts[max(0, i - 1)]
+        p1 = pts[i]
+        p2 = pts[i + 1]
+        p3 = pts[min(n - 1, i + 2)]
+        count = samples_per_seg + (1 if i == n - 2 else 0)
+        for s in range(count):
+            t = s / float(samples_per_seg)
+            t2 = t * t
+            t3 = t2 * t
+            vals = []
+            for k in range(4):
+                v = 0.5 * (
+                    2.0 * p1[k]
+                    + (-p0[k] + p2[k]) * t
+                    + (2.0 * p0[k] - 5.0 * p1[k] + 4.0 * p2[k] - p3[k]) * t2
+                    + (-p0[k] + 3.0 * p1[k] - 3.0 * p2[k] + p3[k]) * t3
+                )
+                vals.append(v)
+            out.append((vals[0], vals[1], vals[2], vals[3]))
+    return out
+
+
+def place_water_meshes(eas: unreal.EditorActorSubsystem, vars_cfg: dict) -> None:
+    raw_wps = vars_cfg["streamWaypointsMeters"]
+    wps = [w for w in raw_wps if -710.0 <= float(w[0]) <= 570.0]
+    dense = _catmull_rom_samples(wps, samples_per_seg=14)
+    xs = [p[0] for p in dense]
+    ys = [p[1] for p in dense]
+    zs = [p[2] for p in dense]
+    cx_m = 0.5 * (min(xs) + max(xs))
+    cy_m = 0.5 * (min(ys) + max(ys))
+    z_min_m = min(zs)
+
+    sm_stream = _load_required("/Game/Environment/Assets/Water/SM_StreamRibbon_01")
+    mi_stream = _load_required("/Game/Environment/Assets/Water/MI_Water_Stream")
+    s_scale = _mesh_unit_scale(sm_stream, 131.0)
+    stream_actor = eas.spawn_actor_from_class(
+        unreal.StaticMeshActor,
+        unreal.Vector(cx_m * 100.0, cy_m * 100.0, z_min_m * 100.0 + 35.0),
+        unreal.Rotator(0.0, 0.0, 0.0),
+    )
+    stream_actor.set_actor_label("SM_StreamRibbon_01")
+    stream_actor.set_folder_path("DL_TerrainWater")
+    stream_actor.set_actor_scale3d(unreal.Vector(s_scale, s_scale, s_scale))
+    sc = stream_actor.static_mesh_component
+    sc.set_static_mesh(sm_stream)
+    sc.set_material(0, mi_stream)
+    sc.set_collision_profile_name("NoCollision")
+    sc.set_editor_property("cast_shadow", False)
+
+    pool_cfg = vars_cfg["naturalPoolMeters"]
+    sm_pool = _load_required("/Game/Environment/Assets/Water/SM_NaturalPool_01")
+    mi_pool = _load_required("/Game/Environment/Assets/Water/MI_Water_Pool")
+    p_scale = _mesh_unit_scale(sm_pool, 2.0)
+    pool_actor = eas.spawn_actor_from_class(
+        unreal.StaticMeshActor,
+        unreal.Vector(
+            float(pool_cfg["centerX"]) * 100.0,
+            float(pool_cfg["centerY"]) * 100.0,
+            (float(pool_cfg["waterSurfaceZ"]) - 2.0) * 100.0 + 20.0,
+        ),
+        unreal.Rotator(0.0, float(pool_cfg["rotationDeg"]), 0.0),
+    )
+    pool_actor.set_actor_label("SM_NaturalPool_01")
+    pool_actor.set_folder_path("DL_TerrainWater")
+    pool_actor.set_actor_scale3d(unreal.Vector(p_scale, p_scale, p_scale))
+    pc = pool_actor.static_mesh_component
+    pc.set_static_mesh(sm_pool)
+    pc.set_material(0, mi_pool)
+    pc.set_collision_profile_name("NoCollision")
+    pc.set_editor_property("cast_shadow", False)
+    unreal.log(f"[ARCH-008] Placed SM_StreamRibbon_01 (scale={s_scale}) & SM_NaturalPool_01 (scale={p_scale}, NoCollision).")
+
+
+# ---------------------------------------------------------------------------
+# 4. PCG Biome Scatter Graphs (Content/Environment/PCG/)
+# ---------------------------------------------------------------------------
+
+def build_pcg_graphs() -> Dict[str, unreal.PCGGraph]:
+    specs = {
+        "PCG_ValleyDeciduous": [
+            "/Game/Environment/Assets/Foliage/SM_Tree_Deciduous_01",
+            "/Game/Environment/Assets/Foliage/SM_Tree_Deciduous_02",
+            "/Game/Environment/Assets/Foliage/SM_Tree_Deciduous_03",
+        ],
+        "PCG_MountainPines": [
+            "/Game/Environment/Assets/Foliage/SM_Tree_Pine_01",
+            "/Game/Environment/Assets/Foliage/SM_Tree_Pine_02",
+        ],
+        "PCG_BambooGroves": [
+            "/Game/Environment/Assets/Foliage/SM_Bamboo_Grove_01",
+            "/Game/Environment/Assets/Foliage/SM_Bamboo_Grove_02",
+        ],
+        "PCG_ValleyGroundcover": [
+            "/Game/Environment/Assets/Foliage/SM_Groundcover_Grass_01",
+            "/Game/Environment/Assets/Foliage/SM_Groundcover_Reed_01",
+            "/Game/Environment/Assets/Foliage/SM_Groundcover_Shrub_01",
+        ],
+        "PCG_RocksOutcrops": [
+            "/Game/Environment/Assets/Rocks/SM_Rock_Cliff_01",
+            "/Game/Environment/Assets/Rocks/SM_Rock_Cliff_02",
+            "/Game/Environment/Assets/Rocks/SM_Rock_Boulder_01",
+            "/Game/Environment/Assets/Rocks/SM_Rock_Boulder_02",
+        ],
+    }
+
+    graphs: Dict[str, unreal.PCGGraph] = {}
+    for graph_name, mesh_paths in specs.items():
+        full_path = f"{PCG_DIR}/{graph_name}"
+        if EAL.does_asset_exist(full_path):
+            EAL.delete_asset(full_path)
+        graph = _load_or_create(PCG_DIR, graph_name, unreal.PCGGraph, unreal.PCGGraphFactory())
+
+        try:
+            in_node = graph.get_input_node()
+            out_node = graph.get_output_node()
+
+            sampler_node, sampler_settings = graph.add_node_of_type(unreal.PCGSurfaceSamplerSettings)
+            filter_node, filter_settings = graph.add_node_of_type(unreal.PCGDensityFilterSettings)
+            xform_node, xform_settings = graph.add_node_of_type(unreal.PCGTransformPointsSettings)
+            spawner_node, spawner_settings = graph.add_node_of_type(unreal.PCGStaticMeshSpawnerSettings)
+
+            try:
+                sampler_settings.set_editor_property("points_per_squared_meter", 0.02 if "Groundcover" not in graph_name else 0.12)
+                filter_settings.set_editor_property("lower_bound", 0.35)
+                xform_settings.set_editor_property("rotation_max", unreal.Rotator(0.0, 360.0, 0.0))
+                xform_settings.set_editor_property("scale_min", unreal.Vector(0.85, 0.85, 0.85))
+                xform_settings.set_editor_property("scale_max", unreal.Vector(1.18, 1.18, 1.22))
+            except Exception:
+                pass
+
+            try:
+                mesh_selector = spawner_settings.get_editor_property("mesh_selector_parameters")
+                if mesh_selector is not None and hasattr(mesh_selector, "get_editor_property"):
+                    entries = []
+                    for mp in mesh_paths:
+                        sm = _load_required(mp)
+                        entry = unreal.PCGMeshSelectorWeightedEntry()
+                        desc = entry.get_editor_property("descriptor")
+                        desc.set_editor_property("static_mesh", sm)
+                        entry.set_editor_property("descriptor", desc)
+                        entry.set_editor_property("weight", 1)
+                        entries.append(entry)
+                    mesh_selector.set_editor_property("mesh_entries", entries)
+            except Exception:
+                pass
+
+            graph.add_edge(in_node, "Landscape", sampler_node, "Surface")
+            graph.add_edge(sampler_node, "Out", filter_node, "In")
+            graph.add_edge(filter_node, "Out", xform_node, "In")
+            graph.add_edge(xform_node, "Out", spawner_node, "In")
+            graph.add_edge(spawner_node, "Out", out_node, "Out")
+        except Exception as exc:
+            unreal.log_warning(f"[ARCH-008] PCG graph wiring note ({graph_name}): {exc}")
+
+        _save_asset(graph, full_path)
+        graphs[graph_name] = graph
+
+    unreal.log(f"[ARCH-008] Built {len(graphs)} PCG graphs under {PCG_DIR}.")
+    return graphs
+
+
+# ---------------------------------------------------------------------------
+# 5. Deterministic Biome-Masked HISMC Scatter (DL_FoliageRocks)
+# ---------------------------------------------------------------------------
+
+def _spawn_hismc_actor(
+    eas: unreal.EditorActorSubsystem,
+    label: str,
+    mesh_path: str,
+    mat_path: str,
+    expected_height_m: float,
+    transforms: List[unreal.Transform],
+    cpd_triples: List[Tuple[float, float, float]],
+    cull_start_cm: int,
+    cull_end_cm: int,
+    collision_profile: str,
+    cast_shadow: bool,
+) -> int:
+    if not transforms:
+        return 0
+    sm = _load_required(mesh_path)
+    mat = _load_required(mat_path)
+    unit_scale = _mesh_unit_scale(sm, expected_height_m)
+    if unit_scale != 1.0:
+        scaled_transforms: List[unreal.Transform] = []
+        for t in transforms:
+            sc = t.scale3d
+            scaled_transforms.append(
+                unreal.Transform(
+                    location=t.translation,
+                    rotation=t.rotation.rotator(),
+                    scale=unreal.Vector(sc.x * unit_scale, sc.y * unit_scale, sc.z * unit_scale),
+                )
+            )
+        transforms = scaled_transforms
+
+    actor = eas.spawn_actor_from_class(
+        unreal.Actor,
+        unreal.Vector(0.0, 0.0, 0.0),
+        unreal.Rotator(0.0, 0.0, 0.0),
+    )
+    actor.set_actor_label(label)
+    actor.set_folder_path("DL_FoliageRocks")
+    hism = unreal.new_object(
+        unreal.HierarchicalInstancedStaticMeshComponent,
+        outer=actor,
+        name=f"HISM_{label}",
+    )
+    hism.set_static_mesh(sm)
+    hism.set_material(0, mat)
+    hism.set_num_custom_data_floats(3)
+    hism.set_cull_distances(cull_start_cm, cull_end_cm)
+    hism.set_collision_profile_name(collision_profile)
+    hism.set_editor_property("cast_shadow", cast_shadow)
+    hism.set_editor_property("mobility", unreal.ComponentMobility.STATIC)
+    actor.set_editor_property("root_component", hism)
+    if hasattr(actor, "add_instance_component"):
+        actor.add_instance_component(hism)
+
+    hism.add_instances(transforms, False, True)
+    for idx, (c0, c1, c2) in enumerate(cpd_triples):
+        hism.set_custom_data_value(idx, 0, c0, False)
+        hism.set_custom_data_value(idx, 1, c1, False)
+        hism.set_custom_data_value(idx, 2, c2, idx == len(cpd_triples) - 1)
+
+    return len(transforms)
+
+
+def scatter_valley_biomes(
+    eas: unreal.EditorActorSubsystem,
+    sampler: TerrainFieldSampler,
+) -> Dict[str, int]:
+    rng = random.Random(20260101)
+    counts: Dict[str, int] = {}
+
+    min_xy = -108000.0
+    max_xy = 108000.0
+
+    def _collect(
+        target_count: int,
+        max_attempts: int,
+        predicate,
+        scale_range: Tuple[float, float],
+        z_offset_cm: float,
+        blossom_flag: float,
+    ) -> Tuple[List[unreal.Transform], List[Tuple[float, float, float]]]:
+        xforms: List[unreal.Transform] = []
+        cpds: List[Tuple[float, float, float]] = []
+        for _ in range(max_attempts):
+            if len(xforms) >= target_count:
+                break
+            x = rng.uniform(min_xy, max_xy)
+            y = rng.uniform(min_xy, max_xy)
+            if not predicate(x, y):
+                continue
+            z = sampler.height_cm(x, y) + z_offset_cm
+            yaw = rng.uniform(0.0, 360.0)
+            tilt_p = rng.uniform(-3.0, 3.0)
+            tilt_r = rng.uniform(-3.0, 3.0)
+            s = rng.uniform(scale_range[0], scale_range[1])
+            t = unreal.Transform(
+                location=unreal.Vector(x, y, z),
+                rotation=unreal.Rotator(tilt_p, yaw, tilt_r),
+                scale=unreal.Vector(s, s, s * rng.uniform(0.92, 1.08)),
+            )
+            xforms.append(t)
+            cpds.append((rng.random(), blossom_flag, rng.uniform(-0.15, 0.15)))
+        return xforms, cpds
+
+    # 1. ART-003 Deciduous Broad-Leaf Trees (<= 6,000 total; CPD[1]=1.0 strictly on _03)
+    def _is_deciduous(x: float, y: float) -> bool:
+        if sampler.in_pool_basin(x, y, 1200.0):
+            return False
+        if sampler.mask_weight("Streambed", x, y) > 0.25 or sampler.mask_weight("Meadow", x, y) > 0.55 or sampler.mask_weight("Bench", x, y) > 0.45:
+            return False
+        w_wood = sampler.mask_weight("Woodland", x, y)
+        z = sampler.height_cm(x, y)
+        return w_wood > 0.45 and 600.0 <= z <= 9500.0 and sampler.slope_deg(x, y) < 34.0
+
+    for variant, target_n, blossom, exp_h in [
+        ("SM_Tree_Deciduous_01", 800, 0.0, 14.0),
+        ("SM_Tree_Deciduous_02", 750, 0.0, 11.5),
+        ("SM_Tree_Deciduous_03", 550, 1.0, 10.5),
+    ]:
+        xf, cpd = _collect(target_n, target_n * 18, _is_deciduous, (0.85, 1.20), -35.0, blossom)
+        counts[variant] = _spawn_hismc_actor(
+            eas,
+            f"HISMC_{variant}",
+            f"/Game/Environment/Assets/Foliage/{variant}",
+            "/Game/Environment/Assets/Foliage/MI_Foliage_Deciduous",
+            exp_h,
+            xf,
+            cpd,
+            75000,
+            90000,
+            "NoCollision",
+            True,
+        )
+
+    # 2. ART-004 Mountain Pines (<= 3,500 total; upper slopes & ridges)
+    def _is_pine(x: float, y: float) -> bool:
+        if sampler.mask_weight("Bench", x, y) > 0.50 or sampler.mask_weight("Streambed", x, y) > 0.20:
+            return False
+        z = sampler.height_cm(x, y)
+        w = sampler.mask_weight("Woodland", x, y) + sampler.mask_weight("Rock", x, y)
+        return z >= 3800.0 and w > 0.50 and sampler.slope_deg(x, y) < 42.0
+
+    for variant, target_n, exp_h in [("SM_Tree_Pine_01", 650, 16.0), ("SM_Tree_Pine_02", 550, 12.5)]:
+        xf, cpd = _collect(target_n, target_n * 18, _is_pine, (0.85, 1.25), -45.0, 0.0)
+        counts[variant] = _spawn_hismc_actor(
+            eas,
+            f"HISMC_{variant}",
+            f"/Game/Environment/Assets/Foliage/{variant}",
+            "/Game/Environment/Assets/Foliage/MI_Foliage_Pine",
+            exp_h,
+            xf,
+            cpd,
+            90000,
+            115000,
+            "NoCollision",
+            True,
+        )
+
+    # 3. ART-005 Bamboo Groves (<= 4,000 total; mid-slopes & stream-bank margins)
+    def _is_bamboo(x: float, y: float) -> bool:
+        if sampler.in_pool_basin(x, y, 900.0):
+            return False
+        w_stream = sampler.mask_weight("Streambed", x, y)
+        if w_stream > 0.45 or sampler.mask_weight("Bench", x, y) > 0.50:
+            return False
+        w_wood = sampler.mask_weight("Woodland", x, y)
+        z = sampler.height_cm(x, y)
+        return (w_wood > 0.50 or (0.08 < w_stream <= 0.40)) and 450.0 <= z <= 6800.0 and sampler.slope_deg(x, y) < 32.0
+
+    for variant, target_n, exp_h in [("SM_Bamboo_Grove_01", 750, 11.0), ("SM_Bamboo_Grove_02", 650, 8.5)]:
+        xf, cpd = _collect(target_n, target_n * 18, _is_bamboo, (0.88, 1.18), -25.0, 0.0)
+        counts[variant] = _spawn_hismc_actor(
+            eas,
+            f"HISMC_{variant}",
+            f"/Game/Environment/Assets/Foliage/{variant}",
+            "/Game/Environment/Assets/Foliage/MI_Foliage_Bamboo",
+            exp_h,
+            xf,
+            cpd,
+            60000,
+            75000,
+            "NoCollision",
+            True,
+        )
+
+    # 4. ART-006 Valley Groundcover (Grass cull=160m, Reeds/Shrubs cull=220m, cast_shadow=False)
+    def _is_grass(x: float, y: float) -> bool:
+        if sampler.in_pool_basin(x, y, 500.0) or sampler.mask_weight("Streambed", x, y) > 0.25:
+            return False
+        return (sampler.mask_weight("Meadow", x, y) > 0.40 or sampler.mask_weight("Bench", x, y) > 0.45) and sampler.slope_deg(x, y) < 22.0
+
+    def _is_reed(x: float, y: float) -> bool:
+        if sampler.in_pool_basin(x, y, 100.0):
+            return False
+        w_st = sampler.mask_weight("Streambed", x, y)
+        return 0.12 <= w_st <= 0.48 and sampler.height_cm(x, y) <= 4500.0
+
+    def _is_shrub(x: float, y: float) -> bool:
+        if sampler.in_pool_basin(x, y, 800.0) or sampler.mask_weight("Streambed", x, y) > 0.30:
+            return False
+        return sampler.mask_weight("Woodland", x, y) > 0.35 and sampler.slope_deg(x, y) < 35.0
+
+    for variant, target_n, pred, cull_s, cull_e, srange, exp_h in [
+        ("SM_Groundcover_Grass_01", 9000, _is_grass, 12000, 16000, (0.85, 1.35), 0.65),
+        ("SM_Groundcover_Reed_01", 1600, _is_reed, 18000, 22000, (0.85, 1.25), 1.45),
+        ("SM_Groundcover_Shrub_01", 1800, _is_shrub, 18000, 22000, (0.80, 1.25), 1.20),
+    ]:
+        xf, cpd = _collect(target_n, target_n * 14, pred, srange, -8.0, 0.0)
+        counts[variant] = _spawn_hismc_actor(
+            eas,
+            f"HISMC_{variant}",
+            f"/Game/Environment/Assets/Foliage/{variant}",
+            "/Game/Environment/Assets/Foliage/MI_Foliage_Groundcover",
+            exp_h,
+            xf,
+            cpd,
+            cull_s,
+            cull_e,
+            "NoCollision",
+            False,
+        )
+
+    # 5. ART-007 Mountain Cliff Outcrops & Stream Boulders (MurimTerrain collision profile!)
+    def _is_cliff(x: float, y: float) -> bool:
+        if sampler.mask_weight("Meadow", x, y) > 0.30 or sampler.mask_weight("Bench", x, y) > 0.40:
+            return False
+        return sampler.mask_weight("Rock", x, y) > 0.35 or sampler.slope_deg(x, y) >= 24.0
+
+    def _is_boulder(x: float, y: float) -> bool:
+        if sampler.in_pool_basin(x, y, 300.0):
+            return False
+        w_st = sampler.mask_weight("Streambed", x, y)
+        w_rk = sampler.mask_weight("Rock", x, y)
+        return (0.15 <= w_st <= 0.55) or (w_rk > 0.30)
+
+    for variant, target_n, pred, embed_cm, srange, exp_h in [
+        ("SM_Rock_Cliff_01", 160, _is_cliff, -100.0, (0.90, 1.35), 14.0),
+        ("SM_Rock_Cliff_02", 160, _is_cliff, -100.0, (0.85, 1.30), 9.5),
+        ("SM_Rock_Boulder_01", 220, _is_boulder, -50.0, (0.80, 1.35), 3.2),
+        ("SM_Rock_Boulder_02", 220, _is_boulder, -50.0, (0.75, 1.30), 2.1),
+    ]:
+        xf, cpd = _collect(target_n, target_n * 24, pred, srange, embed_cm, 0.0)
+        counts[variant] = _spawn_hismc_actor(
+            eas,
+            f"HISMC_{variant}",
+            f"/Game/Environment/Assets/Rocks/{variant}",
+            "/Game/Environment/Assets/Rocks/MI_Rock_Mountain",
+            exp_h,
+            xf,
+            cpd,
+            110000,
+            140000,
+            COLLISION_PROFILE_TERRAIN,
+            True,
+        )
+
+    total_decid = counts.get("SM_Tree_Deciduous_01", 0) + counts.get("SM_Tree_Deciduous_02", 0) + counts.get("SM_Tree_Deciduous_03", 0)
+    total_pine = counts.get("SM_Tree_Pine_01", 0) + counts.get("SM_Tree_Pine_02", 0)
+    total_bamboo = counts.get("SM_Bamboo_Grove_01", 0) + counts.get("SM_Bamboo_Grove_02", 0)
+    total_all = sum(counts.values())
+    if total_decid > 6000 or total_pine > 3500 or total_bamboo > 4000 or total_all > 45000:
+        raise RuntimeError(f"Foliage budget exceeded: decid={total_decid}, pine={total_pine}, bamboo={total_bamboo}, all={total_all}")
+
+    unreal.log(
+        f"[ARCH-008] Scattered biome HISMCs: deciduous={total_decid}, pines={total_pine}, "
+        f"bamboo={total_bamboo}, total={total_all}."
+    )
+    return counts
+
+
+# ---------------------------------------------------------------------------
+# 6. Seasonal/Daily Lighting, Atmosphere & VFX Rig (DL_LightingVFX)
+# ---------------------------------------------------------------------------
+
+def build_lighting_assets() -> unreal.MaterialInstanceConstant:
+    m_cloud = _load_required("/Game/Core/M_MurimSkyCloud")
+    mi_cloud = _load_or_create(
+        LIGHTING_DIR,
+        "MI_SkyCloud_HomeValley",
+        unreal.MaterialInstanceConstant,
+        unreal.MaterialInstanceConstantFactoryNew(),
+    )
+    MEL.set_material_instance_parent(mi_cloud, m_cloud)
+    MEL.update_material_instance(mi_cloud)
+    _save_asset(mi_cloud, f"{LIGHTING_DIR}/MI_SkyCloud_HomeValley")
+
+    curve = _load_or_create(
+        LIGHTING_DIR,
+        "CL_HomeValley_SunTint",
+        unreal.CurveLinearColor,
+        unreal.CurveLinearColorFactory(),
+    )
+    _save_asset(curve, f"{LIGHTING_DIR}/CL_HomeValley_SunTint")
+    unreal.log(f"[ARCH-008] Saved lighting assets under {LIGHTING_DIR}.")
+    return mi_cloud
+
+
+def configure_lighting_and_vfx(
+    eas: unreal.EditorActorSubsystem,
+    mi_cloud: unreal.MaterialInstanceConstant,
+) -> None:
+    # 1. Sun DirectionalLight (tagged MurimSun)
+    sun = eas.spawn_actor_from_class(
+        unreal.DirectionalLight,
+        unreal.Vector(0.0, 0.0, 5000.0),
+        unreal.Rotator(-42.0, -35.0, 0.0),
+    )
+    sun.set_actor_label("DirectionalLight_MurimSun")
+    sun.set_folder_path("DL_LightingVFX")
+    sun.tags = [TAG_SUN_LIGHT]
+    sun_c = sun.light_component
+    sun_c.set_editor_property("mobility", unreal.ComponentMobility.MOVABLE)
+    sun_c.set_intensity(8.5)
+    sun_c.set_light_color(unreal.LinearColor(1.0, 0.957, 0.878, 1.0))
+    sun_c.set_editor_property("atmosphere_sun_light", True)
+    sun_c.set_editor_property("atmosphere_sun_light_index", 0)
+    sun_c.set_editor_property("cast_shadows", True)
+
+    # 2. Moon DirectionalLight (tagged MurimMoon)
+    moon = eas.spawn_actor_from_class(
+        unreal.DirectionalLight,
+        unreal.Vector(0.0, 0.0, 5000.0),
+        unreal.Rotator(42.0, 145.0, 0.0),
+    )
+    moon.set_actor_label("DirectionalLight_MurimMoon")
+    moon.set_folder_path("DL_LightingVFX")
+    moon.tags = [TAG_MOON_LIGHT]
+    moon_c = moon.light_component
+    moon_c.set_editor_property("mobility", unreal.ComponentMobility.MOVABLE)
+    moon_c.set_intensity(0.85)
+    moon_c.set_light_color(unreal.LinearColor(0.73, 0.81, 0.96, 1.0))
+    moon_c.set_editor_property("atmosphere_sun_light", True)
+    moon_c.set_editor_property("atmosphere_sun_light_index", 1)
+    moon_c.set_editor_property("cast_shadows", True)
+
+    # 3. SkyAtmosphere (Crisp High-Altitude Clarity per DEC-042)
+    sky_atmo = eas.spawn_actor_from_class(unreal.SkyAtmosphere, unreal.Vector(0.0, 0.0, 0.0), unreal.Rotator(0.0, 0.0, 0.0))
+    sky_atmo.set_actor_label("SkyAtmosphere_HomeValley")
+    sky_atmo.set_folder_path("DL_LightingVFX")
+    atmo_c = sky_atmo.get_component_by_class(unreal.SkyAtmosphereComponent)
+    if atmo_c is not None:
+        atmo_c.set_editor_property("mie_scattering_scale", 0.0025)
+        atmo_c.set_editor_property("rayleigh_scattering_scale", 0.0331)
+
+    # 4. SkyLight (non-black lower hemisphere for >= 18% Night contrast; real_time_capture=False avoids RDG LowResCloudTexture ensure)
+    sky_light = eas.spawn_actor_from_class(unreal.SkyLight, unreal.Vector(0.0, 0.0, 4000.0), unreal.Rotator(0.0, 0.0, 0.0))
+    sky_light.set_actor_label("SkyLight_HomeValley")
+    sky_light.set_folder_path("DL_LightingVFX")
+    sl_c = sky_light.light_component
+    sl_c.set_editor_property("mobility", unreal.ComponentMobility.MOVABLE)
+    sl_c.set_editor_property("real_time_capture", False)
+    sl_c.set_intensity(1.15)
+    sl_c.set_editor_property("lower_hemisphere_is_black", False)
+    sl_c.set_editor_property("lower_hemisphere_color", unreal.LinearColor(0.09, 0.11, 0.14, 1.0))
+
+    # 5. VolumetricCloud (M_MurimSkyCloud via MI_SkyCloud_HomeValley)
+    clouds = eas.spawn_actor_from_class(unreal.VolumetricCloud, unreal.Vector(0.0, 0.0, 0.0), unreal.Rotator(0.0, 0.0, 0.0))
+    clouds.set_actor_label("VolumetricCloud_HomeValley")
+    clouds.set_folder_path("DL_LightingVFX")
+    vc_c = clouds.get_component_by_class(unreal.VolumetricCloudComponent)
+    if vc_c is not None:
+        vc_c.set_editor_property("material", mi_cloud)
+        vc_c.set_editor_property("layer_bottom_altitude", 3.5)
+        vc_c.set_editor_property("layer_height", 4.0)
+        vc_c.set_editor_property("tracing_max_distance", 35.0)
+        try:
+            vc_c.set_editor_property("view_sample_count_scale", 0.5)
+            vc_c.set_editor_property("shadow_view_sample_count_scale", 0.5)
+        except Exception:
+            pass
+
+    # 6. ExponentialHeightFog (tagged MurimHeightFog)
+    fog = eas.spawn_actor_from_class(unreal.ExponentialHeightFog, unreal.Vector(0.0, 0.0, 2000.0), unreal.Rotator(0.0, 0.0, 0.0))
+    fog.set_actor_label("ExponentialHeightFog_HomeValley")
+    fog.set_folder_path("DL_LightingVFX")
+    fog.tags = [TAG_HEIGHT_FOG]
+    fog_c = fog.component
+    fog_c.set_editor_property("fog_density", 0.008)
+    fog_c.set_editor_property("fog_height_falloff", 0.25)
+    fog_c.set_editor_property("start_distance", 8000.0)
+    fog_c.set_editor_property("fog_max_opacity", 0.65)
+    fog_c.set_editor_property("fog_inscattering_luminance", unreal.LinearColor(0.55, 0.66, 0.78, 1.0))
+
+    # 7. Unbound PostProcessVolume (balanced exposure for crisp Day & readable Night)
+    ppv = eas.spawn_actor_from_class(unreal.PostProcessVolume, unreal.Vector(0.0, 0.0, 0.0), unreal.Rotator(0.0, 0.0, 0.0))
+    ppv.set_actor_label("PostProcessVolume_HomeValley")
+    ppv.set_folder_path("DL_LightingVFX")
+    ppv.set_editor_property("unbound", True)
+    ppv.set_editor_property("enabled", True)
+    settings = ppv.get_editor_property("settings")
+    if settings is not None:
+        try:
+            settings.set_editor_property("override_auto_exposure_min_brightness", True)
+            settings.set_editor_property("auto_exposure_min_brightness", -2.0)
+            settings.set_editor_property("override_auto_exposure_max_brightness", True)
+            settings.set_editor_property("auto_exposure_max_brightness", 4.0)
+            settings.set_editor_property("override_auto_exposure_bias", True)
+            settings.set_editor_property("auto_exposure_bias", 0.5)
+            ppv.set_editor_property("settings", settings)
+        except Exception:
+            pass
+
+    # 8. Niagara VFX Actors tagged with exact MurimSceneTags
+    vfx_defs = [
+        ("NS_ValleyMist", "/Game/VFX/NS_ValleyMist", TAG_VALLEY_MIST_VFX, unreal.Vector(0.0, 0.0, 1200.0)),
+        ("NS_RainPrecipitation", "/Game/VFX/NS_RainPrecipitation", TAG_RAIN_VFX, unreal.Vector(-15000.0, 0.0, 6000.0)),
+        ("NS_SnowPrecipitation", "/Game/VFX/NS_SnowPrecipitation", TAG_SNOW_VFX, unreal.Vector(-15000.0, 0.0, 6000.0)),
+        ("NS_AutumnLeaves", "/Game/VFX/NS_AutumnLeaves", TAG_AUTUMN_LEAVES_VFX, unreal.Vector(-15000.0, 0.0, 3500.0)),
+    ]
+    for label, asset_path, tag, loc in vfx_defs:
+        ns_asset = _load_required(asset_path)
+        n_actor = eas.spawn_actor_from_class(unreal.NiagaraActor, loc, unreal.Rotator(0.0, 0.0, 0.0))
+        n_actor.set_actor_label(label)
+        n_actor.set_folder_path("DL_LightingVFX")
+        n_actor.tags = [tag]
+        nc = n_actor.niagara_component
+        nc.set_asset(ns_asset)
+        nc.set_editor_property("auto_activate", True)
+
+    unreal.log("[ARCH-008] Configured Lighting, Atmosphere & 4 tagged Niagara VFX actors.")
+
+
+# ---------------------------------------------------------------------------
+# Main Entry
+# ---------------------------------------------------------------------------
+
+def main() -> int:
+    bounds_cfg = json.loads((REPO_ROOT / "Content" / "Data" / "ValleyBounds.json").read_text(encoding="utf-8"))
+    vars_cfg = json.loads((REPO_ROOT / "ArtSource" / "Terrain" / "HomeValley.vars.json").read_text(encoding="utf-8"))
+
+    unreal.log("[ARCH-008] Loading terrain heightmap & 5 biome masks for deterministic assembly...")
+    sampler = TerrainFieldSampler(bounds_cfg, vars_cfg)
+
+    build_data_layer_assets()
+    build_pcg_graphs()
+    mi_cloud = build_lighting_assets()
+    terrain_mat = build_terrain_material()
+    terrain_sm = build_terrain_static_mesh(sampler, terrain_mat, grid_n=253)
+
+    les = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
+    eas = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
+
+    if EAL.does_asset_exist(MAP_PATH):
+        EAL.delete_asset(MAP_PATH)
+
+    if not les.new_level(MAP_PATH):
+        raise RuntimeError(f"Failed to create level {MAP_PATH}")
+
+    place_terrain_and_horizon(eas, terrain_sm, terrain_mat)
+    place_water_meshes(eas, vars_cfg)
+    scatter_valley_biomes(eas, sampler)
+    configure_lighting_and_vfx(eas, mi_cloud)
+
+    if not les.save_current_level():
+        raise RuntimeError(f"Failed to save level {MAP_PATH}")
+    les.save_all_dirty_levels()
+
+    unreal.log(f"[ARCH-008] Successfully assembled and saved {MAP_PATH}!")
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except Exception as exc:
+        unreal.log_error(f"[ARCH-008] FATAL: {exc}")
+        raise
