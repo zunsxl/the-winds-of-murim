@@ -16,6 +16,7 @@
 #include "Engine/Texture2D.h"
 #include "Engine/World.h"
 #include "Misc/PackageName.h"
+#include "Misc/Paths.h"
 #include "Styling/CoreStyle.h"
 
 namespace
@@ -251,6 +252,58 @@ namespace
 		}
 		return true;
 	}
+
+	bool HasValidFontFaceData(const UFontFace* FaceAsset)
+	{
+		if (!FaceAsset)
+		{
+			return false;
+		}
+		if (FaceAsset->GetFontFaceData()->HasData())
+		{
+			return true;
+		}
+		return !FaceAsset->SourceFilename.IsEmpty() && FPaths::FileExists(FaceAsset->SourceFilename);
+	}
+
+	bool HasValidCompositeFont(const UFont* FontAsset)
+	{
+		if (!FontAsset)
+		{
+			return false;
+		}
+		const FCompositeFont* Composite = FontAsset->GetCompositeFont();
+		if (!Composite)
+		{
+			return false;
+		}
+		for (const FTypefaceEntry& Entry : Composite->DefaultTypeface.Fonts)
+		{
+			if (!Entry.Font.HasFont())
+			{
+				continue;
+			}
+			if (const UFontFace* EntryFace = Cast<UFontFace>(Entry.Font.GetFontFaceAsset()))
+			{
+				if (HasValidFontFaceData(EntryFace))
+				{
+					return true;
+				}
+				continue;
+			}
+			const FFontFaceDataConstPtr FaceData = Entry.Font.GetFontFaceData();
+			if (FaceData.IsValid() && FaceData->HasData())
+			{
+				return true;
+			}
+			const FString& FontFilename = Entry.Font.GetFontFilename();
+			if (!FontFilename.IsEmpty() && FPaths::FileExists(FontFilename))
+			{
+				return true;
+			}
+		}
+		return false;
+	}
 }
 
 bool UMurimUIStyleHelper::LoadThemeConfig(const FString& OverrideFullPath)
@@ -349,20 +402,31 @@ UFont* UMurimUIStyleHelper::ResolveFontAsset(const FString& AssetPath)
 		return nullptr;
 	}
 	const FString PackageName = FPackageName::ObjectPathToPackageName(AssetPath);
-	if (PackageName.IsEmpty() || !FPackageName::DoesPackageExist(PackageName))
+	if (PackageName.IsEmpty())
 	{
 		return nullptr;
 	}
-	UObject* Loaded = LoadObject<UObject>(nullptr, *AssetPath);
-	UFontFace* FaceAsset = Cast<UFontFace>(Loaded);
-	if (UFont* FontAsset = Cast<UFont>(Loaded))
+
+	UFontFace* FaceAsset = nullptr;
+	if (FPackageName::DoesPackageExist(PackageName))
 	{
-		const FCompositeFont* Composite = FontAsset->GetCompositeFont();
-		if (Composite && Composite->DefaultTypeface.Fonts.Num() > 0)
+		UObject* Loaded = LoadObject<UObject>(nullptr, *AssetPath);
+		if (UFont* FontAsset = Cast<UFont>(Loaded))
 		{
-			return FontAsset;
+			if (HasValidCompositeFont(FontAsset))
+			{
+				return FontAsset;
+			}
 		}
-		// Imported UFont assets may have an empty DefaultTypeface; resolve the sibling *_Face UFontFace.
+		else
+		{
+			FaceAsset = Cast<UFontFace>(Loaded);
+		}
+	}
+
+	// Imported UFont assets may be missing or have a null-face CompositeFont; resolve the sibling *_Face UFontFace.
+	if (!FaceAsset)
+	{
 		const FString SiblingPackage = PackageName + TEXT("_Face");
 		if (FPackageName::DoesPackageExist(SiblingPackage))
 		{
@@ -373,17 +437,22 @@ UFont* UMurimUIStyleHelper::ResolveFontAsset(const FString& AssetPath)
 			FaceAsset = LoadObject<UFontFace>(nullptr, *SiblingObjectPath);
 		}
 	}
-	if (FaceAsset)
+
+	if (!HasValidFontFaceData(FaceAsset))
 	{
-		UFont* Wrapper = NewObject<UFont>(this);
-		Wrapper->FontCacheType = EFontCacheType::Runtime;
-		Wrapper->RuntimeFontSource = ERuntimeFontSource::Asset;
-		FTypefaceEntry Entry(FName(TEXT("Regular")));
-		Entry.Font = FFontData(FaceAsset);
-		Wrapper->GetMutableInternalCompositeFont().DefaultTypeface.Fonts.Add(MoveTemp(Entry));
-		return Wrapper;
+		return nullptr;
 	}
-	return nullptr;
+
+	UFont* Wrapper = NewObject<UFont>(this);
+	Wrapper->FontCacheType = EFontCacheType::Runtime;
+	Wrapper->RuntimeFontSource = ERuntimeFontSource::Asset;
+	Wrapper->LegacyFontSize = 16;
+	Wrapper->LegacyFontName = FName(TEXT("Regular"));
+	FTypefaceEntry Entry(FName(TEXT("Regular")));
+	Entry.Font = FFontData(FaceAsset);
+	// FaceAsset stays rooted for GC via UFont::CompositeFont's UPROPERTY chain while Cached*Font holds Wrapper.
+	Wrapper->GetMutableInternalCompositeFont().DefaultTypeface.Fonts.Add(MoveTemp(Entry));
+	return Wrapper;
 }
 
 FSlateFontInfo UMurimUIStyleHelper::BuildDisplayFontInfo(int32 PointSize) const
