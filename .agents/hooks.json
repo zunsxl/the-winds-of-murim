@@ -1,0 +1,17 @@
+{
+  "quality-gates-pre-commit-security": {
+    "enabled": true,
+    "PreToolUse": [
+      {
+        "matcher": "run_command",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 ./hooks/pre_commit_security_gate.py",
+            "timeout": 20
+          }
+        ]
+      }
+    ]
+  }
+}

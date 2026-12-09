@@ -62,8 +62,9 @@ Follow `docs/project-profile.md` plus these invariants:
 
 ### Write required tests & `PT-N` harnesses
 - Tie every test (`T-CORE-*`, `T-ENG-*`, `PT-*`) to its spec check ID in the test name/comment and derive expected values from `docs/specs/vX.Y.Z.md` and `docs/specs/vX.Y.Z-technical-spec.md`, never by calling the implementation under test.
-- When your ticket owns a `PT-N` playtest harness used by a downstream `Technical Artist` ticket, ensure deterministic camera/time/weather setup and clean `Assert` / `Measure` / `Capture` execution so the Technical Artist can run `PT-N` directly on the packaged `Test` build.
-- Never skip, weaken, or disable tests, and never modify `tests/playtest/baselines/` images unless promoting captures explicitly passed by the `Designer` (or Owner).
+- When your ticket owns a `PT-N` playtest harness used by a downstream `Technical Artist` ticket, ensure deterministic camera/time/weather setup and **100% coverage** of every state, landmark, lighting phase, horizon/sky framing requirement, control state, and custom cursor listed in the spec's `PT-N` table. Once the level exists (or during post-assembly calibration), verify camera bookmarks frame contracted landmarks and sky/horizon instead of staring into terrain walls.
+- **UI Visual Render Checkpoint (`Tier 2: Production`):** For tickets implementing UMG/Slate UI (`ART-011`–`ART-015`), never rely solely on headless widget-tree assertions (`T-ENG-*`). Capture and inspect a rendered UI state sheet (`Saved/Previews/`) verifying 9-slice border padding (no double-stacked state frames), corner fretwork/edge clearance at minimum supported resolution (e.g., `1280×720`), crisp divider proportions, zero duplicated labels, and every contracted control state + cursor before committing.
+- Never skip, weaken, or disable tests, and never modify `tests/playtest/baselines/` images unless promoting captures explicitly passed by the `Designer` and cold `Art Reviewer` (`PROC-004`, or Owner).
 
 ## 4. Verification, quality gates, and reporting
 

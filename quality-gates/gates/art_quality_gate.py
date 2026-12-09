@@ -1051,6 +1051,8 @@ class FbxInfo:
     triangle_count: int = 0
     non_tri_polygon_count: int = 0
     has_normals: bool = False
+    mean_normal_up: Optional[float] = None  # mean normalized normal component along UpAxis
+    has_wind_weights: bool = False
     has_uv0: bool = False
     uv_min: Optional[Tuple[float, float]] = None
     uv_max: Optional[Tuple[float, float]] = None
@@ -1203,6 +1205,7 @@ def inspect_fbx(path: Path) -> FbxInfo:
     scale_to_m = info.unit_scale_factor / 100.0 if info.unit_scale_factor > 0 else 1.0
     all_verts: List[Tuple[float, float, float]] = []
     all_uvs: List[Tuple[float, float]] = []
+    all_normals: List[Tuple[float, float, float]] = []
 
     for node in top_nodes:
         if node.name != "Objects":
@@ -1235,8 +1238,19 @@ def inspect_fbx(path: Path) -> FbxInfo:
                                     info.triangle_count += poly_len - 2
                                 poly_len = 0
                     elif sub.name == "LayerElementNormal":
-                        if any(c.name == "Normals" and c.props and isinstance(c.props[0], list) and len(c.props[0]) >= 3 for c in sub.children):
-                            info.has_normals = True
+                        for c in sub.children:
+                            if c.name == "Normals" and c.props and isinstance(c.props[0], list) and len(c.props[0]) >= 3:
+                                info.has_normals = True
+                                raw_n = c.props[0]
+                                for i in range(0, len(raw_n) - 2, 3):
+                                    nx, ny, nz = float(raw_n[i]), float(raw_n[i + 1]), float(raw_n[i + 2])
+                                    nlen = math.sqrt(nx * nx + ny * ny + nz * nz)
+                                    if nlen > 1e-6:
+                                        all_normals.append((nx / nlen, ny / nlen, nz / nlen))
+                    elif sub.name == "LayerElementColor":
+                        for c in sub.children:
+                            if c.name == "Name" and c.props and "windweights" in str(c.props[0]).split("\x00", 1)[0].strip().lower():
+                                info.has_wind_weights = True
                     elif sub.name == "LayerElementUV":
                         for c in sub.children:
                             if c.name == "UV" and c.props and isinstance(c.props[0], list) and len(c.props[0]) >= 2:
@@ -1265,6 +1279,9 @@ def inspect_fbx(path: Path) -> FbxInfo:
         info.min_up_m = min(ups)
         info.max_up_m = max(ups)
         info.max_radius_m = max(radii)
+    if all_normals:
+        up = info.up_axis if info.up_axis in (0, 1, 2) else 1
+        info.mean_normal_up = sum(n[up] for n in all_normals) / len(all_normals)
     if all_uvs:
         us = [uv[0] for uv in all_uvs]
         vs = [uv[1] for uv in all_uvs]
@@ -2213,6 +2230,29 @@ def run_art_quality_gate(
                     d.rel_path,
                     f"`{d.art_id}` FBX is missing vertex normals (`LayerElementNormal`).",
                     f"Export vertex normals in `{d.filename}`.",
+                )
+            elif (
+                fbx.has_normals
+                and fbx.mean_normal_up is not None
+                and fbx.mean_normal_up < -0.15
+                and (
+                    fbx.has_wind_weights
+                    or bool(
+                        re.search(
+                            r"(?:^|/|_)(?:foliage|tree|pine|bamboo|groundcover|grass|bush|shrub|fern|reed|leaf|leaves)(?:$|/|_|[0-9])",
+                            d.rel_path,
+                            re.IGNORECASE,
+                        )
+                    )
+                )
+            ):
+                aq5_fail += 1
+                report.add_finding(
+                    "AQ-5",
+                    "HIGH",
+                    d.rel_path,
+                    f"`{d.art_id}` foliage FBX has predominantly downward-pointing vertex normals (mean up-axis normal = {fbx.mean_normal_up:.3f} < -0.15).",
+                    f"Flip/recompute leaf-card normals in `{d.filename}` to point outward/upward (+up-axis) so foliage catches direct sunlight instead of dark SkyLight shadows.",
                 )
 
             if m_rule.uv0_in_0_1:
