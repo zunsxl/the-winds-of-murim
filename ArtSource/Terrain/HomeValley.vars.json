@@ -54,15 +54,22 @@
     "centerX": -340.0,
     "centerY": 210.0,
     "waterSurfaceZ": 4.0,
-    "bedDepth": 1.8,
+    "bedDepth": 2.4,
     "radiusX": 74.0,
     "radiusY": 58.0,
     "rotationDeg": -22.0
   },
+  "streamTroughMeters": {
+    "centerDepthMin": 1.75,
+    "centerDepthMax": 2.10,
+    "bankRiseAboveWater": 1.85,
+    "bankRiseOutsideFactor": 1.05,
+    "bankSkirtTuckM": 2.0
+  },
   "erosion": {
-    "thermalIterations": 14,
-    "talusAngleDeg": 36.0,
-    "hydraulicBlurSigma": 1.35,
-    "detailNoiseAmplitudeM": 3.2
+    "thermalIterations": 18,
+    "talusAngleDeg": 35.0,
+    "hydraulicBlurSigma": 1.15,
+    "detailNoiseAmplitudeM": 2.8
   }
 }
