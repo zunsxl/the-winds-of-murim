@@ -83,7 +83,7 @@ private:
 	void UpdateLightingAndVfx();
 	void UpdateCelestialLights(const FMurimWorldEnvironmentSnapshot& Snapshot, float TimeOfDay01, float OvercastFactor);
 	void UpdateSkyLightAndFog(float TimeOfDay01);
-	void UpdateVfxLocation(UNiagaraComponent* Comp, const FMurimCameraPose& Pose, double AltitudeOffsetCm) const;
+	void UpdateVfxLocation(UNiagaraComponent* Comp, const FVector& TargetLoc) const;
 	void UpdateNiagaraSystem(UNiagaraComponent* Comp, float SpawnRateScale, float SimSpeed, const FVector& WindVec) const;
 	AMurimCameraRig* ResolveCameraRigCached();
 	void HandleApplicationDeactivated();

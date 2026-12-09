@@ -116,13 +116,13 @@ struct MURIMCORE_API FMurimCameraConfig
 	double MinSensitivity = 0.25;
 	double MaxSensitivity = 2.50;
 	double MaxFrameDtSec = 0.10;
-	double TitleOrbitCenterXCm = -6000.0;
-	double TitleOrbitCenterYCm = 0.0;
-	double TitleOrbitRadiusXCm = 22000.0;
-	double TitleOrbitRadiusYCm = 18000.0;
-	double TitleOrbitInitialAngleDeg = 215.0;
+	double TitleOrbitCenterXCm = 14000.0;
+	double TitleOrbitCenterYCm = -11000.0;
+	double TitleOrbitRadiusXCm = 31000.0;
+	double TitleOrbitRadiusYCm = 31000.0;
+	double TitleOrbitInitialAngleDeg = -24.0;
 	double TitleOrbitAngularVelDegPerSec = 1.8;
-	double TitleOrbitArmLengthCm = 10500.0;
+	double TitleOrbitArmLengthCm = 15500.0;
 	double TitleOrbitPitchDeg = -24.5;
 };
 
@@ -238,8 +238,8 @@ struct MURIMCORE_API FMurimWeatherConfig
 
 	double AutumnLeafMaxWetness = 0.35;
 
-	FMurimLinearColor SeasonalTintSpring{1.06f, 1.10f, 0.86f, 1.0f};
-	FMurimLinearColor SeasonalTintSummer{0.88f, 1.04f, 0.78f, 1.0f};
-	FMurimLinearColor SeasonalTintAutumn{1.65f, 0.72f, 0.24f, 1.0f};
+	FMurimLinearColor SeasonalTintSpring{1.12f, 1.18f, 0.68f, 1.0f};
+	FMurimLinearColor SeasonalTintSummer{0.64f, 1.08f, 0.56f, 1.0f};
+	FMurimLinearColor SeasonalTintAutumn{1.95f, 0.42f, 0.12f, 1.0f};
 	FMurimLinearColor SeasonalTintWinter{0.78f, 0.72f, 0.64f, 1.0f};
 };

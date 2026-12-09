@@ -49,6 +49,7 @@ void UMurimPlaytestHookSubsystem::Initialize(FSubsystemCollectionBase& Collectio
 {
 	Super::Initialize(Collection);
 #if !UE_BUILD_SHIPPING
+	CVarRenderThreadIncludesWaits = IConsoleManager::Get().FindConsoleVariable(TEXT("r.RenderThreadTimeIncludesDependentWaits"));
 	ParseCommandLineFlags();
 	RegisterConsoleCommands();
 #endif
@@ -69,6 +70,7 @@ void UMurimPlaytestHookSubsystem::Deinitialize()
 	WorkingPngBytes.Reset();
 	UiHookHandler.Unbind();
 	UnregisterConsoleCommands();
+	CVarRenderThreadIncludesWaits = nullptr;
 	Steps.Reset();
 	AssertionLogLines.Reset();
 #endif
@@ -333,17 +335,6 @@ void UMurimPlaytestHookSubsystem::AdvanceScript(float DeltaTime)
 	{
 		return;
 	}
-	const double FrameMs = static_cast<double>(DeltaTime) * 1000.0;
-	const double GameThreadMs = CyclesToValidMs(GGameThreadTime);
-	const double RenderThreadMs = CyclesToValidMs(GRenderThreadTime);
-	const double GpuMs = CyclesToValidMs(RHIGetGPUFrameCycles());
-	PerfAccum.TotalElapsedSec += static_cast<double>(DeltaTime);
-	PerfAccum.TotalGameThreadMs += GameThreadMs;
-	PerfAccum.TotalRenderThreadMs += RenderThreadMs;
-	PerfAccum.TotalGpuMs += GpuMs;
-	PerfAccum.PeakFrameMs = FMath::Max(PerfAccum.PeakFrameMs, FrameMs);
-	PerfAccum.PeakDrawCalls = FMath::Max(PerfAccum.PeakDrawCalls, GNumDrawCallsRHI[0]);
-	++PerfAccum.FrameCount;
 	++FramesSinceVisualOverride;
 
 	if (RemainingWaitFrames > 0)
@@ -355,6 +346,28 @@ void UMurimPlaytestHookSubsystem::AdvanceScript(float DeltaTime)
 	{
 		return;
 	}
+
+	// Sample active playtest frames only (excluding initial/wait_frames warmup and screenshot stalls).
+	if (CurrentStepIndex > 0)
+	{
+		const double FrameMs = static_cast<double>(DeltaTime) * 1000.0;
+		const double GameThreadMs = CyclesToValidMs(GGameThreadTime);
+		uint32 RenderCycles = GRenderThreadTime;
+		if (CVarRenderThreadIncludesWaits && CVarRenderThreadIncludesWaits->GetInt() != 0 && RenderCycles > GSwapBufferTime)
+		{
+			RenderCycles -= GSwapBufferTime;
+		}
+		const double RenderThreadMs = CyclesToValidMs(RenderCycles);
+		const double GpuMs = CyclesToValidMs(RHIGetGPUFrameCycles());
+		PerfAccum.TotalElapsedSec += static_cast<double>(DeltaTime);
+		PerfAccum.TotalGameThreadMs += GameThreadMs;
+		PerfAccum.TotalRenderThreadMs += RenderThreadMs;
+		PerfAccum.TotalGpuMs += GpuMs;
+		PerfAccum.PeakFrameMs = FMath::Max(PerfAccum.PeakFrameMs, FrameMs);
+		PerfAccum.PeakDrawCalls = FMath::Max(PerfAccum.PeakDrawCalls, GNumDrawCallsRHI[0]);
+		++PerfAccum.FrameCount;
+	}
+
 	if (RemainingWaitSec > 0.0)
 	{
 		RemainingWaitSec -= static_cast<double>(DeltaTime);

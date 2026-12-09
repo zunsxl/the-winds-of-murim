@@ -122,15 +122,15 @@ bool FMurimCameraInputT03Test::RunTest(const FString& Parameters)
 	TestNotNull(TEXT("T-ENG-03 IMC_LiveValley created"), PC->GetLiveValleyMappingContext());
 	TestNotNull(TEXT("T-ENG-03 IMC_ModalUI created"), PC->GetModalUiMappingContext());
 
-	// Verify Title orbit starts at theta=215 deg, Pitch=-24.5 deg and drifts while clock stays stationary
+	// Verify Title orbit starts at theta=-24 deg, Pitch=-24.5 deg and drifts while clock stays stationary
 	TestTrue(TEXT("T-ENG-03 Starts in TitleOrbitMode"), Rig->IsTitleOrbitMode());
 	const FVector TitleStartPos = FVector(Rig->GetPose().FocusXCm, Rig->GetPose().FocusYCm, 0.0);
-	const double Rad215 = FMath::DegreesToRadians(215.0);
-	const double ExpectedFocusX = -6000.0 + 22000.0 * FMath::Cos(Rad215);
-	const double ExpectedFocusY = 18000.0 * FMath::Sin(Rad215);
-	TestTrue(TEXT("T-ENG-03 Title orbit starts at theta=215 FocusX"), FMath::IsNearlyEqual(Rig->GetPose().FocusXCm, ExpectedFocusX, 25.0));
-	TestTrue(TEXT("T-ENG-03 Title orbit starts at theta=215 FocusY"), FMath::IsNearlyEqual(Rig->GetPose().FocusYCm, ExpectedFocusY, 25.0));
-	TestTrue(TEXT("T-ENG-03 Title orbit starts facing valley Yaw=35"), FMath::IsNearlyEqual(Rig->GetPose().YawDeg, 35.0, 0.5));
+	const double RadStart = FMath::DegreesToRadians(-24.0);
+	const double ExpectedFocusX = 14000.0 + 31000.0 * FMath::Cos(RadStart);
+	const double ExpectedFocusY = -11000.0 + 31000.0 * FMath::Sin(RadStart);
+	TestTrue(TEXT("T-ENG-03 Title orbit starts at theta=-24 FocusX"), FMath::IsNearlyEqual(Rig->GetPose().FocusXCm, ExpectedFocusX, 25.0));
+	TestTrue(TEXT("T-ENG-03 Title orbit starts at theta=-24 FocusY"), FMath::IsNearlyEqual(Rig->GetPose().FocusYCm, ExpectedFocusY, 25.0));
+	TestTrue(TEXT("T-ENG-03 Title orbit starts facing valley Yaw=156"), FMath::IsNearlyEqual(Rig->GetPose().YawDeg, 156.0, 0.5));
 	TestTrue(TEXT("T-ENG-03 Title orbit pitch == -24.5"), FMath::IsNearlyEqual(Rig->GetPose().EffectivePitchDeg, -24.5, 0.5));
 	for (int32 i = 0; i < 80; ++i)
 	{

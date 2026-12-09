@@ -492,6 +492,12 @@ bool FMurimSettingsModalAndStatesT11Test::RunTest(const FString& Parameters)
 			TestEqual(TEXT("T-ENG-11 Previewed state matches"),
 				static_cast<uint8>(Setup.UI->GetPreviewedControlState(static_cast<EMurimControlType>(CIdx))),
 				static_cast<uint8>(SIdx));
+			if (CIdx == static_cast<int32>(EMurimControlType::CheckboxToggle))
+			{
+				const FString ExpectedLabel = (SIdx == static_cast<int32>(EMurimControlState::Selected)) ? TEXT("ON") : TEXT("OFF");
+				TestEqual(TEXT("T-ENG-11 Checkbox preview VSync label matches checked state"), Modal->GetVSyncStatusText(), ExpectedLabel);
+				TestEqual(TEXT("T-ENG-11 Checkbox preview EdgePan label matches checked state"), Modal->GetEdgePanStatusText(), ExpectedLabel);
+			}
 		}
 	}
 

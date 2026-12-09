@@ -1,6 +1,7 @@
 #include "UI/MurimSettingsModalWidget.h"
 #include "Blueprint/WidgetTree.h"
 #include "Components/Border.h"
+#include "Components/BorderSlot.h"
 #include "Components/Button.h"
 #include "Components/CheckBox.h"
 #include "Components/ComboBoxString.h"
@@ -10,7 +11,9 @@
 #include "Components/Overlay.h"
 #include "Components/OverlaySlot.h"
 #include "Components/ScrollBox.h"
+#include "Components/ScrollBoxSlot.h"
 #include "Components/SizeBox.h"
+#include "Components/SizeBoxSlot.h"
 #include "Components/Slider.h"
 #include "Components/TextBlock.h"
 #include "Components/VerticalBox.h"
@@ -84,6 +87,63 @@ namespace
 		}
 		return Row;
 	}
+
+	UBorder* MakeKeycapBadge(UWidgetTree* Tree, UMurimUIStyleHelper* Helper, int32 Idx, const FString& Keycap, int32 SmallPt)
+	{
+		UBorder* KeyBadge = Tree->ConstructWidget<UBorder>(UBorder::StaticClass(), FName(*FString::Printf(TEXT("CtrlBadge_%d"), Idx)));
+		KeyBadge->SetPadding(FMargin(14.0f, 5.0f));
+		KeyBadge->SetBrush(Helper->MakeNineSliceBrush(
+			Helper->GetTheme().KeycapBadgePath,
+			Helper->GetTheme().KeycapBadgeMargin,
+			Helper->GetTheme().PressedInk,
+			Helper->GetTheme().BronzeGold,
+			1.0f));
+		UTextBlock* KeyText = Helper->ConstructStyledText(Tree, FName(*FString::Printf(TEXT("CtrlKey_%d"), Idx)), Keycap, SmallPt);
+		KeyText->SetJustification(ETextJustify::Center);
+		if (UBorderSlot* BadgeSlot = Cast<UBorderSlot>(KeyBadge->SetContent(KeyText)))
+		{
+			BadgeSlot->SetHorizontalAlignment(HAlign_Center);
+			BadgeSlot->SetVerticalAlignment(VAlign_Center);
+		}
+		return KeyBadge;
+	}
+
+	USizeBox* MakeControlsRefRow(UWidgetTree* Tree, UMurimUIStyleHelper* Helper, int32 Idx, const FMurimControlsRefRow& Info, int32 SmallPt)
+	{
+		USizeBox* RowSizer = Tree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), FName(*FString::Printf(TEXT("CtrlRowSizer_%d"), Idx)));
+		RowSizer->SetHeightOverride(38.0f);
+		UHorizontalBox* Row = Tree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), FName(*FString::Printf(TEXT("CtrlRow_%d"), Idx)));
+		if (USizeBoxSlot* RowBoxSlot = Cast<USizeBoxSlot>(RowSizer->AddChild(Row)))
+		{
+			RowBoxSlot->SetHorizontalAlignment(HAlign_Fill);
+			RowBoxSlot->SetVerticalAlignment(VAlign_Center);
+		}
+
+		USizeBox* BadgeSizer = Tree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), FName(*FString::Printf(TEXT("CtrlBadgeSizer_%d"), Idx)));
+		BadgeSizer->SetMinDesiredWidth(180.0f);
+		BadgeSizer->SetMinDesiredHeight(30.0f);
+		BadgeSizer->AddChild(MakeKeycapBadge(Tree, Helper, Idx, Info.Keycap, SmallPt));
+		if (UHorizontalBoxSlot* KeySlot = Row->AddChildToHorizontalBox(BadgeSizer))
+		{
+			KeySlot->SetPadding(FMargin(0.0f, 2.0f, 14.0f, 2.0f));
+			KeySlot->SetVerticalAlignment(VAlign_Center);
+		}
+
+		UTextBlock* ActText = Helper->ConstructStyledText(Tree, FName(*FString::Printf(TEXT("CtrlAct_%d"), Idx)), Info.ActionLabel, SmallPt);
+		if (UHorizontalBoxSlot* ActSlot = Row->AddChildToHorizontalBox(ActText))
+		{
+			ActSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+			ActSlot->SetVerticalAlignment(VAlign_Center);
+		}
+		UTextBlock* CtxText = Helper->ConstructStyledText(Tree, FName(*FString::Printf(TEXT("CtrlCtx_%d"), Idx)), Info.ContextLabel, SmallPt);
+		CtxText->SetColorAndOpacity(FSlateColor(Helper->GetTheme().BronzeGold));
+		if (UHorizontalBoxSlot* CtxSlot = Row->AddChildToHorizontalBox(CtxText))
+		{
+			CtxSlot->SetPadding(FMargin(8.0f, 0.0f, 12.0f, 0.0f));
+			CtxSlot->SetVerticalAlignment(VAlign_Center);
+		}
+		return RowSizer;
+	}
 }
 
 UMurimSettingsModalWidget::UMurimSettingsModalWidget(const FObjectInitializer& ObjectInitializer)
@@ -110,8 +170,8 @@ void UMurimSettingsModalWidget::BuildWidgetTree()
 	}
 
 	USizeBox* Sizer = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("SettingsModalSizer"));
-	Sizer->SetWidthOverride(740.0f);
-	Sizer->SetMaxDesiredHeight(600.0f);
+	Sizer->SetWidthOverride(760.0f);
+	Sizer->SetMaxDesiredHeight(636.0f);
 	if (UOverlaySlot* ModalSlot = RootOverlay->AddChildToOverlay(Sizer))
 	{
 		ModalSlot->SetHorizontalAlignment(HAlign_Center);
@@ -119,7 +179,7 @@ void UMurimSettingsModalWidget::BuildWidgetTree()
 	}
 
 	ModalFrameBorder = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("SettingsModalFrame"));
-	ModalFrameBorder->SetPadding(FMargin(24.0f, 22.0f));
+	ModalFrameBorder->SetPadding(FMargin(36.0f, 28.0f, 36.0f, 30.0f));
 	Sizer->AddChild(ModalFrameBorder);
 
 	UVerticalBox* RootStack = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("SettingsStack"));
@@ -144,7 +204,7 @@ void UMurimSettingsModalWidget::BuildWidgetTree()
 	if (UVerticalBoxSlot* BackSlot = RootStack->AddChildToVerticalBox(BackBtn.OuterFrame))
 	{
 		BackSlot->SetHorizontalAlignment(HAlign_Right);
-		BackSlot->SetPadding(FMargin(0.0f, 8.0f, 0.0f, 0.0f));
+		BackSlot->SetPadding(FMargin(0.0f, 10.0f, 6.0f, 4.0f));
 	}
 }
 
@@ -259,47 +319,24 @@ void UMurimSettingsModalWidget::BuildCameraTab(UWidgetSwitcher* Switcher, UMurim
 
 void UMurimSettingsModalWidget::BuildControlsTab(UWidgetSwitcher* Switcher, UMurimUIStyleHelper* Helper, int32 SmallPt)
 {
+	// Size ScrollBox viewport to exact integer row stride (9 x 38 px = 342 px) so no bottom row slices mid-line.
+	USizeBox* ScrollSizer = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("ControlsScrollSizer"));
+	ScrollSizer->SetHeightOverride(38.0f * 9.0f);
+	Switcher->AddChild(ScrollSizer);
+
 	ControlsScrollBox = WidgetTree->ConstructWidget<UScrollBox>(UScrollBox::StaticClass(), TEXT("ControlsScrollBox"));
-	Switcher->AddChild(ControlsScrollBox);
+	ScrollSizer->AddChild(ControlsScrollBox);
 
 	const TArray<FMurimControlsRefRow> Rows = UMurimUIStyleHelper::GetControlsReferenceRows();
 	ControlsRowCount = Rows.Num();
 	for (int32 Idx = 0; Idx < Rows.Num(); ++Idx)
 	{
-		const FMurimControlsRefRow& Info = Rows[Idx];
-		UHorizontalBox* Row = WidgetTree->ConstructWidget<UHorizontalBox>(
-			UHorizontalBox::StaticClass(),
-			FName(*FString::Printf(TEXT("CtrlRow_%d"), Idx)));
-
-		UBorder* KeyBadge = WidgetTree->ConstructWidget<UBorder>(
-			UBorder::StaticClass(),
-			FName(*FString::Printf(TEXT("CtrlBadge_%d"), Idx)));
-		KeyBadge->SetPadding(FMargin(8.0f, 3.0f));
-		KeyBadge->SetBrush(Helper->MakeNineSliceBrush(
-			Helper->GetTheme().KeycapBadgePath,
-			Helper->GetTheme().KeycapBadgeMargin,
-			Helper->GetTheme().PressedInk,
-			Helper->GetTheme().BronzeGold,
-			1.0f));
-		UTextBlock* KeyText = Helper->ConstructStyledText(WidgetTree, FName(*FString::Printf(TEXT("CtrlKey_%d"), Idx)), Info.Keycap, SmallPt);
-		KeyBadge->SetContent(KeyText);
-
-		if (UHorizontalBoxSlot* KeySlot = Row->AddChildToHorizontalBox(KeyBadge))
+		USizeBox* RowSizer = MakeControlsRefRow(WidgetTree, Helper, Idx, Rows[Idx], SmallPt);
+		if (UScrollBoxSlot* ScrollSlot = Cast<UScrollBoxSlot>(ControlsScrollBox->AddChild(RowSizer)))
 		{
-			KeySlot->SetPadding(FMargin(0.0f, 2.0f, 12.0f, 2.0f));
-			KeySlot->SetVerticalAlignment(VAlign_Center);
+			ScrollSlot->SetPadding(FMargin(0.0f));
+			ScrollSlot->SetHorizontalAlignment(HAlign_Fill);
 		}
-		UTextBlock* ActText = Helper->ConstructStyledText(WidgetTree, FName(*FString::Printf(TEXT("CtrlAct_%d"), Idx)), Info.ActionLabel, SmallPt);
-		if (UHorizontalBoxSlot* ActSlot = Row->AddChildToHorizontalBox(ActText))
-		{
-			ActSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
-			ActSlot->SetVerticalAlignment(VAlign_Center);
-		}
-		UTextBlock* CtxText = Helper->ConstructStyledText(WidgetTree, FName(*FString::Printf(TEXT("CtrlCtx_%d"), Idx)), Info.ContextLabel, SmallPt);
-		CtxText->SetColorAndOpacity(FSlateColor(Helper->GetTheme().BronzeGold));
-		Row->AddChildToHorizontalBox(CtxText);
-
-		ControlsScrollBox->AddChild(Row);
 	}
 }
 
@@ -781,6 +818,30 @@ UWidget* UMurimSettingsModalWidget::HandleGenerateDropdownItem(FString Item)
 }
 
 #if !UE_BUILD_SHIPPING
+namespace
+{
+	void ApplyCheckboxPreviewState(
+		UMurimUIStyleHelper* Helper,
+		UCheckBox* Box,
+		UTextBlock* Label,
+		EMurimControlState State)
+	{
+		const bool bChecked = (State == EMurimControlState::Selected);
+		const bool bEnabled = (State != EMurimControlState::Disabled);
+		if (Box)
+		{
+			Box->SetWidgetStyle(Helper->BuildCheckboxStyleForState(State));
+			Box->SetIsChecked(bChecked);
+			Box->SetIsEnabled(bEnabled);
+		}
+		if (Label)
+		{
+			Label->SetText(FText::FromString(bChecked ? TEXT("ON") : TEXT("OFF")));
+			Label->SetColorAndOpacity(FSlateColor(Helper->GetControlVisualSpec(State).TextColor));
+		}
+	}
+}
+
 void UMurimSettingsModalWidget::SetPlaytestControlPreviewState(EMurimControlType ControlType, EMurimControlState State)
 {
 	UMurimUIStyleHelper* Helper = GetStyleHelper();
@@ -796,18 +857,8 @@ void UMurimSettingsModalWidget::SetPlaytestControlPreviewState(EMurimControlType
 			Helper->ApplyInkButtonVisualState(ApplyBtn, State, false, true);
 			break;
 		case EMurimControlType::CheckboxToggle:
-			if (VSyncCheckbox)
-			{
-				VSyncCheckbox->SetWidgetStyle(Helper->BuildCheckboxStyleForState(State));
-				VSyncCheckbox->SetIsChecked(State == EMurimControlState::Selected);
-				VSyncCheckbox->SetIsEnabled(bEnabled);
-			}
-			if (EdgePanCheckbox)
-			{
-				EdgePanCheckbox->SetWidgetStyle(Helper->BuildCheckboxStyleForState(State));
-				EdgePanCheckbox->SetIsChecked(State == EMurimControlState::Selected);
-				EdgePanCheckbox->SetIsEnabled(bEnabled);
-			}
+			ApplyCheckboxPreviewState(Helper, VSyncCheckbox, VSyncStatusText, State);
+			ApplyCheckboxPreviewState(Helper, EdgePanCheckbox, EdgePanStatusText, State);
 			break;
 		case EMurimControlType::Dropdown:
 			if (WindowModeCombo)
@@ -826,6 +877,10 @@ void UMurimSettingsModalWidget::SetPlaytestControlPreviewState(EMurimControlType
 			{
 				SensitivitySlider->SetWidgetStyle(Helper->BuildSliderStyleForState(State));
 				SensitivitySlider->SetIsEnabled(bEnabled);
+			}
+			if (SensitivityValueText)
+			{
+				SensitivityValueText->SetColorAndOpacity(FSlateColor(Helper->GetControlVisualSpec(State).TextColor));
 			}
 			break;
 		default:
