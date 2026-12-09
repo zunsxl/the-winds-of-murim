@@ -172,6 +172,40 @@ void FMurimWeatherSeasonModel::ForceWeatherImmediate(EMurimWeatherState NewState
 	}
 	Snapshot.RainIntensity = LiveWeights[StateToIndex(EMurimWeatherState::Rain)];
 	Snapshot.SnowIntensity = LiveWeights[StateToIndex(EMurimWeatherState::Snow)];
+
+	double TargetCloud = Config.CloudTargetClear;
+	double TargetMist = Config.MistTargetClear;
+	double TargetWind = Config.WindTargetClear;
+	ResolveAtmosphericTargets(NewState, TargetCloud, TargetMist, TargetWind);
+
+	Snapshot.CloudCoverage = TargetCloud;
+	Snapshot.MistDensity = TargetMist;
+	Snapshot.WindStrength = TargetWind;
+	Snapshot.Wetness = (NewState == EMurimWeatherState::Rain) ? 1.0 : 0.0;
+	Snapshot.SnowCover = (NewState == EMurimWeatherState::Snow) ? 1.0 : 0.0;
+}
+
+void FMurimWeatherSeasonModel::SyncAfterClockOverride(const FMurimClockModel& Clock)
+{
+	const EMurimSeason Season = Clock.GetSeason();
+	if (Season != EMurimSeason::Winter)
+	{
+		Snapshot.SnowCover = 0.0;
+		if (CurrentWeather == EMurimWeatherState::Snow || TargetWeather == EMurimWeatherState::Snow)
+		{
+			ForceWeatherImmediate(EMurimWeatherState::Clear);
+		}
+	}
+	else
+	{
+		Snapshot.Wetness = 0.0;
+		if (CurrentWeather == EMurimWeatherState::Rain || TargetWeather == EMurimWeatherState::Rain)
+		{
+			ForceWeatherImmediate(EMurimWeatherState::OvercastMist);
+		}
+	}
+	Snapshot.bSimulationPaused = Clock.IsPaused();
+	UpdateSeasonalCurves(Clock);
 }
 
 void FMurimWeatherSeasonModel::StepOneTick(const FMurimClockModel& Clock, uint64 SimTickIndex)
@@ -308,13 +342,42 @@ void FMurimWeatherSeasonModel::StartBlendTo(EMurimWeatherState NextState)
 	bBlending = true;
 }
 
+void FMurimWeatherSeasonModel::ResolveAtmosphericTargets(
+	EMurimWeatherState State,
+	double& OutCloud,
+	double& OutMist,
+	double& OutWind) const
+{
+	OutCloud = (State == EMurimWeatherState::Clear)
+		? Config.CloudTargetClear
+		: Config.CloudTargetOvercast;
+	OutMist = Config.MistTargetClear;
+	OutWind = Config.WindTargetClear;
+	if (State == EMurimWeatherState::OvercastMist)
+	{
+		OutMist = Config.MistTargetOvercast;
+		OutWind = Config.WindTargetOvercast;
+	}
+	else if (State == EMurimWeatherState::Rain)
+	{
+		OutMist = Config.MistTargetRain;
+		OutWind = Config.WindTargetRain;
+	}
+	else if (State == EMurimWeatherState::Snow)
+	{
+		OutMist = Config.MistTargetSnow;
+		OutWind = Config.WindTargetSnow;
+	}
+}
+
 void FMurimWeatherSeasonModel::UpdateSurfaceRates(EMurimSeason Season, double SeasonElapsedDays, double BaseTickSec)
 {
 	const EMurimWeatherState ActiveState = GetDisplayWeather();
 
-	const double CloudTarget = (ActiveState == EMurimWeatherState::Clear)
-		? Config.CloudTargetClear
-		: Config.CloudTargetOvercast;
+	double CloudTarget = Config.CloudTargetClear;
+	double UnusedMist = 0.0;
+	double UnusedWind = 0.0;
+	ResolveAtmosphericTargets(ActiveState, CloudTarget, UnusedMist, UnusedWind);
 	Snapshot.CloudCoverage = MurimCoreMath::MoveTowards(Snapshot.CloudCoverage, CloudTarget, Config.CloudSlewPerTick);
 
 	UpdateWetnessAndSnow(Season, SeasonElapsedDays, ActiveState);
@@ -362,23 +425,10 @@ void FMurimWeatherSeasonModel::UpdateWetnessAndSnow(
 
 void FMurimWeatherSeasonModel::UpdateMistAndWind(EMurimWeatherState ActiveState, double BaseTickSec)
 {
+	double UnusedCloud = 0.0;
 	double MistTarget = Config.MistTargetClear;
 	double WindTarget = Config.WindTargetClear;
-	if (ActiveState == EMurimWeatherState::OvercastMist)
-	{
-		MistTarget = Config.MistTargetOvercast;
-		WindTarget = Config.WindTargetOvercast;
-	}
-	else if (ActiveState == EMurimWeatherState::Rain)
-	{
-		MistTarget = Config.MistTargetRain;
-		WindTarget = Config.WindTargetRain;
-	}
-	else if (ActiveState == EMurimWeatherState::Snow)
-	{
-		MistTarget = Config.MistTargetSnow;
-		WindTarget = Config.WindTargetSnow;
-	}
+	ResolveAtmosphericTargets(ActiveState, UnusedCloud, MistTarget, WindTarget);
 
 	Snapshot.MistDensity = MurimCoreMath::MoveTowards(Snapshot.MistDensity, MistTarget, Config.MistSlewPerTick);
 	Snapshot.WindStrength = MurimCoreMath::MoveTowards(Snapshot.WindStrength, WindTarget, Config.WindSlewPerTick);

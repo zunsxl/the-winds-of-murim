@@ -54,6 +54,9 @@ public:
 	void ForceWeatherTransition(EMurimWeatherState TargetState);
 	void ForceWeatherImmediate(EMurimWeatherState NewState);
 
+	/** Re-synchronizes seasonal curves and surface cover immediately after an external clock jump, even if paused. */
+	void SyncAfterClockOverride(const FMurimClockModel& Clock);
+
 	const FMurimWeatherConfig& GetConfig() const { return Config; }
 	EMurimWeatherState GetCurrentWeather() const { return CurrentWeather; }
 	EMurimWeatherState GetTargetWeather() const { return TargetWeather; }
@@ -73,6 +76,7 @@ private:
 	void UpdateSurfaceRates(EMurimSeason Season, double SeasonElapsedDays, double BaseTickSec);
 	void UpdateWetnessAndSnow(EMurimSeason Season, double SeasonElapsedDays, EMurimWeatherState ActiveState);
 	void UpdateMistAndWind(EMurimWeatherState ActiveState, double BaseTickSec);
+	void ResolveAtmosphericTargets(EMurimWeatherState State, double& OutCloud, double& OutMist, double& OutWind) const;
 	void UpdateSeasonalCurves(const FMurimClockModel& Clock);
 	void UpdateSolarLunarDirections(double TimeOfDay01, double SeasonProgress);
 

@@ -14,18 +14,108 @@
 #include "Engine/GameViewportClient.h"
 #include "Engine/World.h"
 #include "HAL/FileManager.h"
-#include "HAL/IConsoleManager.h"
 #include "HAL/PlatformTime.h"
 #include "ImageUtils.h"
 #include "Misc/CommandLine.h"
+#include "Misc/CoreDelegates.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "RHIStats.h"
 #include "RenderTimer.h"
+#include "RenderingThread.h"
 #include "Serialization/JsonSerializer.h"
 #include "Serialization/JsonWriter.h"
 #include "Settings/MurimUserSettings.h"
 #include "UnrealClient.h"
+
+#if !UE_BUILD_SHIPPING
+#if PLATFORM_WINDOWS
+#include "Windows/MinimalWindowsApi.h"
+#include "Windows/WindowsHWrapper.h"
+#include "Windows/AllowWindowsPlatformTypes.h"
+#include <processthreadsapi.h>
+#include "Windows/HideWindowsPlatformTypes.h"
+#elif PLATFORM_UNIX
+#include <time.h>
+#endif
+
+namespace
+{
+	struct FRtCpuTracker
+	{
+		double LastSampleCpuSec = -1.0;
+		double AccumulatedActiveCpuSec = 0.0;
+		int32 SampledRtFrames = 0;
+		bool bNextFrameSampled = false;
+
+		void Reset()
+		{
+			LastSampleCpuSec = -1.0;
+			AccumulatedActiveCpuSec = 0.0;
+			SampledRtFrames = 0;
+			bNextFrameSampled = false;
+		}
+
+		void MarkFrameSampledOnRT()
+		{
+			bNextFrameSampled = true;
+		}
+
+		void OnEndFrameRT();
+	};
+
+	struct FRtTrackerRegistration
+	{
+		TSharedPtr<FRtCpuTracker, ESPMode::ThreadSafe> Tracker;
+		FDelegateHandle EndFrameHandle;
+	};
+
+	TMap<const UMurimPlaytestHookSubsystem*, FRtTrackerRegistration>& GetRtTrackerRegistry()
+	{
+		static TMap<const UMurimPlaytestHookSubsystem*, FRtTrackerRegistration> Registry;
+		return Registry;
+	}
+
+	TSharedPtr<FRtCpuTracker, ESPMode::ThreadSafe> FindRtTracker(const UMurimPlaytestHookSubsystem* Subsystem)
+	{
+		if (const FRtTrackerRegistration* Entry = GetRtTrackerRegistry().Find(Subsystem))
+		{
+			return Entry->Tracker;
+		}
+		return nullptr;
+	}
+
+	void EnqueueRtFrameSample(const UMurimPlaytestHookSubsystem* Subsystem)
+	{
+		const TSharedPtr<FRtCpuTracker, ESPMode::ThreadSafe> Tracker = FindRtTracker(Subsystem);
+		if (!Tracker.IsValid())
+		{
+			return;
+		}
+		TWeakPtr<FRtCpuTracker, ESPMode::ThreadSafe> WeakTracker = Tracker;
+		ENQUEUE_RENDER_COMMAND(MurimMarkRtSampledFrame)(
+			[WeakTracker](FRHICommandListImmediate&)
+			{
+				if (const TSharedPtr<FRtCpuTracker, ESPMode::ThreadSafe> Pinned = WeakTracker.Pin())
+				{
+					Pinned->MarkFrameSampledOnRT();
+				}
+			});
+	}
+
+	void ResetRtCpuSampling(const UMurimPlaytestHookSubsystem* Subsystem)
+	{
+		if (IsInGameThread() && GIsThreadedRendering)
+		{
+			FlushRenderingCommands();
+		}
+		if (const TSharedPtr<FRtCpuTracker, ESPMode::ThreadSafe> Tracker = FindRtTracker(Subsystem))
+		{
+			Tracker->Reset();
+		}
+	}
+}
+#endif
 
 bool UMurimPlaytestHookSubsystem::AreDevHooksEnabledInBuild()
 {
@@ -49,7 +139,21 @@ void UMurimPlaytestHookSubsystem::Initialize(FSubsystemCollectionBase& Collectio
 {
 	Super::Initialize(Collection);
 #if !UE_BUILD_SHIPPING
-	CVarRenderThreadIncludesWaits = IConsoleManager::Get().FindConsoleVariable(TEXT("r.RenderThreadTimeIncludesDependentWaits"));
+	TSharedPtr<FRtCpuTracker, ESPMode::ThreadSafe> Tracker = MakeShared<FRtCpuTracker, ESPMode::ThreadSafe>();
+	TWeakPtr<FRtCpuTracker, ESPMode::ThreadSafe> WeakTracker = Tracker;
+	FRtTrackerRegistration& Entry = GetRtTrackerRegistry().FindOrAdd(this);
+	if (Entry.EndFrameHandle.IsValid())
+	{
+		FCoreDelegates::OnEndFrameRT.Remove(Entry.EndFrameHandle);
+	}
+	Entry.Tracker = Tracker;
+	Entry.EndFrameHandle = FCoreDelegates::OnEndFrameRT.AddLambda([WeakTracker]()
+	{
+		if (const TSharedPtr<FRtCpuTracker, ESPMode::ThreadSafe> Pinned = WeakTracker.Pin())
+		{
+			Pinned->OnEndFrameRT();
+		}
+	});
 	ParseCommandLineFlags();
 	RegisterConsoleCommands();
 #endif
@@ -58,6 +162,19 @@ void UMurimPlaytestHookSubsystem::Initialize(FSubsystemCollectionBase& Collectio
 void UMurimPlaytestHookSubsystem::Deinitialize()
 {
 #if !UE_BUILD_SHIPPING
+	FRtTrackerRegistration Removed;
+	if (GetRtTrackerRegistry().RemoveAndCopyValue(this, Removed))
+	{
+		if (Removed.EndFrameHandle.IsValid())
+		{
+			FCoreDelegates::OnEndFrameRT.Remove(Removed.EndFrameHandle);
+		}
+	}
+	if (IsInGameThread() && GIsThreadedRendering)
+	{
+		FlushRenderingCommands();
+	}
+	Removed.Tracker.Reset();
 	UnbindScreenshotDelegate();
 	if (bWaitingForScreenshot && FScreenshotRequest::IsScreenshotRequested())
 	{
@@ -137,6 +254,45 @@ namespace
 		}
 		const float Ms = FPlatformTime::ToMilliseconds(Cycles);
 		return (FMath::IsFinite(Ms) && Ms >= 0.0f) ? static_cast<double>(Ms) : 0.0;
+	}
+
+	/**
+	 * Queries the calling OS thread's accumulated Kernel + User CPU execution time in seconds.
+	 * In UE 5.8 Windows D3D12 (SlateRHIRenderer.cpp:1290-1371), GRenderThreadTime tracks
+	 * (ThreadTime - RenderThreadIdle), where QueueIndex == 1 waits (WaitOnRHIThreadFence /
+	 * FlushRHIThread in RHICommandList.cpp:1659, 1940-1962 -> TaskGraph.cpp:741-745, 784) set
+	 * bIgnoreThreadIdleStats=true, RHI-thread Present waits (D3D12Viewport.cpp:696, 914-929)
+	 * fail IsInRenderingThread(), and ParkingLot waits (RenderingThread.cpp:1950, 2178) emit no
+	 * FScopeIdle, leaving RenderThreadIdle == GSwapBufferTime (~0.0064 ms) and making
+	 * GRenderThreadTime equal to full FrameTime. OS thread CPU time excludes all wait/idle blocks.
+	 */
+	double QueryCurrentThreadCpuSeconds()
+	{
+#if PLATFORM_WINDOWS
+		FILETIME CreationTime = {0, 0};
+		FILETIME ExitTime = {0, 0};
+		FILETIME KernelTime = {0, 0};
+		FILETIME UserTime = {0, 0};
+		if (::GetThreadTimes(::GetCurrentThread(), &CreationTime, &ExitTime, &KernelTime, &UserTime) != FALSE)
+		{
+			const uint64 KernelTicks = (static_cast<uint64>(KernelTime.dwHighDateTime) << 32)
+				| static_cast<uint64>(KernelTime.dwLowDateTime);
+			const uint64 UserTicks = (static_cast<uint64>(UserTime.dwHighDateTime) << 32)
+				| static_cast<uint64>(UserTime.dwLowDateTime);
+			// Windows FILETIME ticks represent 100-nanosecond intervals (1e-7 sec per tick).
+			return static_cast<double>(KernelTicks + UserTicks) * 1.0e-7;
+		}
+		return -1.0;
+#elif PLATFORM_UNIX
+		struct timespec Ts = {0, 0};
+		if (clock_gettime(CLOCK_THREAD_CPUTIME_ID, &Ts) == 0)
+		{
+			return static_cast<double>(Ts.tv_sec) + static_cast<double>(Ts.tv_nsec) * 1.0e-9;
+		}
+		return -1.0;
+#else
+		return -1.0;
+#endif
 	}
 
 	bool ParseStepObject(const FJsonObject& Obj, FMurimPlaytestStep& OutStep)
@@ -272,6 +428,7 @@ bool UMurimPlaytestHookSubsystem::LoadPlaytestScriptFromFile(const FString& Rela
 	RemainingWaitFrames = 0;
 	RemainingWaitSec = 0.0;
 	PerfAccum = FMurimPerfAccum{};
+	ResetRtCpuSampling(this);
 	bScriptRunning = false;
 	bScriptPassed = true;
 	bWaitingForScreenshot = false;
@@ -352,13 +509,12 @@ void UMurimPlaytestHookSubsystem::AdvanceScript(float DeltaTime)
 	{
 		const double FrameMs = static_cast<double>(DeltaTime) * 1000.0;
 		const double GameThreadMs = CyclesToValidMs(GGameThreadTime);
-		uint32 RenderCycles = GRenderThreadTime;
-		if (CVarRenderThreadIncludesWaits && CVarRenderThreadIncludesWaits->GetInt() != 0 && RenderCycles > GSwapBufferTime)
-		{
-			RenderCycles -= GSwapBufferTime;
-		}
-		const double RenderThreadMs = CyclesToValidMs(RenderCycles);
+		const double RenderThreadMs = CyclesToValidMs(GRenderThreadTime);
 		const double GpuMs = CyclesToValidMs(RHIGetGPUFrameCycles());
+		if (GIsThreadedRendering)
+		{
+			EnqueueRtFrameSample(this);
+		}
 		PerfAccum.TotalElapsedSec += static_cast<double>(DeltaTime);
 		PerfAccum.TotalGameThreadMs += GameThreadMs;
 		PerfAccum.TotalRenderThreadMs += RenderThreadMs;
@@ -655,6 +811,10 @@ bool UMurimPlaytestHookSubsystem::DispatchArtifactStep(const FMurimPlaytestStep&
 	}
 	if (Step.Op == TEXT("sample_telemetry") && !Step.OutputName.IsEmpty())
 	{
+		if (IsInGameThread() && GIsThreadedRendering && FindRtTracker(this).IsValid())
+		{
+			FlushRenderingCommands();
+		}
 		const FString Json = BuildSanitizedTelemetryJson(Step.Target);
 		WriteSanitizedJsonArtifact(Step.OutputName, Json);
 		if (Step.Target == TEXT("PT-15"))
@@ -836,6 +996,26 @@ FString UMurimPlaytestHookSubsystem::BuildSanitizedTelemetryJson(const FString& 
 	return OutJson;
 }
 
+namespace
+{
+	void FRtCpuTracker::OnEndFrameRT()
+	{
+		const double NowCpuSec = QueryCurrentThreadCpuSeconds();
+		if (NowCpuSec < 0.0)
+		{
+			bNextFrameSampled = false;
+			return;
+		}
+		if (bNextFrameSampled && LastSampleCpuSec >= 0.0 && NowCpuSec >= LastSampleCpuSec)
+		{
+			AccumulatedActiveCpuSec += (NowCpuSec - LastSampleCpuSec);
+			++SampledRtFrames;
+		}
+		LastSampleCpuSec = NowCpuSec;
+		bNextFrameSampled = false;
+	}
+}
+
 UMurimPlaytestHookSubsystem::FMurimPerfSummary UMurimPlaytestHookSubsystem::BuildPerfSummary() const
 {
 	FMurimPerfSummary Out;
@@ -848,7 +1028,16 @@ UMurimPlaytestHookSubsystem::FMurimPerfSummary UMurimPlaytestHookSubsystem::Buil
 		const double Denom = static_cast<double>(PerfAccum.FrameCount);
 		Out.MeanFrameMs = (PerfAccum.TotalElapsedSec * 1000.0) / Denom;
 		Out.MeanGameThreadMs = PerfAccum.TotalGameThreadMs / Denom;
-		Out.MeanRenderThreadMs = PerfAccum.TotalRenderThreadMs / Denom;
+		const TSharedPtr<FRtCpuTracker, ESPMode::ThreadSafe> Tracker = FindRtTracker(this);
+		if (GIsThreadedRendering && Tracker.IsValid() && Tracker->SampledRtFrames > 0)
+		{
+			Out.MeanRenderThreadMs = (Tracker->AccumulatedActiveCpuSec * 1000.0)
+				/ static_cast<double>(Tracker->SampledRtFrames);
+		}
+		else
+		{
+			Out.MeanRenderThreadMs = PerfAccum.TotalRenderThreadMs / Denom;
+		}
 		Out.MeanGpuMs = PerfAccum.TotalGpuMs / Denom;
 	}
 	return Out;

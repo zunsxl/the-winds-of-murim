@@ -230,5 +230,20 @@ bool FMurimWeatherT06Test::RunTest(const FString& Parameters)
 	TestEqual(TEXT("T-CORE-06 Winter FrostLevel == 1.0"), WinterWeather.GetSnapshot().FrostLevel, 1.0);
 	TestTrue(TEXT("T-CORE-06 Winter SnowCover saturates"), FMath::IsNearlyEqual(WinterWeather.GetSnapshot().SnowCover, 1.0, 1e-6));
 
+	// Paused Winter -> Spring override zeroes SnowCover, FrostLevel, and SnowIntensity immediately
+	WinterClock.SetPaused(true);
+	FMurimClockConfig SpringJumpCfg;
+	SpringJumpCfg.InitialSeasonIndex = 0; // Spring
+	SpringJumpCfg.InitialDayOfSeason = 1;
+	SpringJumpCfg.InitialTickInDay = 200;
+	WinterClock.Configure(SpringJumpCfg);
+	WinterClock.SetPaused(true);
+	WinterWeather.SyncAfterClockOverride(WinterClock);
+	WinterWeather.ForceWeatherImmediate(EMurimWeatherState::Clear);
+	WinterWeather.SyncAfterClockOverride(WinterClock);
+	TestEqual(TEXT("T-CORE-06 Winter->Spring paused snap zeroes SnowCover"), WinterWeather.GetSnapshot().SnowCover, 0.0);
+	TestEqual(TEXT("T-CORE-06 Winter->Spring paused snap zeroes FrostLevel"), WinterWeather.GetSnapshot().FrostLevel, 0.0);
+	TestEqual(TEXT("T-CORE-06 Winter->Spring paused snap zeroes SnowIntensity"), WinterWeather.GetSnapshot().SnowIntensity, 0.0);
+
 	return true;
 }

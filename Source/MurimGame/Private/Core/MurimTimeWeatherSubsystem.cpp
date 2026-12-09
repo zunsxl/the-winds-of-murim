@@ -173,17 +173,17 @@ namespace
 			return ClearFog;
 		}
 
-		const float MistDensityVal = 0.011f + 0.009f * FMath::Clamp(Mpc.MistDensity, 0.0f, 1.0f);
+		const float MistDensityVal = 0.0068f + 0.0032f * FMath::Clamp(Mpc.MistDensity, 0.0f, 1.0f);
 		const float RainDensityVal = 0.009f + 0.008f * RainW;
 		const float SnowDensityVal = 0.010f + 0.008f * SnowW;
 
 		const float InvSum = 1.0f / WeatherSum;
 		FFogTargetParams WeatherFog;
 		WeatherFog.Density = (MistW * MistDensityVal + RainW * RainDensityVal + SnowW * SnowDensityVal) * InvSum;
-		WeatherFog.StartDistance = 18000.0f;
-		WeatherFog.MaxOpacity = (MistW * 0.56f + RainW * 0.52f + SnowW * 0.54f) * InvSum;
+		WeatherFog.StartDistance = (MistW * 10000.0f + RainW * 18000.0f + SnowW * 18000.0f) * InvSum;
+		WeatherFog.MaxOpacity = (MistW * 0.54f + RainW * 0.52f + SnowW * 0.54f) * InvSum;
 
-		const FLinearColor MistCol(0.74f, 0.81f, 0.90f, 1.0f);
+		const FLinearColor MistCol(0.68f, 0.78f, 0.90f, 1.0f);
 		const FLinearColor RainCol(0.62f, 0.70f, 0.80f, 1.0f);
 		const FLinearColor SnowCol(0.84f, 0.89f, 0.96f, 1.0f);
 		const FLinearColor BaseWeatherCol = (MistCol * MistW + RainCol * RainW + SnowCol * SnowW) * InvSum;
@@ -519,8 +519,9 @@ void UMurimTimeWeatherSubsystem::ForceClockState(int32 Year, EMurimSeason Season
 	ClockModel.Configure(OverrideCfg);
 	ClockModel.SetSpeed(KeepSpeed);
 	ClockModel.SetPaused(bKeepPaused);
-	WeatherModel.Update(ClockModel, 0);
+	WeatherModel.SyncAfterClockOverride(ClockModel);
 	RefreshSnapshotsAndOutputs();
+	DeactivateInactiveWeatherVfx();
 	TimeWeatherChangedDelegate.Broadcast();
 }
 
@@ -529,13 +530,18 @@ void UMurimTimeWeatherSubsystem::ForceWeather(EMurimWeatherState TargetState, bo
 	if (bImmediate)
 	{
 		WeatherModel.ForceWeatherImmediate(TargetState);
+		WeatherModel.SyncAfterClockOverride(ClockModel);
 	}
 	else
 	{
 		WeatherModel.ForceWeatherTransition(TargetState);
+		WeatherModel.Update(ClockModel, 0);
 	}
-	WeatherModel.Update(ClockModel, 0);
 	RefreshSnapshotsAndOutputs();
+	if (bImmediate)
+	{
+		DeactivateInactiveWeatherVfx();
+	}
 	TimeWeatherChangedDelegate.Broadcast();
 }
 #endif
@@ -669,10 +675,10 @@ void UMurimTimeWeatherSubsystem::UpdateCelestialLights(
 	const float ClearSunIntensity = 8.2f * W.Day + 5.6f * W.Dawn + 5.4f * W.Dusk;
 
 	const FLinearColor OvercastSunColor =
-		FLinearColor(0.90f, 0.93f, 0.98f, 1.0f) * WB.PlainOvercastBlend
+		FLinearColor(0.82f, 0.89f, 0.98f, 1.0f) * WB.PlainOvercastBlend
 		+ FLinearColor(0.84f, 0.89f, 0.96f, 1.0f) * WB.RainBlend
 		+ FLinearColor(0.94f, 0.97f, 1.00f, 1.0f) * WB.SnowBlend;
-	const float OvercastSunIntensity = (3.6f * WB.PlainOvercastBlend + 2.6f * WB.RainBlend + 4.2f * WB.SnowBlend) * W.SunUp;
+	const float OvercastSunIntensity = (1.50f * WB.PlainOvercastBlend + 2.6f * WB.RainBlend + 4.2f * WB.SnowBlend) * W.SunUp;
 
 	FDirLightDriveParams SunParams;
 	SunParams.Color = FMath::Lerp(ClearSunColor, OvercastSunColor, WB.EffectiveLightAlpha);
@@ -720,11 +726,11 @@ void UMurimTimeWeatherSubsystem::UpdateSkyLightAndFog(float TimeOfDay01)
 				+ FLinearColor(0.28f, 0.38f, 0.62f, 1.0f) * W.Night;
 
 			const float DayOvercastInt =
-				1.45f * WB.PlainOvercastBlend
+				1.55f * WB.PlainOvercastBlend
 				+ 1.30f * WB.RainBlend
 				+ 1.50f * WB.SnowBlend;
 			const FLinearColor DayOvercastCol =
-				FLinearColor(0.78f, 0.84f, 0.92f, 1.0f) * WB.PlainOvercastBlend
+				FLinearColor(0.76f, 0.84f, 0.94f, 1.0f) * WB.PlainOvercastBlend
 				+ FLinearColor(0.70f, 0.78f, 0.88f, 1.0f) * WB.RainBlend
 				+ FLinearColor(0.86f, 0.91f, 0.98f, 1.0f) * WB.SnowBlend;
 
@@ -805,6 +811,24 @@ void UMurimTimeWeatherSubsystem::UpdateNiagaraSystem(
 	{
 		Comp->Activate(false);
 	}
+}
+
+void UMurimTimeWeatherSubsystem::DeactivateInactiveWeatherVfx() const
+{
+	auto StopIfZero = [](UNiagaraComponent* Comp, float Rate)
+	{
+		if (Comp && Rate <= 0.001f)
+		{
+			Comp->DeactivateImmediate();
+		}
+	};
+	const float MistOnlyRate = (CachedMpcSnapshot.RainIntensity < 0.15f && CachedMpcSnapshot.SnowIntensity < 0.15f)
+		? CachedMpcSnapshot.MistDensity
+		: 0.0f;
+	StopIfZero(CachedValleyMistVfx.Get(), MistOnlyRate);
+	StopIfZero(CachedRainVfx.Get(), CachedMpcSnapshot.RainIntensity);
+	StopIfZero(CachedSnowVfx.Get(), CachedMpcSnapshot.SnowIntensity);
+	StopIfZero(CachedAutumnLeavesVfx.Get(), CachedMpcSnapshot.AutumnLeafFallActive);
 }
 
 void UMurimTimeWeatherSubsystem::HandleApplicationDeactivated()
