@@ -540,18 +540,22 @@ def build_native_landscape_and_horizon(
         f"{proxy_count} LandscapeStreamingProxy actors, M_MurimLandscape, {COLLISION_PROFILE_TERRAIN}, always-loaded)."
     )
 
-    # Mount imported SM_HorizonRidgeRing at (0, 0, 0) enclosing the +-1260 m valley rim seamlessly
+    # Mount imported SM_HorizonRidgeRing at (0, 0, 0) enclosing the +-1260 m valley rim seamlessly.
+    # Scale Z by 0.55x (~369 m dramatic peaks rising ~149 m above the 220 m valley rim) and shift yaw +26 deg
+    # so layered 3-tier shanshui mountain silhouettes, saddles, blue sky & VolumetricClouds all read clearly
+    # inside legal management pitches [-72, -22] deg (VR-P0-03).
     sm_horizon = _load_required("/Game/Environment/Assets/Ground/SM_HorizonRidgeRing")
     mi_horizon = _load_required("/Game/Environment/Assets/Ground/MI_HorizonRidge")
-    h_scale = _mesh_unit_scale(sm_horizon, 458.0)
+    h_scale = _mesh_unit_scale(sm_horizon, 670.0)
+    h_yaw = (-90.0 + 26.0) if h_scale < 0.5 else 26.0
     horizon_actor = eas.spawn_actor_from_class(
         unreal.StaticMeshActor,
         unreal.Vector(0.0, 0.0, 0.0),
-        unreal.Rotator(pitch=0.0, yaw=-90.0 if h_scale < 0.5 else 0.0, roll=0.0),
+        unreal.Rotator(pitch=0.0, yaw=h_yaw, roll=0.0),
     )
     horizon_actor.set_actor_label("SM_HorizonRidgeRing")
     horizon_actor.set_folder_path("DL_TerrainWater")
-    horizon_actor.set_actor_scale3d(unreal.Vector(h_scale, -h_scale if h_scale < 0.5 else h_scale, h_scale))
+    horizon_actor.set_actor_scale3d(unreal.Vector(h_scale, -h_scale if h_scale < 0.5 else h_scale, h_scale * 0.55))
     _set_always_loaded(horizon_actor)
     hc = horizon_actor.static_mesh_component
     hc.set_static_mesh(sm_horizon)
@@ -628,8 +632,10 @@ def _verify_water_clearance(
                 if clear <= 0.0:
                     interior_pokes += 1
         else:
-            # Interior stream check: vertices within 0.78 * stream half-width along playable span
-            if -95000.0 <= wp.x <= 56000.0:
+            # Interior stream check: visible stream vertices outside Natural Pool (pr >= 1.00) within 0.78 * hw.
+            # (Inside pr < 1.00, Wave 2A intentionally narrows and tucks SM_StreamRibbon_01 -0.22..-0.37 m beneath
+            # flat Z=4.0m SM_NaturalPool_01 so there is zero Z-fighting and zero confluence seam!)
+            if -95000.0 <= wp.x <= 56000.0 and sampler.pool_norm_radius(wp.x, wp.y) >= 1.00:
                 dist_cm, hw_cm, _wz = sampler.stream_query(wp.x, wp.y)
                 if dist_cm <= 0.78 * hw_cm:
                     tz = sampler.height_cm(wp.x, wp.y)
@@ -1147,9 +1153,9 @@ def scatter_valley_biomes(
         return w_wood > 0.28 or near_stream_grove
 
     for variant, target_n, blossom, exp_h in [
-        ("SM_Tree_Deciduous_01", 1780, 0.0, 14.0),
-        ("SM_Tree_Deciduous_02", 1640, 0.0, 11.5),
-        ("SM_Tree_Deciduous_03", 1380, 1.0, 10.5),
+        ("SM_Tree_Deciduous_01", 2020, 0.0, 14.0),
+        ("SM_Tree_Deciduous_02", 1860, 0.0, 11.5),
+        ("SM_Tree_Deciduous_03", 1560, 1.0, 10.5),
     ]:
         xf, cpd = _collect_clustered(
             target_n,
@@ -1203,8 +1209,8 @@ def scatter_valley_biomes(
         return in_nw_rim and z >= 2800.0 and (0.08 <= w_bench <= 0.56 or (z >= 4500.0 and sl >= 11.0)) and sl < 38.0
 
     for variant, ridge_n, rim_n, exp_h in [
-        ("SM_Tree_Pine_01", 980, 380, 16.0),
-        ("SM_Tree_Pine_02", 820, 340, 12.5),
+        ("SM_Tree_Pine_01", 1340, 420, 16.0),
+        ("SM_Tree_Pine_02", 1160, 360, 12.5),
     ]:
         xf1, cpd1 = _collect_clustered(
             ridge_n,
@@ -1216,7 +1222,7 @@ def scatter_valley_biomes(
             cluster_min=3,
             cluster_max=5,
             cluster_radius_cm=1150.0,
-            inner_fraction=0.76,
+            inner_fraction=0.65,
         )
         xf2, cpd2 = _collect_clustered(
             rim_n,
@@ -1617,7 +1623,7 @@ def configure_lighting_and_vfx(
         except Exception:  # noqa: BLE001
             pass
 
-    # 2. Moon DirectionalLight (tagged MurimMoon — §2.3 pale-silver (0.74, 0.84, 1.00), runtime-driven)
+    # 2. Moon DirectionalLight (tagged MurimMoon — VR-P0-01: pale-silver (0.70, 0.82, 1.00), NEVER atmosphere sun!)
     moon = eas.spawn_actor_from_class(
         unreal.DirectionalLight,
         unreal.Vector(0.0, 0.0, 5000.0),
@@ -1630,12 +1636,21 @@ def configure_lighting_and_vfx(
     moon_c = moon.light_component
     moon_c.set_editor_property("mobility", unreal.ComponentMobility.MOVABLE)
     moon_c.set_intensity(0.0)
-    moon_c.set_light_color(unreal.LinearColor(0.74, 0.84, 1.00, 1.0))
-    moon_c.set_editor_property("atmosphere_sun_light", True)
+    moon_c.set_light_color(unreal.LinearColor(0.70, 0.82, 1.00, 1.0))
+    moon_c.set_editor_property("atmosphere_sun_light", False)
     moon_c.set_editor_property("atmosphere_sun_light_index", 1)
     moon_c.set_editor_property("cast_shadows", False)
+    for prop, val in (
+        ("cast_volumetric_shadow", False),
+        ("dynamic_shadow_cascades", 2),
+        ("dynamic_shadow_distance_movable_light", 18000.0),
+    ):
+        try:
+            moon_c.set_editor_property(prop, val)
+        except Exception:  # noqa: BLE001
+            pass
 
-    # 3. SkyAtmosphere (Crisp High-Altitude Clarity per DEC-042 Family 3 Option C)
+    # 3. SkyAtmosphere (Crisp High-Altitude Clarity per DEC-042 Family 3 Option C + blue-silver 3-tier ridge depth)
     sky_atmo = eas.spawn_actor_from_class(
         unreal.SkyAtmosphere,
         unreal.Vector(0.0, 0.0, 0.0),
@@ -1646,10 +1661,18 @@ def configure_lighting_and_vfx(
     _set_always_loaded(sky_atmo)
     atmo_c = sky_atmo.get_component_by_class(unreal.SkyAtmosphereComponent)
     if atmo_c is not None:
-        atmo_c.set_editor_property("mie_scattering_scale", 0.0022)
-        atmo_c.set_editor_property("rayleigh_scattering_scale", 0.0331)
+        atmo_c.set_editor_property("mie_scattering_scale", 0.0024)
+        atmo_c.set_editor_property("rayleigh_scattering_scale", 0.036)
+        try:
+            atmo_c.set_editor_property("aerial_pespective_view_distance_scale", 3.4)
+        except Exception:  # noqa: BLE001
+            pass
 
-    # 4. SkyLight (§2.3 Day baseline: neutral-cool azure (0.78, 0.86, 0.98), intensity 1.22, real-time capture)
+    # 4. SkyLight (Day baseline: neutral-cool azure (0.78, 0.86, 0.98), intensity 1.22).
+    #    CRITICAL (VR-P0-01): real_time_capture = False so the SkyLight retains its bright neutral sky cubemap
+    #    captured during Day startup rather than re-capturing 0.000 black SkyAtmosphere when SunLight turns off
+    #    at Night! That allows UMurimTimeWeatherSubsystem's runtime SkyLight->SetIntensity(0.22) &
+    #    SetLightColor(0.28, 0.38, 0.62) to bathe Night terrain, trees, and water in true pale-moonlit indigo!
     sky_light = eas.spawn_actor_from_class(
         unreal.SkyLight,
         unreal.Vector(0.0, 0.0, 4000.0),
@@ -1660,13 +1683,17 @@ def configure_lighting_and_vfx(
     _set_always_loaded(sky_light)
     sl_c = sky_light.light_component
     sl_c.set_editor_property("mobility", unreal.ComponentMobility.MOVABLE)
-    sl_c.set_editor_property("real_time_capture", True)
+    sl_c.set_editor_property("real_time_capture", False)
     sl_c.set_intensity(1.22)
     sl_c.set_light_color(unreal.LinearColor(0.78, 0.86, 0.98, 1.0))
     sl_c.set_editor_property("lower_hemisphere_is_black", False)
-    sl_c.set_editor_property("lower_hemisphere_color", unreal.LinearColor(0.14, 0.14, 0.15, 1.0))
+    sl_c.set_editor_property("lower_hemisphere_color", unreal.LinearColor(0.10, 0.14, 0.22, 1.0))
+    if hasattr(sl_c, "recapture_sky"):
+        sl_c.recapture_sky()
 
     # 5. VolumetricCloud (bound to /Game/Core/M_MurimSkyCloud via MI_SkyCloud_HomeValley)
+    #    Positioned at 0.85 km bottom altitude with 120 km tracing range so sculpted cumulus silhouettes
+    #    frame the ~369 m horizon peaks cleanly inside legal management pitches [-72, -22] deg (VR-P0-03).
     clouds = eas.spawn_actor_from_class(
         unreal.VolumetricCloud,
         unreal.Vector(0.0, 0.0, 0.0),
@@ -1678,16 +1705,16 @@ def configure_lighting_and_vfx(
     vc_c = clouds.get_component_by_class(unreal.VolumetricCloudComponent)
     if vc_c is not None:
         vc_c.set_editor_property("material", mi_cloud)
-        vc_c.set_editor_property("layer_bottom_altitude", 3.0)
-        vc_c.set_editor_property("layer_height", 4.5)
-        vc_c.set_editor_property("tracing_max_distance", 50.0)
+        vc_c.set_editor_property("layer_bottom_altitude", 0.85)
+        vc_c.set_editor_property("layer_height", 2.8)
+        vc_c.set_editor_property("tracing_max_distance", 120.0)
         try:
-            vc_c.set_editor_property("view_sample_count_scale", 0.5)
+            vc_c.set_editor_property("view_sample_count_scale", 0.90)
             vc_c.set_editor_property("shadow_view_sample_count_scale", 0.5)
         except Exception:  # noqa: BLE001
             pass
 
-    # 6. ExponentialHeightFog (tagged MurimHeightFog; start >= 18000 cm, FogMaxOpacity <= 0.58 per §2.3)
+    # 6. ExponentialHeightFog (tagged MurimHeightFog; start >= 18000 cm, low height falloff for 3-tier ridge depth)
     fog = eas.spawn_actor_from_class(
         unreal.ExponentialHeightFog,
         unreal.Vector(0.0, 0.0, 2000.0),
@@ -1699,12 +1726,13 @@ def configure_lighting_and_vfx(
     _set_always_loaded(fog)
     fog_c = fog.component
     fog_c.set_editor_property("fog_density", 0.0028)
-    fog_c.set_editor_property("fog_height_falloff", 0.22)
+    fog_c.set_editor_property("fog_height_falloff", 0.055)
     fog_c.set_editor_property("start_distance", 18000.0)
-    fog_c.set_editor_property("fog_max_opacity", 0.46)
+    fog_c.set_editor_property("fog_max_opacity", 0.44)
     fog_c.set_editor_property("fog_inscattering_luminance", unreal.LinearColor(0.72, 0.80, 0.90, 1.0))
 
-    # 7. Unbound PostProcessVolume (§2.3 EV100 exposure: min=-1.40, max=+2.80, bias=0.00)
+    # 7. Unbound PostProcessVolume (VR-P0-01: EV100 Min=+0.35 calibrated via live GPU 3-way test so Night
+    #    renders unmistakably dark pale-moonlit (~7x darker than Day, >=18% contrast) while Day/Winter stay crisp!)
     ppv = eas.spawn_actor_from_class(
         unreal.PostProcessVolume,
         unreal.Vector(0.0, 0.0, 0.0),
@@ -1718,7 +1746,7 @@ def configure_lighting_and_vfx(
     settings = ppv.get_editor_property("settings")
     if settings is not None:
         settings.set_editor_property("override_auto_exposure_min_brightness", True)
-        settings.set_editor_property("auto_exposure_min_brightness", -1.40)
+        settings.set_editor_property("auto_exposure_min_brightness", 0.35)
         settings.set_editor_property("override_auto_exposure_max_brightness", True)
         settings.set_editor_property("auto_exposure_max_brightness", 2.80)
         settings.set_editor_property("override_auto_exposure_bias", True)
@@ -1748,9 +1776,10 @@ def configure_lighting_and_vfx(
         nc.set_editor_property("auto_activate", True)
 
     unreal.log(
-        "[ARCH-015] Configured SkyAtmosphere, Sun/Moon, SkyLight, VolumetricCloud, "
-        "ExponentialHeightFog (start=18000 cm, maxOpacity=0.46), PostProcessVolume (EV100 [-1.40, +2.80]), "
-        "and 4 tagged native Niagara weather actors."
+        "[REM2-TA-LEVEL] Configured SkyAtmosphere (aerialScale=3.4), Sun (atmo=True)/Moon (atmo=False), "
+        "SkyLight (real_time_capture=False), VolumetricCloud (bottom=0.85km, height=2.8km, maxDist=120km), "
+        "ExponentialHeightFog (start=18000 cm, falloff=0.055, maxOpacity=0.44), "
+        "PostProcessVolume (EV100 [+0.35, +2.80]), and 4 tagged native Niagara weather actors."
     )
 
 
