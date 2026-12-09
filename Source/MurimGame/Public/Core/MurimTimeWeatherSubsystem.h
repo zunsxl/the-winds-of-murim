@@ -9,9 +9,12 @@
 
 class ADirectionalLight;
 class AExponentialHeightFog;
+class AMurimCameraRig;
+class ASkyLight;
 class UMaterialParameterCollection;
 class UMaterialParameterCollectionInstance;
 class UNiagaraComponent;
+struct FMurimCameraPose;
 
 DECLARE_MULTICAST_DELEGATE(FOnMurimTimeWeatherChanged);
 
@@ -74,10 +77,15 @@ public:
 
 private:
 	void RefreshSnapshotsAndOutputs();
+	void BindWorldActor(AActor* Actor);
 	void BuildMpcSnapshot();
 	void PushSnapshotToMpc();
 	void UpdateLightingAndVfx();
+	void UpdateCelestialLights(const FMurimWorldEnvironmentSnapshot& Snapshot, float TimeOfDay01, float OvercastFactor);
+	void UpdateSkyLightAndFog(float TimeOfDay01);
+	void UpdateVfxLocation(UNiagaraComponent* Comp, const FMurimCameraPose& Pose, double AltitudeOffsetCm) const;
 	void UpdateNiagaraSystem(UNiagaraComponent* Comp, float SpawnRateScale, float SimSpeed, const FVector& WindVec) const;
+	AMurimCameraRig* ResolveCameraRigCached();
 	void HandleApplicationDeactivated();
 
 	FMurimClockConfig ClockConfig;
@@ -101,7 +109,9 @@ private:
 
 	TWeakObjectPtr<ADirectionalLight> CachedSunLight;
 	TWeakObjectPtr<ADirectionalLight> CachedMoonLight;
+	TWeakObjectPtr<ASkyLight> CachedSkyLight;
 	TWeakObjectPtr<AExponentialHeightFog> CachedHeightFog;
+	TWeakObjectPtr<AMurimCameraRig> CachedCameraRig;
 	TWeakObjectPtr<UNiagaraComponent> CachedValleyMistVfx;
 	TWeakObjectPtr<UNiagaraComponent> CachedRainVfx;
 	TWeakObjectPtr<UNiagaraComponent> CachedSnowVfx;
