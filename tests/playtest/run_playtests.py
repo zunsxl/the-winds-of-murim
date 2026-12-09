@@ -611,7 +611,11 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             print(f"[FAIL] Missing expected capture PNG(s): {', '.join(missing_pngs)}", file=sys.stderr)
             failures += 1
         else:
-            print(f"[SUMMARY] Generated all {len(EXPECTED_CAPTURE_PNGS)}/{len(EXPECTED_CAPTURE_PNGS)} expected capture PNGs in {args.captures_dir.relative_to(REPO_ROOT).as_posix()}.")
+            try:
+                disp_dir = args.captures_dir.relative_to(REPO_ROOT).as_posix()
+            except ValueError:
+                disp_dir = args.captures_dir.name
+            print(f"[SUMMARY] Generated all {len(EXPECTED_CAPTURE_PNGS)}/{len(EXPECTED_CAPTURE_PNGS)} expected capture PNGs in {disp_dir}.")
 
     return 0 if failures == 0 else 1
 

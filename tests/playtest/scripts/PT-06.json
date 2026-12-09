@@ -7,7 +7,7 @@
   "evidence": ["PT-06-assert.json", "PT-06-rim-checks.png"],
   "steps": [
     {"op": "start_session"},
-    {"op": "set_camera_pose", "x": 69500.0, "y": -64000.0, "yaw": 0.0, "armLength": 15000.0, "pitchOffset": 34.4},
+    {"op": "set_camera_pose", "x": 69500.0, "y": -64000.0, "yaw": -22.0, "armLength": 15000.0, "pitchOffset": 35.5},
     {"op": "inject_key", "forward": 1, "right": 0, "yawAxis": 0, "pitchAxis": 0, "flag": true},
     {"op": "wait_seconds", "durationSec": 1.0},
     {"op": "inject_key", "forward": 0, "right": 0, "yawAxis": 0, "pitchAxis": 0, "flag": false},
