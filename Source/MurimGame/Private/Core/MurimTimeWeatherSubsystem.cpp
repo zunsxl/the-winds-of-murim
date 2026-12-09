@@ -46,8 +46,9 @@ namespace
 	FTimePhaseWeights ComputeTimePhaseWeights(float Time01)
 	{
 		FTimePhaseWeights W;
-		const float DawnRise = FMath::SmoothStep(0.18f, 0.23f, Time01);
-		const float DuskFall = 1.0f - FMath::SmoothStep(0.80f, 0.845f, Time01);
+		// Align strictly with ClockConfig boundaries: Dawn [500,700), Day [700,1800), Dusk [1800,2000), Night [2000,2400) U [0,500).
+		const float DawnRise = FMath::SmoothStep(0.2083333f, 0.2583333f, Time01);
+		const float DuskFall = 1.0f - FMath::SmoothStep(0.7833333f, 0.8333333f, Time01);
 		W.SunUp = DawnRise * DuskFall;
 		W.Night = 1.0f - W.SunUp;
 
@@ -63,6 +64,7 @@ namespace
 	struct FWeatherBlendWeights
 	{
 		float OvercastAlpha = 0.0f;
+		float EffectiveLightAlpha = 0.0f;
 		float PlainOvercastBlend = 1.0f;
 		float RainBlend = 0.0f;
 		float SnowBlend = 0.0f;
@@ -78,15 +80,42 @@ namespace
 		Out.RainBlend = (PrecipSum > 1.0f) ? (RainW / PrecipSum) : RainW;
 		Out.SnowBlend = (PrecipSum > 1.0f) ? (SnowW / PrecipSum) : SnowW;
 		Out.PlainOvercastBlend = FMath::Max(0.0f, 1.0f - Out.RainBlend - Out.SnowBlend);
+		Out.EffectiveLightAlpha = FMath::Max(Out.OvercastAlpha, FMath::Clamp(PrecipSum, 0.0f, 1.0f));
 		return Out;
+	}
+
+	struct FDirLightDriveParams
+	{
+		float MinUpZ = -1.0f;
+		float MaxUpZ = 1.0f;
+		float Intensity = 0.0f;
+		FLinearColor Color = FLinearColor::White;
+		bool bAllowAtmosphereSunLight = false;
+	};
+
+	void ClampDirectionZ(FVector& SourceDir, float TargetZ)
+	{
+		const double ClampedZ = FMath::Clamp(static_cast<double>(TargetZ), -0.99, 0.99);
+		const double HorizLen = FMath::Sqrt(SourceDir.X * SourceDir.X + SourceDir.Y * SourceDir.Y);
+		const double TargetHorizLen = FMath::Sqrt(1.0 - ClampedZ * ClampedZ);
+		if (HorizLen > UE_SMALL_NUMBER)
+		{
+			const double Scale = TargetHorizLen / HorizLen;
+			SourceDir.X *= Scale;
+			SourceDir.Y *= Scale;
+		}
+		else
+		{
+			SourceDir.X = TargetHorizLen;
+			SourceDir.Y = 0.0;
+		}
+		SourceDir.Z = ClampedZ;
 	}
 
 	void ApplyDirectionalLight(
 		ADirectionalLight* Light,
 		const FMurimVec3& RawDir,
-		float MinUpZ,
-		float Intensity,
-		const FLinearColor& Color)
+		const FDirLightDriveParams& Params)
 	{
 		if (!Light)
 		{
@@ -97,35 +126,27 @@ namespace
 			static_cast<float>(RawDir.Y),
 			static_cast<float>(RawDir.Z));
 		SourceDir = SourceDir.GetSafeNormal(UE_SMALL_NUMBER, FVector::UpVector);
-		if (MinUpZ > 0.0f)
+		if (Params.MinUpZ > -0.99f && SourceDir.Z < Params.MinUpZ)
 		{
-			// Clamp horizontal length alongside Z so post-normalization pitch always satisfies MinUpZ.
-			const double ClampedMinZ = FMath::Clamp(static_cast<double>(MinUpZ), 0.0, 0.99);
-			if (SourceDir.Z < ClampedMinZ)
-			{
-				const double HorizLen = FMath::Sqrt(SourceDir.X * SourceDir.X + SourceDir.Y * SourceDir.Y);
-				const double TargetHorizLen = FMath::Sqrt(1.0 - ClampedMinZ * ClampedMinZ);
-				if (HorizLen > UE_SMALL_NUMBER)
-				{
-					const double Scale = TargetHorizLen / HorizLen;
-					SourceDir.X *= Scale;
-					SourceDir.Y *= Scale;
-				}
-				else
-				{
-					SourceDir.X = TargetHorizLen;
-					SourceDir.Y = 0.0;
-				}
-				SourceDir.Z = ClampedMinZ;
-			}
+			ClampDirectionZ(SourceDir, Params.MinUpZ);
+		}
+		if (Params.MaxUpZ < 0.99f && SourceDir.Z > Params.MaxUpZ)
+		{
+			ClampDirectionZ(SourceDir, Params.MaxUpZ);
 		}
 		Light->SetActorRotation((-SourceDir).Rotation());
 
 		if (ULightComponent* LightComp = Light->GetLightComponent())
 		{
-			LightComp->SetIntensity(Intensity);
-			LightComp->SetLightColor(Color);
-			LightComp->SetCastShadows(Intensity > 0.01f);
+			const bool bActive = Params.Intensity > 0.01f;
+			LightComp->SetIntensity(bActive ? Params.Intensity : 0.0f);
+			LightComp->SetLightColor(Params.Color);
+			LightComp->SetVisibility(bActive);
+			LightComp->SetCastShadows(bActive);
+			if (UDirectionalLightComponent* DirComp = Cast<UDirectionalLightComponent>(LightComp))
+			{
+				DirComp->SetAtmosphereSunLight(bActive && Params.bAllowAtmosphereSunLight);
+			}
 		}
 	}
 
@@ -134,12 +155,12 @@ namespace
 		const FLinearColor DayFogCol(0.72f, 0.80f, 0.90f, 1.0f);
 		const FLinearColor DawnFogCol(0.86f, 0.72f, 0.62f, 1.0f);
 		const FLinearColor DuskFogCol(0.82f, 0.64f, 0.54f, 1.0f);
-		const FLinearColor NightFogCol(0.18f, 0.25f, 0.38f, 1.0f);
+		const FLinearColor NightFogCol(0.05f, 0.08f, 0.18f, 1.0f);
 
 		FFogTargetParams ClearFog;
-		ClearFog.Density = 0.0028f * W.Day + 0.0040f * W.Twilight + 0.0038f * W.Night;
+		ClearFog.Density = 0.0028f * W.Day + 0.0040f * W.Twilight + 0.0042f * W.Night;
 		ClearFog.StartDistance = 18000.0f;
-		ClearFog.MaxOpacity = 0.42f * W.Day + 0.48f * W.Twilight + 0.45f * W.Night;
+		ClearFog.MaxOpacity = 0.42f * W.Day + 0.48f * W.Twilight + 0.48f * W.Night;
 		ClearFog.Color = DayFogCol * W.Day + DawnFogCol * W.Dawn + DuskFogCol * W.Dusk + NightFogCol * W.Night;
 
 		const float RainW = FMath::Clamp(Mpc.RainIntensity, 0.0f, 1.0f);
@@ -166,7 +187,7 @@ namespace
 		const FLinearColor RainCol(0.62f, 0.70f, 0.80f, 1.0f);
 		const FLinearColor SnowCol(0.84f, 0.89f, 0.96f, 1.0f);
 		const FLinearColor BaseWeatherCol = (MistCol * MistW + RainCol * RainW + SnowCol * SnowW) * InvSum;
-		WeatherFog.Color = FMath::Lerp(BaseWeatherCol, NightFogCol, 0.60f * W.Night);
+		WeatherFog.Color = FMath::Lerp(BaseWeatherCol, NightFogCol, 0.80f * W.Night);
 
 		const float BlendAlpha = FMath::Clamp(WeatherSum, 0.0f, 1.0f);
 		FFogTargetParams Out;
@@ -599,10 +620,18 @@ void UMurimTimeWeatherSubsystem::UpdateLightingAndVfx()
 	if (const AMurimCameraRig* Rig = ResolveCameraRigCached())
 	{
 		const FMurimCameraPose& Pose = Rig->GetPose();
-		UpdateVfxLocation(CachedValleyMistVfx.Get(), Pose, 450.0);
-		UpdateVfxLocation(CachedRainVfx.Get(), Pose, 2400.0);
-		UpdateVfxLocation(CachedSnowVfx.Get(), Pose, 2400.0);
-		UpdateVfxLocation(CachedAutumnLeavesVfx.Get(), Pose, 1600.0);
+		const FVector FocusLoc(Pose.FocusXCm, Pose.FocusYCm, Pose.FocusZCm);
+		const FVector EyeLoc = Rig->GetEyeWorldLocation();
+		const FVector FrustumMidXY(
+			FMath::Lerp(FocusLoc.X, EyeLoc.X, 0.25),
+			FMath::Lerp(FocusLoc.Y, EyeLoc.Y, 0.25),
+			FocusLoc.Z);
+		const double PrecipAltCm = FMath::Clamp(Pose.ArmLengthCm * 0.16, 1100.0, 2200.0);
+
+		UpdateVfxLocation(CachedValleyMistVfx.Get(), FVector(FocusLoc.X, FocusLoc.Y, FocusLoc.Z + 450.0));
+		UpdateVfxLocation(CachedRainVfx.Get(), FVector(FocusLoc.X, FocusLoc.Y, FocusLoc.Z + 2400.0));
+		UpdateVfxLocation(CachedSnowVfx.Get(), FVector(FrustumMidXY.X, FrustumMidXY.Y, FocusLoc.Z + PrecipAltCm));
+		UpdateVfxLocation(CachedAutumnLeavesVfx.Get(), FVector(FrustumMidXY.X, FrustumMidXY.Y, FocusLoc.Z + PrecipAltCm));
 	}
 
 	const float SimSpeed = S.bSimulationPaused
@@ -645,16 +674,33 @@ void UMurimTimeWeatherSubsystem::UpdateCelestialLights(
 		+ FLinearColor(0.94f, 0.97f, 1.00f, 1.0f) * WB.SnowBlend;
 	const float OvercastSunIntensity = (3.6f * WB.PlainOvercastBlend + 2.6f * WB.RainBlend + 4.2f * WB.SnowBlend) * W.SunUp;
 
-	const FLinearColor SunColor = FMath::Lerp(ClearSunColor, OvercastSunColor, WB.OvercastAlpha);
-	const float SunIntensity = FMath::Lerp(ClearSunIntensity, OvercastSunIntensity, WB.OvercastAlpha);
-	const float MinSunZ = (W.SunUp > 0.001f) ? 0.26f : 0.0f; // >= 15 deg elevation
-	ApplyDirectionalLight(CachedSunLight.Get(), Snapshot.SunDirection, MinSunZ, SunIntensity, SunColor);
+	FDirLightDriveParams SunParams;
+	SunParams.Color = FMath::Lerp(ClearSunColor, OvercastSunColor, WB.EffectiveLightAlpha);
+	SunParams.Intensity = FMath::Lerp(ClearSunIntensity, OvercastSunIntensity, WB.EffectiveLightAlpha);
+	if (W.SunUp > 0.001f)
+	{
+		SunParams.MinUpZ = 0.26f * FMath::SmoothStep(0.0f, 0.20f, W.SunUp);
+		SunParams.MaxUpZ = 1.0f;
+		SunParams.bAllowAtmosphereSunLight = (SunParams.Intensity > 0.01f);
+	}
+	else
+	{
+		// Drop SunLight cleanly below horizon (Pitch >= +12.7 deg) and disable SkyAtmosphere scattering at Night.
+		SunParams.MinUpZ = -1.0f;
+		SunParams.MaxUpZ = -0.22f;
+		SunParams.Intensity = 0.0f;
+		SunParams.bAllowAtmosphereSunLight = false;
+	}
+	ApplyDirectionalLight(CachedSunLight.Get(), Snapshot.SunDirection, SunParams);
 
-	const FLinearColor MoonColor(0.74f, 0.84f, 1.00f, 1.0f);
-	const float MoonWeatherScale = FMath::Lerp(1.0f, 0.50f, WB.OvercastAlpha);
-	const float MoonIntensity = 2.8f * W.Night * MoonWeatherScale;
-	const float MinMoonZ = (W.Night > 0.001f) ? 0.38f : 0.0f; // >= 22 deg elevation
-	ApplyDirectionalLight(CachedMoonLight.Get(), Snapshot.MoonDirection, MinMoonZ, MoonIntensity, MoonColor);
+	const float MoonWeatherScale = FMath::Lerp(1.0f, 0.50f, WB.EffectiveLightAlpha);
+	FDirLightDriveParams MoonParams;
+	MoonParams.Color = FLinearColor(0.70f, 0.82f, 1.00f, 1.0f);
+	MoonParams.Intensity = 1.15f * W.Night * MoonWeatherScale;
+	MoonParams.MinUpZ = (W.Night > 0.001f) ? 0.43f : -1.0f; // >= 25.4 deg elevation at Night
+	MoonParams.MaxUpZ = 1.0f;
+	MoonParams.bAllowAtmosphereSunLight = false; // MoonLight must never trigger daytime SkyAtmosphere scattering.
+	ApplyDirectionalLight(CachedMoonLight.Get(), Snapshot.MoonDirection, MoonParams);
 }
 
 void UMurimTimeWeatherSubsystem::UpdateSkyLightAndFog(float TimeOfDay01)
@@ -666,12 +712,12 @@ void UMurimTimeWeatherSubsystem::UpdateSkyLightAndFog(float TimeOfDay01)
 	{
 		if (USkyLightComponent* SkyComp = SkyLightActor->GetLightComponent())
 		{
-			const float ClearSkyInt = 1.22f * W.Day + 1.25f * W.Dawn + 1.15f * W.Dusk + 0.72f * W.Night;
+			const float ClearSkyInt = 1.22f * W.Day + 1.25f * W.Dawn + 1.15f * W.Dusk + 0.22f * W.Night;
 			const FLinearColor ClearSkyCol =
 				FLinearColor(0.78f, 0.86f, 0.98f, 1.0f) * W.Day
 				+ FLinearColor(0.62f, 0.74f, 0.96f, 1.0f) * W.Dawn
 				+ FLinearColor(0.56f, 0.68f, 0.94f, 1.0f) * W.Dusk
-				+ FLinearColor(0.48f, 0.60f, 0.82f, 1.0f) * W.Night;
+				+ FLinearColor(0.28f, 0.38f, 0.62f, 1.0f) * W.Night;
 
 			const float DayOvercastInt =
 				1.45f * WB.PlainOvercastBlend
@@ -682,14 +728,14 @@ void UMurimTimeWeatherSubsystem::UpdateSkyLightAndFog(float TimeOfDay01)
 				+ FLinearColor(0.70f, 0.78f, 0.88f, 1.0f) * WB.RainBlend
 				+ FLinearColor(0.86f, 0.91f, 0.98f, 1.0f) * WB.SnowBlend;
 
-			const float OvercastSkyInt = FMath::Lerp(DayOvercastInt, 0.58f, W.Night);
+			const float OvercastSkyInt = FMath::Lerp(DayOvercastInt, 0.18f, W.Night);
 			const FLinearColor OvercastSkyCol = FMath::Lerp(
 				DayOvercastCol,
-				FLinearColor(0.42f, 0.54f, 0.76f, 1.0f),
+				FLinearColor(0.24f, 0.33f, 0.54f, 1.0f),
 				W.Night);
 
-			SkyComp->SetIntensity(FMath::Lerp(ClearSkyInt, OvercastSkyInt, WB.OvercastAlpha));
-			SkyComp->SetLightColor(FMath::Lerp(ClearSkyCol, OvercastSkyCol, WB.OvercastAlpha));
+			SkyComp->SetIntensity(FMath::Lerp(ClearSkyInt, OvercastSkyInt, WB.EffectiveLightAlpha));
+			SkyComp->SetLightColor(FMath::Lerp(ClearSkyCol, OvercastSkyCol, WB.EffectiveLightAlpha));
 		}
 	}
 
@@ -708,8 +754,7 @@ void UMurimTimeWeatherSubsystem::UpdateSkyLightAndFog(float TimeOfDay01)
 
 void UMurimTimeWeatherSubsystem::UpdateVfxLocation(
 	UNiagaraComponent* Comp,
-	const FMurimCameraPose& Pose,
-	double AltitudeOffsetCm) const
+	const FVector& TargetLoc) const
 {
 	if (!Comp)
 	{
@@ -717,7 +762,6 @@ void UMurimTimeWeatherSubsystem::UpdateVfxLocation(
 	}
 	if (AActor* Owner = Comp->GetOwner())
 	{
-		const FVector TargetLoc(Pose.FocusXCm, Pose.FocusYCm, Pose.FocusZCm + AltitudeOffsetCm);
 		if (!TargetLoc.Equals(Owner->GetActorLocation(), 1.0))
 		{
 			Owner->SetActorLocation(TargetLoc);
@@ -755,7 +799,12 @@ void UMurimTimeWeatherSubsystem::UpdateNiagaraSystem(
 	Comp->SetVariableFloat(MurimNiagaraParams::SimulationSpeed, SimSpeed);
 	Comp->SetVariableVec3(MurimNiagaraParams::WindVector, WindVec);
 	Comp->SetCustomTimeDilation(FMath::Max(0.0f, SimSpeed));
-	Comp->SetPaused(SimSpeed <= 0.0f);
+	const bool bShouldPause = (SimSpeed <= 0.0f);
+	Comp->SetPaused(bShouldPause);
+	if (!bShouldPause && SpawnRateScale > 0.001f && !Comp->IsActive())
+	{
+		Comp->Activate(false);
+	}
 }
 
 void UMurimTimeWeatherSubsystem::HandleApplicationDeactivated()

@@ -621,8 +621,8 @@ FButtonStyle UMurimUIStyleHelper::BuildInkButtonStyle(
 	Style.SetHovered(MakeNineSliceBrush(HoverSpec.FrameTexturePath, Theme.StateFrameMargin, HoverSpec.BackgroundColor, HoverSpec.BorderColor, HoverSpec.BorderWidthPx));
 	Style.SetPressed(MakeNineSliceBrush(PressSpec.FrameTexturePath, Theme.StateFrameMargin, PressSpec.BackgroundColor, PressSpec.BorderColor, PressSpec.BorderWidthPx));
 	Style.SetDisabled(MakeNineSliceBrush(DisSpec.FrameTexturePath, Theme.StateFrameMargin, DisSpec.BackgroundColor, DisSpec.BorderColor, DisSpec.BorderWidthPx));
-	Style.SetNormalPadding(FMargin(15.0f, 7.0f));
-	Style.SetPressedPadding(FMargin(15.0f, 8.0f, 15.0f, 6.0f));
+	Style.SetNormalPadding(FMargin(17.0f, 7.0f));
+	Style.SetPressedPadding(FMargin(17.0f, 8.0f, 17.0f, 6.0f));
 	Style.SetNormalForeground(FSlateColor(bEnabled ? IdleSpec.TextColor : DisSpec.TextColor));
 	Style.SetHoveredForeground(FSlateColor(HoverSpec.TextColor));
 	Style.SetPressedForeground(FSlateColor(PressSpec.TextColor));
@@ -682,13 +682,20 @@ FTableRowStyle UMurimUIStyleHelper::BuildDropdownRowStyle()
 FSliderStyle UMurimUIStyleHelper::BuildSliderStyle()
 {
 	FSliderStyle Style = FSliderStyle::GetDefault();
-	Style.SetNormalBarImage(MakeNineSliceBrush(Theme.SliderTrackPath, Theme.SliderTrackMargin, Theme.PressedInk, Theme.BronzeGoldShadow, 1.0f));
-	Style.SetHoveredBarImage(MakeNineSliceBrush(Theme.SliderTrackPath, Theme.SliderTrackMargin, Theme.HoverSlate, Theme.BronzeGoldHighlight, 1.5f));
-	Style.SetDisabledBarImage(MakeNineSliceBrush(Theme.SliderTrackPath, Theme.SliderTrackMargin, Theme.PanelSlate, Theme.DisabledMutedSlate, 1.0f));
-	Style.SetNormalThumbImage(MakeImageBrush(Theme.SliderThumbPath, FVector2D(18.0, 18.0), Theme.BronzeGold));
-	Style.SetHoveredThumbImage(MakeImageBrush(Theme.SliderThumbPath, FVector2D(20.0, 20.0), Theme.CinnabarBrightRim));
-	Style.SetDisabledThumbImage(MakeImageBrush(Theme.SliderThumbPath, FVector2D(18.0, 18.0), Theme.DisabledMutedSlate));
-	Style.SetBarThickness(6.0f);
+	FSlateBrush NormalBar = MakeNineSliceBrush(Theme.SliderTrackPath, Theme.SliderTrackMargin, Theme.PressedInk, Theme.BronzeGoldShadow, 1.0f);
+	NormalBar.TintColor = FSlateColor(Theme.WarmIvoryText);
+	FSlateBrush HoveredBar = MakeNineSliceBrush(Theme.SliderTrackPath, Theme.SliderTrackMargin, Theme.HoverSlate, Theme.BronzeGoldHighlight, 1.5f);
+	HoveredBar.TintColor = FSlateColor(Theme.BronzeGoldHighlight);
+	FSlateBrush DisabledBar = MakeNineSliceBrush(Theme.SliderTrackPath, Theme.SliderTrackMargin, Theme.PanelSlate, Theme.DisabledMutedSlate, 1.0f);
+	DisabledBar.TintColor = FSlateColor(FLinearColor(0.35f, 0.33f, 0.30f, 0.45f));
+
+	Style.SetNormalBarImage(NormalBar);
+	Style.SetHoveredBarImage(HoveredBar);
+	Style.SetDisabledBarImage(DisabledBar);
+	Style.SetNormalThumbImage(MakeImageBrush(Theme.SliderThumbPath, FVector2D(20.0, 20.0), Theme.BronzeGoldHighlight));
+	Style.SetHoveredThumbImage(MakeImageBrush(Theme.SliderThumbPath, FVector2D(24.0, 24.0), Theme.BrightIvoryHighlight));
+	Style.SetDisabledThumbImage(MakeImageBrush(Theme.SliderThumbPath, FVector2D(16.0, 16.0), FLinearColor(0.45f, 0.42f, 0.39f, 0.45f)));
+	Style.SetBarThickness(7.0f);
 	return Style;
 }
 
@@ -739,17 +746,50 @@ FSliderStyle UMurimUIStyleHelper::BuildSliderStyleForState(EMurimControlState St
 {
 	FSliderStyle Style = BuildSliderStyle();
 	const FMurimControlVisualSpec Spec = GetControlVisualSpec(State);
-	const FLinearColor BarFill = (State == EMurimControlState::Pressed)
-		? Theme.PressedInk
-		: ((State == EMurimControlState::Hover || State == EMurimControlState::Selected) ? Theme.HoverSlate : Theme.PanelSlate);
-	const FLinearColor ThumbColor = (State == EMurimControlState::Disabled)
-		? Theme.DisabledMutedSlate
-		: ((State == EMurimControlState::Hover || State == EMurimControlState::Selected || State == EMurimControlState::Pressed) ? Theme.CinnabarBrightRim : Theme.BronzeGold);
-	const FVector2D ThumbSize = (State == EMurimControlState::Hover || State == EMurimControlState::Selected)
-		? FVector2D(20.0, 20.0)
-		: FVector2D(18.0, 18.0);
-	Style.SetNormalBarImage(MakeNineSliceBrush(Theme.SliderTrackPath, Theme.SliderTrackMargin, BarFill, Spec.BorderColor, Spec.BorderWidthPx));
-	Style.SetNormalThumbImage(MakeImageBrush(Theme.SliderThumbPath, ThumbSize, ThumbColor));
+
+	FLinearColor BarTint = Theme.WarmIvoryText;
+	FLinearColor ThumbTint = Theme.BronzeGoldHighlight;
+	FVector2D ThumbSize(20.0, 20.0);
+	FLinearColor BarFill = Theme.PanelSlate;
+
+	if (State == EMurimControlState::Hover)
+	{
+		BarFill = Theme.HoverSlate;
+		BarTint = Theme.BronzeGoldHighlight;
+		ThumbTint = Theme.BrightIvoryHighlight;
+		ThumbSize = FVector2D(24.0, 24.0);
+	}
+	else if (State == EMurimControlState::Pressed)
+	{
+		BarFill = Theme.PressedInk;
+		BarTint = Theme.BronzeGoldShadow;
+		ThumbTint = Theme.CinnabarSeal;
+		ThumbSize = FVector2D(18.0, 18.0);
+	}
+	else if (State == EMurimControlState::Selected)
+	{
+		BarFill = Theme.HoverSlate;
+		BarTint = Theme.CinnabarBrightRim;
+		ThumbTint = Theme.CinnabarBrightRim;
+		ThumbSize = FVector2D(22.0, 22.0);
+	}
+	else if (State == EMurimControlState::Disabled)
+	{
+		BarFill = Spec.BackgroundColor;
+		BarTint = FLinearColor(0.35f, 0.33f, 0.30f, 0.45f);
+		ThumbTint = FLinearColor(0.45f, 0.42f, 0.39f, 0.45f);
+		ThumbSize = FVector2D(16.0, 16.0);
+	}
+
+	FSlateBrush BarBrush = MakeNineSliceBrush(Theme.SliderTrackPath, Theme.SliderTrackMargin, BarFill, Spec.BorderColor, Spec.BorderWidthPx);
+	BarBrush.TintColor = FSlateColor(BarTint);
+	const FSlateBrush ThumbBrush = MakeImageBrush(Theme.SliderThumbPath, ThumbSize, ThumbTint);
+	Style.SetNormalBarImage(BarBrush);
+	Style.SetHoveredBarImage(BarBrush);
+	Style.SetDisabledBarImage(BarBrush);
+	Style.SetNormalThumbImage(ThumbBrush);
+	Style.SetHoveredThumbImage(ThumbBrush);
+	Style.SetDisabledThumbImage(ThumbBrush);
 	return Style;
 }
 #endif

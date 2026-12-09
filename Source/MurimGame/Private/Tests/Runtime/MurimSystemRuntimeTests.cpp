@@ -147,14 +147,30 @@ bool FMurimTimeWeatherMpcT02Test::RunTest(const FString& Parameters)
 	const double SunZUp = -SunActor->GetActorForwardVector().Z;
 	TestTrue(TEXT("T-ENG-02 Dawn Sun elevation >= 15 deg"), SunZUp >= FMath::Sin(FMath::DegreesToRadians(15.0)) - 1e-2);
 
-	// Night min moon elevation >= 22 deg and visible cool moon + sky fill
-	TW->ForceClockState(1, EMurimSeason::Spring, 1, 0);
+	// Night min moon elevation >= 25 deg, sun off/below horizon, no SkyAtmosphere scattering on MoonLight, and dark indigo SkyLight/Fog
+	TW->ForceClockState(1, EMurimSeason::Spring, 1, 2300);
 	const double MoonZUp = -MoonActor->GetActorForwardVector().Z;
-	TestTrue(TEXT("T-ENG-02 Night Moon elevation >= 22 deg"), MoonZUp >= FMath::Sin(FMath::DegreesToRadians(22.0)) - 1e-2);
-	if (MoonComp && SkyComp)
+	TestTrue(TEXT("T-ENG-02 Night Moon elevation >= 25 deg"), MoonZUp >= FMath::Sin(FMath::DegreesToRadians(25.0)) - 1e-2);
+	TestTrue(TEXT("T-ENG-02 Night Sun dropped below horizon (Pitch >= +12 deg)"), SunActor->GetActorForwardVector().Z >= FMath::Sin(FMath::DegreesToRadians(12.0)) - 1e-2);
+	if (SunComp && MoonComp && SkyComp && FogComp)
 	{
-		TestTrue(TEXT("T-ENG-02 Night Moon intensity >= 0.45"), MoonComp->Intensity >= 0.45f);
-		TestTrue(TEXT("T-ENG-02 Night Sky fill intensity >= 0.30"), SkyComp->Intensity >= 0.30f);
+		TestEqual(TEXT("T-ENG-02 Night Sun intensity == 0.0"), SunComp->Intensity, 0.0f);
+		TestFalse(TEXT("T-ENG-02 Night Sun invisible"), SunComp->IsVisible());
+		TestFalse(TEXT("T-ENG-02 Night Sun AtmosphereSunLight disabled"), static_cast<bool>(SunComp->bAtmosphereSunLight));
+		TestFalse(TEXT("T-ENG-02 Night Moon AtmosphereSunLight always disabled"), static_cast<bool>(MoonComp->bAtmosphereSunLight));
+		TestTrue(TEXT("T-ENG-02 Night Moon intensity in [0.90, 1.40]"), MoonComp->Intensity >= 0.90f && MoonComp->Intensity <= 1.40f);
+		TestTrue(TEXT("T-ENG-02 Night Sky fill intensity in [0.18, 0.28]"), SkyComp->Intensity >= 0.18f && SkyComp->Intensity <= 0.28f);
+		TestTrue(TEXT("T-ENG-02 Night Sky cool indigo tint (B > R)"), SkyComp->GetLightColor().B > SkyComp->GetLightColor().R);
+		TestTrue(TEXT("T-ENG-02 Night Fog dark indigo-navy (B > R, R <= 0.10)"), FogComp->FogInscatteringLuminance.B > FogComp->FogInscatteringLuminance.R && FogComp->FogInscatteringLuminance.R <= 0.10f);
+	}
+
+	// Winter Snow cool-white lighting immediately on ForceWeather(Snow, true) (VR-P2-01)
+	TW->ForceClockState(1, EMurimSeason::Winter, 3, 1100);
+	TW->ForceWeather(EMurimWeatherState::Snow, true);
+	if (SunComp && SkyComp)
+	{
+		TestTrue(TEXT("T-ENG-02 Snow Day Sun cool-white (B >= R)"), SunComp->GetLightColor().B >= SunComp->GetLightColor().R);
+		TestTrue(TEXT("T-ENG-02 Snow Day Sky cool-white (B > R)"), SkyComp->GetLightColor().B > SkyComp->GetLightColor().R);
 	}
 
 	// Niagara pause freeze and unpause

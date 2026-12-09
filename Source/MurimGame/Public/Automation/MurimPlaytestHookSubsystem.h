@@ -168,6 +168,7 @@ private:
 	TArray<FMurimPlaytestStep> Steps;
 	TArray<FString> AssertionLogLines;
 	TArray<IConsoleObject*> ConsoleCommands;
+	IConsoleVariable* CVarRenderThreadIncludesWaits = nullptr;
 	FMurimPlaytestUiHook UiHookHandler;
 #endif
 };
