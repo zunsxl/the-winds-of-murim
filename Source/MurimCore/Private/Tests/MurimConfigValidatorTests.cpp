@@ -65,5 +65,41 @@ bool FMurimConfigT10Test::RunTest(const FString& Parameters)
 	TestFalse(TEXT("T-CORE-10 Out-of-range bounds rejected"), RangeResult.bValid);
 	TestEqual(TEXT("T-CORE-10 Out-of-range bounds fallback restores 70000"), BadRangeBounds.PlayableMaxXCm, 70000.0);
 
+	// Valid additive v0.1.1 WeatherConfig puddle/slew/gust fields are preserved
+	FMurimWeatherConfig ValidV011Weather;
+	ValidV011Weather.PuddleGainRainPerTick = 0.0045;
+	ValidV011Weather.MorningMistSlewPerTick = 0.025;
+	ValidV011Weather.WindGustWaveScale = 0.80;
+	const FMurimConfigValidationResult ValidWeatherResult = MurimConfigValidator::ValidateWeatherConfig(ValidV011Weather);
+	TestTrue(TEXT("T-CORE-10 Valid v0.1.1 WeatherConfig accepted"), ValidWeatherResult.bValid);
+	TestEqual(TEXT("T-CORE-10 Custom PuddleGainRainPerTick preserved"), ValidV011Weather.PuddleGainRainPerTick, 0.0045);
+	TestEqual(TEXT("T-CORE-10 Custom MorningMistSlewPerTick preserved"), ValidV011Weather.MorningMistSlewPerTick, 0.025);
+	TestEqual(TEXT("T-CORE-10 Custom WindGustWaveScale preserved"), ValidV011Weather.WindGustWaveScale, 0.80);
+
+	// Out-of-range or non-finite v0.1.1 puddle/slew/gust tunables fail and fall back to compiled defaults
+	FMurimWeatherConfig BadPuddleWeather;
+	BadPuddleWeather.PuddleMinWetness = -0.1;
+	const FMurimConfigValidationResult BadPuddleResult = MurimConfigValidator::ValidateWeatherConfig(BadPuddleWeather);
+	TestFalse(TEXT("T-CORE-10 Negative PuddleMinWetness rejected"), BadPuddleResult.bValid);
+	TestEqual(TEXT("T-CORE-10 Negative PuddleMinWetness fallback"), BadPuddleWeather.PuddleMinWetness, 0.25);
+
+	FMurimWeatherConfig BadSlewWeather;
+	BadSlewWeather.MorningMistSlewPerTick = 0.0;
+	const FMurimConfigValidationResult BadSlewResult = MurimConfigValidator::ValidateWeatherConfig(BadSlewWeather);
+	TestFalse(TEXT("T-CORE-10 Zero MorningMistSlewPerTick rejected"), BadSlewResult.bValid);
+	TestEqual(TEXT("T-CORE-10 Zero MorningMistSlewPerTick fallback"), BadSlewWeather.MorningMistSlewPerTick, 0.020);
+
+	FMurimWeatherConfig BadGustWeather;
+	BadGustWeather.WindGustWaveScale = 12.0;
+	const FMurimConfigValidationResult BadGustResult = MurimConfigValidator::ValidateWeatherConfig(BadGustWeather);
+	TestFalse(TEXT("T-CORE-10 Out-of-range WindGustWaveScale rejected"), BadGustResult.bValid);
+	TestEqual(TEXT("T-CORE-10 Out-of-range WindGustWaveScale fallback"), BadGustWeather.WindGustWaveScale, 0.70);
+
+	FMurimWeatherConfig NanAmbientWeather;
+	NanAmbientWeather.AmbientSlewPerTick = std::numeric_limits<double>::quiet_NaN();
+	const FMurimConfigValidationResult NanAmbientResult = MurimConfigValidator::ValidateWeatherConfig(NanAmbientWeather);
+	TestFalse(TEXT("T-CORE-10 NaN AmbientSlewPerTick rejected"), NanAmbientResult.bValid);
+	TestEqual(TEXT("T-CORE-10 NaN AmbientSlewPerTick fallback"), NanAmbientWeather.AmbientSlewPerTick, 0.025);
+
 	return true;
 }
