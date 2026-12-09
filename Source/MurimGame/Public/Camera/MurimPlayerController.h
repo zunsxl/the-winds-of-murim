@@ -42,17 +42,41 @@ public:
 	void InjectSyntheticMouseDrag(bool bRmb, bool bMmb, const FVector2D& DeltaPx);
 	void InjectSyntheticWheelNotches(float Notches);
 
-	bool IsCameraDragActive() const { return bCameraDragActive; }
-	bool IsPointerOverHud() const { return bPointerOverHud; }
-	bool IsWindowFocused() const { return bWindowFocused; }
-	bool IsLiveValleyInputEnabled() const { return SessionState == EMurimGameSessionState::LiveValley; }
+	bool IsCameraDragActive() const
+	{
+		return bCameraDragActive;
+	}
+	bool IsPointerOverHud() const
+	{
+		return bPointerOverHud;
+	}
+	bool IsWindowFocused() const
+	{
+		return bWindowFocused;
+	}
+	bool IsLiveValleyInputEnabled() const
+	{
+		return SessionState == EMurimGameSessionState::LiveValley;
+	}
 	bool IsEdgePanAllowed() const;
 
-	UInputMappingContext* GetLiveValleyMappingContext() const { return LiveValleyMappingContext; }
-	UInputMappingContext* GetModalUiMappingContext() const { return ModalUiMappingContext; }
-	const TArray<TObjectPtr<UInputAction>>& GetRegisteredActions() const { return RegisteredActions; }
+	UInputMappingContext* GetLiveValleyMappingContext() const
+	{
+		return LiveValleyMappingContext;
+	}
+	UInputMappingContext* GetModalUiMappingContext() const
+	{
+		return ModalUiMappingContext;
+	}
+	const TArray<TObjectPtr<UInputAction>>& GetRegisteredActions() const
+	{
+		return RegisteredActions;
+	}
 
-	FOnMurimCameraDragStateChanged& OnCameraDragStateChanged() { return CameraDragStateChangedDelegate; }
+	FOnMurimCameraDragStateChanged& OnCameraDragStateChanged()
+	{
+		return CameraDragStateChangedDelegate;
+	}
 
 private:
 	void CreateProgrammaticInputAssets();
@@ -73,6 +97,7 @@ private:
 	void OnActionClockSpeed1();
 	void OnActionClockSpeed2();
 	void OnActionClockSpeed3();
+	void ApplyClockSpeedInput(EMurimClockSpeed Speed);
 	void OnActionToggleHud();
 	void OnActionSystemMenu();
 

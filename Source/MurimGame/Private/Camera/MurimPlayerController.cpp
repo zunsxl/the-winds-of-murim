@@ -20,47 +20,43 @@
 
 namespace
 {
-	UInputAction* MakeAction(UObject* Outer, const TCHAR* Name, EInputActionValueType ValueType, TArray<TObjectPtr<UInputAction>>& List)
-	{
-		UInputAction* Action = NewObject<UInputAction>(Outer, FName(Name));
-		Action->ValueType = ValueType;
-		List.Add(Action);
-		return Action;
-	}
+UInputAction* MakeAction(UObject* Outer, const TCHAR* Name, EInputActionValueType ValueType,
+                         TArray<TObjectPtr<UInputAction>>& List)
+{
+	UInputAction* Action = NewObject<UInputAction>(Outer, FName(Name));
+	Action->ValueType = ValueType;
+	List.Add(Action);
+	return Action;
+}
 
-	void MapKeyWithSwizzleNegate(
-		UInputMappingContext* Context,
-		UInputAction* Action,
-		FKey Key,
-		bool bSwizzle,
-		bool bNegate)
+void MapKeyWithSwizzleNegate(UInputMappingContext* Context, UInputAction* Action, FKey Key, bool bSwizzle, bool bNegate)
+{
+	FEnhancedActionKeyMapping& Mapping = Context->MapKey(Action, Key);
+	if (bSwizzle)
 	{
-		FEnhancedActionKeyMapping& Mapping = Context->MapKey(Action, Key);
-		if (bSwizzle)
-		{
-			UInputModifierSwizzleAxis* Swizzle = NewObject<UInputModifierSwizzleAxis>(Context);
-			Swizzle->Order = EInputAxisSwizzle::YXZ;
-			Mapping.Modifiers.Add(Swizzle);
-		}
-		if (bNegate)
-		{
-			Mapping.Modifiers.Add(NewObject<UInputModifierNegate>(Context));
-		}
+		UInputModifierSwizzleAxis* Swizzle = NewObject<UInputModifierSwizzleAxis>(Context);
+		Swizzle->Order = EInputAxisSwizzle::YXZ;
+		Mapping.Modifiers.Add(Swizzle);
 	}
-
-	int32 QuantizeSignedAxis(float Val)
+	if (bNegate)
 	{
-		if (Val > 0.25f)
-		{
-			return 1;
-		}
-		if (Val < -0.25f)
-		{
-			return -1;
-		}
-		return 0;
+		Mapping.Modifiers.Add(NewObject<UInputModifierNegate>(Context));
 	}
 }
+
+int32 QuantizeSignedAxis(float Val)
+{
+	if (Val > 0.25f)
+	{
+		return 1;
+	}
+	if (Val < -0.25f)
+	{
+		return -1;
+	}
+	return 0;
+}
+} // namespace
 
 AMurimPlayerController::AMurimPlayerController()
 {
@@ -101,8 +97,7 @@ void AMurimPlayerController::BeginPlay()
 	if (FSlateApplication::IsInitialized())
 	{
 		FSlateApplication::Get().OnApplicationActivationStateChanged().AddUObject(
-			this,
-			&AMurimPlayerController::HandleApplicationActivationChanged);
+		    this, &AMurimPlayerController::HandleApplicationActivationChanged);
 	}
 	FViewport::ViewportResizedEvent.AddUObject(this, &AMurimPlayerController::HandleViewportResized);
 }
@@ -142,10 +137,12 @@ void AMurimPlayerController::CreateProgrammaticInputAssets()
 	ModalUiMappingContext = NewObject<UInputMappingContext>(this, TEXT("IMC_ModalUI"));
 
 	IaCameraPan = MakeAction(this, TEXT("IA_CameraPan"), EInputActionValueType::Axis2D, RegisteredActions);
-	IaCameraShiftBoost = MakeAction(this, TEXT("IA_CameraShiftBoost"), EInputActionValueType::Boolean, RegisteredActions);
+	IaCameraShiftBoost =
+	    MakeAction(this, TEXT("IA_CameraShiftBoost"), EInputActionValueType::Boolean, RegisteredActions);
 	IaCameraDragPan = MakeAction(this, TEXT("IA_CameraDragPan"), EInputActionValueType::Boolean, RegisteredActions);
 	IaCameraYaw = MakeAction(this, TEXT("IA_CameraYaw"), EInputActionValueType::Axis1D, RegisteredActions);
-	IaCameraDragRotateTilt = MakeAction(this, TEXT("IA_CameraDragRotateTilt"), EInputActionValueType::Boolean, RegisteredActions);
+	IaCameraDragRotateTilt =
+	    MakeAction(this, TEXT("IA_CameraDragRotateTilt"), EInputActionValueType::Boolean, RegisteredActions);
 	IaCameraPitch = MakeAction(this, TEXT("IA_CameraPitch"), EInputActionValueType::Axis1D, RegisteredActions);
 	IaCameraZoom = MakeAction(this, TEXT("IA_CameraZoom"), EInputActionValueType::Axis1D, RegisteredActions);
 	IaCameraResetHome = MakeAction(this, TEXT("IA_CameraResetHome"), EInputActionValueType::Boolean, RegisteredActions);
@@ -195,14 +192,29 @@ void AMurimPlayerController::BuildLiveValleyMappings()
 
 void AMurimPlayerController::BuildModalUiMappings()
 {
-	const FKey BlockedKeys[] = {
-		EKeys::W, EKeys::A, EKeys::S, EKeys::D,
-		EKeys::Up, EKeys::Down, EKeys::Left, EKeys::Right,
-		EKeys::Q, EKeys::E, EKeys::R, EKeys::F,
-		EKeys::LeftShift, EKeys::RightShift, EKeys::Home,
-		EKeys::SpaceBar, EKeys::One, EKeys::Two, EKeys::Three, EKeys::F10,
-		EKeys::RightMouseButton, EKeys::MiddleMouseButton, EKeys::MouseWheelAxis
-	};
+	const FKey BlockedKeys[] = {EKeys::W,
+	                            EKeys::A,
+	                            EKeys::S,
+	                            EKeys::D,
+	                            EKeys::Up,
+	                            EKeys::Down,
+	                            EKeys::Left,
+	                            EKeys::Right,
+	                            EKeys::Q,
+	                            EKeys::E,
+	                            EKeys::R,
+	                            EKeys::F,
+	                            EKeys::LeftShift,
+	                            EKeys::RightShift,
+	                            EKeys::Home,
+	                            EKeys::SpaceBar,
+	                            EKeys::One,
+	                            EKeys::Two,
+	                            EKeys::Three,
+	                            EKeys::F10,
+	                            EKeys::RightMouseButton,
+	                            EKeys::MiddleMouseButton,
+	                            EKeys::MouseWheelAxis};
 	for (const FKey& Key : BlockedKeys)
 	{
 		ModalUiMappingContext->MapKey(IaModalConsume, Key);
@@ -220,18 +232,23 @@ void AMurimPlayerController::BindEnhancedInputActions()
 
 	EnhancedComp->BindAction(IaCameraPan, ETriggerEvent::Triggered, this, &AMurimPlayerController::OnActionPan);
 	EnhancedComp->BindAction(IaCameraPan, ETriggerEvent::Completed, this, &AMurimPlayerController::OnActionPan);
-	EnhancedComp->BindAction(IaCameraShiftBoost, ETriggerEvent::Triggered, this, &AMurimPlayerController::OnActionShift);
-	EnhancedComp->BindAction(IaCameraShiftBoost, ETriggerEvent::Completed, this, &AMurimPlayerController::OnActionShift);
+	EnhancedComp->BindAction(IaCameraShiftBoost, ETriggerEvent::Triggered, this,
+	                         &AMurimPlayerController::OnActionShift);
+	EnhancedComp->BindAction(IaCameraShiftBoost, ETriggerEvent::Completed, this,
+	                         &AMurimPlayerController::OnActionShift);
 	EnhancedComp->BindAction(IaCameraDragPan, ETriggerEvent::Started, this, &AMurimPlayerController::OnActionDragPan);
 	EnhancedComp->BindAction(IaCameraDragPan, ETriggerEvent::Completed, this, &AMurimPlayerController::OnActionDragPan);
 	EnhancedComp->BindAction(IaCameraYaw, ETriggerEvent::Triggered, this, &AMurimPlayerController::OnActionYaw);
 	EnhancedComp->BindAction(IaCameraYaw, ETriggerEvent::Completed, this, &AMurimPlayerController::OnActionYaw);
-	EnhancedComp->BindAction(IaCameraDragRotateTilt, ETriggerEvent::Started, this, &AMurimPlayerController::OnActionDragRotateTilt);
-	EnhancedComp->BindAction(IaCameraDragRotateTilt, ETriggerEvent::Completed, this, &AMurimPlayerController::OnActionDragRotateTilt);
+	EnhancedComp->BindAction(IaCameraDragRotateTilt, ETriggerEvent::Started, this,
+	                         &AMurimPlayerController::OnActionDragRotateTilt);
+	EnhancedComp->BindAction(IaCameraDragRotateTilt, ETriggerEvent::Completed, this,
+	                         &AMurimPlayerController::OnActionDragRotateTilt);
 	EnhancedComp->BindAction(IaCameraPitch, ETriggerEvent::Triggered, this, &AMurimPlayerController::OnActionPitch);
 	EnhancedComp->BindAction(IaCameraPitch, ETriggerEvent::Completed, this, &AMurimPlayerController::OnActionPitch);
 	EnhancedComp->BindAction(IaCameraZoom, ETriggerEvent::Triggered, this, &AMurimPlayerController::OnActionZoom);
-	EnhancedComp->BindAction(IaCameraResetHome, ETriggerEvent::Started, this, &AMurimPlayerController::OnActionResetHome);
+	EnhancedComp->BindAction(IaCameraResetHome, ETriggerEvent::Started, this,
+	                         &AMurimPlayerController::OnActionResetHome);
 	EnhancedComp->BindAction(IaClockPause, ETriggerEvent::Started, this, &AMurimPlayerController::OnActionClockPause);
 	EnhancedComp->BindAction(IaClockSpeed1, ETriggerEvent::Started, this, &AMurimPlayerController::OnActionClockSpeed1);
 	EnhancedComp->BindAction(IaClockSpeed2, ETriggerEvent::Started, this, &AMurimPlayerController::OnActionClockSpeed2);
@@ -476,13 +493,13 @@ void AMurimPlayerController::ComputeRmbGroundDelta(double& OutDeltaXCm, double& 
 	FVector PrevDir = FVector::ZeroVector;
 	FVector CurrOrigin = FVector::ZeroVector;
 	FVector CurrDir = FVector::ZeroVector;
-	if (DeprojectScreenPositionToWorld(PrevDragCursorPx.X, PrevDragCursorPx.Y, PrevOrigin, PrevDir)
-		&& DeprojectScreenPositionToWorld(CurrPx.X, CurrPx.Y, CurrOrigin, CurrDir))
+	if (DeprojectScreenPositionToWorld(PrevDragCursorPx.X, PrevDragCursorPx.Y, PrevOrigin, PrevDir) &&
+	    DeprojectScreenPositionToWorld(CurrPx.X, CurrPx.Y, CurrOrigin, CurrDir))
 	{
 		FVector PrevHit = FVector::ZeroVector;
 		FVector CurrHit = FVector::ZeroVector;
-		if (Rig->RaycastGroundPlane(PrevOrigin, PrevDir, PrevHit)
-			&& Rig->RaycastGroundPlane(CurrOrigin, CurrDir, CurrHit))
+		if (Rig->RaycastGroundPlane(PrevOrigin, PrevDir, PrevHit) &&
+		    Rig->RaycastGroundPlane(CurrOrigin, CurrDir, CurrHit))
 		{
 			OutDeltaXCm = static_cast<double>(CurrHit.X - PrevHit.X);
 			OutDeltaYCm = static_cast<double>(CurrHit.Y - PrevHit.Y);
@@ -652,37 +669,34 @@ void AMurimPlayerController::OnActionClockPause()
 	}
 }
 
-void AMurimPlayerController::OnActionClockSpeed1()
+void AMurimPlayerController::ApplyClockSpeedInput(EMurimClockSpeed Speed)
 {
-	if (IsLiveValleyInputEnabled() && bWindowFocused && GetWorld())
+	if (!IsLiveValleyInputEnabled() || !bWindowFocused)
 	{
-		if (UMurimTimeWeatherSubsystem* TimeWeather = GetWorld()->GetSubsystem<UMurimTimeWeatherSubsystem>())
+		return;
+	}
+	if (UWorld* World = GetWorld())
+	{
+		if (UMurimTimeWeatherSubsystem* TimeWeather = World->GetSubsystem<UMurimTimeWeatherSubsystem>())
 		{
-			TimeWeather->SetSpeed(EMurimClockSpeed::Normal);
+			TimeWeather->SetSpeed(Speed);
 		}
 	}
+}
+
+void AMurimPlayerController::OnActionClockSpeed1()
+{
+	ApplyClockSpeedInput(EMurimClockSpeed::Normal);
 }
 
 void AMurimPlayerController::OnActionClockSpeed2()
 {
-	if (IsLiveValleyInputEnabled() && bWindowFocused && GetWorld())
-	{
-		if (UMurimTimeWeatherSubsystem* TimeWeather = GetWorld()->GetSubsystem<UMurimTimeWeatherSubsystem>())
-		{
-			TimeWeather->SetSpeed(EMurimClockSpeed::Fast);
-		}
-	}
+	ApplyClockSpeedInput(EMurimClockSpeed::Fast);
 }
 
 void AMurimPlayerController::OnActionClockSpeed3()
 {
-	if (IsLiveValleyInputEnabled() && bWindowFocused && GetWorld())
-	{
-		if (UMurimTimeWeatherSubsystem* TimeWeather = GetWorld()->GetSubsystem<UMurimTimeWeatherSubsystem>())
-		{
-			TimeWeather->SetSpeed(EMurimClockSpeed::Fastest);
-		}
-	}
+	ApplyClockSpeedInput(EMurimClockSpeed::Fastest);
 }
 
 void AMurimPlayerController::OnActionToggleHud()

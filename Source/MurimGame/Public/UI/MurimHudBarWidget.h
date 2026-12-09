@@ -50,15 +50,27 @@ public:
 	FString GetDayText() const;
 	FString GetDayPhaseText() const;
 	FString GetWeatherText() const;
-	float GetSunMoonDialAngleDeg() const { return CurrentDialAngleDeg; }
-	FString GetSeasonIconPath() const { return CurrentSeasonIconPath; }
-	FString GetWeatherIconPath() const { return CurrentWeatherIconPath; }
+	float GetSunMoonDialAngleDeg() const
+	{
+		return CurrentDialAngleDeg;
+	}
+	FString GetSeasonIconPath() const
+	{
+		return CurrentSeasonIconPath;
+	}
+	FString GetWeatherIconPath() const
+	{
+		return CurrentWeatherIconPath;
+	}
 	EMurimControlState GetClockButtonState(EMurimClockSpeed Speed) const;
 	FString GetClockButtonMarker(EMurimClockSpeed Speed) const;
 	FMargin GetHudBarPadding() const;
 	FVector2D GetDialSizePx() const;
 	bool HasDuplicateSeasonLabelWidget() const;
-	const FMurimInkButtonRefs& GetNormalButtonRefs() const { return NormalBtn; }
+	const FMurimInkButtonRefs& GetNormalButtonRefs() const
+	{
+		return NormalBtn;
+	}
 
 #if !UE_BUILD_SHIPPING
 	void SetPlaytestClockPreviewState(EMurimControlState State);
@@ -123,15 +135,17 @@ private:
 	TWeakObjectPtr<UMurimTimeWeatherSubsystem> CachedTimeWeather;
 	FDelegateHandle TimeWeatherChangedHandle;
 
-	EMurimControlState ClockStates[4] = {
-		EMurimControlState::Idle,
-		EMurimControlState::Selected,
-		EMurimControlState::Idle,
-		EMurimControlState::Idle
-	};
+	EMurimControlState ClockStates[4] = {EMurimControlState::Idle, EMurimControlState::Selected,
+	                                     EMurimControlState::Idle, EMurimControlState::Idle};
 	float CurrentDialAngleDeg = 0.0f;
 	int32 CachedYear = 1;
 	int32 CachedDay = 1;
+	EMurimSeason CachedSeason = EMurimSeason::Spring;
+	EMurimWeatherState CachedWeather = EMurimWeatherState::Clear;
+	EMurimDayPhase CachedDayPhase = EMurimDayPhase::Day;
+	bool bCachedPaused = false;
+	EMurimClockSpeed CachedActiveSpeed = EMurimClockSpeed::Normal;
+	bool bDisplayCacheValid = false;
 	FString CurrentSeasonLabel = TEXT("Spring");
 	FString CurrentSeasonIconPath;
 	FString CurrentWeatherIconPath;

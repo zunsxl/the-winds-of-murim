@@ -14,8 +14,7 @@
 #include "Engine/World.h"
 #include "UI/MurimUIStyleHelper.h"
 
-UMurimCompassWidget::UMurimCompassWidget(const FObjectInitializer& ObjectInitializer)
-	: Super(ObjectInitializer)
+UMurimCompassWidget::UMurimCompassWidget(const FObjectInitializer& ObjectInitializer) : Super(ObjectInitializer)
 {
 	bConsumesPointerForHud = true;
 	SetVisibility(ESlateVisibility::SelfHitTestInvisible);
@@ -24,7 +23,8 @@ UMurimCompassWidget::UMurimCompassWidget(const FObjectInitializer& ObjectInitial
 void UMurimCompassWidget::BuildWidgetTree()
 {
 	UMurimUIStyleHelper* Helper = GetStyleHelper();
-	UCanvasPanel* RootCanvas = WidgetTree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass(), TEXT("CompassRootCanvas"));
+	UCanvasPanel* RootCanvas =
+	    WidgetTree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass(), TEXT("CompassRootCanvas"));
 	WidgetTree->RootWidget = RootCanvas;
 
 	USizeBox* Sizer = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("CompassSizer"));
@@ -75,17 +75,20 @@ void UMurimCompassWidget::ApplyThemeStyles()
 	const FMurimUIThemeConfig& Theme = Helper->GetTheme();
 	if (CompassBaseImage)
 	{
-		CompassBaseImage->SetBrush(Helper->MakeImageBrush(Theme.CompassBasePath, FVector2D(92.0, 92.0), FLinearColor::White));
+		CompassBaseImage->SetBrush(
+		    Helper->MakeImageBrush(Theme.CompassBasePath, FVector2D(92.0, 92.0), FLinearColor::White));
 	}
 	if (CompassNeedleImage)
 	{
-		CompassNeedleImage->SetBrush(Helper->MakeImageBrush(Theme.CompassNeedlePath, FVector2D(92.0, 92.0), FLinearColor::White));
+		CompassNeedleImage->SetBrush(
+		    Helper->MakeImageBrush(Theme.CompassNeedlePath, FVector2D(92.0, 92.0), FLinearColor::White));
 		CompassNeedleImage->SetRenderTransformPivot(Theme.CompassNeedlePivot);
 	}
 	if (NorthLabelText)
 	{
 		NorthLabelText->SetColorAndOpacity(FSlateColor(Theme.CinnabarBrightRim));
 	}
+	bNeedleSynced = false;
 	ApplyCompassState(CurrentState);
 }
 
@@ -152,7 +155,13 @@ void UMurimCompassWidget::SyncFromCameraRig()
 
 void UMurimCompassWidget::UpdateFromCameraYaw(float CameraYawDeg)
 {
-	CurrentNeedleAngleDeg = -CameraYawDeg;
+	const float NewNeedleAngleDeg = -CameraYawDeg;
+	if (bNeedleSynced && FMath::IsNearlyEqual(NewNeedleAngleDeg, CurrentNeedleAngleDeg, 0.01f))
+	{
+		return;
+	}
+	CurrentNeedleAngleDeg = NewNeedleAngleDeg;
+	bNeedleSynced = true;
 	if (CompassNeedleImage)
 	{
 		CompassNeedleImage->SetRenderTransformPivot(GetStyleHelper()->GetTheme().CompassNeedlePivot);
@@ -210,7 +219,8 @@ void UMurimCompassWidget::ApplyCompassState(EMurimControlState NewState)
 	}
 	if (CompassButton)
 	{
-		FButtonStyle Style = Helper->BuildInkButtonStyle(false, NewState != EMurimControlState::Disabled, false, true, NewState);
+		FButtonStyle Style =
+		    Helper->BuildInkButtonStyle(false, NewState != EMurimControlState::Disabled, false, true, NewState);
 		Style.SetNormalPadding(FMargin(6.0f));
 		Style.SetPressedPadding(FMargin(6.0f, 7.0f, 6.0f, 5.0f));
 		CompassButton->SetStyle(Style);

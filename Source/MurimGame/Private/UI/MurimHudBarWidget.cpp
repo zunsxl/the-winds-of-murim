@@ -17,21 +17,20 @@
 
 namespace
 {
-	void AddRowItem(UHorizontalBox* Row, UWidget* Child, const FMargin& Pad)
+void AddRowItem(UHorizontalBox* Row, UWidget* Child, const FMargin& Pad)
+{
+	if (Row && Child)
 	{
-		if (Row && Child)
+		if (UHorizontalBoxSlot* Slot = Row->AddChildToHorizontalBox(Child))
 		{
-			if (UHorizontalBoxSlot* Slot = Row->AddChildToHorizontalBox(Child))
-			{
-				Slot->SetPadding(Pad);
-				Slot->SetVerticalAlignment(VAlign_Center);
-			}
+			Slot->SetPadding(Pad);
+			Slot->SetVerticalAlignment(VAlign_Center);
 		}
 	}
 }
+} // namespace
 
-UMurimHudBarWidget::UMurimHudBarWidget(const FObjectInitializer& ObjectInitializer)
-	: Super(ObjectInitializer)
+UMurimHudBarWidget::UMurimHudBarWidget(const FObjectInitializer& ObjectInitializer) : Super(ObjectInitializer)
 {
 	bConsumesPointerForHud = true;
 	SetVisibility(ESlateVisibility::SelfHitTestInvisible);
@@ -42,7 +41,8 @@ void UMurimHudBarWidget::BuildWidgetTree()
 	UMurimUIStyleHelper* Helper = GetStyleHelper();
 	const int32 BodyPt = Helper->GetTheme().BodyHudPt;
 
-	UCanvasPanel* RootCanvas = WidgetTree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass(), TEXT("HudBarRootCanvas"));
+	UCanvasPanel* RootCanvas =
+	    WidgetTree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass(), TEXT("HudBarRootCanvas"));
 	WidgetTree->RootWidget = RootCanvas;
 
 	HudBarBorder = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("HudBarFrame"));
@@ -55,13 +55,15 @@ void UMurimHudBarWidget::BuildWidgetTree()
 		BarSlot->SetAutoSize(true);
 	}
 
-	UHorizontalBox* BarRow = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("HudBarRow"));
+	UHorizontalBox* BarRow =
+	    WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("HudBarRow"));
 	HudBarBorder->SetContent(BarRow);
 
 	SeasonIconImage = WidgetTree->ConstructWidget<UImage>(UImage::StaticClass(), TEXT("HudSeasonIcon"));
 	AddRowItem(BarRow, SeasonIconImage, FMargin(2.0f, 0.0f, 6.0f, 0.0f));
 
-	CalendarText = Helper->ConstructStyledText(WidgetTree, TEXT("HudCalendarText"), TEXT("Year 1 \u00B7 Spring \u00B7 Day 1"), BodyPt);
+	CalendarText = Helper->ConstructStyledText(WidgetTree, TEXT("HudCalendarText"),
+	                                           TEXT("Year 1 \u00B7 Spring \u00B7 Day 1"), BodyPt);
 	AddRowItem(BarRow, CalendarText, FMargin(0.0f, 0.0f, 10.0f, 0.0f));
 
 	DialSizer = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("HudDialSizer"));
@@ -107,20 +109,18 @@ void UMurimHudBarWidget::ApplyThemeStyles()
 	const FMurimUIThemeConfig& Theme = Helper->GetTheme();
 	if (HudBarBorder)
 	{
-		HudBarBorder->SetBrush(Helper->MakeNineSliceBrush(
-			Theme.HudBarFramePath,
-			Theme.HudBarMargin,
-			Theme.PanelSlate,
-			Theme.BronzeGold,
-			1.5f));
+		HudBarBorder->SetBrush(Helper->MakeNineSliceBrush(Theme.HudBarFramePath, Theme.HudBarMargin, Theme.PanelSlate,
+		                                                  Theme.BronzeGold, 1.5f));
 	}
 	if (SunMoonDialBgImage)
 	{
-		SunMoonDialBgImage->SetBrush(Helper->MakeImageBrush(Theme.SunMoonDialBgPath, FVector2D(50.0, 50.0), FLinearColor::White));
+		SunMoonDialBgImage->SetBrush(
+		    Helper->MakeImageBrush(Theme.SunMoonDialBgPath, FVector2D(50.0, 50.0), FLinearColor::White));
 	}
 	if (SunMoonDialNeedleImage)
 	{
-		SunMoonDialNeedleImage->SetBrush(Helper->MakeImageBrush(Theme.SunMoonDialNeedlePath, FVector2D(50.0, 50.0), FLinearColor::White));
+		SunMoonDialNeedleImage->SetBrush(
+		    Helper->MakeImageBrush(Theme.SunMoonDialNeedlePath, FVector2D(50.0, 50.0), FLinearColor::White));
 		SunMoonDialNeedleImage->SetRenderTransformPivot(Theme.SunMoonDialPivot);
 	}
 
@@ -139,7 +139,8 @@ void UMurimHudBarWidget::ApplyThemeStyles()
 	}
 	if (FastestBtn.IconImage)
 	{
-		FastestBtn.IconImage->SetBrush(Helper->MakeImageBrush(Theme.ClockFastestIconPath, IconSize, Theme.WarmIvoryText));
+		FastestBtn.IconImage->SetBrush(
+		    Helper->MakeImageBrush(Theme.ClockFastestIconPath, IconSize, Theme.WarmIvoryText));
 	}
 	if (MenuBtn.IconImage)
 	{
@@ -147,6 +148,7 @@ void UMurimHudBarWidget::ApplyThemeStyles()
 	}
 
 	Helper->ApplyInkButtonVisualState(MenuBtn, EMurimControlState::Idle, false);
+	bDisplayCacheValid = false;
 	RefreshFromTimeWeather();
 }
 
@@ -182,7 +184,8 @@ void UMurimHudBarWidget::NativeConstruct()
 			{
 				UnbindTimeWeather();
 				CachedTimeWeather = TW;
-				TimeWeatherChangedHandle = TW->OnTimeWeatherChanged().AddUObject(this, &UMurimHudBarWidget::RefreshFromTimeWeather);
+				TimeWeatherChangedHandle =
+				    TW->OnTimeWeatherChanged().AddUObject(this, &UMurimHudBarWidget::RefreshFromTimeWeather);
 			}
 		}
 	}
@@ -247,7 +250,8 @@ void UMurimHudBarWidget::BindToTimeWeather(UMurimTimeWeatherSubsystem* InTimeWea
 	CachedTimeWeather = InTimeWeather;
 	if (InTimeWeather)
 	{
-		TimeWeatherChangedHandle = InTimeWeather->OnTimeWeatherChanged().AddUObject(this, &UMurimHudBarWidget::RefreshFromTimeWeather);
+		TimeWeatherChangedHandle =
+		    InTimeWeather->OnTimeWeatherChanged().AddUObject(this, &UMurimHudBarWidget::RefreshFromTimeWeather);
 		RefreshFromTimeWeather();
 	}
 }
@@ -267,76 +271,93 @@ void UMurimHudBarWidget::RefreshFromTimeWeather()
 	}
 
 	UMurimUIStyleHelper* Helper = GetStyleHelper();
-	CachedYear = TW->GetYear();
-	CachedDay = TW->GetDayOfSeason();
-	ApplySeasonDisplay(TW->GetSeason(), Helper);
+	const int32 Year = TW->GetYear();
+	const int32 Day = TW->GetDayOfSeason();
+	const EMurimSeason Season = TW->GetSeason();
+	const bool bCalendarDirty = !bDisplayCacheValid || Year != CachedYear || Day != CachedDay || Season != CachedSeason;
+
+	ApplySeasonDisplay(Season, Helper);
 	ApplyWeatherDisplay(TW->GetDisplayWeather(), Helper);
 	ApplyDayPhaseDisplay(TW->GetDayPhase(), TW->GetMpcParameterSnapshot().TimeOfDay01);
 	UpdateClockButtonStates(TW->IsPaused(), TW->GetActiveSpeed());
 
-	if (CalendarText)
+	if (bCalendarDirty)
 	{
-		const FString CalStr = FString::Printf(
-			TEXT("Year %d \u00B7 %s \u00B7 Day %d"),
-			CachedYear,
-			*GetSeasonText(),
-			CachedDay);
-		CalendarText->SetText(FText::FromString(CalStr));
+		CachedYear = Year;
+		CachedDay = Day;
+		if (CalendarText)
+		{
+			const FString CalStr =
+			    FString::Printf(TEXT("Year %d \u00B7 %s \u00B7 Day %d"), CachedYear, *GetSeasonText(), CachedDay);
+			CalendarText->SetText(FText::FromString(CalStr));
+		}
 	}
+	bDisplayCacheValid = true;
 }
 
 void UMurimHudBarWidget::ApplySeasonDisplay(EMurimSeason Season, UMurimUIStyleHelper* Helper)
 {
+	if (bDisplayCacheValid && Season == CachedSeason)
+	{
+		return;
+	}
+	CachedSeason = Season;
 	const FMurimUIThemeConfig& Theme = Helper->GetTheme();
 	FString Label = TEXT("Spring");
 	CurrentSeasonIconPath = Theme.SeasonSpringIconPath;
 	switch (Season)
 	{
-		case EMurimSeason::Summer:
-			Label = TEXT("Summer");
-			CurrentSeasonIconPath = Theme.SeasonSummerIconPath;
-			break;
-		case EMurimSeason::Autumn:
-			Label = TEXT("Autumn");
-			CurrentSeasonIconPath = Theme.SeasonAutumnIconPath;
-			break;
-		case EMurimSeason::Winter:
-			Label = TEXT("Winter");
-			CurrentSeasonIconPath = Theme.SeasonWinterIconPath;
-			break;
-		case EMurimSeason::Spring:
-		default:
-			break;
+	case EMurimSeason::Summer:
+		Label = TEXT("Summer");
+		CurrentSeasonIconPath = Theme.SeasonSummerIconPath;
+		break;
+	case EMurimSeason::Autumn:
+		Label = TEXT("Autumn");
+		CurrentSeasonIconPath = Theme.SeasonAutumnIconPath;
+		break;
+	case EMurimSeason::Winter:
+		Label = TEXT("Winter");
+		CurrentSeasonIconPath = Theme.SeasonWinterIconPath;
+		break;
+	case EMurimSeason::Spring:
+	default:
+		break;
 	}
 	CurrentSeasonLabel = Label;
 	if (SeasonIconImage)
 	{
-		SeasonIconImage->SetBrush(Helper->MakeImageBrush(CurrentSeasonIconPath, FVector2D(22.0, 22.0), Theme.WarmIvoryText));
+		SeasonIconImage->SetBrush(
+		    Helper->MakeImageBrush(CurrentSeasonIconPath, FVector2D(22.0, 22.0), Theme.WarmIvoryText));
 	}
 }
 
 void UMurimHudBarWidget::ApplyWeatherDisplay(EMurimWeatherState Weather, UMurimUIStyleHelper* Helper)
 {
+	if (bDisplayCacheValid && Weather == CachedWeather)
+	{
+		return;
+	}
+	CachedWeather = Weather;
 	const FMurimUIThemeConfig& Theme = Helper->GetTheme();
 	FString Label = TEXT("Clear");
 	CurrentWeatherIconPath = Theme.WeatherClearIconPath;
 	switch (Weather)
 	{
-		case EMurimWeatherState::OvercastMist:
-			Label = TEXT("Overcast / Valley Mist");
-			CurrentWeatherIconPath = Theme.WeatherMistIconPath;
-			break;
-		case EMurimWeatherState::Rain:
-			Label = TEXT("Rain");
-			CurrentWeatherIconPath = Theme.WeatherRainIconPath;
-			break;
-		case EMurimWeatherState::Snow:
-			Label = TEXT("Snow");
-			CurrentWeatherIconPath = Theme.WeatherSnowIconPath;
-			break;
-		case EMurimWeatherState::Clear:
-		default:
-			break;
+	case EMurimWeatherState::OvercastMist:
+		Label = TEXT("Overcast / Valley Mist");
+		CurrentWeatherIconPath = Theme.WeatherMistIconPath;
+		break;
+	case EMurimWeatherState::Rain:
+		Label = TEXT("Rain");
+		CurrentWeatherIconPath = Theme.WeatherRainIconPath;
+		break;
+	case EMurimWeatherState::Snow:
+		Label = TEXT("Snow");
+		CurrentWeatherIconPath = Theme.WeatherSnowIconPath;
+		break;
+	case EMurimWeatherState::Clear:
+	default:
+		break;
 	}
 	if (WeatherLabelText)
 	{
@@ -344,33 +365,43 @@ void UMurimHudBarWidget::ApplyWeatherDisplay(EMurimWeatherState Weather, UMurimU
 	}
 	if (WeatherIconImage)
 	{
-		WeatherIconImage->SetBrush(Helper->MakeImageBrush(CurrentWeatherIconPath, FVector2D(22.0, 22.0), Theme.WarmIvoryText));
+		WeatherIconImage->SetBrush(
+		    Helper->MakeImageBrush(CurrentWeatherIconPath, FVector2D(22.0, 22.0), Theme.WarmIvoryText));
 	}
 }
 
 void UMurimHudBarWidget::ApplyDayPhaseDisplay(EMurimDayPhase Phase, float TimeOfDay01)
 {
-	CurrentDialAngleDeg = TimeOfDay01 * 360.0f;
-	if (SunMoonDialNeedleImage)
+	const float NewDialAngleDeg = TimeOfDay01 * 360.0f;
+	if (!bDisplayCacheValid || !FMath::IsNearlyEqual(NewDialAngleDeg, CurrentDialAngleDeg, 0.05f))
 	{
-		SunMoonDialNeedleImage->SetRenderTransformPivot(GetStyleHelper()->GetTheme().SunMoonDialPivot);
-		SunMoonDialNeedleImage->SetRenderTransformAngle(CurrentDialAngleDeg);
+		CurrentDialAngleDeg = NewDialAngleDeg;
+		if (SunMoonDialNeedleImage)
+		{
+			SunMoonDialNeedleImage->SetRenderTransformPivot(GetStyleHelper()->GetTheme().SunMoonDialPivot);
+			SunMoonDialNeedleImage->SetRenderTransformAngle(CurrentDialAngleDeg);
+		}
 	}
+	if (bDisplayCacheValid && Phase == CachedDayPhase)
+	{
+		return;
+	}
+	CachedDayPhase = Phase;
 	FString PhaseStr = TEXT("Day");
 	switch (Phase)
 	{
-		case EMurimDayPhase::Dawn:
-			PhaseStr = TEXT("Dawn");
-			break;
-		case EMurimDayPhase::Dusk:
-			PhaseStr = TEXT("Dusk");
-			break;
-		case EMurimDayPhase::Night:
-			PhaseStr = TEXT("Night");
-			break;
-		case EMurimDayPhase::Day:
-		default:
-			break;
+	case EMurimDayPhase::Dawn:
+		PhaseStr = TEXT("Dawn");
+		break;
+	case EMurimDayPhase::Dusk:
+		PhaseStr = TEXT("Dusk");
+		break;
+	case EMurimDayPhase::Night:
+		PhaseStr = TEXT("Night");
+		break;
+	case EMurimDayPhase::Day:
+	default:
+		break;
 	}
 	if (DayPhaseLabelText)
 	{
@@ -380,12 +411,21 @@ void UMurimHudBarWidget::ApplyDayPhaseDisplay(EMurimDayPhase Phase, float TimeOf
 
 void UMurimHudBarWidget::UpdateClockButtonStates(bool bPaused, EMurimClockSpeed ActiveSpeed)
 {
+	if (bDisplayCacheValid && bPaused == bCachedPaused && ActiveSpeed == CachedActiveSpeed)
+	{
+		return;
+	}
+	bCachedPaused = bPaused;
+	CachedActiveSpeed = ActiveSpeed;
 	UMurimUIStyleHelper* Helper = GetStyleHelper();
 	const bool bPauseSel = bPaused || (ActiveSpeed == EMurimClockSpeed::Paused);
 	ClockStates[0] = bPauseSel ? EMurimControlState::Selected : EMurimControlState::Idle;
-	ClockStates[1] = (!bPauseSel && ActiveSpeed == EMurimClockSpeed::Normal) ? EMurimControlState::Selected : EMurimControlState::Idle;
-	ClockStates[2] = (!bPauseSel && ActiveSpeed == EMurimClockSpeed::Fast) ? EMurimControlState::Selected : EMurimControlState::Idle;
-	ClockStates[3] = (!bPauseSel && ActiveSpeed == EMurimClockSpeed::Fastest) ? EMurimControlState::Selected : EMurimControlState::Idle;
+	ClockStates[1] = (!bPauseSel && ActiveSpeed == EMurimClockSpeed::Normal) ? EMurimControlState::Selected
+	                                                                         : EMurimControlState::Idle;
+	ClockStates[2] =
+	    (!bPauseSel && ActiveSpeed == EMurimClockSpeed::Fast) ? EMurimControlState::Selected : EMurimControlState::Idle;
+	ClockStates[3] = (!bPauseSel && ActiveSpeed == EMurimClockSpeed::Fastest) ? EMurimControlState::Selected
+	                                                                          : EMurimControlState::Idle;
 
 	Helper->ApplyInkButtonVisualState(PauseBtn, ClockStates[0], false);
 	Helper->ApplyInkButtonVisualState(NormalBtn, ClockStates[1], false);
@@ -518,6 +558,7 @@ bool UMurimHudBarWidget::HasDuplicateSeasonLabelWidget() const
 #if !UE_BUILD_SHIPPING
 void UMurimHudBarWidget::SetPlaytestClockPreviewState(EMurimControlState State)
 {
+	bDisplayCacheValid = false;
 	if (UMurimUIStyleHelper* Helper = GetStyleHelper())
 	{
 		Helper->ApplyInkButtonVisualState(NormalBtn, State, false, true);

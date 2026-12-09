@@ -57,23 +57,68 @@ public:
 	void ForceWeather(EMurimWeatherState TargetState, bool bImmediate);
 #endif
 
-	const FMurimClockModel& GetClockModel() const { return ClockModel; }
-	const FMurimWeatherSeasonModel& GetWeatherModel() const { return WeatherModel; }
-	const FMurimWorldEnvironmentSnapshot& GetEnvironmentSnapshot() const { return WeatherModel.GetSnapshot(); }
-	const FMurimMpcParameterSnapshot& GetMpcParameterSnapshot() const { return CachedMpcSnapshot; }
+	const FMurimClockModel& GetClockModel() const
+	{
+		return ClockModel;
+	}
+	const FMurimWeatherSeasonModel& GetWeatherModel() const
+	{
+		return WeatherModel;
+	}
+	const FMurimWorldEnvironmentSnapshot& GetEnvironmentSnapshot() const
+	{
+		return WeatherModel.GetSnapshot();
+	}
+	const FMurimMpcParameterSnapshot& GetMpcParameterSnapshot() const
+	{
+		return CachedMpcSnapshot;
+	}
 
-	int32 GetYear() const { return ClockModel.GetYear(); }
-	EMurimSeason GetSeason() const { return ClockModel.GetSeason(); }
-	int32 GetDayOfSeason() const { return ClockModel.GetDayOfSeason(); }
-	int32 GetTickInDay() const { return ClockModel.GetTickInDay(); }
-	EMurimDayPhase GetDayPhase() const { return ClockModel.GetDayPhase(); }
-	EMurimClockSpeed GetActiveSpeed() const { return ClockModel.GetActiveSpeed(); }
-	EMurimClockSpeed GetLastActiveSpeed() const { return ClockModel.GetLastActiveSpeed(); }
-	EMurimWeatherState GetDisplayWeather() const { return WeatherModel.GetDisplayWeather(); }
-	bool IsPaused() const { return ClockModel.IsPaused(); }
-	bool IsTitleScreenMode() const { return bTitleScreenMode; }
+	int32 GetYear() const
+	{
+		return ClockModel.GetYear();
+	}
+	EMurimSeason GetSeason() const
+	{
+		return ClockModel.GetSeason();
+	}
+	int32 GetDayOfSeason() const
+	{
+		return ClockModel.GetDayOfSeason();
+	}
+	int32 GetTickInDay() const
+	{
+		return ClockModel.GetTickInDay();
+	}
+	EMurimDayPhase GetDayPhase() const
+	{
+		return ClockModel.GetDayPhase();
+	}
+	EMurimClockSpeed GetActiveSpeed() const
+	{
+		return ClockModel.GetActiveSpeed();
+	}
+	EMurimClockSpeed GetLastActiveSpeed() const
+	{
+		return ClockModel.GetLastActiveSpeed();
+	}
+	EMurimWeatherState GetDisplayWeather() const
+	{
+		return WeatherModel.GetDisplayWeather();
+	}
+	bool IsPaused() const
+	{
+		return ClockModel.IsPaused();
+	}
+	bool IsTitleScreenMode() const
+	{
+		return bTitleScreenMode;
+	}
 
-	FOnMurimTimeWeatherChanged& OnTimeWeatherChanged() { return TimeWeatherChangedDelegate; }
+	FOnMurimTimeWeatherChanged& OnTimeWeatherChanged()
+	{
+		return TimeWeatherChangedDelegate;
+	}
 
 private:
 	void RefreshSnapshotsAndOutputs();
@@ -81,10 +126,9 @@ private:
 	void BuildMpcSnapshot();
 	void PushSnapshotToMpc();
 	void UpdateLightingAndVfx();
-	void UpdateCelestialLights(const FMurimWorldEnvironmentSnapshot& Snapshot, float TimeOfDay01, float OvercastFactor);
-	void UpdateSkyLightAndFog(float TimeOfDay01);
 	void UpdateVfxLocation(UNiagaraComponent* Comp, const FVector& TargetLoc) const;
-	void UpdateNiagaraSystem(UNiagaraComponent* Comp, float SpawnRateScale, float SimSpeed, const FVector& WindVec) const;
+	void UpdateNiagaraSystem(UNiagaraComponent* Comp, float SpawnRateScale, float SimSpeed,
+	                         const FVector& WindVec) const;
 	void DeactivateInactiveWeatherVfx() const;
 	AMurimCameraRig* ResolveCameraRigCached();
 	void HandleApplicationDeactivated();
@@ -119,6 +163,8 @@ private:
 	TWeakObjectPtr<UNiagaraComponent> CachedAutumnLeavesVfx;
 
 	FMurimMpcParameterSnapshot CachedMpcSnapshot;
+	FMurimMpcParameterSnapshot LastPushedMpcSnapshot;
+	bool bHasPushedMpcSnapshot = false;
 	FDelegateHandle FocusDeactivatedHandle;
 	FOnMurimTimeWeatherChanged TimeWeatherChangedDelegate;
 };

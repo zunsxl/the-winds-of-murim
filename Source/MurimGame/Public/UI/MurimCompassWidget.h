@@ -30,9 +30,18 @@ public:
 	UFUNCTION()
 	void ClickCompass();
 
-	float GetNeedleAngleDeg() const { return CurrentNeedleAngleDeg; }
-	EMurimControlState GetControlState() const { return CurrentState; }
-	UButton* GetCompassButton() const { return CompassButton; }
+	float GetNeedleAngleDeg() const
+	{
+		return CurrentNeedleAngleDeg;
+	}
+	EMurimControlState GetControlState() const
+	{
+		return CurrentState;
+	}
+	UButton* GetCompassButton() const
+	{
+		return CompassButton;
+	}
 
 #if !UE_BUILD_SHIPPING
 	void SetPlaytestPreviewState(EMurimControlState State);
@@ -77,5 +86,6 @@ private:
 
 	TWeakObjectPtr<AMurimCameraRig> CachedCameraRig;
 	float CurrentNeedleAngleDeg = 0.0f;
+	bool bNeedleSynced = false;
 	EMurimControlState CurrentState = EMurimControlState::Idle;
 };

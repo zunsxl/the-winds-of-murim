@@ -41,80 +41,80 @@
 
 namespace
 {
-	struct FRtCpuTracker
+struct FRtCpuTracker
+{
+	double LastSampleCpuSec = -1.0;
+	double AccumulatedActiveCpuSec = 0.0;
+	int32 SampledRtFrames = 0;
+	bool bNextFrameSampled = false;
+
+	void Reset()
 	{
-		double LastSampleCpuSec = -1.0;
-		double AccumulatedActiveCpuSec = 0.0;
-		int32 SampledRtFrames = 0;
-		bool bNextFrameSampled = false;
-
-		void Reset()
-		{
-			LastSampleCpuSec = -1.0;
-			AccumulatedActiveCpuSec = 0.0;
-			SampledRtFrames = 0;
-			bNextFrameSampled = false;
-		}
-
-		void MarkFrameSampledOnRT()
-		{
-			bNextFrameSampled = true;
-		}
-
-		void OnEndFrameRT();
-	};
-
-	struct FRtTrackerRegistration
-	{
-		TSharedPtr<FRtCpuTracker, ESPMode::ThreadSafe> Tracker;
-		FDelegateHandle EndFrameHandle;
-	};
-
-	TMap<const UMurimPlaytestHookSubsystem*, FRtTrackerRegistration>& GetRtTrackerRegistry()
-	{
-		static TMap<const UMurimPlaytestHookSubsystem*, FRtTrackerRegistration> Registry;
-		return Registry;
+		LastSampleCpuSec = -1.0;
+		AccumulatedActiveCpuSec = 0.0;
+		SampledRtFrames = 0;
+		bNextFrameSampled = false;
 	}
 
-	TSharedPtr<FRtCpuTracker, ESPMode::ThreadSafe> FindRtTracker(const UMurimPlaytestHookSubsystem* Subsystem)
+	void MarkFrameSampledOnRT()
 	{
-		if (const FRtTrackerRegistration* Entry = GetRtTrackerRegistry().Find(Subsystem))
-		{
-			return Entry->Tracker;
-		}
-		return nullptr;
+		bNextFrameSampled = true;
 	}
 
-	void EnqueueRtFrameSample(const UMurimPlaytestHookSubsystem* Subsystem)
-	{
-		const TSharedPtr<FRtCpuTracker, ESPMode::ThreadSafe> Tracker = FindRtTracker(Subsystem);
-		if (!Tracker.IsValid())
-		{
-			return;
-		}
-		TWeakPtr<FRtCpuTracker, ESPMode::ThreadSafe> WeakTracker = Tracker;
-		ENQUEUE_RENDER_COMMAND(MurimMarkRtSampledFrame)(
-			[WeakTracker](FRHICommandListImmediate&)
-			{
-				if (const TSharedPtr<FRtCpuTracker, ESPMode::ThreadSafe> Pinned = WeakTracker.Pin())
-				{
-					Pinned->MarkFrameSampledOnRT();
-				}
-			});
-	}
+	void OnEndFrameRT();
+};
 
-	void ResetRtCpuSampling(const UMurimPlaytestHookSubsystem* Subsystem)
+struct FRtTrackerRegistration
+{
+	TSharedPtr<FRtCpuTracker, ESPMode::ThreadSafe> Tracker;
+	FDelegateHandle EndFrameHandle;
+};
+
+TMap<const UMurimPlaytestHookSubsystem*, FRtTrackerRegistration>& GetRtTrackerRegistry()
+{
+	static TMap<const UMurimPlaytestHookSubsystem*, FRtTrackerRegistration> Registry;
+	return Registry;
+}
+
+TSharedPtr<FRtCpuTracker, ESPMode::ThreadSafe> FindRtTracker(const UMurimPlaytestHookSubsystem* Subsystem)
+{
+	if (const FRtTrackerRegistration* Entry = GetRtTrackerRegistry().Find(Subsystem))
 	{
-		if (IsInGameThread() && GIsThreadedRendering)
-		{
-			FlushRenderingCommands();
-		}
-		if (const TSharedPtr<FRtCpuTracker, ESPMode::ThreadSafe> Tracker = FindRtTracker(Subsystem))
-		{
-			Tracker->Reset();
-		}
+		return Entry->Tracker;
+	}
+	return nullptr;
+}
+
+void EnqueueRtFrameSample(const UMurimPlaytestHookSubsystem* Subsystem)
+{
+	const TSharedPtr<FRtCpuTracker, ESPMode::ThreadSafe> Tracker = FindRtTracker(Subsystem);
+	if (!Tracker.IsValid())
+	{
+		return;
+	}
+	TWeakPtr<FRtCpuTracker, ESPMode::ThreadSafe> WeakTracker = Tracker;
+	ENQUEUE_RENDER_COMMAND(MurimMarkRtSampledFrame)(
+	    [WeakTracker](FRHICommandListImmediate&)
+	    {
+		    if (const TSharedPtr<FRtCpuTracker, ESPMode::ThreadSafe> Pinned = WeakTracker.Pin())
+		    {
+			    Pinned->MarkFrameSampledOnRT();
+		    }
+	    });
+}
+
+void ResetRtCpuSampling(const UMurimPlaytestHookSubsystem* Subsystem)
+{
+	if (IsInGameThread() && GIsThreadedRendering)
+	{
+		FlushRenderingCommands();
+	}
+	if (const TSharedPtr<FRtCpuTracker, ESPMode::ThreadSafe> Tracker = FindRtTracker(Subsystem))
+	{
+		Tracker->Reset();
 	}
 }
+} // namespace
 #endif
 
 bool UMurimPlaytestHookSubsystem::AreDevHooksEnabledInBuild()
@@ -147,13 +147,14 @@ void UMurimPlaytestHookSubsystem::Initialize(FSubsystemCollectionBase& Collectio
 		FCoreDelegates::OnEndFrameRT.Remove(Entry.EndFrameHandle);
 	}
 	Entry.Tracker = Tracker;
-	Entry.EndFrameHandle = FCoreDelegates::OnEndFrameRT.AddLambda([WeakTracker]()
-	{
-		if (const TSharedPtr<FRtCpuTracker, ESPMode::ThreadSafe> Pinned = WeakTracker.Pin())
-		{
-			Pinned->OnEndFrameRT();
-		}
-	});
+	Entry.EndFrameHandle = FCoreDelegates::OnEndFrameRT.AddLambda(
+	    [WeakTracker]()
+	    {
+		    if (const TSharedPtr<FRtCpuTracker, ESPMode::ThreadSafe> Pinned = WeakTracker.Pin())
+		    {
+			    Pinned->OnEndFrameRT();
+		    }
+	    });
 	ParseCommandLineFlags();
 	RegisterConsoleCommands();
 #endif
@@ -218,128 +219,128 @@ bool UMurimPlaytestHookSubsystem::IsTickable() const
 #if !UE_BUILD_SHIPPING
 namespace
 {
-	EMurimSeason IntToSeason(int32 Idx)
-	{
-		return static_cast<EMurimSeason>(FMath::Clamp(Idx, 0, 3));
-	}
-
-	EMurimWeatherState IntToWeather(int32 Idx)
-	{
-		return static_cast<EMurimWeatherState>(FMath::Clamp(Idx, 0, 3));
-	}
-
-	EMurimClockSpeed IntToSpeed(int32 Idx)
-	{
-		return static_cast<EMurimClockSpeed>(FMath::Clamp(Idx, 0, 3));
-	}
-
-	double QueryAssetVramMiB()
-	{
-		if (GDynamicRHI == nullptr)
-		{
-			return 0.0;
-		}
-		FTextureMemoryStats TexStats;
-		RHIGetTextureMemoryStats(TexStats);
-		return static_cast<double>(TexStats.StreamingMemorySize + TexStats.NonStreamingMemorySize) / (1024.0 * 1024.0);
-	}
-
-	double CyclesToValidMs(uint32 Cycles)
-	{
-		// Ignore zeroed counters and uint32 wraparound/underflow artifacts
-		// (e.g. SlateRHIRenderer's first PresentWindow_RenderThread timestamp delta).
-		if (Cycles == 0u || Cycles >= 0x80000000u)
-		{
-			return 0.0;
-		}
-		const float Ms = FPlatformTime::ToMilliseconds(Cycles);
-		return (FMath::IsFinite(Ms) && Ms >= 0.0f) ? static_cast<double>(Ms) : 0.0;
-	}
-
-	/**
-	 * Queries the calling OS thread's accumulated Kernel + User CPU execution time in seconds.
-	 * In UE 5.8 Windows D3D12 (SlateRHIRenderer.cpp:1290-1371), GRenderThreadTime tracks
-	 * (ThreadTime - RenderThreadIdle), where QueueIndex == 1 waits (WaitOnRHIThreadFence /
-	 * FlushRHIThread in RHICommandList.cpp:1659, 1940-1962 -> TaskGraph.cpp:741-745, 784) set
-	 * bIgnoreThreadIdleStats=true, RHI-thread Present waits (D3D12Viewport.cpp:696, 914-929)
-	 * fail IsInRenderingThread(), and ParkingLot waits (RenderingThread.cpp:1950, 2178) emit no
-	 * FScopeIdle, leaving RenderThreadIdle == GSwapBufferTime (~0.0064 ms) and making
-	 * GRenderThreadTime equal to full FrameTime. OS thread CPU time excludes all wait/idle blocks.
-	 */
-	double QueryCurrentThreadCpuSeconds()
-	{
-#if PLATFORM_WINDOWS
-		FILETIME CreationTime = {0, 0};
-		FILETIME ExitTime = {0, 0};
-		FILETIME KernelTime = {0, 0};
-		FILETIME UserTime = {0, 0};
-		if (::GetThreadTimes(::GetCurrentThread(), &CreationTime, &ExitTime, &KernelTime, &UserTime) != 0)
-		{
-			const uint64 KernelTicks = (static_cast<uint64>(KernelTime.dwHighDateTime) << 32)
-				| static_cast<uint64>(KernelTime.dwLowDateTime);
-			const uint64 UserTicks = (static_cast<uint64>(UserTime.dwHighDateTime) << 32)
-				| static_cast<uint64>(UserTime.dwLowDateTime);
-			// Windows FILETIME ticks represent 100-nanosecond intervals (1e-7 sec per tick).
-			return static_cast<double>(KernelTicks + UserTicks) * 1.0e-7;
-		}
-		return -1.0;
-#elif PLATFORM_UNIX
-		struct timespec Ts = {0, 0};
-		if (clock_gettime(CLOCK_THREAD_CPUTIME_ID, &Ts) == 0)
-		{
-			return static_cast<double>(Ts.tv_sec) + static_cast<double>(Ts.tv_nsec) * 1.0e-9;
-		}
-		return -1.0;
-#else
-		return -1.0;
-#endif
-	}
-
-	bool ParseStepObject(const FJsonObject& Obj, FMurimPlaytestStep& OutStep)
-	{
-		if (!Obj.TryGetStringField(TEXT("op"), OutStep.Op) || OutStep.Op.IsEmpty())
-		{
-			return false;
-		}
-		Obj.TryGetStringField(TEXT("target"), OutStep.Target);
-		Obj.TryGetStringField(TEXT("output"), OutStep.OutputName);
-		Obj.TryGetNumberField(TEXT("durationSec"), OutStep.DurationSec);
-		Obj.TryGetNumberField(TEXT("frames"), OutStep.WaitFrames);
-		Obj.TryGetNumberField(TEXT("year"), OutStep.Year);
-		Obj.TryGetNumberField(TEXT("season"), OutStep.Season);
-		Obj.TryGetNumberField(TEXT("day"), OutStep.Day);
-		Obj.TryGetNumberField(TEXT("tickInDay"), OutStep.TickInDay);
-		Obj.TryGetNumberField(TEXT("speed"), OutStep.Speed);
-		Obj.TryGetBoolField(TEXT("flag"), OutStep.bFlag);
-		Obj.TryGetNumberField(TEXT("x"), OutStep.X);
-		Obj.TryGetNumberField(TEXT("y"), OutStep.Y);
-		Obj.TryGetNumberField(TEXT("yaw"), OutStep.YawDeg);
-		Obj.TryGetNumberField(TEXT("armLength"), OutStep.ArmLengthCm);
-		Obj.TryGetNumberField(TEXT("pitchOffset"), OutStep.PitchOffsetDeg);
-		Obj.TryGetNumberField(TEXT("forward"), OutStep.Forward);
-		Obj.TryGetNumberField(TEXT("right"), OutStep.Right);
-		Obj.TryGetNumberField(TEXT("yawAxis"), OutStep.YawAxis);
-		Obj.TryGetNumberField(TEXT("pitchAxis"), OutStep.PitchAxis);
-		double TmpNum = 0.0;
-		if (Obj.TryGetNumberField(TEXT("wheel"), TmpNum))
-		{
-			OutStep.WheelNotches = static_cast<float>(TmpNum);
-		}
-		if (Obj.TryGetNumberField(TEXT("sensitivity"), TmpNum))
-		{
-			OutStep.Sensitivity = static_cast<float>(TmpNum);
-		}
-		Obj.TryGetNumberField(TEXT("width"), OutStep.Width);
-		Obj.TryGetNumberField(TEXT("height"), OutStep.Height);
-		Obj.TryGetNumberField(TEXT("minValue"), OutStep.MinDelta);
-		Obj.TryGetNumberField(TEXT("maxValue"), OutStep.MaxDelta);
-		Obj.TryGetStringField(TEXT("tab"), OutStep.TabName);
-		Obj.TryGetStringField(TEXT("controlType"), OutStep.ControlType);
-		Obj.TryGetStringField(TEXT("state"), OutStep.StateName);
-		Obj.TryGetStringField(TEXT("cursor"), OutStep.CursorState);
-		return true;
-	}
+EMurimSeason IntToSeason(int32 Idx)
+{
+	return static_cast<EMurimSeason>(FMath::Clamp(Idx, 0, 3));
 }
+
+EMurimWeatherState IntToWeather(int32 Idx)
+{
+	return static_cast<EMurimWeatherState>(FMath::Clamp(Idx, 0, 3));
+}
+
+EMurimClockSpeed IntToSpeed(int32 Idx)
+{
+	return static_cast<EMurimClockSpeed>(FMath::Clamp(Idx, 0, 3));
+}
+
+double QueryAssetVramMiB()
+{
+	if (GDynamicRHI == nullptr)
+	{
+		return 0.0;
+	}
+	FTextureMemoryStats TexStats;
+	RHIGetTextureMemoryStats(TexStats);
+	return static_cast<double>(TexStats.StreamingMemorySize + TexStats.NonStreamingMemorySize) / (1024.0 * 1024.0);
+}
+
+double CyclesToValidMs(uint32 Cycles)
+{
+	// Ignore zeroed counters and uint32 wraparound/underflow artifacts
+	// (e.g. SlateRHIRenderer's first PresentWindow_RenderThread timestamp delta).
+	if (Cycles == 0u || Cycles >= 0x80000000u)
+	{
+		return 0.0;
+	}
+	const float Ms = FPlatformTime::ToMilliseconds(Cycles);
+	return (FMath::IsFinite(Ms) && Ms >= 0.0f) ? static_cast<double>(Ms) : 0.0;
+}
+
+/**
+ * Queries the calling OS thread's accumulated Kernel + User CPU execution time in seconds.
+ * In UE 5.8 Windows D3D12 (SlateRHIRenderer.cpp:1290-1371), GRenderThreadTime tracks
+ * (ThreadTime - RenderThreadIdle), where QueueIndex == 1 waits (WaitOnRHIThreadFence /
+ * FlushRHIThread in RHICommandList.cpp:1659, 1940-1962 -> TaskGraph.cpp:741-745, 784) set
+ * bIgnoreThreadIdleStats=true, RHI-thread Present waits (D3D12Viewport.cpp:696, 914-929)
+ * fail IsInRenderingThread(), and ParkingLot waits (RenderingThread.cpp:1950, 2178) emit no
+ * FScopeIdle, leaving RenderThreadIdle == GSwapBufferTime (~0.0064 ms) and making
+ * GRenderThreadTime equal to full FrameTime. OS thread CPU time excludes all wait/idle blocks.
+ */
+double QueryCurrentThreadCpuSeconds()
+{
+#if PLATFORM_WINDOWS
+	FILETIME CreationTime = {0, 0};
+	FILETIME ExitTime = {0, 0};
+	FILETIME KernelTime = {0, 0};
+	FILETIME UserTime = {0, 0};
+	if (::GetThreadTimes(::GetCurrentThread(), &CreationTime, &ExitTime, &KernelTime, &UserTime) != 0)
+	{
+		const uint64 KernelTicks =
+		    (static_cast<uint64>(KernelTime.dwHighDateTime) << 32) | static_cast<uint64>(KernelTime.dwLowDateTime);
+		const uint64 UserTicks =
+		    (static_cast<uint64>(UserTime.dwHighDateTime) << 32) | static_cast<uint64>(UserTime.dwLowDateTime);
+		// Windows FILETIME ticks represent 100-nanosecond intervals (1e-7 sec per tick).
+		return static_cast<double>(KernelTicks + UserTicks) * 1.0e-7;
+	}
+	return -1.0;
+#elif PLATFORM_UNIX
+	struct timespec Ts = {0, 0};
+	if (clock_gettime(CLOCK_THREAD_CPUTIME_ID, &Ts) == 0)
+	{
+		return static_cast<double>(Ts.tv_sec) + static_cast<double>(Ts.tv_nsec) * 1.0e-9;
+	}
+	return -1.0;
+#else
+	return -1.0;
+#endif
+}
+
+bool ParseStepObject(const FJsonObject& Obj, FMurimPlaytestStep& OutStep)
+{
+	if (!Obj.TryGetStringField(TEXT("op"), OutStep.Op) || OutStep.Op.IsEmpty())
+	{
+		return false;
+	}
+	Obj.TryGetStringField(TEXT("target"), OutStep.Target);
+	Obj.TryGetStringField(TEXT("output"), OutStep.OutputName);
+	Obj.TryGetNumberField(TEXT("durationSec"), OutStep.DurationSec);
+	Obj.TryGetNumberField(TEXT("frames"), OutStep.WaitFrames);
+	Obj.TryGetNumberField(TEXT("year"), OutStep.Year);
+	Obj.TryGetNumberField(TEXT("season"), OutStep.Season);
+	Obj.TryGetNumberField(TEXT("day"), OutStep.Day);
+	Obj.TryGetNumberField(TEXT("tickInDay"), OutStep.TickInDay);
+	Obj.TryGetNumberField(TEXT("speed"), OutStep.Speed);
+	Obj.TryGetBoolField(TEXT("flag"), OutStep.bFlag);
+	Obj.TryGetNumberField(TEXT("x"), OutStep.X);
+	Obj.TryGetNumberField(TEXT("y"), OutStep.Y);
+	Obj.TryGetNumberField(TEXT("yaw"), OutStep.YawDeg);
+	Obj.TryGetNumberField(TEXT("armLength"), OutStep.ArmLengthCm);
+	Obj.TryGetNumberField(TEXT("pitchOffset"), OutStep.PitchOffsetDeg);
+	Obj.TryGetNumberField(TEXT("forward"), OutStep.Forward);
+	Obj.TryGetNumberField(TEXT("right"), OutStep.Right);
+	Obj.TryGetNumberField(TEXT("yawAxis"), OutStep.YawAxis);
+	Obj.TryGetNumberField(TEXT("pitchAxis"), OutStep.PitchAxis);
+	double TmpNum = 0.0;
+	if (Obj.TryGetNumberField(TEXT("wheel"), TmpNum))
+	{
+		OutStep.WheelNotches = static_cast<float>(TmpNum);
+	}
+	if (Obj.TryGetNumberField(TEXT("sensitivity"), TmpNum))
+	{
+		OutStep.Sensitivity = static_cast<float>(TmpNum);
+	}
+	Obj.TryGetNumberField(TEXT("width"), OutStep.Width);
+	Obj.TryGetNumberField(TEXT("height"), OutStep.Height);
+	Obj.TryGetNumberField(TEXT("minValue"), OutStep.MinDelta);
+	Obj.TryGetNumberField(TEXT("maxValue"), OutStep.MaxDelta);
+	Obj.TryGetStringField(TEXT("tab"), OutStep.TabName);
+	Obj.TryGetStringField(TEXT("controlType"), OutStep.ControlType);
+	Obj.TryGetStringField(TEXT("state"), OutStep.StateName);
+	Obj.TryGetStringField(TEXT("cursor"), OutStep.CursorState);
+	return true;
+}
+} // namespace
 
 void UMurimPlaytestHookSubsystem::ParseCommandLineFlags()
 {
@@ -372,38 +373,38 @@ void UMurimPlaytestHookSubsystem::RegisterConsoleCommands()
 {
 	IConsoleManager& CM = IConsoleManager::Get();
 	ConsoleCommands.Add(CM.RegisterConsoleCommand(
-		TEXT("Murim.ForceSeed"),
-		TEXT("Overrides deterministic world seed (non-Shipping only)."),
-		FConsoleCommandWithArgsDelegate::CreateLambda([this](const TArray<FString>& Args)
-		{
-			uint64 Seed = 0;
-			if (Args.Num() >= 1 && LexTryParseString(Seed, *Args[0]) && Seed > 0)
-			{
-				bHasForcedSeed = true;
-				ForcedSeed = Seed;
-				if (UMurimTimeWeatherSubsystem* TW = ResolveTimeWeather())
-				{
-					TW->SetForcedSeed(Seed);
-				}
-			}
-		}),
-		ECVF_Cheat));
+	    TEXT("Murim.ForceSeed"), TEXT("Overrides deterministic world seed (non-Shipping only)."),
+	    FConsoleCommandWithArgsDelegate::CreateLambda(
+	        [this](const TArray<FString>& Args)
+	        {
+		        uint64 Seed = 0;
+		        if (Args.Num() >= 1 && LexTryParseString(Seed, *Args[0]) && Seed > 0)
+		        {
+			        bHasForcedSeed = true;
+			        ForcedSeed = Seed;
+			        if (UMurimTimeWeatherSubsystem* TW = ResolveTimeWeather())
+			        {
+				        TW->SetForcedSeed(Seed);
+			        }
+		        }
+	        }),
+	    ECVF_Cheat));
 
-	ConsoleCommands.Add(CM.RegisterConsoleCommand(
-		TEXT("Murim.SetWeather"),
-		TEXT("Forces weather state 0..3 (non-Shipping only)."),
-		FConsoleCommandWithArgsDelegate::CreateLambda([this](const TArray<FString>& Args)
-		{
-			int32 WIdx = 0;
-			if (Args.Num() >= 1 && LexTryParseString(WIdx, *Args[0]))
-			{
-				if (UMurimTimeWeatherSubsystem* TW = ResolveTimeWeather())
-				{
-					TW->ForceWeather(IntToWeather(WIdx), true);
-				}
-			}
-		}),
-		ECVF_Cheat));
+	ConsoleCommands.Add(CM.RegisterConsoleCommand(TEXT("Murim.SetWeather"),
+	                                              TEXT("Forces weather state 0..3 (non-Shipping only)."),
+	                                              FConsoleCommandWithArgsDelegate::CreateLambda(
+	                                                  [this](const TArray<FString>& Args)
+	                                                  {
+		                                                  int32 WIdx = 0;
+		                                                  if (Args.Num() >= 1 && LexTryParseString(WIdx, *Args[0]))
+		                                                  {
+			                                                  if (UMurimTimeWeatherSubsystem* TW = ResolveTimeWeather())
+			                                                  {
+				                                                  TW->ForceWeather(IntToWeather(WIdx), true);
+			                                                  }
+		                                                  }
+	                                                  }),
+	                                              ECVF_Cheat));
 }
 
 void UMurimPlaytestHookSubsystem::UnregisterConsoleCommands()
@@ -438,9 +439,7 @@ bool UMurimPlaytestHookSubsystem::LoadPlaytestScriptFromFile(const FString& Rela
 	PendingScreenshotPath.Reset();
 
 	const FString SafeRel = RelativeOrTestPath.Replace(TEXT(".."), TEXT(""));
-	const FString FullPath = FPaths::IsRelative(SafeRel)
-		? FPaths::Combine(FPaths::ProjectDir(), SafeRel)
-		: SafeRel;
+	const FString FullPath = FPaths::IsRelative(SafeRel) ? FPaths::Combine(FPaths::ProjectDir(), SafeRel) : SafeRel;
 
 	TSharedPtr<FJsonObject> Root;
 	FString Warning;
@@ -575,6 +574,12 @@ bool UMurimPlaytestHookSubsystem::DispatchStep(const FMurimPlaytestStep& Step)
 	AMurimCameraRig* Rig = ResolveCameraRig();
 	UMurimTimeWeatherSubsystem* TW = ResolveTimeWeather();
 
+	if (Step.Op == TEXT("assert_ui"))
+	{
+		const bool bPass = UiHookHandler.IsBound() && UiHookHandler.Execute(Step);
+		RecordAssertionResult(Step.Target, bPass, bPass ? TEXT("ok") : TEXT("ui assertion failed"));
+		return true;
+	}
 	if (UiHookHandler.IsBound() && UiHookHandler.Execute(Step))
 	{
 		return true;
@@ -627,8 +632,8 @@ bool UMurimPlaytestHookSubsystem::DispatchSessionStep(const FMurimPlaytestStep& 
 	if (Step.Op == TEXT("open_settings_modal"))
 	{
 		const EMurimModalCaller Caller = (GM->GetSessionState() == EMurimGameSessionState::TitleScreen)
-			? EMurimModalCaller::TitleScreen
-			: EMurimModalCaller::PauseMenu;
+		                                     ? EMurimModalCaller::TitleScreen
+		                                     : EMurimModalCaller::PauseMenu;
 		GM->OpenSettingsModal(Caller);
 		FramesSinceVisualOverride = 0;
 		return true;
@@ -723,11 +728,8 @@ bool UMurimPlaytestHookSubsystem::DispatchInputStep(const FMurimPlaytestStep& St
 		const int32 TargetH = FMath::Max(720, Step.Height);
 		if (UMurimUserSettings* Settings = UMurimUserSettings::Get())
 		{
-			Settings->ApplyDisplaySettings(
-				EMurimWindowModeOption::Windowed,
-				TargetW,
-				TargetH,
-				Settings->IsVSyncEnabled());
+			Settings->ApplyDisplaySettings(EMurimWindowModeOption::Windowed, TargetW, TargetH,
+			                               Settings->IsVSyncEnabled());
 		}
 		FramesSinceVisualOverride = 0;
 		return true;
@@ -764,11 +766,8 @@ bool UMurimPlaytestHookSubsystem::DispatchInputStep(const FMurimPlaytestStep& St
 	return false;
 }
 
-bool UMurimPlaytestHookSubsystem::DispatchAssertStep(
-	const FMurimPlaytestStep& Step,
-	AMurimGameMode* GM,
-	AMurimCameraRig* Rig,
-	UMurimTimeWeatherSubsystem* TW)
+bool UMurimPlaytestHookSubsystem::DispatchAssertStep(const FMurimPlaytestStep& Step, AMurimGameMode* GM,
+                                                     AMurimCameraRig* Rig, UMurimTimeWeatherSubsystem* TW)
 {
 	if (Step.Op != TEXT("assert_state"))
 	{
@@ -820,9 +819,11 @@ bool UMurimPlaytestHookSubsystem::DispatchArtifactStep(const FMurimPlaytestStep&
 		if (Step.Target == TEXT("PT-15"))
 		{
 			const FMurimPerfSummary Perf = BuildPerfSummary();
-			const FString Csv = FString::Printf(
-				TEXT("frames,meanFrameMs,peakFrameMs,meanGameThreadMs,meanRenderThreadMs,meanGpuMs,peakDrawCalls,assetVramMiB\n%d,%.3f,%.3f,%.3f,%.3f,%.3f,%d,%.3f\n"),
-				Perf.FrameCount, Perf.MeanFrameMs, Perf.PeakFrameMs, Perf.MeanGameThreadMs, Perf.MeanRenderThreadMs, Perf.MeanGpuMs, Perf.PeakDrawCalls, Perf.AssetVramMiB);
+			const FString Csv =
+			    FString::Printf(TEXT("frames,meanFrameMs,peakFrameMs,meanGameThreadMs,meanRenderThreadMs,meanGpuMs,"
+			                         "peakDrawCalls,assetVramMiB\n%d,%.3f,%.3f,%.3f,%.3f,%.3f,%d,%.3f\n"),
+			                    Perf.FrameCount, Perf.MeanFrameMs, Perf.PeakFrameMs, Perf.MeanGameThreadMs,
+			                    Perf.MeanRenderThreadMs, Perf.MeanGpuMs, Perf.PeakDrawCalls, Perf.AssetVramMiB);
 			WriteSanitizedJsonArtifact(TEXT("PT-15-perf.csv"), Csv);
 		}
 		return true;
@@ -840,7 +841,8 @@ bool UMurimPlaytestHookSubsystem::UpdateScreenshotWait()
 	{
 		--ScreenshotTimeoutFrames;
 	}
-	const bool bHasViewport = (GEngine != nullptr && GEngine->GameViewport != nullptr && GEngine->GameViewport->Viewport != nullptr);
+	const bool bHasViewport =
+	    (GEngine != nullptr && GEngine->GameViewport != nullptr && GEngine->GameViewport->Viewport != nullptr);
 	const bool bStillRequested = FScreenshotRequest::IsScreenshotRequested();
 	if (bHasViewport && (bStillRequested || !bScreenshotCallbackCompleted) && ScreenshotTimeoutFrames > 0)
 	{
@@ -874,7 +876,7 @@ bool UMurimPlaytestHookSubsystem::RequestPlaytestScreenshot(const FString& OutPa
 	if (GEngine && GEngine->GameViewport && GEngine->GameViewport->Viewport)
 	{
 		ScreenshotCapturedHandle = UGameViewportClient::OnScreenshotCaptured().AddUObject(
-			this, &UMurimPlaytestHookSubsystem::HandleScreenshotCaptured);
+		    this, &UMurimPlaytestHookSubsystem::HandleScreenshotCaptured);
 	}
 
 	// bShowUI=true ensures Title Screen, HUD, and world render together cleanly onto the swapchain.
@@ -882,7 +884,8 @@ bool UMurimPlaytestHookSubsystem::RequestPlaytestScreenshot(const FString& OutPa
 	return true;
 }
 
-void UMurimPlaytestHookSubsystem::HandleScreenshotCaptured(int32 InWidth, int32 InHeight, const TArray<FColor>& InBitmap)
+void UMurimPlaytestHookSubsystem::HandleScreenshotCaptured(int32 InWidth, int32 InHeight,
+                                                           const TArray<FColor>& InBitmap)
 {
 	UnbindScreenshotDelegate();
 	bScreenshotCallbackCompleted = true;
@@ -998,23 +1001,23 @@ FString UMurimPlaytestHookSubsystem::BuildSanitizedTelemetryJson(const FString& 
 
 namespace
 {
-	void FRtCpuTracker::OnEndFrameRT()
+void FRtCpuTracker::OnEndFrameRT()
+{
+	const double NowCpuSec = QueryCurrentThreadCpuSeconds();
+	if (NowCpuSec < 0.0)
 	{
-		const double NowCpuSec = QueryCurrentThreadCpuSeconds();
-		if (NowCpuSec < 0.0)
-		{
-			bNextFrameSampled = false;
-			return;
-		}
-		if (bNextFrameSampled && LastSampleCpuSec >= 0.0 && NowCpuSec >= LastSampleCpuSec)
-		{
-			AccumulatedActiveCpuSec += (NowCpuSec - LastSampleCpuSec);
-			++SampledRtFrames;
-		}
-		LastSampleCpuSec = NowCpuSec;
 		bNextFrameSampled = false;
+		return;
 	}
+	if (bNextFrameSampled && LastSampleCpuSec >= 0.0 && NowCpuSec >= LastSampleCpuSec)
+	{
+		AccumulatedActiveCpuSec += (NowCpuSec - LastSampleCpuSec);
+		++SampledRtFrames;
+	}
+	LastSampleCpuSec = NowCpuSec;
+	bNextFrameSampled = false;
 }
+} // namespace
 
 UMurimPlaytestHookSubsystem::FMurimPerfSummary UMurimPlaytestHookSubsystem::BuildPerfSummary() const
 {
@@ -1031,8 +1034,8 @@ UMurimPlaytestHookSubsystem::FMurimPerfSummary UMurimPlaytestHookSubsystem::Buil
 		const TSharedPtr<FRtCpuTracker, ESPMode::ThreadSafe> Tracker = FindRtTracker(this);
 		if (GIsThreadedRendering && Tracker.IsValid() && Tracker->SampledRtFrames > 0)
 		{
-			Out.MeanRenderThreadMs = (Tracker->AccumulatedActiveCpuSec * 1000.0)
-				/ static_cast<double>(Tracker->SampledRtFrames);
+			Out.MeanRenderThreadMs =
+			    (Tracker->AccumulatedActiveCpuSec * 1000.0) / static_cast<double>(Tracker->SampledRtFrames);
 		}
 		else
 		{
