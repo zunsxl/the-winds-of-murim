@@ -15,11 +15,13 @@
 #include "Engine/World.h"
 #include "HAL/FileManager.h"
 #include "HAL/IConsoleManager.h"
+#include "HAL/PlatformTime.h"
 #include "ImageUtils.h"
 #include "Misc/CommandLine.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "RHIStats.h"
+#include "RenderTimer.h"
 #include "Serialization/JsonSerializer.h"
 #include "Serialization/JsonWriter.h"
 #include "Settings/MurimUserSettings.h"
@@ -121,6 +123,18 @@ namespace
 		FTextureMemoryStats TexStats;
 		RHIGetTextureMemoryStats(TexStats);
 		return static_cast<double>(TexStats.StreamingMemorySize + TexStats.NonStreamingMemorySize) / (1024.0 * 1024.0);
+	}
+
+	double CyclesToValidMs(uint32 Cycles)
+	{
+		// Ignore zeroed counters and uint32 wraparound/underflow artifacts
+		// (e.g. SlateRHIRenderer's first PresentWindow_RenderThread timestamp delta).
+		if (Cycles == 0u || Cycles >= 0x80000000u)
+		{
+			return 0.0;
+		}
+		const float Ms = FPlatformTime::ToMilliseconds(Cycles);
+		return (FMath::IsFinite(Ms) && Ms >= 0.0f) ? static_cast<double>(Ms) : 0.0;
 	}
 
 	bool ParseStepObject(const FJsonObject& Obj, FMurimPlaytestStep& OutStep)
@@ -320,11 +334,13 @@ void UMurimPlaytestHookSubsystem::AdvanceScript(float DeltaTime)
 		return;
 	}
 	const double FrameMs = static_cast<double>(DeltaTime) * 1000.0;
-	const IPerformanceDataConsumer::FFrameData FramePerf = PerfTracker.AnalyzeFrame(DeltaTime);
+	const double GameThreadMs = CyclesToValidMs(GGameThreadTime);
+	const double RenderThreadMs = CyclesToValidMs(GRenderThreadTime);
+	const double GpuMs = CyclesToValidMs(RHIGetGPUFrameCycles());
 	PerfAccum.TotalElapsedSec += static_cast<double>(DeltaTime);
-	PerfAccum.TotalGameThreadMs += FramePerf.GameThreadTimeSeconds * 1000.0;
-	PerfAccum.TotalRenderThreadMs += FramePerf.RenderThreadTimeSeconds * 1000.0;
-	PerfAccum.TotalGpuMs += FramePerf.GPUTimeSeconds * 1000.0;
+	PerfAccum.TotalGameThreadMs += GameThreadMs;
+	PerfAccum.TotalRenderThreadMs += RenderThreadMs;
+	PerfAccum.TotalGpuMs += GpuMs;
 	PerfAccum.PeakFrameMs = FMath::Max(PerfAccum.PeakFrameMs, FrameMs);
 	PerfAccum.PeakDrawCalls = FMath::Max(PerfAccum.PeakDrawCalls, GNumDrawCallsRHI[0]);
 	++PerfAccum.FrameCount;
