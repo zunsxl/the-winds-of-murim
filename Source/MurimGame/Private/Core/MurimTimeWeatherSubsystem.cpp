@@ -3,6 +3,7 @@
 #include "Components/DirectionalLightComponent.h"
 #include "Components/ExponentialHeightFogComponent.h"
 #include "Components/LightComponent.h"
+#include "Components/LocalFogVolumeComponent.h"
 #include "Components/SkyLightComponent.h"
 #include "Core/MurimConfigFileLoader.h"
 #include "Core/MurimConstants.h"
@@ -46,6 +47,24 @@ FLinearColor ToLinearColor(const FMurimVec3& V)
 float ComputeMistOnlyRate(const FMurimMpcParameterSnapshot& Mpc)
 {
 	return (Mpc.RainIntensity < 0.15f && Mpc.SnowIntensity < 0.15f) ? Mpc.MistDensity : 0.0f;
+}
+
+float ComputeSpringPetalsRate(const FMurimMpcParameterSnapshot& Mpc)
+{
+	const bool bDry = (Mpc.RainIntensity < 0.15f && Mpc.SnowIntensity < 0.15f);
+	return bDry ? FMath::Clamp((Mpc.SpringBlossomWeight - 0.20f) * 1.25f, 0.0f, 1.0f) : 0.0f;
+}
+
+float ComputeWindGustsRate(const FMurimMpcParameterSnapshot& Mpc)
+{
+	const bool bDry = (Mpc.RainIntensity < 0.20f && Mpc.SnowIntensity < 0.20f);
+	return bDry ? FMath::Clamp((Mpc.WindStrength - 0.18f) * 1.4f, 0.0f, 1.0f) : 0.0f;
+}
+
+float ComputeFirefliesRate(const FTimePhaseWeights& W, const FMurimMpcParameterSnapshot& Mpc)
+{
+	const bool bDryWarm = (Mpc.RainIntensity < 0.10f && Mpc.SnowIntensity < 0.10f && Mpc.SnowCover < 0.15f);
+	return bDryWarm ? FMath::Clamp(W.Dusk * 0.85f + W.Night, 0.0f, 1.0f) : 0.0f;
 }
 
 void SetMpcScalarIfChanged(UMaterialParameterCollectionInstance* Mpc, const FName& ParamName, float NewVal,
@@ -299,6 +318,39 @@ void DriveSkyLightAndFog(ASkyLight* SkyLightActor, AExponentialHeightFog* FogAct
 			FogComp->SetStartDistance(Fog.StartDistance);
 			FogComp->SetFogMaxOpacity(Fog.MaxOpacity);
 			FogComp->SetFogInscatteringColor(Fog.Color);
+
+			const float VolExtinction =
+			    FMath::Lerp(0.62f, 1.65f, FMath::Clamp(Mpc.MistDensity, 0.0f, 1.0f)) *
+			    FMath::Lerp(1.0f, 1.20f, W.Twilight) * FMath::Lerp(1.0f, 0.72f, W.Night);
+			FogComp->SetVolumetricFogExtinctionScale(VolExtinction);
+			FogComp->SetVolumetricFogAlbedo(Fog.Color.ToFColor(true));
+		}
+	}
+}
+
+void DriveLocalFogVolumes(const TArray<TWeakObjectPtr<ULocalFogVolumeComponent>>& LocalFogs,
+                          const FTimePhaseWeights& W, const FMurimMpcParameterSnapshot& Mpc)
+{
+	if (LocalFogs.IsEmpty())
+	{
+		return;
+	}
+	const float MistDrive = FMath::Clamp(Mpc.MistDensity, 0.05f, 1.0f);
+	const float PhaseBoost = 1.0f + 0.55f * W.Dawn + 0.45f * W.Dusk;
+	const float RadialExt = FMath::Lerp(0.0018f, 0.0115f, MistDrive) * PhaseBoost * FMath::Lerp(1.0f, 0.55f, W.Night);
+	const float HeightExt = RadialExt * 0.50f;
+	const FLinearColor Albedo =
+	    FLinearColor(0.76f, 0.84f, 0.92f, 1.0f) * W.Day + FLinearColor(0.92f, 0.78f, 0.66f, 1.0f) * W.Dawn +
+	    FLinearColor(0.88f, 0.70f, 0.58f, 1.0f) * W.Dusk + FLinearColor(0.18f, 0.26f, 0.42f, 1.0f) * W.Night;
+
+	for (const TWeakObjectPtr<ULocalFogVolumeComponent>& WeakComp : LocalFogs)
+	{
+		if (ULocalFogVolumeComponent* Comp = WeakComp.Get())
+		{
+			Comp->RadialFogExtinction = RadialExt;
+			Comp->HeightFogExtinction = HeightExt;
+			Comp->FogAlbedo = Albedo;
+			Comp->MarkRenderStateDirty();
 		}
 	}
 }
@@ -350,6 +402,10 @@ void UMurimTimeWeatherSubsystem::Deinitialize()
 	CachedRainVfx.Reset();
 	CachedSnowVfx.Reset();
 	CachedAutumnLeavesVfx.Reset();
+	CachedSpringPetalsVfx.Reset();
+	CachedWindGustsVfx.Reset();
+	CachedFirefliesVfx.Reset();
+	CachedLocalFogVolumes.Reset();
 
 	Super::Deinitialize();
 }
@@ -374,6 +430,7 @@ void UMurimTimeWeatherSubsystem::ResolveWorldBindings()
 		CachedMpcInstance = World->GetParameterCollectionInstance(CachedMpcAsset);
 		bHasPushedMpcSnapshot = false;
 	}
+	CachedLocalFogVolumes.Reset();
 
 	for (TActorIterator<AActor> It(World); It; ++It)
 	{
@@ -395,42 +452,29 @@ void UMurimTimeWeatherSubsystem::BindWorldActor(AActor* Actor)
 	{
 		return;
 	}
-	if (Actor->ActorHasTag(MurimSceneTags::SunLight))
+	if (Actor->ActorHasTag(MurimSceneTags::SunLight)) { CachedSunLight = Cast<ADirectionalLight>(Actor); return; }
+	if (Actor->ActorHasTag(MurimSceneTags::MoonLight)) { CachedMoonLight = Cast<ADirectionalLight>(Actor); return; }
+	if (Actor->ActorHasTag(MurimSceneTags::HeightFog)) { CachedHeightFog = Cast<AExponentialHeightFog>(Actor); return; }
+	if (Actor->ActorHasTag(MurimSceneTags::LocalFog))
 	{
-		CachedSunLight = Cast<ADirectionalLight>(Actor);
+		if (ULocalFogVolumeComponent* LocalFogComp = Actor->FindComponentByClass<ULocalFogVolumeComponent>())
+		{
+			CachedLocalFogVolumes.AddUnique(LocalFogComp);
+		}
 		return;
 	}
-	if (Actor->ActorHasTag(MurimSceneTags::MoonLight))
-	{
-		CachedMoonLight = Cast<ADirectionalLight>(Actor);
-		return;
-	}
-	if (Actor->ActorHasTag(MurimSceneTags::HeightFog))
-	{
-		CachedHeightFog = Cast<AExponentialHeightFog>(Actor);
-		return;
-	}
-	if (ASkyLight* SkyLight = Cast<ASkyLight>(Actor))
-	{
-		CachedSkyLight = SkyLight;
-		return;
-	}
-	if (AMurimCameraRig* Rig = Cast<AMurimCameraRig>(Actor))
-	{
-		CachedCameraRig = Rig;
-		return;
-	}
+	if (ASkyLight* SkyLight = Cast<ASkyLight>(Actor)) { CachedSkyLight = SkyLight; return; }
+	if (AMurimCameraRig* Rig = Cast<AMurimCameraRig>(Actor)) { CachedCameraRig = Rig; return; }
 
-	struct FVfxTagBinding
-	{
-		const FName* Tag;
-		TWeakObjectPtr<UNiagaraComponent>* Target;
-	};
+	struct FVfxTagBinding { const FName* Tag; TWeakObjectPtr<UNiagaraComponent>* Target; };
 	const FVfxTagBinding VfxBindings[] = {
 	    {&MurimSceneTags::ValleyMistVfx, &CachedValleyMistVfx},
 	    {&MurimSceneTags::RainVfx, &CachedRainVfx},
 	    {&MurimSceneTags::SnowVfx, &CachedSnowVfx},
 	    {&MurimSceneTags::AutumnLeavesVfx, &CachedAutumnLeavesVfx},
+	    {&MurimSceneTags::SpringPetalsVfx, &CachedSpringPetalsVfx},
+	    {&MurimSceneTags::WindGustsVfx, &CachedWindGustsVfx},
+	    {&MurimSceneTags::FirefliesVfx, &CachedFirefliesVfx},
 	};
 	for (const FVfxTagBinding& Entry : VfxBindings)
 	{
@@ -749,6 +793,7 @@ void UMurimTimeWeatherSubsystem::UpdateLightingAndVfx()
 
 	DriveCelestialLights(CachedSunLight.Get(), CachedMoonLight.Get(), S, W, WB);
 	DriveSkyLightAndFog(CachedSkyLight.Get(), CachedHeightFog.Get(), W, WB, CachedMpcSnapshot);
+	DriveLocalFogVolumes(CachedLocalFogVolumes, W, CachedMpcSnapshot);
 
 	if (const AMurimCameraRig* Rig = ResolveCameraRigCached())
 	{
@@ -764,6 +809,10 @@ void UMurimTimeWeatherSubsystem::UpdateLightingAndVfx()
 		UpdateVfxLocation(CachedSnowVfx.Get(), FVector(FrustumMidXY.X, FrustumMidXY.Y, FocusLoc.Z + PrecipAltCm));
 		UpdateVfxLocation(CachedAutumnLeavesVfx.Get(),
 		                  FVector(FrustumMidXY.X, FrustumMidXY.Y, FocusLoc.Z + PrecipAltCm));
+		UpdateVfxLocation(CachedSpringPetalsVfx.Get(),
+		                  FVector(FrustumMidXY.X, FrustumMidXY.Y, FocusLoc.Z + PrecipAltCm * 0.85));
+		UpdateVfxLocation(CachedWindGustsVfx.Get(), FVector(FocusLoc.X, FocusLoc.Y, FocusLoc.Z + 520.0));
+		UpdateVfxLocation(CachedFirefliesVfx.Get(), FVector(FocusLoc.X, FocusLoc.Y, FocusLoc.Z + 220.0));
 	}
 
 	const float SimSpeed = S.bSimulationPaused
@@ -776,6 +825,9 @@ void UMurimTimeWeatherSubsystem::UpdateLightingAndVfx()
 	UpdateNiagaraSystem(CachedRainVfx.Get(), CachedMpcSnapshot.RainIntensity, SimSpeed, WindVec);
 	UpdateNiagaraSystem(CachedSnowVfx.Get(), CachedMpcSnapshot.SnowIntensity, SimSpeed, WindVec);
 	UpdateNiagaraSystem(CachedAutumnLeavesVfx.Get(), CachedMpcSnapshot.AutumnLeafFallActive, SimSpeed, WindVec);
+	UpdateNiagaraSystem(CachedSpringPetalsVfx.Get(), ComputeSpringPetalsRate(CachedMpcSnapshot), SimSpeed, WindVec);
+	UpdateNiagaraSystem(CachedWindGustsVfx.Get(), ComputeWindGustsRate(CachedMpcSnapshot), SimSpeed, WindVec);
+	UpdateNiagaraSystem(CachedFirefliesVfx.Get(), ComputeFirefliesRate(W, CachedMpcSnapshot), SimSpeed, WindVec);
 }
 
 void UMurimTimeWeatherSubsystem::UpdateVfxLocation(UNiagaraComponent* Comp, const FVector& TargetLoc) const
@@ -844,10 +896,14 @@ void UMurimTimeWeatherSubsystem::DeactivateInactiveWeatherVfx() const
 			Comp->DeactivateImmediate();
 		}
 	};
+	const FTimePhaseWeights W = ComputeTimePhaseWeights(CachedMpcSnapshot.TimeOfDay01);
 	StopIfZero(CachedValleyMistVfx.Get(), ComputeMistOnlyRate(CachedMpcSnapshot));
 	StopIfZero(CachedRainVfx.Get(), CachedMpcSnapshot.RainIntensity);
 	StopIfZero(CachedSnowVfx.Get(), CachedMpcSnapshot.SnowIntensity);
 	StopIfZero(CachedAutumnLeavesVfx.Get(), CachedMpcSnapshot.AutumnLeafFallActive);
+	StopIfZero(CachedSpringPetalsVfx.Get(), ComputeSpringPetalsRate(CachedMpcSnapshot));
+	StopIfZero(CachedWindGustsVfx.Get(), ComputeWindGustsRate(CachedMpcSnapshot));
+	StopIfZero(CachedFirefliesVfx.Get(), ComputeFirefliesRate(W, CachedMpcSnapshot));
 }
 
 void UMurimTimeWeatherSubsystem::HandleApplicationDeactivated()

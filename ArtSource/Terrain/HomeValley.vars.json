@@ -70,6 +70,12 @@
     "thermalIterations": 18,
     "talusAngleDeg": 35.0,
     "hydraulicBlurSigma": 1.15,
-    "detailNoiseAmplitudeM": 2.8
+    "detailNoiseAmplitudeM": 2.8,
+    "hydraulicIterations": 14,
+    "hydraulicErosionRate": 0.085,
+    "hydraulicDepositionRate": 0.055,
+    "hydraulicRainAmount": 0.015,
+    "hydraulicEvaporation": 0.32,
+    "strataAmplitudeM": 3.4
   }
 }

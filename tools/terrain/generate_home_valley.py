@@ -207,13 +207,16 @@ def apply_thermal_erosion(
     iterations: int,
     talus_angle_deg: float,
     cell_size_m: float,
-) -> np.ndarray:
-    """Deterministic talus-angle thermal erosion softening cliffs into sandstone scree."""
+) -> Tuple[np.ndarray, np.ndarray]:
+    """Deterministic talus-angle thermal erosion softening cliffs into sandstone scree.
+
+    Returns (eroded_height_m, talus_deposit_mask_01).
+    """
     h = height_m.copy()
+    talus_accum = np.zeros_like(h, dtype=np.float32)
     talus = math.tan(math.radians(talus_angle_deg)) * cell_size_m
     rate = 0.22
     for _ in range(iterations):
-        # 4-neighbor differences
         d_up = np.zeros_like(h)
         d_dn = np.zeros_like(h)
         d_lt = np.zeros_like(h)
@@ -236,7 +239,164 @@ def apply_thermal_erosion(
         inflow[:, :-1] += rate * 0.25 * f_lt[:, 1:]
         inflow[:, 1:] += rate * 0.25 * f_rt[:, :-1]
         h = h - outflow + inflow
-    return h
+        talus_accum += np.maximum(inflow - outflow, 0.0)
+    talus_norm = np.clip(talus_accum / max(float(np.percentile(talus_accum, 99.0)), 1e-4), 0.0, 1.0)
+    return h, talus_norm
+
+
+def apply_hydraulic_erosion(
+    height_m: np.ndarray,
+    protect_mask: np.ndarray,
+    erosion_cfg: Dict[str, object],
+    cell_size_m: float,
+) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Deterministic multi-pass vectorized stream-power hydraulic erosion & alluvial deposition.
+
+    Carves branching shanshui mountain gullies on unprotected slopes while preserving
+    buildable valley clearings, NW sect benches, and waterways. Returns
+    (eroded_height_m, flow_mask_01, cavity_mask_01).
+    """
+    iterations = int(erosion_cfg.get("hydraulicIterations", 14))
+    erosion_rate = float(erosion_cfg.get("hydraulicErosionRate", 0.085))
+    deposition_rate = float(erosion_cfg.get("hydraulicDepositionRate", 0.055))
+    rain_amt = float(erosion_cfg.get("hydraulicRainAmount", 0.015))
+    evap = float(erosion_cfg.get("hydraulicEvaporation", 0.32))
+
+    h = height_m.astype(np.float32).copy()
+    water = np.zeros_like(h, dtype=np.float32)
+    sediment = np.zeros_like(h, dtype=np.float32)
+    flow_accum = np.zeros_like(h, dtype=np.float32)
+    erode_scale = (1.0 - 0.90 * np.clip(protect_mask, 0.0, 1.0)).astype(np.float32)
+
+    shifts = ((-1, 0), (1, 0), (0, -1), (0, 1))
+    for _ in range(iterations):
+        water += rain_amt
+        diffs = []
+        total_pos = np.full_like(h, 1e-6)
+        for dy, dx in shifts:
+            nb = np.roll(np.roll(h, -dy, axis=0), -dx, axis=1)
+            d = np.maximum(h - nb, 0.0)
+            diffs.append(d)
+            total_pos += d
+
+        slope_local = np.minimum((total_pos - 1e-6) / (4.0 * cell_size_m), 1.5)
+        capacity = np.maximum(water * slope_local * 2.4, 0.0)
+        delta_s = np.where(
+            sediment < capacity,
+            erosion_rate * (capacity - sediment) * erode_scale,
+            -deposition_rate * (sediment - capacity) * erode_scale,
+        )
+        delta_s = np.clip(delta_s, -0.45, 0.55)
+        h -= delta_s
+        sediment = np.maximum(sediment + delta_s, 0.0)
+
+        out_w = water * 0.72
+        out_s = sediment * 0.72
+        in_w = np.zeros_like(h)
+        in_s = np.zeros_like(h)
+        for (dy, dx), d in zip(shifts, diffs):
+            frac = d / total_pos
+            in_w += np.roll(np.roll(out_w * frac, dy, axis=0), dx, axis=1)
+            in_s += np.roll(np.roll(out_s * frac, dy, axis=0), dx, axis=1)
+
+        water = np.maximum((water - out_w + in_w) * (1.0 - evap), 0.0)
+        sediment = np.maximum(sediment - out_s + in_s, 0.0)
+        flow_accum += water
+
+    flow_p98 = max(float(np.percentile(flow_accum, 98.5)), 1e-5)
+    flow_norm = np.clip(np.sqrt(flow_accum / flow_p98), 0.0, 1.0)
+    h_smooth = gaussian_filter(h, sigma=6.5)
+    cavity_raw = np.clip((h_smooth - h) / 4.2, 0.0, 1.0)
+    cavity_norm = np.clip(gaussian_filter(cavity_raw, sigma=1.2), 0.0, 1.0)
+    return h, flow_norm.astype(np.float32), cavity_norm.astype(np.float32)
+
+
+def apply_nonperiodic_strata(
+    height_m: np.ndarray,
+    slope_mask: np.ndarray,
+    macro_noise: np.ndarray,
+    amplitude_m: float,
+) -> np.ndarray:
+    """Domain-warped geological sandstone bedding shelves without periodic FFT contour striping."""
+    if amplitude_m <= 0.0:
+        return height_m
+    warped_z = height_m + 22.0 * macro_noise
+    shelf_a = np.tanh(np.sin(warped_z * 0.085) * 1.45)
+    shelf_b = np.tanh(np.sin(warped_z * 0.041 + 1.3) * 1.35)
+    return height_m + (0.60 * shelf_a + 0.40 * shelf_b) * amplitude_m * slope_mask
+
+
+def generate_stream_flowmap(
+    waypoints: List[List[float]],
+    pool_cfg: dict,
+    half_extent_m: float,
+    output_path: Path,
+    size: int = 1024,
+) -> None:
+    """Bake world-aligned 2D FlowMap (R=flowU, G=flowV, B=speed) from Catmull-Rom stream spline."""
+    pts = np.asarray(waypoints, dtype=np.float64)
+    dense_list = []
+    n = len(pts)
+    for i in range(n - 1):
+        p0, p1, p2, p3 = pts[max(0, i - 1)], pts[i], pts[i + 1], pts[min(n - 1, i + 2)]
+        for t in np.linspace(0.0, 1.0, 16, endpoint=(i == n - 2)):
+            t2, t3 = t * t, t * t * t
+            val = 0.5 * (
+                (2.0 * p1)
+                + (-p0 + p2) * t
+                + (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3) * t2
+                + (-p0 + 3.0 * p1 - 3.0 * p2 + p3) * t3
+            )
+            dense_list.append(val)
+    dense = np.asarray(dense_list, dtype=np.float32)
+
+    coords = np.linspace(-half_extent_m, half_extent_m, size, dtype=np.float32)
+    wy, wx = np.meshgrid(coords, coords, indexing="ij")
+    best_d2 = np.full((size, size), 1e18, dtype=np.float32)
+    flow_x = np.full((size, size), -0.92, dtype=np.float32)
+    flow_y = np.full((size, size), 0.39, dtype=np.float32)
+    speed = np.full((size, size), 0.55, dtype=np.float32)
+
+    for i in range(len(dense) - 1):
+        ax, ay, az, aw = dense[i]
+        bx, by, bz, bw = dense[i + 1]
+        vx, vy = bx - ax, by - ay
+        seg_len = max(math.hypot(float(vx), float(vy)), 1e-4)
+        tx, ty = vx / seg_len, vy / seg_len
+        slope_spd = float(np.clip(0.45 + max(0.0, float(az - bz)) / max(seg_len * 0.25, 1.0), 0.35, 1.0))
+        proj = np.clip(((wx - ax) * vx + (wy - ay) * vy) / (seg_len * seg_len), 0.0, 1.0)
+        d2 = (wx - (ax + proj * vx)) ** 2 + (wy - (ay + proj * vy)) ** 2
+        m = d2 < best_d2
+        if np.any(m):
+            best_d2[m] = d2[m]
+            flow_x[m] = tx
+            flow_y[m] = ty
+            speed[m] = slope_spd
+
+    # Slow & gently swirl current inside Natural Pool basin
+    px0, py0 = float(pool_cfg["centerX"]), float(pool_cfg["centerY"])
+    prx, pry = max(float(pool_cfg["radiusX"]), 1.0), max(float(pool_cfg["radiusY"]), 1.0)
+    pr = np.sqrt(((wx - px0) / prx) ** 2 + ((wy - py0) / pry) ** 2)
+    pool_w = 1.0 - smoothstep(0.65, 1.25, pr)
+    speed = speed * (1.0 - 0.52 * pool_w)
+
+    flow_x = gaussian_filter(flow_x, sigma=3.0)
+    flow_y = gaussian_filter(flow_y, sigma=3.0)
+    flen = np.maximum(np.sqrt(flow_x * flow_x + flow_y * flow_y), 1e-4)
+    flow_x /= flen
+    flow_y /= flen
+    speed = np.clip(gaussian_filter(speed, sigma=2.5), 0.15, 1.0)
+
+    rgb = np.stack(
+        [
+            np.clip(np.rint((flow_x * 0.5 + 0.5) * 255.0), 0, 255),
+            np.clip(np.rint((flow_y * 0.5 + 0.5) * 255.0), 0, 255),
+            np.clip(np.rint(speed * 255.0), 0, 255),
+        ],
+        axis=-1,
+    ).astype(np.uint8)
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    Image.fromarray(rgb, mode="RGB").save(output_path, format="PNG")
 
 
 def load_env_local(repo_root: Path) -> Dict[str, str]:
@@ -447,7 +607,7 @@ def generate_home_valley(
     corridor_target = np.minimum(height_m, ravine_profile)
     height_m = height_m * (1.0 - corridor_t * 0.94) + corridor_target * (corridor_t * 0.94)
 
-    # 8. Fine detail noise, deterministic thermal erosion (18 iter, 35 deg) & hydraulic blur (sigma=1.15)
+    # 8. Fine detail noise, stratified sandstone shelves, hydraulic stream-power erosion & thermal scree
     detail_amp = float(vars_cfg["erosion"]["detailNoiseAmplitudeM"])
     pre_flat_protect = np.clip(
         village_mask
@@ -460,8 +620,20 @@ def generate_home_valley(
         1.0,
     )
     height_m += detail_noise * detail_amp * (1.0 - 0.78 * pre_flat_protect)
+    height_m = apply_nonperiodic_strata(
+        height_m,
+        steep_relief_mask * (1.0 - 0.85 * pre_flat_protect),
+        macro_noise,
+        float(vars_cfg["erosion"].get("strataAmplitudeM", 3.4)),
+    )
 
-    height_m = apply_thermal_erosion(
+    height_m, flow_mask, cavity_mask = apply_hydraulic_erosion(
+        height_m,
+        pre_flat_protect,
+        vars_cfg["erosion"],
+        cell_size_m=spacing_m,
+    )
+    height_m, talus_mask = apply_thermal_erosion(
         height_m,
         iterations=int(vars_cfg["erosion"]["thermalIterations"]),
         talus_angle_deg=float(vars_cfg["erosion"]["talusAngleDeg"]),
@@ -637,18 +809,20 @@ def generate_home_valley(
     w_meadow *= (1.0 - w_streambed) * (1.0 - w_rock) * (1.0 - w_bench * 0.78)
 
     # Woodland: rich shaded forest loam + leaf litter weaving organically with green Meadow understory
-    # on wooded mid-slopes & mountain ridges (never bare arid brown dirt!)
+    # on wooded mid-slopes & humid hydraulic erosion gullies (flow_mask + cavity_mask)
     woodland_rem = np.clip(1.0 - (w_streambed + w_rock + w_bench + w_meadow), 0.0, 1.0)
+    gully_moisture = np.clip(0.55 * flow_mask + 0.45 * cavity_mask, 0.0, 1.0)
     woodland_pockets = (
         smoothstep(10.0, 28.0, height_m)
         * (1.0 - smoothstep(195.0, 235.0, height_m))
         * (1.0 - smoothstep(24.0, 36.0, slope_deg))
-        * (0.28 + 0.34 * (1.0 - biome_patch))
+        * (0.24 + 0.30 * (1.0 - biome_patch) + 0.34 * gully_moisture)
         * (1.0 - 0.88 * valley_clearing)
         * (1.0 - 0.75 * w_bench)
         * (1.0 - w_streambed)
         * (1.0 - w_rock)
     )
+    w_rock = np.clip(w_rock + 0.22 * talus_mask * smoothstep(18.0, 32.0, slope_deg) * (1.0 - w_streambed), 0.0, 1.0)
     w_woodland = np.clip(np.maximum(woodland_rem, woodland_pockets), 0.0, 1.0)
     w_woodland *= 1.0 - 0.85 * valley_clearing * (1.0 - smoothstep(13.0, 20.0, height_m))
     w_woodland *= 1.0 - 0.72 * w_bench
@@ -692,6 +866,25 @@ def generate_home_valley(
     ]
     for idx, fname in enumerate(mask_names):
         Image.fromarray(masks_u8[idx], mode="L").save(output_dir / fname, format="PNG")
+
+    # Auxiliary terrain analysis masks (Flow, Cavity, Talus) for gully forest clustering & scree scatter
+    for aux_name, aux_field in (
+        ("T_HomeValley_Mask_Flow.png", flow_mask),
+        ("T_HomeValley_Mask_Cavity.png", cavity_mask),
+        ("T_HomeValley_Mask_Talus.png", talus_mask),
+    ):
+        aux_u8 = np.clip(np.round(aux_field * 255.0), 0, 255).astype(np.uint8)
+        Image.fromarray(aux_u8, mode="L").save(output_dir / aux_name, format="PNG")
+
+    # World-aligned 2D Stream FlowMap derived from Catmull-Rom spline tangents
+    flowmap_out = output_dir.parent / "Textures" / "Water" / "T_Water_FlowMap.png"
+    generate_stream_flowmap(
+        vars_cfg["streamWaypointsMeters"],
+        pool_cfg,
+        half_extent_m=half_extent_m,
+        output_path=flowmap_out,
+        size=1024,
+    )
 
     # Compute steep-slope FFT power ratio (6-14 m wavelengths on 25-55 deg slopes)
     fft_ratio, fft_peak_wl, fft_spectrum = compute_steep_slope_fft_ratio(height_m, slope_deg, spacing_m)

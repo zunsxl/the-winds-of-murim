@@ -91,10 +91,14 @@ LEGACY_WORKAROUND_ASSETS = [
 TAG_SUN_LIGHT = "MurimSun"
 TAG_MOON_LIGHT = "MurimMoon"
 TAG_HEIGHT_FOG = "MurimHeightFog"
+TAG_LOCAL_FOG = "MurimLocalFog"
 TAG_VALLEY_MIST_VFX = "MurimValleyMist"
 TAG_RAIN_VFX = "MurimRainVfx"
 TAG_SNOW_VFX = "MurimSnowVfx"
 TAG_AUTUMN_LEAVES_VFX = "MurimAutumnLeavesVfx"
+TAG_SPRING_PETALS_VFX = "MurimSpringPetalsVfx"
+TAG_WIND_GUSTS_VFX = "MurimWindGustsVfx"
+TAG_FIREFLIES_VFX = "MurimFirefliesVfx"
 COLLISION_PROFILE_TERRAIN = "MurimTerrain"
 
 
@@ -201,6 +205,15 @@ class TerrainFieldSampler:
                 raise RuntimeError(f"Unexpected mask {zone}: {mw}x{mh}x{mbd}")
             self.masks[zone] = mbytes
 
+        # Optional erosion analysis masks (Flow, Cavity, Talus) emitted by generate_home_valley.py
+        self.aux_masks: Dict[str, bytes] = {}
+        for aux_zone in ("Flow", "Cavity", "Talus"):
+            aux_path = terrain_dir / f"T_HomeValley_Mask_{aux_zone}.png"
+            if aux_path.is_file():
+                mw, mh, mbd, mbytes = _read_png_grayscale(aux_path)
+                if mw == self.res and mh == self.res and mbd == 8:
+                    self.aux_masks[aux_zone] = mbytes
+
         pool_cfg = vars_cfg["naturalPoolMeters"]
         self.pool_cx = float(pool_cfg["centerX"]) * 100.0
         self.pool_cy = float(pool_cfg["centerY"]) * 100.0
@@ -254,6 +267,25 @@ class TerrainFieldSampler:
         col = max(0, min(self.res - 1, int(round((x_cm + self.half_extent_cm) / self.spacing_cm))))
         row = max(0, min(self.res - 1, int(round((y_cm + self.half_extent_cm) / self.spacing_cm))))
         return self.masks[zone][row * self.res + col] / 255.0
+
+    def aux_weight(self, zone: str, x_cm: float, y_cm: float) -> float:
+        buf = self.aux_masks.get(zone)
+        if buf is None:
+            return 0.0
+        col = max(0, min(self.res - 1, int(round((x_cm + self.half_extent_cm) / self.spacing_cm))))
+        row = max(0, min(self.res - 1, int(round((y_cm + self.half_extent_cm) / self.spacing_cm))))
+        return buf[row * self.res + col] / 255.0
+
+    def grove_noise(self, x_cm: float, y_cm: float) -> float:
+        """Smooth deterministic macro patch field in [0, 1] grouping trees & bank boulders organically."""
+        xm = x_cm * 0.01
+        ym = y_cm * 0.01
+        v = (
+            0.46 * math.sin(xm * 0.017 + ym * 0.011 + 0.7)
+            + 0.34 * math.cos(xm * 0.012 - ym * 0.021 + 1.9)
+            + 0.20 * math.sin(xm * 0.031 + ym * 0.027 - 1.2)
+        )
+        return max(0.0, min(1.0, 0.5 + 0.5 * v))
 
     def pool_norm_radius(self, x_cm: float, y_cm: float) -> float:
         """Exact normalized pool radius matching generate_home_valley.py (<= 1.0 inside pool water)."""
@@ -435,9 +467,8 @@ def build_native_landscape_and_horizon(
     landscape.set_folder_path("DL_TerrainWater")
     _set_always_loaded(landscape)
 
-    # Mark all 5x5 LandscapeStreamingProxy actors always-loaded so full 2520 m valley never streams out,
-    # and disable redundant 400-component VSM shadow casting on ALandscape (valley slopes receive full N.L
-    # shading + crisp tree/pine/bamboo/cliff shadows while saving ~250-350 VSM shadow-depth draw calls).
+    # Mark all 5x5 LandscapeStreamingProxy actors always-loaded AND enable terrain self-shadowing +
+    # Far Shadows so ridges cast dramatic Where Winds Meet mountain-on-valley chiaroscuro!
     proxy_count = 0
     max_proxy_z_ext = 0.0
     for actor in eas.get_all_level_actors():
@@ -446,10 +477,10 @@ def build_native_landscape_and_horizon(
             actor.set_folder_path("DL_TerrainWater")
             _set_always_loaded(actor)
             for prop, val in (
-                ("cast_shadow", False),
-                ("cast_dynamic_shadow", False),
-                ("cast_far_shadow", False),
-                ("affect_distance_field_lighting", False),
+                ("cast_shadow", True),
+                ("cast_dynamic_shadow", True),
+                ("cast_far_shadow", True),
+                ("affect_distance_field_lighting", True),
             ):
                 try:
                     actor.set_editor_property(prop, val)
@@ -457,11 +488,11 @@ def build_native_landscape_and_horizon(
                     pass
             for lcomp in actor.get_components_by_class(unreal.LandscapeComponent):
                 for prop, val in (
-                    ("cast_shadow", False),
-                    ("cast_dynamic_shadow", False),
-                    ("cast_far_shadow", False),
+                    ("cast_shadow", True),
+                    ("cast_dynamic_shadow", True),
+                    ("cast_far_shadow", True),
                     ("cast_contact_shadow", False),
-                    ("affect_distance_field_lighting", False),
+                    ("affect_distance_field_lighting", True),
                 ):
                     try:
                         lcomp.set_editor_property(prop, val)
@@ -471,6 +502,38 @@ def build_native_landscape_and_horizon(
                 proxy_count += 1
                 _org, ext = actor.get_actor_bounds(False)
                 max_proxy_z_ext = max(max_proxy_z_ext, float(ext.z))
+
+    # Bind Runtime Virtual Textures (RVT_HomeValley_Surface & RVT_HomeValley_Height) to ALandscape
+    # and spawn aligned RuntimeVirtualTextureVolume bounds covering the 2520 m valley
+    rvt_assets = [
+        EAL.load_asset(p)
+        for p in ("/Game/Core/RVT_HomeValley_Surface", "/Game/Core/RVT_HomeValley_Height")
+        if EAL.does_asset_exist(p)
+    ]
+    rvt_assets = [a for a in rvt_assets if a is not None]
+    if rvt_assets:
+        try:
+            landscape.set_editor_property("runtime_virtual_textures", rvt_assets)
+        except Exception:  # noqa: BLE001
+            pass
+        if hasattr(unreal, "RuntimeVirtualTextureVolume"):
+            for rvt_asset in rvt_assets:
+                rvt_vol = eas.spawn_actor_from_class(
+                    unreal.RuntimeVirtualTextureVolume,
+                    unreal.Vector(-126000.0, -126000.0, -5000.0),
+                    unreal.Rotator(pitch=0.0, yaw=0.0, roll=0.0),
+                )
+                rvt_vol.set_actor_label(f"RVTVolume_{rvt_asset.get_name()}")
+                rvt_vol.set_folder_path("DL_TerrainWater")
+                rvt_vol.set_actor_scale3d(unreal.Vector(252000.0, 252000.0, 32000.0))
+                _set_always_loaded(rvt_vol)
+                try:
+                    rvt_comp = rvt_vol.get_editor_property("virtual_texture_component")
+                    if rvt_comp is not None:
+                        rvt_comp.set_editor_property("virtual_texture", rvt_asset)
+                except Exception:  # noqa: BLE001
+                    pass
+            unreal.log(f"[WWM] Bound {len(rvt_assets)} RuntimeVirtualTexture volumes across Home Valley.")
 
     if max_proxy_z_ext < 500.0:
         raise RuntimeError(
@@ -521,6 +584,35 @@ def build_native_landscape_and_horizon(
     for prop, val in (("affect_distance_field_lighting", False), ("affect_dynamic_indirect_lighting", False)):
         try:
             hc.set_editor_property(prop, val)
+        except Exception:  # noqa: BLE001
+            pass
+
+    # Second staggered outer Shanshui atmospheric silhouette tier (cool celadon-indigo depth plane)
+    mi_horizon_far = (
+        EAL.load_asset("/Game/Environment/Assets/Ground/MI_HorizonRidge_Far")
+        if EAL.does_asset_exist("/Game/Environment/Assets/Ground/MI_HorizonRidge_Far")
+        else mi_horizon
+    )
+    horizon_far = eas.spawn_actor_from_class(
+        unreal.StaticMeshActor,
+        unreal.Vector(0.0, 0.0, -4000.0),
+        unreal.Rotator(pitch=0.0, yaw=h_yaw + 112.0, roll=0.0),
+    )
+    horizon_far.set_actor_label("SM_HorizonRidgeRing_Far")
+    horizon_far.set_folder_path("DL_TerrainWater")
+    horizon_far.set_actor_scale3d(
+        unreal.Vector(h_scale * 1.65, (-h_scale if h_scale < 0.5 else h_scale) * 1.65, h_scale * 0.90)
+    )
+    _set_always_loaded(horizon_far)
+    hfc = horizon_far.static_mesh_component
+    hfc.set_static_mesh(sm_horizon)
+    hfc.set_material(0, mi_horizon_far)
+    hfc.set_collision_profile_name("NoCollision")
+    hfc.set_editor_property("mobility", unreal.ComponentMobility.STATIC)
+    hfc.set_editor_property("cast_shadow", False)
+    for prop, val in (("affect_distance_field_lighting", False), ("affect_dynamic_indirect_lighting", False)):
+        try:
+            hfc.set_editor_property(prop, val)
         except Exception:  # noqa: BLE001
             pass
 
@@ -1105,7 +1197,9 @@ def scatter_valley_biomes(
             return False
         dist_s, hw_s, _ = sampler.stream_query(x, y)
         near_stream_grove = (hw_s + 550.0 <= dist_s <= hw_s + 3600.0) and z <= 7500.0
-        return w_wood > 0.28 or near_stream_grove
+        gully_moist = sampler.aux_weight("Flow", x, y) + 0.6 * sampler.aux_weight("Cavity", x, y)
+        in_forest_belt = sampler.grove_noise(x, y) > 0.42 or gully_moist > 0.30
+        return (w_wood > 0.28 and in_forest_belt) or near_stream_grove
 
     for variant, target_n, blossom, exp_h in [
         ("SM_Tree_Deciduous_01", 2020, 0.0, 14.0),
@@ -1114,14 +1208,14 @@ def scatter_valley_biomes(
     ]:
         xf, cpd = _collect_clustered(
             target_n,
-            target_n * 18,
+            target_n * 22,
             _is_deciduous,
             (0.85, 1.35),
             -35.0,
             blossom,
-            cluster_min=3,
-            cluster_max=6,
-            cluster_radius_cm=980.0,
+            cluster_min=5,
+            cluster_max=9,
+            cluster_radius_cm=1380.0,
             inner_fraction=0.84,
         )
         counts[variant] = _spawn_hismc_actor(
@@ -1151,7 +1245,8 @@ def scatter_valley_biomes(
         z = sampler.height_cm(x, y)
         sl = sampler.slope_deg(x, y)
         w = sampler.mask_weight("Woodland", x, y) + sampler.mask_weight("Rock", x, y) + sampler.mask_weight("Bench", x, y)
-        return z >= 2600.0 and w > 0.45 and sl < 40.0
+        in_pine_belt = sampler.grove_noise(x * 1.15, y * 1.15) > 0.44 or sampler.aux_weight("Flow", x, y) > 0.25
+        return z >= 2600.0 and w > 0.45 and sl < 40.0 and in_pine_belt
 
     def _is_pine_bench_rim(x: float, y: float) -> bool:
         if sampler.in_waterway(x, y, bank_margin_cm=600.0) or sampler.in_bench_flat_interior(x, y):
@@ -1169,14 +1264,14 @@ def scatter_valley_biomes(
     ]:
         xf1, cpd1 = _collect_clustered(
             ridge_n,
-            ridge_n * 20,
+            ridge_n * 28,
             _is_pine_ridge,
             (0.90, 1.35),
             -45.0,
             0.0,
-            cluster_min=3,
-            cluster_max=5,
-            cluster_radius_cm=1150.0,
+            cluster_min=5,
+            cluster_max=9,
+            cluster_radius_cm=1550.0,
             inner_fraction=0.65,
         )
         xf2, cpd2 = _collect_clustered(
@@ -1384,16 +1479,18 @@ def scatter_valley_biomes(
         dist_s, hw_s, _ = sampler.stream_query(x, y)
         if dist_s < hw_s - 40.0:
             return False
-        # Anchor waterline & lower sloped banks without obstructing open channel or confluence
+        # Anchor waterline & lower sloped banks in organic rocky outcrop pockets (avoid uniform picket rows!)
         on_stream_bank = (hw_s - 40.0 <= dist_s <= hw_s + 900.0) and pr >= 1.02
         on_pool_bank = (0.98 <= pr <= 1.14) and dist_s >= hw_s + 200.0
-        return on_stream_bank or on_pool_bank
+        in_outcrop_pocket = sampler.grove_noise(x * 1.85, y * 1.85) > 0.46
+        return (on_stream_bank or on_pool_bank) and in_outcrop_pocket
 
     def _is_slope_boulder(x: float, y: float) -> bool:
         if sampler.in_waterway(x, y, bank_margin_cm=450.0) or sampler.in_open_clearing(x, y) or sampler.in_bench_flat_interior(x, y):
             return False
         return (
             sampler.mask_weight("Rock", x, y) > 0.28
+            or sampler.aux_weight("Talus", x, y) > 0.30
             or (sampler.mask_weight("Bench", x, y) > 0.15 and sampler.slope_deg(x, y) >= 12.5)
         )
 
@@ -1569,9 +1666,16 @@ def configure_lighting_and_vfx(
     sun_c.set_editor_property("atmosphere_sun_light_index", 0)
     sun_c.set_editor_property("cast_shadows", True)
     for prop, val in (
-        ("cast_volumetric_shadow", False),
-        ("dynamic_shadow_cascades", 2),
-        ("dynamic_shadow_distance_movable_light", 18000.0),
+        ("cast_volumetric_shadow", True),
+        ("volumetric_scattering_intensity", 1.6),
+        ("dynamic_shadow_cascades", 3),
+        ("dynamic_shadow_distance_movable_light", 45000.0),
+        ("far_shadow_cascade_count", 2),
+        ("far_shadow_distance", 180000.0),
+        ("enable_light_shaft_occlusion", True),
+        ("enable_light_shaft_bloom", True),
+        ("bloom_scale", 0.12),
+        ("bloom_threshold", 3.5),
     ):
         try:
             sun_c.set_editor_property(prop, val)
@@ -1685,9 +1789,48 @@ def configure_lighting_and_vfx(
     fog_c.set_editor_property("start_distance", 18000.0)
     fog_c.set_editor_property("fog_max_opacity", 0.44)
     fog_c.set_editor_property("fog_inscattering_luminance", unreal.LinearColor(0.72, 0.80, 0.90, 1.0))
+    for prop, val in (
+        ("enable_volumetric_fog", True),
+        ("volumetric_fog_scattering_distribution", 0.55),
+        ("volumetric_fog_extinction_scale", 0.85),
+        ("volumetric_fog_distance", 90000.0),
+    ):
+        try:
+            fog_c.set_editor_property(prop, val)
+        except Exception:  # noqa: BLE001
+            pass
 
-    # 7. Unbound PostProcessVolume (VR-P0-01: EV100 Min=+0.35 calibrated via live GPU 3-way test so Night
-    #    renders unmistakably dark pale-moonlit (~7x darker than Day, >=18% contrast) while Day/Winter stay crisp!)
+    # 6b. Localized UE 5.8 LocalFogVolume valley mist pockets (Natural Pool, NE Gorge, South Outflow, NW Flank)
+    if hasattr(unreal, "LocalFogVolume"):
+        local_fog_pockets = [
+            ("LocalFog_NaturalPool", unreal.Vector(-34000.0, 21000.0, 1100.0), unreal.Vector(240.0, 220.0, 48.0), 0.0045, 0.0022),
+            ("LocalFog_UpperGorge", unreal.Vector(32000.0, 26500.0, 6200.0), unreal.Vector(210.0, 190.0, 65.0), 0.0052, 0.0026),
+            ("LocalFog_SouthSaddle", unreal.Vector(-78000.0, 36000.0, 1800.0), unreal.Vector(320.0, 260.0, 72.0), 0.0048, 0.0024),
+            ("LocalFog_SectFlank", unreal.Vector(16000.0, -14000.0, 4800.0), unreal.Vector(220.0, 200.0, 56.0), 0.0038, 0.0018),
+        ]
+        for label, loc, scale_v, rad_ext, h_ext in local_fog_pockets:
+            lfv = eas.spawn_actor_from_class(unreal.LocalFogVolume, loc, unreal.Rotator(0.0, 0.0, 0.0))
+            lfv.set_actor_label(label)
+            lfv.set_folder_path("DL_LightingVFX")
+            lfv.tags = [TAG_LOCAL_FOG]
+            lfv.set_actor_scale3d(scale_v)
+            _set_always_loaded(lfv)
+            lfc = lfv.get_component_by_class(unreal.LocalFogVolumeComponent) if hasattr(unreal, "LocalFogVolumeComponent") else None
+            if lfc is not None:
+                for prop, val in (
+                    ("radial_fog_extinction", rad_ext),
+                    ("height_fog_extinction", h_ext),
+                    ("height_fog_falloff", 0.35),
+                    ("fog_albedo", unreal.LinearColor(0.76, 0.84, 0.92, 1.0)),
+                    ("fog_phase_g", 0.45),
+                ):
+                    try:
+                        lfc.set_editor_property(prop, val)
+                    except Exception:  # noqa: BLE001
+                        pass
+
+    # 7. Unbound PostProcessVolume: calibrated EV100 [+0.35, +2.80] + Where Winds Meet ACES film curve,
+    #    warm-gold / cool-celadon split grading, soft Bloom, restrained AO, Vignette & Shanshui LUT
     ppv = eas.spawn_actor_from_class(
         unreal.PostProcessVolume,
         unreal.Vector(0.0, 0.0, 0.0),
@@ -1700,24 +1843,73 @@ def configure_lighting_and_vfx(
     _set_always_loaded(ppv)
     settings = ppv.get_editor_property("settings")
     if settings is not None:
-        settings.set_editor_property("override_auto_exposure_min_brightness", True)
-        settings.set_editor_property("auto_exposure_min_brightness", 0.35)
-        settings.set_editor_property("override_auto_exposure_max_brightness", True)
-        settings.set_editor_property("auto_exposure_max_brightness", 2.80)
-        settings.set_editor_property("override_auto_exposure_bias", True)
-        settings.set_editor_property("auto_exposure_bias", 0.00)
-        settings.set_editor_property("override_auto_exposure_speed_up", True)
-        settings.set_editor_property("auto_exposure_speed_up", 20.0)
-        settings.set_editor_property("override_auto_exposure_speed_down", True)
-        settings.set_editor_property("auto_exposure_speed_down", 20.0)
+        pp_props = [
+            ("override_auto_exposure_min_brightness", True),
+            ("auto_exposure_min_brightness", 0.35),
+            ("override_auto_exposure_max_brightness", True),
+            ("auto_exposure_max_brightness", 2.80),
+            ("override_auto_exposure_bias", True),
+            ("auto_exposure_bias", 0.00),
+            ("override_auto_exposure_speed_up", True),
+            ("auto_exposure_speed_up", 20.0),
+            ("override_auto_exposure_speed_down", True),
+            ("auto_exposure_speed_down", 20.0),
+            # ACES Film painterly contrast curve
+            ("override_film_slope", True),
+            ("film_slope", 0.86),
+            ("override_film_toe", True),
+            ("film_toe", 0.52),
+            ("override_film_shoulder", True),
+            ("film_shoulder", 0.24),
+            # Subtle warm-key / cool-shadow split
+            ("override_color_contrast", True),
+            ("color_contrast", unreal.Vector4(1.04, 1.04, 1.04, 1.0)),
+            ("override_color_saturation_shadows", True),
+            ("color_saturation_shadows", unreal.Vector4(0.94, 0.98, 1.06, 1.0)),
+            ("override_color_gain_highlights", True),
+            ("color_gain_highlights", unreal.Vector4(1.03, 1.00, 0.95, 1.0)),
+            # Soft golden sunlight & water glint bloom
+            ("override_bloom_intensity", True),
+            ("bloom_intensity", 0.35),
+            ("override_bloom_threshold", True),
+            ("bloom_threshold", 1.40),
+            # Grounded crevice AO & subtle painterly vignette
+            ("override_ambient_occlusion_intensity", True),
+            ("ambient_occlusion_intensity", 0.45),
+            ("override_ambient_occlusion_radius", True),
+            ("ambient_occlusion_radius", 120.0),
+            ("override_vignette_intensity", True),
+            ("vignette_intensity", 0.22),
+        ]
+        for prop, val in pp_props:
+            try:
+                settings.set_editor_property(prop, val)
+            except Exception:  # noqa: BLE001
+                pass
+        if EAL.does_asset_exist("/Game/VFX/T_LUT_MurimShanshui"):
+            lut_tex = EAL.load_asset("/Game/VFX/T_LUT_MurimShanshui")
+            if lut_tex is not None:
+                for prop, val in (
+                    ("override_color_grading_lut", True),
+                    ("color_grading_lut", lut_tex),
+                    ("override_color_grading_intensity", True),
+                    ("color_grading_intensity", 0.36),
+                ):
+                    try:
+                        settings.set_editor_property(prop, val)
+                    except Exception:  # noqa: BLE001
+                        pass
         ppv.set_editor_property("settings", settings)
 
-    # 8. Native Niagara VFX Actors tagged with exact MurimSceneTags for UMurimTimeWeatherSubsystem
+    # 8. Native Niagara Weather & Living Ambient VFX Actors tagged with exact MurimSceneTags
     vfx_defs = [
         ("NS_ValleyMist", "/Game/VFX/NS_ValleyMist", TAG_VALLEY_MIST_VFX, unreal.Vector(-15000.0, 0.0, 1600.0)),
         ("NS_RainPrecipitation", "/Game/VFX/NS_RainPrecipitation", TAG_RAIN_VFX, unreal.Vector(-15000.0, 0.0, 2400.0)),
         ("NS_SnowPrecipitation", "/Game/VFX/NS_SnowPrecipitation", TAG_SNOW_VFX, unreal.Vector(-15000.0, 0.0, 2400.0)),
         ("NS_AutumnLeaves", "/Game/VFX/NS_AutumnLeaves", TAG_AUTUMN_LEAVES_VFX, unreal.Vector(-15000.0, 0.0, 1800.0)),
+        ("NS_SpringPetals", "/Game/VFX/NS_SpringPetals", TAG_SPRING_PETALS_VFX, unreal.Vector(-15000.0, 0.0, 1400.0)),
+        ("NS_WindGusts", "/Game/VFX/NS_WindGusts", TAG_WIND_GUSTS_VFX, unreal.Vector(-15000.0, 0.0, 1200.0)),
+        ("NS_DuskFireflies", "/Game/VFX/NS_DuskFireflies", TAG_FIREFLIES_VFX, unreal.Vector(-34000.0, 21000.0, 620.0)),
     ]
     for label, asset_path, tag, loc in vfx_defs:
         ns_asset = _load_required(asset_path)

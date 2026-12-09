@@ -56,6 +56,7 @@ class TextureSpec:
     address: str  # Wrap | Clamp
     dilate_transparent_rgb: bool = False
     preserve_alpha_coverage: bool = False
+    optional: bool = False
 
 
 @dataclass(frozen=True)
@@ -141,6 +142,26 @@ def build_manifests() -> Tuple[List[TextureSpec], List[MeshSpec], List[FontSpec]
             )
         )
 
+    # Optional erosion analysis masks (Flow, Cavity, Talus) emitted by upgraded generate_home_valley.py
+    for aux_name in (
+        "T_HomeValley_Mask_Flow.png",
+        "T_HomeValley_Mask_Cavity.png",
+        "T_HomeValley_Mask_Talus.png",
+    ):
+        textures.append(
+            TextureSpec(
+                rel_src=f"Staging/Terrain/{aux_name}",
+                dest_pkg="/Game/Environment/Assets/Ground",
+                compression="Grayscale",
+                srgb=False,
+                mipmaps=False,
+                group="World",
+                filt="Bilinear",
+                address="Clamp",
+                optional=True,
+            )
+        )
+
     # ART-001: 5 seamless ground PBR sets
     for zone in ("Meadow", "Bench", "Rock", "Woodland", "Streambed"):
         textures.extend(
@@ -154,6 +175,7 @@ def build_manifests() -> Tuple[List[TextureSpec], List[MeshSpec], List[FontSpec]
             TextureSpec("Staging/Textures/Water/T_Water_RippleDetail_N.png", "/Game/Environment/Assets/Water", "Normalmap", False, True, "World", "Trilinear", "Wrap"),
             TextureSpec("Staging/Textures/Water/T_Water_BankFrost_D.png", "/Game/Environment/Assets/Water", "Default", True, True, "World", "Trilinear", "Wrap"),
             TextureSpec("Staging/Textures/Water/T_Water_BankFrost_ORM.png", "/Game/Environment/Assets/Water", "Masks", False, True, "World", "Trilinear", "Wrap"),
+            TextureSpec("Staging/Textures/Water/T_Water_FlowMap.png", "/Game/Environment/Assets/Water", "Default", False, False, "World", "Bilinear", "Clamp", optional=True),
         ]
     )
 
@@ -221,6 +243,13 @@ def build_manifests() -> Tuple[List[TextureSpec], List[MeshSpec], List[FontSpec]
         )
     textures.append(
         TextureSpec("Staging/Textures/VFX/T_VFX_WaterRipple_N.png", "/Game/VFX", "Normalmap", False, True, "Effects", "Bilinear", "Clamp")
+    )
+    textures.extend(
+        [
+            TextureSpec("Staging/Textures/VFX/T_VFX_WindRibbon_D.png", "/Game/VFX", "Default", True, True, "Effects", "Bilinear", "Clamp", optional=True),
+            TextureSpec("Staging/Textures/VFX/T_VFX_FireflyGlow_D.png", "/Game/VFX", "Default", True, True, "Effects", "Bilinear", "Clamp", optional=True),
+            TextureSpec("Staging/Textures/VFX/T_LUT_MurimShanshui.png", "/Game/VFX", "Default", False, False, "ColorLookupTable", "Bilinear", "Clamp", optional=True),
+        ]
     )
 
     # ART-010: Weather snow breakup mask under /Game/Environment/Assets/Weather AND synced /Game/Core
@@ -553,6 +582,7 @@ def _group_enum(name: str):
         "World": ("TEXTUREGROUP_WORLD",),
         "Effects": ("TEXTUREGROUP_EFFECTS",),
         "UI": ("TEXTUREGROUP_UI",),
+        "ColorLookupTable": ("TEXTUREGROUP_COLOR_LOOKUP_TABLE",),
     }
     return _get_enum(unreal.TextureGroup, *mapping[name])
 
@@ -592,6 +622,9 @@ def import_textures(specs: List[TextureSpec]) -> List[str]:
     for spec in specs:
         src_path = (REPO_ROOT / spec.rel_src).resolve()
         if not src_path.is_file():
+            if spec.optional:
+                unreal.log(f"[ARCH-014] Optional texture not staged yet (skipping): {spec.rel_src}")
+                continue
             errors.append(f"Missing staged texture: {spec.rel_src}")
             continue
         import_src = _dilate_transparent_rgb_copy(src_path) if spec.dilate_transparent_rgb else src_path

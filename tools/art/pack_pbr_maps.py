@@ -1199,6 +1199,76 @@ def _validate_and_copy_png(
     shutil.copy2(src, dst)
 
 
+def generate_shanshui_lut(output_path: Path) -> None:
+    """Generate deterministic UE5 256x16 Color Grading LUT for painterly shanshui tone.
+
+    Applies restrained warm-gold highlight lift, cool celadon-slate shadow split,
+    and gentle S-curve film contrast compatible with ACES tonemapping.
+    """
+    n = 16
+    lut = np.zeros((n, n * n, 3), dtype=np.float32)
+    for b_i in range(n):
+        b = b_i / float(n - 1)
+        for g_i in range(n):
+            g = g_i / float(n - 1)
+            for r_i in range(n):
+                r = r_i / float(n - 1)
+                lum = 0.2126 * r + 0.7152 * g + 0.0722 * b
+                sh_w = max(0.0, 1.0 - lum * 2.1) ** 1.6
+                hi_w = max(0.0, (lum - 0.42) / 0.58) ** 1.4
+                # Subtle S-curve contrast without crushing shadows or clipping snow
+                sc = lambda c: c + 0.045 * math.sin(c * 2.0 * math.pi - math.pi)
+                rr = sc(r) + 0.028 * hi_w - 0.016 * sh_w
+                gg = sc(g) + 0.012 * hi_w + 0.004 * sh_w
+                bb = sc(b) - 0.018 * hi_w + 0.030 * sh_w
+                lut[g_i, b_i * n + r_i, 0] = rr
+                lut[g_i, b_i * n + r_i, 1] = gg
+                lut[g_i, b_i * n + r_i, 2] = bb
+    rgb_u8 = np.clip(np.rint(lut * 255.0), 0.0, 255.0).astype(np.uint8)
+    _save_png(rgb_u8, output_path, mode="RGB")
+
+
+def generate_ambient_vfx_sprites(vfx_dst_dir: Path) -> Tuple[Path, Path]:
+    """Generate deterministic soft gossamer wind-gust streak and warm firefly glow sprites."""
+    # 1. Wind ribbon streak (256x64 RGBA, horizontal tapered gossamer wisp)
+    h_w, w_w = 64, 256
+    yy, xx = np.mgrid[0:h_w, 0:w_w].astype(np.float32)
+    u = xx / float(w_w - 1)
+    v = (yy / float(h_w - 1)) * 2.0 - 1.0
+    taper_x = np.sin(u * math.pi) ** 1.4
+    core_y = np.exp(-((v / 0.28) ** 2))
+    wisp_mod = 0.80 + 0.20 * np.sin(u * math.pi * 3.0 + v * 1.4)
+    alpha_w = np.clip(taper_x * core_y * wisp_mod, 0.0, 1.0)
+    alpha_w[0, :] = 0.0
+    alpha_w[-1, :] = 0.0
+    alpha_w[:, 0] = 0.0
+    alpha_w[:, -1] = 0.0
+    wind_rgba = np.zeros((h_w, w_w, 4), dtype=np.uint8)
+    wind_rgba[..., 0] = 244
+    wind_rgba[..., 1] = 246
+    wind_rgba[..., 2] = 236
+    wind_rgba[..., 3] = np.clip(np.rint(alpha_w * 255.0), 0.0, 255.0).astype(np.uint8)
+    wind_path = vfx_dst_dir / "T_VFX_WindRibbon_D.png"
+    _save_png(wind_rgba, wind_path, mode="RGBA")
+
+    # 2. Dusk firefly orb glow (128x128 RGBA, warm lantern-amber core + soft halo)
+    sz = 128
+    yy_f, xx_f = np.mgrid[0:sz, 0:sz].astype(np.float32)
+    rad = np.sqrt(((xx_f / (sz - 1)) * 2.0 - 1.0) ** 2 + ((yy_f / (sz - 1)) * 2.0 - 1.0) ** 2)
+    core = np.exp(-((rad / 0.16) ** 2))
+    halo = 0.45 * np.exp(-((rad / 0.46) ** 2))
+    edge_fade = np.clip((0.96 - rad) / 0.20, 0.0, 1.0)
+    alpha_f = np.clip((core + halo) * edge_fade, 0.0, 1.0)
+    firefly_rgba = np.zeros((sz, sz, 4), dtype=np.uint8)
+    firefly_rgba[..., 0] = np.clip(np.rint((0.96 + 0.04 * core) * 255.0), 0, 255).astype(np.uint8)
+    firefly_rgba[..., 1] = np.clip(np.rint((0.76 + 0.20 * core) * 255.0), 0, 255).astype(np.uint8)
+    firefly_rgba[..., 2] = np.clip(np.rint((0.28 + 0.44 * core) * 255.0), 0, 255).astype(np.uint8)
+    firefly_rgba[..., 3] = np.clip(np.rint(alpha_f * 255.0), 0, 255).astype(np.uint8)
+    firefly_path = vfx_dst_dir / "T_VFX_FireflyGlow_D.png"
+    _save_png(firefly_rgba, firefly_path, mode="RGBA")
+    return wind_path, firefly_path
+
+
 def _validate_and_stage_fonts(src_dir: Path, dst_dir: Path) -> List[str]:
     dst_dir.mkdir(parents=True, exist_ok=True)
     staged: List[str] = []
@@ -1396,7 +1466,14 @@ def run_packer(repo_root: Path) -> Dict[str, int]:
             raise ValueError(f"{ripple_path.name}: border is not strictly neutral (128,128,255).")
     print(f"[PROC] {ripple_path.relative_to(repo_root).as_posix()} (B_mean={b_mean:.1f}, neutral_border=True)")
 
-    counts["vfx_procedural"] = 6
+    lut_path = vfx_dst_dir / "T_LUT_MurimShanshui.png"
+    generate_shanshui_lut(lut_path)
+    print(f"[PROC] {lut_path.relative_to(repo_root).as_posix()} (256x16 UE5 Color Grading LUT)")
+
+    wind_path, firefly_path = generate_ambient_vfx_sprites(vfx_dst_dir)
+    print(f"[PROC] {wind_path.relative_to(repo_root).as_posix()} & {firefly_path.relative_to(repo_root).as_posix()}")
+
+    counts["vfx_procedural"] = 9
 
     # 4. Designer UI PNGs (ART-011..ART-014)
     for rel_ui, size in UI_PNG_SPECS:

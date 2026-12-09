@@ -21,6 +21,9 @@ namespace MurimAssetPaths
 	inline constexpr const TCHAR* RainVfx = TEXT("/Game/VFX/NS_RainPrecipitation.NS_RainPrecipitation");
 	inline constexpr const TCHAR* SnowVfx = TEXT("/Game/VFX/NS_SnowPrecipitation.NS_SnowPrecipitation");
 	inline constexpr const TCHAR* AutumnLeavesVfx = TEXT("/Game/VFX/NS_AutumnLeaves.NS_AutumnLeaves");
+	inline constexpr const TCHAR* SpringPetalsVfx = TEXT("/Game/VFX/NS_SpringPetals.NS_SpringPetals");
+	inline constexpr const TCHAR* WindGustsVfx = TEXT("/Game/VFX/NS_WindGusts.NS_WindGusts");
+	inline constexpr const TCHAR* FirefliesVfx = TEXT("/Game/VFX/NS_DuskFireflies.NS_DuskFireflies");
 }
 
 namespace MurimDataFiles
@@ -69,10 +72,14 @@ namespace MurimSceneTags
 	inline const FName SunLight(TEXT("MurimSun"));
 	inline const FName MoonLight(TEXT("MurimMoon"));
 	inline const FName HeightFog(TEXT("MurimHeightFog"));
+	inline const FName LocalFog(TEXT("MurimLocalFog"));
 	inline const FName ValleyMistVfx(TEXT("MurimValleyMist"));
 	inline const FName RainVfx(TEXT("MurimRainVfx"));
 	inline const FName SnowVfx(TEXT("MurimSnowVfx"));
 	inline const FName AutumnLeavesVfx(TEXT("MurimAutumnLeavesVfx"));
+	inline const FName SpringPetalsVfx(TEXT("MurimSpringPetalsVfx"));
+	inline const FName WindGustsVfx(TEXT("MurimWindGustsVfx"));
+	inline const FName FirefliesVfx(TEXT("MurimFirefliesVfx"));
 }
 
 namespace MurimInputConstants

@@ -11,6 +11,7 @@ class ADirectionalLight;
 class AExponentialHeightFog;
 class AMurimCameraRig;
 class ASkyLight;
+class ULocalFogVolumeComponent;
 class UMaterialParameterCollection;
 class UMaterialParameterCollectionInstance;
 class UNiagaraComponent;
@@ -161,6 +162,10 @@ private:
 	TWeakObjectPtr<UNiagaraComponent> CachedRainVfx;
 	TWeakObjectPtr<UNiagaraComponent> CachedSnowVfx;
 	TWeakObjectPtr<UNiagaraComponent> CachedAutumnLeavesVfx;
+	TWeakObjectPtr<UNiagaraComponent> CachedSpringPetalsVfx;
+	TWeakObjectPtr<UNiagaraComponent> CachedWindGustsVfx;
+	TWeakObjectPtr<UNiagaraComponent> CachedFirefliesVfx;
+	TArray<TWeakObjectPtr<ULocalFogVolumeComponent>> CachedLocalFogVolumes;
 
 	FMurimMpcParameterSnapshot CachedMpcSnapshot;
 	FMurimMpcParameterSnapshot LastPushedMpcSnapshot;
