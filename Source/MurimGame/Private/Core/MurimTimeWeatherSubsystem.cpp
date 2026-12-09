@@ -1,11 +1,15 @@
 #include "Core/MurimTimeWeatherSubsystem.h"
+#include "Camera/MurimCameraRig.h"
 #include "Components/DirectionalLightComponent.h"
 #include "Components/ExponentialHeightFogComponent.h"
 #include "Components/LightComponent.h"
+#include "Components/SkyLightComponent.h"
 #include "Core/MurimConfigFileLoader.h"
 #include "Core/MurimConstants.h"
+#include "Core/MurimGameMode.h"
 #include "Engine/DirectionalLight.h"
 #include "Engine/ExponentialHeightFog.h"
+#include "Engine/SkyLight.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "Materials/MaterialParameterCollection.h"
@@ -16,28 +20,122 @@
 
 namespace
 {
+	struct FTimePhaseWeights
+	{
+		float SunUp = 0.0f;
+		float Day = 0.0f;
+		float Twilight = 0.0f;
+		float Dawn = 0.0f;
+		float Dusk = 0.0f;
+		float Night = 0.0f;
+	};
+
+	struct FFogTargetParams
+	{
+		float Density = 0.0035f;
+		float StartDistance = 14000.0f;
+		float MaxOpacity = 0.45f;
+		FLinearColor Color = FLinearColor(0.68f, 0.77f, 0.88f, 1.0f);
+	};
+
 	FLinearColor ToLinearColor(const FMurimVec3& V)
 	{
 		return FLinearColor(static_cast<float>(V.X), static_cast<float>(V.Y), static_cast<float>(V.Z), 0.0f);
 	}
 
-	void ApplyDirectionalLightFromVector(ADirectionalLight* Light, const FMurimVec3& SourceDir, float BaseIntensity)
+	FTimePhaseWeights ComputeTimePhaseWeights(float Time01)
+	{
+		FTimePhaseWeights W;
+		const float DawnRise = FMath::SmoothStep(0.18f, 0.23f, Time01);
+		const float DuskFall = 1.0f - FMath::SmoothStep(0.79f, 0.835f, Time01);
+		W.SunUp = DawnRise * DuskFall;
+		W.Night = 1.0f - W.SunUp;
+
+		const float MorningToDay = FMath::SmoothStep(0.28f, 0.36f, Time01);
+		const float DayToEvening = 1.0f - FMath::SmoothStep(0.62f, 0.70f, Time01);
+		W.Day = MorningToDay * DayToEvening;
+		W.Twilight = FMath::Max(0.0f, W.SunUp - W.Day);
+		W.Dawn = (Time01 < 0.5f) ? W.Twilight : 0.0f;
+		W.Dusk = (Time01 >= 0.5f) ? W.Twilight : 0.0f;
+		return W;
+	}
+
+	void ApplyDirectionalLight(
+		ADirectionalLight* Light,
+		const FMurimVec3& RawDir,
+		float MinUpZ,
+		float Intensity,
+		const FLinearColor& Color)
 	{
 		if (!Light)
 		{
 			return;
 		}
-		// Light travels from sky toward origin (-SourceDir).
-		const FVector TravelDir(-SourceDir.X, -SourceDir.Y, -SourceDir.Z);
-		if (!TravelDir.IsNearlyZero())
+		FVector SourceDir(
+			static_cast<float>(RawDir.X),
+			static_cast<float>(RawDir.Y),
+			static_cast<float>(RawDir.Z));
+		if (MinUpZ > 0.0f)
 		{
-			Light->SetActorRotation(TravelDir.Rotation());
+			SourceDir.Z = FMath::Max(SourceDir.Z, MinUpZ);
 		}
+		SourceDir = SourceDir.GetSafeNormal(UE_SMALL_NUMBER, FVector::UpVector);
+		Light->SetActorRotation((-SourceDir).Rotation());
+
 		if (ULightComponent* LightComp = Light->GetLightComponent())
 		{
-			const float Elevation = static_cast<float>(FMath::Max(0.0, SourceDir.Z));
-			LightComp->SetIntensity(BaseIntensity * FMath::Clamp(Elevation * 1.25f, 0.0f, 1.0f));
+			LightComp->SetIntensity(Intensity);
+			LightComp->SetLightColor(Color);
+			LightComp->SetCastShadows(Intensity > 0.01f);
 		}
+	}
+
+	FFogTargetParams ComputeFogParams(const FTimePhaseWeights& W, const FMurimMpcParameterSnapshot& Mpc)
+	{
+		const FLinearColor DayFogCol(0.68f, 0.77f, 0.88f, 1.0f);
+		const FLinearColor DawnFogCol(0.88f, 0.62f, 0.44f, 1.0f);
+		const FLinearColor DuskFogCol(0.86f, 0.48f, 0.32f, 1.0f);
+		const FLinearColor NightFogCol(0.12f, 0.17f, 0.28f, 1.0f);
+
+		FFogTargetParams ClearFog;
+		ClearFog.Density = 0.0035f * W.Day + 0.0055f * W.Twilight + 0.0050f * W.Night;
+		ClearFog.StartDistance = 14000.0f * W.Day + 9000.0f * (W.Twilight + W.Night);
+		ClearFog.MaxOpacity = 0.45f * W.Day + 0.55f * W.Twilight + 0.52f * W.Night;
+		ClearFog.Color = DayFogCol * W.Day + DawnFogCol * W.Dawn + DuskFogCol * W.Dusk + NightFogCol * W.Night;
+
+		const float RainW = FMath::Clamp(Mpc.RainIntensity, 0.0f, 1.0f);
+		const float SnowW = FMath::Clamp(Mpc.SnowIntensity, 0.0f, 1.0f);
+		const float PrecipW = FMath::Clamp(RainW + SnowW, 0.0f, 1.0f);
+		const float MistW = FMath::Clamp((Mpc.MistDensity - 0.10f) / 0.75f, 0.0f, 1.0f) * (1.0f - PrecipW);
+		const float WeatherSum = MistW + RainW + SnowW;
+		if (WeatherSum <= 0.001f)
+		{
+			return ClearFog;
+		}
+
+		const float MistDensityVal = 0.032f + 0.030f * FMath::Clamp(Mpc.MistDensity, 0.0f, 1.0f);
+		const float RainDensityVal = 0.018f + 0.022f * RainW;
+		const float SnowDensityVal = 0.020f + 0.020f * SnowW;
+
+		const float InvSum = 1.0f / WeatherSum;
+		FFogTargetParams WeatherFog;
+		WeatherFog.Density = (MistW * MistDensityVal + RainW * RainDensityVal + SnowW * SnowDensityVal) * InvSum;
+		WeatherFog.StartDistance = (MistW * 1200.0f + (RainW + SnowW) * 2500.0f) * InvSum;
+		WeatherFog.MaxOpacity = (MistW * 0.86f + RainW * 0.78f + SnowW * 0.80f) * InvSum;
+
+		const FLinearColor MistCol(0.76f, 0.82f, 0.86f, 1.0f);
+		const FLinearColor RainCol(0.56f, 0.62f, 0.68f, 1.0f);
+		const FLinearColor SnowCol(0.82f, 0.86f, 0.92f, 1.0f);
+		const FLinearColor BaseWeatherCol = (MistCol * MistW + RainCol * RainW + SnowCol * SnowW) * InvSum;
+		WeatherFog.Color = FMath::Lerp(BaseWeatherCol, NightFogCol, 0.60f * W.Night);
+
+		const float BlendAlpha = FMath::Clamp(WeatherSum, 0.0f, 1.0f);
+		FFogTargetParams Out;
+		Out.Density = FMath::Lerp(ClearFog.Density, WeatherFog.Density, BlendAlpha);
+		Out.StartDistance = FMath::Lerp(ClearFog.StartDistance, WeatherFog.StartDistance, BlendAlpha);
+		Out.MaxOpacity = FMath::Lerp(ClearFog.MaxOpacity, WeatherFog.MaxOpacity, BlendAlpha);
+		Out.Color = FMath::Lerp(ClearFog.Color, WeatherFog.Color, BlendAlpha);
+		return Out;
 	}
 }
 
@@ -80,7 +178,9 @@ void UMurimTimeWeatherSubsystem::Deinitialize()
 	CachedMpcAsset = nullptr;
 	CachedSunLight.Reset();
 	CachedMoonLight.Reset();
+	CachedSkyLight.Reset();
 	CachedHeightFog.Reset();
+	CachedCameraRig.Reset();
 	CachedValleyMistVfx.Reset();
 	CachedRainVfx.Reset();
 	CachedSnowVfx.Reset();
@@ -111,38 +211,67 @@ void UMurimTimeWeatherSubsystem::ResolveWorldBindings()
 
 	for (TActorIterator<AActor> It(World); It; ++It)
 	{
-		AActor* Actor = *It;
-		if (!Actor)
+		BindWorldActor(*It);
+	}
+
+	if (!CachedCameraRig.IsValid())
+	{
+		if (const AMurimGameMode* GM = World->GetAuthGameMode<AMurimGameMode>())
 		{
-			continue;
+			CachedCameraRig = GM->GetCameraRig();
 		}
-		if (Actor->ActorHasTag(MurimSceneTags::SunLight))
+	}
+}
+
+void UMurimTimeWeatherSubsystem::BindWorldActor(AActor* Actor)
+{
+	if (!Actor)
+	{
+		return;
+	}
+	if (Actor->ActorHasTag(MurimSceneTags::SunLight))
+	{
+		CachedSunLight = Cast<ADirectionalLight>(Actor);
+		return;
+	}
+	if (Actor->ActorHasTag(MurimSceneTags::MoonLight))
+	{
+		CachedMoonLight = Cast<ADirectionalLight>(Actor);
+		return;
+	}
+	if (Actor->ActorHasTag(MurimSceneTags::HeightFog))
+	{
+		CachedHeightFog = Cast<AExponentialHeightFog>(Actor);
+		return;
+	}
+	if (ASkyLight* SkyLight = Cast<ASkyLight>(Actor))
+	{
+		CachedSkyLight = SkyLight;
+		return;
+	}
+	if (AMurimCameraRig* Rig = Cast<AMurimCameraRig>(Actor))
+	{
+		CachedCameraRig = Rig;
+		return;
+	}
+
+	struct FVfxTagBinding
+	{
+		const FName* Tag;
+		TWeakObjectPtr<UNiagaraComponent>* Target;
+	};
+	const FVfxTagBinding VfxBindings[] = {
+		{&MurimSceneTags::ValleyMistVfx, &CachedValleyMistVfx},
+		{&MurimSceneTags::RainVfx, &CachedRainVfx},
+		{&MurimSceneTags::SnowVfx, &CachedSnowVfx},
+		{&MurimSceneTags::AutumnLeavesVfx, &CachedAutumnLeavesVfx},
+	};
+	for (const FVfxTagBinding& Entry : VfxBindings)
+	{
+		if (Actor->ActorHasTag(*Entry.Tag))
 		{
-			CachedSunLight = Cast<ADirectionalLight>(Actor);
-		}
-		else if (Actor->ActorHasTag(MurimSceneTags::MoonLight))
-		{
-			CachedMoonLight = Cast<ADirectionalLight>(Actor);
-		}
-		else if (Actor->ActorHasTag(MurimSceneTags::HeightFog))
-		{
-			CachedHeightFog = Cast<AExponentialHeightFog>(Actor);
-		}
-		else if (Actor->ActorHasTag(MurimSceneTags::ValleyMistVfx))
-		{
-			CachedValleyMistVfx = Actor->FindComponentByClass<UNiagaraComponent>();
-		}
-		else if (Actor->ActorHasTag(MurimSceneTags::RainVfx))
-		{
-			CachedRainVfx = Actor->FindComponentByClass<UNiagaraComponent>();
-		}
-		else if (Actor->ActorHasTag(MurimSceneTags::SnowVfx))
-		{
-			CachedSnowVfx = Actor->FindComponentByClass<UNiagaraComponent>();
-		}
-		else if (Actor->ActorHasTag(MurimSceneTags::AutumnLeavesVfx))
-		{
-			CachedAutumnLeavesVfx = Actor->FindComponentByClass<UNiagaraComponent>();
+			*Entry.Target = Actor->FindComponentByClass<UNiagaraComponent>();
+			return;
 		}
 	}
 }
@@ -422,15 +551,19 @@ void UMurimTimeWeatherSubsystem::PushSnapshotToMpc()
 void UMurimTimeWeatherSubsystem::UpdateLightingAndVfx()
 {
 	const FMurimWorldEnvironmentSnapshot& S = WeatherModel.GetSnapshot();
-	ApplyDirectionalLightFromVector(CachedSunLight.Get(), S.SunDirection, 8.5f);
-	ApplyDirectionalLightFromVector(CachedMoonLight.Get(), S.MoonDirection, 0.85f);
+	const float TimeOfDay01 = CachedMpcSnapshot.TimeOfDay01;
+	const float OvercastFactor = 1.0f - 0.68f * FMath::Clamp(CachedMpcSnapshot.CloudCoverage, 0.0f, 1.0f);
 
-	if (AExponentialHeightFog* FogActor = CachedHeightFog.Get())
+	UpdateCelestialLights(S, TimeOfDay01, OvercastFactor);
+	UpdateSkyLightAndFog(TimeOfDay01);
+
+	if (const AMurimCameraRig* Rig = ResolveCameraRigCached())
 	{
-		if (UExponentialHeightFogComponent* FogComp = FogActor->GetComponent())
-		{
-			FogComp->SetFogDensity(0.008f + 0.032f * CachedMpcSnapshot.MistDensity);
-		}
+		const FMurimCameraPose& Pose = Rig->GetPose();
+		UpdateVfxLocation(CachedValleyMistVfx.Get(), Pose, 450.0);
+		UpdateVfxLocation(CachedRainVfx.Get(), Pose, 2400.0);
+		UpdateVfxLocation(CachedSnowVfx.Get(), Pose, 2400.0);
+		UpdateVfxLocation(CachedAutumnLeavesVfx.Get(), Pose, 1600.0);
 	}
 
 	const float SimSpeed = S.bSimulationPaused
@@ -445,6 +578,103 @@ void UMurimTimeWeatherSubsystem::UpdateLightingAndVfx()
 	UpdateNiagaraSystem(CachedRainVfx.Get(), CachedMpcSnapshot.RainIntensity, SimSpeed, WindVec);
 	UpdateNiagaraSystem(CachedSnowVfx.Get(), CachedMpcSnapshot.SnowIntensity, SimSpeed, WindVec);
 	UpdateNiagaraSystem(CachedAutumnLeavesVfx.Get(), CachedMpcSnapshot.AutumnLeafFallActive, SimSpeed, WindVec);
+}
+
+void UMurimTimeWeatherSubsystem::UpdateCelestialLights(
+	const FMurimWorldEnvironmentSnapshot& Snapshot,
+	float TimeOfDay01,
+	float OvercastFactor)
+{
+	const FTimePhaseWeights W = ComputeTimePhaseWeights(TimeOfDay01);
+
+	const FLinearColor DawnColor(1.0f, 0.56f, 0.26f, 1.0f);
+	const FLinearColor DayColor(1.0f, 0.95f, 0.86f, 1.0f);
+	const FLinearColor DuskColor(1.0f, 0.44f, 0.18f, 1.0f);
+	const FLinearColor SunColor = (W.SunUp > 0.001f)
+		? (DayColor * W.Day + DawnColor * W.Dawn + DuskColor * W.Dusk) * (1.0f / W.SunUp)
+		: DayColor;
+	const float SunIntensity = (6.1f * W.Day + 3.55f * W.Twilight) * OvercastFactor;
+	const float MinSunZ = 0.175f * W.SunUp;
+	ApplyDirectionalLight(CachedSunLight.Get(), Snapshot.SunDirection, MinSunZ, SunIntensity, SunColor);
+
+	const FLinearColor MoonColor(0.48f, 0.66f, 1.0f, 1.0f);
+	const float MoonIntensity = 1.28f * W.Night * OvercastFactor;
+	const float MinMoonZ = 0.25f * W.Night;
+	ApplyDirectionalLight(CachedMoonLight.Get(), Snapshot.MoonDirection, MinMoonZ, MoonIntensity, MoonColor);
+}
+
+void UMurimTimeWeatherSubsystem::UpdateSkyLightAndFog(float TimeOfDay01)
+{
+	const FTimePhaseWeights W = ComputeTimePhaseWeights(TimeOfDay01);
+
+	if (ASkyLight* SkyLightActor = CachedSkyLight.Get())
+	{
+		if (USkyLightComponent* SkyComp = SkyLightActor->GetLightComponent())
+		{
+			const float OvercastAlpha = FMath::Clamp((CachedMpcSnapshot.CloudCoverage - 0.15f) / 0.85f, 0.0f, 1.0f);
+			const float ClearSkyInt = 0.85f * W.Day + 0.50f * W.Twilight + 0.16f * W.Night;
+			const FLinearColor ClearSkyCol =
+				FLinearColor(0.95f, 0.97f, 1.00f, 1.0f) * W.Day
+				+ FLinearColor(0.85f, 0.68f, 0.60f, 1.0f) * W.Twilight
+				+ FLinearColor(0.36f, 0.50f, 0.86f, 1.0f) * W.Night;
+
+			const float OvercastSkyInt = 0.62f * (1.0f - 0.72f * W.Night);
+			const FLinearColor OvercastSkyCol = FMath::Lerp(
+				FLinearColor(0.76f, 0.82f, 0.88f, 1.0f),
+				FLinearColor(0.30f, 0.42f, 0.72f, 1.0f),
+				W.Night);
+
+			SkyComp->SetIntensity(FMath::Lerp(ClearSkyInt, OvercastSkyInt, OvercastAlpha));
+			SkyComp->SetLightColor(FMath::Lerp(ClearSkyCol, OvercastSkyCol, OvercastAlpha));
+		}
+	}
+
+	if (AExponentialHeightFog* FogActor = CachedHeightFog.Get())
+	{
+		if (UExponentialHeightFogComponent* FogComp = FogActor->GetComponent())
+		{
+			const FFogTargetParams Fog = ComputeFogParams(W, CachedMpcSnapshot);
+			FogComp->SetFogDensity(Fog.Density);
+			FogComp->SetStartDistance(Fog.StartDistance);
+			FogComp->SetFogMaxOpacity(Fog.MaxOpacity);
+			FogComp->SetFogInscatteringColor(Fog.Color);
+		}
+	}
+}
+
+void UMurimTimeWeatherSubsystem::UpdateVfxLocation(
+	UNiagaraComponent* Comp,
+	const FMurimCameraPose& Pose,
+	double AltitudeOffsetCm) const
+{
+	if (!Comp)
+	{
+		return;
+	}
+	if (AActor* Owner = Comp->GetOwner())
+	{
+		const FVector TargetLoc(Pose.FocusXCm, Pose.FocusYCm, Pose.FocusZCm + AltitudeOffsetCm);
+		if (!TargetLoc.Equals(Owner->GetActorLocation(), 1.0))
+		{
+			Owner->SetActorLocation(TargetLoc);
+		}
+	}
+}
+
+AMurimCameraRig* UMurimTimeWeatherSubsystem::ResolveCameraRigCached()
+{
+	if (CachedCameraRig.IsValid())
+	{
+		return CachedCameraRig.Get();
+	}
+	if (const UWorld* World = GetWorld())
+	{
+		if (const AMurimGameMode* GM = World->GetAuthGameMode<AMurimGameMode>())
+		{
+			CachedCameraRig = GM->GetCameraRig();
+		}
+	}
+	return CachedCameraRig.Get();
 }
 
 void UMurimTimeWeatherSubsystem::UpdateNiagaraSystem(
