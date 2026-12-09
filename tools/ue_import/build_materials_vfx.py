@@ -111,6 +111,22 @@ def _set_usage(mat: unreal.Material, usage_name: str) -> None:
         MEL.set_material_usage(mat, getattr(unreal.MaterialUsage, usage_name))
 
 
+def _clear_material_expressions(mat: unreal.Material) -> None:
+    """Repeatedly clear expressions until empty (UE 5.8 single-call deletion can leave orphans)."""
+    for _ in range(12):
+        if MEL.get_num_material_expressions(mat) == 0:
+            break
+        MEL.delete_all_material_expressions(mat)
+
+
+def _clear_function_expressions(mf: unreal.MaterialFunction) -> None:
+    """Repeatedly clear function expressions until empty (prevents duplicate FunctionInput orphans)."""
+    for _ in range(12):
+        if MEL.get_num_material_expressions_in_function(mf) == 0:
+            break
+        MEL.delete_all_material_expressions_in_function(mf)
+
+
 def _node(owner, expr_cls, x: int = 0, y: int = 0, is_func: bool = False):
     if is_func:
         return MEL.create_material_expression_in_function(owner, expr_cls, x, y)
@@ -282,7 +298,7 @@ def build_mf_weather_surface(mpc: unreal.MaterialParameterCollection) -> unreal.
         unreal.MaterialFunction,
         unreal.MaterialFunctionFactoryNew(),
     )
-    MEL.delete_all_material_expressions_in_function(mf)
+    _clear_function_expressions(mf)
 
     # Function Inputs
     in_base = _node(mf, unreal.MaterialExpressionFunctionInput, -900, -300, is_func=True)
@@ -404,13 +420,101 @@ def _call_weather_fn(mat, mf: unreal.MaterialFunction, base_node, base_out: str,
     return fn
 
 
+def _apply_inline_weather_surface(
+    mat: unreal.Material,
+    mpc: unreal.MaterialParameterCollection,
+    base_node,
+    base_out: str,
+    rough_node,
+    rough_out: str,
+    norm_node,
+    norm_out: str,
+    x_offset: int = 220,
+):
+    """Inline Rain wetness & Winter snow/frost surface math (100% self-contained, SM5-safe)."""
+    mpc_wet = _mpc_param(mat, mpc, "Wetness", x_offset - 120, -420)
+    mpc_snow = _mpc_param(mat, mpc, "SnowCover", x_offset - 120, 220)
+    mpc_frost = _mpc_param(mat, mpc, "FrostLevel", x_offset - 120, 320)
+
+    wpos = _node(mat, unreal.MaterialExpressionWorldPosition, x_offset - 360, 500)
+    wpos_xy = _mask(mat, wpos, "", r=True, g=True, x=x_offset - 200, y=500)
+    wpos_uv = _mul(mat, wpos_xy, "", _const(mat, 0.00035, x_offset - 200, 580), "", x_offset - 60, 500)
+    snow_tex = _load_tex("/Game/Core/T_Weather_SnowBreakup_ORM")
+    snow_sample = _tex_sample(mat, snow_tex, unreal.MaterialSamplerType.SAMPLERTYPE_MASKS, clamp=False, x=x_offset + 80, y=500)
+    MEL.connect_material_expressions(wpos_uv, "", snow_sample, "UVs")
+
+    wet_darken = _lerp(
+        mat,
+        _const(mat, 1.0, x_offset + 40, -440),
+        "",
+        _const(mat, 0.58, x_offset + 40, -380),
+        "",
+        mpc_wet,
+        "",
+        x_offset + 180,
+        -380,
+    )
+    wet_base = _mul(mat, base_node, base_out, wet_darken, "", x_offset + 340, -300)
+    wet_rough = _lerp(
+        mat,
+        rough_node,
+        rough_out,
+        _const(mat, 0.18, x_offset + 40, -140),
+        "",
+        _mul(mat, mpc_wet, "", _const(mat, 0.85, x_offset + 40, -220), "", x_offset + 180, -180),
+        "",
+        x_offset + 340,
+        -120,
+    )
+
+    vnorm = _node(mat, unreal.MaterialExpressionVertexNormalWS, x_offset - 120, 680)
+    vnorm_z = _mask(mat, vnorm, "", b=True, x=x_offset + 40, y=680)
+    breakup_scaled = _mul(mat, snow_sample, "R", _const(mat, 0.35, x_offset + 180, 540), "", x_offset + 280, 560)
+    snow_height = _sub(
+        mat,
+        _add(mat, vnorm_z, "", breakup_scaled, "", x_offset + 380, 600),
+        "",
+        _const(mat, 0.52, x_offset + 380, 680),
+        "",
+        x_offset + 480,
+        600,
+    )
+    up_mask = _sat(mat, _mul(mat, snow_height, "", _const(mat, 3.2, x_offset + 480, 680), "", x_offset + 580, 600), "", x_offset + 680, 600)
+
+    snow_drive = _sat(
+        mat,
+        _add(mat, mpc_snow, "", _mul(mat, mpc_frost, "", _const(mat, 0.25, x_offset + 40, 360), "", x_offset + 180, 320), "", x_offset + 340, 260),
+        "",
+        x_offset + 480,
+        260,
+    )
+    snow_mask = _sat(mat, _mul(mat, up_mask, "", snow_drive, "", x_offset + 760, 360), "", x_offset + 860, 360)
+
+    snow_color = _const3(mat, 0.88, 0.90, 0.94, x_offset + 760, -240)
+    out_base = _lerp(mat, wet_base, "", snow_color, "", snow_mask, "", x_offset + 960, -260)
+    out_rough = _lerp(mat, wet_rough, "", _const(mat, 0.55, x_offset + 760, -40), "", snow_mask, "", x_offset + 960, -60)
+    flat_norm = _const3(mat, 0.0, 0.0, 1.0, x_offset + 760, 160)
+    out_norm = _lerp(
+        mat,
+        norm_node,
+        norm_out,
+        flat_norm,
+        "",
+        _mul(mat, snow_mask, "", _const(mat, 0.65, x_offset + 840, 220), "", x_offset + 920, 180),
+        "",
+        x_offset + 1020,
+        120,
+    )
+    return out_base, out_rough, out_norm
+
+
 # ---------------------------------------------------------------------------
 # 3. M_MurimLandscape (ART-001)
 # ---------------------------------------------------------------------------
 
 def build_m_murim_landscape(mpc: unreal.MaterialParameterCollection, mf_weather: unreal.MaterialFunction) -> unreal.Material:
     mat = _load_or_create("/Game/Core", "M_MurimLandscape", unreal.Material, unreal.MaterialFactoryNew())
-    MEL.delete_all_material_expressions(mat)
+    _clear_material_expressions(mat)
     mat.set_editor_property("blend_mode", unreal.BlendMode.BLEND_OPAQUE)
     mat.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_DEFAULT_LIT)
     _set_usage(mat, "MATUSAGE_LANDSCAPE")
@@ -419,6 +523,7 @@ def build_m_murim_landscape(mpc: unreal.MaterialParameterCollection, mf_weather:
     coords.set_editor_property("mapping_scale", 0.08)
 
     zones = ["Meadow", "Bench", "Rock", "Woodland", "Streambed"]
+    zone_rough = {"Meadow": 0.82, "Bench": 0.78, "Rock": 0.72, "Woodland": 0.85, "Streambed": 0.55}
 
     blend_base = _node(mat, unreal.MaterialExpressionLandscapeLayerBlend, -200, -300)
     blend_rough = _node(mat, unreal.MaterialExpressionLandscapeLayerBlend, -200, 0)
@@ -442,19 +547,23 @@ def build_m_murim_landscape(mpc: unreal.MaterialParameterCollection, mf_weather:
     tint_rgb = _mask(mat, mpc_tint, "", r=True, g=True, b=True, x=-840, y=-560)
     subtle_tint = _lerp(mat, _const3(mat, 1.0, 1.0, 1.0, -840, -480), "", tint_rgb, "", _const(mat, 0.22, -840, -400), "", -680, -500)
 
+    # SM5-safe texture budget: 5 biome albedos + 2 shared normals + 1 shared ORM + 1 snow breakup = 9 textures (1 shared sampler)
+    t_norm_soft = _load_tex("/Game/Environment/Assets/Ground/T_Ground_Meadow_N")
+    t_norm_rock = _load_tex("/Game/Environment/Assets/Ground/T_Ground_Rock_N")
+    t_orm_shared = _load_tex("/Game/Environment/Assets/Ground/T_Ground_Meadow_ORM")
+
+    sn_soft = _tex_sample(mat, t_norm_soft, unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL, clamp=False, x=-900, y=820)
+    sn_rock = _tex_sample(mat, t_norm_rock, unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL, clamp=False, x=-900, y=980)
+    so_shared = _tex_sample(mat, t_orm_shared, unreal.MaterialSamplerType.SAMPLERTYPE_MASKS, clamp=False, x=-900, y=1140)
+    MEL.connect_material_expressions(coords, "", sn_soft, "UVs")
+    MEL.connect_material_expressions(coords, "", sn_rock, "UVs")
+    MEL.connect_material_expressions(coords, "", so_shared, "UVs")
+
     for idx, z in enumerate(zones):
-        y0 = -400 + idx * 240
+        y0 = -400 + idx * 200
         tex_d = _load_tex(f"/Game/Environment/Assets/Ground/T_Ground_{z}_D")
-        tex_n = _load_tex(f"/Game/Environment/Assets/Ground/T_Ground_{z}_N")
-        tex_orm = _load_tex(f"/Game/Environment/Assets/Ground/T_Ground_{z}_ORM")
-
         sd = _tex_sample(mat, tex_d, unreal.MaterialSamplerType.SAMPLERTYPE_COLOR, clamp=False, x=-900, y=y0)
-        sn = _tex_sample(mat, tex_n, unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL, clamp=False, x=-900, y=y0 + 80)
-        so = _tex_sample(mat, tex_orm, unreal.MaterialSamplerType.SAMPLERTYPE_MASKS, clamp=False, x=-900, y=y0 + 160)
-
         MEL.connect_material_expressions(coords, "", sd, "UVs")
-        MEL.connect_material_expressions(coords, "", sn, "UVs")
-        MEL.connect_material_expressions(coords, "", so, "UVs")
 
         if z in ("Meadow", "Woodland"):
             tinted = _mul(mat, sd, "RGB", subtle_tint, "", -600, y0)
@@ -462,18 +571,26 @@ def build_m_murim_landscape(mpc: unreal.MaterialParameterCollection, mf_weather:
         else:
             MEL.connect_material_expressions(sd, "RGB", blend_base, f"Layer {z}")
 
-        MEL.connect_material_expressions(so, "G", blend_rough, f"Layer {z}")
-        MEL.connect_material_expressions(sn, "RGB", blend_norm, f"Layer {z}")
+        rz = _mul(mat, so_shared, "G", _const(mat, zone_rough[z], -700, y0 + 80), "", -540, y0 + 80)
+        MEL.connect_material_expressions(rz, "", blend_rough, f"Layer {z}")
+        sn_src = sn_rock if z in ("Rock", "Streambed") else sn_soft
+        MEL.connect_material_expressions(sn_src, "RGB", blend_norm, f"Layer {z}")
 
-    wf = _call_weather_fn(mat, mf_weather, blend_base, "", blend_rough, "", blend_norm, "", x=220, y=0)
-    MEL.connect_material_property(wf, "OutBaseColor", unreal.MaterialProperty.MP_BASE_COLOR)
-    MEL.connect_material_property(wf, "OutRoughness", unreal.MaterialProperty.MP_ROUGHNESS)
-    MEL.connect_material_property(wf, "OutNormal", unreal.MaterialProperty.MP_NORMAL)
+    out_base, out_rough, out_norm = _apply_inline_weather_surface(
+        mat, mpc, blend_base, "", blend_rough, "", blend_norm, "", x_offset=220
+    )
+    MEL.connect_material_property(out_base, "", unreal.MaterialProperty.MP_BASE_COLOR)
+    MEL.connect_material_property(out_rough, "", unreal.MaterialProperty.MP_ROUGHNESS)
+    MEL.connect_material_property(out_norm, "", unreal.MaterialProperty.MP_NORMAL)
     MEL.connect_material_property(_const(mat, 0.0, 220, 260), "", unreal.MaterialProperty.MP_METALLIC)
 
     MEL.recompile_material(mat)
     _save_asset(mat, "/Game/Core/M_MurimLandscape")
-    unreal.log("[ARCH-006] Built /Game/Core/M_MurimLandscape.")
+    stats = MEL.get_statistics(mat)
+    unreal.log(
+        f"[ARCH-006] Built /Game/Core/M_MurimLandscape (SM5-safe 9 textures, "
+        f"PS={stats.num_pixel_shader_instructions}, PTex={stats.num_pixel_texture_samples})."
+    )
     return mat
 
 
@@ -483,7 +600,7 @@ def build_m_murim_landscape(mpc: unreal.MaterialParameterCollection, mf_weather:
 
 def build_m_murim_water(mpc: unreal.MaterialParameterCollection) -> unreal.Material:
     mat = _load_or_create("/Game/Core", "M_MurimWater", unreal.Material, unreal.MaterialFactoryNew())
-    MEL.delete_all_material_expressions(mat)
+    _clear_material_expressions(mat)
     mat.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
     mat.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_DEFAULT_LIT)
     if hasattr(unreal, "TranslucencyLightingMode"):
@@ -575,7 +692,7 @@ def build_m_murim_water(mpc: unreal.MaterialParameterCollection) -> unreal.Mater
 
 def build_m_murim_foliage(mpc: unreal.MaterialParameterCollection, mf_weather: unreal.MaterialFunction) -> unreal.Material:
     mat = _load_or_create("/Game/Core", "M_MurimFoliage", unreal.Material, unreal.MaterialFactoryNew())
-    MEL.delete_all_material_expressions(mat)
+    _clear_material_expressions(mat)
     mat.set_editor_property("blend_mode", unreal.BlendMode.BLEND_MASKED)
     mat.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_TWO_SIDED_FOLIAGE)
     mat.set_editor_property("two_sided", True)
@@ -704,7 +821,7 @@ def build_m_murim_foliage(mpc: unreal.MaterialParameterCollection, mf_weather: u
 
 def build_m_murim_rock(mf_weather: unreal.MaterialFunction) -> unreal.Material:
     mat = _load_or_create("/Game/Core", "M_MurimRock", unreal.Material, unreal.MaterialFactoryNew())
-    MEL.delete_all_material_expressions(mat)
+    _clear_material_expressions(mat)
     mat.set_editor_property("blend_mode", unreal.BlendMode.BLEND_OPAQUE)
     mat.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_DEFAULT_LIT)
     _set_usage(mat, "MATUSAGE_INSTANCED_STATIC_MESHES")
@@ -752,7 +869,7 @@ def build_m_murim_rock(mf_weather: unreal.MaterialFunction) -> unreal.Material:
 
 def build_m_murim_sky_cloud(mpc: unreal.MaterialParameterCollection) -> unreal.Material:
     mat = _load_or_create("/Game/Core", "M_MurimSkyCloud", unreal.Material, unreal.MaterialFactoryNew())
-    MEL.delete_all_material_expressions(mat)
+    _clear_material_expressions(mat)
     mat.set_editor_property("material_domain", unreal.MaterialDomain.MD_VOLUME)
     mat.set_editor_property("blend_mode", unreal.BlendMode.BLEND_ADDITIVE)
     _set_usage(mat, "MATUSAGE_VOLUMETRIC_CLOUD")
@@ -800,7 +917,7 @@ def build_m_murim_sky_cloud(mpc: unreal.MaterialParameterCollection) -> unreal.M
 
 def build_vfx_materials() -> Dict[str, unreal.MaterialInstanceConstant]:
     mat = _load_or_create("/Game/VFX", "M_VFX_ParticleSprite", unreal.Material, unreal.MaterialFactoryNew())
-    MEL.delete_all_material_expressions(mat)
+    _clear_material_expressions(mat)
     mat.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
     mat.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
     _set_usage(mat, "MATUSAGE_NIAGARA_SPRITES")
