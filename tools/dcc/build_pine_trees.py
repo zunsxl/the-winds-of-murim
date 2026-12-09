@@ -28,16 +28,8 @@ SCRIPT_DIR = Path(__file__).resolve().parent
 if str(SCRIPT_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPT_DIR))
 
-from common_fbx import (
-    add_bent_card,
-    add_domed_pad,
-    add_tapered_tube,
-    create_capsule_collision,
-    export_ue5_fbx,
-    finalize_render_mesh,
-    parse_script_args,
-    reset_scene_cm,
-)
+from common_fbx import add_bent_card, add_domed_pad, add_tapered_tube, normalize_foliage_bounds
+from common_fbx import create_capsule_collision, export_ue5_fbx, finalize_render_mesh, parse_script_args, reset_scene_cm
 
 # ArtSource/ART_README.md §3.1 T_Leaf_Pine_D.png 2x2 dense warm evergreen bough grid
 PINE_BOUGH_UVS = [
@@ -316,17 +308,7 @@ def build_pine_variant(
     )
 
     # Normalize exact vertical span [0.0, height_m] (zero horizontal crushing!)
-    zs = [v.co.z for v in bm.verts]
-    z_min, z_max = min(zs), max(zs)
-    z_scale = height_m / max(z_max - z_min, 1e-4)
-    for v in bm.verts:
-        v.co.z = (v.co.z - z_min) * z_scale
-    cur_r = max(math.hypot(v.co.x, v.co.y) for v in bm.verts)
-    if cur_r > max_radius_m * 0.98:
-        r_scale = (max_radius_m * 0.97) / cur_r
-        for v in bm.verts:
-            v.co.x *= r_scale
-            v.co.y *= r_scale
+    normalize_foliage_bounds(bm, height_m, max_radius_m, radius_trigger=0.98, radius_target=0.97)
 
     # Outward/upward hemispherical normal function for pine pads (LINT-ART-09)
     crown_origin = Vector((trunk_pts[-1].x * 0.4, trunk_pts[-1].y * 0.4, height_m * 0.40))

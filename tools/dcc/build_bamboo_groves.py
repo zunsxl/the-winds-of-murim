@@ -31,14 +31,8 @@ SCRIPT_DIR = Path(__file__).resolve().parent
 if str(SCRIPT_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPT_DIR))
 
-from common_fbx import (
-    add_tapered_tube,
-    create_capsule_collision,
-    export_ue5_fbx,
-    finalize_render_mesh,
-    parse_script_args,
-    reset_scene_cm,
-)
+from common_fbx import add_tapered_tube, create_capsule_collision, normalize_foliage_bounds
+from common_fbx import export_ue5_fbx, finalize_render_mesh, parse_script_args, reset_scene_cm
 
 # ArtSource/ART_README.md §3.1 T_Bamboo_CulmLeaf_D.png (V_blender = 1.0 - V_image)
 # Left strip: segmented jade culm. Right region: 3 wide (~2.28:1) arching lance-leaf sprays.
@@ -312,18 +306,7 @@ def build_bamboo_variant(
                 )
 
     # Normalize exact vertical span [0, height_m]; keep horizontal radius naturally <= max_radius_m (zero crush!)
-    zs = [v.co.z for v in bm.verts]
-    z_min, z_max = min(zs), max(zs)
-    z_scale = height_m / max(z_max - z_min, 1e-4)
-    for v in bm.verts:
-        v.co.z = (v.co.z - z_min) * z_scale
-
-    cur_r = max(math.hypot(v.co.x, v.co.y) for v in bm.verts)
-    if cur_r > max_radius_m * 0.98:
-        r_scale = (max_radius_m * 0.97) / cur_r
-        for v in bm.verts:
-            v.co.x *= r_scale
-            v.co.y *= r_scale
+    normalize_foliage_bounds(bm, height_m, max_radius_m, radius_trigger=0.98, radius_target=0.97)
 
     # Outward/upward hemispherical normal function for feathery bamboo plumes (LINT-ART-09)
     crown_origin = Vector((0.0, 0.0, height_m * 0.50))

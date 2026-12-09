@@ -9,31 +9,16 @@ from __future__ import annotations
 
 import argparse
 import os
-import shutil
 import subprocess
 import sys
 from pathlib import Path
-from typing import Dict, List
+from typing import List
 
+SCRIPT_DIR = Path(__file__).resolve().parent
+if str(SCRIPT_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPT_DIR))
 
-def load_env_local(repo_root: Path) -> Dict[str, str]:
-    env_map: Dict[str, str] = {}
-    for candidate in (repo_root / ".env.local", repo_root.parent / "the-winds-of-murim" / ".env.local"):
-        if candidate.is_file():
-            for raw_line in candidate.read_text(encoding="utf-8", errors="replace").splitlines():
-                line = raw_line.strip()
-                if not line or line.startswith("#") or "=" not in line:
-                    continue
-                k, v = line.split("=", 1)
-                env_map[k.strip()] = v.strip().strip('"').strip("'")
-            break
-    return env_map
-
-
-def to_tool_path(p: Path, is_windows_exe: bool) -> str:
-    if is_windows_exe and shutil.which("wslpath"):
-        return subprocess.check_output(["wslpath", "-w", str(p.resolve())], text=True).strip()
-    return str(p.resolve())
+from dcc_env import load_env_local, to_tool_path  # noqa: E402
 
 
 def run_blender_script(

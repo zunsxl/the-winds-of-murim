@@ -59,6 +59,14 @@ from typing import Dict, List, Tuple
 
 import unreal
 
+_SCRIPT_DIR = Path(__file__).resolve().parent
+for _p in (_SCRIPT_DIR, _SCRIPT_DIR.parent):
+    if str(_p) not in sys.path:
+        sys.path.insert(0, str(_p))
+
+from terrain_spline import catmull_rom_samples as _catmull_rom_samples  # noqa: E402
+from ue_common import ensure_dir as _ensure_dir, load_or_create_asset as _load_or_create, save_asset as _save_asset  # noqa: E402
+
 EAL = unreal.EditorAssetLibrary
 ASSET_TOOLS = unreal.AssetToolsHelpers.get_asset_tools()
 MEL = unreal.MaterialEditingLibrary
@@ -167,36 +175,6 @@ def _read_png_grayscale(path: Path) -> Tuple[int, int, int, bytes]:
         src_idx += stride
 
     return width, height, bit_depth, bytes(out)
-
-
-def _catmull_rom_samples(
-    waypoints: List[List[float]], samples_per_seg: int = 18
-) -> List[Tuple[float, float, float, float]]:
-    """Evaluate Catmull-Rom stream centerline identically to generate_home_valley.py & build_water_meshes.py."""
-    pts = [tuple(float(v) for v in w) for w in waypoints]
-    n = len(pts)
-    out: List[Tuple[float, float, float, float]] = []
-    for i in range(n - 1):
-        p0 = pts[max(0, i - 1)]
-        p1 = pts[i]
-        p2 = pts[i + 1]
-        p3 = pts[min(n - 1, i + 2)]
-        count = samples_per_seg + (1 if i == n - 2 else 0)
-        for s in range(count):
-            t = s / float(samples_per_seg)
-            t2 = t * t
-            t3 = t2 * t
-            vals = []
-            for k in range(4):
-                v = 0.5 * (
-                    2.0 * p1[k]
-                    + (-p0[k] + p2[k]) * t
-                    + (2.0 * p0[k] - 5.0 * p1[k] + 4.0 * p2[k] - p3[k]) * t2
-                    + (-p0[k] + 3.0 * p1[k] - 3.0 * p2[k] + p3[k]) * t3
-                )
-                vals.append(v)
-            out.append((vals[0], vals[1], vals[2], vals[3]))
-    return out
 
 
 class TerrainFieldSampler:
@@ -331,29 +309,6 @@ class TerrainFieldSampler:
 # ---------------------------------------------------------------------------
 # Asset & World Helpers
 # ---------------------------------------------------------------------------
-
-def _ensure_dir(pkg_dir: str) -> None:
-    if not EAL.does_directory_exist(pkg_dir):
-        EAL.make_directory(pkg_dir)
-
-
-def _load_or_create(pkg_dir: str, asset_name: str, asset_class, factory):
-    _ensure_dir(pkg_dir)
-    full_path = f"{pkg_dir}/{asset_name}"
-    existing = EAL.load_asset(full_path) if EAL.does_asset_exist(full_path) else None
-    if existing is not None and isinstance(existing, asset_class):
-        return existing
-    if EAL.does_asset_exist(full_path):
-        EAL.delete_asset(full_path)
-    created = ASSET_TOOLS.create_asset(asset_name, pkg_dir, asset_class, factory)
-    if created is None:
-        raise RuntimeError(f"Failed to create asset {full_path}")
-    return created
-
-
-def _save_asset(asset, label: str) -> None:
-    if not EAL.save_loaded_asset(asset, only_if_is_dirty=False):
-        raise RuntimeError(f"Failed to save asset: {label}")
 
 
 def _load_required(path: str):
