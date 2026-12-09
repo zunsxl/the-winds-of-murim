@@ -16,6 +16,7 @@ Select a role via `/agents`, `agy --agent <name>`, or `invoke_subagent`:
 - `implementer` — Headless `MurimCore` C++20, `MurimGame` runtime/UI (with UI render checkpoints), Part 2 coupling hooks, `Content/Data/*.json`, and `T-*`/`PT-*` harnesses in isolated worktrees.
 - `technical-artist` — Headless Blender `bpy` (with contact-sheet render checkpoints & hybrid `ArtSource/Raw3D/` sourcing), Gaea/terrain, `_ORM` packing, `LINT-ART-*`, headless UE5 Python import (with bounds & look-dev swatch checks), Master Materials, PCG, VFX, and lighting.
 - `art-reviewer` — Mandatory read-only cold likeness, framing & provenance review (`PROC-004`) before locking `Tier 2: Production` baselines.
+- `code-reviewer` — Active engineering code review across C++20, Python/shell tooling, tests, and JSON configs: enforces strong engineering practices, eliminates redundancy (DRY), optimizes hot paths, verifies via quality gates/tests, and pushes fixes & reviews to PRs.
 
 ## Workspace Skills (`.agents/skills/`)
 
