@@ -27,9 +27,10 @@ namespace
 		RainWithRipples,
 		Snow,
 		AutumnLeaves2x2SubUV,
-		SpringPetals,
-		WindGusts,
-		DuskFireflies
+		BlossomPetals2x2SubUV,
+		SunlitMotes,
+		Fireflies,
+		WindGustStreaks
 	};
 
 	struct FEmitterRecipe
@@ -57,33 +58,27 @@ namespace
 
 	EMurimWeatherVfxKind ParseVfxKind(const FString& SystemKind)
 	{
-		if (SystemKind.Equals(TEXT("Mist"), ESearchCase::IgnoreCase))
+		struct FKindEntry
 		{
-			return EMurimWeatherVfxKind::Mist;
-		}
-		if (SystemKind.Equals(TEXT("RainWithRipples"), ESearchCase::IgnoreCase))
+			const TCHAR* Name;
+			EMurimWeatherVfxKind Kind;
+		};
+		static constexpr FKindEntry KindTable[] = {
+			{TEXT("Mist"), EMurimWeatherVfxKind::Mist},
+			{TEXT("RainWithRipples"), EMurimWeatherVfxKind::RainWithRipples},
+			{TEXT("Snow"), EMurimWeatherVfxKind::Snow},
+			{TEXT("AutumnLeaves2x2SubUV"), EMurimWeatherVfxKind::AutumnLeaves2x2SubUV},
+			{TEXT("BlossomPetals2x2SubUV"), EMurimWeatherVfxKind::BlossomPetals2x2SubUV},
+			{TEXT("SunlitMotes"), EMurimWeatherVfxKind::SunlitMotes},
+			{TEXT("Fireflies"), EMurimWeatherVfxKind::Fireflies},
+			{TEXT("WindGustStreaks"), EMurimWeatherVfxKind::WindGustStreaks},
+		};
+		for (const FKindEntry& Entry : KindTable)
 		{
-			return EMurimWeatherVfxKind::RainWithRipples;
-		}
-		if (SystemKind.Equals(TEXT("Snow"), ESearchCase::IgnoreCase))
-		{
-			return EMurimWeatherVfxKind::Snow;
-		}
-		if (SystemKind.Equals(TEXT("AutumnLeaves2x2SubUV"), ESearchCase::IgnoreCase))
-		{
-			return EMurimWeatherVfxKind::AutumnLeaves2x2SubUV;
-		}
-		if (SystemKind.Equals(TEXT("SpringPetals"), ESearchCase::IgnoreCase))
-		{
-			return EMurimWeatherVfxKind::SpringPetals;
-		}
-		if (SystemKind.Equals(TEXT("WindGusts"), ESearchCase::IgnoreCase))
-		{
-			return EMurimWeatherVfxKind::WindGusts;
-		}
-		if (SystemKind.Equals(TEXT("DuskFireflies"), ESearchCase::IgnoreCase))
-		{
-			return EMurimWeatherVfxKind::DuskFireflies;
+			if (SystemKind.Equals(Entry.Name, ESearchCase::IgnoreCase))
+			{
+				return Entry.Kind;
+			}
 		}
 		return EMurimWeatherVfxKind::Invalid;
 	}
@@ -651,16 +646,16 @@ namespace
 		FEmitterRecipe R;
 		R.EmitterName = TEXT("ValleyMist");
 		R.MaxParticles = MaxParticles;
-		R.LifetimeMin = 12.0f;
-		R.LifetimeMax = 16.0f;
-		R.SpawnRate = FMath::Min(38.0f, static_cast<float>(MaxParticles) / 14.0f);
-		R.SpriteSize = FVector2f(900.0f, 420.0f);
-		R.BoxSize = FVector3f(5600.0f, 5600.0f, 350.0f);
-		R.BaseVelocity = FVector3f(18.0f, 10.0f, 4.0f);
-		R.WindScale = 120.0f;
-		R.CurlStrength = 28.0f;
-		R.CurlFrequency = 0.08f;
-		R.BaseColor = FLinearColor(0.84f, 0.89f, 0.94f, 0.10f);
+		R.LifetimeMin = 14.0f;
+		R.LifetimeMax = 20.0f;
+		R.SpawnRate = FMath::Min(28.0f, static_cast<float>(MaxParticles) / 16.0f);
+		R.SpriteSize = FVector2f(1150.0f, 480.0f);
+		R.BoxSize = FVector3f(7200.0f, 7200.0f, 420.0f);
+		R.BaseVelocity = FVector3f(14.0f, 8.0f, 2.5f);
+		R.WindScale = 95.0f;
+		R.CurlStrength = 22.0f;
+		R.CurlFrequency = 0.06f;
+		R.BaseColor = FLinearColor(0.86f, 0.90f, 0.95f, 0.08f);
 		return R;
 	}
 
@@ -674,23 +669,23 @@ namespace
 			R.LifetimeMin = 1.0f;
 			R.LifetimeMax = 1.25f;
 			R.SpawnRate = FMath::Min(2800.0f, static_cast<float>(MaxParticles) / 1.15f);
-			R.SpriteSize = FVector2f(9.0f, 185.0f);
+			R.SpriteSize = FVector2f(7.5f, 195.0f);
 			R.BoxSize = FVector3f(3800.0f, 3800.0f, 200.0f);
-			R.BaseVelocity = FVector3f(0.0f, 0.0f, -1900.0f);
+			R.BaseVelocity = FVector3f(0.0f, 0.0f, -1950.0f);
 			R.WindScale = 450.0f;
-			R.BaseColor = FLinearColor(0.82f, 0.88f, 0.95f, 0.36f);
+			R.BaseColor = FLinearColor(0.82f, 0.88f, 0.95f, 0.34f);
 			R.Alignment = ENiagaraSpriteAlignment::VelocityAligned;
 			return R;
 		}
 		R.EmitterName = TEXT("SplashRipples");
-		R.LifetimeMin = 0.38f;
-		R.LifetimeMax = 0.52f;
-		R.SpawnRate = FMath::Min(1800.0f, static_cast<float>(MaxParticles) / 0.5f);
-		R.SpriteSize = FVector2f(24.0f, 24.0f);
-		R.BoxSize = FVector3f(3400.0f, 3400.0f, 180.0f);
+		R.LifetimeMin = 0.28f;
+		R.LifetimeMax = 0.62f;
+		R.SpawnRate = FMath::Min(1650.0f, static_cast<float>(MaxParticles) / 0.45f);
+		R.SpriteSize = FVector2f(22.0f, 22.0f);
+		R.BoxSize = FVector3f(3600.0f, 3600.0f, 180.0f);
 		R.BoxOffset = FVector3f(0.0f, 0.0f, -2300.0f);
 		R.BaseVelocity = FVector3f::ZeroVector;
-		R.BaseColor = FLinearColor(0.86f, 0.92f, 0.98f, 0.50f);
+		R.BaseColor = FLinearColor(0.86f, 0.92f, 0.98f, 0.48f);
 		R.Alignment = ENiagaraSpriteAlignment::CustomAlignment;
 		R.FacingMode = ENiagaraSpriteFacingMode::CustomFacingVector;
 		R.bHorizontalFlat = true;
@@ -736,16 +731,16 @@ namespace
 		return R;
 	}
 
-	FEmitterRecipe MakeSpringPetalsRecipe(int32 MaxParticles)
+	FEmitterRecipe MakeBlossomPetalsRecipe(int32 MaxParticles)
 	{
 		FEmitterRecipe R;
-		R.EmitterName = TEXT("SpringPetals");
+		R.EmitterName = TEXT("BlossomPetals");
 		R.MaxParticles = MaxParticles;
 		R.LifetimeMin = 7.5f;
 		R.LifetimeMax = 11.0f;
-		R.SpawnRate = FMath::Min(38.0f, static_cast<float>(MaxParticles) / 9.5f);
+		R.SpawnRate = FMath::Min(85.0f, static_cast<float>(MaxParticles) / 9.5f);
 		R.SpriteSize = FVector2f(18.0f, 18.0f);
-		R.BoxSize = FVector3f(4200.0f, 4200.0f, 360.0f);
+		R.BoxSize = FVector3f(5200.0f, 5200.0f, 450.0f);
 		R.BaseVelocity = FVector3f(22.0f, 14.0f, -52.0f);
 		R.WindScale = 240.0f;
 		R.CurlStrength = 85.0f;
@@ -756,40 +751,58 @@ namespace
 		return R;
 	}
 
-	FEmitterRecipe MakeWindGustsRecipe(int32 MaxParticles)
+	FEmitterRecipe MakeSunlitMotesRecipe(int32 MaxParticles)
 	{
 		FEmitterRecipe R;
-		R.EmitterName = TEXT("WindGusts");
+		R.EmitterName = TEXT("SunlitMotes");
 		R.MaxParticles = MaxParticles;
-		R.LifetimeMin = 2.6f;
-		R.LifetimeMax = 4.2f;
-		R.SpawnRate = FMath::Min(42.0f, static_cast<float>(MaxParticles) / 3.5f);
-		R.SpriteSize = FVector2f(22.0f, 420.0f);
-		R.BoxSize = FVector3f(5400.0f, 5400.0f, 420.0f);
-		R.BaseVelocity = FVector3f(140.0f, 80.0f, 6.0f);
-		R.WindScale = 640.0f;
-		R.CurlStrength = 55.0f;
-		R.CurlFrequency = 0.14f;
-		R.BaseColor = FLinearColor(0.95f, 0.96f, 0.92f, 0.22f);
-		R.Alignment = ENiagaraSpriteAlignment::VelocityAligned;
+		R.LifetimeMin = 6.0f;
+		R.LifetimeMax = 10.0f;
+		R.SpawnRate = FMath::Min(75.0f, static_cast<float>(MaxParticles) / 8.0f);
+		R.SpriteSize = FVector2f(14.0f, 14.0f);
+		R.BoxSize = FVector3f(4800.0f, 4800.0f, 650.0f);
+		R.BaseVelocity = FVector3f(6.0f, 4.0f, 10.0f);
+		R.WindScale = 65.0f;
+		R.CurlStrength = 48.0f;
+		R.CurlFrequency = 0.25f;
+		R.BaseColor = FLinearColor(1.00f, 0.93f, 0.72f, 0.55f);
 		return R;
 	}
 
 	FEmitterRecipe MakeFirefliesRecipe(int32 MaxParticles)
 	{
 		FEmitterRecipe R;
-		R.EmitterName = TEXT("DuskFireflies");
+		R.EmitterName = TEXT("Fireflies");
 		R.MaxParticles = MaxParticles;
 		R.LifetimeMin = 5.5f;
 		R.LifetimeMax = 9.0f;
-		R.SpawnRate = FMath::Min(32.0f, static_cast<float>(MaxParticles) / 7.2f);
-		R.SpriteSize = FVector2f(26.0f, 26.0f);
-		R.BoxSize = FVector3f(4800.0f, 4800.0f, 280.0f);
+		R.SpawnRate = FMath::Min(48.0f, static_cast<float>(MaxParticles) / 7.2f);
+		R.SpriteSize = FVector2f(22.0f, 22.0f);
+		R.BoxSize = FVector3f(5600.0f, 5600.0f, 260.0f);
 		R.BaseVelocity = FVector3f(0.0f, 0.0f, 12.0f);
 		R.WindScale = 45.0f;
 		R.CurlStrength = 75.0f;
 		R.CurlFrequency = 0.52f;
-		R.BaseColor = FLinearColor(1.00f, 0.82f, 0.34f, 0.92f);
+		R.BaseColor = FLinearColor(1.00f, 0.80f, 0.30f, 0.90f);
+		return R;
+	}
+
+	FEmitterRecipe MakeWindGustStreaksRecipe(int32 MaxParticles)
+	{
+		FEmitterRecipe R;
+		R.EmitterName = TEXT("WindGustStreaks");
+		R.MaxParticles = MaxParticles;
+		R.LifetimeMin = 2.4f;
+		R.LifetimeMax = 4.0f;
+		R.SpawnRate = FMath::Min(55.0f, static_cast<float>(MaxParticles) / 3.2f);
+		R.SpriteSize = FVector2f(26.0f, 460.0f);
+		R.BoxSize = FVector3f(5800.0f, 5800.0f, 420.0f);
+		R.BaseVelocity = FVector3f(140.0f, 80.0f, 6.0f);
+		R.WindScale = 680.0f;
+		R.CurlStrength = 55.0f;
+		R.CurlFrequency = 0.14f;
+		R.BaseColor = FLinearColor(0.95f, 0.96f, 0.92f, 0.22f);
+		R.Alignment = ENiagaraSpriteAlignment::VelocityAligned;
 		return R;
 	}
 
@@ -803,12 +816,14 @@ namespace
 				return MakeRainRecipe(MaxParticles, bSecondaryRipples);
 			case EMurimWeatherVfxKind::Snow:
 				return MakeSnowRecipe(MaxParticles);
-			case EMurimWeatherVfxKind::SpringPetals:
-				return MakeSpringPetalsRecipe(MaxParticles);
-			case EMurimWeatherVfxKind::WindGusts:
-				return MakeWindGustsRecipe(MaxParticles);
-			case EMurimWeatherVfxKind::DuskFireflies:
+			case EMurimWeatherVfxKind::BlossomPetals2x2SubUV:
+				return MakeBlossomPetalsRecipe(MaxParticles);
+			case EMurimWeatherVfxKind::SunlitMotes:
+				return MakeSunlitMotesRecipe(MaxParticles);
+			case EMurimWeatherVfxKind::Fireflies:
 				return MakeFirefliesRecipe(MaxParticles);
+			case EMurimWeatherVfxKind::WindGustStreaks:
+				return MakeWindGustStreaksRecipe(MaxParticles);
 			default:
 				return MakeLeavesRecipe(MaxParticles);
 		}

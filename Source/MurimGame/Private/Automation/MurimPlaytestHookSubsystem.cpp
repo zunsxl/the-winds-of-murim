@@ -1,4 +1,5 @@
 #include "Automation/MurimPlaytestHookSubsystem.h"
+#include "Algo/Sort.h"
 #include "Camera/MurimCameraRig.h"
 #include "Camera/MurimPlayerController.h"
 #include "Camera/PlayerCameraManager.h"
@@ -16,10 +17,15 @@
 #include "HAL/FileManager.h"
 #include "HAL/PlatformTime.h"
 #include "ImageUtils.h"
+#include "Materials/MaterialInterface.h"
 #include "Misc/CommandLine.h"
 #include "Misc/CoreDelegates.h"
 #include "Misc/FileHelper.h"
+#include "Misc/PackageName.h"
 #include "Misc/Paths.h"
+#include "NiagaraComponent.h"
+#include "NiagaraParameterStore.h"
+#include "NiagaraTypes.h"
 #include "RHIStats.h"
 #include "RenderTimer.h"
 #include "RenderingThread.h"
@@ -183,6 +189,9 @@ void UMurimPlaytestHookSubsystem::Deinitialize()
 	}
 	bWaitingForScreenshot = false;
 	bScreenshotCallbackCompleted = false;
+	bMotionPairPendingWait = false;
+	bMotionPairPendingSecondCapture = false;
+	PendingMotionPairSecondPath.Reset();
 	PendingScreenshotPath.Reset();
 	WorkingBitmap.Reset();
 	WorkingPngBytes.Reset();
@@ -306,6 +315,7 @@ bool ParseStepObject(const FJsonObject& Obj, FMurimPlaytestStep& OutStep)
 	Obj.TryGetStringField(TEXT("output"), OutStep.OutputName);
 	Obj.TryGetNumberField(TEXT("durationSec"), OutStep.DurationSec);
 	Obj.TryGetNumberField(TEXT("frames"), OutStep.WaitFrames);
+	Obj.TryGetNumberField(TEXT("ticks"), OutStep.Ticks);
 	Obj.TryGetNumberField(TEXT("year"), OutStep.Year);
 	Obj.TryGetNumberField(TEXT("season"), OutStep.Season);
 	Obj.TryGetNumberField(TEXT("day"), OutStep.Day);
@@ -334,6 +344,15 @@ bool ParseStepObject(const FJsonObject& Obj, FMurimPlaytestStep& OutStep)
 	Obj.TryGetNumberField(TEXT("height"), OutStep.Height);
 	Obj.TryGetNumberField(TEXT("minValue"), OutStep.MinDelta);
 	Obj.TryGetNumberField(TEXT("maxValue"), OutStep.MaxDelta);
+	Obj.TryGetNumberField(TEXT("blossomPetal"), OutStep.ExpectedBlossomPetal);
+	Obj.TryGetNumberField(TEXT("sunlitMote"), OutStep.ExpectedSunlitMote);
+	Obj.TryGetNumberField(TEXT("firefly"), OutStep.ExpectedFirefly);
+	Obj.TryGetNumberField(TEXT("windGust"), OutStep.ExpectedWindGust);
+	Obj.TryGetNumberField(TEXT("valleyMist"), OutStep.ExpectedValleyMist);
+	Obj.TryGetNumberField(TEXT("rain"), OutStep.ExpectedRain);
+	Obj.TryGetNumberField(TEXT("snow"), OutStep.ExpectedSnow);
+	Obj.TryGetNumberField(TEXT("autumnLeaves"), OutStep.ExpectedAutumnLeaves);
+	Obj.TryGetNumberField(TEXT("tolerance"), OutStep.Tolerance);
 	Obj.TryGetStringField(TEXT("tab"), OutStep.TabName);
 	Obj.TryGetStringField(TEXT("controlType"), OutStep.ControlType);
 	Obj.TryGetStringField(TEXT("state"), OutStep.StateName);
@@ -434,6 +453,9 @@ bool UMurimPlaytestHookSubsystem::LoadPlaytestScriptFromFile(const FString& Rela
 	bScriptPassed = true;
 	bWaitingForScreenshot = false;
 	bScreenshotCallbackCompleted = false;
+	bMotionPairPendingWait = false;
+	bMotionPairPendingSecondCapture = false;
+	PendingMotionPairSecondPath.Reset();
 	ScreenshotTimeoutFrames = 0;
 	FramesSinceVisualOverride = 0;
 	PendingScreenshotPath.Reset();
@@ -485,6 +507,35 @@ void UMurimPlaytestHookSubsystem::ClearUiHookHandler()
 	UiHookHandler.Unbind();
 }
 
+void UMurimPlaytestHookSubsystem::RecordPerfSample(float DeltaTime)
+{
+	if (CurrentStepIndex <= 0)
+	{
+		return;
+	}
+	const double FrameMs = static_cast<double>(DeltaTime) * 1000.0;
+	const double GameThreadMs = CyclesToValidMs(GGameThreadTime);
+	const double RenderThreadMs = CyclesToValidMs(GRenderThreadTime);
+	const double GpuMs = CyclesToValidMs(RHIGetGPUFrameCycles());
+	if (GIsThreadedRendering)
+	{
+		EnqueueRtFrameSample(this);
+	}
+	PerfAccum.TotalElapsedSec += static_cast<double>(DeltaTime);
+	PerfAccum.TotalGameThreadMs += GameThreadMs;
+	PerfAccum.TotalRenderThreadMs += RenderThreadMs;
+	PerfAccum.TotalGpuMs += GpuMs;
+	PerfAccum.PeakFrameMs = FMath::Max(PerfAccum.PeakFrameMs, FrameMs);
+	PerfAccum.PeakDrawCalls = FMath::Max(PerfAccum.PeakDrawCalls, GNumDrawCallsRHI[0]);
+	PerfAccum.FrameMsSamples[PerfAccum.SampleWriteIndex] = FrameMs;
+	PerfAccum.SampleWriteIndex = (PerfAccum.SampleWriteIndex + 1) % FMurimPerfAccum::MaxPerfSamples;
+	if (PerfAccum.StoredSampleCount < FMurimPerfAccum::MaxPerfSamples)
+	{
+		++PerfAccum.StoredSampleCount;
+	}
+	++PerfAccum.FrameCount;
+}
+
 void UMurimPlaytestHookSubsystem::AdvanceScript(float DeltaTime)
 {
 	if (!bScriptRunning)
@@ -502,30 +553,27 @@ void UMurimPlaytestHookSubsystem::AdvanceScript(float DeltaTime)
 	{
 		return;
 	}
-
-	// Sample active playtest frames only (excluding initial/wait_frames warmup and screenshot stalls).
-	if (CurrentStepIndex > 0)
+	if (bMotionPairPendingWait)
 	{
-		const double FrameMs = static_cast<double>(DeltaTime) * 1000.0;
-		const double GameThreadMs = CyclesToValidMs(GGameThreadTime);
-		const double RenderThreadMs = CyclesToValidMs(GRenderThreadTime);
-		const double GpuMs = CyclesToValidMs(RHIGetGPUFrameCycles());
-		if (GIsThreadedRendering)
-		{
-			EnqueueRtFrameSample(this);
-		}
-		PerfAccum.TotalElapsedSec += static_cast<double>(DeltaTime);
-		PerfAccum.TotalGameThreadMs += GameThreadMs;
-		PerfAccum.TotalRenderThreadMs += RenderThreadMs;
-		PerfAccum.TotalGpuMs += GpuMs;
-		PerfAccum.PeakFrameMs = FMath::Max(PerfAccum.PeakFrameMs, FrameMs);
-		PerfAccum.PeakDrawCalls = FMath::Max(PerfAccum.PeakDrawCalls, GNumDrawCallsRHI[0]);
-		++PerfAccum.FrameCount;
+		bMotionPairPendingWait = false;
+		bMotionPairPendingSecondCapture = true;
+		RemainingWaitSec = PendingMotionPairDurationSec;
+		return;
 	}
+
+	RecordPerfSample(DeltaTime);
 
 	if (RemainingWaitSec > 0.0)
 	{
 		RemainingWaitSec -= static_cast<double>(DeltaTime);
+		return;
+	}
+	if (bMotionPairPendingSecondCapture)
+	{
+		bMotionPairPendingSecondCapture = false;
+		const FString SecondPath = MoveTemp(PendingMotionPairSecondPath);
+		PendingMotionPairSecondPath.Reset();
+		RequestPlaytestScreenshot(SecondPath);
 		return;
 	}
 
@@ -537,7 +585,8 @@ void UMurimPlaytestHookSubsystem::ExecuteCurrentStep()
 	while (bScriptRunning && CurrentStepIndex < Steps.Num())
 	{
 		const FMurimPlaytestStep& Step = Steps[CurrentStepIndex];
-		if (Step.Op == TEXT("capture_screenshot") && FramesSinceVisualOverride < MinPostOverrideCaptureFrames)
+		if ((Step.Op == TEXT("capture_screenshot") || Step.Op == TEXT("capture_motion_pair")) &&
+		    FramesSinceVisualOverride < MinPostOverrideCaptureFrames)
 		{
 			RemainingWaitFrames = MinPostOverrideCaptureFrames - FramesSinceVisualOverride;
 			return;
@@ -672,6 +721,12 @@ bool UMurimPlaytestHookSubsystem::DispatchClockStep(const FMurimPlaytestStep& St
 		FramesSinceVisualOverride = 0;
 		return true;
 	}
+	if (Step.Op == TEXT("advance_ticks"))
+	{
+		TW->AdvanceTimeTicks(static_cast<uint64>(FMath::Max(0, Step.Ticks)));
+		FramesSinceVisualOverride = 0;
+		return true;
+	}
 	if (Step.Op == TEXT("toggle_pause"))
 	{
 		TW->TogglePause();
@@ -766,9 +821,50 @@ bool UMurimPlaytestHookSubsystem::DispatchInputStep(const FMurimPlaytestStep& St
 	return false;
 }
 
+namespace
+{
+bool TryEvaluateScalarRangeAssert(const FMurimPlaytestStep& Step, const AMurimCameraRig* Rig,
+                                  const UMurimTimeWeatherSubsystem* TW, bool& OutPass, FString& OutDetail)
+{
+	double Value = 0.0;
+	bool bMatched = false;
+	if (Step.Target == TEXT("bounds_x") && Rig)
+	{
+		Value = Rig->GetPose().FocusXCm;
+		bMatched = true;
+	}
+	else if (Step.Target == TEXT("puddle_fill") && TW)
+	{
+		Value = TW->GetEnvironmentSnapshot().PuddleFill;
+		bMatched = true;
+	}
+	else if (Step.Target == TEXT("rain_intensity") && TW)
+	{
+		Value = TW->GetEnvironmentSnapshot().RainIntensity;
+		bMatched = true;
+	}
+	else if (Step.Target == TEXT("snow_cover") && TW)
+	{
+		Value = TW->GetEnvironmentSnapshot().SnowCover;
+		bMatched = true;
+	}
+	if (!bMatched)
+	{
+		return false;
+	}
+	OutPass = (Value >= Step.MinDelta && Value <= Step.MaxDelta);
+	OutDetail = FString::Printf(TEXT("%s=%.4f"), *Step.Target, Value);
+	return true;
+}
+} // namespace
+
 bool UMurimPlaytestHookSubsystem::DispatchAssertStep(const FMurimPlaytestStep& Step, AMurimGameMode* GM,
                                                      AMurimCameraRig* Rig, UMurimTimeWeatherSubsystem* TW)
 {
+	if (Step.Op == TEXT("assert_vfx_states"))
+	{
+		return DispatchVfxAssertStep(Step, TW);
+	}
 	if (Step.Op != TEXT("assert_state"))
 	{
 		return false;
@@ -790,13 +886,69 @@ bool UMurimPlaytestHookSubsystem::DispatchAssertStep(const FMurimPlaytestStep& S
 		bPass = (Clearance >= Step.MinDelta);
 		Detail = FString::Printf(TEXT("clearance=%.2f"), Clearance);
 	}
-	else if (Step.Target == TEXT("bounds_x") && Rig)
+	else
 	{
-		const double X = Rig->GetPose().FocusXCm;
-		bPass = (X >= Step.MinDelta && X <= Step.MaxDelta);
+		TryEvaluateScalarRangeAssert(Step, Rig, TW, bPass, Detail);
 	}
 
 	RecordAssertionResult(Step.Target, bPass, Detail);
+	return true;
+}
+
+bool UMurimPlaytestHookSubsystem::DispatchVfxAssertStep(const FMurimPlaytestStep& Step,
+                                                        const UMurimTimeWeatherSubsystem* TW)
+{
+	if (!TW)
+	{
+		RecordAssertionResult(Step.Target.IsEmpty() ? TEXT("assert_vfx_states") : Step.Target, false,
+		                      TEXT("missing TimeWeatherSubsystem"));
+		return true;
+	}
+
+	struct FVfxCheckSpec
+	{
+		FName SceneTag;
+		const TCHAR* Label;
+		double Expected;
+	};
+	const FVfxCheckSpec Checks[] = {
+	    {MurimSceneTags::BlossomPetalsVfx, TEXT("blossomPetal"), Step.ExpectedBlossomPetal},
+	    {MurimSceneTags::SunlitMotesVfx, TEXT("sunlitMote"), Step.ExpectedSunlitMote},
+	    {MurimSceneTags::FirefliesVfx, TEXT("firefly"), Step.ExpectedFirefly},
+	    {MurimSceneTags::WindGustVfx, TEXT("windGust"), Step.ExpectedWindGust},
+	    {MurimSceneTags::ValleyMistVfx, TEXT("valleyMist"), Step.ExpectedValleyMist},
+	    {MurimSceneTags::RainVfx, TEXT("rain"), Step.ExpectedRain},
+	    {MurimSceneTags::SnowVfx, TEXT("snow"), Step.ExpectedSnow},
+	    {MurimSceneTags::AutumnLeavesVfx, TEXT("autumnLeaves"), Step.ExpectedAutumnLeaves},
+	};
+
+	const float Tol = FMath::Max(1e-4f, static_cast<float>(Step.Tolerance));
+	const FNiagaraVariable SpawnVar(FNiagaraTypeDefinition::GetFloatDef(), MurimNiagaraParams::SpawnRateScale);
+	bool bAllPassed = true;
+	FString Detail;
+	for (const FVfxCheckSpec& Entry : Checks)
+	{
+		if (Entry.Expected < -0.5 && Entry.Expected > -1.5)
+		{
+			continue;
+		}
+		const UNiagaraComponent* Comp = TW->GetBoundVfxComponent(Entry.SceneTag);
+		const float Actual =
+		    Comp ? Comp->GetOverrideParameters().GetParameterValueOrDefault<float>(SpawnVar, -1.0f) : -1.0f;
+		const bool bEntryOk = (Entry.Expected <= -1.5)
+		                          ? (Comp != nullptr && Actual > 0.05f)
+		                          : (Comp != nullptr && Actual >= 0.0f &&
+		                             FMath::Abs(Actual - static_cast<float>(Entry.Expected)) <= Tol);
+		if (!bEntryOk)
+		{
+			bAllPassed = false;
+			Detail += Comp ? FString::Printf(TEXT(" %s=%.3f(exp=%.3f)"), Entry.Label, Actual, Entry.Expected)
+			               : FString::Printf(TEXT(" %s=missing"), Entry.Label);
+		}
+	}
+
+	RecordAssertionResult(Step.Target.IsEmpty() ? TEXT("assert_vfx_states") : Step.Target, bAllPassed,
+	                      bAllPassed ? TEXT("ok") : Detail.TrimStart());
 	return true;
 }
 
@@ -807,6 +959,21 @@ bool UMurimPlaytestHookSubsystem::DispatchArtifactStep(const FMurimPlaytestStep&
 		const FString SafeName = FPaths::GetCleanFilename(Step.OutputName);
 		const FString OutPath = FPaths::Combine(FPaths::ProjectSavedDir(), PlaytestOutDirRel, SafeName);
 		return RequestPlaytestScreenshot(OutPath);
+	}
+	if (Step.Op == TEXT("capture_motion_pair") && !Step.OutputName.IsEmpty())
+	{
+		FString BaseName = FPaths::GetCleanFilename(Step.OutputName);
+		if (BaseName.EndsWith(TEXT(".png"), ESearchCase::IgnoreCase))
+		{
+			BaseName.LeftChopInline(4);
+		}
+		const FString OutDir = FPaths::Combine(FPaths::ProjectSavedDir(), PlaytestOutDirRel);
+		const FString PathT0 = FPaths::Combine(OutDir, BaseName + TEXT("-t0.png"));
+		PendingMotionPairSecondPath = FPaths::Combine(OutDir, BaseName + TEXT("-t1.png"));
+		PendingMotionPairDurationSec = (Step.DurationSec > 0.0) ? Step.DurationSec : 1.2;
+		bMotionPairPendingWait = true;
+		bMotionPairPendingSecondCapture = false;
+		return RequestPlaytestScreenshot(PathT0);
 	}
 	if (Step.Op == TEXT("sample_telemetry") && !Step.OutputName.IsEmpty())
 	{
@@ -820,10 +987,11 @@ bool UMurimPlaytestHookSubsystem::DispatchArtifactStep(const FMurimPlaytestStep&
 		{
 			const FMurimPerfSummary Perf = BuildPerfSummary();
 			const FString Csv =
-			    FString::Printf(TEXT("frames,meanFrameMs,peakFrameMs,meanGameThreadMs,meanRenderThreadMs,meanGpuMs,"
-			                         "peakDrawCalls,assetVramMiB\n%d,%.3f,%.3f,%.3f,%.3f,%.3f,%d,%.3f\n"),
-			                    Perf.FrameCount, Perf.MeanFrameMs, Perf.PeakFrameMs, Perf.MeanGameThreadMs,
-			                    Perf.MeanRenderThreadMs, Perf.MeanGpuMs, Perf.PeakDrawCalls, Perf.AssetVramMiB);
+			    FString::Printf(TEXT("frames,meanFrameMs,p95FrameMs,peakFrameMs,meanGameThreadMs,meanRenderThreadMs,"
+			                         "meanGpuMs,peakDrawCalls,assetVramMiB\n%d,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%d,%.3f\n"),
+			                    Perf.FrameCount, Perf.MeanFrameMs, Perf.P95FrameMs, Perf.PeakFrameMs,
+			                    Perf.MeanGameThreadMs, Perf.MeanRenderThreadMs, Perf.MeanGpuMs, Perf.PeakDrawCalls,
+			                    Perf.AssetVramMiB);
 			WriteSanitizedJsonArtifact(TEXT("PT-15-perf.csv"), Csv);
 		}
 		return true;
@@ -940,6 +1108,71 @@ void UMurimPlaytestHookSubsystem::FinalizeScriptRun(bool bAllPassed)
 	}
 }
 
+namespace
+{
+void AppendTimeWeatherTelemetry(FJsonObject& Root, const UMurimTimeWeatherSubsystem* TW)
+{
+	if (!TW)
+	{
+		return;
+	}
+	Root.SetNumberField(TEXT("year"), TW->GetYear());
+	Root.SetNumberField(TEXT("season"), static_cast<int32>(TW->GetSeason()));
+	Root.SetNumberField(TEXT("day"), TW->GetDayOfSeason());
+	Root.SetNumberField(TEXT("tickInDay"), TW->GetTickInDay());
+	Root.SetNumberField(TEXT("totalTicks"), static_cast<double>(TW->GetClockModel().GetTotalTicks()));
+	Root.SetBoolField(TEXT("paused"), TW->IsPaused());
+	Root.SetNumberField(TEXT("weather"), static_cast<int32>(TW->GetDisplayWeather()));
+	const FMurimWorldEnvironmentSnapshot& Env = TW->GetEnvironmentSnapshot();
+	Root.SetNumberField(TEXT("puddleFill"), Env.PuddleFill);
+	Root.SetNumberField(TEXT("snowCover"), Env.SnowCover);
+	Root.SetNumberField(TEXT("morningMistWeight"), Env.MorningMistWeight);
+	Root.SetNumberField(TEXT("sunbeamIntensity"), Env.SunbeamIntensity);
+	Root.SetNumberField(TEXT("blossomPetalWeight"), Env.BlossomPetalWeight);
+	Root.SetNumberField(TEXT("sunlitMoteWeight"), Env.SunlitMoteWeight);
+	Root.SetNumberField(TEXT("fireflyWeight"), Env.FireflyWeight);
+	Root.SetNumberField(TEXT("windGustStrength"), Env.WindGustStrength);
+}
+
+void AppendWindSwayTelemetry(FJsonObject& Root)
+{
+	struct FMiSpec
+	{
+		const TCHAR* AssetPath;
+		const TCHAR* JsonField;
+	};
+	static constexpr FMiSpec Specs[] = {
+	    {MurimAssetPaths::FoliageDeciduousMi, TEXT("deciduousWindSwayMultiplier")},
+	    {MurimAssetPaths::FoliageWillowMi, TEXT("willowWindSwayMultiplier")},
+	    {MurimAssetPaths::FoliageBambooMi, TEXT("bambooWindSwayMultiplier")},
+	};
+	bool bAllWindMIs = true;
+	for (const FMiSpec& Spec : Specs)
+	{
+		const FString PkgName = FPackageName::ObjectPathToPackageName(FString(Spec.AssetPath));
+		float Multiplier = 0.0f;
+		bool bReadOk = false;
+		if (FPackageName::DoesPackageExist(PkgName))
+		{
+			if (const UMaterialInterface* Mat = LoadObject<UMaterialInterface>(nullptr, Spec.AssetPath))
+			{
+				bReadOk = Mat->GetScalarParameterValue(
+				    FHashedMaterialParameterInfo(TEXT("WindSwayAmplitudeMultiplier")), Multiplier);
+			}
+		}
+		if (bReadOk && FMath::IsFinite(Multiplier))
+		{
+			Root.SetNumberField(Spec.JsonField, Multiplier);
+		}
+		else
+		{
+			bAllWindMIs = false;
+		}
+	}
+	Root.SetBoolField(TEXT("windSwayTelemetryAvailable"), bAllWindMIs);
+}
+} // namespace
+
 FString UMurimPlaytestHookSubsystem::BuildSanitizedTelemetryJson(const FString& CheckId) const
 {
 	TSharedRef<FJsonObject> Root = MakeShared<FJsonObject>();
@@ -947,15 +1180,10 @@ FString UMurimPlaytestHookSubsystem::BuildSanitizedTelemetryJson(const FString& 
 	Root->SetStringField(TEXT("checkId"), CheckId);
 	Root->SetBoolField(TEXT("passed"), bScriptPassed);
 
-	if (const UMurimTimeWeatherSubsystem* TW = ResolveTimeWeather())
+	AppendTimeWeatherTelemetry(*Root, ResolveTimeWeather());
+	if (CheckId == TEXT("PT-14"))
 	{
-		Root->SetNumberField(TEXT("year"), TW->GetYear());
-		Root->SetNumberField(TEXT("season"), static_cast<int32>(TW->GetSeason()));
-		Root->SetNumberField(TEXT("day"), TW->GetDayOfSeason());
-		Root->SetNumberField(TEXT("tickInDay"), TW->GetTickInDay());
-		Root->SetNumberField(TEXT("totalTicks"), static_cast<double>(TW->GetClockModel().GetTotalTicks()));
-		Root->SetBoolField(TEXT("paused"), TW->IsPaused());
-		Root->SetNumberField(TEXT("weather"), static_cast<int32>(TW->GetDisplayWeather()));
+		AppendWindSwayTelemetry(*Root);
 	}
 	if (const AMurimCameraRig* Rig = ResolveCameraRig())
 	{
@@ -986,6 +1214,7 @@ FString UMurimPlaytestHookSubsystem::BuildSanitizedTelemetryJson(const FString& 
 
 	const FMurimPerfSummary Perf = BuildPerfSummary();
 	Root->SetNumberField(TEXT("meanFrameMs"), Perf.MeanFrameMs);
+	Root->SetNumberField(TEXT("p95FrameMs"), Perf.P95FrameMs);
 	Root->SetNumberField(TEXT("peakFrameMs"), Perf.PeakFrameMs);
 	Root->SetNumberField(TEXT("meanGameThreadMs"), Perf.MeanGameThreadMs);
 	Root->SetNumberField(TEXT("meanRenderThreadMs"), Perf.MeanRenderThreadMs);
@@ -1042,6 +1271,19 @@ UMurimPlaytestHookSubsystem::FMurimPerfSummary UMurimPlaytestHookSubsystem::Buil
 			Out.MeanRenderThreadMs = PerfAccum.TotalRenderThreadMs / Denom;
 		}
 		Out.MeanGpuMs = PerfAccum.TotalGpuMs / Denom;
+	}
+	const int32 SampleCount = FMath::Min(PerfAccum.StoredSampleCount, FMurimPerfAccum::MaxPerfSamples);
+	if (SampleCount > 0)
+	{
+		double SortedSamples[FMurimPerfAccum::MaxPerfSamples];
+		for (int32 Idx = 0; Idx < SampleCount; ++Idx)
+		{
+			SortedSamples[Idx] = PerfAccum.FrameMsSamples[Idx];
+		}
+		Algo::Sort(MakeArrayView(SortedSamples, SampleCount));
+		const int32 P95Idx = FMath::Clamp(FMath::CeilToInt(0.95 * static_cast<double>(SampleCount)) - 1, 0,
+		                                  SampleCount - 1);
+		Out.P95FrameMs = SortedSamples[P95Idx];
 	}
 	return Out;
 }

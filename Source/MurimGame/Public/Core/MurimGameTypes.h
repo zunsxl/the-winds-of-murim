@@ -29,7 +29,7 @@ enum class EMurimModalCaller : uint8
 	PauseMenu = 2
 };
 
-/** Snapshot of all 16 scalar and 4 vector parameters written to MPC_MurimWorldState. */
+/** Snapshot of all 25 scalar and 4 vector parameters written to MPC_MurimWorldState. */
 USTRUCT(BlueprintType)
 struct MURIMGAME_API FMurimMpcParameterSnapshot
 {
@@ -82,6 +82,33 @@ struct MURIMGAME_API FMurimMpcParameterSnapshot
 
 	UPROPERTY(BlueprintReadOnly, Category = "Murim|WorldState")
 	float SimulationPaused = 0.0f;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Murim|WorldState")
+	float PuddleFill = 0.0f;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Murim|WorldState")
+	float MorningMistWeight = 0.0f;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Murim|WorldState")
+	float SunbeamIntensity = 0.55f;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Murim|WorldState")
+	float WarmFloraActivity = 1.0f;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Murim|WorldState")
+	float WarmFloraYellowing = 0.0f;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Murim|WorldState")
+	float BlossomPetalWeight = 1.0f;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Murim|WorldState")
+	float SunlitMoteWeight = 1.0f;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Murim|WorldState")
+	float FireflyWeight = 0.0f;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Murim|WorldState")
+	float WindGustStrength = 0.279f;
 
 	UPROPERTY(BlueprintReadOnly, Category = "Murim|WorldState")
 	FLinearColor WindDirection = FLinearColor(0.8660254f, 0.5f, 0.0f, 0.0f);
