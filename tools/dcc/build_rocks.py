@@ -1,17 +1,18 @@
 #!/usr/bin/env python3
-"""Headless Blender 5.2 generator for ART-007 cliff outcrops & stream boulders (DEC-045 Remediation).
+"""Headless Blender 5.2 generator for ART-007 cliff outcrops & stream boulders (DEC-045 Wave 2A Remediation).
 
-Contract (v0.1.0-art-remediation-technical-spec.md, DEC-042 Family 1 Option C — Golden Loess & Sandstone):
+Contract (v0.1.0-art-remediation-technical-spec.md, DEC-042 Family 1 Option C — Golden Loess & Sandstone, VR-P0-06):
   - Staging/Meshes/Rocks/SM_Rock_Cliff_01.fbx   (<= 4,500 tris, H 18.0 m, R <= 12.0 m, 1.0 m below origin, UCX_SM_Rock_Cliff_01_01)
   - Staging/Meshes/Rocks/SM_Rock_Cliff_02.fbx   (<= 4,500 tris, H 12.0 m, R <= 8.5 m,  1.0 m below origin, UCX_SM_Rock_Cliff_02_01)
   - Staging/Meshes/Rocks/SM_Rock_Boulder_01.fbx (<= 1,800 tris, H 3.2 m,  R <= 3.4 m,  0.5 m below origin, UCX_SM_Rock_Boulder_01_01)
   - Staging/Meshes/Rocks/SM_Rock_Boulder_02.fbx (<= 1,800 tris, H 1.8 m,  R <= 2.5 m,  0.5 m below origin, UCX_SM_Rock_Boulder_02_01)
 
-Remediation fixes (AR-P0-05):
-  - Replaces smooth trig-displaced icospheres and pinched polar UVs with sharp angular fractured
-    stratified sandstone ledges constructed from stepped sedimentary rock slabs & planar cleavage cuts.
-  - Flat-grounded embedded bases (1.05 m cliffs, 0.55 m boulders) preventing slope floating.
-  - Clean 6-axis box-projected UV0 strictly inside [0.01, 0.99] with zero polar UV pinching.
+Wave 2A Remediation fixes (VR-P0-06):
+  - Completely replaces stacked horizontal cube/wedding-cake slabs with dramatic, organic, angular
+    fractured sandstone crags featuring slanted diagonal fault planes (14-26 deg tectonic dip),
+    tapered jagged ridge crests (ZERO flat tabletops or boxy Jenga walls!), irregular weathered ledges,
+    flat-grounded embedded bases, clean 6-axis box-projected UV0 in [0.01, 0.99], crease-sharpened
+    weathered sandstone normals, and tight convex UCX_ collision hulls.
 """
 
 from __future__ import annotations
@@ -40,7 +41,7 @@ from common_fbx import (
 
 
 def _voronoi_angular_relief(p: Vector, sites: List[Tuple[Vector, float]]) -> float:
-    """Deterministic sharp cellular ridge displacement (F2 - F1) for chiseled sandstone faces."""
+    """Deterministic sharp cellular fracture displacement (F2 - F1) for chiseled sandstone crevices."""
     d1 = 1e9
     d2 = 1e9
     for s_pos, weight in sites:
@@ -50,13 +51,12 @@ def _voronoi_angular_relief(p: Vector, sites: List[Tuple[Vector, float]]) -> flo
             d1 = d
         elif d < d2:
             d2 = d
-    # Sharp fracture crease near cell boundaries (d2 - d1 small)
-    edge = max(0.0, min(1.0, (d2 - d1) * 1.45))
+    edge = max(0.0, min(1.0, (d2 - d1) * 1.40))
     return edge - 0.5
 
 
 def _bisect_fracture(bm: bmesh.types.BMesh, plane_co: Vector, plane_no: Vector) -> None:
-    """Slice geometry cleanly along an angular geological fracture plane and cap the facet."""
+    """Slice geometry cleanly along a diagonal geological fault plane and cap the fracture facet."""
     geom = list(bm.verts) + list(bm.edges) + list(bm.faces)
     if not geom:
         return
@@ -81,42 +81,72 @@ def _bisect_fracture(bm: bmesh.types.BMesh, plane_co: Vector, plane_no: Vector) 
                 pass
 
 
-def _add_stratified_slab(
+def _add_tapered_crag_spire(
     bm: bmesh.types.BMesh,
     center_xy: Tuple[float, float],
     z_bot: float,
     z_top: float,
     rx: float,
     ry: float,
+    yaw_rad: float,
+    lean_xy: Tuple[float, float],
+    ridge_tilt_xy: Tuple[float, float],
     sides: int,
     rng: random.Random,
-    overhang_top: float = 1.0,
 ) -> None:
-    """Build an angular polygonal sandstone stratum slab with flat top/bottom shelves."""
+    """Build an organic tapered fractured sandstone crag spire peaking in a slanted angular ridge crest.
+
+    Unlike horizontal flat-topped boxes/discs, every ring tapers asymmetrically, leans obliquely
+    along geological fault dip, and converges to a sharp diagonal knife-edge ridge crest!
+    """
     cx, cy = center_xy
-    # Build 3 vertical rings (bottom, subtle middle fracture lip, top shelf)
+    cyaw, syaw = math.cos(yaw_rad), math.sin(yaw_rad)
+    lx_lean, ly_lean = lean_xy
+    tx_tilt, ty_tilt = ridge_tilt_xy
+
+    # Irregular angular perimeter angles & jagged crag ribs
     angles = sorted(
-        (2.0 * math.pi * i / float(sides)) + rng.uniform(-0.18, 0.18)
+        (2.0 * math.pi * i / float(sides)) + rng.uniform(-0.20, 0.20)
         for i in range(sides)
     )
-    radii_mult = [rng.uniform(0.74, 1.18) for _ in range(sides)]
+    rib_radii = [rng.uniform(0.72, 1.24) for _ in range(sides)]
+    # Pin two opposite sides slightly wider to form a dramatic elongated mountain ridge spine
+    for i, ang in enumerate(angles):
+        rib_radii[i] *= 1.0 + 0.22 * abs(math.cos(ang))
 
-    z_mid = z_bot + (z_top - z_bot) * rng.uniform(0.45, 0.65)
-    ring_specs = [
-        (z_bot, 1.04),
-        (z_mid, rng.uniform(0.94, 1.08)),
-        (z_top, overhang_top),
+    # 6 vertical levels from broad embedded talus root -> fractured mid-escarpment -> tapered crag crest
+    # Broader upper-mid shoulders avoid skinny shark-fin silhouettes while still peaking in a natural slanted ridge!
+    level_specs = [
+        (0.00, 1.14, 1.12),  # Broad embedded talus root base
+        (0.22, 1.04, 1.00),  # Lower buttress flare
+        (0.46, 0.94, 0.86),  # Mid-cliff rugged sandstone shoulder
+        (0.68, 0.82, 0.68),  # Upper tapering fractured escarpment
+        (0.86, 0.62, 0.44),  # Rugged angular summit crag ridge
+        (1.00, 0.36, 0.20),  # Slanted jagged ridge crest (NEVER a flat box tabletop OR razor fin!)
     ]
+
     rings: List[List[bmesh.types.BMVert]] = []
-    for rz, r_scale in ring_specs:
+    span_z = max(z_top - z_bot, 0.5)
+    for t_h, scale_x, scale_y in level_specs:
         ring = []
-        for ang, rm in zip(angles, radii_mult):
-            jitter_r = rm * r_scale * rng.uniform(0.95, 1.05)
-            x = cx + math.cos(ang) * rx * jitter_r
-            y = cy + math.sin(ang) * ry * jitter_r
-            # Slight sedimentary tilt on top shelf for natural drainage/moss seat
-            z_tilt = (x - cx) * 0.04 + (y - cy) * -0.03
-            ring.append(bm.verts.new(Vector((x, y, rz + z_tilt))))
+        # Geological oblique strike-dip lean as crag rises
+        off_x = cx + lx_lean * (t_h ** 1.15)
+        off_y = cy + ly_lean * (t_h ** 1.15)
+        z_base = z_bot + t_h * span_z
+        # Small natural fracture step offset along flanks (irregular, not horizontal wedding-cake!)
+        step_jit = rng.uniform(0.93, 1.08) if 0.1 < t_h < 0.95 else 1.0
+        for ang, rm in zip(angles, rib_radii):
+            # Local elongated ridge coordinates
+            px = math.cos(ang) * rx * rm * scale_x * step_jit * rng.uniform(0.94, 1.06)
+            py = math.sin(ang) * ry * rm * scale_y * step_jit * rng.uniform(0.94, 1.06)
+            # Rotate into crag yaw orientation
+            wx = off_x + (px * cyaw - py * syaw)
+            wy = off_y + (px * syaw + py * cyaw)
+            # Diagonal geological crest tilt increases smoothly toward summit (zero flat horizontal tops!)
+            z_diag = (px * tx_tilt + py * ty_tilt) * (0.25 + 0.75 * t_h)
+            # Keep embedded base flat at z_bot
+            wz = z_bot if t_h == 0.0 else (z_base + z_diag)
+            ring.append(bm.verts.new(Vector((wx, wy, wz))))
         rings.append(ring)
 
     for ri in range(len(rings) - 1):
@@ -127,7 +157,7 @@ def _add_stratified_slab(
             except ValueError:
                 pass
 
-    # Cap top and bottom cleanly
+    # Cap slanted summit knife-ridge & flat embedded bottom cleanly
     try:
         bm.faces.new(rings[-1])
     except ValueError:
@@ -139,11 +169,7 @@ def _add_stratified_slab(
 
 
 def _apply_box_projected_uv0(bm: bmesh.types.BMesh, tile_scale_m: float) -> None:
-    """Assign clean 6-axis box-projected UV0 strictly in [0.01, 0.99] with ZERO polar UV pinching.
-
-    Side faces align U horizontally and V vertically so horizontal sandstone strata in
-    T_Rock_Mountain_D.png wrap cleanly around cliff walls; top shelves project planar XY.
-    """
+    """Assign clean 6-axis box-projected UV0 strictly in [0.01, 0.99] with ZERO polar UV pinching."""
     uv_layer = bm.loops.layers.uv.get("UVMap")
     if uv_layer is None:
         uv_layer = bm.loops.layers.uv.new("UVMap")
@@ -159,8 +185,6 @@ def _apply_box_projected_uv0(bm: bmesh.types.BMesh, tile_scale_m: float) -> None
         n = f.normal
         ax, ay, az = abs(n.x), abs(n.y), abs(n.z)
 
-        # Compute raw face UVs from dominant projection axis, then wrap each face island cleanly
-        # into [0.01, 0.99] preserving consistent world-space texel density and zero polar pinch.
         raw_uvs: List[Tuple[float, float]] = []
         for loop in f.loops:
             co = loop.vert.co
@@ -172,7 +196,6 @@ def _apply_box_projected_uv0(bm: bmesh.types.BMesh, tile_scale_m: float) -> None
                 u, v = co.x * inv_scale, co.z * inv_scale
             raw_uvs.append((u, v))
 
-        # Shift triangle by integer tile floor so it stays strictly inside [0, 1] without stretching
         u_min = min(u for u, _ in raw_uvs)
         v_min = min(v for _, v in raw_uvs)
         u_shift = math.floor(u_min)
@@ -198,129 +221,160 @@ def build_cliff_outcrop(
     max_tris: int,
     seed: int,
 ) -> None:
-    """Build sharp angular fractured stratified sandstone cliff outcrop (ART-007)."""
+    """Build dramatic organic angular fractured stratified sandstone cliff crag (ART-007, VR-P0-06)."""
     reset_scene_cm()
     rng = random.Random(seed)
 
     bm = bmesh.new()
-    total_h = height_m + below_origin_m
+    main_yaw = rng.uniform(-0.55, 0.55)
+    dip_dir = Vector((math.cos(main_yaw), math.sin(main_yaw), 0.0))
+    perp_dir = Vector((-dip_dir.y, dip_dir.x, 0.0))
 
-    # 1. Stack 5-6 stepped interlocking sedimentary sandstone strata slabs
-    # Gives authentic horizontal sandstone bedding ledges, overhangs, and cliff buttresses
-    n_tiers = 6 if height_m >= 15.0 else 5
-    z_cursor = -below_origin_m
-    for ti in range(n_tiers):
-        frac = ti / float(n_tiers)
-        tier_h = (total_h / float(n_tiers)) * rng.uniform(0.86, 1.18)
-        z_next = z_cursor + tier_h
-        # Slight horizontal step-back as cliff rises, with occasional dramatic sandstone overhang
-        taper = 1.0 - 0.34 * (frac ** 1.15)
-        rx = max_radius_m * 0.72 * aspect_xy[0] * taper * rng.uniform(0.88, 1.08)
-        ry = max_radius_m * 0.72 * aspect_xy[1] * taper * rng.uniform(0.88, 1.08)
-        off_x = rng.uniform(-0.14, 0.14) * max_radius_m * (1.0 - 0.3 * frac)
-        off_y = rng.uniform(-0.14, 0.14) * max_radius_m * (1.0 - 0.3 * frac)
-        overhang = rng.uniform(0.92, 1.08)
-        _add_stratified_slab(
-            bm,
-            center_xy=(off_x, off_y),
-            z_bot=z_cursor - 0.35,  # Overlap slightly so strata interlock seamlessly
-            z_top=z_next,
-            rx=rx,
-            ry=ry,
-            sides=11,
-            rng=rng,
-            overhang_top=overhang,
-        )
-        z_cursor = z_next
+    # 1. Compose an asymmetric multi-ridge fractured crag massif (ZERO stacked cubes or wedding cakes!)
+    # Primary dominant fractured crag spire (leans obliquely with jagged diagonal ridge spine)
+    _add_tapered_crag_spire(
+        bm,
+        center_xy=(-dip_dir.x * max_radius_m * 0.08, -dip_dir.y * max_radius_m * 0.08),
+        z_bot=-below_origin_m,
+        z_top=height_m * 1.02,
+        rx=max_radius_m * 0.62 * aspect_xy[0],
+        ry=max_radius_m * 0.54 * aspect_xy[1],
+        yaw_rad=main_yaw,
+        lean_xy=(dip_dir.x * max_radius_m * 0.22, dip_dir.y * max_radius_m * 0.22),
+        ridge_tilt_xy=(0.34, -0.18),
+        sides=11,
+        rng=rng,
+    )
 
-    # Add 2 flanking fractured rock buttress blocks at lower-mid cliff for asymmetric silhouette
-    for bi in range(2):
-        ang = rng.uniform(0.0, 2.0 * math.pi)
-        bx = math.cos(ang) * max_radius_m * rng.uniform(0.32, 0.48)
-        by = math.sin(ang) * max_radius_m * rng.uniform(0.32, 0.48)
-        bh = total_h * rng.uniform(0.38, 0.62)
-        _add_stratified_slab(
-            bm,
-            center_xy=(bx, by),
-            z_bot=-below_origin_m,
-            z_top=-below_origin_m + bh,
-            rx=max_radius_m * rng.uniform(0.28, 0.42),
-            ry=max_radius_m * rng.uniform(0.26, 0.38),
-            sides=8,
-            rng=rng,
-            overhang_top=0.90,
-        )
+    # Secondary oblique thrust-fault crag shoulder (66-76% height, intersects cleanly with main spine)
+    _add_tapered_crag_spire(
+        bm,
+        center_xy=(
+            dip_dir.x * max_radius_m * 0.26 + perp_dir.x * max_radius_m * 0.14,
+            dip_dir.y * max_radius_m * 0.26 + perp_dir.y * max_radius_m * 0.14,
+        ),
+        z_bot=-below_origin_m,
+        z_top=height_m * rng.uniform(0.66, 0.76),
+        rx=max_radius_m * 0.48 * aspect_xy[0],
+        ry=max_radius_m * 0.42 * aspect_xy[1],
+        yaw_rad=main_yaw + rng.uniform(0.45, 0.85),
+        lean_xy=(dip_dir.x * max_radius_m * 0.18, dip_dir.y * max_radius_m * 0.18),
+        ridge_tilt_xy=(-0.30, 0.22),
+        sides=9,
+        rng=rng,
+    )
 
-    # Add 2 stepped angular cap-crest rock ledges on top so the summit reads as natural stepped sandstone
-    # rather than a single flat tabletop
-    for ci in range(2):
-        c_ang = ci * 2.4 + rng.uniform(-0.4, 0.4)
-        cx_cap = math.cos(c_ang) * max_radius_m * rng.uniform(0.12, 0.24)
-        cy_cap = math.sin(c_ang) * max_radius_m * rng.uniform(0.12, 0.24)
-        cap_h = total_h * rng.uniform(0.11, 0.16)
-        _add_stratified_slab(
-            bm,
-            center_xy=(cx_cap, cy_cap),
-            z_bot=z_cursor - 0.8,
-            z_top=z_cursor + cap_h,
-            rx=max_radius_m * rng.uniform(0.24, 0.36) * aspect_xy[0],
-            ry=max_radius_m * rng.uniform(0.22, 0.34) * aspect_xy[1],
-            sides=7,
-            rng=rng,
-            overhang_top=0.84,
-        )
+    # Flanking angular crag buttress on opposite flank (50-62% height)
+    _add_tapered_crag_spire(
+        bm,
+        center_xy=(
+            -dip_dir.x * max_radius_m * 0.24 - perp_dir.x * max_radius_m * 0.24,
+            -dip_dir.y * max_radius_m * 0.24 - perp_dir.y * max_radius_m * 0.24,
+        ),
+        z_bot=-below_origin_m,
+        z_top=height_m * rng.uniform(0.48, 0.60),
+        rx=max_radius_m * 0.44 * aspect_xy[0],
+        ry=max_radius_m * 0.36 * aspect_xy[1],
+        yaw_rad=main_yaw - rng.uniform(0.55, 1.05),
+        lean_xy=(-perp_dir.x * max_radius_m * 0.14, -perp_dir.y * max_radius_m * 0.14),
+        ridge_tilt_xy=(0.28, 0.26),
+        sides=8,
+        rng=rng,
+    )
 
-    # 2. Subdivide cleanly for crisp geological chiseling & planar cleavage cuts
-    bmesh.ops.triangulate(bm, faces=bm.faces[:])
+    # Lower weathered talus spur anchoring cliff into mountain slope (32-44% height)
+    _add_tapered_crag_spire(
+        bm,
+        center_xy=(
+            perp_dir.x * max_radius_m * 0.34 - dip_dir.x * max_radius_m * 0.08,
+            perp_dir.y * max_radius_m * 0.34 - dip_dir.y * max_radius_m * 0.08,
+        ),
+        z_bot=-below_origin_m,
+        z_top=height_m * rng.uniform(0.32, 0.44),
+        rx=max_radius_m * 0.38,
+        ry=max_radius_m * 0.32,
+        yaw_rad=main_yaw + rng.uniform(1.1, 1.6),
+        lean_xy=(perp_dir.x * max_radius_m * 0.10, perp_dir.y * max_radius_m * 0.10),
+        ridge_tilt_xy=(-0.26, -0.22),
+        sides=7,
+        rng=rng,
+    )
+
+    # 2. Carve coarse slanted diagonal fault cleavage planes BEFORE final subdivision + Voronoi/strata sculpting
+    #    so EVERY fractured face receives natural chiseled sandstone texture (ZERO ruler-flat plane slices!)
+    bmesh.ops.triangulate(bm, faces=bm.faces[:], quad_method="BEAUTY", ngon_method="BEAUTY")
+    for fi in range(6):
+        ang = (fi * 2.0 * math.pi / 6.0) + rng.uniform(-0.28, 0.28)
+        elev = math.radians(rng.uniform(24.0, 52.0))
+        no = Vector((math.cos(ang) * math.cos(elev), math.sin(ang) * math.cos(elev), math.sin(elev))).normalized()
+        cut_dist = max_radius_m * rng.uniform(0.70, 0.92)
+        co = Vector((
+            math.cos(ang) * cut_dist * aspect_xy[0],
+            math.sin(ang) * cut_dist * aspect_xy[1],
+            height_m * rng.uniform(0.36, 0.78),
+        ))
+        _bisect_fracture(bm, co, no)
+
+    # Subdivide cleanly AFTER coarse diagonal cleavage so sculpted sandstone detail wraps every crag face!
+    bmesh.ops.triangulate(bm, faces=bm.faces[:], quad_method="BEAUTY", ngon_method="BEAUTY")
     bmesh.ops.subdivide_edges(bm, edges=bm.edges[:], cuts=2, use_grid_fill=True)
+    bmesh.ops.triangulate(bm, faces=bm.faces[:], quad_method="BEAUTY", ngon_method="BEAUTY")
 
-    # 3. Sharp geological cleavage fractures & stratified ledge chipping (ZERO smooth sine waves!)
-    sites = [
+    # 3. Sculpt slanted diagonal geological strata ledges + crisp Voronoi rock fault crevices
+    sites_macro = [
         (
             Vector((
-                rng.uniform(-max_radius_m * 0.9, max_radius_m * 0.9),
-                rng.uniform(-max_radius_m * 0.9, max_radius_m * 0.9),
+                rng.uniform(-max_radius_m * 0.95, max_radius_m * 0.95),
+                rng.uniform(-max_radius_m * 0.95, max_radius_m * 0.95),
+                rng.uniform(-below_origin_m, height_m * 1.05),
+            )),
+            rng.uniform(0.85, 1.35) / max(max_radius_m * 0.46, 1.0),
+        )
+        for _ in range(28)
+    ]
+    sites_micro = [
+        (
+            Vector((
+                rng.uniform(-max_radius_m, max_radius_m),
+                rng.uniform(-max_radius_m, max_radius_m),
                 rng.uniform(-below_origin_m, height_m),
             )),
-            rng.uniform(0.8, 1.35) / max(max_radius_m * 0.45, 1.0),
+            rng.uniform(1.8, 2.7) / max(max_radius_m * 0.42, 1.0),
         )
-        for _ in range(24)
+        for _ in range(36)
     ]
 
-    # Pre-generate discrete sedimentary bedding ledge offsets (piecewise stepped, NOT periodic sine)
-    bed_heights = sorted(rng.uniform(0.0, height_m * 0.95) for _ in range(9))
-    bed_shifts = [rng.uniform(-0.35, 0.35) for _ in range(len(bed_heights))]
+    # Slanted tectonic bedding planes (tilted ~15 deg so sandstone strata cut diagonally across the crag!)
+    dip_a = rng.uniform(0.16, 0.26) * (1.0 if rng.random() > 0.5 else -1.0)
+    dip_b = rng.uniform(0.10, 0.20) * (1.0 if rng.random() > 0.5 else -1.0)
+    bed_planes = sorted(rng.uniform(-below_origin_m, height_m * 1.1) for _ in range(11))
+    bed_juts = [rng.uniform(-0.42, 0.48) for _ in bed_planes]
 
     bm.normal_update()
     for v in bm.verts:
-        # Sharp Voronoi fracture chiseling along local normal/radial direction
-        v_rel = _voronoi_angular_relief(v.co, sites)
-        r_vec = Vector((v.co.x, v.co.y, 0.0))
-        r_len = r_vec.length
-        if r_len > 1e-4:
-            r_dir = r_vec / r_len
-            # Accumulate discrete sedimentary shelf steps
-            ledge_off = 0.0
-            for bh, bs in zip(bed_heights, bed_shifts):
-                if v.co.z >= bh:
-                    ledge_off += bs
-            v.co.x += r_dir.x * (v_rel * max_radius_m * 0.14 + ledge_off * 0.42)
-            v.co.y += r_dir.y * (v_rel * max_radius_m * 0.14 + ledge_off * 0.42)
-        v.co.z += v_rel * height_m * 0.035
+        v_mac = _voronoi_angular_relief(v.co, sites_macro)
+        v_mic = _voronoi_angular_relief(v.co, sites_micro)
+        n = v.normal if v.normal.length > 1e-4 else v.co.normalized()
 
-    # Slice 8 crisp steep geological fracture planes around cliff faces
-    for fi in range(8):
-        ang = (fi * math.pi * 0.25) + rng.uniform(-0.22, 0.22)
-        tilt = rng.uniform(-0.18, 0.32)  # Sub-vertical fractured cliff faces
-        no = Vector((math.cos(ang) * math.cos(tilt), math.sin(ang) * math.cos(tilt), math.sin(tilt))).normalized()
-        dist_cut = max_radius_m * rng.uniform(0.68, 0.88)
-        co = no * dist_cut + Vector((0.0, 0.0, height_m * rng.uniform(0.25, 0.65)))
-        _bisect_fracture(bm, co, no)
+        z_tilted = v.co.z + dip_a * v.co.x + dip_b * v.co.y
+        strata_off = 0.0
+        for bp, bj in zip(bed_planes, bed_juts):
+            t_b = max(0.0, min(1.0, (z_tilted - bp) / 0.45))
+            strata_off += bj * (t_b * t_b * (3.0 - 2.0 * t_b))
 
-    # Slice flat embedded base cleanly so rock embeds solidly into slopes
+        r_xy = Vector((v.co.x, v.co.y, 0.0))
+        r_dir = r_xy.normalized() if r_xy.length > 1e-4 else Vector((1.0, 0.0, 0.0))
+        h_mask = max(0.0, min(1.0, (v.co.z + below_origin_m) / max(height_m * 0.18, 0.5)))
+
+        disp_n = (v_mac * max_radius_m * 0.14 + v_mic * max_radius_m * 0.05) * h_mask
+        v.co += n * disp_n
+        v.co.x += r_dir.x * (strata_off * 0.30 * h_mask)
+        v.co.y += r_dir.y * (strata_off * 0.30 * h_mask)
+        v.co.z += v_mac * height_m * 0.042 * h_mask
+
+    # Slice flat embedded base cleanly so cliff embeds solidly into slopes
     _bisect_fracture(bm, Vector((0.0, 0.0, -below_origin_m)), Vector((0.0, 0.0, -1.0)))
 
-    # 4. Normalize exact span [-below_origin_m, +height_m] and horizontal radius <= 0.94 * max_radius_m
     _normalize_and_export_rock(
         bm,
         name=name,
@@ -343,46 +397,56 @@ def build_angular_boulder(
     max_tris: int,
     seed: int,
 ) -> None:
-    """Build sharp angular fractured sandstone stream/slope boulder with flat mossy top seat (ART-007)."""
+    """Build organic fractured sandstone boulder with angular sloped ridge crown (ZERO flat hexagonal table!)."""
     reset_scene_cm()
     rng = random.Random(seed)
 
     bm = bmesh.new()
-    # Start from subdivided solid cube (NOT icosphere!) -> slice with 16 planar fracture facets
-    bmesh.ops.create_cube(bm, size=2.0)
-    bmesh.ops.subdivide_edges(bm, edges=bm.edges[:], cuts=4, use_grid_fill=True)
+    # Start from a clean organic icosphere (subdiv=2) scaled asymmetrically -> carve diagonal fracture facets
+    # (Starting from an icosphere before diagonal cleavage avoids cube-corner artifacts while keeping crisp facets!)
+    bmesh.ops.create_icosphere(bm, subdivisions=2, radius=1.0)
 
-    # Scale to natural boulder proportion before fracturing
+    total_h = height_m + below_origin_m
     for v in bm.verts:
-        v.co.x *= max_radius_m * 0.88 * aspect_xy[0]
-        v.co.y *= max_radius_m * 0.88 * aspect_xy[1]
-        v.co.z = (v.co.z * 0.5 + 0.5) * (height_m + below_origin_m) - below_origin_m
+        # Organic asymmetric elongated boulder proportions (wider low belly, tapering shoulder)
+        z_01 = 0.5 * (v.co.z + 1.0)
+        belly = 1.12 - 0.34 * (z_01 ** 1.35)
+        v.co.x *= max_radius_m * 0.92 * aspect_xy[0] * belly
+        v.co.y *= max_radius_m * 0.92 * aspect_xy[1] * belly
+        v.co.z = -below_origin_m + z_01 * total_h
 
-    # Carve 16 crisp angled planar cleavage facets around perimeter & upper shoulders
-    # Leaves a broad angular gently sloped top shelf (great for crevice moss & Winter snow caps)
-    for i in range(10):
-        ang = (i * 2.0 * math.pi / 10.0) + rng.uniform(-0.24, 0.24)
-        elev = rng.uniform(0.05, 0.58)
+    # Carve 11 diagonal geological cleavage facets around flanks & upper shoulders (24-66 deg slopes!)
+    # Creates natural pitched weathered sandstone ridges across the top — NEVER a flat horizontal table cap!
+    for i in range(8):
+        ang = (i * 2.0 * math.pi / 8.0) + rng.uniform(-0.26, 0.26)
+        elev = math.radians(rng.uniform(18.0, 48.0))
         no = Vector((math.cos(ang) * math.cos(elev), math.sin(ang) * math.cos(elev), math.sin(elev))).normalized()
-        cut_r = max_radius_m * rng.uniform(0.62, 0.86)
-        co = Vector((math.cos(ang) * cut_r * aspect_xy[0], math.sin(ang) * cut_r * aspect_xy[1], height_m * rng.uniform(0.28, 0.65)))
+        cut_r = max_radius_m * rng.uniform(0.68, 0.90)
+        co = Vector((
+            math.cos(ang) * cut_r * aspect_xy[0],
+            math.sin(ang) * cut_r * aspect_xy[1],
+            height_m * rng.uniform(0.24, 0.62),
+        ))
         _bisect_fracture(bm, co, no)
 
-    # 3 broad upper-top sedimentary shelf cuts (keeps top angular & flat-ish rather than onion-domed)
+    # 3 steep-to-moderate pitched crown cleavage planes meeting in an organic off-center ridge crest
+    crown_base_az = rng.uniform(0.0, 2.0 * math.pi)
     for i in range(3):
-        ang = rng.uniform(0.0, 2.0 * math.pi)
-        tilt = rng.uniform(0.10, 0.34)
+        ang = crown_base_az + i * (2.0 * math.pi / 3.0) + rng.uniform(-0.32, 0.32)
+        tilt = math.radians(rng.uniform(28.0, 46.0))  # Slanted ridge facets, NOT 6-deg flat table!
         no = Vector((math.cos(ang) * math.sin(tilt), math.sin(ang) * math.sin(tilt), math.cos(tilt))).normalized()
-        co = Vector((0.0, 0.0, height_m * rng.uniform(0.86, 0.98)))
+        co = Vector((
+            math.cos(ang) * max_radius_m * 0.14,
+            math.sin(ang) * max_radius_m * 0.14,
+            height_m * rng.uniform(0.84, 0.98),
+        ))
         _bisect_fracture(bm, co, no)
 
-    # Triangulate & subdivide AFTER planar cleavage cuts so boulders receive rich fractured sandstone detail
-    # (~1,100-1,550 tris, strictly <= 1,800 tris, eliminating low-poly crystal look!)
+    # Subdivide cleanly for crisp fractured sandstone micro-relief (~1,200-1,650 tris <= 1,800)
     bmesh.ops.triangulate(bm, faces=bm.faces[:], quad_method="BEAUTY", ngon_method="BEAUTY")
     bmesh.ops.subdivide_edges(bm, edges=bm.edges[:], cuts=2, use_grid_fill=True)
     bmesh.ops.triangulate(bm, faces=bm.faces[:], quad_method="BEAUTY", ngon_method="BEAUTY")
 
-    # Add multi-scale angular Voronoi chiseling + discrete sedimentary horizontal micro-ledges
     sites_macro = [
         (
             Vector((
@@ -390,7 +454,7 @@ def build_angular_boulder(
                 rng.uniform(-max_radius_m, max_radius_m),
                 rng.uniform(-below_origin_m, height_m),
             )),
-            rng.uniform(0.9, 1.4) / max(max_radius_m * 0.48, 0.5),
+            rng.uniform(0.95, 1.45) / max(max_radius_m * 0.46, 0.5),
         )
         for _ in range(22)
     ]
@@ -401,23 +465,24 @@ def build_angular_boulder(
                 rng.uniform(-max_radius_m, max_radius_m),
                 rng.uniform(-below_origin_m, height_m),
             )),
-            rng.uniform(1.8, 2.6) / max(max_radius_m * 0.45, 0.5),
+            rng.uniform(1.9, 2.8) / max(max_radius_m * 0.44, 0.5),
         )
-        for _ in range(32)
+        for _ in range(30)
     ]
-    strata_z = sorted(rng.uniform(-below_origin_m * 0.4, height_m * 0.9) for _ in range(6))
-    strata_dx = [rng.uniform(-0.08, 0.08) * max_radius_m for _ in strata_z]
+    dip_a = rng.uniform(0.16, 0.28) * (1.0 if rng.random() > 0.5 else -1.0)
+    strata_z = sorted(rng.uniform(-below_origin_m * 0.4, height_m * 0.95) for _ in range(7))
+    strata_dx = [rng.uniform(-0.07, 0.07) * max_radius_m for _ in strata_z]
 
     bm.normal_update()
     for v in bm.verts:
         v_mac = _voronoi_angular_relief(v.co, sites_macro)
         v_mic = _voronoi_angular_relief(v.co, sites_micro)
         n = v.normal if v.normal.length > 1e-4 else v.co.normalized()
-        # Stepped sandstone fracture bands across vertical sides
-        step_shift = sum(sd for sz, sd in zip(strata_z, strata_dx) if v.co.z >= sz) * 0.35
+        z_t = v.co.z + dip_a * v.co.x
+        step_shift = sum(sd * max(0.0, min(1.0, (z_t - sz) / 0.25)) for sz, sd in zip(strata_z, strata_dx)) * 0.34
         r_xy = Vector((v.co.x, v.co.y, 0.0))
         r_dir = r_xy.normalized() if r_xy.length > 1e-4 else Vector((1.0, 0.0, 0.0))
-        v.co += n * (v_mac * max_radius_m * 0.13 + v_mic * max_radius_m * 0.045)
+        v.co += n * (v_mac * max_radius_m * 0.12 + v_mic * max_radius_m * 0.042)
         v.co.x += r_dir.x * step_shift
         v.co.y += r_dir.y * step_shift
 
@@ -450,9 +515,9 @@ def _normalize_and_export_rock(
     bmesh.ops.triangulate(bm, faces=bm.faces[:], quad_method="BEAUTY", ngon_method="BEAUTY")
 
     # Collapse shortest edges deterministically if over triangle budget
-    while len(bm.faces) > max_tris - 60:
+    while len(bm.faces) > max_tris - 80:
         edges = sorted(bm.edges, key=lambda e: e.calc_length())
-        batch = edges[: max(10, (len(bm.faces) - (max_tris - 120)) // 3)]
+        batch = edges[: max(12, (len(bm.faces) - (max_tris - 140)) // 3)]
         valid_batch = [e for e in batch if e.is_valid]
         if not valid_batch:
             break
@@ -481,18 +546,27 @@ def _normalize_and_export_rock(
         v.co.x *= scale_xy
         v.co.y *= scale_xy
 
+    # Collect convex collision hull points BEFORE crease edge splitting
+    all_pts = [(v.co.x, v.co.y, v.co.z) for v in bm.verts]
+    step = max(1, len(all_pts) // 56)
+    hull_pts: List[Tuple[float, float, float]] = all_pts[::step]
+    hull_pts.append((0.0, 0.0, height_m * 0.95))
+    hull_pts.append((0.0, 0.0, -below_origin_m * 0.95))
+
+    # Split sharp geological ridge creases (> 48 deg dihedral) so major fault ridges stay crisp
+    # while gently weathered sandstone planes blend seamlessly without hard artificial cut seams!
+    bm.normal_update()
+    sharp_edges = [
+        e for e in bm.edges
+        if len(e.link_faces) == 2 and e.calc_face_angle(0.0) > math.radians(48.0)
+    ]
+    if sharp_edges:
+        bmesh.ops.split_edges(bm, edges=sharp_edges)
+
     # Clean 6-axis box-projected UV0 (zero polar UV pinching!)
     _apply_box_projected_uv0(bm, tile_scale_m=tile_scale_m)
 
-    # Low-poly convex UCX_ collision hull enclosing rock silhouette
-    all_pts = [(v.co.x, v.co.y, v.co.z) for v in bm.verts]
-    step = max(1, len(all_pts) // 48)
-    hull_pts: List[Tuple[float, float, float]] = all_pts[::step]
-    hull_pts.append((0.0, 0.0, height_m * 0.96))
-    hull_pts.append((0.0, 0.0, -below_origin_m * 0.95))
-
-    # Flat/faceted shading keeps sandstone fracture planes razor-crisp!
-    obj = finalize_render_mesh(bm, name, "M_MurimRock", smooth_shading=False)
+    obj = finalize_render_mesh(bm, name, "M_MurimRock", smooth_shading=True)
     tri_count = len(obj.data.polygons)
     print(f"[ART-007] {name}: {tri_count} tris (H={height_m}m, R<={max_radius_m}m, embed=-{below_origin_m}m)")
     assert tri_count <= max_tris, f"{name} exceeded {max_tris} tris: {tri_count}"

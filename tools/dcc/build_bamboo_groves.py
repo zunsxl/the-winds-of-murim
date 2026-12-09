@@ -1,15 +1,18 @@
 #!/usr/bin/env python3
-"""Headless Blender 5.2 generator for ART-005 Bamboo Groves (DEC-045 Remediation).
+"""Headless Blender 5.2 generator for ART-005 Bamboo Groves (DEC-045 Wave 2A Remediation).
 
-Contract (v0.1.0-art-remediation-technical-spec.md, DEC-042 Family 2 Option B, ART_README.md §3.1):
-  - SM_Bamboo_Grove_01.fbx: <= 6,500 tris, H 11.5 m, R <= 2.8 m (<= 3.2 m), UCP_SM_Bamboo_Grove_01_01 (12 dense culms)
-  - SM_Bamboo_Grove_02.fbx: <= 6,500 tris, H 9.0 m,  R <= 2.4 m (<= 3.4 m), UCP_SM_Bamboo_Grove_02_01 (10 arching culms)
-  - WindWeights.R = quadratic bend ramp (z/H)^2, B = 0 on culms, B = 1 on leaf plumes.
+Contract (v0.1.0-art-remediation-technical-spec.md, DEC-042 Family 2 Option B, VR-P0-05):
+  - SM_Bamboo_Grove_01.fbx: <= 6,500 tris, H 11.5 m, R <= 3.2 m, UCP_SM_Bamboo_Grove_01_01 (12 graceful culms)
+  - SM_Bamboo_Grove_02.fbx: <= 6,500 tris, H 9.0 m,  R <= 3.4 m, UCP_SM_Bamboo_Grove_02_01 (10 arching culms)
+  - WindWeights.R = quadratic bend ramp (z/H)^2, B = 0 on culms/twigs, B = 1 on lance-leaf sprays.
 
-Remediation craft (AR-P0-01, AR-P0-02, LINT-ART-09):
-  - Cleanly spaced, thick segmented jade bamboo culms (base_r = 0.08-0.11 m, 10-12 culms) visible across
-    the lower 40%, fanning gracefully outward into a broad billowing umbrella crown of overlapping arching
-    lance-leaf plumes (1.8-2.8 m) with strictly outward/upward +Z normals.
+Wave 2A Remediation craft (VR-P0-05, LINT-ART-09):
+  - Eliminates horizontal radius-clamp squashing that turned arching bamboo sprays into vertical
+    "cabbage paddles" on stiff poles!
+  - Every feathery lance-leaf spray card preserves T_Bamboo_CulmLeaf_D.png's true ~2.25:1 wide arching
+    aspect ratio (width 1.35-1.95 m, height 0.62-0.88 m) with sleek outward drape (NOT puffy domes!),
+    staggered cleanly across the upper 58% of slender gracefully arching segmented jade bamboo culms.
+  - Strict outward/upward hemispherical +Z normals (LINT-ART-09: mean_nz > 0.55, 0% < 0.0).
 """
 
 from __future__ import annotations
@@ -29,8 +32,6 @@ if str(SCRIPT_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPT_DIR))
 
 from common_fbx import (
-    add_bent_card,
-    add_domed_pad,
     add_tapered_tube,
     create_capsule_collision,
     export_ue5_fbx,
@@ -40,13 +41,105 @@ from common_fbx import (
 )
 
 # ArtSource/ART_README.md §3.1 T_Bamboo_CulmLeaf_D.png (V_blender = 1.0 - V_image)
+# Left strip: segmented jade culm. Right region: 3 wide (~2.28:1) arching lance-leaf sprays.
 BAMBOO_CULM_U = (0.01, 0.24)
 BAMBOO_CULM_V = (0.01, 0.99)
 BAMBOO_LEAF_SPRAYS = [
-    ((0.26, 0.99), (0.67, 0.99)),  # Spray 1 (top crown arch)
-    ((0.26, 0.99), (0.34, 0.65)),  # Spray 2 (dense mid plume)
-    ((0.26, 0.99), (0.01, 0.32)),  # Spray 3 (arching lower plume)
+    ((0.26, 0.99), (0.67, 0.99)),  # Spray 0 (top wide arching lance-leaf plume)
+    ((0.26, 0.99), (0.34, 0.66)),  # Spray 1 (mid feathery horizontal spray)
+    ((0.26, 0.99), (0.01, 0.33)),  # Spray 2 (lower draping arching spray)
 ]
+
+
+def add_bamboo_spray_card(
+    bm: bmesh.types.BMesh,
+    uv_layer: bmesh.types.BMLayerItem,
+    tag_layer: bmesh.types.BMLayerItem,
+    anchor: Vector,
+    out_dir: Vector,
+    width: float,
+    height: float,
+    droop_deg: float,
+    roll_rad: float,
+    u_range: Tuple[float, float],
+    v_range: Tuple[float, float],
+) -> None:
+    """Add a sleek, wide (~2.25:1) feathery arching bamboo lance-leaf spray card anchored at a culm node.
+
+    Unlike puffy hemispherical domes, this builds a thin gracefully arched botanical spray ribbon
+    (3x2 quads) that fans outward from the culm node and gently drapes downward at its feathery tips,
+    preserving the razor-sharp lance-leaf silhouette of T_Bamboo_CulmLeaf_D.png from all camera angles!
+    """
+    fwd_xy = Vector((out_dir.x, out_dir.y, 0.0))
+    if fwd_xy.length < 1e-5:
+        fwd_xy = Vector((1.0, 0.0, 0.0))
+    fwd_xy.normalize()
+
+    # Right axis perpendicular to outward direction (so right x fwd_xy = +Z)
+    right_0 = Vector((fwd_xy.y, -fwd_xy.x, 0.0)).normalized()
+    up_0 = Vector((0.0, 0.0, 1.0))
+
+    # Apply subtle natural roll around outward axis
+    right = (right_0 * math.cos(roll_rad) + up_0 * math.sin(roll_rad)).normalized()
+    up_perp = right.cross(fwd_xy).normalized()
+    if up_perp.z < 0.0:
+        right = -right
+        up_perp = -up_perp
+
+    # Pitch the spray plane gently outward/downward (droop_deg in [-18, +32] deg)
+    # Positive droop tilts the far edge gently downward like a real graceful bamboo bough.
+    p_rad = math.radians(-droop_deg)
+    fwd = (fwd_xy * math.cos(p_rad) + up_perp * math.sin(p_rad)).normalized()
+    n_up = right.cross(fwd).normalized()
+    if n_up.z < 0.0:
+        right = -right
+        n_up = -n_up
+
+    u0, u1 = u_range
+    v0, v1 = v_range
+
+    # 4 columns across wide spray width (su in [-1..+1]) x 3 rows along spray depth (sv in [0..1])
+    # Side wings drape gently downward (arch_u) and far tip arches smoothly downward (arch_v)
+    grid_u = 3
+    grid_v = 2
+    grid: List[List[bmesh.types.BMVert]] = []
+    for iv in range(grid_v + 1):
+        tv = iv / float(grid_v)  # 0 at culm stem attachment -> 1 at outer feathery tips
+        row: List[bmesh.types.BMVert] = []
+        # Subtle graceful arch along spray length: rises slightly then drapes softly at outer tips
+        arch_v = math.sin(tv * math.pi) * (height * 0.10) - (tv * tv) * (height * 0.14)
+        for iu in range(grid_u + 1):
+            tu = iu / float(grid_u)
+            su = tu * 2.0 - 1.0  # -1..+1 across spray width
+            # Gentle side-tip drape matching the arching lance-leaf spray artwork (zero cabbage cupping!)
+            arch_u = -(su * su) * (width * 0.055)
+            # Slight backward sweep on outer left/right wings for authentic organic fan silhouette
+            sweep_back = -(su * su) * (height * 0.12)
+            pt = (
+                anchor
+                + right * (su * 0.5 * width)
+                + fwd * (tv * height + sweep_back)
+                + n_up * (arch_v + arch_u)
+            )
+            row.append(bm.verts.new(pt))
+        grid.append(row)
+
+    for iv in range(grid_v):
+        # Map V bottom-to-top from attachment (v0) to feathery outer arch (v1)
+        vv0 = v0 + (v1 - v0) * (iv / float(grid_v))
+        vv1 = v0 + (v1 - v0) * ((iv + 1) / float(grid_v))
+        for iu in range(grid_u):
+            uu0 = u0 + (u1 - u0) * (iu / float(grid_u))
+            uu1 = u0 + (u1 - u0) * ((iu + 1) / float(grid_u))
+            quad = (grid[iv][iu], grid[iv][iu + 1], grid[iv + 1][iu + 1], grid[iv + 1][iu])
+            uvs = [(uu0, vv0), (uu1, vv0), (uu1, vv1), (uu0, vv1)]
+            try:
+                f = bm.faces.new(quad)
+            except ValueError:
+                continue
+            f[tag_layer] = 1
+            for loop, uv in zip(f.loops, uvs):
+                loop[uv_layer].uv = uv
 
 
 def build_bamboo_variant(
@@ -65,38 +158,48 @@ def build_bamboo_variant(
     uv_layer = bm.loops.layers.uv.new("UVMap")
     tag_layer = bm.faces.layers.int.new("RegionTag")
 
-    plume_anchors: List[Tuple[Vector, float, float, int]] = []
+    # Keep all culms + feathery sprays comfortably inside max_radius_m WITHOUT horizontal squashing!
+    # Tighter culm base cluster (0.24 * max_radius_m) lets outer culms sweep gracefully outward (up to 1.45 m!)
+    # like an iconic fanning wuxia bamboo grove while feathery sprays stay naturally <= 0.96 * max_radius_m.
+    base_spread_r = max_radius_m * 0.24
+    max_lean_r = min(arch_strength, max_radius_m * 0.44)
 
-    # 1. Gracefully spaced, thick segmented jade bamboo culms (lower 42% cleanly showcases culms!)
+    plume_anchors: List[Tuple[Vector, Vector, float, int]] = []
+
+    # 1. Slender, gracefully arching segmented jade bamboo culms (staggered heights for airy tiered grove!)
     for s_idx in range(num_stalks):
         if s_idx == 0:
-            bx, by = rng.uniform(-0.12, 0.12), rng.uniform(-0.12, 0.12)
+            bx, by = rng.uniform(-0.10, 0.10), rng.uniform(-0.10, 0.10)
+            stalk_h = height_m * 0.99
         elif s_idx <= 4:
-            ang = 2.0 * math.pi * (s_idx - 1) / 4.0 + rng.uniform(-0.24, 0.24)
-            rad = rng.uniform(0.32, 0.56) * (max_radius_m * 0.48)
+            ang = 2.0 * math.pi * (s_idx - 1) / 4.0 + rng.uniform(-0.26, 0.26)
+            rad = rng.uniform(0.32, 0.62) * base_spread_r
             bx, by = math.cos(ang) * rad, math.sin(ang) * rad
+            stalk_h = height_m * rng.uniform(0.84, 0.96)
         else:
             ring_n = max(1, num_stalks - 5)
-            ang = 2.0 * math.pi * (s_idx - 5) / float(ring_n) + 0.42 + rng.uniform(-0.22, 0.22)
-            rad = rng.uniform(0.64, 0.98) * (max_radius_m * 0.52)
+            ang = 2.0 * math.pi * (s_idx - 5) / float(ring_n) + 0.44 + rng.uniform(-0.24, 0.24)
+            rad = rng.uniform(0.65, 1.00) * base_spread_r
             bx, by = math.cos(ang) * rad, math.sin(ang) * rad
+            stalk_h = height_m * rng.uniform(0.64, 0.88)
 
-        stalk_h = height_m * (1.0 if s_idx == 0 else rng.uniform(0.76, 0.98))
-        lean_ang = math.atan2(by, bx) if (bx != 0.0 or by != 0.0) else rng.uniform(0.0, 2.0 * math.pi)
-        lean_dist = arch_strength * (0.55 + 0.65 * (s_idx / float(max(1, num_stalks))))
+        lean_ang = math.atan2(by, bx) + rng.uniform(-0.28, 0.28) if (bx != 0.0 or by != 0.0) else rng.uniform(0.0, 2.0 * math.pi)
+        lean_dist = max_lean_r * (0.45 + 0.55 * (s_idx / float(max(1, num_stalks - 1))))
 
         pts: List[Vector] = []
         rads: List[float] = []
-        n_nodes = 9
-        base_r = rng.uniform(0.084, 0.110)  # Substantially thicker readable culms (8.4-11.0 cm radius)
+        n_nodes = 10
+        # Slender natural wuxia bamboo culms (5.8-7.6 cm radius at base, tapering gracefully to fine 1.6 cm tip!)
+        base_r = rng.uniform(0.058, 0.076)
         for ni in range(n_nodes):
             t = ni / float(n_nodes - 1)
-            bend = (t ** 1.95) * lean_dist
+            # Graceful bamboo arch: straight lower stem, smooth sweeping outward curve in upper 60%
+            bend = (t ** 2.15) * lean_dist
             x = bx + math.cos(lean_ang) * bend
             y = by + math.sin(lean_ang) * bend
             z = t * stalk_h
             pts.append(Vector((x, y, z)))
-            rads.append(max(0.024, base_r * (1.0 - 0.66 * t)))
+            rads.append(max(0.016, base_r * (1.0 - 0.74 * (t ** 0.88))))
 
         add_tapered_tube(
             bm,
@@ -111,113 +214,128 @@ def build_bamboo_variant(
             cap_top=False,
         )
 
-        # Anchor feathered bamboo plumes strictly along upper 52% (nodes 5..8) so lower culm silhouettes shine!
-        for ni in range(5, n_nodes):
+        # Anchor feathery lance-leaf sprays across upper 58% (nodes 4..9), leaving lower ~40% open jade culms!
+        out_dir = Vector((math.cos(lean_ang), math.sin(lean_ang), 0.0))
+        for ni in range(4, n_nodes):
             t_node = ni / float(n_nodes - 1)
-            plume_anchors.append((pts[ni].copy(), lean_ang, t_node, s_idx))
+            plume_anchors.append((pts[ni].copy(), out_dir, t_node, s_idx))
 
-    # 2. Broad, billowing overlapping arching crown plumes (1.8-2.8 m layered cards, upward +Z normals)
-    for p_idx, (anchor, lean_ang, t_node, s_idx) in enumerate(plume_anchors):
-        is_crown = t_node >= 0.78
-        plume_count = 3 if is_crown else 2
-        for sp in range(plume_count):
-            # Fan outer plumes outward along stalk arch for graceful wuxia bamboo silhouette
-            s_az = lean_ang + (sp - 1) * 1.45 + rng.uniform(-0.35, 0.35)
-            out_xy = Vector((math.cos(s_az), math.sin(s_az), 0.0))
+    # 2. Airy layered feathery lance-leaf sprays (true ~2.25:1 wide arching aspect, ZERO cabbage paddles!)
+    for p_idx, (anchor, culm_out, t_node, s_idx) in enumerate(plume_anchors):
+        is_tip = t_node >= 0.86
+        is_upper = t_node >= 0.68
+        # Lighter, airier branching near lower nodes (1-2 sprays), fuller feathery crown at top (2-3 sprays)
+        spray_count = 3 if is_tip else (2 if is_upper else (2 if (p_idx + s_idx) % 2 == 0 else 1))
 
-            card_w = rng.uniform(2.05, 2.78) if is_crown else rng.uniform(1.80, 2.38)
-            card_l = card_w * rng.uniform(0.56, 0.74)
+        culm_az = math.atan2(culm_out.y, culm_out.x)
+        for sp in range(spray_count):
+            # Fan sprays naturally outward and sideways from culm node (alternating whorls like real bamboo!)
+            if spray_count == 1:
+                az = culm_az + rng.uniform(-0.65, 0.65)
+            elif spray_count == 2:
+                az = culm_az + (sp * 2 - 1) * rng.uniform(0.75, 1.35) + rng.uniform(-0.22, 0.22)
+            else:
+                az = culm_az + (sp - 1) * rng.uniform(1.55, 2.05) + rng.uniform(-0.24, 0.24)
+            s_dir = Vector((math.cos(az), math.sin(az), 0.0))
 
-            spray_idx = 0 if t_node >= 0.86 else (1 if t_node >= 0.70 else 2)
+            # Crisp natural wide arching bamboo spray dimensions (aspect ratio ~2.22:1 matching texture 1:1!)
+            if is_tip:
+                card_w = rng.uniform(1.55, 1.98)
+            elif is_upper:
+                card_w = rng.uniform(1.42, 1.85)
+            else:
+                card_w = rng.uniform(1.25, 1.62)
+            card_h = card_w / rng.uniform(2.12, 2.34)  # Exact match to T_Bamboo_CulmLeaf_D 2.28:1 sprays!
+
+            # Clamp individual spray reach softly so no outer tip ever triggers a global horizontal crush!
+            tip_dist = math.hypot(anchor.x + s_dir.x * card_h, anchor.y + s_dir.y * card_h) + card_w * 0.48
+            if tip_dist > max_radius_m * 0.96:
+                shrink = max(0.68, (max_radius_m * 0.95) / max(tip_dist, 1e-4))
+                card_w *= shrink
+                card_h *= shrink
+
+            # Fine lateral bamboo twig connecting culm node into spray heart
+            twig_end = anchor + s_dir * (card_h * 0.42) + Vector((0.0, 0.0, rng.uniform(0.04, 0.14)))
+            add_tapered_tube(
+                bm,
+                uv_layer,
+                tag_layer,
+                [anchor, anchor.lerp(twig_end, 0.5) + Vector((0.0, 0.0, 0.05)), twig_end],
+                [0.018, 0.012, 0.007],
+                sides=4,
+                u_range=BAMBOO_CULM_U,
+                v_range=(0.05, 0.45),
+                tag_value=0,
+                cap_top=False,
+            )
+
+            spray_idx = 0 if is_tip else (1 if is_upper else 2)
             u_rng, v_rng = BAMBOO_LEAF_SPRAYS[spray_idx]
 
-            if sp == 0:
-                plume_c = anchor + out_xy * (card_l * 0.42) + Vector((0.0, 0.0, rng.uniform(0.06, 0.28)))
-                add_domed_pad(
+            # Graceful natural outward drape angles (16-38 deg downward pitch, organic breeze roll)
+            droop_deg = rng.uniform(16.0, 38.0) if not is_tip else rng.uniform(10.0, 28.0)
+            roll_rad = rng.uniform(-0.30, 0.30)
+            spray_anchor = anchor + s_dir * 0.06 + Vector((0.0, 0.0, rng.uniform(-0.08, 0.12)))
+
+            add_bamboo_spray_card(
+                bm,
+                uv_layer,
+                tag_layer,
+                anchor=spray_anchor,
+                out_dir=s_dir,
+                width=card_w,
+                height=card_h,
+                droop_deg=droop_deg,
+                roll_rad=roll_rad,
+                u_range=u_rng,
+                v_range=v_rng,
+            )
+
+            # On upper crown nodes, add one subtle crossed companion spray at slight vertical/yaw offset
+            # so the plume reads feathery and 3D from both -35 deg and -55 deg management views!
+            if is_tip and sp == 0:
+                az2 = az + rng.uniform(0.70, 1.15) * (1.0 if p_idx % 2 == 0 else -1.0)
+                s_dir2 = Vector((math.cos(az2), math.sin(az2), 0.0))
+                u2, v2 = BAMBOO_LEAF_SPRAYS[(spray_idx + 1) % 3]
+                add_bamboo_spray_card(
                     bm,
                     uv_layer,
                     tag_layer,
-                    center=plume_c,
-                    forward=out_xy,
-                    width=card_w,
-                    length=card_l,
-                    dome_height=rng.uniform(0.24, 0.42),
-                    pitch_rad=rng.uniform(-0.24, 0.14),
-                    u_range=u_rng,
-                    v_range=v_rng,
-                    tag_value=1,
-                    grid_u=2,
-                    grid_v=1,
-                )
-            else:
-                plume_c = anchor + out_xy * (card_l * 0.44) + Vector((0.0, 0.0, rng.uniform(-0.14, 0.24)))
-                tilt_rad = rng.uniform(0.36, 0.70)
-                up_dir = (out_xy * math.cos(tilt_rad) + Vector((0.0, 0.0, math.sin(tilt_rad)))).normalized()
-                right_dir = Vector((out_xy.y, -out_xy.x, 0.0)).normalized()
-                add_bent_card(
-                    bm,
-                    uv_layer,
-                    tag_layer,
-                    center=plume_c,
-                    right=right_dir,
-                    up=up_dir,
-                    width=card_w * 0.94,
-                    height=card_l * 0.95,
-                    bend=rng.uniform(0.14, 0.22),
-                    u_range=u_rng,
-                    v_range=v_rng,
-                    tag_value=1,
-                    subdiv_v=1,
-                    ensure_upward_normal=True,
-                    desired_normal=Vector((out_xy.x * 0.38, out_xy.y * 0.38, 0.92)).normalized(),
+                    anchor=spray_anchor + Vector((0.0, 0.0, rng.uniform(0.14, 0.28))),
+                    out_dir=s_dir2,
+                    width=card_w * 0.88,
+                    height=card_h * 0.88,
+                    droop_deg=rng.uniform(-6.0, 14.0),
+                    roll_rad=rng.uniform(-0.28, 0.28),
+                    u_range=u2,
+                    v_range=v2,
                 )
 
-    # Extra wide-fanning crown umbrella plumes spanning the upper canopy
-    crown_z = height_m * 0.91
-    for k in range(6):
-        ang = k * (math.pi / 3.0) + rng.uniform(-0.22, 0.22)
-        c_dir = Vector((math.cos(ang), math.sin(ang), 0.0))
-        add_domed_pad(
-            bm,
-            uv_layer,
-            tag_layer,
-            center=c_dir * (max_radius_m * 0.42) + Vector((0.0, 0.0, crown_z + rng.uniform(-0.40, 0.36))),
-            forward=c_dir,
-            width=rng.uniform(2.30, 2.80),
-            length=rng.uniform(1.50, 1.92),
-            dome_height=0.40,
-            pitch_rad=rng.uniform(-0.18, 0.10),
-            u_range=BAMBOO_LEAF_SPRAYS[k % 2][0],
-            v_range=BAMBOO_LEAF_SPRAYS[k % 2][1],
-            tag_value=1,
-            grid_u=2,
-            grid_v=1,
-        )
-
-    # Normalize exact vertical span [0, height_m] and horizontal radius <= 0.96 * max_radius_m
+    # Normalize exact vertical span [0, height_m]; keep horizontal radius naturally <= max_radius_m (zero crush!)
     zs = [v.co.z for v in bm.verts]
     z_min, z_max = min(zs), max(zs)
     z_scale = height_m / max(z_max - z_min, 1e-4)
     for v in bm.verts:
         v.co.z = (v.co.z - z_min) * z_scale
+
     cur_r = max(math.hypot(v.co.x, v.co.y) for v in bm.verts)
-    if cur_r > max_radius_m * 0.96:
-        r_scale = (max_radius_m * 0.95) / cur_r
+    if cur_r > max_radius_m * 0.98:
+        r_scale = (max_radius_m * 0.97) / cur_r
         for v in bm.verts:
             v.co.x *= r_scale
             v.co.y *= r_scale
 
-    # Outward/upward hemispherical normal function for bamboo plumes (LINT-ART-09)
-    crown_origin = Vector((0.0, 0.0, height_m * 0.52))
+    # Outward/upward hemispherical normal function for feathery bamboo plumes (LINT-ART-09)
+    crown_origin = Vector((0.0, 0.0, height_m * 0.50))
 
     def bamboo_leaf_normal(co_m: Vector, face_n: Vector, _tag: int) -> Vector:
         hemi = co_m - crown_origin
-        hemi.z = max(0.55, hemi.z * 0.75 + height_m * 0.24)
+        hemi.z = max(0.55, hemi.z * 0.72 + height_m * 0.25)
         hemi.normalize()
         fn = face_n.copy()
         if fn.z < 0.0:
             fn = -fn
-        blended = (fn * 0.50 + hemi * 0.50).normalized()
+        blended = (fn * 0.52 + hemi * 0.48).normalized()
         if blended.z < 0.25:
             blended = Vector((blended.x, blended.y, 0.45)).normalized()
         return blended
@@ -227,7 +345,7 @@ def build_bamboo_variant(
         r_sway = h_frac * h_frac
         phase = (math.atan2(co_m.y, co_m.x) / (2.0 * math.pi)) + 0.5
         b_sel = 1.0 if tag == 1 else 0.0
-        ao = 0.22 + 0.78 * h_frac
+        ao = 0.24 + 0.76 * h_frac
         return (r_sway, phase, b_sel, ao)
 
     obj = finalize_render_mesh(
@@ -239,13 +357,14 @@ def build_bamboo_variant(
         leaf_normal_fn=bamboo_leaf_normal,
     )
     tri_count = len(obj.data.polygons)
-    print(f"[ART-005] {name}: {tri_count} tris ({num_stalks} culms)")
+    final_r = max(math.hypot(v.co.x / 100.0, v.co.y / 100.0) for v in obj.data.vertices)
+    print(f"[ART-005] {name}: {tri_count} tris ({num_stalks} culms, maxR={final_r:.2f}m <= {max_radius_m:.2f}m)")
     assert tri_count <= 6500, f"{name} exceeded 6,500 tris: {tri_count}"
 
     create_capsule_collision(
         f"UCP_{name}_01",
-        radius_m=max(0.55, max_radius_m * 0.36),
-        height_m=height_m * 0.74,
+        radius_m=max(0.55, max_radius_m * 0.34),
+        height_m=height_m * 0.72,
     )
     export_ue5_fbx(output_path)
 
@@ -261,18 +380,18 @@ def main() -> int:
         "SM_Bamboo_Grove_01",
         out_dir / "SM_Bamboo_Grove_01.fbx",
         height_m=11.5,
-        max_radius_m=2.78,
+        max_radius_m=3.15,
         num_stalks=12,
-        arch_strength=1.25,
+        arch_strength=1.38,
         seed=args.seed + 1,
     )
     build_bamboo_variant(
         "SM_Bamboo_Grove_02",
         out_dir / "SM_Bamboo_Grove_02.fbx",
         height_m=9.0,
-        max_radius_m=2.38,
+        max_radius_m=3.30,
         num_stalks=10,
-        arch_strength=1.45,
+        arch_strength=1.48,
         seed=args.seed + 2,
     )
     return 0
