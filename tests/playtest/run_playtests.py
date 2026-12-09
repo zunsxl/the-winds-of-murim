@@ -282,7 +282,7 @@ def check_png_non_blank(png_path: Path) -> Tuple[bool, str]:
 
 def compare_capture_rmse(actual_png: Path, baseline_png: Path) -> Tuple[bool, str]:
     try:
-        from PIL import Image  # type: ignore
+        from PIL import Image, ImageChops  # type: ignore
     except ImportError:
         return True, "Pillow unavailable; baseline byte-compare skipped"
 
@@ -291,15 +291,10 @@ def compare_capture_rmse(actual_png: Path, baseline_png: Path) -> Tuple[bool, st
         b = img_b.convert("RGB")
         if a.size != b.size:
             return False, f"Resolution mismatch: {a.size} vs {b.size}"
-        pixels_a = list(a.get_flattened_data() if hasattr(a, "get_flattened_data") else a.getdata())
-        pixels_b = list(b.get_flattened_data() if hasattr(b, "get_flattened_data") else b.getdata())
-        sq_sum = 0.0
-        for (r1, g1, b1), (r2, g2, b2) in zip(pixels_a, pixels_b):
-            dr = (r1 - r2) / 255.0
-            dg = (g1 - g2) / 255.0
-            db = (b1 - b2) / 255.0
-            sq_sum += (dr * dr + dg * dg + db * db) / 3.0
-        rmse_pct = math.sqrt(sq_sum / max(1, len(pixels_a))) * 100.0
+        hist = ImageChops.difference(a, b).histogram()
+        sum_sq_u8 = sum(count * ((idx & 0xFF) ** 2) for idx, count in enumerate(hist))
+        pixel_count = max(1, a.width * a.height)
+        rmse_pct = (math.sqrt(sum_sq_u8 / (pixel_count * 3.0)) / 255.0) * 100.0
         return rmse_pct <= 2.5, f"RMSE={rmse_pct:.3f}% (limit <= 2.5%)"
 
 

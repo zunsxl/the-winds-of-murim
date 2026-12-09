@@ -781,7 +781,7 @@ def compute_steep_slope_fft_ratio(
     # Radial frequency bins covering wavelengths 4 m .. 32 m (freq 1/32 .. 1/4 cycles/m)
     bin_edges = np.linspace(1.0 / 32.0, 1.0 / 4.0, 48)
     bin_centers = 0.5 * (bin_edges[:-1] + bin_edges[1:])
-    radial_accum = np.zeros(len(bin_centers), dtype=np.float64)
+    power_accum = np.zeros((tile, tile), dtype=np.float64)
     tile_count = 0
 
     for r0 in range(0, h - tile + 1, stride):
@@ -791,17 +791,18 @@ def compute_steep_slope_fft_ratio(
                 continue
             patch = highpass[r0 : r0 + tile, c0 : c0 + tile] * sm.astype(np.float32)
             patch = (patch - patch.mean()) * win
-            power = np.abs(np.fft.fft2(patch)) ** 2
-            for bi in range(len(bin_centers)):
-                bmask = (freq_mag >= bin_edges[bi]) & (freq_mag < bin_edges[bi + 1])
-                if np.any(bmask):
-                    radial_accum[bi] += float(power[bmask].mean())
+            power_accum += np.abs(np.fft.fft2(patch)) ** 2
             tile_count += 1
 
     if tile_count == 0:
         return 1.0, 10.0, (1.0 / bin_centers, np.ones_like(bin_centers))
 
-    radial_power = radial_accum / float(tile_count)
+    mean_power = power_accum / float(tile_count)
+    radial_power = np.zeros(len(bin_centers), dtype=np.float64)
+    for bi in range(len(bin_centers)):
+        bmask = (freq_mag >= bin_edges[bi]) & (freq_mag < bin_edges[bi + 1])
+        if np.any(bmask):
+            radial_power[bi] = float(mean_power[bmask].mean())
     wavelengths = 1.0 / bin_centers
 
     # Remove smooth natural 1/f^beta terrain continuum via log-linear regression across 4-32 m

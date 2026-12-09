@@ -439,7 +439,8 @@ def check_terrain_destriping_and_troughs(repo: Path) -> Tuple[List[str], str]:
         return [f"Missing terrain vars {vars_path.relative_to(repo).as_posix()}."], "missing vars"
 
     vars_cfg = json.loads(vars_path.read_text(encoding="utf-8"))
-    u16 = np.asarray(Image.open(h16_path), dtype=np.float32)
+    with Image.open(h16_path) as im_h16:
+        u16 = np.asarray(im_h16, dtype=np.float32)
     if u16.shape != (2521, 2521):
         errs.append(f"Staging/Terrain/T_HomeValley_H16.png: Expected 2521x2521, got {u16.shape}.")
         return errs, f"bad shape {u16.shape}"
@@ -457,7 +458,8 @@ def check_terrain_destriping_and_troughs(repo: Path) -> Tuple[List[str], str]:
         if not mp.is_file():
             errs.append(f"Staging/Terrain/{mname}: Missing biome weightmask.")
         else:
-            marr = np.asarray(Image.open(mp))
+            with Image.open(mp) as im_mask:
+                marr = np.asarray(im_mask)
             if marr.shape[:2] != (2521, 2521):
                 errs.append(f"Staging/Terrain/{mname}: Expected 2521x2521, got {marr.shape}.")
 
@@ -531,7 +533,8 @@ def check_foliage_atlas_fill(repo: Path) -> Tuple[List[str], str]:
         "ArtSource/Concepts_2D/Environment/Foliage/T_Leaf_Pine_D.png",
     )
     if pine_p is not None:
-        arr = np.asarray(Image.open(pine_p).convert("RGBA"))
+        with Image.open(pine_p) as im_pine:
+            arr = np.asarray(im_pine.convert("RGBA"))
         h, w, _ = arr.shape
         alpha = arr[:, :, 3] > 128
         qh, qw = h // 2, w // 2
@@ -554,7 +557,8 @@ def check_foliage_atlas_fill(repo: Path) -> Tuple[List[str], str]:
         "ArtSource/Concepts_2D/Environment/Foliage/T_Bamboo_CulmLeaf_D.png",
     )
     if bam_p is not None:
-        arr = np.asarray(Image.open(bam_p).convert("RGBA"))
+        with Image.open(bam_p) as im_bam:
+            arr = np.asarray(im_bam.convert("RGBA"))
         h, w, _ = arr.shape
         alpha = arr[:, :, 3] > 128
         u_start = int(round(w * 0.25))
@@ -792,7 +796,8 @@ def run_lint(
                 if not fp.is_file():
                     errs.append(f"{d.rel_path}: Missing PBR map.")
                     continue
-                arr = np.asarray(Image.open(fp))
+                with Image.open(fp) as im_pbr:
+                    arr = np.asarray(im_pbr)
                 if arr.ndim != 3 or arr.shape[2] < 3:
                     errs.append(f"{d.rel_path}: Expected 3-channel RGB image, got shape {arr.shape}.")
                     continue
@@ -830,7 +835,8 @@ def run_lint(
                 if not fp.is_file():
                     errs.append(f"{d.rel_path}: Missing seamless texture.")
                     continue
-                arr = np.asarray(Image.open(fp).convert("RGB"), dtype=np.float32)
+                with Image.open(fp) as im_seamless:
+                    arr = np.asarray(im_seamless.convert("RGB"), dtype=np.float32)
                 lr_diff = float(np.abs(arr[:, 0, :] - arr[:, -1, :]).mean())
                 tb_diff = float(np.abs(arr[0, :, :] - arr[-1, :, :]).mean())
                 if lr_diff > 12.0 or tb_diff > 12.0:
@@ -858,10 +864,12 @@ def run_lint(
     # ------------------------------------------------------------------
     model_items = [d for d in scoped if d.kind == "model"]
     fbx_cache: Dict[str, Tuple[object, FbxExtendedInfo]] = {}
-    for d in model_items:
-        fp = repo / d.rel_path
-        if fp.is_file():
-            fbx_cache[d.rel_path] = (inspect_fbx(fp), inspect_fbx_extended(fp))
+    need_fbx = any(should_run(cid, matchers) for cid in ("LINT-ART-05", "LINT-ART-06", "LINT-ART-07", "LINT-ART-09"))
+    if need_fbx:
+        for d in model_items:
+            fp = repo / d.rel_path
+            if fp.is_file():
+                fbx_cache[d.rel_path] = (inspect_fbx(fp), inspect_fbx_extended(fp))
 
     if should_run("LINT-ART-05", matchers):
         check_terrain = not paths or any("Terrain" in p for p in paths)
