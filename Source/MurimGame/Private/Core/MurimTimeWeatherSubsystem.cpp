@@ -75,11 +75,29 @@ namespace
 			static_cast<float>(RawDir.X),
 			static_cast<float>(RawDir.Y),
 			static_cast<float>(RawDir.Z));
+		SourceDir = SourceDir.GetSafeNormal(UE_SMALL_NUMBER, FVector::UpVector);
 		if (MinUpZ > 0.0f)
 		{
-			SourceDir.Z = FMath::Max(SourceDir.Z, MinUpZ);
+			// Clamp horizontal length alongside Z so post-normalization pitch always satisfies MinUpZ.
+			const double ClampedMinZ = FMath::Clamp(static_cast<double>(MinUpZ), 0.0, 0.99);
+			if (SourceDir.Z < ClampedMinZ)
+			{
+				const double HorizLen = FMath::Sqrt(SourceDir.X * SourceDir.X + SourceDir.Y * SourceDir.Y);
+				const double TargetHorizLen = FMath::Sqrt(1.0 - ClampedMinZ * ClampedMinZ);
+				if (HorizLen > UE_SMALL_NUMBER)
+				{
+					const double Scale = TargetHorizLen / HorizLen;
+					SourceDir.X *= Scale;
+					SourceDir.Y *= Scale;
+				}
+				else
+				{
+					SourceDir.X = TargetHorizLen;
+					SourceDir.Y = 0.0;
+				}
+				SourceDir.Z = ClampedMinZ;
+			}
 		}
-		SourceDir = SourceDir.GetSafeNormal(UE_SMALL_NUMBER, FVector::UpVector);
 		Light->SetActorRotation((-SourceDir).Rotation());
 
 		if (ULightComponent* LightComp = Light->GetLightComponent())
@@ -574,7 +592,11 @@ void UMurimTimeWeatherSubsystem::UpdateLightingAndVfx()
 		S.WindDirection.Y * S.WindStrength,
 		0.0);
 
-	UpdateNiagaraSystem(CachedValleyMistVfx.Get(), CachedMpcSnapshot.MistDensity, SimSpeed, WindVec);
+	const float MistOnlyRate = (CachedMpcSnapshot.RainIntensity < 0.15f && CachedMpcSnapshot.SnowIntensity < 0.15f)
+		? CachedMpcSnapshot.MistDensity
+		: 0.0f;
+
+	UpdateNiagaraSystem(CachedValleyMistVfx.Get(), MistOnlyRate, SimSpeed, WindVec);
 	UpdateNiagaraSystem(CachedRainVfx.Get(), CachedMpcSnapshot.RainIntensity, SimSpeed, WindVec);
 	UpdateNiagaraSystem(CachedSnowVfx.Get(), CachedMpcSnapshot.SnowIntensity, SimSpeed, WindVec);
 	UpdateNiagaraSystem(CachedAutumnLeavesVfx.Get(), CachedMpcSnapshot.AutumnLeafFallActive, SimSpeed, WindVec);
@@ -587,18 +609,18 @@ void UMurimTimeWeatherSubsystem::UpdateCelestialLights(
 {
 	const FTimePhaseWeights W = ComputeTimePhaseWeights(TimeOfDay01);
 
-	const FLinearColor DawnColor(1.0f, 0.56f, 0.26f, 1.0f);
+	const FLinearColor DawnColor(1.0f, 0.64f, 0.34f, 1.0f);
 	const FLinearColor DayColor(1.0f, 0.95f, 0.86f, 1.0f);
-	const FLinearColor DuskColor(1.0f, 0.44f, 0.18f, 1.0f);
+	const FLinearColor DuskColor(1.0f, 0.52f, 0.24f, 1.0f);
 	const FLinearColor SunColor = (W.SunUp > 0.001f)
 		? (DayColor * W.Day + DawnColor * W.Dawn + DuskColor * W.Dusk) * (1.0f / W.SunUp)
 		: DayColor;
-	const float SunIntensity = (6.1f * W.Day + 3.55f * W.Twilight) * OvercastFactor;
-	const float MinSunZ = 0.175f * W.SunUp;
+	const float SunIntensity = (6.1f * W.Day + 4.8f * W.Twilight) * OvercastFactor;
+	const float MinSunZ = 0.245f * W.SunUp;
 	ApplyDirectionalLight(CachedSunLight.Get(), Snapshot.SunDirection, MinSunZ, SunIntensity, SunColor);
 
 	const FLinearColor MoonColor(0.48f, 0.66f, 1.0f, 1.0f);
-	const float MoonIntensity = 1.28f * W.Night * OvercastFactor;
+	const float MoonIntensity = 1.15f * W.Night * OvercastFactor;
 	const float MinMoonZ = 0.25f * W.Night;
 	ApplyDirectionalLight(CachedMoonLight.Get(), Snapshot.MoonDirection, MinMoonZ, MoonIntensity, MoonColor);
 }
@@ -612,16 +634,32 @@ void UMurimTimeWeatherSubsystem::UpdateSkyLightAndFog(float TimeOfDay01)
 		if (USkyLightComponent* SkyComp = SkyLightActor->GetLightComponent())
 		{
 			const float OvercastAlpha = FMath::Clamp((CachedMpcSnapshot.CloudCoverage - 0.15f) / 0.85f, 0.0f, 1.0f);
-			const float ClearSkyInt = 0.85f * W.Day + 0.50f * W.Twilight + 0.16f * W.Night;
+			const float ClearSkyInt = 1.75f * W.Day + 1.65f * W.Twilight + 0.40f * W.Night;
 			const FLinearColor ClearSkyCol =
-				FLinearColor(0.95f, 0.97f, 1.00f, 1.0f) * W.Day
-				+ FLinearColor(0.85f, 0.68f, 0.60f, 1.0f) * W.Twilight
-				+ FLinearColor(0.36f, 0.50f, 0.86f, 1.0f) * W.Night;
+				FLinearColor(0.96f, 0.98f, 1.00f, 1.0f) * W.Day
+				+ FLinearColor(1.00f, 0.78f, 0.62f, 1.0f) * W.Twilight
+				+ FLinearColor(0.42f, 0.56f, 0.92f, 1.0f) * W.Night;
 
-			const float OvercastSkyInt = 0.62f * (1.0f - 0.72f * W.Night);
+			const float RainW = FMath::Clamp(CachedMpcSnapshot.RainIntensity, 0.0f, 1.0f);
+			const float SnowW = FMath::Clamp(CachedMpcSnapshot.SnowIntensity, 0.0f, 1.0f);
+			const float PrecipSum = RainW + SnowW;
+			const float RainBlend = (PrecipSum > 1.0f) ? (RainW / PrecipSum) : RainW;
+			const float SnowBlend = (PrecipSum > 1.0f) ? (SnowW / PrecipSum) : SnowW;
+			const float PlainOvercastBlend = FMath::Max(0.0f, 1.0f - RainBlend - SnowBlend);
+
+			const float DayOvercastInt =
+				1.85f * PlainOvercastBlend
+				+ 1.25f * RainBlend
+				+ 1.85f * SnowBlend;
+			const FLinearColor DayOvercastCol =
+				FLinearColor(0.76f, 0.82f, 0.88f, 1.0f) * PlainOvercastBlend
+				+ FLinearColor(0.72f, 0.78f, 0.85f, 1.0f) * RainBlend
+				+ FLinearColor(0.90f, 0.93f, 0.98f, 1.0f) * SnowBlend;
+
+			const float OvercastSkyInt = FMath::Lerp(DayOvercastInt, 0.34f, W.Night);
 			const FLinearColor OvercastSkyCol = FMath::Lerp(
-				FLinearColor(0.76f, 0.82f, 0.88f, 1.0f),
-				FLinearColor(0.30f, 0.42f, 0.72f, 1.0f),
+				DayOvercastCol,
+				FLinearColor(0.32f, 0.44f, 0.74f, 1.0f),
 				W.Night);
 
 			SkyComp->SetIntensity(FMath::Lerp(ClearSkyInt, OvercastSkyInt, OvercastAlpha));
