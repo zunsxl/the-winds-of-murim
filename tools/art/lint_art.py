@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Staging & Asset Pipeline Linter (LINT-ART-01 through LINT-ART-09) for The Winds of Murim.
+"""Staging & Asset Pipeline Linter (LINT-ART-01 through LINT-ART-10) for The Winds of Murim.
 
 Usage:
-  python tools/art/lint_art.py [--spec docs/specs/v0.1.0-art-remediation-technical-spec.md]
+  python tools/art/lint_art.py [--spec docs/specs/v0.1.1-technical-spec.md]
                                [--paths Staging/Terrain Staging/Meshes]
-                               [--filter LINT-ART-05,LINT-ART-06,LINT-ART-07,LINT-ART-09]
+                               [--filter LINT-ART-02,LINT-ART-05,LINT-ART-06,LINT-ART-07,LINT-ART-09,LINT-ART-10]
                                [--require-imported] [--format text|json]
 """
 
@@ -23,6 +23,7 @@ from typing import Dict, List, Optional, Sequence, Set, Tuple
 
 import numpy as np
 from PIL import Image
+from scipy.ndimage import gaussian_filter
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 GATES_ROOT = REPO_ROOT / "quality-gates"
@@ -50,60 +51,29 @@ REQUIRED_EXTRA_GLYPHS = (0x00B7, 0x2014, 0x00D7)  # '·', '—', '×'
 COLLISION_PREFIX_RE = re.compile(r"^(UCX|UBX|UCP|USP)_", re.IGNORECASE)
 SPEC_COLLISION_RE = re.compile(r"\b((?:UCX|UBX|UCP|USP)_[A-Za-z0-9_]+)\b")
 
-# DEC-045 Remediation model overrides (superseding v0.1.0-technical-spec.md where updated)
-REMEDIATION_MODEL_OVERRIDES: Dict[str, Dict[str, object]] = {
-    "Staging/Meshes/Terrain/SM_HorizonRidgeRing.fbx": {
-        "max_triangles": 24000,
-        "height_min_m": 420.0,
-        "height_max_m": 680.0,
-        "max_radius_m": 6000.0,
-    },
-    "Staging/Meshes/Foliage/SM_Bamboo_Grove_01.fbx": {
-        "max_triangles": 6500,
-        "height_m": 11.5,
-        "max_radius_m": 3.2,
-    },
-    "Staging/Meshes/Foliage/SM_Bamboo_Grove_02.fbx": {
-        "max_triangles": 6500,
-        "height_m": 9.0,
-        "max_radius_m": 3.4,
-    },
-    "Staging/Meshes/Foliage/SM_Groundcover_Grass_01.fbx": {
-        "max_triangles": 320,
-        "height_m": 0.45,
-        "max_radius_m": 0.65,
-    },
-    "Staging/Meshes/Foliage/SM_Groundcover_Reed_01.fbx": {
-        "max_triangles": 420,
-        "height_m": 1.45,
-        "max_radius_m": 0.85,
-    },
-    "Staging/Meshes/Foliage/SM_Groundcover_Shrub_01.fbx": {
-        "max_triangles": 850,
-        "height_m": 1.15,
-        "max_radius_m": 1.35,
-    },
-    "Staging/Meshes/Rocks/SM_Rock_Cliff_01.fbx": {
-        "max_triangles": 4500,
-        "height_m": 18.0,
-        "max_radius_m": 12.0,
-    },
-    "Staging/Meshes/Rocks/SM_Rock_Cliff_02.fbx": {
-        "max_triangles": 4500,
-        "height_m": 12.0,
-        "max_radius_m": 8.5,
-    },
-    "Staging/Meshes/Rocks/SM_Rock_Boulder_01.fbx": {
-        "max_triangles": 1800,
-        "height_m": 3.2,
-        "max_radius_m": 3.4,
-    },
-    "Staging/Meshes/Rocks/SM_Rock_Boulder_02.fbx": {
-        "max_triangles": 1800,
-        "height_m": 1.8,
-        "max_radius_m": 2.5,
-    },
-}
+TERRAIN_MASKS_V011 = (
+    "T_HomeValley_Mask_Meadow.png",
+    "T_HomeValley_Mask_Bench.png",
+    "T_HomeValley_Mask_Rock.png",
+    "T_HomeValley_Mask_Woodland.png",
+    "T_HomeValley_Mask_Streambed.png",
+    "T_HomeValley_Mask_ClearingTurf.png",
+    "T_HomeValley_Mask_Puddle.png",
+    "T_HomeValley_Mask_Flow.png",
+    "T_HomeValley_Mask_Cavity.png",
+    "T_HomeValley_Mask_Talus.png",
+)
+
+
+def is_botanical_mesh(rel_path: str) -> bool:
+    """Return True for all botanical FBXs governed by LINT-ART-07 & LINT-ART-09."""
+    if "Staging/Meshes/Foliage/" in rel_path:
+        return True
+    if rel_path.endswith("Staging/Meshes/Debris/SM_Debris_Fern_01.fbx"):
+        return True
+    if "Staging/Meshes/Aquatic/SM_Aquatic_" in rel_path:
+        return True
+    return False
 
 
 @dataclass
@@ -398,9 +368,9 @@ def resolve_scoped_deliverables(
 
 
 def load_effective_contract(repo: Path, spec_path: Path) -> Tuple[List[ArtDeliverable], str, bool]:
-    """Load deliverables from spec_path; if companion remediation spec, merge baseline table + overrides."""
+    """Load contracted deliverables directly from spec_path (v0.1.1 self-contained contract)."""
     spec_text = spec_path.read_text(encoding="utf-8", errors="replace")
-    is_remediation = "remediation" in spec_path.name.lower() or "DEC-045" in spec_text
+    is_remediation = "remediation" in spec_path.name.lower()
 
     baseline_text = spec_text
     if is_remediation:
@@ -412,24 +382,11 @@ def load_effective_contract(repo: Path, spec_path: Path) -> Tuple[List[ArtDelive
 
     contract = parse_art_contract(baseline_text)
     deliverables = list(contract.deliverables)
-
-    # Apply DEC-045 remediation overrides when linting against remediation spec (or whenever DEC-045 active)
-    if is_remediation or (repo / "docs/specs/v0.1.0-art-remediation-technical-spec.md").is_file():
-        for d in deliverables:
-            ov = REMEDIATION_MODEL_OVERRIDES.get(d.rel_path)
-            if ov and d.model_rule is not None:
-                if "max_triangles" in ov:
-                    d.model_rule.max_triangles = int(ov["max_triangles"])  # type: ignore[arg-type]
-                if "height_m" in ov:
-                    d.model_rule.height_m = float(ov["height_m"])  # type: ignore[arg-type]
-                if "max_radius_m" in ov:
-                    d.model_rule.max_radius_m = float(ov["max_radius_m"])  # type: ignore[arg-type]
-
     return deliverables, baseline_text, is_remediation
 
 
 def check_terrain_destriping_and_troughs(repo: Path) -> Tuple[List[str], str]:
-    """LINT-ART-05 terrain extension: verify 2521x2521 H16 & masks, <3.0x 6-14m FFT ratio, >=160cm stream, >=220cm pool."""
+    """LINT-ART-05 terrain extension: verify 2521x2521 H16, all 10 masks, 1024x1024 T_Water_FlowMap, <3.0x FFT, troughs."""
     errs: List[str] = []
     h16_path = repo / "Staging/Terrain/T_HomeValley_H16.png"
     vars_path = repo / "ArtSource/Terrain/HomeValley.vars.json"
@@ -447,21 +404,34 @@ def check_terrain_destriping_and_troughs(repo: Path) -> Tuple[List[str], str]:
     if not np.all(np.isfinite(u16)) or float(u16.max() - u16.min()) < 100.0:
         errs.append("Staging/Terrain/T_HomeValley_H16.png: Heightmap contains NaN/Inf or flatline elevation.")
 
-    for mname in (
-        "T_HomeValley_Mask_Meadow.png",
-        "T_HomeValley_Mask_Bench.png",
-        "T_HomeValley_Mask_Rock.png",
-        "T_HomeValley_Mask_Woodland.png",
-        "T_HomeValley_Mask_Streambed.png",
-    ):
+    masks_ok = 0
+    for mname in TERRAIN_MASKS_V011:
         mp = repo / "Staging/Terrain" / mname
         if not mp.is_file():
-            errs.append(f"Staging/Terrain/{mname}: Missing biome weightmask.")
+            errs.append(f"Staging/Terrain/{mname}: Missing terrain mask.")
         else:
             with Image.open(mp) as im_mask:
                 marr = np.asarray(im_mask)
             if marr.shape[:2] != (2521, 2521):
                 errs.append(f"Staging/Terrain/{mname}: Expected 2521x2521, got {marr.shape}.")
+            elif marr.ndim != 2:
+                errs.append(f"Staging/Terrain/{mname}: Expected 8-bit single-channel grayscale, got shape {marr.shape}.")
+            else:
+                masks_ok += 1
+
+    flowmap_path = repo / "Staging/Terrain/T_Water_FlowMap.png"
+    flowmap_ok = False
+    if not flowmap_path.is_file():
+        errs.append("Staging/Terrain/T_Water_FlowMap.png: Missing spline-baked water flowmap.")
+    else:
+        with Image.open(flowmap_path) as im_fm:
+            fm_arr = np.asarray(im_fm)
+        if fm_arr.shape != (1024, 1024, 3):
+            errs.append(f"Staging/Terrain/T_Water_FlowMap.png: Expected 1024x1024x3 RGB, got {fm_arr.shape}.")
+        elif float(fm_arr[:, :, 2].max() - fm_arr[:, :, 2].min()) < 5.0:
+            errs.append("Staging/Terrain/T_Water_FlowMap.png: Flow speed channel B is degenerate/constant.")
+        else:
+            flowmap_ok = True
 
     u16_zero = float(vars_cfg["u16ZeroElevation"])
     u16_per_m = float(vars_cfg["u16UnitsPerMeter"])
@@ -509,11 +479,79 @@ def check_terrain_destriping_and_troughs(repo: Path) -> Tuple[List[str], str]:
         )
 
     info = (
-        f"terrain FFT_6_14m={fft_ratio:.3f}x (<3.0x), "
+        f"masks={masks_ok}/10, flowmap={'ok' if flowmap_ok else 'fail'}, "
+        f"FFT_6_14m={fft_ratio:.3f}x (<3.0x), "
         f"stream_depth={min_stream_cm:.1f}..{mean_stream_cm:.1f}cm (>=160cm), "
         f"pool_depth={pool_depth_cm:.1f}cm (>=220cm)"
     )
     return errs, info
+
+
+def check_clearing_slopes_and_gullies(repo: Path) -> Tuple[List[str], str]:
+    """LINT-ART-10: Flat buildable clearing slope caps (mean <= 4.5 deg, p95 <= 6.0 deg) & steep-slope gully relief."""
+    errs: List[str] = []
+    h16_path = repo / "Staging/Terrain/T_HomeValley_H16.png"
+    ct_path = repo / "Staging/Terrain/T_HomeValley_Mask_ClearingTurf.png"
+    vars_path = repo / "ArtSource/Terrain/HomeValley.vars.json"
+    if not h16_path.is_file() or not ct_path.is_file() or not vars_path.is_file():
+        return ["LINT-ART-10: Missing H16, ClearingTurf mask, or HomeValley.vars.json."], "missing terrain inputs"
+
+    vars_cfg = json.loads(vars_path.read_text(encoding="utf-8"))
+    with Image.open(h16_path) as im_h16:
+        u16 = np.asarray(im_h16, dtype=np.float32)
+    with Image.open(ct_path) as im_ct:
+        ct_01 = np.asarray(im_ct, dtype=np.float32) / 255.0
+    if u16.shape != (2521, 2521) or ct_01.shape != (2521, 2521):
+        return [f"LINT-ART-10: Unexpected dimensions H16={u16.shape}, ClearingTurf={ct_01.shape}."], "bad shape"
+
+    u16_zero = float(vars_cfg["u16ZeroElevation"])
+    u16_per_m = float(vars_cfg["u16UnitsPerMeter"])
+    spacing_m = float(vars_cfg["vertexSpacingCm"]) / 100.0
+    height_m = (u16 - u16_zero) / u16_per_m
+
+    gy, gx = np.gradient(height_m, spacing_m)
+    slope_deg = np.degrees(np.arctan(np.sqrt(gx * gx + gy * gy)))
+
+    # 1. Flat buildable clearings (ClearingTurf >= 0.75): mean <= 4.5 deg, p95 <= 6.0 deg
+    clear_core = ct_01 >= 0.75
+    clear_pct = float(clear_core.mean() * 100.0)
+    if clear_pct < 2.0:
+        errs.append(f"LINT-ART-10: ClearingTurf >= 0.75 coverage {clear_pct:.2f}% is too small (< 2.0%).")
+        mean_slope = 0.0
+        p95_slope = 0.0
+    else:
+        mean_slope = float(slope_deg[clear_core].mean())
+        p95_slope = float(np.percentile(slope_deg[clear_core], 95.0))
+        if mean_slope > 4.5:
+            errs.append(f"LINT-ART-10: ClearingTurf >= 0.75 mean slope {mean_slope:.2f} deg exceeds <= 4.5 deg cap.")
+        if p95_slope > 6.0:
+            errs.append(f"LINT-ART-10: ClearingTurf >= 0.75 p95 slope {p95_slope:.2f} deg exceeds <= 6.0 deg cap.")
+
+    # 2. Steep mountain slopes (> 16 deg outside clearings) exhibit measurable hydraulic gully relief without striping
+    gully_hp = height_m - gaussian_filter(height_m, sigma=8.0)
+    steep_mask = (slope_deg > 16.0) & (ct_01 < 0.10)
+    if not np.any(steep_mask):
+        errs.append("LINT-ART-10: Found 0 steep-slope (> 16 deg) pixels for gully relief check.")
+        gully_std = 0.0
+        gully_p95 = 0.0
+    else:
+        gully_std = float(np.std(gully_hp[steep_mask]))
+        gully_p95 = float(np.percentile(np.abs(gully_hp[steep_mask]), 95.0))
+        if gully_std < 0.35:
+            errs.append(f"LINT-ART-10: Steep-slope gully micro-relief std {gully_std:.3f} m < 0.35 m minimum.")
+        if gully_p95 < 1.0:
+            errs.append(f"LINT-ART-10: Steep-slope gully relief p95 {gully_p95:.3f} m < 1.00 m minimum.")
+
+    fft_ratio, peak_wl, _ = compute_steep_slope_fft_ratio(height_m, slope_deg, spacing_m)
+    if fft_ratio >= 3.0:
+        errs.append(f"LINT-ART-10: Steep-slope FFT ratio {fft_ratio:.3f}x (wl={peak_wl:.2f}m) >= 3.0x periodic striping cap.")
+
+    summary = (
+        f"clearing_cov={clear_pct:.2f}%, mean_slope={mean_slope:.2f}deg (<=4.5), "
+        f"p95_slope={p95_slope:.2f}deg (<=6.0), gully_std={gully_std:.3f}m, "
+        f"gully_p95={gully_p95:.3f}m, FFT={fft_ratio:.3f}x (<3.0x)"
+    )
+    return errs, summary
 
 
 def check_foliage_atlas_fill(repo: Path) -> Tuple[List[str], str]:
@@ -690,7 +728,7 @@ def run_lint(
             errs.append("Missing ArtSource/ART_README.md provenance registry.")
         else:
             readme_txt = readme_path.read_text(encoding="utf-8", errors="replace")
-            for idx in range(1, 16):
+            for idx in range(1, 20):
                 aid = f"ART-{idx:03d}"
                 if aid not in readme_txt:
                     errs.append(f"ArtSource/ART_README.md missing entry for {aid}.")
@@ -734,7 +772,7 @@ def run_lint(
                 check_id="LINT-ART-01",
                 title="Provenance, license & static font completeness",
                 status="PASS" if not errs else "FAIL",
-                summary=f"ART_README verified (ART-001..ART-015); {fonts_checked} staged font(s) checked; {len(errs)} error(s)",
+                summary=f"ART_README verified (ART-001..ART-019); {fonts_checked} staged font(s) checked; {len(errs)} error(s)",
                 errors=errs,
             )
         )
@@ -821,13 +859,13 @@ def run_lint(
             )
 
     # ------------------------------------------------------------------
-    # LINT-ART-04: Seamless 4-way edge continuity & foliage atlas opaque fill
+    # LINT-ART-04: Seamless 4-way / left-right edge continuity & foliage atlas opaque fill
     # ------------------------------------------------------------------
     if should_run("LINT-ART-04", matchers):
-        seamless_items = [d for d in tex_items if d.texture_rule and d.texture_rule.seamless_4way]
+        seamless_items = [d for d in tex_items if d.texture_rule and (d.texture_rule.seamless_4way or d.texture_rule.seamless_lr)]
         check_atlas_fill = not paths or any("Texture" in p or "Foliage" in p or "Concepts_2D" in p for p in paths)
         if not seamless_items and not check_atlas_fill:
-            results.append(LintCheckResult("LINT-ART-04", "Seamless 4-way edge continuity & foliage atlas fill", "SKIP", "No seamless/foliage textures in scope"))
+            results.append(LintCheckResult("LINT-ART-04", "Seamless edge continuity & foliage atlas fill", "SKIP", "No seamless/foliage textures in scope"))
         else:
             errs = []
             for d in seamless_items:
@@ -839,8 +877,11 @@ def run_lint(
                     arr = np.asarray(im_seamless.convert("RGB"), dtype=np.float32)
                 lr_diff = float(np.abs(arr[:, 0, :] - arr[:, -1, :]).mean())
                 tb_diff = float(np.abs(arr[0, :, :] - arr[-1, :, :]).mean())
-                if lr_diff > 12.0 or tb_diff > 12.0:
-                    errs.append(f"{d.rel_path}: Seamless edge delta exceeds 12.0 (LR={lr_diff:.2f}, TB={tb_diff:.2f}).")
+                if d.texture_rule and d.texture_rule.seamless_4way:
+                    if lr_diff > 12.0 or tb_diff > 12.0:
+                        errs.append(f"{d.rel_path}: Seamless edge delta exceeds 12.0 (LR={lr_diff:.2f}, TB={tb_diff:.2f}).")
+                elif lr_diff > 12.0:
+                    errs.append(f"{d.rel_path}: Seamless left-right edge delta exceeds 12.0 (LR={lr_diff:.2f}).")
             fill_note = ""
             if check_atlas_fill:
                 f_errs, fill_note = check_foliage_atlas_fill(repo)
@@ -852,7 +893,7 @@ def run_lint(
             results.append(
                 LintCheckResult(
                     "LINT-ART-04",
-                    "Seamless 4-way edge continuity & foliage atlas fill",
+                    "Seamless edge continuity & foliage atlas fill",
                     "PASS" if not errs else "FAIL",
                     summary,
                     errs,
@@ -912,10 +953,10 @@ def run_lint(
                 req_embed = expected_embeds.get(d.rel_path)
                 if req_embed is not None:
                     if fbx.min_up_m is None or (-fbx.min_up_m) + 1e-3 < req_embed:
-                        errs.append(f"{d.rel_path}: Rock must extend >= {req_embed:.2f} m below origin (got {fbx.min_up_m}).")
+                        errs.append(f"{d.rel_path}: Mesh must extend >= {req_embed:.2f} m below origin (got {fbx.min_up_m}).")
                 else:
                     if fbx.min_up_m is not None and fbx.min_up_m < -0.05:
-                        errs.append(f"{d.rel_path}: Non-rock pivot extends below origin (min Z={fbx.min_up_m:.3f} m).")
+                        errs.append(f"{d.rel_path}: Ground-pivot mesh extends below origin (min Z={fbx.min_up_m:.3f} m).")
 
             summary = f"Checked {len(model_items)} FBX model(s)"
             if terrain_summary:
@@ -924,7 +965,7 @@ def run_lint(
             results.append(
                 LintCheckResult(
                     "LINT-ART-05",
-                    "Terrain de-striping/troughs & binary FBX 7.4+ invariants",
+                    "Terrain masks/troughs/de-striping & binary FBX 7.4+ invariants",
                     "PASS" if not errs else "FAIL",
                     summary,
                     errs,
@@ -943,16 +984,10 @@ def run_lint(
                 fbx, ext = fbx_cache[d.rel_path]
                 rule = d.model_rule
                 assert rule is not None
-                ov = REMEDIATION_MODEL_OVERRIDES.get(d.rel_path, {})
 
                 if rule.max_triangles is not None and fbx.triangle_count > rule.max_triangles:
                     errs.append(f"{d.rel_path}: {fbx.triangle_count} tris exceeds max {rule.max_triangles}.")
-                if "height_min_m" in ov and "height_max_m" in ov and fbx.max_up_m is not None:
-                    h_lo = float(ov["height_min_m"])  # type: ignore[arg-type]
-                    h_hi = float(ov["height_max_m"])  # type: ignore[arg-type]
-                    if not (h_lo - 1e-3 <= fbx.max_up_m <= h_hi + 1e-3):
-                        errs.append(f"{d.rel_path}: Height {fbx.max_up_m:.2f} m outside [{h_lo:.1f}, {h_hi:.1f}] m.")
-                elif rule.height_m is not None and fbx.max_up_m is not None:
+                if rule.height_m is not None and fbx.max_up_m is not None:
                     tol = rule.height_m * (rule.height_tol_pct / 100.0)
                     if abs(fbx.max_up_m - rule.height_m) > tol + 1e-3:
                         errs.append(f"{d.rel_path}: Height {fbx.max_up_m:.2f} m outside {rule.height_m:.2f} m ±{rule.height_tol_pct:g}%.")
@@ -968,7 +1003,6 @@ def run_lint(
 
                 req_hulls = expected_collisions.get(d.rel_path, [])
                 for hname in req_hulls:
-                    # Accept either UCP_ or UCX_ prefix on Bamboo Groves per DEC-045 remediation spec
                     alt_hname = hname.replace("UCX_", "UCP_", 1) if hname.startswith("UCX_SM_Bamboo_") else hname
                     matched_key = hname if hname in ext.collision_hulls else (alt_hname if alt_hname in ext.collision_hulls else None)
                     if matched_key is None:
@@ -989,17 +1023,17 @@ def run_lint(
             )
 
     # ------------------------------------------------------------------
-    # LINT-ART-07: WindWeights vertex color attribute on foliage FBXs
+    # LINT-ART-07: WindWeights vertex color attribute on all botanical FBXs
     # ------------------------------------------------------------------
-    foliage_items = [d for d in model_items if "Staging/Meshes/Foliage/" in d.rel_path]
+    foliage_items = [d for d in model_items if is_botanical_mesh(d.rel_path)]
     if should_run("LINT-ART-07", matchers):
         if not foliage_items:
-            results.append(LintCheckResult("LINT-ART-07", "WindWeights vertex color attribute on foliage", "SKIP", "No foliage FBXs in scope"))
+            results.append(LintCheckResult("LINT-ART-07", "WindWeights vertex color attribute on botanical meshes", "SKIP", "No botanical FBXs in scope"))
         else:
             errs = []
             for d in foliage_items:
                 if d.rel_path not in fbx_cache:
-                    errs.append(f"{d.rel_path}: Missing foliage FBX.")
+                    errs.append(f"{d.rel_path}: Missing botanical FBX.")
                     continue
                 _, ext = fbx_cache[d.rel_path]
                 if "WindWeights" not in ext.color_layers:
@@ -1021,7 +1055,7 @@ def run_lint(
                     errs.append(
                         f"{d.rel_path}: WindWeights.B has {len(non_binary_b)} non-binary value(s) outside {{0, 1}} (e.g. {non_binary_b[0]:.3f})."
                     )
-                if d.art_id in ("ART-003", "ART-004", "ART-005"):
+                if d.art_id in ("ART-003", "ART-004", "ART-005", "ART-016"):
                     has_bark = any(b <= 0.02 for b in bs)
                     has_leaf = any(b >= 0.98 for b in bs)
                     if not (has_bark and has_leaf):
@@ -1029,9 +1063,9 @@ def run_lint(
             results.append(
                 LintCheckResult(
                     "LINT-ART-07",
-                    "WindWeights vertex color attribute on foliage",
+                    "WindWeights vertex color attribute on botanical meshes",
                     "PASS" if not errs else "FAIL",
-                    f"Checked {len(foliage_items)} foliage FBX(s); {len(errs)} error(s)",
+                    f"Checked {len(foliage_items)} botanical FBX(s); {len(errs)} error(s)",
                     errs,
                 )
             )
@@ -1076,17 +1110,17 @@ def run_lint(
             )
 
     # ------------------------------------------------------------------
-    # LINT-ART-09: Outward/upward leaf-card normals on all foliage FBXs (DEC-045)
+    # LINT-ART-09: Outward/upward leaf-card normals on all botanical FBXs
     # ------------------------------------------------------------------
     if should_run("LINT-ART-09", matchers):
         if not foliage_items:
-            results.append(LintCheckResult("LINT-ART-09", "Foliage leaf-card outward/upward normal orientation", "SKIP", "No foliage FBXs in scope"))
+            results.append(LintCheckResult("LINT-ART-09", "Botanical leaf-card outward/upward normal orientation", "SKIP", "No botanical FBXs in scope"))
         else:
             errs = []
             metrics: List[str] = []
             for d in foliage_items:
                 if d.rel_path not in fbx_cache:
-                    errs.append(f"{d.rel_path}: Missing foliage FBX.")
+                    errs.append(f"{d.rel_path}: Missing botanical FBX.")
                     continue
                 _, ext = fbx_cache[d.rel_path]
                 err_msg, metric = check_foliage_leaf_normals(d.rel_path, ext)
@@ -1097,10 +1131,36 @@ def run_lint(
             results.append(
                 LintCheckResult(
                     "LINT-ART-09",
-                    "Foliage leaf-card outward/upward normal orientation",
+                    "Botanical leaf-card outward/upward normal orientation",
                     "PASS" if not errs else "FAIL",
-                    f"Checked {len(foliage_items)} foliage FBX(s) [{', '.join(metrics)}]; {len(errs)} error(s)",
+                    f"Checked {len(foliage_items)} botanical FBX(s) [{', '.join(metrics)}]; {len(errs)} error(s)",
                     errs,
+                )
+            )
+
+    # ------------------------------------------------------------------
+    # LINT-ART-10: Buildable clearing flatness & steep-slope hydraulic gully relief (v0.1.1)
+    # ------------------------------------------------------------------
+    if should_run("LINT-ART-10", matchers):
+        check_terrain_10 = not paths or any("Terrain" in p for p in paths)
+        if not check_terrain_10:
+            results.append(
+                LintCheckResult(
+                    "LINT-ART-10",
+                    "Buildable clearing flatness & slope gully relief",
+                    "SKIP",
+                    "No terrain paths in scope",
+                )
+            )
+        else:
+            t10_errs, t10_summary = check_clearing_slopes_and_gullies(repo)
+            results.append(
+                LintCheckResult(
+                    "LINT-ART-10",
+                    "Buildable clearing flatness & slope gully relief",
+                    "PASS" if not t10_errs else "FAIL",
+                    f"{t10_summary}; {len(t10_errs)} error(s)",
+                    t10_errs,
                 )
             )
 
@@ -1108,8 +1168,8 @@ def run_lint(
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Staging & Asset Pipeline Linter (LINT-ART-01..09).")
-    parser.add_argument("--spec", default="docs/specs/v0.1.0-technical-spec.md", help="Technical spec path")
+    parser = argparse.ArgumentParser(description="Staging & Asset Pipeline Linter (LINT-ART-01..10).")
+    parser.add_argument("--spec", default="docs/specs/v0.1.1-technical-spec.md", help="Technical spec path")
     parser.add_argument("--repo", default=str(REPO_ROOT), help="Repository root")
     parser.add_argument("--paths", nargs="*", default=None, help="Optional scoped paths/directories")
     parser.add_argument("--filter", default=None, help="Optional regex or comma-separated filter on check IDs")

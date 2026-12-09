@@ -1,16 +1,20 @@
 #!/usr/bin/env python3
-"""Headless Blender 5.2 contact-sheet renderer for ARCH-012 Tier 2 visual inspection checkpoints.
+"""Headless Blender 5.2 contact-sheet renderer for v0.1.1 ARCH-004 Tier 2 visual inspection checkpoints.
 
 Outputs strictly to gitignored Saved/Previews/DCC/ (NEVER committed):
-  - Saved/Previews/DCC/ART-003-deciduous.png  (full canopy + bare winter twigs)
-  - Saved/Previews/DCC/ART-004-pines.png
-  - Saved/Previews/DCC/ART-005-bamboo.png
-  - Saved/Previews/DCC/ART-006-groundcover.png
-  - Saved/Previews/DCC/ART-007-rocks.png
-  - Saved/Previews/DCC/ART-002-water-profile.png
+  - Saved/Previews/DCC/ART-001-horizon.png        (3-tier SM_HorizonRidgeRing + SM_RidgeCloudBank_01)
+  - Saved/Previews/DCC/ART-002-water-profile.png  (SM_StreamRibbon_01 + SM_NaturalPool_01 on 2521x2521 H16)
+  - Saved/Previews/DCC/ART-003-deciduous.png      (3 deciduous trees: full canopy + bare winter twigs)
+  - Saved/Previews/DCC/ART-004-pines.png          (2 gnarled mountain pines)
+  - Saved/Previews/DCC/ART-005-bamboo.png         (2 tall graceful arching bamboo groves)
+  - Saved/Previews/DCC/ART-006-groundcover.png    (all 5 groundcover variants incl. clearing turf & wildflowers)
+  - Saved/Previews/DCC/ART-007-rocks-scree.png    (all 6 rock variants: 2 cliffs, 2 boulders, 2 scree clusters)
+  - Saved/Previews/DCC/ART-016-willows.png        (both weeping willows: draping curtains + bare winter twigs)
+  - Saved/Previews/DCC/ART-017-debris-cobbles.png (all 4 debris/cobble props: fern, fallen log, stone, cobbles)
+  - Saved/Previews/DCC/ART-018-aquatic.png        (both aquatic flora props: water-lily + submerged rush at Z=0)
 
-Run via Python wrapper or directly via BLENDER_BIN:
-  python tools/dcc/render_contact_sheets.py [--only ART-003,ART-004,...]
+Run via Python wrapper:
+  python tools/dcc/render_contact_sheets.py [--only ART-001,ART-016,...]
 """
 
 from __future__ import annotations
@@ -19,18 +23,12 @@ import argparse
 import json
 import math
 import os
-import shutil
-import struct
 import subprocess
 import sys
-import zlib
 from pathlib import Path
-from typing import Dict, List, Optional, Tuple
+from typing import List, Optional, Tuple
 
 
-# ---------------------------------------------------------------------------
-# Wrapper mode (outside Blender): launches BLENDER_BIN & composites PNG sheets
-# ---------------------------------------------------------------------------
 def _is_inside_blender() -> bool:
     try:
         import bpy  # noqa: F401
@@ -49,8 +47,8 @@ from dcc_env import load_env_local as _load_env_local, to_tool_path as _to_tool_
 def _run_wrapper() -> int:
     from PIL import Image, ImageDraw
 
-    parser = argparse.ArgumentParser(description="Render ARCH-012 Blender contact sheets to Saved/Previews/DCC/.")
-    parser.add_argument("--only", default="", help="Optional comma-separated sheet IDs e.g. ART-003,ART-007")
+    parser = argparse.ArgumentParser(description="Render v0.1.1 ARCH-004 Blender contact sheets to Saved/Previews/DCC/.")
+    parser.add_argument("--only", default="", help="Optional comma-separated sheet IDs e.g. ART-016,ART-017")
     args = parser.parse_args()
 
     repo_root = Path(__file__).resolve().parents[2]
@@ -82,7 +80,7 @@ def _run_wrapper() -> int:
     if args.only:
         cmd.extend(["--only", args.only])
 
-    print("[PREVIEW] Rendering contact sheet tiles in Blender 5.2 (Cycles CPU)...")
+    print("[PREVIEW] Rendering v0.1.1 contact sheet tiles in Blender 5.2 (Cycles CPU)...")
     proc = subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True)
     if proc.returncode != 0:
         print(proc.stdout, file=sys.stderr)
@@ -92,11 +90,32 @@ def _run_wrapper() -> int:
         if line.startswith("[TILE]"):
             print(f"  {line}")
 
-    # Composite rendered tiles into clean labeled multi-angle contact sheets
     sheets = {
+        "ART-001": (
+            "ART-001-horizon.png",
+            "ART-001 / ART-008 — 3-Tier Overlapping SM_HorizonRidgeRing (720 m) & Drifting SM_RidgeCloudBank_01 (85 m)",
+            [
+                ("Horizon Ring North Vista (-18deg)", "art001_north.png"),
+                ("Horizon Ring South Gorge Vista (-18deg)", "art001_south.png"),
+                ("Horizon Ring Aerial 3-Band Parallax (-42deg)", "art001_aerial.png"),
+                ("SM_RidgeCloudBank_01 Curved Ribbon (-28deg)", "art001_cloud_35.png"),
+            ],
+            2,
+        ),
+        "ART-002": (
+            "ART-002-water-profile.png",
+            "ART-002 WATER & SHALLOW COBBLE SHELF FIT — SM_StreamRibbon_01 + SM_NaturalPool_01 on 2521x2521 H16 (0 Pokes)",
+            [
+                ("Valley Stream-to-Pool Overview (-35deg)", "art002_overview.png"),
+                ("Natural Pool & East Meadow (-35deg)", "art002_pool.png"),
+                ("Mid-Stream Channel Closeup (-45deg)", "art002_stream.png"),
+                ("Upper Stream & NE Escarpment (-30deg)", "art002_upper.png"),
+            ],
+            2,
+        ),
         "ART-003": (
             "ART-003-deciduous.png",
-            "ART-003 DECIDUOUS TREES — Side Ortho | -35 deg | -55 deg (Top: Full Canopy + Spring Blossoms, Bottom: Bare Winter Twigs)",
+            "ART-003 DECIDUOUS TREES (v0.1.1) — Side Ortho | -35 deg | -55 deg + Bare Winter Twigs (DEC-055 Option A)",
             [
                 ("Decid_01 Side", "art003_d01_side.png"),
                 ("Decid_01 -35deg", "art003_d01_35.png"),
@@ -113,7 +132,7 @@ def _run_wrapper() -> int:
         ),
         "ART-004": (
             "ART-004-pines.png",
-            "ART-004 MOUNTAIN PINES — Dense Layered Needle Pads & Gnarled Chinese Ridge Silhouettes (T_Leaf_Pine_D bound)",
+            "ART-004 MOUNTAIN PINES (v0.1.1) — Gnarled Chinese Ridge Pines (16.5 m & 13.0 m, T_Leaf_Pine_D bound)",
             [
                 ("Pine_01 Side Ortho", "art004_p01_side.png"),
                 ("Pine_01 -35deg", "art004_p01_35.png"),
@@ -126,7 +145,7 @@ def _run_wrapper() -> int:
         ),
         "ART-005": (
             "ART-005-bamboo.png",
-            "ART-005 BAMBOO GROVES — Thick Jade Culms + Dense Arching Crown Plumes (T_Bamboo_CulmLeaf_D bound)",
+            "ART-005 BAMBOO GROVES (v0.1.1) — Tall Graceful Arching Culms (13.5 m & 11.0 m, T_Bamboo_CulmLeaf_D)",
             [
                 ("Bamboo_01 Side Ortho", "art005_b01_side.png"),
                 ("Bamboo_01 -35deg", "art005_b01_35.png"),
@@ -139,49 +158,97 @@ def _run_wrapper() -> int:
         ),
         "ART-006": (
             "ART-006-groundcover.png",
-            "ART-006 GROUNDCOVER — Crisp Low Tufted Grass (0.45m), Reeds (1.45m) & Shrub (1.15m) with Root AO (T_Groundcover_Atlas_D)",
+            "ART-006 GROUNDCOVER (5 Variants) — Tall Grass (0.65m), Clearing Turf (0.24m), Wildflowers (0.48m), Reeds (1.5m), Shrub (1.2m)",
             [
-                ("Grass_01 Side Ortho", "art006_g01_side.png"),
+                ("Grass_01 Side", "art006_g01_side.png"),
                 ("Grass_01 -35deg", "art006_g01_35.png"),
                 ("Grass_01 -55deg", "art006_g01_55.png"),
-                ("Reed_01 Side Ortho", "art006_r01_side.png"),
+                ("ClearingTurf_01 Side", "art006_ct01_side.png"),
+                ("ClearingTurf_01 -35deg", "art006_ct01_35.png"),
+                ("ClearingTurf_01 -55deg", "art006_ct01_55.png"),
+                ("Wildflower_01 Side", "art006_wf01_side.png"),
+                ("Wildflower_01 -35deg", "art006_wf01_35.png"),
+                ("Wildflower_01 -55deg", "art006_wf01_55.png"),
+                ("Reed_01 Side", "art006_r01_side.png"),
                 ("Reed_01 -35deg", "art006_r01_35.png"),
                 ("Reed_01 -55deg", "art006_r01_55.png"),
-                ("Shrub_01 Side Ortho", "art006_s01_side.png"),
+                ("Shrub_01 Side", "art006_s01_side.png"),
                 ("Shrub_01 -35deg", "art006_s01_35.png"),
                 ("Shrub_01 -55deg", "art006_s01_55.png"),
             ],
             3,
         ),
         "ART-007": (
-            "ART-007-rocks.png",
-            "ART-007 FRACTURED SANDSTONE CLIFFS & BOULDERS — Box-Projected UVs, Zero Onion Swirls (T_Rock_Mountain_D bound)",
+            "ART-007-rocks-scree.png",
+            "ART-007 JIANGNAN LIMESTONE CLIFFS, BOULDERS & SCREE (6 Variants — T_Rock_Mountain_D bound)",
             [
-                ("Cliff_01 Side", "art007_c01_side.png"),
+                ("Cliff_01 Side (20m)", "art007_c01_side.png"),
                 ("Cliff_01 -35deg", "art007_c01_35.png"),
                 ("Cliff_01 -55deg", "art007_c01_55.png"),
-                ("Cliff_02 Side", "art007_c02_side.png"),
+                ("Cliff_02 Side (14m)", "art007_c02_side.png"),
                 ("Cliff_02 -35deg", "art007_c02_35.png"),
                 ("Cliff_02 -55deg", "art007_c02_55.png"),
-                ("Boulder_01 Side", "art007_b01_side.png"),
+                ("Boulder_01 Side (3.2m)", "art007_b01_side.png"),
                 ("Boulder_01 -35deg", "art007_b01_35.png"),
                 ("Boulder_01 -55deg", "art007_b01_55.png"),
-                ("Boulder_02 Side", "art007_b02_side.png"),
+                ("Boulder_02 Side (1.9m)", "art007_b02_side.png"),
                 ("Boulder_02 -35deg", "art007_b02_35.png"),
                 ("Boulder_02 -55deg", "art007_b02_55.png"),
+                ("Scree_01 Side (3.5m)", "art007_sc01_side.png"),
+                ("Scree_01 -35deg", "art007_sc01_35.png"),
+                ("Scree_01 -55deg", "art007_sc01_55.png"),
+                ("Scree_02 Side (2.2m)", "art007_sc02_side.png"),
+                ("Scree_02 -35deg", "art007_sc02_35.png"),
+                ("Scree_02 -55deg", "art007_sc02_55.png"),
             ],
             3,
         ),
-        "ART-002": (
-            "ART-002-water-profile.png",
-            "ART-002 WATER & DEEPENED TERRAIN FIT — SM_StreamRibbon_01 + SM_NaturalPool_01 on 2521x2521 H16 (Zero Terrain Poke)",
+        "ART-016": (
+            "ART-016-willows.png",
+            "ART-016 RIVERSIDE WEEPING WILLOWS — Full Draping Leaf Curtains + Bare Winter Hanging Branches (T_Leaf_Willow_D)",
             [
-                ("Valley Stream-to-Pool Overview (-35deg)", "art002_overview.png"),
-                ("Natural Pool & East Meadow (-35deg)", "art002_pool.png"),
-                ("Mid-Stream Channel Closeup (-45deg)", "art002_stream.png"),
-                ("Horizon Ridge Ring & Valley Rim (-22deg)", "art002_horizon.png"),
+                ("Willow_01 Side (12.5m)", "art016_w01_side.png"),
+                ("Willow_01 -35deg", "art016_w01_35.png"),
+                ("Willow_01 -55deg", "art016_w01_55.png"),
+                ("Willow_01 Bare Winter", "art016_w01_winter.png"),
+                ("Willow_02 Side (10.0m)", "art016_w02_side.png"),
+                ("Willow_02 -35deg", "art016_w02_35.png"),
+                ("Willow_02 -55deg", "art016_w02_55.png"),
+                ("Willow_02 Bare Winter", "art016_w02_winter.png"),
             ],
-            2,
+            4,
+        ),
+        "ART-017": (
+            "ART-017-debris-cobbles.png",
+            "ART-017 WOODLAND DEBRIS & SHORELINE COBBLES (4 Variants — T_Woodland_Debris_D 2x2 Atlas)",
+            [
+                ("Fern_01 Side", "art017_f01_side.png"),
+                ("Fern_01 -35deg", "art017_f01_35.png"),
+                ("Fern_01 -55deg", "art017_f01_55.png"),
+                ("FallenLog_01 Side", "art017_l01_side.png"),
+                ("FallenLog_01 -35deg", "art017_l01_35.png"),
+                ("FallenLog_01 -55deg", "art017_l01_55.png"),
+                ("GroundStone_01 Side", "art017_gs01_side.png"),
+                ("GroundStone_01 -35deg", "art017_gs01_35.png"),
+                ("GroundStone_01 -55deg", "art017_gs01_55.png"),
+                ("CobbleScatter_01 Side", "art017_cs01_side.png"),
+                ("CobbleScatter_01 -35deg", "art017_cs01_35.png"),
+                ("CobbleScatter_01 -55deg", "art017_cs01_55.png"),
+            ],
+            3,
+        ),
+        "ART-018": (
+            "ART-018-aquatic.png",
+            "ART-018 CALM-POOL AQUATIC FLORA — Floating Water-Lily Cluster (Z=0) & Submerged Rush (-0.36m..+0.40m)",
+            [
+                ("WaterLily_01 Side", "art018_wl01_side.png"),
+                ("WaterLily_01 -35deg", "art018_wl01_35.png"),
+                ("WaterLily_01 -55deg", "art018_wl01_55.png"),
+                ("SubmergedRush_01 Side (Z=0 water)", "art018_sr01_side.png"),
+                ("SubmergedRush_01 -35deg", "art018_sr01_35.png"),
+                ("SubmergedRush_01 -55deg", "art018_sr01_55.png"),
+            ],
+            3,
         ),
     }
 
@@ -221,9 +288,6 @@ def _run_wrapper() -> int:
     return 0
 
 
-# ---------------------------------------------------------------------------
-# Blender mode (inside Blender 5.2 bpy)
-# ---------------------------------------------------------------------------
 def _run_blender() -> int:
     import bmesh
     import bpy
@@ -241,47 +305,49 @@ def _run_blender() -> int:
     tiles_dir.mkdir(parents=True, exist_ok=True)
     only_set = {tok.strip().upper() for tok in args.only.split(",") if tok.strip()}
 
-    def reset_render_scene(res_x: int = 440, res_y: int = 440, samples: int = 16) -> None:
+    def reset_render_scene(res_x: int = 380, res_y: int = 380, samples: int = 12, water_ground: bool = False) -> None:
         bpy.ops.wm.read_factory_settings(use_empty=True)
         scene = bpy.context.scene
         scene.render.engine = "CYCLES"
         scene.cycles.device = "CPU"
         scene.cycles.samples = samples
         scene.cycles.use_denoising = False
-        scene.cycles.max_bounces = 4
+        scene.cycles.max_bounces = 6
         scene.cycles.diffuse_bounces = 2
-        scene.cycles.transparent_max_bounces = 64
+        scene.cycles.transparent_max_bounces = 128
         scene.render.resolution_x = res_x
         scene.render.resolution_y = res_y
         scene.render.resolution_percentage = 100
         scene.render.image_settings.file_format = "PNG"
 
-        # Warm high-altitude daylight world matching DEC-042 Family 3 Option C
         world = bpy.data.worlds.new("LookDevWorld")
         scene.world = world
         world.use_nodes = True
         bg = world.node_tree.nodes.get("Background")
         if bg:
-            bg.inputs["Color"].default_value = (0.48, 0.62, 0.78, 1.0)
-            bg.inputs["Strength"].default_value = 0.75
+            bg.inputs["Color"].default_value = (0.52, 0.66, 0.82, 1.0)
+            bg.inputs["Strength"].default_value = 0.78
 
-        # Crisp warm sunlit key + cool sky fill
         sun_data = bpy.data.lights.new("SunKey", type="SUN")
         sun_data.energy = 3.8
-        sun_data.color = (1.0, 0.95, 0.86)
+        sun_data.color = (1.0, 0.96, 0.88)
         sun_obj = bpy.data.objects.new("SunKey", sun_data)
         sun_obj.rotation_euler = (math.radians(48.0), math.radians(12.0), math.radians(-38.0))
         bpy.context.collection.objects.link(sun_obj)
 
-        # Subtle neutral ground disk so grounded base contact & cast shadows are clearly visible
         bpy.ops.mesh.primitive_circle_add(vertices=48, radius=30.0, fill_type="NGON", location=(0, 0, 0))
         gnd = bpy.context.active_object
         gnd.name = "PreviewGround"
         gmat = bpy.data.materials.new("PreviewGroundMat")
         gmat.use_nodes = True
         bsdf = gmat.node_tree.nodes.get("Principled BSDF")
-        bsdf.inputs["Base Color"].default_value = (0.28, 0.32, 0.21, 1.0)
-        bsdf.inputs["Roughness"].default_value = 0.92
+        if water_ground:
+            bsdf.inputs["Base Color"].default_value = (0.09, 0.34, 0.38, 1.0)
+            bsdf.inputs["Roughness"].default_value = 0.14
+            bsdf.inputs["Alpha"].default_value = 0.65
+        else:
+            bsdf.inputs["Base Color"].default_value = (0.24, 0.30, 0.18, 1.0)
+            bsdf.inputs["Roughness"].default_value = 0.92
         gnd.data.materials.append(gmat)
 
     def import_render_mesh(fbx_path: Path) -> bpy.types.Object:
@@ -311,9 +377,7 @@ def _run_blender() -> int:
 
         out = nt.nodes.new("ShaderNodeOutputMaterial")
         bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
-        bsdf.inputs["Roughness"].default_value = 0.68
-        # Match UE5 Two-Sided Foliage shading cleanly in Cycles: flip backfacing normals upward/outward
-        # via Geometry -> Backfacing -> VectorMath negate, plus subtle Translucent BSDF mix.
+        bsdf.inputs["Roughness"].default_value = 0.66
         geom = nt.nodes.new("ShaderNodeNewGeometry")
         v_neg = nt.nodes.new("ShaderNodeVectorMath")
         v_neg.operation = "SCALE"
@@ -337,9 +401,8 @@ def _run_blender() -> int:
 
         leaf_col_out = img_leaf.outputs["Color"]
         if apply_root_ao:
-            # Grounded root AO via WindWeights.A (0.48 at base -> 1.0 at tip matching M_MurimFoliage!)
             ao_ramp = nt.nodes.new("ShaderNodeMapRange")
-            ao_ramp.inputs["To Min"].default_value = 0.48
+            ao_ramp.inputs["To Min"].default_value = 0.50
             ao_ramp.inputs["To Max"].default_value = 1.00
             nt.links.new(vcol.outputs["Alpha"], ao_ramp.inputs["Value"])
             mix_ao = nt.nodes.new("ShaderNodeMix")
@@ -362,7 +425,6 @@ def _run_blender() -> int:
         else:
             nt.links.new(leaf_col_out, bsdf.inputs["Base Color"])
 
-        # Opacity: bark (B < 0.5) = 1.0 opaque; leaf (B >= 0.5) = alpha cutout (or 0.0 in winter_bare!)
         if winter_bare:
             inv_b = nt.nodes.new("ShaderNodeMath")
             inv_b.operation = "LESS_THAN"
@@ -375,7 +437,6 @@ def _run_blender() -> int:
             alpha_clip.inputs[1].default_value = 0.38
             nt.links.new(img_leaf.outputs["Alpha"], alpha_clip.inputs[0])
 
-            # If B < 0.5 (bark/culm), force alpha = 1.0
             is_bark = nt.nodes.new("ShaderNodeMath")
             is_bark.operation = "LESS_THAN"
             is_bark.inputs[1].default_value = 0.5
@@ -389,24 +450,41 @@ def _run_blender() -> int:
 
         return mat
 
-    def build_rock_material(name: str, rock_tex: Path) -> bpy.types.Material:
+    def build_solid_material(name: str, tex_path: Path, roughness: float = 0.84) -> bpy.types.Material:
         mat = bpy.data.materials.new(name)
         mat.use_nodes = True
         nt = mat.node_tree
         bsdf = nt.nodes.get("Principled BSDF")
-        bsdf.inputs["Roughness"].default_value = 0.85
+        bsdf.inputs["Roughness"].default_value = roughness
         img = nt.nodes.new("ShaderNodeTexImage")
-        img.image = bpy.data.images.load(str(rock_tex), check_existing=True)
+        img.image = bpy.data.images.load(str(tex_path), check_existing=True)
         nt.links.new(img.outputs["Color"], bsdf.inputs["Base Color"])
         return mat
+
+    def strip_leaf_cards_for_winter(obj: bpy.types.Object) -> None:
+        mesh = obj.data
+        cattr = mesh.color_attributes.get("WindWeights")
+        if cattr is None:
+            return
+        leaf_poly_indices = {
+            p.index
+            for p in mesh.polygons
+            if sum(cattr.data[li].color[2] for li in p.loop_indices) / max(1, len(p.loop_indices)) >= 0.5
+        }
+        bm_w = bmesh.new()
+        bm_w.from_mesh(mesh)
+        bm_w.faces.ensure_lookup_table()
+        leaf_faces = [f for f in bm_w.faces if f.index in leaf_poly_indices]
+        bmesh.ops.delete(bm_w, geom=leaf_faces, context="FACES")
+        bm_w.to_mesh(mesh)
+        mesh.update()
+        bm_w.free()
 
     def render_views(
         obj: bpy.types.Object,
         view_specs: List[Tuple[str, float, float, bool]],
         ground_z: float = 0.0,
     ) -> None:
-        """Render camera views: (filename, pitch_deg, yaw_deg, is_ortho)."""
-        # Compute world bounding box
         depsgraph = bpy.context.evaluated_depsgraph_get()
         eval_obj = obj.evaluated_get(depsgraph)
         corners = [eval_obj.matrix_world @ Vector(b) for b in eval_obj.bound_box]
@@ -421,7 +499,7 @@ def _run_blender() -> int:
         gnd = bpy.data.objects.get("PreviewGround")
         if gnd:
             gnd.location.z = ground_z
-            gnd.scale = (max(radius * 0.15, 0.2), max(radius * 0.15, 0.2), 1.0)
+            gnd.scale = (max(radius * 0.16, 0.2), max(radius * 0.16, 0.2), 1.0)
 
         cam_data = bpy.data.cameras.new("PreviewCam")
         cam_obj = bpy.data.objects.new("PreviewCam", cam_data)
@@ -443,145 +521,91 @@ def _run_blender() -> int:
             if is_ortho:
                 cam_data.type = "ORTHO"
                 cam_data.ortho_scale = max(span_xy, span_z) * 1.24
-                cam_data.clip_end = 15000.0
+                cam_data.clip_end = 18000.0
             else:
                 cam_data.type = "PERSP"
                 cam_data.lens = 45.0
-                cam_data.clip_end = 15000.0
+                cam_data.clip_end = 18000.0
             bpy.context.scene.render.filepath = str(tiles_dir / fname)
             bpy.ops.render.render(write_still=True)
             print(f"[TILE] {fname}")
 
         bpy.data.objects.remove(cam_obj, do_unlink=True)
 
-    # 1. ART-003 Deciduous Trees (Full Canopy + Bare Winter Twigs)
-    if not only_set or "ART-003" in only_set:
-        leaf_d = repo / "ArtSource/Concepts_2D/Environment/Foliage/T_Leaf_Deciduous_D.png"
-        bark_d = repo / "ArtSource/Concepts_2D/Environment/Foliage/T_Bark_Deciduous_D.png"
-        for tag, fbx_name, views in (
-            ("d01", "SM_Tree_Deciduous_01.fbx", [("art003_d01_side.png", 6, -35, True), ("art003_d01_35.png", 35, -35, False), ("art003_d01_55.png", 55, 25, False)]),
-            ("d02", "SM_Tree_Deciduous_02.fbx", [("art003_d02_35.png", 35, -35, False)]),
-            ("d03", "SM_Tree_Deciduous_03.fbx", [("art003_d03_side.png", 6, -35, True), ("art003_d03_35.png", 35, -35, False), ("art003_d03_55.png", 55, 25, False)]),
+    # 1. ART-001 & ART-008 Horizon Ridge Ring & Drifting Ridge Cloud Bank
+    if not only_set or "ART-001" in only_set:
+        reset_render_scene(580, 380, samples=10)
+        gnd = bpy.data.objects.get("PreviewGround")
+        if gnd:
+            bpy.data.objects.remove(gnd, do_unlink=True)
+
+        ring_obj = import_render_mesh(repo / "Staging/Meshes/Terrain/SM_HorizonRidgeRing.fbx")
+        ring_obj.rotation_euler = (0.0, 0.0, 0.0)
+        ring_obj.scale = (0.01, 0.01, 0.01)
+        ring_obj.location = (0.0, 0.0, 0.0)
+        r_mat = bpy.data.materials.new("HorizonRidgeMat")
+        r_mat.use_nodes = True
+        r_bsdf = r_mat.node_tree.nodes["Principled BSDF"]
+        r_bsdf.inputs["Base Color"].default_value = (0.36, 0.43, 0.52, 1.0)
+        r_bsdf.inputs["Roughness"].default_value = 0.88
+        ring_obj.data.materials.clear()
+        ring_obj.data.materials.append(r_mat)
+
+        cam_data = bpy.data.cameras.new("HorizCam")
+        cam_data.clip_end = 20000.0
+        cam_data.lens = 34.0
+        cam_obj = bpy.data.objects.new("HorizCam", cam_data)
+        bpy.context.collection.objects.link(cam_obj)
+        bpy.context.scene.camera = cam_obj
+
+        for fname, loc, target in (
+            ("art001_north.png", (-450.0, -180.0, 220.0), (2600.0, 420.0, 280.0)),
+            ("art001_south.png", (380.0, 120.0, 240.0), (-2900.0, -120.0, 260.0)),
+            ("art001_aerial.png", (-2400.0, -2400.0, 2600.0), (400.0, 400.0, 220.0)),
         ):
-            reset_render_scene(380, 380, samples=14)
-            obj = import_render_mesh(repo / "Staging/Meshes/Foliage" / fbx_name)
-            obj.data.materials.clear()
-            obj.data.materials.append(build_foliage_material(f"Mat_{tag}", leaf_d, bark_d, winter_bare=False))
-            render_views(obj, views)
-            # Also render bare Winter twigs view by cleanly removing leaf-card polygons (WindWeights.B >= 0.5)!
-            mesh = obj.data
-            cattr = mesh.color_attributes.get("WindWeights")
-            if cattr is not None:
-                leaf_poly_indices = {
-                    p.index for p in mesh.polygons
-                    if sum(cattr.data[li].color[2] for li in p.loop_indices) / max(1, len(p.loop_indices)) >= 0.5
-                }
-                bm_w = bmesh.new()
-                bm_w.from_mesh(mesh)
-                bm_w.faces.ensure_lookup_table()
-                leaf_faces = [f for f in bm_w.faces if f.index in leaf_poly_indices]
-                bmesh.ops.delete(bm_w, geom=leaf_faces, context="FACES")
-                bm_w.to_mesh(mesh)
-                mesh.update()
-                bm_w.free()
-            obj.data.materials.clear()
-            obj.data.materials.append(build_foliage_material(f"Mat_{tag}_W", leaf_d, bark_d, winter_bare=True))
-            render_views(obj, [(f"art003_{tag}_winter.png", 18, -35, False)])
+            cam_obj.location = Vector(loc)
+            cam_obj.rotation_euler = (Vector(target) - Vector(loc)).normalized().to_track_quat("-Z", "Y").to_euler()
+            bpy.context.scene.render.filepath = str(tiles_dir / fname)
+            bpy.ops.render.render(write_still=True)
+            print(f"[TILE] {fname}")
 
-    # 2. ART-004 Pines
-    if not only_set or "ART-004" in only_set:
-        leaf_p = repo / "ArtSource/Concepts_2D/Environment/Foliage/T_Leaf_Pine_D.png"
-        bark_p = repo / "ArtSource/Concepts_2D/Environment/Foliage/T_Bark_Pine_D.png"
-        for tag, fbx_name in (("p01", "SM_Tree_Pine_01.fbx"), ("p02", "SM_Tree_Pine_02.fbx")):
-            reset_render_scene(440, 440, samples=16)
-            obj = import_render_mesh(repo / "Staging/Meshes/Foliage" / fbx_name)
-            obj.data.materials.clear()
-            obj.data.materials.append(build_foliage_material(f"Mat_{tag}", leaf_p, bark_p))
-            render_views(
-                obj,
-                [
-                    (f"art004_{tag}_side.png", 6, -45, True),
-                    (f"art004_{tag}_35.png", 35, -35, False),
-                    (f"art004_{tag}_55.png", 55, 25, False),
-                ],
-            )
+        # Standalone curved SM_RidgeCloudBank_01 check against rich alpine sky so curved veil reads unmistakably
+        reset_render_scene(580, 380, samples=12)
+        bg = bpy.context.scene.world.node_tree.nodes.get("Background")
+        if bg:
+            bg.inputs["Color"].default_value = (0.16, 0.26, 0.42, 1.0)
+            bg.inputs["Strength"].default_value = 0.90
+        gnd = bpy.data.objects.get("PreviewGround")
+        if gnd:
+            bpy.data.objects.remove(gnd, do_unlink=True)
+        cloud_obj = import_render_mesh(repo / "Staging/Meshes/Terrain/SM_RidgeCloudBank_01.fbx")
+        cloud_obj.rotation_euler = (0.0, 0.0, 0.0)
+        cloud_obj.scale = (0.01, 0.01, 0.01)
+        cloud_obj.location = (0.0, 0.0, 0.0)
+        bpy.context.view_layer.update()
+        c_mat = bpy.data.materials.new("CloudMat")
+        c_mat.use_nodes = True
+        c_bsdf = c_mat.node_tree.nodes["Principled BSDF"]
+        c_bsdf.inputs["Base Color"].default_value = (0.96, 0.98, 1.00, 1.0)
+        c_bsdf.inputs["Roughness"].default_value = 0.88
+        c_bsdf.inputs["Alpha"].default_value = 0.85
+        cloud_obj.data.materials.clear()
+        cloud_obj.data.materials.append(c_mat)
+        render_views(cloud_obj, [("art001_cloud_35.png", 26, -55, False)], ground_z=0.0)
 
-    # 3. ART-005 Bamboo Groves
-    if not only_set or "ART-005" in only_set:
-        bam_tex = repo / "ArtSource/Concepts_2D/Environment/Foliage/T_Bamboo_CulmLeaf_D.png"
-        for tag, fbx_name in (("b01", "SM_Bamboo_Grove_01.fbx"), ("b02", "SM_Bamboo_Grove_02.fbx")):
-            reset_render_scene(440, 440, samples=16)
-            obj = import_render_mesh(repo / "Staging/Meshes/Foliage" / fbx_name)
-            obj.data.materials.clear()
-            obj.data.materials.append(build_foliage_material(f"Mat_{tag}", bam_tex, None))
-            render_views(
-                obj,
-                [
-                    (f"art005_{tag}_side.png", 6, -40, True),
-                    (f"art005_{tag}_35.png", 35, -35, False),
-                    (f"art005_{tag}_55.png", 55, 25, False),
-                ],
-            )
-
-    # 4. ART-006 Groundcover
-    if not only_set or "ART-006" in only_set:
-        gc_tex = repo / "ArtSource/Concepts_2D/Environment/Foliage/T_Groundcover_Atlas_D.png"
-        for tag, fbx_name in (
-            ("g01", "SM_Groundcover_Grass_01.fbx"),
-            ("r01", "SM_Groundcover_Reed_01.fbx"),
-            ("s01", "SM_Groundcover_Shrub_01.fbx"),
-        ):
-            reset_render_scene(400, 400, samples=16)
-            obj = import_render_mesh(repo / "Staging/Meshes/Foliage" / fbx_name)
-            obj.data.materials.clear()
-            obj.data.materials.append(build_foliage_material(f"Mat_{tag}", gc_tex, None, apply_root_ao=True))
-            render_views(
-                obj,
-                [
-                    (f"art006_{tag}_side.png", 8, -35, True),
-                    (f"art006_{tag}_35.png", 35, -35, False),
-                    (f"art006_{tag}_55.png", 55, 25, False),
-                ],
-            )
-
-    # 5. ART-007 Rocks
-    if not only_set or "ART-007" in only_set:
-        rock_tex = repo / "ArtSource/Concepts_2D/Environment/Rocks/T_Rock_Mountain_D.png"
-        for tag, fbx_name in (
-            ("c01", "SM_Rock_Cliff_01.fbx"),
-            ("c02", "SM_Rock_Cliff_02.fbx"),
-            ("b01", "SM_Rock_Boulder_01.fbx"),
-            ("b02", "SM_Rock_Boulder_02.fbx"),
-        ):
-            reset_render_scene(400, 400, samples=16)
-            obj = import_render_mesh(repo / "Staging/Meshes/Rocks" / fbx_name)
-            obj.data.materials.clear()
-            obj.data.materials.append(build_rock_material(f"Mat_{tag}", rock_tex))
-            render_views(
-                obj,
-                [
-                    (f"art007_{tag}_side.png", 8, -35, True),
-                    (f"art007_{tag}_35.png", 35, -35, False),
-                    (f"art007_{tag}_55.png", 55, 30, False),
-                ],
-                ground_z=0.0,
-            )
-
-    # 6. ART-002 Water & Terrain Profile + Horizon Ring verification
+    # 2. ART-002 Water & Deepened Terrain + Cobble Shelf Profile
     if not only_set or "ART-002" in only_set:
-        reset_render_scene(640, 440, samples=12)
+        reset_render_scene(580, 380, samples=10)
         gnd = bpy.data.objects.get("PreviewGround")
         if gnd:
             bpy.data.objects.remove(gnd, do_unlink=True)
 
         vars_cfg = json.loads((repo / "ArtSource/Terrain/HomeValley.vars.json").read_text(encoding="utf-8"))
-        # Import helper from build_water_meshes to decode H16 without Pillow
         sys.path.insert(0, str(repo / "tools/dcc"))
         from build_water_meshes import load_h16_meters, catmull_rom_samples
 
         res_h, h_vals = load_h16_meters(repo / "Staging/Terrain/T_HomeValley_H16.png", vars_cfg)
-        # Build a 316x316 terrain preview mesh (8 m spacing for valley overview + 2 m local pool crop)
-        step = 4  # 631x631 = 4 m spacing -> crisp riverbank check!
+        step = 4
         bm_t = bmesh.new()
         n_g = (res_h - 1) // step + 1
         verts_g = []
@@ -606,11 +630,10 @@ def _run_blender() -> int:
         bpy.context.collection.objects.link(t_obj)
         t_mat = bpy.data.materials.new("TerrainMat")
         t_mat.use_nodes = True
-        t_mat.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (0.38, 0.44, 0.24, 1.0)
+        t_mat.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (0.30, 0.40, 0.22, 1.0)
         t_mat.node_tree.nodes["Principled BSDF"].inputs["Roughness"].default_value = 0.90
         t_obj.data.materials.append(t_mat)
 
-        # Mount imported SM_StreamRibbon_01, SM_NaturalPool_01, and SM_HorizonRidgeRing at exact world coords!
         full_dense = catmull_rom_samples(vars_cfg["streamWaypointsMeters"], samples_per_seg=18)
         dense = [p for p in full_dense if -955.0 <= p[0] <= 565.0]
         cx_s = 0.5 * (min(p[0] for p in dense) + max(p[0] for p in dense))
@@ -620,7 +643,7 @@ def _run_blender() -> int:
         w_mat = bpy.data.materials.new("WaterMat")
         w_mat.use_nodes = True
         w_bsdf = w_mat.node_tree.nodes["Principled BSDF"]
-        w_bsdf.inputs["Base Color"].default_value = (0.08, 0.36, 0.44, 1.0)
+        w_bsdf.inputs["Base Color"].default_value = (0.09, 0.39, 0.42, 1.0)
         w_bsdf.inputs["Roughness"].default_value = 0.08
 
         stream_obj = import_render_mesh(repo / "Staging/Meshes/Water/SM_StreamRibbon_01.fbx")
@@ -638,16 +661,6 @@ def _run_blender() -> int:
         pool_obj.data.materials.clear()
         pool_obj.data.materials.append(w_mat)
 
-        ring_obj = import_render_mesh(repo / "Staging/Meshes/Terrain/SM_HorizonRidgeRing.fbx")
-        ring_obj.rotation_euler = (0.0, 0.0, 0.0)
-        ring_obj.scale = (0.01, 0.01, 0.01)
-        ring_obj.location = (0.0, 0.0, 0.0)
-        r_mat = bpy.data.materials.new("RidgeMat")
-        r_mat.use_nodes = True
-        r_mat.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (0.34, 0.40, 0.48, 1.0)
-        ring_obj.data.materials.clear()
-        ring_obj.data.materials.append(r_mat)
-
         cam_data = bpy.data.cameras.new("WaterCam")
         cam_data.clip_end = 15000.0
         cam_data.lens = 35.0
@@ -655,18 +668,134 @@ def _run_blender() -> int:
         bpy.context.collection.objects.link(cam_obj)
         bpy.context.scene.camera = cam_obj
 
-        water_shots = [
+        for fname, loc, target in (
             ("art002_overview.png", (-680.0, -40.0, 320.0), (-120.0, 180.0, 12.0)),
             ("art002_pool.png", (-520.0, 100.0, 125.0), (-340.0, 220.0, 4.0)),
             ("art002_stream.png", (-120.0, -45.0, 68.0), (-15.0, 82.0, 8.0)),
-            ("art002_horizon.png", (-420.0, -240.0, 180.0), (550.0, 260.0, 120.0)),
-        ]
-        for fname, loc, target in water_shots:
+            ("art002_upper.png", (140.0, 50.0, 165.0), (410.0, 330.0, 68.0)),
+        ):
             cam_obj.location = Vector(loc)
             cam_obj.rotation_euler = (Vector(target) - Vector(loc)).normalized().to_track_quat("-Z", "Y").to_euler()
             bpy.context.scene.render.filepath = str(tiles_dir / fname)
             bpy.ops.render.render(write_still=True)
             print(f"[TILE] {fname}")
+
+    # 3. ART-003 Deciduous Trees (Full Canopy + Bare Winter Twigs)
+    if not only_set or "ART-003" in only_set:
+        leaf_d = repo / "ArtSource/Concepts_2D/Environment/Foliage/T_Leaf_Deciduous_D.png"
+        bark_d = repo / "ArtSource/Concepts_2D/Environment/Foliage/T_Bark_Deciduous_D.png"
+        for tag, fbx_name, views in (
+            ("d01", "SM_Tree_Deciduous_01.fbx", [("art003_d01_side.png", 6, -35, True), ("art003_d01_35.png", 35, -35, False), ("art003_d01_55.png", 55, 25, False)]),
+            ("d02", "SM_Tree_Deciduous_02.fbx", [("art003_d02_35.png", 35, -35, False)]),
+            ("d03", "SM_Tree_Deciduous_03.fbx", [("art003_d03_side.png", 6, -35, True), ("art003_d03_35.png", 35, -35, False), ("art003_d03_55.png", 55, 25, False)]),
+        ):
+            reset_render_scene(340, 340, samples=12)
+            obj = import_render_mesh(repo / "Staging/Meshes/Foliage" / fbx_name)
+            obj.data.materials.clear()
+            obj.data.materials.append(build_foliage_material(f"Mat_{tag}", leaf_d, bark_d, winter_bare=False))
+            render_views(obj, views)
+            strip_leaf_cards_for_winter(obj)
+            obj.data.materials.clear()
+            obj.data.materials.append(build_foliage_material(f"Mat_{tag}_W", leaf_d, bark_d, winter_bare=True))
+            render_views(obj, [(f"art003_{tag}_winter.png", 18, -35, False)])
+
+    # 4. ART-004 Mountain Pines
+    if not only_set or "ART-004" in only_set:
+        leaf_p = repo / "ArtSource/Concepts_2D/Environment/Foliage/T_Leaf_Pine_D.png"
+        bark_p = repo / "ArtSource/Concepts_2D/Environment/Foliage/T_Bark_Pine_D.png"
+        for tag, fbx_name in (("p01", "SM_Tree_Pine_01.fbx"), ("p02", "SM_Tree_Pine_02.fbx")):
+            reset_render_scene(380, 380, samples=12)
+            obj = import_render_mesh(repo / "Staging/Meshes/Foliage" / fbx_name)
+            obj.data.materials.clear()
+            obj.data.materials.append(build_foliage_material(f"Mat_{tag}", leaf_p, bark_p))
+            render_views(obj, [(f"art004_{tag}_side.png", 6, -45, True), (f"art004_{tag}_35.png", 35, -35, False), (f"art004_{tag}_55.png", 55, 25, False)])
+
+    # 5. ART-005 Bamboo Groves
+    if not only_set or "ART-005" in only_set:
+        bam_tex = repo / "ArtSource/Concepts_2D/Environment/Foliage/T_Bamboo_CulmLeaf_D.png"
+        for tag, fbx_name in (("b01", "SM_Bamboo_Grove_01.fbx"), ("b02", "SM_Bamboo_Grove_02.fbx")):
+            reset_render_scene(380, 380, samples=12)
+            obj = import_render_mesh(repo / "Staging/Meshes/Foliage" / fbx_name)
+            obj.data.materials.clear()
+            obj.data.materials.append(build_foliage_material(f"Mat_{tag}", bam_tex, None))
+            render_views(obj, [(f"art005_{tag}_side.png", 6, -40, True), (f"art005_{tag}_35.png", 35, -35, False), (f"art005_{tag}_55.png", 55, 25, False)])
+
+    # 6. ART-006 Groundcover (all 5 variants)
+    if not only_set or "ART-006" in only_set:
+        gc_tex = repo / "ArtSource/Concepts_2D/Environment/Foliage/T_Groundcover_Atlas_D.png"
+        wf_tex = repo / "ArtSource/Concepts_2D/Environment/Foliage/T_Wildflower_Atlas_D.png"
+        for tag, fbx_name, tex_p in (
+            ("g01", "SM_Groundcover_Grass_01.fbx", gc_tex),
+            ("ct01", "SM_Groundcover_ClearingTurf_01.fbx", gc_tex),
+            ("wf01", "SM_Groundcover_Wildflower_01.fbx", wf_tex),
+            ("r01", "SM_Groundcover_Reed_01.fbx", gc_tex),
+            ("s01", "SM_Groundcover_Shrub_01.fbx", gc_tex),
+        ):
+            reset_render_scene(340, 340, samples=12)
+            obj = import_render_mesh(repo / "Staging/Meshes/Foliage" / fbx_name)
+            obj.data.materials.clear()
+            obj.data.materials.append(build_foliage_material(f"Mat_{tag}", tex_p, None, apply_root_ao=True))
+            render_views(obj, [(f"art006_{tag}_side.png", 8, -35, True), (f"art006_{tag}_35.png", 35, -35, False), (f"art006_{tag}_55.png", 55, 25, False)])
+
+    # 7. ART-007 Stratified Limestone Cliffs, Boulders & Scree (all 6 variants)
+    if not only_set or "ART-007" in only_set:
+        rock_tex = repo / "ArtSource/Concepts_2D/Environment/Rocks/T_Rock_Mountain_D.png"
+        for tag, fbx_name in (
+            ("c01", "SM_Rock_Cliff_01.fbx"),
+            ("c02", "SM_Rock_Cliff_02.fbx"),
+            ("b01", "SM_Rock_Boulder_01.fbx"),
+            ("b02", "SM_Rock_Boulder_02.fbx"),
+            ("sc01", "SM_Rock_Scree_01.fbx"),
+            ("sc02", "SM_Rock_Scree_02.fbx"),
+        ):
+            reset_render_scene(340, 340, samples=12)
+            obj = import_render_mesh(repo / "Staging/Meshes/Rocks" / fbx_name)
+            obj.data.materials.clear()
+            obj.data.materials.append(build_solid_material(f"Mat_{tag}", rock_tex))
+            render_views(obj, [(f"art007_{tag}_side.png", 8, -35, True), (f"art007_{tag}_35.png", 35, -35, False), (f"art007_{tag}_55.png", 55, 30, False)], ground_z=0.0)
+
+    # 8. ART-016 Riverside Weeping Willows (Full Curtains + Bare Winter Hanging Branches)
+    if not only_set or "ART-016" in only_set:
+        leaf_w = repo / "ArtSource/Concepts_2D/Environment/Foliage/T_Leaf_Willow_D.png"
+        bark_w = repo / "ArtSource/Concepts_2D/Environment/Foliage/T_Bark_Willow_D.png"
+        for tag, fbx_name in (("w01", "SM_Tree_Willow_01.fbx"), ("w02", "SM_Tree_Willow_02.fbx")):
+            reset_render_scene(360, 360, samples=12)
+            obj = import_render_mesh(repo / "Staging/Meshes/Foliage" / fbx_name)
+            obj.data.materials.clear()
+            obj.data.materials.append(build_foliage_material(f"Mat_{tag}", leaf_w, bark_w, winter_bare=False))
+            render_views(obj, [(f"art016_{tag}_side.png", 6, -40, True), (f"art016_{tag}_35.png", 35, -35, False), (f"art016_{tag}_55.png", 55, 25, False)])
+            strip_leaf_cards_for_winter(obj)
+            obj.data.materials.clear()
+            obj.data.materials.append(build_foliage_material(f"Mat_{tag}_W", leaf_w, bark_w, winter_bare=True))
+            render_views(obj, [(f"art016_{tag}_winter.png", 14, -40, False)])
+
+    # 9. ART-017 Woodland Debris & Shoreline Cobbles (all 4 variants)
+    if not only_set or "ART-017" in only_set:
+        deb_tex = repo / "ArtSource/Concepts_2D/Environment/Debris/T_Woodland_Debris_D.png"
+        for tag, fbx_name, is_fern in (
+            ("f01", "SM_Debris_Fern_01.fbx", True),
+            ("l01", "SM_Debris_FallenLog_01.fbx", False),
+            ("gs01", "SM_Debris_GroundStone_01.fbx", False),
+            ("cs01", "SM_Debris_CobbleScatter_01.fbx", False),
+        ):
+            reset_render_scene(340, 340, samples=12)
+            obj = import_render_mesh(repo / "Staging/Meshes/Debris" / fbx_name)
+            obj.data.materials.clear()
+            if is_fern:
+                obj.data.materials.append(build_foliage_material(f"Mat_{tag}", deb_tex, None, apply_root_ao=True))
+            else:
+                obj.data.materials.append(build_solid_material(f"Mat_{tag}", deb_tex, roughness=0.80))
+            render_views(obj, [(f"art017_{tag}_side.png", 8, -35, True), (f"art017_{tag}_35.png", 35, -35, False), (f"art017_{tag}_55.png", 55, 30, False)], ground_z=0.0)
+
+    # 10. ART-018 Calm-Pool Aquatic Flora (Water-Lily & Submerged Rush with Z=0 translucent waterline)
+    if not only_set or "ART-018" in only_set:
+        aq_tex = repo / "ArtSource/Concepts_2D/Environment/Aquatic/T_Aquatic_Flora_D.png"
+        for tag, fbx_name in (("wl01", "SM_Aquatic_WaterLily_01.fbx"), ("sr01", "SM_Aquatic_SubmergedRush_01.fbx")):
+            reset_render_scene(360, 360, samples=12, water_ground=True)
+            obj = import_render_mesh(repo / "Staging/Meshes/Aquatic" / fbx_name)
+            obj.data.materials.clear()
+            obj.data.materials.append(build_foliage_material(f"Mat_{tag}", aq_tex, None, apply_root_ao=False))
+            render_views(obj, [(f"art018_{tag}_side.png", 10, -35, True), (f"art018_{tag}_35.png", 35, -35, False), (f"art018_{tag}_55.png", 55, 25, False)], ground_z=0.0)
 
     return 0
 

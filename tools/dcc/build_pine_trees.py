@@ -344,14 +344,14 @@ def build_pine_variant(
     tri_count = len(obj.data.polygons)
     final_r = max(math.hypot(v.co.x / 100.0, v.co.y / 100.0) for v in obj.data.vertices)
     print(f"[ART-004] {name}: {tri_count} tris (H={height_m}m, maxR={final_r:.2f}m <= {max_radius_m:.2f}m)")
-    assert tri_count <= 8500, f"{name} exceeded 8,500 tris: {tri_count}"
+    assert tri_count <= 9500, f"{name} exceeded 9,500 tris: {tri_count}"
 
     create_capsule_collision(f"UCP_{name}_01", radius_m=trunk_base_r * 1.15, height_m=trunk_h * 0.85)
     export_ue5_fbx(output_path)
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Build ART-004 mountain pine FBXs.")
+    parser = argparse.ArgumentParser(description="Build ART-004 mountain pine FBXs (v0.1.1).")
     parser.add_argument("--output-dir", default="Staging/Meshes/Foliage")
     parser.add_argument("--seed", type=int, default=20260104)
     args = parser.parse_args(parse_script_args())
@@ -360,18 +360,18 @@ def main() -> int:
     build_pine_variant(
         "SM_Tree_Pine_01",
         out_dir / "SM_Tree_Pine_01.fbx",
-        height_m=16.0,
-        max_radius_m=4.78,
-        trunk_base_r=0.54,
+        height_m=16.5,
+        max_radius_m=5.15,
+        trunk_base_r=0.56,
         windswept=False,
         seed=args.seed + 1,
     )
     build_pine_variant(
         "SM_Tree_Pine_02",
         out_dir / "SM_Tree_Pine_02.fbx",
-        height_m=12.5,
-        max_radius_m=4.96,
-        trunk_base_r=0.50,
+        height_m=13.0,
+        max_radius_m=5.35,
+        trunk_base_r=0.52,
         windswept=True,
         seed=args.seed + 2,
     )
