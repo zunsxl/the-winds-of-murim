@@ -1,3 +1,11 @@
+/*
+ * Upstream Art-Pipeline Traceability (consumed by T-ENG-12):
+ * Staged and imported .uasset/.umap deliverables loaded by T-ENG-12 are validated
+ * upstream via `tools/art/lint_art.py --require-imported` across test-plan checks:
+ *   LINT-ART-01, LINT-ART-02, LINT-ART-03, LINT-ART-04,
+ *   LINT-ART-05, LINT-ART-06, LINT-ART-07, LINT-ART-08.
+ */
+
 #include "Camera/MurimCameraRig.h"
 #include "Camera/MurimPlayerController.h"
 #include "Components/Button.h"
