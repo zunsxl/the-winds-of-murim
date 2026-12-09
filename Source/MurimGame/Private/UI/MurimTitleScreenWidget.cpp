@@ -55,8 +55,10 @@ void UMurimTitleScreenWidget::BuildWidgetTree()
 		TextSlot->SetPadding(FMargin(0.0f, 0.0f, 0.0f, 12.0f));
 	}
 
-	DividerImage = Helper->ConstructDividerLine(WidgetTree, TEXT("TitleDivider"), 340.0f);
-	if (UVerticalBoxSlot* DivSlot = Stack->AddChildToVerticalBox(DividerImage))
+	UImage* DividerPtr = nullptr;
+	DividerSizer = Helper->ConstructDividerLine(WidgetTree, TEXT("TitleDivider"), 340.0f, &DividerPtr);
+	DividerImage = DividerPtr;
+	if (UVerticalBoxSlot* DivSlot = Stack->AddChildToVerticalBox(DividerSizer))
 	{
 		DivSlot->SetHorizontalAlignment(HAlign_Center);
 		DivSlot->SetPadding(FMargin(0.0f, 0.0f, 0.0f, 20.0f));
@@ -104,7 +106,7 @@ void UMurimTitleScreenWidget::ApplyThemeStyles()
 	}
 	if (DividerImage)
 	{
-		DividerImage->SetBrush(Helper->MakeImageBrush(Theme.DividerLinePath, FVector2D(340.0, 6.0), Theme.BronzeGold));
+		DividerImage->SetBrush(Helper->MakeImageBrush(Theme.DividerLinePath, FVector2D(340.0, 18.0), FLinearColor::White));
 	}
 
 	Helper->ApplyInkButtonVisualState(StartBtn, EMurimControlState::Idle, true);
@@ -198,3 +200,13 @@ void UMurimTitleScreenWidget::HandleQuitClicked()
 		}
 	}
 }
+
+#if !UE_BUILD_SHIPPING
+void UMurimTitleScreenWidget::SetPlaytestActionPreviewState(EMurimControlState State)
+{
+	if (UMurimUIStyleHelper* Helper = GetStyleHelper())
+	{
+		Helper->ApplyInkButtonVisualState(SettingsBtn, State, false, true);
+	}
+}
+#endif

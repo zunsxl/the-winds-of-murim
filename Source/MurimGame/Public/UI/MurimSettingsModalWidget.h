@@ -11,6 +11,7 @@ class UCheckBox;
 class UComboBoxString;
 class UImage;
 class UScrollBox;
+class USizeBox;
 class USlider;
 class UTextBlock;
 class UVerticalBox;
@@ -57,6 +58,13 @@ public:
 	FString GetSensitivityReadoutText() const;
 	FString GetEdgePanStatusText() const;
 	FString GetVSyncStatusText() const;
+	USizeBox* GetDividerSizeBox() const { return DividerSizer; }
+	const FMurimInkButtonRefs& GetBackButtonRefs() const { return BackBtn; }
+	const FMurimInkButtonRefs& GetTabDisplayButtonRefs() const { return TabDisplayBtn; }
+
+#if !UE_BUILD_SHIPPING
+	void SetPlaytestControlPreviewState(EMurimControlType ControlType, EMurimControlState State);
+#endif
 
 protected:
 	virtual void BuildWidgetTree() override;
@@ -107,6 +115,9 @@ private:
 
 	UPROPERTY()
 	TObjectPtr<UTextBlock> HeaderText = nullptr;
+
+	UPROPERTY()
+	TObjectPtr<USizeBox> DividerSizer = nullptr;
 
 	UPROPERTY()
 	TObjectPtr<UImage> DividerImage = nullptr;

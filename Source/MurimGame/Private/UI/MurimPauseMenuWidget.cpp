@@ -12,6 +12,18 @@
 #include "Core/MurimGameMode.h"
 #include "Engine/World.h"
 
+namespace
+{
+	void AddCenteredBoxChild(UVerticalBox* Stack, UWidget* Child, const FMargin& Pad)
+	{
+		if (UVerticalBoxSlot* BoxSlot = Stack->AddChildToVerticalBox(Child))
+		{
+			BoxSlot->SetHorizontalAlignment(HAlign_Center);
+			BoxSlot->SetPadding(Pad);
+		}
+	}
+}
+
 UMurimPauseMenuWidget::UMurimPauseMenuWidget(const FObjectInitializer& ObjectInitializer)
 	: Super(ObjectInitializer)
 {
@@ -27,8 +39,7 @@ void UMurimPauseMenuWidget::BuildWidgetTree()
 
 	DimBackdrop = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("PauseDimBackdrop"));
 	DimBackdrop->SetVisibility(ESlateVisibility::Visible);
-	RootOverlay->AddChildToOverlay(DimBackdrop);
-	if (UOverlaySlot* BgSlot = Cast<UOverlaySlot>(DimBackdrop->Slot))
+	if (UOverlaySlot* BgSlot = RootOverlay->AddChildToOverlay(DimBackdrop))
 	{
 		BgSlot->SetHorizontalAlignment(HAlign_Fill);
 		BgSlot->SetVerticalAlignment(VAlign_Fill);
@@ -50,17 +61,12 @@ void UMurimPauseMenuWidget::BuildWidgetTree()
 	ModalFrameBorder->SetContent(Stack);
 
 	HeaderText = Helper->ConstructStyledText(WidgetTree, TEXT("PauseHeaderText"), TEXT("SYSTEM MENU"), Helper->GetTheme().DisplayModalHeaderPt, true);
-	if (UVerticalBoxSlot* HeadSlot = Stack->AddChildToVerticalBox(HeaderText))
-	{
-		HeadSlot->SetHorizontalAlignment(HAlign_Center);
-		HeadSlot->SetPadding(FMargin(0.0f, 0.0f, 0.0f, 10.0f));
-	}
-	DividerImage = Helper->ConstructDividerLine(WidgetTree, TEXT("PauseDivider"), 340.0f);
-	if (UVerticalBoxSlot* DivSlot = Stack->AddChildToVerticalBox(DividerImage))
-	{
-		DivSlot->SetHorizontalAlignment(HAlign_Center);
-		DivSlot->SetPadding(FMargin(0.0f, 0.0f, 0.0f, 16.0f));
-	}
+	AddCenteredBoxChild(Stack, HeaderText, FMargin(0.0f, 0.0f, 0.0f, 10.0f));
+
+	UImage* DividerPtr = nullptr;
+	DividerSizer = Helper->ConstructDividerLine(WidgetTree, TEXT("PauseDivider"), 340.0f, &DividerPtr);
+	DividerImage = DividerPtr;
+	AddCenteredBoxChild(Stack, DividerSizer, FMargin(0.0f, 0.0f, 0.0f, 16.0f));
 
 	const int32 BtnPt = Helper->GetTheme().BodyHudPt;
 	ResumeBtn = Helper->ConstructInkButton(WidgetTree, TEXT("PauseResumeBtn"), TEXT("Resume"), BtnPt);
@@ -106,7 +112,7 @@ void UMurimPauseMenuWidget::ApplyThemeStyles()
 	}
 	if (DividerImage)
 	{
-		DividerImage->SetBrush(Helper->MakeImageBrush(Theme.DividerLinePath, FVector2D(340.0, 6.0), Theme.BronzeGold));
+		DividerImage->SetBrush(Helper->MakeImageBrush(Theme.DividerLinePath, FVector2D(340.0, 18.0), FLinearColor::White));
 	}
 
 	Helper->ApplyInkButtonVisualState(ResumeBtn, EMurimControlState::Idle, false);
@@ -200,3 +206,13 @@ void UMurimPauseMenuWidget::ClickQuit()
 		}
 	}
 }
+
+#if !UE_BUILD_SHIPPING
+void UMurimPauseMenuWidget::SetPlaytestActionPreviewState(EMurimControlState State)
+{
+	if (UMurimUIStyleHelper* Helper = GetStyleHelper())
+	{
+		Helper->ApplyInkButtonVisualState(SettingsBtn, State, false, true);
+	}
+}
+#endif

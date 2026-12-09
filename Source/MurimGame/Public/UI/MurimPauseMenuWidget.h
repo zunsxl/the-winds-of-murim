@@ -7,6 +7,7 @@
 
 class UBorder;
 class UImage;
+class USizeBox;
 class UTextBlock;
 
 /**
@@ -37,6 +38,11 @@ public:
 	UButton* GetSettingsButton() const { return SettingsBtn.Button; }
 	UButton* GetReturnToTitleButton() const { return ReturnToTitleBtn.Button; }
 	UButton* GetQuitButton() const { return QuitBtn.Button; }
+	USizeBox* GetDividerSizeBox() const { return DividerSizer; }
+
+#if !UE_BUILD_SHIPPING
+	void SetPlaytestActionPreviewState(EMurimControlState State);
+#endif
 
 protected:
 	virtual void BuildWidgetTree() override;
@@ -53,6 +59,9 @@ private:
 
 	UPROPERTY()
 	TObjectPtr<UTextBlock> HeaderText = nullptr;
+
+	UPROPERTY()
+	TObjectPtr<USizeBox> DividerSizer = nullptr;
 
 	UPROPERTY()
 	TObjectPtr<UImage> DividerImage = nullptr;

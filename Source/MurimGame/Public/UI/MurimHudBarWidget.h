@@ -8,6 +8,7 @@
 
 class UBorder;
 class UImage;
+class USizeBox;
 class UTextBlock;
 class UMurimTimeWeatherSubsystem;
 
@@ -54,6 +55,14 @@ public:
 	FString GetWeatherIconPath() const { return CurrentWeatherIconPath; }
 	EMurimControlState GetClockButtonState(EMurimClockSpeed Speed) const;
 	FString GetClockButtonMarker(EMurimClockSpeed Speed) const;
+	FMargin GetHudBarPadding() const;
+	FVector2D GetDialSizePx() const;
+	bool HasDuplicateSeasonLabelWidget() const;
+	const FMurimInkButtonRefs& GetNormalButtonRefs() const { return NormalBtn; }
+
+#if !UE_BUILD_SHIPPING
+	void SetPlaytestClockPreviewState(EMurimControlState State);
+#endif
 
 protected:
 	virtual void BuildWidgetTree() override;
@@ -79,7 +88,7 @@ private:
 	TObjectPtr<UImage> SeasonIconImage = nullptr;
 
 	UPROPERTY()
-	TObjectPtr<UTextBlock> SeasonLabelText = nullptr;
+	TObjectPtr<USizeBox> DialSizer = nullptr;
 
 	UPROPERTY()
 	TObjectPtr<UImage> SunMoonDialBgImage = nullptr;
@@ -123,6 +132,7 @@ private:
 	float CurrentDialAngleDeg = 0.0f;
 	int32 CachedYear = 1;
 	int32 CachedDay = 1;
+	FString CurrentSeasonLabel = TEXT("Spring");
 	FString CurrentSeasonIconPath;
 	FString CurrentWeatherIconPath;
 };

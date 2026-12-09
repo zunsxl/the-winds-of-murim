@@ -157,6 +157,30 @@ bool FMurimWeatherT06Test::RunTest(const FString& Parameters)
 	TestEqual(TEXT("T-CORE-06 Launch DeciduousBareness == 0.0"), Start.DeciduousBareness, 0.0);
 	TestEqual(TEXT("T-CORE-06 Launch SpringBlossomWeight == 1.0"), Start.SpringBlossomWeight, 1.0);
 	TestEqual(TEXT("T-CORE-06 Launch FrostLevel == 0.0"), Start.FrostLevel, 0.0);
+	TestTrue(TEXT("T-CORE-06 Spring linear tint [1.06, 1.10, 0.86]"),
+		FMath::IsNearlyEqual(Start.SeasonalFoliageTint.R, 1.06f, 1e-4f)
+		&& FMath::IsNearlyEqual(Start.SeasonalFoliageTint.G, 1.10f, 1e-4f)
+		&& FMath::IsNearlyEqual(Start.SeasonalFoliageTint.B, 0.86f, 1e-4f));
+
+	// Exact season vertex linear tint checks (SeasonProgress = 0.0, 1.0, 2.0, 3.0)
+	auto CheckSeasonStartTint = [this](int32 SeasonIdx, float ExpR, float ExpG, float ExpB, const TCHAR* Label)
+	{
+		FMurimClockConfig Cfg;
+		Cfg.InitialSeasonIndex = SeasonIdx;
+		Cfg.InitialDayOfSeason = 1;
+		Cfg.InitialTickInDay = 0;
+		FMurimClockModel TestClock(Cfg);
+		FMurimWeatherSeasonModel TestWeather(FMurimWeatherConfig{}, 20260101ULL);
+		TestWeather.Update(TestClock, 0);
+		const auto& Tint = TestWeather.GetSnapshot().SeasonalFoliageTint;
+		TestTrue(Label,
+			FMath::IsNearlyEqual(Tint.R, ExpR, 1e-4f)
+			&& FMath::IsNearlyEqual(Tint.G, ExpG, 1e-4f)
+			&& FMath::IsNearlyEqual(Tint.B, ExpB, 1e-4f));
+	};
+	CheckSeasonStartTint(1, 0.88f, 1.04f, 0.78f, TEXT("T-CORE-06 Summer linear tint [0.88, 1.04, 0.78]"));
+	CheckSeasonStartTint(2, 1.65f, 0.72f, 0.24f, TEXT("T-CORE-06 Autumn linear tint [1.65, 0.72, 0.24]"));
+	CheckSeasonStartTint(3, 0.78f, 0.72f, 0.64f, TEXT("T-CORE-06 Winter linear tint [0.78, 0.72, 0.64]"));
 
 	// Rain saturation over 200 ticks (2.0 game hours)
 	Weather.ForceWeatherImmediate(EMurimWeatherState::Rain);

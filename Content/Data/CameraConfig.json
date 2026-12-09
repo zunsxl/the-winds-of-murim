@@ -36,8 +36,8 @@
   "titleOrbitCenterYCm": 0.0,
   "titleOrbitRadiusXCm": 22000.0,
   "titleOrbitRadiusYCm": 18000.0,
-  "titleOrbitInitialAngleDeg": 0.0,
+  "titleOrbitInitialAngleDeg": 215.0,
   "titleOrbitAngularVelDegPerSec": 1.8,
   "titleOrbitArmLengthCm": 10500.0,
-  "titleOrbitPitchDeg": -36.0
+  "titleOrbitPitchDeg": -24.5
 }

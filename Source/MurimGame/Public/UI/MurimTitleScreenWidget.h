@@ -7,6 +7,7 @@
 
 class UBorder;
 class UImage;
+class USizeBox;
 class UTextBlock;
 
 /**
@@ -33,8 +34,15 @@ public:
 	UButton* GetStartButton() const { return StartBtn.Button; }
 	UButton* GetSettingsButton() const { return SettingsBtn.Button; }
 	UButton* GetQuitButton() const { return QuitBtn.Button; }
+	const FMurimInkButtonRefs& GetStartButtonRefs() const { return StartBtn; }
+	const FMurimInkButtonRefs& GetSettingsButtonRefs() const { return SettingsBtn; }
+	USizeBox* GetDividerSizeBox() const { return DividerSizer; }
 	FString GetWordmarkTitleText() const;
 	float GetOverlayCoverageFraction() const { return 0.18f; }
+
+#if !UE_BUILD_SHIPPING
+	void SetPlaytestActionPreviewState(EMurimControlState State);
+#endif
 
 protected:
 	virtual void BuildWidgetTree() override;
@@ -60,6 +68,9 @@ private:
 
 	UPROPERTY()
 	TObjectPtr<UTextBlock> WordmarkFallbackText = nullptr;
+
+	UPROPERTY()
+	TObjectPtr<USizeBox> DividerSizer = nullptr;
 
 	UPROPERTY()
 	TObjectPtr<UImage> DividerImage = nullptr;

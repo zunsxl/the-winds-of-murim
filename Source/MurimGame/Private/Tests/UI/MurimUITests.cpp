@@ -1,5 +1,9 @@
+#include "Automation/MurimPlaytestHookSubsystem.h"
 #include "Camera/MurimCameraRig.h"
 #include "Camera/MurimPlayerController.h"
+#include "Components/Border.h"
+#include "Components/Button.h"
+#include "Components/SizeBox.h"
 #include "Core/MurimConfigFileLoader.h"
 #include "Core/MurimConstants.h"
 #include "Core/MurimGameMode.h"
@@ -109,6 +113,23 @@ bool FMurimHudBarBindingT07Test::RunTest(const FString& Parameters)
 	TestTrue(TEXT("T-ENG-07 Initial dial angle == 112.5 deg (07:30)"), FMath::IsNearlyEqual(Hud->GetSunMoonDialAngleDeg(), 112.5f, 0.25f));
 	TestEqual(TEXT("T-ENG-07 Initial Normal speed Selected"), static_cast<uint8>(Hud->GetClockButtonState(EMurimClockSpeed::Normal)), static_cast<uint8>(EMurimControlState::Selected));
 	TestEqual(TEXT("T-ENG-07 Initial Pause Idle"), static_cast<uint8>(Hud->GetClockButtonState(EMurimClockSpeed::Paused)), static_cast<uint8>(EMurimControlState::Idle));
+
+	const FMargin HudPad = Hud->GetHudBarPadding();
+	TestTrue(TEXT("T-ENG-07 HudBar horizontal padding >= 26 px clears corner fretwork"), HudPad.Left >= 26.0f && HudPad.Right >= 26.0f);
+	TestTrue(TEXT("T-ENG-07 Sun/Moon dial enlarged to 50x50 px"), Hud->GetDialSizePx().Equals(FVector2D(50.0, 50.0), 0.1));
+	TestFalse(TEXT("T-ENG-07 Duplicate SeasonLabelText widget removed"), Hud->HasDuplicateSeasonLabelWidget());
+	TestNotNull(TEXT("T-ENG-07 Title DividerSizeBox valid"), Setup.UI->GetTitleScreenWidget()->GetDividerSizeBox());
+	if (USizeBox* TitleDiv = Setup.UI->GetTitleScreenWidget()->GetDividerSizeBox())
+	{
+		TestTrue(TEXT("T-ENG-07 Title DividerSizeBox width >= 340 and height == 18"),
+			TitleDiv->GetWidthOverride() >= 340.0f && FMath::IsNearlyEqual(TitleDiv->GetHeightOverride(), 18.0f, 0.1f));
+	}
+	TestNotNull(TEXT("T-ENG-07 Settings DividerSizeBox valid"), Setup.UI->GetSettingsModalWidget()->GetDividerSizeBox());
+	if (USizeBox* ModalDiv = Setup.UI->GetSettingsModalWidget()->GetDividerSizeBox())
+	{
+		TestTrue(TEXT("T-ENG-07 Settings DividerSizeBox width >= 660 and height == 18"),
+			ModalDiv->GetWidthOverride() >= 660.0f && FMath::IsNearlyEqual(ModalDiv->GetHeightOverride(), 18.0f, 0.1f));
+	}
 
 #if !UE_BUILD_SHIPPING
 	// Sweep all 4 seasons and 4 phases
@@ -433,6 +454,60 @@ bool FMurimSettingsModalAndStatesT11Test::RunTest(const FString& Parameters)
 	TestTrue(TEXT("T-ENG-11 CompassButton supports Hover"), UMurimUIStyleHelper::IsStateApplicable(EMurimControlType::CompassButton, EMurimControlState::Hover));
 	TestFalse(TEXT("T-ENG-11 CompassButton excludes Selected"), UMurimUIStyleHelper::IsStateApplicable(EMurimControlType::CompassButton, EMurimControlState::Selected));
 	TestTrue(TEXT("T-ENG-11 Slider supports Pressed"), UMurimUIStyleHelper::IsStateApplicable(EMurimControlType::Slider, EMurimControlState::Pressed));
+
+	// Single-frame 9-slice button check (OuterFrame uses FSlateNoResource & 0 padding; Button has >= 15 px horizontal padding)
+	const FMurimInkButtonRefs& BackRefs = Modal->GetBackButtonRefs();
+	TestNotNull(TEXT("T-ENG-11 Back OuterFrame valid"), BackRefs.OuterFrame.Get());
+	TestNotNull(TEXT("T-ENG-11 Back Button valid"), BackRefs.Button.Get());
+	if (BackRefs.OuterFrame && BackRefs.Button)
+	{
+		TestEqual(TEXT("T-ENG-11 OuterFrame brush is NoDrawType"), static_cast<uint8>(BackRefs.OuterFrame->Background.DrawAs), static_cast<uint8>(ESlateBrushDrawType::NoDrawType));
+		TestTrue(TEXT("T-ENG-11 OuterFrame padding == 0"), BackRefs.OuterFrame->GetPadding() == FMargin(0.0f));
+		TestTrue(TEXT("T-ENG-11 Button NormalPadding horizontal >= 15 px"), BackRefs.Button->GetStyle().NormalPadding.Left >= 15.0f && BackRefs.Button->GetStyle().NormalPadding.Right >= 15.0f);
+	}
+
+#if !UE_BUILD_SHIPPING
+	// PT-13 inspection hooks verification
+	FMurimPlaytestStep TabStep;
+	TabStep.Op = TEXT("ui_select_settings_tab");
+	TabStep.TabName = TEXT("Controls Reference");
+	TestTrue(TEXT("T-ENG-11 ui_select_settings_tab Controls Reference"), Setup.UI->HandlePlaytestUiStep(TabStep));
+	TestEqual(TEXT("T-ENG-11 Settings tab switched to ControlsReference"), static_cast<uint8>(Modal->GetActiveTab()), static_cast<uint8>(EMurimSettingsTab::ControlsReference));
+
+	TabStep.TabName = TEXT("Camera");
+	TestTrue(TEXT("T-ENG-11 ui_select_settings_tab Camera"), Setup.UI->HandlePlaytestUiStep(TabStep));
+	TestEqual(TEXT("T-ENG-11 Settings tab switched to Camera"), static_cast<uint8>(Modal->GetActiveTab()), static_cast<uint8>(EMurimSettingsTab::Camera));
+
+	const TCHAR* CtrlNames[] = {TEXT("ActionButton"), TEXT("ClockToggle"), TEXT("CompassButton"), TEXT("CheckboxToggle"), TEXT("Dropdown"), TEXT("Slider")};
+	const TCHAR* StateNames[] = {TEXT("Idle"), TEXT("Hover"), TEXT("Pressed"), TEXT("Selected"), TEXT("Disabled")};
+	for (int32 CIdx = 0; CIdx < 6; ++CIdx)
+	{
+		for (int32 SIdx = 0; SIdx < 5; ++SIdx)
+		{
+			FMurimPlaytestStep CtrlStep;
+			CtrlStep.Op = TEXT("ui_set_control_preview_state");
+			CtrlStep.ControlType = CtrlNames[CIdx];
+			CtrlStep.StateName = StateNames[SIdx];
+			TestTrue(TEXT("T-ENG-11 ui_set_control_preview_state succeeded"), Setup.UI->HandlePlaytestUiStep(CtrlStep));
+			TestEqual(TEXT("T-ENG-11 Previewed state matches"),
+				static_cast<uint8>(Setup.UI->GetPreviewedControlState(static_cast<EMurimControlType>(CIdx))),
+				static_cast<uint8>(SIdx));
+		}
+	}
+
+	FMurimPlaytestStep CursorStep;
+	CursorStep.Op = TEXT("ui_show_cursor_preview");
+	CursorStep.CursorState = TEXT("CameraDrag");
+	CursorStep.X = 640.0;
+	CursorStep.Y = 360.0;
+	TestTrue(TEXT("T-ENG-11 ui_show_cursor_preview CameraDrag"), Setup.UI->HandlePlaytestUiStep(CursorStep));
+	TestTrue(TEXT("T-ENG-11 Cursor preview visible"), Setup.UI->IsCursorPreviewVisible());
+	TestEqual(TEXT("T-ENG-11 Cursor preview state CameraDrag"), static_cast<uint8>(Setup.UI->GetPreviewedCursorState()), static_cast<uint8>(EMurimCursorVisualState::CameraDrag));
+
+	CursorStep.CursorState = TEXT("Hide");
+	TestTrue(TEXT("T-ENG-11 ui_show_cursor_preview Hide"), Setup.UI->HandlePlaytestUiStep(CursorStep));
+	TestFalse(TEXT("T-ENG-11 Cursor preview hidden"), Setup.UI->IsCursorPreviewVisible());
+#endif
 
 	IFileManager::Get().Delete(*TempIni, false, true);
 	return true;

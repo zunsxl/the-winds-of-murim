@@ -203,18 +203,24 @@ void UMurimCompassWidget::ApplyCompassState(EMurimControlState NewState)
 {
 	CurrentState = NewState;
 	UMurimUIStyleHelper* Helper = GetStyleHelper();
-	const FMurimControlVisualSpec Spec = Helper->GetControlVisualSpec(NewState);
 	if (CompassBorder)
 	{
-		CompassBorder->SetBrush(Helper->MakeNineSliceBrush(
-			Spec.FrameTexturePath,
-			Helper->GetTheme().StateFrameMargin,
-			Spec.BackgroundColor,
-			Spec.BorderColor,
-			Spec.BorderWidthPx));
+		CompassBorder->SetBrush(FSlateNoResource());
+		CompassBorder->SetPadding(FMargin(0.0f));
 	}
 	if (CompassButton)
 	{
-		CompassButton->SetStyle(Helper->BuildInkButtonStyle(false, true, false));
+		FButtonStyle Style = Helper->BuildInkButtonStyle(false, NewState != EMurimControlState::Disabled, false, true, NewState);
+		Style.SetNormalPadding(FMargin(6.0f));
+		Style.SetPressedPadding(FMargin(6.0f, 7.0f, 6.0f, 5.0f));
+		CompassButton->SetStyle(Style);
+		CompassButton->SetIsEnabled(NewState != EMurimControlState::Disabled);
 	}
 }
+
+#if !UE_BUILD_SHIPPING
+void UMurimCompassWidget::SetPlaytestPreviewState(EMurimControlState State)
+{
+	ApplyCompassState(State);
+}
+#endif

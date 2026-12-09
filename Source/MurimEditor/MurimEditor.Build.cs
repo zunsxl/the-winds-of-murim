@@ -15,8 +15,23 @@ public class MurimEditor : ModuleRules
                 "CoreUObject",
                 "Engine",
                 "UnrealEd",
+                "Landscape",
+                "LandscapeEditor",
+                "ImageWrapper",
+                "Niagara",
+                "NiagaraEditor",
                 "MurimCore",
                 "MurimGame"
+            }
+        );
+
+        PrivateDependencyModuleNames.AddRange(
+            new string[]
+            {
+                "Slate",
+                "SlateCore",
+                "InputCore",
+                "NiagaraCore"
             }
         );
     }

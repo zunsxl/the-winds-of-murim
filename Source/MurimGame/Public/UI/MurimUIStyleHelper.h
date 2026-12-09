@@ -10,6 +10,7 @@
 class UBorder;
 class UButton;
 class UImage;
+class USizeBox;
 class UTextBlock;
 class UTexture2D;
 class UFont;
@@ -71,11 +72,22 @@ public:
 		const FVector2D& SizePx,
 		const FLinearColor& Tint = FLinearColor::White);
 
-	FButtonStyle BuildInkButtonStyle(bool bSelected, bool bEnabled, bool bUsePrimaryFrame = false);
+	FButtonStyle BuildInkButtonStyle(
+		bool bSelected,
+		bool bEnabled,
+		bool bUsePrimaryFrame = false,
+		bool bForceVisualState = false,
+		EMurimControlState ForcedState = EMurimControlState::Idle);
 	FCheckBoxStyle BuildCheckboxStyle();
 	FComboBoxStyle BuildComboBoxStyle();
 	FTableRowStyle BuildDropdownRowStyle();
 	FSliderStyle BuildSliderStyle();
+
+#if !UE_BUILD_SHIPPING
+	FCheckBoxStyle BuildCheckboxStyleForState(EMurimControlState State);
+	FComboBoxStyle BuildComboBoxStyleForState(EMurimControlState State);
+	FSliderStyle BuildSliderStyleForState(EMurimControlState State);
+#endif
 
 	FMurimInkButtonRefs ConstructInkButton(
 		UWidgetTree* Tree,
@@ -87,7 +99,8 @@ public:
 	void ApplyInkButtonVisualState(
 		const FMurimInkButtonRefs& Refs,
 		EMurimControlState State,
-		bool bUsePrimaryFrame = false);
+		bool bUsePrimaryFrame = false,
+		bool bForceVisualState = false);
 
 	UTextBlock* ConstructStyledText(
 		UWidgetTree* Tree,
@@ -96,7 +109,11 @@ public:
 		int32 FontPt,
 		bool bDisplayFont = false);
 
-	UImage* ConstructDividerLine(UWidgetTree* Tree, FName WidgetName, float WidthPx = 420.0f);
+	USizeBox* ConstructDividerLine(
+		UWidgetTree* Tree,
+		FName WidgetName,
+		float WidthPx = 420.0f,
+		UImage** OutImage = nullptr);
 
 	static TArray<FMurimControlsRefRow> GetControlsReferenceRows();
 	static void NotifyPointerOverHud(UWorld* World, bool bOverHud);
