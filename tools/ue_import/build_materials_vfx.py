@@ -40,9 +40,16 @@ from __future__ import annotations
 
 import os
 import sys
+from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
 import unreal
+
+_UE_SCRIPT_DIR = Path(__file__).resolve().parent
+if str(_UE_SCRIPT_DIR) not in sys.path:
+    sys.path.insert(0, str(_UE_SCRIPT_DIR))
+
+from ue_common import ensure_dir as _ensure_dir, load_or_create_asset as _load_or_create, save_asset as _save_asset  # noqa: E402
 
 
 MEL = unreal.MaterialEditingLibrary
@@ -78,30 +85,6 @@ MPC_VECTORS: List[Tuple[str, Tuple[float, float, float, float]]] = [
     ("MoonDirection", (-0.45, 0.55, -0.70, 0.0)),
     ("SeasonalFoliageTint", (1.12, 1.18, 0.68, 1.0)),
 ]
-
-
-def _ensure_dir(pkg_dir: str) -> None:
-    if not EAL.does_directory_exist(pkg_dir):
-        EAL.make_directory(pkg_dir)
-
-
-def _load_or_create(pkg_dir: str, asset_name: str, asset_class, factory):
-    _ensure_dir(pkg_dir)
-    full_path = f"{pkg_dir}/{asset_name}"
-    existing = EAL.load_asset(full_path)
-    if existing is not None and isinstance(existing, asset_class):
-        return existing
-    if EAL.does_asset_exist(full_path):
-        EAL.delete_asset(full_path)
-    created = ASSET_TOOLS.create_asset(asset_name, pkg_dir, asset_class, factory)
-    if created is None:
-        raise RuntimeError(f"Failed to create asset {full_path}")
-    return created
-
-
-def _save_asset(asset, label: str) -> None:
-    if not EAL.save_loaded_asset(asset, only_if_is_dirty=False):
-        raise RuntimeError(f"Failed to save asset: {label}")
 
 
 def _load_tex(path: str) -> unreal.Texture2D:

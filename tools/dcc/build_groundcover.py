@@ -18,11 +18,12 @@ Wave 2A Remediation craft (VR-P0-05, LINT-ART-09):
 from __future__ import annotations
 
 import argparse
+from dataclasses import dataclass
 import math
 import random
 import sys
 from pathlib import Path
-from typing import Tuple
+from typing import Sequence, Tuple
 
 import bmesh
 from mathutils import Vector
@@ -31,19 +32,74 @@ SCRIPT_DIR = Path(__file__).resolve().parent
 if str(SCRIPT_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPT_DIR))
 
-from common_fbx import (
-    add_bent_card,
-    export_ue5_fbx,
-    finalize_render_mesh,
-    parse_script_args,
-    reset_scene_cm,
-)
+from common_fbx import add_bent_card, export_ue5_fbx, finalize_render_mesh
+from common_fbx import normalize_foliage_bounds, parse_script_args, reset_scene_cm
 
 # ArtSource/ART_README.md §3.1 T_Groundcover_Atlas_D.png (V_blender = 1.0 - V_image)
 UV_REED = ((0.01, 0.49), (0.51, 0.99))        # TL
 UV_GRASS = ((0.01, 0.49), (0.01, 0.49))       # BL
 UV_SHRUB_UPPER = ((0.51, 0.99), (0.51, 0.99)) # TR
 UV_SHRUB_LOWER = ((0.51, 0.99), (0.01, 0.49)) # BR
+
+
+@dataclass(frozen=True)
+class _RadialTuftStyle:
+    phase_step: float
+    ang_jitter: float
+    tilt_range: Tuple[float, float]
+    h_var_range: Tuple[float, float]
+    w_range: Tuple[float, float]
+    pos_jitter: float
+    bend_range: Tuple[float, float]
+    uv_bounds: Tuple[Tuple[float, float], Tuple[float, float]]
+    normal_xy: float
+    normal_z: float
+
+
+def _add_radial_tuft_cards(
+    bm: bmesh.types.BMesh,
+    uv_layer: bmesh.types.BMLayerItem,
+    tag_layer: bmesh.types.BMLayerItem,
+    rng: random.Random,
+    height_m: float,
+    clusters: Sequence[Tuple[float, float, float, int]],
+    style: _RadialTuftStyle,
+) -> None:
+    """Spawn radially fanned upright groundcover cards across organic sub-tufts."""
+    for idx, (cx, cy, h_mult, n_cards) in enumerate(clusters):
+        for ci in range(n_cards):
+            ang = (ci * 2.0 * math.pi / float(n_cards)) + idx * style.phase_step + rng.uniform(-style.ang_jitter, style.ang_jitter)
+            out_dir = Vector((math.cos(ang), math.sin(ang), 0.0))
+            right_dir = Vector((math.sin(ang), -math.cos(ang), 0.0))
+            tilt = rng.uniform(*style.tilt_range)
+            up_dir = (Vector((0.0, 0.0, 1.0)) * math.cos(tilt) + out_dir * math.sin(tilt)).normalized()
+
+            c_h = height_m * h_mult * (1.0 if (idx == 0 and ci == 0) else rng.uniform(*style.h_var_range))
+            c_w = rng.uniform(*style.w_range)
+            base = Vector((
+                cx + rng.uniform(-style.pos_jitter, style.pos_jitter),
+                cy + rng.uniform(-style.pos_jitter, style.pos_jitter),
+                0.0,
+            ))
+            center = base + up_dir * (c_h * 0.50)
+
+            add_bent_card(
+                bm,
+                uv_layer,
+                tag_layer,
+                center=center,
+                right=right_dir,
+                up=up_dir,
+                width=c_w,
+                height=c_h,
+                bend=rng.uniform(*style.bend_range),
+                u_range=style.uv_bounds[0],
+                v_range=style.uv_bounds[1],
+                tag_value=1,
+                subdiv_v=2,
+                ensure_upward_normal=True,
+                desired_normal=Vector((out_dir.x * style.normal_xy, out_dir.y * style.normal_xy, style.normal_z)).normalized(),
+            )
 
 
 def build_tufted_grass(output_path: Path, seed: int) -> None:
@@ -65,40 +121,19 @@ def build_tufted_grass(output_path: Path, seed: int) -> None:
         (-0.13,  0.11, 0.78, 5),  # Shorter NW blade fan
         (-0.08, -0.14, 0.90, 5),  # South-west arching blade fan
     ]  # 22 cards * 8 tris = 176 tris (<= 320, cohesive & spiky!)
-
-    for t_idx, (tx, ty, h_mult, cards_in_tuft) in enumerate(tuft_specs):
-        for ci in range(cards_in_tuft):
-            ang = (ci * 2.0 * math.pi / float(cards_in_tuft)) + t_idx * 0.72 + rng.uniform(-0.26, 0.26)
-            out_dir = Vector((math.cos(ang), math.sin(ang), 0.0))
-            right_dir = Vector((math.sin(ang), -math.cos(ang), 0.0))
-
-            # Crisp upright blade stance (0.08..0.28 rad) with graceful natural tip arch (ZERO flat dome!)
-            tilt = rng.uniform(0.08, 0.28)
-            up_dir = (Vector((0.0, 0.0, 1.0)) * math.cos(tilt) + out_dir * math.sin(tilt)).normalized()
-
-            c_h = height_m * h_mult * (1.0 if (t_idx == 0 and ci == 0) else rng.uniform(0.70, 1.00))
-            c_w = rng.uniform(0.32, 0.46)
-            base = Vector((tx + rng.uniform(-0.05, 0.05), ty + rng.uniform(-0.05, 0.05), 0.0))
-            center = base + up_dir * (c_h * 0.50)
-
-            add_bent_card(
-                bm,
-                uv_layer,
-                tag_layer,
-                center=center,
-                right=right_dir,
-                up=up_dir,
-                width=c_w,
-                height=c_h,
-                bend=rng.uniform(0.028, 0.056),
-                u_range=UV_GRASS[0],
-                v_range=UV_GRASS[1],
-                tag_value=1,
-                subdiv_v=2,
-                ensure_upward_normal=True,
-                desired_normal=Vector((out_dir.x * 0.34, out_dir.y * 0.34, 0.94)).normalized(),
-            )
-
+    grass_style = _RadialTuftStyle(
+        phase_step=0.72,
+        ang_jitter=0.26,
+        tilt_range=(0.08, 0.28),
+        h_var_range=(0.70, 1.00),
+        w_range=(0.32, 0.46),
+        pos_jitter=0.05,
+        bend_range=(0.028, 0.056),
+        uv_bounds=UV_GRASS,
+        normal_xy=0.34,
+        normal_z=0.94,
+    )
+    _add_radial_tuft_cards(bm, uv_layer, tag_layer, rng, height_m, tuft_specs, grass_style)
     _finalize_groundcover(bm, "SM_Groundcover_Grass_01", output_path, height_m, max_radius_m, 320, normal_up_bias=0.86)
 
 
@@ -120,38 +155,19 @@ def build_riverside_reeds(output_path: Path, seed: int) -> None:
         (-0.18,  0.16, 0.82, 5),
         ( 0.12,  0.22, 0.76, 4),
     ]
-    for s_idx, (sx, sy, h_mult, n_cards) in enumerate(sheaves):
-        for ci in range(n_cards):
-            # Full 2*pi distribution across azimuths so top-down -55 deg never reads as a narrow stripe!
-            ang = (ci * 2.0 * math.pi / float(n_cards)) + s_idx * 0.85 + rng.uniform(-0.24, 0.24)
-            out_dir = Vector((math.cos(ang), math.sin(ang), 0.0))
-            right_dir = Vector((math.sin(ang), -math.cos(ang), 0.0))
-            tilt = rng.uniform(0.06, 0.22)
-            up_dir = (Vector((0.0, 0.0, 1.0)) * math.cos(tilt) + out_dir * math.sin(tilt)).normalized()
-
-            c_h = height_m * h_mult * (1.0 if (s_idx == 0 and ci == 0) else rng.uniform(0.74, 0.98))
-            c_w = rng.uniform(0.42, 0.62)
-            base = Vector((sx + rng.uniform(-0.08, 0.08), sy + rng.uniform(-0.08, 0.08), 0.0))
-            center = base + up_dir * (c_h * 0.50)
-
-            add_bent_card(
-                bm,
-                uv_layer,
-                tag_layer,
-                center=center,
-                right=right_dir,
-                up=up_dir,
-                width=c_w,
-                height=c_h,
-                bend=rng.uniform(0.030, 0.065),
-                u_range=UV_REED[0],
-                v_range=UV_REED[1],
-                tag_value=1,
-                subdiv_v=2,
-                ensure_upward_normal=True,
-                desired_normal=Vector((out_dir.x * 0.28, out_dir.y * 0.28, 0.96)).normalized(),
-            )
-
+    reed_style = _RadialTuftStyle(
+        phase_step=0.85,
+        ang_jitter=0.24,
+        tilt_range=(0.06, 0.22),
+        h_var_range=(0.74, 0.98),
+        w_range=(0.42, 0.62),
+        pos_jitter=0.08,
+        bend_range=(0.030, 0.065),
+        uv_bounds=UV_REED,
+        normal_xy=0.28,
+        normal_z=0.96,
+    )
+    _add_radial_tuft_cards(bm, uv_layer, tag_layer, rng, height_m, sheaves, reed_style)
     _finalize_groundcover(bm, "SM_Groundcover_Reed_01", output_path, height_m, max_radius_m, 420, normal_up_bias=0.84)
 
 
@@ -277,17 +293,7 @@ def _finalize_groundcover(
     for v in bm.verts:
         if v.co.z < 0.0:
             v.co.z = 0.0
-    zs = [v.co.z for v in bm.verts]
-    z_min, z_max = min(zs), max(zs)
-    z_scale = height_m / max(z_max - z_min, 1e-4)
-    for v in bm.verts:
-        v.co.z = (v.co.z - z_min) * z_scale
-    cur_r = max(math.hypot(v.co.x, v.co.y) for v in bm.verts)
-    if cur_r > max_radius_m * 0.96:
-        r_scale = (max_radius_m * 0.95) / cur_r
-        for v in bm.verts:
-            v.co.x *= r_scale
-            v.co.y *= r_scale
+    normalize_foliage_bounds(bm, height_m, max_radius_m, radius_trigger=0.96, radius_target=0.95)
 
     def gc_leaf_normal(co_m: Vector, face_n: Vector, _tag: int) -> Vector:
         radial = Vector((co_m.x / max(max_radius_m, 0.1), co_m.y / max(max_radius_m, 0.1), 0.0))

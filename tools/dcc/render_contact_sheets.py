@@ -39,24 +39,11 @@ def _is_inside_blender() -> bool:
         return False
 
 
-def _load_env_local(repo_root: Path) -> Dict[str, str]:
-    env_map: Dict[str, str] = {}
-    for candidate in (repo_root / ".env.local", repo_root.parent / "the-winds-of-murim" / ".env.local"):
-        if candidate.is_file():
-            for raw_line in candidate.read_text(encoding="utf-8", errors="replace").splitlines():
-                line = raw_line.strip()
-                if not line or line.startswith("#") or "=" not in line:
-                    continue
-                k, v = line.split("=", 1)
-                env_map[k.strip()] = v.strip().strip('"').strip("'")
-            break
-    return env_map
+_DCC_DIR = Path(__file__).resolve().parent
+if str(_DCC_DIR) not in sys.path:
+    sys.path.insert(0, str(_DCC_DIR))
 
-
-def _to_tool_path(p: Path, is_win: bool) -> str:
-    if is_win and shutil.which("wslpath"):
-        return subprocess.check_output(["wslpath", "-w", str(p.resolve())], text=True).strip()
-    return str(p.resolve())
+from dcc_env import load_env_local as _load_env_local, to_tool_path as _to_tool_path  # noqa: E402
 
 
 def _run_wrapper() -> int:

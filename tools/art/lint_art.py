@@ -23,12 +23,15 @@ from typing import Dict, List, Optional, Sequence, Set, Tuple
 
 import numpy as np
 from PIL import Image
-from scipy.ndimage import gaussian_filter
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 GATES_ROOT = REPO_ROOT / "quality-gates"
-if str(GATES_ROOT) not in sys.path:
-    sys.path.insert(0, str(GATES_ROOT))
+for _p in (GATES_ROOT, REPO_ROOT / "tools", REPO_ROOT / "tools" / "terrain"):
+    if str(_p) not in sys.path:
+        sys.path.insert(0, str(_p))
+
+from generate_home_valley import compute_steep_slope_fft_ratio  # noqa: E402
+from terrain_spline import catmull_rom_samples  # noqa: E402
 
 from gates.art_quality_gate import (  # noqa: E402
     ART_ID_RE,
@@ -425,36 +428,6 @@ def load_effective_contract(repo: Path, spec_path: Path) -> Tuple[List[ArtDelive
     return deliverables, baseline_text, is_remediation
 
 
-def _sample_polyline_centerline(
-    waypoints: List[List[float]], samples_per_seg: int = 16
-) -> List[Tuple[float, float, float, float]]:
-    pts = [tuple(float(v) for v in w) for w in waypoints]
-    n = len(pts)
-    out: List[Tuple[float, float, float, float]] = []
-    for i in range(n - 1):
-        p0 = pts[max(0, i - 1)]
-        p1 = pts[i]
-        p2 = pts[i + 1]
-        p3 = pts[min(n - 1, i + 2)]
-        cnt = samples_per_seg + (1 if i == n - 2 else 0)
-        for s in range(cnt):
-            t = s / float(samples_per_seg)
-            t2 = t * t
-            t3 = t2 * t
-            vals = [
-                0.5
-                * (
-                    2.0 * p1[k]
-                    + (-p0[k] + p2[k]) * t
-                    + (2.0 * p0[k] - 5.0 * p1[k] + 4.0 * p2[k] - p3[k]) * t2
-                    + (-p0[k] + 3.0 * p1[k] - 3.0 * p2[k] + p3[k]) * t3
-                )
-                for k in range(4)
-            ]
-            out.append((vals[0], vals[1], vals[2], vals[3]))
-    return out
-
-
 def check_terrain_destriping_and_troughs(repo: Path) -> Tuple[List[str], str]:
     """LINT-ART-05 terrain extension: verify 2521x2521 H16 & masks, <3.0x 6-14m FFT ratio, >=160cm stream, >=220cm pool."""
     errs: List[str] = []
@@ -495,64 +468,18 @@ def check_terrain_destriping_and_troughs(repo: Path) -> Tuple[List[str], str]:
     height_m = (u16 - u16_zero) / u16_per_m
 
     # 1. Steep-slope (25-55 deg) continuum-detrended FFT power ratio across 6-14 m wavelengths (< 3.0x)
+    h, w = height_m.shape
     gy, gx = np.gradient(height_m, spacing_m)
     slope_deg = np.degrees(np.arctan(np.sqrt(gx * gx + gy * gy)))
-    highpass = height_m - gaussian_filter(height_m, sigma=6.0)
-    steep_mask = (slope_deg >= 25.0) & (slope_deg <= 55.0)
-
-    tile = 128
-    stride = 96
-    h, w = height_m.shape
-    hann_1d = np.hanning(tile).astype(np.float32)
-    win = np.outer(hann_1d, hann_1d)
-    fy = np.fft.fftfreq(tile, d=spacing_m)
-    fx = np.fft.fftfreq(tile, d=spacing_m)
-    fxx, fyy = np.meshgrid(fx, fy)
-    freq_mag = np.sqrt(fxx * fxx + fyy * fyy)
-    bin_edges = np.linspace(1.0 / 32.0, 1.0 / 4.0, 48)
-    bin_centers = 0.5 * (bin_edges[:-1] + bin_edges[1:])
-    radial_accum = np.zeros(len(bin_centers), dtype=np.float64)
-    tile_count = 0
-
-    for r0 in range(0, h - tile + 1, stride):
-        for c0 in range(0, w - tile + 1, stride):
-            sm = steep_mask[r0 : r0 + tile, c0 : c0 + tile]
-            if float(sm.mean()) < 0.25:
-                continue
-            patch = highpass[r0 : r0 + tile, c0 : c0 + tile] * sm.astype(np.float32)
-            patch = (patch - patch.mean()) * win
-            power = np.abs(np.fft.fft2(patch)) ** 2
-            for bi in range(len(bin_centers)):
-                bmask = (freq_mag >= bin_edges[bi]) & (freq_mag < bin_edges[bi + 1])
-                if np.any(bmask):
-                    radial_accum[bi] += float(power[bmask].mean())
-            tile_count += 1
-
-    fft_ratio = 1.0
-    peak_wl = 10.0
-    if tile_count > 0:
-        radial_power = radial_accum / float(tile_count)
-        wavelengths = 1.0 / bin_centers
-        log_f = np.log(bin_centers)
-        log_p = np.log(np.maximum(radial_power, 1e-18))
-        slope_fit, intercept_fit = np.polyfit(log_f, log_p, 1)
-        continuum = np.exp(slope_fit * log_f + intercept_fit)
-        norm_power = radial_power / np.maximum(continuum, 1e-18)
-        band_mask = (wavelengths >= 6.0) & (wavelengths <= 14.0)
-        band_p = norm_power[band_mask]
-        band_wl = wavelengths[band_mask]
-        med = max(float(np.median(band_p)), 1e-12)
-        pk_i = int(np.argmax(band_p))
-        fft_ratio = float(band_p[pk_i] / med)
-        peak_wl = float(band_wl[pk_i])
-        if fft_ratio >= 3.0:
-            errs.append(
-                f"Staging/Terrain/T_HomeValley_H16.png: Steep-slope 6-14m FFT ratio {fft_ratio:.3f}x "
-                f"(at {peak_wl:.2f}m) exceeds < 3.0x de-striping limit."
-            )
+    fft_ratio, peak_wl, _ = compute_steep_slope_fft_ratio(height_m, slope_deg, spacing_m)
+    if fft_ratio >= 3.0:
+        errs.append(
+            f"Staging/Terrain/T_HomeValley_H16.png: Steep-slope 6-14m FFT ratio {fft_ratio:.3f}x "
+            f"(at {peak_wl:.2f}m) exceeds < 3.0x de-striping limit."
+        )
 
     # 2. Carved streambed depth >= 160 cm along playable centerline (X in [-700, 560])
-    dense = _sample_polyline_centerline(vars_cfg["streamWaypointsMeters"], samples_per_seg=14)
+    dense = catmull_rom_samples(vars_cfg["streamWaypointsMeters"], samples_per_seg=14)
     stream_depths_cm: List[float] = []
     for wx, wy, wz, _hw in dense:
         if -700.0 <= wx <= 560.0:

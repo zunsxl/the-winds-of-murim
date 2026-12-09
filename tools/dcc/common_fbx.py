@@ -185,6 +185,49 @@ def finalize_render_mesh(
     return obj
 
 
+def normalize_foliage_bounds(
+    bm: bmesh.types.BMesh,
+    height_m: float,
+    max_radius_m: float,
+    radius_trigger: float = 0.96,
+    radius_target: float = 0.95,
+) -> None:
+    """Normalize vertical span to [0.0, height_m] and softly clamp horizontal radius if exceeding trigger."""
+    zs = [v.co.z for v in bm.verts]
+    z_min, z_max = min(zs), max(zs)
+    z_scale = height_m / max(z_max - z_min, 1e-4)
+    for v in bm.verts:
+        v.co.z = (v.co.z - z_min) * z_scale
+    cur_r = max(math.hypot(v.co.x, v.co.y) for v in bm.verts)
+    if cur_r > max_radius_m * radius_trigger:
+        r_scale = (max_radius_m * radius_target) / cur_r
+        for v in bm.verts:
+            v.co.x *= r_scale
+            v.co.y *= r_scale
+
+
+def _finalize_convex_collision(bm: bmesh.types.BMesh, name: str) -> bpy.types.Object:
+    """Compute convex hull, scale to centimeters, triangulate, and link collision object."""
+    res = bmesh.ops.convex_hull(bm, input=bm.verts[:])
+    geom_hull = set(res["geom"])
+    del_verts = [v for v in bm.verts if v not in geom_hull]
+    if del_verts:
+        bmesh.ops.delete(bm, geom=del_verts, context="VERTS")
+
+    bmesh.ops.scale(bm, vec=(CM_PER_M, CM_PER_M, CM_PER_M), verts=bm.verts[:])
+    triangulate_bmesh(bm)
+    bm.normal_update()
+
+    mesh = bpy.data.meshes.new(name)
+    bm.to_mesh(mesh)
+    bm.free()
+    mesh.update()
+
+    obj = bpy.data.objects.new(name, mesh)
+    bpy.context.collection.objects.link(obj)
+    return obj
+
+
 def create_capsule_collision(
     name: str,
     radius_m: float,
@@ -212,24 +255,7 @@ def create_capsule_collision(
             ang = 2.0 * math.pi * i / segments
             bm.verts.new((math.cos(ang) * rad, math.sin(ang) * rad, z))
 
-    res = bmesh.ops.convex_hull(bm, input=bm.verts[:])
-    geom_hull = set(res["geom"])
-    del_verts = [v for v in bm.verts if v not in geom_hull]
-    if del_verts:
-        bmesh.ops.delete(bm, geom=del_verts, context="VERTS")
-
-    bmesh.ops.scale(bm, vec=(CM_PER_M, CM_PER_M, CM_PER_M), verts=bm.verts[:])
-    triangulate_bmesh(bm)
-    bm.normal_update()
-
-    mesh = bpy.data.meshes.new(name)
-    bm.to_mesh(mesh)
-    bm.free()
-    mesh.update()
-
-    obj = bpy.data.objects.new(name, mesh)
-    bpy.context.collection.objects.link(obj)
-    return obj
+    return _finalize_convex_collision(bm, name)
 
 
 def create_convex_collision_from_points(
@@ -240,24 +266,7 @@ def create_convex_collision_from_points(
     bm = bmesh.new()
     for x, y, z in points_m:
         bm.verts.new((float(x), float(y), float(z)))
-    res = bmesh.ops.convex_hull(bm, input=bm.verts[:])
-    geom_hull = set(res["geom"])
-    del_verts = [v for v in bm.verts if v not in geom_hull]
-    if del_verts:
-        bmesh.ops.delete(bm, geom=del_verts, context="VERTS")
-
-    bmesh.ops.scale(bm, vec=(CM_PER_M, CM_PER_M, CM_PER_M), verts=bm.verts[:])
-    triangulate_bmesh(bm)
-    bm.normal_update()
-
-    mesh = bpy.data.meshes.new(name)
-    bm.to_mesh(mesh)
-    bm.free()
-    mesh.update()
-
-    obj = bpy.data.objects.new(name, mesh)
-    bpy.context.collection.objects.link(obj)
-    return obj
+    return _finalize_convex_collision(bm, name)
 
 
 def export_ue5_fbx(output_path: Path) -> None:
