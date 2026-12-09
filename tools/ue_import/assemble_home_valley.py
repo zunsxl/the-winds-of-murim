@@ -287,15 +287,22 @@ def _set_shared_sampler(node, clamp: bool = False) -> None:
     node.set_editor_property("sampler_source", mode)
 
 
+def _clear_material_expressions(mat: unreal.Material) -> None:
+    """Repeatedly clear expressions until empty (UE 5.8 single-call deletion can leave orphans)."""
+    for _ in range(12):
+        if MEL.get_num_material_expressions(mat) == 0:
+            break
+        MEL.delete_all_material_expressions(mat)
+
+
 def build_terrain_material() -> unreal.Material:
-    """SM5-safe (12 Texture2D SRVs <= 16 limit) 5-biome terrain material + MF_MurimWeatherSurface."""
+    """SM5-safe (12 Texture2D SRVs <= 16 limit, 2 shared samplers) 5-biome terrain material + inline weather."""
     mat = _load_or_create(MAP_ASSETS_DIR, "M_HomeValleyTerrain", unreal.Material, unreal.MaterialFactoryNew())
-    MEL.delete_all_material_expressions(mat)
+    _clear_material_expressions(mat)
     mat.set_editor_property("blend_mode", unreal.BlendMode.BLEND_OPAQUE)
     mat.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_DEFAULT_LIT)
 
     mpc = _load_required("/Game/Core/MPC_MurimWorldState")
-    mf_weather = _load_required("/Game/Core/MF_MurimWeatherSurface")
 
     uv0 = MEL.create_material_expression(mat, unreal.MaterialExpressionTextureCoordinate, -1400, 0)
     tile_c = MEL.create_material_expression(mat, unreal.MaterialExpressionConstant, -1400, 120)
@@ -414,23 +421,153 @@ def build_terrain_material() -> unreal.Material:
     MEL.connect_material_expressions(acc_rough, "", rough_final, "A")
     MEL.connect_material_expressions(so, "G", rough_final, "B")
 
-    fn = MEL.create_material_expression(mat, unreal.MaterialExpressionMaterialFunctionCall, 240, 0)
-    fn.set_material_function(mf_weather)
-    MEL.connect_material_expressions(acc_base, "", fn, "InBaseColor")
-    MEL.connect_material_expressions(rough_final, "", fn, "InRoughness")
-    MEL.connect_material_expressions(sn, "RGB", fn, "InNormal")
+    # Inline Rain wetness + Winter snow/frost surface math (identical to MF_MurimWeatherSurface,
+    # 100% self-contained without MaterialFunctionCall input-matching hazards; 12 textures total).
+    mpc_wet = MEL.create_material_expression(mat, unreal.MaterialExpressionCollectionParameter, 120, -420)
+    mpc_wet.set_editor_property("collection", mpc)
+    mpc_wet.set_editor_property("parameter_name", "Wetness")
 
-    c_zero = MEL.create_material_expression(mat, unreal.MaterialExpressionConstant, 240, 220)
+    mpc_snow = MEL.create_material_expression(mat, unreal.MaterialExpressionCollectionParameter, 120, 440)
+    mpc_snow.set_editor_property("collection", mpc)
+    mpc_snow.set_editor_property("parameter_name", "SnowCover")
+
+    mpc_frost = MEL.create_material_expression(mat, unreal.MaterialExpressionCollectionParameter, 120, 560)
+    mpc_frost.set_editor_property("collection", mpc)
+    mpc_frost.set_editor_property("parameter_name", "FrostLevel")
+
+    # World-space snow breakup sample (12th texture, shared wrap sampler)
+    wpos = MEL.create_material_expression(mat, unreal.MaterialExpressionWorldPosition, -120, 960)
+    wpos_xy = MEL.create_material_expression(mat, unreal.MaterialExpressionComponentMask, 40, 960)
+    wpos_xy.set_editor_property("r", True)
+    wpos_xy.set_editor_property("g", True)
+    MEL.connect_material_expressions(wpos, "", wpos_xy, "")
+    c_snow_uv = MEL.create_material_expression(mat, unreal.MaterialExpressionConstant, 40, 1040)
+    c_snow_uv.set_editor_property("r", 0.00035)
+    wpos_uv = MEL.create_material_expression(mat, unreal.MaterialExpressionMultiply, 180, 960)
+    MEL.connect_material_expressions(wpos_xy, "", wpos_uv, "A")
+    MEL.connect_material_expressions(c_snow_uv, "", wpos_uv, "B")
+
+    t_snow_brk = _load_required("/Game/Core/T_Weather_SnowBreakup_ORM")
+    s_snow = MEL.create_material_expression(mat, unreal.MaterialExpressionTextureSample, 340, 960)
+    s_snow.set_editor_property("texture", t_snow_brk)
+    s_snow.set_editor_property("sampler_type", unreal.MaterialSamplerType.SAMPLERTYPE_MASKS)
+    _set_shared_sampler(s_snow, clamp=False)
+    MEL.connect_material_expressions(wpos_uv, "", s_snow, "UVs")
+
+    # Wetness darkening & roughness drop
+    c_one = MEL.create_material_expression(mat, unreal.MaterialExpressionConstant, 240, -460)
+    c_one.set_editor_property("r", 1.0)
+    c_wet_dark = MEL.create_material_expression(mat, unreal.MaterialExpressionConstant, 240, -380)
+    c_wet_dark.set_editor_property("r", 0.58)
+    wet_darken = MEL.create_material_expression(mat, unreal.MaterialExpressionLinearInterpolate, 380, -400)
+    MEL.connect_material_expressions(c_one, "", wet_darken, "A")
+    MEL.connect_material_expressions(c_wet_dark, "", wet_darken, "B")
+    MEL.connect_material_expressions(mpc_wet, "", wet_darken, "Alpha")
+
+    wet_base = MEL.create_material_expression(mat, unreal.MaterialExpressionMultiply, 540, -240)
+    MEL.connect_material_expressions(acc_base, "", wet_base, "A")
+    MEL.connect_material_expressions(wet_darken, "", wet_base, "B")
+
+    c_wet_r = MEL.create_material_expression(mat, unreal.MaterialExpressionConstant, 240, -140)
+    c_wet_r.set_editor_property("r", 0.18)
+    c_wet_rs = MEL.create_material_expression(mat, unreal.MaterialExpressionConstant, 240, -220)
+    c_wet_rs.set_editor_property("r", 0.85)
+    wet_r_alpha = MEL.create_material_expression(mat, unreal.MaterialExpressionMultiply, 380, -200)
+    MEL.connect_material_expressions(mpc_wet, "", wet_r_alpha, "A")
+    MEL.connect_material_expressions(c_wet_rs, "", wet_r_alpha, "B")
+    wet_rough = MEL.create_material_expression(mat, unreal.MaterialExpressionLinearInterpolate, 540, -80)
+    MEL.connect_material_expressions(rough_final, "", wet_rough, "A")
+    MEL.connect_material_expressions(c_wet_r, "", wet_rough, "B")
+    MEL.connect_material_expressions(wet_r_alpha, "", wet_rough, "Alpha")
+
+    # Upward-facing snow/frost mask
+    vnorm = MEL.create_material_expression(mat, unreal.MaterialExpressionVertexNormalWS, 200, 740)
+    vnorm_z = MEL.create_material_expression(mat, unreal.MaterialExpressionComponentMask, 360, 740)
+    vnorm_z.set_editor_property("b", True)
+    MEL.connect_material_expressions(vnorm, "", vnorm_z, "")
+
+    c_brk_w = MEL.create_material_expression(mat, unreal.MaterialExpressionConstant, 480, 960)
+    c_brk_w.set_editor_property("r", 0.35)
+    brk_scaled = MEL.create_material_expression(mat, unreal.MaterialExpressionMultiply, 580, 880)
+    MEL.connect_material_expressions(s_snow, "R", brk_scaled, "A")
+    MEL.connect_material_expressions(c_brk_w, "", brk_scaled, "B")
+
+    slope_brk = MEL.create_material_expression(mat, unreal.MaterialExpressionAdd, 700, 780)
+    MEL.connect_material_expressions(vnorm_z, "", slope_brk, "A")
+    MEL.connect_material_expressions(brk_scaled, "", slope_brk, "B")
+
+    c_snow_th = MEL.create_material_expression(mat, unreal.MaterialExpressionConstant, 700, 880)
+    c_snow_th.set_editor_property("r", 0.52)
+    snow_h = MEL.create_material_expression(mat, unreal.MaterialExpressionSubtract, 820, 780)
+    MEL.connect_material_expressions(slope_brk, "", snow_h, "A")
+    MEL.connect_material_expressions(c_snow_th, "", snow_h, "B")
+
+    c_snow_sharp = MEL.create_material_expression(mat, unreal.MaterialExpressionConstant, 820, 880)
+    c_snow_sharp.set_editor_property("r", 3.2)
+    snow_hs = MEL.create_material_expression(mat, unreal.MaterialExpressionMultiply, 940, 780)
+    MEL.connect_material_expressions(snow_h, "", snow_hs, "A")
+    MEL.connect_material_expressions(c_snow_sharp, "", snow_hs, "B")
+    up_mask = MEL.create_material_expression(mat, unreal.MaterialExpressionSaturate, 1060, 780)
+    MEL.connect_material_expressions(snow_hs, "", up_mask, "")
+
+    c_frost_w = MEL.create_material_expression(mat, unreal.MaterialExpressionConstant, 300, 600)
+    c_frost_w.set_editor_property("r", 0.25)
+    frost_part = MEL.create_material_expression(mat, unreal.MaterialExpressionMultiply, 440, 560)
+    MEL.connect_material_expressions(mpc_frost, "", frost_part, "A")
+    MEL.connect_material_expressions(c_frost_w, "", frost_part, "B")
+    snow_sum = MEL.create_material_expression(mat, unreal.MaterialExpressionAdd, 580, 480)
+    MEL.connect_material_expressions(mpc_snow, "", snow_sum, "A")
+    MEL.connect_material_expressions(frost_part, "", snow_sum, "B")
+    snow_drive = MEL.create_material_expression(mat, unreal.MaterialExpressionSaturate, 720, 480)
+    MEL.connect_material_expressions(snow_sum, "", snow_drive, "")
+
+    snow_mul = MEL.create_material_expression(mat, unreal.MaterialExpressionMultiply, 1180, 560)
+    MEL.connect_material_expressions(up_mask, "", snow_mul, "A")
+    MEL.connect_material_expressions(snow_drive, "", snow_mul, "B")
+    snow_mask = MEL.create_material_expression(mat, unreal.MaterialExpressionSaturate, 1300, 560)
+    MEL.connect_material_expressions(snow_mul, "", snow_mask, "")
+
+    snow_col = MEL.create_material_expression(mat, unreal.MaterialExpressionConstant3Vector, 1180, -180)
+    snow_col.set_editor_property("constant", unreal.LinearColor(0.88, 0.90, 0.94, 1.0))
+    out_base = MEL.create_material_expression(mat, unreal.MaterialExpressionLinearInterpolate, 1440, -220)
+    MEL.connect_material_expressions(wet_base, "", out_base, "A")
+    MEL.connect_material_expressions(snow_col, "", out_base, "B")
+    MEL.connect_material_expressions(snow_mask, "", out_base, "Alpha")
+
+    c_snow_r = MEL.create_material_expression(mat, unreal.MaterialExpressionConstant, 1180, -20)
+    c_snow_r.set_editor_property("r", 0.55)
+    out_rough = MEL.create_material_expression(mat, unreal.MaterialExpressionLinearInterpolate, 1440, -40)
+    MEL.connect_material_expressions(wet_rough, "", out_rough, "A")
+    MEL.connect_material_expressions(c_snow_r, "", out_rough, "B")
+    MEL.connect_material_expressions(snow_mask, "", out_rough, "Alpha")
+
+    flat_norm = MEL.create_material_expression(mat, unreal.MaterialExpressionConstant3Vector, 1180, 180)
+    flat_norm.set_editor_property("constant", unreal.LinearColor(0.0, 0.0, 1.0, 1.0))
+    c_norm_w = MEL.create_material_expression(mat, unreal.MaterialExpressionConstant, 1180, 280)
+    c_norm_w.set_editor_property("r", 0.65)
+    norm_alpha = MEL.create_material_expression(mat, unreal.MaterialExpressionMultiply, 1320, 240)
+    MEL.connect_material_expressions(snow_mask, "", norm_alpha, "A")
+    MEL.connect_material_expressions(c_norm_w, "", norm_alpha, "B")
+    out_norm = MEL.create_material_expression(mat, unreal.MaterialExpressionLinearInterpolate, 1480, 140)
+    MEL.connect_material_expressions(sn, "RGB", out_norm, "A")
+    MEL.connect_material_expressions(flat_norm, "", out_norm, "B")
+    MEL.connect_material_expressions(norm_alpha, "", out_norm, "Alpha")
+
+    c_zero = MEL.create_material_expression(mat, unreal.MaterialExpressionConstant, 1440, 320)
     c_zero.set_editor_property("r", 0.0)
 
-    MEL.connect_material_property(fn, "OutBaseColor", unreal.MaterialProperty.MP_BASE_COLOR)
-    MEL.connect_material_property(fn, "OutRoughness", unreal.MaterialProperty.MP_ROUGHNESS)
-    MEL.connect_material_property(fn, "OutNormal", unreal.MaterialProperty.MP_NORMAL)
+    MEL.connect_material_property(out_base, "", unreal.MaterialProperty.MP_BASE_COLOR)
+    MEL.connect_material_property(out_rough, "", unreal.MaterialProperty.MP_ROUGHNESS)
+    MEL.connect_material_property(out_norm, "", unreal.MaterialProperty.MP_NORMAL)
     MEL.connect_material_property(c_zero, "", unreal.MaterialProperty.MP_METALLIC)
 
     MEL.recompile_material(mat)
     _save_asset(mat, f"{MAP_ASSETS_DIR}/M_HomeValleyTerrain")
-    unreal.log(f"[ARCH-008] Built SM5-safe 5-biome terrain material {MAP_ASSETS_DIR}/M_HomeValleyTerrain (12 textures).")
+    stats = MEL.get_statistics(mat)
+    unreal.log(
+        f"[ARCH-008] Built SM5-safe 5-biome terrain material {MAP_ASSETS_DIR}/M_HomeValleyTerrain "
+        f"(12 textures, PS={stats.num_pixel_shader_instructions}, PTex={stats.num_pixel_texture_samples})."
+    )
     return mat
 
 
@@ -623,19 +760,24 @@ def place_water_meshes(eas: unreal.EditorActorSubsystem, vars_cfg: dict) -> None
     sm_stream = _load_required("/Game/Environment/Assets/Water/SM_StreamRibbon_01")
     mi_stream = _load_required("/Game/Environment/Assets/Water/MI_Water_Stream")
     s_scale = _mesh_unit_scale(sm_stream, 131.0)
+    # Blender FBX export (axis_forward="X", axis_up="Z") + UE5 Y-negation maps local (x_b, y_b)
+    # to UE5 (-y_b, -x_b); local scale (s, -s, s) + Yaw=-90 deg restores exact (+x_b, +y_b) alignment
+    # with the carved streambed (UE5 automatically reverses culling for negative-determinant scale).
     stream_actor = eas.spawn_actor_from_class(
         unreal.StaticMeshActor,
-        unreal.Vector(cx_m * 100.0, cy_m * 100.0, z_min_m * 100.0 + 35.0),
-        unreal.Rotator(0.0, 0.0, 0.0),
+        unreal.Vector(cx_m * 100.0, cy_m * 100.0, z_min_m * 100.0 + 55.0),
+        unreal.Rotator(pitch=0.0, yaw=-90.0, roll=0.0),
     )
     stream_actor.set_actor_label("SM_StreamRibbon_01")
     stream_actor.set_folder_path("DL_TerrainWater")
-    stream_actor.set_actor_scale3d(unreal.Vector(s_scale, s_scale, s_scale))
+    stream_actor.set_actor_scale3d(unreal.Vector(s_scale, -s_scale, s_scale))
     sc = stream_actor.static_mesh_component
     sc.set_static_mesh(sm_stream)
     sc.set_material(0, mi_stream)
     sc.set_collision_profile_name("NoCollision")
     sc.set_editor_property("cast_shadow", False)
+    # SM_StreamRibbon_01 FBX winding faces -Z; reverse culling so the water surface renders from above.
+    sc.set_editor_property("reverse_culling", True)
 
     pool_cfg = vars_cfg["naturalPoolMeters"]
     sm_pool = _load_required("/Game/Environment/Assets/Water/SM_NaturalPool_01")
@@ -646,13 +788,13 @@ def place_water_meshes(eas: unreal.EditorActorSubsystem, vars_cfg: dict) -> None
         unreal.Vector(
             float(pool_cfg["centerX"]) * 100.0,
             float(pool_cfg["centerY"]) * 100.0,
-            (float(pool_cfg["waterSurfaceZ"]) - 2.0) * 100.0 + 20.0,
+            (float(pool_cfg["waterSurfaceZ"]) - 2.0) * 100.0 + 35.0,
         ),
-        unreal.Rotator(0.0, float(pool_cfg["rotationDeg"]), 0.0),
+        unreal.Rotator(pitch=0.0, yaw=-90.0 + float(pool_cfg["rotationDeg"]), roll=0.0),
     )
     pool_actor.set_actor_label("SM_NaturalPool_01")
     pool_actor.set_folder_path("DL_TerrainWater")
-    pool_actor.set_actor_scale3d(unreal.Vector(p_scale, p_scale, p_scale))
+    pool_actor.set_actor_scale3d(unreal.Vector(p_scale, -p_scale, p_scale))
     pc = pool_actor.static_mesh_component
     pc.set_static_mesh(sm_pool)
     pc.set_material(0, mi_pool)
