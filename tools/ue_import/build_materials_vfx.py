@@ -38,6 +38,7 @@ Execution (from repo root via .env.local):
 
 from __future__ import annotations
 
+import os
 import sys
 from typing import Dict, List, Optional, Tuple
 
@@ -1591,6 +1592,41 @@ def build_m_murim_sky_cloud(mpc: unreal.MaterialParameterCollection) -> unreal.M
 # 8. Native Niagara Particle Sprite & Rain Splash-Ripple Materials (ART-009)
 # ---------------------------------------------------------------------------
 
+MI_VFX_MIST_CONFIG: Dict[str, object] = {
+    "tex": "/Game/VFX/T_VFX_MistWisp_D",
+    "tint": (0.87, 0.92, 0.98, 1.0),
+    "opac": 0.24,
+    "alpha_boost": 1.35,
+    "boost": 1.08,
+    "dfade": 500.0,
+    "gate": "UseMistMPC",
+    "rand_2x2": 0.0,
+    "size_scale": 3.40,
+    "size_var": 0.85,
+    "vspread": 460.0,
+    "hspread": 8800.0,
+}
+
+
+def _apply_vfx_sprite_mi_config(
+    mi: unreal.MaterialInstanceConstant,
+    cfg: Dict[str, object],
+) -> None:
+    MEL.set_material_instance_texture_parameter_value(mi, "SpriteTexture", _load_tex(str(cfg["tex"])))
+    MEL.set_material_instance_vector_parameter_value(mi, "SpriteTint", unreal.LinearColor(*cfg["tint"]))
+    MEL.set_material_instance_scalar_parameter_value(mi, "OpacityScale", float(cfg["opac"]))
+    MEL.set_material_instance_scalar_parameter_value(mi, "AlphaBoost", float(cfg["alpha_boost"]))
+    MEL.set_material_instance_scalar_parameter_value(mi, "EmissiveBoost", float(cfg["boost"]))
+    MEL.set_material_instance_scalar_parameter_value(mi, "DepthFadeDistance", float(cfg["dfade"]))
+    MEL.set_material_instance_scalar_parameter_value(mi, "bRandom2x2SubUV", float(cfg["rand_2x2"]))
+    MEL.set_material_instance_scalar_parameter_value(mi, "SpriteSizeScale", float(cfg["size_scale"]))
+    MEL.set_material_instance_scalar_parameter_value(mi, "SpriteSizeVar", float(cfg["size_var"]))
+    MEL.set_material_instance_scalar_parameter_value(mi, "VerticalSpreadCm", float(cfg["vspread"]))
+    MEL.set_material_instance_scalar_parameter_value(mi, "HorizontalSpreadCm", float(cfg["hspread"]))
+    for gname in ("UseMistMPC", "UseRainMPC", "UseSnowMPC", "UseAutumnMPC"):
+        MEL.set_material_instance_scalar_parameter_value(mi, gname, 1.0 if gname == cfg["gate"] else 0.0)
+
+
 def build_vfx_materials(mpc: unreal.MaterialParameterCollection) -> Dict[str, unreal.MaterialInstanceConstant]:
     # 8a. Clean native Niagara sprite master material (ZERO WPO scatter hack!)
     mat = _load_or_create("/Game/VFX", "M_VFX_ParticleSprite", unreal.Material, unreal.MaterialFactoryNew())
@@ -1761,22 +1797,10 @@ def build_vfx_materials(mpc: unreal.MaterialParameterCollection) -> Dict[str, un
     _log_material_stats(mat_rip, "/Game/VFX/M_VFX_RainSplashRipple")
 
     configs = {
-        # Authoritative contracted opacity directly via OpacityScale (VR-P0-02, ART-009):
-        #   Mist: OpacityScale = 0.10, DepthFade = 650 cm
-        "MI_VFX_Mist": {
-            "tex": "/Game/VFX/T_VFX_MistWisp_D",
-            "tint": (0.86, 0.90, 0.95, 1.0),
-            "opac": 0.10,
-            "alpha_boost": 1.00,
-            "boost": 0.85,
-            "dfade": 650.0,
-            "gate": "UseMistMPC",
-            "rand_2x2": 0.0,
-            "size_scale": 1.00,
-            "size_var": 0.00,
-            "vspread": 0.0,
-            "hspread": 0.0,
-        },
+        # Authoritative contracted opacity directly via OpacityScale (VR2-P1-02, ART-009):
+        #   Mist: Soft cool pale silver-blue low-lying valley mist ribbons hugging the stream hollow
+        #         and lower wooded flanks (OpacityScale = 0.24, DepthFade = 500 cm, EC-11 readable).
+        "MI_VFX_Mist": MI_VFX_MIST_CONFIG,
         #   Rain: Crisp fine streaks OpacityScale = 0.42, EmissiveBoost = 1.02
         "MI_VFX_Rain": {
             "tex": "/Game/VFX/T_VFX_RainStreak_D",
@@ -1828,19 +1852,7 @@ def build_vfx_materials(mpc: unreal.MaterialParameterCollection) -> Dict[str, un
     instances: Dict[str, unreal.MaterialInstanceConstant] = {}
     for mi_name, cfg in configs.items():
         mi = _create_mi("/Game/VFX", mi_name, mat)
-        MEL.set_material_instance_texture_parameter_value(mi, "SpriteTexture", _load_tex(cfg["tex"]))
-        MEL.set_material_instance_vector_parameter_value(mi, "SpriteTint", unreal.LinearColor(*cfg["tint"]))
-        MEL.set_material_instance_scalar_parameter_value(mi, "OpacityScale", cfg["opac"])
-        MEL.set_material_instance_scalar_parameter_value(mi, "AlphaBoost", cfg["alpha_boost"])
-        MEL.set_material_instance_scalar_parameter_value(mi, "EmissiveBoost", cfg["boost"])
-        MEL.set_material_instance_scalar_parameter_value(mi, "DepthFadeDistance", cfg["dfade"])
-        MEL.set_material_instance_scalar_parameter_value(mi, "bRandom2x2SubUV", cfg["rand_2x2"])
-        MEL.set_material_instance_scalar_parameter_value(mi, "SpriteSizeScale", cfg["size_scale"])
-        MEL.set_material_instance_scalar_parameter_value(mi, "SpriteSizeVar", cfg["size_var"])
-        MEL.set_material_instance_scalar_parameter_value(mi, "VerticalSpreadCm", cfg["vspread"])
-        MEL.set_material_instance_scalar_parameter_value(mi, "HorizontalSpreadCm", cfg["hspread"])
-        for gname in ("UseMistMPC", "UseRainMPC", "UseSnowMPC", "UseAutumnMPC"):
-            MEL.set_material_instance_scalar_parameter_value(mi, gname, 1.0 if gname == cfg["gate"] else 0.0)
+        _apply_vfx_sprite_mi_config(mi, cfg)
         MEL.update_material_instance(mi)
         _save_asset(mi, f"/Game/VFX/{mi_name}")
         instances[mi_name] = mi
@@ -2051,16 +2063,55 @@ def build_niagara_systems(vfx_mis: Dict[str, unreal.MaterialInstanceConstant]) -
 
         # Ensure generous fixed bounds and warmup for clean continuous frustum coverage
         try:
-            ns.set_editor_property("fixed_bounds", unreal.Box(unreal.Vector(-7500.0, -7500.0, -5000.0), unreal.Vector(7500.0, 7500.0, 5000.0)))
-            ns.set_editor_property("warmup_time", 4.0)
-            ns.set_editor_property("warmup_tick_count", 40)
+            bounds_xy = 11000.0 if kind == "Mist" else 7500.0
+            warmup_sec = 6.0 if kind == "Mist" else 4.0
+            warmup_ticks = 60 if kind == "Mist" else 40
+            ns.set_editor_property("fixed_bounds", unreal.Box(unreal.Vector(-bounds_xy, -bounds_xy, -5000.0), unreal.Vector(bounds_xy, bounds_xy, 5000.0)))
+            ns.set_editor_property("warmup_time", warmup_sec)
+            ns.set_editor_property("warmup_tick_count", warmup_ticks)
         except Exception:  # noqa: BLE001
             pass
         _save_asset(ns, pkg_path)
         unreal.log(f"[ARCH-014] Built native NiagaraSystem {pkg_path} (kind={kind}, max_particles={max_particles}).")
 
 
+def build_mist_vfx_only() -> None:
+    """Surgical rebuild of ONLY /Game/VFX/MI_VFX_Mist and /Game/VFX/NS_ValleyMist (VR2-P1-02 / REM3-TA)."""
+    parent = EAL.load_asset("/Game/VFX/M_VFX_ParticleSprite")
+    if not parent or not isinstance(parent, unreal.Material):
+        raise RuntimeError("Parent material missing: /Game/VFX/M_VFX_ParticleSprite")
+
+    mi_mist = _create_mi("/Game/VFX", "MI_VFX_Mist", parent)
+    _apply_vfx_sprite_mi_config(mi_mist, MI_VFX_MIST_CONFIG)
+    MEL.update_material_instance(mi_mist)
+    _save_asset(mi_mist, "/Game/VFX/MI_VFX_Mist")
+
+    if not hasattr(unreal, "MurimVfxBuilderLibrary"):
+        raise RuntimeError("unreal.MurimVfxBuilderLibrary not available!")
+
+    ns = unreal.MurimVfxBuilderLibrary.build_weather_niagara_system(
+        "/Game/VFX/NS_ValleyMist",
+        "Mist",
+        mi_mist,
+        None,
+        600,
+    )
+    if not ns or not isinstance(ns, unreal.NiagaraSystem):
+        raise RuntimeError("MurimVfxBuilderLibrary failed to build /Game/VFX/NS_ValleyMist")
+    try:
+        ns.set_editor_property("fixed_bounds", unreal.Box(unreal.Vector(-11000.0, -11000.0, -5000.0), unreal.Vector(11000.0, 11000.0, 5000.0)))
+        ns.set_editor_property("warmup_time", 6.0)
+        ns.set_editor_property("warmup_tick_count", 60)
+    except Exception:  # noqa: BLE001
+        pass
+    _save_asset(ns, "/Game/VFX/NS_ValleyMist")
+    unreal.log("[REM3-TA] Rebuilt ONLY /Game/VFX/MI_VFX_Mist and /Game/VFX/NS_ValleyMist (max_particles=600).")
+
+
 def main() -> int:
+    if "--only-mist" in sys.argv or os.environ.get("MURIM_ONLY_MIST") == "1":
+        build_mist_vfx_only()
+        return 0
     unreal.log("[ARCH-014] Starting DEC-045 Master Materials, MPC & Native Niagara VFX build...")
     mpc = build_mpc_world_state()
     mf_weather = build_mf_weather_surface(mpc)
