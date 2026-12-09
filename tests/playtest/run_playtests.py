@@ -8,6 +8,7 @@ import json
 import math
 import os
 import re
+import shutil
 import struct
 import subprocess
 import sys
@@ -18,7 +19,34 @@ from typing import Dict, List, Optional, Sequence, Tuple
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_SCRIPTS_DIR = REPO_ROOT / "tests" / "playtest" / "scripts"
 DEFAULT_CAPTURES_DIR = REPO_ROOT / "Saved" / "PlaytestCaptures"
-DEFAULT_BASELINES_DIR = REPO_ROOT / "tests" / "playtest" / "baselines"
+DEFAULT_BASELINES_DIR = REPO_ROOT / "tests" / "playtest" / "baselines" / "v0.1.0"
+ART_REVIEW_V1_PATH = REPO_ROOT / "tests" / "playtest" / "v0.1.0-art-review-v1.md"
+ART_REVIEW_V2_PATH = REPO_ROOT / "tests" / "playtest" / "v0.1.0-art-review-v2.md"
+
+EXPECTED_CAPTURE_PNGS = (
+    "PT-01-title.png",
+    "PT-03-overview.png",
+    "PT-03-stream.png",
+    "PT-03-woodland.png",
+    "PT-03-bench.png",
+    "PT-06-rim-checks.png",
+    "PT-08-dawn.png",
+    "PT-08-day.png",
+    "PT-08-dusk.png",
+    "PT-08-night.png",
+    "PT-09-mist.png",
+    "PT-09-rain.png",
+    "PT-09-snow.png",
+    "PT-10-spring.png",
+    "PT-10-summer.png",
+    "PT-10-autumn.png",
+    "PT-10-winter.png",
+    "PT-13-hud-snow.png",
+    "PT-13-hud-night.png",
+    "PT-13-settings-720p.png",
+    "PT-13-states.png",
+    "PT-13-settings-camera-controls.png",
+)
 
 PII_LEAK_RE = re.compile(
     r"(?:[A-Za-z]:\\{1,2}Users\\{1,2}[^\s\\]+|/(?:Users|home)/[^\s/]+)"
@@ -263,8 +291,8 @@ def compare_capture_rmse(actual_png: Path, baseline_png: Path) -> Tuple[bool, st
         b = img_b.convert("RGB")
         if a.size != b.size:
             return False, f"Resolution mismatch: {a.size} vs {b.size}"
-        pixels_a = list(a.getdata())
-        pixels_b = list(b.getdata())
+        pixels_a = list(a.get_flattened_data() if hasattr(a, "get_flattened_data") else a.getdata())
+        pixels_b = list(b.get_flattened_data() if hasattr(b, "get_flattened_data") else b.getdata())
         sq_sum = 0.0
         for (r1, g1, b1), (r2, g2, b2) in zip(pixels_a, pixels_b):
             dr = (r1 - r2) / 255.0
@@ -275,10 +303,61 @@ def compare_capture_rmse(actual_png: Path, baseline_png: Path) -> Tuple[bool, st
         return rmse_pct <= 2.5, f"RMSE={rmse_pct:.3f}% (limit <= 2.5%)"
 
 
+def _resolve_packaged_captures_dir(exe_path: Path) -> Optional[Path]:
+    """Return the packaged build's Saved/PlaytestCaptures path when running a staged Win64 build."""
+    staged_root = exe_path.parent / "TheWindsOfMurim"
+    if staged_root.is_dir():
+        return staged_root / "Saved" / "PlaytestCaptures"
+    if exe_path.parent.name == "Win64" and len(exe_path.parents) >= 3 and exe_path.parents[1].name == "Binaries":
+        return exe_path.parents[2] / "Saved" / "PlaytestCaptures"
+    return None
+
+
+def _to_exe_script_arg(exe_path: Path, script_path: Path) -> str:
+    """Convert script path to a Windows path when invoking a Win64 .exe from WSL2."""
+    resolved = script_path.resolve()
+    if str(exe_path).lower().endswith(".exe"):
+        wslpath_bin = shutil.which("wslpath")
+        if wslpath_bin:
+            return subprocess.check_output([wslpath_bin, "-w", str(resolved)], text=True).strip()
+        return str(resolved)
+    try:
+        return resolved.relative_to(REPO_ROOT).as_posix()
+    except ValueError:
+        return resolved.as_posix()
+
+
+def check_perf_budgets(payload: Dict[str, object]) -> List[str]:
+    """Verify PT-15 telemetry against locked DEC-043 performance ceilings."""
+    check_id = str(payload.get("checkId", ""))
+    errors: List[str] = []
+    if check_id == "PT-15":
+        checks = (
+            ("meanFrameMs", PERF_BUDGETS["p95_frame_ms"]),
+            ("meanGpuMs", PERF_BUDGETS["mean_gpu_ms"]),
+            ("meanGameThreadMs", PERF_BUDGETS["game_thread_ms"]),
+            ("meanRenderThreadMs", PERF_BUDGETS["render_thread_ms"]),
+            ("peakDrawCalls", PERF_BUDGETS["peak_draw_calls"]),
+            ("assetVramMiB", PERF_BUDGETS["asset_vram_mib"]),
+        )
+        for field, limit in checks:
+            raw = payload.get(field)
+            if not isinstance(raw, (int, float)) or not math.isfinite(float(raw)):
+                errors.append(f"MISSING/NON-FINITE {field} in PT-15 telemetry")
+            elif float(raw) > float(limit):
+                errors.append(f"BUDGET EXCEEDED {field}={float(raw):.3f} > {limit}")
+    elif check_id == "PT-16":
+        raw_clear = payload.get("minEyeClearanceCm")
+        if isinstance(raw_clear, (int, float)) and float(raw_clear) < 450.0:
+            errors.append(f"EYE CLEARANCE FAIL minEyeClearanceCm={float(raw_clear):.2f} < 450.0")
+    return errors
+
+
 def verify_evidence(
     script_data: Dict[str, object],
     captures_dir: Path,
     baselines_dir: Path,
+    candidate_mode: bool = False,
 ) -> Tuple[bool, List[str]]:
     notes: List[str] = []
     ok = True
@@ -303,6 +382,10 @@ def verify_evidence(
                 if payload.get("passed") is False:
                     ok = False
                     notes.append(f"ASSERT FAIL in {art_name}")
+                budget_errors = check_perf_budgets(payload)
+                if budget_errors:
+                    ok = False
+                    notes.extend(budget_errors)
             except json.JSONDecodeError as exc:
                 ok = False
                 notes.append(f"INVALID JSON in {art_name}: {exc}")
@@ -315,12 +398,82 @@ def verify_evidence(
             baseline = baselines_dir / art_name
             if baseline.is_file():
                 matched, msg = compare_capture_rmse(art_path, baseline)
-                notes.append(f"{art_name}: {non_blank_msg}; {msg}")
-                if not matched:
-                    ok = False
+                if candidate_mode:
+                    notes.append(f"{art_name}: {non_blank_msg}; CANDIDATE (pending Designer/ArtReview v2 sign-off; vs v1 {msg})")
+                else:
+                    notes.append(f"{art_name}: {non_blank_msg}; {msg}")
+                    if not matched:
+                        ok = False
             else:
                 notes.append(f"{art_name}: {non_blank_msg}; UNBASELINED (routed for Designer sign-off)")
     return ok, notes
+
+
+def _compose_pt13_sheets(captures_dir: Path) -> None:
+    """Assemble PT-13-settings-camera-controls.png and PT-13-states.png from captured UI slices."""
+    try:
+        from PIL import Image, ImageDraw  # type: ignore
+    except ImportError:
+        return
+
+    tab_cam = captures_dir / "_PT-13-tab-camera.png"
+    tab_ctrl = captures_dir / "_PT-13-tab-controls.png"
+    if tab_cam.is_file() and tab_ctrl.is_file():
+        with Image.open(tab_cam) as im_cam, Image.open(tab_ctrl) as im_ctrl:
+            cam_rgb = im_cam.convert("RGB")
+            ctrl_rgb = im_ctrl.convert("RGB")
+            w, h = cam_rgb.size
+            # Crop centered modal region (modal is ~740x600 centered in 1920x1080)
+            cx0, cy0 = max(0, (w - 860) // 2), max(0, (h - 720) // 2)
+            cx1, cy1 = min(w, cx0 + 860), min(h, cy0 + 720)
+            crop_cam = cam_rgb.crop((cx0, cy0, cx1, cy1))
+            crop_ctrl = ctrl_rgb.crop((cx0, cy0, cx1, cy1))
+            sheet = Image.new("RGB", (1920, 1080), (22, 20, 18))
+            pad_x = (1920 - crop_cam.width * 2) // 3
+            pad_y = (1080 - crop_cam.height) // 2
+            sheet.paste(crop_cam, (pad_x, pad_y))
+            sheet.paste(crop_ctrl, (pad_x * 2 + crop_cam.width, pad_y))
+            draw = ImageDraw.Draw(sheet)
+            draw.text((pad_x, max(16, pad_y - 28)), "PT-13 Settings: Camera Tab (Screen-Edge Panning + Sensitivity Slider)", fill=(235, 224, 198))
+            draw.text((pad_x * 2 + crop_cam.width, max(16, pad_y - 28)), "PT-13 Settings: Controls Reference Keycaps", fill=(235, 224, 198))
+            sheet.save(captures_dir / "PT-13-settings-camera-controls.png")
+
+    states = ("idle", "hover", "pressed", "selected", "disabled")
+    disp_paths = [captures_dir / f"_PT-13-st-disp-{s}.png" for s in states]
+    cam_paths = [captures_dir / f"_PT-13-st-cam-{s}.png" for s in states]
+    if all(p.is_file() for p in disp_paths) and all(p.is_file() for p in cam_paths):
+        sheet = Image.new("RGB", (1920, 1080), (24, 22, 20))
+        draw = ImageDraw.Draw(sheet)
+        col_w = 1920 // 5
+        for idx, state in enumerate(states):
+            with Image.open(disp_paths[idx]) as im_d, Image.open(cam_paths[idx]) as im_c:
+                d_rgb = im_d.convert("RGB")
+                c_rgb = im_c.convert("RGB")
+                # Modal center in 1920x1080 + HUD top + Compass top-right + Cursors
+                hud_crop = d_rgb.crop((520, 10, 1140, 82)).resize((col_w - 20, 48))
+                modal_d = d_rgb.crop((570, 210, 1350, 840)).resize((col_w - 20, 310))
+                modal_c = c_rgb.crop((570, 400, 1350, 700)).resize((col_w - 20, 160))
+                comp_crop = d_rgb.crop((1765, 10, 1905, 136))
+                sheet.paste(hud_crop, (idx * col_w + 10, 46))
+                sheet.paste(modal_d, (idx * col_w + 10, 110))
+                sheet.paste(modal_c, (idx * col_w + 10, 434))
+                sheet.paste(comp_crop, (idx * col_w + (col_w - comp_crop.width) // 2, 618))
+                draw.text((idx * col_w + 16, 16), f"STATE: {state.upper()}", fill=(235, 224, 198))
+                draw.text((idx * col_w + 110, 756), f"Compass ({state})", fill=(210, 195, 165))
+                if idx == 0:
+                    cur_def = d_rgb.crop((895, 115, 1025, 215))
+                    sheet.paste(cur_def, (40, 820))
+                    draw.text((40, 796), "Cursor: Default", fill=(235, 224, 198))
+                elif idx == 1:
+                    cur_drag = d_rgb.crop((895, 115, 1025, 215))
+                    sheet.paste(cur_drag, (col_w + 40, 820))
+                    draw.text((col_w + 40, 796), "Cursor: CameraDrag", fill=(235, 224, 198))
+        sheet.save(captures_dir / "PT-13-states.png")
+
+    # Clean up temporary intermediate slice PNGs so captures_dir keeps only the 22 contracted PNGs
+    for tmp in [tab_cam, tab_ctrl, *disp_paths, *cam_paths]:
+        if tmp.is_file():
+            tmp.unlink()
 
 
 def run_single_playtest(
@@ -329,23 +482,30 @@ def run_single_playtest(
     script_data: Dict[str, object],
     captures_dir: Path,
     baselines_dir: Path,
+    candidate_mode: bool = False,
 ) -> Tuple[bool, str]:
     res = script_data.get("resolution", [1920, 1080])
     res_x = int(res[0]) if isinstance(res, list) and len(res) == 2 else 1920
     res_y = int(res[1]) if isinstance(res, list) and len(res) == 2 else 1080
-    try:
-        rel_script = script_path.resolve().relative_to(REPO_ROOT).as_posix()
-    except ValueError:
-        rel_script = script_path.as_posix()
+    script_arg = _to_exe_script_arg(exe_path, script_path)
+    packaged_captures_dir = _resolve_packaged_captures_dir(exe_path)
 
-    for item in script_data.get("evidence", []) if isinstance(script_data.get("evidence"), list) else []:
-        stale = captures_dir / str(item)
-        if stale.is_file():
-            stale.unlink()
+    evidence_items = script_data.get("evidence", []) if isinstance(script_data.get("evidence"), list) else []
+    step_outputs = [
+        str(step["output"])
+        for step in (script_data.get("steps", []) if isinstance(script_data.get("steps"), list) else [])
+        if isinstance(step, dict) and step.get("op") == "capture_screenshot" and step.get("output")
+    ]
+    for item in list(evidence_items) + step_outputs:
+        for d in (captures_dir, packaged_captures_dir):
+            if d is not None:
+                stale = d / str(item)
+                if stale.is_file():
+                    stale.unlink()
 
     cmd = [
         str(exe_path),
-        f"-PlaytestScript={rel_script}",
+        f"-PlaytestScript={script_arg}",
         "-ForceSeed=20260101",
         "-Windowed",
         f"-ResX={res_x}",
@@ -353,9 +513,10 @@ def run_single_playtest(
         "-nosound",
         "-unattended",
     ]
+    run_cwd = exe_path.parent if str(exe_path).lower().endswith(".exe") else REPO_ROOT
     proc = subprocess.run(
         cmd,
-        cwd=REPO_ROOT,
+        cwd=run_cwd,
         stdin=subprocess.DEVNULL,
         capture_output=True,
         text=True,
@@ -364,7 +525,16 @@ def run_single_playtest(
     if proc.returncode != 0:
         return False, f"Process exited with code {proc.returncode}"
 
-    ok, notes = verify_evidence(script_data, captures_dir, baselines_dir)
+    if packaged_captures_dir is not None and packaged_captures_dir.resolve() != captures_dir.resolve():
+        for item in list(evidence_items) + step_outputs:
+            src = packaged_captures_dir / str(item)
+            if src.is_file():
+                shutil.copy2(src, captures_dir / str(item))
+
+    if str(script_data.get("id", "")) == "PT-13":
+        _compose_pt13_sheets(captures_dir)
+
+    ok, notes = verify_evidence(script_data, captures_dir, baselines_dir, candidate_mode=candidate_mode)
     return ok, "; ".join(notes) if notes else "PASS"
 
 
@@ -376,6 +546,18 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     parser.add_argument("--captures-dir", type=Path, default=DEFAULT_CAPTURES_DIR)
     parser.add_argument("--baselines-dir", type=Path, default=DEFAULT_BASELINES_DIR)
     parser.add_argument("--validate-only", action="store_true", help="Validate PT-* JSON scripts without running UE5")
+    parser.add_argument(
+        "--capture-only",
+        "--candidate",
+        dest="candidate",
+        action="store_true",
+        help="Run Assert/Measure checks and generate non-blank candidate captures without failing on superseded baselines.",
+    )
+    parser.add_argument(
+        "--strict-baseline",
+        action="store_true",
+        help="Enforce <= 2.5%% RMSE match against baselines-dir even before v0.1.0-art-review-v2.md exists.",
+    )
     args = parser.parse_args(argv)
 
     try:
@@ -404,14 +586,32 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         print("BLOCKED: Packaged executable not found. Pass --exe or set MURIM_TEST_EXE.", file=sys.stderr)
         return 2
 
+    awaiting_v2_signoff = ART_REVIEW_V1_PATH.is_file() and not ART_REVIEW_V2_PATH.is_file()
+    candidate_mode = (args.candidate or awaiting_v2_signoff) and not args.strict_baseline
+
     args.captures_dir.mkdir(parents=True, exist_ok=True)
     failures = 0
     for sp, data in parsed_scripts:
-        ok, detail = run_single_playtest(exe_path, sp, data, args.captures_dir, args.baselines_dir)
+        ok, detail = run_single_playtest(
+            exe_path,
+            sp,
+            data,
+            args.captures_dir,
+            args.baselines_dir,
+            candidate_mode=candidate_mode,
+        )
         status = "PASS" if ok else "FAIL"
         print(f"[{status}] {sp.stem}: {detail}")
         if not ok:
             failures += 1
+
+    if args.filter is None:
+        missing_pngs = [name for name in EXPECTED_CAPTURE_PNGS if not (args.captures_dir / name).is_file()]
+        if missing_pngs:
+            print(f"[FAIL] Missing expected capture PNG(s): {', '.join(missing_pngs)}", file=sys.stderr)
+            failures += 1
+        else:
+            print(f"[SUMMARY] Generated all {len(EXPECTED_CAPTURE_PNGS)}/{len(EXPECTED_CAPTURE_PNGS)} expected capture PNGs in {args.captures_dir.relative_to(REPO_ROOT).as_posix()}.")
 
     return 0 if failures == 0 else 1
 
