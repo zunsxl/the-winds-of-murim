@@ -642,7 +642,7 @@ def build_m_murim_water(mpc: unreal.MaterialParameterCollection) -> unreal.Mater
     ripple_vec = _node(mat, unreal.MaterialExpressionAppendVector, -620, 20)
     MEL.connect_material_expressions(ripple_scroll_x, "", ripple_vec, "A")
     MEL.connect_material_expressions(ripple_scroll_y, "", ripple_vec, "B")
-    ripple_uv = _add(mat, _mul(mat, uv_scaled, "", _const(mat, 1.45, -760, -20), "", -620, -40), "", ripple_vec, "", -480, 0)
+    ripple_uv = _add(mat, _mul(mat, uv_scaled, "", _const(mat, 2.6, -760, -20), "", -620, -40), "", ripple_vec, "", -480, 0)
 
     tex_flow_n = _load_tex("/Game/Environment/Assets/Water/T_Water_Flow_N")
     tex_ripple_n = _load_tex("/Game/Environment/Assets/Water/T_Water_RippleDetail_N")
@@ -658,8 +658,16 @@ def build_m_murim_water(mpc: unreal.MaterialParameterCollection) -> unreal.Mater
     # Soften flow normal slightly toward flat +Z so clear water has translucent jade-blue depth without harsh grey streaks
     flat_z = _const3(mat, 0.0, 0.0, 1.0, -220, -300)
     soft_flow_n = _lerp(mat, flat_z, "", s_flow_n, "RGB", _const(mat, 0.48, -220, -220), "", -100, -220)
-    ripple_weight = _add(mat, _const(mat, 0.32, -480, 120), "", _mul(mat, mpc_rain, "", _const(mat, 0.60, -480, 180), "", -340, 160), "", -180, 120)
-    water_norm = _lerp(mat, soft_flow_n, "", s_ripple_n, "RGB", _sat(mat, ripple_weight, "", -60, 120), "", 80, -80)
+    # Boost rain ripple visibility when MPC.RainIntensity > 0.1
+    rain_active = _sat(
+        mat,
+        _mul(mat, _sub(mat, mpc_rain, "", _const(mat, 0.08, -700, 140), "", -580, 140), "", _const(mat, 1.35, -580, 200), "", -460, 160),
+        "",
+        -340,
+        160,
+    )
+    ripple_weight = _add(mat, _const(mat, 0.32, -340, 80), "", _mul(mat, rain_active, "", _const(mat, 0.68, -220, 180), "", -140, 160), "", -40, 120)
+    water_norm = _lerp(mat, soft_flow_n, "", s_ripple_n, "RGB", _sat(mat, ripple_weight, "", 40, 120), "", 140, -80)
 
     # Bank edge mask: VertexColor.R = 0 at bank edge, 1 in center channel
     vcol = _node(mat, unreal.MaterialExpressionVertexColor, -920, 340)
@@ -687,6 +695,18 @@ def build_m_murim_water(mpc: unreal.MaterialParameterCollection) -> unreal.Mater
     final_rough = _lerp(mat, _const(mat, 0.06, 80, 200), "", s_frost_orm, "G", frost_mask, "", 280, 180)
     final_norm = _lerp(mat, water_norm, "", _const3(mat, 0.0, 0.0, 1.0, 140, 40), "", _mul(mat, frost_mask, "", _const(mat, 0.72, 140, 110), "", 220, 80), "", 340, -20)
 
+    # Subtle bright specular rain-ring shimmer on open water when raining (zero effect when RainIntensity == 0)
+    rip_nx = _mask(mat, s_ripple_n, "RGB", r=True, x=-180, y=-60)
+    rip_ny = _mask(mat, s_ripple_n, "RGB", g=True, x=-180, y=0)
+    abs_nx = _node(mat, unreal.MaterialExpressionAbs, -40, -60)
+    MEL.connect_material_expressions(rip_nx, "", abs_nx, "")
+    abs_ny = _node(mat, unreal.MaterialExpressionAbs, -40, 0)
+    MEL.connect_material_expressions(rip_ny, "", abs_ny, "")
+    rip_crest = _sat(mat, _mul(mat, _add(mat, abs_nx, "", abs_ny, "", 80, -30), "", _const(mat, 3.2, 80, 30), "", 180, -30), "", 260, -30)
+    open_water = _mul(mat, vcol, "R", _one_minus(mat, frost_mask, "", 160, 360), "", 260, 300)
+    rain_shimmer_s = _mul(mat, _mul(mat, rip_crest, "", rain_active, "", 340, 100), "", _mul(mat, open_water, "", _const(mat, 0.68, 340, 320), "", 380, 260), "", 460, 160)
+    rain_shimmer = _mul(mat, _const3(mat, 0.82, 0.90, 0.98, 460, 60), "", rain_shimmer_s, "", 560, 120)
+
     # Soft shoreline depth fade + bank vertex fade (translucent jade-blue water + crisp frost bank rim)
     dfade = _node(mat, unreal.MaterialExpressionDepthFade, -100, 560)
     MEL.connect_material_expressions(_const(mat, 0.78, -280, 540), "", dfade, "Opacity")
@@ -697,6 +717,7 @@ def build_m_murim_water(mpc: unreal.MaterialParameterCollection) -> unreal.Mater
     MEL.connect_material_property(final_rough, "", unreal.MaterialProperty.MP_ROUGHNESS)
     MEL.connect_material_property(final_norm, "", unreal.MaterialProperty.MP_NORMAL)
     MEL.connect_material_property(_const(mat, 0.72, 380, 260), "", unreal.MaterialProperty.MP_SPECULAR)
+    MEL.connect_material_property(rain_shimmer, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
     MEL.connect_material_property(edge_opacity, "", unreal.MaterialProperty.MP_OPACITY)
 
     MEL.recompile_material(mat)
@@ -999,14 +1020,23 @@ def build_vfx_materials(mpc: unreal.MaterialParameterCollection) -> Dict[str, un
     mpc_wtime = _mpc_param(mat, mpc, "WindTime", -1200, 1060)
     mpc_wdir = _mpc_param(mat, mpc, "WindDirection", -1200, 1160)
 
-    # Mist only becomes visible when MistDensity > 0.18 (Clear uses 0.05)
-    mist_vis = _sat(mat, _mul(mat, _sub(mat, mpc_mist, "", _const(mat, 0.18, -740, 680), "", -620, 660), "", _const(mat, 2.5, -620, 720), "", -480, 660), "", -360, 660)
+    # Mist only renders during Overcast/Valley Mist (suppressed cleanly during Rain & Snow!)
+    precip_sum = _add(mat, mpc_rain, "", mpc_snow, "", -760, 600)
+    precip_suppress = _one_minus(
+        mat,
+        _sat(mat, _mul(mat, precip_sum, "", _const(mat, 4.0, -640, 620), "", -540, 600), "", -440, 600),
+        "",
+        -340,
+        600,
+    )
+    mist_raw = _sat(mat, _mul(mat, _sub(mat, mpc_mist, "", _const(mat, 0.18, -740, 680), "", -620, 660), "", _const(mat, 2.5, -620, 720), "", -480, 660), "", -360, 660)
+    mist_vis = _mul(mat, mist_raw, "", precip_suppress, "", -260, 640)
     rain_vis = _sat(mat, _mul(mat, mpc_rain, "", _const(mat, 2.0, -740, 760), "", -560, 740), "", -360, 740)
     snow_vis = _sat(mat, _mul(mat, mpc_snow, "", _const(mat, 2.0, -740, 840), "", -560, 820), "", -360, 820)
     autumn_vis = _sat(mat, _mul(mat, mpc_autumn, "", _const(mat, 2.0, -740, 920), "", -560, 900), "", -360, 900)
 
-    gate_mr = _add(mat, _mul(mat, p_use_mist, "", mist_vis, "", -200, 400), "", _mul(mat, p_use_rain, "", rain_vis, "", -200, 500), "", -60, 450)
-    gate_sa = _add(mat, _mul(mat, p_use_snow, "", snow_vis, "", -200, 600), "", _mul(mat, p_use_autumn, "", autumn_vis, "", -200, 700), "", -60, 650)
+    gate_mr = _add(mat, _mul(mat, p_use_mist, "", mist_vis, "", -160, 400), "", _mul(mat, p_use_rain, "", rain_vis, "", -160, 500), "", -40, 450)
+    gate_sa = _add(mat, _mul(mat, p_use_snow, "", snow_vis, "", -160, 600), "", _mul(mat, p_use_autumn, "", autumn_vis, "", -160, 700), "", -40, 650)
     mpc_gate = _sat(mat, _add(mat, gate_mr, "", gate_sa, "", 80, 540), "", 200, 540)
 
     emissive = _mul(mat, _mul(mat, s_tex, "RGB", p_tint, "RGB", -240, -140), "", p_boost, "", -40, -140)
@@ -1015,12 +1045,13 @@ def build_vfx_materials(mpc: unreal.MaterialParameterCollection) -> Dict[str, un
     MEL.connect_material_expressions(opac_raw, "", dfade, "Opacity")
     MEL.connect_material_expressions(_const(mat, 35.0, 20, 280), "", dfade, "FadeDistance")
 
-    # Volume distribution & readable billboard quad WPO driven by ParticleRandom + MPC.WindTime
+    # Full-viewport organic elliptical 3D WPO scatter driven by ParticleRandom + MPC.WindTime
     p_w = _scalar_param(mat, "SpriteWidthCm", 40.0, -1200, 1300)
     p_h = _scalar_param(mat, "SpriteHeightCm", 40.0, -1200, 1380)
-    p_box_xy = _scalar_param(mat, "BoxHalfExtentXY", 2750.0, -1200, 1460)
-    p_box_z = _scalar_param(mat, "BoxHeightCm", 2000.0, -1200, 1540)
-    p_fall = _scalar_param(mat, "FallSpeedCm", 260.0, -1200, 1620)
+    p_rad_x = _scalar_param(mat, "RadiusXCm", 11500.0, -1200, 1460)
+    p_rad_y = _scalar_param(mat, "RadiusYCm", 9500.0, -1200, 1520)
+    p_box_z = _scalar_param(mat, "BoxHeightCm", 2800.0, -1200, 1580)
+    p_fall = _scalar_param(mat, "FallSpeedCm", 260.0, -1200, 1640)
     p_drift = _scalar_param(mat, "DriftSpeedCm", 140.0, -1200, 1700)
     p_vert = _scalar_param(mat, "VerticalAlign", 0.0, -1200, 1780)
 
@@ -1034,15 +1065,34 @@ def build_vfx_materials(mpc: unreal.MaterialParameterCollection) -> Dict[str, un
         MEL.connect_material_expressions(src, "", f, "")
         return f
 
-    # Deterministic 3D volume offsets wrapped cleanly in [-BoxHalfExtentXY..+BoxHalfExtentXY] and [-BoxHeight/2..+BoxHeight/2]
-    fx = _frac_node(_add(mat, _mul(mat, prand, "", _const(mat, 13.37, -1000, 920), "", -860, 920), "", _mul(mat, drift_t, "", wdir_x, "", -680, 1080), "", -540, 940), -420, 940)
-    fy = _frac_node(_add(mat, _mul(mat, prand, "", _const(mat, 37.91, -1000, 980), "", -860, 980), "", _mul(mat, drift_t, "", wdir_y, "", -680, 1180), "", -540, 1020), -420, 1020)
-    fall_t = _mul(mat, _mul(mat, mpc_wtime, "", p_fall, "", -980, 1620), "", _const(mat, 0.0005, -980, 1680), "", -820, 1620)
-    fz = _frac_node(_sub(mat, _mul(mat, prand, "", _const(mat, 71.13, -1000, 1040), "", -860, 1040), "", fall_t, "", -540, 1120), -420, 1120)
+    # Radial polar distribution: angle01 = frac(rand * 37.13), r = sqrt(frac(rand * 91.7))
+    # (UE5 Sine/Cosine default period = 1.0, so input in [0..1] spans full 2*pi radians)
+    angle01 = _frac_node(_mul(mat, prand, "", _const(mat, 37.13, -1000, 900), "", -860, 900), -720, 900)
+    cos_a = _node(mat, unreal.MaterialExpressionCosine, -560, 880)
+    MEL.connect_material_expressions(angle01, "", cos_a, "")
+    sin_a = _node(mat, unreal.MaterialExpressionSine, -560, 960)
+    MEL.connect_material_expressions(angle01, "", sin_a, "")
 
-    ox = _mul(mat, _sub(mat, _mul(mat, fx, "", _const(mat, 2.0, -300, 900), "", -200, 920), "", _const(mat, 1.0, -200, 980), "", -80, 920), "", p_box_xy, "", 60, 920)
-    oy = _mul(mat, _sub(mat, _mul(mat, fy, "", _const(mat, 2.0, -300, 1020), "", -200, 1020), "", _const(mat, 1.0, -200, 1080), "", -80, 1020), "", p_box_xy, "", 60, 1020)
-    oz = _mul(mat, _sub(mat, fz, "", _const(mat, 0.5, -300, 1140), "", -80, 1120), "", p_box_z, "", 60, 1120)
+    r_raw = _frac_node(_mul(mat, prand, "", _const(mat, 91.7, -1000, 1020), "", -860, 1020), -720, 1020)
+    r_sqrt = _node(mat, unreal.MaterialExpressionSquareRoot, -560, 1040)
+    MEL.connect_material_expressions(r_raw, "", r_sqrt, "")
+
+    # Gentle bounded wind sway so particles drift organically inside the ellipse without ever clumping
+    sway_phase = _add(mat, drift_t, "", _mul(mat, prand, "", _const(mat, 19.3, -860, 1120), "", -720, 1120), "", -560, 1120)
+    sway_s = _node(mat, unreal.MaterialExpressionSine, -420, 1120)
+    MEL.connect_material_expressions(sway_phase, "", sway_s, "")
+    sway_amp = _mul(mat, sway_s, "", _const(mat, 650.0, -420, 1200), "", -280, 1140)
+    sway_x = _mul(mat, sway_amp, "", wdir_x, "", -120, 1120)
+    sway_y = _mul(mat, sway_amp, "", wdir_y, "", -120, 1200)
+
+    fall_t = _mul(mat, _mul(mat, mpc_wtime, "", p_fall, "", -980, 1620), "", _const(mat, 0.0005, -980, 1680), "", -820, 1620)
+    fz = _frac_node(_sub(mat, _mul(mat, prand, "", _const(mat, 71.13, -1000, 1260), "", -860, 1260), "", fall_t, "", -540, 1260), -420, 1260)
+
+    ox_base = _mul(mat, _mul(mat, r_sqrt, "", cos_a, "", -320, 900), "", p_rad_x, "", -120, 900)
+    oy_base = _mul(mat, _mul(mat, r_sqrt, "", sin_a, "", -320, 980), "", p_rad_y, "", -120, 980)
+    ox = _add(mat, ox_base, "", sway_x, "", 60, 920)
+    oy = _add(mat, oy_base, "", sway_y, "", 60, 1020)
+    oz = _mul(mat, _sub(mat, fz, "", _const(mat, 0.5, -300, 1260), "", -80, 1260), "", p_box_z, "", 60, 1160)
 
     oxy = _node(mat, unreal.MaterialExpressionAppendVector, 200, 960)
     MEL.connect_material_expressions(ox, "", oxy, "A")
@@ -1071,7 +1121,7 @@ def build_vfx_materials(mpc: unreal.MaterialParameterCollection) -> Dict[str, un
     xform_ws.set_editor_property("transform_type", unreal.MaterialVectorCoordTransform.TRANSFORM_WORLD)
     MEL.connect_material_expressions(dxyz_view, "", xform_ws, "")
 
-    # Vertical alignment option for RainStreak: replace view-up with World +Z
+    # Diagonal-slanted vertical alignment for RainStreak: subtle wind slant + World +Z
     dx_only_v = _node(mat, unreal.MaterialExpressionAppendVector, 100, 1560)
     MEL.connect_material_expressions(dx, "", dx_only_v, "A")
     MEL.connect_material_expressions(_const(mat, 0.0, -40, 1580), "", dx_only_v, "B")
@@ -1082,7 +1132,7 @@ def build_vfx_materials(mpc: unreal.MaterialParameterCollection) -> Dict[str, un
     dx_ws.set_editor_property("transform_source_type", unreal.MaterialVectorCoordTransformSource.TRANSFORMSOURCE_VIEW)
     dx_ws.set_editor_property("transform_type", unreal.MaterialVectorCoordTransform.TRANSFORM_WORLD)
     MEL.connect_material_expressions(dx_only_v3, "", dx_ws, "")
-    vert_up = _mul(mat, _const3(mat, 0.0, 0.0, 1.0, 220, 1700), "", dy, "", 360, 1680)
+    vert_up = _mul(mat, _const3(mat, 0.16, 0.08, 0.98, 220, 1700), "", dy, "", 360, 1680)
     vert_quad_ws = _add(mat, dx_ws, "", vert_up, "", 500, 1600)
 
     quad_wpo = _lerp(mat, xform_ws, "", vert_quad_ws, "", p_vert, "", 620, 1480)
@@ -1102,42 +1152,45 @@ def build_vfx_materials(mpc: unreal.MaterialParameterCollection) -> Dict[str, un
     configs = {
         "MI_VFX_Mist": {
             "tex": "/Game/VFX/T_VFX_MistWisp_D",
-            "tint": (0.92, 0.94, 0.96, 1.0),
-            "opac": 0.45,
-            "boost": 1.35,
+            "tint": (0.86, 0.89, 0.92, 1.0),
+            "opac": 0.15,
+            "boost": 0.95,
             "gate": "UseMistMPC",
-            "w": 1800.0,
-            "h": 1100.0,
-            "box_xy": 3000.0,
-            "box_z": 1200.0,
+            "w": 2800.0,
+            "h": 1400.0,
+            "rad_x": 9500.0,
+            "rad_y": 8000.0,
+            "box_z": 1400.0,
             "fall": 0.0,
             "drift": 85.0,
             "vert": 0.0,
         },
         "MI_VFX_Rain": {
             "tex": "/Game/VFX/T_VFX_RainStreak_D",
-            "tint": (0.88, 0.93, 1.0, 1.0),
-            "opac": 0.95,
-            "boost": 2.6,
+            "tint": (0.86, 0.93, 1.0, 1.0),
+            "opac": 0.88,
+            "boost": 3.2,
             "gate": "UseRainMPC",
-            "w": 22.0,
-            "h": 280.0,
-            "box_xy": 2600.0,
-            "box_z": 1800.0,
+            "w": 48.0,
+            "h": 720.0,
+            "rad_x": 5200.0,
+            "rad_y": 4400.0,
+            "box_z": 2000.0,
             "fall": 1800.0,
             "drift": 220.0,
             "vert": 1.0,
         },
         "MI_VFX_Snow": {
             "tex": "/Game/VFX/T_VFX_Snowflake_D",
-            "tint": (0.98, 0.99, 1.0, 1.0),
-            "opac": 0.98,
-            "boost": 2.4,
+            "tint": (0.94, 0.97, 1.0, 1.0),
+            "opac": 0.96,
+            "boost": 3.2,
             "gate": "UseSnowMPC",
-            "w": 55.0,
-            "h": 55.0,
-            "box_xy": 2600.0,
-            "box_z": 1800.0,
+            "w": 110.0,
+            "h": 110.0,
+            "rad_x": 5200.0,
+            "rad_y": 4400.0,
+            "box_z": 2000.0,
             "fall": 260.0,
             "drift": 140.0,
             "vert": 0.0,
@@ -1150,8 +1203,9 @@ def build_vfx_materials(mpc: unreal.MaterialParameterCollection) -> Dict[str, un
             "gate": "UseAutumnMPC",
             "w": 75.0,
             "h": 75.0,
-            "box_xy": 2600.0,
-            "box_z": 1600.0,
+            "rad_x": 4500.0,
+            "rad_y": 4000.0,
+            "box_z": 1800.0,
             "fall": 160.0,
             "drift": 240.0,
             "vert": 0.0,
@@ -1168,7 +1222,8 @@ def build_vfx_materials(mpc: unreal.MaterialParameterCollection) -> Dict[str, un
             MEL.set_material_instance_scalar_parameter_value(mi, gname, 1.0 if gname == cfg["gate"] else 0.0)
         MEL.set_material_instance_scalar_parameter_value(mi, "SpriteWidthCm", cfg["w"])
         MEL.set_material_instance_scalar_parameter_value(mi, "SpriteHeightCm", cfg["h"])
-        MEL.set_material_instance_scalar_parameter_value(mi, "BoxHalfExtentXY", cfg["box_xy"])
+        MEL.set_material_instance_scalar_parameter_value(mi, "RadiusXCm", cfg["rad_x"])
+        MEL.set_material_instance_scalar_parameter_value(mi, "RadiusYCm", cfg["rad_y"])
         MEL.set_material_instance_scalar_parameter_value(mi, "BoxHeightCm", cfg["box_z"])
         MEL.set_material_instance_scalar_parameter_value(mi, "FallSpeedCm", cfg["fall"])
         MEL.set_material_instance_scalar_parameter_value(mi, "DriftSpeedCm", cfg["drift"])
@@ -1348,8 +1403,8 @@ def build_niagara_systems(vfx_mis: Dict[str, unreal.MaterialInstanceConstant]) -
         else:
             unreal.log_warning(f"[ARCH-006] Could not bind material {mi_name} on {ns_name} (renderer={renderer})")
 
-        # Generous fixed bounds (60m x 60m x 30m) + 2s warmup so particles fill the view immediately
-        ns.set_editor_property("fixed_bounds", unreal.Box(unreal.Vector(-6000.0, -6000.0, -3000.0), unreal.Vector(6000.0, 6000.0, 3000.0)))
+        # Generous fixed bounds (280m x 280m x 80m) + 2s warmup so full-viewport particles never frustum-cull
+        ns.set_editor_property("fixed_bounds", unreal.Box(unreal.Vector(-14000.0, -14000.0, -4000.0), unreal.Vector(14000.0, 14000.0, 4000.0)))
         try:
             ns.set_editor_property("warmup_time", 2.0)
             ns.set_editor_property("warmup_tick_count", 20)

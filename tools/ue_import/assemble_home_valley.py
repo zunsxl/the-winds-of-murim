@@ -191,6 +191,31 @@ class TerrainFieldSampler:
         height_m = (float(u16) - self.u16_zero) / self.u16_per_m
         return height_m * 100.0
 
+    def terrain_grid_height_cm(self, x_cm: float, y_cm: float, grid_n: int = 253) -> float:
+        """Exact triangle-interpolated Z of SM_HomeValleyTerrain (grid_n x grid_n) at (x_cm, y_cm)."""
+        half_cm = self.half_extent_cm
+        step_cm = (2.0 * half_cm) / float(grid_n - 1)
+        fc = max(0.0, min(float(grid_n - 1) - 1e-6, (x_cm + half_cm) / step_cm))
+        fr = max(0.0, min(float(grid_n - 1) - 1e-6, (y_cm + half_cm) / step_cm))
+        c = int(math.floor(fc))
+        r = int(math.floor(fr))
+        u = fc - float(c)
+        v = fr - float(r)
+
+        x0 = -half_cm + c * step_cm
+        x1 = -half_cm + (c + 1) * step_cm
+        y0 = -half_cm + r * step_cm
+        y1 = -half_cm + (r + 1) * step_cm
+
+        z00 = self.height_cm(x0, y0)
+        z10 = self.height_cm(x1, y0)
+        z01 = self.height_cm(x0, y1)
+        z11 = self.height_cm(x1, y1)
+
+        if u + v <= 1.0:
+            return z00 * (1.0 - u - v) + z10 * u + z01 * v
+        return z11 * (u + v - 1.0) + z10 * (1.0 - v) + z01 * (1.0 - u)
+
     def slope_deg(self, x_cm: float, y_cm: float) -> float:
         step = 200.0
         hx0 = self.height_cm(x_cm - step, y_cm)
@@ -633,9 +658,9 @@ def build_terrain_material() -> unreal.Material:
 
     # Stark crisp bright white Winter snow (DEC-042 Family 3 Option C, zero purple/violet tint)
     snow_lo = MEL.create_material_expression(mat, unreal.MaterialExpressionConstant3Vector, 1020, -260)
-    snow_lo.set_editor_property("constant", unreal.LinearColor(0.82, 0.85, 0.90, 1.0))
+    snow_lo.set_editor_property("constant", unreal.LinearColor(0.87, 0.90, 0.94, 1.0))
     snow_hi = MEL.create_material_expression(mat, unreal.MaterialExpressionConstant3Vector, 1020, -140)
-    snow_hi.set_editor_property("constant", unreal.LinearColor(0.90, 0.92, 0.95, 1.0))
+    snow_hi.set_editor_property("constant", unreal.LinearColor(0.93, 0.95, 0.98, 1.0))
     snow_col = MEL.create_material_expression(mat, unreal.MaterialExpressionLinearInterpolate, 1200, -200)
     MEL.connect_material_expressions(snow_lo, "", snow_col, "A")
     MEL.connect_material_expressions(snow_hi, "", snow_col, "B")
@@ -645,6 +670,24 @@ def build_terrain_material() -> unreal.Material:
     MEL.connect_material_expressions(wet_base, "", out_base, "A")
     MEL.connect_material_expressions(snow_col, "", out_base, "B")
     MEL.connect_material_expressions(snow_mask, "", out_base, "Alpha")
+
+    # Subtle sky-bounce emissive lift on overcast snow (0.06 * snow_mask * SnowIntensity)
+    mpc_snow_int = MEL.create_material_expression(mat, unreal.MaterialExpressionCollectionParameter, 1020, 440)
+    mpc_snow_int.set_editor_property("collection", mpc)
+    mpc_snow_int.set_editor_property("parameter_name", "SnowIntensity")
+    c_snow_em = MEL.create_material_expression(mat, unreal.MaterialExpressionConstant, 1020, 520)
+    c_snow_em.set_editor_property("r", 0.06)
+    snow_em_s = MEL.create_material_expression(mat, unreal.MaterialExpressionMultiply, 1180, 460)
+    MEL.connect_material_expressions(mpc_snow_int, "", snow_em_s, "A")
+    MEL.connect_material_expressions(c_snow_em, "", snow_em_s, "B")
+    snow_em_m = MEL.create_material_expression(mat, unreal.MaterialExpressionMultiply, 1320, 460)
+    MEL.connect_material_expressions(snow_em_s, "", snow_em_m, "A")
+    MEL.connect_material_expressions(snow_mask, "", snow_em_m, "B")
+    c_snow_em_col = MEL.create_material_expression(mat, unreal.MaterialExpressionConstant3Vector, 1320, 360)
+    c_snow_em_col.set_editor_property("constant", unreal.LinearColor(0.90, 0.93, 0.96, 1.0))
+    snow_emissive = MEL.create_material_expression(mat, unreal.MaterialExpressionMultiply, 1480, 420)
+    MEL.connect_material_expressions(c_snow_em_col, "", snow_emissive, "A")
+    MEL.connect_material_expressions(snow_em_m, "", snow_emissive, "B")
 
     c_snow_r = MEL.create_material_expression(mat, unreal.MaterialExpressionConstant, 1180, -20)
     c_snow_r.set_editor_property("r", 0.58)
@@ -672,6 +715,7 @@ def build_terrain_material() -> unreal.Material:
     MEL.connect_material_property(out_rough, "", unreal.MaterialProperty.MP_ROUGHNESS)
     MEL.connect_material_property(out_norm, "", unreal.MaterialProperty.MP_NORMAL)
     MEL.connect_material_property(c_zero, "", unreal.MaterialProperty.MP_METALLIC)
+    MEL.connect_material_property(snow_emissive, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
 
     MEL.recompile_material(mat)
     _save_asset(mat, f"{MAP_ASSETS_DIR}/M_HomeValleyTerrain")
@@ -858,38 +902,242 @@ def _catmull_rom_samples(
     return out
 
 
-def place_water_meshes(eas: unreal.EditorActorSubsystem, vars_cfg: dict) -> None:
+def build_stream_static_mesh(
+    sampler: TerrainFieldSampler,
+    vars_cfg: dict,
+    grid_n: int = 253,
+) -> unreal.StaticMesh:
+    """Build terrain-conforming StaticMesh SM_HomeValleyStream directly from TerrainFieldSampler."""
     raw_wps = vars_cfg["streamWaypointsMeters"]
     wps = [w for w in raw_wps if -710.0 <= float(w[0]) <= 570.0]
-    dense = _catmull_rom_samples(wps, samples_per_seg=14)
-    xs = [p[0] for p in dense]
-    ys = [p[1] for p in dense]
-    zs = [p[2] for p in dense]
-    cx_m = 0.5 * (min(xs) + max(xs))
-    cy_m = 0.5 * (min(ys) + max(ys))
-    z_min_m = min(zs)
+    dense = _catmull_rom_samples(wps, samples_per_seg=18)
+    n_pts = len(dense)
+    cross_samples = 9
 
-    sm_stream = _load_required("/Game/Environment/Assets/Water/SM_StreamRibbon_01")
+    # Compute cumulative arc length in meters so UVs have balanced 1:1 texel density along stream
+    arc_m: List[float] = [0.0]
+    for i in range(1, n_pts):
+        d = math.hypot(dense[i][0] - dense[i - 1][0], dense[i][1] - dense[i - 1][1])
+        arc_m.append(arc_m[-1] + d)
+    total_arc_m = max(arc_m[-1], 1.0)
+
+    # Build vertex arrays conforming strictly to SM_HomeValleyTerrain surface height:
+    # center channel = terrain + 18.0 cm, outer bank edges = terrain - 24.0 cm,
+    # vertex color R = 1.0 center -> 0.0 outer banks for M_MurimWater shoreline fade & bank frost.
+    verts_flat: List[str] = []
+    norms_flat: List[str] = []
+    uvs_flat: List[str] = []
+    cols_flat: List[str] = []
+
+    for i, (wx_m, wy_m, _wz_m, half_w_m) in enumerate(dense):
+        cx_cm = wx_m * 100.0
+        cy_cm = wy_m * 100.0
+        if i == 0:
+            tx = dense[1][0] - dense[0][0]
+            ty = dense[1][1] - dense[0][1]
+        elif i == n_pts - 1:
+            tx = dense[-1][0] - dense[-2][0]
+            ty = dense[-1][1] - dense[-2][1]
+        else:
+            tx = dense[i + 1][0] - dense[i - 1][0]
+            ty = dense[i + 1][1] - dense[i - 1][1]
+        t_len = math.hypot(tx, ty) + 1e-6
+        rx, ry = -ty / t_len, tx / t_len
+        hw_cm = half_w_m * 100.0 * 1.15
+
+        v_coord = arc_m[i] / 36.0
+        v_norm = arc_m[i] / total_arc_m
+
+        for j in range(cross_samples):
+            u_norm = j / float(cross_samples - 1)
+            s = u_norm * 2.0 - 1.0  # -1..+1
+            vx = cx_cm + rx * (s * hw_cm)
+            vy = cy_cm + ry * (s * hw_cm)
+            bank_mask = math.sin(u_norm * math.pi)
+            z_terrain = sampler.terrain_grid_height_cm(vx, vy, grid_n=grid_n)
+            vz = z_terrain + (-24.0 + 42.0 * bank_mask)
+
+            # UE5 FBX importer negates Y (y_ue = -y_fbx) with convert_scene=False
+            verts_flat.append(f"{vx:.2f},{-vy:.2f},{vz:.2f}")
+            norms_flat.append("0,0,1")
+            uvs_flat.append(f"{u_norm:.6f},{v_coord:.6f}")
+            cols_flat.append(f"{bank_mask:.5f},{v_norm:.5f},0.0,1.0")
+
+    # Upward-facing (+Z normal) triangles matching SM_HomeValleyTerrain winding after Y-negation
+    poly_indices: List[str] = []
+    tri_count = 0
+    for i in range(n_pts - 1):
+        row0 = i * cross_samples
+        row1 = (i + 1) * cross_samples
+        for j in range(cross_samples - 1):
+            i00 = row0 + j
+            i01 = row0 + j + 1
+            i10 = row1 + j
+            i11 = row1 + j + 1
+            poly_indices.append(f"{i00},{i01},{~i10}")
+            poly_indices.append(f"{i10},{i01},{~i11}")
+            tri_count += 2
+
+    n_verts = n_pts * cross_samples
+    fbx_text = (
+        "; FBX 7.4.0 project file\n"
+        "FBXHeaderExtension:  {\n"
+        "    FBXHeaderVersion: 1003\n"
+        "    FBXVersion: 7400\n"
+        "}\n"
+        "GlobalSettings:  {\n"
+        "    Version: 1000\n"
+        "    Properties70:  {\n"
+        '        P: "UpAxis", "int", "Integer", "",2\n'
+        '        P: "UpAxisSign", "int", "Integer", "",1\n'
+        '        P: "FrontAxis", "int", "Integer", "",1\n'
+        '        P: "FrontAxisSign", "int", "Integer", "",-1\n'
+        '        P: "CoordAxis", "int", "Integer", "",0\n'
+        '        P: "CoordAxisSign", "int", "Integer", "",1\n'
+        '        P: "UnitScaleFactor", "double", "Number", "",1\n'
+        "    }\n"
+        "}\n"
+        "Definitions:  {\n"
+        "    Version: 100\n"
+        "    Count: 2\n"
+        '    ObjectType: "Geometry" {\n'
+        "        Count: 1\n"
+        "    }\n"
+        '    ObjectType: "Model" {\n'
+        "        Count: 1\n"
+        "    }\n"
+        "}\n"
+        "Objects:  {\n"
+        '    Geometry: 100, "Geometry::SM_HomeValleyStream", "Mesh" {\n'
+        f"        Vertices: *{n_verts * 3} {{\n"
+        f"            a: {','.join(verts_flat)}\n"
+        "        }\n"
+        f"        PolygonVertexIndex: *{tri_count * 3} {{\n"
+        f"            a: {','.join(poly_indices)}\n"
+        "        }\n"
+        "        GeometryVersion: 124\n"
+        "        LayerElementNormal: 0 {\n"
+        "            Version: 101\n"
+        '            Name: ""\n'
+        '            MappingInformationType: "ByVertice"\n'
+        '            ReferenceInformationType: "Direct"\n'
+        f"            Normals: *{n_verts * 3} {{\n"
+        f"                a: {','.join(norms_flat)}\n"
+        "            }\n"
+        "        }\n"
+        "        LayerElementUV: 0 {\n"
+        "            Version: 101\n"
+        '            Name: "UVMap"\n'
+        '            MappingInformationType: "ByVertice"\n'
+        '            ReferenceInformationType: "Direct"\n'
+        f"            UV: *{n_verts * 2} {{\n"
+        f"                a: {','.join(uvs_flat)}\n"
+        "            }\n"
+        "        }\n"
+        "        LayerElementColor: 0 {\n"
+        "            Version: 101\n"
+        '            Name: "WaterMask"\n'
+        '            MappingInformationType: "ByVertice"\n'
+        '            ReferenceInformationType: "Direct"\n'
+        f"            Colors: *{n_verts * 4} {{\n"
+        f"                a: {','.join(cols_flat)}\n"
+        "            }\n"
+        "        }\n"
+        "        Layer: 0 {\n"
+        "            Version: 100\n"
+        "            LayerElement:  {\n"
+        '                Type: "LayerElementNormal"\n'
+        "                TypedIndex: 0\n"
+        "            }\n"
+        "            LayerElement:  {\n"
+        '                Type: "LayerElementUV"\n'
+        "                TypedIndex: 0\n"
+        "            }\n"
+        "            LayerElement:  {\n"
+        '                Type: "LayerElementColor"\n'
+        "                TypedIndex: 0\n"
+        "            }\n"
+        "        }\n"
+        "    }\n"
+        '    Model: 200, "Model::SM_HomeValleyStream", "Mesh" {\n'
+        "        Version: 232\n"
+        "        Shading: T\n"
+        '        Culling: "CullingOff"\n'
+        "    }\n"
+        "}\n"
+        "Connections:  {\n"
+        '    C: "OO",100,200\n'
+        '    C: "OO",200,0\n'
+        "}\n"
+    )
+
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        fbx_path = Path(tmp_dir) / "SM_HomeValleyStream.fbx"
+        fbx_path.write_text(fbx_text, encoding="utf-8")
+
+        task = unreal.AssetImportTask()
+        task.set_editor_property("automated", True)
+        task.set_editor_property("destination_name", "SM_HomeValleyStream")
+        task.set_editor_property("destination_path", MAP_ASSETS_DIR)
+        task.set_editor_property("filename", str(fbx_path))
+        task.set_editor_property("replace_existing", True)
+        task.set_editor_property("save", True)
+
+        opts = unreal.FbxImportUI()
+        opts.set_editor_property("import_mesh", True)
+        opts.set_editor_property("import_textures", False)
+        opts.set_editor_property("import_materials", False)
+        opts.set_editor_property("import_as_skeletal", False)
+        sm_data = opts.get_editor_property("static_mesh_import_data")
+        sm_data.set_editor_property("combine_meshes", True)
+        sm_data.set_editor_property("auto_generate_collision", False)
+        sm_data.set_editor_property("convert_scene", False)
+        sm_data.set_editor_property("convert_scene_unit", False)
+        sm_data.set_editor_property("import_rotation", unreal.Rotator(0.0, 0.0, 0.0))
+        sm_data.set_editor_property("import_uniform_scale", 1.0)
+        sm_data.set_editor_property("vertex_color_import_option", unreal.VertexColorImportOption.REPLACE)
+        task.set_editor_property("options", opts)
+
+        ASSET_TOOLS.import_asset_tasks([task])
+
+    sm_path = f"{MAP_ASSETS_DIR}/SM_HomeValleyStream"
+    sm = EAL.load_asset(sm_path)
+    if sm is None or not isinstance(sm, unreal.StaticMesh):
+        raise RuntimeError(f"Failed to import generated stream mesh {sm_path}")
+
     mi_stream = _load_required("/Game/Environment/Assets/Water/MI_Water_Stream")
-    s_scale = _mesh_unit_scale(sm_stream, 131.0)
-    # Blender FBX export (axis_forward="X", axis_up="Z") + UE5 Y-negation maps local (x_b, y_b)
-    # to UE5 (-y_b, -x_b); local scale (s, -s, s) + Yaw=-90 deg restores exact (+x_b, +y_b) alignment
-    # with the carved streambed (UE5 automatically reverses culling for negative-determinant scale).
+    sm.set_material(0, mi_stream)
+    _save_asset(sm, sm_path)
+    bounds = sm.get_bounds()
+    ext = bounds.box_extent
+    org = bounds.origin
+    unreal.log(
+        f"[ARCH-008] Built terrain-conforming {sm_path} ({n_pts} sections x {cross_samples}, "
+        f"{tri_count} tris, org=({org.x:.0f}, {org.y:.0f}, {org.z:.0f}), ext=({ext.x:.0f}, {ext.y:.0f}, {ext.z:.0f}) cm)."
+    )
+    return sm
+
+
+def place_water_meshes(
+    eas: unreal.EditorActorSubsystem,
+    vars_cfg: dict,
+    stream_sm: unreal.StaticMesh,
+) -> None:
+    mi_stream = _load_required("/Game/Environment/Assets/Water/MI_Water_Stream")
     stream_actor = eas.spawn_actor_from_class(
         unreal.StaticMeshActor,
-        unreal.Vector(cx_m * 100.0, cy_m * 100.0, z_min_m * 100.0 + 55.0),
-        unreal.Rotator(pitch=0.0, yaw=-90.0, roll=0.0),
+        unreal.Vector(0.0, 0.0, 0.0),
+        unreal.Rotator(0.0, 0.0, 0.0),
     )
-    stream_actor.set_actor_label("SM_StreamRibbon_01")
+    stream_actor.set_actor_label("SM_HomeValleyStream")
     stream_actor.set_folder_path("DL_TerrainWater")
-    stream_actor.set_actor_scale3d(unreal.Vector(s_scale, -s_scale, s_scale))
+    stream_actor.set_actor_scale3d(unreal.Vector(1.0, 1.0, 1.0))
     sc = stream_actor.static_mesh_component
-    sc.set_static_mesh(sm_stream)
+    sc.set_static_mesh(stream_sm)
     sc.set_material(0, mi_stream)
     sc.set_collision_profile_name("NoCollision")
     sc.set_editor_property("cast_shadow", False)
-    # SM_StreamRibbon_01 FBX winding faces -Z; reverse culling so the water surface renders from above.
-    sc.set_editor_property("reverse_culling", True)
+    sc.set_editor_property("reverse_culling", False)
 
     pool_cfg = vars_cfg["naturalPoolMeters"]
     sm_pool = _load_required("/Game/Environment/Assets/Water/SM_NaturalPool_01")
@@ -912,7 +1160,7 @@ def place_water_meshes(eas: unreal.EditorActorSubsystem, vars_cfg: dict) -> None
     pc.set_material(0, mi_pool)
     pc.set_collision_profile_name("NoCollision")
     pc.set_editor_property("cast_shadow", False)
-    unreal.log(f"[ARCH-008] Placed SM_StreamRibbon_01 (scale={s_scale}) & SM_NaturalPool_01 (scale={p_scale}, NoCollision).")
+    unreal.log(f"[ARCH-008] Placed terrain-conforming SM_HomeValleyStream (origin, scale=1.0) & SM_NaturalPool_01 (scale={p_scale}, NoCollision).")
 
 
 # ---------------------------------------------------------------------------
@@ -1536,9 +1784,9 @@ def configure_lighting_and_vfx(
     sl_c = sky_light.light_component
     sl_c.set_editor_property("mobility", unreal.ComponentMobility.MOVABLE)
     sl_c.set_editor_property("real_time_capture", True)
-    sl_c.set_intensity(1.25)
+    sl_c.set_intensity(1.65)
     sl_c.set_editor_property("lower_hemisphere_is_black", False)
-    sl_c.set_editor_property("lower_hemisphere_color", unreal.LinearColor(0.09, 0.11, 0.14, 1.0))
+    sl_c.set_editor_property("lower_hemisphere_color", unreal.LinearColor(0.18, 0.16, 0.15, 1.0))
 
     # 5. VolumetricCloud (M_MurimSkyCloud via MI_SkyCloud_HomeValley)
     clouds = eas.spawn_actor_from_class(unreal.VolumetricCloud, unreal.Vector(0.0, 0.0, 0.0), unreal.Rotator(0.0, 0.0, 0.0))
@@ -1579,11 +1827,11 @@ def configure_lighting_and_vfx(
     if settings is not None:
         try:
             settings.set_editor_property("override_auto_exposure_min_brightness", True)
-            settings.set_editor_property("auto_exposure_min_brightness", 0.25)
+            settings.set_editor_property("auto_exposure_min_brightness", -0.25)
             settings.set_editor_property("override_auto_exposure_max_brightness", True)
             settings.set_editor_property("auto_exposure_max_brightness", 2.6)
             settings.set_editor_property("override_auto_exposure_bias", True)
-            settings.set_editor_property("auto_exposure_bias", -0.25)
+            settings.set_editor_property("auto_exposure_bias", -0.10)
             settings.set_editor_property("override_auto_exposure_speed_up", True)
             settings.set_editor_property("auto_exposure_speed_up", 20.0)
             settings.set_editor_property("override_auto_exposure_speed_down", True)
@@ -1628,6 +1876,7 @@ def main() -> int:
     mi_cloud = build_lighting_assets()
     terrain_mat = build_terrain_material()
     terrain_sm = build_terrain_static_mesh(sampler, terrain_mat, grid_n=253)
+    stream_sm = build_stream_static_mesh(sampler, vars_cfg, grid_n=253)
 
     les = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
     eas = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
@@ -1639,7 +1888,7 @@ def main() -> int:
         raise RuntimeError(f"Failed to create level {MAP_PATH}")
 
     place_terrain_and_horizon(eas, terrain_sm, terrain_mat)
-    place_water_meshes(eas, vars_cfg)
+    place_water_meshes(eas, vars_cfg, stream_sm)
     scatter_valley_biomes(eas, sampler)
     configure_lighting_and_vfx(eas, mi_cloud)
 
