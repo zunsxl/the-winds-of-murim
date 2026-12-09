@@ -116,13 +116,13 @@ struct MURIMCORE_API FMurimCameraConfig
 	double MinSensitivity = 0.25;
 	double MaxSensitivity = 2.50;
 	double MaxFrameDtSec = 0.10;
-	double TitleOrbitCenterXCm = 14000.0;
-	double TitleOrbitCenterYCm = -11000.0;
-	double TitleOrbitRadiusXCm = 31000.0;
-	double TitleOrbitRadiusYCm = 31000.0;
-	double TitleOrbitInitialAngleDeg = -24.0;
+	double TitleOrbitCenterXCm = -33500.0;
+	double TitleOrbitCenterYCm = 20500.0;
+	double TitleOrbitRadiusXCm = 14000.0;
+	double TitleOrbitRadiusYCm = 14000.0;
+	double TitleOrbitInitialAngleDeg = -18.0;
 	double TitleOrbitAngularVelDegPerSec = 1.8;
-	double TitleOrbitArmLengthCm = 15500.0;
+	double TitleOrbitArmLengthCm = 15800.0;
 	double TitleOrbitPitchDeg = -24.5;
 };
 

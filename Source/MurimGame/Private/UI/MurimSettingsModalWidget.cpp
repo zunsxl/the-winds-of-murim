@@ -91,13 +91,16 @@ namespace
 	UBorder* MakeKeycapBadge(UWidgetTree* Tree, UMurimUIStyleHelper* Helper, int32 Idx, const FString& Keycap, int32 SmallPt)
 	{
 		UBorder* KeyBadge = Tree->ConstructWidget<UBorder>(UBorder::StaticClass(), FName(*FString::Printf(TEXT("CtrlBadge_%d"), Idx)));
-		KeyBadge->SetPadding(FMargin(14.0f, 5.0f));
-		KeyBadge->SetBrush(Helper->MakeNineSliceBrush(
+		KeyBadge->SetPadding(FMargin(16.0f, 4.0f));
+		FSlateBrush KeycapBrush = Helper->MakeNineSliceBrush(
 			Helper->GetTheme().KeycapBadgePath,
 			Helper->GetTheme().KeycapBadgeMargin,
 			Helper->GetTheme().PressedInk,
 			Helper->GetTheme().BronzeGold,
-			1.0f));
+			1.0f);
+		// Keep brush source proportions compact so 0.20 9-slice margins reserve 8x5.6 px corners rather than 25.6 px.
+		KeycapBrush.SetImageSize(FVector2D(40.0f, 28.0f));
+		KeyBadge->SetBrush(KeycapBrush);
 		UTextBlock* KeyText = Helper->ConstructStyledText(Tree, FName(*FString::Printf(TEXT("CtrlKey_%d"), Idx)), Keycap, SmallPt);
 		KeyText->SetJustification(ETextJustify::Center);
 		if (UBorderSlot* BadgeSlot = Cast<UBorderSlot>(KeyBadge->SetContent(KeyText)))
@@ -111,7 +114,7 @@ namespace
 	USizeBox* MakeControlsRefRow(UWidgetTree* Tree, UMurimUIStyleHelper* Helper, int32 Idx, const FMurimControlsRefRow& Info, int32 SmallPt)
 	{
 		USizeBox* RowSizer = Tree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), FName(*FString::Printf(TEXT("CtrlRowSizer_%d"), Idx)));
-		RowSizer->SetHeightOverride(38.0f);
+		RowSizer->SetHeightOverride(40.0f);
 		UHorizontalBox* Row = Tree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), FName(*FString::Printf(TEXT("CtrlRow_%d"), Idx)));
 		if (USizeBoxSlot* RowBoxSlot = Cast<USizeBoxSlot>(RowSizer->AddChild(Row)))
 		{
@@ -120,9 +123,13 @@ namespace
 		}
 
 		USizeBox* BadgeSizer = Tree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), FName(*FString::Printf(TEXT("CtrlBadgeSizer_%d"), Idx)));
-		BadgeSizer->SetMinDesiredWidth(180.0f);
-		BadgeSizer->SetMinDesiredHeight(30.0f);
-		BadgeSizer->AddChild(MakeKeycapBadge(Tree, Helper, Idx, Info.Keycap, SmallPt));
+		BadgeSizer->SetMinDesiredWidth(210.0f);
+		BadgeSizer->SetMinDesiredHeight(32.0f);
+		if (USizeBoxSlot* BadgeBoxSlot = Cast<USizeBoxSlot>(BadgeSizer->AddChild(MakeKeycapBadge(Tree, Helper, Idx, Info.Keycap, SmallPt))))
+		{
+			BadgeBoxSlot->SetHorizontalAlignment(HAlign_Fill);
+			BadgeBoxSlot->SetVerticalAlignment(VAlign_Fill);
+		}
 		if (UHorizontalBoxSlot* KeySlot = Row->AddChildToHorizontalBox(BadgeSizer))
 		{
 			KeySlot->SetPadding(FMargin(0.0f, 2.0f, 14.0f, 2.0f));
@@ -319,9 +326,9 @@ void UMurimSettingsModalWidget::BuildCameraTab(UWidgetSwitcher* Switcher, UMurim
 
 void UMurimSettingsModalWidget::BuildControlsTab(UWidgetSwitcher* Switcher, UMurimUIStyleHelper* Helper, int32 SmallPt)
 {
-	// Size ScrollBox viewport to exact integer row stride (9 x 38 px = 342 px) so no bottom row slices mid-line.
+	// Size ScrollBox viewport to exact integer row stride (9 x 40 px = 360 px) so no bottom row slices mid-line.
 	USizeBox* ScrollSizer = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("ControlsScrollSizer"));
-	ScrollSizer->SetHeightOverride(38.0f * 9.0f);
+	ScrollSizer->SetHeightOverride(40.0f * 9.0f);
 	Switcher->AddChild(ScrollSizer);
 
 	ControlsScrollBox = WidgetTree->ConstructWidget<UScrollBox>(UScrollBox::StaticClass(), TEXT("ControlsScrollBox"));

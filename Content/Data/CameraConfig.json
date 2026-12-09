@@ -32,12 +32,12 @@
   "minSensitivity": 0.25,
   "maxSensitivity": 2.50,
   "maxFrameDtSec": 0.10,
-  "titleOrbitCenterXCm": 14000.0,
-  "titleOrbitCenterYCm": -11000.0,
-  "titleOrbitRadiusXCm": 31000.0,
-  "titleOrbitRadiusYCm": 31000.0,
-  "titleOrbitInitialAngleDeg": -24.0,
+  "titleOrbitCenterXCm": -33500.0,
+  "titleOrbitCenterYCm": 20500.0,
+  "titleOrbitRadiusXCm": 14000.0,
+  "titleOrbitRadiusYCm": 14000.0,
+  "titleOrbitInitialAngleDeg": -18.0,
   "titleOrbitAngularVelDegPerSec": 1.8,
-  "titleOrbitArmLengthCm": 15500.0,
+  "titleOrbitArmLengthCm": 15800.0,
   "titleOrbitPitchDeg": -24.5
 }

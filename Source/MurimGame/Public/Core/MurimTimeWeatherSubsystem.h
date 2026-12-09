@@ -85,6 +85,7 @@ private:
 	void UpdateSkyLightAndFog(float TimeOfDay01);
 	void UpdateVfxLocation(UNiagaraComponent* Comp, const FVector& TargetLoc) const;
 	void UpdateNiagaraSystem(UNiagaraComponent* Comp, float SpawnRateScale, float SimSpeed, const FVector& WindVec) const;
+	void DeactivateInactiveWeatherVfx() const;
 	AMurimCameraRig* ResolveCameraRigCached();
 	void HandleApplicationDeactivated();
 

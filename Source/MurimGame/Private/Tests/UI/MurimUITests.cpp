@@ -1,4 +1,5 @@
 #include "Automation/MurimPlaytestHookSubsystem.h"
+#include "Blueprint/WidgetTree.h"
 #include "Camera/MurimCameraRig.h"
 #include "Camera/MurimPlayerController.h"
 #include "Components/Border.h"
@@ -427,6 +428,17 @@ bool FMurimSettingsModalAndStatesT11Test::RunTest(const FString& Parameters)
 
 	Modal->SelectTab(EMurimSettingsTab::ControlsReference);
 	TestEqual(TEXT("T-ENG-11 Controls Reference has 14 read-only rows"), Modal->GetControlsReferenceRowCount(), 14);
+	if (const UBorder* FirstBadge = Cast<UBorder>(Modal->WidgetTree->FindWidget(TEXT("CtrlBadge_0"))))
+	{
+		TestEqual(TEXT("T-ENG-11 KeycapBadge ImageSize un-squished 40x28"),
+			FVector2D(FirstBadge->Background.GetImageSize()),
+			FVector2D(40.0, 28.0));
+	}
+	if (const USizeBox* FirstBadgeSizer = Cast<USizeBox>(Modal->WidgetTree->FindWidget(TEXT("CtrlBadgeSizer_0"))))
+	{
+		TestTrue(TEXT("T-ENG-11 BadgeSizer >= 210x32 for un-clipped keycap text"),
+			FirstBadgeSizer->GetMinDesiredWidth() >= 210.0f && FirstBadgeSizer->GetMinDesiredHeight() >= 32.0f);
+	}
 
 	// Esc from Title->Settings returns to TitleScreen
 	Setup.GM->HandleEscapePressed();

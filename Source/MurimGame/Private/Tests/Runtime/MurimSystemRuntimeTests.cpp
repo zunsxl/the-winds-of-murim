@@ -180,10 +180,46 @@ bool FMurimTimeWeatherMpcT02Test::RunTest(const FString& Parameters)
 	// Winter Snow cool-white lighting immediately on ForceWeather(Snow, true) (VR-P2-01)
 	TW->ForceClockState(1, EMurimSeason::Winter, 3, 1100);
 	TW->ForceWeather(EMurimWeatherState::Snow, true);
+	TestTrue(TEXT("T-ENG-02 Winter Snow saturates SnowCover == 1.0 immediately"),
+		FMath::IsNearlyEqual(TW->GetMpcParameterSnapshot().SnowCover, 1.0f, 1e-4f));
 	if (SunComp && SkyComp)
 	{
 		TestTrue(TEXT("T-ENG-02 Snow Day Sun cool-white (B >= R)"), SunComp->GetLightColor().B >= SunComp->GetLightColor().R);
 		TestTrue(TEXT("T-ENG-02 Snow Day Sky cool-white (B > R)"), SkyComp->GetLightColor().B > SkyComp->GetLightColor().R);
+	}
+
+	// Immediate Winter -> Spring jump while paused must snap SnowCover & FrostLevel cleanly to 0 (VR2-P0-01)
+	TW->SetPaused(true);
+	TW->ForceClockState(1, EMurimSeason::Spring, 1, 200);
+	TW->ForceWeather(EMurimWeatherState::Clear, true);
+	{
+		const FMurimMpcParameterSnapshot& SpringMpc = TW->GetMpcParameterSnapshot();
+		TestEqual(TEXT("T-ENG-02 Winter->Spring immediate jump zeroes SnowCover"), SpringMpc.SnowCover, 0.0f);
+		TestEqual(TEXT("T-ENG-02 Winter->Spring immediate jump zeroes FrostLevel"), SpringMpc.FrostLevel, 0.0f);
+		TestEqual(TEXT("T-ENG-02 Winter->Spring immediate jump zeroes SnowIntensity"), SpringMpc.SnowIntensity, 0.0f);
+		TestEqual(TEXT("T-ENG-02 Winter->Spring immediate jump sets Spring SeasonIndex"), SpringMpc.SeasonIndex, 0.0f);
+	}
+
+	// Overcast / Valley Mist diffused sun, lifted cool SkyLight, and valley-scale ExponentialHeightFog (VR2-P1-02)
+	TW->SetPaused(false);
+	TW->ForceClockState(1, EMurimSeason::Spring, 2, 1100);
+	TW->ForceWeather(EMurimWeatherState::OvercastMist, true);
+	if (SunComp && SkyComp && FogComp)
+	{
+		TestTrue(TEXT("T-ENG-02 OvercastMist Sun softened to overcast range [1.35, 1.65]"),
+			SunComp->Intensity >= 1.35f && SunComp->Intensity <= 1.65f);
+		TestTrue(TEXT("T-ENG-02 OvercastMist Sun cool diffused tint (B > R)"),
+			SunComp->GetLightColor().B > SunComp->GetLightColor().R);
+		TestTrue(TEXT("T-ENG-02 OvercastMist SkyLight cool fill lifted [1.50, 1.60]"),
+			SkyComp->Intensity >= 1.50f - 1e-3f && SkyComp->Intensity <= 1.60f + 1e-3f);
+		TestTrue(TEXT("T-ENG-02 OvercastMist Fog StartDistance in [9000, 11000] cm"),
+			FogComp->StartDistance >= 9000.0f - 1.0f && FogComp->StartDistance <= 11000.0f + 1.0f);
+		TestTrue(TEXT("T-ENG-02 OvercastMist Fog density ~2.5-3.5x Clear Day"),
+			FogComp->FogDensity >= 0.0028f * 2.5f && FogComp->FogDensity <= 0.0028f * 3.6f);
+		TestTrue(TEXT("T-ENG-02 OvercastMist Fog MaxOpacity <= 0.56 (EC-11)"),
+			FogComp->FogMaxOpacity <= 0.56f + 1e-3f);
+		TestTrue(TEXT("T-ENG-02 OvercastMist Fog cool blue-silver inscattering (B > R)"),
+			FogComp->FogInscatteringLuminance.B > FogComp->FogInscatteringLuminance.R);
 	}
 
 	// Niagara pause freeze and unpause
