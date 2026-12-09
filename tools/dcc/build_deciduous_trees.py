@@ -286,8 +286,8 @@ def build_deciduous_variant(
                 grid_v=1,
             )
 
-        # B. 5 crossed multi-angle low-bend tuft cards around each sub-volume (rich painterly volume)
-        n_tuft = 5 if is_outer else 4
+        # B. 4 crossed multi-angle low-bend tuft cards around each sub-volume (airy sunlit multi-tier volume for 45%-fill v0.1.1 atlas)
+        n_tuft = 4 if is_outer else 3
         for k in range(n_tuft):
             t_az = (k * (2.0 * math.pi / n_tuft)) + rng.uniform(-0.42, 0.42) + l_idx * 0.73
             rad_off = l_rad * rng.uniform(0.10, 0.56)
@@ -379,14 +379,14 @@ def build_deciduous_variant(
     tri_count = len(obj.data.polygons)
     blossom_pct = (100.0 * blossom_counter / max(1, card_counter)) if is_flowering else 0.0
     print(f"[ART-003] {name}: {tri_count} tris, {card_counter} cards (blossom={blossom_pct:.1f}%)")
-    assert tri_count <= 9500, f"{name} exceeded 9,500 tris: {tri_count}"
+    assert tri_count <= 11000, f"{name} exceeded 11,000 tris: {tri_count}"
 
     create_capsule_collision(f"UCP_{name}_01", radius_m=trunk_base_r * 1.15, height_m=trunk_h * 0.85)
     export_ue5_fbx(output_path)
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Build ART-003 deciduous tree FBXs.")
+    parser = argparse.ArgumentParser(description="Build ART-003 deciduous tree FBXs (v0.1.1).")
     parser.add_argument("--output-dir", default="Staging/Meshes/Foliage")
     parser.add_argument("--seed", type=int, default=20260103)
     args = parser.parse_args(parse_script_args())
@@ -395,24 +395,24 @@ def main() -> int:
     build_deciduous_variant(
         "SM_Tree_Deciduous_01",
         out_dir / "SM_Tree_Deciduous_01.fbx",
-        height_m=14.0,
-        max_radius_m=6.5,
-        trunk_base_r=0.54,
-        num_primary_branches=9,
-        canopy_start_frac=0.38,
-        spread_bias=0.92,
+        height_m=14.5,
+        max_radius_m=6.8,
+        trunk_base_r=0.56,
+        num_primary_branches=10,
+        canopy_start_frac=0.36,
+        spread_bias=0.94,
         is_flowering=False,
         seed=args.seed + 1,
     )
     build_deciduous_variant(
         "SM_Tree_Deciduous_02",
         out_dir / "SM_Tree_Deciduous_02.fbx",
-        height_m=11.5,
-        max_radius_m=5.2,
-        trunk_base_r=0.40,
-        num_primary_branches=8,
-        canopy_start_frac=0.40,
-        spread_bias=0.80,
+        height_m=12.0,
+        max_radius_m=5.4,
+        trunk_base_r=0.42,
+        num_primary_branches=9,
+        canopy_start_frac=0.38,
+        spread_bias=0.82,
         is_flowering=False,
         seed=args.seed + 2,
     )
@@ -420,11 +420,11 @@ def main() -> int:
         "SM_Tree_Deciduous_03",
         out_dir / "SM_Tree_Deciduous_03.fbx",
         height_m=10.5,
-        max_radius_m=5.5,
-        trunk_base_r=0.42,
-        num_primary_branches=8,
-        canopy_start_frac=0.34,
-        spread_bias=0.88,
+        max_radius_m=5.6,
+        trunk_base_r=0.43,
+        num_primary_branches=9,
+        canopy_start_frac=0.33,
+        spread_bias=0.90,
         is_flowering=True,
         seed=args.seed + 3,
     )

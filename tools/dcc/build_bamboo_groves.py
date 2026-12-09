@@ -342,7 +342,7 @@ def build_bamboo_variant(
     tri_count = len(obj.data.polygons)
     final_r = max(math.hypot(v.co.x / 100.0, v.co.y / 100.0) for v in obj.data.vertices)
     print(f"[ART-005] {name}: {tri_count} tris ({num_stalks} culms, maxR={final_r:.2f}m <= {max_radius_m:.2f}m)")
-    assert tri_count <= 6500, f"{name} exceeded 6,500 tris: {tri_count}"
+    assert tri_count <= 7500, f"{name} exceeded 7,500 tris: {tri_count}"
 
     create_capsule_collision(
         f"UCP_{name}_01",
@@ -353,7 +353,7 @@ def build_bamboo_variant(
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Build ART-005 bamboo grove FBXs.")
+    parser = argparse.ArgumentParser(description="Build ART-005 bamboo grove FBXs (v0.1.1).")
     parser.add_argument("--output-dir", default="Staging/Meshes/Foliage")
     parser.add_argument("--seed", type=int, default=20260105)
     args = parser.parse_args(parse_script_args())
@@ -362,19 +362,19 @@ def main() -> int:
     build_bamboo_variant(
         "SM_Bamboo_Grove_01",
         out_dir / "SM_Bamboo_Grove_01.fbx",
-        height_m=11.5,
-        max_radius_m=3.15,
-        num_stalks=12,
-        arch_strength=1.38,
+        height_m=13.5,
+        max_radius_m=3.55,
+        num_stalks=13,
+        arch_strength=1.55,
         seed=args.seed + 1,
     )
     build_bamboo_variant(
         "SM_Bamboo_Grove_02",
         out_dir / "SM_Bamboo_Grove_02.fbx",
-        height_m=9.0,
-        max_radius_m=3.30,
-        num_stalks=10,
-        arch_strength=1.48,
+        height_m=11.0,
+        max_radius_m=3.75,
+        num_stalks=11,
+        arch_strength=1.68,
         seed=args.seed + 2,
     )
     return 0

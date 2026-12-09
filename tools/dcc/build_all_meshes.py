@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Orchestrate all headless Blender 5.2 mesh builds for ARCH-004 (ART-001..ART-007).
+"""Orchestrate all headless Blender 5.2 mesh builds for ARCH-004 (v0.1.1 — 30 FBXs across ART-001..008, 016..018).
 
 Loads BLENDER_BIN from .env.local (never hardcodes local user paths — SP-2).
 Handles WSL2 -> Windows path conversion via wslpath -w and redirects stdin from /dev/null.
@@ -50,7 +50,7 @@ def run_blender_script(
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Build all v0.1.0 Staging/Meshes FBXs via Blender 5.2.")
+    parser = argparse.ArgumentParser(description="Build all 30 v0.1.1 Staging/Meshes FBXs via Blender 5.2.")
     parser.add_argument("--seed", type=int, default=20260101)
     args = parser.parse_args()
 
@@ -65,7 +65,7 @@ def main() -> int:
     dcc = repo_root / "tools" / "dcc"
 
     # Ensure all staging mesh subdirectories exist before wslpath conversion
-    for subdir in ("Terrain", "Water", "Foliage", "Rocks"):
+    for subdir in ("Terrain", "Water", "Foliage", "Rocks", "Debris", "Aquatic"):
         (repo_root / "Staging" / "Meshes" / subdir).mkdir(parents=True, exist_ok=True)
 
     jobs = [
@@ -74,6 +74,8 @@ def main() -> int:
             [
                 "--output",
                 to_tool_path(repo_root / "Staging/Meshes/Terrain/SM_HorizonRidgeRing.fbx", is_win),
+                "--cloud-output",
+                to_tool_path(repo_root / "Staging/Meshes/Terrain/SM_RidgeCloudBank_01.fbx", is_win),
                 "--seed",
                 str(args.seed),
             ],
@@ -117,6 +119,15 @@ def main() -> int:
             ],
         ),
         (
+            dcc / "build_willow_trees.py",
+            [
+                "--output-dir",
+                to_tool_path(repo_root / "Staging/Meshes/Foliage", is_win),
+                "--seed",
+                str(args.seed + 15),
+            ],
+        ),
+        (
             dcc / "build_groundcover.py",
             [
                 "--output-dir",
@@ -134,12 +145,30 @@ def main() -> int:
                 str(args.seed + 6),
             ],
         ),
+        (
+            dcc / "build_woodland_debris.py",
+            [
+                "--output-dir",
+                to_tool_path(repo_root / "Staging/Meshes/Debris", is_win),
+                "--seed",
+                str(args.seed + 16),
+            ],
+        ),
+        (
+            dcc / "build_aquatic_flora.py",
+            [
+                "--output-dir",
+                to_tool_path(repo_root / "Staging/Meshes/Aquatic", is_win),
+                "--seed",
+                str(args.seed + 17),
+            ],
+        ),
     ]
 
     for script_path, extra in jobs:
         run_blender_script(blender_bin, script_path, extra, is_win)
 
-    print("[DCC] All 17 static mesh FBXs built successfully.")
+    print("[DCC] All 30 static mesh FBXs built successfully.")
     return 0
 
 
