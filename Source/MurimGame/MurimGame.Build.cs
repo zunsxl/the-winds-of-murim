@@ -31,6 +31,7 @@ public class MurimGame : ModuleRules
                 "Json",
                 "JsonUtilities",
                 "ApplicationCore",
+                "RenderCore",
                 "RHI"
             }
         );
