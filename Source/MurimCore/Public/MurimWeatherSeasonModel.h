@@ -39,9 +39,8 @@ struct MURIMCORE_API FMurimWorldEnvironmentSnapshot
 class MURIMCORE_API FMurimWeatherSeasonModel
 {
 public:
-	explicit FMurimWeatherSeasonModel(
-		const FMurimWeatherConfig& InConfig = FMurimWeatherConfig{},
-		uint64 InWorldSeed = 20260101ULL);
+	explicit FMurimWeatherSeasonModel(const FMurimWeatherConfig& InConfig = FMurimWeatherConfig{},
+	                                  uint64 InWorldSeed = 20260101ULL);
 
 	void Configure(const FMurimWeatherConfig& InConfig, uint64 InWorldSeed);
 	void ResetToSessionStart(uint64 InWorldSeed);
@@ -57,15 +56,39 @@ public:
 	/** Re-synchronizes seasonal curves and surface cover immediately after an external clock jump, even if paused. */
 	void SyncAfterClockOverride(const FMurimClockModel& Clock);
 
-	const FMurimWeatherConfig& GetConfig() const { return Config; }
-	EMurimWeatherState GetCurrentWeather() const { return CurrentWeather; }
-	EMurimWeatherState GetTargetWeather() const { return TargetWeather; }
-	EMurimWeatherState GetDisplayWeather() const { return bBlending ? TargetWeather : CurrentWeather; }
-	bool IsBlending() const { return bBlending; }
-	int32 GetBlendTickCounter() const { return BlendTickCounter; }
-	int32 GetHoldTicksRemaining() const { return HoldTicksRemaining; }
+	const FMurimWeatherConfig& GetConfig() const
+	{
+		return Config;
+	}
+	EMurimWeatherState GetCurrentWeather() const
+	{
+		return CurrentWeather;
+	}
+	EMurimWeatherState GetTargetWeather() const
+	{
+		return TargetWeather;
+	}
+	EMurimWeatherState GetDisplayWeather() const
+	{
+		return bBlending ? TargetWeather : CurrentWeather;
+	}
+	bool IsBlending() const
+	{
+		return bBlending;
+	}
+	int32 GetBlendTickCounter() const
+	{
+		return BlendTickCounter;
+	}
+	int32 GetHoldTicksRemaining() const
+	{
+		return HoldTicksRemaining;
+	}
 
-	const FMurimWorldEnvironmentSnapshot& GetSnapshot() const { return Snapshot; }
+	const FMurimWorldEnvironmentSnapshot& GetSnapshot() const
+	{
+		return Snapshot;
+	}
 
 private:
 	void StepOneTick(const FMurimClockModel& Clock, uint64 SimTickIndex);
@@ -75,7 +98,7 @@ private:
 	void StartBlendTo(EMurimWeatherState NextState);
 	void UpdateSurfaceRates(EMurimSeason Season, double SeasonElapsedDays, double BaseTickSec);
 	void UpdateWetnessAndSnow(EMurimSeason Season, double SeasonElapsedDays, EMurimWeatherState ActiveState);
-	void UpdateMistAndWind(EMurimWeatherState ActiveState, double BaseTickSec);
+	void UpdateMistAndWind(double MistTarget, double WindTarget, double BaseTickSec);
 	void ResolveAtmosphericTargets(EMurimWeatherState State, double& OutCloud, double& OutMist, double& OutWind) const;
 	void UpdateSeasonalCurves(const FMurimClockModel& Clock);
 	void UpdateSolarLunarDirections(double TimeOfDay01, double SeasonProgress);

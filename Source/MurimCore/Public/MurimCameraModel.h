@@ -45,9 +45,8 @@ struct MURIMCORE_API FMurimCameraPose
 class MURIMCORE_API FMurimCameraModel
 {
 public:
-	explicit FMurimCameraModel(
-		const FMurimCameraConfig& InCameraConfig = FMurimCameraConfig{},
-		const FMurimValleyBoundsConfig& InBoundsConfig = FMurimValleyBoundsConfig{});
+	explicit FMurimCameraModel(const FMurimCameraConfig& InCameraConfig = FMurimCameraConfig{},
+	                           const FMurimValleyBoundsConfig& InBoundsConfig = FMurimValleyBoundsConfig{});
 
 	void Configure(const FMurimCameraConfig& InCameraConfig, const FMurimValleyBoundsConfig& InBoundsConfig);
 	void SnapToHome(double InitialTerrainZCm = 0.0);
@@ -59,11 +58,23 @@ public:
 	/** Evaluates deterministic Title Screen elliptical orbit at ElapsedTitleSec. */
 	FMurimCameraPose EvaluateTitleOrbit(double ElapsedTitleSec, double TerrainZCm = 0.0) const;
 
-	const FMurimCameraConfig& GetCameraConfig() const { return CameraConfig; }
-	const FMurimValleyBoundsConfig& GetBoundsConfig() const { return BoundsConfig; }
-	const FMurimCameraPose& GetPose() const { return Pose; }
+	const FMurimCameraConfig& GetCameraConfig() const
+	{
+		return CameraConfig;
+	}
+	const FMurimValleyBoundsConfig& GetBoundsConfig() const
+	{
+		return BoundsConfig;
+	}
+	const FMurimCameraPose& GetPose() const
+	{
+		return Pose;
+	}
 
-	bool IsAutoTransitionActive() const { return bAutoTransitionActive; }
+	bool IsAutoTransitionActive() const
+	{
+		return bAutoTransitionActive;
+	}
 	double ComputeBasePitchDeg(double NormalizedZoom) const;
 
 private:
@@ -75,6 +86,7 @@ private:
 	};
 
 	bool HasDirectControlInput(const FMurimCameraInput& Input) const;
+	void BeginAutoTransition(ETransitionKind Kind, double DurationSec, double TargetYawDeg);
 	void StepAutoTransition(double FrameDt);
 	void ApplyManualControls(double FrameDt, const FMurimCameraInput& Input);
 	void ApplyWheelAndPitch(double FrameDt, const FMurimCameraInput& Input, double EffSens);

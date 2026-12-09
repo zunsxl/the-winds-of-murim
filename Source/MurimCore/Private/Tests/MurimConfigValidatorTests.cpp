@@ -4,18 +4,14 @@
 
 namespace
 {
-	constexpr EAutomationTestFlags GMurimConfigTestFlags =
-		EAutomationTestFlags::EditorContext
-		| EAutomationTestFlags::ClientContext
-		| EAutomationTestFlags::CommandletContext
-		| EAutomationTestFlags::ProductFilter;
+constexpr EAutomationTestFlags GMurimConfigTestFlags =
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext |
+    EAutomationTestFlags::CommandletContext | EAutomationTestFlags::ProductFilter;
 }
 
 // T-CORE-10: MurimConfigValidator rejects invalid schemaVersion, NaN/Inf, bad Markov rows, and out-of-range values.
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(
-	FMurimConfigT10Test,
-	"MurimCore.Config.T_CORE_10_ValidatorAndFallbacks",
-	GMurimConfigTestFlags)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimConfigT10Test, "MurimCore.Config.T_CORE_10_ValidatorAndFallbacks",
+                                 GMurimConfigTestFlags)
 
 bool FMurimConfigT10Test::RunTest(const FString& Parameters)
 {
@@ -54,6 +50,13 @@ bool FMurimConfigT10Test::RunTest(const FString& Parameters)
 	const FMurimConfigValidationResult MarkovResult = MurimConfigValidator::ValidateWeatherConfig(BadMarkov);
 	TestFalse(TEXT("T-CORE-10 Invalid Markov row sum rejected"), MarkovResult.bValid);
 	TestEqual(TEXT("T-CORE-10 Bad Markov fallback restores 0.40"), BadMarkov.MarkovTransitions[0][0][0], 0.40);
+
+	// Invalid bareness/blossom curve bounds fail and reset to defaults (prevents divide-by-zero)
+	FMurimWeatherConfig BadSeasonCurve;
+	BadSeasonCurve.BarenessSpringRecoverDays = 0.0;
+	const FMurimConfigValidationResult CurveResult = MurimConfigValidator::ValidateWeatherConfig(BadSeasonCurve);
+	TestFalse(TEXT("T-CORE-10 Zero BarenessSpringRecoverDays rejected"), CurveResult.bValid);
+	TestEqual(TEXT("T-CORE-10 Bad curve fallback restores 1.0"), BadSeasonCurve.BarenessSpringRecoverDays, 1.0);
 
 	// Out-of-range value fails and resets to defaults
 	FMurimValleyBoundsConfig BadRangeBounds;

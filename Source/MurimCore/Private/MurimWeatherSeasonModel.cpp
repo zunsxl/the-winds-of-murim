@@ -4,98 +4,91 @@
 
 namespace
 {
-	constexpr int32 StateToIndex(EMurimWeatherState State)
-	{
-		return static_cast<int32>(static_cast<uint8>(State));
-	}
+constexpr int32 StateToIndex(EMurimWeatherState State)
+{
+	return static_cast<int32>(static_cast<uint8>(State));
+}
 
-	EMurimWeatherState IndexToState(int32 Index)
-	{
-		const int32 Clamped = Index < 0 ? 0 : (Index > 3 ? 3 : Index);
-		return static_cast<EMurimWeatherState>(static_cast<uint8>(Clamped));
-	}
+EMurimWeatherState IndexToState(int32 Index)
+{
+	const int32 Clamped = Index < 0 ? 0 : (Index > 3 ? 3 : Index);
+	return static_cast<EMurimWeatherState>(static_cast<uint8>(Clamped));
+}
 
-	FMurimLinearColor LerpColor(const FMurimLinearColor& A, const FMurimLinearColor& B, double Alpha)
-	{
-		const float T = static_cast<float>(MurimCoreMath::Clamp(Alpha, 0.0, 1.0));
-		return FMurimLinearColor{
-			A.R + (B.R - A.R) * T,
-			A.G + (B.G - A.G) * T,
-			A.B + (B.B - A.B) * T,
-			1.0f
-		};
-	}
+FMurimLinearColor LerpColor(const FMurimLinearColor& A, const FMurimLinearColor& B, double Alpha)
+{
+	const float T = static_cast<float>(MurimCoreMath::Clamp(Alpha, 0.0, 1.0));
+	return FMurimLinearColor{A.R + (B.R - A.R) * T, A.G + (B.G - A.G) * T, A.B + (B.B - A.B) * T, 1.0f};
+}
 
-	double ComputeDeciduousBareness(
-		const FMurimWeatherConfig& Cfg,
-		int32 Year,
-		EMurimSeason Season,
-		double SeasonDays,
-		double DaysPerSeason)
+double ComputeDeciduousBareness(const FMurimWeatherConfig& Cfg, int32 Year, EMurimSeason Season, double SeasonDays,
+                                double DaysPerSeason)
+{
+	if (Season == EMurimSeason::Autumn && SeasonDays >= Cfg.BarenessAutumnStartDay)
 	{
-		if (Season == EMurimSeason::Autumn && SeasonDays >= Cfg.BarenessAutumnStartDay)
-		{
-			const double Span = (DaysPerSeason - Cfg.BarenessAutumnStartDay) + Cfg.BarenessWinterEndDay;
-			const double Elapsed = SeasonDays - Cfg.BarenessAutumnStartDay;
-			return Span > 0.0 ? MurimCoreMath::Clamp(Elapsed / Span, 0.0, 1.0) : 1.0;
-		}
-		if (Season == EMurimSeason::Winter)
-		{
-			if (SeasonDays >= Cfg.BarenessWinterEndDay)
-			{
-				return 1.0;
-			}
-			const double Span = (DaysPerSeason - Cfg.BarenessAutumnStartDay) + Cfg.BarenessWinterEndDay;
-			const double Elapsed = (DaysPerSeason - Cfg.BarenessAutumnStartDay) + SeasonDays;
-			return Span > 0.0 ? MurimCoreMath::Clamp(Elapsed / Span, 0.0, 1.0) : 1.0;
-		}
-		if (Year >= 2 && Season == EMurimSeason::Spring && SeasonDays < Cfg.BarenessSpringRecoverDays)
-		{
-			return MurimCoreMath::Clamp(1.0 - (SeasonDays / Cfg.BarenessSpringRecoverDays), 0.0, 1.0);
-		}
-		return 0.0;
+		const double Span = (DaysPerSeason - Cfg.BarenessAutumnStartDay) + Cfg.BarenessWinterEndDay;
+		const double Elapsed = SeasonDays - Cfg.BarenessAutumnStartDay;
+		return Span > 0.0 ? MurimCoreMath::Clamp(Elapsed / Span, 0.0, 1.0) : 1.0;
 	}
-
-	double ComputeSpringBlossom(const FMurimWeatherConfig& Cfg, int32 Year, EMurimSeason Season, double SeasonDays)
+	if (Season == EMurimSeason::Winter)
 	{
-		if (Season != EMurimSeason::Spring)
-		{
-			return 0.0;
-		}
-		if (Year >= 2 && SeasonDays < Cfg.BlossomSpringFullStartDay)
-		{
-			if (SeasonDays <= Cfg.BlossomSpringRampStartDay)
-			{
-				return 0.0;
-			}
-			const double Span = Cfg.BlossomSpringFullStartDay - Cfg.BlossomSpringRampStartDay;
-			return Span > 0.0 ? MurimCoreMath::Clamp((SeasonDays - Cfg.BlossomSpringRampStartDay) / Span, 0.0, 1.0) : 1.0;
-		}
-		if (SeasonDays < Cfg.BlossomSpringFadeStartDay)
+		if (SeasonDays >= Cfg.BarenessWinterEndDay)
 		{
 			return 1.0;
 		}
-		if (SeasonDays >= Cfg.BlossomSpringFadeEndDay)
+		const double Span = (DaysPerSeason - Cfg.BarenessAutumnStartDay) + Cfg.BarenessWinterEndDay;
+		const double Elapsed = (DaysPerSeason - Cfg.BarenessAutumnStartDay) + SeasonDays;
+		return Span > 0.0 ? MurimCoreMath::Clamp(Elapsed / Span, 0.0, 1.0) : 1.0;
+	}
+	if (Year >= 2 && Season == EMurimSeason::Spring && SeasonDays < Cfg.BarenessSpringRecoverDays)
+	{
+		return MurimCoreMath::Clamp(1.0 - (SeasonDays / Cfg.BarenessSpringRecoverDays), 0.0, 1.0);
+	}
+	return 0.0;
+}
+
+double ComputeSpringBlossom(const FMurimWeatherConfig& Cfg, int32 Year, EMurimSeason Season, double SeasonDays)
+{
+	if (Season != EMurimSeason::Spring)
+	{
+		return 0.0;
+	}
+	if (Year >= 2 && SeasonDays < Cfg.BlossomSpringFullStartDay)
+	{
+		if (SeasonDays <= Cfg.BlossomSpringRampStartDay)
 		{
 			return 0.0;
 		}
-		const double FadeSpan = Cfg.BlossomSpringFadeEndDay - Cfg.BlossomSpringFadeStartDay;
-		return FadeSpan > 0.0 ? MurimCoreMath::Clamp(1.0 - ((SeasonDays - Cfg.BlossomSpringFadeStartDay) / FadeSpan), 0.0, 1.0) : 0.0;
+		const double Span = Cfg.BlossomSpringFullStartDay - Cfg.BlossomSpringRampStartDay;
+		return Span > 0.0 ? MurimCoreMath::Clamp((SeasonDays - Cfg.BlossomSpringRampStartDay) / Span, 0.0, 1.0) : 1.0;
 	}
-
-	double ComputeFrostLevel(const FMurimWeatherConfig& Cfg, int32 Year, EMurimSeason Season, double SeasonDays)
+	if (SeasonDays < Cfg.BlossomSpringFadeStartDay)
 	{
-		if (Season == EMurimSeason::Winter)
-		{
-			return MurimCoreMath::Clamp(SeasonDays / Cfg.FrostWinterRampDays, 0.0, 1.0);
-		}
-		if (Year >= 2 && Season == EMurimSeason::Spring)
-		{
-			return MurimCoreMath::Clamp(1.0 - (SeasonDays / Cfg.FrostSpringMeltDays), 0.0, 1.0);
-		}
+		return 1.0;
+	}
+	if (SeasonDays >= Cfg.BlossomSpringFadeEndDay)
+	{
 		return 0.0;
 	}
+	const double FadeSpan = Cfg.BlossomSpringFadeEndDay - Cfg.BlossomSpringFadeStartDay;
+	return FadeSpan > 0.0
+	           ? MurimCoreMath::Clamp(1.0 - ((SeasonDays - Cfg.BlossomSpringFadeStartDay) / FadeSpan), 0.0, 1.0)
+	           : 0.0;
 }
+
+double ComputeFrostLevel(const FMurimWeatherConfig& Cfg, int32 Year, EMurimSeason Season, double SeasonDays)
+{
+	if (Season == EMurimSeason::Winter)
+	{
+		return MurimCoreMath::Clamp(SeasonDays / Cfg.FrostWinterRampDays, 0.0, 1.0);
+	}
+	if (Year >= 2 && Season == EMurimSeason::Spring)
+	{
+		return MurimCoreMath::Clamp(1.0 - (SeasonDays / Cfg.FrostSpringMeltDays), 0.0, 1.0);
+	}
+	return 0.0;
+}
+} // namespace
 
 FMurimWeatherSeasonModel::FMurimWeatherSeasonModel(const FMurimWeatherConfig& InConfig, uint64 InWorldSeed)
 {
@@ -220,7 +213,8 @@ void FMurimWeatherSeasonModel::StepOneTick(const FMurimClockModel& Clock, uint64
 	UpdateSurfaceRates(Season, Clock.GetSeasonElapsedDays(), Clock.GetConfig().BaseTickSeconds);
 
 	const int32 CycleTicks = Config.WindCycleTicks > 0 ? Config.WindCycleTicks : 7200;
-	const double Phase01 = static_cast<double>(SimTickIndex % static_cast<uint64>(CycleTicks)) / static_cast<double>(CycleTicks);
+	const double Phase01 =
+	    static_cast<double>(SimTickIndex % static_cast<uint64>(CycleTicks)) / static_cast<double>(CycleTicks);
 	const double OscDeg = Config.WindOscillationDeg * MurimCoreMath::LutSinNormalized(Phase01);
 	const double CosOsc = MurimCoreMath::LutCosDeg(OscDeg);
 	const double SinOsc = MurimCoreMath::LutSinDeg(OscDeg);
@@ -233,21 +227,20 @@ void FMurimWeatherSeasonModel::ApplyCrossSeasonGuard(EMurimSeason Season)
 {
 	if (Season == EMurimSeason::Winter)
 	{
-		const bool bNeedsGuard = (TargetWeather == EMurimWeatherState::Rain)
-			|| (!bBlending && CurrentWeather == EMurimWeatherState::Rain);
+		const bool bNeedsGuard =
+		    (TargetWeather == EMurimWeatherState::Rain) || (!bBlending && CurrentWeather == EMurimWeatherState::Rain);
 		if (bNeedsGuard)
 		{
-			const EMurimWeatherState Next = (Rng.NextDouble01() < 0.5)
-				? EMurimWeatherState::OvercastMist
-				: EMurimWeatherState::Snow;
+			const EMurimWeatherState Next =
+			    (Rng.NextDouble01() < 0.5) ? EMurimWeatherState::OvercastMist : EMurimWeatherState::Snow;
 			StartBlendTo(Next);
 			CurrentWeather = Next;
 		}
 		return;
 	}
 
-	const bool bNeedsWarmGuard = (TargetWeather == EMurimWeatherState::Snow)
-		|| (!bBlending && CurrentWeather == EMurimWeatherState::Snow);
+	const bool bNeedsWarmGuard =
+	    (TargetWeather == EMurimWeatherState::Snow) || (!bBlending && CurrentWeather == EMurimWeatherState::Snow);
 	if (bNeedsWarmGuard)
 	{
 		const double Roll = Rng.NextDouble01();
@@ -271,9 +264,7 @@ void FMurimWeatherSeasonModel::StepWeatherStateMachine(EMurimSeason Season)
 	{
 		++BlendTickCounter;
 		const double Alpha = MurimCoreMath::Clamp(
-			static_cast<double>(BlendTickCounter) / static_cast<double>(Config.WeatherBlendTicks),
-			0.0,
-			1.0);
+		    static_cast<double>(BlendTickCounter) / static_cast<double>(Config.WeatherBlendTicks), 0.0, 1.0);
 		for (int32 Idx = 0; Idx < 4; ++Idx)
 		{
 			LiveWeights[Idx] = MurimCoreMath::Lerp(StartWeights[Idx], TargetWeights[Idx], Alpha);
@@ -342,15 +333,10 @@ void FMurimWeatherSeasonModel::StartBlendTo(EMurimWeatherState NextState)
 	bBlending = true;
 }
 
-void FMurimWeatherSeasonModel::ResolveAtmosphericTargets(
-	EMurimWeatherState State,
-	double& OutCloud,
-	double& OutMist,
-	double& OutWind) const
+void FMurimWeatherSeasonModel::ResolveAtmosphericTargets(EMurimWeatherState State, double& OutCloud, double& OutMist,
+                                                         double& OutWind) const
 {
-	OutCloud = (State == EMurimWeatherState::Clear)
-		? Config.CloudTargetClear
-		: Config.CloudTargetOvercast;
+	OutCloud = (State == EMurimWeatherState::Clear) ? Config.CloudTargetClear : Config.CloudTargetOvercast;
 	OutMist = Config.MistTargetClear;
 	OutWind = Config.WindTargetClear;
 	if (State == EMurimWeatherState::OvercastMist)
@@ -375,19 +361,17 @@ void FMurimWeatherSeasonModel::UpdateSurfaceRates(EMurimSeason Season, double Se
 	const EMurimWeatherState ActiveState = GetDisplayWeather();
 
 	double CloudTarget = Config.CloudTargetClear;
-	double UnusedMist = 0.0;
-	double UnusedWind = 0.0;
-	ResolveAtmosphericTargets(ActiveState, CloudTarget, UnusedMist, UnusedWind);
+	double MistTarget = Config.MistTargetClear;
+	double WindTarget = Config.WindTargetClear;
+	ResolveAtmosphericTargets(ActiveState, CloudTarget, MistTarget, WindTarget);
 	Snapshot.CloudCoverage = MurimCoreMath::MoveTowards(Snapshot.CloudCoverage, CloudTarget, Config.CloudSlewPerTick);
 
 	UpdateWetnessAndSnow(Season, SeasonElapsedDays, ActiveState);
-	UpdateMistAndWind(ActiveState, BaseTickSec);
+	UpdateMistAndWind(MistTarget, WindTarget, BaseTickSec);
 }
 
-void FMurimWeatherSeasonModel::UpdateWetnessAndSnow(
-	EMurimSeason Season,
-	double SeasonElapsedDays,
-	EMurimWeatherState ActiveState)
+void FMurimWeatherSeasonModel::UpdateWetnessAndSnow(EMurimSeason Season, double SeasonElapsedDays,
+                                                    EMurimWeatherState ActiveState)
 {
 	double WetnessDelta = -Config.WetnessLossClearPerTick;
 	if (Season == EMurimSeason::Winter)
@@ -406,8 +390,9 @@ void FMurimWeatherSeasonModel::UpdateWetnessAndSnow(
 
 	if (Season == EMurimSeason::Winter)
 	{
-		const double AmbientFloor = Config.SnowWinterAmbientFloorMax
-			* MurimCoreMath::Clamp(SeasonElapsedDays / Config.SnowWinterAmbientRampDays, 0.0, 1.0);
+		const double AmbientFloor =
+		    Config.SnowWinterAmbientFloorMax *
+		    MurimCoreMath::Clamp(SeasonElapsedDays / Config.SnowWinterAmbientRampDays, 0.0, 1.0);
 		if (ActiveState == EMurimWeatherState::Snow)
 		{
 			Snapshot.SnowCover = MurimCoreMath::Clamp(Snapshot.SnowCover + Config.SnowGainPerTick, 0.0, 1.0);
@@ -423,16 +408,12 @@ void FMurimWeatherSeasonModel::UpdateWetnessAndSnow(
 	}
 }
 
-void FMurimWeatherSeasonModel::UpdateMistAndWind(EMurimWeatherState ActiveState, double BaseTickSec)
+void FMurimWeatherSeasonModel::UpdateMistAndWind(double MistTarget, double WindTarget, double BaseTickSec)
 {
-	double UnusedCloud = 0.0;
-	double MistTarget = Config.MistTargetClear;
-	double WindTarget = Config.WindTargetClear;
-	ResolveAtmosphericTargets(ActiveState, UnusedCloud, MistTarget, WindTarget);
-
 	Snapshot.MistDensity = MurimCoreMath::MoveTowards(Snapshot.MistDensity, MistTarget, Config.MistSlewPerTick);
 	Snapshot.WindStrength = MurimCoreMath::MoveTowards(Snapshot.WindStrength, WindTarget, Config.WindSlewPerTick);
-	Snapshot.WindTime += BaseTickSec * (Config.WindTimeBaseScale + Config.WindTimeStrengthScale * Snapshot.WindStrength);
+	Snapshot.WindTime +=
+	    BaseTickSec * (Config.WindTimeBaseScale + Config.WindTimeStrengthScale * Snapshot.WindStrength);
 }
 
 void FMurimWeatherSeasonModel::UpdateSeasonalCurves(const FMurimClockModel& Clock)
@@ -467,10 +448,10 @@ void FMurimWeatherSeasonModel::UpdateSeasonalCurves(const FMurimClockModel& Cloc
 	}
 
 	const EMurimWeatherState ActiveState = GetDisplayWeather();
-	const bool bDryAutumn = (Season == EMurimSeason::Autumn)
-		&& (ActiveState == EMurimWeatherState::Clear || ActiveState == EMurimWeatherState::OvercastMist)
-		&& (Snapshot.RainIntensity == 0.0)
-		&& (Snapshot.Wetness < Config.AutumnLeafMaxWetness);
+	const bool bDryAutumn =
+	    (Season == EMurimSeason::Autumn) &&
+	    (ActiveState == EMurimWeatherState::Clear || ActiveState == EMurimWeatherState::OvercastMist) &&
+	    (Snapshot.RainIntensity == 0.0) && (Snapshot.Wetness < Config.AutumnLeafMaxWetness);
 	Snapshot.AutumnLeafFallActive = bDryAutumn ? 1.0 : 0.0;
 
 	UpdateSolarLunarDirections(Snapshot.TimeOfDay01, Snapshot.SeasonProgress);
@@ -486,5 +467,5 @@ void FMurimWeatherSeasonModel::UpdateSolarLunarDirections(double TimeOfDay01, do
 	const double LateralTilt = 0.35 + 0.01 * SeasonTiltOffset;
 
 	Snapshot.SunDirection = MurimCoreMath::Normalize3D(AzimuthCos, LateralTilt, ElevationSin);
-	Snapshot.MoonDirection = MurimCoreMath::Normalize3D(-AzimuthCos, -LateralTilt, -ElevationSin);
+	Snapshot.MoonDirection = FMurimVec3{-Snapshot.SunDirection.X, -Snapshot.SunDirection.Y, -Snapshot.SunDirection.Z};
 }
