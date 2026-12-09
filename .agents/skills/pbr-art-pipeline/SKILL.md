@@ -18,8 +18,9 @@ Follow `docs/project-profile.md` (Section 3), `docs/decisions.md` (`PROC-003`, `
 
 `ArtSource/` (Designer 2D source art, raw inputs, terrain specs) → `Staging/` (Technical Artist deterministic `.fbx`, packed `_ORM`, 16-bit `_H16`, validated via `LINT-ART-*`) → `Content/` (headless `UnrealEditor-Cmd` batch import into `.uasset`/`.umap`).
 
-- **Designer owns:** `docs/references/` look-dev mockups (NEVER shipped), 2D production source art under `ArtSource/Concepts_2D/` (UI, icons, trim sheets, foliage cards, base textures, static fonts + `-LICENSE.txt`), `Direction` cells, and `PT-N` visual capture review.
-- **Technical Artist owns:** `tools/art/` PBR normal derivation, `_ORM` channel packing, `LINT-ART-*` validators, `tools/dcc/` Blender scripts, `tools/terrain/` generators, `tools/ue_import/` imports, Master Materials (`M_`), PCG, VFX (`NS_`), lighting, and post-process.
+- **Designer owns:** `docs/references/` look-dev mockups (NEVER shipped), 2D production source art under `ArtSource/Concepts_2D/` (UI, icons, trim sheets, foliage cards, base textures, static fonts + `-LICENSE.txt`), `Direction` cells, and side-by-side `PT-N` visual capture review (`Mode D`; locking `Tier 2` baselines only after cold `Art Reviewer` `PASS` per `PROC-004`).
+- **Technical Artist owns:** `tools/art/` PBR normal derivation, `_ORM` channel packing, `LINT-ART-*` validators, `tools/dcc/` Blender scripts (with contact-sheet render checkpoints and hybrid `ArtSource/Raw3D/` sourcing per `PROC-003`), `tools/terrain/` generators, `tools/ue_import/` imports (with bounds & look-dev swatch checks), Master Materials (`M_`), PCG, VFX (`NS_`), lighting, and post-process.
+- **Art Reviewer (`PROC-004`, mandatory cold gate for `Tier 2`):** Read-only cold visual likeness, capture framing, and provenance review comparing **every** `PT-N` capture side-by-side against locked `docs/references/vX.Y.Z/` Look-Dev boards before `tests/playtest/baselines/` are locked.
 
 ## 2. Texture Naming, Packing & Size Invariants
 
@@ -35,7 +36,7 @@ Follow `docs/project-profile.md` (Section 3), `docs/decisions.md` (`PROC-003`, `
 
 - **Original or Commercial-Licensed Only (`ART-RULE-003`):** Record every asset family, author/generator, and commercial license in `ArtSource/ART_README.md`. Static fonts (`.ttf`/`.otf`) must ship with a companion `<FontName>-LICENSE.txt`.
 - **Zero Watermarks / Zero External IP Extraction:** Never ship `docs/references/` files or copied/traced assets from *Where Winds Meet* or any other game.
-- **Angled Top-Down Camera Readability (`ART-RULE-002`):** Prioritize silhouette, value separation, and broad material readability at overview, ordinary management, and close management distances. Exclude eye-level-only detail.
+- **Angled Top-Down Camera Readability (`ART-RULE-002`):** Prioritize silhouette, opaque botanical cluster fill inside foliage card UV quadrants, value separation, outward/upward card normals (`mean normal.z > 0`), and broad material readability at overview, ordinary management, and close management distances. Exclude eye-level-only detail.
 - **Stage 3 Celestial Direction (`ART-RULE-004`):** Pale-stone floating courts, familiar pavilion roofs, selective gold ornament, and controlled amber-jade/gold radiant geometry — not dark cosmic-ink crags.
 
 ## 4. Validation & Quality Gates

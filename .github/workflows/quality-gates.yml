@@ -3,6 +3,8 @@ name: Deterministic Quality Gates
 on:
   push:
     branches: [main, "v*-spec", "v*-impl"]
+  pull_request:
+    branches: [main, "v*-spec", "v*-impl"]
 
 jobs:
   quality-gates:
@@ -23,3 +25,58 @@ jobs:
 
       - name: Run repository security-privacy gate
         run: python quality-gates/run_gates.py security-privacy
+
+      - name: Check branch hygiene (no impl art-review reports on v*-spec)
+        if: github.event_name == 'pull_request' && startsWith(github.head_ref, 'v') && endsWith(github.head_ref, '-spec')
+        shell: bash
+        run: |
+          set -euo pipefail
+          bad_files="$(git diff --name-only "${{ github.event.pull_request.base.sha }}...${{ github.event.pull_request.head.sha }}" -- 'tests/playtest/*art-review*.md' 'tests/playtest/baselines/**')"
+          if [[ -n "${bad_files}" ]]; then
+            echo "ERROR: Implementation review/baseline files must live on vX.Y.Z-impl, not ${GITHUB_HEAD_REF}:" >&2
+            echo "${bad_files}" >&2
+            exit 1
+          fi
+
+      - name: Run PR diff code-quality and correctness-maintainability gates
+        if: github.event_name == 'pull_request'
+        run: |
+          python quality-gates/run_gates.py code-quality correctness-maintainability security-privacy \
+            --base "${{ github.event.pull_request.base.sha }}" \
+            --head "${{ github.event.pull_request.head.sha }}"
+
+      - name: Validate modified version specs
+        if: github.event_name == 'pull_request'
+        shell: bash
+        run: |
+          set -euo pipefail
+          mapfile -t specs < <(git diff --name-only --diff-filter=ACMR "${{ github.event.pull_request.base.sha }}...${{ github.event.pull_request.head.sha }}" -- 'docs/specs/v*.md')
+          for spec in "${specs[@]}"; do
+            echo "Validating spec: ${spec}"
+            if [[ "${spec}" == *-technical-spec.md || "${spec}" == *-technical.md ]]; then
+              python quality-gates/run_gates.py requirements-architecture security-privacy --spec "${spec}"
+            else
+              python quality-gates/run_gates.py product-spec art-inventory --spec "${spec}"
+              if grep -qiE '^##[[:space:]]+(Implementation tickets|Test plan|Overview)\b' "${spec}"; then
+                python quality-gates/run_gates.py requirements-architecture security-privacy --spec "${spec}"
+              fi
+            fi
+          done
+
+      - name: Validate staged art deliverables when Staging/ or ArtSource/ changed
+        if: github.event_name == 'pull_request'
+        shell: bash
+        run: |
+          set -euo pipefail
+          art_changed="$(git diff --name-only --diff-filter=ACMR "${{ github.event.pull_request.base.sha }}...${{ github.event.pull_request.head.sha }}" -- 'ArtSource/**' 'Staging/**')"
+          if [[ -z "${art_changed}" ]]; then
+            echo "No ArtSource/ or Staging/ changes in PR; skipping art-quality."
+            exit 0
+          fi
+          tech_spec="$(find docs/specs -maxdepth 1 -name 'v*-technical-spec.md' | sort -V | tail -n 1 || true)"
+          if [[ -z "${tech_spec}" ]]; then
+            echo "No technical spec found; skipping art-quality."
+            exit 0
+          fi
+          git lfs pull --include="ArtSource/**,Staging/**"
+          python quality-gates/run_gates.py art-quality --spec "${tech_spec}"

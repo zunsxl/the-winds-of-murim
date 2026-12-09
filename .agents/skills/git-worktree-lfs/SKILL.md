@@ -37,7 +37,9 @@ git worktree remove ../twom-ARCH-001
 
 ## 2. File Ownership & Binary/LFS Lock Rules
 
-- **Strict `Owns` / `Shared edits` Audit:** Before committing on a ticket branch, run `git diff --name-only <base-sha>...HEAD` and verify every changed path is in your ticket's `Owns` or `Shared edits` list. Revert any accidental extra edits.
+- **Strict `Owns` / `Shared edits` Audit & Contract Fidelity:** Before committing on a ticket branch, run `git diff --name-only <base-sha>...HEAD` and verify every changed path is in your ticket's `Owns` or `Shared edits` list. Revert any accidental extra edits. **Never silently downgrade a contracted engine architecture** (e.g., replacing a contracted `ALandscape` with a coarse `StaticMesh`) just to stay inside an incomplete `Owns` list—block and escalate to the Orchestrator / Software Architect.
+- **WorldPartition OFPA Ownership:** Any ticket owning a WorldPartition `.umap` (`Content/Maps/<Level>.umap`) must also include `Content/__ExternalActors__/Maps/<Level>/` and `Content/__ExternalObjects__/Maps/<Level>/` in `Owns`.
+- **Review & Baseline Branch Hygiene:** Visual/art review records (`tests/playtest/vX.Y.Z-visual-review.md`, `tests/playtest/vX.Y.Z-art-review-vN.md`) and locked `tests/playtest/baselines/` belong strictly on `vX.Y.Z-impl`, never on `vX.Y.Z-spec`.
 - **Zero Parallel Binary Collisions:** Never let two concurrent worktrees edit the same binary/LFS asset (`.umap`, `.uasset`, `.blend`, `.terrain`, source `.png`). Isolate parallel level work into separate WorldPartition Data Layers or Sublevels, or serialize them across Execution Plan groups.
 - **Git LFS Tracking (`.gitattributes`):** Ensure Git LFS is initialized (`git lfs install --local`) and tracks:
   `*.uasset`, `*.umap`, `*.fbx`, `*.glb`, `*.blend`, `*.terrain`, `*.png`, `*.exr`, `*.tga`, `*.wav`.

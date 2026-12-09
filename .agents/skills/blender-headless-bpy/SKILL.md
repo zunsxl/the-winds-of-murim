@@ -29,7 +29,7 @@ Always separate script arguments after `--` and parse `sys.argv[sys.argv.index("
 Every exported static or skeletal mesh must satisfy:
 - **Coordinate System & Units:** **Z-up**, **X-forward**, **centimeters** (`scene.unit_settings.system = 'METRIC'`, `scale_length = 0.01`, `UnitScaleFactor = 1.0` in FBX).
 - **FBX Format:** **Binary FBX 7.4+** (`bpy.ops.export_scene.fbx` defaults to binary; ASCII FBX fails `art-quality`).
-- **Topology:** Triangulated (`use_mesh_modifiers = True`, explicit `Triangulate` modifier or `bmesh.ops.triangulate`), clean normals, zero non-manifold/degenerate zero-area faces.
+- **Topology & Normals:** Triangulated (`use_mesh_modifiers = True`, explicit `Triangulate` modifier or `bmesh.ops.triangulate`), clean normals, zero non-manifold/degenerate zero-area faces. **Foliage Card Normal Invariant (`AQ-5`):** Leaf/needle/bamboo cards must orient outward and upward (`mean normal.z > 0.0`, never downward `-Z` cross-products that face away from sunlight and shade dark blue under `SkyLight`); `art-quality` `AQ-5` rejects foliage FBX meshes with `mean_normal_up < -0.15`.
 - **Pivot:** Bottom-center at world origin `(0, 0, 0)` unless the spec's Part 1 contract specifies otherwise. Apply all transforms (`location`, `rotation`, `scale`) before export.
 - **UV Channels:**
   - `UVMap` (UV0): Strictly within `[0, 1]` bounds (checked by `art-quality` `uv0_in_0_1`) matching the spec's texel density target.
@@ -51,10 +51,13 @@ Bundle UE5 collision hulls in the same FBX alongside the render mesh `SM_<Name>`
 - Use `mesh.color_attributes.new(name="WindWeights", type='BYTE_COLOR', domain='CORNER')` instead of legacy `vertex_colors`.
 - Seed any procedural variation explicitly from a CLI `--seed` integer (never wall-clock randomness).
 - Exit with non-zero status on any assertion failure (`sys.exit(1)`).
+- **Hybrid 3D Sourcing (`PROC-003`):** For hero `Tier 2: Production` organic/sculptural assets (gnarled pines, bamboo, fractured cliffs, characters), either iterate with rendered visual inspection until silhouettes match `docs/references/vX.Y.Z/` OR clean/process approved commercially licensed / CC0 base meshes under `ArtSource/Raw3D/` (`ART-RULE-003`) deterministically via `bpy` (UV/trim mapping, `WindWeights`, LODs, `UCX_`). Never ship blind one-shot procedural math (e.g., displaced icosphere boulders or sparse stick-figure pines).
 
-## 5. Verification
+## 5. Mandatory Render Checkpoint & Verification (`Tier 2: Production`)
 
-Validate exported FBX files in `Staging/` against the spec's Art Delivery Contract before UE5 import:
+Before exporting final FBXs or marking a DCC ticket complete:
+1. **Headless Blender Contact-Sheet Render (`Saved/Previews/`):** Render non-committed angled top-down (`45°`) and side-elevation previews (EEVEE/Cycles) of every mesh with its real albedo/alpha texture and inspect them side-by-side against locked `docs/references/vX.Y.Z/` Look-Dev boards. Confirm silhouette massing, card density, rock fracture, UV projection (no polar pinching), and outward/upward normal shading before committing.
+2. **Staging Gate:** Validate exported FBX files in `Staging/` against the spec's Art Delivery Contract before UE5 import:
 
 ```bash
 .venv/bin/python quality-gates/run_gates.py art-quality \

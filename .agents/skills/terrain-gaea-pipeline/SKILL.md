@@ -39,8 +39,9 @@ Check exit status strictly and verify every expected `_H16` and mask file exists
 ## 3. UE5 WorldPartition Landscape Sizing & Height Invariants
 
 Use valid Unreal Engine Landscape resolutions so WorldPartition streaming grids align without seam stretching:
-- Recommended component grid resolutions: `505×505`, `1009×1009`, `2017×2017`, `4033×4033`, or `8129×8129` (must stay `<= 8192` per `project-profile.md` texture max size).
-- **16-Bit Precision:** Export strictly 16-bit unsigned integer grayscale (`0..65535`, PNG color type 0, bit depth 16). Never quantize heightmaps through 8-bit buffers (causes stair-stepping).
+- Recommended component grid resolutions: `505×505`, `1009×1009`, `2017×2017`, `2521×2521` (`20×20` WorldPartition components), `4033×4033`, or `8129×8129` (must stay `<= 8192` per `project-profile.md` texture max size).
+- **16-Bit Precision & No Periodic Striping:** Export strictly 16-bit unsigned integer grayscale (`0..65535`, PNG color type 0, bit depth 16). Never quantize heightmaps through 8-bit buffers (causes stair-stepping) and never add periodic sine-wave elevation stepping (`sin(height_m / period)`) onto slopes (creates artificial horizontal washboard/zebra striping).
+- **Streambed Carve Depth:** Carve water troughs deep enough (`>= 100–160 cm` below water surface) so water `DepthFade` renders genuine translucent depth/reflection and terrain triangles never poke diagonally through shorelines.
 - **Z-Scale Documentation:** Record exact UE5 Landscape Z-scale (`cm`) and XY vertex spacing in the terrain vars JSON and spec contract so Gameplay (`MurimCore` / `MurimGame`) and Technical Art share identical elevation bounds.
 
 ## 4. Python Erosion & Heightmap Scripts (`tools/terrain/`)
@@ -48,6 +49,7 @@ Use valid Unreal Engine Landscape resolutions so WorldPartition streaming grids 
 - Accept `--seed`, `--config`, and `--output` CLI arguments; produce bit-identical `_H16` outputs for identical inputs.
 - Avoid hidden global RNG or timestamp-dependent filenames.
 - Keep `ArtSource/Terrain/*.terrain` tracked via Git LFS (`.gitattributes`).
+- **Shaded-Relief Preview Checkpoint (`Tier 2`):** Render a non-committed hillshade / slope / biome-mask preview PNG to `Saved/Previews/` and visually inspect it against the locked valley composition outline (`docs/references/vX.Y.Z/`) to confirm zero zebra striping, clean streambed/pool troughs, and exact landmark placement before committing.
 - Verify heightmap dimensions, 16-bit depth, and channel count with `art-quality`:
 
 ```bash

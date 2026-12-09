@@ -843,6 +843,7 @@ def _make_fbx(
     quad: bool = False,
     up_axis: int = 2,
     has_normals: bool = True,
+    normal_vec: tuple[float, float, float] = (0.0, 0.0, 1.0),
     uv_range: tuple[float, float] = (0.0, 1.0),
     mesh_count: int = 1,
     material_count: int = 1,
@@ -871,7 +872,7 @@ def _make_fbx(
             ])
             indices.extend([base, base + 1, ~(base + 2)])
             uvs.extend([uv_range[0], uv_range[0], uv_range[1], uv_range[0], uv_range[0], uv_range[1]])
-            normals.extend([0.0, 0.0, 1.0] * 3)
+            normals.extend(list(normal_vec) * 3)
     if up_axis == 2:
         # Rotate the Y-up authoring frame to Z-up: (x, y, z) -> (x, -z, y)
         verts = [c for i in range(0, len(verts), 3) for c in (verts[i], -verts[i + 2], verts[i + 1])]
@@ -1569,6 +1570,39 @@ Source files go under `Staging/`.
             _write(repo, "Source/MurimCore/Private/Tests/CoreTests.cpp", "// Covers T-CORE-10\n")
             rc_rep = run_correctness_maintainability_gate(repo, spec_path=spec)
             self.assertTrue(any(f.check_id == "RC-8" and "T-CORE-1" in f.message for f in rc_rep.findings), rc_rep.to_markdown())
+
+    def test_aq5_rejects_inverted_downward_foliage_normals(self) -> None:
+        spec_txt = """# Spec
+## Art delivery contracts
+Source files go under `Staging/`.
+### ART-004 Mountain Pine
+- **Destination:** `Staging/Meshes/Foliage/`
+| File | Height | Triangles |
+|---|---|---|
+| `SM_Tree_Pine_01.fbx` | 1.8 m | ≤ 500 |
+"""
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            spec = repo / "v0.1.0-technical-spec.md"
+            spec.write_text(spec_txt, encoding="utf-8")
+            foliage_dir = repo / "Staging" / "Meshes" / "Foliage"
+            foliage_dir.mkdir(parents=True)
+
+            # Downward-facing normals (Z = -0.85) must FAIL AQ-5
+            bad_fbx = _make_fbx(height_m=1.8, min_y_m=0.0, normal_vec=(0.0, 0.2, -0.85))
+            (foliage_dir / "SM_Tree_Pine_01.fbx").write_bytes(bad_fbx)
+            bad_rep = run_art_quality_gate(spec, repo)
+            self.assertEqual(bad_rep.decision, "FAIL", bad_rep.to_markdown())
+            self.assertTrue(
+                any(f.check_id == "AQ-5" and "downward-pointing" in f.message for f in bad_rep.findings),
+                bad_rep.to_markdown(),
+            )
+
+            # Upward-facing normals (Z = +0.85) must PASS AQ-5
+            good_fbx = _make_fbx(height_m=1.8, min_y_m=0.0, normal_vec=(0.0, 0.2, 0.85))
+            (foliage_dir / "SM_Tree_Pine_01.fbx").write_bytes(good_fbx)
+            good_rep = run_art_quality_gate(spec, repo)
+            self.assertEqual(good_rep.decision, "PASS", good_rep.to_markdown())
 
 
 ART_CONTRACT_SPRITE_SPEC = """# The Winds of Murim v0.3.0 · Technical spec

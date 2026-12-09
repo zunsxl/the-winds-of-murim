@@ -26,7 +26,7 @@ Single technical source of truth for *The Winds of Murim* across all agent profi
 
 ### Build Targets & Dev Hooks
 - **`DevelopmentEditor`:** Local builds and headless Python asset-import commandlets.
-- **`Test`:** Packaged build used exclusively by automated `PT-N` playtests. Enables dev automation hooks (seed forcing, camera placement, time/weather overrides, telemetry dumps, input injection).
+- **`Test` (or `Development` on Epic Launcher binary UE 5.8 builds):** Packaged build used exclusively by automated `PT-N` playtests. Enables dev automation hooks (seed forcing, camera placement, time/weather overrides, telemetry dumps, input injection). Epic Launcher binary distributions omit `Test`; when `RunUAT -targetconfig=Test` is unsupported, use `Development` while still compiling out all dev hooks from `Shipping`.
 - **`Shipping`:** Production build. All dev controls, cheats, automation consoles, and verbose debug logs **must** compile out via `#if !UE_BUILD_SHIPPING`.
 
 ---
@@ -55,7 +55,7 @@ Single technical source of truth for *The Winds of Murim* across all agent profi
 │   ├── Entities/                # Characters, Props, Interactables
 │   ├── VFX/                     # Niagara Systems (NS_)
 │   ├── UI/                      # Widgets, Icons, Fonts
-│   └── Maps/                    # Persistent levels + Data Layers / Sublevels (isolated per ticket)
+│   └── Maps/                    # Persistent levels + Data Layers / Sublevels (WorldPartition OFPA tickets must also own Content/__ExternalActors__/Maps/<Level>/ & Content/__ExternalObjects__/Maps/<Level>/)
 ├── tools/
 │   ├── verify-all.sh            # SHA-stamped focused & full verification wrapper
 │   ├── terrain/                 # Python 16-bit heightmap & hydraulic/thermal erosion generators
@@ -91,7 +91,8 @@ Single technical source of truth for *The Winds of Murim* across all agent profi
 - **Unreal Naming Prefixes & Channel Suffixes:**
   - `T_` (textures), `SM_` (static meshes), `SK_` (skeletal meshes), `M_` (Master Materials), `MI_` (Material Instances), `MF_` (Material Functions), `NS_` (Niagara Systems), `UCX_` / `UBX_` / `UCP_` / `USP_` (UE5 collision hulls bundled in static mesh FBX exports).
   - Texture suffixes: `_D` (albedo/diffuse, sRGB), `_N` (tangent-space normal map, `Normalmap` compression, sRGB off), `_ORM` (AO / Roughness / Metallic, `Masks` compression, sRGB off), `_H16` (16-bit grayscale heightmap).
-- **FBX & Texture Invariants:** Z-up, X-forward, centimeters (`UnitScaleFactor = 1.0`), binary FBX 7.4+, triangulated, UV0 inside `[0, 1]`, bottom-center pivot unless contracted otherwise; power-of-two PNGs for mipmapped World/Effects textures (UI/no-mip sprites may be non-POT), max size `<= 8192`.
+- **FBX & Texture Invariants:** Z-up, X-forward, centimeters (`UnitScaleFactor = 1.0`), binary FBX 7.4+, triangulated, UV0 inside `[0, 1]`, bottom-center pivot unless contracted otherwise; foliage leaf cards must maintain outward/upward vertex normals (mean `normal.z > 0` on leaf cards so sky/sun shading is never inverted); power-of-two PNGs for mipmapped World/Effects textures (UI/no-mip sprites may be non-POT), max size `<= 8192`.
+- **Intermediate Render Checkpoints (`Tier 2: Production`):** Before merging `ARCH-NNN` tickets that produce 3D meshes, Master Materials/VFX, or UI chrome, authors generate non-committed visual preview sheets under gitignored `Saved/Previews/` (Blender orthographic/angled top-down mesh contact sheets, UE5 material/season/VFX look-dev swatches, and standalone UI state sheets) and inspect them side-by-side against `docs/references/vX.Y.Z/` Look-Dev boards.
 
 ---
 

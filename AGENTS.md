@@ -11,11 +11,12 @@ Authoritative technical and product references for every Antigravity session in 
 Select a role via `/agents`, `agy --agent <name>`, or `invoke_subagent`:
 - `product-manager` — Vision, roadmap, product specs & `ART-XXX` scope inventories (`docs/specs/vX.Y.Z.md`).
 - `software-architect` — Companion technical specs (`docs/specs/vX.Y.Z-technical-spec.md` on `vX.Y.Z-spec`): quantitative balance, `MurimCore`/`MurimGame` architecture, 3-part `ART-XXX` contracts, `ARCH-NNN` tickets, and `T-*`/`LINT-ART-*`/`PT-*` test plans.
-- `designer` — `docs/art-direction.md`, A/B/C look-dev mockups (`docs/references/`), `ART-XXX` look lock (`docs/specs/vX.Y.Z.md`), 2D `ArtSource/` delivery, and `PT-N` capture sign-off.
-- `orchestrator` — Executes approved `docs/specs/vX.Y.Z-technical-spec.md` Execution Plans (paired with `docs/specs/vX.Y.Z.md`) on `vX.Y.Z-impl`: audits `Owns`/`Shared edits`, cuts isolated per-ticket worktrees, dispatches headless `agy` child agents with role models, enforces Exclusive Hardware Verification, audits diffs/reports, and merges verified branches in group order.
-- `implementer` — Headless `MurimCore` C++20, `MurimGame` runtime/UI, Part 2 coupling hooks, `Content/Data/*.json`, and `T-*`/`PT-*` harnesses in isolated worktrees.
-- `technical-artist` — Headless Blender `bpy`, Gaea/terrain, `_ORM` packing, `LINT-ART-*`, headless UE5 Python import, Master Materials, PCG, VFX, and lighting.
-- `art-reviewer` — Read-only independent likeness & provenance review (`PROC-004`, owner-assigned only).
+- `designer` — `docs/art-direction.md`, A/B/C look-dev mockups (`docs/references/`), `ART-XXX` look lock (`docs/specs/vX.Y.Z.md`), 2D `ArtSource/` delivery, and side-by-side `PT-N` capture review (promoting `Tier 2` baselines only after cold `Art Reviewer` `PASS`).
+- `orchestrator` — Executes approved `docs/specs/vX.Y.Z-technical-spec.md` Execution Plans (paired with `docs/specs/vX.Y.Z.md`) on `vX.Y.Z-impl`: audits prerequisites, `Owns`/`Shared edits`, intermediate render checkpoints, and `"Proposed Material Decisions"` against `DEC-*`/contracts, cuts isolated per-ticket worktrees, dispatches headless `agy` child agents with high-tier role models, enforces Exclusive Hardware Verification and mandatory cold `Art Reviewer` (`PROC-004`) before `Tier 2` baseline locks, and merges verified branches in group order.
+- `implementer` — Headless `MurimCore` C++20, `MurimGame` runtime/UI (with UI render checkpoints), Part 2 coupling hooks, `Content/Data/*.json`, and `T-*`/`PT-*` harnesses in isolated worktrees.
+- `technical-artist` — Headless Blender `bpy` (with contact-sheet render checkpoints & hybrid `ArtSource/Raw3D/` sourcing), Gaea/terrain, `_ORM` packing, `LINT-ART-*`, headless UE5 Python import (with bounds & look-dev swatch checks), Master Materials, PCG, VFX, and lighting.
+- `art-reviewer` — Mandatory read-only cold likeness, framing & provenance review (`PROC-004`) before locking `Tier 2: Production` baselines.
+- `code-reviewer` — Active engineering code review across C++20, Python/shell tooling, tests, and JSON configs: enforces strong engineering practices, eliminates redundancy (DRY), optimizes hot paths, verifies via quality gates/tests, and pushes fixes & reviews to PRs.
 
 ## Workspace Skills (`.agents/skills/`)
 

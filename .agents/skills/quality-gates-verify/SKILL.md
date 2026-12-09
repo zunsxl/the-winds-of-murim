@@ -52,9 +52,11 @@ Use the project Python venv (`.venv/bin/python` on Linux/macOS, `.venv\Scripts\p
 # 5. Repository-wide Security & Privacy Scan (CI / Pre-commit)
 .venv/bin/python quality-gates/run_gates.py security-privacy
 
-# 6. Quality Gate Self-Test Suite (43 unit tests)
+# 6. Quality Gate Self-Test Suite (unit tests incl. AQ-5 inverted foliage normal check)
 .venv/bin/python -m unittest discover -s quality-gates/tests -v
 ```
+
+> **Visual Gate Reminder (`PROC-004`):** Automated `art-quality` / `LINT-ART-*` (`PASS`) verifies deterministic metadata, UV/bounds, and upward foliage normal orientation (`AQ-5`), **not** aesthetic likeness. Every `Tier 2: Production` release still requires intermediate render checkpoints (`Saved/Previews/`) plus a **cold independent `Art Reviewer` `PASS`** on `vX.Y.Z-impl` before locking `tests/playtest/baselines/`.
 
 Add `--format json` for CI or machine-readable consumption.
 

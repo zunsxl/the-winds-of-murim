@@ -51,12 +51,14 @@ Inside `Source/MurimCore/` (non-test files):
 ## 4. Build Targets & Dev Hooks (`SP-4`, `PROC-002`)
 
 - **`DevelopmentEditor`:** Local iteration and headless Python import commandlets.
-- **`Test`:** Packaged Win64 build used exclusively by automated `PT-N` playtests (`Assert`, `Measure`, `Capture`). Enables seed forcing, deterministic camera placement, time/weather overrides, telemetry dumps, and input injection.
+- **`Test` (or `Development` when Epic Launcher binary UE omits `Test`):** Packaged Win64 build used exclusively by automated `PT-N` playtests (`Assert`, `Measure`, `Capture`). Enables seed forcing, deterministic camera placement, time/weather overrides, telemetry dumps, and input injection.
 - **`Shipping`:** Production build. Wrap all dev/automation hooks, cheats, and verbose debug logs in `#if !UE_BUILD_SHIPPING`. Never set `bUseLoggingInShipping = true`, `bUseChecksInShipping = true`, or `ALLOW_CONSOLE_IN_SHIPPING=1` in game `*.Target.cs`.
 
 ## 5. Automated Testing & Playtests (`RC-7..9`)
 
 - Place tests under `Source/*/Private/Tests/` (or `*Test.cpp` / `*Tests.cpp` / `*Spec.cpp`) and reference every spec check ID (`T-CORE-01`, `T-ENG-01`, `PT-01`) directly in the test name or comment.
+- **UI Render Checkpoint (`Tier 2`):** Never rely solely on headless widget-tree tests (`T-ENG-*`) for UMG UI tickets. Capture and inspect a rendered UI state sheet (`Saved/Previews/`) verifying single-layered 9-slice state textures (no double-stacked border clipping), corner fretwork/edge clearance at `1280×720`, crisp divider proportions, zero duplicated labels, and all contracted control states + custom cursors.
+- **`PT-*` Capture Coverage & Bookmark Calibration:** Verify every `PT-N` script covers 100% of contracted states, landmarks, lighting phases, sky/horizon views, control states, and cursors; recalibrate camera bookmarks once the level exists so captures frame contracted landmarks and horizon instead of staring steeply into valley walls.
 - Never disable or weaken tests (`EAutomationTestFlags::Disabled`, `xIt`, `xDescribe`, blanket `AddExpectedError`).
 - Run focused checks via:
   ```bash
