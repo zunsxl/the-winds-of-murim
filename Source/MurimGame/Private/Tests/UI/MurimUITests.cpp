@@ -428,16 +428,41 @@ bool FMurimSettingsModalAndStatesT11Test::RunTest(const FString& Parameters)
 
 	Modal->SelectTab(EMurimSettingsTab::ControlsReference);
 	TestEqual(TEXT("T-ENG-11 Controls Reference has 14 read-only rows"), Modal->GetControlsReferenceRowCount(), 14);
+	if (const UMurimUIStyleHelper* ThemeHelper = Setup.UI->GetStyleHelper())
+	{
+		const FMargin& KeycapMargin = ThemeHelper->GetTheme().KeycapBadgeMargin;
+		TestTrue(TEXT("T-ENG-11 UIThemeConfig KeycapBadgeMargin == 0.10"),
+			FMath::IsNearlyEqual(KeycapMargin.Left, 0.10f, 1e-4f)
+			&& FMath::IsNearlyEqual(KeycapMargin.Top, 0.10f, 1e-4f)
+			&& FMath::IsNearlyEqual(KeycapMargin.Right, 0.10f, 1e-4f)
+			&& FMath::IsNearlyEqual(KeycapMargin.Bottom, 0.10f, 1e-4f));
+	}
 	if (const UBorder* FirstBadge = Cast<UBorder>(Modal->WidgetTree->FindWidget(TEXT("CtrlBadge_0"))))
 	{
-		TestEqual(TEXT("T-ENG-11 KeycapBadge ImageSize un-squished 40x28"),
-			FVector2D(FirstBadge->Background.GetImageSize()),
-			FVector2D(40.0, 28.0));
+		const FMargin& BadgeMargin = FirstBadge->Background.Margin;
+		TestTrue(TEXT("T-ENG-11 KeycapBadge 9-slice Margin == 0.10"),
+			FMath::IsNearlyEqual(BadgeMargin.Left, 0.10f, 1e-4f)
+			&& FMath::IsNearlyEqual(BadgeMargin.Top, 0.10f, 1e-4f)
+			&& FMath::IsNearlyEqual(BadgeMargin.Right, 0.10f, 1e-4f)
+			&& FMath::IsNearlyEqual(BadgeMargin.Bottom, 0.10f, 1e-4f));
+		const FMargin BadgePadding = FirstBadge->GetPadding();
+		TestTrue(TEXT("T-ENG-11 KeycapBadge padding == (14, 4)"),
+			FMath::IsNearlyEqual(BadgePadding.Left, 14.0f, 0.1f)
+			&& FMath::IsNearlyEqual(BadgePadding.Top, 4.0f, 0.1f)
+			&& FMath::IsNearlyEqual(BadgePadding.Right, 14.0f, 0.1f)
+			&& FMath::IsNearlyEqual(BadgePadding.Bottom, 4.0f, 0.1f));
 	}
 	if (const USizeBox* FirstBadgeSizer = Cast<USizeBox>(Modal->WidgetTree->FindWidget(TEXT("CtrlBadgeSizer_0"))))
 	{
-		TestTrue(TEXT("T-ENG-11 BadgeSizer >= 210x32 for un-clipped keycap text"),
-			FirstBadgeSizer->GetMinDesiredWidth() >= 210.0f && FirstBadgeSizer->GetMinDesiredHeight() >= 32.0f);
+		TestTrue(TEXT("T-ENG-11 BadgeSizer == 228x32 for un-clipped keycap text"),
+			FirstBadgeSizer->GetWidthOverride() >= 228.0f
+			&& FirstBadgeSizer->GetMinDesiredWidth() >= 228.0f
+			&& FMath::IsNearlyEqual(FirstBadgeSizer->GetHeightOverride(), 32.0f, 0.1f));
+	}
+	if (const USizeBox* FirstRowSizer = Cast<USizeBox>(Modal->WidgetTree->FindWidget(TEXT("CtrlRowSizer_0"))))
+	{
+		TestTrue(TEXT("T-ENG-11 ControlsRowSizer HeightOverride == 40"),
+			FMath::IsNearlyEqual(FirstRowSizer->GetHeightOverride(), 40.0f, 0.1f));
 	}
 
 	// Esc from Title->Settings returns to TitleScreen

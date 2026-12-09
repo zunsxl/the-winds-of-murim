@@ -91,15 +91,17 @@ namespace
 	UBorder* MakeKeycapBadge(UWidgetTree* Tree, UMurimUIStyleHelper* Helper, int32 Idx, const FString& Keycap, int32 SmallPt)
 	{
 		UBorder* KeyBadge = Tree->ConstructWidget<UBorder>(UBorder::StaticClass(), FName(*FString::Printf(TEXT("CtrlBadge_%d"), Idx)));
-		KeyBadge->SetPadding(FMargin(16.0f, 4.0f));
+		KeyBadge->SetPadding(FMargin(14.0f, 4.0f));
+		const FMargin KeycapMargin = Helper->DidLoadFromDisk()
+			? Helper->GetTheme().KeycapBadgeMargin
+			: FMargin(0.10f);
 		FSlateBrush KeycapBrush = Helper->MakeNineSliceBrush(
 			Helper->GetTheme().KeycapBadgePath,
-			Helper->GetTheme().KeycapBadgeMargin,
+			KeycapMargin,
 			Helper->GetTheme().PressedInk,
 			Helper->GetTheme().BronzeGold,
 			1.0f);
-		// Keep brush source proportions compact so 0.20 9-slice margins reserve 8x5.6 px corners rather than 25.6 px.
-		KeycapBrush.SetImageSize(FVector2D(40.0f, 28.0f));
+		KeycapBrush.Margin = KeycapMargin;
 		KeyBadge->SetBrush(KeycapBrush);
 		UTextBlock* KeyText = Helper->ConstructStyledText(Tree, FName(*FString::Printf(TEXT("CtrlKey_%d"), Idx)), Keycap, SmallPt);
 		KeyText->SetJustification(ETextJustify::Center);
@@ -123,8 +125,9 @@ namespace
 		}
 
 		USizeBox* BadgeSizer = Tree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), FName(*FString::Printf(TEXT("CtrlBadgeSizer_%d"), Idx)));
-		BadgeSizer->SetMinDesiredWidth(210.0f);
-		BadgeSizer->SetMinDesiredHeight(32.0f);
+		BadgeSizer->SetWidthOverride(228.0f);
+		BadgeSizer->SetMinDesiredWidth(228.0f);
+		BadgeSizer->SetHeightOverride(32.0f);
 		if (USizeBoxSlot* BadgeBoxSlot = Cast<USizeBoxSlot>(BadgeSizer->AddChild(MakeKeycapBadge(Tree, Helper, Idx, Info.Keycap, SmallPt))))
 		{
 			BadgeBoxSlot->SetHorizontalAlignment(HAlign_Fill);
