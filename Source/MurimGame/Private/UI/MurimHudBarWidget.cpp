@@ -46,7 +46,7 @@ void UMurimHudBarWidget::BuildWidgetTree()
 	WidgetTree->RootWidget = RootCanvas;
 
 	HudBarBorder = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("HudBarFrame"));
-	HudBarBorder->SetPadding(FMargin(10.0f, 6.0f));
+	HudBarBorder->SetPadding(FMargin(26.0f, 8.0f, 26.0f, 8.0f));
 	HudBarBorder->SetVisibility(ESlateVisibility::Visible);
 	if (UCanvasPanelSlot* BarSlot = RootCanvas->AddChildToCanvas(HudBarBorder))
 	{
@@ -58,24 +58,22 @@ void UMurimHudBarWidget::BuildWidgetTree()
 	UHorizontalBox* BarRow = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("HudBarRow"));
 	HudBarBorder->SetContent(BarRow);
 
-	CalendarText = Helper->ConstructStyledText(WidgetTree, TEXT("HudCalendarText"), TEXT("Year 1 \u00B7 Spring \u00B7 Day 1"), BodyPt);
-	AddRowItem(BarRow, CalendarText, FMargin(2.0f, 0.0f, 6.0f, 0.0f));
-
 	SeasonIconImage = WidgetTree->ConstructWidget<UImage>(UImage::StaticClass(), TEXT("HudSeasonIcon"));
-	AddRowItem(BarRow, SeasonIconImage, FMargin(0.0f, 0.0f, 4.0f, 0.0f));
-	SeasonLabelText = Helper->ConstructStyledText(WidgetTree, TEXT("HudSeasonLabel"), TEXT("Spring"), BodyPt);
-	AddRowItem(BarRow, SeasonLabelText, FMargin(0.0f, 0.0f, 8.0f, 0.0f));
+	AddRowItem(BarRow, SeasonIconImage, FMargin(2.0f, 0.0f, 6.0f, 0.0f));
 
-	USizeBox* DialSizer = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("HudDialSizer"));
-	DialSizer->SetWidthOverride(34.0f);
-	DialSizer->SetHeightOverride(34.0f);
+	CalendarText = Helper->ConstructStyledText(WidgetTree, TEXT("HudCalendarText"), TEXT("Year 1 \u00B7 Spring \u00B7 Day 1"), BodyPt);
+	AddRowItem(BarRow, CalendarText, FMargin(0.0f, 0.0f, 10.0f, 0.0f));
+
+	DialSizer = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("HudDialSizer"));
+	DialSizer->SetWidthOverride(50.0f);
+	DialSizer->SetHeightOverride(50.0f);
 	UOverlay* DialOverlay = WidgetTree->ConstructWidget<UOverlay>(UOverlay::StaticClass(), TEXT("HudDialOverlay"));
 	DialSizer->AddChild(DialOverlay);
 	SunMoonDialBgImage = WidgetTree->ConstructWidget<UImage>(UImage::StaticClass(), TEXT("HudDialBg"));
 	SunMoonDialNeedleImage = WidgetTree->ConstructWidget<UImage>(UImage::StaticClass(), TEXT("HudDialNeedle"));
 	DialOverlay->AddChildToOverlay(SunMoonDialBgImage);
 	DialOverlay->AddChildToOverlay(SunMoonDialNeedleImage);
-	AddRowItem(BarRow, DialSizer, FMargin(0.0f, 0.0f, 4.0f, 0.0f));
+	AddRowItem(BarRow, DialSizer, FMargin(0.0f, 0.0f, 6.0f, 0.0f));
 
 	DayPhaseLabelText = Helper->ConstructStyledText(WidgetTree, TEXT("HudDayPhaseLabel"), TEXT("Day"), BodyPt);
 	AddRowItem(BarRow, DayPhaseLabelText, FMargin(0.0f, 0.0f, 8.0f, 0.0f));
@@ -118,11 +116,11 @@ void UMurimHudBarWidget::ApplyThemeStyles()
 	}
 	if (SunMoonDialBgImage)
 	{
-		SunMoonDialBgImage->SetBrush(Helper->MakeImageBrush(Theme.SunMoonDialBgPath, FVector2D(34.0, 34.0), FLinearColor::White));
+		SunMoonDialBgImage->SetBrush(Helper->MakeImageBrush(Theme.SunMoonDialBgPath, FVector2D(50.0, 50.0), FLinearColor::White));
 	}
 	if (SunMoonDialNeedleImage)
 	{
-		SunMoonDialNeedleImage->SetBrush(Helper->MakeImageBrush(Theme.SunMoonDialNeedlePath, FVector2D(34.0, 34.0), FLinearColor::White));
+		SunMoonDialNeedleImage->SetBrush(Helper->MakeImageBrush(Theme.SunMoonDialNeedlePath, FVector2D(50.0, 50.0), FLinearColor::White));
 		SunMoonDialNeedleImage->SetRenderTransformPivot(Theme.SunMoonDialPivot);
 	}
 
@@ -310,10 +308,7 @@ void UMurimHudBarWidget::ApplySeasonDisplay(EMurimSeason Season, UMurimUIStyleHe
 		default:
 			break;
 	}
-	if (SeasonLabelText)
-	{
-		SeasonLabelText->SetText(FText::FromString(Label));
-	}
+	CurrentSeasonLabel = Label;
 	if (SeasonIconImage)
 	{
 		SeasonIconImage->SetBrush(Helper->MakeImageBrush(CurrentSeasonIconPath, FVector2D(22.0, 22.0), Theme.WarmIvoryText));
@@ -463,7 +458,7 @@ FString UMurimHudBarWidget::GetYearText() const
 
 FString UMurimHudBarWidget::GetSeasonText() const
 {
-	return SeasonLabelText ? SeasonLabelText->GetText().ToString() : TEXT("Spring");
+	return CurrentSeasonLabel;
 }
 
 FString UMurimHudBarWidget::GetDayText() const
@@ -504,3 +499,28 @@ FString UMurimHudBarWidget::GetClockButtonMarker(EMurimClockSpeed Speed) const
 	}
 	return Target->StateBadgeText ? Target->StateBadgeText->GetText().ToString() : FString();
 }
+
+FMargin UMurimHudBarWidget::GetHudBarPadding() const
+{
+	return HudBarBorder ? HudBarBorder->GetPadding() : FMargin(0.0f);
+}
+
+FVector2D UMurimHudBarWidget::GetDialSizePx() const
+{
+	return DialSizer ? FVector2D(DialSizer->GetWidthOverride(), DialSizer->GetHeightOverride()) : FVector2D::ZeroVector;
+}
+
+bool UMurimHudBarWidget::HasDuplicateSeasonLabelWidget() const
+{
+	return WidgetTree ? (WidgetTree->FindWidget(TEXT("HudSeasonLabel")) != nullptr) : false;
+}
+
+#if !UE_BUILD_SHIPPING
+void UMurimHudBarWidget::SetPlaytestClockPreviewState(EMurimControlState State)
+{
+	if (UMurimUIStyleHelper* Helper = GetStyleHelper())
+	{
+		Helper->ApplyInkButtonVisualState(NormalBtn, State, false, true);
+	}
+}
+#endif

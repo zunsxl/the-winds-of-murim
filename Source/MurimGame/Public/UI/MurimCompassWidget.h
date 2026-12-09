@@ -34,6 +34,10 @@ public:
 	EMurimControlState GetControlState() const { return CurrentState; }
 	UButton* GetCompassButton() const { return CompassButton; }
 
+#if !UE_BUILD_SHIPPING
+	void SetPlaytestPreviewState(EMurimControlState State);
+#endif
+
 protected:
 	virtual void BuildWidgetTree() override;
 	virtual void ApplyThemeStyles() override;

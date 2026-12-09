@@ -45,6 +45,10 @@ struct FMurimPlaytestStep
 	int32 Height = 1080;
 	double MinDelta = -1e12;
 	double MaxDelta = 1e12;
+	FString TabName;
+	FString ControlType;
+	FString StateName;
+	FString CursorState;
 };
 
 DECLARE_DELEGATE_RetVal_OneParam(bool, FMurimPlaytestUiHook, const FMurimPlaytestStep&);

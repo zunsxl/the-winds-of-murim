@@ -1,13 +1,21 @@
 #include "Automation/MurimPlaytestHookSubsystem.h"
+#include "Components/DirectionalLightComponent.h"
+#include "Components/ExponentialHeightFogComponent.h"
+#include "Components/SkyLightComponent.h"
 #include "Core/MurimConfigFileLoader.h"
+#include "Core/MurimConstants.h"
 #include "Core/MurimTimeWeatherSubsystem.h"
+#include "Engine/DirectionalLight.h"
+#include "Engine/ExponentialHeightFog.h"
 #include "Engine/GameInstance.h"
+#include "Engine/SkyLight.h"
 #include "HAL/FileManager.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "MurimClockModel.h"
 #include "MurimWeatherSeasonModel.h"
+#include "NiagaraComponent.h"
 #include "Settings/MurimUserSettings.h"
 #include "Tests/Runtime/MurimTestWorldHelper.h"
 
@@ -91,6 +99,77 @@ bool FMurimTimeWeatherMpcT02Test::RunTest(const FString& Parameters)
 	TestEqual(TEXT("T-ENG-02 SimulationPaused == 1"), TW->GetMpcParameterSnapshot().SimulationPaused, 1.0f);
 	TestEqual(TEXT("T-ENG-02 WindTime frozen on pause"), TW->GetMpcParameterSnapshot().WindTime, FrozenWindTime);
 	TestEqual(TEXT("T-ENG-02 TimeOfDay01 frozen on pause"), TW->GetMpcParameterSnapshot().TimeOfDay01, FrozenTimeOfDay);
+
+#if !UE_BUILD_SHIPPING
+	// §2.3 Warm-Key / Cool-Fill Lighting & Niagara Freeze verification
+	FActorSpawnParameters LightSpawn;
+	LightSpawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	ADirectionalLight* SunActor = World->SpawnActor<ADirectionalLight>(ADirectionalLight::StaticClass(), FVector::ZeroVector, FRotator::ZeroRotator, LightSpawn);
+	SunActor->Tags.Add(MurimSceneTags::SunLight);
+	ADirectionalLight* MoonActor = World->SpawnActor<ADirectionalLight>(ADirectionalLight::StaticClass(), FVector::ZeroVector, FRotator::ZeroRotator, LightSpawn);
+	MoonActor->Tags.Add(MurimSceneTags::MoonLight);
+	ASkyLight* SkyActor = World->SpawnActor<ASkyLight>(ASkyLight::StaticClass(), FVector::ZeroVector, FRotator::ZeroRotator, LightSpawn);
+	AExponentialHeightFog* FogActor = World->SpawnActor<AExponentialHeightFog>(AExponentialHeightFog::StaticClass(), FVector::ZeroVector, FRotator::ZeroRotator, LightSpawn);
+	FogActor->Tags.Add(MurimSceneTags::HeightFog);
+	AActor* RainActor = World->SpawnActor<AActor>(AActor::StaticClass(), FVector::ZeroVector, FRotator::ZeroRotator, LightSpawn);
+	RainActor->Tags.Add(MurimSceneTags::RainVfx);
+	UNiagaraComponent* RainComp = NewObject<UNiagaraComponent>(RainActor, TEXT("RainTestComp"));
+	RainComp->SetForceSolo(true);
+	RainComp->bAutoActivate = false;
+	RainComp->RegisterComponent();
+	RainActor->SetRootComponent(RainComp);
+
+	TW->ResolveWorldBindings();
+	TW->SetPaused(false);
+	TW->ForceWeather(EMurimWeatherState::Clear, true);
+
+	// Day phase (1200 ticks = noon)
+	TW->ForceClockState(1, EMurimSeason::Spring, 1, 1200);
+	const UDirectionalLightComponent* SunComp = Cast<UDirectionalLightComponent>(SunActor->GetLightComponent());
+	const UDirectionalLightComponent* MoonComp = Cast<UDirectionalLightComponent>(MoonActor->GetLightComponent());
+	const USkyLightComponent* SkyComp = SkyActor->GetLightComponent();
+	const UExponentialHeightFogComponent* FogComp = FogActor->GetComponent();
+	TestNotNull(TEXT("T-ENG-02 SunComp valid"), SunComp);
+	TestNotNull(TEXT("T-ENG-02 MoonComp valid"), MoonComp);
+	TestNotNull(TEXT("T-ENG-02 SkyComp valid"), SkyComp);
+	TestNotNull(TEXT("T-ENG-02 FogComp valid"), FogComp);
+	if (SunComp && SkyComp && FogComp)
+	{
+		TestTrue(TEXT("T-ENG-02 Clear Day Sun intensity >= 4.0"), SunComp->Intensity >= 4.0f);
+		TestTrue(TEXT("T-ENG-02 Clear Day Sky cool fill intensity >= 1.0"), SkyComp->Intensity >= 1.0f);
+		TestTrue(TEXT("T-ENG-02 Clear Day Sky cool tint (B > R)"), SkyComp->GetLightColor().B > SkyComp->GetLightColor().R);
+		TestTrue(TEXT("T-ENG-02 Fog StartDistance >= 18000 cm"), FogComp->StartDistance >= 18000.0f - 1.0f);
+		TestTrue(TEXT("T-ENG-02 Fog MaxOpacity <= 0.56"), FogComp->FogMaxOpacity <= 0.56f + 1e-3f);
+	}
+
+	// Dawn min sun elevation >= 15 deg
+	TW->ForceClockState(1, EMurimSeason::Spring, 1, 600);
+	const double SunZUp = -SunActor->GetActorForwardVector().Z;
+	TestTrue(TEXT("T-ENG-02 Dawn Sun elevation >= 15 deg"), SunZUp >= FMath::Sin(FMath::DegreesToRadians(15.0)) - 1e-2);
+
+	// Night min moon elevation >= 22 deg and visible cool moon + sky fill
+	TW->ForceClockState(1, EMurimSeason::Spring, 1, 0);
+	const double MoonZUp = -MoonActor->GetActorForwardVector().Z;
+	TestTrue(TEXT("T-ENG-02 Night Moon elevation >= 22 deg"), MoonZUp >= FMath::Sin(FMath::DegreesToRadians(22.0)) - 1e-2);
+	if (MoonComp && SkyComp)
+	{
+		TestTrue(TEXT("T-ENG-02 Night Moon intensity >= 0.45"), MoonComp->Intensity >= 0.45f);
+		TestTrue(TEXT("T-ENG-02 Night Sky fill intensity >= 0.30"), SkyComp->Intensity >= 0.30f);
+	}
+
+	// Niagara pause freeze and unpause
+	TW->ForceClockState(1, EMurimSeason::Spring, 1, 1200);
+	TW->ForceWeather(EMurimWeatherState::Rain, true);
+	TestFalse(TEXT("T-ENG-02 Rain Niagara active while unpaused"), RainComp->IsPaused());
+	TW->SetPaused(true);
+	TW->Tick(0.05f);
+	TestTrue(TEXT("T-ENG-02 Rain Niagara paused when simulation paused"), RainComp->IsPaused());
+	TestEqual(TEXT("T-ENG-02 Rain Niagara CustomTimeDilation == 0 on pause"), RainComp->GetCustomTimeDilation(), 0.0f);
+	TW->SetPaused(false);
+	TW->Tick(0.05f);
+	TestFalse(TEXT("T-ENG-02 Rain Niagara unpaused cleanly"), RainComp->IsPaused());
+	TestTrue(TEXT("T-ENG-02 Rain Niagara CustomTimeDilation restored"), RainComp->GetCustomTimeDilation() > 0.0f);
+#endif
 
 	return true;
 }

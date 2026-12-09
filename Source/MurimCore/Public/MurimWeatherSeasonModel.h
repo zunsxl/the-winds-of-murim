@@ -25,7 +25,7 @@ struct MURIMCORE_API FMurimWorldEnvironmentSnapshot
 	FMurimVec2 WindDirection{0.8660254, 0.5};
 	double DeciduousBareness = 0.0;
 	double SpringBlossomWeight = 1.0;
-	FMurimLinearColor SeasonalFoliageTint{0.62f, 0.85f, 0.42f, 1.0f};
+	FMurimLinearColor SeasonalFoliageTint{1.06f, 1.10f, 0.86f, 1.0f};
 	double AutumnLeafFallActive = 0.0;
 	FMurimVec3 SunDirection{0.0, 0.5, 0.866};
 	FMurimVec3 MoonDirection{0.0, -0.5, -0.866};

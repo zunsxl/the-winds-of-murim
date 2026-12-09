@@ -126,7 +126,9 @@ void UMurimSettingsModalWidget::BuildWidgetTree()
 	ModalFrameBorder->SetContent(RootStack);
 
 	HeaderText = Helper->ConstructStyledText(WidgetTree, TEXT("SettingsHeader"), TEXT("SETTINGS & CONTROLS"), Helper->GetTheme().DisplayModalHeaderPt, true);
-	DividerImage = Helper->ConstructDividerLine(WidgetTree, TEXT("SettingsDivider"), 660.0f);
+	UImage* DividerPtr = nullptr;
+	DividerSizer = Helper->ConstructDividerLine(WidgetTree, TEXT("SettingsDivider"), 660.0f, &DividerPtr);
+	DividerImage = DividerPtr;
 	BuildTabsRow(RootStack, Helper, BodyPt);
 	TabSwitcher = WidgetTree->ConstructWidget<UWidgetSwitcher>(UWidgetSwitcher::StaticClass(), TEXT("SettingsTabSwitcher"));
 	if (UVerticalBoxSlot* SwitchSlot = RootStack->AddChildToVerticalBox(TabSwitcher))
@@ -153,7 +155,7 @@ void UMurimSettingsModalWidget::BuildTabsRow(UVerticalBox* RootStack, UMurimUISt
 		HeadSlot->SetHorizontalAlignment(HAlign_Center);
 		HeadSlot->SetPadding(FMargin(0.0f, 0.0f, 0.0f, 8.0f));
 	}
-	if (UVerticalBoxSlot* DivSlot = RootStack->AddChildToVerticalBox(DividerImage))
+	if (UVerticalBoxSlot* DivSlot = RootStack->AddChildToVerticalBox(DividerSizer))
 	{
 		DivSlot->SetHorizontalAlignment(HAlign_Center);
 		DivSlot->SetPadding(FMargin(0.0f, 0.0f, 0.0f, 12.0f));
@@ -343,7 +345,7 @@ void UMurimSettingsModalWidget::ApplyThemeStyles()
 	}
 	if (DividerImage)
 	{
-		DividerImage->SetBrush(Helper->MakeImageBrush(Theme.DividerLinePath, FVector2D(660.0, 6.0), Theme.BronzeGold));
+		DividerImage->SetBrush(Helper->MakeImageBrush(Theme.DividerLinePath, FVector2D(660.0, 18.0), FLinearColor::White));
 	}
 	if (WindowModeCombo)
 	{
@@ -777,3 +779,57 @@ UWidget* UMurimSettingsModalWidget::HandleGenerateDropdownItem(FString Item)
 	ItemText->SetColorAndOpacity(FSlateColor(Helper->GetTheme().WarmIvoryText));
 	return ItemText;
 }
+
+#if !UE_BUILD_SHIPPING
+void UMurimSettingsModalWidget::SetPlaytestControlPreviewState(EMurimControlType ControlType, EMurimControlState State)
+{
+	UMurimUIStyleHelper* Helper = GetStyleHelper();
+	if (!Helper)
+	{
+		return;
+	}
+	const bool bEnabled = (State != EMurimControlState::Disabled);
+	switch (ControlType)
+	{
+		case EMurimControlType::ActionButton:
+			Helper->ApplyInkButtonVisualState(BackBtn, State, false, true);
+			Helper->ApplyInkButtonVisualState(ApplyBtn, State, false, true);
+			break;
+		case EMurimControlType::CheckboxToggle:
+			if (VSyncCheckbox)
+			{
+				VSyncCheckbox->SetWidgetStyle(Helper->BuildCheckboxStyleForState(State));
+				VSyncCheckbox->SetIsChecked(State == EMurimControlState::Selected);
+				VSyncCheckbox->SetIsEnabled(bEnabled);
+			}
+			if (EdgePanCheckbox)
+			{
+				EdgePanCheckbox->SetWidgetStyle(Helper->BuildCheckboxStyleForState(State));
+				EdgePanCheckbox->SetIsChecked(State == EMurimControlState::Selected);
+				EdgePanCheckbox->SetIsEnabled(bEnabled);
+			}
+			break;
+		case EMurimControlType::Dropdown:
+			if (WindowModeCombo)
+			{
+				WindowModeCombo->SetWidgetStyle(Helper->BuildComboBoxStyleForState(State));
+				WindowModeCombo->SetIsEnabled(bEnabled);
+			}
+			if (ResolutionCombo)
+			{
+				ResolutionCombo->SetWidgetStyle(Helper->BuildComboBoxStyleForState(State));
+				ResolutionCombo->SetIsEnabled(bEnabled);
+			}
+			break;
+		case EMurimControlType::Slider:
+			if (SensitivitySlider)
+			{
+				SensitivitySlider->SetWidgetStyle(Helper->BuildSliderStyleForState(State));
+				SensitivitySlider->SetIsEnabled(bEnabled);
+			}
+			break;
+		default:
+			break;
+	}
+}
+#endif

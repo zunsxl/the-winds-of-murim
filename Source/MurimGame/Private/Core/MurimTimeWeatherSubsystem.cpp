@@ -47,17 +47,38 @@ namespace
 	{
 		FTimePhaseWeights W;
 		const float DawnRise = FMath::SmoothStep(0.18f, 0.23f, Time01);
-		const float DuskFall = 1.0f - FMath::SmoothStep(0.79f, 0.835f, Time01);
+		const float DuskFall = 1.0f - FMath::SmoothStep(0.80f, 0.845f, Time01);
 		W.SunUp = DawnRise * DuskFall;
 		W.Night = 1.0f - W.SunUp;
 
-		const float MorningToDay = FMath::SmoothStep(0.28f, 0.36f, Time01);
-		const float DayToEvening = 1.0f - FMath::SmoothStep(0.62f, 0.70f, Time01);
+		const float MorningToDay = FMath::SmoothStep(0.28f, 0.34f, Time01);
+		const float DayToEvening = 1.0f - FMath::SmoothStep(0.68f, 0.75f, Time01);
 		W.Day = MorningToDay * DayToEvening;
 		W.Twilight = FMath::Max(0.0f, W.SunUp - W.Day);
 		W.Dawn = (Time01 < 0.5f) ? W.Twilight : 0.0f;
 		W.Dusk = (Time01 >= 0.5f) ? W.Twilight : 0.0f;
 		return W;
+	}
+
+	struct FWeatherBlendWeights
+	{
+		float OvercastAlpha = 0.0f;
+		float PlainOvercastBlend = 1.0f;
+		float RainBlend = 0.0f;
+		float SnowBlend = 0.0f;
+	};
+
+	FWeatherBlendWeights ComputeWeatherBlendWeights(const FMurimMpcParameterSnapshot& Mpc)
+	{
+		FWeatherBlendWeights Out;
+		Out.OvercastAlpha = FMath::Clamp((Mpc.CloudCoverage - 0.15f) / 0.85f, 0.0f, 1.0f);
+		const float RainW = FMath::Clamp(Mpc.RainIntensity, 0.0f, 1.0f);
+		const float SnowW = FMath::Clamp(Mpc.SnowIntensity, 0.0f, 1.0f);
+		const float PrecipSum = RainW + SnowW;
+		Out.RainBlend = (PrecipSum > 1.0f) ? (RainW / PrecipSum) : RainW;
+		Out.SnowBlend = (PrecipSum > 1.0f) ? (SnowW / PrecipSum) : SnowW;
+		Out.PlainOvercastBlend = FMath::Max(0.0f, 1.0f - Out.RainBlend - Out.SnowBlend);
+		return Out;
 	}
 
 	void ApplyDirectionalLight(
@@ -110,15 +131,15 @@ namespace
 
 	FFogTargetParams ComputeFogParams(const FTimePhaseWeights& W, const FMurimMpcParameterSnapshot& Mpc)
 	{
-		const FLinearColor DayFogCol(0.68f, 0.77f, 0.88f, 1.0f);
-		const FLinearColor DawnFogCol(0.88f, 0.62f, 0.44f, 1.0f);
-		const FLinearColor DuskFogCol(0.86f, 0.48f, 0.32f, 1.0f);
-		const FLinearColor NightFogCol(0.12f, 0.17f, 0.28f, 1.0f);
+		const FLinearColor DayFogCol(0.72f, 0.80f, 0.90f, 1.0f);
+		const FLinearColor DawnFogCol(0.86f, 0.72f, 0.62f, 1.0f);
+		const FLinearColor DuskFogCol(0.82f, 0.64f, 0.54f, 1.0f);
+		const FLinearColor NightFogCol(0.18f, 0.25f, 0.38f, 1.0f);
 
 		FFogTargetParams ClearFog;
-		ClearFog.Density = 0.0035f * W.Day + 0.0055f * W.Twilight + 0.0050f * W.Night;
-		ClearFog.StartDistance = 14000.0f * W.Day + 9000.0f * (W.Twilight + W.Night);
-		ClearFog.MaxOpacity = 0.45f * W.Day + 0.55f * W.Twilight + 0.52f * W.Night;
+		ClearFog.Density = 0.0028f * W.Day + 0.0040f * W.Twilight + 0.0038f * W.Night;
+		ClearFog.StartDistance = 18000.0f;
+		ClearFog.MaxOpacity = 0.42f * W.Day + 0.48f * W.Twilight + 0.45f * W.Night;
 		ClearFog.Color = DayFogCol * W.Day + DawnFogCol * W.Dawn + DuskFogCol * W.Dusk + NightFogCol * W.Night;
 
 		const float RainW = FMath::Clamp(Mpc.RainIntensity, 0.0f, 1.0f);
@@ -131,19 +152,19 @@ namespace
 			return ClearFog;
 		}
 
-		const float MistDensityVal = 0.032f + 0.030f * FMath::Clamp(Mpc.MistDensity, 0.0f, 1.0f);
-		const float RainDensityVal = 0.018f + 0.022f * RainW;
-		const float SnowDensityVal = 0.020f + 0.020f * SnowW;
+		const float MistDensityVal = 0.011f + 0.009f * FMath::Clamp(Mpc.MistDensity, 0.0f, 1.0f);
+		const float RainDensityVal = 0.009f + 0.008f * RainW;
+		const float SnowDensityVal = 0.010f + 0.008f * SnowW;
 
 		const float InvSum = 1.0f / WeatherSum;
 		FFogTargetParams WeatherFog;
 		WeatherFog.Density = (MistW * MistDensityVal + RainW * RainDensityVal + SnowW * SnowDensityVal) * InvSum;
-		WeatherFog.StartDistance = (MistW * 1200.0f + (RainW + SnowW) * 2500.0f) * InvSum;
-		WeatherFog.MaxOpacity = (MistW * 0.86f + RainW * 0.78f + SnowW * 0.80f) * InvSum;
+		WeatherFog.StartDistance = 18000.0f;
+		WeatherFog.MaxOpacity = (MistW * 0.56f + RainW * 0.52f + SnowW * 0.54f) * InvSum;
 
-		const FLinearColor MistCol(0.76f, 0.82f, 0.86f, 1.0f);
-		const FLinearColor RainCol(0.56f, 0.62f, 0.68f, 1.0f);
-		const FLinearColor SnowCol(0.82f, 0.86f, 0.92f, 1.0f);
+		const FLinearColor MistCol(0.74f, 0.81f, 0.90f, 1.0f);
+		const FLinearColor RainCol(0.62f, 0.70f, 0.80f, 1.0f);
+		const FLinearColor SnowCol(0.84f, 0.89f, 0.96f, 1.0f);
 		const FLinearColor BaseWeatherCol = (MistCol * MistW + RainCol * RainW + SnowCol * SnowW) * InvSum;
 		WeatherFog.Color = FMath::Lerp(BaseWeatherCol, NightFogCol, 0.60f * W.Night);
 
@@ -605,65 +626,70 @@ void UMurimTimeWeatherSubsystem::UpdateLightingAndVfx()
 void UMurimTimeWeatherSubsystem::UpdateCelestialLights(
 	const FMurimWorldEnvironmentSnapshot& Snapshot,
 	float TimeOfDay01,
-	float OvercastFactor)
+	float /*OvercastFactor*/)
 {
 	const FTimePhaseWeights W = ComputeTimePhaseWeights(TimeOfDay01);
+	const FWeatherBlendWeights WB = ComputeWeatherBlendWeights(CachedMpcSnapshot);
 
-	const FLinearColor DawnColor(1.0f, 0.64f, 0.34f, 1.0f);
-	const FLinearColor DayColor(1.0f, 0.95f, 0.86f, 1.0f);
-	const FLinearColor DuskColor(1.0f, 0.52f, 0.24f, 1.0f);
-	const FLinearColor SunColor = (W.SunUp > 0.001f)
+	const FLinearColor DayColor(1.00f, 0.96f, 0.89f, 1.0f);
+	const FLinearColor DawnColor(1.00f, 0.80f, 0.58f, 1.0f);
+	const FLinearColor DuskColor(1.00f, 0.72f, 0.46f, 1.0f);
+	const FLinearColor ClearSunColor = (W.SunUp > 0.001f)
 		? (DayColor * W.Day + DawnColor * W.Dawn + DuskColor * W.Dusk) * (1.0f / W.SunUp)
 		: DayColor;
-	const float SunIntensity = (6.1f * W.Day + 4.8f * W.Twilight) * OvercastFactor;
-	const float MinSunZ = 0.245f * W.SunUp;
+	const float ClearSunIntensity = 8.2f * W.Day + 5.6f * W.Dawn + 5.4f * W.Dusk;
+
+	const FLinearColor OvercastSunColor =
+		FLinearColor(0.90f, 0.93f, 0.98f, 1.0f) * WB.PlainOvercastBlend
+		+ FLinearColor(0.84f, 0.89f, 0.96f, 1.0f) * WB.RainBlend
+		+ FLinearColor(0.94f, 0.97f, 1.00f, 1.0f) * WB.SnowBlend;
+	const float OvercastSunIntensity = (3.6f * WB.PlainOvercastBlend + 2.6f * WB.RainBlend + 4.2f * WB.SnowBlend) * W.SunUp;
+
+	const FLinearColor SunColor = FMath::Lerp(ClearSunColor, OvercastSunColor, WB.OvercastAlpha);
+	const float SunIntensity = FMath::Lerp(ClearSunIntensity, OvercastSunIntensity, WB.OvercastAlpha);
+	const float MinSunZ = (W.SunUp > 0.001f) ? 0.26f : 0.0f; // >= 15 deg elevation
 	ApplyDirectionalLight(CachedSunLight.Get(), Snapshot.SunDirection, MinSunZ, SunIntensity, SunColor);
 
-	const FLinearColor MoonColor(0.48f, 0.66f, 1.0f, 1.0f);
-	const float MoonIntensity = 1.15f * W.Night * OvercastFactor;
-	const float MinMoonZ = 0.25f * W.Night;
+	const FLinearColor MoonColor(0.74f, 0.84f, 1.00f, 1.0f);
+	const float MoonWeatherScale = FMath::Lerp(1.0f, 0.50f, WB.OvercastAlpha);
+	const float MoonIntensity = 2.8f * W.Night * MoonWeatherScale;
+	const float MinMoonZ = (W.Night > 0.001f) ? 0.38f : 0.0f; // >= 22 deg elevation
 	ApplyDirectionalLight(CachedMoonLight.Get(), Snapshot.MoonDirection, MinMoonZ, MoonIntensity, MoonColor);
 }
 
 void UMurimTimeWeatherSubsystem::UpdateSkyLightAndFog(float TimeOfDay01)
 {
 	const FTimePhaseWeights W = ComputeTimePhaseWeights(TimeOfDay01);
+	const FWeatherBlendWeights WB = ComputeWeatherBlendWeights(CachedMpcSnapshot);
 
 	if (ASkyLight* SkyLightActor = CachedSkyLight.Get())
 	{
 		if (USkyLightComponent* SkyComp = SkyLightActor->GetLightComponent())
 		{
-			const float OvercastAlpha = FMath::Clamp((CachedMpcSnapshot.CloudCoverage - 0.15f) / 0.85f, 0.0f, 1.0f);
-			const float ClearSkyInt = 1.75f * W.Day + 1.65f * W.Twilight + 0.40f * W.Night;
+			const float ClearSkyInt = 1.22f * W.Day + 1.25f * W.Dawn + 1.15f * W.Dusk + 0.72f * W.Night;
 			const FLinearColor ClearSkyCol =
-				FLinearColor(0.96f, 0.98f, 1.00f, 1.0f) * W.Day
-				+ FLinearColor(1.00f, 0.78f, 0.62f, 1.0f) * W.Twilight
-				+ FLinearColor(0.42f, 0.56f, 0.92f, 1.0f) * W.Night;
-
-			const float RainW = FMath::Clamp(CachedMpcSnapshot.RainIntensity, 0.0f, 1.0f);
-			const float SnowW = FMath::Clamp(CachedMpcSnapshot.SnowIntensity, 0.0f, 1.0f);
-			const float PrecipSum = RainW + SnowW;
-			const float RainBlend = (PrecipSum > 1.0f) ? (RainW / PrecipSum) : RainW;
-			const float SnowBlend = (PrecipSum > 1.0f) ? (SnowW / PrecipSum) : SnowW;
-			const float PlainOvercastBlend = FMath::Max(0.0f, 1.0f - RainBlend - SnowBlend);
+				FLinearColor(0.78f, 0.86f, 0.98f, 1.0f) * W.Day
+				+ FLinearColor(0.62f, 0.74f, 0.96f, 1.0f) * W.Dawn
+				+ FLinearColor(0.56f, 0.68f, 0.94f, 1.0f) * W.Dusk
+				+ FLinearColor(0.48f, 0.60f, 0.82f, 1.0f) * W.Night;
 
 			const float DayOvercastInt =
-				1.85f * PlainOvercastBlend
-				+ 1.25f * RainBlend
-				+ 1.85f * SnowBlend;
+				1.45f * WB.PlainOvercastBlend
+				+ 1.30f * WB.RainBlend
+				+ 1.50f * WB.SnowBlend;
 			const FLinearColor DayOvercastCol =
-				FLinearColor(0.76f, 0.82f, 0.88f, 1.0f) * PlainOvercastBlend
-				+ FLinearColor(0.72f, 0.78f, 0.85f, 1.0f) * RainBlend
-				+ FLinearColor(0.90f, 0.93f, 0.98f, 1.0f) * SnowBlend;
+				FLinearColor(0.78f, 0.84f, 0.92f, 1.0f) * WB.PlainOvercastBlend
+				+ FLinearColor(0.70f, 0.78f, 0.88f, 1.0f) * WB.RainBlend
+				+ FLinearColor(0.86f, 0.91f, 0.98f, 1.0f) * WB.SnowBlend;
 
-			const float OvercastSkyInt = FMath::Lerp(DayOvercastInt, 0.34f, W.Night);
+			const float OvercastSkyInt = FMath::Lerp(DayOvercastInt, 0.58f, W.Night);
 			const FLinearColor OvercastSkyCol = FMath::Lerp(
 				DayOvercastCol,
-				FLinearColor(0.32f, 0.44f, 0.74f, 1.0f),
+				FLinearColor(0.42f, 0.54f, 0.76f, 1.0f),
 				W.Night);
 
-			SkyComp->SetIntensity(FMath::Lerp(ClearSkyInt, OvercastSkyInt, OvercastAlpha));
-			SkyComp->SetLightColor(FMath::Lerp(ClearSkyCol, OvercastSkyCol, OvercastAlpha));
+			SkyComp->SetIntensity(FMath::Lerp(ClearSkyInt, OvercastSkyInt, WB.OvercastAlpha));
+			SkyComp->SetLightColor(FMath::Lerp(ClearSkyCol, OvercastSkyCol, WB.OvercastAlpha));
 		}
 	}
 
@@ -728,6 +754,7 @@ void UMurimTimeWeatherSubsystem::UpdateNiagaraSystem(
 	Comp->SetVariableFloat(MurimNiagaraParams::SpawnRateScale, SpawnRateScale);
 	Comp->SetVariableFloat(MurimNiagaraParams::SimulationSpeed, SimSpeed);
 	Comp->SetVariableVec3(MurimNiagaraParams::WindVector, WindVec);
+	Comp->SetCustomTimeDilation(FMath::Max(0.0f, SimSpeed));
 	Comp->SetPaused(SimSpeed <= 0.0f);
 }
 

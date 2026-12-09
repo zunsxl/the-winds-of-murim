@@ -6,7 +6,10 @@
 #include "Components/HorizontalBox.h"
 #include "Components/HorizontalBoxSlot.h"
 #include "Components/Image.h"
+#include "Components/SizeBox.h"
+#include "Components/SizeBoxSlot.h"
 #include "Components/TextBlock.h"
+#include "Styling/SlateBrush.h"
 #include "Core/MurimConfigFileLoader.h"
 #include "Core/MurimConstants.h"
 #include "Dom/JsonObject.h"
@@ -579,37 +582,47 @@ FSlateBrush UMurimUIStyleHelper::MakeImageBrush(
 	const FLinearColor& Tint)
 {
 	FSlateBrush Brush;
-	Brush.SetImageSize(SizePx);
 	if (UTexture2D* Tex = ResolveTexture(AssetPath))
 	{
 		Brush.SetResourceObject(Tex);
+		Brush.SetImageSize(SizePx);
 		Brush.DrawAs = ESlateBrushDrawType::Image;
 		Brush.TintColor = FSlateColor(Tint);
 		return Brush;
 	}
+	Brush.SetImageSize(SizePx);
 	Brush.DrawAs = ESlateBrushDrawType::RoundedBox;
 	Brush.TintColor = FSlateColor(FLinearColor(Tint.R, Tint.G, Tint.B, Tint.A * 0.85f));
 	Brush.OutlineSettings = FSlateBrushOutlineSettings(2.0f, Theme.BronzeGold, 1.0f);
 	return Brush;
 }
 
-FButtonStyle UMurimUIStyleHelper::BuildInkButtonStyle(bool bSelected, bool bEnabled, bool bUsePrimaryFrame)
+FButtonStyle UMurimUIStyleHelper::BuildInkButtonStyle(
+	bool bSelected,
+	bool bEnabled,
+	bool bUsePrimaryFrame,
+	bool bForceVisualState,
+	EMurimControlState ForcedState)
 {
-	const FMurimControlVisualSpec IdleSpec = GetControlVisualSpec(bSelected ? EMurimControlState::Selected : EMurimControlState::Idle);
+	const EMurimControlState EffectiveNormal = bForceVisualState
+		? ForcedState
+		: (bSelected ? EMurimControlState::Selected : EMurimControlState::Idle);
+	const FMurimControlVisualSpec IdleSpec = GetControlVisualSpec(EffectiveNormal);
 	const FMurimControlVisualSpec HoverSpec = GetControlVisualSpec(EMurimControlState::Hover);
 	const FMurimControlVisualSpec PressSpec = GetControlVisualSpec(EMurimControlState::Pressed);
 	const FMurimControlVisualSpec DisSpec = GetControlVisualSpec(EMurimControlState::Disabled);
 
-	const FString& NormalTex = bUsePrimaryFrame ? Theme.PrimaryButtonFramePath : IdleSpec.FrameTexturePath;
-	const FMargin& NormalMargin = bUsePrimaryFrame ? Theme.PrimaryBtnMargin : Theme.StateFrameMargin;
+	const bool bUsePrimaryForNormal = bUsePrimaryFrame && EffectiveNormal == EMurimControlState::Idle;
+	const FString& NormalTex = bUsePrimaryForNormal ? Theme.PrimaryButtonFramePath : IdleSpec.FrameTexturePath;
+	const FMargin& NormalMargin = bUsePrimaryForNormal ? Theme.PrimaryBtnMargin : Theme.StateFrameMargin;
 
 	FButtonStyle Style = FButtonStyle::GetDefault();
 	Style.SetNormal(MakeNineSliceBrush(NormalTex, NormalMargin, IdleSpec.BackgroundColor, IdleSpec.BorderColor, IdleSpec.BorderWidthPx));
 	Style.SetHovered(MakeNineSliceBrush(HoverSpec.FrameTexturePath, Theme.StateFrameMargin, HoverSpec.BackgroundColor, HoverSpec.BorderColor, HoverSpec.BorderWidthPx));
 	Style.SetPressed(MakeNineSliceBrush(PressSpec.FrameTexturePath, Theme.StateFrameMargin, PressSpec.BackgroundColor, PressSpec.BorderColor, PressSpec.BorderWidthPx));
 	Style.SetDisabled(MakeNineSliceBrush(DisSpec.FrameTexturePath, Theme.StateFrameMargin, DisSpec.BackgroundColor, DisSpec.BorderColor, DisSpec.BorderWidthPx));
-	Style.SetNormalPadding(FMargin(10.0f, 6.0f));
-	Style.SetPressedPadding(FMargin(10.0f, 7.0f, 10.0f, 5.0f));
+	Style.SetNormalPadding(FMargin(15.0f, 7.0f));
+	Style.SetPressedPadding(FMargin(15.0f, 8.0f, 15.0f, 6.0f));
 	Style.SetNormalForeground(FSlateColor(bEnabled ? IdleSpec.TextColor : DisSpec.TextColor));
 	Style.SetHoveredForeground(FSlateColor(HoverSpec.TextColor));
 	Style.SetPressedForeground(FSlateColor(PressSpec.TextColor));
@@ -679,6 +692,68 @@ FSliderStyle UMurimUIStyleHelper::BuildSliderStyle()
 	return Style;
 }
 
+#if !UE_BUILD_SHIPPING
+FCheckBoxStyle UMurimUIStyleHelper::BuildCheckboxStyleForState(EMurimControlState State)
+{
+	FCheckBoxStyle Style = BuildCheckboxStyle();
+	const FVector2D BoxSize(24.0, 24.0);
+	FLinearColor UncheckedTint = Theme.WarmIvoryText;
+	FLinearColor CheckedTint = Theme.CinnabarBrightRim;
+	if (State == EMurimControlState::Hover)
+	{
+		UncheckedTint = Theme.BronzeGoldHighlight;
+		CheckedTint = Theme.BrightIvoryHighlight;
+	}
+	else if (State == EMurimControlState::Pressed)
+	{
+		UncheckedTint = Theme.BronzeGoldShadow;
+		CheckedTint = Theme.CinnabarSeal;
+	}
+	else if (State == EMurimControlState::Selected)
+	{
+		UncheckedTint = Theme.CinnabarBrightRim;
+		CheckedTint = Theme.CinnabarBrightRim;
+	}
+	else if (State == EMurimControlState::Disabled)
+	{
+		UncheckedTint = Theme.DisabledMutedSlate;
+		CheckedTint = Theme.DisabledMutedSlate;
+	}
+	Style.SetUncheckedImage(MakeImageBrush(State == EMurimControlState::Selected ? Theme.CheckboxOnPath : Theme.CheckboxOffPath, BoxSize, UncheckedTint));
+	Style.SetCheckedImage(MakeImageBrush(Theme.CheckboxOnPath, BoxSize, CheckedTint));
+	return Style;
+}
+
+FComboBoxStyle UMurimUIStyleHelper::BuildComboBoxStyleForState(EMurimControlState State)
+{
+	FComboBoxStyle Style = BuildComboBoxStyle();
+	FComboButtonStyle ComboBtn = Style.ComboButtonStyle;
+	ComboBtn.SetButtonStyle(BuildInkButtonStyle(State == EMurimControlState::Selected, State != EMurimControlState::Disabled, false, true, State));
+	const FMurimControlVisualSpec Spec = GetControlVisualSpec(State);
+	ComboBtn.SetDownArrowImage(MakeImageBrush(Theme.DropdownArrowPath, FVector2D(16.0, 16.0), Spec.BorderColor));
+	Style.SetComboButtonStyle(ComboBtn);
+	return Style;
+}
+
+FSliderStyle UMurimUIStyleHelper::BuildSliderStyleForState(EMurimControlState State)
+{
+	FSliderStyle Style = BuildSliderStyle();
+	const FMurimControlVisualSpec Spec = GetControlVisualSpec(State);
+	const FLinearColor BarFill = (State == EMurimControlState::Pressed)
+		? Theme.PressedInk
+		: ((State == EMurimControlState::Hover || State == EMurimControlState::Selected) ? Theme.HoverSlate : Theme.PanelSlate);
+	const FLinearColor ThumbColor = (State == EMurimControlState::Disabled)
+		? Theme.DisabledMutedSlate
+		: ((State == EMurimControlState::Hover || State == EMurimControlState::Selected || State == EMurimControlState::Pressed) ? Theme.CinnabarBrightRim : Theme.BronzeGold);
+	const FVector2D ThumbSize = (State == EMurimControlState::Hover || State == EMurimControlState::Selected)
+		? FVector2D(20.0, 20.0)
+		: FVector2D(18.0, 18.0);
+	Style.SetNormalBarImage(MakeNineSliceBrush(Theme.SliderTrackPath, Theme.SliderTrackMargin, BarFill, Spec.BorderColor, Spec.BorderWidthPx));
+	Style.SetNormalThumbImage(MakeImageBrush(Theme.SliderThumbPath, ThumbSize, ThumbColor));
+	return Style;
+}
+#endif
+
 FMurimInkButtonRefs UMurimUIStyleHelper::ConstructInkButton(
 	UWidgetTree* Tree,
 	FName BaseName,
@@ -720,7 +795,7 @@ FMurimInkButtonRefs UMurimUIStyleHelper::ConstructInkButton(
 
 	Refs.Button->SetContent(Row);
 	Refs.OuterFrame->SetContent(Refs.Button);
-	Refs.OuterFrame->SetPadding(FMargin(1.0f));
+	Refs.OuterFrame->SetPadding(FMargin(0.0f));
 	ApplyInkButtonVisualState(Refs, EMurimControlState::Idle, false);
 	return Refs;
 }
@@ -728,7 +803,8 @@ FMurimInkButtonRefs UMurimUIStyleHelper::ConstructInkButton(
 void UMurimUIStyleHelper::ApplyInkButtonVisualState(
 	const FMurimInkButtonRefs& Refs,
 	EMurimControlState State,
-	bool bUsePrimaryFrame)
+	bool bUsePrimaryFrame,
+	bool bForceVisualState)
 {
 	const FMurimControlVisualSpec Spec = GetControlVisualSpec(State);
 	const bool bSelected = (State == EMurimControlState::Selected);
@@ -736,16 +812,12 @@ void UMurimUIStyleHelper::ApplyInkButtonVisualState(
 
 	if (Refs.OuterFrame)
 	{
-		Refs.OuterFrame->SetBrush(MakeNineSliceBrush(
-			Spec.FrameTexturePath,
-			Theme.StateFrameMargin,
-			FLinearColor::Transparent,
-			Spec.BorderColor,
-			Spec.BorderWidthPx));
+		Refs.OuterFrame->SetBrush(FSlateNoResource());
+		Refs.OuterFrame->SetPadding(FMargin(0.0f));
 	}
 	if (Refs.Button)
 	{
-		Refs.Button->SetStyle(BuildInkButtonStyle(bSelected, bEnabled, bUsePrimaryFrame));
+		Refs.Button->SetStyle(BuildInkButtonStyle(bSelected, bEnabled, bUsePrimaryFrame, bForceVisualState, State));
 		Refs.Button->SetIsEnabled(bEnabled);
 	}
 	if (Refs.StateBadgeText)
@@ -778,15 +850,34 @@ UTextBlock* UMurimUIStyleHelper::ConstructStyledText(
 	return TextWidget;
 }
 
-UImage* UMurimUIStyleHelper::ConstructDividerLine(UWidgetTree* Tree, FName WidgetName, float WidthPx)
+USizeBox* UMurimUIStyleHelper::ConstructDividerLine(
+	UWidgetTree* Tree,
+	FName WidgetName,
+	float WidthPx,
+	UImage** OutImage)
 {
 	if (!Tree)
 	{
 		return nullptr;
 	}
+	const float ClampedWidth = FMath::Max(64.0f, WidthPx);
+	const FString SizerName = WidgetName.ToString() + TEXT("_Sizer");
+	USizeBox* Sizer = Tree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), FName(*SizerName));
+	Sizer->SetWidthOverride(ClampedWidth);
+	Sizer->SetHeightOverride(18.0f);
+
 	UImage* Line = Tree->ConstructWidget<UImage>(UImage::StaticClass(), WidgetName);
-	Line->SetBrush(MakeImageBrush(Theme.DividerLinePath, FVector2D(WidthPx, 6.0), Theme.BronzeGold));
-	return Line;
+	Line->SetBrush(MakeImageBrush(Theme.DividerLinePath, FVector2D(ClampedWidth, 18.0), FLinearColor::White));
+	if (USizeBoxSlot* Slot = Cast<USizeBoxSlot>(Sizer->AddChild(Line)))
+	{
+		Slot->SetHorizontalAlignment(HAlign_Fill);
+		Slot->SetVerticalAlignment(VAlign_Center);
+	}
+	if (OutImage)
+	{
+		*OutImage = Line;
+	}
+	return Sizer;
 }
 
 TArray<FMurimControlsRefRow> UMurimUIStyleHelper::GetControlsReferenceRows()

@@ -3,6 +3,7 @@
 #include "Core/MurimGameTypes.h"
 #include "CoreMinimal.h"
 #include "Subsystems/WorldSubsystem.h"
+#include "UI/MurimUITypes.h"
 #include "MurimUISubsystem.generated.h"
 
 class AMurimGameMode;
@@ -45,6 +46,20 @@ public:
 
 	bool IsHudActuallyVisible() const;
 
+#if !UE_BUILD_SHIPPING
+	bool HandlePlaytestUiStep(const FMurimPlaytestStep& Step);
+	bool HandlePlaytestCursorPreview(const FMurimPlaytestStep& Step);
+	bool HandlePlaytestControlPreview(const FMurimPlaytestStep& Step);
+	void ApplyPlaytestControlPreviewState(EMurimControlType CtrlType, EMurimControlState State);
+	bool HandlePlaytestSettingsStep(const FMurimPlaytestStep& Step);
+	bool HandlePlaytestUiClick(const FString& Target);
+	bool HandlePlaytestAssertUi(const FMurimPlaytestStep& Step) const;
+	EMurimControlState GetPreviewedControlState(EMurimControlType ControlType) const;
+	EMurimCursorVisualState GetPreviewedCursorState() const { return PreviewCursorState; }
+	bool IsCursorPreviewVisible() const { return bCursorPreviewVisible; }
+	UMurimCursorWidget* GetCursorPreviewWidget() const { return CursorPreviewWidget; }
+#endif
+
 private:
 	void CreateWidgetsIfNeeded(UWorld& World);
 	void BindWorldDelegates(UWorld& World);
@@ -53,12 +68,6 @@ private:
 
 	void HandleSessionStateChanged(EMurimGameSessionState NewState);
 	void HandleHudVisibilityChanged(bool bInHidden);
-
-#if !UE_BUILD_SHIPPING
-	bool HandlePlaytestUiStep(const FMurimPlaytestStep& Step);
-	bool HandlePlaytestUiClick(const FString& Target);
-	bool HandlePlaytestAssertUi(const FMurimPlaytestStep& Step) const;
-#endif
 
 	UPROPERTY(Transient)
 	TObjectPtr<UMurimUIStyleHelper> StyleHelper = nullptr;
@@ -81,6 +90,9 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<UMurimCursorWidget> CursorWidget = nullptr;
 
+	UPROPERTY(Transient)
+	TObjectPtr<UMurimCursorWidget> CursorPreviewWidget = nullptr;
+
 	TWeakObjectPtr<AMurimGameMode> CachedGameMode;
 	TWeakObjectPtr<UMurimPlaytestHookSubsystem> CachedPlaytestHooks;
 	FDelegateHandle SessionChangedHandle;
@@ -89,4 +101,14 @@ private:
 	EMurimGameSessionState CachedSessionState = EMurimGameSessionState::TitleScreen;
 	bool bCachedHudHidden = false;
 	bool bUiInitialized = false;
+	EMurimControlState PreviewedControlStates[6] = {
+		EMurimControlState::Idle,
+		EMurimControlState::Idle,
+		EMurimControlState::Idle,
+		EMurimControlState::Idle,
+		EMurimControlState::Idle,
+		EMurimControlState::Idle
+	};
+	EMurimCursorVisualState PreviewCursorState = EMurimCursorVisualState::Default;
+	bool bCursorPreviewVisible = false;
 };

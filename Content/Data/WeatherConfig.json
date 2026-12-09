@@ -68,8 +68,8 @@
   "blossomSpringFadeStartDay": 4.5,
   "blossomSpringFadeEndDay": 5.5,
   "autumnLeafMaxWetness": 0.35,
-  "seasonalTintSpring": [0.62, 0.85, 0.42],
-  "seasonalTintSummer": [0.38, 0.68, 0.30],
-  "seasonalTintAutumn": [0.92, 0.36, 0.14],
-  "seasonalTintWinter": [0.55, 0.50, 0.44]
+  "seasonalTintSpring": [1.06, 1.10, 0.86],
+  "seasonalTintSummer": [0.88, 1.04, 0.78],
+  "seasonalTintAutumn": [1.65, 0.72, 0.24],
+  "seasonalTintWinter": [0.78, 0.72, 0.64]
 }

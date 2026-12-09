@@ -161,6 +161,10 @@ namespace
 		Obj.TryGetNumberField(TEXT("height"), OutStep.Height);
 		Obj.TryGetNumberField(TEXT("minValue"), OutStep.MinDelta);
 		Obj.TryGetNumberField(TEXT("maxValue"), OutStep.MaxDelta);
+		Obj.TryGetStringField(TEXT("tab"), OutStep.TabName);
+		Obj.TryGetStringField(TEXT("controlType"), OutStep.ControlType);
+		Obj.TryGetStringField(TEXT("state"), OutStep.StateName);
+		Obj.TryGetStringField(TEXT("cursor"), OutStep.CursorState);
 		return true;
 	}
 }
