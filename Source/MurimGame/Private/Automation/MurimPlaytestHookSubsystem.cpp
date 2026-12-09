@@ -273,7 +273,7 @@ namespace
 		FILETIME ExitTime = {0, 0};
 		FILETIME KernelTime = {0, 0};
 		FILETIME UserTime = {0, 0};
-		if (::GetThreadTimes(::GetCurrentThread(), &CreationTime, &ExitTime, &KernelTime, &UserTime) != FALSE)
+		if (::GetThreadTimes(::GetCurrentThread(), &CreationTime, &ExitTime, &KernelTime, &UserTime) != 0)
 		{
 			const uint64 KernelTicks = (static_cast<uint64>(KernelTime.dwHighDateTime) << 32)
 				| static_cast<uint64>(KernelTime.dwLowDateTime);
