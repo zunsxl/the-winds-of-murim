@@ -1,6 +1,7 @@
 #include "Automation/MurimPlaytestHookSubsystem.h"
 #include "Components/DirectionalLightComponent.h"
 #include "Components/ExponentialHeightFogComponent.h"
+#include "Components/LightComponent.h"
 #include "Components/SkyLightComponent.h"
 #include "Core/MurimConfigFileLoader.h"
 #include "Core/MurimConstants.h"
@@ -106,9 +107,21 @@ bool FMurimTimeWeatherMpcT02Test::RunTest(const FString& Parameters)
 	LightSpawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 	ADirectionalLight* SunActor = World->SpawnActor<ADirectionalLight>(ADirectionalLight::StaticClass(), FVector::ZeroVector, FRotator::ZeroRotator, LightSpawn);
 	SunActor->Tags.Add(MurimSceneTags::SunLight);
+	if (ULightComponent* SunLightComp = SunActor->GetLightComponent())
+	{
+		SunLightComp->SetMobility(EComponentMobility::Movable);
+	}
 	ADirectionalLight* MoonActor = World->SpawnActor<ADirectionalLight>(ADirectionalLight::StaticClass(), FVector::ZeroVector, FRotator::ZeroRotator, LightSpawn);
 	MoonActor->Tags.Add(MurimSceneTags::MoonLight);
+	if (ULightComponent* MoonLightComp = MoonActor->GetLightComponent())
+	{
+		MoonLightComp->SetMobility(EComponentMobility::Movable);
+	}
 	ASkyLight* SkyActor = World->SpawnActor<ASkyLight>(ASkyLight::StaticClass(), FVector::ZeroVector, FRotator::ZeroRotator, LightSpawn);
+	if (USkyLightComponent* SkyLightComp = SkyActor->GetLightComponent())
+	{
+		SkyLightComp->SetMobility(EComponentMobility::Movable);
+	}
 	AExponentialHeightFog* FogActor = World->SpawnActor<AExponentialHeightFog>(AExponentialHeightFog::StaticClass(), FVector::ZeroVector, FRotator::ZeroRotator, LightSpawn);
 	FogActor->Tags.Add(MurimSceneTags::HeightFog);
 	AActor* RainActor = World->SpawnActor<AActor>(AActor::StaticClass(), FVector::ZeroVector, FRotator::ZeroRotator, LightSpawn);
