@@ -1,23 +1,32 @@
 #!/usr/bin/env python3
-"""Deterministic PBR Normal/_ORM Packer & Staged UI/VFX/Font Prep (ARCH-005).
+"""Deterministic PBR Normal/_ORM Packer & Staged UI/VFX/Font Prep (ARCH-005 / ARCH-013).
 
 Reads Designer-authored 2D sources under ``ArtSource/Concepts_2D/`` and
 deterministically produces all contracted deliverables under ``Staging/Textures/``
-and ``Staging/UI/`` per ``docs/specs/v0.1.0-technical-spec.md`` (ART-001..ART-015):
+and ``Staging/UI/`` per ``docs/specs/v0.1.0-technical-spec.md`` and
+``docs/specs/v0.1.0-art-remediation-technical-spec.md`` (ART-001..ART-015):
 
   - DirectX (-Y green channel) tangent-space normal maps (``*_N.png``) using
     periodic-wrap Sobel derivatives for seamless tiles and clamp-edge Sobel
     derivatives for cutout cards/atlases.
+  - Albedo-derived height/normal/_ORM packing for remediated ARCH-010 foliage
+    atlases (``T_Leaf_Pine`` and ``T_Bamboo_CulmLeaf``) so normals, cavity AO,
+    and roughness align pixel-for-pixel with the updated dense warm silhouettes
+    and 6-node bamboo culms while preserving warm dilated transparent RGB.
   - Linear 8-bit RGB ``*_ORM.png`` maps (R = Ambient Occlusion, G = Roughness,
-    B = Metallic) calibrated per grounded wuxia material family.
+    B = Metallic; strict B=0 dielectric on natural foliage/ground/rocks).
   - Procedural atmosphere, precipitation, and weather breakup textures:
       * ``Staging/Textures/VFX/T_Sky_CloudNoise.png`` (1024x1024 RGBA seamless)
-      * ``Staging/Textures/VFX/T_Weather_SnowBreakup_ORM.png`` (1024x1024 RGB seamless)
+      * ``Staging/Textures/Weather/T_Weather_SnowBreakup.png`` &
+        ``Staging/Textures/VFX/T_Weather_SnowBreakup_ORM.png`` (1024x1024 RGB
+        seamless: R=macro snow breakup, G=wet puddle variation, B=wind-sculpted
+        snow micro-drift relief height)
       * ``Staging/Textures/VFX/T_VFX_RainStreak_D.png`` (256x512 RGBA)
       * ``Staging/Textures/VFX/T_VFX_Snowflake_D.png`` (256x256 RGBA)
       * ``Staging/Textures/VFX/T_VFX_WaterRipple_N.png`` (512x512 RGB DirectX -Y)
-  - Validated staging of Designer albedo/VFX/UI PNGs and static SIL OFL 1.1
-    ``.ttf`` fonts + ``-LICENSE.txt`` sidecars.
+  - Validated staging of Designer albedo/VFX/UI PNGs (with blue-bleed transparent
+    RGB cleanup on ``T_VFX_AutumnLeaf_D.png``) and static SIL OFL 1.1 ``.ttf``
+    fonts + ``-LICENSE.txt`` sidecars.
 
 Zero hardcoded machine/user paths (SP-2). Deterministic across repeated runs.
 """
@@ -64,6 +73,7 @@ class PbrMaterialSpec:
     rough_invert_height: bool = True
     metallic_val: float = 0.0
     bamboo_culm_gloss: bool = False
+    albedo_height_mode: Optional[str] = None  # "pine_atlas" | "bamboo_atlas" | None
 
 
 PBR_SPECS: Sequence[PbrMaterialSpec] = (
@@ -257,11 +267,12 @@ PBR_SPECS: Sequence[PbrMaterialSpec] = (
         emit_normal=True,
         emit_orm=True,
         seamless=False,
-        normal_strength=1.9,
-        ao_strength=0.42,
+        normal_strength=2.6,
+        ao_strength=0.46,
         ao_min=0.46,
         rough_min=0.50,
         rough_max=0.76,
+        albedo_height_mode="pine_atlas",
     ),
     # ART-005: Bamboo Groves
     PbrMaterialSpec(
@@ -274,12 +285,13 @@ PBR_SPECS: Sequence[PbrMaterialSpec] = (
         emit_normal=True,
         emit_orm=True,
         seamless=False,
-        normal_strength=1.9,
-        ao_strength=0.40,
+        normal_strength=2.4,
+        ao_strength=0.44,
         ao_min=0.48,
-        rough_min=0.46,
+        rough_min=0.44,
         rough_max=0.72,
         bamboo_culm_gloss=True,
+        albedo_height_mode="bamboo_atlas",
     ),
     # ART-006: Valley Groundcover & Understory
     PbrMaterialSpec(
@@ -478,6 +490,285 @@ def derive_orm(
 
 
 # ---------------------------------------------------------------------------
+# Albedo-Derived Foliage PBR Packing (ARCH-013 for Remediated ARCH-010 Atlases)
+# ---------------------------------------------------------------------------
+
+
+def _dilate_nearest_2d(field: np.ndarray, valid_mask: np.ndarray) -> np.ndarray:
+    """Nearest-neighbor dilate a 2D float/uint8 field from valid_mask across invalid pixels."""
+    if np.all(valid_mask) or not np.any(valid_mask):
+        return field.copy()
+    indices = ndimage.distance_transform_edt(~valid_mask, return_distances=False, return_indices=True)
+    return field[indices[0], indices[1]]
+
+
+def _dilate_transparent_rgb_if_blue_bleed(arr: np.ndarray) -> Tuple[np.ndarray, bool]:
+    """Fix cobalt-blue alpha==0 chroma backgrounds via nearest-neighbor RGB edge dilation.
+
+    Leaves 100% of pixels with alpha > 0 untouched and preserves warm-dilated
+    sources untouched.
+    """
+    if arr.ndim != 3 or arr.shape[2] != 4:
+        return arr, False
+    alpha = arr[..., 3]
+    trans = alpha == 0
+    if not np.any(trans):
+        return arr, False
+    trans_rgb = arr[trans, :3].astype(np.float32)
+    mean_g = float(trans_rgb[:, 1].mean())
+    mean_b = float(trans_rgb[:, 2].mean())
+    if mean_b <= mean_g + 25.0:
+        return arr, False
+
+    opaque = alpha >= 128
+    if not np.any(opaque):
+        return arr, False
+    out = arr.copy()
+    indices = ndimage.distance_transform_edt(~opaque, return_distances=False, return_indices=True)
+    for ch in range(3):
+        dilated = arr[..., ch][indices[0], indices[1]]
+        out[..., ch] = np.where(trans, dilated, arr[..., ch])
+    return out, True
+
+
+def _derive_cutout_foliage_height(
+    rgb: np.ndarray,
+    alpha: np.ndarray,
+    pillow_radius_px: float = 34.0,
+    hi_sigma: float = 3.2,
+    mid_sigma: float = 20.0,
+) -> Tuple[np.ndarray, np.ndarray]:
+    """Synthesize a crisp [0, 1] relief height map from an RGBA foliage cutout.
+
+    Returns (height_for_normal, opaque_mask) where transparent pixels receive
+    nearest-neighbor height dilation that fades gently to neutral 0.5 outside
+    a 10px gutter so mipmaps never produce harsh silhouette rim halos.
+    """
+    opaque = alpha >= 0.5
+    lum = 0.2126 * rgb[..., 0] + 0.7152 * rgb[..., 1] + 0.0722 * rgb[..., 2]
+    if np.any(opaque):
+        lo = float(np.percentile(lum[opaque], 3.0))
+        hi = float(np.percentile(lum[opaque], 97.0))
+    else:
+        lo, hi = 0.0, 1.0
+    lum_norm = np.clip((lum - lo) / max(hi - lo, 1e-4), 0.0, 1.0)
+
+    # Dilate luminance before filtering so transparent margins never darken borders
+    lum_dil = _dilate_nearest_2d(lum_norm, opaque)
+    blur_hi = ndimage.gaussian_filter(lum_dil, sigma=hi_sigma, mode="nearest")
+    blur_mid = ndimage.gaussian_filter(lum_dil, sigma=mid_sigma, mode="nearest")
+    fine_detail = lum_dil - blur_hi
+    pad_detail = blur_hi - blur_mid
+
+    dist_in = ndimage.distance_transform_edt(opaque).astype(np.float32)
+    pillow = np.sqrt(np.clip(dist_in / pillow_radius_px, 0.0, 1.0))
+    pillow = ndimage.gaussian_filter(pillow, sigma=1.8, mode="nearest")
+
+    h_raw = 0.30 * pillow + 0.42 * lum_dil + 1.05 * fine_detail + 0.55 * pad_detail
+    if np.any(opaque):
+        h_lo = float(np.percentile(h_raw[opaque], 1.5))
+        h_hi = float(np.percentile(h_raw[opaque], 98.5))
+        h_norm = np.clip((h_raw - h_lo) / max(h_hi - h_lo, 1e-4), 0.0, 1.0)
+    else:
+        h_norm = np.full_like(lum, 0.5)
+    h_opaque = 0.08 + 0.88 * h_norm
+
+    h_dil = _dilate_nearest_2d(h_opaque, opaque)
+    dist_out = ndimage.distance_transform_edt(~opaque).astype(np.float32)
+    # Keep full dilated relief across a 6px mip border, then fade smoothly to neutral 0.5
+    fade = np.exp(-((np.maximum(dist_out - 6.0, 0.0) / 10.0) ** 2)).astype(np.float32)
+    height = np.where(opaque, h_opaque, 0.5 + (h_dil - 0.5) * fade)
+    return np.clip(height, 0.0, 1.0).astype(np.float32), opaque
+
+
+def pack_pine_atlas_maps(
+    rgba_u8: np.ndarray,
+    spec: PbrMaterialSpec,
+) -> Tuple[np.ndarray, np.ndarray]:
+    """Derive crisp DirectX -Y _N and dielectric _ORM for updated T_Leaf_Pine_D."""
+    rgb = rgba_u8[..., :3].astype(np.float32) / 255.0
+    alpha = rgba_u8[..., 3].astype(np.float32) / 255.0
+
+    height, opaque = _derive_cutout_foliage_height(
+        rgb, alpha, pillow_radius_px=38.0, hi_sigma=3.0, mid_sigma=22.0
+    )
+    normal_rgb = height_to_directx_normal(height, spec.normal_strength, seamless=False)
+
+    # Cavity AO & calibrated needle vs woody-twig roughness
+    h_small = ndimage.gaussian_filter(height, sigma=2.5, mode="nearest")
+    h_large = ndimage.gaussian_filter(height, sigma=16.0, mode="nearest")
+    cav_fine = np.clip(h_small - height, 0.0, 1.0)
+    cav_broad = np.clip(h_large - height, 0.0, 1.0)
+
+    lum = 0.2126 * rgb[..., 0] + 0.7152 * rgb[..., 1] + 0.0722 * rgb[..., 2]
+    lo = float(np.percentile(lum[opaque], 5.0))
+    hi = float(np.percentile(lum[opaque], 95.0))
+    lum_norm = np.clip((lum - lo) / max(hi - lo, 1e-4), 0.0, 1.0)
+
+    ao = 1.0 - spec.ao_strength * (2.5 * cav_fine + 1.8 * cav_broad + 0.34 * (1.0 - lum_norm))
+    ao = np.clip(ao, spec.ao_min, 1.0)
+
+    rough_t = np.clip(0.58 * (1.0 - height) + 0.42 * (1.0 - lum_norm), 0.0, 1.0)
+    rough = spec.rough_min + (spec.rough_max - spec.rough_min) * rough_t
+
+    # Warm brown woody pine branches inside boughs read slightly rougher than waxy needles
+    woody = opaque & (rgb[..., 0] > rgb[..., 1] * 0.92) & (rgb[..., 0] > rgb[..., 2] * 1.15)
+    woody_mask = ndimage.gaussian_filter(woody.astype(np.float32), sigma=1.2, mode="nearest")
+    rough = rough * (1.0 - woody_mask) + np.clip(0.76 + 0.10 * rough_t, 0.74, 0.88) * woody_mask
+
+    # Nearest-neighbor dilate AO and roughness into transparent pixels to prevent mip bleed
+    ao_dil = _dilate_nearest_2d(ao.astype(np.float32), opaque)
+    rough_dil = _dilate_nearest_2d(np.clip(rough, 0.04, 0.99).astype(np.float32), opaque)
+    metallic = np.zeros_like(ao_dil, dtype=np.float32)
+
+    orm_rgb = np.stack(
+        [
+            np.clip(np.rint(ao_dil * 255.0), 0.0, 255.0),
+            np.clip(np.rint(rough_dil * 255.0), 0.0, 255.0),
+            np.clip(np.rint(metallic * 255.0), 0.0, 255.0),
+        ],
+        axis=-1,
+    ).astype(np.uint8)
+    return normal_rgb, orm_rgb
+
+
+def pack_bamboo_atlas_maps(
+    rgba_u8: np.ndarray,
+    spec: PbrMaterialSpec,
+) -> Tuple[np.ndarray, np.ndarray]:
+    """Derive crisp DirectX -Y _N and dielectric _ORM for updated T_Bamboo_CulmLeaf_D.
+
+    Left strip U in [0.00, 0.25] (x < 512): seamless vertical culm with 6 buff-ivory
+    nodal rings and fine vertical bamboo fiber striations.
+    Right region U in [0.25, 1.00] (x >= 512): 3 dense lance-leaf cutout sprays.
+    """
+    h, w, _ = rgba_u8.shape
+    culm_w = int(round(w * 0.25))
+    rgb = rgba_u8[..., :3].astype(np.float32) / 255.0
+    alpha = rgba_u8[..., 3].astype(np.float32) / 255.0
+
+    # --- 1. Seamless vertical bamboo culm (x in [0, culm_w)) ---
+    culm_rgb = rgb[:, :culm_w]
+    culm_lum = 0.2126 * culm_rgb[..., 0] + 0.7152 * culm_rgb[..., 1] + 0.0722 * culm_rgb[..., 2]
+    # Detect buff-ivory horizontal nodal rings (elevated R/B relative to jade G)
+    warm_node = np.clip((culm_rgb[..., 0] - culm_rgb[..., 1] * 0.78) * 3.8 + (culm_rgb[..., 2] - 0.18) * 1.4, 0.0, 1.0)
+    node_band = ndimage.gaussian_filter(warm_node, sigma=(2.2, 6.0), mode="wrap")
+    node_lo = float(np.percentile(node_band, 55.0))
+    node_hi = float(np.percentile(node_band, 98.5))
+    node_ridge = np.clip((node_band - node_lo) / max(node_hi - node_lo, 1e-4), 0.0, 1.0) ** 1.35
+
+    # Fine vertical bamboo fiber striations (vary horizontally, smooth vertically)
+    fiber_hi = culm_lum - ndimage.gaussian_filter(culm_lum, sigma=(10.0, 3.0), mode="wrap")
+    culm_lum_norm = np.clip(
+        (culm_lum - float(np.percentile(culm_lum, 3.0)))
+        / max(float(np.percentile(culm_lum, 97.0) - np.percentile(culm_lum, 3.0)), 1e-4),
+        0.0,
+        1.0,
+    )
+    culm_height = np.clip(0.28 * culm_lum_norm + 0.56 * node_ridge + 0.90 * fiber_hi + 0.12, 0.0, 1.0).astype(np.float32)
+    culm_normal = height_to_directx_normal(culm_height, strength=3.0, seamless=True)
+
+    # Culm AO (subtle crease shadow adjacent to nodal rings) & waxy internode gloss
+    c_small = ndimage.gaussian_filter(culm_height, sigma=3.0, mode="wrap")
+    c_broad = ndimage.gaussian_filter(culm_height, sigma=14.0, mode="wrap")
+    culm_cav = np.clip(c_small - culm_height, 0.0, 1.0) + 0.7 * np.clip(c_broad - culm_height, 0.0, 1.0)
+    culm_ao = np.clip(1.0 - 0.55 * culm_cav - 0.14 * (1.0 - culm_lum_norm), 0.52, 1.0)
+    # Smooth waxy internodes (0.34-0.46), matte fibrous buff nodal rings (0.58-0.74)
+    culm_rough = np.clip(
+        (0.34 + 0.12 * (1.0 - culm_lum_norm)) * (1.0 - node_ridge)
+        + (0.60 + 0.14 * (1.0 - culm_lum_norm)) * node_ridge,
+        0.30,
+        0.78,
+    )
+
+    # --- 2. Dense lance-leaf sprays (x in [culm_w, w)) ---
+    leaf_rgb = rgb[:, culm_w:]
+    leaf_alpha = alpha[:, culm_w:]
+    leaf_height, leaf_opaque = _derive_cutout_foliage_height(
+        leaf_rgb, leaf_alpha, pillow_radius_px=26.0, hi_sigma=2.6, mid_sigma=18.0
+    )
+    leaf_normal = height_to_directx_normal(leaf_height, strength=spec.normal_strength, seamless=False)
+
+    l_small = ndimage.gaussian_filter(leaf_height, sigma=2.2, mode="nearest")
+    l_large = ndimage.gaussian_filter(leaf_height, sigma=14.0, mode="nearest")
+    l_cav_f = np.clip(l_small - leaf_height, 0.0, 1.0)
+    l_cav_b = np.clip(l_large - leaf_height, 0.0, 1.0)
+
+    leaf_lum = 0.2126 * leaf_rgb[..., 0] + 0.7152 * leaf_rgb[..., 1] + 0.0722 * leaf_rgb[..., 2]
+    llo = float(np.percentile(leaf_lum[leaf_opaque], 5.0))
+    lhi = float(np.percentile(leaf_lum[leaf_opaque], 95.0))
+    leaf_lum_norm = np.clip((leaf_lum - llo) / max(lhi - llo, 1e-4), 0.0, 1.0)
+
+    leaf_ao = np.clip(
+        1.0 - spec.ao_strength * (2.4 * l_cav_f + 1.7 * l_cav_b + 0.30 * (1.0 - leaf_lum_norm)),
+        spec.ao_min,
+        1.0,
+    )
+    leaf_rough_t = np.clip(0.55 * (1.0 - leaf_height) + 0.45 * (1.0 - leaf_lum_norm), 0.0, 1.0)
+    leaf_rough = spec.rough_min + (spec.rough_max - spec.rough_min) * leaf_rough_t
+
+    leaf_ao_dil = _dilate_nearest_2d(leaf_ao.astype(np.float32), leaf_opaque)
+    leaf_rough_dil = _dilate_nearest_2d(np.clip(leaf_rough, 0.04, 0.99).astype(np.float32), leaf_opaque)
+
+    # --- 3. Combine culm & leaf regions ---
+    normal_rgb = np.concatenate([culm_normal, leaf_normal], axis=1)
+    ao_full = np.concatenate([culm_ao, leaf_ao_dil], axis=1)
+    rough_full = np.concatenate([culm_rough, leaf_rough_dil], axis=1)
+    metallic_full = np.zeros((h, w), dtype=np.float32)
+
+    orm_rgb = np.stack(
+        [
+            np.clip(np.rint(ao_full * 255.0), 0.0, 255.0),
+            np.clip(np.rint(rough_full * 255.0), 0.0, 255.0),
+            np.clip(np.rint(metallic_full * 255.0), 0.0, 255.0),
+        ],
+        axis=-1,
+    ).astype(np.uint8)
+    return normal_rgb, orm_rgb
+
+
+def _validate_remediated_foliage_atlas(name: str, rgba_u8: np.ndarray) -> str:
+    """Verify ARCH-010/LINT-ART-04 fill density and warm dilated transparent RGB."""
+    alpha = rgba_u8[..., 3]
+    trans = alpha == 0
+    if np.any(trans):
+        trgb = rgba_u8[trans, :3].astype(np.float32)
+        mean_r, mean_g, mean_b = float(trgb[:, 0].mean()), float(trgb[:, 1].mean()), float(trgb[:, 2].mean())
+        if mean_g < 25.0 or mean_b > mean_g:
+            raise ValueError(
+                f"{name}_D.png: transparent RGB ({mean_r:.1f},{mean_g:.1f},{mean_b:.1f}) "
+                "shows dark or blue-fringe bleed; warm green dilation required."
+            )
+    opaque = alpha > 128
+    h, w = opaque.shape
+    if name == "T_Leaf_Pine":
+        quads = {
+            "TL": float(opaque[: h // 2, : w // 2].mean() * 100.0),
+            "TR": float(opaque[: h // 2, w // 2 :].mean() * 100.0),
+            "BL": float(opaque[h // 2 :, : w // 2].mean() * 100.0),
+            "BR": float(opaque[h // 2 :, w // 2 :].mean() * 100.0),
+        }
+        min_q = min(quads.values())
+        if min_q < 55.0:
+            raise ValueError(f"T_Leaf_Pine_D.png: quadrant opaque fill {quads} below 55% minimum.")
+        return f"fill TL={quads['TL']:.1f}% TR={quads['TR']:.1f}% BL={quads['BL']:.1f}% BR={quads['BR']:.1f}%"
+    if name == "T_Bamboo_CulmLeaf":
+        culm_w = int(round(w * 0.25))
+        culm_fill = float(opaque[:, :culm_w].mean() * 100.0)
+        if culm_fill < 99.5:
+            raise ValueError(f"T_Bamboo_CulmLeaf_D.png: culm strip fill {culm_fill:.1f}% < 99.5%.")
+        s1 = float(opaque[: int(h * 0.34), culm_w:].mean() * 100.0)
+        s2 = float(opaque[int(h * 0.34) : int(h * 0.67), culm_w:].mean() * 100.0)
+        s3 = float(opaque[int(h * 0.67) :, culm_w:].mean() * 100.0)
+        if min(s1, s2, s3) < 50.0:
+            raise ValueError(
+                f"T_Bamboo_CulmLeaf_D.png: spray opaque fill S1={s1:.1f}% S2={s2:.1f}% S3={s3:.1f}% below 50%."
+            )
+        return f"culm={culm_fill:.1f}% sprays S1={s1:.1f}% S2={s2:.1f}% S3={s3:.1f}%"
+    return "ok"
+
+
+# ---------------------------------------------------------------------------
 # Deterministic Periodic Procedural Noise Helpers
 # ---------------------------------------------------------------------------
 
@@ -615,31 +906,121 @@ def generate_sky_cloud_noise(dst_path: Path) -> None:
     _save_png(rgba, dst_path, mode="RGBA")
 
 
-def generate_snow_breakup_orm(dst_path: Path) -> None:
-    """ART-010: 1024x1024 8-bit RGB seamless linear macro snow-breakup _ORM."""
+def _normalize_01(arr: np.ndarray, p_lo: float = 0.5, p_hi: float = 99.5) -> np.ndarray:
+    """Robustly stretch a float32 field to [0, 1] for full dynamic range."""
+    lo = float(np.percentile(arr, p_lo))
+    hi = float(np.percentile(arr, p_hi))
+    if hi <= lo + 1e-6:
+        return np.full_like(arr, 0.5, dtype=np.float32)
+    return np.clip((arr - lo) / (hi - lo), 0.0, 1.0).astype(np.float32)
+
+
+def generate_snow_breakup_map(dst_paths: Sequence[Path]) -> None:
+    """ART-010 (AR-P1-01): 1024x1024 8-bit RGB seamless weather/snow micro-drift mask.
+
+    Channels (linear, sRGB off, Masks compression):
+      - R: Macro snow accumulation breakup (domain-warped organic multi-octave noise,
+           full dynamic range for natural slope/patch snow transitions).
+      - G: Wet puddle variation for Rain surface sheen (organic pooling masks with
+           smooth transitions between glossy wet pools and damp matte patches).
+      - B: Crisp snow micro-drift relief height field (mathematically periodic
+           multi-scale wind-sculpted sastrugi snow ripples + fine crystalline crust
+           so MF_MurimWeatherSurface derives crisp micro-drift normal relief instead
+           of flat putty-grey snow).
+    """
     shape = (1024, 1024)
-    # Anisotropic wind-swept snow drift macro mask (R)
-    drift_macro = _periodic_fbm(shape, (4, 8), octaves=5, persistence=0.54, seed=100101)
-    drift_worley = _periodic_worley(shape, cells=10, seed=100102)
-    snow_mask = np.clip(0.72 * drift_macro + 0.28 * drift_worley, 0.0, 1.0)
+    h, w = shape
+    yy = np.linspace(0.0, 1.0, h, endpoint=False, dtype=np.float32)[:, None]
+    xx = np.linspace(0.0, 1.0, w, endpoint=False, dtype=np.float32)[None, :]
 
-    # Snow/frost roughness breakup (G): sparkling compacted crust to powdery snow
-    rough_detail = _periodic_fbm(shape, (12, 12), octaves=4, persistence=0.55, seed=100103)
-    rough = np.clip(0.32 + 0.52 * (0.55 * rough_detail + 0.45 * (1.0 - snow_mask)), 0.0, 1.0)
+    # Periodic domain warp fields (exact wrap continuity)
+    warp_x = _periodic_fbm(shape, (3, 3), octaves=4, persistence=0.52, seed=101201) - 0.5
+    warp_y = _periodic_fbm(shape, (3, 3), octaves=4, persistence=0.52, seed=101202) - 0.5
 
-    # Frost crystal crevice breakup (B)
-    frost_crystal = _periodic_fbm(shape, (16, 16), octaves=4, persistence=0.58, seed=100104)
-    frost = np.clip(0.06 + 0.86 * (0.50 * frost_crystal + 0.50 * drift_worley), 0.0, 1.0)
+    # --- R: Macro snow accumulation breakup (full dynamic range) ---
+    snow_macro = _periodic_fbm(shape, (4, 6), octaves=5, persistence=0.54, seed=101203)
+    snow_med = _periodic_fbm(shape, (8, 12), octaves=4, persistence=0.55, seed=101204)
+    snow_worley = _periodic_worley(shape, cells=8, seed=101205)
+    # Apply subtle periodic shift warp to snow_macro for organic wind-swept patches
+    wy_idx = np.rint((yy + 0.055 * warp_y) * h).astype(np.int32) % h
+    wx_idx = np.rint((xx + 0.055 * warp_x) * w).astype(np.int32) % w
+    snow_warped = snow_macro[wy_idx, wx_idx]
+    r_raw = 0.52 * snow_warped + 0.24 * snow_med + 0.24 * snow_worley
+    r = 0.02 + 0.96 * _normalize_01(r_raw, 0.5, 99.5)
+
+    # --- G: Wet puddle variation for Rain surface sheen ---
+    puddle_fbm = _periodic_fbm(shape, (4, 4), octaves=5, persistence=0.50, seed=101206)
+    puddle_cells = 1.0 - _periodic_worley(shape, cells=7, seed=101207)
+    puddle_detail = _periodic_fbm(shape, (12, 12), octaves=3, persistence=0.50, seed=101208)
+    g_raw = 0.56 * puddle_fbm[wy_idx, wx_idx] + 0.30 * puddle_cells + 0.14 * puddle_detail
+    g_norm = _normalize_01(g_raw, 1.0, 99.0)
+    # Smooth S-curve accentuates organic rain-wet pool contrast while keeping soft edges
+    g_curved = g_norm * g_norm * (3.0 - 2.0 * g_norm)
+    g = 0.03 + 0.94 * (0.65 * g_curved + 0.35 * g_norm)
+
+    # --- B: Crisp organic wind-sculpted snow micro-drift relief height field ---
+    # Use strong periodic domain-warped anisotropic ridged fBm (natural sastrugi
+    # crescentic snow-drift ridges) so snow has crisp wind-carved relief with
+    # zero artificial parallel stripes.
+    dw_x1 = _periodic_fbm(shape, (3, 3), octaves=4, persistence=0.52, seed=101209) - 0.5
+    dw_y1 = _periodic_fbm(shape, (3, 3), octaves=4, persistence=0.52, seed=101210) - 0.5
+    dw_x2 = _periodic_fbm(shape, (6, 6), octaves=3, persistence=0.50, seed=101211) - 0.5
+    dw_y2 = _periodic_fbm(shape, (6, 6), octaves=3, persistence=0.50, seed=101212) - 0.5
+
+    def _warp_sample(field: np.ndarray, ux: np.ndarray, uy: np.ndarray) -> np.ndarray:
+        """Bilinear periodic lookup for smooth, artifact-free domain warping."""
+        fx = (ux % 1.0) * w
+        fy = (uy % 1.0) * h
+        x0 = np.floor(fx).astype(np.int32) % w
+        y0 = np.floor(fy).astype(np.int32) % h
+        x1 = (x0 + 1) % w
+        y1 = (y0 + 1) % h
+        tx = fx - np.floor(fx)
+        ty = fy - np.floor(fy)
+        c00 = field[y0, x0]
+        c10 = field[y0, x1]
+        c01 = field[y1, x0]
+        c11 = field[y1, x1]
+        return (c00 * (1.0 - tx) + c10 * tx) * (1.0 - ty) + (c01 * (1.0 - tx) + c11 * tx) * ty
+
+    # Primary wind-sculpted sastrugi drifts (anisotropic 1:2.5 aspect, strongly warped)
+    sastrugi_base = _periodic_fbm(shape, (5, 13), octaves=5, persistence=0.54, seed=101213)
+    ux1 = xx + 0.14 * dw_x1 + 0.045 * dw_x2
+    uy1 = yy + 0.12 * dw_y1 + 0.040 * dw_y2
+    drift_primary = _warp_sample(sastrugi_base, ux1, uy1)
+    # Sculpt asymmetric ridged snow crests (sharp windward ridge + smooth leeward trough)
+    ridge_primary = (1.0 - np.abs(2.0 * drift_primary - 1.0)) ** 1.35
+
+    # Secondary cross-angled scalloped snow ripples (higher frequency, organically warped)
+    ripple_base = _periodic_fbm(shape, (10, 24), octaves=4, persistence=0.52, seed=101214)
+    ux2 = xx + 0.09 * dw_y1 - 0.05 * dw_x2
+    uy2 = yy - 0.09 * dw_x1 + 0.05 * dw_y2
+    drift_secondary = _warp_sample(ripple_base, ux2, uy2)
+    ridge_secondary = (1.0 - np.abs(2.0 * drift_secondary - 1.0)) ** 1.25
+
+    # Broad rolling snowbank pillows + fine crystalline crust grain
+    bank_pillow = _periodic_fbm(shape, (4, 6), octaves=4, persistence=0.52, seed=101215)
+    crust_fine = _periodic_fbm(shape, (28, 28), octaves=4, persistence=0.55, seed=101216)
+
+    b_raw = (
+        0.38 * ridge_primary
+        + 0.24 * drift_primary
+        + 0.20 * ridge_secondary
+        + 0.10 * bank_pillow
+        + 0.14 * crust_fine
+    )
+    b = 0.01 + 0.98 * _normalize_01(b_raw, 0.4, 99.6)
 
     rgb = np.stack(
         [
-            np.rint(snow_mask * 255.0),
-            np.rint(rough * 255.0),
-            np.rint(frost * 255.0),
+            np.clip(np.rint(r * 255.0), 0.0, 255.0),
+            np.clip(np.rint(g * 255.0), 0.0, 255.0),
+            np.clip(np.rint(b * 255.0), 0.0, 255.0),
         ],
         axis=-1,
     ).astype(np.uint8)
-    _save_png(rgb, dst_path, mode="RGB")
+    for dst_path in dst_paths:
+        _save_png(rgb, dst_path, mode="RGB")
 
 
 def generate_rain_streak(dst_path: Path) -> None:
@@ -728,22 +1109,37 @@ def generate_snowflake(dst_path: Path) -> None:
 
 
 def generate_water_ripple_normal(dst_path: Path) -> None:
-    """ART-009: 512x512 8-bit RGB DirectX (-Y) concentric water ripple normal map."""
+    """ART-002 / ART-009: 512x512 8-bit RGB DirectX (-Y) crisp rain splash ripple normal map.
+
+    Generates 4 crisp concentric circular capillary wave rings fading smoothly to
+    exact neutral (128, 128, 255) across the outer border so decals and SingleLayerWater
+    multi-phase sampling tile/blend cleanly with zero square border seams.
+    """
     w, h = 512, 512
     yy = np.linspace(-1.0, 1.0, h, dtype=np.float32)[:, None]
     xx = np.linspace(-1.0, 1.0, w, dtype=np.float32)[None, :]
     r = np.sqrt(xx * xx + yy * yy)
 
-    # 3 concentric damped wave crests fading smoothly to exact flat 0 before border
-    envelope = np.exp(-((r / 0.44) ** 2))
-    edge_mask = np.clip((0.88 - r) / 0.18, 0.0, 1.0)
-    edge_mask = edge_mask * edge_mask * (3.0 - 2.0 * edge_mask)
+    # Smooth outer cutoff reaches exact 0 at r >= 0.86 (strict neutral border >= 16px)
+    edge_t = np.clip((0.86 - r) / 0.24, 0.0, 1.0)
+    edge_mask = edge_t * edge_t * edge_t * (edge_t * (edge_t * 6.0 - 15.0) + 10.0)
 
-    wave = np.cos(2.0 * math.pi * 3.5 * r) * envelope * edge_mask
-    # Normalize height into [0, 1] centered at 0.5
-    height = np.clip(0.5 + 0.45 * wave, 0.0, 1.0).astype(np.float32)
+    # Damped radial envelope + gentle center impact depression/ring
+    envelope = np.exp(-((r / 0.56) ** 2.1))
+    # Slightly dispersive concentric capillary waves (4 crisp rings)
+    phase = 2.0 * math.pi * (4.4 * r + 0.75 * r * r)
+    wave = (np.cos(phase) - 0.18 * np.cos(2.0 * phase)) * envelope * edge_mask
 
-    normal_rgb = height_to_directx_normal(height, strength=16.0, seamless=False)
+    height = np.clip(0.5 + 0.42 * wave, 0.0, 1.0).astype(np.float32)
+    # Lock outer rim strictly to constant 0.5 so Sobel yields exact (128, 128, 255)
+    height = np.where(r >= 0.86, 0.5, height)
+
+    normal_rgb = height_to_directx_normal(height, strength=22.0, seamless=False)
+    # Enforce exact neutral (128, 128, 255) on outer 16px frame
+    normal_rgb[:16, :, :] = (128, 128, 255)
+    normal_rgb[-16:, :, :] = (128, 128, 255)
+    normal_rgb[:, :16, :] = (128, 128, 255)
+    normal_rgb[:, -16:, :] = (128, 128, 255)
     _save_png(normal_rgb, dst_path, mode="RGB")
 
 
@@ -860,14 +1256,46 @@ def run_packer(repo_root: Path) -> Dict[str, int]:
         dst_folder.mkdir(parents=True, exist_ok=True)
 
         albedo_arr: Optional[np.ndarray] = None
+        albedo_u8: Optional[np.ndarray] = None
         if spec.emit_albedo:
             assert spec.albedo_mode is not None
             d_src = src_folder / f"{spec.name}_D.png"
             d_dst = dst_folder / f"{spec.name}_D.png"
             _validate_and_copy_png(d_src, d_dst, spec.size, spec.albedo_mode, seamless=spec.seamless)
             with Image.open(d_src) as im_d:
-                albedo_arr = np.asarray(im_d, dtype=np.float32)[..., :3] / 255.0
+                albedo_u8 = np.asarray(im_d)
+                albedo_arr = albedo_u8.astype(np.float32)[..., :3] / 255.0
             counts["pbr_albedo"] += 1
+
+        if spec.albedo_height_mode is not None:
+            assert albedo_u8 is not None and albedo_u8.shape[2] == 4
+            fill_report = _validate_remediated_foliage_atlas(spec.name, albedo_u8)
+            print(f"[STAGE] {(dst_folder / f'{spec.name}_D.png').relative_to(repo_root).as_posix()} ({fill_report})")
+            if spec.albedo_height_mode == "pine_atlas":
+                n_rgb, orm_rgb = pack_pine_atlas_maps(albedo_u8, spec)
+            elif spec.albedo_height_mode == "bamboo_atlas":
+                n_rgb, orm_rgb = pack_bamboo_atlas_maps(albedo_u8, spec)
+            else:
+                raise ValueError(f"Unsupported albedo_height_mode: {spec.albedo_height_mode}")
+
+            if spec.emit_normal:
+                n_dst = dst_folder / f"{spec.name}_N.png"
+                b_mean = _validate_normal_map(n_rgb, n_dst.relative_to(repo_root).as_posix())
+                _save_png(n_rgb, n_dst, mode="RGB")
+                counts["pbr_normal"] += 1
+                print(f"[PACK] {n_dst.relative_to(repo_root).as_posix()} (albedo-derived, B_mean={b_mean:.1f})")
+
+            if spec.emit_orm:
+                orm_dst = dst_folder / f"{spec.name}_ORM.png"
+                if int(orm_rgb[..., 2].max()) != 0:
+                    raise ValueError(f"{orm_dst.name}: dielectric foliage _ORM must have B=0 metallic.")
+                _save_png(orm_rgb, orm_dst, mode="RGB")
+                counts["pbr_orm"] += 1
+                print(
+                    f"[PACK] {orm_dst.relative_to(repo_root).as_posix()} "
+                    f"(albedo-derived, AO={orm_rgb[...,0].mean():.1f}, Rough={orm_rgb[...,1].mean():.1f}, Met=0)"
+                )
+            continue
 
         h_src = src_folder / f"{spec.name}_H.png"
         if not h_src.is_file():
@@ -904,9 +1332,22 @@ def run_packer(repo_root: Path) -> Dict[str, int]:
     vfx_dst_dir = stg_tex / "VFX"
     vfx_dst_dir.mkdir(parents=True, exist_ok=True)
     for fname, size, mode in DESIGNER_VFX_SPECS:
-        _validate_and_copy_png(art_src / "VFX" / fname, vfx_dst_dir / fname, size, mode, seamless=False)
+        src_vfx = art_src / "VFX" / fname
+        dst_vfx = vfx_dst_dir / fname
+        if not src_vfx.is_file():
+            raise FileNotFoundError(f"Missing Designer VFX source: {src_vfx}")
+        with Image.open(src_vfx) as im_v:
+            if im_v.size != size or im_v.mode != mode:
+                raise ValueError(f"{fname}: got {im_v.size} {im_v.mode}, expected {size} {mode}")
+            arr_v = np.asarray(im_v)
+        arr_clean, dilated = _dilate_transparent_rgb_if_blue_bleed(arr_v)
+        if dilated:
+            _save_png(arr_clean, dst_vfx, mode=mode)
+            print(f"[STAGE] {dst_vfx.relative_to(repo_root).as_posix()} (dilated transparent RGB to eliminate blue mip bleed)")
+        else:
+            shutil.copy2(src_vfx, dst_vfx)
+            print(f"[STAGE] {dst_vfx.relative_to(repo_root).as_posix()}")
         counts["vfx_staged"] += 1
-        print(f"[STAGE] {(vfx_dst_dir / fname).relative_to(repo_root).as_posix()}")
 
     # 3. Procedural VFX / Atmosphere / Weather textures (ART-008, ART-009, ART-010)
     cloud_path = vfx_dst_dir / "T_Sky_CloudNoise.png"
@@ -915,11 +1356,22 @@ def run_packer(repo_root: Path) -> Dict[str, int]:
         lr, tb = _validate_seamless(np.asarray(im_c), cloud_path.relative_to(repo_root).as_posix())
     print(f"[PROC] {cloud_path.relative_to(repo_root).as_posix()} (seam LR={lr:.2f} TB={tb:.2f})")
 
-    snow_path = vfx_dst_dir / "T_Weather_SnowBreakup_ORM.png"
-    generate_snow_breakup_orm(snow_path)
-    with Image.open(snow_path) as im_s:
-        lr, tb = _validate_seamless(np.asarray(im_s), snow_path.relative_to(repo_root).as_posix())
-    print(f"[PROC] {snow_path.relative_to(repo_root).as_posix()} (seam LR={lr:.2f} TB={tb:.2f})")
+    weather_dst_dir = stg_tex / "Weather"
+    weather_dst_dir.mkdir(parents=True, exist_ok=True)
+    snow_remediation_path = weather_dst_dir / "T_Weather_SnowBreakup.png"
+    snow_baseline_path = vfx_dst_dir / "T_Weather_SnowBreakup_ORM.png"
+    generate_snow_breakup_map((snow_remediation_path, snow_baseline_path))
+    with Image.open(snow_remediation_path) as im_s:
+        s_arr = np.asarray(im_s)
+        lr, tb = _validate_seamless(s_arr, snow_remediation_path.relative_to(repo_root).as_posix())
+    print(
+        f"[PROC] {snow_remediation_path.relative_to(repo_root).as_posix()} & "
+        f"{snow_baseline_path.relative_to(repo_root).as_posix()} "
+        f"(seam LR={lr:.2f} TB={tb:.2f}, "
+        f"R=[{s_arr[...,0].min()}..{s_arr[...,0].max()}], "
+        f"G=[{s_arr[...,1].min()}..{s_arr[...,1].max()}], "
+        f"B=[{s_arr[...,2].min()}..{s_arr[...,2].max()}])"
+    )
 
     rain_path = vfx_dst_dir / "T_VFX_RainStreak_D.png"
     generate_rain_streak(rain_path)
@@ -932,16 +1384,31 @@ def run_packer(repo_root: Path) -> Dict[str, int]:
     ripple_path = vfx_dst_dir / "T_VFX_WaterRipple_N.png"
     generate_water_ripple_normal(ripple_path)
     with Image.open(ripple_path) as im_r:
-        b_mean = _validate_normal_map(np.asarray(im_r), ripple_path.relative_to(repo_root).as_posix())
-    print(f"[PROC] {ripple_path.relative_to(repo_root).as_posix()} (B_mean={b_mean:.1f})")
+        r_arr = np.asarray(im_r)
+        b_mean = _validate_normal_map(r_arr, ripple_path.relative_to(repo_root).as_posix())
+        border_ok = (
+            np.all(r_arr[0, :, :] == (128, 128, 255))
+            and np.all(r_arr[-1, :, :] == (128, 128, 255))
+            and np.all(r_arr[:, 0, :] == (128, 128, 255))
+            and np.all(r_arr[:, -1, :] == (128, 128, 255))
+        )
+        if not border_ok:
+            raise ValueError(f"{ripple_path.name}: border is not strictly neutral (128,128,255).")
+    print(f"[PROC] {ripple_path.relative_to(repo_root).as_posix()} (B_mean={b_mean:.1f}, neutral_border=True)")
 
-    counts["vfx_procedural"] = 5
+    counts["vfx_procedural"] = 6
 
     # 4. Designer UI PNGs (ART-011..ART-014)
     for rel_ui, size in UI_PNG_SPECS:
         src_p = art_src / "UI" / rel_ui
         dst_p = stg_ui / rel_ui
         _validate_and_copy_png(src_p, dst_p, size, "RGBA", seamless=False)
+        if rel_ui == "Panels/T_UI_ModalFrame.png":
+            with Image.open(dst_p) as im_m:
+                center = np.asarray(im_m, dtype=np.float32)[64:448, 64:448, :]
+                ch_std = float(center.std(axis=(0, 1)).max())
+                if ch_std > 0.5:
+                    raise ValueError(f"{rel_ui}: 9-slice center stretch zone not uniform (max_ch_std={ch_std:.2f}).")
         counts["ui_pngs"] += 1
     print(f"[STAGE] {counts['ui_pngs']} UI PNGs -> Staging/UI/{{Title,HUD,Panels,States}}/")
 
@@ -952,7 +1419,7 @@ def run_packer(repo_root: Path) -> Dict[str, int]:
 
     total = sum(counts.values())
     print(
-        f"[DONE] ARCH-005 staged {total} files "
+        f"[DONE] ARCH-013 staged {total} files "
         f"(albedo={counts['pbr_albedo']}, normal={counts['pbr_normal']}, orm={counts['pbr_orm']}, "
         f"vfx_staged={counts['vfx_staged']}, vfx_proc={counts['vfx_procedural']}, "
         f"ui={counts['ui_pngs']}, fonts+lic={counts['fonts_and_licenses']})."
@@ -962,7 +1429,7 @@ def run_packer(repo_root: Path) -> Dict[str, int]:
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
     parser = argparse.ArgumentParser(
-        description="Deterministic PBR normal/_ORM packer and UI/VFX/Font staging script (ARCH-005)."
+        description="Deterministic PBR normal/_ORM packer and UI/VFX/Font staging script (ARCH-005 / ARCH-013)."
     )
     parser.add_argument(
         "--repo-root",
