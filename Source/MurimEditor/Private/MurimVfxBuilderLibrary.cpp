@@ -2,6 +2,7 @@
 
 #include "AssetRegistry/AssetRegistryModule.h"
 #include "Core/MurimConstants.h"
+#include "Editor.h"
 #include "FileHelpers.h"
 #include "Misc/PackageName.h"
 #include "NiagaraEditorSettings.h"
@@ -80,6 +81,10 @@ namespace
 			return nullptr;
 		}
 		const FString AssetName = FPackageName::GetLongPackageAssetName(OutPkgName);
+		if (FPackageName::DoesPackageExist(OutPkgName))
+		{
+			LoadPackage(nullptr, *OutPkgName, LOAD_Quiet | LOAD_NoWarn);
+		}
 		UPackage* Package = CreatePackage(*OutPkgName);
 		if (!Package)
 		{
@@ -90,7 +95,7 @@ namespace
 			Existing->Rename(nullptr, GetTransientPackage(), REN_DontCreateRedirectors | REN_NonTransactional);
 			Existing->ClearFlags(RF_Public | RF_Standalone);
 		}
-		UNiagaraSystem* System = NewObject<UNiagaraSystem>(Package, FName(*AssetName), RF_Public | RF_Standalone | RF_Transactional);
+		UNiagaraSystem* System = NewObject<UNiagaraSystem>(Package, FName(*AssetName), RF_Public | RF_Standalone);
 		if (System)
 		{
 			UNiagaraSystemFactoryNew::InitializeSystem(System, true);
@@ -166,6 +171,7 @@ namespace
 		UNiagaraScript* ModuleAsset = LoadObject<UNiagaraScript>(nullptr, Spec.ScriptAssetPath);
 		if (!ModuleAsset)
 		{
+			UE_LOG(LogMurimVfxBuilder, Error, TEXT("Failed to load Niagara module script '%s'."), Spec.ScriptAssetPath);
 			return NAME_None;
 		}
 		UNiagaraExternalEditUtilities::AddModule(ScriptRef, ModuleAsset, OutTopology, Context);
@@ -202,6 +208,13 @@ namespace
 		FName InputName;
 		if (!FindEditableInputName(ModTopo, Candidates, InputName))
 		{
+			UE_LOG(
+				LogMurimVfxBuilder,
+				Warning,
+				TEXT("Editable input not found on %s::%s (first candidate '%s')."),
+				*ModRef.EmitterName.ToString(),
+				*ModRef.ModuleName.ToString(),
+				Candidates.size() > 0 ? *Candidates.begin() : TEXT(""));
 			return;
 		}
 		FNiagaraExt_StackItemReference InputRef = ModRef;
@@ -222,10 +235,38 @@ namespace
 		UNiagaraExternalEditUtilities::SetStackInputData(InputRef, Val, Context);
 	}
 
+	int32 FindMatchingEnumIndex(const UEnum* Enum, const FString& DesiredValue)
+	{
+		if (!Enum)
+		{
+			return INDEX_NONE;
+		}
+		const int32 Count = Enum->NumEnums() - 1;
+		for (int32 Idx = 0; Idx < Count; ++Idx)
+		{
+			const FString DisplayStr = Enum->GetDisplayNameTextByIndex(Idx).ToString();
+			const FString InternalStr = Enum->GetNameStringByIndex(Idx);
+			if (DisplayStr.Equals(DesiredValue, ESearchCase::IgnoreCase) || InternalStr.Equals(DesiredValue, ESearchCase::IgnoreCase))
+			{
+				return Idx;
+			}
+		}
+		for (int32 Idx = 0; Idx < Count; ++Idx)
+		{
+			const FString DisplayStr = Enum->GetDisplayNameTextByIndex(Idx).ToString();
+			const FString InternalStr = Enum->GetNameStringByIndex(Idx);
+			if (DisplayStr.Contains(DesiredValue, ESearchCase::IgnoreCase) || InternalStr.Contains(DesiredValue, ESearchCase::IgnoreCase))
+			{
+				return Idx;
+			}
+		}
+		return INDEX_NONE;
+	}
+
 	void SetInputEnumByName(
 		const FNiagaraExt_StackItemReference& ModRef,
 		FName InputName,
-		const FString& DesiredSubstring,
+		const FString& DesiredValue,
 		FNiagaraExternalEditContext& Context)
 	{
 		FNiagaraExt_StackItemReference InputRef = ModRef;
@@ -235,20 +276,33 @@ namespace
 		const FNiagaraExt_StackInputData_Enum* EnumData = CurVal.GetPtr<FNiagaraExt_StackInputData_Enum>();
 		if (!EnumData || !EnumData->Enum)
 		{
+			UE_LOG(LogMurimVfxBuilder, Warning, TEXT("Enum input '%s' missing on %s::%s."), *InputName.ToString(), *ModRef.EmitterName.ToString(), *ModRef.ModuleName.ToString());
 			return;
 		}
-		for (int32 Idx = 0; Idx < EnumData->Enum->NumEnums() - 1; ++Idx)
+		const int32 MatchIdx = FindMatchingEnumIndex(EnumData->Enum, DesiredValue);
+		if (MatchIdx == INDEX_NONE)
 		{
-			if (EnumData->Enum->GetNameStringByIndex(Idx).Contains(DesiredSubstring, ESearchCase::IgnoreCase))
-			{
-				FNiagaraExt_StackInputValue NewVal;
-				FNiagaraExt_StackInputData_Enum& NewEnum = NewVal.InitializeAs<FNiagaraExt_StackInputData_Enum>();
-				NewEnum.Enum = EnumData->Enum;
-				NewEnum.EnumName = FName(*EnumData->Enum->GetNameByIndex(Idx).ToString());
-				UNiagaraExternalEditUtilities::SetStackInputData(InputRef, NewVal, Context);
-				return;
-			}
+			UE_LOG(LogMurimVfxBuilder, Warning, TEXT("Enum value '%s' not found on '%s' (%s::%s)."), *DesiredValue, *InputName.ToString(), *ModRef.EmitterName.ToString(), *ModRef.ModuleName.ToString());
+			return;
 		}
+		FNiagaraExt_StackInputValue NewVal;
+		FNiagaraExt_StackInputData_Enum& NewEnum = NewVal.InitializeAs<FNiagaraExt_StackInputData_Enum>();
+		NewEnum.Enum = EnumData->Enum;
+		NewEnum.EnumName = EnumData->Enum->GetNameByValue(EnumData->Enum->GetValueByIndex(MatchIdx));
+		NewEnum.DisplayName = EnumData->Enum->GetDisplayNameTextByIndex(MatchIdx);
+		UNiagaraExternalEditUtilities::SetStackInputData(InputRef, NewVal, Context);
+	}
+
+	void RebuildEditContextAfterSwitch(
+		UNiagaraSystem* System,
+		TUniquePtr<FNiagaraExternalEditContext>& ContextPtr,
+		FNiagaraExt_StackItemReference& ModRef,
+		FNiagaraExt_ModuleTopology& OutTopo)
+	{
+		ContextPtr.Reset();
+		ContextPtr = MakeUnique<FNiagaraExternalEditContext>(System);
+		ModRef = FNiagaraExt_StackItemReference(System, ModRef.EmitterName, ModRef.ScriptName, ModRef.ModuleName);
+		UNiagaraExternalEditUtilities::GetModuleTopology(ModRef, OutTopo, *ContextPtr);
 	}
 
 	void BindFloatMultiplyUserParam(
@@ -378,60 +432,83 @@ namespace
 		}
 	}
 
-	void ConfigureSpawnModules(UNiagaraSystem* System, const FEmitterRecipe& Recipe, FNiagaraExternalEditContext& Context)
+	void ConfigureInitializeParticle(
+		UNiagaraSystem* System,
+		const FEmitterRecipe& Recipe,
+		TUniquePtr<FNiagaraExternalEditContext>& ContextPtr)
+	{
+		FNiagaraExt_ModuleTopology InitTopo;
+		const FName InitMod = EnsureModuleInStack(
+			System,
+			{Recipe.EmitterName, TEXT("ParticleSpawnScript"), TEXT("/Niagara/Modules/Spawn/Initialization/InitializeParticle.InitializeParticle"), TEXT("InitializeParticle")},
+			*ContextPtr, InitTopo);
+		if (InitMod.IsNone())
+		{
+			return;
+		}
+		FNiagaraExt_StackItemReference InitRef(System, Recipe.EmitterName, TEXT("ParticleSpawnScript"), InitMod);
+		const bool bRandomLifetime = Recipe.LifetimeMax > Recipe.LifetimeMin;
+		SetInputEnumByName(InitRef, TEXT("Lifetime Mode"), bRandomLifetime ? TEXT("Random") : TEXT("Direct Set"), *ContextPtr);
+		SetInputEnumByName(InitRef, TEXT("Color Mode"), TEXT("Direct Set"), *ContextPtr);
+		SetInputEnumByName(InitRef, TEXT("Sprite Size Mode"), TEXT("Non-Uniform"), *ContextPtr);
+		RebuildEditContextAfterSwitch(System, ContextPtr, InitRef, InitTopo);
+
+		if (bRandomLifetime)
+		{
+			SetTypedInput<FNiagaraFloat>(InitRef, InitTopo, {TEXT("Lifetime Min")}, FNiagaraFloat(Recipe.LifetimeMin), *ContextPtr);
+			SetTypedInput<FNiagaraFloat>(InitRef, InitTopo, {TEXT("Lifetime Max")}, FNiagaraFloat(Recipe.LifetimeMax), *ContextPtr);
+		}
+		else
+		{
+			SetTypedInput<FNiagaraFloat>(InitRef, InitTopo, {TEXT("Lifetime")}, FNiagaraFloat(Recipe.LifetimeMin), *ContextPtr);
+		}
+		SetTypedInput<FLinearColor>(InitRef, InitTopo, {TEXT("Color")}, Recipe.BaseColor, *ContextPtr);
+		SetTypedInput<FVector2f>(InitRef, InitTopo, {TEXT("Sprite Size")}, Recipe.SpriteSize, *ContextPtr);
+	}
+
+	void ConfigureSpawnModules(
+		UNiagaraSystem* System,
+		const FEmitterRecipe& Recipe,
+		TUniquePtr<FNiagaraExternalEditContext>& ContextPtr)
 	{
 		FNiagaraExt_ModuleTopology SpawnRateTopo;
 		const FName SpawnRateMod = EnsureModuleInStack(
 			System,
 			{Recipe.EmitterName, TEXT("EmitterUpdateScript"), TEXT("/Niagara/Modules/Emitter/SpawnRate.SpawnRate"), TEXT("SpawnRate")},
-			Context, SpawnRateTopo);
+			*ContextPtr, SpawnRateTopo);
 		if (!SpawnRateMod.IsNone())
 		{
 			FNiagaraExt_StackItemReference ModRef(System, Recipe.EmitterName, TEXT("EmitterUpdateScript"), SpawnRateMod);
 			FName SpawnInput;
 			if (FindEditableInputName(SpawnRateTopo, {TEXT("SpawnRate")}, SpawnInput))
 			{
-				BindFloatMultiplyUserParam(ModRef, SpawnInput, Recipe.SpawnRate, MurimNiagaraParams::SpawnRateScale, Context);
+				BindFloatMultiplyUserParam(ModRef, SpawnInput, Recipe.SpawnRate, MurimNiagaraParams::SpawnRateScale, *ContextPtr);
 			}
 		}
 
-		FNiagaraExt_ModuleTopology InitTopo;
-		const FName InitMod = EnsureModuleInStack(
-			System,
-			{Recipe.EmitterName, TEXT("ParticleSpawnScript"), TEXT("/Niagara/Modules/Spawn/Initialization/InitializeParticle.InitializeParticle"), TEXT("InitializeParticle")},
-			Context, InitTopo);
-		if (!InitMod.IsNone())
-		{
-			FNiagaraExt_StackItemReference InitRef(System, Recipe.EmitterName, TEXT("ParticleSpawnScript"), InitMod);
-			SetTypedInput<FNiagaraFloat>(InitRef, InitTopo, {TEXT("Lifetime"), TEXT("Lifetime Min")}, FNiagaraFloat(Recipe.LifetimeMin), Context);
-			SetTypedInput<FNiagaraFloat>(InitRef, InitTopo, {TEXT("Lifetime Max")}, FNiagaraFloat(Recipe.LifetimeMax), Context);
-			SetTypedInput<FLinearColor>(InitRef, InitTopo, {TEXT("Color")}, Recipe.BaseColor, Context);
-			SetInputEnumByName(InitRef, TEXT("Sprite Size Mode"), TEXT("NonUniform"), Context);
-			UNiagaraExternalEditUtilities::GetModuleTopology(InitRef, InitTopo, Context);
-			SetTypedInput<FVector2f>(InitRef, InitTopo, {TEXT("Sprite Size"), TEXT("Uniform Sprite Size")}, Recipe.SpriteSize, Context);
-		}
+		ConfigureInitializeParticle(System, Recipe, ContextPtr);
 
 		FNiagaraExt_ModuleTopology BoxTopo;
 		const FName BoxMod = EnsureModuleInStack(
 			System,
 			{Recipe.EmitterName, TEXT("ParticleSpawnScript"), TEXT("/Niagara/Modules/Spawn/Location/BoxLocation.BoxLocation"), TEXT("BoxLocation")},
-			Context, BoxTopo);
+			*ContextPtr, BoxTopo);
 		if (!BoxMod.IsNone())
 		{
 			FNiagaraExt_StackItemReference BoxRef(System, Recipe.EmitterName, TEXT("ParticleSpawnScript"), BoxMod);
-			SetTypedInput<FVector3f>(BoxRef, BoxTopo, {TEXT("Box Size")}, Recipe.BoxSize, Context);
-			SetTypedInput<FVector3f>(BoxRef, BoxTopo, {TEXT("Box Offset"), TEXT("Offset")}, Recipe.BoxOffset, Context);
+			SetTypedInput<FVector3f>(BoxRef, BoxTopo, {TEXT("Box Size")}, Recipe.BoxSize, *ContextPtr);
+			SetTypedInput<FVector3f>(BoxRef, BoxTopo, {TEXT("Box Offset"), TEXT("Offset")}, Recipe.BoxOffset, *ContextPtr);
 		}
 
 		FNiagaraExt_ModuleTopology VelTopo;
 		const FName VelMod = EnsureModuleInStack(
 			System,
 			{Recipe.EmitterName, TEXT("ParticleSpawnScript"), TEXT("/Niagara/Modules/Spawn/Velocity/AddVelocity.AddVelocity"), TEXT("AddVelocity")},
-			Context, VelTopo);
+			*ContextPtr, VelTopo);
 		if (!VelMod.IsNone())
 		{
 			FNiagaraExt_StackItemReference VelRef(System, Recipe.EmitterName, TEXT("ParticleSpawnScript"), VelMod);
-			SetTypedInput<FVector3f>(VelRef, VelTopo, {TEXT("Velocity")}, Recipe.BaseVelocity, Context);
+			SetTypedInput<FVector3f>(VelRef, VelTopo, {TEXT("Velocity")}, Recipe.BaseVelocity, *ContextPtr);
 		}
 	}
 
@@ -466,9 +543,19 @@ namespace
 				SetTypedInput<FNiagaraFloat>(CurlRef, CurlTopo, {TEXT("Noise Frequency")}, FNiagaraFloat(Recipe.CurlFrequency), Context);
 			}
 		}
+
+		// Integrate AddVelocity, WindForce, and CurlNoiseForce into particle Position every update.
+		FNiagaraExt_ModuleTopology SolveTopo;
+		EnsureModuleInStack(
+			System,
+			{Recipe.EmitterName, TEXT("ParticleUpdateScript"), TEXT("/Niagara/Modules/Solvers/SolveForcesAndVelocity.SolveForcesAndVelocity"), TEXT("SolveForcesAndVelocity")},
+			Context, SolveTopo);
 	}
 
-	void ConfigureUpdateAppearance(UNiagaraSystem* System, const FEmitterRecipe& Recipe, FNiagaraExternalEditContext& Context)
+	void ConfigureUpdateAppearance(
+		UNiagaraSystem* System,
+		const FEmitterRecipe& Recipe,
+		TUniquePtr<FNiagaraExternalEditContext>& ContextPtr)
 	{
 		if (Recipe.bExpandSize)
 		{
@@ -476,11 +563,13 @@ namespace
 			const FName ScaleMod = EnsureModuleInStack(
 				System,
 				{Recipe.EmitterName, TEXT("ParticleUpdateScript"), TEXT("/Niagara/Modules/Update/Size/ScaleSpriteSize.ScaleSpriteSize"), TEXT("ScaleSpriteSize")},
-				Context, ScaleTopo);
+				*ContextPtr, ScaleTopo);
 			if (!ScaleMod.IsNone())
 			{
 				FNiagaraExt_StackItemReference ScaleRef(System, Recipe.EmitterName, TEXT("ParticleUpdateScript"), ScaleMod);
-				SetTypedInput<FVector2f>(ScaleRef, ScaleTopo, {TEXT("Scale Factor")}, FVector2f(2.2f, 2.2f), Context);
+				SetInputEnumByName(ScaleRef, TEXT("Scale Sprite Size Mode"), TEXT("Uniform Curve"), *ContextPtr);
+				RebuildEditContextAfterSwitch(System, ContextPtr, ScaleRef, ScaleTopo);
+				SetTypedInput<FNiagaraFloat>(ScaleRef, ScaleTopo, {TEXT("Uniform Curve Scale")}, FNiagaraFloat(2.4f), *ContextPtr);
 			}
 		}
 
@@ -490,11 +579,13 @@ namespace
 			const FName SubUvMod = EnsureModuleInStack(
 				System,
 				{Recipe.EmitterName, TEXT("ParticleUpdateScript"), TEXT("/Niagara/Modules/Update/SubUV/SubUVAnimation.SubUVAnimation"), TEXT("SubUVAnimation")},
-				Context, SubUvTopo);
+				*ContextPtr, SubUvTopo);
 			if (!SubUvMod.IsNone())
 			{
 				FNiagaraExt_StackItemReference SubUvRef(System, Recipe.EmitterName, TEXT("ParticleUpdateScript"), SubUvMod);
-				SetTypedInput<FNiagaraFloat>(SubUvRef, SubUvTopo, {TEXT("Start Frame"), TEXT("Sub Image Index")}, FNiagaraFloat(0.0f), Context);
+				const float NumFrames = static_cast<float>(FMath::Max(1.0, Recipe.SubImageSize.X * Recipe.SubImageSize.Y));
+				SetTypedInput<FNiagaraFloat>(SubUvRef, SubUvTopo, {TEXT("Number Of Frames")}, FNiagaraFloat(NumFrames), *ContextPtr);
+				SetTypedInput<FNiagaraFloat>(SubUvRef, SubUvTopo, {TEXT("SubUV Lookup Index"), TEXT("Start Frame"), TEXT("Sub Image Index")}, FNiagaraFloat(0.0f), *ContextPtr);
 			}
 		}
 
@@ -504,20 +595,26 @@ namespace
 			const FName FaceMod = EnsureModuleInStack(
 				System,
 				{Recipe.EmitterName, TEXT("ParticleUpdateScript"), TEXT("/Niagara/Modules/Update/Renderers/Sprite/SpriteFacingAndAlignment.SpriteFacingAndAlignment"), TEXT("SpriteFacingAndAlignment")},
-				Context, FaceTopo);
+				*ContextPtr, FaceTopo);
 			if (!FaceMod.IsNone())
 			{
 				FNiagaraExt_StackItemReference FaceRef(System, Recipe.EmitterName, TEXT("ParticleUpdateScript"), FaceMod);
-				SetTypedInput<FVector3f>(FaceRef, FaceTopo, {TEXT("Sprite Facing")}, FVector3f(0.0f, 0.0f, 1.0f), Context);
-				SetTypedInput<FVector3f>(FaceRef, FaceTopo, {TEXT("Sprite Alignment")}, FVector3f(1.0f, 0.0f, 0.0f), Context);
+				SetTypedInput<FNiagaraBool>(FaceRef, FaceTopo, {TEXT("WriteFacing")}, FNiagaraBool(true), *ContextPtr);
+				SetTypedInput<FNiagaraBool>(FaceRef, FaceTopo, {TEXT("WriteAlignment")}, FNiagaraBool(true), *ContextPtr);
+				RebuildEditContextAfterSwitch(System, ContextPtr, FaceRef, FaceTopo);
+				SetTypedInput<FVector3f>(FaceRef, FaceTopo, {TEXT("Sprite Facing")}, FVector3f(0.0f, 0.0f, 1.0f), *ContextPtr);
+				SetTypedInput<FVector3f>(FaceRef, FaceTopo, {TEXT("Sprite Alignment")}, FVector3f(1.0f, 0.0f, 0.0f), *ContextPtr);
 			}
 		}
 	}
 
-	void ConfigureUpdateModules(UNiagaraSystem* System, const FEmitterRecipe& Recipe, FNiagaraExternalEditContext& Context)
+	void ConfigureUpdateModules(
+		UNiagaraSystem* System,
+		const FEmitterRecipe& Recipe,
+		TUniquePtr<FNiagaraExternalEditContext>& ContextPtr)
 	{
-		ConfigureUpdateForces(System, Recipe, Context);
-		ConfigureUpdateAppearance(System, Recipe, Context);
+		ConfigureUpdateForces(System, Recipe, *ContextPtr);
+		ConfigureUpdateAppearance(System, Recipe, ContextPtr);
 	}
 
 	void BuildEmitterFromRecipe(
@@ -525,12 +622,12 @@ namespace
 		UNiagaraEmitter* TemplateEmitter,
 		const FEmitterRecipe& Recipe,
 		UMaterialInterface* Material,
-		FNiagaraExternalEditContext& Context)
+		TUniquePtr<FNiagaraExternalEditContext>& ContextPtr)
 	{
 		FNiagaraExt_EmitterTopology EmitterTopo;
-		UNiagaraExternalEditUtilities::AddEmitter(TemplateEmitter, Recipe.EmitterName, EmitterTopo, Context);
-		ConfigureSpawnModules(System, Recipe, Context);
-		ConfigureUpdateModules(System, Recipe, Context);
+		UNiagaraExternalEditUtilities::AddEmitter(TemplateEmitter, Recipe.EmitterName, EmitterTopo, *ContextPtr);
+		ConfigureSpawnModules(System, Recipe, ContextPtr);
+		ConfigureUpdateModules(System, Recipe, ContextPtr);
 		ConfigureEmitterPropertiesAndRenderer(System, Recipe, Material);
 	}
 
@@ -575,8 +672,8 @@ namespace
 		R.LifetimeMax = 0.52f;
 		R.SpawnRate = FMath::Min(1800.0f, static_cast<float>(MaxParticles) / 0.5f);
 		R.SpriteSize = FVector2f(24.0f, 24.0f);
-		R.BoxSize = FVector3f(3400.0f, 3400.0f, 40.0f);
-		R.BoxOffset = FVector3f(0.0f, 0.0f, -2200.0f);
+		R.BoxSize = FVector3f(3400.0f, 3400.0f, 180.0f);
+		R.BoxOffset = FVector3f(0.0f, 0.0f, -2300.0f);
 		R.BaseVelocity = FVector3f::ZeroVector;
 		R.BaseColor = FLinearColor(0.86f, 0.92f, 0.98f, 0.50f);
 		R.Alignment = ENiagaraSpriteAlignment::CustomAlignment;
@@ -663,25 +760,32 @@ UNiagaraSystem* UMurimVfxBuilderLibrary::BuildWeatherNiagaraSystem(
 	}
 
 	const int32 ClampedMax = FMath::Clamp(MaxParticles, 16, 12000);
-	FNiagaraExternalEditContext Context(System);
-	RegisterMurimUserParameters(System, Context);
+	{
+		TUniquePtr<FNiagaraExternalEditContext> ContextPtr = MakeUnique<FNiagaraExternalEditContext>(System);
+		RegisterMurimUserParameters(System, *ContextPtr);
 
-	if (Kind == EMurimWeatherVfxKind::RainWithRipples)
-	{
-		const int32 StreakCap = FMath::Max(8, (ClampedMax * 3) / 4);
-		const int32 RippleCap = FMath::Max(8, ClampedMax - StreakCap);
-		BuildEmitterFromRecipe(System, MinimalTemplate, MakeWeatherRecipe(Kind, StreakCap, false), PrimaryMaterial, Context);
-		BuildEmitterFromRecipe(System, MinimalTemplate, MakeWeatherRecipe(Kind, RippleCap, true), SecondaryMaterial ? SecondaryMaterial : PrimaryMaterial, Context);
-	}
-	else
-	{
-		BuildEmitterFromRecipe(System, MinimalTemplate, MakeWeatherRecipe(Kind, ClampedMax, false), PrimaryMaterial, Context);
+		if (Kind == EMurimWeatherVfxKind::RainWithRipples)
+		{
+			const int32 StreakCap = FMath::Max(8, (ClampedMax * 3) / 4);
+			const int32 RippleCap = FMath::Max(8, ClampedMax - StreakCap);
+			BuildEmitterFromRecipe(System, MinimalTemplate, MakeWeatherRecipe(Kind, StreakCap, false), PrimaryMaterial, ContextPtr);
+			BuildEmitterFromRecipe(System, MinimalTemplate, MakeWeatherRecipe(Kind, RippleCap, true), SecondaryMaterial ? SecondaryMaterial : PrimaryMaterial, ContextPtr);
+		}
+		else
+		{
+			BuildEmitterFromRecipe(System, MinimalTemplate, MakeWeatherRecipe(Kind, ClampedMax, false), PrimaryMaterial, ContextPtr);
+		}
+
+		for (const FText& Err : ContextPtr->Errors)
+		{
+			UE_LOG(LogMurimVfxBuilder, Warning, TEXT("Niagara edit context issue on '%s': %s"), *PkgName, *Err.ToString());
+		}
 	}
 
 	System->RequestCompile(true);
 	System->WaitForCompilationComplete(false, false);
 	System->MarkPackageDirty();
-	if (PkgName.StartsWith(TEXT("/Game/")))
+	if (GEditor && PkgName.StartsWith(TEXT("/Game/")))
 	{
 		UEditorLoadingAndSavingUtils::SavePackages({System->GetOutermost()}, /*bOnlyDirty=*/false);
 	}
