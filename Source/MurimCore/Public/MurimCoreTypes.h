@@ -201,6 +201,12 @@ struct MURIMCORE_API FMurimWeatherConfig
 	double WetnessLossMistPerTick = 0.0015;
 	double WetnessLossWinterPerTick = 0.004;
 
+	double PuddleGainRainPerTick = 0.0035;
+	double PuddleLossClearPerTick = 0.0020;
+	double PuddleLossMistPerTick = 0.0010;
+	double PuddleLossWinterPerTick = 0.0080;
+	double PuddleMinWetness = 0.25;
+
 	double SnowGainPerTick = 0.0025;
 	double SnowWinterAmbientFloorMax = 0.25;
 	double SnowWinterAmbientRampDays = 2.0;
@@ -214,6 +220,9 @@ struct MURIMCORE_API FMurimWeatherConfig
 	double MistTargetRain = 0.35;
 	double MistTargetSnow = 0.45;
 	double MistSlewPerTick = 0.006;
+	double MorningMistSlewPerTick = 0.020;
+	double SunbeamSlewPerTick = 0.030;
+	double AmbientSlewPerTick = 0.025;
 
 	double WindTargetClear = 0.25;
 	double WindTargetOvercast = 0.40;
@@ -222,6 +231,8 @@ struct MURIMCORE_API FMurimWeatherConfig
 	double WindSlewPerTick = 0.008;
 	double WindTimeBaseScale = 0.6;
 	double WindTimeStrengthScale = 1.4;
+	double WindGustBaseScale = 0.65;
+	double WindGustWaveScale = 0.70;
 	double WindPrevailingX = 0.8660254;
 	double WindPrevailingY = 0.500;
 	double WindOscillationDeg = 25.0;

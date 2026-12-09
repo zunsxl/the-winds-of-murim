@@ -191,6 +191,20 @@ void ValidateWeatherMistWindSeason(const FMurimWeatherConfig& W, FMurimConfigVal
 	RequireColorFiniteAndUnit(W.SeasonalTintAutumn, TEXT("WeatherConfig.SeasonalTintAutumn"), Out);
 	RequireColorFiniteAndUnit(W.SeasonalTintWinter, TEXT("WeatherConfig.SeasonalTintWinter"), Out);
 }
+
+void ValidateWeatherV011Curves(const FMurimWeatherConfig& W, FMurimConfigValidationResult& Out)
+{
+	RequireFiniteRange(W.PuddleGainRainPerTick, 0.0001, 1.0, TEXT("WeatherConfig.PuddleGainRainPerTick"), Out);
+	RequireFiniteRange(W.PuddleLossClearPerTick, 0.0001, 1.0, TEXT("WeatherConfig.PuddleLossClearPerTick"), Out);
+	RequireFiniteRange(W.PuddleLossMistPerTick, 0.0001, 1.0, TEXT("WeatherConfig.PuddleLossMistPerTick"), Out);
+	RequireFiniteRange(W.PuddleLossWinterPerTick, 0.0001, 1.0, TEXT("WeatherConfig.PuddleLossWinterPerTick"), Out);
+	RequireFiniteRange(W.PuddleMinWetness, 0.0, 1.0, TEXT("WeatherConfig.PuddleMinWetness"), Out);
+	RequireFiniteRange(W.MorningMistSlewPerTick, 0.0001, 1.0, TEXT("WeatherConfig.MorningMistSlewPerTick"), Out);
+	RequireFiniteRange(W.SunbeamSlewPerTick, 0.0001, 1.0, TEXT("WeatherConfig.SunbeamSlewPerTick"), Out);
+	RequireFiniteRange(W.AmbientSlewPerTick, 0.0001, 1.0, TEXT("WeatherConfig.AmbientSlewPerTick"), Out);
+	RequireFiniteRange(W.WindGustBaseScale, 0.0, 10.0, TEXT("WeatherConfig.WindGustBaseScale"), Out);
+	RequireFiniteRange(W.WindGustWaveScale, 0.0, 10.0, TEXT("WeatherConfig.WindGustWaveScale"), Out);
+}
 } // namespace
 
 FMurimConfigValidationResult MurimConfigValidator::ValidateValleyBounds(FMurimValleyBoundsConfig& InOutConfig)
@@ -312,6 +326,7 @@ FMurimConfigValidationResult MurimConfigValidator::ValidateWeatherConfig(FMurimW
 	ValidateMarkovMatrix(InOutConfig, Result);
 	ValidateWeatherCurves(InOutConfig, Result);
 	ValidateWeatherMistWindSeason(InOutConfig, Result);
+	ValidateWeatherV011Curves(InOutConfig, Result);
 
 	if (!Result.bValid)
 	{
