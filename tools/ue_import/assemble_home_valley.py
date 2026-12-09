@@ -177,6 +177,125 @@ class TerrainFieldSampler:
         self.pool_rx = float(pool_cfg["radiusX"]) * 100.0
         self.pool_ry = float(pool_cfg["radiusY"]) * 100.0
 
+        self._grid_n = 253
+        self._grid_z_cm, self._corridor_mask = self._build_corrected_terrain_grid(vars_cfg, grid_n=self._grid_n)
+
+    @staticmethod
+    def _smoothstep(edge0: float, edge1: float, x: float) -> float:
+        t = max(0.0, min(1.0, (x - edge0) / (edge1 - edge0)))
+        return t * t * (3.0 - 2.0 * t)
+
+    def _raw_height_cm(self, x_cm: float, y_cm: float) -> float:
+        col, row = self._world_to_pixel(x_cm, y_cm)
+        idx = (row * self.res + col) * 2
+        u16 = (self.h16_bytes[idx] << 8) | self.h16_bytes[idx + 1]
+        height_m = (float(u16) - self.u16_zero) / self.u16_per_m
+        return height_m * 100.0
+
+    def _build_corrected_terrain_grid(
+        self, vars_cfg: dict, grid_n: int = 253
+    ) -> Tuple[List[List[float]], List[List[bool]]]:
+        """Build 253x253 terrain height grid with localized upper-stream viaduct removal & slope relaxation.
+
+        Eliminates the artificial 70m-tall raised ridge stamped along the upper stream corridor
+        (x in [110m..645m], y in [90m..580m]) by blending raised corridor vertices smoothly down to
+        the natural surrounding hillside with a shallow 1.6m streambed channel, followed by
+        localized 28-deg slope relaxation. Vertices outside the corridor remain bit-identical.
+        """
+        half_cm = self.half_extent_cm
+        step_cm = (2.0 * half_cm) / float(grid_n - 1)
+        grid: List[List[float]] = []
+        corridor_mask: List[List[bool]] = []
+        for r in range(grid_n):
+            y_cm = -half_cm + r * step_cm
+            row_z: List[float] = []
+            row_m: List[bool] = []
+            for c in range(grid_n):
+                x_cm = -half_cm + c * step_cm
+                row_z.append(self._raw_height_cm(x_cm, y_cm))
+                row_m.append(False)
+            grid.append(row_z)
+            corridor_mask.append(row_m)
+
+        wps = [
+            (float(w[0]), float(w[1]), float(w[3]))
+            for w in vars_cfg.get("streamWaypointsMeters", [])
+            if float(w[0]) >= 60.0
+        ]
+        wps.reverse()  # Ascending X from (70m, 95m) up to (680m, 560m)
+        if len(wps) < 2:
+            return grid, corridor_mask
+
+        def _project_upper(x_m: float, y_m: float) -> Tuple[float, float, float, float, float, float, float]:
+            best_d2 = 1e18
+            best = (1e9, 0.0, x_m, y_m, 0.0, 1.0, 15.0)
+            for i in range(len(wps) - 1):
+                x0, y0, hw0 = wps[i]
+                x1, y1, hw1 = wps[i + 1]
+                dx, dy = x1 - x0, y1 - y0
+                l2 = dx * dx + dy * dy
+                if l2 <= 1e-6:
+                    continue
+                t = max(0.0, min(1.0, ((x_m - x0) * dx + (y_m - y0) * dy) / l2))
+                px = x0 + t * dx
+                py = y0 + t * dy
+                d2 = (x_m - px) * (x_m - px) + (y_m - py) * (y_m - py)
+                if d2 < best_d2:
+                    best_d2 = d2
+                    seg_len = math.sqrt(l2)
+                    rx, ry = -dy / seg_len, dx / seg_len
+                    signed_d = (x_m - px) * rx + (y_m - py) * ry
+                    hw = hw0 + t * (hw1 - hw0)
+                    best = (math.sqrt(d2), signed_d, px, py, rx, ry, hw)
+            return best
+
+        for r in range(grid_n):
+            y_m = (-half_cm + r * step_cm) / 100.0
+            if not (90.0 <= y_m <= 580.0):
+                continue
+            for c in range(grid_n):
+                x_m = (-half_cm + c * step_cm) / 100.0
+                if not (100.0 <= x_m <= 660.0):
+                    continue
+                dist, signed_d, px, py, rx, ry, hw = _project_upper(x_m, y_m)
+                if dist > 65.0:
+                    continue
+                fade_x = self._smoothstep(110.0, 165.0, px) * (1.0 - self._smoothstep(615.0, 645.0, px))
+                if fade_x <= 0.0:
+                    continue
+                corridor_mask[r][c] = True
+                zl = self._raw_height_cm((px - rx * 65.0) * 100.0, (py - ry * 65.0) * 100.0)
+                zr = self._raw_height_cm((px + rx * 65.0) * 100.0, (py + ry * 65.0) * 100.0)
+                frac = max(-1.0, min(1.0, signed_d / 65.0))
+                z_hill = 0.5 * (zl + zr) + 0.5 * (zr - zl) * frac
+                carve_cm = 160.0 * (1.0 - self._smoothstep(hw * 0.4, hw * 1.5, dist))
+                z_target = z_hill - carve_cm
+                if grid[r][c] > z_target:
+                    w = fade_x * (1.0 - self._smoothstep(35.0, 65.0, dist))
+                    grid[r][c] = grid[r][c] * (1.0 - w) + z_target * w
+
+        # Iterative localized slope-relaxation smoothing (max 28 deg) strictly inside corridor_mask
+        max_dz_cm = step_cm * math.tan(math.radians(28.0))
+        for _ in range(12):
+            nxt = [row[:] for row in grid]
+            for r in range(1, grid_n - 1):
+                for c in range(1, grid_n - 1):
+                    if not corridor_mask[r][c]:
+                        continue
+                    z = grid[r][c]
+                    nbs = (grid[r - 1][c], grid[r + 1][c], grid[r][c - 1], grid[r][c + 1])
+                    avg = (nbs[0] + nbs[1] + nbs[2] + nbs[3]) * 0.25
+                    if max(abs(z - nb) for nb in nbs) > max_dz_cm:
+                        nxt[r][c] = z * 0.45 + avg * 0.55
+                    else:
+                        nxt[r][c] = z * 0.85 + avg * 0.15
+            grid = nxt
+
+        return grid, corridor_mask
+
+    def grid_z_cm(self, r: int, c: int) -> float:
+        return self._grid_z_cm[r][c]
+
     def _world_to_pixel(self, x_cm: float, y_cm: float) -> Tuple[int, int]:
         col = int(round((x_cm + self.half_extent_cm) / self.spacing_cm))
         row = int(round((y_cm + self.half_extent_cm) / self.spacing_cm))
@@ -185,11 +304,19 @@ class TerrainFieldSampler:
         return col, row
 
     def height_cm(self, x_cm: float, y_cm: float) -> float:
-        col, row = self._world_to_pixel(x_cm, y_cm)
-        idx = (row * self.res + col) * 2
-        u16 = (self.h16_bytes[idx] << 8) | self.h16_bytes[idx + 1]
-        height_m = (float(u16) - self.u16_zero) / self.u16_per_m
-        return height_m * 100.0
+        if 10000.0 <= x_cm <= 66000.0 and 9000.0 <= y_cm <= 58000.0:
+            half_cm = self.half_extent_cm
+            step_cm = (2.0 * half_cm) / float(self._grid_n - 1)
+            c = max(0, min(self._grid_n - 2, int(math.floor((x_cm + half_cm) / step_cm))))
+            r = max(0, min(self._grid_n - 2, int(math.floor((y_cm + half_cm) / step_cm))))
+            if (
+                self._corridor_mask[r][c]
+                or self._corridor_mask[r][c + 1]
+                or self._corridor_mask[r + 1][c]
+                or self._corridor_mask[r + 1][c + 1]
+            ):
+                return self.terrain_grid_height_cm(x_cm, y_cm, grid_n=self._grid_n)
+        return self._raw_height_cm(x_cm, y_cm)
 
     def terrain_grid_height_cm(self, x_cm: float, y_cm: float, grid_n: int = 253) -> float:
         """Exact triangle-interpolated Z of SM_HomeValleyTerrain (grid_n x grid_n) at (x_cm, y_cm)."""
@@ -202,15 +329,20 @@ class TerrainFieldSampler:
         u = fc - float(c)
         v = fr - float(r)
 
-        x0 = -half_cm + c * step_cm
-        x1 = -half_cm + (c + 1) * step_cm
-        y0 = -half_cm + r * step_cm
-        y1 = -half_cm + (r + 1) * step_cm
-
-        z00 = self.height_cm(x0, y0)
-        z10 = self.height_cm(x1, y0)
-        z01 = self.height_cm(x0, y1)
-        z11 = self.height_cm(x1, y1)
+        if grid_n == self._grid_n:
+            z00 = self._grid_z_cm[r][c]
+            z10 = self._grid_z_cm[r][c + 1]
+            z01 = self._grid_z_cm[r + 1][c]
+            z11 = self._grid_z_cm[r + 1][c + 1]
+        else:
+            x0 = -half_cm + c * step_cm
+            x1 = -half_cm + (c + 1) * step_cm
+            y0 = -half_cm + r * step_cm
+            y1 = -half_cm + (r + 1) * step_cm
+            z00 = self.height_cm(x0, y0)
+            z10 = self.height_cm(x1, y0)
+            z01 = self.height_cm(x0, y1)
+            z11 = self.height_cm(x1, y1)
 
         if u + v <= 1.0:
             return z00 * (1.0 - u - v) + z10 * u + z01 * v
@@ -749,7 +881,7 @@ def build_terrain_static_mesh(
             for c in range(grid_n):
                 x_cm = -half_cm + c * step_cm
                 u_uv = c / float(grid_n - 1)
-                z_cm = sampler.height_cm(x_cm, y_cm)
+                z_cm = sampler.grid_z_cm(r, c) if grid_n == sampler._grid_n else sampler.height_cm(x_cm, y_cm)
                 lines.append(f"v {x_cm:.2f} {-y_cm:.2f} {z_cm:.2f}\n")
                 # Flip V for OBJ UV convention so texture V=0 is row=0 (-Y)
                 lines.append(f"vt {u_uv:.6f} {1.0 - v_uv:.6f}\n")
@@ -1321,6 +1453,7 @@ def _spawn_hismc_actor(
 def scatter_valley_biomes(
     eas: unreal.EditorActorSubsystem,
     sampler: TerrainFieldSampler,
+    vars_cfg: dict | None = None,
 ) -> Dict[str, int]:
     rng = random.Random(20260101)
     counts: Dict[str, int] = {}
@@ -1688,6 +1821,122 @@ def scatter_valley_biomes(
             True,
         )
 
+    # 6. Upper-Stream Gorge Bank Dressing (isolated RNG so rest of valley stays pixel-identical)
+    if vars_cfg is not None:
+        gorge_rng = random.Random(20260303)
+        upper_wps = [
+            w for w in vars_cfg.get("streamWaypointsMeters", []) if 140.0 <= float(w[0]) <= 575.0
+        ]
+        if len(upper_wps) >= 2:
+            gorge_pts = _catmull_rom_samples(upper_wps, samples_per_seg=10)
+            gorge_specs: Dict[str, Tuple[List[unreal.Transform], List[Tuple[float, float, float]]]] = {
+                "SM_Rock_Cliff_01": ([], []),
+                "SM_Rock_Cliff_02": ([], []),
+                "SM_Rock_Boulder_01": ([], []),
+                "SM_Rock_Boulder_02": ([], []),
+                "SM_Tree_Pine_01": ([], []),
+                "SM_Tree_Pine_02": ([], []),
+            }
+            n_gp = len(gorge_pts)
+            for i in range(0, n_gp, 2):
+                wx_m, wy_m, _wz_m, hw_m = gorge_pts[i]
+                i0 = max(0, i - 1)
+                i1 = min(n_gp - 1, i + 1)
+                tx = gorge_pts[i1][0] - gorge_pts[i0][0]
+                ty = gorge_pts[i1][1] - gorge_pts[i0][1]
+                t_len = math.hypot(tx, ty) + 1e-6
+                rx, ry = -ty / t_len, tx / t_len
+                cx_cm, cy_cm = wx_m * 100.0, wy_m * 100.0
+                hw_cm = hw_m * 100.0
+
+                for side in (-1.0, 1.0):
+                    # Sculptural sandstone cliff outcrops anchoring upper gorge walls
+                    if i % 4 == 0:
+                        off = hw_cm + gorge_rng.uniform(1100.0, 2400.0)
+                        ox = cx_cm + rx * side * off + gorge_rng.uniform(-350.0, 350.0)
+                        oy = cy_cm + ry * side * off + gorge_rng.uniform(-350.0, 350.0)
+                        oz = sampler.terrain_grid_height_cm(ox, oy) - 165.0
+                        s = gorge_rng.uniform(1.15, 1.75)
+                        key = "SM_Rock_Cliff_01" if gorge_rng.random() < 0.5 else "SM_Rock_Cliff_02"
+                        gorge_specs[key][0].append(
+                            unreal.Transform(
+                                location=unreal.Vector(ox, oy, oz),
+                                rotation=unreal.Rotator(
+                                    gorge_rng.uniform(-4.0, 4.0),
+                                    gorge_rng.uniform(0.0, 360.0),
+                                    gorge_rng.uniform(-4.0, 4.0),
+                                ),
+                                scale=unreal.Vector(s, s, s * gorge_rng.uniform(0.85, 1.10)),
+                            )
+                        )
+                        gorge_specs[key][1].append((gorge_rng.random(), 0.0, gorge_rng.uniform(-0.15, 0.15)))
+
+                    # Bank boulders lining the waterline transition
+                    off_b = hw_cm + gorge_rng.uniform(150.0, 1100.0)
+                    bx = cx_cm + rx * side * off_b + gorge_rng.uniform(-260.0, 260.0)
+                    by = cy_cm + ry * side * off_b + gorge_rng.uniform(-260.0, 260.0)
+                    bz = sampler.terrain_grid_height_cm(bx, by) - 55.0
+                    sb = gorge_rng.uniform(1.10, 1.85)
+                    bkey = "SM_Rock_Boulder_01" if gorge_rng.random() < 0.5 else "SM_Rock_Boulder_02"
+                    gorge_specs[bkey][0].append(
+                        unreal.Transform(
+                            location=unreal.Vector(bx, by, bz),
+                            rotation=unreal.Rotator(
+                                gorge_rng.uniform(-5.0, 5.0),
+                                gorge_rng.uniform(0.0, 360.0),
+                                gorge_rng.uniform(-5.0, 5.0),
+                            ),
+                            scale=unreal.Vector(sb, sb, sb * gorge_rng.uniform(0.88, 1.12)),
+                        )
+                    )
+                    gorge_specs[bkey][1].append((gorge_rng.random(), 0.0, gorge_rng.uniform(-0.15, 0.15)))
+
+                    # Mountain pines framing the upper canyon banks
+                    if i % 4 == 2:
+                        off_t = hw_cm + gorge_rng.uniform(1600.0, 3400.0)
+                        tx_cm = cx_cm + rx * side * off_t + gorge_rng.uniform(-400.0, 400.0)
+                        ty_cm = cy_cm + ry * side * off_t + gorge_rng.uniform(-400.0, 400.0)
+                        tz_cm = sampler.terrain_grid_height_cm(tx_cm, ty_cm) - 45.0
+                        st = gorge_rng.uniform(0.95, 1.32)
+                        tkey = "SM_Tree_Pine_01" if gorge_rng.random() < 0.55 else "SM_Tree_Pine_02"
+                        gorge_specs[tkey][0].append(
+                            unreal.Transform(
+                                location=unreal.Vector(tx_cm, ty_cm, tz_cm),
+                                rotation=unreal.Rotator(
+                                    gorge_rng.uniform(-3.0, 3.0),
+                                    gorge_rng.uniform(0.0, 360.0),
+                                    gorge_rng.uniform(-3.0, 3.0),
+                                ),
+                                scale=unreal.Vector(st, st, st * gorge_rng.uniform(0.94, 1.08)),
+                            )
+                        )
+                        gorge_specs[tkey][1].append((gorge_rng.random(), 0.0, gorge_rng.uniform(-0.15, 0.15)))
+
+            gorge_actor_defs = [
+                ("SM_Rock_Cliff_01", "/Game/Environment/Assets/Rocks/SM_Rock_Cliff_01", "/Game/Environment/Assets/Rocks/MI_Rock_Mountain", 14.0, 120000, 150000, COLLISION_PROFILE_TERRAIN),
+                ("SM_Rock_Cliff_02", "/Game/Environment/Assets/Rocks/SM_Rock_Cliff_02", "/Game/Environment/Assets/Rocks/MI_Rock_Mountain", 9.5, 120000, 150000, COLLISION_PROFILE_TERRAIN),
+                ("SM_Rock_Boulder_01", "/Game/Environment/Assets/Rocks/SM_Rock_Boulder_01", "/Game/Environment/Assets/Rocks/MI_Rock_Mountain", 3.2, 110000, 140000, COLLISION_PROFILE_TERRAIN),
+                ("SM_Rock_Boulder_02", "/Game/Environment/Assets/Rocks/SM_Rock_Boulder_02", "/Game/Environment/Assets/Rocks/MI_Rock_Mountain", 2.1, 110000, 140000, COLLISION_PROFILE_TERRAIN),
+                ("SM_Tree_Pine_01", "/Game/Environment/Assets/Foliage/SM_Tree_Pine_01", "/Game/Environment/Assets/Foliage/MI_Foliage_Pine", 16.0, 95000, 120000, "NoCollision"),
+                ("SM_Tree_Pine_02", "/Game/Environment/Assets/Foliage/SM_Tree_Pine_02", "/Game/Environment/Assets/Foliage/MI_Foliage_Pine", 12.5, 95000, 120000, "NoCollision"),
+            ]
+            for key, mpath, matpath, exp_h, cs, ce, cprof in gorge_actor_defs:
+                xf_g, cpd_g = gorge_specs[key]
+                added = _spawn_hismc_actor(
+                    eas,
+                    f"HISMC_UpperGorge_{key}",
+                    mpath,
+                    matpath,
+                    exp_h,
+                    xf_g,
+                    cpd_g,
+                    cs,
+                    ce,
+                    cprof,
+                    True,
+                )
+                counts[key] = counts.get(key, 0) + added
+
     total_decid = counts.get("SM_Tree_Deciduous_01", 0) + counts.get("SM_Tree_Deciduous_02", 0) + counts.get("SM_Tree_Deciduous_03", 0)
     total_pine = counts.get("SM_Tree_Pine_01", 0) + counts.get("SM_Tree_Pine_02", 0)
     total_bamboo = counts.get("SM_Bamboo_Grove_01", 0) + counts.get("SM_Bamboo_Grove_02", 0)
@@ -1889,7 +2138,7 @@ def main() -> int:
 
     place_terrain_and_horizon(eas, terrain_sm, terrain_mat)
     place_water_meshes(eas, vars_cfg, stream_sm)
-    scatter_valley_biomes(eas, sampler)
+    scatter_valley_biomes(eas, sampler, vars_cfg)
     configure_lighting_and_vfx(eas, mi_cloud)
 
     if not les.save_current_level():
