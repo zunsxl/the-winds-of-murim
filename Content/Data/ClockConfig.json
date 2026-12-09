@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "baseTickSeconds": 0.05,
+  "maxDeltaSeconds": 0.10,
+  "ticksPerGameHour": 100,
+  "ticksPerGameDay": 2400,
+  "daysPerSeason": 6,
+  "seasonsPerYear": 4,
+  "normalMultiplier": 1,
+  "fastMultiplier": 4,
+  "fastestMultiplier": 12,
+  "initialYear": 1,
+  "initialSeasonIndex": 0,
+  "initialDayOfSeason": 1,
+  "initialTickInDay": 750,
+  "titleTickInDay": 950,
+  "dawnStartTick": 500,
+  "dayStartTick": 700,
+  "duskStartTick": 1800,
+  "nightStartTick": 2000
+}

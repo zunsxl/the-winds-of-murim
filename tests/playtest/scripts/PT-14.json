@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "id": "PT-14",
+  "kind": "Measure",
+  "releaseChecks": ["AC-011", "F-03", "ART-003", "ART-005"],
+  "resolution": [1920, 1080],
+  "evidence": ["PT-14-pacing-wind.json"],
+  "steps": [
+    {"op": "start_session"},
+    {"op": "set_speed", "speed": 0},
+    {"op": "wait_seconds", "durationSec": 1.0},
+    {"op": "set_speed", "speed": 1},
+    {"op": "wait_seconds", "durationSec": 1.5},
+    {"op": "set_speed", "speed": 2},
+    {"op": "wait_seconds", "durationSec": 1.5},
+    {"op": "set_speed", "speed": 3},
+    {"op": "wait_seconds", "durationSec": 1.5},
+    {"op": "sample_telemetry", "target": "PT-14", "output": "PT-14-pacing-wind.json"},
+    {"op": "quit_app"}
+  ]
+}

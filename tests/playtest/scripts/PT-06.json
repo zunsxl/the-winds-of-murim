@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "id": "PT-06",
+  "kind": "Assert",
+  "releaseChecks": ["AC-008", "AC-009", "EC-1"],
+  "resolution": [1920, 1080],
+  "evidence": ["PT-06-assert.json", "PT-06-rim-checks.png"],
+  "steps": [
+    {"op": "start_session"},
+    {"op": "set_camera_pose", "x": 69500.0, "y": -64000.0, "yaw": -22.0, "armLength": 15000.0, "pitchOffset": 35.5},
+    {"op": "inject_key", "forward": 1, "right": 0, "yawAxis": 0, "pitchAxis": 0, "flag": true},
+    {"op": "wait_seconds", "durationSec": 1.0},
+    {"op": "inject_key", "forward": 0, "right": 0, "yawAxis": 0, "pitchAxis": 0, "flag": false},
+    {"op": "assert_state", "target": "bounds_x", "minValue": -70000.0, "maxValue": 70000.0},
+    {"op": "wait_frames", "frames": 8},
+    {"op": "capture_screenshot", "output": "PT-06-rim-checks.png"},
+    {"op": "set_camera_settings", "flag": false, "sensitivity": 1.0},
+    {"op": "sample_telemetry", "target": "PT-06", "output": "PT-06-assert.json"},
+    {"op": "quit_app"}
+  ]
+}

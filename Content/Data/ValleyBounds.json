@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "landscapeResolution": 2521,
+  "vertexSpacingCm": 100.0,
+  "landscapeHalfExtentCm": 126000.0,
+  "landscapeZScale": 100.0,
+  "playableMinXCm": -70000.0,
+  "playableMaxXCm": 70000.0,
+  "playableMinYCm": -70000.0,
+  "playableMaxYCm": 70000.0,
+  "softClampMarginCm": 5000.0,
+  "horizonInnerRadiusCm": 124000.0,
+  "horizonOuterRadiusCm": 600000.0
+}

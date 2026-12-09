@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "id": "PT-10",
+  "kind": "Capture",
+  "releaseChecks": ["AC-014", "ART-001", "ART-002", "ART-003", "ART-004", "ART-005", "ART-006", "ART-007", "ART-010", "EC-9"],
+  "resolution": [1920, 1080],
+  "evidence": ["PT-10-spring.png", "PT-10-summer.png", "PT-10-autumn.png", "PT-10-winter.png"],
+  "steps": [
+    {"op": "start_session"},
+    {"op": "set_camera_pose", "x": 10000.0, "y": 14000.0, "yaw": 35.0, "armLength": 14800.0, "pitchOffset": 35.3},
+    {"op": "force_weather", "speed": 0, "flag": true},
+    {"op": "force_clock", "year": 1, "season": 0, "day": 2, "tickInDay": 1100, "speed": 1, "flag": true},
+    {"op": "wait_frames", "frames": 12},
+    {"op": "capture_screenshot", "output": "PT-10-spring.png"},
+    {"op": "force_clock", "year": 1, "season": 1, "day": 1, "tickInDay": 1100, "speed": 1, "flag": true},
+    {"op": "wait_frames", "frames": 12},
+    {"op": "capture_screenshot", "output": "PT-10-summer.png"},
+    {"op": "force_clock", "year": 1, "season": 2, "day": 1, "tickInDay": 1100, "speed": 1, "flag": false},
+    {"op": "wait_seconds", "durationSec": 2.8},
+    {"op": "wait_frames", "frames": 15},
+    {"op": "capture_screenshot", "output": "PT-10-autumn.png"},
+    {"op": "force_clock", "year": 1, "season": 3, "day": 4, "tickInDay": 1100, "speed": 1, "flag": false},
+    {"op": "wait_frames", "frames": 15},
+    {"op": "capture_screenshot", "output": "PT-10-winter.png"},
+    {"op": "quit_app"}
+  ]
+}

@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "id": "PT-11",
+  "kind": "Assert",
+  "releaseChecks": ["AC-015", "AC-016", "AC-019", "AC-023", "AC-024", "EC-4", "EC-5", "EC-6", "EC-7"],
+  "resolution": [1920, 1080],
+  "evidence": ["PT-11-assert.json"],
+  "steps": [
+    {"op": "start_session"},
+    {"op": "toggle_hud"},
+    {"op": "assert_state", "target": "hud_hidden", "flag": true},
+    {"op": "open_pause_menu"},
+    {"op": "assert_state", "target": "paused", "flag": true},
+    {"op": "close_pause_menu"},
+    {"op": "assert_state", "target": "hud_hidden", "flag": true},
+    {"op": "toggle_hud"},
+    {"op": "assert_state", "target": "hud_hidden", "flag": false},
+    {"op": "set_pointer_over_hud", "flag": true},
+    {"op": "set_pointer_over_hud", "flag": false},
+    {"op": "simulate_focus", "flag": false},
+    {"op": "assert_state", "target": "paused", "flag": true},
+    {"op": "simulate_focus", "flag": true},
+    {"op": "assert_state", "target": "paused", "flag": true},
+    {"op": "sample_telemetry", "target": "PT-11", "output": "PT-11-assert.json"},
+    {"op": "quit_app"}
+  ]
+}
