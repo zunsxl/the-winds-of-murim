@@ -1,12 +1,16 @@
 #include "Camera/MurimCameraRig.h"
 #include "Camera/MurimPlayerController.h"
 #include "Components/Button.h"
+#include "Components/StaticMeshComponent.h"
 #include "Core/MurimConstants.h"
 #include "Core/MurimGameMode.h"
 #include "Core/MurimTimeWeatherSubsystem.h"
 #include "Engine/Engine.h"
 #include "Engine/GameInstance.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/StaticMeshActor.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "Misc/AutomationTest.h"
 #include "UI/MurimCompassWidget.h"
 #include "UI/MurimHudBarWidget.h"
@@ -33,6 +37,7 @@ namespace
 		UGameInstance* GameInstance = nullptr;
 		UWorld* World = nullptr;
 		UWorld* PreviousGWorld = nullptr;
+		bool bPreviousPlayInEditorWorld = false;
 		FString LoadError;
 
 		bool LoadHomeValley()
@@ -43,6 +48,7 @@ namespace
 				return false;
 			}
 			PreviousGWorld = GWorld;
+			bPreviousPlayInEditorWorld = GIsPlayInEditorWorld;
 			GameInstance = NewObject<UGameInstance>(GEngine);
 			if (!GameInstance)
 			{
@@ -59,10 +65,18 @@ namespace
 				return false;
 			}
 
-			// If EditorStartupMap already initialized L_HomeValley, request a duplicate copy.
+			// If EditorStartupMap already initialized L_HomeValley in the Editor process,
+			// duplicate it as a PIE world so WorldPartition's always-loaded OFPA actors
+			// (ALandscape, LandscapeStreamingProxy, water, HISMC) are cloned cleanly.
 			if (FindPackage(nullptr, MurimAssetPaths::HomeValleyMap) != nullptr)
 			{
 				Context->PIEInstance = 9;
+#if WITH_EDITOR
+				if (GIsEditor && !IsRunningGame())
+				{
+					Context->WorldType = EWorldType::PIE;
+				}
+#endif
 			}
 
 			// Ensure AMurimPlayerController exists prior to BeginPlay in headless -nullrhi runs.
@@ -102,12 +116,12 @@ namespace
 				{
 					GameInstance->Shutdown();
 				}
+				World->RemoveFromRoot();
+				World->DestroyWorld(false);
 				if (GEngine)
 				{
 					GEngine->DestroyWorldContext(World);
 				}
-				World->RemoveFromRoot();
-				World->DestroyWorld(false);
 				World = nullptr;
 			}
 			if (GameInstance)
@@ -120,6 +134,7 @@ namespace
 				GWorld = PreviousGWorld;
 				PreviousGWorld = nullptr;
 			}
+			GIsPlayInEditorWorld = bPreviousPlayInEditorWorld;
 		}
 	};
 
@@ -192,6 +207,9 @@ namespace
 		Test.TestTrue(FString::Printf(TEXT("%s Camera in TitleOrbitMode"), PhaseTag), Refs.Rig->IsTitleOrbitMode());
 
 		const FMurimCameraPose OrbitBefore = Refs.Rig->GetPose();
+		Test.TestTrue(
+			FString::Printf(TEXT("%s Title orbit pitch == -24.5 deg"), PhaseTag),
+			FMath::IsNearlyEqual(OrbitBefore.EffectivePitchDeg, -24.5, 0.1));
 		const uint64 TicksBefore = Refs.TW->GetClockModel().GetTotalTicks();
 		for (int32 Step = 0; Step < 20; ++Step)
 		{
@@ -329,6 +347,39 @@ bool FMurimFullIntegrationLifecycleT12Test::RunTest(const FString& Parameters)
 	{
 		return false;
 	}
+
+	// Verify native ALandscape is present in L_HomeValley with zero legacy SM_HomeValleyTerrain fallback
+	int32 NativeLandscapeCount = 0;
+	bool bHasLegacyTerrainFallback = false;
+	for (TActorIterator<AActor> It(Refs.World); It; ++It)
+	{
+		AActor* Actor = *It;
+		if (!Actor)
+		{
+			continue;
+		}
+		const FName ClassName = Actor->GetClass()->GetFName();
+		if (ClassName == FName(TEXT("Landscape")))
+		{
+			++NativeLandscapeCount;
+		}
+		if (const AStaticMeshActor* MeshActor = Cast<AStaticMeshActor>(Actor))
+		{
+			const UStaticMeshComponent* MeshComp = MeshActor->GetStaticMeshComponent();
+			const UStaticMesh* Mesh = MeshComp ? MeshComp->GetStaticMesh() : nullptr;
+			const FString MeshName = Mesh ? Mesh->GetName() : FString();
+			const FString ActorName = MeshActor->GetName();
+			if (ActorName.Contains(TEXT("SM_HomeValleyTerrain"))
+				|| MeshName.Contains(TEXT("SM_HomeValleyTerrain"))
+				|| ActorName.Contains(TEXT("SM_HomeValleyStream"))
+				|| MeshName.Contains(TEXT("SM_HomeValleyStream")))
+			{
+				bHasLegacyTerrainFallback = true;
+			}
+		}
+	}
+	TestTrue(TEXT("T-ENG-12 Native ALandscape present in L_HomeValley"), NativeLandscapeCount >= 1);
+	TestFalse(TEXT("T-ENG-12 Zero SM_HomeValleyTerrain/SM_HomeValleyStream fallback"), bHasLegacyTerrainFallback);
 
 	// Verify L_HomeValley terrain collision and UIThemeConfig.json loaded from disk
 	double HomeTerrainZ = 0.0;
