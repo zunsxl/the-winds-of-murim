@@ -452,7 +452,7 @@ def _compose_pt13_sheets(captures_dir: Path) -> None:
                 # Modal center in 1920x1080 + HUD top + Compass top-right + Cursors
                 hud_crop = d_rgb.crop((520, 10, 1140, 82)).resize((col_w - 20, 48))
                 modal_d = d_rgb.crop((570, 210, 1350, 840)).resize((col_w - 20, 310))
-                modal_c = c_rgb.crop((570, 400, 1350, 700)).resize((col_w - 20, 160))
+                modal_c = c_rgb.crop((570, 360, 1350, 720)).resize((col_w - 20, 170))
                 comp_crop = d_rgb.crop((1765, 10, 1905, 136))
                 sheet.paste(hud_crop, (idx * col_w + 10, 46))
                 sheet.paste(modal_d, (idx * col_w + 10, 110))
