@@ -399,7 +399,12 @@ def _vec4f(x: float, y: float, z: float, w: float) -> unreal.Vector4f:
 
 
 def build_mf_weather_surface(mpc: unreal.MaterialParameterCollection) -> unreal.MaterialFunction:
-    """Shared weather surface function (Rain wetness + crisp relief-rich Winter snow)."""
+    """Shared weather surface function (Rain wetness + crisp relief-rich Winter snow).
+
+    Zero VertexInterpolator nodes inside this function so it evaluates cleanly on BOTH
+    ALandscape (FLandscapeVertexFactory, where heightmap normals are evaluated in PS)
+    and StaticMesh/ISM hosts (M_MurimRock, M_MurimFoliage).
+    """
     mf = _load_or_create(
         "/Game/Core",
         "MF_MurimWeatherSurface",
@@ -433,24 +438,33 @@ def build_mf_weather_surface(mpc: unreal.MaterialParameterCollection) -> unreal.
     in_bias.set_editor_property("use_preview_value_as_default", True)
     in_bias.set_editor_property("preview_value", _vec4f(0.0, 0.0, 0.0, 0.0))
 
-    # MPC reads
+    # Optional pre-scaled 32-bit world UV (~20.8m tile = WorldPosition.XY * 0.00048).
+    # Landscape supplies LandscapeLayerCoords * 0.384 (0 LWC, 0 VertexInterpolator);
+    # StaticMesh/ISM hosts supply VS-interpolated WorldPosition.XY * 0.00048;
+    # unconnected callers cleanly fall back to PS WorldPosition.XY * 0.00048.
+    wpos_fallback = _node(mf, unreal.MaterialExpressionWorldPosition, -1580, 560, is_func=True)
+    wpos_xy_fallback = _mask(mf, wpos_fallback, "", r=True, g=True, x=-1400, y=560, is_func=True)
+    macro_uv_fallback = _mul(mf, wpos_xy_fallback, "", _const(mf, 0.00048, -1400, 640, is_func=True), "", -1260, 560, is_func=True)
+    in_macro_uv = _node(mf, unreal.MaterialExpressionFunctionInput, -1040, 560, is_func=True)
+    in_macro_uv.set_editor_property("input_name", "InMacroUV")
+    in_macro_uv.set_editor_property("input_type", unreal.FunctionInputType.FUNCTION_INPUT_VECTOR2)
+    in_macro_uv.set_editor_property("use_preview_value_as_default", True)
+    MEL.connect_material_expressions(macro_uv_fallback, "", in_macro_uv, "Preview")
+
+    # MPC reads (evaluated cleanly in Pixel Shader — ZERO VertexInterpolator on Landscape!)
     mpc_wet = _mpc_param(mf, mpc, "Wetness", -960, -440, is_func=True)
     mpc_rain = _mpc_param(mf, mpc, "RainIntensity", -960, -340, is_func=True)
     mpc_snow = _mpc_param(mf, mpc, "SnowCover", -960, 260, is_func=True)
     mpc_frost = _mpc_param(mf, mpc, "FrostLevel", -960, 360, is_func=True)
 
-    # Effective wetness & snow drive are uniform MPC values — evaluate via VertexInterpolator
     rain_wet = _mul(mf, mpc_rain, "", _const(mf, 0.90, -800, -320, is_func=True), "", -680, -340, is_func=True)
-    eff_wet_vs = _node(mf, unreal.MaterialExpressionMax, -560, -400, is_func=True)
-    MEL.connect_material_expressions(mpc_wet, "", eff_wet_vs, "A")
-    MEL.connect_material_expressions(rain_wet, "", eff_wet_vs, "B")
-    eff_wet = _vi(mf, eff_wet_vs, "", -440, -400, is_func=True)
+    eff_wet_raw = _node(mf, unreal.MaterialExpressionMax, -560, -400, is_func=True)
+    MEL.connect_material_expressions(mpc_wet, "", eff_wet_raw, "A")
+    MEL.connect_material_expressions(rain_wet, "", eff_wet_raw, "B")
+    eff_wet = _sat(mf, eff_wet_raw, "", -440, -400, is_func=True)
 
     # World-space T_Weather_SnowBreakup (R=macro snow breakup, G=wet puddle variation, B=micro-drift height)
-    # Route LWC WorldPosition UV through VertexInterpolator so pixel shader avoids 64-bit LWC math
-    wpos = _node(mf, unreal.MaterialExpressionWorldPosition, -1200, 560, is_func=True)
-    wpos_xy = _mask(mf, wpos, "", r=True, g=True, x=-1020, y=560, is_func=True)
-    macro_uv = _vi(mf, _mul(mf, wpos_xy, "", _const(mf, 0.00048, -1020, 640, is_func=True), "", -840, 560, is_func=True), "", -740, 560, is_func=True)
+    macro_uv = in_macro_uv
     snow_tex = _load_tex("/Game/Environment/Assets/Weather/T_Weather_SnowBreakup")
     s_macro = _tex_sample(mf, snow_tex, unreal.MaterialSamplerType.SAMPLERTYPE_MASKS, clamp=False, x=-600, y=540, is_func=True)
     MEL.connect_material_expressions(macro_uv, "", s_macro, "UVs")
@@ -471,13 +485,13 @@ def build_mf_weather_surface(mpc: unreal.MaterialParameterCollection) -> unreal.
     wet_base = _mul(mf, in_base, "", wet_darken, "", 340, -360, is_func=True)
 
     wet_rough_target = _sub(mf, _const(mf, 0.24, -180, -120, is_func=True), "", g_puddle_8, "", 40, -120, is_func=True)
-    wet_rough_alpha = _vi(mf, _sat(mf, _mul(mf, eff_wet_vs, "", _const(mf, 0.95, -240, -200, is_func=True), "", -100, -200, is_func=True), "", 40, -200, is_func=True), "", 160, -200, is_func=True)
-    wet_rough = _lerp(mf, in_rough, "", wet_rough_target, "", wet_rough_alpha, "", 300, -120, is_func=True)
+    wet_rough = _lerp(mf, in_rough, "", wet_rough_target, "", eff_wet, "", 300, -120, is_func=True)
 
-    # Sharp slope cutoff: VertexNormalWS.z < 0.62 + CPD[2] exposes steep dark stratified sandstone cliffs cleanly
+    # Sharp slope cutoff: VertexNormalWS.z < 0.62 + CPD[2] exposes steep dark stratified sandstone cliffs cleanly.
+    # Evaluated directly in PS (valid on FLandscapeVertexFactory heightmap normals AND StaticMesh/ISM, zero cyclic MP_NORMAL dependency).
     vnorm = _node(mf, unreal.MaterialExpressionVertexNormalWS, -960, 760, is_func=True)
     vnorm_z = _mask(mf, vnorm, "", b=True, x=-780, y=760, is_func=True)
-    slope_bias = _vi(mf, _add(mf, vnorm_z, "", in_bias, "", -600, 740, is_func=True), "", -480, 740, is_func=True)
+    slope_bias = _add(mf, vnorm_z, "", in_bias, "", -600, 740, is_func=True)
     breakup_offset = _mul(
         mf,
         _sub(mf, s_macro, "R", _const(mf, 0.50, -460, 660, is_func=True), "", -340, 660, is_func=True),
@@ -507,7 +521,7 @@ def build_mf_weather_surface(mpc: unreal.MaterialParameterCollection) -> unreal.
         is_func=True,
     )
 
-    snow_drive_vs = _sat(
+    snow_drive = _sat(
         mf,
         _mul(
             mf,
@@ -524,7 +538,6 @@ def build_mf_weather_surface(mpc: unreal.MaterialParameterCollection) -> unreal.
         320,
         is_func=True,
     )
-    snow_drive = _vi(mf, snow_drive_vs, "", 0, 320, is_func=True)
     snow_mask = _sat(mf, _mul(mf, up_mask, "", snow_drive, "", 480, 480, is_func=True), "", 600, 480, is_func=True)
 
     # Crisp bright cool-white snow albedo centered on (0.84, 0.88, 0.94), ZERO self-emissive
@@ -577,7 +590,20 @@ def build_mf_weather_surface(mpc: unreal.MaterialParameterCollection) -> unreal.
     return mf
 
 
-def _call_weather_fn(mat, mf: unreal.MaterialFunction, base_node, base_out: str, rough_node, rough_out: str, norm_node, norm_out: str, bias_node=None, x: int = 400, y: int = 0):
+def _call_weather_fn(
+    mat,
+    mf: unreal.MaterialFunction,
+    base_node,
+    base_out: str,
+    rough_node,
+    rough_out: str,
+    norm_node,
+    norm_out: str,
+    bias_node=None,
+    macro_uv_node=None,
+    x: int = 400,
+    y: int = 0,
+):
     fn = _node(mat, unreal.MaterialExpressionMaterialFunctionCall, x, y)
     fn.set_material_function(mf)
     MEL.connect_material_expressions(base_node, base_out, fn, "InBaseColor")
@@ -585,6 +611,8 @@ def _call_weather_fn(mat, mf: unreal.MaterialFunction, base_node, base_out: str,
     MEL.connect_material_expressions(norm_node, norm_out, fn, "InNormal")
     if bias_node is not None:
         MEL.connect_material_expressions(bias_node, "", fn, "InSnowBias")
+    if macro_uv_node is not None:
+        MEL.connect_material_expressions(macro_uv_node, "", fn, "InMacroUV")
     return fn
 
 
@@ -599,8 +627,10 @@ def build_m_murim_landscape(mpc: unreal.MaterialParameterCollection, mf_weather:
     mat.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_DEFAULT_LIT)
     _set_usage(mat, "MATUSAGE_LANDSCAPE")
 
+    # Natural 8.0 m landscape tile scale on 1.0 m/quad native 2521x2521 ALandscape (eliminates 12 cm micro-tile)
+    mapping_scale = 8.0
     coords = _node(mat, unreal.MaterialExpressionLandscapeLayerCoords, -1400, 0)
-    coords.set_editor_property("mapping_scale", 0.12)
+    coords.set_editor_property("mapping_scale", mapping_scale)
 
     zones = ["Meadow", "Bench", "Rock", "Woodland", "Streambed"]
 
@@ -653,17 +683,31 @@ def build_m_murim_landscape(mpc: unreal.MaterialParameterCollection, mf_weather:
         MEL.connect_material_expressions(sn, "RGB", blend_norm, f"Layer {z}")
         MEL.connect_material_expressions(so, "R", blend_ao, f"Layer {z}")
 
-    # Macro anti-tiling variation using shared-wrap T_Weather_SnowBreakup.R (~110m macro scale, 0 extra samplers)
-    wpos = _node(mat, unreal.MaterialExpressionWorldPosition, -620, -780)
-    wpos_xy = _mask(mat, wpos, "", r=True, g=True, x=-460, y=-780)
-    macro_uv = _vi(mat, _mul(mat, wpos_xy, "", _const(mat, 0.00009, -460, -700), "", -320, -760), "", -240, -760)
+    # Macro anti-tiling variation using LandscapeLayerCoords (ZERO VertexInterpolator & ZERO LWC on FLandscapeVertexFactory!)
+    # coords = WorldMeters / mapping_scale -> coords * (mapping_scale * 0.009) = ~111 m macro tile;
+    # coords * (mapping_scale * 0.048) = ~20.83 m weather breakup tile (= WorldCm * 0.00048).
+    macro_uv = _mul(mat, coords, "", _const(mat, mapping_scale * 0.009, -460, -700), "", -320, -760)
     snow_tex = _load_tex("/Game/Environment/Assets/Weather/T_Weather_SnowBreakup")
     s_macro = _tex_sample(mat, snow_tex, unreal.MaterialSamplerType.SAMPLERTYPE_MASKS, clamp=False, x=-120, y=-760)
     MEL.connect_material_expressions(macro_uv, "", s_macro, "UVs")
-    macro_var = _lerp(mat, _const(mat, 0.88, -20, -820), "", _const(mat, 1.12, -20, -740), "", s_macro, "R", 120, -760)
+    macro_var = _lerp(mat, _const(mat, 0.85, -20, -820), "", _const(mat, 1.15, -20, -740), "", s_macro, "R", 120, -760)
     base_macro = _mul(mat, blend_base, "", macro_var, "", 160, -340)
 
-    wf = _call_weather_fn(mat, mf_weather, base_macro, "", blend_rough, "", blend_norm, "", bias_node=None, x=420, y=-80)
+    weather_uv = _mul(mat, coords, "", _const(mat, mapping_scale * 0.048, -460, -560), "", -260, -560)
+    wf = _call_weather_fn(
+        mat,
+        mf_weather,
+        base_macro,
+        "",
+        blend_rough,
+        "",
+        blend_norm,
+        "",
+        bias_node=None,
+        macro_uv_node=weather_uv,
+        x=420,
+        y=-80,
+    )
 
     MEL.connect_material_property(wf, "OutBaseColor", unreal.MaterialProperty.MP_BASE_COLOR)
     MEL.connect_material_property(wf, "OutRoughness", unreal.MaterialProperty.MP_ROUGHNESS)
@@ -981,28 +1025,61 @@ def build_m_murim_foliage(mpc: unreal.MaterialParameterCollection, mf_weather: u
     blossom_inst_vs = _sat(mat, _add(mat, cpd_blossom, "", p_force_blossom, "", -1040, -280), "", -880, -280)
     is_blossom_card_vs = _mul(mat, br_quad, "", blossom_inst_vs, "", -340, -220)
 
-    # Fold blossom warm tint and seasonal grading in VS into a single interpolated multiplier against LeafAlbedo.RGB
-    final_leaf_tint = _vi(mat, _lerp(mat, effective_tint_vs, "", _const3(mat, 1.05, 0.96, 0.98, 280, -480), "", is_blossom_card_vs, "", 460, -560), "", 580, -560)
-    leaf_final_col = _mul(mat, sl_d, "RGB", final_leaf_tint, "", 700, -560)
-
     # 3. Single-slot Bark vs Leaf selection + Groundcover Base AO (0.48..1.0 on groundcover)
-    base_sel = _lerp(mat, sb_d, "RGB", leaf_final_col, "", is_leaf, "", 840, -440)
-    ao_factor = _vi(mat, _lerp(mat, p_base_ao_min, "", _const(mat, 1.0, 680, -240), "", vcol, "A", 820, -260), "", 920, -260)
-    base_ao = _mul(mat, base_sel, "", ao_factor, "", 1040, -360)
+    #    Algebraically fold (1-is_leaf)*ao and final_leaf_tint*is_leaf*ao in VS so PS stays <= 220 instr.
+    final_leaf_tint_vs = _lerp(mat, effective_tint_vs, "", _const3(mat, 1.05, 0.96, 0.98, 280, -480), "", is_blossom_card_vs, "", 460, -560)
+    ao_factor_vs = _lerp(mat, p_base_ao_min, "", _const(mat, 1.0, 680, -240), "", vcol, "A", 820, -260)
+    bark_mult_vi = _vi(mat, _mul(mat, _one_minus(mat, is_leaf_vs, "", 560, -420), "", ao_factor_vs, "", 700, -420), "", 820, -420)
+    leaf_mult_vi = _vi(mat, _mul(mat, final_leaf_tint_vs, "", _mul(mat, is_leaf_vs, "", ao_factor_vs, "", 620, -520), "", 740, -560), "", 860, -560)
+    base_ao = _add(
+        mat,
+        _mul(mat, sb_d, "RGB", bark_mult_vi, "", 960, -440),
+        "",
+        _mul(mat, sl_d, "RGB", leaf_mult_vi, "", 960, -560),
+        "",
+        1060,
+        -480,
+    )
 
     norm_sel = _lerp(mat, sb_n, "RGB", sl_n, "RGB", is_leaf, "", 560, 40)
     rough_sel = _lerp(mat, sb_o, "G", sl_o, "G", is_leaf, "", 560, 220)
 
     # 4. Shared Weather Surface (Rain wetness + Winter SnowCover + CPD[2] bias)
-    wf = _call_weather_fn(mat, mf_weather, base_ao, "", rough_sel, "", norm_sel, "", bias_node=cpd_snow_bias, x=1160, y=-120)
+    #    StaticMesh/ISM host safely interpolates WorldPosition.XY * 0.00048 and CPD[2] via VS
+    #    (avoids 64-bit LWC and PS PerInstanceCustomData fetch overhead while MF stays 100% Landscape-safe).
+    fol_wpos = _node(mat, unreal.MaterialExpressionWorldPosition, 760, 340)
+    fol_wpos_xy = _mask(mat, fol_wpos, "", r=True, g=True, x=900, y=340)
+    fol_weather_uv = _vi(mat, _mul(mat, fol_wpos_xy, "", _const(mat, 0.00048, 900, 420), "", 1020, 340), "", 1100, 340)
+    cpd_snow_bias_vi = _vi(mat, cpd_snow_bias, "", -1160, 480)
+    wf = _call_weather_fn(
+        mat,
+        mf_weather,
+        base_ao,
+        "",
+        rough_sel,
+        "",
+        norm_sel,
+        "",
+        bias_node=cpd_snow_bias_vi,
+        macro_uv_node=fol_weather_uv,
+        x=1220,
+        y=-120,
+    )
 
     # 5. OpacityMask: Blossom cards mask cleanly via SpringBlossomWeight outside Spring; DeciduousBareness masks leaves in Winter
-    blossom_opac_mult = _vi(mat, _lerp(mat, _const(mat, 1.0, -120, 620), "", _sat(mat, mpc_blossom, "", -260, 680), "", is_blossom_card_vs, "", 60, 640), "", 180, 640)
-    leaf_alpha_blossom = _mul(mat, sl_d, "A", blossom_opac_mult, "", 320, 640)
+    #    Exact fold: lerp(1.0, sl_d.A * blossom_opac_mult - bare_drop, is_leaf)
+    #              = sl_d.A * (is_leaf * blossom_opac_mult) + (1.0 - is_leaf * (1.0 + bare_drop))
+    blossom_opac_mult_vs = _lerp(mat, _const(mat, 1.0, -120, 620), "", _sat(mat, mpc_blossom, "", -260, 680), "", is_blossom_card_vs, "", 60, 640)
     bare_drop_vs = _mul(mat, _mul(mat, _mul(mat, mpc_bare, "", not_evergreen, "", -420, 760), "", p_bare_scale, "", -240, 760), "", _const(mat, 1.05, -80, 820), "", 80, 760)
-    bare_drop = _vi(mat, bare_drop_vs, "", 240, 760)
-    leaf_alpha = _sub(mat, leaf_alpha_blossom, "", bare_drop, "", 460, 700)
-    opacity_mask = _lerp(mat, _const(mat, 1.0, 460, 560), "", leaf_alpha, "", is_leaf, "", 620, 640)
+    opac_scale_vi = _vi(mat, _mul(mat, is_leaf_vs, "", blossom_opac_mult_vs, "", 200, 640), "", 340, 640)
+    opac_bias_vi = _vi(
+        mat,
+        _sub(mat, _const(mat, 1.0, 120, 720), "", _mul(mat, is_leaf_vs, "", _add(mat, _const(mat, 1.0, 80, 800), "", bare_drop_vs, "", 200, 760), "", 300, 760), "", 420, 740),
+        "",
+        520,
+        740,
+    )
+    opacity_mask = _add(mat, _mul(mat, sl_d, "A", opac_scale_vi, "", 520, 640), "", opac_bias_vi, "", 660, 660)
 
     # 6. Wind WorldPositionOffset (frozen on Pause via MPC.WindTime; 1.6x on Bamboo)
     phase_sum = _add(
@@ -1124,42 +1201,28 @@ def build_m_murim_rock(mpc: unreal.MaterialParameterCollection, mf_weather: unre
         -100,
         -480,
     )
-    albedo_tinted = _mul(mat, albedo_tri, "", tint, "RGB", 60, -480)
 
     # Triplanar World-Space Normal -> Transform World-to-Tangent for MF_MurimWeatherSurface
     sn_x = _sample_obj(to_n, uv_yz, unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL, -740, 440)
     sn_y = _sample_obj(to_n, uv_xz, unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL, -740, 580)
     sn_z = _sample_obj(to_n, uv_xy, unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL, -740, 720)
 
-    # World-space projection swizzles with signs evaluated in Vertex Shader via VertexInterpolator
+    # Whiteout-style triplanar world normal: base signed triplanar axis sw_ws + weighted XY perturbations
+    # (avoids 3 redundant BC5 Z-channel sqrt reconstructions in PS while preserving crisp stratified rock relief, <= 220 instr.)
     sgn_raw = _node(mat, unreal.MaterialExpressionSign, -860, 560)
     MEL.connect_material_expressions(vnorm, "", sgn_raw, "")
-    sgn_ws = _vi(mat, sgn_raw, "", -740, 560)
-    sgn_x = _mask(mat, sgn_ws, "", r=True, x=-620, y=460)
-    sgn_y = _mask(mat, sgn_ws, "", g=True, x=-620, y=560)
-    sgn_z = _mask(mat, sgn_ws, "", b=True, x=-620, y=660)
+    sw_ws = _vi(mat, _mul(mat, w_norm_vs, "", sgn_raw, "", -780, 560), "", -680, 560)
 
-    n_ws_x = _append(mat, _mul(mat, sn_x, "B", sgn_x, "", -460, 420), "", _mask(mat, sn_x, "RGB", r=True, g=True, x=-460, y=490), "", -300, 440)
-    n_ws_y = _append(
-        mat,
-        _append(mat, _mask(mat, sn_y, "RGB", r=True, x=-480, y=560), "", _mul(mat, sn_y, "B", sgn_y, "", -480, 620), "", -340, 580),
-        "",
-        _mask(mat, sn_y, "RGB", g=True, x=-340, y=660),
-        "",
-        -200,
-        600,
-    )
-    n_ws_z = _append(mat, _mask(mat, sn_z, "RGB", r=True, g=True, x=-460, y=720), "", _mul(mat, sn_z, "B", sgn_z, "", -460, 790), "", -300, 740)
+    sn_x_xy = _mul(mat, _mask(mat, sn_x, "RGB", r=True, g=True, x=-460, y=440), "", wx, "", -320, 440)
+    sn_y_xy = _mul(mat, _mask(mat, sn_y, "RGB", r=True, g=True, x=-460, y=580), "", wy, "", -320, 580)
+    sn_z_xy = _mul(mat, _mask(mat, sn_z, "RGB", r=True, g=True, x=-460, y=720), "", wz, "", -320, 720)
 
-    n_ws_blend = _add(
-        mat,
-        _add(mat, _mul(mat, n_ws_x, "", wx, "", -80, 460), "", _mul(mat, n_ws_y, "", wy, "", -80, 580), "", 80, 520),
-        "",
-        _mul(mat, n_ws_z, "", wz, "", -80, 700),
-        "",
-        240,
-        560,
-    )
+    pert_x = _add(mat, _mask(mat, sn_y_xy, "", r=True, x=-180, y=540), "", _mask(mat, sn_z_xy, "", r=True, x=-180, y=680), "", -40, 520)
+    pert_y = _add(mat, _mask(mat, sn_x_xy, "", r=True, x=-180, y=420), "", _mask(mat, sn_z_xy, "", g=True, x=-180, y=760), "", -40, 600)
+    pert_z = _add(mat, _mask(mat, sn_x_xy, "", g=True, x=-180, y=480), "", _mask(mat, sn_y_xy, "", g=True, x=-180, y=620), "", -40, 680)
+
+    n_ws_pert = _append(mat, _append(mat, pert_x, "", pert_y, "", 100, 560), "", pert_z, "", 220, 600)
+    n_ws_blend = _add(mat, sw_ws, "", n_ws_pert, "", 360, 560)
     n_ts = _node(mat, unreal.MaterialExpressionTransform, 520, 560)
     n_ts.set_editor_property("transform_source_type", unreal.MaterialVectorCoordTransformSource.TRANSFORMSOURCE_WORLD)
     n_ts.set_editor_property("transform_type", unreal.MaterialVectorCoordTransform.TRANSFORM_TANGENT)
@@ -1170,25 +1233,48 @@ def build_m_murim_rock(mpc: unreal.MaterialParameterCollection, mf_weather: unre
     rock_ao = _mask(mat, so_side, "RGB", r=True, x=60, y=980)
     rock_rough = _mask(mat, so_side, "RGB", g=True, x=60, y=1060)
 
-    # Upward-facing crevice moss (VertexNormalWS.z > 0.65, masked off cleanly under Winter snow) — hoist per-vertex factor into VS
+    # Upward-facing crevice moss (VertexNormalWS.z > 0.65, masked off cleanly under Winter snow) — fold RockTint + moss in VS
     mpc_snow = _mpc_param(mat, mpc, "SnowCover", -400, 840)
     mpc_tint = _mpc_param(mat, mpc, "SeasonalFoliageTint", -400, -760)
     vn_z = _mask(mat, vnorm, "", b=True, x=-940, y=740)
     moss_slope_vs = _sat(mat, _mul(mat, _sub(mat, vn_z, "", _const(mat, 0.65, -220, 740), "", -100, 740), "", _const(mat, 6.0, -100, 800), "", 40, 740), "", 160, 740)
     snow_clear_vs = _one_minus(mat, _sat(mat, _mul(mat, mpc_snow, "", _const(mat, 1.6, -220, 840), "", -80, 840), "", 40, 840), "", 160, 840)
-    moss_vs = _vi(mat, _mul(mat, _mul(mat, moss_slope_vs, "", moss_amt, "", 320, 740), "", snow_clear_vs, "", 460, 760), "", 580, 760)
-    moss_mask = moss_vs
+    moss_raw_vs = _mul(mat, _mul(mat, moss_slope_vs, "", moss_amt, "", 320, 740), "", snow_clear_vs, "", 460, 760)
+    inv_moss_vs = _one_minus(mat, moss_raw_vs, "", 560, 760)
     moss_tint = _lerp(mat, _const3(mat, 1.0, 1.0, 1.0, -180, -780), "", _mask(mat, mpc_tint, "", r=True, g=True, b=True, x=-220, y=-700), "", _const(mat, 0.35, -180, -640), "", 20, -740)
-    moss_col = _vi(mat, _mul(mat, _const3(mat, 0.14, 0.22, 0.07, 40, -660), "", moss_tint, "", 220, -680), "", 340, -680)
+    moss_col_vs = _mul(mat, _const3(mat, 0.14, 0.22, 0.07, 40, -660), "", moss_tint, "", 220, -680)
 
-    base_moss = _lerp(mat, albedo_tinted, "", moss_col, "", moss_mask, "", 420, -480)
-    rough_moss = _lerp(mat, rock_rough, "", _const(mat, 0.86, 260, 1080), "", moss_mask, "", 460, 1020)
+    rock_scale_vi = _vi(mat, _mul(mat, tint, "RGB", inv_moss_vs, "", 220, -560), "", 340, -560)
+    moss_add_vi = _vi(mat, _mul(mat, moss_col_vs, "", moss_raw_vs, "", 340, -680), "", 460, -680)
+    base_moss = _add(mat, _mul(mat, albedo_tri, "", rock_scale_vi, "", 480, -500), "", moss_add_vi, "", 620, -520)
+
+    rough_scale_vi = _vi(mat, inv_moss_vs, "", 320, 980)
+    rough_add_vi = _vi(mat, _mul(mat, _const(mat, 0.86, 200, 1080), "", moss_raw_vs, "", 340, 1080), "", 460, 1080)
+    rough_moss = _add(mat, _mul(mat, rock_rough, "", rough_scale_vi, "", 460, 980), "", rough_add_vi, "", 600, 1020)
 
     cpd_snow_bias = _node(mat, unreal.MaterialExpressionPerInstanceCustomData, 540, 420)
     cpd_snow_bias.set_editor_property("data_index", 2)
     MEL.connect_material_expressions(_const(mat, 0.0, 400, 420), "", cpd_snow_bias, "DefaultValue")
+    cpd_snow_bias_vi = _vi(mat, cpd_snow_bias, "", 700, 420)
 
-    wf = _call_weather_fn(mat, mf_weather, base_moss, "", rough_moss, "", n_ts, "", bias_node=cpd_snow_bias, x=880, y=40)
+    # StaticMesh/ISM host safely interpolates world-space snow UV (20.83m scale) and CPD[2] in VS
+    rock_wpos_xy = _mask(mat, wpos, "", r=True, g=True, x=-1260, y=40)
+    rock_weather_uv = _vi(mat, _mul(mat, rock_wpos_xy, "", _const(mat, 0.00048, -1260, 120), "", -1120, 60), "", -1000, 60)
+
+    wf = _call_weather_fn(
+        mat,
+        mf_weather,
+        base_moss,
+        "",
+        rough_moss,
+        "",
+        n_ts,
+        "",
+        bias_node=cpd_snow_bias_vi,
+        macro_uv_node=rock_weather_uv,
+        x=880,
+        y=40,
+    )
     MEL.connect_material_property(wf, "OutBaseColor", unreal.MaterialProperty.MP_BASE_COLOR)
     MEL.connect_material_property(wf, "OutRoughness", unreal.MaterialProperty.MP_ROUGHNESS)
     MEL.connect_material_property(wf, "OutNormal", unreal.MaterialProperty.MP_NORMAL)
