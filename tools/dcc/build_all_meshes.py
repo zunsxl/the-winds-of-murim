@@ -59,6 +59,9 @@ def run_blender_script(
         print(proc.stdout, file=sys.stderr)
         print(proc.stderr, file=sys.stderr)
         raise RuntimeError(f"Blender script failed ({proc.returncode}): {script_path.name}")
+    for line in proc.stdout.splitlines():
+        if line.startswith("[ART-"):
+            print(f"  {line}")
 
 
 def main() -> int:
@@ -95,6 +98,8 @@ def main() -> int:
             [
                 "--vars",
                 to_tool_path(repo_root / "ArtSource/Terrain/HomeValley.vars.json", is_win),
+                "--h16",
+                to_tool_path(repo_root / "Staging/Terrain/T_HomeValley_H16.png", is_win),
                 "--output-dir",
                 to_tool_path(repo_root / "Staging/Meshes/Water", is_win),
             ],

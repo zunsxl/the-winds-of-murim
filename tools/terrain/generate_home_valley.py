@@ -28,8 +28,8 @@ from pathlib import Path
 from typing import Dict, List, Tuple
 
 import numpy as np
-from PIL import Image
-from scipy.ndimage import gaussian_filter
+from PIL import Image, ImageDraw
+from scipy.ndimage import gaussian_filter, map_coordinates
 
 
 def smoothstep(edge0: float, edge1: float, x: np.ndarray) -> np.ndarray:
@@ -75,6 +75,74 @@ def fbm_2d(
         acc += amp * value_noise_2d(shape, cells, rng)
         weight_sum += amp
     return acc / max(weight_sum, 1e-6)
+
+
+def domain_warped_detail_2d(
+    shape: Tuple[int, int],
+    rng: np.random.Generator,
+) -> np.ndarray:
+    """Domain-warped multi-octave fine geological micro-relief (zero regular grid-spacing resonance)."""
+    h, w = shape
+    warp_x = fbm_2d(shape, [(9, 0.55), (23, 0.30), (51, 0.15)], rng) * 34.0
+    warp_y = fbm_2d(shape, [(9, 0.55), (23, 0.30), (51, 0.15)], rng) * 34.0
+    yy, xx = np.meshgrid(
+        np.arange(h, dtype=np.float32),
+        np.arange(w, dtype=np.float32),
+        indexing="ij",
+    )
+    sy = np.clip(yy + warp_y, 0.0, h - 1.0)
+    sx = np.clip(xx + warp_x, 0.0, w - 1.0)
+
+    # Balanced octaves spanning ~58m down to ~6.5m so 6-14m band has smooth natural broadband energy
+    octaves = [
+        (43, 0.34),
+        (97, 0.24),
+        (193, 0.20),
+        (317, 0.22),
+    ]
+    acc = np.zeros(shape, dtype=np.float32)
+    w_sum = 0.0
+    for cells, amp in octaves:
+        raw = value_noise_2d(shape, cells, rng)
+        acc += amp * map_coordinates(raw, [sy, sx], order=1, mode="nearest")
+        w_sum += amp
+    return acc / max(w_sum, 1e-6)
+
+
+def domain_warped_ridged_2d(
+    shape: Tuple[int, int],
+    rng: np.random.Generator,
+) -> np.ndarray:
+    """Multi-octave domain-warped ridged noise with broadband 1/f geological energy (zero periodic striping)."""
+    h, w = shape
+    warp_x = fbm_2d(shape, [(6, 0.55), (15, 0.30), (34, 0.15)], rng) * (w * 0.045)
+    warp_y = fbm_2d(shape, [(6, 0.55), (15, 0.30), (34, 0.15)], rng) * (h * 0.045)
+
+    # Non-resonant octave cell counts spanning 210 m -> 20 m wavelengths
+    base_octaves = [
+        (11, 0.44),
+        (25, 0.28),
+        (53, 0.17),
+        (117, 0.11),
+    ]
+    yy, xx = np.meshgrid(
+        np.arange(h, dtype=np.float32),
+        np.arange(w, dtype=np.float32),
+        indexing="ij",
+    )
+    sample_y = np.clip(yy + warp_y, 0.0, h - 1.0)
+    sample_x = np.clip(xx + warp_x, 0.0, w - 1.0)
+
+    acc = np.zeros(shape, dtype=np.float32)
+    w_sum = 0.0
+    for cells, amp in base_octaves:
+        raw = value_noise_2d(shape, cells, rng)
+        warped = map_coordinates(raw, [sample_y, sample_x], order=1, mode="nearest")
+        ridged = 1.0 - np.abs(warped)
+        # Square ridged signal for sharper natural sandstone gullies & crags without periodicity
+        acc += amp * (ridged * ridged)
+        w_sum += amp
+    return (acc / max(w_sum, 1e-6)) - 0.5
 
 
 def sample_polyline_field(
@@ -223,6 +291,7 @@ def generate_home_valley(
     bounds_path: Path,
     output_dir: Path,
     seed_override: int | None = None,
+    preview_out: Path | None = None,
 ) -> Dict[str, object]:
     vars_cfg = json.loads(vars_path.read_text(encoding="utf-8"))
     bounds_cfg = json.loads(bounds_path.read_text(encoding="utf-8"))
@@ -249,7 +318,7 @@ def generate_home_valley(
     # Multi-octave deterministic noise fields
     macro_noise = fbm_2d(shape, [(6, 0.55), (14, 0.30), (32, 0.15)], rng)
     ridge_noise = 1.0 - np.abs(fbm_2d(shape, [(8, 0.50), (20, 0.32), (48, 0.18)], rng))
-    detail_noise = fbm_2d(shape, [(40, 0.50), (96, 0.32), (200, 0.18)], rng)
+    detail_noise = domain_warped_detail_2d(shape, rng)
 
     # 1. Outer Mountain Amphitheater Bowl (160-240 m crests beyond playable rim)
     # Softly warped radial distance so ridges feel natural and organic
@@ -319,52 +388,58 @@ def generate_home_valley(
     knoll_mask = 1.0 - smoothstep(0.45, 1.0, np.sqrt(dx_kn * dx_kn + dy_kn * dy_kn))
     height_m += knoll_mask * (18.0 + 6.0 * ridge_noise)
 
-    # 6. Stratified sandstone stepping on steep slopes (Golden Loess & Sandstone look)
-    step_size = 9.0
-    stratified = height_m + 1.45 * np.sin((height_m / step_size) * 2.0 * math.pi)
-    steep_blend = smoothstep(26.0, 125.0, height_m) * (1.0 - lower_bench_mask * 0.85) * (1.0 - upper_bench_mask * 0.9)
-    height_m = height_m * (1.0 - 0.55 * steep_blend) + stratified * (0.55 * steep_blend)
+    # 6. Natural multi-octave domain-warped ridged slope relief (ZERO periodic sine-wave stepping!)
+    # Replaces legacy periodic 1.45*sin(2*pi*h/9.0) zebra striping per AR-P0-03 / DEC-045.
+    warped_ridged = domain_warped_ridged_2d(shape, rng)
+    steep_relief_mask = (
+        smoothstep(22.0, 115.0, height_m)
+        * (1.0 - lower_bench_mask * 0.88)
+        * (1.0 - upper_bench_mask * 0.92)
+        * (1.0 - village_mask * 0.95)
+        * (1.0 - east_meadow_mask * 0.95)
+    )
+    height_m = height_m + warped_ridged * (14.5 * steep_relief_mask)
 
-    # 7. Carve Winding Mountain Stream & Natural Pool (135 m NE spring -> 4 m pool -> south exit)
+    # 7. Pre-carve stream & pool geometry fields so detail/erosion protect flat zones cleanly
     stream_dist, stream_z, stream_half_w = sample_polyline_field(
         world_x, world_y, vars_cfg["streamWaypointsMeters"]
     )
-
-    # Pool basin ellipse
     pool_cfg = vars_cfg["naturalPoolMeters"]
     px0 = float(pool_cfg["centerX"])
     py0 = float(pool_cfg["centerY"])
     prx = float(pool_cfg["radiusX"])
     pry = float(pool_cfg["radiusY"])
+    pool_water_z = float(pool_cfg["waterSurfaceZ"])
+    pool_bed_depth = float(pool_cfg["bedDepth"])
     pang = math.radians(float(pool_cfg["rotationDeg"]))
     cp, sp = math.cos(pang), math.sin(pang)
     dxp = world_x - px0
     dyp = world_y - py0
     rxp = dxp * cp - dyp * sp
     ryp = dxp * sp + dyp * cp
-    pool_r = np.sqrt((rxp / prx) ** 2 + (ryp / pry) ** 2)
-    pool_basin = 1.0 - smoothstep(0.62, 1.28, pool_r)
-    pool_bed_z = float(pool_cfg["waterSurfaceZ"]) - float(pool_cfg["bedDepth"]) * (
-        1.0 - smoothstep(0.0, 0.95, pool_r)
-    )
+    pool_ang = np.arctan2(ryp / pry, rxp / prx)
+    pool_wobble = 1.0 + 0.05 * np.sin(pool_ang * 3.0 + 0.5) + 0.03 * np.cos(pool_ang * 5.0 - 0.8)
+    pool_r = np.sqrt((rxp / prx) ** 2 + (ryp / pry) ** 2) / pool_wobble
 
-    # Stream channel carving: smooth valley shoulder (3.2x width) + bed trough (1.0x width)
-    shoulder_t = 1.0 - smoothstep(stream_half_w * 0.9, stream_half_w * 3.4, stream_dist)
-    bed_t = 1.0 - smoothstep(stream_half_w * 0.35, stream_half_w * 1.15, stream_dist)
+    # Pre-lower broad valley corridor around stream before thermal/hydraulic erosion
+    d_norm = stream_dist / np.maximum(stream_half_w, 1.0)
+    corridor_t = 1.0 - smoothstep(1.25, 3.6, d_norm)
+    corridor_target = np.minimum(height_m, stream_z + 7.5)
+    height_m = height_m * (1.0 - corridor_t * 0.78) + corridor_target * (corridor_t * 0.78)
 
-    # Lower terrain into the stream shoulder, then carve the riverbed 1.6 m below water surface
-    shoulder_target = np.minimum(height_m, stream_z + 5.5)
-    height_m = height_m * (1.0 - shoulder_t * 0.82) + shoulder_target * (shoulder_t * 0.82)
-    bed_target = stream_z - 1.6
-    height_m = height_m * (1.0 - bed_t) + bed_target * bed_t
-
-    # Carve Natural Pool basin cleanly to waterSurfaceZ - bedDepth
-    height_m = height_m * (1.0 - pool_basin) + pool_bed_z * pool_basin
-
-    # 8. Fine detail noise & deterministic thermal erosion
+    # 8. Fine detail noise, deterministic thermal erosion (18 iter, 35 deg) & hydraulic blur (sigma=1.15)
     detail_amp = float(vars_cfg["erosion"]["detailNoiseAmplitudeM"])
-    flat_protect = np.clip(village_mask + east_meadow_mask + lower_bench_mask + upper_bench_mask + bed_t + pool_basin, 0.0, 1.0)
-    height_m += detail_noise * detail_amp * (1.0 - 0.72 * flat_protect)
+    pre_flat_protect = np.clip(
+        village_mask
+        + east_meadow_mask
+        + lower_bench_mask
+        + upper_bench_mask
+        + (1.0 - smoothstep(0.8, 1.5, d_norm))
+        + (1.0 - smoothstep(0.8, 1.35, pool_r)),
+        0.0,
+        1.0,
+    )
+    height_m += detail_noise * detail_amp * (1.0 - 0.78 * pre_flat_protect)
 
     height_m = apply_thermal_erosion(
         height_m,
@@ -373,6 +448,69 @@ def generate_home_valley(
         cell_size_m=spacing_m,
     )
     height_m = gaussian_filter(height_m, sigma=float(vars_cfg["erosion"]["hydraulicBlurSigma"]))
+
+    # 9. Deep Smooth Stream Trough (160-220 cm center depth) & Natural Pool Basin (240 cm center depth)
+    # Carved AFTER global erosion so trough depth and smooth bank rise (+180 cm outside 1.05x width)
+    # are exact on the 1.0 m Landscape grid with zero terrain triangle poke-through (AR-P0-04).
+    trough_cfg = vars_cfg.get("streamTroughMeters", {})
+    depth_min_m = float(trough_cfg.get("centerDepthMin", 1.75))
+    depth_max_m = float(trough_cfg.get("centerDepthMax", 2.10))
+    bank_rise_m = float(trough_cfg.get("bankRiseAboveWater", 1.85))
+
+    # Slightly deeper channel in lower wide valley reaches, 1.75-2.10 m across entire length
+    lower_reach_t = 1.0 - smoothstep(8.0, 95.0, stream_z)
+    stream_center_depth = depth_min_m + (depth_max_m - depth_min_m) * lower_reach_t
+
+    # Stream cross-section:
+    #   d_norm in [0, 1.0]: smooth U-trough from -stream_center_depth to 0.0 at waterline
+    #   d_norm in [1.0, 1.48]: gentle natural sloped bank rising smoothly from 0.0 to +bank_rise_m (+185 cm)
+    u_trough_s = smoothstep(0.0, 1.0, d_norm) ** 1.15
+    stream_bed_profile = stream_z - stream_center_depth * (1.0 - u_trough_s)
+    stream_bank_rise = stream_z + bank_rise_m * smoothstep(1.0, 1.48, d_norm)
+    stream_channel_z = np.where(d_norm <= 1.0, stream_bed_profile, stream_bank_rise)
+
+    # Pool cross-section:
+    #   pool_r in [0, 1.0]: smooth basin descending to waterSurfaceZ - 2.4 m (1.6 m) at center
+    #   pool_r in [1.0, 1.38]: gentle natural sloped bank rising from 4.0 m to 6.0 m bordering East Poolside Meadow
+    u_trough_p = smoothstep(0.0, 1.0, pool_r) ** 1.25
+    pool_bed_profile = pool_water_z - pool_bed_depth * (1.0 - u_trough_p)
+    pool_bank_rise = pool_water_z + (bank_rise_m + 0.15) * smoothstep(1.0, 1.38, pool_r)
+    pool_channel_z = np.where(pool_r <= 1.0, pool_bed_profile, pool_bank_rise)
+
+    # Blend smoothly from exact sloped bank (weight=1.0 through d_norm=1.32) into surrounding terrain
+    # over d_norm in [1.32, 2.35] so there is ZERO vertical cliff step at the waterline.
+    in_stream_wet = d_norm <= 1.05
+    in_pool_wet = pool_r <= 1.05
+    stream_carve_w = 1.0 - smoothstep(1.32, 2.45, d_norm)
+    pool_carve_w = 1.0 - smoothstep(1.24, 1.95, pool_r)
+
+    # Ensure outer bank collar (ONLY near channel d_norm in [1.1, 2.3], NEVER far away!)
+    # rises smoothly to at least bank_rise_m above water surface before blending into natural terrain.
+    collar_s = smoothstep(1.05, 1.30, d_norm) * (1.0 - smoothstep(1.65, 2.45, d_norm))
+    outer_floor_s = height_m * (1.0 - collar_s) + np.maximum(height_m, stream_bank_rise) * collar_s
+    h_stream = outer_floor_s * (1.0 - stream_carve_w) + stream_channel_z * stream_carve_w
+
+    collar_p = smoothstep(1.05, 1.25, pool_r) * (1.0 - smoothstep(1.45, 2.05, pool_r))
+    outer_floor_p = h_stream * (1.0 - collar_p) + np.maximum(h_stream, pool_bank_rise) * collar_p
+    h_combined = outer_floor_p * (1.0 - pool_carve_w) + pool_channel_z * pool_carve_w
+
+    # Keep stream-to-pool inlet & outlet junctions completely open (no separating dam)
+    wet_overlap = in_stream_wet & in_pool_wet
+    h_combined = np.where(wet_overlap, np.minimum(stream_bed_profile, pool_bed_profile), h_combined)
+    h_combined = np.where(d_norm <= 1.0, np.minimum(h_combined, stream_bed_profile), h_combined)
+    h_combined = np.where(pool_r <= 1.0, np.minimum(h_combined, pool_bed_profile), h_combined)
+
+    # Gentle localized bank smoothing (sigma=1.1) along waterway banks for silky 1 m mesh transitions
+    waterway_smooth_mask = np.clip(
+        (1.0 - smoothstep(1.35, 2.5, d_norm)) + (1.0 - smoothstep(1.25, 2.0, pool_r)),
+        0.0,
+        1.0,
+    )
+    h_bank_smooth = gaussian_filter(h_combined, sigma=1.1)
+    height_m = h_combined * (1.0 - 0.65 * waterway_smooth_mask) + h_bank_smooth * (0.65 * waterway_smooth_mask)
+    # Preserve exact center trough depth (-1.75..-2.10 m stream, -2.40 m pool)
+    height_m = np.where(d_norm <= 0.35, np.minimum(height_m, stream_bed_profile), height_m)
+    height_m = np.where(pool_r <= 0.45, np.minimum(height_m, pool_bed_profile), height_m)
 
     # Clamp to physical envelope [-4 m, 240 m]
     height_m = np.clip(height_m, -4.0, 240.0)
@@ -460,6 +598,17 @@ def generate_home_valley(
     for idx, fname in enumerate(mask_names):
         Image.fromarray(masks_u8[idx], mode="L").save(output_dir / fname, format="PNG")
 
+    # Compute steep-slope FFT power ratio (6-14 m wavelengths on 25-55 deg slopes)
+    fft_ratio, fft_peak_wl, fft_spectrum = compute_steep_slope_fft_ratio(height_m, slope_deg, spacing_m)
+
+    # Stream center & Natural Pool depth telemetry
+    # Evaluate strictly along playable stream centerline (d <= 1.5 m, X in [-700, 560])
+    center_mask = (stream_dist <= 1.5) & (world_x >= -700.0) & (world_x <= 560.0) & (pool_r > 1.05)
+    center_depths_cm = (stream_z[center_mask] - height_m[center_mask]) * 100.0
+    # Pool center depth at (-340 m, +210 m)
+    pool_center_mask = pool_r <= 0.10
+    pool_depths_cm = (pool_water_z - height_m[pool_center_mask]) * 100.0
+
     # Gather elevation telemetry for verification
     playable_mask = (np.abs(world_x) <= 700.0) & (np.abs(world_y) <= 700.0)
     stats = {
@@ -471,8 +620,16 @@ def generate_home_valley(
         "playable_max_m": round(float(height_m[playable_mask].max()), 2),
         "village_clearing_mean_m": round(float(height_m[village_mask > 0.7].mean()), 2),
         "east_poolside_meadow_mean_m": round(float(height_m[east_meadow_mask > 0.7].mean()), 2),
+        "east_poolside_meadow_min_m": round(float(height_m[(east_meadow_mask > 0.7) & (pool_r > 1.25)].min()), 2),
+        "east_poolside_meadow_max_m": round(float(height_m[(east_meadow_mask > 0.7) & (pool_r > 1.25)].max()), 2),
         "lower_bench_mean_m": round(float(height_m[(lower_bench_mask > 0.7) & (upper_bench_mask < 0.2)].mean()), 2),
         "upper_bench_mean_m": round(float(height_m[upper_bench_mask > 0.7].mean()), 2),
+        "steep_slope_fft_6_14m_ratio": round(float(fft_ratio), 3),
+        "steep_slope_fft_peak_wavelength_m": round(float(fft_peak_wl), 2),
+        "stream_center_depth_min_cm": round(float(center_depths_cm.min()), 1),
+        "stream_center_depth_mean_cm": round(float(center_depths_cm.mean()), 1),
+        "stream_center_depth_max_cm": round(float(center_depths_cm.max()), 1),
+        "natural_pool_center_depth_cm": round(float(pool_depths_cm.max()), 1),
         "mask_coverage_pct": {
             "Meadow": round(float((masks_u8[0] > 127).mean() * 100.0), 2),
             "Bench": round(float((masks_u8[1] > 127).mean() * 100.0), 2),
@@ -481,7 +638,264 @@ def generate_home_valley(
             "Streambed": round(float((masks_u8[4] > 127).mean() * 100.0), 2),
         },
     }
+
+    if preview_out is not None:
+        render_diagnostic_preview(
+            preview_out=preview_out,
+            height_m=height_m,
+            slope_deg=slope_deg,
+            world_x=world_x,
+            world_y=world_y,
+            stream_z=stream_z,
+            stream_dist=stream_dist,
+            stream_half_w=stream_half_w,
+            pool_r=pool_r,
+            pool_cfg=pool_cfg,
+            fft_spectrum=fft_spectrum,
+            stats=stats,
+        )
     return stats
+
+
+def compute_steep_slope_fft_ratio(
+    height_m: np.ndarray,
+    slope_deg: np.ndarray,
+    spacing_m: float,
+) -> Tuple[float, float, Tuple[np.ndarray, np.ndarray]]:
+    """Measure max/median radial FFT power ratio in 6-14 m spatial wavelengths on steep slopes (25-55 deg).
+
+    Subtracts a smooth local trend (sigma=6 m) on high-slope tiles so the spectrum isolates
+    periodic slope micro-relief (such as artificial horizontal contour striping) rather than macro gradient.
+    """
+    highpass = height_m - gaussian_filter(height_m, sigma=6.0)
+    steep_mask = (slope_deg >= 25.0) & (slope_deg <= 55.0)
+
+    # Sample overlapping 128x128 tiles with substantial steep-slope coverage
+    tile = 128
+    stride = 96
+    h, w = height_m.shape
+    hann_1d = np.hanning(tile).astype(np.float32)
+    win = np.outer(hann_1d, hann_1d)
+
+    fy = np.fft.fftfreq(tile, d=spacing_m)
+    fx = np.fft.fftfreq(tile, d=spacing_m)
+    fxx, fyy = np.meshgrid(fx, fy)
+    freq_mag = np.sqrt(fxx * fxx + fyy * fyy)
+
+    # Radial frequency bins covering wavelengths 4 m .. 32 m (freq 1/32 .. 1/4 cycles/m)
+    bin_edges = np.linspace(1.0 / 32.0, 1.0 / 4.0, 48)
+    bin_centers = 0.5 * (bin_edges[:-1] + bin_edges[1:])
+    radial_accum = np.zeros(len(bin_centers), dtype=np.float64)
+    tile_count = 0
+
+    for r0 in range(0, h - tile + 1, stride):
+        for c0 in range(0, w - tile + 1, stride):
+            sm = steep_mask[r0 : r0 + tile, c0 : c0 + tile]
+            if float(sm.mean()) < 0.25:
+                continue
+            patch = highpass[r0 : r0 + tile, c0 : c0 + tile] * sm.astype(np.float32)
+            patch = (patch - patch.mean()) * win
+            power = np.abs(np.fft.fft2(patch)) ** 2
+            for bi in range(len(bin_centers)):
+                bmask = (freq_mag >= bin_edges[bi]) & (freq_mag < bin_edges[bi + 1])
+                if np.any(bmask):
+                    radial_accum[bi] += float(power[bmask].mean())
+            tile_count += 1
+
+    if tile_count == 0:
+        return 1.0, 10.0, (1.0 / bin_centers, np.ones_like(bin_centers))
+
+    radial_power = radial_accum / float(tile_count)
+    wavelengths = 1.0 / bin_centers
+
+    # Remove smooth natural 1/f^beta terrain continuum via log-linear regression across 4-32 m
+    # so periodic narrowband slope striping (e.g. legacy 1.45*sin(2*pi*h/9.0)) stands out sharply
+    # while organic broadband geological relief stays ~1.0-2.2x (< 3.0x limit).
+    log_f = np.log(bin_centers)
+    log_p = np.log(np.maximum(radial_power, 1e-18))
+    slope_fit, intercept_fit = np.polyfit(log_f, log_p, 1)
+    continuum = np.exp(slope_fit * log_f + intercept_fit)
+    norm_power = radial_power / np.maximum(continuum, 1e-18)
+
+    band_mask = (wavelengths >= 6.0) & (wavelengths <= 14.0)
+    band_power = norm_power[band_mask]
+    band_wl = wavelengths[band_mask]
+    med = max(float(np.median(band_power)), 1e-12)
+    peak_idx = int(np.argmax(band_power))
+    ratio = float(band_power[peak_idx] / med)
+    peak_wl = float(band_wl[peak_idx])
+    return ratio, peak_wl, (wavelengths, norm_power)
+
+
+def render_diagnostic_preview(
+    preview_out: Path,
+    height_m: np.ndarray,
+    slope_deg: np.ndarray,
+    world_x: np.ndarray,
+    world_y: np.ndarray,
+    stream_z: np.ndarray,
+    stream_dist: np.ndarray,
+    stream_half_w: np.ndarray,
+    pool_r: np.ndarray,
+    pool_cfg: dict,
+    fft_spectrum: Tuple[np.ndarray, np.ndarray],
+    stats: Dict[str, object],
+) -> None:
+    """Render 2x2 diagnostic sheet (hillshade, steep-slope zoom, trough cross-sections, FFT spectrum)."""
+    preview_out.parent.mkdir(parents=True, exist_ok=True)
+    res = height_m.shape[0]
+    W, H = 1600, 1200
+    canvas = Image.new("RGB", (W, H), (22, 24, 28))
+    draw = ImageDraw.Draw(canvas)
+
+    # Panel 1 (Top-Left): Full Valley Hillshade + Water Surface Overlay (740x520)
+    sub = height_m[::3, ::3]
+    gy, gx = np.gradient(sub, 3.0)
+    # Sun from SE (+Y, -X, +Z)
+    nx, ny, nz = -gx, -gy, np.ones_like(gx)
+    nlen = np.sqrt(nx * nx + ny * ny + nz * nz) + 1e-6
+    shade = np.clip((nx * -0.45 + ny * 0.55 + nz * 0.70) / nlen, 0.15, 1.0)
+    h_norm = np.clip((sub + 4.0) / 244.0, 0.0, 1.0)
+    # Warm sandstone-to-meadow elevation palette
+    r_ch = np.clip((95 + 135 * h_norm) * shade, 0, 255)
+    g_ch = np.clip((125 + 80 * h_norm - 35 * (h_norm ** 2)) * shade, 0, 255)
+    b_ch = np.clip((72 + 55 * h_norm) * shade, 0, 255)
+    wet_sub = (stream_dist[::3, ::3] <= stream_half_w[::3, ::3]) | (pool_r[::3, ::3] <= 1.0)
+    r_ch = np.where(wet_sub, 35, r_ch)
+    g_ch = np.where(wet_sub, 130, g_ch)
+    b_ch = np.where(wet_sub, 165, b_ch)
+    hill_rgb = np.stack([r_ch, g_ch, b_ch], axis=-1).astype(np.uint8)
+    # Flip vertical so +X (North) is right or up; show North (+X) as UP by transposing/flipping
+    hill_img = Image.fromarray(np.flipud(hill_rgb.T.swapaxes(0, 1) if False else hill_rgb), mode="RGB")
+    hill_img = hill_img.resize((540, 540), Image.Resampling.BILINEAR)
+    canvas.paste(hill_img, (30, 48))
+    draw.text((30, 18), "1. HOME VALLEY 2521x2521 HILLSHADE + WATERWAY (1.0 m Grid, Zero Sine Striping)", fill=(240, 232, 215))
+
+    # Panel 2 (Top-Right): Steep Escarpment 1:1 Native Zoom (540x540 crop around NE/N cliff wall)
+    # Find a steep-slope region around X in [+450..+990], Y in [-150..+390]
+    c0 = int(450 + 1260)
+    r0 = int(-150 + 1260)
+    crop = height_m[r0 : r0 + 540, c0 : c0 + 540]
+    cy_g, cx_g = np.gradient(crop, 1.0)
+    c_nx, c_ny, c_nz = -cx_g, -cy_g, np.ones_like(cx_g)
+    c_len = np.sqrt(c_nx * c_nx + c_ny * c_ny + c_nz * c_nz) + 1e-6
+    c_shade = np.clip((c_nx * -0.55 + c_ny * 0.45 + c_nz * 0.70) / c_len, 0.08, 1.0)
+    c_sdeg = slope_deg[r0 : r0 + 540, c0 : c0 + 540]
+    c_r = np.clip((185 * c_shade + 35 * (c_sdeg > 25.0)), 0, 255).astype(np.uint8)
+    c_g = np.clip((165 * c_shade), 0, 255).astype(np.uint8)
+    c_b = np.clip((125 * c_shade), 0, 255).astype(np.uint8)
+    crop_img = Image.fromarray(np.stack([c_r, c_g, c_b], axis=-1), mode="RGB")
+    canvas.paste(crop_img, (620, 48))
+    draw.text((620, 18), "2. STEEP ESCARPMENT 1:1 RELIEF ZOOM (540x540 m, 25-55 deg tinted warm)", fill=(240, 232, 215))
+
+    # Right sidebar metrics box
+    sx0 = 1190
+    draw.rectangle([sx0, 48, W - 25, 588], fill=(32, 35, 42), outline=(95, 102, 115))
+    lines = [
+        "TERRAIN REMEDIATION METRICS",
+        "---------------------------",
+        f"Grid: {stats['resolution']}x{stats['resolution']} (1.0 m)",
+        f"Elevation: {stats['height_min_m']}..{stats['height_max_m']} m",
+        f"Playable:  {stats['playable_min_m']}..{stats['playable_max_m']} m",
+        "",
+        "DE-STRIPING (LINT-ART-05):",
+        f"FFT 6-14m Ratio: {stats['steep_slope_fft_6_14m_ratio']}x",
+        f"  Target: < 3.0x ({'PASS' if float(stats['steep_slope_fft_6_14m_ratio']) < 3.0 else 'FAIL'})",
+        f"Peak WL: {stats['steep_slope_fft_peak_wavelength_m']} m",
+        "",
+        "STREAM & POOL CARVING:",
+        f"Stream Center Depth:",
+        f"  Min:  {stats['stream_center_depth_min_cm']} cm",
+        f"  Mean: {stats['stream_center_depth_mean_cm']} cm",
+        f"  Max:  {stats['stream_center_depth_max_cm']} cm",
+        "  Target: 160-220 cm",
+        f"Natural Pool Center:",
+        f"  Depth: {stats['natural_pool_center_depth_cm']} cm",
+        "  Target: >= 220 cm (240 cm)",
+        "",
+        "MEADOWS & BENCHES:",
+        f"Village Mean: {stats['village_clearing_mean_m']} m",
+        f"East Meadow:  {stats['east_poolside_meadow_mean_m']} m",
+        f"  Range: {stats['east_poolside_meadow_min_m']}..{stats['east_poolside_meadow_max_m']} m",
+        f"Lower Bench:  {stats['lower_bench_mean_m']} m",
+        f"Upper Bench:  {stats['upper_bench_mean_m']} m",
+    ]
+    for li, txt in enumerate(lines):
+        col = (140, 235, 165) if "PASS" in txt else (235, 228, 212)
+        draw.text((sx0 + 14, 62 + li * 19), txt, fill=col)
+
+    # Panel 3 (Bottom-Left): Stream & Pool Cross-Section Profiles (740x520)
+    px, py, pw, ph = 30, 635, 740, 520
+    draw.rectangle([px, py, px + pw, py + ph], fill=(28, 31, 38), outline=(95, 102, 115))
+    draw.text((px, py - 24), "3. CARVED STREAM (X=-145m, Y=105m) & NATURAL POOL (X=-340m, Y=210m) PROFILES", fill=(240, 232, 215))
+
+    # Top half: Stream cross-section at X = -145 m, Y = 105 m +- 65 m
+    col_s = int(-145 + 1260)
+    r_mid_s = int(105 + 1260)
+    ys_slice = np.arange(r_mid_s - 65, r_mid_s + 66)
+    h_slice_s = height_m[ys_slice, col_s]
+    wz_s = float(stream_z[r_mid_s, col_s])
+    z_lo_s, z_hi_s = wz_s - 3.0, wz_s + 5.0
+
+    def map_pt_s(idx: int, zval: float) -> Tuple[int, int]:
+        x_p = px + 40 + int((idx / float(len(ys_slice) - 1)) * (pw - 70))
+        y_p = py + 230 - int(((zval - z_lo_s) / (z_hi_s - z_lo_s)) * 185)
+        return x_p, max(py + 20, min(py + 250, y_p))
+
+    # Water surface line
+    wy_s = map_pt_s(0, wz_s)[1]
+    draw.line([(px + 40, wy_s), (px + pw - 30, wy_s)], fill=(70, 175, 230), width=2)
+    draw.text((px + 46, wy_s - 15), f"Water Surface Z={wz_s:.1f}m (Trough depth={(wz_s - h_slice_s.min())*100:.0f}cm)", fill=(120, 210, 250))
+    pts_s = [map_pt_s(i, float(h_slice_s[i])) for i in range(len(ys_slice))]
+    draw.line(pts_s, fill=(230, 185, 105), width=3)
+
+    # Bottom half: Natural Pool cross-section at X = -340 m, Y = 210 m +- 130 m
+    col_p = int(float(pool_cfg["centerX"]) + 1260)
+    r_mid_p = int(float(pool_cfg["centerY"]) + 1260)
+    ys_pool = np.arange(r_mid_p - 130, r_mid_p + 131)
+    h_slice_p = height_m[ys_pool, col_p]
+    wz_p = float(pool_cfg["waterSurfaceZ"])
+    z_lo_p, z_hi_p = wz_p - 3.2, wz_p + 7.5
+
+    def map_pt_p(idx: int, zval: float) -> Tuple[int, int]:
+        x_p = px + 40 + int((idx / float(len(ys_pool) - 1)) * (pw - 70))
+        y_p = py + 495 - int(((zval - z_lo_p) / (z_hi_p - z_lo_p)) * 195)
+        return x_p, max(py + 280, min(py + 505, y_p))
+
+    wy_p = map_pt_p(0, wz_p)[1]
+    draw.line([(px + 40, wy_p), (px + pw - 30, wy_p)], fill=(70, 175, 230), width=2)
+    draw.text((px + 46, wy_p - 15), f"Natural Pool Z={wz_p:.1f}m (Bed={h_slice_p.min():.2f}m, Depth={(wz_p - h_slice_p.min())*100:.0f}cm) -> East Meadow", fill=(120, 210, 250))
+    pts_p = [map_pt_p(i, float(h_slice_p[i])) for i in range(len(ys_pool))]
+    draw.line(pts_p, fill=(145, 220, 130), width=3)
+
+    # Panel 4 (Bottom-Right): Steep-Slope Radial FFT Spectrum (770x520)
+    fx0, fy0, fw, fh = 805, 635, 770, 520
+    draw.rectangle([fx0, fy0, fx0 + fw, fy0 + fh], fill=(28, 31, 38), outline=(95, 102, 115))
+    draw.text((fx0, fy0 - 24), "4. STEEP-SLOPE (25-55 deg) RADIAL FFT POWER SPECTRUM (6-14 m Band Highlighted)", fill=(240, 232, 215))
+
+    wls, pwr = fft_spectrum
+    order = np.argsort(wls)
+    wls_s = wls[order]
+    pwr_s = np.log10(np.maximum(pwr[order], 1e-12))
+    p_lo, p_hi = float(pwr_s.min()) - 0.5, float(pwr_s.max()) + 0.5
+
+    # Highlight 6-14 m wavelength band
+    def map_fft(wl: float, lp: float) -> Tuple[int, int]:
+        tx = (wl - 4.0) / 28.0
+        ty = (lp - p_lo) / max(p_hi - p_lo, 1e-3)
+        return fx0 + 45 + int(tx * (fw - 75)), fy0 + fh - 45 - int(ty * (fh - 85))
+
+    x6, _ = map_fft(6.0, p_lo)
+    x14, _ = map_fft(14.0, p_lo)
+    draw.rectangle([x6, fy0 + 35, x14, fy0 + fh - 45], fill=(45, 58, 48))
+    draw.text((x6 + 6, fy0 + 42), "6-14 m band (<3.0x limit)", fill=(140, 235, 165))
+    f_pts = [map_fft(float(wls_s[i]), float(pwr_s[i])) for i in range(len(wls_s))]
+    draw.line(f_pts, fill=(245, 175, 95), width=3)
+    for tick_wl in (4, 6, 8, 10, 12, 14, 18, 24, 30):
+        tx, _ = map_fft(float(tick_wl), p_lo)
+        draw.text((tx - 8, fy0 + fh - 32), f"{tick_wl}m", fill=(195, 195, 200))
+
+    canvas.save(preview_out, format="PNG")
 
 
 def main() -> int:
@@ -492,6 +906,11 @@ def main() -> int:
     parser.add_argument("--output", default="Staging/Terrain", help="Output staging directory")
     parser.add_argument("--seed", type=int, default=None, help="Optional deterministic seed override")
     parser.add_argument("--use-gaea", action="store_true", help="Attempt Gaea 2 Swarm build first")
+    parser.add_argument(
+        "--preview-out",
+        default=None,
+        help="Optional gitignored diagnostic preview PNG path (e.g. Saved/Previews/Terrain/ART-001-trough-slope.png)",
+    )
     args = parser.parse_args()
 
     repo_root = Path(__file__).resolve().parents[2]
@@ -499,6 +918,9 @@ def main() -> int:
     bounds_path = Path(args.bounds) if Path(args.bounds).is_absolute() else repo_root / args.bounds
     terrain_path = Path(args.terrain) if Path(args.terrain).is_absolute() else repo_root / args.terrain
     output_dir = Path(args.output) if Path(args.output).is_absolute() else repo_root / args.output
+    preview_path = None
+    if args.preview_out:
+        preview_path = Path(args.preview_out) if Path(args.preview_out).is_absolute() else repo_root / args.preview_out
 
     if not vars_path.is_file():
         print(f"ERROR: Missing terrain vars file: {vars_path}", file=sys.stderr)
@@ -514,7 +936,13 @@ def main() -> int:
             return 0
         print("Gaea 2 Swarm unavailable or template fallback triggered; using deterministic Python generator.")
 
-    stats = generate_home_valley(vars_path, bounds_path, output_dir, seed_override=args.seed)
+    stats = generate_home_valley(
+        vars_path,
+        bounds_path,
+        output_dir,
+        seed_override=args.seed,
+        preview_out=preview_path,
+    )
     print(json.dumps(stats, indent=2))
     return 0
 

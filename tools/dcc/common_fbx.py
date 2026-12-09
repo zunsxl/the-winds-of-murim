@@ -1,11 +1,12 @@
 """Shared headless Blender 5.2 (bpy) helpers for The Winds of Murim.
 
-Enforces Common 3D Model Rules (v0.1.0-technical-spec.md):
+Enforces Common 3D Model Rules (v0.1.0-technical-spec.md & v0.1.0-art-remediation-technical-spec.md):
   - Binary FBX 7.4+
   - Z-up, X-forward, centimeters (UnitScaleFactor = 1.0)
   - Triangulated, clean normals, single render mesh (LOD0), <= 1 material slot
   - UV0 (UVMap) and UV1 (LightmapUV) strictly inside [0, 1]
   - Linear vertex color attributes (WindWeights / WaterMask) via color_attributes
+  - Outward/upward hemispherical leaf-card normals (LINT-ART-09: mean normal.z > 0.15, <= 15% < 0)
   - Bundled convex UCX_ / UCP_ collision hulls with matching mesh data-block names
   - Zero cameras, lights, armatures, or animations
 """
@@ -78,7 +79,6 @@ def build_lightmap_uv1(mesh: bpy.types.Mesh) -> None:
         gy = p_idx // grid_n
         u0 = 0.01 + gx * cell + pad
         v0 = 0.01 + gy * cell + pad
-        # Map triangle corners cleanly inside cell
         corners = [(0.0, 0.0), (1.0, 0.0), (0.0, 1.0), (1.0, 1.0)]
         for local_i, loop_idx in enumerate(poly.loop_indices):
             cu, cv = corners[local_i % len(corners)]
@@ -96,39 +96,38 @@ def finalize_render_mesh(
     color_attr_name: Optional[str] = None,
     color_fn: Optional[Callable[[Vector, Tuple[float, float], int], Tuple[float, float, float, float]]] = None,
     smooth_shading: bool = True,
+    leaf_normal_fn: Optional[Callable[[Vector, Vector, int], Vector]] = None,
 ) -> bpy.types.Object:
-    """Convert BMesh (in meters) to centimeter UE5-ready Blender mesh object."""
-    # Scale from meters to centimeters
+    """Convert BMesh (in meters) to centimeter UE5-ready Blender mesh object.
+
+    If leaf_normal_fn(pos_m, face_normal, tag) is provided, sets deterministic custom split
+    normals on every loop (preserving outward/upward hemispherical leaf-card normals for LINT-ART-09
+    while keeping smooth bark/trunk normals on tag == 0).
+    """
     bmesh.ops.scale(bm, vec=(CM_PER_M, CM_PER_M, CM_PER_M), verts=bm.verts[:])
     triangulate_bmesh(bm)
     bm.normal_update()
 
-    # Ensure UV0 exists on bmesh
     uv_layer_bm = bm.loops.layers.uv.get("UVMap")
     if uv_layer_bm is None:
         uv_layer_bm = bm.loops.layers.uv.new("UVMap")
 
-    # Optional face tag layer for bark vs leaf or region identification
     tag_layer = bm.faces.layers.int.get("RegionTag")
 
     mesh = bpy.data.meshes.new(name)
     bm.to_mesh(mesh)
 
-    # Extract per-face region tags before freeing bm
     face_tags: List[int] = []
     if tag_layer is not None:
         face_tags = [int(f[tag_layer]) for f in bm.faces]
     bm.free()
 
-    # Smooth shading
     if smooth_shading and len(mesh.polygons) > 0:
         mesh.polygons.foreach_set("use_smooth", [True] * len(mesh.polygons))
 
-    # Clamp UV0 to [0, 1] and build LightmapUV (UV1)
     clamp_uv_layer(mesh, "UVMap")
     build_lightmap_uv1(mesh)
 
-    # Optional linear vertex color attribute (e.g., WindWeights or WaterMask)
     if color_attr_name and color_fn is not None:
         cattr = mesh.color_attributes.new(name=color_attr_name, type="BYTE_COLOR", domain="CORNER")
         uv0_data = mesh.uv_layers["UVMap"].data
@@ -147,6 +146,39 @@ def finalize_render_mesh(
                 )
 
     mesh.update()
+
+    if leaf_normal_fn is not None and len(mesh.loops) > 0:
+        # Compute default smooth vertex normals for bark/non-leaf geometry, then apply
+        # outward/upward hemispherical normals on leaf cards (tag == 1).
+        verts = mesh.vertices
+        custom_normals: List[Tuple[float, float, float]] = [(0.0, 0.0, 1.0)] * len(mesh.loops)
+        for p_idx, poly in enumerate(mesh.polygons):
+            tag = face_tags[p_idx] if p_idx < len(face_tags) else 0
+            f_norm = poly.normal.copy()
+            if f_norm.length < 1e-6:
+                f_norm = Vector((0.0, 0.0, 1.0))
+            else:
+                f_norm.normalize()
+            for loop_idx in poly.loop_indices:
+                v_idx = mesh.loops[loop_idx].vertex_index
+                if tag == 1:
+                    v_co_m = verts[v_idx].co / CM_PER_M
+                    n_vec = leaf_normal_fn(v_co_m, f_norm, tag)
+                    if n_vec.length < 1e-6:
+                        n_vec = Vector((0.0, 0.0, 1.0))
+                    else:
+                        n_vec = n_vec.normalized()
+                    custom_normals[loop_idx] = (float(n_vec.x), float(n_vec.y), float(n_vec.z))
+                else:
+                    vn = verts[v_idx].normal
+                    if vn.length < 1e-6:
+                        vn = f_norm
+                    else:
+                        vn = vn.normalized()
+                    custom_normals[loop_idx] = (float(vn.x), float(vn.y), float(vn.z))
+        mesh.normals_split_custom_set(custom_normals)
+        mesh.update()
+
     obj = bpy.data.objects.new(name, mesh)
     bpy.context.collection.objects.link(obj)
     ensure_single_material(obj, mat_name)
@@ -167,7 +199,6 @@ def create_capsule_collision(
     z0 = z_bottom_m
     z1 = z0 + h
 
-    # Build low-poly closed convex capsule with dome caps
     rings = [
         (z0, 0.001),
         (z0 + r * 0.35, r * 0.72),
@@ -182,7 +213,6 @@ def create_capsule_collision(
             bm.verts.new((math.cos(ang) * rad, math.sin(ang) * rad, z))
 
     res = bmesh.ops.convex_hull(bm, input=bm.verts[:])
-    # Delete interior vertices if any
     geom_hull = set(res["geom"])
     del_verts = [v for v in bm.verts if v not in geom_hull]
     if del_verts:
@@ -287,7 +317,6 @@ def add_tapered_tube(
         else:
             tangent = (points[idx + 1] - points[idx - 1]).normalized()
 
-        # Parallel transport frame to prevent twisting
         rot_axis = prev_t.cross(tangent)
         if rot_axis.length > 1e-6:
             ang = prev_t.angle(tangent)
@@ -352,22 +381,42 @@ def add_bent_card(
     v_range: Tuple[float, float],
     tag_value: int = 1,
     subdiv_v: int = 2,
+    ensure_upward_normal: bool = True,
+    desired_normal: Optional[Vector] = None,
 ) -> None:
-    """Add a gently arched botanical leaf/frond card mapped to exact atlas UV bounds."""
-    normal = right.cross(up).normalized()
+    """Add a gently arched botanical leaf/frond card with guaranteed outward/upward face normal.
+
+    Fixes AR-P0-01 / LINT-ART-09: previously `right.cross(up)` could emit downward (-Z) face normals
+    when `right` was chosen as `Z x out`. We explicitly enforce face winding so `right x up` aligns
+    with `desired_normal` (or strictly +Z upward when `ensure_upward_normal` is True).
+    """
+    r_vec = right.normalized()
+    u_vec = up.normalized()
+    normal = r_vec.cross(u_vec)
+    if normal.length < 1e-6:
+        return
+    normal.normalize()
+
+    if desired_normal is not None and desired_normal.length > 1e-6:
+        if normal.dot(desired_normal.normalized()) < 0.0:
+            r_vec = -r_vec
+            normal = -normal
+    elif ensure_upward_normal and normal.z < 0.0:
+        r_vec = -r_vec
+        normal = -normal
+
     u0, u1 = u_range
     v0, v1 = v_range
 
     rows: List[Tuple[bmesh.types.BMVert, bmesh.types.BMVert, bmesh.types.BMVert]] = []
     for iv in range(subdiv_v + 1):
         tv = iv / float(subdiv_v)
-        # Arch curve along card length + subtle V-cupping across width
         arch = math.sin(tv * math.pi) * bend
-        p_mid = center + up * ((tv - 0.5) * height) + normal * arch
-        cup = -abs(bend) * 0.35
-        v_left = bm.verts.new(p_mid - right * (0.5 * width) + normal * cup)
+        p_mid = center + u_vec * ((tv - 0.5) * height) + normal * arch
+        cup = -abs(bend) * 0.25
+        v_left = bm.verts.new(p_mid - r_vec * (0.5 * width) + normal * cup)
         v_center = bm.verts.new(p_mid)
-        v_right = bm.verts.new(p_mid + right * (0.5 * width) + normal * cup)
+        v_right = bm.verts.new(p_mid + r_vec * (0.5 * width) + normal * cup)
         rows.append((v_left, v_center, v_right))
 
     u_mid = 0.5 * (u0 + u1)
@@ -384,6 +433,76 @@ def add_bent_card(
             ((l0, c0, c1, l1), [(u0, vv0), (u_mid, vv0), (u_mid, vv1), (u0, vv1)]),
             ((c0, r0, r1, c1), [(u_mid, vv0), (u1, vv0), (u1, vv1), (u_mid, vv1)]),
         ):
+            try:
+                f = bm.faces.new(quad)
+            except ValueError:
+                continue
+            f[tag_layer] = tag_value
+            for loop, uv in zip(f.loops, uvs):
+                loop[uv_layer].uv = uv
+
+
+def add_domed_pad(
+    bm: bmesh.types.BMesh,
+    uv_layer: bmesh.types.BMLayerItem,
+    tag_layer: bmesh.types.BMLayerItem,
+    center: Vector,
+    forward: Vector,
+    width: float,
+    length: float,
+    dome_height: float,
+    pitch_rad: float,
+    u_range: Tuple[float, float],
+    v_range: Tuple[float, float],
+    tag_value: int = 1,
+    grid_u: int = 2,
+    grid_v: int = 2,
+) -> None:
+    """Add a gently vaulted horizontal/pitched botanical pad (pine needle pad or bamboo plume).
+
+    Winding is strictly counter-clockwise viewed from +Z so every triangle normal points upward (+Z).
+    """
+    fwd_xy = Vector((forward.x, forward.y, 0.0))
+    if fwd_xy.length < 1e-6:
+        fwd_xy = Vector((1.0, 0.0, 0.0))
+    fwd_xy.normalize()
+
+    # Right vector such that right x fwd_xy = +Z -> right = fwd_xy x (-Z) = (fwd_xy.y, -fwd_xy.x, 0)
+    right = Vector((fwd_xy.y, -fwd_xy.x, 0.0)).normalized()
+    # Apply gentle pitch tilt along forward axis (positive pitch tilts far tip upward)
+    fwd = (fwd_xy * math.cos(pitch_rad) + Vector((0.0, 0.0, 1.0)) * math.sin(pitch_rad)).normalized()
+    up_n = right.cross(fwd).normalized()
+    if up_n.z < 0.0:
+        right = -right
+        up_n = -up_n
+
+    u0, u1 = u_range
+    v0, v1 = v_range
+
+    grid: List[List[bmesh.types.BMVert]] = []
+    for iv in range(grid_v + 1):
+        tv = iv / float(grid_v)
+        sv = tv * 2.0 - 1.0  # -1..+1
+        row = []
+        for iu in range(grid_u + 1):
+            tu = iu / float(grid_u)
+            su = tu * 2.0 - 1.0  # -1..+1
+            # Smooth elliptical dome vault peaking in center and drooping slightly at rim
+            r2 = min(1.0, 0.55 * (su * su + sv * sv))
+            vault = dome_height * (1.0 - r2)
+            pt = center + right * (su * 0.5 * width) + fwd * (sv * 0.5 * length) + up_n * vault
+            row.append(bm.verts.new(pt))
+        grid.append(row)
+
+    for iv in range(grid_v):
+        vv0 = v0 + (v1 - v0) * (iv / float(grid_v))
+        vv1 = v0 + (v1 - v0) * ((iv + 1) / float(grid_v))
+        for iu in range(grid_u):
+            uu0 = u0 + (u1 - u0) * (iu / float(grid_u))
+            uu1 = u0 + (u1 - u0) * ((iu + 1) / float(grid_u))
+            # (iu, iv) -> (iu+1, iv) -> (iu+1, iv+1) -> (iu, iv+1): right x fwd = +up_n (+Z)
+            quad = (grid[iv][iu], grid[iv][iu + 1], grid[iv + 1][iu + 1], grid[iv + 1][iu])
+            uvs = [(uu0, vv0), (uu1, vv0), (uu1, vv1), (uu0, vv1)]
             try:
                 f = bm.faces.new(quad)
             except ValueError:
