@@ -306,12 +306,75 @@ def build_terrain_material() -> unreal.Material:
 
     uv0 = MEL.create_material_expression(mat, unreal.MaterialExpressionTextureCoordinate, -1400, 0)
     tile_c = MEL.create_material_expression(mat, unreal.MaterialExpressionConstant, -1400, 120)
-    tile_c.set_editor_property("r", 140.0)
+    tile_c.set_editor_property("r", 95.0)
     uv_tiled = MEL.create_material_expression(mat, unreal.MaterialExpressionMultiply, -1220, 40)
     MEL.connect_material_expressions(uv0, "", uv_tiled, "A")
     MEL.connect_material_expressions(tile_c, "", uv_tiled, "B")
 
-    # Subtle seasonal tint on Meadow & Woodland matching M_MurimLandscape
+    # Second macro rotated UV (uv0 * 21.3 rotated ~37 deg) to eliminate repeating grid tiling
+    uv0_u = MEL.create_material_expression(mat, unreal.MaterialExpressionComponentMask, -1400, 220)
+    uv0_u.set_editor_property("r", True)
+    uv0_u.set_editor_property("g", False)
+    uv0_u.set_editor_property("b", False)
+    uv0_u.set_editor_property("a", False)
+    MEL.connect_material_expressions(uv0, "", uv0_u, "")
+    uv0_v = MEL.create_material_expression(mat, unreal.MaterialExpressionComponentMask, -1400, 300)
+    uv0_v.set_editor_property("r", False)
+    uv0_v.set_editor_property("g", True)
+    uv0_v.set_editor_property("b", False)
+    uv0_v.set_editor_property("a", False)
+    MEL.connect_material_expressions(uv0, "", uv0_v, "")
+
+    c_rcos = MEL.create_material_expression(mat, unreal.MaterialExpressionConstant, -1400, 380)
+    c_rcos.set_editor_property("r", 17.04)
+    c_rsin = MEL.create_material_expression(mat, unreal.MaterialExpressionConstant, -1400, 440)
+    c_rsin.set_editor_property("r", 12.78)
+    u_cos = MEL.create_material_expression(mat, unreal.MaterialExpressionMultiply, -1260, 220)
+    MEL.connect_material_expressions(uv0_u, "", u_cos, "A")
+    MEL.connect_material_expressions(c_rcos, "", u_cos, "B")
+    v_sin = MEL.create_material_expression(mat, unreal.MaterialExpressionMultiply, -1260, 300)
+    MEL.connect_material_expressions(uv0_v, "", v_sin, "A")
+    MEL.connect_material_expressions(c_rsin, "", v_sin, "B")
+    rot_u = MEL.create_material_expression(mat, unreal.MaterialExpressionSubtract, -1120, 240)
+    MEL.connect_material_expressions(u_cos, "", rot_u, "A")
+    MEL.connect_material_expressions(v_sin, "", rot_u, "B")
+
+    u_sin = MEL.create_material_expression(mat, unreal.MaterialExpressionMultiply, -1260, 380)
+    MEL.connect_material_expressions(uv0_u, "", u_sin, "A")
+    MEL.connect_material_expressions(c_rsin, "", u_sin, "B")
+    v_cos = MEL.create_material_expression(mat, unreal.MaterialExpressionMultiply, -1260, 460)
+    MEL.connect_material_expressions(uv0_v, "", v_cos, "A")
+    MEL.connect_material_expressions(c_rcos, "", v_cos, "B")
+    rot_v = MEL.create_material_expression(mat, unreal.MaterialExpressionAdd, -1120, 400)
+    MEL.connect_material_expressions(u_sin, "", rot_v, "A")
+    MEL.connect_material_expressions(v_cos, "", rot_v, "B")
+
+    uv_macro = MEL.create_material_expression(mat, unreal.MaterialExpressionAppendVector, -980, 320)
+    MEL.connect_material_expressions(rot_u, "", uv_macro, "A")
+    MEL.connect_material_expressions(rot_v, "", uv_macro, "B")
+
+    # World-space breakup noise (12th texture, reused for both organic macro ground variation & snow breakup)
+    wpos = MEL.create_material_expression(mat, unreal.MaterialExpressionWorldPosition, -1400, 960)
+    wpos_xy = MEL.create_material_expression(mat, unreal.MaterialExpressionComponentMask, -1240, 960)
+    wpos_xy.set_editor_property("r", True)
+    wpos_xy.set_editor_property("g", True)
+    wpos_xy.set_editor_property("b", False)
+    wpos_xy.set_editor_property("a", False)
+    MEL.connect_material_expressions(wpos, "", wpos_xy, "")
+    c_snow_uv = MEL.create_material_expression(mat, unreal.MaterialExpressionConstant, -1240, 1040)
+    c_snow_uv.set_editor_property("r", 0.00028)
+    wpos_uv = MEL.create_material_expression(mat, unreal.MaterialExpressionMultiply, -1100, 960)
+    MEL.connect_material_expressions(wpos_xy, "", wpos_uv, "A")
+    MEL.connect_material_expressions(c_snow_uv, "", wpos_uv, "B")
+
+    t_snow_brk = _load_required("/Game/Core/T_Weather_SnowBreakup_ORM")
+    s_snow = MEL.create_material_expression(mat, unreal.MaterialExpressionTextureSample, -940, 960)
+    s_snow.set_editor_property("texture", t_snow_brk)
+    s_snow.set_editor_property("sampler_type", unreal.MaterialSamplerType.SAMPLERTYPE_MASKS)
+    _set_shared_sampler(s_snow, clamp=False)
+    MEL.connect_material_expressions(wpos_uv, "", s_snow, "UVs")
+
+    # Seasonal ground tint on Meadow & Woodland (warmer golden-amber in Autumn, deeper lush green in Summer)
     mpc_tint = MEL.create_material_expression(mat, unreal.MaterialExpressionCollectionParameter, -1200, -560)
     mpc_tint.set_editor_property("collection", mpc)
     mpc_tint.set_editor_property("parameter_name", "SeasonalFoliageTint")
@@ -319,12 +382,13 @@ def build_terrain_material() -> unreal.Material:
     tint_rgb.set_editor_property("r", True)
     tint_rgb.set_editor_property("g", True)
     tint_rgb.set_editor_property("b", True)
+    tint_rgb.set_editor_property("a", False)
     MEL.connect_material_expressions(mpc_tint, "", tint_rgb, "")
 
     one_v3 = MEL.create_material_expression(mat, unreal.MaterialExpressionConstant3Vector, -1040, -460)
     one_v3.set_editor_property("constant", unreal.LinearColor(1.0, 1.0, 1.0, 1.0))
     tint_a = MEL.create_material_expression(mat, unreal.MaterialExpressionConstant, -1040, -380)
-    tint_a.set_editor_property("r", 0.22)
+    tint_a.set_editor_property("r", 0.36)
     subtle_tint = MEL.create_material_expression(mat, unreal.MaterialExpressionLinearInterpolate, -860, -500)
     MEL.connect_material_expressions(one_v3, "", subtle_tint, "A")
     MEL.connect_material_expressions(tint_rgb, "", subtle_tint, "B")
@@ -370,14 +434,37 @@ def build_terrain_material() -> unreal.Material:
         _set_shared_sampler(sd, clamp=False)
         MEL.connect_material_expressions(uv_tiled, "", sd, "UVs")
 
+        # Blend primary UV with rotated macro UV on Meadow & Bench to eliminate grid tiling (reuses same SRV)
+        if zone in ("Meadow", "Bench"):
+            sd_macro = MEL.create_material_expression(mat, unreal.MaterialExpressionTextureSample, -760, y0 + 100)
+            sd_macro.set_editor_property("texture", t_d)
+            sd_macro.set_editor_property("sampler_type", unreal.MaterialSamplerType.SAMPLERTYPE_COLOR)
+            _set_shared_sampler(sd_macro, clamp=False)
+            MEL.connect_material_expressions(uv_macro, "", sd_macro, "UVs")
+            c_m_lo = MEL.create_material_expression(mat, unreal.MaterialExpressionConstant, -660, y0 + 130)
+            c_m_lo.set_editor_property("r", 0.30)
+            c_m_hi = MEL.create_material_expression(mat, unreal.MaterialExpressionConstant, -660, y0 + 170)
+            c_m_hi.set_editor_property("r", 0.72)
+            macro_alpha = MEL.create_material_expression(mat, unreal.MaterialExpressionLinearInterpolate, -600, y0 + 140)
+            MEL.connect_material_expressions(c_m_lo, "", macro_alpha, "A")
+            MEL.connect_material_expressions(c_m_hi, "", macro_alpha, "B")
+            MEL.connect_material_expressions(s_snow, "R", macro_alpha, "Alpha")
+            sd_blended = MEL.create_material_expression(mat, unreal.MaterialExpressionLinearInterpolate, -600, y0)
+            MEL.connect_material_expressions(sd, "RGB", sd_blended, "A")
+            MEL.connect_material_expressions(sd_macro, "RGB", sd_blended, "B")
+            MEL.connect_material_expressions(macro_alpha, "", sd_blended, "Alpha")
+            sample_node, sample_out = sd_blended, ""
+        else:
+            sample_node, sample_out = sd, "RGB"
+
         if zone in ("Meadow", "Woodland"):
-            base_src = MEL.create_material_expression(mat, unreal.MaterialExpressionMultiply, -540, y0)
-            MEL.connect_material_expressions(sd, "RGB", base_src, "A")
+            base_src = MEL.create_material_expression(mat, unreal.MaterialExpressionMultiply, -500, y0)
+            MEL.connect_material_expressions(sample_node, sample_out, base_src, "A")
             MEL.connect_material_expressions(subtle_tint, "", base_src, "B")
             base_out = ""
         else:
-            base_src = sd
-            base_out = "RGB"
+            base_src = sample_node
+            base_out = sample_out
 
         mn, mn_out = mask_nodes[zone]
         wb = MEL.create_material_expression(mat, unreal.MaterialExpressionMultiply, -340, y0)
@@ -421,11 +508,36 @@ def build_terrain_material() -> unreal.Material:
     MEL.connect_material_expressions(acc_rough, "", rough_final, "A")
     MEL.connect_material_expressions(so, "G", rough_final, "B")
 
-    # Inline Rain wetness + Winter snow/frost surface math (identical to MF_MurimWeatherSurface,
-    # 100% self-contained without MaterialFunctionCall input-matching hazards; 12 textures total).
+    # Organic low-frequency world-space macro sunlit patch variation (0.82..1.15)
+    c_var_lo = MEL.create_material_expression(mat, unreal.MaterialExpressionConstant, 40, -120)
+    c_var_lo.set_editor_property("r", 0.82)
+    c_var_hi = MEL.create_material_expression(mat, unreal.MaterialExpressionConstant, 40, -60)
+    c_var_hi.set_editor_property("r", 1.15)
+    macro_var = MEL.create_material_expression(mat, unreal.MaterialExpressionLinearInterpolate, 180, -100)
+    MEL.connect_material_expressions(c_var_lo, "", macro_var, "A")
+    MEL.connect_material_expressions(c_var_hi, "", macro_var, "B")
+    MEL.connect_material_expressions(s_snow, "G", macro_var, "Alpha")
+    base_varied = MEL.create_material_expression(mat, unreal.MaterialExpressionMultiply, 320, -160)
+    MEL.connect_material_expressions(acc_base, "", base_varied, "A")
+    MEL.connect_material_expressions(macro_var, "", base_varied, "B")
+
+    # Inline Rain wetness + Winter snow/frost surface math (12 unique Texture2D SRVs total).
     mpc_wet = MEL.create_material_expression(mat, unreal.MaterialExpressionCollectionParameter, 120, -420)
     mpc_wet.set_editor_property("collection", mpc)
     mpc_wet.set_editor_property("parameter_name", "Wetness")
+
+    mpc_rain = MEL.create_material_expression(mat, unreal.MaterialExpressionCollectionParameter, 120, -320)
+    mpc_rain.set_editor_property("collection", mpc)
+    mpc_rain.set_editor_property("parameter_name", "RainIntensity")
+
+    c_rain_w = MEL.create_material_expression(mat, unreal.MaterialExpressionConstant, 120, -240)
+    c_rain_w.set_editor_property("r", 0.88)
+    rain_wet = MEL.create_material_expression(mat, unreal.MaterialExpressionMultiply, 240, -300)
+    MEL.connect_material_expressions(mpc_rain, "", rain_wet, "A")
+    MEL.connect_material_expressions(c_rain_w, "", rain_wet, "B")
+    eff_wet = MEL.create_material_expression(mat, unreal.MaterialExpressionMax, 320, -360)
+    MEL.connect_material_expressions(mpc_wet, "", eff_wet, "A")
+    MEL.connect_material_expressions(rain_wet, "", eff_wet, "B")
 
     mpc_snow = MEL.create_material_expression(mat, unreal.MaterialExpressionCollectionParameter, 120, 440)
     mpc_snow.set_editor_property("collection", mpc)
@@ -435,55 +547,41 @@ def build_terrain_material() -> unreal.Material:
     mpc_frost.set_editor_property("collection", mpc)
     mpc_frost.set_editor_property("parameter_name", "FrostLevel")
 
-    # World-space snow breakup sample (12th texture, shared wrap sampler)
-    wpos = MEL.create_material_expression(mat, unreal.MaterialExpressionWorldPosition, -120, 960)
-    wpos_xy = MEL.create_material_expression(mat, unreal.MaterialExpressionComponentMask, 40, 960)
-    wpos_xy.set_editor_property("r", True)
-    wpos_xy.set_editor_property("g", True)
-    MEL.connect_material_expressions(wpos, "", wpos_xy, "")
-    c_snow_uv = MEL.create_material_expression(mat, unreal.MaterialExpressionConstant, 40, 1040)
-    c_snow_uv.set_editor_property("r", 0.00035)
-    wpos_uv = MEL.create_material_expression(mat, unreal.MaterialExpressionMultiply, 180, 960)
-    MEL.connect_material_expressions(wpos_xy, "", wpos_uv, "A")
-    MEL.connect_material_expressions(c_snow_uv, "", wpos_uv, "B")
-
-    t_snow_brk = _load_required("/Game/Core/T_Weather_SnowBreakup_ORM")
-    s_snow = MEL.create_material_expression(mat, unreal.MaterialExpressionTextureSample, 340, 960)
-    s_snow.set_editor_property("texture", t_snow_brk)
-    s_snow.set_editor_property("sampler_type", unreal.MaterialSamplerType.SAMPLERTYPE_MASKS)
-    _set_shared_sampler(s_snow, clamp=False)
-    MEL.connect_material_expressions(wpos_uv, "", s_snow, "UVs")
-
-    # Wetness darkening & roughness drop
+    # Wetness darkening (* 0.52) & glossy rain roughness (-> 0.16)
     c_one = MEL.create_material_expression(mat, unreal.MaterialExpressionConstant, 240, -460)
     c_one.set_editor_property("r", 1.0)
     c_wet_dark = MEL.create_material_expression(mat, unreal.MaterialExpressionConstant, 240, -380)
-    c_wet_dark.set_editor_property("r", 0.58)
-    wet_darken = MEL.create_material_expression(mat, unreal.MaterialExpressionLinearInterpolate, 380, -400)
+    c_wet_dark.set_editor_property("r", 0.52)
+    wet_darken = MEL.create_material_expression(mat, unreal.MaterialExpressionLinearInterpolate, 400, -400)
     MEL.connect_material_expressions(c_one, "", wet_darken, "A")
     MEL.connect_material_expressions(c_wet_dark, "", wet_darken, "B")
-    MEL.connect_material_expressions(mpc_wet, "", wet_darken, "Alpha")
+    MEL.connect_material_expressions(eff_wet, "", wet_darken, "Alpha")
 
     wet_base = MEL.create_material_expression(mat, unreal.MaterialExpressionMultiply, 540, -240)
-    MEL.connect_material_expressions(acc_base, "", wet_base, "A")
+    MEL.connect_material_expressions(base_varied, "", wet_base, "A")
     MEL.connect_material_expressions(wet_darken, "", wet_base, "B")
 
     c_wet_r = MEL.create_material_expression(mat, unreal.MaterialExpressionConstant, 240, -140)
-    c_wet_r.set_editor_property("r", 0.18)
+    c_wet_r.set_editor_property("r", 0.16)
     c_wet_rs = MEL.create_material_expression(mat, unreal.MaterialExpressionConstant, 240, -220)
-    c_wet_rs.set_editor_property("r", 0.85)
-    wet_r_alpha = MEL.create_material_expression(mat, unreal.MaterialExpressionMultiply, 380, -200)
-    MEL.connect_material_expressions(mpc_wet, "", wet_r_alpha, "A")
-    MEL.connect_material_expressions(c_wet_rs, "", wet_r_alpha, "B")
+    c_wet_rs.set_editor_property("r", 0.92)
+    wet_r_mul = MEL.create_material_expression(mat, unreal.MaterialExpressionMultiply, 340, -200)
+    MEL.connect_material_expressions(eff_wet, "", wet_r_mul, "A")
+    MEL.connect_material_expressions(c_wet_rs, "", wet_r_mul, "B")
+    wet_r_alpha = MEL.create_material_expression(mat, unreal.MaterialExpressionSaturate, 440, -200)
+    MEL.connect_material_expressions(wet_r_mul, "", wet_r_alpha, "")
     wet_rough = MEL.create_material_expression(mat, unreal.MaterialExpressionLinearInterpolate, 540, -80)
     MEL.connect_material_expressions(rough_final, "", wet_rough, "A")
     MEL.connect_material_expressions(c_wet_r, "", wet_rough, "B")
     MEL.connect_material_expressions(wet_r_alpha, "", wet_rough, "Alpha")
 
-    # Upward-facing snow/frost mask
+    # Upward-facing snow/frost mask (CRITICAL: r=False, g=False, b=True, a=False -> scalar Z only!)
     vnorm = MEL.create_material_expression(mat, unreal.MaterialExpressionVertexNormalWS, 200, 740)
     vnorm_z = MEL.create_material_expression(mat, unreal.MaterialExpressionComponentMask, 360, 740)
+    vnorm_z.set_editor_property("r", False)
+    vnorm_z.set_editor_property("g", False)
     vnorm_z.set_editor_property("b", True)
+    vnorm_z.set_editor_property("a", False)
     MEL.connect_material_expressions(vnorm, "", vnorm_z, "")
 
     c_brk_w = MEL.create_material_expression(mat, unreal.MaterialExpressionConstant, 480, 960)
@@ -510,13 +608,19 @@ def build_terrain_material() -> unreal.Material:
     up_mask = MEL.create_material_expression(mat, unreal.MaterialExpressionSaturate, 1060, 780)
     MEL.connect_material_expressions(snow_hs, "", up_mask, "")
 
+    c_snow_boost = MEL.create_material_expression(mat, unreal.MaterialExpressionConstant, 300, 460)
+    c_snow_boost.set_editor_property("r", 1.30)
+    snow_boosted = MEL.create_material_expression(mat, unreal.MaterialExpressionMultiply, 440, 440)
+    MEL.connect_material_expressions(mpc_snow, "", snow_boosted, "A")
+    MEL.connect_material_expressions(c_snow_boost, "", snow_boosted, "B")
+
     c_frost_w = MEL.create_material_expression(mat, unreal.MaterialExpressionConstant, 300, 600)
-    c_frost_w.set_editor_property("r", 0.25)
+    c_frost_w.set_editor_property("r", 0.30)
     frost_part = MEL.create_material_expression(mat, unreal.MaterialExpressionMultiply, 440, 560)
     MEL.connect_material_expressions(mpc_frost, "", frost_part, "A")
     MEL.connect_material_expressions(c_frost_w, "", frost_part, "B")
     snow_sum = MEL.create_material_expression(mat, unreal.MaterialExpressionAdd, 580, 480)
-    MEL.connect_material_expressions(mpc_snow, "", snow_sum, "A")
+    MEL.connect_material_expressions(snow_boosted, "", snow_sum, "A")
     MEL.connect_material_expressions(frost_part, "", snow_sum, "B")
     snow_drive = MEL.create_material_expression(mat, unreal.MaterialExpressionSaturate, 720, 480)
     MEL.connect_material_expressions(snow_sum, "", snow_drive, "")
@@ -527,15 +631,23 @@ def build_terrain_material() -> unreal.Material:
     snow_mask = MEL.create_material_expression(mat, unreal.MaterialExpressionSaturate, 1300, 560)
     MEL.connect_material_expressions(snow_mul, "", snow_mask, "")
 
-    snow_col = MEL.create_material_expression(mat, unreal.MaterialExpressionConstant3Vector, 1180, -180)
-    snow_col.set_editor_property("constant", unreal.LinearColor(0.88, 0.90, 0.94, 1.0))
+    # Stark crisp bright white Winter snow (DEC-042 Family 3 Option C, zero purple/violet tint)
+    snow_lo = MEL.create_material_expression(mat, unreal.MaterialExpressionConstant3Vector, 1020, -260)
+    snow_lo.set_editor_property("constant", unreal.LinearColor(0.82, 0.85, 0.90, 1.0))
+    snow_hi = MEL.create_material_expression(mat, unreal.MaterialExpressionConstant3Vector, 1020, -140)
+    snow_hi.set_editor_property("constant", unreal.LinearColor(0.90, 0.92, 0.95, 1.0))
+    snow_col = MEL.create_material_expression(mat, unreal.MaterialExpressionLinearInterpolate, 1200, -200)
+    MEL.connect_material_expressions(snow_lo, "", snow_col, "A")
+    MEL.connect_material_expressions(snow_hi, "", snow_col, "B")
+    MEL.connect_material_expressions(s_snow, "G", snow_col, "Alpha")
+
     out_base = MEL.create_material_expression(mat, unreal.MaterialExpressionLinearInterpolate, 1440, -220)
     MEL.connect_material_expressions(wet_base, "", out_base, "A")
     MEL.connect_material_expressions(snow_col, "", out_base, "B")
     MEL.connect_material_expressions(snow_mask, "", out_base, "Alpha")
 
     c_snow_r = MEL.create_material_expression(mat, unreal.MaterialExpressionConstant, 1180, -20)
-    c_snow_r.set_editor_property("r", 0.55)
+    c_snow_r.set_editor_property("r", 0.58)
     out_rough = MEL.create_material_expression(mat, unreal.MaterialExpressionLinearInterpolate, 1440, -40)
     MEL.connect_material_expressions(wet_rough, "", out_rough, "A")
     MEL.connect_material_expressions(c_snow_r, "", out_rough, "B")
@@ -965,56 +1077,102 @@ def scatter_valley_biomes(
     rng = random.Random(20260101)
     counts: Dict[str, int] = {}
 
-    min_xy = -108000.0
-    max_xy = 108000.0
+    outer_xy = 108000.0
+    inner_xy = 68000.0
 
-    def _collect(
+    def _in_central_clearing(x: float, y: float) -> bool:
+        """Keep the immediate central sunlit meadow clearing open for clear valley sightlines."""
+        dx = x - (-15000.0)
+        dy = y - 0.0
+        return (dx * dx + dy * dy) < (3200.0 * 3200.0)
+
+    def _collect_clustered(
         target_count: int,
         max_attempts: int,
         predicate,
         scale_range: Tuple[float, float],
         z_offset_cm: float,
         blossom_flag: float,
+        cluster_min: int = 1,
+        cluster_max: int = 1,
+        cluster_radius_cm: float = 0.0,
+        inner_fraction: float = 0.78,
+        xy_box: Tuple[float, float, float, float] | None = None,
     ) -> Tuple[List[unreal.Transform], List[Tuple[float, float, float]]]:
         xforms: List[unreal.Transform] = []
         cpds: List[Tuple[float, float, float]] = []
         for _ in range(max_attempts):
             if len(xforms) >= target_count:
                 break
-            x = rng.uniform(min_xy, max_xy)
-            y = rng.uniform(min_xy, max_xy)
-            if not predicate(x, y):
+            if xy_box is not None:
+                sx = rng.uniform(xy_box[0], xy_box[1])
+                sy = rng.uniform(xy_box[2], xy_box[3])
+            else:
+                lim = inner_xy if rng.random() < inner_fraction else outer_xy
+                sx = rng.uniform(-lim, lim)
+                sy = rng.uniform(-lim, lim)
+            if not predicate(sx, sy):
                 continue
-            z = sampler.height_cm(x, y) + z_offset_cm
-            yaw = rng.uniform(0.0, 360.0)
-            tilt_p = rng.uniform(-3.0, 3.0)
-            tilt_r = rng.uniform(-3.0, 3.0)
-            s = rng.uniform(scale_range[0], scale_range[1])
-            t = unreal.Transform(
-                location=unreal.Vector(x, y, z),
-                rotation=unreal.Rotator(tilt_p, yaw, tilt_r),
-                scale=unreal.Vector(s, s, s * rng.uniform(0.92, 1.08)),
-            )
-            xforms.append(t)
-            cpds.append((rng.random(), blossom_flag, rng.uniform(-0.15, 0.15)))
+
+            c_size = rng.randint(cluster_min, cluster_max)
+            for k in range(c_size):
+                if len(xforms) >= target_count:
+                    break
+                if k == 0 or cluster_radius_cm <= 0.0:
+                    x, y = sx, sy
+                else:
+                    ang = rng.uniform(0.0, 2.0 * math.pi)
+                    rad = rng.uniform(0.22 * cluster_radius_cm, cluster_radius_cm)
+                    x = max(-outer_xy, min(outer_xy, sx + math.cos(ang) * rad))
+                    y = max(-outer_xy, min(outer_xy, sy + math.sin(ang) * rad))
+                    if not predicate(x, y):
+                        continue
+                z = sampler.height_cm(x, y) + z_offset_cm
+                yaw = rng.uniform(0.0, 360.0)
+                tilt_p = rng.uniform(-3.5, 3.5)
+                tilt_r = rng.uniform(-3.5, 3.5)
+                s = rng.uniform(scale_range[0], scale_range[1])
+                t = unreal.Transform(
+                    location=unreal.Vector(x, y, z),
+                    rotation=unreal.Rotator(tilt_p, yaw, tilt_r),
+                    scale=unreal.Vector(s, s, s * rng.uniform(0.92, 1.10)),
+                )
+                xforms.append(t)
+                cpds.append((rng.random(), blossom_flag, rng.uniform(-0.15, 0.15)))
         return xforms, cpds
 
-    # 1. ART-003 Deciduous Broad-Leaf Trees (<= 6,000 total; CPD[1]=1.0 strictly on _03)
+    # 1. ART-003 Deciduous Broad-Leaf Trees (target ~3,800 <= 6,000; CPD[1]=1.0 strictly on _03)
+    # Placed in natural 3-5 tree overlapping groves so canopies interlock with no hollow-ring look.
     def _is_deciduous(x: float, y: float) -> bool:
-        if sampler.in_pool_basin(x, y, 1200.0):
+        if sampler.in_pool_basin(x, y, 1100.0) or _in_central_clearing(x, y):
             return False
-        if sampler.mask_weight("Streambed", x, y) > 0.25 or sampler.mask_weight("Meadow", x, y) > 0.55 or sampler.mask_weight("Bench", x, y) > 0.45:
+        if sampler.mask_weight("Streambed", x, y) > 0.25 or sampler.mask_weight("Bench", x, y) > 0.45:
             return False
         w_wood = sampler.mask_weight("Woodland", x, y)
+        w_stream = sampler.mask_weight("Streambed", x, y)
         z = sampler.height_cm(x, y)
-        return w_wood > 0.45 and 600.0 <= z <= 9500.0 and sampler.slope_deg(x, y) < 34.0
+        # Woodland slopes + southern meadow-edge groves + stream-bank groves (frames PT-03 & PT-10!)
+        in_south_copse = (y <= -14500.0 and sampler.mask_weight("Meadow", x, y) > 0.30)
+        near_stream_bank = (0.02 <= w_stream <= 0.24)
+        return (w_wood > 0.22 or in_south_copse or near_stream_bank) and 450.0 <= z <= 9500.0 and sampler.slope_deg(x, y) < 35.0
 
     for variant, target_n, blossom, exp_h in [
-        ("SM_Tree_Deciduous_01", 800, 0.0, 14.0),
-        ("SM_Tree_Deciduous_02", 750, 0.0, 11.5),
-        ("SM_Tree_Deciduous_03", 550, 1.0, 10.5),
+        ("SM_Tree_Deciduous_01", 1450, 0.0, 14.0),
+        ("SM_Tree_Deciduous_02", 1350, 0.0, 11.5),
+        ("SM_Tree_Deciduous_03", 1000, 1.0, 10.5),
     ]:
-        xf, cpd = _collect(target_n, target_n * 18, _is_deciduous, (0.85, 1.20), -35.0, blossom)
+        xf, cpd = _collect_clustered(
+            target_n,
+            target_n * 14,
+            _is_deciduous,
+            (0.90, 1.32),
+            -40.0,
+            blossom,
+            cluster_min=3,
+            cluster_max=5,
+            cluster_radius_cm=950.0,
+            inner_fraction=0.82,
+        )
         counts[variant] = _spawn_hismc_actor(
             eas,
             f"HISMC_{variant}",
@@ -1023,86 +1181,160 @@ def scatter_valley_biomes(
             exp_h,
             xf,
             cpd,
-            75000,
-            90000,
+            80000,
+            98000,
             "NoCollision",
             True,
         )
 
-    # 2. ART-004 Mountain Pines (<= 3,500 total; upper slopes & ridges)
-    def _is_pine(x: float, y: float) -> bool:
-        if sampler.mask_weight("Bench", x, y) > 0.50 or sampler.mask_weight("Streambed", x, y) > 0.20:
+    # 2. ART-004 Mountain Pines (target ~1,900 <= 3,500; upper slopes, ridges & upper bench rims)
+    def _is_pine_slope(x: float, y: float) -> bool:
+        if sampler.mask_weight("Streambed", x, y) > 0.20:
             return False
         z = sampler.height_cm(x, y)
-        w = sampler.mask_weight("Woodland", x, y) + sampler.mask_weight("Rock", x, y)
-        return z >= 3800.0 and w > 0.50 and sampler.slope_deg(x, y) < 42.0
+        w = sampler.mask_weight("Woodland", x, y) + sampler.mask_weight("Rock", x, y) + sampler.mask_weight("Bench", x, y)
+        return z >= 3400.0 and w > 0.40 and sampler.slope_deg(x, y) < 42.0
 
-    for variant, target_n, exp_h in [("SM_Tree_Pine_01", 650, 16.0), ("SM_Tree_Pine_02", 550, 12.5)]:
-        xf, cpd = _collect(target_n, target_n * 18, _is_pine, (0.85, 1.25), -45.0, 0.0)
+    def _is_pine_bench(x: float, y: float) -> bool:
+        return sampler.mask_weight("Bench", x, y) > 0.20 and sampler.height_cm(x, y) >= 3400.0 and sampler.slope_deg(x, y) < 38.0
+
+    for variant, slope_n, bench_n, exp_h in [("SM_Tree_Pine_01", 800, 260, 16.0), ("SM_Tree_Pine_02", 640, 220, 12.5)]:
+        xf1, cpd1 = _collect_clustered(
+            slope_n,
+            slope_n * 16,
+            _is_pine_slope,
+            (0.90, 1.35),
+            -45.0,
+            0.0,
+            cluster_min=2,
+            cluster_max=4,
+            cluster_radius_cm=1100.0,
+            inner_fraction=0.75,
+        )
+        xf2, cpd2 = _collect_clustered(
+            bench_n,
+            bench_n * 45,
+            _is_pine_bench,
+            (0.92, 1.32),
+            -45.0,
+            0.0,
+            cluster_min=3,
+            cluster_max=5,
+            cluster_radius_cm=1200.0,
+            inner_fraction=0.95,
+        )
         counts[variant] = _spawn_hismc_actor(
             eas,
             f"HISMC_{variant}",
             f"/Game/Environment/Assets/Foliage/{variant}",
             "/Game/Environment/Assets/Foliage/MI_Foliage_Pine",
             exp_h,
-            xf,
-            cpd,
-            90000,
-            115000,
+            xf1 + xf2,
+            cpd1 + cpd2,
+            95000,
+            120000,
             "NoCollision",
             True,
         )
 
-    # 3. ART-005 Bamboo Groves (<= 4,000 total; mid-slopes & stream-bank margins)
-    def _is_bamboo(x: float, y: float) -> bool:
-        if sampler.in_pool_basin(x, y, 900.0):
+    # 3. ART-005 Bamboo Groves (target ~2,200 <= 4,000; woodland slopes + dedicated stream-bank groves)
+    def _is_bamboo_wood(x: float, y: float) -> bool:
+        if sampler.in_pool_basin(x, y, 800.0) or _in_central_clearing(x, y):
             return False
-        w_stream = sampler.mask_weight("Streambed", x, y)
-        if w_stream > 0.45 or sampler.mask_weight("Bench", x, y) > 0.50:
+        if sampler.mask_weight("Streambed", x, y) > 0.45 or sampler.mask_weight("Bench", x, y) > 0.45:
             return False
         w_wood = sampler.mask_weight("Woodland", x, y)
         z = sampler.height_cm(x, y)
-        return (w_wood > 0.50 or (0.08 < w_stream <= 0.40)) and 450.0 <= z <= 6800.0 and sampler.slope_deg(x, y) < 32.0
+        in_south_copse = (y <= -15500.0 and sampler.mask_weight("Meadow", x, y) > 0.30)
+        return (w_wood > 0.38 or in_south_copse) and 450.0 <= z <= 6800.0 and sampler.slope_deg(x, y) < 32.0
 
-    for variant, target_n, exp_h in [("SM_Bamboo_Grove_01", 750, 11.0), ("SM_Bamboo_Grove_02", 650, 8.5)]:
-        xf, cpd = _collect(target_n, target_n * 18, _is_bamboo, (0.88, 1.18), -25.0, 0.0)
+    def _is_bamboo_stream(x: float, y: float) -> bool:
+        if sampler.in_pool_basin(x, y, 600.0):
+            return False
+        w_st = sampler.mask_weight("Streambed", x, y)
+        return 0.04 <= w_st <= 0.42 and sampler.height_cm(x, y) <= 5500.0 and sampler.slope_deg(x, y) < 32.0
+
+    for variant, wood_n, stream_n, exp_h in [("SM_Bamboo_Grove_01", 800, 420, 11.0), ("SM_Bamboo_Grove_02", 650, 350, 8.5)]:
+        xf1, cpd1 = _collect_clustered(
+            wood_n,
+            wood_n * 16,
+            _is_bamboo_wood,
+            (0.92, 1.25),
+            -25.0,
+            0.0,
+            cluster_min=3,
+            cluster_max=6,
+            cluster_radius_cm=800.0,
+            inner_fraction=0.82,
+        )
+        xf2, cpd2 = _collect_clustered(
+            stream_n,
+            stream_n * 65,
+            _is_bamboo_stream,
+            (0.90, 1.25),
+            -25.0,
+            0.0,
+            cluster_min=3,
+            cluster_max=5,
+            cluster_radius_cm=650.0,
+            inner_fraction=0.98,
+        )
         counts[variant] = _spawn_hismc_actor(
             eas,
             f"HISMC_{variant}",
             f"/Game/Environment/Assets/Foliage/{variant}",
             "/Game/Environment/Assets/Foliage/MI_Foliage_Bamboo",
             exp_h,
-            xf,
-            cpd,
-            60000,
-            75000,
+            xf1 + xf2,
+            cpd1 + cpd2,
+            65000,
+            82000,
             "NoCollision",
             True,
         )
 
-    # 4. ART-006 Valley Groundcover (Grass cull=160m, Reeds/Shrubs cull=220m, cast_shadow=False)
+    # 4. ART-006 Valley Groundcover (clustered & scaled generously so tufts/reeds read lush, not tiny dots!)
     def _is_grass(x: float, y: float) -> bool:
-        if sampler.in_pool_basin(x, y, 500.0) or sampler.mask_weight("Streambed", x, y) > 0.25:
+        if sampler.in_pool_basin(x, y, 450.0) or sampler.mask_weight("Streambed", x, y) > 0.28:
             return False
-        return (sampler.mask_weight("Meadow", x, y) > 0.40 or sampler.mask_weight("Bench", x, y) > 0.45) and sampler.slope_deg(x, y) < 22.0
+        return (
+            sampler.mask_weight("Meadow", x, y) > 0.35
+            or sampler.mask_weight("Bench", x, y) > 0.35
+            or sampler.mask_weight("Woodland", x, y) > 0.35
+        ) and sampler.slope_deg(x, y) < 26.0
 
     def _is_reed(x: float, y: float) -> bool:
-        if sampler.in_pool_basin(x, y, 100.0):
+        if sampler.in_pool_basin(x, y, 80.0):
             return False
         w_st = sampler.mask_weight("Streambed", x, y)
-        return 0.12 <= w_st <= 0.48 and sampler.height_cm(x, y) <= 4500.0
+        return 0.08 <= w_st <= 0.56 and sampler.height_cm(x, y) <= 5000.0
 
     def _is_shrub(x: float, y: float) -> bool:
-        if sampler.in_pool_basin(x, y, 800.0) or sampler.mask_weight("Streambed", x, y) > 0.30:
+        if sampler.in_pool_basin(x, y, 600.0) or sampler.mask_weight("Streambed", x, y) > 0.35:
             return False
-        return sampler.mask_weight("Woodland", x, y) > 0.35 and sampler.slope_deg(x, y) < 35.0
+        return (
+            sampler.mask_weight("Woodland", x, y) > 0.30
+            or sampler.mask_weight("Bench", x, y) > 0.30
+            or (0.05 <= sampler.mask_weight("Streambed", x, y) <= 0.32)
+        ) and sampler.slope_deg(x, y) < 35.0
 
-    for variant, target_n, pred, cull_s, cull_e, srange, exp_h in [
-        ("SM_Groundcover_Grass_01", 9000, _is_grass, 12000, 16000, (0.85, 1.35), 0.65),
-        ("SM_Groundcover_Reed_01", 1600, _is_reed, 18000, 22000, (0.85, 1.25), 1.45),
-        ("SM_Groundcover_Shrub_01", 1800, _is_shrub, 18000, 22000, (0.80, 1.25), 1.20),
+    for variant, target_n, pred, cull_s, cull_e, srange, exp_h, cmin, cmax, crad, att_mul in [
+        ("SM_Groundcover_Grass_01", 11000, _is_grass, 18000, 24000, (2.2, 3.8), 0.65, 5, 9, 520.0, 12),
+        ("SM_Groundcover_Reed_01", 2600, _is_reed, 24000, 32000, (2.2, 3.5), 1.45, 4, 8, 420.0, 65),
+        ("SM_Groundcover_Shrub_01", 2800, _is_shrub, 24000, 32000, (2.0, 3.4), 1.20, 3, 6, 550.0, 18),
     ]:
-        xf, cpd = _collect(target_n, target_n * 14, pred, srange, -8.0, 0.0)
+        xf, cpd = _collect_clustered(
+            target_n,
+            target_n * att_mul,
+            pred,
+            srange,
+            -12.0,
+            0.0,
+            cluster_min=cmin,
+            cluster_max=cmax,
+            cluster_radius_cm=crad,
+            inner_fraction=0.92,
+        )
         counts[variant] = _spawn_hismc_actor(
             eas,
             f"HISMC_{variant}",
@@ -1119,24 +1351,39 @@ def scatter_valley_biomes(
 
     # 5. ART-007 Mountain Cliff Outcrops & Stream Boulders (MurimTerrain collision profile!)
     def _is_cliff(x: float, y: float) -> bool:
-        if sampler.mask_weight("Meadow", x, y) > 0.30 or sampler.mask_weight("Bench", x, y) > 0.40:
+        if sampler.mask_weight("Meadow", x, y) > 0.35 or sampler.mask_weight("Streambed", x, y) > 0.35:
             return False
-        return sampler.mask_weight("Rock", x, y) > 0.35 or sampler.slope_deg(x, y) >= 24.0
+        sl = sampler.slope_deg(x, y)
+        return sl >= 15.0 or (sampler.mask_weight("Rock", x, y) > 0.35 and sl >= 11.0)
 
-    def _is_boulder(x: float, y: float) -> bool:
-        if sampler.in_pool_basin(x, y, 300.0):
+    def _is_stream_boulder(x: float, y: float) -> bool:
+        if sampler.in_pool_basin(x, y, 250.0):
             return False
         w_st = sampler.mask_weight("Streambed", x, y)
-        w_rk = sampler.mask_weight("Rock", x, y)
-        return (0.15 <= w_st <= 0.55) or (w_rk > 0.30)
+        return 0.08 <= w_st <= 0.62 and sampler.height_cm(x, y) <= 5500.0
 
-    for variant, target_n, pred, embed_cm, srange, exp_h in [
-        ("SM_Rock_Cliff_01", 160, _is_cliff, -100.0, (0.90, 1.35), 14.0),
-        ("SM_Rock_Cliff_02", 160, _is_cliff, -100.0, (0.85, 1.30), 9.5),
-        ("SM_Rock_Boulder_01", 220, _is_boulder, -50.0, (0.80, 1.35), 3.2),
-        ("SM_Rock_Boulder_02", 220, _is_boulder, -50.0, (0.75, 1.30), 2.1),
+    def _is_slope_boulder(x: float, y: float) -> bool:
+        return (
+            sampler.mask_weight("Rock", x, y) > 0.28
+            or (sampler.mask_weight("Bench", x, y) > 0.20 and sampler.slope_deg(x, y) >= 10.0)
+        )
+
+    for variant, target_n, embed_cm, srange, exp_h in [
+        ("SM_Rock_Cliff_01", 280, -140.0, (1.15, 1.75), 14.0),
+        ("SM_Rock_Cliff_02", 280, -130.0, (1.10, 1.65), 9.5),
     ]:
-        xf, cpd = _collect(target_n, target_n * 24, pred, srange, embed_cm, 0.0)
+        xf, cpd = _collect_clustered(
+            target_n,
+            target_n * 28,
+            _is_cliff,
+            srange,
+            embed_cm,
+            0.0,
+            cluster_min=2,
+            cluster_max=3,
+            cluster_radius_cm=1400.0,
+            inner_fraction=0.88,
+        )
         counts[variant] = _spawn_hismc_actor(
             eas,
             f"HISMC_{variant}",
@@ -1145,6 +1392,48 @@ def scatter_valley_biomes(
             exp_h,
             xf,
             cpd,
+            120000,
+            150000,
+            COLLISION_PROFILE_TERRAIN,
+            True,
+        )
+
+    for variant, stream_n, slope_n, embed_cm, srange, exp_h in [
+        ("SM_Rock_Boulder_01", 240, 140, -55.0, (1.10, 1.85), 3.2),
+        ("SM_Rock_Boulder_02", 240, 140, -50.0, (1.05, 1.75), 2.1),
+    ]:
+        xf_st, cpd_st = _collect_clustered(
+            stream_n,
+            stream_n * 85,
+            _is_stream_boulder,
+            srange,
+            embed_cm,
+            0.0,
+            cluster_min=2,
+            cluster_max=4,
+            cluster_radius_cm=550.0,
+            inner_fraction=0.98,
+        )
+        xf_sl, cpd_sl = _collect_clustered(
+            slope_n,
+            slope_n * 24,
+            _is_slope_boulder,
+            srange,
+            embed_cm,
+            0.0,
+            cluster_min=2,
+            cluster_max=3,
+            cluster_radius_cm=750.0,
+            inner_fraction=0.85,
+        )
+        counts[variant] = _spawn_hismc_actor(
+            eas,
+            f"HISMC_{variant}",
+            f"/Game/Environment/Assets/Rocks/{variant}",
+            "/Game/Environment/Assets/Rocks/MI_Rock_Mountain",
+            exp_h,
+            xf_st + xf_sl,
+            cpd_st + cpd_sl,
             110000,
             140000,
             COLLISION_PROFILE_TERRAIN,
@@ -1290,11 +1579,11 @@ def configure_lighting_and_vfx(
     if settings is not None:
         try:
             settings.set_editor_property("override_auto_exposure_min_brightness", True)
-            settings.set_editor_property("auto_exposure_min_brightness", -1.5)
+            settings.set_editor_property("auto_exposure_min_brightness", 0.25)
             settings.set_editor_property("override_auto_exposure_max_brightness", True)
-            settings.set_editor_property("auto_exposure_max_brightness", 4.0)
+            settings.set_editor_property("auto_exposure_max_brightness", 2.6)
             settings.set_editor_property("override_auto_exposure_bias", True)
-            settings.set_editor_property("auto_exposure_bias", 0.5)
+            settings.set_editor_property("auto_exposure_bias", -0.25)
             settings.set_editor_property("override_auto_exposure_speed_up", True)
             settings.set_editor_property("auto_exposure_speed_up", 20.0)
             settings.set_editor_property("override_auto_exposure_speed_down", True)
@@ -1303,12 +1592,12 @@ def configure_lighting_and_vfx(
         except Exception:
             pass
 
-    # 8. Niagara VFX Actors tagged with exact MurimSceneTags
+    # 8. Niagara VFX Actors tagged with exact MurimSceneTags (centered near initial focus; runtime follows camera)
     vfx_defs = [
-        ("NS_ValleyMist", "/Game/VFX/NS_ValleyMist", TAG_VALLEY_MIST_VFX, unreal.Vector(0.0, 0.0, 1200.0)),
-        ("NS_RainPrecipitation", "/Game/VFX/NS_RainPrecipitation", TAG_RAIN_VFX, unreal.Vector(-15000.0, 0.0, 6000.0)),
-        ("NS_SnowPrecipitation", "/Game/VFX/NS_SnowPrecipitation", TAG_SNOW_VFX, unreal.Vector(-15000.0, 0.0, 6000.0)),
-        ("NS_AutumnLeaves", "/Game/VFX/NS_AutumnLeaves", TAG_AUTUMN_LEAVES_VFX, unreal.Vector(-15000.0, 0.0, 3500.0)),
+        ("NS_ValleyMist", "/Game/VFX/NS_ValleyMist", TAG_VALLEY_MIST_VFX, unreal.Vector(-15000.0, 0.0, 1600.0)),
+        ("NS_RainPrecipitation", "/Game/VFX/NS_RainPrecipitation", TAG_RAIN_VFX, unreal.Vector(-15000.0, 0.0, 2200.0)),
+        ("NS_SnowPrecipitation", "/Game/VFX/NS_SnowPrecipitation", TAG_SNOW_VFX, unreal.Vector(-15000.0, 0.0, 2200.0)),
+        ("NS_AutumnLeaves", "/Game/VFX/NS_AutumnLeaves", TAG_AUTUMN_LEAVES_VFX, unreal.Vector(-15000.0, 0.0, 1900.0)),
     ]
     for label, asset_path, tag, loc in vfx_defs:
         ns_asset = _load_required(asset_path)
