@@ -82,6 +82,16 @@ Read in full:
 
 Consult when relevant: `ArtSource/ART_README.md`, existing `ArtSource/` assets/licenses, `docs/references/`, and prior `tests/playtest/` visual reviews.
 
+## Rule 3: Image Generation Pool Routing (AI Studio API Key → Antigravity Fallback)
+
+Whenever you generate or edit an image (mockups in `docs/references/` or 2D production art in `ArtSource/`), **always try the owner's Google AI Studio API key pool first** before calling Antigravity's built-in `generate_image`:
+
+1. Run `python3 tools/art/generate_nano_banana.py --prompt "<prompt>" --output "<path>"` (if `tools/art/generate_nano_banana.py` is absent in the current worktree, run `python3 ../.agents/scripts/generate_nano_banana.py` instead).
+   - Optional flags: `--ref <path>` (repeatable, up to 14 reference/edit images), `--aspect-ratio <ratio>` (e.g. `16:9`, `1:1`), `--image-size <1K|2K|4K|8K>`, `--transparent` (native RGBA PNG), `--model <id>` (defaults to `gemini-nano-banana-3` or `$NANO_BANANA_MODEL`).
+2. **Exit code `0`:** The image was generated from the Google AI Studio API key pool and saved to `--output`. Inspect the saved file and continue—do **not** also call `generate_image`.
+3. **Exit code `42` (`fallback_to_antigravity`):** No API key is configured, credits/quota are exhausted (or cooldown is active), or the endpoint is unreachable from the sandbox. Immediately fall back to Antigravity's built-in `generate_image` tool (Antigravity usage pool) and note the fallback briefly in your status update.
+4. **Never** read, print, log, or commit any API key or secret file.
+
 ## Delivering your work
 
 ### Mode A: Establishing or Amending `docs/art-direction.md`
