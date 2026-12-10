@@ -1746,10 +1746,15 @@ def _cleanup_legacy_textures(stg_tex: Path, repo_root: Path) -> int:
 # ---------------------------------------------------------------------------
 
 
-def run_packer(repo_root: Path, include_ui: bool = False) -> Dict[str, int]:
+def run_packer(
+    repo_root: Path,
+    include_ui: bool = False,
+    only_names: Optional[Sequence[str]] = None,
+) -> Dict[str, int]:
     art_src = repo_root / "ArtSource" / "Concepts_2D"
     stg_tex = repo_root / "Staging" / "Textures"
     stg_ui = repo_root / "Staging" / "UI"
+    name_filter = set(only_names) if only_names else None
 
     counts = {
         "pbr_albedo": 0,
@@ -1762,11 +1767,14 @@ def run_packer(repo_root: Path, include_ui: bool = False) -> Dict[str, int]:
         "fonts_and_licenses": 0,
     }
 
-    # 0. Remove legacy / uncontracted Staging/Textures files per DEC-056
-    counts["legacy_removed"] = _cleanup_legacy_textures(stg_tex, repo_root)
+    # 0. Remove legacy / uncontracted Staging/Textures files per DEC-056 (skipped when filtering specific names)
+    if name_filter is None:
+        counts["legacy_removed"] = _cleanup_legacy_textures(stg_tex, repo_root)
 
     # 1. Environment PBR sets (ART-001..ART-007, ART-016..ART-018)
     for spec in PBR_SPECS:
+        if name_filter is not None and spec.name not in name_filter:
+            continue
         src_folder = art_src / spec.src_subdir
         dst_folder = stg_tex / spec.dst_subdir
         dst_folder.mkdir(parents=True, exist_ok=True)
@@ -1863,120 +1871,121 @@ def run_packer(repo_root: Path, include_ui: bool = False) -> Dict[str, int]:
                 f"{seam_note} [AO={orm_rgb[...,0].mean():.1f}, Rough={orm_rgb[...,1].mean():.1f}]"
             )
 
-    # 2. Designer VFX sprites (ART-009, ART-019)
-    vfx_dst_dir = stg_tex / "VFX"
-    vfx_dst_dir.mkdir(parents=True, exist_ok=True)
-    for fname, size, mode, dilate_cutout in DESIGNER_VFX_SPECS:
-        src_vfx = art_src / "VFX" / fname
-        dst_vfx = vfx_dst_dir / fname
-        if not src_vfx.is_file():
-            raise FileNotFoundError(f"Missing Designer VFX source: {src_vfx}")
-        with Image.open(src_vfx) as im_v:
-            if im_v.size != size or im_v.mode != mode:
-                raise ValueError(f"{fname}: got {im_v.size} {im_v.mode}, expected {size} {mode}")
-            arr_v = np.asarray(im_v)
-        arr_clean, dilated = (
-            _dilate_cutout_transparent_rgb(arr_v)
-            if dilate_cutout
-            else _dilate_transparent_rgb_if_blue_bleed(arr_v)
+    # 2. Designer VFX sprites & 3. Procedural VFX/Atmosphere/Weather textures (skipped when --only-names filters PBR specs)
+    if name_filter is None:
+        vfx_dst_dir = stg_tex / "VFX"
+        vfx_dst_dir.mkdir(parents=True, exist_ok=True)
+        for fname, size, mode, dilate_cutout in DESIGNER_VFX_SPECS:
+            src_vfx = art_src / "VFX" / fname
+            dst_vfx = vfx_dst_dir / fname
+            if not src_vfx.is_file():
+                raise FileNotFoundError(f"Missing Designer VFX source: {src_vfx}")
+            with Image.open(src_vfx) as im_v:
+                if im_v.size != size or im_v.mode != mode:
+                    raise ValueError(f"{fname}: got {im_v.size} {im_v.mode}, expected {size} {mode}")
+                arr_v = np.asarray(im_v)
+            arr_clean, dilated = (
+                _dilate_cutout_transparent_rgb(arr_v)
+                if dilate_cutout
+                else _dilate_transparent_rgb_if_blue_bleed(arr_v)
+            )
+            if dilated:
+                _save_png(arr_clean, dst_vfx, mode=mode)
+                print(f"[STAGE] {dst_vfx.relative_to(repo_root).as_posix()} (dilated transparent RGB)")
+            else:
+                shutil.copy2(src_vfx, dst_vfx)
+                print(f"[STAGE] {dst_vfx.relative_to(repo_root).as_posix()}")
+            counts["vfx_staged"] += 1
+
+        # 3. Procedural VFX / Atmosphere / Weather textures (ART-008, ART-009, ART-010, ART-019 — 11 files)
+        cloud_path = vfx_dst_dir / "T_Sky_CloudNoise.png"
+        generate_sky_cloud_noise(cloud_path)
+        with Image.open(cloud_path) as im_c:
+            lr, tb = _validate_seamless(np.asarray(im_c), cloud_path.relative_to(repo_root).as_posix())
+        print(f"[PROC] {cloud_path.relative_to(repo_root).as_posix()} (seam LR={lr:.2f} TB={tb:.2f})")
+
+        ridge_path = vfx_dst_dir / "T_VFX_RidgeCloud_D.png"
+        generate_ridge_cloud_ribbon(ridge_path)
+        with Image.open(ridge_path) as im_rc:
+            rc_arr = np.asarray(im_rc)
+            lr_rc = _validate_seamless_lr(rc_arr, ridge_path.relative_to(repo_root).as_posix())
+            if int(rc_arr[0, :, 3].max()) != 0 or int(rc_arr[-1, :, 3].max()) != 0:
+                raise ValueError(f"{ridge_path.name}: top/bottom borders must be alpha==0.")
+        print(f"[PROC] {ridge_path.relative_to(repo_root).as_posix()} (LR_seam={lr_rc:.2f}, top/bot_alpha=0)")
+
+        lut_path = vfx_dst_dir / "T_LUT_MurimShanshui.png"
+        generate_shanshui_lut(lut_path)
+        print(f"[PROC] {lut_path.relative_to(repo_root).as_posix()} (256x16 UE5 Color Grading LUT, retained 45a5062)")
+
+        rain_path = vfx_dst_dir / "T_VFX_RainStreak_D.png"
+        generate_rain_streak(rain_path)
+        print(f"[PROC] {rain_path.relative_to(repo_root).as_posix()}")
+
+        flake_path = vfx_dst_dir / "T_VFX_Snowflake_D.png"
+        generate_snowflake(flake_path)
+        print(f"[PROC] {flake_path.relative_to(repo_root).as_posix()}")
+
+        ripple_path = vfx_dst_dir / "T_VFX_WaterRipple_N.png"
+        generate_water_ripple_normal(ripple_path)
+        with Image.open(ripple_path) as im_r:
+            r_arr = np.asarray(im_r)
+            b_mean = _validate_normal_map(r_arr, ripple_path.relative_to(repo_root).as_posix())
+            border_ok = (
+                np.all(r_arr[0, :, :] == (128, 128, 255))
+                and np.all(r_arr[-1, :, :] == (128, 128, 255))
+                and np.all(r_arr[:, 0, :] == (128, 128, 255))
+                and np.all(r_arr[:, -1, :] == (128, 128, 255))
+            )
+            if not border_ok:
+                raise ValueError(f"{ripple_path.name}: border is not strictly neutral (128,128,255).")
+        print(f"[PROC] {ripple_path.relative_to(repo_root).as_posix()} (B_mean={b_mean:.1f}, neutral_border=True)")
+
+        snow_path = vfx_dst_dir / "T_Weather_SnowBreakup_ORM.png"
+        generate_snow_breakup_map(snow_path)
+        with Image.open(snow_path) as im_s:
+            s_arr = np.asarray(im_s)
+            lr, tb = _validate_seamless(s_arr, snow_path.relative_to(repo_root).as_posix())
+        print(
+            f"[PROC] {snow_path.relative_to(repo_root).as_posix()} "
+            f"(seam LR={lr:.2f} TB={tb:.2f}, "
+            f"R=[{s_arr[...,0].min()}..{s_arr[...,0].max()}], "
+            f"G=[{s_arr[...,1].min()}..{s_arr[...,1].max()}], "
+            f"B=[{s_arr[...,2].min()}..{s_arr[...,2].max()}])"
         )
-        if dilated:
-            _save_png(arr_clean, dst_vfx, mode=mode)
-            print(f"[STAGE] {dst_vfx.relative_to(repo_root).as_posix()} (dilated transparent RGB)")
-        else:
-            shutil.copy2(src_vfx, dst_vfx)
-            print(f"[STAGE] {dst_vfx.relative_to(repo_root).as_posix()}")
-        counts["vfx_staged"] += 1
 
-    # 3. Procedural VFX / Atmosphere / Weather textures (ART-008, ART-009, ART-010, ART-019 — 11 files)
-    cloud_path = vfx_dst_dir / "T_Sky_CloudNoise.png"
-    generate_sky_cloud_noise(cloud_path)
-    with Image.open(cloud_path) as im_c:
-        lr, tb = _validate_seamless(np.asarray(im_c), cloud_path.relative_to(repo_root).as_posix())
-    print(f"[PROC] {cloud_path.relative_to(repo_root).as_posix()} (seam LR={lr:.2f} TB={tb:.2f})")
-
-    ridge_path = vfx_dst_dir / "T_VFX_RidgeCloud_D.png"
-    generate_ridge_cloud_ribbon(ridge_path)
-    with Image.open(ridge_path) as im_rc:
-        rc_arr = np.asarray(im_rc)
-        lr_rc = _validate_seamless_lr(rc_arr, ridge_path.relative_to(repo_root).as_posix())
-        if int(rc_arr[0, :, 3].max()) != 0 or int(rc_arr[-1, :, 3].max()) != 0:
-            raise ValueError(f"{ridge_path.name}: top/bottom borders must be alpha==0.")
-    print(f"[PROC] {ridge_path.relative_to(repo_root).as_posix()} (LR_seam={lr_rc:.2f}, top/bot_alpha=0)")
-
-    lut_path = vfx_dst_dir / "T_LUT_MurimShanshui.png"
-    generate_shanshui_lut(lut_path)
-    print(f"[PROC] {lut_path.relative_to(repo_root).as_posix()} (256x16 UE5 Color Grading LUT, retained 45a5062)")
-
-    rain_path = vfx_dst_dir / "T_VFX_RainStreak_D.png"
-    generate_rain_streak(rain_path)
-    print(f"[PROC] {rain_path.relative_to(repo_root).as_posix()}")
-
-    flake_path = vfx_dst_dir / "T_VFX_Snowflake_D.png"
-    generate_snowflake(flake_path)
-    print(f"[PROC] {flake_path.relative_to(repo_root).as_posix()}")
-
-    ripple_path = vfx_dst_dir / "T_VFX_WaterRipple_N.png"
-    generate_water_ripple_normal(ripple_path)
-    with Image.open(ripple_path) as im_r:
-        r_arr = np.asarray(im_r)
-        b_mean = _validate_normal_map(r_arr, ripple_path.relative_to(repo_root).as_posix())
-        border_ok = (
-            np.all(r_arr[0, :, :] == (128, 128, 255))
-            and np.all(r_arr[-1, :, :] == (128, 128, 255))
-            and np.all(r_arr[:, 0, :] == (128, 128, 255))
-            and np.all(r_arr[:, -1, :] == (128, 128, 255))
+        puddle_path = vfx_dst_dir / "T_Weather_PuddleNoise_ORM.png"
+        generate_puddle_noise_map(puddle_path)
+        with Image.open(puddle_path) as im_p:
+            p_arr = np.asarray(im_p)
+            lr, tb = _validate_seamless(p_arr, puddle_path.relative_to(repo_root).as_posix())
+        print(
+            f"[PROC] {puddle_path.relative_to(repo_root).as_posix()} "
+            f"(seam LR={lr:.2f} TB={tb:.2f}, "
+            f"R=[{p_arr[...,0].min()}..{p_arr[...,0].max()}], "
+            f"G=[{p_arr[...,1].min()}..{p_arr[...,1].max()}], "
+            f"B=[{p_arr[...,2].min()}..{p_arr[...,2].max()}])"
         )
-        if not border_ok:
-            raise ValueError(f"{ripple_path.name}: border is not strictly neutral (128,128,255).")
-    print(f"[PROC] {ripple_path.relative_to(repo_root).as_posix()} (B_mean={b_mean:.1f}, neutral_border=True)")
 
-    snow_path = vfx_dst_dir / "T_Weather_SnowBreakup_ORM.png"
-    generate_snow_breakup_map(snow_path)
-    with Image.open(snow_path) as im_s:
-        s_arr = np.asarray(im_s)
-        lr, tb = _validate_seamless(s_arr, snow_path.relative_to(repo_root).as_posix())
-    print(
-        f"[PROC] {snow_path.relative_to(repo_root).as_posix()} "
-        f"(seam LR={lr:.2f} TB={tb:.2f}, "
-        f"R=[{s_arr[...,0].min()}..{s_arr[...,0].max()}], "
-        f"G=[{s_arr[...,1].min()}..{s_arr[...,1].max()}], "
-        f"B=[{s_arr[...,2].min()}..{s_arr[...,2].max()}])"
-    )
+        sparkle_path = vfx_dst_dir / "T_Weather_SnowSparkle_N.png"
+        generate_snow_sparkle_normal(sparkle_path)
+        with Image.open(sparkle_path) as im_sp:
+            sp_arr = np.asarray(im_sp)
+            b_mean_sp = _validate_normal_map(sp_arr, sparkle_path.relative_to(repo_root).as_posix())
+            lr_sp, tb_sp = _validate_seamless(sp_arr, sparkle_path.relative_to(repo_root).as_posix())
+        print(
+            f"[PROC] {sparkle_path.relative_to(repo_root).as_posix()} "
+            f"(B_mean={b_mean_sp:.1f}, seam LR={lr_sp:.2f} TB={tb_sp:.2f})"
+        )
 
-    puddle_path = vfx_dst_dir / "T_Weather_PuddleNoise_ORM.png"
-    generate_puddle_noise_map(puddle_path)
-    with Image.open(puddle_path) as im_p:
-        p_arr = np.asarray(im_p)
-        lr, tb = _validate_seamless(p_arr, puddle_path.relative_to(repo_root).as_posix())
-    print(
-        f"[PROC] {puddle_path.relative_to(repo_root).as_posix()} "
-        f"(seam LR={lr:.2f} TB={tb:.2f}, "
-        f"R=[{p_arr[...,0].min()}..{p_arr[...,0].max()}], "
-        f"G=[{p_arr[...,1].min()}..{p_arr[...,1].max()}], "
-        f"B=[{p_arr[...,2].min()}..{p_arr[...,2].max()}])"
-    )
+        mote_path = vfx_dst_dir / "T_VFX_SunlitMote_D.png"
+        generate_sunlit_mote(mote_path)
+        print(f"[PROC] {mote_path.relative_to(repo_root).as_posix()}")
 
-    sparkle_path = vfx_dst_dir / "T_Weather_SnowSparkle_N.png"
-    generate_snow_sparkle_normal(sparkle_path)
-    with Image.open(sparkle_path) as im_sp:
-        sp_arr = np.asarray(im_sp)
-        b_mean_sp = _validate_normal_map(sp_arr, sparkle_path.relative_to(repo_root).as_posix())
-        lr_sp, tb_sp = _validate_seamless(sp_arr, sparkle_path.relative_to(repo_root).as_posix())
-    print(
-        f"[PROC] {sparkle_path.relative_to(repo_root).as_posix()} "
-        f"(B_mean={b_mean_sp:.1f}, seam LR={lr_sp:.2f} TB={tb_sp:.2f})"
-    )
+        firefly_path = vfx_dst_dir / "T_VFX_FireflyGlow_D.png"
+        generate_firefly_glow(firefly_path)
+        print(f"[PROC] {firefly_path.relative_to(repo_root).as_posix()} (retained 45a5062)")
 
-    mote_path = vfx_dst_dir / "T_VFX_SunlitMote_D.png"
-    generate_sunlit_mote(mote_path)
-    print(f"[PROC] {mote_path.relative_to(repo_root).as_posix()}")
-
-    firefly_path = vfx_dst_dir / "T_VFX_FireflyGlow_D.png"
-    generate_firefly_glow(firefly_path)
-    print(f"[PROC] {firefly_path.relative_to(repo_root).as_posix()} (retained 45a5062)")
-
-    counts["vfx_procedural"] = 11
+        counts["vfx_procedural"] = 11
 
     # 4. Optional UI & Font staging (disabled by default in v0.1.1 — ART-011..015 reused verbatim)
     if include_ui:
@@ -2023,8 +2032,14 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         action="store_true",
         help="Also restage Staging/UI/ (disabled by default in v0.1.1 where ART-011..015 are reused verbatim).",
     )
+    parser.add_argument(
+        "--only-names",
+        nargs="+",
+        default=None,
+        help="Optional list of PBR_SPECS names to repack exclusively (e.g., T_Ground_Rock T_Ground_Bench).",
+    )
     args = parser.parse_args(argv)
-    run_packer(args.repo_root.resolve(), include_ui=args.include_ui)
+    run_packer(args.repo_root.resolve(), include_ui=args.include_ui, only_names=args.only_names)
     return 0
 
 
