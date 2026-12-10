@@ -13,7 +13,6 @@ from __future__ import annotations
 import argparse
 import json
 import math
-import os
 import re
 import struct
 import sys
@@ -35,9 +34,7 @@ from generate_home_valley import compute_steep_slope_fft_ratio  # noqa: E402
 from terrain_spline import catmull_rom_samples  # noqa: E402
 
 from gates.art_quality_gate import (  # noqa: E402
-    ART_ID_RE,
     FBX_MAGIC,
-    WATERMARK_TEXT_RE,
     ArtDeliverable,
     _parse_fbx_nodes,
     inspect_fbx,
@@ -121,7 +118,7 @@ def inspect_fbx_extended(path: Path) -> FbxExtendedInfo:
                             try:
                                 ext.unit_scale_factor = float(pnode.props[4])
                             except (TypeError, ValueError):
-                                pass
+                                ext.unit_scale_factor = 0.0
 
     scale_to_m = ext.unit_scale_factor / 100.0 if ext.unit_scale_factor > 0 else 1.0
 
@@ -385,22 +382,72 @@ def load_effective_contract(repo: Path, spec_path: Path) -> Tuple[List[ArtDelive
     return deliverables, baseline_text, is_remediation
 
 
-def check_terrain_destriping_and_troughs(repo: Path) -> Tuple[List[str], str]:
-    """LINT-ART-05 terrain extension: verify 2521x2521 H16, all 10 masks, 1024x1024 T_Water_FlowMap, <3.0x FFT, troughs."""
-    errs: List[str] = []
+@dataclass
+class _TerrainLintCache:
+    vars_cfg: Dict[str, object]
+    u16: np.ndarray
+    height_m: np.ndarray
+    slope_deg: np.ndarray
+    spacing_m: float
+    half_ext_m: float
+    fft_ratio: float
+    fft_peak_wl: float
+
+
+def _load_terrain_lint_cache(repo: Path) -> Tuple[Optional[_TerrainLintCache], List[str], str]:
+    """Load T_HomeValley_H16, gradient/slope, and steep-slope FFT once for LINT-ART-05 & LINT-ART-10."""
     h16_path = repo / "Staging/Terrain/T_HomeValley_H16.png"
     vars_path = repo / "ArtSource/Terrain/HomeValley.vars.json"
     if not h16_path.is_file():
-        return [f"Missing staged terrain heightmap {h16_path.relative_to(repo).as_posix()}."], "missing H16"
+        return None, [f"Missing staged terrain heightmap {h16_path.relative_to(repo).as_posix()}."], "missing H16"
     if not vars_path.is_file():
-        return [f"Missing terrain vars {vars_path.relative_to(repo).as_posix()}."], "missing vars"
+        return None, [f"Missing terrain vars {vars_path.relative_to(repo).as_posix()}."], "missing vars"
 
     vars_cfg = json.loads(vars_path.read_text(encoding="utf-8"))
     with Image.open(h16_path) as im_h16:
         u16 = np.asarray(im_h16, dtype=np.float32)
     if u16.shape != (2521, 2521):
-        errs.append(f"Staging/Terrain/T_HomeValley_H16.png: Expected 2521x2521, got {u16.shape}.")
-        return errs, f"bad shape {u16.shape}"
+        return None, [f"Staging/Terrain/T_HomeValley_H16.png: Expected 2521x2521, got {u16.shape}."], f"bad shape {u16.shape}"
+
+    u16_zero = float(vars_cfg["u16ZeroElevation"])
+    u16_per_m = float(vars_cfg["u16UnitsPerMeter"])
+    spacing_m = float(vars_cfg["vertexSpacingCm"]) / 100.0
+    half_ext_m = float(vars_cfg["landscapeHalfExtentCm"]) / 100.0
+    height_m = (u16 - u16_zero) / u16_per_m
+    gy, gx = np.gradient(height_m, spacing_m)
+    slope_deg = np.degrees(np.arctan(np.sqrt(gx * gx + gy * gy)))
+    fft_ratio, peak_wl, _ = compute_steep_slope_fft_ratio(height_m, slope_deg, spacing_m)
+    return (
+        _TerrainLintCache(
+            vars_cfg=vars_cfg,
+            u16=u16,
+            height_m=height_m,
+            slope_deg=slope_deg,
+            spacing_m=spacing_m,
+            half_ext_m=half_ext_m,
+            fft_ratio=fft_ratio,
+            fft_peak_wl=peak_wl,
+        ),
+        [],
+        "ok",
+    )
+
+
+def check_terrain_destriping_and_troughs(
+    repo: Path,
+    terrain_cache: Optional[_TerrainLintCache] = None,
+) -> Tuple[List[str], str]:
+    """LINT-ART-05 terrain extension: verify 2521x2521 H16, all 10 masks, 1024x1024 T_Water_FlowMap, <3.0x FFT, troughs."""
+    if terrain_cache is None:
+        terrain_cache, load_errs, load_summary = _load_terrain_lint_cache(repo)
+        if terrain_cache is None:
+            return load_errs, load_summary
+
+    errs: List[str] = []
+    u16 = terrain_cache.u16
+    vars_cfg = terrain_cache.vars_cfg
+    height_m = terrain_cache.height_m
+    half_ext_m = terrain_cache.half_ext_m
     if not np.all(np.isfinite(u16)) or float(u16.max() - u16.min()) < 100.0:
         errs.append("Staging/Terrain/T_HomeValley_H16.png: Heightmap contains NaN/Inf or flatline elevation.")
 
@@ -433,17 +480,10 @@ def check_terrain_destriping_and_troughs(repo: Path) -> Tuple[List[str], str]:
         else:
             flowmap_ok = True
 
-    u16_zero = float(vars_cfg["u16ZeroElevation"])
-    u16_per_m = float(vars_cfg["u16UnitsPerMeter"])
-    spacing_m = float(vars_cfg["vertexSpacingCm"]) / 100.0
-    half_ext_m = float(vars_cfg["landscapeHalfExtentCm"]) / 100.0
-    height_m = (u16 - u16_zero) / u16_per_m
-
     # 1. Steep-slope (25-55 deg) continuum-detrended FFT power ratio across 6-14 m wavelengths (< 3.0x)
     h, w = height_m.shape
-    gy, gx = np.gradient(height_m, spacing_m)
-    slope_deg = np.degrees(np.arctan(np.sqrt(gx * gx + gy * gy)))
-    fft_ratio, peak_wl, _ = compute_steep_slope_fft_ratio(height_m, slope_deg, spacing_m)
+    fft_ratio = terrain_cache.fft_ratio
+    peak_wl = terrain_cache.fft_peak_wl
     if fft_ratio >= 3.0:
         errs.append(
             f"Staging/Terrain/T_HomeValley_H16.png: Steep-slope 6-14m FFT ratio {fft_ratio:.3f}x "
@@ -487,30 +527,27 @@ def check_terrain_destriping_and_troughs(repo: Path) -> Tuple[List[str], str]:
     return errs, info
 
 
-def check_clearing_slopes_and_gullies(repo: Path) -> Tuple[List[str], str]:
+def check_clearing_slopes_and_gullies(
+    repo: Path,
+    terrain_cache: Optional[_TerrainLintCache] = None,
+) -> Tuple[List[str], str]:
     """LINT-ART-10: Flat buildable clearing slope caps (mean <= 4.5 deg, p95 <= 6.0 deg) & steep-slope gully relief."""
-    errs: List[str] = []
-    h16_path = repo / "Staging/Terrain/T_HomeValley_H16.png"
     ct_path = repo / "Staging/Terrain/T_HomeValley_Mask_ClearingTurf.png"
-    vars_path = repo / "ArtSource/Terrain/HomeValley.vars.json"
-    if not h16_path.is_file() or not ct_path.is_file() or not vars_path.is_file():
-        return ["LINT-ART-10: Missing H16, ClearingTurf mask, or HomeValley.vars.json."], "missing terrain inputs"
+    if terrain_cache is None:
+        terrain_cache, load_errs, _ = _load_terrain_lint_cache(repo)
+        if terrain_cache is None:
+            return ["LINT-ART-10: Missing or invalid H16/HomeValley.vars.json.", *load_errs], "missing terrain inputs"
+    if not ct_path.is_file():
+        return ["LINT-ART-10: Missing ClearingTurf mask."], "missing terrain inputs"
 
-    vars_cfg = json.loads(vars_path.read_text(encoding="utf-8"))
-    with Image.open(h16_path) as im_h16:
-        u16 = np.asarray(im_h16, dtype=np.float32)
     with Image.open(ct_path) as im_ct:
         ct_01 = np.asarray(im_ct, dtype=np.float32) / 255.0
-    if u16.shape != (2521, 2521) or ct_01.shape != (2521, 2521):
-        return [f"LINT-ART-10: Unexpected dimensions H16={u16.shape}, ClearingTurf={ct_01.shape}."], "bad shape"
+    if ct_01.shape != (2521, 2521):
+        return [f"LINT-ART-10: Unexpected ClearingTurf dimensions {ct_01.shape}."], "bad shape"
 
-    u16_zero = float(vars_cfg["u16ZeroElevation"])
-    u16_per_m = float(vars_cfg["u16UnitsPerMeter"])
-    spacing_m = float(vars_cfg["vertexSpacingCm"]) / 100.0
-    height_m = (u16 - u16_zero) / u16_per_m
-
-    gy, gx = np.gradient(height_m, spacing_m)
-    slope_deg = np.degrees(np.arctan(np.sqrt(gx * gx + gy * gy)))
+    errs: List[str] = []
+    height_m = terrain_cache.height_m
+    slope_deg = terrain_cache.slope_deg
 
     # 1. Flat buildable clearings (ClearingTurf >= 0.75): mean <= 4.5 deg, p95 <= 6.0 deg
     clear_core = ct_01 >= 0.75
@@ -542,7 +579,8 @@ def check_clearing_slopes_and_gullies(repo: Path) -> Tuple[List[str], str]:
         if gully_p95 < 1.0:
             errs.append(f"LINT-ART-10: Steep-slope gully relief p95 {gully_p95:.3f} m < 1.00 m minimum.")
 
-    fft_ratio, peak_wl, _ = compute_steep_slope_fft_ratio(height_m, slope_deg, spacing_m)
+    fft_ratio = terrain_cache.fft_ratio
+    peak_wl = terrain_cache.fft_peak_wl
     if fft_ratio >= 3.0:
         errs.append(f"LINT-ART-10: Steep-slope FFT ratio {fft_ratio:.3f}x (wl={peak_wl:.2f}m) >= 3.0x periodic striping cap.")
 
@@ -912,15 +950,21 @@ def run_lint(
             if fp.is_file():
                 fbx_cache[d.rel_path] = (inspect_fbx(fp), inspect_fbx_extended(fp))
 
+    # Shared terrain heightmap/slope/FFT cache for LINT-ART-05 & LINT-ART-10 (avoids 2x 2521x2521 PNG decode + FFT)
+    check_terrain_any = not paths or any("Terrain" in p for p in paths)
+    terrain_cache: Optional[_TerrainLintCache] = None
+    if check_terrain_any and (should_run("LINT-ART-05", matchers) or should_run("LINT-ART-10", matchers)):
+        terrain_cache, _, _ = _load_terrain_lint_cache(repo)
+
     if should_run("LINT-ART-05", matchers):
-        check_terrain = not paths or any("Terrain" in p for p in paths)
+        check_terrain = check_terrain_any
         if not model_items and not check_terrain:
             results.append(LintCheckResult("LINT-ART-05", "Terrain de-striping/troughs & binary FBX 7.4+ invariants", "SKIP", "No terrain or FBX meshes in scope"))
         else:
             errs = []
             terrain_summary = ""
             if check_terrain:
-                t_errs, terrain_summary = check_terrain_destriping_and_troughs(repo)
+                t_errs, terrain_summary = check_terrain_destriping_and_troughs(repo, terrain_cache=terrain_cache)
                 errs.extend(t_errs)
 
             for d in model_items:
@@ -1153,7 +1197,7 @@ def run_lint(
                 )
             )
         else:
-            t10_errs, t10_summary = check_clearing_slopes_and_gullies(repo)
+            t10_errs, t10_summary = check_clearing_slopes_and_gullies(repo, terrain_cache=terrain_cache)
             results.append(
                 LintCheckResult(
                     "LINT-ART-10",

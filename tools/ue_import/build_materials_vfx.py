@@ -43,7 +43,6 @@ Execution (from repo root via .env.local):
 
 from __future__ import annotations
 
-import math
 import os
 import shutil
 import sys
@@ -56,7 +55,7 @@ _UE_SCRIPT_DIR = Path(__file__).resolve().parent
 if str(_UE_SCRIPT_DIR) not in sys.path:
     sys.path.insert(0, str(_UE_SCRIPT_DIR))
 
-from ue_common import ensure_dir as _ensure_dir, load_or_create_asset as _load_or_create, save_asset as _save_asset  # noqa: E402
+from ue_common import load_or_create_asset as _load_or_create, save_asset as _save_asset  # noqa: E402
 
 
 REPO_ROOT = Path(__file__).resolve().parents[2]

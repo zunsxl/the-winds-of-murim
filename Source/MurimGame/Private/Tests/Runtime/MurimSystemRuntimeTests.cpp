@@ -677,7 +677,7 @@ bool FMurimLightingShaftsLocalFogT14Test::RunTest(const FString& Parameters)
 	TestTrue(TEXT("T-ENG-14 Night MoonLight elevation in [25, 34] deg for water reflection"),
 	         NightMoonZUp >= FMath::Sin(FMath::DegreesToRadians(25.0)) - 1e-2 && NightMoonZUp <= 0.56);
 
-	// 6. Unchanged ticks must skip MarkRenderStateDirty() on LocalFogVolume
+	// 6. Unchanged ticks must skip MarkRenderStateDirty() on LocalFogVolume, lights, and HeightFog
 	TW->SetPaused(true);
 	World->SendAllEndOfFrameUpdates();
 	const uint64 DirtyCountBefore = TW->GetLocalFogDirtyUpdateCount();
@@ -686,6 +686,10 @@ bool FMurimLightingShaftsLocalFogT14Test::RunTest(const FString& Parameters)
 		TW->Tick(0.05f);
 	}
 	TestFalse(TEXT("T-ENG-14 Unchanged ticks keep LocalFogVolume IsRenderStateDirty == false"), LocalFogComp->IsRenderStateDirty());
+	TestFalse(TEXT("T-ENG-14 Unchanged ticks keep SunLight IsRenderStateDirty == false"), SunComp->IsRenderStateDirty());
+	TestFalse(TEXT("T-ENG-14 Unchanged ticks keep MoonLight IsRenderStateDirty == false"), MoonComp->IsRenderStateDirty());
+	TestFalse(TEXT("T-ENG-14 Unchanged ticks keep SkyLight IsRenderStateDirty == false"), SkyActor->GetLightComponent()->IsRenderStateDirty());
+	TestFalse(TEXT("T-ENG-14 Unchanged ticks keep HeightFog IsRenderStateDirty == false"), FogComp->IsRenderStateDirty());
 	TestEqual(TEXT("T-ENG-14 Unchanged ticks trigger zero redundant MarkRenderStateDirty() calls"),
 	          TW->GetLocalFogDirtyUpdateCount(), DirtyCountBefore);
 #endif

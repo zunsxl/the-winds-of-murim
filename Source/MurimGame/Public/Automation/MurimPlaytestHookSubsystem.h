@@ -4,9 +4,6 @@
 #include "CoreMinimal.h"
 #include "Subsystems/GameInstanceSubsystem.h"
 #include "Tickable.h"
-#if !UE_BUILD_SHIPPING
-#include "ChartCreation.h"
-#endif
 #include "MurimPlaytestHookSubsystem.generated.h"
 
 class AMurimCameraRig;
@@ -120,6 +117,7 @@ private:
 	bool RequestPlaytestScreenshot(const FString& OutPath);
 	void HandleScreenshotCaptured(int32 InWidth, int32 InHeight, const TArray<FColor>& InBitmap);
 	void UnbindScreenshotDelegate();
+	void ResetCaptureState();
 	void ApplyCaptureCursorHidden(bool bHide);
 	void RecordAssertionResult(const FString& Name, bool bPassed, const FString& Detail);
 	void FinalizeScriptRun(bool bAllPassed);
@@ -174,7 +172,6 @@ private:
 	};
 	FMurimPerfSummary BuildPerfSummary() const;
 	FMurimPerfAccum PerfAccum;
-	FPerformanceTrackingSystem PerfTracker;
 
 	bool bWaitingForScreenshot = false;
 	bool bScreenshotCallbackCompleted = false;
@@ -192,7 +189,6 @@ private:
 	TArray<FMurimPlaytestStep> Steps;
 	TArray<FString> AssertionLogLines;
 	TArray<IConsoleObject*> ConsoleCommands;
-	IConsoleVariable* CVarRenderThreadIncludesWaits = nullptr;
 	FMurimPlaytestUiHook UiHookHandler;
 #endif
 };

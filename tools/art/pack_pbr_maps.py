@@ -691,8 +691,7 @@ def _dilate_transparent_rgb_if_blue_bleed(arr: np.ndarray) -> Tuple[np.ndarray, 
     """
     if arr.ndim != 3 or arr.shape[2] != 4:
         return arr, False
-    alpha = arr[..., 3]
-    trans = alpha == 0
+    trans = arr[..., 3] == 0
     if not np.any(trans):
         return arr, False
     trans_rgb = arr[trans, :3].astype(np.float32)
@@ -700,16 +699,7 @@ def _dilate_transparent_rgb_if_blue_bleed(arr: np.ndarray) -> Tuple[np.ndarray, 
     mean_b = float(trans_rgb[:, 2].mean())
     if mean_b <= mean_g + 25.0:
         return arr, False
-
-    opaque = alpha >= 128
-    if not np.any(opaque):
-        return arr, False
-    out = arr.copy()
-    indices = ndimage.distance_transform_edt(~opaque, return_distances=False, return_indices=True)
-    for ch in range(3):
-        dilated = arr[..., ch][indices[0], indices[1]]
-        out[..., ch] = np.where(trans, dilated, arr[..., ch])
-    return out, True
+    return _dilate_cutout_transparent_rgb(arr)
 
 
 def _derive_cutout_foliage_height(
@@ -728,8 +718,7 @@ def _derive_cutout_foliage_height(
     opaque = alpha >= 0.5
     lum = 0.2126 * rgb[..., 0] + 0.7152 * rgb[..., 1] + 0.0722 * rgb[..., 2]
     if np.any(opaque):
-        lo = float(np.percentile(lum[opaque], 3.0))
-        hi = float(np.percentile(lum[opaque], 97.0))
+        lo, hi = (float(v) for v in np.percentile(lum[opaque], (3.0, 97.0)))
     else:
         lo, hi = 0.0, 1.0
     lum_norm = np.clip((lum - lo) / max(hi - lo, 1e-4), 0.0, 1.0)
@@ -747,8 +736,7 @@ def _derive_cutout_foliage_height(
 
     h_raw = 0.30 * pillow + 0.42 * lum_dil + 1.05 * fine_detail + 0.55 * pad_detail
     if np.any(opaque):
-        h_lo = float(np.percentile(h_raw[opaque], 1.5))
-        h_hi = float(np.percentile(h_raw[opaque], 98.5))
+        h_lo, h_hi = (float(v) for v in np.percentile(h_raw[opaque], (1.5, 98.5)))
         h_norm = np.clip((h_raw - h_lo) / max(h_hi - h_lo, 1e-4), 0.0, 1.0)
     else:
         h_norm = np.full_like(lum, 0.5)
@@ -782,8 +770,7 @@ def pack_pine_atlas_maps(
     cav_broad = np.clip(h_large - height, 0.0, 1.0)
 
     lum = 0.2126 * rgb[..., 0] + 0.7152 * rgb[..., 1] + 0.0722 * rgb[..., 2]
-    lo = float(np.percentile(lum[opaque], 5.0))
-    hi = float(np.percentile(lum[opaque], 95.0))
+    lo, hi = (float(v) for v in np.percentile(lum[opaque], (5.0, 95.0)))
     lum_norm = np.clip((lum - lo) / max(hi - lo, 1e-4), 0.0, 1.0)
 
     ao = 1.0 - spec.ao_strength * (2.5 * cav_fine + 1.8 * cav_broad + 0.34 * (1.0 - lum_norm))
@@ -833,17 +820,12 @@ def pack_bamboo_atlas_maps(
     culm_lum = 0.2126 * culm_rgb[..., 0] + 0.7152 * culm_rgb[..., 1] + 0.0722 * culm_rgb[..., 2]
     warm_node = np.clip((culm_rgb[..., 0] - culm_rgb[..., 1] * 0.78) * 3.8 + (culm_rgb[..., 2] - 0.18) * 1.4, 0.0, 1.0)
     node_band = ndimage.gaussian_filter(warm_node, sigma=(2.2, 6.0), mode="wrap")
-    node_lo = float(np.percentile(node_band, 55.0))
-    node_hi = float(np.percentile(node_band, 98.5))
+    node_lo, node_hi = (float(v) for v in np.percentile(node_band, (55.0, 98.5)))
     node_ridge = np.clip((node_band - node_lo) / max(node_hi - node_lo, 1e-4), 0.0, 1.0) ** 1.35
 
     fiber_hi = culm_lum - ndimage.gaussian_filter(culm_lum, sigma=(10.0, 3.0), mode="wrap")
-    culm_lum_norm = np.clip(
-        (culm_lum - float(np.percentile(culm_lum, 3.0)))
-        / max(float(np.percentile(culm_lum, 97.0) - np.percentile(culm_lum, 3.0)), 1e-4),
-        0.0,
-        1.0,
-    )
+    cl_lo, cl_hi = (float(v) for v in np.percentile(culm_lum, (3.0, 97.0)))
+    culm_lum_norm = np.clip((culm_lum - cl_lo) / max(cl_hi - cl_lo, 1e-4), 0.0, 1.0)
     culm_height = np.clip(0.28 * culm_lum_norm + 0.56 * node_ridge + 0.90 * fiber_hi + 0.12, 0.0, 1.0).astype(np.float32)
     culm_normal = height_to_directx_normal(culm_height, strength=3.0, seamless=True)
 
@@ -872,8 +854,7 @@ def pack_bamboo_atlas_maps(
     l_cav_b = np.clip(l_large - leaf_height, 0.0, 1.0)
 
     leaf_lum = 0.2126 * leaf_rgb[..., 0] + 0.7152 * leaf_rgb[..., 1] + 0.0722 * leaf_rgb[..., 2]
-    llo = float(np.percentile(leaf_lum[leaf_opaque], 5.0))
-    lhi = float(np.percentile(leaf_lum[leaf_opaque], 95.0))
+    llo, lhi = (float(v) for v in np.percentile(leaf_lum[leaf_opaque], (5.0, 95.0)))
     leaf_lum_norm = np.clip((leaf_lum - llo) / max(lhi - llo, 1e-4), 0.0, 1.0)
 
     leaf_ao = np.clip(
@@ -1086,8 +1067,7 @@ def _warp_sample_periodic(field: np.ndarray, ux: np.ndarray, uy: np.ndarray) -> 
 
 def _normalize_01(arr: np.ndarray, p_lo: float = 0.5, p_hi: float = 99.5) -> np.ndarray:
     """Robustly stretch a float32 field to [0, 1] for full dynamic range."""
-    lo = float(np.percentile(arr, p_lo))
-    hi = float(np.percentile(arr, p_hi))
+    lo, hi = (float(v) for v in np.percentile(arr, (p_lo, p_hi)))
     if hi <= lo + 1e-6:
         return np.full_like(arr, 0.5, dtype=np.float32)
     return np.clip((arr - lo) / (hi - lo), 0.0, 1.0).astype(np.float32)

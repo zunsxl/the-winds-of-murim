@@ -72,7 +72,7 @@ for _p in (_SCRIPT_DIR, _SCRIPT_DIR.parent):
         sys.path.insert(0, str(_p))
 
 from terrain_spline import catmull_rom_samples as _catmull_rom_samples  # noqa: E402
-from ue_common import ensure_dir as _ensure_dir, load_or_create_asset as _load_or_create, save_asset as _save_asset  # noqa: E402
+from ue_common import load_or_create_asset as _load_or_create, save_asset as _save_asset  # noqa: E402
 
 EAL = unreal.EditorAssetLibrary
 ASSET_TOOLS = unreal.AssetToolsHelpers.get_asset_tools()
