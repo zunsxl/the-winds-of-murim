@@ -30,17 +30,9 @@ SCRIPT_DIR = Path(__file__).resolve().parent
 if str(SCRIPT_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPT_DIR))
 
-from common_fbx import (
-    add_bent_card,
-    add_domed_pad,
-    add_tapered_tube,
-    create_capsule_collision,
-    export_ue5_fbx,
-    finalize_render_mesh,
-    normalize_foliage_bounds,
-    parse_script_args,
-    reset_scene_cm,
-)
+from common_fbx import add_bent_card, add_domed_pad, add_tapered_tube, create_capsule_collision
+from common_fbx import export_ue5_fbx, finalize_render_mesh, normalize_foliage_bounds, parse_script_args, reset_scene_cm
+from dcc_common import horizontal_dir
 
 # ArtSource/ART_README.md §3.1 T_Leaf_Pine_D.png 2x2 dense warm evergreen bough grid
 PINE_BOUGH_UVS = [
@@ -64,10 +56,7 @@ def add_pine_needle_cloud(
     max_radius_m: float,
 ) -> None:
     """Build an irregular, undulating, multi-tuft Chinese Huangshan pine needle-pad cluster (ZERO flat pancakes!)."""
-    fwd_xy = Vector((out_dir.x, out_dir.y, 0.0))
-    if fwd_xy.length < 1e-4:
-        fwd_xy = Vector((1.0, 0.0, 0.0))
-    fwd_xy.normalize()
+    fwd_xy = horizontal_dir(out_dir, eps=1e-4)
     side_xy = Vector((-fwd_xy.y, fwd_xy.x, 0.0))
 
     # 4 staggered asymmetric sculpted needle billows (lush full Huangshan cloud mass, ZERO thin pancakes or sparse tiny puffs!)

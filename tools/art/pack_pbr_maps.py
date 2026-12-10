@@ -1010,24 +1010,23 @@ def _periodic_fbm(
     return acc
 
 
-def _periodic_worley(
+def _periodic_worley_nearest(
     shape: Tuple[int, int],
     cells: int,
-    seed: int,
-) -> np.ndarray:
-    """Inverted periodic Worley (billow) field normalized to [0, 1]."""
-    rng = np.random.default_rng(seed)
+    pts_y: np.ndarray,
+    pts_x: np.ndarray,
+) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Compute periodic 3x3 Worley nearest-feature squared distance and cell indices."""
     h, w = shape
-    pts_y = (np.arange(cells, dtype=np.float32)[:, None] + rng.random((cells, cells), dtype=np.float32)) / cells
-    pts_x = (np.arange(cells, dtype=np.float32)[None, :] + rng.random((cells, cells), dtype=np.float32)) / cells
-
     yy = np.linspace(0.0, 1.0, h, endpoint=False, dtype=np.float32)
     xx = np.linspace(0.0, 1.0, w, endpoint=False, dtype=np.float32)
-
     cell_y = np.floor(yy * cells).astype(np.int32) % cells
     cell_x = np.floor(xx * cells).astype(np.int32) % cells
 
-    min_d2 = np.full((h, w), 10.0, dtype=np.float32)
+    min_d2 = np.full(shape, 10.0, dtype=np.float32)
+    best_ny = np.zeros(shape, dtype=np.int32)
+    best_nx = np.zeros(shape, dtype=np.int32)
+
     for dy in (-1, 0, 1):
         ny = (cell_y + dy) % cells
         for dx in (-1, 0, 1):
@@ -1039,7 +1038,25 @@ def _periodic_worley(
             diff_y = np.minimum(diff_y, 1.0 - diff_y)
             diff_x = np.minimum(diff_x, 1.0 - diff_x)
             d2 = (diff_y * cells) ** 2 + (diff_x * cells) ** 2
-            min_d2 = np.minimum(min_d2, d2)
+            closer = d2 < min_d2
+            min_d2 = np.where(closer, d2, min_d2)
+            best_ny = np.where(closer, ny[:, None], best_ny)
+            best_nx = np.where(closer, nx[None, :], best_nx)
+
+    return min_d2, best_ny, best_nx
+
+
+def _periodic_worley(
+    shape: Tuple[int, int],
+    cells: int,
+    seed: int,
+) -> np.ndarray:
+    """Inverted periodic Worley (billow) field normalized to [0, 1]."""
+    rng = np.random.default_rng(seed)
+    pts_y = (np.arange(cells, dtype=np.float32)[:, None] + rng.random((cells, cells), dtype=np.float32)) / cells
+    pts_x = (np.arange(cells, dtype=np.float32)[None, :] + rng.random((cells, cells), dtype=np.float32)) / cells
+
+    min_d2, _, _ = _periodic_worley_nearest(shape, cells, pts_y, pts_x)
 
     dist = np.sqrt(min_d2)
     billow = np.clip(1.0 - dist / 1.15, 0.0, 1.0)
@@ -1364,30 +1381,7 @@ def generate_snow_sparkle_normal(dst_path: Path) -> None:
     facet_ny_grid = -np.sin(tilt_rad) * np.sin(az)  # DirectX -Y orientation
     facet_nz_grid = np.cos(tilt_rad)
 
-    yy = np.linspace(0.0, 1.0, h, endpoint=False, dtype=np.float32)
-    xx = np.linspace(0.0, 1.0, w, endpoint=False, dtype=np.float32)
-    cell_y = np.floor(yy * cells).astype(np.int32) % cells
-    cell_x = np.floor(xx * cells).astype(np.int32) % cells
-
-    min_d2 = np.full(shape, 10.0, dtype=np.float32)
-    best_ny = np.zeros(shape, dtype=np.int32)
-    best_nx = np.zeros(shape, dtype=np.int32)
-
-    for dy in (-1, 0, 1):
-        ny = (cell_y + dy) % cells
-        for dx in (-1, 0, 1):
-            nx = (cell_x + dx) % cells
-            py = pts_y[ny[:, None], nx[None, :]]
-            px = pts_x[ny[:, None], nx[None, :]]
-            diff_y = np.abs(yy[:, None] - py)
-            diff_x = np.abs(xx[None, :] - px)
-            diff_y = np.minimum(diff_y, 1.0 - diff_y)
-            diff_x = np.minimum(diff_x, 1.0 - diff_x)
-            d2 = (diff_y * cells) ** 2 + (diff_x * cells) ** 2
-            closer = d2 < min_d2
-            min_d2 = np.where(closer, d2, min_d2)
-            best_ny = np.where(closer, ny[:, None], best_ny)
-            best_nx = np.where(closer, nx[None, :], best_nx)
+    _, best_ny, best_nx = _periodic_worley_nearest(shape, cells, pts_y, pts_x)
 
     nx_f = facet_nx_grid[best_ny, best_nx]
     ny_f = facet_ny_grid[best_ny, best_nx]
@@ -1453,17 +1447,7 @@ def generate_rain_streak(dst_path: Path) -> None:
     r = np.clip(222.0 + 33.0 * core, 0.0, 255.0)
     g = np.clip(232.0 + 23.0 * core, 0.0, 255.0)
     b = np.clip(242.0 + 13.0 * core, 0.0, 255.0)
-
-    rgba = np.stack(
-        [
-            np.rint(r),
-            np.rint(g),
-            np.rint(b),
-            np.rint(alpha * 255.0),
-        ],
-        axis=-1,
-    ).astype(np.uint8)
-    _save_png(rgba, dst_path, mode="RGBA")
+    _save_rgba_channels(r, g, b, alpha, dst_path)
 
 
 def generate_snowflake(dst_path: Path) -> None:
@@ -1490,17 +1474,7 @@ def generate_snowflake(dst_path: Path) -> None:
     cr = np.clip(242.0 + 13.0 * core, 0.0, 255.0)
     cg = np.clip(246.0 + 9.0 * core, 0.0, 255.0)
     cb = np.clip(252.0 + 3.0 * core, 0.0, 255.0)
-
-    rgba = np.stack(
-        [
-            np.rint(cr),
-            np.rint(cg),
-            np.rint(cb),
-            np.rint(alpha * 255.0),
-        ],
-        axis=-1,
-    ).astype(np.uint8)
-    _save_png(rgba, dst_path, mode="RGBA")
+    _save_rgba_channels(cr, cg, cb, alpha, dst_path)
 
 
 def generate_water_ripple_normal(dst_path: Path) -> None:
@@ -1591,17 +1565,7 @@ def generate_sunlit_mote(dst_path: Path) -> None:
     r = np.clip(244.0 + 11.0 * core, 0.0, 255.0)
     g = np.clip(221.0 + 30.0 * core, 0.0, 255.0)
     b = np.clip(168.0 + 72.0 * core, 0.0, 255.0)
-
-    rgba = np.stack(
-        [
-            np.rint(r),
-            np.rint(g),
-            np.rint(b),
-            np.rint(alpha * 255.0),
-        ],
-        axis=-1,
-    ).astype(np.uint8)
-    _save_png(rgba, dst_path, mode="RGBA")
+    _save_rgba_channels(r, g, b, alpha, dst_path)
 
 
 def generate_firefly_glow(dst_path: Path) -> None:
@@ -1630,6 +1594,26 @@ def _save_png(arr: np.ndarray, dst_path: Path, mode: str) -> None:
     dst_path.parent.mkdir(parents=True, exist_ok=True)
     img = Image.fromarray(arr, mode=mode)
     img.save(dst_path, format="PNG", optimize=False, compress_level=6)
+
+
+def _save_rgba_channels(
+    r: np.ndarray,
+    g: np.ndarray,
+    b: np.ndarray,
+    alpha: np.ndarray,
+    dst_path: Path,
+) -> None:
+    """Stack float RGB [0..255] + alpha [0..1] channels into uint8 RGBA and write PNG."""
+    rgba = np.stack(
+        [
+            np.rint(r),
+            np.rint(g),
+            np.rint(b),
+            np.rint(alpha * 255.0),
+        ],
+        axis=-1,
+    ).astype(np.uint8)
+    _save_png(rgba, dst_path, mode="RGBA")
 
 
 def _edge_seam_diff(arr: np.ndarray) -> Tuple[float, float]:
