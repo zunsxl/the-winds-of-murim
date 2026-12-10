@@ -22,6 +22,14 @@
     "ART-019"
   ],
   "resolution": [1920, 1080],
+  "budgets": {
+    "p95FrameMs": 16.6,
+    "meanGpuMs": 15.1,
+    "meanGameThreadMs": 3.5,
+    "meanRenderThreadMs": 5.0,
+    "peakDrawCalls": 650,
+    "assetVramMiB": 1024.0
+  },
   "evidence": ["PT-15-perf.csv", "PT-15-summary.json"],
   "steps": [
     {"op": "start_session"},

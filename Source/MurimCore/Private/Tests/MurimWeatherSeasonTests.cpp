@@ -365,7 +365,33 @@ bool FMurimWeatherT11Test::RunTest(const FString& Parameters)
 	TestTrue(TEXT("T-CORE-11 Year 2 Spring Day 1 Tick 0 flora wakes from 0.0"), CheckFlora(2, 0, 1, 0, 0.0, 0.0));
 	TestTrue(TEXT("T-CORE-11 Year 2 Spring Day 1 Tick 1800 flora full"), CheckFlora(2, 0, 1, 1800, 1.0, 0.0));
 
-	// 5. Pause freeze check across all v0.1.1 curves
+	// 5. SyncAfterClockOverride into Winter enforces ambient SnowCover floor identically to continuous progression
+	FMurimClockModel ContinuousWinterClock = MakeClockAt(1, 3, 1, 0);
+	FMurimWeatherSeasonModel ContinuousWinterWeather(FMurimWeatherConfig{}, 20260101ULL);
+	ContinuousWinterWeather.ForceWeatherImmediate(EMurimWeatherState::Clear);
+	ContinuousWinterWeather.SyncAfterClockOverride(ContinuousWinterClock);
+	for (int32 i = 0; i < 1200; ++i)
+	{
+		ContinuousWinterWeather.ForceWeatherImmediate(EMurimWeatherState::Clear);
+		ContinuousWinterWeather.Update(ContinuousWinterClock, ContinuousWinterClock.Step(0.05));
+	}
+
+	FMurimClockModel JumpWinterEarlyClock = MakeClockAt(1, 3, 1, 1200);
+	FMurimWeatherSeasonModel JumpWinterEarlyWeather(FMurimWeatherConfig{}, 20260101ULL);
+	JumpWinterEarlyWeather.ForceWeatherImmediate(EMurimWeatherState::Clear);
+	JumpWinterEarlyWeather.SyncAfterClockOverride(JumpWinterEarlyClock);
+	TestTrue(TEXT("T-CORE-11 SyncAfterClockOverride Winter Day 1 Tick 1200 SnowCover matches continuous Clear floor 0.0625"),
+		FMath::IsNearlyEqual(JumpWinterEarlyWeather.GetSnapshot().SnowCover, ContinuousWinterWeather.GetSnapshot().SnowCover, 1e-6)
+		&& FMath::IsNearlyEqual(JumpWinterEarlyWeather.GetSnapshot().SnowCover, 0.0625, 1e-6));
+
+	FMurimClockModel JumpWinterMidClock = MakeClockAt(1, 3, 3, 1200);
+	FMurimWeatherSeasonModel JumpWinterMidWeather(FMurimWeatherConfig{}, 20260101ULL);
+	JumpWinterMidWeather.ForceWeatherImmediate(EMurimWeatherState::Clear);
+	JumpWinterMidWeather.SyncAfterClockOverride(JumpWinterMidClock);
+	TestTrue(TEXT("T-CORE-11 SyncAfterClockOverride Winter Day 3 Tick 1200 SnowCover reaches ambient floor 0.25"),
+		FMath::IsNearlyEqual(JumpWinterMidWeather.GetSnapshot().SnowCover, 0.25, 1e-6));
+
+	// 6. Pause freeze check across all v0.1.1 curves
 	FMurimClockModel PauseClock = MakeClockAt(1, 0, 1, 600);
 	FMurimWeatherSeasonModel PauseWeather(FMurimWeatherConfig{}, 20260101ULL);
 	PauseWeather.SyncAfterClockOverride(PauseClock);

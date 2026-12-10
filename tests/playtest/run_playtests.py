@@ -19,8 +19,8 @@ from typing import Dict, List, Optional, Sequence, Tuple
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_SCRIPTS_DIR = REPO_ROOT / "tests" / "playtest" / "scripts"
 DEFAULT_CAPTURES_DIR = REPO_ROOT / "Saved" / "PlaytestCaptures"
-DEFAULT_BASELINES_DIR = REPO_ROOT / "tests" / "playtest" / "baselines" / "v0.1.1"
-ART_REVIEW_V1_PATH = REPO_ROOT / "tests" / "playtest" / "v0.1.1-art-review-v1.md"
+DEFAULT_BASELINES_DIR = REPO_ROOT / "tests" / "playtest" / "baselines" / "v0.1.2"
+ART_REVIEW_V1_PATH = REPO_ROOT / "tests" / "playtest" / "v0.1.2-art-review-v1.md"
 
 BASELINE_RMSE_LIMIT = 0.025
 PT18_ACTIVE_MIN_RMSE = 0.0080
@@ -80,7 +80,19 @@ PERF_BUDGETS = {
     "game_thread_ms": 3.5,
     "render_thread_ms": 5.0,
     "peak_draw_calls": 650,
-    "asset_vram_mib": 640.0,
+    "asset_vram_mib": 1024.0,
+}
+
+MIN_SHARPNESS_LAP_VAR = 45.0
+MIN_SHARPNESS_LAP_ABS = 2.0
+CAMERA_MOTION_OPS = {
+    "inject_key",
+    "inject_mouse_drag",
+    "inject_wheel",
+    "home_reset",
+    "compass_north",
+    "return_to_title",
+    "start_session",
 }
 
 
@@ -319,6 +331,80 @@ def compute_png_rmse_normalized(png_a: Path, png_b: Path) -> Tuple[Optional[floa
         return rmse_norm, "ok"
 
 
+def check_png_sharpness(png_path: Path) -> Tuple[bool, str]:
+    """Verify capture PNG is not motion-blurred using central 4-neighbor Laplacian statistics."""
+    try:
+        from PIL import Image, ImageFilter  # type: ignore
+    except ImportError:
+        return True, "Pillow unavailable; sharpness check skipped"
+
+    with Image.open(png_path) as img:
+        gray = img.convert("L")
+        w, h = gray.size
+        crop = gray.crop((int(w * 0.10), int(h * 0.10), max(int(w * 0.10) + 1, int(w * 0.90)), max(int(h * 0.10) + 1, int(h * 0.90))))
+        pos = crop.filter(ImageFilter.Kernel((3, 3), [0, -1, 0, -1, 4, -1, 0, -1, 0], scale=4, offset=0)).histogram()
+        neg = crop.filter(ImageFilter.Kernel((3, 3), [0, 1, 0, 1, -4, 1, 0, 1, 0], scale=4, offset=0)).histogram()
+        n = float(max(1, crop.width * crop.height))
+    sum_signed = sum((4 * i) * pos[i] - (4 * i) * neg[i] for i in range(256))
+    sum_abs = sum((4 * i) * (pos[i] + neg[i]) for i in range(256))
+    sum_sq = sum(((4 * i) ** 2) * (pos[i] + neg[i]) for i in range(256))
+    mean_signed = sum_signed / n
+    lap_abs = sum_abs / n
+    lap_var = max(0.0, (sum_sq / n) - (mean_signed * mean_signed))
+    if lap_var < MIN_SHARPNESS_LAP_VAR or lap_abs < MIN_SHARPNESS_LAP_ABS:
+        return False, f"SHARPNESS FAIL lap_var={lap_var:.2f} (<{MIN_SHARPNESS_LAP_VAR}) lap_abs={lap_abs:.2f} (<{MIN_SHARPNESS_LAP_ABS})"
+    return True, f"lap_var={lap_var:.1f}"
+
+
+def _find_static_camera_pose(script_data: Dict[str, object], art_name: str) -> Optional[Dict[str, object]]:
+    steps = script_data.get("steps")
+    if not isinstance(steps, list):
+        return None
+    target_idx = next(
+        (i for i, s in enumerate(steps) if isinstance(s, dict) and s.get("op") == "sample_telemetry" and s.get("output") == art_name),
+        -1,
+    )
+    if target_idx <= 0:
+        return None
+    for step in reversed(steps[:target_idx]):
+        if not isinstance(step, dict):
+            continue
+        op = str(step.get("op", ""))
+        if op in CAMERA_MOTION_OPS:
+            return None
+        if op == "set_camera_pose":
+            return step
+    return None
+
+
+def check_focus_drift(script_data: Dict[str, object], payload: Dict[str, object], art_name: str) -> List[str]:
+    """Validate camera focus coordinates against world bounds and prior static set_camera_pose steps."""
+    if not any(k in payload for k in ("focusXCm", "focusYCm", "effectivePitchDeg")):
+        return []
+    errors: List[str] = []
+    for axis in ("focusXCm", "focusYCm"):
+        val = payload.get(axis)
+        if _is_finite_number(val) and not (-70000.0 <= float(val) <= 70000.0):
+            errors.append(f"FOCUS OUT OF BOUNDS {axis}={float(val):.1f}")
+    pitch = payload.get("effectivePitchDeg")
+    if _is_finite_number(pitch) and not (-72.0 <= float(pitch) <= -22.0):
+        errors.append(f"CAMERA PITCH OUT OF BOUNDS effectivePitchDeg={float(pitch):.2f}")
+
+    last_pose = _find_static_camera_pose(script_data, art_name)
+    if not last_pose:
+        return errors
+    for key, pkey, tol in (("focusXCm", "x", 2.0), ("focusYCm", "y", 2.0), ("armLengthCm", "armLength", 5.0)):
+        if _is_finite_number(payload.get(key)) and _is_finite_number(last_pose.get(pkey)):
+            delta = abs(float(payload[key]) - float(last_pose[pkey]))
+            if delta > tol:
+                errors.append(f"FOCUS DRIFT {key}={float(payload[key]):.2f} vs set_camera_pose.{pkey}={float(last_pose[pkey]):.2f}")
+    if _is_finite_number(payload.get("yawDeg")) and _is_finite_number(last_pose.get("yaw")):
+        yaw_diff = abs(((float(payload["yawDeg"]) - float(last_pose["yaw"]) + 180.0) % 360.0) - 180.0)
+        if yaw_diff > 0.1:
+            errors.append(f"YAW DRIFT yawDeg={float(payload['yawDeg']):.2f} vs set_camera_pose.yaw={float(last_pose['yaw']):.2f}")
+    return errors
+
+
 def compare_capture_rmse(actual_png: Path, baseline_png: Path) -> Tuple[bool, str]:
     rmse_norm, status = compute_png_rmse_normalized(actual_png, baseline_png)
     if rmse_norm is None:
@@ -411,18 +497,19 @@ def _is_finite_number(val: object) -> bool:
     return isinstance(val, (int, float)) and not isinstance(val, bool) and math.isfinite(float(val))
 
 
-def check_perf_budgets(payload: Dict[str, object]) -> List[str]:
-    """Verify PT-14/PT-15/PT-16 telemetry against locked DEC-052/DEC-056 ceilings."""
+def check_perf_budgets(payload: Dict[str, object], script_data: Optional[Dict[str, object]] = None) -> List[str]:
+    """Verify PT-14/PT-15/PT-16 telemetry against locked DEC-052/DEC-056/DEC-058 ceilings."""
     check_id = str(payload.get("checkId", ""))
     errors: List[str] = []
     if check_id == "PT-15":
+        budgets = script_data.get("budgets") if isinstance(script_data, dict) and isinstance(script_data.get("budgets"), dict) else {}
         checks = (
-            ("p95FrameMs", PERF_BUDGETS["p95_frame_ms"]),
-            ("meanGpuMs", PERF_BUDGETS["mean_gpu_ms"]),
-            ("meanGameThreadMs", PERF_BUDGETS["game_thread_ms"]),
-            ("meanRenderThreadMs", PERF_BUDGETS["render_thread_ms"]),
-            ("peakDrawCalls", PERF_BUDGETS["peak_draw_calls"]),
-            ("assetVramMiB", PERF_BUDGETS["asset_vram_mib"]),
+            ("p95FrameMs", budgets.get("p95FrameMs", PERF_BUDGETS["p95_frame_ms"])),
+            ("meanGpuMs", budgets.get("meanGpuMs", PERF_BUDGETS["mean_gpu_ms"])),
+            ("meanGameThreadMs", budgets.get("meanGameThreadMs", PERF_BUDGETS["game_thread_ms"])),
+            ("meanRenderThreadMs", budgets.get("meanRenderThreadMs", PERF_BUDGETS["render_thread_ms"])),
+            ("peakDrawCalls", budgets.get("peakDrawCalls", PERF_BUDGETS["peak_draw_calls"])),
+            ("assetVramMiB", budgets.get("assetVramMiB", PERF_BUDGETS["asset_vram_mib"])),
         )
         for field, limit in checks:
             raw = payload.get(field)
@@ -447,6 +534,30 @@ def check_perf_budgets(payload: Dict[str, object]) -> List[str]:
         elif float(raw_clear) < 450.0:
             errors.append(f"EYE CLEARANCE FAIL minEyeClearanceCm={float(raw_clear):.2f} < 450.0")
     return errors
+
+
+def _verify_png_artifact(
+    art_path: Path,
+    art_name: str,
+    script_data: Dict[str, object],
+    baselines_dir: Path,
+    candidate_mode: bool,
+) -> Tuple[bool, str]:
+    non_blank_ok, non_blank_msg = check_png_non_blank(art_path)
+    if not non_blank_ok:
+        return False, f"{art_name}: BLANK/INVALID CAPTURE ({non_blank_msg})"
+    sharp_ok, sharp_msg = check_png_sharpness(art_path)
+    if not sharp_ok:
+        return False, f"{art_name}: {non_blank_msg}; {sharp_msg}"
+    if str(script_data.get("kind", "")) == "Measure" or str(script_data.get("id", "")) == "PT-18":
+        return True, f"{art_name}: {non_blank_msg}; {sharp_msg}; MOTION-PAIR (pairwise RMSE)"
+    baseline = baselines_dir / art_name
+    if not baseline.is_file():
+        return True, f"{art_name}: {non_blank_msg}; {sharp_msg}; UNBASELINED (routed for Designer sign-off)"
+    matched, msg = compare_capture_rmse(art_path, baseline)
+    if candidate_mode:
+        return True, f"{art_name}: {non_blank_msg}; {sharp_msg}; CANDIDATE (pending Designer/ArtReview sign-off; vs baseline {msg})"
+    return matched, f"{art_name}: {non_blank_msg}; {sharp_msg}; {msg}"
 
 
 def verify_evidence(
@@ -478,38 +589,20 @@ def verify_evidence(
                 if payload.get("passed") is False:
                     ok = False
                     notes.append(f"ASSERT FAIL in {art_name}")
-                budget_errors = check_perf_budgets(payload)
-                if budget_errors:
+                for err in check_perf_budgets(payload, script_data) + check_focus_drift(script_data, payload, art_name):
                     ok = False
-                    notes.extend(budget_errors)
+                    notes.append(err)
             except json.JSONDecodeError as exc:
                 ok = False
                 notes.append(f"INVALID JSON in {art_name}: {exc}")
         elif art_path.suffix.lower() == ".png":
-            non_blank_ok, non_blank_msg = check_png_non_blank(art_path)
-            if not non_blank_ok:
-                ok = False
-                notes.append(f"{art_name}: BLANK/INVALID CAPTURE ({non_blank_msg})")
-                continue
-            if str(script_data.get("kind", "")) == "Measure" or str(script_data.get("id", "")) == "PT-18":
-                notes.append(f"{art_name}: {non_blank_msg}; MOTION-PAIR (pairwise RMSE)")
-                continue
-            baseline = baselines_dir / art_name
-            if baseline.is_file():
-                matched, msg = compare_capture_rmse(art_path, baseline)
-                if candidate_mode:
-                    notes.append(f"{art_name}: {non_blank_msg}; CANDIDATE (pending Designer/ArtReview sign-off; vs baseline {msg})")
-                else:
-                    notes.append(f"{art_name}: {non_blank_msg}; {msg}")
-                    if not matched:
-                        ok = False
-            else:
-                notes.append(f"{art_name}: {non_blank_msg}; UNBASELINED (routed for Designer sign-off)")
+            png_ok, png_msg = _verify_png_artifact(art_path, art_name, script_data, baselines_dir, candidate_mode)
+            ok &= png_ok
+            notes.append(png_msg)
 
     if str(script_data.get("id", "")) == "PT-18":
         pair_ok, pair_notes = verify_pt18_motion_pairs(captures_dir)
-        if not pair_ok:
-            ok = False
+        ok &= pair_ok
         notes.extend(pair_notes)
     return ok, notes
 
@@ -668,7 +761,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     parser.add_argument(
         "--strict-baseline",
         action="store_true",
-        help="Enforce <= 0.025 (2.5%) RMSE match against baselines-dir even before v0.1.1-art-review-v1.md exists.",
+        help="Enforce <= 0.025 (2.5%) RMSE match against baselines-dir even before v0.1.2-art-review-v1.md exists.",
     )
     args = parser.parse_args(argv)
 

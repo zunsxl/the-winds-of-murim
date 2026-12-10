@@ -167,6 +167,16 @@ double ComputeWarmFloraYellowing(EMurimSeason Season, double SeasonDays)
 	return 0.0;
 }
 
+double ComputeWinterAmbientSnowFloor(const FMurimWeatherConfig& Cfg, double SeasonDays)
+{
+	if (Cfg.SnowWinterAmbientRampDays <= 0.0)
+	{
+		return MurimCoreMath::Clamp(Cfg.SnowWinterAmbientFloorMax, 0.0, 1.0);
+	}
+	return Cfg.SnowWinterAmbientFloorMax *
+	       MurimCoreMath::Clamp(SeasonDays / Cfg.SnowWinterAmbientRampDays, 0.0, 1.0);
+}
+
 double ComputeWindGustStrength(const FMurimWeatherConfig& Cfg, double WindStrength, double WindTime)
 {
 	const double Primary = 0.5 + 0.5 * MurimCoreMath::LutSinNormalized(WindTime * 0.105);
@@ -338,6 +348,11 @@ void FMurimWeatherSeasonModel::SyncAfterClockOverride(const FMurimClockModel& Cl
 		if (CurrentWeather == EMurimWeatherState::Rain || TargetWeather == EMurimWeatherState::Rain)
 		{
 			ForceWeatherImmediate(EMurimWeatherState::OvercastMist);
+		}
+		const double AmbientFloor = ComputeWinterAmbientSnowFloor(Config, Clock.GetSeasonElapsedDays());
+		if (Snapshot.SnowCover < AmbientFloor)
+		{
+			Snapshot.SnowCover = AmbientFloor;
 		}
 	}
 	Snapshot.bSimulationPaused = Clock.IsPaused();
@@ -563,9 +578,7 @@ void FMurimWeatherSeasonModel::UpdateWetnessAndSnow(EMurimSeason Season, double 
 
 	if (Season == EMurimSeason::Winter)
 	{
-		const double AmbientFloor =
-		    Config.SnowWinterAmbientFloorMax *
-		    MurimCoreMath::Clamp(SeasonElapsedDays / Config.SnowWinterAmbientRampDays, 0.0, 1.0);
+		const double AmbientFloor = ComputeWinterAmbientSnowFloor(Config, SeasonElapsedDays);
 		if (ActiveState == EMurimWeatherState::Snow)
 		{
 			Snapshot.SnowCover = MurimCoreMath::Clamp(Snapshot.SnowCover + Config.SnowGainPerTick, 0.0, 1.0);
