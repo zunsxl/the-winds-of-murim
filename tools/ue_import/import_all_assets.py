@@ -303,27 +303,27 @@ def build_manifests(include_ui: bool = False) -> Tuple[List[TextureSpec], List[M
         # ART-016 Weeping Willows (LOD1 ~45%, LOD2 ~18%, preserve UCP_ + upward normals)
         MeshSpec("Staging/Meshes/Foliage/SM_Tree_Willow_01.fbx", "/Game/Environment/Assets/Foliage", expected_height_m=12.5, nanite=False, generate_lods=True, preserve_custom_collision=True),
         MeshSpec("Staging/Meshes/Foliage/SM_Tree_Willow_02.fbx", "/Game/Environment/Assets/Foliage", expected_height_m=10.0, nanite=False, generate_lods=True, preserve_custom_collision=True),
-        # ART-006 Groundcover (5 variants: no collision, preserve upward normals)
-        MeshSpec("Staging/Meshes/Foliage/SM_Groundcover_Grass_01.fbx", "/Game/Environment/Assets/Foliage", expected_height_m=0.65, nanite=False, collision_profile="NoCollision"),
-        MeshSpec("Staging/Meshes/Foliage/SM_Groundcover_ClearingTurf_01.fbx", "/Game/Environment/Assets/Foliage", expected_height_m=0.24, nanite=False, collision_profile="NoCollision"),
-        MeshSpec("Staging/Meshes/Foliage/SM_Groundcover_Wildflower_01.fbx", "/Game/Environment/Assets/Foliage", expected_height_m=0.48, nanite=False, collision_profile="NoCollision"),
-        MeshSpec("Staging/Meshes/Foliage/SM_Groundcover_Reed_01.fbx", "/Game/Environment/Assets/Foliage", expected_height_m=1.50, nanite=False, collision_profile="NoCollision"),
-        MeshSpec("Staging/Meshes/Foliage/SM_Groundcover_Shrub_01.fbx", "/Game/Environment/Assets/Foliage", expected_height_m=1.20, nanite=False, collision_profile="NoCollision"),
-        # ART-007 Rocks, Cliffs & Scree (6 variants: Nanite OFF, LOD1 ~45%, LOD2 ~18%, preserve UCX_, MurimTerrain)
+        # ART-006 Groundcover (5 variants: no collision, distance_field_scale=0.0 so bank grass/reeds never trigger MDF water foam!)
+        MeshSpec("Staging/Meshes/Foliage/SM_Groundcover_Grass_01.fbx", "/Game/Environment/Assets/Foliage", expected_height_m=0.65, nanite=False, collision_profile="NoCollision", distance_field_scale=0.0),
+        MeshSpec("Staging/Meshes/Foliage/SM_Groundcover_ClearingTurf_01.fbx", "/Game/Environment/Assets/Foliage", expected_height_m=0.24, nanite=False, collision_profile="NoCollision", distance_field_scale=0.0),
+        MeshSpec("Staging/Meshes/Foliage/SM_Groundcover_Wildflower_01.fbx", "/Game/Environment/Assets/Foliage", expected_height_m=0.48, nanite=False, collision_profile="NoCollision", distance_field_scale=0.0),
+        MeshSpec("Staging/Meshes/Foliage/SM_Groundcover_Reed_01.fbx", "/Game/Environment/Assets/Foliage", expected_height_m=1.50, nanite=False, collision_profile="NoCollision", distance_field_scale=0.0),
+        MeshSpec("Staging/Meshes/Foliage/SM_Groundcover_Shrub_01.fbx", "/Game/Environment/Assets/Foliage", expected_height_m=1.20, nanite=False, collision_profile="NoCollision", distance_field_scale=0.0),
+        # ART-007 Rocks, Cliffs & Scree (6 variants: Nanite OFF, LOD1 ~45%, LOD2 ~18%, preserve UCX_, MurimTerrain, MDF=1.0 for boulder foam collars)
         MeshSpec("Staging/Meshes/Rocks/SM_Rock_Cliff_01.fbx", "/Game/Environment/Assets/Rocks", expected_height_m=20.0, nanite=False, generate_lods=True, collision_profile="MurimTerrain", preserve_custom_collision=True),
         MeshSpec("Staging/Meshes/Rocks/SM_Rock_Cliff_02.fbx", "/Game/Environment/Assets/Rocks", expected_height_m=14.0, nanite=False, generate_lods=True, collision_profile="MurimTerrain", preserve_custom_collision=True),
         MeshSpec("Staging/Meshes/Rocks/SM_Rock_Boulder_01.fbx", "/Game/Environment/Assets/Rocks", expected_height_m=3.2, nanite=False, generate_lods=True, collision_profile="MurimTerrain", preserve_custom_collision=True),
         MeshSpec("Staging/Meshes/Rocks/SM_Rock_Boulder_02.fbx", "/Game/Environment/Assets/Rocks", expected_height_m=1.9, nanite=False, generate_lods=True, collision_profile="MurimTerrain", preserve_custom_collision=True),
         MeshSpec("Staging/Meshes/Rocks/SM_Rock_Scree_01.fbx", "/Game/Environment/Assets/Rocks", expected_height_m=3.5, nanite=False, generate_lods=True, collision_profile="MurimTerrain", preserve_custom_collision=True),
         MeshSpec("Staging/Meshes/Rocks/SM_Rock_Scree_02.fbx", "/Game/Environment/Assets/Rocks", expected_height_m=2.2, nanite=False, generate_lods=True, collision_profile="MurimTerrain", preserve_custom_collision=True),
-        # ART-017 Woodland Floor Debris & Shoreline Cobbles
-        MeshSpec("Staging/Meshes/Debris/SM_Debris_Fern_01.fbx", "/Game/Environment/Assets/Debris", expected_height_m=0.65, nanite=False, collision_profile="NoCollision"),
+        # ART-017 Woodland Floor Debris & Shoreline Cobbles (distance_field_scale=0.0 on small cobbles/ferns/stones so shallow cobbles never trigger MDF whitewater!)
+        MeshSpec("Staging/Meshes/Debris/SM_Debris_Fern_01.fbx", "/Game/Environment/Assets/Debris", expected_height_m=0.65, nanite=False, collision_profile="NoCollision", distance_field_scale=0.0),
         MeshSpec("Staging/Meshes/Debris/SM_Debris_FallenLog_01.fbx", "/Game/Environment/Assets/Debris", expected_height_m=0.75, nanite=False, collision_profile="MurimTerrain", preserve_custom_collision=True),
-        MeshSpec("Staging/Meshes/Debris/SM_Debris_GroundStone_01.fbx", "/Game/Environment/Assets/Debris", expected_height_m=0.55, nanite=False, collision_profile="NoCollision"),
-        MeshSpec("Staging/Meshes/Debris/SM_Debris_CobbleScatter_01.fbx", "/Game/Environment/Assets/Debris", expected_height_m=0.28, nanite=False, collision_profile="NoCollision"),
-        # ART-018 Calm-Pool Aquatic Flora
-        MeshSpec("Staging/Meshes/Aquatic/SM_Aquatic_WaterLily_01.fbx", "/Game/Environment/Assets/Aquatic", expected_height_m=0.22, nanite=False, collision_profile="NoCollision"),
-        MeshSpec("Staging/Meshes/Aquatic/SM_Aquatic_SubmergedRush_01.fbx", "/Game/Environment/Assets/Aquatic", expected_height_m=0.40, nanite=False, collision_profile="NoCollision"),
+        MeshSpec("Staging/Meshes/Debris/SM_Debris_GroundStone_01.fbx", "/Game/Environment/Assets/Debris", expected_height_m=0.55, nanite=False, collision_profile="NoCollision", distance_field_scale=0.0),
+        MeshSpec("Staging/Meshes/Debris/SM_Debris_CobbleScatter_01.fbx", "/Game/Environment/Assets/Debris", expected_height_m=0.28, nanite=False, collision_profile="NoCollision", distance_field_scale=0.0),
+        # ART-018 Calm-Pool Aquatic Flora (distance_field_scale=0.0 so lily pads & submerged rushes never trigger whitewater foam!)
+        MeshSpec("Staging/Meshes/Aquatic/SM_Aquatic_WaterLily_01.fbx", "/Game/Environment/Assets/Aquatic", expected_height_m=0.22, nanite=False, collision_profile="NoCollision", distance_field_scale=0.0),
+        MeshSpec("Staging/Meshes/Aquatic/SM_Aquatic_SubmergedRush_01.fbx", "/Game/Environment/Assets/Aquatic", expected_height_m=0.40, nanite=False, collision_profile="NoCollision", distance_field_scale=0.0),
     ]
 
     return textures, meshes, fonts
