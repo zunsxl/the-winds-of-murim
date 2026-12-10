@@ -136,6 +136,7 @@ struct FDirLightDriveParams
 	float OcclusionMaskDarkness = 0.55f;
 	float VolumetricScatteringIntensity = 1.55f;
 	float SpecularScale = 1.0f;
+	float LightSourceAngle = -1.0f;
 };
 
 void ClampDirectionZ(FVector& SourceDir, float TargetZ)
@@ -157,32 +158,8 @@ void ClampDirectionZ(FVector& SourceDir, float TargetZ)
 	SourceDir.Z = ClampedZ;
 }
 
-void ApplyLightShaftAndSpecularSettings(ULightComponent* LightComp, const FDirLightDriveParams& Params, bool bActive)
+void ApplyDirectionalLightShafts(UDirectionalLightComponent* DirComp, const FDirLightDriveParams& Params, bool bActive)
 {
-	if (!FMath::IsNearlyEqual(LightComp->SpecularScale, Params.SpecularScale, 1e-4f))
-	{
-		// UE5.8 SetSpecularScale() clamps to [0, 1]; assign SpecularScale directly so LightSceneProxyDesc receives > 1.0.
-		LightComp->SpecularScale = Params.SpecularScale;
-		LightComp->MarkRenderStateDirty();
-	}
-	const float TargetVolScatter = bActive ? Params.VolumetricScatteringIntensity : 0.0f;
-	if (!FMath::IsNearlyEqual(LightComp->VolumetricScatteringIntensity, TargetVolScatter, 1e-4f))
-	{
-		LightComp->SetVolumetricScatteringIntensity(TargetVolScatter);
-	}
-	if (!FMath::IsNearlyEqual(LightComp->BloomThreshold, Params.BloomThreshold, 1e-4f))
-	{
-		LightComp->SetBloomThreshold(Params.BloomThreshold);
-	}
-	if (LightComp->BloomTint != Params.BloomTint)
-	{
-		LightComp->SetBloomTint(Params.BloomTint);
-	}
-	UDirectionalLightComponent* DirComp = Cast<UDirectionalLightComponent>(LightComp);
-	if (!DirComp)
-	{
-		return;
-	}
 	const bool bAllowAtmo = bActive && Params.bAllowAtmosphereSunLight;
 	if (static_cast<bool>(DirComp->bAtmosphereSunLight) != bAllowAtmo)
 	{
@@ -211,6 +188,38 @@ void ApplyLightShaftAndSpecularSettings(ULightComponent* LightComp, const FDirLi
 	if (!FMath::IsNearlyEqual(DirComp->OcclusionDepthRange, 160000.0f, 1.0f))
 	{
 		DirComp->SetOcclusionDepthRange(160000.0f);
+	}
+	if (Params.LightSourceAngle > 0.0f &&
+	    !FMath::IsNearlyEqual(DirComp->LightSourceAngle, Params.LightSourceAngle, 1e-4f))
+	{
+		DirComp->SetLightSourceAngle(Params.LightSourceAngle);
+	}
+}
+
+void ApplyLightShaftAndSpecularSettings(ULightComponent* LightComp, const FDirLightDriveParams& Params, bool bActive)
+{
+	if (!FMath::IsNearlyEqual(LightComp->SpecularScale, Params.SpecularScale, 1e-4f))
+	{
+		// UE5.8 SetSpecularScale() clamps to [0, 1]; assign SpecularScale directly so LightSceneProxyDesc receives > 1.0.
+		LightComp->SpecularScale = Params.SpecularScale;
+		LightComp->MarkRenderStateDirty();
+	}
+	const float TargetVolScatter = bActive ? Params.VolumetricScatteringIntensity : 0.0f;
+	if (!FMath::IsNearlyEqual(LightComp->VolumetricScatteringIntensity, TargetVolScatter, 1e-4f))
+	{
+		LightComp->SetVolumetricScatteringIntensity(TargetVolScatter);
+	}
+	if (!FMath::IsNearlyEqual(LightComp->BloomThreshold, Params.BloomThreshold, 1e-4f))
+	{
+		LightComp->SetBloomThreshold(Params.BloomThreshold);
+	}
+	if (LightComp->BloomTint != Params.BloomTint)
+	{
+		LightComp->SetBloomTint(Params.BloomTint);
+	}
+	if (UDirectionalLightComponent* DirComp = Cast<UDirectionalLightComponent>(LightComp))
+	{
+		ApplyDirectionalLightShafts(DirComp, Params, bActive);
 	}
 }
 
@@ -373,6 +382,7 @@ void DriveCelestialLights(ADirectionalLight* SunLight, ADirectionalLight* MoonLi
 	MoonParams.MinUpZ = (W.Night > 0.001f) ? 0.44f : -1.0f; // [26.1, 32.7] deg elevation for crisp water specular
 	MoonParams.MaxUpZ = (W.Night > 0.001f) ? 0.54f : 1.0f;
 	MoonParams.bAllowAtmosphereSunLight = false;
+	MoonParams.LightSourceAngle = 1.8f;
 	ApplyDirectionalLight(MoonLight, Snapshot.MoonDirection, MoonParams);
 }
 
@@ -947,6 +957,30 @@ void UMurimTimeWeatherSubsystem::PushSnapshotToMpc()
 	bHasPushedMpcSnapshot = true;
 }
 
+namespace
+{
+void UpdateCanopyShaftsTransform(AActor* CanopyActor, const FMurimVec3& RawSunDir, bool bShowShafts)
+{
+	if (!CanopyActor)
+	{
+		return;
+	}
+	const bool bShouldHide = !bShowShafts;
+	if (CanopyActor->IsHidden() != bShouldHide)
+	{
+		CanopyActor->SetActorHiddenInGame(bShouldHide);
+	}
+	const FVector SunDir =
+	    FVector(static_cast<float>(RawSunDir.X), static_cast<float>(RawSunDir.Y), static_cast<float>(RawSunDir.Z))
+	        .GetSafeNormal(UE_SMALL_NUMBER, FVector::UpVector);
+	const FRotator TargetShaftRot = (-SunDir).Rotation();
+	if (!CanopyActor->GetActorRotation().Equals(TargetShaftRot, 1e-4f))
+	{
+		CanopyActor->SetActorRotation(TargetShaftRot);
+	}
+}
+} // namespace
+
 void UMurimTimeWeatherSubsystem::UpdateLightingAndVfx()
 {
 	const FMurimWorldEnvironmentSnapshot& S = WeatherModel.GetSnapshot();
@@ -958,15 +992,8 @@ void UMurimTimeWeatherSubsystem::UpdateLightingAndVfx()
 	DriveHeightFog(CachedHeightFog.Get(), W, CachedMpcSnapshot);
 	DriveLocalFogVolumes(W.Day, W.Dawn, W.Dusk, W.Night);
 
-	if (AActor* CanopyActor = CachedCanopyShaftsActor.Get())
-	{
-		const bool bShowShafts = (CachedMpcSnapshot.SunbeamIntensity > 0.05f && W.Day > 0.15f);
-		const bool bShouldHide = !bShowShafts;
-		if (CanopyActor->IsHidden() != bShouldHide)
-		{
-			CanopyActor->SetActorHiddenInGame(bShouldHide);
-		}
-	}
+	UpdateCanopyShaftsTransform(CachedCanopyShaftsActor.Get(), S.SunDirection,
+	                            CachedMpcSnapshot.SunbeamIntensity > 0.05f && W.Day > 0.15f);
 
 	if (const AMurimCameraRig* Rig = ResolveCameraRigCached())
 	{

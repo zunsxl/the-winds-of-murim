@@ -18,10 +18,31 @@
 #include "MurimClockModel.h"
 #include "MurimWeatherSeasonModel.h"
 #include "NiagaraComponent.h"
+#include "NiagaraDataSet.h"
+#include "NiagaraDataSetAccessor.h"
+#include "NiagaraEmitter.h"
+#include "NiagaraEmitterHandle.h"
+#include "NiagaraEmitterInstance.h"
 #include "NiagaraParameterStore.h"
+#include "NiagaraRibbonRendererProperties.h"
+#include "NiagaraScript.h"
+#include "NiagaraSpriteRendererProperties.h"
+#include "NiagaraSystem.h"
+#include "NiagaraSystemInstance.h"
+#include "NiagaraSystemInstanceController.h"
 #include "NiagaraTypes.h"
+#include "Misc/App.h"
 #include "Settings/MurimUserSettings.h"
+#include "Camera/MurimPlayerController.h"
+#include "Core/MurimGameMode.h"
+#include "HAL/FileManager.h"
+#include "Materials/MaterialInterface.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
+#include "Modules/ModuleManager.h"
 #include "Tests/Runtime/MurimTestWorldHelper.h"
+#include "UObject/StructOnScope.h"
+#include "UObject/UnrealType.h"
 
 namespace
 {
@@ -693,5 +714,425 @@ bool FMurimLightingShaftsLocalFogT14Test::RunTest(const FString& Parameters)
 	TestEqual(TEXT("T-ENG-14 Unchanged ticks trigger zero redundant MarkRenderStateDirty() calls"),
 	          TW->GetLocalFogDirtyUpdateCount(), DirtyCountBefore);
 #endif
+	return true;
+}
+
+namespace
+{
+#if WITH_EDITOR
+UNiagaraSystem* InvokeBuildNiagaraSystemT16(
+	FAutomationTestBase& Test,
+	const FString& PackagePath,
+	const FString& SystemKind,
+	int32 MaxParticles)
+{
+	FModuleManager::Get().LoadModule(TEXT("MurimEditor"));
+	UClass* BuilderClass = LoadObject<UClass>(nullptr, TEXT("/Script/MurimEditor.MurimVfxBuilderLibrary"));
+	if (!BuilderClass)
+	{
+		Test.AddError(TEXT("T-ENG-16 Failed to load /Script/MurimEditor.MurimVfxBuilderLibrary"));
+		return nullptr;
+	}
+	UFunction* BuildFn = BuilderClass->FindFunctionByName(TEXT("BuildWeatherNiagaraSystem"));
+	if (!BuildFn || !BuildFn->GetReturnProperty())
+	{
+		Test.AddError(TEXT("T-ENG-16 Missing BuildWeatherNiagaraSystem UFunction"));
+		return nullptr;
+	}
+	FStructOnScope FuncParams(BuildFn);
+	if (const FStrProperty* PkgProp = CastField<FStrProperty>(BuildFn->FindPropertyByName(TEXT("PackagePath"))))
+	{
+		PkgProp->SetPropertyValue_InContainer(FuncParams.GetStructMemory(), PackagePath);
+	}
+	if (const FStrProperty* KindProp = CastField<FStrProperty>(BuildFn->FindPropertyByName(TEXT("SystemKind"))))
+	{
+		KindProp->SetPropertyValue_InContainer(FuncParams.GetStructMemory(), SystemKind);
+	}
+	if (const FObjectPropertyBase* MatProp = CastField<FObjectPropertyBase>(BuildFn->FindPropertyByName(TEXT("PrimaryMaterial"))))
+	{
+		UMaterialInterface* DefMat = LoadObject<UMaterialInterface>(nullptr, TEXT("/Engine/EngineMaterials/DefaultMaterial.DefaultMaterial"));
+		MatProp->SetObjectPropertyValue_InContainer(FuncParams.GetStructMemory(), DefMat);
+	}
+	if (const FIntProperty* MaxProp = CastField<FIntProperty>(BuildFn->FindPropertyByName(TEXT("MaxParticles"))))
+	{
+		MaxProp->SetPropertyValue_InContainer(FuncParams.GetStructMemory(), MaxParticles);
+	}
+	BuilderClass->GetDefaultObject()->ProcessEvent(BuildFn, FuncParams.GetStructMemory());
+	if (const FObjectPropertyBase* RetProp = CastField<FObjectPropertyBase>(BuildFn->GetReturnProperty()))
+	{
+		return Cast<UNiagaraSystem>(RetProp->GetObjectPropertyValue_InContainer(FuncParams.GetStructMemory()));
+	}
+	return nullptr;
+}
+
+UNiagaraComponent* SpawnSoloNiagaraT16(UWorld* World, UNiagaraSystem* Sys, float SpawnScale, int32 Ticks)
+{
+	AActor* Host = World->SpawnActor<AActor>();
+	USceneComponent* Root = NewObject<USceneComponent>(Host);
+	Root->RegisterComponent();
+	Host->SetRootComponent(Root);
+
+	UNiagaraComponent* Comp = NewObject<UNiagaraComponent>(Host);
+	Comp->SetupAttachment(Root);
+	Comp->SetAsset(Sys);
+	Comp->SetForceSolo(true);
+	Comp->SetAutoDestroy(false);
+	Comp->RegisterComponent();
+	Comp->SetVariableFloat(FName(TEXT("User.SpawnRateScale")), SpawnScale);
+	Comp->SetVariableFloat(FName(TEXT("User.SimulationSpeed")), 1.0f);
+	Comp->SetVariableVec3(FName(TEXT("User.WindVector")), FVector(1.0, 0.25, 0.0));
+	Comp->Activate(true);
+	Comp->AdvanceSimulation(Ticks, 0.05f);
+	return Comp;
+}
+
+const FNiagaraDataSet* FindEmitterDataSetT16(UNiagaraComponent* Comp, const TCHAR* EmitterName)
+{
+	FNiagaraSystemInstanceControllerPtr Controller = Comp ? Comp->GetSystemInstanceController() : nullptr;
+	FNiagaraSystemInstance* SysInst = Controller.IsValid() ? Controller->GetSystemInstance_Unsafe() : nullptr;
+	if (!SysInst)
+	{
+		return nullptr;
+	}
+	for (const FNiagaraEmitterInstanceRef& EmitterInst : SysInst->GetEmitters())
+	{
+		if (!EmitterName || EmitterName[0] == TEXT('\0') || EmitterInst->GetEmitterHandle().GetName().ToString().Contains(EmitterName))
+		{
+			return &EmitterInst->GetParticleData();
+		}
+	}
+	return nullptr;
+}
+
+bool IsScriptCompiledOkT16(const UNiagaraScript* Script)
+{
+	if (!Script)
+	{
+		return false;
+	}
+	const ENiagaraScriptCompileStatus Status = Script->GetLastCompileStatus();
+	return Status == ENiagaraScriptCompileStatus::NCS_UpToDate
+	    || Status == ENiagaraScriptCompileStatus::NCS_UpToDateWithWarnings
+	    || Status == ENiagaraScriptCompileStatus::NCS_ComputeUpToDateWithWarnings;
+}
+
+bool HasScriptAttributeT16(const UNiagaraScript* Script, const TCHAR* AttrName)
+{
+	if (!Script)
+	{
+		return false;
+	}
+	return Script->GetVMExecutableData().Attributes.ContainsByPredicate(
+		[AttrName](const FNiagaraVariableBase& Var) { return Var.GetName().ToString().Contains(AttrName); });
+}
+
+void VerifySimulatedSubUvT16(FAutomationTestBase& Test, UWorld* World, UNiagaraSystem* Sys, const FString& Kind)
+{
+	if (!FApp::CanEverRender())
+	{
+		return;
+	}
+	UNiagaraComponent* Comp = SpawnSoloNiagaraT16(World, Sys, 2.0f, 20);
+	const FNiagaraDataSet* DataSet = FindEmitterDataSetT16(Comp, TEXT(""));
+	const FNiagaraDataBuffer* Buffer = DataSet ? DataSet->GetCurrentData() : nullptr;
+	const int32 NumInstances = Buffer ? static_cast<int32>(Buffer->GetNumInstances()) : 0;
+	Test.TestTrue(*FString::Printf(TEXT("T-ENG-16 %s spawned particles > 8"), *Kind), NumInstances > 8);
+	if (!DataSet || NumInstances <= 8)
+	{
+		return;
+	}
+	auto SubUvReader = FNiagaraDataSetAccessor<float>::CreateReader(*DataSet, FName(TEXT("SubImageIndex")));
+	auto FacingReader = FNiagaraDataSetAccessor<FVector3f>::CreateReader(*DataSet, FName(TEXT("SpriteFacing")));
+	TSet<int32> SeenFrames;
+	const FVector3f FirstFacing = FacingReader.GetSafe(0, FVector3f::ZeroVector);
+	float MaxFacingDiff = 0.0f;
+	for (int32 i = 0; i < NumInstances; ++i)
+	{
+		const int32 RoundedSub = FMath::RoundToInt(SubUvReader.GetSafe(i, 0.0f));
+		SeenFrames.Add(RoundedSub);
+		MaxFacingDiff = FMath::Max(MaxFacingDiff, (FacingReader.GetSafe(i, FirstFacing) - FirstFacing).Size());
+	}
+	Test.TestTrue(*FString::Printf(TEXT("T-ENG-16 %s varies SubImageIndex"), *Kind), SeenFrames.Num() >= 2);
+	Test.TestTrue(*FString::Printf(TEXT("T-ENG-16 %s varies 3D SpriteFacing"), *Kind), MaxFacingDiff > 0.05f);
+}
+
+bool VerifySubUvAndCurlSystemT16(FAutomationTestBase& Test, UWorld* World, const FString& PkgPath, const FString& Kind)
+{
+	UNiagaraSystem* Sys = InvokeBuildNiagaraSystemT16(Test, PkgPath, Kind, 128);
+	Test.TestNotNull(*FString::Printf(TEXT("T-ENG-16 Built %s"), *Kind), Sys);
+	if (!Sys || Sys->GetEmitterHandles().IsEmpty())
+	{
+		return false;
+	}
+	const FVersionedNiagaraEmitterData* Data = Sys->GetEmitterHandles()[0].GetEmitterData();
+	bool bCustomFacing = false;
+	bool bGrid2x2 = false;
+	if (Data)
+	{
+		for (const UNiagaraRendererProperties* Props : Data->GetRenderers())
+		{
+			if (const UNiagaraSpriteRendererProperties* Sprite = Cast<UNiagaraSpriteRendererProperties>(Props))
+			{
+				bCustomFacing |= (Sprite->FacingMode == ENiagaraSpriteFacingMode::CustomFacingVector
+				                  && Sprite->Alignment == ENiagaraSpriteAlignment::CustomAlignment);
+				bGrid2x2 |= Sprite->SubImageSize.Equals(FVector2D(2.0, 2.0), 0.01);
+			}
+		}
+	}
+	Test.TestTrue(*FString::Printf(TEXT("T-ENG-16 %s uses CustomFacingVector + CustomAlignment"), *Kind), bCustomFacing);
+	Test.TestTrue(*FString::Printf(TEXT("T-ENG-16 %s uses 2x2 SubUV atlas"), *Kind), bGrid2x2);
+
+	const UNiagaraScript* SpawnScript = Data ? Data->SpawnScriptProps.Script.Get() : nullptr;
+	const UNiagaraScript* UpdateScript = Data ? Data->UpdateScriptProps.Script.Get() : nullptr;
+	Test.TestTrue(*FString::Printf(TEXT("T-ENG-16 %s Spawn/Update scripts compiled"), *Kind),
+	              IsScriptCompiledOkT16(SpawnScript) && IsScriptCompiledOkT16(UpdateScript));
+	Test.TestTrue(*FString::Printf(TEXT("T-ENG-16 %s compiled SubImageIndex & 3D SpriteFacing"), *Kind),
+	              HasScriptAttributeT16(SpawnScript, TEXT("SubImageIndex"))
+	                  && HasScriptAttributeT16(UpdateScript, TEXT("SpriteFacing")));
+#if WITH_EDITORONLY_DATA
+	const FString SpawnHlsl = SpawnScript ? SpawnScript->GetVMExecutableData().LastHlslTranslation : FString();
+	const FString UpdateHlsl = UpdateScript ? UpdateScript->GetVMExecutableData().LastHlslTranslation : FString();
+	Test.TestTrue(*FString::Printf(TEXT("T-ENG-16 %s Spawn HLSL randomizes SubImageIndex"), *Kind),
+	              SpawnHlsl.Contains(TEXT("SubImageIndex")) && SpawnHlsl.Contains(TEXT("floor(")));
+	Test.TestTrue(*FString::Printf(TEXT("T-ENG-16 %s Update HLSL drives 3D curl-banked SpriteFacing"), *Kind),
+	              UpdateHlsl.Contains(TEXT("SpriteFacing")) && UpdateHlsl.Contains(TEXT("sin(")));
+#endif
+	VerifySimulatedSubUvT16(Test, World, Sys, Kind);
+	return bCustomFacing && bGrid2x2;
+}
+
+bool VerifyWindRibbonSystemT16(FAutomationTestBase& Test, UWorld* World)
+{
+	UNiagaraSystem* Sys = InvokeBuildNiagaraSystemT16(Test, TEXT("/Temp/T_ENG_16/NS_WindGustStreaks"), TEXT("WindGustStreaks"), 180);
+	Test.TestNotNull(TEXT("T-ENG-16 Built WindGustStreaks"), Sys);
+	if (!Sys)
+	{
+		return false;
+	}
+	bool bHasRibbonRenderer = false;
+	bool bLeaderSuppressed = false;
+	bool bEventLinked = false;
+	FGuid LeaderId;
+	for (const FNiagaraEmitterHandle& Handle : Sys->GetEmitterHandles())
+	{
+		const FVersionedNiagaraEmitterData* Data = Handle.GetEmitterData();
+		if (!Data)
+		{
+			continue;
+		}
+		if (Handle.GetName().ToString().Contains(TEXT("Leaders")))
+		{
+			LeaderId = Handle.GetId();
+			bLeaderSuppressed = !Data->UpdateScriptProps.EventGenerators.IsEmpty();
+			for (const UNiagaraRendererProperties* R : Data->GetRenderers())
+			{
+				bLeaderSuppressed &= !(R && R->GetIsEnabled());
+			}
+		}
+		else
+		{
+			for (const UNiagaraRendererProperties* Props : Data->GetRenderers())
+			{
+				bHasRibbonRenderer |= (Cast<UNiagaraRibbonRendererProperties>(Props) != nullptr && Props->GetIsEnabled());
+			}
+			for (const FNiagaraEventScriptProperties& Evt : Data->GetEventHandlers())
+			{
+				bEventLinked |= (Evt.SourceEmitterID == LeaderId && IsScriptCompiledOkT16(Evt.Script.Get()));
+			}
+			Test.TestTrue(TEXT("T-ENG-16 WindGustStreaks PreAllocationCount <= 220"), Data->PreAllocationCount <= 220);
+		}
+	}
+	Test.TestTrue(TEXT("T-ENG-16 WindGustStreaks uses active UNiagaraRibbonRendererProperties"), bHasRibbonRenderer);
+	Test.TestTrue(TEXT("T-ENG-16 WindGustLeaders renderer suppressed with LocationEvent generator"), bLeaderSuppressed);
+	Test.TestTrue(TEXT("T-ENG-16 WindGustStreaks event handler linked and compiled"), bEventLinked);
+	if (FApp::CanEverRender())
+	{
+		UNiagaraComponent* Comp = SpawnSoloNiagaraT16(World, Sys, 2.0f, 30);
+		const FNiagaraDataSet* TrailData = FindEmitterDataSetT16(Comp, TEXT("WindGustStreaks"));
+		const FNiagaraDataBuffer* Buffer = TrailData ? TrailData->GetCurrentData() : nullptr;
+		const int32 TrailCount = Buffer ? static_cast<int32>(Buffer->GetNumInstances()) : 0;
+		Test.TestTrue(TEXT("T-ENG-16 WindGustStreaks simulates ribbon segments > 0 and <= 220"),
+		              TrailCount > 0 && TrailCount <= 220);
+	}
+	return bHasRibbonRenderer && bLeaderSuppressed && bEventLinked;
+}
+
+bool VerifyRainSplashSystemT16(FAutomationTestBase& Test, UWorld* World)
+{
+	UNiagaraSystem* Sys = InvokeBuildNiagaraSystemT16(Test, TEXT("/Temp/T_ENG_16/NS_RainPrecipitation"), TEXT("RainWithRipples"), 300);
+	Test.TestNotNull(TEXT("T-ENG-16 Built RainWithRipples"), Sys);
+	if (!Sys)
+	{
+		return false;
+	}
+	bool bSplashGpuLandscape = false;
+	bool bRainCpuOk = false;
+	for (const FNiagaraEmitterHandle& Handle : Sys->GetEmitterHandles())
+	{
+		const FVersionedNiagaraEmitterData* Data = Handle.GetEmitterData();
+		if (!Data)
+		{
+			continue;
+		}
+		if (Handle.GetName().ToString().Contains(TEXT("Splash")))
+		{
+			const UNiagaraScript* GpuScript = Data->GetGPUComputeScript();
+			const bool bGpuReady = (Data->SimTarget == ENiagaraSimTarget::GPUComputeSim)
+			                    && (Data->CalculateBoundsMode == ENiagaraEmitterCalculateBoundMode::Fixed)
+			                    && GpuScript && (GpuScript->GetLastCompileStatus() != ENiagaraScriptCompileStatus::NCS_Error);
+#if WITH_EDITORONLY_DATA
+			const bool bHasLandscapeDi = GpuScript && GpuScript->GetVMExecutableData().DataInterfaceInfo.ContainsByPredicate(
+				[](const FNiagaraScriptDataInterfaceCompileInfo& Info) { return Info.Name.ToString().Contains(TEXT("Landscape")); });
+			const bool bNoBlindOffset = GpuScript && !GpuScript->GetVMExecutableData().LastHlslTranslationGPU.Contains(TEXT("-2360"));
+			bSplashGpuLandscape = bGpuReady && bHasLandscapeDi && bNoBlindOffset;
+#else
+			bSplashGpuLandscape = bGpuReady;
+#endif
+		}
+		else
+		{
+			bRainCpuOk = (Data->SimTarget == ENiagaraSimTarget::CPUSim)
+			          && IsScriptCompiledOkT16(Data->SpawnScriptProps.Script.Get());
+		}
+	}
+	Test.TestTrue(TEXT("T-ENG-16 SplashRipples binds GPU SampleLandscape without -2360 offset"), bSplashGpuLandscape);
+	Test.TestTrue(TEXT("T-ENG-16 RainStreaks compiles on CPUSim"), bRainCpuOk);
+	return bSplashGpuLandscape && bRainCpuOk;
+}
+#endif
+
+AActor* SpawnTaggedMovableActorT16(UWorld* World, const TCHAR* TagName, UClass* ActorClass)
+{
+	AActor* Actor = World->SpawnActor<AActor>(ActorClass);
+	if (!Actor)
+	{
+		return nullptr;
+	}
+	if (!Actor->GetRootComponent())
+	{
+		USceneComponent* Root = NewObject<USceneComponent>(Actor);
+		Root->SetMobility(EComponentMobility::Movable);
+		Root->RegisterComponent();
+		Actor->SetRootComponent(Root);
+	}
+	else
+	{
+		Actor->GetRootComponent()->SetMobility(EComponentMobility::Movable);
+	}
+	Actor->Tags.Add(FName(TagName));
+	return Actor;
+}
+
+bool VerifyCanopyShaftsAndMoonT16(FAutomationTestBase& Test, UWorld* World)
+{
+	SpawnTaggedMovableActorT16(World, TEXT("MurimSun"), ADirectionalLight::StaticClass());
+	ADirectionalLight* MoonActor = Cast<ADirectionalLight>(SpawnTaggedMovableActorT16(World, TEXT("MurimMoon"), ADirectionalLight::StaticClass()));
+	AActor* CanopyActor = SpawnTaggedMovableActorT16(World, TEXT("MurimCanopyShafts"), AActor::StaticClass());
+
+	UMurimTimeWeatherSubsystem* TW = World->GetSubsystem<UMurimTimeWeatherSubsystem>();
+	Test.TestNotNull(TEXT("T-ENG-16 TimeWeatherSubsystem available"), TW);
+	if (!TW || !MoonActor || !CanopyActor)
+	{
+		return false;
+	}
+	TW->ResolveWorldBindings();
+	TW->StartNewSession();
+
+#if !UE_BUILD_SHIPPING
+	const int32 TestTicks[] = {620, 1200, 1860};
+	for (int32 TickVal : TestTicks)
+	{
+		TW->ForceClockState(1, EMurimSeason::Spring, 1, TickVal);
+		TW->Tick(0.016f);
+		const FMurimWorldEnvironmentSnapshot& Snap = TW->GetEnvironmentSnapshot();
+		const FVector SunDir(Snap.SunDirection.X, Snap.SunDirection.Y, Snap.SunDirection.Z);
+		const FVector TargetDir = (-SunDir).GetSafeNormal();
+		if (SunDir.Z > 0.05 && TargetDir.SizeSquared() > 0.5)
+		{
+			const double Dot = FVector::DotProduct(CanopyActor->GetActorForwardVector().GetSafeNormal(), TargetDir);
+			Test.TestTrue(*FString::Printf(TEXT("T-ENG-16 CanopyShafts aligns within 0.5 deg at tick %d"), TickVal),
+			              Dot >= FMath::Cos(FMath::DegreesToRadians(0.5)));
+		}
+	}
+#endif
+	const UDirectionalLightComponent* MoonComp = Cast<UDirectionalLightComponent>(MoonActor->GetLightComponent());
+	Test.TestTrue(TEXT("T-ENG-16 MurimMoon LightSourceAngle == 1.8 deg"),
+	              MoonComp && FMath::IsNearlyEqual(MoonComp->LightSourceAngle, 1.8f, 0.05f));
+	return true;
+}
+
+bool VerifyPlaytestEdgePanSuppressionT16(FAutomationTestBase& Test, UWorld* World)
+{
+	AMurimPlayerController* PC = World->SpawnActor<AMurimPlayerController>();
+	UGameInstance* GI = World->GetGameInstance();
+	UMurimPlaytestHookSubsystem* Hooks = GI ? GI->GetSubsystem<UMurimPlaytestHookSubsystem>() : nullptr;
+	Test.TestTrue(TEXT("T-ENG-16 PlayerController & PlaytestHookSubsystem exist"), PC != nullptr && Hooks != nullptr);
+	if (!PC || !Hooks)
+	{
+		return false;
+	}
+	PC->SetInputModeState(EMurimGameSessionState::LiveValley);
+	PC->SimulateApplicationFocusChanged(true);
+	PC->SetPointerOverHud(false);
+	const FString TempIniPath = FPaths::ProjectSavedDir() / TEXT("Tests/T_ENG_16_UserSettings.ini");
+	UMurimUserSettings* Settings = UMurimUserSettings::Get();
+	const bool bPrevEdgePan = Settings ? Settings->IsScreenEdgePanningEnabled() : true;
+	const float PrevSensitivity = Settings ? Settings->GetCameraSensitivity() : 1.0f;
+	if (Settings)
+	{
+		Settings->SetCameraSettingsImmediate(true, PrevSensitivity, TempIniPath);
+	}
+	Test.TestTrue(TEXT("T-ENG-16 IsEdgePanAllowed == true before script starts"), PC->IsEdgePanAllowed());
+
+#if !UE_BUILD_SHIPPING
+	const FString TempPath = FPaths::ProjectSavedDir() / TEXT("Tests/T_ENG_16_EdgePan.json");
+	const FString ScriptJson = TEXT("{\"schemaVersion\":1,\"id\":\"T-ENG-16\",\"kind\":\"Capture\",\"steps\":[{\"op\":\"wait_seconds\",\"durationSec\":5.0},{\"op\":\"quit_app\"}]}");
+	IFileManager::Get().MakeDirectory(*FPaths::GetPath(TempPath), true);
+	FFileHelper::SaveStringToFile(ScriptJson, *TempPath);
+
+	const bool bLoaded = Hooks->LoadPlaytestScriptFromFile(TempPath);
+	Test.TestTrue(TEXT("T-ENG-16 Loaded temp playtest script"), bLoaded);
+	Test.TestTrue(TEXT("T-ENG-16 IsScriptRunning == true"), Hooks->IsScriptRunning());
+	Test.TestFalse(TEXT("T-ENG-16 IsEdgePanAllowed suppressed while script runs"), PC->IsEdgePanAllowed());
+
+	if (Settings)
+	{
+		Settings->SetCameraSettingsImmediate(bPrevEdgePan, PrevSensitivity, TempIniPath);
+	}
+	IFileManager::Get().Delete(*TempIniPath);
+	IFileManager::Get().Delete(*TempPath);
+	return bLoaded;
+#else
+	if (Settings)
+	{
+		Settings->SetCameraSettingsImmediate(bPrevEdgePan, PrevSensitivity, TempIniPath);
+	}
+	IFileManager::Get().Delete(*TempIniPath);
+	return true;
+#endif
+}
+} // namespace
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimSystemT16Test, "MurimGame.Runtime.T_ENG_16_PhaseARuntimeAndNiagaraBuilders",
+                                 EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+bool FMurimSystemT16Test::RunTest(const FString& Parameters)
+{
+	FMurimScopedTestWorld TestWorld(false, AMurimGameMode::StaticClass());
+	UWorld* World = TestWorld.World;
+	TestNotNull(TEXT("T-ENG-16 Test world initialized"), World);
+	if (!World)
+	{
+		return false;
+	}
+
+#if WITH_EDITOR
+	VerifySubUvAndCurlSystemT16(*this, World, TEXT("/Temp/T_ENG_16/NS_AutumnLeaves"), TEXT("AutumnLeaves2x2SubUV"));
+	VerifySubUvAndCurlSystemT16(*this, World, TEXT("/Temp/T_ENG_16/NS_SpringBlossomPetals"), TEXT("BlossomPetals2x2SubUV"));
+	VerifyWindRibbonSystemT16(*this, World);
+	VerifyRainSplashSystemT16(*this, World);
+#endif
+	VerifyCanopyShaftsAndMoonT16(*this, World);
+	VerifyPlaytestEdgePanSuppressionT16(*this, World);
 	return true;
 }

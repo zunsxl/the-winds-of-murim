@@ -1,10 +1,12 @@
 #include "Camera/MurimPlayerController.h"
+#include "Automation/MurimPlaytestHookSubsystem.h"
 #include "Camera/MurimCameraRig.h"
 #include "Core/MurimConfigFileLoader.h"
 #include "Core/MurimConstants.h"
 #include "Core/MurimGameMode.h"
 #include "Core/MurimTimeWeatherSubsystem.h"
 #include "Engine/Engine.h"
+#include "Engine/GameInstance.h"
 #include "Engine/GameViewportClient.h"
 #include "Engine/LocalPlayer.h"
 #include "Engine/World.h"
@@ -537,6 +539,18 @@ bool AMurimPlayerController::IsEdgePanAllowed() const
 	{
 		return false;
 	}
+#if !UE_BUILD_SHIPPING
+	if (const UGameInstance* GI = GetGameInstance())
+	{
+		if (const UMurimPlaytestHookSubsystem* PlaytestHooks = GI->GetSubsystem<UMurimPlaytestHookSubsystem>())
+		{
+			if (PlaytestHooks->IsScriptRunning())
+			{
+				return false;
+			}
+		}
+	}
+#endif
 	const UMurimUserSettings* Settings = UMurimUserSettings::Get();
 	return !Settings || Settings->IsScreenEdgePanningEnabled();
 }
