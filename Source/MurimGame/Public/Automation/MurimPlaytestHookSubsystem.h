@@ -120,6 +120,7 @@ private:
 	bool RequestPlaytestScreenshot(const FString& OutPath);
 	void HandleScreenshotCaptured(int32 InWidth, int32 InHeight, const TArray<FColor>& InBitmap);
 	void UnbindScreenshotDelegate();
+	void ApplyCaptureCursorHidden(bool bHide);
 	void RecordAssertionResult(const FString& Name, bool bPassed, const FString& Detail);
 	void FinalizeScriptRun(bool bAllPassed);
 
@@ -135,6 +136,8 @@ private:
 
 	bool bDevLogEnabled = false;
 	bool bHasForcedSeed = false;
+	bool bCursorHiddenForCapture = false;
+	bool bScriptCursorHidden = true;
 	uint64 ForcedSeed = 20260101ULL;
 	FString PlaytestOutDirRel = TEXT("PlaytestCaptures");
 

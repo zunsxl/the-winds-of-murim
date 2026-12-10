@@ -189,6 +189,8 @@ void UMurimPlaytestHookSubsystem::Deinitialize()
 	}
 	bWaitingForScreenshot = false;
 	bScreenshotCallbackCompleted = false;
+	bCursorHiddenForCapture = false;
+	bScriptCursorHidden = true;
 	bMotionPairPendingWait = false;
 	bMotionPairPendingSecondCapture = false;
 	PendingMotionPairSecondPath.Reset();
@@ -453,6 +455,8 @@ bool UMurimPlaytestHookSubsystem::LoadPlaytestScriptFromFile(const FString& Rela
 	bScriptPassed = true;
 	bWaitingForScreenshot = false;
 	bScreenshotCallbackCompleted = false;
+	bCursorHiddenForCapture = false;
+	bScriptCursorHidden = true;
 	bMotionPairPendingWait = false;
 	bMotionPairPendingSecondCapture = false;
 	PendingMotionPairSecondPath.Reset();
@@ -541,6 +545,10 @@ void UMurimPlaytestHookSubsystem::AdvanceScript(float DeltaTime)
 	if (!bScriptRunning)
 	{
 		return;
+	}
+	if (bScriptCursorHidden && !bCursorHiddenForCapture)
+	{
+		ApplyCaptureCursorHidden(true);
 	}
 	++FramesSinceVisualOverride;
 
@@ -749,6 +757,28 @@ bool UMurimPlaytestHookSubsystem::DispatchCameraStep(const FMurimPlaytestStep& S
 	if (Step.Op == TEXT("set_camera_pose"))
 	{
 		Rig->SetCameraPoseForPlaytest(Step.X, Step.Y, Step.YawDeg, Step.ArmLengthCm, Step.PitchOffsetDeg);
+		// Drain residual terrain-follow / zoom-damping lag immediately so teleports settle before capture.
+		const FMurimCameraInput ZeroInput;
+		for (int32 Iter = 0; Iter < 48; ++Iter)
+		{
+			const double PrevZ = Rig->GetPose().FocusZCm;
+			const double PrevArm = Rig->GetPose().ArmLengthCm;
+			Rig->StepCamera(0.10f, ZeroInput);
+			if (FMath::Abs(Rig->GetPose().FocusZCm - PrevZ) < 0.05 &&
+			    FMath::Abs(Rig->GetPose().ArmLengthCm - PrevArm) < 0.05)
+			{
+				break;
+			}
+		}
+		if (AMurimPlayerController* PC = ResolvePlayerController())
+		{
+			if (APlayerCameraManager* CamMgr = PC->PlayerCameraManager)
+			{
+				CamMgr->UpdateCamera(0.0f);
+				CamMgr->SetGameCameraCutThisFrame();
+			}
+		}
+		RemainingWaitFrames = FMath::Max(RemainingWaitFrames, 12);
 		FramesSinceVisualOverride = 0;
 		return true;
 	}
@@ -789,6 +819,12 @@ bool UMurimPlaytestHookSubsystem::DispatchInputStep(const FMurimPlaytestStep& St
 		FramesSinceVisualOverride = 0;
 		return true;
 	}
+	if (Step.Op == TEXT("set_cursor_hidden"))
+	{
+		bScriptCursorHidden = Step.bFlag;
+		ApplyCaptureCursorHidden(Step.bFlag);
+		return true;
+	}
 	if (!PC)
 	{
 		return false;
@@ -826,35 +862,41 @@ namespace
 bool TryEvaluateScalarRangeAssert(const FMurimPlaytestStep& Step, const AMurimCameraRig* Rig,
                                   const UMurimTimeWeatherSubsystem* TW, bool& OutPass, FString& OutDetail)
 {
-	double Value = 0.0;
-	bool bMatched = false;
 	if (Step.Target == TEXT("bounds_x") && Rig)
 	{
-		Value = Rig->GetPose().FocusXCm;
-		bMatched = true;
+		const double Value = Rig->GetPose().FocusXCm;
+		OutPass = (Value >= Step.MinDelta && Value <= Step.MaxDelta);
+		OutDetail = FString::Printf(TEXT("%s=%.4f"), *Step.Target, Value);
+		return true;
 	}
-	else if (Step.Target == TEXT("puddle_fill") && TW)
-	{
-		Value = TW->GetEnvironmentSnapshot().PuddleFill;
-		bMatched = true;
-	}
-	else if (Step.Target == TEXT("rain_intensity") && TW)
-	{
-		Value = TW->GetEnvironmentSnapshot().RainIntensity;
-		bMatched = true;
-	}
-	else if (Step.Target == TEXT("snow_cover") && TW)
-	{
-		Value = TW->GetEnvironmentSnapshot().SnowCover;
-		bMatched = true;
-	}
-	if (!bMatched)
+	if (!TW)
 	{
 		return false;
 	}
-	OutPass = (Value >= Step.MinDelta && Value <= Step.MaxDelta);
-	OutDetail = FString::Printf(TEXT("%s=%.4f"), *Step.Target, Value);
-	return true;
+	const FMurimWorldEnvironmentSnapshot& Env = TW->GetEnvironmentSnapshot();
+	struct FScalarTarget
+	{
+		const TCHAR* Name;
+		double Value;
+	};
+	const FScalarTarget Targets[] = {
+	    {TEXT("puddle_fill"), Env.PuddleFill},
+	    {TEXT("rain_intensity"), Env.RainIntensity},
+	    {TEXT("snow_cover"), Env.SnowCover},
+	    {TEXT("frost_level"), Env.FrostLevel},
+	    {TEXT("morning_mist_weight"), Env.MorningMistWeight},
+	    {TEXT("sunbeam_intensity"), Env.SunbeamIntensity},
+	};
+	for (const FScalarTarget& Entry : Targets)
+	{
+		if (Step.Target == Entry.Name)
+		{
+			OutPass = (Entry.Value >= Step.MinDelta && Entry.Value <= Step.MaxDelta);
+			OutDetail = FString::Printf(TEXT("%s=%.4f"), *Step.Target, Entry.Value);
+			return true;
+		}
+	}
+	return false;
 }
 } // namespace
 
@@ -1028,6 +1070,10 @@ bool UMurimPlaytestHookSubsystem::UpdateScreenshotWait()
 
 bool UMurimPlaytestHookSubsystem::RequestPlaytestScreenshot(const FString& OutPath)
 {
+	if (bScriptCursorHidden)
+	{
+		ApplyCaptureCursorHidden(true);
+	}
 	UnbindScreenshotDelegate();
 	PendingScreenshotPath = OutPath;
 	bScreenshotCallbackCompleted = false;
@@ -1086,6 +1132,28 @@ void UMurimPlaytestHookSubsystem::UnbindScreenshotDelegate()
 	}
 }
 
+void UMurimPlaytestHookSubsystem::ApplyCaptureCursorHidden(bool bHide)
+{
+	AMurimPlayerController* PC = ResolvePlayerController();
+	if (!PC)
+	{
+		return;
+	}
+	if (bHide)
+	{
+		PC->SetShowMouseCursor(false);
+		PC->CurrentMouseCursor = EMouseCursor::None;
+		PC->SetMouseLocation(-100, -100);
+		bCursorHiddenForCapture = true;
+	}
+	else
+	{
+		PC->SetShowMouseCursor(true);
+		PC->CurrentMouseCursor = EMouseCursor::Default;
+		bCursorHiddenForCapture = false;
+	}
+}
+
 void UMurimPlaytestHookSubsystem::RecordAssertionResult(const FString& Name, bool bPassed, const FString& Detail)
 {
 	if (!bPassed)
@@ -1097,6 +1165,7 @@ void UMurimPlaytestHookSubsystem::RecordAssertionResult(const FString& Name, boo
 
 void UMurimPlaytestHookSubsystem::FinalizeScriptRun(bool bAllPassed)
 {
+	ApplyCaptureCursorHidden(false);
 	UnbindScreenshotDelegate();
 	bWaitingForScreenshot = false;
 	PendingScreenshotPath.Reset();

@@ -131,6 +131,10 @@ struct FDirLightDriveParams
 	bool bEnableLightShaftBloom = false;
 	float BloomScale = 0.0f;
 	float BloomMaxBrightness = 1.85f;
+	float BloomThreshold = 0.45f;
+	FColor BloomTint = FColor(255, 228, 185, 255);
+	float OcclusionMaskDarkness = 0.55f;
+	float VolumetricScatteringIntensity = 1.55f;
 	float SpecularScale = 1.0f;
 };
 
@@ -157,9 +161,22 @@ void ApplyLightShaftAndSpecularSettings(ULightComponent* LightComp, const FDirLi
 {
 	if (!FMath::IsNearlyEqual(LightComp->SpecularScale, Params.SpecularScale, 1e-4f))
 	{
-		// UE5.8 SetSpecularScale() clamps to [0, 1]; assign SpecularScale directly so LightSceneProxyDesc receives 1.85.
+		// UE5.8 SetSpecularScale() clamps to [0, 1]; assign SpecularScale directly so LightSceneProxyDesc receives > 1.0.
 		LightComp->SpecularScale = Params.SpecularScale;
 		LightComp->MarkRenderStateDirty();
+	}
+	const float TargetVolScatter = bActive ? Params.VolumetricScatteringIntensity : 0.0f;
+	if (!FMath::IsNearlyEqual(LightComp->VolumetricScatteringIntensity, TargetVolScatter, 1e-4f))
+	{
+		LightComp->SetVolumetricScatteringIntensity(TargetVolScatter);
+	}
+	if (!FMath::IsNearlyEqual(LightComp->BloomThreshold, Params.BloomThreshold, 1e-4f))
+	{
+		LightComp->SetBloomThreshold(Params.BloomThreshold);
+	}
+	if (LightComp->BloomTint != Params.BloomTint)
+	{
+		LightComp->SetBloomTint(Params.BloomTint);
 	}
 	UDirectionalLightComponent* DirComp = Cast<UDirectionalLightComponent>(LightComp);
 	if (!DirComp)
@@ -186,6 +203,14 @@ void ApplyLightShaftAndSpecularSettings(ULightComponent* LightComp, const FDirLi
 	if (!FMath::IsNearlyEqual(DirComp->BloomMaxBrightness, Params.BloomMaxBrightness, 1e-4f))
 	{
 		DirComp->SetBloomMaxBrightness(Params.BloomMaxBrightness);
+	}
+	if (!FMath::IsNearlyEqual(DirComp->OcclusionMaskDarkness, Params.OcclusionMaskDarkness, 1e-4f))
+	{
+		DirComp->SetOcclusionMaskDarkness(Params.OcclusionMaskDarkness);
+	}
+	if (!FMath::IsNearlyEqual(DirComp->OcclusionDepthRange, 160000.0f, 1.0f))
+	{
+		DirComp->SetOcclusionDepthRange(160000.0f);
 	}
 }
 
@@ -223,12 +248,12 @@ FFogTargetParams ComputeFogParams(const FTimePhaseWeights& W, const FMurimMpcPar
 	const FLinearColor DayFogCol(0.72f, 0.80f, 0.90f, 1.0f);
 	const FLinearColor DawnFogCol(0.86f, 0.72f, 0.62f, 1.0f);
 	const FLinearColor DuskFogCol(0.82f, 0.64f, 0.54f, 1.0f);
-	const FLinearColor NightFogCol(0.05f, 0.08f, 0.18f, 1.0f);
+	const FLinearColor NightFogCol(0.085f, 0.092f, 0.110f, 1.0f);
 
 	FFogTargetParams ClearFog;
-	ClearFog.Density = 0.0028f * W.Day + 0.0040f * W.Twilight + 0.0042f * W.Night;
+	ClearFog.Density = 0.0028f * W.Day + 0.0040f * W.Twilight + 0.0028f * W.Night;
 	ClearFog.StartDistance = 18000.0f;
-	ClearFog.MaxOpacity = 0.42f * W.Day + 0.48f * W.Twilight + 0.48f * W.Night;
+	ClearFog.MaxOpacity = 0.42f * W.Day + 0.48f * W.Twilight + 0.36f * W.Night;
 	ClearFog.Color = DayFogCol * W.Day + DawnFogCol * W.Dawn + DuskFogCol * W.Dusk + NightFogCol * W.Night;
 
 	const float MorningMist = FMath::Clamp(Mpc.MorningMistWeight, 0.0f, 1.0f);
@@ -280,11 +305,11 @@ void DriveCelestialLights(ADirectionalLight* SunLight, ADirectionalLight* MoonLi
 {
 	const FWeatherBlendWeights WB = ComputeWeatherBlendWeights(Mpc);
 	const FLinearColor DayColor(1.00f, 0.96f, 0.89f, 1.0f);
-	const FLinearColor DawnColor(1.00f, 0.80f, 0.58f, 1.0f);
-	const FLinearColor DuskColor(1.00f, 0.72f, 0.46f, 1.0f);
+	const FLinearColor DawnColor(1.00f, 0.81f, 0.54f, 1.0f);
+	const FLinearColor DuskColor(1.00f, 0.74f, 0.46f, 1.0f);
 	const FLinearColor ClearSunColor =
 	    (W.SunUp > 0.001f) ? (DayColor * W.Day + DawnColor * W.Dawn + DuskColor * W.Dusk) * (1.0f / W.SunUp) : DayColor;
-	const float ClearSunIntensity = 8.2f * W.Day + 5.6f * W.Dawn + 5.4f * W.Dusk;
+	const float ClearSunIntensity = 8.2f * W.Day + 6.2f * W.Dawn + 6.0f * W.Dusk;
 
 	const FLinearColor OvercastSunColor = FLinearColor(0.82f, 0.89f, 0.98f, 1.0f) * WB.PlainOvercastBlend +
 	                                      FLinearColor(0.84f, 0.89f, 0.96f, 1.0f) * WB.RainBlend +
@@ -300,6 +325,12 @@ void DriveCelestialLights(ADirectionalLight* SunLight, ADirectionalLight* MoonLi
 	SunParams.bEnableLightShaftBloom = (Sunbeam > 0.05f) && (SunParams.Intensity > 0.01f);
 	SunParams.BloomScale = SunParams.bEnableLightShaftBloom ? (0.28f * Sunbeam) : 0.0f;
 	SunParams.BloomMaxBrightness = 1.85f;
+	SunParams.BloomThreshold = 0.42f;
+	SunParams.BloomTint =
+	    (FLinearColor(1.00f, 0.86f, 0.64f, 1.0f) * W.Twilight + FLinearColor(1.00f, 0.96f, 0.84f, 1.0f) * (1.0f - W.Twilight))
+	        .ToFColor(true);
+	SunParams.OcclusionMaskDarkness = FMath::Lerp(0.75f, 0.46f, Sunbeam);
+	SunParams.VolumetricScatteringIntensity = 1.55f + 0.95f * W.Twilight;
 	SunParams.SpecularScale = 1.0f;
 	if (W.SunUp > 0.001f)
 	{
@@ -309,7 +340,6 @@ void DriveCelestialLights(ADirectionalLight* SunLight, ADirectionalLight* MoonLi
 	}
 	else
 	{
-		// Drop SunLight cleanly below horizon (Pitch >= +12.7 deg) and disable SkyAtmosphere scattering at Night.
 		SunParams.MinUpZ = -1.0f;
 		SunParams.MaxUpZ = -0.22f;
 		SunParams.Intensity = 0.0f;
@@ -319,12 +349,13 @@ void DriveCelestialLights(ADirectionalLight* SunLight, ADirectionalLight* MoonLi
 
 	const float MoonWeatherScale = FMath::Lerp(1.0f, 0.50f, WB.EffectiveLightAlpha);
 	FDirLightDriveParams MoonParams;
-	MoonParams.Color = FLinearColor(0.70f, 0.82f, 1.00f, 1.0f);
-	MoonParams.Intensity = 1.45f * W.Night * MoonWeatherScale;
-	MoonParams.SpecularScale = 1.85f;
-	MoonParams.MinUpZ = (W.Night > 0.001f) ? 0.36f : -1.0f; // >= 21 deg elevation at Night
-	MoonParams.MaxUpZ = 1.0f;
-	MoonParams.bAllowAtmosphereSunLight = false; // MoonLight must never trigger daytime SkyAtmosphere scattering.
+	MoonParams.Color = FLinearColor(0.84f, 0.90f, 1.00f, 1.0f);
+	MoonParams.Intensity = 1.54f * W.Night * MoonWeatherScale;
+	MoonParams.SpecularScale = 3.00f;
+	MoonParams.VolumetricScatteringIntensity = 0.0f;
+	MoonParams.MinUpZ = (W.Night > 0.001f) ? 0.44f : -1.0f; // [26.1, 32.7] deg elevation for crisp water specular
+	MoonParams.MaxUpZ = (W.Night > 0.001f) ? 0.54f : 1.0f;
+	MoonParams.bAllowAtmosphereSunLight = false;
 	ApplyDirectionalLight(MoonLight, Snapshot.MoonDirection, MoonParams);
 }
 
@@ -335,19 +366,19 @@ void DriveSkyLightAndFog(ASkyLight* SkyLightActor, AExponentialHeightFog* FogAct
 	{
 		if (USkyLightComponent* SkyComp = SkyLightActor->GetLightComponent())
 		{
-			const float ClearSkyInt = 1.22f * W.Day + 1.25f * W.Dawn + 1.15f * W.Dusk + 0.22f * W.Night;
+			const float ClearSkyInt = 1.22f * W.Day + 1.25f * W.Dawn + 1.15f * W.Dusk + 0.27f * W.Night;
 			const FLinearColor ClearSkyCol =
 			    FLinearColor(0.78f, 0.86f, 0.98f, 1.0f) * W.Day + FLinearColor(0.62f, 0.74f, 0.96f, 1.0f) * W.Dawn +
-			    FLinearColor(0.56f, 0.68f, 0.94f, 1.0f) * W.Dusk + FLinearColor(0.28f, 0.38f, 0.62f, 1.0f) * W.Night;
+			    FLinearColor(0.56f, 0.68f, 0.94f, 1.0f) * W.Dusk + FLinearColor(0.56f, 0.62f, 0.72f, 1.0f) * W.Night;
 
 			const float DayOvercastInt = 1.55f * WB.PlainOvercastBlend + 1.30f * WB.RainBlend + 1.50f * WB.SnowBlend;
 			const FLinearColor DayOvercastCol = FLinearColor(0.76f, 0.84f, 0.94f, 1.0f) * WB.PlainOvercastBlend +
 			                                    FLinearColor(0.70f, 0.78f, 0.88f, 1.0f) * WB.RainBlend +
 			                                    FLinearColor(0.86f, 0.91f, 0.98f, 1.0f) * WB.SnowBlend;
 
-			const float OvercastSkyInt = FMath::Lerp(DayOvercastInt, 0.18f, W.Night);
+			const float OvercastSkyInt = FMath::Lerp(DayOvercastInt, 0.22f, W.Night);
 			const FLinearColor OvercastSkyCol =
-			    FMath::Lerp(DayOvercastCol, FLinearColor(0.24f, 0.33f, 0.54f, 1.0f), W.Night);
+			    FMath::Lerp(DayOvercastCol, FLinearColor(0.42f, 0.48f, 0.58f, 1.0f), W.Night);
 
 			SkyComp->SetIntensity(FMath::Lerp(ClearSkyInt, OvercastSkyInt, WB.EffectiveLightAlpha));
 			SkyComp->SetLightColor(FMath::Lerp(ClearSkyCol, OvercastSkyCol, WB.EffectiveLightAlpha));

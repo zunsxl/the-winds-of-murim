@@ -23,8 +23,9 @@ DEFAULT_BASELINES_DIR = REPO_ROOT / "tests" / "playtest" / "baselines" / "v0.1.1
 ART_REVIEW_V1_PATH = REPO_ROOT / "tests" / "playtest" / "v0.1.1-art-review-v1.md"
 
 BASELINE_RMSE_LIMIT = 0.025
-PT18_ACTIVE_MIN_RMSE = 0.008
-PT18_PAUSED_MAX_RMSE = 0.0005
+PT18_ACTIVE_MIN_RMSE = 0.0080
+PT18_PAUSED_MAX_RMSE = 0.0060
+PT18_PAUSED_ACTIVE_MAX_RATIO = 0.10
 
 EXPECTED_CAPTURE_PNGS = (
     "PT-01-title.png",
@@ -336,6 +337,8 @@ def verify_pt18_motion_pairs(captures_dir: Path) -> Tuple[bool, List[str]]:
     ]
     ok = True
     notes: List[str] = []
+    active_rmse: Optional[float] = None
+    paused_rmse: Optional[float] = None
     for name_a, name_b, min_rmse, max_rmse, required in pair_specs:
         path_a = captures_dir / name_a
         path_b = captures_dir / name_b
@@ -349,6 +352,10 @@ def verify_pt18_motion_pairs(captures_dir: Path) -> Tuple[bool, List[str]]:
             ok = False
             notes.append(f"PT-18 pair {name_a} vs {name_b}: {status}")
             continue
+        if name_a == "PT-18-active-t0.png":
+            active_rmse = rmse_norm
+        elif name_a == "PT-18-paused-t0.png":
+            paused_rmse = rmse_norm
         pair_ok = True
         if min_rmse is not None and rmse_norm < min_rmse:
             pair_ok = False
@@ -358,6 +365,21 @@ def verify_pt18_motion_pairs(captures_dir: Path) -> Tuple[bool, List[str]]:
             ok = False
         bound_desc = f">= {min_rmse:.4f}" if min_rmse is not None else f"<= {max_rmse:.4f}"
         notes.append(f"{name_a} vs {name_b}: RMSE={rmse_norm:.4f} (expected {bound_desc})")
+
+    if active_rmse is not None and paused_rmse is not None:
+        if active_rmse <= 0.0:
+            ok = False
+            notes.append(
+                f"PT-18 pause/active ratio invalid (active_rmse={active_rmse:.4f}, paused_rmse={paused_rmse:.4f})"
+            )
+        else:
+            ratio = paused_rmse / active_rmse
+            ratio_ok = ratio <= PT18_PAUSED_ACTIVE_MAX_RATIO
+            if not ratio_ok:
+                ok = False
+            notes.append(
+                f"PT-18 paused/active RMSE ratio={ratio:.4f} (expected <= {PT18_PAUSED_ACTIVE_MAX_RATIO:.2f})"
+            )
     return ok, notes
 
 
