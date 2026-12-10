@@ -1,22 +1,30 @@
-"""Shared headless Blender 5.2 (bpy) helpers for The Winds of Murim.
+"""Shared headless Blender 5.2 (bpy) helpers for The Winds of Murim (v0.1.3 PB-01 / PB-04).
 
-Enforces Common 3D Model Rules (v0.1.0-technical-spec.md & v0.1.0-art-remediation-technical-spec.md):
+Enforces Common 3D Model Rules (docs/specs/v0.1.3-technical-spec.md, DEC-061, DEC-062):
   - Binary FBX 7.4+
   - Z-up, X-forward, centimeters (UnitScaleFactor = 1.0)
-  - Triangulated, clean normals, single render mesh (LOD0), <= 1 material slot
-  - UV0 (UVMap) and UV1 (LightmapUV) strictly inside [0, 1]
+  - Triangulated, clean normals, single render mesh (LOD0), per-category multi-slot support:
+      * Botanical trees: up to 2 slots (Slot 0 Opaque Bark Wrap + Slot 1 Masked Foliage Clamp)
+      * Rocks / single-surface props: <= 1 slot
+      * Modular architectural kits (v0.2.0-ready): <= 6 slots
+  - Scoped UV0 (UVMap):
+      * Clamp / cutout slots strictly inside [0, 1]
+      * Wrap slots unconfined with hero world texel density 128-512 px/m and <= 2.2:1 anisotropy
+  - Optional UV1 wind-pivot / macro-AO channel without dummy LightmapUV grids under dynamic lighting
   - Linear vertex color attributes (WindWeights / WaterMask) via color_attributes
   - Outward/upward hemispherical leaf-card normals (LINT-ART-09: mean normal.z > 0.15, <= 15% < 0)
   - Bundled convex UCX_ / UCP_ collision hulls with matching mesh data-block names
+  - Shared Cycles + CPU-universal OpenImageDenoise (OIDN) configuration with auto-GPU acceleration
   - Zero cameras, lights, armatures, or animations
 """
 
 from __future__ import annotations
 
 import math
+import re
 import sys
 from pathlib import Path
-from typing import Callable, List, Optional, Sequence, Tuple
+from typing import Callable, Dict, Iterable, List, Optional, Sequence, Set, Tuple
 
 import bmesh
 import bpy
@@ -29,6 +37,20 @@ if str(_DCC_DIR) not in sys.path:
 from dcc_common import append_three_col_ribbon_faces
 
 CM_PER_M = 100.0
+DEFAULT_WRAP_TEXEL_DENSITY_PXM = 256.0
+WRAP_TEXEL_DENSITY_MIN_PXM = 128.0
+WRAP_TEXEL_DENSITY_MAX_PXM = 512.0
+WRAP_UV_ANISOTROPY_MAX = 2.2
+
+_WRAP_SLOT_RE = re.compile(
+    r"(?:bark|wrap|tile|timber|plaster|wall|roof|brick|floor|wood|trim|stone_tile)",
+    re.IGNORECASE,
+)
+_CLAMP_SLOT_RE = re.compile(
+    r"(?:foliage|leaf|needle|frond|clamp|atlas|cutout|card|sprite|decal|blossom)",
+    re.IGNORECASE,
+)
+_GPU_BACKEND_ORDER: Tuple[str, ...] = ("OPTIX", "CUDA", "HIP", "ONEAPI", "METAL")
 
 
 def parse_script_args(argv: Optional[Sequence[str]] = None) -> List[str]:
@@ -47,28 +69,144 @@ def reset_scene_cm() -> None:
     scene.unit_settings.length_unit = "CENTIMETERS"
 
 
-def ensure_single_material(obj: bpy.types.Object, mat_name: str) -> None:
-    mat = bpy.data.materials.get(mat_name)
-    if mat is None:
-        mat = bpy.data.materials.new(name=mat_name)
-        mat.use_nodes = True
+def configure_cycles_oidn(
+    scene: bpy.types.Scene,
+    samples: int = 32,
+    res_x: int = 1024,
+    res_y: int = 1024,
+    prefer_gpu: bool = True,
+    transparent_bounces: int = 128,
+) -> Tuple[str, str]:
+    """Configure Cycles with CPU-universal OpenImageDenoise (OIDN) and automatic GPU acceleration.
+
+    Returns ``(device_label, denoiser_label)`` describing the active compute and denoiser backends.
+    """
+    scene.render.engine = "CYCLES"
+    scene.cycles.samples = max(1, int(samples))
+    scene.cycles.use_adaptive_sampling = True
+    scene.cycles.adaptive_threshold = 0.02
+    scene.cycles.max_bounces = 6
+    scene.cycles.diffuse_bounces = 2
+    scene.cycles.glossy_bounces = 2
+    scene.cycles.transmission_bounces = 4
+    scene.cycles.transparent_max_bounces = max(8, int(transparent_bounces))
+
+    scene.render.resolution_x = max(16, int(res_x))
+    scene.render.resolution_y = max(16, int(res_y))
+    scene.render.resolution_percentage = 100
+    scene.render.image_settings.file_format = "PNG"
+
+    # Default denoiser to CPU-universal OPENIMAGEDENOISE (OIDN) per v0.1.3 Risk table & PB-04.
+    scene.cycles.use_denoising = True
+    denoiser_label = "OPENIMAGEDENOISE"
+    try:
+        scene.cycles.denoiser = "OPENIMAGEDENOISE"
+        scene.cycles.denoising_input_passes = "RGB_ALBEDO_NORMAL"
+        if hasattr(scene.cycles, "denoising_prefilter"):
+            scene.cycles.denoising_prefilter = "ACCURATE"
+    except Exception:
+        denoiser_label = str(getattr(scene.cycles, "denoiser", "OPENIMAGEDENOISE"))
+
+    device_label = "CPU"
+    if prefer_gpu:
+        try:
+            addon = bpy.context.preferences.addons.get("cycles")
+            if addon is not None:
+                prefs = addon.preferences
+                for backend in _GPU_BACKEND_ORDER:
+                    try:
+                        devices = prefs.get_devices_for_type(backend)
+                    except Exception:
+                        continue
+                    gpu_devs = [d for d in devices if d.type != "CPU"]
+                    if not gpu_devs:
+                        continue
+                    prefs.compute_device_type = backend
+                    prefs.get_devices()
+                    enabled_names: List[str] = []
+                    for dev in prefs.devices:
+                        use_dev = dev.type != "CPU"
+                        dev.use = use_dev
+                        if use_dev:
+                            enabled_names.append(dev.name)
+                    if enabled_names:
+                        scene.cycles.device = "GPU"
+                        device_label = f"GPU:{backend}({enabled_names[0]})"
+                        # Keep OIDN universal; allow GPU OIDN only if explicitly supported without error.
+                        if hasattr(scene.cycles, "denoising_use_gpu"):
+                            scene.cycles.denoising_use_gpu = False
+                        break
+        except Exception:
+            scene.cycles.device = "CPU"
+            device_label = "CPU"
+    else:
+        scene.cycles.device = "CPU"
+
+    return device_label, denoiser_label
+
+
+def ensure_materials(obj: bpy.types.Object, material_names: Sequence[str]) -> List[bpy.types.Material]:
+    """Assign one or more named materials to ``obj`` in exact slot order."""
+    if not material_names:
+        raise ValueError("material_names must contain at least one material name.")
     obj.data.materials.clear()
-    obj.data.materials.append(mat)
+    mats: List[bpy.types.Material] = []
+    for mat_name in material_names:
+        mat = bpy.data.materials.get(mat_name)
+        if mat is None:
+            mat = bpy.data.materials.new(name=mat_name)
+            mat.use_nodes = True
+        obj.data.materials.append(mat)
+        mats.append(mat)
+    return mats
 
 
-def clamp_uv_layer(mesh: bpy.types.Mesh, layer_name: str, eps: float = 0.001) -> None:
+def ensure_single_material(obj: bpy.types.Object, mat_name: str) -> None:
+    ensure_materials(obj, [mat_name])
+
+
+def classify_material_slot_mode(mat_name: str, slot_idx: int, total_slots: int) -> str:
+    """Classify a material slot as ``Wrap`` or ``Clamp`` matching lint_art.py / DEC-061."""
+    if _CLAMP_SLOT_RE.search(mat_name):
+        return "Clamp"
+    if _WRAP_SLOT_RE.search(mat_name):
+        return "Wrap"
+    if total_slots == 2:
+        return "Wrap" if slot_idx == 0 else "Clamp"
+    return "Clamp"
+
+
+def clamp_uv_layer(
+    mesh: bpy.types.Mesh,
+    layer_name: str,
+    eps: float = 0.001,
+    clamp_slots: Optional[Set[int]] = None,
+) -> None:
+    """Clamp UV coordinates strictly to [eps, 1-eps] on all faces or only faces in ``clamp_slots``."""
     uv_layer = mesh.uv_layers.get(layer_name)
     if uv_layer is None:
         return
     lo, hi = eps, 1.0 - eps
-    for loop_uv in uv_layer.data:
-        u = max(lo, min(hi, float(loop_uv.uv[0])))
-        v = max(lo, min(hi, float(loop_uv.uv[1])))
-        loop_uv.uv = (u, v)
+    if clamp_slots is None:
+        for loop_uv in uv_layer.data:
+            u = max(lo, min(hi, float(loop_uv.uv[0])))
+            v = max(lo, min(hi, float(loop_uv.uv[1])))
+            loop_uv.uv = (u, v)
+        return
+
+    for poly in mesh.polygons:
+        if poly.material_index not in clamp_slots:
+            continue
+        for loop_idx in poly.loop_indices:
+            uv = uv_layer.data[loop_idx].uv
+            uv_layer.data[loop_idx].uv = (
+                max(lo, min(hi, float(uv[0]))),
+                max(lo, min(hi, float(uv[1]))),
+            )
 
 
 def build_lightmap_uv1(mesh: bpy.types.Mesh) -> None:
-    """Create deterministic LightmapUV (UV1) strictly in [0.005, 0.995]."""
+    """Create deterministic LightmapUV (UV1) strictly in [0.005, 0.995] (opt-in for static lighting)."""
     uv1 = mesh.uv_layers.get("LightmapUV")
     if uv1 is None:
         uv1 = mesh.uv_layers.new(name="LightmapUV")
@@ -91,6 +229,155 @@ def build_lightmap_uv1(mesh: bpy.types.Mesh) -> None:
             uv1.data[loop_idx].uv = (u0 + cu * inner, v0 + cv * inner)
 
 
+def build_wind_pivot_ao_uv1(
+    mesh: bpy.types.Mesh,
+    face_tags: Optional[Sequence[int]] = None,
+    uv1_fn: Optional[Callable[[Vector, Tuple[float, float], int], Tuple[float, float]]] = None,
+    layer_name: str = "WindPivotAO",
+) -> None:
+    """Populate UV1 with hierarchical wind-pivot / macro-AO data (no dummy lightmap grid).
+
+    Default encoding when ``uv1_fn`` is None:
+      - U: Macro ambient-occlusion / canopy exterior exposure [0.0 = inner core/root, 1.0 = sunlit exterior tip]
+      - V: Normalized vertical wind-pivot height [0.0 = ground root, 1.0 = crown apex]
+    """
+    uv1 = mesh.uv_layers.get(layer_name)
+    if uv1 is None:
+        uv1 = mesh.uv_layers.new(name=layer_name)
+
+    verts = mesh.vertices
+    if not verts:
+        return
+
+    zs = [v.co.z / CM_PER_M for v in verts]
+    z_min, z_max = min(zs), max(zs)
+    z_span = max(z_max - z_min, 1e-4)
+    max_r = max((math.hypot(v.co.x, v.co.y) / CM_PER_M for v in verts), default=1.0)
+    max_r = max(max_r, 1e-4)
+    uv0_layer = mesh.uv_layers.get("UVMap")
+    uv0_data = uv0_layer.data if uv0_layer is not None else None
+
+    for p_idx, poly in enumerate(mesh.polygons):
+        tag = face_tags[p_idx] if (face_tags is not None and p_idx < len(face_tags)) else int(poly.material_index)
+        for loop_idx in poly.loop_indices:
+            v_co_m = verts[mesh.loops[loop_idx].vertex_index].co / CM_PER_M
+            uv0 = (
+                (float(uv0_data[loop_idx].uv[0]), float(uv0_data[loop_idx].uv[1]))
+                if uv0_data is not None
+                else (0.5, 0.5)
+            )
+            if uv1_fn is not None:
+                u1, v1 = uv1_fn(v_co_m, uv0, tag)
+            else:
+                h_norm = max(0.0, min(1.0, (v_co_m.z - z_min) / z_span))
+                r_norm = max(0.0, min(1.0, math.hypot(v_co_m.x, v_co_m.y) / max_r))
+                macro_ao = max(0.0, min(1.0, 0.25 + 0.45 * h_norm + 0.30 * r_norm))
+                u1, v1 = macro_ao, h_norm
+            uv1.data[loop_idx].uv = (float(u1), float(v1))
+
+
+def apply_wrap_box_uvs(
+    bm: bmesh.types.BMesh,
+    uv_layer: bmesh.types.BMLayerItem,
+    faces: Optional[Iterable[bmesh.types.BMFace]] = None,
+    texel_density_pxm: float = DEFAULT_WRAP_TEXEL_DENSITY_PXM,
+    texture_size_px: int = 1024,
+) -> None:
+    """Apply world-scale box/triplanar Wrap UVs in meters at target texel density (1.0:1 anisotropy)."""
+    uv_per_m = float(texel_density_pxm) / float(max(1, texture_size_px))
+    target_faces = bm.faces if faces is None else faces
+    for face in target_faces:
+        n = face.normal
+        ax, ay, az = abs(n.x), abs(n.y), abs(n.z)
+        for loop in face.loops:
+            co = loop.vert.co
+            if az >= ax and az >= ay:
+                u, v = co.x * uv_per_m, co.y * uv_per_m
+            elif ax >= ay:
+                u, v = co.y * uv_per_m, co.z * uv_per_m
+            else:
+                u, v = co.x * uv_per_m, co.z * uv_per_m
+            loop[uv_layer].uv = (float(u), float(v))
+
+
+def compute_wrap_uv_metrics(
+    mesh: bpy.types.Mesh,
+    slot_index: int = 0,
+    texture_size_px: int = 1024,
+) -> Tuple[float, float]:
+    """Return area-weighted median ``(texel_density_pxm, uv_anisotropy_ratio)`` for a Wrap slot.
+
+    Matches the exact Jacobian SVD metric enforced by ``tools/art/lint_art.py`` (LINT-ART-06).
+    """
+    uv_layer = mesh.uv_layers.get("UVMap")
+    if uv_layer is None:
+        return (0.0, 999.0)
+
+    td_samples: List[Tuple[float, float]] = []
+    aniso_samples: List[Tuple[float, float]] = []
+    verts = mesh.vertices
+    tex_sz = float(max(1, texture_size_px))
+
+    for poly in mesh.polygons:
+        if poly.material_index != slot_index or len(poly.loop_indices) != 3:
+            continue
+        l0, l1, l2 = poly.loop_indices
+        p0 = verts[mesh.loops[l0].vertex_index].co / CM_PER_M
+        p1 = verts[mesh.loops[l1].vertex_index].co / CM_PER_M
+        p2 = verts[mesh.loops[l2].vertex_index].co / CM_PER_M
+        e1 = p1 - p0
+        e2 = p2 - p0
+        area3d = 0.5 * e1.cross(e2).length
+        if area3d <= 1e-6:
+            continue
+        uv0 = uv_layer.data[l0].uv
+        uv1 = uv_layer.data[l1].uv
+        uv2 = uv_layer.data[l2].uv
+        du1, dv1 = float(uv1[0] - uv0[0]), float(uv1[1] - uv0[1])
+        du2, dv2 = float(uv2[0] - uv0[0]), float(uv2[1] - uv0[1])
+        area_uv = 0.5 * abs(du1 * dv2 - du2 * dv1)
+        if area_uv <= 1e-9:
+            continue
+
+        td_pxm = math.sqrt(area_uv / area3d) * tex_sz
+        td_samples.append((td_pxm, area3d))
+
+        ex_len = e1.length
+        if ex_len > 1e-6:
+            x1 = ex_len
+            x2 = e2.dot(e1) / ex_len
+            y2 = (e2 - e1 * (x2 / ex_len)).length
+            if y2 > 1e-6:
+                j00 = du1 / x1
+                j01 = (du2 - du1 * x2 / x1) / y2
+                j10 = dv1 / x1
+                j11 = (dv2 - dv1 * x2 / x1) / y2
+                # Analytical 2x2 singular values via J^T J eigenvalues
+                a = j00 * j00 + j10 * j10
+                b = j00 * j01 + j10 * j11
+                c = j01 * j01 + j11 * j11
+                tr = a + c
+                disc = math.sqrt(max(0.0, (a - c) * (a - c) + 4.0 * b * b))
+                s_max = math.sqrt(max(0.0, 0.5 * (tr + disc)))
+                s_min = math.sqrt(max(0.0, 0.5 * (tr - disc)))
+                if s_min > 1e-9:
+                    aniso_samples.append((s_max / s_min, area3d))
+
+    def _wmed(pairs: List[Tuple[float, float]]) -> float:
+        if not pairs:
+            return 0.0
+        ordered = sorted(pairs, key=lambda item: item[0])
+        half = 0.5 * sum(w for _, w in ordered)
+        acc = 0.0
+        for val, w in ordered:
+            acc += w
+            if acc >= half:
+                return val
+        return ordered[-1][0]
+
+    return (_wmed(td_samples), _wmed(aniso_samples))
+
+
 def triangulate_bmesh(bm: bmesh.types.BMesh) -> None:
     bmesh.ops.triangulate(bm, faces=bm.faces[:], quad_method="BEAUTY", ngon_method="BEAUTY")
 
@@ -103,12 +390,24 @@ def finalize_render_mesh(
     color_fn: Optional[Callable[[Vector, Tuple[float, float], int], Tuple[float, float, float, float]]] = None,
     smooth_shading: bool = True,
     leaf_normal_fn: Optional[Callable[[Vector, Vector, int], Vector]] = None,
+    *,
+    material_slots: Optional[Sequence[str]] = None,
+    tag_to_slot: Optional[Dict[int, int]] = None,
+    wrap_slots: Optional[Sequence[int]] = None,
+    uv1_mode: str = "none",
+    uv1_fn: Optional[Callable[[Vector, Tuple[float, float], int], Tuple[float, float]]] = None,
+    uv1_layer_name: str = "WindPivotAO",
 ) -> bpy.types.Object:
     """Convert BMesh (in meters) to centimeter UE5-ready Blender mesh object.
 
-    If leaf_normal_fn(pos_m, face_normal, tag) is provided, sets deterministic custom split
-    normals on every loop (preserving outward/upward hemispherical leaf-card normals for LINT-ART-09
-    while keeping smooth bark/trunk normals on tag == 0).
+    Backward compatible with all single-slot callers while supporting v0.1.3 multi-slot FBX export:
+      - ``material_slots``: Sequence of 1..N slot material names (e.g. ``["MI_Bark_Wrap", "MI_Foliage_Clamp"]``).
+        When supplied, faces map from ``RegionTag`` (via ``tag_to_slot`` or direct clamped index) to ``material_index``.
+      - ``wrap_slots``: Optional indices of Wrap slots whose UV0 stays unconfined; all other slots are clamped
+        to ``[0.001, 0.999]``. If omitted in multi-slot mode, auto-detected via ``classify_material_slot_mode``.
+      - ``uv1_mode``: ``"none"`` (default under dynamic lighting — no dummy LightmapUV grid), ``"wind_pivot_ao"``,
+        or ``"lightmap"`` (opt-in legacy static-lighting grid). Providing ``uv1_fn`` enables ``"wind_pivot_ao"``.
+      - ``leaf_normal_fn``: Optional callback setting deterministic custom split normals per loop (LINT-ART-09).
     """
     bmesh.ops.scale(bm, vec=(CM_PER_M, CM_PER_M, CM_PER_M), verts=bm.verts[:])
     triangulate_bmesh(bm)
@@ -131,8 +430,42 @@ def finalize_render_mesh(
     if smooth_shading and len(mesh.polygons) > 0:
         mesh.polygons.foreach_set("use_smooth", [True] * len(mesh.polygons))
 
-    clamp_uv_layer(mesh, "UVMap")
-    build_lightmap_uv1(mesh)
+    resolved_slots: List[str] = list(material_slots) if material_slots else [mat_name]
+    n_slots = len(resolved_slots)
+    if n_slots > 1:
+        for p_idx, poly in enumerate(mesh.polygons):
+            if p_idx < len(face_tags):
+                tag = face_tags[p_idx]
+                if tag_to_slot is not None and tag in tag_to_slot:
+                    slot = tag_to_slot[tag]
+                else:
+                    slot = max(0, min(n_slots - 1, tag))
+                poly.material_index = slot
+            else:
+                poly.material_index = max(0, min(n_slots - 1, int(poly.material_index)))
+
+    if wrap_slots is not None:
+        wrap_slot_set = {int(s) for s in wrap_slots}
+    elif material_slots is not None:
+        wrap_slot_set = {
+            idx
+            for idx, mname in enumerate(resolved_slots)
+            if classify_material_slot_mode(mname, idx, n_slots) == "Wrap"
+        }
+    else:
+        wrap_slot_set = set()
+
+    clamp_slot_set = {idx for idx in range(n_slots) if idx not in wrap_slot_set}
+    if clamp_slot_set:
+        clamp_uv_layer(mesh, "UVMap", clamp_slots=clamp_slot_set if wrap_slot_set else None)
+
+    eff_uv1_mode = "wind_pivot_ao" if (uv1_fn is not None and uv1_mode == "none") else uv1_mode.lower()
+    if eff_uv1_mode == "lightmap":
+        build_lightmap_uv1(mesh)
+    elif eff_uv1_mode in ("wind_pivot_ao", "custom"):
+        build_wind_pivot_ao_uv1(mesh, face_tags=face_tags, uv1_fn=uv1_fn, layer_name=uv1_layer_name)
+    elif eff_uv1_mode != "none":
+        raise ValueError(f"Unknown uv1_mode '{uv1_mode}' (expected 'none', 'wind_pivot_ao', or 'lightmap').")
 
     if color_attr_name and color_fn is not None:
         cattr = mesh.color_attributes.new(name=color_attr_name, type="BYTE_COLOR", domain="CORNER")
@@ -154,8 +487,6 @@ def finalize_render_mesh(
     mesh.update()
 
     if leaf_normal_fn is not None and len(mesh.loops) > 0:
-        # Compute default smooth vertex normals for bark/non-leaf geometry, then apply
-        # outward/upward hemispherical normals on leaf cards (tag == 1).
         verts = mesh.vertices
         custom_normals: List[Tuple[float, float, float]] = [(0.0, 0.0, 1.0)] * len(mesh.loops)
         for p_idx, poly in enumerate(mesh.polygons):
@@ -187,7 +518,7 @@ def finalize_render_mesh(
 
     obj = bpy.data.objects.new(name, mesh)
     bpy.context.collection.objects.link(obj)
-    ensure_single_material(obj, mat_name)
+    ensure_materials(obj, resolved_slots)
     return obj
 
 
@@ -312,8 +643,17 @@ def add_tapered_tube(
     v_range: Tuple[float, float] = (0.01, 0.99),
     tag_value: int = 0,
     cap_top: bool = True,
+    *,
+    world_texel_density_pxm: Optional[float] = None,
+    texture_size_px: int = 1024,
+    material_index: Optional[int] = None,
 ) -> None:
-    """Add a smooth tapered branch/trunk/culm tube along a 3D polyline."""
+    """Add a smooth tapered branch/trunk/culm tube along a 3D polyline.
+
+    When ``world_texel_density_pxm`` is provided (e.g. ``256.0`` for 1024 px Wrap bark),
+    generates arc-length-parameterized unconfined Wrap UVs maintaining 128-512 px/m
+    world texel density and <= 1.5:1 UV anisotropy (DEC-061 / LINT-ART-06).
+    """
     assert len(points) == len(radii) and len(points) >= 2
     rings: List[List[bmesh.types.BMVert]] = []
     u0, u1 = u_range
@@ -323,6 +663,10 @@ def add_tapered_tube(
     ref = Vector((0.0, 1.0, 0.0)) if abs(prev_t.y) < 0.9 else Vector((1.0, 0.0, 0.0))
     n_vec = prev_t.cross(ref).normalized()
     b_vec = prev_t.cross(n_vec).normalized()
+
+    cum_arc: List[float] = [0.0]
+    for idx in range(1, len(points)):
+        cum_arc.append(cum_arc[-1] + (points[idx] - points[idx - 1]).length)
 
     for idx, (pt, rad) in enumerate(zip(points, radii)):
         if idx == 0:
@@ -347,14 +691,36 @@ def add_tapered_tube(
             ring.append(bm.verts.new(pt + offset))
         rings.append(ring)
 
+    use_world_wrap = world_texel_density_pxm is not None and world_texel_density_pxm > 0.0
+    uv_per_m = (float(world_texel_density_pxm) / float(max(1, texture_size_px))) if use_world_wrap else 0.0
+    if use_world_wrap:
+        mean_r = sum(float(r) for r in radii) / float(len(radii))
+        circum_uv = max(1e-4, 2.0 * math.pi * mean_r * uv_per_m)
+        snapped = max(1, int(round(circum_uv)))
+        # Snap to integer wrap tiles around trunk when anisotropy stays well inside <= 1.5:1
+        if 0.68 <= (snapped / circum_uv) <= 1.48:
+            wrap_u_span = float(snapped)
+        else:
+            wrap_u_span = circum_uv
+    else:
+        wrap_u_span = 0.0
+
     n_rings = len(rings)
     for r_idx in range(n_rings - 1):
-        v_lo = v0 + (v1 - v0) * (r_idx / float(n_rings - 1))
-        v_hi = v0 + (v1 - v0) * ((r_idx + 1) / float(n_rings - 1))
+        if use_world_wrap:
+            v_lo = cum_arc[r_idx] * uv_per_m
+            v_hi = cum_arc[r_idx + 1] * uv_per_m
+        else:
+            v_lo = v0 + (v1 - v0) * (r_idx / float(n_rings - 1))
+            v_hi = v0 + (v1 - v0) * ((r_idx + 1) / float(n_rings - 1))
         for s in range(sides):
             s_next = (s + 1) % sides
-            u_lo = u0 + (u1 - u0) * (s / float(sides))
-            u_hi = u0 + (u1 - u0) * ((s + 1) / float(sides))
+            if use_world_wrap:
+                u_lo = wrap_u_span * (s / float(sides))
+                u_hi = wrap_u_span * ((s + 1) / float(sides))
+            else:
+                u_lo = u0 + (u1 - u0) * (s / float(sides))
+                u_hi = u0 + (u1 - u0) * ((s + 1) / float(sides))
             v_a = rings[r_idx][s]
             v_b = rings[r_idx][s_next]
             v_c = rings[r_idx + 1][s_next]
@@ -364,6 +730,8 @@ def add_tapered_tube(
             except ValueError:
                 continue
             f[tag_layer] = tag_value
+            if material_index is not None:
+                f.material_index = int(material_index)
             uvs = [(u_lo, v_lo), (u_hi, v_lo), (u_hi, v_hi), (u_lo, v_hi)]
             for loop, uv in zip(f.loops, uvs):
                 loop[uv_layer].uv = uv
@@ -371,6 +739,8 @@ def add_tapered_tube(
     if cap_top and len(rings[-1]) >= 3:
         top_center = bm.verts.new(points[-1])
         top_ring = rings[-1]
+        cap_v = (cum_arc[-1] * uv_per_m) if use_world_wrap else v1
+        cap_u = (0.5 * wrap_u_span) if use_world_wrap else (0.5 * (u0 + u1))
         for s in range(sides):
             s_next = (s + 1) % sides
             try:
@@ -378,8 +748,10 @@ def add_tapered_tube(
             except ValueError:
                 continue
             f[tag_layer] = tag_value
+            if material_index is not None:
+                f.material_index = int(material_index)
             for loop in f.loops:
-                loop[uv_layer].uv = (0.5 * (u0 + u1), v1)
+                loop[uv_layer].uv = (cap_u, cap_v)
 
 
 def add_bent_card(
