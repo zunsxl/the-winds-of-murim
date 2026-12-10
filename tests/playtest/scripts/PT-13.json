@@ -2,9 +2,10 @@
   "schemaVersion": 1,
   "id": "PT-13",
   "kind": "Capture",
-  "releaseChecks": ["AC-021", "ART-011", "ART-012", "ART-013", "ART-014", "ART-015"],
+  "releaseChecks": ["AC-020", "AC-021", "AC-035", "ART-011", "ART-012", "ART-013", "ART-014", "ART-015"],
   "resolution": [1920, 1080],
   "evidence": [
+    "PT-13-hud-dawn.png",
     "PT-13-hud-snow.png",
     "PT-13-hud-night.png",
     "PT-13-settings-720p.png",
@@ -13,6 +14,11 @@
   ],
   "steps": [
     {"op": "start_session"},
+    {"op": "set_camera_pose", "x": -28000.0, "y": 12000.0, "yaw": 24.0, "armLength": 14500.0, "pitchOffset": 34.0},
+    {"op": "force_clock", "year": 1, "season": 0, "day": 1, "tickInDay": 600, "speed": 1, "flag": true},
+    {"op": "force_weather", "speed": 0, "flag": true},
+    {"op": "wait_frames", "frames": 24},
+    {"op": "capture_screenshot", "output": "PT-13-hud-dawn.png"},
     {"op": "set_camera_pose", "x": -18000.0, "y": 14000.0, "yaw": 20.0, "armLength": 9500.0, "pitchOffset": 21.5},
     {"op": "force_clock", "year": 1, "season": 3, "day": 3, "tickInDay": 1100, "speed": 1, "flag": false},
     {"op": "force_weather", "speed": 3, "flag": true},

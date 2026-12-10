@@ -1,9 +1,10 @@
 /*
- * Upstream Art-Pipeline Traceability (consumed by T-ENG-12):
- * Staged and imported .uasset/.umap deliverables loaded by T-ENG-12 are validated
+ * Upstream Art-Pipeline Traceability (consumed by T-ENG-12 and T-ENG-15):
+ * Staged and imported .uasset/.umap deliverables loaded by T-ENG-12 / T-ENG-15 are validated
  * upstream via `tools/art/lint_art.py --require-imported` across test-plan checks:
  *   LINT-ART-01, LINT-ART-02, LINT-ART-03, LINT-ART-04,
- *   LINT-ART-05, LINT-ART-06, LINT-ART-07, LINT-ART-08.
+ *   LINT-ART-05, LINT-ART-06, LINT-ART-07, LINT-ART-08,
+ *   LINT-ART-09, LINT-ART-10.
  */
 
 #include "Camera/MurimCameraRig.h"
@@ -19,10 +20,15 @@
 #include "Engine/StaticMeshActor.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "Materials/MaterialParameterCollection.h"
 #include "Misc/AutomationTest.h"
+#include "NiagaraComponent.h"
+#include "NiagaraParameterStore.h"
+#include "NiagaraTypes.h"
 #include "UI/MurimCompassWidget.h"
 #include "UI/MurimHudBarWidget.h"
 #include "UI/MurimPauseMenuWidget.h"
+#include "UI/MurimSettingsModalWidget.h"
 #include "UI/MurimTitleScreenWidget.h"
 #include "UI/MurimUIStyleHelper.h"
 #include "UI/MurimUISubsystem.h"
@@ -340,6 +346,150 @@ namespace
 
 		Refs.GM->OnQuitRequested().Remove(QuitHandle);
 	}
+
+	void VerifyPreservedUiAssetsT15(FAutomationTestBase& Test, FMurimIntegrationRefs& Refs)
+	{
+		UMurimUIStyleHelper* Helper = Refs.UI->GetStyleHelper();
+		Test.TestNotNull(TEXT("T-ENG-15 StyleHelper valid"), Helper);
+		if (!Helper)
+		{
+			return;
+		}
+		Test.TestTrue(TEXT("T-ENG-15 UIThemeConfig.json loaded from disk"), Helper->DidLoadFromDisk());
+		const FMurimUIThemeConfig& Theme = Helper->GetTheme();
+		Test.TestEqual(TEXT("T-ENG-15 UIThemeConfig schemaVersion == 1"), Theme.SchemaVersion, 1);
+
+		const FString* TexturePaths[] = {
+			&Theme.TitleWordmarkPath, &Theme.TitlePanelPath, &Theme.PrimaryButtonFramePath,
+			&Theme.HudBarFramePath, &Theme.SunMoonDialBgPath, &Theme.SunMoonDialNeedlePath, &Theme.MenuIconPath,
+			&Theme.SeasonSpringIconPath, &Theme.SeasonSummerIconPath, &Theme.SeasonAutumnIconPath, &Theme.SeasonWinterIconPath,
+			&Theme.WeatherClearIconPath, &Theme.WeatherMistIconPath, &Theme.WeatherRainIconPath, &Theme.WeatherSnowIconPath,
+			&Theme.ClockPauseIconPath, &Theme.ClockNormalIconPath, &Theme.ClockFastIconPath, &Theme.ClockFastestIconPath,
+			&Theme.CompassBasePath, &Theme.CompassNeedlePath, &Theme.ModalFramePath, &Theme.DividerLinePath,
+			&Theme.KeycapBadgePath, &Theme.CursorDefaultPath, &Theme.CursorCameraDragPath,
+			&Theme.StateIdlePath, &Theme.StateHoverPath, &Theme.StatePressedPath, &Theme.StateSelectedPath, &Theme.StateDisabledPath,
+			&Theme.CheckboxOffPath, &Theme.CheckboxOnPath, &Theme.DropdownArrowPath, &Theme.SliderTrackPath, &Theme.SliderThumbPath
+		};
+		for (const FString* TexPath : TexturePaths)
+		{
+			Test.TestNotNull(FString::Printf(TEXT("T-ENG-15 UI texture resolved: %s"), **TexPath), Helper->ResolveTexture(**TexPath));
+		}
+
+		const FSlateFontInfo DisplayFont = Helper->BuildDisplayFontInfo(16);
+		const FSlateFontInfo BodyFont = Helper->BuildBodyFontInfo(16);
+		Test.TestNotNull(TEXT("T-ENG-15 ART-015 MurimDisplay font resolved"), DisplayFont.FontObject.Get());
+		Test.TestNotNull(TEXT("T-ENG-15 ART-015 MurimBody font resolved"), BodyFont.FontObject.Get());
+
+		Test.TestNotNull(TEXT("T-ENG-15 TitleScreenWidget valid"), Refs.UI->GetTitleScreenWidget());
+		Test.TestNotNull(TEXT("T-ENG-15 HudBarWidget valid"), Refs.UI->GetHudBarWidget());
+		Test.TestNotNull(TEXT("T-ENG-15 CompassWidget valid"), Refs.UI->GetCompassWidget());
+		Test.TestNotNull(TEXT("T-ENG-15 PauseMenuWidget valid"), Refs.UI->GetPauseMenuWidget());
+		Test.TestNotNull(TEXT("T-ENG-15 SettingsModalWidget valid"), Refs.UI->GetSettingsModalWidget());
+		Test.TestNotNull(TEXT("T-ENG-15 CursorWidget valid"), Refs.UI->GetCursorWidget());
+		if (UMurimHudBarWidget* Hud = Refs.UI->GetHudBarWidget())
+		{
+			Test.TestFalse(TEXT("T-ENG-15 No duplicate Season label widget"), Hud->HasDuplicateSeasonLabelWidget());
+		}
+		if (UMurimSettingsModalWidget* Settings = Refs.UI->GetSettingsModalWidget())
+		{
+			Test.TestTrue(TEXT("T-ENG-15 Controls Reference rows populated"), Settings->GetControlsReferenceRowCount() > 0);
+		}
+	}
+
+#if !UE_BUILD_SHIPPING
+	void VerifyPauseToggleOnVfxCompsT15(
+		FAutomationTestBase& Test,
+		UMurimTimeWeatherSubsystem* TW,
+		UNiagaraComponent* const (&BoundComps)[8],
+		bool bPause)
+	{
+		const FNiagaraVariable SimSpeedVar(FNiagaraTypeDefinition::GetFloatDef(), MurimNiagaraParams::SimulationSpeed);
+		TW->SetPaused(bPause);
+		TW->Tick(0.05f);
+		const float PausedWindTime = TW->GetMpcParameterSnapshot().WindTime;
+		Test.TestEqual(
+			bPause ? TEXT("T-ENG-15 MPC.SimulationPaused == 1.0 on pause") : TEXT("T-ENG-15 MPC.SimulationPaused == 0.0 after unpause"),
+			TW->GetMpcParameterSnapshot().SimulationPaused,
+			bPause ? 1.0f : 0.0f);
+
+		for (int32 Idx = 0; Idx < 8; ++Idx)
+		{
+			UNiagaraComponent* Comp = BoundComps[Idx];
+			if (!Comp)
+			{
+				continue;
+			}
+			const float SimSpeed = Comp->GetOverrideParameters().GetParameterValueOrDefault<float>(SimSpeedVar, -1.0f);
+			if (bPause)
+			{
+				Test.TestEqual(FString::Printf(TEXT("T-ENG-15 Comp[%d] User.SimulationSpeed == 0 on pause"), Idx), SimSpeed, 0.0f);
+				Test.TestTrue(FString::Printf(TEXT("T-ENG-15 Comp[%d] IsPaused == true on pause"), Idx), Comp->IsPaused());
+				Test.TestEqual(FString::Printf(TEXT("T-ENG-15 Comp[%d] CustomTimeDilation == 0 on pause"), Idx), Comp->GetCustomTimeDilation(), 0.0f);
+			}
+			else
+			{
+				Test.TestTrue(FString::Printf(TEXT("T-ENG-15 Comp[%d] User.SimulationSpeed > 0 after unpause"), Idx), SimSpeed > 0.0f);
+				Test.TestFalse(FString::Printf(TEXT("T-ENG-15 Comp[%d] unpaused after unpause"), Idx), Comp->IsPaused());
+				Test.TestTrue(FString::Printf(TEXT("T-ENG-15 Comp[%d] CustomTimeDilation > 0 after unpause"), Idx), Comp->GetCustomTimeDilation() > 0.0f);
+			}
+		}
+
+		for (int32 Step = 0; Step < 20; ++Step)
+		{
+			TW->Tick(0.05f);
+		}
+		if (bPause)
+		{
+			Test.TestEqual(TEXT("T-ENG-15 MPC.WindTime frozen across paused ticks"), TW->GetMpcParameterSnapshot().WindTime, PausedWindTime);
+		}
+		else
+		{
+			Test.TestTrue(TEXT("T-ENG-15 MPC.WindTime resumes after unpause"), TW->GetMpcParameterSnapshot().WindTime > PausedWindTime);
+		}
+	}
+
+	void VerifyEightVfxBindingsAndPauseFreezeT15(FAutomationTestBase& Test, FMurimIntegrationRefs& Refs)
+	{
+		const FName VfxTags[8] = {
+			MurimSceneTags::ValleyMistVfx,
+			MurimSceneTags::RainVfx,
+			MurimSceneTags::SnowVfx,
+			MurimSceneTags::AutumnLeavesVfx,
+			MurimSceneTags::BlossomPetalsVfx,
+			MurimSceneTags::SunlitMotesVfx,
+			MurimSceneTags::FirefliesVfx,
+			MurimSceneTags::WindGustVfx
+		};
+
+		UNiagaraComponent* BoundComps[8] = {};
+		for (int32 Idx = 0; Idx < 8; ++Idx)
+		{
+			BoundComps[Idx] = Refs.TW->GetBoundVfxComponent(VfxTags[Idx]);
+			Test.TestNotNull(FString::Printf(TEXT("T-ENG-15 Bound Niagara actor [%s]"), *VfxTags[Idx].ToString()), BoundComps[Idx]);
+			if (BoundComps[Idx])
+			{
+				Test.TestNotNull(FString::Printf(TEXT("T-ENG-15 Niagara asset non-null [%s]"), *VfxTags[Idx].ToString()), BoundComps[Idx]->GetAsset());
+			}
+		}
+		Test.TestNotNull(TEXT("T-ENG-15 MurimCanopyShafts actor resolved"), Refs.TW->GetBoundCanopyShaftsActor());
+
+		Refs.TW->ForceClockState(1, EMurimSeason::Spring, 2, 1200);
+		Refs.TW->ForceWeather(EMurimWeatherState::Clear, true);
+		Refs.TW->SetPaused(false);
+		for (int32 Step = 0; Step < 20; ++Step)
+		{
+			Refs.TW->Tick(0.05f);
+		}
+		Test.TestTrue(TEXT("T-ENG-15 Active MPC.WindTime advances"), Refs.TW->GetMpcParameterSnapshot().WindTime > 0.0f);
+		if (AActor* CanopyActor = Refs.TW->GetBoundCanopyShaftsActor())
+		{
+			Test.TestFalse(TEXT("T-ENG-15 MurimCanopyShafts visible in Spring Clear Day"), CanopyActor->IsHidden());
+		}
+
+		VerifyPauseToggleOnVfxCompsT15(Test, Refs.TW, BoundComps, true);
+		VerifyPauseToggleOnVfxCompsT15(Test, Refs.TW, BoundComps, false);
+	}
+#endif
 }
 
 // T-ENG-12: Full L_HomeValley + AMurimGameMode + UIThemeConfig.json integration lifecycle.
@@ -417,6 +567,36 @@ bool FMurimFullIntegrationLifecycleT12Test::RunTest(const FString& Parameters)
 
 	// 6. Verify Quit trigger from both Esc menu and Title Screen
 	VerifyDualQuitTriggers(*this, Refs);
+
+	return !HasAnyErrors();
+}
+
+// T-ENG-15: v0.1.1 end-to-end 8-VFX pause-freeze, MurimCanopyShafts binding, and v0.1.0 UI preservation check.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FMurimEndToEndVfxAndUiPreservationT15Test,
+	"MurimGame.Integration.T_ENG_15_EightVfxPauseFreezeAndUiPreservation",
+	GMurimIntegrationTestFlags)
+
+bool FMurimEndToEndVfxAndUiPreservationT15Test::RunTest(const FString& Parameters)
+{
+	FMurimIntegrationRefs Refs;
+	if (!Refs.Init(*this))
+	{
+		return false;
+	}
+
+	TestNotNull(
+		TEXT("T-ENG-15 MPC_MurimWorldState asset loads cleanly"),
+		LoadObject<UMaterialParameterCollection>(nullptr, MurimAssetPaths::MpcWorldState));
+	VerifyPreservedUiAssetsT15(*this, Refs);
+
+	if (UMurimTitleScreenWidget* Title = Refs.UI->GetTitleScreenWidget())
+	{
+		Title->ClickStart();
+	}
+#if !UE_BUILD_SHIPPING
+	VerifyEightVfxBindingsAndPauseFreezeT15(*this, Refs);
+#endif
 
 	return !HasAnyErrors();
 }
