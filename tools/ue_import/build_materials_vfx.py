@@ -4095,16 +4095,19 @@ def render_lookdev_previews(water_only: bool = False) -> None:
         na = eas.spawn_actor_from_class(unreal.NiagaraActor, unreal.Vector(0, 0, 260), unreal.Rotator(roll=0.0, pitch=0.0, yaw=0.0))
         nc = na.niagara_component
         nc.set_asset(EAL.load_asset(ns_path))
-        for pname, pval in (("User.SpawnRateScale", 2.5 if "Wind" in ns_path else 1.5), ("SpawnRateScale", 2.5 if "Wind" in ns_path else 1.5), ("User.WindStrength", 1.0), ("WindStrength", 1.0)):
+        spawn_scale = 2.5 if "Wind" in ns_path else 1.5
+        for pname, pval in (
+            ("User.SpawnRateScale", spawn_scale),
+            ("User.SimulationSpeed", 1.0),
+        ):
             try:
                 nc.set_variable_float(pname, pval)
             except Exception:  # noqa: BLE001
                 pass
-        for vname in ("User.WindDirection", "WindDirection"):
-            try:
-                nc.set_variable_vec3(vname, unreal.Vector(0.0, 1.0, 0.0))
-            except Exception:  # noqa: BLE001
-                pass
+        try:
+            nc.set_variable_vec3("User.WindVector", unreal.Vector(0.0, 1.0, 0.0))
+        except Exception:  # noqa: BLE001
+            pass
         nc.set_auto_activate(True)
         nc.activate(True)
         nc.advance_simulation(int(ticks), 0.05)
@@ -4208,7 +4211,8 @@ def stitch_diagnostic_sheets(water_only: bool = False) -> int:
                 x0 = pad + c_idx * (tw + pad)
                 y0 = hdr + r_idx * (th + lbl + pad)
                 if src.is_file():
-                    im = Image.open(src).convert("RGB").resize((tw, th), Image.Resampling.LANCZOS)
+                    with Image.open(src) as raw_im:
+                        im = raw_im.convert("RGB").resize((tw, th), Image.Resampling.LANCZOS)
                     canvas.paste(im, (x0, y0))
                 else:
                     draw.rectangle([x0, y0, x0 + tw, y0 + th], fill=(70, 24, 24))

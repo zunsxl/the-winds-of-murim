@@ -1555,11 +1555,15 @@ def _save_rgba_channels(
     _save_png(rgba, dst_path, mode="RGBA")
 
 
+GROUND_HEIGHT_MIN_SPAN = 16
+GROUND_HEIGHT_MIN_STD = 5.0
+
+
 def _edge_seam_diff(arr: np.ndarray) -> Tuple[float, float]:
     """Return (left_right_mean_abs_diff, top_bottom_mean_abs_diff) across RGB or 2D scalar channels."""
-    data = arr[..., :3].astype(np.float32) if arr.ndim == 3 else arr.astype(np.float32)
-    lr = float(np.mean(np.abs(data[:, 0] - data[:, -1])))
-    tb = float(np.mean(np.abs(data[0, :] - data[-1, :])))
+    data = arr[..., :3] if arr.ndim == 3 else arr
+    lr = float(np.mean(np.abs(data[:, 0].astype(np.float32) - data[:, -1].astype(np.float32))))
+    tb = float(np.mean(np.abs(data[0, :].astype(np.float32) - data[-1, :].astype(np.float32))))
     return lr, tb
 
 
@@ -1600,7 +1604,7 @@ def _pack_albedo_with_height_alpha(
     h_src: Path,
     d_dst: Path,
     spec: PbrMaterialSpec,
-) -> Tuple[np.ndarray, np.ndarray, Tuple[float, float, float, float]]:
+) -> Tuple[np.ndarray, np.ndarray, Tuple[int, int, float, float, float, float, float]]:
     """Pack RGB albedo + linear grayscale _H into an 8-bit RGBA PNG for LB_HEIGHT_BLEND."""
     if not d_src.is_file():
         raise FileNotFoundError(f"Missing Designer source texture: {d_src}")
@@ -1615,27 +1619,32 @@ def _pack_albedo_with_height_alpha(
     h_u8 = _load_height_u8(h_src, spec.size)
     h_min, h_max = int(h_u8.min()), int(h_u8.max())
     h_std = float(h_u8.astype(np.float32).std())
-    if (h_max - h_min) < 16 or h_std < 5.0:
+    if (h_max - h_min) < GROUND_HEIGHT_MIN_SPAN or h_std < GROUND_HEIGHT_MIN_STD:
         raise ValueError(
             f"{h_src.name}: linear height source is flat/degenerate "
-            f"(min={h_min}, max={h_max}, std={h_std:.2f}; require span>=16, std>=5.0)"
+            f"(min={h_min}, max={h_max}, std={h_std:.2f}; "
+            f"require span>={GROUND_HEIGHT_MIN_SPAN}, std>={GROUND_HEIGHT_MIN_STD})"
         )
 
-    rgba_u8 = np.dstack([rgb_u8[..., :3], h_u8]).astype(np.uint8)
+    rgba_u8 = np.dstack([rgb_u8[..., :3], h_u8])
     lr_rgb, tb_rgb = _edge_seam_diff(rgba_u8)
     lr_a, tb_a = _edge_seam_diff(h_u8)
     if spec.seamless:
-        _validate_seamless(rgba_u8, d_dst.name)
+        if lr_rgb > 12.0 or tb_rgb > 12.0:
+            raise ValueError(f"{d_dst.name}: seamless edge diff exceeds 12.0 (LR={lr_rgb:.2f}, TB={tb_rgb:.2f})")
+        if lr_a > 12.0 or tb_a > 12.0:
+            raise ValueError(
+                f"{d_dst.name}: seamless alpha edge diff exceeds 12.0 (LR_A={lr_a:.2f}, TB_A={tb_a:.2f})"
+            )
 
     _save_png(rgba_u8, d_dst, mode="RGBA")
-    return rgb_u8, h_u8, (lr_rgb, tb_rgb, lr_a, tb_a)
+    return rgb_u8, h_u8, (h_min, h_max, h_std, lr_rgb, tb_rgb, lr_a, tb_a)
 
 
 def _validate_seamless_lr(arr: np.ndarray, rel_path: str, max_diff: float = 12.0) -> float:
     lr, _ = _edge_seam_diff(arr)
     if arr.ndim == 3 and arr.shape[2] == 4:
-        a = arr[..., 3].astype(np.float32)
-        lr_a = float(np.mean(np.abs(a[:, 0] - a[:, -1])))
+        lr_a, _ = _edge_seam_diff(arr[..., 3])
         if lr_a > max_diff:
             raise ValueError(f"{rel_path}: seamless LR alpha diff exceeds {max_diff} (LR_A={lr_a:.2f})")
     if lr > max_diff:
@@ -1764,13 +1773,12 @@ def run_packer(
             d_dst = dst_folder / f"{spec.name}_D.png"
             if spec.pack_height_in_alpha:
                 h_src = src_folder / f"{spec.name}_H.png"
-                albedo_u8, preloaded_height_u8, (lr_rgb, tb_rgb, lr_a, tb_a) = _pack_albedo_with_height_alpha(
-                    d_src, h_src, d_dst, spec
+                albedo_u8, preloaded_height_u8, (h_min, h_max, h_std, lr_rgb, tb_rgb, lr_a, tb_a) = (
+                    _pack_albedo_with_height_alpha(d_src, h_src, d_dst, spec)
                 )
                 print(
                     f"[PACK] {d_dst.relative_to(repo_root).as_posix()} "
-                    f"(RGBA height-in-A, A=[{int(preloaded_height_u8.min())}..{int(preloaded_height_u8.max())}], "
-                    f"std={float(preloaded_height_u8.astype(np.float32).std()):.1f}, "
+                    f"(RGBA height-in-A, A=[{h_min}..{h_max}], std={h_std:.1f}, "
                     f"RGB seam LR={lr_rgb:.2f} TB={tb_rgb:.2f}, A seam LR={lr_a:.2f} TB={tb_a:.2f})"
                 )
             else:

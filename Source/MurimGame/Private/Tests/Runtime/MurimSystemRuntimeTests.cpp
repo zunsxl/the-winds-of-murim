@@ -778,9 +778,9 @@ UNiagaraComponent* SpawnSoloNiagaraT16(UWorld* World, UNiagaraSystem* Sys, float
 	Comp->SetForceSolo(true);
 	Comp->SetAutoDestroy(false);
 	Comp->RegisterComponent();
-	Comp->SetVariableFloat(FName(TEXT("User.SpawnRateScale")), SpawnScale);
-	Comp->SetVariableFloat(FName(TEXT("User.SimulationSpeed")), 1.0f);
-	Comp->SetVariableVec3(FName(TEXT("User.WindVector")), FVector(1.0, 0.25, 0.0));
+	Comp->SetVariableFloat(MurimNiagaraParams::SpawnRateScale, SpawnScale);
+	Comp->SetVariableFloat(MurimNiagaraParams::SimulationSpeed, 1.0f);
+	Comp->SetVariableVec3(MurimNiagaraParams::WindVector, FVector(1.0, 0.25, 0.0));
 	Comp->Activate(true);
 	Comp->AdvanceSimulation(Ticks, 0.05f);
 	return Comp;
@@ -915,6 +915,14 @@ bool VerifyWindRibbonSystemT16(FAutomationTestBase& Test, UWorld* World)
 	FGuid LeaderId;
 	for (const FNiagaraEmitterHandle& Handle : Sys->GetEmitterHandles())
 	{
+		if (Handle.GetName().ToString().Contains(TEXT("Leaders")))
+		{
+			LeaderId = Handle.GetId();
+			break;
+		}
+	}
+	for (const FNiagaraEmitterHandle& Handle : Sys->GetEmitterHandles())
+	{
 		const FVersionedNiagaraEmitterData* Data = Handle.GetEmitterData();
 		if (!Data)
 		{
@@ -922,7 +930,6 @@ bool VerifyWindRibbonSystemT16(FAutomationTestBase& Test, UWorld* World)
 		}
 		if (Handle.GetName().ToString().Contains(TEXT("Leaders")))
 		{
-			LeaderId = Handle.GetId();
 			bLeaderSuppressed = !Data->UpdateScriptProps.EventGenerators.IsEmpty();
 			for (const UNiagaraRendererProperties* R : Data->GetRenderers())
 			{
@@ -937,7 +944,7 @@ bool VerifyWindRibbonSystemT16(FAutomationTestBase& Test, UWorld* World)
 			}
 			for (const FNiagaraEventScriptProperties& Evt : Data->GetEventHandlers())
 			{
-				bEventLinked |= (Evt.SourceEmitterID == LeaderId && IsScriptCompiledOkT16(Evt.Script.Get()));
+				bEventLinked |= (LeaderId.IsValid() && Evt.SourceEmitterID == LeaderId && IsScriptCompiledOkT16(Evt.Script.Get()));
 			}
 			Test.TestTrue(TEXT("T-ENG-16 WindGustStreaks PreAllocationCount <= 220"), Data->PreAllocationCount <= 220);
 		}
@@ -1055,7 +1062,7 @@ bool VerifyRainSplashSystemT16(FAutomationTestBase& Test, UWorld* World)
 }
 #endif
 
-AActor* SpawnTaggedMovableActorT16(UWorld* World, const TCHAR* TagName, UClass* ActorClass)
+AActor* SpawnTaggedMovableActorT16(UWorld* World, FName TagName, UClass* ActorClass)
 {
 	AActor* Actor = World->SpawnActor<AActor>(ActorClass);
 	if (!Actor)
@@ -1073,15 +1080,15 @@ AActor* SpawnTaggedMovableActorT16(UWorld* World, const TCHAR* TagName, UClass* 
 	{
 		Actor->GetRootComponent()->SetMobility(EComponentMobility::Movable);
 	}
-	Actor->Tags.Add(FName(TagName));
+	Actor->Tags.Add(TagName);
 	return Actor;
 }
 
 bool VerifyCanopyShaftsAndMoonT16(FAutomationTestBase& Test, UWorld* World)
 {
-	SpawnTaggedMovableActorT16(World, TEXT("MurimSun"), ADirectionalLight::StaticClass());
-	ADirectionalLight* MoonActor = Cast<ADirectionalLight>(SpawnTaggedMovableActorT16(World, TEXT("MurimMoon"), ADirectionalLight::StaticClass()));
-	AActor* CanopyActor = SpawnTaggedMovableActorT16(World, TEXT("MurimCanopyShafts"), AActor::StaticClass());
+	SpawnTaggedMovableActorT16(World, MurimSceneTags::SunLight, ADirectionalLight::StaticClass());
+	ADirectionalLight* MoonActor = Cast<ADirectionalLight>(SpawnTaggedMovableActorT16(World, MurimSceneTags::MoonLight, ADirectionalLight::StaticClass()));
+	AActor* CanopyActor = SpawnTaggedMovableActorT16(World, MurimSceneTags::CanopyShafts, AActor::StaticClass());
 
 	UMurimTimeWeatherSubsystem* TW = World->GetSubsystem<UMurimTimeWeatherSubsystem>();
 	Test.TestNotNull(TEXT("T-ENG-16 TimeWeatherSubsystem available"), TW);
@@ -1138,32 +1145,25 @@ bool VerifyPlaytestEdgePanSuppressionT16(FAutomationTestBase& Test, UWorld* Worl
 	}
 	Test.TestTrue(TEXT("T-ENG-16 IsEdgePanAllowed == true before script starts"), PC->IsEdgePanAllowed());
 
+	bool bResult = true;
 #if !UE_BUILD_SHIPPING
 	const FString TempPath = FPaths::ProjectSavedDir() / TEXT("Tests/T_ENG_16_EdgePan.json");
 	const FString ScriptJson = TEXT("{\"schemaVersion\":1,\"id\":\"T-ENG-16\",\"kind\":\"Capture\",\"steps\":[{\"op\":\"wait_seconds\",\"durationSec\":5.0},{\"op\":\"quit_app\"}]}");
 	IFileManager::Get().MakeDirectory(*FPaths::GetPath(TempPath), true);
 	FFileHelper::SaveStringToFile(ScriptJson, *TempPath);
 
-	const bool bLoaded = Hooks->LoadPlaytestScriptFromFile(TempPath);
-	Test.TestTrue(TEXT("T-ENG-16 Loaded temp playtest script"), bLoaded);
+	bResult = Hooks->LoadPlaytestScriptFromFile(TempPath);
+	Test.TestTrue(TEXT("T-ENG-16 Loaded temp playtest script"), bResult);
 	Test.TestTrue(TEXT("T-ENG-16 IsScriptRunning == true"), Hooks->IsScriptRunning());
 	Test.TestFalse(TEXT("T-ENG-16 IsEdgePanAllowed suppressed while script runs"), PC->IsEdgePanAllowed());
-
-	if (Settings)
-	{
-		Settings->SetCameraSettingsImmediate(bPrevEdgePan, PrevSensitivity, TempIniPath);
-	}
-	IFileManager::Get().Delete(*TempIniPath);
 	IFileManager::Get().Delete(*TempPath);
-	return bLoaded;
-#else
+#endif
 	if (Settings)
 	{
 		Settings->SetCameraSettingsImmediate(bPrevEdgePan, PrevSensitivity, TempIniPath);
 	}
 	IFileManager::Get().Delete(*TempIniPath);
-	return true;
-#endif
+	return bResult;
 }
 } // namespace
 
@@ -1188,5 +1188,5 @@ bool FMurimSystemT16Test::RunTest(const FString& Parameters)
 #endif
 	VerifyCanopyShaftsAndMoonT16(*this, World);
 	VerifyPlaytestEdgePanSuppressionT16(*this, World);
-	return true;
+	return !HasAnyErrors();
 }

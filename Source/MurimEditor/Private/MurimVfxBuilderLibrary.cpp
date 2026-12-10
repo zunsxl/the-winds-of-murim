@@ -340,6 +340,37 @@ namespace
 		UNiagaraExternalEditUtilities::GetModuleTopology(ModRef, OutTopo, *ContextPtr);
 	}
 
+	void SetDynamicInputAndGetChain(
+		const FNiagaraExt_StackItemReference& InputRef,
+		UNiagaraScript* DynamicInputAsset,
+		FNiagaraExternalEditContext& Context,
+		FNiagaraExt_DynamicInputChainRef& OutChain)
+	{
+		FNiagaraExt_StackInputValue DynVal;
+		DynVal.InitializeAs<FNiagaraExt_StackInputData_DynamicInput>().DynamicInputAsset = DynamicInputAsset;
+		UNiagaraExternalEditUtilities::SetStackInputData(InputRef, DynVal, Context);
+		UNiagaraExternalEditUtilities::GetDynamicInputChain(InputRef, OutChain, Context);
+	}
+
+	void SetHlslExpressionInput(
+		const FNiagaraExt_StackItemReference& ModRef,
+		const FNiagaraExt_ModuleTopology& ModTopo,
+		std::initializer_list<const TCHAR*> Candidates,
+		const TCHAR* HlslExpression,
+		FNiagaraExternalEditContext& Context)
+	{
+		FName InputName;
+		if (!FindEditableInputName(ModTopo, Candidates, InputName))
+		{
+			return;
+		}
+		FNiagaraExt_StackItemReference InputRef = ModRef;
+		InputRef.InputNameStack.Add(InputName);
+		FNiagaraExt_StackInputValue ExprVal;
+		ExprVal.InitializeAs<FNiagaraExt_StackInputData_HlslExpression>().HlslExpression = HlslExpression;
+		UNiagaraExternalEditUtilities::SetStackInputData(InputRef, ExprVal, Context);
+	}
+
 	void BindFloatMultiplyUserParam(
 		const FNiagaraExt_StackItemReference& ModRef,
 		FName InputName,
@@ -355,12 +386,8 @@ namespace
 		FNiagaraExt_StackItemReference InputRef = ModRef;
 		InputRef.InputNameStack.Add(InputName);
 
-		FNiagaraExt_StackInputValue DynVal;
-		DynVal.InitializeAs<FNiagaraExt_StackInputData_DynamicInput>().DynamicInputAsset = MulFloat;
-		UNiagaraExternalEditUtilities::SetStackInputData(InputRef, DynVal, Context);
-
 		FNiagaraExt_DynamicInputChainRef Chain;
-		UNiagaraExternalEditUtilities::GetDynamicInputChain(InputRef, Chain, Context);
+		SetDynamicInputAndGetChain(InputRef, MulFloat, Context, Chain);
 		const TArray<FNiagaraExt_DynamicInputChainRef>& SubInputs = Chain.Get().Inputs;
 		if (SubInputs.Num() >= 2)
 		{
@@ -395,12 +422,8 @@ namespace
 		FNiagaraExt_StackItemReference InputRef = ModRef;
 		InputRef.InputNameStack.Add(InputName);
 
-		FNiagaraExt_StackInputValue DynVal;
-		DynVal.InitializeAs<FNiagaraExt_StackInputData_DynamicInput>().DynamicInputAsset = MulVec;
-		UNiagaraExternalEditUtilities::SetStackInputData(InputRef, DynVal, Context);
-
 		FNiagaraExt_DynamicInputChainRef Chain;
-		UNiagaraExternalEditUtilities::GetDynamicInputChain(InputRef, Chain, Context);
+		SetDynamicInputAndGetChain(InputRef, MulVec, Context, Chain);
 		for (const FNiagaraExt_DynamicInputChainRef& ChildEntry : Chain.Get().Inputs)
 		{
 			const FNiagaraExt_DynamicInputChain& Child = ChildEntry.Get();
@@ -596,14 +619,11 @@ namespace
 	void BindUniformSubUvRange(
 		const FNiagaraExt_StackItemReference& FloatInRef,
 		UNiagaraScript* UniformRange,
+		float MaxExclusiveBound,
 		FNiagaraExternalEditContext& Context)
 	{
-		FNiagaraExt_StackInputValue RangeVal;
-		RangeVal.InitializeAs<FNiagaraExt_StackInputData_DynamicInput>().DynamicInputAsset = UniformRange;
-		UNiagaraExternalEditUtilities::SetStackInputData(FloatInRef, RangeVal, Context);
-
 		FNiagaraExt_DynamicInputChainRef RangeChain;
-		UNiagaraExternalEditUtilities::GetDynamicInputChain(FloatInRef, RangeChain, Context);
+		SetDynamicInputAndGetChain(FloatInRef, UniformRange, Context, RangeChain);
 		for (const FNiagaraExt_DynamicInputChainRef& ChildEntry : RangeChain.Get().Inputs)
 		{
 			const FName ChildName = ChildEntry.Get().Name;
@@ -618,7 +638,7 @@ namespace
 			else if (ChildName.ToString().Contains(TEXT("Max"), ESearchCase::IgnoreCase))
 			{
 				FNiagaraExt_StackInputValue MaxV;
-				MaxV.InitializeAs<FNiagaraFloat>(FNiagaraFloat(3.9999f));
+				MaxV.InitializeAs<FNiagaraFloat>(FNiagaraFloat(MaxExclusiveBound));
 				UNiagaraExternalEditUtilities::SetStackInputData(ChildRef, MaxV, Context);
 			}
 		}
@@ -660,17 +680,14 @@ namespace
 			System, Recipe.EmitterName, TEXT("ParticleSpawnScript"), SetParamTopo.ModuleName);
 		InputRef.InputNameStack.Add(TEXT("Particles.SubImageIndex"));
 
-		FNiagaraExt_StackInputValue FloorVal;
-		FloorVal.InitializeAs<FNiagaraExt_StackInputData_DynamicInput>().DynamicInputAsset = FloorFloat;
-		UNiagaraExternalEditUtilities::SetStackInputData(InputRef, FloorVal, *ContextPtr);
-
 		FNiagaraExt_DynamicInputChainRef FloorChain;
-		UNiagaraExternalEditUtilities::GetDynamicInputChain(InputRef, FloorChain, *ContextPtr);
+		SetDynamicInputAndGetChain(InputRef, FloorFloat, *ContextPtr, FloorChain);
 		if (FloorChain.Get().Inputs.Num() >= 1)
 		{
 			FNiagaraExt_StackItemReference FloatInRef = InputRef;
 			FloatInRef.InputNameStack.Add(FloorChain.Get().Inputs[0].Get().Name);
-			BindUniformSubUvRange(FloatInRef, UniformRange, *ContextPtr);
+			const float FrameCount = static_cast<float>(FMath::Max(1.0, Recipe.SubImageSize.X * Recipe.SubImageSize.Y));
+			BindUniformSubUvRange(FloatInRef, UniformRange, FrameCount - 0.0001f, *ContextPtr);
 		}
 	}
 
@@ -823,26 +840,18 @@ namespace
 			SetTypedInput<FVector3f>(FaceRef, FaceTopo, {TEXT("Sprite Alignment")}, FVector3f(1.0f, 0.0f, 0.0f), *ContextPtr);
 			return;
 		}
-		FName FacingName;
-		if (FindEditableInputName(FaceTopo, {TEXT("Sprite Facing")}, FacingName))
-		{
-			FNiagaraExt_StackItemReference FacingRef = FaceRef;
-			FacingRef.InputNameStack.Add(FacingName);
-			FNiagaraExt_StackInputValue FacingExpr;
-			FacingExpr.InitializeAs<FNiagaraExt_StackInputData_HlslExpression>().HlslExpression =
-				TEXT("normalize(float3(Particles.Velocity.x * 0.012 + sin(Particles.Age * 3.1 + Particles.UniqueID * 1.73), Particles.Velocity.y * 0.012 + cos(Particles.Age * 2.7 + Particles.UniqueID * 2.41), 1.25 + 0.75 * sin(Particles.Age * 2.1 + Particles.UniqueID * 1.19)))");
-			UNiagaraExternalEditUtilities::SetStackInputData(FacingRef, FacingExpr, *ContextPtr);
-		}
-		FName AlignName;
-		if (FindEditableInputName(FaceTopo, {TEXT("Sprite Alignment")}, AlignName))
-		{
-			FNiagaraExt_StackItemReference AlignRef = FaceRef;
-			AlignRef.InputNameStack.Add(AlignName);
-			FNiagaraExt_StackInputValue AlignExpr;
-			AlignExpr.InitializeAs<FNiagaraExt_StackInputData_HlslExpression>().HlslExpression =
-				TEXT("normalize(float3(Particles.Velocity.x + 1.0, Particles.Velocity.y, 0.25 * Particles.Velocity.z))");
-			UNiagaraExternalEditUtilities::SetStackInputData(AlignRef, AlignExpr, *ContextPtr);
-		}
+		SetHlslExpressionInput(
+			FaceRef,
+			FaceTopo,
+			{TEXT("Sprite Facing")},
+			TEXT("normalize(float3(Particles.Velocity.x * 0.012 + sin(Particles.Age * 3.1 + Particles.UniqueID * 1.73), Particles.Velocity.y * 0.012 + cos(Particles.Age * 2.7 + Particles.UniqueID * 2.41), 1.25 + 0.75 * sin(Particles.Age * 2.1 + Particles.UniqueID * 1.19)))"),
+			*ContextPtr);
+		SetHlslExpressionInput(
+			FaceRef,
+			FaceTopo,
+			{TEXT("Sprite Alignment")},
+			TEXT("normalize(float3(Particles.Velocity.x + 1.0, Particles.Velocity.y, 0.25 * Particles.Velocity.z))"),
+			*ContextPtr);
 	}
 
 	void ConfigureUpdateAppearance(
@@ -1117,6 +1126,12 @@ namespace
 			}
 			break;
 		}
+		if (!LeaderHandleId.IsValid())
+		{
+			UE_LOG(LogMurimVfxBuilder, Warning, TEXT("Ribbon leader emitter '%s' not found; skipping event handler link."),
+			       *LeaderEmitterName.ToString());
+			return;
+		}
 		for (const FNiagaraEmitterHandle& Handle : System->GetEmitterHandles())
 		{
 			if (Handle.GetName() != TrailEmitterName)
@@ -1177,6 +1192,11 @@ namespace
 
 		UNiagaraEmitter* RibbonTemplate =
 			LoadTemplateEmitter(TEXT("/Niagara/DefaultAssets/Templates/Emitters/LocationBasedRibbon.LocationBasedRibbon"));
+		if (!RibbonTemplate)
+		{
+			UE_LOG(LogMurimVfxBuilder, Warning,
+			       TEXT("LocationBasedRibbon template unavailable; falling back to MinimalTemplate for WindGustStreaks."));
+		}
 		const FEmitterRecipe TrailRecipe = MakeWindGustStreaksRecipe(MaxParticles);
 		FNiagaraExt_EmitterTopology TrailTopo;
 		UNiagaraExternalEditUtilities::AddEmitter(

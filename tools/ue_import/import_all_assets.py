@@ -402,7 +402,7 @@ def import_textures(specs: List[TextureSpec]) -> List[str]:
         src_path = (REPO_ROOT / spec.rel_src).resolve()
         if not src_path.is_file():
             if spec.optional:
-                unreal.log(f"[ARCH-006] Optional texture not staged yet (skipping): {spec.rel_src}")
+                unreal.log(f"[ARCH-003] Optional texture not staged yet (skipping): {spec.rel_src}")
                 continue
             errors.append(f"Missing staged texture: {spec.rel_src}")
             continue
@@ -449,6 +449,25 @@ def import_textures(specs: List[TextureSpec]) -> List[str]:
     return errors
 
 
+def _apply_fbx_static_mesh_import_settings(sm_data, spec: MeshSpec) -> None:
+    """Apply deterministic scale, normal, vertex-color, collision, and Nanite FBX import settings."""
+    sm_data.set_editor_property("combine_meshes", True)
+    sm_data.set_editor_property("auto_generate_collision", False)
+    sm_data.set_editor_property("remove_degenerates", True)
+    sm_data.set_editor_property("generate_lightmap_u_vs", False)
+    # Blender common_fbx.py exports cm vertices with Lcl Scaling=(100,100,100) and UnitScaleFactor=1.0;
+    # import_uniform_scale=0.01 with convert_scene_unit=False cancels the 100x Lcl Scaling at import time
+    # so every StaticMesh .uasset lands at exact 1:1 contracted centimeters (verified by bounds check below).
+    sm_data.set_editor_property("import_uniform_scale", 0.01)
+    if hasattr(sm_data, "convert_scene_unit"):
+        sm_data.set_editor_property("convert_scene_unit", False)
+    sm_data.set_editor_property("vertex_color_import_option", unreal.VertexColorImportOption.REPLACE)
+    sm_data.set_editor_property("normal_import_method", unreal.FBXNormalImportMethod.FBXNIM_IMPORT_NORMALS)
+    if hasattr(sm_data, "normal_generation_method") and hasattr(unreal, "FBXNormalGenerationMethod"):
+        sm_data.set_editor_property("normal_generation_method", unreal.FBXNormalGenerationMethod.MIKK_T_SPACE)
+    sm_data.set_editor_property("build_nanite", spec.nanite)
+
+
 def _build_fbx_import_options(spec: MeshSpec) -> unreal.FbxImportUI:
     opts = unreal.FbxImportUI()
     opts.import_mesh = True
@@ -458,22 +477,7 @@ def _build_fbx_import_options(spec: MeshSpec) -> unreal.FbxImportUI:
     opts.import_animations = False
     opts.mesh_type_to_import = unreal.FBXImportType.FBXIT_STATIC_MESH
 
-    sm_data = opts.static_mesh_import_data
-    sm_data.combine_meshes = True
-    sm_data.auto_generate_collision = False
-    sm_data.remove_degenerates = True
-    sm_data.generate_lightmap_u_vs = False
-    # Blender common_fbx.py exports cm vertices with Lcl Scaling=(100,100,100) and UnitScaleFactor=1.0;
-    # import_uniform_scale=0.01 with convert_scene_unit=False cancels the 100x Lcl Scaling at import time
-    # so every StaticMesh .uasset lands at exact 1:1 contracted centimeters (verified by bounds check below).
-    sm_data.import_uniform_scale = 0.01
-    if hasattr(sm_data, "convert_scene_unit"):
-        sm_data.convert_scene_unit = False
-    sm_data.vertex_color_import_option = unreal.VertexColorImportOption.REPLACE
-    sm_data.normal_import_method = unreal.FBXNormalImportMethod.FBXNIM_IMPORT_NORMALS
-    if hasattr(sm_data, "normal_generation_method") and hasattr(unreal, "FBXNormalGenerationMethod"):
-        sm_data.normal_generation_method = unreal.FBXNormalGenerationMethod.MIKK_T_SPACE
-    sm_data.build_nanite = spec.nanite
+    _apply_fbx_static_mesh_import_settings(opts.static_mesh_import_data, spec)
     return opts
 
 
@@ -548,14 +552,7 @@ def import_meshes(specs: List[MeshSpec]) -> List[str]:
             if existing and isinstance(existing, unreal.StaticMesh):
                 aid = existing.get_editor_property("asset_import_data")
                 if aid is not None and isinstance(aid, unreal.FbxStaticMeshImportData):
-                    aid.set_editor_property("import_uniform_scale", 0.01)
-                    if hasattr(aid, "convert_scene_unit"):
-                        aid.set_editor_property("convert_scene_unit", False)
-                    aid.set_editor_property("vertex_color_import_option", unreal.VertexColorImportOption.REPLACE)
-                    aid.set_editor_property("normal_import_method", unreal.FBXNormalImportMethod.FBXNIM_IMPORT_NORMALS)
-                    aid.set_editor_property("combine_meshes", True)
-                    aid.set_editor_property("auto_generate_collision", False)
-                    aid.set_editor_property("build_nanite", spec.nanite)
+                    _apply_fbx_static_mesh_import_settings(aid, spec)
                 else:
                     existing.set_editor_property("asset_import_data", opts.static_mesh_import_data)
 
@@ -690,12 +687,12 @@ def import_fonts(specs: List[FontSpec]) -> List[str]:
             comp.import_text(comp_str)
             font_asset.set_editor_property("composite_font", comp)
         except Exception as exc:  # noqa: BLE001
-            unreal.log_warning(f"[ARCH-006] CompositeFont import_text note on {font_path}: {exc}")
+            unreal.log_warning(f"[ARCH-003] CompositeFont import_text note on {font_path}: {exc}")
 
         if not unreal.EditorAssetLibrary.save_loaded_asset(font_asset, only_if_is_dirty=False):
             errors.append(f"Failed to save UFont: {font_path}")
 
-    unreal.log(f"[ARCH-006] Imported & configured {len(specs)} static fonts ({len(errors)} error(s)).")
+    unreal.log(f"[ARCH-003] Imported & configured {len(specs)} static fonts ({len(errors)} error(s)).")
     return errors
 
 

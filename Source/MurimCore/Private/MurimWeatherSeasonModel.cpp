@@ -169,12 +169,12 @@ double ComputeWarmFloraYellowing(EMurimSeason Season, double SeasonDays)
 
 double ComputeWinterAmbientSnowFloor(const FMurimWeatherConfig& Cfg, double SeasonDays)
 {
+	const double ClampedMax = MurimCoreMath::Clamp(Cfg.SnowWinterAmbientFloorMax, 0.0, 1.0);
 	if (Cfg.SnowWinterAmbientRampDays <= 0.0)
 	{
-		return MurimCoreMath::Clamp(Cfg.SnowWinterAmbientFloorMax, 0.0, 1.0);
+		return ClampedMax;
 	}
-	return Cfg.SnowWinterAmbientFloorMax *
-	       MurimCoreMath::Clamp(SeasonDays / Cfg.SnowWinterAmbientRampDays, 0.0, 1.0);
+	return ClampedMax * MurimCoreMath::Clamp(SeasonDays / Cfg.SnowWinterAmbientRampDays, 0.0, 1.0);
 }
 
 double ComputeWindGustStrength(const FMurimWeatherConfig& Cfg, double WindStrength, double WindTime)

@@ -404,7 +404,7 @@ def _resolve_baseline_spec_text(spec_path: Path, spec_text: str) -> Optional[str
     return None
 
 
-def load_effective_contract(repo: Path, spec_path: Path) -> Tuple[List[ArtDeliverable], str, Optional[str], bool]:
+def load_effective_contract(repo: Path, spec_path: Path) -> Tuple[List[ArtDeliverable], str, Optional[str]]:
     """Load contracted deliverables directly from spec_path (plus optional linked baseline spec text)."""
     spec_text = spec_path.read_text(encoding="utf-8", errors="replace")
     is_remediation = "remediation" in spec_path.name.lower()
@@ -413,7 +413,7 @@ def load_effective_contract(repo: Path, spec_path: Path) -> Tuple[List[ArtDelive
     effective_text = linked_baseline if (is_remediation and linked_baseline is not None) else spec_text
     contract = parse_art_contract(effective_text)
     deliverables = list(contract.deliverables)
-    return deliverables, effective_text, linked_baseline, is_remediation
+    return deliverables, effective_text, linked_baseline
 
 
 @dataclass
@@ -782,7 +782,7 @@ def run_lint(
     filter_expr: Optional[str] = None,
     require_imported: bool = False,
 ) -> List[LintCheckResult]:
-    deliverables, effective_text, linked_baseline, is_remediation = load_effective_contract(repo, spec_path)
+    deliverables, effective_text, linked_baseline = load_effective_contract(repo, spec_path)
     scoped, scope_prefixes = resolve_scoped_deliverables(deliverables, repo, paths)
     expected_collisions = parse_expected_collisions(effective_text)
     expected_embeds = parse_expected_rock_embeds(linked_baseline) if linked_baseline else {}
@@ -971,14 +971,22 @@ def run_lint(
                     errs.append(f"{d.rel_path}: Missing seamless texture.")
                     continue
                 with Image.open(fp) as im_seamless:
-                    arr_raw = np.asarray(im_seamless, dtype=np.float32)
+                    arr_raw = np.asarray(im_seamless)
                 arr_rgb = arr_raw[..., :3] if arr_raw.ndim == 3 else arr_raw
-                lr_diff = float(np.abs(arr_rgb[:, 0] - arr_rgb[:, -1]).mean())
-                tb_diff = float(np.abs(arr_rgb[0, :] - arr_rgb[-1, :]).mean())
+                lr_diff = float(np.abs(arr_rgb[:, 0].astype(np.float32) - arr_rgb[:, -1].astype(np.float32)).mean())
                 has_alpha = arr_raw.ndim == 3 and arr_raw.shape[2] == 4
-                lr_a = float(np.abs(arr_raw[:, 0, 3] - arr_raw[:, -1, 3]).mean()) if has_alpha else 0.0
-                tb_a = float(np.abs(arr_raw[0, :, 3] - arr_raw[-1, :, 3]).mean()) if has_alpha else 0.0
+                lr_a = (
+                    float(np.abs(arr_raw[:, 0, 3].astype(np.float32) - arr_raw[:, -1, 3].astype(np.float32)).mean())
+                    if has_alpha
+                    else 0.0
+                )
                 if d.texture_rule and d.texture_rule.seamless_4way:
+                    tb_diff = float(np.abs(arr_rgb[0, :].astype(np.float32) - arr_rgb[-1, :].astype(np.float32)).mean())
+                    tb_a = (
+                        float(np.abs(arr_raw[0, :, 3].astype(np.float32) - arr_raw[-1, :, 3].astype(np.float32)).mean())
+                        if has_alpha
+                        else 0.0
+                    )
                     if lr_diff > 12.0 or tb_diff > 12.0:
                         errs.append(f"{d.rel_path}: Seamless edge delta exceeds 12.0 (LR={lr_diff:.2f}, TB={tb_diff:.2f}).")
                     if has_alpha and (lr_a > 12.0 or tb_a > 12.0):

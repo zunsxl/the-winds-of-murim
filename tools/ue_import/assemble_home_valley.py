@@ -368,6 +368,28 @@ def _set_required_editor_property(obj, prop: str, val, label: str) -> None:
         raise RuntimeError(f"Failed to set required property '{prop}={val}' on {label}: {exc}") from exc
 
 
+def _configure_non_shadow_static_mesh(
+    comp,
+    sm: unreal.StaticMesh,
+    mat: unreal.MaterialInterface,
+    *,
+    reverse_culling: bool | None = None,
+) -> None:
+    """Configure a non-colliding, non-shadowing static mesh component (horizon, water, sky dome)."""
+    comp.set_static_mesh(sm)
+    comp.set_material(0, mat)
+    comp.set_collision_profile_name("NoCollision")
+    comp.set_editor_property("mobility", unreal.ComponentMobility.STATIC)
+    comp.set_editor_property("cast_shadow", False)
+    if reverse_culling is not None:
+        comp.set_editor_property("reverse_culling", reverse_culling)
+    for prop, val in (("affect_distance_field_lighting", False), ("affect_dynamic_indirect_lighting", False)):
+        try:
+            comp.set_editor_property(prop, val)
+        except Exception:  # noqa: BLE001
+            pass
+
+
 def _set_static_vsm_cache(comp) -> None:
     """Mark static zero-WPO geometry for persistent VSM shadow page caching."""
     if hasattr(unreal, "ShadowCacheInvalidationBehavior"):
@@ -564,7 +586,7 @@ def purge_legacy_workarounds() -> None:
             shutil.rmtree(ofpa_dir, ignore_errors=True)
             removed.append(ofpa_rel.as_posix())
 
-    unreal.log(f"[ARCH-007] Legacy & OFPA cleanup complete (removed={removed}).")
+    unreal.log(f"[ARCH-004] Legacy & OFPA cleanup complete (removed={removed}).")
 
 
 # ---------------------------------------------------------------------------
@@ -590,7 +612,7 @@ def build_data_layer_assets() -> None:
         except Exception:  # noqa: BLE001
             pass
         _save_asset(dl_asset, f"{DATA_LAYERS_DIR}/{dl_name}")
-    unreal.log(f"[ARCH-007] Built Data Layer assets under {DATA_LAYERS_DIR}.")
+    unreal.log(f"[ARCH-004] Built Data Layer assets under {DATA_LAYERS_DIR}.")
 
 
 # ---------------------------------------------------------------------------
@@ -690,7 +712,7 @@ def build_native_landscape_and_horizon(
         if rvt_comp is None:
             raise RuntimeError(f"Missing virtual_texture_component on {rvt_vol.get_actor_label()}")
         rvt_comp.set_editor_property("virtual_texture", rvt_asset)
-    unreal.log(f"[ARCH-007] Bound {len(rvt_assets)} RuntimeVirtualTexture volumes across Home Valley.")
+    unreal.log(f"[ARCH-004] Bound {len(rvt_assets)} RuntimeVirtualTexture volumes across Home Valley.")
 
     if max_proxy_z_ext < 500.0:
         raise RuntimeError(
@@ -734,16 +756,7 @@ def build_native_landscape_and_horizon(
     horizon_actor.set_actor_scale3d(unreal.Vector(h_scale, h_scale, h_scale * 0.80))
     _set_always_loaded(horizon_actor)
     hc = horizon_actor.static_mesh_component
-    hc.set_static_mesh(sm_horizon)
-    hc.set_material(0, mi_horizon)
-    hc.set_collision_profile_name("NoCollision")
-    hc.set_editor_property("mobility", unreal.ComponentMobility.STATIC)
-    hc.set_editor_property("cast_shadow", False)
-    for prop, val in (("affect_distance_field_lighting", False), ("affect_dynamic_indirect_lighting", False)):
-        try:
-            hc.set_editor_property(prop, val)
-        except Exception:  # noqa: BLE001
-            pass
+    _configure_non_shadow_static_mesh(hc, sm_horizon, mi_horizon)
 
     # Drifting Distant Mountain Ridge Cloud-Banks SM_RidgeCloudBank_01 (ART-008, single ISM = 1 draw call)
     # Pass 1 Remediation (P1-03): Place 16 staggered alpine cloud ribbons cleanly across 1150-2680 m perimeter
@@ -836,7 +849,7 @@ def build_native_landscape_and_horizon(
     _set_always_loaded(player_start)
 
     unreal.log(
-        f"[ARCH-007] Placed single 3-tier SM_HorizonRidgeRing (NoCollision, zero Far duplicate), "
+        f"[ARCH-004] Placed single 3-tier SM_HorizonRidgeRing (NoCollision, zero Far duplicate), "
         f"{len(rc_transforms)} drifting SM_RidgeCloudBank_01 ribbons, & PlayerStart_HomeValley (home_z={home_z:.1f} cm)."
     )
     return landscape
@@ -897,7 +910,7 @@ def _verify_water_clearance(
                         interior_pokes += 1
 
     unreal.log(
-        f"[ARCH-007] Water alignment audit ({label}): checked={interior_checked}, "
+        f"[ARCH-004] Water alignment audit ({label}): checked={interior_checked}, "
         f"interior_pokes={interior_pokes}, min_clearance={min_clearance_cm:.1f} cm, "
         f"maxZ={max_z_world:.1f}cm@({max_z_xy[0]:.0f},{max_z_xy[1]:.0f}), "
         f"minZ={min_z_world:.1f}cm@({min_z_xy[0]:.0f},{min_z_xy[1]:.0f})."
@@ -945,17 +958,7 @@ def mount_water_meshes(
     stream_actor.set_actor_scale3d(stream_vec_scale)
     _set_always_loaded(stream_actor)
     sc = stream_actor.static_mesh_component
-    sc.set_static_mesh(sm_stream)
-    sc.set_material(0, mi_stream)
-    sc.set_collision_profile_name("NoCollision")
-    sc.set_editor_property("mobility", unreal.ComponentMobility.STATIC)
-    sc.set_editor_property("cast_shadow", False)
-    sc.set_editor_property("reverse_culling", False)
-    for prop, val in (("affect_distance_field_lighting", False), ("affect_dynamic_indirect_lighting", False)):
-        try:
-            sc.set_editor_property(prop, val)
-        except Exception:  # noqa: BLE001
-            pass
+    _configure_non_shadow_static_mesh(sc, sm_stream, mi_stream, reverse_culling=False)
 
     pool_cfg = vars_cfg["naturalPoolMeters"]
     pool_loc = unreal.Vector(
@@ -985,23 +988,13 @@ def mount_water_meshes(
     pool_actor.set_actor_scale3d(pool_vec_scale)
     _set_always_loaded(pool_actor)
     pc = pool_actor.static_mesh_component
-    pc.set_static_mesh(sm_pool)
-    pc.set_material(0, mi_pool)
-    pc.set_collision_profile_name("NoCollision")
-    pc.set_editor_property("mobility", unreal.ComponentMobility.STATIC)
-    pc.set_editor_property("cast_shadow", False)
-    pc.set_editor_property("reverse_culling", False)
-    for prop, val in (("affect_distance_field_lighting", False), ("affect_dynamic_indirect_lighting", False)):
-        try:
-            pc.set_editor_property(prop, val)
-        except Exception:  # noqa: BLE001
-            pass
+    _configure_non_shadow_static_mesh(pc, sm_pool, mi_pool, reverse_culling=False)
 
     _verify_water_clearance("SM_StreamRibbon_01", sm_stream, stream_actor, sampler, is_pool=False)
     _verify_water_clearance("SM_NaturalPool_01", sm_pool, pool_actor, sampler, is_pool=True)
 
     unreal.log(
-        f"[ARCH-007] Mounted SM_StreamRibbon_01@({stream_cx_cm:.1f},{stream_cy_cm:.1f},{stream_z_cm:.1f}) "
+        f"[ARCH-004] Mounted SM_StreamRibbon_01@({stream_cx_cm:.1f},{stream_cy_cm:.1f},{stream_z_cm:.1f}) "
         f"& SM_NaturalPool_01@({pool_loc.x:.1f},{pool_loc.y:.1f},{pool_loc.z:.1f}) (NoCollision, SingleLayerWater)."
     )
 
@@ -1135,12 +1128,12 @@ def build_pcg_graphs() -> Dict[str, unreal.PCGGraph]:
             graph.add_edge(xform_node, "Out", spawner_node, "In")
             graph.add_edge(spawner_node, "Out", out_node, "Out")
         except Exception as exc:  # noqa: BLE001
-            unreal.log_warning(f"[ARCH-007] PCG graph wiring note ({graph_name}): {exc}")
+            unreal.log_warning(f"[ARCH-004] PCG graph wiring note ({graph_name}): {exc}")
 
         _save_asset(graph, full_path)
         graphs[graph_name] = graph
 
-    unreal.log(f"[ARCH-007] Built {len(graphs)} PCG graphs under {PCG_DIR}.")
+    unreal.log(f"[ARCH-004] Built {len(graphs)} PCG graphs under {PCG_DIR}.")
     return graphs
 
 
@@ -2604,7 +2597,7 @@ def scatter_valley_biomes(
         )
 
     unreal.log(
-        f"[ARCH-007] Scattered v0.1.1 biomes: deciduous={total_decid}, pines={total_pine}, bamboo={total_bamboo}, "
+        f"[ARCH-004] Scattered v0.1.2 biomes: deciduous={total_decid}, pines={total_pine}, bamboo={total_bamboo}, "
         f"willows={total_willow}, pcg_gc={total_gc} (wf={counts.get('SM_Groundcover_Wildflower_01', 0)}, "
         f"reed={counts.get('SM_Groundcover_Reed_01', 0)}, shrub={counts.get('SM_Groundcover_Shrub_01', 0)}; "
         f"0 duplicate grass), rocks={total_rocks} (incl. scree={counts.get('SM_Rock_Scree_01', 0) + counts.get('SM_Rock_Scree_02', 0)}), "
@@ -2771,7 +2764,7 @@ def _spawn_canopy_light_shafts(
                 dx_dv = sum(float(v.x) * (float(uv.y) - 0.5) for v, uv in zip(p_verts, p_uvs))
                 dy_dv = sum(float(v.y) * (float(uv.y) - 0.5) for v, uv in zip(p_verts, p_uvs))
                 v_along_x = abs(dx_dv) > abs(dy_dv)
-                unreal.log(f"[ARCH-007] CanopyShaft Plane UV audit: dx_dv={dx_dv:.1f}, dy_dv={dy_dv:.1f} -> v_along_x={v_along_x}")
+                unreal.log(f"[ARCH-004] CanopyShaft Plane UV audit: dx_dv={dx_dv:.1f}, dy_dv={dy_dv:.1f} -> v_along_x={v_along_x}")
         except Exception:  # noqa: BLE001
             pass
 
@@ -2939,21 +2932,9 @@ def configure_lighting_and_vfx(
             dome.set_actor_scale3d(unreal.Vector(s_val, s_val, s_val))
             _set_always_loaded(dome)
             dc = dome.static_mesh_component
-            dc.set_static_mesh(sky_sphere_sm)
-            dc.set_material(0, dome_mat)
-            dc.set_collision_profile_name("NoCollision")
-            dc.set_editor_property("mobility", unreal.ComponentMobility.STATIC)
-            dc.set_editor_property("cast_shadow", False)
+            _configure_non_shadow_static_mesh(dc, sky_sphere_sm, dome_mat)
             _set_required_editor_property(dc, "render_in_main_pass", in_main_pass, dome_label)
             _set_required_editor_property(dc, "visible_in_real_time_sky_captures", in_sky_cap, dome_label)
-            for prop, val in (
-                ("affect_distance_field_lighting", False),
-                ("affect_dynamic_indirect_lighting", False),
-            ):
-                try:
-                    dc.set_editor_property(prop, val)
-                except Exception:  # noqa: BLE001
-                    pass
 
     # 6. VolumetricCloud (bound to /Game/Core/M_MurimSkyCloud via MI_SkyCloud_HomeValley)
     #    Keep full volume-shadowed clouds in main pass while skipping redundant per-frame cloud
@@ -3015,7 +2996,7 @@ def configure_lighting_and_vfx(
     # Pass 1 Remediation (P0-06 / VR-P1-02): Wide, low-opacity horizontal shan-shui valley & far-slope strata
     # anchored >= 240 m from PT-09-mist focus (-20000, 14000) so ZERO blotchy midground river puff appears!
     if not hasattr(unreal, "LocalFogVolume"):
-        raise RuntimeError("unreal.LocalFogVolume unavailable! Required by DEC-056 / ARCH-007.")
+        raise RuntimeError("unreal.LocalFogVolume unavailable! Required by DEC-056 / ARCH-004.")
     local_fog_pockets = [
         ("LocalFog_NaturalPool", unreal.Vector(-56000.0, 32000.0, 1600.0), unreal.Vector(540.0, 460.0, 44.0), 0.0, 0.0),
         ("LocalFog_UpperGorge", unreal.Vector(44000.0, 36000.0, 5800.0), unreal.Vector(520.0, 440.0, 58.0), 0.0, 0.0),
@@ -3307,7 +3288,7 @@ def main() -> int:
         raise RuntimeError("DEC-056 violation: duplicate grass HISMC present alongside LandscapeGrassOutput!")
 
     unreal.log(
-        f"[ARCH-007] SUCCESS: Assembled & saved WorldPartition {MAP_PATH} "
+        f"[ARCH-004] SUCCESS: Assembled & saved WorldPartition {MAP_PATH} "
         f"(actors={len(all_actors)}, landscapes={len(landscapes)}, proxies={len(proxies)}, "
         f"rvt_vols={len(rvt_vols)}, local_fogs={len(local_fogs)}, niagara={len(niagara_actors)})."
     )
@@ -3318,5 +3299,5 @@ if __name__ == "__main__":
     try:
         sys.exit(main())
     except Exception as exc:
-        unreal.log_error(f"[ARCH-007] FATAL: {exc}")
+        unreal.log_error(f"[ARCH-004] FATAL: {exc}")
         raise
