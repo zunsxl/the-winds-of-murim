@@ -514,8 +514,14 @@ namespace
 			Data->RandomSeed = 20260101;
 			Data->CalculateBoundsMode = ENiagaraEmitterCalculateBoundMode::Fixed;
 			Data->FixedBounds = FBox(FVector(-6000.0, -6000.0, -4000.0), FVector(6000.0, 6000.0, 4000.0));
-			Data->AllocationMode = EParticleAllocationMode::FixedCount;
+			// GPUComputeSim uses ManualEstimate so GetNumParticles() fence latency or dt spikes never trip
+			// FixedCount's MaxInstanceCount clamp ("has exceeded the maximum particle count"), while still
+			// pre-allocating PreAllocationCount slots upfront.
+			Data->AllocationMode = (Data->SimTarget == ENiagaraSimTarget::GPUComputeSim)
+			                           ? EParticleAllocationMode::ManualEstimate
+			                           : EParticleAllocationMode::FixedCount;
 			Data->PreAllocationCount = FMath::Max(1, Recipe.MaxParticles);
+			Data->MaxGPUParticlesSpawnPerFrame = 0;
 
 			if (bSuppressRenderers)
 			{
@@ -929,7 +935,7 @@ namespace
 			R.EmitterName = TEXT("RainStreaks");
 			R.LifetimeMin = 1.0f;
 			R.LifetimeMax = 1.25f;
-			R.SpawnRate = FMath::Min(2800.0f, static_cast<float>(MaxParticles) / 1.15f);
+			R.SpawnRate = FMath::Min(2300.0f, static_cast<float>(MaxParticles) / 1.45f);
 			R.SpriteSize = FVector2f(7.5f, 195.0f);
 			R.BoxSize = FVector3f(3800.0f, 3800.0f, 200.0f);
 			R.BaseVelocity = FVector3f(0.0f, 0.0f, -1950.0f);
@@ -941,7 +947,7 @@ namespace
 		R.EmitterName = TEXT("SplashRipples");
 		R.LifetimeMin = 0.28f;
 		R.LifetimeMax = 0.62f;
-		R.SpawnRate = FMath::Min(1650.0f, static_cast<float>(MaxParticles) / 0.45f);
+		R.SpawnRate = FMath::Min(720.0f, static_cast<float>(MaxParticles) / 2.2f);
 		R.SpriteSize = FVector2f(22.0f, 22.0f);
 		R.BoxSize = FVector3f(3600.0f, 3600.0f, 40.0f);
 		R.BoxOffset = FVector3f::ZeroVector;
@@ -1236,7 +1242,7 @@ UNiagaraSystem* UMurimVfxBuilderLibrary::BuildWeatherNiagaraSystem(
 
 		if (Kind == EMurimWeatherVfxKind::RainWithRipples)
 		{
-			const int32 StreakCap = FMath::Max(8, (ClampedMax * 3) / 4);
+			const int32 StreakCap = FMath::Max(8, (ClampedMax * 17) / 25);
 			const int32 RippleCap = FMath::Max(8, ClampedMax - StreakCap);
 			BuildEmitterFromRecipe(System, MinimalTemplate, MakeWeatherRecipe(Kind, StreakCap, false), PrimaryMaterial, ContextPtr);
 			BuildEmitterFromRecipe(System, MinimalTemplate, MakeWeatherRecipe(Kind, RippleCap, true), SecondaryMaterial ? SecondaryMaterial : PrimaryMaterial, ContextPtr);

@@ -957,6 +957,59 @@ bool VerifyWindRibbonSystemT16(FAutomationTestBase& Test, UWorld* World)
 	return bHasRibbonRenderer && bLeaderSuppressed && bEventLinked;
 }
 
+bool VerifyRainSplashHeadroomT16(FAutomationTestBase& Test, UWorld* World)
+{
+	UNiagaraSystem* Sys5000 = InvokeBuildNiagaraSystemT16(
+		Test, TEXT("/Temp/T_ENG_16/NS_RainPrecipitation_5000"), TEXT("RainWithRipples"), 5000);
+	Test.TestNotNull(TEXT("T-ENG-16 Built RainWithRipples(5000)"), Sys5000);
+	if (!Sys5000)
+	{
+		return false;
+	}
+	int32 StreakPreAlloc = 0;
+	int32 SplashPreAlloc = 0;
+	bool bSplashSafeAlloc = false;
+	bool bStreakSafeAlloc = false;
+	for (const FNiagaraEmitterHandle& Handle : Sys5000->GetEmitterHandles())
+	{
+		const FVersionedNiagaraEmitterData* Data = Handle.GetEmitterData();
+		if (!Data)
+		{
+			continue;
+		}
+		if (Handle.GetName().ToString().Contains(TEXT("Splash")))
+		{
+			SplashPreAlloc = Data->PreAllocationCount;
+			bSplashSafeAlloc = (Data->SimTarget == ENiagaraSimTarget::GPUComputeSim)
+			                && (Data->AllocationMode == EParticleAllocationMode::ManualEstimate)
+			                && (Data->PreAllocationCount >= 1600)
+			                && (Data->GetMaxInstanceCount() > 4290u);
+		}
+		else
+		{
+			StreakPreAlloc = Data->PreAllocationCount;
+			bStreakSafeAlloc = (Data->SimTarget == ENiagaraSimTarget::CPUSim)
+			                && (Data->PreAllocationCount >= 3000)
+			                && (Data->PreAllocationCount <= 3400);
+		}
+	}
+	Test.TestTrue(TEXT("T-ENG-16 SplashRipples uses ManualEstimate with >=1600 pre-alloc and >4290 GPU max"), bSplashSafeAlloc);
+	Test.TestTrue(TEXT("T-ENG-16 RainStreaks pre-alloc stays within [3000, 3400]"), bStreakSafeAlloc);
+	Test.TestTrue(TEXT("T-ENG-16 Rain combined PreAllocationCount <= 5000"),
+	              (StreakPreAlloc + SplashPreAlloc) > 0 && (StreakPreAlloc + SplashPreAlloc) <= 5000);
+	if (FApp::CanEverRender())
+	{
+		UNiagaraComponent* Comp = SpawnSoloNiagaraT16(World, Sys5000, 1.0f, 60);
+		Comp->SetCustomTimeDilation(2.5f);
+		Comp->AdvanceSimulation(30, 0.125f);
+		const FNiagaraDataSet* StreakData = FindEmitterDataSetT16(Comp, TEXT("RainStreaks"));
+		const FNiagaraDataBuffer* StreakBuf = StreakData ? StreakData->GetCurrentData() : nullptr;
+		const int32 StreakCount = StreakBuf ? static_cast<int32>(StreakBuf->GetNumInstances()) : 0;
+		Test.TestTrue(TEXT("T-ENG-16 RainStreaks active <= 3400 under 2.5x dt spikes"), StreakCount <= 3400);
+	}
+	return bSplashSafeAlloc && bStreakSafeAlloc && ((StreakPreAlloc + SplashPreAlloc) <= 5000);
+}
+
 bool VerifyRainSplashSystemT16(FAutomationTestBase& Test, UWorld* World)
 {
 	UNiagaraSystem* Sys = InvokeBuildNiagaraSystemT16(Test, TEXT("/Temp/T_ENG_16/NS_RainPrecipitation"), TEXT("RainWithRipples"), 300);
@@ -997,7 +1050,8 @@ bool VerifyRainSplashSystemT16(FAutomationTestBase& Test, UWorld* World)
 	}
 	Test.TestTrue(TEXT("T-ENG-16 SplashRipples binds GPU SampleLandscape without -2360 offset"), bSplashGpuLandscape);
 	Test.TestTrue(TEXT("T-ENG-16 RainStreaks compiles on CPUSim"), bRainCpuOk);
-	return bSplashGpuLandscape && bRainCpuOk;
+	const bool bHeadroomOk = VerifyRainSplashHeadroomT16(Test, World);
+	return bSplashGpuLandscape && bRainCpuOk && bHeadroomOk;
 }
 #endif
 
