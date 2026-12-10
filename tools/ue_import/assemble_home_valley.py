@@ -1306,6 +1306,31 @@ def scatter_valley_biomes(
                 cpds.append((rng.random(), blossom_flag, rng.uniform(snow_bias_range[0], snow_bias_range[1]), c3))
         return xforms, cpds
 
+    def _collect_variant_cluster(
+        spec_params: Tuple[int, int, object, Tuple[float, float], float, int, int, float],
+        inner_fraction: float,
+        tilt_max_deg: float,
+        use_clearing_mod: bool = False,
+    ) -> Tuple[List[unreal.Transform], List[Tuple[float, float, float, float]]]:
+        target_n, att_mul, pred, srange, z_off, cmin, cmax, crad = spec_params
+        cpd3_fn = sampler.clearing_weight if use_clearing_mod else None
+        scale_mod_fn = (lambda x, y: 1.0 - 0.24 * sampler.clearing_weight(x, y)) if use_clearing_mod else None
+        return _collect_clustered(
+            target_n,
+            target_n * att_mul,
+            pred,
+            srange,
+            z_off,
+            0.0,
+            cluster_min=cmin,
+            cluster_max=cmax,
+            cluster_radius_cm=crad,
+            inner_fraction=inner_fraction,
+            tilt_max_deg=tilt_max_deg,
+            cpd3_fn=cpd3_fn,
+            scale_mod_fn=scale_mod_fn,
+        )
+
     # ------------------------------------------------------------------
     # 1. ART-003 Deciduous Broad-Leaf Trees (target ~4,900 <= 6,000, 900 m cull)
     #    Flow/Cavity-grouped hillside woodland groves; CPD[1]=1.0 strictly on _03.
@@ -1741,20 +1766,11 @@ def scatter_valley_biomes(
             False,
         ),
     ]:
-        xf, cpd = _collect_clustered(
-            target_n,
-            target_n * att_mul,
-            pred,
-            srange,
-            z_off,
-            0.0,
-            cluster_min=cmin,
-            cluster_max=cmax,
-            cluster_radius_cm=crad,
+        xf, cpd = _collect_variant_cluster(
+            (target_n, att_mul, pred, srange, z_off, cmin, cmax, crad),
             inner_fraction=0.94,
             tilt_max_deg=4.0,
-            cpd3_fn=(sampler.clearing_weight if use_ct else None),
-            scale_mod_fn=((lambda x, y: 1.0 - 0.24 * sampler.clearing_weight(x, y)) if use_ct else None),
+            use_clearing_mod=use_ct,
         )
         # Boost readable meadow-fringe wildflowers around PT-03-clearing-edge (-15000, 3500) & PT-10 (10000, 14000)
         if variant == "SM_Groundcover_Wildflower_01":
@@ -2146,16 +2162,8 @@ def scatter_valley_biomes(
     ]
 
     for variant, mi_path, target_n, pred, srange, exp_h, z_off, cmin, cmax, crad, att_mul, col_prof, c_shad, a_ind in debris_specs:
-        xf, cpd = _collect_clustered(
-            target_n,
-            target_n * att_mul,
-            pred,
-            srange,
-            z_off,
-            0.0,
-            cluster_min=cmin,
-            cluster_max=cmax,
-            cluster_radius_cm=crad,
+        xf, cpd = _collect_variant_cluster(
+            (target_n, att_mul, pred, srange, z_off, cmin, cmax, crad),
             inner_fraction=0.95,
             tilt_max_deg=5.0,
         )

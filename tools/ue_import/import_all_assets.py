@@ -114,23 +114,19 @@ def _ui_tex(rel_src: str, dest_pkg: str) -> TextureSpec:
     )
 
 
+def _terrain_asset_filenames() -> Tuple[str, ...]:
+    zones = (
+        "Meadow", "Bench", "Rock", "Woodland", "Streambed",
+        "ClearingTurf", "Puddle", "Flow", "Cavity", "Talus",
+    )
+    return ("T_HomeValley_H16.png", *(f"T_HomeValley_Mask_{z}.png" for z in zones))
+
+
 def build_manifests(include_ui: bool = False) -> Tuple[List[TextureSpec], List[MeshSpec], List[FontSpec]]:
     textures: List[TextureSpec] = []
 
     # ART-001: Terrain heightmap & ALL 10 masks (NoMipmaps, Grayscale, Clamp, required)
-    for name in (
-        "T_HomeValley_H16.png",
-        "T_HomeValley_Mask_Meadow.png",
-        "T_HomeValley_Mask_Bench.png",
-        "T_HomeValley_Mask_Rock.png",
-        "T_HomeValley_Mask_Woodland.png",
-        "T_HomeValley_Mask_Streambed.png",
-        "T_HomeValley_Mask_ClearingTurf.png",
-        "T_HomeValley_Mask_Puddle.png",
-        "T_HomeValley_Mask_Flow.png",
-        "T_HomeValley_Mask_Cavity.png",
-        "T_HomeValley_Mask_Talus.png",
-    ):
+    for name in _terrain_asset_filenames():
         textures.append(
             TextureSpec(
                 rel_src=f"Staging/Terrain/{name}",

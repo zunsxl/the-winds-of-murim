@@ -32,17 +32,9 @@ SCRIPT_DIR = Path(__file__).resolve().parent
 if str(SCRIPT_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPT_DIR))
 
-from common_fbx import (
-    add_bent_card,
-    add_domed_pad,
-    add_tapered_tube,
-    create_capsule_collision,
-    export_ue5_fbx,
-    finalize_render_mesh,
-    normalize_foliage_bounds,
-    parse_script_args,
-    reset_scene_cm,
-)
+from common_fbx import add_bent_card, add_domed_pad, add_tapered_tube, create_capsule_collision
+from common_fbx import export_ue5_fbx, finalize_render_mesh, normalize_foliage_bounds, parse_script_args, reset_scene_cm
+from dcc_common import eval_cubic_bezier
 
 DECIDUOUS_GREEN_UVS = [
     ((0.01, 0.49), (0.51, 0.99)),  # Sprig 1 (TL)
@@ -50,20 +42,6 @@ DECIDUOUS_GREEN_UVS = [
     ((0.01, 0.49), (0.01, 0.49)),  # Sprig 3 (BL)
 ]
 DECIDUOUS_BLOSSOM_UV = ((0.51, 0.99), (0.01, 0.49))  # Spring Peach Blossom (BR)
-
-
-def _eval_cubic_bezier(p0: Vector, p1: Vector, p2: Vector, p3: Vector, n_pts: int) -> List[Vector]:
-    pts: List[Vector] = []
-    for i in range(n_pts):
-        t = i / float(max(1, n_pts - 1))
-        u = 1.0 - t
-        pts.append(
-            p0 * (u * u * u)
-            + p1 * (3.0 * u * u * t)
-            + p2 * (3.0 * u * t * t)
-            + p3 * (t * t * t)
-        )
-    return pts
 
 
 def _clamp_crown_pt(pt: Vector, max_r: float, min_z: float, max_z: float) -> Vector:
@@ -182,7 +160,7 @@ def build_deciduous_variant(
             split_h * 0.80,
             skel_max_z * 0.90,
         )
-        b1_pts = _eval_cubic_bezier(p0, p1, p2, p3, 6)
+        b1_pts = eval_cubic_bezier(p0, p1, p2, p3, 6)
         r1_end = max(0.068, start_r * 0.36)
         b1_rads = [start_r * (1.0 - s / 5.0) + r1_end * (s / 5.0) for s in range(6)]
         add_tapered_tube(bm, uv_layer, tag_layer, b1_pts, b1_rads, sides=6, tag_value=0, cap_top=True)
@@ -219,7 +197,7 @@ def build_deciduous_variant(
                 split_h * 0.82,
                 skel_max_z * 0.97,
             )
-            b2_pts = _eval_cubic_bezier(sp0, sp1, sp2, sp3, 4)
+            b2_pts = eval_cubic_bezier(sp0, sp1, sp2, sp3, 4)
             r2_0 = max(0.056, b1_rads[j_idx] * 0.72)
             r2_end = max(0.036, r2_0 * 0.50)
             b2_rads = [r2_0 * (1.0 - k / 3.0) + r2_end * (k / 3.0) for k in range(4)]
@@ -344,7 +322,7 @@ def build_deciduous_variant(
             split_h,
             height_m * 0.93,
         )
-        u_pts = _eval_cubic_bezier(u_p0, u_p1, u_p2, u_p3, 5)
+        u_pts = eval_cubic_bezier(u_p0, u_p1, u_p2, u_p3, 5)
         u_rads = [crotch_r * 0.56, crotch_r * 0.40, crotch_r * 0.26, 0.052, 0.032]
         add_tapered_tube(bm, uv_layer, tag_layer, u_pts, u_rads, sides=5, tag_value=0, cap_top=True)
         for k_s in (-0.95, 0.0, 0.95):

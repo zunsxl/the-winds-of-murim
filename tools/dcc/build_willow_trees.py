@@ -38,15 +38,9 @@ SCRIPT_DIR = Path(__file__).resolve().parent
 if str(SCRIPT_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPT_DIR))
 
-from common_fbx import (
-    add_tapered_tube,
-    create_capsule_collision,
-    export_ue5_fbx,
-    finalize_render_mesh,
-    normalize_foliage_bounds,
-    parse_script_args,
-    reset_scene_cm,
-)
+from common_fbx import add_tapered_tube, create_capsule_collision, export_ue5_fbx
+from common_fbx import finalize_render_mesh, normalize_foliage_bounds, parse_script_args, reset_scene_cm
+from dcc_common import append_three_col_ribbon_faces, eval_cubic_bezier, horizontal_dir
 
 # ArtSource/ART_README.md §3.1 T_Leaf_Willow_D.png 4 vertical strips (top-anchored at V_blender=0.99)
 WILLOW_STRIP_US: List[Tuple[float, float]] = [
@@ -56,20 +50,6 @@ WILLOW_STRIP_US: List[Tuple[float, float]] = [
     (0.765, 0.985),
 ]
 WILLOW_STRIP_V = (0.014, 0.986)
-
-
-def _eval_cubic_bezier(p0: Vector, p1: Vector, p2: Vector, p3: Vector, n_pts: int) -> List[Vector]:
-    pts: List[Vector] = []
-    for i in range(n_pts):
-        t = i / float(max(1, n_pts - 1))
-        u = 1.0 - t
-        pts.append(
-            p0 * (u * u * u)
-            + p1 * (3.0 * u * u * t)
-            + p2 * (3.0 * u * t * t)
-            + p3 * (t * t * t)
-        )
-    return pts
 
 
 def add_willow_curtain_strip(
@@ -90,15 +70,10 @@ def add_willow_curtain_strip(
     cup_depth: float = 0.14,
 ) -> None:
     """Add a soft 3-column cupped cascading hanging willow leaf curtain strip (V_blender=0.986 top -> 0.014 tip)."""
-    out_xy = Vector((out_dir.x, out_dir.y, 0.0))
-    if out_xy.length < 1e-5:
-        out_xy = Vector((1.0, 0.0, 0.0))
-    out_xy.normalize()
+    out_xy = horizontal_dir(out_dir)
     base_right = Vector((-out_xy.y, out_xy.x, 0.0)).normalized()
 
     eff_len = max(1.45, min(length, anchor.z - z_floor))
-    u0, u1 = u_range
-    u_mid = 0.5 * (u0 + u1)
     v0, v1 = v_range
 
     rows: List[Tuple[bmesh.types.BMVert, bmesh.types.BMVert, bmesh.types.BMVert]] = []
@@ -121,24 +96,7 @@ def add_willow_curtain_strip(
         vr = bm.verts.new(p_mid + r_vec * (0.5 * w_row) - n_out * cup)
         rows.append((vl, vc, vr))
 
-    for iv in range(subdiv_v):
-        td0 = iv / float(subdiv_v)
-        td1 = (iv + 1) / float(subdiv_v)
-        vv0 = v1 - (v1 - v0) * td0
-        vv1 = v1 - (v1 - v0) * td1
-        l0, c0, r0 = rows[iv]
-        l1, c1, r1 = rows[iv + 1]
-        for quad, uvs in (
-            ((l0, c0, c1, l1), [(u0, vv0), (u_mid, vv0), (u_mid, vv1), (u0, vv1)]),
-            ((c0, r0, r1, c1), [(u_mid, vv0), (u1, vv0), (u1, vv1), (u_mid, vv1)]),
-        ):
-            try:
-                f = bm.faces.new(quad)
-            except ValueError:
-                continue
-            f[tag_layer] = 1
-            for loop, uv in zip(f.loops, uvs):
-                loop[uv_layer].uv = uv
+    append_three_col_ribbon_faces(bm, (uv_layer, tag_layer, 1), rows, u_range, (v1, v0))
 
 
 def add_willow_crown_veil(
@@ -152,13 +110,9 @@ def add_willow_crown_veil(
     u_range: Tuple[float, float],
 ) -> None:
     """Add a softly arched weeping upper-crown veil enveloping upper bough tips cleanly."""
-    out_xy = Vector((out_dir.x, out_dir.y, 0.0))
-    if out_xy.length < 1e-5:
-        out_xy = Vector((1.0, 0.0, 0.0))
-    out_xy.normalize()
+    out_xy = horizontal_dir(out_dir)
     right = Vector((out_xy.y, -out_xy.x, 0.0)).normalized()
 
-    u0, u1 = u_range
     v_top = 0.98
     v_bot = 0.24
     subdiv_v = 3
@@ -177,25 +131,7 @@ def add_willow_crown_veil(
             bm.verts.new(p_mid + right * (0.5 * w_row) + Vector((0.0, 0.0, cup))),
         ))
 
-    u_mid = 0.5 * (u0 + u1)
-    for iv in range(subdiv_v):
-        td0 = iv / float(subdiv_v)
-        td1 = (iv + 1) / float(subdiv_v)
-        vv0 = v_top - (v_top - v_bot) * td0
-        vv1 = v_top - (v_top - v_bot) * td1
-        l0, c0, r0 = rows[iv]
-        l1, c1, r1 = rows[iv + 1]
-        for quad, uvs in (
-            ((l0, c0, c1, l1), [(u0, vv0), (u_mid, vv0), (u_mid, vv1), (u0, vv1)]),
-            ((c0, r0, r1, c1), [(u_mid, vv0), (u1, vv0), (u1, vv1), (u_mid, vv1)]),
-        ):
-            try:
-                f = bm.faces.new(quad)
-            except ValueError:
-                continue
-            f[tag_layer] = 1
-            for loop, uv in zip(f.loops, uvs):
-                loop[uv_layer].uv = uv
+    append_three_col_ribbon_faces(bm, (uv_layer, tag_layer, 1), rows, u_range, (v_top, v_bot))
 
 
 def add_weeping_twig_branch(
@@ -212,17 +148,14 @@ def add_weeping_twig_branch(
     r_tip: float,
 ) -> None:
     """Add a smooth 6-segment C1 Bezier drooping bare-Winter willow twig branch (WindWeights.B = 0)."""
-    out_xy = Vector((out_dir.x, out_dir.y, 0.0))
-    if out_xy.length < 1e-5:
-        out_xy = Vector((1.0, 0.0, 0.0))
-    out_xy.normalize()
+    out_xy = horizontal_dir(out_dir)
 
     # Smooth fountain-overhang Bezier: arches gently outward along bough tangent, then cascades gracefully downward
     p0 = anchor.copy()
     p1 = anchor + out_xy * (out_reach * 0.55) + Vector((0.0, 0.0, max(-0.08, min(0.28, tangent_hint.z * 0.35))))
     p2 = anchor + out_xy * (out_reach * 0.92) + breeze_vec * 0.35 - Vector((0.0, 0.0, hang_len * 0.48))
     p3 = anchor + out_xy * (out_reach * 1.05) + breeze_vec - Vector((0.0, 0.0, hang_len))
-    pts = _eval_cubic_bezier(p0, p1, p2, p3, 6)
+    pts = eval_cubic_bezier(p0, p1, p2, p3, 6)
     rads = [r_top * ((1.0 - i / 5.0) ** 0.78) + r_tip * (i / 5.0) for i in range(6)]
     add_tapered_tube(bm, uv_layer, tag_layer, pts, rads, sides=4, tag_value=0, cap_top=True)
 
@@ -296,7 +229,7 @@ def build_willow_variant(
         bp3 = origin + out_xy * b_reach + side_xy * (crook * 0.6) + Vector((0.0, 0.0, b_tip_z - origin.z))
         # Clamp strictly below wood_z_cap and inside wood_r_cap
         b_pts = []
-        for pt in _eval_cubic_bezier(bp0, bp1, bp2, bp3, 8):
+        for pt in eval_cubic_bezier(bp0, bp1, bp2, bp3, 8):
             r_xy = math.hypot(pt.x, pt.y)
             if r_xy > wood_r_cap * 0.86:
                 sc = (wood_r_cap * 0.86) / r_xy
@@ -348,7 +281,7 @@ def build_willow_variant(
             sp2 = s_orig + s_dir * (s_reach * 0.78) + Vector((0.0, 0.0, rng.uniform(0.05, 0.32)))
             sp3 = s_orig + s_dir * s_reach - Vector((0.0, 0.0, rng.uniform(0.45, 0.95)))
             s_pts = []
-            for pt in _eval_cubic_bezier(sp0, sp1, sp2, sp3, 6):
+            for pt in eval_cubic_bezier(sp0, sp1, sp2, sp3, 6):
                 r_xy = math.hypot(pt.x, pt.y)
                 if r_xy > wood_r_cap * 0.96:
                     sc = (wood_r_cap * 0.96) / r_xy
@@ -395,7 +328,7 @@ def build_willow_variant(
         up1 = trunk_top + u_dir * (u_reach * 0.25) + Vector((0.0, 0.0, height_m * 0.34))
         up2 = trunk_top + u_dir * (u_reach * 0.72) + Vector((0.0, 0.0, height_m * 0.44))
         up3 = trunk_top + u_dir * u_reach + Vector((0.0, 0.0, height_m * 0.24))
-        u_pts = [Vector((p.x, p.y, min(wood_z_cap, p.z))) for p in _eval_cubic_bezier(up0, up1, up2, up3, 6)]
+        u_pts = [Vector((p.x, p.y, min(wood_z_cap, p.z))) for p in eval_cubic_bezier(up0, up1, up2, up3, 6)]
         u_rads = [trunk_rads[-1] * 0.52, trunk_rads[-1] * 0.38, 0.072, 0.054, 0.042, 0.032]
         add_tapered_tube(bm, uv_layer, tag_layer, u_pts, u_rads, sides=5, tag_value=0, cap_top=True)
 

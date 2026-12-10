@@ -22,6 +22,12 @@ import bmesh
 import bpy
 from mathutils import Matrix, Vector
 
+_DCC_DIR = Path(__file__).resolve().parent
+if str(_DCC_DIR) not in sys.path:
+    sys.path.insert(0, str(_DCC_DIR))
+
+from dcc_common import append_three_col_ribbon_faces
+
 CM_PER_M = 100.0
 
 
@@ -428,27 +434,7 @@ def add_bent_card(
         v_right = bm.verts.new(p_mid + r_vec * (0.5 * width) + normal * cup)
         rows.append((v_left, v_center, v_right))
 
-    u_mid = 0.5 * (u0 + u1)
-    for iv in range(subdiv_v):
-        tv0 = iv / float(subdiv_v)
-        tv1 = (iv + 1) / float(subdiv_v)
-        vv0 = v0 + (v1 - v0) * tv0
-        vv1 = v0 + (v1 - v0) * tv1
-
-        l0, c0, r0 = rows[iv]
-        l1, c1, r1 = rows[iv + 1]
-
-        for quad, uvs in (
-            ((l0, c0, c1, l1), [(u0, vv0), (u_mid, vv0), (u_mid, vv1), (u0, vv1)]),
-            ((c0, r0, r1, c1), [(u_mid, vv0), (u1, vv0), (u1, vv1), (u_mid, vv1)]),
-        ):
-            try:
-                f = bm.faces.new(quad)
-            except ValueError:
-                continue
-            f[tag_layer] = tag_value
-            for loop, uv in zip(f.loops, uvs):
-                loop[uv_layer].uv = uv
+    append_three_col_ribbon_faces(bm, (uv_layer, tag_layer, tag_value), rows, (u0, u1), (v0, v1))
 
 
 def add_domed_pad(
