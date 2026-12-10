@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Automated Playtest Harness (PT-01 .. PT-16) for packaged Win64 Test/Development builds."""
+"""Automated Playtest Harness (PT-01 .. PT-20) for packaged Win64 Test/Development builds."""
 
 from __future__ import annotations
 
@@ -19,9 +19,13 @@ from typing import Dict, List, Optional, Sequence, Tuple
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_SCRIPTS_DIR = REPO_ROOT / "tests" / "playtest" / "scripts"
 DEFAULT_CAPTURES_DIR = REPO_ROOT / "Saved" / "PlaytestCaptures"
-DEFAULT_BASELINES_DIR = REPO_ROOT / "tests" / "playtest" / "baselines" / "v0.1.0"
-ART_REVIEW_V1_PATH = REPO_ROOT / "tests" / "playtest" / "v0.1.0-art-review-v1.md"
-ART_REVIEW_V2_PATH = REPO_ROOT / "tests" / "playtest" / "v0.1.0-art-review-v2.md"
+DEFAULT_BASELINES_DIR = REPO_ROOT / "tests" / "playtest" / "baselines" / "v0.1.1"
+ART_REVIEW_V1_PATH = REPO_ROOT / "tests" / "playtest" / "v0.1.1-art-review-v1.md"
+
+BASELINE_RMSE_LIMIT = 0.025
+PT18_ACTIVE_MIN_RMSE = 0.0080
+PT18_PAUSED_MAX_RMSE = 0.0060
+PT18_PAUSED_ACTIVE_MAX_RATIO = 0.10
 
 EXPECTED_CAPTURE_PNGS = (
     "PT-01-title.png",
@@ -29,11 +33,15 @@ EXPECTED_CAPTURE_PNGS = (
     "PT-03-stream.png",
     "PT-03-woodland.png",
     "PT-03-bench.png",
+    "PT-03-pool-flora.png",
+    "PT-03-clearing-edge.png",
     "PT-06-rim-checks.png",
     "PT-08-dawn.png",
     "PT-08-day.png",
     "PT-08-dusk.png",
     "PT-08-night.png",
+    "PT-08-night-water.png",
+    "PT-08-winter-dawn-clear.png",
     "PT-09-mist.png",
     "PT-09-rain.png",
     "PT-09-snow.png",
@@ -41,11 +49,24 @@ EXPECTED_CAPTURE_PNGS = (
     "PT-10-summer.png",
     "PT-10-autumn.png",
     "PT-10-winter.png",
+    "PT-13-hud-dawn.png",
     "PT-13-hud-snow.png",
     "PT-13-hud-night.png",
     "PT-13-settings-720p.png",
     "PT-13-states.png",
     "PT-13-settings-camera-controls.png",
+    "PT-17-spring-petals.png",
+    "PT-17-sunlit-motes.png",
+    "PT-17-fireflies-dusk.png",
+    "PT-17-fireflies-night.png",
+    "PT-19-puddle-rain.png",
+    "PT-19-puddle-drying.png",
+    "PT-19-autumn-winter-puddle-clear.png",
+    "PT-19-winter-sparkle.png",
+    "PT-20-pool-spring.png",
+    "PT-20-pool-autumn.png",
+    "PT-20-pool-winter.png",
+    "PT-20-debris-rain.png",
 )
 
 PII_LEAK_RE = re.compile(
@@ -55,11 +76,11 @@ PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 
 PERF_BUDGETS = {
     "p95_frame_ms": 16.6,
-    "mean_gpu_ms": 14.5,
+    "mean_gpu_ms": 15.1,
     "game_thread_ms": 3.5,
     "render_thread_ms": 5.0,
-    "peak_draw_calls": 600,
-    "asset_vram_mib": 544.0,
+    "peak_draw_calls": 650,
+    "asset_vram_mib": 640.0,
 }
 
 
@@ -280,22 +301,86 @@ def check_png_non_blank(png_path: Path) -> Tuple[bool, str]:
     return True, f"max_rgb={max_rgb}, viewport_max_rgb={region_max_rgb}"
 
 
-def compare_capture_rmse(actual_png: Path, baseline_png: Path) -> Tuple[bool, str]:
+def compute_png_rmse_normalized(png_a: Path, png_b: Path) -> Tuple[Optional[float], str]:
     try:
         from PIL import Image, ImageChops  # type: ignore
     except ImportError:
-        return True, "Pillow unavailable; baseline byte-compare skipped"
+        return None, "Pillow unavailable"
 
-    with Image.open(actual_png) as img_a, Image.open(baseline_png) as img_b:
+    with Image.open(png_a) as img_a, Image.open(png_b) as img_b:
         a = img_a.convert("RGB")
         b = img_b.convert("RGB")
         if a.size != b.size:
-            return False, f"Resolution mismatch: {a.size} vs {b.size}"
+            return None, f"Resolution mismatch: {a.size} vs {b.size}"
         hist = ImageChops.difference(a, b).histogram()
         sum_sq_u8 = sum(count * ((idx & 0xFF) ** 2) for idx, count in enumerate(hist))
         pixel_count = max(1, a.width * a.height)
-        rmse_pct = (math.sqrt(sum_sq_u8 / (pixel_count * 3.0)) / 255.0) * 100.0
-        return rmse_pct <= 2.5, f"RMSE={rmse_pct:.3f}% (limit <= 2.5%)"
+        rmse_norm = math.sqrt(sum_sq_u8 / (pixel_count * 3.0)) / 255.0
+        return rmse_norm, "ok"
+
+
+def compare_capture_rmse(actual_png: Path, baseline_png: Path) -> Tuple[bool, str]:
+    rmse_norm, status = compute_png_rmse_normalized(actual_png, baseline_png)
+    if rmse_norm is None:
+        if status == "Pillow unavailable":
+            return True, "Pillow unavailable; baseline compare skipped"
+        return False, status
+    return rmse_norm <= BASELINE_RMSE_LIMIT, f"RMSE={rmse_norm:.4f} ({rmse_norm * 100.0:.3f}%, limit <= {BASELINE_RMSE_LIMIT:.3f})"
+
+
+def verify_pt18_motion_pairs(captures_dir: Path) -> Tuple[bool, List[str]]:
+    """Verify PT-18 active/paused/resumed motion-pair pixel RMSE invariants (EC-16, AC-033)."""
+    pair_specs: List[Tuple[str, str, Optional[float], Optional[float], bool]] = [
+        ("PT-18-active-t0.png", "PT-18-active-t1.png", PT18_ACTIVE_MIN_RMSE, None, True),
+        ("PT-18-paused-t0.png", "PT-18-paused-t1.png", None, PT18_PAUSED_MAX_RMSE, True),
+        ("PT-18-resumed-t0.png", "PT-18-resumed-t1.png", PT18_ACTIVE_MIN_RMSE, None, False),
+    ]
+    ok = True
+    notes: List[str] = []
+    active_rmse: Optional[float] = None
+    paused_rmse: Optional[float] = None
+    for name_a, name_b, min_rmse, max_rmse, required in pair_specs:
+        path_a = captures_dir / name_a
+        path_b = captures_dir / name_b
+        if not path_a.is_file() or not path_b.is_file():
+            if required:
+                ok = False
+                notes.append(f"MISSING PT-18 motion pair: {name_a} / {name_b}")
+            continue
+        rmse_norm, status = compute_png_rmse_normalized(path_a, path_b)
+        if rmse_norm is None:
+            ok = False
+            notes.append(f"PT-18 pair {name_a} vs {name_b}: {status}")
+            continue
+        if name_a == "PT-18-active-t0.png":
+            active_rmse = rmse_norm
+        elif name_a == "PT-18-paused-t0.png":
+            paused_rmse = rmse_norm
+        pair_ok = True
+        if min_rmse is not None and rmse_norm < min_rmse:
+            pair_ok = False
+        if max_rmse is not None and rmse_norm > max_rmse:
+            pair_ok = False
+        if not pair_ok:
+            ok = False
+        bound_desc = f">= {min_rmse:.4f}" if min_rmse is not None else f"<= {max_rmse:.4f}"
+        notes.append(f"{name_a} vs {name_b}: RMSE={rmse_norm:.4f} (expected {bound_desc})")
+
+    if active_rmse is not None and paused_rmse is not None:
+        if active_rmse <= 0.0:
+            ok = False
+            notes.append(
+                f"PT-18 pause/active ratio invalid (active_rmse={active_rmse:.4f}, paused_rmse={paused_rmse:.4f})"
+            )
+        else:
+            ratio = paused_rmse / active_rmse
+            ratio_ok = ratio <= PT18_PAUSED_ACTIVE_MAX_RATIO
+            if not ratio_ok:
+                ok = False
+            notes.append(
+                f"PT-18 paused/active RMSE ratio={ratio:.4f} (expected <= {PT18_PAUSED_ACTIVE_MAX_RATIO:.2f})"
+            )
+    return ok, notes
 
 
 def _resolve_packaged_captures_dir(exe_path: Path) -> Optional[Path]:
@@ -322,13 +407,17 @@ def _to_exe_script_arg(exe_path: Path, script_path: Path) -> str:
         return resolved.as_posix()
 
 
+def _is_finite_number(val: object) -> bool:
+    return isinstance(val, (int, float)) and not isinstance(val, bool) and math.isfinite(float(val))
+
+
 def check_perf_budgets(payload: Dict[str, object]) -> List[str]:
-    """Verify PT-15 telemetry against locked DEC-043 performance ceilings."""
+    """Verify PT-14/PT-15/PT-16 telemetry against locked DEC-052/DEC-056 ceilings."""
     check_id = str(payload.get("checkId", ""))
     errors: List[str] = []
     if check_id == "PT-15":
         checks = (
-            ("meanFrameMs", PERF_BUDGETS["p95_frame_ms"]),
+            ("p95FrameMs", PERF_BUDGETS["p95_frame_ms"]),
             ("meanGpuMs", PERF_BUDGETS["mean_gpu_ms"]),
             ("meanGameThreadMs", PERF_BUDGETS["game_thread_ms"]),
             ("meanRenderThreadMs", PERF_BUDGETS["render_thread_ms"]),
@@ -337,13 +426,25 @@ def check_perf_budgets(payload: Dict[str, object]) -> List[str]:
         )
         for field, limit in checks:
             raw = payload.get(field)
-            if not isinstance(raw, (int, float)) or not math.isfinite(float(raw)):
+            if not _is_finite_number(raw):
                 errors.append(f"MISSING/NON-FINITE {field} in PT-15 telemetry")
             elif float(raw) > float(limit):
                 errors.append(f"BUDGET EXCEEDED {field}={float(raw):.3f} > {limit}")
+    elif check_id == "PT-14" and payload.get("windSwayTelemetryAvailable") is True:
+        dec = payload.get("deciduousWindSwayMultiplier")
+        wil = payload.get("willowWindSwayMultiplier")
+        bam = payload.get("bambooWindSwayMultiplier")
+        if not all(_is_finite_number(v) for v in (dec, wil, bam)):
+            errors.append("MISSING/NON-FINITE WindSwayAmplitudeMultiplier telemetry in PT-14")
+        elif not (float(bam) > float(wil) > float(dec) > 0.0):
+            errors.append(
+                f"PT-14 WindSway ordering invalid: deciduous={dec}, willow={wil}, bamboo={bam}"
+            )
     elif check_id == "PT-16":
         raw_clear = payload.get("minEyeClearanceCm")
-        if isinstance(raw_clear, (int, float)) and float(raw_clear) < 450.0:
+        if not _is_finite_number(raw_clear):
+            errors.append("MISSING/NON-FINITE minEyeClearanceCm in PT-16 telemetry")
+        elif float(raw_clear) < 450.0:
             errors.append(f"EYE CLEARANCE FAIL minEyeClearanceCm={float(raw_clear):.2f} < 450.0")
     return errors
 
@@ -390,17 +491,26 @@ def verify_evidence(
                 ok = False
                 notes.append(f"{art_name}: BLANK/INVALID CAPTURE ({non_blank_msg})")
                 continue
+            if str(script_data.get("kind", "")) == "Measure" or str(script_data.get("id", "")) == "PT-18":
+                notes.append(f"{art_name}: {non_blank_msg}; MOTION-PAIR (pairwise RMSE)")
+                continue
             baseline = baselines_dir / art_name
             if baseline.is_file():
                 matched, msg = compare_capture_rmse(art_path, baseline)
                 if candidate_mode:
-                    notes.append(f"{art_name}: {non_blank_msg}; CANDIDATE (pending Designer/ArtReview v2 sign-off; vs v1 {msg})")
+                    notes.append(f"{art_name}: {non_blank_msg}; CANDIDATE (pending Designer/ArtReview sign-off; vs baseline {msg})")
                 else:
                     notes.append(f"{art_name}: {non_blank_msg}; {msg}")
                     if not matched:
                         ok = False
             else:
                 notes.append(f"{art_name}: {non_blank_msg}; UNBASELINED (routed for Designer sign-off)")
+
+    if str(script_data.get("id", "")) == "PT-18":
+        pair_ok, pair_notes = verify_pt18_motion_pairs(captures_dir)
+        if not pair_ok:
+            ok = False
+        notes.extend(pair_notes)
     return ok, notes
 
 
@@ -465,7 +575,7 @@ def _compose_pt13_sheets(captures_dir: Path) -> None:
                     draw.text((col_w + 40, 796), "Cursor: CameraDrag", fill=(235, 224, 198))
         sheet.save(captures_dir / "PT-13-states.png")
 
-    # Clean up temporary intermediate slice PNGs so captures_dir keeps only the 22 contracted PNGs
+    # Clean up temporary intermediate slice PNGs so captures_dir keeps only the 39 contracted PNGs
     for tmp in [tab_cam, tab_ctrl, *disp_paths, *cam_paths]:
         if tmp.is_file():
             tmp.unlink()
@@ -486,15 +596,22 @@ def run_single_playtest(
     packaged_captures_dir = _resolve_packaged_captures_dir(exe_path)
 
     evidence_items = script_data.get("evidence", []) if isinstance(script_data.get("evidence"), list) else []
-    step_outputs = [
-        str(step["output"])
-        for step in (script_data.get("steps", []) if isinstance(script_data.get("steps"), list) else [])
-        if isinstance(step, dict) and step.get("op") == "capture_screenshot" and step.get("output")
-    ]
-    for item in list(evidence_items) + step_outputs:
+    step_outputs: List[str] = []
+    for step in (script_data.get("steps", []) if isinstance(script_data.get("steps"), list) else []):
+        if not isinstance(step, dict) or not step.get("output"):
+            continue
+        if step.get("op") == "capture_screenshot":
+            step_outputs.append(str(step["output"]))
+        elif step.get("op") == "capture_motion_pair":
+            base = Path(str(step["output"])).name
+            if base.lower().endswith(".png"):
+                base = base[:-4]
+            step_outputs.extend([f"{base}-t0.png", f"{base}-t1.png"])
+    unique_outputs = list(dict.fromkeys(str(item) for item in [*evidence_items, *step_outputs]))
+    for item in unique_outputs:
         for d in (captures_dir, packaged_captures_dir):
             if d is not None:
-                stale = d / str(item)
+                stale = d / item
                 if stale.is_file():
                     stale.unlink()
 
@@ -521,10 +638,10 @@ def run_single_playtest(
         return False, f"Process exited with code {proc.returncode}"
 
     if packaged_captures_dir is not None and packaged_captures_dir.resolve() != captures_dir.resolve():
-        for item in list(evidence_items) + step_outputs:
-            src = packaged_captures_dir / str(item)
+        for item in unique_outputs:
+            src = packaged_captures_dir / item
             if src.is_file():
-                shutil.copy2(src, captures_dir / str(item))
+                shutil.copy2(src, captures_dir / item)
 
     if str(script_data.get("id", "")) == "PT-13":
         _compose_pt13_sheets(captures_dir)
@@ -534,7 +651,7 @@ def run_single_playtest(
 
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
-    parser = argparse.ArgumentParser(description="Run The Winds of Murim PT-01..PT-16 playtests.")
+    parser = argparse.ArgumentParser(description="Run The Winds of Murim PT-01..PT-20 playtests.")
     parser.add_argument("--filter", default=None, help="Regex filter for playtest IDs (e.g. 'PT-03|PT-08')")
     parser.add_argument("--exe", default=None, help="Path to packaged Win64 Test/Development executable")
     parser.add_argument("--scripts-dir", type=Path, default=DEFAULT_SCRIPTS_DIR)
@@ -551,7 +668,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     parser.add_argument(
         "--strict-baseline",
         action="store_true",
-        help="Enforce <= 2.5%% RMSE match against baselines-dir even before v0.1.0-art-review-v2.md exists.",
+        help="Enforce <= 0.025 (2.5%) RMSE match against baselines-dir even before v0.1.1-art-review-v1.md exists.",
     )
     args = parser.parse_args(argv)
 
@@ -581,8 +698,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         print("BLOCKED: Packaged executable not found. Pass --exe or set MURIM_TEST_EXE.", file=sys.stderr)
         return 2
 
-    awaiting_v2_signoff = ART_REVIEW_V1_PATH.is_file() and not ART_REVIEW_V2_PATH.is_file()
-    candidate_mode = (args.candidate or awaiting_v2_signoff) and not args.strict_baseline
+    awaiting_signoff = not ART_REVIEW_V1_PATH.is_file()
+    candidate_mode = (args.candidate or awaiting_signoff) and not args.strict_baseline
 
     args.captures_dir.mkdir(parents=True, exist_ok=True)
     failures = 0

@@ -575,8 +575,116 @@ def _normalize_and_export_rock(
     export_ue5_fbx(output_path)
 
 
+def build_scree_cluster(
+    name: str,
+    output_path: Path,
+    height_m: float,
+    max_radius_m: float,
+    below_origin_m: float,
+    n_rocks: int,
+    sloped_wedge: bool,
+    max_tris: int,
+    seed: int,
+) -> None:
+    """Build fractured mountain scree/talus rock cluster (ART-007 v0.1.1, DEC-055 Family 1 Option A)."""
+    reset_scene_cm()
+    rng = random.Random(seed)
+    bm = bmesh.new()
+
+    # Compose interlocking angular fractured limestone talus slabs fanning down a hillside wedge
+    # Larger anchor blocks uphill (-X) cascading into smaller angular rubble slabs downhill (+X)
+    for i in range(n_rocks):
+        t = i / float(max(1, n_rocks - 1))
+        if sloped_wedge:
+            # Cascading scree fan: tallest anchor slabs in back-center, tapering downslope
+            ang = rng.uniform(-1.35, 1.35) + (0.0 if i < 2 else (t * 2.2 - 1.1))
+            dist = (0.12 if i == 0 else rng.uniform(0.24, 0.72)) * max_radius_m
+            cx = math.cos(ang) * dist * 0.95 - (0.28 - 0.52 * t) * max_radius_m
+            cy = math.sin(ang) * dist * 0.85
+            block_h = height_m * (1.02 if i == 0 else rng.uniform(0.32, 0.78) * (1.0 - 0.45 * t))
+            rx = max_radius_m * (0.38 if i == 0 else rng.uniform(0.18, 0.32) * (1.0 - 0.30 * t))
+            ry = rx * rng.uniform(0.68, 1.18)
+        else:
+            # Spreading fractured hillside talus fan
+            ang = (i * 2.399963) + rng.uniform(-0.30, 0.30)
+            dist = (0.08 if i == 0 else rng.uniform(0.22, 0.68)) * max_radius_m
+            cx = math.cos(ang) * dist
+            cy = math.sin(ang) * dist
+            block_h = height_m * (1.02 if i == 0 else rng.uniform(0.35, 0.78))
+            rx = max_radius_m * (0.36 if i == 0 else rng.uniform(0.18, 0.30))
+            ry = rx * rng.uniform(0.70, 1.20)
+
+        # Build an angular fractured limestone block in a temp bmesh, then merge
+        bm_sub = bmesh.new()
+        bmesh.ops.create_icosphere(bm_sub, subdivisions=1, radius=1.0)
+        yaw = rng.uniform(0.0, math.pi * 2.0)
+        cyaw, syaw = math.cos(yaw), math.sin(yaw)
+        tilt_x = rng.uniform(-0.24, 0.24)
+        tilt_y = rng.uniform(-0.24, 0.24)
+        for v in bm_sub.verts:
+            z01 = 0.5 * (v.co.z + 1.0)
+            taper = 1.12 - 0.34 * z01
+            lx = v.co.x * rx * taper
+            ly = v.co.y * ry * taper
+            lz = -below_origin_m + z01 * (block_h + below_origin_m)
+            wx = cx + (lx * cyaw - ly * syaw) + lz * tilt_x * 0.35
+            wy = cy + (lx * syaw + ly * cyaw) + lz * tilt_y * 0.35
+            wz = lz + (lx * tilt_x + ly * tilt_y) * 0.30
+            v.co = Vector((wx, wy, wz))
+
+        # Carve 4 sharp angular limestone fracture facets per talus slab
+        for fi in range(4):
+            fang = yaw + fi * (math.pi * 0.5) + rng.uniform(-0.32, 0.32)
+            felev = math.radians(rng.uniform(22.0, 56.0))
+            fno = Vector((math.cos(fang) * math.cos(felev), math.sin(fang) * math.cos(felev), math.sin(felev))).normalized()
+            fco = Vector((
+                cx + math.cos(fang) * rx * rng.uniform(0.55, 0.85),
+                cy + math.sin(fang) * ry * rng.uniform(0.55, 0.85),
+                block_h * rng.uniform(0.35, 0.82),
+            ))
+            _bisect_fracture(bm_sub, fco, fno)
+
+        bmesh.ops.triangulate(bm_sub, faces=bm_sub.faces[:], quad_method="BEAUTY", ngon_method="BEAUTY")
+        bmesh.ops.subdivide_edges(bm_sub, edges=bm_sub.edges[:], cuts=1, use_grid_fill=True)
+        bmesh.ops.triangulate(bm_sub, faces=bm_sub.faces[:], quad_method="BEAUTY", ngon_method="BEAUTY")
+
+        # Subtle limestone bedding & chiseled face jitter
+        bm_sub.normal_update()
+        for v in bm_sub.verts:
+            j = (
+                math.sin(v.co.x * 2.1 + v.co.z * 3.4 + i)
+                + 0.6 * math.cos(v.co.y * 2.7 - v.co.z * 2.3 + seed * 0.1)
+            ) * 0.055 * min(rx, ry)
+            v.co += v.normal * j
+
+        # Copy slab into master bmesh
+        vmap = {}
+        for v in bm_sub.verts:
+            vmap[v] = bm.verts.new(v.co.copy())
+        for f in bm_sub.faces:
+            try:
+                bm.faces.new([vmap[v] for v in f.verts])
+            except ValueError:
+                pass
+        bm_sub.free()
+
+    # Slice flat embedded base cleanly so scree cluster embeds solidly into mountain slopes
+    _bisect_fracture(bm, Vector((0.0, 0.0, -below_origin_m)), Vector((0.0, 0.0, -1.0)))
+
+    _normalize_and_export_rock(
+        bm,
+        name=name,
+        output_path=output_path,
+        height_m=height_m,
+        max_radius_m=max_radius_m,
+        below_origin_m=below_origin_m,
+        tile_scale_m=3.4,
+        max_tris=max_tris,
+    )
+
+
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Build ART-007 fractured sandstone cliff and boulder FBX meshes.")
+    parser = argparse.ArgumentParser(description="Build all 6 ART-007 stratified cliff, boulder & scree FBX meshes (v0.1.1).")
     parser.add_argument("--output-dir", default="Staging/Meshes/Rocks")
     parser.add_argument("--seed", type=int, default=20260107)
     args = parser.parse_args(parse_script_args())
@@ -585,21 +693,21 @@ def main() -> int:
     build_cliff_outcrop(
         "SM_Rock_Cliff_01",
         out_dir / "SM_Rock_Cliff_01.fbx",
-        height_m=18.0,
-        max_radius_m=12.0,
-        below_origin_m=1.05,
-        aspect_xy=(1.22, 0.86),
-        max_tris=4500,
+        height_m=20.0,
+        max_radius_m=14.0,
+        below_origin_m=1.25,
+        aspect_xy=(1.24, 0.86),
+        max_tris=6500,
         seed=args.seed + 1,
     )
     build_cliff_outcrop(
         "SM_Rock_Cliff_02",
         out_dir / "SM_Rock_Cliff_02.fbx",
-        height_m=12.0,
-        max_radius_m=8.5,
+        height_m=14.0,
+        max_radius_m=10.5,
         below_origin_m=1.05,
         aspect_xy=(0.94, 1.18),
-        max_tris=4500,
+        max_tris=6500,
         seed=args.seed + 2,
     )
     build_angular_boulder(
@@ -609,18 +717,40 @@ def main() -> int:
         max_radius_m=3.4,
         below_origin_m=0.55,
         aspect_xy=(1.15, 0.92),
-        max_tris=1800,
+        max_tris=2200,
         seed=args.seed + 3,
     )
     build_angular_boulder(
         "SM_Rock_Boulder_02",
         out_dir / "SM_Rock_Boulder_02.fbx",
-        height_m=1.8,
-        max_radius_m=2.5,
+        height_m=1.9,
+        max_radius_m=2.6,
         below_origin_m=0.55,
         aspect_xy=(0.90, 1.16),
-        max_tris=1800,
+        max_tris=2200,
         seed=args.seed + 4,
+    )
+    build_scree_cluster(
+        "SM_Rock_Scree_01",
+        out_dir / "SM_Rock_Scree_01.fbx",
+        height_m=3.5,
+        max_radius_m=6.5,
+        below_origin_m=0.65,
+        n_rocks=9,
+        sloped_wedge=True,
+        max_tris=2600,
+        seed=args.seed + 5,
+    )
+    build_scree_cluster(
+        "SM_Rock_Scree_02",
+        out_dir / "SM_Rock_Scree_02.fbx",
+        height_m=2.2,
+        max_radius_m=5.2,
+        below_origin_m=0.55,
+        n_rocks=8,
+        sloped_wedge=False,
+        max_tris=2600,
+        seed=args.seed + 6,
     )
     return 0
 

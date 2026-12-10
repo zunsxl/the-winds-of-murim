@@ -186,8 +186,8 @@ def build_stream_ribbon(
     cy = 0.5 * (min(p[1] for p in ref_cropped) + max(p[1] for p in ref_cropped))
     z_min = min(p[2] for p in ref_cropped)
 
-    # Higher longitudinal density (24 samples/seg) for silky-smooth elevation leveling into/out of pool
-    full_dense = catmull_rom_samples(raw_wps, samples_per_seg=24)
+    # Higher longitudinal density (28 samples/seg) for silky-smooth elevation leveling & notch-free banks
+    full_dense = catmull_rom_samples(raw_wps, samples_per_seg=28)
     dense = [p for p in full_dense if -955.0 <= p[0] <= 565.0]
 
     tuck_m = float(vars_cfg.get("streamTroughMeters", {}).get("bankSkirtTuckM", 2.0))
@@ -196,21 +196,25 @@ def build_stream_ribbon(
     uv_layer = bm.loops.layers.uv.new("UVMap")
     tag_layer = bm.faces.layers.int.new("RegionTag")
 
-    # 13 cross samples for silky shoreline vertex-color R gradient (0.0 outer skirt -> 1.0 deep center)
+    # 17 cross samples for ultra-smooth cobble-shelf depth & notch-free shoreline vertex-color gradients
     # Each entry: (frac_of_half_w, extra_tuck_m, is_interior_check, is_skirt, shore_r_val)
     cross_profile = [
         (-1.00, -tuck_m, False, True,  0.00),
-        (-0.98,  0.0,    False, False, 0.04),
-        (-0.88,  0.0,    False, False, 0.18),
-        (-0.74,  0.0,    True,  False, 0.42),
-        (-0.56,  0.0,    True,  False, 0.72),
-        (-0.32,  0.0,    True,  False, 0.94),
+        (-0.98,  0.0,    False, False, 0.03),
+        (-0.92,  0.0,    False, False, 0.12),
+        (-0.84,  0.0,    False, False, 0.24),
+        (-0.75,  0.0,    True,  False, 0.40),
+        (-0.62,  0.0,    True,  False, 0.62),
+        (-0.46,  0.0,    True,  False, 0.84),
+        (-0.25,  0.0,    True,  False, 0.96),
         ( 0.00,  0.0,    True,  False, 1.00),
-        ( 0.32,  0.0,    True,  False, 0.94),
-        ( 0.56,  0.0,    True,  False, 0.72),
-        ( 0.74,  0.0,    True,  False, 0.42),
-        ( 0.88,  0.0,    False, False, 0.18),
-        ( 0.98,  0.0,    False, False, 0.04),
+        ( 0.25,  0.0,    True,  False, 0.96),
+        ( 0.46,  0.0,    True,  False, 0.84),
+        ( 0.62,  0.0,    True,  False, 0.62),
+        ( 0.75,  0.0,    True,  False, 0.40),
+        ( 0.84,  0.0,    False, False, 0.24),
+        ( 0.92,  0.0,    False, False, 0.12),
+        ( 0.98,  0.0,    False, False, 0.03),
         ( 1.00,  tuck_m, False, True,  0.00),
     ]
     cross_samples = len(cross_profile)
@@ -300,13 +304,29 @@ def build_stream_ribbon(
             for loop, uv in zip(f.loops, uvs):
                 loop[uv_layer].uv = uv
 
-    # Map local coordinates to exact shore_r via cross-section u_norm
-    def water_mask_color(_co_m: Vector, uv: Tuple[float, float], _tag: int):
+    # ART-002 v0.1.1 WaterMask encoding:
+    #   R = bank tuck fade (0.0 outer skirt -> 0.35 frost/shoreline rim -> 1.0 deep center)
+    #   G = shallow-to-deep shoreline depth (0.0 shallow cobble shelf -> 1.0 deep 2.0m center channel)
+    #   B = current speed / boulder-wake foam weight (higher on steeper cascades & riffle zones)
+    def water_mask_color(co_m: Vector, uv: Tuple[float, float], _tag: int):
         u_norm = max(0.0, min(1.0, (uv[0] - 0.01) / 0.98))
         edge_dist = 1.0 - abs(u_norm * 2.0 - 1.0)  # 0 at outer skirt, 1 at deep center
-        # Smoothly ramp R from 0.0 (outer bank skirt) -> 0.35 (shoreline frost/shallow rim) -> 1.0 (deep center)
-        t_bank = smoothstep_f(0.05, 0.48, edge_dist)
-        return (t_bank, uv[1], 0.0, 1.0)
+        t_bank = smoothstep_f(0.04, 0.44, edge_dist)
+
+        wx_w = cx + co_m.x
+        wy_w = cy + co_m.y
+        vz_w = z_min + co_m.z
+        tz = sample_terrain_m(terrain_grid, wx_w, wy_w)
+        if tz is not None:
+            depth_01 = max(0.0, min(1.0, (vz_w - tz) / 2.0))
+        else:
+            depth_01 = smoothstep_f(0.08, 0.55, edge_dist)
+
+        # Current speed / boulder-wake weight: lively along upper-to-mid cascades, calm in deep pool transition
+        elev_speed = smoothstep_f(4.2, 68.0, vz_w)
+        riffle = 0.5 + 0.5 * math.sin(wx_w * 0.045 + wy_w * 0.032)
+        wake_b = max(0.0, min(1.0, (0.28 + 0.52 * elev_speed + 0.20 * riffle) * t_bank))
+        return (t_bank, depth_01, wake_b, 1.0)
 
     obj = finalize_render_mesh(
         bm,
@@ -321,7 +341,7 @@ def build_stream_ribbon(
         f"interior_pokes={interior_pokes}, min_interior_clearance={interior_min_clearance_cm:.1f} cm, "
         f"skirts_tucked={skirt_tucked_count}/{skirt_total}"
     )
-    assert tri_count <= 15000, f"SM_StreamRibbon_01 exceeded 15,000 tris: {tri_count}"
+    assert tri_count <= 18000, f"SM_StreamRibbon_01 exceeded 18,000 tris: {tri_count}"
     assert interior_pokes == 0, f"SM_StreamRibbon_01 had {interior_pokes} interior terrain pokes!"
     export_ue5_fbx(output_path)
 
@@ -353,23 +373,25 @@ def build_natural_pool(
     target_h = 2.0
     tuck_m = 2.5  # Tuck 250 cm horizontally inside sloped pool banks (max radius ~82.5 m <= 85.0 m)
 
-    # Concentric rings: flat at z=2.0 m out to t_r=1.015, then gentle buried skirt on dry earth banks
+    # Concentric rings with fine outer cobble-shelf tessellation: flat at z=2.0 m out to t_r=1.015, then buried skirt
     ring_specs = [
         (0.10, target_h),
         (0.22, target_h),
         (0.36, target_h),
         (0.50, target_h),
         (0.64, target_h),
-        (0.76, target_h),
-        (0.86, target_h),
-        (0.93, target_h),
-        (0.98, target_h),
+        (0.75, target_h),
+        (0.83, target_h),
+        (0.89, target_h),
+        (0.94, target_h),
+        (0.975, target_h),
+        (0.998, target_h),
         (1.015, target_h),
         (1.035, target_h - 0.14),  # Smoothly dips beneath SM_StreamRibbon_01 at open mouths & inside earth at banks
         (1.045, 0.0),              # Buried outer skirt anchoring exact 2.0 m mesh height
     ]
     n_rings = len(ring_specs)
-    n_ang = 64  # ~1,536 tris (<= 6,000), crisp smooth shoreline curvature
+    n_ang = 80  # ~2,160 tris (<= 7,500), crisp notch-free shoreline curvature
 
     bm = bmesh.new()
     uv_layer = bm.loops.layers.uv.new("UVMap")
@@ -458,21 +480,31 @@ def build_natural_pool(
                 loop[uv_layer].uv = uv
 
     def pool_fade_color(co_m: Vector, _uv: Tuple[float, float], _tag: int):
-        # Compute true shoreline distance in world coordinates:
-        # 1. Pool bank fade: R = 1.0 in deep center (pr <= 0.62) -> smooth S-curve -> 0.0 at outer bank (pr >= 1.00)
+        # ART-002 v0.1.1 WaterMask encoding for Natural Pool:
+        #   R = bank fade (1.0 in deep center & open stream mouths -> 0.0 at outer dry banks)
+        #   G = basin depth (0.0 outer shallow cobble/aquatic shelf -> 1.0 deep 2.4 m center)
+        #   B = inlet current foam weight (stronger near NE stream inlet around (-275, +185), calm in margins)
         wx_w = px0 + co_m.x
         wy_w = py0 + co_m.y
         pr = pool_norm_radius(wx_w, wy_w, pool_cfg)
         pool_r_mask = 1.0 - smoothstep_f(0.62, 1.01, pr)
 
-        # 2. Keep open stream inlet & outlet channels at their natural cross-channel WaterMask.R
-        #    so Winter bank frost & Day shallow absorption NEVER draw a bar across the stream confluence!
         s_dist, s_hw = query_stream_dist_hw(wx_w, wy_w, dense_stream)
         edge_dist = max(0.0, 1.0 - (s_dist / max(s_hw, 1.0)))
-        stream_r_mask = smoothstep_f(0.05, 0.48, edge_dist)
+        stream_r_mask = smoothstep_f(0.04, 0.44, edge_dist)
 
         shore_fade = max(pool_r_mask, stream_r_mask)
-        return (shore_fade, 0.5, 0.0, 1.0)
+
+        tz = sample_terrain_m(terrain_grid, wx_w, wy_w)
+        if tz is not None:
+            depth_01 = max(0.0, min(1.0, (water_z - tz) / 2.4))
+        else:
+            depth_01 = max(0.0, min(1.0, 1.0 - smoothstep_f(0.55, 0.99, pr)))
+
+        # Inlet foam wake near NE confluence (-275, +185) tapering gently into calm pool
+        inlet_d = math.hypot(wx_w - (-275.0), wy_w - 185.0)
+        inlet_foam = (1.0 - smoothstep_f(14.0, 52.0, inlet_d)) * shore_fade
+        return (shore_fade, depth_01, inlet_foam, 1.0)
 
     obj = finalize_render_mesh(
         bm,
@@ -486,7 +518,7 @@ def build_natural_pool(
         f"[ART-002] SM_NaturalPool_01: {tri_count} tris, world_pivot=({px0:.1f}, {py0:.1f}, {water_z - target_h:.2f}) m, "
         f"interior_pokes={interior_pokes}, min_interior_clearance={min_center_clearance_cm:.1f} cm"
     )
-    assert tri_count <= 6000, f"SM_NaturalPool_01 exceeded 6,000 tris: {tri_count}"
+    assert tri_count <= 7500, f"SM_NaturalPool_01 exceeded 7,500 tris: {tri_count}"
     assert interior_pokes == 0, f"SM_NaturalPool_01 had {interior_pokes} interior terrain pokes!"
     export_ue5_fbx(output_path)
 

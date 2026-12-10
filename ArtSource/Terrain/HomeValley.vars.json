@@ -64,18 +64,29 @@
     "centerDepthMax": 2.10,
     "bankRiseAboveWater": 1.85,
     "bankRiseOutsideFactor": 1.05,
-    "bankSkirtTuckM": 2.0
+    "bankSkirtTuckM": 2.0,
+    "shallowCobbleShelfMeters": {
+      "bandMinM": 3.5,
+      "bandMaxM": 7.0,
+      "depthMinM": 0.25,
+      "depthMaxM": 0.85
+    }
+  },
+  "clearingSlopeLimitsDeg": {
+    "clearingTurfThreshold": 0.75,
+    "maxMeanSlopeDeg": 4.5,
+    "maxP95SlopeDeg": 6.0
   },
   "erosion": {
     "thermalIterations": 18,
     "talusAngleDeg": 35.0,
-    "hydraulicBlurSigma": 1.15,
+    "hydraulicBlurSigma": 1.05,
     "detailNoiseAmplitudeM": 2.8,
-    "hydraulicIterations": 14,
-    "hydraulicErosionRate": 0.085,
+    "hydraulicIterations": 16,
+    "hydraulicErosionRate": 0.095,
     "hydraulicDepositionRate": 0.055,
-    "hydraulicRainAmount": 0.015,
-    "hydraulicEvaporation": 0.32,
+    "hydraulicRainAmount": 0.016,
+    "hydraulicEvaporation": 0.30,
     "strataAmplitudeM": 3.4
   }
 }

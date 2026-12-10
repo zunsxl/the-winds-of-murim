@@ -109,7 +109,7 @@ if [[ -z "${SUITE}" ]]; then
   exit 2
 fi
 
-# Convert POSIX path to Windows UNC path when invoking Windows .exe tools from WSL2
+# Convert POSIX path to Windows path when invoking Windows .exe tools from WSL2
 to_ue_path() {
   local target_path="$1"
   if [[ "${UE_EDITOR_CMD:-}" == *.exe ]] && command -v wslpath >/dev/null 2>&1; then
@@ -117,6 +117,36 @@ to_ue_path() {
   else
     printf '%s\n' "${target_path}"
   fi
+}
+
+# Run UE5 Automation tests; on WSL2 UNC paths (\\wsl.localhost\...), map a temporary drive via pushd
+# because UnrealEditor-Cmd.exe strips leading backslashes from raw UNC .uproject paths.
+run_ue_automation_tests() {
+  local test_filter="$1"
+  if [[ ! "${test_filter}" =~ ^[A-Za-z0-9_.*+\ -]+$ ]]; then
+    echo "ERROR: Invalid characters in --filter '${test_filter}'." >&2
+    return 2
+  fi
+  if [[ "${UE_EDITOR_CMD:-}" == *.exe ]] && command -v wslpath >/dev/null 2>&1; then
+    local win_repo win_ue_cmd
+    win_repo="$(wslpath -w "${REPO_ROOT}")"
+    win_ue_cmd="$(wslpath -w "${UE_EDITOR_CMD}")"
+    if [[ "${win_repo}" == \\\\* ]]; then
+      MURIM_WIN_REPO="${win_repo}" \
+      MURIM_UE_CMD="${win_ue_cmd}" \
+      MURIM_TEST_FILTER="${test_filter}" \
+      WSLENV="MURIM_WIN_REPO:MURIM_UE_CMD:MURIM_TEST_FILTER" \
+      powershell.exe -NoProfile -NonInteractive -Command \
+        'cmd.exe /v:on /c "pushd ""%MURIM_WIN_REPO%"" && ""%MURIM_UE_CMD%"" !CD!\TheWindsOfMurim.uproject ""-ExecCmds=Automation RunTests %MURIM_TEST_FILTER%; Quit"" ""-TestExit=Automation Test Queue Empty"" -unattended -nullrhi -nosound -nosplash -stdout & set RC=!ERRORLEVEL! & popd & exit /b !RC!"' < /dev/null
+      return $?
+    fi
+  fi
+  local uproject_arg
+  uproject_arg="$(to_ue_path "${REPO_ROOT}/TheWindsOfMurim.uproject")"
+  "${UE_EDITOR_CMD}" "${uproject_arg}" \
+    "-ExecCmds=Automation RunTests ${test_filter}; Quit" \
+    -TestExit="Automation Test Queue Empty" \
+    -unattended -nullrhi -nosound -nosplash -stdout < /dev/null
 }
 
 PYTHON_BIN="$(resolve_python)"
@@ -170,14 +200,13 @@ run_core_suite() {
     local test_filter="${FILTER:-MurimCore}"
     echo ""
     echo "--- [core] UE Automation Tests (${test_filter}) ---"
-    local uproject_arg
-    uproject_arg="$(to_ue_path "${REPO_ROOT}/TheWindsOfMurim.uproject")"
-    "${UE_EDITOR_CMD}" "${uproject_arg}" \
-      "-ExecCmds=Automation RunTests ${test_filter}; Quit" \
-      -TestExit="Automation Test Queue Empty" \
-      -unattended -nullrhi -nosound -nosplash -stdout < /dev/null
+    run_ue_automation_tests "${test_filter}"
   elif [[ -d "${REPO_ROOT}/tests/core" && -x "${REPO_ROOT}/tests/core/run_core_tests.sh" ]]; then
-    bash "${REPO_ROOT}/tests/core/run_core_tests.sh" ${FILTER:+--filter "${FILTER}"}
+    local core_args=()
+    if [[ -n "${FILTER}" ]]; then
+      core_args=(--filter "${FILTER}")
+    fi
+    bash "${REPO_ROOT}/tests/core/run_core_tests.sh" "${core_args[@]}"
   else
     echo "BLOCKED: Core test executable not configured (missing TheWindsOfMurim.uproject or UE_EDITOR_CMD in .env.local)." >&2
     return 2
@@ -196,19 +225,25 @@ run_engine_suite() {
     return 2
   fi
   local test_filter="${FILTER:-Murim}"
-  local uproject_arg
-  uproject_arg="$(to_ue_path "${REPO_ROOT}/TheWindsOfMurim.uproject")"
-  "${UE_EDITOR_CMD}" "${uproject_arg}" \
-    "-ExecCmds=Automation RunTests ${test_filter}; Quit" \
-    -TestExit="Automation Test Queue Empty" \
-    -unattended -nullrhi -nosound -nosplash -stdout < /dev/null
+  run_ue_automation_tests "${test_filter}"
 }
 
 run_art_suite() {
   echo ""
   echo "--- [art] Art Staging Lint & Art Quality Gate ---"
   if [[ -f "${REPO_ROOT}/tools/art/lint_art.py" ]]; then
-    "${PYTHON_BIN}" "${REPO_ROOT}/tools/art/lint_art.py" ${FILTER:+--filter "${FILTER}"}
+    local lint_args=()
+    if [[ -n "${SPEC_PATH}" ]]; then
+      lint_args+=(--spec "${SPEC_PATH}")
+    fi
+    if [[ -n "${FILTER}" ]]; then
+      lint_args+=(--filter "${FILTER}")
+    fi
+    if [[ ${#lint_args[@]} -gt 0 ]]; then
+      "${PYTHON_BIN}" "${REPO_ROOT}/tools/art/lint_art.py" "${lint_args[@]}"
+    else
+      "${PYTHON_BIN}" "${REPO_ROOT}/tools/art/lint_art.py"
+    fi
   fi
   if [[ -n "${SPEC_PATH}" ]]; then
     local art_args=(--repo "${REPO_ROOT}" --spec "${SPEC_PATH}")
@@ -225,10 +260,14 @@ run_art_suite() {
 run_playtest_suite() {
   echo ""
   echo "--- [playtest] Packaged Test-Build Automated Playtests (PT-*) ---"
+  local playtest_args=()
+  if [[ -n "${FILTER}" ]]; then
+    playtest_args=(--filter "${FILTER}")
+  fi
   if [[ -x "${REPO_ROOT}/tests/playtest/run_playtests.sh" ]]; then
-    bash "${REPO_ROOT}/tests/playtest/run_playtests.sh" ${FILTER:+--filter "${FILTER}"}
+    bash "${REPO_ROOT}/tests/playtest/run_playtests.sh" "${playtest_args[@]}"
   elif [[ -f "${REPO_ROOT}/tests/playtest/run_playtests.py" ]]; then
-    "${PYTHON_BIN}" "${REPO_ROOT}/tests/playtest/run_playtests.py" ${FILTER:+--filter "${FILTER}"}
+    "${PYTHON_BIN}" "${REPO_ROOT}/tests/playtest/run_playtests.py" "${playtest_args[@]}"
   else
     echo "BLOCKED: Playtest runner not yet implemented under tests/playtest/." >&2
     return 2

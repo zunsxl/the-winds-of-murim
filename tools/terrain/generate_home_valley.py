@@ -1,18 +1,24 @@
 #!/usr/bin/env python3
 """Deterministic Home Valley terrain heightmap & biome weightmask generator.
 
-Generates:
+Generates (v0.1.1 DEC-056):
   - Staging/Terrain/T_HomeValley_H16.png (2521x2521, 16-bit grayscale PNG)
   - Staging/Terrain/T_HomeValley_Mask_Meadow.png (2521x2521, 8-bit grayscale PNG)
   - Staging/Terrain/T_HomeValley_Mask_Bench.png (2521x2521, 8-bit grayscale PNG)
   - Staging/Terrain/T_HomeValley_Mask_Rock.png (2521x2521, 8-bit grayscale PNG)
   - Staging/Terrain/T_HomeValley_Mask_Woodland.png (2521x2521, 8-bit grayscale PNG)
   - Staging/Terrain/T_HomeValley_Mask_Streambed.png (2521x2521, 8-bit grayscale PNG)
+  - Staging/Terrain/T_HomeValley_Mask_ClearingTurf.png (2521x2521, 8-bit grayscale PNG)
+  - Staging/Terrain/T_HomeValley_Mask_Puddle.png (2521x2521, 8-bit grayscale PNG)
+  - Staging/Terrain/T_HomeValley_Mask_Flow.png (2521x2521, 8-bit grayscale PNG)
+  - Staging/Terrain/T_HomeValley_Mask_Cavity.png (2521x2521, 8-bit grayscale PNG)
+  - Staging/Terrain/T_HomeValley_Mask_Talus.png (2521x2521, 8-bit grayscale PNG)
+  - Staging/Terrain/T_Water_FlowMap.png (1024x1024, 8-bit RGB PNG, spline-baked)
 
 Conforms to:
   - Content/Data/ValleyBounds.json (DEC-043: 2521x2521, 100 cm spacing, ZScale=100)
   - ArtSource/Terrain/HomeValley.vars.json & HomeValley.terrain
-  - docs/references/v0.1.0/valley-composition-outline-v2.jpg
+  - docs/specs/v0.1.1-technical-spec.md (DEC-055 Family 1 Option A, DEC-056)
 """
 
 from __future__ import annotations
@@ -30,6 +36,35 @@ from typing import Dict, List, Tuple
 import numpy as np
 from PIL import Image, ImageDraw
 from scipy.ndimage import gaussian_filter, map_coordinates
+
+_DCC_TOOLS_DIR = Path(__file__).resolve().parents[1] / "dcc"
+if str(_DCC_TOOLS_DIR) not in sys.path:
+    sys.path.insert(0, str(_DCC_TOOLS_DIR))
+from dcc_env import load_env_local  # noqa: E402
+
+
+def _sample_catmull_rom_np(waypoints: List[List[float]], samples_per_seg: int) -> np.ndarray:
+    """Evaluate Catmull-Rom polyline waypoints into dense float32 array (bit-exact)."""
+    pts = np.asarray(waypoints, dtype=np.float64)
+    dense_list = []
+    n = len(pts)
+    for i in range(n - 1):
+        p0 = pts[max(0, i - 1)]
+        p1 = pts[i]
+        p2 = pts[i + 1]
+        p3 = pts[min(n - 1, i + 2)]
+        t_vals = np.linspace(0.0, 1.0, samples_per_seg, endpoint=(i == n - 2))
+        for t in t_vals:
+            t2 = t * t
+            t3 = t2 * t
+            val = 0.5 * (
+                (2.0 * p1)
+                + (-p0 + p2) * t
+                + (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3) * t2
+                + (-p0 + 3.0 * p1 - 3.0 * p2 + p3) * t3
+            )
+            dense_list.append(val)
+    return np.asarray(dense_list, dtype=np.float32)
 
 
 def smoothstep(edge0: float, edge1: float, x: np.ndarray) -> np.ndarray:
@@ -152,28 +187,7 @@ def sample_polyline_field(
     samples_per_seg: int = 12,
 ) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
     """Compute distance to stream centerline, interpolated Z, and local half-width."""
-    pts = np.asarray(waypoints, dtype=np.float64)
-    # Catmull-Rom-like dense interpolation using simple cubic Hermite along segments
-    dense_list = []
-    n = len(pts)
-    for i in range(n - 1):
-        p0 = pts[max(0, i - 1)]
-        p1 = pts[i]
-        p2 = pts[i + 1]
-        p3 = pts[min(n - 1, i + 2)]
-        t_vals = np.linspace(0.0, 1.0, samples_per_seg, endpoint=(i == n - 2))
-        for t in t_vals:
-            t2 = t * t
-            t3 = t2 * t
-            # Catmull-Rom basis
-            val = 0.5 * (
-                (2.0 * p1)
-                + (-p0 + p2) * t
-                + (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3) * t2
-                + (-p0 + 3.0 * p1 - 3.0 * p2 + p3) * t3
-            )
-            dense_list.append(val)
-    dense = np.asarray(dense_list, dtype=np.float32)
+    dense = _sample_catmull_rom_np(waypoints, samples_per_seg)
 
     # Compute minimum distance to polyline segments in vectorized chunks
     best_dist2 = np.full(world_x.shape, 1e18, dtype=np.float32)
@@ -334,21 +348,7 @@ def generate_stream_flowmap(
     size: int = 1024,
 ) -> None:
     """Bake world-aligned 2D FlowMap (R=flowU, G=flowV, B=speed) from Catmull-Rom stream spline."""
-    pts = np.asarray(waypoints, dtype=np.float64)
-    dense_list = []
-    n = len(pts)
-    for i in range(n - 1):
-        p0, p1, p2, p3 = pts[max(0, i - 1)], pts[i], pts[i + 1], pts[min(n - 1, i + 2)]
-        for t in np.linspace(0.0, 1.0, 16, endpoint=(i == n - 2)):
-            t2, t3 = t * t, t * t * t
-            val = 0.5 * (
-                (2.0 * p1)
-                + (-p0 + p2) * t
-                + (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3) * t2
-                + (-p0 + 3.0 * p1 - 3.0 * p2 + p3) * t3
-            )
-            dense_list.append(val)
-    dense = np.asarray(dense_list, dtype=np.float32)
+    dense = _sample_catmull_rom_np(waypoints, samples_per_seg=16)
 
     coords = np.linspace(-half_extent_m, half_extent_m, size, dtype=np.float32)
     wy, wx = np.meshgrid(coords, coords, indexing="ij")
@@ -397,20 +397,6 @@ def generate_stream_flowmap(
     ).astype(np.uint8)
     output_path.parent.mkdir(parents=True, exist_ok=True)
     Image.fromarray(rgb, mode="RGB").save(output_path, format="PNG")
-
-
-def load_env_local(repo_root: Path) -> Dict[str, str]:
-    env_map: Dict[str, str] = {}
-    env_file = repo_root / ".env.local"
-    if not env_file.is_file():
-        return env_map
-    for raw_line in env_file.read_text(encoding="utf-8", errors="replace").splitlines():
-        line = raw_line.strip()
-        if not line or line.startswith("#") or "=" not in line:
-            continue
-        k, v = line.split("=", 1)
-        env_map[k.strip()] = v.strip().strip('"').strip("'")
-    return env_map
 
 
 def maybe_run_gaea_swarm(
@@ -641,14 +627,19 @@ def generate_home_valley(
     )
     height_m = gaussian_filter(height_m, sigma=float(vars_cfg["erosion"]["hydraulicBlurSigma"]))
 
-    # 9. Deep Smooth Stream Trough (160-220 cm center depth) & Natural Pool Basin (240 cm center depth)
-    # Carved AFTER global erosion so trough depth and smooth bank rise (+180 cm outside 1.05x width)
-    # are exact on the 1.0 m Landscape grid with zero terrain triangle poke-through (AR-P0-04)
-    # AND zero artificial upper-stream embankment scar (VR-P0-03).
+    # 9. Deep Smooth Stream Trough (175-210 cm center depth), Shallow Cobble Shelves (0.25-0.85 m along outer
+    #    3.5-7.0 m shoreline band), & Natural Pool Basin (240 cm center depth)
+    # Carved AFTER global erosion so trough depth, shallow cobble shelves, and smooth bank rise
+    # are exact on the 1.0 m Landscape grid with zero terrain triangle poke-through (ART-002, DEC-056).
     trough_cfg = vars_cfg.get("streamTroughMeters", {})
     depth_min_m = float(trough_cfg.get("centerDepthMin", 1.75))
     depth_max_m = float(trough_cfg.get("centerDepthMax", 2.10))
     bank_rise_m = float(trough_cfg.get("bankRiseAboveWater", 1.85))
+    shelf_cfg = trough_cfg.get("shallowCobbleShelfMeters", {})
+    shelf_band_min_m = float(shelf_cfg.get("bandMinM", 3.5))
+    shelf_band_max_m = float(shelf_cfg.get("bandMaxM", 7.0))
+    shelf_depth_min_m = float(shelf_cfg.get("depthMinM", 0.25))
+    shelf_depth_max_m = float(shelf_cfg.get("depthMaxM", 0.85))
 
     # Smoothly level stream water elevation to exact Natural Pool surface Z (4.0 m) across the
     # pool entrance/exit confluence so stream trough and pool basin share a single continuous waterline (VR-P0-04).
@@ -665,12 +656,27 @@ def generate_home_valley(
     bank_wobble = 1.0 + 0.10 * macro_noise + 0.05 * detail_noise
     d_norm_outer = np.where(d_norm <= 1.0, d_norm, 1.0 + (d_norm - 1.0) / np.maximum(bank_wobble, 0.78))
 
-    # Stream cross-section:
-    #   d_norm in [0, 1.0]: smooth U-trough from -stream_center_depth to 0.0 at waterline
-    #   d_norm > 1.0: gentle natural sloped riverbank rising smoothly over 1.0..1.72 (gentle 10-16 deg slope,
-    #   eliminating the steep artificial ditch wall that painted a straight tan Rock scar beside the upper stream!)
-    u_trough_s = smoothstep(0.0, 1.0, d_norm) ** 1.15
-    stream_bed_profile = stream_z_carve - stream_center_depth * (1.0 - u_trough_s)
+    # Stream cross-section with explicit shallow-bank cobble shelf (0.25-0.85 m depth along outer 3.5-7.0 m band):
+    #   dist_from_shore in [0, shelf_w]: smooth shallow cobble terrace descending from 0.25 m near waterline to ~0.78 m
+    #   dist_from_shore > shelf_w: smooth drop from 0.78 m down to stream_center_depth (1.75-2.10 m) at centerline
+    shelf_w_stream = np.clip(
+        shelf_band_min_m + (shelf_band_max_m - shelf_band_min_m) * lower_reach_t,
+        shelf_band_min_m,
+        np.minimum(shelf_band_max_m, stream_half_w * 0.42),
+    )
+    dist_from_shore_s = np.maximum(stream_half_w - stream_dist, 0.0)
+    shelf_t_s = np.clip(dist_from_shore_s / np.maximum(shelf_w_stream, 1.0), 0.0, 1.0)
+    deep_span_s = np.maximum(stream_half_w - shelf_w_stream, 2.0)
+    deep_t_s = np.clip((dist_from_shore_s - shelf_w_stream) / deep_span_s, 0.0, 1.0)
+    # Gentle cobble shelf (0.26..0.78 m across outer 3.5-7.0 m band) with subtle natural pebble undulation
+    shelf_depth_s = (
+        shelf_depth_min_m * smoothstep(0.0, 0.14, shelf_t_s)
+        + (shelf_depth_max_m - 0.07 - shelf_depth_min_m) * (smoothstep(0.08, 0.95, shelf_t_s) ** 0.85)
+    )
+    channel_depth_s = shelf_depth_s + (stream_center_depth - shelf_depth_s) * smoothstep(0.0, 0.82, deep_t_s)
+    # Taper right at waterline (d_norm in [0.96, 1.0]) so bank meets water seamlessly with zero saw-tooth step
+    waterline_taper_s = 1.0 - smoothstep(0.965, 1.005, d_norm)
+    stream_bed_profile = stream_z_carve - channel_depth_s * waterline_taper_s
     # Rise gently (+0.65 m by d_norm=1.18 so +2.0 m skirt tucks safely underground, then smooth +1.85 m by d_norm=1.75)
     stream_bank_min_z = stream_z_eff + bank_rise_m * (smoothstep(1.0, 1.75, d_norm) ** 0.72)
     # On steep upper slopes (height_m > stream_bank_min_z), let the mountainside descend organically
@@ -679,11 +685,19 @@ def generate_home_valley(
     natural_bank_z = stream_z_eff * (1.0 - upper_slope_blend) + np.maximum(height_m, stream_bank_min_z) * upper_slope_blend
     stream_channel_z = np.where(d_norm <= 1.0, stream_bed_profile, np.maximum(stream_bank_min_z, natural_bank_z))
 
-    # Pool cross-section:
-    #   pool_r in [0, 1.0]: smooth basin descending to waterSurfaceZ - 2.4 m (1.6 m) at center
-    #   pool_r in [1.0, 1.48]: gentle natural sloped bank rising from 4.0 m to 6.0 m bordering East Poolside Meadow
-    u_trough_p = smoothstep(0.0, 1.0, pool_r) ** 1.25
-    pool_bed_profile = pool_water_z - pool_bed_depth * (1.0 - u_trough_p)
+    # Pool cross-section with outer 4.5-7.0 m shallow cobble & aquatic-flora shelf (0.25-0.85 m depth):
+    #   pool_r in [0.88, 1.00] (~6.5 m wide ring around 65 m avg radius): gentle 0.25-0.80 m cobble/lily shelf
+    #   pool_r in [0.00, 0.88]: deepens smoothly from 0.80 m to 2.40 m center basin
+    pool_shelf_frac = 0.115  # ~6.7-8.5 m outer shelf band around pool rim
+    pool_from_shore = np.clip((1.0 - pool_r) / pool_shelf_frac, 0.0, 1.0)
+    pool_deep_t = np.clip((1.0 - pool_shelf_frac - pool_r) / max(1.0 - pool_shelf_frac, 0.1), 0.0, 1.0)
+    shelf_depth_p = (
+        shelf_depth_min_m * smoothstep(0.0, 0.16, pool_from_shore)
+        + (shelf_depth_max_m - 0.06 - shelf_depth_min_m) * (smoothstep(0.10, 0.95, pool_from_shore) ** 0.85)
+    )
+    basin_depth_p = shelf_depth_p + (pool_bed_depth - shelf_depth_p) * smoothstep(0.0, 0.72, pool_deep_t)
+    waterline_taper_p = 1.0 - smoothstep(0.975, 1.005, pool_r)
+    pool_bed_profile = pool_water_z - basin_depth_p * waterline_taper_p
     pool_bank_rise = pool_water_z + (bank_rise_m + 0.15) * smoothstep(1.0, 1.48, pool_r)
     pool_channel_z = np.where(pool_r <= 1.0, pool_bed_profile, pool_bank_rise)
 
@@ -709,17 +723,51 @@ def generate_home_valley(
     h_combined = np.where(d_norm <= 1.0, np.minimum(h_combined, stream_bed_profile), h_combined)
     h_combined = np.where(pool_r <= 1.0, np.minimum(h_combined, pool_bed_profile), h_combined)
 
-    # Gentle localized bank smoothing (sigma=1.6) along waterway banks for silky natural riverbanks
+    # Gentle localized bank smoothing (sigma=1.5) along waterway banks for silky natural riverbanks
     waterway_smooth_mask = np.clip(
         (1.0 - smoothstep(1.30, 2.65, d_norm_outer)) + (1.0 - smoothstep(1.25, 2.05, pool_r)),
         0.0,
         1.0,
     )
-    h_bank_smooth = gaussian_filter(h_combined, sigma=1.6)
-    height_m = h_combined * (1.0 - 0.72 * waterway_smooth_mask) + h_bank_smooth * (0.72 * waterway_smooth_mask)
-    # Preserve exact center trough depth (-1.75..-2.10 m stream, -2.40 m pool)
-    height_m = np.where(d_norm <= 0.35, np.minimum(height_m, stream_bed_profile), height_m)
-    height_m = np.where(pool_r <= 0.45, np.minimum(height_m, pool_bed_profile), height_m)
+    h_bank_smooth = gaussian_filter(h_combined, sigma=1.5)
+    height_m = h_combined * (1.0 - 0.68 * waterway_smooth_mask) + h_bank_smooth * (0.68 * waterway_smooth_mask)
+    # Preserve exact center trough depth (-1.75..-2.10 m stream, -2.40 m pool) and guarantee zero interior pokes
+    height_m = np.where(d_norm <= 0.40, np.minimum(height_m, stream_bed_profile), height_m)
+    height_m = np.where(pool_r <= 0.50, np.minimum(height_m, pool_bed_profile), height_m)
+    height_m = np.where(d_norm <= 0.94, np.minimum(height_m, stream_z_carve - 0.22), height_m)
+    height_m = np.where(pool_r <= 0.94, np.minimum(height_m, pool_water_z - 0.22), height_m)
+
+    # 9b. Buildable Clearing Slope Guard (EC-20, LINT-ART-10):
+    # Ensure locked Future Village Clearing, East Poolside Meadow, and Upper/Lower Mountain Bench
+    # flat cores remain genuinely buildable (mean slope <= 4.5 deg, p95 <= 6.0 deg) without disturbing
+    # steep risers, surrounding slopes, or carved waterways.
+    gy_pre, gx_pre = np.gradient(height_m, spacing_m)
+    slope_pre_deg = np.degrees(np.arctan(np.sqrt(gx_pre * gx_pre + gy_pre * gy_pre)))
+    dry_clearing_guard = smoothstep(1.30, 1.75, d_norm) * smoothstep(1.18, 1.48, pool_r)
+    # Separate bench terrace flats from the steep riser between lower (52m) and upper (80m) benches
+    bench_flat_core = (
+        np.maximum(
+            lower_bench_mask * (1.0 - smoothstep(0.15, 0.55, upper_bench_mask)),
+            upper_bench_mask,
+        )
+        * (1.0 - smoothstep(7.5, 13.0, slope_pre_deg))
+    )
+    valley_clearing_core = (
+        np.maximum(village_mask, east_meadow_mask)
+        * (1.0 - smoothstep(14.5, 22.0, height_m))
+        * (1.0 - smoothstep(7.5, 13.0, slope_pre_deg))
+    )
+    clearing_smooth_w = np.clip(
+        np.maximum(valley_clearing_core, bench_flat_core) * dry_clearing_guard,
+        0.0,
+        1.0,
+    )
+    clearing_smooth_w = gaussian_filter(clearing_smooth_w, sigma=3.5)
+    h_clear_smooth = gaussian_filter(height_m, sigma=9.0)
+    height_m = height_m * (1.0 - 0.65 * clearing_smooth_w) + h_clear_smooth * (0.65 * clearing_smooth_w)
+    # Re-enforce exact waterway bed below waterline after clearing blend
+    height_m = np.where(d_norm <= 0.94, np.minimum(height_m, stream_z_carve - 0.22), height_m)
+    height_m = np.where(pool_r <= 0.94, np.minimum(height_m, pool_water_z - 0.22), height_m)
 
     # Clamp to physical envelope [-4 m, 240 m]
     height_m = np.clip(height_m, -4.0, 240.0)
@@ -867,8 +915,49 @@ def generate_home_valley(
     for idx, fname in enumerate(mask_names):
         Image.fromarray(masks_u8[idx], mode="L").save(output_dir / fname, format="PNG")
 
-    # Auxiliary terrain analysis masks (Flow, Cavity, Talus) for gully forest clustering & scree scatter
+    # Auxiliary terrain analysis masks:
+    #   - ClearingTurf (EC-20, LINT-ART-10): smooth calm-clearing mask over Future Village Clearing,
+    #     East Poolside Meadow, and Upper/Lower Mountain Bench flat buildable footprints (mean slope <= 4.5 deg, p95 <= 6.0 deg)
+    #   - Puddle (EC-18, ART-010): reflective rain-puddle depression mask across low-slope meadow & clearing hollows
+    #   - Flow, Cavity, Talus (DEC-056): gully moisture, concavity, and talus scree analysis masks
+    flat_slope_gate = 1.0 - smoothstep(4.2, 6.8, slope_deg)
+    dry_mask = smoothstep(1.22, 1.65, d_norm) * smoothstep(1.14, 1.42, pool_r) * (1.0 - smoothstep(0.10, 0.35, w_streambed))
+    # Organic edge feathering so tall meadow grass transitions naturally into calmer clearing turf
+    edge_organic = 0.88 + 0.24 * biome_patch
+    village_clear = smoothstep(0.28, 0.72, village_mask * edge_organic) * (1.0 - smoothstep(14.5, 20.0, height_m))
+    east_clear = smoothstep(0.28, 0.72, east_meadow_mask * edge_organic) * (1.0 - smoothstep(14.5, 20.0, height_m))
+    bench_clear = (
+        np.maximum(
+            smoothstep(0.32, 0.74, lower_bench_mask * (1.0 - smoothstep(0.18, 0.52, upper_bench_mask))),
+            smoothstep(0.32, 0.74, upper_bench_mask),
+        )
+        * smoothstep(44.0, 49.0, height_m)
+        * (1.0 - smoothstep(84.0, 90.0, height_m))
+    )
+    clearing_turf_raw = np.maximum.reduce([village_clear, east_clear, bench_clear]) * flat_slope_gate * dry_mask
+    clearing_turf_mask = np.clip(gaussian_filter(clearing_turf_raw, sigma=2.2), 0.0, 1.0)
+    # Hard-suppress ClearingTurf wherever local slope > 6.2 deg so LINT-ART-10 clearing footprint stays strictly buildable
+    clearing_turf_mask *= 1.0 - smoothstep(5.4, 6.4, slope_deg)
+    clearing_turf_mask = np.clip(clearing_turf_mask, 0.0, 1.0).astype(np.float32)
+
+    # Rain puddle depression mask (ART-010, EC-18): low-slope meadow/clearing depressions + organic patch basins
+    puddle_patch = 0.5 + 0.5 * fbm_2d(shape, [(28, 0.45), (64, 0.35), (128, 0.20)], rng)
+    h_puddle_ref = gaussian_filter(height_m, sigma=9.0)
+    local_concavity = np.clip((h_puddle_ref - height_m) / 0.65 + 0.35, 0.0, 1.0)
+    puddle_slope_gate = 1.0 - smoothstep(4.5, 7.5, slope_deg)
+    puddle_zone = np.clip(w_meadow + 0.85 * w_bench + 0.45 * clearing_turf_mask, 0.0, 1.0)
+    puddle_raw = (
+        puddle_zone
+        * puddle_slope_gate
+        * dry_mask
+        * (1.0 - smoothstep(88.0, 108.0, height_m))
+        * smoothstep(0.42, 0.78, 0.55 * puddle_patch + 0.45 * local_concavity)
+    )
+    puddle_mask = np.clip(gaussian_filter(puddle_raw, sigma=1.4), 0.0, 1.0).astype(np.float32)
+
     for aux_name, aux_field in (
+        ("T_HomeValley_Mask_ClearingTurf.png", clearing_turf_mask),
+        ("T_HomeValley_Mask_Puddle.png", puddle_mask),
         ("T_HomeValley_Mask_Flow.png", flow_mask),
         ("T_HomeValley_Mask_Cavity.png", cavity_mask),
         ("T_HomeValley_Mask_Talus.png", talus_mask),
@@ -877,7 +966,8 @@ def generate_home_valley(
         Image.fromarray(aux_u8, mode="L").save(output_dir / aux_name, format="PNG")
 
     # World-aligned 2D Stream FlowMap derived from Catmull-Rom spline tangents
-    flowmap_out = output_dir.parent / "Textures" / "Water" / "T_Water_FlowMap.png"
+    # DEC-056: Staged strictly inside Staging/Terrain/ (ARCH-004 owned; zero writes to Staging/Textures/)
+    flowmap_out = output_dir / "T_Water_FlowMap.png"
     generate_stream_flowmap(
         vars_cfg["streamWaypointsMeters"],
         pool_cfg,
@@ -889,10 +979,28 @@ def generate_home_valley(
     # Compute steep-slope FFT power ratio (6-14 m wavelengths on 25-55 deg slopes)
     fft_ratio, fft_peak_wl, fft_spectrum = compute_steep_slope_fft_ratio(height_m, slope_deg, spacing_m)
 
-    # Stream center & Natural Pool depth telemetry
+    # LINT-ART-10 metrics: buildable clearing slopes & steep-slope gully micro-relief
+    clear_core = clearing_turf_mask >= 0.75
+    clearing_mean_slope = float(slope_deg[clear_core].mean()) if np.any(clear_core) else 0.0
+    clearing_p95_slope = float(np.percentile(slope_deg[clear_core], 95.0)) if np.any(clear_core) else 0.0
+    gully_hp = height_m - gaussian_filter(height_m, sigma=8.0)
+    steep_gully_mask = (slope_deg > 16.0) & (clearing_turf_mask < 0.10) & (d_norm > 1.8) & (pool_r > 1.5)
+    gully_relief_std_m = float(np.std(gully_hp[steep_gully_mask])) if np.any(steep_gully_mask) else 0.0
+    gully_relief_p95_m = float(np.percentile(np.abs(gully_hp[steep_gully_mask]), 95.0)) if np.any(steep_gully_mask) else 0.0
+
+    # Stream center, shallow cobble shelf, & Natural Pool depth telemetry
     # Evaluate strictly along playable stream centerline (d <= 1.5 m, X in [-700, 560])
     center_mask = (stream_dist <= 1.5) & (world_x >= -700.0) & (world_x <= 560.0) & (pool_r > 1.05)
     center_depths_cm = (stream_z[center_mask] - height_m[center_mask]) * 100.0
+    # Shallow cobble shelf depth along outer 3.5-7.0 m shoreline band of playable stream
+    shelf_band_mask = (
+        (dist_from_shore_s >= 1.5)
+        & (dist_from_shore_s <= shelf_w_stream)
+        & (world_x >= -700.0)
+        & (world_x <= 560.0)
+        & (pool_r > 1.05)
+    )
+    shelf_depths_m = (stream_z_eff[shelf_band_mask] - height_m[shelf_band_mask]) if np.any(shelf_band_mask) else np.array([0.0])
     # Pool center depth at (-340 m, +210 m)
     pool_center_mask = pool_r <= 0.10
     pool_depths_cm = (pool_water_z - height_m[pool_center_mask]) * 100.0
@@ -912,11 +1020,22 @@ def generate_home_valley(
         "east_poolside_meadow_max_m": round(float(height_m[(east_meadow_mask > 0.7) & (pool_r > 1.25)].max()), 2),
         "lower_bench_mean_m": round(float(height_m[(lower_bench_mask > 0.7) & (upper_bench_mask < 0.2)].mean()), 2),
         "upper_bench_mean_m": round(float(height_m[upper_bench_mask > 0.7].mean()), 2),
+        "clearing_turf_coverage_pct": round(float(clear_core.mean() * 100.0), 2),
+        "clearing_mean_slope_deg": round(clearing_mean_slope, 2),
+        "clearing_p95_slope_deg": round(clearing_p95_slope, 2),
+        "gully_relief_std_m": round(gully_relief_std_m, 3),
+        "gully_relief_p95_m": round(gully_relief_p95_m, 3),
+        "puddle_coverage_pct": round(float((puddle_mask > 0.35).mean() * 100.0), 2),
         "steep_slope_fft_6_14m_ratio": round(float(fft_ratio), 3),
         "steep_slope_fft_peak_wavelength_m": round(float(fft_peak_wl), 2),
         "stream_center_depth_min_cm": round(float(center_depths_cm.min()), 1),
         "stream_center_depth_mean_cm": round(float(center_depths_cm.mean()), 1),
         "stream_center_depth_max_cm": round(float(center_depths_cm.max()), 1),
+        "stream_cobble_shelf_mean_m": round(float(shelf_depths_m.mean()), 2),
+        "stream_cobble_shelf_p10_p90_m": [
+            round(float(np.percentile(shelf_depths_m, 10.0)), 2),
+            round(float(np.percentile(shelf_depths_m, 90.0)), 2),
+        ],
         "natural_pool_center_depth_cm": round(float(pool_depths_cm.max()), 1),
         "mask_coverage_pct": {
             "Meadow": round(float((masks_u8[0] > 127).mean() * 100.0), 2),
@@ -942,6 +1061,10 @@ def generate_home_valley(
             fft_spectrum=fft_spectrum,
             stats=stats,
             w_norm=w_norm,
+            clearing_turf_mask=clearing_turf_mask,
+            puddle_mask=puddle_mask,
+            flow_mask=flow_mask,
+            cavity_mask=cavity_mask,
         )
     return stats
 
@@ -1031,32 +1154,35 @@ def render_diagnostic_preview(
     fft_spectrum: Tuple[np.ndarray, np.ndarray],
     stats: Dict[str, object],
     w_norm: np.ndarray | None = None,
+    clearing_turf_mask: np.ndarray | None = None,
+    puddle_mask: np.ndarray | None = None,
+    flow_mask: np.ndarray | None = None,
+    cavity_mask: np.ndarray | None = None,
 ) -> None:
-    """Render 2x2 diagnostic sheet (biome hillshade, upper-stream/escarpment zoom, trough cross-sections, FFT spectrum)."""
+    """Render 2x2 v0.1.1 diagnostic sheet (Jiangnan biome+clearing+puddle hillshade, gullies zoom, cobble-shelf profiles, FFT)."""
     preview_out.parent.mkdir(parents=True, exist_ok=True)
     res = height_m.shape[0]
     W, H = 1600, 1200
     canvas = Image.new("RGB", (W, H), (22, 24, 28))
     draw = ImageDraw.Draw(canvas)
 
-    # Panel 1 (Top-Left): Full Valley Biome-Tinted Hillshade + Water Surface Overlay (540x540)
+    # DEC-055 Family 1 Option A: Sunlit Jiangnan Limestone & Jade Stream
+    biome_cols = np.array([
+        [98.0, 134.0, 64.0],    # Meadow: olive-emerald valley turf
+        [138.0, 148.0, 92.0],   # Bench: highland upland meadow-limestone
+        [168.0, 162.0, 148.0],  # Rock: weathered buff-grey Jiangnan limestone
+        [74.0, 92.0, 58.0],     # Woodland: mossy forest loam
+        [162.0, 152.0, 132.0],  # Streambed: pale-grey/ochre cobbles
+    ], dtype=np.float32)
+
+    # Panel 1 (Top-Left): Full Valley Biome-Tinted Hillshade + ClearingTurf/Puddle/Water Overlay (540x540)
     sub = height_m[::3, ::3]
     gy, gx = np.gradient(sub, 3.0)
-    # Sun from SE (+Y, -X, +Z)
     nx, ny, nz = -gx, -gy, np.ones_like(gx)
     nlen = np.sqrt(nx * nx + ny * ny + nz * nz) + 1e-6
     shade = np.clip((nx * -0.45 + ny * 0.55 + nz * 0.70) / nlen, 0.20, 1.0)
     if w_norm is not None:
-        # True 5-biome composite colors: Meadow (lush golden-green), Bench (warm highland ochre-grass),
-        # Rock (stratified golden sandstone), Woodland (rich shaded loam), Streambed (river cobble)
         ws = w_norm[:, ::3, ::3]
-        biome_cols = np.array([
-            [114.0, 146.0, 62.0],   # Meadow: sunlit golden-green
-            [176.0, 154.0, 96.0],   # Bench: warm highland soil + grass
-            [184.0, 146.0, 94.0],   # Rock: golden-ochre sandstone
-            [102.0, 82.0, 56.0],    # Woodland: rich shaded loam
-            [156.0, 126.0, 84.0],   # Streambed: warm cobbles
-        ], dtype=np.float32)
         base_rgb = np.tensordot(ws, biome_cols, axes=([0], [0]))
         r_ch = np.clip(base_rgb[:, :, 0] * shade * 1.15, 0, 255)
         g_ch = np.clip(base_rgb[:, :, 1] * shade * 1.15, 0, 255)
@@ -1066,17 +1192,29 @@ def render_diagnostic_preview(
         r_ch = np.clip((95 + 135 * h_norm) * shade, 0, 255)
         g_ch = np.clip((125 + 80 * h_norm - 35 * (h_norm ** 2)) * shade, 0, 255)
         b_ch = np.clip((72 + 55 * h_norm) * shade, 0, 255)
+    if clearing_turf_mask is not None:
+        ct_sub = clearing_turf_mask[::3, ::3]
+        # Subtle warm sunlit highlight on flat ClearingTurf (>= 0.75) & cyan tint on Puddle hollows
+        ct_tint = np.clip((ct_sub - 0.50) * 2.0, 0.0, 1.0) * 0.25
+        r_ch = np.clip(r_ch * (1.0 - ct_tint) + 195.0 * ct_tint, 0, 255)
+        g_ch = np.clip(g_ch * (1.0 - ct_tint) + 215.0 * ct_tint, 0, 255)
+        b_ch = np.clip(b_ch * (1.0 - ct_tint) + 125.0 * ct_tint, 0, 255)
+    if puddle_mask is not None:
+        pd_sub = puddle_mask[::3, ::3] > 0.45
+        r_ch = np.where(pd_sub, r_ch * 0.65 + 45.0, r_ch)
+        g_ch = np.where(pd_sub, g_ch * 0.65 + 78.0, g_ch)
+        b_ch = np.where(pd_sub, b_ch * 0.65 + 110.0, b_ch)
     wet_sub = (stream_dist[::3, ::3] <= stream_half_w[::3, ::3]) | (pool_r[::3, ::3] <= 1.0)
-    r_ch = np.where(wet_sub, 32, r_ch)
-    g_ch = np.where(wet_sub, 128, g_ch)
-    b_ch = np.where(wet_sub, 168, b_ch)
+    r_ch = np.where(wet_sub, 34, r_ch)
+    g_ch = np.where(wet_sub, 134, g_ch)
+    b_ch = np.where(wet_sub, 146, b_ch)
     hill_rgb = np.stack([r_ch, g_ch, b_ch], axis=-1).astype(np.uint8)
     hill_img = Image.fromarray(np.flipud(hill_rgb), mode="RGB")
     hill_img = hill_img.resize((540, 540), Image.Resampling.BILINEAR)
     canvas.paste(hill_img, (30, 48))
-    draw.text((30, 18), "1. HOME VALLEY 2521x2521 BIOME HILLSHADE + WATERWAY (Lush Meadow/Woodland, Zero Tan Scar)", fill=(240, 232, 215))
+    draw.text((30, 18), "1. v0.1.1 HOME VALLEY 2521x2521 HILLSHADE + CLEARING TURF + PUDDLES + JADE STREAM", fill=(240, 232, 215))
 
-    # Panel 2 (Top-Right): Upper Stream & NE Escarpment 1:1 Biome+Relief Zoom (540x540 m around X=[+100..+640], Y=[+50..+590])
+    # Panel 2 (Top-Right): Steep Slope Gullies + Flow/Cavity 1:1 Zoom (540x540 m around X=[+100..+640], Y=[+50..+590])
     c0 = int(100 + 1260)
     r0 = int(50 + 1260)
     crop = height_m[r0 : r0 + 540, c0 : c0 + 540]
@@ -1086,18 +1224,16 @@ def render_diagnostic_preview(
     c_shade = np.clip((c_nx * -0.55 + c_ny * 0.45 + c_nz * 0.70) / c_len, 0.14, 1.0)
     if w_norm is not None:
         wc = w_norm[:, r0 : r0 + 540, c0 : c0 + 540]
-        biome_cols = np.array([
-            [114.0, 146.0, 62.0],
-            [176.0, 154.0, 96.0],
-            [184.0, 146.0, 94.0],
-            [102.0, 82.0, 56.0],
-            [156.0, 126.0, 84.0],
-        ], dtype=np.float32)
         cb = np.tensordot(wc, biome_cols, axes=([0], [0]))
+        if flow_mask is not None and cavity_mask is not None:
+            gully_hi = np.clip(0.55 * flow_mask[r0 : r0 + 540, c0 : c0 + 540] + 0.45 * cavity_mask[r0 : r0 + 540, c0 : c0 + 540], 0.0, 1.0)
+            cb[:, :, 0] *= 1.0 - 0.25 * gully_hi
+            cb[:, :, 1] *= 1.0 - 0.12 * gully_hi
+            cb[:, :, 2] *= 1.0 + 0.10 * gully_hi
         c_wet = stream_dist[r0 : r0 + 540, c0 : c0 + 540] <= stream_half_w[r0 : r0 + 540, c0 : c0 + 540]
-        c_r = np.where(c_wet, 32, np.clip(cb[:, :, 0] * c_shade * 1.15, 0, 255)).astype(np.uint8)
-        c_g = np.where(c_wet, 128, np.clip(cb[:, :, 1] * c_shade * 1.15, 0, 255)).astype(np.uint8)
-        c_b = np.where(c_wet, 168, np.clip(cb[:, :, 2] * c_shade * 1.15, 0, 255)).astype(np.uint8)
+        c_r = np.where(c_wet, 34, np.clip(cb[:, :, 0] * c_shade * 1.15, 0, 255)).astype(np.uint8)
+        c_g = np.where(c_wet, 134, np.clip(cb[:, :, 1] * c_shade * 1.15, 0, 255)).astype(np.uint8)
+        c_b = np.where(c_wet, 146, np.clip(cb[:, :, 2] * c_shade * 1.15, 0, 255)).astype(np.uint8)
     else:
         c_sdeg = slope_deg[r0 : r0 + 540, c0 : c0 + 540]
         c_r = np.clip((185 * c_shade + 35 * (c_sdeg > 25.0)), 0, 255).astype(np.uint8)
@@ -1105,50 +1241,49 @@ def render_diagnostic_preview(
         c_b = np.clip((125 * c_shade), 0, 255).astype(np.uint8)
     crop_img = Image.fromarray(np.flipud(np.stack([c_r, c_g, c_b], axis=-1)), mode="RGB")
     canvas.paste(crop_img, (620, 48))
-    draw.text((620, 18), "2. UPPER STREAM & NE SLOPE 1:1 BIOME ZOOM (540x540 m — Zero Straight Tan Scar)", fill=(240, 232, 215))
+    draw.text((620, 18), "2. UPPER STREAM & NE ESCARPMENT 1:1 GULLY RELIEF ZOOM (540x540 m — Flow/Cavity Shading)", fill=(240, 232, 215))
 
     # Right sidebar metrics box
     sx0 = 1190
     draw.rectangle([sx0, 48, W - 25, 588], fill=(32, 35, 42), outline=(95, 102, 115))
+    c_mean = float(stats.get("clearing_mean_slope_deg", 0.0))
+    c_p95 = float(stats.get("clearing_p95_slope_deg", 0.0))
     lines = [
-        "TERRAIN REMEDIATION METRICS",
-        "---------------------------",
+        "v0.1.1 TERRAIN METRICS",
+        "----------------------",
         f"Grid: {stats['resolution']}x{stats['resolution']} (1.0 m)",
-        f"Elevation: {stats['height_min_m']}..{stats['height_max_m']} m",
-        f"Playable:  {stats['playable_min_m']}..{stats['playable_max_m']} m",
+        f"Elev: {stats['height_min_m']}..{stats['height_max_m']} m",
         "",
         "DE-STRIPING (LINT-ART-05):",
-        f"FFT 6-14m Ratio: {stats['steep_slope_fft_6_14m_ratio']}x",
-        f"  Target: < 3.0x ({'PASS' if float(stats['steep_slope_fft_6_14m_ratio']) < 3.0 else 'FAIL'})",
-        f"Peak WL: {stats['steep_slope_fft_peak_wavelength_m']} m",
+        f"FFT 6-14m: {stats['steep_slope_fft_6_14m_ratio']}x (<3.0x)",
+        f"  Status: {'PASS' if float(stats['steep_slope_fft_6_14m_ratio']) < 3.0 else 'FAIL'} (wl={stats['steep_slope_fft_peak_wavelength_m']}m)",
         "",
-        "STREAM & POOL CARVING:",
-        f"Stream Center Depth:",
-        f"  Min:  {stats['stream_center_depth_min_cm']} cm",
-        f"  Mean: {stats['stream_center_depth_mean_cm']} cm",
-        f"  Max:  {stats['stream_center_depth_max_cm']} cm",
-        "  Target: 160-220 cm",
-        f"Natural Pool Center:",
-        f"  Depth: {stats['natural_pool_center_depth_cm']} cm",
-        "  Target: >= 220 cm (240 cm)",
+        "CLEARINGS & GULLIES (LINT-10):",
+        f"Clearing Mean: {c_mean:.2f} deg (<=4.5)",
+        f"Clearing P95:  {c_p95:.2f} deg (<=6.0)",
+        f"  Status: {'PASS' if (c_mean <= 4.5 and c_p95 <= 6.0) else 'FAIL'}",
+        f"Gully Std: {stats.get('gully_relief_std_m')} m",
+        f"Gully P95: {stats.get('gully_relief_p95_m')} m",
+        f"Puddle Area: {stats.get('puddle_coverage_pct')}%",
+        "",
+        "STREAM & COBBLE SHELF:",
+        f"Center: {stats['stream_center_depth_min_cm']}..{stats['stream_center_depth_max_cm']} cm",
+        f"Shelf Mean: {stats.get('stream_cobble_shelf_mean_m')} m",
+        f"Shelf P10-90: {stats.get('stream_cobble_shelf_p10_p90_m')}",
+        f"Pool Depth: {stats['natural_pool_center_depth_cm']} cm (>=220)",
         "",
         "MEADOWS & BENCHES:",
-        f"Village Mean: {stats['village_clearing_mean_m']} m",
-        f"East Meadow:  {stats['east_poolside_meadow_mean_m']} m",
-        f"  Range: {stats['east_poolside_meadow_min_m']}..{stats['east_poolside_meadow_max_m']} m",
-        f"Lower Bench:  {stats['lower_bench_mean_m']} m",
-        f"Upper Bench:  {stats['upper_bench_mean_m']} m",
+        f"Village: {stats['village_clearing_mean_m']} m",
+        f"East Mdw: {stats['east_poolside_meadow_mean_m']} m",
+        f"Benches: {stats['lower_bench_mean_m']}/{stats['upper_bench_mean_m']} m",
         "",
-        "BIOME COVERAGE (>50%):",
-        f"  Meadow:    {stats['mask_coverage_pct']['Meadow']}%",
-        f"  Woodland:  {stats['mask_coverage_pct']['Woodland']}%",
-        f"  Rock:      {stats['mask_coverage_pct']['Rock']}%",
-        f"  Bench:     {stats['mask_coverage_pct']['Bench']}%",
-        f"  Streambed: {stats['mask_coverage_pct']['Streambed']}%",
+        "BIOMES (>50%):",
+        f"Mdw:{stats['mask_coverage_pct']['Meadow']}% Wd:{stats['mask_coverage_pct']['Woodland']}%",
+        f"Rk:{stats['mask_coverage_pct']['Rock']}% Bn:{stats['mask_coverage_pct']['Bench']}% Sb:{stats['mask_coverage_pct']['Streambed']}%",
     ]
     for li, txt in enumerate(lines):
-        col = (140, 235, 165) if "PASS" in txt else (235, 228, 212)
-        draw.text((sx0 + 14, 58 + li * 16), txt, fill=col)
+        col = (140, 235, 165) if "PASS" in txt else ((245, 110, 110) if "FAIL" in txt else (235, 228, 212))
+        draw.text((sx0 + 14, 56 + li * 16), txt, fill=col)
 
     # Panel 3 (Bottom-Left): Stream & Pool Cross-Section Profiles (740x520)
     px, py, pw, ph = 30, 635, 740, 520
@@ -1225,7 +1360,7 @@ def render_diagnostic_preview(
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Generate Home Valley 16-bit heightmap and 5 biome masks.")
+    parser = argparse.ArgumentParser(description="Generate Home Valley 16-bit heightmap, 10 masks, and water flowmap.")
     parser.add_argument("--config", default="ArtSource/Terrain/HomeValley.vars.json", help="Terrain vars JSON")
     parser.add_argument("--bounds", default="Content/Data/ValleyBounds.json", help="ValleyBounds JSON")
     parser.add_argument("--terrain", default="ArtSource/Terrain/HomeValley.terrain", help="Gaea 2 terrain template")

@@ -56,6 +56,15 @@ bool ReadJsonDouble(const FJsonObject& Obj, const TCHAR* Key, double& OutValue)
 	return true;
 }
 
+bool ReadOptionalJsonDouble(const FJsonObject& Obj, const TCHAR* Key, double& InOutValue)
+{
+	if (!Obj.HasField(Key))
+	{
+		return true;
+	}
+	return ReadJsonDouble(Obj, Key, InOutValue);
+}
+
 bool ReadJsonColor(const FJsonObject& Obj, const TCHAR* Key, FMurimLinearColor& OutColor)
 {
 	const TArray<TSharedPtr<FJsonValue>>* Arr = nullptr;
@@ -256,6 +265,21 @@ bool PopulateWeatherMistWindSeasons(const FJsonObject& Obj, FMurimWeatherConfig&
 	return bOk;
 }
 
+bool PopulateWeatherV011Curves(const FJsonObject& Obj, FMurimWeatherConfig& W)
+{
+	bool bOk = ReadOptionalJsonDouble(Obj, TEXT("puddleGainRainPerTick"), W.PuddleGainRainPerTick);
+	bOk &= ReadOptionalJsonDouble(Obj, TEXT("puddleLossClearPerTick"), W.PuddleLossClearPerTick);
+	bOk &= ReadOptionalJsonDouble(Obj, TEXT("puddleLossMistPerTick"), W.PuddleLossMistPerTick);
+	bOk &= ReadOptionalJsonDouble(Obj, TEXT("puddleLossWinterPerTick"), W.PuddleLossWinterPerTick);
+	bOk &= ReadOptionalJsonDouble(Obj, TEXT("puddleMinWetness"), W.PuddleMinWetness);
+	bOk &= ReadOptionalJsonDouble(Obj, TEXT("morningMistSlewPerTick"), W.MorningMistSlewPerTick);
+	bOk &= ReadOptionalJsonDouble(Obj, TEXT("sunbeamSlewPerTick"), W.SunbeamSlewPerTick);
+	bOk &= ReadOptionalJsonDouble(Obj, TEXT("ambientSlewPerTick"), W.AmbientSlewPerTick);
+	bOk &= ReadOptionalJsonDouble(Obj, TEXT("windGustBaseScale"), W.WindGustBaseScale);
+	bOk &= ReadOptionalJsonDouble(Obj, TEXT("windGustWaveScale"), W.WindGustWaveScale);
+	return bOk;
+}
+
 bool PopulateValleyBounds(const FJsonObject& Obj, FMurimValleyBoundsConfig& B)
 {
 	bool bOk = ReadJsonInt32(Obj, TEXT("schemaVersion"), B.SchemaVersion);
@@ -385,6 +409,9 @@ bool UMurimConfigFileLoader::LoadWeatherConfig(FMurimWeatherConfig& OutConfig, c
 	return LoadValidatedConfig(
 	    MurimDataFiles::WeatherConfig, OverrideFullPath, OutConfig,
 	    [](const FJsonObject& Obj, FMurimWeatherConfig& Parsed)
-	    { return PopulateWeatherRates(Obj, Parsed) && PopulateWeatherMistWindSeasons(Obj, Parsed); },
+	    {
+		    return PopulateWeatherRates(Obj, Parsed) && PopulateWeatherMistWindSeasons(Obj, Parsed) &&
+		           PopulateWeatherV011Curves(Obj, Parsed);
+	    },
 	    MurimConfigValidator::ValidateWeatherConfig);
 }

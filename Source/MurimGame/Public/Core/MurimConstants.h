@@ -21,9 +21,16 @@ namespace MurimAssetPaths
 	inline constexpr const TCHAR* RainVfx = TEXT("/Game/VFX/NS_RainPrecipitation.NS_RainPrecipitation");
 	inline constexpr const TCHAR* SnowVfx = TEXT("/Game/VFX/NS_SnowPrecipitation.NS_SnowPrecipitation");
 	inline constexpr const TCHAR* AutumnLeavesVfx = TEXT("/Game/VFX/NS_AutumnLeaves.NS_AutumnLeaves");
-	inline constexpr const TCHAR* SpringPetalsVfx = TEXT("/Game/VFX/NS_SpringPetals.NS_SpringPetals");
-	inline constexpr const TCHAR* WindGustsVfx = TEXT("/Game/VFX/NS_WindGusts.NS_WindGusts");
-	inline constexpr const TCHAR* FirefliesVfx = TEXT("/Game/VFX/NS_DuskFireflies.NS_DuskFireflies");
+	inline constexpr const TCHAR* BlossomPetalsVfx = TEXT("/Game/VFX/NS_SpringBlossomPetals.NS_SpringBlossomPetals");
+	inline constexpr const TCHAR* SunlitMotesVfx = TEXT("/Game/VFX/NS_SunlitMotes.NS_SunlitMotes");
+	inline constexpr const TCHAR* FirefliesVfx = TEXT("/Game/VFX/NS_Fireflies.NS_Fireflies");
+	inline constexpr const TCHAR* WindGustVfx = TEXT("/Game/VFX/NS_WindGustStreaks.NS_WindGustStreaks");
+	inline constexpr const TCHAR* FoliageDeciduousMi =
+	    TEXT("/Game/Environment/Assets/Foliage/MI_Foliage_Deciduous.MI_Foliage_Deciduous");
+	inline constexpr const TCHAR* FoliageWillowMi =
+	    TEXT("/Game/Environment/Assets/Foliage/MI_Foliage_Willow.MI_Foliage_Willow");
+	inline constexpr const TCHAR* FoliageBambooMi =
+	    TEXT("/Game/Environment/Assets/Foliage/MI_Foliage_Bamboo.MI_Foliage_Bamboo");
 }
 
 namespace MurimDataFiles
@@ -53,6 +60,15 @@ namespace MurimMpcParams
 	inline const FName SnowIntensity(TEXT("SnowIntensity"));
 	inline const FName AutumnLeafFallActive(TEXT("AutumnLeafFallActive"));
 	inline const FName SimulationPaused(TEXT("SimulationPaused"));
+	inline const FName PuddleFill(TEXT("PuddleFill"));
+	inline const FName MorningMistWeight(TEXT("MorningMistWeight"));
+	inline const FName SunbeamIntensity(TEXT("SunbeamIntensity"));
+	inline const FName WarmFloraActivity(TEXT("WarmFloraActivity"));
+	inline const FName WarmFloraYellowing(TEXT("WarmFloraYellowing"));
+	inline const FName BlossomPetalWeight(TEXT("BlossomPetalWeight"));
+	inline const FName SunlitMoteWeight(TEXT("SunlitMoteWeight"));
+	inline const FName FireflyWeight(TEXT("FireflyWeight"));
+	inline const FName WindGustStrength(TEXT("WindGustStrength"));
 
 	inline const FName WindDirection(TEXT("WindDirection"));
 	inline const FName SunDirection(TEXT("SunDirection"));
@@ -77,9 +93,11 @@ namespace MurimSceneTags
 	inline const FName RainVfx(TEXT("MurimRainVfx"));
 	inline const FName SnowVfx(TEXT("MurimSnowVfx"));
 	inline const FName AutumnLeavesVfx(TEXT("MurimAutumnLeavesVfx"));
-	inline const FName SpringPetalsVfx(TEXT("MurimSpringPetalsVfx"));
-	inline const FName WindGustsVfx(TEXT("MurimWindGustsVfx"));
+	inline const FName BlossomPetalsVfx(TEXT("MurimBlossomPetalsVfx"));
+	inline const FName SunlitMotesVfx(TEXT("MurimSunlitMotesVfx"));
 	inline const FName FirefliesVfx(TEXT("MurimFirefliesVfx"));
+	inline const FName WindGustVfx(TEXT("MurimWindGustVfx"));
+	inline const FName CanopyShafts(TEXT("MurimCanopyShafts"));
 }
 
 namespace MurimInputConstants

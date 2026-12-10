@@ -4,9 +4,6 @@
 #include "CoreMinimal.h"
 #include "Subsystems/GameInstanceSubsystem.h"
 #include "Tickable.h"
-#if !UE_BUILD_SHIPPING
-#include "ChartCreation.h"
-#endif
 #include "MurimPlaytestHookSubsystem.generated.h"
 
 class AMurimCameraRig;
@@ -24,6 +21,7 @@ struct FMurimPlaytestStep
 	FString OutputName;
 	double DurationSec = 0.0;
 	int32 WaitFrames = 0;
+	int32 Ticks = 0;
 	int32 Year = 1;
 	int32 Season = 0;
 	int32 Day = 1;
@@ -45,6 +43,15 @@ struct FMurimPlaytestStep
 	int32 Height = 1080;
 	double MinDelta = -1e12;
 	double MaxDelta = 1e12;
+	double ExpectedBlossomPetal = -1.0;
+	double ExpectedSunlitMote = -1.0;
+	double ExpectedFirefly = -1.0;
+	double ExpectedWindGust = -1.0;
+	double ExpectedValleyMist = -1.0;
+	double ExpectedRain = -1.0;
+	double ExpectedSnow = -1.0;
+	double ExpectedAutumnLeaves = -1.0;
+	double Tolerance = 0.05;
 	FString TabName;
 	FString ControlType;
 	FString StateName;
@@ -96,6 +103,7 @@ private:
 	void RegisterConsoleCommands();
 	void UnregisterConsoleCommands();
 	void AdvanceScript(float DeltaTime);
+	void RecordPerfSample(float DeltaTime);
 	void ExecuteCurrentStep();
 	bool DispatchStep(const FMurimPlaytestStep& Step);
 	bool DispatchSessionStep(const FMurimPlaytestStep& Step, AMurimGameMode* GM);
@@ -103,11 +111,14 @@ private:
 	bool DispatchCameraStep(const FMurimPlaytestStep& Step, AMurimCameraRig* Rig);
 	bool DispatchInputStep(const FMurimPlaytestStep& Step, AMurimPlayerController* PC);
 	bool DispatchAssertStep(const FMurimPlaytestStep& Step, AMurimGameMode* GM, AMurimCameraRig* Rig, UMurimTimeWeatherSubsystem* TW);
+	bool DispatchVfxAssertStep(const FMurimPlaytestStep& Step, const UMurimTimeWeatherSubsystem* TW);
 	bool DispatchArtifactStep(const FMurimPlaytestStep& Step);
 	bool UpdateScreenshotWait();
 	bool RequestPlaytestScreenshot(const FString& OutPath);
 	void HandleScreenshotCaptured(int32 InWidth, int32 InHeight, const TArray<FColor>& InBitmap);
 	void UnbindScreenshotDelegate();
+	void ResetCaptureState();
+	void ApplyCaptureCursorHidden(bool bHide);
 	void RecordAssertionResult(const FString& Name, bool bPassed, const FString& Detail);
 	void FinalizeScriptRun(bool bAllPassed);
 
@@ -123,6 +134,8 @@ private:
 
 	bool bDevLogEnabled = false;
 	bool bHasForcedSeed = false;
+	bool bCursorHiddenForCapture = false;
+	bool bScriptCursorHidden = true;
 	uint64 ForcedSeed = 20260101ULL;
 	FString PlaytestOutDirRel = TEXT("PlaytestCaptures");
 
@@ -133,6 +146,7 @@ private:
 	double RemainingWaitSec = 0.0;
 	struct FMurimPerfAccum
 	{
+		static constexpr int32 MaxPerfSamples = 4096;
 		double TotalElapsedSec = 0.0;
 		double TotalGameThreadMs = 0.0;
 		double TotalRenderThreadMs = 0.0;
@@ -140,11 +154,15 @@ private:
 		double PeakFrameMs = 0.0;
 		int32 PeakDrawCalls = 0;
 		int32 FrameCount = 0;
+		double FrameMsSamples[MaxPerfSamples] = {};
+		int32 StoredSampleCount = 0;
+		int32 SampleWriteIndex = 0;
 	};
 	struct FMurimPerfSummary
 	{
 		int32 FrameCount = 0;
 		double MeanFrameMs = 0.0;
+		double P95FrameMs = 0.0;
 		double PeakFrameMs = 0.0;
 		double MeanGameThreadMs = 0.0;
 		double MeanRenderThreadMs = 0.0;
@@ -154,10 +172,13 @@ private:
 	};
 	FMurimPerfSummary BuildPerfSummary() const;
 	FMurimPerfAccum PerfAccum;
-	FPerformanceTrackingSystem PerfTracker;
 
 	bool bWaitingForScreenshot = false;
 	bool bScreenshotCallbackCompleted = false;
+	bool bMotionPairPendingWait = false;
+	bool bMotionPairPendingSecondCapture = false;
+	double PendingMotionPairDurationSec = 1.2;
+	FString PendingMotionPairSecondPath;
 	int32 ScreenshotTimeoutFrames = 0;
 	int32 FramesSinceVisualOverride = 0;
 	FString PendingScreenshotPath;
@@ -168,7 +189,6 @@ private:
 	TArray<FMurimPlaytestStep> Steps;
 	TArray<FString> AssertionLogLines;
 	TArray<IConsoleObject*> ConsoleCommands;
-	IConsoleVariable* CVarRenderThreadIncludesWaits = nullptr;
 	FMurimPlaytestUiHook UiHookHandler;
 #endif
 };

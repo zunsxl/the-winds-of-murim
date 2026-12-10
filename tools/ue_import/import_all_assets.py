@@ -1,25 +1,25 @@
 #!/usr/bin/env python3
-"""Headless UE 5.8 batch importer for all v0.1.0 staged art deliverables (ARCH-006 / ARCH-014).
+"""Headless UE 5.8 batch importer for all v0.1.1 staged art deliverables (ARCH-006 / DEC-056).
 
-Imports all contracted deliverables from Staging/ into exact Part 3 /Game/... paths:
-  - Content/Environment/Assets/{Ground,Water,Foliage,Rocks,Weather}/
-  - Content/Core/ (T_Weather_SnowBreakup_ORM)
-  - Content/VFX/
-  - Content/UI/Textures/{Title,HUD,Panels,States}/
-  - Content/UI/Fonts/ (static UFont + UFontFace for MurimDisplay and MurimBody)
+Imports all contracted non-UI deliverables from Staging/ into exact Part 3 /Game/... paths:
+  - Content/Core/ (ART-010: T_Weather_SnowBreakup_ORM, T_Weather_PuddleNoise_ORM, T_Weather_SnowSparkle_N)
+  - Content/Environment/Assets/{Ground,Water,Foliage,Rocks,Debris,Aquatic}/
+  - Content/VFX/ (ART-008/009/019 textures + T_LUT_MurimShanshui + SM_RidgeCloudBank_01)
 
-DEC-045 / ARCH-014 Remediation Invariants:
-  - All 17 static meshes imported with Nanite OFF, import materials OFF,
-    preserve custom UCX_/UCP_ collision hulls, WindWeights vertex colors
-    (REPLACE), and custom split upward normals (FBXNIM_IMPORT_NORMALS +
-    LOD0 recompute_normals=False so LINT-ART-09 upward normals persist verbatim).
-  - Deterministic UE5 LOD1 (~45%) & LOD2 (~18%) on trees, bamboo, AND rocks.
-  - Imports T_Weather_SnowBreakup into /Game/Environment/Assets/Weather/
-    alongside synced /Game/Core/T_Weather_SnowBreakup_ORM.
-  - Pre-import transparent-pixel RGB dilation (into gitignored Saved/TempImport/)
-    for alpha-cutout foliage textures whose alpha==0 background contains legacy
-    blue/chroma spill (T_Leaf_Deciduous_D, T_Groundcover_Atlas_D), preventing
-    mipmap edge bleed without touching Staging/.
+UI assets (ART-011..ART-015 under Content/UI/) are reused verbatim from v0.1.0 per DEC-046/DEC-050
+and are left untouched unless ``--include-ui`` is explicitly passed.
+
+DEC-045 / DEC-056 / ARCH-006 Invariants:
+  - All 10 terrain masks + T_HomeValley_H16 + relocated Staging/Terrain/T_Water_FlowMap.png
+    imported as required (optional=False).
+  - T_LUT_MurimShanshui imported uncompressed (TC_EditorIcon / ColorLookupTable, sRGB off, no mipmaps).
+  - T_VFX_RidgeCloud_D imported with address_x=Wrap, address_y=Clamp.
+  - All 30 static meshes imported with Nanite OFF, import materials OFF, convert_scene_unit=False,
+    preserve custom UCX_/UCP_ collision hulls, WindWeights vertex colors (REPLACE), and custom
+    split upward normals (FBXNIM_IMPORT_NORMALS + LOD0 recompute_normals=False).
+  - Post-import bounding-box Z-extent verification enforces height_m +/- 10% on every StaticMesh.
+  - Deterministic UE5 LOD1 (~45%) & LOD2 (~18%) generated on deciduous trees, pines, bamboo,
+    weeping willows, and all 6 ART-007 rock/cliff/scree variants.
 
 Execution (from repo root via .env.local):
   "${UE_EDITOR_CMD}" TheWindsOfMurim.uproject \
@@ -29,32 +29,29 @@ Execution (from repo root via .env.local):
 
 from __future__ import annotations
 
-import shutil
-import struct
+import os
 import sys
-import zlib
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Dict, List, Optional, Tuple
+from typing import List, Optional, Tuple
 
 import unreal
 
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-TEMP_IMPORT_DIR = REPO_ROOT / "Saved" / "TempImport"
 
 
 @dataclass(frozen=True)
 class TextureSpec:
     rel_src: str
     dest_pkg: str
-    compression: str  # Default | Normalmap | Masks | Grayscale | UserInterface2D
+    compression: str  # Default | Normalmap | Masks | Grayscale | UserInterface2D | EditorIcon
     srgb: bool
     mipmaps: bool
-    group: str  # World | Effects | UI
+    group: str  # World | Effects | UI | ColorLookupTable
     filt: str  # Bilinear | Trilinear
-    address: str  # Wrap | Clamp
-    dilate_transparent_rgb: bool = False
+    address: str  # Wrap | Clamp (X axis, and Y axis when address_y is None)
+    address_y: Optional[str] = None
     preserve_alpha_coverage: bool = False
     optional: bool = False
 
@@ -63,11 +60,13 @@ class TextureSpec:
 class MeshSpec:
     rel_src: str
     dest_pkg: str
+    expected_height_m: float
     nanite: bool = False
-    generate_lods: bool = False  # LOD1 ~45%, LOD2 ~18% (trees, bamboo, rocks)
-    collision_profile: Optional[str] = None  # "MurimTerrain" for ART-007 rocks, "NoCollision" for water/groundcover/horizon
+    generate_lods: bool = False  # LOD1 ~45%, LOD2 ~18% (trees, willows, bamboo, rocks)
+    collision_profile: Optional[str] = None  # "MurimTerrain" or "NoCollision"
     preserve_custom_collision: bool = False
     preserve_split_normals: bool = True
+    distance_field_scale: float = 1.0
 
 
 @dataclass(frozen=True)
@@ -83,7 +82,6 @@ def _tex_pbr_triplet(
     dest_pkg: str,
     address: str = "Wrap",
     group: str = "World",
-    dilate_albedo_rgb: bool = False,
     preserve_alpha_coverage: bool = False,
 ) -> List[TextureSpec]:
     return [
@@ -96,7 +94,6 @@ def _tex_pbr_triplet(
             group,
             "Trilinear",
             address,
-            dilate_transparent_rgb=dilate_albedo_rgb,
             preserve_alpha_coverage=preserve_alpha_coverage,
         ),
         TextureSpec(f"{src_dir}/{stem}_N.png", dest_pkg, "Normalmap", False, True, group, "Trilinear", address),
@@ -117,18 +114,19 @@ def _ui_tex(rel_src: str, dest_pkg: str) -> TextureSpec:
     )
 
 
-def build_manifests() -> Tuple[List[TextureSpec], List[MeshSpec], List[FontSpec]]:
+def _terrain_asset_filenames() -> Tuple[str, ...]:
+    zones = (
+        "Meadow", "Bench", "Rock", "Woodland", "Streambed",
+        "ClearingTurf", "Puddle", "Flow", "Cavity", "Talus",
+    )
+    return ("T_HomeValley_H16.png", *(f"T_HomeValley_Mask_{z}.png" for z in zones))
+
+
+def build_manifests(include_ui: bool = False) -> Tuple[List[TextureSpec], List[MeshSpec], List[FontSpec]]:
     textures: List[TextureSpec] = []
 
-    # ART-001: Terrain heightmap & 5 biome masks (NoMipmaps, Grayscale, Clamp)
-    for name in (
-        "T_HomeValley_H16.png",
-        "T_HomeValley_Mask_Meadow.png",
-        "T_HomeValley_Mask_Bench.png",
-        "T_HomeValley_Mask_Rock.png",
-        "T_HomeValley_Mask_Woodland.png",
-        "T_HomeValley_Mask_Streambed.png",
-    ):
+    # ART-001: Terrain heightmap & ALL 10 masks (NoMipmaps, Grayscale, Clamp, required)
+    for name in _terrain_asset_filenames():
         textures.append(
             TextureSpec(
                 rel_src=f"Staging/Terrain/{name}",
@@ -139,26 +137,7 @@ def build_manifests() -> Tuple[List[TextureSpec], List[MeshSpec], List[FontSpec]
                 group="World",
                 filt="Bilinear",
                 address="Clamp",
-            )
-        )
-
-    # Optional erosion analysis masks (Flow, Cavity, Talus) emitted by upgraded generate_home_valley.py
-    for aux_name in (
-        "T_HomeValley_Mask_Flow.png",
-        "T_HomeValley_Mask_Cavity.png",
-        "T_HomeValley_Mask_Talus.png",
-    ):
-        textures.append(
-            TextureSpec(
-                rel_src=f"Staging/Terrain/{aux_name}",
-                dest_pkg="/Game/Environment/Assets/Ground",
-                compression="Grayscale",
-                srgb=False,
-                mipmaps=False,
-                group="World",
-                filt="Bilinear",
-                address="Clamp",
-                optional=True,
+                optional=False,
             )
         )
 
@@ -168,395 +147,182 @@ def build_manifests() -> Tuple[List[TextureSpec], List[MeshSpec], List[FontSpec]
             _tex_pbr_triplet("Staging/Textures/Ground", f"T_Ground_{zone}", "/Game/Environment/Assets/Ground", "Wrap")
         )
 
-    # ART-002: Water textures
+    # ART-002: Water textures (including relocated Staging/Terrain/T_Water_FlowMap.png & T_Water_BoulderFoam_D.png)
     textures.extend(
         [
+            TextureSpec("Staging/Terrain/T_Water_FlowMap.png", "/Game/Environment/Assets/Water", "Default", False, False, "World", "Bilinear", "Clamp", optional=False),
             TextureSpec("Staging/Textures/Water/T_Water_Flow_N.png", "/Game/Environment/Assets/Water", "Normalmap", False, True, "World", "Trilinear", "Wrap"),
             TextureSpec("Staging/Textures/Water/T_Water_RippleDetail_N.png", "/Game/Environment/Assets/Water", "Normalmap", False, True, "World", "Trilinear", "Wrap"),
             TextureSpec("Staging/Textures/Water/T_Water_BankFrost_D.png", "/Game/Environment/Assets/Water", "Default", True, True, "World", "Trilinear", "Wrap"),
             TextureSpec("Staging/Textures/Water/T_Water_BankFrost_ORM.png", "/Game/Environment/Assets/Water", "Masks", False, True, "World", "Trilinear", "Wrap"),
-            TextureSpec("Staging/Textures/Water/T_Water_FlowMap.png", "/Game/Environment/Assets/Water", "Default", False, False, "World", "Bilinear", "Clamp", optional=True),
+            TextureSpec("Staging/Textures/Water/T_Water_BoulderFoam_D.png", "/Game/Environment/Assets/Water", "Default", True, True, "World", "Trilinear", "Wrap"),
         ]
     )
 
-    # ART-003..006: Foliage textures
-    # T_Leaf_Deciduous_D and T_Groundcover_Atlas_D carry legacy cobalt-blue RGB on alpha==0 pixels;
-    # dilate opaque leaf RGB into transparent pixels on a temporary pre-import PNG so mipmaps never bleed blue.
+    # ART-003..006 & ART-016: Foliage & Weeping Willow textures
     textures.extend(_tex_pbr_triplet("Staging/Textures/Foliage", "T_Bark_Deciduous", "/Game/Environment/Assets/Foliage", "Wrap"))
-    textures.extend(
-        _tex_pbr_triplet(
-            "Staging/Textures/Foliage",
-            "T_Leaf_Deciduous",
-            "/Game/Environment/Assets/Foliage",
-            "Clamp",
-            dilate_albedo_rgb=True,
-            preserve_alpha_coverage=True,
-        )
-    )
+    textures.extend(_tex_pbr_triplet("Staging/Textures/Foliage", "T_Leaf_Deciduous", "/Game/Environment/Assets/Foliage", "Clamp", preserve_alpha_coverage=True))
     textures.extend(_tex_pbr_triplet("Staging/Textures/Foliage", "T_Bark_Pine", "/Game/Environment/Assets/Foliage", "Wrap"))
-    textures.extend(
-        _tex_pbr_triplet(
-            "Staging/Textures/Foliage",
-            "T_Leaf_Pine",
-            "/Game/Environment/Assets/Foliage",
-            "Clamp",
-            preserve_alpha_coverage=True,
-        )
-    )
-    textures.extend(
-        _tex_pbr_triplet(
-            "Staging/Textures/Foliage",
-            "T_Bamboo_CulmLeaf",
-            "/Game/Environment/Assets/Foliage",
-            "Clamp",
-            preserve_alpha_coverage=True,
-        )
-    )
-    textures.extend(
-        _tex_pbr_triplet(
-            "Staging/Textures/Foliage",
-            "T_Groundcover_Atlas",
-            "/Game/Environment/Assets/Foliage",
-            "Clamp",
-            dilate_albedo_rgb=True,
-            preserve_alpha_coverage=True,
-        )
-    )
+    textures.extend(_tex_pbr_triplet("Staging/Textures/Foliage", "T_Leaf_Pine", "/Game/Environment/Assets/Foliage", "Clamp", preserve_alpha_coverage=True))
+    textures.extend(_tex_pbr_triplet("Staging/Textures/Foliage", "T_Bamboo_CulmLeaf", "/Game/Environment/Assets/Foliage", "Clamp", preserve_alpha_coverage=True))
+    textures.extend(_tex_pbr_triplet("Staging/Textures/Foliage", "T_Groundcover_Atlas", "/Game/Environment/Assets/Foliage", "Clamp", preserve_alpha_coverage=True))
+    textures.extend(_tex_pbr_triplet("Staging/Textures/Foliage", "T_Wildflower_Atlas", "/Game/Environment/Assets/Foliage", "Clamp", preserve_alpha_coverage=True))
+    textures.extend(_tex_pbr_triplet("Staging/Textures/Foliage", "T_Bark_Willow", "/Game/Environment/Assets/Foliage", "Wrap"))
+    textures.extend(_tex_pbr_triplet("Staging/Textures/Foliage", "T_Leaf_Willow", "/Game/Environment/Assets/Foliage", "Clamp", preserve_alpha_coverage=True))
 
     # ART-007: Rocks textures
     textures.extend(_tex_pbr_triplet("Staging/Textures/Rocks", "T_Rock_Mountain", "/Game/Environment/Assets/Rocks", "Wrap"))
 
-    # ART-008: Sky cloud noise
-    textures.append(
-        TextureSpec("Staging/Textures/VFX/T_Sky_CloudNoise.png", "/Game/VFX", "Masks", False, True, "Effects", "Trilinear", "Wrap")
+    # ART-017: Woodland Debris & Cobbles textures
+    textures.extend(_tex_pbr_triplet("Staging/Textures/Debris", "T_Woodland_Debris", "/Game/Environment/Assets/Debris", "Clamp", preserve_alpha_coverage=True))
+
+    # ART-018: Calm-Pool Aquatic Flora textures
+    textures.extend(_tex_pbr_triplet("Staging/Textures/Aquatic", "T_Aquatic_Flora", "/Game/Environment/Assets/Aquatic", "Clamp", preserve_alpha_coverage=True))
+
+    # ART-008: Sky cloud noise, ridge-cloud ribbon (X Wrap / Y Clamp), and ColorLookupTable LUT (required)
+    textures.extend(
+        [
+            TextureSpec("Staging/Textures/VFX/T_Sky_CloudNoise.png", "/Game/VFX", "Masks", False, True, "Effects", "Trilinear", "Wrap"),
+            TextureSpec("Staging/Textures/VFX/T_VFX_RidgeCloud_D.png", "/Game/VFX", "Default", True, True, "Effects", "Trilinear", "Wrap", address_y="Clamp"),
+            TextureSpec("Staging/Textures/VFX/T_LUT_MurimShanshui.png", "/Game/VFX", "EditorIcon", False, False, "ColorLookupTable", "Bilinear", "Clamp", optional=False),
+        ]
     )
 
-    # ART-009: VFX sprites
+    # ART-009 & ART-019: Weather & Ambient Living-World VFX sprites (all required)
     for fname in (
         "T_VFX_RainStreak_D.png",
         "T_VFX_Snowflake_D.png",
         "T_VFX_AutumnLeaf_D.png",
         "T_VFX_MistWisp_D.png",
+        "T_VFX_BlossomPetal_D.png",
+        "T_VFX_SunlitMote_D.png",
+        "T_VFX_FireflyGlow_D.png",
+        "T_VFX_WindStreak_D.png",
     ):
         textures.append(
-            TextureSpec(f"Staging/Textures/VFX/{fname}", "/Game/VFX", "Default", True, True, "Effects", "Bilinear", "Clamp")
+            TextureSpec(f"Staging/Textures/VFX/{fname}", "/Game/VFX", "Default", True, True, "Effects", "Bilinear", "Clamp", optional=False)
         )
     textures.append(
-        TextureSpec("Staging/Textures/VFX/T_VFX_WaterRipple_N.png", "/Game/VFX", "Normalmap", False, True, "Effects", "Bilinear", "Clamp")
+        TextureSpec("Staging/Textures/VFX/T_VFX_WaterRipple_N.png", "/Game/VFX", "Normalmap", False, True, "Effects", "Bilinear", "Clamp", optional=False)
     )
+
+    # ART-010: Shared dynamic weather surface maps imported directly into /Game/Core
     textures.extend(
         [
-            TextureSpec("Staging/Textures/VFX/T_VFX_WindRibbon_D.png", "/Game/VFX", "Default", True, True, "Effects", "Bilinear", "Clamp", optional=True),
-            TextureSpec("Staging/Textures/VFX/T_VFX_FireflyGlow_D.png", "/Game/VFX", "Default", True, True, "Effects", "Bilinear", "Clamp", optional=True),
-            TextureSpec("Staging/Textures/VFX/T_LUT_MurimShanshui.png", "/Game/VFX", "Default", False, False, "ColorLookupTable", "Bilinear", "Clamp", optional=True),
+            TextureSpec("Staging/Textures/VFX/T_Weather_SnowBreakup_ORM.png", "/Game/Core", "Masks", False, True, "World", "Trilinear", "Wrap", optional=False),
+            TextureSpec("Staging/Textures/VFX/T_Weather_PuddleNoise_ORM.png", "/Game/Core", "Masks", False, True, "World", "Trilinear", "Wrap", optional=False),
+            TextureSpec("Staging/Textures/VFX/T_Weather_SnowSparkle_N.png", "/Game/Core", "Normalmap", False, True, "World", "Trilinear", "Wrap", optional=False),
         ]
     )
 
-    # ART-010: Weather snow breakup mask under /Game/Environment/Assets/Weather AND synced /Game/Core
-    textures.append(
-        TextureSpec(
-            "Staging/Textures/Weather/T_Weather_SnowBreakup.png",
-            "/Game/Environment/Assets/Weather",
-            "Masks",
-            False,
-            True,
-            "World",
-            "Trilinear",
-            "Wrap",
+    fonts: List[FontSpec] = []
+    if include_ui:
+        # ART-011: UI Title (3)
+        for fname in ("T_UI_TitleWordmark.png", "T_UI_TitlePanel.png", "T_UI_PrimaryBtnFrame.png"):
+            textures.append(_ui_tex(f"Staging/UI/Title/{fname}", "/Game/UI/Textures/Title"))
+
+        # ART-012: UI HUD (16)
+        for fname in (
+            "T_UI_HudBarFrame.png",
+            "T_UI_SunMoonDialBg.png",
+            "T_UI_SunMoonDialNeedle.png",
+            "T_UI_Icon_Season_Spring.png",
+            "T_UI_Icon_Season_Summer.png",
+            "T_UI_Icon_Season_Autumn.png",
+            "T_UI_Icon_Season_Winter.png",
+            "T_UI_Icon_Weather_Clear.png",
+            "T_UI_Icon_Weather_Mist.png",
+            "T_UI_Icon_Weather_Rain.png",
+            "T_UI_Icon_Weather_Snow.png",
+            "T_UI_Icon_Clock_Pause.png",
+            "T_UI_Icon_Clock_Normal.png",
+            "T_UI_Icon_Clock_Fast.png",
+            "T_UI_Icon_Clock_Fastest.png",
+            "T_UI_Icon_Menu.png",
+        ):
+            textures.append(_ui_tex(f"Staging/UI/HUD/{fname}", "/Game/UI/Textures/HUD"))
+
+        # ART-013: UI Panels & Cursor (7)
+        for fname in (
+            "T_UI_CompassBase.png",
+            "T_UI_CompassNeedle.png",
+            "T_UI_ModalFrame.png",
+            "T_UI_DividerLine.png",
+            "T_UI_KeycapBadge.png",
+            "T_UI_Cursor_Default.png",
+            "T_UI_Cursor_CameraDrag.png",
+        ):
+            textures.append(_ui_tex(f"Staging/UI/Panels/{fname}", "/Game/UI/Textures/Panels"))
+
+        # ART-014: UI States (10)
+        for fname in (
+            "T_UI_State_Idle.png",
+            "T_UI_State_Hover.png",
+            "T_UI_State_Pressed.png",
+            "T_UI_State_Selected.png",
+            "T_UI_State_Disabled.png",
+            "T_UI_Checkbox_Off.png",
+            "T_UI_Checkbox_On.png",
+            "T_UI_DropdownArrow.png",
+            "T_UI_SliderTrack.png",
+            "T_UI_SliderThumb.png",
+        ):
+            textures.append(_ui_tex(f"Staging/UI/States/{fname}", "/Game/UI/Textures/States"))
+
+        # ART-015 Static Fonts (2)
+        fonts.extend(
+            [
+                FontSpec("Staging/UI/Fonts/MurimDisplay.ttf", "/Game/UI/Fonts", "MurimDisplay"),
+                FontSpec("Staging/UI/Fonts/MurimBody.ttf", "/Game/UI/Fonts", "MurimBody"),
+            ]
         )
-    )
-    textures.append(
-        TextureSpec(
-            "Staging/Textures/VFX/T_Weather_SnowBreakup_ORM.png",
-            "/Game/Core",
-            "Masks",
-            False,
-            True,
-            "World",
-            "Trilinear",
-            "Wrap",
-        )
-    )
 
-    # ART-011: UI Title (3)
-    for fname in ("T_UI_TitleWordmark.png", "T_UI_TitlePanel.png", "T_UI_PrimaryBtnFrame.png"):
-        textures.append(_ui_tex(f"Staging/UI/Title/{fname}", "/Game/UI/Textures/Title"))
-
-    # ART-012: UI HUD (16)
-    for fname in (
-        "T_UI_HudBarFrame.png",
-        "T_UI_SunMoonDialBg.png",
-        "T_UI_SunMoonDialNeedle.png",
-        "T_UI_Icon_Season_Spring.png",
-        "T_UI_Icon_Season_Summer.png",
-        "T_UI_Icon_Season_Autumn.png",
-        "T_UI_Icon_Season_Winter.png",
-        "T_UI_Icon_Weather_Clear.png",
-        "T_UI_Icon_Weather_Mist.png",
-        "T_UI_Icon_Weather_Rain.png",
-        "T_UI_Icon_Weather_Snow.png",
-        "T_UI_Icon_Clock_Pause.png",
-        "T_UI_Icon_Clock_Normal.png",
-        "T_UI_Icon_Clock_Fast.png",
-        "T_UI_Icon_Clock_Fastest.png",
-        "T_UI_Icon_Menu.png",
-    ):
-        textures.append(_ui_tex(f"Staging/UI/HUD/{fname}", "/Game/UI/Textures/HUD"))
-
-    # ART-013: UI Panels & Cursor (7)
-    for fname in (
-        "T_UI_CompassBase.png",
-        "T_UI_CompassNeedle.png",
-        "T_UI_ModalFrame.png",
-        "T_UI_DividerLine.png",
-        "T_UI_KeycapBadge.png",
-        "T_UI_Cursor_Default.png",
-        "T_UI_Cursor_CameraDrag.png",
-    ):
-        textures.append(_ui_tex(f"Staging/UI/Panels/{fname}", "/Game/UI/Textures/Panels"))
-
-    # ART-014: UI States (10)
-    for fname in (
-        "T_UI_State_Idle.png",
-        "T_UI_State_Hover.png",
-        "T_UI_State_Pressed.png",
-        "T_UI_State_Selected.png",
-        "T_UI_State_Disabled.png",
-        "T_UI_Checkbox_Off.png",
-        "T_UI_Checkbox_On.png",
-        "T_UI_DropdownArrow.png",
-        "T_UI_SliderTrack.png",
-        "T_UI_SliderThumb.png",
-    ):
-        textures.append(_ui_tex(f"Staging/UI/States/{fname}", "/Game/UI/Textures/States"))
-
-    # Static Meshes (17 FBXs — ALL Nanite OFF per DEC-045; LOD1 ~45% & LOD2 ~18% on trees, bamboo & rocks)
+    # All 30 Static Meshes — Nanite OFF per DEC-045; LOD1 (~45%) & LOD2 (~18%) on trees, willows, bamboo & rocks
     meshes: List[MeshSpec] = [
-        # ART-001
-        MeshSpec("Staging/Meshes/Terrain/SM_HorizonRidgeRing.fbx", "/Game/Environment/Assets/Ground", nanite=False, collision_profile="NoCollision"),
-        # ART-002 (Water ignores MurimTerrain)
-        MeshSpec("Staging/Meshes/Water/SM_StreamRibbon_01.fbx", "/Game/Environment/Assets/Water", nanite=False, collision_profile="NoCollision"),
-        MeshSpec("Staging/Meshes/Water/SM_NaturalPool_01.fbx", "/Game/Environment/Assets/Water", nanite=False, collision_profile="NoCollision"),
-        # ART-003 Deciduous (Nanite off, LOD1 ~45%, LOD2 ~18%, preserve UCP_ + upward normals)
-        MeshSpec("Staging/Meshes/Foliage/SM_Tree_Deciduous_01.fbx", "/Game/Environment/Assets/Foliage", nanite=False, generate_lods=True, preserve_custom_collision=True),
-        MeshSpec("Staging/Meshes/Foliage/SM_Tree_Deciduous_02.fbx", "/Game/Environment/Assets/Foliage", nanite=False, generate_lods=True, preserve_custom_collision=True),
-        MeshSpec("Staging/Meshes/Foliage/SM_Tree_Deciduous_03.fbx", "/Game/Environment/Assets/Foliage", nanite=False, generate_lods=True, preserve_custom_collision=True),
-        # ART-004 Pines (Nanite off, LOD1 ~45%, LOD2 ~18%, preserve UCP_ + upward normals)
-        MeshSpec("Staging/Meshes/Foliage/SM_Tree_Pine_01.fbx", "/Game/Environment/Assets/Foliage", nanite=False, generate_lods=True, preserve_custom_collision=True),
-        MeshSpec("Staging/Meshes/Foliage/SM_Tree_Pine_02.fbx", "/Game/Environment/Assets/Foliage", nanite=False, generate_lods=True, preserve_custom_collision=True),
-        # ART-005 Bamboo (Nanite off, LOD1 ~45%, LOD2 ~18%, preserve UCP_/UCX_ + upward normals)
-        MeshSpec("Staging/Meshes/Foliage/SM_Bamboo_Grove_01.fbx", "/Game/Environment/Assets/Foliage", nanite=False, generate_lods=True, preserve_custom_collision=True),
-        MeshSpec("Staging/Meshes/Foliage/SM_Bamboo_Grove_02.fbx", "/Game/Environment/Assets/Foliage", nanite=False, generate_lods=True, preserve_custom_collision=True),
-        # ART-006 Groundcover (Nanite off, no collision, preserve upward normals)
-        MeshSpec("Staging/Meshes/Foliage/SM_Groundcover_Grass_01.fbx", "/Game/Environment/Assets/Foliage", nanite=False, collision_profile="NoCollision"),
-        MeshSpec("Staging/Meshes/Foliage/SM_Groundcover_Reed_01.fbx", "/Game/Environment/Assets/Foliage", nanite=False, collision_profile="NoCollision"),
-        MeshSpec("Staging/Meshes/Foliage/SM_Groundcover_Shrub_01.fbx", "/Game/Environment/Assets/Foliage", nanite=False, collision_profile="NoCollision"),
-        # ART-007 Rocks (Nanite OFF per DEC-045, LOD1 ~45%, LOD2 ~18%, preserve UCX_, MurimTerrain collision)
-        MeshSpec("Staging/Meshes/Rocks/SM_Rock_Cliff_01.fbx", "/Game/Environment/Assets/Rocks", nanite=False, generate_lods=True, collision_profile="MurimTerrain", preserve_custom_collision=True),
-        MeshSpec("Staging/Meshes/Rocks/SM_Rock_Cliff_02.fbx", "/Game/Environment/Assets/Rocks", nanite=False, generate_lods=True, collision_profile="MurimTerrain", preserve_custom_collision=True),
-        MeshSpec("Staging/Meshes/Rocks/SM_Rock_Boulder_01.fbx", "/Game/Environment/Assets/Rocks", nanite=False, generate_lods=True, collision_profile="MurimTerrain", preserve_custom_collision=True),
-        MeshSpec("Staging/Meshes/Rocks/SM_Rock_Boulder_02.fbx", "/Game/Environment/Assets/Rocks", nanite=False, generate_lods=True, collision_profile="MurimTerrain", preserve_custom_collision=True),
-    ]
-
-    # ART-015 Static Fonts (2)
-    fonts: List[FontSpec] = [
-        FontSpec("Staging/UI/Fonts/MurimDisplay.ttf", "/Game/UI/Fonts", "MurimDisplay"),
-        FontSpec("Staging/UI/Fonts/MurimBody.ttf", "/Game/UI/Fonts", "MurimBody"),
+        # ART-001 Horizon Ridge (single 3-tier mesh)
+        MeshSpec("Staging/Meshes/Terrain/SM_HorizonRidgeRing.fbx", "/Game/Environment/Assets/Ground", expected_height_m=720.0, nanite=False, collision_profile="NoCollision", distance_field_scale=0.0),
+        # ART-008 Drifting Distant Ridge Cloud-Bank
+        MeshSpec("Staging/Meshes/Terrain/SM_RidgeCloudBank_01.fbx", "/Game/VFX", expected_height_m=85.0, nanite=False, collision_profile="NoCollision", distance_field_scale=0.0),
+        # ART-002 Water (ignores MurimTerrain; distance_field_scale=0.0 so DistanceToNearestSurface never self-hits water!)
+        MeshSpec("Staging/Meshes/Water/SM_StreamRibbon_01.fbx", "/Game/Environment/Assets/Water", expected_height_m=131.0, nanite=False, collision_profile="NoCollision", distance_field_scale=0.0),
+        MeshSpec("Staging/Meshes/Water/SM_NaturalPool_01.fbx", "/Game/Environment/Assets/Water", expected_height_m=2.0, nanite=False, collision_profile="NoCollision", distance_field_scale=0.0),
+        # ART-003 Deciduous (LOD1 ~45%, LOD2 ~18%, preserve UCP_ + upward normals)
+        MeshSpec("Staging/Meshes/Foliage/SM_Tree_Deciduous_01.fbx", "/Game/Environment/Assets/Foliage", expected_height_m=14.5, nanite=False, generate_lods=True, preserve_custom_collision=True),
+        MeshSpec("Staging/Meshes/Foliage/SM_Tree_Deciduous_02.fbx", "/Game/Environment/Assets/Foliage", expected_height_m=12.0, nanite=False, generate_lods=True, preserve_custom_collision=True),
+        MeshSpec("Staging/Meshes/Foliage/SM_Tree_Deciduous_03.fbx", "/Game/Environment/Assets/Foliage", expected_height_m=10.5, nanite=False, generate_lods=True, preserve_custom_collision=True),
+        # ART-004 Pines (LOD1 ~45%, LOD2 ~18%, preserve UCP_ + upward normals)
+        MeshSpec("Staging/Meshes/Foliage/SM_Tree_Pine_01.fbx", "/Game/Environment/Assets/Foliage", expected_height_m=16.5, nanite=False, generate_lods=True, preserve_custom_collision=True),
+        MeshSpec("Staging/Meshes/Foliage/SM_Tree_Pine_02.fbx", "/Game/Environment/Assets/Foliage", expected_height_m=13.0, nanite=False, generate_lods=True, preserve_custom_collision=True),
+        # ART-005 Bamboo (LOD1 ~45%, LOD2 ~18%, preserve UCP_ + upward normals)
+        MeshSpec("Staging/Meshes/Foliage/SM_Bamboo_Grove_01.fbx", "/Game/Environment/Assets/Foliage", expected_height_m=13.5, nanite=False, generate_lods=True, preserve_custom_collision=True),
+        MeshSpec("Staging/Meshes/Foliage/SM_Bamboo_Grove_02.fbx", "/Game/Environment/Assets/Foliage", expected_height_m=11.0, nanite=False, generate_lods=True, preserve_custom_collision=True),
+        # ART-016 Weeping Willows (LOD1 ~45%, LOD2 ~18%, preserve UCP_ + upward normals)
+        MeshSpec("Staging/Meshes/Foliage/SM_Tree_Willow_01.fbx", "/Game/Environment/Assets/Foliage", expected_height_m=12.5, nanite=False, generate_lods=True, preserve_custom_collision=True),
+        MeshSpec("Staging/Meshes/Foliage/SM_Tree_Willow_02.fbx", "/Game/Environment/Assets/Foliage", expected_height_m=10.0, nanite=False, generate_lods=True, preserve_custom_collision=True),
+        # ART-006 Groundcover (5 variants: no collision, distance_field_scale=0.0 so bank grass/reeds never trigger MDF water foam!)
+        MeshSpec("Staging/Meshes/Foliage/SM_Groundcover_Grass_01.fbx", "/Game/Environment/Assets/Foliage", expected_height_m=0.65, nanite=False, collision_profile="NoCollision", distance_field_scale=0.0),
+        MeshSpec("Staging/Meshes/Foliage/SM_Groundcover_ClearingTurf_01.fbx", "/Game/Environment/Assets/Foliage", expected_height_m=0.24, nanite=False, collision_profile="NoCollision", distance_field_scale=0.0),
+        MeshSpec("Staging/Meshes/Foliage/SM_Groundcover_Wildflower_01.fbx", "/Game/Environment/Assets/Foliage", expected_height_m=0.48, nanite=False, collision_profile="NoCollision", distance_field_scale=0.0),
+        MeshSpec("Staging/Meshes/Foliage/SM_Groundcover_Reed_01.fbx", "/Game/Environment/Assets/Foliage", expected_height_m=1.50, nanite=False, collision_profile="NoCollision", distance_field_scale=0.0),
+        MeshSpec("Staging/Meshes/Foliage/SM_Groundcover_Shrub_01.fbx", "/Game/Environment/Assets/Foliage", expected_height_m=1.20, nanite=False, collision_profile="NoCollision", distance_field_scale=0.0),
+        # ART-007 Rocks, Cliffs & Scree (6 variants: Nanite OFF, LOD1 ~45%, LOD2 ~18%, preserve UCX_, MurimTerrain, MDF=1.0 for boulder foam collars)
+        MeshSpec("Staging/Meshes/Rocks/SM_Rock_Cliff_01.fbx", "/Game/Environment/Assets/Rocks", expected_height_m=20.0, nanite=False, generate_lods=True, collision_profile="MurimTerrain", preserve_custom_collision=True),
+        MeshSpec("Staging/Meshes/Rocks/SM_Rock_Cliff_02.fbx", "/Game/Environment/Assets/Rocks", expected_height_m=14.0, nanite=False, generate_lods=True, collision_profile="MurimTerrain", preserve_custom_collision=True),
+        MeshSpec("Staging/Meshes/Rocks/SM_Rock_Boulder_01.fbx", "/Game/Environment/Assets/Rocks", expected_height_m=3.2, nanite=False, generate_lods=True, collision_profile="MurimTerrain", preserve_custom_collision=True),
+        MeshSpec("Staging/Meshes/Rocks/SM_Rock_Boulder_02.fbx", "/Game/Environment/Assets/Rocks", expected_height_m=1.9, nanite=False, generate_lods=True, collision_profile="MurimTerrain", preserve_custom_collision=True),
+        MeshSpec("Staging/Meshes/Rocks/SM_Rock_Scree_01.fbx", "/Game/Environment/Assets/Rocks", expected_height_m=3.5, nanite=False, generate_lods=True, collision_profile="MurimTerrain", preserve_custom_collision=True),
+        MeshSpec("Staging/Meshes/Rocks/SM_Rock_Scree_02.fbx", "/Game/Environment/Assets/Rocks", expected_height_m=2.2, nanite=False, generate_lods=True, collision_profile="MurimTerrain", preserve_custom_collision=True),
+        # ART-017 Woodland Floor Debris & Shoreline Cobbles (distance_field_scale=0.0 on small cobbles/ferns/stones so shallow cobbles never trigger MDF whitewater!)
+        MeshSpec("Staging/Meshes/Debris/SM_Debris_Fern_01.fbx", "/Game/Environment/Assets/Debris", expected_height_m=0.65, nanite=False, collision_profile="NoCollision", distance_field_scale=0.0),
+        MeshSpec("Staging/Meshes/Debris/SM_Debris_FallenLog_01.fbx", "/Game/Environment/Assets/Debris", expected_height_m=0.75, nanite=False, collision_profile="MurimTerrain", preserve_custom_collision=True),
+        MeshSpec("Staging/Meshes/Debris/SM_Debris_GroundStone_01.fbx", "/Game/Environment/Assets/Debris", expected_height_m=0.55, nanite=False, collision_profile="NoCollision", distance_field_scale=0.0),
+        MeshSpec("Staging/Meshes/Debris/SM_Debris_CobbleScatter_01.fbx", "/Game/Environment/Assets/Debris", expected_height_m=0.28, nanite=False, collision_profile="NoCollision", distance_field_scale=0.0),
+        # ART-018 Calm-Pool Aquatic Flora (distance_field_scale=0.0 so lily pads & submerged rushes never trigger whitewater foam!)
+        MeshSpec("Staging/Meshes/Aquatic/SM_Aquatic_WaterLily_01.fbx", "/Game/Environment/Assets/Aquatic", expected_height_m=0.22, nanite=False, collision_profile="NoCollision", distance_field_scale=0.0),
+        MeshSpec("Staging/Meshes/Aquatic/SM_Aquatic_SubmergedRush_01.fbx", "/Game/Environment/Assets/Aquatic", expected_height_m=0.40, nanite=False, collision_profile="NoCollision", distance_field_scale=0.0),
     ]
 
     return textures, meshes, fonts
-
-
-# ---------------------------------------------------------------------------
-# Pure-Python stdlib PNG RGBA transparent-RGB edge dilator (zero external deps)
-# ---------------------------------------------------------------------------
-
-def _paeth(a: int, b: int, c: int) -> int:
-    p = a + b - c
-    pa = abs(p - a)
-    pb = abs(p - b)
-    pc = abs(p - c)
-    if pa <= pb and pa <= pc:
-        return a
-    if pb <= pc:
-        return b
-    return c
-
-
-def _read_png_rgba8(path: Path) -> Tuple[int, int, bytearray]:
-    raw = path.read_bytes()
-    if raw[:8] != b"\x89PNG\r\n\x1a\n":
-        raise ValueError(f"Not a PNG file: {path}")
-    pos = 8
-    w = h = bit_depth = color_type = 0
-    idat_parts: List[bytes] = []
-    while pos < len(raw):
-        length, ctype = struct.unpack_from(">I4s", raw, pos)
-        data_start = pos + 8
-        data_end = data_start + length
-        chunk = raw[data_start:data_end]
-        pos = data_end + 4
-        if ctype == b"IHDR":
-            w, h, bit_depth, color_type, _, _, interlace = struct.unpack(">IIBBBBB", chunk)
-            if bit_depth != 8 or color_type != 6 or interlace != 0:
-                raise ValueError(f"Unsupported PNG format ({bit_depth}-bit, type={color_type}, interlace={interlace}): {path}")
-        elif ctype == b"IDAT":
-            idat_parts.append(chunk)
-        elif ctype == b"IEND":
-            break
-
-    decompressed = zlib.decompress(b"".join(idat_parts))
-    stride = w * 4
-    out = bytearray(h * stride)
-    bpp = 4
-    src_off = 0
-    for y in range(h):
-        ftype = decompressed[src_off]
-        src_off += 1
-        row_start = y * stride
-        prev_start = (y - 1) * stride
-        if ftype == 0:
-            out[row_start : row_start + stride] = decompressed[src_off : src_off + stride]
-        elif ftype == 1:
-            for i in range(stride):
-                left = out[row_start + i - bpp] if i >= bpp else 0
-                out[row_start + i] = (decompressed[src_off + i] + left) & 0xFF
-        elif ftype == 2:
-            for i in range(stride):
-                up = out[prev_start + i] if y > 0 else 0
-                out[row_start + i] = (decompressed[src_off + i] + up) & 0xFF
-        elif ftype == 3:
-            for i in range(stride):
-                left = out[row_start + i - bpp] if i >= bpp else 0
-                up = out[prev_start + i] if y > 0 else 0
-                out[row_start + i] = (decompressed[src_off + i] + ((left + up) >> 1)) & 0xFF
-        elif ftype == 4:
-            for i in range(stride):
-                left = out[row_start + i - bpp] if i >= bpp else 0
-                up = out[prev_start + i] if y > 0 else 0
-                upleft = out[prev_start + i - bpp] if (y > 0 and i >= bpp) else 0
-                out[row_start + i] = (decompressed[src_off + i] + _paeth(left, up, upleft)) & 0xFF
-        else:
-            raise ValueError(f"Unknown PNG filter {ftype} in {path}")
-        src_off += stride
-    return w, h, out
-
-
-def _write_png_rgba8(path: Path, w: int, h: int, pixels: bytearray) -> None:
-    def _chunk(ctype: bytes, payload: bytes) -> bytes:
-        crc = zlib.crc32(ctype + payload) & 0xFFFFFFFF
-        return struct.pack(">I", len(payload)) + ctype + payload + struct.pack(">I", crc)
-
-    stride = w * 4
-    scanlines = bytearray(h * (stride + 1))
-    for y in range(h):
-        dst_row = y * (stride + 1)
-        src_row = y * stride
-        scanlines[dst_row] = 0  # Filter None
-        scanlines[dst_row + 1 : dst_row + 1 + stride] = pixels[src_row : src_row + stride]
-
-    ihdr = struct.pack(">IIBBBBB", w, h, 8, 6, 0, 0, 0)
-    idat = zlib.compress(bytes(scanlines), level=1)
-    png_bytes = b"\x89PNG\r\n\x1a\n" + _chunk(b"IHDR", ihdr) + _chunk(b"IDAT", idat) + _chunk(b"IEND", b"")
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_bytes(png_bytes)
-
-
-def _dilate_transparent_rgb_copy(src_path: Path) -> Path:
-    """Create a temp PNG copy where alpha<=16 pixels inherit nearest-opaque RGB (4-sweep chamfer)."""
-    w, h, px = _read_png_rgba8(src_path)
-    alpha_thresh = 16
-    inf = 1 << 20
-    n = w * h
-    dist = [inf] * n
-    # Initialize distances & accumulate 2x2 quadrant fallback means
-    qw, qh = w >> 1, h >> 1
-    q_sum = [[0, 0, 0, 0] for _ in range(4)]
-
-    for y in range(h):
-        row_idx = y * w
-        qy = 2 if y >= qh else 0
-        for x in range(w):
-            idx = row_idx + x
-            off = idx * 4
-            if px[off + 3] > alpha_thresh:
-                dist[idx] = 0
-                q = qy + (1 if x >= qw else 0)
-                qs = q_sum[q]
-                qs[0] += px[off]
-                qs[1] += px[off + 1]
-                qs[2] += px[off + 2]
-                qs[3] += 1
-
-    # Forward sweep (top-left -> bottom-right)
-    for y in range(h):
-        row_idx = y * w
-        for x in range(w):
-            idx = row_idx + x
-            d = dist[idx]
-            if d == 0:
-                continue
-            best_d = d
-            best_src = -1
-            if x > 0 and dist[idx - 1] + 1 < best_d:
-                best_d = dist[idx - 1] + 1
-                best_src = idx - 1
-            if y > 0 and dist[idx - w] + 1 < best_d:
-                best_d = dist[idx - w] + 1
-                best_src = idx - w
-            if best_src >= 0:
-                dist[idx] = best_d
-                o_dst = idx * 4
-                o_src = best_src * 4
-                px[o_dst] = px[o_src]
-                px[o_dst + 1] = px[o_src + 1]
-                px[o_dst + 2] = px[o_src + 2]
-
-    # Backward sweep (bottom-right -> top-left)
-    for y in range(h - 1, -1, -1):
-        row_idx = y * w
-        for x in range(w - 1, -1, -1):
-            idx = row_idx + x
-            d = dist[idx]
-            if d == 0:
-                continue
-            best_d = d
-            best_src = -1
-            if x + 1 < w and dist[idx + 1] + 1 < best_d:
-                best_d = dist[idx + 1] + 1
-                best_src = idx + 1
-            if y + 1 < h and dist[idx + w] + 1 < best_d:
-                best_d = dist[idx + w] + 1
-                best_src = idx + w
-            if best_src >= 0:
-                dist[idx] = best_d
-                o_dst = idx * 4
-                o_src = best_src * 4
-                px[o_dst] = px[o_src]
-                px[o_dst + 1] = px[o_src + 1]
-                px[o_dst + 2] = px[o_src + 2]
-
-    # Fallback for any unreachable pixel (use quadrant mean opaque RGB)
-    q_mean = [
-        (qs[0] // qs[3], qs[1] // qs[3], qs[2] // qs[3]) if qs[3] > 0 else (76, 102, 54)
-        for qs in q_sum
-    ]
-    for y in range(h):
-        row_idx = y * w
-        qy = 2 if y >= qh else 0
-        for x in range(w):
-            idx = row_idx + x
-            if dist[idx] >= inf:
-                r, g, b = q_mean[qy + (1 if x >= qw else 0)]
-                o = idx * 4
-                px[o] = r
-                px[o + 1] = g
-                px[o + 2] = b
-
-    out_path = TEMP_IMPORT_DIR / src_path.name
-    _write_png_rgba8(out_path, w, h, px)
-    unreal.log(f"[ARCH-014] Dilated transparent RGB into temp pre-import PNG: {out_path.name} ({w}x{h}).")
-    return out_path
 
 
 def _get_enum(enum_cls, *names):
@@ -573,6 +339,7 @@ def _compression_enum(name: str):
         "Masks": ("TC_MASKS",),
         "Grayscale": ("TC_GRAYSCALE",),
         "UserInterface2D": ("TC_EDITOR_ICON", "TC_USER_INTERFACE2D"),
+        "EditorIcon": ("TC_EDITOR_ICON", "TC_USER_INTERFACE2D"),
     }
     return _get_enum(unreal.TextureCompressionSettings, *mapping[name])
 
@@ -623,14 +390,13 @@ def import_textures(specs: List[TextureSpec]) -> List[str]:
         src_path = (REPO_ROOT / spec.rel_src).resolve()
         if not src_path.is_file():
             if spec.optional:
-                unreal.log(f"[ARCH-014] Optional texture not staged yet (skipping): {spec.rel_src}")
+                unreal.log(f"[ARCH-006] Optional texture not staged yet (skipping): {spec.rel_src}")
                 continue
             errors.append(f"Missing staged texture: {spec.rel_src}")
             continue
-        import_src = _dilate_transparent_rgb_copy(src_path) if spec.dilate_transparent_rgb else src_path
         _ensure_dir(spec.dest_pkg)
         task = unreal.AssetImportTask()
-        task.filename = str(import_src)
+        task.filename = str(src_path)
         task.destination_path = spec.dest_pkg
         task.destination_name = src_path.stem
         task.replace_existing = True
@@ -654,7 +420,7 @@ def import_textures(specs: List[TextureSpec]) -> List[str]:
         tex.set_editor_property("mip_gen_settings", _mip_enum(spec.mipmaps))
         tex.set_editor_property("filter", _filter_enum(spec.filt))
         tex.set_editor_property("address_x", _address_enum(spec.address))
-        tex.set_editor_property("address_y", _address_enum(spec.address))
+        tex.set_editor_property("address_y", _address_enum(spec.address_y or spec.address))
         if spec.preserve_alpha_coverage:
             try:
                 tex.set_editor_property("alpha_coverage_thresholds", unreal.Vector4(0.0, 0.0, 0.0, 0.38))
@@ -665,7 +431,7 @@ def import_textures(specs: List[TextureSpec]) -> List[str]:
         if not unreal.EditorAssetLibrary.save_loaded_asset(tex, only_if_is_dirty=False):
             errors.append(f"Failed to save Texture2D: {asset_path}")
 
-    unreal.log(f"[ARCH-014] Imported & configured {len(tasks)} textures ({len(errors)} error(s)).")
+    unreal.log(f"[ARCH-006] Imported & configured {len(tasks)} textures ({len(errors)} error(s)).")
     return errors
 
 
@@ -683,6 +449,12 @@ def _build_fbx_import_options(spec: MeshSpec) -> unreal.FbxImportUI:
     sm_data.auto_generate_collision = False
     sm_data.remove_degenerates = True
     sm_data.generate_lightmap_u_vs = False
+    # Blender common_fbx.py exports cm vertices with Lcl Scaling=(100,100,100) and UnitScaleFactor=1.0;
+    # import_uniform_scale=0.01 with convert_scene_unit=False cancels the 100x Lcl Scaling at import time
+    # so every StaticMesh .uasset lands at exact 1:1 contracted centimeters (verified by bounds check below).
+    sm_data.import_uniform_scale = 0.01
+    if hasattr(sm_data, "convert_scene_unit"):
+        sm_data.convert_scene_unit = False
     sm_data.vertex_color_import_option = unreal.VertexColorImportOption.REPLACE
     sm_data.normal_import_method = unreal.FBXNormalImportMethod.FBXNIM_IMPORT_NORMALS
     if hasattr(sm_data, "normal_generation_method") and hasattr(unreal, "FBXNormalGenerationMethod"):
@@ -692,7 +464,7 @@ def _build_fbx_import_options(spec: MeshSpec) -> unreal.FbxImportUI:
 
 
 def _configure_mesh_lods(sm_sub: unreal.StaticMeshEditorSubsystem, mesh: unreal.StaticMesh) -> None:
-    """Configure deterministic LOD0 (100%), LOD1 (~45%), LOD2 (~18%) on trees, bamboo & rocks."""
+    """Configure deterministic LOD0 (100%), LOD1 (~45%), LOD2 (~18%) on trees, willows, bamboo & rocks."""
     lod_options = unreal.StaticMeshReductionOptions()
     lod_options.auto_compute_lod_screen_size = False
 
@@ -712,11 +484,18 @@ def _configure_mesh_lods(sm_sub: unreal.StaticMeshEditorSubsystem, mesh: unreal.
     sm_sub.set_lods(mesh, lod_options)
 
 
-def _enforce_preserve_split_normals(sm_sub: unreal.StaticMeshEditorSubsystem, mesh: unreal.StaticMesh) -> None:
-    """Guarantee LOD0 recompute_normals=False so LINT-ART-09 upward split normals survive verbatim."""
+def _enforce_lod0_build_settings(
+    sm_sub: unreal.StaticMeshEditorSubsystem,
+    mesh: unreal.StaticMesh,
+    preserve_split_normals: bool,
+    distance_field_scale: float,
+) -> None:
+    """Guarantee LOD0 recompute_normals=False (LINT-ART-09) and exact distance_field_resolution_scale."""
     bs = sm_sub.get_lod_build_settings(mesh, 0)
-    bs.set_editor_property("recompute_normals", False)
-    bs.set_editor_property("recompute_tangents", True)
+    if preserve_split_normals:
+        bs.set_editor_property("recompute_normals", False)
+        bs.set_editor_property("recompute_tangents", True)
+    bs.set_editor_property("distance_field_resolution_scale", float(distance_field_scale))
     sm_sub.set_lod_build_settings(mesh, 0, bs)
 
 
@@ -735,6 +514,9 @@ def _configure_collision_profile(mesh: unreal.StaticMesh, profile_name: str) -> 
 
 def import_meshes(specs: List[MeshSpec]) -> List[str]:
     errors: List[str] = []
+    # Use classic FbxImportUI pipeline transiently so import_uniform_scale, UCX_/UCP_ custom collision hulls,
+    # WindWeights vertex colors, and custom split normals are honored deterministically in UE 5.8.
+    unreal.SystemLibrary.execute_console_command(None, "Interchange.FeatureFlags.Import.FBX 0")
     asset_tools = unreal.AssetToolsHelpers.get_asset_tools()
     sm_sub = unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem)
 
@@ -745,39 +527,71 @@ def import_meshes(specs: List[MeshSpec]) -> List[str]:
             continue
         _ensure_dir(spec.dest_pkg)
 
+        asset_path = f"{spec.dest_pkg}/{src_path.stem}"
+        opts = _build_fbx_import_options(spec)
+        if unreal.EditorAssetLibrary.does_asset_exist(asset_path):
+            existing = unreal.EditorAssetLibrary.load_asset(asset_path)
+            if existing and isinstance(existing, unreal.StaticMesh):
+                aid = existing.get_editor_property("asset_import_data")
+                if aid is not None and isinstance(aid, unreal.FbxStaticMeshImportData):
+                    aid.set_editor_property("import_uniform_scale", 0.01)
+                    if hasattr(aid, "convert_scene_unit"):
+                        aid.set_editor_property("convert_scene_unit", False)
+                    aid.set_editor_property("vertex_color_import_option", unreal.VertexColorImportOption.REPLACE)
+                    aid.set_editor_property("normal_import_method", unreal.FBXNormalImportMethod.FBXNIM_IMPORT_NORMALS)
+                    aid.set_editor_property("combine_meshes", True)
+                    aid.set_editor_property("auto_generate_collision", False)
+                    aid.set_editor_property("build_nanite", spec.nanite)
+                else:
+                    existing.set_editor_property("asset_import_data", opts.static_mesh_import_data)
+
         task = unreal.AssetImportTask()
         task.filename = str(src_path)
         task.destination_path = spec.dest_pkg
         task.destination_name = src_path.stem
         task.replace_existing = True
+        task.replace_existing_settings = True
         task.automated = True
         task.save = False
-        task.options = _build_fbx_import_options(spec)
+        task.options = opts
         asset_tools.import_asset_tasks([task])
 
-        asset_path = f"{spec.dest_pkg}/{src_path.stem}"
         mesh = unreal.EditorAssetLibrary.load_asset(asset_path)
         if not mesh or not isinstance(mesh, unreal.StaticMesh):
             errors.append(f"Failed to import StaticMesh: {asset_path} (imported_paths={list(task.imported_object_paths)})")
             continue
 
-        # Enforce Nanite setting explicitly (OFF across all 17 meshes per DEC-045)
+        # Enforce Nanite setting explicitly (OFF across all 30 meshes per DEC-045)
         nanite_settings = sm_sub.get_nanite_settings(mesh)
         nanite_settings.enabled = spec.nanite
         sm_sub.set_nanite_settings(mesh, nanite_settings, apply_changes=True)
 
-        # Preserve imported custom split normals on LOD0 (never overwrite upward foliage normals)
-        if spec.preserve_split_normals:
-            _enforce_preserve_split_normals(sm_sub, mesh)
+        # Preserve imported custom split normals & DistanceField scale on LOD0
+        _enforce_lod0_build_settings(sm_sub, mesh, spec.preserve_split_normals, spec.distance_field_scale)
 
-        # Deterministic LOD1 (~45%) / LOD2 (~18%) on trees, bamboo & rocks
+        # Deterministic LOD1 (~45%) / LOD2 (~18%) on trees, willows, bamboo & rocks
         if spec.generate_lods:
             _configure_mesh_lods(sm_sub, mesh)
-            if spec.preserve_split_normals:
-                _enforce_preserve_split_normals(sm_sub, mesh)
+            _enforce_lod0_build_settings(sm_sub, mesh, spec.preserve_split_normals, spec.distance_field_scale)
             lod_count = sm_sub.get_lod_count(mesh)
             if lod_count < 3:
                 errors.append(f"{asset_path}: Expected 3 LODs after reduction, got {lod_count}")
+
+        # Verify post-import bounds against contracted height_m +/- 10% (catch 100x scale bugs immediately)
+        bbox = mesh.get_bounding_box()
+        imported_max_z_m = float(bbox.max.z) / 100.0
+        imported_span_z_m = float(bbox.max.z - bbox.min.z) / 100.0
+        tol_m = spec.expected_height_m * 0.10 + 0.02
+        if abs(imported_max_z_m - spec.expected_height_m) > tol_m and abs(imported_span_z_m - spec.expected_height_m) > tol_m:
+            errors.append(
+                f"{asset_path}: Imported bounds Z mismatch! max_z={imported_max_z_m:.3f}m, "
+                f"span_z={imported_span_z_m:.3f}m vs contracted {spec.expected_height_m:.2f}m +/-10%"
+            )
+        else:
+            unreal.log(
+                f"[ARCH-006] Bounds OK {asset_path}: max_z={imported_max_z_m:.2f}m, "
+                f"min_z={float(bbox.min.z)/100.0:.2f}m (contract={spec.expected_height_m:.2f}m)"
+            )
 
         # Collision profile & verification
         if spec.collision_profile:
@@ -786,13 +600,13 @@ def import_meshes(specs: List[MeshSpec]) -> List[str]:
             simple_count = sm_sub.get_simple_collision_count(mesh)
             convex_count = sm_sub.get_convex_collision_count(mesh)
             if (simple_count + convex_count) == 0:
-                unreal.log_warning(f"[ARCH-014] {asset_path}: 0 custom collision primitives detected after import; adding convex hull.")
+                unreal.log_warning(f"[ARCH-006] {asset_path}: 0 custom collision primitives detected after import; adding convex hull.")
                 sm_sub.set_convex_decomposition_collisions(mesh, 1, 16, 50000)
 
         if not unreal.EditorAssetLibrary.save_loaded_asset(mesh, only_if_is_dirty=False):
             errors.append(f"Failed to save StaticMesh: {asset_path}")
 
-    unreal.log(f"[ARCH-014] Imported & configured {len(specs)} static meshes ({len(errors)} error(s)).")
+    unreal.log(f"[ARCH-006] Imported & configured {len(specs)} static meshes ({len(errors)} error(s)).")
     return errors
 
 
@@ -812,7 +626,6 @@ def import_fonts(specs: List[FontSpec]) -> List[str]:
         face_path = f"{spec.dest_pkg}/{face_name}"
         font_path = f"{spec.dest_pkg}/{spec.asset_name}"
 
-        # 1. Import raw TTF as UFontFace
         task = unreal.AssetImportTask()
         task.filename = str(src_path)
         task.destination_path = spec.dest_pkg
@@ -835,7 +648,6 @@ def import_fonts(specs: List[FontSpec]) -> List[str]:
         if not unreal.EditorAssetLibrary.save_loaded_asset(font_face, only_if_is_dirty=False):
             errors.append(f"Failed to save FontFace: {face_path}")
 
-        # 2. Create or load UFont asset at /Game/UI/Fonts/<AssetName> referencing the UFontFace
         font_asset = unreal.EditorAssetLibrary.load_asset(font_path)
         if font_asset is None or not isinstance(font_asset, unreal.Font):
             if unreal.EditorAssetLibrary.does_asset_exist(font_path):
@@ -861,39 +673,42 @@ def import_fonts(specs: List[FontSpec]) -> List[str]:
             comp.import_text(comp_str)
             font_asset.set_editor_property("composite_font", comp)
         except Exception as exc:  # noqa: BLE001
-            unreal.log_warning(f"[ARCH-014] CompositeFont import_text note on {font_path}: {exc}")
+            unreal.log_warning(f"[ARCH-006] CompositeFont import_text note on {font_path}: {exc}")
 
         if not unreal.EditorAssetLibrary.save_loaded_asset(font_asset, only_if_is_dirty=False):
             errors.append(f"Failed to save UFont: {font_path}")
 
-    unreal.log(f"[ARCH-014] Imported & configured {len(specs)} static fonts ({len(errors)} error(s)).")
+    unreal.log(f"[ARCH-006] Imported & configured {len(specs)} static fonts ({len(errors)} error(s)).")
     return errors
 
 
 def main() -> int:
-    textures, meshes, fonts = build_manifests()
+    include_ui = ("--include-ui" in sys.argv) or (os.environ.get("MURIM_INCLUDE_UI", "").strip() == "1")
+    meshes_only = ("--meshes-only" in sys.argv) or (os.environ.get("MURIM_MESHES_ONLY", "").strip() == "1")
+    textures, meshes, fonts = build_manifests(include_ui=include_ui)
+    if meshes_only:
+        textures = []
+        fonts = []
     total_expected = len(textures) + len(meshes) + len(fonts)
     unreal.log(
-        f"[ARCH-014] Starting headless UE5 batch import: "
+        f"[ARCH-006] Starting headless UE5 batch import (include_ui={include_ui}, meshes_only={meshes_only}): "
         f"{len(textures)} textures, {len(meshes)} meshes, {len(fonts)} fonts ({total_expected} items)."
     )
 
     errors: List[str] = []
-    try:
+    if textures:
         errors.extend(import_textures(textures))
-        errors.extend(import_meshes(meshes))
+    errors.extend(import_meshes(meshes))
+    if fonts:
         errors.extend(import_fonts(fonts))
-    finally:
-        if TEMP_IMPORT_DIR.is_dir():
-            shutil.rmtree(TEMP_IMPORT_DIR, ignore_errors=True)
 
     if errors:
-        unreal.log_error(f"[ARCH-014] Import finished with {len(errors)} error(s):")
+        unreal.log_error(f"[ARCH-006] Import finished with {len(errors)} error(s):")
         for err in errors:
             unreal.log_error(f"  - {err}")
         return 1
 
-    unreal.log(f"[ARCH-014] SUCCESS: All {total_expected} staged deliverables imported and saved cleanly.")
+    unreal.log(f"[ARCH-006] SUCCESS: All {total_expected} staged deliverables imported and saved cleanly.")
     return 0
 
 

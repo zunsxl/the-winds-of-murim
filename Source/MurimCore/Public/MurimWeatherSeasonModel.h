@@ -6,7 +6,7 @@
 
 /**
  * Snapshot of all normalized weather, seasonal, wind, and solar parameters
- * matching MPC_MurimWorldState (v0.1.0-technical-spec.md Art Delivery Contracts).
+ * matching MPC_MurimWorldState (25 scalars + 4 vectors in v0.1.1-technical-spec.md).
  */
 struct MURIMCORE_API FMurimWorldEnvironmentSnapshot
 {
@@ -29,6 +29,15 @@ struct MURIMCORE_API FMurimWorldEnvironmentSnapshot
 	double AutumnLeafFallActive = 0.0;
 	FMurimVec3 SunDirection{0.0, 0.5, 0.866};
 	FMurimVec3 MoonDirection{0.0, -0.5, -0.866};
+	double PuddleFill = 0.0;
+	double MorningMistWeight = 0.0;
+	double SunbeamIntensity = 0.55;
+	double WarmFloraActivity = 1.0;
+	double WarmFloraYellowing = 0.0;
+	double BlossomPetalWeight = 1.0;
+	double SunlitMoteWeight = 1.0;
+	double FireflyWeight = 0.0;
+	double WindGustStrength = 0.279;
 	bool bSimulationPaused = false;
 };
 
@@ -98,7 +107,10 @@ private:
 	void StartBlendTo(EMurimWeatherState NextState);
 	void UpdateSurfaceRates(EMurimSeason Season, double SeasonElapsedDays, double BaseTickSec);
 	void UpdateWetnessAndSnow(EMurimSeason Season, double SeasonElapsedDays, EMurimWeatherState ActiveState);
+	void UpdatePuddleFill(EMurimSeason Season, EMurimWeatherState ActiveState);
 	void UpdateMistAndWind(double MistTarget, double WindTarget, double BaseTickSec);
+	void StepAtmosphericAndAmbientSlews(const FMurimClockModel& Clock, double SpringBlossom);
+	void SnapAtmosphericAndAmbientCurves(const FMurimClockModel& Clock);
 	void ResolveAtmosphericTargets(EMurimWeatherState State, double& OutCloud, double& OutMist, double& OutWind) const;
 	void UpdateSeasonalCurves(const FMurimClockModel& Clock);
 	void UpdateSolarLunarDirections(double TimeOfDay01, double SeasonProgress);

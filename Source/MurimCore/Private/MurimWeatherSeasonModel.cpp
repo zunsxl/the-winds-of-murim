@@ -88,6 +88,134 @@ double ComputeFrostLevel(const FMurimWeatherConfig& Cfg, int32 Year, EMurimSeaso
 	}
 	return 0.0;
 }
+
+double ComputePulse(double Tick, double RiseStart, double RiseEnd, double FallStart, double FallEnd)
+{
+	if (Tick < RiseStart || Tick >= FallEnd)
+	{
+		return 0.0;
+	}
+	if (Tick < RiseEnd)
+	{
+		const double Span = RiseEnd - RiseStart;
+		return Span > 0.0 ? MurimCoreMath::Smoothstep01((Tick - RiseStart) / Span) : 1.0;
+	}
+	if (Tick < FallStart)
+	{
+		return 1.0;
+	}
+	const double Span = FallEnd - FallStart;
+	return Span > 0.0 ? (1.0 - MurimCoreMath::Smoothstep01((Tick - FallStart) / Span)) : 0.0;
+}
+
+double ComputeDuskNightPulse(double Tick)
+{
+	if (Tick >= 1920.0 || Tick < 500.0)
+	{
+		return 1.0;
+	}
+	if (Tick >= 1800.0)
+	{
+		return MurimCoreMath::Smoothstep01((Tick - 1800.0) / 120.0);
+	}
+	if (Tick < 580.0)
+	{
+		return 1.0 - MurimCoreMath::Smoothstep01((Tick - 500.0) / 80.0);
+	}
+	return 0.0;
+}
+
+double ComputeWarmFloraActivity(int32 Year, EMurimSeason Season, double SeasonDays)
+{
+	if (Season == EMurimSeason::Winter)
+	{
+		return 0.0;
+	}
+	if (Season == EMurimSeason::Summer)
+	{
+		return 1.0;
+	}
+	if (Season == EMurimSeason::Autumn)
+	{
+		if (SeasonDays < 3.5)
+		{
+			return 1.0;
+		}
+		return MurimCoreMath::Clamp(1.0 - (SeasonDays - 3.5) / (5.8 - 3.5), 0.0, 1.0);
+	}
+	if (Year >= 2 && SeasonDays < 0.75)
+	{
+		return MurimCoreMath::Clamp(SeasonDays / 0.75, 0.0, 1.0);
+	}
+	return 1.0;
+}
+
+double ComputeWarmFloraYellowing(EMurimSeason Season, double SeasonDays)
+{
+	if (Season == EMurimSeason::Winter)
+	{
+		return 1.0;
+	}
+	if (Season == EMurimSeason::Autumn)
+	{
+		if (SeasonDays < 0.5)
+		{
+			return 0.0;
+		}
+		return MurimCoreMath::Clamp((SeasonDays - 0.5) / (3.8 - 0.5), 0.0, 1.0);
+	}
+	return 0.0;
+}
+
+double ComputeWindGustStrength(const FMurimWeatherConfig& Cfg, double WindStrength, double WindTime)
+{
+	const double Primary = 0.5 + 0.5 * MurimCoreMath::LutSinNormalized(WindTime * 0.105);
+	const double Harmonic = 0.6 + 0.4 * MurimCoreMath::LutSinNormalized(WindTime * 0.067 + 0.31);
+	const double GustWave = 0.35 + 0.65 * Primary * Harmonic;
+	return MurimCoreMath::Clamp(WindStrength * (Cfg.WindGustBaseScale + Cfg.WindGustWaveScale * GustWave), 0.0, 1.0);
+}
+
+struct FAmbientTargets
+{
+	double MorningMist = 0.0;
+	double Sunbeam = 0.0;
+	double BlossomPetal = 0.0;
+	double SunlitMote = 0.0;
+	double Firefly = 0.0;
+};
+
+FAmbientTargets ComputeAmbientTargets(const FMurimWorldEnvironmentSnapshot& Snap, EMurimSeason Season,
+                                      EMurimWeatherState CurrentWeather, double TickInDay, double SpringBlossom)
+{
+	FAmbientTargets Targets;
+	const bool bDryAir = (Snap.RainIntensity < 0.05) && (Snap.SnowIntensity < 0.05);
+	const bool bClearOrMist =
+	    (CurrentWeather == EMurimWeatherState::Clear || CurrentWeather == EMurimWeatherState::OvercastMist);
+	const double ClearMask = MurimCoreMath::Clamp(1.0 - (Snap.CloudCoverage - 0.15) / 0.35, 0.0, 1.0) *
+	                         (1.0 - Snap.RainIntensity) * (1.0 - Snap.SnowIntensity);
+
+	if (Season != EMurimSeason::Winter && CurrentWeather == EMurimWeatherState::Clear && bDryAir)
+	{
+		Targets.MorningMist = ComputePulse(TickInDay, 480.0, 560.0, 660.0, 730.0);
+		Targets.SunlitMote = ClearMask * ComputePulse(TickInDay, 500.0, 560.0, 1940.0, 2000.0);
+	}
+
+	const double GoldenHour =
+	    ComputePulse(TickInDay, 490.0, 540.0, 660.0, 710.0) + ComputePulse(TickInDay, 1790.0, 1840.0, 1960.0, 2010.0);
+	const double DayShaft = ComputePulse(TickInDay, 700.0, 740.0, 1760.0, 1800.0);
+	const double RawSunbeam = (0.85 * GoldenHour > 0.55 * DayShaft) ? (0.85 * GoldenHour) : (0.55 * DayShaft);
+	Targets.Sunbeam = ClearMask * RawSunbeam;
+
+	if (Season == EMurimSeason::Spring && bClearOrMist && bDryAir)
+	{
+		Targets.BlossomPetal = SpringBlossom;
+	}
+	if ((Season == EMurimSeason::Spring || Season == EMurimSeason::Summer) && bClearOrMist && bDryAir)
+	{
+		Targets.Firefly = ComputeDuskNightPulse(TickInDay);
+	}
+	return Targets;
+}
 } // namespace
 
 FMurimWeatherSeasonModel::FMurimWeatherSeasonModel(const FMurimWeatherConfig& InConfig, uint64 InWorldSeed)
@@ -115,6 +243,16 @@ void FMurimWeatherSeasonModel::ResetToSessionStart(uint64 InWorldSeed)
 	Snapshot.WindDirection = MurimCoreMath::Normalize2D(Config.WindPrevailingX, Config.WindPrevailingY);
 	Snapshot.SpringBlossomWeight = 1.0;
 	Snapshot.SeasonalFoliageTint = Config.SeasonalTintSpring;
+	const FAmbientTargets Targets =
+	    ComputeAmbientTargets(Snapshot, EMurimSeason::Spring, CurrentWeather, 750.0, Snapshot.SpringBlossomWeight);
+	Snapshot.MorningMistWeight = Targets.MorningMist;
+	Snapshot.SunbeamIntensity = Targets.Sunbeam;
+	Snapshot.WarmFloraActivity = 1.0;
+	Snapshot.WarmFloraYellowing = 0.0;
+	Snapshot.BlossomPetalWeight = Targets.BlossomPetal;
+	Snapshot.SunlitMoteWeight = Targets.SunlitMote;
+	Snapshot.FireflyWeight = Targets.Firefly;
+	Snapshot.WindGustStrength = ComputeWindGustStrength(Config, Snapshot.WindStrength, Snapshot.WindTime);
 	UpdateSolarLunarDirections(Snapshot.TimeOfDay01, Snapshot.SeasonProgress);
 }
 
@@ -122,6 +260,7 @@ void FMurimWeatherSeasonModel::ConfigureForTitleScreen(const FMurimClockModel& T
 {
 	ResetToSessionStart(Config.DefaultWorldSeed);
 	UpdateSeasonalCurves(TitleClock);
+	SnapAtmosphericAndAmbientCurves(TitleClock);
 	Snapshot.bSimulationPaused = true;
 }
 
@@ -176,6 +315,9 @@ void FMurimWeatherSeasonModel::ForceWeatherImmediate(EMurimWeatherState NewState
 	Snapshot.WindStrength = TargetWind;
 	Snapshot.Wetness = (NewState == EMurimWeatherState::Rain) ? 1.0 : 0.0;
 	Snapshot.SnowCover = (NewState == EMurimWeatherState::Snow) ? 1.0 : 0.0;
+	const bool bIsWinter = (Snapshot.SeasonIndex == static_cast<int32>(EMurimSeason::Winter));
+	Snapshot.PuddleFill = (NewState == EMurimWeatherState::Rain && !bIsWinter) ? 1.0 : 0.0;
+	Snapshot.WindGustStrength = ComputeWindGustStrength(Config, Snapshot.WindStrength, Snapshot.WindTime);
 }
 
 void FMurimWeatherSeasonModel::SyncAfterClockOverride(const FMurimClockModel& Clock)
@@ -192,6 +334,7 @@ void FMurimWeatherSeasonModel::SyncAfterClockOverride(const FMurimClockModel& Cl
 	else
 	{
 		Snapshot.Wetness = 0.0;
+		Snapshot.PuddleFill = 0.0;
 		if (CurrentWeather == EMurimWeatherState::Rain || TargetWeather == EMurimWeatherState::Rain)
 		{
 			ForceWeatherImmediate(EMurimWeatherState::OvercastMist);
@@ -199,6 +342,7 @@ void FMurimWeatherSeasonModel::SyncAfterClockOverride(const FMurimClockModel& Cl
 	}
 	Snapshot.bSimulationPaused = Clock.IsPaused();
 	UpdateSeasonalCurves(Clock);
+	SnapAtmosphericAndAmbientCurves(Clock);
 }
 
 void FMurimWeatherSeasonModel::StepOneTick(const FMurimClockModel& Clock, uint64 SimTickIndex)
@@ -210,7 +354,8 @@ void FMurimWeatherSeasonModel::StepOneTick(const FMurimClockModel& Clock, uint64
 	Snapshot.RainIntensity = LiveWeights[StateToIndex(EMurimWeatherState::Rain)];
 	Snapshot.SnowIntensity = LiveWeights[StateToIndex(EMurimWeatherState::Snow)];
 
-	UpdateSurfaceRates(Season, Clock.GetSeasonElapsedDays(), Clock.GetConfig().BaseTickSeconds);
+	const double SeasonDays = Clock.GetSeasonElapsedDays();
+	UpdateSurfaceRates(Season, SeasonDays, Clock.GetConfig().BaseTickSeconds);
 
 	const int32 CycleTicks = Config.WindCycleTicks > 0 ? Config.WindCycleTicks : 7200;
 	const double Phase01 =
@@ -221,6 +366,9 @@ void FMurimWeatherSeasonModel::StepOneTick(const FMurimClockModel& Clock, uint64
 	const double RotX = Config.WindPrevailingX * CosOsc - Config.WindPrevailingY * SinOsc;
 	const double RotY = Config.WindPrevailingX * SinOsc + Config.WindPrevailingY * CosOsc;
 	Snapshot.WindDirection = MurimCoreMath::Normalize2D(RotX, RotY);
+
+	const double SpringBlossom = ComputeSpringBlossom(Config, Clock.GetYear(), Season, SeasonDays);
+	StepAtmosphericAndAmbientSlews(Clock, SpringBlossom);
 }
 
 void FMurimWeatherSeasonModel::ApplyCrossSeasonGuard(EMurimSeason Season)
@@ -367,7 +515,32 @@ void FMurimWeatherSeasonModel::UpdateSurfaceRates(EMurimSeason Season, double Se
 	Snapshot.CloudCoverage = MurimCoreMath::MoveTowards(Snapshot.CloudCoverage, CloudTarget, Config.CloudSlewPerTick);
 
 	UpdateWetnessAndSnow(Season, SeasonElapsedDays, ActiveState);
+	UpdatePuddleFill(Season, ActiveState);
 	UpdateMistAndWind(MistTarget, WindTarget, BaseTickSec);
+}
+
+void FMurimWeatherSeasonModel::UpdatePuddleFill(EMurimSeason Season, EMurimWeatherState ActiveState)
+{
+	if (Season == EMurimSeason::Winter)
+	{
+		Snapshot.PuddleFill = MurimCoreMath::Clamp(Snapshot.PuddleFill - Config.PuddleLossWinterPerTick, 0.0, 1.0);
+		return;
+	}
+	if (Snapshot.RainIntensity > 0.10 && Snapshot.Wetness >= Config.PuddleMinWetness)
+	{
+		const double Gain = Config.PuddleGainRainPerTick * Snapshot.RainIntensity;
+		Snapshot.PuddleFill = MurimCoreMath::Clamp(Snapshot.PuddleFill + Gain, 0.0, 1.0);
+		return;
+	}
+	if (ActiveState == EMurimWeatherState::OvercastMist)
+	{
+		Snapshot.PuddleFill = MurimCoreMath::Clamp(Snapshot.PuddleFill - Config.PuddleLossMistPerTick, 0.0, 1.0);
+		return;
+	}
+	if (ActiveState == EMurimWeatherState::Clear)
+	{
+		Snapshot.PuddleFill = MurimCoreMath::Clamp(Snapshot.PuddleFill - Config.PuddleLossClearPerTick, 0.0, 1.0);
+	}
 }
 
 void FMurimWeatherSeasonModel::UpdateWetnessAndSnow(EMurimSeason Season, double SeasonElapsedDays,
@@ -416,6 +589,37 @@ void FMurimWeatherSeasonModel::UpdateMistAndWind(double MistTarget, double WindT
 	    BaseTickSec * (Config.WindTimeBaseScale + Config.WindTimeStrengthScale * Snapshot.WindStrength);
 }
 
+void FMurimWeatherSeasonModel::StepAtmosphericAndAmbientSlews(const FMurimClockModel& Clock, double SpringBlossom)
+{
+	const double TickInDay = Clock.GetNormalizedTimeOfDay() * static_cast<double>(Clock.GetConfig().TicksPerGameDay);
+	const FAmbientTargets Targets =
+	    ComputeAmbientTargets(Snapshot, Clock.GetSeason(), CurrentWeather, TickInDay, SpringBlossom);
+
+	Snapshot.MorningMistWeight =
+	    MurimCoreMath::MoveTowards(Snapshot.MorningMistWeight, Targets.MorningMist, Config.MorningMistSlewPerTick);
+	Snapshot.SunbeamIntensity =
+	    MurimCoreMath::MoveTowards(Snapshot.SunbeamIntensity, Targets.Sunbeam, Config.SunbeamSlewPerTick);
+	Snapshot.BlossomPetalWeight =
+	    MurimCoreMath::MoveTowards(Snapshot.BlossomPetalWeight, Targets.BlossomPetal, Config.AmbientSlewPerTick);
+	Snapshot.SunlitMoteWeight =
+	    MurimCoreMath::MoveTowards(Snapshot.SunlitMoteWeight, Targets.SunlitMote, Config.AmbientSlewPerTick);
+	Snapshot.FireflyWeight =
+	    MurimCoreMath::MoveTowards(Snapshot.FireflyWeight, Targets.Firefly, Config.AmbientSlewPerTick);
+}
+
+void FMurimWeatherSeasonModel::SnapAtmosphericAndAmbientCurves(const FMurimClockModel& Clock)
+{
+	const double TickInDay = Clock.GetNormalizedTimeOfDay() * static_cast<double>(Clock.GetConfig().TicksPerGameDay);
+	const FAmbientTargets Targets =
+	    ComputeAmbientTargets(Snapshot, Clock.GetSeason(), CurrentWeather, TickInDay, Snapshot.SpringBlossomWeight);
+
+	Snapshot.MorningMistWeight = Targets.MorningMist;
+	Snapshot.SunbeamIntensity = Targets.Sunbeam;
+	Snapshot.BlossomPetalWeight = Targets.BlossomPetal;
+	Snapshot.SunlitMoteWeight = Targets.SunlitMote;
+	Snapshot.FireflyWeight = Targets.Firefly;
+}
+
 void FMurimWeatherSeasonModel::UpdateSeasonalCurves(const FMurimClockModel& Clock)
 {
 	const EMurimSeason Season = Clock.GetSeason();
@@ -428,6 +632,9 @@ void FMurimWeatherSeasonModel::UpdateSeasonalCurves(const FMurimClockModel& Cloc
 	Snapshot.FrostLevel = ComputeFrostLevel(Config, Clock.GetYear(), Season, SeasonDays);
 	Snapshot.DeciduousBareness = ComputeDeciduousBareness(Config, Clock.GetYear(), Season, SeasonDays, DaysPerSeason);
 	Snapshot.SpringBlossomWeight = ComputeSpringBlossom(Config, Clock.GetYear(), Season, SeasonDays);
+	Snapshot.WarmFloraActivity = ComputeWarmFloraActivity(Clock.GetYear(), Season, SeasonDays);
+	Snapshot.WarmFloraYellowing = ComputeWarmFloraYellowing(Season, SeasonDays);
+	Snapshot.WindGustStrength = ComputeWindGustStrength(Config, Snapshot.WindStrength, Snapshot.WindTime);
 
 	const double P = Snapshot.SeasonProgress;
 	if (P < 1.0)

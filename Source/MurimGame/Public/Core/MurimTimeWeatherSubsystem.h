@@ -56,6 +56,15 @@ public:
 	void AdvanceTimeTicks(uint64 TicksToAdvance);
 	void ForceClockState(int32 Year, EMurimSeason Season, int32 DayOfSeason, int32 TickInDay);
 	void ForceWeather(EMurimWeatherState TargetState, bool bImmediate);
+	UNiagaraComponent* GetBoundVfxComponent(FName SceneTag) const;
+	AActor* GetBoundCanopyShaftsActor() const
+	{
+		return CachedCanopyShaftsActor.Get();
+	}
+	uint64 GetLocalFogDirtyUpdateCount() const
+	{
+		return LocalFogDirtyUpdateCount;
+	}
 #endif
 
 	const FMurimClockModel& GetClockModel() const
@@ -122,14 +131,29 @@ public:
 	}
 
 private:
+	enum class EVfxSlot : uint8
+	{
+		ValleyMist = 0,
+		Rain,
+		Snow,
+		AutumnLeaves,
+		BlossomPetals,
+		SunlitMotes,
+		Fireflies,
+		WindGust,
+		Count
+	};
+	static constexpr int32 VfxSlotCount = static_cast<int32>(EVfxSlot::Count);
+
 	void RefreshSnapshotsAndOutputs();
+	void ResetCachedSceneBindings(bool bResetDirtyCounter);
 	void BindWorldActor(AActor* Actor);
 	void BuildMpcSnapshot();
 	void PushSnapshotToMpc();
 	void UpdateLightingAndVfx();
+	void DriveLocalFogVolumes(float DayWeight, float DawnWeight, float DuskWeight, float NightWeight);
 	void UpdateVfxLocation(UNiagaraComponent* Comp, const FVector& TargetLoc) const;
-	void UpdateNiagaraSystem(UNiagaraComponent* Comp, float SpawnRateScale, float SimSpeed,
-	                         const FVector& WindVec) const;
+	void UpdateNiagaraSystem(EVfxSlot Slot, float SpawnRateScale, float SimSpeed, const FVector& WindVec);
 	void DeactivateInactiveWeatherVfx() const;
 	AMurimCameraRig* ResolveCameraRigCached();
 	void HandleApplicationDeactivated();
@@ -153,19 +177,33 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<UMaterialParameterCollectionInstance> CachedMpcInstance = nullptr;
 
+	struct FLocalFogCacheState
+	{
+		bool bValid = false;
+		float RadialExtinction = 0.0f;
+		float HeightExtinction = 0.0f;
+		FLinearColor Albedo = FLinearColor::Black;
+	};
+
+	struct FVfxPushCache
+	{
+		bool bValid = false;
+		float SpawnRateScale = 0.0f;
+		float SimSpeed = 0.0f;
+		FVector WindVec = FVector::ZeroVector;
+	};
+
 	TWeakObjectPtr<ADirectionalLight> CachedSunLight;
 	TWeakObjectPtr<ADirectionalLight> CachedMoonLight;
 	TWeakObjectPtr<ASkyLight> CachedSkyLight;
 	TWeakObjectPtr<AExponentialHeightFog> CachedHeightFog;
 	TWeakObjectPtr<AMurimCameraRig> CachedCameraRig;
-	TWeakObjectPtr<UNiagaraComponent> CachedValleyMistVfx;
-	TWeakObjectPtr<UNiagaraComponent> CachedRainVfx;
-	TWeakObjectPtr<UNiagaraComponent> CachedSnowVfx;
-	TWeakObjectPtr<UNiagaraComponent> CachedAutumnLeavesVfx;
-	TWeakObjectPtr<UNiagaraComponent> CachedSpringPetalsVfx;
-	TWeakObjectPtr<UNiagaraComponent> CachedWindGustsVfx;
-	TWeakObjectPtr<UNiagaraComponent> CachedFirefliesVfx;
+	TWeakObjectPtr<AActor> CachedCanopyShaftsActor;
+	TWeakObjectPtr<UNiagaraComponent> CachedVfxComps[VfxSlotCount];
+	FVfxPushCache CachedVfxState[VfxSlotCount];
 	TArray<TWeakObjectPtr<ULocalFogVolumeComponent>> CachedLocalFogVolumes;
+	FLocalFogCacheState CachedLocalFogState;
+	uint64 LocalFogDirtyUpdateCount = 0;
 
 	FMurimMpcParameterSnapshot CachedMpcSnapshot;
 	FMurimMpcParameterSnapshot LastPushedMpcSnapshot;
