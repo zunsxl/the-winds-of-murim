@@ -1,23 +1,22 @@
 #!/usr/bin/env python3
-"""Headless UE 5.8 Home Valley World Assembly Script (v0.1.1 / ARCH-007 / DEC-056).
+"""Headless UE 5.8 Home Valley World Assembly Script (v0.1.2 / ARCH-004 / DEC-058..DEC-060).
 
-Idempotently builds and saves (100% inside ARCH-007 Owns boundaries):
+Idempotently builds and saves (100% inside ARCH-004 Owns boundaries):
   - WorldPartition OFPA Level /Game/Maps/L_HomeValley
     (Content/Maps/L_HomeValley.umap, Content/__ExternalActors__/Maps/L_HomeValley/,
      Content/__ExternalObjects__/Maps/L_HomeValley/)
   - Native 2521x2521 (1.0 m XY, ZScale=100.0, 20x20 components, 5x5 proxies)
-    WorldPartition ALandscape imported via
-    unreal.MurimLandscapeImportLibrary.import_home_valley_landscape(...)
+    WorldPartition ALandscape (cast_dynamic_shadow=True per ARCH-004 / PA-02)
+    imported via unreal.MurimLandscapeImportLibrary.import_home_valley_landscape(...)
     from Staging/Terrain/T_HomeValley_H16.png and all 5 biome weightmasks
     (Meadow, Bench, Rock, Woodland, Streambed), bound to /Game/Core/M_MurimLandscape
-    (which routes split LandscapeGrassOutput LGT_MeadowGrass / LGT_ClearingTurf /
-    LGT_WoodlandUnderstory <= 160 m cull and RVT_HomeValley_{Surface,Height})
-    and MurimTerrain collision profile (ECC_MurimTerrain).
+    (LB_HEIGHT_BLEND + triplanar steep slopes + LGT_* WPO disable 8500 cm +
+    RVT_HomeValley_{Surface,Height} tile_count=9/8) and MurimTerrain collision.
   - 2 aligned RuntimeVirtualTextureVolume actors (RVT_HomeValley_Surface,
     RVT_HomeValley_Height) covering the 2520 m valley.
   - Single 3-tier overlapping distant mountain peak ring SM_HorizonRidgeRing
-    (MI_HorizonRidge; removes 45a5062's duplicate SM_HorizonRidgeRing_Far per DEC-056)
-    plus drifting distant perimeter ridge cloud-banks SM_RidgeCloudBank_01 (MI_RidgeCloud).
+    (MI_HorizonRidge) plus drifting distant perimeter ridge cloud-banks
+    SM_RidgeCloudBank_01 (MI_RidgeCloud).
   - DataLayerAsset definitions under /Game/Maps/L_HomeValley/DataLayers/:
     DL_TerrainWater, DL_FoliageRocks, DL_LightingVFX
   - Exact 1:1 world-aligned upgraded water meshes:
@@ -25,25 +24,22 @@ Idempotently builds and saves (100% inside ARCH-007 Owns boundaries):
     with zero terrain poke-through and irregular non-linear stream boulder foam placement.
   - All 8 PCG biome scatter graphs under /Game/Environment/PCG/:
     PCG_ValleyDeciduous, PCG_MountainPines, PCG_BambooGroves, PCG_WeepingWillows,
-    PCG_ValleyGroundcover (wildflowers, shoreline reeds, understory shrubs ONLY —
-    zero duplicate grass against LandscapeGrassOutput per DEC-056),
-    PCG_RocksOutcrops (all 6 cliff/boulder/scree variants),
-    PCG_WoodlandDebris (ferns, fallen logs, ground stones, shoreline cobbles),
+    PCG_ValleyGroundcover (wildflowers, shoreline reeds, understory shrubs ONLY),
+    PCG_RocksOutcrops (all 6 Nanite cliff/boulder/scree variants),
+    PCG_WoodlandDebris (ferns + 3 Nanite solid debris variants),
     PCG_AquaticFlora (calm-pool floating water-lilies & submerged rushes).
-  - Deterministic biome/analysis-masked HISMC/ISM instances (4 CPD floats:
-    CPD[0]=PerInstancePhase, CPD[1]=BlossomCapableFlag, CPD[2]=SlopeSnowBias,
-    CPD[3]=ClearingTurfFactor) honoring DEC-043/DEC-044 clearings, EC-19 dormancy,
-    EC-20 clearing transitions, and DEC-052/DEC-056 budgets.
-  - Upgraded lighting & atmosphere rig:
-    MurimSun (3 CSM + 2 Far Shadows + Volumetric Shadow + dynamic light shafts),
-    MurimCanopyShafts (subtle sunlit canopy shaft cards in wooded groves),
-    MurimMoon (Night water specular), SkyAtmosphere, Movable SkyLight
-    (real_time_capture=False), VolumetricCloud (MI_SkyCloud_HomeValley),
-    Volumetric MurimHeightFog + 4 tagged MurimLocalFog pockets (NaturalPool,
-    UpperGorge, SouthSaddle, SectFlank), calibrated EV100 [+0.35, +2.80]
-    ACES/LUT PostProcessVolume (T_LUT_MurimShanshui, DEC-055 Option B), and
-    all 8 contracted tagged native Niagara VFX actors (ART-009 + ART-019) anchored
-    strictly to their contracted zones (zero buildings, roads, people, or wildlife).
+  - Deterministic biome/analysis-masked HISMC/ISM instances (4 CPD floats) with
+    PA-02 WorldPositionOffsetDisableDistance (11000 cm trees/bamboo/willows,
+    8500 cm groundcover/ferns/aquatic) and cast_contact_shadow=True on rocks,
+    solid debris, trees, and understory shrubs.
+  - Upgraded v0.1.2 lighting & atmosphere rig:
+    MurimSun (3 CSM + 2 Far Shadows + Volumetric Shadow + ContactShadowLength=0.045),
+    MurimCanopyShafts, MurimMoon (LightSourceAngle=1.8 deg), SkyAtmosphere,
+    Movable time-sliced SkyLight (real_time_capture=True, LowerHemisphereIsSolidColor=True),
+    VolumetricCloud (MI_SkyCloud_HomeValley), Volumetric MurimHeightFog + 4 tagged
+    MurimLocalFog pockets, native floating-point HDR ACES PostProcessVolume
+    (ColorGradingIntensity=0.0 retiring 8-bit LUT banding, EV100 [+0.35, +2.80]),
+    and all 8 contracted tagged native Niagara VFX actors (ART-009 + ART-019).
 
 Execution (from repo root via .env.local — requires GPU RHI without -nullrhi
 so UE 5.8 Landscape edit-layer heightmap/weightmap GPU merge executes cleanly):
@@ -364,10 +360,174 @@ class TerrainFieldSampler:
 # Asset & World Helpers
 # ---------------------------------------------------------------------------
 
+def _set_required_editor_property(obj, prop: str, val, label: str) -> None:
+    """Set a contracted UE5 editor property and raise immediately if unsupported."""
+    try:
+        obj.set_editor_property(prop, val)
+    except Exception as exc:  # noqa: BLE001
+        raise RuntimeError(f"Failed to set required property '{prop}={val}' on {label}: {exc}") from exc
+
+
+def _configure_non_shadow_static_mesh(
+    comp,
+    sm: unreal.StaticMesh,
+    mat: unreal.MaterialInterface,
+    *,
+    reverse_culling: bool | None = None,
+) -> None:
+    """Configure a non-colliding, non-shadowing static mesh component (horizon, water, sky dome)."""
+    comp.set_static_mesh(sm)
+    comp.set_material(0, mat)
+    comp.set_collision_profile_name("NoCollision")
+    comp.set_editor_property("mobility", unreal.ComponentMobility.STATIC)
+    comp.set_editor_property("cast_shadow", False)
+    if reverse_culling is not None:
+        comp.set_editor_property("reverse_culling", reverse_culling)
+    for prop, val in (("affect_distance_field_lighting", False), ("affect_dynamic_indirect_lighting", False)):
+        try:
+            comp.set_editor_property(prop, val)
+        except Exception:  # noqa: BLE001
+            pass
+
+
+def _set_static_vsm_cache(comp) -> None:
+    """Mark static zero-WPO geometry for persistent VSM shadow page caching."""
+    if hasattr(unreal, "ShadowCacheInvalidationBehavior"):
+        try:
+            comp.set_editor_property(
+                "shadow_cache_invalidation_behavior",
+                unreal.ShadowCacheInvalidationBehavior.STATIC,
+            )
+        except Exception:  # noqa: BLE001
+            pass
+
+
+def build_night_sky_dome_material() -> unreal.Material:
+    """Build unlit masked IsSky material in Content/Environment/Lighting/ for Night real-time SkyLight fill.
+
+    Masked completely out (OpacityMask = 0.0) during Day/Dawn/Dusk (SunDirection.Z >= 0.08) so daytime
+    and twilight SkyLight capture pure physical SkyAtmosphere. At Night (SunDirection.Z < 0.08),
+    adds a cool silver-slate alpine night sky gradient over SkyAtmosphereViewLuminance so real-time
+    SkyLight capture retains readable Night terrain/bank fill (including Overcast Night).
+    Uses zero MaterialExpressionTime nodes (T-ENG-17 safe).
+    """
+    mpc = _load_required("/Game/Core/MPC_MurimWorldState")
+    mat = _load_or_create(LIGHTING_DIR, "M_MurimNightSkyDome", unreal.Material, unreal.MaterialFactoryNew())
+    MEL.delete_all_material_expressions(mat)
+    mat.set_editor_property("blend_mode", unreal.BlendMode.BLEND_MASKED)
+    mat.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
+    mat.set_editor_property("two_sided", True)
+    mat.set_editor_property("opacity_mask_clip_value", 0.01)
+    _set_required_editor_property(mat, "is_sky", True, "M_MurimNightSkyDome")
+
+    def _expr(cls, x: int, y: int):
+        return MEL.create_material_expression(mat, cls, x, y)
+
+    sun_param = _expr(unreal.MaterialExpressionCollectionParameter, -900, -160)
+    sun_param.set_editor_property("collection", mpc)
+    sun_param.set_editor_property("parameter_name", "SunDirection")
+
+    sun_z = _expr(unreal.MaterialExpressionComponentMask, -680, -160)
+    sun_z.set_editor_property("r", False)
+    sun_z.set_editor_property("g", False)
+    sun_z.set_editor_property("b", True)
+    sun_z.set_editor_property("a", False)
+    MEL.connect_material_expressions(sun_param, "", sun_z, "")
+
+    # night_mask = saturate((0.08 - SunDirection.Z) / 0.20)
+    c_thresh = _expr(unreal.MaterialExpressionConstant, -680, -260)
+    c_thresh.set_editor_property("r", 0.08)
+    sub_z = _expr(unreal.MaterialExpressionSubtract, -480, -200)
+    MEL.connect_material_expressions(c_thresh, "", sub_z, "A")
+    MEL.connect_material_expressions(sun_z, "", sub_z, "B")
+
+    c_inv_span = _expr(unreal.MaterialExpressionConstant, -480, -80)
+    c_inv_span.set_editor_property("r", 5.0)
+    mul_span = _expr(unreal.MaterialExpressionMultiply, -300, -160)
+    MEL.connect_material_expressions(sub_z, "", mul_span, "A")
+    MEL.connect_material_expressions(c_inv_span, "", mul_span, "B")
+
+    night_mask = _expr(unreal.MaterialExpressionSaturate, -140, -160)
+    MEL.connect_material_expressions(mul_span, "", night_mask, "")
+
+    # Overcast Night compensation (1.0 + 1.25 * CloudCoverage) to balance lower SkyLight/Moon intensity
+    cloud_param = _expr(unreal.MaterialExpressionCollectionParameter, -900, 20)
+    cloud_param.set_editor_property("collection", mpc)
+    cloud_param.set_editor_property("parameter_name", "CloudCoverage")
+    c_cloud_boost = _expr(unreal.MaterialExpressionConstant, -680, 100)
+    c_cloud_boost.set_editor_property("r", 1.25)
+    mul_cloud = _expr(unreal.MaterialExpressionMultiply, -480, 40)
+    MEL.connect_material_expressions(cloud_param, "", mul_cloud, "A")
+    MEL.connect_material_expressions(c_cloud_boost, "", mul_cloud, "B")
+    c_one = _expr(unreal.MaterialExpressionConstant, -480, -20)
+    c_one.set_editor_property("r", 1.0)
+    overcast_scale = _expr(unreal.MaterialExpressionAdd, -300, 20)
+    MEL.connect_material_expressions(c_one, "", overcast_scale, "A")
+    MEL.connect_material_expressions(mul_cloud, "", overcast_scale, "B")
+
+    # Sky ray elevation: up_z = saturate(-CameraVectorWS.Z)
+    cam_vec = _expr(unreal.MaterialExpressionCameraVectorWS, -900, 240)
+    cam_z = _expr(unreal.MaterialExpressionComponentMask, -680, 240)
+    cam_z.set_editor_property("r", False)
+    cam_z.set_editor_property("g", False)
+    cam_z.set_editor_property("b", True)
+    cam_z.set_editor_property("a", False)
+    MEL.connect_material_expressions(cam_vec, "", cam_z, "")
+
+    c_neg1 = _expr(unreal.MaterialExpressionConstant, -680, 340)
+    c_neg1.set_editor_property("r", -1.0)
+    neg_z = _expr(unreal.MaterialExpressionMultiply, -480, 260)
+    MEL.connect_material_expressions(cam_z, "", neg_z, "A")
+    MEL.connect_material_expressions(c_neg1, "", neg_z, "B")
+    up_z = _expr(unreal.MaterialExpressionSaturate, -300, 260)
+    MEL.connect_material_expressions(neg_z, "", up_z, "")
+
+    # Horizon (cool misty silver-slate) -> Zenith (deep alpine night indigo)
+    col_horizon = _expr(unreal.MaterialExpressionConstant3Vector, -520, 420)
+    col_horizon.set_editor_property("constant", unreal.LinearColor(0.24, 0.30, 0.42, 1.0))
+    col_zenith = _expr(unreal.MaterialExpressionConstant3Vector, -520, 560)
+    col_zenith.set_editor_property("constant", unreal.LinearColor(0.11, 0.16, 0.26, 1.0))
+    sky_grad = _expr(unreal.MaterialExpressionLinearInterpolate, -140, 440)
+    MEL.connect_material_expressions(col_horizon, "", sky_grad, "A")
+    MEL.connect_material_expressions(col_zenith, "", sky_grad, "B")
+    MEL.connect_material_expressions(up_z, "", sky_grad, "Alpha")
+
+    p_intensity = _expr(unreal.MaterialExpressionScalarParameter, -140, 620)
+    p_intensity.set_editor_property("parameter_name", "NightIntensity")
+    p_intensity.set_editor_property("default_value", 1.0)
+
+    mul_w1 = _expr(unreal.MaterialExpressionMultiply, 40, -60)
+    MEL.connect_material_expressions(night_mask, "", mul_w1, "A")
+    MEL.connect_material_expressions(overcast_scale, "", mul_w1, "B")
+
+    mul_w2 = _expr(unreal.MaterialExpressionMultiply, 180, 80)
+    MEL.connect_material_expressions(mul_w1, "", mul_w2, "A")
+    MEL.connect_material_expressions(p_intensity, "", mul_w2, "B")
+
+    night_emissive = _expr(unreal.MaterialExpressionMultiply, 320, 220)
+    MEL.connect_material_expressions(sky_grad, "", night_emissive, "A")
+    MEL.connect_material_expressions(mul_w2, "", night_emissive, "B")
+
+    if hasattr(unreal, "MaterialExpressionSkyAtmosphereViewLuminance"):
+        atmo_lum = _expr(unreal.MaterialExpressionSkyAtmosphereViewLuminance, 180, 380)
+        final_emissive = _expr(unreal.MaterialExpressionAdd, 480, 260)
+        MEL.connect_material_expressions(atmo_lum, "", final_emissive, "A")
+        MEL.connect_material_expressions(night_emissive, "", final_emissive, "B")
+    else:
+        final_emissive = night_emissive
+
+    MEL.connect_material_property(final_emissive, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+    MEL.connect_material_property(night_mask, "", unreal.MaterialProperty.MP_OPACITY_MASK)
+
+    MEL.recompile_material(mat)
+    _save_asset(mat, f"{LIGHTING_DIR}/M_MurimNightSkyDome")
+    return mat
+
+
 def _load_required(path: str):
     obj = EAL.load_asset(path)
     if obj is None:
-        raise RuntimeError(f"Required asset missing: {path} (run ARCH-006 import & build_materials_vfx first)")
+        raise RuntimeError(f"Required asset missing: {path} (run ARCH-003 import & build_materials_vfx first)")
     return obj
 
 
@@ -426,7 +586,7 @@ def purge_legacy_workarounds() -> None:
             shutil.rmtree(ofpa_dir, ignore_errors=True)
             removed.append(ofpa_rel.as_posix())
 
-    unreal.log(f"[ARCH-007] Legacy & OFPA cleanup complete (removed={removed}).")
+    unreal.log(f"[ARCH-004] Legacy & OFPA cleanup complete (removed={removed}).")
 
 
 # ---------------------------------------------------------------------------
@@ -452,7 +612,7 @@ def build_data_layer_assets() -> None:
         except Exception:  # noqa: BLE001
             pass
         _save_asset(dl_asset, f"{DATA_LAYERS_DIR}/{dl_name}")
-    unreal.log(f"[ARCH-007] Built Data Layer assets under {DATA_LAYERS_DIR}.")
+    unreal.log(f"[ARCH-004] Built Data Layer assets under {DATA_LAYERS_DIR}.")
 
 
 # ---------------------------------------------------------------------------
@@ -502,7 +662,7 @@ def build_native_landscape_and_horizon(
             for prop, val in (
                 ("cast_shadow", True),
                 ("cast_dynamic_shadow", landscape_cast_dynamic_shadow),
-                ("cast_far_shadow", True),
+                ("cast_far_shadow", not landscape_cast_dynamic_shadow),
                 ("affect_distance_field_lighting", True),
             ):
                 try:
@@ -513,7 +673,7 @@ def build_native_landscape_and_horizon(
                 for prop, val in (
                     ("cast_shadow", True),
                     ("cast_dynamic_shadow", landscape_cast_dynamic_shadow),
-                    ("cast_far_shadow", True),
+                    ("cast_far_shadow", not landscape_cast_dynamic_shadow),
                     ("cast_contact_shadow", False),
                     ("affect_distance_field_lighting", True),
                 ):
@@ -521,6 +681,7 @@ def build_native_landscape_and_horizon(
                         lcomp.set_editor_property(prop, val)
                     except Exception:  # noqa: BLE001
                         pass
+                _set_static_vsm_cache(lcomp)
             if cls_name == "LandscapeStreamingProxy":
                 proxy_count += 1
                 _org, ext = actor.get_actor_bounds(False)
@@ -551,7 +712,7 @@ def build_native_landscape_and_horizon(
         if rvt_comp is None:
             raise RuntimeError(f"Missing virtual_texture_component on {rvt_vol.get_actor_label()}")
         rvt_comp.set_editor_property("virtual_texture", rvt_asset)
-    unreal.log(f"[ARCH-007] Bound {len(rvt_assets)} RuntimeVirtualTexture volumes across Home Valley.")
+    unreal.log(f"[ARCH-004] Bound {len(rvt_assets)} RuntimeVirtualTexture volumes across Home Valley.")
 
     if max_proxy_z_ext < 500.0:
         raise RuntimeError(
@@ -572,9 +733,9 @@ def build_native_landscape_and_horizon(
         pass
 
     unreal.log(
-        f"[ARCH-007] Imported native 2521x2521 WorldPartition ALandscape ({landscape.get_actor_label()}, "
+        f"[ARCH-004] Imported native 2521x2521 WorldPartition ALandscape ({landscape.get_actor_label()}, "
         f"{proxy_count} proxies, M_MurimLandscape, {COLLISION_PROFILE_TERRAIN}, "
-        f"cast_dynamic_shadow={landscape_cast_dynamic_shadow}, cast_far_shadow=True)."
+        f"cast_dynamic_shadow={landscape_cast_dynamic_shadow}, cast_far_shadow={not landscape_cast_dynamic_shadow})."
     )
 
     # Single 3-tier overlapping distant peak ring SM_HorizonRidgeRing (DEC-056: NO duplicate SM_HorizonRidgeRing_Far!)
@@ -595,16 +756,7 @@ def build_native_landscape_and_horizon(
     horizon_actor.set_actor_scale3d(unreal.Vector(h_scale, h_scale, h_scale * 0.80))
     _set_always_loaded(horizon_actor)
     hc = horizon_actor.static_mesh_component
-    hc.set_static_mesh(sm_horizon)
-    hc.set_material(0, mi_horizon)
-    hc.set_collision_profile_name("NoCollision")
-    hc.set_editor_property("mobility", unreal.ComponentMobility.STATIC)
-    hc.set_editor_property("cast_shadow", False)
-    for prop, val in (("affect_distance_field_lighting", False), ("affect_dynamic_indirect_lighting", False)):
-        try:
-            hc.set_editor_property(prop, val)
-        except Exception:  # noqa: BLE001
-            pass
+    _configure_non_shadow_static_mesh(hc, sm_horizon, mi_horizon)
 
     # Drifting Distant Mountain Ridge Cloud-Banks SM_RidgeCloudBank_01 (ART-008, single ISM = 1 draw call)
     # Pass 1 Remediation (P1-03): Place 16 staggered alpine cloud ribbons cleanly across 1150-2680 m perimeter
@@ -697,7 +849,7 @@ def build_native_landscape_and_horizon(
     _set_always_loaded(player_start)
 
     unreal.log(
-        f"[ARCH-007] Placed single 3-tier SM_HorizonRidgeRing (NoCollision, zero Far duplicate), "
+        f"[ARCH-004] Placed single 3-tier SM_HorizonRidgeRing (NoCollision, zero Far duplicate), "
         f"{len(rc_transforms)} drifting SM_RidgeCloudBank_01 ribbons, & PlayerStart_HomeValley (home_z={home_z:.1f} cm)."
     )
     return landscape
@@ -758,7 +910,7 @@ def _verify_water_clearance(
                         interior_pokes += 1
 
     unreal.log(
-        f"[ARCH-007] Water alignment audit ({label}): checked={interior_checked}, "
+        f"[ARCH-004] Water alignment audit ({label}): checked={interior_checked}, "
         f"interior_pokes={interior_pokes}, min_clearance={min_clearance_cm:.1f} cm, "
         f"maxZ={max_z_world:.1f}cm@({max_z_xy[0]:.0f},{max_z_xy[1]:.0f}), "
         f"minZ={min_z_world:.1f}cm@({min_z_xy[0]:.0f},{min_z_xy[1]:.0f})."
@@ -806,17 +958,7 @@ def mount_water_meshes(
     stream_actor.set_actor_scale3d(stream_vec_scale)
     _set_always_loaded(stream_actor)
     sc = stream_actor.static_mesh_component
-    sc.set_static_mesh(sm_stream)
-    sc.set_material(0, mi_stream)
-    sc.set_collision_profile_name("NoCollision")
-    sc.set_editor_property("mobility", unreal.ComponentMobility.STATIC)
-    sc.set_editor_property("cast_shadow", False)
-    sc.set_editor_property("reverse_culling", False)
-    for prop, val in (("affect_distance_field_lighting", False), ("affect_dynamic_indirect_lighting", False)):
-        try:
-            sc.set_editor_property(prop, val)
-        except Exception:  # noqa: BLE001
-            pass
+    _configure_non_shadow_static_mesh(sc, sm_stream, mi_stream, reverse_culling=False)
 
     pool_cfg = vars_cfg["naturalPoolMeters"]
     pool_loc = unreal.Vector(
@@ -846,23 +988,13 @@ def mount_water_meshes(
     pool_actor.set_actor_scale3d(pool_vec_scale)
     _set_always_loaded(pool_actor)
     pc = pool_actor.static_mesh_component
-    pc.set_static_mesh(sm_pool)
-    pc.set_material(0, mi_pool)
-    pc.set_collision_profile_name("NoCollision")
-    pc.set_editor_property("mobility", unreal.ComponentMobility.STATIC)
-    pc.set_editor_property("cast_shadow", False)
-    pc.set_editor_property("reverse_culling", False)
-    for prop, val in (("affect_distance_field_lighting", False), ("affect_dynamic_indirect_lighting", False)):
-        try:
-            pc.set_editor_property(prop, val)
-        except Exception:  # noqa: BLE001
-            pass
+    _configure_non_shadow_static_mesh(pc, sm_pool, mi_pool, reverse_culling=False)
 
     _verify_water_clearance("SM_StreamRibbon_01", sm_stream, stream_actor, sampler, is_pool=False)
     _verify_water_clearance("SM_NaturalPool_01", sm_pool, pool_actor, sampler, is_pool=True)
 
     unreal.log(
-        f"[ARCH-007] Mounted SM_StreamRibbon_01@({stream_cx_cm:.1f},{stream_cy_cm:.1f},{stream_z_cm:.1f}) "
+        f"[ARCH-004] Mounted SM_StreamRibbon_01@({stream_cx_cm:.1f},{stream_cy_cm:.1f},{stream_z_cm:.1f}) "
         f"& SM_NaturalPool_01@({pool_loc.x:.1f},{pool_loc.y:.1f},{pool_loc.z:.1f}) (NoCollision, SingleLayerWater)."
     )
 
@@ -996,12 +1128,12 @@ def build_pcg_graphs() -> Dict[str, unreal.PCGGraph]:
             graph.add_edge(xform_node, "Out", spawner_node, "In")
             graph.add_edge(spawner_node, "Out", out_node, "Out")
         except Exception as exc:  # noqa: BLE001
-            unreal.log_warning(f"[ARCH-007] PCG graph wiring note ({graph_name}): {exc}")
+            unreal.log_warning(f"[ARCH-004] PCG graph wiring note ({graph_name}): {exc}")
 
         _save_asset(graph, full_path)
         graphs[graph_name] = graph
 
-    unreal.log(f"[ARCH-007] Built {len(graphs)} PCG graphs under {PCG_DIR}.")
+    unreal.log(f"[ARCH-004] Built {len(graphs)} PCG graphs under {PCG_DIR}.")
     return graphs
 
 
@@ -1024,6 +1156,8 @@ def _spawn_hismc_actor(
     use_ism: bool = False,
     affect_indirect: bool = True,
     affect_distance_field: bool = False,
+    cast_contact_shadow: bool = False,
+    wpo_disable_distance_cm: int = 0,
 ) -> int:
     if not transforms:
         return 0
@@ -1053,9 +1187,18 @@ def _spawn_hismc_actor(
     hism.set_collision_profile_name(collision_profile)
     hism.set_editor_property("cast_shadow", cast_shadow)
     hism.set_editor_property("mobility", unreal.ComponentMobility.STATIC)
+    _set_required_editor_property(hism, "cast_contact_shadow", cast_contact_shadow, label)
+    if wpo_disable_distance_cm > 0:
+        _set_required_editor_property(
+            hism,
+            "world_position_offset_disable_distance",
+            int(wpo_disable_distance_cm),
+            label,
+        )
+    else:
+        _set_static_vsm_cache(hism)
     for prop, val in (
         ("cast_far_shadow", False),
-        ("cast_contact_shadow", False),
         ("affect_distance_field_lighting", affect_distance_field),
         ("affect_dynamic_indirect_lighting", affect_indirect),
     ):
@@ -1425,6 +1568,9 @@ def scatter_valley_biomes(
             "NoCollision",
             True,
             use_ism=False,
+            affect_indirect=False,
+            cast_contact_shadow=True,
+            wpo_disable_distance_cm=11000,
         )
 
     # ------------------------------------------------------------------
@@ -1498,6 +1644,9 @@ def scatter_valley_biomes(
             "NoCollision",
             True,
             use_ism=False,
+            affect_indirect=False,
+            cast_contact_shadow=True,
+            wpo_disable_distance_cm=11000,
         )
 
     # ------------------------------------------------------------------
@@ -1568,6 +1717,9 @@ def scatter_valley_biomes(
             "NoCollision",
             True,
             use_ism=False,
+            affect_indirect=False,
+            cast_contact_shadow=True,
+            wpo_disable_distance_cm=11000,
         )
 
     # ------------------------------------------------------------------
@@ -1659,6 +1811,9 @@ def scatter_valley_biomes(
             "NoCollision",
             True,
             use_ism=False,
+            affect_indirect=False,
+            cast_contact_shadow=True,
+            wpo_disable_distance_cm=11000,
         )
 
     # ------------------------------------------------------------------
@@ -1809,6 +1964,8 @@ def scatter_valley_biomes(
             False,
             use_ism=True,
             affect_indirect=False,
+            cast_contact_shadow=(variant == "SM_Groundcover_Shrub_01"),
+            wpo_disable_distance_cm=8500,
         )
 
     # ------------------------------------------------------------------
@@ -1917,8 +2074,9 @@ def scatter_valley_biomes(
             140000,
             COLLISION_PROFILE_TERRAIN,
             True,
-            use_ism=False,
+            use_ism=True,
             affect_indirect=True,
+            cast_contact_shadow=True,
         )
 
     for variant, bank_n, slope_n, embed_cm, srange, exp_h in [
@@ -1969,6 +2127,7 @@ def scatter_valley_biomes(
             use_ism=True,
             affect_indirect=False,
             affect_distance_field=True,  # Enables M_MurimWater MDF directional boulder foam collars!
+            cast_contact_shadow=True,
         )
 
     for variant, target_n, embed_cm, srange, exp_h in [
@@ -2023,6 +2182,7 @@ def scatter_valley_biomes(
             False,
             use_ism=True,
             affect_indirect=False,
+            cast_contact_shadow=True,
         )
 
     # ------------------------------------------------------------------
@@ -2238,6 +2398,7 @@ def scatter_valley_biomes(
                 )
                 xf = xf + xf_c
                 cpd = cpd + cpd_c
+        is_fern = variant == "SM_Debris_Fern_01"
         counts[variant] = _spawn_hismc_actor(
             eas,
             f"HISMC_{variant}",
@@ -2252,6 +2413,8 @@ def scatter_valley_biomes(
             c_shad,
             use_ism=True,
             affect_indirect=a_ind,
+            cast_contact_shadow=(not is_fern),
+            wpo_disable_distance_cm=(8500 if is_fern else 0),
         )
 
     # ------------------------------------------------------------------
@@ -2335,6 +2498,8 @@ def scatter_valley_biomes(
         False,
         use_ism=True,
         affect_indirect=False,
+        cast_contact_shadow=False,
+        wpo_disable_distance_cm=8500,
     )
 
     xf_rush, cpd_rush = _collect_clustered(
@@ -2381,6 +2546,8 @@ def scatter_valley_biomes(
         False,
         use_ism=True,
         affect_indirect=False,
+        cast_contact_shadow=False,
+        wpo_disable_distance_cm=8500,
     )
 
     # ------------------------------------------------------------------
@@ -2430,7 +2597,7 @@ def scatter_valley_biomes(
         )
 
     unreal.log(
-        f"[ARCH-007] Scattered v0.1.1 biomes: deciduous={total_decid}, pines={total_pine}, bamboo={total_bamboo}, "
+        f"[ARCH-004] Scattered v0.1.2 biomes: deciduous={total_decid}, pines={total_pine}, bamboo={total_bamboo}, "
         f"willows={total_willow}, pcg_gc={total_gc} (wf={counts.get('SM_Groundcover_Wildflower_01', 0)}, "
         f"reed={counts.get('SM_Groundcover_Reed_01', 0)}, shrub={counts.get('SM_Groundcover_Shrub_01', 0)}; "
         f"0 duplicate grass), rocks={total_rocks} (incl. scree={counts.get('SM_Rock_Scree_01', 0) + counts.get('SM_Rock_Scree_02', 0)}), "
@@ -2443,7 +2610,7 @@ def scatter_valley_biomes(
 # 6. Sky, Clouds, Canopy Shafts, Fog, EV100 Exposure & 8 Native Niagara Systems
 # ---------------------------------------------------------------------------
 
-def build_lighting_assets() -> unreal.MaterialInstanceConstant:
+def build_lighting_assets() -> Tuple[unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstant]:
     m_cloud = _load_required("/Game/Core/M_MurimSkyCloud")
     mi_cloud = _load_or_create(
         LIGHTING_DIR,
@@ -2455,6 +2622,33 @@ def build_lighting_assets() -> unreal.MaterialInstanceConstant:
     MEL.update_material_instance(mi_cloud)
     _save_asset(mi_cloud, f"{LIGHTING_DIR}/MI_SkyCloud_HomeValley")
 
+    stale_cap_mat = f"{LIGHTING_DIR}/M_MurimNightSkyCapture"
+    if EAL.does_asset_exist(stale_cap_mat):
+        EAL.delete_asset(stale_cap_mat)
+
+    m_night_sky = build_night_sky_dome_material()
+    mi_night_vis = _load_or_create(
+        LIGHTING_DIR,
+        "MI_NightSkyDome_Visible",
+        unreal.MaterialInstanceConstant,
+        unreal.MaterialInstanceConstantFactoryNew(),
+    )
+    MEL.set_material_instance_parent(mi_night_vis, m_night_sky)
+    MEL.set_material_instance_scalar_parameter_value(mi_night_vis, "NightIntensity", 0.65)
+    MEL.update_material_instance(mi_night_vis)
+    _save_asset(mi_night_vis, f"{LIGHTING_DIR}/MI_NightSkyDome_Visible")
+
+    mi_night_cap = _load_or_create(
+        LIGHTING_DIR,
+        "MI_NightSkyDome_SkyCapture",
+        unreal.MaterialInstanceConstant,
+        unreal.MaterialInstanceConstantFactoryNew(),
+    )
+    MEL.set_material_instance_parent(mi_night_cap, m_night_sky)
+    MEL.set_material_instance_scalar_parameter_value(mi_night_cap, "NightIntensity", 7.2)
+    MEL.update_material_instance(mi_night_cap)
+    _save_asset(mi_night_cap, f"{LIGHTING_DIR}/MI_NightSkyDome_SkyCapture")
+
     curve = _load_or_create(
         LIGHTING_DIR,
         "CL_HomeValley_SunTint",
@@ -2462,8 +2656,8 @@ def build_lighting_assets() -> unreal.MaterialInstanceConstant:
         unreal.CurveLinearColorFactory(),
     )
     _save_asset(curve, f"{LIGHTING_DIR}/CL_HomeValley_SunTint")
-    unreal.log(f"[ARCH-007] Saved lighting assets under {LIGHTING_DIR}.")
-    return mi_cloud
+    unreal.log(f"[ARCH-004] Saved lighting assets under {LIGHTING_DIR}.")
+    return mi_cloud, mi_night_vis, mi_night_cap
 
 
 def _spawn_canopy_light_shafts(
@@ -2486,6 +2680,16 @@ def _spawn_canopy_light_shafts(
     actor.tags = [TAG_CANOPY_SHAFTS]
     _set_always_loaded(actor)
 
+    root_scene = unreal.new_object(
+        unreal.SceneComponent,
+        outer=actor,
+        name="Root_CanopyLightShafts",
+    )
+    root_scene.set_editor_property("mobility", unreal.ComponentMobility.MOVABLE)
+    actor.set_editor_property("root_component", root_scene)
+    if hasattr(actor, "add_instance_component"):
+        actor.add_instance_component(root_scene)
+
     ism = unreal.new_object(
         unreal.InstancedStaticMeshComponent,
         outer=actor,
@@ -2495,9 +2699,11 @@ def _spawn_canopy_light_shafts(
     ism.set_material(0, mi_shaft)
     ism.set_cull_distances(18000, 26000)
     ism.set_collision_profile_name("NoCollision")
-    ism.set_editor_property("mobility", unreal.ComponentMobility.STATIC)
+    ism.set_editor_property("mobility", unreal.ComponentMobility.MOVABLE)
     ism.set_editor_property("cast_shadow", False)
     for prop, val in (
+        ("absolute_location", True),
+        ("absolute_rotation", True),
         ("affect_distance_field_lighting", False),
         ("affect_dynamic_indirect_lighting", False),
     ):
@@ -2505,7 +2711,14 @@ def _spawn_canopy_light_shafts(
             ism.set_editor_property(prop, val)
         except Exception:  # noqa: BLE001
             pass
-    actor.set_editor_property("root_component", ism)
+    ism.attach_to_component(
+        root_scene,
+        unreal.Name("None"),
+        unreal.AttachmentRule.KEEP_WORLD,
+        unreal.AttachmentRule.KEEP_WORLD,
+        unreal.AttachmentRule.KEEP_WORLD,
+        False,
+    )
     if hasattr(actor, "add_instance_component"):
         actor.add_instance_component(ism)
 
@@ -2551,7 +2764,7 @@ def _spawn_canopy_light_shafts(
                 dx_dv = sum(float(v.x) * (float(uv.y) - 0.5) for v, uv in zip(p_verts, p_uvs))
                 dy_dv = sum(float(v.y) * (float(uv.y) - 0.5) for v, uv in zip(p_verts, p_uvs))
                 v_along_x = abs(dx_dv) > abs(dy_dv)
-                unreal.log(f"[ARCH-007] CanopyShaft Plane UV audit: dx_dv={dx_dv:.1f}, dy_dv={dy_dv:.1f} -> v_along_x={v_along_x}")
+                unreal.log(f"[ARCH-004] CanopyShaft Plane UV audit: dx_dv={dx_dv:.1f}, dy_dv={dy_dv:.1f} -> v_along_x={v_along_x}")
         except Exception:  # noqa: BLE001
             pass
 
@@ -2585,8 +2798,10 @@ def configure_lighting_and_vfx(
     eas: unreal.EditorActorSubsystem,
     sampler: TerrainFieldSampler,
     mi_cloud: unreal.MaterialInstanceConstant,
+    mi_night_vis: unreal.MaterialInstanceConstant,
+    mi_night_cap: unreal.MaterialInstanceConstant,
 ) -> None:
-    # 1. Sun DirectionalLight (tagged MurimSun — 3 CSM + 2 Far Shadows + Volumetric Shadow + dynamic light shafts)
+    # 1. Sun DirectionalLight (tagged MurimSun — VSM dynamic shadows + ContactShadowLength=0.045)
     sun = eas.spawn_actor_from_class(
         unreal.DirectionalLight,
         unreal.Vector(0.0, 0.0, 5000.0),
@@ -2603,13 +2818,14 @@ def configure_lighting_and_vfx(
     sun_c.set_editor_property("atmosphere_sun_light", True)
     sun_c.set_editor_property("atmosphere_sun_light_index", 0)
     sun_c.set_editor_property("cast_shadows", True)
+    _set_required_editor_property(sun_c, "contact_shadow_length", 0.045, "DirectionalLight_MurimSun")
     for prop, val in (
         ("cast_volumetric_shadow", True),
         ("volumetric_scattering_intensity", 1.55),
         ("dynamic_shadow_cascades", 3),
         ("dynamic_shadow_distance_movable_light", 45000.0),
-        ("far_shadow_cascade_count", 2),
-        ("far_shadow_distance", 180000.0),
+        ("far_shadow_cascade_count", 0),
+        ("far_shadow_distance", 0.0),
         ("enable_light_shaft_occlusion", True),
         ("enable_light_shaft_bloom", True),
         ("bloom_scale", 0.28),
@@ -2625,7 +2841,7 @@ def configure_lighting_and_vfx(
     # 2. Sunlit Canopy Light Shafts (tagged MurimCanopyShafts, toggled at runtime by SunbeamIntensity in Clear Day)
     shaft_count = _spawn_canopy_light_shafts(eas, sampler)
 
-    # 3. Moon DirectionalLight (tagged MurimMoon — pale-silver, SpecularScale 1.85, NEVER atmosphere sun!)
+    # 3. Moon DirectionalLight (tagged MurimMoon — pale-silver, LightSourceAngle=1.8 deg per PA-01/ARCH-004)
     moon = eas.spawn_actor_from_class(
         unreal.DirectionalLight,
         unreal.Vector(0.0, 0.0, 5000.0),
@@ -2642,8 +2858,9 @@ def configure_lighting_and_vfx(
     moon_c.set_editor_property("atmosphere_sun_light", False)
     moon_c.set_editor_property("atmosphere_sun_light_index", 1)
     moon_c.set_editor_property("cast_shadows", False)
+    _set_required_editor_property(moon_c, "light_source_angle", 1.8, "DirectionalLight_MurimMoon")
     for prop, val in (
-        ("specular_scale", 1.85),
+        ("specular_scale", 3.00),
         ("cast_volumetric_shadow", False),
         ("dynamic_shadow_cascades", 2),
         ("dynamic_shadow_distance_movable_light", 18000.0),
@@ -2671,7 +2888,7 @@ def configure_lighting_and_vfx(
         except Exception:  # noqa: BLE001
             pass
 
-    # 5. SkyLight (real_time_capture = False so Night retains neutral sky cubemap tinted indigo at runtime)
+    # 5. SkyLight (PA-05 / ARCH-004: time-sliced real_time_capture=True, LowerHemisphereIsSolidColor=True)
     sky_light = eas.spawn_actor_from_class(
         unreal.SkyLight,
         unreal.Vector(0.0, 0.0, 4000.0),
@@ -2682,15 +2899,46 @@ def configure_lighting_and_vfx(
     _set_always_loaded(sky_light)
     sl_c = sky_light.light_component
     sl_c.set_editor_property("mobility", unreal.ComponentMobility.MOVABLE)
-    sl_c.set_editor_property("real_time_capture", False)
+    _set_required_editor_property(sl_c, "real_time_capture", True, "SkyLight_HomeValley")
     sl_c.set_intensity(1.22)
     sl_c.set_light_color(unreal.LinearColor(0.78, 0.86, 0.98, 1.0))
-    sl_c.set_editor_property("lower_hemisphere_is_black", False)
-    sl_c.set_editor_property("lower_hemisphere_color", unreal.LinearColor(0.10, 0.14, 0.22, 1.0))
+    _set_required_editor_property(sl_c, "lower_hemisphere_is_black", True, "SkyLight_HomeValley")
+    sl_c.set_editor_property("lower_hemisphere_color", unreal.LinearColor(0.12, 0.16, 0.22, 1.0))
+    try:
+        sl_c.set_editor_property("sky_distance_threshold", 40000.0)
+    except Exception:  # noqa: BLE001
+        pass
     if hasattr(sl_c, "recapture_sky"):
         sl_c.recapture_sky()
 
+    # 5b. Night Sky Dome (masked IsSky spheres: 100% masked out in Day/Dawn/Dusk; cool silver-slate fill at Night
+    #     so real-time SkyLight capture illuminates shadowed Night slopes/banks cleanly for PT-08 & PT-17)
+    sky_sphere_sm = EAL.load_asset("/Engine/EngineSky/SM_SkySphere") or EAL.load_asset("/Engine/BasicShapes/Sphere")
+    if sky_sphere_sm is not None:
+        sphere_rad_cm = max(1.0, float(sky_sphere_sm.get_bounds().box_extent.x))
+        vis_scale = 4500000.0 / sphere_rad_cm
+        cap_scale = 4300000.0 / sphere_rad_cm
+        for dome_label, dome_mat, in_main_pass, in_sky_cap, s_val in (
+            ("NightSkyDome_Visible", mi_night_vis, True, False, vis_scale),
+            ("NightSkyDome_SkyCaptureFill", mi_night_cap, False, True, cap_scale),
+        ):
+            dome = eas.spawn_actor_from_class(
+                unreal.StaticMeshActor,
+                unreal.Vector(0.0, 0.0, 0.0),
+                unreal.Rotator(0.0, 0.0, 0.0),
+            )
+            dome.set_actor_label(dome_label)
+            dome.set_folder_path("DL_LightingVFX")
+            dome.set_actor_scale3d(unreal.Vector(s_val, s_val, s_val))
+            _set_always_loaded(dome)
+            dc = dome.static_mesh_component
+            _configure_non_shadow_static_mesh(dc, sky_sphere_sm, dome_mat)
+            _set_required_editor_property(dc, "render_in_main_pass", in_main_pass, dome_label)
+            _set_required_editor_property(dc, "visible_in_real_time_sky_captures", in_sky_cap, dome_label)
+
     # 6. VolumetricCloud (bound to /Game/Core/M_MurimSkyCloud via MI_SkyCloud_HomeValley)
+    #    Keep full volume-shadowed clouds in main pass while skipping redundant per-frame cloud
+    #    raymarching inside SkyLight real-time cubemap capture (saves GPU & prevents black Overcast Night occlusion).
     clouds = eas.spawn_actor_from_class(
         unreal.VolumetricCloud,
         unreal.Vector(0.0, 0.0, 0.0),
@@ -2704,12 +2952,18 @@ def configure_lighting_and_vfx(
         vc_c.set_editor_property("material", mi_cloud)
         vc_c.set_editor_property("layer_bottom_altitude", 0.85)
         vc_c.set_editor_property("layer_height", 2.8)
-        vc_c.set_editor_property("tracing_max_distance", 120.0)
-        try:
-            vc_c.set_editor_property("view_sample_count_scale", 0.90)
-            vc_c.set_editor_property("shadow_view_sample_count_scale", 0.5)
-        except Exception:  # noqa: BLE001
-            pass
+        vc_c.set_editor_property("tracing_max_distance", 65.0)
+        for prop, val in (
+            ("view_sample_count_scale", 0.65),
+            ("reflection_sample_count_scale", 0.35),
+            ("shadow_view_sample_count_scale", 0.40),
+            ("shadow_reflection_sample_count_scale", 0.35),
+            ("visible_in_real_time_sky_captures", False),
+        ):
+            try:
+                vc_c.set_editor_property(prop, val)
+            except Exception:  # noqa: BLE001
+                pass
 
     # 7. Layered Volumetric ExponentialHeightFog (tagged MurimHeightFog)
     fog = eas.spawn_actor_from_class(
@@ -2731,7 +2985,7 @@ def configure_lighting_and_vfx(
         ("enable_volumetric_fog", True),
         ("volumetric_fog_scattering_distribution", 0.55),
         ("volumetric_fog_extinction_scale", 0.80),
-        ("volumetric_fog_distance", 90000.0),
+        ("volumetric_fog_distance", 65000.0),
     ):
         try:
             fog_c.set_editor_property(prop, val)
@@ -2742,7 +2996,7 @@ def configure_lighting_and_vfx(
     # Pass 1 Remediation (P0-06 / VR-P1-02): Wide, low-opacity horizontal shan-shui valley & far-slope strata
     # anchored >= 240 m from PT-09-mist focus (-20000, 14000) so ZERO blotchy midground river puff appears!
     if not hasattr(unreal, "LocalFogVolume"):
-        raise RuntimeError("unreal.LocalFogVolume unavailable! Required by DEC-056 / ARCH-007.")
+        raise RuntimeError("unreal.LocalFogVolume unavailable! Required by DEC-056 / ARCH-004.")
     local_fog_pockets = [
         ("LocalFog_NaturalPool", unreal.Vector(-56000.0, 32000.0, 1600.0), unreal.Vector(540.0, 460.0, 44.0), 0.0, 0.0),
         ("LocalFog_UpperGorge", unreal.Vector(44000.0, 36000.0, 5800.0), unreal.Vector(520.0, 440.0, 58.0), 0.0, 0.0),
@@ -2770,7 +3024,8 @@ def configure_lighting_and_vfx(
                 except Exception:  # noqa: BLE001
                     pass
 
-    # 8. Unbound PostProcessVolume: calibrated EV100 [+0.35, +2.80] + ACES + T_LUT_MurimShanshui (DEC-055 Option B)
+    # 8. Unbound PostProcessVolume: native floating-point HDR ACES color-grading wheels
+    #    (PA-03 / ARCH-004: ColorGradingIntensity=0.0 retiring 8-bit LUT banding; EV100 [+0.35, +2.80])
     ppv = eas.spawn_actor_from_class(
         unreal.PostProcessVolume,
         unreal.Vector(0.0, 0.0, 0.0),
@@ -2795,19 +3050,33 @@ def configure_lighting_and_vfx(
             ("override_auto_exposure_speed_down", True),
             ("auto_exposure_speed_down", 20.0),
             ("override_film_slope", True),
-            ("film_slope", 0.86),
+            ("film_slope", 0.88),
             ("override_film_toe", True),
-            ("film_toe", 0.52),
+            ("film_toe", 0.53),
             ("override_film_shoulder", True),
-            ("film_shoulder", 0.24),
+            ("film_shoulder", 0.25),
             ("override_color_contrast", True),
-            ("color_contrast", unreal.Vector4(1.04, 1.04, 1.04, 1.0)),
+            ("color_contrast", unreal.Vector4(1.05, 1.05, 1.05, 1.0)),
+            ("override_color_saturation", True),
+            ("color_saturation", unreal.Vector4(1.02, 1.02, 1.02, 1.0)),
             ("override_color_saturation_shadows", True),
-            ("color_saturation_shadows", unreal.Vector4(0.94, 0.98, 1.04, 1.0)),
+            ("color_saturation_shadows", unreal.Vector4(0.92, 0.99, 1.05, 1.0)),
+            ("override_color_gain_shadows", True),
+            ("color_gain_shadows", unreal.Vector4(0.96, 1.00, 1.04, 1.0)),
+            ("override_color_gamma_shadows", True),
+            ("color_gamma_shadows", unreal.Vector4(0.98, 1.00, 1.03, 1.0)),
+            ("override_color_correction_shadows_max", True),
+            ("color_correction_shadows_max", 0.12),
+            ("override_color_contrast_midtones", True),
+            ("color_contrast_midtones", unreal.Vector4(1.02, 1.02, 1.02, 1.0)),
             ("override_color_gain_highlights", True),
-            ("color_gain_highlights", unreal.Vector4(1.02, 1.00, 0.97, 1.0)),
+            ("color_gain_highlights", unreal.Vector4(1.04, 1.01, 0.96, 1.0)),
+            ("override_color_gamma_highlights", True),
+            ("color_gamma_highlights", unreal.Vector4(1.01, 1.00, 0.98, 1.0)),
+            ("override_color_correction_highlights_min", True),
+            ("color_correction_highlights_min", 0.50),
             ("override_bloom_intensity", True),
-            ("bloom_intensity", 0.32),
+            ("bloom_intensity", 0.30),
             ("override_bloom_threshold", True),
             ("bloom_threshold", 1.45),
             ("override_ambient_occlusion_intensity", True),
@@ -2815,24 +3084,17 @@ def configure_lighting_and_vfx(
             ("override_ambient_occlusion_radius", True),
             ("ambient_occlusion_radius", 120.0),
             ("override_vignette_intensity", True),
-            ("vignette_intensity", 0.20),
+            ("vignette_intensity", 0.18),
         ]
         for prop, val in pp_props:
             try:
                 settings.set_editor_property(prop, val)
             except Exception:  # noqa: BLE001
                 pass
-        lut_tex = _load_required("/Game/VFX/T_LUT_MurimShanshui")
-        for prop, val in (
-            ("override_color_grading_lut", True),
-            ("color_grading_lut", lut_tex),
-            ("override_color_grading_intensity", True),
-            ("color_grading_intensity", 0.34),
-        ):
-            try:
-                settings.set_editor_property(prop, val)
-            except Exception:  # noqa: BLE001
-                pass
+        _set_required_editor_property(settings, "override_color_grading_intensity", True, "PostProcessVolume_HomeValley")
+        _set_required_editor_property(settings, "color_grading_intensity", 0.0, "PostProcessVolume_HomeValley")
+        _set_required_editor_property(settings, "override_color_grading_lut", True, "PostProcessVolume_HomeValley")
+        _set_required_editor_property(settings, "color_grading_lut", None, "PostProcessVolume_HomeValley")
         ppv.set_editor_property("settings", settings)
 
     # 9. All 8 Contracted Tagged Native Niagara VFX Actors (ART-009 + ART-019; ZERO legacy 45a5062 actors!)
@@ -2870,12 +3132,91 @@ def configure_lighting_and_vfx(
         nc.set_editor_property("auto_activate", True)
 
     unreal.log(
-        f"[ARCH-007] Configured lighting & VFX: MurimSun (3 CSM + 2 Far + dynamic shafts), "
-        f"MurimCanopyShafts ({shaft_count} cards), MurimMoon (SpecScale=1.85), SkyAtmosphere, "
-        f"SkyLight (real_time_capture=False), VolumetricCloud, Volumetric MurimHeightFog + "
-        f"4 MurimLocalFog volumes, PostProcessVolume (EV100 [+0.35, +2.80] + T_LUT_MurimShanshui), "
+        f"[ARCH-004] Configured v0.1.2 lighting & VFX: MurimSun (ContactShadowLength=0.045, VSM + 3 CSM + dynamic shafts), "
+        f"MurimCanopyShafts ({shaft_count} cards), MurimMoon (LightSourceAngle=1.8 deg, SpecScale=3.0), SkyAtmosphere, "
+        f"SkyLight (real_time_capture=True, LowerHemisphereIsSolidColor=True), VolumetricCloud, Volumetric MurimHeightFog + "
+        f"4 MurimLocalFog volumes, PostProcessVolume (EV100 [+0.35, +2.80], HDR ACES wheels, ColorGradingIntensity=0.0), "
         f"and all 8 contracted tagged Niagara VFX actors."
     )
+
+
+def _audit_v012_level_contracts(all_actors: List[unreal.Actor]) -> None:
+    """Verify all v0.1.2 ARCH-004 lighting, post-process, shadow, and WPO-cull contracts on saved actors."""
+    tree_wpo_labels = {
+        "HISMC_SM_Tree_Deciduous_01", "HISMC_SM_Tree_Deciduous_02", "HISMC_SM_Tree_Deciduous_03",
+        "HISMC_SM_Tree_Pine_01", "HISMC_SM_Tree_Pine_02",
+        "HISMC_SM_Bamboo_Grove_01", "HISMC_SM_Bamboo_Grove_02",
+        "HISMC_SM_Tree_Willow_01", "HISMC_SM_Tree_Willow_02",
+    }
+    flora_wpo_labels = {
+        "HISMC_SM_Groundcover_Wildflower_01", "HISMC_SM_Groundcover_Reed_01", "HISMC_SM_Groundcover_Shrub_01",
+        "HISMC_SM_Debris_Fern_01", "ISM_SM_Aquatic_WaterLily_01", "ISM_SM_Aquatic_SubmergedRush_01",
+    }
+    contact_shadow_labels = tree_wpo_labels | {
+        "HISMC_SM_Groundcover_Shrub_01",
+        "HISMC_SM_Rock_Cliff_01", "HISMC_SM_Rock_Cliff_02",
+        "HISMC_SM_Rock_Boulder_01", "HISMC_SM_Rock_Boulder_02",
+        "HISMC_SM_Rock_Scree_01", "HISMC_SM_Rock_Scree_02",
+        "HISMC_SM_Debris_FallenLog_01", "HISMC_SM_Debris_GroundStone_01", "HISMC_SM_Debris_CobbleScatter_01",
+    }
+
+    verified = {"sun": False, "moon": False, "skylight": False, "ppv": False, "landscape_dyn_shadow": 0, "wpo_11k": 0, "wpo_8500": 0, "contact_shadow": 0}
+    for actor in all_actors:
+        lbl = actor.get_actor_label()
+        cls_name = actor.get_class().get_name()
+        if cls_name in ("Landscape", "LandscapeStreamingProxy"):
+            if not bool(actor.get_editor_property("cast_dynamic_shadow")):
+                raise RuntimeError(f"ARCH-004 contract failure: {lbl} cast_dynamic_shadow != True")
+            verified["landscape_dyn_shadow"] += 1
+        elif lbl == "DirectionalLight_MurimSun":
+            csl = float(actor.light_component.get_editor_property("contact_shadow_length"))
+            if abs(csl - 0.045) > 1e-4:
+                raise RuntimeError(f"ARCH-004 contract failure: MurimSun contact_shadow_length={csl} != 0.045")
+            verified["sun"] = True
+        elif lbl == "DirectionalLight_MurimMoon":
+            lsa = float(actor.light_component.get_editor_property("light_source_angle"))
+            if abs(lsa - 1.8) > 1e-3:
+                raise RuntimeError(f"ARCH-004 contract failure: MurimMoon light_source_angle={lsa} != 1.8")
+            verified["moon"] = True
+        elif lbl == "SkyLight_HomeValley":
+            slc = actor.light_component
+            if not bool(slc.get_editor_property("real_time_capture")):
+                raise RuntimeError("ARCH-004 contract failure: SkyLight real_time_capture != True")
+            if not bool(slc.get_editor_property("lower_hemisphere_is_black")):
+                raise RuntimeError("ARCH-004 contract failure: SkyLight lower_hemisphere_is_black != True")
+            verified["skylight"] = True
+        elif lbl == "PostProcessVolume_HomeValley":
+            st = actor.get_editor_property("settings")
+            cgi = float(st.get_editor_property("color_grading_intensity"))
+            if abs(cgi) > 1e-5:
+                raise RuntimeError(f"ARCH-004 contract failure: PostProcessVolume color_grading_intensity={cgi} != 0.0")
+            verified["ppv"] = True
+        elif lbl in tree_wpo_labels or lbl in flora_wpo_labels or lbl in contact_shadow_labels:
+            comp = actor.get_component_by_class(unreal.InstancedStaticMeshComponent)
+            if comp is None:
+                raise RuntimeError(f"ARCH-004 contract failure: missing ISM/HISMC on {lbl}")
+            if lbl in tree_wpo_labels:
+                wpo = int(comp.get_editor_property("world_position_offset_disable_distance"))
+                if wpo != 11000:
+                    raise RuntimeError(f"ARCH-004 contract failure: {lbl} WPO disable={wpo} != 11000")
+                verified["wpo_11k"] += 1
+            if lbl in flora_wpo_labels:
+                wpo = int(comp.get_editor_property("world_position_offset_disable_distance"))
+                if wpo != 8500:
+                    raise RuntimeError(f"ARCH-004 contract failure: {lbl} WPO disable={wpo} != 8500")
+                verified["wpo_8500"] += 1
+            if lbl in contact_shadow_labels:
+                if not bool(comp.get_editor_property("cast_contact_shadow")):
+                    raise RuntimeError(f"ARCH-004 contract failure: {lbl} cast_contact_shadow != True")
+                verified["contact_shadow"] += 1
+
+    if not (verified["sun"] and verified["moon"] and verified["skylight"] and verified["ppv"]):
+        raise RuntimeError(f"ARCH-004 contract audit incomplete: {verified}")
+    if verified["wpo_11k"] != len(tree_wpo_labels) or verified["wpo_8500"] != len(flora_wpo_labels):
+        raise RuntimeError(f"ARCH-004 WPO audit mismatch: {verified}")
+    if verified["contact_shadow"] != len(contact_shadow_labels):
+        raise RuntimeError(f"ARCH-004 contact-shadow audit mismatch: {verified}")
+    unreal.log(f"[ARCH-004] Contract audit PASSED: {verified}")
 
 
 # ---------------------------------------------------------------------------
@@ -2886,13 +3227,13 @@ def main() -> int:
     bounds_cfg = json.loads((REPO_ROOT / "Content" / "Data" / "ValleyBounds.json").read_text(encoding="utf-8"))
     vars_cfg = json.loads((REPO_ROOT / "ArtSource" / "Terrain" / "HomeValley.vars.json").read_text(encoding="utf-8"))
 
-    unreal.log("[ARCH-007] Starting v0.1.1 / DEC-056 Native 2521x2521 WorldPartition Home Valley assembly...")
+    unreal.log("[ARCH-004] Starting v0.1.2 / DEC-058 Native 2521x2521 WorldPartition Home Valley assembly...")
     purge_legacy_workarounds()
 
     sampler = TerrainFieldSampler(bounds_cfg, vars_cfg)
     build_data_layer_assets()
     build_pcg_graphs()
-    mi_cloud = build_lighting_assets()
+    mi_cloud, mi_night_vis, mi_night_cap = build_lighting_assets()
 
     les = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
     eas = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
@@ -2905,12 +3246,11 @@ def main() -> int:
     if world is None:
         raise RuntimeError("Failed to obtain editor UWorld after creating WorldPartition level!")
 
-    # DEC-056 Fallback Lever 2: cast_dynamic_shadow=False on LandscapeStreamingProxy while keeping
-    # cast_far_shadow=True (preserves mountain chiaroscuro while saving ~200+ near VSM draw calls for PT-15).
-    build_native_landscape_and_horizon(world, eas, sampler, landscape_cast_dynamic_shadow=False)
+    # v0.1.2 / ARCH-004 / PA-02: keep ALandscape cast_dynamic_shadow=True (VSM stabilized via 4096 pages + WPO disable)
+    build_native_landscape_and_horizon(world, eas, sampler, landscape_cast_dynamic_shadow=True)
     mount_water_meshes(eas, vars_cfg, sampler)
     scatter_valley_biomes(eas, sampler, vars_cfg)
-    configure_lighting_and_vfx(eas, sampler, mi_cloud)
+    configure_lighting_and_vfx(eas, sampler, mi_cloud, mi_night_vis, mi_night_cap)
 
     if not les.save_current_level():
         raise RuntimeError(f"Failed to save level {MAP_PATH}")
@@ -2922,6 +3262,7 @@ def main() -> int:
             raise RuntimeError(f"Legacy workaround asset still exists after assembly: {legacy}")
 
     all_actors = eas.get_all_level_actors()
+    _audit_v012_level_contracts(all_actors)
     landscapes = [a for a in all_actors if a.get_class().get_name() == "Landscape"]
     proxies = [a for a in all_actors if a.get_class().get_name() == "LandscapeStreamingProxy"]
     rvt_vols = [a for a in all_actors if a.get_class().get_name() == "RuntimeVirtualTextureVolume"]
@@ -2947,7 +3288,7 @@ def main() -> int:
         raise RuntimeError("DEC-056 violation: duplicate grass HISMC present alongside LandscapeGrassOutput!")
 
     unreal.log(
-        f"[ARCH-007] SUCCESS: Assembled & saved WorldPartition {MAP_PATH} "
+        f"[ARCH-004] SUCCESS: Assembled & saved WorldPartition {MAP_PATH} "
         f"(actors={len(all_actors)}, landscapes={len(landscapes)}, proxies={len(proxies)}, "
         f"rvt_vols={len(rvt_vols)}, local_fogs={len(local_fogs)}, niagara={len(niagara_actors)})."
     )
@@ -2958,5 +3299,5 @@ if __name__ == "__main__":
     try:
         sys.exit(main())
     except Exception as exc:
-        unreal.log_error(f"[ARCH-007] FATAL: {exc}")
+        unreal.log_error(f"[ARCH-004] FATAL: {exc}")
         raise

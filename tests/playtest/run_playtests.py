@@ -19,8 +19,8 @@ from typing import Dict, List, Optional, Sequence, Tuple
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_SCRIPTS_DIR = REPO_ROOT / "tests" / "playtest" / "scripts"
 DEFAULT_CAPTURES_DIR = REPO_ROOT / "Saved" / "PlaytestCaptures"
-DEFAULT_BASELINES_DIR = REPO_ROOT / "tests" / "playtest" / "baselines" / "v0.1.1"
-ART_REVIEW_V1_PATH = REPO_ROOT / "tests" / "playtest" / "v0.1.1-art-review-v1.md"
+DEFAULT_BASELINES_DIR = REPO_ROOT / "tests" / "playtest" / "baselines" / "v0.1.2"
+ART_REVIEW_V1_PATH = REPO_ROOT / "tests" / "playtest" / "v0.1.2-art-review-v1.md"
 
 BASELINE_RMSE_LIMIT = 0.025
 PT18_ACTIVE_MIN_RMSE = 0.0080
@@ -80,7 +80,19 @@ PERF_BUDGETS = {
     "game_thread_ms": 3.5,
     "render_thread_ms": 5.0,
     "peak_draw_calls": 650,
-    "asset_vram_mib": 640.0,
+    "asset_vram_mib": 1024.0,
+}
+
+MIN_SHARPNESS_LAP_VAR = 45.0
+MIN_SHARPNESS_LAP_ABS = 2.0
+CAMERA_MOTION_OPS = {
+    "inject_key",
+    "inject_mouse_drag",
+    "inject_wheel",
+    "home_reset",
+    "compass_north",
+    "return_to_title",
+    "start_session",
 }
 
 
@@ -239,6 +251,15 @@ def _scan_png_row_max(
     return max_val
 
 
+def _viewport_sample_box(width: int, height: int) -> Tuple[int, int, int, int]:
+    """Return 3D viewport sample region (x in [55%,95%], y in [30%,85%]) for non-blank checks."""
+    x0 = min(max(0, width - 1), int(width * 0.55))
+    y0 = min(max(0, height - 1), int(height * 0.30))
+    x1 = max(x0 + 1, min(width, int(width * 0.95)))
+    y1 = max(y0 + 1, min(height, int(height * 0.85)))
+    return x0, y0, x1, y1
+
+
 def _max_rgb_stdlib(png_path: Path) -> Tuple[int, int]:
     width, height, bit_depth, color_type, _, palette, decompressed = _parse_png_chunks(png_path.read_bytes())
     samples_map = {0: 1, 2: 3, 3: 1, 4: 2, 6: 4}
@@ -252,10 +273,7 @@ def _max_rgb_stdlib(png_path: Path) -> Tuple[int, int]:
     rgb_channels = 1 if color_type in {0, 3, 4} else 3
     fmt = (color_type, bytes_per_sample, bpp, rgb_channels, palette)
 
-    x0 = min(width - 1, int(width * 0.55))
-    y0 = min(height - 1, int(height * 0.30))
-    x1 = max(x0 + 1, min(width, int(width * 0.95)))
-    y1 = max(y0 + 1, min(height, int(height * 0.85)))
+    x0, y0, x1, y1 = _viewport_sample_box(width, height)
 
     max_val = 0
     region_max_val = 0
@@ -271,21 +289,26 @@ def _max_rgb_stdlib(png_path: Path) -> Tuple[int, int]:
     return max_val, region_max_val
 
 
+def _check_rgb_non_blank(rgb) -> Tuple[bool, str]:
+    extrema = rgb.getextrema()
+    width, height = rgb.size
+    x0, y0, x1, y1 = _viewport_sample_box(width, height)
+    region_extrema = rgb.crop((x0, y0, x1, y1)).getextrema()
+    max_rgb = max(ch_max for _, ch_max in extrema)
+    region_max_rgb = max(ch_max for _, ch_max in region_extrema)
+    if max_rgb <= 0:
+        return False, "All-black capture (max RGB == 0)"
+    if region_max_rgb <= 0:
+        return False, "All-black 3D viewport region (x in [55%,95%], y in [30%,85%] max RGB == 0)"
+    return True, f"max_rgb={max_rgb}, viewport_max_rgb={region_max_rgb}"
+
+
 def check_png_non_blank(png_path: Path) -> Tuple[bool, str]:
     try:
         from PIL import Image  # type: ignore
 
         with Image.open(png_path) as img:
-            rgb = img.convert("RGB")
-            extrema = rgb.getextrema()
-            width, height = rgb.size
-            x0 = min(max(0, width - 1), int(width * 0.55))
-            y0 = min(max(0, height - 1), int(height * 0.30))
-            x1 = max(x0 + 1, min(width, int(width * 0.95)))
-            y1 = max(y0 + 1, min(height, int(height * 0.85)))
-            region_extrema = rgb.crop((x0, y0, x1, y1)).getextrema()
-        max_rgb = max(ch_max for _, ch_max in extrema)
-        region_max_rgb = max(ch_max for _, ch_max in region_extrema)
+            return _check_rgb_non_blank(img.convert("RGB"))
     except ImportError:
         try:
             max_rgb, region_max_rgb = _max_rgb_stdlib(png_path)
@@ -301,22 +324,126 @@ def check_png_non_blank(png_path: Path) -> Tuple[bool, str]:
     return True, f"max_rgb={max_rgb}, viewport_max_rgb={region_max_rgb}"
 
 
+def _compute_rgb_rmse_normalized(rgb_a, rgb_b) -> Tuple[Optional[float], str]:
+    from PIL import ImageChops  # type: ignore
+
+    if rgb_a.size != rgb_b.size:
+        return None, f"Resolution mismatch: {rgb_a.size} vs {rgb_b.size}"
+    hist = ImageChops.difference(rgb_a, rgb_b).histogram()
+    sum_sq_u8 = sum(count * ((idx & 0xFF) ** 2) for idx, count in enumerate(hist))
+    pixel_count = max(1, rgb_a.width * rgb_a.height)
+    rmse_norm = math.sqrt(sum_sq_u8 / (pixel_count * 3.0)) / 255.0
+    return rmse_norm, "ok"
+
+
 def compute_png_rmse_normalized(png_a: Path, png_b: Path) -> Tuple[Optional[float], str]:
     try:
-        from PIL import Image, ImageChops  # type: ignore
+        from PIL import Image  # type: ignore
     except ImportError:
         return None, "Pillow unavailable"
 
     with Image.open(png_a) as img_a, Image.open(png_b) as img_b:
-        a = img_a.convert("RGB")
-        b = img_b.convert("RGB")
-        if a.size != b.size:
-            return None, f"Resolution mismatch: {a.size} vs {b.size}"
-        hist = ImageChops.difference(a, b).histogram()
-        sum_sq_u8 = sum(count * ((idx & 0xFF) ** 2) for idx, count in enumerate(hist))
-        pixel_count = max(1, a.width * a.height)
-        rmse_norm = math.sqrt(sum_sq_u8 / (pixel_count * 3.0)) / 255.0
-        return rmse_norm, "ok"
+        return _compute_rgb_rmse_normalized(img_a.convert("RGB"), img_b.convert("RGB"))
+
+
+def _check_img_sharpness(img) -> Tuple[bool, str]:
+    from PIL import ImageFilter  # type: ignore
+
+    gray = img.convert("L")
+    w, h = gray.size
+    crop = gray.crop((int(w * 0.10), int(h * 0.10), max(int(w * 0.10) + 1, int(w * 0.90)), max(int(h * 0.10) + 1, int(h * 0.90))))
+    pos_img = crop.filter(ImageFilter.Kernel((3, 3), [0, -1, 0, -1, 4, -1, 0, -1, 0], scale=4, offset=0))
+    neg_img = crop.filter(ImageFilter.Kernel((3, 3), [0, 1, 0, 1, -4, 1, 0, 1, 0], scale=4, offset=0))
+    if crop.width > 2 and crop.height > 2:
+        # Exclude the 1px outer border left unconvolved (raw luminance) by Pillow's 3x3 Kernel filter.
+        inner = (1, 1, crop.width - 1, crop.height - 1)
+        pos_img = pos_img.crop(inner)
+        neg_img = neg_img.crop(inner)
+    pos = pos_img.histogram()
+    neg = neg_img.histogram()
+    n = float(max(1, pos_img.width * pos_img.height))
+    sum_signed = sum((4 * i) * pos[i] - (4 * i) * neg[i] for i in range(256))
+    sum_abs = sum((4 * i) * (pos[i] + neg[i]) for i in range(256))
+    sum_sq = sum(((4 * i) ** 2) * (pos[i] + neg[i]) for i in range(256))
+    mean_signed = sum_signed / n
+    lap_abs = sum_abs / n
+    lap_var = max(0.0, (sum_sq / n) - (mean_signed * mean_signed))
+    if lap_var < MIN_SHARPNESS_LAP_VAR or lap_abs < MIN_SHARPNESS_LAP_ABS:
+        return (
+            False,
+            f"SHARPNESS FAIL lap_var={lap_var:.2f} (min={MIN_SHARPNESS_LAP_VAR}) "
+            f"lap_abs={lap_abs:.2f} (min={MIN_SHARPNESS_LAP_ABS})",
+        )
+    return True, f"lap_var={lap_var:.1f}"
+
+
+def check_png_sharpness(png_path: Path) -> Tuple[bool, str]:
+    """Verify capture PNG is not motion-blurred using central 4-neighbor Laplacian statistics."""
+    try:
+        from PIL import Image  # type: ignore
+    except ImportError:
+        return True, "Pillow unavailable; sharpness check skipped"
+
+    try:
+        with Image.open(png_path) as img:
+            return _check_img_sharpness(img)
+    except Exception as exc:  # noqa: BLE001
+        return False, f"Invalid PNG ({exc})"
+
+
+def _find_static_camera_pose(script_data: Dict[str, object], art_name: str) -> Optional[Dict[str, object]]:
+    steps = script_data.get("steps")
+    if not isinstance(steps, list):
+        return None
+    target_idx = next(
+        (i for i, s in enumerate(steps) if isinstance(s, dict) and s.get("op") == "sample_telemetry" and s.get("output") == art_name),
+        -1,
+    )
+    if target_idx <= 0:
+        return None
+    for step in reversed(steps[:target_idx]):
+        if not isinstance(step, dict):
+            continue
+        op = str(step.get("op", ""))
+        if op in CAMERA_MOTION_OPS:
+            return None
+        if op == "set_camera_pose":
+            return step
+    return None
+
+
+def check_focus_drift(script_data: Dict[str, object], payload: Dict[str, object], art_name: str) -> List[str]:
+    """Validate camera focus coordinates against world bounds and prior static set_camera_pose steps."""
+    if not any(k in payload for k in ("focusXCm", "focusYCm", "effectivePitchDeg")):
+        return []
+    errors: List[str] = []
+    for axis in ("focusXCm", "focusYCm"):
+        if axis in payload:
+            val = payload.get(axis)
+            if not _is_finite_number(val):
+                errors.append(f"NON-FINITE {axis}={val!r}")
+            elif not (-70000.0 <= float(val) <= 70000.0):
+                errors.append(f"FOCUS OUT OF BOUNDS {axis}={float(val):.1f}")
+    if "effectivePitchDeg" in payload:
+        pitch = payload.get("effectivePitchDeg")
+        if not _is_finite_number(pitch):
+            errors.append(f"NON-FINITE effectivePitchDeg={pitch!r}")
+        elif not (-72.0 <= float(pitch) <= -22.0):
+            errors.append(f"CAMERA PITCH OUT OF BOUNDS effectivePitchDeg={float(pitch):.2f}")
+
+    last_pose = _find_static_camera_pose(script_data, art_name)
+    if not last_pose:
+        return errors
+    for key, pkey, tol in (("focusXCm", "x", 2.0), ("focusYCm", "y", 2.0), ("armLengthCm", "armLength", 5.0)):
+        if _is_finite_number(payload.get(key)) and _is_finite_number(last_pose.get(pkey)):
+            delta = abs(float(payload[key]) - float(last_pose[pkey]))
+            if delta > tol:
+                errors.append(f"FOCUS DRIFT {key}={float(payload[key]):.2f} vs set_camera_pose.{pkey}={float(last_pose[pkey]):.2f}")
+    if _is_finite_number(payload.get("yawDeg")) and _is_finite_number(last_pose.get("yaw")):
+        yaw_diff = abs(((float(payload["yawDeg"]) - float(last_pose["yaw"]) + 180.0) % 360.0) - 180.0)
+        if yaw_diff > 0.1:
+            errors.append(f"YAW DRIFT yawDeg={float(payload['yawDeg']):.2f} vs set_camera_pose.yaw={float(last_pose['yaw']):.2f}")
+    return errors
 
 
 def compare_capture_rmse(actual_png: Path, baseline_png: Path) -> Tuple[bool, str]:
@@ -411,18 +538,19 @@ def _is_finite_number(val: object) -> bool:
     return isinstance(val, (int, float)) and not isinstance(val, bool) and math.isfinite(float(val))
 
 
-def check_perf_budgets(payload: Dict[str, object]) -> List[str]:
-    """Verify PT-14/PT-15/PT-16 telemetry against locked DEC-052/DEC-056 ceilings."""
+def check_perf_budgets(payload: Dict[str, object], script_data: Optional[Dict[str, object]] = None) -> List[str]:
+    """Verify PT-14/PT-15/PT-16 telemetry against locked DEC-052/DEC-056/DEC-058 ceilings."""
     check_id = str(payload.get("checkId", ""))
     errors: List[str] = []
     if check_id == "PT-15":
+        budgets = script_data.get("budgets") if isinstance(script_data, dict) and isinstance(script_data.get("budgets"), dict) else {}
         checks = (
-            ("p95FrameMs", PERF_BUDGETS["p95_frame_ms"]),
-            ("meanGpuMs", PERF_BUDGETS["mean_gpu_ms"]),
-            ("meanGameThreadMs", PERF_BUDGETS["game_thread_ms"]),
-            ("meanRenderThreadMs", PERF_BUDGETS["render_thread_ms"]),
-            ("peakDrawCalls", PERF_BUDGETS["peak_draw_calls"]),
-            ("assetVramMiB", PERF_BUDGETS["asset_vram_mib"]),
+            ("p95FrameMs", budgets.get("p95FrameMs", PERF_BUDGETS["p95_frame_ms"])),
+            ("meanGpuMs", budgets.get("meanGpuMs", PERF_BUDGETS["mean_gpu_ms"])),
+            ("meanGameThreadMs", budgets.get("meanGameThreadMs", PERF_BUDGETS["game_thread_ms"])),
+            ("meanRenderThreadMs", budgets.get("meanRenderThreadMs", PERF_BUDGETS["render_thread_ms"])),
+            ("peakDrawCalls", budgets.get("peakDrawCalls", PERF_BUDGETS["peak_draw_calls"])),
+            ("assetVramMiB", budgets.get("assetVramMiB", PERF_BUDGETS["asset_vram_mib"])),
         )
         for field, limit in checks:
             raw = payload.get(field)
@@ -447,6 +575,55 @@ def check_perf_budgets(payload: Dict[str, object]) -> List[str]:
         elif float(raw_clear) < 450.0:
             errors.append(f"EYE CLEARANCE FAIL minEyeClearanceCm={float(raw_clear):.2f} < 450.0")
     return errors
+
+
+def _verify_png_artifact(
+    art_path: Path,
+    art_name: str,
+    script_data: Dict[str, object],
+    baselines_dir: Path,
+    candidate_mode: bool,
+) -> Tuple[bool, str]:
+    rgb_img = None
+    try:
+        from PIL import Image  # type: ignore
+
+        with Image.open(art_path) as raw_img:
+            rgb_img = raw_img.convert("RGB")
+        non_blank_ok, non_blank_msg = _check_rgb_non_blank(rgb_img)
+        if not non_blank_ok:
+            return False, f"{art_name}: BLANK/INVALID CAPTURE ({non_blank_msg})"
+        sharp_ok, sharp_msg = _check_img_sharpness(rgb_img)
+    except ImportError:
+        non_blank_ok, non_blank_msg = check_png_non_blank(art_path)
+        if not non_blank_ok:
+            return False, f"{art_name}: BLANK/INVALID CAPTURE ({non_blank_msg})"
+        sharp_ok, sharp_msg = True, "Pillow unavailable; sharpness check skipped"
+    except Exception as exc:  # noqa: BLE001
+        return False, f"{art_name}: BLANK/INVALID CAPTURE (Invalid PNG ({exc}))"
+
+    if not sharp_ok:
+        return False, f"{art_name}: {non_blank_msg}; {sharp_msg}"
+    if str(script_data.get("kind", "")) == "Measure" or str(script_data.get("id", "")) == "PT-18":
+        return True, f"{art_name}: {non_blank_msg}; {sharp_msg}; MOTION-PAIR (pairwise RMSE)"
+    baseline = baselines_dir / art_name
+    if not baseline.is_file():
+        return True, f"{art_name}: {non_blank_msg}; {sharp_msg}; UNBASELINED (routed for Designer sign-off)"
+    if rgb_img is not None:
+        from PIL import Image  # type: ignore
+
+        with Image.open(baseline) as base_raw:
+            rmse_norm, status = _compute_rgb_rmse_normalized(rgb_img, base_raw.convert("RGB"))
+        if rmse_norm is None:
+            matched, msg = False, status
+        else:
+            matched = rmse_norm <= BASELINE_RMSE_LIMIT
+            msg = f"RMSE={rmse_norm:.4f} ({rmse_norm * 100.0:.3f}%, limit <= {BASELINE_RMSE_LIMIT:.3f})"
+    else:
+        matched, msg = compare_capture_rmse(art_path, baseline)
+    if candidate_mode:
+        return True, f"{art_name}: {non_blank_msg}; {sharp_msg}; CANDIDATE (pending Designer/ArtReview sign-off; vs baseline {msg})"
+    return matched, f"{art_name}: {non_blank_msg}; {sharp_msg}; {msg}"
 
 
 def verify_evidence(
@@ -478,38 +655,20 @@ def verify_evidence(
                 if payload.get("passed") is False:
                     ok = False
                     notes.append(f"ASSERT FAIL in {art_name}")
-                budget_errors = check_perf_budgets(payload)
-                if budget_errors:
+                for err in check_perf_budgets(payload, script_data) + check_focus_drift(script_data, payload, art_name):
                     ok = False
-                    notes.extend(budget_errors)
+                    notes.append(err)
             except json.JSONDecodeError as exc:
                 ok = False
                 notes.append(f"INVALID JSON in {art_name}: {exc}")
         elif art_path.suffix.lower() == ".png":
-            non_blank_ok, non_blank_msg = check_png_non_blank(art_path)
-            if not non_blank_ok:
-                ok = False
-                notes.append(f"{art_name}: BLANK/INVALID CAPTURE ({non_blank_msg})")
-                continue
-            if str(script_data.get("kind", "")) == "Measure" or str(script_data.get("id", "")) == "PT-18":
-                notes.append(f"{art_name}: {non_blank_msg}; MOTION-PAIR (pairwise RMSE)")
-                continue
-            baseline = baselines_dir / art_name
-            if baseline.is_file():
-                matched, msg = compare_capture_rmse(art_path, baseline)
-                if candidate_mode:
-                    notes.append(f"{art_name}: {non_blank_msg}; CANDIDATE (pending Designer/ArtReview sign-off; vs baseline {msg})")
-                else:
-                    notes.append(f"{art_name}: {non_blank_msg}; {msg}")
-                    if not matched:
-                        ok = False
-            else:
-                notes.append(f"{art_name}: {non_blank_msg}; UNBASELINED (routed for Designer sign-off)")
+            png_ok, png_msg = _verify_png_artifact(art_path, art_name, script_data, baselines_dir, candidate_mode)
+            ok &= png_ok
+            notes.append(png_msg)
 
     if str(script_data.get("id", "")) == "PT-18":
         pair_ok, pair_notes = verify_pt18_motion_pairs(captures_dir)
-        if not pair_ok:
-            ok = False
+        ok &= pair_ok
         notes.extend(pair_notes)
     return ok, notes
 
@@ -668,7 +827,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     parser.add_argument(
         "--strict-baseline",
         action="store_true",
-        help="Enforce <= 0.025 (2.5%) RMSE match against baselines-dir even before v0.1.1-art-review-v1.md exists.",
+        help="Enforce <= 0.025 (2.5%) RMSE match against baselines-dir even before v0.1.2-art-review-v1.md exists.",
     )
     args = parser.parse_args(argv)
 
