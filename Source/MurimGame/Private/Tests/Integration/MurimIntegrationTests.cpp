@@ -10,12 +10,15 @@
 #include "Camera/MurimCameraRig.h"
 #include "Camera/MurimPlayerController.h"
 #include "Components/Button.h"
+#include "Components/SkyLightComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Core/MurimConstants.h"
 #include "Core/MurimGameMode.h"
 #include "Core/MurimTimeWeatherSubsystem.h"
 #include "Engine/Engine.h"
 #include "Engine/GameInstance.h"
+#include "Engine/PostProcessVolume.h"
+#include "Engine/SkyLight.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/StaticMeshActor.h"
 #include "Engine/World.h"
@@ -33,6 +36,16 @@
 #include "UI/MurimUIStyleHelper.h"
 #include "UI/MurimUISubsystem.h"
 #include "UObject/Package.h"
+#include "UObject/UnrealType.h"
+#include "VT/RuntimeVirtualTexture.h"
+
+#if WITH_EDITOR
+#include "AssetRegistry/AssetRegistryModule.h"
+#include "Materials/Material.h"
+#include "Materials/MaterialExpressionTime.h"
+#include "Materials/MaterialFunction.h"
+#include "Modules/ModuleManager.h"
+#endif
 
 namespace
 {
@@ -490,6 +503,138 @@ namespace
 		VerifyPauseToggleOnVfxCompsT15(Test, Refs.TW, BoundComps, false);
 	}
 #endif
+
+	void VerifySkyLightAndPostProcessT17(FAutomationTestBase& Test, UWorld* World)
+	{
+		int32 SkyLightCount = 0;
+		bool bRealTimeCapture = false;
+		for (TActorIterator<ASkyLight> It(World); It; ++It)
+		{
+			if (const USkyLightComponent* SkyComp = It->GetLightComponent())
+			{
+				++SkyLightCount;
+				bRealTimeCapture = bRealTimeCapture || SkyComp->bRealTimeCapture;
+			}
+		}
+		Test.TestTrue(TEXT("T-ENG-17 L_HomeValley contains ASkyLight"), SkyLightCount >= 1);
+		Test.TestTrue(TEXT("T-ENG-17 SkyLight bRealTimeCapture == true"), bRealTimeCapture);
+
+		int32 PpvCount = 0;
+		bool bZeroColorGradingLut = false;
+		for (TActorIterator<APostProcessVolume> It(World); It; ++It)
+		{
+			const APostProcessVolume* Ppv = *It;
+			if (!Ppv)
+			{
+				continue;
+			}
+			++PpvCount;
+			if (Ppv->Settings.bOverride_ColorGradingIntensity
+			    && FMath::IsNearlyEqual(Ppv->Settings.ColorGradingIntensity, 0.0f, 1e-4f))
+			{
+				bZeroColorGradingLut = true;
+			}
+		}
+		Test.TestTrue(TEXT("T-ENG-17 L_HomeValley contains APostProcessVolume"), PpvCount >= 1);
+		Test.TestTrue(TEXT("T-ENG-17 PostProcessVolume ColorGradingIntensity == 0.0f (HDR ACES)"), bZeroColorGradingLut);
+	}
+
+	void VerifyRvtTileCountT17(FAutomationTestBase& Test, const TCHAR* AssetPath, int32 ExpectedTileCountLog2)
+	{
+		URuntimeVirtualTexture* Rvt = LoadObject<URuntimeVirtualTexture>(nullptr, AssetPath);
+		Test.TestNotNull(FString::Printf(TEXT("T-ENG-17 Loaded RVT %s"), AssetPath), Rvt);
+		if (!Rvt)
+		{
+			return;
+		}
+		const FIntProperty* TileProp = FindFProperty<FIntProperty>(URuntimeVirtualTexture::StaticClass(), TEXT("TileCount"));
+		const int32 RawTileCount = TileProp ? TileProp->GetPropertyValue_InContainer(Rvt) : -1;
+		Test.TestEqual(FString::Printf(TEXT("T-ENG-17 %s TileCount == %d"), AssetPath, ExpectedTileCountLog2), RawTileCount, ExpectedTileCountLog2);
+		Test.TestEqual(
+			FString::Printf(TEXT("T-ENG-17 %s GetTileCount() == %d"), AssetPath, 1 << ExpectedTileCountLog2),
+			Rvt->GetTileCount(),
+			1 << ExpectedTileCountLog2);
+	}
+
+	void VerifyNaniteMeshesT17(FAutomationTestBase& Test)
+	{
+		static const TCHAR* const NaniteMeshPaths[] = {
+			TEXT("/Game/Environment/Assets/Rocks/SM_Rock_Cliff_01.SM_Rock_Cliff_01"),
+			TEXT("/Game/Environment/Assets/Rocks/SM_Rock_Cliff_02.SM_Rock_Cliff_02"),
+			TEXT("/Game/Environment/Assets/Rocks/SM_Rock_Boulder_01.SM_Rock_Boulder_01"),
+			TEXT("/Game/Environment/Assets/Rocks/SM_Rock_Boulder_02.SM_Rock_Boulder_02"),
+			TEXT("/Game/Environment/Assets/Rocks/SM_Rock_Scree_01.SM_Rock_Scree_01"),
+			TEXT("/Game/Environment/Assets/Rocks/SM_Rock_Scree_02.SM_Rock_Scree_02"),
+			TEXT("/Game/Environment/Assets/Debris/SM_Debris_FallenLog_01.SM_Debris_FallenLog_01"),
+			TEXT("/Game/Environment/Assets/Debris/SM_Debris_GroundStone_01.SM_Debris_GroundStone_01"),
+			TEXT("/Game/Environment/Assets/Debris/SM_Debris_CobbleScatter_01.SM_Debris_CobbleScatter_01")
+		};
+		for (const TCHAR* MeshPath : NaniteMeshPaths)
+		{
+			const UStaticMesh* Mesh = LoadObject<UStaticMesh>(nullptr, MeshPath);
+			Test.TestNotNull(FString::Printf(TEXT("T-ENG-17 Loaded mesh %s"), MeshPath), Mesh);
+			if (Mesh)
+			{
+#if WITH_EDITORONLY_DATA
+				Test.TestTrue(
+					FString::Printf(TEXT("T-ENG-17 NaniteSettings.bEnabled == true on %s"), MeshPath),
+					Mesh->GetNaniteSettings().bEnabled);
+#else
+				Test.TestTrue(
+					FString::Printf(TEXT("T-ENG-17 HasValidNaniteData() == true on %s"), MeshPath),
+					Mesh->HasValidNaniteData());
+#endif
+			}
+		}
+	}
+
+#if WITH_EDITOR
+	bool HasUnpausableTimeExpressionT17(const TConstArrayView<TObjectPtr<UMaterialExpression>>& Expressions)
+	{
+		for (const TObjectPtr<UMaterialExpression>& Expr : Expressions)
+		{
+			if (Expr && Expr->IsA<UMaterialExpressionTime>())
+			{
+				return true;
+			}
+		}
+		return false;
+	}
+
+	void VerifyNoUnpausableMaterialTimeT17(FAutomationTestBase& Test)
+	{
+		IAssetRegistry& AssetRegistry = FModuleManager::LoadModuleChecked<FAssetRegistryModule>(TEXT("AssetRegistry")).Get();
+		AssetRegistry.ScanPathsSynchronous({TEXT("/Game/Core"), TEXT("/Game/VFX")}, true);
+
+		FARFilter Filter;
+		Filter.PackagePaths.Add(FName(TEXT("/Game/Core")));
+		Filter.PackagePaths.Add(FName(TEXT("/Game/VFX")));
+		Filter.bRecursivePaths = true;
+		Filter.ClassPaths.Add(UMaterial::StaticClass()->GetClassPathName());
+		Filter.ClassPaths.Add(UMaterialFunction::StaticClass()->GetClassPathName());
+
+		TArray<FAssetData> Assets;
+		AssetRegistry.GetAssets(Filter, Assets);
+		Test.TestTrue(TEXT("T-ENG-17 Audited materials/functions under /Game/Core & /Game/VFX > 0"), Assets.Num() > 0);
+
+		for (const FAssetData& Data : Assets)
+		{
+			UObject* Obj = Data.GetAsset();
+			bool bHasTimeNode = false;
+			if (const UMaterial* Mat = Cast<UMaterial>(Obj))
+			{
+				bHasTimeNode = HasUnpausableTimeExpressionT17(Mat->GetExpressions());
+			}
+			else if (const UMaterialFunction* Func = Cast<UMaterialFunction>(Obj))
+			{
+				bHasTimeNode = HasUnpausableTimeExpressionT17(Func->GetExpressions());
+			}
+			Test.TestFalse(
+				FString::Printf(TEXT("T-ENG-17 Zero MaterialExpressionTime in %s"), *Data.GetObjectPathString()),
+				bHasTimeNode);
+		}
+	}
+#endif
 }
 
 // T-ENG-12: Full L_HomeValley + AMurimGameMode + UIThemeConfig.json integration lifecycle.
@@ -588,6 +733,40 @@ bool FMurimEndToEndVfxAndUiPreservationT15Test::RunTest(const FString& Parameter
 	TestNotNull(
 		TEXT("T-ENG-15 MPC_MurimWorldState asset loads cleanly"),
 		LoadObject<UMaterialParameterCollection>(nullptr, MurimAssetPaths::MpcWorldState));
+	VerifyPreservedUiAssetsT15(*this, Refs);
+
+	if (UMurimTitleScreenWidget* Title = Refs.UI->GetTitleScreenWidget())
+	{
+		Title->ClickStart();
+	}
+#if !UE_BUILD_SHIPPING
+	VerifyEightVfxBindingsAndPauseFreezeT15(*this, Refs);
+#endif
+
+	return !HasAnyErrors();
+}
+
+// T-ENG-17: Re-assembled v0.1.2 L_HomeValley renderer, RVT, Nanite, material graph, and UI/VFX parity audit.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FMurimReassembledLevelRendererAuditT17Test,
+	"MurimGame.Integration.T_ENG_17_HomeValleyRendererAndAssetAudit",
+	GMurimIntegrationTestFlags)
+
+bool FMurimReassembledLevelRendererAuditT17Test::RunTest(const FString& Parameters)
+{
+	FMurimIntegrationRefs Refs;
+	if (!Refs.Init(*this))
+	{
+		return false;
+	}
+
+	VerifySkyLightAndPostProcessT17(*this, Refs.World);
+	VerifyRvtTileCountT17(*this, TEXT("/Game/Core/RVT_HomeValley_Surface.RVT_HomeValley_Surface"), 9);
+	VerifyRvtTileCountT17(*this, TEXT("/Game/Core/RVT_HomeValley_Height.RVT_HomeValley_Height"), 8);
+	VerifyNaniteMeshesT17(*this);
+#if WITH_EDITOR
+	VerifyNoUnpausableMaterialTimeT17(*this);
+#endif
 	VerifyPreservedUiAssetsT15(*this, Refs);
 
 	if (UMurimTitleScreenWidget* Title = Refs.UI->GetTitleScreenWidget())
