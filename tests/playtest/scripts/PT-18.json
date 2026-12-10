@@ -35,7 +35,7 @@
     {"op": "wait_seconds", "durationSec": 1.0},
     {"op": "toggle_pause"},
     {"op": "assert_state", "target": "paused", "flag": true},
-    {"op": "wait_frames", "frames": 8},
+    {"op": "wait_seconds", "durationSec": 3.0},
     {"op": "capture_motion_pair", "target": "paused", "durationSec": 1.2, "output": "PT-18-paused"},
     {"op": "assert_state", "target": "paused", "flag": true},
     {"op": "toggle_pause"},
