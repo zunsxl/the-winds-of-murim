@@ -532,16 +532,51 @@ def _run_blender() -> int:
 
         bpy.data.objects.remove(cam_obj, do_unlink=True)
 
-    # 1. ART-001 & ART-008 Horizon Ridge Ring & Drifting Ridge Cloud Bank
+    # 1. ART-001 & ART-008 Horizon Ridge Ring (with seated 2521x2521 Landscape rim at UE5 yaw=26, z_scale=0.78) & Ridge Cloud Bank
     if not only_set or "ART-001" in only_set:
         reset_render_scene(580, 380, samples=10)
         gnd = bpy.data.objects.get("PreviewGround")
         if gnd:
             bpy.data.objects.remove(gnd, do_unlink=True)
 
+        # Seat the 2521x2521 Landscape inside the horizon ring to visually verify zero rim gap seam!
+        vars_cfg_h = json.loads((repo / "ArtSource/Terrain/HomeValley.vars.json").read_text(encoding="utf-8"))
+        sys.path.insert(0, str(repo / "tools/dcc"))
+        from build_water_meshes import load_h16_meters
+
+        res_h1, h_vals1 = load_h16_meters(repo / "Staging/Terrain/T_HomeValley_H16.png", vars_cfg_h)
+        step_h = 8
+        bm_th = bmesh.new()
+        n_gh = (res_h1 - 1) // step_h + 1
+        vg_h = []
+        for ry in range(n_gh):
+            row_idx = min(res_h1 - 1, ry * step_h)
+            wy = -1260.0 + row_idx
+            vrow = []
+            for rx in range(n_gh):
+                col_idx = min(res_h1 - 1, rx * step_h)
+                wx = -1260.0 + col_idx
+                wz = h_vals1[row_idx * res_h1 + col_idx]
+                vrow.append(bm_th.verts.new(Vector((wx, wy, wz))))
+            vg_h.append(vrow)
+        for ry in range(n_gh - 1):
+            for rx in range(n_gh - 1):
+                bm_th.faces.new((vg_h[ry][rx], vg_h[ry][rx + 1], vg_h[ry + 1][rx + 1], vg_h[ry + 1][rx]))
+        th_mesh = bpy.data.meshes.new("LandscapeRimPreview")
+        bm_th.to_mesh(th_mesh)
+        bm_th.free()
+        th_mesh.polygons.foreach_set("use_smooth", [True] * len(th_mesh.polygons))
+        th_obj = bpy.data.objects.new("LandscapeRimPreview", th_mesh)
+        bpy.context.collection.objects.link(th_obj)
+        th_mat = bpy.data.materials.new("LandscapeRimMat")
+        th_mat.use_nodes = True
+        th_mat.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (0.32, 0.42, 0.24, 1.0)
+        th_mat.node_tree.nodes["Principled BSDF"].inputs["Roughness"].default_value = 0.90
+        th_obj.data.materials.append(th_mat)
+
         ring_obj = import_render_mesh(repo / "Staging/Meshes/Terrain/SM_HorizonRidgeRing.fbx")
-        ring_obj.rotation_euler = (0.0, 0.0, 0.0)
-        ring_obj.scale = (0.01, 0.01, 0.01)
+        ring_obj.rotation_euler = (0.0, 0.0, math.radians(26.0))
+        ring_obj.scale = (0.01, 0.01, 0.01 * 0.78)
         ring_obj.location = (0.0, 0.0, 0.0)
         r_mat = bpy.data.materials.new("HorizonRidgeMat")
         r_mat.use_nodes = True
@@ -559,9 +594,9 @@ def _run_blender() -> int:
         bpy.context.scene.camera = cam_obj
 
         for fname, loc, target in (
-            ("art001_north.png", (-450.0, -180.0, 220.0), (2600.0, 420.0, 280.0)),
-            ("art001_south.png", (380.0, 120.0, 240.0), (-2900.0, -120.0, 260.0)),
-            ("art001_aerial.png", (-2400.0, -2400.0, 2600.0), (400.0, 400.0, 220.0)),
+            ("art001_north.png", (-450.0, -180.0, 260.0), (2600.0, 420.0, 260.0)),
+            ("art001_south.png", (380.0, 120.0, 260.0), (-2900.0, -120.0, 220.0)),
+            ("art001_aerial.png", (-2400.0, -2400.0, 2400.0), (400.0, 400.0, 220.0)),
         ):
             cam_obj.location = Vector(loc)
             cam_obj.rotation_euler = (Vector(target) - Vector(loc)).normalized().to_track_quat("-Z", "Y").to_euler()
