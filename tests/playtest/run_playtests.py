@@ -19,8 +19,8 @@ from typing import Dict, List, Optional, Sequence, Tuple
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_SCRIPTS_DIR = REPO_ROOT / "tests" / "playtest" / "scripts"
 DEFAULT_CAPTURES_DIR = REPO_ROOT / "Saved" / "PlaytestCaptures"
-DEFAULT_BASELINES_DIR = REPO_ROOT / "tests" / "playtest" / "baselines" / "v0.1.2"
-ART_REVIEW_V1_PATH = REPO_ROOT / "tests" / "playtest" / "v0.1.2-art-review-v1.md"
+DEFAULT_BASELINES_DIR = REPO_ROOT / "tests" / "playtest" / "baselines" / "v0.1.3"
+ART_REVIEW_V1_PATH = REPO_ROOT / "tests" / "playtest" / "v0.1.3-art-review-v1.md"
 
 BASELINE_RMSE_LIMIT = 0.025
 PT18_ACTIVE_MIN_RMSE = 0.0080
@@ -539,7 +539,7 @@ def _is_finite_number(val: object) -> bool:
 
 
 def check_perf_budgets(payload: Dict[str, object], script_data: Optional[Dict[str, object]] = None) -> List[str]:
-    """Verify PT-14/PT-15/PT-16 telemetry against locked DEC-052/DEC-056/DEC-058 ceilings."""
+    """Verify PT-14/PT-15/PT-16 telemetry against locked DEC-052/DEC-056/DEC-058/DEC-061 ceilings."""
     check_id = str(payload.get("checkId", ""))
     errors: List[str] = []
     if check_id == "PT-15":
@@ -816,6 +816,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     parser.add_argument("--scripts-dir", type=Path, default=DEFAULT_SCRIPTS_DIR)
     parser.add_argument("--captures-dir", type=Path, default=DEFAULT_CAPTURES_DIR)
     parser.add_argument("--baselines-dir", type=Path, default=DEFAULT_BASELINES_DIR)
+    parser.add_argument("--spec", type=Path, default=None, help="Optional technical spec path (e.g. docs/specs/v0.1.3-technical-spec.md)")
     parser.add_argument("--validate-only", action="store_true", help="Validate PT-* JSON scripts without running UE5")
     parser.add_argument(
         "--capture-only",
@@ -827,7 +828,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     parser.add_argument(
         "--strict-baseline",
         action="store_true",
-        help="Enforce <= 0.025 (2.5%) RMSE match against baselines-dir even before v0.1.2-art-review-v1.md exists.",
+        help="Enforce <= 0.025 (2.5%) RMSE match against baselines-dir even before v0.1.3-art-review-v1.md exists.",
     )
     args = parser.parse_args(argv)
 
