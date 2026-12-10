@@ -1143,7 +1143,10 @@ void UMurimPlaytestHookSubsystem::ApplyCaptureCursorHidden(bool bHide)
 	{
 		PC->SetShowMouseCursor(false);
 		PC->CurrentMouseCursor = EMouseCursor::None;
-		PC->SetMouseLocation(-100, -100);
+		int32 ViewX = 0;
+		int32 ViewY = 0;
+		PC->GetViewportSize(ViewX, ViewY);
+		PC->SetMouseLocation(ViewX > 0 ? ViewX / 2 : 960, ViewY > 0 ? ViewY / 2 : 540);
 		bCursorHiddenForCapture = true;
 	}
 	else
