@@ -1368,11 +1368,13 @@ def build_m_murim_water(
     world_ripple_scale = _scalar_param(mat, "WorldRippleScale", 0.00247, -1480, -340)
     world_flow_speed = _scalar_param(mat, "WorldFlowSpeed", 0.34, -1480, -260)
     flow_cycle_freq = _scalar_param(mat, "FlowCycleFrequency", 0.16, -1480, -180)
-    foam_strength = _scalar_param(mat, "ShoreFoamStrength", 0.94, -1480, 120)
-    # PA-01 / DEC-059: Mineral Jiangnan jade-celadon SingleLayerWater cm^-1 optical coefficients!
-    # Absorption in [0.0030..0.0055, 0.0004..0.0012, 0.0006..0.0016], Scattering in [0.0015..0.0035, 0.0110..0.0180, 0.0095..0.0160]
-    water_scatter = _vector_param(mat, "WaterScattering", (0.0024, 0.0145, 0.0128, 1.0), -800, 740)
-    water_absorb = _vector_param(mat, "WaterAbsorption", (0.0042, 0.0008, 0.0011, 1.0), -800, 880)
+    foam_strength = _scalar_param(mat, "ShoreFoamStrength", 0.92, -1480, 120)
+    # PA-01 / DEC-059 / DEC-055 Family 1A: Bright, luminous translucent Jiangnan jade-celadon SingleLayerWater cm^-1 coefficients
+    # Strictly inside contracted PA-01 bounds:
+    #   Absorption in [0.0030..0.0055 R, 0.0004..0.0012 G, 0.0006..0.0016 B]
+    #   Scattering in [0.0015..0.0035 R, 0.0110..0.0180 G, 0.0095..0.0160 B]
+    water_scatter = _vector_param(mat, "WaterScattering", (0.0033, 0.0180, 0.0142, 1.0), -800, 740)
+    water_absorb = _vector_param(mat, "WaterAbsorption", (0.0030, 0.0004, 0.0015, 1.0), -800, 880)
 
     mpc_wind_time = _mpc_param(mat, mpc, "WindTime", -1480, -80)
     mpc_rain = _mpc_param(mat, mpc, "RainIntensity", -1480, 20)
@@ -1552,8 +1554,8 @@ def build_m_murim_water(
     frost_sat = _sat(mat, mpc_frost, "", 160, 1100)
     frost_mask = _sat(mat, _mul(mat, bank_zone, "", _sat(mat, _mul(mat, mpc_frost, "", _const(mat, 1.45, 180, 1040), "", 300, 1020), "", 400, 1020), "", 500, 960), "", 620, 960)
 
-    # Clean dark surface BaseColor on open clear water so SingleLayerWater volume reveals crystal submerged cobbles!
-    day_water_base = _const3(mat, 0.002, 0.009, 0.009, 420, -480)
+    # Subtle jade-celadon surface diffuse floor keeps shadowed bends luminous while staying >98% crystal transparent over shallows
+    day_water_base = _const3(mat, 0.004, 0.014, 0.013, 420, -480)
     winter_open_base = _const3(mat, 0.002, 0.006, 0.012, 420, -400)
     open_water_base_raw = _lerp(mat, day_water_base, "", winter_open_base, "", frost_sat, "", 600, -440)
     open_water_base_rain = _add(
@@ -1586,23 +1588,22 @@ def build_m_murim_water(
     s_foam_1 = _tex_sample(mat, None, unreal.MaterialSamplerType.SAMPLERTYPE_COLOR, clamp=False, x=-20, y=1460)
     MEL.connect_material_expressions(to_foam_d, "", s_foam_1, "Tex")
     MEL.connect_material_expressions(foam_uv_1, "", s_foam_1, "UVs")
-    foam_rgb_blend = _lerp(mat, s_foam_0, "RGB", s_foam_1, "RGB", phase_blend_w, "", 160, 1360)
     foam_a_blend = _lerp(mat, s_foam_0, "A", s_foam_1, "A", phase_blend_w, "", 160, 1440)
 
     df_node = _node(mat, unreal.MaterialExpressionDistanceToNearestSurface, -560, 1580)
     df_valid = _sat(mat, _mul(mat, _sub(mat, _abs(mat, df_node, "", -480, 1540), "", _const(mat, 0.12, -420, 1520), "", -320, 1540), "", _const(mat, 10.0, -320, 1600), "", -220, 1540), "", -120, 1540)
-    df_band_raw = _one_minus(mat, _sat(mat, _mul(mat, df_node, "", _const(mat, 1.0 / 78.0, -400, 1620), "", -280, 1580), "", -160, 1580), "", -40, 1580)
+    df_band_falloff = _one_minus(mat, _sat(mat, _mul(mat, df_node, "", _const(mat, 1.0 / 58.0, -400, 1620), "", -280, 1580), "", -160, 1580), "", -40, 1580)
+    df_band_raw = _sat(mat, _mul(mat, df_band_falloff, "", _const(mat, 1.18, -40, 1630), "", 40, 1580), "", 100, 1580)
 
     # Gate DistanceToNearestSurface boulder foam via RVT_HomeValley_Height: bed_depth_cm - df_cm > 24 cm (PA-01).
-    # Clamping with min(rvt_bed_depth, water_depth_cm) also stays physically accurate in look-dev levels lacking an RVT volume!
+    # Use rvt_bed_depth directly (not min with SceneDepthWithoutWater, which hits the boulder's submerged flank and suppresses foam!).
     if rvt_height is not None and hasattr(unreal, "MaterialExpressionRuntimeVirtualTextureSample"):
         s_rvt_wh = _node(mat, unreal.MaterialExpressionRuntimeVirtualTextureSample, -560, 1740)
         s_rvt_wh.set_editor_property("virtual_texture", rvt_height)
         if hasattr(unreal, "RuntimeVirtualTextureMipValueMode"):
             s_rvt_wh.set_editor_property("mip_value_mode", unreal.RuntimeVirtualTextureMipValueMode.RVTMVM_MIP_LEVEL)
             MEL.connect_material_expressions(_const(mat, 0.0, -700, 1760), "", s_rvt_wh, "MipValue")
-        rvt_bed_depth = _sub(mat, wpos_z, "", s_rvt_wh, "WorldHeight", -360, 1720)
-        bed_depth_cm = _min_node(mat, rvt_bed_depth, "", water_depth_cm, "", -270, 1720)
+        bed_depth_cm = _sub(mat, wpos_z, "", s_rvt_wh, "WorldHeight", -360, 1720)
     else:
         bed_depth_cm = water_depth_cm
     rvt_boulder_gate = _sat(
@@ -1611,7 +1612,7 @@ def build_m_murim_water(
             mat,
             _sub(mat, _sub(mat, bed_depth_cm, "", df_node, "", -200, 1720), "", _const(mat, 24.0, -200, 1780), "", -80, 1720),
             "",
-            _const(mat, 1.0 / 18.0, -80, 1780),
+            _const(mat, 1.0 / 14.0, -80, 1780),
             "",
             40,
             1720,
@@ -1621,21 +1622,23 @@ def build_m_murim_water(
         1720,
     )
 
-    foam_breakup = _add(mat, _const(mat, 0.45, -180, 1660), "", _mul(mat, s_rain_noise, "R", _const(mat, 0.70, -180, 1720), "", -60, 1680), "", 40, 1660)
+    foam_breakup = _add(mat, _const(mat, 0.48, -180, 1660), "", _mul(mat, s_rain_noise, "R", _const(mat, 0.65, -180, 1720), "", -60, 1680), "", 40, 1660)
     df_boulder_raw = _mul(mat, _mul(mat, _mul(mat, df_band_raw, "", df_valid, "", 60, 1560), "", interior_channel, "", 160, 1560), "", foam_breakup, "", 240, 1580)
     df_boulder_collar = _mul(mat, df_boulder_raw, "", rvt_boulder_gate, "", 320, 1640)
 
     # Subtle upper mountain gorge cascade riffle foam (strictly inside channel & above Z = 18 m, 0.0 at flat pool)
     cascade_elev = _sat(mat, _mul(mat, _sub(mat, wpos_z, "", _const(mat, 1800.0, -360, 1840), "", -240, 1840), "", _const(mat, 1.0 / 3800.0, -240, 1900), "", -120, 1840), "", -20, 1840)
-    cascade_wake = _mul(mat, _mul(mat, _mul(mat, cascade_elev, "", s_fm, "B", 80, 1840), "", interior_channel, "", 160, 1840), "", _const(mat, 0.28, 160, 1900), "", 260, 1840)
+    cascade_wake = _mul(mat, _mul(mat, _mul(mat, cascade_elev, "", s_fm, "B", 80, 1840), "", interior_channel, "", 160, 1840), "", _const(mat, 0.34, 160, 1900), "", 260, 1840)
 
     foam_prox = _sat(mat, _max_node(mat, df_boulder_collar, "", cascade_wake, "", 420, 1660), "", 500, 1660)
-    foam_tex_mask = _sat(mat, _mul(mat, foam_a_blend, "", _const(mat, 2.05, 300, 1480), "", 400, 1460), "", 500, 1460)
+    # Tight 0..12 cm contact froth hugs mid-stream boulder waterlines while outer 12..58 cm stays lacy & organic
+    foam_core = _mul(mat, _one_minus(mat, _sat(mat, _mul(mat, df_node, "", _const(mat, 1.0 / 12.0, 180, 1520), "", 260, 1520), "", 340, 1520), "", 400, 1520), "", _const(mat, 0.42, 400, 1580), "", 460, 1520)
+    foam_tex_mask = _sat(mat, _max_node(mat, _mul(mat, foam_a_blend, "", _const(mat, 1.85, 300, 1480), "", 400, 1460), "", foam_core, "", 500, 1480), "", 560, 1480)
     foam_mask = _sat(
         mat,
         _mul(
             mat,
-            _mul(mat, foam_prox, "", foam_tex_mask, "", 600, 1540),
+            _mul(mat, foam_prox, "", foam_tex_mask, "", 620, 1540),
             "",
             _mul(mat, foam_strength, "", _one_minus(mat, frost_mask, "", 600, 1620), "", 700, 1580),
             "",
@@ -1647,7 +1650,8 @@ def build_m_murim_water(
         1540,
     )
 
-    foam_col = _mul(mat, foam_rgb_blend, "", _const3(mat, 0.96, 0.99, 1.00, 740, -560), "", 840, -520)
+    # Pure crisp white froth albedo (avoid multiplying premultiplied black-background foam RGB by phase alpha, which muddied edges grey)
+    foam_col = _const3(mat, 0.93, 0.98, 0.99, 820, -520)
     open_water_base = _lerp(mat, open_water_base_rain, "", foam_col, "", foam_mask, "", 920, -440)
 
     frost_ice_tint = _lerp(mat, _const3(mat, 0.90, 0.94, 0.99, 420, -240), "", _const3(mat, 0.97, 0.99, 1.00, 420, -170), "", s_frost_d, "A", 560, -220)
@@ -1684,15 +1688,15 @@ def build_m_murim_water(
     fn_y = _mask(mat, flow_n_xy_raw, "", g=True, x=240, y=-380)
     dn_x = _mask(mat, det_rot_xy, "", r=True, x=240, y=-60)
     dn_y = _mask(mat, det_rot_xy, "", g=True, x=240, y=0)
-    c_ridge_a = _sat(mat, _sub(mat, _const(mat, 1.0, 380, -460), "", _mul(mat, _abs(mat, _add(mat, fn_x, "", dn_y, "", 320, -400), "", 400, -400), "", _const(mat, 2.8, 400, -340), "", 480, -400), "", 560, -420), "", 640, -420)
-    c_ridge_b = _sat(mat, _sub(mat, _const(mat, 1.0, 380, -20), "", _mul(mat, _abs(mat, _sub(mat, fn_y, "", dn_x, "", 320, -20), "", 400, -20), "", _const(mat, 2.8, 400, 40), "", 480, -20), "", 560, -20), "", 640, -20)
+    c_ridge_a = _sat(mat, _sub(mat, _const(mat, 1.0, 380, -460), "", _mul(mat, _abs(mat, _add(mat, fn_x, "", dn_y, "", 320, -400), "", 400, -400), "", _const(mat, 2.35, 400, -340), "", 480, -400), "", 560, -420), "", 640, -420)
+    c_ridge_b = _sat(mat, _sub(mat, _const(mat, 1.0, 380, -20), "", _mul(mat, _abs(mat, _sub(mat, fn_y, "", dn_x, "", 320, -20), "", 400, -20), "", _const(mat, 2.35, 400, 40), "", 480, -20), "", 560, -20), "", 640, -20)
     ca_2 = _mul(mat, c_ridge_a, "", c_ridge_a, "", 720, -420)
     ca_4 = _mul(mat, ca_2, "", ca_2, "", 800, -420)
     cb_2 = _mul(mat, c_ridge_b, "", c_ridge_b, "", 720, -20)
     cb_4 = _mul(mat, cb_2, "", cb_2, "", 800, -20)
-    caustic_web = _sat(mat, _mul(mat, _add(mat, ca_4, "", cb_4, "", 880, -260), "", _const(mat, 0.72, 880, -180), "", 960, -240), "", 1040, -240)
+    caustic_web = _sat(mat, _mul(mat, _add(mat, ca_4, "", cb_4, "", 880, -260), "", _const(mat, 1.25, 880, -180), "", 960, -240), "", 1040, -240)
 
-    caustic_far = _sat(mat, _sub(mat, _const(mat, 1.0, 340, 1260), "", _mul(mat, water_depth_cm, "", _const(mat, 1.0 / 120.0, 340, 1320), "", 440, 1280), "", 540, 1260), "", 640, 1260)
+    caustic_far = _sat(mat, _mul(mat, _sub(mat, _const(mat, 1.0, 340, 1260), "", _mul(mat, water_depth_cm, "", _const(mat, 1.0 / 120.0, 340, 1320), "", 440, 1280), "", 540, 1260), "", _const(mat, 1.40, 540, 1320), "", 600, 1260), "", 660, 1260)
     caustic_near = _sat(mat, _mul(mat, water_depth_cm, "", _const(mat, 1.0 / 8.0, 340, 1380), "", 440, 1360), "", 540, 1360)
     caustic_clear = _mul(mat, sun_up, "", _one_minus(mat, _mul(mat, rain_sat, "", _const(mat, 0.65, 620, 1360), "", 700, 1340), "", 780, 1340), "", 860, 1320)
     caustic_amp = _mul(mat, _mul(mat, _mul(mat, caustic_far, "", caustic_near, "", 720, 1260), "", caustic_clear, "", 840, 1260), "", caustic_web, "", 960, 1260)
@@ -1707,16 +1711,16 @@ def build_m_murim_water(
     if hasattr(unreal, "RefractionMode") and hasattr(unreal.RefractionMode, "RM_INDEX_OF_REFRACTION"):
         mat.set_editor_property("refraction_method", unreal.RefractionMode.RM_INDEX_OF_REFRACTION)
     shallow_depth_t = _sat(mat, _mul(mat, water_depth_cm, "", _const(mat, 1.0 / 85.0, 340, 860), "", 460, 860), "", 560, 860)
-    shallow_absorb = _const3(mat, 0.0014, 0.0004, 0.0005, 460, 960)
+    shallow_absorb = _const3(mat, 0.0010, 0.0003, 0.0007, 460, 960)
     day_absorb_soft = _lerp(mat, shallow_absorb, "", water_absorb, "RGB", shallow_depth_t, "", 720, 860)
-    day_scatter_soft = _mul(mat, water_scatter, "RGB", _lerp(mat, _const(mat, 0.28, 460, 740), "", _const(mat, 1.0, 460, 800), "", shallow_depth_t, "", 600, 740), "", 720, 740)
+    day_scatter_soft = _mul(mat, water_scatter, "RGB", _lerp(mat, _const(mat, 0.38, 460, 740), "", _const(mat, 1.0, 460, 800), "", shallow_depth_t, "", 600, 740), "", 720, 740)
     winter_absorb = _lerp(mat, day_absorb_soft, "", _const3(mat, 0.022, 0.015, 0.013, 720, 960), "", frost_sat, "", 880, 880)
     winter_scatter = _lerp(mat, day_scatter_soft, "", _const3(mat, 0.0006, 0.0022, 0.0028, 720, 800), "", frost_sat, "", 880, 740)
 
-    # Boost submerged cobble clarity + flow-advected shallow sun caustics while keeping foam/frost opaque on top of water
-    wet_pebble_base = _lerp(mat, _const3(mat, 1.16, 1.14, 1.08, 720, 1180), "", _const3(mat, 1.0, 1.0, 1.0, 720, 1260), "", shore_t, "", 900, 1200)
-    wet_pebble_behind = _add(mat, wet_pebble_base, "", _mul(mat, _const3(mat, 0.62, 0.80, 0.68, 920, 1340), "", caustic_amp, "", 1040, 1280), "", 1120, 1220)
-    surf_cover = _sat(mat, _max_node(mat, frost_mask, "", _mul(mat, foam_mask, "", _const(mat, 0.88, 760, 1020), "", 840, 1020), "", 900, 980), "", 980, 980)
+    # Boost submerged cobble clarity + crisp flow-advected < 120 cm shallow sun caustics while keeping foam/frost opaque on top of water
+    wet_pebble_base = _lerp(mat, _const3(mat, 1.30, 1.30, 1.20, 720, 1180), "", _const3(mat, 1.08, 1.12, 1.06, 720, 1260), "", shallow_depth_t, "", 900, 1200)
+    wet_pebble_behind = _add(mat, wet_pebble_base, "", _mul(mat, _const3(mat, 1.45, 1.82, 1.48, 920, 1340), "", caustic_amp, "", 1040, 1280), "", 1120, 1220)
+    surf_cover = _sat(mat, _max_node(mat, frost_mask, "", _mul(mat, foam_mask, "", _const(mat, 0.94, 760, 1020), "", 840, 1020), "", 900, 980), "", 980, 980)
     behind_scale_s = _mul(
         mat,
         _one_minus(mat, surf_cover, "", 1020, 900),
@@ -1730,7 +1734,7 @@ def build_m_murim_water(
 
     MEL.connect_material_expressions(winter_scatter, "", slw_out, "ScatteringCoefficients")
     MEL.connect_material_expressions(winter_absorb, "", slw_out, "AbsorptionCoefficients")
-    MEL.connect_material_expressions(_const(mat, 0.30, 1040, 860), "", slw_out, "PhaseG")
+    MEL.connect_material_expressions(_const(mat, 0.22, 1040, 860), "", slw_out, "PhaseG")
     MEL.connect_material_expressions(behind_scale, "", slw_out, "ColorScaleBehindWater")
 
     MEL.connect_material_property(final_base, "", unreal.MaterialProperty.MP_BASE_COLOR)
@@ -3571,7 +3575,10 @@ def build_and_assign_material_instances(
 # 11. All 8 Contracted Native Niagara Systems via UMurimVfxBuilderLibrary (ART-009, ART-019)
 # ---------------------------------------------------------------------------
 
-def build_niagara_systems(vfx_mis: Dict[str, unreal.MaterialInstanceConstant]) -> None:
+def build_niagara_systems(
+    vfx_mis: Dict[str, unreal.MaterialInstanceConstant],
+    only_names: Optional[set] = None,
+) -> None:
     """Build all 8 contracted v0.1.1 native Niagara systems (<= 16,000 combined active cap)."""
     if not hasattr(unreal, "MurimVfxBuilderLibrary"):
         raise RuntimeError(
@@ -3579,17 +3586,21 @@ def build_niagara_systems(vfx_mis: Dict[str, unreal.MaterialInstanceConstant]) -
         )
 
     specs = [
-        ("/Game/VFX/NS_ValleyMist", "Mist", vfx_mis["MI_VFX_Mist"], None, 500),
-        ("/Game/VFX/NS_RainPrecipitation", "RainWithRipples", vfx_mis["MI_VFX_Rain"], vfx_mis["MI_VFX_RainRipple"], 5000),
-        ("/Game/VFX/NS_SnowPrecipitation", "Snow", vfx_mis["MI_VFX_Snow"], None, 4000),
-        ("/Game/VFX/NS_AutumnLeaves", "AutumnLeaves2x2SubUV", vfx_mis["MI_VFX_AutumnLeaf"], None, 1200),
-        ("/Game/VFX/NS_SpringBlossomPetals", "BlossomPetals2x2SubUV", vfx_mis["MI_VFX_BlossomPetal"], None, 1200),
-        ("/Game/VFX/NS_SunlitMotes", "SunlitMotes", vfx_mis["MI_VFX_SunlitMote"], None, 900),
-        ("/Game/VFX/NS_Fireflies", "Fireflies", vfx_mis["MI_VFX_Firefly"], None, 450),
-        ("/Game/VFX/NS_WindGustStreaks", "WindGustStreaks", vfx_mis["MI_VFX_WindStreak"], None, 220),
+        ("/Game/VFX/NS_ValleyMist", "Mist", vfx_mis.get("MI_VFX_Mist"), None, 500),
+        ("/Game/VFX/NS_RainPrecipitation", "RainWithRipples", vfx_mis.get("MI_VFX_Rain"), vfx_mis.get("MI_VFX_RainRipple"), 5000),
+        ("/Game/VFX/NS_SnowPrecipitation", "Snow", vfx_mis.get("MI_VFX_Snow"), None, 4000),
+        ("/Game/VFX/NS_AutumnLeaves", "AutumnLeaves2x2SubUV", vfx_mis.get("MI_VFX_AutumnLeaf"), None, 1200),
+        ("/Game/VFX/NS_SpringBlossomPetals", "BlossomPetals2x2SubUV", vfx_mis.get("MI_VFX_BlossomPetal"), None, 1200),
+        ("/Game/VFX/NS_SunlitMotes", "SunlitMotes", vfx_mis.get("MI_VFX_SunlitMote"), None, 900),
+        ("/Game/VFX/NS_Fireflies", "Fireflies", vfx_mis.get("MI_VFX_Firefly"), None, 450),
+        ("/Game/VFX/NS_WindGustStreaks", "WindGustStreaks", vfx_mis.get("MI_VFX_WindStreak"), None, 220),
     ]
 
     for pkg_path, kind, primary_mat, secondary_mat, max_particles in specs:
+        if only_names is not None and pkg_path.rsplit("/", 1)[-1] not in only_names:
+            continue
+        if primary_mat is None:
+            raise RuntimeError(f"Missing primary material for {pkg_path} (kind={kind})")
         ns = unreal.MurimVfxBuilderLibrary.build_weather_niagara_system(
             pkg_path,
             kind,
@@ -3770,7 +3781,7 @@ def _configure_preview_capture(cap_comp, rt, fov: float = 45.0) -> None:
     cap_comp.fov_angle = fov
 
 
-def render_lookdev_previews() -> None:
+def render_lookdev_previews(water_only: bool = False) -> None:
     """Render raw GPU Lit + 4-panel GBuffer look-dev frames into gitignored Saved/Previews/Materials/_raw/.
 
     Logs real GPU-compiled shader instruction & sampler budgets for all Master Materials.
@@ -3781,17 +3792,22 @@ def render_lookdev_previews() -> None:
     raw_dir.mkdir(parents=True, exist_ok=True)
 
     # Audit real GPU-compiled shader instruction & sampler budgets (PA-01..PA-05)
-    for m_path, max_ps, max_samp in (
-        ("/Game/Core/M_MurimLandscape", 265, 12),
-        ("/Game/Core/M_MurimWater", 245, 12),
-        ("/Game/Core/M_MurimFoliage", 240, 12),
-        ("/Game/Core/M_MurimRock", 250, 12),
-        ("/Game/Core/M_MurimSkyCloud", None, 12),
-        ("/Game/Core/M_MurimRidgeCloud", None, 12),
-        ("/Game/Core/M_MurimLightShaft", None, 12),
-        ("/Game/VFX/M_MurimVfxSprite", None, 12),
-        ("/Game/VFX/M_VFX_RainSplashRipple", None, 12),
-    ):
+    audit_mats = (
+        (("/Game/Core/M_MurimWater", 245, 12),)
+        if water_only
+        else (
+            ("/Game/Core/M_MurimLandscape", 265, 12),
+            ("/Game/Core/M_MurimWater", 245, 12),
+            ("/Game/Core/M_MurimFoliage", 240, 12),
+            ("/Game/Core/M_MurimRock", 250, 12),
+            ("/Game/Core/M_MurimSkyCloud", None, 12),
+            ("/Game/Core/M_MurimRidgeCloud", None, 12),
+            ("/Game/Core/M_MurimLightShaft", None, 12),
+            ("/Game/VFX/M_MurimVfxSprite", None, 12),
+            ("/Game/VFX/M_VFX_RainSplashRipple", None, 12),
+        )
+    )
+    for m_path, max_ps, max_samp in audit_mats:
         mat_obj = EAL.load_asset(m_path)
         if mat_obj is not None:
             _log_material_stats(mat_obj, m_path, max_ps=max_ps, max_samplers=max_samp)
@@ -3937,34 +3953,35 @@ def render_lookdev_previews() -> None:
     stage: List[unreal.Actor] = []
 
     # 1. M_MurimFoliage-transmission-wind-gbuffer: Lit Spring/Autumn/Winter + 4-panel GBuffer (proving woody stem SSS=0!)
-    w1 = _spawn_sm("/Game/Environment/Assets/Foliage/SM_Tree_Willow_01", (0, -480, 0))
-    d3 = _spawn_sm("/Game/Environment/Assets/Foliage/SM_Tree_Deciduous_03", (0, 480, 0))
-    d3.static_mesh_component.set_custom_primitive_data_float(1, 1.0)
-    b1 = _spawn_sm("/Game/Environment/Assets/Foliage/SM_Bamboo_Grove_01", (420, 0, 0))
-    wf1 = _spawn_sm("/Game/Environment/Assets/Foliage/SM_Groundcover_Wildflower_01", (-620, -220, 0), (3.2, 3.2, 3.2))
-    fn1 = _spawn_sm("/Game/Environment/Assets/Debris/SM_Debris_Fern_01", (-620, 220, 0), (3.0, 3.0, 3.0))
-    stage.extend([w1, d3, b1, wf1, fn1])
+    if not water_only:
+        w1 = _spawn_sm("/Game/Environment/Assets/Foliage/SM_Tree_Willow_01", (0, -480, 0))
+        d3 = _spawn_sm("/Game/Environment/Assets/Foliage/SM_Tree_Deciduous_03", (0, 480, 0))
+        d3.static_mesh_component.set_custom_primitive_data_float(1, 1.0)
+        b1 = _spawn_sm("/Game/Environment/Assets/Foliage/SM_Bamboo_Grove_01", (420, 0, 0))
+        wf1 = _spawn_sm("/Game/Environment/Assets/Foliage/SM_Groundcover_Wildflower_01", (-620, -220, 0), (3.2, 3.2, 3.2))
+        fn1 = _spawn_sm("/Game/Environment/Assets/Debris/SM_Debris_Fern_01", (-620, 220, 0), (3.0, 3.0, 3.0))
+        stage.extend([w1, d3, b1, wf1, fn1])
 
-    sun.set_actor_rotation(unreal.Rotator(roll=0.0, pitch=-28.0, yaw=122.0), False)
-    sun_c.set_intensity(8.5)
-    sun_c.set_light_color(unreal.LinearColor(1.0, 0.94, 0.82, 1.0))
-    sky_c.set_intensity(2.6)
-    _set_mpc_state(world, mpc, {"SpringBlossomWeight": 1.0, "WarmFloraActivity": 1.0, "WarmFloraYellowing": 0.0, "DeciduousBareness": 0.0, "SnowCover": 0.0, "WindTime": 2.4, "WindGustStrength": 0.65}, {"SunDirection": (0.34, -0.83, 0.44, 0.0), "SeasonalFoliageTint": (1.12, 1.18, 0.68, 1.0)})
-    _capture("foliage_spring_backlit.png", (-2400, 0, 720), (0, 0, 520), fov=46.0)
-    _capture_gbuf4("foliage", (-2400, 0, 720), (0, 0, 520), fov=46.0)
+        sun.set_actor_rotation(unreal.Rotator(roll=0.0, pitch=-28.0, yaw=122.0), False)
+        sun_c.set_intensity(8.5)
+        sun_c.set_light_color(unreal.LinearColor(1.0, 0.94, 0.82, 1.0))
+        sky_c.set_intensity(2.6)
+        _set_mpc_state(world, mpc, {"SpringBlossomWeight": 1.0, "WarmFloraActivity": 1.0, "WarmFloraYellowing": 0.0, "DeciduousBareness": 0.0, "SnowCover": 0.0, "WindTime": 2.4, "WindGustStrength": 0.65}, {"SunDirection": (0.34, -0.83, 0.44, 0.0), "SeasonalFoliageTint": (1.12, 1.18, 0.68, 1.0)})
+        _capture("foliage_spring_backlit.png", (-2400, 0, 720), (0, 0, 520), fov=46.0)
+        _capture_gbuf4("foliage", (-2400, 0, 720), (0, 0, 520), fov=46.0)
 
-    sun.set_actor_rotation(unreal.Rotator(roll=0.0, pitch=-32.0, yaw=-35.0), False)
-    sun_c.set_intensity(6.5)
-    sun_c.set_light_color(unreal.LinearColor(1.0, 0.86, 0.68, 1.0))
-    _set_mpc_state(world, mpc, {"SeasonIndex": 2.0, "SeasonProgress": 2.4, "SpringBlossomWeight": 0.0, "WarmFloraActivity": 0.85, "WarmFloraYellowing": 0.90, "DeciduousBareness": 0.0, "SnowCover": 0.0}, {"SunDirection": (-0.69, 0.49, 0.53, 0.0), "SeasonalFoliageTint": (1.95, 0.42, 0.12, 1.0)})
-    _capture("foliage_autumn_willow_gold.png", (-2400, 0, 720), (0, 0, 520), fov=46.0)
+        sun.set_actor_rotation(unreal.Rotator(roll=0.0, pitch=-32.0, yaw=-35.0), False)
+        sun_c.set_intensity(6.5)
+        sun_c.set_light_color(unreal.LinearColor(1.0, 0.86, 0.68, 1.0))
+        _set_mpc_state(world, mpc, {"SeasonIndex": 2.0, "SeasonProgress": 2.4, "SpringBlossomWeight": 0.0, "WarmFloraActivity": 0.85, "WarmFloraYellowing": 0.90, "DeciduousBareness": 0.0, "SnowCover": 0.0}, {"SunDirection": (-0.69, 0.49, 0.53, 0.0), "SeasonalFoliageTint": (1.95, 0.42, 0.12, 1.0)})
+        _capture("foliage_autumn_willow_gold.png", (-2400, 0, 720), (0, 0, 520), fov=46.0)
 
-    sun.set_actor_rotation(unreal.Rotator(roll=0.0, pitch=-35.0, yaw=-40.0), False)
-    sun_c.set_intensity(5.8)
-    sun_c.set_light_color(unreal.LinearColor(0.92, 0.96, 1.0, 1.0))
-    _set_mpc_state(world, mpc, {"SeasonIndex": 3.0, "SeasonProgress": 3.5, "SpringBlossomWeight": 0.0, "WarmFloraActivity": 0.0, "WarmFloraYellowing": 1.0, "DeciduousBareness": 1.0, "SnowCover": 0.95, "FrostLevel": 0.90}, {"SunDirection": (-0.63, 0.53, 0.57, 0.0), "SeasonalFoliageTint": (0.78, 0.72, 0.64, 1.0)})
-    _capture("foliage_winter_dormant.png", (-2400, 0, 720), (0, 0, 520), fov=46.0)
-    _destroy_all(stage)
+        sun.set_actor_rotation(unreal.Rotator(roll=0.0, pitch=-35.0, yaw=-40.0), False)
+        sun_c.set_intensity(5.8)
+        sun_c.set_light_color(unreal.LinearColor(0.92, 0.96, 1.0, 1.0))
+        _set_mpc_state(world, mpc, {"SeasonIndex": 3.0, "SeasonProgress": 3.5, "SpringBlossomWeight": 0.0, "WarmFloraActivity": 0.0, "WarmFloraYellowing": 1.0, "DeciduousBareness": 1.0, "SnowCover": 0.95, "FrostLevel": 0.90}, {"SunDirection": (-0.63, 0.53, 0.57, 0.0), "SeasonalFoliageTint": (0.78, 0.72, 0.64, 1.0)})
+        _capture("foliage_winter_dormant.png", (-2400, 0, 720), (0, 0, 520), fov=46.0)
+        _destroy_all(stage)
 
     # 2. M_MurimWater-flowmap-caustics-night: Day t=3.5, Day t=1200.0 (zero UV shear!), Night 1.8 deg moon + 4-panel GBuffer
     mi_cobble_bed = unreal.new_object(unreal.MaterialInstanceConstant, name="MI_PreviewStreambed")
@@ -4021,6 +4038,10 @@ def render_lookdev_previews() -> None:
     sun_c.set_editor_property("specular_scale", 1.0)
     backdrop.set_actor_location(unreal.Vector(0, 0, -5), False, False)
     _destroy_all(stage)
+
+    if water_only:
+        unreal.log("[ARCH-003] Completed GPU Lit + GBuffer water look-dev preview raw captures under Saved/Previews/Materials/_raw/.")
+        return
 
     # 3. M_MurimRock-nanite-rvt-gbuffer: Nanite Cliffs/Scree/Boulder + Solid FallenLog across Dry/Wet/Winter + 4-panel GBuffer
     c1 = _spawn_sm("/Game/Environment/Assets/Rocks/SM_Rock_Cliff_02", (260, -260, 0), (0.45, 0.45, 0.45))
@@ -4163,7 +4184,7 @@ def render_lookdev_previews() -> None:
     unreal.log("[ARCH-003] Completed GPU Lit + GBuffer look-dev preview raw captures under Saved/Previews/Materials/_raw/.")
 
 
-def stitch_diagnostic_sheets() -> int:
+def stitch_diagnostic_sheets(water_only: bool = False) -> int:
     """Composite raw look-dev frames into the 5 required ARCH-003 diagnostic sheets (runs under .venv/bin/python)."""
     from PIL import Image, ImageDraw  # noqa: PLC0415
 
@@ -4215,6 +4236,8 @@ def stitch_diagnostic_sheets() -> int:
         ],
         [(f"water_{k}.png", lbl) for k, lbl in gbuf_labels],
     )
+    if water_only:
+        return 0
     _make_sheet(
         "M_MurimLandscape-heightblend-triplanar-gbuffer.png",
         "ARCH-003 PA-03 — M_MurimLandscape (LB_HEIGHT_BLEND, 36.87 deg Anti-Tile, Triplanar Rock & Stateless RVT)",
@@ -4272,10 +4295,28 @@ def stitch_diagnostic_sheets() -> int:
 
 
 def main() -> int:
+    if "--stitch-water" in sys.argv:
+        return stitch_diagnostic_sheets(water_only=True)
     if "--stitch-sheets" in sys.argv:
         return stitch_diagnostic_sheets()
+    if "--render-water-preview" in sys.argv or os.environ.get("MURIM_RENDER_WATER_PREVIEW", "").strip() == "1":
+        render_lookdev_previews(water_only=True)
+        return 0
     if "--render-previews" in sys.argv or os.environ.get("MURIM_RENDER_PREVIEWS", "").strip() == "1":
         render_lookdev_previews()
+        return 0
+    if "--only-water-rain" in sys.argv or os.environ.get("MURIM_ONLY_WATER_RAIN", "").strip() == "1":
+        unreal.log("[ARCH-003] Targeted rebuild: M_MurimWater (PA-01) & NS_RainPrecipitation (SplashRipples ManualEstimate)...")
+        mpc = EAL.load_asset(MPC_PATH)
+        rvt_height = EAL.load_asset("/Game/Core/RVT_HomeValley_Height")
+        mi_rain = EAL.load_asset("/Game/VFX/MI_VFX_Rain")
+        mi_ripple = EAL.load_asset("/Game/VFX/MI_VFX_RainRipple")
+        if not mpc or not mi_rain or not mi_ripple:
+            raise RuntimeError("Missing prerequisite MPC_MurimWorldState or MI_VFX_Rain/MI_VFX_RainRipple for targeted rebuild.")
+        build_m_murim_water(mpc, rvt_height=rvt_height)
+        build_niagara_systems({"MI_VFX_Rain": mi_rain, "MI_VFX_RainRipple": mi_ripple}, only_names={"NS_RainPrecipitation"})
+        audit_material_invariants()
+        unreal.log("[ARCH-003] SUCCESS: Rebuilt M_MurimWater & NS_RainPrecipitation and passed EC-16/PA-03 audit.")
         return 0
 
     unreal.log("[ARCH-003] Starting v0.1.2 Phase A Master Materials, MPC, RVT (9/8), LGT (WPO 8500 cm) & 8-System Niagara build...")
