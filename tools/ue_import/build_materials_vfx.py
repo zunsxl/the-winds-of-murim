@@ -55,9 +55,11 @@ if str(_UE_SCRIPT_DIR) not in sys.path:
 
 if unreal is not None:
     from ue_common import load_or_create_asset as _load_or_create, save_asset as _save_asset  # noqa: E402
+    from import_all_assets import assign_materials_to_static_mesh as _assign_mesh_slots  # noqa: E402
 else:
     _load_or_create = None
     _save_asset = None
+    _assign_mesh_slots = None
 
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -1766,7 +1768,9 @@ def build_m_murim_foliage(
     mat.set_editor_property("two_sided", True)
     mat.set_editor_property("opacity_mask_clip_value", 0.38)
     _set_usage(mat, "MATUSAGE_INSTANCED_STATIC_MESHES")
+    _set_usage(mat, "MATUSAGE_NANITE")
     try:
+        mat.set_editor_property("used_with_nanite", True)
         mat.set_editor_property("used_with_static_lighting", False)
     except Exception:  # noqa: BLE001
         pass
@@ -2169,12 +2173,12 @@ def build_m_murim_foliage(
     wpo_z = _add(mat, wpo_z_base, "", grass_sink_z, "", 980, 1420)
     wpo = _append(mat, wpo_xy, "", wpo_z, "", 1080, 1160)
 
-    # 7. PA-03: Compact 4-instruction Per-Texel Lamina Transmission Mask (suppresses woody stem SSS inside B=1 cards -> <= 240 PS!)
-    #    dot(LeafAlbedo, (0.45, 0.75, -0.50)) isolates bright green leaf blades & blush petals while zeroing dark woody twigs!
-    lamina_signal = _dot(mat, sl_d, "RGB", _const3(mat, 0.45, 0.75, -0.50, 1260, 560), "", 1460, 560)
+    # 7. v0.1.3 PB-02 / PA-03: Consume ARCH-002 per-texel leaf-lamina subsurface transmission packed in LeafORM.B
+    #    (0.0 on woody twigs/culms/opaque dielectrics, 0.45..0.92 on thin leaves/petals/grass blades) while
+    #    keeping MP_METALLIC = 0.0 -> cleaner woody-stem SSS suppression AND saves ~3 PS instructions!
     lamina_mask = _sat(
         mat,
-        _mul(mat, _sub(mat, lamina_signal, "", p_lamina_lum, "", 1580, 560), "", _const(mat, 8.0, 1580, 620), "", 1700, 560),
+        _mul(mat, _sub(mat, sl_o, "B", p_lamina_lum, "", 1580, 560), "", _const(mat, 1.15, 1580, 620), "", 1700, 560),
         "",
         1820,
         560,
@@ -2224,7 +2228,9 @@ def build_m_murim_rock(
     mat.set_editor_property("blend_mode", unreal.BlendMode.BLEND_OPAQUE)
     mat.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_DEFAULT_LIT)
     _set_usage(mat, "MATUSAGE_INSTANCED_STATIC_MESHES")
+    _set_usage(mat, "MATUSAGE_NANITE")
     try:
+        mat.set_editor_property("used_with_nanite", True)
         mat.set_editor_property("used_with_static_lighting", False)
     except Exception:  # noqa: BLE001
         pass
@@ -2304,27 +2310,49 @@ def build_m_murim_rock(
 
     so_side = _sample_obj(to_o, uv_xz, unreal.MaterialSamplerType.SAMPLERTYPE_MASKS, -740, 1020)
 
-    # UV0 branch (ART-017 MI_Debris_Solid: fallen logs, ground stones, shoreline river cobbles — 2x2 atlas UV0)
-    sd_uv0 = _sample_obj(to_d, uv0, unreal.MaterialSamplerType.SAMPLERTYPE_COLOR, -740, -780, clamp=True)
-    sn_uv0 = _sample_obj(to_n, uv0, unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL, -740, 860, clamp=True)
-    so_uv0 = _sample_obj(to_o, uv0, unreal.MaterialSamplerType.SAMPLERTYPE_MASKS, -740, 1140, clamp=True)
+    # UV0 branch: Clamp (ART-017 MI_Debris_Solid 2x2 atlas) vs Wrap (v0.1.3 DEC-061 multi-slot Opaque Bark MI_Bark_*)
+    sd_uv0_clamp = _sample_obj(to_d, uv0, unreal.MaterialSamplerType.SAMPLERTYPE_COLOR, -740, -780, clamp=True)
+    sn_uv0_clamp = _sample_obj(to_n, uv0, unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL, -740, 860, clamp=True)
+    so_uv0_clamp = _sample_obj(to_o, uv0, unreal.MaterialSamplerType.SAMPLERTYPE_MASKS, -740, 1140, clamp=True)
+
+    sd_uv0_wrap = _sample_obj(to_d, uv0, unreal.MaterialSamplerType.SAMPLERTYPE_COLOR, -740, -900, clamp=False)
+    sn_uv0_wrap = _sample_obj(to_n, uv0, unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL, -740, 780, clamp=False)
+    so_uv0_wrap = _sample_obj(to_o, uv0, unreal.MaterialSamplerType.SAMPLERTYPE_MASKS, -740, 1220, clamp=False)
+
+    sw_uv0_d = _node(mat, unreal.MaterialExpressionStaticSwitchParameter, -420, -820)
+    sw_uv0_d.set_editor_property("parameter_name", "bUV0Wrap")
+    sw_uv0_d.set_editor_property("default_value", False)
+    MEL.connect_material_expressions(sd_uv0_wrap, "RGB", sw_uv0_d, "True")
+    MEL.connect_material_expressions(sd_uv0_clamp, "RGB", sw_uv0_d, "False")
+
+    sw_uv0_n = _node(mat, unreal.MaterialExpressionStaticSwitchParameter, -420, 820)
+    sw_uv0_n.set_editor_property("parameter_name", "bUV0Wrap")
+    sw_uv0_n.set_editor_property("default_value", False)
+    MEL.connect_material_expressions(sn_uv0_wrap, "RGB", sw_uv0_n, "True")
+    MEL.connect_material_expressions(sn_uv0_clamp, "RGB", sw_uv0_n, "False")
+
+    sw_uv0_o = _node(mat, unreal.MaterialExpressionStaticSwitchParameter, -420, 1160)
+    sw_uv0_o.set_editor_property("parameter_name", "bUV0Wrap")
+    sw_uv0_o.set_editor_property("default_value", False)
+    MEL.connect_material_expressions(so_uv0_wrap, "RGB", sw_uv0_o, "True")
+    MEL.connect_material_expressions(so_uv0_clamp, "RGB", sw_uv0_o, "False")
 
     sw_albedo = _node(mat, unreal.MaterialExpressionStaticSwitchParameter, 80, -520)
     sw_albedo.set_editor_property("parameter_name", "bUseUV0Mode")
     sw_albedo.set_editor_property("default_value", False)
-    MEL.connect_material_expressions(sd_uv0, "RGB", sw_albedo, "True")
+    MEL.connect_material_expressions(sw_uv0_d, "", sw_albedo, "True")
     MEL.connect_material_expressions(albedo_tri, "", sw_albedo, "False")
 
     sw_normal = _node(mat, unreal.MaterialExpressionStaticSwitchParameter, 640, 560)
     sw_normal.set_editor_property("parameter_name", "bUseUV0Mode")
     sw_normal.set_editor_property("default_value", False)
-    MEL.connect_material_expressions(sn_uv0, "RGB", sw_normal, "True")
+    MEL.connect_material_expressions(sw_uv0_n, "", sw_normal, "True")
     MEL.connect_material_expressions(n_ts_tri, "", sw_normal, "False")
 
     sw_orm = _node(mat, unreal.MaterialExpressionStaticSwitchParameter, -120, 1040)
     sw_orm.set_editor_property("parameter_name", "bUseUV0Mode")
     sw_orm.set_editor_property("default_value", False)
-    MEL.connect_material_expressions(so_uv0, "RGB", sw_orm, "True")
+    MEL.connect_material_expressions(sw_uv0_o, "", sw_orm, "True")
     MEL.connect_material_expressions(so_side, "RGB", sw_orm, "False")
 
     rock_ao = _mask(mat, sw_orm, "", r=True, x=60, y=980)
@@ -3142,12 +3170,51 @@ def build_vfx_materials(mpc: unreal.MaterialParameterCollection) -> Dict[str, un
 # 10. Material Instances & StaticMesh Assignment (all 30 meshes!)
 # ---------------------------------------------------------------------------
 
-def _assign_material_to_mesh(mesh_path: str, mat_interface) -> None:
+def _assign_material_to_mesh(
+    mesh_path: str,
+    mat_interface,
+    bark_mat=None,
+    foliage_mat=None,
+    slot_map: Optional[Dict[str, object]] = None,
+) -> None:
+    """Assign 1-slot or multi-slot (Slot 0 Bark Wrap / Slot 1 Foliage Clamp) materials to a StaticMesh."""
     mesh = EAL.load_asset(mesh_path)
     if not mesh or not isinstance(mesh, unreal.StaticMesh):
         raise RuntimeError(f"Expected StaticMesh not found: {mesh_path}")
-    mesh.set_material(0, mat_interface)
+    if _assign_mesh_slots is not None:
+        _assign_mesh_slots(
+            mesh,
+            single_material=mat_interface,
+            bark_material=bark_mat,
+            foliage_material=foliage_mat,
+            slot_map=slot_map,
+        )
+    else:
+        mesh.set_material(0, mat_interface)
     _save_asset(mesh, mesh_path)
+
+
+def _build_opaque_bark_mi(
+    mi_name: str,
+    m_rock: unreal.Material,
+    tex_stem: str,
+    moss_amount: float,
+    bark_tint: Tuple[float, float, float, float],
+) -> unreal.MaterialInstanceConstant:
+    """Create an Opaque Wrap Bark MI (Slot 0 on DEC-061 2-slot botanical trees; reuses M_MurimRock)."""
+    mi = _create_mi("/Game/Environment/Assets/Foliage", mi_name, m_rock)
+    _set_static_switch(mi, "bUseUV0Mode", True)
+    _set_static_switch(mi, "bUV0Wrap", True)
+    _set_static_switch(mi, "bHorizonAerialMode", False)
+    MEL.set_material_instance_texture_parameter_value(mi, "RockAlbedo", _load_tex(f"/Game/Environment/Assets/Foliage/{tex_stem}_D"))
+    MEL.set_material_instance_texture_parameter_value(mi, "RockNormal", _load_tex(f"/Game/Environment/Assets/Foliage/{tex_stem}_N"))
+    MEL.set_material_instance_texture_parameter_value(mi, "RockORM", _load_tex(f"/Game/Environment/Assets/Foliage/{tex_stem}_ORM"))
+    MEL.set_material_instance_scalar_parameter_value(mi, "MossAmount", float(moss_amount))
+    MEL.set_material_instance_scalar_parameter_value(mi, "RVTBlendAmount", 0.0)
+    MEL.set_material_instance_vector_parameter_value(mi, "RockTint", unreal.LinearColor(*bark_tint))
+    MEL.update_material_instance(mi)
+    _save_asset(mi, f"/Game/Environment/Assets/Foliage/{mi_name}")
+    return mi
 
 
 def build_and_assign_material_instances(
@@ -3200,6 +3267,12 @@ def build_and_assign_material_instances(
     _save_asset(mi_pool, "/Game/Environment/Assets/Water/MI_Water_Pool")
     _assign_material_to_mesh("/Game/Environment/Assets/Water/SM_NaturalPool_01", mi_pool)
 
+    # v0.1.3 DEC-061 Multi-Slot Opaque Wrap Bark Material Instances (Slot 0 Bark Wrap for 2-slot trees;
+    # reuses M_MurimRock with bUseUV0Mode=True, bUV0Wrap=True, Early-Z/Nanite compatible, 0 extra Master Materials!)
+    mi_bark_decid = _build_opaque_bark_mi("MI_Bark_Deciduous", m_rock, "T_Bark_Deciduous", 0.08, (1.35, 1.24, 1.12, 1.0))
+    mi_bark_pine = _build_opaque_bark_mi("MI_Bark_Pine", m_rock, "T_Bark_Pine", 0.06, (1.28, 1.18, 1.08, 1.0))
+    mi_bark_willow = _build_opaque_bark_mi("MI_Bark_Willow", m_rock, "T_Bark_Willow", 0.12, (1.38, 1.28, 1.16, 1.0))
+
     # ART-003: Deciduous Trees (P0-04: warm weathered bark, rich Jiangnan jade-olive crowns, crisp Winter branch frost!)
     mi_decid = _create_mi("/Game/Environment/Assets/Foliage", "MI_Foliage_Deciduous", m_foliage)
     for k, v in (
@@ -3237,7 +3310,12 @@ def build_and_assign_material_instances(
     MEL.update_material_instance(mi_decid)
     _save_asset(mi_decid, "/Game/Environment/Assets/Foliage/MI_Foliage_Deciduous")
     for idx in ("01", "02", "03"):
-        _assign_material_to_mesh(f"/Game/Environment/Assets/Foliage/SM_Tree_Deciduous_{idx}", mi_decid)
+        _assign_material_to_mesh(
+            f"/Game/Environment/Assets/Foliage/SM_Tree_Deciduous_{idx}",
+            mi_decid,
+            bark_mat=mi_bark_decid,
+            foliage_mat=mi_decid,
+        )
 
     # ART-004: Mountain Pines (rich dark weathered pine needles & warm furrowed trunk bark + Winter bough snow)
     mi_pine = _create_mi("/Game/Environment/Assets/Foliage", "MI_Foliage_Pine", m_foliage)
@@ -3276,7 +3354,12 @@ def build_and_assign_material_instances(
     MEL.update_material_instance(mi_pine)
     _save_asset(mi_pine, "/Game/Environment/Assets/Foliage/MI_Foliage_Pine")
     for idx in ("01", "02"):
-        _assign_material_to_mesh(f"/Game/Environment/Assets/Foliage/SM_Tree_Pine_{idx}", mi_pine)
+        _assign_material_to_mesh(
+            f"/Game/Environment/Assets/Foliage/SM_Tree_Pine_{idx}",
+            mi_pine,
+            bark_mat=mi_bark_pine,
+            foliage_mat=mi_pine,
+        )
 
     # ART-005: Bamboo Groves (WindSwayAmplitudeMultiplier = 1.75 per PT-14, restrained Winter snow dusting SnowCoverScale <= 0.26!)
     mi_bamboo = _create_mi("/Game/Environment/Assets/Foliage", "MI_Foliage_Bamboo", m_foliage)
@@ -3353,7 +3436,12 @@ def build_and_assign_material_instances(
     MEL.update_material_instance(mi_willow)
     _save_asset(mi_willow, "/Game/Environment/Assets/Foliage/MI_Foliage_Willow")
     for idx in ("01", "02"):
-        _assign_material_to_mesh(f"/Game/Environment/Assets/Foliage/SM_Tree_Willow_{idx}", mi_willow)
+        _assign_material_to_mesh(
+            f"/Game/Environment/Assets/Foliage/SM_Tree_Willow_{idx}",
+            mi_willow,
+            bark_mat=mi_bark_willow,
+            foliage_mat=mi_willow,
+        )
 
     # ART-006: Tall Fringe Grass, Calm Clearing Turf, Reeds/Shrubs & Seasonal Wildflowers (P0-01: meadow-matched albedo + 125-158 m sink + Winter snow burial!)
     gc_tex_map = (
@@ -3513,6 +3601,7 @@ def build_and_assign_material_instances(
 
     mi_debris = _create_mi("/Game/Environment/Assets/Debris", "MI_Debris_Solid", m_rock)
     _set_static_switch(mi_debris, "bUseUV0Mode", True)
+    _set_static_switch(mi_debris, "bUV0Wrap", False)
     _set_static_switch(mi_debris, "bHorizonAerialMode", False)
     MEL.set_material_instance_texture_parameter_value(mi_debris, "RockAlbedo", _load_tex("/Game/Environment/Assets/Debris/T_Woodland_Debris_D"))
     MEL.set_material_instance_texture_parameter_value(mi_debris, "RockNormal", _load_tex("/Game/Environment/Assets/Debris/T_Woodland_Debris_N"))
@@ -3568,7 +3657,7 @@ def build_and_assign_material_instances(
         _save_asset(mi_aq, f"/Game/Environment/Assets/Aquatic/{mi_name}")
         _assign_material_to_mesh(f"/Game/Environment/Assets/Aquatic/{mesh_name}", mi_aq)
 
-    unreal.log("[ARCH-006] Built and assigned all v0.1.1 Material Instances to all 30 StaticMeshes.")
+    unreal.log("[ARCH-004] Built and assigned all v0.1.3 Material Instances (incl. MI_Bark_* multi-slot readiness) to all 30 StaticMeshes.")
 
 
 # ---------------------------------------------------------------------------
@@ -3782,16 +3871,23 @@ def _configure_preview_capture(cap_comp, rt, fov: float = 45.0) -> None:
 
 
 def render_lookdev_previews(water_only: bool = False) -> None:
-    """Render raw GPU Lit + 4-panel GBuffer look-dev frames into gitignored Saved/Previews/Materials/_raw/.
+    """Render settled high-res TSR/Lumen RHI (or MovieRenderPipeline) Lit + 4-panel GBuffer look-dev frames
+    into gitignored Saved/Previews/Materials/_raw/ (v0.1.3 ARCH-004 / PB-04 / DEC-062).
 
     Logs real GPU-compiled shader instruction & sampler budgets for all Master Materials.
-    Uses a transient in-memory level + read-only L_HomeValley inspection (NEVER saves any .umap).
+    Uses a transient in-memory level (NEVER saves any .umap).
     Must be executed WITHOUT -nullrhi so UE5 renders true PBR/SingleLayerWater/Niagara/GBuffer frames.
     """
     raw_dir = REPO_ROOT / "Saved" / "Previews" / "Materials" / "_raw"
     raw_dir.mkdir(parents=True, exist_ok=True)
 
-    # Audit real GPU-compiled shader instruction & sampler budgets (PA-01..PA-05)
+    mrp_available = hasattr(unreal, "MoviePipelineQueueEngineSubsystem")
+    unreal.log(
+        f"[ARCH-004] Look-dev renderer backend: "
+        f"{'MovieRenderPipeline+SettledRHI' if mrp_available else 'SettledHighResRHI(1280x720,TSR+Lumen,6-frame warmup)'}"
+    )
+
+    # Audit real GPU-compiled shader instruction & sampler budgets (PA-01..PA-05 / PB-02)
     audit_mats = (
         (("/Game/Core/M_MurimWater", 245, 12),)
         if water_only
@@ -3812,6 +3908,47 @@ def render_lookdev_previews(water_only: bool = False) -> None:
         if mat_obj is not None:
             _log_material_stats(mat_obj, m_path, max_ps=max_ps, max_samplers=max_samp)
 
+    # Synchronously pre-compile ALL Material Instances used in look-dev stages so static-switch & Nanite
+    # permutations never fall back to WorldGridMaterial during single-frame SceneCapture2D passes.
+    precompile_mis = (
+        ("/Game/Environment/Assets/Water/MI_Water_Stream", "/Game/Environment/Assets/Rocks/MI_Rock_Mountain")
+        if water_only
+        else (
+            "/Game/Environment/Assets/Water/MI_Water_Stream",
+            "/Game/Environment/Assets/Rocks/MI_Rock_Mountain",
+            "/Game/Environment/Assets/Debris/MI_Debris_Solid",
+            "/Game/Environment/Assets/Foliage/MI_Bark_Deciduous",
+            "/Game/Environment/Assets/Foliage/MI_Bark_Pine",
+            "/Game/Environment/Assets/Foliage/MI_Bark_Willow",
+            "/Game/Environment/Assets/Foliage/MI_Foliage_Deciduous",
+            "/Game/Environment/Assets/Foliage/MI_Foliage_Pine",
+            "/Game/Environment/Assets/Foliage/MI_Foliage_Willow",
+            "/Game/Environment/Assets/Foliage/MI_Foliage_Bamboo",
+            "/Game/Environment/Assets/Foliage/MI_Foliage_Wildflower",
+            "/Game/Environment/Assets/Debris/MI_Foliage_Fern",
+            "/Game/Environment/Assets/Aquatic/MI_Aquatic_WaterLily",
+            "/Game/Environment/Assets/Aquatic/MI_Aquatic_Rush",
+            "/Game/VFX/MI_VFX_Mist",
+            "/Game/VFX/MI_VFX_Rain",
+            "/Game/VFX/MI_VFX_Snow",
+            "/Game/VFX/MI_VFX_AutumnLeaf",
+            "/Game/VFX/MI_VFX_BlossomPetal",
+            "/Game/VFX/MI_VFX_SunlitMote",
+            "/Game/VFX/MI_VFX_Firefly",
+            "/Game/VFX/MI_VFX_WindStreak",
+            "/Game/VFX/MI_VFX_RainRipple",
+            "/Game/VFX/MI_RidgeCloud",
+            "/Game/VFX/MI_CanopyLightShaft",
+        )
+    )
+    for mi_path in precompile_mis:
+        mi_obj = EAL.load_asset(mi_path)
+        if mi_obj is not None:
+            try:
+                MEL.get_statistics(mi_obj)
+            except Exception:  # noqa: BLE001
+                pass
+
     level_sub = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
     level_sub.load_level("/Engine/Maps/Templates/Template_Default")
     world = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world()
@@ -3825,42 +3962,64 @@ def render_lookdev_previews(water_only: bool = False) -> None:
     mpc = EAL.load_asset(MPC_PATH)
     plane_mesh = EAL.load_asset("/Engine/BasicShapes/Plane")
     sphere_mesh = EAL.load_asset("/Engine/BasicShapes/Sphere")
+    cylinder_mesh = EAL.load_asset("/Engine/BasicShapes/Cylinder")
     if not mpc or not plane_mesh:
         raise RuntimeError("Preview prerequisites missing (MPC or /Engine/BasicShapes/Plane).")
 
-    unreal.SystemLibrary.execute_console_command(world, "r.TextureStreaming 0")
+    # Enforce settled TSR + Lumen + full Mip 0 streaming for crisp 4-octave normal & albedo inspection
+    for cvar_cmd in (
+        "r.TextureStreaming 0",
+        "r.AntiAliasingMethod 2",
+        "r.TSR.History.ScreenPercentage 100",
+        "r.Lumen.DiffuseIndirect.Allow 1",
+    ):
+        unreal.SystemLibrary.execute_console_command(world, cvar_cmd)
     gbuf_mats = _build_gbuffer_pp_materials()
 
-    # Warm up key textures (including ALL VFX textures so SubUV leaves/petals/fireflies/clouds render at full Mip 0!)
-    warmup_textures = [
-        "/Game/Environment/Assets/Foliage/T_Bark_Deciduous_D",
-        "/Game/Environment/Assets/Foliage/T_Leaf_Deciduous_D",
-        "/Game/Environment/Assets/Foliage/T_Bark_Willow_D",
-        "/Game/Environment/Assets/Foliage/T_Leaf_Willow_D",
-        "/Game/Environment/Assets/Foliage/T_Bamboo_CulmLeaf_D",
-        "/Game/Environment/Assets/Foliage/T_Wildflower_Atlas_D",
-        "/Game/Environment/Assets/Foliage/T_Groundcover_Atlas_D",
-        "/Game/Environment/Assets/Rocks/T_Rock_Mountain_D",
-        "/Game/Environment/Assets/Ground/T_Ground_Meadow_D",
-        "/Game/Environment/Assets/Ground/T_Ground_Rock_D",
-        "/Game/Environment/Assets/Ground/T_Ground_Streambed_D",
-        "/Game/Environment/Assets/Debris/T_Woodland_Debris_D",
-        "/Game/Environment/Assets/Aquatic/T_Aquatic_Flora_D",
-        "/Game/Environment/Assets/Water/T_Water_BoulderFoam_D",
-        "/Game/Environment/Assets/Water/T_Water_FlowMap",
-        "/Game/Core/T_Weather_PuddleNoise_ORM",
-        "/Game/Core/T_Weather_SnowSparkle_N",
-        "/Game/VFX/T_VFX_MistWisp_D",
-        "/Game/VFX/T_VFX_RainStreak_D",
-        "/Game/VFX/T_VFX_Snowflake_D",
-        "/Game/VFX/T_VFX_AutumnLeaf_D",
-        "/Game/VFX/T_VFX_BlossomPetal_D",
-        "/Game/VFX/T_VFX_SunlitMote_D",
-        "/Game/VFX/T_VFX_FireflyGlow_D",
-        "/Game/VFX/T_VFX_WindStreak_D",
-        "/Game/VFX/T_VFX_WaterRipple_N",
-        "/Game/VFX/T_VFX_RidgeCloud_D",
+    # Warm up key _D, _N, _ORM, and VFX textures so all 4-octave normals & horizon-AO render at full Mip 0!
+    warmup_pbr_stems = [
+        "/Game/Environment/Assets/Foliage/T_Bark_Deciduous",
+        "/Game/Environment/Assets/Foliage/T_Leaf_Deciduous",
+        "/Game/Environment/Assets/Foliage/T_Bark_Pine",
+        "/Game/Environment/Assets/Foliage/T_Leaf_Pine",
+        "/Game/Environment/Assets/Foliage/T_Bark_Willow",
+        "/Game/Environment/Assets/Foliage/T_Leaf_Willow",
+        "/Game/Environment/Assets/Foliage/T_Bamboo_CulmLeaf",
+        "/Game/Environment/Assets/Foliage/T_Wildflower_Atlas",
+        "/Game/Environment/Assets/Foliage/T_Groundcover_Atlas",
+        "/Game/Environment/Assets/Rocks/T_Rock_Mountain",
+        "/Game/Environment/Assets/Ground/T_Ground_Meadow",
+        "/Game/Environment/Assets/Ground/T_Ground_Bench",
+        "/Game/Environment/Assets/Ground/T_Ground_Rock",
+        "/Game/Environment/Assets/Ground/T_Ground_Woodland",
+        "/Game/Environment/Assets/Ground/T_Ground_Streambed",
+        "/Game/Environment/Assets/Debris/T_Woodland_Debris",
+        "/Game/Environment/Assets/Aquatic/T_Aquatic_Flora",
     ]
+    warmup_textures: List[str] = []
+    for stem in warmup_pbr_stems:
+        warmup_textures.extend((f"{stem}_D", f"{stem}_N", f"{stem}_ORM"))
+    warmup_textures.extend(
+        [
+            "/Game/Environment/Assets/Water/T_Water_Flow_N",
+            "/Game/Environment/Assets/Water/T_Water_RippleDetail_N",
+            "/Game/Environment/Assets/Water/T_Water_BoulderFoam_D",
+            "/Game/Environment/Assets/Water/T_Water_FlowMap",
+            "/Game/Core/T_Weather_SnowBreakup_ORM",
+            "/Game/Core/T_Weather_PuddleNoise_ORM",
+            "/Game/Core/T_Weather_SnowSparkle_N",
+            "/Game/VFX/T_VFX_MistWisp_D",
+            "/Game/VFX/T_VFX_RainStreak_D",
+            "/Game/VFX/T_VFX_Snowflake_D",
+            "/Game/VFX/T_VFX_AutumnLeaf_D",
+            "/Game/VFX/T_VFX_BlossomPetal_D",
+            "/Game/VFX/T_VFX_SunlitMote_D",
+            "/Game/VFX/T_VFX_FireflyGlow_D",
+            "/Game/VFX/T_VFX_WindStreak_D",
+            "/Game/VFX/T_VFX_WaterRipple_N",
+            "/Game/VFX/T_VFX_RidgeCloud_D",
+        ]
+    )
     for tp in warmup_textures:
         tx = EAL.load_asset(tp)
         if tx is not None:
@@ -3898,23 +4057,32 @@ def render_lookdev_previews(water_only: bool = False) -> None:
     backdrop.static_mesh_component.set_editor_property("affect_distance_field_lighting", False)
     backdrop.set_actor_scale3d(unreal.Vector(200.0, 200.0, 1.0))
 
-    rt = unreal.RenderingLibrary.create_render_target2d(world, 960, 540, unreal.TextureRenderTargetFormat.RTF_RGBA8_SRGB)
+    rt = unreal.RenderingLibrary.create_render_target2d(world, 1280, 720, unreal.TextureRenderTargetFormat.RTF_RGBA8_SRGB)
     cap_actor = eas.spawn_actor_from_class(unreal.SceneCapture2D, unreal.Vector(-900, 0, 480), unreal.Rotator(roll=0.0, pitch=-22.0, yaw=0.0))
     cap = cap_actor.capture_component2d
     _configure_preview_capture(cap, rt, fov=45.0)
 
-    def _capture(filename: str, cam_loc: Tuple[float, float, float], look_at: Tuple[float, float, float], fov: float = 45.0, pp_mat=None) -> None:
+    def _capture(
+        filename: str,
+        cam_loc: Tuple[float, float, float],
+        look_at: Tuple[float, float, float],
+        fov: float = 45.0,
+        pp_mat=None,
+        settle_frames: int = 6,
+    ) -> None:
         loc = unreal.Vector(*cam_loc)
         tgt = unreal.Vector(*look_at)
         cap_actor.set_actor_location_and_rotation(loc, unreal.MathLibrary.find_look_at_rotation(loc, tgt), False, False)
         cap.fov_angle = fov
         _apply_pp_blendable(cap, pp_mat)
         sky_c.recapture_sky()
-        cap.capture_scene()
-        cap.capture_scene()
+        # Multi-frame temporal/Lumen settle warmup so TSR + Lumen radiance cache converge cleanly
+        n_warmup = 2 if pp_mat is not None else max(2, int(settle_frames))
+        for _ in range(n_warmup):
+            cap.capture_scene()
         unreal.RenderingLibrary.export_render_target(world, rt, str(raw_dir), filename)
         _apply_pp_blendable(cap, None, prev_mat=pp_mat)
-        unreal.log(f"[ARCH-003] Captured look-dev frame: Saved/Previews/Materials/_raw/{filename}")
+        unreal.log(f"[ARCH-004] Captured look-dev frame ({n_warmup}f settle): Saved/Previews/Materials/_raw/{filename}")
 
     def _capture_gbuf4(prefix: str, cam_loc: Tuple[float, float, float], look_at: Tuple[float, float, float], fov: float = 45.0) -> None:
         loc = unreal.Vector(*cam_loc)
@@ -3925,11 +4093,12 @@ def render_lookdev_previews(water_only: bool = False) -> None:
         for gkey, scs in (("basecolor", unreal.SceneCaptureSource.SCS_BASE_COLOR), ("worldnormal", unreal.SceneCaptureSource.SCS_NORMAL)):
             cap.capture_source = scs
             cap.capture_scene()
+            cap.capture_scene()
             unreal.RenderingLibrary.export_render_target(world, rt, str(raw_dir), f"{prefix}_gbuf_{gkey}.png")
-            unreal.log(f"[ARCH-003] Captured look-dev GBuffer ({gkey}): Saved/Previews/Materials/_raw/{prefix}_gbuf_{gkey}.png")
+            unreal.log(f"[ARCH-004] Captured look-dev GBuffer ({gkey}): Saved/Previews/Materials/_raw/{prefix}_gbuf_{gkey}.png")
         cap.capture_source = unreal.SceneCaptureSource.SCS_FINAL_TONE_CURVE_HDR
         for gkey in ("roughness", "subsurface"):
-            _capture(f"{prefix}_gbuf_{gkey}.png", cam_loc, look_at, fov=fov, pp_mat=gbuf_mats[gkey])
+            _capture(f"{prefix}_gbuf_{gkey}.png", cam_loc, look_at, fov=fov, pp_mat=gbuf_mats[gkey], settle_frames=2)
 
     def _spawn_sm(mesh_path: str, loc: Tuple[float, float, float], scale: Tuple[float, float, float] = (1, 1, 1), rot: Tuple[float, float, float] = (0, 0, 0), mat_override=None):
         a = eas.spawn_actor_from_class(unreal.StaticMeshActor, unreal.Vector(*loc), unreal.Rotator(roll=rot[0], pitch=rot[1], yaw=rot[2]))
@@ -3962,10 +4131,10 @@ def render_lookdev_previews(water_only: bool = False) -> None:
         fn1 = _spawn_sm("/Game/Environment/Assets/Debris/SM_Debris_Fern_01", (-620, 220, 0), (3.0, 3.0, 3.0))
         stage.extend([w1, d3, b1, wf1, fn1])
 
-        sun.set_actor_rotation(unreal.Rotator(roll=0.0, pitch=-28.0, yaw=122.0), False)
-        sun_c.set_intensity(8.5)
+        sun.set_actor_rotation(unreal.Rotator(roll=0.0, pitch=-32.0, yaw=138.0), False)
+        sun_c.set_intensity(8.2)
         sun_c.set_light_color(unreal.LinearColor(1.0, 0.94, 0.82, 1.0))
-        sky_c.set_intensity(2.6)
+        sky_c.set_intensity(3.4)
         _set_mpc_state(world, mpc, {"SpringBlossomWeight": 1.0, "WarmFloraActivity": 1.0, "WarmFloraYellowing": 0.0, "DeciduousBareness": 0.0, "SnowCover": 0.0, "WindTime": 2.4, "WindGustStrength": 0.65}, {"SunDirection": (0.34, -0.83, 0.44, 0.0), "SeasonalFoliageTint": (1.12, 1.18, 0.68, 1.0)})
         _capture("foliage_spring_backlit.png", (-2400, 0, 720), (0, 0, 520), fov=46.0)
         _capture_gbuf4("foliage", (-2400, 0, 720), (0, 0, 520), fov=46.0)
@@ -3995,6 +4164,10 @@ def render_lookdev_previews(water_only: bool = False) -> None:
     MEL.set_material_instance_scalar_parameter_value(mi_cobble_bed, "MossAmount", 0.0)
     MEL.set_material_instance_scalar_parameter_value(mi_cobble_bed, "RVTBlendAmount", 0.0)
     MEL.update_material_instance(mi_cobble_bed)
+    try:
+        MEL.get_statistics(mi_cobble_bed)
+    except Exception:  # noqa: BLE001
+        pass
 
     backdrop.set_actor_location(unreal.Vector(0, 0, -400), False, False)
     bed = eas.spawn_actor_from_class(unreal.StaticMeshActor, unreal.Vector(0, 0, 22), unreal.Rotator(roll=0.0, pitch=5.5, yaw=0.0))
@@ -4108,6 +4281,10 @@ def render_lookdev_previews(water_only: bool = False) -> None:
             nc.set_variable_vec3("User.WindVector", unreal.Vector(0.0, 1.0, 0.0))
         except Exception:  # noqa: BLE001
             pass
+        try:
+            nc.set_force_solo(True)
+        except Exception:  # noqa: BLE001
+            pass
         nc.set_auto_activate(True)
         nc.activate(True)
         nc.advance_simulation(int(ticks), 0.05)
@@ -4137,22 +4314,75 @@ def render_lookdev_previews(water_only: bool = False) -> None:
         _destroy_all(stage)
     eas.destroy_actor(vfx_far_bg)
 
-    # 5. M_MurimLandscape-heightblend-triplanar-gbuffer: Direct steep+flat terrain look-dev swatch (guaranteed compiled!)
-    #    using real M_MurimLandscape on both a flat meadow floor & steep 55 deg cliff slope proving LB_HEIGHT_BLEND,
-    #    36.87 deg anti-tiling, steep triplanar rock (< 0.72), rain puddles, Winter snow & 4-panel GBuffer!
+    # 5. M_MurimLandscape-pbr-gbuffer: Delighted Ground Layers (Meadow/Bench/Woodland/Streambed) via MF_MurimWeatherSurface
+    #    (reflective rain puddles & Winter snow sparkle) paired with real M_MurimLandscape steep 56 deg triplanar rock slope!
+    mf_weather_prev = EAL.load_asset("/Game/Core/MF_MurimWeatherSurface")
+    m_ground_prev = unreal.new_object(unreal.Material, name="M_PrevGroundWeather")
+    _clear_material_expressions(m_ground_prev)
+    m_ground_prev.set_editor_property("blend_mode", unreal.BlendMode.BLEND_OPAQUE)
+    m_ground_prev.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_DEFAULT_LIT)
+    gp_uv = _mul(m_ground_prev, _node(m_ground_prev, unreal.MaterialExpressionTextureCoordinate, -820, 0), "", _scalar_param(m_ground_prev, "TileScale", 3.0, -820, 120), "", -640, 20)
+    gp_d = _tex_param(m_ground_prev, "GroundAlbedo", _load_tex("/Game/Environment/Assets/Ground/T_Ground_Meadow_D"), unreal.MaterialSamplerType.SAMPLERTYPE_COLOR, clamp=False, x=-420, y=-140)
+    gp_n = _tex_param(m_ground_prev, "GroundNormal", _load_tex("/Game/Environment/Assets/Ground/T_Ground_Meadow_N"), unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL, clamp=False, x=-420, y=40)
+    gp_o = _tex_param(m_ground_prev, "GroundORM", _load_tex("/Game/Environment/Assets/Ground/T_Ground_Meadow_ORM"), unreal.MaterialSamplerType.SAMPLERTYPE_MASKS, clamp=False, x=-420, y=220)
+    MEL.connect_material_expressions(gp_uv, "", gp_d, "UVs")
+    MEL.connect_material_expressions(gp_uv, "", gp_n, "UVs")
+    MEL.connect_material_expressions(gp_uv, "", gp_o, "UVs")
+    gp_wpos = _node(m_ground_prev, unreal.MaterialExpressionWorldPosition, -640, 380)
+    gp_macro = _mul(m_ground_prev, _mask(m_ground_prev, gp_wpos, "", r=True, g=True, x=-460, y=380), "", _const(m_ground_prev, 0.00048, -460, 460), "", -320, 380)
+    gp_wf = _call_weather_fn(
+        m_ground_prev,
+        mf_weather_prev,
+        gp_d,
+        "RGB",
+        gp_o,
+        "G",
+        gp_n,
+        "RGB",
+        macro_uv_node=gp_macro,
+        enable_puddles=True,
+        enable_sparkle=True,
+        x=40,
+        y=20,
+    )
+    MEL.connect_material_property(gp_wf, "OutBaseColor", unreal.MaterialProperty.MP_BASE_COLOR)
+    MEL.connect_material_property(gp_wf, "OutRoughness", unreal.MaterialProperty.MP_ROUGHNESS)
+    MEL.connect_material_property(gp_wf, "OutNormal", unreal.MaterialProperty.MP_NORMAL)
+    MEL.connect_material_property(gp_o, "R", unreal.MaterialProperty.MP_AMBIENT_OCCLUSION)
+    MEL.connect_material_property(_const(m_ground_prev, 0.0, 260, 180), "", unreal.MaterialProperty.MP_METALLIC)
+    MEL.recompile_material(m_ground_prev)
+    MEL.get_statistics(m_ground_prev)
+
+    def _make_ground_mi(name: str, zone: str, tile_scale: float = 3.0):
+        gmi = unreal.new_object(unreal.MaterialInstanceConstant, name=name)
+        MEL.set_material_instance_parent(gmi, m_ground_prev)
+        MEL.set_material_instance_texture_parameter_value(gmi, "GroundAlbedo", _load_tex(f"/Game/Environment/Assets/Ground/T_Ground_{zone}_D"))
+        MEL.set_material_instance_texture_parameter_value(gmi, "GroundNormal", _load_tex(f"/Game/Environment/Assets/Ground/T_Ground_{zone}_N"))
+        MEL.set_material_instance_texture_parameter_value(gmi, "GroundORM", _load_tex(f"/Game/Environment/Assets/Ground/T_Ground_{zone}_ORM"))
+        MEL.set_material_instance_scalar_parameter_value(gmi, "TileScale", tile_scale)
+        MEL.update_material_instance(gmi)
+        return gmi
+
+    gmi_meadow = _make_ground_mi("MI_PrevGround_Meadow", "Meadow", 3.2)
+    gmi_bench = _make_ground_mi("MI_PrevGround_Bench", "Bench", 3.2)
+    gmi_woodland = _make_ground_mi("MI_PrevGround_Woodland", "Woodland", 3.2)
+    gmi_streambed = _make_ground_mi("MI_PrevGround_Streambed", "Streambed", 3.2)
+
     m_land_preview = EAL.load_asset("/Game/Core/M_MurimLandscape")
-    land_flat = eas.spawn_actor_from_class(unreal.StaticMeshActor, unreal.Vector(0, 0, 0), unreal.Rotator(roll=0.0, pitch=0.0, yaw=0.0))
-    land_flat.static_mesh_component.set_mobility(unreal.ComponentMobility.MOVABLE)
-    land_flat.static_mesh_component.set_static_mesh(plane_mesh)
-    land_flat.set_actor_scale3d(unreal.Vector(36.0, 36.0, 1.0))
-    land_flat.static_mesh_component.set_material(0, m_land_preview)
+    for idx_g, (gmi_obj, gy_pos) in enumerate(((gmi_meadow, -690), (gmi_bench, -230), (gmi_woodland, 230), (gmi_streambed, 690))):
+        tile = eas.spawn_actor_from_class(unreal.StaticMeshActor, unreal.Vector(-180, gy_pos, 0), unreal.Rotator(roll=0.0, pitch=0.0, yaw=0.0))
+        tile.static_mesh_component.set_mobility(unreal.ComponentMobility.MOVABLE)
+        tile.static_mesh_component.set_static_mesh(plane_mesh)
+        tile.set_actor_scale3d(unreal.Vector(14.0, 4.6, 1.0))
+        tile.static_mesh_component.set_material(0, gmi_obj)
+        stage.append(tile)
     land_steep = eas.spawn_actor_from_class(unreal.StaticMeshActor, unreal.Vector(650, 0, 320), unreal.Rotator(roll=0.0, pitch=56.0, yaw=0.0))
     land_steep.static_mesh_component.set_mobility(unreal.ComponentMobility.MOVABLE)
     land_steep.static_mesh_component.set_static_mesh(plane_mesh)
     land_steep.set_actor_scale3d(unreal.Vector(14.0, 28.0, 1.0))
     land_steep.static_mesh_component.set_material(0, m_land_preview)
     land_ridge = _spawn_sm("/Game/Environment/Assets/Rocks/SM_Rock_Scree_01", (280, -340, 0), (1.3, 1.3, 1.6), mat_override=m_land_preview)
-    stage.extend([land_flat, land_steep, land_ridge])
+    stage.extend([land_steep, land_ridge])
 
     sun.set_actor_rotation(unreal.Rotator(roll=0.0, pitch=-38.0, yaw=-35.0), False)
     sun_c.set_intensity(6.8)
@@ -4169,6 +4399,46 @@ def render_lookdev_previews(water_only: bool = False) -> None:
     _capture("land_03_winter_snow.png", (-1350, 0, 680), (260, 0, 120), fov=48.0)
     _destroy_all(stage)
 
+    # 6. MF_WeatherSurface-pbr-gbuffer: Delighted Bark (MI_Bark_Deciduous/Pine/Willow) + Rock + Meadow Weather Swatch
+    #    Inspects delighted dark-bark/stone BaseColor balance, 4-octave normal relief, wet cavity darkening & Winter snow sparkle!
+    swatch_mesh = cylinder_mesh if cylinder_mesh is not None else sphere_mesh
+    if swatch_mesh is not None:
+        sw_floor = eas.spawn_actor_from_class(unreal.StaticMeshActor, unreal.Vector(0, 0, 0), unreal.Rotator(roll=0.0, pitch=0.0, yaw=0.0))
+        sw_floor.static_mesh_component.set_mobility(unreal.ComponentMobility.MOVABLE)
+        sw_floor.static_mesh_component.set_static_mesh(plane_mesh)
+        sw_floor.set_actor_scale3d(unreal.Vector(28.0, 28.0, 1.0))
+        sw_floor.static_mesh_component.set_material(0, gmi_meadow)
+        stage.append(sw_floor)
+
+        swatch_items = [
+            ("/Game/Environment/Assets/Foliage/MI_Bark_Deciduous", (0, -340, 140), (1.6, 1.6, 2.8), swatch_mesh),
+            ("/Game/Environment/Assets/Foliage/MI_Bark_Pine", (0, -115, 140), (1.6, 1.6, 2.8), swatch_mesh),
+            ("/Game/Environment/Assets/Foliage/MI_Bark_Willow", (0, 115, 140), (1.6, 1.6, 2.8), swatch_mesh),
+            ("/Game/Environment/Assets/Rocks/MI_Rock_Mountain", (0, 340, 130), (2.2, 2.2, 2.2), sphere_mesh),
+        ]
+        for mi_path, loc, sc, mesh_obj in swatch_items:
+            a_sw = eas.spawn_actor_from_class(unreal.StaticMeshActor, unreal.Vector(*loc), unreal.Rotator(roll=0.0, pitch=0.0, yaw=0.0))
+            a_sw.static_mesh_component.set_mobility(unreal.ComponentMobility.MOVABLE)
+            a_sw.static_mesh_component.set_static_mesh(mesh_obj)
+            a_sw.set_actor_scale3d(unreal.Vector(*sc))
+            a_sw.static_mesh_component.set_material(0, EAL.load_asset(mi_path))
+            stage.append(a_sw)
+
+        sun.set_actor_rotation(unreal.Rotator(roll=0.0, pitch=-38.0, yaw=-35.0), False)
+        sun_c.set_intensity(6.6)
+        sun_c.set_light_color(unreal.LinearColor(1.0, 0.95, 0.86, 1.0))
+        sky_c.set_intensity(1.65)
+        _set_mpc_state(world, mpc, {"SeasonIndex": 0.0, "Wetness": 0.0, "RainIntensity": 0.0, "PuddleFill": 0.0, "SnowCover": 0.0, "FrostLevel": 0.0})
+        _capture("weather_01_dry_bark_rock.png", (-860, 0, 340), (0, 0, 120), fov=46.0)
+        _capture_gbuf4("weather", (-860, 0, 340), (0, 0, 120), fov=46.0)
+
+        _set_mpc_state(world, mpc, {"SeasonIndex": 0.0, "Wetness": 1.0, "RainIntensity": 1.0, "PuddleFill": 0.90, "SnowCover": 0.0, "FrostLevel": 0.0, "WindTime": 3.8})
+        _capture("weather_02_wet_rain_cavities.png", (-860, 0, 340), (0, 0, 120), fov=46.0)
+
+        _set_mpc_state(world, mpc, {"SeasonIndex": 3.0, "Wetness": 0.0, "RainIntensity": 0.0, "PuddleFill": 0.0, "SnowCover": 0.96, "FrostLevel": 0.92}, {"SunDirection": (-0.45, 0.55, 0.70, 0.0)})
+        _capture("weather_03_winter_snow_sparkle.png", (-860, 0, 340), (0, 0, 120), fov=46.0)
+        _destroy_all(stage)
+
     # Verify all 8 NS_* load cleanly
     for ns_name in (
         "NS_ValleyMist",
@@ -4184,11 +4454,11 @@ def render_lookdev_previews(water_only: bool = False) -> None:
         if not ns_asset or not isinstance(ns_asset, unreal.NiagaraSystem):
             raise RuntimeError(f"Preview check failed: missing NiagaraSystem /Game/VFX/{ns_name}")
 
-    unreal.log("[ARCH-003] Completed GPU Lit + GBuffer look-dev preview raw captures under Saved/Previews/Materials/_raw/.")
+    unreal.log("[ARCH-004] Completed settled high-res RHI Lit + GBuffer look-dev preview raw captures under Saved/Previews/Materials/_raw/.")
 
 
 def stitch_diagnostic_sheets(water_only: bool = False) -> int:
-    """Composite raw look-dev frames into the 5 required ARCH-003 diagnostic sheets (runs under .venv/bin/python)."""
+    """Composite raw look-dev frames into the v0.1.3 PBR + GBuffer diagnostic sheets (runs under .venv/bin/python)."""
     from PIL import Image, ImageDraw  # noqa: PLC0415
 
     out_dir = REPO_ROOT / "Saved" / "Previews" / "Materials"
@@ -4198,13 +4468,13 @@ def stitch_diagnostic_sheets(water_only: bool = False) -> int:
         return 1
 
     def _make_sheet(out_name: str, title: str, top_tiles: List[Tuple[str, str]], bot_tiles: List[Tuple[str, str]]) -> None:
-        tw, th = 640, 360
-        pad, hdr, lbl = 14, 42, 24
+        tw, th = 800, 450
+        pad, hdr, lbl = 16, 46, 26
         cols = max(len(top_tiles), len(bot_tiles))
         rows = 2 if bot_tiles else 1
         canvas = Image.new("RGB", (pad + cols * (tw + pad), hdr + rows * (th + lbl + pad) + pad), (22, 24, 28))
         draw = ImageDraw.Draw(canvas)
-        draw.text((pad, 12), title, fill=(240, 232, 212))
+        draw.text((pad, 14), title, fill=(240, 232, 212))
         for r_idx, row_tiles in enumerate((top_tiles, bot_tiles) if bot_tiles else (top_tiles,)):
             for c_idx, (fname, caption) in enumerate(row_tiles):
                 src = raw_dir / fname
@@ -4217,67 +4487,78 @@ def stitch_diagnostic_sheets(water_only: bool = False) -> int:
                 else:
                     draw.rectangle([x0, y0, x0 + tw, y0 + th], fill=(70, 24, 24))
                     draw.text((x0 + 16, y0 + th // 2), f"MISSING: {fname}", fill=(255, 180, 180))
-                draw.text((x0 + 4, y0 + th + 4), caption, fill=(215, 220, 228))
+                draw.text((x0 + 4, y0 + th + 5), caption, fill=(215, 220, 228))
         out_path = out_dir / out_name
         canvas.save(out_path)
-        print(f"[ARCH-003] Stitched diagnostic sheet: {out_path.relative_to(REPO_ROOT)}")
+        print(f"[ARCH-004] Stitched diagnostic sheet: {out_path.relative_to(REPO_ROOT)}")
 
     gbuf_labels = (
-        ("gbuf_basecolor", "GBuffer: BaseColor"),
-        ("gbuf_roughness", "GBuffer: Roughness"),
-        ("gbuf_worldnormal", "GBuffer: WorldNormal"),
-        ("gbuf_subsurface", "GBuffer: SubsurfaceColor"),
+        ("gbuf_basecolor", "GBuffer: BaseColor (Delighted sRGB Balance)"),
+        ("gbuf_worldnormal", "GBuffer: WorldNormal (Float32 4-Octave Relief)"),
+        ("gbuf_roughness", "GBuffer: Roughness (Cavity-Modulated _ORM.G)"),
+        ("gbuf_subsurface", "GBuffer: SubsurfaceColor (_ORM.B Lamina Mask)"),
     )
 
     _make_sheet(
         "M_MurimWater-flowmap-caustics-night.png",
-        "ARCH-003 PA-01 — M_MurimWater (Dual-Phase FlowMap, Caustics, Refraction, RVT Foam & Night 1.8 deg Moon)",
+        "v0.1.3 ARCH-004 — M_MurimWater (Float32 4-Octave Wave Normals, Dual-Phase FlowMap, Caustics & Night Moon)",
         [
-            ("water_day_cobbles_foam.png", "Lit Day (t=3.5s): Jade-Celadon, Caustics & Boulder Foam"),
+            ("water_day_cobbles_foam.png", "Lit Day (t=3.5s): Jade-Celadon, 4-Octave Waves & Foam"),
             ("water_day_t1200_noshear.png", "Lit Day (t=1200.0s): Dual-Phase Zero UV Shear Check"),
             ("water_night_moonlight.png", "Lit Night: 1.8 deg Moon + 0.065-0.095 Silver Ribbon"),
-            ("water_gbuf_worldnormal.png", "Detail WorldNormal Check"),
+            ("water_gbuf_worldnormal.png", "Detail WorldNormal Check (Zero 8-Bit Terracing)"),
         ],
         [(f"water_{k}.png", lbl) for k, lbl in gbuf_labels],
     )
     if water_only:
         return 0
     _make_sheet(
-        "M_MurimLandscape-heightblend-triplanar-gbuffer.png",
-        "ARCH-003 PA-03 — M_MurimLandscape (LB_HEIGHT_BLEND, 36.87 deg Anti-Tile, Triplanar Rock & Stateless RVT)",
+        "M_MurimLandscape-pbr-gbuffer.png",
+        "v0.1.3 ARCH-004 — M_MurimLandscape (Delighted Ground _D, Float32 4-Octave _N, LB_HEIGHT_BLEND & Triplanar Rock)",
         [
-            ("land_01_spring_heightblend_triplanar.png", "Lit Spring: LB_HEIGHT_BLEND + Steep Triplanar Rock"),
+            ("land_01_spring_heightblend_triplanar.png", "Lit Spring: Delighted Meadow + Steep Triplanar Rock"),
             ("land_02_rain_puddles.png", "Lit Rain: Reflective Puddles & Wet Darkening"),
             ("land_03_winter_snow.png", "Lit Winter: Pure Snow & Sparkle (Stateless RVT)"),
-            ("land_gbuf_worldnormal.png", "Detail Slope Normal Check"),
+            ("land_gbuf_worldnormal.png", "Detail 4-Octave Slope Normal Relief"),
         ],
         [(f"land_{k}.png", lbl) for k, lbl in gbuf_labels],
     )
     _make_sheet(
-        "M_MurimFoliage-transmission-wind-gbuffer.png",
-        "ARCH-003 PA-03 — M_MurimFoliage (Lamina Transmission Mask, 3-Tier Wind & Restrained Winter Bamboo)",
+        "M_MurimFoliage-pbr-gbuffer.png",
+        "v0.1.3 ARCH-004 — M_MurimFoliage (_ORM.B Lamina Transmission, Delighted Bark/Leaf, 3-Tier Wind & Seasons)",
         [
             ("foliage_spring_backlit.png", "Lit Spring Backlit (Willow, Blossom, Bamboo, Fern)"),
             ("foliage_autumn_willow_gold.png", "Lit Autumn (Honey-Gold Willow + Amber Deciduous)"),
             ("foliage_winter_dormant.png", "Lit Winter (Bare Twigs + Bamboo Snow <= 0.26 + Dormant Fern)"),
-            ("foliage_gbuf_subsurface.png", "Detail SubsurfaceColor: Leaf Lamina vs Black Stems"),
+            ("foliage_gbuf_subsurface.png", "Detail SubsurfaceColor: LeafORM.B Lamina vs Zero-SSS Stems"),
         ],
         [(f"foliage_{k}.png", lbl) for k, lbl in gbuf_labels],
     )
     _make_sheet(
-        "M_MurimRock-nanite-rvt-gbuffer.png",
-        "ARCH-003 DEC-058 — M_MurimRock (Nanite Cliffs/Boulders/Scree/FallenLog & High-Res RVT Contact Skirt)",
+        "M_MurimRock-pbr-gbuffer.png",
+        "v0.1.3 ARCH-004 — M_MurimRock (Delighted Seam-Sharp Limestone, Float32 4-Octave Bevels, Nanite & RVT Skirt)",
         [
             ("rock_dry_triplanar_scree.png", "Lit Dry: Nanite Cliffs, Scree, Boulder & Solid Log"),
-            ("rock_wet_rain.png", "Lit Wet Rain: Limestone Wet Sheen"),
+            ("rock_wet_rain.png", "Lit Wet Rain: Cavity-Aware Limestone Wet Sheen"),
             ("rock_winter_snow.png", "Lit Winter: Snow-Capped Stratified Cliffs"),
-            ("rock_gbuf_worldnormal.png", "Detail Triplanar WorldNormal"),
+            ("rock_gbuf_worldnormal.png", "Detail 4-Octave Triplanar WorldNormal"),
         ],
         [(f"rock_{k}.png", lbl) for k, lbl in gbuf_labels],
     )
     _make_sheet(
+        "MF_WeatherSurface-pbr-gbuffer.png",
+        "v0.1.3 ARCH-004 — MF_MurimWeatherSurface + MI_Bark_{Deciduous,Pine,Willow} (Delighted Albedo, 4-Octave _N & Weather)",
+        [
+            ("weather_01_dry_bark_rock.png", "Lit Dry: Opaque Wrap Bark (Decid/Pine/Willow) + Rock + Ground"),
+            ("weather_02_wet_rain_cavities.png", "Lit Rain: Cavity Wet Darkening & Reflective Ground Puddles"),
+            ("weather_03_winter_snow_sparkle.png", "Lit Winter: Snow Cover & Crystalline Micro-Sparkle"),
+            ("weather_gbuf_worldnormal.png", "Detail 4-Octave Bark & Stone WorldNormal"),
+        ],
+        [(f"weather_{k}.png", lbl) for k, lbl in gbuf_labels],
+    )
+    _make_sheet(
         "VFX-8systems-subuv-ribbon-sheet.png",
-        "ARCH-003 PA-04 — 8 Niagara Systems (SubUV [0.03,0.47], Normal-Lit Petals/Leaves, Ribbon Wind, Firefly Pulse)",
+        "v0.1.3 ARCH-004 — 8 Niagara Systems (Float32 Ripple _N, SubUV [0.03,0.47], Ribbon Wind & Firefly Pulse)",
         [
             ("vfx_01_mist.png", "1. MI_VFX_Mist (Lumen Lit, H/V Spread=0)"),
             ("vfx_02_rain.png", "2. MI_VFX_Rain (Lumen Lit, H/V Spread=0)"),
@@ -4290,7 +4571,7 @@ def stitch_diagnostic_sheets(water_only: bool = False) -> int:
             ("vfx_07_fireflies.png", "7a. MI_VFX_Firefly (Pulse High t=2.4s)"),
             ("vfx_12_firefly_pulse_low.png", "7b. MI_VFX_Firefly (Pulse Low t=0.0s)"),
             ("vfx_08_wind.png", "8. MI_VFX_WindStreak (Ribbon Usage, H/V Spread=0)"),
-            ("vfx_09_rain_ripple.png", "9. MI_VFX_RainRipple (Ground Splash Ring)"),
+            ("vfx_09_rain_ripple.png", "9. MI_VFX_RainRipple (Float32 Ground Splash Ring)"),
             ("vfx_10_ridgecloud.png", "10. MI_RidgeCloud (MPC.WindTime Drift)"),
             ("vfx_11_lightshaft.png", "11. MI_CanopyLightShaft (MPC.SunbeamIntensity)"),
         ],
