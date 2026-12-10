@@ -1,11 +1,16 @@
 #!/usr/bin/env python3
-"""Deterministic PBR Normal/_ORM Packer & Procedural Weather/VFX Prep (v0.1.1 ARCH-005).
+"""Deterministic PBR Normal/_ORM Packer & Procedural Weather/VFX Prep (v0.1.2 ARCH-002).
 
 Reads Designer-authored 2D sources under ``ArtSource/Concepts_2D/`` and
 deterministically produces all 71 contracted deliverables under
-``Staging/Textures/`` per ``docs/specs/v0.1.1-technical-spec.md``
-(ART-001..ART-010, ART-016..ART-019, DEC-055, DEC-056):
+``Staging/Textures/`` per ``docs/specs/v0.1.2-technical-spec.md``
+(ART-001..ART-010, ART-016..ART-019, DEC-055, DEC-056, DEC-058, DEC-059):
 
+  - Ground height-blend RGBA packing (PA-03, ART-001): packs linear 8-bit height
+    from ``ArtSource/Concepts_2D/Environment/Ground/*_H.png`` into the Alpha
+    channel (A) of ``Staging/Textures/Ground/T_Ground_*_D.png`` (8-bit RGBA,
+    2048x2048, 4-way seamless across RGB and Alpha) for zero-extra-sampler
+    ``LB_HEIGHT_BLEND`` in ``M_MurimLandscape``.
   - DirectX (-Y green channel) tangent-space normal maps (``*_N.png``) using
     periodic-wrap Sobel derivatives for seamless tiles and alpha-dilated
     clamp-edge Sobel derivatives for cutout botanical/debris/aquatic atlases.
@@ -57,7 +62,7 @@ from scipy import ndimage
 
 
 # ---------------------------------------------------------------------------
-# Material & Staging Specifications (docs/specs/v0.1.1-technical-spec.md)
+# Material & Staging Specifications (docs/specs/v0.1.2-technical-spec.md)
 # ---------------------------------------------------------------------------
 
 
@@ -85,90 +90,44 @@ class PbrMaterialSpec:
     albedo_height_mode: Optional[str] = None  # "pine_atlas" | "bamboo_atlas" | None
     dilate_cutout_rgb: bool = False
     debris_quadrant_roughness: bool = False
+    pack_height_in_alpha: bool = False
+
+
+def _ground_pbr_spec(
+    name: str,
+    normal_strength: float,
+    ao_strength: float,
+    ao_min: float,
+    rough_min: float,
+    rough_max: float,
+) -> PbrMaterialSpec:
+    """Build an ART-001 2048x2048 seamless ground spec packing linear _H into _D.A."""
+    return PbrMaterialSpec(
+        name=name,
+        src_subdir="Environment/Ground",
+        dst_subdir="Ground",
+        size=(2048, 2048),
+        albedo_mode="RGB",
+        emit_albedo=True,
+        emit_normal=True,
+        emit_orm=True,
+        seamless=True,
+        normal_strength=normal_strength,
+        ao_strength=ao_strength,
+        ao_min=ao_min,
+        rough_min=rough_min,
+        rough_max=rough_max,
+        pack_height_in_alpha=True,
+    )
 
 
 PBR_SPECS: Sequence[PbrMaterialSpec] = (
-    # ART-001: Home Valley Ground Layers (5 seamless 2048x2048 sets — 15 files)
-    PbrMaterialSpec(
-        name="T_Ground_Meadow",
-        src_subdir="Environment/Ground",
-        dst_subdir="Ground",
-        size=(2048, 2048),
-        albedo_mode="RGB",
-        emit_albedo=True,
-        emit_normal=True,
-        emit_orm=True,
-        seamless=True,
-        normal_strength=2.5,
-        ao_strength=0.45,
-        ao_min=0.42,
-        rough_min=0.76,
-        rough_max=0.94,
-    ),
-    PbrMaterialSpec(
-        name="T_Ground_Bench",
-        src_subdir="Environment/Ground",
-        dst_subdir="Ground",
-        size=(2048, 2048),
-        albedo_mode="RGB",
-        emit_albedo=True,
-        emit_normal=True,
-        emit_orm=True,
-        seamless=True,
-        normal_strength=2.6,
-        ao_strength=0.45,
-        ao_min=0.44,
-        rough_min=0.72,
-        rough_max=0.90,
-    ),
-    PbrMaterialSpec(
-        name="T_Ground_Rock",
-        src_subdir="Environment/Ground",
-        dst_subdir="Ground",
-        size=(2048, 2048),
-        albedo_mode="RGB",
-        emit_albedo=True,
-        emit_normal=True,
-        emit_orm=True,
-        seamless=True,
-        normal_strength=3.2,
-        ao_strength=0.55,
-        ao_min=0.38,
-        rough_min=0.64,
-        rough_max=0.88,
-    ),
-    PbrMaterialSpec(
-        name="T_Ground_Woodland",
-        src_subdir="Environment/Ground",
-        dst_subdir="Ground",
-        size=(2048, 2048),
-        albedo_mode="RGB",
-        emit_albedo=True,
-        emit_normal=True,
-        emit_orm=True,
-        seamless=True,
-        normal_strength=2.7,
-        ao_strength=0.52,
-        ao_min=0.38,
-        rough_min=0.74,
-        rough_max=0.92,
-    ),
-    PbrMaterialSpec(
-        name="T_Ground_Streambed",
-        src_subdir="Environment/Ground",
-        dst_subdir="Ground",
-        size=(2048, 2048),
-        albedo_mode="RGB",
-        emit_albedo=True,
-        emit_normal=True,
-        emit_orm=True,
-        seamless=True,
-        normal_strength=3.1,
-        ao_strength=0.55,
-        ao_min=0.36,
-        rough_min=0.42,
-        rough_max=0.72,
-    ),
+    # ART-001: Home Valley Ground Layers (5 seamless 2048x2048 sets — 15 files; _D is RGBA with linear _H in Alpha)
+    _ground_pbr_spec("T_Ground_Meadow", normal_strength=2.5, ao_strength=0.45, ao_min=0.42, rough_min=0.76, rough_max=0.94),
+    _ground_pbr_spec("T_Ground_Bench", normal_strength=2.6, ao_strength=0.45, ao_min=0.44, rough_min=0.72, rough_max=0.90),
+    _ground_pbr_spec("T_Ground_Rock", normal_strength=3.2, ao_strength=0.55, ao_min=0.38, rough_min=0.64, rough_max=0.88),
+    _ground_pbr_spec("T_Ground_Woodland", normal_strength=2.7, ao_strength=0.52, ao_min=0.38, rough_min=0.74, rough_max=0.92),
+    _ground_pbr_spec("T_Ground_Streambed", normal_strength=3.1, ao_strength=0.55, ao_min=0.36, rough_min=0.42, rough_max=0.72),
     # ART-002: Flowing Mountain Stream, Natural Pool & Boulder Foam (5 files)
     PbrMaterialSpec(
         name="T_Water_Flow",
@@ -1597,10 +1556,10 @@ def _save_rgba_channels(
 
 
 def _edge_seam_diff(arr: np.ndarray) -> Tuple[float, float]:
-    """Return (left_right_mean_abs_diff, top_bottom_mean_abs_diff) across RGB channels."""
-    rgb = arr[..., :3].astype(np.float32)
-    lr = float(np.mean(np.abs(rgb[:, 0, :] - rgb[:, -1, :])))
-    tb = float(np.mean(np.abs(rgb[0, :, :] - rgb[-1, :, :])))
+    """Return (left_right_mean_abs_diff, top_bottom_mean_abs_diff) across RGB or 2D scalar channels."""
+    data = arr[..., :3].astype(np.float32) if arr.ndim == 3 else arr.astype(np.float32)
+    lr = float(np.mean(np.abs(data[:, 0] - data[:, -1])))
+    tb = float(np.mean(np.abs(data[0, :] - data[-1, :])))
     return lr, tb
 
 
@@ -1617,7 +1576,59 @@ def _validate_seamless(arr: np.ndarray, rel_path: str, max_diff: float = 12.0) -
         raise ValueError(
             f"{rel_path}: seamless edge diff exceeds {max_diff} (LR={lr:.2f}, TB={tb:.2f})"
         )
+    if arr.ndim == 3 and arr.shape[2] == 4:
+        lr_a, tb_a = _edge_seam_diff(arr[..., 3])
+        if lr_a > max_diff or tb_a > max_diff:
+            raise ValueError(
+                f"{rel_path}: seamless alpha edge diff exceeds {max_diff} (LR_A={lr_a:.2f}, TB_A={tb_a:.2f})"
+            )
     return lr, tb
+
+
+def _load_height_u8(h_src: Path, expected_size: Tuple[int, int]) -> np.ndarray:
+    """Load an 8-bit linear grayscale height source and verify exact dimensions."""
+    if not h_src.is_file():
+        raise FileNotFoundError(f"Missing height source: {h_src}")
+    with Image.open(h_src) as im_h:
+        if im_h.size != expected_size:
+            raise ValueError(f"{h_src.name}: size {im_h.size} != expected {expected_size}")
+        return np.asarray(im_h.convert("L"), dtype=np.uint8)
+
+
+def _pack_albedo_with_height_alpha(
+    d_src: Path,
+    h_src: Path,
+    d_dst: Path,
+    spec: PbrMaterialSpec,
+) -> Tuple[np.ndarray, np.ndarray, Tuple[float, float, float, float]]:
+    """Pack RGB albedo + linear grayscale _H into an 8-bit RGBA PNG for LB_HEIGHT_BLEND."""
+    if not d_src.is_file():
+        raise FileNotFoundError(f"Missing Designer source texture: {d_src}")
+    assert spec.albedo_mode is not None
+    with Image.open(d_src) as im_d:
+        if im_d.size != spec.size:
+            raise ValueError(f"{d_src.name}: size {im_d.size} != expected {spec.size}")
+        if im_d.mode != spec.albedo_mode:
+            raise ValueError(f"{d_src.name}: mode {im_d.mode} != expected {spec.albedo_mode}")
+        rgb_u8 = np.asarray(im_d, dtype=np.uint8)
+
+    h_u8 = _load_height_u8(h_src, spec.size)
+    h_min, h_max = int(h_u8.min()), int(h_u8.max())
+    h_std = float(h_u8.astype(np.float32).std())
+    if (h_max - h_min) < 16 or h_std < 5.0:
+        raise ValueError(
+            f"{h_src.name}: linear height source is flat/degenerate "
+            f"(min={h_min}, max={h_max}, std={h_std:.2f}; require span>=16, std>=5.0)"
+        )
+
+    rgba_u8 = np.dstack([rgb_u8[..., :3], h_u8]).astype(np.uint8)
+    lr_rgb, tb_rgb = _edge_seam_diff(rgba_u8)
+    lr_a, tb_a = _edge_seam_diff(h_u8)
+    if spec.seamless:
+        _validate_seamless(rgba_u8, d_dst.name)
+
+    _save_png(rgba_u8, d_dst, mode="RGBA")
+    return rgb_u8, h_u8, (lr_rgb, tb_rgb, lr_a, tb_a)
 
 
 def _validate_seamless_lr(arr: np.ndarray, rel_path: str, max_diff: float = 12.0) -> float:
@@ -1746,18 +1757,31 @@ def run_packer(
         albedo_arr: Optional[np.ndarray] = None
         albedo_u8: Optional[np.ndarray] = None
         opaque_mask: Optional[np.ndarray] = None
+        preloaded_height_u8: Optional[np.ndarray] = None
         if spec.emit_albedo:
             assert spec.albedo_mode is not None
             d_src = src_folder / f"{spec.name}_D.png"
             d_dst = dst_folder / f"{spec.name}_D.png"
-            albedo_u8 = _validate_and_copy_png(
-                d_src,
-                d_dst,
-                spec.size,
-                spec.albedo_mode,
-                seamless=spec.seamless,
-                dilate_cutout_rgb=spec.dilate_cutout_rgb,
-            )
+            if spec.pack_height_in_alpha:
+                h_src = src_folder / f"{spec.name}_H.png"
+                albedo_u8, preloaded_height_u8, (lr_rgb, tb_rgb, lr_a, tb_a) = _pack_albedo_with_height_alpha(
+                    d_src, h_src, d_dst, spec
+                )
+                print(
+                    f"[PACK] {d_dst.relative_to(repo_root).as_posix()} "
+                    f"(RGBA height-in-A, A=[{int(preloaded_height_u8.min())}..{int(preloaded_height_u8.max())}], "
+                    f"std={float(preloaded_height_u8.astype(np.float32).std()):.1f}, "
+                    f"RGB seam LR={lr_rgb:.2f} TB={tb_rgb:.2f}, A seam LR={lr_a:.2f} TB={tb_a:.2f})"
+                )
+            else:
+                albedo_u8 = _validate_and_copy_png(
+                    d_src,
+                    d_dst,
+                    spec.size,
+                    spec.albedo_mode,
+                    seamless=spec.seamless,
+                    dilate_cutout_rgb=spec.dilate_cutout_rgb,
+                )
             albedo_arr = albedo_u8.astype(np.float32)[..., :3] / 255.0
             if spec.albedo_mode == "RGBA" and not spec.seamless:
                 opaque_mask = albedo_u8[..., 3] >= 128
@@ -1796,13 +1820,11 @@ def run_packer(
                 )
             continue
 
-        h_src = src_folder / f"{spec.name}_H.png"
-        if not h_src.is_file():
-            raise FileNotFoundError(f"Missing height source: {h_src}")
-        with Image.open(h_src) as im_h:
-            if im_h.size != spec.size:
-                raise ValueError(f"{h_src.name}: size {im_h.size} != expected {spec.size}")
-            height = np.asarray(im_h.convert("L"), dtype=np.float32) / 255.0
+        if preloaded_height_u8 is not None:
+            height = preloaded_height_u8.astype(np.float32) / 255.0
+        else:
+            h_src = src_folder / f"{spec.name}_H.png"
+            height = _load_height_u8(h_src, spec.size).astype(np.float32) / 255.0
 
         if opaque_mask is not None:
             height = _prepare_cutout_height(height, opaque_mask)
@@ -1972,7 +1994,7 @@ def run_packer(
 
     tex_total = counts["pbr_albedo"] + counts["pbr_normal"] + counts["pbr_orm"] + counts["vfx_staged"] + counts["vfx_procedural"]
     print(
-        f"[DONE] v0.1.1 ARCH-005 staged {tex_total} texture files into Staging/Textures/ "
+        f"[DONE] v0.1.2 ARCH-002 staged {tex_total} texture files into Staging/Textures/ "
         f"(albedo={counts['pbr_albedo']}, normal={counts['pbr_normal']}, orm={counts['pbr_orm']}, "
         f"vfx_staged={counts['vfx_staged']}, vfx_proc={counts['vfx_procedural']}, "
         f"legacy_removed={counts['legacy_removed']}; "
@@ -1983,7 +2005,7 @@ def run_packer(
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
     parser = argparse.ArgumentParser(
-        description="Deterministic PBR normal/_ORM packer & procedural weather/VFX generator (v0.1.1 ARCH-005)."
+        description="Deterministic PBR normal/_ORM & Ground height-alpha packer (v0.1.2 ARCH-002)."
     )
     parser.add_argument(
         "--repo-root",
