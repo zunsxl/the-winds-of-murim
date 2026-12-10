@@ -131,25 +131,30 @@ def dilate_rgb_into_transparent(
         out[:, :] = fallback_rgb
         return np.clip(np.rint(out), 0, 255).astype(np.uint8)
 
+    h, w = valid.shape
+    directions = ((-1, 0), (1, 0), (0, -1), (0, 1), (-1, -1), (-1, 1), (1, -1), (1, 1))
+    slices = [
+        (
+            slice(0, h - dy) if dy > 0 else slice(-dy, h),
+            slice(dy, h) if dy > 0 else slice(0, h + dy),
+            slice(0, w - dx) if dx > 0 else slice(-dx, w),
+            slice(dx, w) if dx > 0 else slice(0, w + dx),
+        )
+        for dy, dx in directions
+    ]
+    acc = np.empty_like(out)
+    cnt = np.empty((h, w), dtype=np.float32)
+
     for _ in range(iterations):
         if np.all(valid):
             break
-        acc = np.zeros_like(out)
-        cnt = np.zeros(valid.shape, dtype=np.float32)
-        for dy, dx in ((-1, 0), (1, 0), (0, -1), (0, 1), (-1, -1), (-1, 1), (1, -1), (1, 1)):
-            v_shift = np.roll(np.roll(valid, dy, axis=0), dx, axis=1)
-            if dy == -1:
-                v_shift[-1, :] = False
-            elif dy == 1:
-                v_shift[0, :] = False
-            if dx == -1:
-                v_shift[:, -1] = False
-            elif dx == 1:
-                v_shift[:, 0] = False
-            c_shift = np.roll(np.roll(out, dy, axis=0), dx, axis=1)
-            w = v_shift.astype(np.float32)
-            acc += c_shift * w[..., None]
-            cnt += w
+        acc.fill(0.0)
+        cnt.fill(0.0)
+        for sy, dy_sl, sx, dx_sl in slices:
+            v_view = valid[sy, sx]
+            w_view = v_view.astype(np.float32)
+            acc[dy_sl, dx_sl] += out[sy, sx] * w_view[..., None]
+            cnt[dy_sl, dx_sl] += w_view
         fill = (~valid) & (cnt > 0.0)
         if not np.any(fill):
             break
@@ -231,7 +236,7 @@ def build_five_panel_preview(
 def _run_blender() -> int:
     import bmesh
     import bpy
-    from mathutils import Euler, Matrix, Vector
+    from mathutils import Matrix, Vector
 
     from common_fbx import configure_cycles_oidn
 
@@ -466,11 +471,12 @@ def _run_blender() -> int:
             else:
                 tan = (points[i + 1] - points[i - 1]).normalized()
             axis = prev_t.cross(tan)
-            if axis.length > 1e-6:
+            if axis.length > 1e-6 and prev_t.length > 1e-6 and tan.length > 1e-6:
                 rot = Matrix.Rotation(prev_t.angle(tan), 3, axis.normalized())
                 n_vec = (rot @ n_vec).normalized()
                 b_vec = tan.cross(n_vec).normalized()
-            prev_t = tan
+            if tan.length > 1e-6:
+                prev_t = tan
             ring = []
             for s in range(sides):
                 ang = 2.0 * math.pi * s / float(sides)
@@ -543,17 +549,7 @@ def _run_blender() -> int:
             rows.append((vl, vc, vr))
         v_tip = bm.verts.new(base_pos + fwd * length + up * (-0.12 * arch_z))
 
-        def _tri(vs, ts) -> None:
-            try:
-                f = bm.faces.new(vs)
-            except ValueError:
-                return
-            f.material_index = mat_idx
-            f.smooth = True
-            for lp, tv in zip(f.loops, ts):
-                lp[attr_layer] = (tv, var_g, 1.0, 1.0)
-
-        def _quad(vs, ts) -> None:
+        def _add_face(vs, ts) -> None:
             try:
                 f = bm.faces.new(vs)
             except ValueError:
@@ -564,18 +560,18 @@ def _run_blender() -> int:
                 lp[attr_layer] = (tv, var_g, 1.0, 1.0)
 
         t_first = 1.0 / float(segs)
-        _tri((v_base, rows[0][1], rows[0][0]), (0.0, t_first, t_first))
-        _tri((v_base, rows[0][2], rows[0][1]), (0.0, t_first, t_first))
+        _add_face((v_base, rows[0][1], rows[0][0]), (0.0, t_first, t_first))
+        _add_face((v_base, rows[0][2], rows[0][1]), (0.0, t_first, t_first))
         for i in range(len(rows) - 1):
             t0 = (i + 1) / float(segs)
             t1 = (i + 2) / float(segs)
             l0, c0, r0 = rows[i]
             l1, c1, r1 = rows[i + 1]
-            _quad((l0, c0, c1, l1), (t0, t0, t1, t1))
-            _quad((c0, r0, r1, c1), (t0, t0, t1, t1))
+            _add_face((l0, c0, c1, l1), (t0, t0, t1, t1))
+            _add_face((c0, r0, r1, c1), (t0, t0, t1, t1))
         t_last = (segs - 1) / float(segs)
-        _tri((rows[-1][0], rows[-1][1], v_tip), (t_last, t_last, 1.0))
-        _tri((rows[-1][1], rows[-1][2], v_tip), (t_last, t_last, 1.0))
+        _add_face((rows[-1][0], rows[-1][1], v_tip), (t_last, t_last, 1.0))
+        _add_face((rows[-1][1], rows[-1][2], v_tip), (t_last, t_last, 1.0))
 
     def _add_blossom_3d(
         bm: bmesh.types.BMesh,
@@ -1091,7 +1087,6 @@ def _run_blender() -> int:
         # Render extra ghost columns at -1 and +n_cols so X=-1 and X=+1 are 100% periodic seamless!
         for c_i in range(-1, n_cols + 1):
             cx_left = -1.0 + c_i * col_w
-            cx_mid = cx_left + 0.5 * col_w
             # Periodic per-column tone using modulo n_cols
             col_tone = 0.25 + 0.55 * (((c_i % n_cols) * 37 % 11) / 10.0)
             for r_i in range(n_courses):
@@ -1140,7 +1135,6 @@ def _run_blender() -> int:
                     f.smooth = True
                     for lp in f.loops:
                         lp[attr_layer] = (0.65, 0.5, 0.0, 1.0)
-            _ = cx_mid
 
         # Band 2 (Middle: Y in [-0.50, +0.08]): Periodic Jiangnan stratified limestone ashlar masonry (3 running-bond courses)
         stone_courses = (
@@ -1270,8 +1264,13 @@ def _run_blender() -> int:
                 scene.render.filepath = str(exr_path)
                 bpy.ops.render.render(write_still=True)
                 img = bpy.data.images.load(str(exr_path))
-                arr = np.array(img.pixels[:], dtype=np.float32).reshape(img.size[1], img.size[0], 4)
-                bpy.data.images.remove(img)
+                try:
+                    iw, ih = int(img.size[0]), int(img.size[1])
+                    flat = np.empty(ih * iw * 4, dtype=np.float32)
+                    img.pixels.foreach_get(flat)
+                    arr = flat.reshape(ih, iw, 4)
+                finally:
+                    bpy.data.images.remove(img)
             return arr[::-1, :, :].copy()  # Flip bottom-left -> top-left image coordinates
 
         albedo_exr = _render_pass_exr("albedo", min(16, samples), use_oidn=False)
@@ -1438,15 +1437,20 @@ def _validate_baked_outputs(repo_root: Path, out_dir: Path, targets: Sequence[st
             print(f"[FAIL] {stem}: {'; '.join(t_errs)}")
             continue
 
-        arr_d = np.asarray(Image.open(d_p))
-        arr_n = np.asarray(Image.open(n_p))
-        arr_orm = np.asarray(Image.open(orm_p))
-        arr_t = np.asarray(Image.open(t_p))
-        arr_h16 = np.asarray(Image.open(h16_p))
+        with Image.open(d_p) as im:
+            arr_d = np.asarray(im)
+        with Image.open(n_p) as im:
+            arr_n = np.asarray(im)
+        with Image.open(orm_p) as im:
+            arr_orm = np.asarray(im)
+        with Image.open(t_p) as im:
+            arr_t = np.asarray(im)
+        with Image.open(h16_p) as im:
+            arr_h16 = np.asarray(im)
 
         # 16-bit height verification
-        if arr_h16.dtype != np.uint16 and int(arr_h16.max()) <= 255:
-            t_errs.append(f"{h16_p.name}: Expected 16-bit grayscale heightmap (max={int(arr_h16.max())})")
+        if arr_h16.ndim != 2 or (arr_h16.dtype != np.uint16 and int(arr_h16.max()) <= 255):
+            t_errs.append(f"{h16_p.name}: Expected 16-bit grayscale heightmap (shape={arr_h16.shape}, max={int(arr_h16.max())})")
 
         # DirectX normal verification
         t_errs.extend(check_normal_map_array(arr_n, n_p.name))
@@ -1513,6 +1517,13 @@ def _run_wrapper() -> int:
     out_dir = Path(args.output_dir) if Path(args.output_dir).is_absolute() else (repo_root / args.output_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     targets = [t.strip().lower() for t in args.targets.split(",") if t.strip()]
+    unknown = [t for t in targets if t not in TARGET_FILENAMES]
+    if not targets or unknown:
+        print(
+            f"ERROR: Invalid bake target(s) {unknown or targets} (valid: {', '.join(ALL_TARGETS)})",
+            file=sys.stderr,
+        )
+        return 2
 
     cmd = [
         blender_bin,

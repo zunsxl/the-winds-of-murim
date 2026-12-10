@@ -188,6 +188,16 @@ def _run_wrapper() -> int:
     parser.add_argument("--out-dir", default="Saved/Previews/DCC", help="Output directory relative to repo root")
     args = parser.parse_args()
 
+    sheets = _sheet_definitions()
+    only_set = {tok.strip().upper() for tok in args.only.split(",") if tok.strip()}
+    unknown_sheets = sorted(only_set - set(sheets))
+    if unknown_sheets:
+        print(
+            f"ERROR: Unknown sheet ID(s) {unknown_sheets} (valid: {', '.join(sorted(sheets))})",
+            file=sys.stderr,
+        )
+        return 2
+
     repo_root = Path(__file__).resolve().parents[2]
     env_local = _load_env_local(repo_root)
     blender_bin = os.environ.get("BLENDER_BIN") or env_local.get("BLENDER_BIN", "")
@@ -236,8 +246,6 @@ def _run_wrapper() -> int:
         if line.startswith(("[TILE]", "[CYCLES]")):
             print(f"  {line}")
 
-    sheets = _sheet_definitions()
-    only_set = {tok.strip().upper() for tok in args.only.split(",") if tok.strip()}
     for sid, (out_name, title, tiles, cols) in sheets.items():
         if only_set and sid not in only_set:
             continue
@@ -245,7 +253,8 @@ def _run_wrapper() -> int:
         for lbl, fn in tiles:
             fp = raw_dir / fn
             if fp.is_file():
-                loaded.append((lbl, Image.open(fp).convert("RGB")))
+                with Image.open(fp) as raw_im:
+                    loaded.append((lbl, raw_im.convert("RGB")))
         if not loaded:
             continue
         tw, th = loaded[0][1].size
@@ -671,6 +680,7 @@ def _run_blender() -> int:
             print(f"[TILE] {fname}")
 
         bpy.data.objects.remove(cam_obj, do_unlink=True)
+        bpy.data.cameras.remove(cam_data)
 
     def turntable_specs(prefix: str) -> List[Tuple[str, float, float, bool]]:
         return [(f"{prefix}_{suffix}.png", pitch, yaw, False) for suffix, pitch, yaw in TURNTABLE_VIEWS]

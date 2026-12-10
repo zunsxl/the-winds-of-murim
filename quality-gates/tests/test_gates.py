@@ -2363,6 +2363,70 @@ Source files go under `Staging/`.
         errs = run_playtests.check_perf_budgets(over_telem, pt15_data)
         self.assertTrue(any("assetVramMiB" in e for e in errs), errs)
 
+    def test_t_tool_02_out_of_order_uv_layers_and_multislot_resolver(self) -> None:
+        """Regression: non-sequential FBX UV layer indices and UE5 multi-slot resolver (DEC-061)."""
+        from gates.art_quality_gate import inspect_fbx
+
+        verts = [0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0, 200.0]
+        indices = [0, 1, ~2]
+        normals = [0.0, 0.0, 1.0] * 3
+        uv_extra = [5.0, 5.0, 6.0, 5.0, 5.0, 6.0]
+        uv0 = [0.1, 0.1, 0.9, 0.1, 0.1, 0.9]
+        uv1 = [0.2, 0.2, 0.8, 0.2, 0.2, 0.8]
+        geom_children = [
+            ("Vertices", [("d", verts)], []),
+            ("PolygonVertexIndex", [("i", indices)], []),
+            ("LayerElementNormal", [("I", 0)], [("Normals", [("d", normals)], [])]),
+            ("LayerElementUV", [("I", 2)], [("UV", [("d", uv_extra)], [])]),
+            ("LayerElementUV", [("I", 1)], [("UV", [("d", uv1)], [])]),
+            ("LayerElementUV", [("I", 0)], [("UV", [("d", uv0)], [])]),
+        ]
+        gs = ("GlobalSettings", [], [("Properties70", [], [("P", [("S", "UpAxis"), ("S", "int"), ("S", "Integer"), ("S", ""), ("I", 2)], [])])])
+        objs = ("Objects", [], [("Geometry", [("S", "Mesh0"), ("S", "Mesh")], geom_children), ("Material", [("S", "M_Clamp"), ("S", "")], [])])
+        header = b"Kaydara FBX Binary  \x00\x1a\x00" + struct.pack("<I", 7400)
+        gs_b = _fbx_node(gs[0], gs[1], gs[2], len(header))
+        objs_b = _fbx_node(objs[0], objs[1], objs[2], len(header) + len(gs_b))
+        fbx_bytes = header + gs_b + objs_b + (b"\x00" * 13)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            fp = Path(tmp) / "SM_OutOfOrderUV.fbx"
+            fp.write_bytes(fbx_bytes)
+            info = inspect_fbx(fp)
+            self.assertTrue(info.valid, info.error)
+            self.assertEqual(info.uv_min, (0.1, 0.1))
+            self.assertEqual(info.uv_max, (0.9, 0.9))
+            self.assertEqual(info.uv1_min, (0.2, 0.2))
+            self.assertEqual(info.uv1_max, (0.8, 0.8))
+
+        ue_import_dir = ROOT.parent / "tools" / "ue_import"
+        if str(ue_import_dir) not in sys.path:
+            sys.path.insert(0, str(ue_import_dir))
+        import import_all_assets  # type: ignore
+
+        self.assertEqual(
+            import_all_assets.resolve_mesh_material_slots(["M_Unified"], "MI_Single", "MI_Bark", "MI_Leaf"),
+            [(0, "Single", "MI_Single")],
+        )
+        self.assertEqual(
+            import_all_assets.resolve_mesh_material_slots(["MI_Foliage_Clamp", "MI_Bark_Wrap"], "MI_Single", "MI_Bark", "MI_Leaf"),
+            [(0, "Foliage", "MI_Leaf"), (1, "Bark", "MI_Bark")],
+        )
+        self.assertEqual(
+            import_all_assets.resolve_mesh_material_slots(
+                ["Roof", "Wall", "Timber", "Trim", "Stone", "Decal"],
+                "MI_Default",
+                slot_map={"roof": "MI_Roof", "wall": "MI_Wall", "timber": "MI_Timber"},
+            ),
+            [
+                (0, "Roof", "MI_Roof"),
+                (1, "Wall", "MI_Wall"),
+                (2, "Timber", "MI_Timber"),
+                (3, "Bark", "MI_Default"),
+                (4, "Single", "MI_Default"),
+                (5, "Foliage", "MI_Default"),
+            ],
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

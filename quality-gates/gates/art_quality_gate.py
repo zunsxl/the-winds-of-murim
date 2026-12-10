@@ -1455,15 +1455,14 @@ def _parse_fbx_geometry(
         else:
             poly_slots = [0] * len(polys)
 
-    uv0_data = None
-    uv1_data = None
-    for seq_i, (layer_idx, parsed_uv) in enumerate(uv_layers):
-        if seq_i == 0 and layer_idx != 1:
-            uv0_data = parsed_uv
-        elif layer_idx == 0 and uv0_data is None:
-            uv0_data = parsed_uv
-        elif uv1_data is None:
-            uv1_data = parsed_uv
+    uv0_data = next((parsed_uv for layer_idx, parsed_uv in uv_layers if layer_idx == 0), None)
+    uv1_data = next((parsed_uv for layer_idx, parsed_uv in uv_layers if layer_idx == 1), None)
+    if uv0_data is None and uv_layers:
+        uv0_data = uv_layers[0][1]
+        if uv1_data is None and len(uv_layers) > 1:
+            uv1_data = uv_layers[1][1]
+    elif uv1_data is None and len(uv_layers) > 1:
+        uv1_data = next((parsed_uv for layer_idx, parsed_uv in uv_layers if layer_idx != 0), None)
 
     slot_uv0s = _map_fbx_uv0_slots(polys, poly_slots, len(geom_verts), uv0_data) if uv0_data else {}
     uv1_pairs = uv1_data[0] if uv1_data else []
@@ -2173,12 +2172,20 @@ def _check_ue_import(
     return fails
 
 
+_UV0_CLAMP_MAT_RE = re.compile(
+    r"clamp|cutout|foliage|leaf|leaves|atlas|card|blossom|frond|needle|sprite|decal|\bui\b"
+)
+_UV0_WRAP_MAT_RE = re.compile(
+    r"wrap|bark|culm|trunk|wood|stone|rock|brick|tile|wall|roof|water|stream|trim|tiling"
+)
+
+
 def _classify_uv0_slot_mode(m_rule: ModelRule, fbx: FbxInfo, slot_idx: int) -> str:
     """Return 'Wrap' or 'Clamp' for a given material slot index per PB-01 / DEC-061."""
     mat_name = fbx.material_names[slot_idx].lower() if slot_idx < len(fbx.material_names) else ""
-    if re.search(r"clamp|cutout|foliage|leaf|leaves|atlas|card|blossom|frond|needle|sprite|decal|\bui\b", mat_name):
+    if _UV0_CLAMP_MAT_RE.search(mat_name):
         return "Clamp"
-    if re.search(r"wrap|bark|culm|trunk|wood|stone|rock|brick|tile|wall|roof|water|stream|trim|tiling", mat_name):
+    if _UV0_WRAP_MAT_RE.search(mat_name):
         return "Wrap"
     if m_rule.uv0_wrap_slots is not None:
         return "Wrap" if slot_idx in m_rule.uv0_wrap_slots else "Clamp"
