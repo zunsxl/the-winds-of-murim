@@ -301,6 +301,34 @@ def check_png_non_blank(png_path: Path) -> Tuple[bool, str]:
     return True, f"max_rgb={max_rgb}, viewport_max_rgb={region_max_rgb}"
 
 
+def check_png_sharpness(png_path: Path, art_name: str) -> Tuple[bool, str]:
+    """Reject motion-blurred or blank/underexposed captures using 3D-viewport Laplacian variance."""
+    try:
+        import numpy as np  # type: ignore
+        from PIL import Image  # type: ignore
+    except ImportError:
+        return True, "sharpness_skip"
+
+    with Image.open(png_path) as img:
+        gray = np.asarray(img.convert("L"), dtype=np.float32)
+    h, w = gray.shape
+    if h < 16 or w < 16:
+        return False, f"tiny image ({w}x{h})"
+    roi = gray[int(h * 0.18) : int(h * 0.88), int(w * 0.08) : int(w * 0.92)]
+    lap = roi[1:-1, 2:] + roi[1:-1, :-2] + roi[2:, 1:-1] + roi[:-2, 1:-1] - 4.0 * roi[1:-1, 1:-1]
+    lap_var = float(lap.var())
+    lower = art_name.lower()
+    if any(tok in lower for tok in ("night", "dusk", "mist", "rain")):
+        min_lap_var = 65.0
+    elif any(tok in lower for tok in ("puddle-clear", "winter-sparkle")):
+        min_lap_var = 115.0
+    else:
+        min_lap_var = 185.0
+    if lap_var < min_lap_var:
+        return False, f"MOTION-BLUR/LOW-SHARPNESS lap_var={lap_var:.1f} < {min_lap_var:.1f}"
+    return True, f"lap_var={lap_var:.1f}"
+
+
 def compute_png_rmse_normalized(png_a: Path, png_b: Path) -> Tuple[Optional[float], str]:
     try:
         from PIL import Image, ImageChops  # type: ignore
@@ -446,6 +474,9 @@ def check_perf_budgets(payload: Dict[str, object]) -> List[str]:
             errors.append("MISSING/NON-FINITE minEyeClearanceCm in PT-16 telemetry")
         elif float(raw_clear) < 450.0:
             errors.append(f"EYE CLEARANCE FAIL minEyeClearanceCm={float(raw_clear):.2f} < 450.0")
+    raw_drift = payload.get("focusDriftCm")
+    if isinstance(raw_drift, (int, float)) and math.isfinite(float(raw_drift)) and float(raw_drift) > 50.0:
+        errors.append(f"CAMERA DRIFT FAIL focusDriftCm={float(raw_drift):.2f} > 50.0 cm")
     return errors
 
 
@@ -491,6 +522,12 @@ def verify_evidence(
                 ok = False
                 notes.append(f"{art_name}: BLANK/INVALID CAPTURE ({non_blank_msg})")
                 continue
+            sharp_ok, sharp_msg = check_png_sharpness(art_path, art_name)
+            if not sharp_ok:
+                ok = False
+                notes.append(f"{art_name}: {sharp_msg}")
+                continue
+            non_blank_msg = f"{non_blank_msg}, {sharp_msg}"
             if str(script_data.get("kind", "")) == "Measure" or str(script_data.get("id", "")) == "PT-18":
                 notes.append(f"{art_name}: {non_blank_msg}; MOTION-PAIR (pairwise RMSE)")
                 continue

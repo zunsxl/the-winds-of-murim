@@ -64,6 +64,9 @@ def main() -> int:
     is_win = blender_bin.lower().endswith(".exe")
     dcc = repo_root / "tools" / "dcc"
 
+    # Regenerate deterministic displacement-sculpted Raw3D base meshes first (PROC-003, DEC-057)
+    subprocess.run([sys.executable, str(dcc / "build_raw3d_sculpts.py")], check=True)
+
     # Ensure all staging mesh subdirectories exist before wslpath conversion
     for subdir in ("Terrain", "Water", "Foliage", "Rocks", "Debris", "Aquatic"):
         (repo_root / "Staging" / "Meshes" / subdir).mkdir(parents=True, exist_ok=True)

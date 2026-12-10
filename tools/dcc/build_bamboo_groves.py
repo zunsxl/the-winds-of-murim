@@ -137,8 +137,8 @@ def build_bamboo_variant(
     uv_layer = bm.loops.layers.uv.new("UVMap")
     tag_layer = bm.faces.layers.int.new("RegionTag")
 
-    # Tight culm base cluster lets upper culms arch dramatically outward (2.1-2.85 m!) within max_radius_m!
-    base_spread_r = max_radius_m * 0.19
+    # Tight culm base cluster lets upper culms arch dramatically outward (2.4-3.1 m parabolic wuxia bow!)
+    base_spread_r = max_radius_m * 0.14
     plume_anchors: List[Tuple[Vector, Vector, float, int]] = []
 
     # 1. Slender, genuinely arching curved bamboo culms (graceful parabolic sweep + upper tip gravity bow)
@@ -167,26 +167,26 @@ def build_bamboo_variant(
         # Combine radial outward arch + cohesive waterward wind/bank lean (strong on SM_Bamboo_Grove_02!)
         arch_vec = Vector((math.cos(lean_ang) * lean_dist + directional_lean_x, math.sin(lean_ang) * lean_dist, 0.0))
         arch_mag = arch_vec.length
-        max_culm_xy = max_radius_m * 0.84
+        max_culm_xy = max_radius_m * 0.90
         if math.hypot(bx + arch_vec.x, by + arch_vec.y) > max_culm_xy:
-            sc = max(0.45, (max_culm_xy - math.hypot(bx, by)) / max(arch_mag, 1e-4))
+            sc = max(0.55, (max_culm_xy - math.hypot(bx, by)) / max(arch_mag, 1e-4))
             arch_vec *= sc
 
         pts: List[Vector] = []
         rads: List[float] = []
         n_nodes = 12
-        base_r = rng.uniform(0.046, 0.062)
-        tip_droop_z = rng.uniform(0.85, 1.75) * (arch_vec.length / max(arch_reach_m, 0.5))
+        base_r = rng.uniform(0.050, 0.068)
+        tip_droop_z = rng.uniform(1.15, 2.25) * (arch_vec.length / max(arch_reach_m, 0.5))
 
         for ni in range(n_nodes):
             t = ni / float(n_nodes - 1)
-            # True graceful wuxia bamboo arch: sweeps outward continuously from t=0.15 into a poetic bow!
-            bend_f = (t ** 1.68)
+            # True graceful wuxia bamboo arch: sweeps outward continuously from t=0.10 into a poetic bow!
+            bend_f = (t ** 1.46)
             x = bx + arch_vec.x * bend_f
             y = by + arch_vec.y * bend_f
-            z = stalk_h * (t ** 0.94) - tip_droop_z * (max(0.0, t - 0.45) / 0.55) ** 2.1
+            z = stalk_h * (t ** 0.90) - tip_droop_z * (max(0.0, t - 0.38) / 0.62) ** 2.0
             pts.append(Vector((x, y, z)))
-            rads.append(max(0.014, base_r * (1.0 - 0.76 * (t ** 0.85))))
+            rads.append(max(0.018, base_r * (1.0 - 0.72 * (t ** 0.85))))
 
         add_tapered_tube(
             bm,
@@ -300,22 +300,21 @@ def build_bamboo_variant(
 
     def bamboo_leaf_normal(co_m: Vector, face_n: Vector, _tag: int) -> Vector:
         hemi = co_m - crown_origin
-        hemi.z = max(0.55, hemi.z * 0.72 + height_m * 0.26)
+        hemi.z = max(0.28, hemi.z * 0.55 + height_m * 0.14)
         hemi.normalize()
-        fn = face_n.copy()
-        if fn.z < 0.0:
-            fn = -fn
-        blended = (fn * 0.50 + hemi * 0.50).normalized()
-        if blended.z < 0.25:
-            blended = Vector((blended.x, blended.y, 0.45)).normalized()
+        fn = -face_n if face_n.z < 0.0 else face_n
+        blended = (fn * 0.48 + hemi * 0.52).normalized()
+        if blended.z < 0.18:
+            blended = Vector((blended.x, blended.y, 0.34)).normalized()
         return blended
 
     def wind_weights_fn(co_m: Vector, _uv: Tuple[float, float], tag: int):
         h_frac = max(0.0, min(1.0, co_m.z / height_m))
+        r_shell = min(1.0, math.hypot(co_m.x, co_m.y) / max(max_radius_m * 0.82, 0.2))
         r_sway = h_frac * h_frac
         phase = (math.atan2(co_m.y, co_m.x) / (2.0 * math.pi)) + 0.5
         b_sel = 1.0 if tag == 1 else 0.0
-        ao = 0.24 + 0.76 * h_frac
+        ao = 0.08 + 0.92 * (0.48 * h_frac + 0.52 * r_shell)
         return (r_sway, phase, b_sel, ao)
 
     obj = finalize_render_mesh(
@@ -352,8 +351,8 @@ def main() -> int:
         height_m=13.5,
         max_radius_m=3.55,
         num_stalks=13,
-        arch_reach_m=2.35,
-        directional_lean_x=0.35,
+        arch_reach_m=2.85,
+        directional_lean_x=0.45,
         seed=args.seed + 1,
     )
     build_bamboo_variant(
@@ -362,8 +361,8 @@ def main() -> int:
         height_m=11.0,
         max_radius_m=3.75,
         num_stalks=11,
-        arch_reach_m=2.25,
-        directional_lean_x=1.05,
+        arch_reach_m=2.95,
+        directional_lean_x=1.28,
         seed=args.seed + 2,
     )
     return 0

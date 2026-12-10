@@ -59,12 +59,12 @@ def add_pine_needle_cloud(
     fwd_xy = horizontal_dir(out_dir, eps=1e-4)
     side_xy = Vector((-fwd_xy.y, fwd_xy.x, 0.0))
 
-    # 4 staggered asymmetric sculpted needle billows (lush full Huangshan cloud mass, ZERO thin pancakes or sparse tiny puffs!)
+    # 4 staggered asymmetric pitched Huangshan needle-cloud tufts (16-36 deg pitch breaks flat horizontal pancakes!)
     pillow_specs = [
-        (Vector((0.0, 0.0, -0.14)), 1.24, 1.14, rng.uniform(0.68, 0.92), rng.uniform(-0.14, 0.08), 0.0),
-        (side_xy * (cluster_w * 0.32) + fwd_xy * (cluster_l * 0.16) + Vector((0.0, 0.0, 0.26)), 1.00, 0.94, rng.uniform(0.62, 0.86), rng.uniform(-0.08, 0.14), 0.78),
-        (-side_xy * (cluster_w * 0.30) - fwd_xy * (cluster_l * 0.12) + Vector((0.0, 0.0, 0.42)), 0.94, 0.88, rng.uniform(0.58, 0.82), rng.uniform(-0.10, 0.12), -0.90),
-        (fwd_xy * (-cluster_l * 0.22) + Vector((0.0, 0.0, 0.56)), 0.88, 0.84, rng.uniform(0.56, 0.78), rng.uniform(-0.06, 0.10), 1.45),
+        (Vector((0.0, 0.0, -0.18)), 0.94, 0.88, rng.uniform(0.58, 0.78), rng.uniform(-0.46, -0.24), 0.15),
+        (side_xy * (cluster_w * 0.34) + fwd_xy * (cluster_l * 0.18) + Vector((0.0, 0.0, 0.24)), 0.84, 0.78, rng.uniform(0.54, 0.74), rng.uniform(0.24, 0.48), 0.95),
+        (-side_xy * (cluster_w * 0.32) - fwd_xy * (cluster_l * 0.14) + Vector((0.0, 0.0, 0.44)), 0.80, 0.74, rng.uniform(0.50, 0.70), rng.uniform(-0.42, -0.20), -1.05),
+        (fwd_xy * (-cluster_l * 0.24) + Vector((0.0, 0.0, 0.62)), 0.74, 0.70, rng.uniform(0.48, 0.66), rng.uniform(0.22, 0.44), 1.65),
     ]
 
     for p_i, (off, wf, lf, dome_h, pitch_r, rot_ang) in enumerate(pillow_specs):
@@ -101,29 +101,29 @@ def add_pine_needle_cloud(
             grid_v=2,
         )
 
-    # 3 crossed angled billowing side/front needle tufts giving deep irregular evergreen volume from every angle
-    for sk_i in range(3):
-        sk_ang = math.atan2(fwd_xy.y, fwd_xy.x) + (sk_i - 1) * 1.05 + rng.uniform(-0.22, 0.22)
+    # 4 crossed steep-angled billowing needle fans giving sculpted 3D Huangshan crown volume from -45/-55 deg!
+    for sk_i in range(4):
+        sk_ang = math.atan2(fwd_xy.y, fwd_xy.x) + (sk_i * 1.57) + rng.uniform(-0.26, 0.26)
         sk_dir = Vector((math.cos(sk_ang), math.sin(sk_ang), 0.0))
         right_up = Vector((sk_dir.y, -sk_dir.x, 0.0)).normalized()
-        tilt_up = (sk_dir * rng.uniform(0.54, 0.72) + Vector((0.0, 0.0, rng.uniform(0.69, 0.84)))).normalized()
+        tilt_up = (sk_dir * rng.uniform(0.58, 0.78) + Vector((0.0, 0.0, rng.uniform(0.62, 0.80)))).normalized()
         u_sk, v_sk = PINE_BOUGH_UVS[(uv_idx_base + 1 + sk_i) % 4]
         add_bent_card(
             bm,
             uv_layer,
             tag_layer,
-            center=center + sk_dir * (cluster_l * 0.14) + Vector((0.0, 0.0, rng.uniform(-0.08, 0.34))),
+            center=center + sk_dir * (cluster_l * 0.16) + Vector((0.0, 0.0, rng.uniform(-0.06, 0.42))),
             right=right_up,
             up=tilt_up,
-            width=cluster_w * rng.uniform(0.76, 0.94),
-            height=cluster_l * rng.uniform(0.62, 0.78),
-            bend=rng.uniform(0.16, 0.24),
+            width=cluster_w * rng.uniform(0.72, 0.90),
+            height=cluster_l * rng.uniform(0.62, 0.80),
+            bend=rng.uniform(0.18, 0.28),
             u_range=u_sk,
             v_range=v_sk,
             tag_value=1,
             subdiv_v=2,
             ensure_upward_normal=True,
-            desired_normal=Vector((sk_dir.x * 0.36, sk_dir.y * 0.36, 0.93)).normalized(),
+            desired_normal=Vector((sk_dir.x * 0.64, sk_dir.y * 0.64, 0.56)).normalized(),
         )
 
 
@@ -349,22 +349,21 @@ def build_pine_variant(
 
     def pine_leaf_normal(co_m: Vector, face_n: Vector, _tag: int) -> Vector:
         hemi = co_m - crown_origin
-        hemi.z = max(0.55, hemi.z * 0.72 + height_m * 0.25)
+        hemi.z = max(0.30, hemi.z * 0.58 + height_m * 0.14)
         hemi.normalize()
-        fn = face_n.copy()
-        if fn.z < 0.0:
-            fn = -fn
-        blended = (fn * 0.56 + hemi * 0.44).normalized()
-        if blended.z < 0.25:
-            blended = Vector((blended.x, blended.y, 0.45)).normalized()
+        fn = -face_n if face_n.z < 0.0 else face_n
+        blended = (fn * 0.52 + hemi * 0.48).normalized()
+        if blended.z < 0.18:
+            blended = Vector((blended.x, blended.y, 0.34)).normalized()
         return blended
 
     def wind_weights_fn(co_m: Vector, _uv: Tuple[float, float], tag: int):
         h_frac = max(0.0, min(1.0, co_m.z / height_m))
+        r_shell = min(1.0, math.hypot(co_m.x - crown_origin.x, co_m.y - crown_origin.y) / max(max_radius_m * 0.78, 0.2))
         r_sway = (h_frac ** 1.45) if tag == 1 else (h_frac ** 1.65) * 0.30
         phase = (math.atan2(co_m.y, co_m.x) / (2.0 * math.pi)) + 0.5
         b_sel = 1.0 if tag == 1 else 0.0
-        ao = 0.22 + 0.78 * h_frac
+        ao = 0.08 + 0.92 * (0.44 * h_frac + 0.56 * r_shell)
         return (r_sway, phase, b_sel, ao)
 
     obj = finalize_render_mesh(

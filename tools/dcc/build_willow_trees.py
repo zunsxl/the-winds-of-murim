@@ -146,18 +146,31 @@ def add_weeping_twig_branch(
     breeze_vec: Vector,
     r_top: float,
     r_tip: float,
+    fork_dir: Vector | None = None,
 ) -> None:
-    """Add a smooth 6-segment C1 Bezier drooping bare-Winter willow twig branch (WindWeights.B = 0)."""
+    """Add a smooth 8-segment organic S-curved drooping bare-Winter willow whip + optional child fork (B=0)."""
     out_xy = horizontal_dir(out_dir)
+    side_xy = Vector((-out_xy.y, out_xy.x, 0.0))
 
-    # Smooth fountain-overhang Bezier: arches gently outward along bough tangent, then cascades gracefully downward
     p0 = anchor.copy()
-    p1 = anchor + out_xy * (out_reach * 0.55) + Vector((0.0, 0.0, max(-0.08, min(0.28, tangent_hint.z * 0.35))))
-    p2 = anchor + out_xy * (out_reach * 0.92) + breeze_vec * 0.35 - Vector((0.0, 0.0, hang_len * 0.48))
-    p3 = anchor + out_xy * (out_reach * 1.05) + breeze_vec - Vector((0.0, 0.0, hang_len))
-    pts = eval_cubic_bezier(p0, p1, p2, p3, 6)
-    rads = [r_top * ((1.0 - i / 5.0) ** 0.78) + r_tip * (i / 5.0) for i in range(6)]
-    add_tapered_tube(bm, uv_layer, tag_layer, pts, rads, sides=4, tag_value=0, cap_top=True)
+    p1 = anchor + out_xy * (out_reach * 0.62) + Vector((0.0, 0.0, max(-0.06, min(0.34, tangent_hint.z * 0.42))))
+    p2 = anchor + out_xy * (out_reach * 1.10) + side_xy * (out_reach * 0.18) + breeze_vec * 0.45 - Vector((0.0, 0.0, hang_len * 0.46))
+    p3 = anchor + out_xy * (out_reach * 1.24) - side_xy * (out_reach * 0.10) + breeze_vec * 1.15 - Vector((0.0, 0.0, hang_len))
+    pts = eval_cubic_bezier(p0, p1, p2, p3, 9)
+    rads = [r_top * ((1.0 - i / 8.0) ** 0.76) + r_tip * (i / 8.0) for i in range(9)]
+    add_tapered_tube(bm, uv_layer, tag_layer, pts, rads, sides=5, tag_value=0, cap_top=True)
+
+    if fork_dir is not None and hang_len > 2.2:
+        f_orig = pts[3].copy()
+        f_xy = horizontal_dir(fork_dir)
+        f_len = hang_len * 0.54
+        fp1 = f_orig + f_xy * (out_reach * 0.36) - Vector((0.0, 0.0, f_len * 0.24))
+        fp2 = f_orig + f_xy * (out_reach * 0.62) + breeze_vec * 0.50 - Vector((0.0, 0.0, f_len * 0.62))
+        fp3 = f_orig + f_xy * (out_reach * 0.74) + breeze_vec * 0.85 - Vector((0.0, 0.0, f_len))
+        f_pts = eval_cubic_bezier(f_orig, fp1, fp2, fp3, 5)
+        f_r0 = rads[3] * 0.78
+        f_rads = [f_r0 * (1.0 - k / 4.0) + (r_tip * 0.88) * (k / 4.0) for k in range(5)]
+        add_tapered_tube(bm, uv_layer, tag_layer, f_pts, f_rads, sides=4, tag_value=0, cap_top=True)
 
 
 def build_willow_variant(
@@ -187,8 +200,9 @@ def build_willow_variant(
     for i in range(n_seg):
         t = i / float(n_seg - 1)
         z = t * trunk_h
-        curve_x = lean_dir_x * (t ** 1.18) + math.sin(t * math.pi) * 0.28
-        curve_y = lean_dir_y * (t ** 1.12) + math.cos(t * math.pi * 0.75) * 0.14 * t
+        # Zero horizontal derivative at t=0 so root flare ring sits 100% level on terrain!
+        curve_x = lean_dir_x * (t ** 1.85) + (math.sin(t * math.pi) ** 1.6) * 0.24
+        curve_y = lean_dir_y * (t ** 1.80) + math.sin(t * math.pi * 0.85) * 0.14 * (t ** 1.5)
         flare = 1.66 if i == 0 else (1.28 if i == 1 else (1.08 if i == 2 else 1.0))
         rad = max(0.18, trunk_base_r * ((1.0 - 0.48 * t) ** 0.92) * flare)
         trunk_pts.append(Vector((curve_x, curve_y, z)))
@@ -222,14 +236,14 @@ def build_willow_variant(
         b_tip_z = height_m * rng.uniform(0.50, 0.62)
         crook = rng.uniform(-0.28, 0.28)
 
-        # Smooth fountain-arch cubic Bezier (zero sharp elbows or upward spikes!)
+        # Smooth 10-segment fountain-arch cubic Bezier (zero sharp elbows or polygonal hooks!)
         bp0 = origin
-        bp1 = origin + out_xy * (b_reach * 0.28) + Vector((0.0, 0.0, (b_crest_z - origin.z) * 0.82))
-        bp2 = origin + out_xy * (b_reach * 0.74) + side_xy * crook + Vector((0.0, 0.0, (b_crest_z - origin.z) * 1.06))
+        bp1 = origin + out_xy * (b_reach * 0.26) + Vector((0.0, 0.0, (b_crest_z - origin.z) * 0.88))
+        bp2 = origin + out_xy * (b_reach * 0.72) + side_xy * crook + Vector((0.0, 0.0, (b_crest_z - origin.z) * 1.04))
         bp3 = origin + out_xy * b_reach + side_xy * (crook * 0.6) + Vector((0.0, 0.0, b_tip_z - origin.z))
         # Clamp strictly below wood_z_cap and inside wood_r_cap
         b_pts = []
-        for pt in eval_cubic_bezier(bp0, bp1, bp2, bp3, 8):
+        for pt in eval_cubic_bezier(bp0, bp1, bp2, bp3, 11):
             r_xy = math.hypot(pt.x, pt.y)
             if r_xy > wood_r_cap * 0.86:
                 sc = (wood_r_cap * 0.86) / r_xy
@@ -238,40 +252,42 @@ def build_willow_variant(
             pt.z = min(wood_z_cap, pt.z)
             b_pts.append(pt)
 
-        b_r0 = max(0.11, trunk_rads[attach_idx] * 0.60)
-        b_r_end = max(0.052, b_r0 * 0.30)
-        b_rads = [b_r0 * ((1.0 - s / 7.0) ** 0.90) + b_r_end * (s / 7.0) for s in range(8)]
+        b_r0 = max(0.125, trunk_rads[attach_idx] * 0.64)
+        b_r_end = max(0.068, b_r0 * 0.38)
+        b_rads = [b_r0 * ((1.0 - s / 10.0) ** 0.90) + b_r_end * (s / 10.0) for s in range(11)]
         add_tapered_tube(bm, uv_layer, tag_layer, b_pts, b_rads, sides=6, tag_value=0, cap_top=True)
 
         # Anchor lush enveloping crown veils ABOVE bough crests so branches are completely draped in Summer!
-        veil_anchors.append((b_pts[3] + Vector((0.0, 0.0, 0.75)), out_xy, rng.uniform(2.8, 3.6)))
-        veil_anchors.append((b_pts[5] + Vector((0.0, 0.0, 0.65)), out_xy, rng.uniform(2.5, 3.3)))
-        curtain_anchors.append((b_pts[5] + Vector((0.0, 0.0, 0.45)), out_xy, rng.uniform(4.4, 6.2), False))
+        veil_anchors.append((b_pts[4] + Vector((0.0, 0.0, 0.75)), out_xy, rng.uniform(2.8, 3.6)))
+        veil_anchors.append((b_pts[7] + Vector((0.0, 0.0, 0.65)), out_xy, rng.uniform(2.5, 3.3)))
+        curtain_anchors.append((b_pts[7] + Vector((0.0, 0.0, 0.45)), out_xy, rng.uniform(4.4, 6.2), False))
         curtain_anchors.append((b_pts[-1] + Vector((0.0, 0.0, 0.35)), out_xy, rng.uniform(4.6, 6.6), True))
 
-        # Cascading bare-Winter weeping twig off primary bough shoulder & tip (B=0)
-        for p_j in (4, 6, 7):
-            p_tang = (b_pts[min(7, p_j + 1)] - b_pts[max(0, p_j - 1)]).normalized()
-            hang_l = min(b_pts[p_j].z - base_z_floor - 0.55, rng.uniform(3.0, 4.9))
-            if hang_l > 1.5:
+        # Cascading bare-Winter weeping whips off primary bough shoulder & tip with organic staggered lengths + forks (B=0)
+        for p_j, len_rng in ((5, (1.9, 3.1)), (8, (2.8, 4.4)), (10, (3.4, 5.0))):
+            p_tang = (b_pts[min(10, p_j + 1)] - b_pts[max(0, p_j - 1)]).normalized()
+            hang_l = min(b_pts[p_j].z - base_z_floor - 0.45, rng.uniform(*len_rng))
+            if hang_l > 1.4:
+                fork_v = (out_xy + side_xy * rng.choice((-0.48, 0.48))).normalized() if p_j >= 8 else None
                 add_weeping_twig_branch(
                     bm,
                     uv_layer,
                     tag_layer,
                     anchor=b_pts[p_j],
-                    out_dir=out_xy,
+                    out_dir=(out_xy + side_xy * rng.uniform(-0.22, 0.22)).normalized(),
                     tangent_hint=p_tang,
                     hang_len=hang_l,
-                    out_reach=rng.uniform(0.45, 0.85),
-                    breeze_vec=breeze_vec * rng.uniform(0.6, 1.2),
-                    r_top=max(0.036, b_rads[p_j] * 0.55),
-                    r_tip=0.019,
+                    out_reach=rng.uniform(0.55, 1.05),
+                    breeze_vec=breeze_vec * rng.uniform(0.65, 1.35),
+                    r_top=max(0.050, b_rads[p_j] * 0.62),
+                    r_tip=0.028,
+                    fork_dir=fork_v,
                 )
 
         # 2 smooth curved arching secondary limbs per primary bough (C1 Bezier, ZERO angular spider-claws!)
-        for sec_i, (j_idx, side_s) in enumerate(((3, -1.0), (5, 1.0))):
+        for sec_i, (j_idx, side_s) in enumerate(((4, -1.0), (7, 1.0))):
             s_orig = b_pts[j_idx].copy()
-            s_tang = (b_pts[min(7, j_idx + 1)] - b_pts[max(0, j_idx - 1)]).normalized()
+            s_tang = (b_pts[min(10, j_idx + 1)] - b_pts[max(0, j_idx - 1)]).normalized()
             s_az = az_base + side_s * rng.uniform(0.38, 0.68)
             s_dir = Vector((math.cos(s_az), math.sin(s_az), 0.0))
             s_reach = min(max_radius_m * 0.36, b_reach * rng.uniform(0.42, 0.58))
@@ -281,7 +297,7 @@ def build_willow_variant(
             sp2 = s_orig + s_dir * (s_reach * 0.78) + Vector((0.0, 0.0, rng.uniform(0.05, 0.32)))
             sp3 = s_orig + s_dir * s_reach - Vector((0.0, 0.0, rng.uniform(0.45, 0.95)))
             s_pts = []
-            for pt in eval_cubic_bezier(sp0, sp1, sp2, sp3, 6):
+            for pt in eval_cubic_bezier(sp0, sp1, sp2, sp3, 8):
                 r_xy = math.hypot(pt.x, pt.y)
                 if r_xy > wood_r_cap * 0.96:
                     sc = (wood_r_cap * 0.96) / r_xy
@@ -290,20 +306,21 @@ def build_willow_variant(
                 pt.z = min(wood_z_cap - 0.15, pt.z)
                 s_pts.append(pt)
 
-            s_r0 = max(0.052, b_rads[j_idx] * 0.68)
-            s_r_end = max(0.032, s_r0 * 0.45)
-            s_rads = [s_r0 * (1.0 - k / 5.0) + s_r_end * (k / 5.0) for k in range(6)]
+            s_r0 = max(0.068, b_rads[j_idx] * 0.74)
+            s_r_end = max(0.044, s_r0 * 0.54)
+            s_rads = [s_r0 * (1.0 - k / 7.0) + s_r_end * (k / 7.0) for k in range(8)]
             add_tapered_tube(bm, uv_layer, tag_layer, s_pts, s_rads, sides=5, tag_value=0, cap_top=True)
 
-            veil_anchors.append((s_pts[2] + Vector((0.0, 0.0, 0.65)), s_dir, rng.uniform(2.3, 3.1)))
-            curtain_anchors.append((s_pts[3] + Vector((0.0, 0.0, 0.40)), s_dir, rng.uniform(4.2, 6.0), False))
+            veil_anchors.append((s_pts[3] + Vector((0.0, 0.0, 0.65)), s_dir, rng.uniform(2.3, 3.1)))
+            curtain_anchors.append((s_pts[4] + Vector((0.0, 0.0, 0.40)), s_dir, rng.uniform(4.2, 6.0), False))
             curtain_anchors.append((s_pts[-1] + Vector((0.0, 0.0, 0.30)), s_dir, rng.uniform(4.4, 6.2), True))
 
             # 2 graceful drooping bare-Winter weeping twig branches per secondary limb
-            for tw_j in (3, 5):
-                tw_tang = (s_pts[min(5, tw_j + 1)] - s_pts[max(0, tw_j - 1)]).normalized()
-                hang_l = min(s_pts[tw_j].z - base_z_floor - 0.40, rng.uniform(2.6, 4.6))
+            for tw_j, tw_rng in ((4, (1.8, 3.2)), (7, (2.8, 4.6))):
+                tw_tang = (s_pts[min(7, tw_j + 1)] - s_pts[max(0, tw_j - 1)]).normalized()
+                hang_l = min(s_pts[tw_j].z - base_z_floor - 0.40, rng.uniform(*tw_rng))
                 if hang_l > 1.4:
+                    fork_s = Vector((math.cos(s_az + side_s * 0.42), math.sin(s_az + side_s * 0.42), 0.0)) if tw_j == 7 else None
                     add_weeping_twig_branch(
                         bm,
                         uv_layer,
@@ -312,10 +329,11 @@ def build_willow_variant(
                         out_dir=s_dir,
                         tangent_hint=tw_tang,
                         hang_len=hang_l,
-                        out_reach=rng.uniform(0.36, 0.72),
-                        breeze_vec=breeze_vec * rng.uniform(0.5, 1.15),
-                        r_top=max(0.032, s_rads[tw_j] * 0.65),
-                        r_tip=0.017,
+                        out_reach=rng.uniform(0.48, 0.92),
+                        breeze_vec=breeze_vec * rng.uniform(0.6, 1.25),
+                        r_top=max(0.046, s_rads[tw_j] * 0.72),
+                        r_tip=0.028,
+                        fork_dir=fork_s,
                     )
 
     # 3. Soft fountain-arched central dome boughs (arch cleanly UP to 0.78*H then CURVE OVER & DOWNWARD!)
@@ -329,7 +347,7 @@ def build_willow_variant(
         up2 = trunk_top + u_dir * (u_reach * 0.72) + Vector((0.0, 0.0, height_m * 0.44))
         up3 = trunk_top + u_dir * u_reach + Vector((0.0, 0.0, height_m * 0.24))
         u_pts = [Vector((p.x, p.y, min(wood_z_cap, p.z))) for p in eval_cubic_bezier(up0, up1, up2, up3, 6)]
-        u_rads = [trunk_rads[-1] * 0.52, trunk_rads[-1] * 0.38, 0.072, 0.054, 0.042, 0.032]
+        u_rads = [trunk_rads[-1] * 0.56, trunk_rads[-1] * 0.42, 0.085, 0.066, 0.052, 0.042]
         add_tapered_tube(bm, uv_layer, tag_layer, u_pts, u_rads, sides=5, tag_value=0, cap_top=True)
 
         # Graceful central weeping Winter twig cascading from arched fountain tip
@@ -343,8 +361,8 @@ def build_willow_variant(
             hang_len=min(u_pts[-1].z - base_z_floor - 0.6, rng.uniform(2.8, 4.2)),
             out_reach=0.45,
             breeze_vec=breeze_vec * 0.85,
-            r_top=0.032,
-            r_tip=0.017,
+            r_top=0.046,
+            r_tip=0.028,
         )
         veil_anchors.append((u_pts[3] + Vector((0.0, 0.0, 1.05)), u_dir, rng.uniform(2.8, 3.6)))
         curtain_anchors.append((u_pts[-1] + Vector((0.0, 0.0, 0.85)), u_dir, rng.uniform(4.8, 6.4), False))
@@ -469,29 +487,28 @@ def build_willow_variant(
 
     def willow_leaf_normal(co_m: Vector, face_n: Vector, _tag: int) -> Vector:
         hemi = co_m - crown_norm_origin
-        hemi.z = max(0.50, hemi.z * 0.72 + height_m * 0.24)
+        hemi.z = max(0.28, hemi.z * 0.54 + height_m * 0.14)
         if hemi.length < 1e-4:
             hemi = Vector((0.0, 0.0, 1.0))
         else:
             hemi.normalize()
-        fn = face_n.copy()
-        if fn.z < 0.0:
-            fn = -fn
-        blended = (hemi * 0.78 + fn * 0.22).normalized()
-        if blended.z < 0.26:
-            blended = Vector((blended.x, blended.y, 0.42)).normalized()
+        fn = -face_n if face_n.z < 0.0 else face_n
+        blended = (hemi * 0.64 + fn * 0.36).normalized()
+        if blended.z < 0.18:
+            blended = Vector((blended.x, blended.y, 0.32)).normalized()
         return blended
 
     def wind_weights_fn(co_m: Vector, uv: Tuple[float, float], tag: int):
         h_frac = max(0.0, min(1.0, co_m.z / height_m))
+        r_shell = min(1.0, math.hypot(co_m.x - crown_norm_origin.x, co_m.y - crown_norm_origin.y) / max(max_radius_m * 0.82, 0.2))
         phase = (math.atan2(co_m.y, co_m.x) / (2.0 * math.pi)) + 0.5
         if tag == 1:
             t_drape = max(0.0, min(1.0, (0.986 - uv[1]) / 0.972))
             r_sway = 0.14 + 0.86 * (t_drape ** 1.25)
-            ao = 0.38 + 0.62 * h_frac
+            ao = 0.10 + 0.90 * (0.42 * h_frac + 0.58 * r_shell)
             return (r_sway, phase, 1.0, ao)
         r_sway = (h_frac ** 1.5) * 0.36
-        ao = 0.18 + 0.82 * h_frac
+        ao = 0.16 + 0.84 * h_frac
         return (r_sway, phase, 0.0, ao)
 
     obj = finalize_render_mesh(

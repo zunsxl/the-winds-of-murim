@@ -662,24 +662,33 @@ def _dilate_nearest_2d(field: np.ndarray, valid_mask: np.ndarray) -> np.ndarray:
 
 
 def _dilate_cutout_transparent_rgb(arr: np.ndarray) -> Tuple[np.ndarray, bool]:
-    """Nearest-neighbor dilate opaque foliage RGB strictly into alpha==0 pixels.
+    """Nearest-neighbor dilate eroded interior opaque foliage RGB into transparent & white-haloing fringe pixels.
 
-    Prevents bright canvas fringes when UE5 builds mipmaps for masked botanical
-    cards while keeping 100% of alpha > 0 pixels and the entire alpha channel
-    bit-for-bit intact.
+    Prevents bright white canvas fringes when UE5 builds alpha-coverage mipmaps for masked
+    botanical cards while keeping the entire alpha channel bit-for-bit intact.
     """
     if arr.ndim != 3 or arr.shape[2] != 4:
         return arr, False
     alpha = arr[..., 3]
-    trans = alpha == 0
-    opaque = alpha >= 128
-    if not np.any(trans) or not np.any(opaque):
+    if not np.any(alpha < 245) or not np.any(alpha >= 128):
         return arr, False
+
+    # Seed strictly from 2-px eroded interior opaque pixels so white-canvas anti-aliased border pixels are excluded!
+    strict_opaque = alpha >= 242
+    core = ndimage.binary_erosion(strict_opaque, iterations=2)
+    if np.count_nonzero(core) < 64:
+        core = ndimage.binary_erosion(alpha >= 200, iterations=1)
+    if np.count_nonzero(core) < 16:
+        core = alpha >= 128
+
     out = arr.copy()
-    indices = ndimage.distance_transform_edt(~opaque, return_distances=False, return_indices=True)
+    indices = ndimage.distance_transform_edt(~core, return_distances=False, return_indices=True)
+    w_orig = np.clip((alpha.astype(np.float32) - 110.0) / 132.0, 0.0, 1.0)
     for ch in range(3):
-        dilated = arr[..., ch][indices[0], indices[1]]
-        out[..., ch] = np.where(trans, dilated, arr[..., ch])
+        src_ch = arr[..., ch]
+        dilated = src_ch[indices[0], indices[1]]
+        blended = np.clip(np.rint(dilated.astype(np.float32) * (1.0 - w_orig) + src_ch.astype(np.float32) * w_orig), 0, 255).astype(np.uint8)
+        out[..., ch] = np.where(core, src_ch, blended)
     return out, True
 
 

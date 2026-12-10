@@ -161,7 +161,7 @@ def build_deciduous_variant(
             skel_max_z * 0.90,
         )
         b1_pts = eval_cubic_bezier(p0, p1, p2, p3, 6)
-        r1_end = max(0.068, start_r * 0.36)
+        r1_end = max(0.095, start_r * 0.46)
         b1_rads = [start_r * (1.0 - s / 5.0) + r1_end * (s / 5.0) for s in range(6)]
         add_tapered_tube(bm, uv_layer, tag_layer, b1_pts, b1_rads, sides=6, tag_value=0, cap_top=True)
 
@@ -198,8 +198,8 @@ def build_deciduous_variant(
                 skel_max_z * 0.97,
             )
             b2_pts = eval_cubic_bezier(sp0, sp1, sp2, sp3, 4)
-            r2_0 = max(0.056, b1_rads[j_idx] * 0.72)
-            r2_end = max(0.036, r2_0 * 0.50)
+            r2_0 = max(0.076, b1_rads[j_idx] * 0.78)
+            r2_end = max(0.052, r2_0 * 0.60)
             b2_rads = [r2_0 * (1.0 - k / 3.0) + r2_end * (k / 3.0) for k in range(4)]
             add_tapered_tube(bm, uv_layer, tag_layer, b2_pts, b2_rads, sides=5, tag_value=0, cap_top=True)
 
@@ -231,9 +231,9 @@ def build_deciduous_variant(
                     split_h * 0.82,
                     height_m * 0.95,
                 )
-                r3_0 = max(0.036, b2_rads[tj_idx] * 0.74)
-                r3_mid = max(0.028, r3_0 * 0.68)
-                r3_tip = max(0.021, r3_0 * 0.48)
+                r3_0 = max(0.050, b2_rads[tj_idx] * 0.80)
+                r3_mid = max(0.040, r3_0 * 0.74)
+                r3_tip = max(0.032, r3_0 * 0.58)
                 add_tapered_tube(
                     bm,
                     uv_layer,
@@ -268,8 +268,8 @@ def build_deciduous_variant(
                         uv_layer,
                         tag_layer,
                         [tp1, fp1, fp2],
-                        [max(0.026, r3_mid * 0.82), 0.021, 0.017],
-                        sides=3,
+                        [max(0.036, r3_mid * 0.85), 0.029, 0.024],
+                        sides=4,
                         tag_value=0,
                         cap_top=False,
                     )
@@ -323,7 +323,7 @@ def build_deciduous_variant(
             height_m * 0.93,
         )
         u_pts = eval_cubic_bezier(u_p0, u_p1, u_p2, u_p3, 5)
-        u_rads = [crotch_r * 0.56, crotch_r * 0.40, crotch_r * 0.26, 0.052, 0.032]
+        u_rads = [crotch_r * 0.60, crotch_r * 0.46, crotch_r * 0.32, 0.068, 0.048]
         add_tapered_tube(bm, uv_layer, tag_layer, u_pts, u_rads, sides=5, tag_value=0, cap_top=True)
         for k_s in (-0.95, 0.0, 0.95):
             k_az = u_az + k_s + rng.uniform(-0.20, 0.20)
@@ -340,7 +340,7 @@ def build_deciduous_variant(
                 uv_layer,
                 tag_layer,
                 [k_orig, k_orig.lerp(k_tip, 0.55) + Vector((0.0, 0.0, 0.16)), k_tip],
-                [0.042, 0.028, 0.020],
+                [0.056, 0.040, 0.030],
                 sides=4,
                 tag_value=0,
                 cap_top=True,
@@ -354,7 +354,7 @@ def build_deciduous_variant(
     for cand in outer_lobes:
         if all((cand[0] - prev[0]).length > min_lobe_sep for prev in selected_lobes):
             selected_lobes.append(cand)
-        if len(selected_lobes) >= 48:
+        if len(selected_lobes) >= 42:
             break
 
     card_counter = 0
@@ -382,18 +382,19 @@ def build_deciduous_variant(
                 return DECIDUOUS_BLOSSOM_UV
             return DECIDUOUS_GREEN_UVS[(l_idx + card_counter) % len(DECIDUOUS_GREEN_UVS)]
 
-        # A. Two staggered gently vaulted crown-cap pads per lobe (lush full -55 deg management dome!)
+        # A. Two staggered deeply vaulted 3D crown billows per lobe (eliminates flat blossom paper sheets!)
         for cap_i in range(2):
             ang_cap = l_idx * 1.9 + cap_i * 1.57 + rng.uniform(-0.35, 0.35)
             cap_fwd = Vector((math.cos(ang_cap), math.sin(ang_cap), 0.0))
             cap_off = Vector((
                 math.cos(ang_cap) * 0.32 * scale_f,
                 math.sin(ang_cap) * 0.32 * scale_f,
-                (0.14 + 0.28 * cap_i) * scale_f,
+                (0.14 + 0.30 * cap_i) * scale_f,
             ))
-            cap_w = rng.uniform(2.55, 3.35) * scale_f
-            cap_l = rng.uniform(2.40, 3.15) * scale_f
+            cap_w = rng.uniform(2.35, 3.05) * scale_f
+            cap_l = rng.uniform(2.20, 2.90) * scale_f
             u_rng, v_rng = pick_uv(prefer_blossom=(is_outer and cap_i == 1))
+            pitch_sign = 1.0 if (cap_i % 2 == 0) else -1.0
             add_domed_pad(
                 bm,
                 uv_layer,
@@ -402,13 +403,13 @@ def build_deciduous_variant(
                 forward=cap_fwd,
                 width=cap_w,
                 length=cap_l,
-                dome_height=rng.uniform(0.06, 0.11),
-                pitch_rad=rng.uniform(-0.20, 0.22),
+                dome_height=rng.uniform(0.42, 0.62) * scale_f,
+                pitch_rad=pitch_sign * rng.uniform(0.24, 0.52),
                 u_range=u_rng,
                 v_range=v_rng,
                 tag_value=1,
                 grid_u=2,
-                grid_v=1,
+                grid_v=2,
             )
 
         # B. 4 crossed multi-angle airy backlit leaf cards wrapping each sub-canopy lobe
@@ -470,25 +471,24 @@ def build_deciduous_variant(
 
     def deciduous_leaf_normal(co_m: Vector, face_n: Vector, _tag: int) -> Vector:
         hemi = co_m - crown_norm_origin
-        hemi.z = max(0.38, hemi.z * 0.85 + height_m * 0.20)
+        hemi.z = max(0.24, hemi.z * 0.64 + height_m * 0.12)
         if hemi.length < 1e-4:
             hemi = Vector((0.0, 0.0, 1.0))
         else:
             hemi.normalize()
-        fn = face_n.copy()
-        if fn.z < 0.0:
-            fn = -fn
-        blended = (hemi * 0.72 + fn * 0.28).normalized()
+        fn = -face_n if face_n.z < 0.0 else face_n
+        blended = (hemi * 0.64 + fn * 0.36).normalized()
         if blended.z < 0.16:
-            blended = Vector((blended.x, blended.y, 0.32)).normalized()
+            blended = Vector((blended.x, blended.y, 0.30)).normalized()
         return blended
 
     def wind_weights_fn(co_m: Vector, _uv: Tuple[float, float], tag: int):
         h_frac = max(0.0, min(1.0, co_m.z / height_m))
+        r_shell = min(1.0, math.hypot(co_m.x - crown_norm_origin.x, co_m.y - crown_norm_origin.y) / max(max_radius_m * 0.80, 0.2))
         r_sway = (h_frac ** 1.35) if tag == 1 else (h_frac ** 1.55) * 0.35
         phase = (math.atan2(co_m.y, co_m.x) / (2.0 * math.pi)) + 0.5
         b_sel = 1.0 if tag == 1 else 0.0
-        ao = 0.20 + 0.80 * h_frac
+        ao = 0.08 + 0.92 * (0.42 * h_frac + 0.58 * r_shell) if tag == 1 else (0.16 + 0.84 * h_frac)
         return (r_sway, phase, b_sel, ao)
 
     obj = finalize_render_mesh(

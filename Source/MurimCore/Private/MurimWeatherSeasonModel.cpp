@@ -339,6 +339,13 @@ void FMurimWeatherSeasonModel::SyncAfterClockOverride(const FMurimClockModel& Cl
 		{
 			ForceWeatherImmediate(EMurimWeatherState::OvercastMist);
 		}
+		const double AmbientFloor =
+		    Config.SnowWinterAmbientFloorMax *
+		    MurimCoreMath::Clamp(Clock.GetSeasonElapsedDays() / Config.SnowWinterAmbientRampDays, 0.0, 1.0);
+		if (Snapshot.SnowCover < AmbientFloor)
+		{
+			Snapshot.SnowCover = AmbientFloor;
+		}
 	}
 	Snapshot.bSimulationPaused = Clock.IsPaused();
 	UpdateSeasonalCurves(Clock);

@@ -473,13 +473,14 @@ bool FMurimEightVfxAndConfigCompatT13Test::RunTest(const FString& Parameters)
 
 	const FVector MistAnchor(-20000.0, 16000.0, 1200.0);
 	const FVector PetalAnchor(-8000.0, 14000.0, 800.0);
+	const FVector MoteAnchor(-9600.0, 12800.0, 950.0);
 	const FVector FireflyAnchor(-34000.0, 21000.0, 400.0);
 	UNiagaraComponent* MistComp = SpawnTaggedVfxActor(World, MurimSceneTags::ValleyMistVfx, MistAnchor, TEXT("T13_Mist"));
 	UNiagaraComponent* RainComp = SpawnTaggedVfxActor(World, MurimSceneTags::RainVfx, FVector::ZeroVector, TEXT("T13_Rain"));
 	UNiagaraComponent* SnowComp = SpawnTaggedVfxActor(World, MurimSceneTags::SnowVfx, FVector::ZeroVector, TEXT("T13_Snow"));
 	UNiagaraComponent* LeavesComp = SpawnTaggedVfxActor(World, MurimSceneTags::AutumnLeavesVfx, FVector::ZeroVector, TEXT("T13_Leaves"));
 	UNiagaraComponent* PetalsComp = SpawnTaggedVfxActor(World, MurimSceneTags::BlossomPetalsVfx, PetalAnchor, TEXT("T13_Petals"));
-	UNiagaraComponent* MotesComp = SpawnTaggedVfxActor(World, MurimSceneTags::SunlitMotesVfx, FVector::ZeroVector, TEXT("T13_Motes"));
+	UNiagaraComponent* MotesComp = SpawnTaggedVfxActor(World, MurimSceneTags::SunlitMotesVfx, MoteAnchor, TEXT("T13_Motes"));
 	UNiagaraComponent* FirefliesComp = SpawnTaggedVfxActor(World, MurimSceneTags::FirefliesVfx, FireflyAnchor, TEXT("T13_Fireflies"));
 	UNiagaraComponent* GustComp = SpawnTaggedVfxActor(World, MurimSceneTags::WindGustVfx, FVector::ZeroVector, TEXT("T13_WindGust"));
 
@@ -510,6 +511,8 @@ bool FMurimEightVfxAndConfigCompatT13Test::RunTest(const FString& Parameters)
 	         MistComp->GetOwner()->GetActorLocation().Equals(MistAnchor, 1.0));
 	TestTrue(TEXT("T-ENG-13 BlossomPetals keeps grove anchor"),
 	         PetalsComp->GetOwner()->GetActorLocation().Equals(PetalAnchor, 1.0));
+	TestTrue(TEXT("T-ENG-13 SunlitMotes keeps sunlit grove anchor (no water/cliff teleport)"),
+	         MotesComp->GetOwner()->GetActorLocation().Equals(MoteAnchor, 1.0));
 	TestTrue(TEXT("T-ENG-13 Fireflies keeps corridor anchor"),
 	         FirefliesComp->GetOwner()->GetActorLocation().Equals(FireflyAnchor, 1.0));
 
