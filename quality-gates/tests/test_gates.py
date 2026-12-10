@@ -2001,5 +2001,368 @@ class TestCliRunner(unittest.TestCase):
             self.assertEqual(len(payload4["gates"]), 4)
 
 
+def _make_multislot_fbx(
+    slot_specs: list[tuple[str, tuple[float, float]]],
+    uv1_range: tuple[float, float] | None = None,
+    height_m: float = 2.0,
+) -> bytes:
+    """Build a synthetic Z-up binary FBX 7.4 mesh with per-polygon material slots, UV0, and optional UV1."""
+    verts: list[float] = []
+    indices: list[int] = []
+    uv0: list[float] = []
+    uv1: list[float] = []
+    normals: list[float] = []
+    poly_mats: list[int] = []
+
+    for slot_idx, (_, uv_span) in enumerate(slot_specs):
+        base = len(verts) // 3
+        # Z-up coordinates in cm: triangle extending from (0,0,0) to (100, 0, height_m*100)
+        z_top = height_m * 100.0 if slot_idx == 0 else height_m * 50.0
+        verts.extend([0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0, z_top])
+        indices.extend([base, base + 1, ~(base + 2)])
+        u_lo, u_hi = uv_span
+        uv0.extend([u_lo, u_lo, u_hi, u_lo, u_lo, u_hi])
+        if uv1_range is not None:
+            w_lo, w_hi = uv1_range
+            uv1.extend([w_lo, w_lo, w_hi, w_lo, w_lo, w_hi])
+        normals.extend([0.0, 0.0, 1.0] * 3)
+        poly_mats.append(slot_idx)
+
+    geom_children = [
+        ("Vertices", [("d", verts)], []),
+        ("PolygonVertexIndex", [("i", indices)], []),
+        ("LayerElementNormal", [("I", 0)], [("Normals", [("d", normals)], [])]),
+        (
+            "LayerElementMaterial",
+            [("I", 0)],
+            [
+                ("MappingInformationType", [("S", "ByPolygon")], []),
+                ("Materials", [("i", poly_mats)], []),
+            ],
+        ),
+        (
+            "LayerElementUV",
+            [("I", 0)],
+            [
+                ("Name", [("S", "UVMap")], []),
+                ("MappingInformationType", [("S", "ByPolygonVertex")], []),
+                ("UV", [("d", uv0)], []),
+            ],
+        ),
+    ]
+    if uv1_range is not None:
+        geom_children.append(
+            (
+                "LayerElementUV",
+                [("I", 1)],
+                [
+                    ("Name", [("S", "LightmapUV")], []),
+                    ("MappingInformationType", [("S", "ByPolygonVertex")], []),
+                    ("UV", [("d", uv1)], []),
+                ],
+            )
+        )
+
+    obj_children = [("Geometry", [("S", "Mesh0"), ("S", "Mesh")], geom_children)]
+    for mat_name, _ in slot_specs:
+        obj_children.append(("Material", [("S", f"{mat_name}\x00\x01Material"), ("S", "")], []))
+
+    gs = (
+        "GlobalSettings",
+        [],
+        [
+            (
+                "Properties70",
+                [],
+                [
+                    ("P", [("S", "UnitScaleFactor"), ("S", "double"), ("S", "Number"), ("S", ""), ("D", 1.0)], []),
+                    ("P", [("S", "UpAxis"), ("S", "int"), ("S", "Integer"), ("S", ""), ("I", 2)], []),
+                ],
+            )
+        ],
+    )
+    objs = ("Objects", [], obj_children)
+    header = b"Kaydara FBX Binary  \x00\x1a\x00" + struct.pack("<I", 7400)
+    pos = len(header)
+    gs_b = _fbx_node(gs[0], gs[1], gs[2], pos)
+    pos += len(gs_b)
+    objs_b = _fbx_node(objs[0], objs[1], objs[2], pos)
+    return header + gs_b + objs_b + (b"\x00" * 13)
+
+
+def _make_airy_foliage_png(width: int = 64, height: int = 64, mode: str = "airy_35") -> bytes:
+    """Create deterministic RGBA botanical cutout PNGs for airy vs solid fill contract tests."""
+    if mode == "solid_68":
+        # Solid block covering ~68% of the canvas with zero interior sky-gap perforations
+        def px_fn(x: int, y: int) -> tuple[int, int, int, int]:
+            inside = 6 <= x < 58 and 6 <= y < 60
+            return (65, 110, 55, 255 if inside else 0)
+    elif mode == "solid_35":
+        # Solid block covering ~35% of the canvas with zero interior sky-gap perforations
+        def px_fn(x: int, y: int) -> tuple[int, int, int, int]:
+            inside = 13 <= x < 51 and 13 <= y < 51
+            return (65, 110, 55, 255 if inside else 0)
+    elif mode == "sparse_15":
+        # Very sparse spray (~15% fill, below [22%, 48%] airy windows)
+        def px_fn(x: int, y: int) -> tuple[int, int, int, int]:
+            inside = 8 <= x < 56 and 8 <= y < 56 and ((x + y) % 7 == 0)
+            return (65, 110, 55, 255 if inside else 0)
+    else:
+        # Airy botanical branching spray (~33.5% opaque fill with >= 8% interior sky-gap perforations)
+        def px_fn(x: int, y: int) -> tuple[int, int, int, int]:
+            in_crown = 4 <= x < 60 and 4 <= y < 60
+            is_branch = in_crown and ((x % 4 == 0) or (y % 4 == 0))
+            return (65, 110, 55, 255 if is_branch else 0)
+    return _make_png(width, height, color_type=6, pixel_fn=px_fn)
+
+
+class TestPhaseBArtPipelineTooling(unittest.TestCase):
+    """Deterministic stdlib unit tests T-TOOL-01..T-TOOL-04 (v0.1.3 PB-01 / DEC-061)."""
+
+    def test_t_tool_01_multi_slot_material_caps(self) -> None:
+        """T-TOOL-01: Validate 1, 2, 3, 6, and 7 material slots against contract & category caps."""
+        spec_txt = """# Technical Spec
+## Art Delivery Contracts
+Source files go under `Staging/`.
+### ART-003 Deciduous Trees
+- **Destination:** `Staging/Meshes/Foliage/`
+| File | Height | Triangles | Rules & Notes |
+|---|---|---|---|
+| `SM_Tree_Deciduous_01.fbx` | 2.0 m | <= 500 | Binary FBX 7.4+, Z-up, single mesh, up to 2 materials |
+| `SM_Tree_Pine_01.fbx` | 2.0 m | <= 500 | Binary FBX 7.4+, Z-up, single mesh |
+### ART-007 Cliffs
+- **Destination:** `Staging/Meshes/Rocks/`
+| File | Height | Triangles | Rules & Notes |
+|---|---|---|---|
+| `SM_Rock_Cliff_01.fbx` | 2.0 m | <= 500 | Binary FBX 7.4+, Z-up, single mesh, single material |
+### ART-020 Architectural Kit
+- **Destination:** `Staging/Meshes/Architecture/`
+| File | Height | Triangles | Rules & Notes |
+|---|---|---|---|
+| `SM_Arch_Pavilion_01.fbx` | 2.0 m | <= 500 | Binary FBX 7.4+, Z-up, single mesh, up to 6 materials |
+| `SM_Arch_Hall_01.fbx` | 2.0 m | <= 500 | Binary FBX 7.4+, Z-up, single mesh |
+"""
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            spec = repo / "spec.md"
+            spec.write_text(spec_txt, encoding="utf-8")
+            for sub in ("Foliage", "Rocks", "Architecture"):
+                (repo / "Staging" / "Meshes" / sub).mkdir(parents=True, exist_ok=True)
+
+            # Passing cases: 1-slot & 2-slot trees, category-default 2-slot pine, 1-slot rock, 6-slot arch kits
+            (repo / "Staging/Meshes/Foliage/SM_Tree_Deciduous_01.fbx").write_bytes(
+                _make_multislot_fbx([("MI_Bark_Wrap", (0.0, 1.0)), ("MI_Foliage_Clamp", (0.0, 1.0))])
+            )
+            (repo / "Staging/Meshes/Foliage/SM_Tree_Pine_01.fbx").write_bytes(
+                _make_multislot_fbx([("MI_Bark_Wrap", (0.0, 1.0)), ("MI_Foliage_Clamp", (0.0, 1.0))])
+            )
+            (repo / "Staging/Meshes/Rocks/SM_Rock_Cliff_01.fbx").write_bytes(
+                _make_multislot_fbx([("M_Rock", (0.0, 1.0))])
+            )
+            arch_6 = [(f"MI_Arch_{i}_Wrap", (0.0, 1.0)) for i in range(6)]
+            (repo / "Staging/Meshes/Architecture/SM_Arch_Pavilion_01.fbx").write_bytes(_make_multislot_fbx(arch_6))
+            (repo / "Staging/Meshes/Architecture/SM_Arch_Hall_01.fbx").write_bytes(_make_multislot_fbx(arch_6))
+
+            rep_ok = run_art_quality_gate(spec, repo)
+            self.assertEqual(rep_ok.decision, "PASS", rep_ok.to_markdown())
+
+            # 1-slot tree also passes `up to 2 materials`
+            (repo / "Staging/Meshes/Foliage/SM_Tree_Deciduous_01.fbx").write_bytes(
+                _make_multislot_fbx([("M_MurimFoliage", (0.0, 1.0))])
+            )
+            rep_one = run_art_quality_gate(spec, repo, art_ids=["ART-003"])
+            self.assertEqual(rep_one.decision, "PASS", rep_one.to_markdown())
+
+            # Failing cases: 3-slot tree, 2-slot single-surface rock, 7-slot arch kit
+            (repo / "Staging/Meshes/Foliage/SM_Tree_Deciduous_01.fbx").write_bytes(
+                _make_multislot_fbx([("MI_Bark", (0.0, 1.0)), ("MI_Leaf", (0.0, 1.0)), ("MI_Extra", (0.0, 1.0))])
+            )
+            (repo / "Staging/Meshes/Rocks/SM_Rock_Cliff_01.fbx").write_bytes(
+                _make_multislot_fbx([("M_Rock0", (0.0, 1.0)), ("M_Rock1", (0.0, 1.0))])
+            )
+            (repo / "Staging/Meshes/Architecture/SM_Arch_Pavilion_01.fbx").write_bytes(
+                _make_multislot_fbx([(f"MI_Arch_{i}", (0.0, 1.0)) for i in range(7)])
+            )
+            rep_fail = run_art_quality_gate(spec, repo)
+            self.assertEqual(rep_fail.decision, "FAIL", rep_fail.to_markdown())
+            bad_locs = {f.location for f in rep_fail.findings if f.check_id == "AQ-5"}
+            self.assertIn("Staging/Meshes/Foliage/SM_Tree_Deciduous_01.fbx", bad_locs)
+            self.assertIn("Staging/Meshes/Rocks/SM_Rock_Cliff_01.fbx", bad_locs)
+            self.assertIn("Staging/Meshes/Architecture/SM_Arch_Pavilion_01.fbx", bad_locs)
+
+    def test_t_tool_02_scoped_uv0_clamp_vs_wrap_and_optional_uv1(self) -> None:
+        """T-TOOL-02: Enforce UV0 in [-0.005, 1.005] on Clamp slots, allow Wrap tiling, and allow omitted/custom UV1."""
+        spec_txt = """# Technical Spec
+## Art Delivery Contracts
+Source files go under `Staging/`.
+### ART-002 Stream
+- **Destination:** `Staging/Meshes/Water/`
+| File | Height | Triangles | Rules & Notes |
+|---|---|---|---|
+| `SM_StreamRibbon_01.fbx` | 2.0 m | <= 500 | Binary FBX 7.4+, Z-up, single mesh, single material (Wrap spline UVs permitted under DEC-061) |
+### ART-003 Tree
+- **Destination:** `Staging/Meshes/Foliage/`
+| File | Height | Triangles | Rules & Notes |
+|---|---|---|---|
+| `SM_Tree_Deciduous_01.fbx` | 2.0 m | <= 500 | Binary FBX 7.4+, Z-up, single mesh, up to 2 materials |
+### ART-006 Groundcover
+- **Destination:** `Staging/Meshes/Foliage/`
+| File | Height | Triangles | Rules & Notes |
+|---|---|---|---|
+| `SM_Groundcover_Grass_01.fbx` | 2.0 m | <= 500 | Binary FBX 7.4+, Z-up, single mesh, single material |
+"""
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            spec = repo / "spec.md"
+            spec.write_text(spec_txt, encoding="utf-8")
+            (repo / "Staging/Meshes/Water").mkdir(parents=True)
+            (repo / "Staging/Meshes/Foliage").mkdir(parents=True)
+
+            # Wrap single-slot [-4, +4] w/ omitted UV1, 2-slot tree (Wrap [-4, +4] + Clamp [-0.004, 1.004]) w/ custom UV1
+            (repo / "Staging/Meshes/Water/SM_StreamRibbon_01.fbx").write_bytes(
+                _make_multislot_fbx([("M_Water_Wrap", (-4.0, 4.0))], uv1_range=None)
+            )
+            (repo / "Staging/Meshes/Foliage/SM_Tree_Deciduous_01.fbx").write_bytes(
+                _make_multislot_fbx(
+                    [("MI_Bark_Wrap", (-4.0, 4.0)), ("MI_Foliage_Clamp", (-0.004, 1.004))],
+                    uv1_range=(-8.0, 24.0),
+                )
+            )
+            (repo / "Staging/Meshes/Foliage/SM_Groundcover_Grass_01.fbx").write_bytes(
+                _make_multislot_fbx([("M_Grass_Clamp", (0.0, 1.0))], uv1_range=None)
+            )
+            rep_pass = run_art_quality_gate(spec, repo)
+            self.assertEqual(rep_pass.decision, "PASS", rep_pass.to_markdown())
+
+            # Out-of-range Clamp UV0 [-0.5, 1.4] must fail on both 2-slot tree foliage slot & 1-slot grass
+            (repo / "Staging/Meshes/Foliage/SM_Tree_Deciduous_01.fbx").write_bytes(
+                _make_multislot_fbx(
+                    [("MI_Bark_Wrap", (-4.0, 4.0)), ("MI_Foliage_Clamp", (-0.5, 1.4))],
+                    uv1_range=None,
+                )
+            )
+            (repo / "Staging/Meshes/Foliage/SM_Groundcover_Grass_01.fbx").write_bytes(
+                _make_multislot_fbx([("M_Grass_Clamp", (-0.5, 1.4))], uv1_range=None)
+            )
+            rep_fail = run_art_quality_gate(spec, repo)
+            self.assertEqual(rep_fail.decision, "FAIL", rep_fail.to_markdown())
+            clamp_msgs = [f.message for f in rep_fail.findings if f.check_id == "AQ-5"]
+            self.assertEqual(len(clamp_msgs), 2, rep_fail.to_markdown())
+            self.assertTrue(any("Clamp/cutout slot 1" in m for m in clamp_msgs))
+
+            # Explicit static lighting enabled requires UV1
+            static_spec = spec_txt.replace("single mesh, single material |", "single mesh, single material, r.AllowStaticLighting=True |")
+            spec.write_text(static_spec, encoding="utf-8")
+            (repo / "Staging/Meshes/Foliage/SM_Groundcover_Grass_01.fbx").write_bytes(
+                _make_multislot_fbx([("M_Grass_Clamp", (0.0, 1.0))], uv1_range=None)
+            )
+            rep_static = run_art_quality_gate(spec, repo, art_ids=["ART-006"])
+            self.assertEqual(rep_static.decision, "FAIL", rep_static.to_markdown())
+            self.assertTrue(any("UV1" in f.message for f in rep_static.findings))
+
+    def test_t_tool_03_airy_botanical_fill_windows_and_sky_gap_contracts(self) -> None:
+        """T-TOOL-03: Validate airy botanical fill windows [22%, 48%] + >= 8% sky-gap perforations vs solid 68%."""
+        spec_txt = """# Technical Spec
+## Art Delivery Contracts
+Source files go under `Staging/`.
+### ART-004 Pine
+- **Destination:** `Staging/Textures/Foliage/`
+| File | Size | Format & Import Rules |
+|---|---|---|
+| `T_Leaf_Pine_D.png` | 64 × 64 | 8-bit RGBA PNG, alpha cutout, airy fill [28%, 48%], sky-gap >= 8%, address Clamp |
+### ART-005 Bamboo
+- **Destination:** `Staging/Textures/Foliage/`
+| File | Size | Format & Import Rules |
+|---|---|---|
+| `T_Bamboo_CulmLeaf_D.png` | 64 × 64 | 8-bit RGBA PNG, alpha cutout, airy fill [22%, 42%], sky-gap >= 8%, address Clamp |
+### ART-003 Deciduous
+- **Destination:** `Staging/Textures/Foliage/`
+| File | Size | Format & Import Rules |
+|---|---|---|
+| `T_Leaf_Deciduous_D.png` | 64 × 64 | 8-bit RGBA PNG, alpha cutout, airy fill [26%, 46%], sky-gap >= 8%, address Clamp |
+"""
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            spec = repo / "spec.md"
+            spec.write_text(spec_txt, encoding="utf-8")
+            fdir = repo / "Staging" / "Textures" / "Foliage"
+            fdir.mkdir(parents=True)
+
+            airy_png = _make_airy_foliage_png(64, 64, mode="airy_35")
+            for fn in ("T_Leaf_Pine_D.png", "T_Bamboo_CulmLeaf_D.png", "T_Leaf_Deciduous_D.png"):
+                (fdir / fn).write_bytes(airy_png)
+
+            rep_ok = run_art_quality_gate(spec, repo)
+            self.assertEqual(rep_ok.decision, "PASS", rep_ok.to_markdown())
+
+            # Solid 68% cushion, sparse 15% cutout, and gap-free 35% solid block must all fail AQ-4
+            (fdir / "T_Leaf_Pine_D.png").write_bytes(_make_airy_foliage_png(64, 64, mode="solid_68"))
+            (fdir / "T_Bamboo_CulmLeaf_D.png").write_bytes(_make_airy_foliage_png(64, 64, mode="sparse_15"))
+            (fdir / "T_Leaf_Deciduous_D.png").write_bytes(_make_airy_foliage_png(64, 64, mode="solid_35"))
+
+            rep_fail = run_art_quality_gate(spec, repo)
+            self.assertEqual(rep_fail.decision, "FAIL", rep_fail.to_markdown())
+            aq4_msgs: dict[str, str] = {}
+            for f in rep_fail.findings:
+                if f.check_id == "AQ-4":
+                    aq4_msgs[f.location] = f"{aq4_msgs.get(f.location, '')} {f.message}".strip()
+            self.assertIn("outside airy window", aq4_msgs["Staging/Textures/Foliage/T_Leaf_Pine_D.png"])
+            self.assertIn("outside airy window", aq4_msgs["Staging/Textures/Foliage/T_Bamboo_CulmLeaf_D.png"])
+            self.assertIn("sky-gap perforations", aq4_msgs["Staging/Textures/Foliage/T_Leaf_Deciduous_D.png"])
+
+    def test_t_tool_04_v013_spec_contracts_version_and_playtest_harness_regression(self) -> None:
+        """T-TOOL-04: Verify v0.1.3 version sync, spec multi-slot/Wrap/UV1 parsing, and PT-15 1024 MiB VRAM harness."""
+        repo_root = ROOT.parent
+        self.assertEqual((repo_root / "VERSION").read_text(encoding="utf-8").strip(), "0.1.3")
+        ini_text = (repo_root / "Config" / "DefaultGame.ini").read_text(encoding="utf-8")
+        self.assertIn("ProjectVersion=0.1.3", ini_text)
+
+        v013_spec = repo_root / "docs" / "specs" / "v0.1.3-technical-spec.md"
+        parsed = parse_art_contract(v013_spec.read_text(encoding="utf-8"))
+        models = {d.filename: d.model_rule for d in parsed.deliverables if d.kind == "model"}
+        self.assertEqual(len(models), 30)
+        for tree_fbx in (
+            "SM_Tree_Deciduous_01.fbx",
+            "SM_Tree_Pine_01.fbx",
+            "SM_Bamboo_Grove_01.fbx",
+            "SM_Tree_Willow_01.fbx",
+        ):
+            self.assertEqual(models[tree_fbx].max_materials, 2, tree_fbx)
+            self.assertTrue(models[tree_fbx].allow_wrap_uv0, tree_fbx)
+            self.assertFalse(models[tree_fbx].require_uv1, tree_fbx)
+        self.assertEqual(models["SM_StreamRibbon_01.fbx"].max_materials, 1)
+        self.assertTrue(models["SM_StreamRibbon_01.fbx"].allow_wrap_uv0)
+        self.assertEqual(models["SM_Rock_Cliff_01.fbx"].max_materials, 1)
+
+        # Verify playtest harness alignment for v0.1.3 baselines & 1024 MiB VRAM ceiling
+        playtest_dir = repo_root / "tests" / "playtest"
+        if str(playtest_dir) not in sys.path:
+            sys.path.insert(0, str(playtest_dir))
+        import run_playtests  # type: ignore
+
+        self.assertEqual(run_playtests.DEFAULT_BASELINES_DIR.name, "v0.1.3")
+        self.assertEqual(run_playtests.ART_REVIEW_V1_PATH.name, "v0.1.3-art-review-v1.md")
+        self.assertEqual(run_playtests.PERF_BUDGETS["asset_vram_mib"], 1024.0)
+
+        pt15_path = playtest_dir / "scripts" / "PT-15.json"
+        valid, pt15_data, msg = run_playtests.validate_script_schema(pt15_path)
+        self.assertTrue(valid, msg)
+        self.assertEqual(pt15_data["budgets"]["assetVramMiB"], 1024.0)
+
+        ok_telem = {
+            "checkId": "PT-15",
+            "p95FrameMs": 14.5,
+            "meanGpuMs": 13.0,
+            "meanGameThreadMs": 2.8,
+            "meanRenderThreadMs": 4.2,
+            "peakDrawCalls": 580,
+            "assetVramMiB": 980.0,
+        }
+        self.assertEqual(run_playtests.check_perf_budgets(ok_telem, pt15_data), [])
+        over_telem = dict(ok_telem, assetVramMiB=1040.0)
+        errs = run_playtests.check_perf_budgets(over_telem, pt15_data)
+        self.assertTrue(any("assetVramMiB" in e for e in errs), errs)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -96,6 +96,10 @@ class TextureRule:
     top_px_max: Optional[int] = None
     margin_px: Optional[int] = None  # outer band that must be fully transparent
     max_alpha: Optional[float] = None  # 0..1
+    # Airy botanical silhouette fill window & interior sky-gap perforations (PB-01, DEC-061)
+    opaque_fill_min_pct: Optional[float] = None
+    opaque_fill_max_pct: Optional[float] = None
+    min_sky_gap_pct: Optional[float] = None
     import_settings: Dict[str, object] = field(default_factory=dict)
 
     def needs_pixels(self) -> bool:
@@ -115,6 +119,9 @@ class TextureRule:
                 self.top_px_min is not None,
                 self.margin_px is not None,
                 self.max_alpha is not None,
+                self.opaque_fill_min_pct is not None,
+                self.opaque_fill_max_pct is not None,
+                self.min_sky_gap_pct is not None,
             )
         )
 
@@ -129,7 +136,13 @@ class ModelRule:
     allow_rig: bool = False  # skeletal meshes (SK_) may carry a skeleton and skin deformers
     one_mesh: bool = True
     one_material: bool = True
+    max_materials: int = 1
+    max_materials_explicit: bool = False
     uv0_in_0_1: bool = True
+    uv0_tolerance: float = 0.005  # [-0.005, 1.005] strict bound on Clamp/cutout slots
+    uv0_wrap_slots: Optional[Tuple[int, ...]] = None
+    allow_wrap_uv0: bool = False
+    require_uv1: bool = False  # Optional when static lighting is disabled (r.AllowStaticLighting=False)
     require_normals: bool = True
     triangulated: bool = True
     no_rig_anim_cam_light: bool = True
@@ -353,6 +366,23 @@ def _apply_texture_clauses(rule: TextureRule, text: str, default_seamless_wrap: 
     ):
         rule.require_alpha_variation = True
 
+    fill_m = re.search(
+        r"\b(?:airy|opaque)\s+fill(?:\s+window)?\s*(?:\[|\()?\s*(\d+(?:\.\d+)?)\s*%?\s*[–\-,]\s*(\d+(?:\.\d+)?)\s*%\s*(?:\]|\))?",
+        text,
+        re.IGNORECASE,
+    )
+    if fill_m:
+        lo_f, hi_f = float(fill_m.group(1)), float(fill_m.group(2))
+        rule.opaque_fill_min_pct, rule.opaque_fill_max_pct = min(lo_f, hi_f), max(lo_f, hi_f)
+
+    gap_m = re.search(
+        r"\bsky[- ]gaps?(?:\s+perforations?)?\s*(?:>=|≥|at\s+least)\s*(\d+(?:\.\d+)?)\s*%",
+        text,
+        re.IGNORECASE,
+    )
+    if gap_m:
+        rule.min_sky_gap_pct = float(gap_m.group(1))
+
     rule.import_settings = _parse_import_clause(text, rule.import_settings)
 
     # Apply common default wrap policy if wrap wasn't explicitly set in this clause/subsection
@@ -397,6 +427,107 @@ def _parse_model_metrics(rule: ModelRule, row_map: Dict[str, str], full_row_text
             tm2 = re.search(r"(?:≤|<=)\s*([\d,]+)\s*triangles?", full_row_text, re.IGNORECASE)
             if tm2:
                 rule.max_triangles = int(tm2.group(1).replace(",", ""))
+
+
+def _parse_max_materials(text: str) -> Optional[int]:
+    """Parse explicit material slot cap from contract prose or table row."""
+    if not text:
+        return None
+    m_attr = re.search(r"\bmax_materials\s*(?:<=|≤|=|:)?\s*(\d+)\b", text, re.IGNORECASE)
+    if m_attr:
+        return int(m_attr.group(1))
+    m_cap = re.search(
+        r"\b(?:up\s+to|at\s+most|<=|≤)\s*(\d+)\s+materials?(?:\s+slots?)?\b",
+        text,
+        re.IGNORECASE,
+    )
+    if m_cap:
+        return int(m_cap.group(1))
+    m_num = re.search(r"\b(\d+)\s+materials?(?:\s+slots?)?\b", text, re.IGNORECASE)
+    if m_num:
+        return int(m_num.group(1))
+    if re.search(r"\b(?:single|one)\s+materials?(?:\s+slots?)?\b", text, re.IGNORECASE):
+        return 1
+    return None
+
+
+def _default_max_materials(rel_path: str, filename: str, context_text: str) -> int:
+    """Return DEC-061 per-category default material slot cap (trees<=2, arch<=6, rocks/props<=1)."""
+    combined = f"{rel_path} {filename} {context_text}".lower()
+    is_non_tree_flora = bool(
+        re.search(r"\b(?:groundcover|grass|wildflower|reed|shrub|fern|aquatic|debris|log)\b", combined)
+    )
+    if not is_non_tree_flora and (
+        filename.upper().startswith(("SM_TREE_", "SM_BAMBOO_"))
+        or bool(re.search(r"\b(?:tree|willow|pine|deciduous|bamboo)\b", combined))
+    ):
+        return 2
+    if filename.upper().startswith(("SM_ARCH_", "SM_BLDG_", "SM_BUILDING_", "SM_KIT_", "SM_MODULAR_")) or bool(
+        re.search(
+            r"(?:/architecture/|/buildings/|/modular/|/kits/|\b(?:architectural|modular)\s+kits?\b)",
+            combined,
+        )
+    ):
+        return 6
+    return 1
+
+
+def _parse_require_uv1(text: str, default: bool = False) -> bool:
+    """Return True only when static lighting / LightmapUV is explicitly required."""
+    if re.search(
+        r"\br\.AllowStaticLighting\s*=\s*False\b|\bUV1\s+optional\b|\bdynamic\s+lighting\b",
+        text,
+        re.IGNORECASE,
+    ):
+        return False
+    if re.search(
+        r"\br\.AllowStaticLighting\s*=\s*True\b|\bLightmapUV\s+required\b|\bUV1\s+required\b",
+        text,
+        re.IGNORECASE,
+    ):
+        return True
+    return default
+
+
+def _build_model_rule(
+    common_model: ModelRule,
+    rel_path: str,
+    filename: str,
+    row_text: str,
+    sub_ctx: Optional[Tuple[str, Optional[float], Optional[float]]] = None,
+) -> ModelRule:
+    """Build a ModelRule with per-row/per-category max_materials, scoped Wrap UV0, and UV1 policy."""
+    sub_title, sub_below_m, sub_below_pct = sub_ctx or ("", None, None)
+    explicit_mats = _parse_max_materials(row_text)
+    if explicit_mats is None:
+        max_mats = _default_max_materials(rel_path, filename, f"{sub_title} {row_text}")
+    else:
+        max_mats = explicit_mats
+
+    has_wrap_clause = bool(re.search(r"\bWrap\b|\bunconfined\s+UV0\b", row_text, re.IGNORECASE))
+    clamp_only_clause = bool(re.search(r"\bClamp\b", row_text, re.IGNORECASE)) and not has_wrap_clause
+    allow_wrap = (has_wrap_clause or max_mats >= 2) and not clamp_only_clause
+
+    return ModelRule(
+        binary_fbx=common_model.binary_fbx,
+        up_axis=common_model.up_axis,
+        one_mesh=common_model.one_mesh,
+        one_material=(max_mats == 1),
+        max_materials=max_mats,
+        max_materials_explicit=(explicit_mats is not None),
+        uv0_in_0_1=common_model.uv0_in_0_1,
+        uv0_tolerance=common_model.uv0_tolerance,
+        uv0_wrap_slots=common_model.uv0_wrap_slots,
+        allow_wrap_uv0=allow_wrap or common_model.allow_wrap_uv0,
+        require_uv1=_parse_require_uv1(row_text, default=common_model.require_uv1),
+        require_normals=common_model.require_normals,
+        triangulated=common_model.triangulated,
+        no_rig_anim_cam_light=common_model.no_rig_anim_cam_light,
+        height_tol_pct=common_model.height_tol_pct,
+        below_origin_m=sub_below_m,
+        below_origin_pct=sub_below_pct,
+        import_settings=dict(common_model.import_settings),
+    )
 
 
 def _apply_skeletal(rule: ModelRule, filename: str, text: str) -> None:
@@ -530,6 +661,11 @@ def parse_art_contract(text: str) -> ParsedArtContract:
         common_model.height_tol_pct = float(re.search(r"±\s*(\d+(?:\.\d+)?)\s*%", preamble).group(1))
     if re.search(r"\bY-up\b", preamble) and not re.search(r"\bZ-up\b", preamble):
         common_model.up_axis = "Y"
+    pre_mats = _parse_max_materials(preamble)
+    if pre_mats is not None:
+        common_model.max_materials = pre_mats
+        common_model.one_material = (pre_mats == 1)
+    common_model.require_uv1 = _parse_require_uv1(preamble, default=False)
     model_imp: Dict[str, object] = {k: v for k, v in _parse_import_clause(preamble, {}).items() if k == "nanite"}
     if re.search(r"materials\s+not\s+imported|import\s+materials\s+off", preamble, re.IGNORECASE):
         model_imp["import_materials"] = False
@@ -720,19 +856,12 @@ def parse_art_contract(text: str) -> ParsedArtContract:
                             emitted_in_sub += 1
 
                     elif ext in MODEL_EXTS:
-                        m_rule = ModelRule(
-                            binary_fbx=common_model.binary_fbx,
-                            up_axis=common_model.up_axis,
-                            one_mesh=common_model.one_mesh,
-                            one_material=common_model.one_material,
-                            uv0_in_0_1=common_model.uv0_in_0_1,
-                            require_normals=common_model.require_normals,
-                            triangulated=common_model.triangulated,
-                            no_rig_anim_cam_light=common_model.no_rig_anim_cam_light,
-                            height_tol_pct=common_model.height_tol_pct,
-                            below_origin_m=sub_below_m,
-                            below_origin_pct=sub_below_pct,
-                            import_settings=dict(common_model.import_settings),
+                        m_rule = _build_model_rule(
+                            common_model,
+                            rel_path,
+                            filename,
+                            full_row_text,
+                            (sub.title, sub_below_m, sub_below_pct),
                         )
                         _parse_model_metrics(m_rule, row.by_header, full_row_text)
                         _apply_skeletal(m_rule, filename, full_row_text)
@@ -817,19 +946,12 @@ def parse_art_contract(text: str) -> ParsedArtContract:
                         )
                     elif ext in MODEL_EXTS and rel_path not in seen_paths:
                         seen_paths.add(rel_path)
-                        m_rule = ModelRule(
-                            binary_fbx=common_model.binary_fbx,
-                            up_axis=common_model.up_axis,
-                            one_mesh=common_model.one_mesh,
-                            one_material=common_model.one_material,
-                            uv0_in_0_1=common_model.uv0_in_0_1,
-                            require_normals=common_model.require_normals,
-                            triangulated=common_model.triangulated,
-                            no_rig_anim_cam_light=common_model.no_rig_anim_cam_light,
-                            height_tol_pct=common_model.height_tol_pct,
-                            below_origin_m=sub_below_m,
-                            below_origin_pct=sub_below_pct,
-                            import_settings=dict(common_model.import_settings),
+                        m_rule = _build_model_rule(
+                            common_model,
+                            rel_path,
+                            filename,
+                            line,
+                            (sub.title, sub_below_m, sub_below_pct),
                         )
                         _parse_model_metrics(m_rule, {}, line)
                         _apply_skeletal(m_rule, filename, line)
@@ -1048,6 +1170,7 @@ class FbxInfo:
     up_axis: int = 1  # FBX GlobalSettings UpAxis: 0 = X, 1 = Y, 2 = Z
     mesh_count: int = 0
     material_count: int = 0
+    material_names: List[str] = field(default_factory=list)
     triangle_count: int = 0
     non_tri_polygon_count: int = 0
     has_normals: bool = False
@@ -1056,6 +1179,10 @@ class FbxInfo:
     has_uv0: bool = False
     uv_min: Optional[Tuple[float, float]] = None
     uv_max: Optional[Tuple[float, float]] = None
+    uv0_bounds_by_slot: Dict[int, Tuple[Tuple[float, float], Tuple[float, float]]] = field(default_factory=dict)
+    has_uv1: bool = False
+    uv1_min: Optional[Tuple[float, float]] = None
+    uv1_max: Optional[Tuple[float, float]] = None
     min_up_m: Optional[float] = None  # extent along the file's UpAxis
     max_up_m: Optional[float] = None
     max_radius_m: Optional[float] = None
@@ -1159,6 +1286,190 @@ def _parse_fbx_nodes(data: bytes, start: int, end: int, version: int) -> List[_F
     return nodes
 
 
+def _extract_fbx_uv_layer(uv_node: _FbxNode) -> Tuple[List[Tuple[float, float]], Optional[List[int]], str]:
+    pairs: List[Tuple[float, float]] = []
+    uv_idx: Optional[List[int]] = None
+    mapping = ""
+    for c in uv_node.children:
+        if c.name == "UV" and c.props and isinstance(c.props[0], list) and len(c.props[0]) >= 2:
+            raw_uv = c.props[0]
+            pairs = [(float(raw_uv[i]), float(raw_uv[i + 1])) for i in range(0, len(raw_uv) - 1, 2)]
+        elif c.name == "UVIndex" and c.props and isinstance(c.props[0], list):
+            uv_idx = [int(v) for v in c.props[0]]
+        elif c.name == "MappingInformationType" and c.props:
+            mapping = str(c.props[0]).split("\x00", 1)[0].strip()
+    return pairs, uv_idx, mapping
+
+
+def _map_fbx_uv0_slots(
+    polys: List[Tuple[int, ...]],
+    poly_slots: List[int],
+    num_verts: int,
+    uv_data: Tuple[List[Tuple[float, float]], Optional[List[int]], str],
+) -> Dict[int, List[Tuple[float, float]]]:
+    pairs, uv_idx, mapping = uv_data
+    slot_uvs: Dict[int, List[Tuple[float, float]]] = {}
+    if not pairs:
+        return slot_uvs
+    if not polys:
+        slot_uvs.setdefault(0, []).extend(pairs)
+        return slot_uvs
+
+    total_corners = sum(len(p) for p in polys)
+    if mapping == "ByVertice":
+        for p_idx, poly in enumerate(polys):
+            slot = poly_slots[p_idx] if p_idx < len(poly_slots) else 0
+            for vi in poly:
+                idx = uv_idx[vi] if (uv_idx is not None and 0 <= vi < len(uv_idx)) else vi
+                if 0 <= idx < len(pairs):
+                    slot_uvs.setdefault(slot, []).append(pairs[idx])
+        return slot_uvs
+
+    if uv_idx is not None and len(uv_idx) >= total_corners:
+        cursor = 0
+        for p_idx, poly in enumerate(polys):
+            slot = poly_slots[p_idx] if p_idx < len(poly_slots) else 0
+            for c in range(cursor, cursor + len(poly)):
+                idx = uv_idx[c]
+                if 0 <= idx < len(pairs):
+                    slot_uvs.setdefault(slot, []).append(pairs[idx])
+            cursor += len(poly)
+        return slot_uvs
+
+    if len(pairs) >= total_corners:
+        cursor = 0
+        for p_idx, poly in enumerate(polys):
+            slot = poly_slots[p_idx] if p_idx < len(poly_slots) else 0
+            slot_uvs.setdefault(slot, []).extend(pairs[cursor : cursor + len(poly)])
+            cursor += len(poly)
+        return slot_uvs
+
+    if len(pairs) == num_verts:
+        for p_idx, poly in enumerate(polys):
+            slot = poly_slots[p_idx] if p_idx < len(poly_slots) else 0
+            for vi in poly:
+                if 0 <= vi < len(pairs):
+                    slot_uvs.setdefault(slot, []).append(pairs[vi])
+        return slot_uvs
+
+    slot_uvs.setdefault(poly_slots[0] if poly_slots else 0, []).extend(pairs)
+    return slot_uvs
+
+
+def _resolve_fbx_material_names(top_nodes: List[_FbxNode], render_model_ids: Set[int]) -> List[str]:
+    mat_by_id: Dict[int, str] = {}
+    ordered_names: List[str] = []
+    for node in top_nodes:
+        if node.name != "Objects":
+            continue
+        for obj in node.children:
+            if obj.name == "Material":
+                m_name = next((p for p in obj.props if isinstance(p, str)), "")
+                clean = m_name.split("\x00", 1)[0].strip()
+                ordered_names.append(clean)
+                if obj.props and isinstance(obj.props[0], int):
+                    mat_by_id[int(obj.props[0])] = clean
+    if not mat_by_id or not render_model_ids:
+        return ordered_names
+
+    connected: List[str] = []
+    for node in top_nodes:
+        if node.name != "Connections":
+            continue
+        for c in node.children:
+            if len(c.props) >= 3 and isinstance(c.props[1], int) and isinstance(c.props[2], int):
+                src_id, dst_id = int(c.props[1]), int(c.props[2])
+                if src_id in mat_by_id and dst_id in render_model_ids:
+                    connected.append(mat_by_id[src_id])
+    return connected if connected else ordered_names
+
+
+def _parse_fbx_geometry(
+    obj: _FbxNode,
+    scale_to_m: float,
+    info: FbxInfo,
+    all_verts: List[Tuple[float, float, float]],
+    all_normals: List[Tuple[float, float, float]],
+) -> Tuple[Dict[int, List[Tuple[float, float]]], List[Tuple[float, float]]]:
+    """Extract geometry bounds, polygons, material slot mapping, UV0 (per-slot), and UV1."""
+    geom_verts: List[Tuple[float, float, float]] = []
+    polys: List[Tuple[int, ...]] = []
+    mat_mapping = "AllSame"
+    raw_mats: List[int] = []
+    uv_layers: List[Tuple[int, Tuple[List[Tuple[float, float]], Optional[List[int]], str]]] = []
+
+    for sub in obj.children:
+        if sub.name == "Vertices" and sub.props and isinstance(sub.props[0], list):
+            raw_v = sub.props[0]
+            for i in range(0, len(raw_v) - 2, 3):
+                pt = (float(raw_v[i]) * scale_to_m, float(raw_v[i + 1]) * scale_to_m, float(raw_v[i + 2]) * scale_to_m)
+                geom_verts.append(pt)
+                all_verts.append(pt)
+        elif sub.name == "PolygonVertexIndex" and sub.props and isinstance(sub.props[0], list):
+            cur_poly: List[int] = []
+            for idx in sub.props[0]:
+                iv = int(idx)
+                if iv < 0:
+                    cur_poly.append(~iv)
+                    polys.append(tuple(cur_poly))
+                    if len(cur_poly) == 3:
+                        info.triangle_count += 1
+                    elif len(cur_poly) > 3:
+                        info.non_tri_polygon_count += 1
+                        info.triangle_count += len(cur_poly) - 2
+                    cur_poly = []
+                else:
+                    cur_poly.append(iv)
+        elif sub.name == "LayerElementNormal":
+            for c in sub.children:
+                if c.name == "Normals" and c.props and isinstance(c.props[0], list) and len(c.props[0]) >= 3:
+                    info.has_normals = True
+                    raw_n = c.props[0]
+                    for i in range(0, len(raw_n) - 2, 3):
+                        nx, ny, nz = float(raw_n[i]), float(raw_n[i + 1]), float(raw_n[i + 2])
+                        nlen = math.sqrt(nx * nx + ny * ny + nz * nz)
+                        if nlen > 1e-6:
+                            all_normals.append((nx / nlen, ny / nlen, nz / nlen))
+        elif sub.name == "LayerElementColor":
+            for c in sub.children:
+                if c.name == "Name" and c.props and "windweights" in str(c.props[0]).split("\x00", 1)[0].strip().lower():
+                    info.has_wind_weights = True
+        elif sub.name == "LayerElementMaterial":
+            for c in sub.children:
+                if c.name == "MappingInformationType" and c.props:
+                    mat_mapping = str(c.props[0]).split("\x00", 1)[0].strip()
+                elif c.name == "Materials" and c.props and isinstance(c.props[0], list):
+                    raw_mats = [int(v) for v in c.props[0]]
+        elif sub.name == "LayerElementUV":
+            uv_parsed = _extract_fbx_uv_layer(sub)
+            if uv_parsed[0]:
+                layer_idx = int(sub.props[0]) if (sub.props and isinstance(sub.props[0], int)) else len(uv_layers)
+                uv_layers.append((layer_idx, uv_parsed))
+
+    poly_slots: List[int] = []
+    if polys:
+        if mat_mapping == "ByPolygon" and len(raw_mats) >= len(polys):
+            poly_slots = [raw_mats[i] for i in range(len(polys))]
+        elif raw_mats:
+            poly_slots = [raw_mats[0]] * len(polys)
+        else:
+            poly_slots = [0] * len(polys)
+
+    uv0_data = None
+    uv1_data = None
+    for seq_i, (layer_idx, parsed_uv) in enumerate(uv_layers):
+        if seq_i == 0 and layer_idx != 1:
+            uv0_data = parsed_uv
+        elif layer_idx == 0 and uv0_data is None:
+            uv0_data = parsed_uv
+        elif uv1_data is None:
+            uv1_data = parsed_uv
+
+    slot_uv0s = _map_fbx_uv0_slots(polys, poly_slots, len(geom_verts), uv0_data) if uv0_data else {}
+    uv1_pairs = uv1_data[0] if uv1_data else []
+    return slot_uv0s, uv1_pairs
+
+
 def inspect_fbx(path: Path) -> FbxInfo:
     try:
         data = path.read_bytes()
@@ -1204,8 +1515,10 @@ def inspect_fbx(path: Path) -> FbxInfo:
 
     scale_to_m = info.unit_scale_factor / 100.0 if info.unit_scale_factor > 0 else 1.0
     all_verts: List[Tuple[float, float, float]] = []
-    all_uvs: List[Tuple[float, float]] = []
+    all_slot_uv0s: Dict[int, List[Tuple[float, float]]] = {}
+    all_uv1s: List[Tuple[float, float]] = []
     all_normals: List[Tuple[float, float, float]] = []
+    render_model_ids: Set[int] = set()
 
     for node in top_nodes:
         if node.name != "Objects":
@@ -1217,52 +1530,19 @@ def inspect_fbx(path: Path) -> FbxInfo:
                 if re.match(r"^(?:UCX|UBX|UCP|USP)_", geom_base, re.IGNORECASE):
                     continue
                 info.mesh_count += 1
-                for sub in obj.children:
-                    if sub.name == "Vertices" and sub.props and isinstance(sub.props[0], list):
-                        raw_v = sub.props[0]
-                        for i in range(0, len(raw_v) - 2, 3):
-                            x = float(raw_v[i]) * scale_to_m
-                            y = float(raw_v[i + 1]) * scale_to_m
-                            z = float(raw_v[i + 2]) * scale_to_m
-                            all_verts.append((x, y, z))
-                    elif sub.name == "PolygonVertexIndex" and sub.props and isinstance(sub.props[0], list):
-                        idx_arr = sub.props[0]
-                        poly_len = 0
-                        for idx in idx_arr:
-                            poly_len += 1
-                            if int(idx) < 0:
-                                if poly_len == 3:
-                                    info.triangle_count += 1
-                                elif poly_len > 3:
-                                    info.non_tri_polygon_count += 1
-                                    info.triangle_count += poly_len - 2
-                                poly_len = 0
-                    elif sub.name == "LayerElementNormal":
-                        for c in sub.children:
-                            if c.name == "Normals" and c.props and isinstance(c.props[0], list) and len(c.props[0]) >= 3:
-                                info.has_normals = True
-                                raw_n = c.props[0]
-                                for i in range(0, len(raw_n) - 2, 3):
-                                    nx, ny, nz = float(raw_n[i]), float(raw_n[i + 1]), float(raw_n[i + 2])
-                                    nlen = math.sqrt(nx * nx + ny * ny + nz * nz)
-                                    if nlen > 1e-6:
-                                        all_normals.append((nx / nlen, ny / nlen, nz / nlen))
-                    elif sub.name == "LayerElementColor":
-                        for c in sub.children:
-                            if c.name == "Name" and c.props and "windweights" in str(c.props[0]).split("\x00", 1)[0].strip().lower():
-                                info.has_wind_weights = True
-                    elif sub.name == "LayerElementUV":
-                        for c in sub.children:
-                            if c.name == "UV" and c.props and isinstance(c.props[0], list) and len(c.props[0]) >= 2:
-                                info.has_uv0 = True
-                                raw_uv = c.props[0]
-                                for i in range(0, len(raw_uv) - 1, 2):
-                                    all_uvs.append((float(raw_uv[i]), float(raw_uv[i + 1])))
+                slot_uv0s, uv1_pairs = _parse_fbx_geometry(obj, scale_to_m, info, all_verts, all_normals)
+                for s_idx, pts in slot_uv0s.items():
+                    all_slot_uv0s.setdefault(s_idx, []).extend(pts)
+                all_uv1s.extend(uv1_pairs)
             elif obj.name == "Material":
                 info.material_count += 1
             elif obj.name in ("Deformer", "AnimationStack", "AnimationLayer", "AnimationCurve", "AnimationCurveNode"):
                 info.has_rig_or_anim = True
             elif obj.name in ("Model", "NodeAttribute"):
+                if obj.name == "Model" and obj.props and isinstance(obj.props[0], int):
+                    m_name = next((p for p in obj.props if isinstance(p, str)), "")
+                    if not re.match(r"^(?:UCX|UBX|UCP|USP)_", m_name.split("\x00", 1)[0].strip(), re.IGNORECASE):
+                        render_model_ids.add(int(obj.props[0]))
                 p_joined = " ".join(str(p) for p in obj.props)
                 if re.search(r"\bCamera\b", p_joined):
                     info.has_camera = True
@@ -1270,6 +1550,8 @@ def inspect_fbx(path: Path) -> FbxInfo:
                     info.has_light = True
                 if re.search(r"\b(?:LimbNode|Skeleton)\b", p_joined):
                     info.has_rig_or_anim = True
+
+    info.material_names = _resolve_fbx_material_names(top_nodes, render_model_ids)
 
     if all_verts:
         up = info.up_axis if info.up_axis in (0, 1, 2) else 1
@@ -1282,11 +1564,27 @@ def inspect_fbx(path: Path) -> FbxInfo:
     if all_normals:
         up = info.up_axis if info.up_axis in (0, 1, 2) else 1
         info.mean_normal_up = sum(n[up] for n in all_normals) / len(all_normals)
-    if all_uvs:
-        us = [uv[0] for uv in all_uvs]
-        vs = [uv[1] for uv in all_uvs]
-        info.uv_min = (min(us), min(vs))
-        info.uv_max = (max(us), max(vs))
+    if all_slot_uv0s:
+        info.has_uv0 = True
+        flat_uv0: List[Tuple[float, float]] = []
+        for s_idx, pts in all_slot_uv0s.items():
+            if not pts:
+                continue
+            us = [uv[0] for uv in pts]
+            vs = [uv[1] for uv in pts]
+            info.uv0_bounds_by_slot[s_idx] = ((min(us), min(vs)), (max(us), max(vs)))
+            flat_uv0.extend(pts)
+        if flat_uv0:
+            us = [uv[0] for uv in flat_uv0]
+            vs = [uv[1] for uv in flat_uv0]
+            info.uv_min = (min(us), min(vs))
+            info.uv_max = (max(us), max(vs))
+    if all_uv1s:
+        info.has_uv1 = True
+        u1s = [uv[0] for uv in all_uv1s]
+        v1s = [uv[1] for uv in all_uv1s]
+        info.uv1_min = (min(u1s), min(v1s))
+        info.uv1_max = (max(u1s), max(v1s))
 
     info.valid = True
     return info
@@ -1424,6 +1722,49 @@ def _mean_edge_diff(rows: List[bytearray], bpp: int, vertical_seam: bool) -> Tup
         return edge_mean, int_mean
 
 
+def compute_alpha_fill_and_sky_gap(alpha_rows: Sequence[bytes], width: int, height: int) -> Tuple[float, float]:
+    """Compute opaque alpha coverage (%) and interior sky-gap perforation (%) in pure stdlib."""
+    total = max(1, width * height)
+    opaque_count = 0
+    row_bounds: List[Optional[Tuple[int, int]]] = [None] * height
+    col_min_y = [height] * width
+    col_max_y = [-1] * width
+
+    for y in range(height):
+        ar = alpha_rows[y]
+        r_min = width
+        r_max = -1
+        for x in range(width):
+            if ar[x] >= OPAQUE_ALPHA:
+                opaque_count += 1
+                if x < r_min:
+                    r_min = x
+                if x > r_max:
+                    r_max = x
+                if y < col_min_y[x]:
+                    col_min_y[x] = y
+                if y > col_max_y[x]:
+                    col_max_y[x] = y
+        if r_max >= r_min:
+            row_bounds[y] = (r_min, r_max)
+
+    sky_gap_count = 0
+    for y in range(height):
+        rb = row_bounds[y]
+        if rb is None:
+            continue
+        r_min, r_max = rb
+        ar = alpha_rows[y]
+        for x in range(r_min + 1, r_max):
+            if ar[x] < OPAQUE_ALPHA and col_min_y[x] < y < col_max_y[x]:
+                sky_gap_count += 1
+
+    opaque_fill_pct = 100.0 * opaque_count / float(total)
+    envelope = opaque_count + sky_gap_count
+    sky_gap_pct = (100.0 * sky_gap_count / float(envelope)) if envelope > 0 else 0.0
+    return opaque_fill_pct, sky_gap_pct
+
+
 def _check_texture_pixels(
     report: GateReport,
     d: ArtDeliverable,
@@ -1503,6 +1844,30 @@ def _check_texture_pixels(
                 f"`{d.art_id}` requires alpha transparency/cutout, but every pixel has alpha 255 (fully opaque).",
                 f"Author the contracted alpha channel in `{d.filename}`.",
             )
+
+        if (
+            rule.opaque_fill_min_pct is not None and rule.opaque_fill_max_pct is not None
+        ) or rule.min_sky_gap_pct is not None:
+            fill_pct, sky_gap_pct = compute_alpha_fill_and_sky_gap(alpha_rows, w, h)
+            if rule.opaque_fill_min_pct is not None and rule.opaque_fill_max_pct is not None:
+                if fill_pct < rule.opaque_fill_min_pct - 1e-6 or fill_pct > rule.opaque_fill_max_pct + 1e-6:
+                    aq4_fail += 1
+                    report.add_finding(
+                        "AQ-4",
+                        "HIGH",
+                        d.rel_path,
+                        f"`{d.art_id}` botanical opaque fill {fill_pct:.1f}% is outside airy window [{rule.opaque_fill_min_pct:g}%, {rule.opaque_fill_max_pct:g}%].",
+                        f"Adjust `{d.filename}` silhouette density into [{rule.opaque_fill_min_pct:g}%, {rule.opaque_fill_max_pct:g}%].",
+                    )
+            if rule.min_sky_gap_pct is not None and sky_gap_pct < rule.min_sky_gap_pct - 1e-6:
+                aq4_fail += 1
+                report.add_finding(
+                    "AQ-4",
+                    "HIGH",
+                    d.rel_path,
+                    f"`{d.art_id}` botanical interior sky-gap perforations {sky_gap_pct:.1f}% < {rule.min_sky_gap_pct:g}% minimum.",
+                    f"Preserve open interior sky-gap perforations (>= {rule.min_sky_gap_pct:g}%) in `{d.filename}`.",
+                )
 
         if rule.top_transparent_pct is not None:
             band_rows = int(math.floor(h * (rule.top_transparent_pct / 100.0)))
@@ -1804,6 +2169,85 @@ def _check_ue_import(
                 uasset,
                 f"`{d.art_id}` source `{d.rel_path}` has no imported Unreal asset at `{uasset}`.",
                 "Import the source file in the editor with the contract's settings and commit the `.uasset`.",
+            )
+    return fails
+
+
+def _classify_uv0_slot_mode(m_rule: ModelRule, fbx: FbxInfo, slot_idx: int) -> str:
+    """Return 'Wrap' or 'Clamp' for a given material slot index per PB-01 / DEC-061."""
+    mat_name = fbx.material_names[slot_idx].lower() if slot_idx < len(fbx.material_names) else ""
+    if re.search(r"clamp|cutout|foliage|leaf|leaves|atlas|card|blossom|frond|needle|sprite|decal|\bui\b", mat_name):
+        return "Clamp"
+    if re.search(r"wrap|bark|culm|trunk|wood|stone|rock|brick|tile|wall|roof|water|stream|trim|tiling", mat_name):
+        return "Wrap"
+    if m_rule.uv0_wrap_slots is not None:
+        return "Wrap" if slot_idx in m_rule.uv0_wrap_slots else "Clamp"
+    if m_rule.max_materials == 2 and fbx.material_count >= 2:
+        return "Wrap" if slot_idx == 0 else "Clamp"
+    if m_rule.allow_wrap_uv0 or not m_rule.uv0_in_0_1:
+        return "Wrap"
+    return "Clamp"
+
+
+def _check_fbx_uv_rules(report: GateReport, d: ArtDeliverable, m_rule: ModelRule, fbx: FbxInfo) -> int:
+    """Enforce UV0 [-0.005, 1.005] strictly on Clamp slots while allowing Wrap tiling and optional UV1."""
+    fails = 0
+    tol = m_rule.uv0_tolerance
+
+    if m_rule.uv0_in_0_1:
+        if not fbx.has_uv0 or fbx.uv_min is None or fbx.uv_max is None:
+            fails += 1
+            report.add_finding(
+                "AQ-5",
+                "HIGH",
+                d.rel_path,
+                f"`{d.art_id}` FBX is missing UV0 coordinates.",
+                f"Add UV0 mapping to `{d.filename}`.",
+            )
+        else:
+            slot_bounds = fbx.uv0_bounds_by_slot or {0: (fbx.uv_min, fbx.uv_max)}
+            for slot_idx, (s_min, s_max) in sorted(slot_bounds.items()):
+                if _classify_uv0_slot_mode(m_rule, fbx, slot_idx) == "Wrap":
+                    continue
+                if (
+                    s_min[0] < -tol
+                    or s_min[1] < -tol
+                    or s_max[0] > 1.0 + tol
+                    or s_max[1] > 1.0 + tol
+                ):
+                    fails += 1
+                    report.add_finding(
+                        "AQ-5",
+                        "HIGH",
+                        d.rel_path,
+                        f"`{d.art_id}` FBX Clamp/cutout slot {slot_idx} UV0 bounds "
+                        f"({s_min[0]:.3f}..{s_max[0]:.3f}, {s_min[1]:.3f}..{s_max[1]:.3f}) exceed [-{tol:.3f}, {1.0 + tol:.3f}].",
+                        f"Pack UV0 coordinates on Clamp/cutout slot {slot_idx} within [-{tol:.3f}, {1.0 + tol:.3f}] in `{d.filename}`.",
+                    )
+
+    if m_rule.require_uv1:
+        if not fbx.has_uv1 or fbx.uv1_min is None or fbx.uv1_max is None:
+            fails += 1
+            report.add_finding(
+                "AQ-5",
+                "HIGH",
+                d.rel_path,
+                f"`{d.art_id}` FBX is missing required UV1 lightmap coordinates (static lighting enabled).",
+                f"Add LightmapUV (UV1) in [0, 1] to `{d.filename}`.",
+            )
+        elif (
+            fbx.uv1_min[0] < -tol
+            or fbx.uv1_min[1] < -tol
+            or fbx.uv1_max[0] > 1.0 + tol
+            or fbx.uv1_max[1] > 1.0 + tol
+        ):
+            fails += 1
+            report.add_finding(
+                "AQ-5",
+                "HIGH",
+                d.rel_path,
+                f"`{d.art_id}` FBX UV1 lightmap bounds exceed [-{tol:.3f}, {1.0 + tol:.3f}].",
+                f"Pack UV1 lightmap coordinates inside [0, 1] in `{d.filename}`.",
             )
     return fails
 
@@ -2192,14 +2636,15 @@ def run_art_quality_gate(
                     f"Combine or clean `{d.filename}` to contain a single mesh.",
                 )
 
-            if m_rule.one_material and fbx.material_count > 1:
+            max_mats = m_rule.max_materials if m_rule.max_materials is not None else (1 if m_rule.one_material else None)
+            if max_mats is not None and fbx.material_count > max_mats:
                 aq5_fail += 1
                 report.add_finding(
                     "AQ-5",
                     "HIGH",
                     d.rel_path,
-                    f"`{d.art_id}` FBX defines {fbx.material_count} material slots (contract allows at most 1).",
-                    f"Assign a single material slot in `{d.filename}`.",
+                    f"`{d.art_id}` FBX defines {fbx.material_count} material slot(s) (contract allows at most {max_mats}).",
+                    f"Assign at most {max_mats} material slot(s) in `{d.filename}`.",
                 )
 
             if m_rule.triangulated and fbx.non_tri_polygon_count > 0:
@@ -2255,30 +2700,7 @@ def run_art_quality_gate(
                     f"Flip/recompute leaf-card normals in `{d.filename}` to point outward/upward (+up-axis) so foliage catches direct sunlight instead of dark SkyLight shadows.",
                 )
 
-            if m_rule.uv0_in_0_1:
-                if not fbx.has_uv0 or fbx.uv_min is None or fbx.uv_max is None:
-                    aq5_fail += 1
-                    report.add_finding(
-                        "AQ-5",
-                        "HIGH",
-                        d.rel_path,
-                        f"`{d.art_id}` FBX is missing UV0 coordinates.",
-                        f"Add UV0 mapping inside [0, 1] to `{d.filename}`.",
-                    )
-                elif (
-                    fbx.uv_min[0] < -1e-4
-                    or fbx.uv_min[1] < -1e-4
-                    or fbx.uv_max[0] > 1.0 + 1e-4
-                    or fbx.uv_max[1] > 1.0 + 1e-4
-                ):
-                    aq5_fail += 1
-                    report.add_finding(
-                        "AQ-5",
-                        "HIGH",
-                        d.rel_path,
-                        f"`{d.art_id}` FBX UV0 bounds ({fbx.uv_min[0]:.3f}..{fbx.uv_max[0]:.3f}, {fbx.uv_min[1]:.3f}..{fbx.uv_max[1]:.3f}) exceed [0, 1].",
-                        f"Pack UV0 coordinates strictly inside [0, 1] in `{d.filename}`.",
-                    )
+            aq5_fail += _check_fbx_uv_rules(report, d, m_rule, fbx)
 
             if m_rule.no_rig_anim_cam_light:
                 if fbx.has_rig_or_anim and not m_rule.allow_rig:
