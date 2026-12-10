@@ -29,6 +29,7 @@ Execution (from repo root via .env.local):
 
 from __future__ import annotations
 
+import gc
 import os
 import sys
 from dataclasses import dataclass
@@ -166,7 +167,7 @@ def build_manifests(include_ui: bool = False) -> Tuple[List[TextureSpec], List[M
     textures.extend(_tex_pbr_triplet("Staging/Textures/Foliage", "T_Leaf_Pine", "/Game/Environment/Assets/Foliage", "Clamp", preserve_alpha_coverage=True))
     textures.extend(_tex_pbr_triplet("Staging/Textures/Foliage", "T_Bamboo_CulmLeaf", "/Game/Environment/Assets/Foliage", "Clamp", preserve_alpha_coverage=True))
     textures.extend(_tex_pbr_triplet("Staging/Textures/Foliage", "T_Groundcover_Atlas", "/Game/Environment/Assets/Foliage", "Clamp", preserve_alpha_coverage=True))
-    textures.extend(_tex_pbr_triplet("Staging/Textures/Foliage", "T_Wildflower_Atlas", "/Game/Environment/Assets/Foliage", "Clamp", preserve_alpha_coverage=True))
+    textures.extend(_tex_pbr_triplet("Staging/Textures/Foliage", "T_Wildflower_Atlas", "/Game/Environment/Assets/Foliage", "Clamp", preserve_alpha_coverage=False))
     textures.extend(_tex_pbr_triplet("Staging/Textures/Foliage", "T_Bark_Willow", "/Game/Environment/Assets/Foliage", "Wrap"))
     textures.extend(_tex_pbr_triplet("Staging/Textures/Foliage", "T_Leaf_Willow", "/Game/Environment/Assets/Foliage", "Clamp", preserve_alpha_coverage=True))
 
@@ -277,7 +278,8 @@ def build_manifests(include_ui: bool = False) -> Tuple[List[TextureSpec], List[M
             ]
         )
 
-    # All 30 Static Meshes — Nanite OFF per DEC-045; LOD1 (~45%) & LOD2 (~18%) on trees, willows, bamboo & rocks
+    # All 30 Static Meshes — Nanite ON for all 9 opaque rock/solid-debris meshes (DEC-057);
+    # LOD1 (~70%) & LOD2 (~42%) on deciduous trees, pines, bamboo & weeping willows so distant Winter crowns stay branched!
     meshes: List[MeshSpec] = [
         # ART-001 Horizon Ridge (single 3-tier mesh)
         MeshSpec("Staging/Meshes/Terrain/SM_HorizonRidgeRing.fbx", "/Game/Environment/Assets/Ground", expected_height_m=720.0, nanite=False, collision_profile="NoCollision", distance_field_scale=0.0),
@@ -286,17 +288,17 @@ def build_manifests(include_ui: bool = False) -> Tuple[List[TextureSpec], List[M
         # ART-002 Water (ignores MurimTerrain; distance_field_scale=0.0 so DistanceToNearestSurface never self-hits water!)
         MeshSpec("Staging/Meshes/Water/SM_StreamRibbon_01.fbx", "/Game/Environment/Assets/Water", expected_height_m=131.0, nanite=False, collision_profile="NoCollision", distance_field_scale=0.0),
         MeshSpec("Staging/Meshes/Water/SM_NaturalPool_01.fbx", "/Game/Environment/Assets/Water", expected_height_m=2.0, nanite=False, collision_profile="NoCollision", distance_field_scale=0.0),
-        # ART-003 Deciduous (LOD1 ~45%, LOD2 ~18%, preserve UCP_ + upward normals)
+        # ART-003 Deciduous (LOD1 ~70%, LOD2 ~42%, preserve UCP_ + 3D outward normals)
         MeshSpec("Staging/Meshes/Foliage/SM_Tree_Deciduous_01.fbx", "/Game/Environment/Assets/Foliage", expected_height_m=14.5, nanite=False, generate_lods=True, preserve_custom_collision=True),
         MeshSpec("Staging/Meshes/Foliage/SM_Tree_Deciduous_02.fbx", "/Game/Environment/Assets/Foliage", expected_height_m=12.0, nanite=False, generate_lods=True, preserve_custom_collision=True),
         MeshSpec("Staging/Meshes/Foliage/SM_Tree_Deciduous_03.fbx", "/Game/Environment/Assets/Foliage", expected_height_m=10.5, nanite=False, generate_lods=True, preserve_custom_collision=True),
-        # ART-004 Pines (LOD1 ~45%, LOD2 ~18%, preserve UCP_ + upward normals)
+        # ART-004 Pines (LOD1 ~70%, LOD2 ~42%, preserve UCP_ + 3D outward normals)
         MeshSpec("Staging/Meshes/Foliage/SM_Tree_Pine_01.fbx", "/Game/Environment/Assets/Foliage", expected_height_m=16.5, nanite=False, generate_lods=True, preserve_custom_collision=True),
         MeshSpec("Staging/Meshes/Foliage/SM_Tree_Pine_02.fbx", "/Game/Environment/Assets/Foliage", expected_height_m=13.0, nanite=False, generate_lods=True, preserve_custom_collision=True),
-        # ART-005 Bamboo (LOD1 ~45%, LOD2 ~18%, preserve UCP_ + upward normals)
+        # ART-005 Bamboo (LOD1 ~70%, LOD2 ~42%, preserve UCP_ + 3D outward normals)
         MeshSpec("Staging/Meshes/Foliage/SM_Bamboo_Grove_01.fbx", "/Game/Environment/Assets/Foliage", expected_height_m=13.5, nanite=False, generate_lods=True, preserve_custom_collision=True),
         MeshSpec("Staging/Meshes/Foliage/SM_Bamboo_Grove_02.fbx", "/Game/Environment/Assets/Foliage", expected_height_m=11.0, nanite=False, generate_lods=True, preserve_custom_collision=True),
-        # ART-016 Weeping Willows (LOD1 ~45%, LOD2 ~18%, preserve UCP_ + upward normals)
+        # ART-016 Weeping Willows (LOD1 ~70%, LOD2 ~42%, preserve UCP_ + 3D outward normals)
         MeshSpec("Staging/Meshes/Foliage/SM_Tree_Willow_01.fbx", "/Game/Environment/Assets/Foliage", expected_height_m=12.5, nanite=False, generate_lods=True, preserve_custom_collision=True),
         MeshSpec("Staging/Meshes/Foliage/SM_Tree_Willow_02.fbx", "/Game/Environment/Assets/Foliage", expected_height_m=10.0, nanite=False, generate_lods=True, preserve_custom_collision=True),
         # ART-006 Groundcover (5 variants: no collision, distance_field_scale=0.0 so bank grass/reeds never trigger MDF water foam!)
@@ -305,18 +307,18 @@ def build_manifests(include_ui: bool = False) -> Tuple[List[TextureSpec], List[M
         MeshSpec("Staging/Meshes/Foliage/SM_Groundcover_Wildflower_01.fbx", "/Game/Environment/Assets/Foliage", expected_height_m=0.48, nanite=False, collision_profile="NoCollision", distance_field_scale=0.0),
         MeshSpec("Staging/Meshes/Foliage/SM_Groundcover_Reed_01.fbx", "/Game/Environment/Assets/Foliage", expected_height_m=1.50, nanite=False, collision_profile="NoCollision", distance_field_scale=0.0),
         MeshSpec("Staging/Meshes/Foliage/SM_Groundcover_Shrub_01.fbx", "/Game/Environment/Assets/Foliage", expected_height_m=1.20, nanite=False, collision_profile="NoCollision", distance_field_scale=0.0),
-        # ART-007 Rocks, Cliffs & Scree (6 variants: Nanite OFF, LOD1 ~45%, LOD2 ~18%, preserve UCX_, MurimTerrain, MDF=1.0 for boulder foam collars)
-        MeshSpec("Staging/Meshes/Rocks/SM_Rock_Cliff_01.fbx", "/Game/Environment/Assets/Rocks", expected_height_m=20.0, nanite=False, generate_lods=True, collision_profile="MurimTerrain", preserve_custom_collision=True),
-        MeshSpec("Staging/Meshes/Rocks/SM_Rock_Cliff_02.fbx", "/Game/Environment/Assets/Rocks", expected_height_m=14.0, nanite=False, generate_lods=True, collision_profile="MurimTerrain", preserve_custom_collision=True),
-        MeshSpec("Staging/Meshes/Rocks/SM_Rock_Boulder_01.fbx", "/Game/Environment/Assets/Rocks", expected_height_m=3.2, nanite=False, generate_lods=True, collision_profile="MurimTerrain", preserve_custom_collision=True),
-        MeshSpec("Staging/Meshes/Rocks/SM_Rock_Boulder_02.fbx", "/Game/Environment/Assets/Rocks", expected_height_m=1.9, nanite=False, generate_lods=True, collision_profile="MurimTerrain", preserve_custom_collision=True),
-        MeshSpec("Staging/Meshes/Rocks/SM_Rock_Scree_01.fbx", "/Game/Environment/Assets/Rocks", expected_height_m=3.5, nanite=False, generate_lods=True, collision_profile="MurimTerrain", preserve_custom_collision=True),
-        MeshSpec("Staging/Meshes/Rocks/SM_Rock_Scree_02.fbx", "/Game/Environment/Assets/Rocks", expected_height_m=2.2, nanite=False, generate_lods=True, collision_profile="MurimTerrain", preserve_custom_collision=True),
-        # ART-017 Woodland Floor Debris & Shoreline Cobbles (distance_field_scale=0.0 on small cobbles/ferns/stones so shallow cobbles never trigger MDF whitewater!)
+        # ART-007 Rocks, Cliffs & Scree (6 variants: Nanite ON per DEC-057, preserve UCX_, MurimTerrain, MDF=1.0 for boulder foam collars)
+        MeshSpec("Staging/Meshes/Rocks/SM_Rock_Cliff_01.fbx", "/Game/Environment/Assets/Rocks", expected_height_m=20.0, nanite=True, generate_lods=False, collision_profile="MurimTerrain", preserve_custom_collision=True),
+        MeshSpec("Staging/Meshes/Rocks/SM_Rock_Cliff_02.fbx", "/Game/Environment/Assets/Rocks", expected_height_m=14.0, nanite=True, generate_lods=False, collision_profile="MurimTerrain", preserve_custom_collision=True),
+        MeshSpec("Staging/Meshes/Rocks/SM_Rock_Boulder_01.fbx", "/Game/Environment/Assets/Rocks", expected_height_m=3.2, nanite=True, generate_lods=False, collision_profile="MurimTerrain", preserve_custom_collision=True),
+        MeshSpec("Staging/Meshes/Rocks/SM_Rock_Boulder_02.fbx", "/Game/Environment/Assets/Rocks", expected_height_m=1.9, nanite=True, generate_lods=False, collision_profile="MurimTerrain", preserve_custom_collision=True),
+        MeshSpec("Staging/Meshes/Rocks/SM_Rock_Scree_01.fbx", "/Game/Environment/Assets/Rocks", expected_height_m=3.5, nanite=True, generate_lods=False, collision_profile="MurimTerrain", preserve_custom_collision=True, distance_field_scale=0.0),
+        MeshSpec("Staging/Meshes/Rocks/SM_Rock_Scree_02.fbx", "/Game/Environment/Assets/Rocks", expected_height_m=2.2, nanite=True, generate_lods=False, collision_profile="MurimTerrain", preserve_custom_collision=True, distance_field_scale=0.0),
+        # ART-017 Woodland Floor Debris & Shoreline Cobbles (Nanite ON for solid props per DEC-057; distance_field_scale=0.0 so cobbles/logs never trigger MDF foam!)
         MeshSpec("Staging/Meshes/Debris/SM_Debris_Fern_01.fbx", "/Game/Environment/Assets/Debris", expected_height_m=0.65, nanite=False, collision_profile="NoCollision", distance_field_scale=0.0),
-        MeshSpec("Staging/Meshes/Debris/SM_Debris_FallenLog_01.fbx", "/Game/Environment/Assets/Debris", expected_height_m=0.75, nanite=False, collision_profile="MurimTerrain", preserve_custom_collision=True),
-        MeshSpec("Staging/Meshes/Debris/SM_Debris_GroundStone_01.fbx", "/Game/Environment/Assets/Debris", expected_height_m=0.55, nanite=False, collision_profile="NoCollision", distance_field_scale=0.0),
-        MeshSpec("Staging/Meshes/Debris/SM_Debris_CobbleScatter_01.fbx", "/Game/Environment/Assets/Debris", expected_height_m=0.28, nanite=False, collision_profile="NoCollision", distance_field_scale=0.0),
+        MeshSpec("Staging/Meshes/Debris/SM_Debris_FallenLog_01.fbx", "/Game/Environment/Assets/Debris", expected_height_m=0.75, nanite=True, generate_lods=False, collision_profile="MurimTerrain", preserve_custom_collision=True, distance_field_scale=0.0),
+        MeshSpec("Staging/Meshes/Debris/SM_Debris_GroundStone_01.fbx", "/Game/Environment/Assets/Debris", expected_height_m=0.55, nanite=True, generate_lods=False, collision_profile="NoCollision", distance_field_scale=0.0),
+        MeshSpec("Staging/Meshes/Debris/SM_Debris_CobbleScatter_01.fbx", "/Game/Environment/Assets/Debris", expected_height_m=0.28, nanite=True, generate_lods=False, collision_profile="NoCollision", distance_field_scale=0.0),
         # ART-018 Calm-Pool Aquatic Flora (distance_field_scale=0.0 so lily pads & submerged rushes never trigger whitewater foam!)
         MeshSpec("Staging/Meshes/Aquatic/SM_Aquatic_WaterLily_01.fbx", "/Game/Environment/Assets/Aquatic", expected_height_m=0.22, nanite=False, collision_profile="NoCollision", distance_field_scale=0.0),
         MeshSpec("Staging/Meshes/Aquatic/SM_Aquatic_SubmergedRush_01.fbx", "/Game/Environment/Assets/Aquatic", expected_height_m=0.40, nanite=False, collision_profile="NoCollision", distance_field_scale=0.0),
@@ -427,6 +429,11 @@ def import_textures(specs: List[TextureSpec]) -> List[str]:
                 tex.set_editor_property("do_scale_mips_for_alpha_coverage", True)
             except Exception:  # noqa: BLE001
                 pass
+        else:
+            try:
+                tex.set_editor_property("do_scale_mips_for_alpha_coverage", False)
+            except Exception:  # noqa: BLE001
+                pass
 
         if not unreal.EditorAssetLibrary.save_loaded_asset(tex, only_if_is_dirty=False):
             errors.append(f"Failed to save Texture2D: {asset_path}")
@@ -464,7 +471,7 @@ def _build_fbx_import_options(spec: MeshSpec) -> unreal.FbxImportUI:
 
 
 def _configure_mesh_lods(sm_sub: unreal.StaticMeshEditorSubsystem, mesh: unreal.StaticMesh) -> None:
-    """Configure deterministic LOD0 (100%), LOD1 (~45%), LOD2 (~18%) on trees, willows, bamboo & rocks."""
+    """Configure deterministic 4-tier LOD0..LOD3 (100% / 62% / 34% / 18%) on trees, willows, pines & bamboo (DEC-057)."""
     lod_options = unreal.StaticMeshReductionOptions()
     lod_options.auto_compute_lod_screen_size = False
 
@@ -473,15 +480,42 @@ def _configure_mesh_lods(sm_sub: unreal.StaticMeshEditorSubsystem, mesh: unreal.
     lod0.screen_size = 1.0
 
     lod1 = unreal.StaticMeshReductionSettings()
-    lod1.percent_triangles = 0.45
-    lod1.screen_size = 0.35
+    lod1.percent_triangles = 0.62
+    lod1.screen_size = 0.28
 
     lod2 = unreal.StaticMeshReductionSettings()
-    lod2.percent_triangles = 0.18
-    lod2.screen_size = 0.12
+    lod2.percent_triangles = 0.34
+    lod2.screen_size = 0.11
 
-    lod_options.reduction_settings = [lod0, lod1, lod2]
+    lod3 = unreal.StaticMeshReductionSettings()
+    lod3.percent_triangles = 0.18
+    lod3.screen_size = 0.045
+
+    lod_options.reduction_settings = [lod0, lod1, lod2, lod3]
     sm_sub.set_lods(mesh, lod_options)
+
+
+def update_existing_mesh_lods(specs: List[MeshSpec]) -> List[str]:
+    """Update LOD chains in-place on already-imported non-Nanite foliage meshes while preserving materials & collision."""
+    sm_sub = unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem)
+    errors: List[str] = []
+    updated = 0
+    for spec in specs:
+        if not spec.generate_lods or spec.nanite:
+            continue
+        asset_name = Path(spec.src_rel).stem
+        asset_path = f"{spec.dest_dir}/{asset_name}"
+        mesh = unreal.EditorAssetLibrary.load_asset(asset_path)
+        if not mesh or not isinstance(mesh, unreal.StaticMesh):
+            errors.append(f"Missing StaticMesh for LOD update: {asset_path}")
+            continue
+        _configure_mesh_lods(sm_sub, mesh)
+        if not unreal.EditorAssetLibrary.save_loaded_asset(mesh, only_if_is_dirty=False):
+            errors.append(f"Failed to save StaticMesh LOD update: {asset_path}")
+        else:
+            updated += 1
+    unreal.log(f"[ARCH-006] Updated 4-tier LOD chains on {updated} foliage StaticMesh asset(s) ({len(errors)} error(s)).")
+    return errors
 
 
 def _enforce_lod0_build_settings(
@@ -532,6 +566,11 @@ def import_meshes(specs: List[MeshSpec]) -> List[str]:
         if unreal.EditorAssetLibrary.does_asset_exist(asset_path):
             existing = unreal.EditorAssetLibrary.load_asset(asset_path)
             if existing and isinstance(existing, unreal.StaticMesh):
+                if spec.nanite:
+                    prev_nanite = sm_sub.get_nanite_settings(existing)
+                    if prev_nanite.enabled:
+                        prev_nanite.enabled = False
+                        sm_sub.set_nanite_settings(existing, prev_nanite, apply_changes=True)
                 aid = existing.get_editor_property("asset_import_data")
                 if aid is not None and isinstance(aid, unreal.FbxStaticMeshImportData):
                     aid.set_editor_property("import_uniform_scale", 0.01)
@@ -544,6 +583,9 @@ def import_meshes(specs: List[MeshSpec]) -> List[str]:
                     aid.set_editor_property("build_nanite", spec.nanite)
                 else:
                     existing.set_editor_property("asset_import_data", opts.static_mesh_import_data)
+            aid = None
+            existing = None
+            gc.collect()
 
         task = unreal.AssetImportTask()
         task.filename = str(src_path)
@@ -683,15 +725,33 @@ def import_fonts(specs: List[FontSpec]) -> List[str]:
 
 
 def main() -> int:
+    # Unload any startup map (e.g. L_HomeValley) before replacing Nanite StaticMesh assets so active FScene
+    # proxies never hold non-zero UObject refcounts during AssetTools.import_asset_tasks(replace_existing=True).
+    try:
+        les = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
+        if les is not None:
+            les.load_level("/Engine/Maps/Templates/Template_Default")
+        unreal.SystemLibrary.collect_garbage()
+    except Exception:  # noqa: BLE001
+        pass
+
     include_ui = ("--include-ui" in sys.argv) or (os.environ.get("MURIM_INCLUDE_UI", "").strip() == "1")
     meshes_only = ("--meshes-only" in sys.argv) or (os.environ.get("MURIM_MESHES_ONLY", "").strip() == "1")
+    textures_only = ("--textures-only" in sys.argv) or (os.environ.get("MURIM_TEXTURES_ONLY", "").strip() == "1")
+    lods_only = ("--lods-only" in sys.argv) or (os.environ.get("MURIM_LODS_ONLY", "").strip() == "1")
     textures, meshes, fonts = build_manifests(include_ui=include_ui)
+    if lods_only:
+        errs = update_existing_mesh_lods(meshes)
+        return 1 if errs else 0
     if meshes_only:
         textures = []
         fonts = []
+    elif textures_only:
+        meshes = []
+        fonts = []
     total_expected = len(textures) + len(meshes) + len(fonts)
     unreal.log(
-        f"[ARCH-006] Starting headless UE5 batch import (include_ui={include_ui}, meshes_only={meshes_only}): "
+        f"[ARCH-006] Starting headless UE5 batch import (include_ui={include_ui}, meshes_only={meshes_only}, textures_only={textures_only}): "
         f"{len(textures)} textures, {len(meshes)} meshes, {len(fonts)} fonts ({total_expected} items)."
     )
 

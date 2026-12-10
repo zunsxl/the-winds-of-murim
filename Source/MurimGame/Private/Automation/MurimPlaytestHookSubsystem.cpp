@@ -182,26 +182,16 @@ void UMurimPlaytestHookSubsystem::Deinitialize()
 		FlushRenderingCommands();
 	}
 	Removed.Tracker.Reset();
-	UnbindScreenshotDelegate();
 	if (bWaitingForScreenshot && FScreenshotRequest::IsScreenshotRequested())
 	{
 		FScreenshotRequest::Reset();
 	}
-	bWaitingForScreenshot = false;
-	bScreenshotCallbackCompleted = false;
-	bCursorHiddenForCapture = false;
-	bScriptCursorHidden = true;
-	bMotionPairPendingWait = false;
-	bMotionPairPendingSecondCapture = false;
-	PendingMotionPairSecondPath.Reset();
-	PendingScreenshotPath.Reset();
+	ResetScriptRunState();
 	WorkingBitmap.Reset();
 	WorkingPngBytes.Reset();
 	UiHookHandler.Unbind();
 	UnregisterConsoleCommands();
 	CVarRenderThreadIncludesWaits = nullptr;
-	Steps.Reset();
-	AssertionLogLines.Reset();
 #endif
 	Super::Deinitialize();
 }
@@ -386,6 +376,7 @@ void UMurimPlaytestHookSubsystem::ParseCommandLineFlags()
 	FString ScriptRel;
 	if (FParse::Value(CmdLine, TEXT("PlaytestScript="), ScriptRel))
 	{
+		GAreScreenMessagesEnabled = false;
 		LoadPlaytestScriptFromFile(ScriptRel);
 	}
 }
@@ -441,7 +432,7 @@ void UMurimPlaytestHookSubsystem::UnregisterConsoleCommands()
 	ConsoleCommands.Reset();
 }
 
-bool UMurimPlaytestHookSubsystem::LoadPlaytestScriptFromFile(const FString& RelativeOrTestPath)
+void UMurimPlaytestHookSubsystem::ResetScriptRunState()
 {
 	UnbindScreenshotDelegate();
 	Steps.Reset();
@@ -457,13 +448,20 @@ bool UMurimPlaytestHookSubsystem::LoadPlaytestScriptFromFile(const FString& Rela
 	bScreenshotCallbackCompleted = false;
 	bCursorHiddenForCapture = false;
 	bScriptCursorHidden = true;
+	bAllowLiveEdgePanDuringScript = false;
+	bMeasurePerfUnthrottled = false;
+	bHasExpectedFocusPose = false;
 	bMotionPairPendingWait = false;
 	bMotionPairPendingSecondCapture = false;
 	PendingMotionPairSecondPath.Reset();
 	ScreenshotTimeoutFrames = 0;
 	FramesSinceVisualOverride = 0;
 	PendingScreenshotPath.Reset();
+}
 
+bool UMurimPlaytestHookSubsystem::LoadPlaytestScriptFromFile(const FString& RelativeOrTestPath)
+{
+	ResetScriptRunState();
 	const FString SafeRel = RelativeOrTestPath.Replace(TEXT(".."), TEXT(""));
 	const FString FullPath = FPaths::IsRelative(SafeRel) ? FPaths::Combine(FPaths::ProjectDir(), SafeRel) : SafeRel;
 
@@ -473,6 +471,12 @@ bool UMurimPlaytestHookSubsystem::LoadPlaytestScriptFromFile(const FString& Rela
 	{
 		UE_LOG(LogMurimGame, Warning, TEXT("Playtest script failed to load (%s)."), *Warning);
 		return false;
+	}
+
+	FString ScriptKind;
+	if (Root->TryGetStringField(TEXT("kind"), ScriptKind) && ScriptKind.Equals(TEXT("Measure"), ESearchCase::IgnoreCase))
+	{
+		bMeasurePerfUnthrottled = true;
 	}
 
 	const TArray<TSharedPtr<FJsonValue>>* StepsArr = nullptr;
@@ -545,6 +549,16 @@ void UMurimPlaytestHookSubsystem::AdvanceScript(float DeltaTime)
 	if (!bScriptRunning)
 	{
 		return;
+	}
+	if (bMeasurePerfUnthrottled)
+	{
+		if (IConsoleVariable* VSyncCVar = IConsoleManager::Get().FindConsoleVariable(TEXT("r.VSync")))
+		{
+			if (VSyncCVar->GetInt() != 0)
+			{
+				VSyncCVar->Set(0, ECVF_SetByCode);
+			}
+		}
 	}
 	if (bScriptCursorHidden && !bCursorHiddenForCapture)
 	{
@@ -662,27 +676,29 @@ bool UMurimPlaytestHookSubsystem::DispatchSessionStep(const FMurimPlaytestStep& 
 	{
 		return false;
 	}
-	if (Step.Op == TEXT("start_session"))
+	if (Step.Op == TEXT("start_session") || Step.Op == TEXT("return_to_title"))
 	{
-		GM->StartNewSession();
+		if (Step.Op == TEXT("start_session"))
+		{
+			GM->StartNewSession();
+		}
+		else
+		{
+			GM->ReturnToTitle();
+		}
+		bHasExpectedFocusPose = false;
+		if (bScriptCursorHidden)
+		{
+			ApplyCaptureCursorHidden(true);
+		}
 		FramesSinceVisualOverride = 0;
 		return true;
 	}
-	if (Step.Op == TEXT("return_to_title"))
+	if (Step.Op == TEXT("open_pause_menu") || Step.Op == TEXT("close_pause_menu") || Step.Op == TEXT("toggle_hud"))
 	{
-		GM->ReturnToTitle();
-		FramesSinceVisualOverride = 0;
-		return true;
-	}
-	if (Step.Op == TEXT("open_pause_menu"))
-	{
-		GM->OpenPauseMenu();
-		FramesSinceVisualOverride = 0;
-		return true;
-	}
-	if (Step.Op == TEXT("close_pause_menu"))
-	{
-		GM->ClosePauseMenu();
+		if (Step.Op == TEXT("open_pause_menu")) { GM->OpenPauseMenu(); }
+		else if (Step.Op == TEXT("close_pause_menu")) { GM->ClosePauseMenu(); }
+		else { GM->ToggleHudVisibility(); }
 		FramesSinceVisualOverride = 0;
 		return true;
 	}
@@ -692,12 +708,6 @@ bool UMurimPlaytestHookSubsystem::DispatchSessionStep(const FMurimPlaytestStep& 
 		                                     ? EMurimModalCaller::TitleScreen
 		                                     : EMurimModalCaller::PauseMenu;
 		GM->OpenSettingsModal(Caller);
-		FramesSinceVisualOverride = 0;
-		return true;
-	}
-	if (Step.Op == TEXT("toggle_hud"))
-	{
-		GM->ToggleHudVisibility();
 		FramesSinceVisualOverride = 0;
 		return true;
 	}
@@ -778,13 +788,21 @@ bool UMurimPlaytestHookSubsystem::DispatchCameraStep(const FMurimPlaytestStep& S
 				CamMgr->SetGameCameraCutThisFrame();
 			}
 		}
-		RemainingWaitFrames = FMath::Max(RemainingWaitFrames, 12);
+		if (bScriptCursorHidden)
+		{
+			ApplyCaptureCursorHidden(true);
+		}
+		bHasExpectedFocusPose = true;
+		ExpectedFocusXCm = Rig->GetPose().FocusXCm;
+		ExpectedFocusYCm = Rig->GetPose().FocusYCm;
+		RemainingWaitFrames = FMath::Max(RemainingWaitFrames, 14);
 		FramesSinceVisualOverride = 0;
 		return true;
 	}
 	if (Step.Op == TEXT("home_reset"))
 	{
 		Rig->RequestHomeTransition();
+		bHasExpectedFocusPose = false;
 		FramesSinceVisualOverride = 0;
 		return true;
 	}
@@ -809,12 +827,10 @@ bool UMurimPlaytestHookSubsystem::DispatchInputStep(const FMurimPlaytestStep& St
 	}
 	if (Step.Op == TEXT("set_resolution"))
 	{
-		const int32 TargetW = FMath::Max(1280, Step.Width);
-		const int32 TargetH = FMath::Max(720, Step.Height);
 		if (UMurimUserSettings* Settings = UMurimUserSettings::Get())
 		{
-			Settings->ApplyDisplaySettings(EMurimWindowModeOption::Windowed, TargetW, TargetH,
-			                               Settings->IsVSyncEnabled());
+			Settings->ApplyDisplaySettings(EMurimWindowModeOption::Windowed, FMath::Max(1280, Step.Width),
+			                               FMath::Max(720, Step.Height), Settings->IsVSyncEnabled());
 		}
 		FramesSinceVisualOverride = 0;
 		return true;
@@ -829,31 +845,22 @@ bool UMurimPlaytestHookSubsystem::DispatchInputStep(const FMurimPlaytestStep& St
 	{
 		return false;
 	}
-	if (Step.Op == TEXT("inject_key"))
+	if (Step.Op == TEXT("inject_key") || Step.Op == TEXT("inject_mouse_drag"))
 	{
-		PC->InjectSyntheticKeyAxis(Step.Forward, Step.Right, Step.YawAxis, Step.PitchAxis, Step.bFlag);
+		bHasExpectedFocusPose = false;
+		if (Step.Op == TEXT("inject_key"))
+		{
+			PC->InjectSyntheticKeyAxis(Step.Forward, Step.Right, Step.YawAxis, Step.PitchAxis, Step.bFlag);
+		}
+		else
+		{
+			PC->InjectSyntheticMouseDrag(Step.Speed == 1, Step.Speed == 2, FVector2D(Step.X, Step.Y));
+		}
 		return true;
 	}
-	if (Step.Op == TEXT("inject_wheel"))
-	{
-		PC->InjectSyntheticWheelNotches(Step.WheelNotches);
-		return true;
-	}
-	if (Step.Op == TEXT("inject_mouse_drag"))
-	{
-		PC->InjectSyntheticMouseDrag(Step.Speed == 1, Step.Speed == 2, FVector2D(Step.X, Step.Y));
-		return true;
-	}
-	if (Step.Op == TEXT("set_pointer_over_hud"))
-	{
-		PC->SetPointerOverHud(Step.bFlag);
-		return true;
-	}
-	if (Step.Op == TEXT("simulate_focus"))
-	{
-		PC->SimulateApplicationFocusChanged(Step.bFlag);
-		return true;
-	}
+	if (Step.Op == TEXT("inject_wheel")) { PC->InjectSyntheticWheelNotches(Step.WheelNotches); return true; }
+	if (Step.Op == TEXT("set_pointer_over_hud")) { PC->SetPointerOverHud(Step.bFlag); return true; }
+	if (Step.Op == TEXT("simulate_focus")) { PC->SimulateApplicationFocusChanged(Step.bFlag); return true; }
 	return false;
 }
 
@@ -1173,6 +1180,8 @@ void UMurimPlaytestHookSubsystem::FinalizeScriptRun(bool bAllPassed)
 	bWaitingForScreenshot = false;
 	PendingScreenshotPath.Reset();
 	bScriptRunning = false;
+	bAllowLiveEdgePanDuringScript = false;
+	bHasExpectedFocusPose = false;
 	bScriptPassed = bAllPassed;
 	if (bDevLogEnabled)
 	{
@@ -1267,6 +1276,12 @@ FString UMurimPlaytestHookSubsystem::BuildSanitizedTelemetryJson(const FString& 
 		Root->SetNumberField(TEXT("armLengthCm"), Pose.ArmLengthCm);
 		Root->SetNumberField(TEXT("effectivePitchDeg"), Pose.EffectivePitchDeg);
 		Root->SetNumberField(TEXT("minEyeClearanceCm"), Rig->GetLastMeasuredEyeClearanceCm());
+		if (bHasExpectedFocusPose)
+		{
+			const double Dx = Pose.FocusXCm - ExpectedFocusXCm;
+			const double Dy = Pose.FocusYCm - ExpectedFocusYCm;
+			Root.Get().SetNumberField(TEXT("focusDriftCm"), FMath::Sqrt(Dx * Dx + Dy * Dy));
+		}
 	}
 	if (const AMurimPlayerController* PC = ResolvePlayerController())
 	{

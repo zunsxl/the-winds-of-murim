@@ -11,6 +11,7 @@ class ADirectionalLight;
 class AExponentialHeightFog;
 class AMurimCameraRig;
 class ASkyLight;
+class IConsoleVariable;
 class ULocalFogVolumeComponent;
 class UMaterialParameterCollection;
 class UMaterialParameterCollectionInstance;
@@ -136,6 +137,7 @@ private:
 	void BindWorldActor(AActor* Actor);
 	void BuildMpcSnapshot();
 	void PushSnapshotToMpc();
+	void DriveBuriedGrassCulling();
 	void UpdateLightingAndVfx();
 	void DriveLocalFogVolumes(float DayWeight, float DawnWeight, float DuskWeight, float NightWeight);
 	void UpdateVfxLocation(UNiagaraComponent* Comp, const FVector& TargetLoc) const;
@@ -188,6 +190,8 @@ private:
 	TWeakObjectPtr<UNiagaraComponent> CachedWindGustVfx;
 	TArray<TWeakObjectPtr<ULocalFogVolumeComponent>> CachedLocalFogVolumes;
 	FLocalFogCacheState CachedLocalFogState;
+	IConsoleVariable* CachedGrassCullScaleCVar = nullptr;
+	float LastPushedGrassCullScale = -1.0f;
 	uint64 LocalFogDirtyUpdateCount = 0;
 
 	FMurimMpcParameterSnapshot CachedMpcSnapshot;

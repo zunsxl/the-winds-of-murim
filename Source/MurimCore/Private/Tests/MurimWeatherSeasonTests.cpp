@@ -320,6 +320,15 @@ bool FMurimWeatherT11Test::RunTest(const FString& Parameters)
 	TestEqual(TEXT("T-CORE-11 Entered Winter"), static_cast<uint8>(AutumnClock.GetSeason()), static_cast<uint8>(EMurimSeason::Winter));
 	TestEqual(TEXT("T-CORE-11 PuddleFill reaches 0.0 in Winter"), WinterRolloverWeather.GetSnapshot().PuddleFill, 0.0);
 
+	FMurimClockModel WinterClearClock = MakeClockAt(1, 3, 4, 1100);
+	WinterClearClock.SetPaused(true);
+	FMurimWeatherSeasonModel WinterClearWeather(FMurimWeatherConfig{}, 20260101ULL);
+	WinterClearWeather.ForceWeatherImmediate(EMurimWeatherState::Clear);
+	WinterClearWeather.SyncAfterClockOverride(WinterClearClock);
+	TestTrue(TEXT("T-CORE-11 Winter Clear SyncAfterClockOverride enforces ambient SnowCover floor"),
+	         FMath::IsNearlyEqual(WinterClearWeather.GetSnapshot().SnowCover,
+	                              FMurimWeatherConfig{}.SnowWinterAmbientFloorMax, 1e-6));
+
 	// 2. MorningMistWeight: 1.0 in Spring-Autumn Clear Tick 600, 0.0 in Winter Clear Tick 600 & 07:30 launch
 	for (int32 SeasonIdx = 0; SeasonIdx < 4; ++SeasonIdx)
 	{

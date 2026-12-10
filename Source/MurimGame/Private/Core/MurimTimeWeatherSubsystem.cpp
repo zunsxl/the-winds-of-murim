@@ -13,6 +13,7 @@
 #include "Engine/SkyLight.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "HAL/IConsoleManager.h"
 #include "Materials/MaterialParameterCollection.h"
 #include "Materials/MaterialParameterCollectionInstance.h"
 #include "Misc/CoreDelegates.h"
@@ -245,23 +246,23 @@ void ApplyDirectionalLight(ADirectionalLight* Light, const FMurimVec3& RawDir, c
 
 FFogTargetParams ComputeFogParams(const FTimePhaseWeights& W, const FMurimMpcParameterSnapshot& Mpc)
 {
-	const FLinearColor DayFogCol(0.72f, 0.80f, 0.90f, 1.0f);
-	const FLinearColor DawnFogCol(0.86f, 0.72f, 0.62f, 1.0f);
-	const FLinearColor DuskFogCol(0.82f, 0.64f, 0.54f, 1.0f);
-	const FLinearColor NightFogCol(0.085f, 0.092f, 0.110f, 1.0f);
+	const FLinearColor DayFogCol(0.74f, 0.82f, 0.91f, 1.0f);
+	const FLinearColor DawnFogCol(0.76f, 0.81f, 0.88f, 1.0f);
+	const FLinearColor DuskFogCol(0.84f, 0.76f, 0.72f, 1.0f);
+	const FLinearColor NightFogCol(0.088f, 0.098f, 0.122f, 1.0f);
 
 	FFogTargetParams ClearFog;
-	ClearFog.Density = 0.0028f * W.Day + 0.0040f * W.Twilight + 0.0028f * W.Night;
+	ClearFog.Density = 0.0020f * W.Day + 0.0026f * W.Twilight + 0.0024f * W.Night;
 	ClearFog.StartDistance = 18000.0f;
-	ClearFog.MaxOpacity = 0.42f * W.Day + 0.48f * W.Twilight + 0.36f * W.Night;
+	ClearFog.MaxOpacity = 0.36f * W.Day + 0.38f * W.Twilight + 0.34f * W.Night;
 	ClearFog.Color = DayFogCol * W.Day + DawnFogCol * W.Dawn + DuskFogCol * W.Dusk + NightFogCol * W.Night;
 
 	const float MorningMist = FMath::Clamp(Mpc.MorningMistWeight, 0.0f, 1.0f);
 	if (MorningMist > 0.001f)
 	{
-		ClearFog.Density += 0.0022f * MorningMist;
+		ClearFog.Density += 0.0014f * MorningMist;
 		ClearFog.StartDistance = FMath::Lerp(ClearFog.StartDistance, 14000.0f, MorningMist);
-		ClearFog.MaxOpacity = FMath::Lerp(ClearFog.MaxOpacity, 0.36f, MorningMist);
+		ClearFog.MaxOpacity = FMath::Lerp(ClearFog.MaxOpacity, 0.30f, MorningMist);
 	}
 
 	const float RainW = FMath::Clamp(Mpc.RainIntensity, 0.0f, 1.0f);
@@ -288,7 +289,8 @@ FFogTargetParams ComputeFogParams(const FTimePhaseWeights& W, const FMurimMpcPar
 	const FLinearColor RainCol(0.62f, 0.70f, 0.80f, 1.0f);
 	const FLinearColor SnowCol(0.84f, 0.89f, 0.96f, 1.0f);
 	const FLinearColor BaseWeatherCol = (MistCol * MistW + RainCol * RainW + SnowCol * SnowW) * InvSum;
-	WeatherFog.Color = FMath::Lerp(BaseWeatherCol, NightFogCol, 0.80f * W.Night);
+	const FLinearColor NightWeatherCol(0.14f, 0.17f, 0.23f, 1.0f);
+	WeatherFog.Color = FMath::Lerp(BaseWeatherCol, NightWeatherCol, 0.72f * W.Night);
 
 	const float BlendAlpha = FMath::Clamp(WeatherSum, 0.0f, 1.0f);
 	FFogTargetParams Out;
@@ -304,12 +306,12 @@ void DriveCelestialLights(ADirectionalLight* SunLight, ADirectionalLight* MoonLi
                           const FMurimMpcParameterSnapshot& Mpc)
 {
 	const FWeatherBlendWeights WB = ComputeWeatherBlendWeights(Mpc);
-	const FLinearColor DayColor(1.00f, 0.96f, 0.89f, 1.0f);
-	const FLinearColor DawnColor(1.00f, 0.81f, 0.54f, 1.0f);
-	const FLinearColor DuskColor(1.00f, 0.74f, 0.46f, 1.0f);
+	const FLinearColor DayColor(1.00f, 0.97f, 0.91f, 1.0f);
+	const FLinearColor DawnColor(1.00f, 0.90f, 0.74f, 1.0f);
+	const FLinearColor DuskColor(1.00f, 0.82f, 0.60f, 1.0f);
 	const FLinearColor ClearSunColor =
 	    (W.SunUp > 0.001f) ? (DayColor * W.Day + DawnColor * W.Dawn + DuskColor * W.Dusk) * (1.0f / W.SunUp) : DayColor;
-	const float ClearSunIntensity = 8.2f * W.Day + 6.2f * W.Dawn + 6.0f * W.Dusk;
+	const float ClearSunIntensity = 8.4f * W.Day + 7.2f * W.Dawn + 6.8f * W.Dusk;
 
 	const FLinearColor OvercastSunColor = FLinearColor(0.82f, 0.89f, 0.98f, 1.0f) * WB.PlainOvercastBlend +
 	                                      FLinearColor(0.84f, 0.89f, 0.96f, 1.0f) * WB.RainBlend +
@@ -327,10 +329,10 @@ void DriveCelestialLights(ADirectionalLight* SunLight, ADirectionalLight* MoonLi
 	SunParams.BloomMaxBrightness = 1.85f;
 	SunParams.BloomThreshold = 0.42f;
 	SunParams.BloomTint =
-	    (FLinearColor(1.00f, 0.86f, 0.64f, 1.0f) * W.Twilight + FLinearColor(1.00f, 0.96f, 0.84f, 1.0f) * (1.0f - W.Twilight))
+	    (FLinearColor(1.00f, 0.92f, 0.78f, 1.0f) * W.Twilight + FLinearColor(1.00f, 0.97f, 0.88f, 1.0f) * (1.0f - W.Twilight))
 	        .ToFColor(true);
 	SunParams.OcclusionMaskDarkness = FMath::Lerp(0.75f, 0.46f, Sunbeam);
-	SunParams.VolumetricScatteringIntensity = 1.55f + 0.95f * W.Twilight;
+	SunParams.VolumetricScatteringIntensity = 1.55f + 0.75f * W.Twilight;
 	SunParams.SpecularScale = 1.0f;
 	if (W.SunUp > 0.001f)
 	{
@@ -347,12 +349,12 @@ void DriveCelestialLights(ADirectionalLight* SunLight, ADirectionalLight* MoonLi
 	}
 	ApplyDirectionalLight(SunLight, Snapshot.SunDirection, SunParams);
 
-	const float MoonWeatherScale = FMath::Lerp(1.0f, 0.50f, WB.EffectiveLightAlpha);
+	const float MoonWeatherScale = FMath::Lerp(1.0f, 0.68f, WB.EffectiveLightAlpha);
 	FDirLightDriveParams MoonParams;
 	MoonParams.Color = FLinearColor(0.84f, 0.90f, 1.00f, 1.0f);
-	MoonParams.Intensity = 1.54f * W.Night * MoonWeatherScale;
-	MoonParams.SpecularScale = 3.00f;
-	MoonParams.VolumetricScatteringIntensity = 0.0f;
+	MoonParams.Intensity = 1.52f * W.Night * MoonWeatherScale;
+	MoonParams.SpecularScale = 3.15f;
+	MoonParams.VolumetricScatteringIntensity = 0.95f * W.Night;
 	MoonParams.MinUpZ = (W.Night > 0.001f) ? 0.44f : -1.0f; // [26.1, 32.7] deg elevation for crisp water specular
 	MoonParams.MaxUpZ = (W.Night > 0.001f) ? 0.54f : 1.0f;
 	MoonParams.bAllowAtmosphereSunLight = false;
@@ -399,8 +401,8 @@ void DriveSkyLightAndFog(ASkyLight* SkyLightActor, AExponentialHeightFog* FogAct
 			    FMath::Clamp((Mpc.MistDensity - 0.05f) / 0.80f, 0.0f, 1.0f),
 			    0.70f * FMath::Clamp(Mpc.MorningMistWeight, 0.0f, 1.0f));
 			const float VolExtinction =
-			    FMath::Lerp(0.62f, 1.65f, EffectiveVolMist) *
-			    FMath::Lerp(1.0f, 1.20f, W.Twilight) * FMath::Lerp(1.0f, 0.72f, W.Night);
+			    FMath::Lerp(0.42f, 1.18f, EffectiveVolMist) *
+			    FMath::Lerp(1.0f, 1.06f, W.Twilight) * FMath::Lerp(1.0f, 0.82f, W.Night);
 			FogComp->SetVolumetricFogExtinctionScale(VolExtinction);
 			FogComp->SetVolumetricFogAlbedo(Fog.Color.ToFColor(true));
 		}
@@ -433,6 +435,8 @@ void UMurimTimeWeatherSubsystem::Initialize(FSubsystemCollectionBase& Collection
 		CachedMpcAsset = LoadObject<UMaterialParameterCollection>(nullptr, MurimAssetPaths::MpcWorldState);
 	}
 
+	CachedGrassCullScaleCVar = IConsoleManager::Get().FindConsoleVariable(TEXT("grass.CullDistanceScale"));
+	LastPushedGrassCullScale = -1.0f;
 	FocusDeactivatedHandle = FCoreDelegates::ApplicationWillDeactivateDelegate.AddUObject(
 	    this, &UMurimTimeWeatherSubsystem::HandleApplicationDeactivated);
 
@@ -463,6 +467,12 @@ void UMurimTimeWeatherSubsystem::Deinitialize()
 	FCoreDelegates::ApplicationWillDeactivateDelegate.Remove(FocusDeactivatedHandle);
 	FocusDeactivatedHandle.Reset();
 
+	if (CachedGrassCullScaleCVar)
+	{
+		CachedGrassCullScaleCVar->Set(1.0f, ECVF_SetByCode);
+		CachedGrassCullScaleCVar = nullptr;
+	}
+	LastPushedGrassCullScale = -1.0f;
 	CachedMpcInstance = nullptr;
 	CachedMpcAsset = nullptr;
 	bHasPushedMpcSnapshot = false;
@@ -782,7 +792,23 @@ void UMurimTimeWeatherSubsystem::RefreshSnapshotsAndOutputs()
 {
 	BuildMpcSnapshot();
 	PushSnapshotToMpc();
+	DriveBuriedGrassCulling();
 	UpdateLightingAndVfx();
+}
+
+void UMurimTimeWeatherSubsystem::DriveBuriedGrassCulling()
+{
+	if (!CachedGrassCullScaleCVar)
+	{
+		return;
+	}
+	const float EffWinter = FMath::Max(CachedMpcSnapshot.SnowCover, CachedMpcSnapshot.FrostLevel * 0.68f);
+	const float TargetCullScale = (EffWinter >= 0.52f) ? 0.0f : 1.0f;
+	if (!FMath::IsNearlyEqual(LastPushedGrassCullScale, TargetCullScale, 1e-4f))
+	{
+		CachedGrassCullScaleCVar->Set(TargetCullScale, ECVF_SetByCode);
+		LastPushedGrassCullScale = TargetCullScale;
+	}
 }
 
 void UMurimTimeWeatherSubsystem::BuildMpcSnapshot()
@@ -909,14 +935,12 @@ void UMurimTimeWeatherSubsystem::UpdateLightingAndVfx()
 		                           FocusLoc.Z);
 		const double PrecipAltCm = FMath::Clamp(Pose.ArmLengthCm * 0.16, 1100.0, 2200.0);
 
-		// Keep ValleyMist anchored to valley/mid-slope strata, BlossomPetals to flowering groves,
-		// and Fireflies to stream/pool/bamboo corridors; track frustum for precipitation, motes, and wind gusts.
+		// Keep ValleyMist anchored to valley/mid-slope strata, BlossomPetals and SunlitMotes to canopy groves,
+		// and Fireflies to stream/pool/bamboo corridors; track frustum for precipitation and wind gusts only.
 		UpdateVfxLocation(CachedRainVfx.Get(), FVector(FocusLoc.X, FocusLoc.Y, FocusLoc.Z + 2400.0));
 		UpdateVfxLocation(CachedSnowVfx.Get(), FVector(FrustumMidXY.X, FrustumMidXY.Y, FocusLoc.Z + PrecipAltCm));
 		UpdateVfxLocation(CachedAutumnLeavesVfx.Get(),
 		                  FVector(FrustumMidXY.X, FrustumMidXY.Y, FocusLoc.Z + PrecipAltCm));
-		UpdateVfxLocation(CachedSunlitMotesVfx.Get(),
-		                  FVector(FrustumMidXY.X, FrustumMidXY.Y, FocusLoc.Z + PrecipAltCm * 0.65));
 		UpdateVfxLocation(CachedWindGustVfx.Get(), FVector(FrustumMidXY.X, FrustumMidXY.Y, FocusLoc.Z + 520.0));
 	}
 
@@ -946,15 +970,15 @@ void UMurimTimeWeatherSubsystem::DriveLocalFogVolumes(float DayWeight, float Daw
 	const float WeatherMist = FMath::Clamp((CachedMpcSnapshot.MistDensity - 0.05f) / 0.80f, 0.0f, 1.0f);
 	const float MistDrive =
 	    FMath::Max(WeatherMist, 0.70f * FMath::Clamp(CachedMpcSnapshot.MorningMistWeight, 0.0f, 1.0f));
-	const float PhaseBoost = 1.0f + 0.55f * DawnWeight + 0.45f * DuskWeight;
+	const float PhaseBoost = 1.0f + 0.35f * DawnWeight + 0.32f * DuskWeight;
 	const float RadialExt =
 	    (MistDrive > 0.0f)
-	        ? (FMath::Lerp(0.0f, 0.0115f, MistDrive) * PhaseBoost * FMath::Lerp(1.0f, 0.55f, NightWeight))
+	        ? (FMath::Lerp(0.0f, 0.0082f, MistDrive) * PhaseBoost * FMath::Lerp(1.0f, 0.78f, NightWeight))
 	        : 0.0f;
 	const float HeightExt = RadialExt * 0.50f;
 	const FLinearColor Albedo =
-	    FLinearColor(0.76f, 0.84f, 0.92f, 1.0f) * DayWeight + FLinearColor(0.92f, 0.78f, 0.66f, 1.0f) * DawnWeight +
-	    FLinearColor(0.88f, 0.70f, 0.58f, 1.0f) * DuskWeight + FLinearColor(0.18f, 0.26f, 0.42f, 1.0f) * NightWeight;
+	    FLinearColor(0.80f, 0.86f, 0.93f, 1.0f) * DayWeight + FLinearColor(0.84f, 0.87f, 0.91f, 1.0f) * DawnWeight +
+	    FLinearColor(0.88f, 0.80f, 0.74f, 1.0f) * DuskWeight + FLinearColor(0.46f, 0.54f, 0.68f, 1.0f) * NightWeight;
 
 	constexpr float Eps = 1e-4f;
 	const bool bUnchanged = CachedLocalFogState.bValid &&
@@ -1039,7 +1063,7 @@ void UMurimTimeWeatherSubsystem::UpdateNiagaraSystem(UNiagaraComponent* Comp, fl
 	}
 	if (!bShouldPause && SpawnRateScale > 0.001f && !Comp->IsActive())
 	{
-		Comp->Activate(false);
+		Comp->Activate(true);
 	}
 }
 

@@ -93,6 +93,7 @@ public:
 	bool HasForcedSeed() const { return bHasForcedSeed; }
 	uint64 GetForcedSeed() const { return ForcedSeed; }
 	bool IsScriptRunning() const { return bScriptRunning; }
+	bool ShouldSuppressLiveEdgePan() const { return bScriptRunning && !bAllowLiveEdgePanDuringScript; }
 	bool DidScriptPass() const { return bScriptPassed; }
 	int32 GetStepCount() const { return Steps.Num(); }
 
@@ -105,6 +106,7 @@ private:
 	void ParseCommandLineFlags();
 	void RegisterConsoleCommands();
 	void UnregisterConsoleCommands();
+	void ResetScriptRunState();
 	void AdvanceScript(float DeltaTime);
 	void RecordPerfSample(float DeltaTime);
 	void ExecuteCurrentStep();
@@ -130,7 +132,7 @@ private:
 	UMurimTimeWeatherSubsystem* ResolveTimeWeather() const;
 
 	static constexpr int32 InitialWarmupFrames = 15;
-	static constexpr int32 MinPostOverrideCaptureFrames = 6;
+	static constexpr int32 MinPostOverrideCaptureFrames = 14;
 	static constexpr int32 MinPostCaptureWaitFrames = 4;
 	static constexpr int32 MaxScreenshotWaitFrames = 180;
 
@@ -138,6 +140,11 @@ private:
 	bool bHasForcedSeed = false;
 	bool bCursorHiddenForCapture = false;
 	bool bScriptCursorHidden = true;
+	bool bAllowLiveEdgePanDuringScript = false;
+	bool bMeasurePerfUnthrottled = false;
+	bool bHasExpectedFocusPose = false;
+	double ExpectedFocusXCm = 0.0;
+	double ExpectedFocusYCm = 0.0;
 	uint64 ForcedSeed = 20260101ULL;
 	FString PlaytestOutDirRel = TEXT("PlaytestCaptures");
 

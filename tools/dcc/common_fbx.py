@@ -14,6 +14,7 @@ Enforces Common 3D Model Rules (v0.1.0-technical-spec.md & v0.1.0-art-remediatio
 from __future__ import annotations
 
 import math
+import struct
 import sys
 from pathlib import Path
 from typing import Callable, List, Optional, Sequence, Tuple
@@ -505,3 +506,95 @@ def add_domed_pad(
             f[tag_layer] = tag_value
             for loop, uv in zip(f.loops, uvs):
                 loop[uv_layer].uv = uv
+
+
+def load_raw3d_ply_bmesh(ply_path: Path) -> bmesh.types.BMesh:
+    """Load binary little-endian Stanford PLY (x, y, z, s, t) from ArtSource/Raw3D/ into BMesh (in meters)."""
+    raw = ply_path.read_bytes()
+    end_marker = b"end_header\n"
+    hdr_end = raw.find(end_marker)
+    if hdr_end < 0:
+        raise ValueError(f"Invalid PLY header in {ply_path.name}")
+    header_txt = raw[:hdr_end].decode("ascii", errors="replace")
+    body = raw[hdr_end + len(end_marker) :]
+
+    n_verts = 0
+    n_faces = 0
+    for line in header_txt.splitlines():
+        parts = line.strip().split()
+        if len(parts) == 3 and parts[0] == "element":
+            if parts[1] == "vertex":
+                n_verts = int(parts[2])
+            elif parts[1] == "face":
+                n_faces = int(parts[2])
+
+    bm = bmesh.new()
+    uv_layer = bm.loops.layers.uv.new("UVMap")
+    tag_layer = bm.faces.layers.int.new("RegionTag")
+
+    pos = 0
+    v_uvs: List[Tuple[float, float]] = []
+    bm_verts: List[bmesh.types.BMVert] = []
+    for _ in range(n_verts):
+        x, y, z, s, t = struct.unpack_from("<5f", body, pos)
+        pos += 20
+        bm_verts.append(bm.verts.new((x, y, z)))
+        v_uvs.append((max(0.005, min(0.995, s)), max(0.005, min(0.995, t))))
+
+    for _ in range(n_faces):
+        cnt = body[pos]
+        pos += 1
+        idxs = struct.unpack_from(f"<{cnt}i", body, pos)
+        pos += 4 * cnt
+        if cnt >= 3:
+            try:
+                f = bm.faces.new([bm_verts[i] for i in idxs])
+                f[tag_layer] = 0
+                for loop, vi in zip(f.loops, idxs):
+                    loop[uv_layer].uv = v_uvs[vi]
+            except ValueError:
+                pass
+    bm.normal_update()
+    return bm
+
+
+def export_raw3d_solid_fbx(
+    ply_path: Path,
+    mesh_name: str,
+    output_path: Path,
+    max_tris: int,
+    with_collision: bool,
+    crease_deg: float = 48.0,
+) -> None:
+    """Clean a sculpted ArtSource/Raw3D/*.ply base mesh in bpy, add optional UCX_ hull, and export UE5 FBX."""
+    reset_scene_cm()
+    bm = load_raw3d_ply_bmesh(ply_path)
+    triangulate_bmesh(bm)
+
+    hull_pts: List[Tuple[float, float, float]] = []
+    if with_collision:
+        all_pts = [(v.co.x, v.co.y, v.co.z) for v in bm.verts]
+        step = max(1, len(all_pts) // 64)
+        hull_pts = all_pts[::step]
+
+    if crease_deg > 0.0:
+        bm.normal_update()
+        sharp_edges = [
+            e for e in bm.edges
+            if len(e.link_faces) == 2 and e.calc_face_angle(0.0) > math.radians(crease_deg)
+        ]
+        if sharp_edges:
+            bmesh.ops.split_edges(bm, edges=sharp_edges)
+
+    obj = finalize_render_mesh(bm, mesh_name, "M_MurimRock", smooth_shading=True)
+    tri_count = len(obj.data.polygons)
+    zs = [v.co.z / CM_PER_M for v in obj.data.vertices]
+    max_r = max(math.hypot(v.co.x / CM_PER_M, v.co.y / CM_PER_M) for v in obj.data.vertices)
+    print(
+        f"[Raw3D->FBX] {mesh_name}: {tri_count} tris "
+        f"(Z=[{min(zs):.2f}..{max(zs):.2f}]m, R={max_r:.2f}m <= max_tris {max_tris})"
+    )
+    assert tri_count <= max_tris, f"{mesh_name} exceeded {max_tris} tris: {tri_count}"
+    if with_collision and hull_pts:
+        create_convex_collision_from_points(f"UCX_{mesh_name}_01", hull_pts)
+    export_ue5_fbx(output_path)
