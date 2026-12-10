@@ -21,8 +21,10 @@
 #include "Engine/SkyLight.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/StaticMeshActor.h"
+#include "Engine/Texture2D.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "Materials/MaterialInterface.h"
 #include "Materials/MaterialParameterCollection.h"
 #include "Misc/AutomationTest.h"
 #include "NiagaraComponent.h"
@@ -635,6 +637,293 @@ namespace
 		}
 	}
 #endif
+
+	struct FMurimTextureAuditSpecT16
+	{
+		const TCHAR* AssetPath;
+		TextureCompressionSettings Compression;
+		bool bSrgb;
+		TextureAddress Address;
+		TextureGroup Group;
+		bool bRequireAlphaChannel;
+	};
+
+	struct FMurimPbrTripletSpecT16
+	{
+		const TCHAR* Folder;
+		const TCHAR* Stem;
+		TextureAddress Address;
+		bool bPreserveDiffuseAlpha;
+	};
+
+	struct FMurimMeshSlotAuditT16
+	{
+		const TCHAR* MeshPath;
+		int32 MaxMaterials;
+	};
+
+	void VerifySingleTextureAuditT16(FAutomationTestBase& Test, const FMurimTextureAuditSpecT16& Spec)
+	{
+		const UTexture2D* Tex = LoadObject<UTexture2D>(nullptr, Spec.AssetPath);
+		Test.TestNotNull(FString::Printf(TEXT("T-ENG-16 Loaded texture %s"), Spec.AssetPath), Tex);
+		if (!Tex)
+		{
+			return;
+		}
+		Test.TestEqual(
+			FString::Printf(TEXT("T-ENG-16 %s CompressionSettings"), Spec.AssetPath),
+			static_cast<uint8>(Tex->CompressionSettings.GetValue()),
+			static_cast<uint8>(Spec.Compression));
+		Test.TestEqual(FString::Printf(TEXT("T-ENG-16 %s SRGB"), Spec.AssetPath), static_cast<bool>(Tex->SRGB), Spec.bSrgb);
+		Test.TestEqual(
+			FString::Printf(TEXT("T-ENG-16 %s AddressX"), Spec.AssetPath),
+			static_cast<uint8>(Tex->GetTextureAddressX()),
+			static_cast<uint8>(Spec.Address));
+		Test.TestEqual(
+			FString::Printf(TEXT("T-ENG-16 %s AddressY"), Spec.AssetPath),
+			static_cast<uint8>(Tex->GetTextureAddressY()),
+			static_cast<uint8>(Spec.Address));
+		Test.TestEqual(
+			FString::Printf(TEXT("T-ENG-16 %s LODGroup"), Spec.AssetPath),
+			static_cast<uint8>(Tex->LODGroup.GetValue()),
+			static_cast<uint8>(Spec.Group));
+#if WITH_EDITORONLY_DATA
+		if (Spec.bRequireAlphaChannel)
+		{
+			Test.TestFalse(
+				FString::Printf(TEXT("T-ENG-16 %s CompressionNoAlpha == false"), Spec.AssetPath),
+				static_cast<bool>(Tex->CompressionNoAlpha));
+		}
+#endif
+	}
+
+	void VerifyRestagedTexturesT16(FAutomationTestBase& Test)
+	{
+		static const FMurimPbrTripletSpecT16 Triplets[] = {
+			{TEXT("/Game/Environment/Assets/Ground"), TEXT("T_Ground_Meadow"), TA_Wrap, true},
+			{TEXT("/Game/Environment/Assets/Ground"), TEXT("T_Ground_Bench"), TA_Wrap, true},
+			{TEXT("/Game/Environment/Assets/Ground"), TEXT("T_Ground_Rock"), TA_Wrap, true},
+			{TEXT("/Game/Environment/Assets/Ground"), TEXT("T_Ground_Woodland"), TA_Wrap, true},
+			{TEXT("/Game/Environment/Assets/Ground"), TEXT("T_Ground_Streambed"), TA_Wrap, true},
+			{TEXT("/Game/Environment/Assets/Foliage"), TEXT("T_Bark_Deciduous"), TA_Wrap, false},
+			{TEXT("/Game/Environment/Assets/Foliage"), TEXT("T_Bark_Pine"), TA_Wrap, false},
+			{TEXT("/Game/Environment/Assets/Foliage"), TEXT("T_Bark_Willow"), TA_Wrap, false},
+			{TEXT("/Game/Environment/Assets/Foliage"), TEXT("T_Leaf_Deciduous"), TA_Clamp, false},
+			{TEXT("/Game/Environment/Assets/Foliage"), TEXT("T_Leaf_Pine"), TA_Clamp, false},
+			{TEXT("/Game/Environment/Assets/Foliage"), TEXT("T_Leaf_Willow"), TA_Clamp, false},
+			{TEXT("/Game/Environment/Assets/Foliage"), TEXT("T_Bamboo_CulmLeaf"), TA_Clamp, false},
+			{TEXT("/Game/Environment/Assets/Foliage"), TEXT("T_Groundcover_Atlas"), TA_Clamp, false},
+			{TEXT("/Game/Environment/Assets/Foliage"), TEXT("T_Wildflower_Atlas"), TA_Clamp, false},
+			{TEXT("/Game/Environment/Assets/Rocks"), TEXT("T_Rock_Mountain"), TA_Wrap, false},
+			{TEXT("/Game/Environment/Assets/Debris"), TEXT("T_Woodland_Debris"), TA_Clamp, false},
+			{TEXT("/Game/Environment/Assets/Aquatic"), TEXT("T_Aquatic_Flora"), TA_Clamp, false}
+		};
+		for (const FMurimPbrTripletSpecT16& Triplet : Triplets)
+		{
+			const FString DPath = FString::Printf(TEXT("%s/%s_D.%s_D"), Triplet.Folder, Triplet.Stem, Triplet.Stem);
+			const FString NPath = FString::Printf(TEXT("%s/%s_N.%s_N"), Triplet.Folder, Triplet.Stem, Triplet.Stem);
+			const FString OPath = FString::Printf(TEXT("%s/%s_ORM.%s_ORM"), Triplet.Folder, Triplet.Stem, Triplet.Stem);
+			VerifySingleTextureAuditT16(Test, {*DPath, TC_Default, true, Triplet.Address, TEXTUREGROUP_World, Triplet.bPreserveDiffuseAlpha});
+			VerifySingleTextureAuditT16(Test, {*NPath, TC_Normalmap, false, Triplet.Address, TEXTUREGROUP_World, false});
+			VerifySingleTextureAuditT16(Test, {*OPath, TC_Masks, false, Triplet.Address, TEXTUREGROUP_World, false});
+		}
+
+		static const FMurimTextureAuditSpecT16 ExtraSpecs[] = {
+			{TEXT("/Game/Environment/Assets/Water/T_Water_FlowMap.T_Water_FlowMap"), TC_Default, false, TA_Clamp, TEXTUREGROUP_World, false},
+			{TEXT("/Game/Environment/Assets/Water/T_Water_Flow_N.T_Water_Flow_N"), TC_Normalmap, false, TA_Wrap, TEXTUREGROUP_World, false},
+			{TEXT("/Game/Environment/Assets/Water/T_Water_RippleDetail_N.T_Water_RippleDetail_N"), TC_Normalmap, false, TA_Wrap, TEXTUREGROUP_World, false},
+			{TEXT("/Game/Environment/Assets/Water/T_Water_BankFrost_D.T_Water_BankFrost_D"), TC_Default, true, TA_Wrap, TEXTUREGROUP_World, false},
+			{TEXT("/Game/Environment/Assets/Water/T_Water_BankFrost_ORM.T_Water_BankFrost_ORM"), TC_Masks, false, TA_Wrap, TEXTUREGROUP_World, false},
+			{TEXT("/Game/Environment/Assets/Water/T_Water_BoulderFoam_D.T_Water_BoulderFoam_D"), TC_Default, true, TA_Wrap, TEXTUREGROUP_World, false},
+			{TEXT("/Game/Core/T_Weather_SnowBreakup_ORM.T_Weather_SnowBreakup_ORM"), TC_Masks, false, TA_Wrap, TEXTUREGROUP_World, false},
+			{TEXT("/Game/Core/T_Weather_PuddleNoise_ORM.T_Weather_PuddleNoise_ORM"), TC_Masks, false, TA_Wrap, TEXTUREGROUP_World, false},
+			{TEXT("/Game/Core/T_Weather_SnowSparkle_N.T_Weather_SnowSparkle_N"), TC_Normalmap, false, TA_Wrap, TEXTUREGROUP_World, false},
+			{TEXT("/Game/VFX/T_VFX_WaterRipple_N.T_VFX_WaterRipple_N"), TC_Normalmap, false, TA_Clamp, TEXTUREGROUP_Effects, false}
+		};
+		for (const FMurimTextureAuditSpecT16& Spec : ExtraSpecs)
+		{
+			VerifySingleTextureAuditT16(Test, Spec);
+		}
+	}
+
+	void VerifySingleBarkInstanceT16(FAutomationTestBase& Test, const TCHAR* MiPath, const TCHAR* ExpectedStem)
+	{
+		const UMaterialInterface* Mi = LoadObject<UMaterialInterface>(nullptr, MiPath);
+		Test.TestNotNull(FString::Printf(TEXT("T-ENG-16 Loaded %s"), MiPath), Mi);
+		if (!Mi)
+		{
+			return;
+		}
+		Test.TestEqual(
+			FString::Printf(TEXT("T-ENG-16 %s BLEND_Opaque"), MiPath),
+			static_cast<uint8>(Mi->GetBlendMode()),
+			static_cast<uint8>(EBlendMode::BLEND_Opaque));
+
+#if WITH_EDITORONLY_DATA
+		bool bUseUv0 = false;
+		bool bUv0Wrap = false;
+		FGuid SwitchGuid;
+		Test.TestTrue(
+			FString::Printf(TEXT("T-ENG-16 %s bUseUV0Mode == true"), MiPath),
+			Mi->GetStaticSwitchParameterValue(FName(TEXT("bUseUV0Mode")), bUseUv0, SwitchGuid) && bUseUv0);
+		Test.TestTrue(
+			FString::Printf(TEXT("T-ENG-16 %s bUV0Wrap == true"), MiPath),
+			Mi->GetStaticSwitchParameterValue(FName(TEXT("bUV0Wrap")), bUv0Wrap, SwitchGuid) && bUv0Wrap);
+#endif
+
+		static const TCHAR* const TexParamNames[] = {TEXT("RockAlbedo"), TEXT("RockNormal"), TEXT("RockORM")};
+		for (const TCHAR* ParamName : TexParamNames)
+		{
+			UTexture* BoundTex = nullptr;
+			const bool bFound = Mi->GetTextureParameterValue(FName(ParamName), BoundTex) && BoundTex != nullptr;
+			Test.TestTrue(FString::Printf(TEXT("T-ENG-16 %s %s bound"), MiPath, ParamName), bFound);
+			if (bFound)
+			{
+				Test.TestTrue(
+					FString::Printf(TEXT("T-ENG-16 %s %s matches %s"), MiPath, ParamName, ExpectedStem),
+					BoundTex->GetName().StartsWith(ExpectedStem));
+			}
+		}
+	}
+
+	void VerifyBarkMaterialInstancesT16(FAutomationTestBase& Test)
+	{
+		VerifySingleBarkInstanceT16(Test, TEXT("/Game/Environment/Assets/Foliage/MI_Bark_Deciduous.MI_Bark_Deciduous"), TEXT("T_Bark_Deciduous"));
+		VerifySingleBarkInstanceT16(Test, TEXT("/Game/Environment/Assets/Foliage/MI_Bark_Pine.MI_Bark_Pine"), TEXT("T_Bark_Pine"));
+		VerifySingleBarkInstanceT16(Test, TEXT("/Game/Environment/Assets/Foliage/MI_Bark_Willow.MI_Bark_Willow"), TEXT("T_Bark_Willow"));
+
+		const UMaterialInterface* DebrisMi = LoadObject<UMaterialInterface>(
+			nullptr,
+			TEXT("/Game/Environment/Assets/Debris/MI_Debris_Solid.MI_Debris_Solid"));
+		Test.TestNotNull(TEXT("T-ENG-16 Loaded MI_Debris_Solid"), DebrisMi);
+#if WITH_EDITORONLY_DATA
+		if (DebrisMi)
+		{
+			bool bUv0Wrap = true;
+			FGuid SwitchGuid;
+			Test.TestTrue(
+				TEXT("T-ENG-16 MI_Debris_Solid bUV0Wrap == false (Clamp)"),
+				DebrisMi->GetStaticSwitchParameterValue(FName(TEXT("bUV0Wrap")), bUv0Wrap, SwitchGuid) && !bUv0Wrap);
+		}
+#endif
+	}
+
+	void VerifySingleMeshSlotAuditT16(FAutomationTestBase& Test, const FMurimMeshSlotAuditT16& Entry)
+	{
+		const UStaticMesh* Mesh = LoadObject<UStaticMesh>(nullptr, Entry.MeshPath);
+		Test.TestNotNull(FString::Printf(TEXT("T-ENG-16 Loaded mesh %s"), Entry.MeshPath), Mesh);
+		if (!Mesh)
+		{
+			return;
+		}
+		const TArray<FStaticMaterial>& Mats = Mesh->GetStaticMaterials();
+		Test.TestTrue(
+			FString::Printf(TEXT("T-ENG-16 %s material slot count in [1, %d]"), Entry.MeshPath, Entry.MaxMaterials),
+			Mats.Num() >= 1 && Mats.Num() <= Entry.MaxMaterials);
+		for (int32 SlotIdx = 0; SlotIdx < Mats.Num(); ++SlotIdx)
+		{
+			Test.TestNotNull(
+				FString::Printf(TEXT("T-ENG-16 %s slot %d bound"), Entry.MeshPath, SlotIdx),
+				Mats[SlotIdx].MaterialInterface.Get());
+		}
+#if WITH_EDITOR
+		for (int32 LodIdx = 0; LodIdx < Mesh->GetNumSourceModels(); ++LodIdx)
+		{
+			Test.TestFalse(
+				FString::Printf(TEXT("T-ENG-16 %s LOD %d bGenerateLightmapUVs == false"), Entry.MeshPath, LodIdx),
+				Mesh->GetSourceModel(LodIdx).BuildSettings.bGenerateLightmapUVs);
+		}
+#endif
+	}
+
+	void VerifyMeshSlotsAndDynamicUv1T16(FAutomationTestBase& Test)
+	{
+		static const FMurimMeshSlotAuditT16 Meshes[] = {
+			{TEXT("/Game/Environment/Assets/Ground/SM_HorizonRidgeRing.SM_HorizonRidgeRing"), 1},
+			{TEXT("/Game/VFX/SM_RidgeCloudBank_01.SM_RidgeCloudBank_01"), 1},
+			{TEXT("/Game/Environment/Assets/Water/SM_StreamRibbon_01.SM_StreamRibbon_01"), 1},
+			{TEXT("/Game/Environment/Assets/Water/SM_NaturalPool_01.SM_NaturalPool_01"), 1},
+			{TEXT("/Game/Environment/Assets/Foliage/SM_Tree_Deciduous_01.SM_Tree_Deciduous_01"), 2},
+			{TEXT("/Game/Environment/Assets/Foliage/SM_Tree_Deciduous_02.SM_Tree_Deciduous_02"), 2},
+			{TEXT("/Game/Environment/Assets/Foliage/SM_Tree_Deciduous_03.SM_Tree_Deciduous_03"), 2},
+			{TEXT("/Game/Environment/Assets/Foliage/SM_Tree_Pine_01.SM_Tree_Pine_01"), 2},
+			{TEXT("/Game/Environment/Assets/Foliage/SM_Tree_Pine_02.SM_Tree_Pine_02"), 2},
+			{TEXT("/Game/Environment/Assets/Foliage/SM_Bamboo_Grove_01.SM_Bamboo_Grove_01"), 2},
+			{TEXT("/Game/Environment/Assets/Foliage/SM_Bamboo_Grove_02.SM_Bamboo_Grove_02"), 2},
+			{TEXT("/Game/Environment/Assets/Foliage/SM_Tree_Willow_01.SM_Tree_Willow_01"), 2},
+			{TEXT("/Game/Environment/Assets/Foliage/SM_Tree_Willow_02.SM_Tree_Willow_02"), 2},
+			{TEXT("/Game/Environment/Assets/Foliage/SM_Groundcover_Grass_01.SM_Groundcover_Grass_01"), 1},
+			{TEXT("/Game/Environment/Assets/Foliage/SM_Groundcover_ClearingTurf_01.SM_Groundcover_ClearingTurf_01"), 1},
+			{TEXT("/Game/Environment/Assets/Foliage/SM_Groundcover_Wildflower_01.SM_Groundcover_Wildflower_01"), 1},
+			{TEXT("/Game/Environment/Assets/Foliage/SM_Groundcover_Reed_01.SM_Groundcover_Reed_01"), 1},
+			{TEXT("/Game/Environment/Assets/Foliage/SM_Groundcover_Shrub_01.SM_Groundcover_Shrub_01"), 1},
+			{TEXT("/Game/Environment/Assets/Rocks/SM_Rock_Cliff_01.SM_Rock_Cliff_01"), 1},
+			{TEXT("/Game/Environment/Assets/Rocks/SM_Rock_Cliff_02.SM_Rock_Cliff_02"), 1},
+			{TEXT("/Game/Environment/Assets/Rocks/SM_Rock_Boulder_01.SM_Rock_Boulder_01"), 1},
+			{TEXT("/Game/Environment/Assets/Rocks/SM_Rock_Boulder_02.SM_Rock_Boulder_02"), 1},
+			{TEXT("/Game/Environment/Assets/Rocks/SM_Rock_Scree_01.SM_Rock_Scree_01"), 1},
+			{TEXT("/Game/Environment/Assets/Rocks/SM_Rock_Scree_02.SM_Rock_Scree_02"), 1},
+			{TEXT("/Game/Environment/Assets/Debris/SM_Debris_Fern_01.SM_Debris_Fern_01"), 1},
+			{TEXT("/Game/Environment/Assets/Debris/SM_Debris_FallenLog_01.SM_Debris_FallenLog_01"), 1},
+			{TEXT("/Game/Environment/Assets/Debris/SM_Debris_GroundStone_01.SM_Debris_GroundStone_01"), 1},
+			{TEXT("/Game/Environment/Assets/Debris/SM_Debris_CobbleScatter_01.SM_Debris_CobbleScatter_01"), 1},
+			{TEXT("/Game/Environment/Assets/Aquatic/SM_Aquatic_WaterLily_01.SM_Aquatic_WaterLily_01"), 1},
+			{TEXT("/Game/Environment/Assets/Aquatic/SM_Aquatic_SubmergedRush_01.SM_Aquatic_SubmergedRush_01"), 1}
+		};
+		for (const FMurimMeshSlotAuditT16& Entry : Meshes)
+		{
+			VerifySingleMeshSlotAuditT16(Test, Entry);
+		}
+	}
+
+	void VerifyMultiSlotBindingHelperT16(FAutomationTestBase& Test)
+	{
+		UMaterialInterface* BarkMi = LoadObject<UMaterialInterface>(
+			nullptr,
+			TEXT("/Game/Environment/Assets/Foliage/MI_Bark_Deciduous.MI_Bark_Deciduous"));
+		UMaterialInterface* FoliageMi = LoadObject<UMaterialInterface>(nullptr, MurimAssetPaths::FoliageDeciduousMi);
+		UMaterialInterface* RockMi = LoadObject<UMaterialInterface>(
+			nullptr,
+			TEXT("/Game/Environment/Assets/Rocks/MI_Rock_Mountain.MI_Rock_Mountain"));
+		Test.TestNotNull(TEXT("T-ENG-16 Bark MI available for 2-slot binding"), BarkMi);
+		Test.TestNotNull(TEXT("T-ENG-16 Foliage MI available for 2-slot binding"), FoliageMi);
+		Test.TestNotNull(TEXT("T-ENG-16 Rock MI available for 1-slot binding"), RockMi);
+		if (!BarkMi || !FoliageMi || !RockMi)
+		{
+			return;
+		}
+
+		UStaticMesh* OneSlotMesh = NewObject<UStaticMesh>(GetTransientPackage());
+		TArray<FStaticMaterial> OneSlotMats;
+		OneSlotMats.Add(FStaticMaterial(RockMi, FName(TEXT("Single"))));
+		OneSlotMesh->SetStaticMaterials(OneSlotMats);
+#if WITH_EDITOR
+		OneSlotMesh->SetMaterial(0, RockMi);
+#endif
+		Test.TestEqual(TEXT("T-ENG-16 1-slot mesh slot count == 1"), OneSlotMesh->GetStaticMaterials().Num(), 1);
+		Test.TestEqual(TEXT("T-ENG-16 1-slot mesh Slot 0 == RockMi"), OneSlotMesh->GetMaterial(0), RockMi);
+
+		UStaticMesh* TwoSlotMesh = NewObject<UStaticMesh>(GetTransientPackage());
+		TArray<FStaticMaterial> TwoSlotMats;
+		TwoSlotMats.Add(FStaticMaterial(BarkMi, FName(TEXT("MI_Bark_Wrap"))));
+		TwoSlotMats.Add(FStaticMaterial(FoliageMi, FName(TEXT("MI_Foliage_Clamp"))));
+		TwoSlotMesh->SetStaticMaterials(TwoSlotMats);
+#if WITH_EDITOR
+		TwoSlotMesh->SetMaterial(0, BarkMi);
+		TwoSlotMesh->SetMaterial(1, FoliageMi);
+#endif
+		Test.TestEqual(TEXT("T-ENG-16 2-slot mesh slot count == 2"), TwoSlotMesh->GetStaticMaterials().Num(), 2);
+		Test.TestEqual(TEXT("T-ENG-16 2-slot mesh Slot 0 (Wrap) == BarkMi"), TwoSlotMesh->GetMaterial(0), BarkMi);
+		Test.TestEqual(TEXT("T-ENG-16 2-slot mesh Slot 1 (Clamp) == FoliageMi"), TwoSlotMesh->GetMaterial(1), FoliageMi);
+		Test.TestEqual(
+			TEXT("T-ENG-16 2-slot Slot 0 is BLEND_Opaque"),
+			static_cast<uint8>(TwoSlotMesh->GetMaterial(0)->GetBlendMode()),
+			static_cast<uint8>(EBlendMode::BLEND_Opaque));
+		Test.TestEqual(
+			TEXT("T-ENG-16 2-slot Slot 1 is BLEND_Masked"),
+			static_cast<uint8>(TwoSlotMesh->GetMaterial(1)->GetBlendMode()),
+			static_cast<uint8>(EBlendMode::BLEND_Masked));
+	}
 }
 
 // T-ENG-12: Full L_HomeValley + AMurimGameMode + UIThemeConfig.json integration lifecycle.
@@ -776,6 +1065,29 @@ bool FMurimReassembledLevelRendererAuditT17Test::RunTest(const FString& Paramete
 #if !UE_BUILD_SHIPPING
 	VerifyEightVfxBindingsAndPauseFreezeT15(*this, Refs);
 #endif
+
+	return !HasAnyErrors();
+}
+
+// T-ENG-16: v0.1.3 restaged float32 4-octave PBR textures, multi-slot MI_Bark_* / UV1 readiness & UI audit.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FMurimRestagedPbrAndMultiSlotAuditT16Test,
+	"MurimGame.Integration.T_ENG_16_RestagedPbrAndMultiSlotAudit",
+	GMurimIntegrationTestFlags)
+
+bool FMurimRestagedPbrAndMultiSlotAuditT16Test::RunTest(const FString& Parameters)
+{
+	FMurimIntegrationRefs Refs;
+	if (!Refs.Init(*this))
+	{
+		return false;
+	}
+
+	VerifyRestagedTexturesT16(*this);
+	VerifyBarkMaterialInstancesT16(*this);
+	VerifyMeshSlotsAndDynamicUv1T16(*this);
+	VerifyMultiSlotBindingHelperT16(*this);
+	VerifyPreservedUiAssetsT15(*this, Refs);
 
 	return !HasAnyErrors();
 }
