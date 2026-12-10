@@ -37,6 +37,35 @@ import numpy as np
 from PIL import Image, ImageDraw
 from scipy.ndimage import gaussian_filter, map_coordinates
 
+_DCC_TOOLS_DIR = Path(__file__).resolve().parents[1] / "dcc"
+if str(_DCC_TOOLS_DIR) not in sys.path:
+    sys.path.insert(0, str(_DCC_TOOLS_DIR))
+from dcc_env import load_env_local  # noqa: E402
+
+
+def _sample_catmull_rom_np(waypoints: List[List[float]], samples_per_seg: int) -> np.ndarray:
+    """Evaluate Catmull-Rom polyline waypoints into dense float32 array (bit-exact)."""
+    pts = np.asarray(waypoints, dtype=np.float64)
+    dense_list = []
+    n = len(pts)
+    for i in range(n - 1):
+        p0 = pts[max(0, i - 1)]
+        p1 = pts[i]
+        p2 = pts[i + 1]
+        p3 = pts[min(n - 1, i + 2)]
+        t_vals = np.linspace(0.0, 1.0, samples_per_seg, endpoint=(i == n - 2))
+        for t in t_vals:
+            t2 = t * t
+            t3 = t2 * t
+            val = 0.5 * (
+                (2.0 * p1)
+                + (-p0 + p2) * t
+                + (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3) * t2
+                + (-p0 + 3.0 * p1 - 3.0 * p2 + p3) * t3
+            )
+            dense_list.append(val)
+    return np.asarray(dense_list, dtype=np.float32)
+
 
 def smoothstep(edge0: float, edge1: float, x: np.ndarray) -> np.ndarray:
     t = np.clip((x - edge0) / (edge1 - edge0), 0.0, 1.0)
@@ -158,28 +187,7 @@ def sample_polyline_field(
     samples_per_seg: int = 12,
 ) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
     """Compute distance to stream centerline, interpolated Z, and local half-width."""
-    pts = np.asarray(waypoints, dtype=np.float64)
-    # Catmull-Rom-like dense interpolation using simple cubic Hermite along segments
-    dense_list = []
-    n = len(pts)
-    for i in range(n - 1):
-        p0 = pts[max(0, i - 1)]
-        p1 = pts[i]
-        p2 = pts[i + 1]
-        p3 = pts[min(n - 1, i + 2)]
-        t_vals = np.linspace(0.0, 1.0, samples_per_seg, endpoint=(i == n - 2))
-        for t in t_vals:
-            t2 = t * t
-            t3 = t2 * t
-            # Catmull-Rom basis
-            val = 0.5 * (
-                (2.0 * p1)
-                + (-p0 + p2) * t
-                + (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3) * t2
-                + (-p0 + 3.0 * p1 - 3.0 * p2 + p3) * t3
-            )
-            dense_list.append(val)
-    dense = np.asarray(dense_list, dtype=np.float32)
+    dense = _sample_catmull_rom_np(waypoints, samples_per_seg)
 
     # Compute minimum distance to polyline segments in vectorized chunks
     best_dist2 = np.full(world_x.shape, 1e18, dtype=np.float32)
@@ -340,21 +348,7 @@ def generate_stream_flowmap(
     size: int = 1024,
 ) -> None:
     """Bake world-aligned 2D FlowMap (R=flowU, G=flowV, B=speed) from Catmull-Rom stream spline."""
-    pts = np.asarray(waypoints, dtype=np.float64)
-    dense_list = []
-    n = len(pts)
-    for i in range(n - 1):
-        p0, p1, p2, p3 = pts[max(0, i - 1)], pts[i], pts[i + 1], pts[min(n - 1, i + 2)]
-        for t in np.linspace(0.0, 1.0, 16, endpoint=(i == n - 2)):
-            t2, t3 = t * t, t * t * t
-            val = 0.5 * (
-                (2.0 * p1)
-                + (-p0 + p2) * t
-                + (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3) * t2
-                + (-p0 + 3.0 * p1 - 3.0 * p2 + p3) * t3
-            )
-            dense_list.append(val)
-    dense = np.asarray(dense_list, dtype=np.float32)
+    dense = _sample_catmull_rom_np(waypoints, samples_per_seg=16)
 
     coords = np.linspace(-half_extent_m, half_extent_m, size, dtype=np.float32)
     wy, wx = np.meshgrid(coords, coords, indexing="ij")
@@ -403,20 +397,6 @@ def generate_stream_flowmap(
     ).astype(np.uint8)
     output_path.parent.mkdir(parents=True, exist_ok=True)
     Image.fromarray(rgb, mode="RGB").save(output_path, format="PNG")
-
-
-def load_env_local(repo_root: Path) -> Dict[str, str]:
-    env_map: Dict[str, str] = {}
-    env_file = repo_root / ".env.local"
-    if not env_file.is_file():
-        return env_map
-    for raw_line in env_file.read_text(encoding="utf-8", errors="replace").splitlines():
-        line = raw_line.strip()
-        if not line or line.startswith("#") or "=" not in line:
-            continue
-        k, v = line.split("=", 1)
-        env_map[k.strip()] = v.strip().strip('"').strip("'")
-    return env_map
 
 
 def maybe_run_gaea_swarm(
@@ -1186,6 +1166,15 @@ def render_diagnostic_preview(
     canvas = Image.new("RGB", (W, H), (22, 24, 28))
     draw = ImageDraw.Draw(canvas)
 
+    # DEC-055 Family 1 Option A: Sunlit Jiangnan Limestone & Jade Stream
+    biome_cols = np.array([
+        [98.0, 134.0, 64.0],    # Meadow: olive-emerald valley turf
+        [138.0, 148.0, 92.0],   # Bench: highland upland meadow-limestone
+        [168.0, 162.0, 148.0],  # Rock: weathered buff-grey Jiangnan limestone
+        [74.0, 92.0, 58.0],     # Woodland: mossy forest loam
+        [162.0, 152.0, 132.0],  # Streambed: pale-grey/ochre cobbles
+    ], dtype=np.float32)
+
     # Panel 1 (Top-Left): Full Valley Biome-Tinted Hillshade + ClearingTurf/Puddle/Water Overlay (540x540)
     sub = height_m[::3, ::3]
     gy, gx = np.gradient(sub, 3.0)
@@ -1193,15 +1182,7 @@ def render_diagnostic_preview(
     nlen = np.sqrt(nx * nx + ny * ny + nz * nz) + 1e-6
     shade = np.clip((nx * -0.45 + ny * 0.55 + nz * 0.70) / nlen, 0.20, 1.0)
     if w_norm is not None:
-        # DEC-055 Family 1 Option A: Sunlit Jiangnan Limestone & Jade Stream
         ws = w_norm[:, ::3, ::3]
-        biome_cols = np.array([
-            [98.0, 134.0, 64.0],    # Meadow: olive-emerald valley turf
-            [138.0, 148.0, 92.0],   # Bench: highland upland meadow-limestone
-            [168.0, 162.0, 148.0],  # Rock: weathered buff-grey Jiangnan limestone
-            [74.0, 92.0, 58.0],     # Woodland: mossy forest loam
-            [162.0, 152.0, 132.0],  # Streambed: pale-grey/ochre cobbles
-        ], dtype=np.float32)
         base_rgb = np.tensordot(ws, biome_cols, axes=([0], [0]))
         r_ch = np.clip(base_rgb[:, :, 0] * shade * 1.15, 0, 255)
         g_ch = np.clip(base_rgb[:, :, 1] * shade * 1.15, 0, 255)
@@ -1243,13 +1224,6 @@ def render_diagnostic_preview(
     c_shade = np.clip((c_nx * -0.55 + c_ny * 0.45 + c_nz * 0.70) / c_len, 0.14, 1.0)
     if w_norm is not None:
         wc = w_norm[:, r0 : r0 + 540, c0 : c0 + 540]
-        biome_cols = np.array([
-            [98.0, 134.0, 64.0],
-            [138.0, 148.0, 92.0],
-            [168.0, 162.0, 148.0],
-            [74.0, 92.0, 58.0],
-            [162.0, 152.0, 132.0],
-        ], dtype=np.float32)
         cb = np.tensordot(wc, biome_cols, axes=([0], [0]))
         if flow_mask is not None and cavity_mask is not None:
             gully_hi = np.clip(0.55 * flow_mask[r0 : r0 + 540, c0 : c0 + 540] + 0.45 * cavity_mask[r0 : r0 + 540, c0 : c0 + 540], 0.0, 1.0)
@@ -1386,7 +1360,7 @@ def render_diagnostic_preview(
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Generate Home Valley 16-bit heightmap and 5 biome masks.")
+    parser = argparse.ArgumentParser(description="Generate Home Valley 16-bit heightmap, 10 masks, and water flowmap.")
     parser.add_argument("--config", default="ArtSource/Terrain/HomeValley.vars.json", help="Terrain vars JSON")
     parser.add_argument("--bounds", default="Content/Data/ValleyBounds.json", help="ValleyBounds JSON")
     parser.add_argument("--terrain", default="ArtSource/Terrain/HomeValley.terrain", help="Gaea 2 terrain template")

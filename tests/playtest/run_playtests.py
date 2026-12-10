@@ -435,6 +435,10 @@ def _to_exe_script_arg(exe_path: Path, script_path: Path) -> str:
         return resolved.as_posix()
 
 
+def _is_finite_number(val: object) -> bool:
+    return isinstance(val, (int, float)) and not isinstance(val, bool) and math.isfinite(float(val))
+
+
 def check_perf_budgets(payload: Dict[str, object]) -> List[str]:
     """Verify PT-14/PT-15/PT-16 telemetry against locked DEC-052/DEC-056 ceilings."""
     check_id = str(payload.get("checkId", ""))
@@ -450,7 +454,7 @@ def check_perf_budgets(payload: Dict[str, object]) -> List[str]:
         )
         for field, limit in checks:
             raw = payload.get(field)
-            if not isinstance(raw, (int, float)) or not math.isfinite(float(raw)):
+            if not _is_finite_number(raw):
                 errors.append(f"MISSING/NON-FINITE {field} in PT-15 telemetry")
             elif float(raw) > float(limit):
                 errors.append(f"BUDGET EXCEEDED {field}={float(raw):.3f} > {limit}")
@@ -458,7 +462,7 @@ def check_perf_budgets(payload: Dict[str, object]) -> List[str]:
         dec = payload.get("deciduousWindSwayMultiplier")
         wil = payload.get("willowWindSwayMultiplier")
         bam = payload.get("bambooWindSwayMultiplier")
-        if not all(isinstance(v, (int, float)) and math.isfinite(float(v)) for v in (dec, wil, bam)):
+        if not all(_is_finite_number(v) for v in (dec, wil, bam)):
             errors.append("MISSING/NON-FINITE WindSwayAmplitudeMultiplier telemetry in PT-14")
         elif not (float(bam) > float(wil) > float(dec) > 0.0):
             errors.append(
@@ -466,7 +470,9 @@ def check_perf_budgets(payload: Dict[str, object]) -> List[str]:
             )
     elif check_id == "PT-16":
         raw_clear = payload.get("minEyeClearanceCm")
-        if isinstance(raw_clear, (int, float)) and float(raw_clear) < 450.0:
+        if not _is_finite_number(raw_clear):
+            errors.append("MISSING/NON-FINITE minEyeClearanceCm in PT-16 telemetry")
+        elif float(raw_clear) < 450.0:
             errors.append(f"EYE CLEARANCE FAIL minEyeClearanceCm={float(raw_clear):.2f} < 450.0")
     raw_drift = payload.get("focusDriftCm")
     if isinstance(raw_drift, (int, float)) and math.isfinite(float(raw_drift)) and float(raw_drift) > 50.0:
@@ -606,7 +612,7 @@ def _compose_pt13_sheets(captures_dir: Path) -> None:
                     draw.text((col_w + 40, 796), "Cursor: CameraDrag", fill=(235, 224, 198))
         sheet.save(captures_dir / "PT-13-states.png")
 
-    # Clean up temporary intermediate slice PNGs so captures_dir keeps only the 22 contracted PNGs
+    # Clean up temporary intermediate slice PNGs so captures_dir keeps only the 39 contracted PNGs
     for tmp in [tab_cam, tab_ctrl, *disp_paths, *cam_paths]:
         if tmp.is_file():
             tmp.unlink()
@@ -638,10 +644,11 @@ def run_single_playtest(
             if base.lower().endswith(".png"):
                 base = base[:-4]
             step_outputs.extend([f"{base}-t0.png", f"{base}-t1.png"])
-    for item in list(evidence_items) + step_outputs:
+    unique_outputs = list(dict.fromkeys(str(item) for item in [*evidence_items, *step_outputs]))
+    for item in unique_outputs:
         for d in (captures_dir, packaged_captures_dir):
             if d is not None:
-                stale = d / str(item)
+                stale = d / item
                 if stale.is_file():
                     stale.unlink()
 
@@ -668,10 +675,10 @@ def run_single_playtest(
         return False, f"Process exited with code {proc.returncode}"
 
     if packaged_captures_dir is not None and packaged_captures_dir.resolve() != captures_dir.resolve():
-        for item in list(evidence_items) + step_outputs:
-            src = packaged_captures_dir / str(item)
+        for item in unique_outputs:
+            src = packaged_captures_dir / item
             if src.is_file():
-                shutil.copy2(src, captures_dir / str(item))
+                shutil.copy2(src, captures_dir / item)
 
     if str(script_data.get("id", "")) == "PT-13":
         _compose_pt13_sheets(captures_dir)

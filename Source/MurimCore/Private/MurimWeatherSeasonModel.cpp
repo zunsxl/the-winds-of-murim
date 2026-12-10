@@ -317,6 +317,7 @@ void FMurimWeatherSeasonModel::ForceWeatherImmediate(EMurimWeatherState NewState
 	Snapshot.SnowCover = (NewState == EMurimWeatherState::Snow) ? 1.0 : 0.0;
 	const bool bIsWinter = (Snapshot.SeasonIndex == static_cast<int32>(EMurimSeason::Winter));
 	Snapshot.PuddleFill = (NewState == EMurimWeatherState::Rain && !bIsWinter) ? 1.0 : 0.0;
+	Snapshot.WindGustStrength = ComputeWindGustStrength(Config, Snapshot.WindStrength, Snapshot.WindTime);
 }
 
 void FMurimWeatherSeasonModel::SyncAfterClockOverride(const FMurimClockModel& Clock)

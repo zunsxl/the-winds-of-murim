@@ -191,7 +191,6 @@ void UMurimPlaytestHookSubsystem::Deinitialize()
 	WorkingPngBytes.Reset();
 	UiHookHandler.Unbind();
 	UnregisterConsoleCommands();
-	CVarRenderThreadIncludesWaits = nullptr;
 #endif
 	Super::Deinitialize();
 }
@@ -434,7 +433,7 @@ void UMurimPlaytestHookSubsystem::UnregisterConsoleCommands()
 
 void UMurimPlaytestHookSubsystem::ResetScriptRunState()
 {
-	UnbindScreenshotDelegate();
+	ResetCaptureState();
 	Steps.Reset();
 	AssertionLogLines.Reset();
 	CurrentStepIndex = 0;
@@ -444,19 +443,12 @@ void UMurimPlaytestHookSubsystem::ResetScriptRunState()
 	ResetRtCpuSampling(this);
 	bScriptRunning = false;
 	bScriptPassed = true;
-	bWaitingForScreenshot = false;
-	bScreenshotCallbackCompleted = false;
 	bCursorHiddenForCapture = false;
 	bScriptCursorHidden = true;
 	bAllowLiveEdgePanDuringScript = false;
 	bMeasurePerfUnthrottled = false;
 	bHasExpectedFocusPose = false;
-	bMotionPairPendingWait = false;
-	bMotionPairPendingSecondCapture = false;
-	PendingMotionPairSecondPath.Reset();
-	ScreenshotTimeoutFrames = 0;
 	FramesSinceVisualOverride = 0;
-	PendingScreenshotPath.Reset();
 }
 
 bool UMurimPlaytestHookSubsystem::LoadPlaytestScriptFromFile(const FString& RelativeOrTestPath)
@@ -919,25 +911,41 @@ bool UMurimPlaytestHookSubsystem::DispatchAssertStep(const FMurimPlaytestStep& S
 		return false;
 	}
 
-	bool bPass = true;
+	bool bPass = false;
 	FString Detail = TEXT("ok");
-	if (Step.Target == TEXT("paused") && TW)
+	if (Step.Target == TEXT("paused"))
 	{
-		bPass = (TW->IsPaused() == Step.bFlag);
+		bPass = (TW != nullptr) && (TW->IsPaused() == Step.bFlag);
+		if (!TW)
+		{
+			Detail = TEXT("missing TimeWeatherSubsystem");
+		}
 	}
-	else if (Step.Target == TEXT("hud_hidden") && GM)
+	else if (Step.Target == TEXT("hud_hidden"))
 	{
-		bPass = (GM->IsHudHidden() == Step.bFlag);
+		bPass = (GM != nullptr) && (GM->IsHudHidden() == Step.bFlag);
+		if (!GM)
+		{
+			Detail = TEXT("missing GameMode");
+		}
 	}
-	else if (Step.Target == TEXT("eye_clearance") && Rig)
+	else if (Step.Target == TEXT("eye_clearance"))
 	{
-		const double Clearance = Rig->GetLastMeasuredEyeClearanceCm();
-		bPass = (Clearance >= Step.MinDelta);
-		Detail = FString::Printf(TEXT("clearance=%.2f"), Clearance);
+		if (Rig)
+		{
+			const double Clearance = Rig->GetLastMeasuredEyeClearanceCm();
+			bPass = (Clearance >= Step.MinDelta);
+			Detail = FString::Printf(TEXT("clearance=%.2f"), Clearance);
+		}
+		else
+		{
+			Detail = TEXT("missing CameraRig");
+		}
 	}
-	else
+	else if (!TryEvaluateScalarRangeAssert(Step, Rig, TW, bPass, Detail))
 	{
-		TryEvaluateScalarRangeAssert(Step, Rig, TW, bPass, Detail);
+		bPass = false;
+		Detail = FString::Printf(TEXT("unknown assert_state target '%s' or missing subsystem"), *Step.Target);
 	}
 
 	RecordAssertionResult(Step.Target, bPass, Detail);
@@ -1139,6 +1147,18 @@ void UMurimPlaytestHookSubsystem::UnbindScreenshotDelegate()
 	}
 }
 
+void UMurimPlaytestHookSubsystem::ResetCaptureState()
+{
+	UnbindScreenshotDelegate();
+	bWaitingForScreenshot = false;
+	bScreenshotCallbackCompleted = false;
+	bMotionPairPendingWait = false;
+	bMotionPairPendingSecondCapture = false;
+	PendingMotionPairSecondPath.Reset();
+	PendingScreenshotPath.Reset();
+	ScreenshotTimeoutFrames = 0;
+}
+
 void UMurimPlaytestHookSubsystem::ApplyCaptureCursorHidden(bool bHide)
 {
 	AMurimPlayerController* PC = ResolvePlayerController();
@@ -1176,9 +1196,7 @@ void UMurimPlaytestHookSubsystem::RecordAssertionResult(const FString& Name, boo
 void UMurimPlaytestHookSubsystem::FinalizeScriptRun(bool bAllPassed)
 {
 	ApplyCaptureCursorHidden(false);
-	UnbindScreenshotDelegate();
-	bWaitingForScreenshot = false;
-	PendingScreenshotPath.Reset();
+	ResetCaptureState();
 	bScriptRunning = false;
 	bAllowLiveEdgePanDuringScript = false;
 	bHasExpectedFocusPose = false;

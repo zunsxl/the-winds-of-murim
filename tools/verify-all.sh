@@ -202,7 +202,11 @@ run_core_suite() {
     echo "--- [core] UE Automation Tests (${test_filter}) ---"
     run_ue_automation_tests "${test_filter}"
   elif [[ -d "${REPO_ROOT}/tests/core" && -x "${REPO_ROOT}/tests/core/run_core_tests.sh" ]]; then
-    bash "${REPO_ROOT}/tests/core/run_core_tests.sh" ${FILTER:+--filter "${FILTER}"}
+    local core_args=()
+    if [[ -n "${FILTER}" ]]; then
+      core_args=(--filter "${FILTER}")
+    fi
+    bash "${REPO_ROOT}/tests/core/run_core_tests.sh" "${core_args[@]}"
   else
     echo "BLOCKED: Core test executable not configured (missing TheWindsOfMurim.uproject or UE_EDITOR_CMD in .env.local)." >&2
     return 2
@@ -256,10 +260,14 @@ run_art_suite() {
 run_playtest_suite() {
   echo ""
   echo "--- [playtest] Packaged Test-Build Automated Playtests (PT-*) ---"
+  local playtest_args=()
+  if [[ -n "${FILTER}" ]]; then
+    playtest_args=(--filter "${FILTER}")
+  fi
   if [[ -x "${REPO_ROOT}/tests/playtest/run_playtests.sh" ]]; then
-    bash "${REPO_ROOT}/tests/playtest/run_playtests.sh" ${FILTER:+--filter "${FILTER}"}
+    bash "${REPO_ROOT}/tests/playtest/run_playtests.sh" "${playtest_args[@]}"
   elif [[ -f "${REPO_ROOT}/tests/playtest/run_playtests.py" ]]; then
-    "${PYTHON_BIN}" "${REPO_ROOT}/tests/playtest/run_playtests.py" ${FILTER:+--filter "${FILTER}"}
+    "${PYTHON_BIN}" "${REPO_ROOT}/tests/playtest/run_playtests.py" "${playtest_args[@]}"
   else
     echo "BLOCKED: Playtest runner not yet implemented under tests/playtest/." >&2
     return 2

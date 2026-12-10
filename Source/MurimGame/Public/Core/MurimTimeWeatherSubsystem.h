@@ -132,6 +132,20 @@ public:
 	}
 
 private:
+	enum class EVfxSlot : uint8
+	{
+		ValleyMist = 0,
+		Rain,
+		Snow,
+		AutumnLeaves,
+		BlossomPetals,
+		SunlitMotes,
+		Fireflies,
+		WindGust,
+		Count
+	};
+	static constexpr int32 VfxSlotCount = static_cast<int32>(EVfxSlot::Count);
+
 	void RefreshSnapshotsAndOutputs();
 	void ResetCachedSceneBindings(bool bResetDirtyCounter);
 	void BindWorldActor(AActor* Actor);
@@ -141,8 +155,7 @@ private:
 	void UpdateLightingAndVfx();
 	void DriveLocalFogVolumes(float DayWeight, float DawnWeight, float DuskWeight, float NightWeight);
 	void UpdateVfxLocation(UNiagaraComponent* Comp, const FVector& TargetLoc) const;
-	void UpdateNiagaraSystem(UNiagaraComponent* Comp, float SpawnRateScale, float SimSpeed,
-	                         const FVector& WindVec) const;
+	void UpdateNiagaraSystem(EVfxSlot Slot, float SpawnRateScale, float SimSpeed, const FVector& WindVec);
 	void DeactivateInactiveWeatherVfx() const;
 	AMurimCameraRig* ResolveCameraRigCached();
 	void HandleApplicationDeactivated();
@@ -174,20 +187,22 @@ private:
 		FLinearColor Albedo = FLinearColor::Black;
 	};
 
+	struct FVfxPushCache
+	{
+		bool bValid = false;
+		float SpawnRateScale = 0.0f;
+		float SimSpeed = 0.0f;
+		FVector WindVec = FVector::ZeroVector;
+	};
+
 	TWeakObjectPtr<ADirectionalLight> CachedSunLight;
 	TWeakObjectPtr<ADirectionalLight> CachedMoonLight;
 	TWeakObjectPtr<ASkyLight> CachedSkyLight;
 	TWeakObjectPtr<AExponentialHeightFog> CachedHeightFog;
 	TWeakObjectPtr<AMurimCameraRig> CachedCameraRig;
 	TWeakObjectPtr<AActor> CachedCanopyShaftsActor;
-	TWeakObjectPtr<UNiagaraComponent> CachedValleyMistVfx;
-	TWeakObjectPtr<UNiagaraComponent> CachedRainVfx;
-	TWeakObjectPtr<UNiagaraComponent> CachedSnowVfx;
-	TWeakObjectPtr<UNiagaraComponent> CachedAutumnLeavesVfx;
-	TWeakObjectPtr<UNiagaraComponent> CachedBlossomPetalsVfx;
-	TWeakObjectPtr<UNiagaraComponent> CachedSunlitMotesVfx;
-	TWeakObjectPtr<UNiagaraComponent> CachedFirefliesVfx;
-	TWeakObjectPtr<UNiagaraComponent> CachedWindGustVfx;
+	TWeakObjectPtr<UNiagaraComponent> CachedVfxComps[VfxSlotCount];
+	FVfxPushCache CachedVfxState[VfxSlotCount];
 	TArray<TWeakObjectPtr<ULocalFogVolumeComponent>> CachedLocalFogVolumes;
 	FLocalFogCacheState CachedLocalFogState;
 	IConsoleVariable* CachedGrassCullScaleCVar = nullptr;

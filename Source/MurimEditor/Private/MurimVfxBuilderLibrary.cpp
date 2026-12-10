@@ -827,6 +827,7 @@ namespace
 				return MakeFirefliesRecipe(MaxParticles);
 			case EMurimWeatherVfxKind::WindGustStreaks:
 				return MakeWindGustStreaksRecipe(MaxParticles);
+			case EMurimWeatherVfxKind::AutumnLeaves2x2SubUV:
 			default:
 				return MakeLeavesRecipe(MaxParticles);
 		}

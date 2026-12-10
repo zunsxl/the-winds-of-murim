@@ -477,6 +477,13 @@ bool FMurimWeatherT12Test::RunTest(const FString& Parameters)
 	TestTrue(TEXT("T-CORE-12 Rain WindGustStrength > Clear"), RainGust > ClearGust);
 	TestTrue(TEXT("T-CORE-12 Snow WindGustStrength > Clear"), SnowGust > ClearGust);
 
+	// Immediate weather override recomputes WindGustStrength in lockstep with WindStrength
+	FMurimWeatherSeasonModel ImmediateGustWeather(FMurimWeatherConfig{}, 20260101ULL);
+	const double InitialClearGust = ImmediateGustWeather.GetSnapshot().WindGustStrength;
+	ImmediateGustWeather.ForceWeatherImmediate(EMurimWeatherState::Rain);
+	TestTrue(TEXT("T-CORE-12 ForceWeatherImmediate(Rain) updates WindGustStrength immediately"),
+		ImmediateGustWeather.GetSnapshot().WindGustStrength > InitialClearGust);
+
 	// 4. Pause freeze for all 4 curves (EC-16)
 	const FMurimWorldEnvironmentSnapshot PrePause = SlewWeather.GetSnapshot();
 	SlewClock.SetPaused(true);
