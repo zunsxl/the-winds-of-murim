@@ -985,10 +985,10 @@ def build_m_murim_landscape(
     coords = _node(mat, unreal.MaterialExpressionLandscapeLayerCoords, -1480, 0)
     coords.set_editor_property("mapping_scale", mapping_scale)
 
-    # Full-valley [0, 1] UV over 2520 m native Landscape (VS-interpolated -> 0 PS ALU!)
-    valley_uv = _vi(mat, _mul(mat, coords, "", _const(mat, mapping_scale / 2520.0, -1280, 620), "", -1120, 620), "", -980, 620)
+    # Full-valley [0, 1] UV over 2520 m native Landscape (PS-evaluated; VertexInterpolator zeroes on FLandscapeVertexFactory!)
+    valley_uv = _mul(mat, coords, "", _const(mat, mapping_scale / 2520.0, -1280, 620), "", -1120, 620)
 
-    # Rotated non-harmonic macro UV (~29.0 m tile) for anti-tiling on Meadow & Bench (VS-interpolated!)
+    # Rotated non-harmonic macro UV (~29.0 m tile) for anti-tiling on Meadow (PS-evaluated; zero VertexInterpolator!)
     cx = _mask(mat, coords, "", r=True, x=-1340, y=-420)
     cy = _mask(mat, coords, "", g=True, x=-1340, y=-340)
     rot_u = _sub(
@@ -1009,10 +1009,10 @@ def build_m_murim_landscape(
         -1040,
         -280,
     )
-    coords_macro = _vi(mat, _append(mat, rot_u, "", rot_v, "", -920, -360), "", -820, -360)
+    coords_macro = _append(mat, rot_u, "", rot_v, "", -920, -360)
 
-    # World-space macro breakup noise sampled via /Game/Core/T_Weather_SnowBreakup_ORM (SharedWrap)
-    macro_uv = _vi(mat, _mul(mat, coords, "", _const(mat, mapping_scale * 0.011, -1180, -820), "", -1040, -820), "", -940, -820)
+    # World-space macro breakup noise sampled via /Game/Core/T_Weather_SnowBreakup_ORM (SharedWrap; zero VertexInterpolator!)
+    macro_uv = _mul(mat, coords, "", _const(mat, mapping_scale * 0.011, -1180, -820), "", -1040, -820)
     snow_tex = _load_tex("/Game/Core/T_Weather_SnowBreakup_ORM")
     s_macro = _tex_sample(mat, snow_tex, unreal.MaterialSamplerType.SAMPLERTYPE_MASKS, clamp=False, x=-860, y=-820)
     MEL.connect_material_expressions(macro_uv, "", s_macro, "UVs")
@@ -1046,10 +1046,10 @@ def build_m_murim_landscape(
     blend_norm.set_editor_property("layers", _make_layers())
     blend_ao.set_editor_property("layers", _make_layers())
 
-    # Subtle linear seasonal tint on Meadow & Woodland (VS-evaluated -> 0 PS ALU!)
+    # Subtle linear seasonal tint on Meadow & Woodland (PS-evaluated uniform MPC lerp; zero VertexInterpolator!)
     mpc_tint = _mpc_param(mat, mpc, "SeasonalFoliageTint", -1100, -680)
     tint_rgb = _mask(mat, mpc_tint, "", r=True, g=True, b=True, x=-920, y=-680)
-    subtle_tint = _vi(mat, _lerp(mat, _const3(mat, 1.0, 1.0, 1.0, -920, -600), "", tint_rgb, "", _const(mat, 0.24, -920, -520), "", -720, -620), "", -620, -620)
+    subtle_tint = _lerp(mat, _const3(mat, 1.0, 1.0, 1.0, -920, -600), "", tint_rgb, "", _const(mat, 0.24, -920, -520), "", -720, -620)
 
     for idx, z in enumerate(zones):
         y0 = -480 + idx * 340
@@ -1101,7 +1101,8 @@ def build_m_murim_landscape(
     MEL.connect_material_expressions(valley_uv, "", s_valley_puddle, "UVs")
     puddle_mask_r = _mask(mat, s_valley_puddle, "RGB", r=True, x=340, y=220)
 
-    weather_uv = _vi(mat, _mul(mat, coords, "", _const(mat, mapping_scale * 0.048, -460, -560), "", -260, -560), "", -160, -560)
+    # Weather macro UV (PS-evaluated; zero VertexInterpolator on FLandscapeVertexFactory!)
+    weather_uv = _mul(mat, coords, "", _const(mat, mapping_scale * 0.048, -460, -560), "", -260, -560)
     wf = _call_weather_fn(
         mat,
         mf_weather,
@@ -1188,8 +1189,8 @@ def build_m_murim_water(mpc: unreal.MaterialParameterCollection) -> unreal.Mater
     mat.set_editor_property("blend_mode", unreal.BlendMode.BLEND_OPAQUE)
     mat.set_editor_property("tangent_space_normal", False)
 
-    world_flow_scale = _scalar_param(mat, "WorldFlowScale", 0.0014, -1350, -380)
-    world_ripple_scale = _scalar_param(mat, "WorldRippleScale", 0.0028, -1350, -300)
+    world_flow_scale = _scalar_param(mat, "WorldFlowScale", 0.00115, -1350, -380)
+    world_ripple_scale = _scalar_param(mat, "WorldRippleScale", 0.00247, -1350, -300)
     world_flow_speed = _scalar_param(mat, "WorldFlowSpeed", 0.16, -1350, -220)
     foam_strength = _scalar_param(mat, "ShoreFoamStrength", 0.82, -1350, 120)
     # DEC-055 Family 1 Option A: Crystal jade-teal mountain water revealing pale-grey/ochre submerged cobbles
@@ -1201,25 +1202,21 @@ def build_m_murim_water(mpc: unreal.MaterialParameterCollection) -> unreal.Mater
     mpc_frost = _mpc_param(mat, mpc, "FrostLevel", -1350, 220)
     mpc_moon = _mpc_param(mat, mpc, "MoonDirection", -1350, 320)
 
+    # Pure pixel-shader WorldPosition.XY UVs across stream & pool (zero UV0/VertexInterpolator/VertexColor confluence seams!)
     wpos = _node(mat, unreal.MaterialExpressionWorldPosition, -1350, 440)
     wpos_xy = _mask(mat, wpos, "", r=True, g=True, x=-1160, y=440)
+    wpos_z = _mask(mat, wpos, "", b=True, x=-1160, y=500)
 
     # Required world-aligned Catmull-Rom spline T_Water_FlowMap (relocated from Staging/Terrain/T_Water_FlowMap.png)
     scroll_dist = _mul(mat, mpc_wind_time, "", world_flow_speed, "", -1080, -200)
     flowmap_tex = _load_tex("/Game/Environment/Assets/Water/T_Water_FlowMap")
-    fm_uv = _vi(
+    fm_uv = _mul(
         mat,
-        _mul(
-            mat,
-            _add(mat, wpos_xy, "", _const2(mat, 126000.0, 126000.0, -1180, -480), "", -1060, -480),
-            "",
-            _const(mat, 1.0 / 252000.0, -1060, -420),
-            "",
-            -940,
-            -460,
-        ),
+        _add(mat, wpos_xy, "", _const2(mat, 126000.0, 126000.0, -1180, -480), "", -1060, -480),
         "",
-        -840,
+        _const(mat, 1.0 / 252000.0, -1060, -420),
+        "",
+        -940,
         -460,
     )
     s_fm = _tex_sample(mat, flowmap_tex, unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR, clamp=True, x=-720, y=-500)
@@ -1236,20 +1233,32 @@ def build_m_murim_water(mpc: unreal.MaterialParameterCollection) -> unreal.Mater
     fm_spd = _add(mat, _const(mat, 0.35, -560, -400), "", _mul(mat, s_fm, "B", _const(mat, 0.85, -560, -340), "", -460, -380), "", -360, -400)
     flow_dir_vec = _mul(mat, fm_rg, "", fm_spd, "", -240, -460)
     flow_scroll = _mul(mat, flow_dir_vec, "", _mul(mat, scroll_dist, "", _const(mat, -1.0, -960, -260), "", -840, -260), "", -680, -300)
-    flow_uv = _add(mat, _vi(mat, _mul(mat, wpos_xy, "", world_flow_scale, "", -920, -360), "", -760, -360), "", flow_scroll, "", -620, -320)
+    flow_uv = _add(mat, _mul(mat, wpos_xy, "", world_flow_scale, "", -920, -360), "", flow_scroll, "", -620, -320)
 
-    # Secondary cross-ripple (90-deg rotated world XY + counter-drift via MPC.WindTime)
+    # Secondary cross-ripple: non-harmonic scale + 36.87-deg rotated WorldPosition.XY (eliminates 90-deg grid beating!)
     wpos_x = _mask(mat, wpos_xy, "", r=True, x=-1120, y=-40)
     wpos_y = _mask(mat, wpos_xy, "", g=True, x=-1120, y=10)
-    wpos_rot90 = _append(mat, wpos_y, "", _mul(mat, wpos_x, "", _const(mat, -1.0, -1020, -40), "", -940, -40), "", -840, -20)
-    rip_scroll = _mul(mat, _const2(mat, -0.11, 0.09, -920, -120), "", mpc_wind_time, "", -780, -120)
-    detail_uv = _vi(
+    det_rx = _sub(
         mat,
-        _add(mat, _mul(mat, wpos_rot90, "", world_ripple_scale, "", -740, -20), "", rip_scroll, "", -620, -100),
+        _mul(mat, wpos_x, "", _const(mat, 0.8, -1020, -80), "", -940, -80),
         "",
-        -540,
-        -100,
+        _mul(mat, wpos_y, "", _const(mat, 0.6, -1020, -30), "", -940, -30),
+        "",
+        -840,
+        -60,
     )
+    det_ry = _add(
+        mat,
+        _mul(mat, wpos_x, "", _const(mat, 0.6, -1020, 20), "", -940, 20),
+        "",
+        _mul(mat, wpos_y, "", _const(mat, 0.8, -1020, 70), "", -940, 70),
+        "",
+        -840,
+        40,
+    )
+    wpos_rot37 = _append(mat, det_rx, "", det_ry, "", -760, -20)
+    rip_scroll = _mul(mat, _const2(mat, -0.11, 0.09, -920, -120), "", mpc_wind_time, "", -780, -120)
+    detail_uv = _add(mat, _mul(mat, wpos_rot37, "", world_ripple_scale, "", -680, -20), "", rip_scroll, "", -580, -100)
 
     tex_flow_n = _load_tex("/Game/Environment/Assets/Water/T_Water_Flow_N")
     tex_ripple_n = _load_tex("/Game/Environment/Assets/Water/T_Water_RippleDetail_N")
@@ -1267,13 +1276,31 @@ def build_m_murim_water(mpc: unreal.MaterialParameterCollection) -> unreal.Mater
     flow_n_xy = _mul(mat, _mask(mat, s_flow_n, "RGB", r=True, g=True, x=-240, y=-320), "", _const(mat, 0.40, -240, -250), "", -100, -320)
     det_nx = _mask(mat, s_detail_n, "RGB", r=True, x=-240, y=-140)
     det_ny = _mask(mat, s_detail_n, "RGB", g=True, x=-240, y=-80)
-    det_rot_xy = _append(mat, _mul(mat, det_ny, "", _const(mat, -1.0, -140, -80), "", -40, -80), "", det_nx, "", 40, -120)
-    detail_n_xy = _mul(mat, det_rot_xy, "", _const(mat, 0.30, 40, -40), "", 140, -120)
+    det_rot_nx = _add(
+        mat,
+        _mul(mat, det_nx, "", _const(mat, 0.8, -160, -160), "", -80, -150),
+        "",
+        _mul(mat, det_ny, "", _const(mat, 0.6, -160, -110), "", -80, -100),
+        "",
+        -10,
+        -135,
+    )
+    det_rot_ny = _sub(
+        mat,
+        _mul(mat, det_ny, "", _const(mat, 0.8, -160, -60), "", -80, -60),
+        "",
+        _mul(mat, det_nx, "", _const(mat, 0.6, -160, -10), "", -80, -10),
+        "",
+        -10,
+        -45,
+    )
+    det_rot_xy = _append(mat, det_rot_nx, "", det_rot_ny, "", 60, -110)
+    detail_n_xy = _mul(mat, det_rot_xy, "", _const(mat, 0.30, 60, -40), "", 140, -120)
     base_water_xy = _add(mat, flow_n_xy, "", detail_n_xy, "", 220, -220)
 
     # Stochastic world-space noise via /Game/Core/T_Weather_SnowBreakup_ORM (SharedWrap, 0 extra samplers)
     tex_rain_noise = _load_tex("/Game/Core/T_Weather_SnowBreakup_ORM")
-    rain_noise_uv = _vi(mat, _mul(mat, wpos_xy, "", _const(mat, 0.00075, -1080, 480), "", -940, 480), "", -820, 480)
+    rain_noise_uv = _mul(mat, wpos_xy, "", _const(mat, 0.00075, -1080, 480), "", -940, 480)
     s_rain_noise = _tex_sample(mat, tex_rain_noise, unreal.MaterialSamplerType.SAMPLERTYPE_MASKS, clamp=False, x=-680, y=480)
     MEL.connect_material_expressions(rain_noise_uv, "", s_rain_noise, "UVs")
     rain_warp_rg = _mul(mat, _sub(mat, _mask(mat, s_rain_noise, "RGB", r=True, g=True, x=-520, y=440), "", _const2(mat, 0.5, 0.5, -520, 500), "", -380, 460), "", _const(mat, 0.42, -380, 520), "", -260, 460)
@@ -1281,7 +1308,7 @@ def build_m_murim_water(mpc: unreal.MaterialParameterCollection) -> unreal.Mater
     rain_mask_b = _sat(mat, _mul(mat, _sub(mat, s_rain_noise, "G", _const(mat, 0.38, -520, 660), "", -380, 660), "", _const(mat, 3.0, -380, 720), "", -260, 660), "", -140, 660)
     rain_mask_c = _sat(mat, _mul(mat, _sub(mat, s_rain_noise, "B", _const(mat, 0.38, -520, 760), "", -380, 760), "", _const(mat, 3.0, -380, 820), "", -260, 760), "", -140, 760)
 
-    # 3 prime-scaled staggered T_VFX_WaterRipple_N layers driven strictly by MPC.WindTime & RainIntensity
+    # 3 prime-scaled staggered T_VFX_WaterRipple_N layers driven strictly by WorldPosition.XY, MPC.WindTime & RainIntensity
     def _rain_ripple_layer(scale_uv: float, speed_mul: float, phase_offset: float, uv_offset: Tuple[float, float], y_base: int, stoch_mask, rot_cs: Optional[Tuple[float, float]] = None):
         t_raw = _add(
             mat,
@@ -1295,7 +1322,7 @@ def build_m_murim_water(mpc: unreal.MaterialParameterCollection) -> unreal.Mater
         phase = _frac(mat, t_raw, "", -680, y_base)
         env_vs = _node(mat, unreal.MaterialExpressionSine, -520, y_base)
         MEL.connect_material_expressions(_mul(mat, phase, "", _const(mat, 0.5, -620, y_base + 50), "", -580, y_base), "", env_vs, "")
-        env = _vi(mat, _sat(mat, env_vs, "", -380, y_base), "", -260, y_base)
+        env = _sat(mat, env_vs, "", -380, y_base)
 
         if rot_cs is not None:
             c_val, s_val = rot_cs
@@ -1307,25 +1334,19 @@ def build_m_murim_water(mpc: unreal.MaterialParameterCollection) -> unreal.Mater
         else:
             base_xy = wpos_xy
 
-        grid_uv = _vi(
+        grid_uv = _add(
             mat,
-            _add(
-                mat,
-                _mul(mat, base_xy, "", _const(mat, scale_uv, -940, y_base + 110), "", -800, y_base + 110),
-                "",
-                _const2(mat, uv_offset[0], uv_offset[1], -800, y_base + 160),
-                "",
-                -660,
-                y_base + 120,
-            ),
+            _mul(mat, base_xy, "", _const(mat, scale_uv, -940, y_base + 110), "", -800, y_base + 110),
             "",
-            -560,
+            _const2(mat, uv_offset[0], uv_offset[1], -800, y_base + 160),
+            "",
+            -660,
             y_base + 120,
         )
         warped_uv = _add(mat, grid_uv, "", rain_warp_rg, "", -490, y_base + 120)
         cell_uv = _frac(mat, warped_uv, "", -400, y_base + 120)
         centered = _sub(mat, cell_uv, "", _const2(mat, 0.5, 0.5, -400, y_base + 180), "", -280, y_base + 130)
-        inv_scale = _vi(mat, _sub(mat, _const(mat, 1.55, -360, y_base + 220), "", _mul(mat, phase, "", _const(mat, 0.72, -360, y_base + 280), "", -220, y_base + 260), "", -100, y_base + 220), "", 0, y_base + 220)
+        inv_scale = _sub(mat, _const(mat, 1.55, -360, y_base + 220), "", _mul(mat, phase, "", _const(mat, 0.72, -360, y_base + 280), "", -220, y_base + 260), "", -100, y_base + 220)
         rip_uv = _add(mat, _mul(mat, centered, "", inv_scale, "", 80, y_base + 140), "", _const2(mat, 0.5, 0.5, 80, y_base + 210), "", 160, y_base + 140)
         s_rip = _tex_sample(mat, tex_vfx_rip_n, unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL, clamp=True, x=260, y=y_base + 120)
         MEL.connect_material_expressions(rip_uv, "", s_rip, "UVs")
@@ -1346,19 +1367,17 @@ def build_m_murim_water(mpc: unreal.MaterialParameterCollection) -> unreal.Mater
     MEL.connect_material_expressions(rain_rip_xy, "", rain_rip_len, "")
     rip_crest = _sat(mat, _mul(mat, rain_rip_len, "", _const(mat, 0.42, 960, 340), "", 1080, 280), "", 1200, 280)
 
-    # Shoreline & depth metric: VertexColor (R=bank fade, G=shallow-to-deep depth, B=boulder-wake foam)
-    vcol = _node(mat, unreal.MaterialExpressionVertexColor, -1100, 960)
+    # Pure world-space shoreline & depth metric (SceneDepthWithoutWater - PixelDepth):
+    # 100% continuous across SM_StreamRibbon_01 <-> SM_NaturalPool_01 confluence with zero per-mesh VertexColor seams!
     scene_d = _node(mat, unreal.MaterialExpressionSceneDepthWithoutWater, -1100, 1080)
     pixel_d = _node(mat, unreal.MaterialExpressionPixelDepth, -1100, 1160)
     water_depth_cm = _sub(mat, scene_d, "", pixel_d, "", -940, 1120)
     depth_norm = _sat(mat, _mul(mat, water_depth_cm, "", _const(mat, 1.0 / 135.0, -940, 1200), "", -820, 1140), "", -700, 1140)
-    shore_metric = _node(mat, unreal.MaterialExpressionMin, -580, 1040)
-    MEL.connect_material_expressions(vcol, "R", shore_metric, "A")
-    MEL.connect_material_expressions(depth_norm, "", shore_metric, "B")
+    shore_metric = depth_norm
     shore_t = _sat(mat, _mul(mat, shore_metric, "", _const(mat, 3.2, -460, 1100), "", -340, 1060), "", -220, 1060)
 
-    # Winter Bank Frost along shoreline (center channel stays crisp dark open water)
-    frost_uv = _vi(mat, _mul(mat, wpos_xy, "", _const(mat, 0.0028, -940, 900), "", -760, 900), "", -660, 900)
+    # Winter Bank Frost along shoreline (WorldPosition.XY UVs; center channel & open pool mouths stay crisp dark open water)
+    frost_uv = _mul(mat, wpos_xy, "", _const(mat, 0.0028, -940, 900), "", -760, 900)
     s_frost_d = _tex_param(mat, "BankFrostAlbedo", tex_frost_d, unreal.MaterialSamplerType.SAMPLERTYPE_COLOR, clamp=False, x=-560, y=880)
     MEL.connect_material_expressions(frost_uv, "", s_frost_d, "UVs")
     s_frost_orm = _tex_param(mat, "BankFrostORM", tex_frost_orm, unreal.MaterialSamplerType.SAMPLERTYPE_MASKS, clamp=False, x=-560, y=1260)
@@ -1384,20 +1403,23 @@ def build_m_murim_water(mpc: unreal.MaterialParameterCollection) -> unreal.Mater
         -420,
     )
 
-    # Directional Boulder & Shoreline Foam Collars: MDF (DistanceToNearestSurface) + VertexColor.B + T_Water_BoulderFoam_D
-    foam_uv = _add(mat, _vi(mat, _mul(mat, wpos_xy, "", _const(mat, 0.0065, -560, 1380), "", -440, 1380), "", -340, 1380), "", _mul(mat, flow_scroll, "", _const(mat, 1.35, -340, 1460), "", -220, 1440), "", -100, 1400)
+    # Directional Boulder & Shoreline Foam Collars: 100% world-space MDF + shallow shoreline + upper-cascade flow speed
+    # (Removes mismatched per-mesh VertexColor.B seam across SM_StreamRibbon_01 <-> SM_NaturalPool_01 confluence!)
+    foam_uv = _add(mat, _mul(mat, wpos_xy, "", _const(mat, 0.0052, -560, 1380), "", -440, 1380), "", _mul(mat, flow_scroll, "", _const(mat, 1.35, -340, 1460), "", -220, 1440), "", -100, 1400)
     s_foam_d = _tex_param(mat, "BoulderFoamAlbedo", tex_foam_d, unreal.MaterialSamplerType.SAMPLERTYPE_COLOR, clamp=False, x=40, y=1400)
     MEL.connect_material_expressions(foam_uv, "", s_foam_d, "UVs")
 
     df_node = _node(mat, unreal.MaterialExpressionDistanceToNearestSurface, -560, 1520)
     # Guard df_node > 0.5 cm so GDF-off / zero-fallback never floods open water with white foam!
     df_valid = _sat(mat, _mul(mat, _sub(mat, df_node, "", _const(mat, 0.5, -420, 1460), "", -320, 1480), "", _const(mat, 4.0, -320, 1540), "", -220, 1480), "", -120, 1480)
-    df_band_raw = _one_minus(mat, _sat(mat, _mul(mat, df_node, "", _const(mat, 1.0 / 48.0, -400, 1560), "", -280, 1520), "", -160, 1520), "", -40, 1520)
+    df_band_raw = _one_minus(mat, _sat(mat, _mul(mat, df_node, "", _const(mat, 1.0 / 52.0, -400, 1560), "", -280, 1520), "", -160, 1520), "", -40, 1520)
     df_band = _mul(mat, df_band_raw, "", df_valid, "", 40, 1500)
-    shallow_rim = _one_minus(mat, _sat(mat, _mul(mat, water_depth_cm, "", _const(mat, 1.0 / 26.0, -400, 1640), "", -260, 1620), "", -120, 1620), "", -20, 1620)
-    boulder_wake = _mul(mat, vcol, "B", _const(mat, 0.45, -140, 1700), "", -20, 1700)
-    foam_prox_ab = _max_node(mat, df_band, "", _mul(mat, shallow_rim, "", _const(mat, 0.85, 0, 1660), "", 100, 1620), "", 200, 1560)
-    foam_prox = _max_node(mat, foam_prox_ab, "", boulder_wake, "", 320, 1600)
+    shallow_rim = _one_minus(mat, _sat(mat, _mul(mat, water_depth_cm, "", _const(mat, 1.0 / 24.0, -400, 1640), "", -260, 1620), "", -120, 1620), "", -20, 1620)
+    # World-space upper mountain cascade riffle foam (strictly 0.0 at flat valley pool elevation Z = 400 cm)
+    cascade_elev = _sat(mat, _mul(mat, _sub(mat, wpos_z, "", _const(mat, 1200.0, -360, 1700), "", -240, 1700), "", _const(mat, 1.0 / 3600.0, -240, 1760), "", -120, 1700), "", -20, 1700)
+    cascade_wake = _mul(mat, _mul(mat, cascade_elev, "", s_fm, "B", 80, 1700), "", _const(mat, 0.42, 80, 1760), "", 180, 1700)
+    foam_prox_ab = _max_node(mat, df_band, "", _mul(mat, shallow_rim, "", _const(mat, 0.78, 0, 1660), "", 100, 1620), "", 200, 1560)
+    foam_prox = _max_node(mat, foam_prox_ab, "", cascade_wake, "", 320, 1600)
     foam_tex_mask = _sat(mat, _mul(mat, s_foam_d, "A", _const(mat, 1.45, 220, 1460), "", 340, 1440), "", 460, 1440)
     foam_mask = _sat(
         mat,
@@ -2608,13 +2630,15 @@ def build_and_assign_material_instances(
     MEL.update_material_instance(mi_shaft)
     _save_asset(mi_shaft, "/Game/VFX/MI_CanopyLightShaft")
 
-    # ART-002: Water Stream & Natural Pool
+    # ART-002: Water Stream & Natural Pool (clear any stale legacy overrides so both inherit identical world-space M_MurimWater!)
     mi_stream = _create_mi("/Game/Environment/Assets/Water", "MI_Water_Stream", m_water)
+    MEL.clear_all_material_instance_parameters(mi_stream)
     MEL.update_material_instance(mi_stream)
     _save_asset(mi_stream, "/Game/Environment/Assets/Water/MI_Water_Stream")
     _assign_material_to_mesh("/Game/Environment/Assets/Water/SM_StreamRibbon_01", mi_stream)
 
     mi_pool = _create_mi("/Game/Environment/Assets/Water", "MI_Water_Pool", m_water)
+    MEL.clear_all_material_instance_parameters(mi_pool)
     MEL.update_material_instance(mi_pool)
     _save_asset(mi_pool, "/Game/Environment/Assets/Water/MI_Water_Pool")
     _assign_material_to_mesh("/Game/Environment/Assets/Water/SM_NaturalPool_01", mi_pool)
