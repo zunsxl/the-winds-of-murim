@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Staging & Asset Pipeline Linter (LINT-ART-01 through LINT-ART-10) for The Winds of Murim.
+"""Staging & Asset Pipeline Linter (LINT-ART-01 through LINT-ART-10) for The Winds of Murim (v0.1.3 ARCH-002).
 
 Usage:
-  python tools/art/lint_art.py [--spec docs/specs/v0.1.2-technical-spec.md]
-                               [--paths Staging/Terrain Staging/Meshes]
-                               [--filter LINT-ART-02,LINT-ART-05,LINT-ART-06,LINT-ART-07,LINT-ART-09,LINT-ART-10]
-                               [--require-imported] [--format text|json]
+  python tools/art/lint_art.py [--spec docs/specs/v0.1.3-technical-spec.md]
+                               [--paths Staging/Textures]
+                               [--filter LINT-ART-01,LINT-ART-02,LINT-ART-03,LINT-ART-04]
+                               [--allow-legacy-fill] [--require-imported] [--format text|json]
 """
 
 from __future__ import annotations
@@ -22,15 +22,16 @@ from typing import Dict, List, Optional, Sequence, Set, Tuple
 
 import numpy as np
 from PIL import Image
-from scipy.ndimage import gaussian_filter
+from scipy.ndimage import binary_closing, gaussian_filter, laplace
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 GATES_ROOT = REPO_ROOT / "quality-gates"
-for _p in (GATES_ROOT, REPO_ROOT / "tools", REPO_ROOT / "tools" / "terrain"):
+for _p in (GATES_ROOT, REPO_ROOT / "tools", REPO_ROOT / "tools" / "art", REPO_ROOT / "tools" / "terrain"):
     if str(_p) not in sys.path:
         sys.path.insert(0, str(_p))
 
 from generate_home_valley import compute_steep_slope_fft_ratio  # noqa: E402
+from pack_pbr_maps import compute_autocorr_and_mirror  # noqa: E402
 from terrain_spline import catmull_rom_samples  # noqa: E402
 
 from gates.art_quality_gate import (  # noqa: E402
@@ -59,6 +60,42 @@ TERRAIN_MASKS_V011 = (
     "T_HomeValley_Mask_Flow.png",
     "T_HomeValley_Mask_Cavity.png",
     "T_HomeValley_Mask_Talus.png",
+)
+
+
+# v0.1.3 Phase B Quantitative Thresholds (docs/specs/v0.1.3-technical-spec.md Overview §2.1, DEC-061, DEC-062)
+DIELECTRIC_P05_MIN_SRGB = 32.0
+DIELECTRIC_P95_MAX_SRGB = 238.0
+DIRECTIONAL_BIAS_MAX_PCT = 8.0
+SEAMLESS_EDGE_RMSE_MAX = 12.0
+BORDER_LAPLACIAN_RATIO_MIN = 0.65
+BORDER_BAND_PX = 64
+AUTOCORR_PEAK_MAX = 0.42
+MIRROR_CORR_MAX = 0.45
+CLAMP_UV0_MIN = -0.005
+CLAMP_UV0_MAX = 1.005
+WRAP_TEXEL_DENSITY_MIN_PXM = 128.0
+WRAP_TEXEL_DENSITY_MAX_PXM = 512.0
+WRAP_UV_ANISOTROPY_MAX = 2.2
+BOTANICAL_SKY_GAP_MIN_PCT = 8.0
+BOTANICAL_FILL_WINDOWS: Dict[str, Tuple[float, float]] = {
+    "pine": (28.0, 48.0),
+    "bamboo": (22.0, 42.0),
+    "deciduous": (26.0, 46.0),
+    "willow": (26.0, 46.0),
+}
+LEGACY_BOTANICAL_FILL_WINDOW: Tuple[float, float] = (22.0, 70.0)
+WRAP_MATERIAL_NAME_RE = re.compile(
+    r"(?:bark|wrap|tile|timber|plaster|wall|roof|brick|floor|wood|trim|stone_tile)",
+    re.IGNORECASE,
+)
+CLAMP_MATERIAL_NAME_RE = re.compile(
+    r"(?:foliage|leaf|needle|frond|clamp|atlas|cutout|card|sprite|decal|blossom)",
+    re.IGNORECASE,
+)
+MACRO_WORLD_MESH_RE = re.compile(
+    r"(?:SM_HorizonRidgeRing|SM_RidgeCloudBank|SM_StreamRibbon|SM_NaturalPool)",
+    re.IGNORECASE,
 )
 
 
@@ -126,10 +163,12 @@ class FbxExtendedInfo:
     render_verts_m: List[Tuple[float, float, float]] = field(default_factory=list)
     render_polys: List[Tuple[int, ...]] = field(default_factory=list)
     render_poly_indices: List[int] = field(default_factory=list)
+    material_names: List[str] = field(default_factory=list)
+    poly_material_indices: List[int] = field(default_factory=list)
 
 
 def inspect_fbx_extended(path: Path) -> FbxExtendedInfo:
-    """Parse binary FBX for UV0/UV1, WindWeights vertex colors, corner normals, and UCX_/UCP_ hulls."""
+    """Parse binary FBX for UV0/UV1, material slots, WindWeights, corner normals, and UCX_/UCP_ hulls."""
     ext = FbxExtendedInfo()
     data = path.read_bytes()
     if len(data) < 27 or data[:23] != FBX_MAGIC:
@@ -155,6 +194,10 @@ def inspect_fbx_extended(path: Path) -> FbxExtendedInfo:
         if node.name != "Objects":
             continue
         for obj in node.children:
+            if obj.name == "Material":
+                mat_name = next((p for p in obj.props if isinstance(p, str) and p != "Material"), "")
+                ext.material_names.append(mat_name.split("\x00", 1)[0].strip())
+                continue
             if obj.name != "Geometry" or not any(isinstance(p, str) and "Mesh" in p for p in obj.props):
                 continue
             geom_name = next((p for p in obj.props if isinstance(p, str) and p != "Mesh"), "")
@@ -211,6 +254,19 @@ def inspect_fbx_extended(path: Path) -> FbxExtendedInfo:
                                 ext.uv0_per_corner = [pairs[ui] for ui in uv_idx if 0 <= ui < len(pairs)]
                             else:
                                 ext.uv0_per_corner = pairs
+                elif sub.name == "LayerElementMaterial":
+                    mat_map_type = ""
+                    raw_mat_ids: List[int] = []
+                    for c in sub.children:
+                        if c.name == "MappingInformationType" and c.props:
+                            mat_map_type = str(c.props[0]).split("\x00", 1)[0].strip()
+                        elif c.name == "Materials" and c.props and isinstance(c.props[0], list):
+                            raw_mat_ids = [int(v) for v in c.props[0]]
+                    if raw_mat_ids and polys:
+                        if mat_map_type == "AllSame" or len(raw_mat_ids) == 1:
+                            ext.poly_material_indices = [raw_mat_ids[0]] * len(polys)
+                        else:
+                            ext.poly_material_indices = raw_mat_ids[: len(polys)]
                 elif sub.name == "LayerElementNormal":
                     mapping_type = ""
                     raw_norms: List[float] = []
@@ -343,6 +399,473 @@ def parse_expected_rock_embeds(spec_text: str) -> Dict[str, float]:
         if m_fbx and m_emb:
             embeds[m_fbx.group(1).strip()] = float(m_emb.group(1))
     return embeds
+
+
+def parse_spec_model_rows(spec_text: str) -> Dict[str, str]:
+    """Map staged FBX rel_path -> full spec table row text for per-row rule extraction."""
+    rows: Dict[str, str] = {}
+    for line in spec_text.splitlines():
+        if ".fbx`" not in line.lower():
+            continue
+        m_fbx = re.search(r"`([^`]+?\.fbx)`", line, re.IGNORECASE)
+        if m_fbx:
+            rows[m_fbx.group(1).strip()] = line
+    return rows
+
+
+def parse_expected_max_materials(spec_text: str) -> Dict[str, int]:
+    """Extract per-row max_materials caps from spec model rows (DEC-061)."""
+    caps: Dict[str, int] = {}
+    for rel, line in parse_spec_model_rows(spec_text).items():
+        m_up = re.search(r"(?:up\s+to|max_materials\s*(?:<=|≤)|<=|≤)\s*(\d+)\s*materials?\b", line, re.IGNORECASE)
+        m_num = re.search(r"\b(\d+)\s+materials?\b", line, re.IGNORECASE)
+        if m_up:
+            caps[rel] = int(m_up.group(1))
+        elif re.search(r"\bmax_materials\s*(?:<=|≤)\s*(\d+)", line, re.IGNORECASE):
+            caps[rel] = int(re.search(r"\bmax_materials\s*(?:<=|≤)\s*(\d+)", line, re.IGNORECASE).group(1))
+        elif m_num:
+            caps[rel] = int(m_num.group(1))
+        elif re.search(r"\bsingle\s+material\b", line, re.IGNORECASE):
+            caps[rel] = 1
+    return caps
+
+
+def resolve_max_materials(d: ArtDeliverable, row_max_map: Dict[str, int]) -> int:
+    """Resolve effective max_materials for an FBX deliverable (row -> ModelRule -> category default)."""
+    if d.rel_path in row_max_map:
+        return row_max_map[d.rel_path]
+    if d.model_rule is not None:
+        rule_max = getattr(d.model_rule, "max_materials", None)
+        if isinstance(rule_max, int) and rule_max >= 1:
+            return rule_max
+    low = d.rel_path.lower()
+    if any(tok in low for tok in ("/architecture/", "sm_arch_", "sm_building_", "sm_pavilion_", "sm_roof_", "sm_wall_", "sm_gate_")):
+        return 6
+    if any(tok in low for tok in ("sm_tree_", "sm_bamboo_")) or d.art_id in ("ART-003", "ART-004", "ART-005", "ART-016"):
+        return 2
+    return 1
+
+
+def is_dielectric_world_albedo(d: ArtDeliverable) -> bool:
+    """Return True for dielectric World BaseColor *_D.png textures governed by LINT-ART-03 delighting rules."""
+    if d.kind != "texture" or d.texture_rule is None:
+        return False
+    if not d.filename.endswith("_D.png"):
+        return False
+    if d.rel_path.startswith(("Staging/UI/", "Staging/Textures/VFX/")):
+        return False
+    tex_group = str(d.texture_rule.import_settings.get("texture_group", "World")).lower()
+    if tex_group in ("ui", "effects", "colorlookuptable"):
+        return False
+    return True
+
+
+def is_botanical_lamina_orm(d: ArtDeliverable) -> bool:
+    """Return True for botanical cutout _ORM textures encoding leaf-lamina transmission in channel B."""
+    if d.kind != "texture" or not d.filename.endswith("_ORM.png"):
+        return False
+    stem = Path(d.filename).stem
+    return stem in (
+        "T_Leaf_Deciduous_ORM",
+        "T_Leaf_Pine_ORM",
+        "T_Bamboo_CulmLeaf_ORM",
+        "T_Leaf_Willow_ORM",
+        "T_Groundcover_Atlas_ORM",
+        "T_Wildflower_Atlas_ORM",
+        "T_Aquatic_Flora_ORM",
+        "T_Woodland_Debris_ORM",
+    )
+
+
+def check_dielectric_albedo_array(
+    arr: np.ndarray,
+    rel_path: str,
+    *,
+    seamless_wrap: bool,
+    height_in_alpha: bool = False,
+) -> Tuple[List[str], Dict[str, float]]:
+    """LINT-ART-03: verify dielectric sRGB p05 >= 32, p95 <= 238, and <= 8% top-vs-bottom bias on Wrap tiles."""
+    errs: List[str] = []
+    if arr.ndim != 3 or arr.shape[2] < 3:
+        return [f"{rel_path}: Expected 3- or 4-channel RGB/RGBA albedo, got shape {arr.shape}."], {}
+
+    rgb = arr[..., :3].astype(np.float32)
+    lum = 0.2126 * rgb[..., 0] + 0.7152 * rgb[..., 1] + 0.0722 * rgb[..., 2]
+    if arr.shape[2] == 4 and not height_in_alpha:
+        opaque = arr[..., 3] >= 128
+        op_lum = lum[opaque] if np.any(opaque) else lum.ravel()
+    else:
+        op_lum = lum.ravel()
+
+    p05 = float(np.percentile(op_lum, 5.0))
+    p50 = float(np.percentile(op_lum, 50.0))
+    p95 = float(np.percentile(op_lum, 95.0))
+    h = lum.shape[0]
+    top_m = float(lum[: h // 2, :].mean())
+    bot_m = float(lum[h // 2 :, :].mean())
+    tb_bias = abs(top_m - bot_m) / max(0.5 * (top_m + bot_m), 1.0) * 100.0
+
+    if p05 < DIELECTRIC_P05_MIN_SRGB:
+        errs.append(
+            f"{rel_path}: Dielectric BaseColor p05={p05:.1f} sRGB < {DIELECTRIC_P05_MIN_SRGB:.0f} "
+            "(baked dark crevice shadows must be delighted into _ORM.R)."
+        )
+    if p95 > DIELECTRIC_P95_MAX_SRGB:
+        errs.append(
+            f"{rel_path}: Dielectric BaseColor p95={p95:.1f} sRGB > {DIELECTRIC_P95_MAX_SRGB:.0f} "
+            "(diffuse highlight exceeds physically-based dielectric ceiling)."
+        )
+    if seamless_wrap and tb_bias > DIRECTIONAL_BIAS_MAX_PCT:
+        errs.append(
+            f"{rel_path}: Seamless Wrap top-vs-bottom directional luminance bias {tb_bias:.2f}% > {DIRECTIONAL_BIAS_MAX_PCT:.1f}%."
+        )
+
+    return errs, {"p05": p05, "p50": p50, "p95": p95, "tb_bias_pct": tb_bias}
+
+
+def check_normal_map_array(arr: np.ndarray, rel_path: str) -> List[str]:
+    """LINT-ART-03: verify DirectX (-Y) tangent-space normal map mean B >= 0.70 and unit-length vectors."""
+    errs: List[str] = []
+    if arr.ndim != 3 or arr.shape[2] < 3:
+        return [f"{rel_path}: Expected 3-channel RGB normal map, got shape {arr.shape}."]
+    b_mean_norm = float(arr[:, :, 2].mean()) / 255.0
+    if b_mean_norm < 0.70:
+        errs.append(f"{rel_path}: Normal map blue mean {b_mean_norm:.3f} < 0.700 (invalid tangent space).")
+    vec = (arr[:, :, :3].astype(np.float32) / 255.0) * 2.0 - 1.0
+    lengths = np.sqrt(np.sum(vec * vec, axis=-1))
+    mean_len_err = float(np.mean(np.abs(lengths - 1.0)))
+    if mean_len_err > 0.10:
+        errs.append(f"{rel_path}: Normal map vectors are not unit-length (mean |len-1| = {mean_len_err:.3f} > 0.10).")
+    return errs
+
+
+def check_seamless_tile_quality(
+    arr_raw: np.ndarray,
+    rel_path: str,
+    *,
+    seamless_4way: bool = True,
+    is_normal_map: bool = False,
+) -> Tuple[List[str], Dict[str, float]]:
+    """LINT-ART-04: verify edge RMSE <= 12.0, 64px border Laplacian >= 0.65x, autocorr <= 0.42, mirror <= 0.45."""
+    errs: List[str] = []
+    arr_rgb = arr_raw[..., :3] if arr_raw.ndim == 3 else arr_raw
+    has_alpha = arr_raw.ndim == 3 and arr_raw.shape[2] == 4
+
+    def _rmse(a: np.ndarray, b: np.ndarray) -> float:
+        d = a.astype(np.float32) - b.astype(np.float32)
+        return float(np.sqrt(np.mean(d * d)))
+
+    lr_rmse = _rmse(arr_rgb[:, 0], arr_rgb[:, -1])
+    lr_a = _rmse(arr_raw[:, 0, 3], arr_raw[:, -1, 3]) if has_alpha else 0.0
+    metrics: Dict[str, float] = {"lr_rmse": lr_rmse}
+
+    if not seamless_4way:
+        if lr_rmse > SEAMLESS_EDGE_RMSE_MAX:
+            errs.append(f"{rel_path}: Seamless left-right edge RMSE {lr_rmse:.2f} > {SEAMLESS_EDGE_RMSE_MAX:.1f}.")
+        if has_alpha and lr_a > SEAMLESS_EDGE_RMSE_MAX:
+            errs.append(f"{rel_path}: Seamless left-right alpha edge RMSE {lr_a:.2f} > {SEAMLESS_EDGE_RMSE_MAX:.1f}.")
+        return errs, metrics
+
+    tb_rmse = _rmse(arr_rgb[0, :], arr_rgb[-1, :])
+    tb_a = _rmse(arr_raw[0, :, 3], arr_raw[-1, :, 3]) if has_alpha else 0.0
+    metrics["tb_rmse"] = tb_rmse
+
+    if lr_rmse > SEAMLESS_EDGE_RMSE_MAX or tb_rmse > SEAMLESS_EDGE_RMSE_MAX:
+        errs.append(
+            f"{rel_path}: Seamless edge RMSE exceeds {SEAMLESS_EDGE_RMSE_MAX:.1f} "
+            f"(LR={lr_rmse:.2f}, TB={tb_rmse:.2f})."
+        )
+    if has_alpha and (lr_a > SEAMLESS_EDGE_RMSE_MAX or tb_a > SEAMLESS_EDGE_RMSE_MAX):
+        errs.append(
+            f"{rel_path}: Seamless alpha edge RMSE exceeds {SEAMLESS_EDGE_RMSE_MAX:.1f} "
+            f"(LR_A={lr_a:.2f}, TB_A={tb_a:.2f})."
+        )
+
+    # Scalar signal for Laplacian sharpness, 2D autocorrelation & mirror symmetry
+    if arr_raw.ndim == 3:
+        if is_normal_map:
+            # Combine tangent X/Y channels so normal-map border blur & repeats are measured accurately
+            sig = 0.5 * arr_rgb[..., 0].astype(np.float32) + 0.5 * arr_rgb[..., 1].astype(np.float32)
+        else:
+            sig = (
+                0.2126 * arr_rgb[..., 0].astype(np.float32)
+                + 0.7152 * arr_rgb[..., 1].astype(np.float32)
+                + 0.0722 * arr_rgb[..., 2].astype(np.float32)
+            )
+    else:
+        sig = arr_raw.astype(np.float32)
+
+    h, w = sig.shape
+    band = min(BORDER_BAND_PX, h // 4, w // 4)
+    if band >= 8 and h > 2 * band and w > 2 * band:
+        lap = laplace(sig)
+        var_i = float(np.var(lap[band:-band, band:-band]))
+        border_vals = np.concatenate(
+            [
+                lap[:band, :].ravel(),
+                lap[-band:, :].ravel(),
+                lap[band:-band, :band].ravel(),
+                lap[band:-band, -band:].ravel(),
+            ]
+        )
+        var_b = float(np.var(border_vals))
+        lap_ratio = var_b / max(var_i, 1e-6)
+        metrics["lap_ratio"] = lap_ratio
+        if var_i > 1e-3 and lap_ratio < BORDER_LAPLACIAN_RATIO_MIN:
+            errs.append(
+                f"{rel_path}: {band}px border-band Laplacian variance ratio {lap_ratio:.2f}x < "
+                f"{BORDER_LAPLACIAN_RATIO_MIN:.2f}x interior (blurry cross-fade seam detected)."
+            )
+
+    # 2D normalized cross-correlation (off-origin >= 12.5% shift) & mirror-symmetry correlation
+    ac_peak, mirror_corr = compute_autocorr_and_mirror(sig)
+    if ac_peak > 0.0 or mirror_corr > 0.0:
+        metrics["ac_peak"] = ac_peak
+        metrics["mirror_corr"] = mirror_corr
+        if ac_peak > AUTOCORR_PEAK_MAX:
+            errs.append(
+                f"{rel_path}: Off-origin 2D normalized cross-correlation peak {ac_peak:.2f} > "
+                f"{AUTOCORR_PEAK_MAX:.2f} (internal tile repeat detected)."
+            )
+        if mirror_corr > MIRROR_CORR_MAX:
+            errs.append(
+                f"{rel_path}: Mirror-symmetry correlation {mirror_corr:.2f} > "
+                f"{MIRROR_CORR_MAX:.2f} (Rorschach mirrored seam detected)."
+            )
+
+    return errs, metrics
+
+
+def _compute_region_sky_gap_pct(opaque_region: np.ndarray) -> float:
+    """Measure internal negative-space sky-gap aperture % inside a closed foliage silhouette."""
+    if not np.any(opaque_region):
+        return 0.0
+    closed = binary_closing(opaque_region, iterations=12)
+    closed_area = int(closed.sum())
+    if closed_area <= 0:
+        return 0.0
+    gaps = int((closed & ~opaque_region).sum())
+    return float(gaps) / float(closed_area) * 100.0
+
+
+def check_botanical_fill_array(
+    arr_rgba: np.ndarray,
+    species: str,
+    rel_path: str = "",
+    *,
+    allow_legacy_fill: bool = False,
+) -> Tuple[List[str], str]:
+    """LINT-ART-04: validate species airy botanical fill window & >= 8% internal sky-gap aperture."""
+    errs: List[str] = []
+    if arr_rgba.ndim != 3 or arr_rgba.shape[2] != 4:
+        return [f"{rel_path}: Expected RGBA botanical cutout, got shape {arr_rgba.shape}."], ""
+
+    alpha = arr_rgba[:, :, 3] >= 128
+    h, w = alpha.shape
+    sp_key = species.lower()
+    if sp_key not in BOTANICAL_FILL_WINDOWS:
+        raise ValueError(f"Unknown botanical species '{species}' (expected one of {sorted(BOTANICAL_FILL_WINDOWS)}).")
+
+    lo_fill, hi_fill = LEGACY_BOTANICAL_FILL_WINDOW if allow_legacy_fill else BOTANICAL_FILL_WINDOWS[sp_key]
+    regions: List[Tuple[str, np.ndarray]] = []
+    if sp_key == "bamboo":
+        u_start = int(round(w * 0.25))
+        culm_fill = float(alpha[:, :u_start].mean() * 100.0)
+        if culm_fill < 99.0:
+            errs.append(f"{rel_path}: Bamboo culm strip opaque fill {culm_fill:.1f}% < 99.0%.")
+        bands = [
+            ("S1", alpha[: int(round(h * 0.34)), u_start:]),
+            ("S2", alpha[int(round(h * 0.34)) : int(round(h * 0.67)), u_start:]),
+            ("S3", alpha[int(round(h * 0.67)) :, u_start:]),
+        ]
+        regions.extend(bands)
+    elif sp_key == "willow":
+        sw = w // 4
+        regions.extend([(f"Strip{i + 1}", alpha[:, i * sw : (i + 1) * sw]) for i in range(4)])
+    else:
+        qh, qw = h // 2, w // 2
+        regions.extend(
+            [
+                ("TL", alpha[:qh, :qw]),
+                ("TR", alpha[:qh, qw:]),
+                ("BL", alpha[qh:, :qw]),
+                ("BR", alpha[qh:, qw:]),
+            ]
+        )
+
+    fills: List[float] = []
+    gaps: List[float] = []
+    for rname, reg in regions:
+        fill_pct = float(reg.mean() * 100.0)
+        gap_pct = _compute_region_sky_gap_pct(reg)
+        fills.append(fill_pct)
+        gaps.append(gap_pct)
+        if fill_pct < lo_fill or fill_pct > hi_fill:
+            mode_tag = "legacy" if allow_legacy_fill else "airy"
+            errs.append(
+                f"{rel_path} [{rname}]: {sp_key} opaque fill {fill_pct:.1f}% outside "
+                f"{mode_tag} window [{lo_fill:.0f}%, {hi_fill:.0f}%]."
+            )
+        if not allow_legacy_fill and gap_pct < BOTANICAL_SKY_GAP_MIN_PCT:
+            errs.append(
+                f"{rel_path} [{rname}]: {sp_key} internal sky-gap aperture {gap_pct:.1f}% < "
+                f"{BOTANICAL_SKY_GAP_MIN_PCT:.0f}% minimum."
+            )
+
+    tag = Path(rel_path).name if rel_path else sp_key
+    note = f"{tag} fill=[{min(fills):.1f}..{max(fills):.1f}%] sky_gap=[{min(gaps):.1f}..{max(gaps):.1f}%]"
+    if allow_legacy_fill:
+        note += " (legacy-grandfathered)"
+    return errs, note
+
+
+def classify_fbx_material_slots(
+    ext: FbxExtendedInfo,
+    rel_path: str,
+    spec_row_text: str = "",
+) -> Dict[int, str]:
+    """Classify each FBX material slot index as 'Wrap' or 'Clamp' per DEC-061."""
+    slot_count = max(len(ext.material_names), (max(ext.poly_material_indices) + 1) if ext.poly_material_indices else 1)
+    is_tree = any(tok in rel_path.lower() for tok in ("sm_tree_", "sm_bamboo_"))
+    row_allows_wrap = bool(re.search(r"\bwrap\b", spec_row_text, re.IGNORECASE))
+
+    modes: Dict[int, str] = {}
+    for idx in range(slot_count):
+        mname = ext.material_names[idx] if idx < len(ext.material_names) else ""
+        if CLAMP_MATERIAL_NAME_RE.search(mname):
+            modes[idx] = "Clamp"
+        elif WRAP_MATERIAL_NAME_RE.search(mname):
+            modes[idx] = "Wrap"
+        elif is_tree and slot_count >= 2:
+            modes[idx] = "Wrap" if idx == 0 else "Clamp"
+        elif row_allows_wrap and slot_count == 1:
+            modes[idx] = "Wrap"
+        else:
+            modes[idx] = "Clamp"
+    return modes
+
+
+def validate_fbx_slot_uvs(
+    ext: FbxExtendedInfo,
+    rel_path: str,
+    spec_row_text: str = "",
+    texture_size_px: Optional[int] = None,
+) -> List[str]:
+    """LINT-ART-06: enforce Clamp UV0 in [-0.005, 1.005] and Wrap hero world texel density (128-512 px/m, <= 2.2:1)."""
+    errs: List[str] = []
+    if not ext.uv0_per_corner or not ext.render_polys:
+        return [f"{rel_path}: Missing UV0 coordinates or polygon topology for LINT-ART-06 UV check."]
+
+    slot_modes = classify_fbx_material_slots(ext, rel_path, spec_row_text=spec_row_text)
+    verts = ext.render_verts_m
+    uvs = ext.uv0_per_corner
+    poly_mats = ext.poly_material_indices if len(ext.poly_material_indices) == len(ext.render_polys) else [0] * len(ext.render_polys)
+    is_macro_world = bool(MACRO_WORLD_MESH_RE.search(rel_path))
+
+    clamp_oob_by_slot: Dict[int, Tuple[float, float, float, float]] = {}
+    wrap_td_samples: Dict[int, List[Tuple[float, float]]] = {}
+    wrap_aniso_samples: Dict[int, List[Tuple[float, float]]] = {}
+
+    cursor = 0
+    for poly_idx, poly in enumerate(ext.render_polys):
+        plen = len(poly)
+        if cursor + plen > len(uvs):
+            break
+        slot = poly_mats[poly_idx]
+        mode = slot_modes.get(slot, "Clamp")
+        tri_uvs = uvs[cursor : cursor + plen]
+        cursor += plen
+
+        if mode == "Clamp":
+            us = [uv[0] for uv in tri_uvs]
+            vs = [uv[1] for uv in tri_uvs]
+            u_lo, u_hi, v_lo, v_hi = min(us), max(us), min(vs), max(vs)
+            if u_lo < CLAMP_UV0_MIN or v_lo < CLAMP_UV0_MIN or u_hi > CLAMP_UV0_MAX or v_hi > CLAMP_UV0_MAX:
+                prev = clamp_oob_by_slot.get(slot)
+                if prev is None:
+                    clamp_oob_by_slot[slot] = (u_lo, u_hi, v_lo, v_hi)
+                else:
+                    clamp_oob_by_slot[slot] = (min(prev[0], u_lo), max(prev[1], u_hi), min(prev[2], v_lo), max(prev[3], v_hi))
+        elif mode == "Wrap" and not is_macro_world and plen == 3 and verts:
+            p0, p1, p2 = verts[poly[0]], verts[poly[1]], verts[poly[2]]
+            e1 = np.array([p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]], dtype=np.float64)
+            e2 = np.array([p2[0] - p0[0], p2[1] - p0[1], p2[2] - p0[2]], dtype=np.float64)
+            area3d = 0.5 * float(np.linalg.norm(np.cross(e1, e2)))
+            if area3d <= 1e-6:
+                continue
+            u0, v0 = tri_uvs[0]
+            u1, v1 = tri_uvs[1]
+            u2, v2 = tri_uvs[2]
+            du1, dv1 = u1 - u0, v1 - v0
+            du2, dv2 = u2 - u0, v2 - v0
+            area_uv = 0.5 * abs(du1 * dv2 - du2 * dv1)
+            if area_uv <= 1e-9:
+                continue
+
+            mname = ext.material_names[slot] if slot < len(ext.material_names) else ""
+            if texture_size_px is not None:
+                tex_sz = float(texture_size_px)
+            elif "bark" in mname.lower() or "sm_tree_" in rel_path.lower():
+                tex_sz = 1024.0
+            else:
+                tex_sz = 2048.0
+            td_pxm = math.sqrt(area_uv / area3d) * tex_sz
+            wrap_td_samples.setdefault(slot, []).append((td_pxm, area3d))
+
+            ex_len = float(np.linalg.norm(e1))
+            if ex_len > 1e-6:
+                x1 = ex_len
+                x2 = float(np.dot(e2, e1)) / ex_len
+                y2 = float(np.linalg.norm(e2 - (x2 / ex_len) * e1))
+                if y2 > 1e-6:
+                    jac = np.array(
+                        [
+                            [du1 / x1, (du2 - du1 * x2 / x1) / y2],
+                            [dv1 / x1, (dv2 - dv1 * x2 / x1) / y2],
+                        ],
+                        dtype=np.float64,
+                    )
+                    sv = np.linalg.svd(jac, compute_uv=False)
+                    if sv[1] > 1e-9:
+                        wrap_aniso_samples.setdefault(slot, []).append((float(sv[0] / sv[1]), area3d))
+
+    for slot, (u_lo, u_hi, v_lo, v_hi) in sorted(clamp_oob_by_slot.items()):
+        errs.append(
+            f"{rel_path}: Clamp slot {slot} UV0 bounds ({u_lo:.3f}..{u_hi:.3f}, {v_lo:.3f}..{v_hi:.3f}) "
+            f"exceed [{CLAMP_UV0_MIN:.3f}, {CLAMP_UV0_MAX:.3f}]."
+        )
+
+    def _weighted_median(pairs: List[Tuple[float, float]]) -> float:
+        ordered = sorted(pairs, key=lambda item: item[0])
+        total_w = sum(w for _, w in ordered)
+        acc = 0.0
+        half = 0.5 * total_w
+        for val, w in ordered:
+            acc += w
+            if acc >= half:
+                return val
+        return ordered[-1][0]
+
+    for slot, td_pairs in sorted(wrap_td_samples.items()):
+        if not td_pairs:
+            continue
+        td_med = _weighted_median(td_pairs)
+        if td_med < WRAP_TEXEL_DENSITY_MIN_PXM or td_med > WRAP_TEXEL_DENSITY_MAX_PXM:
+            errs.append(
+                f"{rel_path}: Wrap slot {slot} world texel density {td_med:.1f} px/m outside "
+                f"[{WRAP_TEXEL_DENSITY_MIN_PXM:.0f}, {WRAP_TEXEL_DENSITY_MAX_PXM:.0f}] px/m."
+            )
+    for slot, aniso_pairs in sorted(wrap_aniso_samples.items()):
+        if not aniso_pairs:
+            continue
+        aniso_med = _weighted_median(aniso_pairs)
+        if aniso_med > WRAP_UV_ANISOTROPY_MAX:
+            errs.append(
+                f"{rel_path}: Wrap slot {slot} UV anisotropy ratio {aniso_med:.2f}:1 exceeds "
+                f"<= {WRAP_UV_ANISOTROPY_MAX:.1f}:1."
+            )
+
+    return errs
 
 
 def compile_filter_matchers(filter_expr: Optional[str]) -> Optional[List[re.Pattern]]:
@@ -626,8 +1149,8 @@ def check_clearing_slopes_and_gullies(
     return errs, summary
 
 
-def check_foliage_atlas_fill(repo: Path) -> Tuple[List[str], str]:
-    """LINT-ART-04 foliage atlas opaque-fill checks (T_Leaf_Pine_D >= 55%, T_Bamboo_CulmLeaf_D >= 50%)."""
+def check_foliage_atlas_fill(repo: Path, *, allow_legacy_fill: bool = False) -> Tuple[List[str], str]:
+    """LINT-ART-04 airy botanical fill windows & sky-gap aperture (with --allow-legacy-fill grandfathering)."""
     errs: List[str] = []
     notes: List[str] = []
 
@@ -638,53 +1161,27 @@ def check_foliage_atlas_fill(repo: Path) -> Tuple[List[str], str]:
                 return p
         return None
 
-    pine_p = _find_tex(
-        "Staging/Textures/Foliage/T_Leaf_Pine_D.png",
-        "ArtSource/Concepts_2D/Environment/Foliage/T_Leaf_Pine_D.png",
+    species_atlases = (
+        ("pine", "Staging/Textures/Foliage/T_Leaf_Pine_D.png", "ArtSource/Concepts_2D/Environment/Foliage/T_Leaf_Pine_D.png"),
+        ("bamboo", "Staging/Textures/Foliage/T_Bamboo_CulmLeaf_D.png", "ArtSource/Concepts_2D/Environment/Foliage/T_Bamboo_CulmLeaf_D.png"),
+        ("deciduous", "Staging/Textures/Foliage/T_Leaf_Deciduous_D.png", "ArtSource/Concepts_2D/Environment/Foliage/T_Leaf_Deciduous_D.png"),
+        ("willow", "Staging/Textures/Foliage/T_Leaf_Willow_D.png", "ArtSource/Concepts_2D/Environment/Foliage/T_Leaf_Willow_D.png"),
     )
-    if pine_p is not None:
-        with Image.open(pine_p) as im_pine:
-            arr = np.asarray(im_pine.convert("RGBA"))
-        h, w, _ = arr.shape
-        alpha = arr[:, :, 3] > 128
-        qh, qw = h // 2, w // 2
-        q_fills = [
-            float(alpha[:qh, :qw].mean() * 100.0),
-            float(alpha[:qh, qw:].mean() * 100.0),
-            float(alpha[qh:, :qw].mean() * 100.0),
-            float(alpha[qh:, qw:].mean() * 100.0),
-        ]
-        min_q = min(q_fills)
-        notes.append(f"T_Leaf_Pine_D min_quad={min_q:.1f}%")
-        if min_q < 55.0:
-            errs.append(
-                f"{pine_p.relative_to(repo).as_posix()}: Pine bough opaque quadrant fill {min_q:.1f}% < 55.0% "
-                f"(quads={[round(x, 1) for x in q_fills]})."
-            )
-
-    bam_p = _find_tex(
-        "Staging/Textures/Foliage/T_Bamboo_CulmLeaf_D.png",
-        "ArtSource/Concepts_2D/Environment/Foliage/T_Bamboo_CulmLeaf_D.png",
-    )
-    if bam_p is not None:
-        with Image.open(bam_p) as im_bam:
-            arr = np.asarray(im_bam.convert("RGBA"))
-        h, w, _ = arr.shape
-        alpha = arr[:, :, 3] > 128
-        u_start = int(round(w * 0.25))
-        bands = [
-            (0, int(round(h * 0.34))),
-            (int(round(h * 0.34)), int(round(h * 0.67))),
-            (int(round(h * 0.67)), h),
-        ]
-        s_fills = [float(alpha[r0:r1, u_start:].mean() * 100.0) for r0, r1 in bands]
-        min_s = min(s_fills)
-        notes.append(f"T_Bamboo_CulmLeaf_D min_spray={min_s:.1f}%")
-        if min_s < 50.0:
-            errs.append(
-                f"{bam_p.relative_to(repo).as_posix()}: Bamboo leaf-spray opaque fill {min_s:.1f}% < 50.0% "
-                f"(sprays={[round(x, 1) for x in s_fills]})."
-            )
+    for species, staged_rel, src_rel in species_atlases:
+        tex_p = _find_tex(staged_rel, src_rel)
+        if tex_p is None:
+            continue
+        with Image.open(tex_p) as im_bot:
+            arr = np.asarray(im_bot.convert("RGBA"))
+        s_errs, s_note = check_botanical_fill_array(
+            arr,
+            species,
+            rel_path=tex_p.relative_to(repo).as_posix(),
+            allow_legacy_fill=allow_legacy_fill,
+        )
+        errs.extend(s_errs)
+        if s_note:
+            notes.append(s_note)
 
     return errs, "; ".join(notes)
 
@@ -781,12 +1278,15 @@ def run_lint(
     paths: Optional[Sequence[str]] = None,
     filter_expr: Optional[str] = None,
     require_imported: bool = False,
+    allow_legacy_fill: bool = False,
 ) -> List[LintCheckResult]:
     deliverables, effective_text, linked_baseline = load_effective_contract(repo, spec_path)
     scoped, scope_prefixes = resolve_scoped_deliverables(deliverables, repo, paths)
     expected_collisions = parse_expected_collisions(effective_text)
     expected_embeds = parse_expected_rock_embeds(linked_baseline) if linked_baseline else {}
     expected_embeds.update(parse_expected_rock_embeds(effective_text))
+    expected_max_materials = parse_expected_max_materials(effective_text)
+    spec_model_rows = parse_spec_model_rows(effective_text)
     matchers = compile_filter_matchers(filter_expr)
 
     results: List[LintCheckResult] = []
@@ -905,13 +1405,21 @@ def run_lint(
             )
 
     # ------------------------------------------------------------------
-    # LINT-ART-03: Normal map, _ORM & Ground height-alpha integrity
+    # LINT-ART-03: Float32 multi-octave normal, horizon-AO _ORM, Ground _D.A & dielectric BaseColor delighting
     # ------------------------------------------------------------------
     if should_run("LINT-ART-03", matchers):
         pbr_items = [d for d in tex_items if d.filename.endswith(("_N.png", "_ORM.png"))]
         ground_height_items = [d for d in tex_items if is_ground_height_albedo(d)]
-        if not pbr_items and not ground_height_items:
-            results.append(LintCheckResult("LINT-ART-03", "Normal map, _ORM & Ground height-alpha integrity", "SKIP", "No _N, _ORM, or Ground _D.A textures in scope"))
+        dielectric_albedo_items = [d for d in tex_items if is_dielectric_world_albedo(d)]
+        if not pbr_items and not ground_height_items and not dielectric_albedo_items:
+            results.append(
+                LintCheckResult(
+                    "LINT-ART-03",
+                    "Float32 normal, horizon-AO _ORM, Ground height-alpha & dielectric delighting",
+                    "SKIP",
+                    "No _N, _ORM, or dielectric _D textures in scope",
+                )
+            )
         else:
             errs = []
             for d in pbr_items:
@@ -925,14 +1433,24 @@ def run_lint(
                     errs.append(f"{d.rel_path}: Expected 3-channel RGB image, got shape {arr.shape}.")
                     continue
                 if d.filename.endswith("_N.png"):
-                    b_mean = float(arr[:, :, 2].mean())
-                    if b_mean < 180.0:
-                        errs.append(f"{d.rel_path}: Normal map blue mean {b_mean:.1f} < 180 (invalid tangent space).")
+                    errs.extend(check_normal_map_array(arr, d.rel_path))
                 elif d.filename.endswith("_ORM.png"):
                     if arr.shape[2] != 3:
                         errs.append(f"{d.rel_path}: _ORM must be 3-channel RGB.")
                     if float(arr[:, :, 0].max()) == 0.0 and float(arr[:, :, 1].max()) == 0.0:
                         errs.append(f"{d.rel_path}: _ORM channels are degenerate (all zero).")
+                    # Weather masks (T_Weather_*_ORM) store 3 procedural noise channels; PBR _ORM validates metallic/lamina B
+                    if not d.filename.startswith("T_Weather_"):
+                        if is_botanical_lamina_orm(d):
+                            if int(arr[:, :, 2].max()) == 0:
+                                errs.append(
+                                    f"{d.rel_path}: Botanical cutout _ORM.B missing leaf-lamina transmission metadata (all zero)."
+                                )
+                        else:
+                            if int(arr[:, :, 2].max()) != 0:
+                                errs.append(
+                                    f"{d.rel_path}: Opaque dielectric _ORM.B metallic must be 0 (got max={int(arr[:, :, 2].max())})."
+                                )
             for d in ground_height_items:
                 fp = repo / d.rel_path
                 if not fp.is_file():
@@ -941,14 +1459,30 @@ def run_lint(
                 alpha_err = _check_ground_alpha(d, fp)
                 if alpha_err:
                     errs.append(alpha_err)
+            for d in dielectric_albedo_items:
+                fp = repo / d.rel_path
+                if not fp.is_file():
+                    errs.append(f"{d.rel_path}: Missing dielectric albedo.")
+                    continue
+                with Image.open(fp) as im_d:
+                    arr_d = np.asarray(im_d)
+                d_errs, _ = check_dielectric_albedo_array(
+                    arr_d,
+                    d.rel_path,
+                    seamless_wrap=bool(d.texture_rule and d.texture_rule.seamless_4way),
+                    height_in_alpha=is_ground_height_albedo(d),
+                )
+                errs.extend(d_errs)
             summary = f"Checked {len(pbr_items)} PBR map(s)"
+            if dielectric_albedo_items:
+                summary += f", {len(dielectric_albedo_items)} dielectric _D map(s)"
             if ground_height_items:
-                summary += f" and {len(ground_height_items)} Ground height-alpha map(s)"
+                summary += f", {len(ground_height_items)} Ground height-alpha map(s)"
             summary += f"; {len(errs)} error(s)"
             results.append(
                 LintCheckResult(
                     "LINT-ART-03",
-                    "Normal map, _ORM & Ground height-alpha integrity",
+                    "Float32 normal, horizon-AO _ORM, Ground height-alpha & dielectric delighting",
                     "PASS" if not errs else "FAIL",
                     summary,
                     errs,
@@ -956,13 +1490,20 @@ def run_lint(
             )
 
     # ------------------------------------------------------------------
-    # LINT-ART-04: Seamless 4-way / left-right edge continuity (RGB + Alpha) & foliage atlas fill
+    # LINT-ART-04: Edge continuity, 64px Laplacian sharpness, 2D autocorr/mirror & airy botanical fill
     # ------------------------------------------------------------------
     if should_run("LINT-ART-04", matchers):
         seamless_items = [d for d in tex_items if d.texture_rule and (d.texture_rule.seamless_4way or d.texture_rule.seamless_lr)]
         check_atlas_fill = not paths or any("Texture" in p or "Foliage" in p or "Concepts_2D" in p for p in paths)
         if not seamless_items and not check_atlas_fill:
-            results.append(LintCheckResult("LINT-ART-04", "Seamless edge continuity & foliage atlas fill", "SKIP", "No seamless/foliage textures in scope"))
+            results.append(
+                LintCheckResult(
+                    "LINT-ART-04",
+                    "Seamless continuity, 64px border sharpness, autocorr/mirror & airy botanical fill",
+                    "SKIP",
+                    "No seamless/foliage textures in scope",
+                )
+            )
         else:
             errs = []
             for d in seamless_items:
@@ -972,33 +1513,16 @@ def run_lint(
                     continue
                 with Image.open(fp) as im_seamless:
                     arr_raw = np.asarray(im_seamless)
-                arr_rgb = arr_raw[..., :3] if arr_raw.ndim == 3 else arr_raw
-                lr_diff = float(np.abs(arr_rgb[:, 0].astype(np.float32) - arr_rgb[:, -1].astype(np.float32)).mean())
-                has_alpha = arr_raw.ndim == 3 and arr_raw.shape[2] == 4
-                lr_a = (
-                    float(np.abs(arr_raw[:, 0, 3].astype(np.float32) - arr_raw[:, -1, 3].astype(np.float32)).mean())
-                    if has_alpha
-                    else 0.0
+                s_errs, _ = check_seamless_tile_quality(
+                    arr_raw,
+                    d.rel_path,
+                    seamless_4way=bool(d.texture_rule and d.texture_rule.seamless_4way),
+                    is_normal_map=d.filename.endswith("_N.png"),
                 )
-                if d.texture_rule and d.texture_rule.seamless_4way:
-                    tb_diff = float(np.abs(arr_rgb[0, :].astype(np.float32) - arr_rgb[-1, :].astype(np.float32)).mean())
-                    tb_a = (
-                        float(np.abs(arr_raw[0, :, 3].astype(np.float32) - arr_raw[-1, :, 3].astype(np.float32)).mean())
-                        if has_alpha
-                        else 0.0
-                    )
-                    if lr_diff > 12.0 or tb_diff > 12.0:
-                        errs.append(f"{d.rel_path}: Seamless edge delta exceeds 12.0 (LR={lr_diff:.2f}, TB={tb_diff:.2f}).")
-                    if has_alpha and (lr_a > 12.0 or tb_a > 12.0):
-                        errs.append(f"{d.rel_path}: Seamless alpha edge delta exceeds 12.0 (LR_A={lr_a:.2f}, TB_A={tb_a:.2f}).")
-                else:
-                    if lr_diff > 12.0:
-                        errs.append(f"{d.rel_path}: Seamless left-right edge delta exceeds 12.0 (LR={lr_diff:.2f}).")
-                    if has_alpha and lr_a > 12.0:
-                        errs.append(f"{d.rel_path}: Seamless left-right alpha edge delta exceeds 12.0 (LR_A={lr_a:.2f}).")
+                errs.extend(s_errs)
             fill_note = ""
             if check_atlas_fill:
-                f_errs, fill_note = check_foliage_atlas_fill(repo)
+                f_errs, fill_note = check_foliage_atlas_fill(repo, allow_legacy_fill=allow_legacy_fill)
                 errs.extend(f_errs)
             summary = f"Checked {len(seamless_items)} seamless texture(s)"
             if fill_note:
@@ -1007,7 +1531,7 @@ def run_lint(
             results.append(
                 LintCheckResult(
                     "LINT-ART-04",
-                    "Seamless edge continuity & foliage atlas fill",
+                    "Seamless continuity, 64px border sharpness, autocorr/mirror & airy botanical fill",
                     "PASS" if not errs else "FAIL",
                     summary,
                     errs,
@@ -1057,17 +1581,17 @@ def run_lint(
                     errs.append(f"{d.rel_path}: Expected UnitScaleFactor=1.0 (cm), got {ext.unit_scale_factor}.")
                 if fbx.mesh_count != 1:
                     errs.append(f"{d.rel_path}: Expected 1 render mesh (LOD0), got {fbx.mesh_count}.")
-                if fbx.material_count > 1:
-                    errs.append(f"{d.rel_path}: Expected <= 1 material slot, got {fbx.material_count}.")
+                max_mats = resolve_max_materials(d, expected_max_materials)
+                if fbx.material_count > max_mats:
+                    errs.append(
+                        f"{d.rel_path}: Expected <= {max_mats} material slot(s), got {fbx.material_count}."
+                    )
                 if fbx.non_tri_polygon_count > 0:
                     errs.append(f"{d.rel_path}: Found {fbx.non_tri_polygon_count} non-triangular polygon(s).")
                 if not fbx.has_normals:
                     errs.append(f"{d.rel_path}: Missing vertex normals.")
-                if ext.uv_layer_count < 2:
-                    errs.append(f"{d.rel_path}: Expected both UV0 and UV1 layers, found {ext.uv_layer_count}.")
-                for idx_uv, (u0, u1, v0, v1) in enumerate(ext.uv_layers_bounds):
-                    if u0 < -1e-4 or v0 < -1e-4 or u1 > 1.0 + 1e-4 or v1 > 1.0 + 1e-4:
-                        errs.append(f"{d.rel_path}: UV{idx_uv} bounds ({u0:.3f}..{u1:.3f}, {v0:.3f}..{v1:.3f}) exceed [0, 1].")
+                if ext.uv_layer_count < 1:
+                    errs.append(f"{d.rel_path}: Expected at least UV0 layer, found {ext.uv_layer_count}.")
                 if fbx.has_rig_or_anim or fbx.has_camera or fbx.has_light:
                     errs.append(f"{d.rel_path}: Forbidden rig/anim/camera/light detected.")
                 req_embed = expected_embeds.get(d.rel_path)
@@ -1114,6 +1638,15 @@ def run_lint(
                 if rule.max_radius_m is not None and fbx.max_radius_m is not None:
                     if fbx.max_radius_m > rule.max_radius_m + 1e-3:
                         errs.append(f"{d.rel_path}: Radius {fbx.max_radius_m:.2f} m exceeds max {rule.max_radius_m:.2f} m.")
+
+                # Scoped Clamp UV0 in [-0.005, 1.005] + Wrap world texel density (128-512 px/m, <= 2.2:1)
+                errs.extend(
+                    validate_fbx_slot_uvs(
+                        ext,
+                        d.rel_path,
+                        spec_row_text=spec_model_rows.get(d.rel_path, ""),
+                    )
+                )
 
                 # Zero polar UV pinching on SM_Rock_*
                 if "SM_Rock_" in d.filename:
@@ -1289,11 +1822,16 @@ def run_lint(
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Staging & Asset Pipeline Linter (LINT-ART-01..10).")
-    parser.add_argument("--spec", default="docs/specs/v0.1.2-technical-spec.md", help="Technical spec path")
+    parser.add_argument("--spec", default="docs/specs/v0.1.3-technical-spec.md", help="Technical spec path")
     parser.add_argument("--repo", default=str(REPO_ROOT), help="Repository root")
     parser.add_argument("--paths", nargs="*", default=None, help="Optional scoped paths/directories")
     parser.add_argument("--filter", default=None, help="Optional regex or comma-separated filter on check IDs")
     parser.add_argument("--require-imported", action="store_true", help="Enforce LINT-ART-08 Content/ .uasset checks")
+    parser.add_argument(
+        "--allow-legacy-fill",
+        action="store_true",
+        help="Grandfather pre-v0.1.4 2D painted botanical cards above strict airy fill windows (DEC-061).",
+    )
     parser.add_argument("--format", choices=("text", "json"), default="text")
     args = parser.parse_args()
 
@@ -1309,6 +1847,7 @@ def main() -> int:
         paths=args.paths,
         filter_expr=args.filter,
         require_imported=args.require_imported,
+        allow_legacy_fill=args.allow_legacy_fill,
     )
 
     any_fail = any(r.status == "FAIL" for r in results)

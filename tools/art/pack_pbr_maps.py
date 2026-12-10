@@ -1,46 +1,38 @@
 #!/usr/bin/env python3
-"""Deterministic PBR Normal/_ORM Packer & Procedural Weather/VFX Prep (v0.1.2 ARCH-002).
+"""Deterministic Float32 4-Octave PBR Normal/Horizon-AO/Transmission Packer & Delighter (v0.1.3 ARCH-002).
 
 Reads Designer-authored 2D sources under ``ArtSource/Concepts_2D/`` and
 deterministically produces all 71 contracted deliverables under
-``Staging/Textures/`` per ``docs/specs/v0.1.2-technical-spec.md``
-(ART-001..ART-010, ART-016..ART-019, DEC-055, DEC-056, DEC-058, DEC-059):
+``Staging/Textures/`` per ``docs/specs/v0.1.3-technical-spec.md``
+(PB-02, PB-03, ART-001..ART-010, ART-016..ART-019, DEC-055..DEC-062):
 
-  - Ground height-blend RGBA packing (PA-03, ART-001): packs linear 8-bit height
-    from ``ArtSource/Concepts_2D/Environment/Ground/*_H.png`` into the Alpha
-    channel (A) of ``Staging/Textures/Ground/T_Ground_*_D.png`` (8-bit RGBA,
-    2048x2048, 4-way seamless across RGB and Alpha) for zero-extra-sampler
-    ``LB_HEIGHT_BLEND`` in ``M_MurimLandscape``.
-  - DirectX (-Y green channel) tangent-space normal maps (``*_N.png``) using
-    periodic-wrap Sobel derivatives for seamless tiles and alpha-dilated
-    clamp-edge Sobel derivatives for cutout botanical/debris/aquatic atlases.
-  - Linear 8-bit RGB ``*_ORM.png`` maps (R = Ambient Occlusion, G = Roughness,
-    B = Metallic; strict B=0 dielectric on natural ground/water/foliage/rocks/
-    debris/aquatic maps, with per-quadrant roughness calibration on mixed
-    ``T_Woodland_Debris`` and waxy internode gloss on ``T_Bamboo_CulmLeaf``).
+  - Float32 4-octave Gaussian-pyramid DirectX (-Y) normal solver
+    (sigma in {0.8, 2.5, 8.5, 26.0} px, weights (0.38, 0.30, 0.20, 0.12)),
+    eliminating 8-bit 3x3 Sobel contour terracing across terrain, rocks,
+    bark, foliage, debris, aquatic flora, and water waves.
+  - Multi-radius 8-direction horizon-integrated AO (_ORM.R), micro-cavity
+    roughness modulation (_ORM.G), strict dielectric/metallic accuracy
+    (_ORM.B = 0 on opaque dielectrics), Ground linear height packed into
+    ``T_Ground_*_D.png`` Alpha (8-bit RGBA for zero-extra-sampler
+    ``LB_HEIGHT_BLEND``), and botanical leaf-lamina subsurface transmission
+    encoding (_ORM.B on masked foliage/leaf cutout atlases distinguishing thin
+    translucent leaves/petals from opaque woody twigs & culms).
+  - Frequency-separation shadow-to-AO delighting: transfers narrow dark crevice
+    luminance dips (< 32 sRGB) into _ORM.R horizon AO while preserving midtone
+    chromatic variation, meeting p05 >= 32 sRGB, p95 <= 238 sRGB, and <= 8%
+    top-vs-bottom directional bias on seamless Wrap tiles.
+  - Joint _D/_H seamless repair: DP minimum-error seam re-tiling eliminating
+    64px cross-fade blur bands (laplacian variance >= 0.65x interior) and
+    odd-harmonic periodic warp + height-guided organic patch synthesis breaking
+    2x2 / half-period tile repeats (autocorrelation <= 0.42, mirror <= 0.45).
   - Alpha-cutout transparent RGB dilation on cutout atlases so UE5 mipmaps
     never pick up light parchment canvas fringes along slender leaf silhouettes.
   - Validated staging of all 4 Designer VFX sprites (``T_VFX_AutumnLeaf_D``,
-    ``T_VFX_MistWisp_D``, ``T_VFX_BlossomPetal_D``, ``T_VFX_WindStreak_D``)
-    and seamless ``T_Water_BoulderFoam_D``.
-  - Deterministic procedural atmosphere, weather & VFX textures aligned to
-    DEC-055 Family 3 Option B (Crisp High-Altitude Alpine Clarity) and Family 4
-    Option A (Whisper-Subtle Wuxia Atmosphere):
-      * ``Staging/Textures/VFX/T_Sky_CloudNoise.png`` (1024x1024 RGBA seamless)
-      * ``Staging/Textures/VFX/T_VFX_RidgeCloud_D.png`` (1024x512 RGBA LR seamless)
-      * ``Staging/Textures/VFX/T_LUT_MurimShanshui.png`` (256x16 RGB LUT, retained 45a5062)
-      * ``Staging/Textures/VFX/T_VFX_RainStreak_D.png`` (256x512 RGBA)
-      * ``Staging/Textures/VFX/T_VFX_Snowflake_D.png`` (256x256 RGBA)
-      * ``Staging/Textures/VFX/T_VFX_WaterRipple_N.png`` (512x512 RGB DirectX -Y)
-      * ``Staging/Textures/VFX/T_VFX_SunlitMote_D.png`` (128x128 RGBA)
-      * ``Staging/Textures/VFX/T_VFX_FireflyGlow_D.png`` (128x128 RGBA, retained 45a5062)
-      * ``Staging/Textures/VFX/T_Weather_SnowBreakup_ORM.png`` (1024x1024 RGB seamless)
-      * ``Staging/Textures/VFX/T_Weather_PuddleNoise_ORM.png`` (1024x1024 RGB seamless)
-      * ``Staging/Textures/VFX/T_Weather_SnowSparkle_N.png`` (512x512 RGB seamless DirectX -Y)
-  - Removes legacy/uncontracted files inside ``Staging/Textures/`` per DEC-056
-    (``T_VFX_WindRibbon_D.png``, ``Water/T_Water_FlowMap.png``,
-    ``Weather/T_Weather_SnowBreakup.png``) and leaves ``Staging/UI/`` untouched
-    verbatim from v0.1.0 unless ``--include-ui`` is explicitly passed.
+    ``T_VFX_MistWisp_D``, ``T_VFX_BlossomPetal_D``, ``T_VFX_WindStreak_D``),
+    seamless ``T_Water_BoulderFoam_D``, and all 11 procedural atmosphere,
+    weather & VFX textures.
+  - Optional ``--write-previews`` writes non-committed visual inspection sheets
+    to gitignored ``Saved/Previews/Textures/``.
 
 Zero hardcoded machine/user paths (SP-2). Deterministic across repeated runs.
 """
@@ -62,7 +54,7 @@ from scipy import ndimage
 
 
 # ---------------------------------------------------------------------------
-# Material & Staging Specifications (docs/specs/v0.1.2-technical-spec.md)
+# Material & Staging Specifications (docs/specs/v0.1.3-technical-spec.md)
 # ---------------------------------------------------------------------------
 
 
@@ -91,6 +83,10 @@ class PbrMaterialSpec:
     dilate_cutout_rgb: bool = False
     debris_quadrant_roughness: bool = False
     pack_height_in_alpha: bool = False
+    encode_lamina_transmission: bool = False
+    is_vertical_bark: bool = False
+    repair_seed: int = 0
+    bright_white_surface: bool = False
 
 
 def _ground_pbr_spec(
@@ -100,6 +96,7 @@ def _ground_pbr_spec(
     ao_min: float,
     rough_min: float,
     rough_max: float,
+    repair_seed: int,
 ) -> PbrMaterialSpec:
     """Build an ART-001 2048x2048 seamless ground spec packing linear _H into _D.A."""
     return PbrMaterialSpec(
@@ -118,16 +115,45 @@ def _ground_pbr_spec(
         rough_min=rough_min,
         rough_max=rough_max,
         pack_height_in_alpha=True,
+        repair_seed=repair_seed,
+    )
+
+
+def _bark_pbr_spec(
+    name: str,
+    repair_seed: int,
+    normal_strength: float = 11.5,
+    rough_min: float = 0.78,
+    rough_max: float = 0.95,
+) -> PbrMaterialSpec:
+    """Build a 1024x1024 seamless vertical bark PBR spec."""
+    return PbrMaterialSpec(
+        name=name,
+        src_subdir="Environment/Foliage",
+        dst_subdir="Foliage",
+        size=(1024, 1024),
+        albedo_mode="RGB",
+        emit_albedo=True,
+        emit_normal=True,
+        emit_orm=True,
+        seamless=True,
+        normal_strength=normal_strength,
+        ao_strength=0.62,
+        ao_min=0.34,
+        rough_min=rough_min,
+        rough_max=rough_max,
+        is_vertical_bark=True,
+        repair_seed=repair_seed,
     )
 
 
 PBR_SPECS: Sequence[PbrMaterialSpec] = (
     # ART-001: Home Valley Ground Layers (5 seamless 2048x2048 sets — 15 files; _D is RGBA with linear _H in Alpha)
-    _ground_pbr_spec("T_Ground_Meadow", normal_strength=2.5, ao_strength=0.45, ao_min=0.42, rough_min=0.76, rough_max=0.94),
-    _ground_pbr_spec("T_Ground_Bench", normal_strength=2.6, ao_strength=0.45, ao_min=0.44, rough_min=0.72, rough_max=0.90),
-    _ground_pbr_spec("T_Ground_Rock", normal_strength=3.2, ao_strength=0.55, ao_min=0.38, rough_min=0.64, rough_max=0.88),
-    _ground_pbr_spec("T_Ground_Woodland", normal_strength=2.7, ao_strength=0.52, ao_min=0.38, rough_min=0.74, rough_max=0.92),
-    _ground_pbr_spec("T_Ground_Streambed", normal_strength=3.1, ao_strength=0.55, ao_min=0.36, rough_min=0.42, rough_max=0.72),
+    _ground_pbr_spec("T_Ground_Meadow", normal_strength=10.5, ao_strength=0.54, ao_min=0.40, rough_min=0.76, rough_max=0.94, repair_seed=13011),
+    _ground_pbr_spec("T_Ground_Bench", normal_strength=10.5, ao_strength=0.54, ao_min=0.42, rough_min=0.72, rough_max=0.90, repair_seed=13012),
+    _ground_pbr_spec("T_Ground_Rock", normal_strength=12.5, ao_strength=0.62, ao_min=0.36, rough_min=0.64, rough_max=0.88, repair_seed=13013),
+    _ground_pbr_spec("T_Ground_Woodland", normal_strength=11.0, ao_strength=0.58, ao_min=0.36, rough_min=0.74, rough_max=0.92, repair_seed=13014),
+    _ground_pbr_spec("T_Ground_Streambed", normal_strength=12.0, ao_strength=0.62, ao_min=0.35, rough_min=0.42, rough_max=0.72, repair_seed=13015),
     # ART-002: Flowing Mountain Stream, Natural Pool & Boulder Foam (5 files)
     PbrMaterialSpec(
         name="T_Water_Flow",
@@ -139,11 +165,12 @@ PBR_SPECS: Sequence[PbrMaterialSpec] = (
         emit_normal=True,
         emit_orm=False,
         seamless=True,
-        normal_strength=14.0,
+        normal_strength=18.0,
         ao_strength=0.0,
         ao_min=1.0,
         rough_min=0.05,
         rough_max=0.15,
+        repair_seed=13021,
     ),
     PbrMaterialSpec(
         name="T_Water_RippleDetail",
@@ -155,11 +182,12 @@ PBR_SPECS: Sequence[PbrMaterialSpec] = (
         emit_normal=True,
         emit_orm=False,
         seamless=True,
-        normal_strength=12.0,
+        normal_strength=16.0,
         ao_strength=0.0,
         ao_min=1.0,
         rough_min=0.05,
         rough_max=0.15,
+        repair_seed=13022,
     ),
     PbrMaterialSpec(
         name="T_Water_BankFrost",
@@ -171,11 +199,13 @@ PBR_SPECS: Sequence[PbrMaterialSpec] = (
         emit_normal=False,
         emit_orm=True,
         seamless=True,
-        normal_strength=2.0,
-        ao_strength=0.35,
-        ao_min=0.55,
+        normal_strength=5.0,
+        ao_strength=0.40,
+        ao_min=0.52,
         rough_min=0.22,
         rough_max=0.58,
+        repair_seed=13023,
+        bright_white_surface=True,
     ),
     PbrMaterialSpec(
         name="T_Water_BoulderFoam",
@@ -192,24 +222,12 @@ PBR_SPECS: Sequence[PbrMaterialSpec] = (
         ao_min=1.0,
         rough_min=0.45,
         rough_max=0.65,
+        is_vertical_bark=True,
+        repair_seed=13024,
+        bright_white_surface=True,
     ),
     # ART-003: Deciduous Broad-Leaf Trees (6 files)
-    PbrMaterialSpec(
-        name="T_Bark_Deciduous",
-        src_subdir="Environment/Foliage",
-        dst_subdir="Foliage",
-        size=(1024, 1024),
-        albedo_mode="RGB",
-        emit_albedo=True,
-        emit_normal=True,
-        emit_orm=True,
-        seamless=True,
-        normal_strength=3.0,
-        ao_strength=0.55,
-        ao_min=0.36,
-        rough_min=0.78,
-        rough_max=0.95,
-    ),
+    _bark_pbr_spec("T_Bark_Deciduous", repair_seed=13031),
     PbrMaterialSpec(
         name="T_Leaf_Deciduous",
         src_subdir="Environment/Foliage",
@@ -220,30 +238,16 @@ PBR_SPECS: Sequence[PbrMaterialSpec] = (
         emit_normal=True,
         emit_orm=True,
         seamless=False,
-        normal_strength=2.1,
-        ao_strength=0.38,
-        ao_min=0.50,
+        normal_strength=5.6,
+        ao_strength=0.44,
+        ao_min=0.48,
         rough_min=0.46,
         rough_max=0.72,
         dilate_cutout_rgb=True,
+        encode_lamina_transmission=True,
     ),
     # ART-004: Mountain Evergreen / Pine Trees (6 files)
-    PbrMaterialSpec(
-        name="T_Bark_Pine",
-        src_subdir="Environment/Foliage",
-        dst_subdir="Foliage",
-        size=(1024, 1024),
-        albedo_mode="RGB",
-        emit_albedo=True,
-        emit_normal=True,
-        emit_orm=True,
-        seamless=True,
-        normal_strength=3.1,
-        ao_strength=0.56,
-        ao_min=0.35,
-        rough_min=0.78,
-        rough_max=0.95,
-    ),
+    _bark_pbr_spec("T_Bark_Pine", repair_seed=13041),
     PbrMaterialSpec(
         name="T_Leaf_Pine",
         src_subdir="Environment/Foliage",
@@ -254,12 +258,13 @@ PBR_SPECS: Sequence[PbrMaterialSpec] = (
         emit_normal=True,
         emit_orm=True,
         seamless=False,
-        normal_strength=2.6,
-        ao_strength=0.46,
-        ao_min=0.46,
+        normal_strength=6.8,
+        ao_strength=0.50,
+        ao_min=0.44,
         rough_min=0.50,
         rough_max=0.76,
         albedo_height_mode="pine_atlas",
+        encode_lamina_transmission=True,
     ),
     # ART-005: Bamboo Groves (3 files)
     PbrMaterialSpec(
@@ -272,13 +277,14 @@ PBR_SPECS: Sequence[PbrMaterialSpec] = (
         emit_normal=True,
         emit_orm=True,
         seamless=False,
-        normal_strength=2.4,
-        ao_strength=0.44,
-        ao_min=0.48,
+        normal_strength=6.4,
+        ao_strength=0.48,
+        ao_min=0.46,
         rough_min=0.44,
         rough_max=0.72,
         bamboo_culm_gloss=True,
         albedo_height_mode="bamboo_atlas",
+        encode_lamina_transmission=True,
     ),
     # ART-006: Valley Meadow Grass, Wildflowers, Reeds & Understory Shrubs (6 files)
     PbrMaterialSpec(
@@ -291,12 +297,13 @@ PBR_SPECS: Sequence[PbrMaterialSpec] = (
         emit_normal=True,
         emit_orm=True,
         seamless=False,
-        normal_strength=2.0,
-        ao_strength=0.40,
-        ao_min=0.48,
+        normal_strength=5.4,
+        ao_strength=0.44,
+        ao_min=0.46,
         rough_min=0.52,
         rough_max=0.78,
         dilate_cutout_rgb=True,
+        encode_lamina_transmission=True,
     ),
     PbrMaterialSpec(
         name="T_Wildflower_Atlas",
@@ -308,12 +315,13 @@ PBR_SPECS: Sequence[PbrMaterialSpec] = (
         emit_normal=True,
         emit_orm=True,
         seamless=False,
-        normal_strength=1.9,
-        ao_strength=0.34,
-        ao_min=0.56,
+        normal_strength=5.2,
+        ao_strength=0.38,
+        ao_min=0.54,
         rough_min=0.48,
         rough_max=0.74,
         dilate_cutout_rgb=True,
+        encode_lamina_transmission=True,
     ),
     # ART-007: Layered Mountain Cliff Walls, Outcrops, Scree & Stream Boulders (3 files)
     PbrMaterialSpec(
@@ -326,26 +334,18 @@ PBR_SPECS: Sequence[PbrMaterialSpec] = (
         emit_normal=True,
         emit_orm=True,
         seamless=True,
-        normal_strength=3.4,
-        ao_strength=0.58,
-        ao_min=0.34,
+        normal_strength=14.0,
+        ao_strength=0.66,
+        ao_min=0.32,
         rough_min=0.62,
         rough_max=0.88,
+        repair_seed=13071,
     ),
     # ART-016: Riverside Weeping Willow Trees (6 files)
-    PbrMaterialSpec(
-        name="T_Bark_Willow",
-        src_subdir="Environment/Foliage",
-        dst_subdir="Foliage",
-        size=(1024, 1024),
-        albedo_mode="RGB",
-        emit_albedo=True,
-        emit_normal=True,
-        emit_orm=True,
-        seamless=True,
-        normal_strength=3.2,
-        ao_strength=0.56,
-        ao_min=0.35,
+    _bark_pbr_spec(
+        "T_Bark_Willow",
+        repair_seed=13161,
+        normal_strength=11.8,
         rough_min=0.76,
         rough_max=0.94,
     ),
@@ -359,12 +359,13 @@ PBR_SPECS: Sequence[PbrMaterialSpec] = (
         emit_normal=True,
         emit_orm=True,
         seamless=False,
-        normal_strength=2.0,
-        ao_strength=0.36,
-        ao_min=0.52,
+        normal_strength=5.4,
+        ao_strength=0.40,
+        ao_min=0.50,
         rough_min=0.44,
         rough_max=0.70,
         dilate_cutout_rgb=True,
+        encode_lamina_transmission=True,
     ),
     # ART-017: Woodland Floor Debris & Shoreline Cobble Scatter (3 files)
     PbrMaterialSpec(
@@ -377,13 +378,14 @@ PBR_SPECS: Sequence[PbrMaterialSpec] = (
         emit_normal=True,
         emit_orm=True,
         seamless=False,
-        normal_strength=2.8,
-        ao_strength=0.50,
-        ao_min=0.38,
+        normal_strength=7.4,
+        ao_strength=0.54,
+        ao_min=0.36,
         rough_min=0.50,
         rough_max=0.88,
         dilate_cutout_rgb=True,
         debris_quadrant_roughness=True,
+        encode_lamina_transmission=True,
     ),
     # ART-018: Calm-Pool Aquatic Flora (3 files)
     PbrMaterialSpec(
@@ -396,12 +398,13 @@ PBR_SPECS: Sequence[PbrMaterialSpec] = (
         emit_normal=True,
         emit_orm=True,
         seamless=False,
-        normal_strength=2.0,
-        ao_strength=0.36,
-        ao_min=0.52,
+        normal_strength=5.4,
+        ao_strength=0.40,
+        ao_min=0.50,
         rough_min=0.34,
         rough_max=0.64,
         dilate_cutout_rgb=True,
+        encode_lamina_transmission=True,
     ),
 )
 
@@ -469,43 +472,93 @@ REQUIRED_EXTRA_CODEPOINTS: Sequence[int] = (0x00B7, 0x2014, 0x00D7)  # ·, —, 
 
 
 # ---------------------------------------------------------------------------
-# Core Signal-Processing Helpers
+# Core Float32 Signal-Processing, Delighting & Seamless Repair Helpers (PB-02/PB-03)
 # ---------------------------------------------------------------------------
 
-SOBEL_X = np.array(
-    [
-        [-1.0, 0.0, 1.0],
-        [-2.0, 0.0, 2.0],
-        [-1.0, 0.0, 1.0],
-    ],
-    dtype=np.float32,
-) / 8.0
+NORMAL_PYRAMID_SIGMAS: Tuple[float, ...] = (0.8, 2.5, 8.5, 26.0)
+NORMAL_PYRAMID_WEIGHTS: Tuple[float, ...] = (0.38, 0.30, 0.20, 0.12)
+HORIZON_AO_RADII: Tuple[int, ...] = (2, 5, 11, 22, 42)
+HORIZON_AO_DIRS: Tuple[Tuple[int, int], ...] = (
+    (0, 1),
+    (1, 1),
+    (1, 0),
+    (1, -1),
+    (0, -1),
+    (-1, -1),
+    (-1, 0),
+    (-1, 1),
+)
 
-SOBEL_Y = np.array(
-    [
-        [-1.0, -2.0, -1.0],
-        [0.0, 0.0, 0.0],
-        [1.0, 2.0, 1.0],
-    ],
-    dtype=np.float32,
-) / 8.0
+
+def _linear_extrapolate_pad(field: np.ndarray, pad: int) -> np.ndarray:
+    """Pad a 2D float32 array by linearly extrapolating boundary slopes.
+
+    Preserves exact constant gradients across continuous height ramps (zero
+    boundary attenuation for sigma=26 px Gaussian derivatives) while staying
+    identical to edge-clamping on flat cutout margins where edge slope is 0.
+    """
+    h, w = field.shape
+    out = np.empty((h + 2 * pad, w + 2 * pad), dtype=np.float32)
+    out[pad : pad + h, pad : pad + w] = field
+
+    step = min(4, max(1, w - 1))
+    slope_l = (field[:, 0] - field[:, step]) / float(step)
+    slope_r = (field[:, -1] - field[:, -1 - step]) / float(step)
+    k_l = np.arange(pad, 0, -1, dtype=np.float32)[None, :]
+    k_r = np.arange(1, pad + 1, dtype=np.float32)[None, :]
+    out[pad : pad + h, :pad] = field[:, :1] + slope_l[:, None] * k_l
+    out[pad : pad + h, pad + w :] = field[:, -1:] + slope_r[:, None] * k_r
+
+    step_y = min(4, max(1, h - 1))
+    slope_t = (out[pad, :] - out[pad + step_y, :]) / float(step_y)
+    slope_b = (out[pad + h - 1, :] - out[pad + h - 1 - step_y, :]) / float(step_y)
+    k_t = np.arange(pad, 0, -1, dtype=np.float32)[:, None]
+    k_b = np.arange(1, pad + 1, dtype=np.float32)[:, None]
+    out[:pad, :] = out[pad : pad + 1, :] + slope_t[None, :] * k_t
+    out[pad + h :, :] = out[pad + h - 1 : pad + h, :] + slope_b[None, :] * k_b
+    return out
 
 
 def height_to_directx_normal(
     height: np.ndarray,
     strength: float,
     seamless: bool,
+    sigmas: Sequence[float] = NORMAL_PYRAMID_SIGMAS,
+    weights: Sequence[float] = NORMAL_PYRAMID_WEIGHTS,
 ) -> np.ndarray:
-    """Derive 8-bit RGB DirectX (-Y) tangent-space normal map from [0, 1] height."""
-    mode = "wrap" if seamless else "nearest"
-    gx = ndimage.convolve(height, SOBEL_X, mode=mode)
-    gy = ndimage.convolve(height, SOBEL_Y, mode=mode)
+    """Derive 8-bit RGB DirectX (-Y) tangent-space normal map via float32 4-octave Gaussian pyramid.
+
+    Computes analytical float32 Gaussian first derivatives across
+    ``sigma in {0.8, 2.5, 8.5, 26.0} px`` blended with weights
+    ``(0.38, 0.30, 0.20, 0.12)``, eliminating 8-bit 3x3 Sobel stair-stepping
+    while capturing broad bevels alongside crisp micro-grain.
+    """
+    h_f32 = np.asarray(height, dtype=np.float32)
+    w_sum = float(sum(weights))
+    norm_weights = [float(w) / max(w_sum, 1e-8) for w in weights]
+
+    gx = np.zeros_like(h_f32, dtype=np.float32)
+    gy = np.zeros_like(h_f32, dtype=np.float32)
+
+    if seamless:
+        for sigma, weight in zip(sigmas, norm_weights):
+            gx += weight * ndimage.gaussian_filter(h_f32, sigma=float(sigma), order=(0, 1), mode="wrap")
+            gy += weight * ndimage.gaussian_filter(h_f32, sigma=float(sigma), order=(1, 0), mode="wrap")
+    else:
+        max_sigma = max(float(s) for s in sigmas)
+        pad = min(int(math.ceil(3.0 * max_sigma)), max(h_f32.shape))
+        padded = _linear_extrapolate_pad(h_f32, pad)
+        for sigma, weight in zip(sigmas, norm_weights):
+            gx_p = ndimage.gaussian_filter(padded, sigma=float(sigma), order=(0, 1), mode="nearest")
+            gy_p = ndimage.gaussian_filter(padded, sigma=float(sigma), order=(1, 0), mode="nearest")
+            gx += weight * gx_p[pad : pad + h_f32.shape[0], pad : pad + h_f32.shape[1]]
+            gy += weight * gy_p[pad : pad + h_f32.shape[0], pad : pad + h_f32.shape[1]]
 
     # DirectX (-Y) convention for UE5:
     # +X right -> nx = -dh/dx; +Y down -> ny = -dh/dy_img (top of bump has G < 128)
-    nx = -gx * strength
-    ny = -gy * strength
-    nz = np.ones_like(height, dtype=np.float32)
+    nx = -gx * float(strength)
+    ny = -gy * float(strength)
+    nz = np.ones_like(h_f32, dtype=np.float32)
 
     inv_len = 1.0 / np.sqrt(nx * nx + ny * ny + nz * nz + 1e-12)
     nx *= inv_len
@@ -520,13 +573,595 @@ def height_to_directx_normal(
         ],
         axis=-1,
     ).astype(np.uint8)
+    if seamless:
+        lr_e, tb_e = _edge_seam_rmse(rgb)
+        if max(lr_e, tb_e) > 9.0:
+            n_stack = _polish_periodic_edge(np.stack([nx, ny, nz], axis=-1), half_width=2)
+            n_len = np.sqrt(np.sum(n_stack * n_stack, axis=-1, keepdims=True) + 1e-12)
+            n_stack /= n_len
+            rgb = np.clip(np.rint((n_stack * 0.5 + 0.5) * 255.0), 0.0, 255.0).astype(np.uint8)
     return rgb
+
+
+def _shift_2d(field: np.ndarray, dy: int, dx: int, seamless: bool) -> np.ndarray:
+    """Shift a 2D float32 array by (dy, dx) pixels using periodic wrap or edge clamping."""
+    if seamless:
+        return np.roll(np.roll(field, -dy, axis=0), -dx, axis=1)
+    h, w = field.shape
+    ys = np.clip(np.arange(h, dtype=np.int32) + dy, 0, h - 1)
+    xs = np.clip(np.arange(w, dtype=np.int32) + dx, 0, w - 1)
+    return field[ys[:, None], xs[None, :]]
+
+
+def compute_horizon_ao(
+    height: np.ndarray,
+    seamless: bool,
+    height_scale: float = 18.0,
+    radii: Sequence[int] = HORIZON_AO_RADII,
+) -> np.ndarray:
+    """Compute vectorized 8-direction multi-radius horizon-integrated AO in [0, 1]."""
+    h_f = np.asarray(height, dtype=np.float32)
+    occ_acc = np.zeros_like(h_f, dtype=np.float32)
+
+    for dir_y, dir_x in HORIZON_AO_DIRS:
+        dir_len = math.hypot(dir_y, dir_x)
+        max_tan = np.zeros_like(h_f, dtype=np.float32)
+        for rad in radii:
+            step_y = int(round(dir_y * rad / dir_len))
+            step_x = int(round(dir_x * rad / dir_len))
+            dist_px = max(math.hypot(step_y, step_x), 1.0)
+            sampled = _shift_2d(h_f, step_y, step_x, seamless=seamless)
+            slope = (sampled - h_f) * (height_scale / float(dist_px))
+            np.maximum(max_tan, slope, out=max_tan)
+        # Horizon elevation integral: sin(alpha) = tan(alpha) / sqrt(1 + tan^2(alpha))
+        sin_alpha = max_tan / np.sqrt(1.0 + max_tan * max_tan + 1e-8)
+        occ_acc += sin_alpha
+
+    ao = 1.0 - (occ_acc / float(len(HORIZON_AO_DIRS)))
+    return np.clip(ao, 0.0, 1.0).astype(np.float32)
+
+
+def compute_leaf_lamina_transmission(
+    rgb_01: np.ndarray,
+    opaque_mask: Optional[np.ndarray],
+    height: Optional[np.ndarray] = None,
+) -> np.ndarray:
+    """Compute per-texel botanical leaf-lamina subsurface transmission weight in [0, 1].
+
+    Distinguishes thin translucent leaves, pine needles, grass blades, fern fronds,
+    and blossom/wildflower petals (high transmission 0.45..0.92) from opaque woody
+    twigs, branches, and dark stems (transmission ~ 0.0).
+    """
+    r = rgb_01[..., 0].astype(np.float32)
+    g = rgb_01[..., 1].astype(np.float32)
+    b = rgb_01[..., 2].astype(np.float32)
+    lum = 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+    # 1. Chlorophyll / green leaf blade dominance (positive on green/chartreuse/olive leaves & needles)
+    green_dom = np.clip((g - 0.86 * r) * 4.5 + (g - 0.94 * b) * 2.5, 0.0, 1.0)
+    # 2. Bright translucent blossom / wildflower petals (pastel pink, cream, buttercup gold, soft lilac)
+    petal_bright = np.clip((lum - 0.42) / 0.28, 0.0, 1.0) * np.clip((np.maximum(r, b) - 0.36) / 0.28, 0.0, 1.0)
+    # 3. Woody twig / dark bark stem suppression (warm brown/dark grey low-green stems)
+    woody_raw = np.clip((r - g * 0.94) * 5.2, 0.0, 1.0) * np.clip((0.50 - lum) / 0.24, 0.0, 1.0)
+    dark_stem = np.clip((0.20 - lum) / 0.10, 0.0, 1.0)
+    woody_suppress = np.clip(1.0 - np.maximum(woody_raw, dark_stem), 0.0, 1.0)
+
+    # Combine thin lamina response
+    lamina_base = np.maximum(green_dom, petal_bright) * woody_suppress
+    # Subtle thickness modulation: bright/thin lamina transmits more than thick shadowed midribs
+    thin_mod = np.clip(0.55 + 0.45 * np.clip((lum - 0.14) / 0.55, 0.0, 1.0), 0.0, 1.0)
+    if height is not None:
+        # Raised central midribs/stems slightly thicker than flat blade lamina
+        midrib_atten = np.clip(1.08 - 0.22 * np.asarray(height, dtype=np.float32), 0.72, 1.0)
+        thin_mod = thin_mod * midrib_atten
+
+    trans = np.clip(lamina_base * thin_mod * 0.92, 0.0, 0.95).astype(np.float32)
+    trans = ndimage.gaussian_filter(trans, sigma=0.8, mode="nearest")
+    # Zero out unambiguously woody/dark stem texels cleanly
+    trans = np.where(trans < 0.08, 0.0, trans).astype(np.float32)
+
+    if opaque_mask is not None and not np.all(opaque_mask) and np.any(opaque_mask):
+        trans = _dilate_nearest_2d(trans, opaque_mask)
+    return np.clip(trans, 0.0, 1.0).astype(np.float32)
+
+
+def delight_dielectric_albedo(
+    rgb_u8: np.ndarray,
+    seamless: bool,
+    opaque_mask: Optional[np.ndarray] = None,
+    bright_white_surface: bool = False,
+) -> Tuple[np.ndarray, np.ndarray, Dict[str, float]]:
+    """Frequency-separation shadow-to-AO delighter meeting LINT-ART-03 dielectric bounds.
+
+    - Removes low-frequency top-vs-bottom directional illumination gradients on
+      seamless Wrap tiles (keeping top/bottom bias <= 8%).
+    - Transfers only narrow dark-crevice luminance dips (< 46 sRGB soft knee ->
+      >= 34 sRGB floor) into ``shadow_ao_transfer`` for ``_ORM.R``, leaving
+      midtone chromatic pigment contrast ([46, 226] sRGB) untouched.
+    - Soft-clamps diffuse highlights smoothly below 238 sRGB (p95 <= 238 sRGB).
+    """
+    rgb_f = rgb_u8[..., :3].astype(np.float32)
+    h, w, _ = rgb_f.shape
+    lum_orig = 0.2126 * rgb_f[..., 0] + 0.7152 * rgb_f[..., 1] + 0.0722 * rgb_f[..., 2]
+    valid = opaque_mask if (opaque_mask is not None and np.any(opaque_mask)) else np.ones((h, w), dtype=bool)
+
+    # 1. Low-frequency directional illumination flattening on seamless Wrap tiles
+    if seamless and not bright_white_surface:
+        sigma_lf = max(float(min(h, w)) * 0.18, 32.0)
+        lf = ndimage.gaussian_filter(lum_orig, sigma=sigma_lf, mode="wrap")
+        mean_lum = float(np.mean(lum_orig))
+        # Gently neutralize slow top-vs-bottom lighting bias without killing macro biome variation
+        top_m = float(np.mean(lum_orig[: h // 2, :]))
+        bot_m = float(np.mean(lum_orig[h // 2 :, :]))
+        tb_bias = abs(top_m - bot_m) / max(0.5 * (top_m + bot_m), 1.0)
+        eq_strength = 0.85 if tb_bias > 0.04 else 0.45
+        gain = np.clip(mean_lum / np.maximum(lf, 12.0), 0.78, 1.28)
+        gain = 1.0 + eq_strength * (gain - 1.0)
+        rgb_f = np.clip(rgb_f * gain[..., None], 0.0, 255.0)
+
+    lum_pre = 0.2126 * rgb_f[..., 0] + 0.7152 * rgb_f[..., 1] + 0.0722 * rgb_f[..., 2]
+
+    # 2. Frequency-separation narrow dark-crevice toe lift (strictly < soft_knee)
+    #    Midtones [46, 226] sRGB pass through with gain == 1.0 (zero over-flattening!).
+    soft_knee = 46.0
+    floor_srgb = 34.5
+    t_dark = np.clip(lum_pre / soft_knee, 0.0, 1.0)
+    # C1 Hermite-like smooth toe mapping [0, soft_knee] -> [floor_srgb, soft_knee] with slope 1 at soft_knee
+    # f(t) = floor + (soft_knee - floor) * (t^2 * (1 - 0) ...): use smooth blend matching value & slope at t=1
+    toe_range = soft_knee - floor_srgb
+    lum_lifted = np.where(
+        lum_pre < soft_knee,
+        floor_srgb + toe_range * (t_dark * t_dark * (2.0 - t_dark) * 0.45 + t_dark * 0.55),
+        lum_pre,
+    )
+
+    # 3. Highlight dielectric ceiling soft-knee (p95 <= 238 sRGB)
+    if bright_white_surface:
+        # Preserve crisp alpine frost/foam contrast inside [224, 236] sRGB (physically accurate white PBR albedo)
+        lo_w = float(np.percentile(lum_lifted[valid], 2.0))
+        hi_w = float(np.percentile(lum_lifted[valid], 99.0))
+        if hi_w > 235.0:
+            norm_w = np.clip((lum_lifted - lo_w) / max(hi_w - lo_w, 1.0), 0.0, 1.0)
+            lum_target = 224.0 + 12.0 * norm_w
+        else:
+            lum_target = np.minimum(lum_lifted, 236.0)
+    else:
+        hi_knee = 224.0
+        hi_cap = 236.5
+        t_hi = np.clip((lum_lifted - hi_knee) / max(255.0 - hi_knee, 1.0), 0.0, 1.0)
+        lum_target = np.where(
+            lum_lifted > hi_knee,
+            hi_knee + (hi_cap - hi_knee) * (1.0 - (1.0 - t_hi) ** 2),
+            lum_lifted,
+        )
+
+    # Scale RGB proportionally to preserve chromatic hue; guard near-black pixels from channel clipping
+    scale = np.where(lum_pre > 1.5, lum_target / np.maximum(lum_pre, 1.5), 1.0)
+    # For ultra-dark (< 6 sRGB) baked-black crevices, blend toward local mid-scale chromaticity so they don't turn grey
+    if np.any((lum_pre < 12.0) & valid):
+        mode = "wrap" if seamless else "nearest"
+        rgb_local = np.stack(
+            [ndimage.gaussian_filter(rgb_f[..., c], sigma=12.0, mode=mode) for c in range(3)],
+            axis=-1,
+        )
+        loc_lum = np.maximum(
+            0.2126 * rgb_local[..., 0] + 0.7152 * rgb_local[..., 1] + 0.0722 * rgb_local[..., 2],
+            1.0,
+        )
+        loc_chroma = rgb_local / loc_lum[..., None]
+        scaled_rgb = rgb_f * scale[..., None]
+        chroma_fill = loc_chroma * lum_target[..., None]
+        black_w = np.clip((14.0 - lum_pre) / 14.0, 0.0, 1.0)[..., None]
+        rgb_out = scaled_rgb * (1.0 - black_w) + chroma_fill * black_w
+    else:
+        rgb_out = rgb_f * scale[..., None]
+
+    # Softly clamp RGB while maintaining target luminance
+    rgb_out = np.clip(rgb_out, 0.0, 255.0)
+    # If p05 on opaque texels is still slightly below 33.5 due to high-saturation dark hues, apply minimal uniform lift
+    lum_after = 0.2126 * rgb_out[..., 0] + 0.7152 * rgb_out[..., 1] + 0.0722 * rgb_out[..., 2]
+    p05_after = float(np.percentile(lum_after[valid], 5.0))
+    if p05_after < 33.5:
+        boost = 34.0 - p05_after
+        dark_mask = np.clip((52.0 - lum_after) / 22.0, 0.0, 1.0)[..., None]
+        rgb_out = np.clip(rgb_out + boost * dark_mask, 0.0, 255.0)
+        lum_after = 0.2126 * rgb_out[..., 0] + 0.7152 * rgb_out[..., 1] + 0.0722 * rgb_out[..., 2]
+
+    # Exact shadow ratio transferred out of BaseColor into _ORM.R horizon AO
+    shadow_ao_transfer = np.where(
+        lum_pre < soft_knee,
+        np.clip(lum_pre / np.maximum(lum_after, 1.0), 0.35, 1.0),
+        1.0,
+    ).astype(np.float32)
+
+    out_u8 = np.clip(np.rint(rgb_out), 0.0, 255.0).astype(np.uint8)
+    op_lum = lum_after[valid]
+    top_f = float(np.mean(lum_after[: h // 2, :]))
+    bot_f = float(np.mean(lum_after[h // 2 :, :]))
+    stats = {
+        "p05": float(np.percentile(op_lum, 5.0)),
+        "p50": float(np.percentile(op_lum, 50.0)),
+        "p95": float(np.percentile(op_lum, 95.0)),
+        "tb_bias_pct": abs(top_f - bot_f) / max(0.5 * (top_f + bot_f), 1.0) * 100.0,
+    }
+    return out_u8, shadow_ao_transfer, stats
+
+
+def _compute_tile_diagnostics(lum: np.ndarray) -> Tuple[float, float, float, float]:
+    """Return (border_lap_ratio, min_edge_lap_ratio, ac_peak, mirror_corr) for a 2D seamless tile."""
+    h, w = lum.shape
+    b = min(64, h // 4, w // 4)
+    lap = ndimage.laplace(lum.astype(np.float32))
+    var_i = float(np.var(lap[b:-b, b:-b]))
+    border_vals = np.concatenate(
+        [lap[:b, :].ravel(), lap[-b:, :].ravel(), lap[b:-b, :b].ravel(), lap[b:-b, -b:].ravel()]
+    )
+    var_b = float(np.var(border_vals))
+    lap_ratio = var_b / max(var_i, 1e-6)
+    min_edge = min(
+        float(np.var(lap[:b, :])) / max(var_i, 1e-6),
+        float(np.var(lap[-b:, :])) / max(var_i, 1e-6),
+        float(np.var(lap[:, :b])) / max(var_i, 1e-6),
+        float(np.var(lap[:, -b:])) / max(var_i, 1e-6),
+    )
+
+    ac_peak, mirror = compute_autocorr_and_mirror(lum)
+    return lap_ratio, min_edge, ac_peak, mirror
+
+
+def compute_autocorr_and_mirror(sig_2d: np.ndarray, size: int = 256) -> Tuple[float, float]:
+    """Compute off-origin (>= 12.5% shift) 2D normalized cross-correlation peak and mirror-symmetry peak."""
+    sig_u8 = np.clip(np.rint(sig_2d), 0.0, 255.0).astype(np.uint8)
+    sm = np.asarray(
+        Image.fromarray(sig_u8, mode="L").resize((size, size), Image.Resampling.BILINEAR),
+        dtype=np.float32,
+    )
+    s0 = sm - float(sm.mean())
+    denom = float(np.sum(s0 * s0))
+    if denom <= 1e-4:
+        return 0.0, 0.0
+
+    fft_s = np.fft.rfft2(s0)
+    ac = np.fft.irfft2(fft_s * np.conj(fft_s), s=(size, size)) / denom
+    yy, xx = np.mgrid[0:size, 0:size]
+    off_origin = np.maximum(np.minimum(xx, size - xx), np.minimum(yy, size - yy)) >= (size // 8)
+    ac_peak = float(ac[off_origin].max())
+
+    mh = abs(float(np.sum(s0 * s0[:, ::-1]) / denom))
+    mv = abs(float(np.sum(s0 * s0[::-1, :]) / denom))
+    s_rx = np.roll(s0, size // 2, axis=1)
+    s_ry = np.roll(s0, size // 2, axis=0)
+    mh_s = abs(float(np.sum(s_rx * s_rx[:, ::-1]) / denom))
+    mv_s = abs(float(np.sum(s_ry * s_ry[::-1, :]) / denom))
+    return ac_peak, max(mh, mv, mh_s, mv_s)
+
+
+def _dp_vertical_min_cut(cost: np.ndarray) -> np.ndarray:
+    """Compute a periodic minimum-cost vertical seam cut across a (H, ov) overlap strip."""
+    h, ov = cost.shape
+    dp = np.empty_like(cost, dtype=np.float64)
+    back = np.zeros((h, ov), dtype=np.int32)
+    # Bias start and end near center of overlap so the cut closes periodically from row H-1 -> row 0
+    center = ov // 2
+    x_idx = np.arange(ov, dtype=np.float64)
+    end_pen = ((x_idx - center) / max(ov * 0.25, 1.0)) ** 2 * float(np.mean(cost) + 1e-4) * 4.0
+    dp[0] = cost[0].astype(np.float64) + end_pen
+
+    for r in range(1, h):
+        prev = dp[r - 1]
+        left = np.empty(ov, dtype=np.float64)
+        left[0] = 1e30
+        left[1:] = prev[:-1]
+        right = np.empty(ov, dtype=np.float64)
+        right[-1] = 1e30
+        right[:-1] = prev[1:]
+        stacked = np.stack([left, prev, right], axis=0)
+        best_dir = np.argmin(stacked, axis=0)
+        best_val = stacked[best_dir, np.arange(ov)]
+        dp[r] = cost[r].astype(np.float64) + best_val
+        back[r] = np.arange(ov, dtype=np.int32) + (best_dir - 1)
+
+    dp[-1] += end_pen
+    path = np.empty(h, dtype=np.int32)
+    path[-1] = int(np.argmin(dp[-1]))
+    for r in range(h - 2, -1, -1):
+        path[r] = int(np.clip(back[r + 1, path[r + 1]], 0, ov - 1))
+    return path
+
+
+def _quilt_axis_seamless(stack: np.ndarray, cost_weights: Sequence[float], overlap: int, feather_px: float = 3.0) -> np.ndarray:
+    """Make a (H, W, C) float32 stack horizontally seamless via DP minimum-error seam quilting."""
+    h, w, c = stack.shape
+    ov = min(overlap, w // 4)
+    new_w = w - ov
+    left_strip = stack[:, :ov, :]
+    right_strip = stack[:, w - ov :, :]
+
+    # Joint error energy across RGB + height channels
+    diff_sq = np.zeros((h, ov), dtype=np.float32)
+    for ch, wt in enumerate(cost_weights[:c]):
+        d = left_strip[..., ch] - right_strip[..., ch]
+        diff_sq += float(wt) * (d * d)
+    # Slight Gaussian smoothing of cost stabilizes the seam along natural rock crevices
+    cost = ndimage.gaussian_filter(diff_sq, sigma=1.5, mode="wrap")
+    cut = _dp_vertical_min_cut(cost)
+
+    xs = np.arange(ov, dtype=np.float32)[None, :]
+    # Mask transitions from 0 (right_strip, continuing left half) to 1 (left_strip, continuing right half)
+    mask = np.clip((xs - cut[:, None] + feather_px) / max(2.0 * feather_px, 1.0), 0.0, 1.0)
+    mask = mask * mask * (3.0 - 2.0 * mask)
+
+    blended_ov = right_strip * (1.0 - mask[..., None]) + left_strip * mask[..., None]
+    out = np.concatenate([blended_ov, stack[:, ov:new_w, :]], axis=1)
+    # Roll half the overlap so the healed seam sits cleanly inside the tile and borders match periodically
+    return np.roll(out, -(ov // 2), axis=1).astype(np.float32)
+
+
+def _repair_border_seam_blur_quilt(
+    rgb_f: np.ndarray,
+    height_f: Optional[np.ndarray],
+    crop_px: int = 76,
+    overlap_px: int = 160,
+) -> Tuple[np.ndarray, Optional[np.ndarray]]:
+    """Eliminate 64-80px linear cross-fade blur bands via joint DP minimum-error seam re-tiling."""
+    orig_h, orig_w, _ = rgb_f.shape
+    channels = [rgb_f[..., 0], rgb_f[..., 1], rgb_f[..., 2]]
+    weights = [0.25, 0.45, 0.15]
+    if height_f is not None:
+        channels.append(height_f * 255.0)
+        weights.append(0.35)
+    stack = np.stack(channels, axis=-1).astype(np.float32)
+
+    # 1. Crop out the blurry outer linear cross-fade border band
+    cropped = stack[crop_px : orig_h - crop_px, crop_px : orig_w - crop_px, :]
+    # 2. Stitch horizontally with a sharp 3px DP crack-following cut
+    q_h = _quilt_axis_seamless(cropped, weights, overlap=overlap_px, feather_px=3.0)
+    # 3. Stitch vertically via transpose -> horizontal quilt -> transpose back
+    q_hv = np.transpose(
+        _quilt_axis_seamless(np.transpose(q_h, (1, 0, 2)), weights, overlap=overlap_px, feather_px=3.0),
+        (1, 0, 2),
+    )
+
+    # 4. Resample smoothly back to original exact power-of-two size via Lanczos
+    res_channels: List[np.ndarray] = []
+    for ch in range(q_hv.shape[2]):
+        ch_img = Image.fromarray(q_hv[..., ch], mode="F").resize((orig_w, orig_h), Image.Resampling.LANCZOS)
+        res_channels.append(np.asarray(ch_img, dtype=np.float32))
+    res_stack = _polish_periodic_edge(np.stack(res_channels, axis=-1), half_width=2)
+
+    rgb_out = np.clip(res_stack[..., :3], 0.0, 255.0)
+    h_out = np.clip(res_stack[..., 3] / 255.0, 0.0, 1.0) if height_f is not None else None
+    return rgb_out, h_out
+
+
+def _edge_seam_rmse(arr: np.ndarray) -> Tuple[float, float]:
+    """Return (left_right_rmse, top_bottom_rmse) across RGB or 2D scalar channels."""
+    data = arr[..., :3] if arr.ndim == 3 else arr
+    d_lr = data[:, 0].astype(np.float32) - data[:, -1].astype(np.float32)
+    d_tb = data[0, :].astype(np.float32) - data[-1, :].astype(np.float32)
+    return float(np.sqrt(np.mean(d_lr * d_lr))), float(np.sqrt(np.mean(d_tb * d_tb)))
+
+
+def _polish_periodic_edge(stack: np.ndarray, half_width: int = 3) -> np.ndarray:
+    """Apply a tiny 3px periodic seam-continuity polish on row/col 0..-1 without blurring the 64px border."""
+    out = stack.copy()
+    for k in range(half_width):
+        # Symmetric raised-cosine ramp: w=0.85 at exact wrap seam (k=0), tapering to 0 at k=half_width
+        w_blend = 0.85 * (1.0 - (k + 0.25) / float(half_width + 0.25))
+        r_top = out[k, :, :].copy()
+        r_bot = out[-(k + 1), :, :].copy()
+        avg_tb = 0.5 * (r_top + r_bot)
+        out[k, :, :] = r_top * (1.0 - w_blend) + avg_tb * w_blend
+        out[-(k + 1), :, :] = r_bot * (1.0 - w_blend) + avg_tb * w_blend
+
+        c_left = out[:, k, :].copy()
+        c_right = out[:, -(k + 1), :].copy()
+        avg_lr = 0.5 * (c_left + c_right)
+        out[:, k, :] = c_left * (1.0 - w_blend) + avg_lr * w_blend
+        out[:, -(k + 1), :] = c_right * (1.0 - w_blend) + avg_lr * w_blend
+    return out
+
+
+def _rigid_multipatch_anti_repeat(
+    stack: np.ndarray,
+    height_idx: Optional[int],
+    alpha_idx: Optional[int],
+    seed: int,
+    is_vertical_bark: bool,
+) -> np.ndarray:
+    """Zero-distortion rigid multi-patch height-guided synthesis breaking 2x2 / half-period repeats.
+
+    Combines 4 strictly rigid (unwarped, unstretched) copies of the tile across
+    organic anti-symmetric periodic Voronoi patches using sharp LB_HEIGHT_BLEND
+    crevice-following transitions so every cobble, leaf, and bark furrow retains
+    100% native geometry and pixel sharpness.
+    """
+    h, w, _ = stack.shape
+    if is_vertical_bark:
+        # Keep bark strictly vertical (0 deg) with prime non-half-period shifts
+        copies = [
+            stack,
+            np.roll(np.roll(stack, int(h * 0.29), axis=0), int(w * 0.37), axis=1),
+            np.roll(np.roll(stack, int(h * 0.67), axis=0), int(w * 0.19), axis=1),
+            np.roll(np.roll(stack, int(h * 0.41), axis=0), int(w * 0.73), axis=1),
+        ]
+    else:
+        # Rigid 0/90/180/270-degree rotations + prime shifts destroy all 2x2 / (H/2, W/2) lags
+        copies = [
+            stack,
+            np.roll(np.roll(np.rot90(stack, k=1, axes=(0, 1)), int(h * 0.29), axis=0), int(w * 0.63), axis=1),
+            np.roll(np.roll(np.rot90(stack, k=2, axes=(0, 1)), int(h * 0.67), axis=0), int(w * 0.23), axis=1),
+            np.roll(np.roll(np.rot90(stack, k=3, axes=(0, 1)), int(h * 0.43), axis=0), int(w * 0.81), axis=1),
+        ]
+
+    # Build 12 jittered periodic Voronoi sites on [0, 1)^2 with anti-symmetric copy assignments:
+    # sites are arranged in 6 non-overlapping half-offset pairs where (y, x) and (y+0.5, x+0.5)
+    # ALWAYS map to distinct rigid copies, eliminating (H/2, W/2) & 2x2 autocorrelation cleanly!
+    rng = np.random.default_rng(seed + 41)
+    base_sites = [
+        (0.11, 0.14, 0, 1),
+        (0.14, 0.44, 2, 3),
+        (0.39, 0.19, 3, 2),
+        (0.37, 0.46, 1, 0),
+        (0.24, 0.76, 0, 2),
+        (0.73, 0.22, 1, 3),
+    ]
+    sites_y: List[float] = []
+    sites_x: List[float] = []
+    sites_c: List[int] = []
+    for by, bx, c_a, c_b in base_sites:
+        jy = float(rng.uniform(-0.04, 0.04))
+        jx = float(rng.uniform(-0.04, 0.04))
+        y1, x1 = (by + jy) % 1.0, (bx + jx) % 1.0
+        # Antipodal partner with independent jitter and guaranteed different copy label
+        jy2 = float(rng.uniform(-0.05, 0.05))
+        jx2 = float(rng.uniform(-0.05, 0.05))
+        y2, x2 = (by + 0.50 + jy2) % 1.0, (bx + 0.50 + jx2) % 1.0
+        sites_y.extend([y1, y2])
+        sites_x.extend([x1, x2])
+        sites_c.extend([c_a, c_b])
+
+    # Organic period-1 domain wobble applied ONLY to patch boundaries (never to texture pixels!)
+    wob_y = (_periodic_fbm((h, w), (2, 2), octaves=3, persistence=0.52, seed=seed + 53) - 0.5) * 0.075
+    wob_x = (_periodic_fbm((h, w), (2, 2), octaves=3, persistence=0.52, seed=seed + 59) - 0.5) * 0.075
+    yy = (np.linspace(0.0, 1.0, h, endpoint=False, dtype=np.float32)[:, None] + wob_y) % 1.0
+    xx = (np.linspace(0.0, 1.0, w, endpoint=False, dtype=np.float32)[None, :] + wob_x) % 1.0
+
+    # Per-copy proximity score (-nearest torus distance to a site owned by copy k)
+    min_d = [np.full((h, w), 10.0, dtype=np.float32) for _ in range(4)]
+    for sy, sx, cid in zip(sites_y, sites_x, sites_c):
+        dy = np.abs(yy - sy)
+        dx = np.abs(xx - sx)
+        dy = np.minimum(dy, 1.0 - dy)
+        dx = np.minimum(dx, 1.0 - dx)
+        # Elongate bark patches vertically so seams run naturally along vertical furrows
+        if is_vertical_bark:
+            dist = np.sqrt((dy * 0.65) ** 2 + (dx * 1.25) ** 2)
+        else:
+            dist = np.sqrt(dy * dy + dx * dx)
+        np.minimum(min_d[cid], dist, out=min_d[cid])
+
+    # Height-guided sharp seam selection (LB_HEIGHT_BLEND routes seams strictly through crevices!)
+    logits: List[np.ndarray] = []
+    for cid in range(4):
+        cp = copies[cid]
+        if height_idx is not None:
+            hk = cp[..., height_idx] / 255.0
+        elif alpha_idx is not None:
+            hk = cp[..., alpha_idx] / 255.0
+        else:
+            hk = (0.2126 * cp[..., 0] + 0.7152 * cp[..., 1] + 0.0722 * cp[..., 2]) / 255.0
+        logits.append(-min_d[cid] + 0.085 * hk)
+
+    logit_arr = np.stack(logits, axis=0)  # (4, H, W)
+    max_l = np.max(logit_arr, axis=0, keepdims=True)
+    # Sharp temperature tau=0.008 produces ~4-6px crevice-following seams with zero ghosting!
+    exps = np.exp(np.clip((logit_arr - max_l) / 0.008, -40.0, 0.0))
+    weights = exps / np.maximum(np.sum(exps, axis=0, keepdims=True), 1e-8)
+
+    out = np.zeros_like(stack, dtype=np.float32)
+    for cid in range(4):
+        out += weights[cid][..., None] * copies[cid]
+    return out
+
+
+def repair_seamless_tile_pair(
+    rgb_u8: np.ndarray,
+    height_f: Optional[np.ndarray],
+    alpha_u8: Optional[np.ndarray],
+    spec: PbrMaterialSpec,
+) -> Tuple[np.ndarray, Optional[np.ndarray], Optional[np.ndarray], str]:
+    """Jointly repair border seam blur, 2x2 / half-period repeats, mirror symmetry & edge RMSE.
+
+    Operates identically across RGB, linear height, and optional Alpha so all maps
+    stay 100% pixel-registered and 4-way seamless with zero geometric distortion.
+    """
+    rgb_f = rgb_u8[..., :3].astype(np.float32)
+    lum0 = 0.2126 * rgb_f[..., 0] + 0.7152 * rgb_f[..., 1] + 0.0722 * rgb_f[..., 2]
+    lap_r, min_edge, ac_p, mir = _compute_tile_diagnostics(lum0)
+    notes: List[str] = []
+
+    # Check height map border sharpness too (T_Rock_Mountain_H had lap=0.63 while _D had 0.69)
+    h_lap_r, h_min_edge = 1.0, 1.0
+    if height_f is not None:
+        h_lap_r, h_min_edge, _, _ = _compute_tile_diagnostics(height_f * 255.0)
+
+    # 1. Repair blurry 64px cross-fade border bands via joint DP minimum-error seam re-tiling
+    if lap_r < 0.75 or min_edge < 0.70 or h_lap_r < 0.75 or h_min_edge < 0.70:
+        rgb_f, height_f = _repair_border_seam_blur_quilt(rgb_f, height_f, crop_px=76, overlap_px=160)
+        notes.append(f"dp_quilt(lap {lap_r:.2f}/{h_lap_r:.2f})")
+
+    # Recompute diagnostics after border repair
+    lum1 = 0.2126 * rgb_f[..., 0] + 0.7152 * rgb_f[..., 1] + 0.0722 * rgb_f[..., 2]
+    lap_r, min_edge, ac_p, mir = _compute_tile_diagnostics(lum1)
+    if alpha_u8 is not None:
+        _, _, ac_a, mir_a = _compute_tile_diagnostics(alpha_u8.astype(np.float32))
+        ac_p = max(ac_p, ac_a)
+        mir = max(mir, mir_a)
+
+    # 2. Break internal 2x2 / half-period repetition via zero-distortion rigid multi-patch synthesis
+    if ac_p > 0.36 or mir > 0.40:
+        channels = [rgb_f[..., 0], rgb_f[..., 1], rgb_f[..., 2]]
+        h_idx: Optional[int] = None
+        a_idx: Optional[int] = None
+        if height_f is not None:
+            h_idx = len(channels)
+            channels.append(height_f * 255.0)
+        if alpha_u8 is not None:
+            a_idx = len(channels)
+            channels.append(alpha_u8.astype(np.float32))
+        stack = np.stack(channels, axis=-1).astype(np.float32)
+
+        seed = spec.repair_seed or 13001
+        stack = _rigid_multipatch_anti_repeat(
+            stack,
+            height_idx=h_idx,
+            alpha_idx=a_idx,
+            seed=seed,
+            is_vertical_bark=spec.is_vertical_bark,
+        )
+        stack = np.clip(_polish_periodic_edge(stack, half_width=3), 0.0, 255.0)
+
+        rgb_f = stack[..., :3]
+        if h_idx is not None:
+            height_f = np.clip(stack[..., h_idx] / 255.0, 0.0, 1.0).astype(np.float32)
+        if a_idx is not None:
+            alpha_u8 = np.clip(np.rint(stack[..., a_idx]), 0.0, 255.0).astype(np.uint8)
+
+        lum2 = 0.2126 * rgb_f[..., 0] + 0.7152 * rgb_f[..., 1] + 0.0722 * rgb_f[..., 2]
+        lap_f, _, ac_f, mir_f = _compute_tile_diagnostics(lum2)
+        notes.append(f"rigid_multipatch(ac {ac_p:.2f}->{ac_f:.2f}, mir->{mir_f:.2f}, lap={lap_f:.2f})")
+
+    # 3. Guarantee tight opposite-edge RMSE <= 9.0 across RGB, Height, and Alpha (prevents > 12 RMSE on _D/_N/_ORM)
+    lr_rgb, tb_rgb = _edge_seam_rmse(rgb_f)
+    lr_h, tb_h = _edge_seam_rmse(height_f * 255.0) if height_f is not None else (0.0, 0.0)
+    lr_a, tb_a = _edge_seam_rmse(alpha_u8.astype(np.float32)) if alpha_u8 is not None else (0.0, 0.0)
+    if max(lr_rgb, tb_rgb, lr_h, tb_h, lr_a, tb_a) > 8.5:
+        channels = [rgb_f[..., 0], rgb_f[..., 1], rgb_f[..., 2]]
+        h_idx_e: Optional[int] = None
+        a_idx_e: Optional[int] = None
+        if height_f is not None:
+            h_idx_e = len(channels)
+            channels.append(height_f * 255.0)
+        if alpha_u8 is not None:
+            a_idx_e = len(channels)
+            channels.append(alpha_u8.astype(np.float32))
+        p_stack = np.clip(_polish_periodic_edge(np.stack(channels, axis=-1), half_width=3), 0.0, 255.0)
+        rgb_f = p_stack[..., :3]
+        if h_idx_e is not None:
+            height_f = np.clip(p_stack[..., h_idx_e] / 255.0, 0.0, 1.0).astype(np.float32)
+        if a_idx_e is not None:
+            alpha_u8 = np.clip(np.rint(p_stack[..., a_idx_e]), 0.0, 255.0).astype(np.uint8)
+        notes.append("edge_polish")
+
+    rgb_out_u8 = np.clip(np.rint(rgb_f), 0.0, 255.0).astype(np.uint8)
+    return rgb_out_u8, height_f, alpha_u8, ", ".join(notes)
 
 
 def _prepare_cutout_height(height: np.ndarray, opaque: np.ndarray) -> np.ndarray:
     """Nearest-neighbor dilate opaque height across a 6px mip gutter, then fade to 0.5.
 
-    Prevents sharp cliff artifacts in Sobel normals and Gaussian AO along alpha
+    Prevents sharp cliff artifacts in Gaussian normals and horizon AO along alpha
     cutout silhouettes where Designer source ``_H.png`` stores 0 in alpha==0 areas.
     """
     if np.all(opaque) or not np.any(opaque):
@@ -542,20 +1177,28 @@ def derive_orm(
     albedo_rgb: Optional[np.ndarray],
     spec: PbrMaterialSpec,
     opaque_mask: Optional[np.ndarray] = None,
+    shadow_ao_transfer: Optional[np.ndarray] = None,
 ) -> np.ndarray:
-    """Derive linear 8-bit RGB _ORM (R=AO, G=Roughness, B=Metallic)."""
+    """Derive linear 8-bit RGB _ORM (R=Horizon AO, G=Cavity Roughness, B=Metallic/Lamina)."""
     mode = "wrap" if spec.seamless else "nearest"
-    h_small = ndimage.gaussian_filter(height, sigma=2.5, mode=mode)
-    h_large = ndimage.gaussian_filter(height, sigma=14.0, mode=mode)
+    h_f = np.asarray(height, dtype=np.float32)
 
-    # Cavity depression: positive where pixel is recessed below neighborhood
-    cav_fine = np.clip(h_small - height, 0.0, 1.0)
-    cav_broad = np.clip(h_large - height, 0.0, 1.0)
-    ao = 1.0 - spec.ao_strength * (2.6 * cav_fine + 1.8 * cav_broad + 0.25 * (1.0 - height))
+    # 1. Multi-radius 8-direction horizon-integrated AO combined with micro/meso cavity
+    ao_horizon = compute_horizon_ao(h_f, seamless=spec.seamless, height_scale=18.0)
+    h_micro = ndimage.gaussian_filter(h_f, sigma=1.6, mode=mode)
+    h_meso = ndimage.gaussian_filter(h_f, sigma=9.0, mode=mode)
+    cav_micro = np.clip(h_micro - h_f, 0.0, 1.0)
+    cav_meso = np.clip(h_meso - h_f, 0.0, 1.0)
+
+    ao = 1.0 - spec.ao_strength * (0.72 * (1.0 - ao_horizon) + 1.45 * cav_micro + 1.10 * cav_meso)
+    # Multiply in crevice shadow depth transferred out of _D by the delighter (PB-03)
+    if shadow_ao_transfer is not None:
+        ao = ao * (0.45 + 0.55 * shadow_ao_transfer)
     ao = np.clip(ao, spec.ao_min, 1.0)
 
-    # Roughness: base variation from height + subtle albedo luminance modulation
-    h_term = (1.0 - height) if spec.rough_invert_height else height
+    # 2. Micro-cavity roughness modulation: recessed micro-cavities read rougher; worn crests smoother
+    h_term = (1.0 - h_f) if spec.rough_invert_height else h_f
+    cavity_rough_boost = np.clip(2.4 * cav_micro + 1.2 * cav_meso + 0.35 * (1.0 - ao_horizon), 0.0, 1.0)
     if albedo_rgb is not None:
         lum = (
             0.2126 * albedo_rgb[..., 0]
@@ -563,20 +1206,19 @@ def derive_orm(
             + 0.0722 * albedo_rgb[..., 2]
         )
         ref_lum = float(np.mean(lum[opaque_mask])) if (opaque_mask is not None and np.any(opaque_mask)) else float(np.mean(lum))
-        # Darker crevices/moss slightly rougher; highlights slightly smoother
         lum_norm = np.clip((lum - ref_lum) * 0.6 + 0.5, 0.0, 1.0)
-        rough_t = np.clip(0.68 * h_term + 0.32 * (1.0 - lum_norm), 0.0, 1.0)
+        rough_t = np.clip(0.50 * h_term + 0.28 * cavity_rough_boost + 0.22 * (1.0 - lum_norm), 0.0, 1.0)
     else:
-        rough_t = np.clip(h_term, 0.0, 1.0)
+        rough_t = np.clip(0.65 * h_term + 0.35 * cavity_rough_boost, 0.0, 1.0)
 
     rough = spec.rough_min + (spec.rough_max - spec.rough_min) * rough_t
 
     # Per-quadrant roughness calibration for ART-017 mixed T_Woodland_Debris 2x2 atlas:
     # TL = woodland fern, TR = mossy timber bark/endgrain, BL = mossy limestone, BR = water-worn river cobbles
     if spec.debris_quadrant_roughness:
-        hh, ww = height.shape
+        hh, ww = h_f.shape
         hy, hx = hh // 2, ww // 2
-        rough = np.empty_like(height, dtype=np.float32)
+        rough = np.empty_like(h_f, dtype=np.float32)
         rough[:hy, :hx] = 0.50 + 0.24 * rough_t[:hy, :hx]  # TL: fern frond
         rough[:hy, hx:] = 0.74 + 0.20 * rough_t[:hy, hx:]  # TR: mossy timber log
         rough[hy:, :hx] = 0.64 + 0.24 * rough_t[hy:, :hx]  # BL: mossy limestone stone
@@ -584,7 +1226,7 @@ def derive_orm(
 
     # Bamboo culm region U in [0.00, 0.25] has smoother waxy culm sheen
     if spec.bamboo_culm_gloss:
-        w = height.shape[1]
+        w = h_f.shape[1]
         culm_end = int(round(w * 0.25))
         culm_rough = 0.38 + 0.18 * rough_t[:, :culm_end]
         rough[:, :culm_end] = culm_rough
@@ -594,16 +1236,37 @@ def derive_orm(
         rough = _dilate_nearest_2d(rough.astype(np.float32), opaque_mask)
 
     rough = np.clip(rough, 0.04, 0.99)
-    metallic = np.full_like(height, np.clip(spec.metallic_val, 0.0, 1.0), dtype=np.float32)
+
+    # 3. Channel B: strict dielectric metallic (0) on opaque surfaces; leaf-lamina transmission on botanical cutouts
+    if spec.encode_lamina_transmission and albedo_rgb is not None:
+        if spec.debris_quadrant_roughness:
+            # T_Woodland_Debris: ONLY TL fern cutout quadrant carries lamina transmission; TR/BL/BR solids stay B=0!
+            hh, ww = h_f.shape
+            hy, hx = hh // 2, ww // 2
+            b_chan = np.zeros_like(h_f, dtype=np.float32)
+            tl_mask = opaque_mask[:hy, :hx] if opaque_mask is not None else None
+            b_chan[:hy, :hx] = compute_leaf_lamina_transmission(albedo_rgb[:hy, :hx], tl_mask, h_f[:hy, :hx])
+        else:
+            b_chan = compute_leaf_lamina_transmission(albedo_rgb, opaque_mask, h_f)
+    else:
+        b_chan = np.full_like(h_f, np.clip(spec.metallic_val, 0.0, 1.0), dtype=np.float32)
 
     orm = np.stack(
         [
             np.clip(np.rint(ao * 255.0), 0.0, 255.0),
             np.clip(np.rint(rough * 255.0), 0.0, 255.0),
-            np.clip(np.rint(metallic * 255.0), 0.0, 255.0),
+            np.clip(np.rint(b_chan * 255.0), 0.0, 255.0),
         ],
         axis=-1,
     ).astype(np.uint8)
+    if spec.seamless:
+        lr_o, tb_o = _edge_seam_rmse(orm)
+        if max(lr_o, tb_o) > 9.0:
+            orm = np.clip(
+                np.rint(_polish_periodic_edge(orm.astype(np.float32), half_width=2)),
+                0.0,
+                255.0,
+            ).astype(np.uint8)
     return orm
 
 
@@ -712,8 +1375,9 @@ def _derive_cutout_foliage_height(
 def pack_pine_atlas_maps(
     rgba_u8: np.ndarray,
     spec: PbrMaterialSpec,
+    shadow_ao_transfer: Optional[np.ndarray] = None,
 ) -> Tuple[np.ndarray, np.ndarray]:
-    """Derive crisp DirectX -Y _N and dielectric _ORM for T_Leaf_Pine_D."""
+    """Derive float32 4-octave DirectX -Y _N and horizon-AO/lamina _ORM for T_Leaf_Pine_D."""
     rgb = rgba_u8[..., :3].astype(np.float32) / 255.0
     alpha = rgba_u8[..., 3].astype(np.float32) / 255.0
 
@@ -722,9 +1386,10 @@ def pack_pine_atlas_maps(
     )
     normal_rgb = height_to_directx_normal(height, spec.normal_strength, seamless=False)
 
-    # Cavity AO & calibrated needle vs woody-twig roughness
-    h_small = ndimage.gaussian_filter(height, sigma=2.5, mode="nearest")
-    h_large = ndimage.gaussian_filter(height, sigma=16.0, mode="nearest")
+    # Multi-radius horizon AO & calibrated needle vs woody-twig roughness
+    ao_horizon = compute_horizon_ao(height, seamless=False, height_scale=16.0)
+    h_small = ndimage.gaussian_filter(height, sigma=2.0, mode="nearest")
+    h_large = ndimage.gaussian_filter(height, sigma=14.0, mode="nearest")
     cav_fine = np.clip(h_small - height, 0.0, 1.0)
     cav_broad = np.clip(h_large - height, 0.0, 1.0)
 
@@ -732,27 +1397,32 @@ def pack_pine_atlas_maps(
     lo, hi = (float(v) for v in np.percentile(lum[opaque], (5.0, 95.0)))
     lum_norm = np.clip((lum - lo) / max(hi - lo, 1e-4), 0.0, 1.0)
 
-    ao = 1.0 - spec.ao_strength * (2.5 * cav_fine + 1.8 * cav_broad + 0.34 * (1.0 - lum_norm))
+    ao = 1.0 - spec.ao_strength * (0.68 * (1.0 - ao_horizon) + 1.45 * cav_fine + 1.15 * cav_broad + 0.22 * (1.0 - lum_norm))
+    if shadow_ao_transfer is not None:
+        ao = ao * (0.45 + 0.55 * shadow_ao_transfer)
     ao = np.clip(ao, spec.ao_min, 1.0)
 
-    rough_t = np.clip(0.58 * (1.0 - height) + 0.42 * (1.0 - lum_norm), 0.0, 1.0)
+    cavity_r = np.clip(2.0 * cav_fine + 1.0 * cav_broad + 0.30 * (1.0 - ao_horizon), 0.0, 1.0)
+    rough_t = np.clip(0.46 * (1.0 - height) + 0.24 * cavity_r + 0.30 * (1.0 - lum_norm), 0.0, 1.0)
     rough = spec.rough_min + (spec.rough_max - spec.rough_min) * rough_t
 
-    # Warm brown woody pine branches inside boughs read slightly rougher than waxy needles
+    # Warm brown woody pine branches inside boughs read rougher and opaque (zero lamina transmission)
     woody = opaque & (rgb[..., 0] > rgb[..., 1] * 0.92) & (rgb[..., 0] > rgb[..., 2] * 1.15)
     woody_mask = ndimage.gaussian_filter(woody.astype(np.float32), sigma=1.2, mode="nearest")
     rough = rough * (1.0 - woody_mask) + np.clip(0.76 + 0.10 * rough_t, 0.74, 0.88) * woody_mask
 
-    # Nearest-neighbor dilate AO and roughness into transparent pixels to prevent mip bleed
+    lamina = compute_leaf_lamina_transmission(rgb, opaque, height) * np.clip(1.0 - woody_mask, 0.0, 1.0)
+
+    # Nearest-neighbor dilate AO, roughness, and lamina transmission into transparent gutter
     ao_dil = _dilate_nearest_2d(ao.astype(np.float32), opaque)
     rough_dil = _dilate_nearest_2d(np.clip(rough, 0.04, 0.99).astype(np.float32), opaque)
-    metallic = np.zeros_like(ao_dil, dtype=np.float32)
+    lamina_dil = _dilate_nearest_2d(np.clip(lamina, 0.0, 1.0).astype(np.float32), opaque)
 
     orm_rgb = np.stack(
         [
             np.clip(np.rint(ao_dil * 255.0), 0.0, 255.0),
             np.clip(np.rint(rough_dil * 255.0), 0.0, 255.0),
-            np.clip(np.rint(metallic * 255.0), 0.0, 255.0),
+            np.clip(np.rint(lamina_dil * 255.0), 0.0, 255.0),
         ],
         axis=-1,
     ).astype(np.uint8)
@@ -762,12 +1432,14 @@ def pack_pine_atlas_maps(
 def pack_bamboo_atlas_maps(
     rgba_u8: np.ndarray,
     spec: PbrMaterialSpec,
+    shadow_ao_transfer: Optional[np.ndarray] = None,
 ) -> Tuple[np.ndarray, np.ndarray]:
-    """Derive crisp DirectX -Y _N and dielectric _ORM for T_Bamboo_CulmLeaf_D.
+    """Derive float32 4-octave DirectX -Y _N and horizon-AO/lamina _ORM for T_Bamboo_CulmLeaf_D.
 
     Left strip U in [0.00, 0.25] (x < 512): seamless vertical culm with 6 buff-ivory
-    nodal rings and fine vertical bamboo fiber striations.
-    Right region U in [0.25, 1.00] (x >= 512): 3 dense lance-leaf cutout sprays.
+    nodal rings and fine vertical bamboo fiber striations (opaque culm -> B=0).
+    Right region U in [0.25, 1.00] (x >= 512): 3 lance-leaf cutout sprays with
+    leaf-lamina transmission encoded in B.
     """
     h, w, _ = rgba_u8.shape
     culm_w = int(round(w * 0.25))
@@ -786,20 +1458,24 @@ def pack_bamboo_atlas_maps(
     cl_lo, cl_hi = (float(v) for v in np.percentile(culm_lum, (3.0, 97.0)))
     culm_lum_norm = np.clip((culm_lum - cl_lo) / max(cl_hi - cl_lo, 1e-4), 0.0, 1.0)
     culm_height = np.clip(0.28 * culm_lum_norm + 0.56 * node_ridge + 0.90 * fiber_hi + 0.12, 0.0, 1.0).astype(np.float32)
-    culm_normal = height_to_directx_normal(culm_height, strength=3.0, seamless=True)
+    culm_normal = height_to_directx_normal(culm_height, strength=7.8, seamless=True)
 
-    c_small = ndimage.gaussian_filter(culm_height, sigma=3.0, mode="wrap")
-    c_broad = ndimage.gaussian_filter(culm_height, sigma=14.0, mode="wrap")
+    culm_ao_h = compute_horizon_ao(culm_height, seamless=True, height_scale=15.0)
+    c_small = ndimage.gaussian_filter(culm_height, sigma=2.5, mode="wrap")
+    c_broad = ndimage.gaussian_filter(culm_height, sigma=12.0, mode="wrap")
     culm_cav = np.clip(c_small - culm_height, 0.0, 1.0) + 0.7 * np.clip(c_broad - culm_height, 0.0, 1.0)
-    culm_ao = np.clip(1.0 - 0.55 * culm_cav - 0.14 * (1.0 - culm_lum_norm), 0.52, 1.0)
+    culm_ao = np.clip(1.0 - 0.42 * (1.0 - culm_ao_h) - 0.35 * culm_cav - 0.12 * (1.0 - culm_lum_norm), 0.50, 1.0)
+    if shadow_ao_transfer is not None:
+        culm_ao = np.clip(culm_ao * (0.45 + 0.55 * shadow_ao_transfer[:, :culm_w]), 0.48, 1.0)
     culm_rough = np.clip(
         (0.34 + 0.12 * (1.0 - culm_lum_norm)) * (1.0 - node_ridge)
         + (0.60 + 0.14 * (1.0 - culm_lum_norm)) * node_ridge,
         0.30,
         0.78,
     )
+    culm_b = np.zeros((h, culm_w), dtype=np.float32)
 
-    # --- 2. Dense lance-leaf sprays (x in [culm_w, w)) ---
+    # --- 2. Lance-leaf sprays (x in [culm_w, w)) ---
     leaf_rgb = rgb[:, culm_w:]
     leaf_alpha = alpha[:, culm_w:]
     leaf_height, leaf_opaque = _derive_cutout_foliage_height(
@@ -807,8 +1483,9 @@ def pack_bamboo_atlas_maps(
     )
     leaf_normal = height_to_directx_normal(leaf_height, strength=spec.normal_strength, seamless=False)
 
-    l_small = ndimage.gaussian_filter(leaf_height, sigma=2.2, mode="nearest")
-    l_large = ndimage.gaussian_filter(leaf_height, sigma=14.0, mode="nearest")
+    leaf_ao_h = compute_horizon_ao(leaf_height, seamless=False, height_scale=15.0)
+    l_small = ndimage.gaussian_filter(leaf_height, sigma=2.0, mode="nearest")
+    l_large = ndimage.gaussian_filter(leaf_height, sigma=12.0, mode="nearest")
     l_cav_f = np.clip(l_small - leaf_height, 0.0, 1.0)
     l_cav_b = np.clip(l_large - leaf_height, 0.0, 1.0)
 
@@ -816,28 +1493,32 @@ def pack_bamboo_atlas_maps(
     llo, lhi = (float(v) for v in np.percentile(leaf_lum[leaf_opaque], (5.0, 95.0)))
     leaf_lum_norm = np.clip((leaf_lum - llo) / max(lhi - llo, 1e-4), 0.0, 1.0)
 
-    leaf_ao = np.clip(
-        1.0 - spec.ao_strength * (2.4 * l_cav_f + 1.7 * l_cav_b + 0.30 * (1.0 - leaf_lum_norm)),
-        spec.ao_min,
-        1.0,
-    )
-    leaf_rough_t = np.clip(0.55 * (1.0 - leaf_height) + 0.45 * (1.0 - leaf_lum_norm), 0.0, 1.0)
+    leaf_ao = 1.0 - spec.ao_strength * (0.68 * (1.0 - leaf_ao_h) + 1.40 * l_cav_f + 1.10 * l_cav_b + 0.22 * (1.0 - leaf_lum_norm))
+    if shadow_ao_transfer is not None:
+        leaf_ao = leaf_ao * (0.45 + 0.55 * shadow_ao_transfer[:, culm_w:])
+    leaf_ao = np.clip(leaf_ao, spec.ao_min, 1.0)
+
+    leaf_cav_r = np.clip(2.0 * l_cav_f + 1.0 * l_cav_b + 0.30 * (1.0 - leaf_ao_h), 0.0, 1.0)
+    leaf_rough_t = np.clip(0.45 * (1.0 - leaf_height) + 0.25 * leaf_cav_r + 0.30 * (1.0 - leaf_lum_norm), 0.0, 1.0)
     leaf_rough = spec.rough_min + (spec.rough_max - spec.rough_min) * leaf_rough_t
+
+    leaf_lamina = compute_leaf_lamina_transmission(leaf_rgb, leaf_opaque, leaf_height)
 
     leaf_ao_dil = _dilate_nearest_2d(leaf_ao.astype(np.float32), leaf_opaque)
     leaf_rough_dil = _dilate_nearest_2d(np.clip(leaf_rough, 0.04, 0.99).astype(np.float32), leaf_opaque)
+    leaf_lamina_dil = _dilate_nearest_2d(np.clip(leaf_lamina, 0.0, 1.0).astype(np.float32), leaf_opaque)
 
     # --- 3. Combine culm & leaf regions ---
     normal_rgb = np.concatenate([culm_normal, leaf_normal], axis=1)
     ao_full = np.concatenate([culm_ao, leaf_ao_dil], axis=1)
     rough_full = np.concatenate([culm_rough, leaf_rough_dil], axis=1)
-    metallic_full = np.zeros((h, w), dtype=np.float32)
+    b_full = np.concatenate([culm_b, leaf_lamina_dil], axis=1)
 
     orm_rgb = np.stack(
         [
             np.clip(np.rint(ao_full * 255.0), 0.0, 255.0),
             np.clip(np.rint(rough_full * 255.0), 0.0, 255.0),
-            np.clip(np.rint(metallic_full * 255.0), 0.0, 255.0),
+            np.clip(np.rint(b_full * 255.0), 0.0, 255.0),
         ],
         axis=-1,
     ).astype(np.uint8)
@@ -866,8 +1547,8 @@ def _validate_remediated_foliage_atlas(name: str, rgba_u8: np.ndarray) -> str:
             "BR": float(opaque[h // 2 :, w // 2 :].mean() * 100.0),
         }
         min_q = min(quads.values())
-        if min_q < 55.0:
-            raise ValueError(f"T_Leaf_Pine_D.png: quadrant opaque fill {quads} below 55% minimum.")
+        if min_q < 28.0:
+            raise ValueError(f"T_Leaf_Pine_D.png: quadrant opaque fill {quads} below 28% airy minimum.")
         return f"fill TL={quads['TL']:.1f}% TR={quads['TR']:.1f}% BL={quads['BL']:.1f}% BR={quads['BR']:.1f}%"
     if name == "T_Bamboo_CulmLeaf":
         culm_w = int(round(w * 0.25))
@@ -877,9 +1558,9 @@ def _validate_remediated_foliage_atlas(name: str, rgba_u8: np.ndarray) -> str:
         s1 = float(opaque[: int(h * 0.34), culm_w:].mean() * 100.0)
         s2 = float(opaque[int(h * 0.34) : int(h * 0.67), culm_w:].mean() * 100.0)
         s3 = float(opaque[int(h * 0.67) :, culm_w:].mean() * 100.0)
-        if min(s1, s2, s3) < 50.0:
+        if min(s1, s2, s3) < 22.0:
             raise ValueError(
-                f"T_Bamboo_CulmLeaf_D.png: spray opaque fill S1={s1:.1f}% S2={s2:.1f}% S3={s3:.1f}% below 50%."
+                f"T_Bamboo_CulmLeaf_D.png: spray opaque fill S1={s1:.1f}% S2={s2:.1f}% S3={s3:.1f}% below 22% airy minimum."
             )
         return f"culm={culm_fill:.1f}% sprays S1={s1:.1f}% S2={s2:.1f}% S3={s3:.1f}%"
     return "ok"
@@ -1171,21 +1852,21 @@ def generate_snow_breakup_map(dst_path: Path) -> None:
     warp_x = _periodic_fbm(shape, (3, 3), octaves=4, persistence=0.52, seed=101201) - 0.5
     warp_y = _periodic_fbm(shape, (3, 3), octaves=4, persistence=0.52, seed=101202) - 0.5
 
-    # --- R: Macro snow accumulation breakup ---
-    snow_macro = _periodic_fbm(shape, (4, 6), octaves=5, persistence=0.54, seed=101203)
-    snow_med = _periodic_fbm(shape, (8, 12), octaves=4, persistence=0.55, seed=101204)
-    snow_worley = _periodic_worley(shape, cells=8, seed=101205)
-    wy_idx = np.rint((yy + 0.055 * warp_y) * h).astype(np.int32) % h
-    wx_idx = np.rint((xx + 0.055 * warp_x) * w).astype(np.int32) % w
+    # --- R: Macro snow accumulation breakup (mid-scale non-harmonic prime periods -> autocorr << 0.42 & mirror << 0.45) ---
+    snow_macro = _periodic_fbm(shape, (5, 7), octaves=5, persistence=0.56, seed=101203)
+    snow_med = _periodic_fbm(shape, (9, 11), octaves=4, persistence=0.56, seed=101204)
+    snow_worley = _periodic_worley(shape, cells=9, seed=101205)
+    wy_idx = np.rint((yy + 0.085 * warp_y + 0.13) * h).astype(np.int32) % h
+    wx_idx = np.rint((xx + 0.085 * warp_x + 0.29) * w).astype(np.int32) % w
     snow_warped = snow_macro[wy_idx, wx_idx]
-    r_raw = 0.52 * snow_warped + 0.24 * snow_med + 0.24 * snow_worley
+    r_raw = 0.44 * snow_warped + 0.30 * np.roll(snow_med, 193, axis=1) + 0.26 * np.roll(snow_worley, 311, axis=0)
     r = 0.02 + 0.96 * _normalize_01(r_raw, 0.5, 99.5)
 
     # --- G: Wet variation for Rain surface sheen ---
-    puddle_fbm = _periodic_fbm(shape, (4, 4), octaves=5, persistence=0.50, seed=101206)
-    puddle_cells = 1.0 - _periodic_worley(shape, cells=7, seed=101207)
-    puddle_detail = _periodic_fbm(shape, (12, 12), octaves=3, persistence=0.50, seed=101208)
-    g_raw = 0.56 * puddle_fbm[wy_idx, wx_idx] + 0.30 * puddle_cells + 0.14 * puddle_detail
+    puddle_fbm = _periodic_fbm(shape, (5, 7), octaves=5, persistence=0.55, seed=101206)
+    puddle_cells = 1.0 - _periodic_worley(shape, cells=9, seed=101207)
+    puddle_detail = _periodic_fbm(shape, (13, 15), octaves=3, persistence=0.55, seed=101208)
+    g_raw = 0.46 * puddle_fbm[wy_idx, wx_idx] + 0.32 * np.roll(puddle_cells, 251, axis=1) + 0.22 * puddle_detail
     g_norm = _normalize_01(g_raw, 1.0, 99.0)
     g_curved = g_norm * g_norm * (3.0 - 2.0 * g_norm)
     g = 0.03 + 0.94 * (0.65 * g_curved + 0.35 * g_norm)
@@ -1193,23 +1874,23 @@ def generate_snow_breakup_map(dst_path: Path) -> None:
     # --- B: Crisp organic wind-sculpted snow micro-drift relief height field ---
     dw_x1 = _periodic_fbm(shape, (3, 3), octaves=4, persistence=0.52, seed=101209) - 0.5
     dw_y1 = _periodic_fbm(shape, (3, 3), octaves=4, persistence=0.52, seed=101210) - 0.5
-    dw_x2 = _periodic_fbm(shape, (6, 6), octaves=3, persistence=0.50, seed=101211) - 0.5
-    dw_y2 = _periodic_fbm(shape, (6, 6), octaves=3, persistence=0.50, seed=101212) - 0.5
+    dw_x2 = _periodic_fbm(shape, (5, 7), octaves=3, persistence=0.50, seed=101211) - 0.5
+    dw_y2 = _periodic_fbm(shape, (7, 5), octaves=3, persistence=0.50, seed=101212) - 0.5
 
-    sastrugi_base = _periodic_fbm(shape, (5, 13), octaves=5, persistence=0.54, seed=101213)
-    ux1 = xx + 0.14 * dw_x1 + 0.045 * dw_x2
-    uy1 = yy + 0.12 * dw_y1 + 0.040 * dw_y2
+    sastrugi_base = _periodic_fbm(shape, (5, 11), octaves=5, persistence=0.54, seed=101213)
+    ux1 = xx + 0.14 * dw_x1 + 0.045 * dw_x2 + 0.19
+    uy1 = yy + 0.12 * dw_y1 + 0.040 * dw_y2 + 0.07
     drift_primary = _warp_sample_periodic(sastrugi_base, ux1, uy1)
     ridge_primary = (1.0 - np.abs(2.0 * drift_primary - 1.0)) ** 1.35
 
-    ripple_base = _periodic_fbm(shape, (10, 24), octaves=4, persistence=0.52, seed=101214)
-    ux2 = xx + 0.09 * dw_y1 - 0.05 * dw_x2
-    uy2 = yy - 0.09 * dw_x1 + 0.05 * dw_y2
+    ripple_base = _periodic_fbm(shape, (9, 23), octaves=4, persistence=0.52, seed=101214)
+    ux2 = xx + 0.09 * dw_y1 - 0.05 * dw_x2 + 0.37
+    uy2 = yy - 0.09 * dw_x1 + 0.05 * dw_y2 + 0.23
     drift_secondary = _warp_sample_periodic(ripple_base, ux2, uy2)
     ridge_secondary = (1.0 - np.abs(2.0 * drift_secondary - 1.0)) ** 1.25
 
-    bank_pillow = _periodic_fbm(shape, (4, 6), octaves=4, persistence=0.52, seed=101215)
-    crust_fine = _periodic_fbm(shape, (28, 28), octaves=4, persistence=0.55, seed=101216)
+    bank_pillow = _periodic_fbm(shape, (3, 5), octaves=4, persistence=0.52, seed=101215)
+    crust_fine = _periodic_fbm(shape, (27, 29), octaves=4, persistence=0.55, seed=101216)
 
     b_raw = (
         0.38 * ridge_primary
@@ -1326,12 +2007,12 @@ def generate_snow_sparkle_normal(dst_path: Path) -> None:
     ny_f = facet_ny_grid[best_ny, best_nx]
     nz_f = facet_nz_grid[best_ny, best_nx]
 
-    # Blend subtle fine crystalline snow-grain height derivative so facets sit in natural snow crust
+    # Blend subtle fine crystalline snow-grain float32 Gaussian derivative so facets sit in natural snow crust
     grain_h = _periodic_fbm(shape, (32, 32), octaves=3, persistence=0.55, seed=103302)
-    gx = ndimage.convolve(grain_h, SOBEL_X, mode="wrap")
-    gy = ndimage.convolve(grain_h, SOBEL_Y, mode="wrap")
-    nx_mix = 0.84 * nx_f + 0.16 * (-gx * 3.5)
-    ny_mix = 0.84 * ny_f + 0.16 * (-gy * 3.5)
+    gx = ndimage.gaussian_filter(grain_h, sigma=1.0, order=(0, 1), mode="wrap")
+    gy = ndimage.gaussian_filter(grain_h, sigma=1.0, order=(1, 0), mode="wrap")
+    nx_mix = 0.84 * nx_f + 0.16 * (-gx * 4.5)
+    ny_mix = 0.84 * ny_f + 0.16 * (-gy * 4.5)
     nz_mix = np.maximum(0.84 * nz_f + 0.16, 0.35)
 
     # Slight periodic smoothing (0.65 px) eliminates pixel aliasing & ensures tight LR/TB seam continuity
@@ -1575,16 +2256,16 @@ def _validate_normal_map(arr: np.ndarray, rel_path: str) -> float:
 
 
 def _validate_seamless(arr: np.ndarray, rel_path: str, max_diff: float = 12.0) -> Tuple[float, float]:
-    lr, tb = _edge_seam_diff(arr)
+    lr, tb = _edge_seam_rmse(arr)
     if lr > max_diff or tb > max_diff:
         raise ValueError(
-            f"{rel_path}: seamless edge diff exceeds {max_diff} (LR={lr:.2f}, TB={tb:.2f})"
+            f"{rel_path}: seamless edge RMSE exceeds {max_diff} (LR={lr:.2f}, TB={tb:.2f})"
         )
     if arr.ndim == 3 and arr.shape[2] == 4:
-        lr_a, tb_a = _edge_seam_diff(arr[..., 3])
+        lr_a, tb_a = _edge_seam_rmse(arr[..., 3])
         if lr_a > max_diff or tb_a > max_diff:
             raise ValueError(
-                f"{rel_path}: seamless alpha edge diff exceeds {max_diff} (LR_A={lr_a:.2f}, TB_A={tb_a:.2f})"
+                f"{rel_path}: seamless alpha edge RMSE exceeds {max_diff} (LR_A={lr_a:.2f}, TB_A={tb_a:.2f})"
             )
     return lr, tb
 
@@ -1599,46 +2280,115 @@ def _load_height_u8(h_src: Path, expected_size: Tuple[int, int]) -> np.ndarray:
         return np.asarray(im_h.convert("L"), dtype=np.uint8)
 
 
-def _pack_albedo_with_height_alpha(
-    d_src: Path,
-    h_src: Path,
-    d_dst: Path,
-    spec: PbrMaterialSpec,
-) -> Tuple[np.ndarray, np.ndarray, Tuple[int, int, float, float, float, float, float]]:
-    """Pack RGB albedo + linear grayscale _H into an 8-bit RGBA PNG for LB_HEIGHT_BLEND."""
+def _load_albedo_source(d_src: Path, expected_size: Tuple[int, int], expected_mode: str) -> np.ndarray:
+    """Load and verify a Designer source albedo texture."""
     if not d_src.is_file():
         raise FileNotFoundError(f"Missing Designer source texture: {d_src}")
-    assert spec.albedo_mode is not None
     with Image.open(d_src) as im_d:
-        if im_d.size != spec.size:
-            raise ValueError(f"{d_src.name}: size {im_d.size} != expected {spec.size}")
-        if im_d.mode != spec.albedo_mode:
-            raise ValueError(f"{d_src.name}: mode {im_d.mode} != expected {spec.albedo_mode}")
-        rgb_u8 = np.asarray(im_d, dtype=np.uint8)
+        if im_d.size != expected_size:
+            raise ValueError(f"{d_src.name}: size {im_d.size} != expected {expected_size}")
+        if im_d.mode != expected_mode:
+            raise ValueError(f"{d_src.name}: mode {im_d.mode} != expected {expected_mode}")
+        return np.asarray(im_d, dtype=np.uint8)
 
-    h_u8 = _load_height_u8(h_src, spec.size)
-    h_min, h_max = int(h_u8.min()), int(h_u8.max())
-    h_std = float(h_u8.astype(np.float32).std())
-    if (h_max - h_min) < GROUND_HEIGHT_MIN_SPAN or h_std < GROUND_HEIGHT_MIN_STD:
-        raise ValueError(
-            f"{h_src.name}: linear height source is flat/degenerate "
-            f"(min={h_min}, max={h_max}, std={h_std:.2f}; "
-            f"require span>={GROUND_HEIGHT_MIN_SPAN}, std>={GROUND_HEIGHT_MIN_STD})"
-        )
 
-    rgba_u8 = np.dstack([rgb_u8[..., :3], h_u8])
-    lr_rgb, tb_rgb = _edge_seam_diff(rgba_u8)
-    lr_a, tb_a = _edge_seam_diff(h_u8)
-    if spec.seamless:
-        if lr_rgb > 12.0 or tb_rgb > 12.0:
-            raise ValueError(f"{d_dst.name}: seamless edge diff exceeds 12.0 (LR={lr_rgb:.2f}, TB={tb_rgb:.2f})")
-        if lr_a > 12.0 or tb_a > 12.0:
-            raise ValueError(
-                f"{d_dst.name}: seamless alpha edge diff exceeds 12.0 (LR_A={lr_a:.2f}, TB_A={tb_a:.2f})"
-            )
+def _render_raking_light_normal(normal_rgb: np.ndarray) -> np.ndarray:
+    """Render a neutral clay raking-light Lambert shade from a DirectX (-Y) normal map."""
+    n = (normal_rgb.astype(np.float32) / 255.0) * 2.0 - 1.0
+    # Convert DirectX (-Y) to shading frame (+Y up)
+    nx, ny, nz = n[..., 0], -n[..., 1], n[..., 2]
+    inv = 1.0 / np.sqrt(nx * nx + ny * ny + nz * nz + 1e-8)
+    nx, ny, nz = nx * inv, ny * inv, nz * inv
+    # Raking warm-key light from upper-left (-0.65, 0.50, 0.57) + soft sky fill
+    lx, ly, lz = -0.65, 0.50, 0.57
+    ndotl = np.clip(nx * lx + ny * ly + nz * lz, 0.0, 1.0)
+    shade = 0.22 + 0.78 * ndotl
+    clay = np.stack([shade * 232.0, shade * 224.0, shade * 212.0], axis=-1)
+    return np.clip(np.rint(clay), 0.0, 255.0).astype(np.uint8)
 
-    _save_png(rgba_u8, d_dst, mode="RGBA")
-    return rgb_u8, h_u8, (h_min, h_max, h_std, lr_rgb, tb_rgb, lr_a, tb_a)
+
+def _write_pbr_preview_sheet(
+    preview_dir: Path,
+    name: str,
+    src_rgb: Optional[np.ndarray],
+    delighted_u8: Optional[np.ndarray],
+    normal_rgb: Optional[np.ndarray],
+    orm_rgb: Optional[np.ndarray],
+    seamless: bool,
+) -> Path:
+    """Write a non-committed 3x2 look-dev inspection sheet into gitignored Saved/Previews/Textures/."""
+    from PIL import ImageDraw
+
+    preview_dir.mkdir(parents=True, exist_ok=True)
+    tile_sz = 384
+    header_h = 26
+    pad = 8
+    cols, rows = 3, 2
+    canvas_w = pad + cols * (tile_sz + pad)
+    canvas_h = pad + rows * (tile_sz + header_h + pad)
+    canvas = Image.new("RGB", (canvas_w, canvas_h), (24, 24, 26))
+    draw = ImageDraw.Draw(canvas)
+
+    def _to_rgb(arr: Optional[np.ndarray], checker: bool = False) -> Image.Image:
+        if arr is None:
+            return Image.new("RGB", (tile_sz, tile_sz), (42, 42, 46))
+        if arr.ndim == 2:
+            im = Image.fromarray(arr, mode="L").convert("RGB")
+        elif arr.shape[2] == 4:
+            if checker:
+                a = arr[..., 3:4].astype(np.float32) / 255.0
+                bg = np.full((arr.shape[0], arr.shape[1], 3), (48.0, 56.0, 68.0), dtype=np.float32)
+                comp = arr[..., :3].astype(np.float32) * a + bg * (1.0 - a)
+                im = Image.fromarray(np.clip(np.rint(comp), 0, 255).astype(np.uint8), mode="RGB")
+            else:
+                im = Image.fromarray(arr[..., :3], mode="RGB")
+        else:
+            im = Image.fromarray(arr[..., :3], mode="RGB")
+        return im.resize((tile_sz, tile_sz), Image.Resampling.LANCZOS)
+
+    def _tile_2x2(arr: Optional[np.ndarray]) -> Image.Image:
+        if arr is None:
+            return Image.new("RGB", (tile_sz, tile_sz), (42, 42, 46))
+        half = tile_sz // 2
+        small = _to_rgb(arr, checker=False).resize((half, half), Image.Resampling.LANCZOS)
+        out = Image.new("RGB", (tile_sz, tile_sz))
+        for ry in range(2):
+            for rx in range(2):
+                out.paste(small, (rx * half, ry * half))
+        return out
+
+    is_cutout = (delighted_u8 is not None and delighted_u8.ndim == 3 and delighted_u8.shape[2] == 4 and not seamless)
+    panels: List[Tuple[str, Image.Image]] = [
+        ("1. ArtSource _D", _to_rgb(src_rgb, checker=is_cutout)),
+        ("2. v0.1.3 Delighted/Repaired _D", _to_rgb(delighted_u8, checker=is_cutout)),
+        (
+            "3. 2x2 Tiled _D (Seam & Repeat Check)" if seamless else "3. Cutout Alpha / Lamina B",
+            _tile_2x2(delighted_u8)
+            if seamless
+            else _to_rgb(orm_rgb[..., 2] if orm_rgb is not None else None),
+        ),
+        ("4. Float32 4-Octave _N (DX -Y)", _to_rgb(normal_rgb)),
+        (
+            "5. Raking-Light Shaded 4-Octave _N",
+            _to_rgb(_render_raking_light_normal(normal_rgb)) if normal_rgb is not None else _to_rgb(None),
+        ),
+        (
+            "6. _ORM (R=HorizonAO, G=Rough, B=Met/Lam)",
+            _to_rgb(orm_rgb),
+        ),
+    ]
+
+    for idx, (label, pim) in enumerate(panels):
+        c = idx % cols
+        r = idx // cols
+        x0 = pad + c * (tile_sz + pad)
+        y0 = pad + r * (tile_sz + header_h + pad)
+        draw.text((x0 + 4, y0 + 5), f"{name} | {label}", fill=(232, 226, 212))
+        canvas.paste(pim, (x0, y0 + header_h))
+
+    out_path = preview_dir / f"{name}-preview.png"
+    canvas.save(out_path, format="PNG", optimize=False, compress_level=6)
+    return out_path
 
 
 def _validate_seamless_lr(arr: np.ndarray, rel_path: str, max_diff: float = 12.0) -> float:
@@ -1734,10 +2484,12 @@ def run_packer(
     repo_root: Path,
     include_ui: bool = False,
     only_names: Optional[Sequence[str]] = None,
+    write_previews: bool = False,
 ) -> Dict[str, int]:
     art_src = repo_root / "ArtSource" / "Concepts_2D"
     stg_tex = repo_root / "Staging" / "Textures"
     stg_ui = repo_root / "Staging" / "UI"
+    preview_dir = repo_root / "Saved" / "Previews" / "Textures"
     name_filter = set(only_names) if only_names else None
 
     counts = {
@@ -1749,6 +2501,7 @@ def run_packer(
         "legacy_removed": 0,
         "ui_pngs": 0,
         "fonts_and_licenses": 0,
+        "previews_written": 0,
     }
 
     # 0. Remove legacy / uncontracted Staging/Textures files per DEC-056 (skipped when filtering specific names)
@@ -1763,39 +2516,112 @@ def run_packer(
         dst_folder = stg_tex / spec.dst_subdir
         dst_folder.mkdir(parents=True, exist_ok=True)
 
-        albedo_arr: Optional[np.ndarray] = None
+        src_albedo_orig: Optional[np.ndarray] = None
         albedo_u8: Optional[np.ndarray] = None
+        albedo_arr: Optional[np.ndarray] = None
         opaque_mask: Optional[np.ndarray] = None
-        preloaded_height_u8: Optional[np.ndarray] = None
+        shadow_ao_transfer: Optional[np.ndarray] = None
+        height_f: Optional[np.ndarray] = None
+        n_rgb_out: Optional[np.ndarray] = None
+        orm_rgb_out: Optional[np.ndarray] = None
+
+        # Load height source upfront if needed so seamless repair runs jointly on (_D, _H, alpha)
+        needs_h_file = (
+            spec.pack_height_in_alpha
+            or ((spec.emit_normal or spec.emit_orm) and spec.albedo_height_mode is None)
+        )
+        if needs_h_file:
+            h_src = src_folder / f"{spec.name}_H.png"
+            height_f = _load_height_u8(h_src, spec.size).astype(np.float32) / 255.0
+
         if spec.emit_albedo:
             assert spec.albedo_mode is not None
             d_src = src_folder / f"{spec.name}_D.png"
             d_dst = dst_folder / f"{spec.name}_D.png"
-            if spec.pack_height_in_alpha:
-                h_src = src_folder / f"{spec.name}_H.png"
-                albedo_u8, preloaded_height_u8, (h_min, h_max, h_std, lr_rgb, tb_rgb, lr_a, tb_a) = (
-                    _pack_albedo_with_height_alpha(d_src, h_src, d_dst, spec)
+            src_albedo_orig = _load_albedo_source(d_src, spec.size, spec.albedo_mode)
+
+            rgb_work = src_albedo_orig[..., :3].copy()
+            alpha_work: Optional[np.ndarray] = src_albedo_orig[..., 3].copy() if spec.albedo_mode == "RGBA" else None
+
+            # A. Joint seamless repair (border-sharpness DP quilt + 2x2/half-period repeat breaker)
+            repair_note = ""
+            if spec.seamless:
+                rgb_work, height_f, alpha_work, repair_note = repair_seamless_tile_pair(
+                    rgb_work, height_f, alpha_work, spec
                 )
+
+            # B. Frequency-separation shadow-to-AO delighting (p05 >= 32, p95 <= 238, <= 8% TB bias)
+            if spec.albedo_mode == "RGBA" and not spec.seamless:
+                opaque_mask = alpha_work >= 128 if alpha_work is not None else None
+            elif spec.albedo_mode == "RGBA" and spec.seamless and alpha_work is not None:
+                opaque_mask = alpha_work >= 128
+            rgb_delighted, shadow_ao_transfer, d_stats = delight_dielectric_albedo(
+                rgb_work,
+                seamless=spec.seamless,
+                opaque_mask=opaque_mask,
+                bright_white_surface=spec.bright_white_surface,
+            )
+
+            # C. Pack final _D (Ground RGBA linear height-in-alpha vs Cutout RGBA dilated vs RGB)
+            if spec.pack_height_in_alpha:
+                assert height_f is not None
+                h_u8 = np.clip(np.rint(height_f * 255.0), 0.0, 255.0).astype(np.uint8)
+                h_min, h_max = int(h_u8.min()), int(h_u8.max())
+                h_std = float(h_u8.astype(np.float32).std())
+                if (h_max - h_min) < GROUND_HEIGHT_MIN_SPAN or h_std < GROUND_HEIGHT_MIN_STD:
+                    raise ValueError(
+                        f"{spec.name}_H.png: linear height is flat/degenerate "
+                        f"(min={h_min}, max={h_max}, std={h_std:.2f})"
+                    )
+                albedo_u8 = np.dstack([rgb_delighted, h_u8])
+                lr_rgb, tb_rgb = _edge_seam_diff(albedo_u8)
+                lr_a, tb_a = _edge_seam_diff(h_u8)
+                _validate_seamless(albedo_u8, d_dst.name)
+                _save_png(albedo_u8, d_dst, mode="RGBA")
                 print(
                     f"[PACK] {d_dst.relative_to(repo_root).as_posix()} "
-                    f"(RGBA height-in-A, A=[{h_min}..{h_max}], std={h_std:.1f}, "
-                    f"RGB seam LR={lr_rgb:.2f} TB={tb_rgb:.2f}, A seam LR={lr_a:.2f} TB={tb_a:.2f})"
+                    f"(RGBA height-in-A [{h_min}..{h_max}] std={h_std:.1f}, "
+                    f"p05={d_stats['p05']:.1f} p95={d_stats['p95']:.1f} tb={d_stats['tb_bias_pct']:.1f}%, "
+                    f"seam RGB={lr_rgb:.2f}/{tb_rgb:.2f} A={lr_a:.2f}/{tb_a:.2f}"
+                    f"{', ' + repair_note if repair_note else ''})"
+                )
+            elif spec.albedo_mode == "RGBA":
+                assert alpha_work is not None
+                rgba_out = np.dstack([rgb_delighted, alpha_work])
+                if spec.dilate_cutout_rgb or spec.albedo_height_mode is not None:
+                    rgba_out, _ = _dilate_cutout_transparent_rgb(rgba_out)
+                if spec.seamless:
+                    _validate_seamless(rgba_out, d_dst.name)
+                _save_png(rgba_out, d_dst, mode="RGBA")
+                albedo_u8 = rgba_out
+                print(
+                    f"[PACK] {d_dst.relative_to(repo_root).as_posix()} "
+                    f"(RGBA delighted p05={d_stats['p05']:.1f} p95={d_stats['p95']:.1f} "
+                    f"tb={d_stats['tb_bias_pct']:.1f}%{', ' + repair_note if repair_note else ''})"
                 )
             else:
-                albedo_u8 = _validate_and_copy_png(
-                    d_src,
-                    d_dst,
-                    spec.size,
-                    spec.albedo_mode,
-                    seamless=spec.seamless,
-                    dilate_cutout_rgb=spec.dilate_cutout_rgb,
+                if spec.seamless:
+                    _validate_seamless(rgb_delighted, d_dst.name)
+                _save_png(rgb_delighted, d_dst, mode="RGB")
+                albedo_u8 = rgb_delighted
+                print(
+                    f"[PACK] {d_dst.relative_to(repo_root).as_posix()} "
+                    f"(RGB delighted p05={d_stats['p05']:.1f} p95={d_stats['p95']:.1f} "
+                    f"tb={d_stats['tb_bias_pct']:.1f}%{', ' + repair_note if repair_note else ''})"
                 )
+
             albedo_arr = albedo_u8.astype(np.float32)[..., :3] / 255.0
             if spec.albedo_mode == "RGBA" and not spec.seamless:
                 opaque_mask = albedo_u8[..., 3] >= 128
+            else:
+                opaque_mask = None
             counts["pbr_albedo"] += 1
             if not (spec.emit_normal or spec.emit_orm):
-                print(f"[STAGE] {d_dst.relative_to(repo_root).as_posix()} (albedo-only)")
+                if write_previews:
+                    _write_pbr_preview_sheet(
+                        preview_dir, spec.name, src_albedo_orig, albedo_u8, None, None, spec.seamless
+                    )
+                    counts["previews_written"] += 1
                 continue
 
         if spec.albedo_height_mode is not None:
@@ -1803,37 +2629,41 @@ def run_packer(
             fill_report = _validate_remediated_foliage_atlas(spec.name, albedo_u8)
             print(f"[STAGE] {(dst_folder / f'{spec.name}_D.png').relative_to(repo_root).as_posix()} ({fill_report})")
             if spec.albedo_height_mode == "pine_atlas":
-                n_rgb, orm_rgb = pack_pine_atlas_maps(albedo_u8, spec)
+                n_rgb, orm_rgb = pack_pine_atlas_maps(albedo_u8, spec, shadow_ao_transfer=shadow_ao_transfer)
             elif spec.albedo_height_mode == "bamboo_atlas":
-                n_rgb, orm_rgb = pack_bamboo_atlas_maps(albedo_u8, spec)
+                n_rgb, orm_rgb = pack_bamboo_atlas_maps(albedo_u8, spec, shadow_ao_transfer=shadow_ao_transfer)
             else:
                 raise ValueError(f"Unsupported albedo_height_mode: {spec.albedo_height_mode}")
+
+            n_rgb_out = n_rgb
+            orm_rgb_out = orm_rgb
 
             if spec.emit_normal:
                 n_dst = dst_folder / f"{spec.name}_N.png"
                 b_mean = _validate_normal_map(n_rgb, n_dst.relative_to(repo_root).as_posix())
                 _save_png(n_rgb, n_dst, mode="RGB")
                 counts["pbr_normal"] += 1
-                print(f"[PACK] {n_dst.relative_to(repo_root).as_posix()} (albedo-derived, B_mean={b_mean:.1f})")
+                print(f"[PACK] {n_dst.relative_to(repo_root).as_posix()} (4-oct albedo-derived, B_mean={b_mean:.1f})")
 
             if spec.emit_orm:
                 orm_dst = dst_folder / f"{spec.name}_ORM.png"
-                if int(orm_rgb[..., 2].max()) != 0:
-                    raise ValueError(f"{orm_dst.name}: dielectric foliage _ORM must have B=0 metallic.")
                 _save_png(orm_rgb, orm_dst, mode="RGB")
                 counts["pbr_orm"] += 1
                 print(
                     f"[PACK] {orm_dst.relative_to(repo_root).as_posix()} "
-                    f"(albedo-derived, AO={orm_rgb[...,0].mean():.1f}, Rough={orm_rgb[...,1].mean():.1f}, Met=0)"
+                    f"(horizon-AO/lamina, AO={orm_rgb[...,0].mean():.1f}, "
+                    f"Rough={orm_rgb[...,1].mean():.1f}, Lamina={orm_rgb[...,2].mean():.1f})"
                 )
+
+            if write_previews:
+                _write_pbr_preview_sheet(
+                    preview_dir, spec.name, src_albedo_orig, albedo_u8, n_rgb_out, orm_rgb_out, spec.seamless
+                )
+                counts["previews_written"] += 1
             continue
 
-        if preloaded_height_u8 is not None:
-            height = preloaded_height_u8.astype(np.float32) / 255.0
-        else:
-            h_src = src_folder / f"{spec.name}_H.png"
-            height = _load_height_u8(h_src, spec.size).astype(np.float32) / 255.0
-
+        assert height_f is not None
+        height = height_f
         if opaque_mask is not None:
             height = _prepare_cutout_height(height, opaque_mask)
 
@@ -1846,24 +2676,39 @@ def run_packer(
                 lr, tb = _validate_seamless(n_rgb, n_dst.relative_to(repo_root).as_posix())
                 seam_note = f", seam LR={lr:.2f} TB={tb:.2f}"
             _save_png(n_rgb, n_dst, mode="RGB")
+            n_rgb_out = n_rgb
             counts["pbr_normal"] += 1
-            print(f"[PACK] {n_dst.relative_to(repo_root).as_posix()} (B_mean={b_mean:.1f}{seam_note})")
+            print(f"[PACK] {n_dst.relative_to(repo_root).as_posix()} (4-oct B_mean={b_mean:.1f}{seam_note})")
 
         if spec.emit_orm:
-            orm_rgb = derive_orm(height, albedo_arr, spec, opaque_mask=opaque_mask)
+            orm_rgb = derive_orm(
+                height,
+                albedo_arr,
+                spec,
+                opaque_mask=opaque_mask,
+                shadow_ao_transfer=shadow_ao_transfer,
+            )
             orm_dst = dst_folder / f"{spec.name}_ORM.png"
-            if spec.metallic_val == 0.0 and int(orm_rgb[..., 2].max()) != 0:
+            if not spec.encode_lamina_transmission and spec.metallic_val == 0.0 and int(orm_rgb[..., 2].max()) != 0:
                 raise ValueError(f"{orm_dst.name}: dielectric _ORM must have B=0 metallic.")
             seam_note = ""
             if spec.seamless:
                 lr, tb = _validate_seamless(orm_rgb, orm_dst.relative_to(repo_root).as_posix())
                 seam_note = f" (seam LR={lr:.2f} TB={tb:.2f})"
             _save_png(orm_rgb, orm_dst, mode="RGB")
+            orm_rgb_out = orm_rgb
             counts["pbr_orm"] += 1
+            b_label = f"Lamina={orm_rgb[...,2].mean():.1f}" if spec.encode_lamina_transmission else f"Met={orm_rgb[...,2].max()}"
             print(
                 f"[PACK] {orm_dst.relative_to(repo_root).as_posix()}"
-                f"{seam_note} [AO={orm_rgb[...,0].mean():.1f}, Rough={orm_rgb[...,1].mean():.1f}]"
+                f"{seam_note} [AO={orm_rgb[...,0].mean():.1f}, Rough={orm_rgb[...,1].mean():.1f}, {b_label}]"
             )
+
+        if write_previews:
+            _write_pbr_preview_sheet(
+                preview_dir, spec.name, src_albedo_orig, albedo_u8, n_rgb_out, orm_rgb_out, spec.seamless
+            )
+            counts["previews_written"] += 1
 
     # 2. Designer VFX sprites & 3. Procedural VFX/Atmosphere/Weather textures (skipped when --only-names filters PBR specs)
     if name_filter is None:
@@ -1981,7 +2826,7 @@ def run_packer(
 
         counts["vfx_procedural"] = 11
 
-    # 4. Optional UI & Font staging (disabled by default in v0.1.1 — ART-011..015 reused verbatim)
+    # 4. Optional UI & Font staging (disabled by default in v0.1.3 — ART-011..015 reused verbatim)
     if include_ui:
         for rel_ui, size in UI_PNG_SPECS:
             src_p = art_src / "UI" / rel_ui
@@ -2002,10 +2847,10 @@ def run_packer(
 
     tex_total = counts["pbr_albedo"] + counts["pbr_normal"] + counts["pbr_orm"] + counts["vfx_staged"] + counts["vfx_procedural"]
     print(
-        f"[DONE] v0.1.2 ARCH-002 staged {tex_total} texture files into Staging/Textures/ "
+        f"[DONE] v0.1.3 ARCH-002 staged {tex_total} texture files into Staging/Textures/ "
         f"(albedo={counts['pbr_albedo']}, normal={counts['pbr_normal']}, orm={counts['pbr_orm']}, "
         f"vfx_staged={counts['vfx_staged']}, vfx_proc={counts['vfx_procedural']}, "
-        f"legacy_removed={counts['legacy_removed']}; "
+        f"legacy_removed={counts['legacy_removed']}, previews={counts['previews_written']}; "
         f"ui={counts['ui_pngs']}, fonts+lic={counts['fonts_and_licenses']})."
     )
     return counts
@@ -2013,7 +2858,7 @@ def run_packer(
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
     parser = argparse.ArgumentParser(
-        description="Deterministic PBR normal/_ORM & Ground height-alpha packer (v0.1.2 ARCH-002)."
+        description="Deterministic float32 4-octave PBR normal/horizon-AO/delighting packer (v0.1.3 ARCH-002)."
     )
     parser.add_argument(
         "--repo-root",
@@ -2024,16 +2869,26 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     parser.add_argument(
         "--include-ui",
         action="store_true",
-        help="Also restage Staging/UI/ (disabled by default in v0.1.1 where ART-011..015 are reused verbatim).",
+        help="Also restage Staging/UI/ (disabled by default in v0.1.3 where ART-011..015 are reused verbatim).",
     )
     parser.add_argument(
         "--only-names",
         nargs="+",
         default=None,
-        help="Optional list of PBR_SPECS names to repack exclusively (e.g., T_Ground_Rock T_Ground_Bench).",
+        help="Optional list of PBR_SPECS names to repack exclusively (e.g., T_Ground_Rock T_Rock_Mountain).",
+    )
+    parser.add_argument(
+        "--write-previews",
+        action="store_true",
+        help="Write non-committed look-dev comparison sheets into gitignored Saved/Previews/Textures/.",
     )
     args = parser.parse_args(argv)
-    run_packer(args.repo_root.resolve(), include_ui=args.include_ui, only_names=args.only_names)
+    run_packer(
+        args.repo_root.resolve(),
+        include_ui=args.include_ui,
+        only_names=args.only_names,
+        write_previews=args.write_previews,
+    )
     return 0
 
 
