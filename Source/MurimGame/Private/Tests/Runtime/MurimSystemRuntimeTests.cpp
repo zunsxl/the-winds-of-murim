@@ -636,6 +636,8 @@ bool FMurimLightingShaftsLocalFogT14Test::RunTest(const FString& Parameters)
 	TestTrue(TEXT("T-ENG-14 Spring Clear Dawn Sun LightShaftBloom enabled"), static_cast<bool>(SunComp->bEnableLightShaftBloom));
 	TestTrue(TEXT("T-ENG-14 Spring Clear Dawn Sun LightShaftOcclusion enabled"), static_cast<bool>(SunComp->bEnableLightShaftOcclusion));
 	TestTrue(TEXT("T-ENG-14 Spring Clear Dawn Sun BloomScale in (0, 0.28]"), SunComp->BloomScale > 0.0f && SunComp->BloomScale <= 0.28f + 1e-4f);
+	TestTrue(TEXT("T-ENG-14 Spring Clear Dawn Sun BloomThreshold <= 0.50"), SunComp->BloomThreshold <= 0.50f + 1e-4f);
+	TestTrue(TEXT("T-ENG-14 Spring Clear Dawn Sun VolumetricScatteringIntensity >= 2.0"), SunComp->VolumetricScatteringIntensity >= 2.0f - 1e-4f);
 	TestTrue(TEXT("T-ENG-14 Spring Clear Dawn HeightFog StartDistance <= 14000"), FogComp->StartDistance <= 14000.0f + 1.0f);
 	TestTrue(TEXT("T-ENG-14 Spring Clear Dawn HeightFog MaxOpacity <= 0.36"), FogComp->FogMaxOpacity <= 0.36f + 1e-3f);
 	TestTrue(TEXT("T-ENG-14 Spring Clear Dawn LocalFogVolume extinction > 0"), LocalFogComp->RadialFogExtinction > 0.0f);
@@ -670,7 +672,10 @@ bool FMurimLightingShaftsLocalFogT14Test::RunTest(const FString& Parameters)
 	TestFalse(TEXT("T-ENG-14 Night Sun LightShaftBloom disabled"), static_cast<bool>(SunComp->bEnableLightShaftBloom));
 	TestEqual(TEXT("T-ENG-14 Night Sun BloomScale == 0.0"), SunComp->BloomScale, 0.0f);
 	TestTrue(TEXT("T-ENG-14 Night MoonLight Intensity >= 1.4"), MoonComp->Intensity >= 1.4f);
-	TestTrue(TEXT("T-ENG-14 Night MoonLight SpecularScale >= 1.8"), MoonComp->SpecularScale >= 1.8f);
+	TestTrue(TEXT("T-ENG-14 Night MoonLight SpecularScale >= 2.5"), MoonComp->SpecularScale >= 2.5f);
+	const double NightMoonZUp = -MoonActor->GetActorForwardVector().Z;
+	TestTrue(TEXT("T-ENG-14 Night MoonLight elevation in [25, 34] deg for water reflection"),
+	         NightMoonZUp >= FMath::Sin(FMath::DegreesToRadians(25.0)) - 1e-2 && NightMoonZUp <= 0.56);
 
 	// 6. Unchanged ticks must skip MarkRenderStateDirty() on LocalFogVolume
 	TW->SetPaused(true);

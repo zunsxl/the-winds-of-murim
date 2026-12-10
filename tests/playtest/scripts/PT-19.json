@@ -13,9 +13,10 @@
   ],
   "steps": [
     {"op": "start_session"},
-    {"op": "set_camera_pose", "x": 1500.0, "y": -27000.0, "yaw": 15.0, "armLength": 2800.0, "pitchOffset": 3.0},
+    {"op": "set_camera_pose", "x": 1000.0, "y": -28000.0, "yaw": 20.0, "armLength": 2600.0, "pitchOffset": -2.0},
     {"op": "force_clock", "year": 1, "season": 0, "day": 2, "tickInDay": 1100, "speed": 1, "flag": false},
     {"op": "force_weather", "speed": 2, "flag": true},
+    {"op": "wait_seconds", "durationSec": 1.0},
     {"op": "wait_frames", "frames": 20},
     {"op": "assert_state", "target": "puddle_fill", "minValue": 0.85, "maxValue": 1.0},
     {"op": "capture_screenshot", "output": "PT-19-puddle-rain.png"},
