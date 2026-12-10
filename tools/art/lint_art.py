@@ -2,7 +2,7 @@
 """Staging & Asset Pipeline Linter (LINT-ART-01 through LINT-ART-10) for The Winds of Murim.
 
 Usage:
-  python tools/art/lint_art.py [--spec docs/specs/v0.1.1-technical-spec.md]
+  python tools/art/lint_art.py [--spec docs/specs/v0.1.2-technical-spec.md]
                                [--paths Staging/Terrain Staging/Meshes]
                                [--filter LINT-ART-02,LINT-ART-05,LINT-ART-06,LINT-ART-07,LINT-ART-09,LINT-ART-10]
                                [--require-imported] [--format text|json]
@@ -71,6 +71,35 @@ def is_botanical_mesh(rel_path: str) -> bool:
     if "Staging/Meshes/Aquatic/SM_Aquatic_" in rel_path:
         return True
     return False
+
+
+def is_ground_height_albedo(d: ArtDeliverable) -> bool:
+    """Return True for Ground _D.png textures contracted to store linear height in Alpha."""
+    return (
+        d.kind == "texture"
+        and d.texture_rule is not None
+        and d.texture_rule.channels == "RGBA"
+        and d.rel_path.startswith("Staging/Textures/Ground/")
+        and d.filename.endswith("_D.png")
+    )
+
+
+def validate_ground_height_alpha(fp: Path, rel_path: str) -> Optional[str]:
+    """Verify a Ground _D.png has an 8-bit RGBA non-flat linear height Alpha channel."""
+    with Image.open(fp) as im_g:
+        if im_g.mode != "RGBA":
+            return f"{rel_path}: Expected 8-bit RGBA for Ground height-blend albedo, got mode {im_g.mode}."
+        alpha = np.asarray(im_g.getchannel("A"), dtype=np.float32)
+    a_min = float(alpha.min())
+    a_max = float(alpha.max())
+    a_span = a_max - a_min
+    a_std = float(alpha.std())
+    if a_span < 16.0 or a_std < 5.0:
+        return (
+            f"{rel_path}: Ground _D.A height channel is flat/degenerate "
+            f"(min={a_min:.0f}, max={a_max:.0f}, span={a_span:.1f}, std={a_std:.2f}; require span>=16, std>=5)."
+        )
+    return None
 
 
 @dataclass
@@ -364,22 +393,27 @@ def resolve_scoped_deliverables(
     return scoped, prefixes
 
 
-def load_effective_contract(repo: Path, spec_path: Path) -> Tuple[List[ArtDeliverable], str, bool]:
-    """Load contracted deliverables directly from spec_path (v0.1.1 self-contained contract)."""
+def _resolve_baseline_spec_text(spec_path: Path, spec_text: str) -> Optional[str]:
+    """Return linked Baseline Technical Spec markdown text when declared in spec header."""
+    m_base = re.search(r"\*\*Baseline Technical Spec:\*\*\s*\[[^\]]+\]\(([^)]+)\)", spec_text)
+    if not m_base:
+        return None
+    cand = (spec_path.parent / m_base.group(1)).resolve()
+    if cand.is_file():
+        return cand.read_text(encoding="utf-8", errors="replace")
+    return None
+
+
+def load_effective_contract(repo: Path, spec_path: Path) -> Tuple[List[ArtDeliverable], str, Optional[str], bool]:
+    """Load contracted deliverables directly from spec_path (plus optional linked baseline spec text)."""
     spec_text = spec_path.read_text(encoding="utf-8", errors="replace")
     is_remediation = "remediation" in spec_path.name.lower()
+    linked_baseline = _resolve_baseline_spec_text(spec_path, spec_text)
 
-    baseline_text = spec_text
-    if is_remediation:
-        m_base = re.search(r"\*\*Baseline Technical Spec:\*\*\s*\[[^\]]+\]\(([^)]+)\)", spec_text)
-        if m_base:
-            cand = (spec_path.parent / m_base.group(1)).resolve()
-            if cand.is_file():
-                baseline_text = cand.read_text(encoding="utf-8", errors="replace")
-
-    contract = parse_art_contract(baseline_text)
+    effective_text = linked_baseline if (is_remediation and linked_baseline is not None) else spec_text
+    contract = parse_art_contract(effective_text)
     deliverables = list(contract.deliverables)
-    return deliverables, baseline_text, is_remediation
+    return deliverables, effective_text, linked_baseline, is_remediation
 
 
 @dataclass
@@ -748,10 +782,11 @@ def run_lint(
     filter_expr: Optional[str] = None,
     require_imported: bool = False,
 ) -> List[LintCheckResult]:
-    deliverables, baseline_text, is_remediation = load_effective_contract(repo, spec_path)
+    deliverables, effective_text, linked_baseline, is_remediation = load_effective_contract(repo, spec_path)
     scoped, scope_prefixes = resolve_scoped_deliverables(deliverables, repo, paths)
-    expected_collisions = parse_expected_collisions(baseline_text)
-    expected_embeds = parse_expected_rock_embeds(baseline_text)
+    expected_collisions = parse_expected_collisions(effective_text)
+    expected_embeds = parse_expected_rock_embeds(linked_baseline) if linked_baseline else {}
+    expected_embeds.update(parse_expected_rock_embeds(effective_text))
     matchers = compile_filter_matchers(filter_expr)
 
     results: List[LintCheckResult] = []
@@ -816,9 +851,16 @@ def run_lint(
         )
 
     # ------------------------------------------------------------------
-    # LINT-ART-02: Texture dimensions, bit depth, channels, POT & naming
+    # LINT-ART-02: Texture dimensions, bit depth, channels, Ground _D.A, POT & naming
     # ------------------------------------------------------------------
     tex_items = [d for d in scoped if d.kind == "texture"]
+    ground_alpha_cache: Dict[str, Optional[str]] = {}
+
+    def _check_ground_alpha(d: ArtDeliverable, fp: Path) -> Optional[str]:
+        if d.rel_path not in ground_alpha_cache:
+            ground_alpha_cache[d.rel_path] = validate_ground_height_alpha(fp, d.rel_path)
+        return ground_alpha_cache[d.rel_path]
+
     if should_run("LINT-ART-02", matchers):
         if not tex_items:
             results.append(LintCheckResult("LINT-ART-02", "Texture dimensions, bit depth, channels, POT & naming", "SKIP", "No textures in scope"))
@@ -843,6 +885,10 @@ def run_lint(
                     errs.append(f"{d.rel_path}: Expected {rule.bit_depth}-bit, got {info.bit_depth}-bit.")
                 if rule.channels and info.channels != rule.channels:
                     errs.append(f"{d.rel_path}: Expected {rule.channels}, got {info.channels}.")
+                if is_ground_height_albedo(d) and info.channels == "RGBA":
+                    alpha_err = _check_ground_alpha(d, fp)
+                    if alpha_err:
+                        errs.append(alpha_err)
                 no_mips = rule.import_settings.get("mipmaps") is False or rule.import_settings.get("compression") == "UserInterface2D"
                 if not no_mips:
                     is_pot = (info.width & (info.width - 1) == 0) and (info.height & (info.height - 1) == 0)
@@ -859,12 +905,13 @@ def run_lint(
             )
 
     # ------------------------------------------------------------------
-    # LINT-ART-03: Normal map & _ORM channel integrity
+    # LINT-ART-03: Normal map, _ORM & Ground height-alpha integrity
     # ------------------------------------------------------------------
     if should_run("LINT-ART-03", matchers):
         pbr_items = [d for d in tex_items if d.filename.endswith(("_N.png", "_ORM.png"))]
-        if not pbr_items:
-            results.append(LintCheckResult("LINT-ART-03", "Normal map & _ORM channel integrity", "SKIP", "No _N or _ORM textures in scope"))
+        ground_height_items = [d for d in tex_items if is_ground_height_albedo(d)]
+        if not pbr_items and not ground_height_items:
+            results.append(LintCheckResult("LINT-ART-03", "Normal map, _ORM & Ground height-alpha integrity", "SKIP", "No _N, _ORM, or Ground _D.A textures in scope"))
         else:
             errs = []
             for d in pbr_items:
@@ -886,18 +933,30 @@ def run_lint(
                         errs.append(f"{d.rel_path}: _ORM must be 3-channel RGB.")
                     if float(arr[:, :, 0].max()) == 0.0 and float(arr[:, :, 1].max()) == 0.0:
                         errs.append(f"{d.rel_path}: _ORM channels are degenerate (all zero).")
+            for d in ground_height_items:
+                fp = repo / d.rel_path
+                if not fp.is_file():
+                    errs.append(f"{d.rel_path}: Missing Ground height-blend albedo.")
+                    continue
+                alpha_err = _check_ground_alpha(d, fp)
+                if alpha_err:
+                    errs.append(alpha_err)
+            summary = f"Checked {len(pbr_items)} PBR map(s)"
+            if ground_height_items:
+                summary += f" and {len(ground_height_items)} Ground height-alpha map(s)"
+            summary += f"; {len(errs)} error(s)"
             results.append(
                 LintCheckResult(
                     "LINT-ART-03",
-                    "Normal map & _ORM channel integrity",
+                    "Normal map, _ORM & Ground height-alpha integrity",
                     "PASS" if not errs else "FAIL",
-                    f"Checked {len(pbr_items)} PBR map(s); {len(errs)} error(s)",
+                    summary,
                     errs,
                 )
             )
 
     # ------------------------------------------------------------------
-    # LINT-ART-04: Seamless 4-way / left-right edge continuity & foliage atlas opaque fill
+    # LINT-ART-04: Seamless 4-way / left-right edge continuity (RGB + Alpha) & foliage atlas fill
     # ------------------------------------------------------------------
     if should_run("LINT-ART-04", matchers):
         seamless_items = [d for d in tex_items if d.texture_rule and (d.texture_rule.seamless_4way or d.texture_rule.seamless_lr)]
@@ -912,14 +971,23 @@ def run_lint(
                     errs.append(f"{d.rel_path}: Missing seamless texture.")
                     continue
                 with Image.open(fp) as im_seamless:
-                    arr = np.asarray(im_seamless.convert("RGB"), dtype=np.float32)
-                lr_diff = float(np.abs(arr[:, 0, :] - arr[:, -1, :]).mean())
-                tb_diff = float(np.abs(arr[0, :, :] - arr[-1, :, :]).mean())
+                    arr_raw = np.asarray(im_seamless, dtype=np.float32)
+                arr_rgb = arr_raw[..., :3] if arr_raw.ndim == 3 else arr_raw
+                lr_diff = float(np.abs(arr_rgb[:, 0] - arr_rgb[:, -1]).mean())
+                tb_diff = float(np.abs(arr_rgb[0, :] - arr_rgb[-1, :]).mean())
+                has_alpha = arr_raw.ndim == 3 and arr_raw.shape[2] == 4
+                lr_a = float(np.abs(arr_raw[:, 0, 3] - arr_raw[:, -1, 3]).mean()) if has_alpha else 0.0
+                tb_a = float(np.abs(arr_raw[0, :, 3] - arr_raw[-1, :, 3]).mean()) if has_alpha else 0.0
                 if d.texture_rule and d.texture_rule.seamless_4way:
                     if lr_diff > 12.0 or tb_diff > 12.0:
                         errs.append(f"{d.rel_path}: Seamless edge delta exceeds 12.0 (LR={lr_diff:.2f}, TB={tb_diff:.2f}).")
-                elif lr_diff > 12.0:
-                    errs.append(f"{d.rel_path}: Seamless left-right edge delta exceeds 12.0 (LR={lr_diff:.2f}).")
+                    if has_alpha and (lr_a > 12.0 or tb_a > 12.0):
+                        errs.append(f"{d.rel_path}: Seamless alpha edge delta exceeds 12.0 (LR_A={lr_a:.2f}, TB_A={tb_a:.2f}).")
+                else:
+                    if lr_diff > 12.0:
+                        errs.append(f"{d.rel_path}: Seamless left-right edge delta exceeds 12.0 (LR={lr_diff:.2f}).")
+                    if has_alpha and lr_a > 12.0:
+                        errs.append(f"{d.rel_path}: Seamless left-right alpha edge delta exceeds 12.0 (LR_A={lr_a:.2f}).")
             fill_note = ""
             if check_atlas_fill:
                 f_errs, fill_note = check_foliage_atlas_fill(repo)
@@ -1213,7 +1281,7 @@ def run_lint(
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Staging & Asset Pipeline Linter (LINT-ART-01..10).")
-    parser.add_argument("--spec", default="docs/specs/v0.1.1-technical-spec.md", help="Technical spec path")
+    parser.add_argument("--spec", default="docs/specs/v0.1.2-technical-spec.md", help="Technical spec path")
     parser.add_argument("--repo", default=str(REPO_ROOT), help="Repository root")
     parser.add_argument("--paths", nargs="*", default=None, help="Optional scoped paths/directories")
     parser.add_argument("--filter", default=None, help="Optional regex or comma-separated filter on check IDs")
