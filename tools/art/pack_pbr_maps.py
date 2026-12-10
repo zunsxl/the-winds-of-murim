@@ -847,19 +847,19 @@ def _dp_vertical_min_cut(cost: np.ndarray) -> np.ndarray:
     end_pen = ((x_idx - center) / max(ov * 0.25, 1.0)) ** 2 * float(np.mean(cost) + 1e-4) * 4.0
     dp[0] = cost[0].astype(np.float64) + end_pen
 
+    col_idx = np.arange(ov, dtype=np.int32)
+    stacked = np.empty((3, ov), dtype=np.float64)
+    stacked[0, 0] = 1e30
+    stacked[2, -1] = 1e30
+
     for r in range(1, h):
         prev = dp[r - 1]
-        left = np.empty(ov, dtype=np.float64)
-        left[0] = 1e30
-        left[1:] = prev[:-1]
-        right = np.empty(ov, dtype=np.float64)
-        right[-1] = 1e30
-        right[:-1] = prev[1:]
-        stacked = np.stack([left, prev, right], axis=0)
+        stacked[0, 1:] = prev[:-1]
+        stacked[1, :] = prev
+        stacked[2, :-1] = prev[1:]
         best_dir = np.argmin(stacked, axis=0)
-        best_val = stacked[best_dir, np.arange(ov)]
-        dp[r] = cost[r].astype(np.float64) + best_val
-        back[r] = np.arange(ov, dtype=np.int32) + (best_dir - 1)
+        dp[r] = cost[r] + stacked[best_dir, col_idx]
+        back[r] = col_idx + (best_dir - 1)
 
     dp[-1] += end_pen
     path = np.empty(h, dtype=np.int32)
@@ -1065,6 +1065,34 @@ def _rigid_multipatch_anti_repeat(
     return out
 
 
+def _pack_tile_stack(
+    rgb_f: np.ndarray,
+    height_f: Optional[np.ndarray],
+    alpha_u8: Optional[np.ndarray],
+) -> Tuple[np.ndarray, Optional[int], Optional[int]]:
+    channels = [rgb_f[..., 0], rgb_f[..., 1], rgb_f[..., 2]]
+    h_idx: Optional[int] = None
+    a_idx: Optional[int] = None
+    if height_f is not None:
+        h_idx = len(channels)
+        channels.append(height_f * 255.0)
+    if alpha_u8 is not None:
+        a_idx = len(channels)
+        channels.append(alpha_u8.astype(np.float32))
+    return np.stack(channels, axis=-1).astype(np.float32), h_idx, a_idx
+
+
+def _unpack_tile_stack(
+    stack: np.ndarray,
+    h_idx: Optional[int],
+    a_idx: Optional[int],
+) -> Tuple[np.ndarray, Optional[np.ndarray], Optional[np.ndarray]]:
+    rgb_f = stack[..., :3]
+    height_f = np.clip(stack[..., h_idx] / 255.0, 0.0, 1.0).astype(np.float32) if h_idx is not None else None
+    alpha_u8 = np.clip(np.rint(stack[..., a_idx]), 0.0, 255.0).astype(np.uint8) if a_idx is not None else None
+    return rgb_f, height_f, alpha_u8
+
+
 def repair_seamless_tile_pair(
     rgb_u8: np.ndarray,
     height_f: Optional[np.ndarray],
@@ -1101,17 +1129,7 @@ def repair_seamless_tile_pair(
 
     # 2. Break internal 2x2 / half-period repetition via zero-distortion rigid multi-patch synthesis
     if ac_p > 0.36 or mir > 0.40:
-        channels = [rgb_f[..., 0], rgb_f[..., 1], rgb_f[..., 2]]
-        h_idx: Optional[int] = None
-        a_idx: Optional[int] = None
-        if height_f is not None:
-            h_idx = len(channels)
-            channels.append(height_f * 255.0)
-        if alpha_u8 is not None:
-            a_idx = len(channels)
-            channels.append(alpha_u8.astype(np.float32))
-        stack = np.stack(channels, axis=-1).astype(np.float32)
-
+        stack, h_idx, a_idx = _pack_tile_stack(rgb_f, height_f, alpha_u8)
         seed = spec.repair_seed or 13001
         stack = _rigid_multipatch_anti_repeat(
             stack,
@@ -1121,12 +1139,7 @@ def repair_seamless_tile_pair(
             is_vertical_bark=spec.is_vertical_bark,
         )
         stack = np.clip(_polish_periodic_edge(stack, half_width=3), 0.0, 255.0)
-
-        rgb_f = stack[..., :3]
-        if h_idx is not None:
-            height_f = np.clip(stack[..., h_idx] / 255.0, 0.0, 1.0).astype(np.float32)
-        if a_idx is not None:
-            alpha_u8 = np.clip(np.rint(stack[..., a_idx]), 0.0, 255.0).astype(np.uint8)
+        rgb_f, height_f, alpha_u8 = _unpack_tile_stack(stack, h_idx, a_idx)
 
         lum2 = 0.2126 * rgb_f[..., 0] + 0.7152 * rgb_f[..., 1] + 0.0722 * rgb_f[..., 2]
         lap_f, _, ac_f, mir_f = _compute_tile_diagnostics(lum2)
@@ -1137,21 +1150,9 @@ def repair_seamless_tile_pair(
     lr_h, tb_h = _edge_seam_rmse(height_f * 255.0) if height_f is not None else (0.0, 0.0)
     lr_a, tb_a = _edge_seam_rmse(alpha_u8.astype(np.float32)) if alpha_u8 is not None else (0.0, 0.0)
     if max(lr_rgb, tb_rgb, lr_h, tb_h, lr_a, tb_a) > 8.5:
-        channels = [rgb_f[..., 0], rgb_f[..., 1], rgb_f[..., 2]]
-        h_idx_e: Optional[int] = None
-        a_idx_e: Optional[int] = None
-        if height_f is not None:
-            h_idx_e = len(channels)
-            channels.append(height_f * 255.0)
-        if alpha_u8 is not None:
-            a_idx_e = len(channels)
-            channels.append(alpha_u8.astype(np.float32))
-        p_stack = np.clip(_polish_periodic_edge(np.stack(channels, axis=-1), half_width=3), 0.0, 255.0)
-        rgb_f = p_stack[..., :3]
-        if h_idx_e is not None:
-            height_f = np.clip(p_stack[..., h_idx_e] / 255.0, 0.0, 1.0).astype(np.float32)
-        if a_idx_e is not None:
-            alpha_u8 = np.clip(np.rint(p_stack[..., a_idx_e]), 0.0, 255.0).astype(np.uint8)
+        stack_e, h_idx_e, a_idx_e = _pack_tile_stack(rgb_f, height_f, alpha_u8)
+        p_stack = np.clip(_polish_periodic_edge(stack_e, half_width=3), 0.0, 255.0)
+        rgb_f, height_f, alpha_u8 = _unpack_tile_stack(p_stack, h_idx_e, a_idx_e)
         notes.append("edge_polish")
 
     rgb_out_u8 = np.clip(np.rint(rgb_f), 0.0, 255.0).astype(np.uint8)
@@ -1394,7 +1395,7 @@ def pack_pine_atlas_maps(
     cav_broad = np.clip(h_large - height, 0.0, 1.0)
 
     lum = 0.2126 * rgb[..., 0] + 0.7152 * rgb[..., 1] + 0.0722 * rgb[..., 2]
-    lo, hi = (float(v) for v in np.percentile(lum[opaque], (5.0, 95.0)))
+    lo, hi = (float(v) for v in np.percentile(lum[opaque], (5.0, 95.0))) if np.any(opaque) else (0.0, 1.0)
     lum_norm = np.clip((lum - lo) / max(hi - lo, 1e-4), 0.0, 1.0)
 
     ao = 1.0 - spec.ao_strength * (0.68 * (1.0 - ao_horizon) + 1.45 * cav_fine + 1.15 * cav_broad + 0.22 * (1.0 - lum_norm))
@@ -1490,7 +1491,7 @@ def pack_bamboo_atlas_maps(
     l_cav_b = np.clip(l_large - leaf_height, 0.0, 1.0)
 
     leaf_lum = 0.2126 * leaf_rgb[..., 0] + 0.7152 * leaf_rgb[..., 1] + 0.0722 * leaf_rgb[..., 2]
-    llo, lhi = (float(v) for v in np.percentile(leaf_lum[leaf_opaque], (5.0, 95.0)))
+    llo, lhi = (float(v) for v in np.percentile(leaf_lum[leaf_opaque], (5.0, 95.0))) if np.any(leaf_opaque) else (0.0, 1.0)
     leaf_lum_norm = np.clip((leaf_lum - llo) / max(lhi - llo, 1e-4), 0.0, 1.0)
 
     leaf_ao = 1.0 - spec.ao_strength * (0.68 * (1.0 - leaf_ao_h) + 1.40 * l_cav_f + 1.10 * l_cav_b + 0.22 * (1.0 - leaf_lum_norm))
@@ -1537,7 +1538,7 @@ def _validate_remediated_foliage_atlas(name: str, rgba_u8: np.ndarray) -> str:
                 f"{name}_D.png: transparent RGB ({mean_r:.1f},{mean_g:.1f},{mean_b:.1f}) "
                 "shows dark or blue-fringe bleed; warm green dilation required."
             )
-    opaque = alpha > 128
+    opaque = alpha >= 128
     h, w = opaque.shape
     if name == "T_Leaf_Pine":
         quads = {
@@ -2551,9 +2552,7 @@ def run_packer(
                 )
 
             # B. Frequency-separation shadow-to-AO delighting (p05 >= 32, p95 <= 238, <= 8% TB bias)
-            if spec.albedo_mode == "RGBA" and not spec.seamless:
-                opaque_mask = alpha_work >= 128 if alpha_work is not None else None
-            elif spec.albedo_mode == "RGBA" and spec.seamless and alpha_work is not None:
+            if spec.albedo_mode == "RGBA" and alpha_work is not None:
                 opaque_mask = alpha_work >= 128
             rgb_delighted, shadow_ao_transfer, d_stats = delight_dielectric_albedo(
                 rgb_work,

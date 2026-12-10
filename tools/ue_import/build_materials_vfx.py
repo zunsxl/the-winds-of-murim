@@ -3927,7 +3927,7 @@ def render_lookdev_previews(water_only: bool = False) -> None:
             "/Game/Environment/Assets/Foliage/MI_Foliage_Wildflower",
             "/Game/Environment/Assets/Debris/MI_Foliage_Fern",
             "/Game/Environment/Assets/Aquatic/MI_Aquatic_WaterLily",
-            "/Game/Environment/Assets/Aquatic/MI_Aquatic_Rush",
+            "/Game/Environment/Assets/Aquatic/MI_Aquatic_SubmergedRush",
             "/Game/VFX/MI_VFX_Mist",
             "/Game/VFX/MI_VFX_Rain",
             "/Game/VFX/MI_VFX_Snow",

@@ -813,7 +813,7 @@ def import_textures(specs: List[TextureSpec]) -> List[str]:
         src_path = (REPO_ROOT / spec.rel_src).resolve()
         if not src_path.is_file():
             if spec.optional:
-                unreal.log(f"[ARCH-003] Optional texture not staged yet (skipping): {spec.rel_src}")
+                unreal.log(f"[ARCH-004] Optional texture not staged yet (skipping): {spec.rel_src}")
                 continue
             errors.append(f"Missing staged texture: {spec.rel_src}")
             continue
@@ -1104,7 +1104,7 @@ def import_meshes(specs: List[MeshSpec], force_reimport: bool = False) -> List[s
             simple_count = sm_sub.get_simple_collision_count(mesh)
             convex_count = sm_sub.get_convex_collision_count(mesh)
             if (simple_count + convex_count) == 0:
-                unreal.log_warning(f"[ARCH-003] {asset_path}: 0 custom collision primitives detected after import; adding convex hull.")
+                unreal.log_warning(f"[ARCH-004] {asset_path}: 0 custom collision primitives detected after import; adding convex hull.")
                 sm_sub.set_convex_decomposition_collisions(mesh, 1, 16, 50000)
 
         if not unreal.EditorAssetLibrary.save_loaded_asset(mesh, only_if_is_dirty=False):
@@ -1179,16 +1179,19 @@ def import_fonts(specs: List[FontSpec]) -> List[str]:
             comp.import_text(comp_str)
             font_asset.set_editor_property("composite_font", comp)
         except Exception as exc:  # noqa: BLE001
-            unreal.log_warning(f"[ARCH-003] CompositeFont import_text note on {font_path}: {exc}")
+            unreal.log_warning(f"[ARCH-004] CompositeFont import_text note on {font_path}: {exc}")
 
         if not unreal.EditorAssetLibrary.save_loaded_asset(font_asset, only_if_is_dirty=False):
             errors.append(f"Failed to save UFont: {font_path}")
 
-    unreal.log(f"[ARCH-003] Imported & configured {len(specs)} static fonts ({len(errors)} error(s)).")
+    unreal.log(f"[ARCH-004] Imported & configured {len(specs)} static fonts ({len(errors)} error(s)).")
     return errors
 
 
 def main() -> int:
+    if unreal is None:
+        print("ERROR: import_all_assets.py must be executed inside UnrealEditor-Cmd.", file=sys.stderr)
+        return 2
     include_ui = ("--include-ui" in sys.argv) or (os.environ.get("MURIM_INCLUDE_UI", "").strip() == "1")
     meshes_only = ("--meshes-only" in sys.argv) or (os.environ.get("MURIM_MESHES_ONLY", "").strip() == "1")
     textures_only = ("--textures-only" in sys.argv) or (os.environ.get("MURIM_TEXTURES_ONLY", "").strip() == "1")

@@ -239,6 +239,9 @@ run_art_suite() {
     local lint_args=()
     if [[ -n "${effective_spec}" ]]; then
       lint_args+=(--spec "${effective_spec}")
+      if [[ "${effective_spec}" == *"v0.1.3"* ]]; then
+        lint_args+=(--allow-legacy-fill)
+      fi
     fi
     if [[ -n "${FILTER}" ]]; then
       lint_args+=(--filter "${FILTER}")

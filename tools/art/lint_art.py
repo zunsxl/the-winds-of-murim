@@ -38,6 +38,7 @@ from gates.art_quality_gate import (  # noqa: E402
     FBX_MAGIC,
     ArtDeliverable,
     _parse_fbx_nodes,
+    _parse_max_materials,
     inspect_fbx,
     inspect_font,
     inspect_png,
@@ -234,26 +235,38 @@ def inspect_fbx_extended(path: Path) -> FbxExtendedInfo:
             ext.render_polys = polys
             ext.render_poly_indices = raw_poly_idx
 
+            uv0_layer_assigned = False
             for sub in obj.children:
                 if sub.name == "LayerElementUV":
                     raw_uv: List[float] = []
                     uv_idx: Optional[List[int]] = None
+                    uv_mapping = ""
                     for c in sub.children:
                         if c.name == "UV" and c.props and isinstance(c.props[0], list) and len(c.props[0]) >= 2:
                             raw_uv = [float(v) for v in c.props[0]]
                         elif c.name == "UVIndex" and c.props and isinstance(c.props[0], list):
                             uv_idx = [int(v) for v in c.props[0]]
+                        elif c.name == "MappingInformationType" and c.props:
+                            uv_mapping = str(c.props[0]).split("\x00", 1)[0].strip()
                     if raw_uv:
+                        layer_idx = int(sub.props[0]) if (sub.props and isinstance(sub.props[0], int)) else ext.uv_layer_count
                         ext.uv_layer_count += 1
                         us = [raw_uv[i] for i in range(0, len(raw_uv) - 1, 2)]
                         vs = [raw_uv[i + 1] for i in range(0, len(raw_uv) - 1, 2)]
                         ext.uv_layers_bounds.append((min(us), max(us), min(vs), max(vs)))
-                        if ext.uv_layer_count == 1:
+                        if layer_idx == 0 or (not uv0_layer_assigned and ext.uv_layer_count == 1):
                             pairs = [(raw_uv[i], raw_uv[i + 1]) for i in range(0, len(raw_uv) - 1, 2)]
-                            if uv_idx is not None:
+                            if uv_mapping == "ByVertice" and raw_poly_idx:
+                                mapped_uv = [pairs[ui] for ui in uv_idx if 0 <= ui < len(pairs)] if uv_idx is not None else pairs
+                                ext.uv0_per_corner = [
+                                    mapped_uv[vi] if 0 <= vi < len(mapped_uv) else (0.0, 0.0) for vi in raw_poly_idx
+                                ]
+                            elif uv_idx is not None:
                                 ext.uv0_per_corner = [pairs[ui] for ui in uv_idx if 0 <= ui < len(pairs)]
                             else:
                                 ext.uv0_per_corner = pairs
+                            if layer_idx == 0:
+                                uv0_layer_assigned = True
                 elif sub.name == "LayerElementMaterial":
                     mat_map_type = ""
                     raw_mat_ids: List[int] = []
@@ -417,16 +430,9 @@ def parse_expected_max_materials(spec_text: str) -> Dict[str, int]:
     """Extract per-row max_materials caps from spec model rows (DEC-061)."""
     caps: Dict[str, int] = {}
     for rel, line in parse_spec_model_rows(spec_text).items():
-        m_up = re.search(r"(?:up\s+to|max_materials\s*(?:<=|≤)|<=|≤)\s*(\d+)\s*materials?\b", line, re.IGNORECASE)
-        m_num = re.search(r"\b(\d+)\s+materials?\b", line, re.IGNORECASE)
-        if m_up:
-            caps[rel] = int(m_up.group(1))
-        elif re.search(r"\bmax_materials\s*(?:<=|≤)\s*(\d+)", line, re.IGNORECASE):
-            caps[rel] = int(re.search(r"\bmax_materials\s*(?:<=|≤)\s*(\d+)", line, re.IGNORECASE).group(1))
-        elif m_num:
-            caps[rel] = int(m_num.group(1))
-        elif re.search(r"\bsingle\s+material\b", line, re.IGNORECASE):
-            caps[rel] = 1
+        parsed = _parse_max_materials(line)
+        if parsed is not None:
+            caps[rel] = parsed
     return caps
 
 
@@ -788,9 +794,12 @@ def validate_fbx_slot_uvs(
                     clamp_oob_by_slot[slot] = (min(prev[0], u_lo), max(prev[1], u_hi), min(prev[2], v_lo), max(prev[3], v_hi))
         elif mode == "Wrap" and not is_macro_world and plen == 3 and verts:
             p0, p1, p2 = verts[poly[0]], verts[poly[1]], verts[poly[2]]
-            e1 = np.array([p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]], dtype=np.float64)
-            e2 = np.array([p2[0] - p0[0], p2[1] - p0[1], p2[2] - p0[2]], dtype=np.float64)
-            area3d = 0.5 * float(np.linalg.norm(np.cross(e1, e2)))
+            e1x, e1y, e1z = p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]
+            e2x, e2y, e2z = p2[0] - p0[0], p2[1] - p0[1], p2[2] - p0[2]
+            cx = e1y * e2z - e1z * e2y
+            cy = e1z * e2x - e1x * e2z
+            cz = e1x * e2y - e1y * e2x
+            area3d = 0.5 * math.sqrt(cx * cx + cy * cy + cz * cz)
             if area3d <= 1e-6:
                 continue
             u0, v0 = tri_uvs[0]
@@ -812,22 +821,30 @@ def validate_fbx_slot_uvs(
             td_pxm = math.sqrt(area_uv / area3d) * tex_sz
             wrap_td_samples.setdefault(slot, []).append((td_pxm, area3d))
 
-            ex_len = float(np.linalg.norm(e1))
+            ex_len = math.sqrt(e1x * e1x + e1y * e1y + e1z * e1z)
             if ex_len > 1e-6:
                 x1 = ex_len
-                x2 = float(np.dot(e2, e1)) / ex_len
-                y2 = float(np.linalg.norm(e2 - (x2 / ex_len) * e1))
+                x2 = (e2x * e1x + e2y * e1y + e2z * e1z) / ex_len
+                scale_e1 = x2 / ex_len
+                ryx = e2x - scale_e1 * e1x
+                ryy = e2y - scale_e1 * e1y
+                ryz = e2z - scale_e1 * e1z
+                y2 = math.sqrt(ryx * ryx + ryy * ryy + ryz * ryz)
                 if y2 > 1e-6:
-                    jac = np.array(
-                        [
-                            [du1 / x1, (du2 - du1 * x2 / x1) / y2],
-                            [dv1 / x1, (dv2 - dv1 * x2 / x1) / y2],
-                        ],
-                        dtype=np.float64,
-                    )
-                    sv = np.linalg.svd(jac, compute_uv=False)
-                    if sv[1] > 1e-9:
-                        wrap_aniso_samples.setdefault(slot, []).append((float(sv[0] / sv[1]), area3d))
+                    j00 = du1 / x1
+                    j01 = (du2 - du1 * x2 / x1) / y2
+                    j10 = dv1 / x1
+                    j11 = (dv2 - dv1 * x2 / x1) / y2
+                    # Exact analytical 2x2 singular values via J^T J eigenvalues (matches common_fbx.py)
+                    a = j00 * j00 + j10 * j10
+                    b = j00 * j01 + j10 * j11
+                    c = j01 * j01 + j11 * j11
+                    tr = a + c
+                    disc = math.sqrt(max(0.0, (a - c) * (a - c) + 4.0 * b * b))
+                    s_max = math.sqrt(max(0.0, 0.5 * (tr + disc)))
+                    s_min = math.sqrt(max(0.0, 0.5 * (tr - disc)))
+                    if s_min > 1e-9:
+                        wrap_aniso_samples.setdefault(slot, []).append((s_max / s_min, area3d))
 
     for slot, (u_lo, u_hi, v_lo, v_hi) in sorted(clamp_oob_by_slot.items()):
         errs.append(

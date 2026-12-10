@@ -677,12 +677,13 @@ def add_tapered_tube(
             tangent = (points[idx + 1] - points[idx - 1]).normalized()
 
         rot_axis = prev_t.cross(tangent)
-        if rot_axis.length > 1e-6:
+        if rot_axis.length > 1e-6 and prev_t.length > 1e-6 and tangent.length > 1e-6:
             ang = prev_t.angle(tangent)
             rot_m = Matrix.Rotation(ang, 3, rot_axis.normalized())
             n_vec = (rot_m @ n_vec).normalized()
             b_vec = tangent.cross(n_vec).normalized()
-        prev_t = tangent
+        if tangent.length > 1e-6:
+            prev_t = tangent
 
         ring = []
         for s in range(sides):
