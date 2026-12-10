@@ -37,7 +37,7 @@ Single technical source of truth for *The Winds of Murim* across all agent profi
 <REPO_ROOT>/
 ├── TheWindsOfMurim.uproject
 ├── VERSION
-├── Config/                      # DefaultEngine.ini, DefaultGame.ini, DefaultInput.ini
+├── Config/                      # DefaultEngine.ini, DefaultGame.ini, DefaultInput.ini, DefaultScalability.ini
 ├── Source/
 │   ├── MurimCore/               # Pure headless C++ rules & simulation (Core module ONLY; NO CoreUObject/Engine/UMG/Slate/Audio/UnrealEd)
 │   ├── MurimGame/               # UE5 Actors, Components, Subsystems, Input, UI, Test-build dev hooks
@@ -85,14 +85,14 @@ Single technical source of truth for *The Winds of Murim* across all agent profi
 ## 3. Asset Naming, Staging & Tooling Conventions
 
 - **Asset Pipeline Flow:** `ArtSource/` (2D Designer source art, raw inputs, terrain specs) → `Staging/` (headless Blender `bpy` `.fbx`, packed `_ORM`, 16-bit `_H16`, validated via `LINT-ART-*` / `art-quality`) → `Content/` (headless `UnrealEditor-Cmd` batch import into `.uasset`/`.umap`).
-- **Role Split (`PROC-003`):**
-  - **Designer:** `docs/references/` look-dev mockups and 2D production source art (`ArtSource/` UI, icons, trim sheets, foliage cards, base textures, static fonts + `-LICENSE.txt`).
-  - **Technical Artist:** Headless Blender `bpy` 3D/LOD/UV/`UCX_` collision scripts, terrain generators, `_ORM` channel packing, `LINT-ART-*`, headless UE5 batch imports, Master Materials (`M_`), PCG, VFX (`NS_`), lighting, and post-process.
+- **Role Split (`PROC-003`, `DEC-064`):**
+  - **Designer:** `docs/references/` look-dev mockups and 2D production source art (`ArtSource/` UI, icons, trim sheets, base textures, static fonts + `-LICENSE.txt`), plus co-ownership with Technical Artist of 3D-baked Cycles botanical/trim atlases.
+  - **Technical Artist:** Headless Blender `bpy` 3D/LOD/UV/`UCX_` collision & Cycles 3D-to-2D baking scripts (`tools/dcc/bake_botanical_atlases.py`), Gaea 2 / Lagrangian-D-infinity terrain solvers, float32 multi-octave `_N`/`_ORM`/transmission packing, `LINT-ART-*`, headless UE5 batch imports, Substrate Master Materials (`M_`), live executed `PCGGraph` pipelines, VFX (`NS_`), lighting, and scalability profiles.
 - **Unreal Naming Prefixes & Channel Suffixes:**
   - `T_` (textures), `SM_` (static meshes), `SK_` (skeletal meshes), `M_` (Master Materials), `MI_` (Material Instances), `MF_` (Material Functions), `NS_` (Niagara Systems), `UCX_` / `UBX_` / `UCP_` / `USP_` (UE5 collision hulls bundled in static mesh FBX exports).
-  - Texture suffixes: `_D` (albedo/diffuse, sRGB), `_N` (tangent-space normal map, `Normalmap` compression, sRGB off), `_ORM` (AO / Roughness / Metallic, `Masks` compression, sRGB off), `_H16` (16-bit grayscale heightmap).
-- **FBX & Texture Invariants:** Z-up, X-forward, centimeters (`UnitScaleFactor = 1.0`), binary FBX 7.4+, triangulated, UV0 inside `[0, 1]`, bottom-center pivot unless contracted otherwise; foliage leaf cards must maintain outward/upward vertex normals (mean `normal.z > 0` on leaf cards so sky/sun shading is never inverted); power-of-two PNGs for mipmapped World/Effects textures (UI/no-mip sprites may be non-POT), max size `<= 8192`.
-- **Intermediate Render Checkpoints (`Tier 2: Production`):** Before merging `ARCH-NNN` tickets that produce 3D meshes, Master Materials/VFX, or UI chrome, authors generate non-committed visual preview sheets under gitignored `Saved/Previews/` (Blender orthographic/angled top-down mesh contact sheets, UE5 material/season/VFX look-dev swatches, and standalone UI state sheets) and inspect them side-by-side against `docs/references/vX.Y.Z/` Look-Dev boards.
+  - Texture suffixes: `_D` (albedo/diffuse, sRGB; optional linear height/displacement alpha where contracted), `_N` (float32 multi-octave tangent-space DirectX `-Y` normal map, `Normalmap` compression, sRGB off), `_ORM` (horizon AO / cavity Roughness / Metallic, `Masks` compression, sRGB off), `_H16` (16-bit grayscale heightmap).
+- **FBX & Texture Invariants (`DEC-064`, `DEC-065`):** Z-up, X-forward, centimeters (`UnitScaleFactor = 1.0`), binary FBX 7.4+, triangulated, per-category material slot caps (`2` slots on botanical trees `Slot 0` Opaque `M_MurimBark` `Wrap` + `Slot 1` Masked `M_MurimFoliage` `Clamp`, `<= 1` on single-surface rocks/props/geometry grass, `<= 6` on modular architectural kits), `UV0` inside `[0, 1]` strictly on `Clamp` slots while `Wrap` slots permit unconfined `UV0` tiling within `128–512 px/m` world texel density (`<= 2.2:1` UV anisotropy), bottom-center pivot unless contracted otherwise; foliage leaf cards must maintain outward/upward vertex normals (mean `normal.z > 0.15` on leaf cards); power-of-two PNGs for mipmapped World/Effects textures (UI/no-mip sprites may be non-POT), max size `<= 8192`.
+- **Intermediate Render Checkpoints (`Tier 2: Production`):** Before merging `ARCH-NNN` tickets that produce 3D meshes, Master Materials/VFX, or UI chrome, authors generate non-committed visual preview sheets under gitignored `Saved/Previews/` (`1024×1024` OIDN-denoised Blender Cycles `-28°`/`-45°`/`-58°` contact sheets, UE5 `MovieRenderPipeline` + GBuffer look-dev swatches, and standalone UI state/tab sheets) and inspect them side-by-side against `docs/references/vX.Y.Z/` Look-Dev boards.
 
 ---
 
