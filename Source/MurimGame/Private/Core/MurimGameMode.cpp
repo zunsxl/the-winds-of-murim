@@ -105,6 +105,19 @@ void AMurimGameMode::StartNewSession()
 		{
 			TimeWeather->StartNewSession(ResolveForcedSeedOverride(GetGameInstance()));
 		}
+		static const FMurimCameraBookmark CuratedBookmarks[4] = {
+			{-15000.0, 0.0, 0.0, 9500.0, 0.0, true},
+			{-38000.0, 24500.0, 135.0, 3800.0, 0.0, true},
+			{34000.0, -22000.0, 235.0, 8200.0, 0.0, true},
+			{-20000.0, 16000.0, 162.0, 22000.0, 12.0, true}
+		};
+		for (FConstPlayerControllerIterator It = World->GetPlayerControllerIterator(); It; ++It)
+		{
+			if (AMurimPlayerController* PC = Cast<AMurimPlayerController>(It->Get()))
+			{
+				PC->SeedDefaultBookmarks(CuratedBookmarks);
+			}
+		}
 	}
 	if (AMurimCameraRig* Rig = EnsureCameraRig())
 	{

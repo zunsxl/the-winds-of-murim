@@ -36,11 +36,21 @@ public:
 	void SetPointerOverHud(bool bInOverHud);
 	void ClearHeldInputs();
 
-	/** Exposed for deterministic T-ENG-03/04/10 tests & playtest harness. */
+	/** Exposed for deterministic T-ENG-03/04/10/18 tests & playtest harness. */
 	void SimulateApplicationFocusChanged(bool bIsFocused);
 	void InjectSyntheticKeyAxis(int32 Forward, int32 Right, int32 Yaw, int32 Pitch, bool bShift);
-	void InjectSyntheticMouseDrag(bool bRmb, bool bMmb, const FVector2D& DeltaPx);
-	void InjectSyntheticWheelNotches(float Notches);
+	void InjectSyntheticMouseDrag(bool bRmb, bool bMmb, const FVector2D& DeltaPx, bool bAlt = false);
+	void InjectSyntheticWheelNotches(float Notches, bool bCtrl = false, const FVector2D* CursorScreenPx = nullptr);
+	void InjectSyntheticKeyboardZoom(float Axis, bool bShift = false);
+	void TriggerDoubleClickGroundAtScreenPos(const FVector2D& ScreenPx);
+	void TriggerDoubleClickTiltReset();
+	void TriggerYawStep45(int32 Direction);
+	void TriggerNorthReset();
+	void TriggerTiltReset();
+	void SaveBookmark(int32 SlotIndex);
+	void RecallBookmark(int32 SlotIndex);
+	void SeedDefaultBookmarks(const FMurimCameraBookmark (&InBookmarks)[4]);
+	const FMurimCameraBookmark& GetBookmark(int32 SlotIndex) const;
 
 	bool IsCameraDragActive() const
 	{
@@ -92,6 +102,19 @@ private:
 	void OnActionDragRotateTilt(const FInputActionValue& Value);
 	void OnActionPitch(const FInputActionValue& Value);
 	void OnActionZoom(const FInputActionValue& Value);
+	void OnActionKeyboardZoom(const FInputActionValue& Value);
+	void OnActionAltOrbitZoom(const FInputActionValue& Value);
+	void OnActionResetTilt();
+	void OnActionYawStepLeft();
+	void OnActionYawStepRight();
+	void OnActionFaceNorth();
+	void OnDoubleClickLmb();
+	void OnDoubleClickMmb();
+	void OnActionBookmark1();
+	void OnActionBookmark2();
+	void OnActionBookmark3();
+	void OnActionBookmark4();
+	void HandleBookmarkInput(int32 SlotIndex);
 	void OnActionResetHome();
 	void OnActionClockPause();
 	void OnActionClockSpeed1();
@@ -104,6 +127,9 @@ private:
 	void ComputeEdgePanInput(double& OutEdgeX, double& OutEdgeY) const;
 	void ComputeRmbGroundDelta(double& OutDeltaXCm, double& OutDeltaYCm);
 	void ComputeMmbDragDelta(double& OutDeltaXPx, double& OutDeltaYPx);
+	void PopulateCursorGroundHit(const AMurimCameraRig& Rig, FMurimCameraInput& OutInput) const;
+	void GatherDragAndCursorInputs(const AMurimCameraRig& Rig, FMurimCameraInput& OutInput);
+	void LatchRmbDragAnchor(const AMurimCameraRig& Rig, const FVector2D& ScreenPx);
 	void UpdateCameraDragCursorState();
 	void HandleApplicationActivationChanged(bool bIsFocused);
 	void HandleViewportResized(FViewport* InViewport, uint32 ResizeFlags);
@@ -139,6 +165,36 @@ private:
 	TObjectPtr<UInputAction> IaCameraZoom = nullptr;
 
 	UPROPERTY(Transient)
+	TObjectPtr<UInputAction> IaCameraKeyboardZoom = nullptr;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UInputAction> IaCameraAltOrbitZoom = nullptr;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UInputAction> IaCameraResetTilt = nullptr;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UInputAction> IaCameraYawStepLeft = nullptr;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UInputAction> IaCameraYawStepRight = nullptr;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UInputAction> IaCameraFaceNorth = nullptr;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UInputAction> IaCameraBookmark1 = nullptr;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UInputAction> IaCameraBookmark2 = nullptr;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UInputAction> IaCameraBookmark3 = nullptr;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UInputAction> IaCameraBookmark4 = nullptr;
+
+	UPROPERTY(Transient)
 	TObjectPtr<UInputAction> IaCameraResetHome = nullptr;
 
 	UPROPERTY(Transient)
@@ -165,18 +221,27 @@ private:
 	TWeakObjectPtr<AMurimCameraRig> CachedCameraRig;
 	FMurimCameraConfig CachedCameraConfig;
 	EMurimGameSessionState SessionState = EMurimGameSessionState::TitleScreen;
+	FMurimCameraBookmark Bookmarks[4];
 
 	int32 HeldForwardAxis = 0;
 	int32 HeldRightAxis = 0;
 	int32 HeldYawAxis = 0;
 	int32 HeldPitchAxis = 0;
+	double HeldKeyboardZoomAxis = 0.0;
 	bool bShiftHeld = false;
 	bool bRmbHeld = false;
 	bool bMmbHeld = false;
+	bool bAltLmbHeld = false;
+	bool bAltRmbHeld = false;
+	bool bHasDragAnchorPlane = false;
+	double DragAnchorPlaneZCm = 0.0;
 	bool bHasPrevDragCursor = false;
 	FVector2D PrevDragCursorPx = FVector2D::ZeroVector;
 	FVector2D SyntheticDragDeltaPx = FVector2D::ZeroVector;
 	double PendingWheelNotches = 0.0;
+	double PendingCtrlWheelPitchNotches = 0.0;
+	bool bHasSyntheticWheelCursor = false;
+	FVector2D SyntheticWheelCursorPx = FVector2D::ZeroVector;
 
 	bool bPointerOverHud = false;
 	bool bWindowFocused = true;

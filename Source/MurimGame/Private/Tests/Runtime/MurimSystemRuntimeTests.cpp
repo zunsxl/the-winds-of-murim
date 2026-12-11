@@ -272,6 +272,75 @@ bool FMurimTimeWeatherMpcT02Test::RunTest(const FString& Parameters)
 	return true;
 }
 
+namespace
+{
+	void VerifyV014SettingsAndAspectsT05(FAutomationTestBase& Test, const FString& TempIni)
+	{
+		UMurimUserSettings* Writer = NewObject<UMurimUserSettings>();
+		FMurimDisplayGraphicsSettings DG;
+		DG.WindowMode = EMurimWindowModeOption::Windowed;
+		DG.Width = 1920;
+		DG.Height = 1200;
+		DG.bVSyncEnabled = true;
+		DG.GraphicsQualityPreset = EMurimGraphicsQualityPreset::Epic;
+		DG.UpscalerMode = EMurimUpscalerMode::TSR;
+		DG.RenderScalePct = 80.0f;
+		DG.UpscalerSharpness = 0.55f;
+		Writer->ApplyDisplayAndGraphicsSettings(DG, TempIni);
+
+		FMurimCameraUserSettings Cam;
+		Cam.bScreenEdgePanning = false;
+		Cam.bZoomToCursor = false;
+		Cam.bAutoPitchOnZoom = false;
+		Cam.bInvertOrbitYaw = true;
+		Cam.bInvertPitchTilt = true;
+		Cam.CameraSensitivity = 1.75f;
+		Cam.CameraSmoothing = 0.90f;
+		Writer->SetCameraUserSettings(Cam, TempIni);
+
+		UMurimUserSettings* Reader = NewObject<UMurimUserSettings>();
+		Reader->LoadFromConfig(TempIni);
+		Test.TestEqual(TEXT("T-ENG-05 Reload GraphicsPreset Epic"), static_cast<uint8>(Reader->GetGraphicsQualityPreset()), static_cast<uint8>(EMurimGraphicsQualityPreset::Epic));
+		Test.TestEqual(TEXT("T-ENG-05 Reload Upscaler TSR"), static_cast<uint8>(Reader->GetUpscalerMode()), static_cast<uint8>(EMurimUpscalerMode::TSR));
+		Test.TestTrue(TEXT("T-ENG-05 Reload RenderScale 80%"), FMath::IsNearlyEqual(Reader->GetRenderScalePct(), 80.0f, 0.1f));
+		Test.TestTrue(TEXT("T-ENG-05 Reload Sharpness 0.55"), FMath::IsNearlyEqual(Reader->GetUpscalerSharpness(), 0.55f, 1e-3f));
+		Test.TestFalse(TEXT("T-ENG-05 Reload bZoomToCursor false"), Reader->IsZoomToCursorEnabled());
+		Test.TestFalse(TEXT("T-ENG-05 Reload bAutoPitchOnZoom false"), Reader->IsAutoPitchOnZoomEnabled());
+		Test.TestTrue(TEXT("T-ENG-05 Reload bInvertOrbitYaw true"), Reader->IsInvertOrbitYawEnabled());
+		Test.TestTrue(TEXT("T-ENG-05 Reload bInvertPitchTilt true"), Reader->IsInvertPitchTiltEnabled());
+		Test.TestTrue(TEXT("T-ENG-05 Reload CameraSmoothing 0.90"), FMath::IsNearlyEqual(Reader->GetCameraSmoothing(), 0.90f, 1e-3f));
+	}
+
+	void VerifyV014AspectAndClampsT05(FAutomationTestBase& Test, const FString& TempIni)
+	{
+		const TArray<FIntPoint> Mixed = {
+			FIntPoint(800, 600), FIntPoint(1024, 768), FIntPoint(1280, 720),
+			FIntPoint(1920, 1200), FIntPoint(1920, 1080), FIntPoint(3440, 1440), FIntPoint(5120, 1440)
+		};
+		const TArray<FIntPoint> Filtered = UMurimUserSettings::BuildSupportedDesktopResolutions(Mixed);
+		Test.TestFalse(TEXT("T-ENG-05 Rejects 1024x768 (4:3)"), Filtered.Contains(FIntPoint(1024, 768)));
+		Test.TestFalse(TEXT("T-ENG-05 Rejects 5120x1440 (32:9)"), Filtered.Contains(FIntPoint(5120, 1440)));
+		Test.TestTrue(TEXT("T-ENG-05 Accepts 1920x1200 (16:10)"), Filtered.Contains(FIntPoint(1920, 1200)));
+		Test.TestTrue(TEXT("T-ENG-05 Accepts 3440x1440 (21:9)"), Filtered.Contains(FIntPoint(3440, 1440)));
+
+		UMurimUserSettings* Reader = NewObject<UMurimUserSettings>();
+		const FString BadIniText = TEXT(
+			"[/Script/MurimGame.MurimUserSettings]\n"
+			"GraphicsQualityPreset=99\n"
+			"UpscalerMode=77\n"
+			"RenderScalePct=10.0\n"
+			"UpscalerSharpness=5.0\n"
+			"CameraSmoothing=2.0\n");
+		FFileHelper::SaveStringToFile(BadIniText, *TempIni);
+		Reader->LoadFromConfig(TempIni);
+		Test.TestEqual(TEXT("T-ENG-05 Out-of-range preset clamps to High(2)"), static_cast<uint8>(Reader->GetGraphicsQualityPreset()), static_cast<uint8>(EMurimGraphicsQualityPreset::High));
+		Test.TestEqual(TEXT("T-ENG-05 Out-of-range upscaler clamps to TSR(0)"), static_cast<uint8>(Reader->GetUpscalerMode()), static_cast<uint8>(EMurimUpscalerMode::TSR));
+		Test.TestTrue(TEXT("T-ENG-05 Out-of-range RenderScale clamps to 50%"), FMath::IsNearlyEqual(Reader->GetRenderScalePct(), 50.0f, 0.1f));
+		Test.TestTrue(TEXT("T-ENG-05 Out-of-range Sharpness clamps to 1.0"), FMath::IsNearlyEqual(Reader->GetUpscalerSharpness(), 1.0f, 1e-3f));
+		Test.TestTrue(TEXT("T-ENG-05 Out-of-range Smoothing clamps to 1.0"), FMath::IsNearlyEqual(Reader->GetCameraSmoothing(), 1.0f, 1e-3f));
+	}
+}
+
 // T-ENG-05: UMurimUserSettings persistence, 1280x720 minimum resize clamp, and unavailable-resolution fallback.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(
 	FMurimUserSettingsT05Test,
@@ -281,6 +350,10 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(
 bool FMurimUserSettingsT05Test::RunTest(const FString& Parameters)
 {
 	const FString TempIni = FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("Tests/T_ENG_05_UserSettings.ini"));
+	IFileManager::Get().Delete(*TempIni, false, true);
+
+	VerifyV014SettingsAndAspectsT05(*this, TempIni);
+	VerifyV014AspectAndClampsT05(*this, TempIni);
 	IFileManager::Get().Delete(*TempIni, false, true);
 
 	UMurimUserSettings* Writer = NewObject<UMurimUserSettings>();

@@ -25,24 +25,98 @@ from pathlib import Path
 from typing import List, Tuple
 
 import bmesh
-from mathutils import Vector
+from mathutils import Matrix, Vector
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 if str(SCRIPT_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPT_DIR))
 
-from common_fbx import add_tapered_tube, create_capsule_collision, export_ue5_fbx
-from common_fbx import finalize_render_mesh, normalize_foliage_bounds, parse_script_args, reset_scene_cm
-from dcc_common import horizontal_dir
+from common_fbx import (
+    compute_wrap_uv_metrics,
+    create_capsule_collision,
+    export_ue5_fbx,
+    finalize_render_mesh,
+    normalize_foliage_bounds,
+    parse_script_args,
+    reset_scene_cm,
+)
+from dcc_common import append_uv_grid_faces, horizontal_dir
 
-# ArtSource/ART_README.md §3.1 T_Bamboo_CulmLeaf_D.png (V_blender = 1.0 - V_image)
-BAMBOO_CULM_U = (0.01, 0.24)
-BAMBOO_CULM_V = (0.01, 0.99)
+# v0.1.4 PC-03: Separated 2-slot bamboo (Slot 0 = T_Bark_Bamboo Wrap, Slot 1 = T_Leaf_Bamboo 2x2 Clamp)
 BAMBOO_LEAF_SPRAYS = [
-    ((0.26, 0.99), (0.67, 0.99)),  # Spray 0 (top wide arching lance-leaf plume)
-    ((0.26, 0.99), (0.34, 0.66)),  # Spray 1 (mid feathery spray)
-    ((0.26, 0.99), (0.01, 0.33)),  # Spray 2 (lower draping arching spray)
+    ((0.015, 0.485), (0.515, 0.985)),  # TL: Feathery arching bamboo lance-leaf spray 1
+    ((0.515, 0.985), (0.515, 0.985)),  # TR: Feathery arching bamboo lance-leaf spray 2
+    ((0.015, 0.485), (0.015, 0.485)),  # BL: Feathery arching bamboo lance-leaf spray 3
+    ((0.515, 0.985), (0.015, 0.485)),  # BR: Feathery arching bamboo lance-leaf spray 4
 ]
+
+
+def _add_bamboo_culm_tube(
+    bm: bmesh.types.BMesh,
+    uv_layer: bmesh.types.BMLayerItem,
+    tag_layer: bmesh.types.BMLayerItem,
+    points: List[Vector],
+    radii: List[float],
+    sides: int = 10,
+    v_per_m: float = 0.68,
+    u_per_m: float = 0.34,
+    v_offset: float = 0.0,
+) -> None:
+    """Build a smooth arching bamboo culm with seam-free mirrored Wrap UVs (35-48 cm nodal rings, LINT-ART-06 safe)."""
+    rings: List[List[bmesh.types.BMVert]] = []
+    cum_arc: List[float] = [0.0]
+    for i in range(1, len(points)):
+        cum_arc.append(cum_arc[-1] + (points[i] - points[i - 1]).length)
+
+    prev_t = (points[1] - points[0]).normalized()
+    ref = Vector((0.0, 1.0, 0.0)) if abs(prev_t.y) < 0.9 else Vector((1.0, 0.0, 0.0))
+    n_vec = prev_t.cross(ref).normalized()
+    b_vec = prev_t.cross(n_vec).normalized()
+
+    for idx, (pt, rad) in enumerate(zip(points, radii)):
+        if idx == 0:
+            tangent = (points[1] - points[0]).normalized()
+        elif idx == len(points) - 1:
+            tangent = (points[-1] - points[-2]).normalized()
+        else:
+            tangent = (points[idx + 1] - points[idx - 1]).normalized()
+        rot_axis = prev_t.cross(tangent)
+        if rot_axis.length > 1e-6 and prev_t.length > 1e-6 and tangent.length > 1e-6:
+            rot_m = Matrix.Rotation(prev_t.angle(tangent), 3, rot_axis.normalized())
+            n_vec = (rot_m @ n_vec).normalized()
+            b_vec = tangent.cross(n_vec).normalized()
+        if tangent.length > 1e-6:
+            prev_t = tangent
+        ring = []
+        for s in range(sides):
+            ang = math.tau * s / float(sides)
+            ring.append(bm.verts.new(pt + (n_vec * math.cos(ang) + b_vec * math.sin(ang)) * rad))
+        rings.append(ring)
+
+    # Mirrored U around circumference guarantees zero back seam while keeping du/ds = u_per_m exactly
+    mean_r = sum(radii) / float(len(radii))
+    half_circ_u = max(0.01, math.pi * mean_r * u_per_m)
+    half_s = sides // 2
+
+    def _u_at(s_i: int) -> float:
+        if s_i <= half_s:
+            return half_circ_u * (s_i / float(half_s))
+        return half_circ_u * (1.0 - (s_i - half_s) / float(sides - half_s))
+
+    for r_i in range(len(rings) - 1):
+        v_lo = v_offset + cum_arc[r_i] * v_per_m
+        v_hi = v_offset + cum_arc[r_i + 1] * v_per_m
+        for s in range(sides):
+            sn = (s + 1) % sides
+            u_lo = _u_at(s)
+            u_hi = _u_at(s + 1)
+            try:
+                f = bm.faces.new((rings[r_i][s], rings[r_i][sn], rings[r_i + 1][sn], rings[r_i + 1][s]))
+            except ValueError:
+                continue
+            f[tag_layer] = 0
+            for lp, uv in zip(f.loops, ((u_lo, v_lo), (u_hi, v_lo), (u_hi, v_hi), (u_lo, v_hi))):
+                lp[uv_layer].uv = uv
 
 
 def add_bamboo_spray_card(
@@ -103,21 +177,7 @@ def add_bamboo_spray_card(
             row.append(bm.verts.new(pt))
         grid.append(row)
 
-    for iv in range(grid_v):
-        vv0 = v0 + (v1 - v0) * (iv / float(grid_v))
-        vv1 = v0 + (v1 - v0) * ((iv + 1) / float(grid_v))
-        for iu in range(grid_u):
-            uu0 = u0 + (u1 - u0) * (iu / float(grid_u))
-            uu1 = u0 + (u1 - u0) * ((iu + 1) / float(grid_u))
-            quad = (grid[iv][iu], grid[iv][iu + 1], grid[iv + 1][iu + 1], grid[iv + 1][iu])
-            uvs = [(uu0, vv0), (uu1, vv0), (uu1, vv1), (uu0, vv1)]
-            try:
-                f = bm.faces.new(quad)
-            except ValueError:
-                continue
-            f[tag_layer] = 1
-            for loop, uv in zip(f.loops, uvs):
-                loop[uv_layer].uv = uv
+    append_uv_grid_faces(bm, uv_layer, tag_layer, grid, u_range, v_range, tag_value=1)
 
 
 def build_bamboo_variant(
@@ -174,8 +234,8 @@ def build_bamboo_variant(
 
         pts: List[Vector] = []
         rads: List[float] = []
-        n_nodes = 12
-        base_r = rng.uniform(0.046, 0.062)
+        n_nodes = 18
+        base_r = rng.uniform(0.048, 0.064)
         tip_droop_z = rng.uniform(0.85, 1.75) * (arch_vec.length / max(arch_reach_m, 0.5))
 
         for ni in range(n_nodes):
@@ -186,26 +246,25 @@ def build_bamboo_variant(
             y = by + arch_vec.y * bend_f
             z = stalk_h * (t ** 0.94) - tip_droop_z * (max(0.0, t - 0.45) / 0.55) ** 2.1
             pts.append(Vector((x, y, z)))
-            rads.append(max(0.014, base_r * (1.0 - 0.76 * (t ** 0.85))))
+            rads.append(max(0.015, base_r * (1.0 - 0.74 * (t ** 0.85))))
 
-        add_tapered_tube(
+        _add_bamboo_culm_tube(
             bm,
             uv_layer,
             tag_layer,
             pts,
             rads,
-            sides=6,
-            u_range=BAMBOO_CULM_U,
-            v_range=BAMBOO_CULM_V,
-            tag_value=0,
-            cap_top=False,
+            sides=10,
+            v_per_m=0.68,
+            u_per_m=0.34,
+            v_offset=rng.uniform(0.0, 1.0),
         )
 
-        # Pick 4-5 irregular staggered upper-arch foliage cluster nodes per culm (NO uniform rings!)
+        # Pick 5-6 irregular staggered upper-arch foliage cluster nodes per culm (NO uniform rings!)
         out_dir = arch_vec.normalized() if arch_vec.length > 1e-4 else Vector((1.0, 0.0, 0.0))
-        start_node = 5 + (s_idx % 2)  # Stagger start heights across 45-55% of culm!
-        chosen_nodes = [start_node, start_node + 2, n_nodes - 3, n_nodes - 2, n_nodes - 1]
-        chosen_nodes = sorted(set(n for n in chosen_nodes if 4 <= n < n_nodes))
+        start_node = 7 + (s_idx % 2)  # Stagger start heights across 42-50% of culm!
+        chosen_nodes = [start_node, start_node + 2, start_node + 4, n_nodes - 4, n_nodes - 2, n_nodes - 1]
+        chosen_nodes = sorted(set(n for n in chosen_nodes if 6 <= n < n_nodes))
 
         for ni in chosen_nodes:
             t_node = ni / float(n_nodes - 1)
@@ -214,7 +273,7 @@ def build_bamboo_variant(
     # 2. Feathery clustered diagonal bamboo leaf sprays (ZERO horizontal stacked discs!)
     for p_idx, (anchor, culm_out, t_node, s_idx) in enumerate(plume_anchors):
         is_tip = t_node >= 0.88
-        is_upper = t_node >= 0.72
+        is_upper = t_node >= 0.70
         spray_count = 3 if is_tip else 2
         culm_az = math.atan2(culm_out.y, culm_out.x)
 
@@ -227,12 +286,13 @@ def build_bamboo_variant(
             s_dir = Vector((math.cos(az), math.sin(az), 0.0))
 
             if is_tip:
-                card_w = rng.uniform(1.75, 2.20)
+                card_w = rng.uniform(1.55, 1.95)
             elif is_upper:
-                card_w = rng.uniform(1.55, 2.00)
+                card_w = rng.uniform(1.38, 1.75)
             else:
-                card_w = rng.uniform(1.38, 1.80)
-            card_h = card_w / rng.uniform(2.12, 2.34)
+                card_w = rng.uniform(1.22, 1.58)
+            # Match 1:1 quadrant aspect of 3D-baked T_Leaf_Bamboo_D.png cleanly (zero squashed leaves!)
+            card_h = card_w * rng.uniform(0.88, 1.02)
 
             tip_dist = math.hypot(anchor.x + s_dir.x * card_h, anchor.y + s_dir.y * card_h) + card_w * 0.44
             if tip_dist > max_radius_m * 0.96:
@@ -240,21 +300,21 @@ def build_bamboo_variant(
                 card_w *= shrink
                 card_h *= shrink
 
-            twig_end = anchor + s_dir * (card_h * 0.48) + Vector((0.0, 0.0, rng.uniform(-0.06, 0.16)))
+            twig_end = anchor + s_dir * (card_h * 0.44) + Vector((0.0, 0.0, rng.uniform(-0.06, 0.16)))
             add_tapered_tube(
                 bm,
                 uv_layer,
                 tag_layer,
                 [anchor, anchor.lerp(twig_end, 0.5) + Vector((0.0, 0.0, 0.08)), twig_end],
                 [0.017, 0.012, 0.008],
-                sides=4,
-                u_range=BAMBOO_CULM_U,
-                v_range=(0.05, 0.45),
+                sides=5,
                 tag_value=0,
                 cap_top=False,
+                world_texel_density_pxm=280.0,
+                texture_size_px=1024,
             )
 
-            spray_idx = 0 if is_tip else (1 if is_upper else 2)
+            spray_idx = (p_idx + sp + s_idx) % len(BAMBOO_LEAF_SPRAYS)
             u_rng, v_rng = BAMBOO_LEAF_SPRAYS[spray_idx]
 
             # Graceful diagonal sweeping droop (18-38 deg) catches warm overhead sunlight without black undersides!
@@ -279,7 +339,7 @@ def build_bamboo_variant(
             if is_tip and sp == 1:
                 az2 = culm_az + rng.uniform(-0.55, 0.55)
                 s_dir2 = Vector((math.cos(az2), math.sin(az2), 0.0))
-                u2, v2 = BAMBOO_LEAF_SPRAYS[(spray_idx + 1) % 3]
+                u2, v2 = BAMBOO_LEAF_SPRAYS[(spray_idx + 1) % len(BAMBOO_LEAF_SPRAYS)]
                 add_bamboo_spray_card(
                     bm,
                     uv_layer,
@@ -294,7 +354,15 @@ def build_bamboo_variant(
                     v_range=v2,
                 )
 
+    # Preserve exact Slot 0 world Wrap UV density across height/radius normalization
+    zs_pre = [v.co.z for v in bm.verts]
+    z_span_pre = max(max(zs_pre) - min(zs_pre), 1e-4)
+    z_sc_expected = height_m / z_span_pre
     normalize_foliage_bounds(bm, height_m, max_radius_m, radius_trigger=0.98, radius_target=0.97)
+    for f in bm.faces:
+        if f[tag_layer] == 0:
+            for lp in f.loops:
+                lp[uv_layer].uv = (lp[uv_layer].uv[0], lp[uv_layer].uv[1] * z_sc_expected)
 
     crown_origin = Vector((directional_lean_x * 0.35, 0.0, height_m * 0.48))
 
@@ -321,15 +389,23 @@ def build_bamboo_variant(
     obj = finalize_render_mesh(
         bm,
         name,
-        "M_MurimFoliage",
+        "MI_Bark_Bamboo_Wrap",
         color_attr_name="WindWeights",
         color_fn=wind_weights_fn,
         leaf_normal_fn=bamboo_leaf_normal,
+        material_slots=["MI_Bark_Bamboo_Wrap", "MI_Foliage_Bamboo_Clamp"],
+        tag_to_slot={0: 0, 1: 1},
     )
     tri_count = len(obj.data.polygons)
+    td_pxm, aniso = compute_wrap_uv_metrics(obj.data, slot_index=0, texture_size_px=1024)
     final_r = max(math.hypot(v.co.x / 100.0, v.co.y / 100.0) for v in obj.data.vertices)
-    print(f"[ART-005] {name}: {tri_count} tris ({num_stalks} culms, maxR={final_r:.2f}m <= {max_radius_m:.2f}m)")
-    assert tri_count <= 7500, f"{name} exceeded 7,500 tris: {tri_count}"
+    print(
+        f"[ART-005] {name}: {tri_count} tris (2-slot, culm_td={td_pxm:.1f} px/m, aniso={aniso:.2f}, "
+        f"{num_stalks} culms, maxR={final_r:.2f}m <= {max_radius_m:.2f}m)"
+    )
+    assert tri_count <= 14000, f"{name} exceeded 14,000 tris: {tri_count}"
+    assert 128.0 <= td_pxm <= 512.0, f"{name} Slot 0 culm texel density {td_pxm:.1f} outside [128, 512]"
+    assert aniso <= 2.2, f"{name} Slot 0 culm UV anisotropy {aniso:.2f} > 2.2"
 
     create_capsule_collision(
         f"UCP_{name}_01",

@@ -1,37 +1,31 @@
 #!/usr/bin/env python3
-"""Headless UE 5.8 batch importer for all v0.1.3 staged art deliverables (ARCH-004 / PB-01 / PB-02 / DEC-061).
+"""Headless UE 5.8 batch importer for all v0.1.4 staged art deliverables (ARCH-005 / PC-02..PC-05 / DEC-064..DEC-066).
 
-Imports all contracted non-UI deliverables from Staging/ into exact Part 3 /Game/... paths:
+Imports all contracted deliverables from Staging/ into exact Part 3 /Game/... paths:
   - Content/Core/ (ART-010: T_Weather_SnowBreakup_ORM, T_Weather_PuddleNoise_ORM, T_Weather_SnowSparkle_N)
   - Content/Environment/Assets/{Ground,Water,Foliage,Rocks,Debris,Aquatic}/
   - Content/VFX/ (ART-008/009/019 textures + T_LUT_MurimShanshui + SM_RidgeCloudBank_01)
+  - Content/UI/ (ART-011..ART-015 Song-dynasty xuan-paper UI frames/states & Kaisei Tokumin MurimDisplay.ttf — enabled by default)
 
-UI assets (ART-011..ART-015 under Content/UI/) are reused verbatim from v0.1.0 per DEC-046/DEC-050
-and are left untouched unless ``--include-ui`` is explicitly passed.
-
-DEC-058 / DEC-061 / ARCH-004 Invariants:
+DEC-064 / DEC-065 / DEC-066 / ARCH-005 Invariants:
+  - Content/UI/ textures (36) and static fonts (MurimDisplay.ttf, MurimBody.ttf) re-imported by default.
   - All 10 terrain masks + T_HomeValley_H16 + Staging/Terrain/T_Water_FlowMap.png imported as required.
-  - All 60 restaged v0.1.3 float32 4-octave _N, horizon-AO/cavity/lamina _ORM, and delighted _D
-    textures re-imported with exact Part 3 compression/sRGB/mip/address rules.
-  - All 5 Staging/Textures/Ground/T_Ground_*_D.png imported as 8-bit RGBA preserving linear height
-    in Alpha (compression_no_alpha=False) for M_MurimLandscape LB_HEIGHT_BLEND (PA-03).
-  - T_LUT_MurimShanshui imported uncompressed (TC_EditorIcon / ColorLookupTable, sRGB off, no mipmaps).
-  - T_VFX_RidgeCloud_D imported with address_x=Wrap, address_y=Clamp.
-  - Nanite ON (DEC-058) across all 6 ART-007 rock meshes (SM_Rock_Cliff_01/02, SM_Rock_Boulder_01/02,
-    SM_Rock_Scree_01/02) and 3 solid ART-017 debris meshes (SM_Debris_FallenLog_01,
-    SM_Debris_GroundStone_01, SM_Debris_CobbleScatter_01), preserving UCX_ collision hulls.
-  - Nanite OFF across SM_Debris_Fern_01, all botanical foliage, water, horizon ring, and ridge clouds.
-  - Multi-slot static-mesh material assignment readiness (PB-01 / DEC-061):
-      * 1-slot v0.1.1/v0.1.2 meshes retain backward-compatible unified Slot 0 binding.
-      * 2-slot botanical meshes (common_fbx.py / bake_botanical_atlases.py) bind Opaque Bark Wrap
-        (MI_Bark_*) on Bark/Slot 0 and Masked Foliage Clamp (MI_Foliage_*) on Foliage/Slot 1.
-      * Multi-slot architectural kits (<= 6 slots, v0.2.0-ready) resolve deterministically by slot name.
+  - All 5 Staging/Textures/Ground/T_Ground_*_D.png AND Staging/Textures/Rocks/T_Rock_Mountain_D.png
+    imported as 8-bit RGBA preserving linear height/displacement in Alpha (compression_no_alpha=False).
+  - Separated T_Bark_Bamboo_{D,N,ORM} (Wrap) and T_Leaf_Bamboo_{D,N,ORM} (Clamp) imported, and retired
+    Content/Environment/Assets/Foliage/T_Bamboo_CulmLeaf_* .uassets cleanly deleted.
+  - Nanite ON across all 6 ART-007 high-poly karst rock meshes (150k-350k cliffs, 40k-80k boulders/scree)
+    and 3 solid ART-017 debris meshes, preserving UCX_ collision hulls.
+  - Nanite OFF across SM_Debris_Fern_01, all botanical foliage, opaque 3D geometry grass, water,
+    horizon ring, and ridge clouds.
+  - All 9 2-slot botanical trees (ART-003..005, ART-016) preserve 2 material slots (Slot 0 = MI_Bark_*
+    [M_MurimBark, BLEND_Opaque], Slot 1 = MI_Foliage_* [M_MurimFoliage, BLEND_Masked]), UCP_ collision,
+    and deterministic UE5 LOD0..LOD4 (so Slot 0 bark never merges with Slot 1 leaves).
+  - Opaque 3D geometry grass tufts (SM_Groundcover_Grass_01, SM_Groundcover_ClearingTurf_01) imported with
+    Nanite OFF, NoCollision, bound to M_MurimGrass (BLEND_Opaque), and deterministic UE5 LOD1 (~30%, 28-45 tris).
   - Strict bGenerateLightmapUVs = False enforcement across FBX import options AND all StaticMesh LOD
-    build settings so dynamic-lighting custom UV1 (WindPivotAO / macro-AO) is never overwritten
-    under r.AllowStaticLighting=False (DEC-061).
+    build settings so dynamic-lighting custom UV1 (WindPivotAO / macro-AO) is never overwritten.
   - Post-import bounding-box Z-extent verification enforces height_m +/- 10% on every StaticMesh.
-  - Deterministic UE5 LOD1 (~70%) & LOD2 (~42%) generated on deciduous trees, pines, bamboo,
-    and weeping willows (preserving bare Winter branch silhouettes at distance).
 
 Execution (from repo root via .env.local):
   "${UE_EDITOR_CMD}" TheWindsOfMurim.uproject \
@@ -124,7 +118,12 @@ def resolve_mesh_material_slots(
 
 
 def get_static_mesh_slot_names(mesh) -> List[str]:
-    """Read imported/assigned material slot names from a UStaticMesh."""
+    """Read imported/assigned material slot names from a UStaticMesh.
+
+    Prefers ``imported_material_slot_name`` over ``material_slot_name`` so atomic reimports
+    converting legacy 1-slot v0.1.3 meshes into 2-slot v0.1.4 trees never retain stale
+    Slot 0 names (e.g. legacy 'M_MurimFoliage') when classifying Bark vs Foliage slots.
+    """
     static_mats = []
     try:
         static_mats = list(mesh.get_editor_property("static_materials") or [])
@@ -136,7 +135,7 @@ def get_static_mesh_slot_names(mesh) -> List[str]:
     names: List[str] = []
     for idx, sm_slot in enumerate(static_mats):
         slot_name = ""
-        for prop in ("material_slot_name", "imported_material_slot_name"):
+        for prop in ("imported_material_slot_name", "material_slot_name"):
             try:
                 val = sm_slot.get_editor_property(prop)
                 sval = str(val).strip() if val is not None else ""
@@ -149,6 +148,23 @@ def get_static_mesh_slot_names(mesh) -> List[str]:
     return names
 
 
+def _sync_material_slot_names(mesh) -> None:
+    """Keep StaticMaterial.material_slot_name synced to imported_material_slot_name after reimport."""
+    try:
+        static_mats = list(mesh.get_editor_property("static_materials") or [])
+        changed = False
+        for sm_slot in static_mats:
+            imp = str(sm_slot.get_editor_property("imported_material_slot_name") or "").strip()
+            cur = str(sm_slot.get_editor_property("material_slot_name") or "").strip()
+            if imp and imp.lower() != "none" and imp != cur:
+                sm_slot.set_editor_property("material_slot_name", imp)
+                changed = True
+        if changed:
+            mesh.set_editor_property("static_materials", static_mats)
+    except Exception:  # noqa: BLE001
+        pass
+
+
 def assign_materials_to_static_mesh(
     mesh,
     single_material,
@@ -157,6 +173,7 @@ def assign_materials_to_static_mesh(
     slot_map: Optional[Dict[str, object]] = None,
 ) -> List[Tuple[int, str]]:
     """Assign resolved 1-slot or multi-slot materials onto a UStaticMesh."""
+    _sync_material_slot_names(mesh)
     slot_names = get_static_mesh_slot_names(mesh)
     assignments = resolve_mesh_material_slots(
         slot_names,
@@ -190,18 +207,27 @@ class TextureSpec:
     optional: bool = False
 
 
+RETIRED_CONTENT_ASSETS: Tuple[str, ...] = (
+    "/Game/Environment/Assets/Foliage/T_Bamboo_CulmLeaf_D",
+    "/Game/Environment/Assets/Foliage/T_Bamboo_CulmLeaf_N",
+    "/Game/Environment/Assets/Foliage/T_Bamboo_CulmLeaf_ORM",
+)
+
+
 @dataclass(frozen=True)
 class MeshSpec:
     rel_src: str
     dest_pkg: str
     expected_height_m: float
     nanite: bool = False
-    generate_lods: bool = False  # LOD1 ~70%, LOD2 ~42% (trees, willows, bamboo)
+    generate_lods: bool = False  # Backward-compat flag; superseded by lod_profile when set
+    lod_profile: str = "none"  # "none" | "tree_5lod" (LOD0..LOD4) | "grass_2lod" (LOD0 + ~30% LOD1)
     collision_profile: Optional[str] = None  # "MurimTerrain" or "NoCollision"
     preserve_custom_collision: bool = False
     preserve_split_normals: bool = True
     distance_field_scale: float = 1.0
-    max_materials: int = 1  # DEC-061: <= 2 trees (Slot 0 Bark Wrap + Slot 1 Foliage Clamp), <= 1 rocks/props, <= 6 arch kits
+    max_materials: int = 1  # DEC-061/064: 2 on 2-slot trees (Slot 0 Bark Wrap + Slot 1 Foliage Clamp), 1 on rocks/grass/props
+    require_exact_materials: Optional[int] = None
     single_mat_path: Optional[str] = None
     bark_mat_path: Optional[str] = None
     foliage_mat_path: Optional[str] = None
@@ -254,6 +280,31 @@ def _ui_tex(rel_src: str, dest_pkg: str) -> TextureSpec:
     )
 
 
+def _tree_2slot_mesh(
+    filename: str,
+    expected_height_m: float,
+    species: str,
+    lod_profile: str = "tree_5lod",
+) -> MeshSpec:
+    """Build a contracted 2-slot botanical tree MeshSpec (Slot 0 Opaque Bark Wrap + Slot 1 Masked Foliage Clamp)."""
+    foliage_mi = f"/Game/Environment/Assets/Foliage/MI_Foliage_{species}"
+    bark_mi = f"/Game/Environment/Assets/Foliage/MI_Bark_{species}"
+    return MeshSpec(
+        f"Staging/Meshes/Foliage/{filename}",
+        "/Game/Environment/Assets/Foliage",
+        expected_height_m=expected_height_m,
+        nanite=False,
+        generate_lods=True,
+        lod_profile=lod_profile,
+        preserve_custom_collision=True,
+        max_materials=2,
+        require_exact_materials=2,
+        single_mat_path=foliage_mi,
+        bark_mat_path=bark_mi,
+        foliage_mat_path=foliage_mi,
+    )
+
+
 def _terrain_asset_filenames() -> Tuple[str, ...]:
     zones = (
         "Meadow", "Bench", "Rock", "Woodland", "Streambed",
@@ -262,7 +313,7 @@ def _terrain_asset_filenames() -> Tuple[str, ...]:
     return ("T_HomeValley_H16.png", *(f"T_HomeValley_Mask_{z}.png" for z in zones))
 
 
-def build_manifests(include_ui: bool = False) -> Tuple[List[TextureSpec], List[MeshSpec], List[FontSpec]]:
+def build_manifests(include_ui: bool = True) -> Tuple[List[TextureSpec], List[MeshSpec], List[FontSpec]]:
     textures: List[TextureSpec] = []
 
     # ART-001: Terrain heightmap & ALL 10 masks (NoMipmaps, Grayscale, Clamp, required)
@@ -305,19 +356,28 @@ def build_manifests(include_ui: bool = False) -> Tuple[List[TextureSpec], List[M
         ]
     )
 
-    # ART-003..006 & ART-016: Foliage & Weeping Willow textures
+    # ART-003..006 & ART-016: Foliage & Weeping Willow textures (separated T_Bark_Bamboo Wrap + T_Leaf_Bamboo Clamp per DEC-064)
     textures.extend(_tex_pbr_triplet("Staging/Textures/Foliage", "T_Bark_Deciduous", "/Game/Environment/Assets/Foliage", "Wrap"))
     textures.extend(_tex_pbr_triplet("Staging/Textures/Foliage", "T_Leaf_Deciduous", "/Game/Environment/Assets/Foliage", "Clamp", preserve_alpha_coverage=True))
     textures.extend(_tex_pbr_triplet("Staging/Textures/Foliage", "T_Bark_Pine", "/Game/Environment/Assets/Foliage", "Wrap"))
     textures.extend(_tex_pbr_triplet("Staging/Textures/Foliage", "T_Leaf_Pine", "/Game/Environment/Assets/Foliage", "Clamp", preserve_alpha_coverage=True))
-    textures.extend(_tex_pbr_triplet("Staging/Textures/Foliage", "T_Bamboo_CulmLeaf", "/Game/Environment/Assets/Foliage", "Clamp", preserve_alpha_coverage=True))
+    textures.extend(_tex_pbr_triplet("Staging/Textures/Foliage", "T_Bark_Bamboo", "/Game/Environment/Assets/Foliage", "Wrap"))
+    textures.extend(_tex_pbr_triplet("Staging/Textures/Foliage", "T_Leaf_Bamboo", "/Game/Environment/Assets/Foliage", "Clamp", preserve_alpha_coverage=True))
     textures.extend(_tex_pbr_triplet("Staging/Textures/Foliage", "T_Groundcover_Atlas", "/Game/Environment/Assets/Foliage", "Clamp", preserve_alpha_coverage=True))
     textures.extend(_tex_pbr_triplet("Staging/Textures/Foliage", "T_Wildflower_Atlas", "/Game/Environment/Assets/Foliage", "Clamp", preserve_alpha_coverage=True))
     textures.extend(_tex_pbr_triplet("Staging/Textures/Foliage", "T_Bark_Willow", "/Game/Environment/Assets/Foliage", "Wrap"))
     textures.extend(_tex_pbr_triplet("Staging/Textures/Foliage", "T_Leaf_Willow", "/Game/Environment/Assets/Foliage", "Clamp", preserve_alpha_coverage=True))
 
-    # ART-007: Rocks textures
-    textures.extend(_tex_pbr_triplet("Staging/Textures/Rocks", "T_Rock_Mountain", "/Game/Environment/Assets/Rocks", "Wrap"))
+    # ART-007: Rocks textures (RGBA _D preserves Alpha linear Nanite displacement height per PC-02 / DEC-065)
+    textures.extend(
+        _tex_pbr_triplet(
+            "Staging/Textures/Rocks",
+            "T_Rock_Mountain",
+            "/Game/Environment/Assets/Rocks",
+            "Wrap",
+            preserve_alpha_channel=True,
+        )
+    )
 
     # ART-017: Woodland Debris & Cobbles textures
     textures.extend(_tex_pbr_triplet("Staging/Textures/Debris", "T_Woodland_Debris", "/Game/Environment/Assets/Debris", "Clamp", preserve_alpha_coverage=True))
@@ -428,11 +488,11 @@ def build_manifests(include_ui: bool = False) -> Tuple[List[TextureSpec], List[M
     # Multi-slot caps per DEC-061: max_materials=2 on botanical trees/bamboo/willows (Slot 0 Bark Wrap + Slot 1 Foliage Clamp),
     # max_materials=1 on single-surface rocks, water, groundcover, debris, aquatic, and terrain meshes.
     meshes: List[MeshSpec] = [
-        # ART-001 Horizon Ridge (single 3-tier mesh, Nanite OFF)
+        # ART-001 Horizon Ridge (single 3-tier mesh, Nanite OFF, 760 m per v0.1.4 spec)
         MeshSpec(
             "Staging/Meshes/Terrain/SM_HorizonRidgeRing.fbx",
             "/Game/Environment/Assets/Ground",
-            expected_height_m=720.0,
+            expected_height_m=760.0,
             nanite=False,
             collision_profile="NoCollision",
             distance_field_scale=0.0,
@@ -467,124 +527,25 @@ def build_manifests(include_ui: bool = False) -> Tuple[List[TextureSpec], List[M
             distance_field_scale=0.0,
             single_mat_path="/Game/Environment/Assets/Water/MI_Water_Pool",
         ),
-        # ART-003 Deciduous (LOD1 ~70%, LOD2 ~42%, up to 2 materials per DEC-061, preserve UCP_ + upward normals)
-        MeshSpec(
-            "Staging/Meshes/Foliage/SM_Tree_Deciduous_01.fbx",
-            "/Game/Environment/Assets/Foliage",
-            expected_height_m=14.5,
-            nanite=False,
-            generate_lods=True,
-            preserve_custom_collision=True,
-            max_materials=2,
-            single_mat_path="/Game/Environment/Assets/Foliage/MI_Foliage_Deciduous",
-            bark_mat_path="/Game/Environment/Assets/Foliage/MI_Bark_Deciduous",
-            foliage_mat_path="/Game/Environment/Assets/Foliage/MI_Foliage_Deciduous",
-        ),
-        MeshSpec(
-            "Staging/Meshes/Foliage/SM_Tree_Deciduous_02.fbx",
-            "/Game/Environment/Assets/Foliage",
-            expected_height_m=12.0,
-            nanite=False,
-            generate_lods=True,
-            preserve_custom_collision=True,
-            max_materials=2,
-            single_mat_path="/Game/Environment/Assets/Foliage/MI_Foliage_Deciduous",
-            bark_mat_path="/Game/Environment/Assets/Foliage/MI_Bark_Deciduous",
-            foliage_mat_path="/Game/Environment/Assets/Foliage/MI_Foliage_Deciduous",
-        ),
-        MeshSpec(
-            "Staging/Meshes/Foliage/SM_Tree_Deciduous_03.fbx",
-            "/Game/Environment/Assets/Foliage",
-            expected_height_m=10.5,
-            nanite=False,
-            generate_lods=True,
-            preserve_custom_collision=True,
-            max_materials=2,
-            single_mat_path="/Game/Environment/Assets/Foliage/MI_Foliage_Deciduous",
-            bark_mat_path="/Game/Environment/Assets/Foliage/MI_Bark_Deciduous",
-            foliage_mat_path="/Game/Environment/Assets/Foliage/MI_Foliage_Deciduous",
-        ),
-        # ART-004 Pines (LOD1 ~70%, LOD2 ~42%, up to 2 materials per DEC-061, preserve UCP_ + upward normals)
-        MeshSpec(
-            "Staging/Meshes/Foliage/SM_Tree_Pine_01.fbx",
-            "/Game/Environment/Assets/Foliage",
-            expected_height_m=16.5,
-            nanite=False,
-            generate_lods=True,
-            preserve_custom_collision=True,
-            max_materials=2,
-            single_mat_path="/Game/Environment/Assets/Foliage/MI_Foliage_Pine",
-            bark_mat_path="/Game/Environment/Assets/Foliage/MI_Bark_Pine",
-            foliage_mat_path="/Game/Environment/Assets/Foliage/MI_Foliage_Pine",
-        ),
-        MeshSpec(
-            "Staging/Meshes/Foliage/SM_Tree_Pine_02.fbx",
-            "/Game/Environment/Assets/Foliage",
-            expected_height_m=13.0,
-            nanite=False,
-            generate_lods=True,
-            preserve_custom_collision=True,
-            max_materials=2,
-            single_mat_path="/Game/Environment/Assets/Foliage/MI_Foliage_Pine",
-            bark_mat_path="/Game/Environment/Assets/Foliage/MI_Bark_Pine",
-            foliage_mat_path="/Game/Environment/Assets/Foliage/MI_Foliage_Pine",
-        ),
-        # ART-005 Bamboo (LOD1 ~70%, LOD2 ~42%, up to 2 materials per DEC-061, preserve UCP_ + upward normals)
-        MeshSpec(
-            "Staging/Meshes/Foliage/SM_Bamboo_Grove_01.fbx",
-            "/Game/Environment/Assets/Foliage",
-            expected_height_m=13.5,
-            nanite=False,
-            generate_lods=True,
-            preserve_custom_collision=True,
-            max_materials=2,
-            single_mat_path="/Game/Environment/Assets/Foliage/MI_Foliage_Bamboo",
-            bark_mat_path="/Game/Environment/Assets/Foliage/MI_Foliage_Bamboo",
-            foliage_mat_path="/Game/Environment/Assets/Foliage/MI_Foliage_Bamboo",
-        ),
-        MeshSpec(
-            "Staging/Meshes/Foliage/SM_Bamboo_Grove_02.fbx",
-            "/Game/Environment/Assets/Foliage",
-            expected_height_m=11.0,
-            nanite=False,
-            generate_lods=True,
-            preserve_custom_collision=True,
-            max_materials=2,
-            single_mat_path="/Game/Environment/Assets/Foliage/MI_Foliage_Bamboo",
-            bark_mat_path="/Game/Environment/Assets/Foliage/MI_Foliage_Bamboo",
-            foliage_mat_path="/Game/Environment/Assets/Foliage/MI_Foliage_Bamboo",
-        ),
-        # ART-016 Weeping Willows (LOD1 ~70%, LOD2 ~42%, up to 2 materials per DEC-061, preserve UCP_ + upward normals)
-        MeshSpec(
-            "Staging/Meshes/Foliage/SM_Tree_Willow_01.fbx",
-            "/Game/Environment/Assets/Foliage",
-            expected_height_m=12.5,
-            nanite=False,
-            generate_lods=True,
-            preserve_custom_collision=True,
-            max_materials=2,
-            single_mat_path="/Game/Environment/Assets/Foliage/MI_Foliage_Willow",
-            bark_mat_path="/Game/Environment/Assets/Foliage/MI_Bark_Willow",
-            foliage_mat_path="/Game/Environment/Assets/Foliage/MI_Foliage_Willow",
-        ),
-        MeshSpec(
-            "Staging/Meshes/Foliage/SM_Tree_Willow_02.fbx",
-            "/Game/Environment/Assets/Foliage",
-            expected_height_m=10.0,
-            nanite=False,
-            generate_lods=True,
-            preserve_custom_collision=True,
-            max_materials=2,
-            single_mat_path="/Game/Environment/Assets/Foliage/MI_Foliage_Willow",
-            bark_mat_path="/Game/Environment/Assets/Foliage/MI_Bark_Willow",
-            foliage_mat_path="/Game/Environment/Assets/Foliage/MI_Foliage_Willow",
-        ),
-        # ART-006 Groundcover (5 variants: no collision, distance_field_scale=0.0 so bank grass/reeds never trigger MDF water foam!)
+        # ART-003..005 & ART-016: 2-slot Botanical Trees (Slot 0 MI_Bark_* Wrap + Slot 1 MI_Foliage_* Clamp, LOD0..LOD4, UCP_)
+        _tree_2slot_mesh("SM_Tree_Deciduous_01.fbx", 14.5, "Deciduous"),
+        _tree_2slot_mesh("SM_Tree_Deciduous_02.fbx", 12.0, "Deciduous"),
+        _tree_2slot_mesh("SM_Tree_Deciduous_03.fbx", 10.5, "Deciduous"),
+        _tree_2slot_mesh("SM_Tree_Pine_01.fbx", 16.5, "Pine"),
+        _tree_2slot_mesh("SM_Tree_Pine_02.fbx", 13.0, "Pine"),
+        _tree_2slot_mesh("SM_Bamboo_Grove_01.fbx", 13.5, "Bamboo"),
+        _tree_2slot_mesh("SM_Bamboo_Grove_02.fbx", 11.0, "Bamboo"),
+        # Willows use high-retention willow_5lod so fine bare Winter twigs never collapse to stakes at mid-distance (AR-P0-03)
+        _tree_2slot_mesh("SM_Tree_Willow_01.fbx", 12.5, "Willow", lod_profile="willow_5lod"),
+        _tree_2slot_mesh("SM_Tree_Willow_02.fbx", 10.0, "Willow", lod_profile="willow_5lod"),
+        # ART-006 Groundcover (opaque 3D geometry grass tufts with LOD0 + ~30% LOD1 [28-45 tris], bound to M_MurimGrass)
         MeshSpec(
             "Staging/Meshes/Foliage/SM_Groundcover_Grass_01.fbx",
             "/Game/Environment/Assets/Foliage",
             expected_height_m=0.65,
             nanite=False,
+            generate_lods=True,
+            lod_profile="grass_2lod",
             collision_profile="NoCollision",
             distance_field_scale=0.0,
             single_mat_path="/Game/Environment/Assets/Foliage/MI_Foliage_GrassTall",
@@ -594,6 +555,8 @@ def build_manifests(include_ui: bool = False) -> Tuple[List[TextureSpec], List[M
             "/Game/Environment/Assets/Foliage",
             expected_height_m=0.24,
             nanite=False,
+            generate_lods=True,
+            lod_profile="grass_2lod",
             collision_profile="NoCollision",
             distance_field_scale=0.0,
             single_mat_path="/Game/Environment/Assets/Foliage/MI_Foliage_ClearingTurf",
@@ -614,7 +577,7 @@ def build_manifests(include_ui: bool = False) -> Tuple[List[TextureSpec], List[M
             nanite=False,
             collision_profile="NoCollision",
             distance_field_scale=0.0,
-            single_mat_path="/Game/Environment/Assets/Foliage/MI_Foliage_Groundcover",
+            single_mat_path="/Game/Environment/Assets/Foliage/MI_Foliage_Reed",
         ),
         MeshSpec(
             "Staging/Meshes/Foliage/SM_Groundcover_Shrub_01.fbx",
@@ -893,25 +856,116 @@ def _build_fbx_import_options(spec: MeshSpec, defer_nanite: bool = False) -> unr
     return opts
 
 
-def _configure_mesh_lods(sm_sub: unreal.StaticMeshEditorSubsystem, mesh: unreal.StaticMesh) -> None:
-    """Configure deterministic LOD0 (100%), LOD1 (~70%), LOD2 (~42%) on deciduous, pine, bamboo & willow trees."""
+def _configure_mesh_lods(
+    sm_sub: unreal.StaticMeshEditorSubsystem,
+    mesh: unreal.StaticMesh,
+    lod_profile: str = "tree_5lod",
+) -> int:
+    """Configure deterministic UE5 LOD tiers preserving per-slot section separation.
+
+    - ``tree_5lod``: LOD0 (100%), LOD1 (65%), LOD2 (40%), LOD3 (22%), LOD4 vista (12%) so Slot 0
+      opaque bark and Slot 1 masked foliage stay strictly separate across all LODs.
+    - ``grass_2lod``: LOD0 (100%, 110-140 tris) + LOD1 (~30%, 28-45 tris) for opaque 3D geometry grass.
+    """
     lod_options = unreal.StaticMeshReductionOptions()
     lod_options.auto_compute_lod_screen_size = False
 
-    lod0 = unreal.StaticMeshReductionSettings()
-    lod0.percent_triangles = 1.0
-    lod0.screen_size = 1.0
+    if lod_profile == "grass_2lod":
+        tiers = (
+            (1.00, 1.00),
+            (0.30, 0.18),
+        )
+    elif lod_profile == "willow_5lod":
+        # AR-P0-03 / VR-P0-02: High retention + generous screen-size thresholds + HIGHEST silhouette preservation
+        # so bare Winter weeping willow secondary/tertiary branches NEVER collapse into black vertical stakes!
+        tiers = (
+            (1.00, 1.00),
+            (0.76, 0.30),
+            (0.54, 0.14),
+            (0.36, 0.05),
+            (0.22, 0.015),
+        )
+    else:
+        tiers = (
+            (1.00, 1.00),
+            (0.70, 0.40),
+            (0.46, 0.20),
+            (0.28, 0.09),
+            (0.15, 0.03),
+        )
 
-    lod1 = unreal.StaticMeshReductionSettings()
-    lod1.percent_triangles = 0.70
-    lod1.screen_size = 0.35
+    settings_list = []
+    for pct, screen_sz in tiers:
+        rs = unreal.StaticMeshReductionSettings()
+        rs.percent_triangles = float(pct)
+        rs.screen_size = float(screen_sz)
+        settings_list.append(rs)
 
-    lod2 = unreal.StaticMeshReductionSettings()
-    lod2.percent_triangles = 0.42
-    lod2.screen_size = 0.12
-
-    lod_options.reduction_settings = [lod0, lod1, lod2]
+    lod_options.reduction_settings = settings_list
     sm_sub.set_lods(mesh, lod_options)
+
+    if lod_profile in ("willow_5lod", "tree_5lod") and hasattr(unreal, "MeshFeatureImportance"):
+        sil_imp = (
+            unreal.MeshFeatureImportance.HIGHEST
+            if lod_profile == "willow_5lod"
+            else unreal.MeshFeatureImportance.HIGH
+        )
+        for lod_idx in range(1, min(len(tiers), int(sm_sub.get_lod_count(mesh)))):
+            rs_lod = sm_sub.get_lod_reduction_settings(mesh, lod_idx)
+            for attr, val in (
+                ("silhouette_importance", sil_imp),
+                ("shading_importance", unreal.MeshFeatureImportance.HIGH),
+                ("texture_importance", unreal.MeshFeatureImportance.NORMAL),
+                ("base_lod_model", 0),
+            ):
+                if hasattr(rs_lod, attr):
+                    try:
+                        setattr(rs_lod, attr, val)
+                    except Exception:  # noqa: BLE001
+                        pass
+            sm_sub.set_lod_reduction_settings(mesh, lod_idx, rs_lod)
+
+    if lod_profile == "grass_2lod" and int(sm_sub.get_lod_count(mesh)) >= 2:
+        # Disconnected 3D grass blades stall at 2 tris/blade (~64 tris) unless welding_threshold
+        # allows adjacent blade bases to merge at LOD1 into the contracted 28-45 tri budget.
+        rs1 = sm_sub.get_lod_reduction_settings(mesh, 1)
+        rs1.percent_triangles = 0.28
+        for attr in ("silhouette_importance", "texture_importance", "shading_importance", "vertex_color_importance"):
+            if hasattr(rs1, attr) and hasattr(unreal, "MeshFeatureImportance"):
+                setattr(rs1, attr, unreal.MeshFeatureImportance.OFF)
+        target_lo, target_hi = 28, 45
+        best_pct = 0.28
+        best_weld = 0.0
+        best_tris = int(mesh.get_num_triangles(1))
+        found_in_band = False
+        for pct_try in (0.30, 0.36, 0.42, 0.26, 0.48):
+            rs1.percent_triangles = float(pct_try)
+            for weld_cm in (0.0, 0.5, 1.0, 1.5, 2.0, 3.5, 5.0, 7.0, 9.5, 12.0):
+                rs1.welding_threshold = float(weld_cm)
+                sm_sub.set_lod_reduction_settings(mesh, 1, rs1)
+                cur_tris = int(mesh.get_num_triangles(1))
+                if target_lo <= cur_tris <= target_hi:
+                    best_pct = pct_try
+                    best_weld = weld_cm
+                    best_tris = cur_tris
+                    found_in_band = True
+                    break
+                if abs(cur_tris - 36) < abs(best_tris - 36):
+                    best_pct = pct_try
+                    best_weld = weld_cm
+                    best_tris = cur_tris
+            if found_in_band:
+                break
+        if int(mesh.get_num_triangles(1)) != best_tris:
+            rs1.percent_triangles = float(best_pct)
+            rs1.welding_threshold = float(best_weld)
+            sm_sub.set_lod_reduction_settings(mesh, 1, rs1)
+        unreal.log(
+            f"[ARCH-005] Grass LOD1 tuned for {mesh.get_name()}: "
+            f"LOD0={mesh.get_num_triangles(0)} tris, LOD1={mesh.get_num_triangles(1)} tris (pct={best_pct:.2f}, weld={best_weld:.1f} cm)"
+        )
+
+    return len(tiers)
 
 
 def _enforce_lod_build_settings(
@@ -946,13 +1000,19 @@ def _enforce_lod_build_settings(
 
 
 def _bind_existing_mesh_materials(mesh: unreal.StaticMesh, spec: MeshSpec, asset_path: str) -> List[str]:
-    """Verify multi-slot cap (DEC-061) and rebind existing MaterialInstances if already built."""
+    """Verify multi-slot cap (DEC-061/064) and rebind existing MaterialInstances if already built."""
     errs: List[str] = []
     slot_names = get_static_mesh_slot_names(mesh)
     if len(slot_names) > spec.max_materials:
         errs.append(
             f"{asset_path}: Imported material slot count {len(slot_names)} exceeds "
             f"contracted max_materials={spec.max_materials} (slots={slot_names})"
+        )
+        return errs
+    if spec.require_exact_materials is not None and len(slot_names) != spec.require_exact_materials:
+        errs.append(
+            f"{asset_path}: Expected exactly {spec.require_exact_materials} material slot(s), "
+            f"got {len(slot_names)} (slots={slot_names})"
         )
         return errs
 
@@ -990,31 +1050,35 @@ def _configure_collision_profile(mesh: unreal.StaticMesh, profile_name: str) -> 
         body_setup.set_editor_property("default_instance", default_inst)
 
 
-def _prepare_existing_mesh_import_data(
-    sm_sub: unreal.StaticMeshEditorSubsystem,
-    asset_path: str,
-    spec: MeshSpec,
-    opts: unreal.FbxImportUI,
-) -> None:
-    """Disable Nanite and synchronize import data in an isolated scope so zero Python UObject refs
-    persist across FbxFactory atomic reimport (prevents UE 5.8 UObjectArray GetRefCount() assert).
+def _clear_stale_nanite_uasset_for_fresh_import(asset_path: str) -> bool:
+    """Remove an unloaded Nanite StaticMesh .uasset prior to fresh FBX import.
+
+    Works around a UE 5.8 FbxFactory atomic-reimport assertion
+    (``UObjectArray.cpp:405 ObjectItem->GetRefCount() == 0``) when replacing an existing
+    Nanite+UCX StaticMesh in-place. Because UE5 references assets strictly by package path
+    (``/Game/.../SM_*.SM_*``), creating a fresh package at the exact same path preserves all
+    downstream level/PCG references cleanly.
     """
-    if not unreal.EditorAssetLibrary.does_asset_exist(asset_path):
-        return
-    existing = unreal.EditorAssetLibrary.load_asset(asset_path)
-    if existing and isinstance(existing, unreal.StaticMesh):
-        nanite_settings = sm_sub.get_nanite_settings(existing)
-        if bool(nanite_settings.enabled):
-            nanite_settings.enabled = False
-            sm_sub.set_nanite_settings(existing, nanite_settings, apply_changes=True)
-        del nanite_settings
-        aid = existing.get_editor_property("asset_import_data")
-        if aid is not None and isinstance(aid, unreal.FbxStaticMeshImportData):
-            _apply_fbx_static_mesh_import_settings(aid, spec, defer_nanite=True)
-        else:
-            existing.set_editor_property("asset_import_data", opts.static_mesh_import_data)
-        del aid
-    del existing
+    if not asset_path.startswith("/Game/"):
+        return False
+    rel = asset_path[len("/Game/"):]
+    disk_file = REPO_ROOT / "Content" / f"{rel}.uasset"
+    if not disk_file.is_file():
+        return False
+    try:
+        if unreal.find_object(None, f"{asset_path}.{Path(rel).name}") is not None:
+            return False
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        disk_file.unlink()
+        ar = unreal.AssetRegistryHelpers.get_asset_registry()
+        ar.scan_modified_asset_files([asset_path])
+        unreal.log(f"[ARCH-005] Cleared unloaded Nanite .uasset for crash-free fresh import: {asset_path}")
+        return True
+    except Exception as exc:  # noqa: BLE001
+        unreal.log_warning(f"[ARCH-005] Could not unlink {disk_file}: {exc}")
+        return False
 
 
 def import_meshes(specs: List[MeshSpec], force_reimport: bool = False) -> List[str]:
@@ -1045,8 +1109,8 @@ def import_meshes(specs: List[MeshSpec], force_reimport: bool = False) -> List[s
         asset_exists = unreal.EditorAssetLibrary.does_asset_exist(asset_path)
 
         if not asset_exists or force_reimport:
-            if asset_exists:
-                _prepare_existing_mesh_import_data(sm_sub, asset_path, spec, opts)
+            if asset_exists and spec.nanite:
+                _clear_stale_nanite_uasset_for_fresh_import(asset_path)
                 gc.collect()
                 unreal.SystemLibrary.collect_garbage()
             task = unreal.AssetImportTask()
@@ -1073,25 +1137,37 @@ def import_meshes(specs: List[MeshSpec], force_reimport: bool = False) -> List[s
         if aid is not None and isinstance(aid, unreal.FbxStaticMeshImportData):
             _apply_fbx_static_mesh_import_settings(aid, spec)
         del aid
+        _sync_material_slot_names(mesh)
 
-        # Enforce Nanite setting explicitly (ON for 6 ART-007 rocks + 3 solid ART-017 debris meshes per DEC-058)
+        # Preserve imported custom split normals, DistanceField scale, and bGenerateLightmapUVs=False BEFORE enabling Nanite
+        _enforce_lod_build_settings(sm_sub, mesh, spec.preserve_split_normals, spec.distance_field_scale)
+
+        # Deterministic UE5 LODs: LOD0..LOD4 on 2-slot trees, LOD0 + ~30% LOD1 (28-45 tris) on opaque geometry grass
+        eff_lod_profile = spec.lod_profile if spec.lod_profile != "none" else ("tree_5lod" if spec.generate_lods else "none")
+        if eff_lod_profile != "none":
+            expected_lods = _configure_mesh_lods(sm_sub, mesh, lod_profile=eff_lod_profile)
+            _enforce_lod_build_settings(sm_sub, mesh, spec.preserve_split_normals, spec.distance_field_scale)
+            lod_count = int(sm_sub.get_lod_count(mesh))
+            if lod_count < expected_lods:
+                errors.append(f"{asset_path}: Expected {expected_lods} LODs ({eff_lod_profile}), got {lod_count}")
+            if eff_lod_profile == "grass_2lod" and lod_count >= 2:
+                lod1_verts = int(sm_sub.get_number_verts(mesh, 1))
+                lod1_tris = -1
+                if hasattr(sm_sub, "get_number_triangles"):
+                    lod1_tris = int(sm_sub.get_number_triangles(mesh, 1))
+                elif hasattr(mesh, "get_num_triangles"):
+                    lod1_tris = int(mesh.get_num_triangles(1))
+                unreal.log(f"[ARCH-005] Grass LOD1 generated on {asset_path}: lod_count={lod_count}, lod1_verts={lod1_verts}, lod1_tris={lod1_tris}")
+            elif eff_lod_profile == "tree_5lod":
+                unreal.log(f"[ARCH-005] Tree 5-LOD generated on {asset_path}: lod_count={lod_count}")
+
+        # Enforce Nanite setting explicitly AFTER LOD build settings so Nanite compiles ONCE per mesh!
         nanite_settings = sm_sub.get_nanite_settings(mesh)
         nanite_settings.enabled = spec.nanite
         sm_sub.set_nanite_settings(mesh, nanite_settings, apply_changes=True)
         actual_nanite = bool(sm_sub.get_nanite_settings(mesh).enabled)
         if actual_nanite != spec.nanite:
             errors.append(f"{asset_path}: Nanite enabled mismatch (actual={actual_nanite}, expected={spec.nanite})")
-
-        # Preserve imported custom split normals, DistanceField scale, and bGenerateLightmapUVs=False (DEC-061 UV1)
-        _enforce_lod_build_settings(sm_sub, mesh, spec.preserve_split_normals, spec.distance_field_scale)
-
-        # Deterministic LOD1 (~70%) / LOD2 (~42%) on trees, willows & bamboo
-        if spec.generate_lods:
-            _configure_mesh_lods(sm_sub, mesh)
-            _enforce_lod_build_settings(sm_sub, mesh, spec.preserve_split_normals, spec.distance_field_scale)
-            lod_count = sm_sub.get_lod_count(mesh)
-            if lod_count < 3:
-                errors.append(f"{asset_path}: Expected 3 LODs after reduction, got {lod_count}")
 
         # Verify bGenerateLightmapUVs remained False on LOD0 (DEC-061 dynamic-lighting UV1 preservation)
         lod0_bs = sm_sub.get_lod_build_settings(mesh, 0)
@@ -1221,23 +1297,53 @@ def _parse_filter_set(flag: str, env_key: str) -> Optional[set]:
     return {tok.strip() for tok in raw.split(",") if tok.strip()}
 
 
+def cleanup_retired_assets() -> None:
+    """Cleanly delete retired v0.1.3 assets (e.g. T_Bamboo_CulmLeaf_*) so zero legacy assets remain."""
+    deleted: List[str] = []
+    for asset_path in RETIRED_CONTENT_ASSETS:
+        if unreal.EditorAssetLibrary.does_asset_exist(asset_path):
+            ok = unreal.EditorAssetLibrary.delete_asset(asset_path)
+            if ok:
+                deleted.append(asset_path)
+                continue
+        rel = asset_path[len("/Game/"):]
+        disk_file = REPO_ROOT / "Content" / f"{rel}.uasset"
+        if disk_file.is_file():
+            try:
+                disk_file.unlink()
+                deleted.append(f"{asset_path} (disk)")
+            except OSError as exc:
+                unreal.log_warning(f"[ARCH-005] Deferred disk removal for {asset_path}: {exc}")
+    if deleted:
+        unreal.log(f"[ARCH-005] Removed {len(deleted)} retired legacy asset(s): {deleted}")
+
+
 def main() -> int:
     if unreal is None:
         print("ERROR: import_all_assets.py must be executed inside UnrealEditor-Cmd.", file=sys.stderr)
         return 2
-    include_ui = ("--include-ui" in sys.argv) or (os.environ.get("MURIM_INCLUDE_UI", "").strip() == "1")
+    skip_ui = ("--skip-ui" in sys.argv) or (os.environ.get("MURIM_SKIP_UI", "").strip() == "1")
+    include_ui = not skip_ui
     meshes_only = ("--meshes-only" in sys.argv) or (os.environ.get("MURIM_MESHES_ONLY", "").strip() == "1")
     textures_only = ("--textures-only" in sys.argv) or (os.environ.get("MURIM_TEXTURES_ONLY", "").strip() == "1")
+    keep_existing_meshes = (
+        ("--keep-existing-meshes" in sys.argv)
+        or (os.environ.get("MURIM_KEEP_EXISTING_MESHES", "").strip() == "1")
+    )
     force_reimport_meshes = (
         ("--force-reimport-meshes" in sys.argv)
         or (os.environ.get("MURIM_FORCE_REIMPORT_MESHES", "").strip() == "1")
+        or (not keep_existing_meshes)
     )
+    skip_textures = ("--skip-textures" in sys.argv) or (os.environ.get("MURIM_SKIP_TEXTURES", "").strip() == "1")
     only_meshes = _parse_filter_set("--only-meshes", "MURIM_ONLY_MESHES")
     only_textures = _parse_filter_set("--only-textures", "MURIM_ONLY_TEXTURES")
     textures, meshes, fonts = build_manifests(include_ui=include_ui)
     if meshes_only:
         textures = []
         fonts = []
+    if skip_textures:
+        textures = []
     if textures_only:
         meshes = []
     if only_textures is not None:
@@ -1246,8 +1352,8 @@ def main() -> int:
         meshes = [m for m in meshes if Path(m.rel_src).stem in only_meshes]
     total_expected = len(textures) + len(meshes) + len(fonts)
     unreal.log(
-        f"[ARCH-004] Starting headless UE5 batch import (include_ui={include_ui}, meshes_only={meshes_only}, "
-        f"textures_only={textures_only}, force_reimport_meshes={force_reimport_meshes}, "
+        f"[ARCH-005] Starting headless UE5 batch import (include_ui={include_ui}, meshes_only={meshes_only}, "
+        f"skip_textures={skip_textures}, textures_only={textures_only}, force_reimport_meshes={force_reimport_meshes}, "
         f"only_textures={sorted(only_textures) if only_textures else None}, "
         f"only_meshes={sorted(only_meshes) if only_meshes else None}): "
         f"{len(textures)} textures, {len(meshes)} meshes, {len(fonts)} fonts ({total_expected} items)."
@@ -1260,14 +1366,16 @@ def main() -> int:
         errors.extend(import_meshes(meshes, force_reimport=force_reimport_meshes))
     if fonts:
         errors.extend(import_fonts(fonts))
+    if not meshes_only and only_textures is None:
+        cleanup_retired_assets()
 
     if errors:
-        unreal.log_error(f"[ARCH-004] Import finished with {len(errors)} error(s):")
+        unreal.log_error(f"[ARCH-005] Import finished with {len(errors)} error(s):")
         for err in errors:
             unreal.log_error(f"  - {err}")
         return 1
 
-    unreal.log(f"[ARCH-004] SUCCESS: All {total_expected} staged deliverables imported and saved cleanly.")
+    unreal.log(f"[ARCH-005] SUCCESS: All {total_expected} staged deliverables imported and saved cleanly.")
     return 0
 
 

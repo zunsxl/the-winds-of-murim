@@ -52,6 +52,7 @@ public:
 	bool HandlePlaytestControlPreview(const FMurimPlaytestStep& Step);
 	void ApplyPlaytestControlPreviewState(EMurimControlType CtrlType, EMurimControlState State);
 	bool HandlePlaytestSettingsStep(const FMurimPlaytestStep& Step);
+	bool HandlePlaytestGraphicsPresetStep(const FMurimPlaytestStep& Step);
 	bool HandlePlaytestUiClick(const FString& Target);
 	bool HandlePlaytestAssertUi(const FMurimPlaytestStep& Step) const;
 	EMurimControlState GetPreviewedControlState(EMurimControlType ControlType) const;

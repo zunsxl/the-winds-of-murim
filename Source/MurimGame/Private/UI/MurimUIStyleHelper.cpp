@@ -256,6 +256,48 @@ namespace
 		return true;
 	}
 
+	void ReadOptionalLabelsGroup(const FJsonObject& Root, const TCHAR* GroupKey,
+		const TPair<const TCHAR*, FString*> Pairs[], int32 NumPairs)
+	{
+		const TSharedPtr<FJsonObject>* Group = nullptr;
+		if (!Root.TryGetObjectField(GroupKey, Group) || !Group || !Group->IsValid())
+		{
+			return;
+		}
+		for (int32 Idx = 0; Idx < NumPairs; ++Idx)
+		{
+			FString Val;
+			if ((*Group)->TryGetStringField(Pairs[Idx].Key, Val) && !Val.TrimStartAndEnd().IsEmpty())
+			{
+				*Pairs[Idx].Value = Val;
+			}
+		}
+	}
+
+	void ParseThemeOptionalLabels(const FJsonObject& Root, FMurimUIThemeConfig& OutTheme)
+	{
+		const TPair<const TCHAR*, FString*> GraphicsPairs[] = {
+			{TEXT("tabLabel"), &OutTheme.GraphicsTabLabel},
+			{TEXT("qualityPresetLabel"), &OutTheme.QualityPresetLabel},
+			{TEXT("upscalerModeLabel"), &OutTheme.UpscalerModeLabel},
+			{TEXT("renderScaleLabel"), &OutTheme.RenderScaleLabel},
+			{TEXT("sharpnessLabel"), &OutTheme.SharpnessLabel}
+		};
+		ReadOptionalLabelsGroup(Root, TEXT("graphicsTab"), GraphicsPairs, UE_ARRAY_COUNT(GraphicsPairs));
+
+		const TPair<const TCHAR*, FString*> CameraPairs[] = {
+			{TEXT("tabLabel"), &OutTheme.CameraTabLabel},
+			{TEXT("edgePanLabel"), &OutTheme.EdgePanLabel},
+			{TEXT("zoomToCursorLabel"), &OutTheme.ZoomToCursorLabel},
+			{TEXT("autoPitchOnZoomLabel"), &OutTheme.AutoPitchOnZoomLabel},
+			{TEXT("invertOrbitYawLabel"), &OutTheme.InvertOrbitYawLabel},
+			{TEXT("invertPitchTiltLabel"), &OutTheme.InvertPitchTiltLabel},
+			{TEXT("sensitivityLabel"), &OutTheme.SensitivityLabel},
+			{TEXT("smoothingLabel"), &OutTheme.SmoothingLabel}
+		};
+		ReadOptionalLabelsGroup(Root, TEXT("cameraSettingsLabels"), CameraPairs, UE_ARRAY_COUNT(CameraPairs));
+	}
+
 	bool HasValidFontFaceData(const UFontFace* FaceAsset)
 	{
 		if (!FaceAsset)
@@ -345,6 +387,7 @@ bool UMurimUIStyleHelper::LoadThemeConfig(const FString& OverrideFullPath)
 		PreloadThemeAssets();
 		return false;
 	}
+	ParseThemeOptionalLabels(*Root, Parsed);
 
 	Theme = Parsed;
 	bLoadedFromDisk = true;
@@ -512,14 +555,18 @@ FMurimControlVisualSpec UMurimUIStyleHelper::GetControlVisualSpec(EMurimControlS
 			Spec.FrameTexturePath = Theme.StateSelectedPath;
 			break;
 		case EMurimControlState::Disabled:
+		{
+			// AR-P2-01: Nudge disabled label text toward #9A9389 at full alpha for 720p legibility over #1E1C1A.
+			const FLinearColor OpaqueMuted(Theme.DisabledMutedSlate.R, Theme.DisabledMutedSlate.G, Theme.DisabledMutedSlate.B, 1.0f);
 			Spec.BackgroundColor = FLinearColor(Theme.PanelSlate.R, Theme.PanelSlate.G, Theme.PanelSlate.B, 0.55f);
 			Spec.BorderColor = Theme.DisabledMutedSlate;
-			Spec.TextColor = Theme.DisabledMutedSlate;
+			Spec.TextColor = FMath::Lerp(OpaqueMuted, Theme.WarmIvoryText, 0.13f);
 			Spec.BorderWidthPx = 1.0f;
 			Spec.CornerRadiusPx = 2.0f;
-			Spec.NonColorMarker = TEXT("--"); // muted dashed indicator
+			Spec.NonColorMarker = TEXT("--");
 			Spec.FrameTexturePath = Theme.StateDisabledPath;
 			break;
+		}
 		case EMurimControlState::Idle:
 		default:
 			Spec.BackgroundColor = Theme.PanelSlate;
@@ -649,7 +696,10 @@ FComboBoxStyle UMurimUIStyleHelper::BuildComboBoxStyle()
 	FComboBoxStyle Style = FComboBoxStyle::GetDefault();
 	FComboButtonStyle ComboBtn = FComboButtonStyle::GetDefault();
 	ComboBtn.SetButtonStyle(BuildInkButtonStyle(false, true, false));
-	ComboBtn.SetDownArrowImage(MakeImageBrush(Theme.DropdownArrowPath, FVector2D(16.0, 16.0), Theme.BronzeGold));
+	ComboBtn.SetDownArrowImage(MakeImageBrush(
+		Theme.DropdownArrowPath,
+		FVector2D(16.0, 16.0),
+		ResolveTexture(Theme.DropdownArrowPath) ? FLinearColor::White : Theme.WarmIvoryText));
 	ComboBtn.SetMenuBorderBrush(MakeNineSliceBrush(Theme.ModalFramePath, Theme.ModalFrameMargin, Theme.PanelSlate, Theme.BronzeGold, 1.5f));
 	ComboBtn.SetMenuBorderPadding(FMargin(4.0f));
 	ComboBtn.SetContentPadding(FMargin(8.0f, 4.0f));
@@ -863,7 +913,10 @@ void UMurimUIStyleHelper::ApplyInkButtonVisualState(
 	if (Refs.StateBadgeText)
 	{
 		Refs.StateBadgeText->SetText(FText::FromString(Spec.NonColorMarker));
-		Refs.StateBadgeText->SetColorAndOpacity(FSlateColor(bSelected ? Theme.CinnabarBrightRim : Spec.BorderColor));
+		const FLinearColor BadgeColor = (State == EMurimControlState::Disabled)
+			? Spec.TextColor
+			: (bSelected ? Theme.CinnabarBrightRim : Spec.BorderColor);
+		Refs.StateBadgeText->SetColorAndOpacity(FSlateColor(BadgeColor));
 		Refs.StateBadgeText->SetVisibility(Spec.NonColorMarker.IsEmpty() ? ESlateVisibility::Collapsed : ESlateVisibility::SelfHitTestInvisible);
 	}
 	if (Refs.LabelText)
@@ -922,22 +975,42 @@ USizeBox* UMurimUIStyleHelper::ConstructDividerLine(
 
 TArray<FMurimControlsRefRow> UMurimUIStyleHelper::GetControlsReferenceRows()
 {
-	return {
+	TArray<FMurimControlsRefRow> Rows;
+	Rows.Reserve(22);
+
+	const FMurimControlsRefRow NavRows[] = {
 		{TEXT("W / A / S / D  or  Arrows"), TEXT("Pan Camera"), TEXT("Live Valley")},
-		{TEXT("Shift (Hold)"), TEXT("Accelerated Pan"), TEXT("Live Valley")},
-		{TEXT("Right Mouse (Drag)"), TEXT("Ground-Plane Pan"), TEXT("Live Valley")},
+		{TEXT("Shift (Hold)"), TEXT("Accelerated Pan (2.25\u00D7)"), TEXT("Live Valley")},
+		{TEXT("Right Mouse (Drag)"), TEXT("Anchored Ground-Plane Pan"), TEXT("Live Valley")},
 		{TEXT("Screen Edges"), TEXT("Edge Pan (Toggleable)"), TEXT("Live Valley")},
 		{TEXT("Q / E"), TEXT("Rotate Camera Yaw"), TEXT("Live Valley")},
-		{TEXT("Middle Mouse (Drag)"), TEXT("Orbit Yaw & Tilt Pitch"), TEXT("Live Valley")},
-		{TEXT("R / F"), TEXT("Tilt Pitch Up / Down"), TEXT("Live Valley")},
-		{TEXT("Mouse Wheel"), TEXT("Zoom & Return Pitch"), TEXT("Live Valley")},
-		{TEXT("Home"), TEXT("Reset Overview"), TEXT("Live Valley")},
-		{TEXT("Click Compass"), TEXT("Face North"), TEXT("Live Valley")},
+		{TEXT("[ / ]"), TEXT("Snap Yaw -45\u00B0 / +45\u00B0"), TEXT("Live Valley")},
+		{TEXT("N  or  Click Compass"), TEXT("Face North"), TEXT("Live Valley")},
+		{TEXT("Middle Mouse / Alt+LMB"), TEXT("Orbit Yaw & Tilt Pitch"), TEXT("Live Valley")},
+	};
+	const FMurimControlsRefRow ViewRows[] = {
+		{TEXT("R / F  or  Ctrl+Wheel"), TEXT("Tilt Pitch Up / Down"), TEXT("Live Valley")},
+		{TEXT("T  or  Double-Click MMB"), TEXT("Reset Pitch to Zoom Curve"), TEXT("Live Valley")},
+		{TEXT("Mouse Wheel"), TEXT("Zoom (Cursor-Centric Option)"), TEXT("Live Valley")},
+		{TEXT("= / -  or  PgUp / PgDn"), TEXT("Continuous Keyboard Zoom"), TEXT("Live Valley")},
+		{TEXT("Num+ / Num-"), TEXT("Continuous Numpad Zoom"), TEXT("Live Valley")},
+		{TEXT("Alt + Right Mouse"), TEXT("Stepless Dolly Zoom"), TEXT("Live Valley")},
+		{TEXT("Double-Click Left Mouse"), TEXT("Glide Focus to Terrain"), TEXT("Live Valley")},
+		{TEXT("Home"), TEXT("Reset Valley Overview"), TEXT("Live Valley")},
+	};
+	const FMurimControlsRefRow SystemRows[] = {
+		{TEXT("Ctrl + F5..F8"), TEXT("Save Camera Bookmark 1\u20134"), TEXT("Live Valley")},
+		{TEXT("F5..F8"), TEXT("Recall Camera Bookmark 1\u20134"), TEXT("Live Valley")},
 		{TEXT("Space"), TEXT("Pause / Resume Clock"), TEXT("Live Valley")},
 		{TEXT("1 / 2 / 3"), TEXT("Normal / Fast / Fastest Speed"), TEXT("Live Valley")},
 		{TEXT("F10"), TEXT("Hide / Restore HUD"), TEXT("Live Valley")},
-		{TEXT("Esc"), TEXT("System Menu / Back"), TEXT("Global")}
+		{TEXT("Esc"), TEXT("System Menu / Back"), TEXT("Global")},
 	};
+
+	Rows.Append(NavRows, UE_ARRAY_COUNT(NavRows));
+	Rows.Append(ViewRows, UE_ARRAY_COUNT(ViewRows));
+	Rows.Append(SystemRows, UE_ARRAY_COUNT(SystemRows));
+	return Rows;
 }
 
 void UMurimUIStyleHelper::NotifyPointerOverHud(UWorld* World, bool bOverHud)

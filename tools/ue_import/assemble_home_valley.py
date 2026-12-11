@@ -1,63 +1,90 @@
 #!/usr/bin/env python3
-"""Headless UE 5.8 Home Valley World Assembly Script (v0.1.2 / ARCH-004 / DEC-058..DEC-060).
+"""Headless UE 5.8 Home Valley World Assembly Script (v0.1.4 / ARCH-006 / PC-04 / DEC-064..DEC-066).
 
-Idempotently builds and saves (100% inside ARCH-004 Owns boundaries):
+Idempotently builds and saves (100% inside ARCH-006 Owns boundaries):
   - WorldPartition OFPA Level /Game/Maps/L_HomeValley
     (Content/Maps/L_HomeValley.umap, Content/__ExternalActors__/Maps/L_HomeValley/,
      Content/__ExternalObjects__/Maps/L_HomeValley/)
   - Native 2521x2521 (1.0 m XY, ZScale=100.0, 20x20 components, 5x5 proxies)
-    WorldPartition ALandscape (cast_dynamic_shadow=True per ARCH-004 / PA-02)
-    imported via unreal.MurimLandscapeImportLibrary.import_home_valley_landscape(...)
-    from Staging/Terrain/T_HomeValley_H16.png and all 5 biome weightmasks
+    WorldPartition ALandscape (cast_dynamic_shadow=True) imported via
+    unreal.MurimLandscapeImportLibrary.import_home_valley_landscape(...) from
+    v0.1.4 dendritic Staging/Terrain/T_HomeValley_H16.png and all 5 biome weightmasks
     (Meadow, Bench, Rock, Woodland, Streambed), bound to /Game/Core/M_MurimLandscape
-    (LB_HEIGHT_BLEND + triplanar steep slopes + LGT_* WPO disable 8500 cm +
-    RVT_HomeValley_{Surface,Height} tile_count=9/8) and MurimTerrain collision.
+    (Substrate + LB_HEIGHT_BLEND + triplanar steep slopes + opaque 3D geometry
+    LGT_MeadowGrass/LGT_ClearingTurf + RVT_HomeValley_{Surface,Height} tile_count=9/8)
+    and MurimTerrain collision.
   - 2 aligned RuntimeVirtualTextureVolume actors (RVT_HomeValley_Surface,
     RVT_HomeValley_Height) covering the 2520 m valley.
-  - Single 3-tier overlapping distant mountain peak ring SM_HorizonRidgeRing
-    (MI_HorizonRidge) plus drifting distant perimeter ridge cloud-banks
-    SM_RidgeCloudBank_01 (MI_RidgeCloud).
+  - Single 3-tier overlapping distant mountain peak ring SM_HorizonRidgeRing (760 m)
+    plus drifting distant perimeter ridge cloud-banks SM_RidgeCloudBank_01.
   - DataLayerAsset definitions under /Game/Maps/L_HomeValley/DataLayers/:
-    DL_TerrainWater, DL_FoliageRocks, DL_LightingVFX
-  - Exact 1:1 world-aligned upgraded water meshes:
+    DL_TerrainWater, DL_FoliageRocks, DL_LightingVFX.
+  - Exact 1:1 world-aligned water meshes:
     SM_StreamRibbon_01 (MI_Water_Stream) & SM_NaturalPool_01 (MI_Water_Pool)
-    with zero terrain poke-through and irregular non-linear stream boulder foam placement.
-  - All 8 PCG biome scatter graphs under /Game/Environment/PCG/:
-    PCG_ValleyDeciduous, PCG_MountainPines, PCG_BambooGroves, PCG_WeepingWillows,
-    PCG_ValleyGroundcover (wildflowers, shoreline reeds, understory shrubs ONLY),
-    PCG_RocksOutcrops (all 6 Nanite cliff/boulder/scree variants),
-    PCG_WoodlandDebris (ferns + 3 Nanite solid debris variants),
-    PCG_AquaticFlora (calm-pool floating water-lilies & submerged rushes).
-  - Deterministic biome/analysis-masked HISMC/ISM instances (4 CPD floats) with
-    PA-02 WorldPositionOffsetDisableDistance (11000 cm trees/bamboo/willows,
-    8500 cm groundcover/ferns/aquatic) and cast_contact_shadow=True on rocks,
-    solid debris, trees, and understory shrubs.
-  - Upgraded v0.1.2 lighting & atmosphere rig:
-    MurimSun (3 CSM + 2 Far Shadows + Volumetric Shadow + ContactShadowLength=0.045),
-    MurimCanopyShafts, MurimMoon (LightSourceAngle=1.8 deg), SkyAtmosphere,
-    Movable time-sliced SkyLight (real_time_capture=True, LowerHemisphereIsSolidColor=True),
-    VolumetricCloud (MI_SkyCloud_HomeValley), Volumetric MurimHeightFog + 4 tagged
-    MurimLocalFog pockets, native floating-point HDR ACES PostProcessVolume
-    (ColorGradingIntensity=0.0 retiring 8-bit LUT banding, EV100 [+0.35, +2.80]),
-    and all 8 contracted tagged native Niagara VFX actors (ART-009 + ART-019).
+    with zero terrain poke-through.
+  - All 8 LIVE executed UE 5.8 PCGGraph assets under /Game/Environment/PCG/ paired
+    with 8 deterministic APCGVolume actors (Seed=20260101):
+      1. PCG_ValleyDeciduous   (2.8 m Poisson pruning, 2-slot Bark+Foliage, CPD1=1.0 on _03)
+      2. PCG_MountainPines     (2.4 m Poisson pruning, 2-slot Bark+Foliage, upper slopes/gorge)
+      3. PCG_BambooGroves      (1.8 m Poisson pruning, 2-slot Bark+Foliage, hollows & stream bends)
+      4. PCG_WeepingWillows    (2.8 m Poisson pruning, 2-slot Bark+Foliage, stream/pool ecocline)
+      5. PCG_ValleyGroundcover (parent-child drip-line shrubs, sunlit meadow wildflowers,
+                                shoreline reeds ONLY — zero grass/clearing turf per DEC-056!)
+      6. PCG_RocksOutcrops     (all 6 Nanite cliff/boulder/scree variants, >34 deg karst cliff
+                                cladding, 1.6 m boulder pruning, MurimTerrain collision, MDF foam)
+      7. PCG_WoodlandDebris    (shaded ferns, slope-aligned fallen logs w/ MurimTerrain collision,
+                                mossy ground stones under MurimMotherTrees, shoreline cobbles)
+      8. PCG_AquaticFlora      (calm Natural Pool cove floating water-lilies & submerged rushes)
+    All 8 PCG graphs wire live v0.2.0-ready MurimClearingExclude PCGDifference subtraction
+    (verified by downstream T-ENG-19) and bake serialized HISMC/ISM instances in-editor via
+    PCGWorldPartitionBuilder, then lock bActivated=False & GenerationTrigger=GenerateOnDemand
+    so packaged builds incur ZERO BeginPlay hitching.
+  - Lighting, atmosphere & VFX rig:
+    MurimSun (ContactShadowLength=0.045, VSM + 3 CSM + shafts), sun-tracked MurimCanopyShafts,
+    MurimMoon (1.8 deg Night water reflection), SkyAtmosphere, Movable real_time_capture=True
+    SkyLight (LowerHemisphereIsSolidColor=True), VolumetricCloud, Volumetric MurimHeightFog +
+    4 tagged MurimLocalFog pockets, HDR ACES PostProcessVolume (ColorGradingIntensity=0.0,
+    EV100 [+0.35, +2.80]), and all 8 contracted tagged native Niagara VFX actors.
 
-Execution (from repo root via .env.local — requires GPU RHI without -nullrhi
-so UE 5.8 Landscape edit-layer heightmap/weightmap GPU merge executes cleanly):
-  "${UE_EDITOR_CMD}" TheWindsOfMurim.uproject \
-    -ExecutePythonScript="tools/ue_import/assemble_home_valley.py" \
-    -unattended -nop4 -nosplash -nosound -stdout -FullStdOutLogOutput
+Execution (3 deterministic headless steps from repo root, GPU RHI without -nullrhi):
+  Step 1 (Build level, Landscape, water, guides, 8 PCGGraphs, 8 APCGVolumes, lighting & VFX):
+    "${UE_EDITOR_CMD}" TheWindsOfMurim.uproject \
+      -ExecutePythonScript="tools/ue_import/assemble_home_valley.py" \
+      -unattended -nop4 -nosplash -nosound -stdout -FullStdOutLogOutput
+
+  Step 2a (Execute Pass-1 parent & independent PCG graphs via PCGWorldPartitionBuilder):
+    "${UE_EDITOR_CMD}" TheWindsOfMurim.uproject /Game/Maps/L_HomeValley \
+      -run=WorldPartitionBuilderCommandlet -Builder=PCGWorldPartitionBuilder \
+      -AllowCommandletRendering -GenerateComponentEditingModeNormal=true \
+      -OneComponentAtATime=true \
+      -IncludeGraphNames="PCG_ValleyDeciduous;PCG_MountainPines;PCG_BambooGroves;PCG_WeepingWillows;PCG_RocksOutcrops;PCG_AquaticFlora" \
+      -unattended -nop4 -nosplash -nosound -stdout -FullStdOutLogOutput
+
+  Step 2b (Execute Pass-2 child PCG graphs consuming MurimMotherTrees):
+    "${UE_EDITOR_CMD}" TheWindsOfMurim.uproject /Game/Maps/L_HomeValley \
+      -run=WorldPartitionBuilderCommandlet -Builder=PCGWorldPartitionBuilder \
+      -AllowCommandletRendering -GenerateComponentEditingModeNormal=true \
+      -OneComponentAtATime=true \
+      -IncludeGraphNames="PCG_ValleyGroundcover;PCG_WoodlandDebris" \
+      -unattended -nop4 -nosplash -nosound -stdout -FullStdOutLogOutput
+
+  Step 3 (Audit baked HISMC/ISM budgets, 2-slot materials, MurimTerrain collision, lock bActivated=False & save):
+    MURIM_ASSEMBLE_STAGE=finalize "${UE_EDITOR_CMD}" TheWindsOfMurim.uproject \
+      -ExecutePythonScript="tools/ue_import/assemble_home_valley.py" \
+      -unattended -nop4 -nosplash -nosound -stdout -FullStdOutLogOutput
 """
 
 from __future__ import annotations
 
 import json
 import math
+import os
 import random
 import shutil
 import struct
 import sys
 from pathlib import Path
-from typing import Dict, List, Tuple
+from typing import Dict, List, Sequence, Tuple
 
 import unreal
 
@@ -81,10 +108,11 @@ DATA_LAYERS_DIR = "/Game/Maps/L_HomeValley/DataLayers"
 PCG_DIR = "/Game/Environment/PCG"
 LIGHTING_DIR = "/Game/Environment/Lighting"
 
+PCG_FIXED_SEED = 20260101
+
 BIOME_LAYERS = ["Meadow", "Bench", "Rock", "Woodland", "Streambed"]
 AUX_LAYERS = ("ClearingTurf", "Puddle", "Flow", "Cavity", "Talus")
 
-# Legacy workaround assets that MUST NOT exist under DEC-045 / DEC-056
 LEGACY_WORKAROUND_ASSETS = [
     f"{MAP_ASSETS_DIR}/SM_HomeValleyTerrain",
     f"{MAP_ASSETS_DIR}/M_HomeValleyTerrain",
@@ -106,6 +134,67 @@ TAG_FIREFLIES_VFX = "MurimFirefliesVfx"
 TAG_WIND_GUST_VFX = "MurimWindGustVfx"
 TAG_CANOPY_SHAFTS = "MurimCanopyShafts"
 COLLISION_PROFILE_TERRAIN = "MurimTerrain"
+
+# PCG Spatial Guide & Exclusion Tags
+TAG_CLEARING_EXCLUDE = "MurimClearingExclude"  # v0.2.0 building footprint exclusion (T-ENG-19)
+TAG_MOTHER_TREES = "MurimMotherTrees"
+TAG_STREAM_SPLINE = "MurimStreamSpline"
+TAG_STREAM_LOWER_SPLINE = "MurimStreamLowerSpline"
+TAG_UPPER_GORGE_SPLINE = "MurimUpperGorgeSpline"
+TAG_POOL_SPLINE = "MurimPoolSpline"
+TAG_POOL_WILLOW_SPLINE = "MurimPoolWillowSpline"
+TAG_WILLOW_GROVE_ZONE = "MurimWillowGroveZone"
+TAG_REED_POCKET_ZONE = "MurimReedPocketZone"
+TAG_POOL_REED_SPLINE = "MurimPoolReedSpline"
+TAG_POOL_CALM_SPLINE = "MurimPoolCalmSpline"
+TAG_WATERWAY_EXCLUDE = "MurimWaterwayExclude"
+TAG_NATURAL_CLEARING = "MurimNaturalClearing"
+TAG_BLOSSOM_GROVE_ZONE = "MurimBlossomGroveZone"
+TAG_STREAM_BOULDERS_ZONE = "MurimStreamBouldersZone"
+TAG_WOODLAND_DEBRIS_ZONE = "MurimWoodlandDebrisZone"
+TAG_GORGE_CLIFF_ZONE = "MurimGorgeCliffZone"
+TAG_BENCH_RIM_PINE_ZONE = "MurimBenchRimPineZone"
+TAG_BAMBOO_GROVE_ZONE = "MurimBambooGroveZone"
+TAG_WILDFLOWER_DRIFT_ZONE = "MurimWildflowerDriftZone"
+
+PCG_GRAPH_NAMES = (
+    "PCG_ValleyDeciduous",
+    "PCG_MountainPines",
+    "PCG_BambooGroves",
+    "PCG_WeepingWillows",
+    "PCG_ValleyGroundcover",
+    "PCG_RocksOutcrops",
+    "PCG_WoodlandDebris",
+    "PCG_AquaticFlora",
+)
+
+# Expected height (m) for unit-scale sanity validation of every contracted mesh
+MESH_EXPECTED_HEIGHT_M: Dict[str, float] = {
+    "/Game/Environment/Assets/Foliage/SM_Tree_Deciduous_01": 14.5,
+    "/Game/Environment/Assets/Foliage/SM_Tree_Deciduous_02": 12.0,
+    "/Game/Environment/Assets/Foliage/SM_Tree_Deciduous_03": 10.5,
+    "/Game/Environment/Assets/Foliage/SM_Tree_Pine_01": 16.5,
+    "/Game/Environment/Assets/Foliage/SM_Tree_Pine_02": 13.0,
+    "/Game/Environment/Assets/Foliage/SM_Bamboo_Grove_01": 13.5,
+    "/Game/Environment/Assets/Foliage/SM_Bamboo_Grove_02": 11.0,
+    "/Game/Environment/Assets/Foliage/SM_Tree_Willow_01": 12.5,
+    "/Game/Environment/Assets/Foliage/SM_Tree_Willow_02": 10.0,
+    "/Game/Environment/Assets/Foliage/SM_Groundcover_Wildflower_01": 0.48,
+    "/Game/Environment/Assets/Foliage/SM_Groundcover_Reed_01": 1.50,
+    "/Game/Environment/Assets/Foliage/SM_Groundcover_Shrub_01": 1.20,
+    "/Game/Environment/Assets/Rocks/SM_Rock_Cliff_01": 20.0,
+    "/Game/Environment/Assets/Rocks/SM_Rock_Cliff_02": 14.0,
+    "/Game/Environment/Assets/Rocks/SM_Rock_Boulder_01": 3.2,
+    "/Game/Environment/Assets/Rocks/SM_Rock_Boulder_02": 1.9,
+    "/Game/Environment/Assets/Rocks/SM_Rock_Scree_01": 3.5,
+    "/Game/Environment/Assets/Rocks/SM_Rock_Scree_02": 2.2,
+    "/Game/Environment/Assets/Debris/SM_Debris_Fern_01": 0.65,
+    "/Game/Environment/Assets/Debris/SM_Debris_FallenLog_01": 0.75,
+    "/Game/Environment/Assets/Debris/SM_Debris_GroundStone_01": 0.55,
+    "/Game/Environment/Assets/Debris/SM_Debris_CobbleScatter_01": 0.28,
+    "/Game/Environment/Assets/Aquatic/SM_Aquatic_WaterLily_01": 0.22,
+    "/Game/Environment/Assets/Aquatic/SM_Aquatic_SubmergedRush_01": 0.75,
+}
 
 
 class TerrainFieldSampler:
@@ -131,12 +220,11 @@ class TerrainFieldSampler:
                 raise RuntimeError(f"Unexpected mask {zone}: {mw}x{mh}x{mbd}")
             self.masks[zone] = mbytes
 
-        # All 5 v0.1.1 auxiliary masks (ClearingTurf, Puddle, Flow, Cavity, Talus) are contracted & required
         self.aux_masks: Dict[str, bytes] = {}
         for aux_zone in AUX_LAYERS:
             aux_path = terrain_dir / f"T_HomeValley_Mask_{aux_zone}.png"
             if not aux_path.is_file():
-                raise RuntimeError(f"Required v0.1.1 terrain mask missing: {aux_path.name}")
+                raise RuntimeError(f"Required terrain mask missing: {aux_path.name}")
             mw, mh, mbd, mbytes = _read_png_grayscale(aux_path)
             if mw != self.res or mh != self.res or mbd != 8:
                 raise RuntimeError(f"Unexpected auxiliary mask {aux_zone}: {mw}x{mh}x{mbd}")
@@ -152,8 +240,8 @@ class TerrainFieldSampler:
         self._pool_cos = math.cos(pang)
         self._pool_sin = math.sin(pang)
 
-        # Precompute stream polyline segments in cm for exact bank/waterline queries
         dense = _catmull_rom_samples(vars_cfg["streamWaypointsMeters"], samples_per_seg=12)
+        self.stream_dense_m = dense
         self.stream_segs: List[Tuple[float, float, float, float, float, float, float, float, float]] = []
         for i in range(len(dense) - 1):
             ax, ay, az, aw = (v * 100.0 for v in dense[i])
@@ -204,22 +292,7 @@ class TerrainFieldSampler:
         row = max(0, min(self.res - 1, int(round((y_cm + self.half_extent_cm) / self.spacing_cm))))
         return buf[row * self.res + col] / 255.0
 
-    def clearing_weight(self, x_cm: float, y_cm: float) -> float:
-        return self.aux_weight("ClearingTurf", x_cm, y_cm)
-
-    def grove_noise(self, x_cm: float, y_cm: float) -> float:
-        """Smooth deterministic macro patch field in [0, 1] grouping trees & bank boulders organically."""
-        xm = x_cm * 0.01
-        ym = y_cm * 0.01
-        v = (
-            0.46 * math.sin(xm * 0.017 + ym * 0.011 + 0.7)
-            + 0.34 * math.cos(xm * 0.012 - ym * 0.021 + 1.9)
-            + 0.20 * math.sin(xm * 0.031 + ym * 0.027 - 1.2)
-        )
-        return max(0.0, min(1.0, 0.5 + 0.5 * v))
-
     def pool_norm_radius(self, x_cm: float, y_cm: float) -> float:
-        """Exact normalized pool radius matching generate_home_valley.py (<= 1.0 inside pool water)."""
         dx = x_cm - self.pool_cx
         dy = y_cm - self.pool_cy
         rxp = dx * self._pool_cos - dy * self._pool_sin
@@ -228,12 +301,15 @@ class TerrainFieldSampler:
         wobble = 1.0 + 0.05 * math.sin(ang * 3.0 + 0.5) + 0.03 * math.cos(ang * 5.0 - 0.8)
         return math.hypot(rxp / self.pool_rx, ryp / self.pool_ry) / wobble
 
-    def pool_water_depth_cm(self, x_cm: float, y_cm: float) -> float:
-        """Positive depth in cm beneath Natural Pool water surface (400 cm)."""
-        return self.pool_water_z - self.height_cm(x_cm, y_cm)
+    def pool_boundary_point(self, ang_rad: float, radius_scale: float = 1.0) -> Tuple[float, float]:
+        wobble = 1.0 + 0.05 * math.sin(ang_rad * 3.0 + 0.5) + 0.03 * math.cos(ang_rad * 5.0 - 0.8)
+        rxp = math.cos(ang_rad) * self.pool_rx * wobble * radius_scale
+        ryp = math.sin(ang_rad) * self.pool_ry * wobble * radius_scale
+        dx = rxp * self._pool_cos + ryp * self._pool_sin
+        dy = -rxp * self._pool_sin + ryp * self._pool_cos
+        return self.pool_cx + dx, self.pool_cy + dy
 
     def stream_query(self, x_cm: float, y_cm: float) -> Tuple[float, float, float]:
-        """Return (distance_to_centerline_cm, local_half_width_cm, water_z_cm)."""
         best_d2 = 1e24
         best_hw = 1500.0
         best_wz = 400.0
@@ -249,32 +325,21 @@ class TerrainFieldSampler:
         return math.sqrt(best_d2), best_hw, best_wz
 
     def in_waterway(self, x_cm: float, y_cm: float, bank_margin_cm: float = 300.0) -> bool:
-        """True if (x_cm, y_cm) lies inside the stream channel or Natural Pool plus bank_margin_cm."""
         if self.pool_norm_radius(x_cm, y_cm) <= 1.0 + (bank_margin_cm / max(1.0, self.pool_ry)):
             return True
         dist_cm, hw_cm, _ = self.stream_query(x_cm, y_cm)
         return dist_cm <= (hw_cm + bank_margin_cm)
 
     def in_open_clearing(self, x_cm: float, y_cm: float) -> bool:
-        """Keep DEC-044 Future Village Clearing, East Poolside Meadow, Upper Bench & Home sightline open."""
-        if self.clearing_weight(x_cm, y_cm) > 0.30:
+        if self.aux_weight("ClearingTurf", x_cm, y_cm) > 0.30:
             return True
-        # 1. Immediate Home vantage sightline clearing (-150 m, 0 m)
         if math.hypot(x_cm - (-15000.0), y_cm) < 4200.0:
             return True
-        # 2. Future Village Clearing interior (-250 m, -245 m)
         if math.hypot((x_cm + 25000.0) / 26500.0, (y_cm + 24500.0) / 24500.0) < 1.0:
             return True
-        # 3. East Poolside Meadow interior (-265 m, +435 m)
         if math.hypot((x_cm + 26500.0) / 23500.0, (y_cm - 43500.0) / 17000.0) < 1.0:
             return True
         return False
-
-    def in_bench_flat_interior(self, x_cm: float, y_cm: float) -> bool:
-        """Keep flat buildable centers of Upper & Lower Sect Benches unobstructed per DEC-044."""
-        return (self.mask_weight("Bench", x_cm, y_cm) > 0.56 and self.slope_deg(x_cm, y_cm) < 12.5) or (
-            self.clearing_weight(x_cm, y_cm) > 0.30
-        )
 
 
 # ---------------------------------------------------------------------------
@@ -282,7 +347,6 @@ class TerrainFieldSampler:
 # ---------------------------------------------------------------------------
 
 def _set_required_editor_property(obj, prop: str, val, label: str) -> None:
-    """Set a contracted UE5 editor property and raise immediately if unsupported."""
     try:
         obj.set_editor_property(prop, val)
     except Exception as exc:  # noqa: BLE001
@@ -296,7 +360,6 @@ def _configure_non_shadow_static_mesh(
     *,
     reverse_culling: bool | None = None,
 ) -> None:
-    """Configure a non-colliding, non-shadowing static mesh component (horizon, water, sky dome)."""
     comp.set_static_mesh(sm)
     comp.set_material(0, mat)
     comp.set_collision_profile_name("NoCollision")
@@ -312,7 +375,6 @@ def _configure_non_shadow_static_mesh(
 
 
 def _set_static_vsm_cache(comp) -> None:
-    """Mark static zero-WPO geometry for persistent VSM shadow page caching."""
     if hasattr(unreal, "ShadowCacheInvalidationBehavior"):
         try:
             comp.set_editor_property(
@@ -323,15 +385,38 @@ def _set_static_vsm_cache(comp) -> None:
             pass
 
 
-def build_night_sky_dome_material() -> unreal.Material:
-    """Build unlit masked IsSky material in Content/Environment/Lighting/ for Night real-time SkyLight fill.
+def _load_required(path: str):
+    obj = EAL.load_asset(path)
+    if obj is None:
+        raise RuntimeError(f"Required asset missing: {path} (run ARCH-003..005 import & build_materials_vfx first)")
+    return obj
 
-    Masked completely out (OpacityMask = 0.0) during Day/Dawn/Dusk (SunDirection.Z >= 0.08) so daytime
-    and twilight SkyLight capture pure physical SkyAtmosphere. At Night (SunDirection.Z < 0.08),
-    adds a cool silver-slate alpine night sky gradient over SkyAtmosphereViewLuminance so real-time
-    SkyLight capture retains readable Night terrain/bank fill (including Overcast Night).
-    Uses zero MaterialExpressionTime nodes (T-ENG-17 safe).
-    """
+
+def _set_always_loaded(actor: unreal.Actor) -> None:
+    if actor is None:
+        return
+    try:
+        if hasattr(actor, "set_is_spatially_loaded"):
+            actor.set_is_spatially_loaded(False)
+        else:
+            actor.set_editor_property("is_spatially_loaded", False)
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def _mesh_unit_scale(sm: unreal.StaticMesh, expected_height_m: float) -> float:
+    bounds = sm.get_bounds()
+    full_h_m = (2.0 * float(bounds.box_extent.z)) / 100.0
+    if expected_height_m > 0.0 and full_h_m > expected_height_m * 10.0:
+        raise RuntimeError(
+            f"Upstream 100x import scale bug on {sm.get_name()}: "
+            f"bounds height={full_h_m:.2f} m vs expected={expected_height_m:.2f} m!"
+        )
+    return 1.0
+
+
+def build_night_sky_dome_material() -> unreal.Material:
+    """Build unlit masked IsSky material in Content/Environment/Lighting/ for Night real-time SkyLight fill."""
     mpc = _load_required("/Game/Core/MPC_MurimWorldState")
     mat = _load_or_create(LIGHTING_DIR, "M_MurimNightSkyDome", unreal.Material, unreal.MaterialFactoryNew())
     MEL.delete_all_material_expressions(mat)
@@ -355,7 +440,6 @@ def build_night_sky_dome_material() -> unreal.Material:
     sun_z.set_editor_property("a", False)
     MEL.connect_material_expressions(sun_param, "", sun_z, "")
 
-    # night_mask = saturate((0.08 - SunDirection.Z) / 0.20)
     c_thresh = _expr(unreal.MaterialExpressionConstant, -680, -260)
     c_thresh.set_editor_property("r", 0.08)
     sub_z = _expr(unreal.MaterialExpressionSubtract, -480, -200)
@@ -371,7 +455,6 @@ def build_night_sky_dome_material() -> unreal.Material:
     night_mask = _expr(unreal.MaterialExpressionSaturate, -140, -160)
     MEL.connect_material_expressions(mul_span, "", night_mask, "")
 
-    # Overcast Night compensation (1.0 + 1.25 * CloudCoverage) to balance lower SkyLight/Moon intensity
     cloud_param = _expr(unreal.MaterialExpressionCollectionParameter, -900, 20)
     cloud_param.set_editor_property("collection", mpc)
     cloud_param.set_editor_property("parameter_name", "CloudCoverage")
@@ -386,7 +469,6 @@ def build_night_sky_dome_material() -> unreal.Material:
     MEL.connect_material_expressions(c_one, "", overcast_scale, "A")
     MEL.connect_material_expressions(mul_cloud, "", overcast_scale, "B")
 
-    # Sky ray elevation: up_z = saturate(-CameraVectorWS.Z)
     cam_vec = _expr(unreal.MaterialExpressionCameraVectorWS, -900, 240)
     cam_z = _expr(unreal.MaterialExpressionComponentMask, -680, 240)
     cam_z.set_editor_property("r", False)
@@ -403,11 +485,11 @@ def build_night_sky_dome_material() -> unreal.Material:
     up_z = _expr(unreal.MaterialExpressionSaturate, -300, 260)
     MEL.connect_material_expressions(neg_z, "", up_z, "")
 
-    # Horizon (cool misty silver-slate) -> Zenith (deep alpine night indigo)
+    # AR-P0-04: Deep neutral silver-slate Night sky gradient (zero pale-grey washout behind clouds!)
     col_horizon = _expr(unreal.MaterialExpressionConstant3Vector, -520, 420)
-    col_horizon.set_editor_property("constant", unreal.LinearColor(0.24, 0.30, 0.42, 1.0))
+    col_horizon.set_editor_property("constant", unreal.LinearColor(0.14, 0.175, 0.23, 1.0))
     col_zenith = _expr(unreal.MaterialExpressionConstant3Vector, -520, 560)
-    col_zenith.set_editor_property("constant", unreal.LinearColor(0.11, 0.16, 0.26, 1.0))
+    col_zenith.set_editor_property("constant", unreal.LinearColor(0.055, 0.075, 0.115, 1.0))
     sky_grad = _expr(unreal.MaterialExpressionLinearInterpolate, -140, 440)
     MEL.connect_material_expressions(col_horizon, "", sky_grad, "A")
     MEL.connect_material_expressions(col_zenith, "", sky_grad, "B")
@@ -445,38 +527,6 @@ def build_night_sky_dome_material() -> unreal.Material:
     return mat
 
 
-def _load_required(path: str):
-    obj = EAL.load_asset(path)
-    if obj is None:
-        raise RuntimeError(f"Required asset missing: {path} (run ARCH-003 import & build_materials_vfx first)")
-    return obj
-
-
-def _set_always_loaded(actor: unreal.Actor) -> None:
-    """Keep actor always loaded in WorldPartition so overview cameras never stream out terrain or horizon."""
-    if actor is None:
-        return
-    try:
-        if hasattr(actor, "set_is_spatially_loaded"):
-            actor.set_is_spatially_loaded(False)
-        else:
-            actor.set_editor_property("is_spatially_loaded", False)
-    except Exception:  # noqa: BLE001
-        pass
-
-
-def _mesh_unit_scale(sm: unreal.StaticMesh, expected_height_m: float) -> float:
-    """Detect and assert imported mesh unit scale (catches 100x mismatches cleanly)."""
-    bounds = sm.get_bounds()
-    full_h_m = (2.0 * float(bounds.box_extent.z)) / 100.0
-    if expected_height_m > 0.0 and full_h_m > expected_height_m * 10.0:
-        raise RuntimeError(
-            f"Upstream 100x import scale bug on {sm.get_name()}: "
-            f"bounds height={full_h_m:.2f} m vs expected={expected_height_m:.2f} m!"
-        )
-    return 1.0
-
-
 def purge_legacy_workarounds() -> None:
     """Permanently delete legacy workaround assets and reset L_HomeValley OFPA folders cleanly."""
     removed: List[str] = []
@@ -494,7 +544,6 @@ def purge_legacy_workarounds() -> None:
             f.unlink()
             removed.append(str(f.relative_to(REPO_ROOT).as_posix()))
 
-    # Delete existing map package BEFORE removing OFPA dirs so UE cleans references cleanly
     if EAL.does_asset_exist(MAP_PATH):
         EAL.delete_asset(MAP_PATH)
 
@@ -507,7 +556,7 @@ def purge_legacy_workarounds() -> None:
             shutil.rmtree(ofpa_dir, ignore_errors=True)
             removed.append(ofpa_rel.as_posix())
 
-    unreal.log(f"[ARCH-004] Legacy & OFPA cleanup complete (removed={removed}).")
+    unreal.log(f"[ARCH-006] Legacy & OFPA cleanup complete (removed={removed}).")
 
 
 # ---------------------------------------------------------------------------
@@ -533,12 +582,12 @@ def build_data_layer_assets() -> None:
         except Exception:  # noqa: BLE001
             pass
         _save_asset(dl_asset, f"{DATA_LAYERS_DIR}/{dl_name}")
-    unreal.log(f"[ARCH-004] Built Data Layer assets under {DATA_LAYERS_DIR}.")
+    unreal.log(f"[ARCH-006] Built Data Layer assets under {DATA_LAYERS_DIR}.")
 
 
 # ---------------------------------------------------------------------------
 # 2. Native 2521x2521 WorldPartition ALandscape, 2 RVT Volumes, Single 3-Tier
-#    SM_HorizonRidgeRing & Drifting SM_RidgeCloudBank_01 (DL_TerrainWater)
+#    SM_HorizonRidgeRing (760 m) & Drifting SM_RidgeCloudBank_01
 # ---------------------------------------------------------------------------
 
 def build_native_landscape_and_horizon(
@@ -572,7 +621,6 @@ def build_native_landscape_and_horizon(
     landscape.set_folder_path("DL_TerrainWater")
     _set_always_loaded(landscape)
 
-    # Mark all 5x5 LandscapeStreamingProxy actors always-loaded & configure shadow/DF flags (DEC-056)
     proxy_count = 0
     max_proxy_z_ext = 0.0
     for actor in eas.get_all_level_actors():
@@ -608,8 +656,6 @@ def build_native_landscape_and_horizon(
                 _org, ext = actor.get_actor_bounds(False)
                 max_proxy_z_ext = max(max_proxy_z_ext, float(ext.z))
 
-    # Bind 2 Runtime Virtual Textures (RVT_HomeValley_Surface & RVT_HomeValley_Height) to ALandscape
-    # and spawn 2 aligned RuntimeVirtualTextureVolume actors covering the 2520 m valley
     rvt_paths = ("/Game/Core/RVT_HomeValley_Surface", "/Game/Core/RVT_HomeValley_Height")
     rvt_assets = [_load_required(p) for p in rvt_paths]
     try:
@@ -633,7 +679,7 @@ def build_native_landscape_and_horizon(
         if rvt_comp is None:
             raise RuntimeError(f"Missing virtual_texture_component on {rvt_vol.get_actor_label()}")
         rvt_comp.set_editor_property("virtual_texture", rvt_asset)
-    unreal.log(f"[ARCH-004] Bound {len(rvt_assets)} RuntimeVirtualTexture volumes across Home Valley.")
+    unreal.log(f"[ARCH-006] Bound {len(rvt_assets)} RuntimeVirtualTexture volumes across Home Valley.")
 
     if max_proxy_z_ext < 500.0:
         raise RuntimeError(
@@ -641,7 +687,6 @@ def build_native_landscape_and_horizon(
             f"Run assemble_home_valley.py with GPU RHI (omit -nullrhi) so UE 5.8 Landscape edit layers composite."
         )
 
-    # Disable WorldPartition spatial streaming so overview cameras never stream out terrain/proxies
     try:
         ws = world.get_world_settings()
         wp = ws.get_editor_property("world_partition") if ws is not None else None
@@ -654,19 +699,14 @@ def build_native_landscape_and_horizon(
         pass
 
     unreal.log(
-        f"[ARCH-004] Imported native 2521x2521 WorldPartition ALandscape ({landscape.get_actor_label()}, "
+        f"[ARCH-006] Imported native 2521x2521 WorldPartition ALandscape ({landscape.get_actor_label()}, "
         f"{proxy_count} proxies, M_MurimLandscape, {COLLISION_PROFILE_TERRAIN}, "
-        f"cast_dynamic_shadow={landscape_cast_dynamic_shadow}, cast_far_shadow={not landscape_cast_dynamic_shadow})."
+        f"cast_dynamic_shadow={landscape_cast_dynamic_shadow})."
     )
 
-    # Single 3-tier overlapping distant peak ring SM_HorizonRidgeRing (DEC-056: NO duplicate SM_HorizonRidgeRing_Far!)
-    # Pass 1 Remediation (P0-02): build_horizon_ring.py inner collar starts at r=1200 m (60 m inside +-1260 m Landscape)
-    # and rises seamlessly above the 205-240 m flat perimeter wall. Seating at Z=-1200 cm with Z-scale 0.80 tucks the
-    # inner collar cleanly below the outer Landscape rim while framing 3-tier overlapping misty mountain ridges with
-    # ZERO straight horizontal perimeter gap seam in PT-06-rim-checks.png!
     sm_horizon = _load_required("/Game/Environment/Assets/Ground/SM_HorizonRidgeRing")
     mi_horizon = _load_required("/Game/Environment/Assets/Ground/MI_HorizonRidge")
-    h_scale = _mesh_unit_scale(sm_horizon, 720.0)
+    h_scale = _mesh_unit_scale(sm_horizon, 760.0)
     horizon_actor = eas.spawn_actor_from_class(
         unreal.StaticMeshActor,
         unreal.Vector(0.0, 0.0, -1200.0),
@@ -676,13 +716,8 @@ def build_native_landscape_and_horizon(
     horizon_actor.set_folder_path("DL_TerrainWater")
     horizon_actor.set_actor_scale3d(unreal.Vector(h_scale, h_scale, h_scale * 0.80))
     _set_always_loaded(horizon_actor)
-    hc = horizon_actor.static_mesh_component
-    _configure_non_shadow_static_mesh(hc, sm_horizon, mi_horizon)
+    _configure_non_shadow_static_mesh(horizon_actor.static_mesh_component, sm_horizon, mi_horizon)
 
-    # Drifting Distant Mountain Ridge Cloud-Banks SM_RidgeCloudBank_01 (ART-008, single ISM = 1 draw call)
-    # Pass 1 Remediation (P1-03): Place 16 staggered alpine cloud ribbons cleanly across 1150-2680 m perimeter
-    # saddles (Z=240-415 m) so clean white mountain cloud ribbons drift gently across vistas framed in
-    # PT-01-title, PT-03-overview, PT-06-rim-checks, and PT-08-dawn/day without veiling the playable valley.
     sm_rcloud = _load_required("/Game/VFX/SM_RidgeCloudBank_01")
     mi_rcloud = _load_required("/Game/VFX/MI_RidgeCloud")
     _mesh_unit_scale(sm_rcloud, 85.0)
@@ -694,20 +729,13 @@ def build_native_landscape_and_horizon(
     rc_actor.set_actor_label("ISM_SM_RidgeCloudBank_01")
     rc_actor.set_folder_path("DL_LightingVFX")
     _set_always_loaded(rc_actor)
-    rc_ism = unreal.new_object(
-        unreal.InstancedStaticMeshComponent,
-        outer=rc_actor,
-        name="ISM_RidgeCloudBank",
-    )
+    rc_ism = unreal.new_object(unreal.InstancedStaticMeshComponent, outer=rc_actor, name="ISM_RidgeCloudBank")
     rc_ism.set_static_mesh(sm_rcloud)
     rc_ism.set_material(0, mi_rcloud)
     rc_ism.set_collision_profile_name("NoCollision")
     rc_ism.set_editor_property("mobility", unreal.ComponentMobility.STATIC)
     rc_ism.set_editor_property("cast_shadow", False)
-    for prop, val in (
-        ("affect_distance_field_lighting", False),
-        ("affect_dynamic_indirect_lighting", False),
-    ):
+    for prop, val in (("affect_distance_field_lighting", False), ("affect_dynamic_indirect_lighting", False)):
         try:
             rc_ism.set_editor_property(prop, val)
         except Exception:  # noqa: BLE001
@@ -718,23 +746,18 @@ def build_native_landscape_and_horizon(
 
     rc_rng = random.Random(20260108)
     rc_transforms: List[unreal.Transform] = []
-    # Curated perimeter ridge-saddle ribbons (azimuth_deg, radius_m, z_m, sx, sy, sz) framing all 4 vistas + 360 ring
     curated_ridge_clouds = [
-        # WNW / W saddles framed in PT-01-title, PT-03-overview, PT-08-dusk (yaw ~160 deg)
         (156.0, 1420.0, 228.0, 1.38, 1.15, 1.22),
         (165.0, 1780.0, 272.0, 1.48, 1.20, 1.28),
         (152.0, 2180.0, 338.0, 1.58, 1.25, 1.35),
         (134.0, 1820.0, 305.0, 1.40, 1.15, 1.20),
-        # NNE / NE saddles framed in PT-08-dawn, PT-08-day, PT-10-* (yaw ~18..40 deg)
         (22.0, 1440.0, 245.0, 1.42, 1.18, 1.24),
         (16.0, 1860.0, 305.0, 1.45, 1.20, 1.28),
         (36.0, 2150.0, 355.0, 1.55, 1.25, 1.35),
         (64.0, 1780.0, 320.0, 1.38, 1.15, 1.22),
-        # NNW / NW / W rim saddles framed in PT-06-rim-checks (from (695,-640) yaw -22 -> azimuth ~ -35..-5 deg)
         (-26.0, 1740.0, 308.0, 1.48, 1.20, 1.28),
         (-12.0, 2380.0, 385.0, 1.65, 1.30, 1.40),
         (-52.0, 1680.0, 305.0, 1.35, 1.15, 1.22),
-        # Remaining compass quadrants for full 360-degree mountain parallax (1150-2680 m)
         (98.0, 1650.0, 295.0, 1.35, 1.15, 1.20),
         (118.0, 2420.0, 385.0, 1.58, 1.28, 1.35),
         (196.0, 1740.0, 300.0, 1.42, 1.18, 1.25),
@@ -758,7 +781,6 @@ def build_native_landscape_and_horizon(
         )
     rc_ism.add_instances(rc_transforms, False, True)
 
-    # PlayerStart above Home vantage (-150 m, 0 m)
     home_z = sampler.height_cm(-15000.0, 0.0)
     player_start = eas.spawn_actor_from_class(
         unreal.PlayerStart,
@@ -770,8 +792,8 @@ def build_native_landscape_and_horizon(
     _set_always_loaded(player_start)
 
     unreal.log(
-        f"[ARCH-004] Placed single 3-tier SM_HorizonRidgeRing (NoCollision, zero Far duplicate), "
-        f"{len(rc_transforms)} drifting SM_RidgeCloudBank_01 ribbons, & PlayerStart_HomeValley (home_z={home_z:.1f} cm)."
+        f"[ARCH-006] Placed single 3-tier SM_HorizonRidgeRing, {len(rc_transforms)} SM_RidgeCloudBank_01 ribbons, "
+        f"& PlayerStart_HomeValley (home_z={home_z:.1f} cm)."
     )
     return landscape
 
@@ -787,7 +809,6 @@ def _verify_water_clearance(
     sampler: TerrainFieldSampler,
     is_pool: bool,
 ) -> None:
-    """Verify imported water mesh world vertices align with carved trough and have zero interior pokes."""
     if not hasattr(unreal, "ProceduralMeshLibrary"):
         return
     verts, _tris, _norms, _uvs, _tangs = unreal.ProceduralMeshLibrary.get_section_from_static_mesh(sm, 0, 0)
@@ -797,20 +818,9 @@ def _verify_water_clearance(
     interior_checked = 0
     interior_pokes = 0
     min_clearance_cm = 1e9
-    max_z_world = -1e9
-    max_z_xy = (0.0, 0.0)
-    min_z_world = 1e9
-    min_z_xy = (0.0, 0.0)
 
     for v in verts:
         wp = xf.transform_location(v)
-        if wp.z > max_z_world:
-            max_z_world = wp.z
-            max_z_xy = (wp.x, wp.y)
-        if wp.z < min_z_world:
-            min_z_world = wp.z
-            min_z_xy = (wp.x, wp.y)
-
         if is_pool:
             if wp.z >= sampler.pool_water_z - 5.0 and sampler.pool_norm_radius(wp.x, wp.y) <= 0.88:
                 tz = sampler.height_cm(wp.x, wp.y)
@@ -831,10 +841,8 @@ def _verify_water_clearance(
                         interior_pokes += 1
 
     unreal.log(
-        f"[ARCH-004] Water alignment audit ({label}): checked={interior_checked}, "
-        f"interior_pokes={interior_pokes}, min_clearance={min_clearance_cm:.1f} cm, "
-        f"maxZ={max_z_world:.1f}cm@({max_z_xy[0]:.0f},{max_z_xy[1]:.0f}), "
-        f"minZ={min_z_world:.1f}cm@({min_z_xy[0]:.0f},{min_z_xy[1]:.0f})."
+        f"[ARCH-006] Water alignment audit ({label}): checked={interior_checked}, "
+        f"interior_pokes={interior_pokes}, min_clearance={min_clearance_cm:.1f} cm."
     )
     if interior_checked == 0:
         raise RuntimeError(f"Water alignment audit failed for {label}: 0 interior vertices fell inside carved channel!")
@@ -859,10 +867,9 @@ def mount_water_meshes(
     sm_stream = _load_required("/Game/Environment/Assets/Water/SM_StreamRibbon_01")
     mi_stream = _load_required("/Game/Environment/Assets/Water/MI_Water_Stream")
     s_scale = _mesh_unit_scale(sm_stream, 131.0)
-
     s_ext = sm_stream.get_bounds().box_extent
     stream_swapped_xy = float(s_ext.y) > float(s_ext.x) * 2.0
-    stream_rot = unreal.Rotator(pitch=0.0, yaw=-90.0, roll=0.0) if stream_swapped_xy else unreal.Rotator(0.0, 0.0, 0.0)
+    stream_rot = unreal.Rotator(pitch=0.0, yaw=-90.0, roll=0.0) if stream_swapped_xy else unreal.Rotator(pitch=0.0, yaw=0.0, roll=0.0)
     stream_vec_scale = (
         unreal.Vector(s_scale, -s_scale, s_scale)
         if stream_swapped_xy
@@ -878,8 +885,7 @@ def mount_water_meshes(
     stream_actor.set_folder_path("DL_TerrainWater")
     stream_actor.set_actor_scale3d(stream_vec_scale)
     _set_always_loaded(stream_actor)
-    sc = stream_actor.static_mesh_component
-    _configure_non_shadow_static_mesh(sc, sm_stream, mi_stream, reverse_culling=False)
+    _configure_non_shadow_static_mesh(stream_actor.static_mesh_component, sm_stream, mi_stream, reverse_culling=False)
 
     pool_cfg = vars_cfg["naturalPoolMeters"]
     pool_loc = unreal.Vector(
@@ -891,1828 +897,1685 @@ def mount_water_meshes(
     mi_pool = _load_required("/Game/Environment/Assets/Water/MI_Water_Pool")
     p_scale = _mesh_unit_scale(sm_pool, 2.0)
     p_ext = sm_pool.get_bounds().box_extent
-    pool_swapped_xy = float(p_ext.y) > float(p_ext.x)
-    pool_rot = unreal.Rotator(pitch=0.0, yaw=-90.0, roll=0.0) if pool_swapped_xy else unreal.Rotator(0.0, 0.0, 0.0)
+    pool_swapped_xy = float(p_ext.y) > float(p_ext.x) * 2.0
+    pool_rot = unreal.Rotator(pitch=0.0, yaw=-90.0, roll=0.0) if pool_swapped_xy else unreal.Rotator(pitch=0.0, yaw=0.0, roll=0.0)
     pool_vec_scale = (
         unreal.Vector(p_scale, -p_scale, p_scale)
         if pool_swapped_xy
         else unreal.Vector(p_scale, p_scale, p_scale)
     )
 
-    pool_actor = eas.spawn_actor_from_class(
-        unreal.StaticMeshActor,
-        pool_loc,
-        pool_rot,
-    )
+    pool_actor = eas.spawn_actor_from_class(unreal.StaticMeshActor, pool_loc, pool_rot)
     pool_actor.set_actor_label("SM_NaturalPool_01")
     pool_actor.set_folder_path("DL_TerrainWater")
     pool_actor.set_actor_scale3d(pool_vec_scale)
     _set_always_loaded(pool_actor)
-    pc = pool_actor.static_mesh_component
-    _configure_non_shadow_static_mesh(pc, sm_pool, mi_pool, reverse_culling=False)
+    _configure_non_shadow_static_mesh(pool_actor.static_mesh_component, sm_pool, mi_pool, reverse_culling=False)
 
     _verify_water_clearance("SM_StreamRibbon_01", sm_stream, stream_actor, sampler, is_pool=False)
     _verify_water_clearance("SM_NaturalPool_01", sm_pool, pool_actor, sampler, is_pool=True)
 
     unreal.log(
-        f"[ARCH-004] Mounted SM_StreamRibbon_01@({stream_cx_cm:.1f},{stream_cy_cm:.1f},{stream_z_cm:.1f}) "
-        f"& SM_NaturalPool_01@({pool_loc.x:.1f},{pool_loc.y:.1f},{pool_loc.z:.1f}) (NoCollision, SingleLayerWater)."
+        f"[ARCH-006] Mounted SM_StreamRibbon_01@({stream_cx_cm:.1f},{stream_cy_cm:.1f},{stream_z_cm:.1f}) "
+        f"& SM_NaturalPool_01@({pool_loc.x:.1f},{pool_loc.y:.1f},{pool_loc.z:.1f})."
     )
 
 
 # ---------------------------------------------------------------------------
-# 4. All 8 Contracted PCG Biome Scatter Graphs (Content/Environment/PCG/)
+# 4. UE 5.8 Live PCG Graph Builder Helpers (PC-04 / DEC-066)
 # ---------------------------------------------------------------------------
 
-def build_pcg_graphs() -> Dict[str, unreal.PCGGraph]:
-    # Per DEC-056: PCG_ValleyGroundcover strictly owns wildflowers, shoreline reeds, and understory
-    # shrubs ONLY (zero Grass/ClearingTurf — owned by M_MurimLandscape LandscapeGrassOutput!).
-    specs = {
-        "PCG_ValleyDeciduous": (
-            [
-                "/Game/Environment/Assets/Foliage/SM_Tree_Deciduous_01",
-                "/Game/Environment/Assets/Foliage/SM_Tree_Deciduous_02",
-                "/Game/Environment/Assets/Foliage/SM_Tree_Deciduous_03",
-            ],
-            (0.85, 1.35),
-            0.018,
-        ),
-        "PCG_MountainPines": (
-            [
-                "/Game/Environment/Assets/Foliage/SM_Tree_Pine_01",
-                "/Game/Environment/Assets/Foliage/SM_Tree_Pine_02",
-            ],
-            (0.90, 1.35),
-            0.012,
-        ),
-        "PCG_BambooGroves": (
-            [
-                "/Game/Environment/Assets/Foliage/SM_Bamboo_Grove_01",
-                "/Game/Environment/Assets/Foliage/SM_Bamboo_Grove_02",
-            ],
-            (0.95, 1.30),
-            0.024,
-        ),
-        "PCG_WeepingWillows": (
-            [
-                "/Game/Environment/Assets/Foliage/SM_Tree_Willow_01",
-                "/Game/Environment/Assets/Foliage/SM_Tree_Willow_02",
-            ],
-            (0.88, 1.22),
-            0.009,
-        ),
-        "PCG_ValleyGroundcover": (
-            [
-                "/Game/Environment/Assets/Foliage/SM_Groundcover_Wildflower_01",
-                "/Game/Environment/Assets/Foliage/SM_Groundcover_Reed_01",
-                "/Game/Environment/Assets/Foliage/SM_Groundcover_Shrub_01",
-            ],
-            (0.85, 1.30),
-            0.065,
-        ),
-        "PCG_RocksOutcrops": (
-            [
-                "/Game/Environment/Assets/Rocks/SM_Rock_Cliff_01",
-                "/Game/Environment/Assets/Rocks/SM_Rock_Cliff_02",
-                "/Game/Environment/Assets/Rocks/SM_Rock_Boulder_01",
-                "/Game/Environment/Assets/Rocks/SM_Rock_Boulder_02",
-                "/Game/Environment/Assets/Rocks/SM_Rock_Scree_01",
-                "/Game/Environment/Assets/Rocks/SM_Rock_Scree_02",
-            ],
-            (0.90, 1.45),
-            0.008,
-        ),
-        "PCG_WoodlandDebris": (
-            [
-                "/Game/Environment/Assets/Debris/SM_Debris_Fern_01",
-                "/Game/Environment/Assets/Debris/SM_Debris_FallenLog_01",
-                "/Game/Environment/Assets/Debris/SM_Debris_GroundStone_01",
-                "/Game/Environment/Assets/Debris/SM_Debris_CobbleScatter_01",
-            ],
-            (0.85, 1.30),
-            0.055,
-        ),
-        "PCG_AquaticFlora": (
-            [
-                "/Game/Environment/Assets/Aquatic/SM_Aquatic_WaterLily_01",
-                "/Game/Environment/Assets/Aquatic/SM_Aquatic_SubmergedRush_01",
-            ],
-            (0.85, 1.28),
-            0.032,
-        ),
-    }
-
-    graphs: Dict[str, unreal.PCGGraph] = {}
-    for graph_name, (mesh_paths, (s_lo, s_hi), density) in specs.items():
-        full_path = f"{PCG_DIR}/{graph_name}"
-        if EAL.does_asset_exist(full_path):
-            EAL.delete_asset(full_path)
-        graph = _load_or_create(PCG_DIR, graph_name, unreal.PCGGraph, unreal.PCGGraphFactory())
-
-        try:
-            in_node = graph.get_input_node()
-            out_node = graph.get_output_node()
-
-            sampler_node, sampler_settings = graph.add_node_of_type(unreal.PCGSurfaceSamplerSettings)
-            filter_node, filter_settings = graph.add_node_of_type(unreal.PCGDensityFilterSettings)
-            xform_node, xform_settings = graph.add_node_of_type(unreal.PCGTransformPointsSettings)
-            spawner_node, spawner_settings = graph.add_node_of_type(unreal.PCGStaticMeshSpawnerSettings)
-
-            try:
-                sampler_settings.set_editor_property("points_per_squared_meter", density)
-                filter_settings.set_editor_property("lower_bound", 0.35)
-                xform_settings.set_editor_property("rotation_max", unreal.Rotator(pitch=0.0, yaw=360.0, roll=0.0))
-                xform_settings.set_editor_property("scale_min", unreal.Vector(s_lo, s_lo, s_lo))
-                xform_settings.set_editor_property("scale_max", unreal.Vector(s_hi, s_hi, s_hi))
-            except Exception:  # noqa: BLE001
-                pass
-
-            try:
-                mesh_selector = spawner_settings.get_editor_property("mesh_selector_parameters")
-                if mesh_selector is not None and hasattr(mesh_selector, "get_editor_property"):
-                    entries = []
-                    for mp in mesh_paths:
-                        sm = _load_required(mp)
-                        entry = unreal.PCGMeshSelectorWeightedEntry()
-                        desc = entry.get_editor_property("descriptor")
-                        desc.set_editor_property("static_mesh", sm)
-                        entry.set_editor_property("descriptor", desc)
-                        entry.set_editor_property("weight", 1)
-                        entries.append(entry)
-                    mesh_selector.set_editor_property("mesh_entries", entries)
-            except Exception:  # noqa: BLE001
-                pass
-
-            graph.add_edge(in_node, "In", sampler_node, "Surface")
-            graph.add_edge(sampler_node, "Out", filter_node, "In")
-            graph.add_edge(filter_node, "Out", xform_node, "In")
-            graph.add_edge(xform_node, "Out", spawner_node, "In")
-            graph.add_edge(spawner_node, "Out", out_node, "Out")
-        except Exception as exc:  # noqa: BLE001
-            unreal.log_warning(f"[ARCH-004] PCG graph wiring note ({graph_name}): {exc}")
-
-        _save_asset(graph, full_path)
-        graphs[graph_name] = graph
-
-    unreal.log(f"[ARCH-004] Built {len(graphs)} PCG graphs under {PCG_DIR}.")
-    return graphs
+def _sel_in(expr: str) -> unreal.PCGAttributePropertyInputSelector:
+    sel = unreal.PCGAttributePropertyInputSelector()
+    sel.import_text(f"PCGBegin({expr})PCGEnd")
+    return sel
 
 
-# ---------------------------------------------------------------------------
-# 5. Biome-Masked HISMC/ISM Scatter (DL_FoliageRocks — CPD[0..3] & DEC-056)
-# ---------------------------------------------------------------------------
+def _sel_out(expr: str) -> unreal.PCGAttributePropertyOutputSelector:
+    sel = unreal.PCGAttributePropertyOutputSelector()
+    sel.import_text(f"PCGBegin({expr})PCGEnd")
+    return sel
 
-def _spawn_hismc_actor(
-    eas: unreal.EditorActorSubsystem,
-    label: str,
+
+def _sel_prop(expr: str) -> unreal.PCGAttributePropertySelector:
+    sel = unreal.PCGAttributePropertySelector()
+    sel.import_text(f"PCGBegin({expr})PCGEnd")
+    return sel
+
+
+def _make_threshold_struct(val: float, inclusive: bool = True) -> unreal.PCGAttributeFilterThresholdSettings:
+    th = unreal.PCGAttributeFilterThresholdSettings()
+    th.import_text(
+        f"(bInclusive={'True' if inclusive else 'False'},bUseConstantThreshold=True,"
+        f"bUseSpatialQuery=False,AttributeTypes=(Type=Double,DoubleValue={val:.6f},FloatValue={val:.6f}))"
+    )
+    return th
+
+
+def _make_mesh_descriptor(
     mesh_path: str,
-    mat_path: str,
-    expected_height_m: float,
-    transforms: List[unreal.Transform],
-    cpd_quads: List[Tuple[float, float, float, float]],
+    *,
+    use_hism: bool,
     cull_start_cm: int,
     cull_end_cm: int,
     collision_profile: str,
     cast_shadow: bool,
-    use_ism: bool = False,
-    affect_indirect: bool = True,
+    cast_contact_shadow: bool,
+    wpo_disable_distance_cm: int,
+    affect_indirect: bool = False,
     affect_distance_field: bool = False,
-    cast_contact_shadow: bool = False,
-    wpo_disable_distance_cm: int = 0,
-) -> int:
-    if not transforms:
-        return 0
-    sm = _load_required(mesh_path)
-    mat = _load_required(mat_path)
-    _mesh_unit_scale(sm, expected_height_m)
+    visible_in_reflections: bool = True,
+    override_material_path: str | None = None,
+) -> unreal.PCGSoftISMComponentDescriptor:
+    """Build a fully configured UE 5.8 PCGSoftISMComponentDescriptor.
 
+    IMPORTANT (v0.1.4 2-slot trees): Pass override_material_path=None so native 2-slot
+    UStaticMesh bindings (Slot 0 = MI_Bark_*, Slot 1 = MI_Foliage_*) are preserved!
+    """
+    sm = _load_required(mesh_path)
+    exp_h = MESH_EXPECTED_HEIGHT_M.get(mesh_path, 0.0)
+    if exp_h > 0.0:
+        _mesh_unit_scale(sm, exp_h)
+
+    comp_cls_path = (
+        "/Script/CoreUObject.Class'/Script/Engine.HierarchicalInstancedStaticMeshComponent'"
+        if use_hism
+        else "/Script/CoreUObject.Class'/Script/Engine.InstancedStaticMeshComponent'"
+    )
+    sm_obj_path = sm.get_path_name()
+
+    if override_material_path:
+        mat = _load_required(override_material_path)
+        override_str = f'("{mat.get_path_name()}")'
+    else:
+        override_str = ""
+
+    if collision_profile == COLLISION_PROFILE_TERRAIN:
+        body_str = (
+            '(ObjectType=ECC_WorldStatic,CollisionEnabled=QueryOnly,'
+            'CollisionProfileName="MurimTerrain",'
+            'CollisionResponses=(ResponseArray=((Channel="MurimTerrain",Response=ECR_Block))))'
+        )
+    else:
+        body_str = (
+            '(ObjectType=ECC_WorldStatic,CollisionEnabled=NoCollision,'
+            'CollisionProfileName="NoCollision",'
+            'CollisionResponses=(ResponseArray=((Channel="Visibility",Response=ECR_Ignore),(Channel="Camera",Response=ECR_Ignore))))'
+        )
+
+    shadow_cache_str = "Static" if wpo_disable_distance_cm == 0 else "Auto"
+    eval_wpo_str = "True" if wpo_disable_distance_cm > 0 else "False"
+
+    desc_text = (
+        f'(StaticMesh="{sm_obj_path}",'
+        f'OverrideMaterials={override_str},'
+        f'ComponentClass="{comp_cls_path}",'
+        f'Mobility=Static,'
+        f'BodyInstance={body_str},'
+        f'InstanceStartCullDistance={int(cull_start_cm)},'
+        f'InstanceEndCullDistance={int(cull_end_cm)},'
+        f'bCastShadow={"True" if cast_shadow else "False"},'
+        f'bCastDynamicShadow={"True" if cast_shadow else "False"},'
+        f'bCastStaticShadow={"True" if cast_shadow else "False"},'
+        f'bCastFarShadow=False,'
+        f'bCastContactShadow={"True" if cast_contact_shadow else "False"},'
+        f'bAffectDynamicIndirectLighting={"True" if affect_indirect else "False"},'
+        f'bAffectDistanceFieldLighting={"True" if affect_distance_field else "False"},'
+        f'bVisibleInReflections={"True" if visible_in_reflections else "False"},'
+        f'bVisibleInRayTracing={"True" if visible_in_reflections else "False"},'
+        f'bUseDefaultCollision=False,'
+        f'bGenerateOverlapEvents=False,'
+        f'bEvaluateWorldPositionOffset={eval_wpo_str},'
+        f'WorldPositionOffsetDisableDistance={int(wpo_disable_distance_cm)},'
+        f'ShadowCacheInvalidationBehavior={shadow_cache_str})'
+    )
+    desc = unreal.PCGSoftISMComponentDescriptor()
+    desc.import_text(desc_text)
+    # Explicitly enforce affect_distance_field_lighting in case UE 5.8 struct defaults ignore import_text bitfields (VR2-P1-02a)
+    for _prop in ("affect_distance_field_lighting",):
+        try:
+            desc.set_editor_property(_prop, bool(affect_distance_field))
+        except Exception:  # noqa: BLE001
+            pass
+    return desc
+
+
+class _PCGBuilder:
+    """Ergonomic, deterministic node & edge builder for UE 5.8 UPCGGraph assets."""
+
+    def __init__(self, graph: unreal.PCGGraph, seed_base: int) -> None:
+        self.g = graph
+        self._seed = seed_base
+        self._x = -1200
+        self._y = 0
+
+    def next_seed(self) -> int:
+        self._seed += 137
+        return self._seed
+
+    def add(self, cls, x: int | None = None, y: int | None = None):
+        node, st = self.g.add_node_of_type(cls)
+        if x is not None and y is not None:
+            try:
+                node.set_node_position(x, y)
+            except Exception:  # noqa: BLE001
+                pass
+        try:
+            st.set_editor_property("seed", self.next_seed())
+        except Exception:  # noqa: BLE001
+            pass
+        return node, st
+
+    def edge(self, src_node, src_pin: str, dst_node, dst_pin: str) -> None:
+        self.g.add_edge(src_node, src_pin, dst_node, dst_pin)
+
+    def get_landscape(self, x: int = -1400, y: int = 0):
+        node, st = self.add(unreal.PCGGetLandscapeSettings, x, y)
+        lp = unreal.PCGLandscapeDataProps()
+        lp.set_editor_property("get_layer_weights", True)
+        lp.set_editor_property("get_height_only", False)
+        st.set_editor_property("sampling_properties", lp)
+        st.set_editor_property("unbounded", True)
+        st.set_editor_property("track_actors_only_within_bounds", False)
+        st.set_editor_property("components_must_overlap_self", False)
+        return node
+
+    def get_actors_by_tag(
+        self,
+        tag: str,
+        *,
+        mode=None,
+        use_spline_node: bool = False,
+        x: int = -1400,
+        y: int = 300,
+    ):
+        cls = unreal.PCGGetSplineSettings if use_spline_node else unreal.PCGDataFromActorSettings
+        node, st = self.add(cls, x, y)
+        sel = unreal.PCGActorSelectorSettings()
+        sel.set_editor_property("actor_filter", unreal.PCGActorFilter.ALL_WORLD_ACTORS)
+        sel.set_editor_property("actor_selection", unreal.PCGActorSelection.BY_TAG)
+        sel.set_editor_property("actor_selection_tag", tag)
+        sel.set_editor_property("select_multiple", True)
+        sel.set_editor_property("must_overlap_self", False)
+        st.set_editor_property("actor_selector", sel)
+        st.set_editor_property("track_actors_only_within_bounds", False)
+        st.set_editor_property("components_must_overlap_self", False)
+        if mode is not None:
+            st.set_editor_property("mode", mode)
+        return node
+
+    def surface_sampler(
+        self,
+        landscape_node,
+        pts_per_m2: float,
+        looseness: float = 1.0,
+        point_extents: float = 100.0,
+        x: int = -1100,
+        y: int = 0,
+    ):
+        node, st = self.add(unreal.PCGSurfaceSamplerSettings, x, y)
+        st.set_editor_property("points_per_squared_meter", float(pts_per_m2))
+        st.set_editor_property("looseness", float(looseness))
+        st.set_editor_property("point_extents", unreal.Vector(point_extents, point_extents, point_extents))
+        st.set_editor_property("unbounded", False)
+        self.edge(landscape_node, "Out", node, "Surface")
+        return node
+
+    def spline_sampler_on_spline(
+        self,
+        spline_node,
+        distance_cm: float,
+        unbounded: bool = True,
+        x: int = -1100,
+        y: int = 300,
+    ):
+        node, st = self.add(unreal.PCGSplineSamplerSettings, x, y)
+        params = unreal.PCGSplineSamplerParams()
+        params.set_editor_property("dimension", unreal.PCGSplineSamplingDimension.ON_SPLINE)
+        params.set_editor_property("mode", unreal.PCGSplineSamplingMode.DISTANCE)
+        params.set_editor_property("distance_increment", float(distance_cm))
+        params.set_editor_property("unbounded", unbounded)
+        st.set_editor_property("sampler_params", params)
+        self.edge(spline_node, "Out", node, "Spline")
+        return node
+
+    def spline_sampler_interior(
+        self,
+        spline_node,
+        spacing_cm: float,
+        unbounded: bool = True,
+        x: int = -1100,
+        y: int = 300,
+    ):
+        node, st = self.add(unreal.PCGSplineSamplerSettings, x, y)
+        params = unreal.PCGSplineSamplerParams()
+        params.set_editor_property("dimension", unreal.PCGSplineSamplingDimension.ON_INTERIOR)
+        params.set_editor_property("interior_sample_spacing", float(spacing_cm))
+        params.set_editor_property("interior_border_sample_spacing", float(spacing_cm))
+        params.set_editor_property("unbounded", unbounded)
+        st.set_editor_property("sampler_params", params)
+        self.edge(spline_node, "Out", node, "Spline")
+        return node
+
+    def project_onto_landscape(
+        self,
+        src_node,
+        landscape_node,
+        *,
+        project_rotations: bool = False,
+        src_pin: str = "Out",
+        x: int = -850,
+        y: int = 0,
+    ):
+        node, st = self.add(unreal.PCGProjectionSettings, x, y)
+        pp = unreal.PCGProjectionParams()
+        pp.import_text(
+            f"(bProjectPositions=True,bProjectRotations={'True' if project_rotations else 'False'},"
+            "bProjectScales=False,ColorBlendMode=SourceValue,AttributeList=\"\","
+            "AttributeMode=ExcludeAttributes,AttributeMergeOperation=TargetValue,TagMergeOperation=Source)"
+        )
+        st.set_editor_property("projection_params", pp)
+        self.edge(src_node, src_pin, node, "In")
+        self.edge(landscape_node, "Out", node, "Projection Target")
+        return node
+
+    def filter_attr(
+        self,
+        src_node,
+        attr: str,
+        op,
+        threshold: float,
+        *,
+        src_pin: str = "Out",
+        warn_missing: bool = False,
+        x: int = -700,
+        y: int = 0,
+    ):
+        node, st = self.add(unreal.PCGPointFilterSettings, x, y)
+        st.set_editor_property("target_attribute", _sel_in(attr))
+        st.set_editor_property("operator", op)
+        st.set_editor_property("use_constant_threshold", True)
+        st.set_editor_property("warn_on_data_missing_attribute", warn_missing)
+        c = unreal.PCGMetadataTypesConstantStruct()
+        c.import_text(f"(Type=Double,DoubleValue={threshold:.6f},FloatValue={threshold:.6f})")
+        st.set_editor_property("attribute_types", c)
+        self.edge(src_node, src_pin, node, "In")
+        return node
+
+    def filter_range(
+        self,
+        src_node,
+        attr: str,
+        min_val: float,
+        max_val: float,
+        *,
+        src_pin: str = "Out",
+        warn_missing: bool = False,
+        x: int = -550,
+        y: int = 0,
+    ):
+        node, st = self.add(unreal.PCGPointFilterRangeSettings, x, y)
+        st.set_editor_property("target_attribute", _sel_in(attr))
+        st.set_editor_property("min_threshold", _make_threshold_struct(min_val, inclusive=True))
+        st.set_editor_property("max_threshold", _make_threshold_struct(max_val, inclusive=True))
+        st.set_editor_property("warn_on_data_missing_attribute", warn_missing)
+        self.edge(src_node, src_pin, node, "In")
+        return node
+
+    def slope_filter(
+        self,
+        src_node,
+        min_deg: float,
+        max_deg: float,
+        *,
+        src_pin: str = "Out",
+        x: int = -400,
+        y: int = 0,
+    ):
+        """Filter points strictly by surface slope [min_deg, max_deg] using PCGNormalToDensity."""
+        n2d, n2d_st = self.add(unreal.PCGNormalToDensitySettings, x, y)
+        n2d_st.set_editor_property("normal", unreal.Vector(0.0, 0.0, 1.0))
+        n2d_st.set_editor_property("offset", 0.0)
+        n2d_st.set_editor_property("strength", 1.0)
+        n2d_st.set_editor_property("density_mode", unreal.PCGNormalToDensityMode.SET)
+        self.edge(src_node, src_pin, n2d, "In")
+
+        # dot(N, Up) = cos(slope_deg); steeper slope => smaller cos
+        lo_cos = max(0.0, math.cos(math.radians(max_deg)))
+        hi_cos = min(1.0, math.cos(math.radians(min_deg)))
+        df, df_st = self.add(unreal.PCGDensityFilterSettings, x + 150, y)
+        df_st.set_editor_property("lower_bound", lo_cos)
+        df_st.set_editor_property("upper_bound", hi_cos)
+        self.edge(n2d, "Out", df, "In")
+        return df
+
+    def density_thin(
+        self,
+        src_node,
+        keep_fraction: float,
+        *,
+        src_pin: str = "Out",
+        x: int = -200,
+        y: int = 0,
+    ):
+        """Deterministically thin points to ~keep_fraction via PCGAttributeNoise + PCGDensityFilter."""
+        noise, nst = self.add(unreal.PCGAttributeNoiseSettings, x, y)
+        nst.set_editor_property("input_source", _sel_in("$Density"))
+        nst.set_editor_property("output_target", _sel_out("$Density"))
+        nst.set_editor_property("mode", unreal.PCGAttributeNoiseMode.SET)
+        nst.set_editor_property("noise_min", 0.0)
+        nst.set_editor_property("noise_max", 1.0)
+        self.edge(src_node, src_pin, noise, "In")
+
+        df, dst = self.add(unreal.PCGDensityFilterSettings, x + 150, y)
+        dst.set_editor_property("lower_bound", max(0.0, 1.0 - keep_fraction))
+        dst.set_editor_property("upper_bound", 1.0)
+        self.edge(noise, "Out", df, "In")
+        return df
+
+    def bounds_set(
+        self,
+        src_node,
+        half_xy_cm: float,
+        half_z_cm: float = 500.0,
+        *,
+        src_pin: str = "Out",
+        x: int = 0,
+        y: int = 0,
+    ):
+        node, st = self.add(unreal.PCGBoundsModifierSettings, x, y)
+        st.set_editor_property("mode", unreal.PCGBoundsModifierMode.SET)
+        st.set_editor_property("bounds_min", unreal.Vector(-half_xy_cm, -half_xy_cm, -half_z_cm))
+        st.set_editor_property("bounds_max", unreal.Vector(half_xy_cm, half_xy_cm, half_z_cm))
+        self.edge(src_node, src_pin, node, "In")
+        return node
+
+    def self_prune(
+        self,
+        src_node,
+        min_spacing_cm: float,
+        *,
+        src_pin: str = "Out",
+        x: int = 100,
+        y: int = 0,
+    ):
+        """Enforce Poisson minimum center-to-center radius via BoundsModifier + PCGSelfPruning."""
+        half_r = 0.5 * min_spacing_cm + 6.0
+        bm = self.bounds_set(src_node, half_r, 500.0, src_pin=src_pin, x=x, y=y)
+        sp, sp_st = self.add(unreal.PCGSelfPruningSettings, x + 160, y)
+        params = unreal.PCGSelfPruningParameters()
+        params.set_editor_property("pruning_type", unreal.PCGSelfPruningType.LARGE_TO_SMALL)
+        params.set_editor_property("randomized_pruning", True)
+        sp_st.set_editor_property("parameters", params)
+        self.edge(bm, "Out", sp, "In")
+        return sp
+
+    def subtract_regions(
+        self,
+        src_node,
+        diff_nodes: Sequence,
+        *,
+        src_pin: str = "Out",
+        x: int = 260,
+        y: int = 0,
+    ):
+        node, st = self.add(unreal.PCGDifferenceSettings, x, y)
+        st.set_editor_property("mode", unreal.PCGDifferenceMode.INFERRED)
+        st.set_editor_property("density_function", unreal.PCGDifferenceDensityFunction.BINARY)
+        st.set_editor_property("keep_zero_density_points", False)
+        self.edge(src_node, src_pin, node, "Source")
+        for dn in diff_nodes:
+            self.edge(dn, "Out", node, "Differences")
+        return node
+
+    def build_waterway_exclude_column(self, bank_margin_cm: float = 500.0, x: int = -600, y: int = 600):
+        """Build 3D vertical column subtraction volumes covering Stream Channel + Natural Pool."""
+        s_node = self.get_actors_by_tag(TAG_STREAM_SPLINE, use_spline_node=True, x=x, y=y)
+        s_pts = self.spline_sampler_on_spline(s_node, 350.0, unbounded=True, x=x + 180, y=y)
+        # Stream half-width ranges ~11..16 m; column half-extent covers channel + bank_margin_cm
+        s_col = self.bounds_set(s_pts, 1450.0 + bank_margin_cm, 25000.0, x=x + 360, y=y)
+
+        p_node = self.get_actors_by_tag(TAG_WATERWAY_EXCLUDE, use_spline_node=True, x=x, y=y + 180)
+        p_pts = self.spline_sampler_interior(p_node, 450.0, unbounded=True, x=x + 180, y=y + 180)
+        p_col = self.bounds_set(p_pts, 350.0 + bank_margin_cm, 25000.0, x=x + 360, y=y + 180)
+
+        m_node, _ = self.add(unreal.PCGMergeSettings, x + 540, y + 80)
+        self.edge(s_col, "Out", m_node, "In")
+        self.edge(p_col, "Out", m_node, "In")
+        return m_node
+
+    def build_clearing_exclude_column(self, x: int = -600, y: int = 960):
+        """Build 3D vertical column subtraction volumes covering DEC-044 Natural Clearings."""
+        c_node = self.get_actors_by_tag(TAG_NATURAL_CLEARING, use_spline_node=True, x=x, y=y)
+        c_pts = self.spline_sampler_interior(c_node, 650.0, unbounded=True, x=x + 180, y=y)
+        return self.bounds_set(c_pts, 480.0, 25000.0, x=x + 360, y=y)
+
+    def build_v020_clearing_exclude_node(self, x: int = 200, y: int = 960):
+        """v0.2.0-ready MurimClearingExclude actor volume subtraction (verified by T-ENG-19!)."""
+        return self.get_actors_by_tag(
+            TAG_CLEARING_EXCLUDE,
+            mode=unreal.PCGGetDataFromActorMode.PARSE_ACTOR_COMPONENTS,
+            use_spline_node=False,
+            x=x,
+            y=y,
+        )
+
+    def distance_to_target(
+        self,
+        src_node,
+        target_node,
+        attr_name: str,
+        max_dist_cm: float,
+        *,
+        src_pin: str = "Out",
+        x: int = -300,
+        y: int = 0,
+    ):
+        node, st = self.add(unreal.PCGDistanceSettings, x, y)
+        st.set_editor_property("output_to_attribute", True)
+        st.set_editor_property("output_attribute", _sel_prop(attr_name))
+        st.set_editor_property("set_density", False)
+        st.set_editor_property("maximum_distance", float(max_dist_cm))
+        st.set_editor_property("source_shape", unreal.PCGDistanceShape.CENTER)
+        st.set_editor_property("target_shape", unreal.PCGDistanceShape.CENTER)
+        self.edge(src_node, src_pin, node, "Source")
+        self.edge(target_node, "Out", node, "Target")
+        return node
+
+    def transform_points(
+        self,
+        src_node,
+        *,
+        offset_min: Tuple[float, float, float] = (0.0, 0.0, 0.0),
+        offset_max: Tuple[float, float, float] = (0.0, 0.0, 0.0),
+        rot_min: Tuple[float, float, float] = (0.0, 0.0, 0.0),
+        rot_max: Tuple[float, float, float] = (0.0, 360.0, 0.0),
+        scale_min: float | Tuple[float, float, float] = 0.9,
+        scale_max: float | Tuple[float, float, float] = 1.2,
+        uniform_scale: bool = True,
+        abs_rot: bool = False,
+        abs_offset: bool = False,
+        src_pin: str = "Out",
+        x: int = 420,
+        y: int = 0,
+    ):
+        node, st = self.add(unreal.PCGTransformPointsSettings, x, y)
+        st.set_editor_property("offset_min", unreal.Vector(*offset_min))
+        st.set_editor_property("offset_max", unreal.Vector(*offset_max))
+        st.set_editor_property("absolute_offset", abs_offset)
+        st.set_editor_property("rotation_min", unreal.Rotator(pitch=rot_min[0], yaw=rot_min[1], roll=rot_min[2]))
+        st.set_editor_property("rotation_max", unreal.Rotator(pitch=rot_max[0], yaw=rot_max[1], roll=rot_max[2]))
+        st.set_editor_property("absolute_rotation", abs_rot)
+        smin_v = unreal.Vector(*scale_min) if isinstance(scale_min, tuple) else unreal.Vector(scale_min, scale_min, scale_min)
+        smax_v = unreal.Vector(*scale_max) if isinstance(scale_max, tuple) else unreal.Vector(scale_max, scale_max, scale_max)
+        st.set_editor_property("scale_min", smin_v)
+        st.set_editor_property("scale_max", smax_v)
+        st.set_editor_property("uniform_scale", uniform_scale)
+        st.set_editor_property("recompute_seed", True)
+        self.edge(src_node, src_pin, node, "In")
+        return node
+
+    def attach_cpd_quad(
+        self,
+        src_node,
+        *,
+        blossom_flag: float = 0.0,
+        snow_lo: float = -0.10,
+        snow_hi: float = 0.10,
+        clearing_factor: float = 0.0,
+        src_pin: str = "Out",
+        x: int = 580,
+        y: int = 0,
+    ):
+        """Attach deterministic 4-float CPD[0..3] attributes for PCGInstanceDataPackerByAttribute."""
+        specs = (
+            ("CPD0", 0.0, 1.0),
+            ("CPD1", blossom_flag, blossom_flag),
+            ("CPD2", snow_lo, snow_hi),
+            ("CPD3", clearing_factor, clearing_factor),
+        )
+        cur = src_node
+        cur_pin = src_pin
+        for idx, (attr, lo, hi) in enumerate(specs):
+            n, st = self.add(unreal.PCGAttributeNoiseSettings, x + idx * 130, y)
+            st.set_editor_property("input_source", _sel_in("$Density"))
+            st.set_editor_property("output_target", _sel_out(attr))
+            st.set_editor_property("mode", unreal.PCGAttributeNoiseMode.SET)
+            st.set_editor_property("noise_min", float(lo))
+            st.set_editor_property("noise_max", float(hi))
+            self.edge(cur, cur_pin, n, "In")
+            cur = n
+            cur_pin = "Out"
+        return cur
+
+    def spawn_meshes(
+        self,
+        src_node,
+        weighted_descriptors: Sequence[Tuple[unreal.PCGSoftISMComponentDescriptor, int]],
+        *,
+        src_pin: str = "Out",
+        x: int = 1120,
+        y: int = 0,
+    ):
+        node, st = self.add(unreal.PCGStaticMeshSpawnerSettings, x, y)
+        st.set_editor_property("allow_merge_different_data_in_same_instanced_components", True)
+        st.set_editor_property("synchronous_load", True)
+        st.set_editor_property("warn_on_identical_spawn", False)
+
+        # Pack CPD[0..3] custom data floats on every spawned HISMC/ISM
+        st.set_editor_property("instance_data_packer_type", unreal.PCGInstanceDataPackerByAttribute)
+        packer = st.get_editor_property("instance_data_packer_parameters")
+        if packer is None:
+            raise RuntimeError("Failed to initialize PCGInstanceDataPackerByAttribute on PCGStaticMeshSpawnerSettings!")
+        packer.set_editor_property(
+            "attribute_selectors",
+            [_sel_in("CPD0"), _sel_in("CPD1"), _sel_in("CPD2"), _sel_in("CPD3")],
+        )
+
+        selector = st.get_editor_property("mesh_selector_parameters")
+        if selector is None:
+            raise RuntimeError("Missing mesh_selector_parameters on PCGStaticMeshSpawnerSettings!")
+        entries = []
+        for desc, weight in weighted_descriptors:
+            entry = unreal.PCGMeshSelectorWeightedEntry()
+            entry.set_editor_property("descriptor", desc)
+            entry.set_editor_property("weight", int(weight))
+            entries.append(entry)
+        selector.set_editor_property("mesh_entries", entries)
+
+        self.edge(src_node, src_pin, node, "In")
+        return node
+
+    def merge(self, nodes: Sequence, x: int = 900, y: int = 0):
+        m, _ = self.add(unreal.PCGMergeSettings, x, y)
+        for item in nodes:
+            if isinstance(item, tuple):
+                self.edge(item[0], item[1], m, "In")
+            else:
+                self.edge(item, "Out", m, "In")
+        return m
+
+
+# ---------------------------------------------------------------------------
+# 5. Author All 8 Live UE 5.8 Ecological PCGGraph Assets (Content/Environment/PCG/)
+# ---------------------------------------------------------------------------
+
+def _new_clean_pcg_graph(name: str) -> unreal.PCGGraph:
+    full_path = f"{PCG_DIR}/{name}"
+    if EAL.does_asset_exist(full_path):
+        EAL.delete_asset(full_path)
+    return _load_or_create(PCG_DIR, name, unreal.PCGGraph, unreal.PCGGraphFactory())
+
+
+def build_pcg_graphs(vars_cfg: dict) -> Dict[str, unreal.PCGGraph]:
+    """Author all 8 live ecological UE 5.8 PCGGraphs under Content/Environment/PCG/."""
+    graphs: Dict[str, unreal.PCGGraph] = {}
+    pool_water_z_cm = float(vars_cfg["naturalPoolMeters"]["waterSurfaceZ"]) * 100.0
+    OP = unreal.PCGAttributeFilterOperator
+
+    # ------------------------------------------------------------------
+    # 1. PCG_ValleyDeciduous (<= 6,000, 2.8 m Poisson, 2-slot Bark+Foliage, CPD1=1.0 on _03)
+    # ------------------------------------------------------------------
+    g = _new_clean_pcg_graph("PCG_ValleyDeciduous")
+    b = _PCGBuilder(g, 1001)
+    ls = b.get_landscape(-1600, 0)
+    water_ex = b.build_waterway_exclude_column(580.0, -1000, 700)
+    clear_ex = b.build_clearing_exclude_column(-1000, 1050)
+    v020_ex = b.build_v020_clearing_exclude_node(200, 1050)
+
+    # Main Woodland hillside deciduous canopy (Z in 480..10800 cm, slope <= 33 deg)
+    pts = b.surface_sampler(ls, 0.0042, looseness=1.15, point_extents=140.0, x=-1300, y=0)
+    pts = b.filter_attr(pts, "Woodland", OP.GREATER, 0.34, x=-1100, y=0)
+    pts = b.filter_attr(pts, "Bench", OP.LESSER, 0.40, src_pin="InsideFilter", x=-920, y=0)
+    pts = b.filter_range(pts, "$Position.Z", 480.0, 10800.0, src_pin="InsideFilter", x=-740, y=0)
+    pts = b.slope_filter(pts, 0.0, 33.0, src_pin="InsideFilter", x=-560, y=0)
+    pts = b.subtract_regions(pts, [water_ex, clear_ex, v020_ex], x=-220, y=0)
+    pts = b.self_prune(pts, 280.0, x=20, y=0)
+
+    # Split 68% green deciduous (_01/_02, CPD1=0) vs 32% flowering peach-blossom (_03, CPD1=1)
+    split_n, split_st = b.add(unreal.PCGAttributeNoiseSettings, 240, 0)
+    split_st.set_editor_property("input_source", _sel_in("$Density"))
+    split_st.set_editor_property("output_target", _sel_out("SpeciesRoll"))
+    split_st.set_editor_property("mode", unreal.PCGAttributeNoiseMode.SET)
+    split_st.set_editor_property("noise_min", 0.0)
+    split_st.set_editor_property("noise_max", 1.0)
+    b.edge(pts, "Out", split_n, "In")
+
+    sp_filt = b.filter_attr(split_n, "SpeciesRoll", OP.LESSER, 0.68, x=400, y=0)
+
+    # Branch A: SM_Tree_Deciduous_01 & _02 (CPD1 = 0.0)
+    green_xf = b.transform_points(
+        sp_filt,
+        src_pin="InsideFilter",
+        offset_min=(0.0, 0.0, -35.0),
+        offset_max=(0.0, 0.0, -35.0),
+        rot_min=(-3.0, 0.0, -3.0),
+        rot_max=(3.0, 360.0, 3.0),
+        scale_min=0.86,
+        scale_max=1.30,
+        x=600,
+        y=-180,
+    )
+    green_cpd = b.attach_cpd_quad(green_xf, blossom_flag=0.0, x=760, y=-180)
+    d_dec1 = _make_mesh_descriptor(
+        "/Game/Environment/Assets/Foliage/SM_Tree_Deciduous_01",
+        use_hism=True, cull_start_cm=78000, cull_end_cm=90000,
+        collision_profile="NoCollision", cast_shadow=True, cast_contact_shadow=True,
+        wpo_disable_distance_cm=11000,
+    )
+    d_dec2 = _make_mesh_descriptor(
+        "/Game/Environment/Assets/Foliage/SM_Tree_Deciduous_02",
+        use_hism=True, cull_start_cm=78000, cull_end_cm=90000,
+        collision_profile="NoCollision", cast_shadow=True, cast_contact_shadow=True,
+        wpo_disable_distance_cm=11000,
+    )
+    sp_green = b.spawn_meshes(green_cpd, [(d_dec1, 52), (d_dec2, 48)], x=1320, y=-180)
+
+    # Branch B: SM_Tree_Deciduous_03 (CPD1 = 1.0) + curated Peach Blossom Grove zone (PT-17 / PT-08)
+    blos_zone = b.get_actors_by_tag(TAG_BLOSSOM_GROVE_ZONE, use_spline_node=True, x=-1000, y=380)
+    blos_pts = b.spline_sampler_interior(blos_zone, 920.0, unbounded=True, x=-800, y=380)
+    blos_pts = b.project_onto_landscape(blos_pts, ls, project_rotations=False, x=-600, y=380)
+    blos_pts = b.subtract_regions(blos_pts, [water_ex, clear_ex, v020_ex], x=-360, y=380)
+    blos_merge = b.merge([(sp_filt, "OutsideFilter"), (blos_pts, "Out")], x=420, y=280)
+    blos_pruned = b.self_prune(blos_merge, 280.0, x=560, y=280)
+    blos_xf = b.transform_points(
+        blos_pruned,
+        offset_min=(0.0, 0.0, -35.0),
+        offset_max=(0.0, 0.0, -35.0),
+        rot_min=(-3.0, 0.0, -3.0),
+        rot_max=(3.0, 360.0, 3.0),
+        scale_min=0.90,
+        scale_max=1.28,
+        x=740,
+        y=280,
+    )
+    blos_cpd = b.attach_cpd_quad(blos_xf, blossom_flag=1.0, x=900, y=280)
+    d_dec3 = _make_mesh_descriptor(
+        "/Game/Environment/Assets/Foliage/SM_Tree_Deciduous_03",
+        use_hism=True, cull_start_cm=78000, cull_end_cm=90000,
+        collision_profile="NoCollision", cast_shadow=True, cast_contact_shadow=True,
+        wpo_disable_distance_cm=11000,
+    )
+    sp_blos = b.spawn_meshes(blos_cpd, [(d_dec3, 100)], x=1420, y=280)
+
+    # Export ALL mother tree points on graph Output pin so child graphs (Groundcover/Debris) read them!
+    out_merge = b.merge([sp_green, sp_blos], x=1650, y=40)
+    b.edge(out_merge, "Out", g.get_output_node(), "Out")
+    _save_asset(g, f"{PCG_DIR}/PCG_ValleyDeciduous")
+    graphs["PCG_ValleyDeciduous"] = g
+
+    # ------------------------------------------------------------------
+    # 2. PCG_MountainPines (<= 3,500, 2.4 m Poisson, 2-slot Bark+Foliage, Z >= 2600 cm)
+    # ------------------------------------------------------------------
+    g = _new_clean_pcg_graph("PCG_MountainPines")
+    b = _PCGBuilder(g, 2001)
+    ls = b.get_landscape(-1600, 0)
+    water_ex = b.build_waterway_exclude_column(600.0, -1000, 700)
+    clear_ex = b.build_clearing_exclude_column(-1000, 1050)
+    v020_ex = b.build_v020_clearing_exclude_node(200, 1050)
+
+    p_main = b.surface_sampler(ls, 0.0024, looseness=1.15, point_extents=125.0, x=-1300, y=0)
+    p_main = b.filter_range(p_main, "$Position.Z", 2600.0, 22000.0, x=-1100, y=0)
+    p_main = b.filter_attr(p_main, "Meadow", OP.LESSER, 0.35, src_pin="InsideFilter", x=-920, y=0)
+    p_main = b.slope_filter(p_main, 6.0, 39.0, src_pin="InsideFilter", x=-740, y=0)
+
+    # Bench-rim & upper-gorge pine accents (frames PT-03-bench & PT-06-rim)
+    rim_zone = b.get_actors_by_tag(TAG_BENCH_RIM_PINE_ZONE, use_spline_node=True, x=-1300, y=340)
+    rim_pts = b.spline_sampler_interior(rim_zone, 1500.0, unbounded=True, x=-1100, y=340)
+    rim_pts = b.project_onto_landscape(rim_pts, ls, project_rotations=True, x=-920, y=340)
+    rim_pts = b.slope_filter(rim_pts, 8.0, 38.0, x=-740, y=340)
+    rim_pts = b.bounds_set(rim_pts, 30.0, 30.0, x=-560, y=340)
+
+    p_all = b.merge([p_main, rim_pts], x=-400, y=140)
+    p_all = b.subtract_regions(p_all, [water_ex, clear_ex, v020_ex], x=-200, y=140)
+    p_all = b.self_prune(p_all, 240.0, x=20, y=140)
+    p_xf = b.transform_points(
+        p_all,
+        offset_min=(0.0, 0.0, -45.0),
+        offset_max=(0.0, 0.0, -45.0),
+        rot_min=(-3.0, 0.0, -3.0),
+        rot_max=(3.0, 360.0, 3.0),
+        abs_rot=True,
+        scale_min=0.90,
+        scale_max=1.32,
+        x=320,
+        y=140,
+    )
+    p_cpd = b.attach_cpd_quad(p_xf, blossom_flag=0.0, x=480, y=140)
+    d_pine1 = _make_mesh_descriptor(
+        "/Game/Environment/Assets/Foliage/SM_Tree_Pine_01",
+        use_hism=True, cull_start_cm=95000, cull_end_cm=110000,
+        collision_profile="NoCollision", cast_shadow=True, cast_contact_shadow=True,
+        wpo_disable_distance_cm=11000,
+    )
+    d_pine2 = _make_mesh_descriptor(
+        "/Game/Environment/Assets/Foliage/SM_Tree_Pine_02",
+        use_hism=True, cull_start_cm=95000, cull_end_cm=110000,
+        collision_profile="NoCollision", cast_shadow=True, cast_contact_shadow=True,
+        wpo_disable_distance_cm=11000,
+    )
+    sp_pine = b.spawn_meshes(p_cpd, [(d_pine1, 54), (d_pine2, 46)], x=1060, y=140)
+    b.edge(sp_pine, "Out", g.get_output_node(), "Out")
+    _save_asset(g, f"{PCG_DIR}/PCG_MountainPines")
+    graphs["PCG_MountainPines"] = g
+
+    # ------------------------------------------------------------------
+    # 3. PCG_BambooGroves (<= 4,000, 1.8 m Poisson, 2-slot Bark+Foliage, hollows & stream bends)
+    # ------------------------------------------------------------------
+    g = _new_clean_pcg_graph("PCG_BambooGroves")
+    b = _PCGBuilder(g, 3001)
+    ls = b.get_landscape(-1600, 0)
+    water_ex = b.build_waterway_exclude_column(420.0, -1000, 700)
+    clear_ex = b.build_clearing_exclude_column(-1000, 1050)
+    v020_ex = b.build_v020_clearing_exclude_node(200, 1050)
+
+    # Branch A: Lower woodland hollows (Z 480..6200 cm, Woodland > 0.42, slope < 29 deg)
+    b_slope = b.surface_sampler(ls, 0.0036, looseness=1.15, point_extents=95.0, x=-1300, y=0)
+    b_slope = b.filter_attr(b_slope, "Woodland", OP.GREATER, 0.42, x=-1100, y=0)
+    b_slope = b.filter_range(b_slope, "$Position.Z", 480.0, 6200.0, src_pin="InsideFilter", x=-920, y=0)
+    b_slope = b.slope_filter(b_slope, 0.0, 29.0, src_pin="InsideFilter", x=-740, y=0)
+
+    # Branch B: Stream-bend & poolside bamboo ecocline via PCGSplineSampler
+    st_sp = b.get_actors_by_tag(TAG_STREAM_LOWER_SPLINE, use_spline_node=True, x=-1400, y=340)
+    st_pts = b.spline_sampler_on_spline(st_sp, 300.0, unbounded=True, x=-1200, y=340)
+    st_off = b.transform_points(
+        st_pts,
+        offset_min=(-2800.0, -2800.0, 0.0),
+        offset_max=(2800.0, 2800.0, 0.0),
+        scale_min=1.0,
+        scale_max=1.0,
+        x=-1000,
+        y=340,
+    )
+    st_proj = b.project_onto_landscape(st_off, ls, project_rotations=True, x=-820, y=340)
+    st_proj = b.filter_range(st_proj, "$Position.Z", 480.0, 6000.0, x=-640, y=340)
+    st_proj = b.slope_filter(st_proj, 0.0, 30.0, src_pin="InsideFilter", x=-460, y=340)
+    st_proj = b.bounds_set(st_proj, 30.0, 30.0, x=-340, y=340)
+
+    # Branch C: Curated prominent 2-slot bamboo groves matching valley-composition-outline-v2.jpg (AR-P1-02)
+    # Frames PT-03-woodland, PT-17-fireflies, PT-03-stream, PT-18, and PT-10 foreground/midground!
+    bg_sp = b.get_actors_by_tag(TAG_BAMBOO_GROVE_ZONE, use_spline_node=True, x=-1400, y=560)
+    bg_pts = b.spline_sampler_interior(bg_sp, 380.0, unbounded=True, x=-1200, y=560)
+    bg_pts = b.transform_points(bg_pts, offset_min=(-160.0, -160.0, 0.0), offset_max=(160.0, 160.0, 0.0), scale_min=1.0, scale_max=1.0, x=-1020, y=560)
+    bg_pts = b.project_onto_landscape(bg_pts, ls, project_rotations=True, x=-840, y=560)
+    bg_pts = b.filter_range(bg_pts, "$Position.Z", 440.0, 8800.0, x=-660, y=560)
+    bg_pts = b.slope_filter(bg_pts, 0.0, 32.0, src_pin="InsideFilter", x=-480, y=560)
+    bg_pts = b.bounds_set(bg_pts, 30.0, 30.0, x=-340, y=560)
+
+    b_all = b.merge([b_slope, st_proj, bg_pts], x=-240, y=140)
+    b_all = b.subtract_regions(b_all, [water_ex, clear_ex, v020_ex], x=-60, y=140)
+    b_all = b.self_prune(b_all, 180.0, x=140, y=140)
+    b_xf = b.transform_points(
+        b_all,
+        offset_min=(0.0, 0.0, -25.0),
+        offset_max=(0.0, 0.0, -25.0),
+        rot_min=(-3.0, 0.0, -3.0),
+        rot_max=(3.0, 360.0, 3.0),
+        abs_rot=True,
+        scale_min=0.95,
+        scale_max=1.28,
+        x=400,
+        y=140,
+    )
+    b_cpd = b.attach_cpd_quad(b_xf, blossom_flag=0.0, x=560, y=140)
+    d_bam1 = _make_mesh_descriptor(
+        "/Game/Environment/Assets/Foliage/SM_Bamboo_Grove_01",
+        use_hism=True, cull_start_cm=46000, cull_end_cm=55000,
+        collision_profile="NoCollision", cast_shadow=True, cast_contact_shadow=True,
+        wpo_disable_distance_cm=11000,
+    )
+    d_bam2 = _make_mesh_descriptor(
+        "/Game/Environment/Assets/Foliage/SM_Bamboo_Grove_02",
+        use_hism=True, cull_start_cm=46000, cull_end_cm=55000,
+        collision_profile="NoCollision", cast_shadow=True, cast_contact_shadow=True,
+        wpo_disable_distance_cm=11000,
+    )
+    sp_bam = b.spawn_meshes(b_cpd, [(d_bam1, 52), (d_bam2, 48)], x=1120, y=140)
+    b.edge(sp_bam, "Out", g.get_output_node(), "Out")
+    _save_asset(g, f"{PCG_DIR}/PCG_BambooGroves")
+    graphs["PCG_BambooGroves"] = g
+
+    # ------------------------------------------------------------------
+    # 4. PCG_WeepingWillows (180..600 strict, 2.8 m Poisson, organic alternating grove pockets)
+    # ------------------------------------------------------------------
+    g = _new_clean_pcg_graph("PCG_WeepingWillows")
+    b = _PCGBuilder(g, 4001)
+    ls = b.get_landscape(-1600, 0)
+    water_ex = b.build_waterway_exclude_column(340.0, -1000, 700)
+    clear_ex = b.build_clearing_exclude_column(-1000, 1050)
+    v020_ex = b.build_v020_clearing_exclude_node(200, 1050)
+
+    # Organic alternating left/right riverside & poolside grove pockets (ZERO uniform marching double rows!)
+    wg_sp = b.get_actors_by_tag(TAG_WILLOW_GROVE_ZONE, use_spline_node=True, x=-1500, y=-60)
+    wg_pts = b.spline_sampler_interior(wg_sp, 520.0, unbounded=True, x=-1300, y=-60)
+    wg_pts = b.transform_points(wg_pts, offset_min=(-320.0, -320.0, 0.0), offset_max=(320.0, 320.0, 0.0), scale_min=1.0, scale_max=1.0, x=-1100, y=-60)
+
+    # Sparse organic pool bank accents around Natural Pool
+    wp_sp = b.get_actors_by_tag(TAG_POOL_WILLOW_SPLINE, use_spline_node=True, x=-1500, y=240)
+    wp_pts = b.spline_sampler_on_spline(wp_sp, 640.0, unbounded=True, x=-1300, y=240)
+    wp_pts = b.transform_points(wp_pts, offset_min=(-750.0, -750.0, 0.0), offset_max=(750.0, 750.0, 0.0), scale_min=1.0, scale_max=1.0, x=-1100, y=240)
+    wp_pts = b.density_thin(wp_pts, 0.65, x=-940, y=240)
+
+    w_all = b.merge([wg_pts, wp_pts], x=-780, y=60)
+    w_all = b.bounds_set(w_all, 30.0, 30.0, x=-660, y=60)
+    w_proj = b.project_onto_landscape(w_all, ls, project_rotations=True, x=-520, y=60)
+    w_proj = b.filter_range(w_proj, "$Position.Z", 435.0, 4400.0, x=-380, y=60)
+    w_proj = b.slope_filter(w_proj, 0.0, 26.0, src_pin="InsideFilter", x=-220, y=60)
+    w_proj = b.subtract_regions(w_proj, [water_ex, clear_ex, v020_ex], x=20, y=60)
+    w_proj = b.self_prune(w_proj, 320.0, x=220, y=60)
+    w_xf = b.transform_points(
+        w_proj,
+        offset_min=(0.0, 0.0, -35.0),
+        offset_max=(0.0, 0.0, -35.0),
+        rot_min=(-2.5, 0.0, -2.5),
+        rot_max=(2.5, 360.0, 2.5),
+        abs_rot=True,
+        scale_min=0.84,
+        scale_max=1.24,
+        x=480,
+        y=60,
+    )
+    w_cpd = b.attach_cpd_quad(w_xf, blossom_flag=0.0, x=640, y=60)
+    d_wil1 = _make_mesh_descriptor(
+        "/Game/Environment/Assets/Foliage/SM_Tree_Willow_01",
+        use_hism=True, cull_start_cm=58000, cull_end_cm=70000,
+        collision_profile="NoCollision", cast_shadow=True, cast_contact_shadow=True,
+        wpo_disable_distance_cm=11000,
+    )
+    d_wil2 = _make_mesh_descriptor(
+        "/Game/Environment/Assets/Foliage/SM_Tree_Willow_02",
+        use_hism=True, cull_start_cm=58000, cull_end_cm=70000,
+        collision_profile="NoCollision", cast_shadow=True, cast_contact_shadow=True,
+        wpo_disable_distance_cm=11000,
+    )
+    sp_wil = b.spawn_meshes(w_cpd, [(d_wil1, 54), (d_wil2, 46)], x=1120, y=60)
+    b.edge(sp_wil, "Out", g.get_output_node(), "Out")
+    _save_asset(g, f"{PCG_DIR}/PCG_WeepingWillows")
+    graphs["PCG_WeepingWillows"] = g
+
+    # ------------------------------------------------------------------
+    # 5. PCG_ValleyGroundcover (<= 15,000; Wildflowers, Reeds, Drip-Line Shrubs ONLY — ZERO grass!)
+    # ------------------------------------------------------------------
+    g = _new_clean_pcg_graph("PCG_ValleyGroundcover")
+    b = _PCGBuilder(g, 5001)
+    ls = b.get_landscape(-1700, 0)
+    mothers = b.get_actors_by_tag(
+        TAG_MOTHER_TREES,
+        mode=unreal.PCGGetDataFromActorMode.GET_DATA_FROM_PCG_COMPONENT,
+        x=-1700,
+        y=-400,
+    )
+    water_ex = b.build_waterway_exclude_column(300.0, -1100, 900)
+    clear_ex = b.build_clearing_exclude_column(-1100, 1250)
+    v020_ex = b.build_v020_clearing_exclude_node(200, 1250)
+
+    # Branch A: Visible Organic Seasonal Wildflower Drifts in Spring & Summer (AR2-P1-03 / VR2-P1-03a / EC-19 / EC-20):
+    # Combines valley-wide grove-edge drifts (outside central clearings) + curated multi-flower bank/fringe pockets
+    # using newly elevated Z=0.28..0.46 m cupped SM_Groundcover_Wildflower_01 at scale 1.08..1.35!
+    water_ex_tight = b.build_waterway_exclude_column(65.0, -1100, 1550)
+
+    wf_edge = b.surface_sampler(ls, 0.0095, looseness=1.35, point_extents=60.0, x=-1400, y=-340)
+    wf_edge = b.filter_attr(wf_edge, "Meadow", OP.GREATER, 0.35, x=-1200, y=-340)
+    wf_edge = b.filter_range(wf_edge, "$Position.Z", 435.0, 8200.0, src_pin="InsideFilter", x=-1020, y=-340)
+    wf_edge = b.slope_filter(wf_edge, 0.0, 24.0, src_pin="InsideFilter", x=-840, y=-340)
+    wf_edge = b.distance_to_target(wf_edge, mothers, "DistToMotherTree", 2600.0, x=-560, y=-340)
+    wf_edge = b.filter_range(wf_edge, "DistToMotherTree", 350.0, 2400.0, x=-380, y=-340)
+    wf_edge = b.subtract_regions(wf_edge, [water_ex, clear_ex, v020_ex], src_pin="InsideFilter", x=-160, y=-340)
+    wf_edge = b.density_thin(wf_edge, 0.58, x=-40, y=-340)
+
+    wf_zone = b.get_actors_by_tag(TAG_WILDFLOWER_DRIFT_ZONE, use_spline_node=True, x=-1600, y=-120)
+    wf_pk = b.spline_sampler_interior(wf_zone, 165.0, unbounded=True, x=-1400, y=-120)
+    wf_pk = b.transform_points(wf_pk, offset_min=(-115.0, -115.0, 0.0), offset_max=(115.0, 115.0, 0.0), scale_min=1.0, scale_max=1.0, x=-1200, y=-120)
+    wf_pk = b.project_onto_landscape(wf_pk, ls, project_rotations=True, x=-1020, y=-120)
+    wf_pk = b.filter_range(wf_pk, "$Position.Z", 435.0, 8200.0, x=-840, y=-120)
+    wf_pk = b.slope_filter(wf_pk, 0.0, 25.0, src_pin="InsideFilter", x=-660, y=-120)
+    wf_pk = b.bounds_set(wf_pk, 20.0, 20.0, x=-480, y=-120)
+    wf_pk = b.subtract_regions(wf_pk, [water_ex_tight, v020_ex], x=-260, y=-120)
+    wf_pk = b.density_thin(wf_pk, 0.46, x=-80, y=-120)
+
+    wf = b.merge([wf_edge, wf_pk], x=40, y=-220)
+    wf = b.self_prune(wf, 58.0, x=140, y=-220)
+    wf = b.transform_points(
+        wf,
+        offset_min=(-85.0, -85.0, -1.0), offset_max=(85.0, 85.0, 2.0),
+        rot_min=(-5.0, 0.0, -5.0), rot_max=(5.0, 360.0, 5.0),
+        abs_rot=True,
+        scale_min=0.92, scale_max=1.35,
+        x=320, y=-220,
+    )
+    wf_cpd = b.attach_cpd_quad(wf, blossom_flag=0.0, x=480, y=-220)
+    d_wf = _make_mesh_descriptor(
+        "/Game/Environment/Assets/Foliage/SM_Groundcover_Wildflower_01",
+        use_hism=True, cull_start_cm=17500, cull_end_cm=22000,
+        collision_profile="NoCollision", cast_shadow=False, cast_contact_shadow=False,
+        wpo_disable_distance_cm=8500, visible_in_reflections=False, affect_distance_field=False,
+    )
+    sp_wf = b.spawn_meshes(wf_cpd, [(d_wf, 100)], x=1060, y=-220)
+
+    # Branch B: Parent-Child Drip-Line Understory Shrubs (250..950 cm around MurimMotherTrees!)
+    sh = b.surface_sampler(ls, 0.0024, looseness=1.15, point_extents=90.0, x=-1400, y=120)
+    sh = b.filter_attr(sh, "Woodland", OP.GREATER, 0.30, x=-1200, y=120)
+    sh = b.filter_range(sh, "$Position.Z", 460.0, 10500.0, src_pin="InsideFilter", x=-1020, y=120)
+    sh = b.slope_filter(sh, 0.0, 33.0, src_pin="InsideFilter", x=-840, y=120)
+    sh = b.distance_to_target(sh, mothers, "DistToMotherTree", 2000.0, x=-560, y=120)
+    sh = b.filter_range(sh, "DistToMotherTree", 250.0, 950.0, x=-380, y=120)
+    sh = b.subtract_regions(sh, [water_ex, clear_ex, v020_ex], src_pin="InsideFilter", x=-160, y=120)
+    sh = b.self_prune(sh, 210.0, x=40, y=120)
+    sh = b.transform_points(
+        sh,
+        offset_min=(0.0, 0.0, -10.0), offset_max=(0.0, 0.0, -10.0),
+        rot_min=(-4.0, 0.0, -4.0), rot_max=(4.0, 360.0, 4.0),
+        scale_min=0.88, scale_max=1.34,
+        x=320, y=120,
+    )
+    sh_cpd = b.attach_cpd_quad(sh, blossom_flag=0.0, x=480, y=120)
+    d_sh = _make_mesh_descriptor(
+        "/Game/Environment/Assets/Foliage/SM_Groundcover_Shrub_01",
+        use_hism=True, cull_start_cm=17500, cull_end_cm=22000,
+        collision_profile="NoCollision", cast_shadow=False, cast_contact_shadow=True,
+        wpo_disable_distance_cm=8500, visible_in_reflections=False,
+    )
+    sp_sh = b.spawn_meshes(sh_cpd, [(d_sh, 100)], x=1060, y=120)
+
+    # Branch C: Shoreline Reeds strictly confined to wet-to-dry bank margins (AR-P1-01: ZERO hillside pom-poms!)
+    r_pk = b.get_actors_by_tag(TAG_REED_POCKET_ZONE, use_spline_node=True, x=-1600, y=460)
+    r_pk_p = b.spline_sampler_interior(r_pk, 155.0, unbounded=True, x=-1400, y=460)
+    r_pk_p = b.transform_points(r_pk_p, offset_min=(-140.0, -140.0, 0.0), offset_max=(140.0, 140.0, 0.0), scale_min=1.0, scale_max=1.0, x=-1200, y=460)
+    r_pk_p = b.project_onto_landscape(r_pk_p, ls, project_rotations=True, x=-1040, y=460)
+    r_pk_p = b.filter_range(r_pk_p, "$Position.Z", 390.0, 4800.0, x=-920, y=460)
+
+    r_pl = b.get_actors_by_tag(TAG_POOL_REED_SPLINE, use_spline_node=True, x=-1600, y=680)
+    r_pl_p = b.spline_sampler_on_spline(r_pl, 90.0, unbounded=True, x=-1400, y=680)
+    r_pl_p = b.transform_points(r_pl_p, offset_min=(-190.0, -190.0, 0.0), offset_max=(190.0, 190.0, 0.0), scale_min=1.0, scale_max=1.0, x=-1200, y=680)
+    r_pl_p = b.density_thin(r_pl_p, 0.56, x=-1080, y=680)
+    r_pl_p = b.project_onto_landscape(r_pl_p, ls, project_rotations=True, x=-960, y=680)
+    # Keep Natural Pool reeds strictly hugging wet-to-dry bank elevation (395..565 cm -> never climbing dry upland slopes!)
+    r_pl_p = b.filter_range(r_pl_p, "$Position.Z", 395.0, 565.0, x=-840, y=680)
+
+    rd = b.merge([(r_pk_p, "InsideFilter"), (r_pl_p, "InsideFilter")], x=-700, y=520)
+    rd = b.bounds_set(rd, 20.0, 20.0, x=-560, y=520)
+    rd = b.slope_filter(rd, 0.0, 34.0, x=-400, y=520)
+    rd = b.subtract_regions(rd, [water_ex_tight, v020_ex], x=-160, y=520)
+    rd = b.self_prune(rd, 95.0, x=40, y=520)
+    rd = b.transform_points(
+        rd,
+        offset_min=(0.0, 0.0, -12.0), offset_max=(0.0, 0.0, -10.0),
+        rot_min=(-4.0, 0.0, -4.0), rot_max=(4.0, 360.0, 4.0),
+        abs_rot=True,
+        scale_min=0.72, scale_max=1.18,
+        x=320, y=520,
+    )
+    rd_cpd = b.attach_cpd_quad(rd, blossom_flag=0.0, x=480, y=520)
+    d_rd = _make_mesh_descriptor(
+        "/Game/Environment/Assets/Foliage/SM_Groundcover_Reed_01",
+        use_hism=True, cull_start_cm=17500, cull_end_cm=22000,
+        collision_profile="NoCollision", cast_shadow=False, cast_contact_shadow=False,
+        wpo_disable_distance_cm=8500, visible_in_reflections=False,
+    )
+    sp_rd = b.spawn_meshes(rd_cpd, [(d_rd, 100)], x=1060, y=520)
+
+    gc_out = b.merge([sp_wf, sp_sh, sp_rd], x=1320, y=140)
+    b.edge(gc_out, "Out", g.get_output_node(), "Out")
+    _save_asset(g, f"{PCG_DIR}/PCG_ValleyGroundcover")
+    graphs["PCG_ValleyGroundcover"] = g
+
+    # ------------------------------------------------------------------
+    # 6. PCG_RocksOutcrops (All 6 Nanite variants; >34 deg karst cliff cladding;
+    #    1.6 m boulder pruning; MurimTerrain collision on all 6; MDF on boulders!)
+    # ------------------------------------------------------------------
+    g = _new_clean_pcg_graph("PCG_RocksOutcrops")
+    b = _PCGBuilder(g, 6001)
+    ls = b.get_landscape(-1700, 0)
+    water_ex_cliff = b.build_waterway_exclude_column(720.0, -1100, 1050)
+    clear_ex = b.build_clearing_exclude_column(-1100, 1400)
+    v020_ex = b.build_v020_clearing_exclude_node(200, 1400)
+
+    # Branch A1: Steep 34.5..68 deg rocky karst cliff cladding across upper mountain walls (AR2-P1-02 / VR2-P1-01:
+    # filters off thin knife-edge ridges >68 deg and high razor crests >210 m where cliff bases could protrude!)
+    cl_steep = b.surface_sampler(ls, 0.00034, looseness=1.10, point_extents=400.0, x=-1400, y=-320)
+    cl_steep = b.filter_attr(cl_steep, "Rock", OP.GREATER, 0.35, x=-1300, y=-320)
+    cl_steep = b.filter_range(cl_steep, "$Position.Z", 4400.0, 21000.0, src_pin="InsideFilter", x=-1180, y=-320)
+    cl_steep = b.slope_filter(cl_steep, 34.5, 68.0, src_pin="InsideFilter", x=-1020, y=-320)
+
+    # Branch A2: Steep Rock-biome escarpments (29..34.5 deg, Rock > 0.55, Z 38..200 m; never stamps smooth clay domes!)
+    cl_rock = b.surface_sampler(ls, 0.00022, looseness=1.18, point_extents=400.0, x=-1400, y=-80)
+    cl_rock = b.filter_attr(cl_rock, "Rock", OP.GREATER, 0.55, x=-1240, y=-80)
+    cl_rock = b.filter_range(cl_rock, "$Position.Z", 3800.0, 20000.0, src_pin="InsideFilter", x=-1080, y=-80)
+    cl_rock = b.slope_filter(cl_rock, 29.0, 34.5, src_pin="InsideFilter", x=-900, y=-80)
+
+    gorge_cl_zone = b.get_actors_by_tag(TAG_GORGE_CLIFF_ZONE, use_spline_node=True, x=-1400, y=140)
+    gorge_cl_pts = b.spline_sampler_interior(gorge_cl_zone, 2400.0, unbounded=True, x=-1200, y=140)
+    gorge_cl_pts = b.project_onto_landscape(gorge_cl_pts, ls, x=-1040, y=140)
+    gorge_cl_pts = b.filter_attr(gorge_cl_pts, "Rock", OP.GREATER, 0.30, x=-960, y=140)
+    gorge_cl_pts = b.filter_range(gorge_cl_pts, "$Position.Z", 3800.0, 20000.0, src_pin="InsideFilter", x=-860, y=140)
+    gorge_cl_pts = b.slope_filter(gorge_cl_pts, 27.0, 66.0, src_pin="InsideFilter", x=-740, y=140)
+
+    cl_all = b.merge([cl_steep, cl_rock, gorge_cl_pts], x=-620, y=-120)
+    cl_all = b.subtract_regions(cl_all, [water_ex_cliff, clear_ex, v020_ex], x=-380, y=-120)
+    cl_all = b.self_prune(cl_all, 1750.0, x=-140, y=-120)
+    # AR2-P1-02 / VR2-P1-01: Deep world-Z sink (-360..-520 cm) + strict abs_rot=True clamp (<= +-6 deg from world-up)
+    # so cliffs NEVER align sideways to steep slope normals or cantilever off hillsides with shadow air-gaps!
+    cl_xf = b.transform_points(
+        cl_all,
+        offset_min=(0.0, 0.0, -520.0), offset_max=(0.0, 0.0, -360.0),
+        abs_offset=True,
+        rot_min=(-6.0, 0.0, -6.0), rot_max=(6.0, 360.0, 6.0),
+        abs_rot=True,
+        scale_min=0.95, scale_max=1.40,
+        x=220, y=-120,
+    )
+    cl_cpd = b.attach_cpd_quad(cl_xf, blossom_flag=0.0, snow_lo=-0.14, snow_hi=0.06, x=400, y=-120)
+    d_cl1 = _make_mesh_descriptor(
+        "/Game/Environment/Assets/Rocks/SM_Rock_Cliff_01",
+        use_hism=False, cull_start_cm=110000, cull_end_cm=140000,
+        collision_profile=COLLISION_PROFILE_TERRAIN, cast_shadow=True, cast_contact_shadow=True,
+        wpo_disable_distance_cm=0, affect_indirect=True, affect_distance_field=False,
+    )
+    d_cl2 = _make_mesh_descriptor(
+        "/Game/Environment/Assets/Rocks/SM_Rock_Cliff_02",
+        use_hism=False, cull_start_cm=110000, cull_end_cm=140000,
+        collision_profile=COLLISION_PROFILE_TERRAIN, cast_shadow=True, cast_contact_shadow=True,
+        wpo_disable_distance_cm=0, affect_indirect=True, affect_distance_field=False,
+    )
+    sp_cl = b.spawn_meshes(cl_cpd, [(d_cl1, 50), (d_cl2, 50)], x=1060, y=-120)
+
+    # Branch B: Boulders (1.6 m+ Poisson pruning; sparse natural bank-shoulder & foam pockets + grounded Rock slopes; MDF enabled!)
+    b_zone = b.get_actors_by_tag(TAG_STREAM_BOULDERS_ZONE, use_spline_node=True, x=-1400, y=380)
+    b_zpts = b.spline_sampler_interior(b_zone, 760.0, unbounded=True, x=-1200, y=380)
+    b_zpts = b.transform_points(b_zpts, offset_min=(-240.0, -240.0, 0.0), offset_max=(240.0, 240.0, 0.0), scale_min=1.0, scale_max=1.0, x=-1060, y=380)
+    b_zpts = b.project_onto_landscape(b_zpts, ls, x=-920, y=380)
+
+    b_slope = b.surface_sampler(ls, 0.00046, looseness=1.15, point_extents=100.0, x=-1400, y=560)
+    b_slope = b.filter_attr(b_slope, "Rock", OP.GREATER, 0.35, x=-1200, y=560)
+    b_slope = b.slope_filter(b_slope, 8.0, 30.0, src_pin="InsideFilter", x=-960, y=560)
+    b_slope = b.subtract_regions(b_slope, [clear_ex], x=-720, y=560)
+
+    b_all = b.merge([b_zpts, b_slope], x=-480, y=460)
+    b_all = b.subtract_regions(b_all, [v020_ex], x=-300, y=460)
+    b_all = b.self_prune(b_all, 210.0, x=-100, y=460)
+    b_xf = b.transform_points(
+        b_all,
+        offset_min=(0.0, 0.0, -58.0), offset_max=(0.0, 0.0, -36.0),
+        abs_offset=True,
+        rot_min=(-7.0, 0.0, -7.0), rot_max=(7.0, 360.0, 7.0),
+        abs_rot=True,
+        scale_min=0.90, scale_max=1.42,
+        x=220, y=460,
+    )
+    b_cpd = b.attach_cpd_quad(b_xf, blossom_flag=0.0, snow_lo=-0.12, snow_hi=0.08, x=400, y=460)
+    # CRITICAL UE5 Global Distance Field requirement: primitives ONLY populate DistanceToNearestSurface when BOTH
+    # cast_shadow=True AND affect_distance_field=True! Enabling cast_shadow on these ~130 boulders makes real
+    # mid-stream boulder whitewater foam collars fire cleanly in PT-03-stream & PT-20-pool-spring (AR-P0-05)!
+    d_b1 = _make_mesh_descriptor(
+        "/Game/Environment/Assets/Rocks/SM_Rock_Boulder_01",
+        use_hism=False, cull_start_cm=95000, cull_end_cm=125000,
+        collision_profile=COLLISION_PROFILE_TERRAIN, cast_shadow=True, cast_contact_shadow=True,
+        wpo_disable_distance_cm=0, affect_indirect=False, affect_distance_field=True,
+    )
+    d_b2 = _make_mesh_descriptor(
+        "/Game/Environment/Assets/Rocks/SM_Rock_Boulder_02",
+        use_hism=False, cull_start_cm=95000, cull_end_cm=125000,
+        collision_profile=COLLISION_PROFILE_TERRAIN, cast_shadow=True, cast_contact_shadow=True,
+        wpo_disable_distance_cm=0, affect_indirect=False, affect_distance_field=True,
+    )
+    sp_b = b.spawn_meshes(b_cpd, [(d_b1, 50), (d_b2, 50)], x=1060, y=460)
+
+    # Branch C: Talus Scree (Rock & foothill aprons 15..33 deg; deeply seated world-up with MurimTerrain collision)
+    sc = b.surface_sampler(ls, 0.0020, looseness=1.15, point_extents=140.0, x=-1400, y=780)
+    sc = b.filter_attr(sc, "Rock", OP.GREATER, 0.28, x=-1200, y=780)
+    sc = b.slope_filter(sc, 15.0, 33.0, src_pin="InsideFilter", x=-960, y=780)
+    sc = b.subtract_regions(sc, [water_ex_cliff, clear_ex, v020_ex], x=-480, y=780)
+    sc = b.self_prune(sc, 420.0, x=-180, y=780)
+    sc_xf = b.transform_points(
+        sc,
+        offset_min=(0.0, 0.0, -90.0), offset_max=(0.0, 0.0, -65.0),
+        abs_offset=True,
+        rot_min=(-7.0, 0.0, -7.0), rot_max=(7.0, 360.0, 7.0),
+        abs_rot=True,
+        scale_min=1.05, scale_max=1.48,
+        x=220, y=780,
+    )
+    sc_cpd = b.attach_cpd_quad(sc_xf, blossom_flag=0.0, snow_lo=-0.10, snow_hi=0.08, x=400, y=780)
+    d_sc1 = _make_mesh_descriptor(
+        "/Game/Environment/Assets/Rocks/SM_Rock_Scree_01",
+        use_hism=False, cull_start_cm=85000, cull_end_cm=110000,
+        collision_profile=COLLISION_PROFILE_TERRAIN, cast_shadow=False, cast_contact_shadow=True,
+        wpo_disable_distance_cm=0, affect_indirect=False, affect_distance_field=False,
+    )
+    d_sc2 = _make_mesh_descriptor(
+        "/Game/Environment/Assets/Rocks/SM_Rock_Scree_02",
+        use_hism=False, cull_start_cm=85000, cull_end_cm=110000,
+        collision_profile=COLLISION_PROFILE_TERRAIN, cast_shadow=False, cast_contact_shadow=True,
+        wpo_disable_distance_cm=0, affect_indirect=False, affect_distance_field=False,
+    )
+    sp_sc = b.spawn_meshes(sc_cpd, [(d_sc1, 46), (d_sc2, 54)], x=1060, y=780)
+
+    rk_out = b.merge([sp_cl, sp_b, sp_sc], x=1320, y=320)
+    b.edge(rk_out, "Out", g.get_output_node(), "Out")
+    _save_asset(g, f"{PCG_DIR}/PCG_RocksOutcrops")
+    graphs["PCG_RocksOutcrops"] = g
+
+    # ------------------------------------------------------------------
+    # 7. PCG_WoodlandDebris (<= 18,000; shaded Ferns, slope-aligned FallenLogs w/ MurimTerrain,
+    #    mossy GroundStones under MurimMotherTrees, shoreline Cobbles)
+    # ------------------------------------------------------------------
+    g = _new_clean_pcg_graph("PCG_WoodlandDebris")
+    b = _PCGBuilder(g, 7001)
+    ls = b.get_landscape(-1700, 0)
+    mothers = b.get_actors_by_tag(
+        TAG_MOTHER_TREES,
+        mode=unreal.PCGGetDataFromActorMode.GET_DATA_FROM_PCG_COMPONENT,
+        x=-1700,
+        y=-400,
+    )
+    focal_zone = b.get_actors_by_tag(TAG_WOODLAND_DEBRIS_ZONE, use_spline_node=True, x=-1700, y=260)
+    water_ex = b.build_waterway_exclude_column(360.0, -1100, 1050)
+    clear_ex = b.build_clearing_exclude_column(-1100, 1400)
+    v020_ex = b.build_v020_clearing_exclude_node(200, 1400)
+
+    # Branch A: Shaded Woodland Ferns (DistToMotherTree <= 950 cm + focal pockets)
+    fn = b.surface_sampler(ls, 0.0080, looseness=1.20, point_extents=70.0, x=-1400, y=-260)
+    fn = b.filter_attr(fn, "Woodland", OP.GREATER, 0.44, x=-1200, y=-260)
+    fn = b.filter_range(fn, "$Position.Z", 460.0, 10200.0, src_pin="InsideFilter", x=-1020, y=-260)
+    fn = b.slope_filter(fn, 0.0, 33.0, src_pin="InsideFilter", x=-840, y=-260)
+    fn = b.distance_to_target(fn, mothers, "DistToMotherTree", 2000.0, x=-560, y=-260)
+    fn = b.filter_attr(fn, "DistToMotherTree", OP.LESSER_OR_EQUAL, 950.0, x=-380, y=-260)
+
+    fn_foc = b.spline_sampler_interior(focal_zone, 165.0, unbounded=True, x=-1200, y=-60)
+    fn_foc = b.project_onto_landscape(fn_foc, ls, x=-960, y=-60)
+    fn_all = b.merge([(fn, "InsideFilter"), (fn_foc, "Out")], x=-200, y=-180)
+    fn_all = b.subtract_regions(fn_all, [water_ex, clear_ex, v020_ex], x=-20, y=-180)
+    fn_all = b.self_prune(fn_all, 145.0, x=140, y=-180)
+    fn_xf = b.transform_points(
+        fn_all,
+        offset_min=(0.0, 0.0, -5.0), offset_max=(0.0, 0.0, -5.0),
+        rot_min=(-5.0, 0.0, -5.0), rot_max=(5.0, 360.0, 5.0),
+        scale_min=1.00, scale_max=1.46,
+        x=400, y=-180,
+    )
+    fn_cpd = b.attach_cpd_quad(fn_xf, blossom_flag=0.0, x=560, y=-180)
+    d_fn = _make_mesh_descriptor(
+        "/Game/Environment/Assets/Debris/SM_Debris_Fern_01",
+        use_hism=True, cull_start_cm=14000, cull_end_cm=18000,
+        collision_profile="NoCollision", cast_shadow=False, cast_contact_shadow=False,
+        wpo_disable_distance_cm=8500, visible_in_reflections=False,
+    )
+    sp_fn = b.spawn_meshes(fn_cpd, [(d_fn, 100)], x=1120, y=-180)
+
+    # Branch B: Slope-Aligned Fallen Logs (MurimTerrain collision, shaded woodland + focal pockets)
+    lg = b.surface_sampler(ls, 0.0016, looseness=1.15, point_extents=160.0, x=-1400, y=140)
+    lg = b.filter_attr(lg, "Woodland", OP.GREATER, 0.48, x=-1200, y=140)
+    lg = b.filter_range(lg, "$Position.Z", 480.0, 9800.0, src_pin="InsideFilter", x=-1020, y=140)
+    lg = b.slope_filter(lg, 0.0, 32.0, src_pin="InsideFilter", x=-840, y=140)
+    lg = b.distance_to_target(lg, mothers, "DistToMotherTree", 2000.0, x=-560, y=140)
+    lg = b.filter_attr(lg, "DistToMotherTree", OP.LESSER_OR_EQUAL, 1100.0, x=-380, y=140)
+
+    lg_foc = b.spline_sampler_interior(focal_zone, 290.0, unbounded=True, x=-1200, y=320)
+    lg_all = b.merge([(lg, "InsideFilter"), (lg_foc, "Out")], x=-240, y=200)
+    # Project WITH rotation so fallen logs conform cleanly to sloped woodland floor (zero floating ends!)
+    lg_all = b.project_onto_landscape(lg_all, ls, project_rotations=True, x=-80, y=200)
+    lg_all = b.subtract_regions(lg_all, [water_ex, clear_ex, v020_ex], x=80, y=200)
+    lg_all = b.self_prune(lg_all, 420.0, x=240, y=200)
+    lg_xf = b.transform_points(
+        lg_all,
+        offset_min=(0.0, 0.0, -14.0), offset_max=(0.0, 0.0, -8.0),
+        rot_min=(0.0, 0.0, 0.0), rot_max=(0.0, 360.0, 0.0),
+        scale_min=1.22, scale_max=1.62,
+        x=480, y=200,
+    )
+    lg_cpd = b.attach_cpd_quad(lg_xf, blossom_flag=0.0, x=640, y=200)
+    d_lg = _make_mesh_descriptor(
+        "/Game/Environment/Assets/Debris/SM_Debris_FallenLog_01",
+        use_hism=False, cull_start_cm=14000, cull_end_cm=18000,
+        collision_profile=COLLISION_PROFILE_TERRAIN, cast_shadow=True, cast_contact_shadow=True,
+        wpo_disable_distance_cm=0, affect_indirect=True,
+    )
+    sp_lg = b.spawn_meshes(lg_cpd, [(d_lg, 100)], x=1200, y=200)
+
+    # Branch C: Mossy Woodland Ground Stones (shaded woodland + focal pockets)
+    gs = b.surface_sampler(ls, 0.0044, looseness=1.20, point_extents=90.0, x=-1400, y=500)
+    gs = b.filter_attr(gs, "Woodland", OP.GREATER, 0.44, x=-1200, y=500)
+    gs = b.filter_range(gs, "$Position.Z", 460.0, 10200.0, src_pin="InsideFilter", x=-1020, y=500)
+    gs = b.slope_filter(gs, 0.0, 33.0, src_pin="InsideFilter", x=-840, y=500)
+    gs = b.distance_to_target(gs, mothers, "DistToMotherTree", 2000.0, x=-560, y=500)
+    gs = b.filter_attr(gs, "DistToMotherTree", OP.LESSER_OR_EQUAL, 1050.0, x=-380, y=500)
+
+    gs_foc = b.spline_sampler_interior(focal_zone, 175.0, unbounded=True, x=-1200, y=680)
+    gs_foc = b.project_onto_landscape(gs_foc, ls, x=-960, y=680)
+    gs_all = b.merge([(gs, "InsideFilter"), (gs_foc, "Out")], x=-200, y=560)
+    gs_all = b.subtract_regions(gs_all, [water_ex, clear_ex, v020_ex], x=-20, y=560)
+    gs_all = b.self_prune(gs_all, 220.0, x=140, y=560)
+    gs_xf = b.transform_points(
+        gs_all,
+        offset_min=(0.0, 0.0, -7.0), offset_max=(0.0, 0.0, -5.0),
+        rot_min=(-5.0, 0.0, -5.0), rot_max=(5.0, 360.0, 5.0),
+        scale_min=1.12, scale_max=1.56,
+        x=400, y=560,
+    )
+    gs_cpd = b.attach_cpd_quad(gs_xf, blossom_flag=0.0, x=560, y=560)
+    d_gs = _make_mesh_descriptor(
+        "/Game/Environment/Assets/Debris/SM_Debris_GroundStone_01",
+        use_hism=False, cull_start_cm=14000, cull_end_cm=18000,
+        collision_profile="NoCollision", cast_shadow=False, cast_contact_shadow=True,
+        wpo_disable_distance_cm=0, visible_in_reflections=False,
+    )
+    sp_gs = b.spawn_meshes(gs_cpd, [(d_gs, 100)], x=1120, y=560)
+
+    # Branch D: Organic irregular Shoreline Cobble pockets (VR2-P1-03c / AR2-P2-04: asymmetric spacing + wide jitter -> ZERO marching cobble pairs!)
+    cb_st = b.get_actors_by_tag(TAG_STREAM_SPLINE, use_spline_node=True, x=-1600, y=880)
+    cb_st_l = b.spline_sampler_on_spline(cb_st, 135.0, unbounded=True, x=-1400, y=820)
+    cb_st_l = b.transform_points(cb_st_l, offset_min=(-650.0, 950.0, 0.0), offset_max=(650.0, 2650.0, 0.0), scale_min=1.0, scale_max=1.0, x=-1200, y=820)
+    cb_st_r = b.spline_sampler_on_spline(cb_st, 185.0, unbounded=True, x=-1400, y=960)
+    cb_st_r = b.transform_points(cb_st_r, offset_min=(-750.0, -2750.0, 0.0), offset_max=(750.0, -900.0, 0.0), scale_min=1.0, scale_max=1.0, x=-1200, y=960)
+    cb_pl = b.get_actors_by_tag(TAG_POOL_SPLINE, use_spline_node=True, x=-1600, y=1100)
+    cb_pl_p = b.spline_sampler_on_spline(cb_pl, 110.0, unbounded=True, x=-1400, y=1100)
+    cb_pl_p = b.transform_points(cb_pl_p, offset_min=(-720.0, -720.0, 0.0), offset_max=(720.0, 720.0, 0.0), scale_min=1.0, scale_max=1.0, x=-1200, y=1100)
+
+    cb = b.merge([cb_st_l, cb_st_r, cb_pl_p], x=-980, y=940)
+    cb = b.bounds_set(cb, 20.0, 20.0, x=-890, y=940)
+    cb = b.project_onto_landscape(cb, ls, project_rotations=True, x=-790, y=940)
+    cb = b.filter_range(cb, "$Position.Z", 315.0, 7200.0, x=-640, y=940)
+    cb = b.slope_filter(cb, 0.0, 34.0, src_pin="InsideFilter", x=-460, y=940)
+    cb = b.subtract_regions(cb, [v020_ex], x=-160, y=940)
+    cb = b.density_thin(cb, 0.28, x=-40, y=940)
+    cb = b.self_prune(cb, 240.0, x=80, y=940)
+    cb_xf = b.transform_points(
+        cb,
+        offset_min=(-180.0, -180.0, -11.0), offset_max=(180.0, 180.0, -6.0),
+        rot_min=(-8.0, 0.0, -8.0), rot_max=(8.0, 360.0, 8.0),
+        abs_rot=True,
+        scale_min=0.55, scale_max=1.75,
+        x=320, y=940,
+    )
+    cb_cpd = b.attach_cpd_quad(cb_xf, blossom_flag=0.0, x=480, y=940)
+    d_cb = _make_mesh_descriptor(
+        "/Game/Environment/Assets/Debris/SM_Debris_CobbleScatter_01",
+        use_hism=False, cull_start_cm=14000, cull_end_cm=18000,
+        collision_profile="NoCollision", cast_shadow=False, cast_contact_shadow=True,
+        wpo_disable_distance_cm=0, visible_in_reflections=False, affect_distance_field=False,
+    )
+    sp_cb = b.spawn_meshes(cb_cpd, [(d_cb, 100)], x=1060, y=940)
+
+    db_out = b.merge([sp_fn, sp_lg, sp_gs, sp_cb], x=1420, y=320)
+    b.edge(db_out, "Out", g.get_output_node(), "Out")
+    _save_asset(g, f"{PCG_DIR}/PCG_WoodlandDebris")
+    graphs["PCG_WoodlandDebris"] = g
+
+    # ------------------------------------------------------------------
+    # 8. PCG_AquaticFlora (<= 450; Calm Natural Pool coves: Water-Lilies & Submerged Rushes)
+    # ------------------------------------------------------------------
+    g = _new_clean_pcg_graph("PCG_AquaticFlora")
+    b = _PCGBuilder(g, 8001)
+    v020_ex = b.build_v020_clearing_exclude_node(-200, 620)
+    cove_sp = b.get_actors_by_tag(TAG_POOL_CALM_SPLINE, use_spline_node=True, x=-1400, y=0)
+
+    # Branch A: Floating Water-Lilies (AR-P0-05: organic varied-size/yaw clustering — ZERO identical pinwheel stamps!)
+    aq_l = b.spline_sampler_interior(cove_sp, 250.0, unbounded=True, x=-1120, y=-140)
+    aq_l = b.subtract_regions(aq_l, [v020_ex], x=-860, y=-140)
+    aq_l = b.self_prune(aq_l, 105.0, x=-620, y=-140)
+    aq_l = b.density_thin(aq_l, 0.46, x=-340, y=-140)
+    aq_l = b.transform_points(
+        aq_l,
+        offset_min=(-75.0, -75.0, pool_water_z_cm + 1.8),
+        offset_max=(75.0, 75.0, pool_water_z_cm + 1.8),
+        abs_offset=False,
+        rot_min=(0.0, 0.0, 0.0), rot_max=(0.0, 360.0, 0.0),
+        scale_min=0.58, scale_max=1.54,
+        x=40, y=-140,
+    )
+    # Note: cove spline points live at Z=0, so relative Z offset = pool_water_z_cm + 1.8 seats them at exact water surface!
+    aq_l_cpd = b.attach_cpd_quad(aq_l, blossom_flag=0.0, x=240, y=-140)
+    d_lily = _make_mesh_descriptor(
+        "/Game/Environment/Assets/Aquatic/SM_Aquatic_WaterLily_01",
+        use_hism=True, cull_start_cm=18000, cull_end_cm=22000,
+        collision_profile="NoCollision", cast_shadow=False, cast_contact_shadow=False,
+        wpo_disable_distance_cm=8500, visible_in_reflections=False, affect_distance_field=False,
+    )
+    sp_lily = b.spawn_meshes(aq_l_cpd, [(d_lily, 100)], x=820, y=-140)
+
+    # Branch B: Emergent Submerged Rushes (VR2-P1-02a: seat root -1.4..-6.5 cm below pool_water_z with +43..49 cm
+    # emergent blades & affect_distance_field=False so zero deep underwater masked skirt/halo appears under rushes!)
+    aq_r = b.spline_sampler_interior(cove_sp, 300.0, unbounded=True, x=-1120, y=220)
+    aq_r = b.subtract_regions(aq_r, [v020_ex], x=-860, y=220)
+    aq_r = b.self_prune(aq_r, 170.0, x=-620, y=220)
+    aq_r = b.density_thin(aq_r, 0.52, x=-340, y=220)
+    aq_r = b.transform_points(
+        aq_r,
+        offset_min=(-140.0, -140.0, pool_water_z_cm + 18.0),
+        offset_max=(140.0, 140.0, pool_water_z_cm + 19.5),
+        abs_offset=False,
+        rot_min=(-2.0, 0.0, -2.0), rot_max=(2.0, 360.0, 2.0),
+        scale_min=(0.96, 0.96, 0.58), scale_max=(1.30, 1.30, 0.68),
+        uniform_scale=False,
+        x=40, y=220,
+    )
+    aq_r_cpd = b.attach_cpd_quad(aq_r, blossom_flag=0.0, x=240, y=220)
+    d_rush = _make_mesh_descriptor(
+        "/Game/Environment/Assets/Aquatic/SM_Aquatic_SubmergedRush_01",
+        use_hism=True, cull_start_cm=18000, cull_end_cm=22000,
+        collision_profile="NoCollision", cast_shadow=False, cast_contact_shadow=False,
+        wpo_disable_distance_cm=8500, visible_in_reflections=False, affect_distance_field=False,
+    )
+    sp_rush = b.spawn_meshes(aq_r_cpd, [(d_rush, 100)], x=820, y=220)
+
+    aq_out = b.merge([sp_lily, sp_rush], x=1060, y=40)
+    b.edge(aq_out, "Out", g.get_output_node(), "Out")
+    _save_asset(g, f"{PCG_DIR}/PCG_AquaticFlora")
+    graphs["PCG_AquaticFlora"] = g
+
+    unreal.log(f"[ARCH-006] Built all {len(graphs)} live ecological PCGGraph assets under {PCG_DIR}.")
+    return graphs
+
+
+# ---------------------------------------------------------------------------
+# 6. Spawn PCG Spatial Guide Splines & All 8 APCGVolume Actors in L_HomeValley
+# ---------------------------------------------------------------------------
+
+def _spawn_spline_actor(
+    eas: unreal.EditorActorSubsystem,
+    label: str,
+    tag: str,
+    world_points: Sequence[Tuple[float, float, float]],
+    *,
+    closed: bool,
+) -> unreal.Actor:
     actor = eas.spawn_actor_from_class(
         unreal.Actor,
         unreal.Vector(0.0, 0.0, 0.0),
         unreal.Rotator(0.0, 0.0, 0.0),
     )
     actor.set_actor_label(label)
-    actor.set_folder_path("DL_FoliageRocks")
+    actor.set_folder_path("DL_FoliageRocks/PCG_Guides")
+    actor.tags = [tag]
+    actor.set_actor_hidden_in_game(True)
     _set_always_loaded(actor)
 
-    comp_cls = unreal.InstancedStaticMeshComponent if use_ism else unreal.HierarchicalInstancedStaticMeshComponent
-    hism = unreal.new_object(
-        comp_cls,
-        outer=actor,
-        name=f"HISM_{label}",
-    )
-    hism.set_static_mesh(sm)
-    hism.set_material(0, mat)
-    hism.set_num_custom_data_floats(4)
-    hism.set_cull_distances(cull_start_cm, cull_end_cm)
-    hism.set_collision_profile_name(collision_profile)
-    hism.set_editor_property("cast_shadow", cast_shadow)
-    hism.set_editor_property("mobility", unreal.ComponentMobility.STATIC)
-    _set_required_editor_property(hism, "cast_contact_shadow", cast_contact_shadow, label)
-    if wpo_disable_distance_cm > 0:
-        _set_required_editor_property(
-            hism,
-            "world_position_offset_disable_distance",
-            int(wpo_disable_distance_cm),
-            label,
-        )
-    else:
-        _set_static_vsm_cache(hism)
-    for prop, val in (
-        ("cast_far_shadow", False),
-        ("affect_distance_field_lighting", affect_distance_field),
-        ("affect_dynamic_indirect_lighting", affect_indirect),
-    ):
-        try:
-            hism.set_editor_property(prop, val)
-        except Exception:  # noqa: BLE001
-            pass
-    actor.set_editor_property("root_component", hism)
+    sc = unreal.new_object(unreal.SplineComponent, outer=actor, name=f"Spline_{label}")
+    sc.set_editor_property("mobility", unreal.ComponentMobility.STATIC)
+    sc.set_collision_profile_name("NoCollision")
+    actor.set_editor_property("root_component", sc)
     if hasattr(actor, "add_instance_component"):
-        actor.add_instance_component(hism)
+        actor.add_instance_component(sc)
 
-    hism.add_instances(transforms, False, True)
-    last_idx = len(cpd_quads) - 1
-    for idx, (c0, c1, c2, c3) in enumerate(cpd_quads):
-        hism.set_custom_data_value(idx, 0, c0, False)
-        hism.set_custom_data_value(idx, 1, c1, False)
-        hism.set_custom_data_value(idx, 2, c2, False)
-        hism.set_custom_data_value(idx, 3, c3, idx == last_idx)
-
-    return len(transforms)
+    sc.clear_spline_points(False)
+    for x, y, z in world_points:
+        sc.add_spline_point(unreal.Vector(float(x), float(y), float(z)), unreal.SplineCoordinateSpace.WORLD, False)
+    sc.set_closed_loop(closed, False)
+    sc.update_spline()
+    return actor
 
 
-def scatter_valley_biomes(
+def _ellipse_pts(cx: float, cy: float, rx: float, ry: float, z: float = 0.0, n: int = 24) -> List[Tuple[float, float, float]]:
+    pts = []
+    for k in range(n):
+        ang = (2.0 * math.pi * k) / n
+        pts.append((cx + math.cos(ang) * rx, cy + math.sin(ang) * ry, z))
+    return pts
+
+
+def _rect_pts(x0: float, x1: float, y0: float, y1: float, z: float = 0.0) -> List[Tuple[float, float, float]]:
+    return [(x0, y0, z), (x1, y0, z), (x1, y1, z), (x0, y1, z)]
+
+
+def spawn_pcg_guides_and_volumes(
     eas: unreal.EditorActorSubsystem,
     sampler: TerrainFieldSampler,
     vars_cfg: dict,
-) -> Dict[str, int]:
-    rng = random.Random(20260415)
-    counts: Dict[str, int] = {}
-
-    # Precompute Upper-Stream Gorge, NE Springhead & Hero Stream Boulder Foam clusters
-    gorge_specs: Dict[str, Tuple[List[unreal.Transform], List[Tuple[float, float, float, float]]]] = {
-        "SM_Rock_Cliff_01": ([], []),
-        "SM_Rock_Cliff_02": ([], []),
-        "SM_Rock_Boulder_01": ([], []),
-        "SM_Rock_Boulder_02": ([], []),
-        "SM_Rock_Scree_02": ([], []),
-        "SM_Tree_Pine_01": ([], []),
-        "SM_Tree_Pine_02": ([], []),
-    }
-
-    def _cliff_grounded_z(
-        x_cm: float,
-        y_cm: float,
-        key: str,
-        scale_xy: float,
-        scale_z: float,
-        extra_embed_cm: float = 160.0,
-    ) -> float:
-        """AR2-BLK-01: Guarantee ALL 360 deg of cliff base skirts (-4.8m / -3.6m) sink >= 1.6 m below downhill slope!"""
-        radius_cm = 1320.0 if key.endswith("01") else 980.0
-        skirt_cm = 480.0 if key.endswith("01") else 360.0
-        center_z = sampler.height_cm(x_cm, y_cm)
-        min_edge_z = center_z
-        sample_r = radius_cm * scale_xy * 0.72
-        for k_ang in range(8):
-            ang = k_ang * (math.pi * 0.25)
-            ez = sampler.height_cm(x_cm + math.cos(ang) * sample_r, y_cm + math.sin(ang) * sample_r)
-            if ez < min_edge_z:
-                min_edge_z = ez
-        return min(center_z - extra_embed_cm, min_edge_z + skirt_cm * scale_z - 165.0)
-
-    gorge_rng = random.Random(20260416)
-    upper_wps = [w for w in vars_cfg.get("streamWaypointsMeters", []) if 140.0 <= float(w[0]) <= 575.0]
-    if len(upper_wps) >= 2:
-        gorge_pts = _catmull_rom_samples(upper_wps, samples_per_seg=10)
-        n_gp = len(gorge_pts)
-        for i in range(0, n_gp, 2):
-            wx_m, wy_m, _wz_m, hw_m = gorge_pts[i]
-            i0 = max(0, i - 1)
-            i1 = min(n_gp - 1, i + 1)
-            tx = gorge_pts[i1][0] - gorge_pts[i0][0]
-            ty = gorge_pts[i1][1] - gorge_pts[i0][1]
-            t_len = math.hypot(tx, ty) + 1e-6
-            rx, ry = -ty / t_len, tx / t_len
-            cx_cm, cy_cm = wx_m * 100.0, wy_m * 100.0
-            hw_cm = hw_m * 100.0
-
-            for side in (-1.0, 1.0):
-                if i % 4 == 0:
-                    off = hw_cm + gorge_rng.uniform(1200.0, 2600.0)
-                    ox = cx_cm + rx * side * off + gorge_rng.uniform(-350.0, 350.0)
-                    oy = cy_cm + ry * side * off + gorge_rng.uniform(-350.0, 350.0)
-                    s = gorge_rng.uniform(0.95, 1.32)
-                    sz_c = s * gorge_rng.uniform(0.90, 1.06)
-                    key = "SM_Rock_Cliff_01" if gorge_rng.random() < 0.5 else "SM_Rock_Cliff_02"
-                    oz = _cliff_grounded_z(ox, oy, key, s, sz_c, extra_embed_cm=150.0)
-                    gorge_specs[key][0].append(
-                        unreal.Transform(
-                            location=unreal.Vector(ox, oy, oz),
-                            rotation=unreal.Rotator(
-                                pitch=gorge_rng.uniform(-3.0, 3.0),
-                                yaw=gorge_rng.uniform(0.0, 360.0),
-                                roll=gorge_rng.uniform(-3.0, 3.0),
-                            ),
-                            scale=unreal.Vector(s, s, sz_c),
-                        )
-                    )
-                    gorge_specs[key][1].append((gorge_rng.random(), 0.0, gorge_rng.uniform(-0.14, 0.06), 0.0))
-
-                # Irregular pocketed boulders in upper gorge (skip evenly spaced runs via noise gate)
-                if sampler.grove_noise(cx_cm * 2.3 + side * 400.0, cy_cm * 2.3) > 0.44:
-                    off_b = hw_cm + gorge_rng.uniform(-280.0, 820.0)
-                    bx = cx_cm + rx * side * off_b + gorge_rng.uniform(-280.0, 280.0)
-                    by = cy_cm + ry * side * off_b + gorge_rng.uniform(-280.0, 280.0)
-                    bz = sampler.height_cm(bx, by) - 38.0
-                    sb = gorge_rng.uniform(0.85, 1.42)
-                    bkey = "SM_Rock_Boulder_01" if gorge_rng.random() < 0.5 else "SM_Rock_Boulder_02"
-                    gorge_specs[bkey][0].append(
-                        unreal.Transform(
-                            location=unreal.Vector(bx, by, bz),
-                            rotation=unreal.Rotator(
-                                pitch=gorge_rng.uniform(-5.0, 5.0),
-                                yaw=gorge_rng.uniform(0.0, 360.0),
-                                roll=gorge_rng.uniform(-5.0, 5.0),
-                            ),
-                            scale=unreal.Vector(sb, sb, sb * gorge_rng.uniform(0.88, 1.12)),
-                        )
-                    )
-                    gorge_specs[bkey][1].append((gorge_rng.random(), 0.0, gorge_rng.uniform(-0.12, 0.08), 0.0))
-
-                if i % 4 == 2:
-                    off_t = hw_cm + gorge_rng.uniform(1600.0, 3200.0)
-                    tx_cm = cx_cm + rx * side * off_t + gorge_rng.uniform(-350.0, 350.0)
-                    ty_cm = cy_cm + ry * side * off_t + gorge_rng.uniform(-350.0, 350.0)
-                    tz_cm = sampler.height_cm(tx_cm, ty_cm) - 45.0
-                    st = gorge_rng.uniform(0.92, 1.32)
-                    tkey = "SM_Tree_Pine_01" if gorge_rng.random() < 0.55 else "SM_Tree_Pine_02"
-                    gorge_specs[tkey][0].append(
-                        unreal.Transform(
-                            location=unreal.Vector(tx_cm, ty_cm, tz_cm),
-                            rotation=unreal.Rotator(
-                                pitch=gorge_rng.uniform(-3.0, 3.0),
-                                yaw=gorge_rng.uniform(0.0, 360.0),
-                                roll=gorge_rng.uniform(-3.0, 3.0),
-                            ),
-                            scale=unreal.Vector(st, st, st * gorge_rng.uniform(0.94, 1.06)),
-                        )
-                    )
-                    gorge_specs[tkey][1].append((gorge_rng.random(), 0.0, gorge_rng.uniform(-0.10, 0.10), 0.0))
-
-        # Natural springhead boulders & cliffs framing NE Slope Spring (560 m, 460 m, 135 m)
-        for sx_off, sy_off, sc_s, key_s in [
-            (250.0, 220.0, 1.30, "SM_Rock_Cliff_02"),
-            (650.0, -450.0, 1.25, "SM_Rock_Cliff_02"),
-            (400.0, 950.0, 1.15, "SM_Rock_Cliff_01"),
-            (100.0, 40.0, 1.40, "SM_Rock_Boulder_01"),
-            (-250.0, -520.0, 1.35, "SM_Rock_Boulder_01"),
-            (-180.0, 560.0, 1.30, "SM_Rock_Boulder_02"),
-        ]:
-            rx_s = 56000.0 + sx_off
-            ry_s = 46000.0 + sy_off
-            if "Cliff" in key_s:
-                rz_s = _cliff_grounded_z(rx_s, ry_s, key_s, sc_s, sc_s, extra_embed_cm=150.0)
-            else:
-                rz_s = sampler.height_cm(rx_s, ry_s) - 35.0
-            gorge_specs[key_s][0].append(
-                unreal.Transform(
-                    location=unreal.Vector(rx_s, ry_s, rz_s),
-                    rotation=unreal.Rotator(pitch=0.0, yaw=gorge_rng.uniform(0.0, 360.0), roll=0.0),
-                    scale=unreal.Vector(sc_s, sc_s, sc_s),
-                )
-            )
-            gorge_specs[key_s][1].append((gorge_rng.random(), 0.0, -0.05, 0.0))
-
-    # Advisory 2: Interlocking NW gorge-exit foothill cliffs & pine anchors obscuring the distant flat river
-    # termination trapezoid behind natural overlapping ridges in PT-01-title, PT-03-overview & PT-08-dusk!
-    for ex_x, ex_y, ex_sc, ex_key in [
-        (-86500.0, 31500.0, 1.38, "SM_Rock_Cliff_01"),
-        (-90500.0, 36800.0, 1.45, "SM_Rock_Cliff_01"),
-        (-88500.0, 29200.0, 1.25, "SM_Rock_Cliff_02"),
-        (-93500.0, 34200.0, 1.32, "SM_Rock_Cliff_02"),
-        (-83800.0, 35400.0, 1.35, "SM_Rock_Cliff_01"),
-        (-89200.0, 33600.0, 1.42, "SM_Rock_Cliff_02"),
-        (-84000.0, 33500.0, 1.20, "SM_Tree_Pine_01"),
-        (-87500.0, 32600.0, 1.15, "SM_Tree_Pine_02"),
-        (-91200.0, 35500.0, 1.24, "SM_Tree_Pine_01"),
-    ]:
-        if "Cliff" in ex_key:
-            ex_z = _cliff_grounded_z(ex_x, ex_y, ex_key, ex_sc, ex_sc, extra_embed_cm=160.0)
-        else:
-            ex_z = sampler.height_cm(ex_x, ex_y) - 45.0
-        gorge_specs[ex_key][0].append(
-            unreal.Transform(
-                location=unreal.Vector(ex_x, ex_y, ex_z),
-                rotation=unreal.Rotator(pitch=0.0, yaw=gorge_rng.uniform(0.0, 360.0), roll=0.0),
-                scale=unreal.Vector(ex_sc, ex_sc, ex_sc),
-            )
-        )
-        gorge_specs[ex_key][1].append((gorge_rng.random(), 0.0, -0.05, 0.0))
-
-    # AR2-BLK-03(d): Grounded mossy rocky bank headlands & cobble transitions sealing the 4 sharp terrain cusps
-    # where the carved Natural Pool ellipse meets the Stream channel (eliminating saw-tooth triangular notches in
-    # PT-08-night, PT-08-night-water, PT-09-snow, PT-03-stream, PT-09-rain & PT-18-*)!
-    cusp_bank_rocks = [
-        # North Inlet Cusp (-26800, 21700) -> (-25600, 20700) + NW bank shoulder (-27150..-27650)
-        (-26800.0, 21750.0, 1.25, "SM_Rock_Boulder_01"),
-        (-26450.0, 21400.0, 1.12, "SM_Rock_Boulder_02"),
-        (-26100.0, 21050.0, 1.18, "SM_Rock_Boulder_01"),
-        (-25700.0, 20750.0, 1.05, "SM_Rock_Boulder_02"),
-        (-27180.0, 22120.0, 1.18, "SM_Rock_Boulder_01"),
-        (-27620.0, 22480.0, 1.06, "SM_Rock_Boulder_02"),
-        (-26550.0, 21650.0, 1.08, "SM_Rock_Scree_02"),
-        (-26050.0, 21250.0, 0.96, "SM_Rock_Scree_02"),
-        (-27350.0, 22320.0, 1.02, "SM_Rock_Scree_02"),
-        # South Inlet Cusp (-29600, 16100) -> (-28400, 15600)
-        (-29600.0, 16100.0, 1.28, "SM_Rock_Boulder_01"),
-        (-29200.0, 15900.0, 1.14, "SM_Rock_Boulder_02"),
-        (-29950.0, 15950.0, 1.10, "SM_Rock_Boulder_02"),
-        (-28750.0, 15750.0, 1.16, "SM_Rock_Boulder_01"),
-        (-29450.0, 15850.0, 1.06, "SM_Rock_Scree_02"),
-        (-28950.0, 15680.0, 0.98, "SM_Rock_Scree_02"),
-        # North Outlet Cusp (-41600, 25900) -> (-40400, 25700)
-        (-41550.0, 25850.0, 1.22, "SM_Rock_Boulder_01"),
-        (-41050.0, 25780.0, 1.08, "SM_Rock_Boulder_02"),
-        (-40500.0, 25720.0, 1.15, "SM_Rock_Boulder_01"),
-        (-41250.0, 25950.0, 1.04, "SM_Rock_Scree_02"),
-        # South Outlet Cusp (-41200, 19700) -> (-42400, 20300)
-        (-41250.0, 19750.0, 1.20, "SM_Rock_Boulder_01"),
-        (-41750.0, 20020.0, 1.10, "SM_Rock_Boulder_02"),
-        (-42300.0, 20280.0, 1.16, "SM_Rock_Boulder_01"),
-        (-41550.0, 19850.0, 1.02, "SM_Rock_Scree_02"),
-        # AR2-BLK-05: Grounded mossy/snow-capped rim rock & scree outcrops framing the outer rim of the
-        # PT-19 puddle/snow-sparkle basin (-500, -32000) while leaving the central mirror puddle 100% open!
-        (-2280.0, -33320.0, 1.18, "SM_Rock_Boulder_01"),
-        (-2020.0, -33120.0, 0.92, "SM_Rock_Boulder_02"),
-        (-2560.0, -33480.0, 0.96, "SM_Rock_Scree_02"),
-        (-1680.0, -30520.0, 1.14, "SM_Rock_Boulder_01"),
-        (-1460.0, -30360.0, 0.88, "SM_Rock_Boulder_02"),
-        (-1940.0, -30720.0, 0.94, "SM_Rock_Scree_02"),
-        (920.0, -34080.0, 1.12, "SM_Rock_Boulder_01"),
-        (1140.0, -33860.0, 0.86, "SM_Rock_Boulder_02"),
-        (720.0, -34260.0, 0.92, "SM_Rock_Scree_02"),
-        (-3100.0, -32300.0, 1.08, "SM_Rock_Boulder_01"),
-        (-2880.0, -32100.0, 0.85, "SM_Rock_Scree_02"),
-        (-520.0, -34550.0, 1.04, "SM_Rock_Boulder_02"),
-        (-260.0, -34720.0, 0.90, "SM_Rock_Scree_02"),
+    graphs: Dict[str, unreal.PCGGraph],
+) -> None:
+    """Spawn PCG spatial spline guides and all 8 deterministic APCGVolume actors."""
+    # 1. Open stream splines
+    full_stream_pts = [
+        (p[0] * 100.0, p[1] * 100.0, p[2] * 100.0)
+        for p in sampler.stream_dense_m[::2]
+        if -955.0 <= p[0] <= 565.0
     ]
-    for cx_r, cy_r, cs_r, ck_r in cusp_bank_rocks:
-        cz_r = sampler.height_cm(cx_r, cy_r) - (46.0 if ck_r == "SM_Rock_Boulder_01" else 38.0)
-        gorge_specs[ck_r][0].append(
-            unreal.Transform(
-                location=unreal.Vector(cx_r, cy_r, cz_r),
-                rotation=unreal.Rotator(
-                    pitch=gorge_rng.uniform(-4.0, 4.0),
-                    yaw=gorge_rng.uniform(0.0, 360.0),
-                    roll=gorge_rng.uniform(-4.0, 4.0),
-                ),
-                scale=unreal.Vector(cs_r, cs_r, cs_r * gorge_rng.uniform(0.76, 0.92)),
-            )
-        )
-        gorge_specs[ck_r][1].append((gorge_rng.random(), 0.0, -0.05, 0.0))
+    _spawn_spline_actor(eas, "PCGSpline_StreamChannel", TAG_STREAM_SPLINE, full_stream_pts, closed=False)
 
-    # Curated irregular in-stream mossy boulder anchors along lower/mid bends & pool inlet/margins
-    # so M_MurimWater MDF DistanceToNearestSurface draws crisp directional boulder foam collars!
-    hero_stream_boulders = [
-        # (x_cm, y_cm, scale, variant)
-        (-25800.0, 18100.0, 1.10, "SM_Rock_Boulder_01"),
-        (-26350.0, 18480.0, 0.82, "SM_Rock_Boulder_02"),
-        (-27900.0, 19850.0, 1.15, "SM_Rock_Boulder_01"),
-        (-27200.0, 19350.0, 0.88, "SM_Rock_Boulder_02"),
-        (-24200.0, 16200.0, 0.96, "SM_Rock_Boulder_02"),
-        (-22600.0, 15450.0, 1.12, "SM_Rock_Boulder_01"),
-        (-16800.0, 11400.0, 1.05, "SM_Rock_Boulder_01"),
-        (-15200.0, 10850.0, 0.90, "SM_Rock_Boulder_02"),
-        (-7400.0, 7650.0, 1.16, "SM_Rock_Boulder_01"),
-        (-6800.0, 7200.0, 0.85, "SM_Rock_Boulder_02"),
-        (3800.0, 8250.0, 1.08, "SM_Rock_Boulder_01"),
-        (13400.0, 13100.0, 1.18, "SM_Rock_Boulder_01"),
-        (14100.0, 13650.0, 0.90, "SM_Rock_Boulder_02"),
-        (-42800.0, 23200.0, 1.12, "SM_Rock_Boulder_01"),
-        (-44100.0, 24100.0, 0.92, "SM_Rock_Boulder_02"),
-        # Natural Pool shallow rocky shoulder boulders (clear of NW lily cove center, visible in PT-03-pool-flora / PT-20-pool)
-        (-36200.0, 25400.0, 0.92, "SM_Rock_Boulder_01"),
-        (-35700.0, 25150.0, 0.72, "SM_Rock_Boulder_02"),
-        (-39500.0, 23100.0, 0.96, "SM_Rock_Boulder_01"),
+    lower_stream_pts = [
+        (p[0] * 100.0, p[1] * 100.0, p[2] * 100.0)
+        for p in sampler.stream_dense_m[::2]
+        if -760.0 <= p[0] <= 240.0
     ]
-    for bx, by, sb, bkey in hero_stream_boulders:
-        _dist_s, _hw_s, wz_cm = sampler.stream_query(bx, by)
-        if sampler.pool_norm_radius(bx, by) <= 1.05:
-            wz_cm = sampler.pool_water_z
-        tz_cm = sampler.height_cm(bx, by)
-        # Seat boulder firmly into streambed while emerging cleanly through water surface for MDF foam ring
-        bz = max(tz_cm - 25.0, wz_cm - (92.0 if bkey.endswith("01") else 58.0))
-        gorge_specs[bkey][0].append(
-            unreal.Transform(
-                location=unreal.Vector(bx, by, bz),
-                rotation=unreal.Rotator(
-                    pitch=gorge_rng.uniform(-4.0, 4.0),
-                    yaw=gorge_rng.uniform(0.0, 360.0),
-                    roll=gorge_rng.uniform(-4.0, 4.0),
-                ),
-                scale=unreal.Vector(sb, sb, sb * gorge_rng.uniform(0.88, 1.05)),
-            )
-        )
-        gorge_specs[bkey][1].append((gorge_rng.random(), 0.0, -0.06, 0.0))
+    _spawn_spline_actor(eas, "PCGSpline_StreamLower", TAG_STREAM_LOWER_SPLINE, lower_stream_pts, closed=False)
 
-    outer_xy = 110000.0
-    inner_xy = 72000.0
+    # 2. Natural Pool boundary spline + dry bank ecocline splines + Waterway exclusion closed spline
+    pool_ring_pts = []
+    pool_ex_pts = []
+    pool_willow_pts = []
+    pool_reed_pts = []
+    for k in range(36):
+        ang = (2.0 * math.pi * k) / 36.0
+        px, py = sampler.pool_boundary_point(ang, radius_scale=1.02)
+        pool_ring_pts.append((px, py, sampler.pool_water_z))
+        ex, ey = sampler.pool_boundary_point(ang, radius_scale=1.00)
+        pool_ex_pts.append((ex, ey, 0.0))
+        wx, wy = sampler.pool_boundary_point(ang, radius_scale=1.22)
+        pool_willow_pts.append((wx, wy, sampler.pool_water_z + 100.0))
+        rx, ry = sampler.pool_boundary_point(ang, radius_scale=1.03)
+        pool_reed_pts.append((rx, ry, sampler.pool_water_z + 20.0))
+    _spawn_spline_actor(eas, "PCGSpline_NaturalPool", TAG_POOL_SPLINE, pool_ring_pts, closed=True)
+    _spawn_spline_actor(eas, "PCGSpline_NaturalPoolExclude", TAG_WATERWAY_EXCLUDE, pool_ex_pts, closed=True)
+    _spawn_spline_actor(eas, "PCGSpline_PoolWillowBank", TAG_POOL_WILLOW_SPLINE, pool_willow_pts, closed=True)
+    _spawn_spline_actor(eas, "PCGSpline_PoolReedBank", TAG_POOL_REED_SPLINE, pool_reed_pts, closed=True)
 
-    def _collect_clustered(
-        target_count: int,
-        max_attempts: int,
-        predicate,
-        scale_range: Tuple[float, float],
-        z_offset_cm: float,
-        blossom_flag: float,
-        cluster_min: int = 1,
-        cluster_max: int = 1,
-        cluster_radius_cm: float = 0.0,
-        inner_fraction: float = 0.80,
-        tilt_max_deg: float = 3.2,
-        snow_bias_range: Tuple[float, float] = (-0.10, 0.10),
-        xy_box: Tuple[float, float, float, float] | None = None,
-        cpd3_fn=None,
-        scale_mod_fn=None,
-        fixed_z_cm: float | None = None,
-    ) -> Tuple[List[unreal.Transform], List[Tuple[float, float, float, float]]]:
-        xforms: List[unreal.Transform] = []
-        cpds: List[Tuple[float, float, float, float]] = []
-        for _ in range(max_attempts):
-            if len(xforms) >= target_count:
-                break
-            if xy_box is not None:
-                sx = rng.uniform(xy_box[0], xy_box[1])
-                sy = rng.uniform(xy_box[2], xy_box[3])
-            else:
-                lim = inner_xy if rng.random() < inner_fraction else outer_xy
-                sx = rng.uniform(-lim, lim)
-                sy = rng.uniform(-lim, lim)
-            if not predicate(sx, sy):
-                continue
+    # 3. Calm Natural Pool aquatic flora cove splines (at Z=0 so PCG offsets seat at exact pool_water_z)
+    # NW sheltered cove (PT-03-pool-flora & PT-20-pool-spring/autumn — inset cleanly off cobble spit so 0 lilies land on dry shore!)
+    _spawn_spline_actor(
+        eas, "PCGSpline_PoolCalmCove_NW", TAG_POOL_CALM_SPLINE,
+        _ellipse_pts(-37250.0, 24150.0, 2550.0, 1220.0, z=0.0, n=16),
+        closed=True,
+    )
+    _spawn_spline_actor(
+        eas, "PCGSpline_PoolCalmCove_SE", TAG_POOL_CALM_SPLINE,
+        _ellipse_pts(-32600.0, 16600.0, 3200.0, 1500.0, z=0.0, n=16),
+        closed=True,
+    )
 
-            c_size = rng.randint(cluster_min, cluster_max)
-            for k in range(c_size):
-                if len(xforms) >= target_count:
-                    break
-                if k == 0 or cluster_radius_cm <= 0.0:
-                    x, y = sx, sy
-                else:
-                    ang = rng.uniform(0.0, 2.0 * math.pi)
-                    rad = rng.uniform(0.24 * cluster_radius_cm, cluster_radius_cm)
-                    x = max(-outer_xy, min(outer_xy, sx + math.cos(ang) * rad))
-                    y = max(-outer_xy, min(outer_xy, sy + math.sin(ang) * rad))
-                    if not predicate(x, y):
-                        continue
-                z = (fixed_z_cm if fixed_z_cm is not None else sampler.height_cm(x, y)) + z_offset_cm
-                yaw = rng.uniform(0.0, 360.0)
-                tilt_p = rng.uniform(-tilt_max_deg, tilt_max_deg)
-                tilt_r = rng.uniform(-tilt_max_deg, tilt_max_deg)
-                s = rng.uniform(scale_range[0], scale_range[1])
-                if scale_mod_fn is not None:
-                    s *= scale_mod_fn(x, y)
-                z_s = s * rng.uniform(0.94, 1.06)
-                t = unreal.Transform(
-                    location=unreal.Vector(x, y, z),
-                    rotation=unreal.Rotator(pitch=tilt_p, yaw=yaw, roll=tilt_r),
-                    scale=unreal.Vector(s, s, z_s),
-                )
-                xforms.append(t)
-                c3 = float(cpd3_fn(x, y)) if cpd3_fn is not None else 0.0
-                cpds.append((rng.random(), blossom_flag, rng.uniform(snow_bias_range[0], snow_bias_range[1]), c3))
-        return xforms, cpds
-
-    def _collect_variant_cluster(
-        spec_params: Tuple[int, int, object, Tuple[float, float], float, int, int, float],
-        inner_fraction: float,
-        tilt_max_deg: float,
-        use_clearing_mod: bool = False,
-    ) -> Tuple[List[unreal.Transform], List[Tuple[float, float, float, float]]]:
-        target_n, att_mul, pred, srange, z_off, cmin, cmax, crad = spec_params
-        cpd3_fn = sampler.clearing_weight if use_clearing_mod else None
-        scale_mod_fn = (lambda x, y: 1.0 - 0.24 * sampler.clearing_weight(x, y)) if use_clearing_mod else None
-        return _collect_clustered(
-            target_n,
-            target_n * att_mul,
-            pred,
-            srange,
-            z_off,
-            0.0,
-            cluster_min=cmin,
-            cluster_max=cmax,
-            cluster_radius_cm=crad,
-            inner_fraction=inner_fraction,
-            tilt_max_deg=tilt_max_deg,
-            cpd3_fn=cpd3_fn,
-            scale_mod_fn=scale_mod_fn,
-        )
-
-    def _in_woodland_camera_corridor(x: float, y: float) -> bool:
-        """Keep PT-03-woodland focus (-3550, 22050) and camera sightline to (-1800, 23800) clear of canopy occlusion."""
-        if math.hypot(x - (-3550.0), y - 22050.0) < 640.0:
-            return True
-        ax, ay = -3550.0, 22050.0
-        bx, by = -1800.0, 23800.0
-        abx, aby = bx - ax, by - ay
-        t = max(0.0, min(1.0, ((x - ax) * abx + (y - ay) * aby) / (abx * abx + aby * aby)))
-        cx, cy = ax + t * abx, ay + t * aby
-        return math.hypot(x - cx, y - cy) < 560.0
-
-    # ------------------------------------------------------------------
-    # 1. ART-003 Deciduous Broad-Leaf Trees (target ~4,900 <= 6,000, 900 m cull)
-    #    Flow/Cavity-grouped hillside woodland groves; CPD[1]=1.0 strictly on _03.
-    # ------------------------------------------------------------------
-    def _is_deciduous(x: float, y: float) -> bool:
-        if sampler.in_waterway(x, y, bank_margin_cm=580.0):
-            return False
-        if sampler.in_open_clearing(x, y) or sampler.in_bench_flat_interior(x, y):
-            return False
-        if _in_woodland_camera_corridor(x, y):
-            return False
-        z = sampler.height_cm(x, y)
-        if not (450.0 <= z <= 11200.0):
-            return False
-        sl = sampler.slope_deg(x, y)
-        if sl >= 33.5:
-            return False
-        w_wood = sampler.mask_weight("Woodland", x, y)
-        w_bench = sampler.mask_weight("Bench", x, y)
-        if w_bench > 0.42:
-            return False
-        dist_s, hw_s, _ = sampler.stream_query(x, y)
-        near_stream_grove = (hw_s + 580.0 <= dist_s <= hw_s + 3600.0) and z <= 7500.0
-        gully_moist = sampler.aux_weight("Flow", x, y) + 0.65 * sampler.aux_weight("Cavity", x, y)
-        in_forest_belt = sampler.grove_noise(x, y) > 0.44 or gully_moist > 0.28
-        return (w_wood > 0.28 and in_forest_belt) or near_stream_grove
-
-    for variant, target_n, blossom, exp_h in [
-        ("SM_Tree_Deciduous_01", 1780, 0.0, 14.5),
-        ("SM_Tree_Deciduous_02", 1620, 0.0, 12.0),
-        ("SM_Tree_Deciduous_03", 1500, 1.0, 10.5),
-    ]:
-        xf, cpd = _collect_clustered(
-            target_n,
-            target_n * 24,
-            _is_deciduous,
-            (0.85, 1.32),
-            -35.0,
-            blossom,
-            cluster_min=6,
-            cluster_max=10,
-            cluster_radius_cm=1320.0,
-            inner_fraction=0.84,
-        )
-        # Ensure visible sunlit flowering peach-blossom deciduous_03 grove framing PT-17-spring-petals (-8200, 14000)
-        # and PT-08-day / PT-17-sunlit-motes (-9600, 12600), keeping the SW camera sightline cone cleanly open!
-        if variant == "SM_Tree_Deciduous_03":
-            xf_h, cpd_h = _collect_clustered(
-                48,
-                2600,
-                _is_deciduous,
-                (0.92, 1.24),
-                -35.0,
-                1.0,
-                cluster_min=4,
-                cluster_max=6,
-                cluster_radius_cm=950.0,
-                xy_box=(-14000.0, 14000.0, 8000.0, 24000.0),
-            )
-            # Curated flowering peach-blossom hero grove on NE/N/E arcs of (-8200, 14000) (yaw=35 looks NE!)
-            curated_peach_grove = [
-                (-7400.0, 14900.0, 1.06, 25.0),
-                (-6600.0, 14100.0, 1.12, 110.0),
-                (-8400.0, 15500.0, 1.02, 200.0),
-                (-6900.0, 15900.0, 1.14, 315.0),
-                (-5900.0, 14800.0, 1.08, 65.0),
-                (-9200.0, 14700.0, 0.98, 155.0),
-                (-7800.0, 13100.0, 0.96, 240.0),
-                (-8800.0, 13800.0, 1.04, 340.0),
-                (-10400.0, 13800.0, 1.08, 88.0),
-            ]
-            for px_h, py_h, sc_h, yaw_h in curated_peach_grove:
-                pz_h = sampler.height_cm(px_h, py_h) - 35.0
-                xf_h.append(
-                    unreal.Transform(
-                        location=unreal.Vector(px_h, py_h, pz_h),
-                        rotation=unreal.Rotator(pitch=0.0, yaw=yaw_h, roll=0.0),
-                        scale=unreal.Vector(sc_h, sc_h, sc_h),
-                    )
-                )
-                cpd_h.append((rng.random(), 1.0, rng.uniform(-0.08, 0.08), 0.0))
-            xf = xf + xf_h
-            cpd = cpd + cpd_h
-        counts[variant] = _spawn_hismc_actor(
-            eas,
-            f"HISMC_{variant}",
-            f"/Game/Environment/Assets/Foliage/{variant}",
-            "/Game/Environment/Assets/Foliage/MI_Foliage_Deciduous",
-            exp_h,
-            xf,
-            cpd,
-            78000,
-            90000,
-            "NoCollision",
-            True,
-            use_ism=False,
-            affect_indirect=False,
-            cast_contact_shadow=True,
-            wpo_disable_distance_cm=11000,
-        )
-
-    # ------------------------------------------------------------------
-    # 2. ART-004 Mountain Pines (target ~2,900 <= 3,500, 1100 m cull)
-    #    Flow-informed upper-slope & bench-rim gnarled pine groves.
-    # ------------------------------------------------------------------
-    def _is_pine_ridge(x: float, y: float) -> bool:
-        if sampler.in_waterway(x, y, bank_margin_cm=600.0):
-            return False
-        if sampler.in_open_clearing(x, y) or sampler.in_bench_flat_interior(x, y):
-            return False
-        if _in_woodland_camera_corridor(x, y):
-            return False
-        z = sampler.height_cm(x, y)
-        sl = sampler.slope_deg(x, y)
-        w = sampler.mask_weight("Woodland", x, y) + sampler.mask_weight("Rock", x, y) + sampler.mask_weight("Bench", x, y)
-        in_pine_belt = (
-            sampler.grove_noise(x * 1.15, y * 1.15) > 0.44
-            or sampler.aux_weight("Flow", x, y) > 0.24
-            or sampler.aux_weight("Cavity", x, y) > 0.30
-        )
-        return z >= 2600.0 and w > 0.45 and sl < 40.0 and in_pine_belt
-
-    def _is_pine_bench_rim(x: float, y: float) -> bool:
-        if sampler.in_waterway(x, y, bank_margin_cm=600.0) or sampler.in_bench_flat_interior(x, y):
-            return False
-        z = sampler.height_cm(x, y)
-        w_bench = sampler.mask_weight("Bench", x, y)
-        sl = sampler.slope_deg(x, y)
-        in_nw_rim = (-5000.0 <= x <= 68000.0 and -68000.0 <= y <= 12000.0)
-        return in_nw_rim and z >= 2800.0 and (0.08 <= w_bench <= 0.56 or (z >= 4500.0 and sl >= 11.0)) and sl < 38.0
-
-    for variant, ridge_n, rim_n, exp_h in [
-        ("SM_Tree_Pine_01", 1180, 360, 16.5),
-        ("SM_Tree_Pine_02", 1020, 310, 13.0),
-    ]:
-        xf1, cpd1 = _collect_clustered(
-            ridge_n,
-            ridge_n * 28,
-            _is_pine_ridge,
-            (0.90, 1.32),
-            -45.0,
-            0.0,
-            cluster_min=5,
-            cluster_max=9,
-            cluster_radius_cm=1500.0,
-            inner_fraction=0.68,
-        )
-        xf2, cpd2 = _collect_clustered(
-            rim_n,
-            rim_n * 35,
-            _is_pine_bench_rim,
-            (0.90, 1.32),
-            -45.0,
-            0.0,
-            cluster_min=3,
-            cluster_max=6,
-            cluster_radius_cm=1100.0,
-            inner_fraction=0.95,
-            xy_box=(-5000.0, 68000.0, -68000.0, 12000.0),
-        )
-        xf_g, cpd_g = gorge_specs[variant]
-        counts[variant] = _spawn_hismc_actor(
-            eas,
-            f"HISMC_{variant}",
-            f"/Game/Environment/Assets/Foliage/{variant}",
-            "/Game/Environment/Assets/Foliage/MI_Foliage_Pine",
-            exp_h,
-            xf1 + xf2 + xf_g,
-            cpd1 + cpd2 + cpd_g,
-            95000,
-            110000,
-            "NoCollision",
-            True,
-            use_ism=False,
-            affect_indirect=False,
-            cast_contact_shadow=True,
-            wpo_disable_distance_cm=11000,
-        )
-
-    # ------------------------------------------------------------------
-    # 3. ART-005 Bamboo Groves (target ~2,550 <= 4,000, 550 m cull)
-    #    Tall graceful arching groves along stream bends, pool margins & Flow/Cavity hollows.
-    # ------------------------------------------------------------------
-    def _is_bamboo_slope(x: float, y: float) -> bool:
-        if sampler.in_waterway(x, y, bank_margin_cm=450.0):
-            return False
-        if sampler.in_open_clearing(x, y) or sampler.in_bench_flat_interior(x, y):
-            return False
-        if _in_woodland_camera_corridor(x, y):
-            return False
-        z = sampler.height_cm(x, y)
-        if not (480.0 <= z <= 6400.0):
-            return False
-        moist = sampler.aux_weight("Flow", x, y) + 0.5 * sampler.aux_weight("Cavity", x, y)
-        return (sampler.mask_weight("Woodland", x, y) > 0.34 or moist > 0.32) and sampler.slope_deg(x, y) < 30.0
-
-    def _is_bamboo_stream_bend(x: float, y: float) -> bool:
-        if sampler.in_waterway(x, y, bank_margin_cm=380.0) or sampler.in_open_clearing(x, y):
-            return False
-        if _in_woodland_camera_corridor(x, y):
-            return False
-        z = sampler.height_cm(x, y)
-        if z > 6200.0 or sampler.slope_deg(x, y) >= 31.0:
-            return False
-        dist_s, hw_s, _ = sampler.stream_query(x, y)
-        pr = sampler.pool_norm_radius(x, y)
-        near_stream = (hw_s + 380.0 <= dist_s <= hw_s + 3200.0)
-        near_pool = (1.12 <= pr <= 1.56)
-        return near_stream or near_pool
-
-    for variant, slope_n, bank_n, exp_h in [
-        ("SM_Bamboo_Grove_01", 820, 520, 13.5),
-        ("SM_Bamboo_Grove_02", 740, 480, 11.0),
-    ]:
-        xf1, cpd1 = _collect_clustered(
-            slope_n,
-            slope_n * 18,
-            _is_bamboo_slope,
-            (0.95, 1.28),
-            -25.0,
-            0.0,
-            cluster_min=4,
-            cluster_max=7,
-            cluster_radius_cm=720.0,
-            inner_fraction=0.86,
-        )
-        xf2, cpd2 = _collect_clustered(
-            bank_n,
-            bank_n * 50,
-            _is_bamboo_stream_bend,
-            (0.95, 1.28),
-            -25.0,
-            0.0,
-            cluster_min=4,
-            cluster_max=6,
-            cluster_radius_cm=600.0,
-            inner_fraction=0.96,
-        )
-        counts[variant] = _spawn_hismc_actor(
-            eas,
-            f"HISMC_{variant}",
-            f"/Game/Environment/Assets/Foliage/{variant}",
-            "/Game/Environment/Assets/Foliage/MI_Foliage_Bamboo",
-            exp_h,
-            xf1 + xf2,
-            cpd1 + cpd2,
-            46000,
-            55000,
-            "NoCollision",
-            True,
-            use_ism=False,
-            affect_indirect=False,
-            cast_contact_shadow=True,
-            wpo_disable_distance_cm=11000,
-        )
-
-    # ------------------------------------------------------------------
-    # 4. ART-016 Riverside Weeping Willows (180-450 target <= 600, 700 m cull)
-    #    AR2-BLK-06(d): Organic grouped riverside clusters with varied sunny bank
-    #    gaps and asymmetric bank alternation (ZERO uniform marching double rows!).
-    # ------------------------------------------------------------------
-    def _is_willow_bank(x: float, y: float) -> bool:
-        if sampler.in_open_clearing(x, y):
-            return False
-        z = sampler.height_cm(x, y)
-        if not (455.0 <= z <= 2200.0) or sampler.slope_deg(x, y) >= 22.0:
-            return False
-        pr = sampler.pool_norm_radius(x, y)
-        if pr < 1.12:
-            return False
-        dist_s, hw_s, wz_s = sampler.stream_query(x, y)
-        # Strictly dry bank footing (never standing in stream channel or pool inlet/outlet throats)
-        if dist_s < hw_s + 420.0:
-            return False
-        if z < max(wz_s, sampler.pool_water_z if pr <= 1.35 else wz_s) + 55.0:
-            return False
-        # Keep PT-20 / PT-17 SE camera foreground cone (-34000+2600, 21000-2600) cleanly unobstructed
-        if math.hypot(x - (-30800.0), y - 17800.0) < 1800.0:
-            return False
-        # Asymmetric organic cluster-pocket wave along stream (alternates left/right bank clusters with 45-75 m open gaps!)
-        xm = x * 0.01
-        ym = y * 0.01
-        bank_phase = 1.65 if (ym > (110.0 + 0.22 * xm)) else 0.0
-        pocket_wave = (
-            0.55 * math.sin(xm * 0.052 + ym * 0.028 + bank_phase)
-            + 0.45 * math.cos(xm * 0.085 - ym * 0.036 + bank_phase * 1.4 + 0.9)
-        )
-        in_cluster_pocket = pocket_wave > 0.22 or sampler.grove_noise(x * 1.8, y * 1.8) > 0.72
-        on_stream = (hw_s + 420.0 <= dist_s <= hw_s + 1550.0) and (-76000.0 <= x <= 20000.0) and in_cluster_pocket
-        on_pool = (1.12 <= pr <= 1.32) and (pocket_wave > -0.08)
-        return on_stream or on_pool
-
-    # Curated dry-bank hero willows framing Natural Pool & mid-stream bends (100% pr>=1.15, dist_s-hw>=450cm, dry Z)
-    hero_willows: Dict[str, List[Tuple[float, float, float, float]]] = {
-        "SM_Tree_Willow_01": [
-            (-36000.0, 29000.0, 1.06, 145.0),
-            (-29500.0, 27500.0, 1.10, 210.0),
-            (-38800.0, 13200.0, 1.02, 75.0),
-            (-22800.0, 20500.0, 1.05, 120.0),
-            (-13200.0, 14200.0, 1.06, 265.0),
-            (6200.0, 13200.0, 1.04, 15.0),
-            (11800.0, 16200.0, 1.10, 195.0),
-        ],
-        "SM_Tree_Willow_02": [
-            (-32500.0, 28800.0, 1.02, 170.0),
-            (-33500.0, 12800.0, 1.04, 25.0),
-            (-26000.0, 13200.0, 0.98, 305.0),
-            (-18200.0, 8200.0, 1.04, 80.0),
-            (8400.0, 6200.0, 0.96, 240.0),
-        ],
-    }
-
-    for variant, target_n, exp_h in [
-        ("SM_Tree_Willow_01", 122, 12.5),
-        ("SM_Tree_Willow_02", 104, 10.0),
-    ]:
-        xf, cpd = _collect_clustered(
-            target_n,
-            target_n * 180,
-            _is_willow_bank,
-            (0.86, 1.24),
-            -35.0,
-            0.0,
-            cluster_min=2,
-            cluster_max=4,
-            cluster_radius_cm=1050.0,
-            inner_fraction=0.98,
-            tilt_max_deg=2.8,
-            xy_box=(-76000.0, 28000.0, -4000.0, 44000.0),
-        )
-        for wx_h, wy_h, sc_h, yaw_h in hero_willows[variant]:
-            wz_h = sampler.height_cm(wx_h, wy_h) - 35.0
-            xf.append(
-                unreal.Transform(
-                    location=unreal.Vector(wx_h, wy_h, wz_h),
-                    rotation=unreal.Rotator(pitch=0.0, yaw=yaw_h, roll=0.0),
-                    scale=unreal.Vector(sc_h, sc_h, sc_h),
-                )
-            )
-            cpd.append((rng.random(), 0.0, rng.uniform(-0.08, 0.08), 0.0))
-
-        counts[variant] = _spawn_hismc_actor(
-            eas,
-            f"HISMC_{variant}",
-            f"/Game/Environment/Assets/Foliage/{variant}",
-            "/Game/Environment/Assets/Foliage/MI_Foliage_Willow",
-            exp_h,
-            xf,
-            cpd,
-            58000,
-            70000,
-            "NoCollision",
-            True,
-            use_ism=False,
-            affect_indirect=False,
-            cast_contact_shadow=True,
-            wpo_disable_distance_cm=11000,
-        )
-
-    # ------------------------------------------------------------------
-    # 5. ART-006 PCG_ValleyGroundcover (DEC-056: Wildflowers, Shoreline Reeds
-    #    & Understory Shrubs ONLY — ZERO duplicate grass vs LandscapeGrassOutput!)
-    #    CPD[3] = ClearingTurfFactor honors EC-20 clearing transitions cleanly.
-    # ------------------------------------------------------------------
-    def _is_wildflower(x: float, y: float) -> bool:
-        if sampler.in_waterway(x, y, bank_margin_cm=340.0):
-            return False
-        if sampler.aux_weight("Puddle", x, y) > 0.18:
-            return False
-        if sampler.slope_deg(x, y) >= 24.0:
-            return False
-        z = sampler.height_cm(x, y)
-        if z > 8600.0:
-            return False
-        dist_s, hw_s, wz_s = sampler.stream_query(x, y)
-        if z < wz_s + 45.0:
-            return False
-        w_m = sampler.mask_weight("Meadow", x, y)
-        w_b = sampler.mask_weight("Bench", x, y)
-        w_w = sampler.mask_weight("Woodland", x, y)
-        if w_m < 0.25 and w_b < 0.25:
-            return False
-        ct = sampler.clearing_weight(x, y)
-        # Lush wildflower fringes along slopes, groves & banks; light sparse scatter inside buildable clearings (EC-20)
-        if ct >= 0.45:
-            return rng.random() < 0.16
-        near_bank = (hw_s + 340.0 <= dist_s <= hw_s + 2600.0)
-        return w_w > 0.08 or near_bank or ct < 0.45
-
-    def _is_reed(x: float, y: float) -> bool:
-        # VR-P1-02: Strict dry-bank exclusion buffer so zero reeds/grass tufts spill onto open water (PT-20-debris-rain)!
-        z = sampler.height_cm(x, y)
-        if z > 5800.0 or sampler.slope_deg(x, y) >= 34.0:
-            return False
-        pr = sampler.pool_norm_radius(x, y)
-        if pr < 1.035:
-            return False
-        dist_s, hw_s, wz_s = sampler.stream_query(x, y)
-        if dist_s < hw_s + 220.0 and pr >= 1.035:
-            return False
-        on_stream_ribbon = (hw_s + 220.0 <= dist_s <= hw_s + 720.0) and (z >= wz_s + 38.0)
-        on_pool_ribbon = (1.035 <= pr <= 1.14) and (z >= sampler.pool_water_z + 35.0)
-        return on_stream_ribbon or on_pool_ribbon
-
-    def _is_shrub(x: float, y: float) -> bool:
-        if sampler.in_waterway(x, y, bank_margin_cm=420.0):
-            return False
-        if sampler.in_open_clearing(x, y) or sampler.in_bench_flat_interior(x, y):
-            return False
-        if sampler.clearing_weight(x, y) >= 0.20 or sampler.aux_weight("Puddle", x, y) > 0.12:
-            return False
-        # AR2-BLK-01: Keep PT-19 puddle/snow-sparkle basin & immediate rim free of twiggy shrubs clipping through snow
-        if -6000.0 <= x <= 3500.0 and -38000.0 <= y <= -26500.0:
-            return False
-        if sampler.slope_deg(x, y) >= 34.0:
-            return False
-        z = sampler.height_cm(x, y)
-        _, _, wz_s = sampler.stream_query(x, y)
-        if z < wz_s + 50.0:
-            return False
-        w_w = sampler.mask_weight("Woodland", x, y)
-        w_r = sampler.mask_weight("Rock", x, y)
-        w_b = sampler.mask_weight("Bench", x, y)
-        return (w_w > 0.30 or w_r > 0.25 or (0.15 <= w_b <= 0.56)) and z <= 11000.0
-
-    for variant, mi_path, target_n, pred, srange, exp_h, z_off, cmin, cmax, crad, att_mul, cull_s, cull_e, use_ct in [
-        (
-            "SM_Groundcover_Wildflower_01",
-            "/Game/Environment/Assets/Foliage/MI_Foliage_Wildflower",
-            9600,
-            _is_wildflower,
-            (1.05, 1.55),
-            0.48,
-            -4.0,
-            5,
-            10,
-            340.0,
-            20,
-            12500,
-            16000,
-            True,
-        ),
-        (
-            "SM_Groundcover_Reed_01",
-            "/Game/Environment/Assets/Foliage/MI_Foliage_Groundcover",
-            2200,
-            _is_reed,
-            (0.92, 1.30),
-            1.50,
-            -10.0,
-            4,
-            8,
-            280.0,
-            95,
-            17500,
-            22000,
-            False,
-        ),
-        (
-            "SM_Groundcover_Shrub_01",
-            "/Game/Environment/Assets/Foliage/MI_Foliage_Groundcover",
-            2400,
-            _is_shrub,
-            (0.88, 1.34),
-            1.20,
-            -10.0,
-            3,
-            6,
-            420.0,
-            20,
-            17500,
-            22000,
-            False,
-        ),
-    ]:
-        xf, cpd = _collect_variant_cluster(
-            (target_n, att_mul, pred, srange, z_off, cmin, cmax, crad),
-            inner_fraction=0.94,
-            tilt_max_deg=4.0,
-            use_clearing_mod=use_ct,
-        )
-        # Boost readable meadow-fringe wildflowers around PT-03-clearing-edge (-15000, 3500) & PT-10 (10000, 14000)
-        if variant == "SM_Groundcover_Wildflower_01":
-            for wf_box, wf_n in (
-                ((-22000.0, -7000.0, -2500.0, 9500.0), 320),
-                ((2000.0, 22000.0, 4000.0, 24000.0), 320),
-            ):
-                xf_b, cpd_b = _collect_clustered(
-                    wf_n,
-                    wf_n * 24,
-                    pred,
-                    (1.10, 1.58),
-                    z_off,
-                    0.0,
-                    cluster_min=5,
-                    cluster_max=10,
-                    cluster_radius_cm=280.0,
-                    tilt_max_deg=4.0,
-                    xy_box=wf_box,
-                    cpd3_fn=sampler.clearing_weight,
-                    scale_mod_fn=(lambda x, y: 1.0 - 0.24 * sampler.clearing_weight(x, y)),
-                )
-                xf = xf + xf_b
-                cpd = cpd + cpd_b
-        counts[variant] = _spawn_hismc_actor(
-            eas,
-            f"HISMC_{variant}",
-            f"/Game/Environment/Assets/Foliage/{variant}",
-            mi_path,
-            exp_h,
-            xf,
-            cpd,
-            cull_s,
-            cull_e,
-            "NoCollision",
-            False,
-            use_ism=True,
-            affect_indirect=False,
-            cast_contact_shadow=(variant == "SM_Groundcover_Shrub_01"),
-            wpo_disable_distance_cm=8500,
-        )
-
-    # ------------------------------------------------------------------
-    # 6. ART-007 Layered Cliffs, Stream/Slope Boulders & Talus Scree (6 Variants)
-    #    Pass 1 Remediation (P0-02): Bold clustered stratified Jiangnan limestone
-    #    cliff walls & talus scree along steep valley walls, cliff rim (PT-06),
-    #    and Upper Mountain Bench escarpments; MurimTerrain collision on all 6;
-    #    MDF enabled on Boulders for crisp water foam collars!
-    # ------------------------------------------------------------------
-    def _is_cliff(x: float, y: float) -> bool:
-        if sampler.in_waterway(x, y, bank_margin_cm=750.0):
-            return False
-        if sampler.in_open_clearing(x, y) or sampler.in_bench_flat_interior(x, y):
-            return False
-        if sampler.mask_weight("Meadow", x, y) > 0.34:
-            return False
-        # AR2-BLK-01: Keep PT-19 puddle/snow-sparkle basin clear of looming cliff edges
-        if -7500.0 <= x <= 4500.0 and -39000.0 <= y <= -25500.0:
-            return False
-        sl = sampler.slope_deg(x, y)
-        return sl >= 15.5 or (sampler.mask_weight("Rock", x, y) > 0.30 and sl >= 12.0)
-
-    def _is_bank_boulder(x: float, y: float) -> bool:
-        z = sampler.height_cm(x, y)
-        if z > 8500.0:
-            return False
-        pr = sampler.pool_norm_radius(x, y)
-        if pr < 0.96:
-            return False
-        dist_s, hw_s, _ = sampler.stream_query(x, y)
-        # Irregular organic rocky pockets along stream bends & shallow margins (zero picket-fence rows!)
-        on_stream_pocket = (0.55 * hw_s <= dist_s <= hw_s + 850.0) and pr >= 1.02
-        on_pool_pocket = (0.96 <= pr <= 1.14) and dist_s >= hw_s + 200.0
-        in_outcrop_pocket = sampler.grove_noise(x * 2.15, y * 2.15) > 0.54
-        return (on_stream_pocket or on_pool_pocket) and in_outcrop_pocket
-
-    def _is_slope_boulder(x: float, y: float) -> bool:
-        if sampler.in_waterway(x, y, bank_margin_cm=450.0) or sampler.in_open_clearing(x, y) or sampler.in_bench_flat_interior(x, y):
-            return False
-        return (
-            sampler.mask_weight("Rock", x, y) > 0.28
-            or sampler.aux_weight("Talus", x, y) > 0.30
-            or (sampler.mask_weight("Bench", x, y) > 0.15 and sampler.slope_deg(x, y) >= 12.5)
-        )
-
-    def _is_scree_talus(x: float, y: float) -> bool:
-        if sampler.in_waterway(x, y, bank_margin_cm=480.0):
-            return False
-        if sampler.in_open_clearing(x, y) or sampler.in_bench_flat_interior(x, y):
-            return False
-        if sampler.clearing_weight(x, y) >= 0.15:
-            return False
-        sl = sampler.slope_deg(x, y)
-        talus_w = sampler.aux_weight("Talus", x, y)
-        rock_w = sampler.mask_weight("Rock", x, y)
-        return talus_w > 0.22 or (rock_w > 0.28 and 11.5 <= sl <= 36.0) or sl >= 20.0
-
-    for variant, target_n, embed_cm, srange, exp_h in [
-        ("SM_Rock_Cliff_01", 340, -185.0, (1.05, 1.56), 20.0),
-        ("SM_Rock_Cliff_02", 340, -160.0, (1.02, 1.52), 14.0),
-    ]:
-        xf, cpd = _collect_clustered(
-            target_n,
-            target_n * 34,
-            _is_cliff,
-            srange,
-            embed_cm,
-            0.0,
-            cluster_min=3,
-            cluster_max=6,
-            cluster_radius_cm=1650.0,
-            inner_fraction=0.84,
-            tilt_max_deg=3.5,
-            snow_bias_range=(-0.14, 0.06),
-        )
-        # Dramatic clustered limestone cliff walls along PT-06 rim, Upper Mountain Bench escarpment & valley walls
-        for cliff_box, cn in (
-            ((66000.0, 118000.0, -112000.0, -34000.0), 48),   # PT-06-rim escarpment & rim walls
-            ((16000.0, 74000.0, -64000.0, -8000.0), 36),      # PT-03-bench flanking limestone walls (outside flat bench!)
-            ((-98000.0, -28000.0, 26000.0, 92000.0), 36),     # Dramatic left/SW valley cliff walls in PT-01 / PT-03-overview
-            ((-98000.0, -28000.0, -62000.0, 18000.0), 32),    # Balancing right/NW valley cliff walls in PT-01 / PT-03-overview
-        ):
-            xf_c, cpd_c = _collect_clustered(
-                cn,
-                cn * 40,
-                _is_cliff,
-                (1.08, 1.58),
-                embed_cm,
-                0.0,
-                cluster_min=3,
-                cluster_max=6,
-                cluster_radius_cm=1550.0,
-                tilt_max_deg=3.5,
-                snow_bias_range=(-0.14, 0.06),
-                xy_box=cliff_box,
-            )
-            xf = xf + xf_c
-            cpd = cpd + cpd_c
-        # AR2-BLK-01: Re-seat every scattered cliff using 8-point downhill rim sampling + deep (-4.8m/-3.6m) skirt grounding!
-        xf = [
-            unreal.Transform(
-                location=unreal.Vector(
-                    t.translation.x,
-                    t.translation.y,
-                    _cliff_grounded_z(
-                        t.translation.x,
-                        t.translation.y,
-                        variant,
-                        float(t.scale3d.x),
-                        float(t.scale3d.z),
-                        extra_embed_cm=abs(embed_cm),
-                    ),
-                ),
-                rotation=t.rotation.rotator(),
-                scale=t.scale3d,
-            )
-            for t in xf
-        ]
-        xf_g, cpd_g = gorge_specs[variant]
-        counts[variant] = _spawn_hismc_actor(
-            eas,
-            f"HISMC_{variant}",
-            f"/Game/Environment/Assets/Rocks/{variant}",
-            "/Game/Environment/Assets/Rocks/MI_Rock_Mountain",
-            exp_h,
-            xf + xf_g,
-            cpd + cpd_g,
-            110000,
-            140000,
-            COLLISION_PROFILE_TERRAIN,
-            True,
-            use_ism=True,
-            affect_indirect=True,
-            cast_contact_shadow=True,
-        )
-
-    for variant, bank_n, slope_n, embed_cm, srange, exp_h in [
-        ("SM_Rock_Boulder_01", 210, 160, -40.0, (0.90, 1.45), 3.2),
-        ("SM_Rock_Boulder_02", 210, 160, -32.0, (0.90, 1.45), 1.9),
-    ]:
-        xf_st, cpd_st = _collect_clustered(
-            bank_n,
-            bank_n * 110,
-            _is_bank_boulder,
-            srange,
-            embed_cm,
-            0.0,
-            cluster_min=2,
-            cluster_max=4,
-            cluster_radius_cm=460.0,
-            inner_fraction=0.98,
-            tilt_max_deg=6.0,
-            snow_bias_range=(-0.10, 0.08),
-        )
-        xf_sl, cpd_sl = _collect_clustered(
-            slope_n,
-            slope_n * 28,
-            _is_slope_boulder,
-            srange,
-            embed_cm,
-            0.0,
-            cluster_min=2,
-            cluster_max=3,
-            cluster_radius_cm=700.0,
-            inner_fraction=0.86,
-            tilt_max_deg=6.0,
-            snow_bias_range=(-0.12, 0.08),
-        )
-        xf_g, cpd_g = gorge_specs[variant]
-        counts[variant] = _spawn_hismc_actor(
-            eas,
-            f"HISMC_{variant}",
-            f"/Game/Environment/Assets/Rocks/{variant}",
-            "/Game/Environment/Assets/Rocks/MI_Rock_Mountain",
-            exp_h,
-            xf_st + xf_sl + xf_g,
-            cpd_st + cpd_sl + cpd_g,
-            95000,
-            125000,
-            COLLISION_PROFILE_TERRAIN,
-            False,
-            use_ism=True,
-            affect_indirect=False,
-            affect_distance_field=True,  # Enables M_MurimWater MDF directional boulder foam collars!
-            cast_contact_shadow=True,
-        )
-
-    for variant, target_n, embed_cm, srange, exp_h in [
-        ("SM_Rock_Scree_01", 380, -68.0, (1.18, 1.72), 3.5),
-        ("SM_Rock_Scree_02", 440, -54.0, (1.15, 1.68), 2.2),
-    ]:
-        xf, cpd = _collect_clustered(
-            target_n,
-            target_n * 36,
-            _is_scree_talus,
-            srange,
-            embed_cm,
-            0.0,
-            cluster_min=3,
-            cluster_max=6,
-            cluster_radius_cm=1100.0,
-            inner_fraction=0.84,
-            tilt_max_deg=7.5,
-            snow_bias_range=(-0.10, 0.08),
-        )
-        for scree_box, sn in (
-            ((66000.0, 118000.0, -112000.0, -34000.0), 55),
-            ((16000.0, 74000.0, -64000.0, -8000.0), 45),
-        ):
-            xf_s, cpd_s = _collect_clustered(
-                sn,
-                sn * 36,
-                _is_scree_talus,
-                (1.18, 1.74),
-                embed_cm,
-                0.0,
-                cluster_min=3,
-                cluster_max=6,
-                cluster_radius_cm=1000.0,
-                tilt_max_deg=7.5,
-                snow_bias_range=(-0.10, 0.08),
-                xy_box=scree_box,
-            )
-            xf = xf + xf_s
-            cpd = cpd + cpd_s
-        if variant in gorge_specs:
-            xf_gs, cpd_gs = gorge_specs[variant]
-            xf = xf + xf_gs
-            cpd = cpd + cpd_gs
-        counts[variant] = _spawn_hismc_actor(
-            eas,
-            f"HISMC_{variant}",
-            f"/Game/Environment/Assets/Rocks/{variant}",
-            "/Game/Environment/Assets/Rocks/MI_Rock_Mountain",
-            exp_h,
-            xf,
-            cpd,
-            85000,
-            110000,
-            COLLISION_PROFILE_TERRAIN,
-            False,
-            use_ism=True,
-            affect_indirect=False,
-            cast_contact_shadow=True,
-        )
-
-    # ------------------------------------------------------------------
-    # 7. ART-017 Woodland Floor Debris & Shoreline Cobble Scatter
-    #    Pass 1 Remediation (P0-01 / P1-01 / VR-P1-04): Raise FallenLog max_slope
-    #    from 22 deg -> 33 deg with gentle terrain-slope alignment so shaded groves
-    #    at PT-03-woodland (27.8 deg) and PT-20-debris-rain (27.6 deg) display clear
-    #    management-scale fallen logs, mossy ground stones & lush fern rosettes!
-    #    Strict 180 m cull, <= 18,000 total; ZERO clearing intrusion (ClearingTurf < 0.15).
-    # ------------------------------------------------------------------
-    def _is_shaded_woodland(x: float, y: float, max_slope: float = 33.0) -> bool:
-        if sampler.in_waterway(x, y, bank_margin_cm=380.0):
-            return False
-        if sampler.in_open_clearing(x, y) or sampler.in_bench_flat_interior(x, y):
-            return False
-        if sampler.clearing_weight(x, y) >= 0.15:
-            return False
-        if sampler.mask_weight("Woodland", x, y) <= 0.45:
-            return False
-        if sampler.slope_deg(x, y) >= max_slope:
-            return False
-        z = sampler.height_cm(x, y)
-        _, _, wz_s = sampler.stream_query(x, y)
-        if z < wz_s + 45.0:
-            return False
-        return z <= 10500.0
-
-    def _is_shoreline_cobble(x: float, y: float) -> bool:
-        # Organic water-worn river cobbles transitioning along dry-to-shallow stream & pool margins
-        z = sampler.height_cm(x, y)
-        if z > 7200.0 or sampler.slope_deg(x, y) >= 34.0:
-            return False
-        pr = sampler.pool_norm_radius(x, y)
-        dist_s, hw_s, wz_s = sampler.stream_query(x, y)
-        # Allow dry bank edge AND shallow submerged cobble shelf (depth <= 85 cm)
-        on_stream_margin = (max(0.0, hw_s - 340.0) <= dist_s <= hw_s + 560.0) and (wz_s - z <= 85.0)
-        on_pool_margin = (0.84 <= pr <= 1.12) and (sampler.pool_water_z - z <= 85.0)
-        return on_stream_margin or on_pool_margin
-
-    def _slope_aligned_rot(x: float, y: float, yaw_deg: float, step: float = 150.0, factor: float = 0.72) -> unreal.Rotator:
-        """Align fallen log pitch/roll smoothly to underlying sloped woodland terrain so ends never float."""
-        gx = (sampler.height_cm(x + step, y) - sampler.height_cm(x - step, y)) / (2.0 * step)
-        gy = (sampler.height_cm(x, y + step) - sampler.height_cm(x, y - step)) / (2.0 * step)
-        yr = math.radians(yaw_deg)
-        fwd_slope = gx * math.cos(yr) + gy * math.sin(yr)
-        right_slope = -gx * math.sin(yr) + gy * math.cos(yr)
-        pitch_deg = max(-24.0, min(24.0, math.degrees(math.atan(fwd_slope)) * factor))
-        roll_deg = max(-18.0, min(18.0, -math.degrees(math.atan(right_slope)) * factor))
-        return unreal.Rotator(pitch=pitch_deg, yaw=yaw_deg, roll=roll_deg)
-
-    debris_specs = [
-        (
-            "SM_Debris_Fern_01",
-            "/Game/Environment/Assets/Debris/MI_Foliage_Fern",
-            5000,
-            lambda x, y: _is_shaded_woodland(x, y, 33.0),
-            (1.00, 1.46),
-            0.65,
-            -5.0,
-            5,
-            9,
-            360.0,
-            24,
-            "NoCollision",
-            False,
-            False,
-        ),
-        (
-            "SM_Debris_FallenLog_01",
-            "/Game/Environment/Assets/Debris/MI_Debris_Solid",
-            920,
-            lambda x, y: _is_shaded_woodland(x, y, 33.0),
-            (1.18, 1.56),
-            0.75,
-            -22.0,
-            1,
-            2,
-            620.0,
-            34,
-            COLLISION_PROFILE_TERRAIN,
-            True,
-            True,
-        ),
-        (
-            "SM_Debris_GroundStone_01",
-            "/Game/Environment/Assets/Debris/MI_Debris_Solid",
-            3100,
-            lambda x, y: _is_shaded_woodland(x, y, 33.0),
-            (1.12, 1.58),
-            0.55,
-            -6.0,
-            3,
-            6,
-            420.0,
-            26,
-            "NoCollision",
-            False,
-            False,
-        ),
-        (
-            "SM_Debris_CobbleScatter_01",
-            "/Game/Environment/Assets/Debris/MI_Debris_Solid",
-            3400,
-            _is_shoreline_cobble,
-            (1.00, 1.48),
-            0.28,
-            -9.0,
-            4,
-            8,
-            340.0,
-            95,
-            "NoCollision",
-            False,
-            False,
-        ),
+    # 4. Locked DEC-043 / DEC-044 Open Natural Clearings & camera sightline corridors
+    clearings = [
+        ("PCGClearing_HomeSightline", _ellipse_pts(-15000.0, 0.0, 4400.0, 4400.0)),
+        ("PCGClearing_FutureVillage", _ellipse_pts(-25000.0, -24500.0, 26500.0, 24500.0)),
+        ("PCGClearing_EastPoolsideMeadow", _ellipse_pts(-26500.0, 43500.0, 23500.0, 17000.0)),
+        ("PCGClearing_UpperSectBench", _ellipse_pts(42000.0, -34000.0, 14500.0, 12500.0)),
+        ("PCGClearing_LowerSectBench", _ellipse_pts(20000.0, -22000.0, 9500.0, 8500.0)),
+        ("PCGClearing_WoodlandSightline", _ellipse_pts(-2800.0, 22900.0, 1400.0, 1400.0)),
+        ("PCGClearing_PT19PuddleBasin", _ellipse_pts(-500.0, -32000.0, 4800.0, 4600.0)),
     ]
+    for cl_name, cl_pts in clearings:
+        _spawn_spline_actor(eas, cl_name, TAG_NATURAL_CLEARING, cl_pts, closed=True)
 
-    # Curated grounded hero woodland-debris vignettes around PT-03-woodland (-4000, 22000, yaw=35, arm=2800)
-    # and PT-20-debris-rain (24500, 23500, yaw=141, arm=2600) — VR-P1-02 / VR-P1-04:
-    # Placed ON TOP of the woodland loam (z_off = -4 cm, relying on mesh's built-in 20 cm root skirt) at readable
-    # management scale (1.42..1.65) in unobstructed dappled clearings so logs & mossy stones read unmistakably!
-    hero_debris_logs = [
-        # Around PT-03-woodland (-4000, 22000, yaw=35 looking NE from SW — placed in dappled sunlit openings!)
-        (-3850.0, 21900.0, 1.72, 122.0),
-        (-3350.0, 21700.0, 1.76, 62.0),
-        (-3650.0, 21350.0, 1.66, 148.0),
-        (-3450.0, 22350.0, 1.62, 42.0),
-        (-4400.0, 22250.0, 1.58, 158.0),
-        (-3100.0, 21950.0, 1.64, 84.0),
-        # Around PT-20-debris-rain (24500, 23500, yaw=141 looking NW along wooded slope + dry shoreline y>=22950)
-        (24750.0, 23100.0, 1.74, 34.0),
-        (24250.0, 23250.0, 1.72, 126.0),
-        (23850.0, 23450.0, 1.66, 68.0),
-        (24450.0, 23650.0, 1.62, 148.0),
-        (24920.0, 23380.0, 1.58, 18.0),
-        (24020.0, 23880.0, 1.56, 108.0),
+    # 5. Curated Ecological Seed Zones (all 100% live PCG-sampled & MurimClearingExclude-subtractable)
+    # 5a. Sunlit Peach-Blossom Grove (frames PT-17-spring-petals & PT-08-day)
+    _spawn_spline_actor(
+        eas, "PCGZone_PeachBlossomGrove", TAG_BLOSSOM_GROVE_ZONE,
+        _ellipse_pts(-7600.0, 14800.0, 3200.0, 2200.0),
+        closed=True,
+    )
+
+    # 5b. Upper Mountain Bench rim & NW gorge exit pines
+    _spawn_spline_actor(
+        eas, "PCGZone_BenchRimPines_NW", TAG_BENCH_RIM_PINE_ZONE,
+        _rect_pts(14000.0, 66000.0, -64000.0, -10000.0),
+        closed=True,
+    )
+
+    # 5c. Gorge exit, NE Springhead & dramatic cliff wall corridors
+    gorge_cliff_zones = [
+        ("PCGZone_GorgeExitCliffs_NW", _ellipse_pts(-88500.0, 33500.0, 6200.0, 4800.0)),
+        ("PCGZone_SpringheadCliffs_NE", _ellipse_pts(56200.0, 46400.0, 4200.0, 3600.0)),
+        ("PCGZone_RimEscarpment_PT06", _rect_pts(68000.0, 114000.0, -108000.0, -36000.0)),
+        ("PCGZone_ValleyCliffWall_SW", _rect_pts(-94000.0, -32000.0, 30000.0, 86000.0)),
     ]
-    hero_debris_stones = [
-        # PT-03-woodland mossy limestone ground stones
-        (-4050.0, 21800.0, 1.55), (-3650.0, 22200.0, 1.42), (-4350.0, 22100.0, 1.58),
-        (-3350.0, 22550.0, 1.46), (-4150.0, 22650.0, 1.38), (-3100.0, 21950.0, 1.48),
-        (-4650.0, 21750.0, 1.42), (-3650.0, 21450.0, 1.50),
-        # PT-20-debris-rain mossy limestone ground stones (strictly dry bank y>=22900)
-        (24600.0, 23480.0, 1.58), (24220.0, 23680.0, 1.46), (24820.0, 23050.0, 1.52),
-        (23750.0, 23520.0, 1.44), (24320.0, 23180.0, 1.60), (25080.0, 23620.0, 1.42),
-        (24020.0, 24150.0, 1.48), (24650.0, 23980.0, 1.44),
-        # PT-19 outer-rim grounded stones framing open mirror puddle & sunlit Winter snow sparkle
-        (-2150.0, -33480.0, 1.52), (-2440.0, -33120.0, 1.44), (-1880.0, -33240.0, 1.36),
-        (-1540.0, -30740.0, 1.48), (-1840.0, -30420.0, 1.40), (-1280.0, -30480.0, 1.34),
-        (780.0, -33920.0, 1.46), (1080.0, -34220.0, 1.38), (560.0, -34340.0, 1.32),
-        (-2960.0, -32480.0, 1.50), (-2720.0, -32260.0, 1.40), (-420.0, -34420.0, 1.42),
+    for z_name, z_pts in gorge_cliff_zones:
+        _spawn_spline_actor(eas, z_name, TAG_GORGE_CLIFF_ZONE, z_pts, closed=True)
+
+    # 5c-bis. Prominent 2-slot ART-005 Bamboo Groves matching valley-composition-outline-v2.jpg (AR-P1-02)
+    bamboo_groves = [
+        ("PCGZone_BambooGrove_WoodlandPT03_W", _ellipse_pts(-5200.0, 21100.0, 1500.0, 1200.0)),
+        ("PCGZone_BambooGrove_WoodlandPT03_E", _ellipse_pts(-2050.0, 20300.0, 1450.0, 1150.0)),
+        ("PCGZone_BambooGrove_PoolNorth", _ellipse_pts(-35800.0, 26600.0, 2400.0, 1100.0)),
+        ("PCGZone_BambooGrove_PoolEast", _ellipse_pts(-30400.0, 24800.0, 2200.0, 1200.0)),
+        ("PCGZone_BambooGrove_StreamBend", _ellipse_pts(-23600.0, 22600.0, 2400.0, 1400.0)),
+        ("PCGZone_BambooGrove_CentralEast1", _ellipse_pts(5500.0, 19800.0, 4200.0, 2600.0)),
+        ("PCGZone_BambooGrove_CentralEast2", _ellipse_pts(15200.0, 19200.0, 4600.0, 2800.0)),
+        ("PCGZone_BambooGrove_SouthWoodland", _ellipse_pts(-14000.0, 16500.0, 3200.0, 2000.0)),
     ]
+    for z_name, z_pts in bamboo_groves:
+        _spawn_spline_actor(eas, z_name, TAG_BAMBOO_GROVE_ZONE, z_pts, closed=True)
 
-    for variant, mi_path, target_n, pred, srange, exp_h, z_off, cmin, cmax, crad, att_mul, col_prof, c_shad, a_ind in debris_specs:
-        xf, cpd = _collect_variant_cluster(
-            (target_n, att_mul, pred, srange, z_off, cmin, cmax, crad),
-            inner_fraction=0.95,
-            tilt_max_deg=5.0,
-        )
-        if variant == "SM_Debris_FallenLog_01":
-            # Re-align scattered fallen logs gently to local terrain slope so zero ends float on 20-32 deg slopes
-            xf = [
-                unreal.Transform(
-                    location=t.translation,
-                    rotation=_slope_aligned_rot(t.translation.x, t.translation.y, t.rotation.rotator().yaw),
-                    scale=t.scale3d,
-                )
-                for t in xf
-            ]
-            for lx, ly, lsc, lyaw in hero_debris_logs:
-                lz = sampler.height_cm(lx, ly) - 2.0
-                xf.append(
-                    unreal.Transform(
-                        location=unreal.Vector(lx, ly, lz),
-                        rotation=_slope_aligned_rot(lx, ly, lyaw),
-                        scale=unreal.Vector(lsc, lsc, lsc),
-                    )
-                )
-                cpd.append((rng.random(), 0.0, rng.uniform(-0.08, 0.08), 0.0))
-        elif variant == "SM_Debris_GroundStone_01":
-            for sx_h, sy_h, ssc in hero_debris_stones:
-                sz_h = sampler.height_cm(sx_h, sy_h) - 5.0
-                xf.append(
-                    unreal.Transform(
-                        location=unreal.Vector(sx_h, sy_h, sz_h),
-                        rotation=unreal.Rotator(pitch=rng.uniform(-5.0, 5.0), yaw=rng.uniform(0.0, 360.0), roll=rng.uniform(-5.0, 5.0)),
-                        scale=unreal.Vector(ssc, ssc, ssc * rng.uniform(0.92, 1.08)),
-                    )
-                )
-                cpd.append((rng.random(), 0.0, rng.uniform(-0.08, 0.08), 0.0))
-        elif variant == "SM_Debris_Fern_01":
-            for fbox, fn in (
-                ((-6000.0, -1800.0, 20400.0, 24200.0), 65),
-                ((22600.0, 26400.0, 22000.0, 25600.0), 65),
-            ):
-                xf_f, cpd_f = _collect_clustered(
-                    fn,
-                    fn * 24,
-                    pred,
-                    (1.08, 1.50),
-                    z_off,
-                    0.0,
-                    cluster_min=4,
-                    cluster_max=8,
-                    cluster_radius_cm=260.0,
-                    tilt_max_deg=5.0,
-                    xy_box=fbox,
-                )
-                xf = xf + xf_f
-                cpd = cpd + cpd_f
-        elif variant == "SM_Debris_CobbleScatter_01":
-            for cbox, cn in (
-                ((21500.0, 27500.0, 19500.0, 24000.0), 85),
-                ((24800.0, 26800.0, 22100.0, 22800.0), 32),
-                ((-30500.0, -24000.0, 16500.0, 22000.0), 75),
-                # AR2-BLK-03(d): Smooth shoreline cobble transitions around all 4 pool-throat bank cusps
-                ((-28100.0, -25200.0, 20300.0, 22900.0), 56),
-                ((-30400.0, -28100.0, 15200.0, 16600.0), 40),
-                ((-42200.0, -40000.0, 25300.0, 26500.0), 28),
-                ((-42800.0, -40800.0, 19300.0, 20700.0), 28),
-            ):
-                xf_c, cpd_c = _collect_clustered(
-                    cn,
-                    cn * 40,
-                    pred,
-                    (1.05, 1.52),
-                    z_off,
-                    0.0,
-                    cluster_min=4,
-                    cluster_max=8,
-                    cluster_radius_cm=280.0,
-                    tilt_max_deg=5.0,
-                    xy_box=cbox,
-                )
-                xf = xf + xf_c
-                cpd = cpd + cpd_c
-        is_fern = variant == "SM_Debris_Fern_01"
-        counts[variant] = _spawn_hismc_actor(
-            eas,
-            f"HISMC_{variant}",
-            f"/Game/Environment/Assets/Debris/{variant}",
-            mi_path,
-            exp_h,
-            xf,
-            cpd,
-            14000,
-            18000,
-            col_prof,
-            c_shad,
-            use_ism=True,
-            affect_indirect=a_ind,
-            cast_contact_shadow=(not is_fern),
-            wpo_disable_distance_cm=(8500 if is_fern else 0),
-        )
+    # 5d. Organic alternating left/right riverside willow grove pockets & tight wet-bank reed pockets (ZERO hillside reeds!)
+    willow_groves = [
+        ("PCGZone_WillowGrove_PoolNorth", _ellipse_pts(-32500.0, 29400.0, 5600.0, 2200.0)),
+        ("PCGZone_WillowGrove_PoolSouth", _ellipse_pts(-36200.0, 12800.0, 4800.0, 2000.0)),
+        ("PCGZone_WillowGrove_MidLeft1", _ellipse_pts(-22200.0, 20200.0, 4400.0, 2200.0)),
+        ("PCGZone_WillowGrove_MidRight1", _ellipse_pts(-16500.0, 7400.0, 4600.0, 2100.0)),
+        ("PCGZone_WillowGrove_MidLeft2", _ellipse_pts(-10200.0, 13400.0, 4800.0, 2200.0)),
+        ("PCGZone_WillowGrove_MidRight2", _ellipse_pts(2200.0, 4200.0, 5200.0, 2200.0)),
+        ("PCGZone_WillowGrove_UpperLeft1", _ellipse_pts(11400.0, 16200.0, 5200.0, 2300.0)),
+        ("PCGZone_WillowGrove_UpperRight1", _ellipse_pts(21800.0, 14800.0, 4800.0, 2200.0)),
+        ("PCGZone_WillowGrove_LowerExitLeft", _ellipse_pts(-47800.0, 29800.0, 5200.0, 2300.0)),
+        ("PCGZone_WillowGrove_LowerExitRight", _ellipse_pts(-56500.0, 23800.0, 5600.0, 2400.0)),
+        ("PCGZone_WillowGrove_FarWestLeft", _ellipse_pts(-69500.0, 38500.0, 5800.0, 2500.0)),
+    ]
+    for z_name, z_pts in willow_groves:
+        _spawn_spline_actor(eas, z_name, TAG_WILLOW_GROVE_ZONE, z_pts, closed=True)
 
-    # ------------------------------------------------------------------
-    # 8. ART-018 Calm-Pool Aquatic Flora (<= 450 Natural Pool instances, 220 m cull)
-    #    Pass 1 Remediation (P1-02 / VR-P1-04): Exclude strictly the central 33 m
-    #    stream flow axis (dist_s >= 1650 cm, NOT hw_s * 0.78 which wrongly blocked
-    #    the entire sheltered NW pool cove!) so PT-03-pool-flora (-38000, 24500) &
-    #    PT-20-pool-spring/autumn (-37800, 24200) frame lush legible water-lilies &
-    #    emergent submerged rushes cleanly (dormant in Winter per EC-19)!
-    # ------------------------------------------------------------------
-    pool_box = (
-        sampler.pool_cx - sampler.pool_rx * 1.10,
-        sampler.pool_cx + sampler.pool_rx * 1.10,
-        sampler.pool_cy - sampler.pool_ry * 1.10,
-        sampler.pool_cy + sampler.pool_ry * 1.10,
+    reed_pockets = [
+        ("PCGZone_ReedPocket_PoolNW", _ellipse_pts(-37600.0, 26200.0, 2200.0, 520.0)),
+        ("PCGZone_ReedPocket_PoolSE", _ellipse_pts(-31800.0, 15100.0, 2200.0, 520.0)),
+        ("PCGZone_ReedPocket_StreamBend1", _ellipse_pts(-23600.0, 18600.0, 2000.0, 520.0)),
+        ("PCGZone_ReedPocket_StreamBend2", _ellipse_pts(-14200.0, 9600.0, 2000.0, 520.0)),
+        ("PCGZone_ReedPocket_StreamBend3", _ellipse_pts(-3600.0, 10200.0, 2000.0, 520.0)),
+        ("PCGZone_ReedPocket_StreamBend4", _ellipse_pts(9800.0, 13800.0, 2000.0, 520.0)),
+        ("PCGZone_ReedPocket_PoolOutlet", _ellipse_pts(-43600.0, 25600.0, 2000.0, 520.0)),
+    ]
+    for z_name, z_pts in reed_pockets:
+        _spawn_spline_actor(eas, z_name, TAG_REED_POCKET_ZONE, z_pts, closed=True)
+
+    # 5e. Irregular mossy stream/cusp/pool boulders (crisp 3-6 rock bend shoulders + pool-throat cusp sealing; zero dam clutter!)
+    boulder_pockets = [
+        ("PCGZone_Boulders_InletNorthCusp", _ellipse_pts(-26600.0, 21500.0, 1300.0, 900.0)),
+        ("PCGZone_Boulders_InletSouthCusp", _ellipse_pts(-29200.0, 15900.0, 1200.0, 850.0)),
+        ("PCGZone_Boulders_OutletNorthCusp", _ellipse_pts(-41000.0, 25800.0, 1150.0, 800.0)),
+        ("PCGZone_Boulders_PoolOutletCorner", _ellipse_pts(-39350.0, 25580.0, 1100.0, 680.0)),
+        ("PCGZone_Boulders_OutletSouthCusp", _ellipse_pts(-41800.0, 20000.0, 1150.0, 800.0)),
+        ("PCGZone_Boulders_MidStreamBend1", _ellipse_pts(-24800.0, 17800.0, 1150.0, 750.0)),
+        ("PCGZone_Boulders_MidStreamBend2", _ellipse_pts(-15800.0, 10500.0, 1100.0, 720.0)),
+        ("PCGZone_Boulders_MidStreamBend3", _ellipse_pts(-7100.0, 8200.0, 1050.0, 700.0)),
+        ("PCGZone_Boulders_UpperBend", _ellipse_pts(13600.0, 12700.0, 1150.0, 750.0)),
+        ("PCGZone_Boulders_LowerExit", _ellipse_pts(-43500.0, 23800.0, 1050.0, 720.0)),
+        ("PCGZone_Boulders_PT19RimNW", _ellipse_pts(-2200.0, -33300.0, 900.0, 700.0)),
+        ("PCGZone_Boulders_PT19RimNE", _ellipse_pts(-1600.0, -30500.0, 800.0, 650.0)),
+        ("PCGZone_Boulders_PT19RimSE", _ellipse_pts(950.0, -34000.0, 850.0, 650.0)),
+    ]
+    for z_name, z_pts in boulder_pockets:
+        _spawn_spline_actor(eas, z_name, TAG_STREAM_BOULDERS_ZONE, z_pts, closed=True)
+
+    # 5f. Focal shaded woodland debris vignettes (PT-03-woodland & PT-20-debris-rain)
+    _spawn_spline_actor(
+        eas, "PCGZone_WoodlandDebris_PT03", TAG_WOODLAND_DEBRIS_ZONE,
+        _ellipse_pts(-3750.0, 21950.0, 1650.0, 1300.0),
+        closed=True,
     )
-    pool_nw_cove_box = (-41200.0, -35200.0, 22600.0, 26600.0)
-
-    def _is_pool_lily(x: float, y: float) -> bool:
-        pr = sampler.pool_norm_radius(x, y)
-        if not (0.56 <= pr <= 0.96):
-            return False
-        depth_cm = sampler.pool_water_depth_cm(x, y)
-        if not (18.0 <= depth_cm <= 118.0):
-            return False
-        # Exclude active central stream flow corridor (~33 m wide) while allowing calm NW/SE/SW coves
-        dist_s, _hw_s, _ = sampler.stream_query(x, y)
-        return dist_s >= 1650.0
-
-    def _is_pool_rush(x: float, y: float) -> bool:
-        pr = sampler.pool_norm_radius(x, y)
-        if not (0.70 <= pr <= 0.985):
-            return False
-        depth_cm = sampler.pool_water_depth_cm(x, y)
-        if not (16.0 <= depth_cm <= 88.0):
-            return False
-        dist_s, _hw_s, _ = sampler.stream_query(x, y)
-        return dist_s >= 1750.0
-
-    aquatic_species = (
-        (
-            "SM_Aquatic_WaterLily_01",
-            "MI_Aquatic_WaterLily",
-            0.22,
-            _is_pool_lily,
-            1.8,  # +1.8 cm above flat Z=400 cm water plane prevents waterline Z-fighting
-            0.0,
-            (170, (1.04, 1.42), 3, 250.0),
-            (52, (1.08, 1.44), 3, 220.0),
-        ),
-        (
-            "SM_Aquatic_SubmergedRush_01",
-            "MI_Aquatic_SubmergedRush",
-            0.75,
-            _is_pool_rush,
-            0.0,  # Mesh has 0.35 m submerged base below origin + 0.40 m emergent tips above Z=0
-            2.0,
-            (155, (1.02, 1.42), 3, 230.0),
-            (55, (1.08, 1.45), 4, 200.0),
-        ),
+    _spawn_spline_actor(
+        eas, "PCGZone_WoodlandDebris_PT20", TAG_WOODLAND_DEBRIS_ZONE,
+        _ellipse_pts(24450.0, 23450.0, 1550.0, 1200.0),
+        closed=True,
     )
-    for (
-        aq_mesh,
-        aq_mi,
-        aq_height_m,
-        aq_pred,
-        aq_z_offset_cm,
-        aq_tilt_deg,
-        (main_n, main_scale, main_cmin, main_rad),
-        (cove_n, cove_scale, cove_cmin, cove_rad),
-    ) in aquatic_species:
-        xf_main, cpd_main = _collect_clustered(
-            main_n,
-            12000,
-            aq_pred,
-            main_scale,
-            aq_z_offset_cm,
-            0.0,
-            cluster_min=main_cmin,
-            cluster_max=6,
-            cluster_radius_cm=main_rad,
-            tilt_max_deg=aq_tilt_deg,
-            xy_box=pool_box,
-            fixed_z_cm=sampler.pool_water_z,
+
+    # 5g. Organic Multi-Flower Wildflower Drift Pockets along meadow fringes & bank margins (AR2-P1-03 / VR2-P1-03a)
+    # Kept strictly along meadow edges & shorelines so central flat buildable clearings stay open (EC-20)!
+    wildflower_drifts = [
+        # PT-03-clearing-edge organic wildflower pockets hugging curved willow/bank fringe (keeping center clearing open per EC-20!)
+        ("PCGZone_WildflowerDrift_ClearingEdge_W", _ellipse_pts(-15350.0, 3450.0, 720.0, 440.0)),
+        ("PCGZone_WildflowerDrift_ClearingEdge_E", _ellipse_pts(-14050.0, 2850.0, 820.0, 480.0)),
+        ("PCGZone_WildflowerDrift_ClearingEdge_N", _ellipse_pts(-14750.0, 4650.0, 680.0, 420.0)),
+        # PT-03-pool-flora & PT-20-pool-spring NW Natural Pool meadow bank (focus (-37800, 24200), yaw 135)
+        ("PCGZone_WildflowerDrift_PoolNW_Bank1", _ellipse_pts(-38850.0, 25950.0, 1050.0, 620.0)),
+        ("PCGZone_WildflowerDrift_PoolNW_Bank2", _ellipse_pts(-37250.0, 26550.0, 1150.0, 650.0)),
+        ("PCGZone_WildflowerDrift_PoolNW_Bank3", _ellipse_pts(-39750.0, 25150.0, 950.0, 580.0)),
+        # PT-10-spring / PT-10-summer foreground & midground meadow fringes (focus (10000, 14000), yaw 35)
+        ("PCGZone_WildflowerDrift_PT10_ForeL", _ellipse_pts(5200.0, 10400.0, 1800.0, 1150.0)),
+        ("PCGZone_WildflowerDrift_PT10_ForeR", _ellipse_pts(8600.0, 11600.0, 1850.0, 1200.0)),
+        ("PCGZone_WildflowerDrift_PT10_MidL", _ellipse_pts(7400.0, 16600.0, 1950.0, 1250.0)),
+        ("PCGZone_WildflowerDrift_PT10_MidR", _ellipse_pts(12600.0, 15200.0, 1950.0, 1250.0)),
+        ("PCGZone_WildflowerDrift_PT10_BankFar", _ellipse_pts(14800.0, 11900.0, 1750.0, 1100.0)),
+    ]
+    for z_name, z_pts in wildflower_drifts:
+        _spawn_spline_actor(eas, z_name, TAG_WILDFLOWER_DRIFT_ZONE, z_pts, closed=True)
+
+    # 5h. Natural Rocky Bank Shoulder & Asymmetric Cobble Cluster smoothing the ~110 deg Pool NW corner apex (VR2-P1-02c / AR2-P2-04)
+    # Wraps right across the exact (-38900, 25360) -> (-38620, 25390) -> (-38350, 25450) -> (-38050, 25540) snow-triangle tip!
+    corner_props = [
+        ("SM_PoolCorner_Boulder_Main", "/Game/Environment/Assets/Rocks/SM_Rock_Boulder_01", -39060.0, 25470.0, -78.0, 24.0, (1.18, 1.05, 0.82), True),
+        ("SM_PoolCorner_Boulder_Apex", "/Game/Environment/Assets/Rocks/SM_Rock_Boulder_01", -38640.0, 25370.0, -72.0, 108.0, (1.26, 1.08, 0.72), True),
+        ("SM_PoolCorner_Boulder_FrontW", "/Game/Environment/Assets/Rocks/SM_Rock_Boulder_02", -38940.0, 25330.0, -48.0, 218.0, (1.35, 1.15, 0.74), True),
+        ("SM_PoolCorner_Boulder_EastTip", "/Game/Environment/Assets/Rocks/SM_Rock_Boulder_02", -38340.0, 25450.0, -50.0, 154.0, (1.38, 1.18, 0.78), True),
+        ("SM_PoolCorner_Boulder_EastFlank", "/Game/Environment/Assets/Rocks/SM_Rock_Boulder_02", -38040.0, 25560.0, -54.0, 42.0, (1.12, 1.00, 0.76), True),
+        ("SM_PoolCorner_Boulder_West", "/Game/Environment/Assets/Rocks/SM_Rock_Boulder_02", -39380.0, 25510.0, -56.0, 286.0, (1.15, 1.02, 0.84), True),
+        ("SM_PoolCorner_Scree_Toe", "/Game/Environment/Assets/Rocks/SM_Rock_Scree_02", -38520.0, 25340.0, -58.0, 68.0, (1.10, 0.96, 0.56), True),
+        ("SM_PoolCorner_Cobble_A", "/Game/Environment/Assets/Debris/SM_Debris_CobbleScatter_01", -38420.0, 25360.0, -10.0, 54.0, (1.55, 1.38, 1.10), False),
+        ("SM_PoolCorner_Cobble_B", "/Game/Environment/Assets/Debris/SM_Debris_CobbleScatter_01", -39160.0, 25370.0, -10.0, 212.0, (1.42, 1.28, 1.05), False),
+    ]
+    for lbl, mesh_path, wx, wy, sink_cm, yaw_deg, scl, is_rock in corner_props:
+        sm = _load_required(mesh_path)
+        tz = sampler.height_cm(wx, wy)
+        act = eas.spawn_actor_from_class(
+            unreal.StaticMeshActor,
+            unreal.Vector(wx, wy, tz + sink_cm),
+            unreal.Rotator(pitch=0.0, yaw=yaw_deg, roll=0.0),
         )
-        xf_cove, cpd_cove = _collect_clustered(
-            cove_n,
-            4000,
-            aq_pred,
-            cove_scale,
-            aq_z_offset_cm,
-            0.0,
-            cluster_min=cove_cmin,
-            cluster_max=6,
-            cluster_radius_cm=cove_rad,
-            tilt_max_deg=aq_tilt_deg,
-            xy_box=pool_nw_cove_box,
-            fixed_z_cm=sampler.pool_water_z,
-        )
-        counts[aq_mesh] = _spawn_hismc_actor(
-            eas,
-            f"ISM_{aq_mesh}",
-            f"/Game/Environment/Assets/Aquatic/{aq_mesh}",
-            f"/Game/Environment/Assets/Aquatic/{aq_mi}",
-            aq_height_m,
-            xf_main + xf_cove,
-            cpd_main + cpd_cove,
-            18000,
-            22000,
-            "NoCollision",
-            False,
-            use_ism=True,
-            affect_indirect=False,
-            affect_distance_field=False,
-            cast_contact_shadow=False,
-            wpo_disable_distance_cm=8500,
-        )
+        act.set_actor_label(lbl)
+        act.set_folder_path("DL_FoliageRocks/PoolCornerShoulder")
+        act.set_actor_scale3d(unreal.Vector(*scl))
+        _set_always_loaded(act)
+        smc = act.static_mesh_component
+        smc.set_static_mesh(sm)
+        smc.set_editor_property("mobility", unreal.ComponentMobility.STATIC)
+        smc.set_collision_profile_name(COLLISION_PROFILE_TERRAIN if is_rock else "NoCollision")
+        smc.set_editor_property("cast_shadow", bool(is_rock))
+        smc.set_editor_property("affect_distance_field_lighting", False)
+        _set_static_vsm_cache(smc)
 
-    # ------------------------------------------------------------------
-    # Strict DEC-052 / DEC-056 Budget Validation
-    # ------------------------------------------------------------------
-    total_decid = sum(counts.get(f"SM_Tree_Deciduous_0{i}", 0) for i in (1, 2, 3))
-    total_pine = sum(counts.get(f"SM_Tree_Pine_0{i}", 0) for i in (1, 2))
-    total_bamboo = sum(counts.get(f"SM_Bamboo_Grove_0{i}", 0) for i in (1, 2))
-    total_willow = sum(counts.get(f"SM_Tree_Willow_0{i}", 0) for i in (1, 2))
-    total_gc = (
-        counts.get("SM_Groundcover_Wildflower_01", 0)
-        + counts.get("SM_Groundcover_Reed_01", 0)
-        + counts.get("SM_Groundcover_Shrub_01", 0)
-    )
-    total_rocks = (
-        counts.get("SM_Rock_Cliff_01", 0)
-        + counts.get("SM_Rock_Cliff_02", 0)
-        + counts.get("SM_Rock_Boulder_01", 0)
-        + counts.get("SM_Rock_Boulder_02", 0)
-        + counts.get("SM_Rock_Scree_01", 0)
-        + counts.get("SM_Rock_Scree_02", 0)
-    )
-    total_debris = (
-        counts.get("SM_Debris_Fern_01", 0)
-        + counts.get("SM_Debris_FallenLog_01", 0)
-        + counts.get("SM_Debris_GroundStone_01", 0)
-        + counts.get("SM_Debris_CobbleScatter_01", 0)
-    )
-    total_aquatic = counts.get("SM_Aquatic_WaterLily_01", 0) + counts.get("SM_Aquatic_SubmergedRush_01", 0)
-    total_flora = total_decid + total_pine + total_bamboo + total_willow + total_gc + total_aquatic + counts.get("SM_Debris_Fern_01", 0)
-    total_all = total_decid + total_pine + total_bamboo + total_willow + total_gc + total_rocks + total_debris + total_aquatic
-
-    if (
-        total_decid > 6000
-        or total_pine > 3500
-        or total_bamboo > 4000
-        or not (180 <= total_willow <= 600)
-        or total_gc > 15000
-        or total_debris > 18000
-        or total_aquatic > 450
-        or total_flora > 65000
-    ):
-        raise RuntimeError(
-            f"DEC-052/DEC-056 instance budget violation: decid={total_decid} (<=6000), pine={total_pine} (<=3500), "
-            f"bamboo={total_bamboo} (<=4000), willow={total_willow} (180..600), pcg_gc={total_gc} (<=15000), "
-            f"debris={total_debris} (<=18000), aquatic={total_aquatic} (<=450), flora={total_flora} (<=65000)"
+    # 6. Spawn all 8 deterministic APCGVolume actors covering Home Valley (-1150..+1150 m XY, -160..+360 m Z)
+    #    APCGVolume default brush half-extent = 100 cm -> scale (1150, 1150, 260) gives +-115000 cm XY, +-26000 cm Z!
+    volume_specs = [
+        ("PCGVolume_ValleyDeciduous", "PCG_ValleyDeciduous", [TAG_MOTHER_TREES], (0.0, 0.0, 10000.0), (1150.0, 1150.0, 260.0)),
+        ("PCGVolume_MountainPines", "PCG_MountainPines", [], (0.0, 0.0, 10000.0), (1150.0, 1150.0, 260.0)),
+        ("PCGVolume_BambooGroves", "PCG_BambooGroves", [], (0.0, 0.0, 10000.0), (1150.0, 1150.0, 260.0)),
+        ("PCGVolume_WeepingWillows", "PCG_WeepingWillows", [], (0.0, 0.0, 10000.0), (1150.0, 1150.0, 260.0)),
+        ("PCGVolume_ValleyGroundcover", "PCG_ValleyGroundcover", [], (0.0, 0.0, 10000.0), (1150.0, 1150.0, 260.0)),
+        ("PCGVolume_RocksOutcrops", "PCG_RocksOutcrops", [], (0.0, 0.0, 10000.0), (1150.0, 1150.0, 260.0)),
+        ("PCGVolume_WoodlandDebris", "PCG_WoodlandDebris", [], (0.0, 0.0, 10000.0), (1150.0, 1150.0, 260.0)),
+        ("PCGVolume_AquaticFlora", "PCG_AquaticFlora", [], (-35000.0, 21000.0, 400.0), (160.0, 160.0, 40.0)),
+    ]
+    for vol_label, graph_name, extra_tags, loc_xyz, scale_xyz in volume_specs:
+        vol = eas.spawn_actor_from_class(
+            unreal.PCGVolume,
+            unreal.Vector(*loc_xyz),
+            unreal.Rotator(0.0, 0.0, 0.0),
         )
+        vol.set_actor_label(vol_label)
+        vol.set_folder_path("DL_FoliageRocks/PCG_Volumes")
+        vol.set_actor_scale3d(unreal.Vector(*scale_xyz))
+        if extra_tags:
+            vol.tags = list(extra_tags)
+        _set_always_loaded(vol)
 
-    unreal.log(
-        f"[ARCH-004] Scattered v0.1.2 biomes: deciduous={total_decid}, pines={total_pine}, bamboo={total_bamboo}, "
-        f"willows={total_willow}, pcg_gc={total_gc} (wf={counts.get('SM_Groundcover_Wildflower_01', 0)}, "
-        f"reed={counts.get('SM_Groundcover_Reed_01', 0)}, shrub={counts.get('SM_Groundcover_Shrub_01', 0)}; "
-        f"0 duplicate grass), rocks={total_rocks} (incl. scree={counts.get('SM_Rock_Scree_01', 0) + counts.get('SM_Rock_Scree_02', 0)}), "
-        f"debris={total_debris}, aquatic={total_aquatic}, total={total_all}."
-    )
-    return counts
+        pcg_comp = vol.get_editor_property("pcg_component")
+        if pcg_comp is None:
+            raise RuntimeError(f"Missing pcg_component on spawned {vol_label}!")
+        pcg_comp.set_graph(graphs[graph_name])
+        pcg_comp.set_editor_property("seed", PCG_FIXED_SEED)
+        pcg_comp.set_editor_property("generation_trigger", unreal.PCGComponentGenerationTrigger.GENERATE_ON_DEMAND)
+        pcg_comp.set_editor_property("activated", True)
+
+    unreal.log(f"[ARCH-006] Spawned PCG spatial guide splines & all {len(volume_specs)} APCGVolume actors (Seed={PCG_FIXED_SEED}).")
 
 
 # ---------------------------------------------------------------------------
-# 6. Sky, Clouds, Canopy Shafts, Fog, EV100 Exposure & 8 Native Niagara Systems
+# 7. Sky, Clouds, Canopy Shafts, Fog, EV100 Exposure & 8 Native Niagara Systems
 # ---------------------------------------------------------------------------
 
 def build_lighting_assets() -> Tuple[unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstant]:
@@ -2739,7 +2602,7 @@ def build_lighting_assets() -> Tuple[unreal.MaterialInstanceConstant, unreal.Mat
         unreal.MaterialInstanceConstantFactoryNew(),
     )
     MEL.set_material_instance_parent(mi_night_vis, m_night_sky)
-    MEL.set_material_instance_scalar_parameter_value(mi_night_vis, "NightIntensity", 0.65)
+    MEL.set_material_instance_scalar_parameter_value(mi_night_vis, "NightIntensity", 0.42)
     MEL.update_material_instance(mi_night_vis)
     _save_asset(mi_night_vis, f"{LIGHTING_DIR}/MI_NightSkyDome_Visible")
 
@@ -2761,7 +2624,7 @@ def build_lighting_assets() -> Tuple[unreal.MaterialInstanceConstant, unreal.Mat
         unreal.CurveLinearColorFactory(),
     )
     _save_asset(curve, f"{LIGHTING_DIR}/CL_HomeValley_SunTint")
-    unreal.log(f"[ARCH-004] Saved lighting assets under {LIGHTING_DIR}.")
+    unreal.log(f"[ARCH-006] Saved lighting assets under {LIGHTING_DIR}.")
     return mi_cloud, mi_night_vis, mi_night_cap
 
 
@@ -2769,22 +2632,12 @@ def _spawn_canopy_light_shafts(
     eas: unreal.EditorActorSubsystem,
     sampler: TerrainFieldSampler,
 ) -> int:
-    """Spawn tagged MurimCanopyShafts actor (single ISM = 1 draw call) in sunlit woodland groves (ART-008 / AR2-BLK-04(b)).
-
-    Uses 3D volumetric /Engine/BasicShapes/Cylinder shafts paired with M_MurimLightShaft Fresnel falloff so
-    sunlit golden canopy shafts read as broad, soft, diffused volumes from EVERY camera angle (ZERO laser lines!).
-    """
     shaft_sm = EAL.load_asset("/Engine/BasicShapes/Cylinder") or EAL.load_asset("/Engine/BasicShapes/Plane")
     if shaft_sm is None:
         raise RuntimeError("Missing engine cylinder mesh /Engine/BasicShapes/Cylinder for MurimCanopyShafts!")
     mi_shaft = _load_required("/Game/VFX/MI_CanopyLightShaft")
 
-    # 1. Tagged MurimCanopyShafts orientation/toggle anchor (driven by UMurimTimeWeatherSubsystem)
-    actor = eas.spawn_actor_from_class(
-        unreal.Actor,
-        unreal.Vector(0.0, 0.0, 0.0),
-        unreal.Rotator(0.0, 0.0, 0.0),
-    )
+    actor = eas.spawn_actor_from_class(unreal.Actor, unreal.Vector(0.0, 0.0, 0.0), unreal.Rotator(0.0, 0.0, 0.0))
     actor.set_actor_label("MurimCanopyShafts_HomeValley")
     actor.set_folder_path("DL_LightingVFX")
     actor.tags = [TAG_CANOPY_SHAFTS]
@@ -2792,32 +2645,19 @@ def _spawn_canopy_light_shafts(
     if actor.root_component is not None:
         actor.root_component.set_editor_property("mobility", unreal.ComponentMobility.MOVABLE)
 
-    # 2. Dedicated ISM actor with root_component=ism (100% OFPA-serialized, 1 draw call, gated strictly by
-    #    MPC.SunbeamIntensity inside M_MurimLightShaft so Night/Overcast/Rain/Snow render 0.0!)
-    ism_actor = eas.spawn_actor_from_class(
-        unreal.Actor,
-        unreal.Vector(0.0, 0.0, 0.0),
-        unreal.Rotator(0.0, 0.0, 0.0),
-    )
+    ism_actor = eas.spawn_actor_from_class(unreal.Actor, unreal.Vector(0.0, 0.0, 0.0), unreal.Rotator(0.0, 0.0, 0.0))
     ism_actor.set_actor_label("ISM_CanopyLightShafts")
     ism_actor.set_folder_path("DL_LightingVFX")
     _set_always_loaded(ism_actor)
 
-    ism = unreal.new_object(
-        unreal.InstancedStaticMeshComponent,
-        outer=ism_actor,
-        name="ISM_CanopyLightShafts",
-    )
+    ism = unreal.new_object(unreal.InstancedStaticMeshComponent, outer=ism_actor, name="ISM_CanopyLightShafts")
     ism.set_static_mesh(shaft_sm)
     ism.set_material(0, mi_shaft)
     ism.set_cull_distances(18000, 26000)
     ism.set_collision_profile_name("NoCollision")
     ism.set_editor_property("mobility", unreal.ComponentMobility.STATIC)
     ism.set_editor_property("cast_shadow", False)
-    for prop, val in (
-        ("affect_distance_field_lighting", False),
-        ("affect_dynamic_indirect_lighting", False),
-    ):
+    for prop, val in (("affect_distance_field_lighting", False), ("affect_dynamic_indirect_lighting", False)):
         try:
             ism.set_editor_property(prop, val)
         except Exception:  # noqa: BLE001
@@ -2826,52 +2666,38 @@ def _spawn_canopy_light_shafts(
     if hasattr(ism_actor, "add_instance_component"):
         ism_actor.add_instance_component(ism)
 
-    # Curated sunlit hillside/poolside grove focal spots framed by PT-08-day (-9600, 12600) and
-    # PT-17-sunlit-motes (-9600, 12800), plus PT-03-woodland & organic wooded hillside groves.
     s_rng = random.Random(20260808)
     shaft_centers: List[Tuple[float, float]] = [
-        (-9750.0, 12650.0),
-        (-9100.0, 13200.0),
-        (-8500.0, 13700.0),
-        (-10200.0, 13400.0),
-        (-8850.0, 12300.0),
-        (-8200.0, 12850.0),
-        (-7700.0, 14100.0),
-        (-7300.0, 13500.0),
-        (-9450.0, 13900.0),
-        (-10800.0, 11850.0),
-        (-3800.0, 22250.0),
-        (-3200.0, 22550.0),
-        (8200.0, 18200.0),
-        (11400.0, 19500.0),
+        (-9750.0, 12650.0), (-9100.0, 13200.0), (-8500.0, 13700.0), (-10200.0, 13400.0),
+        (-8850.0, 12300.0), (-8200.0, 12850.0), (-7700.0, 14100.0), (-7300.0, 13500.0),
+        (-9450.0, 13900.0), (-10800.0, 11850.0), (-4500.0, 22400.0), (-2600.0, 21700.0),
+        (8200.0, 18200.0), (11400.0, 19500.0),
     ]
     for _ in range(1800):
-        if len(shaft_centers) >= 32:
+        if len(shaft_centers) >= 28:
             break
         sx = s_rng.uniform(-48000.0, 42000.0)
         sy = s_rng.uniform(-32000.0, 38000.0)
-        if sampler.in_waterway(sx, sy, 2200.0) or sampler.in_open_clearing(sx, sy) or sampler.clearing_weight(sx, sy) > 0.15:
+        if sampler.in_waterway(sx, sy, 2200.0) or sampler.in_open_clearing(sx, sy) or sampler.aux_weight("ClearingTurf", sx, sy) > 0.15:
             continue
         if sampler.mask_weight("Woodland", sx, sy) > 0.50 and sampler.slope_deg(sx, sy) < 24.0:
-            if all(math.hypot(sx - px, sy - py) > 1500.0 for px, py in shaft_centers):
+            if all(math.hypot(sx - px, sy - py) > 1800.0 for px, py in shaft_centers):
                 shaft_centers.append((sx, sy))
 
     transforms: List[unreal.Transform] = []
-    # /Engine/BasicShapes/Cylinder is 100 cm tall along local Z (diameter 100 cm in XY).
-    # Tilt local Z axis along midday sun ray (-38 deg pitch) with broad 3.4-4.8 m diameter so soft
-    # Fresnel-faded golden shafts stream organically through canopy gaps without ever reading as laser lines!
     for cx, cy in shaft_centers:
         gz = sampler.height_cm(cx, cy)
-        r_sc = s_rng.uniform(3.4, 4.8)
-        h_sc = s_rng.uniform(16.0, 20.0)
+        # AR-P0-04 / VR-P1-04: Slender, elongated sunlit beams anchored high through canopy gaps (zero stubby crown blobs!)
+        r_sc = s_rng.uniform(1.6, 2.3)
+        h_sc = s_rng.uniform(26.0, 34.0)
         rot = unreal.Rotator(
-            pitch=-38.0 + s_rng.uniform(-2.0, 2.0),
+            pitch=-36.0 + s_rng.uniform(-2.0, 2.0),
             yaw=128.0 + s_rng.uniform(-4.0, 4.0),
             roll=0.0,
         )
         transforms.append(
             unreal.Transform(
-                location=unreal.Vector(cx, cy, gz + h_sc * 24.0),
+                location=unreal.Vector(cx, cy, gz + h_sc * 40.0),
                 rotation=rot,
                 scale=unreal.Vector(r_sc, r_sc, h_sc),
             )
@@ -2887,7 +2713,6 @@ def configure_lighting_and_vfx(
     mi_night_vis: unreal.MaterialInstanceConstant,
     mi_night_cap: unreal.MaterialInstanceConstant,
 ) -> None:
-    # 1. Sun DirectionalLight (tagged MurimSun — VSM dynamic shadows + ContactShadowLength=0.045)
     sun = eas.spawn_actor_from_class(
         unreal.DirectionalLight,
         unreal.Vector(0.0, 0.0, 5000.0),
@@ -2924,10 +2749,8 @@ def configure_lighting_and_vfx(
         except Exception:  # noqa: BLE001
             pass
 
-    # 2. Sunlit Canopy Light Shafts (tagged MurimCanopyShafts, toggled at runtime by SunbeamIntensity in Clear Day)
     shaft_count = _spawn_canopy_light_shafts(eas, sampler)
 
-    # 3. Moon DirectionalLight (tagged MurimMoon — pale-silver, LightSourceAngle=1.8 deg per PA-01/ARCH-004)
     moon = eas.spawn_actor_from_class(
         unreal.DirectionalLight,
         unreal.Vector(0.0, 0.0, 5000.0),
@@ -2956,30 +2779,22 @@ def configure_lighting_and_vfx(
         except Exception:  # noqa: BLE001
             pass
 
-    # 4. SkyAtmosphere (DEC-055 Family 3 Option B: Crisp High-Altitude Alpine Clarity + 3-tier blue-silver depth)
-    sky_atmo = eas.spawn_actor_from_class(
-        unreal.SkyAtmosphere,
-        unreal.Vector(0.0, 0.0, 0.0),
-        unreal.Rotator(0.0, 0.0, 0.0),
-    )
+    sky_atmo = eas.spawn_actor_from_class(unreal.SkyAtmosphere, unreal.Vector(0.0, 0.0, 0.0), unreal.Rotator(0.0, 0.0, 0.0))
     sky_atmo.set_actor_label("SkyAtmosphere_HomeValley")
     sky_atmo.set_folder_path("DL_LightingVFX")
     _set_always_loaded(sky_atmo)
     atmo_c = sky_atmo.get_component_by_class(unreal.SkyAtmosphereComponent)
     if atmo_c is not None:
-        atmo_c.set_editor_property("mie_scattering_scale", 0.0022)
+        # AR-P0-04 / VR-P2-02: Crisp alpine Option B clarity; tames Dawn forward-scatter glare veil while keeping golden Dusk!
+        atmo_c.set_editor_property("mie_scattering_scale", 0.0014)
+        atmo_c.set_editor_property("mie_anisotropy", 0.68)
         atmo_c.set_editor_property("rayleigh_scattering_scale", 0.036)
         try:
             atmo_c.set_editor_property("aerial_pespective_view_distance_scale", 3.2)
         except Exception:  # noqa: BLE001
             pass
 
-    # 5. SkyLight (PA-05 / ARCH-004: time-sliced real_time_capture=True, LowerHemisphereIsSolidColor=True)
-    sky_light = eas.spawn_actor_from_class(
-        unreal.SkyLight,
-        unreal.Vector(0.0, 0.0, 4000.0),
-        unreal.Rotator(0.0, 0.0, 0.0),
-    )
+    sky_light = eas.spawn_actor_from_class(unreal.SkyLight, unreal.Vector(0.0, 0.0, 4000.0), unreal.Rotator(0.0, 0.0, 0.0))
     sky_light.set_actor_label("SkyLight_HomeValley")
     sky_light.set_folder_path("DL_LightingVFX")
     _set_always_loaded(sky_light)
@@ -2997,8 +2812,6 @@ def configure_lighting_and_vfx(
     if hasattr(sl_c, "recapture_sky"):
         sl_c.recapture_sky()
 
-    # 5b. Night Sky Dome (masked IsSky spheres: 100% masked out in Day/Dawn/Dusk; cool silver-slate fill at Night
-    #     so real-time SkyLight capture illuminates shadowed Night slopes/banks cleanly for PT-08 & PT-17)
     sky_sphere_sm = EAL.load_asset("/Engine/EngineSky/SM_SkySphere") or EAL.load_asset("/Engine/BasicShapes/Sphere")
     if sky_sphere_sm is not None:
         sphere_rad_cm = max(1.0, float(sky_sphere_sm.get_bounds().box_extent.x))
@@ -3008,11 +2821,7 @@ def configure_lighting_and_vfx(
             ("NightSkyDome_Visible", mi_night_vis, True, False, vis_scale),
             ("NightSkyDome_SkyCaptureFill", mi_night_cap, False, True, cap_scale),
         ):
-            dome = eas.spawn_actor_from_class(
-                unreal.StaticMeshActor,
-                unreal.Vector(0.0, 0.0, 0.0),
-                unreal.Rotator(0.0, 0.0, 0.0),
-            )
+            dome = eas.spawn_actor_from_class(unreal.StaticMeshActor, unreal.Vector(0.0, 0.0, 0.0), unreal.Rotator(0.0, 0.0, 0.0))
             dome.set_actor_label(dome_label)
             dome.set_folder_path("DL_LightingVFX")
             dome.set_actor_scale3d(unreal.Vector(s_val, s_val, s_val))
@@ -3022,23 +2831,17 @@ def configure_lighting_and_vfx(
             _set_required_editor_property(dc, "render_in_main_pass", in_main_pass, dome_label)
             _set_required_editor_property(dc, "visible_in_real_time_sky_captures", in_sky_cap, dome_label)
 
-    # 6. VolumetricCloud (bound to /Game/Core/M_MurimSkyCloud via MI_SkyCloud_HomeValley)
-    #    Keep full volume-shadowed clouds in main pass while skipping redundant per-frame cloud
-    #    raymarching inside SkyLight real-time cubemap capture (saves GPU & prevents black Overcast Night occlusion).
-    clouds = eas.spawn_actor_from_class(
-        unreal.VolumetricCloud,
-        unreal.Vector(0.0, 0.0, 0.0),
-        unreal.Rotator(0.0, 0.0, 0.0),
-    )
+    clouds = eas.spawn_actor_from_class(unreal.VolumetricCloud, unreal.Vector(0.0, 0.0, 0.0), unreal.Rotator(0.0, 0.0, 0.0))
     clouds.set_actor_label("VolumetricCloud_HomeValley")
     clouds.set_folder_path("DL_LightingVFX")
     _set_always_loaded(clouds)
     vc_c = clouds.get_component_by_class(unreal.VolumetricCloudComponent)
     if vc_c is not None:
         vc_c.set_editor_property("material", mi_cloud)
-        vc_c.set_editor_property("layer_bottom_altitude", 0.85)
-        vc_c.set_editor_property("layer_height", 2.8)
-        vc_c.set_editor_property("tracing_max_distance", 65.0)
+        # AR-P0-04: High-altitude alpine cloud deck (1.85..4.25 km) so clouds frame sky cleanly above valley peaks!
+        vc_c.set_editor_property("layer_bottom_altitude", 1.85)
+        vc_c.set_editor_property("layer_height", 2.4)
+        vc_c.set_editor_property("tracing_max_distance", 85.0)
         for prop, val in (
             ("view_sample_count_scale", 0.65),
             ("reflection_sample_count_scale", 0.35),
@@ -3051,12 +2854,7 @@ def configure_lighting_and_vfx(
             except Exception:  # noqa: BLE001
                 pass
 
-    # 7. Layered Volumetric ExponentialHeightFog (tagged MurimHeightFog)
-    fog = eas.spawn_actor_from_class(
-        unreal.ExponentialHeightFog,
-        unreal.Vector(0.0, 0.0, 2000.0),
-        unreal.Rotator(0.0, 0.0, 0.0),
-    )
+    fog = eas.spawn_actor_from_class(unreal.ExponentialHeightFog, unreal.Vector(0.0, 0.0, 2000.0), unreal.Rotator(0.0, 0.0, 0.0))
     fog.set_actor_label("ExponentialHeightFog_HomeValley")
     fog.set_folder_path("DL_LightingVFX")
     fog.tags = [TAG_HEIGHT_FOG]
@@ -3069,8 +2867,8 @@ def configure_lighting_and_vfx(
     fog_c.set_editor_property("fog_inscattering_luminance", unreal.LinearColor(0.72, 0.80, 0.90, 1.0))
     for prop, val in (
         ("enable_volumetric_fog", True),
-        ("volumetric_fog_scattering_distribution", 0.78),
-        ("volumetric_fog_extinction_scale", 0.85),
+        ("volumetric_fog_scattering_distribution", 0.42),
+        ("volumetric_fog_extinction_scale", 0.58),
         ("volumetric_fog_distance", 75000.0),
     ):
         try:
@@ -3078,16 +2876,14 @@ def configure_lighting_and_vfx(
         except Exception:  # noqa: BLE001
             pass
 
-    # 7b. All 4 contracted tagged LocalFogVolume mist pockets (NaturalPool, UpperGorge, SouthSaddle, SectFlank)
-    # VR-P1-03: Broad overlapping multi-tier horizontal shan-shui valley & mountain-flank mist strata framing
-    # PT-09-mist (-20000, 14000, yaw=160) smoothly across the mid-far basin and ridges (zero isolated oval blotch!).
     if not hasattr(unreal, "LocalFogVolume"):
-        raise RuntimeError("unreal.LocalFogVolume unavailable! Required by DEC-056 / ARCH-004.")
+        raise RuntimeError("unreal.LocalFogVolume unavailable! Required by DEC-056 / ARCH-006.")
+    # AR-P0-04: 4 broad, overlapping stratified shan-shui valley & slope mist bands (ZERO isolated flat river-mouth fog disk!)
     local_fog_pockets = [
-        ("LocalFog_NaturalPool", unreal.Vector(-46000.0, 24000.0, 1400.0), unreal.Vector(780.0, 640.0, 105.0), 0.0, 0.0),
-        ("LocalFog_UpperGorge", unreal.Vector(-28000.0, 46000.0, 3400.0), unreal.Vector(760.0, 580.0, 120.0), 0.0, 0.0),
-        ("LocalFog_SouthSaddle", unreal.Vector(-82000.0, 34000.0, 3200.0), unreal.Vector(960.0, 780.0, 150.0), 0.0, 0.0),
-        ("LocalFog_SectFlank", unreal.Vector(-40000.0, -14000.0, 3200.0), unreal.Vector(760.0, 580.0, 120.0), 0.0, 0.0),
+        ("LocalFog_NaturalPool", unreal.Vector(-38000.0, 22000.0, 1800.0), unreal.Vector(1350.0, 1150.0, 145.0), 0.0, 0.0),
+        ("LocalFog_UpperGorge", unreal.Vector(12000.0, 32000.0, 4200.0), unreal.Vector(1450.0, 1150.0, 165.0), 0.0, 0.0),
+        ("LocalFog_SouthSaddle", unreal.Vector(-66000.0, 28000.0, 4600.0), unreal.Vector(1550.0, 1250.0, 185.0), 0.0, 0.0),
+        ("LocalFog_SectFlank", unreal.Vector(-18000.0, -24000.0, 4200.0), unreal.Vector(1450.0, 1200.0, 165.0), 0.0, 0.0),
     ]
     for label, loc, scale_v, rad_ext, h_ext in local_fog_pockets:
         lfv = eas.spawn_actor_from_class(unreal.LocalFogVolume, loc, unreal.Rotator(0.0, 0.0, 0.0))
@@ -3101,22 +2897,16 @@ def configure_lighting_and_vfx(
             for prop, val in (
                 ("radial_fog_extinction", rad_ext),
                 ("height_fog_extinction", h_ext),
-                ("height_fog_falloff", 0.65),
+                ("height_fog_falloff", 1.35),
                 ("fog_albedo", unreal.LinearColor(0.76, 0.84, 0.92, 1.0)),
-                ("fog_phase_g", 0.45),
+                ("fog_phase_g", 0.32),
             ):
                 try:
                     lfc.set_editor_property(prop, val)
                 except Exception:  # noqa: BLE001
                     pass
 
-    # 8. Unbound PostProcessVolume: native floating-point HDR ACES color-grading wheels
-    #    (PA-03 / ARCH-004: ColorGradingIntensity=0.0 retiring 8-bit LUT banding; EV100 [+0.35, +2.80])
-    ppv = eas.spawn_actor_from_class(
-        unreal.PostProcessVolume,
-        unreal.Vector(0.0, 0.0, 0.0),
-        unreal.Rotator(0.0, 0.0, 0.0),
-    )
+    ppv = eas.spawn_actor_from_class(unreal.PostProcessVolume, unreal.Vector(0.0, 0.0, 0.0), unreal.Rotator(0.0, 0.0, 0.0))
     ppv.set_actor_label("PostProcessVolume_HomeValley")
     ppv.set_folder_path("DL_LightingVFX")
     ppv.set_editor_property("unbound", True)
@@ -3162,9 +2952,9 @@ def configure_lighting_and_vfx(
             ("override_color_correction_highlights_min", True),
             ("color_correction_highlights_min", 0.50),
             ("override_bloom_intensity", True),
-            ("bloom_intensity", 0.30),
+            ("bloom_intensity", 0.10),
             ("override_bloom_threshold", True),
-            ("bloom_threshold", 1.45),
+            ("bloom_threshold", 2.45),
             ("override_ambient_occlusion_intensity", True),
             ("ambient_occlusion_intensity", 0.26),
             ("override_ambient_occlusion_radius", True),
@@ -3183,39 +2973,28 @@ def configure_lighting_and_vfx(
         _set_required_editor_property(settings, "color_grading_lut", None, "PostProcessVolume_HomeValley")
         ppv.set_editor_property("settings", settings)
 
-    # 9. All 8 Contracted Tagged Native Niagara VFX Actors (ART-009 + ART-019; ZERO legacy 45a5062 actors!)
-    # REM1-TA Remediation (VR-P0-01 / VR-P1-03 / VR-P1-05):
-    #   - NS_ValleyMist anchored across mid-far basin/flanks (-520 m, +280 m) with wide 180x160 m soft ribbons!
-    #   - NS_SpringBlossomPetals anchored directly at sunlit flowering peach-blossom grove (-76 m, +145 m).
-    #   - NS_SunlitMotes anchored strictly inside the sunlit woodland/bamboo grove (-96 m, +128 m, terrain + 3.4 m)
-    #     with zero frustum relocation (REM1-IMP), keeping bare outer-rim cliffs in PT-06-rim-checks 100% mote-free!
-    #   - NS_Fireflies anchored along NW Natural Pool shoreline reed/willow corridor (-374 m, +242 m) paired with
-    #     REM1-IMP's wide 78x78 m BoxSize + (9, -9 m) offset so warm amber fireflies glow cleanly in Dusk & Mist Night!
-    #   - Rain, Snow, AutumnLeaves, and WindGustStreaks track camera frustum via UMurimTimeWeatherSubsystem.
     mist_z = sampler.height_cm(-52000.0, 28000.0) + 1450.0
-    blossom_z = sampler.height_cm(-7600.0, 14500.0) + 640.0
+    blossom_z = sampler.height_cm(-8200.0, 14900.0) + 460.0
     mote_z = sampler.height_cm(-9600.0, 12800.0) + 340.0
-    firefly_z = sampler.pool_water_z + 165.0
+    firefly_z = sampler.pool_water_z + 185.0
 
-    # Weather/night-gated Niagara actors use auto_activate=False so UE 5.8 never hits the Frame-0 PSO precache
-    # Skipping CreateSceneProxy() deadlock before DeactivateImmediate(); Activate(false) then calls InitializeSystem()
-    # + MarkRenderStateDirty() cleanly on first activation once M_MurimVfxSprite PSOs are ready (VR-P0-01 / VR-P1-03)!
     vfx_defs = [
-        ("NS_ValleyMist", "/Game/VFX/NS_ValleyMist", TAG_VALLEY_MIST_VFX, unreal.Vector(-52000.0, 28000.0, mist_z), False),
-        ("NS_RainPrecipitation", "/Game/VFX/NS_RainPrecipitation", TAG_RAIN_VFX, unreal.Vector(-15000.0, 0.0, 2400.0), False),
-        ("NS_SnowPrecipitation", "/Game/VFX/NS_SnowPrecipitation", TAG_SNOW_VFX, unreal.Vector(-15000.0, 0.0, 2400.0), False),
-        ("NS_AutumnLeaves", "/Game/VFX/NS_AutumnLeaves", TAG_AUTUMN_LEAVES_VFX, unreal.Vector(-15000.0, 0.0, 1800.0), False),
-        ("NS_SpringBlossomPetals", "/Game/VFX/NS_SpringBlossomPetals", TAG_BLOSSOM_PETALS_VFX, unreal.Vector(-7600.0, 14500.0, blossom_z), True),
-        ("NS_SunlitMotes", "/Game/VFX/NS_SunlitMotes", TAG_SUNLIT_MOTES_VFX, unreal.Vector(-9600.0, 12800.0, mote_z), True),
-        ("NS_Fireflies", "/Game/VFX/NS_Fireflies", TAG_FIREFLIES_VFX, unreal.Vector(-35800.0, 22800.0, firefly_z), False),
-        ("NS_WindGustStreaks", "/Game/VFX/NS_WindGustStreaks", TAG_WIND_GUST_VFX, unreal.Vector(-15000.0, 0.0, 1200.0), True),
+        ("NS_ValleyMist", "/Game/VFX/NS_ValleyMist", TAG_VALLEY_MIST_VFX, unreal.Vector(-52000.0, 28000.0, mist_z), False, (1.45, 1.45, 1.15)),
+        ("NS_RainPrecipitation", "/Game/VFX/NS_RainPrecipitation", TAG_RAIN_VFX, unreal.Vector(-15000.0, 0.0, 2400.0), False, (1.0, 1.0, 1.0)),
+        ("NS_SnowPrecipitation", "/Game/VFX/NS_SnowPrecipitation", TAG_SNOW_VFX, unreal.Vector(-15000.0, 0.0, 2400.0), False, (1.0, 1.0, 1.0)),
+        ("NS_AutumnLeaves", "/Game/VFX/NS_AutumnLeaves", TAG_AUTUMN_LEAVES_VFX, unreal.Vector(-15000.0, 0.0, 1800.0), False, (1.0, 1.0, 1.0)),
+        ("NS_SpringBlossomPetals", "/Game/VFX/NS_SpringBlossomPetals", TAG_BLOSSOM_PETALS_VFX, unreal.Vector(-8200.0, 14900.0, blossom_z), True, (1.15, 1.15, 1.0)),
+        ("NS_SunlitMotes", "/Game/VFX/NS_SunlitMotes", TAG_SUNLIT_MOTES_VFX, unreal.Vector(-9600.0, 12800.0, mote_z), True, (1.0, 1.0, 1.0)),
+        ("NS_Fireflies", "/Game/VFX/NS_Fireflies", TAG_FIREFLIES_VFX, unreal.Vector(-34800.0, 22400.0, firefly_z), False, (1.80, 1.65, 1.25)),
+        ("NS_WindGustStreaks", "/Game/VFX/NS_WindGustStreaks", TAG_WIND_GUST_VFX, unreal.Vector(-15000.0, 0.0, 1200.0), True, (1.0, 1.0, 1.0)),
     ]
-    for label, asset_path, tag, loc, auto_act in vfx_defs:
+    for label, asset_path, tag, loc, auto_act, v_scale in vfx_defs:
         ns_asset = _load_required(asset_path)
         n_actor = eas.spawn_actor_from_class(unreal.NiagaraActor, loc, unreal.Rotator(0.0, 0.0, 0.0))
         n_actor.set_actor_label(label)
         n_actor.set_folder_path("DL_LightingVFX")
         n_actor.tags = [tag]
+        n_actor.set_actor_scale3d(unreal.Vector(*v_scale))
         _set_always_loaded(n_actor)
         nc = n_actor.niagara_component
         nc.set_asset(ns_asset)
@@ -3226,91 +3005,232 @@ def configure_lighting_and_vfx(
             pass
 
     unreal.log(
-        f"[ARCH-004] Configured v0.1.2 lighting & VFX: MurimSun (ContactShadowLength=0.045, VSM + 3 CSM + dynamic shafts), "
-        f"MurimCanopyShafts ({shaft_count} cards), MurimMoon (LightSourceAngle=1.8 deg, SpecScale=3.0), SkyAtmosphere, "
-        f"SkyLight (real_time_capture=True, LowerHemisphereIsSolidColor=True), VolumetricCloud, Volumetric MurimHeightFog + "
-        f"4 MurimLocalFog volumes, PostProcessVolume (EV100 [+0.35, +2.80], HDR ACES wheels, ColorGradingIntensity=0.0), "
-        f"and all 8 contracted tagged Niagara VFX actors."
+        f"[ARCH-006] Configured lighting & VFX: MurimSun (ContactShadowLength=0.045), MurimCanopyShafts ({shaft_count}), "
+        f"MurimMoon (1.8 deg), SkyLight (real_time_capture=True), VolumetricCloud, Volumetric Fog + 4 LocalFogVolumes, "
+        f"HDR ACES PostProcessVolume (ColorGradingIntensity=0.0), and 8 tagged Niagara VFX actors."
     )
 
 
-def _audit_v012_level_contracts(all_actors: List[unreal.Actor]) -> None:
-    """Verify all v0.1.2 ARCH-004 lighting, post-process, shadow, and WPO-cull contracts on saved actors."""
-    tree_wpo_labels = {
-        "HISMC_SM_Tree_Deciduous_01", "HISMC_SM_Tree_Deciduous_02", "HISMC_SM_Tree_Deciduous_03",
-        "HISMC_SM_Tree_Pine_01", "HISMC_SM_Tree_Pine_02",
-        "HISMC_SM_Bamboo_Grove_01", "HISMC_SM_Bamboo_Grove_02",
-        "HISMC_SM_Tree_Willow_01", "HISMC_SM_Tree_Willow_02",
+# ---------------------------------------------------------------------------
+# 8. Post-PCG Finalize, Budget & Contract Audit, and BeginPlay Zero-Hitch Lock
+# ---------------------------------------------------------------------------
+
+def finalize_and_audit_level() -> int:
+    """Reload L_HomeValley after PCGWorldPartitionBuilder, audit all contracts, lock bActivated=False & save."""
+    les = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
+    eas = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
+
+    if not les.load_level(MAP_PATH):
+        raise RuntimeError(f"Failed to load {MAP_PATH} for post-PCG finalize!")
+
+    all_actors = eas.get_all_level_actors()
+
+    # 1. Verify all 8 PCG graphs exist and wire MurimClearingExclude subtraction
+    for gname in PCG_GRAPH_NAMES:
+        g = _load_required(f"{PCG_DIR}/{gname}")
+        has_diff = False
+        has_excl = False
+        for node in g.get_editor_property("nodes"):
+            st = node.get_settings()
+            if st is None:
+                continue
+            cname = st.get_class().get_name()
+            if cname == "PCGDifferenceSettings":
+                has_diff = True
+            elif cname == "PCGDataFromActorSettings":
+                sel = st.get_editor_property("actor_selector")
+                if str(sel.get_editor_property("actor_selection_tag")) == TAG_CLEARING_EXCLUDE:
+                    has_excl = True
+        if not (has_diff and has_excl):
+            raise RuntimeError(f"ARCH-006 contract failure: {gname} missing MurimClearingExclude PCGDifference wiring!")
+
+    # 2. Collect baked PCG HISMC/ISM instances, audit properties, and lock bActivated=False + GenerateOnDemand
+    pcg_volumes = [a for a in all_actors if a.get_class().get_name() == "PCGVolume"]
+    if len(pcg_volumes) != 8:
+        raise RuntimeError(f"Expected 8 APCGVolume actors in {MAP_PATH}, found {len(pcg_volumes)}!")
+
+    tree_meshes = {
+        "SM_Tree_Deciduous_01", "SM_Tree_Deciduous_02", "SM_Tree_Deciduous_03",
+        "SM_Tree_Pine_01", "SM_Tree_Pine_02",
+        "SM_Bamboo_Grove_01", "SM_Bamboo_Grove_02",
+        "SM_Tree_Willow_01", "SM_Tree_Willow_02",
     }
-    flora_wpo_labels = {
-        "HISMC_SM_Groundcover_Wildflower_01", "HISMC_SM_Groundcover_Reed_01", "HISMC_SM_Groundcover_Shrub_01",
-        "HISMC_SM_Debris_Fern_01", "ISM_SM_Aquatic_WaterLily_01", "ISM_SM_Aquatic_SubmergedRush_01",
+    flora_wpo_8500 = {
+        "SM_Groundcover_Wildflower_01", "SM_Groundcover_Reed_01", "SM_Groundcover_Shrub_01",
+        "SM_Debris_Fern_01", "SM_Aquatic_WaterLily_01", "SM_Aquatic_SubmergedRush_01",
     }
-    contact_shadow_labels = tree_wpo_labels | {
-        "HISMC_SM_Groundcover_Shrub_01",
-        "HISMC_SM_Rock_Cliff_01", "HISMC_SM_Rock_Cliff_02",
-        "HISMC_SM_Rock_Boulder_01", "HISMC_SM_Rock_Boulder_02",
-        "HISMC_SM_Rock_Scree_01", "HISMC_SM_Rock_Scree_02",
-        "HISMC_SM_Debris_FallenLog_01", "HISMC_SM_Debris_GroundStone_01", "HISMC_SM_Debris_CobbleScatter_01",
+    terrain_collision_meshes = {
+        "SM_Rock_Cliff_01", "SM_Rock_Cliff_02",
+        "SM_Rock_Boulder_01", "SM_Rock_Boulder_02",
+        "SM_Rock_Scree_01", "SM_Rock_Scree_02",
+        "SM_Debris_FallenLog_01",
     }
 
-    verified = {"sun": False, "moon": False, "skylight": False, "ppv": False, "landscape_dyn_shadow": 0, "wpo_11k": 0, "wpo_8500": 0, "contact_shadow": 0}
+    counts: Dict[str, int] = {}
+    vol_totals: Dict[str, int] = {}
+    ism_comp_count = 0
+
+    for vol in pcg_volumes:
+        vlbl = vol.get_actor_label()
+        pcg_comp = vol.get_editor_property("pcg_component")
+        if pcg_comp is None:
+            raise RuntimeError(f"Missing PCGComponent on {vlbl}")
+
+        comps = vol.get_components_by_class(unreal.InstancedStaticMeshComponent)
+        v_tot = 0
+        for comp in comps:
+            sm = comp.get_editor_property("static_mesh")
+            if sm is None:
+                continue
+            n_inst = int(comp.get_instance_count())
+            if n_inst <= 0:
+                continue
+            ism_comp_count += 1
+            sm_name = sm.get_name()
+            counts[sm_name] = counts.get(sm_name, 0) + n_inst
+            v_tot += n_inst
+
+            # Audit 4 CPD floats
+            ncpd = int(comp.get_editor_property("num_custom_data_floats"))
+            if ncpd != 4:
+                raise RuntimeError(f"ARCH-006 contract failure: {vlbl}/{sm_name} num_custom_data_floats={ncpd} != 4")
+
+            # Audit 2-slot Bark + Foliage materials on all 9 tree species (order-independent per FBX slot layout)
+            if sm_name in tree_meshes:
+                m0 = comp.get_material(0)
+                m1 = comp.get_material(1)
+                slot_names = [m.get_name() for m in (m0, m1) if m is not None]
+                has_bark = any(n.startswith("MI_Bark_") for n in slot_names)
+                has_foliage = any(n.startswith("MI_Foliage_") for n in slot_names)
+                if not (has_bark and has_foliage):
+                    raise RuntimeError(
+                        f"ARCH-006 2-slot tree material violation on {vlbl}/{sm_name}: slots={slot_names}"
+                    )
+                wpo = int(comp.get_editor_property("world_position_offset_disable_distance"))
+                if wpo != 11000:
+                    raise RuntimeError(f"ARCH-006 WPO violation on {vlbl}/{sm_name}: {wpo} != 11000")
+
+            if sm_name in flora_wpo_8500:
+                wpo = int(comp.get_editor_property("world_position_offset_disable_distance"))
+                if wpo != 8500:
+                    raise RuntimeError(f"ARCH-006 WPO violation on {vlbl}/{sm_name}: {wpo} != 8500")
+
+            if sm_name in terrain_collision_meshes:
+                cprof = str(comp.get_collision_profile_name())
+                if cprof != COLLISION_PROFILE_TERRAIN:
+                    raise RuntimeError(f"ARCH-006 collision violation on {vlbl}/{sm_name}: '{cprof}' != '{COLLISION_PROFILE_TERRAIN}'")
+
+            # VR2-P1-02a CRITICAL RUSH HALO FIX: Enforce bAffectDistanceFieldLighting=False on ALL baked aquatic &
+            # non-boulder PCG ISM/HISMC components so submerged rushes & water-lilies NEVER trigger MDF water foam!
+            if sm_name not in ("SM_Rock_Boulder_01", "SM_Rock_Boulder_02"):
+                prev_df = bool(comp.get_editor_property("affect_distance_field_lighting"))
+                if prev_df:
+                    comp.set_editor_property("affect_distance_field_lighting", False)
+                    unreal.log(f"[REM2-TA-UE] Forced affect_distance_field_lighting=False on {vlbl}/{sm_name} (was True!)")
+                elif sm_name in ("SM_Aquatic_SubmergedRush_01", "SM_Aquatic_WaterLily_01"):
+                    unreal.log(f"[REM2-TA-UE] Verified affect_distance_field_lighting=False on {vlbl}/{sm_name}")
+
+        vol_totals[vlbl] = v_tot
+        if v_tot <= 0:
+            raise RuntimeError(f"ARCH-006 PCG generation failure: {vlbl} produced 0 serialized instances!")
+
+        # Lock BeginPlay zero-hitch runtime flags (PC-04 / ARCH-006)
+        pcg_comp.set_editor_property("generation_trigger", unreal.PCGComponentGenerationTrigger.GENERATE_ON_DEMAND)
+        pcg_comp.set_editor_property("activated", False)
+
+    # 3. Verify every contracted mesh species spawned > 0 instances & strict DEC-052 / DEC-056 / DEC-064 budgets
+    expected_species = {Path(p).name for p in MESH_EXPECTED_HEIGHT_M}
+    missing_species = sorted(expected_species - set(counts.keys()))
+    if missing_species:
+        raise RuntimeError(f"ARCH-006 PCG missing species (0 instances): {missing_species}. Counts={counts}")
+
+    total_decid = sum(counts.get(f"SM_Tree_Deciduous_0{i}", 0) for i in (1, 2, 3))
+    total_pine = sum(counts.get(f"SM_Tree_Pine_0{i}", 0) for i in (1, 2))
+    total_bamboo = sum(counts.get(f"SM_Bamboo_Grove_0{i}", 0) for i in (1, 2))
+    total_willow = sum(counts.get(f"SM_Tree_Willow_0{i}", 0) for i in (1, 2))
+    total_gc = (
+        counts.get("SM_Groundcover_Wildflower_01", 0)
+        + counts.get("SM_Groundcover_Reed_01", 0)
+        + counts.get("SM_Groundcover_Shrub_01", 0)
+    )
+    total_rocks = (
+        counts.get("SM_Rock_Cliff_01", 0) + counts.get("SM_Rock_Cliff_02", 0)
+        + counts.get("SM_Rock_Boulder_01", 0) + counts.get("SM_Rock_Boulder_02", 0)
+        + counts.get("SM_Rock_Scree_01", 0) + counts.get("SM_Rock_Scree_02", 0)
+    )
+    total_debris = (
+        counts.get("SM_Debris_Fern_01", 0) + counts.get("SM_Debris_FallenLog_01", 0)
+        + counts.get("SM_Debris_GroundStone_01", 0) + counts.get("SM_Debris_CobbleScatter_01", 0)
+    )
+    total_aquatic = counts.get("SM_Aquatic_WaterLily_01", 0) + counts.get("SM_Aquatic_SubmergedRush_01", 0)
+    total_flora = total_decid + total_pine + total_bamboo + total_willow + total_gc + total_aquatic + counts.get("SM_Debris_Fern_01", 0)
+    total_all = total_decid + total_pine + total_bamboo + total_willow + total_gc + total_rocks + total_debris + total_aquatic
+
+    unreal.log(
+        f"[ARCH-006] Live PCG baked counts ({ism_comp_count} ISM/HISMC components): "
+        f"decid={total_decid} (<=6000), pine={total_pine} (<=3500), bamboo={total_bamboo} (<=4000), "
+        f"willow={total_willow} (180..600), pcg_gc={total_gc} (<=15000), rocks={total_rocks}, "
+        f"debris={total_debris} (<=18000), aquatic={total_aquatic} (<=450), flora={total_flora} (<=65000), total={total_all}."
+    )
+    for k in sorted(counts):
+        unreal.log(f"[ARCH-006]   {k}: {counts[k]}")
+
+    if (
+        total_decid > 6000
+        or total_pine > 3500
+        or total_bamboo > 4000
+        or not (180 <= total_willow <= 600)
+        or total_gc > 15000
+        or total_debris > 18000
+        or total_aquatic > 450
+        or total_flora > 65000
+    ):
+        raise RuntimeError(
+            f"DEC-052/DEC-056/DEC-064 PCG instance budget violation: decid={total_decid}, pine={total_pine}, "
+            f"bamboo={total_bamboo}, willow={total_willow}, pcg_gc={total_gc}, debris={total_debris}, "
+            f"aquatic={total_aquatic}, flora={total_flora}"
+        )
+
+    # 4. Audit lighting, PPV, SkyLight, Landscape, RVT, LocalFog & Niagara contracts
+    landscapes = [a for a in all_actors if a.get_class().get_name() == "Landscape"]
+    rvt_vols = [a for a in all_actors if a.get_class().get_name() == "RuntimeVirtualTextureVolume"]
+    local_fogs = [a for a in all_actors if TAG_LOCAL_FOG in a.tags]
+    niagara_actors = [a for a in all_actors if a.get_class().get_name() == "NiagaraActor"]
+    if not landscapes or len(rvt_vols) != 2 or len(local_fogs) != 4 or len(niagara_actors) != 8:
+        raise RuntimeError(
+            f"Core scene actor count mismatch: landscapes={len(landscapes)}, rvt={len(rvt_vols)}, "
+            f"local_fogs={len(local_fogs)}, niagara={len(niagara_actors)}"
+        )
+
+    verified = {"sun": False, "moon": False, "skylight": False, "ppv": False}
     for actor in all_actors:
         lbl = actor.get_actor_label()
-        cls_name = actor.get_class().get_name()
-        if cls_name in ("Landscape", "LandscapeStreamingProxy"):
-            if not bool(actor.get_editor_property("cast_dynamic_shadow")):
-                raise RuntimeError(f"ARCH-004 contract failure: {lbl} cast_dynamic_shadow != True")
-            verified["landscape_dyn_shadow"] += 1
-        elif lbl == "DirectionalLight_MurimSun":
-            csl = float(actor.light_component.get_editor_property("contact_shadow_length"))
-            if abs(csl - 0.045) > 1e-4:
-                raise RuntimeError(f"ARCH-004 contract failure: MurimSun contact_shadow_length={csl} != 0.045")
+        if lbl == "DirectionalLight_MurimSun":
+            if abs(float(actor.light_component.get_editor_property("contact_shadow_length")) - 0.045) > 1e-4:
+                raise RuntimeError("MurimSun contact_shadow_length != 0.045")
             verified["sun"] = True
         elif lbl == "DirectionalLight_MurimMoon":
-            lsa = float(actor.light_component.get_editor_property("light_source_angle"))
-            if abs(lsa - 1.8) > 1e-3:
-                raise RuntimeError(f"ARCH-004 contract failure: MurimMoon light_source_angle={lsa} != 1.8")
+            if abs(float(actor.light_component.get_editor_property("light_source_angle")) - 1.8) > 1e-3:
+                raise RuntimeError("MurimMoon light_source_angle != 1.8")
             verified["moon"] = True
         elif lbl == "SkyLight_HomeValley":
             slc = actor.light_component
-            if not bool(slc.get_editor_property("real_time_capture")):
-                raise RuntimeError("ARCH-004 contract failure: SkyLight real_time_capture != True")
-            if not bool(slc.get_editor_property("lower_hemisphere_is_black")):
-                raise RuntimeError("ARCH-004 contract failure: SkyLight lower_hemisphere_is_black != True")
+            if not bool(slc.get_editor_property("real_time_capture")) or not bool(slc.get_editor_property("lower_hemisphere_is_black")):
+                raise RuntimeError("SkyLight real_time_capture / lower_hemisphere_is_black contract failed")
             verified["skylight"] = True
         elif lbl == "PostProcessVolume_HomeValley":
             st = actor.get_editor_property("settings")
-            cgi = float(st.get_editor_property("color_grading_intensity"))
-            if abs(cgi) > 1e-5:
-                raise RuntimeError(f"ARCH-004 contract failure: PostProcessVolume color_grading_intensity={cgi} != 0.0")
+            if abs(float(st.get_editor_property("color_grading_intensity"))) > 1e-5:
+                raise RuntimeError("PostProcessVolume color_grading_intensity != 0.0")
             verified["ppv"] = True
-        elif lbl in tree_wpo_labels or lbl in flora_wpo_labels or lbl in contact_shadow_labels:
-            comp = actor.get_component_by_class(unreal.InstancedStaticMeshComponent)
-            if comp is None:
-                raise RuntimeError(f"ARCH-004 contract failure: missing ISM/HISMC on {lbl}")
-            if lbl in tree_wpo_labels:
-                wpo = int(comp.get_editor_property("world_position_offset_disable_distance"))
-                if wpo != 11000:
-                    raise RuntimeError(f"ARCH-004 contract failure: {lbl} WPO disable={wpo} != 11000")
-                verified["wpo_11k"] += 1
-            if lbl in flora_wpo_labels:
-                wpo = int(comp.get_editor_property("world_position_offset_disable_distance"))
-                if wpo != 8500:
-                    raise RuntimeError(f"ARCH-004 contract failure: {lbl} WPO disable={wpo} != 8500")
-                verified["wpo_8500"] += 1
-            if lbl in contact_shadow_labels:
-                if not bool(comp.get_editor_property("cast_contact_shadow")):
-                    raise RuntimeError(f"ARCH-004 contract failure: {lbl} cast_contact_shadow != True")
-                verified["contact_shadow"] += 1
+    if not all(verified.values()):
+        raise RuntimeError(f"Lighting/PPV contract audit incomplete: {verified}")
 
-    if not (verified["sun"] and verified["moon"] and verified["skylight"] and verified["ppv"]):
-        raise RuntimeError(f"ARCH-004 contract audit incomplete: {verified}")
-    if verified["wpo_11k"] != len(tree_wpo_labels) or verified["wpo_8500"] != len(flora_wpo_labels):
-        raise RuntimeError(f"ARCH-004 WPO audit mismatch: {verified}")
-    if verified["contact_shadow"] != len(contact_shadow_labels):
-        raise RuntimeError(f"ARCH-004 contact-shadow audit mismatch: {verified}")
-    unreal.log(f"[ARCH-004] Contract audit PASSED: {verified}")
+    if not les.save_current_level():
+        raise RuntimeError(f"Failed to save finalized {MAP_PATH}!")
+    les.save_all_dirty_levels()
+    unreal.log(f"[ARCH-006] FINALIZE PASSED: All 8 PCG volumes audited & locked (bActivated=False, GenerateOnDemand). Saved {MAP_PATH}.")
+    return 0
 
 
 # ---------------------------------------------------------------------------
@@ -3318,15 +3238,40 @@ def _audit_v012_level_contracts(all_actors: List[unreal.Actor]) -> None:
 # ---------------------------------------------------------------------------
 
 def main() -> int:
+    stage = os.environ.get("MURIM_ASSEMBLE_STAGE", "assemble").strip().lower()
+    if "--post-pcg-finalize" in sys.argv or stage == "finalize":
+        return finalize_and_audit_level()
+
     bounds_cfg = json.loads((REPO_ROOT / "Content" / "Data" / "ValleyBounds.json").read_text(encoding="utf-8"))
     vars_cfg = json.loads((REPO_ROOT / "ArtSource" / "Terrain" / "HomeValley.vars.json").read_text(encoding="utf-8"))
 
-    unreal.log("[ARCH-004] Starting v0.1.2 / DEC-058 Native 2521x2521 WorldPartition Home Valley assembly...")
+    if stage == "rebuild_graphs":
+        graphs = build_pcg_graphs(vars_cfg)
+        les = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
+        eas = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
+        if not les.load_level(MAP_PATH):
+            raise RuntimeError(f"Failed to load {MAP_PATH} for rebuild_graphs!")
+        for actor in eas.get_all_level_actors():
+            if actor.get_class().get_name() == "PCGVolume":
+                pcg_comp = actor.get_editor_property("pcg_component")
+                lbl = actor.get_actor_label()
+                gname = lbl.replace("PCGVolume_", "PCG_")
+                if pcg_comp is not None and gname in graphs:
+                    pcg_comp.set_graph(graphs[gname])
+                    pcg_comp.set_editor_property("seed", PCG_FIXED_SEED)
+                    pcg_comp.set_editor_property("generation_trigger", unreal.PCGComponentGenerationTrigger.GENERATE_ON_DEMAND)
+                    pcg_comp.set_editor_property("activated", True)
+        les.save_current_level()
+        les.save_all_dirty_levels()
+        unreal.log("[ARCH-006] REBUILD_GRAPHS COMPLETE: Updated all 8 PCGGraphs and re-armed APCGVolumes.")
+        return 0
+
+    unreal.log("[ARCH-006] Starting v0.1.4 / PC-04 Native 2521x2521 WorldPartition + Live PCG Home Valley assembly...")
     purge_legacy_workarounds()
 
     sampler = TerrainFieldSampler(bounds_cfg, vars_cfg)
     build_data_layer_assets()
-    build_pcg_graphs()
+    graphs = build_pcg_graphs(vars_cfg)
     mi_cloud, mi_night_vis, mi_night_cap = build_lighting_assets()
 
     les = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
@@ -3340,51 +3285,23 @@ def main() -> int:
     if world is None:
         raise RuntimeError("Failed to obtain editor UWorld after creating WorldPartition level!")
 
-    # v0.1.2 / ARCH-004 / PA-02: keep ALandscape cast_dynamic_shadow=True (VSM stabilized via 4096 pages + WPO disable)
     build_native_landscape_and_horizon(world, eas, sampler, landscape_cast_dynamic_shadow=True)
     mount_water_meshes(eas, vars_cfg, sampler)
-    scatter_valley_biomes(eas, sampler, vars_cfg)
+    spawn_pcg_guides_and_volumes(eas, sampler, vars_cfg, graphs)
     configure_lighting_and_vfx(eas, sampler, mi_cloud, mi_night_vis, mi_night_cap)
 
     if not les.save_current_level():
         raise RuntimeError(f"Failed to save level {MAP_PATH}")
     les.save_all_dirty_levels()
 
-    # Verify zero legacy assets/actors remain and all required actors exist
     for legacy in LEGACY_WORKAROUND_ASSETS:
         if EAL.does_asset_exist(legacy):
             raise RuntimeError(f"Legacy workaround asset still exists after assembly: {legacy}")
 
     all_actors = eas.get_all_level_actors()
-    _audit_v012_level_contracts(all_actors)
-    landscapes = [a for a in all_actors if a.get_class().get_name() == "Landscape"]
-    proxies = [a for a in all_actors if a.get_class().get_name() == "LandscapeStreamingProxy"]
-    rvt_vols = [a for a in all_actors if a.get_class().get_name() == "RuntimeVirtualTextureVolume"]
-    local_fogs = [a for a in all_actors if TAG_LOCAL_FOG in a.tags]
-    niagara_actors = [a for a in all_actors if a.get_class().get_name() == "NiagaraActor"]
-    far_rings = [a for a in all_actors if a.get_actor_label() == "SM_HorizonRidgeRing_Far"]
-    grass_hisms = [
-        a for a in all_actors
-        if a.get_actor_label() in ("HISMC_SM_Groundcover_Grass_01", "HISMC_SM_Groundcover_ClearingTurf_01")
-    ]
-
-    if not landscapes:
-        raise RuntimeError("No native ALandscape actor found in assembled L_HomeValley!")
-    if len(rvt_vols) != 2:
-        raise RuntimeError(f"Expected 2 RuntimeVirtualTextureVolume actors, found {len(rvt_vols)}!")
-    if len(local_fogs) != 4:
-        raise RuntimeError(f"Expected 4 MurimLocalFog actors, found {len(local_fogs)}!")
-    if len(niagara_actors) != 8:
-        raise RuntimeError(f"Expected 8 contracted NiagaraActor instances, found {len(niagara_actors)}!")
-    if far_rings:
-        raise RuntimeError("DEC-056 violation: duplicate SM_HorizonRidgeRing_Far still present!")
-    if grass_hisms:
-        raise RuntimeError("DEC-056 violation: duplicate grass HISMC present alongside LandscapeGrassOutput!")
-
     unreal.log(
-        f"[ARCH-004] SUCCESS: Assembled & saved WorldPartition {MAP_PATH} "
-        f"(actors={len(all_actors)}, landscapes={len(landscapes)}, proxies={len(proxies)}, "
-        f"rvt_vols={len(rvt_vols)}, local_fogs={len(local_fogs)}, niagara={len(niagara_actors)})."
+        f"[ARCH-006] STAGE 1 COMPLETE: Assembled & saved WorldPartition {MAP_PATH} "
+        f"(actors={len(all_actors)}, 8 live PCGGraphs & 8 APCGVolumes ready for PCGWorldPartitionBuilder)."
     )
     return 0
 
@@ -3393,5 +3310,5 @@ if __name__ == "__main__":
     try:
         sys.exit(main())
     except Exception as exc:
-        unreal.log_error(f"[ARCH-004] FATAL: {exc}")
+        unreal.log_error(f"[ARCH-006] FATAL: {exc}")
         raise

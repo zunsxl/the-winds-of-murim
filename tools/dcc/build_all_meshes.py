@@ -141,6 +141,8 @@ def main() -> int:
             [
                 "--output-dir",
                 to_tool_path(repo_root / "Staging/Meshes/Rocks", is_win),
+                "--raw3d-dir",
+                to_tool_path(repo_root / "ArtSource/Raw3D/Rocks", is_win),
                 "--seed",
                 str(args.seed + 6),
             ],
@@ -150,6 +152,8 @@ def main() -> int:
             [
                 "--output-dir",
                 to_tool_path(repo_root / "Staging/Meshes/Debris", is_win),
+                "--raw3d-dir",
+                to_tool_path(repo_root / "ArtSource/Raw3D/Debris", is_win),
                 "--seed",
                 str(args.seed + 16),
             ],

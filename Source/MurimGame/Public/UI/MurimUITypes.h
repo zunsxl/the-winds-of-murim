@@ -36,8 +36,9 @@ UENUM(BlueprintType)
 enum class EMurimSettingsTab : uint8
 {
 	Display = 0,
-	Camera = 1,
-	ControlsReference = 2
+	Graphics = 1,
+	Camera = 2,
+	ControlsReference = 3
 };
 
 /** Non-color + tonal visual specification for a single interactive control state (ART-014, AC-021). */
@@ -208,4 +209,20 @@ struct MURIMGAME_API FMurimUIThemeConfig
 	FString DropdownArrowPath = TEXT("/Game/UI/Textures/States/T_UI_DropdownArrow.T_UI_DropdownArrow");
 	FString SliderTrackPath = TEXT("/Game/UI/Textures/States/T_UI_SliderTrack.T_UI_SliderTrack");
 	FString SliderThumbPath = TEXT("/Game/UI/Textures/States/T_UI_SliderThumb.T_UI_SliderThumb");
+
+	// Additive v0.1.4 Graphics & Camera labels (compiled fallbacks keep schemaVersion: 1 compat)
+	FString GraphicsTabLabel = TEXT("Graphics");
+	FString QualityPresetLabel = TEXT("Quality Preset");
+	FString UpscalerModeLabel = TEXT("Upscaler / AA");
+	FString RenderScaleLabel = TEXT("Render Scale");
+	FString SharpnessLabel = TEXT("Upscaler Sharpness");
+
+	FString CameraTabLabel = TEXT("Camera");
+	FString EdgePanLabel = TEXT("Screen-Edge Panning");
+	FString ZoomToCursorLabel = TEXT("Zoom to Cursor");
+	FString AutoPitchOnZoomLabel = TEXT("Auto-Adjust Pitch on Zoom");
+	FString InvertOrbitYawLabel = TEXT("Invert Mouse Orbit");
+	FString InvertPitchTiltLabel = TEXT("Invert Mouse Tilt");
+	FString SensitivityLabel = TEXT("Camera Sensitivity");
+	FString SmoothingLabel = TEXT("Camera Smoothing");
 };

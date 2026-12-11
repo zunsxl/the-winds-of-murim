@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Staging & Asset Pipeline Linter (LINT-ART-01 through LINT-ART-10) for The Winds of Murim (v0.1.3 ARCH-002).
+"""Staging & Asset Pipeline Linter (LINT-ART-01 through LINT-ART-10) for The Winds of Murim (v0.1.4 ARCH-004).
 
 Usage:
-  python tools/art/lint_art.py [--spec docs/specs/v0.1.3-technical-spec.md]
-                               [--paths Staging/Textures]
+  python tools/art/lint_art.py [--spec docs/specs/v0.1.4-technical-spec.md]
+                               [--paths Staging/Meshes Staging/Textures Staging/UI]
                                [--filter LINT-ART-01,LINT-ART-02,LINT-ART-03,LINT-ART-04]
-                               [--allow-legacy-fill] [--require-imported] [--format text|json]
+                               [--require-imported] [--format text|json]
 """
 
 from __future__ import annotations
@@ -30,7 +30,7 @@ for _p in (GATES_ROOT, REPO_ROOT / "tools", REPO_ROOT / "tools" / "art", REPO_RO
     if str(_p) not in sys.path:
         sys.path.insert(0, str(_p))
 
-from generate_home_valley import compute_steep_slope_fft_ratio  # noqa: E402
+from generate_home_valley import TERRAIN_MASKS_V011, compute_steep_slope_fft_ratio  # noqa: E402
 from pack_pbr_maps import compute_autocorr_and_mirror  # noqa: E402
 from terrain_spline import catmull_rom_samples  # noqa: E402
 
@@ -57,21 +57,8 @@ REQUIRED_EXTRA_GLYPHS = (0x00B7, 0x2014, 0x00D7)  # '·', '—', '×'
 COLLISION_PREFIX_RE = re.compile(r"^(UCX|UBX|UCP|USP)_", re.IGNORECASE)
 SPEC_COLLISION_RE = re.compile(r"\b((?:UCX|UBX|UCP|USP)_[A-Za-z0-9_]+)\b")
 
-TERRAIN_MASKS_V011 = (
-    "T_HomeValley_Mask_Meadow.png",
-    "T_HomeValley_Mask_Bench.png",
-    "T_HomeValley_Mask_Rock.png",
-    "T_HomeValley_Mask_Woodland.png",
-    "T_HomeValley_Mask_Streambed.png",
-    "T_HomeValley_Mask_ClearingTurf.png",
-    "T_HomeValley_Mask_Puddle.png",
-    "T_HomeValley_Mask_Flow.png",
-    "T_HomeValley_Mask_Cavity.png",
-    "T_HomeValley_Mask_Talus.png",
-)
 
-
-# v0.1.3 Phase B Quantitative Thresholds (docs/specs/v0.1.3-technical-spec.md Overview §2.1, DEC-061, DEC-062)
+# v0.1.4 Phase C Quantitative Thresholds (docs/specs/v0.1.4-technical-spec.md, DEC-061..DEC-065)
 DIELECTRIC_P05_MIN_SRGB = 32.0
 DIELECTRIC_P95_MAX_SRGB = 238.0
 DIRECTIONAL_BIAS_MAX_PCT = 8.0
@@ -85,11 +72,15 @@ CLAMP_UV0_MAX = 1.005
 BOTANICAL_SKY_GAP_MIN_PCT = 8.0
 BOTANICAL_FILL_WINDOWS: Dict[str, Tuple[float, float]] = {
     "pine": (28.0, 48.0),
-    "bamboo": (22.0, 42.0),
+    "bamboo": (24.0, 36.0),
     "deciduous": (26.0, 46.0),
     "willow": (26.0, 46.0),
 }
-LEGACY_BOTANICAL_FILL_WINDOW: Tuple[float, float] = (22.0, 70.0)
+RETIRED_STAGING_TEXTURES: Tuple[str, ...] = (
+    "Staging/Textures/Foliage/T_Bamboo_CulmLeaf_D.png",
+    "Staging/Textures/Foliage/T_Bamboo_CulmLeaf_N.png",
+    "Staging/Textures/Foliage/T_Bamboo_CulmLeaf_ORM.png",
+)
 MACRO_WORLD_MESH_RE = re.compile(
     r"(?:SM_HorizonRidgeRing|SM_RidgeCloudBank|SM_StreamRibbon|SM_NaturalPool)",
     re.IGNORECASE,
@@ -107,22 +98,31 @@ def is_botanical_mesh(rel_path: str) -> bool:
     return False
 
 
-def is_ground_height_albedo(d: ArtDeliverable) -> bool:
-    """Return True for Ground _D.png textures contracted to store linear height in Alpha."""
+def is_height_alpha_albedo(d: ArtDeliverable) -> bool:
+    """Return True for World _D.png textures contracted to store linear height/displacement in Alpha.
+
+    Covers Ground/*_D.png (LB_HEIGHT_BLEND) and Rocks/T_Rock_Mountain_D.png (Nanite Tessellation, DEC-065).
+    """
     return (
         d.kind == "texture"
         and d.texture_rule is not None
         and d.texture_rule.channels == "RGBA"
-        and d.rel_path.startswith("Staging/Textures/Ground/")
         and d.filename.endswith("_D.png")
+        and (
+            d.rel_path.startswith("Staging/Textures/Ground/")
+            or d.rel_path == "Staging/Textures/Rocks/T_Rock_Mountain_D.png"
+        )
     )
 
 
-def validate_ground_height_alpha(fp: Path, rel_path: str) -> Optional[str]:
-    """Verify a Ground _D.png has an 8-bit RGBA non-flat linear height Alpha channel."""
+is_ground_height_albedo = is_height_alpha_albedo
+
+
+def validate_height_alpha(fp: Path, rel_path: str) -> Optional[str]:
+    """Verify a height-alpha _D.png (Ground/*_D or T_Rock_Mountain_D) has a non-flat 8-bit RGBA Alpha channel."""
     with Image.open(fp) as im_g:
         if im_g.mode != "RGBA":
-            return f"{rel_path}: Expected 8-bit RGBA for Ground height-blend albedo, got mode {im_g.mode}."
+            return f"{rel_path}: Expected 8-bit RGBA for height-alpha albedo, got mode {im_g.mode}."
         alpha = np.asarray(im_g.getchannel("A"), dtype=np.float32)
     a_min = float(alpha.min())
     a_max = float(alpha.max())
@@ -130,10 +130,13 @@ def validate_ground_height_alpha(fp: Path, rel_path: str) -> Optional[str]:
     a_std = float(alpha.std())
     if a_span < 16.0 or a_std < 5.0:
         return (
-            f"{rel_path}: Ground _D.A height channel is flat/degenerate "
+            f"{rel_path}: _D.A linear height channel is flat/degenerate "
             f"(min={a_min:.0f}, max={a_max:.0f}, span={a_span:.1f}, std={a_std:.2f}; require span>=16, std>=5)."
         )
     return None
+
+
+validate_ground_height_alpha = validate_height_alpha
 
 
 @dataclass
@@ -470,7 +473,7 @@ def is_botanical_lamina_orm(d: ArtDeliverable) -> bool:
     return stem in (
         "T_Leaf_Deciduous_ORM",
         "T_Leaf_Pine_ORM",
-        "T_Bamboo_CulmLeaf_ORM",
+        "T_Leaf_Bamboo_ORM",
         "T_Leaf_Willow_ORM",
         "T_Groundcover_Atlas_ORM",
         "T_Wildflower_Atlas_ORM",
@@ -654,10 +657,8 @@ def check_botanical_fill_array(
     arr_rgba: np.ndarray,
     species: str,
     rel_path: str = "",
-    *,
-    allow_legacy_fill: bool = False,
 ) -> Tuple[List[str], str]:
-    """LINT-ART-04: validate species airy botanical fill window & >= 8% internal sky-gap aperture."""
+    """LINT-ART-04: validate strict species airy botanical fill window & >= 8% internal sky-gap aperture (--allow-legacy-fill retired)."""
     errs: List[str] = []
     if arr_rgba.ndim != 3 or arr_rgba.shape[2] != 4:
         return [f"{rel_path}: Expected RGBA botanical cutout, got shape {arr_rgba.shape}."], ""
@@ -668,23 +669,13 @@ def check_botanical_fill_array(
     if sp_key not in BOTANICAL_FILL_WINDOWS:
         raise ValueError(f"Unknown botanical species '{species}' (expected one of {sorted(BOTANICAL_FILL_WINDOWS)}).")
 
-    lo_fill, hi_fill = LEGACY_BOTANICAL_FILL_WINDOW if allow_legacy_fill else BOTANICAL_FILL_WINDOWS[sp_key]
+    lo_fill, hi_fill = BOTANICAL_FILL_WINDOWS[sp_key]
     regions: List[Tuple[str, np.ndarray]] = []
-    if sp_key == "bamboo":
-        u_start = int(round(w * 0.25))
-        culm_fill = float(alpha[:, :u_start].mean() * 100.0)
-        if culm_fill < 99.0:
-            errs.append(f"{rel_path}: Bamboo culm strip opaque fill {culm_fill:.1f}% < 99.0%.")
-        bands = [
-            ("S1", alpha[: int(round(h * 0.34)), u_start:]),
-            ("S2", alpha[int(round(h * 0.34)) : int(round(h * 0.67)), u_start:]),
-            ("S3", alpha[int(round(h * 0.67)) :, u_start:]),
-        ]
-        regions.extend(bands)
-    elif sp_key == "willow":
+    if sp_key == "willow":
         sw = w // 4
         regions.extend([(f"Strip{i + 1}", alpha[:, i * sw : (i + 1) * sw]) for i in range(4)])
     else:
+        # 2x2 botanical cutout quadrants (Pine, Deciduous, separated T_Leaf_Bamboo)
         qh, qw = h // 2, w // 2
         regions.extend(
             [
@@ -703,12 +694,11 @@ def check_botanical_fill_array(
         fills.append(fill_pct)
         gaps.append(gap_pct)
         if fill_pct < lo_fill or fill_pct > hi_fill:
-            mode_tag = "legacy" if allow_legacy_fill else "airy"
             errs.append(
                 f"{rel_path} [{rname}]: {sp_key} opaque fill {fill_pct:.1f}% outside "
-                f"{mode_tag} window [{lo_fill:.0f}%, {hi_fill:.0f}%]."
+                f"airy window [{lo_fill:.0f}%, {hi_fill:.0f}%]."
             )
-        if not allow_legacy_fill and gap_pct < BOTANICAL_SKY_GAP_MIN_PCT:
+        if gap_pct < BOTANICAL_SKY_GAP_MIN_PCT:
             errs.append(
                 f"{rel_path} [{rname}]: {sp_key} internal sky-gap aperture {gap_pct:.1f}% < "
                 f"{BOTANICAL_SKY_GAP_MIN_PCT:.0f}% minimum."
@@ -716,8 +706,6 @@ def check_botanical_fill_array(
 
     tag = Path(rel_path).name if rel_path else sp_key
     note = f"{tag} fill=[{min(fills):.1f}..{max(fills):.1f}%] sky_gap=[{min(gaps):.1f}..{max(gaps):.1f}%]"
-    if allow_legacy_fill:
-        note += " (legacy-grandfathered)"
     return errs, note
 
 
@@ -810,7 +798,7 @@ def validate_fbx_slot_uvs(
             mname = ext.material_names[slot] if slot < len(ext.material_names) else ""
             if texture_size_px is not None:
                 tex_sz = float(texture_size_px)
-            elif "bark" in mname.lower() or "sm_tree_" in rel_path.lower():
+            elif "bark" in mname.lower() or "sm_tree_" in rel_path.lower() or "sm_bamboo_" in rel_path.lower():
                 tex_sz = 1024.0
             else:
                 tex_sz = 2048.0
@@ -1130,35 +1118,28 @@ def check_clearing_slopes_and_gullies(
     return errs, summary
 
 
-def check_foliage_atlas_fill(repo: Path, *, allow_legacy_fill: bool = False) -> Tuple[List[str], str]:
-    """LINT-ART-04 airy botanical fill windows & sky-gap aperture (with --allow-legacy-fill grandfathering)."""
+def check_foliage_atlas_fill(repo: Path) -> Tuple[List[str], str]:
+    """LINT-ART-04 strict airy botanical fill windows & sky-gap aperture (--allow-legacy-fill retired in v0.1.4)."""
     errs: List[str] = []
     notes: List[str] = []
 
-    def _find_tex(staged_rel: str, src_rel: str) -> Optional[Path]:
-        for rel in (staged_rel, src_rel):
-            p = repo / rel
-            if p.is_file():
-                return p
-        return None
-
     species_atlases = (
-        ("pine", "Staging/Textures/Foliage/T_Leaf_Pine_D.png", "ArtSource/Concepts_2D/Environment/Foliage/T_Leaf_Pine_D.png"),
-        ("bamboo", "Staging/Textures/Foliage/T_Bamboo_CulmLeaf_D.png", "ArtSource/Concepts_2D/Environment/Foliage/T_Bamboo_CulmLeaf_D.png"),
-        ("deciduous", "Staging/Textures/Foliage/T_Leaf_Deciduous_D.png", "ArtSource/Concepts_2D/Environment/Foliage/T_Leaf_Deciduous_D.png"),
-        ("willow", "Staging/Textures/Foliage/T_Leaf_Willow_D.png", "ArtSource/Concepts_2D/Environment/Foliage/T_Leaf_Willow_D.png"),
+        ("pine", "Staging/Textures/Foliage/T_Leaf_Pine_D.png"),
+        ("bamboo", "Staging/Textures/Foliage/T_Leaf_Bamboo_D.png"),
+        ("deciduous", "Staging/Textures/Foliage/T_Leaf_Deciduous_D.png"),
+        ("willow", "Staging/Textures/Foliage/T_Leaf_Willow_D.png"),
     )
-    for species, staged_rel, src_rel in species_atlases:
-        tex_p = _find_tex(staged_rel, src_rel)
-        if tex_p is None:
+    for species, staged_rel in species_atlases:
+        tex_p = repo / staged_rel
+        if not tex_p.is_file():
+            errs.append(f"{staged_rel}: Missing 3D-baked botanical cutout atlas.")
             continue
         with Image.open(tex_p) as im_bot:
             arr = np.asarray(im_bot.convert("RGBA"))
         s_errs, s_note = check_botanical_fill_array(
             arr,
             species,
-            rel_path=tex_p.relative_to(repo).as_posix(),
-            allow_legacy_fill=allow_legacy_fill,
+            rel_path=staged_rel,
         )
         errs.extend(s_errs)
         if s_note:
@@ -1259,7 +1240,6 @@ def run_lint(
     paths: Optional[Sequence[str]] = None,
     filter_expr: Optional[str] = None,
     require_imported: bool = False,
-    allow_legacy_fill: bool = False,
 ) -> List[LintCheckResult]:
     deliverables, effective_text, linked_baseline = load_effective_contract(repo, spec_path)
     scoped, scope_prefixes = resolve_scoped_deliverables(deliverables, repo, paths)
@@ -1332,21 +1312,25 @@ def run_lint(
         )
 
     # ------------------------------------------------------------------
-    # LINT-ART-02: Texture dimensions, bit depth, channels, Ground _D.A, POT & naming
+    # LINT-ART-02: Texture dimensions, bit depth, channels, height-alpha _D.A, POT & naming
     # ------------------------------------------------------------------
     tex_items = [d for d in scoped if d.kind == "texture"]
-    ground_alpha_cache: Dict[str, Optional[str]] = {}
+    height_alpha_cache: Dict[str, Optional[str]] = {}
 
-    def _check_ground_alpha(d: ArtDeliverable, fp: Path) -> Optional[str]:
-        if d.rel_path not in ground_alpha_cache:
-            ground_alpha_cache[d.rel_path] = validate_ground_height_alpha(fp, d.rel_path)
-        return ground_alpha_cache[d.rel_path]
+    def _check_height_alpha(d: ArtDeliverable, fp: Path) -> Optional[str]:
+        if d.rel_path not in height_alpha_cache:
+            height_alpha_cache[d.rel_path] = validate_height_alpha(fp, d.rel_path)
+        return height_alpha_cache[d.rel_path]
 
     if should_run("LINT-ART-02", matchers):
         if not tex_items:
             results.append(LintCheckResult("LINT-ART-02", "Texture dimensions, bit depth, channels, POT & naming", "SKIP", "No textures in scope"))
         else:
             errs = []
+            if not paths or any("Texture" in p or "Foliage" in p for p in paths):
+                for retired_rel in RETIRED_STAGING_TEXTURES:
+                    if (repo / retired_rel).is_file():
+                        errs.append(f"{retired_rel}: Retired legacy bamboo atlas must be removed in v0.1.4 (DEC-064).")
             for d in tex_items:
                 fp = repo / d.rel_path
                 if not fp.is_file():
@@ -1366,8 +1350,8 @@ def run_lint(
                     errs.append(f"{d.rel_path}: Expected {rule.bit_depth}-bit, got {info.bit_depth}-bit.")
                 if rule.channels and info.channels != rule.channels:
                     errs.append(f"{d.rel_path}: Expected {rule.channels}, got {info.channels}.")
-                if is_ground_height_albedo(d) and info.channels == "RGBA":
-                    alpha_err = _check_ground_alpha(d, fp)
+                if is_height_alpha_albedo(d) and info.channels == "RGBA":
+                    alpha_err = _check_height_alpha(d, fp)
                     if alpha_err:
                         errs.append(alpha_err)
                 no_mips = rule.import_settings.get("mipmaps") is False or rule.import_settings.get("compression") == "UserInterface2D"
@@ -1386,17 +1370,17 @@ def run_lint(
             )
 
     # ------------------------------------------------------------------
-    # LINT-ART-03: Float32 multi-octave normal, horizon-AO _ORM, Ground _D.A & dielectric BaseColor delighting
+    # LINT-ART-03: Float32 multi-octave normal, horizon-AO _ORM, height-alpha _D.A & dielectric BaseColor delighting
     # ------------------------------------------------------------------
     if should_run("LINT-ART-03", matchers):
         pbr_items = [d for d in tex_items if d.filename.endswith(("_N.png", "_ORM.png"))]
-        ground_height_items = [d for d in tex_items if is_ground_height_albedo(d)]
+        height_alpha_items = [d for d in tex_items if is_height_alpha_albedo(d)]
         dielectric_albedo_items = [d for d in tex_items if is_dielectric_world_albedo(d)]
-        if not pbr_items and not ground_height_items and not dielectric_albedo_items:
+        if not pbr_items and not height_alpha_items and not dielectric_albedo_items:
             results.append(
                 LintCheckResult(
                     "LINT-ART-03",
-                    "Float32 normal, horizon-AO _ORM, Ground height-alpha & dielectric delighting",
+                    "Float32 normal, horizon-AO _ORM, height-alpha _D.A & dielectric delighting",
                     "SKIP",
                     "No _N, _ORM, or dielectric _D textures in scope",
                 )
@@ -1432,12 +1416,12 @@ def run_lint(
                                 errs.append(
                                     f"{d.rel_path}: Opaque dielectric _ORM.B metallic must be 0 (got max={int(arr[:, :, 2].max())})."
                                 )
-            for d in ground_height_items:
+            for d in height_alpha_items:
                 fp = repo / d.rel_path
                 if not fp.is_file():
-                    errs.append(f"{d.rel_path}: Missing Ground height-blend albedo.")
+                    errs.append(f"{d.rel_path}: Missing height-alpha albedo.")
                     continue
-                alpha_err = _check_ground_alpha(d, fp)
+                alpha_err = _check_height_alpha(d, fp)
                 if alpha_err:
                     errs.append(alpha_err)
             for d in dielectric_albedo_items:
@@ -1451,19 +1435,19 @@ def run_lint(
                     arr_d,
                     d.rel_path,
                     seamless_wrap=bool(d.texture_rule and d.texture_rule.seamless_4way),
-                    height_in_alpha=is_ground_height_albedo(d),
+                    height_in_alpha=is_height_alpha_albedo(d),
                 )
                 errs.extend(d_errs)
             summary = f"Checked {len(pbr_items)} PBR map(s)"
             if dielectric_albedo_items:
                 summary += f", {len(dielectric_albedo_items)} dielectric _D map(s)"
-            if ground_height_items:
-                summary += f", {len(ground_height_items)} Ground height-alpha map(s)"
+            if height_alpha_items:
+                summary += f", {len(height_alpha_items)} height-alpha _D map(s)"
             summary += f"; {len(errs)} error(s)"
             results.append(
                 LintCheckResult(
                     "LINT-ART-03",
-                    "Float32 normal, horizon-AO _ORM, Ground height-alpha & dielectric delighting",
+                    "Float32 normal, horizon-AO _ORM, height-alpha _D.A & dielectric delighting",
                     "PASS" if not errs else "FAIL",
                     summary,
                     errs,
@@ -1471,7 +1455,7 @@ def run_lint(
             )
 
     # ------------------------------------------------------------------
-    # LINT-ART-04: Edge continuity, 64px Laplacian sharpness, 2D autocorr/mirror & airy botanical fill
+    # LINT-ART-04: Edge continuity, 64px Laplacian sharpness, 2D autocorr/mirror & strict airy botanical fill
     # ------------------------------------------------------------------
     if should_run("LINT-ART-04", matchers):
         seamless_items = [d for d in tex_items if d.texture_rule and (d.texture_rule.seamless_4way or d.texture_rule.seamless_lr)]
@@ -1503,7 +1487,7 @@ def run_lint(
                 errs.extend(s_errs)
             fill_note = ""
             if check_atlas_fill:
-                f_errs, fill_note = check_foliage_atlas_fill(repo, allow_legacy_fill=allow_legacy_fill)
+                f_errs, fill_note = check_foliage_atlas_fill(repo)
                 errs.extend(f_errs)
             summary = f"Checked {len(seamless_items)} seamless texture(s)"
             if fill_note:
@@ -1567,6 +1551,10 @@ def run_lint(
                     errs.append(
                         f"{d.rel_path}: Expected <= {max_mats} material slot(s), got {fbx.material_count}."
                     )
+                if d.art_id in ("ART-003", "ART-004", "ART-005", "ART-016") and max_mats == 2 and fbx.material_count != 2:
+                    errs.append(
+                        f"{d.rel_path}: v0.1.4 2-slot botanical tree must have exactly 2 material slots (Slot 0 Bark Wrap + Slot 1 Foliage Clamp), got {fbx.material_count}."
+                    )
                 if fbx.non_tri_polygon_count > 0:
                     errs.append(f"{d.rel_path}: Found {fbx.non_tri_polygon_count} non-triangular polygon(s).")
                 if not fbx.has_normals:
@@ -1576,6 +1564,8 @@ def run_lint(
                 if fbx.has_rig_or_anim or fbx.has_camera or fbx.has_light:
                     errs.append(f"{d.rel_path}: Forbidden rig/anim/camera/light detected.")
                 req_embed = expected_embeds.get(d.rel_path)
+                if req_embed is None and "submerged" in d.filename.lower():
+                    req_embed = 0.35
                 if req_embed is not None:
                     if fbx.min_up_m is None or (-fbx.min_up_m) + 1e-3 < req_embed:
                         errs.append(f"{d.rel_path}: Mesh must extend >= {req_embed:.2f} m below origin (got {fbx.min_up_m}).")
@@ -1802,17 +1792,12 @@ def run_lint(
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Staging & Asset Pipeline Linter (LINT-ART-01..10).")
-    parser.add_argument("--spec", default="docs/specs/v0.1.3-technical-spec.md", help="Technical spec path")
+    parser = argparse.ArgumentParser(description="Staging & Asset Pipeline Linter (LINT-ART-01..10, v0.1.4).")
+    parser.add_argument("--spec", default="docs/specs/v0.1.4-technical-spec.md", help="Technical spec path")
     parser.add_argument("--repo", default=str(REPO_ROOT), help="Repository root")
     parser.add_argument("--paths", nargs="*", default=None, help="Optional scoped paths/directories")
     parser.add_argument("--filter", default=None, help="Optional regex or comma-separated filter on check IDs")
     parser.add_argument("--require-imported", action="store_true", help="Enforce LINT-ART-08 Content/ .uasset checks")
-    parser.add_argument(
-        "--allow-legacy-fill",
-        action="store_true",
-        help="Grandfather pre-v0.1.4 2D painted botanical cards above strict airy fill windows (DEC-061).",
-    )
     parser.add_argument("--format", choices=("text", "json"), default="text")
     args = parser.parse_args()
 
@@ -1828,7 +1813,6 @@ def main() -> int:
         paths=args.paths,
         filter_expr=args.filter,
         require_imported=args.require_imported,
-        allow_legacy_fill=args.allow_legacy_fill,
     )
 
     any_fail = any(r.status == "FAIL" for r in results)

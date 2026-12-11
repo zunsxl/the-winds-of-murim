@@ -103,6 +103,26 @@ void ValidateCameraFollowAndOrbit(const FMurimCameraConfig& C, FMurimConfigValid
 	                   TEXT("CameraConfig.TitleOrbitPitchDeg"), Out);
 }
 
+void ValidateCameraV014SmoothingAndControls(const FMurimCameraConfig& C, FMurimConfigValidationResult& Out)
+{
+	RequireFiniteRange(C.PanAccelTauSec, 0.0, 2.0, TEXT("CameraConfig.PanAccelTauSec"), Out);
+	RequireFiniteRange(C.PanDecelTauSec, 0.0, 2.0, TEXT("CameraConfig.PanDecelTauSec"), Out);
+	RequireFiniteRange(C.RotateSmoothTauSec, 0.0, 2.0, TEXT("CameraConfig.RotateSmoothTauSec"), Out);
+	RequireFiniteRange(C.DragMomentumTauSec, 0.0, 2.0, TEXT("CameraConfig.DragMomentumTauSec"), Out);
+	RequireFiniteRange(C.DragReleaseGlideScale, 0.0, 2.0, TEXT("CameraConfig.DragReleaseGlideScale"), Out);
+	RequireFiniteRange(C.EyeLiftRiseTauSec, 0.0, 2.0, TEXT("CameraConfig.EyeLiftRiseTauSec"), Out);
+	RequireFiniteRange(C.EyeLiftFallTauSec, 0.0, 2.0, TEXT("CameraConfig.EyeLiftFallTauSec"), Out);
+	RequireFiniteRange(C.KeyboardZoomNotchesPerSec, 0.5, 60.0, TEXT("CameraConfig.KeyboardZoomNotchesPerSec"), Out);
+	RequireFiniteRange(C.AltRmbZoomNotchesPerPx, 0.001, 1.0, TEXT("CameraConfig.AltRmbZoomNotchesPerPx"), Out);
+	RequireFiniteRange(C.CtrlWheelPitchDegPerNotch, 0.1, 30.0, TEXT("CameraConfig.CtrlWheelPitchDegPerNotch"), Out);
+	RequireFiniteRange(C.ZoomToCursorStrength, 0.0, 1.0, TEXT("CameraConfig.ZoomToCursorStrength"), Out);
+	RequireFiniteRange(C.YawSnapStepDeg, 5.0, 180.0, TEXT("CameraConfig.YawSnapStepDeg"), Out);
+	RequireFiniteRange(C.YawSnapDurationSec, 0.05, 5.0, TEXT("CameraConfig.YawSnapDurationSec"), Out);
+	RequireFiniteRange(C.FocusGlideDurationSec, 0.05, 5.0, TEXT("CameraConfig.FocusGlideDurationSec"), Out);
+	RequireFiniteRange(C.BookmarkTransitionDurationSec, 0.05, 5.0,
+	                   TEXT("CameraConfig.BookmarkTransitionDurationSec"), Out);
+}
+
 void ValidateMarkovMatrix(const FMurimWeatherConfig& W, FMurimConfigValidationResult& Out)
 {
 	for (int32 Season = 0; Season < 4; ++Season)
@@ -249,6 +269,7 @@ FMurimConfigValidationResult MurimConfigValidator::ValidateCameraConfig(FMurimCa
 	ValidateCameraZoomAndPitch(InOutConfig, Result);
 	ValidateCameraControls(InOutConfig, Result);
 	ValidateCameraFollowAndOrbit(InOutConfig, Result);
+	ValidateCameraV014SmoothingAndControls(InOutConfig, Result);
 
 	if (!Result.bValid)
 	{

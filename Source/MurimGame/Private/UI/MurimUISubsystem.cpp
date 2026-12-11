@@ -305,6 +305,11 @@ namespace
 			OutTab = EMurimSettingsTab::Display;
 			return true;
 		}
+		if (Raw.Equals(TEXT("Graphics"), ESearchCase::IgnoreCase))
+		{
+			OutTab = EMurimSettingsTab::Graphics;
+			return true;
+		}
 		if (Raw.Equals(TEXT("Camera"), ESearchCase::IgnoreCase))
 		{
 			OutTab = EMurimSettingsTab::Camera;
@@ -505,6 +510,34 @@ bool UMurimUISubsystem::HandlePlaytestControlPreview(const FMurimPlaytestStep& S
 	return true;
 }
 
+bool UMurimUISubsystem::HandlePlaytestGraphicsPresetStep(const FMurimPlaytestStep& Step)
+{
+	if (!SettingsModalWidget || !CachedGameMode.IsValid()
+		|| CachedGameMode->GetSessionState() != EMurimGameSessionState::SettingsModal)
+	{
+		return false;
+	}
+	struct FPresetEntry { const TCHAR* Name; EMurimGraphicsQualityPreset Preset; };
+	static const FPresetEntry Presets[] = {
+		{TEXT("Medium"), EMurimGraphicsQualityPreset::Medium},
+		{TEXT("Epic"), EMurimGraphicsQualityPreset::Epic},
+		{TEXT("Cinematic"), EMurimGraphicsQualityPreset::Cinematic},
+		{TEXT("High"), EMurimGraphicsQualityPreset::High}
+	};
+	for (const FPresetEntry& Entry : Presets)
+	{
+		if (Step.Target.Equals(Entry.Name, ESearchCase::IgnoreCase))
+		{
+			SettingsModalWidget->SetPendingGraphicsPreset(Entry.Preset);
+			break;
+		}
+	}
+	if (Step.bHasRenderScale) { SettingsModalWidget->SetPendingRenderScalePct(Step.RenderScalePct); }
+	if (Step.bHasSharpness) { SettingsModalWidget->SetPendingUpscalerSharpness(Step.Sharpness); }
+	if (Step.bFlag) { SettingsModalWidget->ClickApplyDisplay(); }
+	return true;
+}
+
 bool UMurimUISubsystem::HandlePlaytestSettingsStep(const FMurimPlaytestStep& Step)
 {
 	if (!SettingsModalWidget)
@@ -522,36 +555,17 @@ bool UMurimUISubsystem::HandlePlaytestSettingsStep(const FMurimPlaytestStep& Ste
 		SettingsModalWidget->SelectTab(ParsedTab);
 		return true;
 	}
-	if (Step.Op == TEXT("ui_close_settings"))
-	{
-		SettingsModalWidget->ClickBack();
-		return true;
-	}
+	if (Step.Op == TEXT("ui_close_settings")) { SettingsModalWidget->ClickBack(); return true; }
 	if (Step.Op == TEXT("ui_set_window_mode"))
 	{
 		SettingsModalWidget->SetPendingWindowMode(static_cast<EMurimWindowModeOption>(FMath::Clamp(Step.Speed, 0, 2)));
 		return true;
 	}
-	if (Step.Op == TEXT("ui_set_resolution"))
-	{
-		SettingsModalWidget->SetPendingResolution(Step.Width, Step.Height);
-		return true;
-	}
-	if (Step.Op == TEXT("ui_set_vsync"))
-	{
-		SettingsModalWidget->SetPendingVSync(Step.bFlag);
-		return true;
-	}
-	if (Step.Op == TEXT("ui_set_edge_pan"))
-	{
-		SettingsModalWidget->SetScreenEdgePanning(Step.bFlag);
-		return true;
-	}
-	if (Step.Op == TEXT("ui_set_sensitivity"))
-	{
-		SettingsModalWidget->SetCameraSensitivity(Step.Sensitivity);
-		return true;
-	}
+	if (Step.Op == TEXT("ui_set_resolution")) { SettingsModalWidget->SetPendingResolution(Step.Width, Step.Height); return true; }
+	if (Step.Op == TEXT("ui_set_vsync")) { SettingsModalWidget->SetPendingVSync(Step.bFlag); return true; }
+	if (Step.Op == TEXT("ui_set_edge_pan")) { SettingsModalWidget->SetScreenEdgePanning(Step.bFlag); return true; }
+	if (Step.Op == TEXT("ui_set_sensitivity")) { SettingsModalWidget->SetCameraSensitivity(Step.Sensitivity); return true; }
+	if (Step.Op == TEXT("ui_set_graphics_preset")) { return HandlePlaytestGraphicsPresetStep(Step); }
 	return false;
 }
 

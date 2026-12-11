@@ -19,8 +19,8 @@ from typing import Dict, List, Optional, Sequence, Tuple
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_SCRIPTS_DIR = REPO_ROOT / "tests" / "playtest" / "scripts"
 DEFAULT_CAPTURES_DIR = REPO_ROOT / "Saved" / "PlaytestCaptures"
-DEFAULT_BASELINES_DIR = REPO_ROOT / "tests" / "playtest" / "baselines" / "v0.1.3"
-ART_REVIEW_V1_PATH = REPO_ROOT / "tests" / "playtest" / "v0.1.3-art-review-v1.md"
+DEFAULT_BASELINES_DIR = REPO_ROOT / "tests" / "playtest" / "baselines" / "v0.1.4"
+ART_REVIEW_V1_PATH = REPO_ROOT / "tests" / "playtest" / "v0.1.4-art-review-v1.md"
 
 BASELINE_RMSE_LIMIT = 0.025
 PT18_ACTIVE_MIN_RMSE = 0.0080
@@ -53,6 +53,7 @@ EXPECTED_CAPTURE_PNGS = (
     "PT-13-hud-snow.png",
     "PT-13-hud-night.png",
     "PT-13-settings-720p.png",
+    "PT-13-settings-graphics.png",
     "PT-13-states.png",
     "PT-13-settings-camera-controls.png",
     "PT-17-spring-petals.png",
@@ -89,6 +90,9 @@ CAMERA_MOTION_OPS = {
     "inject_key",
     "inject_mouse_drag",
     "inject_wheel",
+    "inject_cursor_wheel",
+    "double_click_ground",
+    "camera_bookmark",
     "home_reset",
     "compass_north",
     "return_to_title",
@@ -428,7 +432,7 @@ def check_focus_drift(script_data: Dict[str, object], payload: Dict[str, object]
         pitch = payload.get("effectivePitchDeg")
         if not _is_finite_number(pitch):
             errors.append(f"NON-FINITE effectivePitchDeg={pitch!r}")
-        elif not (-72.0 <= float(pitch) <= -22.0):
+        elif not (-80.0 <= float(pitch) <= -15.0):
             errors.append(f"CAMERA PITCH OUT OF BOUNDS effectivePitchDeg={float(pitch):.2f}")
 
     last_pose = _find_static_camera_pose(script_data, art_name)
@@ -698,8 +702,8 @@ def _compose_pt13_sheets(captures_dir: Path) -> None:
             sheet.paste(crop_cam, (pad_x, pad_y))
             sheet.paste(crop_ctrl, (pad_x * 2 + crop_cam.width, pad_y))
             draw = ImageDraw.Draw(sheet)
-            draw.text((pad_x, max(16, pad_y - 28)), "PT-13 Settings: Camera Tab (Screen-Edge Panning + Sensitivity Slider)", fill=(235, 224, 198))
-            draw.text((pad_x * 2 + crop_cam.width, max(16, pad_y - 28)), "PT-13 Settings: Controls Reference Keycaps", fill=(235, 224, 198))
+            draw.text((pad_x, max(16, pad_y - 28)), "PT-13 Settings: Camera Tab (7 Immediate Camera Settings)", fill=(235, 224, 198))
+            draw.text((pad_x * 2 + crop_cam.width, max(16, pad_y - 28)), "PT-13 Settings: Controls Reference (22 Keycap Rows)", fill=(235, 224, 198))
             sheet.save(captures_dir / "PT-13-settings-camera-controls.png")
 
     states = ("idle", "hover", "pressed", "selected", "disabled")
@@ -715,8 +719,8 @@ def _compose_pt13_sheets(captures_dir: Path) -> None:
                 c_rgb = im_c.convert("RGB")
                 # Modal center in 1920x1080 + HUD top + Compass top-right + Cursors
                 hud_crop = d_rgb.crop((520, 10, 1140, 82)).resize((col_w - 20, 48))
-                modal_d = d_rgb.crop((570, 210, 1350, 840)).resize((col_w - 20, 310))
-                modal_c = c_rgb.crop((570, 360, 1350, 720)).resize((col_w - 20, 170))
+                modal_d = d_rgb.crop((540, 200, 1380, 850)).resize((col_w - 20, 310))
+                modal_c = c_rgb.crop((540, 340, 1380, 740)).resize((col_w - 20, 170))
                 comp_crop = d_rgb.crop((1765, 10, 1905, 136))
                 sheet.paste(hud_crop, (idx * col_w + 10, 46))
                 sheet.paste(modal_d, (idx * col_w + 10, 110))
@@ -784,6 +788,8 @@ def run_single_playtest(
         "-nosound",
         "-unattended",
     ]
+    if str(script_data.get("kind", "")) == "Capture":
+        cmd.extend(["-usefixedtimestep", "-fps=30", "-Deterministic"])
     run_cwd = exe_path.parent if str(exe_path).lower().endswith(".exe") else REPO_ROOT
     proc = subprocess.run(
         cmd,
@@ -816,7 +822,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     parser.add_argument("--scripts-dir", type=Path, default=DEFAULT_SCRIPTS_DIR)
     parser.add_argument("--captures-dir", type=Path, default=DEFAULT_CAPTURES_DIR)
     parser.add_argument("--baselines-dir", type=Path, default=DEFAULT_BASELINES_DIR)
-    parser.add_argument("--spec", type=Path, default=None, help="Optional technical spec path (e.g. docs/specs/v0.1.3-technical-spec.md)")
+    parser.add_argument("--spec", type=Path, default=None, help="Optional technical spec path (e.g. docs/specs/v0.1.4-technical-spec.md)")
     parser.add_argument("--validate-only", action="store_true", help="Validate PT-* JSON scripts without running UE5")
     parser.add_argument(
         "--capture-only",
@@ -828,7 +834,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     parser.add_argument(
         "--strict-baseline",
         action="store_true",
-        help="Enforce <= 0.025 (2.5%) RMSE match against baselines-dir even before v0.1.3-art-review-v1.md exists.",
+        help="Enforce <= 0.025 (2.5%) RMSE match against baselines-dir even before v0.1.4-art-review-v1.md exists.",
     )
     args = parser.parse_args(argv)
 

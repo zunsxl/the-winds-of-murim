@@ -30,8 +30,11 @@ SCRIPT_DIR = Path(__file__).resolve().parent
 if str(SCRIPT_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPT_DIR))
 
-from common_fbx import add_bent_card, add_domed_pad, add_tapered_tube, create_capsule_collision
-from common_fbx import export_ue5_fbx, finalize_render_mesh, normalize_foliage_bounds, parse_script_args, reset_scene_cm
+from common_fbx import (
+    add_bark_tube, add_bent_card, add_domed_pad, compute_wrap_uv_metrics,
+    create_capsule_collision, export_ue5_fbx, finalize_render_mesh,
+    normalize_foliage_bounds, parse_script_args, reset_scene_cm,
+)
 from dcc_common import horizontal_dir
 
 # ArtSource/ART_README.md §3.1 T_Leaf_Pine_D.png 2x2 dense warm evergreen bough grid
@@ -59,12 +62,17 @@ def add_pine_needle_cloud(
     fwd_xy = horizontal_dir(out_dir, eps=1e-4)
     side_xy = Vector((-fwd_xy.y, fwd_xy.x, 0.0))
 
-    # 4 staggered asymmetric sculpted needle billows (lush full Huangshan cloud mass, ZERO thin pancakes or sparse tiny puffs!)
+    # 9 staggered asymmetric sculpted 3D needle-fascicle billows (rich layered Huangshan pine clouds for airy 3D-baked pine atlas!)
     pillow_specs = [
-        (Vector((0.0, 0.0, -0.14)), 1.24, 1.14, rng.uniform(0.68, 0.92), rng.uniform(-0.14, 0.08), 0.0),
-        (side_xy * (cluster_w * 0.32) + fwd_xy * (cluster_l * 0.16) + Vector((0.0, 0.0, 0.26)), 1.00, 0.94, rng.uniform(0.62, 0.86), rng.uniform(-0.08, 0.14), 0.78),
-        (-side_xy * (cluster_w * 0.30) - fwd_xy * (cluster_l * 0.12) + Vector((0.0, 0.0, 0.42)), 0.94, 0.88, rng.uniform(0.58, 0.82), rng.uniform(-0.10, 0.12), -0.90),
-        (fwd_xy * (-cluster_l * 0.22) + Vector((0.0, 0.0, 0.56)), 0.88, 0.84, rng.uniform(0.56, 0.78), rng.uniform(-0.06, 0.10), 1.45),
+        (Vector((0.0, 0.0, -0.18)), 1.28, 1.18, rng.uniform(0.72, 0.96), rng.uniform(-0.14, 0.08), 0.0),
+        (side_xy * (cluster_w * 0.34) + fwd_xy * (cluster_l * 0.16) + Vector((0.0, 0.0, 0.20)), 1.04, 0.96, rng.uniform(0.64, 0.88), rng.uniform(-0.08, 0.14), 0.78),
+        (-side_xy * (cluster_w * 0.32) - fwd_xy * (cluster_l * 0.12) + Vector((0.0, 0.0, 0.36)), 0.98, 0.90, rng.uniform(0.60, 0.84), rng.uniform(-0.10, 0.12), -0.90),
+        (fwd_xy * (-cluster_l * 0.22) + Vector((0.0, 0.0, 0.50)), 0.90, 0.86, rng.uniform(0.58, 0.80), rng.uniform(-0.06, 0.10), 1.45),
+        (fwd_xy * (cluster_l * 0.26) - side_xy * (cluster_w * 0.14) + Vector((0.0, 0.0, 0.10)), 0.92, 0.84, rng.uniform(0.54, 0.76), rng.uniform(-0.12, 0.10), 2.20),
+        (side_xy * (cluster_w * 0.14) - fwd_xy * (cluster_l * 0.18) + Vector((0.0, 0.0, 0.64)), 0.80, 0.76, rng.uniform(0.52, 0.72), rng.uniform(-0.08, 0.10), -1.75),
+        (-side_xy * (cluster_w * 0.26) + fwd_xy * (cluster_l * 0.24) + Vector((0.0, 0.0, 0.28)), 0.88, 0.82, rng.uniform(0.56, 0.78), rng.uniform(-0.10, 0.12), 0.42),
+        (side_xy * (cluster_w * 0.24) - fwd_xy * (cluster_l * 0.26) + Vector((0.0, 0.0, 0.06)), 0.86, 0.80, rng.uniform(0.50, 0.72), rng.uniform(-0.12, 0.10), -2.45),
+        (Vector((0.0, 0.0, 0.76)), 0.72, 0.68, rng.uniform(0.48, 0.68), rng.uniform(-0.06, 0.08), 1.08),
     ]
 
     for p_i, (off, wf, lf, dome_h, pitch_r, rot_ang) in enumerate(pillow_specs):
@@ -97,31 +105,31 @@ def add_pine_needle_cloud(
             u_range=u_rng,
             v_range=v_rng,
             tag_value=1,
-            grid_u=2,
-            grid_v=2,
+            grid_u=4,
+            grid_v=4,
         )
 
-    # 3 crossed angled billowing side/front needle tufts giving deep irregular evergreen volume from every angle
-    for sk_i in range(3):
-        sk_ang = math.atan2(fwd_xy.y, fwd_xy.x) + (sk_i - 1) * 1.05 + rng.uniform(-0.22, 0.22)
+    # 10 crossed angled billowing side/front/crown needle fascicle tufts giving deep evergreen silhouette volume
+    for sk_i in range(10):
+        sk_ang = math.atan2(fwd_xy.y, fwd_xy.x) + (sk_i * math.tau / 10.0) + rng.uniform(-0.22, 0.22)
         sk_dir = Vector((math.cos(sk_ang), math.sin(sk_ang), 0.0))
         right_up = Vector((sk_dir.y, -sk_dir.x, 0.0)).normalized()
-        tilt_up = (sk_dir * rng.uniform(0.54, 0.72) + Vector((0.0, 0.0, rng.uniform(0.69, 0.84)))).normalized()
+        tilt_up = (sk_dir * rng.uniform(0.46, 0.72) + Vector((0.0, 0.0, rng.uniform(0.69, 0.89)))).normalized()
         u_sk, v_sk = PINE_BOUGH_UVS[(uv_idx_base + 1 + sk_i) % 4]
         add_bent_card(
             bm,
             uv_layer,
             tag_layer,
-            center=center + sk_dir * (cluster_l * 0.14) + Vector((0.0, 0.0, rng.uniform(-0.08, 0.34))),
+            center=center + sk_dir * (cluster_l * rng.uniform(0.10, 0.26)) + Vector((0.0, 0.0, rng.uniform(-0.10, 0.46))),
             right=right_up,
             up=tilt_up,
-            width=cluster_w * rng.uniform(0.76, 0.94),
-            height=cluster_l * rng.uniform(0.62, 0.78),
-            bend=rng.uniform(0.16, 0.24),
+            width=cluster_w * rng.uniform(0.76, 0.98),
+            height=cluster_l * rng.uniform(0.66, 0.86),
+            bend=rng.uniform(0.18, 0.28),
             u_range=u_sk,
             v_range=v_sk,
             tag_value=1,
-            subdiv_v=2,
+            subdiv_v=3,
             ensure_upward_normal=True,
             desired_normal=Vector((sk_dir.x * 0.36, sk_dir.y * 0.36, 0.93)).normalized(),
         )
@@ -135,6 +143,7 @@ def build_pine_variant(
     trunk_base_r: float,
     windswept: bool,
     seed: int,
+    max_tris: int = 28000,
 ) -> None:
     reset_scene_cm()
     rng = random.Random(seed)
@@ -147,7 +156,7 @@ def build_pine_variant(
     trunk_h = height_m * (0.83 if not windswept else 0.80)
     trunk_pts: List[Vector] = []
     trunk_rads: List[float] = []
-    n_seg = 15
+    n_seg = 22
     for i in range(n_seg):
         t = i / float(n_seg - 1)
         z = t * trunk_h
@@ -161,12 +170,27 @@ def build_pine_variant(
             # Stately gnarled mountain sentinel pine: sculptural irregular S-twist
             x = (math.sin(t_bend * math.pi * 1.35) * 1.25 + 0.42 * (t_bend ** 1.25)) * s_ramp
             y = (math.cos(t_bend * math.pi * 1.05) * 0.78 * t_bend) * s_ramp
-        flare = 1.65 if i == 0 else (1.28 if i == 1 else (1.08 if i == 2 else 1.0))
+        flare = 1.65 if i == 0 else (1.32 if i == 1 else (1.14 if i == 2 else (1.05 if i == 3 else 1.0)))
         rad = max(0.085, trunk_base_r * ((1.0 - 0.76 * t) ** 0.96) * flare)
         trunk_pts.append(Vector((x, y, z)))
         trunk_rads.append(rad)
 
-    add_tapered_tube(bm, uv_layer, tag_layer, trunk_pts, trunk_rads, sides=8, tag_value=0, cap_top=True)
+    add_bark_tube(bm, uv_layer, tag_layer, trunk_pts, trunk_rads, sides=14)
+
+    # 1B. Sculptural gnarled surface root buttresses gripping karst rock
+    for r_i in range(4):
+        r_az = r_i * (math.tau / 4.0) + rng.uniform(-0.32, 0.32)
+        r_dir = Vector((math.cos(r_az), math.sin(r_az), 0.0))
+        r_len = trunk_base_r * rng.uniform(2.3, 3.1)
+        r_pts = [
+            Vector((0.0, 0.0, trunk_base_r * 1.45)) + r_dir * (trunk_base_r * 0.40),
+            r_dir * (r_len * 0.45) + Vector((0.0, 0.0, trunk_base_r * 0.65)),
+            r_dir * (r_len * 0.82) + Vector((0.0, 0.0, 0.16)),
+            r_dir * r_len + Vector((0.0, 0.0, 0.0)),
+        ]
+        add_bark_tube(
+            bm, uv_layer, tag_layer, r_pts, [trunk_base_r * 0.44, trunk_base_r * 0.30, trunk_base_r * 0.18, 0.08], sides=8
+        )
 
     # 2. Asymmetric split secondary upper leader (breaks single-pole pine symmetry!)
     split_idx = int(0.62 * (n_seg - 1))
@@ -176,12 +200,15 @@ def build_pine_variant(
     sec_reach = max_radius_m * (0.48 if windswept else 0.40)
     sec_pts = [
         split_orig,
-        split_orig + sec_dir * (sec_reach * 0.35) + Vector((0.0, 0.0, height_m * 0.06)),
-        split_orig + sec_dir * (sec_reach * 0.72) + Vector((0.0, 0.0, height_m * 0.16)),
+        split_orig + sec_dir * (sec_reach * 0.28) + Vector((0.0, 0.0, height_m * 0.04)),
+        split_orig + sec_dir * (sec_reach * 0.56) + Vector((0.0, 0.0, height_m * 0.11)),
+        split_orig + sec_dir * (sec_reach * 0.80) + Vector((0.0, 0.0, height_m * 0.18)),
         split_orig + sec_dir * sec_reach + Vector((0.0, 0.0, height_m * 0.24)),
     ]
     sec_r0 = trunk_rads[split_idx] * 0.68
-    add_tapered_tube(bm, uv_layer, tag_layer, sec_pts, [sec_r0, sec_r0 * 0.72, sec_r0 * 0.48, 0.048], sides=6, tag_value=0, cap_top=True)
+    add_bark_tube(
+        bm, uv_layer, tag_layer, sec_pts, [sec_r0, sec_r0 * 0.80, sec_r0 * 0.62, sec_r0 * 0.44, 0.048], sides=8
+    )
 
     pad_idx = 0
     # Crown the secondary leader with an undulating needle cloud
@@ -203,25 +230,28 @@ def build_pine_variant(
     if windswept:
         # (trunk_t, azimuth_rad, reach_frac, pad_scale, z_droop_m)
         bough_specs = [
-            (0.34,  0.12, 0.84, 1.12, -0.55),  # Dramatic long cantilevered cliff-overhang lower bough!
-            (0.43,  2.95, 0.66, 0.96, -0.35),  # Counter-balance leeward gnarled bough
-            (0.51, -0.78, 0.74, 1.04, -0.30),
-            (0.60,  1.12, 0.68, 0.98, -0.22),
-            (0.69,  0.34, 0.76, 1.02, -0.15),
-            (0.77, -1.55, 0.56, 0.90, -0.10),
-            (0.86,  0.72, 0.58, 0.94,  0.10),
+            (0.32,  0.12, 0.84, 1.12, -0.55),  # Dramatic long cantilevered cliff-overhang lower bough!
+            (0.39,  2.95, 0.66, 0.96, -0.38),  # Counter-balance leeward gnarled bough
+            (0.46, -0.78, 0.74, 1.04, -0.32),
+            (0.53,  1.12, 0.68, 0.98, -0.25),
+            (0.60,  0.34, 0.76, 1.02, -0.18),
+            (0.67, -1.55, 0.60, 0.92, -0.12),
+            (0.74,  2.15, 0.56, 0.90, -0.04),
+            (0.81,  0.72, 0.58, 0.94,  0.08),
+            (0.88, -0.45, 0.50, 0.88,  0.16),
         ]
     else:
         bough_specs = [
-            (0.35,  0.35, 0.76, 1.08, -0.48),
-            (0.42,  2.42, 0.70, 1.02, -0.42),
-            (0.49, -1.65, 0.74, 1.04, -0.34),
-            (0.56, -0.38, 0.68, 0.98, -0.28),
-            (0.63,  1.45, 0.66, 0.96, -0.22),
-            (0.70,  3.02, 0.62, 0.94, -0.14),
-            (0.77, -1.05, 0.58, 0.92, -0.05),
-            (0.84,  0.65, 0.54, 0.90,  0.08),
-            (0.90, -2.55, 0.48, 0.88,  0.18),
+            (0.33,  0.35, 0.76, 1.08, -0.48),
+            (0.39,  2.42, 0.70, 1.02, -0.42),
+            (0.45, -1.65, 0.74, 1.04, -0.36),
+            (0.51, -0.38, 0.68, 0.98, -0.28),
+            (0.57,  1.45, 0.66, 0.96, -0.22),
+            (0.63,  3.02, 0.62, 0.94, -0.16),
+            (0.69, -1.05, 0.60, 0.92, -0.08),
+            (0.75,  0.65, 0.56, 0.90,  0.02),
+            (0.81, -2.55, 0.52, 0.88,  0.10),
+            (0.87,  1.95, 0.48, 0.88,  0.18),
         ]
 
     for b_i, (t_h, az_base, reach_f, p_sc, z_droop) in enumerate(bough_specs):
@@ -239,18 +269,20 @@ def build_pine_variant(
         max_limb = max(1.30, avail_r - max(0.0, origin_proj))
         b_len = min(max_limb, max_radius_m * reach_f * rng.uniform(0.88, 1.02))
 
-        # Gnarled crooked 5-segment cantilevered pine limb: elbow dip + twist + upward hook cradling needle cloud!
+        # Gnarled crooked 7-segment cantilevered pine limb: elbow dip + twist + upward hook cradling needle cloud!
         crook = (1.0 if b_i % 2 == 0 else -1.0) * rng.uniform(0.24, 0.44)
         b_pts = [
             origin,
-            origin + out_xy * (b_len * 0.28) + side_xy * (crook * 0.5) + Vector((0.0, 0.0, z_droop * 0.65)),
+            origin + out_xy * (b_len * 0.18) + side_xy * (crook * 0.35) + Vector((0.0, 0.0, z_droop * 0.42)),
+            origin + out_xy * (b_len * 0.36) + side_xy * (crook * 0.72) + Vector((0.0, 0.0, z_droop * 0.80)),
             origin + out_xy * (b_len * 0.56) + side_xy * crook + Vector((0.0, 0.0, z_droop * 0.95)),
-            origin + out_xy * (b_len * 0.82) + side_xy * (crook * 0.35) + Vector((0.0, 0.0, z_droop * 0.35 + 0.16)),
+            origin + out_xy * (b_len * 0.74) + side_xy * (crook * 0.58) + Vector((0.0, 0.0, z_droop * 0.55 + 0.10)),
+            origin + out_xy * (b_len * 0.88) + side_xy * (crook * 0.22) + Vector((0.0, 0.0, z_droop * 0.18 + 0.24)),
             origin + out_xy * b_len + Vector((0.0, 0.0, 0.38)),
         ]
-        b_r0 = max(0.085, trunk_rads[base_idx] * 0.62)
-        b_rads = [b_r0, b_r0 * 0.74, b_r0 * 0.54, b_r0 * 0.38, 0.042]
-        add_tapered_tube(bm, uv_layer, tag_layer, b_pts, b_rads, sides=5, tag_value=0, cap_top=True)
+        b_r0 = max(0.088, trunk_rads[base_idx] * 0.62)
+        b_rads = [b_r0, b_r0 * 0.84, b_r0 * 0.70, b_r0 * 0.56, b_r0 * 0.44, b_r0 * 0.34, 0.044]
+        add_bark_tube(bm, uv_layer, tag_layer, b_pts, b_rads, sides=10)
 
         # Primary irregular undulating needle cloud at limb tip
         add_pine_needle_cloud(
@@ -267,36 +299,92 @@ def build_pine_variant(
         )
         pad_idx += 1
 
-        # Crooked secondary lateral sub-limb with staggered height & companion needle pillow
-        sub_side = 1.0 if b_i % 2 == 0 else -1.0
-        sub_az = az + sub_side * rng.uniform(0.48, 0.78)
-        sub_dir = Vector((math.cos(sub_az), math.sin(sub_az), 0.0))
-        sub_w = pad_w * rng.uniform(0.76, 0.90)
-        sub_len = min(b_len * 0.58, max(0.95, max_radius_m * 0.93 - 0.50 * sub_w - math.hypot(b_pts[2].x, b_pts[2].y)))
-        sub_tip = b_pts[2] + sub_dir * sub_len + Vector((0.0, 0.0, rng.uniform(0.28, 0.65)))
-        add_tapered_tube(
-            bm,
-            uv_layer,
-            tag_layer,
-            [b_pts[2], b_pts[2].lerp(sub_tip, 0.52) + Vector((0.0, 0.0, -0.12)), sub_tip],
-            [b_rads[2] * 0.76, b_rads[2] * 0.48, 0.032],
-            sides=4,
-            tag_value=0,
-            cap_top=True,
-        )
-        add_pine_needle_cloud(
-            bm,
-            uv_layer,
-            tag_layer,
-            center=sub_tip + Vector((0.0, 0.0, 0.18)),
-            out_dir=sub_dir,
-            cluster_w=sub_w,
-            cluster_l=sub_w * 0.86,
-            uv_idx_base=pad_idx,
-            rng=rng,
-            max_radius_m=max_radius_m,
-        )
-        pad_idx += 1
+        # Two crooked lateral secondary sub-limbs + gnarled tertiary twig forks cradling staggered needle clouds
+        for s_k, (sub_side, attach_i, reach_m) in enumerate(((1.0 if b_i % 2 == 0 else -1.0, 3, 0.58), (-1.0 if b_i % 2 == 0 else 1.0, 4, 0.46))):
+            sub_az = az + sub_side * rng.uniform(0.46, 0.78)
+            sub_dir = Vector((math.cos(sub_az), math.sin(sub_az), 0.0))
+            sub_w = pad_w * rng.uniform(0.74, 0.88)
+            sub_len = min(b_len * reach_m, max(0.90, max_radius_m * 0.93 - 0.50 * sub_w - math.hypot(b_pts[attach_i].x, b_pts[attach_i].y)))
+            sub_tip = b_pts[attach_i] + sub_dir * sub_len + Vector((0.0, 0.0, rng.uniform(0.24, 0.62)))
+            sub_mid1 = b_pts[attach_i].lerp(sub_tip, 0.35) + Vector((0.0, 0.0, -0.14))
+            sub_mid2 = b_pts[attach_i].lerp(sub_tip, 0.70) + Vector((0.0, 0.0, 0.06))
+            add_bark_tube(
+                bm,
+                uv_layer,
+                tag_layer,
+                [b_pts[attach_i], sub_mid1, sub_mid2, sub_tip],
+                [b_rads[attach_i] * 0.76, b_rads[attach_i] * 0.58, b_rads[attach_i] * 0.42, 0.032],
+                sides=7,
+            )
+            # Tertiary gnarled bark fork cradling the underside of the needle pillow
+            t_az = sub_az - sub_side * rng.uniform(0.35, 0.62)
+            t_dir = Vector((math.cos(t_az), math.sin(t_az), 0.0))
+            t_tip = sub_mid2 + t_dir * (sub_len * 0.48) + Vector((0.0, 0.0, 0.24))
+            add_bark_tube(
+                bm,
+                uv_layer,
+                tag_layer,
+                [sub_mid2, sub_mid2.lerp(t_tip, 0.5) + Vector((0.0, 0.0, -0.05)), t_tip],
+                [0.042, 0.030, 0.020],
+                sides=5,
+            )
+            # Smaller companion needle-fascicle rosette at tertiary bark fork tip
+            for tf_i in range(3):
+                tf_ang = t_az + (tf_i - 1) * 1.05 + rng.uniform(-0.2, 0.2)
+                tf_dir = Vector((math.cos(tf_ang), math.sin(tf_ang), 0.0))
+                u_tf, v_tf = PINE_BOUGH_UVS[(pad_idx + tf_i) % 4]
+                add_domed_pad(
+                    bm,
+                    uv_layer,
+                    tag_layer,
+                    center=t_tip + tf_dir * 0.25 + Vector((0.0, 0.0, 0.14 + 0.10 * tf_i)),
+                    forward=tf_dir,
+                    width=sub_w * 0.68,
+                    length=sub_w * 0.60,
+                    dome_height=rng.uniform(0.38, 0.54),
+                    pitch_rad=rng.uniform(-0.10, 0.10),
+                    u_range=u_tf,
+                    v_range=v_tf,
+                    tag_value=1,
+                    grid_u=3,
+                    grid_v=3,
+                )
+            for tf_k in range(4):
+                tk_ang = t_az + tf_k * (math.tau / 4.0) + rng.uniform(-0.25, 0.25)
+                tk_dir = Vector((math.cos(tk_ang), math.sin(tk_ang), 0.0))
+                tk_r = Vector((tk_dir.y, -tk_dir.x, 0.0)).normalized()
+                tk_u = (tk_dir * 0.52 + Vector((0.0, 0.0, 0.85))).normalized()
+                u_tk, v_tk = PINE_BOUGH_UVS[(pad_idx + tf_k + 1) % 4]
+                add_bent_card(
+                    bm,
+                    uv_layer,
+                    tag_layer,
+                    center=t_tip + tk_dir * 0.16 + Vector((0.0, 0.0, 0.18)),
+                    right=tk_r,
+                    up=tk_u,
+                    width=sub_w * 0.64,
+                    height=sub_w * 0.56,
+                    bend=0.16,
+                    u_range=u_tk,
+                    v_range=v_tk,
+                    tag_value=1,
+                    subdiv_v=3,
+                    ensure_upward_normal=True,
+                    desired_normal=Vector((tk_dir.x * 0.36, tk_dir.y * 0.36, 0.93)).normalized(),
+                )
+            add_pine_needle_cloud(
+                bm,
+                uv_layer,
+                tag_layer,
+                center=sub_tip + Vector((0.0, 0.0, 0.18)),
+                out_dir=sub_dir,
+                cluster_w=sub_w,
+                cluster_l=sub_w * 0.86,
+                uv_idx_base=pad_idx,
+                rng=rng,
+                max_radius_m=max_radius_m,
+            )
+            pad_idx += 1
 
     # 4. Sculptural asymmetric undulating summit crown (organic ridge-pine crest closing -55 deg center cleanly!)
     apex = trunk_pts[-1] + Vector((0.0, 0.0, height_m * 0.035))
@@ -320,15 +408,13 @@ def build_pine_variant(
     )):
         c_dir = Vector((math.cos(k_az), math.sin(k_az), 0.0))
         c_pos = apex + c_dir * (max_radius_m * k_r_frac) + Vector((0.0, 0.0, k_z_off))
-        add_tapered_tube(
+        add_bark_tube(
             bm,
             uv_layer,
             tag_layer,
             [trunk_pts[-1], trunk_pts[-1].lerp(c_pos, 0.55) + Vector((0.0, 0.0, -0.06)), c_pos],
             [trunk_rads[-1] * 0.78, trunk_rads[-1] * 0.48, 0.036],
-            sides=4,
-            tag_value=0,
-            cap_top=True,
+            sides=7,
         )
         add_pine_needle_cloud(
             bm,
@@ -370,22 +456,30 @@ def build_pine_variant(
     obj = finalize_render_mesh(
         bm,
         name,
-        "M_MurimFoliage",
+        "MI_Bark_Pine_Wrap",
         color_attr_name="WindWeights",
         color_fn=wind_weights_fn,
         leaf_normal_fn=pine_leaf_normal,
+        material_slots=["MI_Bark_Pine_Wrap", "MI_Foliage_Pine_Clamp"],
+        tag_to_slot={0: 0, 1: 1},
     )
     tri_count = len(obj.data.polygons)
+    td_pxm, aniso = compute_wrap_uv_metrics(obj.data, slot_index=0, texture_size_px=1024)
     final_r = max(math.hypot(v.co.x / 100.0, v.co.y / 100.0) for v in obj.data.vertices)
-    print(f"[ART-004] {name}: {tri_count} tris (H={height_m}m, maxR={final_r:.2f}m <= {max_radius_m:.2f}m)")
-    assert tri_count <= 9500, f"{name} exceeded 9,500 tris: {tri_count}"
+    print(
+        f"[ART-004] {name}: {tri_count} tris (2-slot, bark_td={td_pxm:.1f} px/m, aniso={aniso:.2f}, "
+        f"H={height_m}m, maxR={final_r:.2f}m <= {max_radius_m:.2f}m)"
+    )
+    assert 18000 <= tri_count <= max_tris, f"{name} tri count {tri_count} outside [18000, {max_tris}]"
+    assert 128.0 <= td_pxm <= 512.0, f"{name} Slot 0 bark texel density {td_pxm:.1f} outside [128, 512]"
+    assert aniso <= 2.2, f"{name} Slot 0 bark UV anisotropy {aniso:.2f} > 2.2"
 
     create_capsule_collision(f"UCP_{name}_01", radius_m=trunk_base_r * 1.15, height_m=trunk_h * 0.85)
     export_ue5_fbx(output_path)
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Build ART-004 mountain pine FBXs (v0.1.1).")
+    parser = argparse.ArgumentParser(description="Build ART-004 2-slot mountain pine FBXs (v0.1.4 PC-03).")
     parser.add_argument("--output-dir", default="Staging/Meshes/Foliage")
     parser.add_argument("--seed", type=int, default=20260104)
     args = parser.parse_args(parse_script_args())
@@ -399,6 +493,7 @@ def main() -> int:
         trunk_base_r=0.58,
         windswept=False,
         seed=args.seed + 1,
+        max_tris=28000,
     )
     build_pine_variant(
         "SM_Tree_Pine_02",
@@ -408,6 +503,7 @@ def main() -> int:
         trunk_base_r=0.54,
         windswept=True,
         seed=args.seed + 2,
+        max_tris=26000,
     )
     return 0
 

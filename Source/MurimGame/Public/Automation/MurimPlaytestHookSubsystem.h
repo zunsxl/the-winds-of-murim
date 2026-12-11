@@ -39,6 +39,24 @@ struct FMurimPlaytestStep
 	int32 PitchAxis = 0;
 	float WheelNotches = 0.0f;
 	float Sensitivity = 1.0f;
+	float Smoothing = 0.65f;
+	float RenderScalePct = 100.0f;
+	float Sharpness = 0.35f;
+	bool bHasSmoothing = false;
+	bool bHasRenderScale = false;
+	bool bHasSharpness = false;
+	bool bZoomToCursor = true;
+	bool bHasZoomToCursor = false;
+	bool bAutoPitch = true;
+	bool bHasAutoPitch = false;
+	bool bInvertOrbit = false;
+	bool bHasInvertOrbit = false;
+	bool bInvertTilt = false;
+	bool bHasInvertTilt = false;
+	int32 BookmarkSlot = 0;
+	bool bAlt = false;
+	bool bCtrl = false;
+	bool bDoubleClick = false;
 	int32 Width = 1920;
 	int32 Height = 1080;
 	double MinDelta = -1e12;
@@ -53,6 +71,7 @@ struct FMurimPlaytestStep
 	double ExpectedAutumnLeaves = -1.0;
 	double Tolerance = 0.05;
 	FString TabName;
+	FString Upscaler;
 	FString ControlType;
 	FString StateName;
 	FString CursorState;
@@ -110,6 +129,8 @@ private:
 	bool DispatchClockStep(const FMurimPlaytestStep& Step, UMurimTimeWeatherSubsystem* TW);
 	bool DispatchCameraStep(const FMurimPlaytestStep& Step, AMurimCameraRig* Rig);
 	bool DispatchInputStep(const FMurimPlaytestStep& Step, AMurimPlayerController* PC);
+	bool DispatchGlobalSettingsInputStep(const FMurimPlaytestStep& Step);
+	bool DispatchControllerInputStep(const FMurimPlaytestStep& Step, AMurimPlayerController* PC);
 	bool DispatchAssertStep(const FMurimPlaytestStep& Step, AMurimGameMode* GM, AMurimCameraRig* Rig, UMurimTimeWeatherSubsystem* TW);
 	bool DispatchVfxAssertStep(const FMurimPlaytestStep& Step, const UMurimTimeWeatherSubsystem* TW);
 	bool DispatchArtifactStep(const FMurimPlaytestStep& Step);
@@ -121,6 +142,9 @@ private:
 	void ApplyCaptureCursorHidden(bool bHide);
 	void RecordAssertionResult(const FString& Name, bool bPassed, const FString& Detail);
 	void FinalizeScriptRun(bool bAllPassed);
+	void InitializeDeterministicCaptureState();
+	void SeedDeterministicCaptureRng() const;
+	void ResetNiagaraDeterminism(bool bReinitializeActive) const;
 
 	AMurimGameMode* ResolveGameMode() const;
 	AMurimPlayerController* ResolvePlayerController() const;
@@ -131,11 +155,14 @@ private:
 	static constexpr int32 MinPostOverrideCaptureFrames = 6;
 	static constexpr int32 MinPostCaptureWaitFrames = 4;
 	static constexpr int32 MaxScreenshotWaitFrames = 180;
+	static constexpr int32 DeterministicCaptureSeed = 1337;
 
 	bool bDevLogEnabled = false;
 	bool bHasForcedSeed = false;
 	bool bCursorHiddenForCapture = false;
 	bool bScriptCursorHidden = true;
+	bool bIsCaptureScript = false;
+	bool bCaptureDeterminismInitialized = false;
 	uint64 ForcedSeed = 20260101ULL;
 	FString PlaytestOutDirRel = TEXT("PlaytestCaptures");
 

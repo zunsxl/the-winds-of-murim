@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Deterministic Float32 4-Octave PBR Normal/Horizon-AO/Transmission Packer & Delighter (v0.1.3 ARCH-002).
+"""Deterministic Float32 4-Octave PBR Normal/Horizon-AO/Transmission Packer & UI Stager (v0.1.4 ARCH-004).
 
 Reads Designer-authored 2D sources under ``ArtSource/Concepts_2D/`` and
-deterministically produces all 71 contracted deliverables under
-``Staging/Textures/`` per ``docs/specs/v0.1.3-technical-spec.md``
-(PB-02, PB-03, ART-001..ART-010, ART-016..ART-019, DEC-055..DEC-062):
+deterministically stages contracted deliverables under ``Staging/Textures/``
+and ``Staging/UI/`` per ``docs/specs/v0.1.4-technical-spec.md``
+(PC-01..PC-05, ART-001..ART-019, DEC-055..DEC-065):
 
   - Float32 4-octave Gaussian-pyramid DirectX (-Y) normal solver
     (sigma in {0.8, 2.5, 8.5, 26.0} px, weights (0.38, 0.30, 0.20, 0.12)),
@@ -266,25 +266,13 @@ PBR_SPECS: Sequence[PbrMaterialSpec] = (
         albedo_height_mode="pine_atlas",
         encode_lamina_transmission=True,
     ),
-    # ART-005: Bamboo Groves (3 files)
-    PbrMaterialSpec(
-        name="T_Bamboo_CulmLeaf",
-        src_subdir="Environment/Foliage",
-        dst_subdir="Foliage",
-        size=(2048, 2048),
-        albedo_mode="RGBA",
-        emit_albedo=True,
-        emit_normal=True,
-        emit_orm=True,
-        seamless=False,
-        normal_strength=6.4,
-        ao_strength=0.48,
-        ao_min=0.46,
-        rough_min=0.44,
-        rough_max=0.72,
-        bamboo_culm_gloss=True,
-        albedo_height_mode="bamboo_atlas",
-        encode_lamina_transmission=True,
+    # ART-005: Bamboo Groves — Separated seamless waxy jade culm Wrap bark (3 files; T_Leaf_Bamboo_* is 3D-baked by bake_botanical_atlases.py)
+    _bark_pbr_spec(
+        "T_Bark_Bamboo",
+        repair_seed=13051,
+        normal_strength=9.5,
+        rough_min=0.34,
+        rough_max=0.60,
     ),
     # ART-006: Valley Meadow Grass, Wildflowers, Reeds & Understory Shrubs (6 files)
     PbrMaterialSpec(
@@ -323,7 +311,7 @@ PBR_SPECS: Sequence[PbrMaterialSpec] = (
         dilate_cutout_rgb=True,
         encode_lamina_transmission=True,
     ),
-    # ART-007: Layered Mountain Cliff Walls, Outcrops, Scree & Stream Boulders (3 files)
+    # ART-007: Layered Mountain Cliff Walls, Outcrops, Scree & Stream Boulders (3 files; _D is RGBA with linear Nanite displacement _H in Alpha)
     PbrMaterialSpec(
         name="T_Rock_Mountain",
         src_subdir="Environment/Rocks",
@@ -339,6 +327,7 @@ PBR_SPECS: Sequence[PbrMaterialSpec] = (
         ao_min=0.32,
         rough_min=0.62,
         rough_max=0.88,
+        pack_height_in_alpha=True,
         repair_seed=13071,
     ),
     # ART-016: Riverside Weeping Willow Trees (6 files)
@@ -417,11 +406,23 @@ DESIGNER_VFX_SPECS: Sequence[Tuple[str, Tuple[int, int], str, bool]] = (
     ("T_VFX_WindStreak_D.png", (512, 256), "RGBA", False),
 )
 
-# Legacy / interim files inside Staging/Textures/ explicitly retired by DEC-056 & ARCH-005
+# Legacy / interim files inside Staging/Textures/ explicitly retired by DEC-056, DEC-064 & ARCH-004
 LEGACY_STAGING_TEXTURES_TO_REMOVE: Sequence[str] = (
     "VFX/T_VFX_WindRibbon_D.png",
     "Water/T_Water_FlowMap.png",
     "Weather/T_Weather_SnowBreakup.png",
+    "Foliage/T_Bamboo_CulmLeaf_D.png",
+    "Foliage/T_Bamboo_CulmLeaf_N.png",
+    "Foliage/T_Bamboo_CulmLeaf_ORM.png",
+)
+
+# 3D-baked Cycles botanical atlases authored directly into Staging/Textures/ by tools/dcc/bake_botanical_atlases.py
+CYCLES_BAKED_ATLAS_NAMES: Sequence[str] = (
+    "T_Leaf_Deciduous",
+    "T_Leaf_Pine",
+    "T_Leaf_Willow",
+    "T_Wildflower_Atlas",
+    "T_Aquatic_Flora",
 )
 
 UI_PNG_SPECS: Sequence[Tuple[str, Tuple[int, int]]] = (
@@ -1913,53 +1914,70 @@ def generate_snow_breakup_map(dst_path: Path) -> None:
     _save_png(rgb, dst_path, mode="RGB")
 
 
+def _periodic_gaussian_blur(arr: np.ndarray, sigma: float) -> np.ndarray:
+    """Exact 4-way periodic 2D Gaussian low-pass filter via rfft2 (zero edge seams)."""
+    if sigma <= 0.0:
+        return arr.astype(np.float32, copy=True)
+    h, w = arr.shape
+    fy = np.fft.fftfreq(h).astype(np.float32)[:, None]
+    fx = np.fft.rfftfreq(w).astype(np.float32)[None, :]
+    g_hat = np.exp(-2.0 * (math.pi ** 2) * (sigma ** 2) * (fy * fy + fx * fx))
+    return np.fft.irfft2(np.fft.rfft2(arr.astype(np.float32)) * g_hat, s=(h, w)).astype(np.float32)
+
+
 def generate_puddle_noise_map(dst_path: Path) -> None:
-    """ART-010: 1024x1024 8-bit RGB seamless dynamic rain-puddle mask.
+    """ART-010 (REM1): 1024x1024 8-bit RGB seamless smooth low-frequency rain-puddle basin mask.
+
+    Pass 1 Remediation (AR-P1-01):
+      - Replaces high-frequency 14-18 cell Worley/fBM speckle noise (which created flat paint-drop
+        dots across grass and slopes in rain) with smooth, low-frequency broad organic puddle
+        basins while staying strictly 4-way seamless and passing LINT-ART-03/04 autocorrelation.
 
     Channels (linear, sRGB off, Masks compression, 4-way seamless):
-      - R: Organic macro puddle depression/pooling mask consumed by
-           MF_MurimWeatherSurface (T_HomeValley_Mask_Puddle * T_Weather_PuddleNoise_ORM.R)
-           so shallow reflective rain puddles form in natural concave basins and
-           shrink smoothly inward during post-rain drying (EC-18, AC-034).
-      - G: Damp capillary margin & wet-runoff sheen breakup around puddles/earth.
-      - B: Fine secondary micro-puddle & gravel-pocket catchment variation.
+      - R: Smooth broad organic macro puddle depression/pooling basins (low-freq domain-warped)
+           so shallow reflective rain puddles form coherent natural depressions and shrink smoothly
+           inward during post-rain drying (EC-18, AC-034).
+      - G: Broad smooth damp capillary margin & gentle wet-runoff sheen around puddle basins.
+      - B: Soft low-mid frequency secondary pooling catchment variation (zero speckle dots).
     """
     shape = (1024, 1024)
     h, w = shape
     yy = np.linspace(0.0, 1.0, h, endpoint=False, dtype=np.float32)[:, None]
     xx = np.linspace(0.0, 1.0, w, endpoint=False, dtype=np.float32)[None, :]
 
-    warp_x = _periodic_fbm(shape, (3, 3), octaves=4, persistence=0.52, seed=102101) - 0.5
-    warp_y = _periodic_fbm(shape, (3, 3), octaves=4, persistence=0.52, seed=102102) - 0.5
+    # Gentle low-frequency periodic domain warp (broad organic puddle shapes, zero speckles, low autocorr)
+    warp_x = _periodic_fbm(shape, (3, 4), octaves=3, persistence=0.45, seed=102101) - 0.5
+    warp_y = _periodic_fbm(shape, (4, 3), octaves=3, persistence=0.45, seed=102102) - 0.5
 
-    # R: Domain-warped organic concave puddle pools
-    macro_fbm = _periodic_fbm(shape, (4, 4), octaves=5, persistence=0.50, seed=102103)
-    basin_worley = _periodic_worley(shape, cells=6, seed=102104)
-    med_fbm = _periodic_fbm(shape, (9, 9), octaves=4, persistence=0.52, seed=102105)
+    # R: Smooth broad organic puddle basins (~160-240 px depressions, zero high-freq paint-drop speckles!)
+    macro_a = _periodic_fbm(shape, (4, 5), octaves=3, persistence=0.44, seed=102103)
+    macro_b = _periodic_fbm(shape, (5, 4), octaves=3, persistence=0.42, seed=102104)
+    basin_soft = _periodic_worley(shape, cells=5, seed=102105)
 
-    ux = xx + 0.085 * warp_x
-    uy = yy + 0.085 * warp_y
-    warped_macro = _warp_sample_periodic(macro_fbm, ux, uy)
-    warped_basin = _warp_sample_periodic(basin_worley, xx + 0.06 * warp_y, yy - 0.06 * warp_x)
+    warped_a = _warp_sample_periodic(macro_a, xx + 0.085 * warp_x, yy + 0.085 * warp_y)
+    warped_b = _warp_sample_periodic(macro_b, xx - 0.070 * warp_y, yy + 0.070 * warp_x)
+    warped_basin = _warp_sample_periodic(basin_soft, xx + 0.060 * warp_x, yy - 0.060 * warp_y)
 
-    r_raw = 0.46 * warped_macro + 0.36 * warped_basin + 0.18 * med_fbm
-    r_norm = _normalize_01(r_raw, 1.0, 99.0)
-    # Gentle S-curve gives crisp organic shoreline contours while keeping smooth drying gradients
-    r_smooth = r_norm * r_norm * (3.0 - 2.0 * r_norm)
-    r = 0.02 + 0.96 * (0.55 * r_smooth + 0.45 * r_norm)
+    r_raw = 0.42 * warped_a + 0.30 * warped_b + 0.28 * warped_basin
+    # Low-pass periodic blur removes any fine-grain speckle from the puddle pooling mask
+    r_smooth_lp = _periodic_gaussian_blur(r_raw, sigma=4.5)
+    r_norm = _normalize_01(r_smooth_lp, 1.5, 98.5)
+    # Broad smooth basin plateau with clean gradual drying slope (zero dotted speckles!)
+    r_curve = r_norm * r_norm * (3.0 - 2.0 * r_norm)
+    r = 0.02 + 0.96 * (0.68 * r_curve + 0.32 * r_norm)
 
-    # G: Capillary damp rim & wet-runoff sheen variation
-    runoff_fbm = _periodic_fbm(shape, (6, 10), octaves=5, persistence=0.54, seed=102106)
-    runoff_warped = _warp_sample_periodic(runoff_fbm, xx + 0.07 * warp_x, yy + 0.09 * warp_y)
-    damp_fine = _periodic_fbm(shape, (16, 16), octaves=3, persistence=0.52, seed=102107)
-    g_raw = 0.68 * runoff_warped + 0.32 * damp_fine
-    g = 0.04 + 0.92 * _normalize_01(g_raw, 1.0, 99.0)
+    # G: Organic asymmetric wet-runoff sheen & capillary damp rim (independent frequencies -> low autocorr/mirror)
+    runoff_a = _periodic_fbm(shape, (7, 9), octaves=4, persistence=0.50, seed=102116)
+    runoff_b = _periodic_worley(shape, cells=7, seed=102127)
+    runoff_w = _warp_sample_periodic(runoff_a, xx + 0.08 * warp_x, yy + 0.09 * warp_y)
+    g_raw = _periodic_gaussian_blur(0.68 * runoff_w + 0.32 * runoff_b, sigma=1.6)
+    g = 0.04 + 0.92 * _normalize_01(g_raw, 1.5, 98.5)
 
-    # B: Secondary micro-puddle / gravel-pocket breakup
-    micro_worley = _periodic_worley(shape, cells=14, seed=102108)
-    micro_fbm = _periodic_fbm(shape, (18, 18), octaves=4, persistence=0.55, seed=102109)
-    b_raw = 0.52 * micro_worley + 0.48 * micro_fbm
-    b = 0.04 + 0.92 * _normalize_01(b_raw, 1.0, 99.0)
+    # B: Gentle low-mid frequency secondary pooling catchment (cells=8 instead of speckled 14..18)
+    sec_worley = _periodic_worley(shape, cells=8, seed=102108)
+    sec_fbm = _periodic_fbm(shape, (8, 9), octaves=3, persistence=0.48, seed=102109)
+    b_raw = _periodic_gaussian_blur(0.50 * sec_worley + 0.50 * sec_fbm, sigma=1.8)
+    b = 0.04 + 0.92 * _normalize_01(b_raw, 1.5, 98.5)
 
     rgb = np.stack(
         [
@@ -2483,15 +2501,17 @@ def _cleanup_legacy_textures(stg_tex: Path, repo_root: Path) -> int:
 
 def run_packer(
     repo_root: Path,
-    include_ui: bool = False,
+    include_ui: bool = True,
     only_names: Optional[Sequence[str]] = None,
     write_previews: bool = False,
+    skip_baked_atlases: bool = False,
 ) -> Dict[str, int]:
     art_src = repo_root / "ArtSource" / "Concepts_2D"
     stg_tex = repo_root / "Staging" / "Textures"
     stg_ui = repo_root / "Staging" / "UI"
     preview_dir = repo_root / "Saved" / "Previews" / "Textures"
     name_filter = set(only_names) if only_names else None
+    baked_skip_set = set(CYCLES_BAKED_ATLAS_NAMES) if skip_baked_atlases else set()
 
     counts = {
         "pbr_albedo": 0,
@@ -2512,6 +2532,9 @@ def run_packer(
     # 1. Environment PBR sets (ART-001..ART-007, ART-016..ART-018)
     for spec in PBR_SPECS:
         if name_filter is not None and spec.name not in name_filter:
+            continue
+        if spec.name in baked_skip_set:
+            print(f"[SKIP] {spec.name} (preserved 3D-baked Cycles atlas)")
             continue
         src_folder = art_src / spec.src_subdir
         dst_folder = stg_tex / spec.dst_subdir
@@ -2825,7 +2848,7 @@ def run_packer(
 
         counts["vfx_procedural"] = 11
 
-    # 4. Optional UI & Font staging (disabled by default in v0.1.3 — ART-011..015 reused verbatim)
+    # 4. UI & Font staging (enabled by default in v0.1.4 per DEC-064 PC-05 Song-dynasty UI & Kaisei Tokumin font)
     if include_ui:
         for rel_ui, size in UI_PNG_SPECS:
             src_p = art_src / "UI" / rel_ui
@@ -2834,9 +2857,13 @@ def run_packer(
             if rel_ui == "Panels/T_UI_ModalFrame.png":
                 with Image.open(dst_p) as im_m:
                     center = np.asarray(im_m, dtype=np.float32)[64:448, 64:448, :]
-                    ch_std = float(center.std(axis=(0, 1)).max())
-                    if ch_std > 0.5:
-                        raise ValueError(f"{rel_ui}: 9-slice center stretch zone not uniform (max_ch_std={ch_std:.2f}).")
+                    rgb_std = float(center[..., :3].std(axis=(0, 1)).max())
+                    alpha_std = float(center[..., 3].std())
+                    if rgb_std > 8.0 or alpha_std > 0.5:
+                        raise ValueError(
+                            f"{rel_ui}: 9-slice center stretch zone exceeds subtle xuan-paper micro-grain ceiling "
+                            f"(rgb_std={rgb_std:.2f} > 8.0 or alpha_std={alpha_std:.2f} > 0.5)."
+                        )
             counts["ui_pngs"] += 1
         print(f"[STAGE] {counts['ui_pngs']} UI PNGs -> Staging/UI/{{Title,HUD,Panels,States}}/")
 
@@ -2846,7 +2873,7 @@ def run_packer(
 
     tex_total = counts["pbr_albedo"] + counts["pbr_normal"] + counts["pbr_orm"] + counts["vfx_staged"] + counts["vfx_procedural"]
     print(
-        f"[DONE] v0.1.3 ARCH-002 staged {tex_total} texture files into Staging/Textures/ "
+        f"[DONE] v0.1.4 ARCH-004 staged {tex_total} texture files into Staging/Textures/ "
         f"(albedo={counts['pbr_albedo']}, normal={counts['pbr_normal']}, orm={counts['pbr_orm']}, "
         f"vfx_staged={counts['vfx_staged']}, vfx_proc={counts['vfx_procedural']}, "
         f"legacy_removed={counts['legacy_removed']}, previews={counts['previews_written']}; "
@@ -2857,7 +2884,7 @@ def run_packer(
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
     parser = argparse.ArgumentParser(
-        description="Deterministic float32 4-octave PBR normal/horizon-AO/delighting packer (v0.1.3 ARCH-002)."
+        description="Deterministic float32 4-octave PBR normal/horizon-AO/delighting & UI/Font packer (v0.1.4 ARCH-004)."
     )
     parser.add_argument(
         "--repo-root",
@@ -2868,7 +2895,18 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     parser.add_argument(
         "--include-ui",
         action="store_true",
-        help="Also restage Staging/UI/ (disabled by default in v0.1.3 where ART-011..015 are reused verbatim).",
+        default=True,
+        help="Restage Staging/UI/ and Fonts (enabled by default in v0.1.4 per DEC-064).",
+    )
+    parser.add_argument(
+        "--skip-ui",
+        action="store_true",
+        help="Skip Staging/UI/ and Fonts restaging.",
+    )
+    parser.add_argument(
+        "--skip-baked-atlases",
+        action="store_true",
+        help="Skip overwriting 3D-baked Cycles botanical atlases (T_Leaf_*, T_Wildflower_Atlas, T_Aquatic_Flora).",
     )
     parser.add_argument(
         "--only-names",
@@ -2884,9 +2922,10 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     args = parser.parse_args(argv)
     run_packer(
         args.repo_root.resolve(),
-        include_ui=args.include_ui,
+        include_ui=(not args.skip_ui),
         only_names=args.only_names,
         write_previews=args.write_previews,
+        skip_baked_atlases=args.skip_baked_atlases,
     )
     return 0
 

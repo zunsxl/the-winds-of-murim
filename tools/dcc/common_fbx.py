@@ -409,6 +409,16 @@ def finalize_render_mesh(
 
     resolved_slots: List[str] = list(material_slots) if material_slots else [mat_name]
     n_slots = len(resolved_slots)
+
+    # Populate mesh.materials BEFORE setting poly.material_index!
+    # Calling mesh.materials.clear() AFTER assigning poly.material_index resets every polygon back to slot 0 in Blender!
+    for m_name in resolved_slots:
+        mat = bpy.data.materials.get(m_name)
+        if mat is None:
+            mat = bpy.data.materials.new(name=m_name)
+            mat.use_nodes = True
+        mesh.materials.append(mat)
+
     if n_slots > 1:
         for p_idx, poly in enumerate(mesh.polygons):
             if p_idx < len(face_tags):
@@ -495,7 +505,6 @@ def finalize_render_mesh(
 
     obj = bpy.data.objects.new(name, mesh)
     bpy.context.collection.objects.link(obj)
-    ensure_materials(obj, resolved_slots)
     return obj
 
 
@@ -730,6 +739,32 @@ def add_tapered_tube(
                 f.material_index = int(material_index)
             for loop in f.loops:
                 loop[uv_layer].uv = (cap_u, cap_v)
+
+
+def add_bark_tube(
+    bm: bmesh.types.BMesh,
+    uv_layer: bmesh.types.BMLayerItem,
+    tag_layer: bmesh.types.BMLayerItem,
+    points: Sequence[Vector],
+    radii: Sequence[float],
+    sides: int = 6,
+    cap_top: bool = True,
+    world_texel_density_pxm: float = 250.0,
+    texture_size_px: int = 1024,
+) -> None:
+    """Convenience wrapper for Slot 0 Wrap bark tubes at standard world texel density."""
+    add_tapered_tube(
+        bm,
+        uv_layer,
+        tag_layer,
+        points,
+        radii,
+        sides=sides,
+        tag_value=0,
+        cap_top=cap_top,
+        world_texel_density_pxm=world_texel_density_pxm,
+        texture_size_px=texture_size_px,
+    )
 
 
 def add_bent_card(

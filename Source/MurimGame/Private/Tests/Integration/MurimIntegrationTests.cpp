@@ -9,7 +9,10 @@
 
 #include "Camera/MurimCameraRig.h"
 #include "Camera/MurimPlayerController.h"
+#include "Components/BoxComponent.h"
 #include "Components/Button.h"
+#include "Components/HierarchicalInstancedStaticMeshComponent.h"
+#include "Components/InstancedStaticMeshComponent.h"
 #include "Components/SkyLightComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Core/MurimConstants.h"
@@ -24,12 +27,23 @@
 #include "Engine/Texture2D.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "HAL/FileManager.h"
+#include "HAL/IConsoleManager.h"
 #include "Materials/MaterialInterface.h"
 #include "Materials/MaterialParameterCollection.h"
 #include "Misc/AutomationTest.h"
+#include "Misc/ConfigCacheIni.h"
+#include "Misc/PackageName.h"
+#include "Misc/Paths.h"
 #include "NiagaraComponent.h"
 #include "NiagaraParameterStore.h"
 #include "NiagaraTypes.h"
+#include "PCGComponent.h"
+#include "PCGGraph.h"
+#include "PCGVolume.h"
+#include "Scalability.h"
+#include "Settings/MurimUserSettings.h"
+#include "Subsystems/PCGSubsystem.h"
 #include "UI/MurimCompassWidget.h"
 #include "UI/MurimHudBarWidget.h"
 #include "UI/MurimPauseMenuWidget.h"
@@ -707,14 +721,15 @@ namespace
 			{TEXT("/Game/Environment/Assets/Ground"), TEXT("T_Ground_Streambed"), TA_Wrap, true},
 			{TEXT("/Game/Environment/Assets/Foliage"), TEXT("T_Bark_Deciduous"), TA_Wrap, false},
 			{TEXT("/Game/Environment/Assets/Foliage"), TEXT("T_Bark_Pine"), TA_Wrap, false},
+			{TEXT("/Game/Environment/Assets/Foliage"), TEXT("T_Bark_Bamboo"), TA_Wrap, false},
 			{TEXT("/Game/Environment/Assets/Foliage"), TEXT("T_Bark_Willow"), TA_Wrap, false},
 			{TEXT("/Game/Environment/Assets/Foliage"), TEXT("T_Leaf_Deciduous"), TA_Clamp, false},
 			{TEXT("/Game/Environment/Assets/Foliage"), TEXT("T_Leaf_Pine"), TA_Clamp, false},
+			{TEXT("/Game/Environment/Assets/Foliage"), TEXT("T_Leaf_Bamboo"), TA_Clamp, false},
 			{TEXT("/Game/Environment/Assets/Foliage"), TEXT("T_Leaf_Willow"), TA_Clamp, false},
-			{TEXT("/Game/Environment/Assets/Foliage"), TEXT("T_Bamboo_CulmLeaf"), TA_Clamp, false},
 			{TEXT("/Game/Environment/Assets/Foliage"), TEXT("T_Groundcover_Atlas"), TA_Clamp, false},
 			{TEXT("/Game/Environment/Assets/Foliage"), TEXT("T_Wildflower_Atlas"), TA_Clamp, false},
-			{TEXT("/Game/Environment/Assets/Rocks"), TEXT("T_Rock_Mountain"), TA_Wrap, false},
+			{TEXT("/Game/Environment/Assets/Rocks"), TEXT("T_Rock_Mountain"), TA_Wrap, true},
 			{TEXT("/Game/Environment/Assets/Debris"), TEXT("T_Woodland_Debris"), TA_Clamp, false},
 			{TEXT("/Game/Environment/Assets/Aquatic"), TEXT("T_Aquatic_Flora"), TA_Clamp, false}
 		};
@@ -726,6 +741,19 @@ namespace
 			VerifySingleTextureAuditT16(Test, {*DPath, TC_Default, true, Triplet.Address, TEXTUREGROUP_World, Triplet.bPreserveDiffuseAlpha});
 			VerifySingleTextureAuditT16(Test, {*NPath, TC_Normalmap, false, Triplet.Address, TEXTUREGROUP_World, false});
 			VerifySingleTextureAuditT16(Test, {*OPath, TC_Masks, false, Triplet.Address, TEXTUREGROUP_World, false});
+		}
+
+		// Confirm retired v0.1.3 T_Bamboo_CulmLeaf_* assets are absent (PC-03 / DEC-064)
+		static const TCHAR* const RetiredBambooPackages[] = {
+			TEXT("/Game/Environment/Assets/Foliage/T_Bamboo_CulmLeaf_D"),
+			TEXT("/Game/Environment/Assets/Foliage/T_Bamboo_CulmLeaf_N"),
+			TEXT("/Game/Environment/Assets/Foliage/T_Bamboo_CulmLeaf_ORM")
+		};
+		for (const TCHAR* RetiredPkg : RetiredBambooPackages)
+		{
+			Test.TestFalse(
+				FString::Printf(TEXT("T-ENG-16 Retired asset absent: %s"), RetiredPkg),
+				FPackageName::DoesPackageExist(RetiredPkg));
 		}
 
 		static const FMurimTextureAuditSpecT16 ExtraSpecs[] = {
@@ -746,32 +774,29 @@ namespace
 		}
 	}
 
-	void VerifySingleBarkInstanceT16(FAutomationTestBase& Test, const TCHAR* MiPath, const TCHAR* ExpectedStem)
+	void VerifySingleBarkInstanceT16(
+		FAutomationTestBase& Test,
+		UMaterialInterface* BarkParent,
+		const TCHAR* MiPath,
+		const TCHAR* ExpectedStem,
+		bool bExpectWaxyAniso)
 	{
-		const UMaterialInterface* Mi = LoadObject<UMaterialInterface>(nullptr, MiPath);
+		UMaterialInterface* Mi = LoadObject<UMaterialInterface>(nullptr, MiPath);
 		Test.TestNotNull(FString::Printf(TEXT("T-ENG-16 Loaded %s"), MiPath), Mi);
 		if (!Mi)
 		{
 			return;
 		}
 		Test.TestEqual(
+			FString::Printf(TEXT("T-ENG-16 %s BaseMaterial == M_MurimBark"), MiPath),
+			Mi->GetBaseMaterial(),
+			BarkParent ? BarkParent->GetBaseMaterial() : nullptr);
+		Test.TestEqual(
 			FString::Printf(TEXT("T-ENG-16 %s BLEND_Opaque"), MiPath),
 			static_cast<uint8>(Mi->GetBlendMode()),
 			static_cast<uint8>(EBlendMode::BLEND_Opaque));
 
-#if WITH_EDITORONLY_DATA
-		bool bUseUv0 = false;
-		bool bUv0Wrap = false;
-		FGuid SwitchGuid;
-		Test.TestTrue(
-			FString::Printf(TEXT("T-ENG-16 %s bUseUV0Mode == true"), MiPath),
-			Mi->GetStaticSwitchParameterValue(FName(TEXT("bUseUV0Mode")), bUseUv0, SwitchGuid) && bUseUv0);
-		Test.TestTrue(
-			FString::Printf(TEXT("T-ENG-16 %s bUV0Wrap == true"), MiPath),
-			Mi->GetStaticSwitchParameterValue(FName(TEXT("bUV0Wrap")), bUv0Wrap, SwitchGuid) && bUv0Wrap);
-#endif
-
-		static const TCHAR* const TexParamNames[] = {TEXT("RockAlbedo"), TEXT("RockNormal"), TEXT("RockORM")};
+		static const TCHAR* const TexParamNames[] = {TEXT("BarkAlbedo"), TEXT("BarkNormal"), TEXT("BarkORM")};
 		for (const TCHAR* ParamName : TexParamNames)
 		{
 			UTexture* BoundTex = nullptr;
@@ -784,31 +809,72 @@ namespace
 					BoundTex->GetName().StartsWith(ExpectedStem));
 			}
 		}
+
+		float UvTiling = 0.0f;
+		float WaxyAniso = -1.0f;
+		FLinearColor SssTint;
+		Test.TestTrue(
+			FString::Printf(TEXT("T-ENG-16 %s UVTilingScale > 0"), MiPath),
+			Mi->GetScalarParameterValue(FName(TEXT("UVTilingScale")), UvTiling) && UvTiling > 0.0f);
+		Test.TestTrue(
+			FString::Printf(TEXT("T-ENG-16 %s WaxyAnisotropy present"), MiPath),
+			Mi->GetScalarParameterValue(FName(TEXT("WaxyAnisotropy")), WaxyAniso)
+				&& (bExpectWaxyAniso ? (WaxyAniso > 0.0f) : FMath::IsNearlyZero(WaxyAniso, 1e-4f)));
+		Test.TestTrue(
+			FString::Printf(TEXT("T-ENG-16 %s SubsurfaceTint present"), MiPath),
+			Mi->GetVectorParameterValue(FName(TEXT("SubsurfaceTint")), SssTint));
 	}
 
 	void VerifyBarkMaterialInstancesT16(FAutomationTestBase& Test)
 	{
-		VerifySingleBarkInstanceT16(Test, TEXT("/Game/Environment/Assets/Foliage/MI_Bark_Deciduous.MI_Bark_Deciduous"), TEXT("T_Bark_Deciduous"));
-		VerifySingleBarkInstanceT16(Test, TEXT("/Game/Environment/Assets/Foliage/MI_Bark_Pine.MI_Bark_Pine"), TEXT("T_Bark_Pine"));
-		VerifySingleBarkInstanceT16(Test, TEXT("/Game/Environment/Assets/Foliage/MI_Bark_Willow.MI_Bark_Willow"), TEXT("T_Bark_Willow"));
+		UMaterialInterface* BarkMaster = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Core/M_MurimBark.M_MurimBark"));
+		Test.TestNotNull(TEXT("T-ENG-16 Loaded M_MurimBark"), BarkMaster);
+		if (BarkMaster)
+		{
+			Test.TestEqual(
+				TEXT("T-ENG-16 M_MurimBark BLEND_Opaque"),
+				static_cast<uint8>(BarkMaster->GetBlendMode()),
+				static_cast<uint8>(EBlendMode::BLEND_Opaque));
+		}
 
-		const UMaterialInterface* DebrisMi = LoadObject<UMaterialInterface>(
+		VerifySingleBarkInstanceT16(Test, BarkMaster, TEXT("/Game/Environment/Assets/Foliage/MI_Bark_Deciduous.MI_Bark_Deciduous"), TEXT("T_Bark_Deciduous"), false);
+		VerifySingleBarkInstanceT16(Test, BarkMaster, TEXT("/Game/Environment/Assets/Foliage/MI_Bark_Pine.MI_Bark_Pine"), TEXT("T_Bark_Pine"), false);
+		VerifySingleBarkInstanceT16(Test, BarkMaster, TEXT("/Game/Environment/Assets/Foliage/MI_Bark_Bamboo.MI_Bark_Bamboo"), TEXT("T_Bark_Bamboo"), true);
+		VerifySingleBarkInstanceT16(Test, BarkMaster, TEXT("/Game/Environment/Assets/Foliage/MI_Bark_Willow.MI_Bark_Willow"), TEXT("T_Bark_Willow"), false);
+
+		UMaterialInterface* DebrisMi = LoadObject<UMaterialInterface>(
 			nullptr,
 			TEXT("/Game/Environment/Assets/Debris/MI_Debris_Solid.MI_Debris_Solid"));
 		Test.TestNotNull(TEXT("T-ENG-16 Loaded MI_Debris_Solid"), DebrisMi);
+		UMaterialInterface* RockMi = LoadObject<UMaterialInterface>(
+			nullptr,
+			TEXT("/Game/Environment/Assets/Rocks/MI_Rock_Mountain.MI_Rock_Mountain"));
+		Test.TestNotNull(TEXT("T-ENG-16 Loaded MI_Rock_Mountain"), RockMi);
 #if WITH_EDITORONLY_DATA
 		if (DebrisMi)
 		{
-			bool bUv0Wrap = true;
+			bool bUseUv0 = false;
 			FGuid SwitchGuid;
 			Test.TestTrue(
-				TEXT("T-ENG-16 MI_Debris_Solid bUV0Wrap == false (Clamp)"),
-				DebrisMi->GetStaticSwitchParameterValue(FName(TEXT("bUV0Wrap")), bUv0Wrap, SwitchGuid) && !bUv0Wrap);
+				TEXT("T-ENG-16 MI_Debris_Solid bUseUV0Mode == true (Clamp atlas)"),
+				DebrisMi->GetStaticSwitchParameterValue(FName(TEXT("bUseUV0Mode")), bUseUv0, SwitchGuid) && bUseUv0);
+		}
+		if (RockMi)
+		{
+			bool bUseUv0 = true;
+			FGuid SwitchGuid;
+			Test.TestTrue(
+				TEXT("T-ENG-16 MI_Rock_Mountain bUseUV0Mode == false (Triplanar)"),
+				RockMi->GetStaticSwitchParameterValue(FName(TEXT("bUseUV0Mode")), bUseUv0, SwitchGuid) && !bUseUv0);
 		}
 #endif
 	}
 
-	void VerifySingleMeshSlotAuditT16(FAutomationTestBase& Test, const FMurimMeshSlotAuditT16& Entry)
+	void VerifySingleMeshSlotAuditT16(
+		FAutomationTestBase& Test,
+		const FMurimMeshSlotAuditT16& Entry,
+		UMaterialInterface* BarkMaster,
+		UMaterialInterface* FoliageMaster)
 	{
 		const UStaticMesh* Mesh = LoadObject<UStaticMesh>(nullptr, Entry.MeshPath);
 		Test.TestNotNull(FString::Printf(TEXT("T-ENG-16 Loaded mesh %s"), Entry.MeshPath), Mesh);
@@ -817,9 +883,47 @@ namespace
 			return;
 		}
 		const TArray<FStaticMaterial>& Mats = Mesh->GetStaticMaterials();
-		Test.TestTrue(
-			FString::Printf(TEXT("T-ENG-16 %s material slot count in [1, %d]"), Entry.MeshPath, Entry.MaxMaterials),
-			Mats.Num() >= 1 && Mats.Num() <= Entry.MaxMaterials);
+		if (Entry.MaxMaterials == 2)
+		{
+			const FStaticMeshRenderData* RenderData = Mesh->GetRenderData();
+			const bool bHasLod0 = RenderData && RenderData->LODResources.Num() > 0;
+			Test.TestTrue(FString::Printf(TEXT("T-ENG-16 %s has LOD0 render data"), Entry.MeshPath), bHasLod0);
+			if (bHasLod0)
+			{
+				const auto& Sections = RenderData->LODResources[0].Sections;
+				Test.TestEqual(
+					FString::Printf(TEXT("T-ENG-16 %s active LOD0 section count == 2"), Entry.MeshPath),
+					Sections.Num(),
+					2);
+				UMaterialInterface* BarkBound = nullptr;
+				UMaterialInterface* FoliageBound = nullptr;
+				for (const FStaticMeshSection& Sec : Sections)
+				{
+					UMaterialInterface* SecMat = Mats.IsValidIndex(Sec.MaterialIndex) ? Mats[Sec.MaterialIndex].MaterialInterface.Get() : nullptr;
+					if (SecMat && BarkMaster && SecMat->GetBaseMaterial() == BarkMaster->GetBaseMaterial())
+					{
+						BarkBound = SecMat;
+					}
+					else if (SecMat && FoliageMaster && SecMat->GetBaseMaterial() == FoliageMaster->GetBaseMaterial())
+					{
+						FoliageBound = SecMat;
+					}
+				}
+				Test.TestTrue(
+					FString::Printf(TEXT("T-ENG-16 %s LOD0 binds BLEND_Opaque M_MurimBark"), Entry.MeshPath),
+					BarkBound && BarkBound->GetBlendMode() == EBlendMode::BLEND_Opaque);
+				Test.TestTrue(
+					FString::Printf(TEXT("T-ENG-16 %s LOD0 binds BLEND_Masked M_MurimFoliage"), Entry.MeshPath),
+					FoliageBound && FoliageBound->GetBlendMode() == EBlendMode::BLEND_Masked);
+			}
+		}
+		else
+		{
+			Test.TestEqual(
+				FString::Printf(TEXT("T-ENG-16 %s material slot count == %d"), Entry.MeshPath, Entry.MaxMaterials),
+				Mats.Num(),
+				Entry.MaxMaterials);
+		}
 		for (int32 SlotIdx = 0; SlotIdx < Mats.Num(); ++SlotIdx)
 		{
 			Test.TestNotNull(
@@ -838,6 +942,8 @@ namespace
 
 	void VerifyMeshSlotsAndDynamicUv1T16(FAutomationTestBase& Test)
 	{
+		UMaterialInterface* BarkMaster = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Core/M_MurimBark.M_MurimBark"));
+		UMaterialInterface* FoliageMaster = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Core/M_MurimFoliage.M_MurimFoliage"));
 		static const FMurimMeshSlotAuditT16 Meshes[] = {
 			{TEXT("/Game/Environment/Assets/Ground/SM_HorizonRidgeRing.SM_HorizonRidgeRing"), 1},
 			{TEXT("/Game/VFX/SM_RidgeCloudBank_01.SM_RidgeCloudBank_01"), 1},
@@ -872,7 +978,7 @@ namespace
 		};
 		for (const FMurimMeshSlotAuditT16& Entry : Meshes)
 		{
-			VerifySingleMeshSlotAuditT16(Test, Entry);
+			VerifySingleMeshSlotAuditT16(Test, Entry, BarkMaster, FoliageMaster);
 		}
 	}
 
@@ -1088,6 +1194,278 @@ bool FMurimRestagedPbrAndMultiSlotAuditT16Test::RunTest(const FString& Parameter
 	VerifyMeshSlotsAndDynamicUv1T16(*this);
 	VerifyMultiSlotBindingHelperT16(*this);
 	VerifyPreservedUiAssetsT15(*this, Refs);
+
+	return !HasAnyErrors();
+}
+
+namespace
+{
+	int32 CountPcgVolumeInstancesT19(const APCGVolume* Volume, FTransform* OutFirstInstanceXf = nullptr)
+	{
+		if (!Volume)
+		{
+			return 0;
+		}
+		int32 TotalInstances = 0;
+		TArray<UInstancedStaticMeshComponent*> IsmComps;
+		Volume->GetComponents(IsmComps);
+		for (const UInstancedStaticMeshComponent* Ism : IsmComps)
+		{
+			if (!Ism || !Ism->GetStaticMesh())
+			{
+				continue;
+			}
+			const int32 Count = Ism->GetInstanceCount();
+			if (Count > 0 && OutFirstInstanceXf && TotalInstances == 0)
+			{
+				Ism->GetInstanceTransform(0, *OutFirstInstanceXf, true);
+			}
+			TotalInstances += Count;
+		}
+		return TotalInstances;
+	}
+
+	APCGVolume* VerifyLivePcgVolumesT19(FAutomationTestBase& Test, UWorld* World)
+	{
+		static const TCHAR* const ExpectedGraphNames[8] = {
+			TEXT("PCG_ValleyDeciduous"),
+			TEXT("PCG_MountainPines"),
+			TEXT("PCG_BambooGroves"),
+			TEXT("PCG_WeepingWillows"),
+			TEXT("PCG_ValleyGroundcover"),
+			TEXT("PCG_RocksOutcrops"),
+			TEXT("PCG_WoodlandDebris"),
+			TEXT("PCG_AquaticFlora")
+		};
+		TSet<FString> MatchedGraphs;
+		for (const TCHAR* GraphName : ExpectedGraphNames)
+		{
+			const FString GraphPath = FString::Printf(TEXT("/Game/Environment/PCG/%s.%s"), GraphName, GraphName);
+			Test.TestNotNull(
+				FString::Printf(TEXT("T-ENG-19 Loaded UPCGGraph %s"), GraphName),
+				LoadObject<UPCGGraph>(nullptr, *GraphPath));
+		}
+
+		int32 VolumeCount = 0;
+		APCGVolume* AquaticVolume = nullptr;
+		for (TActorIterator<APCGVolume> It(World); It; ++It)
+		{
+			APCGVolume* Vol = *It;
+			if (!Vol || !Vol->PCGComponent)
+			{
+				continue;
+			}
+			++VolumeCount;
+			const UPCGGraph* Graph = Vol->PCGComponent->GetGraph();
+			const FString GraphName = Graph ? Graph->GetName() : FString(TEXT("None"));
+			MatchedGraphs.Add(GraphName);
+			const int32 Instances = CountPcgVolumeInstancesT19(Vol);
+			Test.TestTrue(
+				FString::Printf(TEXT("T-ENG-19 %s (%s) serialized instances > 0 (got %d)"), *Vol->GetName(), *GraphName, Instances),
+				Instances > 0);
+			if (GraphName == TEXT("PCG_AquaticFlora"))
+			{
+				AquaticVolume = Vol;
+			}
+		}
+		Test.TestEqual(TEXT("T-ENG-19 Exactly 8 APCGVolume actors in L_HomeValley"), VolumeCount, 8);
+		Test.TestEqual(TEXT("T-ENG-19 All 8 PCGGraph volumes matched"), MatchedGraphs.Num(), 8);
+		return AquaticVolume;
+	}
+
+	void WaitForPcgCompletionT19(UWorld* World, UPCGSubsystem* PcgSub, UPCGComponent* PcgComp)
+	{
+		for (int32 Step = 0; Step < 200; ++Step)
+		{
+			if (!PcgComp->IsGenerating() && !PcgSub->IsAnyGraphCurrentlyExecuting())
+			{
+				break;
+			}
+			World->Tick(LEVELTICK_All, 0.05f);
+			FTaskGraphInterface::Get().ProcessThreadUntilIdle(ENamedThreads::GameThread);
+			FPlatformProcess::Sleep(0.01f);
+		}
+	}
+
+	void VerifyClearingExcludeDifferenceT19(FAutomationTestBase& Test, UWorld* World, APCGVolume* TargetVol)
+	{
+		UPCGSubsystem* PcgSub = UPCGSubsystem::GetInstance(World);
+		Test.TestNotNull(TEXT("T-ENG-19 UPCGSubsystem active"), PcgSub);
+		Test.TestNotNull(TEXT("T-ENG-19 AquaticFlora APCGVolume found for PCGDifference check"), TargetVol);
+		if (!PcgSub || !TargetVol || !TargetVol->PCGComponent)
+		{
+			return;
+		}
+
+		FTransform SampleXf = FTransform::Identity;
+		const int32 BeforeCount = CountPcgVolumeInstancesT19(TargetVol, &SampleXf);
+		Test.TestTrue(TEXT("T-ENG-19 AquaticFlora before count > 0"), BeforeCount > 0);
+
+		FActorSpawnParameters SpawnParams;
+		SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		AActor* ExcludeActor = World->SpawnActor<AActor>(AActor::StaticClass(), SampleXf.GetLocation(), FRotator::ZeroRotator, SpawnParams);
+		Test.TestNotNull(TEXT("T-ENG-19 Spawned temporary MurimClearingExclude actor"), ExcludeActor);
+		if (!ExcludeActor)
+		{
+			return;
+		}
+
+		UBoxComponent* ExcludeBox = NewObject<UBoxComponent>(ExcludeActor, TEXT("ExcludeBox"));
+		ExcludeBox->SetBoxExtent(FVector(5000.0f, 5000.0f, 5000.0f));
+		ExcludeBox->SetCollisionProfileName(TEXT("NoCollision"));
+		ExcludeBox->SetWorldLocation(SampleXf.GetLocation());
+		ExcludeActor->SetRootComponent(ExcludeBox);
+		ExcludeActor->AddInstanceComponent(ExcludeBox);
+		ExcludeBox->RegisterComponent();
+		ExcludeActor->Tags.Add(FName(TEXT("MurimClearingExclude")));
+
+		UPCGComponent* PcgComp = TargetVol->PCGComponent;
+		const bool bPrevActivated = PcgComp->bActivated;
+		PcgSub->FlushCache();
+		PcgComp->bActivated = true;
+		PcgComp->GenerateLocal(true);
+		WaitForPcgCompletionT19(World, PcgSub, PcgComp);
+
+		const int32 AfterCount = CountPcgVolumeInstancesT19(TargetVol);
+		Test.TestTrue(
+			FString::Printf(TEXT("T-ENG-19 MurimClearingExclude subtracted instances (%d -> %d)"), BeforeCount, AfterCount),
+			AfterCount < BeforeCount);
+
+		ExcludeActor->Destroy();
+		PcgSub->FlushCache();
+		PcgComp->GenerateLocal(true);
+		WaitForPcgCompletionT19(World, PcgSub, PcgComp);
+		PcgComp->bActivated = bPrevActivated;
+	}
+
+	void VerifySubstrateNaniteAndOpaqueGrassT19(FAutomationTestBase& Test)
+	{
+		const IConsoleVariable* SubstrateCvar = IConsoleManager::Get().FindConsoleVariable(TEXT("r.Substrate"));
+		const IConsoleVariable* AllowTessCvar = IConsoleManager::Get().FindConsoleVariable(TEXT("r.Nanite.AllowTessellation"));
+		const IConsoleVariable* TessCvar = IConsoleManager::Get().FindConsoleVariable(TEXT("r.Nanite.Tessellation"));
+		int32 ConfigAllowTess = 0;
+		const bool bHasConfigAllowTess = GConfig
+			&& GConfig->GetInt(TEXT("/Script/Engine.RendererSettings"), TEXT("r.Nanite.AllowTessellation"), ConfigAllowTess, GEngineIni);
+		Test.TestTrue(TEXT("T-ENG-19 r.Substrate == 1"), SubstrateCvar && SubstrateCvar->GetInt() == 1);
+		Test.TestTrue(
+			TEXT("T-ENG-19 r.Nanite.AllowTessellation == 1 (CVar or RendererSettings)"),
+			(AllowTessCvar && AllowTessCvar->GetInt() == 1) || (bHasConfigAllowTess && ConfigAllowTess == 1));
+		Test.TestTrue(TEXT("T-ENG-19 r.Nanite.Tessellation == 1"), TessCvar && TessCvar->GetInt() == 1);
+
+		UMaterialInterface* GrassMat = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Core/M_MurimGrass.M_MurimGrass"));
+		Test.TestNotNull(TEXT("T-ENG-19 Loaded M_MurimGrass"), GrassMat);
+		if (GrassMat)
+		{
+			Test.TestEqual(
+				TEXT("T-ENG-19 M_MurimGrass BLEND_Opaque"),
+				static_cast<uint8>(GrassMat->GetBlendMode()),
+				static_cast<uint8>(EBlendMode::BLEND_Opaque));
+			FLinearColor TipTint;
+			FLinearColor RootTint;
+			float RvtNormW = 0.0f;
+			float RvtAlbW = 0.0f;
+			float WindMul = 0.0f;
+			Test.TestTrue(TEXT("T-ENG-19 M_MurimGrass GrassBladeTipTint"), GrassMat->GetVectorParameterValue(FName(TEXT("GrassBladeTipTint")), TipTint));
+			Test.TestTrue(TEXT("T-ENG-19 M_MurimGrass GrassBladeRootTint"), GrassMat->GetVectorParameterValue(FName(TEXT("GrassBladeRootTint")), RootTint));
+			Test.TestTrue(TEXT("T-ENG-19 M_MurimGrass RvtNormalBlendWeight"), GrassMat->GetScalarParameterValue(FName(TEXT("RvtNormalBlendWeight")), RvtNormW));
+			Test.TestTrue(TEXT("T-ENG-19 M_MurimGrass RvtAlbedoBlendWeight"), GrassMat->GetScalarParameterValue(FName(TEXT("RvtAlbedoBlendWeight")), RvtAlbW));
+			Test.TestTrue(TEXT("T-ENG-19 M_MurimGrass WindSwayAmplitudeMultiplier"), GrassMat->GetScalarParameterValue(FName(TEXT("WindSwayAmplitudeMultiplier")), WindMul));
+		}
+
+		static const TCHAR* const GrassMeshes[2] = {
+			TEXT("/Game/Environment/Assets/Foliage/SM_Groundcover_Grass_01.SM_Groundcover_Grass_01"),
+			TEXT("/Game/Environment/Assets/Foliage/SM_Groundcover_ClearingTurf_01.SM_Groundcover_ClearingTurf_01")
+		};
+		for (const TCHAR* MeshPath : GrassMeshes)
+		{
+			const UStaticMesh* Mesh = LoadObject<UStaticMesh>(nullptr, MeshPath);
+			Test.TestNotNull(FString::Printf(TEXT("T-ENG-19 Loaded %s"), MeshPath), Mesh);
+			if (Mesh)
+			{
+				Test.TestTrue(FString::Printf(TEXT("T-ENG-19 %s GetNumLODs() >= 2"), MeshPath), Mesh->GetNumLODs() >= 2);
+				UMaterialInterface* Mat0 = Mesh->GetMaterial(0);
+				Test.TestTrue(
+					FString::Printf(TEXT("T-ENG-19 %s Slot 0 BLEND_Opaque M_MurimGrass"), MeshPath),
+					Mat0 && Mat0->GetBlendMode() == EBlendMode::BLEND_Opaque
+						&& (!GrassMat || Mat0->GetBaseMaterial() == GrassMat->GetBaseMaterial()));
+			}
+		}
+	}
+
+	void VerifyScalabilityPresetTransitionsT19(FAutomationTestBase& Test)
+	{
+		UMurimUserSettings* Settings = UMurimUserSettings::Get();
+		Test.TestNotNull(TEXT("T-ENG-19 UMurimUserSettings valid"), Settings);
+		if (!Settings)
+		{
+			return;
+		}
+		const FString TempIni = FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("Tests/T_ENG_19_Settings.ini"));
+		IFileManager::Get().Delete(*TempIni, false, true);
+
+		const EMurimGraphicsQualityPreset Presets[4] = {
+			EMurimGraphicsQualityPreset::Medium,
+			EMurimGraphicsQualityPreset::High,
+			EMurimGraphicsQualityPreset::Epic,
+			EMurimGraphicsQualityPreset::Cinematic
+		};
+		const float ExpectedViewScale[4] = {0.75f, 1.00f, 1.15f, 1.50f};
+		const int32 ExpectedNaniteTess[4] = {0, 1, 1, 1};
+		const IConsoleVariable* ViewScaleCvar = IConsoleManager::Get().FindConsoleVariable(TEXT("r.ViewDistanceScale"));
+		const IConsoleVariable* TessCvar = IConsoleManager::Get().FindConsoleVariable(TEXT("r.Nanite.Tessellation"));
+		for (int32 Idx = 0; Idx < 4; ++Idx)
+		{
+			const EMurimGraphicsQualityPreset Preset = Presets[Idx];
+			FMurimDisplayGraphicsSettings DG = Settings->GetDisplayGraphicsSettings();
+			DG.GraphicsQualityPreset = Preset;
+			Settings->ApplyDisplayAndGraphicsSettings(DG, TempIni);
+			Test.TestEqual(
+				FString::Printf(TEXT("T-ENG-19 Preset %d ViewDistanceQuality"), static_cast<int32>(Preset)),
+				Scalability::GetQualityLevels().ViewDistanceQuality,
+				static_cast<int32>(Preset));
+			if (ViewScaleCvar)
+			{
+				Test.TestTrue(
+					FString::Printf(TEXT("T-ENG-19 Preset %d r.ViewDistanceScale == %.2f"), static_cast<int32>(Preset), ExpectedViewScale[Idx]),
+					FMath::IsNearlyEqual(ViewScaleCvar->GetFloat(), ExpectedViewScale[Idx], 0.02f));
+			}
+			Test.TestTrue(
+				FString::Printf(TEXT("T-ENG-19 Preset %d r.Nanite.Tessellation == %d"), static_cast<int32>(Preset), ExpectedNaniteTess[Idx]),
+				TessCvar && TessCvar->GetInt() == ExpectedNaniteTess[Idx]);
+		}
+
+		FMurimDisplayGraphicsSettings HighDefaults;
+		HighDefaults.GraphicsQualityPreset = EMurimGraphicsQualityPreset::High;
+		Settings->ApplyDisplayAndGraphicsSettings(HighDefaults, TempIni);
+		Test.TestEqual(
+			TEXT("T-ENG-19 Restored High preset ViewDistanceQuality == 2"),
+			Scalability::GetQualityLevels().ViewDistanceQuality,
+			2);
+		Test.TestTrue(
+			TEXT("T-ENG-19 Restored High preset r.Nanite.Tessellation == 1"),
+			TessCvar && TessCvar->GetInt() == 1);
+		IFileManager::Get().Delete(*TempIni, false, true);
+	}
+}
+
+// T-ENG-19: v0.1.4 live PCGGraph outputs, MurimClearingExclude difference, opaque M_MurimGrass, Substrate/Nanite Tessellation & scalability audit.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FMurimLivePcgSubstrateAndScalabilityT19Test,
+	"MurimGame.Integration.T_ENG_19_LivePcgSubstrateGrassAndScalability",
+	GMurimIntegrationTestFlags)
+
+bool FMurimLivePcgSubstrateAndScalabilityT19Test::RunTest(const FString& Parameters)
+{
+	FMurimIntegrationRefs Refs;
+	if (!Refs.Init(*this))
+	{
+		return false;
+	}
+
+	APCGVolume* AquaticVol = VerifyLivePcgVolumesT19(*this, Refs.World);
+	VerifyClearingExcludeDifferenceT19(*this, Refs.World, AquaticVol);
+	VerifySubstrateNaniteAndOpaqueGrassT19(*this);
+	VerifyScalabilityPresetTransitionsT19(*this);
 
 	return !HasAnyErrors();
 }
