@@ -275,8 +275,11 @@ struct MURIMCORE_API FMurimWeatherConfig
 
 	double AutumnLeafMaxWetness = 0.35;
 
-	FMurimLinearColor SeasonalTintSpring{1.12f, 1.18f, 0.68f, 1.0f};
-	FMurimLinearColor SeasonalTintSummer{0.64f, 1.08f, 0.56f, 1.0f};
-	FMurimLinearColor SeasonalTintAutumn{1.95f, 0.42f, 0.12f, 1.0f};
-	FMurimLinearColor SeasonalTintWinter{0.78f, 0.72f, 0.64f, 1.0f};
+	double SolarLateralTiltBase = 0.72;
+	double SolarLateralTiltSeasonDelta = -0.10;
+
+	FMurimLinearColor SeasonalTintSpring{0.95f, 1.01f, 0.86f, 1.0f};
+	FMurimLinearColor SeasonalTintSummer{0.82f, 0.94f, 0.76f, 1.0f};
+	FMurimLinearColor SeasonalTintAutumn{1.68f, 0.52f, 0.18f, 1.0f};
+	FMurimLinearColor SeasonalTintWinter{0.78f, 0.74f, 0.68f, 1.0f};
 };

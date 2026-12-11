@@ -180,10 +180,10 @@ bool FMurimWeatherT06Test::RunTest(const FString& Parameters)
 	TestEqual(TEXT("T-CORE-06 Launch DeciduousBareness == 0.0"), Start.DeciduousBareness, 0.0);
 	TestEqual(TEXT("T-CORE-06 Launch SpringBlossomWeight == 1.0"), Start.SpringBlossomWeight, 1.0);
 	TestEqual(TEXT("T-CORE-06 Launch FrostLevel == 0.0"), Start.FrostLevel, 0.0);
-	TestTrue(TEXT("T-CORE-06 Spring linear tint [1.12, 1.18, 0.68]"),
-		FMath::IsNearlyEqual(Start.SeasonalFoliageTint.R, 1.12f, 1e-4f)
-		&& FMath::IsNearlyEqual(Start.SeasonalFoliageTint.G, 1.18f, 1e-4f)
-		&& FMath::IsNearlyEqual(Start.SeasonalFoliageTint.B, 0.68f, 1e-4f));
+	TestTrue(TEXT("T-CORE-06 Spring linear tint [0.95, 1.01, 0.86]"),
+		FMath::IsNearlyEqual(Start.SeasonalFoliageTint.R, 0.95f, 1e-4f)
+		&& FMath::IsNearlyEqual(Start.SeasonalFoliageTint.G, 1.01f, 1e-4f)
+		&& FMath::IsNearlyEqual(Start.SeasonalFoliageTint.B, 0.86f, 1e-4f));
 
 	// Exact season vertex linear tint checks (SeasonProgress = 0.0, 1.0, 2.0, 3.0)
 	auto CheckSeasonStartTint = [this](int32 SeasonIdx, float ExpR, float ExpG, float ExpB, const TCHAR* Label)
@@ -201,9 +201,9 @@ bool FMurimWeatherT06Test::RunTest(const FString& Parameters)
 			&& FMath::IsNearlyEqual(Tint.G, ExpG, 1e-4f)
 			&& FMath::IsNearlyEqual(Tint.B, ExpB, 1e-4f));
 	};
-	CheckSeasonStartTint(1, 0.64f, 1.08f, 0.56f, TEXT("T-CORE-06 Summer linear tint [0.64, 1.08, 0.56]"));
-	CheckSeasonStartTint(2, 1.95f, 0.42f, 0.12f, TEXT("T-CORE-06 Autumn linear tint [1.95, 0.42, 0.12]"));
-	CheckSeasonStartTint(3, 0.78f, 0.72f, 0.64f, TEXT("T-CORE-06 Winter linear tint [0.78, 0.72, 0.64]"));
+	CheckSeasonStartTint(1, 0.82f, 0.94f, 0.76f, TEXT("T-CORE-06 Summer linear tint [0.82, 0.94, 0.76]"));
+	CheckSeasonStartTint(2, 1.68f, 0.52f, 0.18f, TEXT("T-CORE-06 Autumn linear tint [1.68, 0.52, 0.18]"));
+	CheckSeasonStartTint(3, 0.78f, 0.74f, 0.68f, TEXT("T-CORE-06 Winter linear tint [0.78, 0.74, 0.68]"));
 
 	// Rain saturation over 200 ticks (2.0 game hours)
 	Weather.ForceWeatherImmediate(EMurimWeatherState::Rain);
@@ -511,6 +511,86 @@ bool FMurimWeatherT12Test::RunTest(const FString& Parameters)
 	TestTrue(TEXT("T-CORE-12 Ambient weights & WindGustStrength freeze when paused"),
 		SnapshotsEqual(PrePause, SlewWeather.GetSnapshot()));
 	TestTrue(TEXT("T-CORE-12 Snapshot reports bSimulationPaused"), SlewWeather.GetSnapshot().bSimulationPaused);
+
+	return true;
+}
+
+// T-CORE-14: v0.1.5 mid-season-centered sculptural solar arc & Days 1-4 plateaued grounded seasonal tints (PD-03, PD-04).
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FMurimWeatherT14Test,
+	"MurimCore.Weather.T_CORE_14_SculpturalSolarArcAndGroundedTints",
+	GMurimWeatherTestFlags)
+
+bool FMurimWeatherT14Test::RunTest(const FString& Parameters)
+{
+	auto SampleAt = [](int32 SeasonIdx, int32 DayOfSeason, int32 TickInDay) -> FMurimWorldEnvironmentSnapshot
+	{
+		FMurimClockModel TestClock = MakeClockAt(1, SeasonIdx, DayOfSeason, TickInDay);
+		FMurimWeatherSeasonModel TestWeather(FMurimWeatherConfig{}, 20260101ULL);
+		TestWeather.SyncAfterClockOverride(TestClock);
+		return TestWeather.GetSnapshot();
+	};
+
+	// 1. Mid-season solar elevations (Day 3-4 solstice window around P = 0.5, 1.5, 2.5, 3.5)
+	double MidNoonZ[4] = {0.0, 0.0, 0.0, 0.0};
+	for (int32 S = 0; S < 4; ++S)
+	{
+		const FMurimWorldEnvironmentSnapshot DawnSnap = SampleAt(S, 4, 600);
+		const FMurimWorldEnvironmentSnapshot NoonSnap = SampleAt(S, 4, 1200);
+		const FMurimWorldEnvironmentSnapshot DuskSnap = SampleAt(S, 4, 1800);
+		const FMurimWorldEnvironmentSnapshot MidnightSnap = SampleAt(S, 4, 0);
+
+		TestTrue(TEXT("T-CORE-14 Dawn SunDirection.Z == 0.0"), FMath::IsNearlyZero(DawnSnap.SunDirection.Z, 1e-6));
+		TestTrue(TEXT("T-CORE-14 Dusk SunDirection.Z == 0.0"), FMath::IsNearlyZero(DuskSnap.SunDirection.Z, 1e-6));
+		TestTrue(TEXT("T-CORE-14 Midnight SunDirection.Z < 0.0"), MidnightSnap.SunDirection.Z < 0.0);
+		TestTrue(TEXT("T-CORE-14 Noon raw SunDirection.Z <= 0.86"), NoonSnap.SunDirection.Z <= 0.86);
+		MidNoonZ[S] = NoonSnap.SunDirection.Z;
+	}
+	TestTrue(TEXT("T-CORE-14 Mid-Summer Noon Z > Mid-Spring Noon Z"), MidNoonZ[1] > MidNoonZ[0]);
+	TestTrue(TEXT("T-CORE-14 Mid-Summer Noon Z > Mid-Autumn Noon Z"), MidNoonZ[1] > MidNoonZ[2]);
+	TestTrue(TEXT("T-CORE-14 Mid-Spring/Autumn Noon Z near 0.811"),
+		FMath::IsNearlyEqual(MidNoonZ[0], 0.811, 0.015) && FMath::IsNearlyEqual(MidNoonZ[2], 0.811, 0.015));
+	TestTrue(TEXT("T-CORE-14 Mid-Spring & Mid-Autumn Noon Z > Mid-Winter Noon Z"),
+		MidNoonZ[0] > MidNoonZ[3] && MidNoonZ[2] > MidNoonZ[3]);
+
+	// 2. Days 1-4 hold plateau (Frac <= 0.65) + late-season Smoothstep01 transition + 4-season pairwise separation
+	const FMurimWorldEnvironmentSnapshot SpringHold = SampleAt(0, 4, 2160); // Frac = 3.9 / 6.0 = 0.65
+	TestTrue(TEXT("T-CORE-14 Spring plateau channels <= 1.02 & exact Spring tint"),
+		SpringHold.SeasonalFoliageTint.R <= 1.02f && SpringHold.SeasonalFoliageTint.G <= 1.02f && SpringHold.SeasonalFoliageTint.B <= 1.02f
+		&& FMath::IsNearlyEqual(SpringHold.SeasonalFoliageTint.R, 0.95f, 1e-4f)
+		&& FMath::IsNearlyEqual(SpringHold.SeasonalFoliageTint.G, 1.01f, 1e-4f)
+		&& FMath::IsNearlyEqual(SpringHold.SeasonalFoliageTint.B, 0.86f, 1e-4f));
+
+	const FMurimWorldEnvironmentSnapshot SummerDay3Noon = SampleAt(1, 3, 1200); // PT-21 P = 1.4167 (Frac <= 0.65)
+	TestTrue(TEXT("T-CORE-14 Summer Day 3 Noon exact [0.82, 0.94, 0.76] zero Autumn drift"),
+		SummerDay3Noon.SeasonalFoliageTint.R <= 1.02f && SummerDay3Noon.SeasonalFoliageTint.G <= 1.02f && SummerDay3Noon.SeasonalFoliageTint.B <= 1.02f
+		&& FMath::IsNearlyEqual(SummerDay3Noon.SeasonalFoliageTint.R, 0.82f, 1e-4f)
+		&& FMath::IsNearlyEqual(SummerDay3Noon.SeasonalFoliageTint.G, 0.94f, 1e-4f)
+		&& FMath::IsNearlyEqual(SummerDay3Noon.SeasonalFoliageTint.B, 0.76f, 1e-4f));
+
+	const FMurimWorldEnvironmentSnapshot SummerLateMid = SampleAt(1, 5, 2280); // Frac = 4.95 / 6.0 = 0.825 -> Smoothstep01(0.5) = 0.5
+	TestTrue(TEXT("T-CORE-14 Summer late-season Frac=0.825 Smoothstep01 midpoint"),
+		FMath::IsNearlyEqual(SummerLateMid.SeasonalFoliageTint.R, 1.25f, 1e-4f)
+		&& FMath::IsNearlyEqual(SummerLateMid.SeasonalFoliageTint.G, 0.73f, 1e-4f)
+		&& FMath::IsNearlyEqual(SummerLateMid.SeasonalFoliageTint.B, 0.47f, 1e-4f));
+
+	const FMurimLinearColor SeasonMidTints[4] = {
+		SampleAt(0, 4, 0).SeasonalFoliageTint,
+		SampleAt(1, 4, 0).SeasonalFoliageTint,
+		SampleAt(2, 4, 0).SeasonalFoliageTint,
+		SampleAt(3, 4, 0).SeasonalFoliageTint,
+	};
+	for (int32 A = 0; A < 4; ++A)
+	{
+		for (int32 B = A + 1; B < 4; ++B)
+		{
+			const float dR = SeasonMidTints[A].R - SeasonMidTints[B].R;
+			const float dG = SeasonMidTints[A].G - SeasonMidTints[B].G;
+			const float dB = SeasonMidTints[A].B - SeasonMidTints[B].B;
+			const float Dist = FMath::Sqrt(dR * dR + dG * dG + dB * dB);
+			TestTrue(TEXT("T-CORE-14 Pairwise season tint Euclidean distance >= 0.14"), Dist >= 0.14f);
+		}
+	}
 
 	return true;
 }

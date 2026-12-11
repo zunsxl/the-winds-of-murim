@@ -224,6 +224,9 @@ void ValidateWeatherV011Curves(const FMurimWeatherConfig& W, FMurimConfigValidat
 	RequireFiniteRange(W.AmbientSlewPerTick, 0.0001, 1.0, TEXT("WeatherConfig.AmbientSlewPerTick"), Out);
 	RequireFiniteRange(W.WindGustBaseScale, 0.0, 10.0, TEXT("WeatherConfig.WindGustBaseScale"), Out);
 	RequireFiniteRange(W.WindGustWaveScale, 0.0, 10.0, TEXT("WeatherConfig.WindGustWaveScale"), Out);
+	RequireFiniteRange(W.SolarLateralTiltBase, 0.25, 1.25, TEXT("WeatherConfig.SolarLateralTiltBase"), Out);
+	RequireFiniteRange(W.SolarLateralTiltSeasonDelta, -0.35, 0.35, TEXT("WeatherConfig.SolarLateralTiltSeasonDelta"),
+	                   Out);
 }
 } // namespace
 

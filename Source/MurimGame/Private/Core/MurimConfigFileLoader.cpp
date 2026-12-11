@@ -297,6 +297,8 @@ bool PopulateWeatherV011Curves(const FJsonObject& Obj, FMurimWeatherConfig& W)
 	bOk &= ReadOptionalJsonDouble(Obj, TEXT("ambientSlewPerTick"), W.AmbientSlewPerTick);
 	bOk &= ReadOptionalJsonDouble(Obj, TEXT("windGustBaseScale"), W.WindGustBaseScale);
 	bOk &= ReadOptionalJsonDouble(Obj, TEXT("windGustWaveScale"), W.WindGustWaveScale);
+	bOk &= ReadOptionalJsonDouble(Obj, TEXT("solarLateralTiltBase"), W.SolarLateralTiltBase);
+	bOk &= ReadOptionalJsonDouble(Obj, TEXT("solarLateralTiltSeasonDelta"), W.SolarLateralTiltSeasonDelta);
 	return bOk;
 }
 

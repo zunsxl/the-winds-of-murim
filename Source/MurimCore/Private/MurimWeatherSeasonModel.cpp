@@ -649,23 +649,19 @@ void FMurimWeatherSeasonModel::UpdateSeasonalCurves(const FMurimClockModel& Cloc
 	Snapshot.WarmFloraYellowing = ComputeWarmFloraYellowing(Season, SeasonDays);
 	Snapshot.WindGustStrength = ComputeWindGustStrength(Config, Snapshot.WindStrength, Snapshot.WindTime);
 
+	const FMurimLinearColor* SeasonTints[4] = {
+	    &Config.SeasonalTintSpring,
+	    &Config.SeasonalTintSummer,
+	    &Config.SeasonalTintAutumn,
+	    &Config.SeasonalTintWinter,
+	};
 	const double P = Snapshot.SeasonProgress;
-	if (P < 1.0)
-	{
-		Snapshot.SeasonalFoliageTint = LerpColor(Config.SeasonalTintSpring, Config.SeasonalTintSummer, P);
-	}
-	else if (P < 2.0)
-	{
-		Snapshot.SeasonalFoliageTint = LerpColor(Config.SeasonalTintSummer, Config.SeasonalTintAutumn, P - 1.0);
-	}
-	else if (P < 3.0)
-	{
-		Snapshot.SeasonalFoliageTint = LerpColor(Config.SeasonalTintAutumn, Config.SeasonalTintWinter, P - 2.0);
-	}
-	else
-	{
-		Snapshot.SeasonalFoliageTint = LerpColor(Config.SeasonalTintWinter, Config.SeasonalTintSpring, P - 3.0);
-	}
+	const int32 BaseIdx = (P < 1.0) ? 0 : ((P < 2.0) ? 1 : ((P < 3.0) ? 2 : 3));
+	const int32 NextIdx = (BaseIdx + 1) % 4;
+	const double Frac = MurimCoreMath::Clamp(P - static_cast<double>(BaseIdx), 0.0, 1.0);
+	// Days 1-4 hold plateau (Frac <= 0.65) followed by late-season C1 Smoothstep01 transition (PD-03).
+	const double Alpha = (Frac <= 0.65) ? 0.0 : MurimCoreMath::Smoothstep01((Frac - 0.65) / 0.35);
+	Snapshot.SeasonalFoliageTint = LerpColor(*SeasonTints[BaseIdx], *SeasonTints[NextIdx], Alpha);
 
 	const EMurimWeatherState ActiveState = GetDisplayWeather();
 	const bool bDryAutumn =
@@ -679,12 +675,13 @@ void FMurimWeatherSeasonModel::UpdateSeasonalCurves(const FMurimClockModel& Cloc
 
 void FMurimWeatherSeasonModel::UpdateSolarLunarDirections(double TimeOfDay01, double SeasonProgress)
 {
-	// Solar azimuth advances continuously across 24h; seasonal tilt lowers winter sun arc.
+	// Mid-season-centered sculptural solar arc (PD-04): Dawn (0.25) / Dusk (0.75) zero-crossings invariant;
+	// mid-Summer (P=1.5) peaks higher than mid-Spring/Autumn (P=0.5,2.5) > mid-Winter (P=3.5).
 	const double SolarAngleDeg = (TimeOfDay01 - 0.25) * 360.0;
-	const double SeasonTiltOffset = 10.0 * MurimCoreMath::LutSinNormalized(SeasonProgress / 4.0);
+	const double SeasonSine = MurimCoreMath::LutSinNormalized((SeasonProgress - 0.5) / 4.0);
 	const double ElevationSin = MurimCoreMath::LutSinDeg(SolarAngleDeg);
 	const double AzimuthCos = MurimCoreMath::LutCosDeg(SolarAngleDeg);
-	const double LateralTilt = 0.35 + 0.01 * SeasonTiltOffset;
+	const double LateralTilt = Config.SolarLateralTiltBase + Config.SolarLateralTiltSeasonDelta * SeasonSine;
 
 	Snapshot.SunDirection = MurimCoreMath::Normalize3D(AzimuthCos, LateralTilt, ElevationSin);
 	Snapshot.MoonDirection = FMurimVec3{-Snapshot.SunDirection.X, -Snapshot.SunDirection.Y, -Snapshot.SunDirection.Z};
