@@ -788,6 +788,8 @@ def run_single_playtest(
         "-nosound",
         "-unattended",
     ]
+    if str(script_data.get("kind", "")) == "Capture":
+        cmd.extend(["-usefixedtimestep", "-fps=30", "-Deterministic"])
     run_cwd = exe_path.parent if str(exe_path).lower().endswith(".exe") else REPO_ROOT
     proc = subprocess.run(
         cmd,

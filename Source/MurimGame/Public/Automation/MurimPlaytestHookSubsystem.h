@@ -142,6 +142,9 @@ private:
 	void ApplyCaptureCursorHidden(bool bHide);
 	void RecordAssertionResult(const FString& Name, bool bPassed, const FString& Detail);
 	void FinalizeScriptRun(bool bAllPassed);
+	void InitializeDeterministicCaptureState();
+	void SeedDeterministicCaptureRng() const;
+	void ResetNiagaraDeterminism(bool bReinitializeActive) const;
 
 	AMurimGameMode* ResolveGameMode() const;
 	AMurimPlayerController* ResolvePlayerController() const;
@@ -152,11 +155,14 @@ private:
 	static constexpr int32 MinPostOverrideCaptureFrames = 6;
 	static constexpr int32 MinPostCaptureWaitFrames = 4;
 	static constexpr int32 MaxScreenshotWaitFrames = 180;
+	static constexpr int32 DeterministicCaptureSeed = 1337;
 
 	bool bDevLogEnabled = false;
 	bool bHasForcedSeed = false;
 	bool bCursorHiddenForCapture = false;
 	bool bScriptCursorHidden = true;
+	bool bIsCaptureScript = false;
+	bool bCaptureDeterminismInitialized = false;
 	uint64 ForcedSeed = 20260101ULL;
 	FString PlaytestOutDirRel = TEXT("PlaytestCaptures");
 
