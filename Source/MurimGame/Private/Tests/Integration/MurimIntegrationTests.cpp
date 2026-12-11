@@ -1410,7 +1410,9 @@ namespace
 			EMurimGraphicsQualityPreset::Cinematic
 		};
 		const float ExpectedViewScale[4] = {0.75f, 1.00f, 1.15f, 1.50f};
+		const int32 ExpectedNaniteTess[4] = {0, 1, 1, 1};
 		const IConsoleVariable* ViewScaleCvar = IConsoleManager::Get().FindConsoleVariable(TEXT("r.ViewDistanceScale"));
+		const IConsoleVariable* TessCvar = IConsoleManager::Get().FindConsoleVariable(TEXT("r.Nanite.Tessellation"));
 		for (int32 Idx = 0; Idx < 4; ++Idx)
 		{
 			const EMurimGraphicsQualityPreset Preset = Presets[Idx];
@@ -1427,6 +1429,9 @@ namespace
 					FString::Printf(TEXT("T-ENG-19 Preset %d r.ViewDistanceScale == %.2f"), static_cast<int32>(Preset), ExpectedViewScale[Idx]),
 					FMath::IsNearlyEqual(ViewScaleCvar->GetFloat(), ExpectedViewScale[Idx], 0.02f));
 			}
+			Test.TestTrue(
+				FString::Printf(TEXT("T-ENG-19 Preset %d r.Nanite.Tessellation == %d"), static_cast<int32>(Preset), ExpectedNaniteTess[Idx]),
+				TessCvar && TessCvar->GetInt() == ExpectedNaniteTess[Idx]);
 		}
 
 		FMurimDisplayGraphicsSettings HighDefaults;
@@ -1436,6 +1441,9 @@ namespace
 			TEXT("T-ENG-19 Restored High preset ViewDistanceQuality == 2"),
 			Scalability::GetQualityLevels().ViewDistanceQuality,
 			2);
+		Test.TestTrue(
+			TEXT("T-ENG-19 Restored High preset r.Nanite.Tessellation == 1"),
+			TessCvar && TessCvar->GetInt() == 1);
 		IFileManager::Get().Delete(*TempIni, false, true);
 	}
 }
