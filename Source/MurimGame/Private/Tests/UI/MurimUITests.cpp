@@ -4,6 +4,7 @@
 #include "Camera/MurimPlayerController.h"
 #include "Components/Border.h"
 #include "Components/Button.h"
+#include "Components/ComboBoxString.h"
 #include "Components/SizeBox.h"
 #include "Core/MurimConfigFileLoader.h"
 #include "Core/MurimConstants.h"
@@ -638,6 +639,40 @@ namespace
 		Test.TestTrue(TEXT("T-ENG-18 TSR always supported"), UMurimUserSettings::IsUpscalerModeSupported(EMurimUpscalerMode::TSR));
 	}
 
+	void VerifyDropdownStylingT18(FAutomationTestBase& Test, UMurimSettingsModalWidget* Modal, const UMurimUIStyleHelper* Helper)
+	{
+		if (!Modal || !Modal->WidgetTree || !Helper) { return; }
+		const FMurimUIThemeConfig& Theme = Helper->GetTheme();
+		const TCHAR* ComboNames[] = {
+			TEXT("WindowModeCombo"),
+			TEXT("ResolutionCombo"),
+			TEXT("QualityPresetCombo"),
+			TEXT("UpscalerModeCombo")
+		};
+		for (const TCHAR* Name : ComboNames)
+		{
+			const UComboBoxString* Combo = Cast<UComboBoxString>(Modal->WidgetTree->FindWidget(Name));
+			Test.TestNotNull(TEXT("T-ENG-18 ComboBox widget exists"), Combo);
+			if (!Combo) { continue; }
+			const FLinearColor FgColor = Combo->GetForegroundColor().GetSpecifiedColor();
+			Test.TestFalse(TEXT("T-ENG-18 ComboBox foreground is not black"), FgColor.Equals(FLinearColor::Black, 0.05f));
+			Test.TestTrue(TEXT("T-ENG-18 ComboBox foreground is warm ivory"), FgColor.Equals(Theme.WarmIvoryText, 1e-3f));
+			Test.TestTrue(TEXT("T-ENG-18 ComboBox OnGenerateWidgetEvent bound"), Combo->OnGenerateWidgetEvent.IsBound());
+			const FComboButtonStyle& BtnStyle = Combo->GetWidgetStyle().ComboButtonStyle;
+			Test.TestTrue(TEXT("T-ENG-18 ComboBox NormalForeground is warm ivory"),
+				BtnStyle.ButtonStyle.NormalForeground.GetSpecifiedColor().Equals(Theme.WarmIvoryText, 1e-3f));
+			Test.TestFalse(TEXT("T-ENG-18 ComboBox DownArrow tint is not black"),
+				BtnStyle.DownArrowImage.TintColor.GetSpecifiedColor().Equals(FLinearColor::Black, 0.05f));
+		}
+
+		// AR-P2-01: Disabled text nudged brighter than #857F76 for 720p legibility while distinct from #F3ECE0
+		const FMurimControlVisualSpec DisSpec = Helper->GetControlVisualSpec(EMurimControlState::Disabled);
+		Test.TestTrue(TEXT("T-ENG-18 Disabled text opaque and brighter than DisabledMutedSlate"),
+			DisSpec.TextColor.A >= 0.99f
+			&& DisSpec.TextColor.R > Theme.DisabledMutedSlate.R
+			&& DisSpec.TextColor.R < Theme.WarmIvoryText.R);
+	}
+
 	void VerifyMultiAspectBoundsT18(FAutomationTestBase& Test, UMurimSettingsModalWidget* Modal)
 	{
 		if (!Modal) { return; }
@@ -775,6 +810,7 @@ bool FMurimGraphicsAndExpandedCameraT18Test::RunTest(const FString& Parameters)
 	if (!Setup.UI || !Setup.GM || !Setup.PC || !Setup.Rig) { return false; }
 
 	VerifyScalabilityAndCvarsT18(*this, TempIni);
+	VerifyDropdownStylingT18(*this, Setup.UI->GetSettingsModalWidget(), Setup.UI->GetStyleHelper());
 	VerifyMultiAspectBoundsT18(*this, Setup.UI->GetSettingsModalWidget());
 	VerifyExpandedCameraRuntimeT18(*this, Setup, TempIni);
 
@@ -788,11 +824,16 @@ bool FMurimGraphicsAndExpandedCameraT18Test::RunTest(const FString& Parameters)
 // Renders standalone UI Graphics/Camera/Aspects preview sheet to Saved/Previews/UI/UI-graphics-camera-tabs-aspects.png when run with RHI enabled.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(
 	FMurimRenderUiPreviewSheetTest,
-	"MurimGame.Tools.RenderUiPreviewSheet",
-	GMurimUiTestFlags)
+	"MurimTools.RenderUiPreviewSheet",
+	GMurimUiTestFlags | EAutomationTestFlags::NonNullRHI)
 
 bool FMurimRenderUiPreviewSheetTest::RunTest(const FString& Parameters)
 {
+	if (!FApp::CanEverRender())
+	{
+		AddInfo(TEXT("Skipping RenderUiPreviewSheet because FApp::CanEverRender() is false (-nullrhi)."));
+		return true;
+	}
 	FMurimUiTestRig Setup;
 	if (!Setup.Init() || !Setup.UI || !Setup.GM) { return false; }
 	UMurimSettingsModalWidget* Modal = Setup.UI->GetSettingsModalWidget();

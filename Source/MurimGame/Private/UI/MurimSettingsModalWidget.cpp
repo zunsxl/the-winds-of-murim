@@ -581,6 +581,29 @@ void UMurimSettingsModalWidget::PopulateUpscalerOptions()
 	}
 }
 
+void UMurimSettingsModalWidget::ConfigureComboBoxStyle(
+	UComboBoxString* Combo,
+	UMurimUIStyleHelper* Helper,
+	const FComboBoxStyle& ComboStyle,
+	const FTableRowStyle& RowStyle)
+{
+	if (!Combo || !Helper)
+	{
+		return;
+	}
+	const FMurimUIThemeConfig& Theme = Helper->GetTheme();
+	PRAGMA_DISABLE_DEPRECATION_WARNINGS
+	Combo->Font = Helper->BuildBodyFontInfo(Theme.BodySmallPt);
+	Combo->ForegroundColor = FSlateColor(Theme.WarmIvoryText);
+	PRAGMA_ENABLE_DEPRECATION_WARNINGS
+	if (!Combo->OnGenerateWidgetEvent.IsBound())
+	{
+		Combo->OnGenerateWidgetEvent.BindDynamic(this, &UMurimSettingsModalWidget::HandleGenerateDropdownItem);
+	}
+	Combo->SetWidgetStyle(ComboStyle);
+	Combo->SetItemStyle(RowStyle);
+}
+
 void UMurimSettingsModalWidget::ApplyThemeStyles()
 {
 	UMurimUIStyleHelper* Helper = GetStyleHelper();
@@ -610,11 +633,7 @@ void UMurimSettingsModalWidget::ApplyThemeStyles()
 	const FTableRowStyle RowStyle = Helper->BuildDropdownRowStyle();
 	for (UComboBoxString* Combo : Combos)
 	{
-		if (Combo)
-		{
-			Combo->SetWidgetStyle(ComboStyle);
-			Combo->SetItemStyle(RowStyle);
-		}
+		ConfigureComboBoxStyle(Combo, Helper, ComboStyle, RowStyle);
 	}
 	UCheckBox* CheckBoxes[] = {VSyncCheckbox, EdgePanCheckbox, ZoomToCursorCheckbox, AutoPitchCheckbox, InvertOrbitCheckbox, InvertTiltCheckbox};
 	const FCheckBoxStyle CheckStyle = Helper->BuildCheckboxStyle();
@@ -652,22 +671,26 @@ void UMurimSettingsModalWidget::NativeConstruct()
 	if (WindowModeCombo)
 	{
 		WindowModeCombo->OnSelectionChanged.AddUniqueDynamic(this, &UMurimSettingsModalWidget::HandleWindowModeChanged);
-		WindowModeCombo->OnGenerateWidgetEvent.BindDynamic(this, &UMurimSettingsModalWidget::HandleGenerateDropdownItem);
 	}
 	if (ResolutionCombo)
 	{
 		ResolutionCombo->OnSelectionChanged.AddUniqueDynamic(this, &UMurimSettingsModalWidget::HandleResolutionChanged);
-		ResolutionCombo->OnGenerateWidgetEvent.BindDynamic(this, &UMurimSettingsModalWidget::HandleGenerateDropdownItem);
 	}
 	if (QualityPresetCombo)
 	{
 		QualityPresetCombo->OnSelectionChanged.AddUniqueDynamic(this, &UMurimSettingsModalWidget::HandleQualityPresetChanged);
-		QualityPresetCombo->OnGenerateWidgetEvent.BindDynamic(this, &UMurimSettingsModalWidget::HandleGenerateDropdownItem);
 	}
 	if (UpscalerModeCombo)
 	{
 		UpscalerModeCombo->OnSelectionChanged.AddUniqueDynamic(this, &UMurimSettingsModalWidget::HandleUpscalerModeChanged);
-		UpscalerModeCombo->OnGenerateWidgetEvent.BindDynamic(this, &UMurimSettingsModalWidget::HandleGenerateDropdownItem);
+	}
+	UComboBoxString* Combos[] = {WindowModeCombo, ResolutionCombo, QualityPresetCombo, UpscalerModeCombo};
+	for (UComboBoxString* Combo : Combos)
+	{
+		if (Combo && !Combo->OnGenerateWidgetEvent.IsBound())
+		{
+			Combo->OnGenerateWidgetEvent.BindDynamic(this, &UMurimSettingsModalWidget::HandleGenerateDropdownItem);
+		}
 	}
 	if (VSyncCheckbox) { VSyncCheckbox->OnCheckStateChanged.AddUniqueDynamic(this, &UMurimSettingsModalWidget::HandleVSyncChanged); }
 	if (EdgePanCheckbox) { EdgePanCheckbox->OnCheckStateChanged.AddUniqueDynamic(this, &UMurimSettingsModalWidget::HandleEdgePanChanged); }

@@ -92,6 +92,11 @@ private:
 	void BuildGraphicsTab(UWidgetSwitcher* Switcher, UMurimUIStyleHelper* Helper, int32 BodyPt);
 	void BuildCameraTab(UWidgetSwitcher* Switcher, UMurimUIStyleHelper* Helper, int32 BodyPt);
 	void BuildControlsTab(UWidgetSwitcher* Switcher, UMurimUIStyleHelper* Helper, int32 SmallPt);
+	void ConfigureComboBoxStyle(
+		UComboBoxString* Combo,
+		UMurimUIStyleHelper* Helper,
+		const FComboBoxStyle& ComboStyle,
+		const FTableRowStyle& RowStyle);
 	void PopulateResolutionOptions();
 	void PopulateUpscalerOptions();
 	void UpdateDisplayControlStates();
