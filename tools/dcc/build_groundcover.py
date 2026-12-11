@@ -44,22 +44,23 @@ UV_SHRUB = ((0.514, 0.986), (0.512, 0.834))          # TR: Mountain Woodland Und
 UV_GRASS = ((0.014, 0.486), (0.012, 0.314))          # BL: Tall Wind-Swept Fringe Meadow Grass (1.57:1)
 UV_CLEARING_TURF = ((0.514, 0.986), (0.012, 0.170))  # BR: Calmer Lower-Cropped Clearing Turf & Clover (3.03:1)
 
-# ArtSource/ART_README.md §3.1 T_Wildflower_Atlas_D.png (tightly fitted 2x2 quadrants)
+# ArtSource/ART_README.md §3.1 T_Wildflower_Atlas_D.png (tightly fitted 2x2 quadrants with safe alpha border)
 WILDFLOWER_UVS = [
-    ((0.022, 0.476), (0.514, 0.982)),  # TL: Warm-Cream Wild Daisies & Anemones
-    ((0.516, 0.982), (0.514, 0.972)),  # TR: Pale Buttercup-Gold Mountain Florets
-    ((0.016, 0.482), (0.014, 0.476)),  # BL: Soft Lavender-Lilac Mountain Asters
-    ((0.520, 0.978), (0.014, 0.482)),  # BR: Delicate Blush-White & Cream Meadow Sprigs
+    ((0.056, 0.448), (0.534, 0.954)),  # TL: Warm-Cream Wild Daisies & Anemones
+    ((0.550, 0.912), (0.534, 0.964)),  # TR: Pale Buttercup-Gold Mountain Florets
+    ((0.036, 0.476), (0.024, 0.422)),  # BL: Soft Lavender-Lilac Mountain Asters
+    ((0.588, 0.914), (0.032, 0.432)),  # BR: Delicate Blush-White & Cream Meadow Sprigs
 ]
-# Weighted rotation favoring buttercup-gold & lavender-aster chroma alongside cream daisies/yarrow
-# so wildflower sprigs read as crisp distinct blooms rather than chalk-white smudges (AR2-BLK-06b)
+# Weighted rotation showcasing warm-cream, pale-gold, and soft-lilac meadow blooms
+# (with delicate blush-cream accents) cleanly above meadow turf (AR2-P1-03 / VR2-P1-03a)
 WILDFLOWER_WEIGHTED_UVS = [
-    WILDFLOWER_UVS[1],  # Gold buttercup
-    WILDFLOWER_UVS[2],  # Lavender aster
+    WILDFLOWER_UVS[1],  # Pale-gold buttercup
+    WILDFLOWER_UVS[2],  # Soft-lilac aster
     WILDFLOWER_UVS[0],  # Warm-cream daisy
-    WILDFLOWER_UVS[1],  # Gold buttercup
-    WILDFLOWER_UVS[2],  # Lavender aster
-    WILDFLOWER_UVS[3],  # Blush-cream yarrow
+    WILDFLOWER_UVS[1],  # Pale-gold buttercup
+    WILDFLOWER_UVS[2],  # Soft-lilac aster
+    WILDFLOWER_UVS[0],  # Warm-cream daisy
+    WILDFLOWER_UVS[3],  # Delicate blush-cream sprig
 ]
 
 
@@ -308,12 +309,14 @@ def _add_opaque_3d_grass_blade(
     arch_bend: float,
     tip_droop: float,
     tag_value: int = 1,
+    segments: int = 2,
+    twist_rad: float = 0.22,
 ) -> None:
-    """Build a single 100% opaque slender 3D curved tapered meadow grass blade (3 tris: 1 quad + 1 arched tip tri).
+    """Build a single 100% opaque slender 3D curved arching grass blade (AR2-P2-01 / VR2-P1-03b).
 
-    Using 3 tris/blade lets SM_Groundcover_Grass_01 pack 46 slender natural blades (<= 140 tris) and
-    SM_Groundcover_ClearingTurf_01 pack 36 slender turf blades (<= 110 tris) across the full footprint
-    radius so neighboring instances knit into a continuous lush meadow carpet (AR-P1-01 / VR-P1-03).
+    Supports ``segments=2`` (5 tris: 2 quads + 1 fine tip tri for smooth botanical arch on hero blades)
+    and ``segments=1`` (3 tris: 1 quad + 1 fine tip tri for slender secondary fill blades).
+    Preserves clean root-to-tip UV0.V [0.02..0.98] for M_MurimGrass gradient & RVT root blending.
     """
     r_vec = right_dir.normalized()
     s_vec = sweep_dir.normalized()
@@ -321,76 +324,110 @@ def _add_opaque_3d_grass_blade(
     if r_vec.cross(up_dir).z < 0.0:
         r_vec = -r_vec
 
-    # 2 lower rings (t = 0.0, 0.50) + gracefully arching pointed tip vertex (t = 1.0) -> 3 triangles
-    t_mid = 0.50
-    hw0 = 0.5 * width_base
-    hw1 = 0.5 * width_base * 0.62
+    if segments >= 2:
+        ring_specs = (
+            (0.00, 1.00, 0.00, 0.02),
+            (0.38, 0.66, 0.42, 0.38),
+            (0.72, 0.32, 0.84, 0.72),
+        )
+    else:
+        ring_specs = (
+            (0.00, 1.00, 0.00, 0.02),
+            (0.46, 0.52, 0.55, 0.48),
+        )
 
-    v_l0 = bm.verts.new(base - r_vec * hw0)
-    v_r0 = bm.verts.new(base + r_vec * hw0)
-
-    tw_mid = 0.18
-    r_mid = (r_vec * math.cos(tw_mid) + s_vec * math.sin(tw_mid)).normalized()
-    p_mid = base + up_dir * (t_mid * height) + s_vec * ((t_mid ** 1.65) * arch_bend) + Vector((0.0, 0.0, -tip_droop * 0.25))
-    v_l1 = bm.verts.new(p_mid - r_mid * hw1)
-    v_r1 = bm.verts.new(p_mid + r_mid * hw1)
+    rings: List[Tuple[bmesh.types.BMVert, bmesh.types.BMVert, float]] = []
+    for t_val, w_mul, tw_mul, uv_v in ring_specs:
+        hw = 0.5 * width_base * w_mul
+        tw = twist_rad * tw_mul
+        r_cur = (r_vec * math.cos(tw) + s_vec * math.sin(tw)).normalized()
+        arch_off = (t_val ** 1.75) * arch_bend
+        droop_off = -tip_droop * (t_val ** 2.15)
+        p_cur = base + up_dir * (t_val * height) + s_vec * arch_off + Vector((0.0, 0.0, droop_off))
+        rings.append((bm.verts.new(p_cur - r_cur * hw), bm.verts.new(p_cur + r_cur * hw), uv_v))
 
     p_tip = base + up_dir * height + s_vec * arch_bend + Vector((0.0, 0.0, -tip_droop))
     v_tip = bm.verts.new(p_tip)
 
-    try:
-        f = bm.faces.new((v_l0, v_r0, v_r1, v_l1))
-        f[tag_layer] = tag_value
-        for lp, uv in zip(f.loops, ((0.02, 0.02), (0.98, 0.02), (0.98, 0.52), (0.02, 0.52))):
-            lp[uv_layer].uv = uv
-    except ValueError:
-        pass
+    for idx in range(len(rings) - 1):
+        vl0, vr0, vv0 = rings[idx]
+        vl1, vr1, vv1 = rings[idx + 1]
+        try:
+            f = bm.faces.new((vl0, vr0, vr1, vl1))
+            f[tag_layer] = tag_value
+            for lp, uv in zip(f.loops, ((0.02, vv0), (0.98, vv0), (0.98, vv1), (0.02, vv1))):
+                lp[uv_layer].uv = uv
+        except ValueError:
+            pass
 
+    vl_top, vr_top, vv_top = rings[-1]
     try:
-        ft = bm.faces.new((v_l1, v_r1, v_tip))
+        ft = bm.faces.new((vl_top, vr_top, v_tip))
         ft[tag_layer] = tag_value
-        for lp, uv in zip(ft.loops, ((0.02, 0.52), (0.98, 0.52), (0.50, 0.98))):
+        for lp, uv in zip(ft.loops, ((0.02, vv_top), (0.98, vv_top), (0.50, 0.98))):
             lp[uv_layer].uv = uv
     except ValueError:
         pass
 
 
-def build_tufted_grass(output_path: Path, seed: int) -> None:
-    """100% Opaque 3D slender arching meadow grass carpet fan (REM1: 46 blades = 138 <= 140 tris, H=0.65m, R<=0.85m)."""
-    reset_scene_cm()
-    rng = random.Random(seed)
-    height_m = 0.65  # Contracted 0.65 m (±10%)
-    max_radius_m = 0.85
+@dataclass(frozen=True)
+class _OpaqueGrassStyle:
+    phase_step: float
+    radial_weight: float
+    wind_weight: float
+    root_jitter: float
+    hero_h_range: Tuple[float, float]
+    hero_w_range: Tuple[float, float]
+    hero_tilt_range: Tuple[float, float]
+    hero_arch_range: Tuple[float, float]
+    hero_droop_range: Tuple[float, float]
+    fill_h_range: Tuple[float, float]
+    fill_w_range: Tuple[float, float]
+    fill_tilt_range: Tuple[float, float]
+    fill_arch_range: Tuple[float, float]
+    fill_droop_range: Tuple[float, float]
+    twist_max: float
 
-    bm = bmesh.new()
-    uv_layer = bm.loops.layers.uv.new("UVMap")
-    tag_layer = bm.faces.layers.int.new("RegionTag")
 
+def _scatter_opaque_grass_tufts(
+    bm: bmesh.types.BMesh,
+    uv_layer: bmesh.types.BMLayerItem,
+    tag_layer: bmesh.types.BMLayerItem,
+    rng: random.Random,
+    *,
+    height_m: float,
+    clumps: Sequence[Tuple[float, float, float, int, int]],
+    style: _OpaqueGrassStyle,
+) -> None:
+    """Populate tight fanning micro-tufts of slender arching 3D opaque grass blades."""
     wind_dir = Vector((0.86, 0.51, 0.0)).normalized()
-    # Wide full-footprint 11-cluster meadow fan: 46 slender curved blades * 3 tris = 138 tris (<= 140)
-    clumps = [
-        ( 0.02, -0.04, 1.00, 6),
-        ( 0.28,  0.18, 0.94, 5),
-        (-0.28,  0.22, 0.92, 5),
-        (-0.24, -0.28, 0.95, 5),
-        ( 0.26, -0.26, 0.90, 5),
-        ( 0.54,  0.04, 0.86, 4),
-        (-0.52, -0.06, 0.88, 4),
-        ( 0.06,  0.52, 0.85, 3),
-        (-0.08, -0.54, 0.84, 3),
-        ( 0.44,  0.40, 0.80, 3),
-        (-0.44, -0.38, 0.80, 3),
-    ]
-    for c_i, (cx, cy, h_mult, n_blades) in enumerate(clumps):
-        for bi in range(n_blades):
-            ang = (bi * math.tau / float(n_blades)) + c_i * 0.87 + rng.uniform(-0.36, 0.36)
+    for c_i, (cx, cy, h_mult, n_hero, n_fill) in enumerate(clumps):
+        n_total = n_hero + n_fill
+        for bi in range(n_total):
+            is_hero = bi < n_hero
+            ang = (bi * math.tau / float(n_total)) + c_i * style.phase_step + rng.uniform(-0.30, 0.30)
             radial = Vector((math.cos(ang), math.sin(ang), 0.0))
-            sweep = (radial * 0.58 + wind_dir * 0.42).normalized()
+            sweep = (radial * style.radial_weight + wind_dir * style.wind_weight).normalized()
             right = Vector((-sweep.y, sweep.x, 0.0)).normalized()
-            b_pos = Vector((cx + rng.uniform(-0.12, 0.12), cy + rng.uniform(-0.12, 0.12), 0.0))
-            # Natural height & slender curved meadow blade width (3.8-5.6 cm tapering cleanly to fine tips)
-            b_h = height_m * h_mult * (1.0 if (c_i == 0 and bi == 0) else rng.uniform(0.62, 1.00))
-            b_w = rng.uniform(0.038, 0.056)
+            b_pos = Vector((
+                cx + rng.uniform(-style.root_jitter, style.root_jitter),
+                cy + rng.uniform(-style.root_jitter, style.root_jitter),
+                0.0,
+            ))
+            if is_hero:
+                b_h = height_m * h_mult * (1.0 if (c_i == 0 and bi == 0) else rng.uniform(*style.hero_h_range))
+                b_w = rng.uniform(*style.hero_w_range)
+                tilt = rng.uniform(*style.hero_tilt_range)
+                arch = rng.uniform(*style.hero_arch_range)
+                droop = rng.uniform(*style.hero_droop_range)
+                segs = 2
+            else:
+                b_h = height_m * h_mult * rng.uniform(*style.fill_h_range)
+                b_w = rng.uniform(*style.fill_w_range)
+                tilt = rng.uniform(*style.fill_tilt_range)
+                arch = rng.uniform(*style.fill_arch_range)
+                droop = rng.uniform(*style.fill_droop_range)
+                segs = 1
             _add_opaque_3d_grass_blade(
                 bm,
                 uv_layer,
@@ -400,11 +437,64 @@ def build_tufted_grass(output_path: Path, seed: int) -> None:
                 sweep_dir=sweep,
                 height=b_h,
                 width_base=b_w,
-                tilt_rad=rng.uniform(0.20, 0.82),
-                arch_bend=rng.uniform(0.18, 0.38),
-                tip_droop=rng.uniform(0.06, 0.16),
+                tilt_rad=tilt,
+                arch_bend=arch,
+                tip_droop=droop,
                 tag_value=1,
+                segments=segs,
+                twist_rad=rng.uniform(-style.twist_max, style.twist_max),
             )
+
+
+def build_tufted_grass(output_path: Path, seed: int) -> None:
+    """100% Opaque 3D slender arching meadow grass micro-tufts (REM2: 38 blades = 138 <= 140 tris, H=0.65m, R<=0.85m)."""
+    reset_scene_cm()
+    rng = random.Random(seed)
+    height_m = 0.65  # Contracted 0.65 m (±10%)
+    max_radius_m = 0.85
+
+    bm = bmesh.new()
+    uv_layer = bm.loops.layers.uv.new("UVMap")
+    tag_layer = bm.faces.layers.int.new("RegionTag")
+
+    # 9 organic fanning micro-tufts across full R<=0.85 m footprint:
+    # 12 tall 5-tri arching hero blades (60 tris) + 26 slender 3-tri curved blades (78 tris) = 138 tris (<= 140)
+    clumps = [
+        ( 0.02, -0.03, 1.00, 2, 3),
+        ( 0.28,  0.20, 0.96, 2, 3),
+        (-0.29,  0.22, 0.94, 2, 3),
+        (-0.24, -0.28, 0.95, 1, 3),
+        ( 0.27, -0.27, 0.92, 1, 3),
+        ( 0.52,  0.03, 0.88, 1, 3),
+        (-0.50, -0.05, 0.89, 1, 3),
+        ( 0.05,  0.49, 0.87, 1, 3),
+        (-0.07, -0.50, 0.86, 1, 2),
+    ]
+    _scatter_opaque_grass_tufts(
+        bm,
+        uv_layer,
+        tag_layer,
+        rng,
+        height_m=height_m,
+        clumps=clumps,
+        style=_OpaqueGrassStyle(
+            phase_step=0.93,
+            radial_weight=0.62,
+            wind_weight=0.38,
+            root_jitter=0.035,
+            hero_h_range=(0.76, 1.00),
+            hero_w_range=(0.022, 0.030),
+            hero_tilt_range=(0.14, 0.50),
+            hero_arch_range=(0.20, 0.36),
+            hero_droop_range=(0.08, 0.17),
+            fill_h_range=(0.54, 0.82),
+            fill_w_range=(0.019, 0.026),
+            fill_tilt_range=(0.22, 0.62),
+            fill_arch_range=(0.15, 0.28),
+            fill_droop_range=(0.05, 0.12),
+            twist_max=0.24,
+        ),
+    )
 
     _finalize_groundcover(
         bm,
@@ -415,13 +505,13 @@ def build_tufted_grass(output_path: Path, seed: int) -> None:
         140,
         normal_up_bias=0.95,
         flat_upward_normals=True,
-        ao_floor=0.24,
+        ao_floor=0.26,
         material_name="M_MurimGrass",
     )
 
 
 def build_clearing_turf(output_path: Path, seed: int) -> None:
-    """100% Opaque 3D slender low clearing turf carpet (REM1: 36 blades = 108 <= 110 tris, H=0.24m, R<=0.90m)."""
+    """100% Opaque 3D slender arching clearing turf micro-tufts (REM2: 32 blades = 108 <= 110 tris, H=0.24m, R<=0.90m)."""
     reset_scene_cm()
     rng = random.Random(seed)
     height_m = 0.24  # Contracted 0.24 m (±10%, EC-20)
@@ -431,43 +521,43 @@ def build_clearing_turf(output_path: Path, seed: int) -> None:
     uv_layer = bm.loops.layers.uv.new("UVMap")
     tag_layer = bm.faces.layers.int.new("RegionTag")
 
-    wind_dir = Vector((0.86, 0.51, 0.0)).normalized()
-    # Lush full-footprint 10-cluster low turf carpet: 36 gracefully arching blades * 3 tris = 108 tris (<= 110)
+    # 8 fanning low-turf micro-tufts across full R<=0.90 m footprint:
+    # 6 curving 5-tri hero blades (30 tris) + 26 slender 3-tri curved blades (78 tris) = 108 tris (<= 110)
     clumps = [
-        ( 0.00,  0.00, 1.00, 5),
-        ( 0.24,  0.16, 0.96, 4),
-        (-0.24,  0.18, 0.94, 4),
-        (-0.22, -0.24, 0.96, 4),
-        ( 0.24, -0.22, 0.93, 4),
-        ( 0.48,  0.02, 0.88, 3),
-        (-0.46, -0.04, 0.88, 3),
-        ( 0.04,  0.46, 0.86, 3),
-        (-0.06, -0.48, 0.86, 3),
-        ( 0.38, -0.36, 0.84, 3),
+        ( 0.00,  0.00, 1.00, 1, 4),
+        ( 0.28,  0.20, 0.96, 1, 3),
+        (-0.28,  0.22, 0.95, 1, 3),
+        (-0.24, -0.28, 0.96, 1, 3),
+        ( 0.28, -0.25, 0.94, 1, 3),
+        ( 0.54,  0.02, 0.90, 1, 3),
+        (-0.52, -0.05, 0.90, 0, 4),
+        ( 0.04,  0.50, 0.88, 0, 3),
     ]
-    for c_i, (cx, cy, h_mult, n_blades) in enumerate(clumps):
-        for bi in range(n_blades):
-            ang = (bi * math.tau / float(n_blades)) + c_i * 1.07 + rng.uniform(-0.36, 0.36)
-            radial = Vector((math.cos(ang), math.sin(ang), 0.0))
-            sweep = (radial * 0.68 + wind_dir * 0.32).normalized()
-            right = Vector((-sweep.y, sweep.x, 0.0)).normalized()
-            b_pos = Vector((cx + rng.uniform(-0.11, 0.11), cy + rng.uniform(-0.11, 0.11), 0.0))
-            b_h = height_m * h_mult * (1.0 if (c_i == 0 and bi == 0) else rng.uniform(0.68, 1.00))
-            b_w = rng.uniform(0.042, 0.060)
-            _add_opaque_3d_grass_blade(
-                bm,
-                uv_layer,
-                tag_layer,
-                base=b_pos,
-                right_dir=right,
-                sweep_dir=sweep,
-                height=b_h,
-                width_base=b_w,
-                tilt_rad=rng.uniform(0.45, 1.02),
-                arch_bend=rng.uniform(0.14, 0.26),
-                tip_droop=rng.uniform(0.03, 0.07),
-                tag_value=1,
-            )
+    _scatter_opaque_grass_tufts(
+        bm,
+        uv_layer,
+        tag_layer,
+        rng,
+        height_m=height_m,
+        clumps=clumps,
+        style=_OpaqueGrassStyle(
+            phase_step=1.09,
+            radial_weight=0.68,
+            wind_weight=0.32,
+            root_jitter=0.035,
+            hero_h_range=(0.80, 1.00),
+            hero_w_range=(0.022, 0.029),
+            hero_tilt_range=(0.22, 0.56),
+            hero_arch_range=(0.14, 0.24),
+            hero_droop_range=(0.030, 0.065),
+            fill_h_range=(0.66, 0.92),
+            fill_w_range=(0.020, 0.027),
+            fill_tilt_range=(0.28, 0.68),
+            fill_arch_range=(0.11, 0.20),
+            fill_droop_range=(0.022, 0.050),
+            twist_max=0.20,
+        ),
+    )
 
     _finalize_groundcover(
         bm,
@@ -478,13 +568,13 @@ def build_clearing_turf(output_path: Path, seed: int) -> None:
         110,
         normal_up_bias=0.97,
         flat_upward_normals=True,
-        ao_floor=0.30,
+        ao_floor=0.32,
         material_name="M_MurimGrass",
     )
 
 
 def build_wildflower_patch(output_path: Path, seed: int) -> None:
-    """Asymmetric loose organic drift of slender stems & delicate varied wildflower florets (REM1: ZERO white polka dots!)."""
+    """Elevated 3/4 cupped warm-cream, pale-gold & soft-lilac wildflower spray rising at Z=0.28..0.46 m (AR2-P1-03 / VR2-P1-03a)."""
     reset_scene_cm()
     rng = random.Random(seed)
     height_m = 0.48  # Contracted 0.48 m (±10%)
@@ -494,40 +584,51 @@ def build_wildflower_patch(output_path: Path, seed: int) -> None:
     uv_layer = bm.loops.layers.uv.new("UVMap")
     tag_layer = bm.faces.layers.int.new("RegionTag")
 
-    # 1. Loose asymmetric 3-pocket organic drift of small varied-scale cupped wildflower florets (12 pads = 96 tris)
-    #    No circular bullseye disc at origin — open meadow grass shows between sub-clusters!
-    rosette_sites = [
-        # Pocket A (upper-left asymmetric drift)
-        (-0.34,  0.18, 0.36, 0.24),
-        (-0.22,  0.30, 0.30, 0.20),
-        (-0.44,  0.04, 0.26, 0.18),
-        (-0.18,  0.10, 0.28, 0.17),
-        # Pocket B (lower-right asymmetric drift)
-        ( 0.28, -0.18, 0.38, 0.25),
-        ( 0.42, -0.08, 0.30, 0.19),
-        ( 0.18, -0.32, 0.27, 0.18),
-        ( 0.34, -0.34, 0.24, 0.16),
-        # Pocket C (offset lower-left & far-right accent sprigs)
-        (-0.12, -0.36, 0.32, 0.21),
-        (-0.26, -0.26, 0.25, 0.17),
-        ( 0.32,  0.26, 0.31, 0.20),
-        ( 0.16,  0.36, 0.24, 0.16),
+    # 1. Elevated 3/4 cupped wildflower crown clusters sitting cleanly at Z = 0.28..0.46 m (above 0.24 m clearing turf
+    #    and weaving clearly through meadow grass tips!) in an organic asymmetric loose spray (ZERO polka dots or donut ring!)
+    #    18 cupped 2x2 domed pads = 144 tris
+    elevated_crowns = [
+        # (rx, ry, z_center, size_m, dome_h, pitch_rad)
+        # Pocket A (northwest loose organic drift — warm-cream & pale-gold)
+        (-0.34,  0.22, 0.43, 0.34, 0.055,  0.34),
+        (-0.20,  0.32, 0.37, 0.30, 0.050, -0.32),
+        (-0.46,  0.08, 0.32, 0.28, 0.045,  0.40),
+        (-0.18,  0.14, 0.35, 0.27, 0.048, -0.26),
+        (-0.38,  0.34, 0.30, 0.26, 0.044,  0.36),
+        # Pocket B (southeast loose organic drift — pale-gold & soft-lilac)
+        ( 0.30, -0.20, 0.44, 0.35, 0.058, -0.34),
+        ( 0.44, -0.08, 0.36, 0.30, 0.050,  0.38),
+        ( 0.18, -0.34, 0.33, 0.28, 0.046, -0.40),
+        ( 0.36, -0.36, 0.29, 0.26, 0.042,  0.30),
+        ( 0.16, -0.14, 0.39, 0.28, 0.050,  0.28),
+        # Pocket C (southwest & northeast loose offset accent sprays — soft-lilac, warm-cream & blush)
+        (-0.16, -0.34, 0.40, 0.32, 0.054, -0.36),
+        (-0.32, -0.24, 0.31, 0.27, 0.046,  0.38),
+        (-0.04, -0.46, 0.28, 0.25, 0.042, -0.32),
+        ( 0.32,  0.26, 0.41, 0.32, 0.054,  0.34),
+        ( 0.18,  0.38, 0.34, 0.28, 0.046, -0.38),
+        ( 0.44,  0.16, 0.29, 0.26, 0.042,  0.32),
+        # Two staggered off-center interior crowns breaking any ring/donut hole organically
+        (-0.06,  0.06, 0.38, 0.27, 0.048,  0.30),
+        ( 0.08, -0.06, 0.32, 0.25, 0.044, -0.34),
     ]
-    for r_i, (rx, ry, rz, sz) in enumerate(rosette_sites):
-        yaw = r_i * 1.47 + rng.uniform(-0.45, 0.45)
+    for r_i, (rx, ry, rz, sz, dome_h, pitch_r) in enumerate(elevated_crowns):
+        yaw = r_i * 1.37 + rng.uniform(-0.42, 0.42)
         fwd = Vector((math.cos(yaw), math.sin(yaw), 0.0))
         uv_b = WILDFLOWER_WEIGHTED_UVS[r_i % len(WILDFLOWER_WEIGHTED_UVS)]
-        pos = Vector((rx + rng.uniform(-0.06, 0.06), ry + rng.uniform(-0.06, 0.06), rz * rng.uniform(0.76, 1.02)))
+        # Keep elevated crown Z strictly within [0.28, 0.45] so dome apex reaches <= 0.48 m without crushing lower crowns
+        z_clamped = max(0.28, min(0.45 - dome_h * 0.5, rz + rng.uniform(-0.015, 0.015)))
+        pos = Vector((rx + rng.uniform(-0.04, 0.04), ry + rng.uniform(-0.04, 0.04), z_clamped))
         add_domed_pad(
             bm,
             uv_layer,
             tag_layer,
             center=pos,
             forward=fwd,
-            width=sz * rng.uniform(0.86, 1.12),
-            length=sz * rng.uniform(0.82, 1.08),
-            dome_height=rng.uniform(0.04, 0.08),
-            pitch_rad=rng.uniform(-0.52, 0.52),
+            width=sz * rng.uniform(0.90, 1.10),
+            length=sz * rng.uniform(0.88, 1.08),
+            dome_height=dome_h,
+            pitch_rad=pitch_r + rng.uniform(-0.10, 0.10),
             u_range=uv_b[0],
             v_range=uv_b[1],
             tag_value=1,
@@ -535,17 +636,19 @@ def build_wildflower_patch(output_path: Path, seed: int) -> None:
             grid_v=2,
         )
 
-    # 2. Slender swaying upright wildflower stems scattered asymmetrically across the 3 drift pockets (~160 tris; total ~256 <= 480)
+    # 2. Grounded elevated multi-stem wildflower spray cards anchored cleanly at Z=0.0 rising to Z=0.34..0.48 m
+    #    (31 cards * 6/4 tris ~= 156 tris; combined ~300 <= 480 tris; preserves full 3/4 stem-to-bloom silhouette!)
     sprig_pockets = [
-        (-0.32,  0.16, 1.00, 4),
-        (-0.20,  0.28, 0.88, 3),
-        (-0.44,  0.02, 0.82, 3),
-        ( 0.28, -0.18, 0.96, 4),
-        ( 0.42, -0.10, 0.84, 3),
-        ( 0.18, -0.34, 0.82, 3),
-        (-0.14, -0.34, 0.88, 3),
-        ( 0.30,  0.28, 0.86, 3),
-        ( 0.02, -0.04, 0.78, 2),
+        (-0.34,  0.20, 1.00, 4),
+        (-0.20,  0.30, 0.90, 3),
+        (-0.44,  0.06, 0.84, 3),
+        ( 0.30, -0.20, 0.98, 4),
+        ( 0.42, -0.10, 0.88, 3),
+        ( 0.18, -0.34, 0.86, 3),
+        (-0.16, -0.34, 0.92, 3),
+        ( 0.32,  0.26, 0.92, 3),
+        ( 0.18,  0.36, 0.82, 2),
+        (-0.04,  0.04, 0.88, 3),
     ]
     _scatter_irregular_blades(
         bm,
@@ -554,14 +657,14 @@ def build_wildflower_patch(output_path: Path, seed: int) -> None:
         rng,
         centers=sprig_pockets,
         height_m=height_m,
-        h_var_range=(0.64, 1.00),
-        w_range=(0.14, 0.24),
-        top_taper=0.86,
-        tilt_range=(0.12, 0.42),
+        h_var_range=(0.74, 1.00),
+        w_range=(0.24, 0.34),
+        top_taper=0.92,
+        tilt_range=(0.14, 0.44),
         arch_range=(0.05, 0.12),
-        pos_jitter=0.09,
+        pos_jitter=0.07,
         wind_dir=Vector((0.86, 0.51, 0.0)),
-        wind_strength=0.28,
+        wind_strength=0.25,
         uv_choices=WILDFLOWER_WEIGHTED_UVS,
         subdiv_v_primary=3,
         subdiv_v_secondary=2,
@@ -574,9 +677,9 @@ def build_wildflower_patch(output_path: Path, seed: int) -> None:
         height_m,
         max_radius_m,
         480,
-        normal_up_bias=0.92,
+        normal_up_bias=0.94,
         flat_upward_normals=True,
-        ao_floor=0.34,
+        ao_floor=0.44,
     )
 
 
