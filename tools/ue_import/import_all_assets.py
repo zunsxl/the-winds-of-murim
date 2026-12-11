@@ -280,6 +280,31 @@ def _ui_tex(rel_src: str, dest_pkg: str) -> TextureSpec:
     )
 
 
+def _tree_2slot_mesh(
+    filename: str,
+    expected_height_m: float,
+    species: str,
+    lod_profile: str = "tree_5lod",
+) -> MeshSpec:
+    """Build a contracted 2-slot botanical tree MeshSpec (Slot 0 Opaque Bark Wrap + Slot 1 Masked Foliage Clamp)."""
+    foliage_mi = f"/Game/Environment/Assets/Foliage/MI_Foliage_{species}"
+    bark_mi = f"/Game/Environment/Assets/Foliage/MI_Bark_{species}"
+    return MeshSpec(
+        f"Staging/Meshes/Foliage/{filename}",
+        "/Game/Environment/Assets/Foliage",
+        expected_height_m=expected_height_m,
+        nanite=False,
+        generate_lods=True,
+        lod_profile=lod_profile,
+        preserve_custom_collision=True,
+        max_materials=2,
+        require_exact_materials=2,
+        single_mat_path=foliage_mi,
+        bark_mat_path=bark_mi,
+        foliage_mat_path=foliage_mi,
+    )
+
+
 def _terrain_asset_filenames() -> Tuple[str, ...]:
     zones = (
         "Meadow", "Bench", "Rock", "Woodland", "Streambed",
@@ -502,136 +527,17 @@ def build_manifests(include_ui: bool = True) -> Tuple[List[TextureSpec], List[Me
             distance_field_scale=0.0,
             single_mat_path="/Game/Environment/Assets/Water/MI_Water_Pool",
         ),
-        # ART-003 Deciduous (2-slot: Slot 0 MI_Bark_Deciduous Wrap + Slot 1 MI_Foliage_Deciduous Clamp, LOD0..LOD4, UCP_)
-        MeshSpec(
-            "Staging/Meshes/Foliage/SM_Tree_Deciduous_01.fbx",
-            "/Game/Environment/Assets/Foliage",
-            expected_height_m=14.5,
-            nanite=False,
-            generate_lods=True,
-            lod_profile="tree_5lod",
-            preserve_custom_collision=True,
-            max_materials=2,
-            require_exact_materials=2,
-            single_mat_path="/Game/Environment/Assets/Foliage/MI_Foliage_Deciduous",
-            bark_mat_path="/Game/Environment/Assets/Foliage/MI_Bark_Deciduous",
-            foliage_mat_path="/Game/Environment/Assets/Foliage/MI_Foliage_Deciduous",
-        ),
-        MeshSpec(
-            "Staging/Meshes/Foliage/SM_Tree_Deciduous_02.fbx",
-            "/Game/Environment/Assets/Foliage",
-            expected_height_m=12.0,
-            nanite=False,
-            generate_lods=True,
-            lod_profile="tree_5lod",
-            preserve_custom_collision=True,
-            max_materials=2,
-            require_exact_materials=2,
-            single_mat_path="/Game/Environment/Assets/Foliage/MI_Foliage_Deciduous",
-            bark_mat_path="/Game/Environment/Assets/Foliage/MI_Bark_Deciduous",
-            foliage_mat_path="/Game/Environment/Assets/Foliage/MI_Foliage_Deciduous",
-        ),
-        MeshSpec(
-            "Staging/Meshes/Foliage/SM_Tree_Deciduous_03.fbx",
-            "/Game/Environment/Assets/Foliage",
-            expected_height_m=10.5,
-            nanite=False,
-            generate_lods=True,
-            lod_profile="tree_5lod",
-            preserve_custom_collision=True,
-            max_materials=2,
-            require_exact_materials=2,
-            single_mat_path="/Game/Environment/Assets/Foliage/MI_Foliage_Deciduous",
-            bark_mat_path="/Game/Environment/Assets/Foliage/MI_Bark_Deciduous",
-            foliage_mat_path="/Game/Environment/Assets/Foliage/MI_Foliage_Deciduous",
-        ),
-        # ART-004 Pines (2-slot: Slot 0 MI_Bark_Pine Wrap + Slot 1 MI_Foliage_Pine Clamp, LOD0..LOD4, UCP_)
-        MeshSpec(
-            "Staging/Meshes/Foliage/SM_Tree_Pine_01.fbx",
-            "/Game/Environment/Assets/Foliage",
-            expected_height_m=16.5,
-            nanite=False,
-            generate_lods=True,
-            lod_profile="tree_5lod",
-            preserve_custom_collision=True,
-            max_materials=2,
-            require_exact_materials=2,
-            single_mat_path="/Game/Environment/Assets/Foliage/MI_Foliage_Pine",
-            bark_mat_path="/Game/Environment/Assets/Foliage/MI_Bark_Pine",
-            foliage_mat_path="/Game/Environment/Assets/Foliage/MI_Foliage_Pine",
-        ),
-        MeshSpec(
-            "Staging/Meshes/Foliage/SM_Tree_Pine_02.fbx",
-            "/Game/Environment/Assets/Foliage",
-            expected_height_m=13.0,
-            nanite=False,
-            generate_lods=True,
-            lod_profile="tree_5lod",
-            preserve_custom_collision=True,
-            max_materials=2,
-            require_exact_materials=2,
-            single_mat_path="/Game/Environment/Assets/Foliage/MI_Foliage_Pine",
-            bark_mat_path="/Game/Environment/Assets/Foliage/MI_Bark_Pine",
-            foliage_mat_path="/Game/Environment/Assets/Foliage/MI_Foliage_Pine",
-        ),
-        # ART-005 Bamboo (2-slot: Slot 0 MI_Bark_Bamboo Wrap + Slot 1 MI_Foliage_Bamboo Clamp, LOD0..LOD4, UCP_)
-        MeshSpec(
-            "Staging/Meshes/Foliage/SM_Bamboo_Grove_01.fbx",
-            "/Game/Environment/Assets/Foliage",
-            expected_height_m=13.5,
-            nanite=False,
-            generate_lods=True,
-            lod_profile="tree_5lod",
-            preserve_custom_collision=True,
-            max_materials=2,
-            require_exact_materials=2,
-            single_mat_path="/Game/Environment/Assets/Foliage/MI_Foliage_Bamboo",
-            bark_mat_path="/Game/Environment/Assets/Foliage/MI_Bark_Bamboo",
-            foliage_mat_path="/Game/Environment/Assets/Foliage/MI_Foliage_Bamboo",
-        ),
-        MeshSpec(
-            "Staging/Meshes/Foliage/SM_Bamboo_Grove_02.fbx",
-            "/Game/Environment/Assets/Foliage",
-            expected_height_m=11.0,
-            nanite=False,
-            generate_lods=True,
-            lod_profile="tree_5lod",
-            preserve_custom_collision=True,
-            max_materials=2,
-            require_exact_materials=2,
-            single_mat_path="/Game/Environment/Assets/Foliage/MI_Foliage_Bamboo",
-            bark_mat_path="/Game/Environment/Assets/Foliage/MI_Bark_Bamboo",
-            foliage_mat_path="/Game/Environment/Assets/Foliage/MI_Foliage_Bamboo",
-        ),
-        # ART-016 Weeping Willows (2-slot: Slot 0 MI_Bark_Willow Wrap + Slot 1 MI_Foliage_Willow Clamp, LOD0..LOD4, UCP_)
-        MeshSpec(
-            "Staging/Meshes/Foliage/SM_Tree_Willow_01.fbx",
-            "/Game/Environment/Assets/Foliage",
-            expected_height_m=12.5,
-            nanite=False,
-            generate_lods=True,
-            lod_profile="tree_5lod",
-            preserve_custom_collision=True,
-            max_materials=2,
-            require_exact_materials=2,
-            single_mat_path="/Game/Environment/Assets/Foliage/MI_Foliage_Willow",
-            bark_mat_path="/Game/Environment/Assets/Foliage/MI_Bark_Willow",
-            foliage_mat_path="/Game/Environment/Assets/Foliage/MI_Foliage_Willow",
-        ),
-        MeshSpec(
-            "Staging/Meshes/Foliage/SM_Tree_Willow_02.fbx",
-            "/Game/Environment/Assets/Foliage",
-            expected_height_m=10.0,
-            nanite=False,
-            generate_lods=True,
-            lod_profile="tree_5lod",
-            preserve_custom_collision=True,
-            max_materials=2,
-            require_exact_materials=2,
-            single_mat_path="/Game/Environment/Assets/Foliage/MI_Foliage_Willow",
-            bark_mat_path="/Game/Environment/Assets/Foliage/MI_Bark_Willow",
-            foliage_mat_path="/Game/Environment/Assets/Foliage/MI_Foliage_Willow",
-        ),
+        # ART-003..005 & ART-016: 2-slot Botanical Trees (Slot 0 MI_Bark_* Wrap + Slot 1 MI_Foliage_* Clamp, LOD0..LOD4, UCP_)
+        _tree_2slot_mesh("SM_Tree_Deciduous_01.fbx", 14.5, "Deciduous"),
+        _tree_2slot_mesh("SM_Tree_Deciduous_02.fbx", 12.0, "Deciduous"),
+        _tree_2slot_mesh("SM_Tree_Deciduous_03.fbx", 10.5, "Deciduous"),
+        _tree_2slot_mesh("SM_Tree_Pine_01.fbx", 16.5, "Pine"),
+        _tree_2slot_mesh("SM_Tree_Pine_02.fbx", 13.0, "Pine"),
+        _tree_2slot_mesh("SM_Bamboo_Grove_01.fbx", 13.5, "Bamboo"),
+        _tree_2slot_mesh("SM_Bamboo_Grove_02.fbx", 11.0, "Bamboo"),
+        # Willows use high-retention willow_5lod so fine bare Winter twigs never collapse to stakes at mid-distance (AR-P0-03)
+        _tree_2slot_mesh("SM_Tree_Willow_01.fbx", 12.5, "Willow", lod_profile="willow_5lod"),
+        _tree_2slot_mesh("SM_Tree_Willow_02.fbx", 10.0, "Willow", lod_profile="willow_5lod"),
         # ART-006 Groundcover (opaque 3D geometry grass tufts with LOD0 + ~30% LOD1 [28-45 tris], bound to M_MurimGrass)
         MeshSpec(
             "Staging/Meshes/Foliage/SM_Groundcover_Grass_01.fbx",
@@ -671,7 +577,7 @@ def build_manifests(include_ui: bool = True) -> Tuple[List[TextureSpec], List[Me
             nanite=False,
             collision_profile="NoCollision",
             distance_field_scale=0.0,
-            single_mat_path="/Game/Environment/Assets/Foliage/MI_Foliage_Groundcover",
+            single_mat_path="/Game/Environment/Assets/Foliage/MI_Foliage_Reed",
         ),
         MeshSpec(
             "Staging/Meshes/Foliage/SM_Groundcover_Shrub_01.fbx",
@@ -969,13 +875,23 @@ def _configure_mesh_lods(
             (1.00, 1.00),
             (0.30, 0.18),
         )
+    elif lod_profile == "willow_5lod":
+        # AR-P0-03 / VR-P0-02: High retention + generous screen-size thresholds + HIGHEST silhouette preservation
+        # so bare Winter weeping willow secondary/tertiary branches NEVER collapse into black vertical stakes!
+        tiers = (
+            (1.00, 1.00),
+            (0.76, 0.30),
+            (0.54, 0.14),
+            (0.36, 0.05),
+            (0.22, 0.015),
+        )
     else:
         tiers = (
             (1.00, 1.00),
-            (0.65, 0.45),
-            (0.40, 0.22),
-            (0.22, 0.10),
-            (0.12, 0.04),
+            (0.70, 0.40),
+            (0.46, 0.20),
+            (0.28, 0.09),
+            (0.15, 0.03),
         )
 
     settings_list = []
@@ -987,6 +903,27 @@ def _configure_mesh_lods(
 
     lod_options.reduction_settings = settings_list
     sm_sub.set_lods(mesh, lod_options)
+
+    if lod_profile in ("willow_5lod", "tree_5lod") and hasattr(unreal, "MeshFeatureImportance"):
+        sil_imp = (
+            unreal.MeshFeatureImportance.HIGHEST
+            if lod_profile == "willow_5lod"
+            else unreal.MeshFeatureImportance.HIGH
+        )
+        for lod_idx in range(1, min(len(tiers), int(sm_sub.get_lod_count(mesh)))):
+            rs_lod = sm_sub.get_lod_reduction_settings(mesh, lod_idx)
+            for attr, val in (
+                ("silhouette_importance", sil_imp),
+                ("shading_importance", unreal.MeshFeatureImportance.HIGH),
+                ("texture_importance", unreal.MeshFeatureImportance.NORMAL),
+                ("base_lod_model", 0),
+            ):
+                if hasattr(rs_lod, attr):
+                    try:
+                        setattr(rs_lod, attr, val)
+                    except Exception:  # noqa: BLE001
+                        pass
+            sm_sub.set_lod_reduction_settings(mesh, lod_idx, rs_lod)
 
     if lod_profile == "grass_2lod" and int(sm_sub.get_lod_count(mesh)) >= 2:
         # Disconnected 3D grass blades stall at 2 tris/blade (~64 tris) unless welding_threshold
