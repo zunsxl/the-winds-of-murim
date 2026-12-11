@@ -61,7 +61,7 @@
     {"op": "wait_seconds", "durationSec": 1.0},
     {"op": "wait_frames", "frames": 20},
     {"op": "capture_screenshot", "output": "PT-21-south-gorge-outflow.png"},
-    {"op": "set_camera_pose", "x": -15000.0, "y": 0.0, "yaw": 28.0, "armLength": 26000.0, "pitchOffset": 22.7},
+    {"op": "set_camera_pose", "x": -15000.0, "y": 0.0, "yaw": 28.0, "armLength": 26000.0, "pitchOffset": 37.0},
     {"op": "assert_state", "target": "bounds_x", "minValue": -70000.0, "maxValue": 70000.0},
     {"op": "wait_seconds", "durationSec": 1.0},
     {"op": "wait_frames", "frames": 20},
