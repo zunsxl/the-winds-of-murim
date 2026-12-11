@@ -10,6 +10,7 @@
     {"op": "set_camera_pose", "x": 10000.0, "y": 14000.0, "yaw": 35.0, "armLength": 14800.0, "pitchOffset": 35.3},
     {"op": "force_weather", "speed": 0, "flag": true},
     {"op": "force_clock", "year": 1, "season": 0, "day": 2, "tickInDay": 1100, "speed": 1, "flag": true},
+    {"op": "wait_seconds", "durationSec": 2.0},
     {"op": "wait_frames", "frames": 12},
     {"op": "capture_screenshot", "output": "PT-10-spring.png"},
     {"op": "force_clock", "year": 1, "season": 1, "day": 1, "tickInDay": 1100, "speed": 1, "flag": true},

@@ -44,6 +44,11 @@
 #elif PLATFORM_UNIX
 #include <time.h>
 #endif
+#include "ContentStreaming.h"
+#include "HAL/IConsoleManager.h"
+#include "HAL/PlatformProcess.h"
+#include "Misc/App.h"
+#include "Subsystems/WorldSubsystem.h"
 
 namespace
 {
@@ -493,6 +498,106 @@ bool ParseStepObject(const FJsonObject& Obj, FMurimPlaytestStep& OutStep)
 	ParseV014StepFields(Obj, OutStep);
 	return true;
 }
+
+struct FScopedGrassCvarBoost
+{
+	IConsoleVariable* MaxCreateVar = nullptr;
+	IConsoleVariable* MaxAsyncVar = nullptr;
+	IConsoleVariable* UseStreamingMgrVar = nullptr;
+	int32 PrevMaxCreate = 1;
+	int32 PrevMaxAsync = 4;
+	int32 PrevUseStreamingMgr = 1;
+
+	FScopedGrassCvarBoost()
+	{
+		IConsoleManager& CM = IConsoleManager::Get();
+		MaxCreateVar = CM.FindConsoleVariable(TEXT("grass.MaxCreatePerFrame"));
+		MaxAsyncVar = CM.FindConsoleVariable(TEXT("grass.MaxAsyncTasks"));
+		UseStreamingMgrVar = CM.FindConsoleVariable(TEXT("grass.UseStreamingManagerForCameras"));
+		if (MaxCreateVar)
+		{
+			PrevMaxCreate = MaxCreateVar->GetInt();
+			MaxCreateVar->Set(256, ECVF_SetByCode);
+		}
+		if (MaxAsyncVar)
+		{
+			PrevMaxAsync = MaxAsyncVar->GetInt();
+			MaxAsyncVar->Set(64, ECVF_SetByCode);
+		}
+		if (UseStreamingMgrVar)
+		{
+			PrevUseStreamingMgr = UseStreamingMgrVar->GetInt();
+			UseStreamingMgrVar->Set(0, ECVF_SetByCode);
+		}
+	}
+
+	~FScopedGrassCvarBoost()
+	{
+		if (MaxCreateVar)
+		{
+			MaxCreateVar->Set(PrevMaxCreate, ECVF_SetByCode);
+		}
+		if (MaxAsyncVar)
+		{
+			MaxAsyncVar->Set(PrevMaxAsync, ECVF_SetByCode);
+		}
+		if (UseStreamingMgrVar)
+		{
+			UseStreamingMgrVar->Set(PrevUseStreamingMgr, ECVF_SetByCode);
+		}
+	}
+};
+
+void FlushLandscapeGrassAtCamera(UWorld* World, const AMurimPlayerController* PC, const AMurimCameraRig* Rig,
+                                 bool bIsTeleport)
+{
+	if (!World || !World->IsGameWorld() || !FApp::CanEverRender())
+	{
+		return;
+	}
+	FVector CameraLoc = FVector::ZeroVector;
+	bool bHasCamera = false;
+	if (PC && PC->PlayerCameraManager)
+	{
+		CameraLoc = PC->PlayerCameraManager->GetCameraLocation();
+		bHasCamera = true;
+	}
+	else if (Rig)
+	{
+		CameraLoc = Rig->GetEyeWorldLocation();
+		bHasCamera = true;
+	}
+	if (!bHasCamera)
+	{
+		return;
+	}
+
+	World->ViewLocationsRenderedLastFrame.Reset();
+	World->ViewLocationsRenderedLastFrame.Add(CameraLoc);
+	if (bIsTeleport)
+	{
+		IStreamingManager::Get().AddViewInformation(CameraLoc, 1920.0f, 1920.0f, 1.0f, true, 0.25f, nullptr, World);
+	}
+
+	UClass* LandscapeSubClass = FindObject<UClass>(nullptr, TEXT("/Script/Landscape.LandscapeSubsystem"));
+	UTickableWorldSubsystem* LandscapeTickable =
+	    LandscapeSubClass ? Cast<UTickableWorldSubsystem>(World->GetSubsystemBase(LandscapeSubClass)) : nullptr;
+	if (!LandscapeTickable)
+	{
+		return;
+	}
+
+	FScopedGrassCvarBoost CvarBoost;
+	const int32 WarmupTicks = bIsTeleport ? 16 : 24;
+	for (int32 TickIdx = 0; TickIdx < WarmupTicks; ++TickIdx)
+	{
+		LandscapeTickable->Tick(0.0f);
+		if (!bIsTeleport && TickIdx + 1 < WarmupTicks)
+		{
+			FPlatformProcess::Sleep(0.002f);
+		}
+	}
+}
 } // namespace
 
 void UMurimPlaytestHookSubsystem::ParseCommandLineFlags()
@@ -895,7 +1000,8 @@ bool UMurimPlaytestHookSubsystem::DispatchCameraStep(const FMurimPlaytestStep& S
 				break;
 			}
 		}
-		if (AMurimPlayerController* PC = ResolvePlayerController())
+		AMurimPlayerController* PC = ResolvePlayerController();
+		if (PC)
 		{
 			if (APlayerCameraManager* CamMgr = PC->PlayerCameraManager)
 			{
@@ -903,6 +1009,7 @@ bool UMurimPlaytestHookSubsystem::DispatchCameraStep(const FMurimPlaytestStep& S
 				CamMgr->SetGameCameraCutThisFrame();
 			}
 		}
+		FlushLandscapeGrassAtCamera(GetWorld(), PC, Rig, true);
 		RemainingWaitFrames = FMath::Max(RemainingWaitFrames, 12);
 		FramesSinceVisualOverride = 0;
 		return true;
@@ -1140,12 +1247,14 @@ bool UMurimPlaytestHookSubsystem::DispatchArtifactStep(const FMurimPlaytestStep&
 {
 	if (Step.Op == TEXT("capture_screenshot") && !Step.OutputName.IsEmpty())
 	{
+		FlushLandscapeGrassAtCamera(GetWorld(), ResolvePlayerController(), ResolveCameraRig(), false);
 		const FString SafeName = FPaths::GetCleanFilename(Step.OutputName);
 		const FString OutPath = FPaths::Combine(FPaths::ProjectSavedDir(), PlaytestOutDirRel, SafeName);
 		return RequestPlaytestScreenshot(OutPath);
 	}
 	if (Step.Op == TEXT("capture_motion_pair") && !Step.OutputName.IsEmpty())
 	{
+		FlushLandscapeGrassAtCamera(GetWorld(), ResolvePlayerController(), ResolveCameraRig(), false);
 		FString BaseName = FPaths::GetCleanFilename(Step.OutputName);
 		if (BaseName.EndsWith(TEXT(".png"), ESearchCase::IgnoreCase))
 		{
