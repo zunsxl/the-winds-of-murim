@@ -245,8 +245,8 @@ bool FMurimTimeWeatherMpcT02Test::RunTest(const FString& Parameters)
 			SunComp->Intensity >= 1.35f && SunComp->Intensity <= 1.65f);
 		TestTrue(TEXT("T-ENG-02 OvercastMist Sun cool diffused tint (B > R)"),
 			SunComp->GetLightColor().B > SunComp->GetLightColor().R);
-		TestTrue(TEXT("T-ENG-02 OvercastMist SkyLight cool fill lifted [1.50, 1.60]"),
-			SkyComp->Intensity >= 1.50f - 1e-3f && SkyComp->Intensity <= 1.60f + 1e-3f);
+		TestTrue(TEXT("T-ENG-02 OvercastMist SkyLight cool fill lifted [2.25, 2.75]"),
+			SkyComp->Intensity >= 2.25f - 1e-3f && SkyComp->Intensity <= 2.75f + 1e-3f);
 		TestTrue(TEXT("T-ENG-02 OvercastMist Fog StartDistance in [13000, 15000] cm"),
 			FogComp->StartDistance >= 13000.0f - 1.0f && FogComp->StartDistance <= 15000.0f + 1.0f);
 		TestTrue(TEXT("T-ENG-02 OvercastMist Fog density >= 1.55x Clear Day"),
@@ -257,9 +257,14 @@ bool FMurimTimeWeatherMpcT02Test::RunTest(const FString& Parameters)
 			FogComp->FogInscatteringLuminance.B > FogComp->FogInscatteringLuminance.R);
 	}
 
-	// Niagara pause freeze and unpause
+	// Niagara pause freeze, unpause, and Rain daytime SkyLight diffuse fill lift (AR1-P1-05 / VR1-P1-02)
 	TW->ForceClockState(1, EMurimSeason::Spring, 1, 1200);
 	TW->ForceWeather(EMurimWeatherState::Rain, true);
+	if (SkyComp)
+	{
+		TestTrue(TEXT("T-ENG-02 Rain Day SkyLight diffuse fill lifted >= 2.35"), SkyComp->Intensity >= 2.35f);
+		TestTrue(TEXT("T-ENG-02 Rain Day SkyLight cool slate tint (B > R)"), SkyComp->GetLightColor().B > SkyComp->GetLightColor().R);
+	}
 	TestFalse(TEXT("T-ENG-02 Rain Niagara active while unpaused"), RainComp->IsPaused());
 	TW->SetPaused(true);
 	TW->Tick(0.05f);
@@ -758,10 +763,10 @@ bool FMurimLightingShaftsLocalFogT14Test::RunTest(const FString& Parameters)
 	         SummerNoonSunZUp <= FMath::Sin(FMath::DegreesToRadians(54.6)) + 1e-3);
 	TestTrue(TEXT("T-ENG-14 Summer Clear Noon Sun bCastCloudShadows == true"),
 	         static_cast<bool>(SunComp->bCastCloudShadows));
-	TestTrue(TEXT("T-ENG-14 Summer Clear Noon Sun CloudShadowStrength == 0.42"),
-	         FMath::IsNearlyEqual(SunComp->CloudShadowStrength, 0.42f, 1e-3f));
-	TestTrue(TEXT("T-ENG-14 Summer Clear Noon Sun CloudShadowExtent == 45.0"),
-	         FMath::IsNearlyEqual(SunComp->CloudShadowExtent, 45.0f, 0.1f));
+	TestTrue(TEXT("T-ENG-14 Summer Clear Noon Sun CloudShadowStrength == 0.55"),
+	         FMath::IsNearlyEqual(SunComp->CloudShadowStrength, 0.55f, 1e-3f));
+	TestTrue(TEXT("T-ENG-14 Summer Clear Noon Sun CloudShadowExtent == 25.0"),
+	         FMath::IsNearlyEqual(SunComp->CloudShadowExtent, 25.0f, 0.1f));
 	TestTrue(TEXT("T-ENG-14 Summer Clear Noon SkyLight intensity <= 0.95"),
 	         SkyActor->GetLightComponent()->Intensity <= 0.95f);
 	TestTrue(TEXT("T-ENG-14 Summer Clear Noon HeightFog StartDistance <= 11000 cm"),
