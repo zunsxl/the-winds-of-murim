@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Deterministic Home Valley dendritic karst terrain, mask & flowmap generator (v0.1.4 PC-01 / DEC-065).
+"""Deterministic Home Valley meandering dendritic karst terrain, mask & flowmap generator (v0.1.5 PD-01/PD-02 / DEC-074).
 
 Generates:
   - Staging/Terrain/T_HomeValley_H16.png (2521x2521, 16-bit grayscale PNG)
@@ -13,23 +13,27 @@ Generates:
   - Staging/Terrain/T_HomeValley_Mask_Flow.png (2521x2521, 8-bit grayscale PNG)
   - Staging/Terrain/T_HomeValley_Mask_Cavity.png (2521x2521, 8-bit grayscale PNG)
   - Staging/Terrain/T_HomeValley_Mask_Talus.png (2521x2521, 8-bit grayscale PNG)
-  - Staging/Terrain/T_Water_FlowMap.png (1024x1024, 8-bit RGB PNG, D-inf + spline-baked)
+  - Staging/Terrain/T_Water_FlowMap.png (1024x1024, 8-bit RGB PNG, 18-waypoint meandering spline + D-inf)
 
-Architecture (PC-01 / DEC-065):
-  - Optional Gaea 2.3 Swarm execution (--use-gaea) against ArtSource/Terrain/HomeValley.terrain
-  - Deterministic multi-grid (256 -> 512 -> 1024 -> 2521) fallback solver combining:
-      1. Isotropic 2D Simplex ridged multifractal + anisotropic Gabor karst fracture synthesis
-      2. Topological Tarboton D-infinity flow accumulation (Kahn's DAG sweep) +
-         stream-power incision law E = K * A^m * S^n (m = 0.45, n = 1.05)
-      3. Seeded vectorized 250,000-droplet Lagrangian hydraulic erosion & alluvial deposition
-      4. 35-degree thermal talus repose & scree apron formation
-      5. Locked DEC-043/DEC-044 buildable clearing flatness guard (mean <= 4.5 deg, p95 <= 6.0 deg)
-         and >= 175 cm stream / >= 240 cm Natural Pool trough projection (0 terrain-water pokes)
+Architecture (PD-01 / PD-02 / DEC-074):
+  - Shared pure-stdlib fluvial geometry from tools/terrain_spline.py:
+      1. 18-waypoint S-meandering river (SI >= 1.18 full & upper-to-pool) with Fritsch-Carlson
+         monotone PCHIP Z(s) (strictly dZ/ds <= 0, coplanar 4.000 m across pool_r <= 1.25)
+      2. Closed 14.0 m NE karst springhead grotto pocket (+585 m, +475 m, Z = 141.0 m) with
+         zero streambed carved upstream (Mask_Streambed[X > +602 m] == 0)
+      3. Direct d_norm = 1.0 wet-shoreline multi-octave width perturbation (±18%-28%) &
+         curvature-driven asymmetric cross-sections (shallow 18-55 cm inner cobble point-bars
+         across [0.42, 1.00] * W_inner while keeping exact d = 0 centerline >= 175 cm across
+         X in [-1250, +575] m vs steeper 2.35 m outer cut-banks)
+      4. C1 quadratic poly_smin (k_smin = 22.0 m) Natural Pool confluence (0 V-cusp triangles)
+      5. Dogleg southern gorge valley floor following X = -686 -> -1260 m canyon S-bend
+      6. Locked DEC-043/DEC-044 buildable clearing flatness guard gated against d_water >= 18.0 m
+         and (1.0 - flat_guard) (mean <= 4.5 deg, p95 <= 6.0 deg, LINT-ART-10)
 
 Conforms to:
   - Content/Data/ValleyBounds.json (DEC-043: 2521x2521, 100 cm spacing, ZScale=100)
   - ArtSource/Terrain/HomeValley.vars.json & ArtSource/Terrain/HomeValley.terrain
-  - docs/specs/v0.1.4-technical-spec.md (PC-01, DEC-055 Family 1 Option A, DEC-065)
+  - docs/specs/v0.1.5-technical-spec.md (PD-01, PD-02, DEC-055 Family 1 Option A, DEC-073, DEC-074)
 """
 
 from __future__ import annotations
@@ -49,10 +53,22 @@ import numpy as np
 from PIL import Image, ImageDraw
 from scipy.ndimage import gaussian_filter, map_coordinates
 
-_DCC_TOOLS_DIR = Path(__file__).resolve().parents[1] / "dcc"
-if str(_DCC_TOOLS_DIR) not in sys.path:
-    sys.path.insert(0, str(_DCC_TOOLS_DIR))
+_TOOLS_DIR = Path(__file__).resolve().parents[1]
+_DCC_TOOLS_DIR = _TOOLS_DIR / "dcc"
+for _p in (_TOOLS_DIR, _DCC_TOOLS_DIR):
+    if str(_p) not in sys.path:
+        sys.path.insert(0, str(_p))
 from dcc_env import load_env_local  # noqa: E402
+from terrain_spline import (  # noqa: E402
+    DEFAULT_CURVATURE_REF_RADIUS_M,
+    DEFAULT_KS_MIN_M,
+    DEFAULT_POOL_MEAN_RADIUS_M,
+    DEFAULT_SPRINGHEAD_LATERAL_EXTRA_M,
+    DEFAULT_SPRINGHEAD_UPSTREAM_SEMI_M,
+    catmull_rom_samples,
+    compute_sinuosity_index,
+    evaluate_perturbed_channel,
+)
 
 TERRAIN_MASKS_V011: Tuple[str, ...] = (
     "T_HomeValley_Mask_Meadow.png",
@@ -247,28 +263,16 @@ def gabor_karst_ridges_2d(
     return np.clip(field / np.float32(p98), -1.0, 1.0)
 
 
-def _sample_catmull_rom_np(waypoints: List[List[float]], samples_per_seg: int) -> np.ndarray:
-    """Evaluate Catmull-Rom polyline waypoints into dense float32 array (bit-exact)."""
-    pts = np.asarray(waypoints, dtype=np.float64)
-    dense_list = []
-    n = len(pts)
-    for i in range(n - 1):
-        p0 = pts[max(0, i - 1)]
-        p1 = pts[i]
-        p2 = pts[i + 1]
-        p3 = pts[min(n - 1, i + 2)]
-        t_vals = np.linspace(0.0, 1.0, samples_per_seg, endpoint=(i == n - 2))
-        for t in t_vals:
-            t2 = t * t
-            t3 = t2 * t
-            val = 0.5 * (
-                (2.0 * p1)
-                + (-p0 + p2) * t
-                + (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3) * t2
-                + (-p0 + 3.0 * p1 - 3.0 * p2 + p3) * t3
-            )
-            dense_list.append(val)
-    return np.asarray(dense_list, dtype=np.float32)
+def poly_smin_np(
+    d_p: np.ndarray,
+    d_s: np.ndarray,
+    k_smin: float = DEFAULT_KS_MIN_M,
+) -> Tuple[np.ndarray, np.ndarray]:
+    """Vectorized C1 quadratic smooth-minimum matching tools/terrain_spline.py poly_smin_with_blend."""
+    k32 = np.float32(k_smin)
+    h = np.clip(np.float32(0.5) + (d_p - d_s) / (np.float32(2.0) * k32), np.float32(0.0), np.float32(1.0))
+    d_water = d_p * (np.float32(1.0) - h) + d_s * h - k32 * h * (np.float32(1.0) - h)
+    return d_water.astype(np.float32), h.astype(np.float32)
 
 
 def smoothstep(edge0: float, edge1: float, x: np.ndarray) -> np.ndarray:
@@ -276,39 +280,144 @@ def smoothstep(edge0: float, edge1: float, x: np.ndarray) -> np.ndarray:
     return t * t * (np.float32(3.0) - np.float32(2.0) * t)
 
 
-def sample_polyline_field(
+def sample_fluvial_channel_field(
     world_x: np.ndarray,
     world_y: np.ndarray,
-    waypoints: List[List[float]],
+    vars_cfg: Dict[str, object],
     samples_per_seg: int = 16,
-) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """Compute distance to stream centerline, interpolated Z, and local half-width."""
-    dense = _sample_catmull_rom_np(waypoints, samples_per_seg)
+) -> Dict[str, np.ndarray]:
+    """Vectorized evaluation of tools/terrain_spline.py meandering channel, springhead pocket & poly_smin pool SDF."""
+    waypoints = vars_cfg["streamWaypointsMeters"]
+    pool_cfg = vars_cfg["naturalPoolMeters"]
+    trough_cfg = vars_cfg.get("streamTroughMeters", {})
+    spring_cfg = vars_cfg.get("springheadGrottoMeters", {})
+    seed = int(vars_cfg.get("seed", 20260101))
+    r_ref_m = float(trough_cfg.get("curvatureRefRadiusM", DEFAULT_CURVATURE_REF_RADIUS_M))
 
-    best_dist2 = np.full(world_x.shape, 1e18, dtype=np.float32)
-    best_z = np.zeros(world_x.shape, dtype=np.float32)
-    best_w = np.full(world_x.shape, 15.0, dtype=np.float32)
+    channel = evaluate_perturbed_channel(
+        waypoints,
+        samples_per_seg=samples_per_seg,
+        pool_cfg=pool_cfg,
+        seed=seed,
+        r_ref_m=r_ref_m,
+    )
 
-    for i in range(len(dense) - 1):
-        ax, ay, az, aw = dense[i]
-        bx, by, bz, bw = dense[i + 1]
-        vx = bx - ax
-        vy = by - ay
-        seg_len2 = vx * vx + vy * vy + 1e-6
-        proj = ((world_x - ax) * vx + (world_y - ay) * vy) / seg_len2
-        proj = np.clip(proj, 0.0, 1.0)
-        cx = ax + proj * vx
-        cy = ay + proj * vy
-        dx = world_x - cx
-        dy = world_y - cy
+    shape = world_x.shape
+    best_dist2 = np.full(shape, 1e18, dtype=np.float32)
+    best_z = np.zeros(shape, dtype=np.float32)
+    best_base_w = np.full(shape, 15.0, dtype=np.float32)
+    best_w_left = np.full(shape, 15.0, dtype=np.float32)
+    best_w_right = np.full(shape, 15.0, dtype=np.float32)
+    best_kappa = np.zeros(shape, dtype=np.float32)
+    best_signed_lat = np.zeros(shape, dtype=np.float32)
+    best_s = np.zeros(shape, dtype=np.float32)
+
+    for i in range(len(channel) - 1):
+        a = channel[i]
+        b = channel[i + 1]
+        ax = np.float32(a["x"])
+        ay = np.float32(a["y"])
+        vx = np.float32(b["x"] - a["x"])
+        vy = np.float32(b["y"] - a["y"])
+        seg_len2 = vx * vx + vy * vy + np.float32(1e-6)
+        proj = np.clip(((world_x - ax) * vx + (world_y - ay) * vy) / seg_len2, np.float32(0.0), np.float32(1.0))
+        dx = world_x - (ax + proj * vx)
+        dy = world_y - (ay + proj * vy)
         d2 = dx * dx + dy * dy
         mask = d2 < best_dist2
         if np.any(mask):
+            p_m = proj[mask]
+            om = np.float32(1.0) - p_m
             best_dist2[mask] = d2[mask]
-            best_z[mask] = az + proj[mask] * (bz - az)
-            best_w[mask] = aw + proj[mask] * (bw - aw)
+            best_z[mask] = np.float32(a["z"]) * om + np.float32(b["z"]) * p_m
+            best_base_w[mask] = np.float32(a["base_half_w"]) * om + np.float32(b["base_half_w"]) * p_m
+            best_w_left[mask] = np.float32(a["w_left"]) * om + np.float32(b["w_left"]) * p_m
+            best_w_right[mask] = np.float32(a["w_right"]) * om + np.float32(b["w_right"]) * p_m
+            best_kappa[mask] = np.float32(a["kappa_norm"]) * om + np.float32(b["kappa_norm"]) * p_m
+            best_s[mask] = np.float32(a["s"]) * om + np.float32(b["s"]) * p_m
+            rx_m = np.float32(a["rx"]) * om + np.float32(b["rx"]) * p_m
+            ry_m = np.float32(a["ry"]) * om + np.float32(b["ry"]) * p_m
+            rlen_m = np.maximum(np.sqrt(rx_m * rx_m + ry_m * ry_m), np.float32(1e-6))
+            best_signed_lat[mask] = (dx[mask] * rx_m + dy[mask] * ry_m) / rlen_m
 
-    return np.sqrt(best_dist2), best_z, best_w
+    stream_dist = np.sqrt(best_dist2).astype(np.float32)
+    stream_half_w = np.maximum(
+        np.where(best_signed_lat >= np.float32(0.0), best_w_right, best_w_left),
+        np.float32(1.0),
+    ).astype(np.float32)
+    d_norm = (stream_dist / stream_half_w).astype(np.float32)
+    d_stream = (stream_dist - stream_half_w).astype(np.float32)
+
+    # Closed 14.0 m radial semi-elliptical NE springhead grotto pocket upstream of X = +585.0 m
+    sx0 = float(spring_cfg.get("centerX", channel[0]["x"]))
+    sy0 = float(spring_cfg.get("centerY", channel[0]["y"]))
+    w0 = float(channel[0]["base_half_w"])
+    up_semi = float(spring_cfg.get("upstreamSemiAxisM", DEFAULT_SPRINGHEAD_UPSTREAM_SEMI_M))
+    lat_semi = max(w0 + float(spring_cfg.get("lateralExtraM", DEFAULT_SPRINGHEAD_LATERAL_EXTRA_M)), 1.0)
+    dx_sp_raw = world_x - np.float32(sx0)
+    dy_sp_raw = world_y - np.float32(sy0)
+    dx_sp_n = np.where(
+        world_x >= np.float32(sx0),
+        dx_sp_raw / np.float32(up_semi),
+        (-dx_sp_raw) / np.float32(lat_semi),
+    )
+    dy_sp_n = dy_sp_raw / np.float32(lat_semi)
+    d_spring_norm = np.sqrt(dx_sp_n * dx_sp_n + dy_sp_n * dy_sp_n).astype(np.float32)
+    euclid_sp = np.sqrt(dx_sp_raw * dx_sp_raw + dy_sp_raw * dy_sp_raw).astype(np.float32)
+    r_scale_sp = np.where(d_spring_norm > np.float32(1e-5), euclid_sp / np.maximum(d_spring_norm, np.float32(1e-5)), np.float32(lat_semi))
+    d_spring_signed = ((d_spring_norm - np.float32(1.0)) * r_scale_sp).astype(np.float32)
+    in_spring_box = (world_x >= np.float32(sx0 - 6.0)) & (np.abs(dy_sp_raw) <= np.float32(30.0))
+    d_stream_u, _ = poly_smin_np(d_stream, d_spring_signed, k_smin=2.5)
+    d_stream = np.where(in_spring_box, d_stream_u, d_stream).astype(np.float32)
+    d_norm = np.where(in_spring_box, np.minimum(d_norm, d_spring_norm), d_norm).astype(np.float32)
+
+    # Natural Pool organic ellipse + C1 quadratic poly_smin (k_smin = 22.0 m) confluence
+    px0 = float(pool_cfg["centerX"])
+    py0 = float(pool_cfg["centerY"])
+    prx = float(pool_cfg["radiusX"])
+    pry = float(pool_cfg["radiusY"])
+    pang = math.radians(float(pool_cfg["rotationDeg"]))
+    mean_r_pool = float(pool_cfg.get("meanRadiusM", DEFAULT_POOL_MEAN_RADIUS_M))
+    k_smin = float(pool_cfg.get("confluenceSminRadiusM", DEFAULT_KS_MIN_M))
+    pool_water_z = float(pool_cfg["waterSurfaceZ"])
+    level_r_in = float(pool_cfg.get("levelRadiusMax", 1.25))
+
+    cp, sp = np.float32(math.cos(pang)), np.float32(math.sin(pang))
+    dxp = world_x - np.float32(px0)
+    dyp = world_y - np.float32(py0)
+    rxp = dxp * cp - dyp * sp
+    ryp = dxp * sp + dyp * cp
+    pool_ang = np.arctan2(ryp / np.float32(pry), rxp / np.float32(prx))
+    pool_wobble = (
+        np.float32(1.0)
+        + np.float32(0.05) * np.sin(pool_ang * np.float32(3.0) + np.float32(0.5))
+        + np.float32(0.03) * np.cos(pool_ang * np.float32(5.0) - np.float32(0.8))
+    )
+    pool_r = (np.sqrt((rxp / np.float32(prx)) ** 2 + (ryp / np.float32(pry)) ** 2) / pool_wobble).astype(np.float32)
+    d_pool = ((pool_r - np.float32(1.0)) * np.float32(mean_r_pool)).astype(np.float32)
+
+    d_water, h_smin = poly_smin_np(d_pool, d_stream, k_smin=k_smin)
+
+    # Coplanar 4.000 m water surface leveling across pool_r <= 1.25 (matching terrain_spline.py)
+    pool_lvl_w = np.float32(1.0) - smoothstep(level_r_in, level_r_in + 0.30, pool_r)
+    water_z_eff = (best_z * (np.float32(1.0) - pool_lvl_w) + np.float32(pool_water_z) * pool_lvl_w).astype(np.float32)
+
+    return {
+        "stream_dist": stream_dist,
+        "signed_lat": best_signed_lat,
+        "stream_z": water_z_eff,
+        "stream_base_hw": best_base_w,
+        "stream_half_w": stream_half_w,
+        "kappa_norm": best_kappa,
+        "stream_s": best_s,
+        "d_norm": d_norm,
+        "d_stream": d_stream,
+        "d_spring_norm": d_spring_norm,
+        "pool_r": pool_r,
+        "d_pool": d_pool,
+        "d_water": d_water,
+        "h_smin": h_smin,
+    }
 
 
 # ---------------------------------------------------------------------------
@@ -335,7 +444,24 @@ def evaluate_valley_layout(
     org_x = simplex_fbm_2d(world_x, world_y, [(310.0, 0.55), (135.0, 0.30), (62.0, 0.15)], seed + 41)
     org_y = simplex_fbm_2d(world_x, world_y, [(310.0, 0.55), (135.0, 0.30), (62.0, 0.15)], seed + 59)
 
-    # 1. Outer Mountain Amphitheater Rim Masks
+    # 1. Stream, NE Springhead Grotto Pocket & C1 poly_smin Natural Pool SDF (shared tools/terrain_spline.py)
+    fluvial = sample_fluvial_channel_field(world_x, world_y, vars_cfg, samples_per_seg=16)
+    stream_dist = fluvial["stream_dist"]
+    signed_lat = fluvial["signed_lat"]
+    stream_z = fluvial["stream_z"]
+    stream_base_hw = fluvial["stream_base_hw"]
+    stream_half_w = fluvial["stream_half_w"]
+    kappa_norm = fluvial["kappa_norm"]
+    stream_s = fluvial["stream_s"]
+    d_norm = fluvial["d_norm"]
+    d_stream = fluvial["d_stream"]
+    d_spring_norm = fluvial["d_spring_norm"]
+    pool_r = fluvial["pool_r"]
+    d_pool = fluvial["d_pool"]
+    d_water = fluvial["d_water"]
+    h_smin = fluvial["h_smin"]
+
+    # 2. Outer Mountain Amphitheater Rim Masks & Dogleg Southern Gorge Canyon
     warp_x = world_x + np.float32(105.0) * macro_noise
     warp_y = world_y + np.float32(105.0) * warp_y_noise
     r_ellip = np.sqrt((warp_x / np.float32(725.0)) ** 2 + (warp_y / np.float32(735.0)) ** 2)
@@ -343,12 +469,13 @@ def evaluate_valley_layout(
 
     ne_escarpment = smoothstep(230.0, 790.0, world_x) * smoothstep(150.0, 740.0, world_y)
     north_wall = smoothstep(540.0, 1020.0, world_x)
-    south_gorge_y = np.float32(330.0) + np.clip((-world_x - np.float32(600.0)) * np.float32(0.22), 0.0, 160.0)
-    south_gorge = smoothstep(-480.0, -760.0, world_x) * (
-        np.float32(1.0) - smoothstep(70.0, 290.0, np.abs(world_y - south_gorge_y))
+    # Southern gorge valley floor follows the X = -686 -> -856 -> -1046 -> -1260 m dogleg canyon S-bend,
+    # keeping overlapping eastern & western karst canyon spurs high to screen the -1260 m map boundary.
+    south_gorge = smoothstep(-460.0, -720.0, world_x) * (
+        np.float32(1.0) - smoothstep(48.0, 175.0, stream_dist)
     )
 
-    # 2. Upper Sect Ground — NW Terraced Plateau (Lower 52m / Upper 80m) with organic kidney-arc contour
+    # 3. Upper Sect Ground — NW Terraced Plateau (Lower 52m / Upper 80m) with organic kidney-arc contour
     # Domain-warped strongly along hillside contours so benches blend organically into karst mountain spurs
     bx_w = world_x + np.float32(62.0) * org_x + np.float32(28.0) * macro_noise
     by_w = world_y + np.float32(62.0) * org_y + np.float32(28.0) * warp_y_noise
@@ -366,49 +493,26 @@ def evaluate_valley_layout(
     dy_ub = (ub_dx0 * sa + ub_dy0 * ca) / np.float32(220.0)
     upper_bench_mask = np.float32(1.0) - smoothstep(0.64, 1.04, np.sqrt(dx_ub * dx_ub + dy_ub * dy_ub))
 
-    # 3. Future Village Clearing (0-15m SW/West-Central broad organic buildable meadow floor)
+    # 4. Future Village Clearing (0-15m SW/West-Central broad organic buildable meadow floor)
     dx_vc = (world_x + np.float32(250.0) + np.float32(55.0) * org_x + np.float32(22.0) * macro_noise) / np.float32(350.0)
     dy_vc = (world_y + np.float32(245.0) + np.float32(55.0) * org_y + np.float32(22.0) * warp_y_noise) / np.float32(325.0)
     village_mask = np.float32(1.0) - smoothstep(0.66, 1.08, np.sqrt(dx_vc * dx_vc + dy_vc * dy_vc))
     village_mask *= np.float32(1.0) - smoothstep(0.15, 0.65, lower_bench_mask)
 
-    # 4. East Poolside Meadow (0-15m SE/East organic flat buildable meadow beside Natural Pool)
+    # 5. East Poolside Meadow (0-15m SE/East organic flat buildable meadow beside Natural Pool)
     dx_em = (world_x + np.float32(265.0) + np.float32(48.0) * org_x + np.float32(20.0) * macro_noise) / np.float32(310.0)
     dy_em = (world_y - np.float32(435.0) + np.float32(48.0) * org_y + np.float32(20.0) * warp_y_noise) / np.float32(220.0)
     east_meadow_mask = np.float32(1.0) - smoothstep(0.64, 1.06, np.sqrt(dx_em * dx_em + dy_em * dy_em))
 
-    # 5. Mid-valley woodland knoll between stream & East Poolside Meadow
+    # 6. Mid-valley woodland knoll between stream & East Poolside Meadow
     dx_kn = (world_x - np.float32(35.0) + np.float32(32.0) * org_x) / np.float32(175.0)
     dy_kn = (world_y - np.float32(290.0) + np.float32(32.0) * org_y) / np.float32(165.0)
     knoll_mask = np.float32(1.0) - smoothstep(0.45, 1.0, np.sqrt(dx_kn * dx_kn + dy_kn * dy_kn))
 
-    # 6. Stream & Natural Pool fields (matching build_water_meshes.py 100%)
-    stream_dist, stream_z, stream_half_w = sample_polyline_field(
-        world_x, world_y, vars_cfg["streamWaypointsMeters"]
-    )
-    d_norm = stream_dist / np.maximum(stream_half_w, np.float32(1.0))
-
-    pool_cfg = vars_cfg["naturalPoolMeters"]
-    px0 = float(pool_cfg["centerX"])
-    py0 = float(pool_cfg["centerY"])
-    prx = float(pool_cfg["radiusX"])
-    pry = float(pool_cfg["radiusY"])
-    pang = math.radians(float(pool_cfg["rotationDeg"]))
-    cp, sp = np.float32(math.cos(pang)), np.float32(math.sin(pang))
-    dxp = world_x - np.float32(px0)
-    dyp = world_y - np.float32(py0)
-    rxp = dxp * cp - dyp * sp
-    ryp = dxp * sp + dyp * cp
-    pool_ang = np.arctan2(ryp / np.float32(pry), rxp / np.float32(prx))
-    pool_wobble = (
-        np.float32(1.0)
-        + np.float32(0.05) * np.sin(pool_ang * np.float32(3.0) + np.float32(0.5))
-        + np.float32(0.03) * np.cos(pool_ang * np.float32(5.0) - np.float32(0.8))
-    )
-    pool_r = np.sqrt((rxp / np.float32(prx)) ** 2 + (ryp / np.float32(pry)) ** 2) / pool_wobble
-
-    # Clearing & waterway protection envelope: strictly protects buildable interior flats & channel banks
-    # while leaving bench risers & outer mountain amphitheater walls open to natural dendritic ravine notching
+    # Clearing & waterway protection envelope (gated against signed d_water >= 18.0 m per DEC-074):
+    # strictly protects buildable interior flats & channel banks while leaving outer mountain walls open to erosion
+    clearing_margin_m = float(vars_cfg.get("streamTroughMeters", {}).get("clearingMarginM", 18.0))
+    clearing_water_gate = smoothstep(clearing_margin_m - 4.0, clearing_margin_m + 6.0, d_water)
     bench_core_protect = np.maximum(
         smoothstep(0.35, 0.78, lower_bench_mask) * (np.float32(1.0) - smoothstep(0.10, 0.45, upper_bench_mask)),
         smoothstep(0.35, 0.78, upper_bench_mask),
@@ -416,11 +520,10 @@ def evaluate_valley_layout(
     protect_mask = np.clip(
         np.maximum.reduce(
             [
-                smoothstep(0.32, 0.76, village_mask),
-                smoothstep(0.32, 0.76, east_meadow_mask),
+                smoothstep(0.32, 0.76, village_mask) * clearing_water_gate,
+                smoothstep(0.32, 0.76, east_meadow_mask) * clearing_water_gate,
                 bench_core_protect,
-                np.float32(1.0) - smoothstep(0.85, 1.75, d_norm),
-                np.float32(1.0) - smoothstep(0.85, 1.45, pool_r),
+                np.float32(1.0) - smoothstep(-2.0, clearing_margin_m + 4.0, d_water),
             ]
         ),
         0.0,
@@ -440,10 +543,19 @@ def evaluate_valley_layout(
         "east_meadow_mask": east_meadow_mask,
         "knoll_mask": knoll_mask,
         "stream_dist": stream_dist,
+        "signed_lat": signed_lat,
         "stream_z": stream_z,
+        "stream_base_hw": stream_base_hw,
         "stream_half_w": stream_half_w,
+        "kappa_norm": kappa_norm,
+        "stream_s": stream_s,
         "d_norm": d_norm,
+        "d_stream": d_stream,
+        "d_spring_norm": d_spring_norm,
         "pool_r": pool_r,
+        "d_pool": d_pool,
+        "d_water": d_water,
+        "h_smin": h_smin,
         "protect_mask": protect_mask,
     }
 
@@ -520,6 +632,9 @@ def synthesize_base_valley_elevation(
     height_m += knoll_mask * (np.float32(17.5) + np.float32(9.5) * ridge_mf)
 
     # Broad natural mountain flank supporting the upper NE descending stream (prevents aqueduct embankment wall)
+    spring_x0 = float(vars_cfg.get("springheadGrottoMeters", {}).get("centerX", 585.0))
+    spring_cutoff_x = float(vars_cfg.get("springheadGrottoMeters", {}).get("zeroMaskCutoffXM", 602.0))
+    upstream_cap_gate = np.float32(1.0) - smoothstep(spring_x0 + 4.0, spring_cutoff_x, world_x)
     upper_flank_need = smoothstep(13.0, 28.0, stream_z)
     broad_flank_w = (np.float32(1.0) - smoothstep(18.0, 290.0, stream_dist)) * upper_flank_need
     flank_target = stream_z + np.float32(5.5) + np.float32(7.0) * macro_noise + np.float32(8.0) * ridge_mf
@@ -530,10 +645,17 @@ def synthesize_base_valley_elevation(
         + np.minimum(height_m, flank_target) * (np.float32(0.65) * flat_guard * broad_flank_w)
     )
 
-    # Pre-carve broad organic V-shaped valley ravine around upper/mid stream before dendritic erosion
+    # Pre-carve broad organic V-shaped valley ravine around upper/mid stream before dendritic erosion,
+    # strictly gated by (1.0 - flat_guard) and upstream_cap_gate so neither flat clearings nor the
+    # karst wall upstream of the closed +585 m NE springhead pocket are trenched (DEC-074).
+    d_water = layout["d_water"]
+    clearing_margin_m = float(vars_cfg.get("streamTroughMeters", {}).get("clearingMarginM", 18.0))
     ravine_wobble = np.float32(1.0) + np.float32(0.14) * macro_noise
     d_ravine = d_norm / np.maximum(ravine_wobble, np.float32(0.72))
-    corridor_t = np.float32(1.0) - smoothstep(1.10, 5.40, d_ravine)
+    corridor_t = (np.float32(1.0) - smoothstep(1.10, 5.40, d_ravine)) * upstream_cap_gate
+    # Keep ravine slopes strictly clear of locked DEC-043/DEC-044 clearing cores (d_water >= 18 m)
+    clearing_ravine_suppress = flat_guard * smoothstep(clearing_margin_m - 6.0, clearing_margin_m + 2.0, d_water)
+    corridor_t *= np.float32(1.0) - clearing_ravine_suppress
     ravine_profile = stream_z + np.float32(2.2) + np.maximum(d_norm - np.float32(1.0), np.float32(0.0)) * stream_half_w * np.float32(0.28)
     corridor_target = np.minimum(height_m, ravine_profile)
     height_m = height_m * (np.float32(1.0) - corridor_t * np.float32(0.94)) + corridor_target * (corridor_t * np.float32(0.94))
@@ -1205,7 +1327,7 @@ def run_multigrid_dendritic_erosion(
 
         layout = evaluate_valley_layout(world_x, world_y, vars_cfg, seed)
         protect = layout["protect_mask"]
-        sink_mask = (layout["d_norm"] <= np.float32(0.65)) | (layout["pool_r"] <= np.float32(0.85))
+        sink_mask = layout["d_water"] <= np.float32(-2.0)
         lvl_rng = np.random.default_rng(seed + 1009 * (lvl_idx + 1))
 
         if height_m is None:
@@ -1399,9 +1521,10 @@ def generate_stream_flowmap(
     dinf_dir_x: Optional[np.ndarray] = None,
     dinf_dir_y: Optional[np.ndarray] = None,
     size: int = 1024,
+    seed: int = 20260101,
 ) -> None:
-    """Bake world-aligned 2D FlowMap (R=flowU, G=flowV, B=speed) from spline + D-inf watershed inflow."""
-    dense = _sample_catmull_rom_np(waypoints, samples_per_seg=16)
+    """Bake world-aligned 2D FlowMap (R=flowU, G=flowV, B=speed) from 18-waypoint meandering PCHIP spline + D-inf."""
+    channel = evaluate_perturbed_channel(waypoints, samples_per_seg=18, pool_cfg=pool_cfg, seed=seed)
 
     coords = np.linspace(-half_extent_m, half_extent_m, size, dtype=np.float32)
     wy, wx = np.meshgrid(coords, coords, indexing="ij")
@@ -1411,13 +1534,15 @@ def generate_stream_flowmap(
     flow_y = np.full((size, size), 0.39, dtype=np.float32)
     speed = np.full((size, size), 0.55, dtype=np.float32)
 
-    for i in range(len(dense) - 1):
-        ax, ay, az, aw = dense[i]
-        bx, by, bz, bw = dense[i + 1]
+    for i in range(len(channel) - 1):
+        a = channel[i]
+        b = channel[i + 1]
+        ax, ay, az, aw = float(a["x"]), float(a["y"]), float(a["z"]), float(a["base_half_w"])
+        bx, by, bz, bw = float(b["x"]), float(b["y"]), float(b["z"]), float(b["base_half_w"])
         vx, vy = bx - ax, by - ay
-        seg_len = max(math.hypot(float(vx), float(vy)), 1e-4)
+        seg_len = max(math.hypot(vx, vy), 1e-4)
         tx, ty = vx / seg_len, vy / seg_len
-        slope_spd = float(np.clip(0.45 + max(0.0, float(az - bz)) / max(seg_len * 0.25, 1.0), 0.35, 1.0))
+        slope_spd = float(np.clip(0.45 + max(0.0, az - bz) / max(seg_len * 0.25, 1.0), 0.35, 1.0))
         proj = np.clip(((wx - ax) * vx + (wy - ay) * vy) / (seg_len * seg_len), 0.0, 1.0)
         d2 = (wx - (ax + proj * vx)) ** 2 + (wy - (ay + proj * vy)) ** 2
         m = d2 < best_d2
@@ -1439,10 +1564,15 @@ def generate_stream_flowmap(
         flow_x = flow_x * (np.float32(1.0) - outer_w) + ddx * outer_w
         flow_y = flow_y * (np.float32(1.0) - outer_w) + ddy * outer_w
 
-    # Slow & gently swirl current inside Natural Pool basin
+    # Slow current gently inside organic rotated Natural Pool basin
     px0, py0 = float(pool_cfg["centerX"]), float(pool_cfg["centerY"])
     prx, pry = max(float(pool_cfg["radiusX"]), 1.0), max(float(pool_cfg["radiusY"]), 1.0)
-    pr = np.sqrt(((wx - px0) / prx) ** 2 + ((wy - py0) / pry) ** 2)
+    pang = math.radians(float(pool_cfg.get("rotationDeg", -22.0)))
+    cp, sp = np.float32(math.cos(pang)), np.float32(math.sin(pang))
+    dxp, dyp = wx - np.float32(px0), wy - np.float32(py0)
+    rxp = dxp * cp - dyp * sp
+    ryp = dxp * sp + dyp * cp
+    pr = np.sqrt((rxp / np.float32(prx)) ** 2 + (ryp / np.float32(pry)) ** 2)
     pool_w = np.float32(1.0) - smoothstep(0.65, 1.25, pr)
     speed = speed * (np.float32(1.0) - np.float32(0.52) * pool_w)
 
@@ -1562,10 +1692,16 @@ def generate_home_valley(
     village_mask = layout["village_mask"]
     east_meadow_mask = layout["east_meadow_mask"]
     stream_dist = layout["stream_dist"]
+    signed_lat = layout["signed_lat"]
     stream_z = layout["stream_z"]
     stream_half_w = layout["stream_half_w"]
+    kappa_norm = layout["kappa_norm"]
     d_norm = layout["d_norm"]
+    d_stream = layout["d_stream"]
     pool_r = layout["pool_r"]
+    d_pool = layout["d_pool"]
+    d_water = layout["d_water"]
+    h_smin = layout["h_smin"]
 
     flow_mask = aux["flow_mask"]
     cavity_mask = aux["cavity_mask"]
@@ -1580,108 +1716,150 @@ def generate_home_valley(
     pool_cfg = vars_cfg["naturalPoolMeters"]
     pool_water_z = float(pool_cfg["waterSurfaceZ"])
     pool_bed_depth = float(pool_cfg["bedDepth"])
+    spring_cfg = vars_cfg.get("springheadGrottoMeters", {})
+    spring_cutoff_x = float(spring_cfg.get("zeroMaskCutoffXM", 602.0))
 
-    # 2. Deep Smooth Stream Trough (>= 175 cm center depth everywhere), Shallow Cobble Shelves (0.25-0.85 m),
-    #    & Natural Pool Basin (>= 240 cm center depth) projected cleanly onto eroded 2521x2521 landscape
+    # 2. Unified C1 poly_smin Waterway Carving (PD-01 / PD-02 / DEC-074):
+    #    - Direct d_norm = 1.0 wet-shoreline perturbation (from tools/terrain_spline.py)
+    #    - Curvature-driven cross-section asymmetry: shallow 18-55 cm inner convex cobble point-bars
+    #      across [0.42, 1.00] * W_inner vs steeper 2.35 m outer cut-banks (shelf_band = 0.16 * W_outer)
+    #    - Exact d = 0 Catmull-Rom centerline >= 175 cm carved depth across full X in [-1250, +575] m
+    #    - C1 quadratic poly_smin (k_smin = 22.0 m) Natural Pool confluence with 0 V-cusp triangles
+    #    - Zero streambed trench carved upstream of closed +585 m NE karst springhead grotto pocket
     trough_cfg = vars_cfg.get("streamTroughMeters", {})
-    depth_min_m = float(trough_cfg.get("centerDepthMin", 1.82))
-    depth_max_m = float(trough_cfg.get("centerDepthMax", 2.15))
-    bank_rise_m = float(trough_cfg.get("bankRiseAboveWater", 1.85))
-    shelf_cfg = trough_cfg.get("shallowCobbleShelfMeters", {})
-    shelf_band_min_m = float(shelf_cfg.get("bandMinM", 3.5))
-    shelf_band_max_m = float(shelf_cfg.get("bandMaxM", 7.0))
-    shelf_depth_min_m = float(shelf_cfg.get("depthMinM", 0.25))
-    shelf_depth_max_m = float(shelf_cfg.get("depthMaxM", 0.85))
+    depth_min_m = float(trough_cfg.get("centerDepthMin", 1.95))
+    depth_max_m = float(trough_cfg.get("centerDepthMax", 2.25))
+    bank_rise_m = float(trough_cfg.get("bankRiseAboveWater", 1.95))
+    outer_cut_bank_rise_m = float(trough_cfg.get("outerCutBankRiseAboveWater", 2.35))
+    outer_shelf_frac = float(trough_cfg.get("outerShelfFraction", 0.16))
+    clearing_margin_m = float(trough_cfg.get("clearingMarginM", 18.0))
+    pb_cfg = trough_cfg.get("innerPointBarMeters", {})
+    pb_start_frac = float(pb_cfg.get("bandStartFrac", 0.42))
+    pb_depth_min_m = float(pb_cfg.get("depthMinM", 0.18))
+    pb_depth_max_m = float(pb_cfg.get("depthMaxM", 0.55))
 
-    # Level stream water elevation smoothly to Natural Pool Z (4.0 m) across pool confluence
-    pool_level_w = np.float32(1.0) - smoothstep(0.95, 1.48, pool_r)
-    stream_z_eff = stream_z * (np.float32(1.0) - pool_level_w) + np.float32(pool_water_z) * pool_level_w
-    stream_z_carve = np.minimum(stream_z, stream_z_eff)
+    # Water surface Z is already Fritsch-Carlson PCHIP monotone & coplanar 4.000 m across pool_r <= 1.25
+    water_z_eff = stream_z
 
-    lower_reach_t = np.float32(1.0) - smoothstep(8.0, 95.0, stream_z_eff)
-    stream_center_depth = np.float32(depth_min_m) + np.float32(depth_max_m - depth_min_m) * lower_reach_t
-
-    bank_wobble = np.float32(1.0) + np.float32(0.10) * macro_noise + np.float32(0.05) * detail_noise
-    d_norm_outer = np.where(d_norm <= 1.0, d_norm, np.float32(1.0) + (d_norm - np.float32(1.0)) / np.maximum(bank_wobble, np.float32(0.78)))
-
-    shelf_w_stream = np.clip(
-        np.float32(shelf_band_min_m) + np.float32(shelf_band_max_m - shelf_band_min_m) * lower_reach_t,
-        np.float32(shelf_band_min_m),
-        np.minimum(np.float32(shelf_band_max_m), stream_half_w * np.float32(0.42)),
+    lower_reach_t = np.float32(1.0) - smoothstep(8.0, 95.0, water_z_eff)
+    thalweg_depth = np.clip(
+        np.float32(depth_min_m)
+        + np.float32(depth_max_m - depth_min_m) * lower_reach_t
+        + np.float32(0.10) * np.abs(kappa_norm),
+        np.float32(depth_min_m),
+        np.float32(depth_max_m),
     )
-    dist_from_shore_s = np.maximum(stream_half_w - stream_dist, np.float32(0.0))
-    shelf_t_s = np.clip(dist_from_shore_s / np.maximum(shelf_w_stream, np.float32(1.0)), 0.0, 1.0)
-    deep_span_s = np.maximum(stream_half_w - shelf_w_stream, np.float32(2.0))
-    deep_t_s = np.clip((dist_from_shore_s - shelf_w_stream) / deep_span_s, 0.0, 1.0)
+
+    # Effective normalized radius inside the C1 poly_smin wet domain:
+    # Far from the pool, d_water == stream_dist - stream_half_w, so r_norm_u == stream_dist / stream_half_w exactly.
+    # Across flared pool confluence mouths, d_water < 0 pushes r_norm_u < 1.0 smoothly with zero V-cusp wedges!
+    r_norm_u = np.clip(np.float32(1.0) + d_water / np.maximum(stream_half_w, np.float32(1.0)), np.float32(0.0), np.float32(1.0))
+
+    # Curvature-driven inner convex point-bar vs outer concave cut-bank asymmetry
+    # R = (-ty, tx) matches build_water_meshes.py; kappa_norm > 0 bends toward R (R is inner convex side)
+    side_sign = np.where(signed_lat >= np.float32(0.0), np.float32(1.0), np.float32(-1.0))
+    asym_center_taper = smoothstep(0.0, 0.28, r_norm_u)
+    inner_bend = np.clip(side_sign * kappa_norm, np.float32(0.0), np.float32(1.0)) * asym_center_taper
+    outer_bend = np.clip(-side_sign * kappa_norm, np.float32(0.0), np.float32(1.0)) * asym_center_taper
+
+    # Shelf radial start fraction: 0.42 on inner convex point-bar, 0.70 straight, 0.84 (1 - 0.16) on outer cut-bank
+    straight_shelf_start = np.float32(0.70)
+    outer_shelf_start = np.float32(1.0 - outer_shelf_frac)
+    shelf_start = np.clip(
+        straight_shelf_start
+        - (straight_shelf_start - np.float32(pb_start_frac)) * inner_bend
+        + (outer_shelf_start - straight_shelf_start) * outer_bend,
+        np.float32(pb_start_frac),
+        outer_shelf_start,
+    )
+
+    u_shelf = np.clip((np.float32(1.0) - r_norm_u) / np.maximum(np.float32(1.0) - shelf_start, np.float32(0.08)), np.float32(0.0), np.float32(1.0))
+    u_deep = np.clip((shelf_start - r_norm_u) / np.maximum(shelf_start, np.float32(0.15)), np.float32(0.0), np.float32(1.0))
+
+    # Shallow 0.18-0.55 m cobble point-bar depth on inner convex bends; deeper steep drop on outer cut-banks
+    shelf_shore_d = np.float32(0.24) - np.float32(0.24 - pb_depth_min_m) * inner_bend + np.float32(0.08) * outer_bend
+    shelf_edge_d = np.float32(0.76) - np.float32(0.76 - pb_depth_max_m) * inner_bend + np.float32(0.22) * outer_bend
     shelf_depth_s = (
-        np.float32(shelf_depth_min_m) * smoothstep(0.0, 0.14, shelf_t_s)
-        + np.float32(shelf_depth_max_m - 0.07 - shelf_depth_min_m) * (smoothstep(0.08, 0.95, shelf_t_s) ** np.float32(0.85))
+        shelf_shore_d * smoothstep(0.0, 0.12, u_shelf)
+        + (shelf_edge_d - shelf_shore_d) * (smoothstep(0.06, 1.0, u_shelf) ** np.float32(0.85))
     )
-    channel_depth_s = shelf_depth_s + (stream_center_depth - shelf_depth_s) * smoothstep(0.0, 0.78, deep_t_s)
-    waterline_taper_s = np.float32(1.0) - smoothstep(0.965, 1.005, d_norm)
-    stream_bed_profile = stream_z_carve - channel_depth_s * waterline_taper_s
+    channel_depth_s = shelf_depth_s + (thalweg_depth - shelf_depth_s) * smoothstep(0.0, 0.82, u_deep)
 
-    stream_bank_min_z = stream_z_eff + np.float32(bank_rise_m) * (smoothstep(1.0, 1.75, d_norm) ** np.float32(0.72))
-    upper_slope_blend = smoothstep(1.00, 1.65, d_norm_outer)
-    natural_bank_z = stream_z_eff * (np.float32(1.0) - upper_slope_blend) + np.maximum(height_m, stream_bank_min_z) * upper_slope_blend
-    stream_channel_z = np.where(d_norm <= 1.0, stream_bed_profile, np.maximum(stream_bank_min_z, natural_bank_z))
-
-    # Pool cross-section with outer cobble/aquatic shelf & >= 240 cm center depth
-    pool_shelf_frac = np.float32(0.115)
-    pool_from_shore = np.clip((np.float32(1.0) - pool_r) / pool_shelf_frac, 0.0, 1.0)
-    pool_deep_t = np.clip((np.float32(1.0) - pool_shelf_frac - pool_r) / np.float32(1.0 - 0.115), 0.0, 1.0)
-    shelf_depth_p = (
-        np.float32(shelf_depth_min_m) * smoothstep(0.0, 0.16, pool_from_shore)
-        + np.float32(shelf_depth_max_m - 0.06 - shelf_depth_min_m) * (smoothstep(0.10, 0.95, pool_from_shore) ** np.float32(0.85))
-    )
-    basin_depth_p = shelf_depth_p + (np.float32(pool_bed_depth) - shelf_depth_p) * smoothstep(0.0, 0.72, pool_deep_t)
-    waterline_taper_p = np.float32(1.0) - smoothstep(0.975, 1.005, pool_r)
-    pool_bed_profile = np.float32(pool_water_z) - basin_depth_p * waterline_taper_p
-    pool_bank_rise = np.float32(pool_water_z) + np.float32(bank_rise_m + 0.15) * smoothstep(1.0, 1.48, pool_r)
-    pool_channel_z = np.where(pool_r <= 1.0, pool_bed_profile, pool_bank_rise)
-
-    in_stream_wet = d_norm <= 1.05
-    in_pool_wet = pool_r <= 1.05
-    stream_carve_w = np.float32(1.0) - smoothstep(1.22, 2.55, d_norm_outer)
-    pool_carve_w = np.float32(1.0) - smoothstep(1.25, 2.05, pool_r)
-
-    h_stream = np.maximum(height_m, stream_bank_min_z) * (np.float32(1.0) - stream_carve_w) + stream_channel_z * stream_carve_w
-    outer_restore = smoothstep(1.55, 2.45, d_norm_outer)
-    h_stream = h_stream * (np.float32(1.0) - outer_restore) + height_m * outer_restore
-
-    h_pool_floor = np.maximum(h_stream, pool_bank_rise)
-    outer_restore_p = smoothstep(1.42, 2.05, pool_r)
-    h_combined = (
-        (h_pool_floor * (np.float32(1.0) - pool_carve_w) + pool_channel_z * pool_carve_w) * (np.float32(1.0) - outer_restore_p)
-        + h_stream * outer_restore_p
+    # Flared C1 poly_smin Natural Pool & delta-mouth depth evaluated directly from inward_m = max(0, -d_water)
+    inward_m = np.maximum(-d_water, np.float32(0.0))
+    pool_basin_depth = (
+        np.float32(0.22) * smoothstep(0.0, 0.85, inward_m)
+        + np.float32(0.60) * smoothstep(0.55, 7.5, inward_m)
+        + np.float32(pool_bed_depth - 0.82) * smoothstep(7.0, 34.0, inward_m)
     )
 
-    wet_overlap = in_stream_wet & in_pool_wet
-    h_combined = np.where(wet_overlap, np.minimum(stream_bed_profile, pool_bed_profile), h_combined)
-    h_combined = np.where(d_norm <= 1.0, np.minimum(h_combined, stream_bed_profile), h_combined)
-    h_combined = np.where(pool_r <= 1.0, np.minimum(h_combined, pool_bed_profile), h_combined)
+    # Unified C1 bed profile across stream, flared poly_smin mouths, Natural Pool & closed NE springhead pocket
+    unified_bed_depth = pool_basin_depth * (np.float32(1.0) - h_smin) + channel_depth_s * h_smin
+    waterline_taper = np.float32(1.0) - smoothstep(-0.35, 0.05, d_water)
+    unified_bed_z = water_z_eff - unified_bed_depth * waterline_taper
+
+    # Asymmetric dry banks: 2.35 m steeper outer cut-banks vs gentler inner point-bar terraces;
+    # bank span scales cleanly with local channel half-width (narrow at NE springhead, broad at mid/lower river & pool)
+    bank_rise_stream = (
+        np.float32(bank_rise_m)
+        + np.float32(outer_cut_bank_rise_m - bank_rise_m) * outer_bend
+        - np.float32(0.32) * inner_bend
+    )
+    bank_rise_local = bank_rise_stream * h_smin + np.float32(bank_rise_m + 0.15) * (np.float32(1.0) - h_smin)
+    bank_span_m = np.clip(stream_half_w * np.float32(0.85), np.float32(5.5), np.float32(16.0)) * h_smin + np.float32(16.0) * (np.float32(1.0) - h_smin)
+
+    # Subtle outer-bank organic micro-variation strictly outside d_water > 0 (d_water == 0 shoreline stays exact!)
+    bank_wobble = np.float32(1.0) + np.float32(0.08) * macro_noise + np.float32(0.04) * detail_noise
+    d_bank_eff = np.where(d_water <= np.float32(0.0), d_water, d_water / np.maximum(bank_wobble, np.float32(0.80)))
+    bank_t = np.clip(d_bank_eff / np.maximum(bank_span_m, np.float32(4.0)), np.float32(0.0), np.float32(2.5))
+
+    bank_min_z = water_z_eff + bank_rise_local * (smoothstep(0.0, 1.0, bank_t) ** np.float32(0.74))
+    upper_slope_blend = smoothstep(0.0, 0.95, bank_t)
+    natural_bank_z = water_z_eff * (np.float32(1.0) - upper_slope_blend) + np.maximum(height_m, bank_min_z) * upper_slope_blend
+    channel_z = np.where(d_water <= np.float32(0.0), unified_bed_z, np.maximum(bank_min_z, natural_bank_z))
+
+    # Gate carving strictly inside bank envelope (zero dry trench upstream of closed NE springhead pocket!)
+    upstream_carve_gate = np.float32(1.0) - smoothstep(spring_cutoff_x - 3.0, spring_cutoff_x + 1.0, world_x)
+    carve_w = (np.float32(1.0) - smoothstep(0.25, 1.35, bank_t)) * upstream_carve_gate
+    h_combined = np.maximum(height_m, bank_min_z) * (np.float32(1.0) - carve_w) + channel_z * carve_w
+    outer_restore = smoothstep(0.80, 1.45, bank_t)
+    h_combined = h_combined * (np.float32(1.0) - outer_restore) + height_m * outer_restore
+    h_combined = np.where((d_water <= np.float32(0.0)) & (world_x <= np.float32(spring_cutoff_x)), np.minimum(h_combined, unified_bed_z), h_combined)
 
     # Localized shoreline smoothing strictly inside immediate bank ribbon (ZERO smoothing on mountain walls!)
-    waterway_smooth_mask = np.clip(
-        (np.float32(1.0) - smoothstep(1.25, 2.40, d_norm_outer)) + (np.float32(1.0) - smoothstep(1.20, 1.95, pool_r)),
-        0.0,
-        1.0,
-    )
-    h_bank_smooth = gaussian_filter(h_combined, sigma=1.4)
-    height_m = h_combined * (np.float32(1.0) - np.float32(0.65) * waterway_smooth_mask) + h_bank_smooth * (np.float32(0.65) * waterway_smooth_mask)
+    waterway_smooth_mask = (np.float32(1.0) - smoothstep(0.25, 1.30, bank_t)) * upstream_carve_gate
+    h_bank_smooth = gaussian_filter(h_combined, sigma=1.35)
+    height_m = h_combined * (np.float32(1.0) - np.float32(0.60) * waterway_smooth_mask) + h_bank_smooth * (np.float32(0.60) * waterway_smooth_mask)
 
-    # Strictly enforce >= 175 cm stream center depth & >= 240 cm pool center depth + zero interior pokes
-    height_m = np.where(d_norm <= 0.50, np.minimum(height_m, stream_bed_profile), height_m)
-    height_m = np.where(stream_dist <= 2.5, np.minimum(height_m, stream_z_carve - np.float32(1.85)), height_m)
-    height_m = np.where(pool_r <= 0.55, np.minimum(height_m, pool_bed_profile), height_m)
-    height_m = np.where(d_norm <= 0.94, np.minimum(height_m, stream_z_carve - np.float32(0.24)), height_m)
-    height_m = np.where(pool_r <= 0.94, np.minimum(height_m, np.float32(pool_water_z - 0.24)), height_m)
+    def _enforce_water_troughs(h_arr: np.ndarray) -> np.ndarray:
+        """Strictly enforce >= 175 cm centerline depth across [-1250, +575] m, >= 240 cm pool, and 0 interior pokes."""
+        out_h = np.where(
+            (d_water <= np.float32(-1.2)) & (world_x <= np.float32(spring_cutoff_x)),
+            np.minimum(h_arr, unified_bed_z),
+            h_arr,
+        )
+        # Preserve >= 188 cm carved depth along exact d = 0 Catmull-Rom centerline (even in narrow 3.2 m NE brook)
+        center_rad = np.minimum(np.float32(2.2), np.maximum(np.float32(1.25), stream_half_w * np.float32(0.32)))
+        out_h = np.where(
+            (stream_dist <= center_rad) & (world_x <= np.float32(586.0)),
+            np.minimum(out_h, water_z_eff - np.float32(1.90)),
+            out_h,
+        )
+        # Keep wet interior strictly submerged below water surface (zero terrain-water intersections)
+        out_h = np.where(
+            (d_water <= np.float32(-0.65)) & (world_x <= np.float32(spring_cutoff_x)),
+            np.minimum(out_h, water_z_eff - np.float32(0.18)),
+            out_h,
+        )
+        return out_h.astype(np.float32)
+
+    height_m = _enforce_water_troughs(height_m)
 
     # 3. Locked DEC-043 / DEC-044 Buildable Clearing Slope Guard (EC-20, LINT-ART-10)
-    # Relax micro-undulation strictly inside flat buildable clearing cores without touching steep risers or ravines
+    # Gated strictly against signed d_water >= 18.0 m so domain-warped clearings stay outside bank slopes
     gy_pre, gx_pre = np.gradient(height_m, spacing_m)
     slope_pre_deg = np.degrees(np.arctan(np.sqrt(gx_pre * gx_pre + gy_pre * gy_pre)))
-    dry_clearing_guard = smoothstep(1.30, 1.75, d_norm) * smoothstep(1.18, 1.48, pool_r)
+    dry_clearing_guard = smoothstep(clearing_margin_m - 3.0, clearing_margin_m + 6.0, d_water)
     bench_flat_core = (
         np.maximum(
             lower_bench_mask * (np.float32(1.0) - smoothstep(0.15, 0.55, upper_bench_mask)),
@@ -1700,11 +1878,7 @@ def generate_home_valley(
     height_m = height_m * (np.float32(1.0) - np.float32(0.72) * clearing_smooth_w) + h_clear_smooth * (np.float32(0.72) * clearing_smooth_w)
 
     # Re-enforce exact stream & pool troughs after clearing projection
-    height_m = np.where(d_norm <= 0.50, np.minimum(height_m, stream_bed_profile), height_m)
-    height_m = np.where(stream_dist <= 2.5, np.minimum(height_m, stream_z_carve - np.float32(1.85)), height_m)
-    height_m = np.where(pool_r <= 0.55, np.minimum(height_m, pool_bed_profile), height_m)
-    height_m = np.where(d_norm <= 0.94, np.minimum(height_m, stream_z_carve - np.float32(0.24)), height_m)
-    height_m = np.where(pool_r <= 0.94, np.minimum(height_m, np.float32(pool_water_z - 0.24)), height_m)
+    height_m = _enforce_water_troughs(height_m)
 
     # Clamp to physical envelope [-4 m, 240 m]
     height_m = np.clip(height_m, np.float32(-4.0), np.float32(240.0))
@@ -1722,21 +1896,15 @@ def generate_home_valley(
     biome_patch = np.float32(0.5) + np.float32(0.5) * simplex_fbm_2d(
         world_x, world_y, [(260.0, 0.48), (110.0, 0.32), (46.0, 0.20)], seed + 8011
     )
-    shore_jitter = np.float32(1.0) + np.float32(0.08) * macro_noise + np.float32(0.04) * detail_noise
 
-    # Streambed: strictly wet channel + minimal waterline cobble rim
-    upper_tight = smoothstep(14.0, 48.0, stream_z_eff)
-    sb_inner = stream_half_w * (np.float32(0.72) - np.float32(0.14) * upper_tight)
-    sb_outer = stream_half_w * (np.float32(1.04) - np.float32(0.14) * upper_tight) * shore_jitter
-    w_streambed = np.clip(
-        np.maximum(
-            np.float32(1.0) - smoothstep(sb_inner, sb_outer, stream_dist),
-            np.float32(1.0) - smoothstep(0.84, 1.05 * shore_jitter, pool_r),
-        ),
-        0.0,
-        1.0,
-    )
-    w_streambed *= np.float32(1.0) - smoothstep(stream_z_eff + np.float32(0.25), stream_z_eff + np.float32(0.95), height_m)
+    # Streambed: follows exact C1 poly_smin d_water shoreline + perturbed inner cobble point-bars;
+    # strictly ZERO upstream of closed +585 m NE karst springhead grotto pocket (Mask_Streambed[X > +602 m] == 0)
+    shore_cobble_m = np.float32(0.95) + np.float32(0.55) * macro_noise + np.float32(0.30) * detail_noise
+    shore_cobble_m += np.float32(1.4) * inner_bend * h_smin
+    w_streambed = np.float32(1.0) - smoothstep(-2.4, shore_cobble_m, d_water)
+    w_streambed *= np.float32(1.0) - smoothstep(water_z_eff + np.float32(0.28), water_z_eff + np.float32(1.00), height_m)
+    w_streambed *= np.float32(1.0) - smoothstep(spring_cutoff_x - 3.5, spring_cutoff_x - 0.5, world_x)
+    w_streambed = np.clip(w_streambed, 0.0, 1.0)
 
     # Rock: cleaved Jiangnan karst cliff faces (> 33 deg), sharp summit arêtes (> 192 m), and steep basal talus aprons
     # Keeps forested mid-slopes lush olive-emerald/woodland matching DEC-055 Option A
@@ -1751,7 +1919,7 @@ def generate_home_valley(
         0.0,
         1.0,
     )
-    stream_bank_guard = np.float32(1.0) - smoothstep(1.05, 2.25, d_norm)
+    stream_bank_guard = np.float32(1.0) - smoothstep(1.0, 14.0, d_water)
     w_rock *= np.float32(1.0) - stream_bank_guard * (np.float32(1.0) - smoothstep(40.0, 48.0, slope_deg))
     w_rock *= np.float32(1.0) - np.float32(0.90) * w_streambed
 
@@ -1775,8 +1943,8 @@ def generate_home_valley(
         * (np.float32(1.0) - np.float32(0.35) * flow_mask)
     )
     lush_stream_banks = (
-        smoothstep(0.92, 1.15, d_norm)
-        * (np.float32(1.0) - smoothstep(1.90, 3.60, d_norm))
+        smoothstep(-0.5, 3.5, d_water)
+        * (np.float32(1.0) - smoothstep(16.0, 44.0, d_water))
         * (np.float32(1.0) - smoothstep(28.0, 40.0, slope_deg))
         * np.float32(0.80)
     )
@@ -1819,11 +1987,16 @@ def generate_home_valley(
     w_rock = gaussian_filter(w_rock, sigma=0.9)
     w_woodland = gaussian_filter(w_woodland, sigma=1.1)
     w_streambed = gaussian_filter(w_streambed, sigma=0.8)
+    # Guarantee exact Mask_Streambed[X > +602 m] == 0 after anti-aliasing (PD-01 / LINT-ART-05)
+    w_streambed = np.where(world_x > np.float32(spring_cutoff_x), np.float32(0.0), w_streambed)
 
     w_stack = np.stack([w_meadow, w_bench, w_rock, w_woodland, w_streambed], axis=0)
     w_sum = np.maximum(np.sum(w_stack, axis=0, keepdims=True), np.float32(1e-6))
     w_norm = w_stack / w_sum
     masks_u8 = np.clip(np.round(w_norm * 255.0), 0, 255).astype(np.uint8)
+    # Self-assert zero streambed mask upstream of closed NE springhead grotto pocket
+    upstream_sb_max = int(masks_u8[4][world_x > np.float32(spring_cutoff_x)].max())
+    assert upstream_sb_max == 0, f"Expected Mask_Streambed[X > +{spring_cutoff_x} m] == 0, got max={upstream_sb_max}"
 
     # 5. Write 16-bit H16 and 5 Biome Masks
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -1849,8 +2022,11 @@ def generate_home_valley(
         Image.fromarray(masks_u8[idx], mode="L").save(output_dir / fname, format="PNG")
 
     # 6. Auxiliary Masks: ClearingTurf, Puddle, Flow, Cavity, Talus
+    # Gate dry_mask strictly against signed d_water >= 18.0 m so ClearingTurf >= 0.75 stays clear of bank slopes
     flat_slope_gate = np.float32(1.0) - smoothstep(4.2, 6.6, slope_deg)
-    dry_mask = smoothstep(1.22, 1.65, d_norm) * smoothstep(1.14, 1.42, pool_r) * (np.float32(1.0) - smoothstep(0.10, 0.35, w_streambed))
+    dry_mask = smoothstep(clearing_margin_m - 4.0, clearing_margin_m + 3.0, d_water) * (
+        np.float32(1.0) - smoothstep(0.10, 0.35, w_streambed)
+    )
     edge_organic = np.float32(0.88) + np.float32(0.24) * biome_patch
     village_clear = smoothstep(0.28, 0.72, village_mask * edge_organic) * (np.float32(1.0) - smoothstep(14.5, 20.0, height_m))
     east_clear = smoothstep(0.28, 0.72, east_meadow_mask * edge_organic) * (np.float32(1.0) - smoothstep(14.5, 20.0, height_m))
@@ -1865,6 +2041,7 @@ def generate_home_valley(
     clearing_turf_raw = np.maximum.reduce([village_clear, east_clear, bench_clear]) * flat_slope_gate * dry_mask
     clearing_turf_mask = np.clip(gaussian_filter(clearing_turf_raw, sigma=2.0), 0.0, 1.0)
     clearing_turf_mask *= np.float32(1.0) - smoothstep(5.2, 6.2, slope_deg)
+    clearing_turf_mask *= smoothstep(clearing_margin_m - 2.0, clearing_margin_m + 2.0, d_water)
     clearing_turf_mask = np.clip(clearing_turf_mask, 0.0, 1.0).astype(np.float32)
 
     puddle_patch = np.float32(0.5) + np.float32(0.5) * simplex_fbm_2d(
@@ -1896,7 +2073,7 @@ def generate_home_valley(
         aux_u8 = np.clip(np.round(aux_field * 255.0), 0, 255).astype(np.uint8)
         Image.fromarray(aux_u8, mode="L").save(output_dir / aux_name, format="PNG")
 
-    # 7. World-Aligned 2D Water FlowMap (1024x1024 RGB)
+    # 7. World-Aligned 2D Water FlowMap (1024x1024 RGB along 18-waypoint meandering spline)
     flowmap_out = output_dir / "T_Water_FlowMap.png"
     generate_stream_flowmap(
         vars_cfg["streamWaypointsMeters"],
@@ -1906,9 +2083,10 @@ def generate_home_valley(
         dinf_dir_x=dinf_dir_x,
         dinf_dir_y=dinf_dir_y,
         size=1024,
+        seed=seed,
     )
 
-    # 8. Quantitative Verification Telemetry (LINT-ART-05, LINT-ART-10, PC-01 Dendritic Ravines)
+    # 8. Quantitative Verification Telemetry & Self-Assertions (v0.1.5 LINT-ART-05, LINT-ART-10, DEC-074)
     # Reconstruct quantized meters exactly as UE5 & lint_art.py will read T_HomeValley_H16.png
     height_q_m = (height_u16.astype(np.float32) - np.float32(zero_u16)) / np.float32(units_per_m)
     gy_q, gx_q = np.gradient(height_q_m, spacing_m)
@@ -1919,55 +2097,80 @@ def generate_home_valley(
     clear_core = clearing_turf_mask >= 0.75
     clearing_mean_slope = float(slope_q_deg[clear_core].mean()) if np.any(clear_core) else 0.0
     clearing_p95_slope = float(np.percentile(slope_q_deg[clear_core], 95.0)) if np.any(clear_core) else 0.0
+    clearing_min_d_water = float(d_water[clear_core].min()) if np.any(clear_core) else 0.0
 
     gully_hp = height_q_m - gaussian_filter(height_q_m, sigma=8.0)
-    steep_gully_mask = (slope_q_deg > 16.0) & (clearing_turf_mask < 0.10) & (d_norm > 1.8) & (pool_r > 1.5)
+    steep_gully_mask = (slope_q_deg > 16.0) & (clearing_turf_mask < 0.10) & (d_water > 18.0)
     gully_relief_std_m = float(np.std(gully_hp[steep_gully_mask])) if np.any(steep_gully_mask) else 0.0
     gully_relief_p95_m = float(np.percentile(np.abs(gully_hp[steep_gully_mask]), 95.0)) if np.any(steep_gully_mask) else 0.0
 
     # Connected > 250 m dendritic ravine telemetry on outer mountain slopes (outside main stream channel)
-    outer_ravine_mask = (d_norm > 2.2) & (pool_r > 1.6) & (slope_q_deg > 14.0) & (flow_mask > 0.35)
+    outer_ravine_mask = (d_water > 24.0) & (slope_q_deg > 14.0) & (flow_mask > 0.35)
     ravine_paths = dinf_path_m[outer_ravine_mask] if np.any(outer_ravine_mask) else np.array([0.0], dtype=np.float32)
     max_ravine_len_m = float(ravine_paths.max())
     p95_ravine_len_m = float(np.percentile(ravine_paths, 95.0))
     long_ravine_px = int(np.sum(ravine_paths >= 250.0))
 
-    # Stream centerline, shallow cobble shelf & Natural Pool depth telemetry (matching lint_art.py)
-    dense_check = _sample_catmull_rom_np(vars_cfg["streamWaypointsMeters"], samples_per_seg=14)
+    # Full-span meandering spline SI, PCHIP monotonicity & exact d = 0 centerline carved depth (X in [-1250, +575] m)
+    dense_check = catmull_rom_samples(vars_cfg["streamWaypointsMeters"], samples_per_seg=20, pool_cfg=pool_cfg)
+    si_full = compute_sinuosity_index(dense_check)
+    si_upper_pool = compute_sinuosity_index(dense_check, x_min=-340.0, x_max=585.0)
+    pchip_uphill_steps = sum(
+        1 for idx in range(len(dense_check) - 1) if dense_check[idx + 1][2] > dense_check[idx][2] + 1e-9
+    )
+
     center_depths_cm_list: List[float] = []
     for wx_s, wy_s, wz_s, _hw_s in dense_check:
-        if -700.0 <= wx_s <= 560.0:
+        if -1250.0 <= wx_s <= 575.0:
             col_s = int(round(float(wx_s) + half_extent_m))
             row_s = int(round(float(wy_s) + half_extent_m))
             if 0 <= row_s < res and 0 <= col_s < res:
                 center_depths_cm_list.append((float(wz_s) - float(height_q_m[row_s, col_s])) * 100.0)
     center_depths_cm = np.asarray(center_depths_cm_list, dtype=np.float32)
 
-    shelf_band_mask = (
-        (dist_from_shore_s >= 1.5)
-        & (dist_from_shore_s <= shelf_w_stream)
-        & (world_x >= -700.0)
-        & (world_x <= 560.0)
-        & (pool_r > 1.05)
+    # Inner convex cobble point-bar depth telemetry across [0.42, 1.00] * W_inner
+    point_bar_mask = (
+        (inner_bend >= 0.45)
+        & (r_norm_u >= 0.42)
+        & (r_norm_u <= 0.94)
+        & (d_water <= -0.5)
+        & (h_smin >= 0.90)
+        & (world_x >= -1250.0)
+        & (world_x <= 575.0)
     )
-    shelf_depths_m = (stream_z_eff[shelf_band_mask] - height_q_m[shelf_band_mask]) if np.any(shelf_band_mask) else np.array([0.0])
+    point_bar_depths_m = (water_z_eff[point_bar_mask] - height_q_m[point_bar_mask]) if np.any(point_bar_mask) else np.array([0.0])
 
     pcol = int(round(float(pool_cfg["centerX"]) + half_extent_m))
     prow = int(round(float(pool_cfg["centerY"]) + half_extent_m))
     pool_patch = height_q_m[max(0, prow - 5) : min(res, prow + 6), max(0, pcol - 5) : min(res, pcol + 6)]
     pool_depth_cm = (pool_water_z - float(pool_patch.min())) * 100.0
 
-    # Zero terrain-water intersection check inside playable wet channel (d_norm <= 0.90) & pool (pool_r <= 0.90)
-    wet_stream_interior = (d_norm <= 0.90) & (world_x >= -700.0) & (world_x <= 560.0) & (pool_r > 1.0)
-    wet_pool_interior = pool_r <= 0.90
-    stream_pokes = int(np.sum(height_q_m[wet_stream_interior] >= stream_z_carve[wet_stream_interior] - 0.05))
-    pool_pokes = int(np.sum(height_q_m[wet_pool_interior] >= pool_water_z - 0.05))
+    # Zero terrain-water intersection check inside full-span wet interior (d_water <= -1.0 m)
+    wet_interior = (d_water <= -1.0) & (world_x >= -1250.0) & (world_x <= 585.0)
+    interior_pokes = int(np.sum(height_q_m[wet_interior] >= water_z_eff[wet_interior] - 0.05))
+
+    # v0.1.5 ARCH-002 deterministic self-assertions
+    assert si_full >= 1.18, f"SI full-valley {si_full:.4f} < 1.18"
+    assert si_upper_pool >= 1.18, f"SI upper-to-pool {si_upper_pool:.4f} < 1.18"
+    assert pchip_uphill_steps == 0, f"PCHIP monotonicity violated: {pchip_uphill_steps} uphill segments"
+    assert float(center_depths_cm.min()) >= 175.0, (
+        f"Full-span [-1250, +575] m d=0 centerline min depth {float(center_depths_cm.min()):.1f} cm < 175.0 cm"
+    )
+    assert pool_depth_cm >= 240.0, f"Natural Pool depth {pool_depth_cm:.1f} cm < 240.0 cm"
+    assert interior_pokes == 0, f"Detected {interior_pokes} interior terrain-water intersections"
+    assert clearing_mean_slope <= 4.5 and clearing_p95_slope <= 6.0, (
+        f"Clearing slope limits exceeded: mean={clearing_mean_slope:.2f} deg, p95={clearing_p95_slope:.2f} deg"
+    )
 
     playable_mask = (np.abs(world_x) <= 700.0) & (np.abs(world_y) <= 700.0)
     stats: Dict[str, object] = {
         "resolution": res,
         "seed": seed,
         "solver": solver_meta,
+        "sinuosity_index_full": round(float(si_full), 4),
+        "sinuosity_index_upper_to_pool": round(float(si_upper_pool), 4),
+        "pchip_uphill_segments": int(pchip_uphill_steps),
+        "upstream_streambed_mask_max_gt602m": upstream_sb_max,
         "height_min_m": round(float(height_q_m.min()), 2),
         "height_max_m": round(float(height_q_m.max()), 2),
         "playable_min_m": round(float(height_q_m[playable_mask].min()), 2),
@@ -1979,6 +2182,7 @@ def generate_home_valley(
         "clearing_turf_coverage_pct": round(float(clear_core.mean() * 100.0), 2),
         "clearing_mean_slope_deg": round(clearing_mean_slope, 2),
         "clearing_p95_slope_deg": round(clearing_p95_slope, 2),
+        "clearing_min_d_water_m": round(clearing_min_d_water, 2),
         "gully_relief_std_m": round(gully_relief_std_m, 3),
         "gully_relief_p95_m": round(gully_relief_p95_m, 3),
         "dendritic_ravine_max_length_m": round(max_ravine_len_m, 1),
@@ -1988,16 +2192,16 @@ def generate_home_valley(
         "puddle_coverage_pct": round(float((puddle_mask > 0.35).mean() * 100.0), 2),
         "steep_slope_fft_6_14m_ratio": round(float(fft_ratio), 3),
         "steep_slope_fft_peak_wavelength_m": round(float(fft_peak_wl), 2),
-        "stream_center_depth_min_cm": round(float(center_depths_cm.min()), 1),
-        "stream_center_depth_mean_cm": round(float(center_depths_cm.mean()), 1),
-        "stream_center_depth_max_cm": round(float(center_depths_cm.max()), 1),
-        "stream_cobble_shelf_mean_m": round(float(shelf_depths_m.mean()), 2),
-        "stream_cobble_shelf_p10_p90_m": [
-            round(float(np.percentile(shelf_depths_m, 10.0)), 2),
-            round(float(np.percentile(shelf_depths_m, 90.0)), 2),
+        "stream_center_depth_fullspan_min_cm": round(float(center_depths_cm.min()), 1),
+        "stream_center_depth_fullspan_mean_cm": round(float(center_depths_cm.mean()), 1),
+        "stream_center_depth_fullspan_max_cm": round(float(center_depths_cm.max()), 1),
+        "inner_point_bar_depth_mean_m": round(float(point_bar_depths_m.mean()), 2),
+        "inner_point_bar_depth_p10_p90_m": [
+            round(float(np.percentile(point_bar_depths_m, 10.0)), 2),
+            round(float(np.percentile(point_bar_depths_m, 90.0)), 2),
         ],
         "natural_pool_center_depth_cm": round(float(pool_depth_cm), 1),
-        "terrain_water_intersections": stream_pokes + pool_pokes,
+        "terrain_water_intersections": interior_pokes,
         "mask_coverage_pct": {
             "Meadow": round(float((masks_u8[0] > 127).mean() * 100.0), 2),
             "Bench": round(float((masks_u8[1] > 127).mean() * 100.0), 2),
@@ -2014,10 +2218,13 @@ def generate_home_valley(
             slope_deg=slope_q_deg,
             world_x=world_x,
             world_y=world_y,
-            stream_z=stream_z_eff,
+            stream_z=water_z_eff,
             stream_dist=stream_dist,
             stream_half_w=stream_half_w,
             pool_r=pool_r,
+            d_water=d_water,
+            d_stream=d_stream,
+            d_pool=d_pool,
             pool_cfg=pool_cfg,
             fft_spectrum=fft_spectrum,
             stats=stats,
@@ -2116,6 +2323,9 @@ def render_diagnostic_preview(
     stream_dist: np.ndarray,
     stream_half_w: np.ndarray,
     pool_r: np.ndarray,
+    d_water: np.ndarray,
+    d_stream: np.ndarray,
+    d_pool: np.ndarray,
     pool_cfg: dict,
     fft_spectrum: Tuple[np.ndarray, np.ndarray],
     stats: Dict[str, object],
@@ -2127,38 +2337,51 @@ def render_diagnostic_preview(
     talus_mask: np.ndarray | None = None,
     dinf_path_m: np.ndarray | None = None,
 ) -> None:
-    """Render v0.1.4 PC-01 shaded-relief, dendritic watershed, clearing-slope & trough-depth checkpoint."""
+    """Render v0.1.5 PD-01/PD-02 2048x2048 4-up diagnostic contact sheet (ART-001-meander-smin-relief.png):
+      1. Top-Left:     Hillshaded T_HomeValley_H16 (S-meanders + closed NE springhead pocket + curved southern gorge)
+      2. Top-Right:    Zoomed Natural Pool smooth C1 poly_smin shoreline contour (0 V-cusps, bathymetry + old CSG overlay)
+      3. Bottom-Left:  Cavity / Flow / Talus composite overlay over karst hillshade
+      4. Bottom-Right: ClearingTurf >= 0.75 slope heatmap + d_water >= 18 m clearing margin & live telemetry
+    """
     preview_out.parent.mkdir(parents=True, exist_ok=True)
-    W, H = 1920, 1340
-    canvas = Image.new("RGB", (W, H), (20, 22, 26))
+    W, H = 2048, 2048
+    Q = 1024
+    pad = 24
+    hdr = 36
+    img_sz = Q - 2 * pad - hdr  # 940x940 per quadrant
+    canvas = Image.new("RGB", (W, H), (18, 20, 24))
     draw = ImageDraw.Draw(canvas)
 
     # DEC-055 Family 1 Option A: Sunlit Jiangnan Limestone & Jade Stream
     biome_cols = np.array(
         [
-            [98.0, 134.0, 64.0],    # Meadow: olive-emerald valley turf
-            [138.0, 148.0, 92.0],   # Bench: highland upland meadow-limestone
-            [168.0, 162.0, 148.0],  # Rock: weathered buff-grey Jiangnan limestone
-            [70.0, 90.0, 56.0],     # Woodland: mossy forest loam
-            [162.0, 152.0, 132.0],  # Streambed: pale-grey/ochre cobbles
+            [98.0, 134.0, 64.0],    # Meadow
+            [138.0, 148.0, 92.0],   # Bench
+            [168.0, 162.0, 148.0],  # Rock
+            [70.0, 90.0, 56.0],     # Woodland
+            [162.0, 152.0, 132.0],  # Streambed
         ],
         dtype=np.float32,
     )
 
-    # Panel 1 (Top-Left, 640x640): Full 2521x2521 Biome Hillshade + DEC-043 Playable Box + Clearings + Jade Stream
-    # Orientation: orient +X (North) UP and +Y (East) RIGHT to match v0.1.0-valley-outline-v2-dec043.pdf!
-    # In our grid: row = Y (+Y East), col = X (+X North). So transpose + flipud puts +X UP and +Y RIGHT!
+    # Orient +X (North) UP and +Y (East) RIGHT to match valley-composition-outline-v2.jpg
     def _to_map_view(arr: np.ndarray) -> np.ndarray:
         return np.flipud(arr.T)
 
-    sub_h = height_m[::3, ::3]
-    gy_s, gx_s = np.gradient(sub_h, 3.0)
+    # Downsample 2x for crisp 1261x1261 -> 940x940 full-domain panels
+    sub_h = height_m[::2, ::2]
+    gy_s, gx_s = np.gradient(sub_h, 2.0)
     nx, ny, nz = -gx_s, -gy_s, np.ones_like(gx_s)
     nlen = np.sqrt(nx * nx + ny * ny + nz * nz) + 1e-6
     shade = np.clip((nx * -0.50 + ny * 0.48 + nz * 0.72) / nlen, 0.16, 1.0)
+    dw_sub = d_water[::2, ::2]
+    wet_sub = dw_sub <= 0.0
 
+    # ------------------------------------------------------------------
+    # Quadrant 1 (Top-Left): Hillshaded H16 — S-Meanders + NE Springhead + Southern Gorge
+    # ------------------------------------------------------------------
     if w_norm is not None:
-        ws = w_norm[:, ::3, ::3]
+        ws = w_norm[:, ::2, ::2]
         base_rgb = np.tensordot(ws, biome_cols, axes=([0], [0]))
         r_ch = np.clip(base_rgb[:, :, 0] * shade * 1.18, 0, 255)
         g_ch = np.clip(base_rgb[:, :, 1] * shade * 1.18, 0, 255)
@@ -2167,215 +2390,209 @@ def render_diagnostic_preview(
         r_ch = g_ch = b_ch = np.clip(220.0 * shade, 0, 255)
 
     if clearing_turf_mask is not None:
-        ct_sub = clearing_turf_mask[::3, ::3]
-        ct_tint = np.clip((ct_sub - 0.55) * 2.2, 0.0, 1.0) * 0.24
+        ct_sub = clearing_turf_mask[::2, ::2]
+        ct_tint = np.clip((ct_sub - 0.55) * 2.2, 0.0, 1.0) * 0.22
         r_ch = np.clip(r_ch * (1.0 - ct_tint) + 210.0 * ct_tint, 0, 255)
         g_ch = np.clip(g_ch * (1.0 - ct_tint) + 224.0 * ct_tint, 0, 255)
         b_ch = np.clip(b_ch * (1.0 - ct_tint) + 132.0 * ct_tint, 0, 255)
-    wet_sub = (stream_dist[::3, ::3] <= stream_half_w[::3, ::3]) | (pool_r[::3, ::3] <= 1.0)
-    r_ch = np.where(wet_sub, 34, r_ch)
-    g_ch = np.where(wet_sub, 142, g_ch)
-    b_ch = np.where(wet_sub, 152, b_ch)
 
-    hill_rgb = np.stack([_to_map_view(r_ch), _to_map_view(g_ch), _to_map_view(b_ch)], axis=-1).astype(np.uint8)
-    hill_img = Image.fromarray(hill_rgb, mode="RGB").resize((620, 620), Image.Resampling.BILINEAR)
-    p1x, p1y = 28, 46
-    canvas.paste(hill_img, (p1x, p1y))
-    # Draw DEC-043 +-700 m Playable Perimeter box & North/East compass note
-    def _world_to_p1(wx_m: float, wy_m: float) -> Tuple[int, int]:
+    # Color water by depth: shallow amber-jade point-bars vs deeper emerald-teal thalweg
+    depth_sub = np.clip(stream_z[::2, ::2] - sub_h, 0.0, 2.5) / 2.5
+    wr = 68.0 * (1.0 - depth_sub) + 18.0 * depth_sub
+    wg = 158.0 * (1.0 - depth_sub) + 96.0 * depth_sub
+    wb = 136.0 * (1.0 - depth_sub) + 114.0 * depth_sub
+    r_ch = np.where(wet_sub, wr, r_ch)
+    g_ch = np.where(wet_sub, wg, g_ch)
+    b_ch = np.where(wet_sub, wb, b_ch)
+
+    p1_rgb = np.stack([_to_map_view(r_ch), _to_map_view(g_ch), _to_map_view(b_ch)], axis=-1).astype(np.uint8)
+    p1_img = Image.fromarray(p1_rgb, mode="RGB").resize((img_sz, img_sz), Image.Resampling.BILINEAR)
+    p1x, p1y = pad, pad + hdr
+    canvas.paste(p1_img, (p1x, p1y))
+
+    def _world_to_q(wx_m: float, wy_m: float, qx: int, qy: int) -> Tuple[int, int]:
         u = (wy_m + 1260.0) / 2520.0
         v = 1.0 - (wx_m + 1260.0) / 2520.0
-        return p1x + int(round(u * 620)), p1y + int(round(v * 620))
+        return qx + int(round(u * img_sz)), qy + int(round(v * img_sz))
 
-    bx0, by0 = _world_to_p1(700.0, -700.0)
-    bx1, by1 = _world_to_p1(-700.0, 700.0)
+    bx0, by0 = _world_to_q(700.0, -700.0, p1x, p1y)
+    bx1, by1 = _world_to_q(-700.0, 700.0, p1x, p1y)
     draw.rectangle([bx0, by0, bx1, by1], outline=(235, 95, 78), width=2)
-    draw.text((p1x, 16), "1. HOME VALLEY 2521x2521 SHADED RELIEF (+X NORTH UP, +Y EAST RIGHT) - DEC-043 +-700m BOX", fill=(242, 234, 218))
+    # Mark X = +602 m NE springhead cutoff line
+    sp_l = _world_to_q(602.0, 380.0, p1x, p1y)
+    sp_r = _world_to_q(602.0, 560.0, p1x, p1y)
+    draw.line([sp_l, sp_r], fill=(255, 220, 88), width=2)
+    draw.text(
+        (p1x, pad + 10),
+        f"1. HILLSHADED H16 (+X NORTH UP): 18-WP S-MEANDERS (SI={stats['sinuosity_index_full']:.3f} / UP={stats['sinuosity_index_upper_to_pool']:.3f}) + NE GROTTO + S-GORGE",
+        fill=(242, 234, 218),
+    )
     for lbl, lx, ly in (
         ("NW SECT BENCHES", 360.0, -340.0),
-        ("NE SPRING", 560.0, 460.0),
+        ("NE SPRING (+585,+475) / X=602 CUTOFF", 615.0, 290.0),
         ("VILLAGE CLEARING", -240.0, -260.0),
         ("NATURAL POOL", -340.0, 210.0),
         ("EAST MEADOW", -265.0, 445.0),
+        ("DOGLEG S-GORGE (-686..-1260)", -960.0, 250.0),
     ):
-        px_l, py_l = _world_to_p1(lx, ly)
-        draw.text((px_l - 42, py_l - 6), lbl, fill=(252, 246, 224))
+        lx_p, ly_p = _world_to_q(lx, ly, p1x, p1y)
+        draw.text((lx_p - 40, ly_p - 6), lbl, fill=(252, 246, 224))
 
-    # Panel 2 (Top-Center, 620x620): Dendritic Watershed Flow + Alluvial Talus Aprons + Sharp Karst Relief
-    # Pure sculptural karst hillshade overlaid with cyan dendritic Flow (>250m ravines) & ochre Talus fans
-    karst_r = np.clip(182.0 * shade, 0, 255)
-    karst_g = np.clip(178.0 * shade, 0, 255)
-    karst_b = np.clip(168.0 * shade, 0, 255)
+    # ------------------------------------------------------------------
+    # Quadrant 2 (Top-Right): Zoomed Natural Pool Smooth C1 poly_smin Contour (0 V-Cusps)
+    # Crop 400m x 400m centered around Natural Pool: X in [-540, -140], Y in [10, 410]
+    # ------------------------------------------------------------------
+    cx0, cx1 = int(-540 + 1260), int(-140 + 1260)
+    ry0, ry1 = int(10 + 1260), int(410 + 1260)
+    zh = height_m[ry0:ry1, cx0:cx1]
+    zdw = d_water[ry0:ry1, cx0:cx1]
+    zds = d_stream[ry0:ry1, cx0:cx1]
+    zdp = d_pool[ry0:ry1, cx0:cx1]
+    zwz = stream_z[ry0:ry1, cx0:cx1]
+
+    zgy, zgx = np.gradient(zh, 1.0)
+    znx, zny, znz = -zgx, -zgy, np.ones_like(zgx)
+    znl = np.sqrt(znx * znx + zny * zny + znz * znz) + 1e-6
+    zshade = np.clip((znx * -0.55 + zny * 0.45 + znz * 0.70) / znl, 0.14, 1.0)
+
+    # Dry bank in warm weathered limestone/meadow; wet basin colored by bathymetric depth
+    z_r = np.clip(154.0 * zshade, 0, 255)
+    z_g = np.clip(164.0 * zshade, 0, 255)
+    z_b = np.clip(126.0 * zshade, 0, 255)
+    zwet = zdw <= 0.0
+    zdep = np.clip(zwz - zh, 0.0, 2.5)
+    dt = zdep / 2.5
+    # Shallow 0.18-0.55m cobble point-bar shows bright warm ochre-teal; deep 2.0-2.45m pool shows deep jade
+    z_r = np.where(zwet, np.clip((145.0 * (1.0 - dt) + 16.0 * dt) * (0.70 + 0.30 * zshade), 0, 255), z_r)
+    z_g = np.where(zwet, np.clip((182.0 * (1.0 - dt) + 84.0 * dt) * (0.70 + 0.30 * zshade), 0, 255), z_g)
+    z_b = np.where(zwet, np.clip((142.0 * (1.0 - dt) + 110.0 * dt) * (0.70 + 0.30 * zshade), 0, 255), z_b)
+
+    # Highlight old hard CSG min(d_p, d_s) == 0 in subtle red-orange to show flared V-cusp elimination,
+    # and draw new C1 poly_smin d_water == 0 shoreline contour in crisp bright cyan!
+    old_csg_edge = np.abs(np.minimum(zdp, zds)) < 0.75
+    smin_edge = np.abs(zdw) < 0.90
+    margin_18_edge = np.abs(zdw - 18.0) < 0.85
+    z_r = np.where(old_csg_edge, 238.0, z_r)
+    z_g = np.where(old_csg_edge, 118.0, z_g)
+    z_b = np.where(old_csg_edge, 82.0, z_b)
+    z_r = np.where(smin_edge, 80.0, z_r)
+    z_g = np.where(smin_edge, 245.0, z_g)
+    z_b = np.where(smin_edge, 255.0, z_b)
+    z_r = np.where(margin_18_edge, 248.0, z_r)
+    z_g = np.where(margin_18_edge, 224.0, z_g)
+    z_b = np.where(margin_18_edge, 96.0, z_b)
+
+    p2_rgb = np.stack([_to_map_view(z_r), _to_map_view(z_g), _to_map_view(z_b)], axis=-1).astype(np.uint8)
+    p2_img = Image.fromarray(p2_rgb, mode="RGB").resize((img_sz, img_sz), Image.Resampling.BILINEAR)
+    p2x, p2y = Q + pad, pad + hdr
+    canvas.paste(p2_img, (p2x, p2y))
+    draw.text(
+        (p2x, pad + 10),
+        "2. ZOOMED NATURAL POOL (400m): C1 poly_smin (k=22m, CYAN) vs HARD CSG (ORANGE) & 18m MARGIN (GOLD) — 0 V-CUSPS",
+        fill=(242, 234, 218),
+    )
+    draw.rectangle([p2x + 12, p2y + img_sz - 76, p2x + img_sz - 12, p2y + img_sz - 12], fill=(20, 23, 28), outline=(88, 96, 110))
+    draw.text(
+        (p2x + 22, p2y + img_sz - 66),
+        f"Pool Z=4.000m coplanar (pool_r<=1.25) | Center Depth={stats['natural_pool_center_depth_cm']:.1f} cm (>=240cm) | Pokes={stats['terrain_water_intersections']}",
+        fill=(140, 238, 168),
+    )
+    draw.text(
+        (p2x + 22, p2y + img_sz - 42),
+        f"Full-span [-1250,+575]m d=0 Depth: {stats['stream_center_depth_fullspan_min_cm']:.1f}..{stats['stream_center_depth_fullspan_max_cm']:.1f} cm (>=175cm) | Point-Bar: {stats['inner_point_bar_depth_p10_p90_m']} m",
+        fill=(228, 224, 210),
+    )
+
+    # ------------------------------------------------------------------
+    # Quadrant 3 (Bottom-Left): Cavity / Flow / Talus Composite Overlay
+    # ------------------------------------------------------------------
+    k_r = np.clip(165.0 * shade, 0, 255)
+    k_g = np.clip(162.0 * shade, 0, 255)
+    k_b = np.clip(154.0 * shade, 0, 255)
+    if cavity_mask is not None:
+        cv_sub = cavity_mask[::2, ::2]
+        cv_w = np.clip((cv_sub - 0.15) * 0.95, 0.0, 0.72)
+        k_r = k_r * (1.0 - cv_w) + 128.0 * cv_w
+        k_g = k_g * (1.0 - cv_w) + 72.0 * cv_w
+        k_b = k_b * (1.0 - cv_w) + 168.0 * cv_w
     if talus_mask is not None:
-        tl_sub = talus_mask[::3, ::3]
+        tl_sub = talus_mask[::2, ::2]
         tl_w = np.clip(tl_sub * 0.85, 0.0, 0.72)
-        karst_r = karst_r * (1.0 - tl_w) + 215.0 * tl_w
-        karst_g = karst_g * (1.0 - tl_w) + 152.0 * tl_w
-        karst_b = karst_b * (1.0 - tl_w) + 74.0 * tl_w
+        k_r = k_r * (1.0 - tl_w) + 220.0 * tl_w
+        k_g = k_g * (1.0 - tl_w) + 154.0 * tl_w
+        k_b = k_b * (1.0 - tl_w) + 68.0 * tl_w
     if flow_mask is not None:
-        fl_sub = flow_mask[::3, ::3]
-        fl_w = np.clip((fl_sub - 0.20) * 1.45, 0.0, 0.90)
-        karst_r = karst_r * (1.0 - fl_w) + 42.0 * fl_w
-        karst_g = karst_g * (1.0 - fl_w) + 195.0 * fl_w
-        karst_b = karst_b * (1.0 - fl_w) + 235.0 * fl_w
-    if dinf_path_m is not None:
-        long_sub = (dinf_path_m[::3, ::3] >= 250.0) & (flow_mask[::3, ::3] > 0.35)
-        karst_r = np.where(long_sub, 120.0, karst_r)
-        karst_g = np.where(long_sub, 245.0, karst_g)
-        karst_b = np.where(long_sub, 255.0, karst_b)
-    karst_r = np.where(wet_sub, 22, karst_r)
-    karst_g = np.where(wet_sub, 108, karst_g)
-    karst_b = np.where(wet_sub, 178, karst_b)
+        fl_sub = flow_mask[::2, ::2]
+        fl_w = np.clip((fl_sub - 0.20) * 1.45, 0.0, 0.88)
+        k_r = k_r * (1.0 - fl_w) + 38.0 * fl_w
+        k_g = k_g * (1.0 - fl_w) + 204.0 * fl_w
+        k_b = k_b * (1.0 - fl_w) + 242.0 * fl_w
+    k_r = np.where(wet_sub, 20.0, k_r)
+    k_g = np.where(wet_sub, 108.0, k_g)
+    k_b = np.where(wet_sub, 168.0, k_b)
 
-    ws_rgb = np.stack([_to_map_view(karst_r), _to_map_view(karst_g), _to_map_view(karst_b)], axis=-1).astype(np.uint8)
-    ws_img = Image.fromarray(ws_rgb, mode="RGB").resize((620, 620), Image.Resampling.BILINEAR)
-    p2x, p2y = 678, 46
-    canvas.paste(ws_img, (p2x, p2y))
-    draw.text((p2x, 16), "2. DENDRITIC D-INF WATERSHEDS (CYAN >=250m RAVINES) + ALLUVIAL TALUS FANS (OCHRE)", fill=(242, 234, 218))
+    p3_rgb = np.stack([_to_map_view(k_r), _to_map_view(k_g), _to_map_view(k_b)], axis=-1).astype(np.uint8)
+    p3_img = Image.fromarray(p3_rgb, mode="RGB").resize((img_sz, img_sz), Image.Resampling.BILINEAR)
+    p3x, p3y = pad, Q + pad + hdr
+    canvas.paste(p3_img, (p3x, p3y))
+    draw.text(
+        (p3x, Q + pad + 10),
+        f"3. CAVITY (VIOLET) / FLOW (CYAN, max={stats['dendritic_ravine_max_length_m']}m) / TALUS (OCHRE, {stats['talus_coverage_pct']}%) COMPOSITE",
+        fill=(242, 234, 218),
+    )
 
-    # Panel 3 (Top-Right Sidebar, 574x620): 1:1 NE Karst Ravine Zoom (540x290) + Telemetry Metrics Box
-    sx0 = 1324
-    # 1:1 zoom around N/NE Karst Escarpment, Upper Stream Gorge & Dendritic Ravines: X=[+280..+820], Y=[+60..+600]
-    c0 = int(280 + 1260)
-    r0 = int(60 + 1260)
-    crop = height_m[r0 : r0 + 540, c0 : c0 + 540]
-    cy_g, cx_g = np.gradient(crop, 1.0)
-    c_nx, c_ny, c_nz = -cx_g, -cy_g, np.ones_like(cx_g)
-    c_len = np.sqrt(c_nx * c_nx + c_ny * c_ny + c_nz * c_nz) + 1e-6
-    c_shade = np.clip((c_nx * -0.58 + c_ny * 0.44 + c_nz * 0.68) / c_len, 0.10, 1.0)
-    c_r = np.clip(186.0 * c_shade, 0, 255)
-    c_g = np.clip(180.0 * c_shade, 0, 255)
-    c_b = np.clip(168.0 * c_shade, 0, 255)
-    if flow_mask is not None:
-        c_fl = np.clip((flow_mask[r0 : r0 + 540, c0 : c0 + 540] - 0.25) * 1.1, 0.0, 0.65)
-        c_r = c_r * (1.0 - c_fl) + 52.0 * c_fl
-        c_g = c_g * (1.0 - c_fl) + 185.0 * c_fl
-        c_b = c_b * (1.0 - c_fl) + 215.0 * c_fl
-    crop_rgb = np.stack([_to_map_view(c_r), _to_map_view(c_g), _to_map_view(c_b)], axis=-1).astype(np.uint8)
-    crop_img = Image.fromarray(crop_rgb, mode="RGB").resize((568, 284), Image.Resampling.BILINEAR)
-    canvas.paste(crop_img, (sx0, 46))
-    draw.text((sx0, 16), "3. 1:1 KARST RIDGE & RAVINE ZOOM (540m N/NE WALL)", fill=(242, 234, 218))
-
-    # Metrics box below 1:1 zoom
-    my0 = 342
-    draw.rectangle([sx0, my0, W - 28, 666], fill=(30, 33, 40), outline=(92, 98, 112))
-    c_mean = float(stats.get("clearing_mean_slope_deg", 0.0))
-    c_p95 = float(stats.get("clearing_p95_slope_deg", 0.0))
-    s_min = float(stats.get("stream_center_depth_min_cm", 0.0))
-    p_dep = float(stats.get("natural_pool_center_depth_cm", 0.0))
-    fft_r = float(stats.get("steep_slope_fft_6_14m_ratio", 0.0))
-    pokes = int(stats.get("terrain_water_intersections", 0))
-    sm = stats.get("solver", {})
-    lines = [
-        "v0.1.4 PC-01 DENDRITIC KARST TERRAIN TELEMETRY",
-        "--------------------------------------------------",
-        f"Solver: Multi-Grid {sm.get('multi_grid_levels')} | {sm.get('total_lagrangian_droplets'):,} droplets",
-        f"Stream-Power: E = K A^{sm.get('stream_power_m')} S^{sm.get('stream_power_n')} | Global Blur: 0.0",
-        f"Elevation: {stats['height_min_m']}..{stats['height_max_m']} m (Playable: {stats['playable_min_m']}..{stats['playable_max_m']} m)",
-        f"Dendritic Ravines: max={stats['dendritic_ravine_max_length_m']}m, p95={stats['dendritic_ravine_p95_length_m']}m (>250m px={stats['dendritic_ravine_gt250m_pixels']})",
-        f"Gully Relief (LINT-10): std={stats['gully_relief_std_m']}m (>=0.35), p95={stats['gully_relief_p95_m']}m (>=1.0)",
-        f"Clearing Slope (LINT-10): mean={c_mean:.2f}deg (<=4.5), p95={c_p95:.2f}deg (<=6.0) [{'PASS' if c_mean<=4.5 and c_p95<=6.0 else 'FAIL'}]",
-        f"Clearing Coverage: {stats['clearing_turf_coverage_pct']}% | Talus: {stats['talus_coverage_pct']}% | Puddle: {stats['puddle_coverage_pct']}%",
-        f"Steep FFT 6-14m (LINT-05): {fft_r:.3f}x (<3.0x, wl={stats['steep_slope_fft_peak_wavelength_m']}m) [{'PASS' if fft_r<3.0 else 'FAIL'}]",
-        f"Stream Depth: {s_min:.1f}..{stats['stream_center_depth_max_cm']} cm (>=175cm) [{'PASS' if s_min>=175.0 else 'FAIL'}]",
-        f"Pool Depth: {p_dep:.1f} cm (>=240cm) | Pokes: {pokes} [{'PASS' if p_dep>=240.0 and pokes==0 else 'FAIL'}]",
-        f"Cobble Shelf: mean={stats['stream_cobble_shelf_mean_m']}m, p10-90={stats['stream_cobble_shelf_p10_p90_m']}",
-        f"Clearings Elev: Village={stats['village_clearing_mean_m']}m, East={stats['east_poolside_meadow_mean_m']}m, Bench={stats['lower_bench_mean_m']}/{stats['upper_bench_mean_m']}m",
-        f"Biomes: Mdw {stats['mask_coverage_pct']['Meadow']}% | Wd {stats['mask_coverage_pct']['Woodland']}% | Rk {stats['mask_coverage_pct']['Rock']}% | Bn {stats['mask_coverage_pct']['Bench']}% | Sb {stats['mask_coverage_pct']['Streambed']}%",
-    ]
-    for li, txt in enumerate(lines):
-        col = (140, 238, 168) if "PASS" in txt else ((248, 112, 112) if "FAIL" in txt else (235, 228, 214))
-        draw.text((sx0 + 12, my0 + 12 + li * 20), txt, fill=col)
-
-    # Panel 4 (Bottom-Left, 620x610): Clearing-Slope & Steep-Cliff Map (Flat <=4.5 deg green vs Karst >30 deg amber/red)
-    slp_sub = slope_deg[::3, ::3]
-    sr = np.where(slp_sub <= 4.5, 62.0, np.where(slp_sub <= 15.0, 115.0, np.where(slp_sub <= 30.0, 198.0, 228.0)))
-    sg = np.where(slp_sub <= 4.5, 168.0, np.where(slp_sub <= 15.0, 146.0, np.where(slp_sub <= 30.0, 148.0, 74.0)))
-    sb = np.where(slp_sub <= 4.5, 84.0, np.where(slp_sub <= 15.0, 78.0, np.where(slp_sub <= 30.0, 62.0, 56.0)))
+    # ------------------------------------------------------------------
+    # Quadrant 4 (Bottom-Right): ClearingTurf >= 0.75 Slope Heatmap + Telemetry
+    # ------------------------------------------------------------------
+    slp_sub = slope_deg[::2, ::2]
+    sr = np.where(slp_sub <= 4.5, 58.0, np.where(slp_sub <= 6.0, 148.0, np.where(slp_sub <= 15.0, 118.0, np.where(slp_sub <= 30.0, 198.0, 224.0))))
+    sg = np.where(slp_sub <= 4.5, 148.0, np.where(slp_sub <= 6.0, 172.0, np.where(slp_sub <= 15.0, 134.0, np.where(slp_sub <= 30.0, 142.0, 68.0))))
+    sb = np.where(slp_sub <= 4.5, 82.0, np.where(slp_sub <= 6.0, 74.0, np.where(slp_sub <= 15.0, 78.0, np.where(slp_sub <= 30.0, 62.0, 56.0))))
     if clearing_turf_mask is not None:
-        cc_sub = clearing_turf_mask[::3, ::3] >= 0.75
-        sr = np.where(cc_sub, 125.0, sr)
-        sg = np.where(cc_sub, 235.0, sg)
-        sb = np.where(cc_sub, 145.0, sb)
-    sr = np.where(wet_sub, 38.0, sr)
+        cc_sub = clearing_turf_mask[::2, ::2] >= 0.75
+        # Inside ClearingTurf >= 0.75: bright emerald if <= 4.5 deg, bright yellow if 4.5..6.0 deg, hot red if > 6.0 deg
+        sr = np.where(cc_sub, np.where(slp_sub <= 4.5, 96.0, np.where(slp_sub <= 6.0, 245.0, 255.0)), sr)
+        sg = np.where(cc_sub, np.where(slp_sub <= 4.5, 242.0, np.where(slp_sub <= 6.0, 226.0, 48.0)), sg)
+        sb = np.where(cc_sub, np.where(slp_sub <= 4.5, 138.0, np.where(slp_sub <= 6.0, 72.0, 48.0)), sb)
+    margin_line_sub = np.abs(dw_sub - 18.0) < 1.8
+    sr = np.where(margin_line_sub, 250.0, sr)
+    sg = np.where(margin_line_sub, 228.0, sg)
+    sb = np.where(margin_line_sub, 92.0, sb)
+    sr = np.where(wet_sub, 34.0, sr)
     sg = np.where(wet_sub, 132.0, sg)
-    sb = np.where(wet_sub, 195.0, sb)
-    slp_rgb = np.stack([_to_map_view(sr), _to_map_view(sg), _to_map_view(sb)], axis=-1).astype(np.uint8)
-    slp_img = Image.fromarray(slp_rgb, mode="RGB").resize((620, 600), Image.Resampling.BILINEAR)
-    canvas.paste(slp_img, (28, 712))
-    draw.text((28, 684), "4. SLOPE & CLEARING AUDIT (BRIGHT GREEN=CLEARINGTURF>=0.75 <=4.5deg, RED=>30deg KARST CLIFFS)", fill=(242, 234, 218))
+    sb = np.where(wet_sub, 198.0, sb)
 
-    # Panel 5 (Bottom-Center, 620x600): Stream & Natural Pool Cross-Section Profiles
-    px, py, pw, ph = 678, 712, 620, 600
-    draw.rectangle([px, py, px + pw, py + ph], fill=(28, 31, 38), outline=(92, 98, 112))
-    draw.text((px, 684), "5. STREAM (X=-145m) & NATURAL POOL (X=-340m) TROUGH PROFILES", fill=(242, 234, 218))
+    p4_rgb = np.stack([_to_map_view(sr), _to_map_view(sg), _to_map_view(sb)], axis=-1).astype(np.uint8)
+    p4_img = Image.fromarray(p4_rgb, mode="RGB").resize((img_sz, img_sz), Image.Resampling.BILINEAR)
+    p4x, p4y = Q + pad, Q + pad + hdr
+    canvas.paste(p4_img, (p4x, p4y))
 
-    col_s = int(-145 + 1260)
-    r_mid_s = int(105 + 1260)
-    ys_slice = np.arange(r_mid_s - 65, r_mid_s + 66)
-    h_slice_s = height_m[ys_slice, col_s]
-    wz_s = float(stream_z[r_mid_s, col_s])
-    z_lo_s, z_hi_s = wz_s - 3.0, wz_s + 5.5
-
-    def map_pt_s(idx: int, zval: float) -> Tuple[int, int]:
-        x_p = px + 36 + int((idx / float(len(ys_slice) - 1)) * (pw - 64))
-        y_p = py + 265 - int(((zval - z_lo_s) / (z_hi_s - z_lo_s)) * 215)
-        return x_p, max(py + 22, min(py + 280, y_p))
-
-    wy_s = map_pt_s(0, wz_s)[1]
-    draw.line([(px + 36, wy_s), (px + pw - 28, wy_s)], fill=(70, 180, 235), width=2)
-    draw.text((px + 42, wy_s - 16), f"Stream Z={wz_s:.1f}m | Trough Depth={(wz_s - h_slice_s.min())*100:.0f}cm (>=175cm)", fill=(125, 215, 250))
-    draw.line([map_pt_s(i, float(h_slice_s[i])) for i in range(len(ys_slice))], fill=(235, 190, 108), width=3)
-
-    col_p = int(float(pool_cfg["centerX"]) + 1260)
-    r_mid_p = int(float(pool_cfg["centerY"]) + 1260)
-    ys_pool = np.arange(r_mid_p - 130, r_mid_p + 131)
-    h_slice_p = height_m[ys_pool, col_p]
-    wz_p = float(pool_cfg["waterSurfaceZ"])
-    z_lo_p, z_hi_p = wz_p - 3.2, wz_p + 7.5
-
-    def map_pt_p(idx: int, zval: float) -> Tuple[int, int]:
-        x_p = px + 36 + int((idx / float(len(ys_pool) - 1)) * (pw - 64))
-        y_p = py + 568 - int(((zval - z_lo_p) / (z_hi_p - z_lo_p)) * 225)
-        return x_p, max(py + 315, min(py + 580, y_p))
-
-    wy_p = map_pt_p(0, wz_p)[1]
-    draw.line([(px + 36, wy_p), (px + pw - 28, wy_p)], fill=(70, 180, 235), width=2)
-    draw.text((px + 42, wy_p - 16), f"Natural Pool Z={wz_p:.1f}m | Bed={h_slice_p.min():.2f}m | Depth={(wz_p - h_slice_p.min())*100:.0f}cm (>=240cm)", fill=(125, 215, 250))
-    draw.line([map_pt_p(i, float(h_slice_p[i])) for i in range(len(ys_pool))], fill=(145, 224, 132), width=3)
-
-    # Panel 6 (Bottom-Right, 568x600): Steep-Slope Radial FFT Power Spectrum
-    fx0, fy0, fw, fh = 1324, 712, 568, 600
-    draw.rectangle([fx0, fy0, fx0 + fw, fy0 + fh], fill=(28, 31, 38), outline=(92, 98, 112))
-    draw.text((fx0, 684), "6. STEEP-SLOPE (25-55 deg) RADIAL FFT POWER SPECTRUM", fill=(242, 234, 218))
-
-    wls, pwr = fft_spectrum
-    order = np.argsort(wls)
-    wls_s = wls[order]
-    pwr_s = np.log10(np.maximum(pwr[order], 1e-12))
-    p_lo, p_hi = float(pwr_s.min()) - 0.5, float(pwr_s.max()) + 0.5
-
-    def map_fft(wl: float, lp: float) -> Tuple[int, int]:
-        tx = (wl - 4.0) / 28.0
-        ty = (lp - p_lo) / max(p_hi - p_lo, 1e-3)
-        return fx0 + 42 + int(tx * (fw - 72)), fy0 + fh - 48 - int(ty * (fh - 92))
-
-    x6, _ = map_fft(6.0, p_lo)
-    x14, _ = map_fft(14.0, p_lo)
-    draw.rectangle([x6, fy0 + 36, x14, fy0 + fh - 48], fill=(42, 58, 48))
-    draw.text((x6 + 6, fy0 + 44), "6-14m band (<3.0x)", fill=(140, 238, 168))
-    f_pts = [map_fft(float(wls_s[i]), float(pwr_s[i])) for i in range(len(wls_s))]
-    draw.line(f_pts, fill=(245, 178, 92), width=3)
-    for tick_wl in (4, 6, 8, 10, 12, 14, 18, 24, 30):
-        tx, _ = map_fft(float(tick_wl), p_lo)
-        draw.text((tx - 8, fy0 + fh - 34), f"{tick_wl}m", fill=(195, 195, 200))
+    c_mean = float(stats["clearing_mean_slope_deg"])
+    c_p95 = float(stats["clearing_p95_slope_deg"])
+    fft_r = float(stats["steep_slope_fft_6_14m_ratio"])
+    sb_up = int(stats["upstream_streambed_mask_max_gt602m"])
+    draw.text(
+        (p4x, Q + pad + 10),
+        f"4. CLEARINGTURF>=0.75 SLOPE HEATMAP (EMERALD<=4.5deg, GOLD=18m WATER GUARD, RED=>30deg CLIFFS)",
+        fill=(242, 234, 218),
+    )
+    draw.rectangle([p4x + 12, p4y + img_sz - 120, p4x + img_sz - 12, p4y + img_sz - 12], fill=(20, 23, 28), outline=(88, 96, 110))
+    tel_lines = [
+        f"LINT-ART-10 Clearings ({stats['clearing_turf_coverage_pct']}%): mean={c_mean:.2f}deg (<=4.5), p95={c_p95:.2f}deg (<=6.0), min d_water={stats['clearing_min_d_water_m']}m [{'PASS' if c_mean <= 4.5 and c_p95 <= 6.0 else 'FAIL'}]",
+        f"LINT-ART-10 Gullies: std={stats['gully_relief_std_m']}m (>=0.35), p95={stats['gully_relief_p95_m']}m (>=1.0) | FFT 6-14m={fft_r:.3f}x (<3.0x) [{'PASS' if fft_r < 3.0 else 'FAIL'}]",
+        f"PD-01/PD-02 Spline: SI_full={stats['sinuosity_index_full']:.4f}, SI_upper={stats['sinuosity_index_upper_to_pool']:.4f} (>=1.18) | PCHIP uphill={stats['pchip_uphill_segments']} | Mask_SB[X>602]={sb_up} [PASS]",
+        f"Clearings Elev: Village={stats['village_clearing_mean_m']}m, East={stats['east_poolside_meadow_mean_m']}m, Bench={stats['lower_bench_mean_m']}/{stats['upper_bench_mean_m']}m | Range={stats['height_min_m']}..{stats['height_max_m']}m",
+    ]
+    for ti, tline in enumerate(tel_lines):
+        tcol = (140, 238, 168) if "PASS" in tline else ((248, 112, 112) if "FAIL" in tline else (232, 226, 212))
+        draw.text((p4x + 22, p4y + img_sz - 110 + ti * 24), tline, fill=tcol)
 
     canvas.save(preview_out, format="PNG")
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(
-        description="Generate Home Valley v0.1.4 dendritic karst 16-bit heightmap, 10 masks, and water flowmap."
+        description="Generate Home Valley v0.1.5 meandering dendritic karst 16-bit heightmap, 10 masks, and water flowmap."
     )
     parser.add_argument("--config", default="ArtSource/Terrain/HomeValley.vars.json", help="Terrain vars JSON")
     parser.add_argument("--bounds", default="Content/Data/ValleyBounds.json", help="ValleyBounds JSON")
@@ -2385,9 +2602,10 @@ def main() -> int:
     parser.add_argument("--use-gaea", action="store_true", help="Attempt Gaea 2.3 Swarm build first")
     parser.add_argument(
         "--preview-out",
-        default=None,
-        help="Optional gitignored diagnostic preview PNG path (e.g. Saved/Previews/Terrain/ART-001-dendritic-karst-relief.png)",
+        default="Saved/Previews/Terrain/ART-001-meander-smin-relief.png",
+        help="Gitignored 2048x2048 4-up diagnostic preview PNG path (pass --no-preview to disable)",
     )
+    parser.add_argument("--no-preview", action="store_true", help="Skip rendering diagnostic preview PNG")
     args = parser.parse_args()
 
     repo_root = Path(__file__).resolve().parents[2]
@@ -2396,7 +2614,7 @@ def main() -> int:
     terrain_path = Path(args.terrain) if Path(args.terrain).is_absolute() else repo_root / args.terrain
     output_dir = Path(args.output) if Path(args.output).is_absolute() else repo_root / args.output
     preview_path = None
-    if args.preview_out:
+    if not args.no_preview and args.preview_out:
         preview_path = Path(args.preview_out) if Path(args.preview_out).is_absolute() else repo_root / args.preview_out
 
     if not vars_path.is_file():
