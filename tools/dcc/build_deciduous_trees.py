@@ -55,6 +55,85 @@ def _clamp_crown_pt(pt: Vector, max_r: float, min_z: float, max_z: float) -> Vec
     return out
 
 
+def _add_cambered_blossom_dome(
+    bm: bmesh.types.BMesh,
+    uv_layer: bmesh.types.BMLayerItem,
+    tag_layer: bmesh.types.BMLayerItem,
+    center: Vector,
+    out_normal: Vector,
+    width: float,
+    length: float,
+    dome_depth: float,
+    u_range: Tuple[float, float],
+    v_range: Tuple[float, float],
+    rng: random.Random,
+    tag_value: int = 1,
+) -> None:
+    """Build an organically cambered, ruffled 3D domed foliage puff oriented along the outer crown normal.
+
+    Replaces flat horizontal wafer shelves on SM_Tree_Deciduous_03 (AR2-BLK-06c): every dome is deeply
+    vaulted (dome_depth ~ 0.38..0.58 m on a 1.7..2.3 m puff), tilted tangentially to the crown envelope
+    with organic rim undulation so zero horizontal planar edges can protrude from the silhouette.
+    """
+    n_up = out_normal.normalized()
+    if n_up.z < 0.18:
+        n_up = Vector((n_up.x, n_up.y, 0.25)).normalized()
+
+    # Build orthonormal tangent frame rotated by a random twist around n_up
+    ref = Vector((0.0, 0.0, 1.0)) if abs(n_up.z) < 0.92 else Vector((1.0, 0.0, 0.0))
+    t_a = ref.cross(n_up).normalized()
+    t_b = n_up.cross(t_a).normalized()
+    twist = rng.uniform(0.0, math.pi * 2.0)
+    ct, st = math.cos(twist), math.sin(twist)
+    right = (t_a * ct + t_b * st).normalized()
+    fwd = n_up.cross(right).normalized()
+    # Enforce right x fwd == +n_up so face normals point strictly outward/upward
+    if right.cross(fwd).dot(n_up) < 0.0:
+        right = -right
+
+    u0, u1 = u_range
+    v0, v1 = v_range
+    grid_u, grid_v = 2, 2
+    grid: List[List[bmesh.types.BMVert]] = []
+    for iv in range(grid_v + 1):
+        tv = iv / float(grid_v)
+        sv = tv * 2.0 - 1.0
+        row = []
+        for iu in range(grid_u + 1):
+            tu = iu / float(grid_u)
+            su = tu * 2.0 - 1.0
+            r2 = min(1.35, 0.65 * (su * su + sv * sv))
+            # Deep umbrella dome vault peaking in center and curving down smoothly around the rim
+            vault = dome_depth * (0.55 - r2)
+            # Subtle irregular corner ruffle so silhouette never reads as a rigid square board
+            ruffle = rng.uniform(-0.08, 0.08) * dome_depth if (su != 0.0 or sv != 0.0) else 0.0
+            corner_pinch = 0.88 if (abs(su) > 0.5 and abs(sv) > 0.5) else 1.0
+            pt = (
+                center
+                + right * (su * 0.5 * width * corner_pinch)
+                + fwd * (sv * 0.5 * length * corner_pinch)
+                + n_up * (vault + ruffle)
+            )
+            row.append(bm.verts.new(pt))
+        grid.append(row)
+
+    for iv in range(grid_v):
+        vv0 = v0 + (v1 - v0) * (iv / float(grid_v))
+        vv1 = v0 + (v1 - v0) * ((iv + 1) / float(grid_v))
+        for iu in range(grid_u):
+            uu0 = u0 + (u1 - u0) * (iu / float(grid_u))
+            uu1 = u0 + (u1 - u0) * ((iu + 1) / float(grid_u))
+            quad = (grid[iv][iu], grid[iv][iu + 1], grid[iv + 1][iu + 1], grid[iv + 1][iu])
+            uvs = [(uu0, vv0), (uu1, vv0), (uu1, vv1), (uu0, vv1)]
+            try:
+                f = bm.faces.new(quad)
+            except ValueError:
+                continue
+            f[tag_layer] = tag_value
+            for loop, uv in zip(f.loops, uvs):
+                loop[uv_layer].uv = uv
+
+
 def build_deciduous_variant(
     name: str,
     output_path: Path,
@@ -67,6 +146,7 @@ def build_deciduous_variant(
     spread_bias: float,
     is_flowering: bool,
     seed: int,
+    max_tris: int = 11000,
 ) -> None:
     reset_scene_cm()
     rng = random.Random(seed)
@@ -382,87 +462,123 @@ def build_deciduous_variant(
                 return DECIDUOUS_BLOSSOM_UV
             return DECIDUOUS_GREEN_UVS[(l_idx + card_counter) % len(DECIDUOUS_GREEN_UVS)]
 
-        # A. Two staggered gently vaulted crown-cap pads per lobe (lush full -55 deg management dome!)
-        for cap_i in range(2):
-            ang_cap = l_idx * 1.9 + cap_i * 1.57 + rng.uniform(-0.35, 0.35)
-            cap_fwd = Vector((math.cos(ang_cap), math.sin(ang_cap), 0.0))
-            cap_off = Vector((
-                math.cos(ang_cap) * 0.32 * scale_f,
-                math.sin(ang_cap) * 0.32 * scale_f,
-                (0.14 + 0.28 * cap_i) * scale_f,
-            ))
-            cap_w = rng.uniform(2.55, 3.35) * scale_f
-            cap_l = rng.uniform(2.40, 3.15) * scale_f
-            u_rng, v_rng = pick_uv(prefer_blossom=(is_outer and cap_i == 1))
-            add_domed_pad(
-                bm,
-                uv_layer,
-                tag_layer,
-                center=lobe_c + cap_off,
-                forward=cap_fwd,
-                width=cap_w,
-                length=cap_l,
-                dome_height=rng.uniform(0.06, 0.11),
-                pitch_rad=rng.uniform(-0.20, 0.22),
-                u_range=u_rng,
-                v_range=v_rng,
-                tag_value=1,
-                grid_u=2,
-                grid_v=1,
-            )
-
-        # B. 4 crossed multi-angle airy backlit leaf cards wrapping each sub-canopy lobe
-        n_tuft = 4 if is_outer else 3
-        for k in range(n_tuft):
-            t_az = (k * (2.0 * math.pi / n_tuft)) + rng.uniform(-0.40, 0.40) + l_idx * 0.73
-            rad_off = l_rad * rng.uniform(0.10, 0.54)
-            z_off = rng.uniform(-0.30, 0.42) * l_rad
-            c_pos = lobe_c + Vector((math.cos(t_az) * rad_off, math.sin(t_az) * rad_off, z_off))
-            c_r = math.hypot(c_pos.x, c_pos.y)
-            if c_r > max_radius_m * 0.83:
-                c_pos.x *= (max_radius_m * 0.83) / c_r
-                c_pos.y *= (max_radius_m * 0.83) / c_r
-            c_pos.z = max(height_m * 0.30, min(height_m * 0.95, c_pos.z))
-
-            out_dir = c_pos - crown_center
-            out_dir.z = max(0.40, out_dir.z * 0.62 + 0.68)
-            out_dir.normalize()
-
-            yaw = rng.uniform(0.0, math.pi * 2.0)
-            tilt = rng.uniform(0.28, 0.72)
-            up_dir = Vector((
-                math.cos(yaw) * math.cos(tilt),
-                math.sin(yaw) * math.cos(tilt),
-                math.sin(tilt),
+        if is_flowering:
+            # AR2-BLK-06(c): Replace flat horizontal wafer shelves on SM_Tree_Deciduous_03 with organically
+            # cambered, crown-tangent 3D blossom puffs + steeply pitched arched volumetric spray cards!
+            # A. 1 deeply vaulted crown-tangent blossom/leaf puff nestled inside the lobe (NEVER a flat shelf!)
+            lobe_out = lobe_c - crown_center
+            # Ensure lateral/outer lobes tilt noticeably outward (28-55 deg) following the rounded crown dome!
+            lobe_r_frac = min(1.0, math.hypot(lobe_out.x, lobe_out.y) / max(max_radius_m * 0.72, 1.0))
+            puff_n = Vector((
+                lobe_out.x * (0.55 + 0.55 * lobe_r_frac) + rng.uniform(-0.35, 0.35),
+                lobe_out.y * (0.55 + 0.55 * lobe_r_frac) + rng.uniform(-0.35, 0.35),
+                max(0.75, lobe_out.z * 0.55 + height_m * (0.28 - 0.14 * lobe_r_frac)),
             )).normalized()
-            right_dir = up_dir.cross(out_dir)
-            if right_dir.length < 1e-4:
-                right_dir = Vector((1.0, 0.0, 0.0))
-            right_dir.normalize()
-            up_dir = out_dir.cross(right_dir).normalized()
-
-            w = rng.uniform(2.35, 3.10) * scale_f
-            h = rng.uniform(2.20, 2.95) * scale_f
-            bend = rng.uniform(0.04, 0.095)
-
-            u_rng, v_rng = pick_uv(prefer_blossom=(is_outer and k % 2 == 0))
-            add_bent_card(
+            puff_w = rng.uniform(1.85, 2.40) * scale_f
+            puff_l = rng.uniform(1.75, 2.30) * scale_f
+            puff_dome = rng.uniform(0.42, 0.62) * scale_f
+            u_rng, v_rng = pick_uv(prefer_blossom=is_outer)
+            _add_cambered_blossom_dome(
                 bm,
                 uv_layer,
                 tag_layer,
-                center=c_pos,
-                right=right_dir,
-                up=up_dir,
-                width=w,
-                height=h,
-                bend=bend,
+                center=lobe_c + puff_n * (0.18 * scale_f),
+                out_normal=puff_n,
+                width=puff_w,
+                length=puff_l,
+                dome_depth=puff_dome,
                 u_range=u_rng,
                 v_range=v_rng,
+                rng=rng,
                 tag_value=1,
-                subdiv_v=1,
-                ensure_upward_normal=True,
-                desired_normal=out_dir,
             )
+
+            # B. 4 deeply arched, multi-angle intersecting volumetric blossom/leaf sprays wrapping each lobe
+            #    (steeply pitched 34-68 deg with deep 0.24-0.40 m camber -> fluffy 3D cloud from every angle!)
+            n_tuft = 4 if is_outer else 3
+            for k in range(n_tuft):
+                t_az = (k * (2.0 * math.pi / n_tuft)) + rng.uniform(-0.38, 0.38) + l_idx * 0.79
+                rad_off = l_rad * rng.uniform(0.08, 0.42)
+                z_off = rng.uniform(-0.28, 0.36) * l_rad
+                c_pos = lobe_c + Vector((math.cos(t_az) * rad_off, math.sin(t_az) * rad_off, z_off))
+                c_r = math.hypot(c_pos.x, c_pos.y)
+                if c_r > max_radius_m * 0.80:
+                    c_pos.x *= (max_radius_m * 0.80) / c_r
+                    c_pos.y *= (max_radius_m * 0.80) / c_r
+                c_pos.z = max(height_m * 0.30, min(height_m * 0.94, c_pos.z))
+
+                card_yaw = t_az + rng.uniform(-0.55, 0.55)
+                n_elev = rng.uniform(0.38, 0.96)
+                out_dir = Vector((
+                    math.cos(card_yaw) * math.cos(n_elev),
+                    math.sin(card_yaw) * math.cos(n_elev),
+                    math.sin(n_elev),
+                )).normalized()
+                roll = rng.uniform(-0.55, 0.55)
+                up_ref = Vector((math.sin(roll) * math.sin(card_yaw), -math.sin(roll) * math.cos(card_yaw), math.cos(roll)))
+                right_dir = up_ref.cross(out_dir)
+                right_dir = Vector((1.0, 0.0, 0.0)) if right_dir.length < 1e-4 else right_dir.normalized()
+                up_dir = out_dir.cross(right_dir).normalized()
+
+                w = rng.uniform(1.75, 2.35) * scale_f
+                h = rng.uniform(1.65, 2.25) * scale_f
+                bend = rng.uniform(0.24, 0.40) * scale_f
+                u_rng, v_rng = pick_uv(prefer_blossom=(is_outer and k % 2 == 0))
+                add_bent_card(
+                    bm, uv_layer, tag_layer, c_pos, right_dir, up_dir, w, h, bend,
+                    u_rng, v_rng, tag_value=1, subdiv_v=2, ensure_upward_normal=True, desired_normal=out_dir,
+                )
+        else:
+            # A. Two staggered gently vaulted crown-cap pads per lobe (lush full -55 deg management dome!)
+            for cap_i in range(2):
+                ang_cap = l_idx * 1.9 + cap_i * 1.57 + rng.uniform(-0.35, 0.35)
+                cap_fwd = Vector((math.cos(ang_cap), math.sin(ang_cap), 0.0))
+                cap_off = Vector((
+                    math.cos(ang_cap) * 0.32 * scale_f,
+                    math.sin(ang_cap) * 0.32 * scale_f,
+                    (0.14 + 0.28 * cap_i) * scale_f,
+                ))
+                cap_w = rng.uniform(2.55, 3.35) * scale_f
+                cap_l = rng.uniform(2.40, 3.15) * scale_f
+                u_rng, v_rng = pick_uv(prefer_blossom=(is_outer and cap_i == 1))
+                add_domed_pad(
+                    bm, uv_layer, tag_layer, lobe_c + cap_off, cap_fwd, cap_w, cap_l,
+                    rng.uniform(0.06, 0.11), rng.uniform(-0.20, 0.22), u_rng, v_rng,
+                    tag_value=1, grid_u=2, grid_v=1,
+                )
+
+            # B. 4 crossed multi-angle airy backlit leaf cards wrapping each sub-canopy lobe
+            n_tuft = 4 if is_outer else 3
+            for k in range(n_tuft):
+                t_az = (k * (2.0 * math.pi / n_tuft)) + rng.uniform(-0.40, 0.40) + l_idx * 0.73
+                rad_off = l_rad * rng.uniform(0.10, 0.54)
+                z_off = rng.uniform(-0.30, 0.42) * l_rad
+                c_pos = lobe_c + Vector((math.cos(t_az) * rad_off, math.sin(t_az) * rad_off, z_off))
+                c_r = math.hypot(c_pos.x, c_pos.y)
+                if c_r > max_radius_m * 0.83:
+                    c_pos.x *= (max_radius_m * 0.83) / c_r
+                    c_pos.y *= (max_radius_m * 0.83) / c_r
+                c_pos.z = max(height_m * 0.30, min(height_m * 0.95, c_pos.z))
+
+                out_dir = c_pos - crown_center
+                out_dir.z = max(0.40, out_dir.z * 0.62 + 0.68)
+                out_dir.normalize()
+
+                yaw = rng.uniform(0.0, math.pi * 2.0)
+                tilt = rng.uniform(0.28, 0.72)
+                up_dir = Vector((math.cos(yaw) * math.cos(tilt), math.sin(yaw) * math.cos(tilt), math.sin(tilt))).normalized()
+                right_dir = up_dir.cross(out_dir)
+                right_dir = Vector((1.0, 0.0, 0.0)) if right_dir.length < 1e-4 else right_dir.normalized()
+                up_dir = out_dir.cross(right_dir).normalized()
+
+                w = rng.uniform(2.35, 3.10) * scale_f
+                h = rng.uniform(2.20, 2.95) * scale_f
+                bend = rng.uniform(0.04, 0.095)
+                u_rng, v_rng = pick_uv(prefer_blossom=(is_outer and k % 2 == 0))
+                add_bent_card(
+                    bm, uv_layer, tag_layer, c_pos, right_dir, up_dir, w, h, bend,
+                    u_rng, v_rng, tag_value=1, subdiv_v=1, ensure_upward_normal=True, desired_normal=out_dir,
+                )
 
     normalize_foliage_bounds(bm, height_m, max_radius_m, radius_trigger=0.97, radius_target=0.96)
 
@@ -503,58 +619,66 @@ def build_deciduous_variant(
     blossom_pct = (100.0 * blossom_counter / max(1, card_counter)) if is_flowering else 0.0
     final_r = max(math.hypot(v.co.x / 100.0, v.co.y / 100.0) for v in obj.data.vertices)
     print(f"[ART-003] {name}: {tri_count} tris, {len(selected_lobes)} lobes, {card_counter} cards (R={final_r:.2f}m, blossom={blossom_pct:.1f}%)")
-    assert tri_count <= 11000, f"{name} exceeded 11,000 tris: {tri_count}"
+    assert tri_count <= max_tris, f"{name} exceeded {max_tris} tris: {tri_count}"
 
     create_capsule_collision(f"UCP_{name}_01", radius_m=trunk_base_r * 1.15, height_m=split_h * 1.35)
     export_ue5_fbx(output_path)
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Build ART-003 deciduous tree FBXs (v0.1.1).")
+    parser = argparse.ArgumentParser(description="Build ART-003 deciduous tree FBXs (v0.1.3 AR2-BLK-06c).")
     parser.add_argument("--output-dir", default="Staging/Meshes/Foliage")
     parser.add_argument("--seed", type=int, default=20260103)
+    parser.add_argument("--only", default="", help="Optional comma-separated mesh names e.g. SM_Tree_Deciduous_03")
     args = parser.parse_args(parse_script_args())
+    only_set = {tok.strip() for tok in args.only.split(",") if tok.strip()}
     out_dir = Path(args.output_dir)
 
-    build_deciduous_variant(
-        "SM_Tree_Deciduous_01",
-        out_dir / "SM_Tree_Deciduous_01.fbx",
-        height_m=14.5,
-        max_radius_m=6.8,
-        trunk_base_r=0.58,
-        split_frac=0.33,
-        num_codominant=4,
-        num_lower_boughs=4,
-        spread_bias=0.96,
-        is_flowering=False,
-        seed=args.seed + 1,
-    )
-    build_deciduous_variant(
-        "SM_Tree_Deciduous_02",
-        out_dir / "SM_Tree_Deciduous_02.fbx",
-        height_m=12.0,
-        max_radius_m=5.4,
-        trunk_base_r=0.45,
-        split_frac=0.38,
-        num_codominant=4,
-        num_lower_boughs=3,
-        spread_bias=0.90,
-        is_flowering=False,
-        seed=args.seed + 2,
-    )
-    build_deciduous_variant(
-        "SM_Tree_Deciduous_03",
-        out_dir / "SM_Tree_Deciduous_03.fbx",
-        height_m=10.5,
-        max_radius_m=5.6,
-        trunk_base_r=0.46,
-        split_frac=0.30,
-        num_codominant=4,
-        num_lower_boughs=4,
-        spread_bias=0.94,
-        is_flowering=True,
-        seed=args.seed + 3,
-    )
+    if not only_set or "SM_Tree_Deciduous_01" in only_set:
+        build_deciduous_variant(
+            "SM_Tree_Deciduous_01",
+            out_dir / "SM_Tree_Deciduous_01.fbx",
+            height_m=14.5,
+            max_radius_m=6.8,
+            trunk_base_r=0.58,
+            split_frac=0.33,
+            num_codominant=4,
+            num_lower_boughs=4,
+            spread_bias=0.96,
+            is_flowering=False,
+            seed=args.seed + 1,
+            max_tris=11000,
+        )
+    if not only_set or "SM_Tree_Deciduous_02" in only_set:
+        build_deciduous_variant(
+            "SM_Tree_Deciduous_02",
+            out_dir / "SM_Tree_Deciduous_02.fbx",
+            height_m=12.0,
+            max_radius_m=5.4,
+            trunk_base_r=0.45,
+            split_frac=0.38,
+            num_codominant=4,
+            num_lower_boughs=3,
+            spread_bias=0.90,
+            is_flowering=False,
+            seed=args.seed + 2,
+            max_tris=11000,
+        )
+    if not only_set or "SM_Tree_Deciduous_03" in only_set:
+        build_deciduous_variant(
+            "SM_Tree_Deciduous_03",
+            out_dir / "SM_Tree_Deciduous_03.fbx",
+            height_m=10.5,
+            max_radius_m=5.6,
+            trunk_base_r=0.46,
+            split_frac=0.30,
+            num_codominant=4,
+            num_lower_boughs=4,
+            spread_bias=0.94,
+            is_flowering=True,
+            seed=args.seed + 3,
+            max_tris=9500,
+        )
     return 0
 
 
