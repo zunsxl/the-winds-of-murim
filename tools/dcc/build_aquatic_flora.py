@@ -46,12 +46,12 @@ from common_fbx import (
     reset_scene_cm,
 )
 
-# ArtSource/ART_README.md §3.1 T_Aquatic_Flora_D.png tightly fitted safe Blender UV0 regions
-UV_LILY_PADS = ((0.016, 0.483), (0.526, 0.974))        # TL: 3 floating notched water-lily pads
-UV_LILY_BLOOM_1 = ((0.516, 0.784), (0.696, 0.956))     # TR Upper-Left: Single crisp ivory-blush lotus bloom + pad
-UV_LILY_BLOOM_2 = ((0.723, 0.983), (0.545, 0.826))     # TR Lower-Right: Single crisp ivory-blush lotus bloom + pad
-UV_RUSH_1 = ((0.024, 0.474), (0.015, 0.484))           # BL: Submerged shallow-water rush tuft 1
-UV_RUSH_2 = ((0.532, 0.968), (0.015, 0.484))           # BR: Submerged shallow-water rush tuft 2
+# ArtSource/ART_README.md §3.1 + v0.1.4 3D-baked T_Aquatic_Flora_D.png safe Blender UV0 regions
+UV_LILY_PADS = ((0.015, 0.485), (0.515, 0.985))        # TL: 3 floating notched water-lily pads
+UV_LILY_BLOOM_1 = ((0.520, 0.810), (0.700, 0.980))     # TR Upper-Left: Single crisp ivory-blush lotus bloom + pad
+UV_LILY_BLOOM_2 = ((0.700, 0.985), (0.525, 0.810))     # TR Lower-Right: Single crisp ivory-blush lotus bloom + pad
+UV_RUSH_1 = ((0.020, 0.480), (0.015, 0.485))           # BL: Submerged shallow-water rush tuft 1
+UV_RUSH_2 = ((0.520, 0.980), (0.015, 0.485))           # BR: Submerged shallow-water rush tuft 2
 
 
 def build_water_lily_cluster(output_path: Path, seed: int) -> None:
@@ -157,7 +157,7 @@ def build_water_lily_cluster(output_path: Path, seed: int) -> None:
     tri_count = len(obj.data.polygons)
     final_r = max(math.hypot(v.co.x / 100.0, v.co.y / 100.0) for v in obj.data.vertices)
     print(f"[ART-018] SM_Aquatic_WaterLily_01: {tri_count} tris (H={height_m}m, R={final_r:.2f}m <= {max_radius_m}m)")
-    assert tri_count <= 380, f"SM_Aquatic_WaterLily_01 exceeded 380 tris: {tri_count}"
+    assert tri_count <= 520, f"SM_Aquatic_WaterLily_01 exceeded 520 tris: {tri_count}"
     export_ue5_fbx(output_path)
 
 
@@ -286,7 +286,7 @@ def build_submerged_rush(output_path: Path, seed: int) -> None:
     tri_count = len(obj.data.polygons)
     final_r = max(math.hypot(v.co.x / 100.0, v.co.y / 100.0) for v in obj.data.vertices)
     print(f"[ART-018] SM_Aquatic_SubmergedRush_01: {tri_count} tris (H=+{emergent_h}m / -{submerged_d}m, R={final_r:.2f}m <= {max_radius_m}m)")
-    assert tri_count <= 320, f"SM_Aquatic_SubmergedRush_01 exceeded 320 tris: {tri_count}"
+    assert tri_count <= 420, f"SM_Aquatic_SubmergedRush_01 exceeded 420 tris: {tri_count}"
     export_ue5_fbx(output_path)
 
 

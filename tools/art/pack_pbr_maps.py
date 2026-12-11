@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Deterministic Float32 4-Octave PBR Normal/Horizon-AO/Transmission Packer & Delighter (v0.1.3 ARCH-002).
+"""Deterministic Float32 4-Octave PBR Normal/Horizon-AO/Transmission Packer & UI Stager (v0.1.4 ARCH-004).
 
 Reads Designer-authored 2D sources under ``ArtSource/Concepts_2D/`` and
-deterministically produces all 71 contracted deliverables under
-``Staging/Textures/`` per ``docs/specs/v0.1.3-technical-spec.md``
-(PB-02, PB-03, ART-001..ART-010, ART-016..ART-019, DEC-055..DEC-062):
+deterministically stages contracted deliverables under ``Staging/Textures/``
+and ``Staging/UI/`` per ``docs/specs/v0.1.4-technical-spec.md``
+(PC-01..PC-05, ART-001..ART-019, DEC-055..DEC-065):
 
   - Float32 4-octave Gaussian-pyramid DirectX (-Y) normal solver
     (sigma in {0.8, 2.5, 8.5, 26.0} px, weights (0.38, 0.30, 0.20, 0.12)),
@@ -266,25 +266,13 @@ PBR_SPECS: Sequence[PbrMaterialSpec] = (
         albedo_height_mode="pine_atlas",
         encode_lamina_transmission=True,
     ),
-    # ART-005: Bamboo Groves (3 files)
-    PbrMaterialSpec(
-        name="T_Bamboo_CulmLeaf",
-        src_subdir="Environment/Foliage",
-        dst_subdir="Foliage",
-        size=(2048, 2048),
-        albedo_mode="RGBA",
-        emit_albedo=True,
-        emit_normal=True,
-        emit_orm=True,
-        seamless=False,
-        normal_strength=6.4,
-        ao_strength=0.48,
-        ao_min=0.46,
-        rough_min=0.44,
-        rough_max=0.72,
-        bamboo_culm_gloss=True,
-        albedo_height_mode="bamboo_atlas",
-        encode_lamina_transmission=True,
+    # ART-005: Bamboo Groves — Separated seamless waxy jade culm Wrap bark (3 files; T_Leaf_Bamboo_* is 3D-baked by bake_botanical_atlases.py)
+    _bark_pbr_spec(
+        "T_Bark_Bamboo",
+        repair_seed=13051,
+        normal_strength=9.5,
+        rough_min=0.34,
+        rough_max=0.60,
     ),
     # ART-006: Valley Meadow Grass, Wildflowers, Reeds & Understory Shrubs (6 files)
     PbrMaterialSpec(
@@ -323,7 +311,7 @@ PBR_SPECS: Sequence[PbrMaterialSpec] = (
         dilate_cutout_rgb=True,
         encode_lamina_transmission=True,
     ),
-    # ART-007: Layered Mountain Cliff Walls, Outcrops, Scree & Stream Boulders (3 files)
+    # ART-007: Layered Mountain Cliff Walls, Outcrops, Scree & Stream Boulders (3 files; _D is RGBA with linear Nanite displacement _H in Alpha)
     PbrMaterialSpec(
         name="T_Rock_Mountain",
         src_subdir="Environment/Rocks",
@@ -339,6 +327,7 @@ PBR_SPECS: Sequence[PbrMaterialSpec] = (
         ao_min=0.32,
         rough_min=0.62,
         rough_max=0.88,
+        pack_height_in_alpha=True,
         repair_seed=13071,
     ),
     # ART-016: Riverside Weeping Willow Trees (6 files)
@@ -417,11 +406,23 @@ DESIGNER_VFX_SPECS: Sequence[Tuple[str, Tuple[int, int], str, bool]] = (
     ("T_VFX_WindStreak_D.png", (512, 256), "RGBA", False),
 )
 
-# Legacy / interim files inside Staging/Textures/ explicitly retired by DEC-056 & ARCH-005
+# Legacy / interim files inside Staging/Textures/ explicitly retired by DEC-056, DEC-064 & ARCH-004
 LEGACY_STAGING_TEXTURES_TO_REMOVE: Sequence[str] = (
     "VFX/T_VFX_WindRibbon_D.png",
     "Water/T_Water_FlowMap.png",
     "Weather/T_Weather_SnowBreakup.png",
+    "Foliage/T_Bamboo_CulmLeaf_D.png",
+    "Foliage/T_Bamboo_CulmLeaf_N.png",
+    "Foliage/T_Bamboo_CulmLeaf_ORM.png",
+)
+
+# 3D-baked Cycles botanical atlases authored directly into Staging/Textures/ by tools/dcc/bake_botanical_atlases.py
+CYCLES_BAKED_ATLAS_NAMES: Sequence[str] = (
+    "T_Leaf_Deciduous",
+    "T_Leaf_Pine",
+    "T_Leaf_Willow",
+    "T_Wildflower_Atlas",
+    "T_Aquatic_Flora",
 )
 
 UI_PNG_SPECS: Sequence[Tuple[str, Tuple[int, int]]] = (
@@ -2483,15 +2484,17 @@ def _cleanup_legacy_textures(stg_tex: Path, repo_root: Path) -> int:
 
 def run_packer(
     repo_root: Path,
-    include_ui: bool = False,
+    include_ui: bool = True,
     only_names: Optional[Sequence[str]] = None,
     write_previews: bool = False,
+    skip_baked_atlases: bool = False,
 ) -> Dict[str, int]:
     art_src = repo_root / "ArtSource" / "Concepts_2D"
     stg_tex = repo_root / "Staging" / "Textures"
     stg_ui = repo_root / "Staging" / "UI"
     preview_dir = repo_root / "Saved" / "Previews" / "Textures"
     name_filter = set(only_names) if only_names else None
+    baked_skip_set = set(CYCLES_BAKED_ATLAS_NAMES) if skip_baked_atlases else set()
 
     counts = {
         "pbr_albedo": 0,
@@ -2512,6 +2515,9 @@ def run_packer(
     # 1. Environment PBR sets (ART-001..ART-007, ART-016..ART-018)
     for spec in PBR_SPECS:
         if name_filter is not None and spec.name not in name_filter:
+            continue
+        if spec.name in baked_skip_set:
+            print(f"[SKIP] {spec.name} (preserved 3D-baked Cycles atlas)")
             continue
         src_folder = art_src / spec.src_subdir
         dst_folder = stg_tex / spec.dst_subdir
@@ -2825,7 +2831,7 @@ def run_packer(
 
         counts["vfx_procedural"] = 11
 
-    # 4. Optional UI & Font staging (disabled by default in v0.1.3 — ART-011..015 reused verbatim)
+    # 4. UI & Font staging (enabled by default in v0.1.4 per DEC-064 PC-05 Song-dynasty UI & Kaisei Tokumin font)
     if include_ui:
         for rel_ui, size in UI_PNG_SPECS:
             src_p = art_src / "UI" / rel_ui
@@ -2834,9 +2840,13 @@ def run_packer(
             if rel_ui == "Panels/T_UI_ModalFrame.png":
                 with Image.open(dst_p) as im_m:
                     center = np.asarray(im_m, dtype=np.float32)[64:448, 64:448, :]
-                    ch_std = float(center.std(axis=(0, 1)).max())
-                    if ch_std > 0.5:
-                        raise ValueError(f"{rel_ui}: 9-slice center stretch zone not uniform (max_ch_std={ch_std:.2f}).")
+                    rgb_std = float(center[..., :3].std(axis=(0, 1)).max())
+                    alpha_std = float(center[..., 3].std())
+                    if rgb_std > 8.0 or alpha_std > 0.5:
+                        raise ValueError(
+                            f"{rel_ui}: 9-slice center stretch zone exceeds subtle xuan-paper micro-grain ceiling "
+                            f"(rgb_std={rgb_std:.2f} > 8.0 or alpha_std={alpha_std:.2f} > 0.5)."
+                        )
             counts["ui_pngs"] += 1
         print(f"[STAGE] {counts['ui_pngs']} UI PNGs -> Staging/UI/{{Title,HUD,Panels,States}}/")
 
@@ -2846,7 +2856,7 @@ def run_packer(
 
     tex_total = counts["pbr_albedo"] + counts["pbr_normal"] + counts["pbr_orm"] + counts["vfx_staged"] + counts["vfx_procedural"]
     print(
-        f"[DONE] v0.1.3 ARCH-002 staged {tex_total} texture files into Staging/Textures/ "
+        f"[DONE] v0.1.4 ARCH-004 staged {tex_total} texture files into Staging/Textures/ "
         f"(albedo={counts['pbr_albedo']}, normal={counts['pbr_normal']}, orm={counts['pbr_orm']}, "
         f"vfx_staged={counts['vfx_staged']}, vfx_proc={counts['vfx_procedural']}, "
         f"legacy_removed={counts['legacy_removed']}, previews={counts['previews_written']}; "
@@ -2857,7 +2867,7 @@ def run_packer(
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
     parser = argparse.ArgumentParser(
-        description="Deterministic float32 4-octave PBR normal/horizon-AO/delighting packer (v0.1.3 ARCH-002)."
+        description="Deterministic float32 4-octave PBR normal/horizon-AO/delighting & UI/Font packer (v0.1.4 ARCH-004)."
     )
     parser.add_argument(
         "--repo-root",
@@ -2868,7 +2878,18 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     parser.add_argument(
         "--include-ui",
         action="store_true",
-        help="Also restage Staging/UI/ (disabled by default in v0.1.3 where ART-011..015 are reused verbatim).",
+        default=True,
+        help="Restage Staging/UI/ and Fonts (enabled by default in v0.1.4 per DEC-064).",
+    )
+    parser.add_argument(
+        "--skip-ui",
+        action="store_true",
+        help="Skip Staging/UI/ and Fonts restaging.",
+    )
+    parser.add_argument(
+        "--skip-baked-atlases",
+        action="store_true",
+        help="Skip overwriting 3D-baked Cycles botanical atlases (T_Leaf_*, T_Wildflower_Atlas, T_Aquatic_Flora).",
     )
     parser.add_argument(
         "--only-names",
@@ -2884,9 +2905,10 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     args = parser.parse_args(argv)
     run_packer(
         args.repo_root.resolve(),
-        include_ui=args.include_ui,
+        include_ui=(not args.skip_ui),
         only_names=args.only_names,
         write_previews=args.write_previews,
+        skip_baked_atlases=args.skip_baked_atlases,
     )
     return 0
 

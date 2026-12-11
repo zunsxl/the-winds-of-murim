@@ -38,8 +38,16 @@ SCRIPT_DIR = Path(__file__).resolve().parent
 if str(SCRIPT_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPT_DIR))
 
-from common_fbx import add_tapered_tube, create_capsule_collision, export_ue5_fbx
-from common_fbx import finalize_render_mesh, normalize_foliage_bounds, parse_script_args, reset_scene_cm
+from common_fbx import (
+    add_tapered_tube,
+    compute_wrap_uv_metrics,
+    create_capsule_collision,
+    export_ue5_fbx,
+    finalize_render_mesh,
+    normalize_foliage_bounds,
+    parse_script_args,
+    reset_scene_cm,
+)
 from dcc_common import append_three_col_ribbon_faces, eval_cubic_bezier, horizontal_dir
 
 # ArtSource/ART_README.md §3.1 T_Leaf_Willow_D.png 4 vertical strips (top-anchored at V_blender=0.99)
@@ -157,7 +165,18 @@ def add_weeping_twig_branch(
     p3 = anchor + out_xy * (out_reach * 1.05) + breeze_vec - Vector((0.0, 0.0, hang_len))
     pts = eval_cubic_bezier(p0, p1, p2, p3, 6)
     rads = [r_top * ((1.0 - i / 5.0) ** 0.78) + r_tip * (i / 5.0) for i in range(6)]
-    add_tapered_tube(bm, uv_layer, tag_layer, pts, rads, sides=4, tag_value=0, cap_top=True)
+    add_tapered_tube(
+        bm,
+        uv_layer,
+        tag_layer,
+        pts,
+        rads,
+        sides=5,
+        tag_value=0,
+        cap_top=True,
+        world_texel_density_pxm=250.0,
+        texture_size_px=1024,
+    )
 
 
 def build_willow_variant(
@@ -169,6 +188,7 @@ def build_willow_variant(
     lean_waterward: float,
     num_primary_boughs: int,
     seed: int,
+    max_tris: int = 20000,
 ) -> None:
     reset_scene_cm()
     rng = random.Random(seed)
@@ -194,7 +214,18 @@ def build_willow_variant(
         trunk_pts.append(Vector((curve_x, curve_y, z)))
         trunk_rads.append(rad)
 
-    add_tapered_tube(bm, uv_layer, tag_layer, trunk_pts, trunk_rads, sides=8, tag_value=0, cap_top=True)
+    add_tapered_tube(
+        bm,
+        uv_layer,
+        tag_layer,
+        trunk_pts,
+        trunk_rads,
+        sides=12,
+        tag_value=0,
+        cap_top=True,
+        world_texel_density_pxm=250.0,
+        texture_size_px=1024,
+    )
 
     # Strict vertical ceiling for ALL wood boughs so ZERO sticks ever poke through the leaf crown top!
     wood_z_cap = height_m * 0.80
@@ -241,7 +272,18 @@ def build_willow_variant(
         b_r0 = max(0.11, trunk_rads[attach_idx] * 0.60)
         b_r_end = max(0.052, b_r0 * 0.30)
         b_rads = [b_r0 * ((1.0 - s / 7.0) ** 0.90) + b_r_end * (s / 7.0) for s in range(8)]
-        add_tapered_tube(bm, uv_layer, tag_layer, b_pts, b_rads, sides=6, tag_value=0, cap_top=True)
+        add_tapered_tube(
+            bm,
+            uv_layer,
+            tag_layer,
+            b_pts,
+            b_rads,
+            sides=8,
+            tag_value=0,
+            cap_top=True,
+            world_texel_density_pxm=250.0,
+            texture_size_px=1024,
+        )
 
         # Anchor lush enveloping crown veils ABOVE bough crests so branches are completely draped in Summer!
         veil_anchors.append((b_pts[3] + Vector((0.0, 0.0, 0.75)), out_xy, rng.uniform(2.8, 3.6)))
@@ -293,7 +335,18 @@ def build_willow_variant(
             s_r0 = max(0.052, b_rads[j_idx] * 0.68)
             s_r_end = max(0.032, s_r0 * 0.45)
             s_rads = [s_r0 * (1.0 - k / 5.0) + s_r_end * (k / 5.0) for k in range(6)]
-            add_tapered_tube(bm, uv_layer, tag_layer, s_pts, s_rads, sides=5, tag_value=0, cap_top=True)
+            add_tapered_tube(
+                bm,
+                uv_layer,
+                tag_layer,
+                s_pts,
+                s_rads,
+                sides=6,
+                tag_value=0,
+                cap_top=True,
+                world_texel_density_pxm=250.0,
+                texture_size_px=1024,
+            )
 
             veil_anchors.append((s_pts[2] + Vector((0.0, 0.0, 0.65)), s_dir, rng.uniform(2.3, 3.1)))
             curtain_anchors.append((s_pts[3] + Vector((0.0, 0.0, 0.40)), s_dir, rng.uniform(4.2, 6.0), False))
@@ -330,7 +383,18 @@ def build_willow_variant(
         up3 = trunk_top + u_dir * u_reach + Vector((0.0, 0.0, height_m * 0.24))
         u_pts = [Vector((p.x, p.y, min(wood_z_cap, p.z))) for p in eval_cubic_bezier(up0, up1, up2, up3, 6)]
         u_rads = [trunk_rads[-1] * 0.52, trunk_rads[-1] * 0.38, 0.072, 0.054, 0.042, 0.032]
-        add_tapered_tube(bm, uv_layer, tag_layer, u_pts, u_rads, sides=5, tag_value=0, cap_top=True)
+        add_tapered_tube(
+            bm,
+            uv_layer,
+            tag_layer,
+            u_pts,
+            u_rads,
+            sides=6,
+            tag_value=0,
+            cap_top=True,
+            world_texel_density_pxm=250.0,
+            texture_size_px=1024,
+        )
 
         # Graceful central weeping Winter twig cascading from arched fountain tip
         add_weeping_twig_branch(
@@ -497,22 +561,30 @@ def build_willow_variant(
     obj = finalize_render_mesh(
         bm,
         name,
-        "M_MurimFoliage",
+        "MI_Bark_Willow_Wrap",
         color_attr_name="WindWeights",
         color_fn=wind_weights_fn,
         leaf_normal_fn=willow_leaf_normal,
+        material_slots=["MI_Bark_Willow_Wrap", "MI_Foliage_Willow_Clamp"],
+        tag_to_slot={0: 0, 1: 1},
     )
     tri_count = len(obj.data.polygons)
+    td_pxm, aniso = compute_wrap_uv_metrics(obj.data, slot_index=0, texture_size_px=1024)
     final_r = max(math.hypot(v.co.x / 100.0, v.co.y / 100.0) for v in obj.data.vertices)
-    print(f"[ART-016] {name}: {tri_count} tris (H={height_m}m, maxR={final_r:.2f}m <= {max_radius_m:.2f}m)")
-    assert tri_count <= 10500, f"{name} exceeded 10,500 tris: {tri_count}"
+    print(
+        f"[ART-016] {name}: {tri_count} tris (2-slot, bark_td={td_pxm:.1f} px/m, aniso={aniso:.2f}, "
+        f"H={height_m}m, maxR={final_r:.2f}m <= {max_radius_m:.2f}m)"
+    )
+    assert tri_count <= max_tris, f"{name} exceeded {max_tris} tris: {tri_count}"
+    assert 128.0 <= td_pxm <= 512.0, f"{name} Slot 0 bark texel density {td_pxm:.1f} outside [128, 512]"
+    assert aniso <= 2.2, f"{name} Slot 0 bark UV anisotropy {aniso:.2f} > 2.2"
 
     create_capsule_collision(f"UCP_{name}_01", radius_m=trunk_base_r * 1.15, height_m=trunk_h * 0.95)
     export_ue5_fbx(output_path)
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Build ART-016 weeping willow tree FBXs (v0.1.1).")
+    parser = argparse.ArgumentParser(description="Build ART-016 2-slot weeping willow tree FBXs (v0.1.4 PC-03).")
     parser.add_argument("--output-dir", default="Staging/Meshes/Foliage")
     parser.add_argument("--seed", type=int, default=20260116)
     args = parser.parse_args(parse_script_args())
@@ -527,6 +599,7 @@ def main() -> int:
         lean_waterward=0.75,
         num_primary_boughs=7,
         seed=args.seed + 1,
+        max_tris=20000,
     )
     build_willow_variant(
         "SM_Tree_Willow_02",
@@ -537,6 +610,7 @@ def main() -> int:
         lean_waterward=1.55,
         num_primary_boughs=6,
         seed=args.seed + 2,
+        max_tris=18000,
     )
     return 0
 

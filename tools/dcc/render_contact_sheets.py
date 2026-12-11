@@ -86,8 +86,8 @@ def _sheet_definitions() -> Dict[str, Tuple[str, str, List[Tuple[str, str]], int
             2,
         ),
         "ART-003": (
-            "ART-003-deciduous.png",
-            "ART-003 DECIDUOUS TREES — 1024x1024 OIDN Turntable (-28 / -45 / -58 deg) + Bare Winter",
+            "ART-003-deciduous-2slot.png",
+            "ART-003 2-SLOT DECIDUOUS TREES — 1024x1024 OIDN Turntable (-28 / -45 / -58 deg) + Bare Winter",
             [
                 *_tri("art003_d01", "Decid_01"),
                 ("Decid_01 Bare Winter (-28 deg)", "art003_d01_winter.png"),
@@ -99,8 +99,8 @@ def _sheet_definitions() -> Dict[str, Tuple[str, str, List[Tuple[str, str]], int
             4,
         ),
         "ART-004": (
-            "ART-004-pines.png",
-            "ART-004 MOUNTAIN PINES — 1024x1024 OIDN Turntable (-28 / -45 / -58 deg, Restaged Float32 PBR)",
+            "ART-004-pines-2slot.png",
+            "ART-004 2-SLOT HUANGSHAN SENTINEL PINES (18k-28k tris) — 1024x1024 OIDN (-28 / -45 / -58 deg)",
             [
                 *_tri("art004_p01", "Pine_01 (16.5m)"),
                 *_tri("art004_p02", "Pine_02 Ridge (13.0m)"),
@@ -108,8 +108,8 @@ def _sheet_definitions() -> Dict[str, Tuple[str, str, List[Tuple[str, str]], int
             3,
         ),
         "ART-005": (
-            "ART-005-bamboo.png",
-            "ART-005 BAMBOO GROVES — 1024x1024 OIDN Turntable (-28 / -45 / -58 deg, Restaged Float32 PBR)",
+            "ART-005-bamboo-2slot.png",
+            "ART-005 2-SLOT BAMBOO GROVES (T_Bark_Bamboo + T_Leaf_Bamboo) — 1024x1024 OIDN (-28 / -45 / -58 deg)",
             [
                 *_tri("art005_b01", "Bamboo_01 (13.5m)"),
                 *_tri("art005_b02", "Bamboo_02 (11.0m)"),
@@ -117,20 +117,20 @@ def _sheet_definitions() -> Dict[str, Tuple[str, str, List[Tuple[str, str]], int
             3,
         ),
         "ART-006": (
-            "ART-006-groundcover.png",
-            "ART-006 GROUNDCOVER (5 Variants) — 1024x1024 OIDN Turntable (-28 / -45 / -58 deg)",
+            "ART-006-geometry-grass-wildflowers.png",
+            "ART-006 OPAQUE 3D GEOMETRY GRASS & CUPPED WILDFLOWERS — 1024x1024 OIDN (-28 / -45 / -58 deg)",
             [
-                *_tri("art006_g01", "Grass_01 (0.65m)"),
-                *_tri("art006_ct01", "ClearingTurf_01 (0.24m)"),
-                *_tri("art006_wf01", "Wildflower_01 (0.48m)"),
+                *_tri("art006_g01", "Grass_01 Opaque 3D (0.65m)"),
+                *_tri("art006_ct01", "ClearingTurf_01 Opaque 3D (0.24m)"),
+                *_tri("art006_wf01", "Wildflower_01 Cupped (0.48m)"),
                 *_tri("art006_r01", "Reed_01 (1.50m)"),
                 *_tri("art006_s01", "Shrub_01 (1.20m)"),
             ],
             3,
         ),
         "ART-007": (
-            "ART-007-rocks-scree.png",
-            "ART-007 JIANGNAN LIMESTONE CLIFFS, BOULDERS & SCREE — 1024x1024 OIDN (-28 / -45 / -58 deg)",
+            "ART-007-nanite-karst-cliffs.png",
+            "ART-007 NANITE KARST LIMESTONE CLIFFS (150k-350k), BOULDERS & SCREE (40k-80k) — 1024x1024 OIDN",
             [
                 *_tri("art007_c01", "Cliff_01 (20.0m)"),
                 *_tri("art007_c02", "Cliff_02 (14.0m)"),
@@ -142,8 +142,8 @@ def _sheet_definitions() -> Dict[str, Tuple[str, str, List[Tuple[str, str]], int
             3,
         ),
         "ART-016": (
-            "ART-016-willows.png",
-            "ART-016 RIVERSIDE WEEPING WILLOWS — 1024x1024 OIDN Turntable (-28 / -45 / -58 deg) + Bare Winter",
+            "ART-016-willows-2slot.png",
+            "ART-016 2-SLOT RIVERSIDE WEEPING WILLOWS — 1024x1024 OIDN (-28 / -45 / -58 deg) + Bare Winter",
             [
                 *_tri("art016_w01", "Willow_01 (12.5m)"),
                 ("Willow_01 Bare Winter (-28 deg)", "art016_w01_winter.png"),
@@ -571,6 +571,41 @@ def _run_blender() -> int:
 
         return mat
 
+    def build_opaque_grass_material(
+        name: str,
+        root_rgb: Tuple[float, float, float] = (0.14, 0.24, 0.08),
+        tip_rgb: Tuple[float, float, float] = (0.38, 0.56, 0.17),
+    ) -> bpy.types.Material:
+        """Build 100% opaque two-sided sunlit grass blade material matching UE5 M_MurimGrass (PC-03)."""
+        mat = bpy.data.materials.new(name)
+        mat.use_nodes = True
+        nt = mat.node_tree
+        nt.nodes.clear()
+        out = nt.nodes.new("ShaderNodeOutputMaterial")
+        bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
+        bsdf.inputs["Roughness"].default_value = 0.44
+        trans = nt.nodes.new("ShaderNodeBsdfTranslucent")
+        mix_sss = nt.nodes.new("ShaderNodeMixShader")
+        mix_sss.inputs["Fac"].default_value = 0.24
+        nt.links.new(bsdf.outputs["BSDF"], mix_sss.inputs[1])
+        nt.links.new(trans.outputs["BSDF"], mix_sss.inputs[2])
+        nt.links.new(mix_sss.outputs["Shader"], out.inputs["Surface"])
+
+        uv_n = nt.nodes.new("ShaderNodeUVMap")
+        uv_n.uv_map = "UVMap"
+        sep_uv = nt.nodes.new("ShaderNodeSeparateXYZ")
+        nt.links.new(uv_n.outputs["UV"], sep_uv.inputs["Vector"])
+
+        mix_col = nt.nodes.new("ShaderNodeMix")
+        mix_col.data_type = "RGBA"
+        mix_col.inputs[6].default_value = (*root_rgb, 1.0)
+        mix_col.inputs[7].default_value = (*tip_rgb, 1.0)
+        nt.links.new(sep_uv.outputs["Y"], mix_col.inputs["Factor"])
+
+        nt.links.new(mix_col.outputs[2], bsdf.inputs["Base Color"])
+        nt.links.new(mix_col.outputs[2], trans.inputs["Color"])
+        return mat
+
     def assign_foliage_materials(
         obj: bpy.types.Object,
         tag: str,
@@ -873,19 +908,23 @@ def _run_blender() -> int:
             assign_foliage_materials(obj, tag, leaf_set, bark_set)
             render_views(obj, turntable_specs(f"art004_{tag}"))
 
-    # 5. ART-005 Bamboo Groves
+    # 5. ART-005 Bamboo Groves (v0.1.4 2-slot: Slot 0 T_Bark_Bamboo Wrap + Slot 1 T_Leaf_Bamboo Clamp)
     if not only_set or "ART-005" in only_set:
-        bam_set = resolve_tex_set(
-            "Staging/Textures/Foliage/T_Bamboo_CulmLeaf_D.png",
-            "ArtSource/Concepts_2D/Environment/Foliage/T_Bamboo_CulmLeaf_D.png",
+        bam_leaf_set = resolve_tex_set(
+            "Staging/Textures/Foliage/T_Leaf_Bamboo_D.png",
+            "Staging/Textures/Foliage/T_Leaf_Bamboo_D.png",
+        )
+        bam_bark_set = resolve_tex_set(
+            "Staging/Textures/Foliage/T_Bark_Bamboo_D.png",
+            "ArtSource/Concepts_2D/Environment/Foliage/T_Bark_Bamboo_D.png",
         )
         for tag, fbx_name in (("b01", "SM_Bamboo_Grove_01.fbx"), ("b02", "SM_Bamboo_Grove_02.fbx")):
             reset_render_scene(tile_res, tile_res, samples=tile_samples)
             obj = import_render_mesh(repo / "Staging/Meshes/Foliage" / fbx_name)
-            assign_foliage_materials(obj, tag, bam_set, None)
+            assign_foliage_materials(obj, tag, bam_leaf_set, bam_bark_set)
             render_views(obj, turntable_specs(f"art005_{tag}"))
 
-    # 6. ART-006 Groundcover (all 5 variants)
+    # 6. ART-006 Groundcover (Opaque 3D geometry Grass/ClearingTurf + 3D-baked Wildflowers/Reeds/Shrubs)
     if not only_set or "ART-006" in only_set:
         gc_set = resolve_tex_set(
             "Staging/Textures/Foliage/T_Groundcover_Atlas_D.png",
@@ -895,16 +934,26 @@ def _run_blender() -> int:
             "Staging/Textures/Foliage/T_Wildflower_Atlas_D.png",
             "ArtSource/Concepts_2D/Environment/Foliage/T_Wildflower_Atlas_D.png",
         )
-        for tag, fbx_name, tset in (
-            ("g01", "SM_Groundcover_Grass_01.fbx", gc_set),
-            ("ct01", "SM_Groundcover_ClearingTurf_01.fbx", gc_set),
-            ("wf01", "SM_Groundcover_Wildflower_01.fbx", wf_set),
-            ("r01", "SM_Groundcover_Reed_01.fbx", gc_set),
-            ("s01", "SM_Groundcover_Shrub_01.fbx", gc_set),
+        for tag, fbx_name, tset, is_opaque_grass in (
+            ("g01", "SM_Groundcover_Grass_01.fbx", None, True),
+            ("ct01", "SM_Groundcover_ClearingTurf_01.fbx", None, True),
+            ("wf01", "SM_Groundcover_Wildflower_01.fbx", wf_set, False),
+            ("r01", "SM_Groundcover_Reed_01.fbx", gc_set, False),
+            ("s01", "SM_Groundcover_Shrub_01.fbx", gc_set, False),
         ):
             reset_render_scene(tile_res, tile_res, samples=tile_samples)
             obj = import_render_mesh(repo / "Staging/Meshes/Foliage" / fbx_name)
-            assign_foliage_materials(obj, tag, tset, None, apply_root_ao=True)
+            if is_opaque_grass:
+                obj.data.materials.clear()
+                obj.data.materials.append(
+                    build_opaque_grass_material(
+                        f"Mat_{tag}",
+                        root_rgb=(0.15, 0.25, 0.09) if tag == "g01" else (0.18, 0.28, 0.11),
+                        tip_rgb=(0.38, 0.56, 0.17) if tag == "g01" else (0.34, 0.50, 0.18),
+                    )
+                )
+            else:
+                assign_foliage_materials(obj, tag, tset, None, apply_root_ao=True)
             render_views(obj, turntable_specs(f"art006_{tag}"))
 
     # 7. ART-007 Stratified Limestone Cliffs, Boulders & Scree

@@ -258,7 +258,7 @@ def _organic_planar_uv(x: float, y: float, z: float, outer_r: float) -> Tuple[fl
     """Domain-warped world-planar UV0 in [0.01, 0.99] eliminating polar radial grid stretching."""
     nx = x / outer_r
     ny = y / outer_r
-    nz = z / 720.0
+    nz = z / 760.0
     # Subtle multi-frequency warp breaks axis-aligned grid repetition completely
     wx = nx + 0.045 * math.sin(ny * 7.3 + nz * 4.1) + 0.022 * math.cos(nx * 11.7 - ny * 6.3)
     wy = ny + 0.045 * math.cos(nx * 6.9 - nz * 3.7) + 0.022 * math.sin(ny * 10.9 + nx * 5.9)
@@ -272,9 +272,9 @@ def build_horizon_ring(output_path: Path, seed: int = 20260101) -> None:
 
     inner_r = 1040.0  # Starts 220 m inside cardinal +-1260 m Landscape rim (still outside +-700 m playable) to seal rim completely!
     outer_r = 5998.0
-    target_height = 720.0  # Contracted 720.0 m (+/-10%), single 3-tier ring (DEC-056)
-    n_ang = 280
-    n_rad = 56  # 280 * 55 * 2 = 30,800 tris (<= 32,000)
+    target_height = 760.0  # Contracted 760.0 m (+/-10%), single 3-tier karst/alpine ring (v0.1.4)
+    n_ang = 320
+    n_rad = 70  # 320 * 69 * 2 = 44,160 tris (<= 48,000)
 
     bm = bmesh.new()
     uv_layer = bm.loops.layers.uv.new("UVMap")
@@ -343,7 +343,7 @@ def build_horizon_ring(output_path: Path, seed: int = 20260101) -> None:
     obj = finalize_render_mesh(bm, "SM_HorizonRidgeRing", "M_MurimLandscape")
     tri_count = len(obj.data.polygons)
     print(f"[ART-001] SM_HorizonRidgeRing: {tri_count} tris (H={target_height}m, R={inner_r}..{outer_r}m)")
-    assert tri_count <= 32000, f"SM_HorizonRidgeRing exceeded 32,000 tris: {tri_count}"
+    assert tri_count <= 48000, f"SM_HorizonRidgeRing exceeded 48,000 tris: {tri_count}"
     export_ue5_fbx(output_path)
 
 
