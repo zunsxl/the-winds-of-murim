@@ -7,7 +7,7 @@ with automatic GPU acceleration when available and CPU-universal OIDN denoising.
 
 Outputs strictly to gitignored Saved/Previews/DCC/ (NEVER committed):
   - Saved/Previews/DCC/ART-001-horizon.png        (3-tier SM_HorizonRidgeRing + SM_RidgeCloudBank_01)
-  - Saved/Previews/DCC/ART-002-water-profile.png  (SM_StreamRibbon_01 + SM_NaturalPool_01 on 2521x2521 H16)
+  - Saved/Previews/DCC/ART-002-fullspan-water-meshes.png (1024x1024: NE springhead cap, point-bar WaterMask RGB, smooth pool overlap, -1260m outflow)
   - Saved/Previews/DCC/ART-003-deciduous.png      (3 deciduous trees: -28/-45/-58 deg + bare winter twigs)
   - Saved/Previews/DCC/ART-004-pines.png          (2 gnarled mountain pines: -28/-45/-58 deg)
   - Saved/Previews/DCC/ART-005-bamboo.png         (2 tall arching bamboo groves: -28/-45/-58 deg)
@@ -75,13 +75,13 @@ def _sheet_definitions() -> Dict[str, Tuple[str, str, List[Tuple[str, str]], int
             2,
         ),
         "ART-002": (
-            "ART-002-water-profile.png",
-            "ART-002 WATER & SHALLOW COBBLE SHELF — SM_StreamRibbon_01 + SM_NaturalPool_01 (1024x1024 OIDN)",
+            "ART-002-fullspan-water-meshes.png",
+            "ART-002 FULL-SPAN WATER MESHES (v0.1.5) - Springhead Cap, Point-Bar WaterMask RGB, C1 Pool & -1260m Outflow",
             [
-                ("Stream-to-Pool Overview (-45 deg)", "art002_overview.png"),
-                ("Natural Pool & East Meadow (-28 deg)", "art002_pool.png"),
-                ("Mid-Stream Channel (-45 deg)", "art002_stream.png"),
-                ("Upper Stream & Escarpment (-58 deg)", "art002_upper.png"),
+                ("1. NE Springhead Grotto Cap (+585m)", "art002_springhead.png"),
+                ("2. S-Meander Point-Bars (WaterMask RGB)", "art002_meander_mask.png"),
+                ("3. Natural Pool C1 poly_smin Overlap (-340m)", "art002_pool_confluence.png"),
+                ("4. Southern Gorge Outflow Bend (-1260m)", "art002_south_outflow.png"),
             ],
             2,
         ),
@@ -257,25 +257,48 @@ def _run_wrapper() -> int:
                     loaded.append((lbl, raw_im.convert("RGB")))
         if not loaded:
             continue
-        tw, th = loaded[0][1].size
-        rows = math.ceil(len(loaded) / float(cols))
-        pad = 16
-        hdr = 48
-        lbl_h = 28
-        cw = cols * (tw + pad) + pad
-        ch = hdr + rows * (th + lbl_h + pad) + pad
-        canvas = Image.new("RGB", (cw, ch), (22, 25, 30))
-        draw = ImageDraw.Draw(canvas)
-        draw.text((pad, 16), title, fill=(242, 234, 218))
-        for idx, (lbl, im) in enumerate(loaded):
-            r = idx // cols
-            c = idx % cols
-            x0 = pad + c * (tw + pad)
-            y0 = hdr + r * (th + lbl_h + pad)
-            draw.rectangle([x0 - 1, y0 - 1, x0 + tw + 1, y0 + th + lbl_h + 1], outline=(78, 86, 98))
-            canvas.paste(im, (x0, y0))
-            draw.rectangle([x0, y0 + th, x0 + tw, y0 + th + lbl_h], fill=(30, 34, 42))
-            draw.text((x0 + 8, y0 + th + 6), lbl, fill=(228, 223, 214))
+        if sid == "ART-002":
+            # Contracted exact 1024x1024 4-up diagnostic contact sheet (v0.1.5 ARCH-003)
+            cw, ch = 1024, 1024
+            pad = 8
+            hdr = 32
+            lbl_h = 20
+            tw = (cw - (cols + 1) * pad) // cols  # 500
+            rows = math.ceil(len(loaded) / float(cols))
+            th = (ch - hdr - (rows + 1) * pad - rows * lbl_h) // rows  # 464
+            canvas = Image.new("RGB", (cw, ch), (22, 25, 30))
+            draw = ImageDraw.Draw(canvas)
+            draw.text((pad, 10), title, fill=(242, 234, 218))
+            for idx, (lbl, im) in enumerate(loaded):
+                r = idx // cols
+                c = idx % cols
+                x0 = pad + c * (tw + pad)
+                y0 = hdr + pad + r * (th + lbl_h + pad)
+                resized = im.resize((tw, th), Image.Resampling.LANCZOS)
+                draw.rectangle([x0 - 1, y0 - 1, x0 + tw + 1, y0 + th + lbl_h + 1], outline=(78, 86, 98))
+                canvas.paste(resized, (x0, y0))
+                draw.rectangle([x0, y0 + th, x0 + tw, y0 + th + lbl_h], fill=(30, 34, 42))
+                draw.text((x0 + 6, y0 + th + 4), lbl, fill=(228, 223, 214))
+        else:
+            tw, th = loaded[0][1].size
+            rows = math.ceil(len(loaded) / float(cols))
+            pad = 16
+            hdr = 48
+            lbl_h = 28
+            cw = cols * (tw + pad) + pad
+            ch = hdr + rows * (th + lbl_h + pad) + pad
+            canvas = Image.new("RGB", (cw, ch), (22, 25, 30))
+            draw = ImageDraw.Draw(canvas)
+            draw.text((pad, 16), title, fill=(242, 234, 218))
+            for idx, (lbl, im) in enumerate(loaded):
+                r = idx // cols
+                c = idx % cols
+                x0 = pad + c * (tw + pad)
+                y0 = hdr + r * (th + lbl_h + pad)
+                draw.rectangle([x0 - 1, y0 - 1, x0 + tw + 1, y0 + th + lbl_h + 1], outline=(78, 86, 98))
+                canvas.paste(im, (x0, y0))
+                draw.rectangle([x0, y0 + th, x0 + tw, y0 + th + lbl_h], fill=(30, 34, 42))
+                draw.text((x0 + 8, y0 + th + 6), lbl, fill=(228, 223, 214))
         out_p = out_dir / out_name
         canvas.save(out_p, format="PNG")
         rel_out = out_p.relative_to(repo_root).as_posix() if out_p.is_relative_to(repo_root) else out_p.name
@@ -292,16 +315,17 @@ def _run_blender() -> int:
 
     argv = sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else []
     parser = argparse.ArgumentParser()
-    parser.add_argument("--repo", required=True)
-    parser.add_argument("--tiles-dir", required=True)
+    parser.add_argument("--repo", default="")
+    parser.add_argument("--tiles-dir", default="")
     parser.add_argument("--only", default="")
     parser.add_argument("--res", type=int, default=1024)
     parser.add_argument("--samples", type=int, default=32)
     parser.add_argument("--cpu", action="store_true")
     args = parser.parse_args(argv)
 
-    repo = Path(args.repo)
-    tiles_dir = Path(args.tiles_dir)
+    direct_blender_cli = not bool(args.tiles_dir)
+    repo = Path(args.repo) if args.repo else Path(__file__).resolve().parents[2]
+    tiles_dir = Path(args.tiles_dir) if args.tiles_dir else (repo / "Saved" / "Previews" / "DCC" / "_tiles")
     tiles_dir.mkdir(parents=True, exist_ok=True)
     only_set = {tok.strip().upper() for tok in args.only.split(",") if tok.strip()}
     tile_res = max(128, int(args.res))
@@ -414,11 +438,22 @@ def _run_blender() -> int:
         nt.links.new(sep.outputs["Red"], mix_ao.inputs[7])
         return mix_ao.outputs[2]
 
-    def import_render_mesh(fbx_path: Path) -> bpy.types.Object:
-        bpy.ops.import_scene.fbx(filepath=str(fbx_path))
+    def import_render_mesh(fbx_path: Path, raw_ue5_space: bool = False) -> bpy.types.Object:
+        before = set(bpy.context.scene.objects)
+        if raw_ue5_space:
+            # Exported with use_space_transform=False in Z-up centimeters; preserve exact world axes.
+            bpy.ops.import_scene.fbx(
+                filepath=str(fbx_path),
+                use_manual_orientation=True,
+                axis_forward="Y",
+                axis_up="Z",
+                bake_space_transform=False,
+            )
+        else:
+            bpy.ops.import_scene.fbx(filepath=str(fbx_path))
         render_obj = None
-        for obj in list(bpy.context.scene.objects):
-            if obj.type != "MESH" or obj.name == "PreviewGround":
+        for obj in list(set(bpy.context.scene.objects) - before):
+            if obj.type != "MESH":
                 continue
             if obj.name.upper().startswith(("UCX_", "UCP_", "UBX_", "USP_")):
                 bpy.data.objects.remove(obj, do_unlink=True)
@@ -720,27 +755,57 @@ def _run_blender() -> int:
     def turntable_specs(prefix: str) -> List[Tuple[str, float, float, bool]]:
         return [(f"{prefix}_{suffix}.png", pitch, yaw, False) for suffix, pitch, yaw in TURNTABLE_VIEWS]
 
-    def build_terrain_mesh_from_h16(step: int, obj_name: str, color_rgba: Tuple[float, float, float, float]) -> bpy.types.Object:
+    def build_terrain_mesh_from_h16(
+        step: int,
+        obj_name: str,
+        color_rgba: Tuple[float, float, float, float],
+        x_bounds_m: Optional[Tuple[float, float]] = None,
+        y_bounds_m: Optional[Tuple[float, float]] = None,
+        h16_cache: Optional[Tuple[int, List[float]]] = None,
+        streambed_mask_path: Optional[Path] = None,
+    ) -> bpy.types.Object:
         vars_cfg = json.loads((repo / "ArtSource/Terrain/HomeValley.vars.json").read_text(encoding="utf-8"))
         from build_water_meshes import load_h16_meters
 
-        res_h, h_vals = load_h16_meters(repo / "Staging/Terrain/T_HomeValley_H16.png", vars_cfg)
+        if h16_cache is None:
+            res_h, h_vals = load_h16_meters(repo / "Staging/Terrain/T_HomeValley_H16.png", vars_cfg)
+        else:
+            res_h, h_vals = h16_cache
+
+        half_ext = float(vars_cfg.get("landscapeHalfExtentCm", 126000.0)) / 100.0
+        col_min = max(0, int(math.floor(x_bounds_m[0] + half_ext))) if x_bounds_m else 0
+        col_max = min(res_h - 1, int(math.ceil(x_bounds_m[1] + half_ext))) if x_bounds_m else (res_h - 1)
+        row_min = max(0, int(math.floor(y_bounds_m[0] + half_ext))) if y_bounds_m else 0
+        row_max = min(res_h - 1, int(math.ceil(y_bounds_m[1] + half_ext))) if y_bounds_m else (res_h - 1)
+
+        cols_list = list(range(col_min, col_max, step))
+        if not cols_list or cols_list[-1] != col_max:
+            cols_list.append(col_max)
+        rows_list = list(range(row_min, row_max, step))
+        if not rows_list or rows_list[-1] != row_max:
+            rows_list.append(row_max)
+
         bm_t = bmesh.new()
-        n_g = (res_h - 1) // step + 1
+        uv_layer = bm_t.loops.layers.uv.new("UVMap")
         verts_g = []
-        for ry in range(n_g):
-            row_idx = min(res_h - 1, ry * step)
-            wy = -1260.0 + row_idx
+        for row_idx in rows_list:
+            wy = -half_ext + row_idx
             vrow = []
-            for rx in range(n_g):
-                col_idx = min(res_h - 1, rx * step)
-                wx = -1260.0 + col_idx
+            for col_idx in cols_list:
+                wx = -half_ext + col_idx
                 wz = h_vals[row_idx * res_h + col_idx]
                 vrow.append(bm_t.verts.new(Vector((wx, wy, wz))))
             verts_g.append(vrow)
-        for ry in range(n_g - 1):
-            for rx in range(n_g - 1):
-                bm_t.faces.new((verts_g[ry][rx], verts_g[ry][rx + 1], verts_g[ry + 1][rx + 1], verts_g[ry + 1][rx]))
+        inv_span = 1.0 / float(res_h - 1)
+        for ry in range(len(rows_list) - 1):
+            v0 = 1.0 - rows_list[ry] * inv_span
+            v1 = 1.0 - rows_list[ry + 1] * inv_span
+            for rx in range(len(cols_list) - 1):
+                u0 = cols_list[rx] * inv_span
+                u1 = cols_list[rx + 1] * inv_span
+                f = bm_t.faces.new((verts_g[ry][rx], verts_g[ry][rx + 1], verts_g[ry + 1][rx + 1], verts_g[ry + 1][rx]))
+                for loop, uv in zip(f.loops, ((u0, v0), (u1, v0), (u1, v1), (u0, v1))):
+                    loop[uv_layer].uv = uv
         t_mesh = bpy.data.meshes.new(obj_name)
         bm_t.to_mesh(t_mesh)
         bm_t.free()
@@ -749,8 +814,37 @@ def _run_blender() -> int:
         bpy.context.collection.objects.link(t_obj)
         t_mat = bpy.data.materials.new(f"{obj_name}Mat")
         t_mat.use_nodes = True
-        t_mat.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = color_rgba
-        t_mat.node_tree.nodes["Principled BSDF"].inputs["Roughness"].default_value = 0.90
+        nt = t_mat.node_tree
+        bsdf = nt.nodes["Principled BSDF"]
+        bsdf.inputs["Roughness"].default_value = 0.90
+        if streambed_mask_path is not None and streambed_mask_path.is_file():
+            img_sb = nt.nodes.new("ShaderNodeTexImage")
+            img_sb.image = bpy.data.images.load(str(streambed_mask_path), check_existing=True)
+            img_sb.image.colorspace_settings.name = "Non-Color"
+            geom = nt.nodes.new("ShaderNodeNewGeometry")
+            sep_n = nt.nodes.new("ShaderNodeSeparateXYZ")
+            nt.links.new(geom.outputs["Normal"], sep_n.inputs["Vector"])
+            rock_ramp = nt.nodes.new("ShaderNodeMapRange")
+            rock_ramp.inputs["From Min"].default_value = 0.72
+            rock_ramp.inputs["From Max"].default_value = 0.90
+            rock_ramp.inputs["To Min"].default_value = 1.0
+            rock_ramp.inputs["To Max"].default_value = 0.0
+            nt.links.new(sep_n.outputs["Z"], rock_ramp.inputs["Value"])
+
+            mix_rock = nt.nodes.new("ShaderNodeMix")
+            mix_rock.data_type = "RGBA"
+            mix_rock.inputs[6].default_value = color_rgba
+            mix_rock.inputs[7].default_value = (0.36, 0.34, 0.30, 1.0)  # Weathered Jiangnan karst slope
+            nt.links.new(rock_ramp.outputs["Result"], mix_rock.inputs["Factor"])
+
+            mix_sb = nt.nodes.new("ShaderNodeMix")
+            mix_sb.data_type = "RGBA"
+            mix_sb.inputs[7].default_value = (0.48, 0.44, 0.36, 1.0)  # Pale-ochre/grey cobble streambed
+            nt.links.new(img_sb.outputs["Color"], mix_sb.inputs["Factor"])
+            nt.links.new(mix_rock.outputs[2], mix_sb.inputs[6])
+            nt.links.new(mix_sb.outputs[2], bsdf.inputs["Base Color"])
+        else:
+            bsdf.inputs["Base Color"].default_value = color_rgba
         t_obj.data.materials.append(t_mat)
         return t_obj
 
@@ -811,37 +905,76 @@ def _run_blender() -> int:
         cloud_obj.data.materials.append(c_mat)
         render_views(cloud_obj, [("art001_cloud_28.png", 28.0, -55.0, False)], ground_z=0.0)
 
-    # 2. ART-002 Water & Deepened Terrain Profile
+    # 2. ART-002 Full-Span Meandering Water Meshes & Flared poly_smin Pool (v0.1.5 PD-01/PD-02, zero crop)
     if not only_set or "ART-002" in only_set:
-        reset_render_scene(tile_res, tile_res, samples=tile_samples)
+        art002_w = 512 if tile_res >= 512 else tile_res
+        art002_h = max(128, int(round(art002_w * (464.0 / 500.0))))
+        reset_render_scene(art002_w, art002_h, samples=min(tile_samples, 24))
         gnd = bpy.data.objects.get("PreviewGround")
         if gnd:
             bpy.data.objects.remove(gnd, do_unlink=True)
-        build_terrain_mesh_from_h16(4, "TerrainPreview", (0.30, 0.40, 0.22, 1.0))
 
         vars_cfg = json.loads((repo / "ArtSource/Terrain/HomeValley.vars.json").read_text(encoding="utf-8"))
-        from build_water_meshes import catmull_rom_samples
+        from build_water_meshes import compute_stream_pivot, load_h16_meters
 
-        full_dense = catmull_rom_samples(vars_cfg["streamWaypointsMeters"], samples_per_seg=18)
-        dense = [p for p in full_dense if -955.0 <= p[0] <= 565.0]
-        cx_s = 0.5 * (min(p[0] for p in dense) + max(p[0] for p in dense))
-        cy_s = 0.5 * (min(p[1] for p in dense) + max(p[1] for p in dense))
-        zmin_s = min(p[2] for p in dense)
+        h16_cache = load_h16_meters(repo / "Staging/Terrain/T_HomeValley_H16.png", vars_cfg)
+        sb_mask_path = repo / "Staging/Terrain/T_HomeValley_Mask_Streambed.png"
 
-        w_mat = bpy.data.materials.new("WaterMat")
+        # Uncropped full-span [-1260, +585] m pivot matching build_water_meshes.py & assemble_home_valley.py 1:1
+        cx_s, cy_s, zmin_s = compute_stream_pivot(vars_cfg)
+
+        # Material A: Realistic olive-jade water with WaterMask.B whitewater cascade/riffle highlight
+        w_mat = bpy.data.materials.new("WaterJadeCascadeMat")
         w_mat.use_nodes = True
-        w_bsdf = w_mat.node_tree.nodes["Principled BSDF"]
-        w_bsdf.inputs["Base Color"].default_value = (0.09, 0.39, 0.42, 1.0)
+        w_nt = w_mat.node_tree
+        w_bsdf = w_nt.nodes["Principled BSDF"]
         w_bsdf.inputs["Roughness"].default_value = 0.08
+        vcol_w = w_nt.nodes.new("ShaderNodeVertexColor")
+        vcol_w.layer_name = "WaterMask"
+        sep_w = w_nt.nodes.new("ShaderNodeSeparateColor")
+        w_nt.links.new(vcol_w.outputs["Color"], sep_w.inputs["Color"])
+        # Mix shallow olive-jade (low G) -> deep mineral jade (high G), then add whitewater foam on high B
+        mix_depth = w_nt.nodes.new("ShaderNodeMix")
+        mix_depth.data_type = "RGBA"
+        mix_depth.inputs[6].default_value = (0.18, 0.38, 0.30, 1.0)  # Shallow cobble olive-jade
+        mix_depth.inputs[7].default_value = (0.04, 0.16, 0.15, 1.0)  # Deep mineral jade
+        w_nt.links.new(sep_w.outputs["Green"], mix_depth.inputs["Factor"])
+        foam_ramp = w_nt.nodes.new("ShaderNodeMapRange")
+        foam_ramp.inputs["From Min"].default_value = 0.65
+        foam_ramp.inputs["From Max"].default_value = 1.00
+        foam_ramp.inputs["To Min"].default_value = 0.0
+        foam_ramp.inputs["To Max"].default_value = 0.72
+        w_nt.links.new(sep_w.outputs["Blue"], foam_ramp.inputs["Value"])
+        mix_foam = w_nt.nodes.new("ShaderNodeMix")
+        mix_foam.data_type = "RGBA"
+        mix_foam.inputs[7].default_value = (0.88, 0.94, 0.95, 1.0)
+        w_nt.links.new(foam_ramp.outputs["Result"], mix_foam.inputs["Factor"])
+        w_nt.links.new(mix_depth.outputs[2], mix_foam.inputs[6])
+        w_nt.links.new(mix_foam.outputs[2], w_bsdf.inputs["Base Color"])
 
-        stream_obj = import_render_mesh(repo / "Staging/Meshes/Water/SM_StreamRibbon_01.fbx")
+        # Material B: Direct WaterMask RGB diagnostic shader (R=bank fade, G=point-bar depth, B=cascade/riffle)
+        mask_mat = bpy.data.materials.new("WaterMaskRGBMat")
+        mask_mat.use_nodes = True
+        m_nt = mask_mat.node_tree
+        m_nt.nodes.clear()
+        m_out = m_nt.nodes.new("ShaderNodeOutputMaterial")
+        m_emit = m_nt.nodes.new("ShaderNodeEmission")
+        m_emit.inputs["Strength"].default_value = 1.0
+        m_vcol = m_nt.nodes.new("ShaderNodeVertexColor")
+        m_vcol.layer_name = "WaterMask"
+        m_nt.links.new(m_vcol.outputs["Color"], m_emit.inputs["Color"])
+        m_nt.links.new(m_emit.outputs["Emission"], m_out.inputs["Surface"])
+
+        stream_obj = import_render_mesh(repo / "Staging/Meshes/Water/SM_StreamRibbon_01.fbx", raw_ue5_space=True)
+        stream_obj.rotation_euler = (0.0, 0.0, 0.0)
         stream_obj.scale = (0.01, 0.01, 0.01)
         stream_obj.location = (cx_s, cy_s, zmin_s)
         stream_obj.data.materials.clear()
         stream_obj.data.materials.append(w_mat)
 
         pool_cfg = vars_cfg["naturalPoolMeters"]
-        pool_obj = import_render_mesh(repo / "Staging/Meshes/Water/SM_NaturalPool_01.fbx")
+        pool_obj = import_render_mesh(repo / "Staging/Meshes/Water/SM_NaturalPool_01.fbx", raw_ue5_space=True)
+        pool_obj.rotation_euler = (0.0, 0.0, 0.0)
         pool_obj.scale = (0.01, 0.01, 0.01)
         pool_obj.location = (
             float(pool_cfg["centerX"]),
@@ -853,21 +986,103 @@ def _run_blender() -> int:
 
         cam_data = bpy.data.cameras.new("WaterCam")
         cam_data.clip_end = 15000.0
-        cam_data.lens = 35.0
+        cam_data.lens = 36.0
         cam_obj = bpy.data.objects.new("WaterCam", cam_data)
         bpy.context.collection.objects.link(cam_obj)
         bpy.context.scene.camera = cam_obj
-        for fname, loc, target in (
-            ("art002_overview.png", (-680.0, -40.0, 320.0), (-120.0, 180.0, 12.0)),
-            ("art002_pool.png", (-520.0, 100.0, 125.0), (-340.0, 220.0, 4.0)),
-            ("art002_stream.png", (-120.0, -45.0, 68.0), (-15.0, 82.0, 8.0)),
-            ("art002_upper.png", (140.0, 50.0, 165.0), (410.0, 330.0, 68.0)),
-        ):
+
+        # Render each panel over an exact 1-2 m local ROI terrain patch so shoreline tuck & point-bars are razor sharp
+        art002_panels = (
+            (
+                "art002_springhead.png",
+                (522.0, 412.0, 182.0),
+                (582.0, 468.0, 140.0),
+                (495.0, 625.0),
+                (365.0, 525.0),
+                1,
+                False,
+            ),
+            (
+                "art002_meander_mask.png",
+                (35.0, -210.0, 310.0),
+                (15.0, 130.0, 16.0),
+                (-280.0, 380.0),
+                (-40.0, 340.0),
+                2,
+                True,
+            ),
+            (
+                "art002_pool_confluence.png",
+                (-465.0, 35.0, 165.0),
+                (-335.0, 205.0, 4.0),
+                (-540.0, -160.0),
+                (40.0, 380.0),
+                1,
+                False,
+            ),
+            (
+                "art002_south_outflow.png",
+                (-720.0, 120.0, 215.0),
+                (-1065.0, 430.0, 2.0),
+                (-1260.0, -640.0),
+                (120.0, 660.0),
+                2,
+                False,
+            ),
+        )
+        for fname, loc, target, xb, yb, t_step, use_mask_rgb in art002_panels:
+            t_patch = build_terrain_mesh_from_h16(
+                t_step,
+                "TerrainROIPatch",
+                (0.24, 0.34, 0.18, 1.0),
+                x_bounds_m=xb,
+                y_bounds_m=yb,
+                h16_cache=h16_cache,
+                streambed_mask_path=sb_mask_path,
+            )
+            active_mat = mask_mat if use_mask_rgb else w_mat
+            stream_obj.data.materials[0] = active_mat
+            pool_obj.data.materials[0] = active_mat
             cam_obj.location = Vector(loc)
             cam_obj.rotation_euler = (Vector(target) - Vector(loc)).normalized().to_track_quat("-Z", "Y").to_euler()
             bpy.context.scene.render.filepath = str(tiles_dir / fname)
             bpy.ops.render.render(write_still=True)
             print(f"[TILE] {fname}")
+            bpy.data.objects.remove(t_patch, do_unlink=True)
+
+        # If invoked directly via `blender --background --python render_contact_sheets.py -- --only ART-002`
+        # without the Python wrapper, also compose the 1024x1024 contact sheet directly inside Blender!
+        if direct_blender_cli:
+            out_sheet = repo / "Saved" / "Previews" / "DCC" / "ART-002-fullspan-water-meshes.png"
+            out_sheet.parent.mkdir(parents=True, exist_ok=True)
+            sheet_img = bpy.data.images.new("ART002Sheet", width=1024, height=1024, alpha=False)
+            buf = [0.09, 0.10, 0.12, 1.0] * (1024 * 1024)
+            tile_files = [
+                ("art002_springhead.png", 0, 1),
+                ("art002_meander_mask.png", 1, 1),
+                ("art002_pool_confluence.png", 0, 0),
+                ("art002_south_outflow.png", 1, 0),
+            ]
+            for fn, col_i, row_i in tile_files:
+                tp = tiles_dir / fn
+                if not tp.is_file():
+                    continue
+                im_b = bpy.data.images.load(str(tp), check_existing=False)
+                im_b.scale(500, 500)
+                px = list(im_b.pixels)
+                x_off = 8 + col_i * 508
+                y_off = 8 + row_i * 508
+                for py in range(500):
+                    src_start = py * 500 * 4
+                    dst_start = ((y_off + py) * 1024 + x_off) * 4
+                    buf[dst_start : dst_start + 500 * 4] = px[src_start : src_start + 500 * 4]
+                bpy.data.images.remove(im_b)
+            sheet_img.pixels.foreach_set(buf)
+            sheet_img.filepath_raw = str(out_sheet)
+            sheet_img.file_format = "PNG"
+            sheet_img.save()
+            bpy.data.images.remove(sheet_img)
+            print(f"[PREVIEW] Saved Saved/Previews/DCC/ART-002-fullspan-water-meshes.png (1024x1024)")
 
     # 3. ART-003 Deciduous Trees (-28 / -45 / -58 deg + Bare Winter)
     if not only_set or "ART-003" in only_set:
