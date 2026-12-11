@@ -9,13 +9,20 @@
 #include "Core/MurimConstants.h"
 #include "Core/MurimGameMode.h"
 #include "Core/MurimTimeWeatherSubsystem.h"
+#include "Engine/TextureRenderTarget2D.h"
 #include "Engine/World.h"
 #include "HAL/FileManager.h"
+#include "ImageUtils.h"
 #include "Input/Events.h"
+#include "Misc/App.h"
 #include "Misc/AutomationTest.h"
+#include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
+#include "RenderingThread.h"
 #include "Settings/MurimUserSettings.h"
+#include "Slate/WidgetRenderer.h"
 #include "Tests/Runtime/MurimTestWorldHelper.h"
+#include "TextureResource.h"
 #include "UI/MurimCompassWidget.h"
 #include "UI/MurimCursorWidget.h"
 #include "UI/MurimHudBarWidget.h"
@@ -359,6 +366,17 @@ bool FMurimModalInputAndPointerBlockingT10Test::RunTest(const FString& Parameter
 
 	Setup.GM->OpenSettingsModal(EMurimModalCaller::PauseMenu);
 	TestFalse(TEXT("T-ENG-10 LiveValley input disabled in SettingsModal"), Setup.PC->IsLiveValleyInputEnabled());
+	const FMurimCameraPose PoseInSettings = Setup.Rig->GetPose();
+	Setup.PC->InjectSyntheticKeyboardZoom(1.0f, true);
+	Setup.PC->TriggerYawStep45(1);
+	Setup.PC->TriggerNorthReset();
+	Setup.PC->TriggerTiltReset();
+	Setup.PC->RecallBookmark(1);
+	Setup.PC->TriggerDoubleClickGroundAtScreenPos(FVector2D(960.0f, 540.0f));
+	Setup.PC->PlayerTick(0.05f);
+	TestEqual(TEXT("T-ENG-10 Expanded camera keys blocked in SettingsModal (FocusX)"), Setup.Rig->GetPose().FocusXCm, PoseInSettings.FocusXCm);
+	TestEqual(TEXT("T-ENG-10 Expanded camera keys blocked in SettingsModal (Yaw)"), Setup.Rig->GetPose().YawDeg, PoseInSettings.YawDeg);
+	TestEqual(TEXT("T-ENG-10 Expanded camera keys blocked in SettingsModal (Arm)"), Setup.Rig->GetPose().ArmLengthCm, PoseInSettings.ArmLengthCm);
 	Setup.GM->ToggleHudVisibility();
 	TestFalse(TEXT("T-ENG-10 F10 ignored during SettingsModal"), Setup.GM->IsHudHidden());
 
@@ -416,18 +434,42 @@ bool FMurimSettingsModalAndStatesT11Test::RunTest(const FString& Parameters)
 	TestEqual(TEXT("T-ENG-11 Applied Width == 1600"), Settings->GetResolutionWidth(), 1600);
 	TestFalse(TEXT("T-ENG-11 Applied VSync == false"), Settings->IsVSyncEnabled());
 
-	// Immediate Camera edits + Controls Reference tab
+	// Graphics tab staged edits + immediate 7-setting Camera edits + 22-row Controls Reference
+	Modal->SelectTab(EMurimSettingsTab::Graphics);
+	TestEqual(TEXT("T-ENG-11 Graphics tab Selected"), static_cast<uint8>(Modal->GetTabControlState(EMurimSettingsTab::Graphics)), static_cast<uint8>(EMurimControlState::Selected));
+	Modal->SetPendingGraphicsPreset(EMurimGraphicsQualityPreset::Epic);
+	Modal->SetPendingRenderScalePct(85.0f);
+	Modal->SetPendingUpscalerSharpness(0.55f);
+	TestTrue(TEXT("T-ENG-11 Apply enabled on pending Graphics change"), Modal->IsApplyButtonEnabled());
+	Modal->ClickApplyDisplay();
+	TestFalse(TEXT("T-ENG-11 Apply re-disables after Graphics Apply"), Modal->IsApplyButtonEnabled());
+	TestEqual(TEXT("T-ENG-11 Applied GraphicsPreset == Epic"), static_cast<uint8>(Settings->GetGraphicsQualityPreset()), static_cast<uint8>(EMurimGraphicsQualityPreset::Epic));
+
 	Modal->SelectTab(EMurimSettingsTab::Camera);
 	TestEqual(TEXT("T-ENG-11 Camera tab Selected"), static_cast<uint8>(Modal->GetTabControlState(EMurimSettingsTab::Camera)), static_cast<uint8>(EMurimControlState::Selected));
 	TestEqual(TEXT("T-ENG-11 Display tab Idle"), static_cast<uint8>(Modal->GetTabControlState(EMurimSettingsTab::Display)), static_cast<uint8>(EMurimControlState::Idle));
 
 	Modal->SetScreenEdgePanning(false);
+	Modal->SetZoomToCursor(false);
+	Modal->SetAutoPitchOnZoom(false);
+	Modal->SetInvertOrbitYaw(true);
+	Modal->SetInvertPitchTilt(true);
 	Modal->SetCameraSensitivity(1.80f);
+	Modal->SetCameraSmoothing(0.95f);
 	TestFalse(TEXT("T-ENG-11 EdgePan applied immediately"), Settings->IsScreenEdgePanningEnabled());
+	TestFalse(TEXT("T-ENG-11 ZoomToCursor applied immediately"), Settings->IsZoomToCursorEnabled());
+	TestFalse(TEXT("T-ENG-11 AutoPitch applied immediately"), Settings->IsAutoPitchOnZoomEnabled());
+	TestTrue(TEXT("T-ENG-11 InvertOrbit applied immediately"), Settings->IsInvertOrbitYawEnabled());
+	TestTrue(TEXT("T-ENG-11 InvertTilt applied immediately"), Settings->IsInvertPitchTiltEnabled());
 	TestTrue(TEXT("T-ENG-11 Sensitivity applied immediately"), FMath::IsNearlyEqual(Settings->GetCameraSensitivity(), 1.80f, 1e-4f));
+	TestTrue(TEXT("T-ENG-11 Smoothing applied immediately"), FMath::IsNearlyEqual(Settings->GetCameraSmoothing(), 0.95f, 1e-4f));
 
 	Modal->SelectTab(EMurimSettingsTab::ControlsReference);
-	TestEqual(TEXT("T-ENG-11 Controls Reference has 14 read-only rows"), Modal->GetControlsReferenceRowCount(), 14);
+	TestEqual(TEXT("T-ENG-11 Controls Reference has 22 read-only rows"), Modal->GetControlsReferenceRowCount(), 22);
+	if (const USizeBox* ModalSizer = Cast<USizeBox>(Modal->WidgetTree->FindWidget(TEXT("SettingsModalSizer"))))
+	{
+		TestTrue(TEXT("T-ENG-11 SettingsModalSizer == 820x636"), FMath::IsNearlyEqual(ModalSizer->GetWidthOverride(), 820.0f, 0.1f) && FMath::IsNearlyEqual(ModalSizer->GetMaxDesiredHeight(), 636.0f, 0.1f));
+	}
 	if (const UMurimUIStyleHelper* ThemeHelper = Setup.UI->GetStyleHelper())
 	{
 		const FMargin& KeycapMargin = ThemeHelper->GetTheme().KeycapBadgeMargin;
@@ -552,6 +594,239 @@ bool FMurimSettingsModalAndStatesT11Test::RunTest(const FString& Parameters)
 	TestFalse(TEXT("T-ENG-11 Cursor preview hidden"), Setup.UI->IsCursorPreviewVisible());
 #endif
 
+	Settings->SetCameraUserSettings(FMurimCameraUserSettings{}, TempIni);
+	Settings->ApplyDisplayAndGraphicsSettings(FMurimDisplayGraphicsSettings{}, TempIni);
 	IFileManager::Get().Delete(*TempIni, false, true);
 	return true;
 }
+
+namespace
+{
+	void VerifyScalabilityAndCvarsT18(FAutomationTestBase& Test, const FString& TempIni)
+	{
+		UMurimUserSettings* Settings = UMurimUserSettings::Get();
+		Test.TestNotNull(TEXT("T-ENG-18 UMurimUserSettings valid"), Settings);
+		if (!Settings) { return; }
+
+		const EMurimGraphicsQualityPreset Presets[] = {
+			EMurimGraphicsQualityPreset::Medium,
+			EMurimGraphicsQualityPreset::High,
+			EMurimGraphicsQualityPreset::Epic,
+			EMurimGraphicsQualityPreset::Cinematic
+		};
+		for (const EMurimGraphicsQualityPreset Preset : Presets)
+		{
+			FMurimDisplayGraphicsSettings DG = Settings->GetDisplayGraphicsSettings();
+			DG.GraphicsQualityPreset = Preset;
+			DG.UpscalerMode = EMurimUpscalerMode::TSR;
+			DG.RenderScalePct = 75.0f;
+			DG.UpscalerSharpness = 0.60f;
+			Settings->ApplyDisplayAndGraphicsSettings(DG, TempIni);
+			Test.TestEqual(TEXT("T-ENG-18 Scalability ViewDistanceQuality synced"), Scalability::GetQualityLevels().ViewDistanceQuality, static_cast<int32>(Preset));
+		}
+
+		const IConsoleVariable* ScreenPctCvar = IConsoleManager::Get().FindConsoleVariable(TEXT("r.ScreenPercentage"));
+		const IConsoleVariable* SharpenCvar = IConsoleManager::Get().FindConsoleVariable(TEXT("r.Tonemapper.Sharpen"));
+		Test.TestNotNull(TEXT("T-ENG-18 r.ScreenPercentage CVar exists"), ScreenPctCvar);
+		Test.TestNotNull(TEXT("T-ENG-18 r.Tonemapper.Sharpen CVar exists"), SharpenCvar);
+		if (ScreenPctCvar && SharpenCvar)
+		{
+			Test.TestTrue(TEXT("T-ENG-18 r.ScreenPercentage == 75"), FMath::IsNearlyEqual(ScreenPctCvar->GetFloat(), 75.0f, 0.5f));
+			Test.TestTrue(TEXT("T-ENG-18 r.Tonemapper.Sharpen == 0.60"), FMath::IsNearlyEqual(SharpenCvar->GetFloat(), 0.60f, 0.02f));
+		}
+		Test.TestFalse(TEXT("T-ENG-18 Render scale disabled for DLAA"), UMurimUserSettings::IsRenderScaleSliderEnabled(EMurimUpscalerMode::DLAA));
+		Test.TestTrue(TEXT("T-ENG-18 TSR always supported"), UMurimUserSettings::IsUpscalerModeSupported(EMurimUpscalerMode::TSR));
+	}
+
+	void VerifyMultiAspectBoundsT18(FAutomationTestBase& Test, UMurimSettingsModalWidget* Modal)
+	{
+		if (!Modal) { return; }
+		const FIntPoint Viewports[] = {
+			FIntPoint(1280, 720),
+			FIntPoint(1920, 1200),
+			FIntPoint(3440, 1440)
+		};
+		const EMurimSettingsTab Tabs[] = {
+			EMurimSettingsTab::Display,
+			EMurimSettingsTab::Graphics,
+			EMurimSettingsTab::Camera,
+			EMurimSettingsTab::ControlsReference
+		};
+		for (const EMurimSettingsTab Tab : Tabs)
+		{
+			Modal->SelectTab(Tab);
+			TSharedRef<SWidget> SlateRoot = Modal->TakeWidget();
+			SlateRoot->SlatePrepass(1.0f);
+			const FVector2D Desired = SlateRoot->GetDesiredSize();
+			for (const FIntPoint& Vp : Viewports)
+			{
+				Test.TestTrue(TEXT("T-ENG-18 Modal fits horizontally inside viewport"), Desired.X <= static_cast<float>(Vp.X));
+				Test.TestTrue(TEXT("T-ENG-18 Modal fits vertically inside viewport"), Desired.Y <= static_cast<float>(Vp.Y));
+			}
+		}
+	}
+
+	void VerifyExpandedCameraRuntimeT18(FAutomationTestBase& Test, const FMurimUiTestRig& Setup, const FString& TempIni)
+	{
+		if (UMurimUserSettings* Settings = UMurimUserSettings::Get())
+		{
+			Settings->SetCameraUserSettings(FMurimCameraUserSettings{}, TempIni);
+		}
+		Setup.GM->StartNewSession();
+		// Curated F5..F8 bookmarks re-seeded on StartNewSession
+		Test.TestTrue(TEXT("T-ENG-18 F5 bookmark pre-seeded"), Setup.PC->GetBookmark(0).bValid);
+		Test.TestTrue(TEXT("T-ENG-18 F8 bookmark pre-seeded"), Setup.PC->GetBookmark(3).bValid);
+
+		// CE-17 Zoom to Cursor
+		const FVector2D OffCenterPx(1320.0f, 360.0f);
+		const double StartX = Setup.Rig->GetPose().FocusXCm;
+		Setup.PC->InjectSyntheticWheelNotches(3.0f, false, &OffCenterPx);
+		for (int32 i = 0; i < 6; ++i) { Setup.PC->PlayerTick(0.05f); }
+		Test.TestTrue(TEXT("T-ENG-18 ZoomToCursor shifts focus toward cursor"), FMath::Abs(Setup.Rig->GetPose().FocusXCm - StartX) > 10.0);
+
+		// CE-18 Keyboard zoom & CE-20 Ctrl+Wheel + T tilt reset
+		const double BeforeArm = Setup.Rig->GetPose().ArmLengthCm;
+		Setup.PC->InjectSyntheticKeyboardZoom(1.0f, true);
+		for (int32 i = 0; i < 6; ++i) { Setup.PC->PlayerTick(0.05f); }
+		Setup.PC->InjectSyntheticKeyboardZoom(0.0f, false);
+		Test.TestTrue(TEXT("T-ENG-18 Keyboard zoom contracts arm length"), Setup.Rig->GetPose().ArmLengthCm < BeforeArm - 200.0);
+
+		Setup.PC->InjectSyntheticWheelNotches(4.0f, true);
+		for (int32 i = 0; i < 4; ++i) { Setup.PC->PlayerTick(0.05f); }
+		Test.TestTrue(TEXT("T-ENG-18 Ctrl+Wheel tilts PitchOffsetDeg"), FMath::Abs(Setup.Rig->GetPose().PitchOffsetDeg) > 2.0);
+		Setup.PC->TriggerTiltReset();
+		for (int32 i = 0; i < 8; ++i) { Setup.PC->PlayerTick(0.05f); }
+		Test.TestTrue(TEXT("T-ENG-18 T / MMB-2x resets PitchOffsetDeg"), FMath::Abs(Setup.Rig->GetPose().PitchOffsetDeg) < 0.25);
+
+		// CE-21 +-45 deg step + N North & CE-23 Ctrl+Save / Recall
+		Setup.PC->TriggerYawStep45(1);
+		for (int32 i = 0; i < 8; ++i) { Setup.PC->PlayerTick(0.05f); }
+		Test.TestTrue(TEXT("T-ENG-18 ] snaps yaw to 45 deg"), FMath::IsNearlyEqual(Setup.Rig->GetPose().YawDeg, 45.0, 1.0));
+		Setup.PC->SaveBookmark(0);
+		Setup.PC->TriggerNorthReset();
+		for (int32 i = 0; i < 10; ++i) { Setup.PC->PlayerTick(0.05f); }
+		Test.TestTrue(TEXT("T-ENG-18 N faces North (0 deg)"), Setup.Rig->GetPose().YawDeg < 1.0 || Setup.Rig->GetPose().YawDeg > 359.0);
+		Setup.PC->RecallBookmark(0);
+		for (int32 i = 0; i < 14; ++i) { Setup.PC->PlayerTick(0.05f); }
+		Test.TestTrue(TEXT("T-ENG-18 F5 recalls saved 45 deg bookmark"), FMath::IsNearlyEqual(Setup.Rig->GetPose().YawDeg, 45.0, 1.0));
+	}
+
+	bool CaptureWidgetToBitmap(UUserWidget* Widget, int32 W, int32 H, TArray<FColor>& OutBitmap)
+	{
+		if (!Widget || W <= 0 || H <= 0) { return false; }
+		UTextureRenderTarget2D* RT = NewObject<UTextureRenderTarget2D>(GetTransientPackage());
+		RT->RenderTargetFormat = RTF_RGBA8;
+		RT->ClearColor = FLinearColor(0.07f, 0.068f, 0.065f, 1.0f);
+		RT->InitAutoFormat(W, H);
+		RT->UpdateResourceImmediate(true);
+
+		FWidgetRenderer* Renderer = new FWidgetRenderer(true, false);
+		Renderer->DrawWidget(RT, Widget->TakeWidget(), FVector2D(W, H), 0.0f);
+		FlushRenderingCommands();
+		delete Renderer;
+
+		FTextureRenderTargetResource* Res = RT->GameThread_GetRenderTargetResource();
+		if (!Res || !Res->ReadPixels(OutBitmap))
+		{
+			return false;
+		}
+		for (FColor& Px : OutBitmap) { Px.A = 255; }
+		return OutBitmap.Num() == W * H;
+	}
+
+	struct FPixelCanvas
+	{
+		TArray<FColor>& Pixels;
+		int32 Width = 0;
+		int32 Height = 0;
+	};
+
+	void BlitTile(const FPixelCanvas& Src, FPixelCanvas Dst, const FIntPoint& Origin, const FIntPoint& TileSize)
+	{
+		for (int32 Y = 0; Y < TileSize.Y; ++Y)
+		{
+			const int32 DstY = Origin.Y + Y;
+			if (DstY < 0 || DstY >= Dst.Height) { continue; }
+			const int32 SrcY = FMath::Clamp((Y * Src.Height) / TileSize.Y, 0, Src.Height - 1);
+			for (int32 X = 0; X < TileSize.X; ++X)
+			{
+				const int32 DstX = Origin.X + X;
+				if (DstX < 0 || DstX >= Dst.Width) { continue; }
+				const int32 SrcX = FMath::Clamp((X * Src.Width) / TileSize.X, 0, Src.Width - 1);
+				Dst.Pixels[DstY * Dst.Width + DstX] = Src.Pixels[SrcY * Src.Width + SrcX];
+			}
+		}
+	}
+}
+
+// T-ENG-18: Graphics scalability switching, 16:10/21:9 aspect anchoring, and expanded CE-17..CE-24 camera suite.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FMurimGraphicsAndExpandedCameraT18Test,
+	"MurimGame.UI.T_ENG_18_GraphicsScalabilityAspectAndExpandedCamera",
+	GMurimUiTestFlags)
+
+bool FMurimGraphicsAndExpandedCameraT18Test::RunTest(const FString& Parameters)
+{
+	const FString TempIni = FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("Tests/T_ENG_18_Settings.ini"));
+	IFileManager::Get().Delete(*TempIni, false, true);
+
+	FMurimUiTestRig Setup;
+	TestTrue(TEXT("T-ENG-18 Test rig initialized"), Setup.Init());
+	if (!Setup.UI || !Setup.GM || !Setup.PC || !Setup.Rig) { return false; }
+
+	VerifyScalabilityAndCvarsT18(*this, TempIni);
+	VerifyMultiAspectBoundsT18(*this, Setup.UI->GetSettingsModalWidget());
+	VerifyExpandedCameraRuntimeT18(*this, Setup, TempIni);
+
+	// Restore clean High defaults
+	UMurimUserSettings::Get()->ApplyDisplayAndGraphicsSettings(FMurimDisplayGraphicsSettings{}, TempIni);
+	IFileManager::Get().Delete(*TempIni, false, true);
+	return !HasAnyErrors();
+}
+
+#if !UE_BUILD_SHIPPING
+// Renders standalone UI Graphics/Camera/Aspects preview sheet to Saved/Previews/UI/UI-graphics-camera-tabs-aspects.png when run with RHI enabled.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FMurimRenderUiPreviewSheetTest,
+	"MurimGame.Tools.RenderUiPreviewSheet",
+	GMurimUiTestFlags)
+
+bool FMurimRenderUiPreviewSheetTest::RunTest(const FString& Parameters)
+{
+	FMurimUiTestRig Setup;
+	if (!Setup.Init() || !Setup.UI || !Setup.GM) { return false; }
+	UMurimSettingsModalWidget* Modal = Setup.UI->GetSettingsModalWidget();
+	if (!Modal) { return false; }
+
+	Setup.GM->OpenSettingsModal(EMurimModalCaller::TitleScreen);
+	const int32 SheetW = 2400;
+	const int32 SheetH = 1520;
+	TArray<FColor> SheetPixels;
+	SheetPixels.Init(FColor(18, 17, 16, 255), SheetW * SheetH);
+
+	struct FTileSpec { EMurimSettingsTab Tab; int32 RenderW; int32 RenderH; FIntPoint Origin; int32 TileW; int32 TileH; };
+	const FTileSpec Tiles[] = {
+		{EMurimSettingsTab::Display, 1280, 720, FIntPoint(24, 24), 1164, 654},
+		{EMurimSettingsTab::Graphics, 1280, 720, FIntPoint(1212, 24), 1164, 654},
+		{EMurimSettingsTab::Camera, 1920, 1200, FIntPoint(24, 702), 1164, 728},
+		{EMurimSettingsTab::ControlsReference, 3440, 1440, FIntPoint(1212, 702), 1164, 488}
+	};
+
+	for (const FTileSpec& Tile : Tiles)
+	{
+		Modal->SelectTab(Tile.Tab);
+		TArray<FColor> TileBmp;
+		if (!CaptureWidgetToBitmap(Modal, Tile.RenderW, Tile.RenderH, TileBmp)) { return false; }
+		const FPixelCanvas SrcCanvas{TileBmp, Tile.RenderW, Tile.RenderH};
+		const FPixelCanvas DstCanvas{SheetPixels, SheetW, SheetH};
+		BlitTile(SrcCanvas, DstCanvas, Tile.Origin, FIntPoint(Tile.TileW, Tile.TileH));
+	}
+
+	const FString OutPath = FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("Previews/UI/UI-graphics-camera-tabs-aspects.png"));
+	IFileManager::Get().MakeDirectory(*FPaths::GetPath(OutPath), true);
+	TArray64<uint8> PngBytes;
+	FImageUtils::PNGCompressImageArray(SheetW, SheetH, SheetPixels, PngBytes);
+	TestTrue(TEXT("Preview PNG compressed non-empty"), PngBytes.Num() > 0);
+	return PngBytes.Num() > 0 && FFileHelper::SaveArrayToFile(PngBytes, *OutPath);
+}
+#endif

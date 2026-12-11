@@ -300,6 +300,150 @@ double QueryCurrentThreadCpuSeconds()
 #endif
 }
 
+void ParseV014StepFields(const FJsonObject& Obj, FMurimPlaytestStep& OutStep)
+{
+	double TmpNum = 0.0;
+	if (Obj.TryGetNumberField(TEXT("smoothing"), TmpNum))
+	{
+		OutStep.Smoothing = static_cast<float>(TmpNum);
+		OutStep.bHasSmoothing = true;
+	}
+	if (Obj.TryGetNumberField(TEXT("renderScale"), TmpNum))
+	{
+		OutStep.RenderScalePct = static_cast<float>(TmpNum);
+		OutStep.bHasRenderScale = true;
+	}
+	if (Obj.TryGetNumberField(TEXT("sharpness"), TmpNum))
+	{
+		OutStep.Sharpness = static_cast<float>(TmpNum);
+		OutStep.bHasSharpness = true;
+	}
+	OutStep.bHasZoomToCursor = Obj.TryGetBoolField(TEXT("zoomToCursor"), OutStep.bZoomToCursor);
+	OutStep.bHasAutoPitch = Obj.TryGetBoolField(TEXT("autoPitch"), OutStep.bAutoPitch);
+	OutStep.bHasInvertOrbit = Obj.TryGetBoolField(TEXT("invertOrbit"), OutStep.bInvertOrbit);
+	OutStep.bHasInvertTilt = Obj.TryGetBoolField(TEXT("invertTilt"), OutStep.bInvertTilt);
+	Obj.TryGetNumberField(TEXT("bookmark"), OutStep.BookmarkSlot);
+	Obj.TryGetBoolField(TEXT("alt"), OutStep.bAlt);
+	Obj.TryGetBoolField(TEXT("ctrl"), OutStep.bCtrl);
+	Obj.TryGetBoolField(TEXT("doubleClick"), OutStep.bDoubleClick);
+	Obj.TryGetStringField(TEXT("upscaler"), OutStep.Upscaler);
+}
+
+bool TryParsePresetName(const FString& Raw, EMurimGraphicsQualityPreset& OutPreset)
+{
+	if (Raw.Equals(TEXT("Medium"), ESearchCase::IgnoreCase)) { OutPreset = EMurimGraphicsQualityPreset::Medium; return true; }
+	if (Raw.Equals(TEXT("High"), ESearchCase::IgnoreCase)) { OutPreset = EMurimGraphicsQualityPreset::High; return true; }
+	if (Raw.Equals(TEXT("Epic"), ESearchCase::IgnoreCase)) { OutPreset = EMurimGraphicsQualityPreset::Epic; return true; }
+	if (Raw.Equals(TEXT("Cinematic"), ESearchCase::IgnoreCase)) { OutPreset = EMurimGraphicsQualityPreset::Cinematic; return true; }
+	return false;
+}
+
+bool TryParseUpscalerName(const FString& Raw, EMurimUpscalerMode& OutMode)
+{
+	if (Raw.Equals(TEXT("TSR"), ESearchCase::IgnoreCase)) { OutMode = EMurimUpscalerMode::TSR; return true; }
+	if (Raw.Equals(TEXT("DLSS"), ESearchCase::IgnoreCase)) { OutMode = EMurimUpscalerMode::DLSS; return true; }
+	if (Raw.Equals(TEXT("DLAA"), ESearchCase::IgnoreCase)) { OutMode = EMurimUpscalerMode::DLAA; return true; }
+	if (Raw.Equals(TEXT("FSR"), ESearchCase::IgnoreCase)) { OutMode = EMurimUpscalerMode::FSR; return true; }
+	if (Raw.Equals(TEXT("XeSS"), ESearchCase::IgnoreCase)) { OutMode = EMurimUpscalerMode::XeSS; return true; }
+	return false;
+}
+
+void ApplyGraphicsPresetStep(const FMurimPlaytestStep& Step)
+{
+	UMurimUserSettings* Settings = UMurimUserSettings::Get();
+	if (!Settings)
+	{
+		return;
+	}
+	FMurimDisplayGraphicsSettings Next = Settings->GetDisplayGraphicsSettings();
+	EMurimGraphicsQualityPreset ParsedPreset = Next.GraphicsQualityPreset;
+	if (!Step.Target.IsEmpty() && TryParsePresetName(Step.Target, ParsedPreset))
+	{
+		Next.GraphicsQualityPreset = ParsedPreset;
+	}
+	EMurimUpscalerMode ParsedMode = Next.UpscalerMode;
+	if (!Step.Upscaler.IsEmpty() && TryParseUpscalerName(Step.Upscaler, ParsedMode))
+	{
+		Next.UpscalerMode = ParsedMode;
+	}
+	if (Step.bHasRenderScale)
+	{
+		Next.RenderScalePct = Step.RenderScalePct;
+	}
+	if (Step.bHasSharpness)
+	{
+		Next.UpscalerSharpness = Step.Sharpness;
+	}
+	Settings->ApplyDisplayAndGraphicsSettings(Next);
+}
+
+void ApplyCameraSettingsStep(const FMurimPlaytestStep& Step)
+{
+	UMurimUserSettings* Settings = UMurimUserSettings::Get();
+	if (!Settings)
+	{
+		return;
+	}
+	FMurimCameraUserSettings Next = Settings->GetCameraUserSettings();
+	Next.bScreenEdgePanning = Step.bFlag;
+	Next.CameraSensitivity = Step.Sensitivity;
+	if (Step.bHasZoomToCursor) { Next.bZoomToCursor = Step.bZoomToCursor; }
+	if (Step.bHasAutoPitch) { Next.bAutoPitchOnZoom = Step.bAutoPitch; }
+	if (Step.bHasInvertOrbit) { Next.bInvertOrbitYaw = Step.bInvertOrbit; }
+	if (Step.bHasInvertTilt) { Next.bInvertPitchTilt = Step.bInvertTilt; }
+	if (Step.bHasSmoothing) { Next.CameraSmoothing = Step.Smoothing; }
+	Settings->SetCameraUserSettings(Next);
+}
+
+bool EvaluateGraphicsStateAssert(const FMurimPlaytestStep& Step, FString& OutDetail)
+{
+	const UMurimUserSettings* Settings = UMurimUserSettings::Get();
+	if (!Settings)
+	{
+		OutDetail = TEXT("missing UMurimUserSettings");
+		return false;
+	}
+	bool bPass = true;
+	EMurimGraphicsQualityPreset ExpectedPreset = EMurimGraphicsQualityPreset::High;
+	if (!Step.Target.IsEmpty() && TryParsePresetName(Step.Target, ExpectedPreset))
+	{
+		bPass = bPass && (Settings->GetGraphicsQualityPreset() == ExpectedPreset);
+	}
+	EMurimUpscalerMode ExpectedMode = EMurimUpscalerMode::TSR;
+	if (!Step.Upscaler.IsEmpty() && TryParseUpscalerName(Step.Upscaler, ExpectedMode))
+	{
+		bPass = bPass && (Settings->GetUpscalerMode() == ExpectedMode);
+	}
+	if (Step.bHasRenderScale)
+	{
+		bPass = bPass && FMath::IsNearlyEqual(Settings->GetRenderScalePct(), Step.RenderScalePct, 0.5f);
+	}
+	if (Step.bHasSharpness)
+	{
+		bPass = bPass && FMath::IsNearlyEqual(Settings->GetUpscalerSharpness(), Step.Sharpness, 0.02f);
+	}
+	OutDetail = FString::Printf(
+		TEXT("preset=%d upscaler=%d scale=%.1f sharp=%.2f"),
+		static_cast<int32>(Settings->GetGraphicsQualityPreset()),
+		static_cast<int32>(Settings->GetUpscalerMode()),
+		Settings->GetRenderScalePct(),
+		Settings->GetUpscalerSharpness());
+	return bPass;
+}
+
+void AppendGraphicsAndCameraTelemetry(FJsonObject& Root)
+{
+	if (const UMurimUserSettings* Settings = UMurimUserSettings::Get())
+	{
+		Root.SetNumberField(TEXT("graphicsQualityPreset"), static_cast<int32>(Settings->GetGraphicsQualityPreset()));
+		Root.SetNumberField(TEXT("upscalerMode"), static_cast<int32>(Settings->GetUpscalerMode()));
+		Root.SetNumberField(TEXT("renderScalePct"), Settings->GetRenderScalePct());
+		Root.SetNumberField(TEXT("upscalerSharpness"), Settings->GetUpscalerSharpness());
+		Root.SetNumberField(TEXT("cameraSensitivity"), Settings->GetCameraSensitivity());
+		Root.SetNumberField(TEXT("cameraSmoothing"), Settings->GetCameraSmoothing());
+	}
+}
+
 bool ParseStepObject(const FJsonObject& Obj, FMurimPlaytestStep& OutStep)
 {
 	if (!Obj.TryGetStringField(TEXT("op"), OutStep.Op) || OutStep.Op.IsEmpty())
@@ -327,14 +471,8 @@ bool ParseStepObject(const FJsonObject& Obj, FMurimPlaytestStep& OutStep)
 	Obj.TryGetNumberField(TEXT("yawAxis"), OutStep.YawAxis);
 	Obj.TryGetNumberField(TEXT("pitchAxis"), OutStep.PitchAxis);
 	double TmpNum = 0.0;
-	if (Obj.TryGetNumberField(TEXT("wheel"), TmpNum))
-	{
-		OutStep.WheelNotches = static_cast<float>(TmpNum);
-	}
-	if (Obj.TryGetNumberField(TEXT("sensitivity"), TmpNum))
-	{
-		OutStep.Sensitivity = static_cast<float>(TmpNum);
-	}
+	if (Obj.TryGetNumberField(TEXT("wheel"), TmpNum)) { OutStep.WheelNotches = static_cast<float>(TmpNum); }
+	if (Obj.TryGetNumberField(TEXT("sensitivity"), TmpNum)) { OutStep.Sensitivity = static_cast<float>(TmpNum); }
 	Obj.TryGetNumberField(TEXT("width"), OutStep.Width);
 	Obj.TryGetNumberField(TEXT("height"), OutStep.Height);
 	Obj.TryGetNumberField(TEXT("minValue"), OutStep.MinDelta);
@@ -352,6 +490,7 @@ bool ParseStepObject(const FJsonObject& Obj, FMurimPlaytestStep& OutStep)
 	Obj.TryGetStringField(TEXT("controlType"), OutStep.ControlType);
 	Obj.TryGetStringField(TEXT("state"), OutStep.StateName);
 	Obj.TryGetStringField(TEXT("cursor"), OutStep.CursorState);
+	ParseV014StepFields(Obj, OutStep);
 	return true;
 }
 } // namespace
@@ -785,12 +924,15 @@ bool UMurimPlaytestHookSubsystem::DispatchCameraStep(const FMurimPlaytestStep& S
 
 bool UMurimPlaytestHookSubsystem::DispatchInputStep(const FMurimPlaytestStep& Step, AMurimPlayerController* PC)
 {
+	if (Step.Op == TEXT("ui_set_graphics_preset"))
+	{
+		ApplyGraphicsPresetStep(Step);
+		FramesSinceVisualOverride = 0;
+		return true;
+	}
 	if (Step.Op == TEXT("set_camera_settings"))
 	{
-		if (UMurimUserSettings* Settings = UMurimUserSettings::Get())
-		{
-			Settings->SetCameraSettingsImmediate(Step.bFlag, Step.Sensitivity);
-		}
+		ApplyCameraSettingsStep(Step);
 		return true;
 	}
 	if (Step.Op == TEXT("set_resolution"))
@@ -799,8 +941,7 @@ bool UMurimPlaytestHookSubsystem::DispatchInputStep(const FMurimPlaytestStep& St
 		const int32 TargetH = FMath::Max(720, Step.Height);
 		if (UMurimUserSettings* Settings = UMurimUserSettings::Get())
 		{
-			Settings->ApplyDisplaySettings(EMurimWindowModeOption::Windowed, TargetW, TargetH,
-			                               Settings->IsVSyncEnabled());
+			Settings->ApplyDisplaySettings(EMurimWindowModeOption::Windowed, TargetW, TargetH, Settings->IsVSyncEnabled());
 		}
 		FramesSinceVisualOverride = 0;
 		return true;
@@ -811,35 +952,27 @@ bool UMurimPlaytestHookSubsystem::DispatchInputStep(const FMurimPlaytestStep& St
 		ApplyCaptureCursorHidden(Step.bFlag);
 		return true;
 	}
-	if (!PC)
+	if (!PC) { return false; }
+	if (Step.Op == TEXT("inject_key")) { PC->InjectSyntheticKeyAxis(Step.Forward, Step.Right, Step.YawAxis, Step.PitchAxis, Step.bFlag); return true; }
+	if (Step.Op == TEXT("inject_wheel")) { PC->InjectSyntheticWheelNotches(Step.WheelNotches, Step.bCtrl, nullptr); return true; }
+	if (Step.Op == TEXT("inject_cursor_wheel"))
 	{
-		return false;
-	}
-	if (Step.Op == TEXT("inject_key"))
-	{
-		PC->InjectSyntheticKeyAxis(Step.Forward, Step.Right, Step.YawAxis, Step.PitchAxis, Step.bFlag);
+		const FVector2D CursorPx(Step.X, Step.Y);
+		PC->InjectSyntheticWheelNotches(Step.WheelNotches, Step.bCtrl, (Step.X > 0.0 || Step.Y > 0.0) ? &CursorPx : nullptr);
 		return true;
 	}
-	if (Step.Op == TEXT("inject_wheel"))
+	if (Step.Op == TEXT("inject_mouse_drag")) { PC->InjectSyntheticMouseDrag(Step.Speed == 1, Step.Speed == 2, FVector2D(Step.X, Step.Y), Step.bAlt); return true; }
+	if (Step.Op == TEXT("double_click_ground"))
 	{
-		PC->InjectSyntheticWheelNotches(Step.WheelNotches);
+		int32 ViewW = 1920, ViewH = 1080;
+		PC->GetViewportSize(ViewW, ViewH);
+		const FVector2D ScreenPos((Step.X > 0.0 || Step.Y > 0.0) ? FVector2D(Step.X, Step.Y) : FVector2D(ViewW * 0.5, ViewH * 0.5));
+		PC->TriggerDoubleClickGroundAtScreenPos(ScreenPos);
 		return true;
 	}
-	if (Step.Op == TEXT("inject_mouse_drag"))
-	{
-		PC->InjectSyntheticMouseDrag(Step.Speed == 1, Step.Speed == 2, FVector2D(Step.X, Step.Y));
-		return true;
-	}
-	if (Step.Op == TEXT("set_pointer_over_hud"))
-	{
-		PC->SetPointerOverHud(Step.bFlag);
-		return true;
-	}
-	if (Step.Op == TEXT("simulate_focus"))
-	{
-		PC->SimulateApplicationFocusChanged(Step.bFlag);
-		return true;
-	}
+	if (Step.Op == TEXT("camera_bookmark")) { if (Step.bCtrl) { PC->SaveBookmark(Step.BookmarkSlot); } else { PC->RecallBookmark(Step.BookmarkSlot); } return true; }
+	if (Step.Op == TEXT("set_pointer_over_hud")) { PC->SetPointerOverHud(Step.bFlag); return true; }
+	if (Step.Op == TEXT("simulate_focus")) { PC->SimulateApplicationFocusChanged(Step.bFlag); return true; }
 	return false;
 }
 
@@ -892,6 +1025,13 @@ bool UMurimPlaytestHookSubsystem::DispatchAssertStep(const FMurimPlaytestStep& S
 	if (Step.Op == TEXT("assert_vfx_states"))
 	{
 		return DispatchVfxAssertStep(Step, TW);
+	}
+	if (Step.Op == TEXT("assert_graphics_state"))
+	{
+		FString Detail;
+		const bool bPass = EvaluateGraphicsStateAssert(Step, Detail);
+		RecordAssertionResult(TEXT("assert_graphics_state"), bPass, Detail);
+		return true;
 	}
 	if (Step.Op != TEXT("assert_state"))
 	{
@@ -1265,6 +1405,7 @@ FString UMurimPlaytestHookSubsystem::BuildSanitizedTelemetryJson(const FString& 
 	Root->SetBoolField(TEXT("passed"), bScriptPassed);
 
 	AppendTimeWeatherTelemetry(*Root, ResolveTimeWeather());
+	AppendGraphicsAndCameraTelemetry(*Root);
 	if (CheckId == TEXT("PT-14"))
 	{
 		AppendWindSwayTelemetry(*Root);

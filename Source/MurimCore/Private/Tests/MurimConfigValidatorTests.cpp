@@ -42,7 +42,7 @@ bool FMurimConfigT10Test::RunTest(const FString& Parameters)
 	InfCam.MaxZoomCm = std::numeric_limits<double>::infinity();
 	const FMurimConfigValidationResult InfResult = MurimConfigValidator::ValidateCameraConfig(InfCam);
 	TestFalse(TEXT("T-CORE-10 Inf camera rejected"), InfResult.bValid);
-	TestEqual(TEXT("T-CORE-10 Inf camera fallback resets MaxZoom"), InfCam.MaxZoomCm, 16000.0);
+	TestEqual(TEXT("T-CORE-10 Inf camera fallback resets MaxZoom"), InfCam.MaxZoomCm, 32000.0);
 
 	// Invalid Markov row sum fails and resets to defaults
 	FMurimWeatherConfig BadMarkov;
@@ -100,6 +100,20 @@ bool FMurimConfigT10Test::RunTest(const FString& Parameters)
 	const FMurimConfigValidationResult NanAmbientResult = MurimConfigValidator::ValidateWeatherConfig(NanAmbientWeather);
 	TestFalse(TEXT("T-CORE-10 NaN AmbientSlewPerTick rejected"), NanAmbientResult.bValid);
 	TestEqual(TEXT("T-CORE-10 NaN AmbientSlewPerTick fallback"), NanAmbientWeather.AmbientSlewPerTick, 0.025);
+
+	// Valid and invalid v0.1.4 CameraConfig damping/control fields
+	FMurimCameraConfig ValidV014Cam;
+	ValidV014Cam.PanAccelTauSec = 0.08;
+	ValidV014Cam.FocusGlideDurationSec = 0.50;
+	const FMurimConfigValidationResult ValidCamRes = MurimConfigValidator::ValidateCameraConfig(ValidV014Cam);
+	TestTrue(TEXT("T-CORE-10 Valid v0.1.4 CameraConfig accepted"), ValidCamRes.bValid);
+	TestEqual(TEXT("T-CORE-10 Custom PanAccelTauSec preserved"), ValidV014Cam.PanAccelTauSec, 0.08);
+
+	FMurimCameraConfig BadV014Cam;
+	BadV014Cam.DragReleaseGlideScale = 5.0;
+	const FMurimConfigValidationResult BadCamRes = MurimConfigValidator::ValidateCameraConfig(BadV014Cam);
+	TestFalse(TEXT("T-CORE-10 Out-of-range DragReleaseGlideScale rejected"), BadCamRes.bValid);
+	TestEqual(TEXT("T-CORE-10 Out-of-range DragReleaseGlideScale fallback"), BadV014Cam.DragReleaseGlideScale, 0.45);
 
 	return true;
 }

@@ -12,6 +12,7 @@ namespace MurimCoreMath
 	MURIMCORE_API double Clamp(double Value, double MinValue, double MaxValue);
 	MURIMCORE_API double Lerp(double A, double B, double Alpha);
 	MURIMCORE_API double Smoothstep01(double T);
+	MURIMCORE_API double Smootherstep01(double T);
 	MURIMCORE_API double RationalDampAlpha(double FrameDt, double Tau);
 	MURIMCORE_API double MoveTowards(double Current, double Target, double MaxDelta);
 	MURIMCORE_API double WrapAngle360(double AngleDeg);

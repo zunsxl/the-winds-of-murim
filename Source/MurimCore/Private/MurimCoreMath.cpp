@@ -83,6 +83,12 @@ double MurimCoreMath::Smoothstep01(double T)
 	return Clamped * Clamped * (3.0 - 2.0 * Clamped);
 }
 
+double MurimCoreMath::Smootherstep01(double T)
+{
+	const double C = Clamp(T, 0.0, 1.0);
+	return C * C * C * (C * (6.0 * C - 15.0) + 10.0);
+}
+
 double MurimCoreMath::RationalDampAlpha(double FrameDt, double Tau)
 {
 	if (FrameDt <= 0.0)

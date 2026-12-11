@@ -80,27 +80,27 @@ struct MURIMCORE_API FMurimValleyBoundsConfig
 	double HorizonOuterRadiusCm = 600000.0;
 };
 
-/** Camera tunables matching Content/Data/CameraConfig.json. */
+/** Camera tunables matching Content/Data/CameraConfig.json (v0.1.4 DEC-068). */
 struct MURIMCORE_API FMurimCameraConfig
 {
 	int32 SchemaVersion = 1;
-	double MinZoomCm = 1800.0;
-	double MaxZoomCm = 16000.0;
+	double MinZoomCm = 1000.0;
+	double MaxZoomCm = 32000.0;
 	double HomeZoomCm = 9500.0;
-	double WheelZoomFactor = 0.12;
-	double WheelZoomBaseStepCm = 250.0;
-	double ZoomSettleTauSec = 0.13;
-	double BasePitchShallowDeg = -28.0;
-	double BasePitchSteepDeg = -58.0;
-	double HardPitchMinDeg = -72.0;
-	double HardPitchMaxDeg = -22.0;
+	double WheelZoomFactor = 0.11;
+	double WheelZoomBaseStepCm = 220.0;
+	double ZoomSettleTauSec = 0.11;
+	double BasePitchShallowDeg = -26.0;
+	double BasePitchSteepDeg = -60.0;
+	double HardPitchMinDeg = -80.0;
+	double HardPitchMaxDeg = -15.0;
 	double ManualPitchRateDegPerSec = 45.0;
 	double MmbPitchDegPerPx = 0.20;
-	double WheelPitchDecayPerNotch = 0.60;
-	double PanBaseSpeedCmPerSec = 1400.0;
-	double PanZoomSpeedRangeCmPerSec = 7100.0;
+	double WheelPitchDecayPerNotch = 0.82;
+	double PanBaseSpeedCmPerSec = 1500.0;
+	double PanZoomSpeedRangeCmPerSec = 13600.0;
 	double ShiftBoostMultiplier = 2.25;
-	double EdgePanTriggerBandPx = 12.0;
+	double EdgePanTriggerBandPx = 28.0;
 	double RmbDragMaxStepCmPerFrame = 4000.0;
 	double YawKeyRateDegPerSec = 90.0;
 	double MmbYawDegPerPx = 0.22;
@@ -124,6 +124,32 @@ struct MURIMCORE_API FMurimCameraConfig
 	double TitleOrbitAngularVelDegPerSec = 1.8;
 	double TitleOrbitArmLengthCm = 15800.0;
 	double TitleOrbitPitchDeg = -24.5;
+	double PanAccelTauSec = 0.065;
+	double PanDecelTauSec = 0.095;
+	double RotateSmoothTauSec = 0.055;
+	double DragMomentumTauSec = 0.085;
+	double DragReleaseGlideScale = 0.45;
+	double EyeLiftRiseTauSec = 0.065;
+	double EyeLiftFallTauSec = 0.160;
+	double KeyboardZoomNotchesPerSec = 7.5;
+	double AltRmbZoomNotchesPerPx = 0.035;
+	double CtrlWheelPitchDegPerNotch = 3.0;
+	double ZoomToCursorStrength = 0.85;
+	double YawSnapStepDeg = 45.0;
+	double YawSnapDurationSec = 0.28;
+	double FocusGlideDurationSec = 0.42;
+	double BookmarkTransitionDurationSec = 0.55;
+};
+
+/** Stored camera pose bookmark for F5..F8 recall (CE-23). */
+struct MURIMCORE_API FMurimCameraBookmark
+{
+	double FocusXCm = -15000.0;
+	double FocusYCm = 0.0;
+	double YawDeg = 0.0;
+	double ArmLengthCm = 9500.0;
+	double PitchOffsetDeg = 0.0;
+	bool bValid = false;
 };
 
 /** Simulation clock tunables matching Content/Data/ClockConfig.json. */

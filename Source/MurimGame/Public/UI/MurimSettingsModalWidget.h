@@ -39,6 +39,10 @@ public:
 	void SetPendingWindowMode(EMurimWindowModeOption Mode);
 	void SetPendingResolution(int32 Width, int32 Height);
 	void SetPendingVSync(bool bEnabled);
+	void SetPendingGraphicsPreset(EMurimGraphicsQualityPreset Preset);
+	void SetPendingUpscalerMode(EMurimUpscalerMode Mode);
+	void SetPendingRenderScalePct(float Pct);
+	void SetPendingUpscalerSharpness(float Sharpness);
 
 	UFUNCTION()
 	void ClickApplyDisplay();
@@ -47,20 +51,30 @@ public:
 	void ClickBack();
 
 	void SetScreenEdgePanning(bool bEnabled);
+	void SetZoomToCursor(bool bEnabled);
+	void SetAutoPitchOnZoom(bool bEnabled);
+	void SetInvertOrbitYaw(bool bEnabled);
+	void SetInvertPitchTilt(bool bEnabled);
 	void SetCameraSensitivity(float NewSensitivity);
+	void SetCameraSmoothing(float NewSmoothing);
 
 	EMurimControlState GetApplyControlState() const;
 	EMurimControlState GetResolutionControlState() const;
 	EMurimControlState GetTabControlState(EMurimSettingsTab Tab) const;
 	bool IsApplyButtonEnabled() const;
 	bool IsResolutionDropdownEnabled() const;
+	bool IsRenderScaleSliderEnabled() const;
 	int32 GetControlsReferenceRowCount() const { return ControlsRowCount; }
 	FString GetSensitivityReadoutText() const;
+	FString GetSmoothingReadoutText() const;
+	FString GetRenderScaleReadoutText() const;
+	FString GetSharpnessReadoutText() const;
 	FString GetEdgePanStatusText() const;
 	FString GetVSyncStatusText() const;
 	USizeBox* GetDividerSizeBox() const { return DividerSizer; }
 	const FMurimInkButtonRefs& GetBackButtonRefs() const { return BackBtn; }
 	const FMurimInkButtonRefs& GetTabDisplayButtonRefs() const { return TabDisplayBtn; }
+	const FMurimInkButtonRefs& GetTabGraphicsButtonRefs() const { return TabGraphicsBtn; }
 
 #if !UE_BUILD_SHIPPING
 	void SetPlaytestControlPreviewState(EMurimControlType ControlType, EMurimControlState State);
@@ -75,13 +89,21 @@ protected:
 private:
 	void BuildTabsRow(UVerticalBox* RootStack, UMurimUIStyleHelper* Helper, int32 BodyPt);
 	void BuildDisplayTab(UWidgetSwitcher* Switcher, UMurimUIStyleHelper* Helper, int32 BodyPt);
+	void BuildGraphicsTab(UWidgetSwitcher* Switcher, UMurimUIStyleHelper* Helper, int32 BodyPt);
 	void BuildCameraTab(UWidgetSwitcher* Switcher, UMurimUIStyleHelper* Helper, int32 BodyPt);
 	void BuildControlsTab(UWidgetSwitcher* Switcher, UMurimUIStyleHelper* Helper, int32 SmallPt);
 	void PopulateResolutionOptions();
+	void PopulateUpscalerOptions();
 	void UpdateDisplayControlStates();
+	void UpdateGraphicsControlStates();
+	FMurimDisplayGraphicsSettings BuildPendingDisplayGraphics() const;
+	void SyncCameraToggleUi(UCheckBox* Box, UTextBlock* Label, bool bEnabled);
 
 	UFUNCTION()
 	void HandleTabDisplayClicked();
+
+	UFUNCTION()
+	void HandleTabGraphicsClicked();
 
 	UFUNCTION()
 	void HandleTabCameraClicked();
@@ -99,10 +121,37 @@ private:
 	void HandleVSyncChanged(bool bIsChecked);
 
 	UFUNCTION()
+	void HandleQualityPresetChanged(FString SelectedItem, ESelectInfo::Type SelectionType);
+
+	UFUNCTION()
+	void HandleUpscalerModeChanged(FString SelectedItem, ESelectInfo::Type SelectionType);
+
+	UFUNCTION()
+	void HandleRenderScaleChanged(float NewValue);
+
+	UFUNCTION()
+	void HandleUpscalerSharpnessChanged(float NewValue);
+
+	UFUNCTION()
 	void HandleEdgePanChanged(bool bIsChecked);
 
 	UFUNCTION()
+	void HandleZoomToCursorChanged(bool bIsChecked);
+
+	UFUNCTION()
+	void HandleAutoPitchChanged(bool bIsChecked);
+
+	UFUNCTION()
+	void HandleInvertOrbitChanged(bool bIsChecked);
+
+	UFUNCTION()
+	void HandleInvertTiltChanged(bool bIsChecked);
+
+	UFUNCTION()
 	void HandleSensitivityChanged(float NewValue);
+
+	UFUNCTION()
+	void HandleSmoothingChanged(float NewValue);
 
 	UFUNCTION()
 	UWidget* HandleGenerateDropdownItem(FString Item);
@@ -124,6 +173,9 @@ private:
 
 	UPROPERTY()
 	FMurimInkButtonRefs TabDisplayBtn;
+
+	UPROPERTY()
+	FMurimInkButtonRefs TabGraphicsBtn;
 
 	UPROPERTY()
 	FMurimInkButtonRefs TabCameraBtn;
@@ -150,6 +202,24 @@ private:
 	TObjectPtr<UTextBlock> VSyncStatusText = nullptr;
 
 	UPROPERTY()
+	TObjectPtr<UComboBoxString> QualityPresetCombo = nullptr;
+
+	UPROPERTY()
+	TObjectPtr<UComboBoxString> UpscalerModeCombo = nullptr;
+
+	UPROPERTY()
+	TObjectPtr<USlider> RenderScaleSlider = nullptr;
+
+	UPROPERTY()
+	TObjectPtr<UTextBlock> RenderScaleValueText = nullptr;
+
+	UPROPERTY()
+	TObjectPtr<USlider> UpscalerSharpnessSlider = nullptr;
+
+	UPROPERTY()
+	TObjectPtr<UTextBlock> UpscalerSharpnessValueText = nullptr;
+
+	UPROPERTY()
 	FMurimInkButtonRefs ApplyBtn;
 
 	UPROPERTY()
@@ -159,10 +229,43 @@ private:
 	TObjectPtr<UTextBlock> EdgePanStatusText = nullptr;
 
 	UPROPERTY()
+	TObjectPtr<UCheckBox> ZoomToCursorCheckbox = nullptr;
+
+	UPROPERTY()
+	TObjectPtr<UTextBlock> ZoomToCursorStatusText = nullptr;
+
+	UPROPERTY()
+	TObjectPtr<UCheckBox> AutoPitchCheckbox = nullptr;
+
+	UPROPERTY()
+	TObjectPtr<UTextBlock> AutoPitchStatusText = nullptr;
+
+	UPROPERTY()
+	TObjectPtr<UCheckBox> InvertOrbitCheckbox = nullptr;
+
+	UPROPERTY()
+	TObjectPtr<UTextBlock> InvertOrbitStatusText = nullptr;
+
+	UPROPERTY()
+	TObjectPtr<UCheckBox> InvertTiltCheckbox = nullptr;
+
+	UPROPERTY()
+	TObjectPtr<UTextBlock> InvertTiltStatusText = nullptr;
+
+	UPROPERTY()
 	TObjectPtr<USlider> SensitivitySlider = nullptr;
 
 	UPROPERTY()
 	TObjectPtr<UTextBlock> SensitivityValueText = nullptr;
+
+	UPROPERTY()
+	TObjectPtr<USlider> SmoothingSlider = nullptr;
+
+	UPROPERTY()
+	TObjectPtr<UTextBlock> SmoothingValueText = nullptr;
+
+	UPROPERTY()
+	TObjectPtr<UScrollBox> CameraScrollBox = nullptr;
 
 	UPROPERTY()
 	TObjectPtr<UScrollBox> ControlsScrollBox = nullptr;
@@ -171,12 +274,17 @@ private:
 	FMurimInkButtonRefs BackBtn;
 
 	TArray<FIntPoint> SupportedResolutions;
+	TArray<EMurimUpscalerMode> AvailableUpscalers;
 	FString ConfigIniOverride;
 	EMurimSettingsTab ActiveTab = EMurimSettingsTab::Display;
 	EMurimWindowModeOption PendingWindowMode = EMurimWindowModeOption::BorderlessWindowed;
 	int32 PendingWidth = 1920;
 	int32 PendingHeight = 1080;
 	bool bPendingVSync = true;
+	EMurimGraphicsQualityPreset PendingQualityPreset = EMurimGraphicsQualityPreset::High;
+	EMurimUpscalerMode PendingUpscalerMode = EMurimUpscalerMode::TSR;
+	float PendingRenderScalePct = 100.0f;
+	float PendingUpscalerSharpness = 0.35f;
 	bool bSuppressUiCallbacks = false;
 	int32 ControlsRowCount = 0;
 };

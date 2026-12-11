@@ -74,5 +74,22 @@
     "dropdownArrowPath": "/Game/UI/Textures/States/T_UI_DropdownArrow.T_UI_DropdownArrow",
     "sliderTrackPath": "/Game/UI/Textures/States/T_UI_SliderTrack.T_UI_SliderTrack",
     "sliderThumbPath": "/Game/UI/Textures/States/T_UI_SliderThumb.T_UI_SliderThumb"
+  },
+  "graphicsTab": {
+    "tabLabel": "Graphics",
+    "qualityPresetLabel": "Quality Preset",
+    "upscalerModeLabel": "Upscaler / AA",
+    "renderScaleLabel": "Render Scale",
+    "sharpnessLabel": "Upscaler Sharpness"
+  },
+  "cameraSettingsLabels": {
+    "tabLabel": "Camera",
+    "edgePanLabel": "Screen-Edge Panning",
+    "zoomToCursorLabel": "Zoom to Cursor",
+    "autoPitchOnZoomLabel": "Auto-Adjust Pitch on Zoom",
+    "invertOrbitYawLabel": "Invert Mouse Orbit",
+    "invertPitchTiltLabel": "Invert Mouse Tilt",
+    "sensitivityLabel": "Camera Sensitivity",
+    "smoothingLabel": "Camera Smoothing"
   }
 }

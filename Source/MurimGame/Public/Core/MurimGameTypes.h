@@ -29,6 +29,51 @@ enum class EMurimModalCaller : uint8
 	PauseMenu = 2
 };
 
+UENUM(BlueprintType)
+enum class EMurimGraphicsQualityPreset : uint8
+{
+	Low = 0 UMETA(Hidden),
+	Medium = 1,
+	High = 2,
+	Epic = 3,
+	Cinematic = 4
+};
+
+UENUM(BlueprintType)
+enum class EMurimUpscalerMode : uint8
+{
+	TSR = 0,
+	DLSS = 1,
+	DLAA = 2,
+	FSR = 3,
+	XeSS = 4
+};
+
+/** Bundled Display & Graphics staged settings (<= 5 function params for CQ-5). */
+struct MURIMGAME_API FMurimDisplayGraphicsSettings
+{
+	EMurimWindowModeOption WindowMode = EMurimWindowModeOption::BorderlessWindowed;
+	int32 Width = 1920;
+	int32 Height = 1080;
+	bool bVSyncEnabled = true;
+	EMurimGraphicsQualityPreset GraphicsQualityPreset = EMurimGraphicsQualityPreset::High;
+	EMurimUpscalerMode UpscalerMode = EMurimUpscalerMode::TSR;
+	float RenderScalePct = 100.0f;
+	float UpscalerSharpness = 0.35f;
+};
+
+/** Bundled immediate Camera settings (CE-24, <= 5 function params for CQ-5). */
+struct MURIMGAME_API FMurimCameraUserSettings
+{
+	bool bScreenEdgePanning = true;
+	bool bZoomToCursor = true;
+	bool bAutoPitchOnZoom = true;
+	bool bInvertOrbitYaw = false;
+	bool bInvertPitchTilt = false;
+	float CameraSensitivity = 1.0f;
+	float CameraSmoothing = 0.65f;
+};
+
 /** Snapshot of all 25 scalar and 4 vector parameters written to MPC_MurimWorldState. */
 USTRUCT(BlueprintType)
 struct MURIMGAME_API FMurimMpcParameterSnapshot

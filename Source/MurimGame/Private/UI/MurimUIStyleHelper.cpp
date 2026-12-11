@@ -256,6 +256,48 @@ namespace
 		return true;
 	}
 
+	void ReadOptionalLabelsGroup(const FJsonObject& Root, const TCHAR* GroupKey,
+		const TPair<const TCHAR*, FString*> Pairs[], int32 NumPairs)
+	{
+		const TSharedPtr<FJsonObject>* Group = nullptr;
+		if (!Root.TryGetObjectField(GroupKey, Group) || !Group || !Group->IsValid())
+		{
+			return;
+		}
+		for (int32 Idx = 0; Idx < NumPairs; ++Idx)
+		{
+			FString Val;
+			if ((*Group)->TryGetStringField(Pairs[Idx].Key, Val) && !Val.TrimStartAndEnd().IsEmpty())
+			{
+				*Pairs[Idx].Value = Val;
+			}
+		}
+	}
+
+	void ParseThemeOptionalLabels(const FJsonObject& Root, FMurimUIThemeConfig& OutTheme)
+	{
+		const TPair<const TCHAR*, FString*> GraphicsPairs[] = {
+			{TEXT("tabLabel"), &OutTheme.GraphicsTabLabel},
+			{TEXT("qualityPresetLabel"), &OutTheme.QualityPresetLabel},
+			{TEXT("upscalerModeLabel"), &OutTheme.UpscalerModeLabel},
+			{TEXT("renderScaleLabel"), &OutTheme.RenderScaleLabel},
+			{TEXT("sharpnessLabel"), &OutTheme.SharpnessLabel}
+		};
+		ReadOptionalLabelsGroup(Root, TEXT("graphicsTab"), GraphicsPairs, UE_ARRAY_COUNT(GraphicsPairs));
+
+		const TPair<const TCHAR*, FString*> CameraPairs[] = {
+			{TEXT("tabLabel"), &OutTheme.CameraTabLabel},
+			{TEXT("edgePanLabel"), &OutTheme.EdgePanLabel},
+			{TEXT("zoomToCursorLabel"), &OutTheme.ZoomToCursorLabel},
+			{TEXT("autoPitchOnZoomLabel"), &OutTheme.AutoPitchOnZoomLabel},
+			{TEXT("invertOrbitYawLabel"), &OutTheme.InvertOrbitYawLabel},
+			{TEXT("invertPitchTiltLabel"), &OutTheme.InvertPitchTiltLabel},
+			{TEXT("sensitivityLabel"), &OutTheme.SensitivityLabel},
+			{TEXT("smoothingLabel"), &OutTheme.SmoothingLabel}
+		};
+		ReadOptionalLabelsGroup(Root, TEXT("cameraSettingsLabels"), CameraPairs, UE_ARRAY_COUNT(CameraPairs));
+	}
+
 	bool HasValidFontFaceData(const UFontFace* FaceAsset)
 	{
 		if (!FaceAsset)
@@ -345,6 +387,7 @@ bool UMurimUIStyleHelper::LoadThemeConfig(const FString& OverrideFullPath)
 		PreloadThemeAssets();
 		return false;
 	}
+	ParseThemeOptionalLabels(*Root, Parsed);
 
 	Theme = Parsed;
 	bLoadedFromDisk = true;
@@ -924,15 +967,23 @@ TArray<FMurimControlsRefRow> UMurimUIStyleHelper::GetControlsReferenceRows()
 {
 	return {
 		{TEXT("W / A / S / D  or  Arrows"), TEXT("Pan Camera"), TEXT("Live Valley")},
-		{TEXT("Shift (Hold)"), TEXT("Accelerated Pan"), TEXT("Live Valley")},
-		{TEXT("Right Mouse (Drag)"), TEXT("Ground-Plane Pan"), TEXT("Live Valley")},
+		{TEXT("Shift (Hold)"), TEXT("Accelerated Pan (2.25\u00D7)"), TEXT("Live Valley")},
+		{TEXT("Right Mouse (Drag)"), TEXT("Anchored Ground-Plane Pan"), TEXT("Live Valley")},
 		{TEXT("Screen Edges"), TEXT("Edge Pan (Toggleable)"), TEXT("Live Valley")},
 		{TEXT("Q / E"), TEXT("Rotate Camera Yaw"), TEXT("Live Valley")},
-		{TEXT("Middle Mouse (Drag)"), TEXT("Orbit Yaw & Tilt Pitch"), TEXT("Live Valley")},
-		{TEXT("R / F"), TEXT("Tilt Pitch Up / Down"), TEXT("Live Valley")},
-		{TEXT("Mouse Wheel"), TEXT("Zoom & Return Pitch"), TEXT("Live Valley")},
-		{TEXT("Home"), TEXT("Reset Overview"), TEXT("Live Valley")},
-		{TEXT("Click Compass"), TEXT("Face North"), TEXT("Live Valley")},
+		{TEXT("[ / ]"), TEXT("Snap Yaw -45\u00B0 / +45\u00B0"), TEXT("Live Valley")},
+		{TEXT("N  or  Click Compass"), TEXT("Face North"), TEXT("Live Valley")},
+		{TEXT("Middle Mouse / Alt+LMB"), TEXT("Orbit Yaw & Tilt Pitch"), TEXT("Live Valley")},
+		{TEXT("R / F  or  Ctrl+Wheel"), TEXT("Tilt Pitch Up / Down"), TEXT("Live Valley")},
+		{TEXT("T  or  Double-Click MMB"), TEXT("Reset Pitch to Zoom Curve"), TEXT("Live Valley")},
+		{TEXT("Mouse Wheel"), TEXT("Zoom (Cursor-Centric Option)"), TEXT("Live Valley")},
+		{TEXT("= / -  or  PgUp / PgDn"), TEXT("Continuous Keyboard Zoom"), TEXT("Live Valley")},
+		{TEXT("Num+ / Num-"), TEXT("Continuous Numpad Zoom"), TEXT("Live Valley")},
+		{TEXT("Alt + Right Mouse"), TEXT("Stepless Dolly Zoom"), TEXT("Live Valley")},
+		{TEXT("Double-Click Left Mouse"), TEXT("Glide Focus to Terrain"), TEXT("Live Valley")},
+		{TEXT("Home"), TEXT("Reset Valley Overview"), TEXT("Live Valley")},
+		{TEXT("Ctrl + F5..F8"), TEXT("Save Camera Bookmark 1\u20134"), TEXT("Live Valley")},
+		{TEXT("F5..F8"), TEXT("Recall Camera Bookmark 1\u20134"), TEXT("Live Valley")},
 		{TEXT("Space"), TEXT("Pause / Resume Clock"), TEXT("Live Valley")},
 		{TEXT("1 / 2 / 3"), TEXT("Normal / Fast / Fastest Speed"), TEXT("Live Valley")},
 		{TEXT("F10"), TEXT("Hide / Restore HUD"), TEXT("Live Valley")},

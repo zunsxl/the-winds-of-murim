@@ -207,6 +207,26 @@ bool PopulateCameraPanAndOrbit(const FJsonObject& Obj, FMurimCameraConfig& C)
 	return bOk;
 }
 
+bool PopulateCameraV014SmoothingAndControls(const FJsonObject& Obj, FMurimCameraConfig& C)
+{
+	bool bOk = ReadOptionalJsonDouble(Obj, TEXT("panAccelTauSec"), C.PanAccelTauSec);
+	bOk &= ReadOptionalJsonDouble(Obj, TEXT("panDecelTauSec"), C.PanDecelTauSec);
+	bOk &= ReadOptionalJsonDouble(Obj, TEXT("rotateSmoothTauSec"), C.RotateSmoothTauSec);
+	bOk &= ReadOptionalJsonDouble(Obj, TEXT("dragMomentumTauSec"), C.DragMomentumTauSec);
+	bOk &= ReadOptionalJsonDouble(Obj, TEXT("dragReleaseGlideScale"), C.DragReleaseGlideScale);
+	bOk &= ReadOptionalJsonDouble(Obj, TEXT("eyeLiftRiseTauSec"), C.EyeLiftRiseTauSec);
+	bOk &= ReadOptionalJsonDouble(Obj, TEXT("eyeLiftFallTauSec"), C.EyeLiftFallTauSec);
+	bOk &= ReadOptionalJsonDouble(Obj, TEXT("keyboardZoomNotchesPerSec"), C.KeyboardZoomNotchesPerSec);
+	bOk &= ReadOptionalJsonDouble(Obj, TEXT("altRmbZoomNotchesPerPx"), C.AltRmbZoomNotchesPerPx);
+	bOk &= ReadOptionalJsonDouble(Obj, TEXT("ctrlWheelPitchDegPerNotch"), C.CtrlWheelPitchDegPerNotch);
+	bOk &= ReadOptionalJsonDouble(Obj, TEXT("zoomToCursorStrength"), C.ZoomToCursorStrength);
+	bOk &= ReadOptionalJsonDouble(Obj, TEXT("yawSnapStepDeg"), C.YawSnapStepDeg);
+	bOk &= ReadOptionalJsonDouble(Obj, TEXT("yawSnapDurationSec"), C.YawSnapDurationSec);
+	bOk &= ReadOptionalJsonDouble(Obj, TEXT("focusGlideDurationSec"), C.FocusGlideDurationSec);
+	bOk &= ReadOptionalJsonDouble(Obj, TEXT("bookmarkTransitionDurationSec"), C.BookmarkTransitionDurationSec);
+	return bOk;
+}
+
 bool PopulateWeatherRates(const FJsonObject& Obj, FMurimWeatherConfig& W)
 {
 	bool bOk = ReadJsonInt32(Obj, TEXT("schemaVersion"), W.SchemaVersion);
@@ -394,7 +414,10 @@ bool UMurimConfigFileLoader::LoadCameraConfig(FMurimCameraConfig& OutConfig, con
 	return LoadValidatedConfig(
 	    MurimDataFiles::CameraConfig, OverrideFullPath, OutConfig,
 	    [](const FJsonObject& Obj, FMurimCameraConfig& Parsed)
-	    { return PopulateCameraZoomPitch(Obj, Parsed) && PopulateCameraPanAndOrbit(Obj, Parsed); },
+	    {
+		    return PopulateCameraZoomPitch(Obj, Parsed) && PopulateCameraPanAndOrbit(Obj, Parsed)
+		        && PopulateCameraV014SmoothingAndControls(Obj, Parsed);
+	    },
 	    MurimConfigValidator::ValidateCameraConfig);
 }
 

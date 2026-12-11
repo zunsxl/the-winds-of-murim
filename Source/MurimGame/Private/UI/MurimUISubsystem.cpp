@@ -305,6 +305,11 @@ namespace
 			OutTab = EMurimSettingsTab::Display;
 			return true;
 		}
+		if (Raw.Equals(TEXT("Graphics"), ESearchCase::IgnoreCase))
+		{
+			OutTab = EMurimSettingsTab::Graphics;
+			return true;
+		}
 		if (Raw.Equals(TEXT("Camera"), ESearchCase::IgnoreCase))
 		{
 			OutTab = EMurimSettingsTab::Camera;
@@ -550,6 +555,18 @@ bool UMurimUISubsystem::HandlePlaytestSettingsStep(const FMurimPlaytestStep& Ste
 	if (Step.Op == TEXT("ui_set_sensitivity"))
 	{
 		SettingsModalWidget->SetCameraSensitivity(Step.Sensitivity);
+		return true;
+	}
+	if (Step.Op == TEXT("ui_set_graphics_preset") && CachedGameMode.IsValid()
+		&& CachedGameMode->GetSessionState() == EMurimGameSessionState::SettingsModal)
+	{
+		if (Step.Target.Equals(TEXT("Medium"), ESearchCase::IgnoreCase)) { SettingsModalWidget->SetPendingGraphicsPreset(EMurimGraphicsQualityPreset::Medium); }
+		else if (Step.Target.Equals(TEXT("Epic"), ESearchCase::IgnoreCase)) { SettingsModalWidget->SetPendingGraphicsPreset(EMurimGraphicsQualityPreset::Epic); }
+		else if (Step.Target.Equals(TEXT("Cinematic"), ESearchCase::IgnoreCase)) { SettingsModalWidget->SetPendingGraphicsPreset(EMurimGraphicsQualityPreset::Cinematic); }
+		else if (Step.Target.Equals(TEXT("High"), ESearchCase::IgnoreCase)) { SettingsModalWidget->SetPendingGraphicsPreset(EMurimGraphicsQualityPreset::High); }
+		if (Step.bHasRenderScale) { SettingsModalWidget->SetPendingRenderScalePct(Step.RenderScalePct); }
+		if (Step.bHasSharpness) { SettingsModalWidget->SetPendingUpscalerSharpness(Step.Sharpness); }
+		if (Step.bFlag) { SettingsModalWidget->ClickApplyDisplay(); }
 		return true;
 	}
 	return false;
