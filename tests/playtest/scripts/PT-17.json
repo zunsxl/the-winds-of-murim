@@ -36,6 +36,7 @@
     {"op": "capture_screenshot", "output": "PT-17-fireflies-dusk.png"},
     {"op": "force_clock", "year": 1, "season": 1, "day": 2, "tickInDay": 2250, "speed": 1, "flag": false},
     {"op": "force_weather", "speed": 1, "flag": true},
+    {"op": "wait_seconds", "durationSec": 2.5},
     {"op": "wait_frames", "frames": 20},
     {"op": "assert_vfx_states", "target": "PT-17_summer_mist_night", "blossomPetal": 0.0, "sunlitMote": 0.0, "firefly": 1.0, "valleyMist": 1.0},
     {"op": "capture_screenshot", "output": "PT-17-fireflies-night.png"},
