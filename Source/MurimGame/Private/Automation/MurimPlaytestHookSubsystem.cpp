@@ -14,6 +14,7 @@
 #include "Engine/GameInstance.h"
 #include "Engine/GameViewportClient.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "HAL/FileManager.h"
 #include "HAL/PlatformTime.h"
 #include "ImageUtils.h"
@@ -692,6 +693,8 @@ bool UMurimPlaytestHookSubsystem::LoadPlaytestScriptFromFile(const FString& Rela
 	bScriptPassed = true;
 	bCursorHiddenForCapture = false;
 	bScriptCursorHidden = true;
+	bIsCaptureScript = false;
+	bCaptureDeterminismInitialized = false;
 	FramesSinceVisualOverride = 0;
 
 	const FString SafeRel = RelativeOrTestPath.Replace(TEXT(".."), TEXT(""));
@@ -704,6 +707,10 @@ bool UMurimPlaytestHookSubsystem::LoadPlaytestScriptFromFile(const FString& Rela
 		UE_LOG(LogMurimGame, Warning, TEXT("Playtest script failed to load (%s)."), *Warning);
 		return false;
 	}
+
+	FString ScriptKind;
+	Root->TryGetStringField(TEXT("kind"), ScriptKind);
+	bIsCaptureScript = ScriptKind.Equals(TEXT("Capture"), ESearchCase::IgnoreCase);
 
 	const TArray<TSharedPtr<FJsonValue>>* StepsArr = nullptr;
 	if (!Root->TryGetArrayField(TEXT("steps"), StepsArr) || !StepsArr)
@@ -786,6 +793,10 @@ void UMurimPlaytestHookSubsystem::AdvanceScript(float DeltaTime)
 	{
 		--RemainingWaitFrames;
 		return;
+	}
+	if (bIsCaptureScript && !bCaptureDeterminismInitialized)
+	{
+		InitializeDeterministicCaptureState();
 	}
 	if (UpdateScreenshotWait())
 	{
@@ -894,7 +905,9 @@ bool UMurimPlaytestHookSubsystem::DispatchSessionStep(const FMurimPlaytestStep& 
 	}
 	if (Step.Op == TEXT("start_session"))
 	{
+		SeedDeterministicCaptureRng();
 		GM->StartNewSession();
+		if (bIsCaptureScript) { ResetNiagaraDeterminism(true); }
 		FramesSinceVisualOverride = 0;
 		return true;
 	}
@@ -947,6 +960,7 @@ bool UMurimPlaytestHookSubsystem::DispatchClockStep(const FMurimPlaytestStep& St
 	}
 	if (Step.Op == TEXT("force_clock"))
 	{
+		SeedDeterministicCaptureRng();
 		TW->ForceClockState(Step.Year, IntToSeason(Step.Season), Step.Day, Step.TickInDay);
 		TW->SetSpeed(IntToSpeed(Step.Speed));
 		TW->SetPaused(Step.bFlag);
@@ -955,6 +969,7 @@ bool UMurimPlaytestHookSubsystem::DispatchClockStep(const FMurimPlaytestStep& St
 	}
 	if (Step.Op == TEXT("force_weather"))
 	{
+		SeedDeterministicCaptureRng();
 		TW->ForceWeather(IntToWeather(Step.Speed), Step.bFlag);
 		FramesSinceVisualOverride = 0;
 		return true;
@@ -1452,6 +1467,76 @@ void UMurimPlaytestHookSubsystem::FinalizeScriptRun(bool bAllPassed)
 	if (bDevLogEnabled)
 	{
 		UE_LOG(LogMurimGame, Display, TEXT("Playtest script finished: %s"), bAllPassed ? TEXT("PASS") : TEXT("FAIL"));
+	}
+}
+
+void UMurimPlaytestHookSubsystem::InitializeDeterministicCaptureState()
+{
+	bCaptureDeterminismInitialized = true;
+	if (AMurimCameraRig* Rig = ResolveCameraRig())
+	{
+		if (Rig->IsTitleOrbitMode())
+		{
+			Rig->SetTitleOrbitMode(true, 0.0);
+			if (AMurimPlayerController* PC = ResolvePlayerController())
+			{
+				if (APlayerCameraManager* CamMgr = PC->PlayerCameraManager)
+				{
+					CamMgr->UpdateCamera(0.0f);
+					CamMgr->SetGameCameraCutThisFrame();
+				}
+			}
+		}
+	}
+	ResetNiagaraDeterminism(true);
+}
+
+void UMurimPlaytestHookSubsystem::SeedDeterministicCaptureRng() const
+{
+	if (bIsCaptureScript)
+	{
+		FMath::RandInit(DeterministicCaptureSeed);
+		FMath::SRandInit(DeterministicCaptureSeed);
+	}
+}
+
+void UMurimPlaytestHookSubsystem::ResetNiagaraDeterminism(bool bReinitializeActive) const
+{
+	SeedDeterministicCaptureRng();
+
+	UWorld* World = GetWorld();
+	if (!World)
+	{
+		return;
+	}
+
+	TInlineComponentArray<UNiagaraComponent*> NiagaraComps;
+	for (TActorIterator<AActor> It(World); It; ++It)
+	{
+		AActor* Actor = *It;
+		if (!Actor)
+		{
+			continue;
+		}
+		NiagaraComps.Reset();
+		Actor->GetComponents(NiagaraComps);
+		for (UNiagaraComponent* Comp : NiagaraComps)
+		{
+			if (!Comp)
+			{
+				continue;
+			}
+			Comp->SetRandomSeedOffset(DeterministicCaptureSeed);
+			if (bReinitializeActive && Comp->IsActive())
+			{
+				const bool bWasPaused = Comp->IsPaused();
+				Comp->ReinitializeSystem();
+				if (bWasPaused)
+				{
+					Comp->SetPaused(true);
+				}
+			}
+		}
 	}
 }
 
