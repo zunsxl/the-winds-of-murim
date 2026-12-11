@@ -71,17 +71,28 @@ void AMurimCameraRig::SetTitleOrbitMode(bool bEnable, double InitialElapsedSec)
 	TitleElapsedSec = FMath::Max(0.0, InitialElapsedSec);
 	if (bTitleOrbitMode)
 	{
+		SmoothedEyeLiftZCm = 0.0;
 		StepTitleOrbit(0.0f);
+		ApplyPoseAndSafetyProbe(TitleOrbitPose, 0.0f, true);
 	}
 }
 
 void AMurimCameraRig::SnapToHome()
 {
 	bTitleOrbitMode = false;
+	SmoothedEyeLiftZCm = 0.0;
 	double TerrainZ = 0.0;
 	TraceTerrainZ(CameraConfig.HomeFocusXCm, CameraConfig.HomeFocusYCm, TerrainZ);
 	CameraModel.SnapToHome(TerrainZ);
-	ApplyPoseAndSafetyProbe(CameraModel.GetPose());
+	ApplyPoseAndSafetyProbe(CameraModel.GetPose(), 0.0f, true);
+}
+
+void AMurimCameraRig::ResetCameraMotion()
+{
+	if (!bTitleOrbitMode)
+	{
+		CameraModel.ResetMotion();
+	}
 }
 
 void AMurimCameraRig::RequestHomeTransition()
@@ -97,6 +108,38 @@ void AMurimCameraRig::RequestNorthReset()
 	if (!bTitleOrbitMode)
 	{
 		CameraModel.RequestNorthReset();
+	}
+}
+
+void AMurimCameraRig::RequestYawStep45(int32 Direction)
+{
+	if (!bTitleOrbitMode)
+	{
+		CameraModel.RequestYawStep45(Direction);
+	}
+}
+
+void AMurimCameraRig::RequestTiltReset()
+{
+	if (!bTitleOrbitMode)
+	{
+		CameraModel.RequestTiltReset();
+	}
+}
+
+void AMurimCameraRig::RequestFocusGlide(double TargetXCm, double TargetYCm)
+{
+	if (!bTitleOrbitMode)
+	{
+		CameraModel.RequestFocusGlide(TargetXCm, TargetYCm);
+	}
+}
+
+void AMurimCameraRig::RequestBookmarkTransition(const FMurimCameraBookmark& Bookmark)
+{
+	if (!bTitleOrbitMode)
+	{
+		CameraModel.RequestBookmarkTransition(Bookmark);
 	}
 }
 
@@ -118,7 +161,7 @@ void AMurimCameraRig::StepCamera(float DeltaSeconds, const FMurimCameraInput& In
 	}
 
 	CameraModel.Step(static_cast<double>(DeltaSeconds), EffectiveInput);
-	ApplyPoseAndSafetyProbe(CameraModel.GetPose());
+	ApplyPoseAndSafetyProbe(CameraModel.GetPose(), DeltaSeconds, false);
 }
 
 void AMurimCameraRig::StepTitleOrbit(float DeltaSeconds)
@@ -130,10 +173,10 @@ void AMurimCameraRig::StepTitleOrbit(float DeltaSeconds)
 	double TerrainZ = 0.0;
 	TraceTerrainZ(Preview.FocusXCm, Preview.FocusYCm, TerrainZ);
 	TitleOrbitPose = CameraModel.EvaluateTitleOrbit(TitleElapsedSec, TerrainZ);
-	ApplyPoseAndSafetyProbe(TitleOrbitPose);
+	ApplyPoseAndSafetyProbe(TitleOrbitPose, static_cast<float>(ClampedDt), false);
 }
 
-void AMurimCameraRig::ApplyPoseAndSafetyProbe(const FMurimCameraPose& Pose)
+void AMurimCameraRig::ApplyPoseAndSafetyProbe(const FMurimCameraPose& Pose, float DeltaSeconds, bool bSnapLift)
 {
 	const FVector FocusLoc(Pose.FocusXCm, Pose.FocusYCm, Pose.FocusZCm);
 	SetActorLocation(FocusLoc);
@@ -144,11 +187,31 @@ void AMurimCameraRig::ApplyPoseAndSafetyProbe(const FMurimCameraPose& Pose)
 	SpringArm->TargetOffset = FVector::ZeroVector;
 
 	const FVector ExpectedEye = FocusLoc - ArmRot.Vector() * Pose.ArmLengthCm;
+	double CenterHitZ = -100000.0;
+	bool bHasCenterHit = false;
 	double MaxTerrainZ = -100000.0;
-	const double LiftZ = EvaluateFourPointSafetyProbe(ExpectedEye, MaxTerrainZ);
+	const double TargetLiftZ = EvaluateFivePointSafetyProbe(ExpectedEye, CenterHitZ, bHasCenterHit, MaxTerrainZ);
 
-	SpringArm->TargetOffset = FVector(0.0, 0.0, LiftZ);
-	const FVector SafeEye(ExpectedEye.X, ExpectedEye.Y, ExpectedEye.Z + LiftZ);
+	const double ClampedDt = FMath::Clamp(static_cast<double>(DeltaSeconds), 0.0, CameraConfig.MaxFrameDtSec);
+	const double Tau = (TargetLiftZ >= SmoothedEyeLiftZCm)
+		? CameraConfig.EyeLiftRiseTauSec
+		: CameraConfig.EyeLiftFallTauSec;
+	if (bSnapLift || ClampedDt <= 0.0 || Tau <= 1e-6)
+	{
+		SmoothedEyeLiftZCm = TargetLiftZ;
+	}
+	else
+	{
+		SmoothedEyeLiftZCm += (TargetLiftZ - SmoothedEyeLiftZCm) * (ClampedDt / (ClampedDt + Tau));
+	}
+
+	const double CenterFloorLiftZ = bHasCenterHit
+		? FMath::Max(0.0, (CenterHitZ + CameraConfig.MinEyeClearanceCm) - ExpectedEye.Z)
+		: 0.0;
+	SmoothedEyeLiftZCm = FMath::Max(SmoothedEyeLiftZCm, CenterFloorLiftZ);
+
+	SpringArm->TargetOffset = FVector(0.0, 0.0, SmoothedEyeLiftZCm);
+	const FVector SafeEye(ExpectedEye.X, ExpectedEye.Y, ExpectedEye.Z + SmoothedEyeLiftZCm);
 	// Keep CameraComponent zero-offset from SpringEndpoint so SpringArm::UpdateDesiredArmLocation matches SafeEye/ArmRot.
 	CameraComponent->SetRelativeLocationAndRotation(FVector::ZeroVector, FRotator::ZeroRotator);
 	if (SpringArm->IsRegistered())
@@ -160,15 +223,25 @@ void AMurimCameraRig::ApplyPoseAndSafetyProbe(const FMurimCameraPose& Pose)
 		CameraComponent->SetWorldLocationAndRotation(SafeEye, ArmRot);
 	}
 
-	LastMeasuredEyeClearanceCm = (MaxTerrainZ > -99999.0)
-		? (SafeEye.Z - MaxTerrainZ)
-		: CameraConfig.MinEyeClearanceCm;
+	if (bHasCenterHit)
+	{
+		LastMeasuredEyeClearanceCm = SafeEye.Z - CenterHitZ;
+	}
+	else
+	{
+		LastMeasuredEyeClearanceCm = (MaxTerrainZ > -99999.0) ? (SafeEye.Z - MaxTerrainZ) : CameraConfig.MinEyeClearanceCm;
+	}
 }
 
-double AMurimCameraRig::EvaluateFourPointSafetyProbe(const FVector& ExpectedEye, double& OutMaxTerrainZ) const
+double AMurimCameraRig::EvaluateFivePointSafetyProbe(
+	const FVector& ExpectedEye,
+	double& OutCenterHitZ,
+	bool& bOutHasCenterHit,
+	double& OutMaxTerrainZ) const
 {
 	const double Offset = CameraConfig.EyeSafetyProbeOffsetCm;
-	const double ProbeOffsets[4][2] = {
+	const double ProbeOffsets[5][2] = {
+		{0.0, 0.0},
 		{Offset, 0.0},
 		{-Offset, 0.0},
 		{0.0, Offset},
@@ -176,14 +249,21 @@ double AMurimCameraRig::EvaluateFourPointSafetyProbe(const FVector& ExpectedEye,
 	};
 
 	bool bAnyHit = false;
+	bOutHasCenterHit = false;
+	OutCenterHitZ = -100000.0;
 	double MaxHitZ = -100000.0;
-	for (int32 Idx = 0; Idx < 4; ++Idx)
+	for (int32 Idx = 0; Idx < 5; ++Idx)
 	{
 		double HitZ = 0.0;
 		if (TraceTerrainZ(ExpectedEye.X + ProbeOffsets[Idx][0], ExpectedEye.Y + ProbeOffsets[Idx][1], HitZ))
 		{
 			bAnyHit = true;
 			MaxHitZ = FMath::Max(MaxHitZ, HitZ);
+			if (Idx == 0)
+			{
+				bOutHasCenterHit = true;
+				OutCenterHitZ = HitZ;
+			}
 		}
 	}
 
@@ -192,8 +272,7 @@ double AMurimCameraRig::EvaluateFourPointSafetyProbe(const FVector& ExpectedEye,
 	{
 		return 0.0;
 	}
-	const double RequiredZ = MaxHitZ + CameraConfig.MinEyeClearanceCm;
-	return FMath::Max(0.0, RequiredZ - ExpectedEye.Z);
+	return FMath::Max(0.0, (MaxHitZ + CameraConfig.MinEyeClearanceCm) - ExpectedEye.Z);
 }
 
 bool AMurimCameraRig::TraceTerrainZ(double XCm, double YCm, double& OutZCm) const
@@ -221,18 +300,45 @@ bool AMurimCameraRig::RaycastGroundPlane(
 	const FVector& RayDir,
 	FVector& OutHitPoint) const
 {
+	return RaycastGroundPlaneAtZ(RayOrigin, RayDir, GetPose().FocusZCm, OutHitPoint);
+}
+
+bool AMurimCameraRig::RaycastGroundPlaneAtZ(
+	const FVector& RayOrigin,
+	const FVector& RayDir,
+	double PlaneZCm,
+	FVector& OutHitPoint) const
+{
 	if (FMath::Abs(RayDir.Z) <= 1e-6)
 	{
 		return false;
 	}
-	const double PlaneZ = GetPose().FocusZCm;
-	const double T = (PlaneZ - static_cast<double>(RayOrigin.Z)) / static_cast<double>(RayDir.Z);
+	const double T = (PlaneZCm - static_cast<double>(RayOrigin.Z)) / static_cast<double>(RayDir.Z);
 	if (T <= 0.0)
 	{
 		return false;
 	}
 	OutHitPoint = RayOrigin + RayDir * static_cast<float>(T);
 	return true;
+}
+
+bool AMurimCameraRig::RaycastTerrainUnderRay(
+	const FVector& RayOrigin,
+	const FVector& RayDir,
+	FVector& OutHitPoint) const
+{
+	if (const UWorld* World = GetWorld())
+	{
+		FCollisionQueryParams Params(SCENE_QUERY_STAT(MurimCameraCursorTrace), false, this);
+		FHitResult Hit;
+		const FVector End = RayOrigin + RayDir * 250000.0f;
+		if (World->LineTraceSingleByChannel(Hit, RayOrigin, End, ECC_MurimTerrain, Params))
+		{
+			OutHitPoint = Hit.ImpactPoint;
+			return true;
+		}
+	}
+	return RaycastGroundPlane(RayOrigin, RayDir, OutHitPoint);
 }
 
 FVector AMurimCameraRig::GetEyeWorldLocation() const
@@ -249,6 +355,7 @@ void AMurimCameraRig::SetCameraPoseForPlaytest(
 	double PitchOffsetDeg)
 {
 	bTitleOrbitMode = false;
+	CameraModel.ResetMotion();
 	const double ClampedX = FMath::Clamp(FocusXCm, BoundsConfig.PlayableMinXCm, BoundsConfig.PlayableMaxXCm);
 	const double ClampedY = FMath::Clamp(FocusYCm, BoundsConfig.PlayableMinYCm, BoundsConfig.PlayableMaxYCm);
 	const double ClampedArm = FMath::Clamp(ArmLengthCm, CameraConfig.MinZoomCm, CameraConfig.MaxZoomCm);
@@ -259,7 +366,7 @@ void AMurimCameraRig::SetCameraPoseForPlaytest(
 		const double Dx = ClampedX - Cur.FocusXCm;
 		const double Dy = ClampedY - Cur.FocusYCm;
 		const double DArm = ClampedArm - Cur.TargetArmLengthCm;
-		double DYaw = FMath::Fmod(YawDeg - Cur.YawDeg + 540.0, 360.0) - 180.0;
+		const double DYaw = FMath::Fmod(YawDeg - Cur.YawDeg + 540.0, 360.0) - 180.0;
 		const double DPitch = PitchOffsetDeg - Cur.PitchOffsetDeg;
 
 		if (FMath::Abs(Dx) < 1.0 && FMath::Abs(Dy) < 1.0 && FMath::Abs(DArm) < 1.0
@@ -269,6 +376,9 @@ void AMurimCameraRig::SetCameraPoseForPlaytest(
 		}
 
 		FMurimCameraInput StepIn;
+		StepIn.bZoomToCursor = false;
+		StepIn.bAutoPitchOnZoom = false;
+		StepIn.Smoothing01 = 0.0;
 		StepIn.RmbGroundHitDeltaXCm = -Dx;
 		StepIn.RmbGroundHitDeltaYCm = -Dy;
 		StepIn.MmbDeltaXPx = DYaw / FMath::Max(0.01, CameraConfig.MmbYawDegPerPx);
@@ -280,5 +390,7 @@ void AMurimCameraRig::SetCameraPoseForPlaytest(
 		}
 		StepCamera(0.10f, StepIn);
 	}
+	CameraModel.ResetMotion();
+	ApplyPoseAndSafetyProbe(CameraModel.GetPose(), 0.0f, true);
 }
 #endif

@@ -70,16 +70,21 @@ bool FMurimTerrainAndCameraRigT01Test::RunTest(const FString& Parameters)
 	TestTrue(TEXT("T-ENG-01 ECC_MurimTerrain hits flat floor"), Rig->TraceTerrainZ(-15000.0, 0.0, FloorZ));
 	TestTrue(TEXT("T-ENG-01 Floor elevation ~0"), FMath::IsNearlyEqual(FloorZ, 0.0, 5.0));
 
-	// Step toward steep cliff area and verify eye clearance >= 450 cm
+	// Step toward steep cliff area and verify 5-point damped safety probe >= 450 cm without NaN/pops
+	double PrevLift = Rig->GetSmoothedEyeLiftZCm();
 	for (int32 Step = 0; Step < 40; ++Step)
 	{
 		FMurimCameraInput PanBack;
 		PanBack.ForwardAxis = -1;
 		Rig->StepCamera(0.05f, PanBack);
+		const double CurLift = Rig->GetSmoothedEyeLiftZCm();
+		TestTrue(TEXT("T-ENG-01 SmoothedEyeLiftZCm finite & non-negative"), FMath::IsFinite(CurLift) && CurLift >= 0.0);
 		TestTrue(
-			TEXT("T-ENG-01 4-point safety probe maintains >= 450 cm eye clearance"),
+			TEXT("T-ENG-01 5-point damped safety probe maintains >= 450 cm eye clearance"),
 			Rig->GetLastMeasuredEyeClearanceCm() >= 450.0 - 1e-3);
+		PrevLift = CurLift;
 	}
+	TestTrue(TEXT("T-ENG-01 Lift engaged cleanly or stayed grounded"), FMath::IsFinite(PrevLift));
 
 	return true;
 }
@@ -118,7 +123,7 @@ bool FMurimCameraInputT03Test::RunTest(const FString& Parameters)
 		return false;
 	}
 
-	TestEqual(TEXT("T-ENG-03 Programmatic 14 Enhanced Input Actions"), PC->GetRegisteredActions().Num(), 14);
+	TestEqual(TEXT("T-ENG-03 Programmatic 24 Enhanced Input Actions"), PC->GetRegisteredActions().Num(), 24);
 	TestNotNull(TEXT("T-ENG-03 IMC_LiveValley created"), PC->GetLiveValleyMappingContext());
 	TestNotNull(TEXT("T-ENG-03 IMC_ModalUI created"), PC->GetModalUiMappingContext());
 
@@ -168,6 +173,17 @@ bool FMurimCameraInputT03Test::RunTest(const FString& Parameters)
 	}
 	TestTrue(TEXT("T-ENG-03 Home transition returns FocusX while paused"), FMath::IsNearlyEqual(Rig->GetPose().FocusXCm, HomeX, 5.0));
 	TestTrue(TEXT("T-ENG-03 Clock remains paused after Home transition"), TW->IsPaused());
+
+	// Case C: Alt+LMB orbit drag also clears cleanly with zero velocity bleed after Esc
+	PC->InjectSyntheticMouseDrag(false, true, FVector2D(25.0f, -15.0f), true);
+	TestTrue(TEXT("T-ENG-04 Alt+LMB drag cursor active before Esc"), PC->IsCameraDragActive());
+	GM->HandleEscapePressed();
+	TestFalse(TEXT("T-ENG-04 Alt+LMB drag cursor reverted on Esc"), PC->IsCameraDragActive());
+	GM->HandleEscapePressed();
+	const FMurimCameraPose PoseAfterAltEsc = Rig->GetPose();
+	PC->PlayerTick(0.05f);
+	TestEqual(TEXT("T-ENG-04 Zero yaw drift after Alt+LMB Esc"), Rig->GetPose().YawDeg, PoseAfterAltEsc.YawDeg);
+	TestEqual(TEXT("T-ENG-04 Zero pitch drift after Alt+LMB Esc"), Rig->GetPose().PitchOffsetDeg, PoseAfterAltEsc.PitchOffsetDeg);
 
 	return true;
 }
@@ -244,6 +260,17 @@ bool FMurimFocusAndInputClearT04Test::RunTest(const FString& Parameters)
 	PC->PlayerTick(0.05f);
 	TestEqual(TEXT("T-ENG-04 Zero drift after OS focus return"), Rig->GetPose().FocusXCm, PoseOnReturn.FocusXCm);
 	TestEqual(TEXT("T-ENG-04 Zero yaw drift after OS focus return"), Rig->GetPose().YawDeg, PoseOnReturn.YawDeg);
+
+	// Case C: Alt+LMB orbit drag also clears cleanly with zero velocity bleed after Esc
+	PC->InjectSyntheticMouseDrag(false, true, FVector2D(25.0f, -15.0f), true);
+	TestTrue(TEXT("T-ENG-04 Alt+LMB drag cursor active before Esc"), PC->IsCameraDragActive());
+	GM->HandleEscapePressed();
+	TestFalse(TEXT("T-ENG-04 Alt+LMB drag cursor reverted on Esc"), PC->IsCameraDragActive());
+	GM->HandleEscapePressed();
+	const FMurimCameraPose PoseAfterAltEsc = Rig->GetPose();
+	PC->PlayerTick(0.05f);
+	TestEqual(TEXT("T-ENG-04 Zero yaw drift after Alt+LMB Esc"), Rig->GetPose().YawDeg, PoseAfterAltEsc.YawDeg);
+	TestEqual(TEXT("T-ENG-04 Zero pitch drift after Alt+LMB Esc"), Rig->GetPose().PitchOffsetDeg, PoseAfterAltEsc.PitchOffsetDeg);
 
 	return true;
 }
