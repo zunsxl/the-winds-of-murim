@@ -1029,7 +1029,7 @@ bool UMurimPlaytestHookSubsystem::DispatchCameraStep(const FMurimPlaytestStep& S
 	return false;
 }
 
-bool UMurimPlaytestHookSubsystem::DispatchInputStep(const FMurimPlaytestStep& Step, AMurimPlayerController* PC)
+bool UMurimPlaytestHookSubsystem::DispatchGlobalSettingsInputStep(const FMurimPlaytestStep& Step)
 {
 	if (Step.Op == TEXT("ui_set_graphics_preset"))
 	{
@@ -1059,6 +1059,11 @@ bool UMurimPlaytestHookSubsystem::DispatchInputStep(const FMurimPlaytestStep& St
 		ApplyCaptureCursorHidden(Step.bFlag);
 		return true;
 	}
+	return false;
+}
+
+bool UMurimPlaytestHookSubsystem::DispatchControllerInputStep(const FMurimPlaytestStep& Step, AMurimPlayerController* PC)
+{
 	if (!PC) { return false; }
 	if (Step.Op == TEXT("inject_key")) { PC->InjectSyntheticKeyAxis(Step.Forward, Step.Right, Step.YawAxis, Step.PitchAxis, Step.bFlag); return true; }
 	if (Step.Op == TEXT("inject_wheel")) { PC->InjectSyntheticWheelNotches(Step.WheelNotches, Step.bCtrl, nullptr); return true; }
@@ -1077,10 +1082,19 @@ bool UMurimPlaytestHookSubsystem::DispatchInputStep(const FMurimPlaytestStep& St
 		PC->TriggerDoubleClickGroundAtScreenPos(ScreenPos);
 		return true;
 	}
-	if (Step.Op == TEXT("camera_bookmark")) { if (Step.bCtrl) { PC->SaveBookmark(Step.BookmarkSlot); } else { PC->RecallBookmark(Step.BookmarkSlot); } return true; }
+	if (Step.Op == TEXT("camera_bookmark"))
+	{
+		if (Step.bCtrl) { PC->SaveBookmark(Step.BookmarkSlot); } else { PC->RecallBookmark(Step.BookmarkSlot); }
+		return true;
+	}
 	if (Step.Op == TEXT("set_pointer_over_hud")) { PC->SetPointerOverHud(Step.bFlag); return true; }
 	if (Step.Op == TEXT("simulate_focus")) { PC->SimulateApplicationFocusChanged(Step.bFlag); return true; }
 	return false;
+}
+
+bool UMurimPlaytestHookSubsystem::DispatchInputStep(const FMurimPlaytestStep& Step, AMurimPlayerController* PC)
+{
+	return DispatchGlobalSettingsInputStep(Step) || DispatchControllerInputStep(Step, PC);
 }
 
 namespace

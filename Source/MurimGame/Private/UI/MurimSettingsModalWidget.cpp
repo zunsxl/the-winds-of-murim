@@ -362,7 +362,11 @@ void UMurimSettingsModalWidget::BuildWidgetTree()
 	BuildGraphicsTab(TabSwitcher, Helper, BodyPt);
 	BuildCameraTab(TabSwitcher, Helper, BodyPt);
 	BuildControlsTab(TabSwitcher, Helper, Helper->GetTheme().BodySmallPt);
+	BuildModalFooter(RootStack, Helper, BodyPt);
+}
 
+void UMurimSettingsModalWidget::BuildModalFooter(UVerticalBox* RootStack, UMurimUIStyleHelper* Helper, int32 BodyPt)
+{
 	UHorizontalBox* FooterRow = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("SettingsFooterRow"));
 	ApplyBtn = Helper->ConstructInkButton(WidgetTree, TEXT("DisplayApplyBtn"), TEXT("Apply"), BodyPt);
 	BackBtn = Helper->ConstructInkButton(WidgetTree, TEXT("SettingsBackBtn"), TEXT("Back"), BodyPt);
@@ -658,32 +662,22 @@ void UMurimSettingsModalWidget::ApplyThemeStyles()
 	RefreshFromSettings();
 }
 
-void UMurimSettingsModalWidget::NativeConstruct()
+void UMurimSettingsModalWidget::BindTabAndFooterDelegates()
 {
-	Super::NativeConstruct();
 	if (TabDisplayBtn.Button) { TabDisplayBtn.Button->OnClicked.AddUniqueDynamic(this, &UMurimSettingsModalWidget::HandleTabDisplayClicked); }
 	if (TabGraphicsBtn.Button) { TabGraphicsBtn.Button->OnClicked.AddUniqueDynamic(this, &UMurimSettingsModalWidget::HandleTabGraphicsClicked); }
 	if (TabCameraBtn.Button) { TabCameraBtn.Button->OnClicked.AddUniqueDynamic(this, &UMurimSettingsModalWidget::HandleTabCameraClicked); }
 	if (TabControlsBtn.Button) { TabControlsBtn.Button->OnClicked.AddUniqueDynamic(this, &UMurimSettingsModalWidget::HandleTabControlsClicked); }
 	if (ApplyBtn.Button) { ApplyBtn.Button->OnClicked.AddUniqueDynamic(this, &UMurimSettingsModalWidget::ClickApplyDisplay); }
 	if (BackBtn.Button) { BackBtn.Button->OnClicked.AddUniqueDynamic(this, &UMurimSettingsModalWidget::ClickBack); }
+}
 
-	if (WindowModeCombo)
-	{
-		WindowModeCombo->OnSelectionChanged.AddUniqueDynamic(this, &UMurimSettingsModalWidget::HandleWindowModeChanged);
-	}
-	if (ResolutionCombo)
-	{
-		ResolutionCombo->OnSelectionChanged.AddUniqueDynamic(this, &UMurimSettingsModalWidget::HandleResolutionChanged);
-	}
-	if (QualityPresetCombo)
-	{
-		QualityPresetCombo->OnSelectionChanged.AddUniqueDynamic(this, &UMurimSettingsModalWidget::HandleQualityPresetChanged);
-	}
-	if (UpscalerModeCombo)
-	{
-		UpscalerModeCombo->OnSelectionChanged.AddUniqueDynamic(this, &UMurimSettingsModalWidget::HandleUpscalerModeChanged);
-	}
+void UMurimSettingsModalWidget::BindDisplayAndGraphicsDelegates()
+{
+	if (WindowModeCombo) { WindowModeCombo->OnSelectionChanged.AddUniqueDynamic(this, &UMurimSettingsModalWidget::HandleWindowModeChanged); }
+	if (ResolutionCombo) { ResolutionCombo->OnSelectionChanged.AddUniqueDynamic(this, &UMurimSettingsModalWidget::HandleResolutionChanged); }
+	if (QualityPresetCombo) { QualityPresetCombo->OnSelectionChanged.AddUniqueDynamic(this, &UMurimSettingsModalWidget::HandleQualityPresetChanged); }
+	if (UpscalerModeCombo) { UpscalerModeCombo->OnSelectionChanged.AddUniqueDynamic(this, &UMurimSettingsModalWidget::HandleUpscalerModeChanged); }
 	UComboBoxString* Combos[] = {WindowModeCombo, ResolutionCombo, QualityPresetCombo, UpscalerModeCombo};
 	for (UComboBoxString* Combo : Combos)
 	{
@@ -693,15 +687,27 @@ void UMurimSettingsModalWidget::NativeConstruct()
 		}
 	}
 	if (VSyncCheckbox) { VSyncCheckbox->OnCheckStateChanged.AddUniqueDynamic(this, &UMurimSettingsModalWidget::HandleVSyncChanged); }
+	if (RenderScaleSlider) { RenderScaleSlider->OnValueChanged.AddUniqueDynamic(this, &UMurimSettingsModalWidget::HandleRenderScaleChanged); }
+	if (UpscalerSharpnessSlider) { UpscalerSharpnessSlider->OnValueChanged.AddUniqueDynamic(this, &UMurimSettingsModalWidget::HandleUpscalerSharpnessChanged); }
+}
+
+void UMurimSettingsModalWidget::BindCameraDelegates()
+{
 	if (EdgePanCheckbox) { EdgePanCheckbox->OnCheckStateChanged.AddUniqueDynamic(this, &UMurimSettingsModalWidget::HandleEdgePanChanged); }
 	if (ZoomToCursorCheckbox) { ZoomToCursorCheckbox->OnCheckStateChanged.AddUniqueDynamic(this, &UMurimSettingsModalWidget::HandleZoomToCursorChanged); }
 	if (AutoPitchCheckbox) { AutoPitchCheckbox->OnCheckStateChanged.AddUniqueDynamic(this, &UMurimSettingsModalWidget::HandleAutoPitchChanged); }
 	if (InvertOrbitCheckbox) { InvertOrbitCheckbox->OnCheckStateChanged.AddUniqueDynamic(this, &UMurimSettingsModalWidget::HandleInvertOrbitChanged); }
 	if (InvertTiltCheckbox) { InvertTiltCheckbox->OnCheckStateChanged.AddUniqueDynamic(this, &UMurimSettingsModalWidget::HandleInvertTiltChanged); }
-	if (RenderScaleSlider) { RenderScaleSlider->OnValueChanged.AddUniqueDynamic(this, &UMurimSettingsModalWidget::HandleRenderScaleChanged); }
-	if (UpscalerSharpnessSlider) { UpscalerSharpnessSlider->OnValueChanged.AddUniqueDynamic(this, &UMurimSettingsModalWidget::HandleUpscalerSharpnessChanged); }
 	if (SensitivitySlider) { SensitivitySlider->OnValueChanged.AddUniqueDynamic(this, &UMurimSettingsModalWidget::HandleSensitivityChanged); }
 	if (SmoothingSlider) { SmoothingSlider->OnValueChanged.AddUniqueDynamic(this, &UMurimSettingsModalWidget::HandleSmoothingChanged); }
+}
+
+void UMurimSettingsModalWidget::NativeConstruct()
+{
+	Super::NativeConstruct();
+	BindTabAndFooterDelegates();
+	BindDisplayAndGraphicsDelegates();
+	BindCameraDelegates();
 	RefreshFromSettings();
 }
 
@@ -871,10 +877,17 @@ void UMurimSettingsModalWidget::SelectTab(EMurimSettingsTab Tab)
 		TabSwitcher->SetActiveWidgetIndex(static_cast<int32>(Tab));
 	}
 	UMurimUIStyleHelper* Helper = GetStyleHelper();
-	Helper->ApplyInkButtonVisualState(TabDisplayBtn, GetTabControlState(EMurimSettingsTab::Display), false);
-	Helper->ApplyInkButtonVisualState(TabGraphicsBtn, GetTabControlState(EMurimSettingsTab::Graphics), false);
-	Helper->ApplyInkButtonVisualState(TabCameraBtn, GetTabControlState(EMurimSettingsTab::Camera), false);
-	Helper->ApplyInkButtonVisualState(TabControlsBtn, GetTabControlState(EMurimSettingsTab::ControlsReference), false);
+	struct FTabPair { EMurimSettingsTab TabId; const FMurimInkButtonRefs* Btn; };
+	const FTabPair Pairs[] = {
+		{EMurimSettingsTab::Display, &TabDisplayBtn},
+		{EMurimSettingsTab::Graphics, &TabGraphicsBtn},
+		{EMurimSettingsTab::Camera, &TabCameraBtn},
+		{EMurimSettingsTab::ControlsReference, &TabControlsBtn},
+	};
+	for (const FTabPair& Pair : Pairs)
+	{
+		Helper->ApplyInkButtonVisualState(*Pair.Btn, GetTabControlState(Pair.TabId), false);
+	}
 }
 
 void UMurimSettingsModalWidget::SetPendingWindowMode(EMurimWindowModeOption Mode)
@@ -1011,46 +1024,42 @@ void UMurimSettingsModalWidget::SetInvertPitchTilt(bool bEnabled)
 	SyncCameraToggleUi(InvertTiltCheckbox, InvertTiltStatusText, bEnabled);
 }
 
-void UMurimSettingsModalWidget::SetCameraSensitivity(float NewSensitivity)
+void UMurimSettingsModalWidget::ApplyCameraSliderSetting(
+	float FMurimCameraUserSettings::*FieldPtr,
+	float NewValue,
+	const FVector2D& Range,
+	USlider* Slider,
+	UTextBlock* ValueText)
 {
-	const float Clamped = FMath::Clamp(NewSensitivity, 0.25f, 2.50f);
+	const float Clamped = FMath::Clamp(NewValue, static_cast<float>(Range.X), static_cast<float>(Range.Y));
 	if (UMurimUserSettings* Settings = UMurimUserSettings::Get())
 	{
 		FMurimCameraUserSettings Next = Settings->GetCameraUserSettings();
-		Next.CameraSensitivity = Clamped;
+		Next.*FieldPtr = Clamped;
 		Settings->SetCameraUserSettings(Next, ConfigIniOverride);
 	}
-	if (SensitivitySlider)
+	if (Slider)
 	{
 		bSuppressUiCallbacks = true;
-		SensitivitySlider->SetValue(Clamped);
+		Slider->SetValue(Clamped);
 		bSuppressUiCallbacks = false;
 	}
-	if (SensitivityValueText)
+	if (ValueText)
 	{
-		SensitivityValueText->SetText(FText::FromString(FString::Printf(TEXT("%.2f"), Clamped)));
+		ValueText->SetText(FText::FromString(FString::Printf(TEXT("%.2f"), Clamped)));
 	}
+}
+
+void UMurimSettingsModalWidget::SetCameraSensitivity(float NewSensitivity)
+{
+	ApplyCameraSliderSetting(
+		&FMurimCameraUserSettings::CameraSensitivity, NewSensitivity, FVector2D(0.25, 2.50), SensitivitySlider, SensitivityValueText);
 }
 
 void UMurimSettingsModalWidget::SetCameraSmoothing(float NewSmoothing)
 {
-	const float Clamped = FMath::Clamp(NewSmoothing, 0.0f, 1.0f);
-	if (UMurimUserSettings* Settings = UMurimUserSettings::Get())
-	{
-		FMurimCameraUserSettings Next = Settings->GetCameraUserSettings();
-		Next.CameraSmoothing = Clamped;
-		Settings->SetCameraUserSettings(Next, ConfigIniOverride);
-	}
-	if (SmoothingSlider)
-	{
-		bSuppressUiCallbacks = true;
-		SmoothingSlider->SetValue(Clamped);
-		bSuppressUiCallbacks = false;
-	}
-	if (SmoothingValueText)
-	{
-		SmoothingValueText->SetText(FText::FromString(FString::Printf(TEXT("%.2f"), Clamped)));
-	}
+	ApplyCameraSliderSetting(
+		&FMurimCameraUserSettings::CameraSmoothing, NewSmoothing, FVector2D(0.0, 1.0), SmoothingSlider, SmoothingValueText);
 }
 
 EMurimControlState UMurimSettingsModalWidget::GetApplyControlState() const

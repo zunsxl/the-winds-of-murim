@@ -36,6 +36,7 @@ from common_fbx import (
     parse_script_args,
     reset_scene_cm,
 )
+from dcc_common import extract_tri_mesh_arrays
 
 
 def apply_vectorized_box_uv0(
@@ -45,27 +46,11 @@ def apply_vectorized_box_uv0(
     v_range: Tuple[float, float] = (0.01, 0.99),
 ) -> None:
     """Fast vectorized 6-axis box-projected UV0 strictly inside [u_range] x [v_range] (zero polar pinching)."""
-    n_polys = len(mesh.polygons)
-    n_loops = len(mesh.loops)
-    n_verts = len(mesh.vertices)
-    if n_polys == 0 or n_loops == 0 or n_verts == 0:
+    extracted = extract_tri_mesh_arrays(mesh, CM_PER_M)
+    if extracted is None:
         return
-
-    uv_layer = mesh.uv_layers.get("UVMap") or mesh.uv_layers.new(name="UVMap")
-
-    v_co = np.empty(n_verts * 3, dtype=np.float32)
-    mesh.vertices.foreach_get("co", v_co)
-    pts_m = v_co.reshape((n_verts, 3)) / float(CM_PER_M)
-
-    loop_v_idx = np.empty(n_loops, dtype=np.int32)
-    mesh.loops.foreach_get("vertex_index", loop_v_idx)
-
-    poly_nrm = np.empty(n_polys * 3, dtype=np.float32)
-    mesh.polygons.foreach_get("normal", poly_nrm)
-    fn = poly_nrm.reshape((n_polys, 3))
-
-    # Triangulated mesh -> exact 3 loops per polygon
-    p_co = pts_m[loop_v_idx].reshape((n_polys, 3, 3))
+    uv_layer, _pts_m, p_co, fn = extracted
+    n_polys = len(fn)
     ax = np.abs(fn[:, 0])
     ay = np.abs(fn[:, 1])
     az = np.abs(fn[:, 2])

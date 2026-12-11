@@ -741,6 +741,32 @@ def add_tapered_tube(
                 loop[uv_layer].uv = (cap_u, cap_v)
 
 
+def add_bark_tube(
+    bm: bmesh.types.BMesh,
+    uv_layer: bmesh.types.BMLayerItem,
+    tag_layer: bmesh.types.BMLayerItem,
+    points: Sequence[Vector],
+    radii: Sequence[float],
+    sides: int = 6,
+    cap_top: bool = True,
+    world_texel_density_pxm: float = 250.0,
+    texture_size_px: int = 1024,
+) -> None:
+    """Convenience wrapper for Slot 0 Wrap bark tubes at standard world texel density."""
+    add_tapered_tube(
+        bm,
+        uv_layer,
+        tag_layer,
+        points,
+        radii,
+        sides=sides,
+        tag_value=0,
+        cap_top=cap_top,
+        world_texel_density_pxm=world_texel_density_pxm,
+        texture_size_px=texture_size_px,
+    )
+
+
 def add_bent_card(
     bm: bmesh.types.BMesh,
     uv_layer: bmesh.types.BMLayerItem,

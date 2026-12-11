@@ -54,6 +54,20 @@ if str(_DCC_TOOLS_DIR) not in sys.path:
     sys.path.insert(0, str(_DCC_TOOLS_DIR))
 from dcc_env import load_env_local  # noqa: E402
 
+TERRAIN_MASKS_V011: Tuple[str, ...] = (
+    "T_HomeValley_Mask_Meadow.png",
+    "T_HomeValley_Mask_Bench.png",
+    "T_HomeValley_Mask_Rock.png",
+    "T_HomeValley_Mask_Woodland.png",
+    "T_HomeValley_Mask_Streambed.png",
+    "T_HomeValley_Mask_ClearingTurf.png",
+    "T_HomeValley_Mask_Puddle.png",
+    "T_HomeValley_Mask_Flow.png",
+    "T_HomeValley_Mask_Cavity.png",
+    "T_HomeValley_Mask_Talus.png",
+)
+TERRAIN_REQUIRED_FILES: Tuple[str, ...] = ("T_HomeValley_H16.png", *TERRAIN_MASKS_V011)
+
 # ---------------------------------------------------------------------------
 # 2D Simplex & Gabor Karst Synthesis (isotropic, zero square-lattice bias)
 # ---------------------------------------------------------------------------
@@ -1500,20 +1514,9 @@ def maybe_run_gaea_swarm(
     except (OSError, subprocess.TimeoutExpired):
         return False
 
-    required = (
-        "T_HomeValley_H16.png",
-        "T_HomeValley_Mask_Meadow.png",
-        "T_HomeValley_Mask_Bench.png",
-        "T_HomeValley_Mask_Rock.png",
-        "T_HomeValley_Mask_Woodland.png",
-        "T_HomeValley_Mask_Streambed.png",
-        "T_HomeValley_Mask_ClearingTurf.png",
-        "T_HomeValley_Mask_Puddle.png",
-        "T_HomeValley_Mask_Flow.png",
-        "T_HomeValley_Mask_Cavity.png",
-        "T_HomeValley_Mask_Talus.png",
+    return proc.returncode == 0 and all(
+        (output_dir / f).is_file() and (output_dir / f).stat().st_size > 0 for f in TERRAIN_REQUIRED_FILES
     )
-    return proc.returncode == 0 and all((output_dir / f).is_file() and (output_dir / f).stat().st_size > 0 for f in required)
 
 
 # ---------------------------------------------------------------------------

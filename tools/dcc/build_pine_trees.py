@@ -31,16 +31,9 @@ if str(SCRIPT_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPT_DIR))
 
 from common_fbx import (
-    add_bent_card,
-    add_domed_pad,
-    add_tapered_tube,
-    compute_wrap_uv_metrics,
-    create_capsule_collision,
-    export_ue5_fbx,
-    finalize_render_mesh,
-    normalize_foliage_bounds,
-    parse_script_args,
-    reset_scene_cm,
+    add_bark_tube, add_bent_card, add_domed_pad, compute_wrap_uv_metrics,
+    create_capsule_collision, export_ue5_fbx, finalize_render_mesh,
+    normalize_foliage_bounds, parse_script_args, reset_scene_cm,
 )
 from dcc_common import horizontal_dir
 
@@ -182,18 +175,7 @@ def build_pine_variant(
         trunk_pts.append(Vector((x, y, z)))
         trunk_rads.append(rad)
 
-    add_tapered_tube(
-        bm,
-        uv_layer,
-        tag_layer,
-        trunk_pts,
-        trunk_rads,
-        sides=14,
-        tag_value=0,
-        cap_top=True,
-        world_texel_density_pxm=250.0,
-        texture_size_px=1024,
-    )
+    add_bark_tube(bm, uv_layer, tag_layer, trunk_pts, trunk_rads, sides=14)
 
     # 1B. Sculptural gnarled surface root buttresses gripping karst rock
     for r_i in range(4):
@@ -206,17 +188,8 @@ def build_pine_variant(
             r_dir * (r_len * 0.82) + Vector((0.0, 0.0, 0.16)),
             r_dir * r_len + Vector((0.0, 0.0, 0.0)),
         ]
-        add_tapered_tube(
-            bm,
-            uv_layer,
-            tag_layer,
-            r_pts,
-            [trunk_base_r * 0.44, trunk_base_r * 0.30, trunk_base_r * 0.18, 0.08],
-            sides=8,
-            tag_value=0,
-            cap_top=True,
-            world_texel_density_pxm=250.0,
-            texture_size_px=1024,
+        add_bark_tube(
+            bm, uv_layer, tag_layer, r_pts, [trunk_base_r * 0.44, trunk_base_r * 0.30, trunk_base_r * 0.18, 0.08], sides=8
         )
 
     # 2. Asymmetric split secondary upper leader (breaks single-pole pine symmetry!)
@@ -233,17 +206,8 @@ def build_pine_variant(
         split_orig + sec_dir * sec_reach + Vector((0.0, 0.0, height_m * 0.24)),
     ]
     sec_r0 = trunk_rads[split_idx] * 0.68
-    add_tapered_tube(
-        bm,
-        uv_layer,
-        tag_layer,
-        sec_pts,
-        [sec_r0, sec_r0 * 0.80, sec_r0 * 0.62, sec_r0 * 0.44, 0.048],
-        sides=8,
-        tag_value=0,
-        cap_top=True,
-        world_texel_density_pxm=250.0,
-        texture_size_px=1024,
+    add_bark_tube(
+        bm, uv_layer, tag_layer, sec_pts, [sec_r0, sec_r0 * 0.80, sec_r0 * 0.62, sec_r0 * 0.44, 0.048], sides=8
     )
 
     pad_idx = 0
@@ -318,18 +282,7 @@ def build_pine_variant(
         ]
         b_r0 = max(0.088, trunk_rads[base_idx] * 0.62)
         b_rads = [b_r0, b_r0 * 0.84, b_r0 * 0.70, b_r0 * 0.56, b_r0 * 0.44, b_r0 * 0.34, 0.044]
-        add_tapered_tube(
-            bm,
-            uv_layer,
-            tag_layer,
-            b_pts,
-            b_rads,
-            sides=10,
-            tag_value=0,
-            cap_top=True,
-            world_texel_density_pxm=250.0,
-            texture_size_px=1024,
-        )
+        add_bark_tube(bm, uv_layer, tag_layer, b_pts, b_rads, sides=10)
 
         # Primary irregular undulating needle cloud at limb tip
         add_pine_needle_cloud(
@@ -355,33 +308,25 @@ def build_pine_variant(
             sub_tip = b_pts[attach_i] + sub_dir * sub_len + Vector((0.0, 0.0, rng.uniform(0.24, 0.62)))
             sub_mid1 = b_pts[attach_i].lerp(sub_tip, 0.35) + Vector((0.0, 0.0, -0.14))
             sub_mid2 = b_pts[attach_i].lerp(sub_tip, 0.70) + Vector((0.0, 0.0, 0.06))
-            add_tapered_tube(
+            add_bark_tube(
                 bm,
                 uv_layer,
                 tag_layer,
                 [b_pts[attach_i], sub_mid1, sub_mid2, sub_tip],
                 [b_rads[attach_i] * 0.76, b_rads[attach_i] * 0.58, b_rads[attach_i] * 0.42, 0.032],
                 sides=7,
-                tag_value=0,
-                cap_top=True,
-                world_texel_density_pxm=250.0,
-                texture_size_px=1024,
             )
             # Tertiary gnarled bark fork cradling the underside of the needle pillow
             t_az = sub_az - sub_side * rng.uniform(0.35, 0.62)
             t_dir = Vector((math.cos(t_az), math.sin(t_az), 0.0))
             t_tip = sub_mid2 + t_dir * (sub_len * 0.48) + Vector((0.0, 0.0, 0.24))
-            add_tapered_tube(
+            add_bark_tube(
                 bm,
                 uv_layer,
                 tag_layer,
                 [sub_mid2, sub_mid2.lerp(t_tip, 0.5) + Vector((0.0, 0.0, -0.05)), t_tip],
                 [0.042, 0.030, 0.020],
                 sides=5,
-                tag_value=0,
-                cap_top=True,
-                world_texel_density_pxm=250.0,
-                texture_size_px=1024,
             )
             # Smaller companion needle-fascicle rosette at tertiary bark fork tip
             for tf_i in range(3):
@@ -463,17 +408,13 @@ def build_pine_variant(
     )):
         c_dir = Vector((math.cos(k_az), math.sin(k_az), 0.0))
         c_pos = apex + c_dir * (max_radius_m * k_r_frac) + Vector((0.0, 0.0, k_z_off))
-        add_tapered_tube(
+        add_bark_tube(
             bm,
             uv_layer,
             tag_layer,
             [trunk_pts[-1], trunk_pts[-1].lerp(c_pos, 0.55) + Vector((0.0, 0.0, -0.06)), c_pos],
             [trunk_rads[-1] * 0.78, trunk_rads[-1] * 0.48, 0.036],
             sides=7,
-            tag_value=0,
-            cap_top=True,
-            world_texel_density_pxm=250.0,
-            texture_size_px=1024,
         )
         add_pine_needle_cloud(
             bm,

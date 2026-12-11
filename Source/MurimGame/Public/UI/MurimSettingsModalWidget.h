@@ -88,10 +88,20 @@ protected:
 
 private:
 	void BuildTabsRow(UVerticalBox* RootStack, UMurimUIStyleHelper* Helper, int32 BodyPt);
+	void BuildModalFooter(UVerticalBox* RootStack, UMurimUIStyleHelper* Helper, int32 BodyPt);
 	void BuildDisplayTab(UWidgetSwitcher* Switcher, UMurimUIStyleHelper* Helper, int32 BodyPt);
 	void BuildGraphicsTab(UWidgetSwitcher* Switcher, UMurimUIStyleHelper* Helper, int32 BodyPt);
 	void BuildCameraTab(UWidgetSwitcher* Switcher, UMurimUIStyleHelper* Helper, int32 BodyPt);
 	void BuildControlsTab(UWidgetSwitcher* Switcher, UMurimUIStyleHelper* Helper, int32 SmallPt);
+	void BindTabAndFooterDelegates();
+	void BindDisplayAndGraphicsDelegates();
+	void BindCameraDelegates();
+	void ApplyCameraSliderSetting(
+		float FMurimCameraUserSettings::*FieldPtr,
+		float NewValue,
+		const FVector2D& Range,
+		USlider* Slider,
+		UTextBlock* ValueText);
 	void ConfigureComboBoxStyle(
 		UComboBoxString* Combo,
 		UMurimUIStyleHelper* Helper,

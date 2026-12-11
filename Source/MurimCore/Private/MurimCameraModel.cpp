@@ -25,24 +25,10 @@ void DecayPitchOffsetByNotches(double& InOutOffset, double NotchesAbs, double De
 	}
 }
 
-bool TransitionAffectsFocus(int32 KindInt)
+double ComputeNormalizedZoom(double ArmLengthCm, double MinZoomCm, double MaxZoomCm)
 {
-	return KindInt == 1 || KindInt == 5 || KindInt == 6; // Home, FocusGlide, BookmarkRecall
-}
-
-bool TransitionAffectsYaw(int32 KindInt)
-{
-	return KindInt == 1 || KindInt == 2 || KindInt == 3 || KindInt == 6; // Home, North, YawStep45, BookmarkRecall
-}
-
-bool TransitionAffectsZoom(int32 KindInt)
-{
-	return KindInt == 1 || KindInt == 6; // Home, BookmarkRecall
-}
-
-bool TransitionAffectsPitch(int32 KindInt)
-{
-	return KindInt == 1 || KindInt == 4 || KindInt == 6; // Home, TiltReset, BookmarkRecall
+	const double ZoomSpan = MaxZoomCm - MinZoomCm;
+	return ZoomSpan > 0.0 ? MurimCoreMath::Clamp((ArmLengthCm - MinZoomCm) / ZoomSpan, 0.0, 1.0) : 0.0;
 }
 } // namespace
 
@@ -175,13 +161,40 @@ void FMurimCameraModel::RequestBookmarkTransition(const FMurimCameraBookmark& Bo
 	    MurimCoreMath::Clamp(Bookmark.FocusYCm, BoundsConfig.PlayableMinYCm, BoundsConfig.PlayableMaxYCm);
 	TransitionTargetArmLength =
 	    MurimCoreMath::Clamp(Bookmark.ArmLengthCm, CameraConfig.MinZoomCm, CameraConfig.MaxZoomCm);
-	TransitionTargetPitchOffset = Bookmark.PitchOffsetDeg;
+	const double TargetNormZ =
+	    ComputeNormalizedZoom(TransitionTargetArmLength, CameraConfig.MinZoomCm, CameraConfig.MaxZoomCm);
+	const double TargetBasePitch = ComputeBasePitchDeg(TargetNormZ);
+	TransitionTargetPitchOffset = MurimCoreMath::Clamp(Bookmark.PitchOffsetDeg,
+	                                                   CameraConfig.HardPitchMinDeg - TargetBasePitch,
+	                                                   CameraConfig.HardPitchMaxDeg - TargetBasePitch);
+}
+
+bool FMurimCameraModel::TransitionAffectsFocus(ETransitionKind Kind)
+{
+	return Kind == ETransitionKind::Home || Kind == ETransitionKind::FocusGlide ||
+	       Kind == ETransitionKind::BookmarkRecall;
+}
+
+bool FMurimCameraModel::TransitionAffectsYaw(ETransitionKind Kind)
+{
+	return Kind == ETransitionKind::Home || Kind == ETransitionKind::North ||
+	       Kind == ETransitionKind::YawStep45 || Kind == ETransitionKind::BookmarkRecall;
+}
+
+bool FMurimCameraModel::TransitionAffectsZoom(ETransitionKind Kind)
+{
+	return Kind == ETransitionKind::Home || Kind == ETransitionKind::BookmarkRecall;
+}
+
+bool FMurimCameraModel::TransitionAffectsPitch(ETransitionKind Kind)
+{
+	return Kind == ETransitionKind::Home || Kind == ETransitionKind::TiltReset ||
+	       Kind == ETransitionKind::BookmarkRecall;
 }
 
 void FMurimCameraModel::CancelAutoTransitionWithContinuity()
 {
-	const int32 KindInt = static_cast<int32>(TransitionKind);
-	if (TransitionAffectsFocus(KindInt) && TransitionDurationSec > 1e-6)
+	if (TransitionAffectsFocus(TransitionKind) && TransitionDurationSec > 1e-6)
 	{
 		const double T = MurimCoreMath::Clamp(TransitionElapsedSec / TransitionDurationSec, 0.0, 1.0);
 		const double Deriv = 30.0 * T * T * (1.0 - T) * (1.0 - T) / TransitionDurationSec;
@@ -238,9 +251,8 @@ FMurimCameraPose FMurimCameraModel::EvaluateTitleOrbit(double ElapsedTitleSec, d
 	Out.YawDeg = MurimCoreMath::WrapAngle360(ThetaDeg + 180.0);
 	Out.ArmLengthCm = CameraConfig.TitleOrbitArmLengthCm;
 	Out.TargetArmLengthCm = CameraConfig.TitleOrbitArmLengthCm;
-	const double ZoomSpan = CameraConfig.MaxZoomCm - CameraConfig.MinZoomCm;
 	Out.NormalizedZoom =
-	    ZoomSpan > 0.0 ? MurimCoreMath::Clamp((Out.ArmLengthCm - CameraConfig.MinZoomCm) / ZoomSpan, 0.0, 1.0) : 0.0;
+	    ComputeNormalizedZoom(Out.ArmLengthCm, CameraConfig.MinZoomCm, CameraConfig.MaxZoomCm);
 	Out.BasePitchDeg = ComputeBasePitchDeg(Out.NormalizedZoom);
 	Out.EffectivePitchDeg = CameraConfig.TitleOrbitPitchDeg;
 	Out.PitchOffsetDeg = Out.EffectivePitchDeg - Out.BasePitchDeg;
@@ -273,23 +285,22 @@ void FMurimCameraModel::StepAutoTransition(double FrameDt)
 	                        ? MurimCoreMath::Clamp(TransitionElapsedSec / TransitionDurationSec, 0.0, 1.0)
 	                        : 1.0;
 	const double Alpha = MurimCoreMath::Smootherstep01(RawT);
-	const int32 KindInt = static_cast<int32>(TransitionKind);
 
-	if (TransitionAffectsYaw(KindInt))
+	if (TransitionAffectsYaw(TransitionKind))
 	{
 		Pose.YawDeg = MurimCoreMath::WrapAngle360(TransitionStartYawDeg + TransitionYawDeltaDeg * Alpha);
 	}
-	if (TransitionAffectsFocus(KindInt))
+	if (TransitionAffectsFocus(TransitionKind))
 	{
 		Pose.FocusXCm = MurimCoreMath::Lerp(TransitionStartFocusX, TransitionTargetFocusX, Alpha);
 		Pose.FocusYCm = MurimCoreMath::Lerp(TransitionStartFocusY, TransitionTargetFocusY, Alpha);
 	}
-	if (TransitionAffectsZoom(KindInt))
+	if (TransitionAffectsZoom(TransitionKind))
 	{
 		Pose.ArmLengthCm = MurimCoreMath::Lerp(TransitionStartArmLength, TransitionTargetArmLength, Alpha);
 		Pose.TargetArmLengthCm = Pose.ArmLengthCm;
 	}
-	if (TransitionAffectsPitch(KindInt))
+	if (TransitionAffectsPitch(TransitionKind))
 	{
 		Pose.PitchOffsetDeg = MurimCoreMath::Lerp(TransitionStartPitchOffset, TransitionTargetPitchOffset, Alpha);
 		TargetPitchOffsetDeg = Pose.PitchOffsetDeg;
@@ -365,9 +376,7 @@ void FMurimCameraModel::ApplyZoomControls(double FrameDt, const FMurimCameraInpu
 void FMurimCameraModel::ApplyPitchControls(double FrameDt, const FMurimCameraInput& Input, double EffSens,
                                            double RotAlpha)
 {
-	const double ZoomSpan = CameraConfig.MaxZoomCm - CameraConfig.MinZoomCm;
-	const double NormZ =
-	    ZoomSpan > 0.0 ? MurimCoreMath::Clamp((Pose.ArmLengthCm - CameraConfig.MinZoomCm) / ZoomSpan, 0.0, 1.0) : 0.0;
+	const double NormZ = ComputeNormalizedZoom(Pose.ArmLengthCm, CameraConfig.MinZoomCm, CameraConfig.MaxZoomCm);
 	const double CurrentBasePitch = ComputeBasePitchDeg(NormZ);
 
 	const double TiltSign = Input.bInvertPitchTilt ? -1.0 : 1.0;
@@ -460,9 +469,7 @@ FMurimVec2 FMurimCameraModel::ComputeDragStepAndMomentum(double FrameDt, const F
 void FMurimCameraModel::ApplyPanAndPerimeterClamp(double FrameDt, const FMurimCameraInput& Input, double EffSens,
                                                   double SmoothScale)
 {
-	const double ZoomSpan = CameraConfig.MaxZoomCm - CameraConfig.MinZoomCm;
-	const double NormZ =
-	    ZoomSpan > 0.0 ? MurimCoreMath::Clamp((Pose.ArmLengthCm - CameraConfig.MinZoomCm) / ZoomSpan, 0.0, 1.0) : 0.0;
+	const double NormZ = ComputeNormalizedZoom(Pose.ArmLengthCm, CameraConfig.MinZoomCm, CameraConfig.MaxZoomCm);
 	const double Boost = Input.bShiftHeld ? CameraConfig.ShiftBoostMultiplier : 1.0;
 	const double PanSpeed =
 	    (CameraConfig.PanBaseSpeedCmPerSec + CameraConfig.PanZoomSpeedRangeCmPerSec * NormZ) * EffSens * Boost;
@@ -526,9 +533,7 @@ double FMurimCameraModel::ApplySoftAxisClamp(double CurrentPos, double ProposedD
 
 void FMurimCameraModel::RefreshDerivedPitch()
 {
-	const double ZoomSpan = CameraConfig.MaxZoomCm - CameraConfig.MinZoomCm;
-	Pose.NormalizedZoom =
-	    ZoomSpan > 0.0 ? MurimCoreMath::Clamp((Pose.ArmLengthCm - CameraConfig.MinZoomCm) / ZoomSpan, 0.0, 1.0) : 0.0;
+	Pose.NormalizedZoom = ComputeNormalizedZoom(Pose.ArmLengthCm, CameraConfig.MinZoomCm, CameraConfig.MaxZoomCm);
 	Pose.BasePitchDeg = ComputeBasePitchDeg(Pose.NormalizedZoom);
 	Pose.PitchOffsetDeg = MurimCoreMath::Clamp(Pose.PitchOffsetDeg, CameraConfig.HardPitchMinDeg - Pose.BasePitchDeg,
 	                                           CameraConfig.HardPitchMaxDeg - Pose.BasePitchDeg);

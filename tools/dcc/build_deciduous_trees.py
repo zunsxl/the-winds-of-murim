@@ -33,18 +33,11 @@ if str(SCRIPT_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPT_DIR))
 
 from common_fbx import (
-    add_bent_card,
-    add_domed_pad,
-    add_tapered_tube,
-    compute_wrap_uv_metrics,
-    create_capsule_collision,
-    export_ue5_fbx,
-    finalize_render_mesh,
-    normalize_foliage_bounds,
-    parse_script_args,
-    reset_scene_cm,
+    add_bark_tube, add_bent_card, add_domed_pad, compute_wrap_uv_metrics,
+    create_capsule_collision, export_ue5_fbx, finalize_render_mesh,
+    normalize_foliage_bounds, parse_script_args, reset_scene_cm,
 )
-from dcc_common import eval_cubic_bezier
+from dcc_common import append_uv_grid_faces, eval_cubic_bezier
 
 DECIDUOUS_GREEN_UVS = [
     ((0.01, 0.49), (0.51, 0.99)),  # Sprig 1 (TL)
@@ -127,21 +120,7 @@ def _add_cambered_blossom_dome(
             row.append(bm.verts.new(pt))
         grid.append(row)
 
-    for iv in range(grid_v):
-        vv0 = v0 + (v1 - v0) * (iv / float(grid_v))
-        vv1 = v0 + (v1 - v0) * ((iv + 1) / float(grid_v))
-        for iu in range(grid_u):
-            uu0 = u0 + (u1 - u0) * (iu / float(grid_u))
-            uu1 = u0 + (u1 - u0) * ((iu + 1) / float(grid_u))
-            quad = (grid[iv][iu], grid[iv][iu + 1], grid[iv + 1][iu + 1], grid[iv + 1][iu])
-            uvs = [(uu0, vv0), (uu1, vv0), (uu1, vv1), (uu0, vv1)]
-            try:
-                f = bm.faces.new(quad)
-            except ValueError:
-                continue
-            f[tag_layer] = tag_value
-            for loop, uv in zip(f.loops, uvs):
-                loop[uv_layer].uv = uv
+    append_uv_grid_faces(bm, uv_layer, tag_layer, grid, u_range, v_range, tag_value=tag_value)
 
 
 def build_deciduous_variant(
@@ -186,18 +165,7 @@ def build_deciduous_variant(
         trunk_pts.append(Vector((x, y, z)))
         trunk_rads.append(rad)
 
-    add_tapered_tube(
-        bm,
-        uv_layer,
-        tag_layer,
-        trunk_pts,
-        trunk_rads,
-        sides=12,
-        tag_value=0,
-        cap_top=True,
-        world_texel_density_pxm=250.0,
-        texture_size_px=1024,
-    )
+    add_bark_tube(bm, uv_layer, tag_layer, trunk_pts, trunk_rads, sides=12)
 
     # Separate priority lists so core dome lobes are NEVER truncated!
     core_lobes: List[Tuple[Vector, float, bool]] = []
@@ -264,18 +232,7 @@ def build_deciduous_variant(
         b1_pts = eval_cubic_bezier(p0, p1, p2, p3, 8)
         r1_end = max(0.068, start_r * 0.36)
         b1_rads = [start_r * (1.0 - s / 7.0) + r1_end * (s / 7.0) for s in range(8)]
-        add_tapered_tube(
-            bm,
-            uv_layer,
-            tag_layer,
-            b1_pts,
-            b1_rads,
-            sides=8,
-            tag_value=0,
-            cap_top=True,
-            world_texel_density_pxm=250.0,
-            texture_size_px=1024,
-        )
+        add_bark_tube(bm, uv_layer, tag_layer, b1_pts, b1_rads, sides=8)
 
         outer_lobes.append((b1_pts[4] + Vector((0.0, 0.0, 0.40)), max(1.35, p1_len * 0.38), False))
         outer_lobes.append((b1_pts[-1] + Vector((0.0, 0.0, 0.28)), max(1.45, p1_len * 0.42), True))
@@ -313,18 +270,7 @@ def build_deciduous_variant(
             r2_0 = max(0.056, b1_rads[j_idx] * 0.72)
             r2_end = max(0.036, r2_0 * 0.50)
             b2_rads = [r2_0 * (1.0 - k / 4.0) + r2_end * (k / 4.0) for k in range(5)]
-            add_tapered_tube(
-                bm,
-                uv_layer,
-                tag_layer,
-                b2_pts,
-                b2_rads,
-                sides=6,
-                tag_value=0,
-                cap_top=True,
-                world_texel_density_pxm=250.0,
-                texture_size_px=1024,
-            )
+            add_bark_tube(bm, uv_layer, tag_layer, b2_pts, b2_rads, sides=6)
 
             outer_lobes.append((b2_pts[-1] + Vector((0.0, 0.0, 0.22)), max(1.25, s_len * 0.58), True))
 
@@ -357,18 +303,7 @@ def build_deciduous_variant(
                 r3_0 = max(0.036, b2_rads[tj_idx] * 0.74)
                 r3_mid = max(0.028, r3_0 * 0.68)
                 r3_tip = max(0.021, r3_0 * 0.48)
-                add_tapered_tube(
-                    bm,
-                    uv_layer,
-                    tag_layer,
-                    [t_orig, tp1, tp2],
-                    [r3_0, r3_mid, r3_tip],
-                    sides=5,
-                    tag_value=0,
-                    cap_top=True,
-                    world_texel_density_pxm=250.0,
-                    texture_size_px=1024,
-                )
+                add_bark_tube(bm, uv_layer, tag_layer, [t_orig, tp1, tp2], [r3_0, r3_mid, r3_tip], sides=5)
 
                 # Order 4: Calligraphic wide-forking apical twiglets softening the bare Winter dome rim
                 if tw_i >= 1:
@@ -388,17 +323,8 @@ def build_deciduous_variant(
                         split_h * 0.84,
                         height_m * 0.97,
                     )
-                    add_tapered_tube(
-                        bm,
-                        uv_layer,
-                        tag_layer,
-                        [tp1, fp1, fp2],
-                        [max(0.026, r3_mid * 0.82), 0.021, 0.017],
-                        sides=4,
-                        tag_value=0,
-                        cap_top=False,
-                        world_texel_density_pxm=250.0,
-                        texture_size_px=1024,
+                    add_bark_tube(
+                        bm, uv_layer, tag_layer, [tp1, fp1, fp2], [max(0.026, r3_mid * 0.82), 0.021, 0.017], sides=4, cap_top=False
                     )
 
     # 2A. Main wide-spreading codominant limbs from trunk crotch (broad sweeping oak/maple/peach dome!)
@@ -451,18 +377,7 @@ def build_deciduous_variant(
         )
         u_pts = eval_cubic_bezier(u_p0, u_p1, u_p2, u_p3, 5)
         u_rads = [crotch_r * 0.56, crotch_r * 0.40, crotch_r * 0.26, 0.052, 0.032]
-        add_tapered_tube(
-            bm,
-            uv_layer,
-            tag_layer,
-            u_pts,
-            u_rads,
-            sides=6,
-            tag_value=0,
-            cap_top=True,
-            world_texel_density_pxm=250.0,
-            texture_size_px=1024,
-        )
+        add_bark_tube(bm, uv_layer, tag_layer, u_pts, u_rads, sides=6)
         for k_s in (-0.95, 0.0, 0.95):
             k_az = u_az + k_s + rng.uniform(-0.20, 0.20)
             k_out = Vector((math.cos(k_az), math.sin(k_az), 0.0))
@@ -473,17 +388,13 @@ def build_deciduous_variant(
                 split_h,
                 height_m * 0.96,
             )
-            add_tapered_tube(
+            add_bark_tube(
                 bm,
                 uv_layer,
                 tag_layer,
                 [k_orig, k_orig.lerp(k_tip, 0.55) + Vector((0.0, 0.0, 0.16)), k_tip],
                 [0.042, 0.028, 0.020],
                 sides=5,
-                tag_value=0,
-                cap_top=True,
-                world_texel_density_pxm=250.0,
-                texture_size_px=1024,
             )
 
     crown_center = Vector((lean_x * 0.45, lean_y * 0.45, height_m * 0.56))

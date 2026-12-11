@@ -100,6 +100,10 @@ private:
 		BookmarkRecall = 6
 	};
 
+	static bool TransitionAffectsFocus(ETransitionKind Kind);
+	static bool TransitionAffectsYaw(ETransitionKind Kind);
+	static bool TransitionAffectsZoom(ETransitionKind Kind);
+	static bool TransitionAffectsPitch(ETransitionKind Kind);
 	bool HasDirectControlInput(const FMurimCameraInput& Input) const;
 	void BeginTransition(ETransitionKind Kind, double DurationSec, double TargetYawDeg);
 	void CancelAutoTransitionWithContinuity();

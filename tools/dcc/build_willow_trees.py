@@ -36,7 +36,7 @@ if str(SCRIPT_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPT_DIR))
 
 from common_fbx import (
-    add_tapered_tube,
+    add_bark_tube,
     compute_wrap_uv_metrics,
     create_capsule_collision,
     export_ue5_fbx,
@@ -160,18 +160,7 @@ def add_weeping_twig_branch(
     p3 = anchor + out_xy * (out_reach * 1.08) + breeze_vec - Vector((0.0, 0.0, hang_len))
     pts = eval_cubic_bezier(p0, p1, p2, p3, 6)
     rads = [r_top * ((1.0 - i / 5.0) ** 0.72) + r_tip * (i / 5.0) for i in range(6)]
-    add_tapered_tube(
-        bm,
-        uv_layer,
-        tag_layer,
-        pts,
-        rads,
-        sides=5,
-        tag_value=0,
-        cap_top=True,
-        world_texel_density_pxm=250.0,
-        texture_size_px=1024,
-    )
+    add_bark_tube(bm, uv_layer, tag_layer, pts, rads, sides=5)
 
 
 def build_willow_variant(
@@ -210,18 +199,7 @@ def build_willow_variant(
         trunk_pts.append(Vector((curve_x, curve_y, z)))
         trunk_rads.append(rad)
 
-    add_tapered_tube(
-        bm,
-        uv_layer,
-        tag_layer,
-        trunk_pts,
-        trunk_rads,
-        sides=10,
-        tag_value=0,
-        cap_top=True,
-        world_texel_density_pxm=250.0,
-        texture_size_px=1024,
-    )
+    add_bark_tube(bm, uv_layer, tag_layer, trunk_pts, trunk_rads, sides=10)
 
     wood_z_cap = height_m * 0.85
     wood_r_cap = max_radius_m * 0.86
@@ -269,18 +247,7 @@ def build_willow_variant(
         b_r0 = max(0.15, trunk_rads[attach_idx] * 0.68)
         b_r_end = max(0.068, b_r0 * 0.38)
         b_rads = [b_r0 * ((1.0 - s / 7.0) ** 0.85) + b_r_end * (s / 7.0) for s in range(8)]
-        add_tapered_tube(
-            bm,
-            uv_layer,
-            tag_layer,
-            b_pts,
-            b_rads,
-            sides=7,
-            tag_value=0,
-            cap_top=True,
-            world_texel_density_pxm=250.0,
-            texture_size_px=1024,
-        )
+        add_bark_tube(bm, uv_layer, tag_layer, b_pts, b_rads, sides=7)
 
         # Open window check: lift lower curtain hem slightly on trunk-reveal side so graceful arched wood shows!
         d_win = abs(math.atan2(math.sin(az_base - window_az), math.cos(az_base - window_az)))
@@ -334,18 +301,7 @@ def build_willow_variant(
             s_r0 = max(0.078, b_rads[j_idx] * 0.72)
             s_r_end = max(0.044, s_r0 * 0.52)
             s_rads = [s_r0 * (1.0 - k / 5.0) + s_r_end * (k / 5.0) for k in range(6)]
-            add_tapered_tube(
-                bm,
-                uv_layer,
-                tag_layer,
-                s_pts,
-                s_rads,
-                sides=6,
-                tag_value=0,
-                cap_top=True,
-                world_texel_density_pxm=250.0,
-                texture_size_px=1024,
-            )
+            add_bark_tube(bm, uv_layer, tag_layer, s_pts, s_rads, sides=6)
 
             d_win_s = abs(math.atan2(math.sin(s_az - window_az), math.cos(s_az - window_az)))
             s_win_lift = 1.45 if d_win_s < 0.65 else 0.0
@@ -383,18 +339,7 @@ def build_willow_variant(
         up3 = trunk_top + u_dir * u_reach + Vector((0.0, 0.0, height_m * 0.22))
         u_pts = [Vector((p.x, p.y, min(wood_z_cap, p.z))) for p in eval_cubic_bezier(up0, up1, up2, up3, 6)]
         u_rads = [max(0.13, trunk_rads[-1] * 0.58), 0.11, 0.088, 0.068, 0.052, 0.040]
-        add_tapered_tube(
-            bm,
-            uv_layer,
-            tag_layer,
-            u_pts,
-            u_rads,
-            sides=6,
-            tag_value=0,
-            cap_top=True,
-            world_texel_density_pxm=250.0,
-            texture_size_px=1024,
-        )
+        add_bark_tube(bm, uv_layer, tag_layer, u_pts, u_rads, sides=6)
 
         # Pair of cascading upper-crown bare-Winter weeping twigs
         for ut_i in (3, 5):
