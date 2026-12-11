@@ -5,6 +5,7 @@
 #include "Core/MurimConfigFileLoader.h"
 #include "Engine/World.h"
 #include "GameFramework/SpringArmComponent.h"
+#include "MurimCoreMath.h"
 
 AMurimCameraRig::AMurimCameraRig()
 {
@@ -202,7 +203,7 @@ void AMurimCameraRig::ApplyPoseAndSafetyProbe(const FMurimCameraPose& Pose, floa
 	}
 	else
 	{
-		SmoothedEyeLiftZCm += (TargetLiftZ - SmoothedEyeLiftZCm) * (ClampedDt / (ClampedDt + Tau));
+		SmoothedEyeLiftZCm += (TargetLiftZ - SmoothedEyeLiftZCm) * MurimCoreMath::RationalDampAlpha(ClampedDt, Tau);
 	}
 
 	const double CenterFloorLiftZ = bHasCenterHit

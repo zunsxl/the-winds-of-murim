@@ -376,6 +376,12 @@ bool FMurimCameraT13Test::RunTest(const FString& Parameters)
 	TestTrue(TEXT("T-CORE-13 Bookmark recall reaches ArmLength"),
 	         FMath::IsNearlyEqual(KeyCam.GetPose().ArmLengthCm, 8200.0, 1.0));
 
+	FMurimCameraBookmark OverPitchMark{0.0, 0.0, 0.0, 9500.0, 90.0, true};
+	KeyCam.RequestBookmarkTransition(OverPitchMark);
+	KeyCam.Step(0.25, FMurimCameraInput{});
+	TestTrue(TEXT("T-CORE-13 Bookmark transition clamps mid-flight pitch within hard ceiling"),
+	         KeyCam.GetPose().EffectivePitchDeg <= -15.0 + 1e-4);
+
 	// 7. CE-24 Orbit/tilt inversion & EC-5 ResetMotion()
 	FMurimCameraModel InvCam;
 	FMurimCameraInput InvIn;

@@ -62,58 +62,43 @@ namespace
 		return ModMgr.IsModuleLoaded(ModuleName) || ModMgr.ModuleExists(ModuleName);
 	}
 
-	const TCHAR* PresetToIniName(int32 Idx)
+	struct FEnumConfigSpec
 	{
-		switch (Idx)
-		{
-			case 1: return TEXT("Medium");
-			case 3: return TEXT("Epic");
-			case 4: return TEXT("Cinematic");
-			case 2:
-			default: return TEXT("High");
-		}
-	}
+		const TCHAR* Key;
+		const TCHAR* const* Names;
+		int32 Count;
+		int32 MinIdx;
+		int32 DefaultIdx;
+	};
 
-	const TCHAR* UpscalerToIniName(int32 Idx)
-	{
-		switch (Idx)
-		{
-			case 1: return TEXT("DLSS");
-			case 2: return TEXT("DLAA");
-			case 3: return TEXT("FSR");
-			case 4: return TEXT("XeSS");
-			case 0:
-			default: return TEXT("TSR");
-		}
-	}
+	const TCHAR* const GPresetNames[] = {TEXT("Medium"), TEXT("High"), TEXT("Epic"), TEXT("Cinematic")};
+	const TCHAR* const GUpscalerNames[] = {TEXT("TSR"), TEXT("DLSS"), TEXT("DLAA"), TEXT("FSR"), TEXT("XeSS")};
 
-	void NormalizeEnumConfigValue(const FString& IniPath, const TCHAR* Key, bool bIsPreset)
+	void NormalizeEnumConfigKey(const FString& IniPath, const FEnumConfigSpec& Spec)
 	{
-		if (!GConfig) { return; }
+		if (!GConfig)
+		{
+			return;
+		}
 		const TCHAR* Section = TEXT("/Script/MurimGame.MurimUserSettings");
 		FString Raw;
-		if (!GConfig->GetString(Section, Key, Raw, IniPath))
+		if (!GConfig->GetString(Section, Spec.Key, Raw, IniPath))
 		{
 			return;
 		}
 		Raw = Raw.TrimStartAndEnd();
-		int32 ParsedInt = -1;
-		if (bIsPreset)
+		for (int32 Idx = 0; Idx < Spec.Count; ++Idx)
 		{
-			if (Raw == TEXT("Medium") || Raw == TEXT("High") || Raw == TEXT("Epic") || Raw == TEXT("Cinematic"))
+			if (Raw == Spec.Names[Idx])
 			{
 				return;
 			}
-			const bool bOk = LexTryParseString(ParsedInt, *Raw) && ParsedInt >= 1 && ParsedInt <= 4;
-			GConfig->SetString(Section, Key, PresetToIniName(bOk ? ParsedInt : 2), IniPath);
-			return;
 		}
-		if (Raw == TEXT("TSR") || Raw == TEXT("DLSS") || Raw == TEXT("DLAA") || Raw == TEXT("FSR") || Raw == TEXT("XeSS"))
-		{
-			return;
-		}
-		const bool bOk = LexTryParseString(ParsedInt, *Raw) && ParsedInt >= 0 && ParsedInt <= 4;
-		GConfig->SetString(Section, Key, UpscalerToIniName(bOk ? ParsedInt : 0), IniPath);
+		int32 ParsedInt = -1;
+		const int32 MaxIdx = Spec.MinIdx + Spec.Count - 1;
+		const bool bOk = LexTryParseString(ParsedInt, *Raw) && ParsedInt >= Spec.MinIdx && ParsedInt <= MaxIdx;
+		const int32 ResolvedSlot = bOk ? (ParsedInt - Spec.MinIdx) : (Spec.DefaultIdx - Spec.MinIdx);
+		GConfig->SetString(Section, Spec.Key, Spec.Names[ResolvedSlot], IniPath);
 	}
 }
 
@@ -175,8 +160,10 @@ void UMurimUserSettings::LoadFromConfig(const FString& ConfigIniOverride)
 			GConfig->UnloadFile(IniPath);
 		}
 		GConfig->LoadFile(IniPath);
-		NormalizeEnumConfigValue(IniPath, TEXT("GraphicsQualityPreset"), true);
-		NormalizeEnumConfigValue(IniPath, TEXT("UpscalerMode"), false);
+		NormalizeEnumConfigKey(
+			IniPath, FEnumConfigSpec{TEXT("GraphicsQualityPreset"), GPresetNames, UE_ARRAY_COUNT(GPresetNames), 1, 2});
+		NormalizeEnumConfigKey(
+			IniPath, FEnumConfigSpec{TEXT("UpscalerMode"), GUpscalerNames, UE_ARRAY_COUNT(GUpscalerNames), 0, 0});
 	}
 	LoadConfig(nullptr, *IniPath);
 	SanitizeSettings();
@@ -531,11 +518,20 @@ TArray<EMurimUpscalerMode> UMurimUserSettings::QueryAvailableUpscalerModes()
 
 bool UMurimUserSettings::IsUpscalerModeSupported(EMurimUpscalerMode Mode)
 {
-	if (Mode == EMurimUpscalerMode::TSR)
+	switch (Mode)
 	{
-		return true;
+		case EMurimUpscalerMode::TSR:
+			return true;
+		case EMurimUpscalerMode::DLSS:
+		case EMurimUpscalerMode::DLAA:
+			return ProbeUpscalerModule(TEXT("DLSS"));
+		case EMurimUpscalerMode::FSR:
+			return ProbeUpscalerModule(TEXT("FFXFSR3")) || ProbeUpscalerModule(TEXT("FSR2"));
+		case EMurimUpscalerMode::XeSS:
+			return ProbeUpscalerModule(TEXT("XeSSPlugin")) || ProbeUpscalerModule(TEXT("XeSS"));
+		default:
+			return false;
 	}
-	return QueryAvailableUpscalerModes().Contains(Mode);
 }
 
 bool UMurimUserSettings::IsResolutionSupported(

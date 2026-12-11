@@ -556,16 +556,14 @@ FMurimControlVisualSpec UMurimUIStyleHelper::GetControlVisualSpec(EMurimControlS
 			break;
 		case EMurimControlState::Disabled:
 		{
-			// AR-P2-01: Nudge disabled label text toward #9A9389 at full alpha for 720p legibility over #1E1C1A
-			// while keeping it visibly muted compared to enabled #F3ECE0 warm ivory.
+			// AR-P2-01: Nudge disabled label text toward #9A9389 at full alpha for 720p legibility over #1E1C1A.
 			const FLinearColor OpaqueMuted(Theme.DisabledMutedSlate.R, Theme.DisabledMutedSlate.G, Theme.DisabledMutedSlate.B, 1.0f);
-			const FLinearColor DisabledText = FMath::Lerp(OpaqueMuted, Theme.WarmIvoryText, 0.13f);
 			Spec.BackgroundColor = FLinearColor(Theme.PanelSlate.R, Theme.PanelSlate.G, Theme.PanelSlate.B, 0.55f);
 			Spec.BorderColor = Theme.DisabledMutedSlate;
-			Spec.TextColor = DisabledText;
+			Spec.TextColor = FMath::Lerp(OpaqueMuted, Theme.WarmIvoryText, 0.13f);
 			Spec.BorderWidthPx = 1.0f;
 			Spec.CornerRadiusPx = 2.0f;
-			Spec.NonColorMarker = TEXT("--"); // muted dashed indicator
+			Spec.NonColorMarker = TEXT("--");
 			Spec.FrameTexturePath = Theme.StateDisabledPath;
 			break;
 		}
@@ -977,7 +975,10 @@ USizeBox* UMurimUIStyleHelper::ConstructDividerLine(
 
 TArray<FMurimControlsRefRow> UMurimUIStyleHelper::GetControlsReferenceRows()
 {
-	return {
+	TArray<FMurimControlsRefRow> Rows;
+	Rows.Reserve(22);
+
+	const FMurimControlsRefRow NavRows[] = {
 		{TEXT("W / A / S / D  or  Arrows"), TEXT("Pan Camera"), TEXT("Live Valley")},
 		{TEXT("Shift (Hold)"), TEXT("Accelerated Pan (2.25\u00D7)"), TEXT("Live Valley")},
 		{TEXT("Right Mouse (Drag)"), TEXT("Anchored Ground-Plane Pan"), TEXT("Live Valley")},
@@ -986,6 +987,8 @@ TArray<FMurimControlsRefRow> UMurimUIStyleHelper::GetControlsReferenceRows()
 		{TEXT("[ / ]"), TEXT("Snap Yaw -45\u00B0 / +45\u00B0"), TEXT("Live Valley")},
 		{TEXT("N  or  Click Compass"), TEXT("Face North"), TEXT("Live Valley")},
 		{TEXT("Middle Mouse / Alt+LMB"), TEXT("Orbit Yaw & Tilt Pitch"), TEXT("Live Valley")},
+	};
+	const FMurimControlsRefRow ViewRows[] = {
 		{TEXT("R / F  or  Ctrl+Wheel"), TEXT("Tilt Pitch Up / Down"), TEXT("Live Valley")},
 		{TEXT("T  or  Double-Click MMB"), TEXT("Reset Pitch to Zoom Curve"), TEXT("Live Valley")},
 		{TEXT("Mouse Wheel"), TEXT("Zoom (Cursor-Centric Option)"), TEXT("Live Valley")},
@@ -994,13 +997,20 @@ TArray<FMurimControlsRefRow> UMurimUIStyleHelper::GetControlsReferenceRows()
 		{TEXT("Alt + Right Mouse"), TEXT("Stepless Dolly Zoom"), TEXT("Live Valley")},
 		{TEXT("Double-Click Left Mouse"), TEXT("Glide Focus to Terrain"), TEXT("Live Valley")},
 		{TEXT("Home"), TEXT("Reset Valley Overview"), TEXT("Live Valley")},
+	};
+	const FMurimControlsRefRow SystemRows[] = {
 		{TEXT("Ctrl + F5..F8"), TEXT("Save Camera Bookmark 1\u20134"), TEXT("Live Valley")},
 		{TEXT("F5..F8"), TEXT("Recall Camera Bookmark 1\u20134"), TEXT("Live Valley")},
 		{TEXT("Space"), TEXT("Pause / Resume Clock"), TEXT("Live Valley")},
 		{TEXT("1 / 2 / 3"), TEXT("Normal / Fast / Fastest Speed"), TEXT("Live Valley")},
 		{TEXT("F10"), TEXT("Hide / Restore HUD"), TEXT("Live Valley")},
-		{TEXT("Esc"), TEXT("System Menu / Back"), TEXT("Global")}
+		{TEXT("Esc"), TEXT("System Menu / Back"), TEXT("Global")},
 	};
+
+	Rows.Append(NavRows, UE_ARRAY_COUNT(NavRows));
+	Rows.Append(ViewRows, UE_ARRAY_COUNT(ViewRows));
+	Rows.Append(SystemRows, UE_ARRAY_COUNT(SystemRows));
+	return Rows;
 }
 
 void UMurimUIStyleHelper::NotifyPointerOverHud(UWorld* World, bool bOverHud)

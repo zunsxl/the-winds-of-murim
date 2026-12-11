@@ -129,6 +129,8 @@ private:
 	bool DispatchClockStep(const FMurimPlaytestStep& Step, UMurimTimeWeatherSubsystem* TW);
 	bool DispatchCameraStep(const FMurimPlaytestStep& Step, AMurimCameraRig* Rig);
 	bool DispatchInputStep(const FMurimPlaytestStep& Step, AMurimPlayerController* PC);
+	bool DispatchGlobalSettingsInputStep(const FMurimPlaytestStep& Step);
+	bool DispatchControllerInputStep(const FMurimPlaytestStep& Step, AMurimPlayerController* PC);
 	bool DispatchAssertStep(const FMurimPlaytestStep& Step, AMurimGameMode* GM, AMurimCameraRig* Rig, UMurimTimeWeatherSubsystem* TW);
 	bool DispatchVfxAssertStep(const FMurimPlaytestStep& Step, const UMurimTimeWeatherSubsystem* TW);
 	bool DispatchArtifactStep(const FMurimPlaytestStep& Step);

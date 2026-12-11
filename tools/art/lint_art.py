@@ -30,7 +30,7 @@ for _p in (GATES_ROOT, REPO_ROOT / "tools", REPO_ROOT / "tools" / "art", REPO_RO
     if str(_p) not in sys.path:
         sys.path.insert(0, str(_p))
 
-from generate_home_valley import compute_steep_slope_fft_ratio  # noqa: E402
+from generate_home_valley import TERRAIN_MASKS_V011, compute_steep_slope_fft_ratio  # noqa: E402
 from pack_pbr_maps import compute_autocorr_and_mirror  # noqa: E402
 from terrain_spline import catmull_rom_samples  # noqa: E402
 
@@ -56,19 +56,6 @@ from gates.art_quality_gate import (  # noqa: E402
 REQUIRED_EXTRA_GLYPHS = (0x00B7, 0x2014, 0x00D7)  # '·', '—', '×'
 COLLISION_PREFIX_RE = re.compile(r"^(UCX|UBX|UCP|USP)_", re.IGNORECASE)
 SPEC_COLLISION_RE = re.compile(r"\b((?:UCX|UBX|UCP|USP)_[A-Za-z0-9_]+)\b")
-
-TERRAIN_MASKS_V011 = (
-    "T_HomeValley_Mask_Meadow.png",
-    "T_HomeValley_Mask_Bench.png",
-    "T_HomeValley_Mask_Rock.png",
-    "T_HomeValley_Mask_Woodland.png",
-    "T_HomeValley_Mask_Streambed.png",
-    "T_HomeValley_Mask_ClearingTurf.png",
-    "T_HomeValley_Mask_Puddle.png",
-    "T_HomeValley_Mask_Flow.png",
-    "T_HomeValley_Mask_Cavity.png",
-    "T_HomeValley_Mask_Talus.png",
-)
 
 
 # v0.1.4 Phase C Quantitative Thresholds (docs/specs/v0.1.4-technical-spec.md, DEC-061..DEC-065)

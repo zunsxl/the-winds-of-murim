@@ -32,7 +32,6 @@ if str(SCRIPT_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPT_DIR))
 
 from common_fbx import (
-    add_tapered_tube,
     compute_wrap_uv_metrics,
     create_capsule_collision,
     export_ue5_fbx,
@@ -41,7 +40,7 @@ from common_fbx import (
     parse_script_args,
     reset_scene_cm,
 )
-from dcc_common import horizontal_dir
+from dcc_common import append_uv_grid_faces, horizontal_dir
 
 # v0.1.4 PC-03: Separated 2-slot bamboo (Slot 0 = T_Bark_Bamboo Wrap, Slot 1 = T_Leaf_Bamboo 2x2 Clamp)
 BAMBOO_LEAF_SPRAYS = [
@@ -178,21 +177,7 @@ def add_bamboo_spray_card(
             row.append(bm.verts.new(pt))
         grid.append(row)
 
-    for iv in range(grid_v):
-        vv0 = v0 + (v1 - v0) * (iv / float(grid_v))
-        vv1 = v0 + (v1 - v0) * ((iv + 1) / float(grid_v))
-        for iu in range(grid_u):
-            uu0 = u0 + (u1 - u0) * (iu / float(grid_u))
-            uu1 = u0 + (u1 - u0) * ((iu + 1) / float(grid_u))
-            quad = (grid[iv][iu], grid[iv][iu + 1], grid[iv + 1][iu + 1], grid[iv + 1][iu])
-            uvs = [(uu0, vv0), (uu1, vv0), (uu1, vv1), (uu0, vv1)]
-            try:
-                f = bm.faces.new(quad)
-            except ValueError:
-                continue
-            f[tag_layer] = 1
-            for loop, uv in zip(f.loops, uvs):
-                loop[uv_layer].uv = uv
+    append_uv_grid_faces(bm, uv_layer, tag_layer, grid, u_range, v_range, tag_value=1)
 
 
 def build_bamboo_variant(
