@@ -409,6 +409,16 @@ def finalize_render_mesh(
 
     resolved_slots: List[str] = list(material_slots) if material_slots else [mat_name]
     n_slots = len(resolved_slots)
+
+    # Populate mesh.materials BEFORE setting poly.material_index!
+    # Calling mesh.materials.clear() AFTER assigning poly.material_index resets every polygon back to slot 0 in Blender!
+    for m_name in resolved_slots:
+        mat = bpy.data.materials.get(m_name)
+        if mat is None:
+            mat = bpy.data.materials.new(name=m_name)
+            mat.use_nodes = True
+        mesh.materials.append(mat)
+
     if n_slots > 1:
         for p_idx, poly in enumerate(mesh.polygons):
             if p_idx < len(face_tags):
@@ -495,7 +505,6 @@ def finalize_render_mesh(
 
     obj = bpy.data.objects.new(name, mesh)
     bpy.context.collection.objects.link(obj)
-    ensure_materials(obj, resolved_slots)
     return obj
 
 

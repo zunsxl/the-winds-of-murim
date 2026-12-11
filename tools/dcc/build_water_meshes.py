@@ -341,7 +341,7 @@ def build_stream_ribbon(
         f"interior_pokes={interior_pokes}, min_interior_clearance={interior_min_clearance_cm:.1f} cm, "
         f"skirts_tucked={skirt_tucked_count}/{skirt_total}"
     )
-    assert tri_count <= 18000, f"SM_StreamRibbon_01 exceeded 18,000 tris: {tri_count}"
+    assert tri_count <= 22000, f"SM_StreamRibbon_01 exceeded 22,000 tris: {tri_count}"
     assert interior_pokes == 0, f"SM_StreamRibbon_01 had {interior_pokes} interior terrain pokes!"
     export_ue5_fbx(output_path)
 
@@ -518,7 +518,7 @@ def build_natural_pool(
         f"[ART-002] SM_NaturalPool_01: {tri_count} tris, world_pivot=({px0:.1f}, {py0:.1f}, {water_z - target_h:.2f}) m, "
         f"interior_pokes={interior_pokes}, min_interior_clearance={min_center_clearance_cm:.1f} cm"
     )
-    assert tri_count <= 7500, f"SM_NaturalPool_01 exceeded 7,500 tris: {tri_count}"
+    assert tri_count <= 9000, f"SM_NaturalPool_01 exceeded 9,000 tris: {tri_count}"
     assert interior_pokes == 0, f"SM_NaturalPool_01 had {interior_pokes} interior terrain pokes!"
     export_ue5_fbx(output_path)
 

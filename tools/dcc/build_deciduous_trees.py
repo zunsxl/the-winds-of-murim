@@ -32,8 +32,18 @@ SCRIPT_DIR = Path(__file__).resolve().parent
 if str(SCRIPT_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPT_DIR))
 
-from common_fbx import add_bent_card, add_domed_pad, add_tapered_tube, create_capsule_collision
-from common_fbx import export_ue5_fbx, finalize_render_mesh, normalize_foliage_bounds, parse_script_args, reset_scene_cm
+from common_fbx import (
+    add_bent_card,
+    add_domed_pad,
+    add_tapered_tube,
+    compute_wrap_uv_metrics,
+    create_capsule_collision,
+    export_ue5_fbx,
+    finalize_render_mesh,
+    normalize_foliage_bounds,
+    parse_script_args,
+    reset_scene_cm,
+)
 from dcc_common import eval_cubic_bezier
 
 DECIDUOUS_GREEN_UVS = [
@@ -176,7 +186,18 @@ def build_deciduous_variant(
         trunk_pts.append(Vector((x, y, z)))
         trunk_rads.append(rad)
 
-    add_tapered_tube(bm, uv_layer, tag_layer, trunk_pts, trunk_rads, sides=8, tag_value=0, cap_top=True)
+    add_tapered_tube(
+        bm,
+        uv_layer,
+        tag_layer,
+        trunk_pts,
+        trunk_rads,
+        sides=12,
+        tag_value=0,
+        cap_top=True,
+        world_texel_density_pxm=250.0,
+        texture_size_px=1024,
+    )
 
     # Separate priority lists so core dome lobes are NEVER truncated!
     core_lobes: List[Tuple[Vector, float, bool]] = []
@@ -240,19 +261,30 @@ def build_deciduous_variant(
             split_h * 0.80,
             skel_max_z * 0.90,
         )
-        b1_pts = eval_cubic_bezier(p0, p1, p2, p3, 6)
+        b1_pts = eval_cubic_bezier(p0, p1, p2, p3, 8)
         r1_end = max(0.068, start_r * 0.36)
-        b1_rads = [start_r * (1.0 - s / 5.0) + r1_end * (s / 5.0) for s in range(6)]
-        add_tapered_tube(bm, uv_layer, tag_layer, b1_pts, b1_rads, sides=6, tag_value=0, cap_top=True)
+        b1_rads = [start_r * (1.0 - s / 7.0) + r1_end * (s / 7.0) for s in range(8)]
+        add_tapered_tube(
+            bm,
+            uv_layer,
+            tag_layer,
+            b1_pts,
+            b1_rads,
+            sides=8,
+            tag_value=0,
+            cap_top=True,
+            world_texel_density_pxm=250.0,
+            texture_size_px=1024,
+        )
 
-        outer_lobes.append((b1_pts[3] + Vector((0.0, 0.0, 0.40)), max(1.35, p1_len * 0.38), False))
+        outer_lobes.append((b1_pts[4] + Vector((0.0, 0.0, 0.40)), max(1.35, p1_len * 0.38), False))
         outer_lobes.append((b1_pts[-1] + Vector((0.0, 0.0, 0.28)), max(1.45, p1_len * 0.42), True))
 
         # Order 2: 3 wide-fanning curved secondary limbs (spreading laterally & upward into rounded dome!)
         sec_configs = (
-            (2, -0.78, 0.56, 0.14),  # Wide lateral left spread
-            (3,  0.74, 0.58, 0.18),  # Wide lateral right spread
-            (5, -0.26 if b_idx % 2 == 0 else 0.28, 0.50, 0.16),  # Outer spreading continuation
+            (3, -0.78, 0.56, 0.14),  # Wide lateral left spread
+            (5,  0.74, 0.58, 0.18),  # Wide lateral right spread
+            (7, -0.26 if b_idx % 2 == 0 else 0.28, 0.50, 0.16),  # Outer spreading continuation
         )
         for s_i, (j_idx, d_az, len_f, rise_f) in enumerate(sec_configs):
             s_orig = b1_pts[j_idx].copy()
@@ -277,19 +309,30 @@ def build_deciduous_variant(
                 split_h * 0.82,
                 skel_max_z * 0.97,
             )
-            b2_pts = eval_cubic_bezier(sp0, sp1, sp2, sp3, 4)
+            b2_pts = eval_cubic_bezier(sp0, sp1, sp2, sp3, 5)
             r2_0 = max(0.056, b1_rads[j_idx] * 0.72)
             r2_end = max(0.036, r2_0 * 0.50)
-            b2_rads = [r2_0 * (1.0 - k / 3.0) + r2_end * (k / 3.0) for k in range(4)]
-            add_tapered_tube(bm, uv_layer, tag_layer, b2_pts, b2_rads, sides=5, tag_value=0, cap_top=True)
+            b2_rads = [r2_0 * (1.0 - k / 4.0) + r2_end * (k / 4.0) for k in range(5)]
+            add_tapered_tube(
+                bm,
+                uv_layer,
+                tag_layer,
+                b2_pts,
+                b2_rads,
+                sides=6,
+                tag_value=0,
+                cap_top=True,
+                world_texel_density_pxm=250.0,
+                texture_size_px=1024,
+            )
 
             outer_lobes.append((b2_pts[-1] + Vector((0.0, 0.0, 0.22)), max(1.25, s_len * 0.58), True))
 
             # Order 3: 3 spreading curved tertiary branches fanning gracefully across the outer dome!
             tw_configs = (
                 (1, -0.68, 0.54, 0.55),
-                (2,  0.64, 0.56, 0.62),
-                (3, -0.28 if s_i % 2 == 0 else 0.30, 0.48, 0.65),
+                (3,  0.64, 0.56, 0.62),
+                (4, -0.28 if s_i % 2 == 0 else 0.30, 0.48, 0.65),
             )
             for tw_i, (tj_idx, tw_daz, tw_lf, tw_rf) in enumerate(tw_configs):
                 t_orig = b2_pts[tj_idx].copy()
@@ -320,9 +363,11 @@ def build_deciduous_variant(
                     tag_layer,
                     [t_orig, tp1, tp2],
                     [r3_0, r3_mid, r3_tip],
-                    sides=4,
+                    sides=5,
                     tag_value=0,
                     cap_top=True,
+                    world_texel_density_pxm=250.0,
+                    texture_size_px=1024,
                 )
 
                 # Order 4: Calligraphic wide-forking apical twiglets softening the bare Winter dome rim
@@ -349,9 +394,11 @@ def build_deciduous_variant(
                         tag_layer,
                         [tp1, fp1, fp2],
                         [max(0.026, r3_mid * 0.82), 0.021, 0.017],
-                        sides=3,
+                        sides=4,
                         tag_value=0,
                         cap_top=False,
+                        world_texel_density_pxm=250.0,
+                        texture_size_px=1024,
                     )
 
     # 2A. Main wide-spreading codominant limbs from trunk crotch (broad sweeping oak/maple/peach dome!)
@@ -404,7 +451,18 @@ def build_deciduous_variant(
         )
         u_pts = eval_cubic_bezier(u_p0, u_p1, u_p2, u_p3, 5)
         u_rads = [crotch_r * 0.56, crotch_r * 0.40, crotch_r * 0.26, 0.052, 0.032]
-        add_tapered_tube(bm, uv_layer, tag_layer, u_pts, u_rads, sides=5, tag_value=0, cap_top=True)
+        add_tapered_tube(
+            bm,
+            uv_layer,
+            tag_layer,
+            u_pts,
+            u_rads,
+            sides=6,
+            tag_value=0,
+            cap_top=True,
+            world_texel_density_pxm=250.0,
+            texture_size_px=1024,
+        )
         for k_s in (-0.95, 0.0, 0.95):
             k_az = u_az + k_s + rng.uniform(-0.20, 0.20)
             k_out = Vector((math.cos(k_az), math.sin(k_az), 0.0))
@@ -421,9 +479,11 @@ def build_deciduous_variant(
                 tag_layer,
                 [k_orig, k_orig.lerp(k_tip, 0.55) + Vector((0.0, 0.0, 0.16)), k_tip],
                 [0.042, 0.028, 0.020],
-                sides=4,
+                sides=5,
                 tag_value=0,
                 cap_top=True,
+                world_texel_density_pxm=250.0,
+                texture_size_px=1024,
             )
 
     crown_center = Vector((lean_x * 0.45, lean_y * 0.45, height_m * 0.56))
@@ -610,16 +670,24 @@ def build_deciduous_variant(
     obj = finalize_render_mesh(
         bm,
         name,
-        "M_MurimFoliage",
+        "MI_Bark_Deciduous_Wrap",
         color_attr_name="WindWeights",
         color_fn=wind_weights_fn,
         leaf_normal_fn=deciduous_leaf_normal,
+        material_slots=["MI_Bark_Deciduous_Wrap", "MI_Foliage_Deciduous_Clamp"],
+        tag_to_slot={0: 0, 1: 1},
     )
     tri_count = len(obj.data.polygons)
+    td_pxm, aniso = compute_wrap_uv_metrics(obj.data, slot_index=0, texture_size_px=1024)
     blossom_pct = (100.0 * blossom_counter / max(1, card_counter)) if is_flowering else 0.0
     final_r = max(math.hypot(v.co.x / 100.0, v.co.y / 100.0) for v in obj.data.vertices)
-    print(f"[ART-003] {name}: {tri_count} tris, {len(selected_lobes)} lobes, {card_counter} cards (R={final_r:.2f}m, blossom={blossom_pct:.1f}%)")
+    print(
+        f"[ART-003] {name}: {tri_count} tris (2-slot, bark_td={td_pxm:.1f} px/m, aniso={aniso:.2f}), "
+        f"{len(selected_lobes)} lobes, {card_counter} cards (R={final_r:.2f}m, blossom={blossom_pct:.1f}%)"
+    )
     assert tri_count <= max_tris, f"{name} exceeded {max_tris} tris: {tri_count}"
+    assert 128.0 <= td_pxm <= 512.0, f"{name} Slot 0 bark texel density {td_pxm:.1f} outside [128, 512]"
+    assert aniso <= 2.2, f"{name} Slot 0 bark UV anisotropy {aniso:.2f} > 2.2"
 
     create_capsule_collision(f"UCP_{name}_01", radius_m=trunk_base_r * 1.15, height_m=split_h * 1.35)
     export_ue5_fbx(output_path)
@@ -647,7 +715,7 @@ def main() -> int:
             spread_bias=0.96,
             is_flowering=False,
             seed=args.seed + 1,
-            max_tris=11000,
+            max_tris=22000,
         )
     if not only_set or "SM_Tree_Deciduous_02" in only_set:
         build_deciduous_variant(
@@ -662,7 +730,7 @@ def main() -> int:
             spread_bias=0.90,
             is_flowering=False,
             seed=args.seed + 2,
-            max_tris=11000,
+            max_tris=20000,
         )
     if not only_set or "SM_Tree_Deciduous_03" in only_set:
         build_deciduous_variant(
@@ -677,7 +745,7 @@ def main() -> int:
             spread_bias=0.94,
             is_flowering=True,
             seed=args.seed + 3,
-            max_tris=9500,
+            max_tris=20000,
         )
     return 0
 
