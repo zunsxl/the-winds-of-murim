@@ -25,7 +25,7 @@ import math
 import random
 import sys
 from pathlib import Path
-from typing import Sequence, Tuple
+from typing import List, Sequence, Tuple
 
 import bmesh
 from mathutils import Vector
@@ -51,6 +51,180 @@ WILDFLOWER_UVS = [
     ((0.016, 0.482), (0.014, 0.476)),  # BL: Soft Lavender-Lilac Mountain Asters
     ((0.520, 0.978), (0.014, 0.482)),  # BR: Delicate Blush-White & Cream Meadow Sprigs
 ]
+# Weighted rotation favoring buttercup-gold & lavender-aster chroma alongside cream daisies/yarrow
+# so wildflower sprigs read as crisp distinct blooms rather than chalk-white smudges (AR2-BLK-06b)
+WILDFLOWER_WEIGHTED_UVS = [
+    WILDFLOWER_UVS[1],  # Gold buttercup
+    WILDFLOWER_UVS[2],  # Lavender aster
+    WILDFLOWER_UVS[0],  # Warm-cream daisy
+    WILDFLOWER_UVS[1],  # Gold buttercup
+    WILDFLOWER_UVS[2],  # Lavender aster
+    WILDFLOWER_UVS[3],  # Blush-cream yarrow
+]
+
+
+def _add_tapered_blade_card(
+    bm: bmesh.types.BMesh,
+    uv_layer: bmesh.types.BMLayerItem,
+    tag_layer: bmesh.types.BMLayerItem,
+    base: Vector,
+    right_dir: Vector,
+    up_dir: Vector,
+    sweep_dir: Vector,
+    width_base: float,
+    top_taper: float,
+    height: float,
+    arch_bend: float,
+    u_range: Tuple[float, float],
+    v_range: Tuple[float, float],
+    subdiv_v: int = 2,
+    tag_value: int = 1,
+    cross_cup: float = 0.0,
+) -> None:
+    """Build a slender, tapered, gracefully arched upright blade/stem cluster card.
+
+    When `cross_cup > 0` (used on sweeping grass & low clearing turf), bends a subtle curved
+    mid-ridge across width (`3` columns, `4 * subdiv_v` tris) so `-45 deg` / `-58 deg` top-down
+    views NEVER see rigid straight X-shaped cardboard card lines!
+    """
+    r_vec = right_dir.normalized()
+    u_vec = up_dir.normalized()
+    s_vec = sweep_dir.normalized()
+    face_n = r_vec.cross(u_vec)
+    if face_n.length < 1e-6:
+        return
+    if face_n.z < 0.0:
+        r_vec = -r_vec
+
+    u0, u1 = u_range
+    v0, v1 = v_range
+    if cross_cup > 1e-4:
+        um = 0.5 * (u0 + u1)
+        rows3: List[Tuple[bmesh.types.BMVert, bmesh.types.BMVert, bmesh.types.BMVert]] = []
+        for iv in range(subdiv_v + 1):
+            tv = iv / float(subdiv_v)
+            sweep_off = (tv ** 1.75) * arch_bend
+            w_cur = width_base * (1.0 - (1.0 - top_taper) * (tv ** 1.15))
+            # Subtle graceful downward droop at outer tips so angled top-down sees lush blades, not flat edges
+            droop_z = -0.18 * arch_bend * (tv * tv)
+            p_mid = base + u_vec * (tv * height) + s_vec * sweep_off + Vector((0.0, 0.0, droop_z))
+            cup_off = s_vec * (cross_cup * (0.45 + 0.55 * tv))
+            v_l = bm.verts.new(p_mid - r_vec * (0.5 * w_cur) - cup_off)
+            v_c = bm.verts.new(p_mid + cup_off * 0.55)
+            v_r = bm.verts.new(p_mid + r_vec * (0.5 * w_cur) - cup_off)
+            rows3.append((v_l, v_c, v_r))
+
+        for iv in range(subdiv_v):
+            vv0 = v0 + (v1 - v0) * (iv / float(subdiv_v))
+            vv1 = v0 + (v1 - v0) * ((iv + 1) / float(subdiv_v))
+            vl0, vc0, vr0 = rows3[iv]
+            vl1, vc1, vr1 = rows3[iv + 1]
+            for quad, uvs in (
+                ((vl0, vc0, vc1, vl1), ((u0, vv0), (um, vv0), (um, vv1), (u0, vv1))),
+                ((vc0, vr0, vr1, vc1), ((um, vv0), (u1, vv0), (u1, vv1), (um, vv1))),
+            ):
+                try:
+                    f = bm.faces.new(quad)
+                except ValueError:
+                    continue
+                f[tag_layer] = tag_value
+                for loop, uv in zip(f.loops, uvs):
+                    loop[uv_layer].uv = uv
+        return
+
+    rows: List[Tuple[bmesh.types.BMVert, bmesh.types.BMVert]] = []
+    for iv in range(subdiv_v + 1):
+        tv = iv / float(subdiv_v)
+        sweep_off = (tv * tv) * arch_bend
+        w_cur = width_base * (1.0 - (1.0 - top_taper) * (tv ** 1.15))
+        p_mid = base + u_vec * (tv * height) + s_vec * sweep_off
+        v_l = bm.verts.new(p_mid - r_vec * (0.5 * w_cur))
+        v_r = bm.verts.new(p_mid + r_vec * (0.5 * w_cur))
+        rows.append((v_l, v_r))
+
+    for iv in range(subdiv_v):
+        vv0 = v0 + (v1 - v0) * (iv / float(subdiv_v))
+        vv1 = v0 + (v1 - v0) * ((iv + 1) / float(subdiv_v))
+        vl0, vr0 = rows[iv]
+        vl1, vr1 = rows[iv + 1]
+        try:
+            f = bm.faces.new((vl0, vr0, vr1, vl1))
+        except ValueError:
+            continue
+        f[tag_layer] = tag_value
+        for loop, uv in zip(f.loops, ((u0, vv0), (u1, vv0), (u1, vv1), (u0, vv1))):
+            loop[uv_layer].uv = uv
+
+
+def _scatter_irregular_blades(
+    bm: bmesh.types.BMesh,
+    uv_layer: bmesh.types.BMLayerItem,
+    tag_layer: bmesh.types.BMLayerItem,
+    rng: random.Random,
+    *,
+    centers: Sequence[Tuple[float, float, float, int]],
+    height_m: float,
+    h_var_range: Tuple[float, float],
+    w_range: Tuple[float, float],
+    top_taper: float,
+    tilt_range: Tuple[float, float],
+    arch_range: Tuple[float, float],
+    pos_jitter: float,
+    wind_dir: Vector,
+    wind_strength: float,
+    uv_choices: Sequence[Tuple[Tuple[float, float], Tuple[float, float]]],
+    subdiv_v_primary: int = 3,
+    subdiv_v_secondary: int = 2,
+    cross_cup_range: Tuple[float, float] = (0.0, 0.0),
+) -> None:
+    """Place airy crisscrossing upright-to-sweeping tapered blade/stem cards across irregular broken-footprint pockets."""
+    card_idx = 0
+    w_norm = wind_dir.normalized()
+    for p_idx, (px, py, h_mult, n_cards) in enumerate(centers):
+        base_yaw = rng.uniform(0.0, math.pi)
+        for ci in range(n_cards):
+            yaw = base_yaw + (ci * math.pi / float(max(1, n_cards))) + rng.uniform(-0.34, 0.34)
+            right_dir = Vector((math.cos(yaw), math.sin(yaw), 0.0))
+            perp_dir = Vector((-math.sin(yaw), math.cos(yaw), 0.0))
+            if rng.random() < 0.5:
+                perp_dir = -perp_dir
+
+            tilt = rng.uniform(*tilt_range)
+            lean_xy = (perp_dir * 0.62 + w_norm * (0.38 + wind_strength)).normalized()
+            up_dir = (Vector((0.0, 0.0, 1.0)) * math.cos(tilt) + lean_xy * math.sin(tilt)).normalized()
+            sweep_dir = (perp_dir * 0.48 + w_norm * 0.52).normalized()
+
+            c_h = height_m * h_mult * (1.0 if (p_idx == 0 and ci == 0) else rng.uniform(*h_var_range))
+            c_w = rng.uniform(*w_range)
+            base = Vector((
+                px + rng.uniform(-pos_jitter, pos_jitter),
+                py + rng.uniform(-pos_jitter, pos_jitter),
+                0.0,
+            ))
+
+            uv_bounds = uv_choices[card_idx % len(uv_choices)]
+            sv = subdiv_v_primary if (ci % 2 == 0) else subdiv_v_secondary
+            cup = rng.uniform(*cross_cup_range) if cross_cup_range[1] > 0.0 else 0.0
+            card_idx += 1
+
+            _add_tapered_blade_card(
+                bm,
+                uv_layer,
+                tag_layer,
+                base=base,
+                right_dir=right_dir,
+                up_dir=up_dir,
+                sweep_dir=sweep_dir,
+                width_base=c_w,
+                top_taper=top_taper,
+                height=c_h,
+                arch_bend=rng.uniform(*arch_range),
+                u_range=uv_bounds[0],
+                v_range=uv_bounds[1],
+                subdiv_v=sv,
+                tag_value=1,
+                cross_cup=cup,
+            )
 
 
 @dataclass(frozen=True)
@@ -122,7 +296,7 @@ def _add_radial_tuft_cards(
 
 
 def build_tufted_grass(output_path: Path, seed: int) -> None:
-    """Lush wide sweeping meadow grass fan (H=0.70 m inside 0.65m±10%, R<=0.85 m, <=360 tris)."""
+    """Airy, irregular, crisscrossing upright-to-sweeping tapered meadow grass blade cluster (H=0.70 m, R<=0.85 m, <=360 tris, AR2-BLK-06a)."""
     reset_scene_cm()
     rng = random.Random(seed)
     height_m = 0.70  # Cleanly within contracted 0.65 m ±10% (0.585..0.715 m)
@@ -132,154 +306,168 @@ def build_tufted_grass(output_path: Path, seed: int) -> None:
     uv_layer = bm.loops.layers.uv.new("UVMap")
     tag_layer = bm.faces.layers.int.new("RegionTag")
 
-    # 7 widely distributed overlapping organic sub-tufts spanning the full 1.68 m diameter footprint!
-    # 52 cards (subdiv_v=1 -> 4 tris/card) = 208 tris + 16 curved outer sweeping blades (subdiv_v=2 -> 8 tris) = 336 <= 360 tris!
-    inner_clusters = [
-        ( 0.00,  0.00, 1.00, 10),
-        ( 0.28,  0.18, 0.94, 7),
-        (-0.26,  0.22, 0.90, 7),
-        (-0.22, -0.28, 0.96, 7),
-        ( 0.24, -0.24, 0.88, 7),
-        ( 0.40, -0.02, 0.84, 7),
-        (-0.38, -0.04, 0.86, 7),
+    # Broken asymmetric multi-pocket footprint (ZERO concentric sponge dome AND ZERO flat X-cardboard lines!)
+    # 44 curved cross-cupped sweeping blade fans (8 tris each = 352 <= 360 tris!) curving organically
+    # at 14-34 deg sweep angles so -28/-45/-58 deg views read as lush wind-swept blades!
+    pockets = [
+        ( 0.04, -0.05, 1.00, 6),
+        ( 0.34,  0.18, 0.94, 5),
+        (-0.32,  0.22, 0.92, 5),
+        (-0.25, -0.32, 0.96, 5),
+        ( 0.28, -0.29, 0.88, 5),
+        ( 0.48, -0.04, 0.84, 4),
+        (-0.46, -0.06, 0.86, 4),
+        ( 0.08,  0.42, 0.82, 4),
+        (-0.08, -0.46, 0.84, 3),
+        ( 0.38,  0.34, 0.78, 3),
     ]
-    inner_style = _RadialTuftStyle(
-        phase_step=0.63,
-        ang_jitter=0.34,
-        tilt_range=(0.18, 0.56),
-        h_var_range=(0.76, 1.00),
-        w_range=(0.68, 0.92),  # Generous overlapping width matching 1.57:1 grass texture!
-        pos_jitter=0.10,
-        bend_range=(0.055, 0.110),
+    _scatter_irregular_blades(
+        bm,
+        uv_layer,
+        tag_layer,
+        rng,
+        centers=pockets,
+        height_m=height_m,
+        h_var_range=(0.66, 1.00),
+        w_range=(0.40, 0.60),
+        top_taper=0.70,
+        tilt_range=(0.18, 0.50),   # Airy sweeping grass blades (eliminates both pillow dome & flat X-cards!)
+        arch_range=(0.16, 0.28),   # Graceful wind-swept curved blade arch
+        pos_jitter=0.13,
+        wind_dir=Vector((0.88, 0.47, 0.0)),
+        wind_strength=0.48,
         uv_choices=(UV_GRASS,),
-        normal_xy=0.30,
-        normal_z=0.95,
-        subdiv_v=1,
-        wind_lean=Vector((0.14, 0.06, 0.0)),  # Subtle organic wind-swept meadow flow (breaks radial starburst!)
+        subdiv_v_primary=2,
+        subdiv_v_secondary=2,
+        cross_cup_range=(0.045, 0.085),
     )
-    _add_radial_tuft_cards(bm, uv_layer, tag_layer, rng, height_m, inner_clusters, inner_style)
 
-    # 16 wide curved outer sweeping grass-blade fans bridging smoothly to neighboring meadow clusters!
-    outer_ring = [
-        (0.42 * math.cos(i * math.pi / 4.0 + 0.2), 0.42 * math.sin(i * math.pi / 4.0 + 0.2), 0.82, 2)
-        for i in range(8)
-    ]
-    outer_style = _RadialTuftStyle(
-        phase_step=0.95,
-        ang_jitter=0.36,
-        tilt_range=(0.48, 0.84),  # Wide sweeping outward fan visible cleanly from -55 deg management zoom!
-        h_var_range=(0.74, 0.96),
-        w_range=(0.72, 0.96),
-        pos_jitter=0.07,
-        bend_range=(0.075, 0.130),
-        uv_choices=(UV_GRASS,),
-        normal_xy=0.28,
-        normal_z=0.96,
-        subdiv_v=2,
-        wind_lean=Vector((0.18, 0.08, 0.0)),
+    _finalize_groundcover(
+        bm,
+        "SM_Groundcover_Grass_01",
+        output_path,
+        height_m,
+        max_radius_m,
+        360,
+        normal_up_bias=0.95,
+        flat_upward_normals=True,
+        ao_floor=0.58,
     )
-    _add_radial_tuft_cards(bm, uv_layer, tag_layer, rng, height_m, outer_ring, outer_style)
-
-    _finalize_groundcover(bm, "SM_Groundcover_Grass_01", output_path, height_m, max_radius_m, 360, normal_up_bias=0.86)
 
 
 def build_clearing_turf(output_path: Path, seed: int) -> None:
-    """Broad continuous low-cropped clearing turf carpet (H=0.26 m inside 0.24m±10%, R<=0.90 m, <=260 tris, EC-20)."""
+    """Airy, irregular crisscrossing low-cropped sweeping clearing turf (H=0.255 m, R<=0.90 m, <=260 tris, EC-20, AR2-BLK-06a)."""
     reset_scene_cm()
     rng = random.Random(seed)
-    height_m = 0.26  # Cleanly within contracted 0.24 m ±10% (0.216..0.264 m)
+    height_m = 0.255  # Cleanly within contracted 0.24 m ±10% (0.216..0.264 m)
     max_radius_m = 0.90
 
     bm = bmesh.new()
     uv_layer = bm.loops.layers.uv.new("UVMap")
     tag_layer = bm.faces.layers.int.new("RegionTag")
 
-    # 62 wide overlapping low-cropped turf/clover cards (subdiv_v=1 -> 248 <= 260 tris!) across full 1.76 m carpet!
-    # Wide cards (0.74-1.06 m) honor BR ClearingTurf's 3.03:1 aspect ratio and weave seamlessly across clearings!
-    tuft_specs = [
-        ( 0.00,  0.00, 1.00, 10),
-        ( 0.32,  0.22, 0.94, 9),
-        (-0.30,  0.24, 0.92, 9),
-        (-0.24, -0.32, 0.96, 9),
-        ( 0.28, -0.28, 0.90, 9),
-        ( 0.44, -0.02, 0.86, 8),
-        (-0.42, -0.04, 0.88, 8),
+    # 32 curved cross-cupped low-cropped sweeping turf fans (8 tris each = 256 <= 260 tris!)
+    # Sweeping 20-40 deg curved blade angle + cross-cup eliminates straight X-card lines at -58 deg completely!
+    pockets = [
+        ( 0.02, -0.04, 1.00, 4),
+        ( 0.34,  0.20, 0.95, 4),
+        (-0.32,  0.22, 0.92, 4),
+        (-0.26, -0.32, 0.96, 4),
+        ( 0.30, -0.28, 0.90, 4),
+        ( 0.50, -0.03, 0.86, 3),
+        (-0.48, -0.05, 0.88, 3),
+        ( 0.06,  0.46, 0.84, 3),
+        (-0.06, -0.48, 0.86, 3),
     ]
-    turf_style = _RadialTuftStyle(
-        phase_step=0.67,
-        ang_jitter=0.38,
-        tilt_range=(0.14, 0.52),
-        h_var_range=(0.78, 1.00),
-        w_range=(0.58, 0.84),
-        pos_jitter=0.11,
-        bend_range=(0.045, 0.075),
+    _scatter_irregular_blades(
+        bm,
+        uv_layer,
+        tag_layer,
+        rng,
+        centers=pockets,
+        height_m=height_m,
+        h_var_range=(0.74, 1.00),
+        w_range=(0.38, 0.58),
+        top_taper=0.78,
+        tilt_range=(0.30, 0.64),   # Soft sweeping low-turf blade tilt -> lush continuous carpet at -58 deg!
+        arch_range=(0.09, 0.17),
+        pos_jitter=0.14,
+        wind_dir=Vector((0.88, 0.47, 0.0)),
+        wind_strength=0.35,
         uv_choices=(UV_CLEARING_TURF,),
-        normal_xy=0.20,
-        normal_z=0.98,
-        subdiv_v=1,
-        wind_lean=Vector((0.08, 0.04, 0.0)),
+        subdiv_v_primary=2,
+        subdiv_v_secondary=2,
+        cross_cup_range=(0.045, 0.080),
     )
-    _add_radial_tuft_cards(bm, uv_layer, tag_layer, rng, height_m, tuft_specs, turf_style)
-    _finalize_groundcover(bm, "SM_Groundcover_ClearingTurf_01", output_path, height_m, max_radius_m, 260, normal_up_bias=0.90)
+
+    _finalize_groundcover(
+        bm,
+        "SM_Groundcover_ClearingTurf_01",
+        output_path,
+        height_m,
+        max_radius_m,
+        260,
+        normal_up_bias=0.97,
+        flat_upward_normals=True,
+        ao_floor=0.66,
+    )
 
 
 def build_wildflower_patch(output_path: Path, seed: int) -> None:
-    """Lush visibly full blooming seasonal wildflower patch (H=0.52 m inside 0.48m±10%, R<=0.75 m, <=340 tris)."""
+    """Slender upright / gently angled wildflower blossom stem clusters rising above grass (H=0.52 m, R<=0.75 m, <=340 tris, AR2-BLK-06b)."""
     reset_scene_cm()
     rng = random.Random(seed)
-    height_m = 0.52  # Cleanly within contracted 0.48 m ±10% (0.432..0.528 m)
+    height_m = 0.52  # Cleanly within contracted 0.48 m ±10% (0.432..0.528 m), lifting above meadow grass
     max_radius_m = 0.75
 
     bm = bmesh.new()
     uv_layer = bm.loops.layers.uv.new("UVMap")
     tag_layer = bm.faces.layers.int.new("RegionTag")
 
-    # 52 core crossed wildflower cards (subdiv_v=1 -> 208 tris) + 14 splayed outer blooming cards (subdiv_v=2 -> 112 tris) = 320 <= 340 tris!
-    # Wide splayed blossoms catch sunlight clearly at -35 deg and -55 deg management camera zoom!
-    clusters = [
-        ( 0.00,  0.00, 1.00, 10),
-        ( 0.24,  0.18, 0.92, 7),
-        (-0.22,  0.20, 0.95, 7),
-        (-0.20, -0.24, 0.88, 7),
-        ( 0.22, -0.20, 0.90, 7),
-        ( 0.34, -0.02, 0.82, 7),
-        (-0.34, -0.04, 0.84, 7),
+    # 60 slender upright/gently-angled blossom stem cards across 9 airy organic stem sprigs
+    # (mix of 3-seg 6-tri & 2-seg 4-tri -> ~300..324 <= 340 tris!) — ZERO flat ground-hugging mats!
+    sprig_pockets = [
+        ( 0.03, -0.02, 1.00, 8),
+        ( 0.28,  0.20, 0.94, 7),
+        (-0.26,  0.22, 0.96, 7),
+        (-0.22, -0.28, 0.90, 7),
+        ( 0.26, -0.24, 0.92, 7),
+        ( 0.44,  0.02, 0.86, 6),
+        (-0.42, -0.04, 0.88, 6),
+        ( 0.05,  0.40, 0.84, 6),
+        (-0.06, -0.42, 0.85, 6),
     ]
-    wf_core_style = _RadialTuftStyle(
-        phase_step=0.81,
-        ang_jitter=0.34,
-        tilt_range=(0.16, 0.48),
-        h_var_range=(0.74, 1.00),
-        w_range=(0.54, 0.76),
-        pos_jitter=0.08,
-        bend_range=(0.032, 0.065),
-        uv_choices=WILDFLOWER_UVS,
-        normal_xy=0.28,
-        normal_z=0.96,
-        subdiv_v=1,
+    _scatter_irregular_blades(
+        bm,
+        uv_layer,
+        tag_layer,
+        rng,
+        centers=sprig_pockets,
+        height_m=height_m,
+        h_var_range=(0.72, 1.00),
+        w_range=(0.24, 0.38),   # Slender botanical stem proportions (NO wide horizontal chalky mats!)
+        top_taper=0.88,         # Preserve delicate open blossom-head width at stem tips
+        tilt_range=(0.04, 0.26),  # Upright to gently nodding stems rising above meadow grass!
+        arch_range=(0.04, 0.095),
+        pos_jitter=0.09,
+        wind_dir=Vector((0.86, 0.51, 0.0)),
+        wind_strength=0.25,
+        uv_choices=WILDFLOWER_WEIGHTED_UVS,
+        subdiv_v_primary=3,
+        subdiv_v_secondary=2,
     )
-    _add_radial_tuft_cards(bm, uv_layer, tag_layer, rng, height_m, clusters, wf_core_style)
 
-    outer_wf = [
-        (0.32 * math.cos(i * 2.0 * math.pi / 7.0 + 0.3), 0.32 * math.sin(i * 2.0 * math.pi / 7.0 + 0.3), 0.86, 2)
-        for i in range(7)
-    ]
-    wf_splay_style = _RadialTuftStyle(
-        phase_step=1.10,
-        ang_jitter=0.30,
-        tilt_range=(0.52, 0.86),  # Tilts blooming daisy/buttercup/aster heads toward angled top-down camera!
-        h_var_range=(0.76, 0.96),
-        w_range=(0.56, 0.78),
-        pos_jitter=0.06,
-        bend_range=(0.045, 0.080),
-        uv_choices=WILDFLOWER_UVS,
-        normal_xy=0.24,
-        normal_z=0.97,
-        subdiv_v=2,
+    _finalize_groundcover(
+        bm,
+        "SM_Groundcover_Wildflower_01",
+        output_path,
+        height_m,
+        max_radius_m,
+        340,
+        normal_up_bias=0.92,
+        flat_upward_normals=True,
+        ao_floor=0.34,
     )
-    _add_radial_tuft_cards(bm, uv_layer, tag_layer, rng, height_m, outer_wf, wf_splay_style)
-
-    _finalize_groundcover(bm, "SM_Groundcover_Wildflower_01", output_path, height_m, max_radius_m, 340, normal_up_bias=0.88)
 
 
 def build_riverside_reeds(output_path: Path, seed: int) -> None:
@@ -428,6 +616,9 @@ def _finalize_groundcover(
     max_radius_m: float,
     max_tris: int,
     normal_up_bias: float,
+    *,
+    flat_upward_normals: bool = False,
+    ao_floor: float = 0.0,
 ) -> None:
     for v in bm.verts:
         if v.co.z < 0.0:
@@ -435,11 +626,22 @@ def _finalize_groundcover(
     normalize_foliage_bounds(bm, height_m, max_radius_m, radius_trigger=0.98, radius_target=0.97)
 
     def gc_leaf_normal(co_m: Vector, face_n: Vector, _tag: int) -> Vector:
-        radial = Vector((co_m.x / max(max_radius_m, 0.1), co_m.y / max(max_radius_m, 0.1), 0.0))
-        dome = (radial * (1.0 - normal_up_bias) + Vector((0.0, 0.0, normal_up_bias))).normalized()
         fn = face_n.copy()
         if fn.z < 0.0:
             fn = -fn
+        if flat_upward_normals:
+            # Smooth terrain-blended upward vertex normals with subtle organic micro-sway perturbation
+            # and ZERO radial (x/R, y/R) convex dome gradient -> eliminates mossy-pillow shading & dark collars!
+            h_frac = max(0.0, min(1.0, co_m.z / max(height_m, 0.05)))
+            micro_x = 0.09 * math.sin(co_m.x * 6.3 + co_m.y * 4.1) * h_frac
+            micro_y = 0.09 * math.cos(co_m.y * 5.7 - co_m.x * 3.9) * h_frac
+            up_smooth = Vector((micro_x, micro_y, 1.0)).normalized()
+            blended = (up_smooth * 0.88 + fn * 0.12).normalized()
+            if blended.z < 0.72:
+                blended = Vector((blended.x, blended.y, 0.82)).normalized()
+            return blended
+        radial = Vector((co_m.x / max(max_radius_m, 0.1), co_m.y / max(max_radius_m, 0.1), 0.0))
+        dome = (radial * (1.0 - normal_up_bias) + Vector((0.0, 0.0, normal_up_bias))).normalized()
         blended = (dome * 0.76 + fn * 0.24).normalized()
         if blended.z < 0.35:
             blended = Vector((blended.x, blended.y, 0.55)).normalized()
@@ -450,7 +652,7 @@ def _finalize_groundcover(
         r_sway = h_frac ** 1.4
         phase = (math.atan2(co_m.y, co_m.x) / (2.0 * math.pi)) + 0.5
         b_sel = 1.0 if tag == 1 else 0.0
-        ao = h_frac
+        ao = ao_floor + (1.0 - ao_floor) * h_frac
         return (r_sway, phase, b_sel, ao)
 
     obj = finalize_render_mesh(
@@ -469,17 +671,28 @@ def _finalize_groundcover(
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Build all 5 ART-006 groundcover FBXs (v0.1.1).")
+    parser = argparse.ArgumentParser(description="Build ART-006 groundcover FBXs (v0.1.3 AR2-BLK-06a,b).")
     parser.add_argument("--output-dir", default="Staging/Meshes/Foliage")
     parser.add_argument("--seed", type=int, default=20260106)
+    parser.add_argument(
+        "--only",
+        default="",
+        help="Optional comma-separated mesh names e.g. SM_Groundcover_Grass_01,SM_Groundcover_ClearingTurf_01,SM_Groundcover_Wildflower_01",
+    )
     args = parser.parse_args(parse_script_args())
+    only_set = {tok.strip() for tok in args.only.split(",") if tok.strip()}
     out_dir = Path(args.output_dir)
 
-    build_tufted_grass(out_dir / "SM_Groundcover_Grass_01.fbx", seed=args.seed + 1)
-    build_clearing_turf(out_dir / "SM_Groundcover_ClearingTurf_01.fbx", seed=args.seed + 2)
-    build_wildflower_patch(out_dir / "SM_Groundcover_Wildflower_01.fbx", seed=args.seed + 3)
-    build_riverside_reeds(out_dir / "SM_Groundcover_Reed_01.fbx", seed=args.seed + 4)
-    build_mountain_shrub(out_dir / "SM_Groundcover_Shrub_01.fbx", seed=args.seed + 5)
+    if not only_set or "SM_Groundcover_Grass_01" in only_set:
+        build_tufted_grass(out_dir / "SM_Groundcover_Grass_01.fbx", seed=args.seed + 1)
+    if not only_set or "SM_Groundcover_ClearingTurf_01" in only_set:
+        build_clearing_turf(out_dir / "SM_Groundcover_ClearingTurf_01.fbx", seed=args.seed + 2)
+    if not only_set or "SM_Groundcover_Wildflower_01" in only_set:
+        build_wildflower_patch(out_dir / "SM_Groundcover_Wildflower_01.fbx", seed=args.seed + 3)
+    if not only_set or "SM_Groundcover_Reed_01" in only_set:
+        build_riverside_reeds(out_dir / "SM_Groundcover_Reed_01.fbx", seed=args.seed + 4)
+    if not only_set or "SM_Groundcover_Shrub_01" in only_set:
+        build_mountain_shrub(out_dir / "SM_Groundcover_Shrub_01.fbx", seed=args.seed + 5)
     return 0
 
 

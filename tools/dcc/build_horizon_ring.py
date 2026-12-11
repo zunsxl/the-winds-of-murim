@@ -25,6 +25,7 @@ import math
 import random
 import sys
 from pathlib import Path
+from typing import Tuple
 
 import bmesh
 from mathutils import Vector
@@ -34,6 +35,13 @@ if str(SCRIPT_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPT_DIR))
 
 from common_fbx import export_ue5_fbx, finalize_render_mesh, parse_script_args, reset_scene_cm
+
+# assemble_home_valley.py places SM_HorizonRidgeRing at Z=-12 m, Yaw=+26 deg, Z_scale=0.80
+# around the square 2520 m x 2520 m ALandscape (half-extent 1260 m, perimeter Z <= 240 m).
+_RING_WORLD_YAW_RAD = math.radians(26.0)
+_LANDSCAPE_HALF_EXTENT_M = 1260.0
+# NW stream gorge exit sits at (-1260 m, +470 m) -> world azimuth 159.5 deg -> local theta 133.5 deg (2.330 rad)
+_GORGE_LOCAL_THETA_RAD = math.atan2(470.0, -1260.0) - _RING_WORLD_YAW_RAD
 
 
 def _sharp_ridge_wave(theta: float, harmonics: tuple, seed_off: float, power: float = 1.65) -> float:
@@ -48,14 +56,23 @@ def _sharp_ridge_wave(theta: float, harmonics: tuple, seed_off: float, power: fl
 
 
 def _hero_peak_spires(theta: float, spires: tuple) -> float:
-    """Place dramatic distinct Chinese shanshui peak massifs around all four compass vistas."""
+    """Place dramatic asymmetrical pointed Jiangnan karst / shan-shui peak massifs with craggy shoulders."""
     best = 0.0
     for peak_ang, width_rad, amp, lean in spires:
         d = math.atan2(math.sin(theta - peak_ang), math.cos(theta - peak_ang))
         w_eff = width_rad * (1.0 + lean) if d > 0.0 else width_rad * (1.0 - lean)
         x = abs(d) / max(w_eff, 0.04)
-        if x < 2.2:
-            h = amp * math.exp(-(x ** 1.32))
+        if x < 2.8:
+            # Pointed shan-shui karst crest (power 1.04 gives crisp triangular peak ridge, NEVER a flat dome!)
+            primary = amp * math.exp(-(x ** 1.04))
+            # Asymmetric stepped karst sub-peak / shoulder rib on one flank
+            sh_sign = 1.0 if lean >= 0.0 else -1.0
+            shoulder_d = abs(d - sh_sign * width_rad * 0.56) / max(width_rad * 0.50, 0.03)
+            shoulder = amp * 0.64 * math.exp(-(shoulder_d ** 1.12))
+            # Opposite smaller counter-spur for organic mountain asymmetry
+            spur_d = abs(d + sh_sign * width_rad * 0.72) / max(width_rad * 0.38, 0.03)
+            spur = amp * 0.42 * math.exp(-(spur_d ** 1.18))
+            h = max(primary, shoulder, spur)
             if h > best:
                 best = h
     return best
@@ -66,136 +83,175 @@ def _smoothstep(edge0: float, edge1: float, x: float) -> float:
     return t * t * (3.0 - 2.0 * t)
 
 
-def ridge_elevation(theta: float, t_rad: float, r_m: float, seed: int) -> float:
-    """Three-band overlapping shanshui mountain skyline + seamless Landscape-rim foothill collar in [0, 1].
+def _square_landscape_edge_radius(local_theta: float) -> float:
+    """Exact radial distance from origin to the square +-1260 m ALandscape perimeter in ring-local azimuth."""
+    world_az = local_theta + _RING_WORLD_YAW_RAD
+    denom = max(abs(math.cos(world_az)), abs(math.sin(world_az)), 1e-5)
+    return _LANDSCAPE_HALF_EXTENT_M / denom
 
-    Account for assemble_home_valley.py placement: yaw = +26 deg, Z_scale = 0.78.
-    Landscape perimeter sits at r = 1260..1780 m with Z = 205..240 m everywhere EXCEPT the NW stream gorge exit
-    around world azimuth 150..168 deg (local theta ~ 124..142 deg = 2.16..2.48 rad) where Z dips to 74..130 m.
+
+def ridge_elevation(theta: float, t_rad: float, r_m: float, seed: int) -> float:
+    """Three-tier overlapping Jiangnan shan-shui mountain skyline + organic wavy rim collar (AR2-BLK-02).
+
+    Account for assemble_home_valley.py placement: Z = -12 m, Yaw = +26 deg, Z_scale = 0.80.
+      - World Z = -12.0 + 0.80 * (norm_h * 720.0) = -12.0 + 576.0 * norm_h.
+      - Square ALandscape perimeter sits at r_edge(theta) in [1260 m .. 1782 m] with Z in [205..240 m]
+        everywhere except the NW stream gorge exit (local theta ~ 2.33 rad, world ~ 159.5 deg).
+      - Inner foothill collar uses wide, gently-sloped organic wavy meandering (+-140 m) anchored
+        around r_edge(theta) so the square perimeter cutoff is 100% buried beneath undulating
+        foothill spurs with ZERO straight horizontal line and ZERO vertical mesh pinch spikes!
+      - All 3 tiers have deep misty saddles and crisp pointed shan-shui karst peaks with ascending
+        silhouettes across the valley exit vista (PT-01-title, PT-03-overview) and all 360 deg.
     """
     s0 = (seed % 997) * 0.017
 
-    # Carved non-periodic radial buttress ribs & erosion gullies descending peak flanks
+    # Subtle radial karst buttress ribs descending peak flanks (smoothly resolved by n_ang=280)
     spur_detail = _sharp_ridge_wave(
-        theta + 0.17 * math.sin(t_rad * 9.5 + s0) + 0.08 * math.cos(t_rad * 16.0 - s0 * 0.4),
-        ((11, 0.34, 0.3), (19, 0.28, -1.1), (31, 0.24, 1.8), (53, 0.14, -0.4)),
+        theta + 0.10 * math.sin(t_rad * 7.5 + s0),
+        ((7, 0.36, 0.3), (13, 0.30, -1.1), (19, 0.22, 1.8), (25, 0.12, -0.4)),
         s0 * 0.7,
-        power=1.40,
+        power=1.28,
     )
 
-    # --- INNER FOOTHILL SEAM COLLAR (r ~ 1200..1950 m) ---
-    # Gently drops to 0.0 m at r = 1200 m (tucked cleanly beneath Landscape outer wall), then rises organically
-    # right across r = 1225..1820 m to mesh Z ~ 365..485 m (world Z ~ 285..378 m @ Z_scale=0.78), emerging
-    # organically ABOVE the flat 225..240 m straight square Landscape perimeter edges (+-1260 m & corners up to 1780 m)
-    # so PT-06-rim-checks.png has ZERO straight horizontal horizon cut seam!
-    d_gorge = math.atan2(math.sin(theta - 2.30), math.cos(theta - 2.30))
-    # Smooth mountain pass saddle in the NW stream-gorge exit corridor so foothills frame (never block) the gorge
-    gorge_saddle = 1.0 - 0.74 * math.exp(-((d_gorge / 0.26) ** 2))
+    # Angular distance from the NW stream gorge exit (local theta ~ 2.33 rad -> world ~ 159.5 deg)
+    d_gorge = math.atan2(math.sin(theta - _GORGE_LOCAL_THETA_RAD), math.cos(theta - _GORGE_LOCAL_THETA_RAD))
+    # Smooth wide-enough valley-gorge dip on inner collar so transition is smooth (ZERO vertical spikes!)
+    gorge_collar_mask = 1.0 - 0.92 * math.exp(-((d_gorge / 0.185) ** 2))
+    # Dip Tier 1 across the gorge exit so Tier 2 & Tier 3 tower unmistakably behind flanking Tier 1 shoulders
+    gorge_t1_dip = 1.0 - 0.44 * math.exp(-((d_gorge / 0.28) ** 2))
 
-    # Undulating organic mountain foothill ridges & buttress spurs rising straight from inside the rim
+    # --- INNER FOOTHILL SEAM COLLAR (smoothly undulating wavy spurs burying square ALandscape rim) ---
+    r_edge = _square_landscape_edge_radius(theta)
+    # Bold organic meandering (+-135 m) completely breaks the straight square edge contour!
+    r_meander = (
+        78.0 * math.sin(theta * 4.0 + 0.8 + s0)
+        + 46.0 * math.cos(theta * 7.0 - 1.3)
+        + 26.0 * math.sin(theta * 11.0 + 2.1)
+    )
+    # Wide 300 m ramp prevents steep vertical wall spikes while cresting cleanly ABOVE 240 m before r_edge
+    collar_start = max(1045.0, r_edge - 285.0 + r_meander * 0.55)
+    collar_crest = max(1185.0, r_edge + 15.0 + r_meander * 0.55)
+    collar_ramp_in = _smoothstep(collar_start, collar_crest, r_m)
+    collar_fade_out = 1.0 - _smoothstep(r_edge + 240.0, r_edge + 880.0, r_m)
+
     collar_undulation = _sharp_ridge_wave(
         theta,
-        ((5, 0.34, 0.9), (9, 0.30, -1.4), (15, 0.22, 2.2), (27, 0.14, -0.6)),
+        ((5, 0.36, 0.9), (9, 0.30, -1.4), (14, 0.22, 2.2), (21, 0.12, -0.6)),
         s0 * 0.45,
-        power=1.40,
+        power=1.30,
     )
     collar_spires = _hero_peak_spires(
         theta,
         (
-            (0.05, 0.18, 0.14, 0.20),
-            (0.82, 0.20, 0.16, -0.18),
-            (1.65, 0.19, 0.15, 0.22),
-            (-0.78, 0.20, 0.15, -0.20),
-            (-1.58, 0.19, 0.16, 0.18),
-            (-2.35, 0.20, 0.14, -0.22),
-            (2.92, 0.19, 0.15, 0.18),
+            (-1.05, 0.22, 0.10,  0.22),  # PT-06 rim framing foothill spur
+            (-0.52, 0.22, 0.10, -0.20),  # PT-06 right-flank foothill spur
+            (0.12,  0.23, 0.09,  0.18),
+            (0.88,  0.23, 0.10, -0.18),
+            (1.70,  0.21, 0.10,  0.22),
+            (-1.68, 0.22, 0.10,  0.20),
+            (-2.40, 0.23, 0.09, -0.22),
+            (2.94,  0.22, 0.10,  0.18),
         ),
     )
-    collar_ramp_in = _smoothstep(1200.0, 1285.0, r_m)
-    collar_fade_out = 1.0 - _smoothstep(1920.0, 2650.0, r_m)
-    # Norm ~ 0.52..0.72 -> after / max_raw (~1.12) * 720 * 0.78 = ~260..360 m world (cleanly sealing 240 m flat rim!)
+    # Crest ~ 0.49..0.61 -> world Z ~ 265..330 m (cleanly burying 240 m rim with undulating hills, below T2/T3!)
     collar = (
         collar_ramp_in
         * collar_fade_out
-        * gorge_saddle
-        * (0.49 + 0.16 * collar_undulation + collar_spires + 0.08 * spur_detail)
+        * gorge_collar_mask
+        * (0.45 + 0.09 * collar_undulation + collar_spires + 0.03 * spur_detail)
     )
 
-    # --- TIER 1: Near Shoulder Peaks (r ~ 1680..2650 m, 300-445 m) ---
-    t1_center = 0.21 + 0.048 * math.sin(theta * 3.0 + 0.6) + 0.028 * math.cos(theta * 7.0 - 0.9)
-    t1_env = math.exp(-((t_rad - t1_center) / 0.120) ** 2)
+    # --- TIER 1: Near Overlapping Karst Shoulder Ridges (r ~ 2050..2850 m) ---
+    t1_center = 0.255 + 0.036 * math.sin(theta * 3.0 + 0.7) + 0.020 * math.cos(theta * 7.0 - 0.9)
+    t1_env = math.exp(-((t_rad - t1_center) / 0.095) ** 2)
     t1_ridge = _sharp_ridge_wave(
         theta,
-        ((4, 0.30, 0.4), (7, 0.28, -1.2), (13, 0.24, 2.1), (21, 0.18, -0.5)),
+        ((4, 0.30, 0.4), (8, 0.28, -1.2), (13, 0.24, 2.1), (19, 0.18, -0.5)),
         s0,
-        power=1.72,
+        power=1.65,
     )
     t1_spires = _hero_peak_spires(
         theta,
         (
-            (0.18, 0.19, 0.22, 0.22),
-            (0.62, 0.21, 0.20, -0.18),
-            (-0.48, 0.22, 0.24, 0.20),
-            (1.38, 0.20, 0.21, -0.22),
-            (-1.42, 0.22, 0.23, 0.18),
-            (2.68, 0.21, 0.23, 0.24),
-            (-2.48, 0.20, 0.21, -0.20),
+            (2.00,  0.13, 0.36,  0.24),  # Valley-exit LEFT Tier 1 pointed karst shoulder
+            (2.22,  0.09, 0.22, -0.24),  # Valley-exit low interlocking foothill spur (breaks river gap!)
+            (2.63,  0.14, 0.35, -0.22),  # Valley-exit RIGHT Tier 1 pointed karst shoulder
+            (1.50,  0.16, 0.32, -0.20),
+            (0.84,  0.17, 0.31,  0.22),
+            (0.18,  0.16, 0.32, -0.18),
+            (-0.46, 0.17, 0.34,  0.20),
+            (-1.02, 0.16, 0.35, -0.22),  # PT-06 vista Tier 1 shoulder
+            (-1.62, 0.17, 0.32,  0.18),
+            (-2.36, 0.17, 0.32, -0.20),
+            (3.02,  0.16, 0.34,  0.20),
         ),
     )
-    # Slightly soften Tier 1 directly inside the NW gorge mouth so Tier 2 & 3 peaks shine through the valley gap
-    t1_gorge = 1.0 - 0.38 * math.exp(-((d_gorge / 0.24) ** 2))
-    tier1 = t1_env * t1_gorge * (0.24 + 0.26 * t1_ridge + t1_spires + 0.07 * spur_detail)
+    tier1 = t1_env * gorge_t1_dip * (0.20 + 0.16 * t1_ridge + t1_spires + 0.04 * spur_detail)
 
-    # --- TIER 2: Mid Layered Shanshui Ridges (r ~ 2950..4250 m, 440-615 m) ---
-    t2_center = 0.51 + 0.055 * math.cos(theta * 4.0 - 0.4) + 0.032 * math.sin(theta * 6.0 + 1.3)
-    t2_env = math.exp(-((t_rad - t2_center) / 0.132) ** 2)
+    # --- TIER 2: Mid Layered Pointed Shan-Shui Karst Peaks (r ~ 3250..4250 m) ---
+    t2_center = 0.525 + 0.040 * math.cos(theta * 4.0 - 0.5) + 0.022 * math.sin(theta * 6.0 + 1.3)
+    t2_env = math.exp(-((t_rad - t2_center) / 0.102) ** 2)
     t2_ridge = _sharp_ridge_wave(
         theta,
-        ((3, 0.30, -0.8), (6, 0.28, 1.1), (11, 0.25, -2.0), (19, 0.17, 0.7)),
+        ((4, 0.28, -0.8), (7, 0.28, 1.1), (12, 0.24, -2.0), (19, 0.20, 0.7)),
         s0 * 1.6,
-        power=1.78,
+        power=1.72,
     )
     t2_spires = _hero_peak_spires(
         theta,
         (
-            (-0.14, 0.20, 0.30, -0.20),
-            (0.95, 0.22, 0.28, 0.22),
-            (-0.92, 0.21, 0.31, -0.18),
-            (1.98, 0.20, 0.29, 0.20),
-            (-1.95, 0.21, 0.30, -0.22),
-            (3.04, 0.22, 0.32, 0.16),
+            (1.90,  0.13, 0.44, -0.22),  # Valley-exit far-left Tier 2 peak
+            (2.19,  0.11, 0.48,  0.26),  # Valley-exit center-left Tier 2 pointed karst peak
+            (2.50,  0.11, 0.45, -0.24),  # Valley-exit center-right Tier 2 peak (deep saddle at 2.34 reveals T3!)
+            (2.81,  0.14, 0.46,  0.20),  # Valley-exit far-right Tier 2 massif
+            (1.26,  0.16, 0.44,  0.22),
+            (0.56,  0.17, 0.43, -0.20),
+            (-0.16, 0.16, 0.45, -0.22),
+            (-0.78, 0.15, 0.47,  0.24),  # PT-06 vista Tier 2 karst peak
+            (-1.32, 0.15, 0.46, -0.20),  # PT-06 vista Tier 2 flank peak
+            (-1.98, 0.17, 0.45,  0.22),
+            (-2.72, 0.17, 0.46, -0.18),
         ),
     )
-    tier2 = t2_env * (0.33 + 0.34 * t2_ridge + t2_spires + 0.08 * spur_detail)
+    tier2 = t2_env * (0.24 + 0.18 * t2_ridge + t2_spires + 0.05 * spur_detail)
 
-    # --- TIER 3: Far Towering Alpine Crests (r ~ 4500..5750 m, 585-720 m) ---
-    t3_center = 0.81 + 0.045 * math.sin(theta * 5.0 + 1.5)
-    t3_env = math.exp(-((t_rad - t3_center) / 0.125) ** 2)
+    # --- TIER 3: Far Towering Misty Alpine Karst Crests (r ~ 4550..5700 m) ---
+    t3_center = 0.800 + 0.034 * math.sin(theta * 5.0 + 1.4) + 0.018 * math.cos(theta * 8.0 - 0.6)
+    t3_env = math.exp(-((t_rad - t3_center) / 0.110) ** 2)
     t3_ridge = _sharp_ridge_wave(
         theta,
-        ((4, 0.32, 1.4), (7, 0.28, -0.6), (12, 0.24, 2.5), (21, 0.16, -1.3)),
+        ((5, 0.28, 1.4), (8, 0.28, -0.6), (13, 0.24, 2.5), (21, 0.20, -1.3)),
         s0 * 2.4,
-        power=1.82,
+        power=1.78,
     )
     t3_spires = _hero_peak_spires(
         theta,
         (
-            (0.36, 0.22, 0.42, 0.18),
-            (-0.66, 0.20, 0.40, -0.22),
-            (1.62, 0.21, 0.39, 0.20),
-            (-1.68, 0.22, 0.41, -0.18),
-            (2.82, 0.23, 0.44, -0.20),
-            (-2.85, 0.21, 0.41, 0.22),
+            (1.80,  0.13, 0.58,  0.22),  # Valley-exit far-left Tier 3 karst spire
+            (2.08,  0.12, 0.64, -0.24),  # Valley-exit center-left towering karst peak
+            (2.35,  0.11, 0.68,  0.26),  # Valley-exit CENTER towering multi-shouldered shan-shui massif!
+            (2.61,  0.12, 0.64, -0.22),  # Valley-exit center-right towering karst peak
+            (2.90,  0.14, 0.60,  0.20),  # Valley-exit far-right alpine crest
+            (1.44,  0.16, 0.60, -0.20),
+            (0.92,  0.16, 0.61,  0.22),
+            (0.36,  0.16, 0.62, -0.18),
+            (-0.28, 0.16, 0.61,  0.22),
+            (-0.92, 0.14, 0.65, -0.24),  # PT-06 vista Tier 3 towering peak
+            (-1.26, 0.14, 0.63,  0.20),  # PT-06 vista Tier 3 companion peak
+            (-1.76, 0.16, 0.62, -0.20),
+            (-2.34, 0.16, 0.61,  0.22),
+            (-2.90, 0.16, 0.62, -0.22),
         ),
     )
-    tier3 = t3_env * (0.44 + 0.42 * t3_ridge + t3_spires + 0.10 * spur_detail)
+    tier3 = t3_env * (0.28 + 0.18 * t3_ridge + t3_spires + 0.05 * spur_detail)
 
-    raw = max(collar, tier1, tier2, tier3) + 0.07 * (tier1 + tier2)
+    # Crisp tier separation so misty atmospheric perspective separates Tier 1 / Tier 2 / Tier 3 unmistakably!
+    raw = max(collar, tier1, tier2, tier3) + 0.02 * (tier1 + tier2)
 
-    # Pin exact inner skirt edge (ir == 0, r == 1200 m) to Z = 0.0 m (LINT-ART-05 ground-pivot compliant)
+    # Pin exact inner skirt edge (ir == 0, r == 1040 m) to Z = 0.0 m (LINT-ART-05 ground-pivot compliant)
     # and taper outer perimeter cleanly to Z = 0.0 m at r == 5998 m.
-    inner_pin = _smoothstep(0.0, 0.016, t_rad)
-    outer_taper = min(1.0, (1.0 - t_rad) / 0.045) if t_rad > 0.955 else 1.0
+    inner_pin = _smoothstep(0.0, 0.015, t_rad)
+    outer_taper = min(1.0, (1.0 - t_rad) / 0.042) if t_rad > 0.958 else 1.0
     return max(0.0, raw * inner_pin * outer_taper)
 
 
@@ -216,11 +272,11 @@ def build_horizon_ring(output_path: Path, seed: int = 20260101) -> None:
     reset_scene_cm()
     rng = random.Random(seed)
 
-    inner_r = 1200.0  # Extends 60 m inside +-1260 m Landscape perimeter to seal rim seam completely!
+    inner_r = 1040.0  # Starts 220 m inside cardinal +-1260 m Landscape rim (still outside +-700 m playable) to seal rim completely!
     outer_r = 5998.0
     target_height = 720.0  # Contracted 720.0 m (+/-10%), single 3-tier ring (DEC-056)
-    n_ang = 264
-    n_rad = 58  # 264 * 57 * 2 = 30,096 tris (<= 32,000)
+    n_ang = 280
+    n_rad = 56  # 280 * 55 * 2 = 30,800 tris (<= 32,000)
 
     bm = bmesh.new()
     uv_layer = bm.loops.layers.uv.new("UVMap")
@@ -230,8 +286,8 @@ def build_horizon_ring(output_path: Path, seed: int = 20260101) -> None:
     rad_ts = []
     for ir in range(n_rad):
         u = ir / float(n_rad - 1)
-        # Denser near inner rim seam (r=1200..1700 m) for smooth organic foothill overlap, smooth out to 5998 m
-        t_rad = 0.78 * (u ** 1.28) + 0.22 * u
+        # Denser near inner rim seam (r=1040..1900 m) for smooth square-aware foothill overlap, crisp across Tiers 1-3
+        t_rad = 0.72 * (u ** 1.32) + 0.28 * u
         rad_ts.append(t_rad)
 
     raw_grid = []
