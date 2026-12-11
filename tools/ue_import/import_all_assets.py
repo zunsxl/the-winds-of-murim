@@ -934,25 +934,35 @@ def _configure_mesh_lods(
             if hasattr(rs1, attr) and hasattr(unreal, "MeshFeatureImportance"):
                 setattr(rs1, attr, unreal.MeshFeatureImportance.OFF)
         target_lo, target_hi = 28, 45
+        best_pct = 0.28
         best_weld = 0.0
         best_tris = int(mesh.get_num_triangles(1))
-        for weld_cm in (0.0, 5.0, 7.0, 8.5, 9.5, 10.5, 12.0, 14.0):
-            rs1.welding_threshold = float(weld_cm)
-            sm_sub.set_lod_reduction_settings(mesh, 1, rs1)
-            cur_tris = int(mesh.get_num_triangles(1))
-            if target_lo <= cur_tris <= target_hi:
-                best_weld = weld_cm
-                best_tris = cur_tris
+        found_in_band = False
+        for pct_try in (0.30, 0.36, 0.42, 0.26, 0.48):
+            rs1.percent_triangles = float(pct_try)
+            for weld_cm in (0.0, 0.5, 1.0, 1.5, 2.0, 3.5, 5.0, 7.0, 9.5, 12.0):
+                rs1.welding_threshold = float(weld_cm)
+                sm_sub.set_lod_reduction_settings(mesh, 1, rs1)
+                cur_tris = int(mesh.get_num_triangles(1))
+                if target_lo <= cur_tris <= target_hi:
+                    best_pct = pct_try
+                    best_weld = weld_cm
+                    best_tris = cur_tris
+                    found_in_band = True
+                    break
+                if abs(cur_tris - 36) < abs(best_tris - 36):
+                    best_pct = pct_try
+                    best_weld = weld_cm
+                    best_tris = cur_tris
+            if found_in_band:
                 break
-            if abs(cur_tris - 36) < abs(best_tris - 36):
-                best_weld = weld_cm
-                best_tris = cur_tris
         if int(mesh.get_num_triangles(1)) != best_tris:
+            rs1.percent_triangles = float(best_pct)
             rs1.welding_threshold = float(best_weld)
             sm_sub.set_lod_reduction_settings(mesh, 1, rs1)
         unreal.log(
             f"[ARCH-005] Grass LOD1 tuned for {mesh.get_name()}: "
-            f"LOD0={mesh.get_num_triangles(0)} tris, LOD1={mesh.get_num_triangles(1)} tris (weld={best_weld:.1f} cm)"
+            f"LOD0={mesh.get_num_triangles(0)} tris, LOD1={mesh.get_num_triangles(1)} tris (pct={best_pct:.2f}, weld={best_weld:.1f} cm)"
         )
 
     return len(tiers)

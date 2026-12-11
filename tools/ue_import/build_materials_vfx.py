@@ -1303,6 +1303,16 @@ def build_m_murim_landscape(
             albedo_src = _lerp(mat, sd, "RGB", sd_macro, "RGB", tile_blend, "", -660, y0)
             albedo_out = ""
             if z == "Rock":
+                # REM2 (AR2-P1-02 / VR2-P1-01): Harmonize Rock biome albedo with weathered MI_Rock_Mountain limestone
+                albedo_src = _add(
+                    mat,
+                    _mul(mat, albedo_src, "", _const3(mat, 1.18, 1.16, 1.12, -620, y0 - 70), "", -540, y0 - 30),
+                    "",
+                    _const3(mat, 0.018, 0.019, 0.020, -540, y0 + 20),
+                    "",
+                    -480,
+                    y0 - 10,
+                )
                 sn_macro_adj = _unrot37_normal(mat, sn_macro, x=-680, y=y0 + 110)
                 norm_src = _lerp(mat, sn, "RGB", sn_macro_adj, "", tile_blend, "", -560, y0 + 110)
             else:
@@ -1344,7 +1354,7 @@ def build_m_murim_landscape(
     blend_norm = _append(mat, blend_norm_xy, "", _const(mat, 1.0, -60, 210), "", 40, 160)
     blend_rough = _mask(mat, blend_nr, "", b=True, x=-60, y=40)
 
-    # Steep-slope (VertexNormalWS.Z < 0.72, transition 0.62..0.76) world-space triplanar T_Ground_Rock projection (PA-03)
+    # Steep-slope (VertexNormalWS.Z < 0.82, transition 0.64..0.82 -> ~35..50 deg) world-space triplanar T_Ground_Rock projection (PA-03 / AR2-P1-02)
     wpos_land = _node(mat, unreal.MaterialExpressionWorldPosition, -620, 1480)
     wpos_tri = _mul(mat, wpos_land, "", _const(mat, 0.0020, -480, 1540), "", -360, 1480)
     tri_uv_yz = _mask(mat, wpos_tri, "", g=True, b=True, x=-200, y=1440)
@@ -1358,9 +1368,9 @@ def build_m_murim_landscape(
             mat,
             _mul(
                 mat,
-                _sub(mat, vnorm_z_land, "", _const(mat, 0.62, -360, 1840), "", -260, 1780),
+                _sub(mat, vnorm_z_land, "", _const(mat, 0.64, -360, 1840), "", -260, 1780),
                 "",
-                _const(mat, 1.0 / 0.14, -260, 1860),
+                _const(mat, 1.0 / 0.18, -260, 1860),
                 "",
                 -140,
                 1780,
@@ -1392,7 +1402,17 @@ def build_m_murim_landscape(
     for node_y in (s_tri_dy, s_tri_ny):
         MEL.connect_material_expressions(tri_uv_xz, "", node_y, "UVs")
 
-    tri_rock_base = _lerp(mat, s_tri_dx, "RGB", s_tri_dy, "RGB", tri_wy, "", 260, 1320)
+    tri_rock_raw = _lerp(mat, s_tri_dx, "RGB", s_tri_dy, "RGB", tri_wy, "", 200, 1320)
+    # Harmonize steep triplanar karst wall luminance/warmth with MI_Rock_Mountain so cliffs fuse seamlessly (AR2-P1-02 / VR2-P1-01)
+    tri_rock_base = _add(
+        mat,
+        _mul(mat, tri_rock_raw, "", _const3(mat, 1.28, 1.25, 1.20, 220, 1240), "", 280, 1300),
+        "",
+        _const3(mat, 0.028, 0.029, 0.030, 280, 1380),
+        "",
+        340,
+        1320,
+    )
     tri_rock_norm = _lerp(mat, s_tri_nx, "RGB", s_tri_ny, "RGB", tri_wy, "", 260, 1500)
     tri_rock_rough = _lerp(mat, _const(mat, 0.78, 120, 1660), "", _const(mat, 0.90, 120, 1720), "", s_macro, "R", 260, 1680)
 
@@ -1709,19 +1729,19 @@ def build_m_murim_water(
         rip_xy = _mask(mat, s_rip, "RGB", r=True, g=True, x=400, y=y_base + 120)
         return _mul(mat, rip_xy, "", _mul(mat, env, "", stoch_mask, "", 480, y_base + 60), "", 580, y_base + 100)
 
-    # AR-P2-03: Broader, clearly legible multi-scale raindrop rings on water at ordinary management distance (PT-09-rain!)
+    # AR2-P2-03 / VR2-P2-02: Modestly boosted raindrop splash-ring normal intensity on flowing stream water (PT-09-rain!)
     rip_xy_a = _rain_ripple_layer(0.0023, 1.13, 0.00, (0.00, 0.00), 40, rain_mask_a, "R", rotate37=False)
     rip_xy_b = _rain_ripple_layer(0.0039, 1.49, 0.41, (0.43, 0.29), 340, rain_mask_b, "G", rotate37=True)
     rain_sat = _sat(mat, mpc_rain, "", 540, 260)
     rain_sum = _add(mat, rip_xy_a, "", rip_xy_b, "", 780, 220)
-    rain_rip_xy = _mul(mat, rain_sum, "", _mul(mat, rain_sat, "", _const(mat, 2.25, 580, 320), "", 700, 300), "", 880, 200)
+    rain_rip_xy = _mul(mat, rain_sum, "", _mul(mat, rain_sat, "", _const(mat, 3.05, 580, 320), "", 700, 300), "", 880, 200)
 
-    base_wn_damp = _lerp(mat, _const(mat, 1.0, 260, -300), "", _const(mat, 0.50, 260, -240), "", rain_sat, "", 360, -280)
+    base_wn_damp = _lerp(mat, _const(mat, 1.0, 260, -300), "", _const(mat, 0.38, 260, -240), "", rain_sat, "", 360, -280)
     combined_wave_xy = _add(mat, _mul(mat, base_water_xy, "", base_wn_damp, "", 460, -200), "", rain_rip_xy, "", 960, -140)
 
     rain_rip_len = _node(mat, unreal.MaterialExpressionLength, 960, 260)
     MEL.connect_material_expressions(rain_rip_xy, "", rain_rip_len, "")
-    rip_crest = _sat(mat, _mul(mat, rain_rip_len, "", _const(mat, 0.72, 960, 340), "", 1080, 280), "", 1200, 280)
+    rip_crest = _sat(mat, _mul(mat, rain_rip_len, "", _const(mat, 0.88, 960, 340), "", 1080, 280), "", 1200, 280)
 
     # Pure world-space depth metric (SceneDepthWithoutWater - PixelDepth) + smooth shoreline feathering (AR2-BLK-03)
     scene_d = _node(mat, unreal.MaterialExpressionSceneDepthWithoutWater, -1100, 1080)
@@ -1734,7 +1754,7 @@ def build_m_murim_water(
     shore_t = _sat(mat, _mul(mat, shore_metric, "", _const(mat, 3.2, -460, 1100), "", -340, 1060), "", -220, 1060)
 
     vcol_w = _node(mat, unreal.MaterialExpressionVertexColor, -1100, 1460)
-    interior_channel = _sat(mat, _mul(mat, _sub(mat, vcol_w, "R", _const(mat, 0.22, -940, 1500), "", -820, 1460), "", _const(mat, 4.0, -820, 1520), "", -700, 1460), "", -580, 1460)
+    interior_channel = _sat(mat, _mul(mat, _sub(mat, vcol_w, "R", _const(mat, 0.30, -940, 1500), "", -820, 1460), "", _const(mat, 4.0, -820, 1520), "", -700, 1460), "", -580, 1460)
 
     # Winter Bank Frost along shoreline (VR-P1-01: soft organic alpha/edge falloff instead of thick jagged cutout stickers!)
     frost_uv = _mul(mat, wpos_xy, "", _const(mat, 0.0028, -940, 900), "", -760, 900)
@@ -1769,7 +1789,7 @@ def build_m_murim_water(
         mat,
         open_water_base_raw,
         "",
-        _mul(mat, _const3(mat, 0.22, 0.28, 0.34, 600, -340), "", _mul(mat, rip_crest, "", _one_minus(mat, frost_mask, "", 740, 340), "", 840, 300), "", 740, -320),
+        _mul(mat, _const3(mat, 0.28, 0.34, 0.40, 600, -340), "", _mul(mat, rip_crest, "", _one_minus(mat, frost_mask, "", 740, 340), "", 840, 300), "", 740, -320),
         "",
         780,
         -420,
@@ -1801,23 +1821,21 @@ def build_m_murim_water(
     MEL.connect_material_expressions(foam_uv_1, "", s_foam_1, "UVs")
     foam_a_blend = _lerp(mat, s_foam_0, "A", s_foam_1, "A", phase_blend_w, "", 160, 1440)
 
-    # Shift MDF sample position slightly upstream (10..26 cm along flow) so collars wrap tightly around boulders AND trail downstream!
-    wake_shift_xy = _mul(mat, fm_rg_clean, "", _add(mat, _const(mat, 10.0, -780, 1620), "", _mul(mat, fm_spd_norm, "", _const(mat, 16.0, -780, 1680), "", -700, 1660), "", -640, 1640), "", -580, 1620)
+    # AR2-P2-02: Shift MDF sample position upstream (18..48 cm along FlowMap vector) so collars feather & trail naturally downstream!
+    wake_shift_xy = _mul(mat, fm_rg_clean, "", _add(mat, _const(mat, 18.0, -780, 1620), "", _mul(mat, fm_spd_norm, "", _const(mat, 30.0, -780, 1680), "", -700, 1660), "", -640, 1640), "", -580, 1620)
     wake_pos = _sub(mat, wpos, "", _append(mat, wake_shift_xy, "", _const(mat, 0.0, -560, 1680), "", -480, 1640), "", -420, 1620)
     df_node = _node(mat, unreal.MaterialExpressionDistanceToNearestSurface, -320, 1580)
     MEL.connect_material_expressions(wake_pos, "", df_node, "Position")
     df_valid = _sat(mat, _mul(mat, _sub(mat, _abs(mat, df_node, "", -220, 1540), "", _const(mat, 0.12, -180, 1500), "", -120, 1540), "", _const(mat, 10.0, -120, 1590), "", -40, 1540), "", 40, 1540)
 
-    # Noise-warped distance breaks geometric symmetry around boulder perimeters into lacy current eddies!
-    df_warped = _add(mat, df_node, "", _mul(mat, _sub(mat, s_rain_noise, "G", _const(mat, 0.50, -180, 1620), "", -100, 1620), "", _const(mat, 32.0, -100, 1670), "", 0, 1620), "", 100, 1620)
-    df_band_falloff = _one_minus(mat, _sat(mat, _mul(mat, df_warped, "", _const(mat, 1.0 / 108.0, 160, 1660), "", 240, 1620), "", 320, 1620), "", 400, 1620)
-    df_band_raw = _sat(mat, _mul(mat, df_band_falloff, "", _const(mat, 2.65, 420, 1670), "", 480, 1620), "", 540, 1620)
+    # Noise-warped distance breaks geometric symmetry around boulder perimeters into feathered downstream lacy wakes!
+    df_warped = _add(mat, df_node, "", _mul(mat, _sub(mat, s_rain_noise, "G", _const(mat, 0.50, -180, 1620), "", -100, 1620), "", _const(mat, 44.0, -100, 1670), "", 0, 1620), "", 100, 1620)
+    df_band_falloff = _one_minus(mat, _sat(mat, _mul(mat, df_warped, "", _const(mat, 1.0 / 126.0, 160, 1660), "", 240, 1620), "", 320, 1620), "", 400, 1620)
+    df_band_raw = _sat(mat, _mul(mat, df_band_falloff, "", _const(mat, 2.35, 420, 1670), "", 480, 1620), "", 540, 1620)
 
-    # AR-P0-05 / VR-P1-02: Pure RVT-vs-MDF geometric boulder-only foam gate (100% ZERO empty-bank foam & ZERO open-water foam!)
-    # On any empty riverbank of slope <= 58 deg, 3D MDF distance to ALandscape >= bed_depth * cos(58 deg) = 0.53 * bed_depth.
-    # Requiring (0.50 * bed_depth_cm - df_node > 12 cm) AND (bed_depth_cm > 52 cm) geometrically rejects EVERY boulder-free
-    # bank & submerged streambed ledge while wrapping crisp whitewater collars & downstream wakes tightly around EVERY
-    # emergent mid-stream/pool boulder (SM_Rock_Boulder_01/02 with cast_shadow=True + affect_distance_field=True)!
+    # AR-P0-05 / VR2-P1-02: Tightened RVT-vs-MDF geometric boulder-only foam gate (100% ZERO bank foam slivers!)
+    # Requiring (0.44 * bed_depth_cm - df_node > 16 cm) AND (bed_depth_cm > 66 cm) geometrically rejects steep banks up to 64 deg
+    # while wrapping feathered whitewater collars & elongated downstream wakes tightly around EVERY emergent mid-stream boulder!
     if rvt_height is not None and hasattr(unreal, "MaterialExpressionRuntimeVirtualTextureSample"):
         s_rvt_wh = _node(mat, unreal.MaterialExpressionRuntimeVirtualTextureSample, -560, 1780)
         s_rvt_wh.set_editor_property("virtual_texture", rvt_height)
@@ -1827,11 +1845,11 @@ def build_m_murim_water(
         bed_depth_cm = _sub(mat, wpos_z, "", s_rvt_wh, "WorldHeight", -360, 1760)
     else:
         bed_depth_cm = water_depth_cm
-    bed_deep_gate = _sat(mat, _mul(mat, _sub(mat, bed_depth_cm, "", _const(mat, 52.0, -240, 1820), "", -140, 1820), "", _const(mat, 1.0 / 22.0, -140, 1870), "", -40, 1820), "", 40, 1820)
-    bed_scaled = _mul(mat, bed_depth_cm, "", _const(mat, 0.50, -320, 1710), "", -240, 1730)
+    bed_deep_gate = _sat(mat, _mul(mat, _sub(mat, bed_depth_cm, "", _const(mat, 66.0, -240, 1820), "", -140, 1820), "", _const(mat, 1.0 / 24.0, -140, 1870), "", -40, 1820), "", 40, 1820)
+    bed_scaled = _mul(mat, bed_depth_cm, "", _const(mat, 0.44, -320, 1710), "", -240, 1730)
     rvt_df_gate = _mul(
         mat,
-        _sat(mat, _mul(mat, _sub(mat, _sub(mat, bed_scaled, "", df_node, "", -160, 1740), "", _const(mat, 12.0, -160, 1780), "", -60, 1740), "", _const(mat, 1.0 / 16.0, -60, 1780), "", 40, 1740), "", 140, 1740),
+        _sat(mat, _mul(mat, _sub(mat, _sub(mat, bed_scaled, "", df_node, "", -160, 1740), "", _const(mat, 16.0, -160, 1780), "", -60, 1740), "", _const(mat, 1.0 / 18.0, -60, 1780), "", 40, 1740), "", 140, 1740),
         "",
         bed_deep_gate,
         "",
@@ -2844,15 +2862,15 @@ def build_m_murim_rock(
     moss_col_vi = _vi(mat, _mul(mat, _const3(mat, 0.056, 0.094, 0.036, 40, -660), "", moss_tint, "", 220, -680), "", 340, -680)
     moss_shaded = _mul(mat, moss_col_vi, "", rock_ao, "", 560, -660)
 
-    # Softly compress bright calcite highlight peaks while lifting limestone base luminance & ambient floor (AR-P0-02: zero #08080A Night boulders!)
-    albedo_lift = _mul(mat, sw_albedo, "", _const(mat, 1.45, 160, -560), "", 240, -520)
+    # Softly compress bright calcite highlight peaks while harmonizing limestone base luminance with M_MurimLandscape steep rock (AR2-P1-02 / VR2-P1-01)
+    albedo_lift = _mul(mat, sw_albedo, "", _const(mat, 1.28, 160, -560), "", 240, -520)
     albedo_soft = _div(mat, albedo_lift, "", _add(mat, _const(mat, 1.0, 180, -440), "", _mul(mat, albedo_lift, "", _const(mat, 0.42, 180, -390), "", 240, -410), "", 300, -440), "", 340, -500)
-    rock_tinted = _add(mat, _mul(mat, albedo_soft, "", tint, "RGB", 440, -500), "", _const3(mat, 0.068, 0.070, 0.074, 440, -430), "", 540, -500)
+    rock_tinted = _add(mat, _mul(mat, albedo_soft, "", tint, "RGB", 440, -500), "", _const3(mat, 0.038, 0.039, 0.041, 440, -430), "", 540, -500)
     base_moss = _lerp(mat, rock_tinted, "", moss_shaded, "", moss_blend, "", 740, -520)
     rough_moss = _lerp(mat, rock_rough, "", _const(mat, 0.88, 520, 1040), "", moss_blend, "", 700, 1000)
 
-    # Seamless RVT terrain-contact skirt (DEC-056; RVTMVM_MIP_LEVEL saves ~50 PS instructions cleanly!)
-    rvt_blend_amt = _scalar_param(mat, "RVTBlendAmount", 0.85, 520, -320)
+    # Seamless RVT terrain-contact skirt (DEC-056 / AR2-P1-02: 135 cm blend height fuses cliff bases smoothly into karst walls!)
+    rvt_blend_amt = _scalar_param(mat, "RVTBlendAmount", 0.92, 520, -320)
     wpos_z_rock = _mask(mat, wpos, "", b=True, x=480, y=120)
     h_above_bed = _sub(mat, wpos_z_rock, "", wl_preview_z, "", 620, 1520)
     if (
@@ -2872,7 +2890,7 @@ def build_m_murim_rock(
             MEL.connect_material_expressions(rvt_mip_c, "", s_rvt_h, "MipValue")
         h_above = _sub(mat, wpos_z_rock, "", s_rvt_h, "WorldHeight", 620, 40)
         h_above_bed = h_above
-        skirt_raw = _one_minus(mat, _sat(mat, _mul(mat, h_above, "", _const(mat, 1.0 / 68.0, 620, 120), "", 720, 60), "", 800, 60), "", 880, 60)
+        skirt_raw = _one_minus(mat, _sat(mat, _mul(mat, h_above, "", _const(mat, 1.0 / 135.0, 620, 120), "", 720, 60), "", 800, 60), "", 880, 60)
         skirt_w = _sat(mat, _mul(mat, _mul(mat, skirt_raw, "", rvt_blend_amt, "", 780, -140), "", _add(mat, _const(mat, 0.55, 680, -180), "", _mul(mat, s_moss_noise, "R", _const(mat, 0.45, 680, -120), "", 740, -140), "", 820, -160), "", 900, -140), "", 960, -140)
         base_moss = _lerp(mat, base_moss, "", s_rvt_surf, "BaseColor", skirt_w, "", 820, -480)
         rough_moss = _lerp(mat, rough_moss, "", s_rvt_surf, "Roughness", skirt_w, "", 800, 980)
@@ -4145,7 +4163,7 @@ def build_and_assign_material_instances(
         ("GroundcoverBaseAOMin", 0.64),
         ("RoughnessMin", 0.66),
         ("RoughnessMax", 0.84),
-        ("SubsurfaceStrength", 0.48),
+        ("SubsurfaceStrength", 0.52),
         ("SnowCoverScale", 0.65),
         ("SnowSlopeBias", 0.0),
         ("bUseCustomAutumnTint", 0.0),
@@ -4155,7 +4173,7 @@ def build_and_assign_material_instances(
         ("bAquaticBob", 0.0),
     ):
         MEL.set_material_instance_scalar_parameter_value(mi_wf, k, v)
-    MEL.set_material_instance_vector_parameter_value(mi_wf, "FoliageAlbedoTint", unreal.LinearColor(0.84, 0.85, 0.80, 1.0))
+    MEL.set_material_instance_vector_parameter_value(mi_wf, "FoliageAlbedoTint", unreal.LinearColor(0.96, 0.94, 0.88, 1.0))
     for p, t in (
         ("LeafAlbedo", "/Game/Environment/Assets/Foliage/T_Wildflower_Atlas_D"),
         ("LeafNormal", "/Game/Environment/Assets/Foliage/T_Wildflower_Atlas_N"),
@@ -4176,12 +4194,12 @@ def build_and_assign_material_instances(
     MEL.set_material_instance_texture_parameter_value(mi_rock, "RockORM", _load_tex("/Game/Environment/Assets/Rocks/T_Rock_Mountain_ORM"))
     MEL.set_material_instance_scalar_parameter_value(mi_rock, "TriplanarScale", 0.0032)
     MEL.set_material_instance_scalar_parameter_value(mi_rock, "MossAmount", 0.42)
-    MEL.set_material_instance_scalar_parameter_value(mi_rock, "RVTBlendAmount", 0.85)
+    MEL.set_material_instance_scalar_parameter_value(mi_rock, "RVTBlendAmount", 0.92)
     MEL.set_material_instance_scalar_parameter_value(mi_rock, "DisplacementScale", 0.70)
     MEL.set_material_instance_scalar_parameter_value(mi_rock, "WaterlineBandHeightCm", 125.0)
     MEL.set_material_instance_scalar_parameter_value(mi_rock, "WaterlineCapillaryStrength", 1.0)
     MEL.set_material_instance_scalar_parameter_value(mi_rock, "WaterlineMossStrength", 0.95)
-    MEL.set_material_instance_vector_parameter_value(mi_rock, "RockTint", unreal.LinearColor(0.92, 0.90, 0.86, 1.0))
+    MEL.set_material_instance_vector_parameter_value(mi_rock, "RockTint", unreal.LinearColor(0.85, 0.83, 0.79, 1.0))
     MEL.update_material_instance(mi_rock)
     _save_asset(mi_rock, "/Game/Environment/Assets/Rocks/MI_Rock_Mountain")
     for rname in (
@@ -4235,7 +4253,7 @@ def build_and_assign_material_instances(
     MEL.set_material_instance_scalar_parameter_value(mi_debris, "MossAmount", 0.14)
     MEL.set_material_instance_scalar_parameter_value(mi_debris, "RVTBlendAmount", 0.0)
     MEL.set_material_instance_scalar_parameter_value(mi_debris, "DisplacementScale", 0.0)
-    MEL.set_material_instance_vector_parameter_value(mi_debris, "RockTint", unreal.LinearColor(1.46, 1.38, 1.24, 1.0))
+    MEL.set_material_instance_vector_parameter_value(mi_debris, "RockTint", unreal.LinearColor(1.06, 1.00, 0.92, 1.0))
     MEL.update_material_instance(mi_debris)
     _save_asset(mi_debris, "/Game/Environment/Assets/Debris/MI_Debris_Solid")
     for dname in ("SM_Debris_FallenLog_01", "SM_Debris_GroundStone_01", "SM_Debris_CobbleScatter_01"):
@@ -5055,6 +5073,56 @@ def main() -> int:
         return 0
     if "--render-previews" in sys.argv or os.environ.get("MURIM_RENDER_PREVIEWS", "").strip() == "1":
         render_lookdev_previews()
+        return 0
+    if "--only-core-env" in sys.argv or os.environ.get("MURIM_ONLY_CORE_ENV", "").strip() == "1":
+        unreal.log("[REM2-TA-UE] Targeted rebuild: M_MurimLandscape, M_MurimWater, M_MurimRock & updated Environment MIs (zero Content/VFX writes)...")
+        mpc = EAL.load_asset(MPC_PATH)
+        mf_weather = EAL.load_asset(MF_WEATHER_PATH)
+        rvt_surface = EAL.load_asset("/Game/Core/RVT_HomeValley_Surface")
+        rvt_height = EAL.load_asset("/Game/Core/RVT_HomeValley_Height")
+        if not mpc or not mf_weather or not rvt_surface or not rvt_height:
+            raise RuntimeError("Missing prerequisite Core assets for targeted core/env rebuild.")
+        grass_types = {
+            k: EAL.load_asset(f"/Game/Environment/Assets/Foliage/{k}")
+            for k in ("LGT_MeadowGrass", "LGT_ClearingTurf", "LGT_WoodlandUnderstory")
+        }
+        build_m_murim_landscape(mpc, mf_weather, grass_types=grass_types)
+        build_m_murim_water(mpc, rvt_height=rvt_height)
+        m_rock = build_m_murim_rock(mpc, mf_weather, rvt_surface=rvt_surface, rvt_height=rvt_height)
+        m_foliage = EAL.load_asset("/Game/Core/M_MurimFoliage")
+        if not m_foliage:
+            raise RuntimeError("Missing /Game/Core/M_MurimFoliage for MI_Foliage_Wildflower update.")
+
+        mi_wf = EAL.load_asset("/Game/Environment/Assets/Foliage/MI_Foliage_Wildflower")
+        MEL.set_material_instance_scalar_parameter_value(mi_wf, "SubsurfaceStrength", 0.52)
+        MEL.set_material_instance_vector_parameter_value(mi_wf, "FoliageAlbedoTint", unreal.LinearColor(0.96, 0.94, 0.88, 1.0))
+        MEL.update_material_instance(mi_wf)
+        _save_asset(mi_wf, "/Game/Environment/Assets/Foliage/MI_Foliage_Wildflower")
+
+        mi_rock = EAL.load_asset("/Game/Environment/Assets/Rocks/MI_Rock_Mountain")
+        MEL.set_material_instance_scalar_parameter_value(mi_rock, "RVTBlendAmount", 0.92)
+        MEL.set_material_instance_vector_parameter_value(mi_rock, "RockTint", unreal.LinearColor(0.85, 0.83, 0.79, 1.0))
+        MEL.update_material_instance(mi_rock)
+        _save_asset(mi_rock, "/Game/Environment/Assets/Rocks/MI_Rock_Mountain")
+
+        mi_debris = EAL.load_asset("/Game/Environment/Assets/Debris/MI_Debris_Solid")
+        MEL.set_material_instance_vector_parameter_value(mi_debris, "RockTint", unreal.LinearColor(1.06, 1.00, 0.92, 1.0))
+        MEL.update_material_instance(mi_debris)
+        _save_asset(mi_debris, "/Game/Environment/Assets/Debris/MI_Debris_Solid")
+
+        # Re-save MI_HorizonRidge & MI_Water_* against freshly recompiled parent materials
+        for mi_path in (
+            "/Game/Environment/Assets/Ground/MI_HorizonRidge",
+            "/Game/Environment/Assets/Water/MI_Water_Stream",
+            "/Game/Environment/Assets/Water/MI_Water_Pool",
+        ):
+            mi_obj = EAL.load_asset(mi_path)
+            if mi_obj is not None:
+                MEL.update_material_instance(mi_obj)
+                _save_asset(mi_obj, mi_path)
+
+        audit_material_invariants()
+        unreal.log("[REM2-TA-UE] SUCCESS: Rebuilt Core/Env materials & MIs and passed EC-16/PA-03 audit.")
         return 0
     if "--only-water-rain" in sys.argv or os.environ.get("MURIM_ONLY_WATER_RAIN", "").strip() == "1":
         unreal.log("[ARCH-005] Targeted rebuild: M_MurimWater & NS_RainPrecipitation...")
