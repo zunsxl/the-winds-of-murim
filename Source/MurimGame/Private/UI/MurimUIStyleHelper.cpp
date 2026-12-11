@@ -555,14 +555,20 @@ FMurimControlVisualSpec UMurimUIStyleHelper::GetControlVisualSpec(EMurimControlS
 			Spec.FrameTexturePath = Theme.StateSelectedPath;
 			break;
 		case EMurimControlState::Disabled:
+		{
+			// AR-P2-01: Nudge disabled label text toward #9A9389 at full alpha for 720p legibility over #1E1C1A
+			// while keeping it visibly muted compared to enabled #F3ECE0 warm ivory.
+			const FLinearColor OpaqueMuted(Theme.DisabledMutedSlate.R, Theme.DisabledMutedSlate.G, Theme.DisabledMutedSlate.B, 1.0f);
+			const FLinearColor DisabledText = FMath::Lerp(OpaqueMuted, Theme.WarmIvoryText, 0.13f);
 			Spec.BackgroundColor = FLinearColor(Theme.PanelSlate.R, Theme.PanelSlate.G, Theme.PanelSlate.B, 0.55f);
 			Spec.BorderColor = Theme.DisabledMutedSlate;
-			Spec.TextColor = Theme.DisabledMutedSlate;
+			Spec.TextColor = DisabledText;
 			Spec.BorderWidthPx = 1.0f;
 			Spec.CornerRadiusPx = 2.0f;
 			Spec.NonColorMarker = TEXT("--"); // muted dashed indicator
 			Spec.FrameTexturePath = Theme.StateDisabledPath;
 			break;
+		}
 		case EMurimControlState::Idle:
 		default:
 			Spec.BackgroundColor = Theme.PanelSlate;
@@ -692,7 +698,10 @@ FComboBoxStyle UMurimUIStyleHelper::BuildComboBoxStyle()
 	FComboBoxStyle Style = FComboBoxStyle::GetDefault();
 	FComboButtonStyle ComboBtn = FComboButtonStyle::GetDefault();
 	ComboBtn.SetButtonStyle(BuildInkButtonStyle(false, true, false));
-	ComboBtn.SetDownArrowImage(MakeImageBrush(Theme.DropdownArrowPath, FVector2D(16.0, 16.0), Theme.BronzeGold));
+	ComboBtn.SetDownArrowImage(MakeImageBrush(
+		Theme.DropdownArrowPath,
+		FVector2D(16.0, 16.0),
+		ResolveTexture(Theme.DropdownArrowPath) ? FLinearColor::White : Theme.WarmIvoryText));
 	ComboBtn.SetMenuBorderBrush(MakeNineSliceBrush(Theme.ModalFramePath, Theme.ModalFrameMargin, Theme.PanelSlate, Theme.BronzeGold, 1.5f));
 	ComboBtn.SetMenuBorderPadding(FMargin(4.0f));
 	ComboBtn.SetContentPadding(FMargin(8.0f, 4.0f));
@@ -906,7 +915,10 @@ void UMurimUIStyleHelper::ApplyInkButtonVisualState(
 	if (Refs.StateBadgeText)
 	{
 		Refs.StateBadgeText->SetText(FText::FromString(Spec.NonColorMarker));
-		Refs.StateBadgeText->SetColorAndOpacity(FSlateColor(bSelected ? Theme.CinnabarBrightRim : Spec.BorderColor));
+		const FLinearColor BadgeColor = (State == EMurimControlState::Disabled)
+			? Spec.TextColor
+			: (bSelected ? Theme.CinnabarBrightRim : Spec.BorderColor);
+		Refs.StateBadgeText->SetColorAndOpacity(FSlateColor(BadgeColor));
 		Refs.StateBadgeText->SetVisibility(Spec.NonColorMarker.IsEmpty() ? ESlateVisibility::Collapsed : ESlateVisibility::SelfHitTestInvisible);
 	}
 	if (Refs.LabelText)
