@@ -2310,15 +2310,16 @@ Source files go under `Staging/`.
             self.assertIn("outside airy window", aq4_msgs["Staging/Textures/Foliage/T_Bamboo_CulmLeaf_D.png"])
             self.assertIn("sky-gap perforations", aq4_msgs["Staging/Textures/Foliage/T_Leaf_Deciduous_D.png"])
 
-    def test_t_tool_04_v014_spec_contracts_version_and_playtest_harness_regression(self) -> None:
-        """T-TOOL-04: Verify v0.1.4 version sync, spec multi-slot/bamboo/grass/karst parsing, and PT-15 1024 MiB VRAM harness."""
+    def test_t_tool_04_v015_spec_contracts_version_and_playtest_harness_regression(self) -> None:
+        """T-TOOL-04: Verify v0.1.5 version sync, 153-deliverable spec parsing, and 44-PNG playtest harness."""
         repo_root = ROOT.parent
-        self.assertEqual((repo_root / "VERSION").read_text(encoding="utf-8").strip(), "0.1.4")
+        self.assertEqual((repo_root / "VERSION").read_text(encoding="utf-8").strip(), "0.1.5")
         ini_text = (repo_root / "Config" / "DefaultGame.ini").read_text(encoding="utf-8")
-        self.assertIn("ProjectVersion=0.1.4", ini_text)
+        self.assertIn("ProjectVersion=0.1.5", ini_text)
 
-        v014_spec = repo_root / "docs" / "specs" / "v0.1.4-technical-spec.md"
-        parsed = parse_art_contract(v014_spec.read_text(encoding="utf-8"))
+        v015_spec = repo_root / "docs" / "specs" / "v0.1.5-technical-spec.md"
+        parsed = parse_art_contract(v015_spec.read_text(encoding="utf-8"))
+        self.assertEqual(len(parsed.deliverables), 153)
         models = {d.filename: d.model_rule for d in parsed.deliverables if d.kind == "model"}
         textures = {d.filename: d.texture_rule for d in parsed.deliverables if d.kind == "texture"}
         self.assertEqual(len(models), 30)
@@ -2331,8 +2332,16 @@ Source files go under `Staging/`.
             self.assertEqual(models[tree_fbx].max_materials, 2, tree_fbx)
             self.assertTrue(models[tree_fbx].allow_wrap_uv0, tree_fbx)
             self.assertFalse(models[tree_fbx].require_uv1, tree_fbx)
-        self.assertEqual(models["SM_StreamRibbon_01.fbx"].max_materials, 1)
-        self.assertTrue(models["SM_StreamRibbon_01.fbx"].allow_wrap_uv0)
+        stream_rule = models["SM_StreamRibbon_01.fbx"]
+        self.assertEqual(stream_rule.max_materials, 1)
+        self.assertTrue(stream_rule.allow_wrap_uv0)
+        self.assertEqual(stream_rule.max_triangles, 24000)
+        self.assertAlmostEqual(stream_rule.height_m or 0.0, 140.0, places=3)
+        self.assertAlmostEqual(stream_rule.max_radius_m or 0.0, 1050.0, places=3)
+        pool_rule = models["SM_NaturalPool_01.fbx"]
+        self.assertEqual(pool_rule.max_triangles, 9000)
+        self.assertAlmostEqual(pool_rule.height_m or 0.0, 2.0, places=3)
+        self.assertAlmostEqual(pool_rule.max_radius_m or 0.0, 92.0, places=3)
         self.assertEqual(models["SM_Rock_Cliff_01.fbx"].max_materials, 1)
         self.assertEqual(models["SM_Rock_Cliff_01.fbx"].max_triangles, 350000)
         self.assertEqual(models["SM_Groundcover_Grass_01.fbx"].max_triangles, 140)
@@ -2341,16 +2350,29 @@ Source files go under `Staging/`.
         self.assertNotIn("T_Bamboo_CulmLeaf_D.png", textures)
         self.assertEqual(textures["T_Rock_Mountain_D.png"].channels, "RGBA")
 
-        # Verify playtest harness alignment for v0.1.4 baselines & 1024 MiB VRAM ceiling
+        # Verify playtest harness alignment for v0.1.5 44-PNG baselines & 1024 MiB VRAM ceiling
         playtest_dir = repo_root / "tests" / "playtest"
         if str(playtest_dir) not in sys.path:
             sys.path.insert(0, str(playtest_dir))
         import run_playtests  # type: ignore
 
-        self.assertEqual(run_playtests.DEFAULT_BASELINES_DIR.name, "v0.1.4")
-        self.assertEqual(run_playtests.ART_REVIEW_V1_PATH.name, "v0.1.4-art-review-v1.md")
+        self.assertEqual(run_playtests.DEFAULT_BASELINES_DIR.name, "v0.1.5")
+        self.assertEqual(run_playtests.ART_REVIEW_V1_PATH.name, "v0.1.5-art-review-v1.md")
         self.assertEqual(run_playtests.PERF_BUDGETS["asset_vram_mib"], 1024.0)
+        self.assertEqual(len(run_playtests.EXPECTED_CAPTURE_PNGS), 44)
         self.assertIn("PT-13-settings-graphics.png", run_playtests.EXPECTED_CAPTURE_PNGS)
+        for pt21_png in (
+            "PT-21-springhead-grotto.png",
+            "PT-21-pool-meander-confluence.png",
+            "PT-21-south-gorge-outflow.png",
+            "PT-21-summer-midday-vista.png",
+        ):
+            self.assertIn(pt21_png, run_playtests.EXPECTED_CAPTURE_PNGS)
+
+        pt21_path = playtest_dir / "scripts" / "PT-21.json"
+        valid_pt21, pt21_data, msg_pt21 = run_playtests.validate_script_schema(pt21_path)
+        self.assertTrue(valid_pt21, msg_pt21)
+        self.assertEqual(pt21_data.get("kind"), "Capture")
 
         pt15_path = playtest_dir / "scripts" / "PT-15.json"
         valid, pt15_data, msg = run_playtests.validate_script_schema(pt15_path)
