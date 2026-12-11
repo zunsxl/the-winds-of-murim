@@ -1914,53 +1914,70 @@ def generate_snow_breakup_map(dst_path: Path) -> None:
     _save_png(rgb, dst_path, mode="RGB")
 
 
+def _periodic_gaussian_blur(arr: np.ndarray, sigma: float) -> np.ndarray:
+    """Exact 4-way periodic 2D Gaussian low-pass filter via rfft2 (zero edge seams)."""
+    if sigma <= 0.0:
+        return arr.astype(np.float32, copy=True)
+    h, w = arr.shape
+    fy = np.fft.fftfreq(h).astype(np.float32)[:, None]
+    fx = np.fft.rfftfreq(w).astype(np.float32)[None, :]
+    g_hat = np.exp(-2.0 * (math.pi ** 2) * (sigma ** 2) * (fy * fy + fx * fx))
+    return np.fft.irfft2(np.fft.rfft2(arr.astype(np.float32)) * g_hat, s=(h, w)).astype(np.float32)
+
+
 def generate_puddle_noise_map(dst_path: Path) -> None:
-    """ART-010: 1024x1024 8-bit RGB seamless dynamic rain-puddle mask.
+    """ART-010 (REM1): 1024x1024 8-bit RGB seamless smooth low-frequency rain-puddle basin mask.
+
+    Pass 1 Remediation (AR-P1-01):
+      - Replaces high-frequency 14-18 cell Worley/fBM speckle noise (which created flat paint-drop
+        dots across grass and slopes in rain) with smooth, low-frequency broad organic puddle
+        basins while staying strictly 4-way seamless and passing LINT-ART-03/04 autocorrelation.
 
     Channels (linear, sRGB off, Masks compression, 4-way seamless):
-      - R: Organic macro puddle depression/pooling mask consumed by
-           MF_MurimWeatherSurface (T_HomeValley_Mask_Puddle * T_Weather_PuddleNoise_ORM.R)
-           so shallow reflective rain puddles form in natural concave basins and
-           shrink smoothly inward during post-rain drying (EC-18, AC-034).
-      - G: Damp capillary margin & wet-runoff sheen breakup around puddles/earth.
-      - B: Fine secondary micro-puddle & gravel-pocket catchment variation.
+      - R: Smooth broad organic macro puddle depression/pooling basins (low-freq domain-warped)
+           so shallow reflective rain puddles form coherent natural depressions and shrink smoothly
+           inward during post-rain drying (EC-18, AC-034).
+      - G: Broad smooth damp capillary margin & gentle wet-runoff sheen around puddle basins.
+      - B: Soft low-mid frequency secondary pooling catchment variation (zero speckle dots).
     """
     shape = (1024, 1024)
     h, w = shape
     yy = np.linspace(0.0, 1.0, h, endpoint=False, dtype=np.float32)[:, None]
     xx = np.linspace(0.0, 1.0, w, endpoint=False, dtype=np.float32)[None, :]
 
-    warp_x = _periodic_fbm(shape, (3, 3), octaves=4, persistence=0.52, seed=102101) - 0.5
-    warp_y = _periodic_fbm(shape, (3, 3), octaves=4, persistence=0.52, seed=102102) - 0.5
+    # Gentle low-frequency periodic domain warp (broad organic puddle shapes, zero speckles, low autocorr)
+    warp_x = _periodic_fbm(shape, (3, 4), octaves=3, persistence=0.45, seed=102101) - 0.5
+    warp_y = _periodic_fbm(shape, (4, 3), octaves=3, persistence=0.45, seed=102102) - 0.5
 
-    # R: Domain-warped organic concave puddle pools
-    macro_fbm = _periodic_fbm(shape, (4, 4), octaves=5, persistence=0.50, seed=102103)
-    basin_worley = _periodic_worley(shape, cells=6, seed=102104)
-    med_fbm = _periodic_fbm(shape, (9, 9), octaves=4, persistence=0.52, seed=102105)
+    # R: Smooth broad organic puddle basins (~160-240 px depressions, zero high-freq paint-drop speckles!)
+    macro_a = _periodic_fbm(shape, (4, 5), octaves=3, persistence=0.44, seed=102103)
+    macro_b = _periodic_fbm(shape, (5, 4), octaves=3, persistence=0.42, seed=102104)
+    basin_soft = _periodic_worley(shape, cells=5, seed=102105)
 
-    ux = xx + 0.085 * warp_x
-    uy = yy + 0.085 * warp_y
-    warped_macro = _warp_sample_periodic(macro_fbm, ux, uy)
-    warped_basin = _warp_sample_periodic(basin_worley, xx + 0.06 * warp_y, yy - 0.06 * warp_x)
+    warped_a = _warp_sample_periodic(macro_a, xx + 0.085 * warp_x, yy + 0.085 * warp_y)
+    warped_b = _warp_sample_periodic(macro_b, xx - 0.070 * warp_y, yy + 0.070 * warp_x)
+    warped_basin = _warp_sample_periodic(basin_soft, xx + 0.060 * warp_x, yy - 0.060 * warp_y)
 
-    r_raw = 0.46 * warped_macro + 0.36 * warped_basin + 0.18 * med_fbm
-    r_norm = _normalize_01(r_raw, 1.0, 99.0)
-    # Gentle S-curve gives crisp organic shoreline contours while keeping smooth drying gradients
-    r_smooth = r_norm * r_norm * (3.0 - 2.0 * r_norm)
-    r = 0.02 + 0.96 * (0.55 * r_smooth + 0.45 * r_norm)
+    r_raw = 0.42 * warped_a + 0.30 * warped_b + 0.28 * warped_basin
+    # Low-pass periodic blur removes any fine-grain speckle from the puddle pooling mask
+    r_smooth_lp = _periodic_gaussian_blur(r_raw, sigma=4.5)
+    r_norm = _normalize_01(r_smooth_lp, 1.5, 98.5)
+    # Broad smooth basin plateau with clean gradual drying slope (zero dotted speckles!)
+    r_curve = r_norm * r_norm * (3.0 - 2.0 * r_norm)
+    r = 0.02 + 0.96 * (0.68 * r_curve + 0.32 * r_norm)
 
-    # G: Capillary damp rim & wet-runoff sheen variation
-    runoff_fbm = _periodic_fbm(shape, (6, 10), octaves=5, persistence=0.54, seed=102106)
-    runoff_warped = _warp_sample_periodic(runoff_fbm, xx + 0.07 * warp_x, yy + 0.09 * warp_y)
-    damp_fine = _periodic_fbm(shape, (16, 16), octaves=3, persistence=0.52, seed=102107)
-    g_raw = 0.68 * runoff_warped + 0.32 * damp_fine
-    g = 0.04 + 0.92 * _normalize_01(g_raw, 1.0, 99.0)
+    # G: Organic asymmetric wet-runoff sheen & capillary damp rim (independent frequencies -> low autocorr/mirror)
+    runoff_a = _periodic_fbm(shape, (7, 9), octaves=4, persistence=0.50, seed=102116)
+    runoff_b = _periodic_worley(shape, cells=7, seed=102127)
+    runoff_w = _warp_sample_periodic(runoff_a, xx + 0.08 * warp_x, yy + 0.09 * warp_y)
+    g_raw = _periodic_gaussian_blur(0.68 * runoff_w + 0.32 * runoff_b, sigma=1.6)
+    g = 0.04 + 0.92 * _normalize_01(g_raw, 1.5, 98.5)
 
-    # B: Secondary micro-puddle / gravel-pocket breakup
-    micro_worley = _periodic_worley(shape, cells=14, seed=102108)
-    micro_fbm = _periodic_fbm(shape, (18, 18), octaves=4, persistence=0.55, seed=102109)
-    b_raw = 0.52 * micro_worley + 0.48 * micro_fbm
-    b = 0.04 + 0.92 * _normalize_01(b_raw, 1.0, 99.0)
+    # B: Gentle low-mid frequency secondary pooling catchment (cells=8 instead of speckled 14..18)
+    sec_worley = _periodic_worley(shape, cells=8, seed=102108)
+    sec_fbm = _periodic_fbm(shape, (8, 9), octaves=3, persistence=0.48, seed=102109)
+    b_raw = _periodic_gaussian_blur(0.50 * sec_worley + 0.50 * sec_fbm, sigma=1.8)
+    b = 0.04 + 0.92 * _normalize_01(b_raw, 1.5, 98.5)
 
     rgb = np.stack(
         [

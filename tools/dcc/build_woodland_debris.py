@@ -55,99 +55,157 @@ UV_STONE = ((0.015, 0.485), (0.015, 0.485))     # BL: Moss-draped Jiangnan limes
 UV_COBBLE = ((0.515, 0.985), (0.015, 0.485))    # BR: Smooth water-worn shoreline river cobbles
 
 
+def _add_arched_fern_frond(
+    bm: bmesh.types.BMesh,
+    uv_layer: bmesh.types.BMLayerItem,
+    tag_layer: bmesh.types.BMLayerItem,
+    base: Vector,
+    out_dir: Vector,
+    length: float,
+    peak_h: float,
+    max_width: float,
+    tip_droop: float,
+    v_fold: float,
+    use_right_frond_uv: bool,
+    roll_rad: float = 0.0,
+    subdiv_v: int = 5,
+) -> None:
+    """Build a single gracefully arched, V-folded 3D drooping fern frond mapped along one pinnate TL frond spine.
+
+    Eliminates flat circular frisbee disks by carving individual curved 3D fern fronds radiating
+    with clear open shadows between fronds from a dark mossy central rhizome crown (AR-P1-01).
+    """
+    out_xy = Vector((out_dir.x, out_dir.y, 0.0))
+    if out_xy.length < 1e-6:
+        out_xy = Vector((1.0, 0.0, 0.0))
+    out_xy.normalize()
+    right0 = Vector((-out_xy.y, out_xy.x, 0.0)).normalized()
+
+    # Skewed single-frond UV spine in T_Woodland_Debris_D.png TL (stem at U=0.252, V=0.518 -> frond tip at V=0.848)
+    u_base = 0.252
+    u_tip = 0.354 if use_right_frond_uv else 0.144
+    v_base, v_tip = 0.518, 0.848
+
+    rows = []
+    uv_rows = []
+    for iv in range(subdiv_v + 1):
+        t = iv / float(subdiv_v)
+        # Graceful fountain arch: rises steeply from dark central crown -> arches outward -> droops at tip
+        horiz = length * (t ** 0.92)
+        z_arch = peak_h * math.sin((t ** 0.78) * math.pi * 0.84) - tip_droop * (t ** 2.4)
+        z_arch = max(0.02, z_arch)
+        p_mid = base + out_xy * horiz + Vector((0.0, 0.0, z_arch))
+
+        # Local frond width tapers smoothly at dark base stem and pointed frond apex
+        w_prof = 0.28 + 0.72 * math.sin(max(0.0, min(1.0, t ** 0.82)) * math.pi)
+        if iv == subdiv_v:
+            w_prof = 0.18
+        hw = 0.5 * max_width * w_prof
+        up_vec = Vector((0.0, 0.0, 1.0))
+        r_vec = (right0 * math.cos(roll_rad) + up_vec * math.sin(roll_rad)).normalized()
+        u_local = (up_vec * math.cos(roll_rad) - right0 * math.sin(roll_rad)).normalized()
+
+        # Subtle V-fold along frond midrib catches dappled woodland light realistically
+        fold = v_fold * w_prof
+        vl = bm.verts.new(p_mid - r_vec * hw + u_local * fold)
+        vc = bm.verts.new(p_mid - u_local * (fold * 0.35))
+        vr = bm.verts.new(p_mid + r_vec * hw + u_local * fold)
+        rows.append((vl, vc, vr))
+
+        uc = u_base + (u_tip - u_base) * t
+        du = 0.062 * (0.38 + 0.62 * w_prof)
+        vv = v_base + (v_tip - v_base) * t
+        uv_rows.append((
+            (max(0.014, uc - du), vv),
+            (uc, vv),
+            (min(0.486, uc + du), vv),
+        ))
+
+    for iv in range(subdiv_v):
+        vl0, vc0, vr0 = rows[iv]
+        vl1, vc1, vr1 = rows[iv + 1]
+        ul0, uc0, ur0 = uv_rows[iv]
+        ul1, uc1, ur1 = uv_rows[iv + 1]
+        for quad, uvs in (
+            ((vl0, vc0, vc1, vl1), (ul0, uc0, uc1, ul1)),
+            ((vc0, vr0, vr1, vc1), (uc0, ur0, ur1, uc1)),
+        ):
+            try:
+                f = bm.faces.new(quad)
+            except ValueError:
+                continue
+            f[tag_layer] = 1
+            for lp, uv in zip(f.loops, uvs):
+                lp[uv_layer].uv = uv
+
+
 def build_woodland_fern(output_path: Path, seed: int) -> None:
-    """Lush wide 3-tier arching woodland fern frond rosette (H=0.68 m inside 0.65m±10%, R<=0.85 m, <=950 tris)."""
+    """Gracefully arched, separated 3D drooping woodland fern fronds radiating from a dark mossy crown (REM1: <= 950 tris)."""
     reset_scene_cm()
     rng = random.Random(seed)
-    height_m = 0.68
+    height_m = 0.65
     max_radius_m = 0.85
 
     bm = bmesh.new()
     uv_layer = bm.loops.layers.uv.new("UVMap")
     tag_layer = bm.faces.layers.int.new("RegionTag")
 
-    # 1. Core lush crown (14 broad crossed cards; subdiv_v=2 -> 112 tris)
-    for i in range(14):
-        ang = i * (2.0 * math.pi / 14.0) + rng.uniform(-0.16, 0.16)
+    # 1. Small dark mossy central rhizome/stem crown (anchors frond bases cleanly on sloped hillsides)
+    crown_n = 7
+    crown_ring = []
+    for ci in range(crown_n):
+        ca = ci * (math.tau / float(crown_n)) + rng.uniform(-0.12, 0.12)
+        cr = rng.uniform(0.08, 0.12)
+        crown_ring.append(bm.verts.new(Vector((math.cos(ca) * cr, math.sin(ca) * cr, 0.0))))
+    crown_top = bm.verts.new(Vector((0.0, 0.0, 0.09)))
+    for ci in range(crown_n):
+        cn = (ci + 1) % crown_n
+        try:
+            f = bm.faces.new((crown_ring[ci], crown_ring[cn], crown_top))
+            f[tag_layer] = 1
+            for lp, uv in zip(f.loops, ((0.236, 0.514), (0.268, 0.514), (0.252, 0.548))):
+                lp[uv_layer].uv = uv
+        except ValueError:
+            pass
+
+    # 2. Inner upright arching tier: 6 distinct tall fronds with crisp separation (6 * 20 = 120 tris)
+    for i in range(6):
+        ang = i * (math.tau / 6.0) + rng.uniform(-0.24, 0.24)
         out_dir = Vector((math.cos(ang), math.sin(ang), 0.0))
-        right_dir = Vector((math.sin(ang), -math.cos(ang), 0.0))
-        tilt = rng.uniform(0.24, 0.56)
-        up_dir = (Vector((0.0, 0.0, 1.0)) * math.cos(tilt) + out_dir * math.sin(tilt)).normalized()
-        c_h = height_m * rng.uniform(0.84, 1.00)
-        c_w = c_h * rng.uniform(1.26, 1.48)
-        base = Vector((math.cos(ang) * 0.05, math.sin(ang) * 0.05, 0.0))
-        add_bent_card(
+        _add_arched_fern_frond(
             bm,
             uv_layer,
             tag_layer,
-            center=base + up_dir * (c_h * 0.48),
-            right=right_dir,
-            up=up_dir,
-            width=c_w,
-            height=c_h,
-            bend=rng.uniform(0.08, 0.14),
-            u_range=UV_FERN[0],
-            v_range=UV_FERN[1],
-            tag_value=1,
-            subdiv_v=2,
-            ensure_upward_normal=True,
-            desired_normal=Vector((out_dir.x * 0.30, out_dir.y * 0.30, 0.95)).normalized(),
+            base=Vector((math.cos(ang) * 0.03, math.sin(ang) * 0.03, 0.02)),
+            out_dir=out_dir,
+            length=rng.uniform(0.50, 0.66),
+            peak_h=height_m * (1.02 if i == 0 else rng.uniform(0.84, 1.00)),
+            max_width=rng.uniform(0.24, 0.32),
+            tip_droop=rng.uniform(0.10, 0.18),
+            v_fold=0.032,
+            use_right_frond_uv=(i % 2 == 0),
+            roll_rad=rng.uniform(-0.18, 0.18),
+            subdiv_v=5,
         )
 
-    # 2. Mid arching overlapping fern frond crown (18 curved cards; subdiv_v=2 -> 144 tris)
-    for i in range(18):
-        ang = i * (2.0 * math.pi / 18.0) + 0.18 + rng.uniform(-0.14, 0.14)
+    # 3. Outer sweeping gracefully drooping fern fronds: 10 separated fronds (10 * 20 = 200 tris; total ~327 <= 950)
+    for i in range(10):
+        ang = i * (math.tau / 10.0) + 0.31 + rng.uniform(-0.20, 0.20)
         out_dir = Vector((math.cos(ang), math.sin(ang), 0.0))
-        right_dir = Vector((math.sin(ang), -math.cos(ang), 0.0))
-        tilt = rng.uniform(0.60, 0.94)
-        up_dir = (Vector((0.0, 0.0, 1.0)) * math.cos(tilt) + out_dir * math.sin(tilt)).normalized()
-        c_h = height_m * rng.uniform(0.76, 0.96)
-        c_w = c_h * rng.uniform(1.30, 1.52)
-        base = Vector((math.cos(ang) * 0.09, math.sin(ang) * 0.09, 0.0))
-        add_bent_card(
+        _add_arched_fern_frond(
             bm,
             uv_layer,
             tag_layer,
-            center=base + up_dir * (c_h * 0.47),
-            right=right_dir,
-            up=up_dir,
-            width=c_w,
-            height=c_h,
-            bend=rng.uniform(0.11, 0.17),
-            u_range=UV_FERN[0],
-            v_range=UV_FERN[1],
-            tag_value=1,
-            subdiv_v=2,
-            ensure_upward_normal=True,
-            desired_normal=Vector((out_dir.x * 0.36, out_dir.y * 0.36, 0.93)).normalized(),
-        )
-
-    # 3. Broad sweeping outer rosette skirt (20 curved low-arching cards; subdiv_v=2 -> 160 tris; total = 416 <= 950)
-    for i in range(20):
-        ang = i * (2.0 * math.pi / 20.0) + 0.11 + rng.uniform(-0.14, 0.14)
-        out_dir = Vector((math.cos(ang), math.sin(ang), 0.0))
-        right_dir = Vector((math.sin(ang), -math.cos(ang), 0.0))
-        tilt = rng.uniform(0.96, 1.26)
-        up_dir = (Vector((0.0, 0.0, 1.0)) * math.cos(tilt) + out_dir * math.sin(tilt)).normalized()
-        c_h = height_m * rng.uniform(0.68, 0.90)
-        c_w = c_h * rng.uniform(1.28, 1.48)
-        base = Vector((math.cos(ang) * 0.12, math.sin(ang) * 0.12, 0.02))
-        add_bent_card(
-            bm,
-            uv_layer,
-            tag_layer,
-            center=base + up_dir * (c_h * 0.46),
-            right=right_dir,
-            up=up_dir,
-            width=c_w,
-            height=c_h,
-            bend=rng.uniform(0.12, 0.18),
-            u_range=UV_FERN[0],
-            v_range=UV_FERN[1],
-            tag_value=1,
-            subdiv_v=2,
-            ensure_upward_normal=True,
-            desired_normal=Vector((out_dir.x * 0.30, out_dir.y * 0.30, 0.95)).normalized(),
+            base=Vector((math.cos(ang) * 0.05, math.sin(ang) * 0.05, 0.01)),
+            out_dir=out_dir,
+            length=rng.uniform(0.68, 0.84),
+            peak_h=height_m * rng.uniform(0.54, 0.74),
+            max_width=rng.uniform(0.26, 0.36),
+            tip_droop=rng.uniform(0.20, 0.32),
+            v_fold=0.036,
+            use_right_frond_uv=(i % 2 == 1),
+            roll_rad=rng.uniform(-0.22, 0.22),
+            subdiv_v=5,
         )
 
     for v in bm.verts:
@@ -157,13 +215,13 @@ def build_woodland_fern(output_path: Path, seed: int) -> None:
 
     def fern_normal(co_m: Vector, face_n: Vector, _tag: int) -> Vector:
         radial = Vector((co_m.x / max(max_radius_m, 0.1), co_m.y / max(max_radius_m, 0.1), 0.0))
-        dome = (radial * 0.22 + Vector((0.0, 0.0, 0.78))).normalized()
+        dome = (radial * 0.26 + Vector((0.0, 0.0, 0.74))).normalized()
         fn = face_n.copy()
         if fn.z < 0.0:
             fn = -fn
-        blended = (dome * 0.76 + fn * 0.24).normalized()
-        if blended.z < 0.42:
-            blended = Vector((blended.x, blended.y, 0.62)).normalized()
+        blended = (dome * 0.68 + fn * 0.32).normalized()
+        if blended.z < 0.38:
+            blended = Vector((blended.x, blended.y, 0.56)).normalized()
         return blended
 
     def wind_weights_fn(co_m: Vector, _uv: Tuple[float, float], tag: int):
@@ -171,7 +229,8 @@ def build_woodland_fern(output_path: Path, seed: int) -> None:
         h_frac = max(0.0, min(1.0, co_m.z / height_m))
         r_sway = max(h_frac ** 1.3, r_dist ** 1.4)
         phase = (math.atan2(co_m.y, co_m.x) / (2.0 * math.pi)) + 0.5
-        ao = 0.14 + 0.86 * max(h_frac, r_dist * 0.7)
+        # Deep dark mossy crown AO at center -> sunlit frond tips
+        ao = 0.10 + 0.90 * max(h_frac * 0.85, r_dist ** 0.9)
         return (r_sway, phase, 1.0 if tag == 1 else 0.0, ao)
 
     obj = finalize_render_mesh(

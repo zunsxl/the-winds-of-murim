@@ -1,27 +1,28 @@
 #!/usr/bin/env python3
-"""Headless Blender 5.2 deterministic high-poly Nanite karst rock & debris sculpt generator (v0.1.4 PC-02).
+"""Headless Blender 5.2 deterministic high-poly Nanite karst rock & debris sculpt generator (v0.1.4 REM1).
 
-Generates voxel-remeshed, plane/fault-cleaved, multi-scale Jiangnan karst limestone and woodland
-debris binary PLY sculpts under ``ArtSource/Raw3D/{Rocks,Debris}/`` consumed deterministically by
-``tools/dcc/build_rocks.py`` and ``tools/dcc/build_woodland_debris.py`` (DEC-064, DEC-065):
+Generates voxel-remeshed, diagonally fault-cleaved, blocky-angular Jiangnan karst limestone and
+woodland debris binary PLY sculpts under ``ArtSource/Raw3D/{Rocks,Debris}/`` consumed deterministically
+by ``tools/dcc/build_rocks.py`` and ``tools/dcc/build_woodland_debris.py`` (DEC-064, DEC-065):
 
-  Rocks (ArtSource/Raw3D/Rocks/):
-    - Raw_Rock_Cliff_01.ply   : ~240k-310k tris (<= 350,000), H=20.0m, R<=14.0m, tapered keel -3.2m
-    - Raw_Rock_Cliff_02.ply   : ~200k-265k tris (<= 300,000), H=14.0m, R<=10.5m, tapered keel -2.4m
-    - Raw_Rock_Boulder_01.ply : ~54k-72k tris   (<= 80,000),  H=3.2m,  R<=3.4m,  embed -0.65m
-    - Raw_Rock_Boulder_02.ply : ~48k-62k tris   (<= 70,000),  H=1.9m,  R<=2.6m,  embed -0.58m
-    - Raw_Rock_Scree_01.ply   : ~54k-72k tris   (<= 80,000),  H=3.5m,  R<=6.5m,  embed -0.75m
-    - Raw_Rock_Scree_02.ply   : ~48k-62k tris   (<= 70,000),  H=2.2m,  R<=5.2m,  embed -0.60m
-
-  Debris (ArtSource/Raw3D/Debris/):
-    - Raw_Debris_FallenLog_01.ply     : ~22k-31k tris (<= 35,000), H=0.75m, R<=2.10m, embed -0.22m
-    - Raw_Debris_GroundStone_01.ply   : ~18k-23k tris (<= 25,000), H=0.55m, R<=0.95m, embed -0.17m
-    - Raw_Debris_CobbleScatter_01.ply : ~18k-23k tris (<= 25,000), H=0.28m, R<=1.35m, embed -0.12m
+  Pass 1 Art & Visual Review Remediation (AR-P0-02 / VR-P0-01 / AR-P1-01):
+    - Completely eliminates symmetrical pointed conical beehive / pagoda / termite-mound rock shapes
+      and horizontal concentric step-ring banding.
+    - Raw_Rock_Cliff_01.ply   : Broad, asymmetric blocky-angular cleaved Jiangnan limestone cliff
+                                buttress / escarpment wall with sheared vertical crag faces, diagonal
+                                tectonic fault planes, and stepped mossy ledges (<= 350,000 tris).
+    - Raw_Rock_Cliff_02.ply   : Asymmetric cantilevered / overhanging fractured karst outcrop massif
+                                with solid interlocking interior mass (zero hole defects, <= 300,000 tris).
+    - Raw_Rock_Boulder_01/02  : Rugged fractured angular boulders with diagonal cleavage facets (<= 80k/70k).
+    - Raw_Rock_Scree_01/02    : Asymmetric tumbled angular talus/scree clusters (<= 80k/70k).
+    - Raw_Debris_CobbleScatter_01 : Irregular organic asymmetric drift of varied-size river cobbles.
+    - Shared finalize/export pipeline helper eliminates CQ-7 code duplication (0 High findings).
 """
 
 from __future__ import annotations
 
 import argparse
+from dataclasses import dataclass
 import math
 import os
 import random
@@ -29,6 +30,25 @@ import subprocess
 import sys
 from pathlib import Path
 from typing import List, Sequence, Tuple
+
+
+@dataclass(frozen=True)
+class _RockSpec:
+    stem: str
+    height_m: float
+    max_radius_m: float
+    below_origin_m: float
+    voxel_size: float
+    target_tris: int
+    max_tris: int
+    seed: int
+    is_cliff: bool = False
+    is_boulder: bool = False
+    fault_strength: float = 0.85
+    cleave_planes: int = 12
+    variant: str = ""
+    n_blocks: int = 0
+    subdir: str = "Rocks"
 
 import numpy as np
 
@@ -130,10 +150,13 @@ def _run_blender() -> int:
         *,
         is_cliff: bool,
         is_boulder: bool = False,
-        strata_strength: float = 1.0,
-        cleave_planes: int = 10,
+        fault_strength: float = 1.0,
+        cleave_planes: int = 12,
     ) -> None:
-        """Vectorized multi-scale Jiangnan karst cleavage, vertical dissolution flutes & bedding strata."""
+        """Vectorized diagonal tectonic cleavage, sheared crag faces, and vertical karst dissolution flutes.
+
+        Zero concentric horizontal bedding rings — preserves clean sheared blocky limestone facets.
+        """
         n_verts = len(mesh.vertices)
         if n_verts == 0:
             return
@@ -149,53 +172,49 @@ def _run_blender() -> int:
 
         rng = np.random.default_rng(seed)
 
-        # Keep bottom bedrock keel smooth/rooted so there is zero flat hovering underside
-        keel_mask = np.clip((p[:, 2] + below_origin_m) / max(below_origin_m * 0.35, 0.25), 0.0, 1.0)
+        # Keep bottom bedrock keel rooted so there is zero hovering underside
+        keel_mask = np.clip((p[:, 2] + below_origin_m) / max(below_origin_m * 0.38, 0.24), 0.0, 1.0)
         scale_ref = max(max_radius_m, 1.0)
 
-        # 1. Tectonic oblique cleavage planes (planar shear & angular facet flattening -> ZERO blobby spheres!)
+        # 1. Steep vertical & oblique tectonic cleavage planes (sheared angular limestone faces, NEVER cones!)
         for ci in range(cleave_planes):
             az = rng.uniform(0.0, math.tau)
-            elev = rng.uniform(0.10, 0.58) if is_cliff else rng.uniform(0.18, 0.95)
+            if is_cliff:
+                # Mix steep near-vertical crag shears (0..22 deg) and diagonal escarpment shelves (32..68 deg)
+                elev = rng.uniform(-0.14, 0.34) if (ci % 3 != 0) else rng.uniform(0.45, 1.18)
+            else:
+                elev = rng.uniform(-0.10, 0.42) if (ci % 2 == 0) else rng.uniform(0.45, 1.25)
             pn = np.array([math.cos(az) * math.cos(elev), math.sin(az) * math.cos(elev), math.sin(elev)])
             pn /= np.linalg.norm(pn)
             proj = p @ pn
-            q_cut = np.quantile(proj, rng.uniform(0.76, 0.92) if is_cliff else rng.uniform(0.72, 0.90))
+            q_cut = np.quantile(proj, rng.uniform(0.75, 0.91) if is_cliff else rng.uniform(0.70, 0.89))
             excess = np.maximum(0.0, proj - q_cut)
-            # Crisp planar rock shear with slight natural roughness along the cleavage plane
+            # Crisp planar rock shear with subtle natural fracture waviness
             plane_jitter = (
-                0.015 * scale_ref * np.sin(p[:, 0] * 1.9 + p[:, 1] * 2.3 + ci)
-                + 0.008 * scale_ref * np.cos(p[:, 2] * 3.1 - p[:, 0] * 2.7 + ci * 1.7)
+                0.012 * scale_ref * np.sin(p[:, 0] * 1.7 + p[:, 1] * 2.1 + ci)
+                + 0.006 * scale_ref * np.cos(p[:, 2] * 2.6 - p[:, 0] * 2.3 + ci * 1.9)
             )
-            flatten = excess * rng.uniform(0.68, 0.88) * keel_mask
-            p -= pn[None, :] * np.maximum(0.0, flatten + np.where(excess > 0.0, plane_jitter * 0.25, 0.0))[:, None]
+            flatten = excess * rng.uniform(0.72, 0.92) * keel_mask
+            p -= pn[None, :] * np.maximum(0.0, flatten + np.where(excess > 0.0, plane_jitter * 0.20, 0.0))[:, None]
 
-        # 2. Tilted Jiangnan karst sedimentary bedding shelves + recessed cleavage joints
-        dip_x = rng.uniform(0.11, 0.21) * (1.0 if rng.random() > 0.5 else -1.0)
-        dip_y = rng.uniform(0.07, 0.16) * (1.0 if rng.random() > 0.5 else -1.0)
-        z_tilted = p[:, 2] + dip_x * p[:, 0] + dip_y * p[:, 1]
-        r_xy = np.hypot(p[:, 0], p[:, 1])
-        rx_dir = np.where(r_xy > 1e-4, p[:, 0] / np.maximum(r_xy, 1e-4), 1.0)
-        ry_dir = np.where(r_xy > 1e-4, p[:, 1] / np.maximum(r_xy, 1e-4), 0.0)
+        # 2. Localized diagonal tectonic fault seams (steeply dipped 32..64 deg, spatially masked -> ZERO horizontal rings!)
+        n_faults = 4 if is_cliff else 2
+        for fi in range(n_faults):
+            faz = rng.uniform(0.0, math.tau)
+            fdip = rng.uniform(0.56, 1.12)  # Steeply diagonal fault plane (32..64 deg), never horizontal!
+            fn = np.array([math.cos(faz) * math.sin(fdip), math.sin(faz) * math.sin(fdip), math.cos(fdip)])
+            fn /= np.linalg.norm(fn)
+            f_proj = p @ fn
+            f_loc = np.quantile(f_proj, rng.uniform(0.28, 0.76))
+            f_w = scale_ref * rng.uniform(0.032, 0.058)
+            # Spatial localization mask so each fault fissure terminates organically across the massif
+            orth = np.array([-math.sin(faz), math.cos(faz), 0.0])
+            loc_mask = np.clip(0.55 + 0.55 * np.sin((p @ orth) / max(scale_ref * 0.42, 0.3) + fi * 2.1), 0.0, 1.0)
+            groove = np.exp(-(((f_proj - f_loc) / max(f_w, 0.04)) ** 2)) * loc_mask
+            groove_depth = (0.042 if is_cliff else 0.028) * scale_ref * fault_strength
+            p -= n * (groove * groove_depth * keel_mask)[:, None]
 
-        n_beds = 14 if is_cliff else 6
-        bed_z = np.sort(rng.uniform(-below_origin_m * 0.4, height_m * 1.02, size=n_beds))
-        bed_juts = rng.uniform(-0.36, 0.42, size=n_beds) * (scale_ref / 10.0) * strata_strength
-        bed_w = rng.uniform(0.28, 0.65, size=n_beds) * max(height_m / 16.0, 0.18)
-
-        strata_rad = np.zeros(n_verts, dtype=np.float64)
-        joint_cut = np.zeros(n_verts, dtype=np.float64)
-        for bz, bj, bw in zip(bed_z, bed_juts, bed_w):
-            dz = z_tilted - bz
-            t_s = np.clip(dz / max(bw, 0.06), 0.0, 1.0)
-            strata_rad += bj * (t_s * t_s * (3.0 - 2.0 * t_s))
-            joint_cut -= (0.15 * scale_ref / 10.0) * strata_strength * np.exp(-((dz / max(bw * 0.30, 0.04)) ** 2))
-
-        p[:, 0] += rx_dir * (strata_rad + joint_cut) * keel_mask
-        p[:, 1] += ry_dir * (strata_rad + joint_cut) * keel_mask
-
-        # 3. Sharp multi-octave ridged karst fracture facets & vertical dissolution flutes (Rillenkarren)
-        #    Using deterministic phase-randomized trigonometric ridged multifractal (zero smooth blobs!)
+        # 3. Multi-octave angular karst fracture facets & vertical dissolution flutes (Rillenkarren)
         def _ridged_field(coords: np.ndarray, freqs: Sequence[Tuple[float, float]], z_stretch: float = 1.0) -> np.ndarray:
             acc = np.zeros(coords.shape[0], dtype=np.float64)
             w_tot = 0.0
@@ -209,34 +228,43 @@ def _run_blender() -> int:
                     + 0.72 * np.cos(scaled @ dirs[1] + ph[1])
                     + 0.55 * np.sin(scaled @ dirs[2] + ph[2])
                 ) / 2.27
-                # Sharp ridged fracture crest: 1 - |w| raised to crisp power
-                ridge = (1.0 - np.abs(wave)) ** 1.45 - 0.42
+                ridge = (1.0 - np.abs(wave)) ** 1.55 - 0.40
                 acc += amp * ridge
                 w_tot += amp
             return acc / max(w_tot, 1e-6)
 
         inv_r = 1.0 / scale_ref
-        macro_ridge = _ridged_field(p * inv_r, ((1.8, 0.52), (3.4, 0.32), (6.2, 0.16)), z_stretch=0.85)
-        vert_flute = _ridged_field(p * inv_r, ((3.6, 0.45), (7.5, 0.35), (14.5, 0.20)), z_stretch=0.22)
-        fine_crag = _ridged_field(p * inv_r, ((9.5, 0.50), (19.0, 0.32), (34.0, 0.18)), z_stretch=0.75)
+        # Vertical fracture flutes (very low z_stretch so grooves run vertically down sheared limestone walls!)
+        vert_flute = _ridged_field(p * inv_r, ((3.2, 0.46), (6.8, 0.34), (13.2, 0.20)), z_stretch=0.14)
+        macro_facet = _ridged_field(p * inv_r, ((1.6, 0.54), (3.1, 0.30), (5.8, 0.16)), z_stretch=0.78)
+        fine_crag = _ridged_field(p * inv_r, ((8.5, 0.50), (17.5, 0.32), (31.0, 0.18)), z_stretch=0.68)
 
+        # Modulate vertical flutes stronger on steep vertical cliff sides, softer on flat mossy ledges
+        steep_side = np.clip(1.0 - np.abs(n[:, 2]) * 0.85, 0.20, 1.0)
         if is_cliff:
-            disp = (macro_ridge * 0.095 + vert_flute * 0.052 + fine_crag * 0.018) * scale_ref * keel_mask
+            disp = (macro_facet * 0.072 + vert_flute * 0.048 * steep_side + fine_crag * 0.015) * scale_ref * keel_mask
         elif is_boulder:
-            disp = (macro_ridge * 0.085 + vert_flute * 0.032 + fine_crag * 0.016) * scale_ref * keel_mask
+            disp = (macro_facet * 0.068 + vert_flute * 0.024 * steep_side + fine_crag * 0.014) * scale_ref * keel_mask
         else:
-            disp = (macro_ridge * 0.075 + vert_flute * 0.028 + fine_crag * 0.015) * scale_ref * keel_mask
+            disp = (macro_facet * 0.062 + vert_flute * 0.022 * steep_side + fine_crag * 0.013) * scale_ref * keel_mask
 
+        # Clamp inward displacement so thin crevices can never fold through and create holes
+        disp = np.clip(disp, -0.055 * scale_ref, 0.095 * scale_ref)
         p += n * disp[:, None]
 
-        # 4. Enforce exact contracted height above origin, deep embedded base, and max_radius_m envelope
+        # Enforce full contracted horizontal footprint & exact contracted height above origin
         z_lo = float(p[:, 2].min())
         z_hi = float(p[:, 2].max())
         z_sc = (height_m + below_origin_m) / max(z_hi - z_lo, 1e-4)
         p[:, 2] = -below_origin_m + (p[:, 2] - z_lo) * z_sc
 
         r_now = float(np.hypot(p[:, 0], p[:, 1]).max())
-        if r_now > max_radius_m * 0.96:
+        if is_cliff and r_now < max_radius_m * 0.90:
+            # Ensure cliff walls realize their full broad horizontal escarpment footprint (wider than tall!)
+            r_sc = (max_radius_m * 0.94) / max(r_now, 1e-4)
+            p[:, 0] *= r_sc
+            p[:, 1] *= r_sc
+        elif r_now > max_radius_m * 0.96:
             r_sc = (max_radius_m * 0.95) / r_now
             p[:, 0] *= r_sc
             p[:, 1] *= r_sc
@@ -244,7 +272,7 @@ def _run_blender() -> int:
         mesh.vertices.foreach_set("co", p.astype(np.float32).ravel())
         mesh.update()
 
-    def _add_crag_block(
+    def _add_cleaved_block(
         bm: bmesh.types.BMesh,
         center_xy: Tuple[float, float],
         z_bot: float,
@@ -253,51 +281,74 @@ def _run_blender() -> int:
         ry: float,
         yaw_rad: float,
         lean_xy: Tuple[float, float],
-        tilt_xy: Tuple[float, float],
+        top_slope_xy: Tuple[float, float],
         sides: int,
         rng: random.Random,
-        taper_keel: bool = True,
+        *,
+        block_style: str = "buttress",
     ) -> None:
-        """Build an angular stratified geological karst massif prism with deeply tapered bedrock keel."""
+        """Build a blocky-angular sheared limestone escarpment slab, cantilever, or fractured boulder.
+
+        NEVER tapers to a symmetrical pointed cone; maintains broad sheared angular faces and
+        asymmetric tilted tabletop/ledge roofs matching Jiangnan karst cliffs (Option A).
+        """
         cx, cy = center_xy
         cyaw, syaw = math.cos(yaw_rad), math.sin(yaw_rad)
-        angles = sorted((math.tau * i / float(sides)) + rng.uniform(-0.18, 0.18) for i in range(sides))
-        ribs = [rng.uniform(0.70, 1.28) * (1.0 + 0.16 * abs(math.cos(a))) for a in angles]
-        if taper_keel:
+        angles = sorted((math.tau * i / float(sides)) + rng.uniform(-0.22, 0.22) for i in range(sides))
+        # Asymmetric blocky polygonal footprint (sharp rectangular/trapezoidal facets, NOT round circles!)
+        ribs = [rng.uniform(0.76, 1.24) * (1.0 + 0.22 * math.cos(2.0 * a + 0.4)) for a in angles]
+
+        if block_style == "buttress":
+            # Broad sheer cliff wall buttress: wide solid base -> vertical sheer crag -> broad flat/tilted ledge top
             levels = [
-                (0.00, 0.42, 0.38),
-                (0.10, 0.78, 0.74),
-                (0.20, 0.98, 0.95),
-                (0.32, 1.04, 1.00),
-                (0.48, 0.92, 0.86),
-                (0.64, 0.80, 0.72),
-                (0.80, 0.65, 0.54),
-                (0.92, 0.48, 0.36),
-                (1.00, 0.28, 0.18),
+                (0.00, 0.72, 0.66),
+                (0.14, 0.96, 0.92),
+                (0.32, 1.04, 0.98),
+                (0.54, 1.00, 0.94),
+                (0.76, 0.94, 0.88),
+                (0.92, 0.86, 0.80),
+                (1.00, 0.76, 0.70),
+            ]
+        elif block_style == "cantilever":
+            # Overhanging fractured karst massif: recessed stout solid pedestal -> projecting sheared upper slab
+            levels = [
+                (0.00, 0.76, 0.72),
+                (0.18, 0.92, 0.86),
+                (0.40, 0.86, 0.82),
+                (0.62, 1.02, 0.96),
+                (0.84, 1.08, 1.00),
+                (0.95, 0.96, 0.88),
+                (1.00, 0.82, 0.74),
             ]
         else:
+            # Angular fractured boulder / talus slab: broad tilted facets, flat-sheared upper bevel (zero pointed cone!)
             levels = [
-                (0.00, 0.86, 0.82),
-                (0.22, 1.05, 1.00),
-                (0.52, 0.94, 0.86),
-                (0.78, 0.72, 0.60),
-                (1.00, 0.36, 0.24),
+                (0.00, 0.84, 0.78),
+                (0.24, 1.04, 0.98),
+                (0.56, 0.98, 0.92),
+                (0.82, 0.86, 0.78),
+                (1.00, 0.64, 0.56),
             ]
-        span_z = max(z_top - z_bot, 0.3)
+
+        span_z = max(z_top - z_bot, 0.25)
         rings = []
-        for li, (th, sx, sy) in enumerate(levels):
-            lt = max(0.0, (th - 0.15) / 0.85) if taper_keel else th
-            ox = cx + lean_xy[0] * (lt ** 1.15)
-            oy = cy + lean_xy[1] * (lt ** 1.15)
+        for th, sx, sy in levels:
+            ox = cx + lean_xy[0] * (th ** 1.10)
+            oy = cy + lean_xy[1] * (th ** 1.10)
             zb = z_bot + th * span_z
-            jit = rng.uniform(0.92, 1.08) if (0.12 < th < 0.95) else 1.0
             ring = []
             for ang, rm in zip(angles, ribs):
-                px = math.cos(ang) * rx * rm * sx * jit * rng.uniform(0.93, 1.07)
-                py = math.sin(ang) * ry * rm * sy * jit * rng.uniform(0.93, 1.07)
+                # Subtle angular facet bevel variation without creating concentric horizontal bands
+                px = math.cos(ang) * rx * rm * sx * rng.uniform(0.95, 1.05)
+                py = math.sin(ang) * ry * rm * sy * rng.uniform(0.95, 1.05)
                 wx = ox + (px * cyaw - py * syaw)
                 wy = oy + (px * syaw + py * cyaw)
-                wz = z_bot if th == 0.0 else (zb + (px * tilt_xy[0] + py * tilt_xy[1]) * (0.2 + 0.8 * lt))
+                if th == 0.0:
+                    wz = z_bot
+                else:
+                    # Tilted cleavage roof plane so cliff tops are slanted flat ledges, never flat cylinders or cones
+                    slope_dz = (px * top_slope_xy[0] + py * top_slope_xy[1]) * (0.25 + 0.75 * th)
+                    wz = max(z_bot + 0.05 * span_z, zb + slope_dz)
                 ring.append(bm.verts.new(Vector((wx, wy, wz))))
             rings.append(ring)
 
@@ -308,8 +359,8 @@ def _run_blender() -> int:
                     bm.faces.new((rings[ri][si], rings[ri][sn], rings[ri + 1][sn], rings[ri + 1][si]))
                 except ValueError:
                     pass
+        # Flat-slanted polygonal cap (NO raised pointed apex!)
         top_c = sum((v.co for v in rings[-1]), Vector()) / float(sides)
-        top_c.z += 0.25 * (span_z / 16.0)
         vt = bm.verts.new(top_c)
         bot_c = sum((v.co for v in rings[0]), Vector()) / float(sides)
         bot_c.z = z_bot
@@ -322,178 +373,127 @@ def _run_blender() -> int:
             except ValueError:
                 pass
 
-    def _build_cliff(
-        stem: str,
-        height_m: float,
-        max_radius_m: float,
-        below_origin_m: float,
-        aspect_xy: Tuple[float, float],
-        voxel_size: float,
-        target_tris: int,
-        max_tris: int,
-        seed: int,
-    ) -> None:
-        if only_set and stem not in only_set:
-            return
-        _reset_m()
-        rng = random.Random(seed)
-        bm = bmesh.new()
-        yaw0 = rng.uniform(-0.50, 0.50)
-        dip = Vector((math.cos(yaw0), math.sin(yaw0), 0.0))
-        perp = Vector((-dip.y, dip.x, 0.0))
-
-        # 6 interlocking stepped karst buttresses (primary cliff massif + 3 stepped shoulders + 2 lower talus spurs)
-        massifs = [
-            ((-dip.x * max_radius_m * 0.06, -dip.y * max_radius_m * 0.06), -below_origin_m, height_m * 1.02, 0.56, 0.48, yaw0, (dip.x * max_radius_m * 0.16, dip.y * max_radius_m * 0.16), (0.28, -0.18), 12),
-            ((dip.x * max_radius_m * 0.26 + perp.x * max_radius_m * 0.16, dip.y * max_radius_m * 0.26 + perp.y * max_radius_m * 0.16), -below_origin_m * 0.96, height_m * 0.76, 0.46, 0.38, yaw0 + 0.62, (dip.x * max_radius_m * 0.14, dip.y * max_radius_m * 0.14), (-0.26, 0.20), 10),
-            ((-dip.x * max_radius_m * 0.25 - perp.x * max_radius_m * 0.20, -dip.y * max_radius_m * 0.25 - perp.y * max_radius_m * 0.20), -below_origin_m * 0.94, height_m * 0.62, 0.44, 0.36, yaw0 - 0.78, (-perp.x * max_radius_m * 0.12, -perp.y * max_radius_m * 0.12), (0.24, 0.22), 10),
-            ((perp.x * max_radius_m * 0.36 - dip.x * max_radius_m * 0.08, perp.y * max_radius_m * 0.36 - dip.y * max_radius_m * 0.08), -below_origin_m * 0.90, height_m * 0.44, 0.38, 0.30, yaw0 + 1.25, (perp.x * max_radius_m * 0.09, perp.y * max_radius_m * 0.09), (-0.22, -0.18), 9),
-            ((-perp.x * max_radius_m * 0.32 + dip.x * max_radius_m * 0.22, -perp.y * max_radius_m * 0.32 + dip.y * max_radius_m * 0.22), -below_origin_m * 0.88, height_m * 0.34, 0.36, 0.28, yaw0 - 1.35, (dip.x * max_radius_m * 0.08, dip.y * max_radius_m * 0.08), (0.20, -0.22), 8),
-            ((dip.x * max_radius_m * 0.38 - perp.x * max_radius_m * 0.24, dip.y * max_radius_m * 0.38 - perp.y * max_radius_m * 0.24), -below_origin_m * 0.86, height_m * 0.50, 0.32, 0.26, yaw0 + 2.05, (dip.x * max_radius_m * 0.10, -perp.y * max_radius_m * 0.06), (-0.18, 0.24), 8),
-        ]
-        for cxy, zb, zt, rxf, ryf, yw, ln, tl, sd in massifs:
-            _add_crag_block(
-                bm,
-                cxy,
-                zb,
-                zt,
-                max_radius_m * rxf * aspect_xy[0],
-                max_radius_m * ryf * aspect_xy[1],
-                yw,
-                ln,
-                tl,
-                sd,
-                rng,
-                taper_keel=True,
-            )
-
-        mesh = bpy.data.meshes.new(stem)
+    def _finalize_and_export_rock(bm: bmesh.types.BMesh, spec: _RockSpec) -> None:
+        """Shared voxel-remesh, karst cleavage sculpt, and binary PLY export helper (zero CQ-7 duplication)."""
+        mesh = bpy.data.meshes.new(spec.stem)
         bm.to_mesh(mesh)
         bm.free()
-        obj = bpy.data.objects.new(stem, mesh)
+        obj = bpy.data.objects.new(spec.stem, mesh)
         bpy.context.collection.objects.link(obj)
 
-        tris = _voxel_remesh_and_decimate(obj, voxel_size=voxel_size, target_tris=target_tris, max_tris=max_tris)
+        tris = _voxel_remesh_and_decimate(
+            obj,
+            voxel_size=spec.voxel_size,
+            target_tris=spec.target_tris,
+            max_tris=spec.max_tris,
+        )
         _sculpt_karst_numpy(
             obj.data,
-            height_m=height_m,
-            max_radius_m=max_radius_m,
-            below_origin_m=below_origin_m,
-            seed=seed + 101,
-            is_cliff=True,
-            strata_strength=1.15,
-            cleave_planes=12,
+            height_m=spec.height_m,
+            max_radius_m=spec.max_radius_m,
+            below_origin_m=spec.below_origin_m,
+            seed=spec.seed + 101,
+            is_cliff=spec.is_cliff,
+            is_boulder=spec.is_boulder,
+            fault_strength=spec.fault_strength,
+            cleave_planes=spec.cleave_planes,
         )
-        _export_ply(obj, rocks_dir / f"{stem}.ply")
-        print(f"[RAW3D] Rocks/{stem}.ply: {tris:,} tris (H={height_m}m, R<={max_radius_m}m, embed=-{below_origin_m}m)")
+        dst_dir = rocks_dir if spec.subdir == "Rocks" else debris_dir
+        _export_ply(obj, dst_dir / f"{spec.stem}.ply")
+        print(
+            f"[RAW3D] {spec.subdir}/{spec.stem}.ply: {tris:,} tris "
+            f"(H={spec.height_m}m, R<={spec.max_radius_m}m, embed=-{spec.below_origin_m}m)"
+        )
 
-    def _build_boulder(
-        stem: str,
-        height_m: float,
-        max_radius_m: float,
-        below_origin_m: float,
-        voxel_size: float,
-        target_tris: int,
-        max_tris: int,
-        seed: int,
-    ) -> None:
-        if only_set and stem not in only_set:
+    def _build_rock_from_spec(spec: _RockSpec) -> None:
+        if only_set and spec.stem not in only_set:
             return
         _reset_m()
-        rng = random.Random(seed)
+        rng = random.Random(spec.seed)
         bm = bmesh.new()
-        yaw0 = rng.uniform(0.0, math.tau)
-        # Main cleaved karst boulder + 2 fused shoulder lobes
-        _add_crag_block(bm, (0.0, 0.0), -below_origin_m, height_m * 1.02, max_radius_m * 0.78, max_radius_m * 0.64, yaw0, (0.14, -0.08), (0.24, -0.18), 10, rng, taper_keel=False)
-        _add_crag_block(bm, (max_radius_m * 0.24, -max_radius_m * 0.14), -below_origin_m * 0.95, height_m * 0.72, max_radius_m * 0.48, max_radius_m * 0.40, yaw0 + 0.95, (-0.08, 0.10), (-0.20, 0.16), 8, rng, taper_keel=False)
-        _add_crag_block(bm, (-max_radius_m * 0.22, max_radius_m * 0.16), -below_origin_m * 0.92, height_m * 0.56, max_radius_m * 0.42, max_radius_m * 0.36, yaw0 - 1.15, (0.06, 0.08), (0.16, 0.18), 8, rng, taper_keel=False)
+        h_m, r_m, emb = spec.height_m, spec.max_radius_m, spec.below_origin_m
 
-        mesh = bpy.data.meshes.new(stem)
-        bm.to_mesh(mesh)
-        bm.free()
-        obj = bpy.data.objects.new(stem, mesh)
-        bpy.context.collection.objects.link(obj)
+        if spec.variant in ("escarpment", "cantilever"):
+            yaw0 = rng.uniform(-0.35, 0.35)
+            wall = Vector((math.cos(yaw0), math.sin(yaw0), 0.0))
+            face = Vector((-wall.y, wall.x, 0.0))
+            if spec.variant == "escarpment":
+                # Broad multi-tiered Jiangnan limestone escarpment wall (~26m wide x ~18m deep x 20m tall: WIDER THAN TALL!)
+                blocks = [
+                    # Main left-center sheer limestone cliff face with slanted flat crest
+                    ((-wall.x * r_m * 0.30 - face.x * r_m * 0.12, -wall.y * r_m * 0.30 - face.y * r_m * 0.12),
+                     -emb, h_m * 1.00, 0.50, 0.38, yaw0 + 0.06, (face.x * 0.4, face.y * 0.4), (0.16, -0.14), 7, "buttress"),
+                    # Broad right-center stepped mid-high escarpment buttress (clear terraced step-down!)
+                    ((wall.x * r_m * 0.28 - face.x * r_m * 0.06, wall.y * r_m * 0.28 - face.y * r_m * 0.06),
+                     -emb, h_m * 0.78, 0.50, 0.38, yaw0 - 0.12, (wall.x * 0.4, wall.y * 0.4), (-0.18, 0.14), 7, "buttress"),
+                    # Far-left flanking fractured sheer crag buttress extending wall width cleanly
+                    ((-wall.x * r_m * 0.68 + face.x * r_m * 0.02, -wall.y * r_m * 0.68 + face.y * r_m * 0.02),
+                     -emb * 0.96, h_m * 0.64, 0.38, 0.34, yaw0 + 0.34, (-wall.x * 0.3, -wall.y * 0.3), (0.20, 0.12), 6, "buttress"),
+                    # Far-right flanking cliff shoulder extending broad horizontal escarpment silhouette
+                    ((wall.x * r_m * 0.68 + face.x * r_m * 0.08, wall.y * r_m * 0.68 + face.y * r_m * 0.08),
+                     -emb * 0.94, h_m * 0.50, 0.38, 0.34, yaw0 - 0.28, (wall.x * 0.4, wall.y * 0.4), (-0.22, -0.12), 6, "buttress"),
+                    # Projecting mid-height mossy limestone ledge shelf on valley-facing front
+                    ((-wall.x * r_m * 0.06 + face.x * r_m * 0.34, -wall.y * r_m * 0.06 + face.y * r_m * 0.34),
+                     -emb * 0.94, h_m * 0.52, 0.46, 0.32, yaw0 - 0.18, (face.x * 0.6, face.y * 0.6), (0.12, -0.18), 7, "buttress"),
+                    # Lower-right stepped rocky bench / basal talus shoulder
+                    ((wall.x * r_m * 0.36 + face.x * r_m * 0.38, wall.y * r_m * 0.36 + face.y * r_m * 0.38),
+                     -emb * 0.90, h_m * 0.32, 0.38, 0.30, yaw0 - 0.45, (face.x * 0.4, face.y * 0.4), (0.14, 0.16), 6, "boulder"),
+                    # Solid central rear hillside core tying all buttresses seamlessly (zero holes!)
+                    ((0.0, -face.y * r_m * 0.22),
+                     -emb, h_m * 0.72, 0.54, 0.34, yaw0, (0.0, 0.0), (0.08, 0.10), 7, "buttress"),
+                ]
+            else:
+                blocks = [
+                    ((wall.x * r_m * 0.06, wall.y * r_m * 0.06),
+                     -emb, h_m * 1.00, 0.58, 0.44, yaw0 + 0.15,
+                     (face.x * r_m * 0.22 + wall.x * r_m * 0.10, face.y * r_m * 0.22 + wall.y * r_m * 0.10), (0.18, -0.24), 7, "cantilever"),
+                    ((-wall.x * r_m * 0.30 - face.x * r_m * 0.10, -wall.y * r_m * 0.30 - face.y * r_m * 0.10),
+                     -emb, h_m * 0.82, 0.52, 0.42, yaw0 - 0.28, (-wall.x * 0.5, -wall.y * 0.5), (-0.22, 0.16), 7, "buttress"),
+                    ((wall.x * r_m * 0.42 + face.x * r_m * 0.08, wall.y * r_m * 0.42 + face.y * r_m * 0.08),
+                     -emb * 0.94, h_m * 0.66, 0.42, 0.34, yaw0 + 0.48,
+                     (wall.x * 1.1 + face.x * 0.7, wall.y * 1.1 + face.y * 0.7), (0.24, 0.18), 6, "cantilever"),
+                    ((-wall.x * r_m * 0.18 + face.x * r_m * 0.32, -wall.y * r_m * 0.18 + face.y * r_m * 0.32),
+                     -emb * 0.90, h_m * 0.46, 0.42, 0.32, yaw0 - 0.55, (face.x * 0.6, face.y * 0.6), (-0.16, -0.22), 6, "buttress"),
+                    ((0.0, 0.0),
+                     -emb, h_m * 0.68, 0.48, 0.42, yaw0, (0.0, 0.0), (0.12, -0.10), 7, "buttress"),
+                ]
+            for cxy, zb, zt, rxf, ryf, yw, ln, slp, sd, sty in blocks:
+                _add_cleaved_block(bm, cxy, zb, zt, r_m * rxf, r_m * ryf, yw, ln, slp, sd, rng, block_style=sty)
+        elif spec.variant == "boulder":
+            yaw0 = rng.uniform(0.0, math.tau)
+            _add_cleaved_block(bm, (-r_m * 0.06, 0.02), -emb, h_m * 1.00, r_m * 0.72, r_m * 0.56, yaw0, (0.16, -0.10), (0.28, -0.18), 7, rng, block_style="boulder")
+            _add_cleaved_block(bm, (r_m * 0.28, -r_m * 0.16), -emb * 0.94, h_m * 0.74, r_m * 0.48, r_m * 0.38, yaw0 + 0.88, (-0.10, 0.12), (-0.24, 0.20), 6, rng, block_style="boulder")
+            _add_cleaved_block(bm, (-r_m * 0.24, r_m * 0.20), -emb * 0.92, h_m * 0.58, r_m * 0.44, r_m * 0.36, yaw0 - 1.08, (0.08, 0.10), (0.18, 0.22), 6, rng, block_style="boulder")
+        elif spec.variant == "scree":
+            # Broad multi-boulder fractured talus cluster (stout angular tumbled rocks, zero thin sharp fins!)
+            _add_cleaved_block(bm, (-r_m * 0.18, -r_m * 0.12), -emb, h_m * 1.00, r_m * 0.40, r_m * 0.34, rng.uniform(0.0, math.tau), (0.18, 0.10), (0.20, -0.16), 7, rng, block_style="boulder")
+            for bi in range(spec.n_blocks):
+                ang = bi * (math.tau / float(spec.n_blocks)) + rng.uniform(-0.28, 0.28)
+                dist = r_m * rng.uniform(0.30, 0.66)
+                brx = r_m * rng.uniform(0.22, 0.32)
+                _add_cleaved_block(
+                    bm, (math.cos(ang) * dist, math.sin(ang) * dist), -emb * rng.uniform(0.86, 1.0),
+                    h_m * rng.uniform(0.34, 0.74), brx, brx * rng.uniform(0.70, 0.92), rng.uniform(0.0, math.tau),
+                    (math.cos(ang) * 0.12, math.sin(ang) * 0.12), (rng.uniform(-0.22, 0.22), rng.uniform(-0.22, 0.22)),
+                    6, rng, block_style="boulder",
+                )
+        elif spec.variant == "ground_stone":
+            for cx, cy, sh, rx, ry, yaw in (
+                (-0.04, 0.04, 0.56, 0.50, 0.40, 0.24),
+                (0.42, -0.22, 0.40, 0.36, 0.30, 1.18),
+                (-0.38, -0.26, 0.34, 0.34, 0.28, 2.15),
+                (-0.14, 0.40, 0.28, 0.30, 0.25, 0.78),
+            ):
+                _add_cleaved_block(bm, (cx, cy), -emb, sh, rx, ry, yaw, (0.04, -0.02), (0.16, -0.12), 6, rng, block_style="boulder")
 
-        tris = _voxel_remesh_and_decimate(obj, voxel_size=voxel_size, target_tris=target_tris, max_tris=max_tris)
-        _sculpt_karst_numpy(
-            obj.data,
-            height_m=height_m,
-            max_radius_m=max_radius_m,
-            below_origin_m=below_origin_m,
-            seed=seed + 202,
-            is_cliff=False,
-            is_boulder=True,
-            strata_strength=0.75,
-            cleave_planes=11,
-        )
-        _export_ply(obj, rocks_dir / f"{stem}.ply")
-        print(f"[RAW3D] Rocks/{stem}.ply: {tris:,} tris (H={height_m}m, R<={max_radius_m}m, embed=-{below_origin_m}m)")
-
-    def _build_scree(
-        stem: str,
-        height_m: float,
-        max_radius_m: float,
-        below_origin_m: float,
-        n_blocks: int,
-        voxel_size: float,
-        target_tris: int,
-        max_tris: int,
-        seed: int,
-    ) -> None:
-        if only_set and stem not in only_set:
-            return
-        _reset_m()
-        rng = random.Random(seed)
-        bm = bmesh.new()
-        # Interlocking fractured talus/scree apron of angular tumbled karst blocks
-        _add_crag_block(bm, (-max_radius_m * 0.10, -max_radius_m * 0.08), -below_origin_m, height_m * 1.02, max_radius_m * 0.44, max_radius_m * 0.36, rng.uniform(0, math.tau), (0.25, 0.12), (0.26, -0.18), 9, rng, taper_keel=False)
-        for bi in range(n_blocks):
-            ang = bi * (math.tau / float(n_blocks)) + rng.uniform(-0.28, 0.28)
-            dist = max_radius_m * rng.uniform(0.24, 0.62)
-            bh = height_m * rng.uniform(0.32, 0.78)
-            brx = max_radius_m * rng.uniform(0.20, 0.34)
-            bry = brx * rng.uniform(0.68, 0.92)
-            _add_crag_block(
-                bm,
-                (math.cos(ang) * dist, math.sin(ang) * dist),
-                -below_origin_m * rng.uniform(0.85, 1.0),
-                bh,
-                brx,
-                bry,
-                rng.uniform(0.0, math.tau),
-                (math.cos(ang) * 0.18, math.sin(ang) * 0.18),
-                (rng.uniform(-0.26, 0.26), rng.uniform(-0.26, 0.26)),
-                8,
-                rng,
-                taper_keel=False,
-            )
-
-        mesh = bpy.data.meshes.new(stem)
-        bm.to_mesh(mesh)
-        bm.free()
-        obj = bpy.data.objects.new(stem, mesh)
-        bpy.context.collection.objects.link(obj)
-
-        tris = _voxel_remesh_and_decimate(obj, voxel_size=voxel_size, target_tris=target_tris, max_tris=max_tris)
-        _sculpt_karst_numpy(
-            obj.data,
-            height_m=height_m,
-            max_radius_m=max_radius_m,
-            below_origin_m=below_origin_m,
-            seed=seed + 303,
-            is_cliff=False,
-            strata_strength=0.65,
-            cleave_planes=10,
-        )
-        _export_ply(obj, rocks_dir / f"{stem}.ply")
-        print(f"[RAW3D] Rocks/{stem}.ply: {tris:,} tris (H={height_m}m, R<={max_radius_m}m, embed=-{below_origin_m}m)")
+        _finalize_and_export_rock(bm, spec)
 
     def _build_fallen_log_sculpt(seed: int) -> None:
         stem = "Raw_Debris_FallenLog_01"
         if only_set and stem not in only_set:
             return
         _reset_m()
-        rng = random.Random(seed)
+        _ = random.Random(seed)
         height_m = 0.78
         max_radius_m = 2.04
         below_origin_m = 0.22
@@ -516,7 +516,11 @@ def _run_blender() -> int:
                 ang = math.tau * si / float(sides)
                 flute = (0.16 * ((1.0 - t) ** 2.4)) * math.cos(ang * 4.0)
                 bark = 1.0 + flute + 0.08 * math.sin(ang * 5.0 + t * 7.0) + 0.04 * math.cos(ang * 9.0 - t * 12.0)
-                ring.append(bm.verts.new(Vector((x, yc + math.cos(ang) * rb * bark, max(-below_origin_m, zc + math.sin(ang) * rb * bark)))))
+                ring.append(
+                    bm.verts.new(
+                        Vector((x, yc + math.cos(ang) * rb * bark, max(-below_origin_m, zc + math.sin(ang) * rb * bark)))
+                    )
+                )
             rings.append(ring)
 
         for ri in range(n_rings - 1):
@@ -530,7 +534,6 @@ def _run_blender() -> int:
                 tri = (rings[end_i][sn], rings[end_i][si], ec) if flip else (rings[end_i][si], rings[end_i][sn], ec)
                 bm.faces.new(tri)
 
-        # Two gnarled broken branch stubs
         for orig_i, d_vec, rads in (
             (10, Vector((0.52, 0.72, 0.56)), (0.19, 0.14, 0.10, 0.075)),
             (22, Vector((0.36, -0.52, 0.32)), (0.15, 0.11, 0.08)),
@@ -541,7 +544,7 @@ def _run_blender() -> int:
             tang = d_vec.normalized()
             n1 = tang.cross(Vector((0.0, 0.0, 1.0))).normalized()
             n2 = tang.cross(n1).normalized()
-            for k, (pt, rad) in enumerate(zip(s_pts, rads)):
+            for pt, rad in zip(s_pts, rads):
                 sr = []
                 for s in range(12):
                     a = math.tau * s / 12.0
@@ -563,7 +566,6 @@ def _run_blender() -> int:
         bpy.context.collection.objects.link(obj)
 
         tris = _voxel_remesh_and_decimate(obj, voxel_size=0.036, target_tris=27000, max_tris=33000)
-        # Sculpt longitudinal weathered bark fissures & heartwood grain cracks
         n_v = len(obj.data.vertices)
         co = np.empty(n_v * 3, dtype=np.float32)
         nrm = np.empty(n_v * 3, dtype=np.float32)
@@ -590,35 +592,8 @@ def _run_blender() -> int:
         _export_ply(obj, debris_dir / f"{stem}.ply")
         print(f"[RAW3D] Debris/{stem}.ply: {tris:,} tris (H={height_m}m, R<={max_radius_m}m)")
 
-    def _build_ground_stone_sculpt(seed: int) -> None:
-        stem = "Raw_Debris_GroundStone_01"
-        if only_set and stem not in only_set:
-            return
-        _reset_m()
-        rng = random.Random(seed)
-        height_m = 0.56
-        max_radius_m = 0.92
-        below_origin_m = 0.17
-        bm = bmesh.new()
-        for cx, cy, sh, rx, ry, yaw in (
-            (0.00, 0.02, 0.58, 0.52, 0.44, 0.24),
-            (0.42, -0.22, 0.42, 0.38, 0.32, 1.18),
-            (-0.38, -0.26, 0.36, 0.36, 0.30, 2.15),
-            (-0.18, 0.42, 0.32, 0.34, 0.28, 0.78),
-        ):
-            _add_crag_block(bm, (cx, cy), -below_origin_m, sh, rx, ry, yaw, (0.04, -0.02), (0.14, -0.10), 8, rng, taper_keel=False)
-
-        mesh = bpy.data.meshes.new(stem)
-        bm.to_mesh(mesh)
-        bm.free()
-        obj = bpy.data.objects.new(stem, mesh)
-        bpy.context.collection.objects.link(obj)
-        tris = _voxel_remesh_and_decimate(obj, voxel_size=0.025, target_tris=20500, max_tris=24000)
-        _sculpt_karst_numpy(obj.data, height_m=height_m, max_radius_m=max_radius_m, below_origin_m=below_origin_m, seed=seed + 404, is_cliff=False, is_boulder=True, strata_strength=0.60, cleave_planes=9)
-        _export_ply(obj, debris_dir / f"{stem}.ply")
-        print(f"[RAW3D] Debris/{stem}.ply: {tris:,} tris (H={height_m}m, R<={max_radius_m}m)")
-
     def _build_cobble_scatter_sculpt(seed: int) -> None:
+        """Irregular organic asymmetric drift of varied-size water-worn river cobbles (AR-P1-01)."""
         stem = "Raw_Debris_CobbleScatter_01"
         if only_set and stem not in only_set:
             return
@@ -628,37 +603,48 @@ def _run_blender() -> int:
         max_radius_m = 1.32
         below_origin_m = 0.12
         bm = bmesh.new()
+
+        # Broken asymmetric crescent drift (2 larger anchor river stones + 5 mid cobbles + 9 varied pebbles)
+        # Prevents identical stamped circular pebble mounds along shorelines!
         cobbles = [
-            (0.02, 0.04, 0.30, 0.24, 0.28, 0.22),
-            (0.46, 0.20, 0.26, 0.20, 0.23, 1.08),
-            (-0.44, 0.24, 0.25, 0.20, 0.22, 2.04),
-            (-0.36, -0.34, 0.24, 0.19, 0.21, 0.72),
-            (0.38, -0.36, 0.23, 0.18, 0.20, 2.66),
-            (0.84, -0.10, 0.22, 0.17, 0.19, 1.62),
-            (-0.82, -0.06, 0.22, 0.17, 0.18, 0.44),
-            (0.14, 0.68, 0.21, 0.17, 0.18, 2.28),
-            (-0.18, -0.74, 0.21, 0.16, 0.17, 1.32),
-            (0.66, 0.56, 0.20, 0.15, 0.16, 0.90),
-            (-0.68, 0.58, 0.19, 0.15, 0.16, 1.94),
-            (-0.70, -0.62, 0.19, 0.15, 0.15, 0.58),
-            (0.76, -0.58, 0.18, 0.14, 0.15, 2.40),
-            (0.12, -0.32, 0.18, 0.14, 0.15, 1.15),
+            # (cx, cy, rx, ry, h, yaw, subdivs)
+            (-0.46,  0.14, 0.40, 0.27, 0.28, 0.38, 4),
+            ( 0.34, -0.26, 0.33, 0.22, 0.23, 1.92, 4),
+            (-0.04, -0.12, 0.25, 0.19, 0.20, 2.74, 4),
+            (-0.78, -0.16, 0.24, 0.17, 0.18, 0.96, 4),
+            ( 0.72,  0.08, 0.22, 0.15, 0.17, 1.44, 4),
+            (-0.18,  0.48, 0.21, 0.16, 0.16, 2.18, 4),
+            ( 0.16,  0.24, 0.18, 0.13, 0.15, 0.55, 4),
+            # Irregular trailing river pebbles of varied size/elongation
+            ( 0.96, -0.22, 0.16, 0.11, 0.13, 2.60, 4),
+            (-0.98,  0.22, 0.15, 0.11, 0.12, 1.25, 4),
+            ( 0.52,  0.46, 0.15, 0.10, 0.12, 0.18, 4),
+            (-0.56, -0.52, 0.14, 0.11, 0.11, 1.80, 4),
+            ( 0.08, -0.64, 0.14, 0.09, 0.11, 2.95, 4),
+            (-0.34, -0.34, 0.13, 0.09, 0.10, 0.72, 4),
+            ( 0.58, -0.56, 0.12, 0.08, 0.09, 1.62, 3),
+            (-0.68,  0.54, 0.11, 0.08, 0.09, 2.34, 3),
+            ( 0.32,  0.02, 0.10, 0.07, 0.08, 0.94, 3),
         ]
-        for ci, (cx, cy, rx, ry, ch, yaw) in enumerate(cobbles):
+        for ci, (cx, cy, rx, ry, ch, yaw, subd) in enumerate(cobbles):
             bms = bmesh.new()
-            bmesh.ops.create_icosphere(bms, subdivisions=4, radius=1.0)
+            bmesh.ops.create_icosphere(bms, subdivisions=subd, radius=1.0)
             cyw, syw = math.cos(yaw), math.sin(yaw)
+            tilt_x = rng.uniform(-0.12, 0.12)
+            tilt_y = rng.uniform(-0.12, 0.12)
+            flat_exp = rng.uniform(0.72, 0.92)
             for v in bms.verts:
-                # Smooth river-worn flattened ovoid cobble with subtle geological pebble facets & bedding ripples
+                # Water-worn asymmetric flattened river cobble with gentle natural rock planes
                 z01 = 0.5 * (v.co.z + 1.0)
                 w = (
                     1.0
-                    + 0.085 * math.sin(v.co.x * 3.1 + ci * 1.7) * math.cos(v.co.y * 2.9 - ci)
-                    + 0.032 * math.cos(v.co.z * 6.4 + v.co.x * 4.2 + ci)
+                    + 0.11 * math.sin(v.co.x * 2.7 + ci * 1.9) * math.cos(v.co.y * 2.5 - ci * 1.3)
+                    + 0.045 * math.cos(v.co.z * 5.2 + v.co.x * 3.8 + ci)
                 )
                 lx = v.co.x * rx * w
                 ly = v.co.y * ry * w
-                lz = -below_origin_m + (z01 ** 0.85) * (ch + below_origin_m)
+                lz = -below_origin_m * rng.uniform(0.75, 1.0) + (z01 ** flat_exp) * (ch + below_origin_m)
+                lz += lx * tilt_x + ly * tilt_y
                 wx = cx + lx * cyw - ly * syw
                 wy = cy + lx * syw + ly * cyw
                 v.co = Vector((wx, wy, lz))
@@ -693,17 +679,18 @@ def _run_blender() -> int:
         print(f"[RAW3D] Debris/{stem}.ply: {tris:,} tris (H={height_m}m, R<={max_radius_m}m)")
 
     s = int(args.seed)
-    # Hero Nanite Karst Cliffs (150k-350k tris)
-    _build_cliff("Raw_Rock_Cliff_01", height_m=20.0, max_radius_m=13.7, below_origin_m=3.4, aspect_xy=(1.08, 0.86), voxel_size=0.145, target_tris=265000, max_tris=335000, seed=s + 11)
-    _build_cliff("Raw_Rock_Cliff_02", height_m=14.0, max_radius_m=10.2, below_origin_m=2.6, aspect_xy=(1.04, 0.90), voxel_size=0.120, target_tris=225000, max_tris=285000, seed=s + 22)
-    # Nanite Karst Boulders & Scree (40k-80k tris)
-    _build_boulder("Raw_Rock_Boulder_01", height_m=3.2, max_radius_m=3.30, below_origin_m=0.65, voxel_size=0.052, target_tris=62000, max_tris=76000, seed=s + 33)
-    _build_boulder("Raw_Rock_Boulder_02", height_m=1.9, max_radius_m=2.52, below_origin_m=0.58, voxel_size=0.042, target_tris=54000, max_tris=66000, seed=s + 44)
-    _build_scree("Raw_Rock_Scree_01", height_m=3.5, max_radius_m=6.35, below_origin_m=0.75, n_blocks=7, voxel_size=0.082, target_tris=62000, max_tris=76000, seed=s + 55)
-    _build_scree("Raw_Rock_Scree_02", height_m=2.2, max_radius_m=5.08, below_origin_m=0.60, n_blocks=6, voxel_size=0.064, target_tris=54000, max_tris=66000, seed=s + 66)
-    # Nanite Woodland Debris & Shoreline Cobbles (15k-35k tris)
+    rock_specs = (
+        _RockSpec("Raw_Rock_Cliff_01", 20.0, 13.7, 3.4, 0.140, 265000, 335000, s + 11, is_cliff=True, fault_strength=1.10, cleave_planes=14, variant="escarpment"),
+        _RockSpec("Raw_Rock_Cliff_02", 14.0, 10.2, 2.6, 0.118, 225000, 285000, s + 22, is_cliff=True, fault_strength=1.10, cleave_planes=14, variant="cantilever"),
+        _RockSpec("Raw_Rock_Boulder_01", 3.2, 3.30, 0.65, 0.050, 62000, 76000, s + 33, is_boulder=True, fault_strength=0.85, cleave_planes=12, variant="boulder"),
+        _RockSpec("Raw_Rock_Boulder_02", 1.9, 2.52, 0.58, 0.041, 54000, 66000, s + 44, is_boulder=True, fault_strength=0.85, cleave_planes=12, variant="boulder"),
+        _RockSpec("Raw_Rock_Scree_01", 3.5, 6.35, 0.75, 0.080, 62000, 76000, s + 55, fault_strength=0.78, cleave_planes=11, variant="scree", n_blocks=7),
+        _RockSpec("Raw_Rock_Scree_02", 2.2, 5.08, 0.60, 0.062, 54000, 66000, s + 66, fault_strength=0.78, cleave_planes=11, variant="scree", n_blocks=6),
+        _RockSpec("Raw_Debris_GroundStone_01", 0.56, 0.92, 0.17, 0.025, 20500, 24000, s + 88, is_boulder=True, fault_strength=0.65, cleave_planes=10, variant="ground_stone", subdir="Debris"),
+    )
+    for spec in rock_specs:
+        _build_rock_from_spec(spec)
     _build_fallen_log_sculpt(seed=s + 77)
-    _build_ground_stone_sculpt(seed=s + 88)
     _build_cobble_scatter_sculpt(seed=s + 99)
     return 0
 
