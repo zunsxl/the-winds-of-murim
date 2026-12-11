@@ -13,7 +13,11 @@ Contract (docs/specs/v0.1.5-technical-spec.md, ART-002, ARCH-003):
         * WaterMask.R = smooth shoreline/bank fade (0.0 outer skirt -> 1.0 wet interior & open pool mouths).
         * WaterMask.G = true shallow-to-deep depth against T_HomeValley_H16.png (highlighting shallow 18-55 cm
           inner convex cobble point-bars vs deep 1.95-2.25 m outer cut-banks & thalweg).
-        * WaterMask.B = 1.0 on upper NE springhead cascades & narrow riffle constrictions, calming in the pool.
+        * WaterMask.B = organic multi-octave longitudinal + lateral perturbed cascade/riffle weight
+          (peaking ~0.68-0.85 in broken NE springhead plunge tongues X >= +535 m and narrow steep-drop
+          eddies, tapering to 0 along banks, <= 0.28 across X < +350 m with zero bank-to-bank bars).
+        * Monotonic metric Wrap UV0 (U = across-channel meters / 24 m, V = arc-length meters / 24 m)
+          with seamless rigid-projected NE springhead cap UVs (~1:1 aspect ratio, zero seam jumps).
         * 0 interior terrain pokes and 100% in-bounds outer dry-bank skirts tucked >= 200 cm underground.
   - Staging/Meshes/Water/SM_NaturalPool_01.fbx:
       <= 9,000 tris, Height 2.0 m +-10%, Radius <= 92.0 m,
@@ -56,6 +60,45 @@ from terrain_spline import (
     smoothstep as smoothstep_f,
     springhead_pocket_norm_radius,
 )
+
+
+def _hash2d(ix: int, iy: int, seed: int) -> float:
+    """Deterministic 2D lattice hash in [0.0, 1.0] (pure stdlib)."""
+    n = (ix * 374761393 + iy * 668265263 + seed * 1442695041) & 0xFFFFFFFF
+    n = ((n ^ (n >> 13)) * 1274126177) & 0xFFFFFFFF
+    n = n ^ (n >> 16)
+    return (n & 0xFFFFFF) / float(0xFFFFFF)
+
+
+def _value_noise2d(x: float, y: float, seed: int) -> float:
+    """Smooth C1 bicubic Hermite 2D value noise in [0.0, 1.0]."""
+    ix = math.floor(x)
+    iy = math.floor(y)
+    fx = x - ix
+    fy = y - iy
+    ux = fx * fx * (3.0 - 2.0 * fx)
+    uy = fy * fy * (3.0 - 2.0 * fy)
+    v00 = _hash2d(ix, iy, seed)
+    v10 = _hash2d(ix + 1, iy, seed)
+    v01 = _hash2d(ix, iy + 1, seed)
+    v11 = _hash2d(ix + 1, iy + 1, seed)
+    top = v00 + (v10 - v00) * ux
+    bot = v01 + (v11 - v01) * ux
+    return top + (bot - top) * uy
+
+
+def _fbm2d(x: float, y: float, seed: int, octaves: int = 3) -> float:
+    """Normalized multi-octave organic fBm in [0.0, 1.0]."""
+    amp = 0.5
+    freq = 1.0
+    total = 0.0
+    norm = 0.0
+    for oct_i in range(octaves):
+        total += amp * _value_noise2d(x * freq, y * freq, seed + oct_i * 7919)
+        norm += amp
+        freq *= 2.03
+        amp *= 0.5
+    return total / max(norm, 1e-6)
 
 
 def load_h16_meters(h16_path: Path, vars_cfg: dict) -> Optional[Tuple[int, List[float]]]:
@@ -393,8 +436,11 @@ def build_stream_ribbon(
     ]
 
     rows: List[List[bmesh.types.BMVert]] = []
-    row_s_vals: List[float] = []
-    vert_meta: Dict[Tuple[int, int, int], Tuple[float, float, float, float, float, bool]] = {}
+    row_uvs: List[List[Tuple[float, float]]] = []
+    # Metric Wrap UV scale: 1 UV tile = 24 m across channel (U) and 24 m along cumulative arc-length (V)
+    uv_tile_scale_m = 24.0
+    uv_inv_scale = 1.0 / uv_tile_scale_m
+    vert_meta: Dict[Tuple[int, int, int], Tuple[float, float, float, float, float, bool, float, float, float]] = {}
 
     interior_pokes = 0
     interior_min_clearance_cm = 1e9
@@ -408,11 +454,16 @@ def build_stream_ribbon(
         return (int(round(x_m * 100.0)), int(round(y_m * 100.0)), int(round(z_m * 100.0)))
 
     # 1. Prepend NE Springhead Grotto Cap rows (tucked 2.5 m inside the +585 m pocket walls)
+    # Cap UVs project rigidly onto Row 0's orthogonal (R, T) metric frame so U/V match Row 0 to machine precision
+    # with exact 1.0:1 UV aspect ratio and zero seam jump.
+    ch0_x, ch0_y = ch0["x"], ch0["y"]
+    ch0_rx, ch0_ry = ch0["rx"], ch0["ry"]
+    ch0_tx, ch0_ty = ch0["tx"], ch0["ty"]
     for t_cap in cap_t_levels:
         is_outer_cap_row = t_cap >= 0.99
-        row_s_vals.append(-t_cap * (up_semi + cap_tuck_m))
         row: List[bmesh.types.BMVert] = []
-        for j, (_frac_w, _extra_m, is_interior, is_skirt) in enumerate(cross_profile):
+        r_uv: List[Tuple[float, float]] = []
+        for j, (frac_w, _extra_m, is_interior, is_skirt) in enumerate(cross_profile):
             rx0, ry0 = row0_pts[j]
             rx1, ry1 = cap_rim_pts[j]
             # Slight radial ease keeps inner cap quads well-proportioned and convex
@@ -438,22 +489,34 @@ def build_stream_ribbon(
                     if tz > vz_w:
                         skirt_tucked_count += 1
 
+            dx_c = vx_w - ch0_x
+            dy_c = vy_w - ch0_y
+            u_cap_m = dx_c * ch0_rx + dy_c * ch0_ry
+            v_cap_m = dx_c * ch0_tx + dy_c * ch0_ty
+            r_uv.append((u_cap_m * uv_inv_scale, v_cap_m * uv_inv_scale))
+
             vx_local = vx_w - cx
             vy_local = vy_w - cy
             vz_local = max(0.0, vz_w - z_min)
             v = bm.verts.new(Vector((vx_local, vy_local, vz_local)))
-            # Approximate signed distance to pocket shoreline for smooth WaterMask.R & cascade WaterMask.B = 1.0
+            # Approximate signed distance to pocket shoreline for smooth WaterMask.R & radial plunge taper
             d_cap_signed = (d_sp - 1.0) * lat_semi
+            u_norm_j = j / float(cross_samples - 1)
+            lat_frac_cap = min(1.2, d_sp) * (1.0 if frac_w >= 0.0 else -1.0)
             vert_meta[_quant_key(vx_local, vy_local, vz_local)] = (
                 vz_surf,
                 d_cap_signed,
-                0.0,  # s = 0 (springhead cascade)
-                0.20,  # steep springhead cascade slope
-                -0.15,  # narrow springhead throat
+                v_cap_m,  # continuous negative arc-length upstream of s=0
+                0.22,     # steep springhead plunge slope
+                -0.10,    # narrow springhead throat
                 True,
+                u_norm_j,
+                lat_frac_cap,
+                u_cap_m,
             )
             row.append(v)
         rows.append(row)
+        row_uvs.append(r_uv)
 
     # 2. Main uncropped [-1260, +585] m meandering channel rows
     for i, sample in enumerate(channel):
@@ -476,8 +539,9 @@ def build_stream_ribbon(
         # Near row 0..6, smoothly release the NE grotto pocket right/left widening back to normal perturbed channel width
         grotto_skirt_blend = 1.0 - smoothstep_f(0.0, 6.0, float(i))
 
-        row_s_vals.append(s_m)
         row = []
+        r_uv = []
+        v_arc = s_m * uv_inv_scale
         for j, (frac_w, extra_m, is_interior, is_skirt) in enumerate(cross_profile):
             w_raw_side = (w_right + 2.6 * grotto_skirt_blend) if frac_w >= 0.0 else (w_left + 0.6 * grotto_skirt_blend)
             w_side = w_raw_side * pool_narrow
@@ -490,6 +554,7 @@ def build_stream_ribbon(
             lat_off = frac_w * w_side + extra_eff
             vx_w = wx + rx * lat_off
             vy_w = wy + ry * lat_off
+            r_uv.append((lat_off * uv_inv_scale, v_arc))
 
             # Coplanar 4.000 m leveling and smooth -0.22 m submersion underneath flared SM_NaturalPool_01
             pr_v = pool_norm_radius(vx_w, vy_w, pool_cfg)
@@ -529,6 +594,8 @@ def build_stream_ribbon(
             vy_local = vy_w - cy
             vz_local = max(0.0, vz_w - z_min)
             v = bm.verts.new(Vector((vx_local, vy_local, vz_local)))
+            u_norm_j = j / float(cross_samples - 1)
+            lat_frac_v = 1.15 * (1.0 if frac_w >= 0.0 else -1.0) if is_skirt else frac_w
             vert_meta[_quant_key(vx_local, vy_local, vz_local)] = (
                 vz_surf,
                 d_water_est,
@@ -536,50 +603,77 @@ def build_stream_ribbon(
                 slope_here,
                 dw_mean,
                 False,
+                u_norm_j,
+                lat_frac_v,
+                lat_off,
             )
             row.append(v)
         rows.append(row)
+        row_uvs.append(r_uv)
 
-    # Wrap spline UVs: U across channel width [0.01, 0.99], V along cumulative arc-length (1 tile per 24 m)
+    # Monotonic metric Wrap spline UVs:
+    #   U = across-channel signed offset in meters / 24.0 m
+    #   V = cumulative arc-length in meters / 24.0 m
+    # Strictly monotonic across every ring and along the spline with zero sudden UV jumps or aspect pinching.
     n_rows = len(rows)
-    u_fracs = [0.01 + 0.98 * (j / float(cross_samples - 1)) for j in range(cross_samples)]
-    uv_v_scale = 1.0 / 24.0
     for i in range(n_rows - 1):
-        v0 = row_s_vals[i] * uv_v_scale
-        v1 = row_s_vals[i + 1] * uv_v_scale
         for j in range(cross_samples - 1):
-            u0 = u_fracs[j]
-            u1 = u_fracs[j + 1]
             va, vb, vc, vd = rows[i][j], rows[i][j + 1], rows[i + 1][j + 1], rows[i + 1][j]
+            uva, uvb, uvc, uvd = row_uvs[i][j], row_uvs[i][j + 1], row_uvs[i + 1][j + 1], row_uvs[i + 1][j]
             n_check = (vb.co - va.co).cross(vd.co - va.co)
             quad = (va, vb, vc, vd) if n_check.z >= 0.0 else (va, vd, vc, vb)
-            uvs = [(u0, v0), (u1, v0), (u1, v1), (u0, v1)] if n_check.z >= 0.0 else [(u0, v0), (u0, v1), (u1, v1), (u1, v0)]
+            uvs = [uva, uvb, uvc, uvd] if n_check.z >= 0.0 else [uva, uvd, uvc, uvb]
             f = bm.faces.new(quad)
             f[tag_layer] = 0
             for loop, uv in zip(f.loops, uvs):
                 loop[uv_layer].uv = uv
 
-    # ART-002 v0.1.5 WaterMask encoding:
+    # ART-002 v0.1.5 REM1 WaterMask encoding (AR1-P0-01 / VR1-P0-01):
     #   R = smooth bank/shoreline tuck fade (0.0 buried outer skirt -> 1.0 wet interior & open pool mouths)
     #   G = true shallow-to-deep depth against T_HomeValley_H16.png (0.0 shallow cobble point-bar -> 1.0 deep 2.0 m thalweg)
-    #   B = cascade/riffle whitewater & wake weight (1.0 on upper NE springhead cascades & narrow riffle constrictions,
-    #       calming in the Natural Pool basin)
-    def water_mask_color(co_m: Vector, uv: Tuple[float, float], _tag: int):
+    #   B = organic multi-octave longitudinal + lateral perturbed cascade/riffle whitewater weight:
+    #       * Peaks naturally (~0.68-0.85, tapering to 0 along banks) ONLY in broken NE springhead plunge
+    #         tongues (X >= +535 m) and narrow staggered upper-brook steep-drop eddies (X in [+350, +535) m)
+    #       * Subtle & organically broken (0.00-0.28 max) along mid/lower stream (X < +350 m), calming in pool
+    #       * ZERO rectangular bank-to-bank crosswalk bars and ZERO solid B=1.0 edge-to-edge sheets!
+    meta_misses = 0
+
+    def _lookup_meta(x_m: float, y_m: float, z_m: float):
+        kx, ky, kz = _quant_key(x_m, y_m, z_m)
+        hit = vert_meta.get((kx, ky, kz))
+        if hit is not None:
+            return hit
+        # Blender Mesh stores coordinates in float32 (cm), which can shift +-1 cm at large world offsets (~900 m)
+        for dx in (0, -1, 1):
+            for dy in (0, -1, 1):
+                for dz in (0, -1, 1):
+                    if dx == 0 and dy == 0 and dz == 0:
+                        continue
+                    cand = vert_meta.get((kx + dx, ky + dy, kz + dz))
+                    if cand is not None:
+                        return cand
+        return None
+
+    def water_mask_color(co_m: Vector, _uv: Tuple[float, float], _tag: int):
+        nonlocal meta_misses
         wx_w = cx + co_m.x
         wy_w = cy + co_m.y
-        meta = vert_meta.get(_quant_key(co_m.x, co_m.y, co_m.z))
+        meta = _lookup_meta(co_m.x, co_m.y, co_m.z)
         if meta is not None:
-            vz_surf, d_water_est, s_m, slope_here, dw_mean, is_cap = meta
+            vz_surf, d_water_est, s_m, slope_here, dw_mean, is_cap, u_norm, lat_frac, lat_off = meta
         else:
+            meta_misses += 1
             vz_surf = z_min + co_m.z
             d_water_est = -1.0
             s_m = 500.0
             slope_here = 0.01
             dw_mean = 0.0
             is_cap = False
+            u_norm = 0.5
+            lat_frac = 0.0
+            lat_off = 0.0
 
         # R: bank tuck fade from signed shoreline distance (0 at buried outer skirt, 1 across wet interior)
-        u_norm = max(0.0, min(1.0, (uv[0] - 0.01) / 0.98))
         edge_dist = 1.0 - abs(u_norm * 2.0 - 1.0)
         t_bank_uv = smoothstep_f(0.04, 0.40, edge_dist)
         t_bank_sdf = smoothstep_f(-1.2, 2.8, -d_water_est)
@@ -599,28 +693,57 @@ def build_stream_ribbon(
         else:
             depth_01 = smoothstep_f(0.08, 0.55, edge_dist)
 
-        # B: 1.0 on upper NE springhead cascades & narrow riffle constrictions; calm in Natural Pool
+        # B: Domain-warped multi-octave organic longitudinal + lateral cascade/riffle field (ZERO straight stripes!)
+        # Stretch 3-octave fBm (natural ~[0.24, 0.76] distribution) to full [0.0, 1.0] dynamic range.
+        n_warp_01 = smoothstep_f(0.24, 0.76, _fbm2d(wx_w / 38.0 + 3.1, wy_w / 38.0 - 5.7, seed + 101, octaves=3))
+        n_warp_lat_01 = smoothstep_f(0.24, 0.76, _fbm2d(wx_w / 26.0 - 9.4, wy_w / 26.0 + 4.2, seed + 211, octaves=3))
+        s_warped = s_m + 24.0 * (n_warp_01 - 0.5)
+        lat_warped = lat_off + 3.4 * (n_warp_lat_01 - 0.5)
+
+        # Elongated flow-aligned braids + staggered oblique eddies (diagonal to spline rings)
+        n_braid_raw = _fbm2d(s_warped / 24.0 + 0.38 * lat_warped / 4.5, lat_warped / 3.8, seed + 307, octaves=3)
+        n_braid_01 = smoothstep_f(0.26, 0.74, n_braid_raw)
+        n_eddy_flow = _fbm2d(s_warped / 22.0 - 0.45 * lat_warped / 4.2, lat_warped / 4.8 + 7.3, seed + 409, octaves=3)
+        n_eddy_world = _fbm2d(wx_w / 20.0 + 13.7, wy_w / 20.0 - 8.9, seed + 521, octaves=3)
+        n_eddy = 0.62 * n_eddy_flow + 0.38 * n_eddy_world
+
+        # Smooth organic bank taper -> strictly 0.0 along banks & buried skirts (never edge-to-edge!)
+        abs_lat_eff = abs(lat_frac) + 0.14 * (n_warp_lat_01 - 0.5)
+        center_taper = 1.0 - smoothstep_f(0.46, 0.92, abs_lat_eff)
+        interior_gate = smoothstep_f(0.08, 0.38, t_bank)
+        bank_taper = center_taper * interior_gate
+
+        # Zone 1: Immediate NE springhead plunge/cascade tongues (X >= +535 m, diagonally feathered tail)
+        # Peaks naturally at ~0.70-0.84 in broken central plunge threads (~20-30% of plunge interior),
+        # tapering smoothly to 0 along grotto walls/banks (NEVER a solid 1.0 sheet!).
+        x_plunge_eff = wx_w + 10.0 * (n_warp_01 - 0.5)
+        plunge_env = smoothstep_f(528.0, 554.0, x_plunge_eff)
+        plunge_threads = 0.42 + 0.43 * smoothstep_f(0.18, 0.78, n_braid_01)
+        plunge_b = plunge_env * plunge_threads * bank_taper
+
+        # Zone 2: Upper mountain brook narrow broken steep-drop eddies (X in [+350, +535) m)
+        # Diagonally feathered to reach exactly 0.0 before X = +350 m so mid-valley stays <= 0.28 everywhere!
+        x_upper_eff = wx_w - 20.0 * (1.0 - n_warp_01)
+        upper_env = smoothstep_f(350.0, 435.0, x_upper_eff)
+        steep_drop = smoothstep_f(0.14, 0.28, slope_here)
+        eddy_pockets = smoothstep_f(0.42, 0.68, n_eddy)
+        upper_brook_b = upper_env * (0.12 + (0.44 + 0.24 * steep_drop) * eddy_pockets) * bank_taper
+
+        # Zone 3: Mid-valley & lower stream (X < +350 m -> -1260 m): subtle, organically broken <= 0.28 max
+        # Zero bank-to-bank bars; gently attenuates inside the calm Natural Pool basin.
         pool_calm = 1.0 - smoothstep_f(0.85, 1.45, pr_v)
+        constrict_soft = smoothstep_f(-0.02, -0.22, dw_mean)
+        slope_soft = smoothstep_f(0.010, 0.080, slope_here)
+        mid_eddy = smoothstep_f(0.36, 0.72, n_eddy) * (0.50 + 0.50 * n_braid_01)
+        mid_raw = (
+            0.03
+            + 0.16 * mid_eddy
+            + (0.055 * constrict_soft + 0.045 * slope_soft) * mid_eddy
+        ) * (1.0 - 0.72 * pool_calm)
+        mid_valley_b = min(0.28, mid_raw * bank_taper)
 
-        # Upper springhead grotto & steep mountain brook cascade (X >= +280 m / Z >= 42 m / s <= 420 m)
-        cascade_w = max(
-            1.0 if is_cap else 0.0,
-            smoothstep_f(32.0, 58.0, vz_surf),
-            smoothstep_f(0.06, 0.14, slope_here),
-        )
-        # Narrow riffle constrictions along mid/lower meandering channel (negative width modulation + shallow bars)
-        constrict_w = smoothstep_f(-0.04, -0.18, dw_mean)
-        riffle_tex = 0.5 + 0.5 * math.sin(s_m * 0.075 + 0.6)
-        mid_riffle = (0.28 + 0.52 * constrict_w + 0.24 * constrict_w * riffle_tex + 0.22 * smoothstep_f(0.012, 0.055, slope_here))
-
-        raw_b = max(cascade_w, mid_riffle) * (1.0 - 0.78 * pool_calm)
-        # Keep WaterMask.B = 1.0 across wet upper springhead cascades & peak riffle constrictions
-        interior_gate = smoothstep_f(0.05, 0.30, t_bank)
-        wake_b = max(0.0, min(1.0, raw_b * interior_gate))
-        if (is_cap or vz_surf >= 58.0) and t_bank >= 0.30:
-            wake_b = 1.0
-        elif constrict_w >= 0.75 and t_bank >= 0.45 and pool_calm < 0.2:
-            wake_b = 1.0
+        wake_b = max(plunge_b, upper_brook_b, mid_valley_b)
+        wake_b = max(0.0, min(0.85, wake_b))
 
         return (t_bank, depth_01, wake_b, 1.0)
 
@@ -641,9 +764,28 @@ def build_stream_ribbon(
     min_x_w = cx + min(v[0] for v in verts_m)
     max_x_w = cx + max(v[0] for v in verts_m)
 
-    # Verify WaterMask.B reaches 1.0 on upper springhead cascades & riffle constrictions
+    # Verify organic WaterMask.B contract (AR1-P0-01 / VR1-P0-01):
+    #   - Peaks naturally in [0.65, 0.88] inside NE springhead plunge zone (X >= +535 m), never solid 1.0 blanket
+    #   - Strictly <= 0.28 across entire mid/lower valley (X < +350 m) with zero crosswalk bars
     cattr = mesh.color_attributes["WaterMask"]
-    max_b = max(float(c.color[2]) for c in cattr.data)
+    all_b = [float(c.color[2]) for c in cattr.data]
+    max_b = max(all_b)
+    pct_b_solid = sum(1 for b in all_b if b >= 0.95) / float(max(1, len(all_b))) * 100.0
+    spring_b_vals = []
+    mid_b_vals = []
+    for poly in mesh.polygons:
+        for li in poly.loop_indices:
+            vi = mesh.loops[li].vertex_index
+            wx_v = cx + verts_m[vi][0]
+            bv = float(cattr.data[li].color[2])
+            if wx_v >= 535.0:
+                spring_b_vals.append(bv)
+            elif wx_v < 350.0:
+                mid_b_vals.append(bv)
+    max_b_spring = max(spring_b_vals) if spring_b_vals else 0.0
+    mean_b_spring = (sum(spring_b_vals) / float(len(spring_b_vals))) if spring_b_vals else 0.0
+    max_b_mid = max(mid_b_vals) if mid_b_vals else 0.0
+    mean_b_mid = (sum(mid_b_vals) / float(len(mid_b_vals))) if mid_b_vals else 0.0
 
     print(
         f"[ART-002] SM_StreamRibbon_01: {tri_count} tris, height={max_z_m:.2f} m (min_z={min_z_m:.3f} m), "
@@ -651,7 +793,9 @@ def build_stream_ribbon(
         f"pivot=({cx:.1f}, {cy:.1f}, {z_min:.2f}) m, "
         f"interior_pokes={interior_pokes}, min_interior_clearance={interior_min_clearance_cm:.1f} cm, "
         f"skirts_tucked={skirt_tucked_count}/{skirt_total}, cap_rim_tucked={cap_rim_tucked}/{cap_rim_total}, "
-        f"WaterMask.B_max={max_b:.3f}"
+        f"meta_misses={meta_misses}, "
+        f"WaterMask.B: max={max_b:.3f}, spring(X>=535)={mean_b_spring:.3f}/{max_b_spring:.3f}, "
+        f"mid(X<350)={mean_b_mid:.3f}/{max_b_mid:.3f}, solid>=0.95={pct_b_solid:.2f}%"
     )
     assert tri_count <= 24000, f"SM_StreamRibbon_01 exceeded 24,000 tris: {tri_count}"
     assert 126.0 <= max_z_m <= 154.0, f"SM_StreamRibbon_01 height {max_z_m:.2f} m outside 140.0 m +-10%"
@@ -663,7 +807,16 @@ def build_stream_ribbon(
     assert cap_rim_total > 0 and cap_rim_tucked == cap_rim_total, (
         f"SM_StreamRibbon_01 NE springhead cap rim not 100% tucked underground: {cap_rim_tucked}/{cap_rim_total}"
     )
-    assert max_b >= 0.99, f"SM_StreamRibbon_01 WaterMask.B failed to reach 1.0 on cascades/riffles (max={max_b:.3f})"
+    assert meta_misses == 0, f"SM_StreamRibbon_01 had {meta_misses} vert_meta lookup miss(es)!"
+    assert 0.65 <= max_b_spring <= 0.88, (
+        f"SM_StreamRibbon_01 springhead WaterMask.B peak {max_b_spring:.3f} outside organic [0.65, 0.88] range"
+    )
+    assert max_b <= 0.88 and pct_b_solid == 0.0, (
+        f"SM_StreamRibbon_01 WaterMask.B must never form a solid 1.0 sheet (max={max_b:.3f}, solid={pct_b_solid:.2f}%)"
+    )
+    assert max_b_mid <= 0.285, (
+        f"SM_StreamRibbon_01 mid-valley (X<350m) WaterMask.B max {max_b_mid:.3f} exceeds 0.28 ceiling!"
+    )
     export_ue5_fbx(output_path)
 
 
@@ -862,9 +1015,10 @@ def build_natural_pool(
         else:
             depth_01 = max(0.0, min(1.0, 1.0 - smoothstep_f(0.55, 0.99, sdf["pool_r"])))
 
-        # Soft NE inlet current plume near (-264, +174) tapering into calm pool
+        # Soft organic NE inlet current plume near (-264, +174) harmonized with mid-valley SM_StreamRibbon_01 (<= 0.24)
         inlet_d = math.hypot(wx_w - (-264.0), wy_w - 174.0)
-        inlet_foam = (1.0 - smoothstep_f(14.0, 56.0, inlet_d)) * shore_fade * 0.72
+        n_pool = _fbm2d(wx_w / 24.0 + 5.1, wy_w / 24.0 - 3.7, seed + 613, octaves=3)
+        inlet_foam = (1.0 - smoothstep_f(12.0, 54.0, inlet_d)) * shore_fade * (0.08 + 0.16 * n_pool)
         return (shore_fade, depth_01, inlet_foam, 1.0)
 
     obj = finalize_render_mesh(
