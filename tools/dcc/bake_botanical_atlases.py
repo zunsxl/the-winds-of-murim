@@ -525,6 +525,24 @@ def _run_blender() -> int:
                 for lp, tv in zip(f.loops, (t0, t0, t1, t1)):
                     lp[attr_layer] = (tv, 0.5, 0.0, 1.0)
 
+    def _leaf_basis(direction: Vector, pitch_deg: float, roll_deg: float) -> Tuple[Vector, Vector, Vector]:
+        """Compute orthonormal (fwd, right, up) basis for a pitched/rolled 3D leaf or petal."""
+        fwd_xy = Vector((direction.x, direction.y, 0.0))
+        if fwd_xy.length < 1e-6:
+            fwd_xy = Vector((0.0, 1.0, 0.0))
+        fwd_xy.normalize()
+        right0 = Vector((fwd_xy.y, -fwd_xy.x, 0.0)).normalized()
+        p_rad = math.radians(pitch_deg)
+        fwd = (fwd_xy * math.cos(p_rad) + Vector((0.0, 0.0, 1.0)) * math.sin(p_rad)).normalized()
+        up0 = right0.cross(fwd).normalized()
+        if up0.z < 0.0:
+            right0 = -right0
+            up0 = -up0
+        r_rad = math.radians(roll_deg)
+        right = (right0 * math.cos(r_rad) + up0 * math.sin(r_rad)).normalized()
+        up = right.cross(fwd).normalized()
+        return fwd, right, up
+
     def _add_sculpted_leaf(
         bm: bmesh.types.BMesh,
         attr_layer,
@@ -543,20 +561,7 @@ def _run_blender() -> int:
         rounded_tip: bool = False,
     ) -> None:
         """Build a 3D curved botanical leaf/lance/petal with central V-fold midrib & 3D camber."""
-        fwd_xy = Vector((direction.x, direction.y, 0.0))
-        if fwd_xy.length < 1e-6:
-            fwd_xy = Vector((0.0, 1.0, 0.0))
-        fwd_xy.normalize()
-        right0 = Vector((fwd_xy.y, -fwd_xy.x, 0.0)).normalized()
-        p_rad = math.radians(pitch_deg)
-        fwd = (fwd_xy * math.cos(p_rad) + Vector((0.0, 0.0, 1.0)) * math.sin(p_rad)).normalized()
-        up0 = right0.cross(fwd).normalized()
-        if up0.z < 0.0:
-            right0 = -right0
-            up0 = -up0
-        r_rad = math.radians(roll_deg)
-        right = (right0 * math.cos(r_rad) + up0 * math.sin(r_rad)).normalized()
-        up = right.cross(fwd).normalized()
+        fwd, right, up = _leaf_basis(direction, pitch_deg, roll_deg)
 
         rows: List[Tuple[bmesh.types.BMVert, bmesh.types.BMVert, bmesh.types.BMVert]] = []
         v_base = bm.verts.new(base_pos)
@@ -601,6 +606,72 @@ def _run_blender() -> int:
         _add_face((rows[-1][0], rows[-1][1], v_tip), (t_last, t_last, 1.0))
         _add_face((rows[-1][1], rows[-1][2], v_tip), (t_last, t_last, 1.0))
 
+    def _add_rounded_petal(
+        bm: bmesh.types.BMesh,
+        attr_layer,
+        base_pos: Vector,
+        direction: Vector,
+        length: float,
+        width: float,
+        mat_idx: int,
+        cup_z: float = 0.018,
+        pitch_deg: float = 28.0,
+        roll_deg: float = 0.0,
+        var_g: float = 0.5,
+    ) -> None:
+        """Build a soft, organically rounded obovate 3D flower petal with a multi-vertex semicircular apex.
+
+        Eliminates sharp pointed origami-starfish petal tips on peach blossoms and wildflowers.
+        """
+        fwd, right, up = _leaf_basis(direction, pitch_deg, roll_deg)
+
+        # Soft obovate petal profile (narrow base claw -> broad full rounded belly -> semicircular tip)
+        # 5 cross-columns per ring (far-left, mid-left, center, mid-right, far-right) for smooth cupped roundness
+        ring_specs = (
+            (0.08, 0.24, 0.00),
+            (0.28, 0.62, 0.25),
+            (0.52, 0.94, 0.55),
+            (0.74, 1.00, 0.80),
+            (0.90, 0.78, 0.92),
+            (0.98, 0.42, 0.96),
+        )
+        col_u = (-1.0, -0.52, 0.0, 0.52, 1.0)
+        v_base = bm.verts.new(base_pos)
+        rows: List[List[bmesh.types.BMVert]] = []
+        for t_len, w_fac, cup_fac in ring_specs:
+            hw = 0.5 * width * w_fac
+            row = []
+            for cu in col_u:
+                # Semicircular rounding pushes outer edges slightly back near the petal apex
+                apex_back = (1.0 - math.sqrt(max(0.0, 1.0 - 0.85 * cu * cu))) * (0.14 * length * (t_len ** 2.0))
+                local_t = max(0.04, t_len - apex_back / max(length, 1e-4))
+                # Gentle 3D bowl cupping (edges lift softly upward relative to midrib)
+                z_bowl = cup_z * (0.45 * cup_fac + 0.55 * (cu * cu) * w_fac)
+                pt = base_pos + fwd * (local_t * length) + right * (cu * hw) + up * z_bowl
+                row.append(bm.verts.new(pt))
+            rows.append(row)
+
+        def _face(vs, ts) -> None:
+            try:
+                f = bm.faces.new(vs)
+            except ValueError:
+                return
+            f.material_index = mat_idx
+            f.smooth = True
+            for lp, tv in zip(f.loops, ts):
+                lp[attr_layer] = (tv, var_g, 1.0, 1.0)
+
+        # Base fan into first ring
+        t0 = ring_specs[0][0]
+        for ci in range(len(col_u) - 1):
+            _face((v_base, rows[0][ci + 1], rows[0][ci]), (0.0, t0, t0))
+        # Quad strips through rounded body & semicircular tip
+        for ri in range(len(rows) - 1):
+            ta = ring_specs[ri][0]
+            tb = ring_specs[ri + 1][0]
+            for ci in range(len(col_u) - 1):
+                _face((rows[ri][ci], rows[ri][ci + 1], rows[ri + 1][ci + 1], rows[ri + 1][ci]), (ta, ta, tb, tb))
+
     def _add_blossom_3d(
         bm: bmesh.types.BMesh,
         attr_layer,
@@ -610,32 +681,31 @@ def _run_blender() -> int:
         stamen_mat: int,
         rng: random.Random,
         n_petals: int = 5,
-        tilt_deg: float = 34.0,
+        tilt_deg: float = 28.0,
     ) -> None:
-        """Build a 3D cupped flower blossom oriented toward the -35..-58 deg angled top-down camera."""
+        """Build a soft, rounded 3D cupped flower blossom oriented toward the -35..-58 deg camera."""
         az0 = rng.uniform(0.0, math.tau)
         for p_i in range(n_petals):
-            ang = az0 + p_i * (math.tau / float(n_petals)) + rng.uniform(-0.10, 0.10)
+            ang = az0 + p_i * (math.tau / float(n_petals)) + rng.uniform(-0.08, 0.08)
             p_dir = Vector((math.cos(ang), math.sin(ang), 0.0))
-            _add_sculpted_leaf(
+            p_w_scale = 0.72 if n_petals <= 5 else (0.48 if n_petals >= 8 else 0.68)
+            _add_rounded_petal(
                 bm,
                 attr_layer,
-                center + p_dir * (radius * 0.12),
+                center + p_dir * (radius * 0.12) + Vector((0, 0, (p_i % 2) * radius * 0.03)),
                 p_dir,
-                length=radius * rng.uniform(0.94, 1.10),
-                width=radius * (0.80 if n_petals <= 5 else 0.62),
+                length=radius * rng.uniform(0.92, 1.08),
+                width=radius * p_w_scale * rng.uniform(0.92, 1.06),
                 mat_idx=petal_mat,
-                arch_z=radius * 0.24,
-                v_fold=radius * 0.14,
-                pitch_deg=tilt_deg + rng.uniform(-8.0, 10.0),
-                roll_deg=rng.uniform(-10.0, 10.0),
-                segs=5,
-                profile_power=0.55,
+                cup_z=radius * 0.24,
+                pitch_deg=tilt_deg + rng.uniform(-7.0, 9.0),
+                roll_deg=rng.uniform(-9.0, 9.0),
                 var_g=rng.uniform(0.2, 0.85),
-                rounded_tip=True,
             )
-        # Sculpted golden stamen center dome
-        ret = bmesh.ops.create_icosphere(bm, subdivisions=1, radius=radius * 0.20, matrix=Matrix.Translation(center + Vector((0, 0, radius * 0.10))))
+        # Sculpted golden stamen center dome + subtle stamen dots
+        ret = bmesh.ops.create_icosphere(
+            bm, subdivisions=1, radius=radius * 0.17, matrix=Matrix.Translation(center + Vector((0, 0, radius * 0.14)))
+        )
         for v in ret["verts"]:
             for f in v.link_faces:
                 f.material_index = stamen_mat
@@ -801,112 +871,99 @@ def _run_blender() -> int:
         return mats
 
     def _build_deciduous_scene(bm: bmesh.types.BMesh, attr_layer, rng: random.Random) -> List[Dict[str, object]]:
-        """ART-003: 2x2 broad-leaf boughs (TL/TR/BL sunlit jade-olive; BR blush-pink Spring peach blossoms)."""
+        """ART-003: 2x2 broad-leaf boughs (TL/TR/BL sunlit jade-olive; BR soft rounded blush-pink peach blossoms)."""
         mats = [
             _create_pbr_bake_material("DecidTwig", "#4E3A2B", "#6B523E", roughness=0.86, transmission=0.0, ao_distance=0.18),
             _create_pbr_bake_material("DecidLeafA", "#3F6B33", "#689848", roughness=0.48, transmission=0.76, ao_distance=0.18),
             _create_pbr_bake_material("DecidLeafB", "#4B7A3B", "#78A954", roughness=0.45, transmission=0.82, ao_distance=0.18),
-            _create_pbr_bake_material("PeachPetal", "#DF9EB0", "#EFCBD4", roughness=0.46, transmission=0.86, ao_distance=0.15),
-            _create_pbr_bake_material("PeachStamen", "#C48C3B", "#DFB35B", roughness=0.62, transmission=0.25, ao_distance=0.12),
+            _create_pbr_bake_material("PeachPetalSoft", "#D68FA4", "#F4DCE3", roughness=0.44, transmission=0.86, ao_distance=0.14),
+            _create_pbr_bake_material("PeachStamen", "#C98D3A", "#E3B962", roughness=0.58, transmission=0.25, ao_distance=0.12),
+            _create_pbr_bake_material("PeachBud", "#C9758F", "#E6A8BC", roughness=0.48, transmission=0.76, ao_distance=0.12),
         ]
         quad_centers = ((-0.5, 0.5), (0.5, 0.5), (-0.5, -0.5), (0.5, -0.5))
         for q_idx, (qx, qy) in enumerate(quad_centers):
             is_blossom_quad = q_idx == 3  # BR = Spring Peach Blossom quadrant per ART_README.md §3.1
-            base = Vector((qx + rng.uniform(-0.07, 0.07), qy - 0.42, 0.03))
+            base = Vector((qx + rng.uniform(-0.08, 0.08), qy - 0.42, 0.03))
             spine = [
                 base,
-                Vector((qx + rng.uniform(-0.06, 0.06), qy - 0.16, 0.07)),
-                Vector((qx + rng.uniform(-0.06, 0.06), qy + 0.10, 0.11)),
-                Vector((qx + rng.uniform(-0.05, 0.05), qy + 0.32, 0.14)),
+                Vector((qx + rng.uniform(-0.09, 0.09), qy - 0.16, 0.07)),
+                Vector((qx + rng.uniform(-0.09, 0.09), qy + 0.10, 0.11)),
+                Vector((qx + rng.uniform(-0.08, 0.08), qy + 0.32, 0.14)),
             ]
-            _add_tube_3d(bm, attr_layer, spine, [0.014, 0.011, 0.008, 0.005], mat_idx=0, sides=7)
+            _add_tube_3d(bm, attr_layer, spine, [0.013, 0.010, 0.0075, 0.0048], mat_idx=0, sides=7)
 
             nodes: List[Tuple[Vector, float]] = [(spine[1], math.pi * 0.5), (spine[2], math.pi * 0.5), (spine[3], math.pi * 0.5)]
             sub_branches = (
-                (0, -1.08, 0.36),
-                (0, 1.06, 0.36),
-                (0, -0.45, 0.28),
-                (0, 0.45, 0.28),
-                (1, -0.94, 0.36),
-                (1, 0.92, 0.36),
-                (1, -0.42, 0.27),
-                (1, 0.42, 0.27),
-                (2, -0.76, 0.33),
-                (2, 0.74, 0.33),
+                (0, -1.04, 0.35),
+                (0, 1.02, 0.35),
+                (0, -0.44, 0.27),
+                (0, 0.48, 0.28),
+                (1, -0.92, 0.36),
+                (1, 0.90, 0.36),
+                (1, -0.40, 0.27),
+                (1, 0.42, 0.26),
+                (2, -0.78, 0.33),
+                (2, 0.72, 0.33),
                 (3, -0.54, 0.24),
-                (3, 0.52, 0.24),
+                (3, 0.50, 0.24),
             )
             for s_i, (a_i, ang_off, slen) in enumerate(sub_branches):
                 orig = spine[a_i]
-                az = math.pi * 0.5 + ang_off + rng.uniform(-0.09, 0.09)
+                az = math.pi * 0.5 + ang_off + rng.uniform(-0.14, 0.14)
                 s_dir = Vector((math.cos(az), math.sin(az), 0.0))
-                mid = orig + s_dir * (slen * 0.55) + Vector((0, 0, 0.022))
+                mid = orig + s_dir * (slen * 0.52) + Vector((rng.uniform(-0.02, 0.02), rng.uniform(-0.02, 0.02), 0.022))
                 tip = orig + s_dir * slen + Vector((0, 0, 0.04))
                 for p in (mid, tip):
                     p.x = max(qx - 0.37, min(qx + 0.37, p.x))
                     p.y = max(qy - 0.37, min(qy + 0.37, p.y))
-                _add_tube_3d(bm, attr_layer, [orig, mid, tip], [0.0075, 0.0052, 0.0036], mat_idx=0, sides=6)
+                _add_tube_3d(bm, attr_layer, [orig, mid, tip], [0.0068, 0.0048, 0.0032], mat_idx=0, sides=6)
                 nodes.append((mid, az))
                 nodes.append((tip, az))
 
             if is_blossom_quad:
-                # BR: Cupped 5-petal Spring peach blossoms + fine lanceolate peach-leaf rosettes (~34-40% fill, >=12% sky-gap)
+                # BR: Soft, rounded, organic 5-petal blush-pink peach blossoms clustered along delicate twigs!
+                # Zero origami starfish spikes; crisp inter-cluster sky-gap apertures (~34-40% fill).
                 for n_i, (npos, naz) in enumerate(nodes):
-                    if n_i % 2 == 0 or n_i < 10:
-                        off_ang = naz + (0.55 if n_i % 2 == 0 else -0.55)
-                        b_center = npos + Vector((math.cos(off_ang) * 0.026, math.sin(off_ang) * 0.026, 0.022))
+                    n_blooms = 2 if (n_i % 3 == 0) else (1 if (n_i % 2 == 0 or n_i < 12) else 0)
+                    for b_k in range(n_blooms):
+                        off_ang = naz + (0.62 if (n_i + b_k) % 2 == 0 else -0.62) + rng.uniform(-0.25, 0.25)
+                        off_d = rng.uniform(0.022, 0.052) if b_k == 0 else rng.uniform(0.050, 0.088)
+                        # Lift blossoms cleanly above leaf plane so green leaves never poke through pink petals
+                        b_center = npos + Vector((math.cos(off_ang) * off_d, math.sin(off_ang) * off_d, 0.048 + b_k * 0.014))
                         b_center.x = max(qx - 0.37, min(qx + 0.37, b_center.x))
                         b_center.y = max(qy - 0.37, min(qy + 0.37, b_center.y))
-                        # Delicate 5-petal cupped peach flower with crisp inter-petal apertures
-                        rad = rng.uniform(0.072, 0.092)
-                        az0 = rng.uniform(0.0, math.tau)
-                        for p_i in range(5):
-                            pang = az0 + p_i * (math.tau / 5.0) + rng.uniform(-0.08, 0.08)
-                            p_dir = Vector((math.cos(pang), math.sin(pang), 0.0))
-                            _add_sculpted_leaf(
-                                bm,
-                                attr_layer,
-                                b_center + p_dir * (rad * 0.16),
-                                p_dir,
-                                length=rad * rng.uniform(0.94, 1.08),
-                                width=rad * 0.58,
-                                mat_idx=3,
-                                arch_z=rad * 0.24,
-                                v_fold=rad * 0.14,
-                                pitch_deg=34.0 + rng.uniform(-8.0, 10.0),
-                                roll_deg=rng.uniform(-10.0, 10.0),
-                                segs=5,
-                                profile_power=0.52,
-                                var_g=rng.uniform(0.2, 0.85),
-                                rounded_tip=True,
-                            )
-                        ret = bmesh.ops.create_icosphere(
-                            bm, subdivisions=1, radius=rad * 0.19, matrix=Matrix.Translation(b_center + Vector((0, 0, rad * 0.10)))
-                        )
+                        rad = rng.uniform(0.058, 0.080) * (1.0 if b_k == 0 else 0.78)
+                        _add_blossom_3d(bm, attr_layer, b_center, rad, petal_mat=3, stamen_mat=4, rng=rng, n_petals=5, tilt_deg=24.0)
+                    # Occasional small plump pink peach flower bud tucked beside twig nodes
+                    if n_i % 3 == 1:
+                        bud_p = npos + Vector((math.cos(naz + 0.9) * 0.032, math.sin(naz + 0.9) * 0.032, 0.022))
+                        bud_p.x = max(qx - 0.39, min(qx + 0.39, bud_p.x))
+                        bud_p.y = max(qy - 0.39, min(qy + 0.39, bud_p.y))
+                        ret = bmesh.ops.create_icosphere(bm, subdivisions=1, radius=0.018, matrix=Matrix.Translation(bud_p))
                         for v in ret["verts"]:
                             for f in v.link_faces:
-                                f.material_index = 4
+                                f.material_index = 5
                                 f.smooth = True
                                 for lp in f.loops:
-                                    lp[attr_layer] = (0.5, 0.5, 0.3, 1.0)
-                    # Slender spring peach leaves fanned with crisp 10-18 px airy inter-leaf slits
-                    for li in range(5):
-                        lang = naz + (li - 2.0) * 0.42 + rng.uniform(-0.07, 0.07)
-                        llen = rng.uniform(0.110, 0.148)
+                                    lp[attr_layer] = (0.45, 0.5, 1.0, 1.0)
+                    # Delicate spring peach leaves scattered organically around blossoms
+                    for li in range(4):
+                        lang = naz + (li - 1.5) * 0.52 + rng.uniform(-0.18, 0.18)
+                        llen = rng.uniform(0.095, 0.132)
                         if abs((npos.x + math.cos(lang) * llen) - qx) > 0.455 or abs((npos.y + math.sin(lang) * llen) - qy) > 0.455:
                             llen *= 0.68
                         _add_sculpted_leaf(
                             bm,
                             attr_layer,
-                            npos + Vector((math.cos(lang) * 0.015, math.sin(lang) * 0.015, rng.uniform(-0.008, 0.010))),
+                            npos + Vector((math.cos(lang) * 0.014, math.sin(lang) * 0.014, rng.uniform(-0.008, 0.008))),
                             Vector((math.cos(lang), math.sin(lang), 0.0)),
                             length=llen,
-                            width=llen * 0.27,
+                            width=llen * 0.28,
                             mat_idx=2 if (li % 2 == 0) else 1,
                             arch_z=0.020,
-                            v_fold=0.009,
-                            pitch_deg=rng.uniform(22.0, 38.0),
-                            roll_deg=rng.uniform(-14.0, 14.0),
+                            v_fold=0.008,
+                            pitch_deg=rng.uniform(20.0, 36.0),
+                            roll_deg=rng.uniform(-16.0, 16.0),
                             segs=5,
                             profile_power=0.68,
                             var_g=rng.uniform(0.2, 0.8),
@@ -916,9 +973,9 @@ def _run_blender() -> int:
                 for n_i, (npos, naz) in enumerate(nodes):
                     n_leaves = 7 if n_i < 16 else 6
                     for li in range(n_leaves):
-                        ang = naz + (li - 0.5 * (n_leaves - 1)) * 0.44 + rng.uniform(-0.07, 0.07)
-                        llen = rng.uniform(0.114, 0.154)
-                        lw = llen * rng.uniform(0.29, 0.36)
+                        ang = naz + (li - 0.5 * (n_leaves - 1)) * 0.46 + rng.uniform(-0.14, 0.14)
+                        llen = rng.uniform(0.112, 0.152)
+                        lw = llen * rng.uniform(0.32, 0.40)
                         petiole = 0.014
                         if abs((npos.x + math.cos(ang) * (llen + petiole)) - qx) > 0.455 or abs((npos.y + math.sin(ang) * (llen + petiole)) - qy) > 0.455:
                             llen *= 0.70
@@ -932,134 +989,241 @@ def _run_blender() -> int:
                             width=lw,
                             mat_idx=2 if ((n_i + li) % 2 == 0) else 1,
                             arch_z=0.024,
-                            v_fold=0.011,
+                            v_fold=0.010,
                             pitch_deg=rng.uniform(20.0, 40.0),
                             roll_deg=rng.uniform(-18.0, 18.0),
-                            segs=5,
-                            profile_power=0.68,
-                            var_g=rng.uniform(0.15, 0.85),
-                        )
-        return mats
-
-    def _build_willow_scene(bm: bmesh.types.BMesh, attr_layer, rng: random.Random) -> List[Dict[str, object]]:
-        """ART-016: 4 top-anchored vertical hanging weeping-willow frond curtain strips [26%, 46%]."""
-        mats = [
-            _create_pbr_bake_material("WillowWand", "#5A5035", "#766946", roughness=0.78, transmission=0.0, ao_distance=0.14),
-            _create_pbr_bake_material("WillowLeafA", "#568535", "#7DAA49", roughness=0.44, transmission=0.82, ao_distance=0.15),
-            _create_pbr_bake_material("WillowLeafB", "#63943C", "#8EC055", roughness=0.40, transmission=0.88, ao_distance=0.15),
-        ]
-        strip_xs = (-0.75, -0.25, 0.25, 0.75)
-        for s_idx, sx in enumerate(strip_xs):
-            # 6 slender cascading willow wands per vertical strip hitting ~34-40% airy curtain fill
-            n_wands = 6
-            for w_i in range(n_wands):
-                x_off = sx + (w_i - 2.5) * 0.072 + rng.uniform(-0.012, 0.012)
-                y_bot = -0.92 + rng.uniform(0.0, 0.14)
-                sway_phase = rng.uniform(0.0, math.tau)
-                pts: List[Vector] = []
-                n_steps = 13
-                for k in range(n_steps):
-                    tk = k / float(n_steps - 1)
-                    wy = 0.96 + (y_bot - 0.96) * tk
-                    wx = x_off + math.sin(tk * math.pi * 1.4 + sway_phase) * 0.025
-                    wx = max(sx - 0.215, min(sx + 0.215, wx))
-                    wz = 0.07 + math.sin(tk * math.pi) * 0.05 + (w_i % 3) * 0.018
-                    pts.append(Vector((wx, wy, wz)))
-                _add_tube_3d(bm, attr_layer, pts, [0.0052 - 0.0026 * (k / 12.0) for k in range(n_steps)], mat_idx=0, sides=5)
-
-                # Cascading slender lanceolate hanging willow leaves along each wand
-                for k in range(1, n_steps):
-                    p0 = pts[k - 1]
-                    p1 = pts[k]
-                    for sub_i, sub in enumerate((0.25, 0.58, 0.90)):
-                        attach = p0.lerp(p1, sub)
-                        side = 1.0 if ((k + sub_i + w_i) % 2 == 0) else -1.0
-                        ang = -math.pi * 0.5 + side * rng.uniform(0.32, 0.68)
-                        llen = rng.uniform(0.135, 0.180)
-                        if abs((attach.x + math.cos(ang) * llen) - sx) > 0.232:
-                            ang = -math.pi * 0.5 + side * 0.18
-                        if attach.y + math.sin(ang) * llen < -0.96:
-                            llen *= 0.65
-                        _add_sculpted_leaf(
-                            bm,
-                            attr_layer,
-                            attach + Vector((0, 0, rng.uniform(-0.005, 0.012))),
-                            Vector((math.cos(ang), math.sin(ang), 0.0)),
-                            length=llen,
-                            width=rng.uniform(0.022, 0.030),
-                            mat_idx=2 if ((k + w_i + sub_i) % 2 == 0) else 1,
-                            arch_z=0.020,
-                            v_fold=0.007,
-                            pitch_deg=rng.uniform(22.0, 42.0),
-                            roll_deg=rng.uniform(-16.0, 16.0),
-                            segs=4,
+                            segs=6,
                             profile_power=0.62,
                             var_g=rng.uniform(0.15, 0.85),
                         )
         return mats
 
-    def _build_blossom_scene(bm: bmesh.types.BMesh, attr_layer, rng: random.Random) -> List[Dict[str, object]]:
-        """ART-006 / PB-04: Top-angled (-35..-58 deg) 2x2 wildflower & meadow blossom clusters [26%, 46%]."""
+    def _build_willow_scene(bm: bmesh.types.BMesh, attr_layer, rng: random.Random) -> List[Dict[str, object]]:
+        """ART-016 (REM1): 4 organic asymmetric hanging willow tendril strips with feathered tips (ZERO herringbone!)."""
+        # Natural sunlit Jiangnan willow jade-sage palette (avoiding harsh neon chartreuse!)
         mats = [
-            _create_pbr_bake_material("WildStem", "#486832", "#638942", roughness=0.62, transmission=0.20, ao_distance=0.14),
-            _create_pbr_bake_material("WildFoliage", "#426E34", "#6C9A4A", roughness=0.48, transmission=0.78, ao_distance=0.16),
-            _create_pbr_bake_material("DaisyCream", "#D2CBB8", "#E8E2D0", roughness=0.46, transmission=0.84, ao_distance=0.14),
-            _create_pbr_bake_material("ButtercupGold", "#C9A23D", "#E4C562", roughness=0.42, transmission=0.84, ao_distance=0.14),
-            _create_pbr_bake_material("AsterLilac", "#9685B8", "#B9AAD6", roughness=0.46, transmission=0.84, ao_distance=0.14),
-            _create_pbr_bake_material("BlushPetal", "#D8B0BC", "#ECCFD8", roughness=0.46, transmission=0.86, ao_distance=0.14),
+            _create_pbr_bake_material("WillowWand", "#554B34", "#706546", roughness=0.78, transmission=0.0, ao_distance=0.14),
+            _create_pbr_bake_material("WillowLeafA", "#467032", "#6A9445", roughness=0.45, transmission=0.80, ao_distance=0.14),
+            _create_pbr_bake_material("WillowLeafB", "#527E3A", "#7DA852", roughness=0.41, transmission=0.86, ao_distance=0.14),
+            _create_pbr_bake_material("WillowTip", "#5E8B42", "#8AB45E", roughness=0.39, transmission=0.90, ao_distance=0.14),
+        ]
+        strip_xs = (-0.75, -0.25, 0.25, 0.75)
+
+        def _populate_willow_tendril(
+            pts: List[Vector],
+            sx: float,
+            r_top: float,
+            r_bot: float,
+            leaf_step_lo: float,
+            leaf_step_hi: float,
+            len_scale: float,
+            is_sub: bool = False,
+        ) -> None:
+            n_pts = len(pts)
+            rads = [r_top + (r_bot - r_top) * (k / float(max(1, n_pts - 1))) for k in range(n_pts)]
+            _add_tube_3d(bm, attr_layer, pts, rads, mat_idx=0, sides=5)
+
+            # Walk cumulative arc length with randomized organic spacing (ZERO rhythmic herringbone pairs!)
+            arc_lens = [0.0]
+            for k in range(1, n_pts):
+                arc_lens.append(arc_lens[-1] + (pts[k] - pts[k - 1]).length)
+            total_l = max(arc_lens[-1], 1e-4)
+
+            s_cur = rng.uniform(0.02, 0.07)
+            leaf_idx = 0
+            while s_cur < total_l - 0.015:
+                t_along = s_cur / total_l
+                # Find segment containing s_cur
+                seg_i = 0
+                for k in range(n_pts - 1):
+                    if arc_lens[k + 1] >= s_cur:
+                        seg_i = k
+                        break
+                seg_span = max(arc_lens[seg_i + 1] - arc_lens[seg_i], 1e-5)
+                seg_f = max(0.0, min(1.0, (s_cur - arc_lens[seg_i]) / seg_span))
+                attach = pts[seg_i].lerp(pts[seg_i + 1], seg_f)
+                tang = (pts[seg_i + 1] - pts[seg_i]).normalized()
+                tang_ang = math.atan2(tang.y, tang.x)
+
+                # Leaves hang steeply downward with gravity & delicate organic droop (NOT 45-deg geometric chevron V's!)
+                # Occasional cluster of 1-2 overlapping slender leaves on one side, then gap on other side
+                side = 1.0 if rng.random() < 0.5 else -1.0
+                # Narrower hanging angle near bottom tips so tendrils feather into whisper-thin weeping tails
+                angle_spread = rng.uniform(0.08, 0.34) * (1.0 - 0.45 * t_along)
+                ang = tang_ang + side * angle_spread + rng.uniform(-0.08, 0.08)
+
+                # Taper leaf length smoothly from fuller upper curtain -> delicate feathered bottom tip
+                tip_taper = 1.0 - 0.38 * (t_along ** 1.40)
+                llen = rng.uniform(0.135, 0.210) * len_scale * tip_taper
+                lw = rng.uniform(0.020, 0.030) * (0.92 if is_sub else 1.0) * (1.0 - 0.26 * t_along)
+
+                # Keep strictly inside the strip's 0.50-wide column & safe 2 px gutter
+                if abs((attach.x + math.cos(ang) * llen) - sx) > 0.232:
+                    ang = -math.pi * 0.5 + side * 0.08
+                if attach.y + math.sin(ang) * llen < -0.965:
+                    llen = max(0.04, (-0.965 - attach.y) / min(-0.2, math.sin(ang)))
+
+                mat_pick = 3 if (t_along > 0.65 and rng.random() < 0.55) else (2 if ((leaf_idx + int(s_cur * 20)) % 2 == 0) else 1)
+                _add_sculpted_leaf(
+                    bm,
+                    attr_layer,
+                    attach + Vector((0.0, 0.0, rng.uniform(-0.008, 0.016))),
+                    Vector((math.cos(ang), math.sin(ang), 0.0)),
+                    length=llen,
+                    width=lw,
+                    mat_idx=mat_pick,
+                    arch_z=0.016,
+                    v_fold=0.005,
+                    pitch_deg=rng.uniform(16.0, 34.0),
+                    roll_deg=rng.uniform(-20.0, 20.0),
+                    segs=5,
+                    profile_power=0.58,
+                    var_g=rng.uniform(0.10, 0.90),
+                )
+                # Sparse organic spacing widens gently toward feathered lower tips
+                step_mult = 1.0 + 0.52 * (t_along ** 1.6)
+                s_cur += rng.uniform(leaf_step_lo, leaf_step_hi) * step_mult
+                leaf_idx += 1
+
+        for s_idx, sx in enumerate(strip_xs):
+            # Asymmetric organic cluster offsets + dramatically staggered hanging lengths (ZERO flat apron edge!)
+            # 9 varied-length primary weeping stems hitting ~32-38% fill inside [26%, 44%] with >= 14% sky-gap
+            wand_profiles = (
+                (-0.184 + rng.uniform(-0.014, 0.014), rng.uniform(-0.56, -0.30), 0.94),
+                (-0.140 + rng.uniform(-0.016, 0.016), rng.uniform(-0.88, -0.68), 1.04),
+                (-0.088 + rng.uniform(-0.018, 0.016), rng.uniform(-0.95, -0.82), 1.08),
+                (-0.042 + rng.uniform(-0.018, 0.018), rng.uniform(-0.68, -0.44), 0.98),
+                ( 0.006 + rng.uniform(-0.018, 0.018), rng.uniform(-0.96, -0.84), 1.10),
+                ( 0.056 + rng.uniform(-0.018, 0.018), rng.uniform(-0.76, -0.52), 1.00),
+                ( 0.106 + rng.uniform(-0.018, 0.016), rng.uniform(-0.94, -0.76), 1.06),
+                ( 0.152 + rng.uniform(-0.016, 0.014), rng.uniform(-0.78, -0.54), 0.98),
+                ( 0.190 + rng.uniform(-0.012, 0.012), rng.uniform(-0.50, -0.24), 0.90),
+            )
+            rot = (s_idx * 2) % len(wand_profiles)
+            for w_i in range(len(wand_profiles)):
+                base_dx, y_bot, l_sc = wand_profiles[(w_i + rot) % len(wand_profiles)]
+                x0 = sx + base_dx
+                sway_a = rng.uniform(0.016, 0.040) * (1.0 if (w_i + s_idx) % 2 == 0 else -1.0)
+                sway_ph = rng.uniform(0.0, math.tau)
+                drift_x = rng.uniform(-0.040, 0.040)
+                n_steps = 14
+                pts: List[Vector] = []
+                for k in range(n_steps):
+                    tk = k / float(n_steps - 1)
+                    wy = 0.96 + (y_bot - 0.96) * tk
+                    wx = x0 + drift_x * (tk ** 1.3) + math.sin(tk * math.pi * rng.uniform(1.1, 1.8) + sway_ph) * sway_a * tk
+                    wx = max(sx - 0.215, min(sx + 0.215, wx))
+                    wz = 0.06 + math.sin(tk * math.pi) * 0.05 + (w_i % 3) * 0.016
+                    pts.append(Vector((wx, wy, wz)))
+
+                _populate_willow_tendril(
+                    pts,
+                    sx=sx,
+                    r_top=0.0046,
+                    r_bot=0.0018,
+                    leaf_step_lo=0.024,
+                    leaf_step_hi=0.056,
+                    len_scale=l_sc,
+                    is_sub=False,
+                )
+
+                # Spawn delicate forking sub-tendrils branching softly off upper/mid stem -> rich airy cascade!
+                if w_i in (1, 2, 4, 6, 7):
+                    fork_k = rng.randint(2, 6)
+                    f0 = pts[fork_k]
+                    f_side = 1.0 if ((w_i + s_idx) % 2 == 0) else -1.0
+                    f_len = rng.uniform(0.36, 0.68)
+                    f_dx = f_side * rng.uniform(0.040, 0.085)
+                    sub_pts: List[Vector] = []
+                    for sk in range(8):
+                        ts = sk / 7.0
+                        swx = max(sx - 0.215, min(sx + 0.215, f0.x + f_dx * (1.0 - (1.0 - ts) ** 1.7)))
+                        swy = max(-0.94, f0.y - f_len * ts)
+                        swz = f0.z + 0.018 * math.sin(ts * math.pi)
+                        sub_pts.append(Vector((swx, swy, swz)))
+                    _populate_willow_tendril(
+                        sub_pts,
+                        sx=sx,
+                        r_top=0.0030,
+                        r_bot=0.0014,
+                        leaf_step_lo=0.028,
+                        leaf_step_hi=0.064,
+                        len_scale=l_sc * 0.88,
+                        is_sub=True,
+                    )
+        return mats
+
+    def _build_blossom_scene(bm: bmesh.types.BMesh, attr_layer, rng: random.Random) -> List[Dict[str, object]]:
+        """ART-006 (REM1): Soft rounded 3D wildflower sprigs in loose asymmetric organic clusters (ZERO star discs!)."""
+        mats = [
+            _create_pbr_bake_material("WildStem", "#456430", "#5F833F", roughness=0.62, transmission=0.20, ao_distance=0.14),
+            _create_pbr_bake_material("WildFoliage", "#3E6932", "#659146", roughness=0.48, transmission=0.78, ao_distance=0.16),
+            _create_pbr_bake_material("DaisyCream", "#D2CBB6", "#E7E1CE", roughness=0.46, transmission=0.84, ao_distance=0.14),
+            _create_pbr_bake_material("ButtercupGold", "#C8A03C", "#E2C360", roughness=0.42, transmission=0.84, ao_distance=0.14),
+            _create_pbr_bake_material("AsterLilac", "#9281B4", "#B5A6D4", roughness=0.46, transmission=0.84, ao_distance=0.14),
+            _create_pbr_bake_material("BlushPetal", "#D5ACB8", "#EACBD4", roughness=0.46, transmission=0.86, ao_distance=0.14),
             _create_pbr_bake_material("FlowerCenter", "#C48A2F", "#DFB14F", roughness=0.58, transmission=0.25, ao_distance=0.12),
         ]
         quad_configs = (
-            (-0.5, 0.5, 2, 8),   # TL: Warm-cream daisies (8 petals, overhead-cupped)
-            (0.5, 0.5, 3, 5),    # TR: Pale buttercup-gold florets (5 petals)
-            (-0.5, -0.5, 4, 8),  # BL: Soft lavender-lilac mountain asters (8 ray petals)
-            (0.5, -0.5, 5, 5),   # BR: Delicate blush-white meadow sprigs (5 petals)
+            (-0.5, 0.5, 2, 8),   # TL: Warm-cream meadow daisies (soft rounded petals)
+            (0.5, 0.5, 3, 5),    # TR: Pale buttercup-gold florets (rounded 5-petal cups)
+            (-0.5, -0.5, 4, 8),  # BL: Soft lavender-lilac mountain asters
+            (0.5, -0.5, 5, 5),   # BR: Delicate blush-white & cream meadow sprigs
         )
         for q_idx, (qx, qy, petal_m, n_pet) in enumerate(quad_configs):
-            hub = Vector((qx, qy - 0.02, 0.02))
-            # Two-tier radiating basal foliage rosette spanning +-0.43 of quadrant
-            for tier_i, (n_leaves, l_lo, l_hi, w_lo, w_hi, z_off) in enumerate(
-                ((20, 0.27, 0.39, 0.058, 0.078, 0.0), (12, 0.16, 0.25, 0.048, 0.066, 0.03))
-            ):
-                for li in range(n_leaves):
-                    lang = li * (math.tau / float(n_leaves)) + tier_i * 0.31 + rng.uniform(-0.14, 0.14)
-                    llen = rng.uniform(l_lo, l_hi)
-                    _add_sculpted_leaf(
-                        bm,
-                        attr_layer,
-                        hub + Vector((math.cos(lang) * 0.03, math.sin(lang) * 0.03, z_off)),
-                        Vector((math.cos(lang), math.sin(lang), 0.0)),
-                        length=llen,
-                        width=rng.uniform(w_lo, w_hi),
-                        mat_idx=1,
-                        arch_z=0.034,
-                        v_fold=0.011,
-                        pitch_deg=rng.uniform(22.0, 40.0),
-                        roll_deg=rng.uniform(-12.0, 12.0),
-                        segs=5,
-                        profile_power=0.66,
-                        var_g=rng.uniform(0.2, 0.85),
-                    )
-            # 13 staggered overhead-angled flower heads framing the quadrant cleanly
+            # Asymmetric off-center organic sprig base (NOT a symmetrical circular cookie-cutter medallion!)
+            hub = Vector((qx + rng.uniform(-0.08, 0.08), qy - 0.14 + rng.uniform(-0.05, 0.05), 0.02))
+            # Graceful narrow curved basal meadow leaves radiating asymmetrically (~22-28% wildflower fill)
+            n_leaves = 20
+            for li in range(n_leaves):
+                lang = li * (math.tau / float(n_leaves)) + rng.uniform(-0.24, 0.24)
+                llen = rng.uniform(0.22, 0.38)
+                if abs((hub.x + math.cos(lang) * llen) - qx) > 0.44 or abs((hub.y + math.sin(lang) * llen) - qy) > 0.44:
+                    llen *= 0.65
+                _add_sculpted_leaf(
+                    bm,
+                    attr_layer,
+                    hub + Vector((math.cos(lang) * 0.02, math.sin(lang) * 0.02, rng.uniform(0.0, 0.025))),
+                    Vector((math.cos(lang), math.sin(lang), 0.0)),
+                    length=llen,
+                    width=rng.uniform(0.036, 0.056),
+                    mat_idx=1,
+                    arch_z=0.032,
+                    v_fold=0.008,
+                    pitch_deg=rng.uniform(22.0, 42.0),
+                    roll_deg=rng.uniform(-14.0, 14.0),
+                    segs=5,
+                    profile_power=0.68,
+                    var_g=rng.uniform(0.2, 0.85),
+                )
+            # 12 loose, varied-size asymmetric wildflower florets on graceful curving stems (ZERO uniform ring!)
             bloom_offsets = (
-                (0.00, 0.02, 0.15, 0.105),
-                (-0.18, 0.16, 0.13, 0.095),
-                (0.18, 0.17, 0.13, 0.095),
-                (-0.20, -0.14, 0.12, 0.092),
-                (0.20, -0.14, 0.12, 0.092),
-                (-0.03, 0.29, 0.12, 0.088),
-                (0.04, -0.29, 0.11, 0.088),
-                (-0.31, 0.03, 0.11, 0.085),
-                (0.31, 0.02, 0.11, 0.085),
-                (-0.27, 0.27, 0.10, 0.082),
-                (0.27, 0.26, 0.10, 0.082),
-                (-0.26, -0.27, 0.10, 0.082),
-                (0.27, -0.26, 0.10, 0.082),
+                (-0.06,  0.10, 0.17, 0.098),
+                ( 0.14,  0.22, 0.16, 0.086),
+                (-0.22,  0.20, 0.15, 0.080),
+                ( 0.26,  0.04, 0.14, 0.088),
+                (-0.26, -0.02, 0.14, 0.076),
+                ( 0.04,  0.32, 0.14, 0.072),
+                (-0.14, -0.20, 0.13, 0.084),
+                ( 0.20, -0.18, 0.13, 0.074),
+                (-0.04,  0.24, 0.15, 0.068),
+                ( 0.28,  0.22, 0.13, 0.068),
+                (-0.28, -0.22, 0.12, 0.070),
+                ( 0.02, -0.28, 0.12, 0.072),
             )
-            for bx, by, bz, brad in bloom_offsets:
-                bpos = Vector((qx + bx + rng.uniform(-0.018, 0.018), qy + by + rng.uniform(-0.018, 0.018), bz))
-                _add_tube_3d(bm, attr_layer, [hub, hub.lerp(bpos, 0.5) + Vector((0, 0, 0.025)), bpos], [0.006, 0.0045, 0.0032], mat_idx=0, sides=5)
-                _add_blossom_3d(bm, attr_layer, bpos, brad, petal_m, 6, rng, n_petals=n_pet, tilt_deg=36.0)
+            for b_i, (bx, by, bz, brad) in enumerate(bloom_offsets):
+                # Rotate offsets asymmetrically per quadrant so every quadrant has an organic broken contour
+                rot_a = q_idx * 1.15
+                rx = bx * math.cos(rot_a) - by * math.sin(rot_a)
+                ry = bx * math.sin(rot_a) + by * math.cos(rot_a)
+                bpos = Vector((
+                    max(qx - 0.36, min(qx + 0.36, qx + rx + rng.uniform(-0.035, 0.035))),
+                    max(qy - 0.36, min(qy + 0.36, qy + ry + rng.uniform(-0.035, 0.035))),
+                    bz,
+                ))
+                mid = hub.lerp(bpos, 0.52) + Vector((rng.uniform(-0.03, 0.03), rng.uniform(-0.03, 0.03), 0.03))
+                _add_tube_3d(bm, attr_layer, [hub, mid, bpos], [0.0052, 0.0038, 0.0026], mat_idx=0, sides=5)
+                _add_blossom_3d(bm, attr_layer, bpos, brad * rng.uniform(0.85, 1.12), petal_m, 6, rng, n_petals=n_pet, tilt_deg=26.0)
         return mats
 
     def _build_aquatic_scene(bm: bmesh.types.BMesh, attr_layer, rng: random.Random) -> List[Dict[str, object]]:
