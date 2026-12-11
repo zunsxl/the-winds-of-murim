@@ -93,58 +93,78 @@ def _add_tapered_crag_spire(
     ridge_tilt_xy: Tuple[float, float],
     sides: int,
     rng: random.Random,
+    *,
+    is_cliff_massif: bool = False,
 ) -> None:
-    """Build an organic tapered fractured sandstone crag spire peaking in a slanted angular ridge crest.
+    """Build an organic tapered fractured Jiangnan limestone crag spire peaking in a slanted angular ridge crest.
 
-    Unlike horizontal flat-topped boxes/discs, every ring tapers asymmetrically, leans obliquely
-    along geological fault dip, and converges to a sharp diagonal knife-edge ridge crest!
+    For cliff massifs (`is_cliff_massif=True`), builds a 10-level stratified limestone escarpment with:
+      - A sturdy, deeply embedded tapered downward bedrock skirt below Z=0 (ZERO flat rectangular underside lip!)
+      - Irregular stepped sedimentary strata shoulders and craggy vertical karst buttress ribs
+      - Asymmetric jagged summit crests matching DEC-055 Family 1 Option A (Sunlit Jiangnan Limestone)
     """
     cx, cy = center_xy
     cyaw, syaw = math.cos(yaw_rad), math.sin(yaw_rad)
     lx_lean, ly_lean = lean_xy
     tx_tilt, ty_tilt = ridge_tilt_xy
 
-    # Irregular angular perimeter angles & jagged crag ribs
+    # Irregular angular perimeter angles & craggy vertical karst buttress ribs
     angles = sorted(
-        (2.0 * math.pi * i / float(sides)) + rng.uniform(-0.20, 0.20)
+        (2.0 * math.pi * i / float(sides)) + rng.uniform(-0.18, 0.18)
         for i in range(sides)
     )
-    rib_radii = [rng.uniform(0.72, 1.24) for _ in range(sides)]
-    # Pin two opposite sides slightly wider to form a dramatic elongated mountain ridge spine
+    rib_radii = [rng.uniform(0.68, 1.28) for _ in range(sides)]
+    # Pin an organic asymmetric ridge spine without making a rectangular box
     for i, ang in enumerate(angles):
-        rib_radii[i] *= 1.0 + 0.22 * abs(math.cos(ang))
+        rib_radii[i] *= 1.0 + 0.18 * abs(math.cos(ang)) + 0.10 * math.sin(ang * 3.0 + yaw_rad)
 
-    # 6 vertical levels from broad embedded talus root -> fractured mid-escarpment -> tapered crag crest
-    # Broader upper-mid shoulders avoid skinny shark-fin silhouettes while still peaking in a natural slanted ridge!
-    level_specs = [
-        (0.00, 1.14, 1.12),  # Broad embedded talus root base
-        (0.22, 1.04, 1.00),  # Lower buttress flare
-        (0.46, 0.94, 0.86),  # Mid-cliff rugged sandstone shoulder
-        (0.68, 0.82, 0.68),  # Upper tapering fractured escarpment
-        (0.86, 0.62, 0.44),  # Rugged angular summit crag ridge
-        (1.00, 0.36, 0.20),  # Slanted jagged ridge crest (NEVER a flat box tabletop OR razor fin!)
-    ]
+    if is_cliff_massif:
+        # 10 levels spanning deep tapered bedrock keel (z_bot < -2.2 m) -> stepped limestone strata -> jagged crest
+        # Notice: below z=0 (t_h in [0.00..0.20]), the skirt stays sturdy near ground and smoothly tapers inward
+        # to a rooted bedrock keel so NO flat horizontal underside or boxy slab bottom can ever hover on slopes!
+        level_specs = [
+            (0.00, 0.44, 0.40),  # Deep rooted tapered bedrock keel (eliminates flat underside lip completely!)
+            (0.08, 0.72, 0.68),  # Deep slope-embedding tapered skirt lower apron
+            (0.16, 0.92, 0.90),  # Sturdy upper bedrock skirt continuing cliff face below origin
+            (0.24, 1.04, 1.00),  # Grounded talus-collar foot at/just above origin
+            (0.37, 0.96, 0.90),  # Lower stratified limestone wall
+            (0.50, 0.89, 0.82),  # First stepped mossy shoulder setback
+            (0.63, 0.80, 0.71),  # Mid-escarpment fractured karst cliff face
+            (0.76, 0.72, 0.62),  # Upper stepped strata shoulder
+            (0.89, 0.58, 0.46),  # Jagged craggy upper escarpment
+            (1.00, 0.36, 0.24),  # Asymmetric slanted crag crest (broad shouldered, never boxy OR spindly!)
+        ]
+    else:
+        level_specs = [
+            (0.00, 1.14, 1.12),
+            (0.22, 1.04, 1.00),
+            (0.46, 0.94, 0.86),
+            (0.68, 0.82, 0.68),
+            (0.86, 0.62, 0.44),
+            (1.00, 0.36, 0.20),
+        ]
 
     rings: List[List[bmesh.types.BMVert]] = []
     span_z = max(z_top - z_bot, 0.5)
-    for t_h, scale_x, scale_y in level_specs:
+    for lvl_i, (t_h, scale_x, scale_y) in enumerate(level_specs):
         ring = []
-        # Geological oblique strike-dip lean as crag rises
-        off_x = cx + lx_lean * (t_h ** 1.15)
-        off_y = cy + ly_lean * (t_h ** 1.15)
+        # Geological oblique strike-dip lean above the deep bedrock keel
+        lean_t = max(0.0, (t_h - 0.16) / 0.84) if is_cliff_massif else t_h
+        off_x = cx + lx_lean * (lean_t ** 1.15)
+        off_y = cy + ly_lean * (lean_t ** 1.15)
         z_base = z_bot + t_h * span_z
-        # Small natural fracture step offset along flanks (irregular, not horizontal wedding-cake!)
-        step_jit = rng.uniform(0.93, 1.08) if 0.1 < t_h < 0.95 else 1.0
-        for ang, rm in zip(angles, rib_radii):
-            # Local elongated ridge coordinates
-            px = math.cos(ang) * rx * rm * scale_x * step_jit * rng.uniform(0.94, 1.06)
-            py = math.sin(ang) * ry * rm * scale_y * step_jit * rng.uniform(0.94, 1.06)
-            # Rotate into crag yaw orientation
+        # Organic per-level shoulder undulation (breaks masonry straightness completely)
+        step_jit = rng.uniform(0.92, 1.09) if (0.15 < t_h < 0.95) else 1.0
+        for s_idx, (ang, rm) in enumerate(zip(angles, rib_radii)):
+            # Vertical karst fissure flute modulation varying slightly per strata level
+            flute = 1.0 + (0.09 * math.sin(ang * 5.0 + lvl_i * 0.55) if is_cliff_massif and t_h > 0.05 else 0.0)
+            px = math.cos(ang) * rx * rm * scale_x * step_jit * flute * rng.uniform(0.93, 1.07)
+            py = math.sin(ang) * ry * rm * scale_y * step_jit * flute * rng.uniform(0.93, 1.07)
             wx = off_x + (px * cyaw - py * syaw)
             wy = off_y + (px * syaw + py * cyaw)
-            # Diagonal geological crest tilt increases smoothly toward summit (zero flat horizontal tops!)
-            z_diag = (px * tx_tilt + py * ty_tilt) * (0.25 + 0.75 * t_h)
-            # Keep embedded base flat at z_bot
+            # Diagonal geological crest/strata tilt (zero flat horizontal tabletops!)
+            diag_w = (0.18 + 0.82 * lean_t) if is_cliff_massif else (0.25 + 0.75 * t_h)
+            z_diag = (px * tx_tilt + py * ty_tilt) * diag_w
             wz = z_bot if t_h == 0.0 else (z_base + z_diag)
             ring.append(bm.verts.new(Vector((wx, wy, wz))))
         rings.append(ring)
@@ -157,15 +177,26 @@ def _add_tapered_crag_spire(
             except ValueError:
                 pass
 
-    # Cap slanted summit knife-ridge & flat embedded bottom cleanly
-    try:
-        bm.faces.new(rings[-1])
-    except ValueError:
-        pass
-    try:
-        bm.faces.new(list(reversed(rings[0])))
-    except ValueError:
-        pass
+    # Cap slanted jagged summit & tapered bedrock keel cleanly via center vertices (avoids long sliver ngons)
+    top_c = sum((v.co for v in rings[-1]), Vector((0.0, 0.0, 0.0))) / float(len(rings[-1]))
+    top_c.z += (0.28 * span_z / 16.0) if is_cliff_massif else 0.0
+    v_top = bm.verts.new(top_c)
+    for si in range(sides):
+        sn = (si + 1) % sides
+        try:
+            bm.faces.new((rings[-1][si], rings[-1][sn], v_top))
+        except ValueError:
+            pass
+
+    bot_c = sum((v.co for v in rings[0]), Vector((0.0, 0.0, 0.0))) / float(len(rings[0]))
+    bot_c.z = z_bot
+    v_bot = bm.verts.new(bot_c)
+    for si in range(sides):
+        sn = (si + 1) % sides
+        try:
+            bm.faces.new((rings[0][sn], rings[0][si], v_bot))
+        except ValueError:
+            pass
 
 
 def _apply_box_projected_uv0(bm: bmesh.types.BMesh, tile_scale_m: float) -> None:
@@ -221,7 +252,16 @@ def build_cliff_outcrop(
     max_tris: int,
     seed: int,
 ) -> None:
-    """Build dramatic organic angular fractured stratified sandstone cliff crag (ART-007, VR-P0-06)."""
+    """Build dramatic organic craggy stratified Jiangnan limestone cliff massif (ART-007, AR2-BLK-01).
+
+    Resolves AR2-BLK-01 (Round 2 Cold Art Review):
+      - Eliminates squared-off blocky masonry walls and flat hovering undersides completely.
+      - Extends a sturdy, continuous tapered downward bedrock skirt >= 2.2 m below origin
+        (4.8 m on Cliff_01, 3.6 m on Cliff_02) that tapers smoothly into a rooted keel with
+        zero razor-flat horizontal underside lip.
+      - Sculpts stepped Jiangnan karst limestone bedding ledges, vertical fissure joints, and
+        irregular stepped mossy shoulders matching DEC-055 Family 1 Option A (<= 22,000 tris).
+    """
     reset_scene_cm()
     rng = random.Random(seed)
 
@@ -230,97 +270,107 @@ def build_cliff_outcrop(
     dip_dir = Vector((math.cos(main_yaw), math.sin(main_yaw), 0.0))
     perp_dir = Vector((-dip_dir.y, dip_dir.x, 0.0))
 
-    # 1. Compose an asymmetric multi-ridge fractured crag massif (ZERO stacked cubes or wedding cakes!)
-    # Primary dominant fractured crag spire (leans obliquely with jagged diagonal ridge spine)
+    # 1. Compose a 5-massif asymmetric stepped Jiangnan karst limestone escarpment
+    #    (Primary summit massif + 3 stepped oblique shoulder buttresses + lower rooted talus spur)
     _add_tapered_crag_spire(
         bm,
-        center_xy=(-dip_dir.x * max_radius_m * 0.08, -dip_dir.y * max_radius_m * 0.08),
+        center_xy=(-dip_dir.x * max_radius_m * 0.07, -dip_dir.y * max_radius_m * 0.07),
         z_bot=-below_origin_m,
         z_top=height_m * 1.02,
-        rx=max_radius_m * 0.62 * aspect_xy[0],
-        ry=max_radius_m * 0.54 * aspect_xy[1],
+        rx=max_radius_m * 0.58 * aspect_xy[0],
+        ry=max_radius_m * 0.50 * aspect_xy[1],
         yaw_rad=main_yaw,
-        lean_xy=(dip_dir.x * max_radius_m * 0.22, dip_dir.y * max_radius_m * 0.22),
-        ridge_tilt_xy=(0.34, -0.18),
-        sides=11,
-        rng=rng,
-    )
-
-    # Secondary oblique thrust-fault crag shoulder (66-76% height, intersects cleanly with main spine)
-    _add_tapered_crag_spire(
-        bm,
-        center_xy=(
-            dip_dir.x * max_radius_m * 0.26 + perp_dir.x * max_radius_m * 0.14,
-            dip_dir.y * max_radius_m * 0.26 + perp_dir.y * max_radius_m * 0.14,
-        ),
-        z_bot=-below_origin_m,
-        z_top=height_m * rng.uniform(0.66, 0.76),
-        rx=max_radius_m * 0.48 * aspect_xy[0],
-        ry=max_radius_m * 0.42 * aspect_xy[1],
-        yaw_rad=main_yaw + rng.uniform(0.45, 0.85),
         lean_xy=(dip_dir.x * max_radius_m * 0.18, dip_dir.y * max_radius_m * 0.18),
-        ridge_tilt_xy=(-0.30, 0.22),
-        sides=9,
+        ridge_tilt_xy=(0.30, -0.18),
+        sides=14,
         rng=rng,
+        is_cliff_massif=True,
     )
 
-    # Flanking angular crag buttress on opposite flank (50-62% height)
+    # Secondary stepped shoulder crag (72-80% height, staggered mossy ledge step)
     _add_tapered_crag_spire(
         bm,
         center_xy=(
-            -dip_dir.x * max_radius_m * 0.24 - perp_dir.x * max_radius_m * 0.24,
-            -dip_dir.y * max_radius_m * 0.24 - perp_dir.y * max_radius_m * 0.24,
+            dip_dir.x * max_radius_m * 0.25 + perp_dir.x * max_radius_m * 0.15,
+            dip_dir.y * max_radius_m * 0.25 + perp_dir.y * max_radius_m * 0.15,
         ),
-        z_bot=-below_origin_m,
-        z_top=height_m * rng.uniform(0.48, 0.60),
+        z_bot=-below_origin_m * 0.96,
+        z_top=height_m * rng.uniform(0.70, 0.79),
+        rx=max_radius_m * 0.46 * aspect_xy[0],
+        ry=max_radius_m * 0.40 * aspect_xy[1],
+        yaw_rad=main_yaw + rng.uniform(0.42, 0.82),
+        lean_xy=(dip_dir.x * max_radius_m * 0.15, dip_dir.y * max_radius_m * 0.15),
+        ridge_tilt_xy=(-0.26, 0.20),
+        sides=12,
+        rng=rng,
+        is_cliff_massif=True,
+    )
+
+    # Opposite flank fractured escarpment shoulder (54-64% height)
+    _add_tapered_crag_spire(
+        bm,
+        center_xy=(
+            -dip_dir.x * max_radius_m * 0.24 - perp_dir.x * max_radius_m * 0.22,
+            -dip_dir.y * max_radius_m * 0.24 - perp_dir.y * max_radius_m * 0.22,
+        ),
+        z_bot=-below_origin_m * 0.94,
+        z_top=height_m * rng.uniform(0.52, 0.63),
         rx=max_radius_m * 0.44 * aspect_xy[0],
         ry=max_radius_m * 0.36 * aspect_xy[1],
-        yaw_rad=main_yaw - rng.uniform(0.55, 1.05),
-        lean_xy=(-perp_dir.x * max_radius_m * 0.14, -perp_dir.y * max_radius_m * 0.14),
-        ridge_tilt_xy=(0.28, 0.26),
-        sides=8,
+        yaw_rad=main_yaw - rng.uniform(0.52, 0.98),
+        lean_xy=(-perp_dir.x * max_radius_m * 0.13, -perp_dir.y * max_radius_m * 0.13),
+        ridge_tilt_xy=(0.24, 0.22),
+        sides=10,
         rng=rng,
+        is_cliff_massif=True,
     )
 
-    # Lower weathered talus spur anchoring cliff into mountain slope (32-44% height)
+    # Lower weathered limestone shoulder spur (36-46% height)
     _add_tapered_crag_spire(
         bm,
         center_xy=(
-            perp_dir.x * max_radius_m * 0.34 - dip_dir.x * max_radius_m * 0.08,
-            perp_dir.y * max_radius_m * 0.34 - dip_dir.y * max_radius_m * 0.08,
+            perp_dir.x * max_radius_m * 0.34 - dip_dir.x * max_radius_m * 0.06,
+            perp_dir.y * max_radius_m * 0.34 - dip_dir.y * max_radius_m * 0.06,
         ),
-        z_bot=-below_origin_m,
-        z_top=height_m * rng.uniform(0.32, 0.44),
+        z_bot=-below_origin_m * 0.90,
+        z_top=height_m * rng.uniform(0.36, 0.46),
         rx=max_radius_m * 0.38,
         ry=max_radius_m * 0.32,
-        yaw_rad=main_yaw + rng.uniform(1.1, 1.6),
-        lean_xy=(perp_dir.x * max_radius_m * 0.10, perp_dir.y * max_radius_m * 0.10),
-        ridge_tilt_xy=(-0.26, -0.22),
-        sides=7,
+        yaw_rad=main_yaw + rng.uniform(1.05, 1.55),
+        lean_xy=(perp_dir.x * max_radius_m * 0.09, perp_dir.y * max_radius_m * 0.09),
+        ridge_tilt_xy=(-0.22, -0.18),
+        sides=9,
         rng=rng,
+        is_cliff_massif=True,
     )
 
-    # 2. Carve coarse slanted diagonal fault cleavage planes BEFORE final subdivision + Voronoi/strata sculpting
-    #    so EVERY fractured face receives natural chiseled sandstone texture (ZERO ruler-flat plane slices!)
-    bmesh.ops.triangulate(bm, faces=bm.faces[:], quad_method="BEAUTY", ngon_method="BEAUTY")
-    for fi in range(6):
-        ang = (fi * 2.0 * math.pi / 6.0) + rng.uniform(-0.28, 0.28)
-        elev = math.radians(rng.uniform(24.0, 52.0))
-        no = Vector((math.cos(ang) * math.cos(elev), math.sin(ang) * math.cos(elev), math.sin(elev))).normalized()
-        cut_dist = max_radius_m * rng.uniform(0.70, 0.92)
-        co = Vector((
-            math.cos(ang) * cut_dist * aspect_xy[0],
-            math.sin(ang) * cut_dist * aspect_xy[1],
-            height_m * rng.uniform(0.36, 0.78),
-        ))
-        _bisect_fracture(bm, co, no)
+    # Ground-anchoring front/back talus buttress nose (24-34% height, eliminates boxy wall corner!)
+    _add_tapered_crag_spire(
+        bm,
+        center_xy=(
+            -perp_dir.x * max_radius_m * 0.30 + dip_dir.x * max_radius_m * 0.20,
+            -perp_dir.y * max_radius_m * 0.30 + dip_dir.y * max_radius_m * 0.20,
+        ),
+        z_bot=-below_origin_m * 0.88,
+        z_top=height_m * rng.uniform(0.24, 0.34),
+        rx=max_radius_m * 0.34,
+        ry=max_radius_m * 0.28,
+        yaw_rad=main_yaw - rng.uniform(1.1, 1.65),
+        lean_xy=(dip_dir.x * max_radius_m * 0.07, dip_dir.y * max_radius_m * 0.07),
+        ridge_tilt_xy=(0.20, -0.24),
+        sides=8,
+        rng=rng,
+        is_cliff_massif=True,
+    )
 
-    # Subdivide cleanly AFTER coarse diagonal cleavage so sculpted sandstone detail wraps every crag face!
+    # 2. Subdivide cleanly for rich Nanite-ready craggy Jiangnan limestone detail (~12,000-17,000 tris <= 22,000)
+    #    NOTE: We intentionally avoid flat planar _bisect_fracture cuts on flanks/bottom so ZERO straight
+    #    masonry walls or flat horizontal underside ledges are introduced!
     bmesh.ops.triangulate(bm, faces=bm.faces[:], quad_method="BEAUTY", ngon_method="BEAUTY")
     bmesh.ops.subdivide_edges(bm, edges=bm.edges[:], cuts=2, use_grid_fill=True)
     bmesh.ops.triangulate(bm, faces=bm.faces[:], quad_method="BEAUTY", ngon_method="BEAUTY")
 
-    # 3. Sculpt slanted diagonal geological strata ledges + crisp Voronoi rock fault crevices
+    # 3. Sculpt multi-scale Jiangnan karst limestone bedding strata + vertical joint fissures + craggy relief
     sites_macro = [
         (
             Vector((
@@ -328,7 +378,19 @@ def build_cliff_outcrop(
                 rng.uniform(-max_radius_m * 0.95, max_radius_m * 0.95),
                 rng.uniform(-below_origin_m, height_m * 1.05),
             )),
-            rng.uniform(0.85, 1.35) / max(max_radius_m * 0.46, 1.0),
+            rng.uniform(0.85, 1.35) / max(max_radius_m * 0.44, 1.0),
+        )
+        for _ in range(32)
+    ]
+    # Vertically stretched fissure sites produce authentic vertical Jiangnan limestone fracture clefts!
+    sites_fissure = [
+        (
+            Vector((
+                rng.uniform(-max_radius_m, max_radius_m),
+                rng.uniform(-max_radius_m, max_radius_m),
+                rng.uniform(-below_origin_m * 0.6, height_m) * 0.32,
+            )),
+            rng.uniform(1.6, 2.5) / max(max_radius_m * 0.40, 1.0),
         )
         for _ in range(28)
     ]
@@ -339,41 +401,52 @@ def build_cliff_outcrop(
                 rng.uniform(-max_radius_m, max_radius_m),
                 rng.uniform(-below_origin_m, height_m),
             )),
-            rng.uniform(1.8, 2.7) / max(max_radius_m * 0.42, 1.0),
+            rng.uniform(2.0, 3.0) / max(max_radius_m * 0.38, 1.0),
         )
-        for _ in range(36)
+        for _ in range(42)
     ]
 
-    # Slanted tectonic bedding planes (tilted ~15 deg so sandstone strata cut diagonally across the crag!)
-    dip_a = rng.uniform(0.16, 0.26) * (1.0 if rng.random() > 0.5 else -1.0)
-    dip_b = rng.uniform(0.10, 0.20) * (1.0 if rng.random() > 0.5 else -1.0)
-    bed_planes = sorted(rng.uniform(-below_origin_m, height_m * 1.1) for _ in range(11))
-    bed_juts = [rng.uniform(-0.42, 0.48) for _ in bed_planes]
+    # Slightly tilted sedimentary limestone bedding strata (8-16 deg tectonic dip, like Option A!)
+    dip_a = rng.uniform(0.12, 0.22) * (1.0 if rng.random() > 0.5 else -1.0)
+    dip_b = rng.uniform(0.08, 0.16) * (1.0 if rng.random() > 0.5 else -1.0)
+    bed_planes = sorted(rng.uniform(-below_origin_m * 0.6, height_m * 1.06) for _ in range(14))
+    bed_juts = [rng.uniform(-0.55, 0.62) for _ in bed_planes]
+    bed_thickness = [rng.uniform(0.32, 0.68) for _ in bed_planes]
 
     bm.normal_update()
     for v in bm.verts:
         v_mac = _voronoi_angular_relief(v.co, sites_macro)
+        v_fis = _voronoi_angular_relief(Vector((v.co.x, v.co.y, v.co.z * 0.32)), sites_fissure)
         v_mic = _voronoi_angular_relief(v.co, sites_micro)
         n = v.normal if v.normal.length > 1e-4 else v.co.normalized()
 
+        # Stepped horizontal/oblique limestone bedding ledges + recessed bedding joints
         z_tilted = v.co.z + dip_a * v.co.x + dip_b * v.co.y
         strata_off = 0.0
-        for bp, bj in zip(bed_planes, bed_juts):
-            t_b = max(0.0, min(1.0, (z_tilted - bp) / 0.45))
+        joint_groove = 0.0
+        for bp, bj, bth in zip(bed_planes, bed_juts, bed_thickness):
+            dz_b = z_tilted - bp
+            t_b = max(0.0, min(1.0, dz_b / bth))
             strata_off += bj * (t_b * t_b * (3.0 - 2.0 * t_b))
+            # Crisp recessed horizontal limestone bedding crack along strata seam
+            joint_groove -= 0.16 * math.exp(-((dz_b / (bth * 0.38)) ** 2))
 
         r_xy = Vector((v.co.x, v.co.y, 0.0))
         r_dir = r_xy.normalized() if r_xy.length > 1e-4 else Vector((1.0, 0.0, 0.0))
-        h_mask = max(0.0, min(1.0, (v.co.z + below_origin_m) / max(height_m * 0.18, 0.5)))
 
-        disp_n = (v_mac * max_radius_m * 0.14 + v_mic * max_radius_m * 0.05) * h_mask
+        # Keep sculpting active right down through the slope-embedding skirt (softening only at bottom keel)
+        keel_mask = max(0.0, min(1.0, (v.co.z + below_origin_m) / max(below_origin_m * 0.25, 0.6)))
+        # Keep top ridges craggy and eroded, never flat boxes
+        disp_n = (
+            v_mac * max_radius_m * 0.135
+            + v_fis * max_radius_m * 0.068
+            + v_mic * max_radius_m * 0.042
+        ) * keel_mask
         v.co += n * disp_n
-        v.co.x += r_dir.x * (strata_off * 0.30 * h_mask)
-        v.co.y += r_dir.y * (strata_off * 0.30 * h_mask)
-        v.co.z += v_mac * height_m * 0.042 * h_mask
-
-    # Slice flat embedded base cleanly so cliff embeds solidly into slopes
-    _bisect_fracture(bm, Vector((0.0, 0.0, -below_origin_m)), Vector((0.0, 0.0, -1.0)))
+        radial_strata = (strata_off * 0.34 + joint_groove * 0.45) * keel_mask
+        v.co.x += r_dir.x * radial_strata
+        v.co.y += r_dir.y * radial_strata
+        v.co.z += (v_mac * height_m * 0.044 + v_mic * height_m * 0.016) * keel_mask
 
     _normalize_and_export_rock(
         bm,
@@ -553,12 +626,12 @@ def _normalize_and_export_rock(
     hull_pts.append((0.0, 0.0, height_m * 0.95))
     hull_pts.append((0.0, 0.0, -below_origin_m * 0.95))
 
-    # Split sharp geological ridge creases (> 48 deg dihedral) so major fault ridges stay crisp
-    # while gently weathered sandstone planes blend seamlessly without hard artificial cut seams!
+    # Split sharp geological ridge creases (> 54 deg dihedral) so major strata ledges stay crisp
+    # while gently weathered limestone faces blend organically without faceted masonry seams!
     bm.normal_update()
     sharp_edges = [
         e for e in bm.edges
-        if len(e.link_faces) == 2 and e.calc_face_angle(0.0) > math.radians(48.0)
+        if len(e.link_faces) == 2 and e.calc_face_angle(0.0) > math.radians(54.0)
     ]
     if sharp_edges:
         bmesh.ops.split_edges(bm, edges=sharp_edges)
@@ -684,74 +757,83 @@ def build_scree_cluster(
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Build all 6 ART-007 stratified cliff, boulder & scree FBX meshes (v0.1.1).")
+    parser = argparse.ArgumentParser(description="Build ART-007 stratified cliff, boulder & scree FBX meshes (v0.1.3 AR2-BLK-01).")
     parser.add_argument("--output-dir", default="Staging/Meshes/Rocks")
     parser.add_argument("--seed", type=int, default=20260107)
+    parser.add_argument("--only", default="", help="Optional comma-separated mesh names e.g. SM_Rock_Cliff_01,SM_Rock_Cliff_02")
     args = parser.parse_args(parse_script_args())
 
+    only_set = {tok.strip() for tok in args.only.split(",") if tok.strip()}
     out_dir = Path(args.output_dir)
-    build_cliff_outcrop(
-        "SM_Rock_Cliff_01",
-        out_dir / "SM_Rock_Cliff_01.fbx",
-        height_m=20.0,
-        max_radius_m=14.0,
-        below_origin_m=1.25,
-        aspect_xy=(1.24, 0.86),
-        max_tris=6500,
-        seed=args.seed + 1,
-    )
-    build_cliff_outcrop(
-        "SM_Rock_Cliff_02",
-        out_dir / "SM_Rock_Cliff_02.fbx",
-        height_m=14.0,
-        max_radius_m=10.5,
-        below_origin_m=1.05,
-        aspect_xy=(0.94, 1.18),
-        max_tris=6500,
-        seed=args.seed + 2,
-    )
-    build_angular_boulder(
-        "SM_Rock_Boulder_01",
-        out_dir / "SM_Rock_Boulder_01.fbx",
-        height_m=3.2,
-        max_radius_m=3.4,
-        below_origin_m=0.55,
-        aspect_xy=(1.15, 0.92),
-        max_tris=2200,
-        seed=args.seed + 3,
-    )
-    build_angular_boulder(
-        "SM_Rock_Boulder_02",
-        out_dir / "SM_Rock_Boulder_02.fbx",
-        height_m=1.9,
-        max_radius_m=2.6,
-        below_origin_m=0.55,
-        aspect_xy=(0.90, 1.16),
-        max_tris=2200,
-        seed=args.seed + 4,
-    )
-    build_scree_cluster(
-        "SM_Rock_Scree_01",
-        out_dir / "SM_Rock_Scree_01.fbx",
-        height_m=3.5,
-        max_radius_m=6.5,
-        below_origin_m=0.65,
-        n_rocks=9,
-        sloped_wedge=True,
-        max_tris=2600,
-        seed=args.seed + 5,
-    )
-    build_scree_cluster(
-        "SM_Rock_Scree_02",
-        out_dir / "SM_Rock_Scree_02.fbx",
-        height_m=2.2,
-        max_radius_m=5.2,
-        below_origin_m=0.55,
-        n_rocks=8,
-        sloped_wedge=False,
-        max_tris=2600,
-        seed=args.seed + 6,
-    )
+
+    if not only_set or "SM_Rock_Cliff_01" in only_set:
+        build_cliff_outcrop(
+            "SM_Rock_Cliff_01",
+            out_dir / "SM_Rock_Cliff_01.fbx",
+            height_m=20.0,
+            max_radius_m=14.0,
+            below_origin_m=4.8,
+            aspect_xy=(1.14, 0.96),
+            max_tris=18500,
+            seed=args.seed + 1,
+        )
+    if not only_set or "SM_Rock_Cliff_02" in only_set:
+        build_cliff_outcrop(
+            "SM_Rock_Cliff_02",
+            out_dir / "SM_Rock_Cliff_02.fbx",
+            height_m=14.0,
+            max_radius_m=10.5,
+            below_origin_m=3.6,
+            aspect_xy=(0.94, 1.16),
+            max_tris=18500,
+            seed=args.seed + 2,
+        )
+    if not only_set or "SM_Rock_Boulder_01" in only_set:
+        build_angular_boulder(
+            "SM_Rock_Boulder_01",
+            out_dir / "SM_Rock_Boulder_01.fbx",
+            height_m=3.2,
+            max_radius_m=3.4,
+            below_origin_m=0.55,
+            aspect_xy=(1.15, 0.92),
+            max_tris=2200,
+            seed=args.seed + 3,
+        )
+    if not only_set or "SM_Rock_Boulder_02" in only_set:
+        build_angular_boulder(
+            "SM_Rock_Boulder_02",
+            out_dir / "SM_Rock_Boulder_02.fbx",
+            height_m=1.9,
+            max_radius_m=2.6,
+            below_origin_m=0.55,
+            aspect_xy=(0.90, 1.16),
+            max_tris=2200,
+            seed=args.seed + 4,
+        )
+    if not only_set or "SM_Rock_Scree_01" in only_set:
+        build_scree_cluster(
+            "SM_Rock_Scree_01",
+            out_dir / "SM_Rock_Scree_01.fbx",
+            height_m=3.5,
+            max_radius_m=6.5,
+            below_origin_m=0.65,
+            n_rocks=9,
+            sloped_wedge=True,
+            max_tris=2600,
+            seed=args.seed + 5,
+        )
+    if not only_set or "SM_Rock_Scree_02" in only_set:
+        build_scree_cluster(
+            "SM_Rock_Scree_02",
+            out_dir / "SM_Rock_Scree_02.fbx",
+            height_m=2.2,
+            max_radius_m=5.2,
+            below_origin_m=0.55,
+            n_rocks=8,
+            sloped_wedge=False,
+            max_tris=2600,
+            seed=args.seed + 6,
+        )
     return 0
 
 

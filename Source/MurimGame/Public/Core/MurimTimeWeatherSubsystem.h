@@ -151,6 +151,7 @@ private:
 	void BuildMpcSnapshot();
 	void PushSnapshotToMpc();
 	void UpdateLightingAndVfx();
+	void UpdateFrustumTrackedVfxLocations();
 	void DriveLocalFogVolumes(float DayWeight, float DawnWeight, float DuskWeight, float NightWeight);
 	void UpdateVfxLocation(UNiagaraComponent* Comp, const FVector& TargetLoc) const;
 	void UpdateNiagaraSystem(EVfxSlot Slot, float SpawnRateScale, float SimSpeed, const FVector& WindVec);
@@ -208,6 +209,7 @@ private:
 	FMurimMpcParameterSnapshot CachedMpcSnapshot;
 	FMurimMpcParameterSnapshot LastPushedMpcSnapshot;
 	bool bHasPushedMpcSnapshot = false;
+	bool bOutputsUpToDate = false;
 	FDelegateHandle FocusDeactivatedHandle;
 	FOnMurimTimeWeatherChanged TimeWeatherChangedDelegate;
 };

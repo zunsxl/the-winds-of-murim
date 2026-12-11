@@ -44,6 +44,11 @@ FLinearColor ToLinearColor(const FMurimVec3& V)
 	return FLinearColor(static_cast<float>(V.X), static_cast<float>(V.Y), static_cast<float>(V.Z), 0.0f);
 }
 
+FVector ToSafeNormalVector(const FMurimVec3& V)
+{
+	return FVector(V.X, V.Y, V.Z).GetSafeNormal(UE_SMALL_NUMBER, FVector::UpVector);
+}
+
 float ComputeMistOnlyRate(const FMurimMpcParameterSnapshot& Mpc)
 {
 	if (Mpc.RainIntensity >= 0.15f || Mpc.SnowIntensity >= 0.15f)
@@ -136,6 +141,7 @@ struct FDirLightDriveParams
 	float OcclusionMaskDarkness = 0.55f;
 	float VolumetricScatteringIntensity = 1.55f;
 	float SpecularScale = 1.0f;
+	float LightSourceAngle = -1.0f;
 };
 
 void ClampDirectionZ(FVector& SourceDir, float TargetZ)
@@ -157,32 +163,8 @@ void ClampDirectionZ(FVector& SourceDir, float TargetZ)
 	SourceDir.Z = ClampedZ;
 }
 
-void ApplyLightShaftAndSpecularSettings(ULightComponent* LightComp, const FDirLightDriveParams& Params, bool bActive)
+void ApplyDirectionalLightShafts(UDirectionalLightComponent* DirComp, const FDirLightDriveParams& Params, bool bActive)
 {
-	if (!FMath::IsNearlyEqual(LightComp->SpecularScale, Params.SpecularScale, 1e-4f))
-	{
-		// UE5.8 SetSpecularScale() clamps to [0, 1]; assign SpecularScale directly so LightSceneProxyDesc receives > 1.0.
-		LightComp->SpecularScale = Params.SpecularScale;
-		LightComp->MarkRenderStateDirty();
-	}
-	const float TargetVolScatter = bActive ? Params.VolumetricScatteringIntensity : 0.0f;
-	if (!FMath::IsNearlyEqual(LightComp->VolumetricScatteringIntensity, TargetVolScatter, 1e-4f))
-	{
-		LightComp->SetVolumetricScatteringIntensity(TargetVolScatter);
-	}
-	if (!FMath::IsNearlyEqual(LightComp->BloomThreshold, Params.BloomThreshold, 1e-4f))
-	{
-		LightComp->SetBloomThreshold(Params.BloomThreshold);
-	}
-	if (LightComp->BloomTint != Params.BloomTint)
-	{
-		LightComp->SetBloomTint(Params.BloomTint);
-	}
-	UDirectionalLightComponent* DirComp = Cast<UDirectionalLightComponent>(LightComp);
-	if (!DirComp)
-	{
-		return;
-	}
 	const bool bAllowAtmo = bActive && Params.bAllowAtmosphereSunLight;
 	if (static_cast<bool>(DirComp->bAtmosphereSunLight) != bAllowAtmo)
 	{
@@ -212,6 +194,38 @@ void ApplyLightShaftAndSpecularSettings(ULightComponent* LightComp, const FDirLi
 	{
 		DirComp->SetOcclusionDepthRange(160000.0f);
 	}
+	if (Params.LightSourceAngle > 0.0f &&
+	    !FMath::IsNearlyEqual(DirComp->LightSourceAngle, Params.LightSourceAngle, 1e-4f))
+	{
+		DirComp->SetLightSourceAngle(Params.LightSourceAngle);
+	}
+}
+
+void ApplyLightShaftAndSpecularSettings(ULightComponent* LightComp, const FDirLightDriveParams& Params, bool bActive)
+{
+	if (!FMath::IsNearlyEqual(LightComp->SpecularScale, Params.SpecularScale, 1e-4f))
+	{
+		// UE5.8 SetSpecularScale() clamps to [0, 1]; assign SpecularScale directly so LightSceneProxyDesc receives > 1.0.
+		LightComp->SpecularScale = Params.SpecularScale;
+		LightComp->MarkRenderStateDirty();
+	}
+	const float TargetVolScatter = bActive ? Params.VolumetricScatteringIntensity : 0.0f;
+	if (!FMath::IsNearlyEqual(LightComp->VolumetricScatteringIntensity, TargetVolScatter, 1e-4f))
+	{
+		LightComp->SetVolumetricScatteringIntensity(TargetVolScatter);
+	}
+	if (!FMath::IsNearlyEqual(LightComp->BloomThreshold, Params.BloomThreshold, 1e-4f))
+	{
+		LightComp->SetBloomThreshold(Params.BloomThreshold);
+	}
+	if (LightComp->BloomTint != Params.BloomTint)
+	{
+		LightComp->SetBloomTint(Params.BloomTint);
+	}
+	if (UDirectionalLightComponent* DirComp = Cast<UDirectionalLightComponent>(LightComp))
+	{
+		ApplyDirectionalLightShafts(DirComp, Params, bActive);
+	}
 }
 
 void ApplyDirectionalLight(ADirectionalLight* Light, const FMurimVec3& RawDir, const FDirLightDriveParams& Params)
@@ -220,8 +234,7 @@ void ApplyDirectionalLight(ADirectionalLight* Light, const FMurimVec3& RawDir, c
 	{
 		return;
 	}
-	FVector SourceDir(static_cast<float>(RawDir.X), static_cast<float>(RawDir.Y), static_cast<float>(RawDir.Z));
-	SourceDir = SourceDir.GetSafeNormal(UE_SMALL_NUMBER, FVector::UpVector);
+	FVector SourceDir = ToSafeNormalVector(RawDir);
 	if (Params.MinUpZ > -0.99f && SourceDir.Z < Params.MinUpZ)
 	{
 		ClampDirectionZ(SourceDir, Params.MinUpZ);
@@ -373,6 +386,7 @@ void DriveCelestialLights(ADirectionalLight* SunLight, ADirectionalLight* MoonLi
 	MoonParams.MinUpZ = (W.Night > 0.001f) ? 0.44f : -1.0f; // [26.1, 32.7] deg elevation for crisp water specular
 	MoonParams.MaxUpZ = (W.Night > 0.001f) ? 0.54f : 1.0f;
 	MoonParams.bAllowAtmosphereSunLight = false;
+	MoonParams.LightSourceAngle = 1.8f;
 	ApplyDirectionalLight(MoonLight, Snapshot.MoonDirection, MoonParams);
 }
 
@@ -487,8 +501,6 @@ float GetVfxSpawnRateForSlot(int32 SlotIdx, const FMurimMpcParameterSnapshot& Mp
 		return Mpc.WindGustStrength;
 	}
 }
-
-// DriveLocalFogVolumes implemented as UMurimTimeWeatherSubsystem::DriveLocalFogVolumes below.
 } // namespace
 
 bool UMurimTimeWeatherSubsystem::ShouldCreateSubsystem(UObject* Outer) const
@@ -544,6 +556,7 @@ void UMurimTimeWeatherSubsystem::Deinitialize()
 	CachedMpcInstance = nullptr;
 	CachedMpcAsset = nullptr;
 	bHasPushedMpcSnapshot = false;
+	bOutputsUpToDate = false;
 	CachedSunLight.Reset();
 	CachedMoonLight.Reset();
 	CachedSkyLight.Reset();
@@ -574,6 +587,7 @@ void UMurimTimeWeatherSubsystem::ResolveWorldBindings()
 		CachedMpcInstance = World->GetParameterCollectionInstance(CachedMpcAsset);
 		bHasPushedMpcSnapshot = false;
 	}
+	bOutputsUpToDate = false;
 	ResetCachedSceneBindings(false);
 
 	for (TActorIterator<AActor> It(World); It; ++It)
@@ -632,6 +646,12 @@ void UMurimTimeWeatherSubsystem::Tick(float DeltaTime)
 	}
 
 	const uint64 TicksAdvanced = ClockModel.Step(static_cast<double>(DeltaTime));
+	if (TicksAdvanced == 0 && bOutputsUpToDate)
+	{
+		UpdateFrustumTrackedVfxLocations();
+		return;
+	}
+
 	WeatherModel.Update(ClockModel, TicksAdvanced);
 	RefreshSnapshotsAndOutputs();
 
@@ -850,6 +870,7 @@ void UMurimTimeWeatherSubsystem::RefreshSnapshotsAndOutputs()
 	BuildMpcSnapshot();
 	PushSnapshotToMpc();
 	UpdateLightingAndVfx();
+	bOutputsUpToDate = true;
 }
 
 void UMurimTimeWeatherSubsystem::BuildMpcSnapshot()
@@ -947,6 +968,55 @@ void UMurimTimeWeatherSubsystem::PushSnapshotToMpc()
 	bHasPushedMpcSnapshot = true;
 }
 
+namespace
+{
+void UpdateCanopyShaftsTransform(AActor* CanopyActor, const FMurimVec3& RawSunDir, bool bShowShafts)
+{
+	if (!CanopyActor)
+	{
+		return;
+	}
+	const bool bShouldHide = !bShowShafts;
+	if (CanopyActor->IsHidden() != bShouldHide)
+	{
+		CanopyActor->SetActorHiddenInGame(bShouldHide);
+	}
+	const FVector SunDir = ToSafeNormalVector(RawSunDir);
+	const FRotator TargetShaftRot = (-SunDir).Rotation();
+	if (!CanopyActor->GetActorRotation().Equals(TargetShaftRot, 1e-4f))
+	{
+		CanopyActor->SetActorRotation(TargetShaftRot);
+	}
+}
+} // namespace
+
+void UMurimTimeWeatherSubsystem::UpdateFrustumTrackedVfxLocations()
+{
+	const AMurimCameraRig* Rig = ResolveCameraRigCached();
+	if (!Rig)
+	{
+		return;
+	}
+	const FMurimCameraPose& Pose = Rig->GetPose();
+	const FVector FocusLoc(Pose.FocusXCm, Pose.FocusYCm, Pose.FocusZCm);
+	const FVector EyeLoc = Rig->GetEyeWorldLocation();
+	const FVector FrustumMidXY(FMath::Lerp(FocusLoc.X, EyeLoc.X, 0.25), FMath::Lerp(FocusLoc.Y, EyeLoc.Y, 0.25),
+	                           FocusLoc.Z);
+	const double PrecipAltCm = FMath::Clamp(Pose.ArmLengthCm * 0.16, 1100.0, 2200.0);
+
+	// Keep ValleyMist anchored to valley/mid-slope strata, BlossomPetals to flowering groves,
+	// SunlitMotes to sunlit woodland groves, and Fireflies to stream/pool/bamboo corridors;
+	// track frustum for precipitation, autumn leaves, and wind gusts.
+	UpdateVfxLocation(CachedVfxComps[static_cast<int32>(EVfxSlot::Rain)].Get(),
+	                  FVector(FocusLoc.X, FocusLoc.Y, FocusLoc.Z + 2400.0));
+	UpdateVfxLocation(CachedVfxComps[static_cast<int32>(EVfxSlot::Snow)].Get(),
+	                  FVector(FrustumMidXY.X, FrustumMidXY.Y, FocusLoc.Z + PrecipAltCm));
+	UpdateVfxLocation(CachedVfxComps[static_cast<int32>(EVfxSlot::AutumnLeaves)].Get(),
+	                  FVector(FrustumMidXY.X, FrustumMidXY.Y, FocusLoc.Z + PrecipAltCm));
+	UpdateVfxLocation(CachedVfxComps[static_cast<int32>(EVfxSlot::WindGust)].Get(),
+	                  FVector(FrustumMidXY.X, FrustumMidXY.Y, FocusLoc.Z + 520.0));
+}
+
 void UMurimTimeWeatherSubsystem::UpdateLightingAndVfx()
 {
 	const FMurimWorldEnvironmentSnapshot& S = WeatherModel.GetSnapshot();
@@ -958,38 +1028,9 @@ void UMurimTimeWeatherSubsystem::UpdateLightingAndVfx()
 	DriveHeightFog(CachedHeightFog.Get(), W, CachedMpcSnapshot);
 	DriveLocalFogVolumes(W.Day, W.Dawn, W.Dusk, W.Night);
 
-	if (AActor* CanopyActor = CachedCanopyShaftsActor.Get())
-	{
-		const bool bShowShafts = (CachedMpcSnapshot.SunbeamIntensity > 0.05f && W.Day > 0.15f);
-		const bool bShouldHide = !bShowShafts;
-		if (CanopyActor->IsHidden() != bShouldHide)
-		{
-			CanopyActor->SetActorHiddenInGame(bShouldHide);
-		}
-	}
-
-	if (const AMurimCameraRig* Rig = ResolveCameraRigCached())
-	{
-		const FMurimCameraPose& Pose = Rig->GetPose();
-		const FVector FocusLoc(Pose.FocusXCm, Pose.FocusYCm, Pose.FocusZCm);
-		const FVector EyeLoc = Rig->GetEyeWorldLocation();
-		const FVector FrustumMidXY(FMath::Lerp(FocusLoc.X, EyeLoc.X, 0.25), FMath::Lerp(FocusLoc.Y, EyeLoc.Y, 0.25),
-		                           FocusLoc.Z);
-		const double PrecipAltCm = FMath::Clamp(Pose.ArmLengthCm * 0.16, 1100.0, 2200.0);
-
-		// Keep ValleyMist anchored to valley/mid-slope strata, BlossomPetals to flowering groves,
-		// and Fireflies to stream/pool/bamboo corridors; track frustum for precipitation, motes, and wind gusts.
-		UpdateVfxLocation(CachedVfxComps[static_cast<int32>(EVfxSlot::Rain)].Get(),
-		                  FVector(FocusLoc.X, FocusLoc.Y, FocusLoc.Z + 2400.0));
-		UpdateVfxLocation(CachedVfxComps[static_cast<int32>(EVfxSlot::Snow)].Get(),
-		                  FVector(FrustumMidXY.X, FrustumMidXY.Y, FocusLoc.Z + PrecipAltCm));
-		UpdateVfxLocation(CachedVfxComps[static_cast<int32>(EVfxSlot::AutumnLeaves)].Get(),
-		                  FVector(FrustumMidXY.X, FrustumMidXY.Y, FocusLoc.Z + PrecipAltCm));
-		UpdateVfxLocation(CachedVfxComps[static_cast<int32>(EVfxSlot::SunlitMotes)].Get(),
-		                  FVector(FrustumMidXY.X, FrustumMidXY.Y, FocusLoc.Z + PrecipAltCm * 0.65));
-		UpdateVfxLocation(CachedVfxComps[static_cast<int32>(EVfxSlot::WindGust)].Get(),
-		                  FVector(FrustumMidXY.X, FrustumMidXY.Y, FocusLoc.Z + 520.0));
-	}
+	UpdateCanopyShaftsTransform(CachedCanopyShaftsActor.Get(), S.SunDirection,
+	                            CachedMpcSnapshot.SunbeamIntensity > 0.05f && W.Day > 0.15f);
+	UpdateFrustumTrackedVfxLocations();
 
 	const float SimSpeed = S.bSimulationPaused
 	                           ? 0.0f

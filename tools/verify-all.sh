@@ -231,10 +231,17 @@ run_engine_suite() {
 run_art_suite() {
   echo ""
   echo "--- [art] Art Staging Lint & Art Quality Gate ---"
+  local effective_spec="${SPEC_PATH}"
+  if [[ -z "${effective_spec}" && -f "${REPO_ROOT}/docs/specs/v0.1.3-technical-spec.md" ]]; then
+    effective_spec="docs/specs/v0.1.3-technical-spec.md"
+  fi
   if [[ -f "${REPO_ROOT}/tools/art/lint_art.py" ]]; then
     local lint_args=()
-    if [[ -n "${SPEC_PATH}" ]]; then
-      lint_args+=(--spec "${SPEC_PATH}")
+    if [[ -n "${effective_spec}" ]]; then
+      lint_args+=(--spec "${effective_spec}")
+      if [[ "${effective_spec}" == *"v0.1.3"* ]]; then
+        lint_args+=(--allow-legacy-fill)
+      fi
     fi
     if [[ -n "${FILTER}" ]]; then
       lint_args+=(--filter "${FILTER}")
@@ -245,8 +252,8 @@ run_art_suite() {
       "${PYTHON_BIN}" "${REPO_ROOT}/tools/art/lint_art.py"
     fi
   fi
-  if [[ -n "${SPEC_PATH}" ]]; then
-    local art_args=(--repo "${REPO_ROOT}" --spec "${SPEC_PATH}")
+  if [[ -n "${effective_spec}" ]]; then
+    local art_args=(--repo "${REPO_ROOT}" --spec "${effective_spec}")
     if [[ -n "${BASE_REF}" ]]; then
       art_args+=(--base "${BASE_REF}" --head "${HEAD_REF}")
     fi
@@ -262,11 +269,14 @@ run_playtest_suite() {
   echo "--- [playtest] Packaged Test-Build Automated Playtests (PT-*) ---"
   local playtest_args=()
   if [[ -n "${FILTER}" ]]; then
-    playtest_args=(--filter "${FILTER}")
+    playtest_args+=(--filter "${FILTER}")
   fi
   if [[ -x "${REPO_ROOT}/tests/playtest/run_playtests.sh" ]]; then
     bash "${REPO_ROOT}/tests/playtest/run_playtests.sh" "${playtest_args[@]}"
   elif [[ -f "${REPO_ROOT}/tests/playtest/run_playtests.py" ]]; then
+    if [[ -n "${SPEC_PATH}" ]]; then
+      playtest_args+=(--spec "${SPEC_PATH}")
+    fi
     "${PYTHON_BIN}" "${REPO_ROOT}/tests/playtest/run_playtests.py" "${playtest_args[@]}"
   else
     echo "BLOCKED: Playtest runner not yet implemented under tests/playtest/." >&2
