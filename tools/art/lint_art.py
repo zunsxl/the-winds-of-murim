@@ -35,7 +35,12 @@ from pack_pbr_maps import compute_autocorr_and_mirror  # noqa: E402
 from terrain_spline import catmull_rom_samples  # noqa: E402
 
 from gates.art_quality_gate import (  # noqa: E402
+    BARK_WRAP_SLOT_RE as WRAP_MATERIAL_NAME_RE,
     FBX_MAGIC,
+    FOLIAGE_CLAMP_SLOT_RE as CLAMP_MATERIAL_NAME_RE,
+    WRAP_TEXEL_DENSITY_MAX_PXM,
+    WRAP_TEXEL_DENSITY_MIN_PXM,
+    WRAP_UV_ANISOTROPY_MAX,
     ArtDeliverable,
     _parse_fbx_nodes,
     _parse_max_materials,
@@ -43,7 +48,9 @@ from gates.art_quality_gate import (  # noqa: E402
     inspect_font,
     inspect_png,
     parse_art_contract,
+    triangle_uv_anisotropy,
     ue_asset_path_for,
+    weighted_median,
 )
 
 REQUIRED_EXTRA_GLYPHS = (0x00B7, 0x2014, 0x00D7)  # '·', '—', '×'
@@ -75,9 +82,6 @@ AUTOCORR_PEAK_MAX = 0.42
 MIRROR_CORR_MAX = 0.45
 CLAMP_UV0_MIN = -0.005
 CLAMP_UV0_MAX = 1.005
-WRAP_TEXEL_DENSITY_MIN_PXM = 128.0
-WRAP_TEXEL_DENSITY_MAX_PXM = 512.0
-WRAP_UV_ANISOTROPY_MAX = 2.2
 BOTANICAL_SKY_GAP_MIN_PCT = 8.0
 BOTANICAL_FILL_WINDOWS: Dict[str, Tuple[float, float]] = {
     "pine": (28.0, 48.0),
@@ -86,14 +90,6 @@ BOTANICAL_FILL_WINDOWS: Dict[str, Tuple[float, float]] = {
     "willow": (26.0, 46.0),
 }
 LEGACY_BOTANICAL_FILL_WINDOW: Tuple[float, float] = (22.0, 70.0)
-WRAP_MATERIAL_NAME_RE = re.compile(
-    r"(?:bark|wrap|tile|timber|plaster|wall|roof|brick|floor|wood|trim|stone_tile)",
-    re.IGNORECASE,
-)
-CLAMP_MATERIAL_NAME_RE = re.compile(
-    r"(?:foliage|leaf|needle|frond|clamp|atlas|cutout|card|sprite|decal|blossom)",
-    re.IGNORECASE,
-)
 MACRO_WORLD_MESH_RE = re.compile(
     r"(?:SM_HorizonRidgeRing|SM_RidgeCloudBank|SM_StreamRibbon|SM_NaturalPool)",
     re.IGNORECASE,
@@ -821,30 +817,9 @@ def validate_fbx_slot_uvs(
             td_pxm = math.sqrt(area_uv / area3d) * tex_sz
             wrap_td_samples.setdefault(slot, []).append((td_pxm, area3d))
 
-            ex_len = math.sqrt(e1x * e1x + e1y * e1y + e1z * e1z)
-            if ex_len > 1e-6:
-                x1 = ex_len
-                x2 = (e2x * e1x + e2y * e1y + e2z * e1z) / ex_len
-                scale_e1 = x2 / ex_len
-                ryx = e2x - scale_e1 * e1x
-                ryy = e2y - scale_e1 * e1y
-                ryz = e2z - scale_e1 * e1z
-                y2 = math.sqrt(ryx * ryx + ryy * ryy + ryz * ryz)
-                if y2 > 1e-6:
-                    j00 = du1 / x1
-                    j01 = (du2 - du1 * x2 / x1) / y2
-                    j10 = dv1 / x1
-                    j11 = (dv2 - dv1 * x2 / x1) / y2
-                    # Exact analytical 2x2 singular values via J^T J eigenvalues (matches common_fbx.py)
-                    a = j00 * j00 + j10 * j10
-                    b = j00 * j01 + j10 * j11
-                    c = j01 * j01 + j11 * j11
-                    tr = a + c
-                    disc = math.sqrt(max(0.0, (a - c) * (a - c) + 4.0 * b * b))
-                    s_max = math.sqrt(max(0.0, 0.5 * (tr + disc)))
-                    s_min = math.sqrt(max(0.0, 0.5 * (tr - disc)))
-                    if s_min > 1e-9:
-                        wrap_aniso_samples.setdefault(slot, []).append((s_max / s_min, area3d))
+            aniso = triangle_uv_anisotropy((e1x, e1y, e1z), (e2x, e2y, e2z), du1, dv1, du2, dv2)
+            if aniso is not None:
+                wrap_aniso_samples.setdefault(slot, []).append((aniso, area3d))
 
     for slot, (u_lo, u_hi, v_lo, v_hi) in sorted(clamp_oob_by_slot.items()):
         errs.append(
@@ -852,21 +827,10 @@ def validate_fbx_slot_uvs(
             f"exceed [{CLAMP_UV0_MIN:.3f}, {CLAMP_UV0_MAX:.3f}]."
         )
 
-    def _weighted_median(pairs: List[Tuple[float, float]]) -> float:
-        ordered = sorted(pairs, key=lambda item: item[0])
-        total_w = sum(w for _, w in ordered)
-        acc = 0.0
-        half = 0.5 * total_w
-        for val, w in ordered:
-            acc += w
-            if acc >= half:
-                return val
-        return ordered[-1][0]
-
     for slot, td_pairs in sorted(wrap_td_samples.items()):
         if not td_pairs:
             continue
-        td_med = _weighted_median(td_pairs)
+        td_med = weighted_median(td_pairs)
         if td_med < WRAP_TEXEL_DENSITY_MIN_PXM or td_med > WRAP_TEXEL_DENSITY_MAX_PXM:
             errs.append(
                 f"{rel_path}: Wrap slot {slot} world texel density {td_med:.1f} px/m outside "
@@ -875,7 +839,7 @@ def validate_fbx_slot_uvs(
     for slot, aniso_pairs in sorted(wrap_aniso_samples.items()):
         if not aniso_pairs:
             continue
-        aniso_med = _weighted_median(aniso_pairs)
+        aniso_med = weighted_median(aniso_pairs)
         if aniso_med > WRAP_UV_ANISOTROPY_MAX:
             errs.append(
                 f"{rel_path}: Wrap slot {slot} UV anisotropy ratio {aniso_med:.2f}:1 exceeds "

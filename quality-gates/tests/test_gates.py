@@ -2427,6 +2427,156 @@ Source files go under `Staging/`.
             ],
         )
 
+    def test_git_diff_scoping_ignores_upstream_artsource_on_staging_contract(self) -> None:
+        """Regression (AQ-F-001): git-diff mode scopes to contract roots while catching uncontracted staged files."""
+        import os
+        import subprocess
+
+        spec_txt = """# Technical Spec
+## Art Delivery Contracts
+Raw Designer source lives under `ArtSource/` and staged deliverables go under `Staging/`.
+### ART-006 Groundcover
+- **Destination:** `Staging/Textures/Foliage/`
+| File | Size | Format & Import Rules |
+|---|---|---|
+| `T_Wildflower_Atlas_D.png` | 16 × 16 | 8-bit RGBA PNG, sRGB, address Clamp |
+"""
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            git_env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+            subprocess.run(["git", "init", "-q"], cwd=repo, env=git_env, check=True)
+            subprocess.run(["git", "config", "user.email", "test@example.com"], cwd=repo, env=git_env, check=True)
+            subprocess.run(["git", "config", "user.name", "Test"], cwd=repo, env=git_env, check=True)
+
+            spec = repo / "docs" / "specs" / "v0.1.3-technical-spec.md"
+            spec.parent.mkdir(parents=True)
+            spec.write_text(spec_txt, encoding="utf-8")
+
+            staged_png = repo / "Staging" / "Textures" / "Foliage" / "T_Wildflower_Atlas_D.png"
+            staged_png.parent.mkdir(parents=True)
+            staged_png.write_bytes(_make_png(16, 16, color_type=6))
+
+            upstream_png = repo / "ArtSource" / "Concepts_2D" / "Environment" / "Foliage" / "T_Wildflower_Atlas_D.png"
+            upstream_png.parent.mkdir(parents=True)
+            upstream_png.write_bytes(_make_png(16, 16, color_type=6))
+
+            subprocess.run(["git", "add", "."], cwd=repo, env=git_env, check=True)
+            subprocess.run(["git", "commit", "-q", "-m", "base"], cwd=repo, env=git_env, check=True)
+
+            # Commit touching both upstream ArtSource/ and contracted Staging/ must PASS AQ-2
+            upstream_png.write_bytes(_make_png(32, 32, color_type=6))
+            staged_png.write_bytes(_make_png(16, 16, color_type=6, pixel_fn=lambda x, y: (140, 90, 120, 255)))
+            ref_png = repo / "docs" / "references" / "moodboard.png"
+            ref_png.parent.mkdir(parents=True)
+            ref_png.write_bytes(_make_png(16, 16, color_type=2))
+            subprocess.run(["git", "add", "."], cwd=repo, env=git_env, check=True)
+            subprocess.run(["git", "commit", "-q", "-m", "rem2-des-and-ta"], cwd=repo, env=git_env, check=True)
+
+            rep_both = run_art_quality_gate(spec, repo, base="HEAD~1", head="HEAD")
+            self.assertEqual(rep_both.decision, "PASS", rep_both.to_markdown())
+            self.assertEqual(rep_both.findings, [], rep_both.to_markdown())
+
+            # Commit touching ONLY upstream ArtSource/ on a Staging/ contract must SKIP/PASS
+            upstream_png.write_bytes(_make_png(32, 32, color_type=6, pixel_fn=lambda x, y: (110, 80, 100, 255)))
+            subprocess.run(["git", "add", "."], cwd=repo, env=git_env, check=True)
+            subprocess.run(["git", "commit", "-q", "-m", "upstream-only"], cwd=repo, env=git_env, check=True)
+
+            rep_upstream = run_art_quality_gate(spec, repo, base="HEAD~1", head="HEAD")
+            self.assertEqual(rep_upstream.decision, "PASS", rep_upstream.to_markdown())
+            self.assertEqual(rep_upstream.checks[0].status, "SKIP", rep_upstream.to_markdown())
+
+            # Commit adding an uncontracted file inside Staging/ alone must FAIL AQ-2 (not BLOCKED)
+            stray_png = repo / "Staging" / "Textures" / "Foliage" / "T_Stray.png"
+            stray_png.write_bytes(_make_png(16, 16, color_type=6))
+            subprocess.run(["git", "add", "."], cwd=repo, env=git_env, check=True)
+            subprocess.run(["git", "commit", "-q", "-m", "stray-staged"], cwd=repo, env=git_env, check=True)
+
+            rep_stray = run_art_quality_gate(spec, repo, base="HEAD~1", head="HEAD")
+            self.assertEqual(rep_stray.decision, "FAIL", rep_stray.to_markdown())
+            self.assertTrue(
+                any(f.check_id == "AQ-2" and "T_Stray.png" in f.message for f in rep_stray.findings),
+                rep_stray.to_markdown(),
+            )
+
+    def test_shared_grayscale_png_decoder_uv_anisotropy_and_slot_classifier_parity(self) -> None:
+        """Verify shared 8/16-bit grayscale PNG unfiltering, UV Jacobian anisotropy, and slot regex parity."""
+        from gates.art_quality_gate import (
+            BARK_WRAP_SLOT_RE,
+            FOLIAGE_CLAMP_SLOT_RE,
+            _paeth_predictor,
+            read_grayscale_png,
+            triangle_uv_anisotropy,
+            weighted_median,
+        )
+
+        # Build a 5-row 16-bit grayscale PNG exercising filter types 0, 1, 2, 3, and 4
+        w, h, bpp = 4, 5, 2
+        expected_rows = [
+            bytearray([0x10, 0x20, 0x30, 0x40, 0x50, 0x60, 0x70, 0x80]),
+            bytearray([0x12, 0x34, 0x56, 0x78, 0x9A, 0xBC, 0xDE, 0xF0]),
+            bytearray([0xFE, 0xDC, 0xBA, 0x98, 0x76, 0x54, 0x32, 0x10]),
+            bytearray([0x01, 0x23, 0x45, 0x67, 0x89, 0xAB, 0xCD, 0xEF]),
+            bytearray([0x88, 0x77, 0x66, 0x55, 0x44, 0x33, 0x22, 0x11]),
+        ]
+        raw = bytearray()
+        prev = bytearray(w * bpp)
+        for ftype, row in enumerate(expected_rows):
+            raw.append(ftype)
+            for i, val in enumerate(row):
+                left = row[i - bpp] if i >= bpp else 0
+                up = prev[i]
+                up_left = prev[i - bpp] if i >= bpp else 0
+                if ftype == 0:
+                    pred = 0
+                elif ftype == 1:
+                    pred = left
+                elif ftype == 2:
+                    pred = up
+                elif ftype == 3:
+                    pred = (left + up) >> 1
+                else:
+                    pred = _paeth_predictor(left, up, up_left)
+                raw.append((val - pred) & 0xFF)
+            prev = row
+
+        ihdr = struct.pack(">IIBBBBB", w, h, 16, 0, 0, 0, 0)
+        png16 = b"".join(
+            [
+                b"\x89PNG\r\n\x1a\n",
+                _png_chunk(b"IHDR", ihdr),
+                _png_chunk(b"IDAT", zlib.compress(bytes(raw))),
+                _png_chunk(b"IEND", b""),
+            ]
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            p16 = Path(tmp) / "T_Test_H16.png"
+            p16.write_bytes(png16)
+            dw, dh, dbits, dbytes = read_grayscale_png(p16)
+            self.assertEqual((dw, dh, dbits), (w, h, 16))
+            self.assertEqual(dbytes, b"".join(expected_rows))
+
+        # Analytical 2x2 Jacobian SVD anisotropy & weighted median
+        iso = triangle_uv_anisotropy((2.0, 0.0, 0.0), (0.0, 2.0, 0.0), 0.5, 0.0, 0.0, 0.5)
+        stretched = triangle_uv_anisotropy((2.0, 0.0, 0.0), (0.0, 2.0, 0.0), 1.25, 0.0, 0.0, 0.5)
+        self.assertIsNotNone(iso)
+        self.assertIsNotNone(stretched)
+        self.assertAlmostEqual(iso or 0.0, 1.0, places=6)
+        self.assertAlmostEqual(stretched or 0.0, 2.5, places=6)
+        self.assertEqual(weighted_median([(1.0, 0.2), (2.0, 0.7), (5.0, 0.1)]), 2.0)
+
+        # Slot classification parity across art_quality_gate & import_all_assets
+        ue_import_dir = ROOT.parent / "tools" / "ue_import"
+        if str(ue_import_dir) not in sys.path:
+            sys.path.insert(0, str(ue_import_dir))
+        import import_all_assets  # type: ignore
+
+        for wrap_name in ("MI_Bamboo_Culm", "MI_Tree_Trunk", "MI_Stem_Wrap", "MI_Bark_Pine", "Stone_Tile"):
+            self.assertIsNotNone(BARK_WRAP_SLOT_RE.search(wrap_name), wrap_name)
+            self.assertEqual(import_all_assets.classify_material_slot(wrap_name, 1, 3), "Bark")
+        for clamp_name in ("MI_Leaves_Maple", "MI_Foliage_Clamp", "UI_Badge", "MI_Blossom_Atlas"):
+            self.assertIsNotNone(FOLIAGE_CLAMP_SLOT_RE.search(clamp_name), clamp_name)
+            self.assertEqual(import_all_assets.classify_material_slot(clamp_name, 0, 3), "Foliage")
+
 
 if __name__ == "__main__":
     unittest.main()

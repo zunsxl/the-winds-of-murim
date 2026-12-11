@@ -1031,23 +1031,23 @@ def _unfilter_png(raw: bytes, width: int, height: int, bpp: int) -> List[bytearr
         if ftype == 0:
             cur[:] = scan
         elif ftype == 1:
-            for i in range(stride):
-                left = cur[i - bpp] if i >= bpp else 0
-                cur[i] = (scan[i] + left) & 0xFF
+            cur[:bpp] = scan[:bpp]
+            for i in range(bpp, stride):
+                cur[i] = (scan[i] + cur[i - bpp]) & 0xFF
         elif ftype == 2:
             for i in range(stride):
                 cur[i] = (scan[i] + prev[i]) & 0xFF
         elif ftype == 3:
-            for i in range(stride):
-                left = cur[i - bpp] if i >= bpp else 0
-                up = prev[i]
-                cur[i] = (scan[i] + ((left + up) >> 1)) & 0xFF
+            for i in range(bpp):
+                cur[i] = (scan[i] + (prev[i] >> 1)) & 0xFF
+            for i in range(bpp, stride):
+                cur[i] = (scan[i] + ((cur[i - bpp] + prev[i]) >> 1)) & 0xFF
         elif ftype == 4:
-            for i in range(stride):
-                left = cur[i - bpp] if i >= bpp else 0
-                up = prev[i]
-                up_left = prev[i - bpp] if i >= bpp else 0
-                cur[i] = (scan[i] + _paeth_predictor(left, up, up_left)) & 0xFF
+            # For i < bpp, left = 0 and up_left = 0, and Paeth(0, up, 0) == up.
+            for i in range(bpp):
+                cur[i] = (scan[i] + prev[i]) & 0xFF
+            for i in range(bpp, stride):
+                cur[i] = (scan[i] + _paeth_predictor(cur[i - bpp], prev[i], prev[i - bpp])) & 0xFF
         else:
             raise ValueError(f"Unsupported PNG filter type: {ftype}")
         rows.append(cur)
@@ -1055,7 +1055,12 @@ def _unfilter_png(raw: bytes, width: int, height: int, bpp: int) -> List[bytearr
     return rows
 
 
-def inspect_png(path: Path, need_pixels: bool = False) -> PngInfo:
+def inspect_png(
+    path: Path,
+    need_pixels: bool = False,
+    *,
+    allow_grayscale_pixels: bool = False,
+) -> PngInfo:
     try:
         data = path.read_bytes()
     except OSError as exc:
@@ -1146,15 +1151,33 @@ def inspect_png(path: Path, need_pixels: bool = False) -> PngInfo:
     except zlib.error as exc:
         return PngInfo(valid=False, error=f"Corrupt PNG IDAT stream: {exc}")
 
-    if need_pixels and info.interlace == 0 and info.bit_depth == 8 and info.color_type in (2, 6):
-        bpp = 3 if info.color_type == 2 else 4
-        try:
-            info.rows = _unfilter_png(raw_pixels, info.width, info.height, bpp)
-        except ValueError as exc:
-            return PngInfo(valid=False, error=str(exc))
+    if need_pixels and info.interlace == 0:
+        bpp_opt: Optional[int] = None
+        if info.bit_depth == 8 and info.color_type in (2, 6):
+            bpp_opt = 3 if info.color_type == 2 else 4
+        elif allow_grayscale_pixels and info.color_type == 0 and info.bit_depth in (8, 16):
+            bpp_opt = 2 if info.bit_depth == 16 else 1
+        if bpp_opt is not None:
+            try:
+                info.rows = _unfilter_png(raw_pixels, info.width, info.height, bpp_opt)
+            except ValueError as exc:
+                return PngInfo(valid=False, error=str(exc))
 
     info.valid = True
     return info
+
+
+def read_grayscale_png(path: Path) -> Tuple[int, int, int, bytes]:
+    """Decode an 8-bit or 16-bit non-interlaced grayscale PNG into flat scanline bytes."""
+    info = inspect_png(path, need_pixels=True, allow_grayscale_pixels=True)
+    if not info.valid:
+        raise RuntimeError(f"Invalid PNG {path}: {info.error}")
+    if info.color_type != 0 or info.interlace != 0 or info.bit_depth not in (8, 16) or info.rows is None:
+        raise RuntimeError(
+            f"Unsupported grayscale PNG format in {path}: "
+            f"color_type={info.color_type}, bit_depth={info.bit_depth}, interlace={info.interlace}"
+        )
+    return info.width, info.height, info.bit_depth, b"".join(info.rows)
 
 
 FBX_MAGIC = b"Kaydara FBX Binary  \x00\x1a\x00"
@@ -2172,12 +2195,76 @@ def _check_ue_import(
     return fails
 
 
-_UV0_CLAMP_MAT_RE = re.compile(
-    r"clamp|cutout|foliage|leaf|leaves|atlas|card|blossom|frond|needle|sprite|decal|\bui\b"
+WRAP_TEXEL_DENSITY_MIN_PXM = 128.0
+WRAP_TEXEL_DENSITY_MAX_PXM = 512.0
+WRAP_UV_ANISOTROPY_MAX = 2.2
+
+BARK_WRAP_SLOT_PATTERN = (
+    r"(?:bark|wrap|trunk|culm|stem|wood|timber|tile|plaster|wall|roof|brick|floor|trim|stone_tile)"
 )
+FOLIAGE_CLAMP_SLOT_PATTERN = (
+    r"(?:foliage|leaf|leaves|needle|frond|clamp|atlas|cutout|card|sprite|decal|blossom|(?:^|[^a-z0-9])ui(?:$|[^a-z0-9]))"
+)
+BARK_WRAP_SLOT_RE = re.compile(BARK_WRAP_SLOT_PATTERN, re.IGNORECASE)
+FOLIAGE_CLAMP_SLOT_RE = re.compile(FOLIAGE_CLAMP_SLOT_PATTERN, re.IGNORECASE)
+
+_UV0_CLAMP_MAT_RE = FOLIAGE_CLAMP_SLOT_RE
 _UV0_WRAP_MAT_RE = re.compile(
-    r"wrap|bark|culm|trunk|wood|stone|rock|brick|tile|wall|roof|water|stream|trim|tiling"
+    rf"(?:{BARK_WRAP_SLOT_PATTERN}|stone|rock|water|stream|tiling)",
+    re.IGNORECASE,
 )
+
+
+def triangle_uv_anisotropy(
+    e1: Tuple[float, float, float],
+    e2: Tuple[float, float, float],
+    du1: float,
+    dv1: float,
+    du2: float,
+    dv2: float,
+) -> Optional[float]:
+    """Compute analytical 2x2 Jacobian SVD singular-value ratio (s_max / s_min) for a 3D triangle."""
+    e1x, e1y, e1z = e1
+    e2x, e2y, e2z = e2
+    x1 = math.sqrt(e1x * e1x + e1y * e1y + e1z * e1z)
+    if x1 <= 1e-6:
+        return None
+    x2 = (e2x * e1x + e2y * e1y + e2z * e1z) / x1
+    scale_e1 = x2 / x1
+    ryx = e2x - scale_e1 * e1x
+    ryy = e2y - scale_e1 * e1y
+    ryz = e2z - scale_e1 * e1z
+    y2 = math.sqrt(ryx * ryx + ryy * ryy + ryz * ryz)
+    if y2 <= 1e-6:
+        return None
+    j00 = du1 / x1
+    j01 = (du2 - du1 * x2 / x1) / y2
+    j10 = dv1 / x1
+    j11 = (dv2 - dv1 * x2 / x1) / y2
+    a = j00 * j00 + j10 * j10
+    b = j00 * j01 + j10 * j11
+    c = j01 * j01 + j11 * j11
+    tr = a + c
+    disc = math.sqrt(max(0.0, (a - c) * (a - c) + 4.0 * b * b))
+    s_max = math.sqrt(max(0.0, 0.5 * (tr + disc)))
+    s_min = math.sqrt(max(0.0, 0.5 * (tr - disc)))
+    if s_min <= 1e-9:
+        return None
+    return s_max / s_min
+
+
+def weighted_median(pairs: Sequence[Tuple[float, float]]) -> float:
+    """Return the non-negative-weight median value from ``(value, weight)`` pairs."""
+    if not pairs:
+        return 0.0
+    ordered = sorted(pairs, key=lambda item: item[0])
+    half = 0.5 * sum(w for _, w in ordered)
+    acc = 0.0
+    for val, w in ordered:
+        acc += w
+        if acc >= half:
+            return val
+    return ordered[-1][0]
 
 
 def _classify_uv0_slot_mode(m_rule: ModelRule, fbx: FbxInfo, slot_idx: int) -> str:
@@ -2281,6 +2368,15 @@ def run_art_quality_gate(
         report.add_check("AQ-1", "Art delivery contract parsed", "BLOCKED", f"Missing file: {spec_path}")
         return report
 
+    if decisions_path is None:
+        candidate = repo / "docs" / "decisions.md"
+        if candidate.is_file():
+            decisions_path = candidate
+    waivers = load_waivers(decisions_path)
+
+    text = spec_path.read_text(encoding="utf-8", errors="replace")
+    contract = parse_art_contract(text)
+
     if (base or head) and not paths:
         if not (base and head):
             report.add_blocked("Both --base and --head are required for git diff mode.")
@@ -2299,31 +2395,39 @@ def run_art_quality_gate(
             report.add_blocked(f"Failed to compute git diff {base}...{head}")
             report.add_check("AQ-1", "Art delivery contract parsed", "BLOCKED", f"Failed git diff {base}...{head}")
             return report
+        contract_roots = {
+            d.rel_path.strip("/").split("/", 1)[0]
+            for d in contract.deliverables
+            if "/" in d.rel_path.strip("/")
+        }
+        if not contract_roots and contract.base_dir:
+            base_root = contract.base_dir.strip("/").split("/", 1)[0]
+            if base_root:
+                contract_roots.add(base_root)
         changed_art = [
-            r for r in changed
-            if (repo / r).is_file() and Path(r).suffix.lower() in (ALL_ART_EXTS | MODEL_SCAN_EXTS)
+            r
+            for r in changed
+            if (repo / r).is_file()
+            and Path(r).suffix.lower() in (ALL_ART_EXTS | MODEL_SCAN_EXTS)
+            and (not contract_roots or Path(r).as_posix().lstrip("/").split("/", 1)[0] in contract_roots)
         ]
         if not changed_art:
-            report.notes.append(f"No art files changed in {base}...{head}.")
+            report.notes.append(f"No contracted-tree art files changed in {base}...{head}.")
             report.add_check("AQ-1", "Art delivery contract parsed", "SKIP", f"No art files changed in {base}...{head}")
             return report
         paths = changed_art
 
-    if decisions_path is None:
-        candidate = repo / "docs" / "decisions.md"
-        if candidate.is_file():
-            decisions_path = candidate
-    waivers = load_waivers(decisions_path)
-
-    text = spec_path.read_text(encoding="utf-8", errors="replace")
-    contract = parse_art_contract(text)
+    if not contract.deliverables:
+        report.add_blocked("No contracted art deliverables found matching the spec/filter.")
+        report.add_check("AQ-1", "Art delivery contract parsed", "BLOCKED", "0 deliverables extracted")
+        return report
 
     deliverables = list(contract.deliverables)
     if art_ids:
         wanted = {aid.strip().upper() for aid in art_ids if aid.strip()}
         deliverables = [d for d in deliverables if d.art_id.upper() in wanted]
 
-    # Filter deliverables when explicit --paths are supplied
+    # Filter deliverables when explicit --paths (or git-diff paths) are supplied
     explicit_files: List[Path] = []
     if paths:
         for p_str in paths:
@@ -2352,7 +2456,7 @@ def run_art_quality_gate(
                 or (d.kind == "font" and any(r.startswith(d.rel_path.rstrip("/") + "/") for r in explicit_rels))
             ]
 
-    if not deliverables:
+    if not deliverables and not explicit_files:
         report.add_blocked("No contracted art deliverables found matching the spec/filter.")
         report.add_check("AQ-1", "Art delivery contract parsed", "BLOCKED", "0 deliverables extracted")
         return report
@@ -2456,8 +2560,8 @@ def run_art_quality_gate(
 
     # Flag uncontracted art files when --paths was explicitly given
     if explicit_files:
-        contracted_set = {d.rel_path for d in deliverables if d.kind != "font"}
-        font_dirs = {d.rel_path.rstrip("/") for d in deliverables if d.kind == "font"}
+        contracted_set = {d.rel_path for d in contract.deliverables if d.kind != "font"}
+        font_dirs = {d.rel_path.rstrip("/") for d in contract.deliverables if d.kind == "font"}
         for fp in explicit_files:
             try:
                 rel = fp.relative_to(repo_resolved).as_posix()

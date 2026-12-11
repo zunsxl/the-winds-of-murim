@@ -22,7 +22,6 @@ from __future__ import annotations
 
 import argparse
 import math
-import random
 import sys
 from pathlib import Path
 from typing import Tuple
@@ -270,7 +269,6 @@ def _organic_planar_uv(x: float, y: float, z: float, outer_r: float) -> Tuple[fl
 
 def build_horizon_ring(output_path: Path, seed: int = 20260101) -> None:
     reset_scene_cm()
-    rng = random.Random(seed)
 
     inner_r = 1040.0  # Starts 220 m inside cardinal +-1260 m Landscape rim (still outside +-700 m playable) to seal rim completely!
     outer_r = 5998.0
@@ -351,8 +349,8 @@ def build_horizon_ring(output_path: Path, seed: int = 20260101) -> None:
 
 def build_ridge_cloud_bank(output_path: Path, seed: int = 20260108) -> None:
     """Build ART-008 SM_RidgeCloudBank_01.fbx: curved drifting mountain-saddle cloud ribbon (<=600 tris, H=85m, R<=480m)."""
+    _ = seed
     reset_scene_cm()
-    rng = random.Random(seed)
 
     target_height = 85.0
     max_radius = 472.0  # Strictly <= 480.0 m

@@ -56,17 +56,18 @@ import random
 import shutil
 import struct
 import sys
-import zlib
 from pathlib import Path
 from typing import Dict, List, Tuple
 
 import unreal
 
 _SCRIPT_DIR = Path(__file__).resolve().parent
-for _p in (_SCRIPT_DIR, _SCRIPT_DIR.parent):
+REPO_ROOT = _SCRIPT_DIR.parents[1]
+for _p in (_SCRIPT_DIR, _SCRIPT_DIR.parent, REPO_ROOT / "quality-gates"):
     if str(_p) not in sys.path:
         sys.path.insert(0, str(_p))
 
+from gates.art_quality_gate import read_grayscale_png as _read_png_grayscale  # noqa: E402
 from terrain_spline import catmull_rom_samples as _catmull_rom_samples  # noqa: E402
 from ue_common import load_or_create_asset as _load_or_create, save_asset as _save_asset  # noqa: E402
 
@@ -74,7 +75,6 @@ EAL = unreal.EditorAssetLibrary
 ASSET_TOOLS = unreal.AssetToolsHelpers.get_asset_tools()
 MEL = unreal.MaterialEditingLibrary
 
-REPO_ROOT = Path(__file__).resolve().parents[2]
 MAP_PATH = "/Game/Maps/L_HomeValley"
 MAP_ASSETS_DIR = "/Game/Maps/L_HomeValley"
 DATA_LAYERS_DIR = "/Game/Maps/L_HomeValley/DataLayers"
@@ -106,85 +106,6 @@ TAG_FIREFLIES_VFX = "MurimFirefliesVfx"
 TAG_WIND_GUST_VFX = "MurimWindGustVfx"
 TAG_CANOPY_SHAFTS = "MurimCanopyShafts"
 COLLISION_PROFILE_TERRAIN = "MurimTerrain"
-
-
-# ---------------------------------------------------------------------------
-# Pure-Python PNG Decoder (16-bit Grayscale _H16 & 8-bit Grayscale Masks)
-# ---------------------------------------------------------------------------
-
-def _paeth_predictor(a: int, b: int, c: int) -> int:
-    p = a + b - c
-    pa = abs(p - a)
-    pb = abs(p - b)
-    pc = abs(p - c)
-    if pa <= pb and pa <= pc:
-        return a
-    if pb <= pc:
-        return b
-    return c
-
-
-def _read_png_grayscale(path: Path) -> Tuple[int, int, int, bytes]:
-    """Decode a grayscale PNG (8-bit or 16-bit) using stdlib only."""
-    raw = path.read_bytes()
-    if raw[:8] != b"\x89PNG\r\n\x1a\n":
-        raise RuntimeError(f"Invalid PNG signature: {path}")
-
-    pos = 8
-    width = height = bit_depth = color_type = 0
-    idat_chunks: List[bytes] = []
-
-    while pos < len(raw):
-        length = struct.unpack(">I", raw[pos : pos + 4])[0]
-        ctype = raw[pos + 4 : pos + 8]
-        cdata = raw[pos + 8 : pos + 8 + length]
-        pos += 12 + length
-        if ctype == b"IHDR":
-            width, height, bit_depth, color_type, _comp, _flt, interlace = struct.unpack(">IIBBBBB", cdata)
-            if color_type != 0 or interlace != 0:
-                raise RuntimeError(f"Unsupported PNG format in {path}: color_type={color_type}, interlace={interlace}")
-        elif ctype == b"IDAT":
-            idat_chunks.append(cdata)
-        elif ctype == b"IEND":
-            break
-
-    bpp = 2 if bit_depth == 16 else 1
-    stride = width * bpp
-    decompressed = zlib.decompress(b"".join(idat_chunks))
-    out = bytearray(height * stride)
-
-    src_idx = 0
-    for y in range(height):
-        flt = decompressed[src_idx]
-        src_idx += 1
-        row_start = y * stride
-        prev_start = (y - 1) * stride
-        if flt == 0:
-            out[row_start : row_start + stride] = decompressed[src_idx : src_idx + stride]
-        elif flt == 1:
-            for i in range(stride):
-                left = out[row_start + i - bpp] if i >= bpp else 0
-                out[row_start + i] = (decompressed[src_idx + i] + left) & 0xFF
-        elif flt == 2:
-            for i in range(stride):
-                up = out[prev_start + i] if y > 0 else 0
-                out[row_start + i] = (decompressed[src_idx + i] + up) & 0xFF
-        elif flt == 3:
-            for i in range(stride):
-                left = out[row_start + i - bpp] if i >= bpp else 0
-                up = out[prev_start + i] if y > 0 else 0
-                out[row_start + i] = (decompressed[src_idx + i] + ((left + up) >> 1)) & 0xFF
-        elif flt == 4:
-            for i in range(stride):
-                left = out[row_start + i - bpp] if i >= bpp else 0
-                up = out[prev_start + i] if y > 0 else 0
-                up_left = out[prev_start + i - bpp] if (y > 0 and i >= bpp) else 0
-                out[row_start + i] = (decompressed[src_idx + i] + _paeth_predictor(left, up, up_left)) & 0xFF
-        else:
-            raise RuntimeError(f"Unknown PNG filter {flt} in {path}")
-        src_idx += stride
-
-    return width, height, bit_depth, bytes(out)
 
 
 class TerrainFieldSampler:
@@ -2655,103 +2576,84 @@ def scatter_valley_biomes(
         dist_s, _hw_s, _ = sampler.stream_query(x, y)
         return dist_s >= 1750.0
 
-    xf_lily, cpd_lily = _collect_clustered(
-        170,
-        12000,
-        _is_pool_lily,
-        (1.04, 1.42),
-        1.8,  # +1.8 cm above flat Z=400 cm water plane prevents waterline Z-fighting
-        0.0,
-        cluster_min=3,
-        cluster_max=6,
-        cluster_radius_cm=250.0,
-        tilt_max_deg=0.0,
-        xy_box=pool_box,
-        fixed_z_cm=sampler.pool_water_z,
+    aquatic_species = (
+        (
+            "SM_Aquatic_WaterLily_01",
+            "MI_Aquatic_WaterLily",
+            0.22,
+            _is_pool_lily,
+            1.8,  # +1.8 cm above flat Z=400 cm water plane prevents waterline Z-fighting
+            0.0,
+            (170, (1.04, 1.42), 3, 250.0),
+            (52, (1.08, 1.44), 3, 220.0),
+        ),
+        (
+            "SM_Aquatic_SubmergedRush_01",
+            "MI_Aquatic_SubmergedRush",
+            0.75,
+            _is_pool_rush,
+            0.0,  # Mesh has 0.35 m submerged base below origin + 0.40 m emergent tips above Z=0
+            2.0,
+            (155, (1.02, 1.42), 3, 230.0),
+            (55, (1.08, 1.45), 4, 200.0),
+        ),
     )
-    xf_lily_cove, cpd_lily_cove = _collect_clustered(
-        52,
-        4000,
-        _is_pool_lily,
-        (1.08, 1.44),
-        1.8,
-        0.0,
-        cluster_min=3,
-        cluster_max=6,
-        cluster_radius_cm=220.0,
-        tilt_max_deg=0.0,
-        xy_box=pool_nw_cove_box,
-        fixed_z_cm=sampler.pool_water_z,
-    )
-    xf_lily = xf_lily + xf_lily_cove
-    cpd_lily = cpd_lily + cpd_lily_cove
-    counts["SM_Aquatic_WaterLily_01"] = _spawn_hismc_actor(
-        eas,
-        "ISM_SM_Aquatic_WaterLily_01",
-        "/Game/Environment/Assets/Aquatic/SM_Aquatic_WaterLily_01",
-        "/Game/Environment/Assets/Aquatic/MI_Aquatic_WaterLily",
-        0.22,
-        xf_lily,
-        cpd_lily,
-        18000,
-        22000,
-        "NoCollision",
-        False,
-        use_ism=True,
-        affect_indirect=False,
-        affect_distance_field=False,
-        cast_contact_shadow=False,
-        wpo_disable_distance_cm=8500,
-    )
-
-    xf_rush, cpd_rush = _collect_clustered(
-        155,
-        12000,
-        _is_pool_rush,
-        (1.02, 1.42),
-        0.0,  # Mesh has 0.35 m submerged base below origin + 0.40 m emergent tips above Z=0
-        0.0,
-        cluster_min=3,
-        cluster_max=6,
-        cluster_radius_cm=230.0,
-        tilt_max_deg=2.0,
-        xy_box=pool_box,
-        fixed_z_cm=sampler.pool_water_z,
-    )
-    xf_rush_cove, cpd_rush_cove = _collect_clustered(
-        55,
-        4000,
-        _is_pool_rush,
-        (1.08, 1.45),
-        0.0,
-        0.0,
-        cluster_min=4,
-        cluster_max=6,
-        cluster_radius_cm=200.0,
-        tilt_max_deg=2.0,
-        xy_box=pool_nw_cove_box,
-        fixed_z_cm=sampler.pool_water_z,
-    )
-    xf_rush = xf_rush + xf_rush_cove
-    cpd_rush = cpd_rush + cpd_rush_cove
-    counts["SM_Aquatic_SubmergedRush_01"] = _spawn_hismc_actor(
-        eas,
-        "ISM_SM_Aquatic_SubmergedRush_01",
-        "/Game/Environment/Assets/Aquatic/SM_Aquatic_SubmergedRush_01",
-        "/Game/Environment/Assets/Aquatic/MI_Aquatic_SubmergedRush",
-        0.75,
-        xf_rush,
-        cpd_rush,
-        18000,
-        22000,
-        "NoCollision",
-        False,
-        use_ism=True,
-        affect_indirect=False,
-        affect_distance_field=False,
-        cast_contact_shadow=False,
-        wpo_disable_distance_cm=8500,
-    )
+    for (
+        aq_mesh,
+        aq_mi,
+        aq_height_m,
+        aq_pred,
+        aq_z_offset_cm,
+        aq_tilt_deg,
+        (main_n, main_scale, main_cmin, main_rad),
+        (cove_n, cove_scale, cove_cmin, cove_rad),
+    ) in aquatic_species:
+        xf_main, cpd_main = _collect_clustered(
+            main_n,
+            12000,
+            aq_pred,
+            main_scale,
+            aq_z_offset_cm,
+            0.0,
+            cluster_min=main_cmin,
+            cluster_max=6,
+            cluster_radius_cm=main_rad,
+            tilt_max_deg=aq_tilt_deg,
+            xy_box=pool_box,
+            fixed_z_cm=sampler.pool_water_z,
+        )
+        xf_cove, cpd_cove = _collect_clustered(
+            cove_n,
+            4000,
+            aq_pred,
+            cove_scale,
+            aq_z_offset_cm,
+            0.0,
+            cluster_min=cove_cmin,
+            cluster_max=6,
+            cluster_radius_cm=cove_rad,
+            tilt_max_deg=aq_tilt_deg,
+            xy_box=pool_nw_cove_box,
+            fixed_z_cm=sampler.pool_water_z,
+        )
+        counts[aq_mesh] = _spawn_hismc_actor(
+            eas,
+            f"ISM_{aq_mesh}",
+            f"/Game/Environment/Assets/Aquatic/{aq_mesh}",
+            f"/Game/Environment/Assets/Aquatic/{aq_mi}",
+            aq_height_m,
+            xf_main + xf_cove,
+            cpd_main + cpd_cove,
+            18000,
+            22000,
+            "NoCollision",
+            False,
+            use_ism=True,
+            affect_indirect=False,
+            affect_distance_field=False,
+            cast_contact_shadow=False,
+            wpo_disable_distance_cm=8500,
+        )
 
     # ------------------------------------------------------------------
     # Strict DEC-052 / DEC-056 Budget Validation

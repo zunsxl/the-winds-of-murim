@@ -31,25 +31,24 @@ import bpy
 from mathutils import Matrix, Vector
 
 _DCC_DIR = Path(__file__).resolve().parent
-if str(_DCC_DIR) not in sys.path:
-    sys.path.insert(0, str(_DCC_DIR))
+_GATES_DIR = _DCC_DIR.parents[1] / "quality-gates"
+for _p in (_DCC_DIR, _GATES_DIR):
+    if str(_p) not in sys.path:
+        sys.path.insert(0, str(_p))
 
 from dcc_common import append_three_col_ribbon_faces
+from gates.art_quality_gate import (
+    BARK_WRAP_SLOT_RE as _WRAP_SLOT_RE,
+    FOLIAGE_CLAMP_SLOT_RE as _CLAMP_SLOT_RE,
+    WRAP_TEXEL_DENSITY_MAX_PXM,
+    WRAP_TEXEL_DENSITY_MIN_PXM,
+    WRAP_UV_ANISOTROPY_MAX,
+    triangle_uv_anisotropy,
+    weighted_median,
+)
 
 CM_PER_M = 100.0
 DEFAULT_WRAP_TEXEL_DENSITY_PXM = 256.0
-WRAP_TEXEL_DENSITY_MIN_PXM = 128.0
-WRAP_TEXEL_DENSITY_MAX_PXM = 512.0
-WRAP_UV_ANISOTROPY_MAX = 2.2
-
-_WRAP_SLOT_RE = re.compile(
-    r"(?:bark|wrap|tile|timber|plaster|wall|roof|brick|floor|wood|trim|stone_tile)",
-    re.IGNORECASE,
-)
-_CLAMP_SLOT_RE = re.compile(
-    r"(?:foliage|leaf|needle|frond|clamp|atlas|cutout|card|sprite|decal|blossom)",
-    re.IGNORECASE,
-)
 _GPU_BACKEND_ORDER: Tuple[str, ...] = ("OPTIX", "CUDA", "HIP", "ONEAPI", "METAL")
 
 
@@ -342,40 +341,18 @@ def compute_wrap_uv_metrics(
         td_pxm = math.sqrt(area_uv / area3d) * tex_sz
         td_samples.append((td_pxm, area3d))
 
-        ex_len = e1.length
-        if ex_len > 1e-6:
-            x1 = ex_len
-            x2 = e2.dot(e1) / ex_len
-            y2 = (e2 - e1 * (x2 / ex_len)).length
-            if y2 > 1e-6:
-                j00 = du1 / x1
-                j01 = (du2 - du1 * x2 / x1) / y2
-                j10 = dv1 / x1
-                j11 = (dv2 - dv1 * x2 / x1) / y2
-                # Analytical 2x2 singular values via J^T J eigenvalues
-                a = j00 * j00 + j10 * j10
-                b = j00 * j01 + j10 * j11
-                c = j01 * j01 + j11 * j11
-                tr = a + c
-                disc = math.sqrt(max(0.0, (a - c) * (a - c) + 4.0 * b * b))
-                s_max = math.sqrt(max(0.0, 0.5 * (tr + disc)))
-                s_min = math.sqrt(max(0.0, 0.5 * (tr - disc)))
-                if s_min > 1e-9:
-                    aniso_samples.append((s_max / s_min, area3d))
+        aniso = triangle_uv_anisotropy(
+            (float(e1.x), float(e1.y), float(e1.z)),
+            (float(e2.x), float(e2.y), float(e2.z)),
+            du1,
+            dv1,
+            du2,
+            dv2,
+        )
+        if aniso is not None:
+            aniso_samples.append((aniso, area3d))
 
-    def _wmed(pairs: List[Tuple[float, float]]) -> float:
-        if not pairs:
-            return 0.0
-        ordered = sorted(pairs, key=lambda item: item[0])
-        half = 0.5 * sum(w for _, w in ordered)
-        acc = 0.0
-        for val, w in ordered:
-            acc += w
-            if acc >= half:
-                return val
-        return ordered[-1][0]
-
-    return (_wmed(td_samples), _wmed(aniso_samples))
+    return (weighted_median(td_samples), weighted_median(aniso_samples))
 
 
 def triangulate_bmesh(bm: bmesh.types.BMesh) -> None:

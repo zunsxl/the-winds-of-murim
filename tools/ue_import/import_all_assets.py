@@ -56,17 +56,16 @@ except ImportError:
 
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
+_GATES_DIR = REPO_ROOT / "quality-gates"
+if str(_GATES_DIR) not in sys.path:
+    sys.path.insert(0, str(_GATES_DIR))
+
+from gates.art_quality_gate import (  # noqa: E402
+    BARK_WRAP_SLOT_RE as _BARK_WRAP_SLOT_RE,
+    FOLIAGE_CLAMP_SLOT_RE as _FOLIAGE_CLAMP_SLOT_RE,
+)
 
 TMat = TypeVar("TMat")
-
-_BARK_WRAP_SLOT_RE = re.compile(
-    r"(?:bark|wrap|trunk|culm|wood|timber|stem|tile|plaster|wall|roof|brick|floor|trim|stone_tile)",
-    re.IGNORECASE,
-)
-_FOLIAGE_CLAMP_SLOT_RE = re.compile(
-    r"(?:foliage|leaf|needle|frond|clamp|atlas|cutout|card|sprite|decal|blossom)",
-    re.IGNORECASE,
-)
 
 
 def classify_material_slot(slot_name: str, slot_index: int, total_slots: int) -> str:
