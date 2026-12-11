@@ -860,7 +860,7 @@ def import_textures(specs: List[TextureSpec]) -> List[str]:
     return errors
 
 
-def _apply_fbx_static_mesh_import_settings(sm_data, spec: MeshSpec) -> None:
+def _apply_fbx_static_mesh_import_settings(sm_data, spec: MeshSpec, defer_nanite: bool = False) -> None:
     """Apply deterministic scale, normal, vertex-color, collision, and Nanite FBX import settings."""
     sm_data.set_editor_property("combine_meshes", True)
     sm_data.set_editor_property("auto_generate_collision", False)
@@ -876,10 +876,12 @@ def _apply_fbx_static_mesh_import_settings(sm_data, spec: MeshSpec) -> None:
     sm_data.set_editor_property("normal_import_method", unreal.FBXNormalImportMethod.FBXNIM_IMPORT_NORMALS)
     if hasattr(sm_data, "normal_generation_method") and hasattr(unreal, "FBXNormalGenerationMethod"):
         sm_data.set_editor_property("normal_generation_method", unreal.FBXNormalGenerationMethod.MIKK_T_SPACE)
-    sm_data.set_editor_property("build_nanite", spec.nanite)
+    # Defer Nanite build until post-import set_nanite_settings() so FbxFactory replace_existing never trips
+    # the UE 5.8 UObjectArray RefCount/Nanite assertion on existing Nanite+UCX StaticMeshes.
+    sm_data.set_editor_property("build_nanite", False if defer_nanite else spec.nanite)
 
 
-def _build_fbx_import_options(spec: MeshSpec) -> unreal.FbxImportUI:
+def _build_fbx_import_options(spec: MeshSpec, defer_nanite: bool = False) -> unreal.FbxImportUI:
     opts = unreal.FbxImportUI()
     opts.import_mesh = True
     opts.import_as_skeletal = False
@@ -888,7 +890,7 @@ def _build_fbx_import_options(spec: MeshSpec) -> unreal.FbxImportUI:
     opts.import_animations = False
     opts.mesh_type_to_import = unreal.FBXImportType.FBXIT_STATIC_MESH
 
-    _apply_fbx_static_mesh_import_settings(opts.static_mesh_import_data, spec)
+    _apply_fbx_static_mesh_import_settings(opts.static_mesh_import_data, spec, defer_nanite=defer_nanite)
     return opts
 
 
@@ -922,15 +924,25 @@ def _enforce_lod_build_settings(
     """Guarantee bGenerateLightmapUVs=False (preserving dynamic-lighting UV1 per DEC-061),
     recompute_normals=False (LINT-ART-09), and exact distance_field_resolution_scale across all LODs.
     """
+    if float(distance_field_scale) <= 0.0:
+        for prop in ("generate_mesh_distance_field",):
+            try:
+                mesh.set_editor_property(prop, False)
+            except Exception:  # noqa: BLE001
+                pass
     lod_count = max(1, int(sm_sub.get_lod_count(mesh)))
     for lod_idx in range(lod_count):
         bs = sm_sub.get_lod_build_settings(mesh, lod_idx)
         bs.set_editor_property("generate_lightmap_u_vs", False)
-        if lod_idx == 0:
-            if preserve_split_normals:
-                bs.set_editor_property("recompute_normals", False)
-                bs.set_editor_property("recompute_tangents", True)
-            bs.set_editor_property("distance_field_resolution_scale", float(distance_field_scale))
+        bs.set_editor_property("distance_field_resolution_scale", float(distance_field_scale))
+        if float(distance_field_scale) <= 0.0:
+            try:
+                bs.set_editor_property("generate_distance_field_as_if_two_sided", False)
+            except Exception:  # noqa: BLE001
+                pass
+        if lod_idx == 0 and preserve_split_normals:
+            bs.set_editor_property("recompute_normals", False)
+            bs.set_editor_property("recompute_tangents", True)
         sm_sub.set_lod_build_settings(mesh, lod_idx, bs)
 
 
@@ -979,17 +991,27 @@ def _configure_collision_profile(mesh: unreal.StaticMesh, profile_name: str) -> 
         body_setup.set_editor_property("default_instance", default_inst)
 
 
-def _prepare_existing_mesh_import_data(asset_path: str, spec: MeshSpec, opts: unreal.FbxImportUI) -> None:
-    """Update existing StaticMesh import settings in an isolated scope so zero Python UObject refs
+def _prepare_existing_mesh_import_data(
+    sm_sub: unreal.StaticMeshEditorSubsystem,
+    asset_path: str,
+    spec: MeshSpec,
+    opts: unreal.FbxImportUI,
+) -> None:
+    """Disable Nanite and synchronize import data in an isolated scope so zero Python UObject refs
     persist across FbxFactory atomic reimport (prevents UE 5.8 UObjectArray GetRefCount() assert).
     """
     if not unreal.EditorAssetLibrary.does_asset_exist(asset_path):
         return
     existing = unreal.EditorAssetLibrary.load_asset(asset_path)
     if existing and isinstance(existing, unreal.StaticMesh):
+        nanite_settings = sm_sub.get_nanite_settings(existing)
+        if bool(nanite_settings.enabled):
+            nanite_settings.enabled = False
+            sm_sub.set_nanite_settings(existing, nanite_settings, apply_changes=True)
+        del nanite_settings
         aid = existing.get_editor_property("asset_import_data")
         if aid is not None and isinstance(aid, unreal.FbxStaticMeshImportData):
-            _apply_fbx_static_mesh_import_settings(aid, spec)
+            _apply_fbx_static_mesh_import_settings(aid, spec, defer_nanite=True)
         else:
             existing.set_editor_property("asset_import_data", opts.static_mesh_import_data)
         del aid
@@ -1020,13 +1042,14 @@ def import_meshes(specs: List[MeshSpec], force_reimport: bool = False) -> List[s
         _ensure_dir(spec.dest_pkg)
 
         asset_path = f"{spec.dest_pkg}/{src_path.stem}"
-        opts = _build_fbx_import_options(spec)
+        opts = _build_fbx_import_options(spec, defer_nanite=True)
         asset_exists = unreal.EditorAssetLibrary.does_asset_exist(asset_path)
 
         if not asset_exists or force_reimport:
             if asset_exists:
-                _prepare_existing_mesh_import_data(asset_path, spec, opts)
+                _prepare_existing_mesh_import_data(sm_sub, asset_path, spec, opts)
                 gc.collect()
+                unreal.SystemLibrary.collect_garbage()
             task = unreal.AssetImportTask()
             task.filename = str(src_path)
             task.destination_path = spec.dest_pkg
@@ -1188,6 +1211,17 @@ def import_fonts(specs: List[FontSpec]) -> List[str]:
     return errors
 
 
+def _parse_filter_set(flag: str, env_key: str) -> Optional[set]:
+    raw = os.environ.get(env_key, "").strip()
+    if flag in sys.argv:
+        idx = sys.argv.index(flag)
+        if idx + 1 < len(sys.argv):
+            raw = sys.argv[idx + 1].strip()
+    if not raw:
+        return None
+    return {tok.strip() for tok in raw.split(",") if tok.strip()}
+
+
 def main() -> int:
     if unreal is None:
         print("ERROR: import_all_assets.py must be executed inside UnrealEditor-Cmd.", file=sys.stderr)
@@ -1199,16 +1233,24 @@ def main() -> int:
         ("--force-reimport-meshes" in sys.argv)
         or (os.environ.get("MURIM_FORCE_REIMPORT_MESHES", "").strip() == "1")
     )
+    only_meshes = _parse_filter_set("--only-meshes", "MURIM_ONLY_MESHES")
+    only_textures = _parse_filter_set("--only-textures", "MURIM_ONLY_TEXTURES")
     textures, meshes, fonts = build_manifests(include_ui=include_ui)
     if meshes_only:
         textures = []
         fonts = []
     if textures_only:
         meshes = []
+    if only_textures is not None:
+        textures = [t for t in textures if Path(t.rel_src).stem in only_textures]
+    if only_meshes is not None:
+        meshes = [m for m in meshes if Path(m.rel_src).stem in only_meshes]
     total_expected = len(textures) + len(meshes) + len(fonts)
     unreal.log(
         f"[ARCH-004] Starting headless UE5 batch import (include_ui={include_ui}, meshes_only={meshes_only}, "
-        f"textures_only={textures_only}, force_reimport_meshes={force_reimport_meshes}): "
+        f"textures_only={textures_only}, force_reimport_meshes={force_reimport_meshes}, "
+        f"only_textures={sorted(only_textures) if only_textures else None}, "
+        f"only_meshes={sorted(only_meshes) if only_meshes else None}): "
         f"{len(textures)} textures, {len(meshes)} meshes, {len(fonts)} fonts ({total_expected} items)."
     )
 
