@@ -702,8 +702,8 @@ def _compose_pt13_sheets(captures_dir: Path) -> None:
             sheet.paste(crop_cam, (pad_x, pad_y))
             sheet.paste(crop_ctrl, (pad_x * 2 + crop_cam.width, pad_y))
             draw = ImageDraw.Draw(sheet)
-            draw.text((pad_x, max(16, pad_y - 28)), "PT-13 Settings: Camera Tab (Screen-Edge Panning + Sensitivity Slider)", fill=(235, 224, 198))
-            draw.text((pad_x * 2 + crop_cam.width, max(16, pad_y - 28)), "PT-13 Settings: Controls Reference Keycaps", fill=(235, 224, 198))
+            draw.text((pad_x, max(16, pad_y - 28)), "PT-13 Settings: Camera Tab (7 Immediate Camera Settings)", fill=(235, 224, 198))
+            draw.text((pad_x * 2 + crop_cam.width, max(16, pad_y - 28)), "PT-13 Settings: Controls Reference (22 Keycap Rows)", fill=(235, 224, 198))
             sheet.save(captures_dir / "PT-13-settings-camera-controls.png")
 
     states = ("idle", "hover", "pressed", "selected", "disabled")
