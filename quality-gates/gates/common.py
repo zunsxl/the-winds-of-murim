@@ -508,12 +508,22 @@ def expand_prefixed_ids(text: str, prefix: str) -> Set[str]:
 # Git utilities (argument-array only, never shell=True)
 # ---------------------------------------------------------------------------
 
+_GIT_CONTEXT_ENV_KEYS = frozenset(
+    {"GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_PREFIX", "GIT_COMMON_DIR"}
+)
+
+
 def run_cmd(argv: Sequence[str], cwd: Path) -> Tuple[int, str, str]:
     """Run a subprocess safely using an argument array."""
+    env: Optional[Dict[str, str]] = None
+    if argv and Path(argv[0]).name.lower() in ("git", "git.exe"):
+        if any(k in os.environ for k in _GIT_CONTEXT_ENV_KEYS):
+            env = {k: v for k, v in os.environ.items() if k not in _GIT_CONTEXT_ENV_KEYS}
     try:
         proc = subprocess.run(
             list(argv),
             cwd=str(cwd),
+            env=env,
             capture_output=True,
             text=True,
             encoding="utf-8",

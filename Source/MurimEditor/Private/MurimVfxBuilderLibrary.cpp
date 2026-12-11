@@ -536,7 +536,10 @@ namespace
 			Data->bDeterminism = true;
 			Data->RandomSeed = 20260101;
 			Data->CalculateBoundsMode = ENiagaraEmitterCalculateBoundMode::Fixed;
-			Data->FixedBounds = FBox(FVector(-6000.0, -6000.0, -4000.0), FVector(6000.0, 6000.0, 4000.0));
+			const double HalfX = FMath::Max(6000.0, static_cast<double>(Recipe.BoxSize.X) * 0.65 + 2000.0);
+			const double HalfY = FMath::Max(6000.0, static_cast<double>(Recipe.BoxSize.Y) * 0.65 + 2000.0);
+			const double HalfZ = FMath::Max(4000.0, static_cast<double>(Recipe.BoxSize.Z) * 0.65 + 2000.0);
+			Data->FixedBounds = FBox(FVector(-HalfX, -HalfY, -HalfZ), FVector(HalfX, HalfY, HalfZ));
 			// GPUComputeSim uses ManualEstimate so GetNumParticles() fence latency or dt spikes never trip
 			// FixedCount's MaxInstanceCount clamp ("has exceeded the maximum particle count"), while still
 			// pre-allocating PreAllocationCount slots upfront.
@@ -922,16 +925,16 @@ namespace
 		FEmitterRecipe R;
 		R.EmitterName = TEXT("ValleyMist");
 		R.MaxParticles = MaxParticles;
-		R.LifetimeMin = 14.0f;
-		R.LifetimeMax = 20.0f;
-		R.SpawnRate = FMath::Min(28.0f, static_cast<float>(MaxParticles) / 16.0f);
-		R.SpriteSize = FVector2f(1150.0f, 480.0f);
-		R.BoxSize = FVector3f(7200.0f, 7200.0f, 420.0f);
-		R.BaseVelocity = FVector3f(14.0f, 8.0f, 2.5f);
-		R.WindScale = 95.0f;
-		R.CurlStrength = 22.0f;
-		R.CurlFrequency = 0.06f;
-		R.BaseColor = FLinearColor(0.86f, 0.90f, 0.95f, 0.08f);
+		R.LifetimeMin = 12.0f;
+		R.LifetimeMax = 18.0f;
+		R.SpawnRate = FMath::Min(26.0f, static_cast<float>(MaxParticles) / 18.0f);
+		R.SpriteSize = FVector2f(3200.0f, 1100.0f);
+		R.BoxSize = FVector3f(18000.0f, 16000.0f, 1800.0f);
+		R.BaseVelocity = FVector3f(18.0f, 10.0f, 2.0f);
+		R.WindScale = 110.0f;
+		R.CurlStrength = 38.0f;
+		R.CurlFrequency = 0.04f;
+		R.BaseColor = FLinearColor(0.88f, 0.92f, 0.97f, 0.34f);
 		return R;
 	}
 
@@ -942,26 +945,27 @@ namespace
 		if (!bSecondaryRipples)
 		{
 			R.EmitterName = TEXT("RainStreaks");
-			R.LifetimeMin = 1.0f;
+			R.LifetimeMin = 0.95f;
 			R.LifetimeMax = 1.25f;
 			R.SpawnRate = FMath::Min(2300.0f, static_cast<float>(MaxParticles) / 1.45f);
-			R.SpriteSize = FVector2f(7.5f, 195.0f);
-			R.BoxSize = FVector3f(3800.0f, 3800.0f, 200.0f);
-			R.BaseVelocity = FVector3f(0.0f, 0.0f, -1950.0f);
-			R.WindScale = 450.0f;
-			R.BaseColor = FLinearColor(0.82f, 0.88f, 0.95f, 0.34f);
+			R.SpriteSize = FVector2f(14.0f, 340.0f);
+			R.BoxSize = FVector3f(5000.0f, 5000.0f, 500.0f);
+			R.BoxOffset = FVector3f(0.0f, 0.0f, -350.0f);
+			R.BaseVelocity = FVector3f(0.0f, 0.0f, -2100.0f);
+			R.WindScale = 620.0f;
+			R.BaseColor = FLinearColor(1.45f, 1.58f, 1.72f, 0.88f);
 			R.Alignment = ENiagaraSpriteAlignment::VelocityAligned;
 			return R;
 		}
 		R.EmitterName = TEXT("SplashRipples");
-		R.LifetimeMin = 0.28f;
-		R.LifetimeMax = 0.62f;
-		R.SpawnRate = FMath::Min(720.0f, static_cast<float>(MaxParticles) / 2.2f);
-		R.SpriteSize = FVector2f(22.0f, 22.0f);
-		R.BoxSize = FVector3f(3600.0f, 3600.0f, 40.0f);
+		R.LifetimeMin = 0.35f;
+		R.LifetimeMax = 0.70f;
+		R.SpawnRate = FMath::Min(900.0f, static_cast<float>(MaxParticles) / 1.7f);
+		R.SpriteSize = FVector2f(36.0f, 36.0f);
+		R.BoxSize = FVector3f(4800.0f, 4800.0f, 40.0f);
 		R.BoxOffset = FVector3f::ZeroVector;
 		R.BaseVelocity = FVector3f::ZeroVector;
-		R.BaseColor = FLinearColor(0.86f, 0.92f, 0.98f, 0.48f);
+		R.BaseColor = FLinearColor(2.40f, 2.75f, 3.10f, 0.90f);
 		R.Alignment = ENiagaraSpriteAlignment::CustomAlignment;
 		R.FacingMode = ENiagaraSpriteFacingMode::CustomFacingVector;
 		R.bHorizontalFlat = true;
@@ -976,16 +980,16 @@ namespace
 		FEmitterRecipe R;
 		R.EmitterName = TEXT("Snowflakes");
 		R.MaxParticles = MaxParticles;
-		R.LifetimeMin = 7.0f;
-		R.LifetimeMax = 9.0f;
-		R.SpawnRate = FMath::Min(460.0f, static_cast<float>(MaxParticles) / 8.0f);
-		R.SpriteSize = FVector2f(20.0f, 20.0f);
-		R.BoxSize = FVector3f(3800.0f, 3800.0f, 200.0f);
-		R.BaseVelocity = FVector3f(0.0f, 0.0f, -185.0f);
-		R.WindScale = 220.0f;
-		R.CurlStrength = 65.0f;
+		R.LifetimeMin = 5.5f;
+		R.LifetimeMax = 7.5f;
+		R.SpawnRate = FMath::Min(500.0f, static_cast<float>(MaxParticles) / 7.8f);
+		R.SpriteSize = FVector2f(38.0f, 38.0f);
+		R.BoxSize = FVector3f(5000.0f, 5000.0f, 450.0f);
+		R.BaseVelocity = FVector3f(0.0f, 0.0f, -210.0f);
+		R.WindScale = 260.0f;
+		R.CurlStrength = 85.0f;
 		R.CurlFrequency = 0.35f;
-		R.BaseColor = FLinearColor(0.94f, 0.97f, 1.00f, 0.65f);
+		R.BaseColor = FLinearColor(1.38f, 1.44f, 1.52f, 0.96f);
 		return R;
 	}
 
@@ -1060,16 +1064,17 @@ namespace
 		FEmitterRecipe R;
 		R.EmitterName = TEXT("Fireflies");
 		R.MaxParticles = MaxParticles;
-		R.LifetimeMin = 5.5f;
-		R.LifetimeMax = 9.0f;
-		R.SpawnRate = FMath::Min(48.0f, static_cast<float>(MaxParticles) / 7.2f);
-		R.SpriteSize = FVector2f(22.0f, 22.0f);
-		R.BoxSize = FVector3f(5600.0f, 5600.0f, 260.0f);
+		R.LifetimeMin = 4.5f;
+		R.LifetimeMax = 7.5f;
+		R.SpawnRate = FMath::Min(58.0f, static_cast<float>(MaxParticles) / 7.5f);
+		R.SpriteSize = FVector2f(36.0f, 36.0f);
+		R.BoxSize = FVector3f(4600.0f, 4200.0f, 260.0f);
+		R.BoxOffset = FVector3f(-1400.0f, 2200.0f, 15.0f);
 		R.BaseVelocity = FVector3f(0.0f, 0.0f, 12.0f);
 		R.WindScale = 45.0f;
 		R.CurlStrength = 75.0f;
 		R.CurlFrequency = 0.52f;
-		R.BaseColor = FLinearColor(1.00f, 0.80f, 0.30f, 0.90f);
+		R.BaseColor = FLinearColor(2.80f, 1.95f, 0.55f, 1.0f);
 		return R;
 	}
 
@@ -1077,17 +1082,18 @@ namespace
 	{
 		FEmitterRecipe R;
 		R.EmitterName = TEXT("WindGustLeaders");
-		R.MaxParticles = 24;
-		R.LifetimeMin = 2.4f;
-		R.LifetimeMax = 3.2f;
-		R.SpawnRate = 5.5f;
+		R.MaxParticles = 14;
+		R.LifetimeMin = 1.6f;
+		R.LifetimeMax = 2.2f;
+		R.SpawnRate = 4.2f;
 		R.SpriteSize = FVector2f(8.0f, 8.0f);
-		R.BoxSize = FVector3f(5800.0f, 5800.0f, 420.0f);
-		R.BaseVelocity = FVector3f(140.0f, 80.0f, 6.0f);
-		R.WindScale = 680.0f;
-		R.CurlStrength = 140.0f;
-		R.CurlFrequency = 0.22f;
-		R.BaseColor = FLinearColor(0.95f, 0.96f, 0.92f, 0.0f);
+		R.BoxSize = FVector3f(5200.0f, 5200.0f, 340.0f);
+		R.BoxOffset = FVector3f(-600.0f, -350.0f, -220.0f);
+		R.BaseVelocity = FVector3f(760.0f, 440.0f, 0.0f);
+		R.WindScale = 520.0f;
+		R.CurlStrength = 12.0f;
+		R.CurlFrequency = 0.08f;
+		R.BaseColor = FLinearColor(0.84f, 0.90f, 0.95f, 0.0f);
 		return R;
 	}
 
@@ -1096,13 +1102,138 @@ namespace
 		FEmitterRecipe R;
 		R.EmitterName = TEXT("WindGustStreaks");
 		R.MaxParticles = FMath::Clamp(MaxParticles, 16, 220);
-		R.LifetimeMin = 0.75f;
-		R.LifetimeMax = 0.95f;
+		R.LifetimeMin = 0.90f;
+		R.LifetimeMax = 1.15f;
 		R.SpawnRate = 0.0f;
-		R.RibbonWidth = 22.0f;
-		R.BaseColor = FLinearColor(0.95f, 0.96f, 0.92f, 0.24f);
+		R.BaseVelocity = FVector3f(760.0f, 440.0f, 0.0f);
+		R.WindScale = 520.0f;
+		R.CurlStrength = 12.0f;
+		R.CurlFrequency = 0.08f;
+		R.RibbonWidth = 18.0f;
+		R.BaseColor = FLinearColor(0.84f, 0.90f, 0.95f, 0.14f);
 		R.bUseRibbonRenderer = true;
 		return R;
+	}
+
+	void ConfigureInfiniteEmitterLooping(
+		UNiagaraSystem* System,
+		FName EmitterName,
+		TUniquePtr<FNiagaraExternalEditContext>& ContextPtr)
+	{
+		FNiagaraExt_ModuleTopology StateTopo;
+		const FName StateMod = EnsureModuleInStack(
+			System,
+			{EmitterName, TEXT("EmitterUpdateScript"),
+			 TEXT("/Niagara/Modules/Emitter/EmitterState.EmitterState"), TEXT("EmitterState")},
+			*ContextPtr, StateTopo);
+		if (StateMod.IsNone())
+		{
+			return;
+		}
+		FNiagaraExt_StackItemReference StateRef(System, EmitterName, TEXT("EmitterUpdateScript"), StateMod);
+		SetInputEnumByName(StateRef, TEXT("Life Cycle Mode"), TEXT("Self"), *ContextPtr);
+		RebuildEditContextAfterSwitch(System, ContextPtr, StateRef, StateTopo);
+		SetInputEnumByName(StateRef, TEXT("Loop Behavior"), TEXT("Infinite"), *ContextPtr);
+		RebuildEditContextAfterSwitch(System, ContextPtr, StateRef, StateTopo);
+		FName DurationModeInput;
+		if (FindEditableInputName(StateTopo, {TEXT("Loop Duration Mode")}, DurationModeInput))
+		{
+			SetInputEnumByName(StateRef, DurationModeInput, TEXT("Infinite"), *ContextPtr);
+		}
+	}
+
+	void ConfigureInfiniteSystemLooping(
+		UNiagaraSystem* System,
+		TUniquePtr<FNiagaraExternalEditContext>& ContextPtr)
+	{
+		FNiagaraExt_ScriptStackTopology SysTopo;
+		FNiagaraExt_StackItemReference SysScriptRef(System, NAME_None, TEXT("SystemUpdateScript"));
+		UNiagaraExternalEditUtilities::GetScriptStackTopology(SysScriptRef, SysTopo, *ContextPtr);
+		for (const FNiagaraExt_ModuleTopology& Mod : SysTopo.Modules)
+		{
+			if (Mod.ModuleName.ToString().StartsWith(TEXT("SystemState"), ESearchCase::IgnoreCase))
+			{
+				FNiagaraExt_StackItemReference SysStateRef(
+					System, NAME_None, TEXT("SystemUpdateScript"), Mod.ModuleName);
+				SetInputEnumByName(SysStateRef, TEXT("Loop Behavior"), TEXT("Infinite"), *ContextPtr);
+				return;
+			}
+		}
+	}
+
+	void ConfigureWindRibbonWidthTaper(
+		UNiagaraSystem* System,
+		FName EmitterName,
+		TUniquePtr<FNiagaraExternalEditContext>& ContextPtr)
+	{
+		FNiagaraExt_ModuleTopology WidthTopo;
+		const FName WidthMod = EnsureModuleInStack(
+			System,
+			{EmitterName, TEXT("ParticleUpdateScript"),
+			 TEXT("/Niagara/Modules/Ribbons/ScaleRibbonWidth.ScaleRibbonWidth"), TEXT("ScaleRibbonWidth")},
+			*ContextPtr, WidthTopo);
+		if (WidthMod.IsNone())
+		{
+			return;
+		}
+		FNiagaraExt_StackItemReference WidthRef(System, EmitterName, TEXT("ParticleUpdateScript"), WidthMod);
+		SetHlslExpressionInput(
+			WidthRef,
+			WidthTopo,
+			{TEXT("Ribbon Width Scale")},
+			TEXT("0.15 + 0.85 * sin(clamp(Particles.NormalizedAge, 0.0, 1.0) * 3.14159265)"),
+			*ContextPtr);
+	}
+
+	void ConfigureWindRibbonAlphaTaper(
+		UNiagaraSystem* System,
+		FName EmitterName,
+		TUniquePtr<FNiagaraExternalEditContext>& ContextPtr)
+	{
+		FNiagaraExt_ModuleTopology ColorTopo;
+		const FName ColorMod = EnsureModuleInStack(
+			System,
+			{EmitterName, TEXT("ParticleUpdateScript"),
+			 TEXT("/Niagara/Modules/Update/Color/ScaleColor.ScaleColor"), TEXT("ScaleColor")},
+			*ContextPtr, ColorTopo);
+		if (ColorMod.IsNone())
+		{
+			return;
+		}
+		FNiagaraExt_StackItemReference ColorRef(System, EmitterName, TEXT("ParticleUpdateScript"), ColorMod);
+		FName AlphaInput;
+		if (!FindEditableInputName(ColorTopo, {TEXT("Scale Alpha"), TEXT("ScaleA")}, AlphaInput))
+		{
+			for (const FNiagaraExt_StackInputTopology& In : ColorTopo.Inputs)
+			{
+				if (In.bIsVisible && In.bIsEditable && In.Name.ToString().Contains(TEXT("Mode"), ESearchCase::IgnoreCase))
+				{
+					SetInputEnumByName(ColorRef, In.Name, TEXT("RGB and Alpha Separately"), *ContextPtr);
+					RebuildEditContextAfterSwitch(System, ContextPtr, ColorRef, ColorTopo);
+					break;
+				}
+			}
+		}
+		if (!FindEditableInputName(ColorTopo, {TEXT("Scale Alpha"), TEXT("ScaleA")}, AlphaInput))
+		{
+			UE_LOG(LogMurimVfxBuilder, Warning, TEXT("Scale Alpha input unavailable on %s::ScaleColor."), *EmitterName.ToString());
+			return;
+		}
+		SetHlslExpressionInput(
+			ColorRef,
+			ColorTopo,
+			{TEXT("Scale Alpha"), TEXT("ScaleA")},
+			TEXT("sin(clamp(Particles.NormalizedAge, 0.0, 1.0) * 3.14159265)"),
+			*ContextPtr);
+	}
+
+	void ConfigureWindRibbonTaper(
+		UNiagaraSystem* System,
+		FName EmitterName,
+		TUniquePtr<FNiagaraExternalEditContext>& ContextPtr)
+	{
+		ConfigureWindRibbonWidthTaper(System, EmitterName, ContextPtr);
+		ConfigureWindRibbonAlphaTaper(System, EmitterName, ContextPtr);
 	}
 
 	void LinkRibbonEventHandler(
@@ -1168,9 +1299,12 @@ namespace
 		int32 MaxParticles,
 		TUniquePtr<FNiagaraExternalEditContext>& ContextPtr)
 	{
+		ConfigureInfiniteSystemLooping(System, ContextPtr);
+
 		const FEmitterRecipe LeaderRecipe = MakeWindGustLeadersRecipe();
 		FNiagaraExt_EmitterTopology LeaderTopo;
 		UNiagaraExternalEditUtilities::AddEmitter(MinimalTemplate, LeaderRecipe.EmitterName, LeaderTopo, *ContextPtr);
+		ConfigureInfiniteEmitterLooping(System, LeaderRecipe.EmitterName, ContextPtr);
 		ConfigureSpawnModules(System, LeaderRecipe, ContextPtr, true);
 		ConfigureUpdateModules(System, LeaderRecipe, ContextPtr);
 
@@ -1186,7 +1320,7 @@ namespace
 				System, LeaderRecipe.EmitterName, TEXT("ParticleUpdateScript"), GenEvtMod);
 			SetInputEnumByName(GenRef, TEXT("Event Type"), TEXT("Send Rate"), *ContextPtr);
 			RebuildEditContextAfterSwitch(System, ContextPtr, GenRef, GenEvtTopo);
-			SetTypedInput<FNiagaraFloat>(GenRef, GenEvtTopo, {TEXT("Event Send Rate")}, FNiagaraFloat(12.0f), *ContextPtr);
+			SetTypedInput<FNiagaraFloat>(GenRef, GenEvtTopo, {TEXT("Event Send Rate")}, FNiagaraFloat(22.0f), *ContextPtr);
 		}
 		ConfigureEmitterPropertiesAndRenderer(System, LeaderRecipe, nullptr, true);
 
@@ -1201,7 +1335,9 @@ namespace
 		FNiagaraExt_EmitterTopology TrailTopo;
 		UNiagaraExternalEditUtilities::AddEmitter(
 			RibbonTemplate ? RibbonTemplate : MinimalTemplate, TrailRecipe.EmitterName, TrailTopo, *ContextPtr);
+		ConfigureInfiniteEmitterLooping(System, TrailRecipe.EmitterName, ContextPtr);
 		ConfigureInitializeParticle(System, TrailRecipe, ContextPtr);
+		ConfigureWindRibbonTaper(System, TrailRecipe.EmitterName, ContextPtr);
 		LinkRibbonEventHandler(System, LeaderRecipe.EmitterName, TrailRecipe.EmitterName);
 		ConfigureEmitterPropertiesAndRenderer(System, TrailRecipe, Material, false);
 	}

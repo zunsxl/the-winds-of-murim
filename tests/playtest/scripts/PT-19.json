@@ -13,7 +13,7 @@
   ],
   "steps": [
     {"op": "start_session"},
-    {"op": "set_camera_pose", "x": 1000.0, "y": -28000.0, "yaw": 20.0, "armLength": 2600.0, "pitchOffset": -2.0},
+    {"op": "set_camera_pose", "x": -500.0, "y": -32000.0, "yaw": -145.0, "armLength": 3200.0, "pitchOffset": -4.0},
     {"op": "force_clock", "year": 1, "season": 0, "day": 2, "tickInDay": 1100, "speed": 1, "flag": false},
     {"op": "force_weather", "speed": 2, "flag": true},
     {"op": "wait_seconds", "durationSec": 1.0},

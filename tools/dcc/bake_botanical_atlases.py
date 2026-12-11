@@ -1,0 +1,1573 @@
+#!/usr/bin/env python3
+"""Deterministic Headless Blender 5.2 Cycles 3D-to-2D Botanical & Architectural Trim Baker (v0.1.3 PB-04).
+
+Constructs high-poly 3D botanical clusters and architectural trim reliefs oriented for -35 deg to -58 deg
+angled top-down management camera readability (ART-RULE-002, DEC-061, DEC-062) and bakes pixel-registered:
+  - <Name>_D.png    : 8-bit sRGB delighted BaseColor (RGBA cutout w/ warm RGB dilation, or RGB trim)
+                      strictly inside dielectric bounds (p05 >= 32, p95 <= 238 sRGB) and species airy fill
+                      windows (Pine [28%, 48%], Bamboo [22%, 42%], Deciduous/Willow/Blossom [26%, 46%])
+                      with >= 8% interior sky-gap perforations.
+  - <Name>_N.png    : 8-bit RGB linear 3D tangent-space DirectX (-Y) normal map (unit-length, mean B >= 0.70).
+  - <Name>_ORM.png  : 8-bit RGB linear (R = OIDN-denoised Cycles raytraced AO, G = physical Roughness,
+                      B = botanical leaf-lamina transmission metadata on cutouts, 0 on opaque dielectrics).
+  - <Name>_T.png    : 8-bit Grayscale linear leaf-lamina subsurface transmission mask (0 on woody twigs/trim).
+  - <Name>_H16.png  : 16-bit Grayscale linear heightmap (0..65535) pixel-registered to the 3D bake geometry.
+  - <Name>_preview.png : 5-panel visual inspection strip (_D on sky | _N | _ORM | _T | _H16).
+
+Defaults Cycles denoiser to CPU-universal OPENIMAGEDENOISE (OIDN) with automatic GPU acceleration when
+available. Dry-run outputs default strictly to gitignored Saved/Previews/DCC/Bakes/ (NEVER committed).
+
+Usage (either Python wrapper or direct BLENDER_BIN invocation):
+  python tools/dcc/bake_botanical_atlases.py [--targets pine,bamboo,deciduous,willow,blossom,arch_trim]
+                                             [--res 1024] [--samples 32] [--seed 20260103]
+                                             [--output-dir Saved/Previews/DCC/Bakes] [--cpu]
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import os
+import random
+import struct
+import subprocess
+import sys
+import tempfile
+import zlib
+from pathlib import Path
+from typing import Dict, List, Optional, Sequence, Tuple
+
+import numpy as np
+
+_DCC_DIR = Path(__file__).resolve().parent
+if str(_DCC_DIR) not in sys.path:
+    sys.path.insert(0, str(_DCC_DIR))
+
+from dcc_env import load_env_local as _load_env_local, to_tool_path as _to_tool_path  # noqa: E402
+
+ALL_TARGETS: Tuple[str, ...] = ("pine", "bamboo", "deciduous", "willow", "blossom", "arch_trim")
+
+TARGET_FILENAMES: Dict[str, str] = {
+    "pine": "T_Leaf_Pine",
+    "bamboo": "T_Bamboo_CulmLeaf",
+    "deciduous": "T_Leaf_Deciduous",
+    "willow": "T_Leaf_Willow",
+    "blossom": "T_Wildflower_Blossom",
+    "arch_trim": "T_Arch_Trim_RoofStoneTimber",
+}
+
+DIELECTRIC_P05_SRGB = 34.0
+DIELECTRIC_P95_SRGB = 234.0
+
+
+def _is_inside_blender() -> bool:
+    try:
+        import bpy  # noqa: F401
+        return True
+    except ImportError:
+        return False
+
+
+# ---------------------------------------------------------------------------
+# Pure-Numpy + Stdlib PNG Writer (works inside Blender Python & .venv)
+# ---------------------------------------------------------------------------
+
+
+def _png_chunk(chunk_type: bytes, data: bytes) -> bytes:
+    crc = zlib.crc32(chunk_type + data) & 0xFFFFFFFF
+    return struct.pack(">I", len(data)) + chunk_type + data + struct.pack(">I", crc)
+
+
+def save_png(path: Path, arr: np.ndarray, *, srgb: bool = False) -> None:
+    """Write 8-bit Grayscale/RGB/RGBA or 16-bit Grayscale PNG deterministically without PIL."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if arr.ndim == 2:
+        h, w = arr.shape
+        if arr.dtype == np.uint16:
+            bit_depth, color_type = 16, 0
+            raw_rows = arr.astype(">u2", copy=False).view(np.uint8).reshape(h, w * 2)
+        else:
+            bit_depth, color_type = 8, 0
+            raw_rows = np.ascontiguousarray(arr, dtype=np.uint8)
+    elif arr.ndim == 3 and arr.shape[2] in (3, 4):
+        h, w, ch = arr.shape
+        bit_depth = 8
+        color_type = 2 if ch == 3 else 6
+        raw_rows = np.ascontiguousarray(arr, dtype=np.uint8).reshape(h, w * ch)
+    else:
+        raise ValueError(f"Unsupported PNG array shape/dtype: {arr.shape} {arr.dtype}")
+
+    filtered = np.empty((h, raw_rows.shape[1] + 1), dtype=np.uint8)
+    filtered[:, 0] = 0  # Filter type 0 (None)
+    filtered[:, 1:] = raw_rows
+
+    ihdr = struct.pack(">IIBBBBB", w, h, bit_depth, color_type, 0, 0, 0)
+    chunks = [b"\x89PNG\r\n\x1a\n", _png_chunk(b"IHDR", ihdr)]
+    if srgb:
+        chunks.append(_png_chunk(b"sRGB", b"\x00"))
+    chunks.append(_png_chunk(b"IDAT", zlib.compress(filtered.tobytes(), level=6)))
+    chunks.append(_png_chunk(b"IEND", b""))
+    path.write_bytes(b"".join(chunks))
+
+
+def linear_to_srgb_u8(lin: np.ndarray) -> np.ndarray:
+    c = np.clip(lin.astype(np.float32), 0.0, 1.0)
+    srgb = np.where(c <= 0.0031308, c * 12.92, 1.055 * np.power(np.maximum(c, 1e-8), 1.0 / 2.4) - 0.055)
+    return np.clip(np.rint(srgb * 255.0), 0.0, 255.0).astype(np.uint8)
+
+
+def dilate_rgb_into_transparent(
+    rgb: np.ndarray,
+    alpha_mask: np.ndarray,
+    iterations: int = 20,
+    fallback_rgb: Tuple[int, int, int] = (72, 98, 56),
+    use_fallback_for_far: bool = False,
+) -> np.ndarray:
+    """Iteratively bleed opaque edge RGB into transparent gutter pixels to eliminate UE5 mip halos."""
+    out = rgb.astype(np.float32, copy=True)
+    valid = alpha_mask.copy()
+    if not np.any(valid):
+        out[:, :] = fallback_rgb
+        return np.clip(np.rint(out), 0, 255).astype(np.uint8)
+
+    h, w = valid.shape
+    directions = ((-1, 0), (1, 0), (0, -1), (0, 1), (-1, -1), (-1, 1), (1, -1), (1, 1))
+    slices = [
+        (
+            slice(0, h - dy) if dy > 0 else slice(-dy, h),
+            slice(dy, h) if dy > 0 else slice(0, h + dy),
+            slice(0, w - dx) if dx > 0 else slice(-dx, w),
+            slice(dx, w) if dx > 0 else slice(0, w + dx),
+        )
+        for dy, dx in directions
+    ]
+    acc = np.empty_like(out)
+    cnt = np.empty((h, w), dtype=np.float32)
+
+    for _ in range(iterations):
+        if np.all(valid):
+            break
+        acc.fill(0.0)
+        cnt.fill(0.0)
+        for sy, dy_sl, sx, dx_sl in slices:
+            v_view = valid[sy, sx]
+            w_view = v_view.astype(np.float32)
+            acc[dy_sl, dx_sl] += out[sy, sx] * w_view[..., None]
+            cnt[dy_sl, dx_sl] += w_view
+        fill = (~valid) & (cnt > 0.0)
+        if not np.any(fill):
+            break
+        out[fill] = acc[fill] / cnt[fill, None]
+        valid[fill] = True
+
+    if not np.all(valid):
+        out[~valid] = np.array(fallback_rgb, dtype=np.float32) if use_fallback_for_far else out[alpha_mask].mean(axis=0)
+    return np.clip(np.rint(out), 0, 255).astype(np.uint8)
+
+
+def enforce_dielectric_bounds(rgb_u8: np.ndarray, opaque_mask: np.ndarray) -> np.ndarray:
+    """Gently lift dark crevices and cap highlights so opaque sRGB stays inside [34, 234]."""
+    out = rgb_u8.astype(np.float32, copy=True)
+    lum = 0.2126 * out[..., 0] + 0.7152 * out[..., 1] + 0.0722 * out[..., 2]
+    mask = opaque_mask if np.any(opaque_mask) else np.ones(lum.shape, dtype=bool)
+    op_lum = lum[mask]
+    p05 = float(np.percentile(op_lum, 5.0))
+    p95 = float(np.percentile(op_lum, 95.0))
+
+    if p05 < DIELECTRIC_P05_SRGB:
+        lift = DIELECTRIC_P05_SRGB - p05 + 1.5
+        low_w = np.clip((72.0 - lum) / 72.0, 0.0, 1.0)
+        out += (lift * low_w)[..., None]
+
+    lum2 = 0.2126 * out[..., 0] + 0.7152 * out[..., 1] + 0.0722 * out[..., 2]
+    p95_2 = float(np.percentile(lum2[mask], 95.0))
+    if p95_2 > DIELECTRIC_P95_SRGB:
+        scale = DIELECTRIC_P95_SRGB / max(p95_2, 1.0)
+        hi_w = np.clip((lum2 - 175.0) / 80.0, 0.0, 1.0)
+        out = out * (1.0 - hi_w[..., None] * (1.0 - scale))
+
+    return np.clip(np.rint(out), 0.0, 255.0).astype(np.uint8)
+
+
+def build_five_panel_preview(
+    d_arr: np.ndarray,
+    n_arr: np.ndarray,
+    orm_arr: np.ndarray,
+    t_arr: np.ndarray,
+    h16_arr: np.ndarray,
+    is_cutout: bool,
+) -> np.ndarray:
+    """Assemble a 5-panel inspection strip (_D on alpine sky | _N | _ORM | _T | _H16) at 512 px panels."""
+    h, w = n_arr.shape[:2]
+    step = max(1, h // 512)
+    ph, pw = h // step, w // step
+
+    def _down(a: np.ndarray) -> np.ndarray:
+        return a[: ph * step : step, : pw * step : step]
+
+    if is_cutout and d_arr.shape[2] == 4:
+        ds = _down(d_arr).astype(np.float32)
+        alpha = ds[..., 3:4] / 255.0
+        sky = np.array([122.0, 162.0, 206.0], dtype=np.float32)[None, None, :]
+        p_d = np.clip(np.rint(ds[..., :3] * alpha + sky * (1.0 - alpha)), 0, 255).astype(np.uint8)
+    else:
+        p_d = _down(d_arr[..., :3])
+
+    p_n = _down(n_arr)
+    p_orm = _down(orm_arr)
+    p_t = np.repeat(_down(t_arr)[..., None], 3, axis=-1)
+    p_h = np.repeat((_down(h16_arr) >> 8).astype(np.uint8)[..., None], 3, axis=-1)
+
+    pad = 12
+    panels = (p_d, p_n, p_orm, p_t, p_h)
+    canvas = np.full((ph + 2 * pad, len(panels) * (pw + pad) + pad, 3), (24, 27, 32), dtype=np.uint8)
+    for idx, pnl in enumerate(panels):
+        x0 = pad + idx * (pw + pad)
+        canvas[pad : pad + ph, x0 : x0 + pw] = pnl
+    return canvas
+
+
+# ---------------------------------------------------------------------------
+# Blender 5.2 3D Botanical & Architectural Relief Builders + Cycles Baker
+# ---------------------------------------------------------------------------
+
+
+def _run_blender() -> int:
+    import bmesh
+    import bpy
+    from mathutils import Matrix, Vector
+
+    from common_fbx import configure_cycles_oidn
+
+    argv = sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else []
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--targets", default=",".join(ALL_TARGETS))
+    parser.add_argument("--output-dir", required=True)
+    parser.add_argument("--res", type=int, default=1024)
+    parser.add_argument("--samples", type=int, default=32)
+    parser.add_argument("--seed", type=int, default=20260103)
+    parser.add_argument("--cpu", action="store_true")
+    args = parser.parse_args(argv)
+
+    out_dir = Path(args.output_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    req_targets = [t.strip().lower() for t in args.targets.split(",") if t.strip()]
+    for t in req_targets:
+        if t not in TARGET_FILENAMES:
+            raise ValueError(f"Unknown bake target '{t}' (valid: {', '.join(ALL_TARGETS)})")
+
+    res = max(256, int(args.res))
+    samples = max(8, int(args.samples))
+    prefer_gpu = not args.cpu
+
+    def _srgb_hex_to_linear(hex_str: str) -> Tuple[float, float, float]:
+        s = hex_str.lstrip("#")
+        vals = [int(s[i : i + 2], 16) / 255.0 for i in (0, 2, 4)]
+        return tuple(
+            (v / 12.92) if v <= 0.04045 else (((v + 0.055) / 1.055) ** 2.4)
+            for v in vals
+        )
+
+    def _create_pbr_bake_material(
+        name: str,
+        base_hex_a: str,
+        base_hex_b: str,
+        roughness: float,
+        transmission: float,
+        noise_scale: float = 14.0,
+        rough_jitter: float = 0.08,
+        ao_distance: float = 0.22,
+    ) -> Dict[str, object]:
+        """Register material metadata for the 4 pixel-registered Cycles orthographic bake passes."""
+        return {
+            "name": name,
+            "col_a": _srgb_hex_to_linear(base_hex_a),
+            "col_b": _srgb_hex_to_linear(base_hex_b),
+            "roughness": float(roughness),
+            "rough_jitter": float(rough_jitter),
+            "transmission": float(transmission),
+            "noise_scale": float(noise_scale),
+            "ao_distance": float(ao_distance),
+        }
+
+    def _configure_material_for_pass(
+        mat: bpy.types.Material,
+        spec: Dict[str, object],
+        pass_kind: str,
+        z_min: float,
+        z_max: float,
+    ) -> None:
+        """Rewire material node tree for exact linear emission output per bake pass."""
+        mat.use_nodes = True
+        nt = mat.node_tree
+        nt.nodes.clear()
+
+        out = nt.nodes.new("ShaderNodeOutputMaterial")
+        emit = nt.nodes.new("ShaderNodeEmission")
+        emit.inputs["Strength"].default_value = 1.0
+        nt.links.new(emit.outputs["Emission"], out.inputs["Surface"])
+
+        geom = nt.nodes.new("ShaderNodeNewGeometry")
+
+        if pass_kind == "albedo":
+            # Procedural 3D pigment variation + vertex-color tint (TipMask / HueVar) -> strictly delighted BaseColor
+            noise = nt.nodes.new("ShaderNodeTexNoise")
+            noise.inputs["Scale"].default_value = float(spec["noise_scale"])
+            noise.inputs["Detail"].default_value = 5.0
+            noise.inputs["Roughness"].default_value = 0.58
+            nt.links.new(geom.outputs["Position"], noise.inputs["Vector"])
+
+            vcol = nt.nodes.new("ShaderNodeVertexColor")
+            vcol.layer_name = "BakeAttr"
+            sep_v = nt.nodes.new("ShaderNodeSeparateColor")
+            nt.links.new(vcol.outputs["Color"], sep_v.inputs["Color"])
+
+            # Blend procedural grain with vertex tip/variation factor (R = tip gradient, G = organic jitter)
+            mix_f = nt.nodes.new("ShaderNodeMath")
+            mix_f.operation = "MULTIPLY_ADD"
+            mix_f.inputs[1].default_value = 0.55
+            nt.links.new(noise.outputs["Fac"], mix_f.inputs[0])
+            add_f = nt.nodes.new("ShaderNodeMath")
+            add_f.operation = "ADD"
+            add_f.use_clamp = True
+            nt.links.new(mix_f.outputs["Value"], add_f.inputs[0])
+            mul_r = nt.nodes.new("ShaderNodeMath")
+            mul_r.operation = "MULTIPLY"
+            mul_r.inputs[1].default_value = 0.55
+            nt.links.new(sep_v.outputs["Red"], mul_r.inputs[0])
+            nt.links.new(mul_r.outputs["Value"], add_f.inputs[1])
+
+            mix_col = nt.nodes.new("ShaderNodeMix")
+            mix_col.data_type = "RGBA"
+            mix_col.inputs[6].default_value = (*spec["col_a"], 1.0)
+            mix_col.inputs[7].default_value = (*spec["col_b"], 1.0)
+            nt.links.new(add_f.outputs["Value"], mix_col.inputs["Factor"])
+            nt.links.new(mix_col.outputs[2], emit.inputs["Color"])
+
+        elif pass_kind == "normal":
+            # True 3D camera-space tangent DirectX (-Y) normal: R=0.5*Nx+0.5, G=0.5*(-Ny)+0.5, B=0.5*Nz+0.5
+            v_neg = nt.nodes.new("ShaderNodeVectorMath")
+            v_neg.operation = "SCALE"
+            v_neg.inputs["Scale"].default_value = -1.0
+            nt.links.new(geom.outputs["Normal"], v_neg.inputs[0])
+
+            mix_n = nt.nodes.new("ShaderNodeMix")
+            mix_n.data_type = "VECTOR"
+            nt.links.new(geom.outputs["Backfacing"], mix_n.inputs["Factor"])
+            nt.links.new(geom.outputs["Normal"], mix_n.inputs[4])
+            nt.links.new(v_neg.outputs["Vector"], mix_n.inputs[5])
+
+            n_norm = nt.nodes.new("ShaderNodeVectorMath")
+            n_norm.operation = "NORMALIZE"
+            nt.links.new(mix_n.outputs[1], n_norm.inputs[0])
+
+            sep = nt.nodes.new("ShaderNodeSeparateXYZ")
+            nt.links.new(n_norm.outputs["Vector"], sep.inputs["Vector"])
+
+            # R = 0.5*X + 0.5, G = -0.5*Y + 0.5 (DirectX -Y), B = 0.5*Z + 0.5
+            r_map = nt.nodes.new("ShaderNodeMath")
+            r_map.operation = "MULTIPLY_ADD"
+            r_map.inputs[1].default_value = 0.5
+            r_map.inputs[2].default_value = 0.5
+            nt.links.new(sep.outputs["X"], r_map.inputs[0])
+
+            g_map = nt.nodes.new("ShaderNodeMath")
+            g_map.operation = "MULTIPLY_ADD"
+            g_map.inputs[1].default_value = -0.5
+            g_map.inputs[2].default_value = 0.5
+            nt.links.new(sep.outputs["Y"], g_map.inputs[0])
+
+            b_map = nt.nodes.new("ShaderNodeMath")
+            b_map.operation = "MULTIPLY_ADD"
+            b_map.inputs[1].default_value = 0.5
+            b_map.inputs[2].default_value = 0.5
+            nt.links.new(sep.outputs["Z"], b_map.inputs[0])
+
+            comb = nt.nodes.new("ShaderNodeCombineColor")
+            nt.links.new(r_map.outputs["Value"], comb.inputs["Red"])
+            nt.links.new(g_map.outputs["Value"], comb.inputs["Green"])
+            nt.links.new(b_map.outputs["Value"], comb.inputs["Blue"])
+            nt.links.new(comb.outputs["Color"], emit.inputs["Color"])
+
+        elif pass_kind == "ormt":
+            # R = Cycles raytraced AO (OIDN-denoised), G = Roughness + micro-variation, B = Lamina Transmission
+            ao = nt.nodes.new("ShaderNodeAmbientOcclusion")
+            ao.samples = 4
+            ao.only_local = False
+            ao.inputs["Distance"].default_value = float(spec["ao_distance"])
+
+            noise = nt.nodes.new("ShaderNodeTexNoise")
+            noise.inputs["Scale"].default_value = float(spec["noise_scale"]) * 1.4
+            noise.inputs["Detail"].default_value = 4.0
+            nt.links.new(geom.outputs["Position"], noise.inputs["Vector"])
+
+            r_map = nt.nodes.new("ShaderNodeMapRange")
+            r_map.inputs["From Min"].default_value = 0.2
+            r_map.inputs["From Max"].default_value = 0.8
+            r_map.inputs["To Min"].default_value = max(0.15, float(spec["roughness"]) - float(spec["rough_jitter"]))
+            r_map.inputs["To Max"].default_value = min(0.97, float(spec["roughness"]) + float(spec["rough_jitter"]))
+            nt.links.new(noise.outputs["Fac"], r_map.inputs["Value"])
+
+            vcol = nt.nodes.new("ShaderNodeVertexColor")
+            vcol.layer_name = "BakeAttr"
+            sep_v = nt.nodes.new("ShaderNodeSeparateColor")
+            nt.links.new(vcol.outputs["Color"], sep_v.inputs["Color"])
+
+            # Modulate lamina transmission stronger toward thin tips/margins (BakeAttr.R)
+            t_base = float(spec["transmission"])
+            t_node = nt.nodes.new("ShaderNodeMath")
+            t_node.operation = "MULTIPLY_ADD"
+            t_node.use_clamp = True
+            t_node.inputs[1].default_value = t_base * 0.28
+            t_node.inputs[2].default_value = t_base * 0.78
+            nt.links.new(sep_v.outputs["Red"], t_node.inputs[0])
+
+            comb = nt.nodes.new("ShaderNodeCombineColor")
+            nt.links.new(ao.outputs["AO"], comb.inputs["Red"])
+            nt.links.new(r_map.outputs["Result"], comb.inputs["Green"])
+            nt.links.new(t_node.outputs["Value"], comb.inputs["Blue"])
+            nt.links.new(comb.outputs["Color"], emit.inputs["Color"])
+
+        elif pass_kind == "height":
+            sep_p = nt.nodes.new("ShaderNodeSeparateXYZ")
+            nt.links.new(geom.outputs["Position"], sep_p.inputs["Vector"])
+            h_map = nt.nodes.new("ShaderNodeMapRange")
+            h_map.clamp = True
+            h_map.inputs["From Min"].default_value = float(z_min)
+            h_map.inputs["From Max"].default_value = max(float(z_max), float(z_min) + 1e-4)
+            h_map.inputs["To Min"].default_value = 0.0
+            h_map.inputs["To Max"].default_value = 1.0
+            nt.links.new(sep_p.outputs["Z"], h_map.inputs["Value"])
+            comb = nt.nodes.new("ShaderNodeCombineColor")
+            nt.links.new(h_map.outputs["Result"], comb.inputs["Red"])
+            nt.links.new(h_map.outputs["Result"], comb.inputs["Green"])
+            nt.links.new(h_map.outputs["Result"], comb.inputs["Blue"])
+            nt.links.new(comb.outputs["Color"], emit.inputs["Color"])
+
+    # --- High-Poly 3D Geometry Primitives (meters in canonical [-1, +1] XY bake frame) ---
+
+    def _add_tube_3d(
+        bm: bmesh.types.BMesh,
+        attr_layer,
+        points: Sequence[Vector],
+        radii: Sequence[float],
+        mat_idx: int,
+        sides: int = 8,
+    ) -> None:
+        if len(points) < 2:
+            return
+        rings: List[List[bmesh.types.BMVert]] = []
+        prev_t = (points[1] - points[0]).normalized()
+        ref = Vector((0.0, 0.0, 1.0)) if abs(prev_t.z) < 0.85 else Vector((1.0, 0.0, 0.0))
+        n_vec = prev_t.cross(ref).normalized()
+        b_vec = prev_t.cross(n_vec).normalized()
+
+        for i, (pt, rad) in enumerate(zip(points, radii)):
+            if i == 0:
+                tan = (points[1] - points[0]).normalized()
+            elif i == len(points) - 1:
+                tan = (points[-1] - points[-2]).normalized()
+            else:
+                tan = (points[i + 1] - points[i - 1]).normalized()
+            axis = prev_t.cross(tan)
+            if axis.length > 1e-6 and prev_t.length > 1e-6 and tan.length > 1e-6:
+                rot = Matrix.Rotation(prev_t.angle(tan), 3, axis.normalized())
+                n_vec = (rot @ n_vec).normalized()
+                b_vec = tan.cross(n_vec).normalized()
+            if tan.length > 1e-6:
+                prev_t = tan
+            ring = []
+            for s in range(sides):
+                ang = 2.0 * math.pi * s / float(sides)
+                ring.append(bm.verts.new(pt + (n_vec * math.cos(ang) + b_vec * math.sin(ang)) * rad))
+            rings.append(ring)
+
+        for r_i in range(len(rings) - 1):
+            t0 = r_i / float(len(rings) - 1)
+            t1 = (r_i + 1) / float(len(rings) - 1)
+            for s in range(sides):
+                sn = (s + 1) % sides
+                try:
+                    f = bm.faces.new((rings[r_i][s], rings[r_i][sn], rings[r_i + 1][sn], rings[r_i + 1][s]))
+                except ValueError:
+                    continue
+                f.material_index = mat_idx
+                f.smooth = True
+                for lp, tv in zip(f.loops, (t0, t0, t1, t1)):
+                    lp[attr_layer] = (tv, 0.5, 0.0, 1.0)
+
+    def _add_sculpted_leaf(
+        bm: bmesh.types.BMesh,
+        attr_layer,
+        base_pos: Vector,
+        direction: Vector,
+        length: float,
+        width: float,
+        mat_idx: int,
+        arch_z: float = 0.025,
+        v_fold: float = 0.012,
+        pitch_deg: float = 28.0,
+        roll_deg: float = 0.0,
+        segs: int = 5,
+        profile_power: float = 0.75,
+        var_g: float = 0.5,
+        rounded_tip: bool = False,
+    ) -> None:
+        """Build a 3D curved botanical leaf/lance/petal with central V-fold midrib & 3D camber."""
+        fwd_xy = Vector((direction.x, direction.y, 0.0))
+        if fwd_xy.length < 1e-6:
+            fwd_xy = Vector((0.0, 1.0, 0.0))
+        fwd_xy.normalize()
+        right0 = Vector((fwd_xy.y, -fwd_xy.x, 0.0)).normalized()
+        p_rad = math.radians(pitch_deg)
+        fwd = (fwd_xy * math.cos(p_rad) + Vector((0.0, 0.0, 1.0)) * math.sin(p_rad)).normalized()
+        up0 = right0.cross(fwd).normalized()
+        if up0.z < 0.0:
+            right0 = -right0
+            up0 = -up0
+        r_rad = math.radians(roll_deg)
+        right = (right0 * math.cos(r_rad) + up0 * math.sin(r_rad)).normalized()
+        up = right.cross(fwd).normalized()
+
+        rows: List[Tuple[bmesh.types.BMVert, bmesh.types.BMVert, bmesh.types.BMVert]] = []
+        v_base = bm.verts.new(base_pos)
+        for i in range(1, segs):
+            t = i / float(segs)
+            # Natural botanical ovate/lanceolate or rounded peach-petal silhouette profile
+            if rounded_tip:
+                w_prof = math.sin(math.pow(t, 0.48) * math.pi) ** 0.62
+            else:
+                w_prof = math.sin(math.pow(t, profile_power) * math.pi) ** 0.85
+            hw = 0.5 * width * max(0.08, w_prof)
+            droop = arch_z * math.sin(t * math.pi) - 0.16 * arch_z * (t * t)
+            mid_p = base_pos + fwd * (t * length) + up * droop
+            fold = v_fold * w_prof
+            vl = bm.verts.new(mid_p - right * hw + up * fold)
+            vc = bm.verts.new(mid_p - up * (fold * 0.35))
+            vr = bm.verts.new(mid_p + right * hw + up * fold)
+            rows.append((vl, vc, vr))
+        v_tip = bm.verts.new(base_pos + fwd * length + up * (-0.12 * arch_z))
+
+        def _add_face(vs, ts) -> None:
+            try:
+                f = bm.faces.new(vs)
+            except ValueError:
+                return
+            f.material_index = mat_idx
+            f.smooth = True
+            for lp, tv in zip(f.loops, ts):
+                lp[attr_layer] = (tv, var_g, 1.0, 1.0)
+
+        t_first = 1.0 / float(segs)
+        _add_face((v_base, rows[0][1], rows[0][0]), (0.0, t_first, t_first))
+        _add_face((v_base, rows[0][2], rows[0][1]), (0.0, t_first, t_first))
+        for i in range(len(rows) - 1):
+            t0 = (i + 1) / float(segs)
+            t1 = (i + 2) / float(segs)
+            l0, c0, r0 = rows[i]
+            l1, c1, r1 = rows[i + 1]
+            _add_face((l0, c0, c1, l1), (t0, t0, t1, t1))
+            _add_face((c0, r0, r1, c1), (t0, t0, t1, t1))
+        t_last = (segs - 1) / float(segs)
+        _add_face((rows[-1][0], rows[-1][1], v_tip), (t_last, t_last, 1.0))
+        _add_face((rows[-1][1], rows[-1][2], v_tip), (t_last, t_last, 1.0))
+
+    def _add_blossom_3d(
+        bm: bmesh.types.BMesh,
+        attr_layer,
+        center: Vector,
+        radius: float,
+        petal_mat: int,
+        stamen_mat: int,
+        rng: random.Random,
+        n_petals: int = 5,
+        tilt_deg: float = 34.0,
+    ) -> None:
+        """Build a 3D cupped flower blossom oriented toward the -35..-58 deg angled top-down camera."""
+        az0 = rng.uniform(0.0, math.tau)
+        for p_i in range(n_petals):
+            ang = az0 + p_i * (math.tau / float(n_petals)) + rng.uniform(-0.10, 0.10)
+            p_dir = Vector((math.cos(ang), math.sin(ang), 0.0))
+            _add_sculpted_leaf(
+                bm,
+                attr_layer,
+                center + p_dir * (radius * 0.12),
+                p_dir,
+                length=radius * rng.uniform(0.94, 1.10),
+                width=radius * (0.80 if n_petals <= 5 else 0.62),
+                mat_idx=petal_mat,
+                arch_z=radius * 0.24,
+                v_fold=radius * 0.14,
+                pitch_deg=tilt_deg + rng.uniform(-8.0, 10.0),
+                roll_deg=rng.uniform(-10.0, 10.0),
+                segs=5,
+                profile_power=0.55,
+                var_g=rng.uniform(0.2, 0.85),
+                rounded_tip=True,
+            )
+        # Sculpted golden stamen center dome
+        ret = bmesh.ops.create_icosphere(bm, subdivisions=1, radius=radius * 0.20, matrix=Matrix.Translation(center + Vector((0, 0, radius * 0.10))))
+        for v in ret["verts"]:
+            for f in v.link_faces:
+                f.material_index = stamen_mat
+                f.smooth = True
+                for lp in f.loops:
+                    lp[attr_layer] = (0.5, 0.5, 0.3, 1.0)
+
+    def _build_pine_scene(bm: bmesh.types.BMesh, attr_layer, rng: random.Random) -> List[Dict[str, object]]:
+        """ART-004: 2x2 gnarled mountain pine boughs with radiating 3D needle fascicles (airy [28%, 48%])."""
+        mats = [
+            _create_pbr_bake_material("PineTwig", "#503B2C", "#6C523D", roughness=0.86, transmission=0.0, ao_distance=0.18),
+            _create_pbr_bake_material("PineNeedleDark", "#254026", "#395D32", roughness=0.46, transmission=0.68, ao_distance=0.16),
+            _create_pbr_bake_material("PineNeedleSun", "#2E4F2C", "#4A723B", roughness=0.42, transmission=0.76, ao_distance=0.16),
+        ]
+        quad_centers = ((-0.5, 0.5), (0.5, 0.5), (-0.5, -0.5), (0.5, -0.5))
+        for q_idx, (qx, qy) in enumerate(quad_centers):
+            # Central gnarled woody pine shoot anchored near bottom-center of quadrant
+            base = Vector((qx + rng.uniform(-0.07, 0.07), qy - 0.41, 0.03))
+            spine = [
+                base,
+                Vector((qx + rng.uniform(-0.06, 0.06), qy - 0.16, 0.07)),
+                Vector((qx + rng.uniform(-0.06, 0.06), qy + 0.08, 0.11)),
+                Vector((qx + rng.uniform(-0.05, 0.05), qy + 0.30, 0.14)),
+            ]
+            _add_tube_3d(bm, attr_layer, spine, [0.017, 0.013, 0.010, 0.0065], mat_idx=0, sides=7)
+
+            # Wide-spreading woody sub-twigs distributing airy pine-needle fascicle rosettes across quadrant
+            bud_sites: List[Tuple[Vector, float]] = [(spine[2], math.pi * 0.5), (spine[3], math.pi * 0.5)]
+            sub_specs = (
+                (0, -1.08, 0.36),
+                (0, 1.05, 0.36),
+                (1, -0.96, 0.37),
+                (1, 0.94, 0.37),
+                (2, -0.78, 0.34),
+                (2, 0.76, 0.34),
+                (2, -0.34, 0.25),
+                (2, 0.34, 0.25),
+                (3, -0.58, 0.24),
+                (3, 0.56, 0.24),
+            )
+            for s_i, (anchor_i, ang_off, slen) in enumerate(sub_specs):
+                orig = spine[anchor_i]
+                az = math.pi * 0.5 + ang_off + rng.uniform(-0.10, 0.10)
+                s_dir = Vector((math.cos(az), math.sin(az), 0.0))
+                mid = orig + s_dir * (slen * 0.55) + Vector((0.0, 0.0, 0.03))
+                tip = orig + s_dir * slen + Vector((0.0, 0.0, 0.05))
+                for p in (mid, tip):
+                    p.x = max(qx - 0.35, min(qx + 0.35, p.x))
+                    p.y = max(qy - 0.35, min(qy + 0.35, p.y))
+                _add_tube_3d(bm, attr_layer, [orig, mid, tip], [0.0095, 0.007, 0.0045], mat_idx=0, sides=6)
+                bud_sites.append((mid, az))
+                bud_sites.append((tip, az))
+
+            # Radiating 3D pine-needle fascicles hitting ~36-42% airy fill with crisp internal sky-gap perforations
+            for b_i, (bpos, baz) in enumerate(bud_sites):
+                n_needles = 22 if b_i < 12 else 18
+                for k in range(n_needles):
+                    n_ang = baz + (k * math.tau / float(n_needles)) + rng.uniform(-0.12, 0.12)
+                    n_len = rng.uniform(0.115, 0.165)
+                    dx = math.cos(n_ang) * n_len
+                    dy = math.sin(n_ang) * n_len
+                    if abs((bpos.x + dx) - qx) > 0.455 or abs((bpos.y + dy) - qy) > 0.455:
+                        n_len *= 0.65
+                    n_dir = Vector((math.cos(n_ang), math.sin(n_ang), 0.0))
+                    _add_sculpted_leaf(
+                        bm,
+                        attr_layer,
+                        bpos + n_dir * 0.005 + Vector((0, 0, rng.uniform(-0.008, 0.018))),
+                        n_dir,
+                        length=n_len,
+                        width=rng.uniform(0.015, 0.020),
+                        mat_idx=2 if (k % 3 == 0) else 1,
+                        arch_z=0.024,
+                        v_fold=0.008,
+                        pitch_deg=rng.uniform(20.0, 42.0),
+                        roll_deg=rng.uniform(-16.0, 16.0),
+                        segs=4,
+                        profile_power=0.55,
+                        var_g=rng.uniform(0.15, 0.85),
+                    )
+        return mats
+
+    def _build_bamboo_scene(bm: bmesh.types.BMesh, attr_layer, rng: random.Random) -> List[Dict[str, object]]:
+        """ART-005: Left 25% opaque segmented bamboo culm (>=99% fill) + Right 75% 3 airy lance-leaf spray bands [22%, 42%]."""
+        mats = [
+            _create_pbr_bake_material("BambooCulm", "#4D7B3B", "#73A150", roughness=0.38, transmission=0.0, noise_scale=18.0, ao_distance=0.16),
+            _create_pbr_bake_material("BambooNodeRing", "#B8AC7E", "#D2C89C", roughness=0.56, transmission=0.0, noise_scale=24.0, ao_distance=0.14),
+            _create_pbr_bake_material("BambooBranch", "#506D37", "#6B8B46", roughness=0.62, transmission=0.0, ao_distance=0.14),
+            _create_pbr_bake_material("BambooLeaf", "#437133", "#78AA4F", roughness=0.40, transmission=0.82, noise_scale=12.0, ao_distance=0.16),
+        ]
+
+        # 1. Left 25% opaque vertical cylindrical bamboo culm strip (X in [-1.03, -0.492], Y in [-1.03, +1.03])
+        nx_c, ny_c = 28, 96
+        x0_c, x1_c = -1.03, -0.492
+        y0_c, y1_c = -1.03, 1.03
+        node_ys = [-0.72, -0.42, -0.12, 0.18, 0.48, 0.78]
+        c_grid: List[List[bmesh.types.BMVert]] = []
+        for iy in range(ny_c + 1):
+            ty = iy / float(ny_c)
+            wy = y0_c + (y1_c - y0_c) * ty
+            node_bump = 0.0
+            for ny in node_ys:
+                dy = wy - ny
+                node_bump = max(node_bump, 0.022 * math.exp(-((dy / 0.017) ** 2)))
+            row = []
+            for ix in range(nx_c + 1):
+                tx = ix / float(nx_c)
+                wx = x0_c + (x1_c - x0_c) * tx
+                cyl_z = 0.08 + 0.14 * math.sin(max(0.04, min(0.96, tx)) * math.pi) + node_bump
+                row.append(bm.verts.new(Vector((wx, wy, cyl_z))))
+            c_grid.append(row)
+        for iy in range(ny_c):
+            wy_mid = y0_c + (y1_c - y0_c) * ((iy + 0.5) / float(ny_c))
+            is_ring = any(abs(wy_mid - ny) < 0.019 for ny in node_ys)
+            for ix in range(nx_c):
+                f = bm.faces.new((c_grid[iy][ix], c_grid[iy][ix + 1], c_grid[iy + 1][ix + 1], c_grid[iy + 1][ix]))
+                f.material_index = 1 if is_ring else 0
+                f.smooth = True
+                for lp in f.loops:
+                    lp[attr_layer] = (0.5, 0.5, 0.0, 1.0)
+
+        # 2. Right 75% (X in [-0.46, +0.96]): 3 horizontal arching feathery lance-leaf spray bands (S1, S2, S3)
+        band_specs = (
+            (0.66, 0.36, 0.96, 0.07),
+            (-0.01, -0.31, 0.29, 0.02),
+            (-0.67, -0.96, -0.36, -0.05),
+        )
+        for b_idx, (y_mid, y_lo, y_hi, arch_bias) in enumerate(band_specs):
+            fan_sites: List[Tuple[Vector, float]] = []
+            # Two graceful staggered arching bamboo twigs per band for lush airy feathery plume coverage (~30-35%)
+            for shoot_i, (y_shift, x_start, x_end) in enumerate(((-0.04, -0.44, 0.86), (0.05, -0.36, 0.78))):
+                n_seg = 7
+                twig_pts = []
+                for k in range(n_seg):
+                    tk = k / float(n_seg - 1)
+                    tx = x_start + tk * (x_end - x_start)
+                    ty = y_mid + y_shift + math.sin(tk * math.pi) * (0.09 + arch_bias) + rng.uniform(-0.018, 0.018)
+                    ty = max(y_lo + 0.06, min(y_hi - 0.06, ty))
+                    tz = 0.05 + shoot_i * 0.03 + math.sin(tk * math.pi) * 0.06
+                    twig_pts.append(Vector((tx, ty, tz)))
+                _add_tube_3d(bm, attr_layer, twig_pts, [0.0085 - 0.005 * (k / 6.0) for k in range(n_seg)], mat_idx=2, sides=6)
+
+                for j in range(1, n_seg):
+                    orig = twig_pts[j]
+                    fan_sites.append((orig, rng.uniform(-0.25, 0.25)))
+                    for side in (-1.0, 1.0):
+                        ang = side * rng.uniform(0.45, 0.82) + rng.uniform(-0.10, 0.10)
+                        blen = rng.uniform(0.14, 0.21)
+                        tip = orig + Vector((math.cos(ang) * blen, math.sin(ang) * blen, 0.022))
+                        tip.x = max(-0.42, min(0.86, tip.x))
+                        tip.y = max(y_lo + 0.06, min(y_hi - 0.06, tip.y))
+                        _add_tube_3d(bm, attr_layer, [orig, orig.lerp(tip, 0.5) + Vector((0, 0, 0.01)), tip], [0.0046, 0.0034, 0.0024], mat_idx=2, sides=5)
+                        fan_sites.append((tip, ang))
+
+            for f_idx, (f_pos, base_ang) in enumerate(fan_sites):
+                n_blades = 5 if (f_idx % 2 == 0) else 4
+                for bi in range(n_blades):
+                    spread = (bi - 0.5 * (n_blades - 1)) * 0.36 + rng.uniform(-0.08, 0.08)
+                    ang = base_ang + spread
+                    blen = rng.uniform(0.19, 0.27)
+                    end_x = f_pos.x + math.cos(ang) * blen
+                    end_y = f_pos.y + math.sin(ang) * blen
+                    if end_x < -0.45 or end_x > 0.95 or end_y < y_lo + 0.015 or end_y > y_hi - 0.015:
+                        blen *= 0.62
+                    _add_sculpted_leaf(
+                        bm,
+                        attr_layer,
+                        f_pos + Vector((0, 0, rng.uniform(-0.006, 0.014))),
+                        Vector((math.cos(ang), math.sin(ang), 0.0)),
+                        length=blen,
+                        width=rng.uniform(0.030, 0.042),
+                        mat_idx=3,
+                        arch_z=0.028,
+                        v_fold=0.009,
+                        pitch_deg=rng.uniform(18.0, 38.0),
+                        roll_deg=rng.uniform(-14.0, 14.0),
+                        segs=5,
+                        profile_power=0.68,
+                        var_g=rng.uniform(0.2, 0.85),
+                    )
+        return mats
+
+    def _build_deciduous_scene(bm: bmesh.types.BMesh, attr_layer, rng: random.Random) -> List[Dict[str, object]]:
+        """ART-003: 2x2 broad-leaf boughs (TL/TR/BL sunlit jade-olive; BR blush-pink Spring peach blossoms)."""
+        mats = [
+            _create_pbr_bake_material("DecidTwig", "#4E3A2B", "#6B523E", roughness=0.86, transmission=0.0, ao_distance=0.18),
+            _create_pbr_bake_material("DecidLeafA", "#3F6B33", "#689848", roughness=0.48, transmission=0.76, ao_distance=0.18),
+            _create_pbr_bake_material("DecidLeafB", "#4B7A3B", "#78A954", roughness=0.45, transmission=0.82, ao_distance=0.18),
+            _create_pbr_bake_material("PeachPetal", "#DF9EB0", "#EFCBD4", roughness=0.46, transmission=0.86, ao_distance=0.15),
+            _create_pbr_bake_material("PeachStamen", "#C48C3B", "#DFB35B", roughness=0.62, transmission=0.25, ao_distance=0.12),
+        ]
+        quad_centers = ((-0.5, 0.5), (0.5, 0.5), (-0.5, -0.5), (0.5, -0.5))
+        for q_idx, (qx, qy) in enumerate(quad_centers):
+            is_blossom_quad = q_idx == 3  # BR = Spring Peach Blossom quadrant per ART_README.md §3.1
+            base = Vector((qx + rng.uniform(-0.07, 0.07), qy - 0.42, 0.03))
+            spine = [
+                base,
+                Vector((qx + rng.uniform(-0.06, 0.06), qy - 0.16, 0.07)),
+                Vector((qx + rng.uniform(-0.06, 0.06), qy + 0.10, 0.11)),
+                Vector((qx + rng.uniform(-0.05, 0.05), qy + 0.32, 0.14)),
+            ]
+            _add_tube_3d(bm, attr_layer, spine, [0.014, 0.011, 0.008, 0.005], mat_idx=0, sides=7)
+
+            nodes: List[Tuple[Vector, float]] = [(spine[1], math.pi * 0.5), (spine[2], math.pi * 0.5), (spine[3], math.pi * 0.5)]
+            sub_branches = (
+                (0, -1.06, 0.36),
+                (0, 1.04, 0.36),
+                (1, -0.92, 0.36),
+                (1, 0.90, 0.36),
+                (2, -0.74, 0.33),
+                (2, 0.72, 0.33),
+                (3, -0.54, 0.23),
+                (3, 0.52, 0.23),
+            )
+            for s_i, (a_i, ang_off, slen) in enumerate(sub_branches):
+                orig = spine[a_i]
+                az = math.pi * 0.5 + ang_off + rng.uniform(-0.10, 0.10)
+                s_dir = Vector((math.cos(az), math.sin(az), 0.0))
+                mid = orig + s_dir * (slen * 0.55) + Vector((0, 0, 0.022))
+                tip = orig + s_dir * slen + Vector((0, 0, 0.04))
+                for p in (mid, tip):
+                    p.x = max(qx - 0.36, min(qx + 0.36, p.x))
+                    p.y = max(qy - 0.36, min(qy + 0.36, p.y))
+                _add_tube_3d(bm, attr_layer, [orig, mid, tip], [0.008, 0.0058, 0.004], mat_idx=0, sides=6)
+                nodes.append((mid, az))
+                nodes.append((tip, az))
+
+            if is_blossom_quad:
+                # BR: Cupped rounded 5-petal Spring peach blossoms + slender spring leaves (~32-38% airy fill, >=12% sky-gap)
+                for n_i, (npos, naz) in enumerate(nodes):
+                    off_ang = naz + (0.65 if n_i % 2 == 0 else -0.65)
+                    b_center = npos + Vector((math.cos(off_ang) * 0.035, math.sin(off_ang) * 0.035, 0.020))
+                    b_center.x = max(qx - 0.36, min(qx + 0.36, b_center.x))
+                    b_center.y = max(qy - 0.36, min(qy + 0.36, b_center.y))
+                    _add_blossom_3d(
+                        bm,
+                        attr_layer,
+                        b_center,
+                        radius=rng.uniform(0.076, 0.094),
+                        petal_mat=3,
+                        stamen_mat=4,
+                        rng=rng,
+                        n_petals=5,
+                        tilt_deg=34.0,
+                    )
+                    for side in (-1.10, 1.10):
+                        lang = naz + side + rng.uniform(-0.18, 0.18)
+                        llen = rng.uniform(0.118, 0.158)
+                        if abs((npos.x + math.cos(lang) * llen) - qx) > 0.45 or abs((npos.y + math.sin(lang) * llen) - qy) > 0.45:
+                            llen *= 0.68
+                        _add_sculpted_leaf(
+                            bm,
+                            attr_layer,
+                            npos + Vector((math.cos(lang) * 0.024, math.sin(lang) * 0.024, -0.008)),
+                            Vector((math.cos(lang), math.sin(lang), 0.0)),
+                            length=llen,
+                            width=llen * 0.36,
+                            mat_idx=2,
+                            arch_z=0.022,
+                            v_fold=0.010,
+                            pitch_deg=rng.uniform(22.0, 38.0),
+                            roll_deg=rng.uniform(-14.0, 14.0),
+                            segs=5,
+                            profile_power=0.68,
+                            var_g=rng.uniform(0.2, 0.8),
+                        )
+            else:
+                # TL/TR/BL: Airy broad-leaf sprays hitting ~33-39% fill with >= 14% interior sky-gap perforations
+                for n_i, (npos, naz) in enumerate(nodes):
+                    n_leaves = 4 if n_i < 12 else 3
+                    for li in range(n_leaves):
+                        ang = naz + (li - 0.5 * (n_leaves - 1)) * 0.98 + rng.uniform(-0.20, 0.20)
+                        llen = rng.uniform(0.140, 0.185)
+                        lw = llen * rng.uniform(0.42, 0.52)
+                        petiole = 0.026
+                        if abs((npos.x + math.cos(ang) * (llen + petiole)) - qx) > 0.455 or abs((npos.y + math.sin(ang) * (llen + petiole)) - qy) > 0.455:
+                            llen *= 0.68
+                            lw *= 0.72
+                        _add_sculpted_leaf(
+                            bm,
+                            attr_layer,
+                            npos + Vector((math.cos(ang) * petiole, math.sin(ang) * petiole, rng.uniform(-0.008, 0.018))),
+                            Vector((math.cos(ang), math.sin(ang), 0.0)),
+                            length=llen,
+                            width=lw,
+                            mat_idx=2 if ((n_i + li) % 2 == 0) else 1,
+                            arch_z=0.028,
+                            v_fold=0.013,
+                            pitch_deg=rng.uniform(20.0, 40.0),
+                            roll_deg=rng.uniform(-18.0, 18.0),
+                            segs=5,
+                            profile_power=0.68,
+                            var_g=rng.uniform(0.15, 0.85),
+                        )
+        return mats
+
+    def _build_willow_scene(bm: bmesh.types.BMesh, attr_layer, rng: random.Random) -> List[Dict[str, object]]:
+        """ART-016: 4 top-anchored vertical hanging weeping-willow frond curtain strips [26%, 46%]."""
+        mats = [
+            _create_pbr_bake_material("WillowWand", "#5A5035", "#766946", roughness=0.78, transmission=0.0, ao_distance=0.14),
+            _create_pbr_bake_material("WillowLeafA", "#568535", "#7DAA49", roughness=0.44, transmission=0.82, ao_distance=0.15),
+            _create_pbr_bake_material("WillowLeafB", "#63943C", "#8EC055", roughness=0.40, transmission=0.88, ao_distance=0.15),
+        ]
+        strip_xs = (-0.75, -0.25, 0.25, 0.75)
+        for s_idx, sx in enumerate(strip_xs):
+            # 6 slender cascading willow wands per vertical strip hitting ~34-40% airy curtain fill
+            n_wands = 6
+            for w_i in range(n_wands):
+                x_off = sx + (w_i - 2.5) * 0.072 + rng.uniform(-0.012, 0.012)
+                y_bot = -0.92 + rng.uniform(0.0, 0.14)
+                sway_phase = rng.uniform(0.0, math.tau)
+                pts: List[Vector] = []
+                n_steps = 13
+                for k in range(n_steps):
+                    tk = k / float(n_steps - 1)
+                    wy = 0.96 + (y_bot - 0.96) * tk
+                    wx = x_off + math.sin(tk * math.pi * 1.4 + sway_phase) * 0.025
+                    wx = max(sx - 0.215, min(sx + 0.215, wx))
+                    wz = 0.07 + math.sin(tk * math.pi) * 0.05 + (w_i % 3) * 0.018
+                    pts.append(Vector((wx, wy, wz)))
+                _add_tube_3d(bm, attr_layer, pts, [0.0052 - 0.0026 * (k / 12.0) for k in range(n_steps)], mat_idx=0, sides=5)
+
+                # Cascading slender lanceolate hanging willow leaves along each wand
+                for k in range(1, n_steps):
+                    p0 = pts[k - 1]
+                    p1 = pts[k]
+                    for sub_i, sub in enumerate((0.25, 0.58, 0.90)):
+                        attach = p0.lerp(p1, sub)
+                        side = 1.0 if ((k + sub_i + w_i) % 2 == 0) else -1.0
+                        ang = -math.pi * 0.5 + side * rng.uniform(0.32, 0.68)
+                        llen = rng.uniform(0.135, 0.180)
+                        if abs((attach.x + math.cos(ang) * llen) - sx) > 0.232:
+                            ang = -math.pi * 0.5 + side * 0.18
+                        if attach.y + math.sin(ang) * llen < -0.96:
+                            llen *= 0.65
+                        _add_sculpted_leaf(
+                            bm,
+                            attr_layer,
+                            attach + Vector((0, 0, rng.uniform(-0.005, 0.012))),
+                            Vector((math.cos(ang), math.sin(ang), 0.0)),
+                            length=llen,
+                            width=rng.uniform(0.022, 0.030),
+                            mat_idx=2 if ((k + w_i + sub_i) % 2 == 0) else 1,
+                            arch_z=0.020,
+                            v_fold=0.007,
+                            pitch_deg=rng.uniform(22.0, 42.0),
+                            roll_deg=rng.uniform(-16.0, 16.0),
+                            segs=4,
+                            profile_power=0.62,
+                            var_g=rng.uniform(0.15, 0.85),
+                        )
+        return mats
+
+    def _build_blossom_scene(bm: bmesh.types.BMesh, attr_layer, rng: random.Random) -> List[Dict[str, object]]:
+        """ART-006 / PB-04: Top-angled (-35..-58 deg) 2x2 wildflower & meadow blossom clusters [26%, 46%]."""
+        mats = [
+            _create_pbr_bake_material("WildStem", "#486832", "#638942", roughness=0.62, transmission=0.20, ao_distance=0.14),
+            _create_pbr_bake_material("WildFoliage", "#426E34", "#6C9A4A", roughness=0.48, transmission=0.78, ao_distance=0.16),
+            _create_pbr_bake_material("DaisyCream", "#D2CBB8", "#E8E2D0", roughness=0.46, transmission=0.84, ao_distance=0.14),
+            _create_pbr_bake_material("ButtercupGold", "#C9A23D", "#E4C562", roughness=0.42, transmission=0.84, ao_distance=0.14),
+            _create_pbr_bake_material("AsterLilac", "#9685B8", "#B9AAD6", roughness=0.46, transmission=0.84, ao_distance=0.14),
+            _create_pbr_bake_material("BlushPetal", "#D8B0BC", "#ECCFD8", roughness=0.46, transmission=0.86, ao_distance=0.14),
+            _create_pbr_bake_material("FlowerCenter", "#C48A2F", "#DFB14F", roughness=0.58, transmission=0.25, ao_distance=0.12),
+        ]
+        quad_configs = (
+            (-0.5, 0.5, 2, 8),   # TL: Warm-cream daisies (8 petals, overhead-cupped)
+            (0.5, 0.5, 3, 5),    # TR: Pale buttercup-gold florets (5 petals)
+            (-0.5, -0.5, 4, 8),  # BL: Soft lavender-lilac mountain asters (8 ray petals)
+            (0.5, -0.5, 5, 5),   # BR: Delicate blush-white meadow sprigs (5 petals)
+        )
+        for q_idx, (qx, qy, petal_m, n_pet) in enumerate(quad_configs):
+            hub = Vector((qx, qy - 0.02, 0.02))
+            # Two-tier radiating basal foliage rosette spanning +-0.43 of quadrant
+            for tier_i, (n_leaves, l_lo, l_hi, w_lo, w_hi, z_off) in enumerate(
+                ((20, 0.27, 0.39, 0.058, 0.078, 0.0), (12, 0.16, 0.25, 0.048, 0.066, 0.03))
+            ):
+                for li in range(n_leaves):
+                    lang = li * (math.tau / float(n_leaves)) + tier_i * 0.31 + rng.uniform(-0.14, 0.14)
+                    llen = rng.uniform(l_lo, l_hi)
+                    _add_sculpted_leaf(
+                        bm,
+                        attr_layer,
+                        hub + Vector((math.cos(lang) * 0.03, math.sin(lang) * 0.03, z_off)),
+                        Vector((math.cos(lang), math.sin(lang), 0.0)),
+                        length=llen,
+                        width=rng.uniform(w_lo, w_hi),
+                        mat_idx=1,
+                        arch_z=0.034,
+                        v_fold=0.011,
+                        pitch_deg=rng.uniform(22.0, 40.0),
+                        roll_deg=rng.uniform(-12.0, 12.0),
+                        segs=5,
+                        profile_power=0.66,
+                        var_g=rng.uniform(0.2, 0.85),
+                    )
+            # 13 staggered overhead-angled flower heads framing the quadrant cleanly
+            bloom_offsets = (
+                (0.00, 0.02, 0.15, 0.105),
+                (-0.18, 0.16, 0.13, 0.095),
+                (0.18, 0.17, 0.13, 0.095),
+                (-0.20, -0.14, 0.12, 0.092),
+                (0.20, -0.14, 0.12, 0.092),
+                (-0.03, 0.29, 0.12, 0.088),
+                (0.04, -0.29, 0.11, 0.088),
+                (-0.31, 0.03, 0.11, 0.085),
+                (0.31, 0.02, 0.11, 0.085),
+                (-0.27, 0.27, 0.10, 0.082),
+                (0.27, 0.26, 0.10, 0.082),
+                (-0.26, -0.27, 0.10, 0.082),
+                (0.27, -0.26, 0.10, 0.082),
+            )
+            for bx, by, bz, brad in bloom_offsets:
+                bpos = Vector((qx + bx + rng.uniform(-0.018, 0.018), qy + by + rng.uniform(-0.018, 0.018), bz))
+                _add_tube_3d(bm, attr_layer, [hub, hub.lerp(bpos, 0.5) + Vector((0, 0, 0.025)), bpos], [0.006, 0.0045, 0.0032], mat_idx=0, sides=5)
+                _add_blossom_3d(bm, attr_layer, bpos, brad, petal_m, 6, rng, n_petals=n_pet, tilt_deg=36.0)
+        return mats
+
+    def _build_arch_trim_scene(bm: bmesh.types.BMesh, attr_layer, rng: random.Random) -> List[Dict[str, object]]:
+        """v0.2.0 Prep: Seamless horizontal-tiling Radiant Celestial Courts roof tile + limestone + carved timber relief."""
+        mats = [
+            _create_pbr_bake_material("RoofTileGrey", "#585E65", "#7B828A", roughness=0.56, transmission=0.0, noise_scale=22.0, ao_distance=0.14),
+            _create_pbr_bake_material("EaveCapBronze", "#726A5A", "#938874", roughness=0.50, transmission=0.0, noise_scale=26.0, ao_distance=0.12),
+            _create_pbr_bake_material("LimestoneAshlar", "#8A8478", "#ACA496", roughness=0.80, transmission=0.0, noise_scale=18.0, ao_distance=0.16),
+            _create_pbr_bake_material("MortarGroove", "#58544D", "#6C675E", roughness=0.90, transmission=0.0, noise_scale=24.0, ao_distance=0.14),
+            _create_pbr_bake_material("AgedTimber", "#5A4332", "#785B44", roughness=0.74, transmission=0.0, noise_scale=28.0, ao_distance=0.14),
+            _create_pbr_bake_material("CinnabarAccent", "#88392D", "#A54A3B", roughness=0.52, transmission=0.0, noise_scale=20.0, ao_distance=0.12),
+        ]
+
+        def _add_beveled_block(x0: float, x1: float, y0: float, y1: float, z0: float, z1: float, bev: float, mat_i: int, var_r: float) -> None:
+            bx0, bx1 = x0 + bev, x1 - bev
+            by0, by1 = y0 + bev, y1 - bev
+            if bx1 <= bx0 or by1 <= by0:
+                return
+            b_verts = [
+                bm.verts.new(Vector((x0, y0, z0))),
+                bm.verts.new(Vector((x1, y0, z0))),
+                bm.verts.new(Vector((x1, y1, z0))),
+                bm.verts.new(Vector((x0, y1, z0))),
+            ]
+            t_verts = [
+                bm.verts.new(Vector((bx0, by0, z1))),
+                bm.verts.new(Vector((bx1, by0, z1))),
+                bm.verts.new(Vector((bx1, by1, z1))),
+                bm.verts.new(Vector((bx0, by1, z1))),
+            ]
+            quads = [
+                (t_verts[0], t_verts[1], t_verts[2], t_verts[3]),
+                (b_verts[0], b_verts[1], t_verts[1], t_verts[0]),
+                (b_verts[1], b_verts[2], t_verts[2], t_verts[1]),
+                (b_verts[2], b_verts[3], t_verts[3], t_verts[2]),
+                (b_verts[3], b_verts[0], t_verts[0], t_verts[3]),
+            ]
+            for q in quads:
+                f = bm.faces.new(q)
+                f.material_index = mat_i
+                f.smooth = False
+                for lp in f.loops:
+                    lp[attr_layer] = (var_r, 0.5, 0.0, 1.0)
+
+        # Full backplate mortar/recess plane covering [-1.05, +1.05] so zero background gaps exist
+        bp = [
+            bm.verts.new(Vector((-1.05, -1.05, 0.0))),
+            bm.verts.new(Vector((1.05, -1.05, 0.0))),
+            bm.verts.new(Vector((1.05, 1.05, 0.0))),
+            bm.verts.new(Vector((-1.05, 1.05, 0.0))),
+        ]
+        fbp = bm.faces.new(bp)
+        fbp.material_index = 3
+        for lp in fbp.loops:
+            lp[attr_layer] = (0.3, 0.5, 0.0, 1.0)
+
+        # Band 1 (Top: Y in [0.10, +1.02]): Periodic Chinese curved grey roof tiles (8 seamless columns across X in [-1, +1])
+        n_cols = 8
+        col_w = 2.0 / float(n_cols)
+        n_courses = 4
+        course_h = 0.90 / float(n_courses)
+        # Render extra ghost columns at -1 and +n_cols so X=-1 and X=+1 are 100% periodic seamless!
+        for c_i in range(-1, n_cols + 1):
+            cx_left = -1.0 + c_i * col_w
+            # Periodic per-column tone using modulo n_cols
+            col_tone = 0.25 + 0.55 * (((c_i % n_cols) * 37 % 11) / 10.0)
+            for r_i in range(n_courses):
+                ry0 = 0.12 + r_i * course_h
+                ry1 = ry0 + course_h * 1.04
+                # Concave pan tile (板瓦) + convex barrel ridge (筒瓦)
+                nx_p, ny_p = 10, 6
+                grid = []
+                for iy in range(ny_p + 1):
+                    ty = iy / float(ny_p)
+                    wy = ry0 + (ry1 - ry0) * ty
+                    # Overlapped shingle slope tilted toward -Y for -45 deg top-down catchlight
+                    shingle_z = 0.035 + 0.042 * (1.0 - ty)
+                    row = []
+                    for ix in range(nx_p + 1):
+                        tx = ix / float(nx_p)
+                        wx = cx_left + col_w * tx
+                        # Half-cylinder concave pan + convex ridge on edges (periodic at tx=0 and tx=1!)
+                        wave = math.cos(tx * math.tau)
+                        # Ridge peaks at edges (tx=0,1), concave trough in middle (tx=0.5)
+                        profile_z = 0.042 * max(0.0, wave) ** 1.2 + 0.018 * (0.5 * wave + 0.5)
+                        row.append(bm.verts.new(Vector((wx, wy, shingle_z + profile_z))))
+                    grid.append(row)
+                for iy in range(ny_p):
+                    for ix in range(nx_p):
+                        f = bm.faces.new((grid[iy][ix], grid[iy][ix + 1], grid[iy + 1][ix + 1], grid[iy + 1][ix]))
+                        f.material_index = 0
+                        f.smooth = True
+                        for lp in f.loops:
+                            lp[attr_layer] = (col_tone, 0.5, 0.0, 1.0)
+            # Sculpted circular eave drip cap (瓦当) along bottom ridge of roof band (Y = 0.13)
+            cap_c = Vector((cx_left, 0.145, 0.085))
+            ret = bmesh.ops.create_cone(
+                bm,
+                cap_ends=True,
+                cap_tris=False,
+                segments=16,
+                radius1=0.052,
+                radius2=0.036,
+                depth=0.045,
+                matrix=Matrix.Translation(cap_c),
+            )
+            for v in ret["verts"]:
+                for f in v.link_faces:
+                    f.material_index = 1
+                    f.smooth = True
+                    for lp in f.loops:
+                        lp[attr_layer] = (0.65, 0.5, 0.0, 1.0)
+
+        # Band 2 (Middle: Y in [-0.50, +0.08]): Periodic Jiangnan stratified limestone ashlar masonry (3 running-bond courses)
+        stone_courses = (
+            (0.08, -0.11, 5, 0.0),
+            (-0.11, -0.30, 4, 0.5),
+            (-0.30, -0.50, 5, 0.25),
+        )
+        for r_idx, (y_top, y_bot, n_blk, phase) in enumerate(stone_courses):
+            bw = 2.0 / float(n_blk)
+            for b_i in range(-1, n_blk + 2):
+                bx0 = -1.0 + (b_i + phase) * bw + 0.008
+                bx1 = -1.0 + (b_i + 1 + phase) * bw - 0.008
+                tone = 0.22 + 0.62 * ((((b_i % n_blk) * 19 + r_idx * 7) % 13) / 12.0)
+                z_top = 0.068 + 0.016 * (((b_i % n_blk) + r_idx) % 3)
+                _add_beveled_block(bx0, bx1, y_bot + 0.008, y_top - 0.008, 0.01, z_top, 0.022, 2, tone)
+
+        # Band 3 (Bottom: Y in [-1.02, -0.52]): Aged carved timber lintel, cinnabar trim & bracket blocks
+        # Main horizontal timber beam (seamless across X)
+        _add_beveled_block(-1.05, 1.05, -0.74, -0.53, 0.015, 0.078, 0.018, 4, 0.45)
+        # Restrained cinnabar lacquer recessed molding strip
+        _add_beveled_block(-1.05, 1.05, -0.82, -0.74, 0.015, 0.066, 0.012, 5, 0.55)
+        # Lower timber rail + periodic carved dougong-inspired bracket blocks (4 periodic bays)
+        _add_beveled_block(-1.05, 1.05, -1.02, -0.82, 0.015, 0.072, 0.016, 4, 0.60)
+        n_bays = 4
+        bay_w = 2.0 / float(n_bays)
+        for bi in range(-1, n_bays + 1):
+            bx = -1.0 + bi * bay_w
+            _add_beveled_block(bx - 0.075, bx + 0.075, -0.98, -0.56, 0.065, 0.115, 0.018, 4, 0.72)
+            _add_beveled_block(bx - 0.145, bx + 0.145, -0.70, -0.58, 0.072, 0.102, 0.014, 1, 0.60)
+
+        return mats
+
+    builders = {
+        "pine": (_build_pine_scene, True),
+        "bamboo": (_build_bamboo_scene, True),
+        "deciduous": (_build_deciduous_scene, True),
+        "willow": (_build_willow_scene, True),
+        "blossom": (_build_blossom_scene, True),
+        "arch_trim": (_build_arch_trim_scene, False),
+    }
+
+    summary_manifest: Dict[str, Dict[str, object]] = {}
+
+    for target_key in req_targets:
+        builder_fn, is_cutout = builders[target_key]
+        out_stem = TARGET_FILENAMES[target_key]
+        # Deterministic per-target seed independent of --targets subset ordering
+        target_seed_offset = ALL_TARGETS.index(target_key) * 997
+        rng = random.Random(int(args.seed) + target_seed_offset)
+
+        bpy.ops.wm.read_factory_settings(use_empty=True)
+        scene = bpy.context.scene
+        dev_label, den_label = configure_cycles_oidn(
+            scene,
+            samples=samples,
+            res_x=res,
+            res_y=res,
+            prefer_gpu=prefer_gpu,
+            transparent_bounces=64,
+        )
+        scene.render.film_transparent = is_cutout
+        scene.view_settings.view_transform = "Standard"
+        scene.view_settings.look = "None"
+        scene.view_settings.exposure = 0.0
+        scene.view_settings.gamma = 1.0
+        scene.render.image_settings.file_format = "OPEN_EXR"
+        scene.render.image_settings.color_mode = "RGBA"
+        scene.render.image_settings.color_depth = "32"
+
+        # Neutral white world so AO raytracing has clean uniform skylight
+        world = bpy.data.worlds.new("BakeWorld")
+        scene.world = world
+        world.use_nodes = True
+        bg = world.node_tree.nodes.get("Background")
+        if bg:
+            bg.inputs["Color"].default_value = (1.0, 1.0, 1.0, 1.0)
+            bg.inputs["Strength"].default_value = 1.0
+
+        # Build high-poly 3D scene geometry
+        bm = bmesh.new()
+        attr_layer = bm.loops.layers.color.new("BakeAttr")
+        mat_specs = builder_fn(bm, attr_layer, rng)
+        bm.normal_update()
+
+        zs = [v.co.z for v in bm.verts]
+        z_min = min(zs) if zs else 0.0
+        z_max = max(zs) if zs else 0.25
+
+        mesh = bpy.data.meshes.new(f"BakeMesh_{target_key}")
+        bm.to_mesh(mesh)
+        bm.free()
+        mesh.update()
+
+        obj = bpy.data.objects.new(f"BakeObj_{target_key}", mesh)
+        bpy.context.collection.objects.link(obj)
+
+        bl_mats: List[bpy.types.Material] = []
+        for spec in mat_specs:
+            m = bpy.data.materials.new(str(spec["name"]))
+            obj.data.materials.append(m)
+            bl_mats.append(m)
+
+        # Top-down orthographic bake camera looking along -Z over exact [-1, +1] XY square
+        cam_data = bpy.data.cameras.new("BakeOrthoCam")
+        cam_data.type = "ORTHO"
+        cam_data.ortho_scale = 2.0
+        cam_data.clip_start = 0.05
+        cam_data.clip_end = 10.0
+        cam_obj = bpy.data.objects.new("BakeOrthoCam", cam_data)
+        cam_obj.location = (0.0, 0.0, 4.0)
+        cam_obj.rotation_euler = (0.0, 0.0, 0.0)
+        bpy.context.collection.objects.link(cam_obj)
+        scene.camera = cam_obj
+
+        def _render_pass_exr(pass_kind: str, pass_samples: int, use_oidn: bool) -> np.ndarray:
+            for bl_mat, spec in zip(bl_mats, mat_specs):
+                _configure_material_for_pass(bl_mat, spec, pass_kind, z_min, z_max)
+            scene.cycles.samples = pass_samples
+            scene.cycles.use_denoising = use_oidn
+            if use_oidn:
+                try:
+                    scene.cycles.denoiser = "OPENIMAGEDENOISE"
+                except Exception:
+                    pass
+            with tempfile.TemporaryDirectory() as tmpd:
+                exr_path = Path(tmpd) / f"{pass_kind}.exr"
+                scene.render.filepath = str(exr_path)
+                bpy.ops.render.render(write_still=True)
+                img = bpy.data.images.load(str(exr_path))
+                try:
+                    iw, ih = int(img.size[0]), int(img.size[1])
+                    flat = np.empty(ih * iw * 4, dtype=np.float32)
+                    img.pixels.foreach_get(flat)
+                    arr = flat.reshape(ih, iw, 4)
+                finally:
+                    bpy.data.images.remove(img)
+            return arr[::-1, :, :].copy()  # Flip bottom-left -> top-left image coordinates
+
+        albedo_exr = _render_pass_exr("albedo", min(16, samples), use_oidn=False)
+        normal_exr = _render_pass_exr("normal", 8, use_oidn=False)
+        ormt_exr = _render_pass_exr("ormt", samples, use_oidn=True)
+        height_exr = _render_pass_exr("height", 8, use_oidn=False)
+
+        # Unpremultiply straight alpha for clean cutout edges
+        alpha_f = np.clip(albedo_exr[..., 3], 0.0, 1.0)
+        if is_cutout:
+            # Strict alpha == 0 on 2 px outer gutter of cutout regions (preserve opaque left 25% bamboo culm!)
+            if target_key == "bamboo":
+                u_culm = res // 4
+                alpha_f[:, :u_culm] = 1.0
+                alpha_f[:2, u_culm:] = 0.0
+                alpha_f[-2:, u_culm:] = 0.0
+                alpha_f[:, -2:] = 0.0
+            else:
+                alpha_f[:2, :] = 0.0
+                alpha_f[-2:, :] = 0.0
+                alpha_f[:, :2] = 0.0
+                alpha_f[:, -2:] = 0.0
+            opaque_mask = alpha_f >= 0.5
+        else:
+            opaque_mask = np.ones(alpha_f.shape, dtype=bool)
+
+        safe_a = np.where(alpha_f > 0.05, alpha_f, 1.0)[..., None]
+
+        # 1. Delighted BaseColor _D.png
+        albedo_lin = np.where((alpha_f > 0.05)[..., None], albedo_exr[..., :3] / safe_a, 0.0)
+        d_rgb = linear_to_srgb_u8(albedo_lin)
+        d_rgb = enforce_dielectric_bounds(d_rgb, opaque_mask)
+        if is_cutout:
+            d_rgb = dilate_rgb_into_transparent(d_rgb, opaque_mask, iterations=22)
+            a_u8 = np.clip(np.rint(alpha_f * 255.0), 0, 255).astype(np.uint8)
+            d_out = np.concatenate([d_rgb, a_u8[..., None]], axis=-1)
+        else:
+            d_out = d_rgb
+        save_png(out_dir / f"{out_stem}_D.png", d_out, srgb=True)
+
+        # 2. 3D Tangent-Space DirectX (-Y) Normal _N.png (dilated, then re-normalized to exact unit length!)
+        n_raw = np.where(
+            (alpha_f > 0.05)[..., None],
+            normal_exr[..., :3] / safe_a,
+            np.array([0.5, 0.5, 1.0], dtype=np.float32),
+        )
+        n_vec = n_raw * 2.0 - 1.0
+        n_vec[..., 2] = np.maximum(n_vec[..., 2], 0.15)
+        n_len = np.sqrt(np.sum(n_vec * n_vec, axis=-1, keepdims=True) + 1e-12)
+        n_vec /= n_len
+        n_u8 = np.clip(np.rint((n_vec * 0.5 + 0.5) * 255.0), 0, 255).astype(np.uint8)
+        if is_cutout:
+            n_u8 = dilate_rgb_into_transparent(
+                n_u8,
+                opaque_mask,
+                iterations=10,
+                fallback_rgb=(128, 128, 255),
+                use_fallback_for_far=True,
+            )
+            # Re-normalize all pixels (incl. dilated edge band & flat gutter) to exact unit length
+            n_post = (n_u8.astype(np.float32) / 255.0) * 2.0 - 1.0
+            n_post[..., 2] = np.maximum(n_post[..., 2], 0.15)
+            n_post /= np.sqrt(np.sum(n_post * n_post, axis=-1, keepdims=True) + 1e-12)
+            n_u8 = np.clip(np.rint((n_post * 0.5 + 0.5) * 255.0), 0, 255).astype(np.uint8)
+        save_png(out_dir / f"{out_stem}_N.png", n_u8, srgb=False)
+
+        # 3. _ORM.png (R=OIDN Cycles AO, G=Roughness, B=Lamina Transmission on cutouts / 0 on dielectrics)
+        ormt_raw = np.where(
+            (alpha_f > 0.05)[..., None],
+            ormt_exr[..., :3] / safe_a,
+            np.array([1.0, 0.65, 0.0], dtype=np.float32),
+        )
+        ao_f = np.clip(ormt_raw[..., 0], 0.25, 1.0)
+        rough_f = np.clip(ormt_raw[..., 1], 0.15, 0.96)
+        trans_f = np.clip(ormt_raw[..., 2], 0.0, 1.0) if is_cutout else np.zeros_like(ao_f)
+
+        orm_u8 = np.stack(
+            [
+                np.clip(np.rint(ao_f * 255.0), 0, 255),
+                np.clip(np.rint(rough_f * 255.0), 0, 255),
+                np.clip(np.rint(trans_f * 255.0), 0, 255),
+            ],
+            axis=-1,
+        ).astype(np.uint8)
+        if is_cutout:
+            orm_u8 = dilate_rgb_into_transparent(orm_u8, opaque_mask, iterations=12, fallback_rgb=(255, 150, 0))
+        save_png(out_dir / f"{out_stem}_ORM.png", orm_u8, srgb=False)
+
+        # 4. Dedicated Leaf-Lamina Subsurface Transmission _T.png (8-bit Grayscale linear)
+        t_u8 = np.clip(np.rint(np.where(opaque_mask, trans_f, 0.0) * 255.0), 0, 255).astype(np.uint8)
+        save_png(out_dir / f"{out_stem}_T.png", t_u8, srgb=False)
+
+        # 5. Registered 16-bit Grayscale Height _H16.png
+        h_raw = np.where(alpha_f > 0.05, height_exr[..., 0] / safe_a[..., 0], 0.0)
+        h16_u16 = np.clip(np.rint(np.clip(h_raw, 0.0, 1.0) * 65535.0), 0, 65535).astype(np.uint16)
+        save_png(out_dir / f"{out_stem}_H16.png", h16_u16, srgb=False)
+
+        # 6. 5-Panel Inspection Strip
+        preview = build_five_panel_preview(d_out, n_u8, orm_u8, t_u8, h16_u16, is_cutout=is_cutout)
+        save_png(out_dir / f"{out_stem}_preview.png", preview, srgb=True)
+
+        op_pct = float(opaque_mask.mean() * 100.0)
+        lum = 0.2126 * d_out[..., 0] + 0.7152 * d_out[..., 1] + 0.0722 * d_out[..., 2]
+        op_lum = lum[opaque_mask] if np.any(opaque_mask) else lum.ravel()
+        p05 = float(np.percentile(op_lum, 5.0))
+        p95 = float(np.percentile(op_lum, 95.0))
+        mean_nb = float(n_u8[..., 2].mean() / 255.0)
+        summary_manifest[target_key] = {
+            "stem": out_stem,
+            "res": res,
+            "samples": samples,
+            "device": dev_label,
+            "denoiser": den_label,
+            "is_cutout": is_cutout,
+            "opaque_pct": round(op_pct, 2),
+            "p05_srgb": round(p05, 1),
+            "p95_srgb": round(p95, 1),
+            "normal_mean_b": round(mean_nb, 3),
+        }
+        print(
+            f"[BAKE] {out_stem} ({res}x{res}, {dev_label}, {den_label}): "
+            f"fill={op_pct:.1f}% p05={p05:.1f} p95={p95:.1f} mean_N.B={mean_nb:.3f}"
+        )
+
+    (out_dir / "bake_manifest.json").write_text(json.dumps(summary_manifest, indent=2), encoding="utf-8")
+    return 0
+
+
+# ---------------------------------------------------------------------------
+# Host Python Wrapper (invokes BLENDER_BIN + runs strict LINT-ART-03/04 check)
+# ---------------------------------------------------------------------------
+
+
+def _validate_baked_outputs(repo_root: Path, out_dir: Path, targets: Sequence[str]) -> int:
+    """Validate newly baked outputs strictly against LINT-ART-03 & LINT-ART-04 (NO --allow-legacy-fill!)."""
+    art_dir = repo_root / "tools" / "art"
+    if str(art_dir) not in sys.path:
+        sys.path.insert(0, str(art_dir))
+
+    from PIL import Image
+    from lint_art import (
+        check_botanical_fill_array,
+        check_dielectric_albedo_array,
+        check_normal_map_array,
+        check_seamless_tile_quality,
+    )
+
+    all_errs: List[str] = []
+    print("\n=== Strict Dry-Run Cycles Bake Validation (LINT-ART-03 / LINT-ART-04, NO legacy fill) ===")
+    for tkey in targets:
+        stem = TARGET_FILENAMES[tkey]
+        d_p = out_dir / f"{stem}_D.png"
+        n_p = out_dir / f"{stem}_N.png"
+        orm_p = out_dir / f"{stem}_ORM.png"
+        t_p = out_dir / f"{stem}_T.png"
+        h16_p = out_dir / f"{stem}_H16.png"
+
+        t_errs: List[str] = []
+        for p in (d_p, n_p, orm_p, t_p, h16_p):
+            if not p.is_file():
+                t_errs.append(f"Missing baked output {p.name}")
+        if t_errs:
+            all_errs.extend(t_errs)
+            print(f"[FAIL] {stem}: {'; '.join(t_errs)}")
+            continue
+
+        with Image.open(d_p) as im:
+            arr_d = np.asarray(im)
+        with Image.open(n_p) as im:
+            arr_n = np.asarray(im)
+        with Image.open(orm_p) as im:
+            arr_orm = np.asarray(im)
+        with Image.open(t_p) as im:
+            arr_t = np.asarray(im)
+        with Image.open(h16_p) as im:
+            arr_h16 = np.asarray(im)
+
+        # 16-bit height verification
+        if arr_h16.ndim != 2 or (arr_h16.dtype != np.uint16 and int(arr_h16.max()) <= 255):
+            t_errs.append(f"{h16_p.name}: Expected 16-bit grayscale heightmap (shape={arr_h16.shape}, max={int(arr_h16.max())})")
+
+        # DirectX normal verification
+        t_errs.extend(check_normal_map_array(arr_n, n_p.name))
+
+        # Dielectric albedo bounds (p05 >= 32, p95 <= 238)
+        d_errs, d_metrics = check_dielectric_albedo_array(arr_d, d_p.name, seamless_wrap=False, height_in_alpha=False)
+        t_errs.extend(d_errs)
+
+        # _ORM and _T sanity
+        if arr_orm.ndim != 3 or arr_orm.shape[2] != 3:
+            t_errs.append(f"{orm_p.name}: Expected 3-channel RGB _ORM")
+        elif float(arr_orm[..., 0].std()) < 1.0:
+            t_errs.append(f"{orm_p.name}: _ORM.R AO channel is flat/degenerate")
+
+        note_parts = [f"p05={d_metrics.get('p05', 0):.1f}", f"p95={d_metrics.get('p95', 0):.1f}", f"N.B={arr_n[...,2].mean()/255.0:.3f}"]
+
+        if tkey == "arch_trim":
+            # Verify horizontal LR seamlessness + strict dielectric _ORM.B == 0
+            s_errs, s_met = check_seamless_tile_quality(arr_d, d_p.name, seamless_4way=False, is_normal_map=False)
+            t_errs.extend(s_errs)
+            if int(arr_orm[..., 2].max()) != 0:
+                t_errs.append(f"{orm_p.name}: Opaque dielectric arch_trim _ORM.B must be 0 (got {int(arr_orm[..., 2].max())})")
+            note_parts.append(f"LR_RMSE={s_met.get('lr_rmse', 0):.2f}")
+        else:
+            # Strict airy fill window + >= 8% sky-gap aperture (NO --allow-legacy-fill!)
+            sp_key = "deciduous" if tkey == "blossom" else tkey
+            f_errs, f_note = check_botanical_fill_array(arr_d, sp_key, rel_path=d_p.name, allow_legacy_fill=False)
+            t_errs.extend(f_errs)
+            if int(arr_orm[..., 2].max()) == 0 or int(arr_t.max()) == 0:
+                t_errs.append(f"{t_p.name}: Botanical cutout missing non-zero leaf-lamina transmission")
+            note_parts.append(f_note)
+
+        status = "PASS" if not t_errs else "FAIL"
+        print(f"[{status}] {stem}: {' | '.join(note_parts)}")
+        for err in t_errs:
+            print(f"       - {err}")
+        all_errs.extend(t_errs)
+
+    print(f"Dry-Run Bake Validation Decision: {'PASS' if not all_errs else 'FAIL'} ({len(all_errs)} error(s))")
+    return 0 if not all_errs else 1
+
+
+def _run_wrapper() -> int:
+    parser = argparse.ArgumentParser(
+        description="Bake 3D-to-2D botanical & architectural trim atlases via headless Blender 5.2 Cycles."
+    )
+    parser.add_argument("--targets", default=",".join(ALL_TARGETS), help="Comma-separated targets to bake")
+    parser.add_argument("--output-dir", default="Saved/Previews/DCC/Bakes", help="Output dir (default: gitignored Saved/Previews/DCC/Bakes)")
+    parser.add_argument("--res", type=int, default=1024, help="Bake resolution (default: 1024; production: 2048)")
+    parser.add_argument("--samples", type=int, default=32, help="Cycles samples for OIDN AO pass (default: 32)")
+    parser.add_argument("--seed", type=int, default=20260103, help="Deterministic RNG seed")
+    parser.add_argument("--cpu", action="store_true", help="Force Cycles CPU instead of automatic GPU acceleration")
+    parser.add_argument("--skip-validate", action="store_true", help="Skip post-bake LINT-ART-03/04 verification")
+    args = parser.parse_args()
+
+    repo_root = Path(__file__).resolve().parents[2]
+    env_local = _load_env_local(repo_root)
+    blender_bin = os.environ.get("BLENDER_BIN") or env_local.get("BLENDER_BIN", "")
+    if not blender_bin or not Path(blender_bin).is_file():
+        print("ERROR: BLENDER_BIN not found in .env.local", file=sys.stderr)
+        return 2
+
+    is_win = blender_bin.lower().endswith(".exe")
+    out_dir = Path(args.output_dir) if Path(args.output_dir).is_absolute() else (repo_root / args.output_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    targets = [t.strip().lower() for t in args.targets.split(",") if t.strip()]
+    unknown = [t for t in targets if t not in TARGET_FILENAMES]
+    if not targets or unknown:
+        print(
+            f"ERROR: Invalid bake target(s) {unknown or targets} (valid: {', '.join(ALL_TARGETS)})",
+            file=sys.stderr,
+        )
+        return 2
+
+    cmd = [
+        blender_bin,
+        "--background",
+        "--factory-startup",
+        "--python-exit-code",
+        "1",
+        "--python",
+        _to_tool_path(Path(__file__), is_win),
+        "--",
+        "--targets",
+        ",".join(targets),
+        "--output-dir",
+        _to_tool_path(out_dir, is_win),
+        "--res",
+        str(args.res),
+        "--samples",
+        str(args.samples),
+        "--seed",
+        str(args.seed),
+    ]
+    if args.cpu:
+        cmd.append("--cpu")
+
+    print(
+        f"[BAKE] Launching Blender 5.2 Cycles 3D-to-2D baker "
+        f"(targets={','.join(targets)}, res={args.res}, samples={args.samples}, seed={args.seed})..."
+    )
+    proc = subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True)
+    if proc.returncode != 0:
+        print(proc.stdout, file=sys.stderr)
+        print(proc.stderr, file=sys.stderr)
+        return proc.returncode
+
+    for line in proc.stdout.splitlines():
+        if line.startswith("[BAKE]"):
+            print(f"  {line}")
+
+    if not args.skip_validate:
+        return _validate_baked_outputs(repo_root, out_dir, targets)
+    return 0
+
+
+if __name__ == "__main__":
+    if _is_inside_blender():
+        raise SystemExit(_run_blender())
+    raise SystemExit(_run_wrapper())

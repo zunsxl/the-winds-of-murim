@@ -42,7 +42,7 @@
     {"op": "wait_seconds", "durationSec": 1.0},
     {"op": "wait_frames", "frames": 16},
     {"op": "capture_screenshot", "output": "PT-03-stream.png"},
-    {"op": "set_camera_pose", "x": -4000.0, "y": 22000.0, "yaw": 35.0, "armLength": 2800.0, "pitchOffset": -2.0},
+    {"op": "set_camera_pose", "x": -3550.0, "y": 22050.0, "yaw": -135.0, "armLength": 2500.0, "pitchOffset": -7.0},
     {"op": "wait_seconds", "durationSec": 1.0},
     {"op": "wait_frames", "frames": 16},
     {"op": "capture_screenshot", "output": "PT-03-woodland.png"},

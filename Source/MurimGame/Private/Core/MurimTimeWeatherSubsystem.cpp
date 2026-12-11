@@ -1005,15 +1005,14 @@ void UMurimTimeWeatherSubsystem::UpdateFrustumTrackedVfxLocations()
 	const double PrecipAltCm = FMath::Clamp(Pose.ArmLengthCm * 0.16, 1100.0, 2200.0);
 
 	// Keep ValleyMist anchored to valley/mid-slope strata, BlossomPetals to flowering groves,
-	// and Fireflies to stream/pool/bamboo corridors; track frustum for precipitation, motes, and wind gusts.
+	// SunlitMotes to sunlit woodland groves, and Fireflies to stream/pool/bamboo corridors;
+	// track frustum for precipitation, autumn leaves, and wind gusts.
 	UpdateVfxLocation(CachedVfxComps[static_cast<int32>(EVfxSlot::Rain)].Get(),
 	                  FVector(FocusLoc.X, FocusLoc.Y, FocusLoc.Z + 2400.0));
 	UpdateVfxLocation(CachedVfxComps[static_cast<int32>(EVfxSlot::Snow)].Get(),
 	                  FVector(FrustumMidXY.X, FrustumMidXY.Y, FocusLoc.Z + PrecipAltCm));
 	UpdateVfxLocation(CachedVfxComps[static_cast<int32>(EVfxSlot::AutumnLeaves)].Get(),
 	                  FVector(FrustumMidXY.X, FrustumMidXY.Y, FocusLoc.Z + PrecipAltCm));
-	UpdateVfxLocation(CachedVfxComps[static_cast<int32>(EVfxSlot::SunlitMotes)].Get(),
-	                  FVector(FrustumMidXY.X, FrustumMidXY.Y, FocusLoc.Z + PrecipAltCm * 0.65));
 	UpdateVfxLocation(CachedVfxComps[static_cast<int32>(EVfxSlot::WindGust)].Get(),
 	                  FVector(FrustumMidXY.X, FrustumMidXY.Y, FocusLoc.Z + 520.0));
 }
