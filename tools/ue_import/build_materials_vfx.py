@@ -101,9 +101,9 @@ MPC_SCALARS: List[Tuple[str, float]] = [
 
 MPC_VECTORS: List[Tuple[str, Tuple[float, float, float, float]]] = [
     ("WindDirection", (0.8660254, 0.5, 0.0, 0.0)),
-    ("SunDirection", (0.45, -0.55, 0.70, 0.0)),
-    ("MoonDirection", (-0.45, 0.55, -0.70, 0.0)),
-    ("SeasonalFoliageTint", (1.12, 1.18, 0.68, 1.0)),
+    ("SunDirection", (0.45, 0.68, 0.58, 0.0)),
+    ("MoonDirection", (-0.45, -0.68, -0.58, 0.0)),
+    ("SeasonalFoliageTint", (0.95, 1.01, 0.86, 1.0)),
 ]
 
 # Orphaned / interim / retired assets inside ARCH-005 owned directories to remove cleanly per DEC-056/DEC-064
@@ -1226,6 +1226,14 @@ def build_m_murim_landscape(
     mat.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_DEFAULT_LIT)
     _set_usage(mat, "MATUSAGE_LANDSCAPE")
 
+    # v0.1.5 PD-03 / DEC-075 Contracted Landscape Parameters
+    p_rock_scale = _scalar_param(mat, "RockSlopeAlbedoScale", 0.92, -1620, -480)
+    p_strata_contrast = _scalar_param(mat, "KarstStrataContrast", 0.16, -1620, -400)
+    p_cavity_ao_str = _scalar_param(mat, "CavityAOStrength", 0.42, -1620, -320)
+    p_flow_darken = _scalar_param(mat, "FlowGullyDarken", 0.24, -1620, -240)
+    p_talus_blend = _scalar_param(mat, "TalusScreeBlend", 0.65, -1620, -160)
+    p_meadow_var = _scalar_param(mat, "MeadowMacroVariation", 0.09, -1620, -80)
+
     mapping_scale = 9.0
     coords = _node(mat, unreal.MaterialExpressionLandscapeLayerCoords, -1620, 0)
     coords.set_editor_property("mapping_scale", mapping_scale)
@@ -1237,11 +1245,38 @@ def build_m_murim_landscape(
     coords_rot37 = _rot37_uv(mat, coords, x=-1280, y=-360)
     coords_macro = _mul(mat, coords_rot37, "", _const(mat, 0.31, -1120, -300), "", -980, -360)
 
-    # World-space macro breakup noise sampled via /Game/Core/T_Weather_SnowBreakup_ORM (SharedWrap; zero VertexInterpolator!)
+    # World-space macro breakup noise sampled via /Game/Core/T_Weather_SnowBreakup_ORM (SharedWrap; zero extra samplers!)
     macro_uv = _mul(mat, coords, "", _const(mat, mapping_scale * 0.0085, -1240, -820), "", -1080, -820)
     snow_tex = _load_tex("/Game/Core/T_Weather_SnowBreakup_ORM")
     s_macro = _tex_sample(mat, snow_tex, unreal.MaterialSamplerType.SAMPLERTYPE_MASKS, clamp=False, x=-880, y=-820)
     MEL.connect_material_expressions(macro_uv, "", s_macro, "UVs")
+
+    # 45 m + 130 m macro soil/dry-thatch variation for Meadow & ClearingTurf (PD-03: +/-9% warm olive-ochre vs cool jade-emerald)
+    macro_45_uv = _mul(mat, coords, "", _const(mat, mapping_scale / 45.0, -1240, -960), "", -1080, -960)
+    macro_130_uv = _mul(mat, coords_rot37, "", _const(mat, mapping_scale / 130.0, -1240, -1040), "", -1080, -1040)
+    s_m45 = _tex_sample(mat, snow_tex, unreal.MaterialSamplerType.SAMPLERTYPE_MASKS, clamp=False, x=-880, y=-960)
+    s_m130 = _tex_sample(mat, snow_tex, unreal.MaterialSamplerType.SAMPLERTYPE_MASKS, clamp=False, x=-880, y=-1040)
+    MEL.connect_material_expressions(macro_45_uv, "", s_m45, "UVs")
+    MEL.connect_material_expressions(macro_130_uv, "", s_m130, "UVs")
+    meadow_macro_01 = _add(
+        mat,
+        _mul(mat, s_m45, "R", _const(mat, 0.58, -720, -980), "", -600, -960),
+        "",
+        _mul(mat, s_m130, "G", _const(mat, 0.42, -720, -1040), "", -600, -1040),
+        "",
+        -480,
+        -1000,
+    )
+    meadow_signed = _mul(mat, _sub(mat, meadow_macro_01, "", _const(mat, 0.5, -400, -1060), "", -320, -1000), "", _const(mat, 2.0, -320, -940), "", -220, -1000)
+    meadow_tint_var = _add(
+        mat,
+        _const3(mat, 1.0, 1.0, 1.0, -120, -1060),
+        "",
+        _mul(mat, _mul(mat, meadow_signed, "", p_meadow_var, "", -120, -980), "", _const3(mat, 0.95, 0.35, -0.85, -120, -900), "", 20, -980),
+        "",
+        140,
+        -1000,
+    )
 
     tile_blend = _sat(
         mat,
@@ -1251,10 +1286,31 @@ def build_m_murim_landscape(
         -840,
     )
 
+    # Horizontal karst bedding-plane strata bands along world_z (3.2 m + 11.5 m dual-octave, 0.78..1.06x, PD-03)
+    wpos_land = _node(mat, unreal.MaterialExpressionWorldPosition, -620, 1480)
+    wpos_land_z = _mask(mat, wpos_land, "", b=True, x=-460, y=1360)
+    strata_p1 = _add(mat, _mul(mat, wpos_land_z, "", _const(mat, 1.0 / 320.0, -340, 1300), "", -220, 1300), "", _mul(mat, s_macro, "R", _const(mat, 0.35, -340, 1240), "", -220, 1240), "", -100, 1280)
+    strata_p2 = _add(mat, _mul(mat, wpos_land_z, "", _const(mat, 1.0 / 1150.0, -340, 1420), "", -220, 1420), "", _mul(mat, s_macro, "G", _const(mat, 0.25, -340, 1360), "", -220, 1360), "", -100, 1380)
+    s_st1 = _node(mat, unreal.MaterialExpressionSine, 0, 1280)
+    MEL.connect_material_expressions(strata_p1, "", s_st1, "")
+    s_st2 = _node(mat, unreal.MaterialExpressionSine, 0, 1380)
+    MEL.connect_material_expressions(strata_p2, "", s_st2, "")
+    strata_sig = _add(mat, _mul(mat, s_st1, "", _const(mat, 0.58, 80, 1240), "", 160, 1280), "", _mul(mat, s_st2, "", _const(mat, 0.42, 80, 1420), "", 160, 1380), "", 260, 1320)
+    strata_mul = _clamp_node(
+        mat,
+        _add(mat, _const(mat, 1.0, 260, 1240), "", _mul(mat, p_strata_contrast, "", _sub(mat, strata_sig, "", _const(mat, 0.18, 260, 1400), "", 340, 1340), "", 420, 1320), "", 500, 1300),
+        "",
+        0.78,
+        1.06,
+        x=580,
+        y=1300,
+    )
+
     zones = ["Meadow", "Bench", "Rock", "Woodland", "Streambed"]
 
     blend_base = _node(mat, unreal.MaterialExpressionLandscapeLayerBlend, -220, -340)
     blend_nr = _node(mat, unreal.MaterialExpressionLandscapeLayerBlend, -220, 80)
+    blend_ao = _node(mat, unreal.MaterialExpressionLandscapeLayerBlend, -220, 420)
 
     def _make_layers():
         items = []
@@ -1268,11 +1324,12 @@ def build_m_murim_landscape(
 
     blend_base.set_editor_property("layers", _make_layers())
     blend_nr.set_editor_property("layers", _make_layers())
+    blend_ao.set_editor_property("layers", _make_layers())
 
     # Subtle linear seasonal tint on Meadow & Woodland (PS-evaluated uniform MPC lerp; zero VertexInterpolator!)
     mpc_tint = _mpc_param(mat, mpc, "SeasonalFoliageTint", -1100, -680)
     tint_rgb = _mask(mat, mpc_tint, "", r=True, g=True, b=True, x=-920, y=-680)
-    subtle_tint = _lerp(mat, _const3(mat, 1.0, 1.0, 1.0, -920, -600), "", tint_rgb, "", _const(mat, 0.24, -920, -520), "", -720, -620)
+    subtle_tint = _lerp(mat, _const3(mat, 1.0, 1.0, 1.0, -920, -600), "", tint_rgb, "", _const(mat, 0.28, -920, -520), "", -720, -620)
 
     rock_tex_d = _load_tex("/Game/Environment/Assets/Ground/T_Ground_Rock_D")
     rock_tex_n = _load_tex("/Game/Environment/Assets/Ground/T_Ground_Rock_N")
@@ -1303,37 +1360,34 @@ def build_m_murim_landscape(
             albedo_src = _lerp(mat, sd, "RGB", sd_macro, "RGB", tile_blend, "", -660, y0)
             albedo_out = ""
             if z == "Rock":
-                # REM2 (AR2-P1-02 / VR2-P1-01): Harmonize Rock biome albedo with weathered MI_Rock_Mountain limestone
-                albedo_src = _add(
-                    mat,
-                    _mul(mat, albedo_src, "", _const3(mat, 1.18, 1.16, 1.12, -620, y0 - 70), "", -540, y0 - 30),
-                    "",
-                    _const3(mat, 0.018, 0.019, 0.020, -540, y0 + 20),
-                    "",
-                    -480,
-                    y0 - 10,
-                )
+                # v0.1.5 PD-03: De-chalk Rock biome (1.18x+0.018 -> RockSlopeAlbedoScale=0.92 + karst bedding strata!)
+                albedo_src = _mul(mat, _mul(mat, albedo_src, "", p_rock_scale, "", -560, y0 - 20), "", strata_mul, "", -480, y0 - 10)
                 sn_macro_adj = _unrot37_normal(mat, sn_macro, x=-680, y=y0 + 110)
                 norm_src = _lerp(mat, sn, "RGB", sn_macro_adj, "", tile_blend, "", -560, y0 + 110)
             else:
+                # Apply 45 m + 130 m warm olive-ochre vs cool jade-emerald macro variation on Meadow
+                albedo_src = _mul(mat, albedo_src, "", meadow_tint_var, "", -540, y0 - 10)
                 norm_src = _lerp(mat, sn, "RGB", sn_macro, "RGB", tile_blend, "", -560, y0 + 110)
             norm_out = ""
             rough_src = _lerp(mat, so, "G", so_macro, "G", tile_blend, "", -620, y0 + 210)
             rough_out = ""
+            ao_src = _lerp(mat, so, "R", so_macro, "R", tile_blend, "", -620, y0 + 270)
+            ao_out = ""
         elif z == "Bench":
             sd_macro = _tex_sample(mat, tex_d, unreal.MaterialSamplerType.SAMPLERTYPE_COLOR, clamp=False, x=-840, y=y0 - 40)
             MEL.connect_material_expressions(coords_macro, "", sd_macro, "UVs")
             bench_raw = _lerp(mat, sd, "RGB", sd_macro, "RGB", tile_blend, "", -660, y0)
-            # Rich alpine sage-emerald turf breakup on Upper Mountain Bench matching LGT_ClearingTurf (AR-P1-01)
-            bench_var = _add(mat, _const(mat, 0.84, -700, y0 + 80), "", _mul(mat, s_macro, "G", _const(mat, 0.34, -700, y0 + 130), "", -620, y0 + 110), "", -560, y0 + 90)
-            albedo_src = _mul(mat, _mul(mat, bench_raw, "", _const3(mat, 0.58, 0.76, 0.44, -620, y0 + 30), "", -540, y0), "", bench_var, "", -480, y0)
+            # Rich alpine sage-emerald turf breakup on Upper Mountain Bench matching LGT_ClearingTurf (AR-P1-01 + PD-03)
+            albedo_src = _mul(mat, _mul(mat, bench_raw, "", _const3(mat, 0.58, 0.72, 0.46, -620, y0 + 30), "", -540, y0), "", meadow_tint_var, "", -480, y0)
             albedo_out = ""
             norm_src, norm_out = sn, "RGB"
             rough_src, rough_out = so, "G"
+            ao_src, ao_out = so, "R"
         else:
             albedo_src, albedo_out = sd, "RGB"
             norm_src, norm_out = sn, "RGB"
             rough_src, rough_out = so, "G"
+            ao_src, ao_out = so, "R"
 
         if z in ("Meadow", "Woodland", "Bench"):
             tinted = _mul(mat, albedo_src, albedo_out, subtle_tint, "", -420, y0)
@@ -1341,21 +1395,21 @@ def build_m_murim_landscape(
         else:
             MEL.connect_material_expressions(albedo_src, albedo_out, blend_base, f"Layer {z}")
 
-        # Pack (Normal.XY, Roughness) into one Float3 LB_HEIGHT_BLEND node (saves ~55 PS instructions vs 4 separate blends!)
+        # Pack (Normal.XY, Roughness) into one Float3 LB_HEIGHT_BLEND node
         norm_xy_z = _mask(mat, norm_src, norm_out, r=True, g=True, x=-460, y=y0 + 110)
         packed_nr_z = _append(mat, norm_xy_z, "", rough_src, rough_out, -360, y0 + 150)
         MEL.connect_material_expressions(packed_nr_z, "", blend_nr, f"Layer {z}")
+        MEL.connect_material_expressions(ao_src, ao_out, blend_ao, f"Layer {z}")
 
         # Wire T_Ground_*_D.A linear height into every LB_HEIGHT_BLEND Height pin (PA-03)
-        for blend_node in (blend_base, blend_nr):
+        for blend_node in (blend_base, blend_nr, blend_ao):
             MEL.connect_material_expressions(sd, "A", blend_node, f"Height {z}")
 
     blend_norm_xy = _mask(mat, blend_nr, "", r=True, g=True, x=-60, y=140)
     blend_norm = _append(mat, blend_norm_xy, "", _const(mat, 1.0, -60, 210), "", 40, 160)
     blend_rough = _mask(mat, blend_nr, "", b=True, x=-60, y=40)
 
-    # Steep-slope (VertexNormalWS.Z < 0.82, transition 0.64..0.82 -> ~35..50 deg) world-space triplanar T_Ground_Rock projection (PA-03 / AR2-P1-02)
-    wpos_land = _node(mat, unreal.MaterialExpressionWorldPosition, -620, 1480)
+    # Steep-slope (VertexNormalWS.Z < 0.82, transition 0.64..0.82 -> ~35..50 deg) world-space triplanar T_Ground_Rock projection (PA-03 / PD-03)
     wpos_tri = _mul(mat, wpos_land, "", _const(mat, 0.0020, -480, 1540), "", -360, 1480)
     tri_uv_yz = _mask(mat, wpos_tri, "", g=True, b=True, x=-200, y=1440)
     tri_uv_xz = _mask(mat, wpos_tri, "", r=True, b=True, x=-200, y=1540)
@@ -1397,50 +1451,89 @@ def build_m_murim_landscape(
     s_tri_dy = _tex_sample(mat, rock_tex_d, unreal.MaterialSamplerType.SAMPLERTYPE_COLOR, clamp=False, x=-20, y=1360)
     s_tri_nx = _tex_sample(mat, rock_tex_n, unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL, clamp=False, x=-20, y=1460)
     s_tri_ny = _tex_sample(mat, rock_tex_n, unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL, clamp=False, x=-20, y=1560)
+    s_tri_o = _tex_sample(mat, rock_tex_o, unreal.MaterialSamplerType.SAMPLERTYPE_MASKS, clamp=False, x=-20, y=1660)
     for node_x in (s_tri_dx, s_tri_nx):
         MEL.connect_material_expressions(tri_uv_yz, "", node_x, "UVs")
-    for node_y in (s_tri_dy, s_tri_ny):
+    for node_y in (s_tri_dy, s_tri_ny, s_tri_o):
         MEL.connect_material_expressions(tri_uv_xz, "", node_y, "UVs")
 
     tri_rock_raw = _lerp(mat, s_tri_dx, "RGB", s_tri_dy, "RGB", tri_wy, "", 200, 1320)
-    # Harmonize steep triplanar karst wall luminance/warmth with MI_Rock_Mountain so cliffs fuse seamlessly (AR2-P1-02 / VR2-P1-01)
-    tri_rock_base = _add(
-        mat,
-        _mul(mat, tri_rock_raw, "", _const3(mat, 1.28, 1.25, 1.20, 220, 1240), "", 280, 1300),
-        "",
-        _const3(mat, 0.028, 0.029, 0.030, 280, 1380),
-        "",
-        340,
-        1320,
-    )
+    # v0.1.5 PD-03: De-chalk steep triplanar karst wall (1.28x+0.028 -> RockSlopeAlbedoScale=0.92 + horizontal strata bands!)
+    tri_rock_base = _mul(mat, _mul(mat, tri_rock_raw, "", p_rock_scale, "", 280, 1300), "", strata_mul, "", 360, 1320)
     tri_rock_norm = _lerp(mat, s_tri_nx, "RGB", s_tri_ny, "RGB", tri_wy, "", 260, 1500)
-    tri_rock_rough = _lerp(mat, _const(mat, 0.78, 120, 1660), "", _const(mat, 0.90, 120, 1720), "", s_macro, "R", 260, 1680)
+    tri_rock_rough = _lerp(mat, _const(mat, 0.78, 120, 1660), "", _const(mat, 0.90, 120, 1720), "", s_tri_o, "G", 260, 1680)
+    tri_rock_ao = s_tri_o
 
-    base_with_tri = _lerp(mat, blend_base, "", tri_rock_base, "", steep_mask, "", 160, -340)
-    rough_with_tri = _lerp(mat, blend_rough, "", tri_rock_rough, "", steep_mask, "", 160, -40)
-    norm_with_tri = _lerp(mat, blend_norm, "", tri_rock_norm, "", steep_mask, "", 160, 260)
-    ao_with_tri = _const(mat, 0.92, 160, 580)
+    # v0.1.5 PD-03: Auxiliary Valley Masks (Cavity, Flow, Talus, Puddle, ClearingTurf) via Shared Clamp Samplers (<= 14 total!)
+    tex_cavity = _load_tex("/Game/Environment/Assets/Ground/T_HomeValley_Mask_Cavity")
+    tex_flow = _load_tex("/Game/Environment/Assets/Ground/T_HomeValley_Mask_Flow")
+    tex_talus = _load_tex("/Game/Environment/Assets/Ground/T_HomeValley_Mask_Talus")
+    tex_puddle_mask = _load_tex("/Game/Environment/Assets/Ground/T_HomeValley_Mask_Puddle")
+    tex_clearing = _load_tex("/Game/Environment/Assets/Ground/T_HomeValley_Mask_ClearingTurf")
 
-    # World-space macro albedo variation + sunlit pale-grey/ochre Streambed cobble clarity (AR2-BLK-03: zero dark waterline crush!)
-    macro_lum = _add(mat, _const(mat, 0.85, 80, -820), "", _mul(mat, s_macro, "G", _const(mat, 0.30, 80, -740), "", 160, -780), "", 240, -780)
+    s_cavity = _tex_sample(mat, tex_cavity, unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_GRAYSCALE, clamp=True, x=-140, y=640)
+    s_flow = _tex_sample(mat, tex_flow, unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_GRAYSCALE, clamp=True, x=-140, y=740)
+    s_talus = _tex_sample(mat, tex_talus, unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_GRAYSCALE, clamp=True, x=-140, y=840)
+    s_valley_puddle = _tex_sample(mat, tex_puddle_mask, unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_GRAYSCALE, clamp=True, x=180, y=220)
+    s_clearing = _tex_sample(mat, tex_clearing, unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_GRAYSCALE, clamp=True, x=220, y=680)
+    for mask_node in (s_cavity, s_flow, s_talus, s_valley_puddle, s_clearing):
+        MEL.connect_material_expressions(valley_uv, "", mask_node, "UVs")
+
+    cavity_r = _mask(mat, s_cavity, "RGB", r=True, x=40, y=640)
+    flow_r = _mask(mat, s_flow, "RGB", r=True, x=40, y=740)
+    talus_r = _mask(mat, s_talus, "RGB", r=True, x=40, y=840)
+    puddle_mask_r = _mask(mat, s_valley_puddle, "RGB", r=True, x=340, y=220)
+    clearing_w = _mask(mat, s_clearing, "RGB", r=True, x=380, y=680)
+    not_clearing = _one_minus(mat, clearing_w, "", 500, 680)
+
     ls_stream = _node(mat, unreal.MaterialExpressionLandscapeLayerSample, 60, -480)
     ls_stream.set_editor_property("parameter_name", "Streambed")
     wet_bank_band = _sat(mat, _mul(mat, ls_stream, "", _const(mat, 2.0, 140, -440), "", 220, -480), "", 300, -480)
-    damp_scale = _lerp(mat, _const(mat, 1.0, 160, -420), "", _const(mat, 1.12, 160, -360), "", wet_bank_band, "", 320, -380)
-    damp_base = _mul(mat, base_with_tri, "", _mul(mat, macro_lum, "", damp_scale, "", 340, -560), "", 420, -340)
-    damp_rough = _lerp(mat, rough_with_tri, "", _const(mat, 0.42, 240, -140), "", wet_bank_band, "", 340, -100)
 
-    # Authoritative valley puddle catchment mask (T_HomeValley_Mask_Puddle — Linear Grayscale)
-    tex_puddle_mask = _load_tex("/Game/Environment/Assets/Ground/T_HomeValley_Mask_Puddle")
-    s_valley_puddle = _tex_sample(mat, tex_puddle_mask, unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_GRAYSCALE, clamp=True, x=180, y=220)
-    MEL.connect_material_expressions(valley_uv, "", s_valley_puddle, "UVs")
-    puddle_mask_r = _mask(mat, s_valley_puddle, "RGB", r=True, x=340, y=220)
+    # Blend Talus coarse scree/gravel aprons across basal 18-36 deg slope toes (outside ClearingTurf & Streambed)
+    talus_w = _sat(
+        mat,
+        _mul(
+            mat,
+            _mul(mat, talus_r, "", p_talus_blend, "", 160, 840),
+            "",
+            _mul(mat, not_clearing, "", _one_minus(mat, wet_bank_band, "", 200, -420), "", 260, 800),
+            "",
+            340,
+            840,
+        ),
+        "",
+        420,
+        840,
+    )
+    scree_albedo = _mul(mat, tri_rock_base, "", _const3(mat, 0.90, 0.89, 0.85, 360, 1220), "", 460, 1240)
+    rock_and_talus_mask = _sat(mat, _max_node(mat, steep_mask, "", talus_w, "", 240, 920), "", 320, 920)
+    base_with_talus = _lerp(mat, blend_base, "", scree_albedo, "", talus_w, "", 120, -380)
+    base_with_tri = _lerp(mat, base_with_talus, "", tri_rock_base, "", steep_mask, "", 200, -340)
+    rough_with_tri = _lerp(mat, blend_rough, "", tri_rock_rough, "", rock_and_talus_mask, "", 180, -40)
+    norm_with_tri = _lerp(mat, blend_norm, "", tri_rock_norm, "", rock_and_talus_mask, "", 180, 260)
+
+    # Replace constant AO=0.92 with BlendedORM.R * lerp(1 - CavityAOStrength, 1.04, T_HomeValley_Mask_Cavity) (PD-03)
+    orm_ao_blended = _lerp(mat, blend_ao, "", tri_rock_ao, "R", rock_and_talus_mask, "", 160, 480)
+    cavity_ao_min = _sub(mat, _const(mat, 1.0, 100, 580), "", p_cavity_ao_str, "", 180, 600)
+    cavity_ao_curve = _lerp(mat, cavity_ao_min, "", _const(mat, 1.04, 180, 660), "", cavity_r, "", 280, 620)
+    ao_with_tri = _sat(mat, _mul(mat, orm_ao_blended, "", cavity_ao_curve, "", 380, 560), "", 460, 560)
+
+    # Hydraulic drainage gully darkening (FlowGullyDarken=0.24) + subtle cavity crevice albedo depth + moist roughness contrast
+    flow_darken_scale = _sub(mat, _const(mat, 1.0, 120, 700), "", _mul(mat, flow_r, "", p_flow_darken, "", 200, 740), "", 280, 720)
+    flow_moss_tint = _lerp(mat, _const3(mat, 1.0, 1.0, 1.0, 200, 780), "", _const3(mat, 0.90, 1.02, 0.88, 200, 820), "", _mul(mat, flow_r, "", _const(mat, 0.45, 160, 780), "", 260, 790), "", 360, 760)
+    cav_albedo_mod = _lerp(mat, _const(mat, 0.82, 260, 680), "", _const(mat, 1.03, 260, 720), "", cavity_r, "", 380, 680)
+    damp_scale = _lerp(mat, _const(mat, 1.0, 160, -420), "", _const(mat, 0.86, 160, -360), "", wet_bank_band, "", 320, -380)
+    gully_and_cav = _mul(mat, _mul(mat, flow_darken_scale, "", cav_albedo_mod, "", 420, 700), "", flow_moss_tint, "", 480, 740)
+    damp_base = _mul(mat, base_with_tri, "", _mul(mat, gully_and_cav, "", damp_scale, "", 360, -560), "", 440, -340)
+    flow_rough_shift = _lerp(mat, _const(mat, 0.04, 240, -60), "", _const(mat, -0.04, 240, -10), "", flow_r, "", 320, -40)
+    rough_with_flow = _sat(mat, _add(mat, rough_with_tri, "", flow_rough_shift, "", 380, -40), "", 440, -40)
+    damp_rough = _lerp(mat, rough_with_flow, "", _const(mat, 0.40, 240, -140), "", wet_bank_band, "", 480, -100)
 
     # Stateless Pre-Weather Runtime Virtual Texture Output (PA-03: wired STRICTLY BEFORE MF_MurimWeatherSurface
     # so cached RVT pages never bake stale Winter snow or rain puddles across seasonal rollovers!)
     if hasattr(unreal, "MaterialExpressionRuntimeVirtualTextureOutput"):
         rvt_out = _node(mat, unreal.MaterialExpressionRuntimeVirtualTextureOutput, 780, -380)
-        wpos_land_z = _mask(mat, wpos_land, "", b=True, x=560, y=-220)
         MEL.connect_material_expressions(damp_base, "", rvt_out, "BaseColor")
         MEL.connect_material_expressions(damp_rough, "", rvt_out, "Roughness")
         MEL.connect_material_expressions(norm_with_tri, "", rvt_out, "Normal")
@@ -1503,12 +1596,6 @@ def build_m_murim_landscape(
             ls_wood = _node(mat, unreal.MaterialExpressionLandscapeLayerSample, 340, 560)
             ls_wood.set_editor_property("parameter_name", "Woodland")
 
-            tex_clearing = _load_tex("/Game/Environment/Assets/Ground/T_HomeValley_Mask_ClearingTurf")
-            s_clearing = _tex_sample(mat, tex_clearing, unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_GRAYSCALE, clamp=True, x=220, y=680)
-            MEL.connect_material_expressions(valley_uv, "", s_clearing, "UVs")
-            clearing_w = _mask(mat, s_clearing, "RGB", r=True, x=380, y=680)
-            not_clearing = _one_minus(mat, clearing_w, "", 500, 680)
-
             # AR-P1-01 / VR-P1-03: Strict dry-bank grass exclusion + selective Meadow puddle-basin relief ONLY where
             # puddle_mask_r > 0.44 (with 0.25 floor) so PT-19 puddles read clearly while Upper Mountain Bench (ls_bench)
             # ALWAYS receives 100% continuous lush LGT_ClearingTurf!
@@ -1567,11 +1654,17 @@ def build_m_murim_water(
     world_flow_speed = _scalar_param(mat, "WorldFlowSpeed", 0.34, -1480, -260)
     flow_cycle_freq = _scalar_param(mat, "FlowCycleFrequency", 0.16, -1480, -180)
     foam_strength = _scalar_param(mat, "ShoreFoamStrength", 1.45, -1480, 120)
-    # AR-P0-05 / VR-P1-02 / DEC-055 Family 1A (True Crystal-Clear Translucent Jiangnan Jade SingleLayerWater):
-    # Low physical scattering & gentle shallow absorption reveal sunlit pale-grey/ochre submerged cobbles clearly
-    # across 0..120 cm while deeper channel centers (>170 cm) build rich luminous mineral Jiangnan jade-teal!
-    water_scatter = _vector_param(mat, "WaterScattering", (0.000055, 0.00024, 0.00019, 1.0), -800, 740)
-    water_absorb = _vector_param(mat, "WaterAbsorption", (0.0024, 0.00080, 0.00095, 1.0), -800, 880)
+    # v0.1.5 PD-03 / DEC-075 Contracted Physical Fresnel, Distance Normal-Variance Roughness, Wet Riverbed & Advected Wake Params
+    p_base_spec = _scalar_param(mat, "WaterBaseSpecular", 0.48, -1480, 740)
+    p_near_rough = _scalar_param(mat, "NearRoughness", 0.035, -1480, 820)
+    p_far_rough = _scalar_param(mat, "FarDistanceRoughness", 0.175, -1480, 900)
+    p_wet_shallow = _scalar_param(mat, "WetRiverbedDarkenShallow", 0.44, -1480, 980)
+    p_wet_deep = _scalar_param(mat, "WetRiverbedDarkenDeep", 0.24, -1480, 1060)
+    p_wake_bow_cm = _scalar_param(mat, "WakeUpstreamBowCm", 45.0, -1480, 1140)
+    p_wake_trail_cm = _scalar_param(mat, "WakeDownstreamTrailCm", 165.0, -1480, 1220)
+    # Physical per-meter (1/m) mineral olive-jade/slate absorption & scattering (scaled by 0.01 cm->m for UE 5.8 SingleLayerWater)
+    water_scatter = _vector_param(mat, "WaterScattering", (0.014, 0.026, 0.021, 1.0), -800, 740)
+    water_absorb = _vector_param(mat, "WaterAbsorption", (0.26, 0.095, 0.085, 1.0), -800, 880)
 
     mpc_wind_time = _mpc_param(mat, mpc, "WindTime", -1480, -80)
     mpc_rain = _mpc_param(mat, mpc, "RainIntensity", -1480, 20)
@@ -1795,74 +1888,94 @@ def build_m_murim_water(
         -420,
     )
 
-    # AR2-BLK-03(b,c): STRICTLY MDF DistanceToNearestSurface directional downstream lacy boulder foam collars!
-    # - Removes SceneDepth boulder-collar fallback so SM_Aquatic_SubmergedRush_01 & SM_Aquatic_WaterLily_01
-    #   (distance_field_scale=0.0 & affect_distance_field_lighting=False) produce ZERO white foam discs!
-    # - Uses ONE single upstream-shifted DistanceToNearestSurface lookup (Position = wpos - flow_dir * 26 cm * speed)
-    #   for directional downstream wakes at zero DistanceFieldGradient PS cost (+4 ALU vs +1150 PS!).
-    # - Removes solid un-noised radial foam_core ring so every boulder collar is organic, lacy, and noise-broken!
-    foam_uv_base = _mul(mat, wpos_xy, "", _const(mat, 0.0062, -680, 1340), "", -560, 1340)
-    foam_uv_0 = _sub(mat, foam_uv_base, "", _mul(mat, disp0, "", _const(mat, 2.20, -560, 1400), "", -440, 1380), "", -320, 1360)
-    foam_uv_1 = _sub(
-        mat,
-        _add(mat, foam_uv_base, "", _const2(mat, 0.5, 0.25, -560, 1460), "", -440, 1460),
-        "",
-        _mul(mat, disp1, "", _const(mat, 2.20, -440, 1520), "", -320, 1480),
-        "",
-        -200,
-        1460,
-    )
+    # v0.1.5 PD-03 / DEC-075: Anisotropic Flow-Advected Boulder Wakes (35-50 cm upstream bow crest +
+    # 110-210 cm downstream V-wake ribbon aligned along T_Water_FlowMap.RG, weighted by T_Water_FlowMap.B * WaterMask.B)!
+    # Replaces v0.1.4's uniform 126 cm circular MDF foam collars and restores lively cascade whitewater where WaterMask.B -> 1.0.
+    flow_dir_2d = _norm(mat, fm_rg_clean, "", -840, 1340)
+    flow_dir_x = _mask(mat, flow_dir_2d, "", r=True, x=-740, y=1300)
+    flow_dir_y = _mask(mat, flow_dir_2d, "", g=True, x=-740, y=1380)
+    flow_perp_2d = _append(mat, _mul(mat, flow_dir_y, "", _const(mat, -1.0, -680, 1440), "", -620, 1400), "", flow_dir_x, "", -540, 1360)
+
+    # Anisotropic foam UVs stretched 2.4x along downstream flow vector for directional V-wake streaks (LWC-safe scaled XY)
+    wpos_xy_u = _mul(mat, wpos_xy, "", _const(mat, 0.0034, -620, 1240), "", -560, 1280)
+    wpos_xy_v = _mul(mat, wpos_xy, "", _const(mat, 0.0082, -620, 1400), "", -560, 1360)
+    foam_u_along = _dot(mat, wpos_xy_u, "", flow_dir_2d, "", -420, 1280)
+    foam_v_across = _dot(mat, wpos_xy_v, "", flow_perp_2d, "", -420, 1360)
+    foam_uv_base = _append(mat, foam_u_along, "", foam_v_across, "", -300, 1320)
+    foam_disp_mag0 = _mul(mat, _sub(mat, phi0, "", _const(mat, 0.5, -520, 1460), "", -440, 1460), "", _mul(mat, fm_spd, "", _const(mat, 1.35, -440, 1520), "", -360, 1480), "", -280, 1460)
+    foam_disp_mag1 = _mul(mat, _sub(mat, phi1, "", _const(mat, 0.5, -520, 1560), "", -440, 1560), "", _mul(mat, fm_spd, "", _const(mat, 1.35, -440, 1620), "", -360, 1580), "", -280, 1560)
+    foam_uv_0 = _sub(mat, foam_uv_base, "", _append(mat, foam_disp_mag0, "", _const(mat, 0.0, -240, 1500), "", -180, 1440), "", -120, 1360)
+    foam_uv_1 = _sub(mat, _add(mat, foam_uv_base, "", _const2(mat, 0.5, 0.25, -240, 1560), "", -180, 1520), "", _append(mat, foam_disp_mag1, "", _const(mat, 0.0, -180, 1620), "", -120, 1560), "", -60, 1480)
+
     to_foam_d = _tex_obj_param(mat, "BoulderFoamAlbedo", tex_foam_d, unreal.MaterialSamplerType.SAMPLERTYPE_COLOR, x=-240, y=1300)
-    s_foam_0 = _tex_sample(mat, None, unreal.MaterialSamplerType.SAMPLERTYPE_COLOR, clamp=False, x=-20, y=1340)
+    s_foam_0 = _tex_sample(mat, None, unreal.MaterialSamplerType.SAMPLERTYPE_COLOR, clamp=False, x=20, y=1340)
     MEL.connect_material_expressions(to_foam_d, "", s_foam_0, "Tex")
     MEL.connect_material_expressions(foam_uv_0, "", s_foam_0, "UVs")
-    s_foam_1 = _tex_sample(mat, None, unreal.MaterialSamplerType.SAMPLERTYPE_COLOR, clamp=False, x=-20, y=1460)
+    s_foam_1 = _tex_sample(mat, None, unreal.MaterialSamplerType.SAMPLERTYPE_COLOR, clamp=False, x=20, y=1460)
     MEL.connect_material_expressions(to_foam_d, "", s_foam_1, "Tex")
     MEL.connect_material_expressions(foam_uv_1, "", s_foam_1, "UVs")
     foam_a_blend = _lerp(mat, s_foam_0, "A", s_foam_1, "A", phase_blend_w, "", 160, 1440)
 
-    # AR2-P2-02: Shift MDF sample position upstream (18..48 cm along FlowMap vector) so collars feather & trail naturally downstream!
-    wake_shift_xy = _mul(mat, fm_rg_clean, "", _add(mat, _const(mat, 18.0, -780, 1620), "", _mul(mat, fm_spd_norm, "", _const(mat, 30.0, -780, 1680), "", -700, 1660), "", -640, 1640), "", -580, 1620)
-    wake_pos = _sub(mat, wpos, "", _append(mat, wake_shift_xy, "", _const(mat, 0.0, -560, 1680), "", -480, 1640), "", -420, 1620)
-    df_node = _node(mat, unreal.MaterialExpressionDistanceToNearestSurface, -320, 1580)
-    MEL.connect_material_expressions(wake_pos, "", df_node, "Position")
-    df_valid = _sat(mat, _mul(mat, _sub(mat, _abs(mat, df_node, "", -220, 1540), "", _const(mat, 0.12, -180, 1500), "", -120, 1540), "", _const(mat, 10.0, -120, 1590), "", -40, 1540), "", 40, 1540)
+    # 1) Tight upstream bow-wave crest (35-50 cm via WakeUpstreamBowCm=45 cm; shift sample +12 cm downstream to bias crest upstream!)
+    bow_shift_xy = _mul(mat, flow_dir_2d, "", _const(mat, 12.0, -780, 1620), "", -640, 1620)
+    bow_pos = _add(mat, wpos, "", _append(mat, bow_shift_xy, "", _const(mat, 0.0, -560, 1660), "", -480, 1620), "", -420, 1620)
+    df_bow = _node(mat, unreal.MaterialExpressionDistanceToNearestSurface, -320, 1580)
+    MEL.connect_material_expressions(bow_pos, "", df_bow, "Position")
+    df_valid = _sat(mat, _mul(mat, _sub(mat, _abs(mat, df_bow, "", -220, 1540), "", _const(mat, 0.12, -180, 1500), "", -120, 1540), "", _const(mat, 10.0, -120, 1590), "", -40, 1540), "", 40, 1540)
 
-    # Noise-warped distance breaks geometric symmetry around boulder perimeters into feathered downstream lacy wakes!
-    df_warped = _add(mat, df_node, "", _mul(mat, _sub(mat, s_rain_noise, "G", _const(mat, 0.50, -180, 1620), "", -100, 1620), "", _const(mat, 44.0, -100, 1670), "", 0, 1620), "", 100, 1620)
-    df_band_falloff = _one_minus(mat, _sat(mat, _mul(mat, df_warped, "", _const(mat, 1.0 / 126.0, 160, 1660), "", 240, 1620), "", 320, 1620), "", 400, 1620)
-    df_band_raw = _sat(mat, _mul(mat, df_band_falloff, "", _const(mat, 2.35, 420, 1670), "", 480, 1620), "", 540, 1620)
+    df_bow_warped = _add(mat, df_bow, "", _mul(mat, _sub(mat, s_rain_noise, "G", _const(mat, 0.50, -180, 1620), "", -100, 1620), "", _const(mat, 14.0, -100, 1670), "", 0, 1620), "", 100, 1620)
+    bow_width_safe = _max_node(mat, p_wake_bow_cm, "", _const(mat, 10.0, 100, 1680), "", 180, 1660)
+    bow_falloff = _one_minus(mat, _sat(mat, _div(mat, df_bow_warped, "", bow_width_safe, "", 240, 1620), "", 320, 1620), "", 400, 1620)
+    bow_crest = _sat(mat, _mul(mat, bow_falloff, "", _const(mat, 2.20, 420, 1670), "", 480, 1620), "", 540, 1620)
+
+    # 2) Downstream anisotropic V-wake ribbon (110-210 cm via WakeDownstreamTrailCm=165 cm; single upstream GDF tap saves ~450 PS!)
+    wake1_shift_xy = _mul(mat, flow_dir_2d, "", _mul(mat, p_wake_trail_cm, "", _const(mat, 0.58, -780, 1740), "", -700, 1740), "", -600, 1740)
+    wake1_pos = _sub(mat, wpos, "", _append(mat, wake1_shift_xy, "", _const(mat, 0.0, -560, 1780), "", -480, 1740), "", -420, 1740)
+    df_w1 = _node(mat, unreal.MaterialExpressionDistanceToNearestSurface, -320, 1740)
+    MEL.connect_material_expressions(wake1_pos, "", df_w1, "Position")
+
+    # Cross-stream V-wake fork modulation (outer arms brighter than calm eddy trough directly behind stone)
+    v_fork_n = _add(mat, _const(mat, 0.54, -200, 1920), "", _mul(mat, s_rain_noise, "R", _const(mat, 0.62, -200, 1960), "", -100, 1940), "", 0, 1920)
+    w1_warped = _add(mat, df_w1, "", _mul(mat, _sub(mat, s_rain_noise, "R", _const(mat, 0.50, -180, 1760), "", -100, 1760), "", _const(mat, 30.0, -100, 1800), "", 0, 1760), "", 100, 1760)
+    wake_tail = _mul(mat, _sat(mat, _mul(mat, _one_minus(mat, _sat(mat, _mul(mat, w1_warped, "", _const(mat, 1.0 / 72.0, 160, 1800), "", 240, 1760), "", 320, 1760), "", 400, 1760), "", _const(mat, 1.95, 420, 1800), "", 480, 1760), "", 540, 1760), "", v_fork_n, "", 600, 1760)
+    df_band_raw = _sat(mat, _max_node(mat, bow_crest, "", wake_tail, "", 760, 1680), "", 820, 1680)
+    df_min_any = _min_node(mat, df_bow, "", df_w1, "", -100, 1980)
 
     # AR-P0-05 / VR2-P1-02: Tightened RVT-vs-MDF geometric boulder-only foam gate (100% ZERO bank foam slivers!)
-    # Requiring (0.44 * bed_depth_cm - df_node > 16 cm) AND (bed_depth_cm > 66 cm) geometrically rejects steep banks up to 64 deg
-    # while wrapping feathered whitewater collars & elongated downstream wakes tightly around EVERY emergent mid-stream boulder!
     if rvt_height is not None and hasattr(unreal, "MaterialExpressionRuntimeVirtualTextureSample"):
-        s_rvt_wh = _node(mat, unreal.MaterialExpressionRuntimeVirtualTextureSample, -560, 1780)
+        s_rvt_wh = _node(mat, unreal.MaterialExpressionRuntimeVirtualTextureSample, -560, 1980)
         s_rvt_wh.set_editor_property("virtual_texture", rvt_height)
         if hasattr(unreal, "RuntimeVirtualTextureMipValueMode"):
             s_rvt_wh.set_editor_property("mip_value_mode", unreal.RuntimeVirtualTextureMipValueMode.RVTMVM_MIP_LEVEL)
-            MEL.connect_material_expressions(_const(mat, 0.0, -700, 1800), "", s_rvt_wh, "MipValue")
-        bed_depth_cm = _sub(mat, wpos_z, "", s_rvt_wh, "WorldHeight", -360, 1760)
+            MEL.connect_material_expressions(_const(mat, 0.0, -700, 2000), "", s_rvt_wh, "MipValue")
+        bed_depth_cm = _sub(mat, wpos_z, "", s_rvt_wh, "WorldHeight", -360, 1960)
     else:
         bed_depth_cm = water_depth_cm
-    bed_deep_gate = _sat(mat, _mul(mat, _sub(mat, bed_depth_cm, "", _const(mat, 66.0, -240, 1820), "", -140, 1820), "", _const(mat, 1.0 / 24.0, -140, 1870), "", -40, 1820), "", 40, 1820)
-    bed_scaled = _mul(mat, bed_depth_cm, "", _const(mat, 0.44, -320, 1710), "", -240, 1730)
+    bed_deep_gate = _sat(mat, _mul(mat, _sub(mat, bed_depth_cm, "", _const(mat, 64.0, -240, 2040), "", -140, 2040), "", _const(mat, 1.0 / 24.0, -140, 2090), "", -40, 2040), "", 40, 2040)
+    bed_scaled = _mul(mat, bed_depth_cm, "", _const(mat, 0.44, -320, 1960), "", -240, 1980)
     rvt_df_gate = _mul(
         mat,
-        _sat(mat, _mul(mat, _sub(mat, _sub(mat, bed_scaled, "", df_node, "", -160, 1740), "", _const(mat, 16.0, -160, 1780), "", -60, 1740), "", _const(mat, 1.0 / 18.0, -60, 1780), "", 40, 1740), "", 140, 1740),
+        _sat(mat, _mul(mat, _sub(mat, _sub(mat, bed_scaled, "", df_min_any, "", -160, 2000), "", _const(mat, 16.0, -160, 2040), "", -60, 2000), "", _const(mat, 1.0 / 18.0, -60, 2040), "", 40, 2000), "", 140, 2000),
         "",
         bed_deep_gate,
         "",
         220,
-        1760,
+        2020,
     )
 
-    foam_breakup = _sat(mat, _add(mat, _const(mat, 0.58, -180, 1880), "", _mul(mat, s_rain_noise, "R", _const(mat, 0.72, -180, 1930), "", -60, 1900), "", 40, 1880), "", 120, 1880)
-    df_boulder_raw = _mul(mat, _mul(mat, df_band_raw, "", df_valid, "", 540, 1580), "", rvt_df_gate, "", 620, 1620)
-    df_boulder_collar = _mul(mat, _mul(mat, df_boulder_raw, "", interior_channel, "", 680, 1620), "", foam_breakup, "", 740, 1640)
+    # Weight boulder wakes by current speed T_Water_FlowMap.B * WaterMask.B (calm Natural Pool sits clean; riffles/cascades churn!)
+    current_speed_b = _sat(mat, s_fm, "B", 180, 1940)
+    water_mask_b = _sat(mat, vcol_w, "B", 180, 2020)
+    current_wake_w = _sat(mat, _mul(mat, _mul(mat, current_speed_b, "", water_mask_b, "", 280, 1980), "", _const(mat, 3.6, 280, 2040), "", 380, 1980), "", 460, 1980)
+    foam_breakup = _sat(mat, _add(mat, _const(mat, 0.56, -180, 2120), "", _mul(mat, s_rain_noise, "R", _const(mat, 0.72, -180, 2170), "", -60, 2140), "", 40, 2120), "", 120, 2120)
+    df_boulder_raw = _mul(mat, _mul(mat, df_band_raw, "", df_valid, "", 540, 1620), "", rvt_df_gate, "", 620, 1640)
+    df_boulder_collar = _mul(mat, _mul(mat, _mul(mat, df_boulder_raw, "", interior_channel, "", 680, 1620), "", foam_breakup, "", 740, 1640), "", current_wake_w, "", 820, 1660)
 
-    # Cascade open-water smudge removed (AR-P0-05: eliminates unexplained floating foam blob in PT-20-debris-rain!)
-    foam_prox = _sat(mat, df_boulder_collar, "", 600, 1700)
+    # Upper NE Springhead Grotto & steep cascade whitewater strictly where WaterMask.B > 0.74 (PD-01!)
+    cascade_b = _sat(mat, _mul(mat, _sub(mat, water_mask_b, "", _const(mat, 0.74, 340, 2080), "", 440, 2080), "", _const(mat, 1.0 / 0.26, 440, 2140), "", 540, 2080), "", 620, 2080)
+    cascade_whitewater = _mul(mat, _mul(mat, cascade_b, "", current_speed_b, "", 700, 2080), "", _mul(mat, interior_channel, "", _const(mat, 0.85, 700, 2140), "", 780, 2100), "", 860, 2080)
+
+    foam_prox = _sat(mat, _max_node(mat, df_boulder_collar, "", cascade_whitewater, "", 880, 1740), "", 940, 1740)
     # 100% lacy flow-advected foam texture mask (ZERO solid foam_core outline ring!)
     foam_lacy = _sat(mat, _mul(mat, _sub(mat, foam_a_blend, "", _const(mat, 0.08, 240, 1460), "", 340, 1460), "", _const(mat, 3.40, 340, 1510), "", 440, 1460), "", 520, 1460)
     foam_mask = _sat(
@@ -1891,23 +2004,21 @@ def build_m_murim_water(
 
     final_base = _lerp(mat, open_water_base, "", frost_bright, "", frost_mask, "", 1020, -380)
 
-    # PA-01 + Advisory 2: Broadened Night micro-roughness (0.082..0.115) + two-stage distant Day/Dawn roughness ramp
-    # (0.036 -> 0.28 over 80..230 m, then -> 0.56 over 220..500 m) softens upper-gorge Dawn sun-path glare cleanly!
-    water_dist_fade = _sat(mat, _mul(mat, _sub(mat, pixel_d, "", _const(mat, 8000.0, 260, 420), "", 340, 420), "", _const(mat, 1.0 / 15000.0, 340, 470), "", 420, 420), "", 480, 420)
-    far_glare_fade = _sat(mat, _mul(mat, _sub(mat, pixel_d, "", _const(mat, 22000.0, 260, 360), "", 340, 360), "", _const(mat, 1.0 / 28000.0, 340, 310), "", 420, 360), "", 480, 360)
-    day_rough_mid = _lerp(mat, _const(mat, 0.036, 360, 500), "", _const(mat, 0.28, 360, 550), "", water_dist_fade, "", 480, 520)
-    day_rough_dist = _lerp(mat, day_rough_mid, "", _const(mat, 0.56, 480, 450), "", far_glare_fade, "", 540, 490)
-    night_rough_dist = _lerp(mat, _const(mat, 0.082, 360, 590), "", _const(mat, 0.115, 360, 640), "", water_dist_fade, "", 480, 610)
+    # v0.1.5 PD-03 / DEC-075: Physical Distance Normal-Variance Roughness (0.035 -> 0.175 over 75..340 m) + 0.24 * FoamMask
+    # Suppresses sub-pixel distant sun-glint shimmer physically WITHOUT crushing dielectric Fresnel MP_SPECULAR!
+    dist_t_raw = _mul(mat, _sub(mat, pixel_d, "", _const(mat, 7500.0, 260, 420), "", 340, 420), "", _const(mat, 1.0 / 26500.0, 340, 470), "", 420, 420)
+    water_dist_smooth = _smoothstep_alg(mat, dist_t_raw, "", 480, 420)
+    day_rough_dist = _lerp(mat, p_near_rough, "", p_far_rough, "", water_dist_smooth, "", 540, 490)
+    night_rough_dist = _lerp(mat, _const(mat, 0.075, 360, 590), "", _const(mat, 0.115, 360, 640), "", water_dist_smooth, "", 480, 610)
     base_rough_center = _lerp(mat, day_rough_dist, "", night_rough_dist, "", moon_up, "", 600, 460)
-    water_rough_raw = _lerp(mat, base_rough_center, "", _const(mat, 0.11, 580, 520), "", _one_minus(mat, shore_t, "", 420, 520), "", 700, 480)
-    water_rough = _lerp(mat, water_rough_raw, "", _const(mat, 0.58, 700, 560), "", foam_mask, "", 820, 480)
-    final_rough = _lerp(mat, water_rough, "", s_frost_orm, "G", frost_mask, "", 940, 480)
+    water_rough_raw = _lerp(mat, base_rough_center, "", _const(mat, 0.095, 580, 520), "", _one_minus(mat, shore_t, "", 420, 520), "", 700, 480)
+    water_rough = _sat(mat, _add(mat, water_rough_raw, "", _mul(mat, foam_mask, "", _const(mat, 0.24, 700, 560), "", 760, 540), "", 820, 480), "", 880, 480)
+    final_rough = _lerp(mat, water_rough, "", s_frost_orm, "G", frost_mask, "", 960, 480)
 
-    # AR2-BLK-03(a) + Advisory 2: Realistic Fresnel floor at shoreline (0.34..1.0) + far-gorge glare reduction!
-    day_spec_mid = _lerp(mat, _const(mat, 0.48, 360, 690), "", _const(mat, 0.14, 360, 740), "", water_dist_fade, "", 480, 710)
-    day_spec_dist = _lerp(mat, day_spec_mid, "", _const(mat, 0.02, 480, 660), "", far_glare_fade, "", 540, 700)
-    day_night_spec = _lerp(mat, day_spec_dist, "", _const(mat, 0.78, 480, 770), "", moon_up, "", 600, 710)
-    shore_spec = _mul(mat, day_night_spec, "", _lerp(mat, _const(mat, 0.34, 620, 760), "", _const(mat, 1.0, 620, 810), "", shore_feather, "", 680, 740), "", 740, 670)
+    # v0.1.5 PD-03 / DEC-075: Restore full-distance physical dielectric Fresnel (WaterBaseSpecular=0.48 across 0-600 m!)
+    # Removed far_spec_damp that previously crushed MP_SPECULAR to 0.14 -> 0.02 past 80 m.
+    day_night_spec = _lerp(mat, p_base_spec, "", _const(mat, 0.76, 480, 770), "", moon_up, "", 600, 710)
+    shore_spec = _mul(mat, day_night_spec, "", _lerp(mat, _const(mat, 0.38, 620, 760), "", _const(mat, 1.0, 620, 810), "", shore_feather, "", 680, 740), "", 740, 670)
     final_spec = _lerp(mat, shore_spec, "", _const(mat, 0.36, 740, 740), "", frost_mask, "", 920, 670)
 
     shore_wave_amp = _mul(mat, _lerp(mat, _const(mat, 0.12, 1020, -40), "", _const(mat, 1.0, 1020, 20), "", shore_t, "", 1120, -20), "", shore_feather, "", 1180, -20)
@@ -1930,30 +2041,33 @@ def build_m_murim_water(
     caustic_web = _sat(mat, _mul(mat, _add(mat, ca_4, "", cb_4, "", 880, -260), "", _const(mat, 1.25, 880, -180), "", 960, -240), "", 1040, -240)
 
     caustic_far = _sat(mat, _mul(mat, _sub(mat, _const(mat, 1.0, 340, 1260), "", _mul(mat, water_depth_cm, "", _const(mat, 1.0 / 135.0, 340, 1320), "", 440, 1280), "", 540, 1260), "", _const(mat, 1.30, 540, 1320), "", 600, 1260), "", 660, 1260)
-    # Gate caustics strictly past 22 cm depth so shallow shoreline edges NEVER glow fluorescent green (AR-P0-05)!
     caustic_near = _sat(mat, _mul(mat, _sub(mat, water_depth_cm, "", _const(mat, 22.0, 340, 1380), "", 440, 1360), "", _const(mat, 1.0 / 28.0, 440, 1420), "", 520, 1360), "", 600, 1360)
     caustic_clear = _mul(mat, sun_up, "", _one_minus(mat, _mul(mat, rain_sat, "", _const(mat, 0.65, 620, 1360), "", 700, 1340), "", 780, 1340), "", 860, 1320)
     caustic_amp = _mul(mat, _mul(mat, _mul(mat, caustic_far, "", caustic_near, "", 720, 1260), "", caustic_clear, "", 840, 1260), "", caustic_web, "", 960, 1260)
 
-    # Subtle refraction (1.0 -> 1.07) avoids screen-space dark-bank tearing (PT-08-day) & rush waterline halos (AR-P0-05)
+    # Subtle refraction (1.0 -> 1.07) avoids screen-space dark-bank tearing & rush waterline halos
     refract_t = _mul(mat, _sat(mat, _mul(mat, water_depth_cm, "", _const(mat, 1.0 / 65.0, 340, 1140), "", 460, 1140), "", 560, 1140), "", _one_minus(mat, frost_mask, "", 560, 1200), "", 680, 1140)
     refract_ior = _lerp(mat, _const(mat, 1.0, 680, 1080), "", _const(mat, 1.07, 680, 1200), "", refract_t, "", 820, 1140)
 
-    # SingleLayerWater Material Output (AR-P0-05 / Option A translucent sunlit cobble margins -> jade-teal center)
+    # SingleLayerWater Material Output (v0.1.5 PD-03: translucent olive-jade/slate volume + physically darkened wet riverbed!)
+    # Convert physical 1/m WaterAbsorption & WaterScattering parameters to UE 5.8 SingleLayerWater 1/cm units (* 0.01)
     slw_out = _node(mat, unreal.MaterialExpressionSingleLayerWaterMaterialOutput, 1320, 780)
     mat.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_SINGLE_LAYER_WATER)
     if hasattr(unreal, "RefractionMode") and hasattr(unreal.RefractionMode, "RM_INDEX_OF_REFRACTION"):
         mat.set_editor_property("refraction_method", unreal.RefractionMode.RM_INDEX_OF_REFRACTION)
-    shallow_absorb = _const3(mat, 0.00055, 0.00018, 0.00024, 460, 960)
-    shallow_scatter = _const3(mat, 0.000012, 0.000055, 0.000042, 460, 720)
-    day_absorb_soft = _mul(mat, _lerp(mat, shallow_absorb, "", water_absorb, "RGB", shallow_depth_t, "", 720, 860), "", shore_feather, "", 800, 860)
-    day_scatter_soft = _mul(mat, _lerp(mat, shallow_scatter, "", water_scatter, "RGB", shallow_depth_t, "", 720, 740), "", shore_feather, "", 800, 740)
+    absorb_cm = _mul(mat, water_absorb, "RGB", _const(mat, 0.01, 560, 920), "", 640, 880)
+    scatter_cm = _mul(mat, water_scatter, "RGB", _const(mat, 0.01, 560, 780), "", 640, 740)
+    shallow_absorb = _mul(mat, absorb_cm, "", _const(mat, 0.32, 640, 960), "", 700, 920)
+    shallow_scatter = _mul(mat, scatter_cm, "", _const(mat, 0.25, 640, 820), "", 700, 780)
+    day_absorb_soft = _mul(mat, _lerp(mat, shallow_absorb, "", absorb_cm, "", shallow_depth_t, "", 760, 860), "", shore_feather, "", 820, 860)
+    day_scatter_soft = _mul(mat, _lerp(mat, shallow_scatter, "", scatter_cm, "", shallow_depth_t, "", 760, 740), "", shore_feather, "", 820, 740)
     winter_absorb = _lerp(mat, day_absorb_soft, "", _mul(mat, _const3(mat, 0.014, 0.009, 0.008, 720, 960), "", shore_feather, "", 820, 960), "", frost_sat, "", 900, 880)
     winter_scatter = _lerp(mat, day_scatter_soft, "", _mul(mat, _const3(mat, 0.0002, 0.0008, 0.0012, 720, 800), "", shore_feather, "", 820, 800), "", frost_sat, "", 900, 740)
 
-    # Energy-conserving submerged cobble clarity + subtle sunlit golden-jade caustics (ZERO >1.0 neon-green shore rim!)
-    wet_pebble_base = _lerp(mat, _const3(mat, 0.94, 0.94, 0.92, 720, 1180), "", _const3(mat, 0.86, 0.90, 0.88, 720, 1260), "", shallow_depth_t, "", 900, 1200)
-    wet_pebble_behind = _add(mat, wet_pebble_base, "", _mul(mat, _const3(mat, 0.36, 0.38, 0.30, 920, 1340), "", caustic_amp, "", 1040, 1280), "", 1120, 1220)
+    # Physically darkened wet riverbed (0.44 shallow shelf -> 0.24 deep thalweg) + subtle sunlit caustics
+    wet_darken_s = _lerp(mat, p_wet_shallow, "", p_wet_deep, "", shallow_depth_t, "", 820, 1200)
+    wet_pebble_base = _mul(mat, _const3(mat, 1.00, 0.98, 0.92, 820, 1260), "", wet_darken_s, "", 920, 1200)
+    wet_pebble_behind = _add(mat, wet_pebble_base, "", _mul(mat, _const3(mat, 0.20, 0.22, 0.17, 920, 1340), "", caustic_amp, "", 1040, 1280), "", 1120, 1220)
     surf_cover = _sat(mat, _max_node(mat, frost_mask, "", _mul(mat, foam_mask, "", _const(mat, 0.94, 760, 1020), "", 840, 1020), "", 900, 980), "", 980, 980)
     behind_scale_s = _mul(
         mat,
@@ -2278,15 +2392,18 @@ def build_m_murim_foliage(
     except Exception:  # noqa: BLE001
         pass
 
-    # Part 2 Contract Parameters
+    # Part 2 Contract Parameters (v0.1.5 PD-03 / DEC-075: CrownAOMin, FrontLitSSSMax, BacklitPhaseExponent, BacklitSSSBoost)
     p_evergreen = _scalar_param(mat, "bEvergreen", 0.0, -1450, -780)
     p_wind_amp = _scalar_param(mat, "WindSwayAmplitudeMultiplier", 1.0, -1450, 740)
     p_bare_scale = _scalar_param(mat, "BarenessResponse", 1.0, -1450, 340)
-    p_base_ao_min = _scalar_param(mat, "GroundcoverBaseAOMin", 0.72, -1450, -440)
+    p_crown_ao_min = _scalar_param(mat, "CrownAOMin", 0.44, -1450, -440)
+    p_front_sss_max = _scalar_param(mat, "FrontLitSSSMax", 0.06, 1140, 140)
+    p_backlit_exp = _scalar_param(mat, "BacklitPhaseExponent", 3.0, 1140, 60)
+    p_backlit_boost = _scalar_param(mat, "BacklitSSSBoost", 0.78, 1140, -20)
     p_force_blossom = _scalar_param(mat, "bForceBlossomPreview", 0.0, -1450, -320)
     p_rough_min = _scalar_param(mat, "RoughnessMin", 0.66, 340, 260)
     p_rough_max = _scalar_param(mat, "RoughnessMax", 0.84, 340, 340)
-    p_sss_str = _scalar_param(mat, "SubsurfaceStrength", 0.60, 1140, 220)
+    p_sss_str = _scalar_param(mat, "SubsurfaceStrength", 1.0, 1140, 220)
     p_lamina_lum = _scalar_param(mat, "LaminaLumMin", 0.06, 1140, 290)
     p_snow_scale = _scalar_param(mat, "SnowCoverScale", 0.55, 1020, 440)
     p_snow_bias = _scalar_param(mat, "SnowSlopeBias", -0.04, -1450, 560)
@@ -2343,7 +2460,8 @@ def build_m_murim_foliage(
     mpc_tint_r = _mask(mat, mpc_tint, "", r=True, x=-840, y=-1060)
 
     is_summer_vs = _one_minus(mat, _sat(mat, _mul(mat, _abs(mat, _sub(mat, mpc_season_idx, "", _const(mat, 1.0, -900, -1200), "", -800, -1200), "", -720, -1200), "", _const(mat, 2.5, -720, -1140), "", -620, -1200), "", -520, -1200), "", -420, -1200)
-    summer_deepen = _lerp(mat, _const3(mat, 1.0, 1.0, 1.0, -420, -1340), "", _const3(mat, 0.84, 0.94, 0.82, -420, -1280), "", is_summer_vs, "", -280, -1300)
+    # WeatherConfig.json v0.1.5 now provides grounded Summer tint [0.82, 0.94, 0.76], so apply only subtle summer depth polish
+    summer_deepen = _lerp(mat, _const3(mat, 1.0, 1.0, 1.0, -420, -1340), "", _const3(mat, 0.94, 0.98, 0.92, -420, -1280), "", is_summer_vs, "", -280, -1300)
 
     inst_var = _lerp(mat, _const(mat, 0.88, -1040, -720), "", _const(mat, 1.12, -1040, -640), "", cpd_phase, "", -840, -680)
     tint_varied = _mul(mat, _mul(mat, mpc_tint_rgb, "", summer_deepen, "", -480, -940), "", inst_var, "", -380, -860)
@@ -2391,8 +2509,10 @@ def build_m_murim_foliage(
     is_blossom_card_vs = _mul(mat, br_quad, "", blossom_inst_vs, "", -340, -220)
 
     final_leaf_tint_vs = _lerp(mat, effective_tint_vs, "", p_blossom_tint, "RGB", is_blossom_card_vs, "", 860, -640)
-    ao_factor_vs = _lerp(mat, p_base_ao_min, "", _const(mat, 1.0, 680, -240), "", vcol, "A", 820, -260)
-    leaf_mult_vi = _vi(mat, _mul(mat, final_leaf_tint_vs, "", ao_factor_vs, "", 860, -560), "", 960, -560)
+    # v0.1.5 PD-03: CrownAO = lerp(CrownAOMin, 1.0, WindWeights.A) -> BaseColor_lit = Albedo * SeasonalTint * PerInstanceVar * CrownAO
+    crown_ao_vs = _lerp(mat, p_crown_ao_min, "", _const(mat, 1.0, 680, -240), "", vcol, "A", 820, -260)
+    crown_ao_vi = _vi(mat, crown_ao_vs, "", 960, -260)
+    leaf_mult_vi = _vi(mat, _mul(mat, final_leaf_tint_vs, "", crown_ao_vs, "", 860, -560), "", 960, -560)
     base_ao = _mul(mat, sl_d, "RGB", leaf_mult_vi, "", 1080, -520)
 
     rough_val = _lerp(mat, p_rough_min, "", p_rough_max, "", sl_o, "G", 660, 280)
@@ -2401,7 +2521,8 @@ def build_m_murim_foliage(
     ts_sign = _node(mat, unreal.MaterialExpressionTwoSidedSign, 520, 40)
     leaf_norm_ts = _mul(mat, sl_n, "RGB", ts_sign, "", 680, 40)
 
-    # 3. Substrate Two-Sided Thin-Lit Foliage Transmittance -> MFP driven by LeafORM.B lamina transmission weight!
+    # 3. v0.1.5 PD-03: Replace 0.40 front-lit SSS floor with view-sun phase gated forward-transmittance:
+    #    SubsurfaceColor = BaseColor_lit * LaminaTrans * (FrontLitSSSMax + BacklitSSSBoost * WindWeights.A * pow(saturate(dot(-V, L)), BacklitPhaseExponent))
     fol_wpos = _node(mat, unreal.MaterialExpressionWorldPosition, 760, 340)
     fol_wpos_xy = _mask(mat, fol_wpos, "", r=True, g=True, x=900, y=340)
     cam_pos_vs = _node(mat, unreal.MaterialExpressionCameraPositionWS, 620, 40)
@@ -2409,10 +2530,13 @@ def build_m_murim_foliage(
     neg_view_vs = _mul(mat, cam_vec_vs, "", _const(mat, -1.0, 960, 40), "", 1040, 40)
     sun_xyz_vs = _mask(mat, mpc_sun_dir, "", r=True, g=True, b=True, x=1020, y=120)
     backlit_dot_vs = _sat(mat, _dot(mat, neg_view_vs, "", sun_xyz_vs, "", 1120, 60), "", 1220, 60)
-    backlit_sq_vs = _mul(mat, backlit_dot_vs, "", backlit_dot_vs, "", 1300, 60)
-    backlit_term_vs = _add(mat, _const(mat, 0.40, 1280, 140), "", _mul(mat, backlit_sq_vs, "", _const(mat, 0.56, 1280, 200), "", 1380, 160), "", 1460, 120)
+    backlit_pow_vs = _node(mat, unreal.MaterialExpressionPower, 1300, 60)
+    MEL.connect_material_expressions(backlit_dot_vs, "", backlit_pow_vs, "Base")
+    MEL.connect_material_expressions(p_backlit_exp, "", backlit_pow_vs, "Exp")
+    backlit_rim_vs = _mul(mat, _mul(mat, p_backlit_boost, "", vcol, "A", 1320, -20), "", backlit_pow_vs, "", 1400, 40)
+    backlit_term_vs = _add(mat, p_front_sss_max, "", backlit_rim_vs, "", 1480, 120)
     sss_day_scale = _lerp(mat, _const(mat, 0.14, 1340, 290), "", _const(mat, 1.0, 1340, 340), "", sun_day_vs, "", 1440, 300)
-    sss_scale_vi = _vi(mat, _mul(mat, _mul(mat, p_sss_str, "", backlit_term_vs, "", 1520, 180), "", sss_day_scale, "", 1600, 240), "", 1680, 200)
+    sss_scale_vi = _vi(mat, _mul(mat, _mul(mat, p_sss_str, "", backlit_term_vs, "", 1540, 180), "", sss_day_scale, "", 1620, 240), "", 1700, 200)
 
     lamina_mask = _sat(mat, _mul(mat, _sub(mat, sl_o, "B", p_lamina_lum, "", 860, 560), "", _const(mat, 1.15, 860, 620), "", 980, 560), "", 1080, 560)
 
@@ -2480,13 +2604,14 @@ def build_m_murim_foliage(
     MEL.connect_material_property(_const(mat, 0.22, 1840, -160), "", unreal.MaterialProperty.MP_SPECULAR)
     MEL.connect_material_property(_const(mat, 0.0, 1840, -100), "", unreal.MaterialProperty.MP_METALLIC)
     MEL.connect_material_property(sss_col, "", unreal.MaterialProperty.MP_SUBSURFACE_COLOR)
-    MEL.connect_material_property(sl_o, "R", unreal.MaterialProperty.MP_AMBIENT_OCCLUSION)
+    fol_ao_out = _mul(mat, sl_o, "R", crown_ao_vi, "", 1840, 200)
+    MEL.connect_material_property(fol_ao_out, "", unreal.MaterialProperty.MP_AMBIENT_OCCLUSION)
     MEL.connect_material_property(opacity_mask, "", unreal.MaterialProperty.MP_OPACITY_MASK)
     MEL.connect_material_property(wpo, "", unreal.MaterialProperty.MP_WORLD_POSITION_OFFSET)
 
     MEL.recompile_material(mat)
     _save_asset(mat, "/Game/Core/M_MurimFoliage")
-    _log_material_stats(mat, "/Game/Core/M_MurimFoliage", max_ps=245, max_samplers=8)
+    _log_material_stats(mat, "/Game/Core/M_MurimFoliage", max_ps=255, max_samplers=8)
     return mat
 
 
@@ -2522,20 +2647,23 @@ def build_m_murim_grass(
     except Exception:  # noqa: BLE001
         pass
 
-    # Exact Contracted Part 2 Parameters
-    p_tip_tint = _vector_param(mat, "GrassBladeTipTint", (0.40, 0.56, 0.24, 1.0), -1320, -480)
-    p_root_tint = _vector_param(mat, "GrassBladeRootTint", (0.15, 0.23, 0.10, 1.0), -1320, -320)
-    p_rvt_norm_w = _scalar_param(mat, "RvtNormalBlendWeight", 0.78, -1320, 120)
-    p_rvt_alb_w = _scalar_param(mat, "RvtAlbedoBlendWeight", 0.85, -1320, 220)
+    # Exact Contracted Part 2 Parameters (v0.1.5 PD-03 / DEC-075: RvtRootBlendWeight=0.92, RvtTipBlendWeight=0.38, BladeHeightCm)
+    p_tip_tint = _vector_param(mat, "GrassBladeTipTint", (0.31, 0.42, 0.21, 1.0), -1320, -480)
+    p_root_tint = _vector_param(mat, "GrassBladeRootTint", (0.11, 0.18, 0.09, 1.0), -1320, -320)
+    p_rvt_root_w = _scalar_param(mat, "RvtRootBlendWeight", 0.92, -1320, 40)
+    p_rvt_tip_w = _scalar_param(mat, "RvtTipBlendWeight", 0.38, -1320, 90)
+    p_blade_h_cm = _scalar_param(mat, "BladeHeightCm", 65.0, -1320, 140)
+    p_rvt_norm_w = _scalar_param(mat, "RvtNormalBlendWeight", 0.92, -1320, 190)
+    p_rvt_alb_w = _scalar_param(mat, "RvtAlbedoBlendWeight", 0.92, -1320, 240)
     p_wind_amp = _scalar_param(mat, "WindSwayAmplitudeMultiplier", 1.35, -1320, 740)
 
     # Distance Fade, Winter Burial & Surface Tuning Parameters
     p_sink_cm = _scalar_param(mat, "GrassFadeSinkCm", 78.0, -1320, 1080)
     p_fade_start = _scalar_param(mat, "GrassFadeStartCm", 16000.0, -1320, 1180)
     p_fade_end = _scalar_param(mat, "GrassFadeEndCm", 24000.0, -1320, 1280)
-    p_sss_str = _scalar_param(mat, "SubsurfaceStrength", 0.62, 160, 420)
-    p_rough_root = _scalar_param(mat, "RoughnessRoot", 0.84, -420, 420)
-    p_rough_tip = _scalar_param(mat, "RoughnessTip", 0.56, -420, 500)
+    p_sss_str = _scalar_param(mat, "SubsurfaceStrength", 0.56, 160, 420)
+    p_rough_root = _scalar_param(mat, "RoughnessRoot", 0.86, -420, 420)
+    p_rough_tip = _scalar_param(mat, "RoughnessTip", 0.46, -420, 500)
 
     # Custom Primitive Data (CPD[0]=Phase, CPD[3]=ClearingTurfFactor)
     cpd_phase = _node(mat, unreal.MaterialExpressionPerInstanceCustomData, -1320, 840)
@@ -2559,18 +2687,24 @@ def build_m_murim_grass(
 
     vcol = _node(mat, unreal.MaterialExpressionVertexColor, -1320, 340)
     uv0 = _node(mat, unreal.MaterialExpressionTextureCoordinate, -1320, -400)
-    # Blender build_groundcover.py writes UV0.V = 0.02 (root) -> 0.98 (tip); UE5 FBX flips V -> blade_t = 1 - UV0.V!
-    blade_t_vs = _sat(mat, _one_minus(mat, _mask(mat, uv0, "", g=True, x=-1120, y=-400), "", -980, -400), "", -840, -400)
-    blade_t = _vi(mat, blade_t_vs, "", -700, -400)
+    # Normalized blade height combining UV0.V root->tip (0.02->0.98) and LocalPosition.Z / BladeHeightCm (v0.1.5 PD-03)
+    blade_uv_t_vs = _sat(mat, _one_minus(mat, _mask(mat, uv0, "", g=True, x=-1120, y=-400), "", -980, -400), "", -840, -400)
+    if hasattr(unreal, "MaterialExpressionLocalPosition"):
+        lpos_grass = _node(mat, unreal.MaterialExpressionLocalPosition, -1120, -280)
+        local_z_norm = _sat(mat, _div(mat, _mask(mat, lpos_grass, "", b=True, x=-980, y=-280), "", _max_node(mat, p_blade_h_cm, "", _const(mat, 1.0, -1080, 180), "", -960, 160), "", -840, -280), "", -760, -280)
+        blade_t_vs = _max_node(mat, blade_uv_t_vs, "", local_z_norm, "", -720, -360)
+    else:
+        blade_t_vs = _sat(mat, _div(mat, _mul(mat, blade_uv_t_vs, "", p_blade_h_cm, "", -840, -320), "", _max_node(mat, p_blade_h_cm, "", _const(mat, 1.0, -1080, 180), "", -960, 160), "", -740, -340), "", -700, -360)
+    blade_t = _vi(mat, blade_t_vs, "", -660, -400)
 
     # Seasonal + per-instance + clearing tinting (100% VS-evaluated -> 0 extra PS instructions!)
     mpc_tint_rgb = _mask(mat, mpc_tint, "", r=True, g=True, b=True, x=-1100, y=-640)
-    grass_season_tint = _lerp(mat, _const3(mat, 1.0, 1.0, 1.0, -960, -700), "", mpc_tint_rgb, "", _const(mat, 0.48, -960, -620), "", -840, -660)
-    inst_var = _lerp(mat, _const(mat, 0.88, -960, -540), "", _const(mat, 1.12, -960, -480), "", cpd_phase, "", -840, -520)
+    grass_season_tint = _lerp(mat, _const3(mat, 1.0, 1.0, 1.0, -960, -700), "", mpc_tint_rgb, "", _const(mat, 0.56, -960, -620), "", -840, -660)
+    inst_var = _lerp(mat, _const(mat, 0.86, -960, -540), "", _const(mat, 1.14, -960, -480), "", cpd_phase, "", -840, -520)
     clearing_tint = _lerp(mat, _const3(mat, 1.0, 1.0, 1.0, -720, -740), "", _const3(mat, 1.03, 1.02, 0.94, -720, -680), "", _sat(mat, cpd_clearing, "", -840, -740), "", -580, -700)
     blade_raw_vs = _lerp(mat, p_root_tint, "RGB", p_tip_tint, "RGB", blade_t_vs, "", -580, -420)
     snow_bury_vs = _sat(mat, _mul(mat, _sub(mat, mpc_snow, "", _const(mat, 0.14, -1060, 0), "", -940, 0), "", _const(mat, 1.0 / 0.48, -940, 60), "", -820, 0), "", -700, 0)
-    ao_vs = _lerp(mat, _lerp(mat, _const(mat, 0.84, -760, 320), "", _const(mat, 1.0, -760, 380), "", vcol, "A", -640, 340), "", _const(mat, 1.0, -640, 420), "", snow_bury_vs, "", -500, 360)
+    ao_vs = _lerp(mat, _lerp(mat, _const(mat, 0.62, -760, 320), "", _const(mat, 1.0, -760, 380), "", vcol, "A", -640, 340), "", _const(mat, 1.0, -640, 420), "", snow_bury_vs, "", -500, 360)
     blade_col_vi = _vi(mat, _mul(mat, _mul(mat, _mul(mat, blade_raw_vs, "", grass_season_tint, "", -420, -480), "", _mul(mat, inst_var, "", clearing_tint, "", -420, -600), "", -280, -500), "", ao_vs, "", -140, -440), "", 0, -440)
 
     # Camera distance & world position for 160-240 m RVT fade + wind
@@ -2582,12 +2716,12 @@ def build_m_murim_grass(
     fade_span = _max_node(mat, _sub(mat, p_fade_end, "", p_fade_start, "", -1040, 1240), "", _const(mat, 100.0, -1040, 1300), "", -900, 1240)
     dist_fade_vs = _sat(mat, _div(mat, _sub(mat, cam_dist, "", p_fade_start, "", -620, 1140), "", fade_span, "", -480, 1180), "", -360, 1180)
 
-    # World-space blade normal (strong 78% upward sky bias eliminates spiky dark/light triangle facets -> lush velvety carpet!)
+    # World-space blade normal (62% upward sky bias preserves crisp sunlit blade-tip contrast & wind sheen within 0-90 m!)
     vnorm_ws = _node(mat, unreal.MaterialExpressionVertexNormalWS, -700, 220)
     ts_sign = _node(mat, unreal.MaterialExpressionTwoSidedSign, -700, 300)
-    blade_n_ws = _norm(mat, _lerp(mat, _mul(mat, vnorm_ws, "", ts_sign, "", -520, 240), "", _const3(mat, 0.0, 0.0, 1.0, -520, 320), "", _const(mat, 0.78, -420, 320), "", -340, 260), "", -220, 260)
+    blade_n_ws = _norm(mat, _lerp(mat, _mul(mat, vnorm_ws, "", ts_sign, "", -520, 240), "", _const3(mat, 0.0, 0.0, 1.0, -520, 320), "", _const(mat, 0.62, -420, 320), "", -340, 260), "", -220, 260)
 
-    # RVT_HomeValley_Surface seamless root albedo & normal inheritance across 0-240 m
+    # v0.1.5 PD-03: Height-tapered RVT root-lock curve (RvtRootBlendWeight=0.92 at root -> RvtTipBlendWeight=0.38 at blade tip!)
     base_after_rvt = blade_col_vi
     norm_after_rvt = blade_n_ws
     if rvt_surface is not None and hasattr(unreal, "MaterialExpressionRuntimeVirtualTextureSample"):
@@ -2597,9 +2731,11 @@ def build_m_murim_grass(
             s_rvt.set_editor_property("mip_value_mode", unreal.RuntimeVirtualTextureMipValueMode.RVTMVM_MIP_LEVEL)
             MEL.connect_material_expressions(_const(mat, 0.0, -400, -100), "", s_rvt, "MipValue")
         rvt_valid = _sat(mat, _mul(mat, _dot(mat, s_rvt, "BaseColor", _const3(mat, 1.0, 1.0, 1.0, -80, -160), "", 40, -160), "", _const(mat, 50.0, 40, -100), "", 140, -140), "", 240, -140)
-        root_falloff_vs = _one_minus(mat, _mul(mat, blade_t_vs, "", _const(mat, 0.72, -700, -280), "", -580, -280), "", -460, -280)
-        rvt_alb_w_vi = _vi(mat, _lerp(mat, _mul(mat, p_rvt_alb_w, "", root_falloff_vs, "", -320, 180), "", _const(mat, 0.94, -320, 100), "", dist_fade_vs, "", -180, 140), "", -40, 140)
-        rvt_nrm_w_vi = _vi(mat, _lerp(mat, _mul(mat, p_rvt_norm_w, "", root_falloff_vs, "", -320, 60), "", _const(mat, 0.92, -320, 0), "", dist_fade_vs, "", -180, 40), "", -40, 40)
+        rvt_taper_vs = _lerp(mat, p_rvt_root_w, "", p_rvt_tip_w, "", blade_t_vs, "", -420, 80)
+        rvt_alb_base_vs = _mul(mat, rvt_taper_vs, "", _sat(mat, _div(mat, p_rvt_alb_w, "", _const(mat, 0.92, -420, 200), "", -360, 180), "", -300, 180), "", -240, 140)
+        rvt_nrm_base_vs = _mul(mat, rvt_taper_vs, "", _sat(mat, _div(mat, p_rvt_norm_w, "", _const(mat, 0.92, -420, 140), "", -360, 120), "", -300, 120), "", -240, 60)
+        rvt_alb_w_vi = _vi(mat, _lerp(mat, rvt_alb_base_vs, "", _const(mat, 0.94, -180, 100), "", dist_fade_vs, "", -120, 140), "", -40, 140)
+        rvt_nrm_w_vi = _vi(mat, _lerp(mat, rvt_nrm_base_vs, "", _const(mat, 0.92, -180, 0), "", dist_fade_vs, "", -120, 40), "", -40, 40)
         base_after_rvt = _lerp(mat, blade_col_vi, "", s_rvt, "BaseColor", _mul(mat, rvt_alb_w_vi, "", rvt_valid, "", 320, -240), "", 440, -300)
         norm_after_rvt = _norm(mat, _lerp(mat, blade_n_ws, "", s_rvt, "Normal", _mul(mat, rvt_nrm_w_vi, "", rvt_valid, "", 320, 120), "", 440, 160), "", 560, 160)
 
@@ -2719,6 +2855,9 @@ def build_m_murim_rock(
     tri_scale = _scalar_param(mat, "TriplanarScale", 0.0032, -1450, -320)
     moss_amt = _scalar_param(mat, "MossAmount", 0.40, -1450, 740)
     disp_scale = _scalar_param(mat, "DisplacementScale", 1.0, -1450, -440)
+    p_rock_scale = _scalar_param(mat, "RockSlopeAlbedoScale", 0.92, -1450, -520)
+    p_strata_contrast = _scalar_param(mat, "KarstStrataContrast", 0.16, -1450, -600)
+    p_hor_norm_str = _scalar_param(mat, "HorizonNormalStrength", 1.65, -1450, -680)
     wl_band_h = _scalar_param(mat, "WaterlineBandHeightCm", 68.0, -1450, 1460)
     wl_cap_str = _scalar_param(mat, "WaterlineCapillaryStrength", 1.0, -1450, 1540)
     wl_moss_str = _scalar_param(mat, "WaterlineMossStrength", 0.88, -1450, 1620)
@@ -2837,8 +2976,8 @@ def build_m_murim_rock(
     MEL.connect_material_expressions(disp_tri, "", sw_disp_uv0, "False")
 
     rock_ao_raw = _mask(mat, sw_orm, "", r=True, x=60, y=980)
-    # Lift minimum rock AO floor (0.54..1.0) so boulders & cliffs never crush to #08080A at Night (AR-P0-02)
-    rock_ao = _lerp(mat, _const(mat, 0.54, 140, 940), "", _const(mat, 1.0, 140, 1000), "", rock_ao_raw, "", 240, 980)
+    # v0.1.5 PD-03: Weathered crevice AO (0.46..1.0) preserving crisp daytime limestone fractures & Night readability
+    rock_ao = _lerp(mat, _const(mat, 0.46, 140, 940), "", _const(mat, 1.0, 140, 1000), "", rock_ao_raw, "", 240, 980)
     rock_rough = _mask(mat, sw_orm, "", g=True, x=60, y=1060)
 
     # Upward/crevice muted olive moss masked off under Winter snow (uses /Game/Core/T_Weather_SnowBreakup_ORM)
@@ -2862,16 +3001,37 @@ def build_m_murim_rock(
     moss_col_vi = _vi(mat, _mul(mat, _const3(mat, 0.056, 0.094, 0.036, 40, -660), "", moss_tint, "", 220, -680), "", 340, -680)
     moss_shaded = _mul(mat, moss_col_vi, "", rock_ao, "", 560, -660)
 
-    # Softly compress bright calcite highlight peaks while harmonizing limestone base luminance with M_MurimLandscape steep rock (AR2-P1-02 / VR2-P1-01)
-    albedo_lift = _mul(mat, sw_albedo, "", _const(mat, 1.28, 160, -560), "", 240, -520)
-    albedo_soft = _div(mat, albedo_lift, "", _add(mat, _const(mat, 1.0, 180, -440), "", _mul(mat, albedo_lift, "", _const(mat, 0.42, 180, -390), "", 240, -410), "", 300, -440), "", 340, -500)
-    rock_tinted = _add(mat, _mul(mat, albedo_soft, "", tint, "RGB", 440, -500), "", _const3(mat, 0.038, 0.039, 0.041, 440, -430), "", 540, -500)
+    # v0.1.5 PD-03: De-chalked 0.92x weathered karst limestone + horizontal bedding-plane strata bands (3.2 m + 11.5 m, 0.78..1.06x)
+    # Strata bands disabled on bUseUV0Mode=True (MI_Debris_Solid fallen logs/stones/cobbles)
+    wpos_z_rock = _mask(mat, wpos, "", b=True, x=480, y=120)
+    r_st1_p = _add(mat, _mul(mat, wpos_z_rock, "", _const(mat, 1.0 / 320.0, 120, -440), "", 180, -440), "", _mul(mat, s_moss_noise, "R", _const(mat, 0.35, 120, -390), "", 180, -400), "", 240, -420)
+    r_st2_p = _add(mat, _mul(mat, wpos_z_rock, "", _const(mat, 1.0 / 1150.0, 120, -340), "", 180, -340), "", _mul(mat, s_moss_noise, "G", _const(mat, 0.25, 120, -290), "", 180, -300), "", 240, -320)
+    r_st1 = _node(mat, unreal.MaterialExpressionSine, 300, -420)
+    MEL.connect_material_expressions(r_st1_p, "", r_st1, "")
+    r_st2 = _node(mat, unreal.MaterialExpressionSine, 300, -320)
+    MEL.connect_material_expressions(r_st2_p, "", r_st2, "")
+    r_st_sig = _add(mat, _mul(mat, r_st1, "", _const(mat, 0.58, 360, -440), "", 420, -420), "", _mul(mat, r_st2, "", _const(mat, 0.42, 360, -340), "", 420, -320), "", 480, -380)
+    r_strata_tri = _clamp_node(
+        mat,
+        _add(mat, _const(mat, 1.0, 480, -440), "", _mul(mat, p_strata_contrast, "", _sub(mat, r_st_sig, "", _const(mat, 0.18, 480, -320), "", 540, -360), "", 600, -380), "", 660, -400),
+        "",
+        0.78,
+        1.06,
+        x=720,
+        y=-400,
+    )
+    sw_strata = _node(mat, unreal.MaterialExpressionStaticSwitchParameter, 260, -520)
+    sw_strata.set_editor_property("parameter_name", "bUseUV0Mode")
+    sw_strata.set_editor_property("default_value", False)
+    MEL.connect_material_expressions(_const(mat, 1.0, 140, -560), "", sw_strata, "True")
+    MEL.connect_material_expressions(_mul(mat, p_rock_scale, "", r_strata_tri, "", 160, -480), "", sw_strata, "False")
+    rock_crevice_col = _lerp(mat, _const(mat, 0.80, 320, -580), "", _const(mat, 1.02, 320, -530), "", rock_ao_raw, "", 400, -550)
+    rock_tinted = _mul(mat, _mul(mat, _mul(mat, sw_albedo, "", sw_strata, "", 380, -500), "", tint, "RGB", 460, -500), "", rock_crevice_col, "", 540, -500)
     base_moss = _lerp(mat, rock_tinted, "", moss_shaded, "", moss_blend, "", 740, -520)
     rough_moss = _lerp(mat, rock_rough, "", _const(mat, 0.88, 520, 1040), "", moss_blend, "", 700, 1000)
 
     # Seamless RVT terrain-contact skirt (DEC-056 / AR2-P1-02: 135 cm blend height fuses cliff bases smoothly into karst walls!)
     rvt_blend_amt = _scalar_param(mat, "RVTBlendAmount", 0.92, 520, -320)
-    wpos_z_rock = _mask(mat, wpos, "", b=True, x=480, y=120)
     h_above_bed = _sub(mat, wpos_z_rock, "", wl_preview_z, "", 620, 1520)
     if (
         rvt_surface is not None
@@ -2992,10 +3152,14 @@ def build_m_murim_rock(
     MEL.connect_material_expressions(h_noise_uv, "", s_hor_noise, "UVs")
 
     hor_dual_albedo = _lerp(mat, albedo_tri, "", sd_hor_macro, "RGB", _sat(mat, _add(mat, _const(mat, 0.25, 0, -1080), "", _mul(mat, s_hor_noise, "R", _const(mat, 0.65, 0, -1020), "", 100, -1040), "", 200, -1040), "", 300, -1040), "", 420, -980)
-    hor_soft_rock = _lerp(mat, _const3(mat, 0.25, 0.27, 0.29, 320, -1120), "", hor_dual_albedo, "", _const(mat, 0.42, 320, -1060), "", 540, -1020)
+    hor_soft_rock = _lerp(mat, _const3(mat, 0.22, 0.24, 0.26, 320, -1120), "", hor_dual_albedo, "", _const(mat, 0.56, 320, -1060), "", 540, -1020)
     hor_low_veg = _one_minus(mat, _sat(mat, _mul(mat, _sub(mat, hor_wpos_z, "", _const(mat, 8000.0, 140, -1240), "", 240, -1240), "", _const(mat, 1.0 / 16000.0, 240, -1180), "", 340, -1220), "", 440, -1220), "", 540, -1220)
-    hor_rock_veg = _lerp(mat, hor_soft_rock, "", _const3(mat, 0.14, 0.19, 0.15, 540, -1140), "", _mul(mat, hor_low_veg, "", _const(mat, 0.42, 540, -1280), "", 640, -1200), "", 720, -1080)
-    hor_tinted = _mul(mat, hor_rock_veg, "", tint, "RGB", 840, -1060)
+    hor_rock_veg = _lerp(mat, hor_soft_rock, "", _const3(mat, 0.13, 0.18, 0.14, 540, -1140), "", _mul(mat, hor_low_veg, "", _const(mat, 0.42, 540, -1280), "", 640, -1200), "", 720, -1080)
+    # v0.1.5 PD-03: World-Z ridge-crest vs gully-cavity contrast (0.68..1.08x) on MI_HorizonRidge for chiseled Jiangnan karst peaks
+    hor_crest_t = _sat(mat, _mul(mat, _sub(mat, hor_wpos_z, "", _const(mat, 10000.0, 620, -1040), "", 700, -1040), "", _const(mat, 1.0 / 38000.0, 700, -990), "", 780, -1020), "", 840, -1020)
+    hor_relief_t = _sat(mat, _add(mat, _mul(mat, hor_crest_t, "", _const(mat, 0.52, 760, -960), "", 820, -980), "", _mul(mat, s_hor_noise, "R", _const(mat, 0.48, 760, -900), "", 820, -920), "", 880, -960), "", 940, -960)
+    hor_contrast_mul = _lerp(mat, _const(mat, 0.68, 860, -1140), "", _const(mat, 1.08, 860, -1080), "", hor_relief_t, "", 960, -1100)
+    hor_tinted = _mul(mat, _mul(mat, hor_rock_veg, "", hor_contrast_mul, "", 840, -1060), "", tint, "RGB", 920, -1060)
 
     hor_snow_z = _sat(mat, _mul(mat, _sub(mat, hor_wpos_z, "", _const(mat, 16000.0, 620, -1340), "", 720, -1340), "", _const(mat, 1.0 / 28000.0, 720, -1280), "", 820, -1320), "", 920, -1320)
     hor_snow_w = _sat(mat, _mul(mat, _mul(mat, mpc_snow, "", _add(mat, _const(mat, 0.45, 840, -1400), "", _mul(mat, hor_snow_z, "", _const(mat, 0.55, 840, -1350), "", 940, -1380), "", 1020, -1380), "", 1100, -1320), "", _add(mat, _const(mat, 0.65, 960, -1260), "", _mul(mat, s_hor_noise, "G", _const(mat, 0.50, 960, -1200), "", 1060, -1220), "", 1140, -1220), "", 1220, -1260), "", 1300, -1260)
@@ -3018,9 +3182,10 @@ def build_m_murim_rock(
         1420,
         -960,
     )
-    hor_aerial_w = _sat(mat, _add(mat, _add(mat, _const(mat, 0.12, 1180, -820), "", _mul(mat, hor_tier_t, "", _const(mat, 0.72, 1180, -760), "", 1280, -800), "", 1380, -820), "", hor_low_mist, "", 1460, -820), "", 1520, -820)
+    hor_aerial_w = _sat(mat, _add(mat, _add(mat, _const(mat, 0.10, 1180, -820), "", _mul(mat, hor_tier_t, "", _const(mat, 0.66, 1180, -760), "", 1280, -800), "", 1380, -820), "", hor_low_mist, "", 1460, -820), "", 1520, -820)
     hor_final_base = _lerp(mat, hor_with_snow, "", hor_mist_col, "", hor_aerial_w, "", 1580, -880)
-    hor_final_norm = _append(mat, _mul(mat, _mask(mat, n_ts_tri, "", r=True, g=True, x=1120, y=560), "", _const(mat, 0.34, 1120, 620), "", 1240, 560), "", _const(mat, 1.0, 1240, 640), "", 1360, 560)
+    # v0.1.5 PD-03: Boost T_Ground_Rock_N macro-normal strength to 1.65x via HorizonNormalStrength (was 0.34x flattened!)
+    hor_final_norm = _norm(mat, _append(mat, _mul(mat, _mask(mat, n_ts_tri, "", r=True, g=True, x=1120, y=560), "", p_hor_norm_str, "", 1240, 560), "", _const(mat, 1.0, 1240, 640), "", 1360, 560), "", 1440, 560)
 
     sw_hor_base = _node(mat, unreal.MaterialExpressionStaticSwitchParameter, 1620, -240)
     sw_hor_base.set_editor_property("parameter_name", "bHorizonAerialMode")
@@ -3819,14 +3984,15 @@ def _build_opaque_bark_mi(
 
 def build_and_assign_material_instances(
     m_water: unreal.Material,
-    m_bark: unreal.Material,
+    m_bark: Optional[unreal.Material],
     m_foliage: unreal.Material,
     m_grass: unreal.Material,
     m_rock: unreal.Material,
-    m_ridge_cloud: unreal.Material,
-    m_light_shaft: unreal.Material,
+    m_ridge_cloud: Optional[unreal.Material],
+    m_light_shaft: Optional[unreal.Material],
+    include_vfx: bool = True,
 ) -> None:
-    # ART-001: Single 3-tier Horizon Ridge (bHorizonAerialMode=True, DisplacementScale=0.0)
+    # ART-001: Single 3-tier Horizon Ridge (bHorizonAerialMode=True, HorizonNormalStrength=1.65, DisplacementScale=0.0)
     mi_horizon = _create_mi("/Game/Environment/Assets/Ground", "MI_HorizonRidge", m_rock)
     MEL.clear_all_material_instance_parameters(mi_horizon)
     _set_static_switch(mi_horizon, "bUseUV0Mode", False)
@@ -3835,6 +4001,9 @@ def build_and_assign_material_instances(
     MEL.set_material_instance_texture_parameter_value(mi_horizon, "RockNormal", _load_tex("/Game/Environment/Assets/Ground/T_Ground_Rock_N"))
     MEL.set_material_instance_texture_parameter_value(mi_horizon, "RockORM", _load_tex("/Game/Environment/Assets/Ground/T_Ground_Rock_ORM"))
     MEL.set_material_instance_scalar_parameter_value(mi_horizon, "TriplanarScale", 0.000048)
+    MEL.set_material_instance_scalar_parameter_value(mi_horizon, "HorizonNormalStrength", 1.65)
+    MEL.set_material_instance_scalar_parameter_value(mi_horizon, "RockSlopeAlbedoScale", 0.92)
+    MEL.set_material_instance_scalar_parameter_value(mi_horizon, "KarstStrataContrast", 0.16)
     MEL.set_material_instance_scalar_parameter_value(mi_horizon, "MossAmount", 0.0)
     MEL.set_material_instance_scalar_parameter_value(mi_horizon, "RVTBlendAmount", 0.0)
     MEL.set_material_instance_scalar_parameter_value(mi_horizon, "DisplacementScale", 0.0)
@@ -3843,21 +4012,22 @@ def build_and_assign_material_instances(
     _save_asset(mi_horizon, "/Game/Environment/Assets/Ground/MI_HorizonRidge")
     _assign_material_to_mesh("/Game/Environment/Assets/Ground/SM_HorizonRidgeRing", mi_horizon)
 
-    # ART-008: Drifting Ridge Cloud-Bank & Sunlit Canopy Light Shaft MIs
-    mi_rc = _create_mi("/Game/VFX", "MI_RidgeCloud", m_ridge_cloud)
-    MEL.set_material_instance_texture_parameter_value(mi_rc, "RidgeCloudTexture", _load_tex("/Game/VFX/T_VFX_RidgeCloud_D"))
-    MEL.set_material_instance_scalar_parameter_value(mi_rc, "DriftSpeed", 0.0075)
-    MEL.set_material_instance_scalar_parameter_value(mi_rc, "BaseOpacity", 0.30)
-    MEL.update_material_instance(mi_rc)
-    _save_asset(mi_rc, "/Game/VFX/MI_RidgeCloud")
-    _assign_material_to_mesh("/Game/VFX/SM_RidgeCloudBank_01", mi_rc)
+    if include_vfx and m_ridge_cloud is not None and m_light_shaft is not None:
+        # ART-008: Drifting Ridge Cloud-Bank & Sunlit Canopy Light Shaft MIs
+        mi_rc = _create_mi("/Game/VFX", "MI_RidgeCloud", m_ridge_cloud)
+        MEL.set_material_instance_texture_parameter_value(mi_rc, "RidgeCloudTexture", _load_tex("/Game/VFX/T_VFX_RidgeCloud_D"))
+        MEL.set_material_instance_scalar_parameter_value(mi_rc, "DriftSpeed", 0.0075)
+        MEL.set_material_instance_scalar_parameter_value(mi_rc, "BaseOpacity", 0.30)
+        MEL.update_material_instance(mi_rc)
+        _save_asset(mi_rc, "/Game/VFX/MI_RidgeCloud")
+        _assign_material_to_mesh("/Game/VFX/SM_RidgeCloudBank_01", mi_rc)
 
-    mi_shaft = _create_mi("/Game/VFX", "MI_CanopyLightShaft", m_light_shaft)
-    MEL.set_material_instance_vector_parameter_value(mi_shaft, "ShaftTint", unreal.LinearColor(1.00, 0.90, 0.62, 1.0))
-    MEL.set_material_instance_scalar_parameter_value(mi_shaft, "ShaftIntensity", 0.14)
-    MEL.set_material_instance_scalar_parameter_value(mi_shaft, "DepthFadeDistance", 420.0)
-    MEL.update_material_instance(mi_shaft)
-    _save_asset(mi_shaft, "/Game/VFX/MI_CanopyLightShaft")
+        mi_shaft = _create_mi("/Game/VFX", "MI_CanopyLightShaft", m_light_shaft)
+        MEL.set_material_instance_vector_parameter_value(mi_shaft, "ShaftTint", unreal.LinearColor(1.00, 0.90, 0.62, 1.0))
+        MEL.set_material_instance_scalar_parameter_value(mi_shaft, "ShaftIntensity", 0.14)
+        MEL.set_material_instance_scalar_parameter_value(mi_shaft, "DepthFadeDistance", 420.0)
+        MEL.update_material_instance(mi_shaft)
+        _save_asset(mi_shaft, "/Game/VFX/MI_CanopyLightShaft")
 
     # ART-002: Water Stream & Natural Pool (both inherit identical world-space M_MurimWater!)
     mi_stream = _create_mi("/Game/Environment/Assets/Water", "MI_Water_Stream", m_water)
@@ -3873,36 +4043,45 @@ def build_and_assign_material_instances(
     _assign_material_to_mesh("/Game/Environment/Assets/Water/SM_NaturalPool_01", mi_pool)
 
     # v0.1.4 PC-03 Dedicated Opaque Substrate Bark MIs (Slot 0 on all 9 2-slot trees: Deciduous, Pine, Bamboo, Willow)
-    mi_bark_decid = _build_opaque_bark_mi(
-        "MI_Bark_Deciduous", m_bark, "T_Bark_Deciduous",
-        bark_tint=(1.42, 1.32, 1.20, 1.0), wind_mul=1.00, snow_scale=0.82, snow_bias=0.18,
-    )
-    mi_bark_pine = _build_opaque_bark_mi(
-        "MI_Bark_Pine", m_bark, "T_Bark_Pine",
-        bark_tint=(1.32, 1.20, 1.10, 1.0), wind_mul=0.85, snow_scale=0.68, snow_bias=0.08,
-    )
-    mi_bark_bamboo = _build_opaque_bark_mi(
-        "MI_Bark_Bamboo", m_bark, "T_Bark_Bamboo",
-        bark_tint=(1.04, 1.08, 0.98, 1.0), wind_mul=1.75,
-        waxy_aniso=0.52, subsurface_tint=(0.14, 0.24, 0.08, 1.0),
-        rough_min=0.22, rough_max=0.46, snow_scale=0.22, snow_bias=-0.04,
-    )
-    mi_bark_willow = _build_opaque_bark_mi(
-        "MI_Bark_Willow", m_bark, "T_Bark_Willow",
-        bark_tint=(1.94, 1.74, 1.50, 1.0), wind_mul=1.45, snow_scale=0.92, snow_bias=0.26,
-    )
+    if m_bark is not None:
+        mi_bark_decid = _build_opaque_bark_mi(
+            "MI_Bark_Deciduous", m_bark, "T_Bark_Deciduous",
+            bark_tint=(1.42, 1.32, 1.20, 1.0), wind_mul=1.00, snow_scale=0.82, snow_bias=0.18,
+        )
+        mi_bark_pine = _build_opaque_bark_mi(
+            "MI_Bark_Pine", m_bark, "T_Bark_Pine",
+            bark_tint=(1.32, 1.20, 1.10, 1.0), wind_mul=0.85, snow_scale=0.68, snow_bias=0.08,
+        )
+        mi_bark_bamboo = _build_opaque_bark_mi(
+            "MI_Bark_Bamboo", m_bark, "T_Bark_Bamboo",
+            bark_tint=(1.04, 1.08, 0.98, 1.0), wind_mul=1.75,
+            waxy_aniso=0.52, subsurface_tint=(0.14, 0.24, 0.08, 1.0),
+            rough_min=0.22, rough_max=0.46, snow_scale=0.22, snow_bias=-0.04,
+        )
+        mi_bark_willow = _build_opaque_bark_mi(
+            "MI_Bark_Willow", m_bark, "T_Bark_Willow",
+            bark_tint=(1.94, 1.74, 1.50, 1.0), wind_mul=1.45, snow_scale=0.92, snow_bias=0.26,
+        )
+    else:
+        mi_bark_decid = EAL.load_asset("/Game/Environment/Assets/Foliage/MI_Bark_Deciduous")
+        mi_bark_pine = EAL.load_asset("/Game/Environment/Assets/Foliage/MI_Bark_Pine")
+        mi_bark_bamboo = EAL.load_asset("/Game/Environment/Assets/Foliage/MI_Bark_Bamboo")
+        mi_bark_willow = EAL.load_asset("/Game/Environment/Assets/Foliage/MI_Bark_Willow")
 
-    # ART-003: Deciduous Trees (Slot 0 = MI_Bark_Deciduous, Slot 1 = MI_Foliage_Deciduous)
+    # ART-003: Deciduous Trees (Slot 0 = MI_Bark_Deciduous, Slot 1 = MI_Foliage_Deciduous; PD-03 CrownAOMin=0.44, FrontLitSSSMax=0.06)
     mi_decid = _create_mi("/Game/Environment/Assets/Foliage", "MI_Foliage_Deciduous", m_foliage)
     MEL.clear_all_material_instance_parameters(mi_decid)
     for k, v in (
         ("bEvergreen", 0.0),
         ("WindSwayAmplitudeMultiplier", 1.00),
         ("BarenessResponse", 1.0),
-        ("GroundcoverBaseAOMin", 0.84),
+        ("CrownAOMin", 0.44),
+        ("FrontLitSSSMax", 0.06),
+        ("BacklitPhaseExponent", 3.0),
+        ("BacklitSSSBoost", 0.78),
         ("RoughnessMin", 0.66),
         ("RoughnessMax", 0.84),
-        ("SubsurfaceStrength", 0.56),
+        ("SubsurfaceStrength", 1.0),
         ("SnowCoverScale", 0.85),
         ("SnowSlopeBias", 0.14),
         ("bUseCustomAutumnTint", 0.0),
@@ -3913,7 +4092,7 @@ def build_and_assign_material_instances(
     ):
         MEL.set_material_instance_scalar_parameter_value(mi_decid, k, v)
     MEL.set_material_instance_vector_parameter_value(mi_decid, "BlossomTint", unreal.LinearColor(1.18, 0.86, 0.88, 1.0))
-    MEL.set_material_instance_vector_parameter_value(mi_decid, "FoliageAlbedoTint", unreal.LinearColor(0.68, 0.78, 0.60, 1.0))
+    MEL.set_material_instance_vector_parameter_value(mi_decid, "FoliageAlbedoTint", unreal.LinearColor(0.84, 0.90, 0.78, 1.0))
     for p, t in (
         ("LeafAlbedo", "/Game/Environment/Assets/Foliage/T_Leaf_Deciduous_D"),
         ("LeafNormal", "/Game/Environment/Assets/Foliage/T_Leaf_Deciduous_N"),
@@ -3930,17 +4109,20 @@ def build_and_assign_material_instances(
             foliage_mat=mi_decid,
         )
 
-    # ART-004: Mountain Pines (Slot 0 = MI_Bark_Pine, Slot 1 = MI_Foliage_Pine)
+    # ART-004: Mountain Pines (Slot 0 = MI_Bark_Pine, Slot 1 = MI_Foliage_Pine; PD-03 CrownAOMin=0.40, FrontLitSSSMax=0.06)
     mi_pine = _create_mi("/Game/Environment/Assets/Foliage", "MI_Foliage_Pine", m_foliage)
     MEL.clear_all_material_instance_parameters(mi_pine)
     for k, v in (
         ("bEvergreen", 1.0),
         ("WindSwayAmplitudeMultiplier", 0.85),
         ("BarenessResponse", 0.0),
-        ("GroundcoverBaseAOMin", 0.82),
+        ("CrownAOMin", 0.40),
+        ("FrontLitSSSMax", 0.06),
+        ("BacklitPhaseExponent", 3.0),
+        ("BacklitSSSBoost", 0.72),
         ("RoughnessMin", 0.68),
         ("RoughnessMax", 0.86),
-        ("SubsurfaceStrength", 0.40),
+        ("SubsurfaceStrength", 0.85),
         ("LaminaLumMin", 0.028),
         ("SnowCoverScale", 0.68),
         ("SnowSlopeBias", 0.04),
@@ -3951,7 +4133,7 @@ def build_and_assign_material_instances(
         ("bAquaticBob", 0.0),
     ):
         MEL.set_material_instance_scalar_parameter_value(mi_pine, k, v)
-    MEL.set_material_instance_vector_parameter_value(mi_pine, "FoliageAlbedoTint", unreal.LinearColor(0.74, 0.82, 0.70, 1.0))
+    MEL.set_material_instance_vector_parameter_value(mi_pine, "FoliageAlbedoTint", unreal.LinearColor(0.84, 0.90, 0.80, 1.0))
     for p, t in (
         ("LeafAlbedo", "/Game/Environment/Assets/Foliage/T_Leaf_Pine_D"),
         ("LeafNormal", "/Game/Environment/Assets/Foliage/T_Leaf_Pine_N"),
@@ -3968,17 +4150,20 @@ def build_and_assign_material_instances(
             foliage_mat=mi_pine,
         )
 
-    # ART-005: Bamboo Groves (DEC-064 2-slot: Slot 0 = MI_Bark_Bamboo waxy culms, Slot 1 = MI_Foliage_Bamboo T_Leaf_Bamboo_*)
+    # ART-005: Bamboo Groves (DEC-064 2-slot; PD-03 CrownAOMin=0.48, FrontLitSSSMax=0.08)
     mi_bamboo = _create_mi("/Game/Environment/Assets/Foliage", "MI_Foliage_Bamboo", m_foliage)
     MEL.clear_all_material_instance_parameters(mi_bamboo)
     for k, v in (
         ("bEvergreen", 1.0),
         ("WindSwayAmplitudeMultiplier", 1.75),
         ("BarenessResponse", 0.0),
-        ("GroundcoverBaseAOMin", 0.82),
+        ("CrownAOMin", 0.48),
+        ("FrontLitSSSMax", 0.08),
+        ("BacklitPhaseExponent", 3.0),
+        ("BacklitSSSBoost", 0.82),
         ("RoughnessMin", 0.54),
         ("RoughnessMax", 0.76),
-        ("SubsurfaceStrength", 0.62),
+        ("SubsurfaceStrength", 1.0),
         ("SnowCoverScale", 0.24),
         ("SnowSlopeBias", -0.05),
         ("bUseCustomAutumnTint", 0.0),
@@ -3988,7 +4173,7 @@ def build_and_assign_material_instances(
         ("bAquaticBob", 0.0),
     ):
         MEL.set_material_instance_scalar_parameter_value(mi_bamboo, k, v)
-    MEL.set_material_instance_vector_parameter_value(mi_bamboo, "FoliageAlbedoTint", unreal.LinearColor(0.76, 0.84, 0.68, 1.0))
+    MEL.set_material_instance_vector_parameter_value(mi_bamboo, "FoliageAlbedoTint", unreal.LinearColor(0.86, 0.92, 0.78, 1.0))
     for p, t in (
         ("LeafAlbedo", "/Game/Environment/Assets/Foliage/T_Leaf_Bamboo_D"),
         ("LeafNormal", "/Game/Environment/Assets/Foliage/T_Leaf_Bamboo_N"),
@@ -4005,17 +4190,20 @@ def build_and_assign_material_instances(
             foliage_mat=mi_bamboo,
         )
 
-    # ART-016: Riverside Weeping Willows (Slot 0 = MI_Bark_Willow, Slot 1 = MI_Foliage_Willow)
+    # ART-016: Riverside Weeping Willows (Slot 0 = MI_Bark_Willow, Slot 1 = MI_Foliage_Willow; PD-03 CrownAOMin=0.46, FrontLitSSSMax=0.06)
     mi_willow = _create_mi("/Game/Environment/Assets/Foliage", "MI_Foliage_Willow", m_foliage)
     MEL.clear_all_material_instance_parameters(mi_willow)
     for k, v in (
         ("bEvergreen", 0.0),
         ("WindSwayAmplitudeMultiplier", 1.45),
         ("BarenessResponse", 1.0),
-        ("GroundcoverBaseAOMin", 0.84),
+        ("CrownAOMin", 0.46),
+        ("FrontLitSSSMax", 0.06),
+        ("BacklitPhaseExponent", 3.0),
+        ("BacklitSSSBoost", 0.78),
         ("RoughnessMin", 0.62),
         ("RoughnessMax", 0.82),
-        ("SubsurfaceStrength", 0.56),
+        ("SubsurfaceStrength", 1.0),
         ("SnowCoverScale", 0.88),
         ("SnowSlopeBias", 0.16),
         ("bUseCustomAutumnTint", 1.0),
@@ -4025,9 +4213,9 @@ def build_and_assign_material_instances(
         ("bAquaticBob", 0.0),
     ):
         MEL.set_material_instance_scalar_parameter_value(mi_willow, k, v)
-    # AR-P0-03 / VR-P0-02: Natural wuxia olive-emerald Spring/Summer willows + luminous WARM HONEY-GOLD Autumn willows!
-    MEL.set_material_instance_vector_parameter_value(mi_willow, "CustomAutumnTint", unreal.LinearColor(2.95, 1.14, 0.14, 1.0))
-    MEL.set_material_instance_vector_parameter_value(mi_willow, "FoliageAlbedoTint", unreal.LinearColor(0.72, 0.64, 0.52, 1.0))
+    # v0.1.5 ART-016: Natural wuxia celadon-olive Spring/Summer willows + luminous warm honey-gold Autumn willows (1.62, 1.20, 0.24)
+    MEL.set_material_instance_vector_parameter_value(mi_willow, "CustomAutumnTint", unreal.LinearColor(1.62, 1.20, 0.24, 1.0))
+    MEL.set_material_instance_vector_parameter_value(mi_willow, "FoliageAlbedoTint", unreal.LinearColor(0.86, 0.84, 0.72, 1.0))
     for p, t in (
         ("LeafAlbedo", "/Game/Environment/Assets/Foliage/T_Leaf_Willow_D"),
         ("LeafNormal", "/Game/Environment/Assets/Foliage/T_Leaf_Willow_N"),
@@ -4044,30 +4232,34 @@ def build_and_assign_material_instances(
             foliage_mat=mi_willow,
         )
 
-    # ART-006: Opaque 3D Geometry Grass Tufts bound to M_MurimGrass (BLEND_Opaque, RVT root normal & albedo blend!)
+    # ART-006: Opaque 3D Geometry Grass Tufts bound to M_MurimGrass (BLEND_Opaque, PD-03 RvtRoot=0.92 -> RvtTip=0.38!)
     def _make_opaque_grass_mi(
         mi_name: str,
         wind_mul: float,
         root_tint: Tuple[float, float, float, float],
         tip_tint: Tuple[float, float, float, float],
+        blade_height_cm: float,
         sink_cm: float,
         fade_start_cm: float,
         fade_end_cm: float,
-        rvt_alb_w: float = 0.85,
-        rvt_nrm_w: float = 0.78,
+        rvt_root_w: float = 0.92,
+        rvt_tip_w: float = 0.38,
     ):
         mi = _create_mi("/Game/Environment/Assets/Foliage", mi_name, m_grass)
         MEL.clear_all_material_instance_parameters(mi)
         MEL.set_material_instance_vector_parameter_value(mi, "GrassBladeRootTint", unreal.LinearColor(*root_tint))
         MEL.set_material_instance_vector_parameter_value(mi, "GrassBladeTipTint", unreal.LinearColor(*tip_tint))
         for k, v in (
-            ("RvtAlbedoBlendWeight", rvt_alb_w),
-            ("RvtNormalBlendWeight", rvt_nrm_w),
+            ("RvtRootBlendWeight", rvt_root_w),
+            ("RvtTipBlendWeight", rvt_tip_w),
+            ("BladeHeightCm", blade_height_cm),
+            ("RvtAlbedoBlendWeight", rvt_root_w),
+            ("RvtNormalBlendWeight", 0.88),
             ("WindSwayAmplitudeMultiplier", wind_mul),
             ("GrassFadeSinkCm", sink_cm),
             ("GrassFadeStartCm", fade_start_cm),
             ("GrassFadeEndCm", fade_end_cm),
-            ("SubsurfaceStrength", 0.64),
+            ("SubsurfaceStrength", 0.56),
         ):
             MEL.set_material_instance_scalar_parameter_value(mi, k, float(v))
         MEL.update_material_instance(mi)
@@ -4076,28 +4268,31 @@ def build_and_assign_material_instances(
 
     mi_grass_tall = _make_opaque_grass_mi(
         "MI_Foliage_GrassTall", 1.35,
-        root_tint=(0.14, 0.22, 0.10, 1.0), tip_tint=(0.35, 0.49, 0.21, 1.0),
-        sink_cm=78.0, fade_start_cm=16000.0, fade_end_cm=24000.0,
-        rvt_alb_w=0.88, rvt_nrm_w=0.82,
+        root_tint=(0.11, 0.18, 0.09, 1.0), tip_tint=(0.31, 0.42, 0.21, 1.0),
+        blade_height_cm=65.0, sink_cm=78.0, fade_start_cm=16000.0, fade_end_cm=24000.0,
+        rvt_root_w=0.92, rvt_tip_w=0.38,
     )
     mi_clearing_turf = _make_opaque_grass_mi(
         "MI_Foliage_ClearingTurf", 0.85,
-        root_tint=(0.16, 0.24, 0.10, 1.0), tip_tint=(0.37, 0.51, 0.22, 1.0),
-        sink_cm=42.0, fade_start_cm=15500.0, fade_end_cm=23500.0,
-        rvt_alb_w=0.90, rvt_nrm_w=0.85,
+        root_tint=(0.12, 0.19, 0.09, 1.0), tip_tint=(0.33, 0.44, 0.22, 1.0),
+        blade_height_cm=24.0, sink_cm=42.0, fade_start_cm=15500.0, fade_end_cm=23500.0,
+        rvt_root_w=0.92, rvt_tip_w=0.38,
     )
 
-    # Understory Shrubs (Masked cards on M_MurimFoliage)
+    # Understory Shrubs (Masked cards on M_MurimFoliage; PD-03 CrownAOMin=0.62, FrontLitSSSMax=0.06)
     mi_gc = _create_mi("/Game/Environment/Assets/Foliage", "MI_Foliage_Groundcover", m_foliage)
     MEL.clear_all_material_instance_parameters(mi_gc)
     for k, v in (
         ("bEvergreen", 0.0),
         ("WindSwayAmplitudeMultiplier", 1.10),
         ("BarenessResponse", 0.0),
-        ("GroundcoverBaseAOMin", 0.78),
+        ("CrownAOMin", 0.62),
+        ("FrontLitSSSMax", 0.06),
+        ("BacklitPhaseExponent", 3.0),
+        ("BacklitSSSBoost", 0.72),
         ("RoughnessMin", 0.70),
         ("RoughnessMax", 0.86),
-        ("SubsurfaceStrength", 0.50),
+        ("SubsurfaceStrength", 0.85),
         ("SnowCoverScale", 0.90),
         ("SnowSlopeBias", 0.25),
         ("bUseCustomAutumnTint", 0.0),
@@ -4107,7 +4302,7 @@ def build_and_assign_material_instances(
         ("bAquaticBob", 0.0),
     ):
         MEL.set_material_instance_scalar_parameter_value(mi_gc, k, v)
-    MEL.set_material_instance_vector_parameter_value(mi_gc, "FoliageAlbedoTint", unreal.LinearColor(0.68, 0.74, 0.56, 1.0))
+    MEL.set_material_instance_vector_parameter_value(mi_gc, "FoliageAlbedoTint", unreal.LinearColor(0.76, 0.82, 0.66, 1.0))
     for p, t in (
         ("LeafAlbedo", "/Game/Environment/Assets/Foliage/T_Groundcover_Atlas_D"),
         ("LeafNormal", "/Game/Environment/Assets/Foliage/T_Groundcover_Atlas_N"),
@@ -4117,17 +4312,20 @@ def build_and_assign_material_instances(
     MEL.update_material_instance(mi_gc)
     _save_asset(mi_gc, "/Game/Environment/Assets/Foliage/MI_Foliage_Groundcover")
 
-    # AR-P1-01 / VR-P1-03: Dedicated Bank Reed MI with muted olive-buff Day/Night & warm golden-buff Autumn (ZERO neon orange!)
+    # AR-P1-01 / VR-P1-03: Dedicated Bank Reed MI with muted olive-buff Day/Night & warm golden-buff Autumn
     mi_reed = _create_mi("/Game/Environment/Assets/Foliage", "MI_Foliage_Reed", m_foliage)
     MEL.clear_all_material_instance_parameters(mi_reed)
     for k, v in (
         ("bEvergreen", 0.0),
         ("WindSwayAmplitudeMultiplier", 1.20),
         ("BarenessResponse", 0.0),
-        ("GroundcoverBaseAOMin", 0.66),
+        ("CrownAOMin", 0.62),
+        ("FrontLitSSSMax", 0.06),
+        ("BacklitPhaseExponent", 3.0),
+        ("BacklitSSSBoost", 0.52),
         ("RoughnessMin", 0.72),
         ("RoughnessMax", 0.88),
-        ("SubsurfaceStrength", 0.24),
+        ("SubsurfaceStrength", 0.65),
         ("SnowCoverScale", 0.88),
         ("SnowSlopeBias", 0.22),
         ("bUseCustomAutumnTint", 1.0),
@@ -4137,7 +4335,7 @@ def build_and_assign_material_instances(
         ("bAquaticBob", 0.0),
     ):
         MEL.set_material_instance_scalar_parameter_value(mi_reed, k, v)
-    MEL.set_material_instance_vector_parameter_value(mi_reed, "FoliageAlbedoTint", unreal.LinearColor(0.56, 0.62, 0.46, 1.0))
+    MEL.set_material_instance_vector_parameter_value(mi_reed, "FoliageAlbedoTint", unreal.LinearColor(0.64, 0.70, 0.54, 1.0))
     MEL.set_material_instance_vector_parameter_value(mi_reed, "CustomAutumnTint", unreal.LinearColor(0.84, 0.72, 0.46, 1.0))
     for p, t in (
         ("LeafAlbedo", "/Game/Environment/Assets/Foliage/T_Groundcover_Atlas_D"),
@@ -4160,10 +4358,13 @@ def build_and_assign_material_instances(
         ("bEvergreen", 1.0),
         ("WindSwayAmplitudeMultiplier", 1.15),
         ("BarenessResponse", 0.0),
-        ("GroundcoverBaseAOMin", 0.64),
+        ("CrownAOMin", 0.62),
+        ("FrontLitSSSMax", 0.06),
+        ("BacklitPhaseExponent", 3.0),
+        ("BacklitSSSBoost", 0.70),
         ("RoughnessMin", 0.66),
         ("RoughnessMax", 0.84),
-        ("SubsurfaceStrength", 0.52),
+        ("SubsurfaceStrength", 0.85),
         ("SnowCoverScale", 0.65),
         ("SnowSlopeBias", 0.0),
         ("bUseCustomAutumnTint", 0.0),
@@ -4184,7 +4385,7 @@ def build_and_assign_material_instances(
     _save_asset(mi_wf, "/Game/Environment/Assets/Foliage/MI_Foliage_Wildflower")
     _assign_material_to_mesh("/Game/Environment/Assets/Foliage/SM_Groundcover_Wildflower_01", mi_wf)
 
-    # ART-007: Nanite Tessellated Karst Cliffs, Boulders & Scree (DisplacementScale=1.0 + Waterline wet/moss!)
+    # ART-007: Nanite Tessellated Karst Cliffs, Boulders & Scree (PD-03 de-chalked 0.92x + strata + waterline wet/moss!)
     mi_rock = _create_mi("/Game/Environment/Assets/Rocks", "MI_Rock_Mountain", m_rock)
     MEL.clear_all_material_instance_parameters(mi_rock)
     _set_static_switch(mi_rock, "bUseUV0Mode", False)
@@ -4193,13 +4394,15 @@ def build_and_assign_material_instances(
     MEL.set_material_instance_texture_parameter_value(mi_rock, "RockNormal", _load_tex("/Game/Environment/Assets/Rocks/T_Rock_Mountain_N"))
     MEL.set_material_instance_texture_parameter_value(mi_rock, "RockORM", _load_tex("/Game/Environment/Assets/Rocks/T_Rock_Mountain_ORM"))
     MEL.set_material_instance_scalar_parameter_value(mi_rock, "TriplanarScale", 0.0032)
+    MEL.set_material_instance_scalar_parameter_value(mi_rock, "RockSlopeAlbedoScale", 0.92)
+    MEL.set_material_instance_scalar_parameter_value(mi_rock, "KarstStrataContrast", 0.16)
     MEL.set_material_instance_scalar_parameter_value(mi_rock, "MossAmount", 0.42)
     MEL.set_material_instance_scalar_parameter_value(mi_rock, "RVTBlendAmount", 0.92)
     MEL.set_material_instance_scalar_parameter_value(mi_rock, "DisplacementScale", 0.70)
     MEL.set_material_instance_scalar_parameter_value(mi_rock, "WaterlineBandHeightCm", 125.0)
     MEL.set_material_instance_scalar_parameter_value(mi_rock, "WaterlineCapillaryStrength", 1.0)
     MEL.set_material_instance_scalar_parameter_value(mi_rock, "WaterlineMossStrength", 0.95)
-    MEL.set_material_instance_vector_parameter_value(mi_rock, "RockTint", unreal.LinearColor(0.85, 0.83, 0.79, 1.0))
+    MEL.set_material_instance_vector_parameter_value(mi_rock, "RockTint", unreal.LinearColor(0.94, 0.92, 0.88, 1.0))
     MEL.update_material_instance(mi_rock)
     _save_asset(mi_rock, "/Game/Environment/Assets/Rocks/MI_Rock_Mountain")
     for rname in (
@@ -4219,10 +4422,13 @@ def build_and_assign_material_instances(
         ("bEvergreen", 1.0),
         ("WindSwayAmplitudeMultiplier", 0.65),
         ("BarenessResponse", 0.0),
-        ("GroundcoverBaseAOMin", 0.72),
+        ("CrownAOMin", 0.62),
+        ("FrontLitSSSMax", 0.06),
+        ("BacklitPhaseExponent", 3.0),
+        ("BacklitSSSBoost", 0.56),
         ("RoughnessMin", 0.62),
         ("RoughnessMax", 0.84),
-        ("SubsurfaceStrength", 0.24),
+        ("SubsurfaceStrength", 0.65),
         ("SnowCoverScale", 0.85),
         ("SnowSlopeBias", 0.16),
         ("bUseCustomAutumnTint", 0.0),
@@ -4232,7 +4438,7 @@ def build_and_assign_material_instances(
         ("bAquaticBob", 0.0),
     ):
         MEL.set_material_instance_scalar_parameter_value(mi_fern, k, v)
-    MEL.set_material_instance_vector_parameter_value(mi_fern, "FoliageAlbedoTint", unreal.LinearColor(0.42, 0.56, 0.30, 1.0))
+    MEL.set_material_instance_vector_parameter_value(mi_fern, "FoliageAlbedoTint", unreal.LinearColor(0.50, 0.62, 0.36, 1.0))
     for p, t in (
         ("LeafAlbedo", "/Game/Environment/Assets/Debris/T_Woodland_Debris_D"),
         ("LeafNormal", "/Game/Environment/Assets/Debris/T_Woodland_Debris_N"),
@@ -4266,8 +4472,8 @@ def build_and_assign_material_instances(
         ("LeafORM", "/Game/Environment/Assets/Aquatic/T_Aquatic_Flora_ORM"),
     )
     for mi_name, mesh_name, wind_mul, aq_bob, aq_tint, aq_aut_tint, aq_rmin, aq_rmax, aq_sss in (
-        ("MI_Aquatic_WaterLily", "SM_Aquatic_WaterLily_01", 0.35, 1.0, (0.86, 0.92, 0.84, 1.0), (1.92, 1.08, 0.20, 1.0), 0.32, 0.56, 0.42),
-        ("MI_Aquatic_SubmergedRush", "SM_Aquatic_SubmergedRush_01", 0.70, 0.0, (0.50, 0.64, 0.42, 1.0), (1.35, 1.02, 0.34, 1.0), 0.56, 0.78, 0.22),
+        ("MI_Aquatic_WaterLily", "SM_Aquatic_WaterLily_01", 0.35, 1.0, (0.86, 0.92, 0.84, 1.0), (1.92, 1.08, 0.20, 1.0), 0.32, 0.56, 0.80),
+        ("MI_Aquatic_SubmergedRush", "SM_Aquatic_SubmergedRush_01", 0.70, 0.0, (0.54, 0.66, 0.46, 1.0), (1.35, 1.02, 0.34, 1.0), 0.56, 0.78, 0.55),
     ):
         mi_aq = _create_mi("/Game/Environment/Assets/Aquatic", mi_name, m_foliage)
         MEL.clear_all_material_instance_parameters(mi_aq)
@@ -4275,7 +4481,10 @@ def build_and_assign_material_instances(
             ("bEvergreen", 1.0),
             ("WindSwayAmplitudeMultiplier", wind_mul),
             ("BarenessResponse", 0.0),
-            ("GroundcoverBaseAOMin", 0.78),
+            ("CrownAOMin", 0.62),
+            ("FrontLitSSSMax", 0.06),
+            ("BacklitPhaseExponent", 3.0),
+            ("BacklitSSSBoost", 0.62),
             ("RoughnessMin", aq_rmin),
             ("RoughnessMax", aq_rmax),
             ("SubsurfaceStrength", aq_sss),
@@ -4296,7 +4505,7 @@ def build_and_assign_material_instances(
         _save_asset(mi_aq, f"/Game/Environment/Assets/Aquatic/{mi_name}")
         _assign_material_to_mesh(f"/Game/Environment/Assets/Aquatic/{mesh_name}", mi_aq)
 
-    unreal.log("[ARCH-005] Built and assigned all v0.1.4 Substrate Material Instances (M_MurimBark, M_MurimFoliage, M_MurimGrass, M_MurimRock) to all 30 StaticMeshes.")
+    unreal.log(f"[ARCH-004] Built and assigned all v0.1.5 Substrate Material Instances (include_vfx={include_vfx}).")
 
 
 # ---------------------------------------------------------------------------
@@ -4423,9 +4632,151 @@ def audit_material_invariants() -> None:
                         violations.append(f"PA-03 VIOLATION: MaterialExpressionVertexInterpolator in {clean_path}")
     if violations:
         for v in violations:
-            unreal.log_error(f"[ARCH-003] {v}")
+            unreal.log_error(f"[ARCH-004] {v}")
         raise RuntimeError(f"Material invariant audit failed with {len(violations)} violation(s).")
-    unreal.log(f"[ARCH-003] AUDIT PASS: {checked} Materials/Functions verified (0 MaterialExpressionTime, 0 Landscape/Weather VertexInterpolator).")
+    unreal.log(f"[ARCH-004] AUDIT PASS: {checked} Materials/Functions verified (0 MaterialExpressionTime, 0 Landscape/Weather VertexInterpolator).")
+
+
+def _get_material_scalar_default(mat: unreal.Material, param_name: str) -> Optional[float]:
+    """Read a default ScalarParameter value from a UMaterial via expression scan."""
+    for expr in _iter_asset_expressions(mat):
+        if isinstance(expr, unreal.MaterialExpressionScalarParameter):
+            if str(expr.get_editor_property("parameter_name")) == param_name:
+                return float(expr.get_editor_property("default_value"))
+    return None
+
+
+def _get_mi_scalar(mi: unreal.MaterialInstanceConstant, param_name: str) -> Optional[float]:
+    """Read an effective ScalarParameter value from a UMaterialInstanceConstant (override or parent default)."""
+    try:
+        overrides = mi.get_editor_property("scalar_parameter_values")
+        for ov in overrides:
+            pinfo = ov.get_editor_property("parameter_info")
+            if str(pinfo.get_editor_property("name")) == param_name:
+                return float(ov.get_editor_property("parameter_value"))
+    except Exception:  # noqa: BLE001
+        pass
+    parent = mi.get_editor_property("parent")
+    if isinstance(parent, unreal.Material):
+        return _get_material_scalar_default(parent, param_name)
+    if isinstance(parent, unreal.MaterialInstanceConstant):
+        return _get_mi_scalar(parent, param_name)
+    return None
+
+
+def audit_v015_pd03_parameters() -> None:
+    """Verify every v0.1.5 ARCH-004 / PD-03 / DEC-075 scalar parameter & shader/sampler budget verbatim (T-ENG-16 & T-ENG-20)."""
+    errors: List[str] = []
+
+    def _check_mat_scalar(mat_path: str, param: str, expected: float, tol: float = 1e-3, op: str = "==") -> None:
+        asset = EAL.load_asset(mat_path)
+        if asset is None:
+            errors.append(f"MISSING ASSET: {mat_path}")
+            return
+        if isinstance(asset, unreal.Material):
+            val = _get_material_scalar_default(asset, param)
+        elif isinstance(asset, unreal.MaterialInstanceConstant):
+            val = _get_mi_scalar(asset, param)
+        else:
+            errors.append(f"UNEXPECTED ASSET TYPE for {mat_path}: {type(asset)}")
+            return
+        if val is None:
+            errors.append(f"MISSING SCALAR PARAM: {mat_path}.{param}")
+            return
+        ok = False
+        if op == "==":
+            ok = abs(val - expected) <= tol
+        elif op == "<=":
+            ok = val <= expected + tol
+        elif op == ">=":
+            ok = val >= expected - tol
+        status = "PASS" if ok else "FAIL"
+        unreal.log(f"[ARCH-004] PARAM_AUDIT {status}: {mat_path}.{param} = {val:.4f} (expected {op} {expected:.4f})")
+        if not ok:
+            errors.append(f"PARAM_AUDIT FAIL: {mat_path}.{param} = {val:.4f} (expected {op} {expected:.4f})")
+
+    # 1. Master Material compiled shader & hardware sampler budgets
+    budget_specs = (
+        ("/Game/Core/M_MurimFoliage", 255, 8),
+        ("/Game/Core/M_MurimWater", 290, 9),
+        ("/Game/Core/M_MurimLandscape", None, 14),
+        ("/Game/Core/M_MurimRock", 265, 9),
+        ("/Game/Core/M_MurimGrass", 185, 6),
+    )
+    for m_path, max_ps, max_samp in budget_specs:
+        m_obj = EAL.load_asset(m_path)
+        if m_obj is None:
+            errors.append(f"MISSING MASTER MATERIAL: {m_path}")
+            continue
+        try:
+            _log_material_stats(m_obj, m_path, max_ps=max_ps, max_samplers=max_samp)
+        except Exception as exc:  # noqa: BLE001
+            errors.append(str(exc))
+
+    # 2. M_MurimGrass BLEND_Opaque contract
+    m_grass = EAL.load_asset("/Game/Core/M_MurimGrass")
+    if m_grass is None or m_grass.get_editor_property("blend_mode") != unreal.BlendMode.BLEND_OPAQUE:
+        errors.append("M_MurimGrass blend_mode is not BLEND_OPAQUE!")
+    else:
+        unreal.log("[ARCH-004] PARAM_AUDIT PASS: /Game/Core/M_MurimGrass.blend_mode == BLEND_OPAQUE")
+
+    # 3. Foliage master + instances (CrownAOMin, FrontLitSSSMax <= 0.08, BacklitPhaseExponent, BacklitSSSBoost)
+    _check_mat_scalar("/Game/Core/M_MurimFoliage", "CrownAOMin", 0.44)
+    _check_mat_scalar("/Game/Core/M_MurimFoliage", "FrontLitSSSMax", 0.06)
+    _check_mat_scalar("/Game/Core/M_MurimFoliage", "BacklitPhaseExponent", 3.0)
+    _check_mat_scalar("/Game/Core/M_MurimFoliage", "BacklitSSSBoost", 0.78)
+    for mi_p, ao_exp, sss_exp in (
+        ("/Game/Environment/Assets/Foliage/MI_Foliage_Deciduous", 0.44, 0.06),
+        ("/Game/Environment/Assets/Foliage/MI_Foliage_Willow", 0.46, 0.06),
+        ("/Game/Environment/Assets/Foliage/MI_Foliage_Pine", 0.40, 0.06),
+        ("/Game/Environment/Assets/Foliage/MI_Foliage_Bamboo", 0.48, 0.08),
+        ("/Game/Environment/Assets/Foliage/MI_Foliage_Groundcover", 0.62, 0.06),
+    ):
+        _check_mat_scalar(mi_p, "CrownAOMin", ao_exp)
+        _check_mat_scalar(mi_p, "FrontLitSSSMax", sss_exp)
+        _check_mat_scalar(mi_p, "FrontLitSSSMax", 0.08, op="<=")
+
+    # 4. Water master + stream MI (WaterBaseSpecular >= 0.45, roughness, wet riverbed, wakes)
+    for w_path in ("/Game/Core/M_MurimWater", "/Game/Environment/Assets/Water/MI_Water_Stream"):
+        _check_mat_scalar(w_path, "WaterBaseSpecular", 0.48)
+        _check_mat_scalar(w_path, "WaterBaseSpecular", 0.45, op=">=")
+        _check_mat_scalar(w_path, "NearRoughness", 0.035)
+        _check_mat_scalar(w_path, "FarDistanceRoughness", 0.175)
+        _check_mat_scalar(w_path, "WetRiverbedDarkenShallow", 0.44)
+        _check_mat_scalar(w_path, "WetRiverbedDarkenDeep", 0.24)
+        _check_mat_scalar(w_path, "WakeUpstreamBowCm", 45.0)
+        _check_mat_scalar(w_path, "WakeDownstreamTrailCm", 165.0)
+
+    # 5. Landscape + Rock + HorizonRidge (RockSlopeAlbedoScale <= 0.96, Cavity/Flow/Talus/Meadow/Strata/Horizon)
+    _check_mat_scalar("/Game/Core/M_MurimLandscape", "RockSlopeAlbedoScale", 0.92)
+    _check_mat_scalar("/Game/Core/M_MurimLandscape", "RockSlopeAlbedoScale", 0.96, op="<=")
+    _check_mat_scalar("/Game/Core/M_MurimLandscape", "KarstStrataContrast", 0.16)
+    _check_mat_scalar("/Game/Core/M_MurimLandscape", "CavityAOStrength", 0.42)
+    _check_mat_scalar("/Game/Core/M_MurimLandscape", "FlowGullyDarken", 0.24)
+    _check_mat_scalar("/Game/Core/M_MurimLandscape", "TalusScreeBlend", 0.65)
+    _check_mat_scalar("/Game/Core/M_MurimLandscape", "MeadowMacroVariation", 0.09)
+    for r_path in ("/Game/Core/M_MurimRock", "/Game/Environment/Assets/Rocks/MI_Rock_Mountain"):
+        _check_mat_scalar(r_path, "RockSlopeAlbedoScale", 0.92)
+        _check_mat_scalar(r_path, "RockSlopeAlbedoScale", 0.96, op="<=")
+        _check_mat_scalar(r_path, "KarstStrataContrast", 0.16)
+    _check_mat_scalar("/Game/Environment/Assets/Ground/MI_HorizonRidge", "HorizonNormalStrength", 1.65)
+    _check_mat_scalar("/Game/Environment/Assets/Ground/MI_HorizonRidge", "RockSlopeAlbedoScale", 0.92)
+
+    # 6. Grass master + MIs (RvtRootBlendWeight == 0.92, RvtTipBlendWeight == 0.38 <= 0.42)
+    for g_path in (
+        "/Game/Core/M_MurimGrass",
+        "/Game/Environment/Assets/Foliage/MI_Foliage_GrassTall",
+        "/Game/Environment/Assets/Foliage/MI_Foliage_ClearingTurf",
+    ):
+        _check_mat_scalar(g_path, "RvtRootBlendWeight", 0.92)
+        _check_mat_scalar(g_path, "RvtTipBlendWeight", 0.38)
+        _check_mat_scalar(g_path, "RvtTipBlendWeight", 0.42, op="<=")
+
+    if errors:
+        for e in errors:
+            unreal.log_error(f"[ARCH-004] {e}")
+        raise RuntimeError(f"v0.1.5 PD-03 parameter & budget audit failed with {len(errors)} error(s).")
+    unreal.log("[ARCH-004] PD-03 AUDIT PASS: All v0.1.5 scalar parameters & shader/sampler ceilings verified!")
 
 
 # ---------------------------------------------------------------------------
@@ -4443,11 +4794,12 @@ def _set_mpc_state(world: unreal.World, mpc: unreal.MaterialParameterCollection,
 
 
 def _build_gbuffer_pp_materials() -> Dict[str, unreal.Material]:
-    """Create transient MD_POST_PROCESS materials sampling GBuffer BaseColor, Roughness, WorldNormal & SubsurfaceColor."""
+    """Create transient MD_POST_PROCESS materials sampling GBuffer BaseColor, Roughness, WorldNormal, AO & SubsurfaceColor."""
     specs = (
         ("basecolor", "PPI_BASE_COLOR", "raw"),
         ("roughness", "PPI_ROUGHNESS", "gray_r"),
         ("worldnormal", "PPI_WORLD_NORMAL", "normal_remap"),
+        ("ao", "PPI_AMBIENT_OCCLUSION", "gray_r"),
         ("subsurface", "PPI_SUBSURFACE_COLOR", "raw"),
     )
     out: Dict[str, unreal.Material] = {}
@@ -4539,7 +4891,7 @@ def render_lookdev_previews(water_only: bool = False) -> None:
             ("/Game/Core/M_MurimLandscape", 280, 14),
             ("/Game/Core/M_MurimWater", 290, 9),
             ("/Game/Core/M_MurimBark", 190, 6),
-            ("/Game/Core/M_MurimFoliage", 245, 8),
+            ("/Game/Core/M_MurimFoliage", 255, 8),
             ("/Game/Core/M_MurimGrass", 185, 6),
             ("/Game/Core/M_MurimRock", 265, 9),
             ("/Game/Core/M_MurimSkyCloud", None, 12),
@@ -4614,58 +4966,8 @@ def render_lookdev_previews(water_only: bool = False) -> None:
         unreal.SystemLibrary.execute_console_command(world, cvar_cmd)
     gbuf_mats = _build_gbuffer_pp_materials()
 
-    # Warm up key _D, _N, _ORM, and VFX textures so all 4-octave normals & horizon-AO render at full Mip 0!
-    warmup_pbr_stems = [
-        "/Game/Environment/Assets/Foliage/T_Bark_Deciduous",
-        "/Game/Environment/Assets/Foliage/T_Leaf_Deciduous",
-        "/Game/Environment/Assets/Foliage/T_Bark_Pine",
-        "/Game/Environment/Assets/Foliage/T_Leaf_Pine",
-        "/Game/Environment/Assets/Foliage/T_Bark_Willow",
-        "/Game/Environment/Assets/Foliage/T_Leaf_Willow",
-        "/Game/Environment/Assets/Foliage/T_Bark_Bamboo",
-        "/Game/Environment/Assets/Foliage/T_Leaf_Bamboo",
-        "/Game/Environment/Assets/Foliage/T_Wildflower_Atlas",
-        "/Game/Environment/Assets/Foliage/T_Groundcover_Atlas",
-        "/Game/Environment/Assets/Rocks/T_Rock_Mountain",
-        "/Game/Environment/Assets/Ground/T_Ground_Meadow",
-        "/Game/Environment/Assets/Ground/T_Ground_Bench",
-        "/Game/Environment/Assets/Ground/T_Ground_Rock",
-        "/Game/Environment/Assets/Ground/T_Ground_Woodland",
-        "/Game/Environment/Assets/Ground/T_Ground_Streambed",
-        "/Game/Environment/Assets/Debris/T_Woodland_Debris",
-        "/Game/Environment/Assets/Aquatic/T_Aquatic_Flora",
-    ]
-    warmup_textures: List[str] = []
-    for stem in warmup_pbr_stems:
-        warmup_textures.extend((f"{stem}_D", f"{stem}_N", f"{stem}_ORM"))
-    warmup_textures.extend(
-        [
-            "/Game/Environment/Assets/Water/T_Water_Flow_N",
-            "/Game/Environment/Assets/Water/T_Water_RippleDetail_N",
-            "/Game/Environment/Assets/Water/T_Water_BoulderFoam_D",
-            "/Game/Environment/Assets/Water/T_Water_FlowMap",
-            "/Game/Core/T_Weather_SnowBreakup_ORM",
-            "/Game/Core/T_Weather_PuddleNoise_ORM",
-            "/Game/Core/T_Weather_SnowSparkle_N",
-            "/Game/VFX/T_VFX_MistWisp_D",
-            "/Game/VFX/T_VFX_RainStreak_D",
-            "/Game/VFX/T_VFX_Snowflake_D",
-            "/Game/VFX/T_VFX_AutumnLeaf_D",
-            "/Game/VFX/T_VFX_BlossomPetal_D",
-            "/Game/VFX/T_VFX_SunlitMote_D",
-            "/Game/VFX/T_VFX_FireflyGlow_D",
-            "/Game/VFX/T_VFX_WindStreak_D",
-            "/Game/VFX/T_VFX_WaterRipple_N",
-            "/Game/VFX/T_VFX_RidgeCloud_D",
-        ]
-    )
-    for tp in warmup_textures:
-        tx = EAL.load_asset(tp)
-        if tx is not None:
-            try:
-                tx.set_editor_property("never_stream", True)
-            except Exception:  # noqa: BLE001
-                pass
+    # Note: r.TextureStreaming 0 forces full Mip 0 at runtime across all textures with ZERO asset dirtying
+    # (never mutate never_stream on /Game/VFX/ or /Game/Environment/ packages during preview capture!).
 
     # Base lighting rig
     sun = eas.spawn_actor_from_class(unreal.DirectionalLight, unreal.Vector(0, 0, 500), unreal.Rotator(roll=0.0, pitch=-38.0, yaw=-35.0))
@@ -5063,11 +5365,403 @@ def stitch_diagnostic_sheets(water_only: bool = False) -> int:
     return 0
 
 
+# ---------------------------------------------------------------------------
+# 14. v0.1.5 ARCH-004 PD-03 Daytime Render Checkpoint (Lit + BaseColor/Roughness/AO)
+# ---------------------------------------------------------------------------
+
+def render_pd03_daytime_preview() -> None:
+    """Capture Summer Clear Midday Lit + BaseColor/Roughness/AO GBuffer swatches into gitignored
+    Saved/Previews/Materials/_raw_pd03/ for PD03-daytime-foliage-water-karst.png.
+    Strictly read-only on Content/ (ZERO /Game/VFX/, /Game/UI/, or /Game/Maps/ writes or flag changes!).
+    """
+    raw_dir = REPO_ROOT / "Saved" / "Previews" / "Materials" / "_raw_pd03"
+    raw_dir.mkdir(parents=True, exist_ok=True)
+
+    # Audit real GPU-compiled stats + all v0.1.5 PD-03 scalar parameters first
+    audit_v015_pd03_parameters()
+
+    # Synchronously pre-compile MIs used in PD-03 swatches so zero WorldGridMaterial fallbacks occur
+    for mi_path in (
+        "/Game/Environment/Assets/Water/MI_Water_Stream",
+        "/Game/Environment/Assets/Rocks/MI_Rock_Mountain",
+        "/Game/Environment/Assets/Ground/MI_HorizonRidge",
+        "/Game/Environment/Assets/Foliage/MI_Bark_Deciduous",
+        "/Game/Environment/Assets/Foliage/MI_Bark_Pine",
+        "/Game/Environment/Assets/Foliage/MI_Bark_Bamboo",
+        "/Game/Environment/Assets/Foliage/MI_Bark_Willow",
+        "/Game/Environment/Assets/Foliage/MI_Foliage_Deciduous",
+        "/Game/Environment/Assets/Foliage/MI_Foliage_Pine",
+        "/Game/Environment/Assets/Foliage/MI_Foliage_Willow",
+        "/Game/Environment/Assets/Foliage/MI_Foliage_Bamboo",
+        "/Game/Environment/Assets/Foliage/MI_Foliage_GrassTall",
+        "/Game/Environment/Assets/Foliage/MI_Foliage_ClearingTurf",
+    ):
+        mi_obj = EAL.load_asset(mi_path)
+        if mi_obj is not None:
+            try:
+                MEL.get_statistics(mi_obj)
+            except Exception:  # noqa: BLE001
+                pass
+
+    level_sub = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
+    level_sub.load_level("/Engine/Maps/Templates/Template_Default")
+    world = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world()
+    eas = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
+    for existing_a in list(eas.get_all_level_actors()):
+        try:
+            eas.destroy_actor(existing_a)
+        except Exception:  # noqa: BLE001
+            pass
+
+    mpc = EAL.load_asset(MPC_PATH)
+    plane_mesh = EAL.load_asset("/Engine/BasicShapes/Plane")
+    if not mpc or not plane_mesh:
+        raise RuntimeError("PD-03 preview prerequisites missing (MPC or /Engine/BasicShapes/Plane).")
+
+    # Force runtime Mip 0 via r.TextureStreaming 0 + in-memory never_stream on Environment preview textures ONLY
+    # (STRICTLY ZERO /Game/VFX/ or /Game/UI/ touches and ZERO package saves!).
+    for cvar_cmd in (
+        "r.TextureStreaming 0",
+        "r.AntiAliasingMethod 2",
+        "r.TSR.History.ScreenPercentage 100",
+        "r.Lumen.DiffuseIndirect.Allow 1",
+    ):
+        unreal.SystemLibrary.execute_console_command(world, cvar_cmd)
+    for env_stem in (
+        "/Game/Environment/Assets/Foliage/T_Bark_Deciduous",
+        "/Game/Environment/Assets/Foliage/T_Leaf_Deciduous",
+        "/Game/Environment/Assets/Foliage/T_Bark_Pine",
+        "/Game/Environment/Assets/Foliage/T_Leaf_Pine",
+        "/Game/Environment/Assets/Foliage/T_Bark_Willow",
+        "/Game/Environment/Assets/Foliage/T_Leaf_Willow",
+        "/Game/Environment/Assets/Foliage/T_Bark_Bamboo",
+        "/Game/Environment/Assets/Foliage/T_Leaf_Bamboo",
+        "/Game/Environment/Assets/Rocks/T_Rock_Mountain",
+        "/Game/Environment/Assets/Ground/T_Ground_Meadow",
+        "/Game/Environment/Assets/Ground/T_Ground_Rock",
+        "/Game/Environment/Assets/Ground/T_Ground_Streambed",
+    ):
+        for suf in ("_D", "_N", "_ORM"):
+            tx = EAL.load_asset(f"{env_stem}{suf}")
+            if tx is not None:
+                try:
+                    tx.set_editor_property("never_stream", True)
+                except Exception:  # noqa: BLE001
+                    pass
+    gbuf_mats = _build_gbuffer_pp_materials()
+
+    # Transient preview ground materials (never saved) for meadow, streambed cobbles, and Cavity/Flow/Talus karst slope
+    def _make_simple_ground_mat(name: str, tex_stem: str, tile_scale: float, albedo_scale: float = 1.0) -> unreal.Material:
+        m = unreal.new_object(unreal.Material, name=name)
+        _clear_material_expressions(m)
+        m.set_editor_property("blend_mode", unreal.BlendMode.BLEND_OPAQUE)
+        m.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_DEFAULT_LIT)
+        uv = _mul(m, _node(m, unreal.MaterialExpressionTextureCoordinate, -640, 0), "", _const(m, tile_scale, -640, 100), "", -480, 0)
+        sd = _tex_sample(m, _load_tex(f"{tex_stem}_D"), unreal.MaterialSamplerType.SAMPLERTYPE_COLOR, clamp=False, x=-280, y=-140)
+        sn = _tex_sample(m, _load_tex(f"{tex_stem}_N"), unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL, clamp=False, x=-280, y=40)
+        so = _tex_sample(m, _load_tex(f"{tex_stem}_ORM"), unreal.MaterialSamplerType.SAMPLERTYPE_MASKS, clamp=False, x=-280, y=220)
+        MEL.connect_material_expressions(uv, "", sd, "UVs")
+        MEL.connect_material_expressions(uv, "", sn, "UVs")
+        MEL.connect_material_expressions(uv, "", so, "UVs")
+        bc = _mul(m, sd, "RGB", _const(m, albedo_scale, -80, -80), "", 40, -140)
+        MEL.connect_material_property(bc, "", unreal.MaterialProperty.MP_BASE_COLOR)
+        MEL.connect_material_property(sn, "RGB", unreal.MaterialProperty.MP_NORMAL)
+        MEL.connect_material_property(so, "G", unreal.MaterialProperty.MP_ROUGHNESS)
+        MEL.connect_material_property(so, "R", unreal.MaterialProperty.MP_AMBIENT_OCCLUSION)
+        MEL.recompile_material(m)
+        _ = MEL.get_statistics(m)
+        return m
+
+    def _make_karst_mask_swatch_mat() -> unreal.Material:
+        """Transient preview material verifying T_HomeValley_Mask_{Cavity,Flow,Talus} + de-chalked 0.92x karst strata."""
+        m = unreal.new_object(unreal.Material, name="M_PrevPD03_KarstMasks")
+        _clear_material_expressions(m)
+        m.set_editor_property("blend_mode", unreal.BlendMode.BLEND_OPAQUE)
+        m.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_DEFAULT_LIT)
+        uv0 = _node(m, unreal.MaterialExpressionTextureCoordinate, -860, 0)
+        uv_tile = _mul(m, uv0, "", _const(m, 5.0, -860, 100), "", -680, 0)
+        sd = _tex_sample(m, _load_tex("/Game/Environment/Assets/Ground/T_Ground_Rock_D"), unreal.MaterialSamplerType.SAMPLERTYPE_COLOR, clamp=False, x=-420, y=-220)
+        sn = _tex_sample(m, _load_tex("/Game/Environment/Assets/Ground/T_Ground_Rock_N"), unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL, clamp=False, x=-420, y=-20)
+        so = _tex_sample(m, _load_tex("/Game/Environment/Assets/Ground/T_Ground_Rock_ORM"), unreal.MaterialSamplerType.SAMPLERTYPE_MASKS, clamp=False, x=-420, y=180)
+        MEL.connect_material_expressions(uv_tile, "", sd, "UVs")
+        MEL.connect_material_expressions(uv_tile, "", sn, "UVs")
+        MEL.connect_material_expressions(uv_tile, "", so, "UVs")
+
+        # Sample a representative terrain crop [0.25..0.75] of Cavity, Flow, Talus masks (Linear Grayscale!)
+        uv_crop = _add(m, _mul(m, uv0, "", _const(m, 0.45, -720, 360), "", -580, 360), "", _const2(m, 0.28, 0.28, -580, 440), "", -460, 380)
+        s_cav = _tex_sample(m, _load_tex("/Game/Environment/Assets/Ground/T_HomeValley_Mask_Cavity"), unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_GRAYSCALE, clamp=True, x=-280, y=340)
+        s_flow = _tex_sample(m, _load_tex("/Game/Environment/Assets/Ground/T_HomeValley_Mask_Flow"), unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_GRAYSCALE, clamp=True, x=-280, y=500)
+        s_tal = _tex_sample(m, _load_tex("/Game/Environment/Assets/Ground/T_HomeValley_Mask_Talus"), unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_GRAYSCALE, clamp=True, x=-280, y=660)
+        MEL.connect_material_expressions(uv_crop, "", s_cav, "UVs")
+        MEL.connect_material_expressions(uv_crop, "", s_flow, "UVs")
+        MEL.connect_material_expressions(uv_crop, "", s_tal, "UVs")
+
+        wpos_z = _mask(m, _node(m, unreal.MaterialExpressionWorldPosition, -420, -380), "", b=True, x=-240, y=-380)
+        strata_a = _node(m, unreal.MaterialExpressionSine, -60, -400)
+        MEL.connect_material_expressions(_mul(m, wpos_z, "", _const(m, 1.0 / 320.0, -200, -340), "", -120, -400), "", strata_a, "")
+        strata_mod = _add(m, _const(m, 0.92, -60, -310), "", _mul(m, strata_a, "", _const(m, 0.14, -60, -250), "", 40, -360), "", 140, -340)
+
+        rock_bc = _mul(m, _mul(m, sd, "RGB", _const(m, 0.92, -160, -180), "", -40, -220), "", strata_mod, "", 160, -220)
+        flow_mul = _sub(m, _const(m, 1.0, 20, 480), "", _mul(m, s_flow, "R", _const(m, 0.24, 20, 540), "", 120, 500), "", 220, 480)
+        rock_flow = _mul(m, rock_bc, "", flow_mul, "", 320, -160)
+        talus_col = _const3(m, 0.24, 0.23, 0.20, 180, 620)
+        final_bc = _lerp(m, rock_flow, "", talus_col, "", _mul(m, s_tal, "R", _const(m, 0.65, 180, 700), "", 280, 660), "", 440, -120)
+
+        cav_ao = _lerp(m, _const(m, 0.58, 20, 320), "", _const(m, 1.04, 20, 380), "", s_cav, "R", 180, 340)
+        final_ao = _sat(m, _mul(m, so, "R", cav_ao, "", 320, 260), "", 440, 260)
+        final_rough = _sat(m, _sub(m, so, "G", _mul(m, s_flow, "R", _const(m, 0.14, 140, 420), "", 260, 420), "", 380, 380), "", 480, 380)
+
+        MEL.connect_material_property(final_bc, "", unreal.MaterialProperty.MP_BASE_COLOR)
+        MEL.connect_material_property(sn, "RGB", unreal.MaterialProperty.MP_NORMAL)
+        MEL.connect_material_property(final_rough, "", unreal.MaterialProperty.MP_ROUGHNESS)
+        MEL.connect_material_property(final_ao, "", unreal.MaterialProperty.MP_AMBIENT_OCCLUSION)
+        MEL.recompile_material(m)
+        _ = MEL.get_statistics(m)
+        return m
+
+    m_meadow_prev = _make_simple_ground_mat("M_PrevPD03_Meadow", "/Game/Environment/Assets/Ground/T_Ground_Meadow", 4.5, 0.92)
+    m_cobble_prev = _make_simple_ground_mat("M_PrevPD03_Cobble", "/Game/Environment/Assets/Ground/T_Ground_Streambed", 5.5, 1.0)
+    m_karst_mask_prev = _make_karst_mask_swatch_mat()
+
+    # Summer Clear Midday Lighting Rig (matching WeatherConfig.json v0.1.5 PD-03!)
+    sun = eas.spawn_actor_from_class(unreal.DirectionalLight, unreal.Vector(0, 0, 1200), unreal.Rotator(roll=0.0, pitch=-54.0, yaw=-35.0))
+    sun_c = sun.get_component_by_class(unreal.DirectionalLightComponent)
+    sun_c.set_mobility(unreal.ComponentMobility.MOVABLE)
+    sun_c.set_intensity(9.4)
+    sun_c.set_light_color(unreal.LinearColor(1.0, 0.96, 0.90, 1.0))
+    sun_c.set_editor_property("atmosphere_sun_light", True)
+
+    eas.spawn_actor_from_class(unreal.SkyAtmosphere, unreal.Vector(0, 0, 0), unreal.Rotator(roll=0.0, pitch=0.0, yaw=0.0))
+    sky_l = eas.spawn_actor_from_class(unreal.SkyLight, unreal.Vector(0, 0, 600), unreal.Rotator(roll=0.0, pitch=0.0, yaw=0.0))
+    sky_c = sky_l.get_component_by_class(unreal.SkyLightComponent)
+    sky_c.set_mobility(unreal.ComponentMobility.MOVABLE)
+    sky_c.set_intensity(1.25)
+    sky_c.set_light_color(unreal.LinearColor(0.84, 0.90, 0.98, 1.0))
+    sky_c.set_editor_property("real_time_capture", True)
+
+    ppv = eas.spawn_actor_from_class(unreal.PostProcessVolume, unreal.Vector(0, 0, 0), unreal.Rotator(roll=0.0, pitch=0.0, yaw=0.0))
+    ppv.set_editor_property("unbound", True)
+    pps = ppv.get_editor_property("settings")
+    pps.set_editor_property("override_auto_exposure_min_brightness", True)
+    pps.set_editor_property("auto_exposure_min_brightness", 1.0)
+    pps.set_editor_property("override_auto_exposure_max_brightness", True)
+    pps.set_editor_property("auto_exposure_max_brightness", 1.0)
+    ppv.set_editor_property("settings", pps)
+
+    rt = unreal.RenderingLibrary.create_render_target2d(world, 1280, 720, unreal.TextureRenderTargetFormat.RTF_RGBA8_SRGB)
+    cap_actor = eas.spawn_actor_from_class(unreal.SceneCapture2D, unreal.Vector(-900, 0, 480), unreal.Rotator(roll=0.0, pitch=-22.0, yaw=0.0))
+    cap = cap_actor.capture_component2d
+    _configure_preview_capture(cap, rt, fov=45.0)
+
+    def _capture_quad(prefix: str, cam_loc: Tuple[float, float, float], look_at: Tuple[float, float, float], fov: float = 45.0) -> None:
+        loc = unreal.Vector(*cam_loc)
+        tgt = unreal.Vector(*look_at)
+        rot = unreal.MathLibrary.find_look_at_rotation(loc, tgt)
+        cap_actor.set_actor_location_and_rotation(loc, rot, False, False)
+        cap.fov_angle = fov
+        # 1. Lit Summer Clear Midday (settle Lumen + TSR + Mip 0 across 6 frames)
+        _apply_pp_blendable(cap, None)
+        sky_c.recapture_sky()
+        for _ in range(6):
+            cap.capture_scene()
+        unreal.RenderingLibrary.export_render_target(world, rt, str(raw_dir), f"{prefix}_lit.png")
+        # 2. GBuffer BaseColor
+        cap.capture_source = unreal.SceneCaptureSource.SCS_BASE_COLOR
+        cap.capture_scene()
+        cap.capture_scene()
+        unreal.RenderingLibrary.export_render_target(world, rt, str(raw_dir), f"{prefix}_basecolor.png")
+        # 3. GBuffer Roughness
+        _apply_pp_blendable(cap, gbuf_mats["roughness"])
+        cap.capture_scene()
+        cap.capture_scene()
+        unreal.RenderingLibrary.export_render_target(world, rt, str(raw_dir), f"{prefix}_roughness.png")
+        _apply_pp_blendable(cap, None, prev_mat=gbuf_mats["roughness"])
+        # 4. GBuffer AO
+        _apply_pp_blendable(cap, gbuf_mats["ao"])
+        cap.capture_scene()
+        cap.capture_scene()
+        unreal.RenderingLibrary.export_render_target(world, rt, str(raw_dir), f"{prefix}_ao.png")
+        _apply_pp_blendable(cap, None, prev_mat=gbuf_mats["ao"])
+        unreal.log(f"[ARCH-004] Captured PD-03 quad ({prefix}): lit + basecolor + roughness + ao")
+
+    def _spawn_sm(mesh_path: str, loc: Tuple[float, float, float], scale: Tuple[float, float, float] = (1, 1, 1), rot: Tuple[float, float, float] = (0, 0, 0), mat_override=None):
+        a = eas.spawn_actor_from_class(unreal.StaticMeshActor, unreal.Vector(*loc), unreal.Rotator(roll=rot[0], pitch=rot[1], yaw=rot[2]))
+        a.static_mesh_component.set_mobility(unreal.ComponentMobility.MOVABLE)
+        sm = EAL.load_asset(mesh_path)
+        if sm is None:
+            raise RuntimeError(f"PD-03 preview failed to load StaticMesh: {mesh_path}")
+        a.static_mesh_component.set_static_mesh(sm)
+        a.set_actor_scale3d(unreal.Vector(*scale))
+        if mat_override is not None:
+            a.static_mesh_component.set_material(0, mat_override)
+        return a
+
+    def _clear_stage(actors: List[unreal.Actor]) -> None:
+        for a in actors:
+            if a is not None:
+                eas.destroy_actor(a)
+        actors.clear()
+
+    # Set Summer Clear Midday MPC state (Sun pointing ~54 deg up, grounded olive-jade Summer foliage tint)
+    summer_midday_scalars = {
+        "SeasonIndex": 1.0,
+        "SeasonProgress": 1.4167,
+        "SpringBlossomWeight": 0.0,
+        "WarmFloraActivity": 1.0,
+        "WarmFloraYellowing": 0.0,
+        "DeciduousBareness": 0.0,
+        "Wetness": 0.0,
+        "RainIntensity": 0.0,
+        "PuddleFill": 0.0,
+        "SnowCover": 0.0,
+        "FrostLevel": 0.0,
+        "WindTime": 2.4,
+        "WindStrength": 0.35,
+        "WindGustStrength": 0.35,
+    }
+    summer_midday_vectors = {
+        "SunDirection": (0.48, 0.34, 0.81, 0.0),
+        "MoonDirection": (-0.48, -0.34, -0.81, 0.0),
+        "SeasonalFoliageTint": (0.82, 0.94, 0.76, 1.0),
+    }
+    _set_mpc_state(world, mpc, summer_midday_scalars, summer_midday_vectors)
+
+    stage: List[unreal.Actor] = []
+
+    # Row 1: Self-Shadowed Olive-Jade Tree Crowns (Summer Clear Midday front-lit)
+    fl_bg = _spawn_sm("/Engine/BasicShapes/Plane", (0, 0, 0), (140.0, 140.0, 1.0), mat_override=m_meadow_prev)
+    fl_bg.static_mesh_component.set_editor_property("affect_distance_field_lighting", False)
+    stage.extend([
+        fl_bg,
+        _spawn_sm("/Game/Environment/Assets/Foliage/SM_Tree_Deciduous_01", (120, -560, 0)),
+        _spawn_sm("/Game/Environment/Assets/Foliage/SM_Tree_Willow_01", (60, 0, 0)),
+        _spawn_sm("/Game/Environment/Assets/Foliage/SM_Tree_Pine_01", (280, 560, 0)),
+        _spawn_sm("/Game/Environment/Assets/Foliage/SM_Bamboo_Grove_01", (-220, 290, 0)),
+    ])
+    _capture_quad("pd03_01_foliage", (-2450, -60, 820), (80, 0, 520), fov=46.0)
+    _clear_stage(stage)
+
+    # Row 2: Dielectric Fresnel Olive-Jade Water + Darkened Cobbles + Flow-Advected Boulder Wakes
+    # Placed at real HomeValley channel waypoint (3600, 4800, 1080) cm so T_Water_FlowMap has real active flow!
+    wx, wy, wz = 3600.0, 4800.0, 1080.0
+    bed_shallow = _spawn_sm("/Engine/BasicShapes/Plane", (wx, wy, wz - 72.0), (42.0, 42.0, 1.0), rot=(0.0, 4.5, 0.0), mat_override=m_cobble_prev)
+    bed_shallow.static_mesh_component.set_editor_property("affect_distance_field_lighting", False)
+    water_surf = _spawn_sm("/Engine/BasicShapes/Plane", (wx, wy, wz), (36.0, 36.0, 1.0), mat_override=EAL.load_asset("/Game/Environment/Assets/Water/MI_Water_Stream"))
+    water_surf.static_mesh_component.set_editor_property("affect_distance_field_lighting", False)
+    stage.extend([
+        bed_shallow,
+        water_surf,
+        # Half-submerged river boulders casting real MDF distance fields for flow-advected bow crest + V-wake!
+        _spawn_sm("/Game/Environment/Assets/Rocks/SM_Rock_Boulder_01", (wx - 120.0, wy - 160.0, wz - 65.0), (0.85, 0.85, 0.85)),
+        _spawn_sm("/Game/Environment/Assets/Rocks/SM_Rock_Boulder_02", (wx + 220.0, wy + 180.0, wz - 75.0), (0.95, 0.95, 0.95)),
+        _spawn_sm("/Game/Environment/Assets/Rocks/SM_Rock_Boulder_01", (wx + 560.0, wy - 120.0, wz - 55.0), (0.75, 0.75, 0.75)),
+        # Bank trees & karst cliff reflected in Fresnel water surface
+        _spawn_sm("/Game/Environment/Assets/Rocks/SM_Rock_Cliff_01", (wx + 1450.0, wy - 250.0, wz - 220.0), (0.70, 0.70, 0.70)),
+        _spawn_sm("/Game/Environment/Assets/Foliage/SM_Tree_Deciduous_01", (wx + 1200.0, wy + 420.0, wz - 40.0)),
+        _spawn_sm("/Game/Environment/Assets/Foliage/SM_Tree_Pine_01", (wx + 1300.0, wy - 680.0, wz - 40.0)),
+    ])
+    _capture_quad("pd03_02_water", (wx - 1080.0, wy - 220.0, wz + 360.0), (wx + 240.0, wy + 20.0, wz - 20.0), fov=46.0)
+    _clear_stage(stage)
+
+    # Row 3: De-Chalked Karst Cliffs/Boulders + Cavity/Flow/Talus Landscape Swatch + MI_Rock_Mountain Sphere
+    kr_bg = _spawn_sm("/Engine/BasicShapes/Plane", (0, 0, 0), (120.0, 120.0, 1.0), mat_override=m_meadow_prev)
+    kr_bg.static_mesh_component.set_editor_property("affect_distance_field_lighting", False)
+    kr_swatch = _spawn_sm("/Engine/BasicShapes/Plane", (180, -360, 250), (5.2, 5.2, 1.0), rot=(0.0, 58.0, 0.0), mat_override=m_karst_mask_prev)
+    kr_swatch.static_mesh_component.set_editor_property("affect_distance_field_lighting", False)
+    kr_sphere = _spawn_sm("/Engine/BasicShapes/Sphere", (-240, 260, 145), (2.4, 2.4, 2.4), mat_override=EAL.load_asset("/Game/Environment/Assets/Rocks/MI_Rock_Mountain"))
+    stage.extend([
+        kr_bg,
+        kr_swatch,
+        kr_sphere,
+        _spawn_sm("/Game/Environment/Assets/Rocks/SM_Rock_Cliff_02", (280, 180, 0), (0.48, 0.48, 0.48)),
+        _spawn_sm("/Game/Environment/Assets/Rocks/SM_Rock_Boulder_01", (-180, -80, 0), (0.90, 0.90, 0.90)),
+    ])
+    _capture_quad("pd03_03_karst", (-1280, -40, 520), (80, -20, 220), fov=46.0)
+    _clear_stage(stage)
+
+    # Row 4: Tip-Contrasted Opaque Geometry Grass (RvtRoot=0.92 -> RvtTip=0.38)
+    gr_bg = _spawn_sm("/Engine/BasicShapes/Plane", (0, 0, 0), (36.0, 36.0, 1.0), mat_override=m_meadow_prev)
+    gr_bg.static_mesh_component.set_editor_property("affect_distance_field_lighting", False)
+    stage.append(gr_bg)
+    for gx in (-160, -80, 0, 80, 160):
+        for gy in (-200, -120, -40):
+            stage.append(_spawn_sm("/Game/Environment/Assets/Foliage/SM_Groundcover_Grass_01", (gx, gy, 0), (1.15, 1.15, 1.15), (0, 0, (gx * 7 + gy * 13) % 360)))
+        for gy in (50, 130, 210):
+            stage.append(_spawn_sm("/Game/Environment/Assets/Foliage/SM_Groundcover_ClearingTurf_01", (gx, gy, 0), (1.20, 1.20, 1.10), (0, 0, (gx * 11 + gy * 5) % 360)))
+    _capture_quad("pd03_04_grass", (-420, 0, 155), (0, 0, 26), fov=44.0)
+    _clear_stage(stage)
+
+    unreal.log("[ARCH-004] Completed PD-03 daytime preview raw captures under Saved/Previews/Materials/_raw_pd03/ (0 /Game/VFX/ writes).")
+
+
+def stitch_pd03_sheet() -> int:
+    """Composite Saved/Previews/Materials/PD03-daytime-foliage-water-karst.png (4x4 Lit + BaseColor/Roughness/AO)."""
+    from PIL import Image, ImageDraw  # noqa: PLC0415
+
+    out_dir = REPO_ROOT / "Saved" / "Previews" / "Materials"
+    raw_dir = out_dir / "_raw_pd03"
+    if not raw_dir.is_dir():
+        print(f"ERROR: Raw PD-03 preview directory not found: {raw_dir}", file=sys.stderr)
+        return 1
+
+    rows_spec = [
+        ("pd03_01_foliage", "1. M_MurimFoliage: Self-Shadowed Olive-Jade Crowns (CrownAOMin=0.40-0.48, FrontLitSSS<=0.08)"),
+        ("pd03_02_water", "2. M_MurimWater: Dielectric Fresnel (0.48), Olive-Jade Translucency & Flow-Advected Boulder Wakes"),
+        ("pd03_03_karst", "3. M_MurimLandscape/Rock: De-Chalked Karst (0.92x), Strata & Cavity/Flow/Talus Mask Occlusion"),
+        ("pd03_04_grass", "4. M_MurimGrass (BLEND_Opaque): Root-to-Tip RVT Taper (0.92 -> 0.38) & Blade Contrast"),
+    ]
+    col_specs = [
+        ("lit", "Lit (Summer Clear Midday)"),
+        ("basecolor", "GBuffer: BaseColor"),
+        ("roughness", "GBuffer: Roughness"),
+        ("ao", "GBuffer: Ambient Occlusion"),
+    ]
+
+    tw, th = 640, 360
+    pad, hdr, lbl = 14, 48, 24
+    cols = len(col_specs)
+    rows = len(rows_spec)
+    canvas = Image.new("RGB", (pad + cols * (tw + pad), hdr + rows * (th + lbl + pad) + pad), (20, 22, 26))
+    draw = ImageDraw.Draw(canvas)
+    draw.text(
+        (pad, 14),
+        "v0.1.5 ARCH-004 PD-03 Checkpoint — Summer Clear Midday Lit + BaseColor / Roughness / AO GBuffer Swatches",
+        fill=(242, 234, 214),
+    )
+
+    missing = 0
+    for r_idx, (prefix, row_title) in enumerate(rows_spec):
+        for c_idx, (suffix, col_lbl) in enumerate(col_specs):
+            src = raw_dir / f"{prefix}_{suffix}.png"
+            x0 = pad + c_idx * (tw + pad)
+            y0 = hdr + r_idx * (th + lbl + pad)
+            if src.is_file():
+                with Image.open(src) as raw_im:
+                    im = raw_im.convert("RGB").resize((tw, th), Image.Resampling.LANCZOS)
+                canvas.paste(im, (x0, y0))
+            else:
+                missing += 1
+                draw.rectangle([x0, y0, x0 + tw, y0 + th], fill=(75, 24, 24))
+                draw.text((x0 + 16, y0 + th // 2), f"MISSING: {src.name}", fill=(255, 180, 180))
+            cap = f"{row_title}" if c_idx == 0 else col_lbl
+            draw.text((x0 + 4, y0 + th + 4), cap, fill=(218, 224, 232))
+
+    out_path = out_dir / "PD03-daytime-foliage-water-karst.png"
+    canvas.save(out_path)
+    print(f"[ARCH-004] Stitched PD-03 checkpoint sheet: {out_path.relative_to(REPO_ROOT)} (missing_tiles={missing})")
+    return 1 if missing else 0
+
+
 def main() -> int:
+    if "--stitch-pd03" in sys.argv:
+        return stitch_pd03_sheet()
     if "--stitch-water" in sys.argv:
         return stitch_diagnostic_sheets(water_only=True)
     if "--stitch-sheets" in sys.argv:
         return stitch_diagnostic_sheets()
+    if "--render-pd03-preview" in sys.argv or os.environ.get("MURIM_RENDER_PD03_PREVIEW", "").strip() == "1":
+        render_pd03_daytime_preview()
+        return 0
     if "--render-water-preview" in sys.argv or os.environ.get("MURIM_RENDER_WATER_PREVIEW", "").strip() == "1":
         render_lookdev_previews(water_only=True)
         return 0
@@ -5075,8 +5769,8 @@ def main() -> int:
         render_lookdev_previews()
         return 0
     if "--only-core-env" in sys.argv or os.environ.get("MURIM_ONLY_CORE_ENV", "").strip() == "1":
-        unreal.log("[REM2-TA-UE] Targeted rebuild: M_MurimLandscape, M_MurimWater, M_MurimRock & updated Environment MIs (zero Content/VFX writes)...")
-        mpc = EAL.load_asset(MPC_PATH)
+        unreal.log("[ARCH-004] Targeted v0.1.5 PD-03 rebuild (--only-core-env): Core & Environment Materials/MIs (ZERO /Game/VFX/ or /Game/UI/ writes)...")
+        mpc = build_mpc_world_state()
         mf_weather = EAL.load_asset(MF_WEATHER_PATH)
         rvt_surface = EAL.load_asset("/Game/Core/RVT_HomeValley_Surface")
         rvt_height = EAL.load_asset("/Game/Core/RVT_HomeValley_Height")
@@ -5087,42 +5781,23 @@ def main() -> int:
             for k in ("LGT_MeadowGrass", "LGT_ClearingTurf", "LGT_WoodlandUnderstory")
         }
         build_m_murim_landscape(mpc, mf_weather, grass_types=grass_types)
-        build_m_murim_water(mpc, rvt_height=rvt_height)
+        m_water = build_m_murim_water(mpc, rvt_height=rvt_height)
+        m_foliage = build_m_murim_foliage(mpc, mf_weather)
+        m_grass = build_m_murim_grass(mpc, rvt_surface=rvt_surface)
         m_rock = build_m_murim_rock(mpc, mf_weather, rvt_surface=rvt_surface, rvt_height=rvt_height)
-        m_foliage = EAL.load_asset("/Game/Core/M_MurimFoliage")
-        if not m_foliage:
-            raise RuntimeError("Missing /Game/Core/M_MurimFoliage for MI_Foliage_Wildflower update.")
-
-        mi_wf = EAL.load_asset("/Game/Environment/Assets/Foliage/MI_Foliage_Wildflower")
-        MEL.set_material_instance_scalar_parameter_value(mi_wf, "SubsurfaceStrength", 0.52)
-        MEL.set_material_instance_vector_parameter_value(mi_wf, "FoliageAlbedoTint", unreal.LinearColor(0.96, 0.94, 0.88, 1.0))
-        MEL.update_material_instance(mi_wf)
-        _save_asset(mi_wf, "/Game/Environment/Assets/Foliage/MI_Foliage_Wildflower")
-
-        mi_rock = EAL.load_asset("/Game/Environment/Assets/Rocks/MI_Rock_Mountain")
-        MEL.set_material_instance_scalar_parameter_value(mi_rock, "RVTBlendAmount", 0.92)
-        MEL.set_material_instance_vector_parameter_value(mi_rock, "RockTint", unreal.LinearColor(0.85, 0.83, 0.79, 1.0))
-        MEL.update_material_instance(mi_rock)
-        _save_asset(mi_rock, "/Game/Environment/Assets/Rocks/MI_Rock_Mountain")
-
-        mi_debris = EAL.load_asset("/Game/Environment/Assets/Debris/MI_Debris_Solid")
-        MEL.set_material_instance_vector_parameter_value(mi_debris, "RockTint", unreal.LinearColor(1.06, 1.00, 0.92, 1.0))
-        MEL.update_material_instance(mi_debris)
-        _save_asset(mi_debris, "/Game/Environment/Assets/Debris/MI_Debris_Solid")
-
-        # Re-save MI_HorizonRidge & MI_Water_* against freshly recompiled parent materials
-        for mi_path in (
-            "/Game/Environment/Assets/Ground/MI_HorizonRidge",
-            "/Game/Environment/Assets/Water/MI_Water_Stream",
-            "/Game/Environment/Assets/Water/MI_Water_Pool",
-        ):
-            mi_obj = EAL.load_asset(mi_path)
-            if mi_obj is not None:
-                MEL.update_material_instance(mi_obj)
-                _save_asset(mi_obj, mi_path)
-
+        build_and_assign_material_instances(
+            m_water,
+            None,
+            m_foliage,
+            m_grass,
+            m_rock,
+            None,
+            None,
+            include_vfx=False,
+        )
         audit_material_invariants()
-        unreal.log("[REM2-TA-UE] SUCCESS: Rebuilt Core/Env materials & MIs and passed EC-16/PA-03 audit.")
+        audit_v015_pd03_parameters()
+        unreal.log("[ARCH-004] SUCCESS: Rebuilt v0.1.5 Core/Env materials & MIs (0 VFX/UI writes) and passed EC-16/PA-03/PD-03 audits.")
         return 0
     if "--only-water-rain" in sys.argv or os.environ.get("MURIM_ONLY_WATER_RAIN", "").strip() == "1":
         unreal.log("[ARCH-005] Targeted rebuild: M_MurimWater & NS_RainPrecipitation...")
