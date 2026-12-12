@@ -50,7 +50,7 @@ from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
 import numpy as np
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFont
 from scipy.ndimage import gaussian_filter, map_coordinates
 
 _TOOLS_DIR = Path(__file__).resolve().parents[1]
@@ -67,6 +67,8 @@ from terrain_spline import (  # noqa: E402
     DEFAULT_SPRINGHEAD_UPSTREAM_SEMI_M,
     catmull_rom_samples,
     compute_sinuosity_index,
+    BANK_SAMPLES_PER_SEG,
+    classify_bank_curvature_frames,
     evaluate_perturbed_channel,
 )
 
@@ -280,11 +282,49 @@ def smoothstep(edge0: float, edge1: float, x: np.ndarray) -> np.ndarray:
     return t * t * (np.float32(3.0) - np.float32(2.0) * t)
 
 
+# Nominal pre-warp footprints, in the same world-to-local rotation convention
+# as the pool. ClearingTurf is authoritative for the actual irregular boundary.
+PAD_LAYOUT = (
+    ('VillageClearing', -250., -245., 350., 325., 0., 9.2),
+    ('EastPoolsideMeadow', -265., 435., 310., 220., 0., 8.4),
+    ('LowerBench', 275., -335., 255., 305., -18., 51.5),
+    ('UpperBench', 410., -355., 178., 220., -18., 79.5),
+)
+
+
+def clearing_pads():
+    return [dict(id=name, centerXM=x, centerYM=y, radiusXM=rx, radiusYM=ry,
+                 rotationDeg=angle, targetElevationM=z, minWaterSetbackM=18.0)
+            for name, x, y, rx, ry, angle, z in PAD_LAYOUT]
+
+
+def pad_radius(x, y, pad):
+    angle = math.radians(pad['rotationDeg'])
+    c, s = np.float32(math.cos(angle)), np.float32(math.sin(angle))
+    dx, dy = x - pad['centerXM'], y - pad['centerYM']
+    return np.hypot((dx*c - dy*s) / pad['radiusXM'], (dx*s + dy*c) / pad['radiusYM'])
+
+
+def pad_metrics(pads, rows, cols, heights, slopes, water_distance):
+    """Partition all protected pixels, including warped tails outside nominal ellipses.
+
+    Elevation resolves the overlapping NW terraces, not nearest XY alone.
+    """
+    scores = [pad_radius(cols - 1260, rows - 1260, p) ** 2 +
+              ((heights - p['targetElevationM']) / 14.) ** 2 for p in pads]
+    labels = np.argmin(scores, axis=0)
+    for i, p in enumerate(pads):
+        inside = labels == i
+        if not inside.any():
+            raise ValueError(f"Empty protected pad: {p['id']}")
+        yield p['id'], inside, float(slopes[inside].mean()), float(np.percentile(slopes[inside], 95)), float(water_distance[inside].min())
+
+
 def sample_fluvial_channel_field(
     world_x: np.ndarray,
     world_y: np.ndarray,
     vars_cfg: Dict[str, object],
-    samples_per_seg: int = 16,
+    samples_per_seg: int = BANK_SAMPLES_PER_SEG,
 ) -> Dict[str, np.ndarray]:
     """Vectorized evaluation of tools/terrain_spline.py meandering channel, springhead pocket & poly_smin pool SDF."""
     waypoints = vars_cfg["streamWaypointsMeters"]
@@ -445,7 +485,7 @@ def evaluate_valley_layout(
     org_y = simplex_fbm_2d(world_x, world_y, [(310.0, 0.55), (135.0, 0.30), (62.0, 0.15)], seed + 59)
 
     # 1. Stream, NE Springhead Grotto Pocket & C1 poly_smin Natural Pool SDF (shared tools/terrain_spline.py)
-    fluvial = sample_fluvial_channel_field(world_x, world_y, vars_cfg, samples_per_seg=16)
+    fluvial = sample_fluvial_channel_field(world_x, world_y, vars_cfg)
     stream_dist = fluvial["stream_dist"]
     signed_lat = fluvial["signed_lat"]
     stream_z = fluvial["stream_z"]
@@ -1581,7 +1621,9 @@ def generate_stream_flowmap(
     flen = np.maximum(np.sqrt(flow_x * flow_x + flow_y * flow_y), np.float32(1e-4))
     flow_x /= flen
     flow_y /= flen
-    speed = np.clip(gaussian_filter(speed, sigma=2.5), 0.15, 1.0)
+    riffle = np.clip(gaussian_filter(speed, sigma=2.5), 0.525, 1.0)
+    speed = 0.21 + 0.03 * np.minimum(pr, 1.)
+    speed += (riffle - speed) * smoothstep(1., 1.25, pr)
 
     rgb = np.stack(
         [
@@ -1661,6 +1703,10 @@ def generate_home_valley(
     preview_out: Path | None = None,
 ) -> Dict[str, object]:
     vars_cfg = json.loads(vars_path.read_text(encoding="utf-8"))
+    pads = clearing_pads()
+    if vars_cfg.get('clearingPads') != pads:
+        vars_cfg['clearingPads'] = pads
+        vars_path.write_text(json.dumps(vars_cfg, indent=2) + '\n', encoding='utf-8')
     bounds_cfg = json.loads(bounds_path.read_text(encoding="utf-8"))
 
     res = int(bounds_cfg["landscapeResolution"])
@@ -1785,6 +1831,21 @@ def generate_home_valley(
     )
     channel_depth_s = shelf_depth_s + (thalweg_depth - shelf_depth_s) * smoothstep(0.0, 0.82, u_deep)
 
+    # Match the shared station profile at the carved inner bank, with a
+    # 65 cm shoreline lip. Never eat into the protected narrow headwater core.
+    frames = classify_bank_curvature_frames(evaluate_perturbed_channel(
+        vars_cfg['streamWaypointsMeters'], BANK_SAMPLES_PER_SEG, pool_cfg, seed=int(vars_cfg['seed'])))
+    width = np.interp(layout['stream_s'], [f['s'] for f in frames],
+                      [f['shelf_width_m'] for f in frames]).astype(np.float32)
+    inward = -d_water - 0.65
+    shelf_t = np.clip(inward / np.maximum(width, 0.01), 0., 1.)
+    shelf = pb_depth_min_m + (pb_depth_max_m - pb_depth_min_m) * shelf_t
+    blend = smoothstep(0., 2.5, width) * smoothstep(0., 0.5, side_sign * kappa_norm)
+    blend *= smoothstep(-0.65, 0., inward) * (1. - smoothstep(0., 1.5, inward - width))
+    blend *= smoothstep(0.28, pb_start_frac, r_norm_u)
+    channel_depth_s += (shelf - channel_depth_s) * blend
+    del width, inward, shelf_t, shelf, blend
+
     # Flared C1 poly_smin Natural Pool & delta-mouth depth evaluated directly from inward_m = max(0, -d_water)
     inward_m = np.maximum(-d_water, np.float32(0.0))
     pool_basin_depth = (
@@ -1899,10 +1960,10 @@ def generate_home_valley(
 
     # Streambed: follows exact C1 poly_smin d_water shoreline + perturbed inner cobble point-bars;
     # strictly ZERO upstream of closed +585 m NE karst springhead grotto pocket (Mask_Streambed[X > +602 m] == 0)
-    shore_cobble_m = np.float32(0.95) + np.float32(0.55) * macro_noise + np.float32(0.30) * detail_noise
-    shore_cobble_m += np.float32(1.4) * inner_bend * h_smin
-    w_streambed = np.float32(1.0) - smoothstep(-2.4, shore_cobble_m, d_water)
-    w_streambed *= np.float32(1.0) - smoothstep(water_z_eff + np.float32(0.28), water_z_eff + np.float32(1.00), height_m)
+    # Measure against the exported H16, not a pre-smoothing height or planar
+    # distance. Restrict to the bank corridor so dry depressions can't flood.
+    above_water = (height_u16.astype(np.float32) - zero_u16) / units_per_m - water_z_eff
+    w_streambed = np.clip(1.0 - above_water / 0.35, 0., 1.) * (1. - smoothstep(3., 5., d_water))
     w_streambed *= np.float32(1.0) - smoothstep(spring_cutoff_x - 3.5, spring_cutoff_x - 0.5, world_x)
     w_streambed = np.clip(w_streambed, 0.0, 1.0)
 
@@ -1919,6 +1980,18 @@ def generate_home_valley(
         0.0,
         1.0,
     )
+    # Outcrops follow a gently folded dipping plane. Anisotropic noise,
+    # not periodic height steps, connects ledges along the 32 degree strike.
+    strike = math.radians(32.)
+    along = world_x * math.cos(strike) + world_y * math.sin(strike)
+    dip = world_y * math.cos(strike) - world_x * math.sin(strike)
+    bedding = height_m + 0.32 * dip + 7.0 * macro_noise
+    strata = simplex_fbm_2d(along * 0.16, bedding, [(46., 0.68), (21., 0.32)], seed + 8031)
+    drainage = gaussian_filter(flow_mask * cavity_mask, sigma=3.)
+    exposure = smoothstep(0.55, 1.1, layout['r_ellip']) * smoothstep(22., 38., slope_deg)
+    ledges = smoothstep(-0.24, 0.34, strata) * 0.72 + 0.48 * smoothstep(0.04, 0.30, drainage)
+    w_rock = np.clip(np.maximum(w_rock * (1. - 0.26 * exposure), ledges * exposure), 0., 1.)
+    del along, dip, bedding, strata, drainage, exposure, ledges
     stream_bank_guard = np.float32(1.0) - smoothstep(1.0, 14.0, d_water)
     w_rock *= np.float32(1.0) - stream_bank_guard * (np.float32(1.0) - smoothstep(40.0, 48.0, slope_deg))
     w_rock *= np.float32(1.0) - np.float32(0.90) * w_streambed
@@ -1986,13 +2059,12 @@ def generate_home_valley(
     w_bench = gaussian_filter(w_bench, sigma=1.1)
     w_rock = gaussian_filter(w_rock, sigma=0.9)
     w_woodland = gaussian_filter(w_woodland, sigma=1.1)
-    w_streambed = gaussian_filter(w_streambed, sigma=0.8)
-    # Guarantee exact Mask_Streambed[X > +602 m] == 0 after anti-aliasing (PD-01 / LINT-ART-05)
-    w_streambed = np.where(world_x > np.float32(spring_cutoff_x), np.float32(0.0), w_streambed)
-
-    w_stack = np.stack([w_meadow, w_bench, w_rock, w_woodland, w_streambed], axis=0)
-    w_sum = np.maximum(np.sum(w_stack, axis=0, keepdims=True), np.float32(1e-6))
-    w_norm = w_stack / w_sum
+    # Reserve stream weight exactly; normalize only the four dry layers.
+    # Filtering or normalizing the ramp would shift the wet-soil boundary.
+    w_norm = np.stack([w_meadow, w_bench, w_rock, w_woodland, w_streambed])
+    dry_sum = w_norm[:4].sum(axis=0)
+    w_norm[3, dry_sum == 0] = 1.
+    w_norm[:4] *= (1. - w_streambed) / np.where(dry_sum > 0, dry_sum, 1.)
     masks_u8 = np.clip(np.round(w_norm * 255.0), 0, 255).astype(np.uint8)
     # Self-assert zero streambed mask upstream of closed NE springhead grotto pocket
     upstream_sb_max = int(masks_u8[4][world_x > np.float32(spring_cutoff_x)].max())
@@ -2212,6 +2284,9 @@ def generate_home_valley(
     }
 
     if preview_out is not None:
+        render_phase_e(preview_out.with_name('ART-001-phaseE-bedding-pads.png'),
+                       height_q_m, slope_q_deg, d_water, masks_u8, clearing_turf_mask,
+                       pads, frames, above_water)
         render_diagnostic_preview(
             preview_out=preview_out,
             height_m=height_q_m,
@@ -2242,6 +2317,61 @@ def generate_home_valley(
 # ---------------------------------------------------------------------------
 # Steep-Slope Radial FFT De-Striping Analyzer (imported by tools/art/lint_art.py)
 # ---------------------------------------------------------------------------
+
+def render_phase_e(path, height, slope, distance, masks, turf, pads, frames, above):
+    """North-up map, 1 m source pixels. Bottom right is a bank detail crop."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    canvas = Image.new('RGB', (2048, 2048))
+    font = ImageFont.load_default(size=20)
+
+    def panel(rgb, title, x, y):
+        img = Image.fromarray(np.rot90(rgb)).resize((1024, 1024), Image.Resampling.LANCZOS)
+        pen = ImageDraw.Draw(img)
+        pen.rectangle((0, 0, 1024, 42), fill='#132733')
+        pen.text((16, 9), title, font=font, fill='white')
+        canvas.paste(img, (x, y))
+
+    dy, dx = np.gradient(height)
+    relief = np.clip((1. + 0.6*dx - 0.5*dy) / np.sqrt(1. + dx*dx + dy*dy), 0., 1.3)
+    base = np.uint8(28 + 68 * relief)
+    rgb = np.repeat(base[..., None], 3, axis=2)
+    rock = masks[2].astype(np.float32) / 255.
+    for i, value in enumerate((239, 192, 118)):
+        rgb[..., i] = base * (1. - rock) + value * rock * (0.45 + 0.50 * relief)
+    panel(rgb, '01   /   32 deg strike    •    Rock weight over shaded relief    /    N up', 0, 0)
+    rgb[:] = base[..., None]
+    rgb[distance <= 0.] = (38, 146, 193)
+    rgb[(distance > 16.) & (distance <= 18.)] = (255, 202, 84)
+    rows, cols = np.nonzero(np.rint(turf * 255.) >= 192)
+    idx = (rows, cols)
+    labels = []
+    for name, inside, mean, p95, setback in pad_metrics(pads, rows, cols, height[idx], slope[idx], distance[idx]):
+        loc = rows[inside], cols[inside]
+        rgb[loc] = np.stack((slope[loc]*35, 214 - slope[loc]*13, np.full(inside.sum(), 124)), axis=1)
+        labels.append(f'{name:24}    {mean:.2f} / {p95:.2f} deg    •    {setback:.2f} m')
+    panel(rgb, '02   /   Protected turf    •    mean / p95 slope    •    setback (gold: 18 m)', 1024, 0)
+    pen = ImageDraw.Draw(canvas)
+    pen.rectangle((1024, 875, 2048, 1024), fill='#132733')
+    for i, text in enumerate(labels):
+        pen.text((1040, 885 + 32*i), text, font=font, fill='white')
+    rgb[:] = base[..., None]
+    rgb[distance <= 0.] = (39, 139, 163)
+    for f in frames:
+        for side, w in ((-1, f['w_left']), (1, f['w_right'])):
+            x = round(1260 + f['x'] + side * f['rx'] * w)
+            y = round(1260 + f['y'] + side * f['ry'] * w)
+            if 0 <= x <= 2520 and 0 <= y <= 2520 and f['cut_side']:
+                rgb[max(0,y-4):y+5, max(0,x-4):x+5] = (255, 113, 68) if side == f['cut_side'] else (155, 255, 131)
+    panel(rgb, '03   /   Orange: outer cut   •   Green: inner bar   •   Unmarked: straight', 0, 1024)
+    crop = np.s_[1334:1414, 1156:1236]
+    band = masks[4][crop] / 255.
+    detail = np.empty((*band.shape, 3), np.uint8)
+    detail[:] = (106, 76, 49)
+    detail[:] = detail * (1. - band[..., None]) + band[..., None] * (255, 221, 125)
+    detail[(above[crop] < 0.) & (distance[crop] < 3.)] = (33, 114, 124)
+    panel(detail, '04   /   80 m bend detail   •   Water   /   0–35 cm capillary gold   /   Dry', 1024, 1024)
+    canvas.save(path)
+
 
 def compute_steep_slope_fft_ratio(
     height_m: np.ndarray,

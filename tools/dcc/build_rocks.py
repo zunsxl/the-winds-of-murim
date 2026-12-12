@@ -166,6 +166,7 @@ def build_rock_from_raw3d(
 def main() -> int:
     parser = argparse.ArgumentParser(description="Build ART-007 Nanite karst cliffs, boulders & scree FBXs (v0.1.4).")
     parser.add_argument("--raw3d-dir", default="ArtSource/Raw3D/Rocks")
+    parser.add_argument("--only", nargs='+', choices=('Cliff', 'Boulder', 'Scree'))
     parser.add_argument("--output-dir", default="Staging/Meshes/Rocks")
     parser.add_argument("--seed", type=int, default=20260107)
     args = parser.parse_args(parse_script_args())
@@ -177,12 +178,15 @@ def main() -> int:
     specs = [
         ("SM_Rock_Cliff_01", "Raw_Rock_Cliff_01.ply", 20.0, 14.0, 3.4, 4.2, 150000, 350000, 88),
         ("SM_Rock_Cliff_02", "Raw_Rock_Cliff_02.ply", 14.0, 10.5, 2.6, 3.8, 150000, 300000, 80),
-        ("SM_Rock_Boulder_01", "Raw_Rock_Boulder_01.ply", 3.2, 3.4, 0.65, 2.0, 40000, 80000, 48),
-        ("SM_Rock_Boulder_02", "Raw_Rock_Boulder_02.ply", 1.9, 2.6, 0.58, 1.6, 40000, 70000, 44),
-        ("SM_Rock_Scree_01", "Raw_Rock_Scree_01.ply", 3.5, 6.5, 0.75, 2.4, 40000, 80000, 56),
-        ("SM_Rock_Scree_02", "Raw_Rock_Scree_02.ply", 2.2, 5.2, 0.60, 2.0, 40000, 70000, 52),
+        # Keep the 2K Mountain grain at the same physical scale as the cliffs.
+        ("SM_Rock_Boulder_01", "Raw_Rock_Boulder_01.ply", 3.2, 3.4, 0.65, 4.2, 40000, 80000, 48),
+        ("SM_Rock_Boulder_02", "Raw_Rock_Boulder_02.ply", 1.9, 2.6, 0.58, 4.2, 40000, 70000, 44),
+        ("SM_Rock_Scree_01", "Raw_Rock_Scree_01.ply", 3.5, 6.5, 0.75, 4.2, 40000, 80000, 56),
+        ("SM_Rock_Scree_02", "Raw_Rock_Scree_02.ply", 2.2, 5.2, 0.60, 4.2, 40000, 70000, 52),
     ]
     for name, ply_name, h_m, r_m, embed_m, tile_m, min_t, max_t, h_samp in specs:
+        if args.only and name.split('_')[2] not in args.only:
+            continue
         build_rock_from_raw3d(
             name=name,
             ply_path=raw_dir / ply_name,
