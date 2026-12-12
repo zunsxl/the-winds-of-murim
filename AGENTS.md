@@ -8,7 +8,7 @@ Authoritative technical and product references for every Antigravity session in 
 
 ## Agent Profiles (`agents/`, `.pi/profiles/`, & `.agents/agents/`)
 
-Canonical role specifications live in `agents/*.md`, `pi.dev` profiles live in `.pi/profiles/*.json` (with project settings in `.pi/settings.json` and `.pi/packages/`), and Antigravity workspace agent definitions live in `.agents/agents/*/agent.md`. Select a role via `pi-profile <name>`, `/agents`, `agy --agent <name>`, or `invoke_subagent`:
+Canonical role specifications live in `agents/*.md` (single source of truth). Both `pi.dev` profiles (`.pi/profiles/*.json`, with project settings in `.pi/settings.json` and `.pi/packages/`) and Antigravity workspace agent definitions (`.agents/agents/*/agent.md`) are thin runtime wrappers pointing to `agents/*.md`. Select a role via `pi-profile <name>`, `/agents`, `agy --agent <name>`, or `invoke_subagent`:
 - `product-manager` — Vision, roadmap, product specs & `ART-XXX` scope inventories (`docs/specs/vX.Y.Z.md`).
 - `software-architect` — Companion technical specs (`docs/specs/vX.Y.Z-technical-spec.md` on `vX.Y.Z-spec`): quantitative balance, `MurimCore`/`MurimGame` architecture, 3-part `ART-XXX` contracts, `ARCH-NNN` tickets, and `T-*`/`LINT-ART-*`/`PT-*` test plans.
 - `designer` — `docs/art-direction.md`, A/B/C look-dev mockups (`docs/references/`), `ART-XXX` look lock (`docs/specs/vX.Y.Z.md`), 2D `ArtSource/` delivery, and side-by-side `PT-N` capture review (promoting `Tier 2` baselines only after cold `Art Reviewer` `PASS`).
