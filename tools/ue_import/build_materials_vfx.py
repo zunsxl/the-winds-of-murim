@@ -6,7 +6,7 @@ Idempotently builds and saves (100% inside ARCH-003 Owns boundaries):
   - /Game/Core/RVT_HomeValley_Surface (tile_count=9, ~1.9 cm/texel) &
     /Game/Core/RVT_HomeValley_Height (tile_count=8, ~3.8 cm/texel) per PA-02 / DEC-058
   - /Game/Environment/Assets/Foliage/{LGT_MeadowGrass,LGT_ClearingTurf,LGT_WoodlandUnderstory}
-    (<= 160 m end cull, cast_dynamic_shadow=False, WorldPositionOffsetDisableDistance=8500 cm)
+    (<= 100 m fringe / 235 m protected, no dynamic shadows, WPO disable at 8500 cm)
   - /Game/Core/MF_MurimWeatherSurface (ART-010: zero VertexInterpolator, zero Time nodes)
   - /Game/Core/M_MurimLandscape (PA-03: LB_HEIGHT_BLEND reading T_Ground_*_D.A, 36.87-deg rotated
     dual-scale Albedo/Normal/Roughness anti-tiling, steep-slope VertexNormalWS.Z < 0.72 world-space
@@ -598,6 +598,8 @@ def _make_grass_variety(
         ("scaling", unreal.GrassScaling.LOCK_XY),
         ("use_landscape_lightmap", False),
         ("cast_dynamic_shadow", False),
+        ("cast_contact_shadow", False),
+        ("affect_distance_field_lighting", False),
         ("receives_decals", False),
         ("instance_world_position_offset_disable_distance", 8500),
     ]
@@ -625,7 +627,7 @@ def _audit_clearing_turf(lgt):
 
 
 def build_landscape_grass_types() -> Dict[str, object]:
-    """Create v0.1.4 split LandscapeGrassTypes (<= 240 m High end cull, 0-160 m LOD0 + 160-240 m LOD1, no shadows).
+    """Create split LandscapeGrassTypes with independent fringe and protected-pad ranges.
 
     Feeds opaque 3D curved geometry grass tufts (SM_Groundcover_Grass_01, SM_Groundcover_ClearingTurf_01)
     bound to M_MurimGrass (BLEND_Opaque) for seamless Early-Z grass carpets without masked overdraw.
@@ -638,9 +640,9 @@ def build_landscape_grass_types() -> Dict[str, object]:
 
     grass_types: Dict[str, object] = {}
     specs = {
-        # Tall wind-swept opaque 3D geometry meadow grass (0-160 m LOD0 + 160-240 m LOD1 at High; lush carpet per AR-P1-01)
+        # Reduce overlapping tufts outside pads; hand subpixel blades to the RVT before culling.
         "LGT_MeadowGrass": [
-            ("/Game/Environment/Assets/Foliage/SM_Groundcover_Grass_01", 92.0, 18500, 24000, (1.06, 1.58), (0.94, 1.48)),
+            ("/Game/Environment/Assets/Foliage/SM_Groundcover_Grass_01", 64.0, 7400, 10000, (1.06, 1.58), (0.94, 1.48)),
         ],
         # DEC-079: only short turf, no Z amplification on any protected pad.
         "LGT_ClearingTurf": [
@@ -648,8 +650,8 @@ def build_landscape_grass_types() -> Dict[str, object]:
         ],
         # Organic woodland grass floor outside buildable clearings (PCG owns shrubs & ferns to prevent duplication)
         "LGT_WoodlandUnderstory": [
-            ("/Game/Environment/Assets/Foliage/SM_Groundcover_Grass_01", 56.0, 16500, 22000, (0.96, 1.44), (0.88, 1.34)),
-            ("/Game/Environment/Assets/Foliage/SM_Groundcover_ClearingTurf_01", 62.0, 16000, 21500, (0.96, 1.42), (0.88, 1.30)),
+            ("/Game/Environment/Assets/Foliage/SM_Groundcover_Grass_01", 36.0, 7400, 9800, (0.96, 1.44), (0.88, 1.34)),
+            ("/Game/Environment/Assets/Foliage/SM_Groundcover_ClearingTurf_01", 38.0, 7300, 9600, (0.96, 1.42), (0.88, 1.30)),
         ],
     }
     for name, entries in specs.items():
@@ -2248,6 +2250,19 @@ def build_m_murim_water(
     MEL.connect_material_property(_const(mat, 0.0, 1100, 320), "", unreal.MaterialProperty.MP_METALLIC)
     MEL.connect_material_property(refract_ior, "", unreal.MaterialProperty.MP_REFRACTION)
 
+    # Approximate the diffuse moonlit sky reflected by open water where screen
+    # reflections miss. Reuse the rippled normal and the existing moon elevation
+    # (MoonDirection = -SunDirection); no contribution at or above sunrise.
+    sky_return = _shader_math(mat, 'Moonlit sky return', 'FLOAT3', {
+        'ViewWS': _node(mat, unreal.MaterialExpressionCameraVectorWS, 1280, 350),
+        'WaveN': final_norm, 'MoonUp': moon_up, 'Shore': shore_feather, 'Cover': surf_cover,
+    }, '''
+        float grazing = 1.0 - saturate(dot(ViewWS, WaveN));
+        float response = lerp(0.46, 1.0, grazing * grazing);
+        return float3(0.051, 0.067, 0.084) * (response * MoonUp * Shore * (1.0 - Cover));
+    ''', 1560, 350)
+    MEL.connect_material_property(sky_return, '', unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+
     MEL.recompile_material(mat)
     _save_asset(mat, "/Game/Core/M_MurimWater")
     _log_material_stats(mat, "/Game/Core/M_MurimWater", max_ps=290, max_samplers=9)
@@ -2731,7 +2746,8 @@ def build_m_murim_foliage(
     blossom_opac_mult_vs = _lerp(mat, _const(mat, 1.0, -120, 620), "", _sat(mat, mpc_blossom, "", -260, 680), "", is_blossom_card_vs, "", 60, 640)
     warm_opac_mult_vs = _lerp(mat, _const(mat, 1.0, -480, 620), "", _sat(mat, mpc_warm_act, "", -620, 620), "", p_warm_dormancy, "", -320, 620)
     leaf_opac_mult_vi = _vi(mat, _mul(mat, blossom_opac_mult_vs, "", warm_opac_mult_vs, "", 160, 640), "", 320, 640)
-    bare_drop_vi = _vi(mat, _mul(mat, _mul(mat, _mul(mat, mpc_bare, "", not_evergreen, "", -420, 760), "", p_bare_scale, "", -240, 760), "", _const(mat, 1.05, -80, 820), "", 80, 760), "", 320, 760)
+    bare_drop_vs = _mul(mat, _mul(mat, _mul(mat, mpc_bare, "", not_evergreen, "", -420, 760), "", p_bare_scale, "", -240, 760), "", _const(mat, 1.05, -80, 820), "", 80, 760)
+    bare_drop_vi = _vi(mat, bare_drop_vs, '', 320, 760)
     opacity_mask = _sub(mat, _mul(mat, sl_d, "A", leaf_opac_mult_vi, "", 540, 640), "", bare_drop_vi, "", 700, 660)
 
     # 6. Phase-locked 3-tier MPC.WindTime WPO + fern snow droop + gentle aquatic bob
@@ -2767,6 +2783,15 @@ def build_m_murim_foliage(
     indirect_vs = _lerp(mat, crown_ao_vs, '', _mul(mat, crown_ao_vs, '', crown_ao_vs), '', mist_depth)
     fol_ao_out = _mul(mat, sl_o, 'R', _vi(mat, indirect_vs, '', 1650, 400), '', 1840, 200)
     MEL.connect_material_property(fol_ao_out, "", unreal.MaterialProperty.MP_AMBIENT_OCCLUSION)
+    # Reject whole dormant sections before rasterization, never individual
+    # vertices on a partly visible card. The original mask remains authoritative
+    # past WPO disable distance and throughout the seasonal transition.
+    dormant = _shader_math(mat, 'Dormant canopy', 'FLOAT1',
+                           {'Drop': bare_drop_vs, 'Activity': warm_opac_mult_vs},
+                           'return (Activity <= Drop) ? 1.0 : 0.0;', 1250, 1550)
+    pivot = _node(mat, unreal.MaterialExpressionObjectPositionWS, 1250, 1660)
+    collapse = _sub(mat, pivot, '', fol_wpos, '', 1420, 1660)
+    wpo = _lerp(mat, wpo, '', collapse, '', dormant, '', 1620, 1450)
     MEL.connect_material_property(opacity_mask, "", unreal.MaterialProperty.MP_OPACITY_MASK)
     MEL.connect_material_property(wpo, "", unreal.MaterialProperty.MP_WORLD_POSITION_OFFSET)
 
@@ -2876,6 +2901,11 @@ def build_m_murim_grass(
     MEL.connect_material_expressions(_sub(mat, wpos, "", cam_pos, "", -920, 1100), "", cam_dist, "")
     fade_span = _max_node(mat, _sub(mat, p_fade_end, "", p_fade_start, "", -1040, 1240), "", _const(mat, 100.0, -1040, 1300), "", -900, 1240)
     dist_fade_vs = _sat(mat, _div(mat, _sub(mat, cam_dist, "", p_fade_start, "", -620, 1140), "", fade_span, "", -480, 1180), "", -360, 1180)
+
+    # LGT ranges vary by biome and scalability. Keep the original far ramp
+    # but converge to the same RVT colour and normal before earlier culls too.
+    instance_fade = _node(mat, unreal.MaterialExpressionPerInstanceFadeAmount, -620, 1380)
+    dist_fade_vs = _max_node(mat, dist_fade_vs, '', _one_minus(mat, instance_fade, '', -420, 1380), '', -220, 1180)
 
     # World-space blade normal (62% upward sky bias preserves crisp sunlit blade-tip contrast & wind sheen within 0-90 m!)
     vnorm_ws = _node(mat, unreal.MaterialExpressionVertexNormalWS, -700, 220)
@@ -6099,6 +6129,78 @@ def render_transition_preview(sweep=False):
     actors.destroy_actor(actor)
 
 
+def _checked_foliage_mesh(name, height_m):
+    path = f'/Game/Environment/Assets/Foliage/SM_{name}'
+    mesh = EAL.load_asset(path)
+    if not mesh:
+        raise RuntimeError(f'Missing foliage mesh: {path}')
+    bounds = mesh.get_bounding_box()
+    actual = (bounds.max.z - bounds.min.z) / 100.0
+    unreal.log(f'[PE] {path}: {actual:.2f} m')
+    if abs(actual - height_m) > 0.10 * height_m:
+        raise RuntimeError(f'Invalid foliage bounds: {path}')
+    return mesh, path
+
+
+def _tune_groundcover_lods(sm):
+    # Disconnected blades stall reduction. Weld the distant tuft bases just
+    # enough to reach the low end of ART-006's 28–45 triangle band, never LOD0.
+    for kind, height, weld_cm in [('Grass', 0.65, 1.75), ('ClearingTurf', 0.24, 1.70)]:
+        mesh, path = _checked_foliage_mesh(f'Groundcover_{kind}_01', height)
+        if sm.get_lod_count(mesh) != 2:
+            raise RuntimeError(f'Expected two tuft LODs: {path}')
+        settings = sm.get_lod_reduction_settings(mesh, 1)
+        settings.percent_triangles = 29.0 / mesh.get_num_triangles(0)
+        settings.welding_threshold = weld_cm
+        sm.set_lod_reduction_settings(mesh, 1, settings)
+        tris = mesh.get_num_triangles(1)
+        unreal.log(f'[PE] {path} LOD1: {tris} triangles, weld {weld_cm} cm')
+        if not 28 <= tris <= 45:
+            raise RuntimeError(f'Invalid tuft LOD1: {path}')
+        _save_asset(mesh, path)
+
+    # Below ~38/18 px at 1080p, individual petals and reed tips become
+    # subpixel. Derive both distant levels from the intact close-up mesh.
+    for kind, height in [('Wildflower', 0.48), ('Shrub', 1.20), ('Reed', 1.50)]:
+        mesh, path = _checked_foliage_mesh(f'Groundcover_{kind}_01', height)
+        options = unreal.StaticMeshReductionOptions()
+        options.auto_compute_lod_screen_size = False
+        levels = []
+        for size, fraction in ((1.0, 1.0), (0.035, 0.48), (0.017, 0.22)):
+            level = unreal.StaticMeshReductionSettings()
+            level.screen_size = size
+            level.percent_triangles = fraction
+            levels.append(level)
+        options.reduction_settings = levels
+        sm.set_lods(mesh, options)
+        if sm.get_lod_count(mesh) != 3:
+            raise RuntimeError(f'Failed to generate groundcover LODs: {path}')
+        unreal.log(f'[PE] {path} triangles: {[mesh.get_num_triangles(i) for i in range(3)]}')
+        _save_asset(mesh, path)
+
+
+def _tune_foliage_lods():
+    """Keep authored LOD0 and close canopy LOD1; reduce subpixel work at distance."""
+    sm = unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem)
+    _tune_groundcover_lods(sm)
+    for family, heights in [('Tree_Deciduous', (14.5, 12, 10.5)), ('Tree_Pine', (16.5, 13)),
+                            ('Bamboo_Grove', (13.5, 11))]:
+        for index, height in enumerate(heights, 1):
+            mesh, path = _checked_foliage_mesh(f'{family}_{index:02d}', height)
+            if sm.get_lod_count(mesh) != 5:
+                raise RuntimeError(f'Invalid canopy LOD chain: {path}')
+            # Derive from LOD0 each time, retaining import-time silhouette weights,
+            # UVs and bark/leaf section boundaries. Leave fine willow curtains alone.
+            for lod, fraction in ((2, 0.34), (3, 0.15), (4, 0.055)):
+                settings = sm.get_lod_reduction_settings(mesh, lod)
+                settings.percent_triangles = fraction
+                sm.set_lod_reduction_settings(mesh, lod, settings)
+            unreal.log(f'[PE] {path} triangles: {[mesh.get_num_triangles(i) for i in range(5)]}')
+            if not sm.set_lod_screen_sizes(mesh, [1.0, 0.80, 0.54, 0.265, 0.13]):
+                raise RuntimeError(f'Cannot apply canopy LOD thresholds: {path}')
+            _save_asset(mesh, path)
+
+
 def main() -> int:
     if '--stitch-pe' in sys.argv:
         return stitch_transition_preview()
@@ -6226,8 +6328,20 @@ def main() -> int:
     else:
         mpc = build_mpc_world_state()
         rvt_surface, rvt_height = build_rvt_assets()
+    if transitions and os.environ.get('MURIM_PE_BUDGET') == '1':
+        mf_weather = EAL.load_asset(MF_WEATHER_PATH)
+        build_landscape_grass_types()
+        build_m_murim_grass(mpc, rvt_surface=rvt_surface)
+        build_m_murim_water(mpc, rvt_height=rvt_height)
+        build_m_murim_foliage(mpc, mf_weather)
+        _tune_foliage_lods()
+        audit_material_invariants()
+        audit_v015_pd03_parameters()
+        unreal.log('[PE] Budget materials built and audited')
+        return 0
     mf_weather = build_mf_weather_surface(mpc)
     grass_types = build_landscape_grass_types()
+    _tune_foliage_lods()
     build_m_murim_landscape(mpc, mf_weather, grass_types=grass_types)
     m_water = build_m_murim_water(mpc, rvt_height=rvt_height)
     m_bark = build_m_murim_bark(mpc, mf_weather)
