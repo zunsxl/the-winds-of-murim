@@ -164,6 +164,7 @@ TAG_POOL_REED_SPLINE = "MurimPoolReedSpline"
 TAG_POOL_CALM_SPLINE = "MurimPoolCalmSpline"
 TAG_WATERWAY_EXCLUDE = "MurimWaterwayExclude"
 TAG_WATERWAY_BANK_EXCLUDE = "MurimWaterwayBankExclude"
+TAG_POOL_INTERIOR_EXCLUDE = "MurimPoolInteriorExclude"
 TAG_NATURAL_CLEARING = "MurimNaturalClearing"
 TAG_CLEARING_TREE_EXCLUDE = "MurimClearingTreeExclude"
 TAG_FRINGE_OUTER_ZONE = "MurimFringeOuterZone"
@@ -1570,6 +1571,16 @@ class _PCGBuilder:
             y=y,
         )
 
+    def build_pool_interior_exclude_column(self, x: int = -600, y: int = 760):
+        """Exact open Natural Pool interior exclusion (prevents stray submerged boulders/reeds in calm pool water!)."""
+        return self.get_actors_by_tag(
+            TAG_POOL_INTERIOR_EXCLUDE,
+            mode=unreal.PCGGetDataFromActorMode.PARSE_ACTOR_COMPONENTS,
+            use_spline_node=False,
+            x=x,
+            y=y,
+        )
+
     def build_clearing_exclude_column(self, x: int = -600, y: int = 960, *, tree_pad: bool = False):
         """Exact 2521x2521 ClearingTurf >= 0.72/0.75 box exclusion preserving 100% buildable cores (EC-20)."""
         tag = TAG_CLEARING_TREE_EXCLUDE if tree_pad else TAG_NATURAL_CLEARING
@@ -2077,6 +2088,7 @@ def build_pcg_graphs(vars_cfg: dict) -> Dict[str, unreal.PCGGraph]:
     )
     water_ex = b.build_waterway_exclude_column(400.0, -1100, 900)
     water_ex_tight = b.build_waterway_exclude_column(100.0, -1100, 1550)
+    pool_int_ex = b.build_pool_interior_exclude_column(-1100, 1700)
     clear_ex = b.build_clearing_exclude_column(-1100, 1250, tree_pad=False)
     v020_ex = b.build_v020_clearing_exclude_node(200, 1250)
 
@@ -2084,7 +2096,7 @@ def build_pcg_graphs(vars_cfg: dict) -> Dict[str, unreal.PCGGraph]:
     def _sample_fringe_band(tag: str, spacing_cm: float, keep_frac: float, y_pos: int):
         zn = b.get_actors_by_tag(tag, use_spline_node=True, x=-1650, y=y_pos)
         zp = b.spline_sampler_interior(zn, spacing_cm, unbounded=True, x=-1460, y=y_pos)
-        zp = b.transform_points(zp, offset_min=(-140.0, -140.0, 0.0), offset_max=(140.0, 140.0, 0.0), scale_min=1.0, scale_max=1.0, x=-1260, y=y_pos)
+        zp = b.transform_points(zp, offset_min=(-195.0, -195.0, 0.0), offset_max=(195.0, 195.0, 0.0), scale_min=1.0, scale_max=1.0, x=-1260, y=y_pos)
         zp = b.project_onto_landscape(zp, ls, project_rotations=True, x=-1060, y=y_pos)
         zp = b.filter_range(zp, "$Position.Z", 420.0, 9600.0, x=-880, y=y_pos)
         zp = b.slope_filter(zp, 0.0, 26.0, src_pin="InsideFilter", x=-700, y=y_pos)
@@ -2188,23 +2200,25 @@ def build_pcg_graphs(vars_cfg: dict) -> Dict[str, unreal.PCGGraph]:
     sp_sh = b.spawn_meshes(sh_cpd, [(d_sh, 100)], x=1140, y=200)
 
     # Branch C: Riparian Reeds hugging inner meander point-bars & flared poly_smin Natural Pool banks
+    # AR1-P1-02: Stronger XY jitter + thin breaks up any spline grid; pool_int_ex + Z>=418 cm keeps Winter pool 100% clear!
     r_pk = b.get_actors_by_tag(TAG_REED_POCKET_ZONE, use_spline_node=True, x=-1600, y=560)
     r_pk_p = b.spline_sampler_interior(r_pk, 185.0, unbounded=True, x=-1400, y=560)
-    r_pk_p = b.transform_points(r_pk_p, offset_min=(-140.0, -140.0, 0.0), offset_max=(140.0, 140.0, 0.0), scale_min=1.0, scale_max=1.0, x=-1200, y=560)
+    r_pk_p = b.transform_points(r_pk_p, offset_min=(-195.0, -195.0, 0.0), offset_max=(195.0, 195.0, 0.0), scale_min=1.0, scale_max=1.0, x=-1200, y=560)
+    r_pk_p = b.density_thin(r_pk_p, 0.62, x=-1120, y=560)
     r_pk_p = b.project_onto_landscape(r_pk_p, ls, project_rotations=True, x=-1040, y=560)
     r_pk_p = b.filter_range(r_pk_p, "$Position.Z", 120.0, 4800.0, x=-920, y=560)
 
     r_pl = b.get_actors_by_tag(TAG_POOL_REED_SPLINE, use_spline_node=True, x=-1600, y=720)
     r_pl_p = b.spline_sampler_on_spline(r_pl, 120.0, unbounded=True, x=-1400, y=720)
-    r_pl_p = b.transform_points(r_pl_p, offset_min=(-110.0, -110.0, 0.0), offset_max=(110.0, 110.0, 0.0), scale_min=1.0, scale_max=1.0, x=-1200, y=720)
+    r_pl_p = b.transform_points(r_pl_p, offset_min=(-125.0, -125.0, 0.0), offset_max=(125.0, 125.0, 0.0), scale_min=1.0, scale_max=1.0, x=-1200, y=720)
     r_pl_p = b.density_thin(r_pl_p, 0.56, x=-1080, y=720)
     r_pl_p = b.project_onto_landscape(r_pl_p, ls, project_rotations=True, x=-960, y=720)
-    r_pl_p = b.filter_range(r_pl_p, "$Position.Z", 398.0, 565.0, x=-840, y=720)
+    r_pl_p = b.filter_range(r_pl_p, "$Position.Z", 418.0, 565.0, x=-840, y=720)
 
     rd = b.merge([(r_pk_p, "InsideFilter"), (r_pl_p, "InsideFilter")], x=-700, y=620)
     rd = b.bounds_set(rd, 20.0, 20.0, x=-560, y=620)
     rd = b.slope_filter(rd, 0.0, 34.0, x=-400, y=620)
-    rd = b.subtract_regions(rd, [clear_ex, v020_ex], x=-160, y=620)
+    rd = b.subtract_regions(rd, [pool_int_ex, clear_ex, v020_ex], x=-160, y=620)
     rd = b.self_prune(rd, 125.0, x=40, y=620)
     rd = b.transform_points(
         rd,
@@ -2237,32 +2251,36 @@ def build_pcg_graphs(vars_cfg: dict) -> Dict[str, unreal.PCGGraph]:
     b = _PCGBuilder(g, 6001)
     ls = b.get_landscape(-1700, 0)
     water_ex_cliff = b.build_waterway_exclude_column(600.0, -1100, 1050)
+    pool_int_ex = b.build_pool_interior_exclude_column(-1100, 1220)
     clear_ex = b.build_clearing_exclude_column(-1100, 1400, tree_pad=True)
     v020_ex = b.build_v020_clearing_exclude_node(200, 1400)
 
     # Branch A: >= 35 deg karst cliff faces + upper gorge & escarpment cliff corridors
-    cl_steep = b.surface_sampler(ls, 0.00034, looseness=1.10, point_extents=400.0, x=-1400, y=-320)
-    cl_steep = b.filter_attr(cl_steep, "Rock", OP.GREATER, 0.30, x=-1260, y=-320)
-    cl_steep = b.filter_range(cl_steep, "$Position.Z", 3600.0, 21500.0, src_pin="InsideFilter", x=-1120, y=-320)
-    cl_steep = b.slope_filter(cl_steep, 35.0, 68.0, src_pin="InsideFilter", x=-960, y=-320)
+    # AR1-P1-01 / VR1-P0-04: Sink steep-slope cliff bases deeper (-820..-580 cm) so ZERO perched undercut gaps on PT-06!
+    cl_steep = b.surface_sampler(ls, 0.00038, looseness=1.12, point_extents=400.0, x=-1400, y=-320)
+    cl_steep = b.filter_attr(cl_steep, "Rock", OP.GREATER, 0.28, x=-1260, y=-320)
+    cl_steep = b.filter_range(cl_steep, "$Position.Z", 3400.0, 21500.0, src_pin="InsideFilter", x=-1120, y=-320)
+    cl_steep = b.slope_filter(cl_steep, 33.0, 68.0, src_pin="InsideFilter", x=-960, y=-320)
 
     gorge_cl_zone = b.get_actors_by_tag(TAG_GORGE_CLIFF_ZONE, use_spline_node=True, x=-1400, y=-40)
-    gorge_cl_pts = b.spline_sampler_interior(gorge_cl_zone, 2400.0, unbounded=True, x=-1200, y=-40)
+    gorge_cl_pts = b.spline_sampler_interior(gorge_cl_zone, 2150.0, unbounded=True, x=-1200, y=-40)
+    gorge_cl_pts = b.transform_points(gorge_cl_pts, offset_min=(-550.0, -550.0, 0.0), offset_max=(550.0, 550.0, 0.0), scale_min=1.0, scale_max=1.0, x=-1120, y=-40)
     gorge_cl_pts = b.project_onto_landscape(gorge_cl_pts, ls, x=-1040, y=-40)
-    gorge_cl_pts = b.filter_attr(gorge_cl_pts, "Rock", OP.GREATER, 0.28, x=-940, y=-40)
-    gorge_cl_pts = b.filter_range(gorge_cl_pts, "$Position.Z", 3000.0, 20500.0, src_pin="InsideFilter", x=-840, y=-40)
-    gorge_cl_pts = b.slope_filter(gorge_cl_pts, 28.0, 66.0, src_pin="InsideFilter", x=-720, y=-40)
+    gorge_cl_pts = b.filter_attr(gorge_cl_pts, "Rock", OP.GREATER, 0.22, x=-940, y=-40)
+    gorge_cl_pts = b.filter_range(gorge_cl_pts, "$Position.Z", 2400.0, 20500.0, src_pin="InsideFilter", x=-840, y=-40)
+    gorge_cl_pts = b.slope_filter(gorge_cl_pts, 26.0, 66.0, src_pin="InsideFilter", x=-720, y=-40)
 
     cl_all = b.merge([cl_steep, gorge_cl_pts], x=-580, y=-160)
     cl_all = b.subtract_regions(cl_all, [water_ex_cliff, clear_ex, v020_ex], x=-360, y=-160)
-    cl_all = b.self_prune(cl_all, 1850.0, x=-140, y=-160)
+    cl_all = b.self_prune(cl_all, 1680.0, x=-140, y=-160)
     cl_xf = b.transform_points(
         cl_all,
-        offset_min=(0.0, 0.0, -520.0), offset_max=(0.0, 0.0, -360.0),
+        offset_min=(0.0, 0.0, -1020.0), offset_max=(0.0, 0.0, -760.0),
         abs_offset=True,
         rot_min=(-6.0, 0.0, -6.0), rot_max=(6.0, 360.0, 6.0),
         abs_rot=True,
-        scale_min=0.95, scale_max=1.40,
+        scale_min=(1.18, 1.18, 0.84), scale_max=(1.58, 1.58, 1.14),
+        uniform_scale=False,
         x=220, y=-160,
     )
     cl_cpd = b.attach_cpd_quad(cl_xf, blossom_flag=0.0, snow_lo=-0.14, snow_hi=0.06, x=400, y=-160)
@@ -2292,7 +2310,8 @@ def build_pcg_graphs(vars_cfg: dict) -> Dict[str, unreal.PCGGraph]:
     b_slope = b.slope_filter(b_slope, 10.0, 32.0, src_pin="InsideFilter", x=-960, y=500)
 
     b_all = b.merge([b_zpts, b_slope], x=-560, y=400)
-    b_all = b.subtract_regions(b_all, [clear_ex, v020_ex], x=-320, y=400)
+    # AR1-P1-02 / VR1-P1-01: Subtract open Natural Pool interior so ZERO submerged boulders spawn stray white foam blobs!
+    b_all = b.subtract_regions(b_all, [pool_int_ex, clear_ex, v020_ex], x=-320, y=400)
     b_all = b.self_prune(b_all, 220.0, x=-100, y=400)
     b_xf = b.transform_points(
         b_all,
@@ -2451,9 +2470,10 @@ def build_pcg_graphs(vars_cfg: dict) -> Dict[str, unreal.PCGGraph]:
     gs_foc = b.spline_sampler_interior(focal_zone, 175.0, unbounded=True, x=-1200, y=580)
     gs_foc = b.project_onto_landscape(gs_foc, ls, x=-960, y=580)
 
-    # Feathered clearing-fringe weathered boundary stones (0.25 <= ClearingTurf < 0.65)
+    # Feathered clearing-fringe weathered boundary stones (0.25 <= ClearingTurf < 0.65; randomized XY prevents any grid!)
     gs_fr_mid = b.get_actors_by_tag(TAG_FRINGE_MID_ZONE, use_spline_node=True, x=-1400, y=680)
     gs_fr_mid = b.spline_sampler_interior(gs_fr_mid, 580.0, unbounded=True, x=-1200, y=680)
+    gs_fr_mid = b.transform_points(gs_fr_mid, offset_min=(-240.0, -240.0, 0.0), offset_max=(240.0, 240.0, 0.0), scale_min=1.0, scale_max=1.0, x=-1080, y=680)
     gs_fr_mid = b.project_onto_landscape(gs_fr_mid, ls, x=-960, y=680)
     gs_fr_mid = b.density_thin(gs_fr_mid, 0.24, x=-760, y=680)
 
@@ -2518,7 +2538,7 @@ def build_pcg_graphs(vars_cfg: dict) -> Dict[str, unreal.PCGGraph]:
     d_cb = _make_mesh_descriptor(
         "/Game/Environment/Assets/Debris/SM_Debris_CobbleScatter_01",
         use_hism=False, cull_start_cm=14000, cull_end_cm=18000,
-        collision_profile="NoCollision", cast_shadow=False, cast_contact_shadow=True,
+        collision_profile="NoCollision", cast_shadow=False, cast_contact_shadow=False,
         wpo_disable_distance_cm=0, visible_in_reflections=False, affect_distance_field=False,
     )
     sp_cb = b.spawn_meshes(cb_cpd, [(d_cb, 100)], x=1060, y=1060)
@@ -2758,61 +2778,108 @@ def assemble_springhead_grotto(
     rock_count = 0
     pine_count = 0
 
-    # 1. Overhanging Nanite karst cliff arch enclosing the +585 m springhead pocket (zero exposed water cap!)
-    #    Positioned so PT-21-springhead-grotto (focus (545,425), yaw=48 deg looking NE) views the emerging
-    #    mountain brook pouring directly out of deep shadowed karst stone beneath a dramatic stone brow!
+    # 1. AR1-P0-02 / VR1-P0-02: Dramatic overhanging cleaved Nanite karst grotto arch directly spanning
+    #    (+58500, +47500, Z=14100 cm) with tight inward-leaning side buttresses and a cantilevered stone roof brow
+    #    casting a deep shadowed cave mouth directly over the water emergence, plus stepped flanking ravine cliffs!
     grotto_cliffs = [
         # (label, mesh_path, wx_cm, wy_cm, z_offset_cm, (pitch, yaw, roll), (sx, sy, sz))
-        ("SM_SpringheadGrotto_BackWall", "/Game/Environment/Assets/Rocks/SM_Rock_Cliff_01", 60050.0, 48350.0, -420.0, (-8.0, 222.0, 4.0), (1.35, 1.25, 1.38)),
-        ("SM_SpringheadGrotto_NorthArch", "/Game/Environment/Assets/Rocks/SM_Rock_Cliff_01", 58750.0, 49250.0, -460.0, (5.0, 148.0, -10.0), (1.28, 1.15, 1.30)),
-        ("SM_SpringheadGrotto_SouthArch", "/Game/Environment/Assets/Rocks/SM_Rock_Cliff_02", 59600.0, 46150.0, -340.0, (-4.0, 312.0, 12.0), (1.32, 1.18, 1.28)),
-        ("SM_SpringheadGrotto_OverhangBrow", "/Game/Environment/Assets/Rocks/SM_Rock_Cliff_02", 59350.0, 48050.0, 320.0, (14.0, 228.0, -8.0), (1.26, 1.12, 0.86)),
-        ("SM_SpringheadGrotto_NorthShoulder", "/Game/Environment/Assets/Rocks/SM_Rock_Cliff_02", 56650.0, 47100.0, -440.0, (2.0, 125.0, -4.0), (1.15, 1.05, 1.12)),
-        ("SM_SpringheadGrotto_SouthShoulder", "/Game/Environment/Assets/Rocks/SM_Rock_Cliff_02", 57650.0, 44350.0, -420.0, (-3.0, 305.0, 5.0), (1.12, 1.02, 1.08)),
+        ("SM_SpringheadGrotto_BackWall", "/Game/Environment/Assets/Rocks/SM_Rock_Cliff_01", 59750.0, 48600.0, -520.0, (-6.0, 224.0, 4.0), (1.82, 1.62, 1.82)),
+        ("SM_SpringheadGrotto_NorthArch", "/Game/Environment/Assets/Rocks/SM_Rock_Cliff_01", 57850.0, 48250.0, -560.0, (4.0, 146.0, -16.0), (1.58, 1.42, 1.62)),
+        ("SM_SpringheadGrotto_SouthArch", "/Game/Environment/Assets/Rocks/SM_Rock_Cliff_02", 59250.0, 46750.0, -540.0, (-4.0, 314.0, 16.0), (1.60, 1.44, 1.64)),
+        # Horizontal bridging stone lintel slabs closing the top of the karst grotto arch cleanly over the water mouth!
+        ("SM_SpringheadGrotto_OverhangBrow", "/Game/Environment/Assets/Rocks/SM_Rock_Cliff_02", 58450.0, 47480.0, 920.0, (76.0, 134.0, 10.0), (1.42, 1.72, 1.55)),
+        ("SM_SpringheadGrotto_OverhangBrow2", "/Game/Environment/Assets/Rocks/SM_Rock_Cliff_01", 58950.0, 47920.0, 1060.0, (82.0, 138.0, -8.0), (1.52, 1.78, 1.60)),
+        ("SM_SpringheadGrotto_OverhangBrow3", "/Game/Environment/Assets/Rocks/SM_Rock_Cliff_02", 58620.0, 47650.0, 1280.0, (12.0, 224.0, -6.0), (1.68, 1.52, 0.72)),
+        ("SM_SpringheadGrotto_NorthShoulder", "/Game/Environment/Assets/Rocks/SM_Rock_Cliff_02", 56450.0, 47100.0, -620.0, (3.0, 128.0, -5.0), (1.42, 1.24, 1.32)),
+        ("SM_SpringheadGrotto_SouthShoulder", "/Game/Environment/Assets/Rocks/SM_Rock_Cliff_01", 57850.0, 45100.0, -600.0, (-3.0, 304.0, 6.0), (1.40, 1.22, 1.28)),
+        ("SM_SpringheadRavine_Cliff_N2", "/Game/Environment/Assets/Rocks/SM_Rock_Cliff_01", 55250.0, 45550.0, -640.0, (2.0, 134.0, -4.0), (1.36, 1.18, 1.22)),
+        ("SM_SpringheadRavine_Cliff_S2", "/Game/Environment/Assets/Rocks/SM_Rock_Cliff_02", 56600.0, 43550.0, -620.0, (-4.0, 312.0, 5.0), (1.34, 1.16, 1.20)),
+        ("SM_SpringheadRavine_Cliff_N3", "/Game/Environment/Assets/Rocks/SM_Rock_Cliff_02", 53850.0, 43850.0, -640.0, (3.0, 142.0, -3.0), (1.28, 1.12, 1.14)),
+        ("SM_SpringheadRavine_Cliff_S3", "/Game/Environment/Assets/Rocks/SM_Rock_Cliff_01", 55350.0, 41750.0, -620.0, (-2.0, 302.0, 4.0), (1.26, 1.10, 1.12)),
     ]
     for lbl, mpath, wx, wy, z_off, rot_d, scl in grotto_cliffs:
         tz = sampler.height_cm(wx, wy)
-        # Anchor the cantilevered brow relative to springhead water Z=14100 cm so the shadowed cave mouth is crisp
+        # Anchor the cantilevered brow slabs relative to springhead water Z=14100 cm so the shadowed cave mouth is crisp
         z_final = (14100.0 + z_off) if "OverhangBrow" in lbl else (tz + z_off)
         _spawn_static_prop(eas, lbl, folder, mpath, (wx, wy, z_final), rot_d, scl, is_rock=True, affect_df=False)
         rock_count += 1
 
-    # 2. Stepped cascade boulders (affect_distance_field_lighting=True + cast_shadow=True -> lively flow-advected wakes!)
+    # 2. Stepped cascade boulders (affect_distance_field_lighting=True on mid-channel cascade drops -> lively wakes!)
+    #    PLUS dense interlocking mossy karst bank boulders & scree lining BOTH banks of the upper 95 m brook
+    #    (X = +585 -> +490 m) so the grassy hillside trench dissolves completely into a rocky mountain ravine!
     cascade_boulders = [
-        ("SM_SpringheadCascade_Boulder_01", "/Game/Environment/Assets/Rocks/SM_Rock_Boulder_01", 58100.0, 47350.0, -45.0, (4.0, 32.0, -5.0), (1.20, 1.05, 0.92)),
-        ("SM_SpringheadCascade_Boulder_02", "/Game/Environment/Assets/Rocks/SM_Rock_Boulder_02", 58550.0, 46800.0, -38.0, (-3.0, 118.0, 6.0), (1.15, 1.02, 0.88)),
-        ("SM_SpringheadCascade_Boulder_03", "/Game/Environment/Assets/Rocks/SM_Rock_Boulder_01", 57350.0, 46300.0, -52.0, (2.0, 214.0, -4.0), (1.18, 1.00, 0.85)),
-        ("SM_SpringheadCascade_Boulder_04", "/Game/Environment/Assets/Rocks/SM_Rock_Boulder_02", 57050.0, 45650.0, -32.0, (-5.0, 64.0, 3.0), (1.08, 0.96, 0.82)),
-        ("SM_SpringheadCascade_Boulder_05", "/Game/Environment/Assets/Rocks/SM_Rock_Boulder_01", 56150.0, 44950.0, -48.0, (3.0, 162.0, -6.0), (1.22, 1.06, 0.86)),
-        ("SM_SpringheadCascade_Boulder_06", "/Game/Environment/Assets/Rocks/SM_Rock_Boulder_02", 55700.0, 43950.0, -34.0, (-2.0, 286.0, 4.0), (1.10, 0.98, 0.84)),
-        ("SM_SpringheadCascade_Boulder_07", "/Game/Environment/Assets/Rocks/SM_Rock_Boulder_01", 54850.0, 43050.0, -46.0, (4.0, 88.0, -3.0), (1.16, 1.04, 0.85)),
-        ("SM_SpringheadCascade_Boulder_08", "/Game/Environment/Assets/Rocks/SM_Rock_Boulder_02", 54100.0, 41850.0, -35.0, (-4.0, 196.0, 5.0), (1.12, 0.95, 0.80)),
-        ("SM_SpringheadCascade_Boulder_09", "/Game/Environment/Assets/Rocks/SM_Rock_Boulder_02", 53300.0, 40500.0, -38.0, (3.0, 320.0, -4.0), (1.06, 0.94, 0.82)),
-        ("SM_SpringheadCascade_MouthLip", "/Game/Environment/Assets/Rocks/SM_Rock_Boulder_01", 58820.0, 47680.0, -52.0, (2.0, 224.0, -3.0), (1.32, 1.18, 0.95)),
+        ("SM_SpringheadCascade_Boulder_01", "/Game/Environment/Assets/Rocks/SM_Rock_Boulder_01", 58100.0, 47350.0, -45.0, (4.0, 32.0, -5.0), (1.26, 1.12, 0.96)),
+        ("SM_SpringheadCascade_Boulder_02", "/Game/Environment/Assets/Rocks/SM_Rock_Boulder_02", 58550.0, 46800.0, -38.0, (-3.0, 118.0, 6.0), (1.20, 1.06, 0.90)),
+        ("SM_SpringheadCascade_Boulder_03", "/Game/Environment/Assets/Rocks/SM_Rock_Boulder_01", 57350.0, 46300.0, -52.0, (2.0, 214.0, -4.0), (1.22, 1.04, 0.88)),
+        ("SM_SpringheadCascade_Boulder_04", "/Game/Environment/Assets/Rocks/SM_Rock_Boulder_02", 57050.0, 45650.0, -32.0, (-5.0, 64.0, 3.0), (1.14, 1.00, 0.85)),
+        ("SM_SpringheadCascade_Boulder_05", "/Game/Environment/Assets/Rocks/SM_Rock_Boulder_01", 56150.0, 44950.0, -48.0, (3.0, 162.0, -6.0), (1.24, 1.08, 0.88)),
+        ("SM_SpringheadCascade_Boulder_06", "/Game/Environment/Assets/Rocks/SM_Rock_Boulder_02", 55700.0, 43950.0, -34.0, (-2.0, 286.0, 4.0), (1.14, 1.02, 0.86)),
+        ("SM_SpringheadCascade_Boulder_07", "/Game/Environment/Assets/Rocks/SM_Rock_Boulder_01", 54850.0, 43050.0, -46.0, (4.0, 88.0, -3.0), (1.20, 1.06, 0.88)),
+        ("SM_SpringheadCascade_Boulder_08", "/Game/Environment/Assets/Rocks/SM_Rock_Boulder_02", 54100.0, 41850.0, -35.0, (-4.0, 196.0, 5.0), (1.16, 0.98, 0.84)),
+        ("SM_SpringheadCascade_Boulder_09", "/Game/Environment/Assets/Rocks/SM_Rock_Boulder_02", 53300.0, 40500.0, -38.0, (3.0, 320.0, -4.0), (1.12, 0.98, 0.84)),
+        ("SM_SpringheadCascade_MouthLip", "/Game/Environment/Assets/Rocks/SM_Rock_Boulder_01", 58820.0, 47680.0, -52.0, (2.0, 224.0, -3.0), (1.38, 1.24, 0.98)),
     ]
     for lbl, mpath, wx, wy, z_off, rot_d, scl in cascade_boulders:
         tz = sampler.height_cm(wx, wy)
         _spawn_static_prop(eas, lbl, folder, mpath, (wx, wy, tz + z_off), rot_d, scl, is_rock=True, affect_df=True)
         rock_count += 1
 
-    # 3. Talus scree aprons anchoring grotto cliff bases cleanly into hillsides
+    # Channel-aligned rocky ravine bank armor along upper 95 m brook (X = +582 -> +490 m, both banks!)
+    last_rv_s = -999.0
+    rv_idx = 0
+    for sp in sampler.channel_m:
+        if sp["x"] > 583.0 or sp["x"] < 490.0:
+            continue
+        if (sp["s"] - last_rv_s) < 9.5:
+            continue
+        last_rv_s = sp["s"]
+        for side_s, side_tag in ((-1.0, "L"), (1.0, "R")):
+            w_s = sp["w_right"] if side_s > 0.0 else sp["w_left"]
+            mult = 1.08 + 0.14 * ((rv_idx % 3) - 1)
+            bx_cm = (sp["x"] + sp["rx"] * side_s * (w_s * mult + 1.8)) * 100.0
+            by_cm = (sp["y"] + sp["ry"] * side_s * (w_s * mult + 1.8)) * 100.0
+            tz = sampler.height_cm(bx_cm, by_cm)
+            mpath = (
+                "/Game/Environment/Assets/Rocks/SM_Rock_Boulder_01"
+                if (rv_idx + (0 if side_s < 0 else 1)) % 2 == 0
+                else "/Game/Environment/Assets/Rocks/SM_Rock_Boulder_02"
+            )
+            yaw = (rv_idx * 67.0 + (180.0 if side_s > 0 else 0.0)) % 360.0
+            sc_xy = 1.18 + 0.16 * (rv_idx % 3)
+            sc_z = 0.94 + 0.14 * ((rv_idx + 1) % 3)
+            _spawn_static_prop(
+                eas, f"SM_SpringheadRavine_Bank_{rv_idx:02d}_{side_tag}", folder, mpath,
+                (bx_cm, by_cm, tz - 62.0), (3.0 * side_s, yaw, -4.0 * side_s), (sc_xy, sc_xy * 0.92, sc_z),
+                is_rock=True, affect_df=False,
+            )
+            rock_count += 1
+        rv_idx += 1
+
+    # 3. Talus scree aprons anchoring grotto cliff bases & upper ravine slopes cleanly into hillsides
     grotto_scree = [
-        ("SM_SpringheadGrotto_Scree_N", "/Game/Environment/Assets/Rocks/SM_Rock_Scree_01", 57900.0, 48600.0, -75.0, (0.0, 140.0, 0.0), (1.15, 1.05, 0.85)),
-        ("SM_SpringheadGrotto_Scree_S", "/Game/Environment/Assets/Rocks/SM_Rock_Scree_02", 58850.0, 45650.0, -68.0, (0.0, 310.0, 0.0), (1.18, 1.06, 0.82)),
-        ("SM_SpringheadGrotto_Scree_W", "/Game/Environment/Assets/Rocks/SM_Rock_Scree_02", 56250.0, 46450.0, -64.0, (0.0, 52.0, 0.0), (1.08, 0.96, 0.78)),
+        ("SM_SpringheadGrotto_Scree_N", "/Game/Environment/Assets/Rocks/SM_Rock_Scree_01", 57650.0, 48750.0, -85.0, (0.0, 140.0, 0.0), (1.36, 1.22, 0.98)),
+        ("SM_SpringheadGrotto_Scree_S", "/Game/Environment/Assets/Rocks/SM_Rock_Scree_02", 59050.0, 45600.0, -80.0, (0.0, 310.0, 0.0), (1.38, 1.24, 0.96)),
+        ("SM_SpringheadGrotto_Scree_W", "/Game/Environment/Assets/Rocks/SM_Rock_Scree_02", 56150.0, 46350.0, -76.0, (0.0, 52.0, 0.0), (1.32, 1.16, 0.92)),
+        ("SM_SpringheadRavine_Scree_N2", "/Game/Environment/Assets/Rocks/SM_Rock_Scree_01", 54750.0, 44450.0, -78.0, (0.0, 128.0, 0.0), (1.28, 1.15, 0.90)),
+        ("SM_SpringheadRavine_Scree_S2", "/Game/Environment/Assets/Rocks/SM_Rock_Scree_02", 56050.0, 42650.0, -74.0, (0.0, 294.0, 0.0), (1.26, 1.14, 0.88)),
+        ("SM_SpringheadRavine_Scree_N3", "/Game/Environment/Assets/Rocks/SM_Rock_Scree_02", 53150.0, 42250.0, -72.0, (0.0, 84.0, 0.0), (1.22, 1.10, 0.86)),
+        ("SM_SpringheadRavine_Scree_S3", "/Game/Environment/Assets/Rocks/SM_Rock_Scree_01", 54450.0, 40550.0, -70.0, (0.0, 242.0, 0.0), (1.20, 1.08, 0.84)),
     ]
     for lbl, mpath, wx, wy, z_off, rot_d, scl in grotto_scree:
         tz = sampler.height_cm(wx, wy)
         _spawn_static_prop(eas, lbl, folder, mpath, (wx, wy, tz + z_off), rot_d, scl, is_rock=True, affect_df=False)
         rock_count += 1
 
-    # 4. Huangshan sentinel mountain pines crowning the karst grotto arch & flanking crags
+    # 4. Huangshan sentinel mountain pines crowning the karst grotto arch & flanking upper ravine crags
     grotto_pines = [
-        ("SM_SpringheadGrotto_Pine_01", "/Game/Environment/Assets/Foliage/SM_Tree_Pine_01", 59750.0, 49150.0, -55.0, (-3.0, 42.0, 4.0), (1.08, 1.08, 1.12)),
-        ("SM_SpringheadGrotto_Pine_02", "/Game/Environment/Assets/Foliage/SM_Tree_Pine_02", 60350.0, 47250.0, -50.0, (4.0, 168.0, -3.0), (1.02, 1.02, 1.05)),
-        ("SM_SpringheadGrotto_Pine_03", "/Game/Environment/Assets/Foliage/SM_Tree_Pine_01", 57400.0, 48450.0, -55.0, (-2.0, 264.0, 3.0), (0.98, 0.98, 1.04)),
-        ("SM_SpringheadGrotto_Pine_04", "/Game/Environment/Assets/Foliage/SM_Tree_Pine_02", 58450.0, 44950.0, -50.0, (3.0, 315.0, -4.0), (0.96, 0.96, 1.02)),
-        ("SM_SpringheadGrotto_Pine_05", "/Game/Environment/Assets/Foliage/SM_Tree_Pine_02", 55950.0, 46650.0, -50.0, (-2.0, 118.0, 2.0), (0.94, 0.94, 0.98)),
+        ("SM_SpringheadGrotto_Pine_01", "/Game/Environment/Assets/Foliage/SM_Tree_Pine_01", 59550.0, 49050.0, -60.0, (-3.0, 42.0, 4.0), (1.14, 1.14, 1.18)),
+        ("SM_SpringheadGrotto_Pine_02", "/Game/Environment/Assets/Foliage/SM_Tree_Pine_02", 60250.0, 47150.0, -58.0, (4.0, 168.0, -3.0), (1.08, 1.08, 1.12)),
+        ("SM_SpringheadGrotto_Pine_03", "/Game/Environment/Assets/Foliage/SM_Tree_Pine_01", 57150.0, 48350.0, -60.0, (-2.0, 264.0, 3.0), (1.06, 1.06, 1.12)),
+        ("SM_SpringheadGrotto_Pine_04", "/Game/Environment/Assets/Foliage/SM_Tree_Pine_02", 58550.0, 45050.0, -58.0, (3.0, 315.0, -4.0), (1.04, 1.04, 1.08)),
+        ("SM_SpringheadGrotto_Pine_05", "/Game/Environment/Assets/Foliage/SM_Tree_Pine_02", 55750.0, 46650.0, -58.0, (-2.0, 118.0, 2.0), (1.02, 1.02, 1.06)),
+        ("SM_SpringheadGrotto_Pine_06", "/Game/Environment/Assets/Foliage/SM_Tree_Pine_01", 54450.0, 45050.0, -58.0, (2.0, 206.0, -3.0), (0.98, 0.98, 1.04)),
+        ("SM_SpringheadGrotto_Pine_07", "/Game/Environment/Assets/Foliage/SM_Tree_Pine_02", 56450.0, 42650.0, -58.0, (-3.0, 74.0, 3.0), (1.00, 1.00, 1.05)),
+        ("SM_SpringheadGrotto_Pine_08", "/Game/Environment/Assets/Foliage/SM_Tree_Pine_01", 53250.0, 43450.0, -58.0, (3.0, 338.0, -2.0), (0.96, 0.96, 1.02)),
     ]
     for lbl, mpath, wx, wy, z_off, rot_d, scl in grotto_pines:
         tz = sampler.height_cm(wx, wy)
@@ -2821,25 +2888,28 @@ def assemble_springhead_grotto(
 
     # 5. UNTAGGED localized cascade-spray microclimate ALocalFogVolume LFV_SpringheadMist (Radius <= 28 m)
     #    CRITICAL (DEC-075, DEC-076, EC-21, T-ENG-14): Do NOT tag with MurimLocalFog so len(local_fogs) == 4!
+    #    AR1-P0-02 / VR1-P0-02: Translucent sunlit spray mist tucked inside the shadowed grotto mouth (0 emissive so
+    #    it NEVER glows as a white dot in PT-08-dawn or distant PT-21 vistas, yet reads delicately at close range!)
     lfv = eas.spawn_actor_from_class(
         unreal.LocalFogVolume,
-        unreal.Vector(58500.0, 47450.0, 14180.0),
+        unreal.Vector(58250.0, 47250.0, 14180.0),
         unreal.Rotator(0.0, 0.0, 0.0),
     )
     lfv.set_actor_label("LFV_SpringheadMist")
     lfv.set_folder_path("DL_LightingVFX")
     lfv.tags = []  # STRICTLY UNTAGGED!
-    # UE5 LocalFogVolume unit sphere radius is ~500 cm (5 m), so scale (4.8, 4.8, 3.2) => ~24 m horiz / 16 m vert (<= 28 m)!
-    lfv.set_actor_scale3d(unreal.Vector(4.8, 4.8, 3.2))
+    # UE5 LocalFogVolume unit sphere radius is ~500 cm (5 m), so scale (3.4, 3.4, 2.2) => ~17 m horiz / 11 m vert (<= 28 m)!
+    lfv.set_actor_scale3d(unreal.Vector(3.4, 3.4, 2.2))
     _set_always_loaded(lfv)
     lfc = lfv.get_component_by_class(unreal.LocalFogVolumeComponent) if hasattr(unreal, "LocalFogVolumeComponent") else None
     if lfc is not None:
         for prop, val in (
-            ("radial_fog_extinction", 0.065),
-            ("height_fog_extinction", 0.020),
-            ("height_fog_falloff", 1.25),
-            ("fog_albedo", unreal.LinearColor(0.86, 0.92, 0.96, 1.0)),
-            ("fog_phase_g", 0.45),
+            ("radial_fog_extinction", 0.38),
+            ("height_fog_extinction", 0.26),
+            ("height_fog_falloff", 1.15),
+            ("fog_albedo", unreal.LinearColor(0.90, 0.94, 0.98, 1.0)),
+            ("fog_emissive", unreal.LinearColor(0.0, 0.0, 0.0, 1.0)),
+            ("fog_phase_g", 0.55),
         ):
             try:
                 lfc.set_editor_property(prop, val)
@@ -2878,19 +2948,25 @@ def assemble_southern_gorge_screen(
     pine_count = 0
 
     gorge_cliffs = [
-        # West concave wall spurs (low-Y side rising 25-70 m above the dogleg bend)
-        ("SM_SouthGorge_Cliff_W1", "/Game/Environment/Assets/Rocks/SM_Rock_Cliff_01", -88500.0, 22600.0, -520.0, (2.0, 48.0, -3.0), (1.55, 1.42, 1.55)),
-        ("SM_SouthGorge_Cliff_W2", "/Game/Environment/Assets/Rocks/SM_Rock_Cliff_02", -97500.0, 31500.0, -480.0, (-3.0, 74.0, 4.0), (1.62, 1.48, 1.60)),
-        ("SM_SouthGorge_Cliff_W3", "/Game/Environment/Assets/Rocks/SM_Rock_Cliff_01", -107500.0, 38500.0, -540.0, (3.0, 62.0, -4.0), (1.75, 1.55, 1.72)),
-        ("SM_SouthGorge_Cliff_W4", "/Game/Environment/Assets/Rocks/SM_Rock_Cliff_01", -117500.0, 44200.0, -520.0, (-2.0, 88.0, 3.0), (1.85, 1.65, 1.82)),
+        # West concave wall spurs (low-Y right canyon wall in PT-21-south-gorge-outflow — deeply sunk -680..-780 cm!)
+        ("SM_SouthGorge_Cliff_W0a", "/Game/Environment/Assets/Rocks/SM_Rock_Cliff_02", -75500.0, 19600.0, -720.0, (3.0, 38.0, -4.0), (1.58, 1.44, 1.56)),
+        ("SM_SouthGorge_Cliff_W0b", "/Game/Environment/Assets/Rocks/SM_Rock_Cliff_01", -81800.0, 21200.0, -740.0, (-2.0, 56.0, 3.0), (1.64, 1.48, 1.62)),
+        ("SM_SouthGorge_Cliff_W0c", "/Game/Environment/Assets/Rocks/SM_Rock_Cliff_02", -85200.0, 17800.0, -760.0, (4.0, 44.0, -3.0), (1.72, 1.54, 1.68)),
+        ("SM_SouthGorge_Cliff_W1", "/Game/Environment/Assets/Rocks/SM_Rock_Cliff_01", -88500.0, 22600.0, -720.0, (2.0, 48.0, -3.0), (1.65, 1.50, 1.62)),
+        ("SM_SouthGorge_Cliff_W1b", "/Game/Environment/Assets/Rocks/SM_Rock_Cliff_02", -92800.0, 20500.0, -760.0, (-3.0, 62.0, 4.0), (1.76, 1.58, 1.72)),
+        ("SM_SouthGorge_Cliff_W2", "/Game/Environment/Assets/Rocks/SM_Rock_Cliff_02", -97500.0, 31500.0, -700.0, (-3.0, 74.0, 4.0), (1.70, 1.54, 1.68)),
+        ("SM_SouthGorge_Cliff_W2b", "/Game/Environment/Assets/Rocks/SM_Rock_Cliff_01", -101200.0, 24800.0, -760.0, (2.0, 52.0, -4.0), (1.80, 1.60, 1.74)),
+        ("SM_SouthGorge_Cliff_W3", "/Game/Environment/Assets/Rocks/SM_Rock_Cliff_01", -107500.0, 38500.0, -740.0, (3.0, 62.0, -4.0), (1.82, 1.62, 1.78)),
+        ("SM_SouthGorge_Cliff_W4", "/Game/Environment/Assets/Rocks/SM_Rock_Cliff_01", -117500.0, 44200.0, -740.0, (-2.0, 88.0, 3.0), (1.88, 1.68, 1.84)),
         # East convex/inner canyon spurs stepping forward to interlock across the sightline from X >= -700 m!
-        ("SM_SouthGorge_Cliff_E1", "/Game/Environment/Assets/Rocks/SM_Rock_Cliff_02", -89200.0, 34800.0, -440.0, (-3.0, 218.0, 4.0), (1.52, 1.38, 1.48)),
-        ("SM_SouthGorge_Cliff_E2", "/Game/Environment/Assets/Rocks/SM_Rock_Cliff_01", -98200.0, 44200.0, -480.0, (2.0, 236.0, -3.0), (1.68, 1.52, 1.64)),
-        ("SM_SouthGorge_Cliff_E3", "/Game/Environment/Assets/Rocks/SM_Rock_Cliff_01", -109500.0, 51500.0, -500.0, (-3.0, 248.0, 3.0), (1.76, 1.58, 1.72)),
-        ("SM_SouthGorge_Cliff_E4", "/Game/Environment/Assets/Rocks/SM_Rock_Cliff_02", -120500.0, 56200.0, -480.0, (2.0, 262.0, -4.0), (1.82, 1.62, 1.75)),
+        ("SM_SouthGorge_Cliff_E0", "/Game/Environment/Assets/Rocks/SM_Rock_Cliff_01", -81500.0, 34200.0, -700.0, (2.0, 212.0, -3.0), (1.56, 1.42, 1.50)),
+        ("SM_SouthGorge_Cliff_E1", "/Game/Environment/Assets/Rocks/SM_Rock_Cliff_02", -89200.0, 34800.0, -680.0, (-3.0, 218.0, 4.0), (1.60, 1.44, 1.56)),
+        ("SM_SouthGorge_Cliff_E2", "/Game/Environment/Assets/Rocks/SM_Rock_Cliff_01", -98200.0, 44200.0, -700.0, (2.0, 236.0, -3.0), (1.72, 1.56, 1.68)),
+        ("SM_SouthGorge_Cliff_E3", "/Game/Environment/Assets/Rocks/SM_Rock_Cliff_01", -109500.0, 51500.0, -720.0, (-3.0, 248.0, 3.0), (1.80, 1.62, 1.75)),
+        ("SM_SouthGorge_Cliff_E4", "/Game/Environment/Assets/Rocks/SM_Rock_Cliff_02", -120500.0, 56200.0, -700.0, (2.0, 262.0, -4.0), (1.86, 1.66, 1.78)),
         # Deep bend interlocking headland cliffs visually sealing the -1260 m outflow behind forested karst walls
-        ("SM_SouthGorge_Headland_NW", "/Game/Environment/Assets/Rocks/SM_Rock_Cliff_01", -113200.0, 43000.0, -480.0, (3.0, 122.0, -2.0), (1.78, 1.58, 1.74)),
-        ("SM_SouthGorge_Headland_End", "/Game/Environment/Assets/Rocks/SM_Rock_Cliff_01", -124500.0, 49500.0, -420.0, (-2.0, 148.0, 3.0), (1.92, 1.72, 1.88)),
+        ("SM_SouthGorge_Headland_NW", "/Game/Environment/Assets/Rocks/SM_Rock_Cliff_01", -113200.0, 43000.0, -700.0, (3.0, 122.0, -2.0), (1.82, 1.62, 1.78)),
+        ("SM_SouthGorge_Headland_End", "/Game/Environment/Assets/Rocks/SM_Rock_Cliff_01", -124500.0, 49500.0, -680.0, (-2.0, 148.0, 3.0), (1.94, 1.74, 1.90)),
     ]
     for lbl, mpath, wx, wy, z_off, rot_d, scl in gorge_cliffs:
         tz = sampler.height_cm(wx, wy)
@@ -2898,15 +2974,62 @@ def assemble_southern_gorge_screen(
         rock_count += 1
 
     gorge_scree = [
-        ("SM_SouthGorge_Scree_W1", "/Game/Environment/Assets/Rocks/SM_Rock_Scree_01", -91500.0, 25500.0, -80.0, (0.0, 58.0, 0.0), (1.45, 1.32, 1.15)),
-        ("SM_SouthGorge_Scree_E1", "/Game/Environment/Assets/Rocks/SM_Rock_Scree_02", -92500.0, 36800.0, -72.0, (0.0, 224.0, 0.0), (1.42, 1.28, 1.10)),
-        ("SM_SouthGorge_Scree_W2", "/Game/Environment/Assets/Rocks/SM_Rock_Scree_01", -104200.0, 36200.0, -82.0, (0.0, 82.0, 0.0), (1.52, 1.38, 1.18)),
-        ("SM_SouthGorge_Scree_E2", "/Game/Environment/Assets/Rocks/SM_Rock_Scree_02", -105800.0, 49500.0, -76.0, (0.0, 252.0, 0.0), (1.48, 1.35, 1.12)),
+        ("SM_SouthGorge_Scree_W0a", "/Game/Environment/Assets/Rocks/SM_Rock_Scree_02", -78500.0, 22400.0, -90.0, (0.0, 42.0, 0.0), (1.52, 1.38, 1.18)),
+        ("SM_SouthGorge_Scree_W0b", "/Game/Environment/Assets/Rocks/SM_Rock_Scree_01", -85800.0, 24200.0, -90.0, (0.0, 54.0, 0.0), (1.56, 1.42, 1.22)),
+        ("SM_SouthGorge_Scree_W1", "/Game/Environment/Assets/Rocks/SM_Rock_Scree_01", -91500.0, 25500.0, -90.0, (0.0, 58.0, 0.0), (1.55, 1.40, 1.20)),
+        ("SM_SouthGorge_Scree_E1", "/Game/Environment/Assets/Rocks/SM_Rock_Scree_02", -92500.0, 36800.0, -84.0, (0.0, 224.0, 0.0), (1.48, 1.34, 1.15)),
+        ("SM_SouthGorge_Scree_W2", "/Game/Environment/Assets/Rocks/SM_Rock_Scree_01", -104200.0, 36200.0, -92.0, (0.0, 82.0, 0.0), (1.58, 1.44, 1.22)),
+        ("SM_SouthGorge_Scree_E2", "/Game/Environment/Assets/Rocks/SM_Rock_Scree_02", -105800.0, 49500.0, -86.0, (0.0, 252.0, 0.0), (1.52, 1.38, 1.16)),
     ]
     for lbl, mpath, wx, wy, z_off, rot_d, scl in gorge_scree:
         tz = sampler.height_cm(wx, wy)
         _spawn_static_prop(eas, lbl, folder, mpath, (wx, wy, tz + z_off), rot_d, scl, is_rock=True, affect_df=False)
         rock_count += 1
+
+    # AR1-P1-02 / VR1-P1-01: Dress the steep LEFT riverbank cut-wall visible in PT-08-day.png (X=-142..-60 m,
+    # +rx bank side in PT-08-day view!) with deeply-sunk mossy boulders & scree (affect_df=False so no bank foam!),
+    # plus 4 grounded right-bank accent stones so both banks read organically!
+    bank_folder = "DL_FoliageRocks/PT08_CutBankDressing"
+    last_cb_s = -999.0
+    cb_i = 0
+    for sp in sampler.channel_m:
+        if sp["x"] < -142.0 or sp["x"] > -60.0:
+            continue
+        if (sp["s"] - last_cb_s) < 7.5:
+            continue
+        last_cb_s = sp["s"]
+        w_r = sp["w_right"]
+        bx_cm = (sp["x"] + sp["rx"] * (w_r + 1.4)) * 100.0
+        by_cm = (sp["y"] + sp["ry"] * (w_r + 1.4)) * 100.0
+        tz = sampler.height_cm(bx_cm, by_cm)
+        mpath = (
+            "/Game/Environment/Assets/Rocks/SM_Rock_Scree_02"
+            if cb_i % 3 == 2
+            else (
+                "/Game/Environment/Assets/Rocks/SM_Rock_Boulder_01"
+                if cb_i % 2 == 0
+                else "/Game/Environment/Assets/Rocks/SM_Rock_Boulder_02"
+            )
+        )
+        scl = (1.22, 1.08, 0.94) if "Scree" in mpath else (1.18 + 0.14 * (cb_i % 2), 1.08, 0.92 + 0.10 * (cb_i % 2))
+        _spawn_static_prop(
+            eas, f"SM_PT08CutBank_Left_{cb_i:02d}", bank_folder, mpath,
+            (bx_cm, by_cm, tz - 64.0), (2.0, (cb_i * 53.0 + 18.0) % 360.0, -3.0), scl,
+            is_rock=True, affect_df=False,
+        )
+        rock_count += 1
+        if cb_i % 3 == 0:
+            w_l = sp["w_left"]
+            rx_cm = (sp["x"] - sp["rx"] * (w_l + 2.0)) * 100.0
+            ry_cm = (sp["y"] - sp["ry"] * (w_l + 2.0)) * 100.0
+            rtz = sampler.height_cm(rx_cm, ry_cm)
+            _spawn_static_prop(
+                eas, f"SM_PT08CutBank_Right_{cb_i:02d}", bank_folder, "/Game/Environment/Assets/Rocks/SM_Rock_Boulder_02",
+                (rx_cm, ry_cm, rtz - 60.0), (-2.0, (cb_i * 79.0 + 44.0) % 360.0, 2.0), (1.10, 1.02, 0.86),
+                is_rock=True, affect_df=False,
+            )
+            rock_count += 1
+        cb_i += 1
 
     gorge_pines = [
         ("SM_SouthGorge_Pine_W1", "/Game/Environment/Assets/Foliage/SM_Tree_Pine_01", -89800.0, 23200.0, -55.0, (-2.0, 34.0, 3.0), (1.18, 1.18, 1.24)),
@@ -2993,6 +3116,17 @@ def spawn_pcg_guides_and_volumes(
     _spawn_box_mask_actor(eas, "PCGMask_WaterwayWet", TAG_WATERWAY_EXCLUDE, water_wet_rects)
     _spawn_box_mask_actor(eas, "PCGMask_WaterwayBank", TAG_WATERWAY_BANK_EXCLUDE, water_bank_rects)
 
+    # AR1-P1-02 / VR1-P1-01: Open Natural Pool interior exclusion (strictly prevents stray submerged boulders & reeds
+    # inside the calm pool basin so Winter/Rain calm pool water stays crystal clear per EC-19!)
+    pool_int_rects = [
+        (cx, cy, hx, hy)
+        for (cx, cy, hx, hy) in water_wet_rects
+        if _pool_norm_radius(cx / 100.0, cy / 100.0, sampler.pool_cfg) <= 1.24
+    ]
+    # Add central core safety box covering flared Natural Pool open water (-42500..-24000, 15200..25600)
+    pool_int_rects.append((-33250.0, 20400.0, 9250.0, 5200.0))
+    _spawn_box_mask_actor(eas, "PCGMask_PoolInterior", TAG_POOL_INTERIOR_EXCLUDE, pool_int_rects)
+
     # ClearingTurf >= 0.74 exact core (zero shrubs/wildflowers/trees/boulders inside ClearingTurf >= 0.75!)
     # Plus sightline corridors (HomeSightline, WoodlandSightline, PT19PuddleBasin)
     clearing_core_rects = sampler.decompose_mask_rects_cm(ct_buf, 0.74, 1.01, cell_m=14, dilate_cells=0)
@@ -3076,10 +3210,10 @@ def spawn_pcg_guides_and_volumes(
         idx_pb = j
 
     _spawn_multi_spline_actor(eas, "PCGZone_InnerMeanderPointBars", TAG_POINTBAR_COBBLE_ZONE, pointbar_loops, closed=True)
-    # Pair point-bar reeds with flared pool bank reed pockets
+    # Pair point-bar reeds with flared pool bank reed pockets (shifted onto dry shoreline outside pool interior!)
     pool_reed_pockets = [
-        _ellipse_pts(-37800.0, 26400.0, 2200.0, 560.0),
-        _ellipse_pts(-31600.0, 14900.0, 2200.0, 560.0),
+        _ellipse_pts(-37800.0, 26900.0, 2100.0, 520.0),
+        _ellipse_pts(-31600.0, 14100.0, 2100.0, 520.0),
     ]
     _spawn_multi_spline_actor(eas, "PCGZone_PointBarReeds", TAG_REED_POCKET_ZONE, reed_pointbar_loops + pool_reed_pockets, closed=True)
 
@@ -3113,12 +3247,13 @@ def spawn_pcg_guides_and_volumes(
     for z_name, z_pts in pine_zones:
         _spawn_spline_actor(eas, z_name, TAG_BENCH_RIM_PINE_ZONE, z_pts, closed=True)
 
-    # 8c. Dramatic karst cliff wall corridors (Southern Gorge + NE approach + PT-06 rim escarpment)
+    # 8c. Dramatic karst cliff wall corridors (Southern Gorge + NE approach + PT-06 rim escarpment + West rim karst)
     gorge_cliff_zones = [
-        ("PCGZone_GorgeExitCliffs_SW", _rect_pts(-118000.0, -82000.0, 20000.0, 58000.0)),
+        ("PCGZone_GorgeExitCliffs_SW", _rect_pts(-118000.0, -72000.0, 11000.0, 58000.0)),
         ("PCGZone_SpringheadApproachCliffs_NE", _ellipse_pts(53000.0, 42000.0, 5500.0, 4500.0)),
         ("PCGZone_RimEscarpment_PT06", _rect_pts(68000.0, 114000.0, -108000.0, -36000.0)),
         ("PCGZone_ValleyCliffWall_SW", _rect_pts(-94000.0, -32000.0, 36000.0, 88000.0)),
+        ("PCGZone_WestRimKarst_PT01", _rect_pts(-72000.0, -18000.0, -96000.0, -36000.0)),
     ]
     for z_name, z_pts in gorge_cliff_zones:
         _spawn_spline_actor(eas, z_name, TAG_GORGE_CLIFF_ZONE, z_pts, closed=True)
@@ -3165,9 +3300,9 @@ def spawn_pcg_guides_and_volumes(
         # PT-19 puddle meadow rim accent stones (preserved outside ClearingTurf >= 0.75 via clear_ex)
         _ellipse_pts(-2200.0, -33300.0, 900.0, 700.0),
         _ellipse_pts(950.0, -34000.0, 850.0, 650.0),
-        # Flared pool inlet/outlet natural riffle shoulder stones (zero band-aid wall!)
-        _ellipse_pts(-24800.0, 16200.0, 1300.0, 900.0),
-        _ellipse_pts(-44200.0, 23200.0, 1250.0, 850.0),
+        # Flared pool inlet/outlet natural riffle shoulder stones (placed on dry shoulder outside calm pool interior!)
+        _ellipse_pts(-22800.0, 13400.0, 1000.0, 700.0),
+        _ellipse_pts(-45200.0, 24800.0, 1050.0, 750.0),
     ]
     last_bs = -999.0
     for sp in ch:
@@ -3411,8 +3546,8 @@ def configure_lighting_and_vfx(
         ("cast_volumetric_shadow", True),
         ("volumetric_scattering_intensity", 1.55),
         ("cast_cloud_shadows", True),
-        ("cloud_shadow_strength", 0.42),
-        ("cloud_shadow_extent", 45.0),
+        ("cloud_shadow_strength", 0.55),
+        ("cloud_shadow_extent", 25.0),
         ("dynamic_shadow_cascades", 3),
         ("dynamic_shadow_distance_movable_light", 45000.0),
         ("far_shadow_cascade_count", 0),
@@ -3492,7 +3627,11 @@ def configure_lighting_and_vfx(
     if hasattr(sl_c, "recapture_sky"):
         sl_c.recapture_sky()
 
-    sky_sphere_sm = EAL.load_asset("/Engine/EngineSky/SM_SkySphere") or EAL.load_asset("/Engine/BasicShapes/Sphere")
+    sky_sphere_sm = (
+        EAL.load_asset("/Engine/EngineSky/SM_SkySphere")
+        if EAL.does_asset_exist("/Engine/EngineSky/SM_SkySphere")
+        else EAL.load_asset("/Engine/BasicShapes/Sphere")
+    )
     if sky_sphere_sm is not None:
         sphere_rad_cm = max(1.0, float(sky_sphere_sm.get_bounds().box_extent.x))
         vis_scale = 4500000.0 / sphere_rad_cm
@@ -3518,17 +3657,17 @@ def configure_lighting_and_vfx(
     vc_c = clouds.get_component_by_class(unreal.VolumetricCloudComponent)
     if vc_c is not None:
         vc_c.set_editor_property("material", mi_cloud)
-        # v0.1.5 PD-04: High-altitude alpine cloud deck (1.85..4.25 km) tuned for crisp drifting cloud-shadow dapple!
-        vc_c.set_editor_property("layer_bottom_altitude", 1.85)
-        vc_c.set_editor_property("layer_height", 2.4)
+        # AR1-P1-04b / VR1-P0-03: Valley-scale alpine cumulus deck (1.80..3.80 km) casting soft meadow shadow dapple!
+        vc_c.set_editor_property("layer_bottom_altitude", 1.80)
+        vc_c.set_editor_property("layer_height", 2.0)
         vc_c.set_editor_property("tracing_max_distance", 85.0)
         for prop, val in (
             ("view_sample_count_scale", 0.65),
             ("reflection_sample_count_scale", 0.35),
-            ("shadow_tracing_distance", 15.0),
+            ("shadow_tracing_distance", 18.0),
             ("shadow_view_sample_count_scale", 0.55),
             ("shadow_reflection_sample_count_scale", 0.40),
-            ("sky_light_cloud_bottom_occlusion", 0.45),
+            ("sky_light_cloud_bottom_occlusion", 0.28),
             ("ground_albedo", unreal.Color(72, 82, 68, 255)),
             ("visible_in_real_time_sky_captures", False),
         ):
@@ -3611,11 +3750,11 @@ def configure_lighting_and_vfx(
             ("override_film_slope", True),
             ("film_slope", 0.88),
             ("override_film_toe", True),
-            ("film_toe", 0.58),
+            ("film_toe", 0.50),
             ("override_film_shoulder", True),
             ("film_shoulder", 0.25),
             ("override_color_contrast", True),
-            ("color_contrast", unreal.Vector4(1.05, 1.05, 1.05, 1.0)),
+            ("color_contrast", unreal.Vector4(1.03, 1.03, 1.03, 1.0)),
             ("override_color_saturation", True),
             ("color_saturation", unreal.Vector4(0.96, 0.96, 0.96, 1.0)),
             ("override_color_saturation_shadows", True),
@@ -3639,7 +3778,7 @@ def configure_lighting_and_vfx(
             ("override_bloom_threshold", True),
             ("bloom_threshold", 2.45),
             ("override_ambient_occlusion_intensity", True),
-            ("ambient_occlusion_intensity", 0.48),
+            ("ambient_occlusion_intensity", 0.45),
             ("override_ambient_occlusion_radius", True),
             ("ambient_occlusion_radius", 210.0),
             ("override_vignette_intensity", True),
