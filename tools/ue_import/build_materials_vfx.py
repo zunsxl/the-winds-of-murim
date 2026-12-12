@@ -1977,34 +1977,37 @@ def build_m_murim_water(
     MEL.connect_material_expressions(foam_uv_1, "", s_foam_1, "UVs")
     foam_a_blend = _lerp(mat, s_foam_0, "A", s_foam_1, "A", phase_blend_w, "", 160, 1440)
 
-    # 1) Soft upstream bow-wave crest (35-50 cm via WakeUpstreamBowCm=45 cm; shift +24 cm downstream to bias crest upstream!)
-    bow_shift_xy = _mul(mat, flow_dir_2d, "", _const(mat, 24.0, -780, 1620), "", -640, 1620)
+    # 1) Directional upstream-only bow-wave crest (35-50 cm via WakeUpstreamBowCm=45 cm; ONLY 2 GDF taps total for PT-15!)
+    # Shift +26 cm along +flow_dir_2d so df_bow shrinks on the UPSTREAM face of emergent boulders (zero backside O-ring!).
+    bow_shift_xy = _mul(mat, flow_dir_2d, "", _const(mat, 26.0, -780, 1620), "", -640, 1620)
     bow_pos = _add(mat, wpos, "", _append(mat, bow_shift_xy, "", _const(mat, 0.0, -560, 1660), "", -480, 1620), "", -420, 1620)
     df_bow = _node(mat, unreal.MaterialExpressionDistanceToNearestSurface, -320, 1580)
     MEL.connect_material_expressions(bow_pos, "", df_bow, "Position")
     df_valid = _sat(mat, _mul(mat, _sub(mat, _abs(mat, df_bow, "", -220, 1540), "", _const(mat, 0.12, -180, 1500), "", -120, 1540), "", _const(mat, 10.0, -120, 1590), "", -40, 1540), "", 40, 1540)
 
-    df_bow_warped = _add(mat, df_bow, "", _mul(mat, _sub(mat, s_rain_noise, "G", _const(mat, 0.50, -180, 1620), "", -100, 1620), "", _const(mat, 22.0, -100, 1670), "", 0, 1620), "", 100, 1620)
-    bow_width_safe = _max_node(mat, p_wake_bow_cm, "", _const(mat, 10.0, 100, 1680), "", 180, 1660)
-    bow_falloff = _one_minus(mat, _sat(mat, _div(mat, df_bow_warped, "", bow_width_safe, "", 240, 1620), "", 320, 1620), "", 400, 1620)
-    # Soft quadratic upstream bow falloff (NEVER * 2.20 which created crisp static circular white O-ring stickers!)
-    bow_crest = _mul(mat, _mul(mat, bow_falloff, "", bow_falloff, "", 460, 1620), "", _const(mat, 0.85, 460, 1680), "", 540, 1620)
-
-    # 2) Downstream anisotropic V-wake ribbon (110-210 cm via WakeDownstreamTrailCm=165 cm; single upstream GDF tap!)
-    wake1_shift_xy = _mul(mat, flow_dir_2d, "", _mul(mat, p_wake_trail_cm, "", _const(mat, 0.64, -780, 1740), "", -700, 1740), "", -600, 1740)
+    # 2) Directional downstream V-wake ribbon (110-210 cm via WakeDownstreamTrailCm=165 cm; single upstream GDF tap!)
+    # Shift sample UPSTREAM (-flow_dir_2d * 0.68 * 165 = -112 cm) so points DOWNSTREAM of a boulder inherit a crisp trailing V-wake!
+    wake1_shift_xy = _mul(mat, flow_dir_2d, "", _mul(mat, p_wake_trail_cm, "", _const(mat, 0.68, -780, 1740), "", -700, 1740), "", -600, 1740)
     wake1_pos = _sub(mat, wpos, "", _append(mat, wake1_shift_xy, "", _const(mat, 0.0, -560, 1780), "", -480, 1740), "", -420, 1740)
     df_w1 = _node(mat, unreal.MaterialExpressionDistanceToNearestSurface, -320, 1740)
     MEL.connect_material_expressions(wake1_pos, "", df_w1, "Position")
 
-    # Cross-stream V-wake fork breakup modulated strongly by multi-octave flow noise (no oval outline!)
-    v_fork_n = _add(mat, _const(mat, 0.38, -200, 1920), "", _mul(mat, s_rain_noise, "R", _const(mat, 0.82, -200, 1960), "", -100, 1940), "", 0, 1920)
-    w1_warped = _add(mat, df_w1, "", _mul(mat, _sub(mat, s_rain_noise, "R", _const(mat, 0.50, -180, 1760), "", -100, 1760), "", _const(mat, 38.0, -100, 1800), "", 0, 1760), "", 100, 1760)
-    w1_fall = _one_minus(mat, _sat(mat, _mul(mat, w1_warped, "", _const(mat, 1.0 / 92.0, 160, 1800), "", 240, 1760), "", 320, 1760), "", 400, 1760)
-    wake_tail = _mul(mat, _sat(mat, _mul(mat, w1_fall, "", _const(mat, 1.78, 420, 1800), "", 480, 1760), "", 540, 1760), "", v_fork_n, "", 600, 1760)
-    df_band_raw = _sat(mat, _max_node(mat, bow_crest, "", wake_tail, "", 760, 1680), "", 820, 1680)
+    # Directional split using the 2 taps (0 extra GDF taps!): upstream bow where df_bow < df_w1, downstream V-wake where df_w1 < df_bow!
+    bow_dir_gate = _sat(mat, _mul(mat, _add(mat, _sub(mat, df_w1, "", df_bow, "", -140, 1540), "", _const(mat, 14.0, -140, 1590), "", -40, 1560), "", _const(mat, 1.0 / 40.0, -40, 1610), "", 60, 1560), "", 140, 1560)
+    df_bow_warped = _add(mat, df_bow, "", _mul(mat, _sub(mat, s_rain_noise, "G", _const(mat, 0.50, -180, 1620), "", -100, 1620), "", _const(mat, 18.0, -100, 1670), "", 0, 1620), "", 100, 1620)
+    bow_width_safe = _max_node(mat, p_wake_bow_cm, "", _const(mat, 10.0, 100, 1680), "", 180, 1660)
+    bow_falloff = _one_minus(mat, _sat(mat, _div(mat, df_bow_warped, "", bow_width_safe, "", 240, 1620), "", 320, 1620), "", 400, 1620)
+    bow_crest = _mul(mat, _mul(mat, bow_falloff, "", bow_dir_gate, "", 460, 1620), "", _const(mat, 1.75, 460, 1680), "", 540, 1620)
+
+    down_dir_gate = _sat(mat, _mul(mat, _add(mat, _sub(mat, df_bow, "", df_w1, "", -140, 1700), "", _const(mat, 28.0, -140, 1740), "", -40, 1710), "", _const(mat, 1.0 / 48.0, -40, 1760), "", 60, 1710), "", 140, 1710)
+    v_fork_n = _add(mat, _const(mat, 0.52, -200, 1920), "", _mul(mat, s_rain_noise, "R", _const(mat, 0.72, -200, 1960), "", -100, 1940), "", 0, 1920)
+    w1_warped = _add(mat, df_w1, "", _mul(mat, _sub(mat, s_rain_noise, "R", _const(mat, 0.50, -180, 1760), "", -100, 1760), "", _const(mat, 36.0, -100, 1800), "", 0, 1760), "", 100, 1760)
+    w1_fall = _one_minus(mat, _sat(mat, _mul(mat, w1_warped, "", _const(mat, 1.0 / 108.0, 160, 1800), "", 240, 1760), "", 320, 1760), "", 400, 1760)
+    wake_tail = _mul(mat, _mul(mat, _sat(mat, _mul(mat, w1_fall, "", _const(mat, 2.25, 420, 1800), "", 480, 1760), "", 540, 1760), "", down_dir_gate, "", 620, 1760), "", v_fork_n, "", 700, 1760)
+    df_band_raw = _sat(mat, _max_node(mat, bow_crest, "", wake_tail, "", 780, 1680), "", 840, 1680)
     df_min_any = _min_node(mat, df_bow, "", df_w1, "", -100, 1980)
 
-    # AR-P0-05 / VR2-P1-02: Tightened RVT-vs-MDF geometric boulder-only foam gate (100% ZERO bank foam slivers!)
+    # AR-P0-05 / VR2-P1-01: RVT-vs-MDF boulder-only foam gate (ZERO shallow shoreline slivers, FULL mid-stream boulder wakes!)
     if rvt_height is not None and hasattr(unreal, "MaterialExpressionRuntimeVirtualTextureSample"):
         s_rvt_wh = _node(mat, unreal.MaterialExpressionRuntimeVirtualTextureSample, -560, 1980)
         s_rvt_wh.set_editor_property("virtual_texture", rvt_height)
@@ -2014,11 +2017,11 @@ def build_m_murim_water(
         bed_depth_cm = _sub(mat, wpos_z, "", s_rvt_wh, "WorldHeight", -360, 1960)
     else:
         bed_depth_cm = water_depth_cm
-    bed_deep_gate = _sat(mat, _mul(mat, _sub(mat, bed_depth_cm, "", _const(mat, 64.0, -240, 2040), "", -140, 2040), "", _const(mat, 1.0 / 24.0, -140, 2090), "", -40, 2040), "", 40, 2040)
-    bed_scaled = _mul(mat, bed_depth_cm, "", _const(mat, 0.44, -320, 1960), "", -240, 1980)
+    bed_deep_gate = _sat(mat, _mul(mat, _sub(mat, bed_depth_cm, "", _const(mat, 42.0, -240, 2040), "", -140, 2040), "", _const(mat, 1.0 / 24.0, -140, 2090), "", -40, 2040), "", 40, 2040)
+    bed_scaled = _mul(mat, bed_depth_cm, "", _const(mat, 0.76, -320, 1960), "", -240, 1980)
     rvt_df_gate = _mul(
         mat,
-        _sat(mat, _mul(mat, _sub(mat, _sub(mat, bed_scaled, "", df_min_any, "", -160, 2000), "", _const(mat, 16.0, -160, 2040), "", -60, 2000), "", _const(mat, 1.0 / 18.0, -60, 2040), "", 40, 2000), "", 140, 2000),
+        _sat(mat, _mul(mat, _sub(mat, _sub(mat, bed_scaled, "", df_min_any, "", -160, 2000), "", _const(mat, 8.0, -160, 2040), "", -60, 2000), "", _const(mat, 1.0 / 16.0, -60, 2040), "", 40, 2000), "", 140, 2000),
         "",
         bed_deep_gate,
         "",
@@ -2026,37 +2029,47 @@ def build_m_murim_water(
         2020,
     )
 
-    # AR1-P1-02 / VR1-P1-01: Calm-pool speed deadzone (T_Water_FlowMap.B <= 0.34 -> near-zero halo in calm Natural Pool,
-    # while active stream riffles and cascades B in [0.40..0.95] churn organic lacy wakes!)
+    # VR2-P1-01 / AR2-P2-01: Strict calm-pool speed deadzone (T_Water_FlowMap.B <= 0.30 -> exact 0.0 in calm Natural Pool
+    # B~0.21-0.24, ramping smoothly to 1.0 across active stream riffles B=0.525..1.00 in PT-03-stream, PT-08-day & PT-21-grotto!)
     current_speed_b = _sat(mat, s_fm, "B", 180, 1940)
-    spd_fast = _sat(mat, _mul(mat, _sub(mat, current_speed_b, "", _const(mat, 0.34, 180, 1880), "", 260, 1900), "", _const(mat, 1.0 / 0.42, 260, 1840), "", 340, 1900), "", 400, 1900)
+    spd_fast_lin = _mul(mat, _sub(mat, current_speed_b, "", _const(mat, 0.30, 180, 1880), "", 260, 1900), "", _const(mat, 1.0 / 0.22, 260, 1840), "", 340, 1900)
+    spd_fast = _smoothstep_alg(mat, spd_fast_lin, "", 400, 1900)
     water_mask_b = _sat(mat, vcol_w, "B", 180, 2020)
     current_wake_w = _sat(
         mat,
-        _mul(mat, spd_fast, "", _add(mat, _const(mat, 0.54, 280, 1960), "", _mul(mat, water_mask_b, "", _const(mat, 0.96, 280, 2020), "", 360, 2000), "", 430, 1980), "", 500, 1960),
+        _mul(mat, spd_fast, "", _add(mat, _const(mat, 0.88, 280, 1960), "", _mul(mat, water_mask_b, "", _const(mat, 0.35, 280, 2020), "", 360, 2000), "", 430, 1980), "", 500, 1960),
         "",
         560,
         1960,
     )
-    foam_breakup = _sat(mat, _add(mat, _const(mat, 0.28, -180, 2120), "", _mul(mat, s_rain_noise, "R", _const(mat, 0.88, -180, 2170), "", -60, 2140), "", 40, 2120), "", 120, 2120)
+    foam_breakup = _sat(mat, _add(mat, _const(mat, 0.42, -180, 2120), "", _mul(mat, s_rain_noise, "R", _const(mat, 0.72, -180, 2170), "", -60, 2140), "", 40, 2120), "", 120, 2120)
     df_boulder_raw = _mul(mat, _mul(mat, df_band_raw, "", df_valid, "", 540, 1620), "", rvt_df_gate, "", 620, 1640)
     df_boulder_collar = _mul(mat, _mul(mat, _mul(mat, df_boulder_raw, "", interior_channel, "", 680, 1620), "", foam_breakup, "", 740, 1640), "", current_wake_w, "", 820, 1660)
 
-    # AR1-P0-01 / VR1-P0-01: Broken lacy NE springhead & steep cascade whitewater (NEVER a solid opaque milk-sheet!)
-    # Modulated by REM1-TA-DCC organic WaterMask.B (> 0.34) + multi-octave lacy noise + macro breakup, capped <= 0.50!
-    cascade_b = _sat(mat, _mul(mat, _sub(mat, water_mask_b, "", _const(mat, 0.34, 340, 2080), "", 440, 2080), "", _const(mat, 1.0 / 0.52, 440, 2140), "", 540, 2080), "", 620, 2080)
-    cascade_macro_web = _sat(mat, _mul(mat, _sub(mat, s_rain_noise, "G", _const(mat, 0.22, 460, 2200), "", 540, 2200), "", _const(mat, 1.65, 540, 2250), "", 640, 2200), "", 720, 2200)
-    cascade_whitewater = _mul(mat, _mul(mat, cascade_b, "", spd_fast, "", 700, 2080), "", _mul(mat, _mul(mat, interior_channel, "", cascade_macro_web, "", 780, 2160), "", _const(mat, 0.86, 780, 2220), "", 840, 2140), "", 900, 2080)
+    # VR2-P1-01 / AR2-P2-01: Delicate domain-warped lacy NE springhead cascade whitewater (PT-21-springhead-grotto!)
+    # Strictly gated at smoothstep(0.28, 0.68, WaterMask.B) -> exact 0.0 across X < +350 m (ZERO mid-river weir bars!)
+    # while restoring translucent broken lacy froth streaks in the NE grotto chute (WaterMask.B ~ 0.55-0.85)!
+    cascade_b_lin = _mul(mat, _sub(mat, water_mask_b, "", _const(mat, 0.28, 340, 2080), "", 440, 2080), "", _const(mat, 1.0 / 0.40, 440, 2140), "", 540, 2080)
+    cascade_b = _smoothstep_alg(mat, cascade_b_lin, "", 620, 2080)
+    cascade_macro_web = _add(
+        mat,
+        _const(mat, 0.34, 460, 2160),
+        "",
+        _mul(mat, _sat(mat, _mul(mat, _sub(mat, s_rain_noise, "G", _const(mat, 0.18, 460, 2220), "", 540, 2220), "", _const(mat, 1.85, 540, 2270), "", 640, 2220), "", 700, 2220), "", _const(mat, 0.66, 700, 2280), "", 760, 2220),
+        "",
+        820,
+        2200,
+    )
+    cascade_whitewater = _mul(mat, _mul(mat, cascade_b, "", spd_fast, "", 700, 2080), "", _mul(mat, _mul(mat, interior_channel, "", cascade_macro_web, "", 780, 2140), "", _const(mat, 1.08, 780, 2220), "", 840, 2140), "", 900, 2080)
 
     foam_prox = _sat(mat, _max_node(mat, df_boulder_collar, "", cascade_whitewater, "", 880, 1740), "", 940, 1740)
-    # High-contrast lacy whitewater filaments so translucent olive-jade water & darkened cobbles ALWAYS show through!
-    foam_lacy_lin = _sat(mat, _mul(mat, _sub(mat, foam_a_blend, "", _const(mat, 0.26, 240, 1460), "", 340, 1460), "", _const(mat, 1.0 / 0.52, 340, 1510), "", 440, 1460), "", 520, 1460)
-    foam_lacy = _mul(mat, foam_lacy_lin, "", foam_lacy_lin, "", 590, 1460)
+    # Crisp lacy whitewater filaments preserving dark emerald water & submerged cobbles underneath (never opaque milk!)
+    foam_lacy = _sat(mat, _mul(mat, _sub(mat, foam_a_blend, "", _const(mat, 0.16, 240, 1460), "", 340, 1460), "", _const(mat, 1.0 / 0.44, 340, 1510), "", 440, 1460), "", 540, 1460)
     foam_mask_raw = _sat(
         mat,
         _mul(
             mat,
-            _mul(mat, foam_prox, "", foam_lacy, "", 660, 1540),
+            _mul(mat, foam_prox, "", foam_lacy, "", 680, 1540),
             "",
             _mul(mat, foam_strength, "", _one_minus(mat, frost_mask, "", 600, 1620), "", 740, 1580),
             "",
@@ -2067,7 +2080,7 @@ def build_m_murim_water(
         900,
         1540,
     )
-    # Strict maximum foam opacity ceiling <= 0.50 (preserves translucent jade water & cobbles everywhere!)
+    # Strict maximum foam opacity ceiling <= 0.50 (broken translucent lacy streaks, zero solid milk sheets!)
     foam_mask = _min_node(mat, foam_mask_raw, "", _const(mat, 0.50, 900, 1620), "", 980, 1540)
 
     # Pure crisp aerated white froth albedo
@@ -3063,15 +3076,15 @@ def build_m_murim_rock(
     MEL.connect_material_expressions(disp_tri, "", sw_disp_uv0, "False")
 
     rock_ao_raw = _mask(mat, sw_orm, "", r=True, x=60, y=980)
-    # v0.1.5 PD-03: Weathered crevice AO (0.46..1.0) preserving crisp daytime limestone fractures & Night readability
-    rock_ao = _lerp(mat, _const(mat, 0.46, 140, 940), "", _const(mat, 1.0, 140, 1000), "", rock_ao_raw, "", 240, 980)
+    # VR2-P1-03 / AR2-P2-03: Deeper weathered crevice AO (0.36..1.0) so shadowed outer-rim karst cliffs blend organically into dark slopes
+    rock_ao = _lerp(mat, _const(mat, 0.36, 140, 940), "", _const(mat, 1.0, 140, 1000), "", rock_ao_raw, "", 240, 980)
     rock_rough = _mask(mat, sw_orm, "", g=True, x=60, y=1060)
 
-    # Upward/crevice muted olive moss masked off under Winter snow (uses /Game/Core/T_Weather_SnowBreakup_ORM)
+    # Upward/sloped muted olive moss masked off under Winter snow (uses /Game/Core/T_Weather_SnowBreakup_ORM)
     mpc_snow = _mpc_param(mat, mpc, "SnowCover", -400, 840)
     mpc_tint = _mpc_param(mat, mpc, "SeasonalFoliageTint", -400, -760)
     vn_z = _mask(mat, vnorm, "", b=True, x=-940, y=740)
-    moss_slope_vs = _sat(mat, _mul(mat, _sub(mat, vn_z, "", _const(mat, 0.62, -220, 740), "", -100, 740), "", _const(mat, 3.8, -100, 800), "", 40, 740), "", 160, 740)
+    moss_slope_vs = _sat(mat, _mul(mat, _sub(mat, vn_z, "", _const(mat, 0.52, -220, 740), "", -100, 740), "", _const(mat, 3.2, -100, 800), "", 40, 740), "", 160, 740)
     snow_clear_vs = _one_minus(mat, _sat(mat, _mul(mat, mpc_snow, "", _const(mat, 1.6, -220, 840), "", -80, 840), "", 40, 840), "", 160, 840)
     moss_cap_vi = _vi(mat, _mul(mat, _mul(mat, moss_slope_vs, "", moss_amt, "", 320, 740), "", snow_clear_vs, "", 460, 760), "", 560, 760)
 
@@ -3124,12 +3137,12 @@ def build_m_murim_rock(
     sw_strata.set_editor_property("default_value", False)
     MEL.connect_material_expressions(_const(mat, 1.0, 140, -560), "", sw_strata, "True")
     MEL.connect_material_expressions(_mul(mat, p_rock_scale, "", r_strata_tri, "", 160, -480), "", sw_strata, "False")
-    rock_crevice_col = _lerp(mat, _const(mat, 0.80, 320, -580), "", _const(mat, 1.02, 320, -530), "", rock_ao_raw, "", 400, -550)
+    rock_crevice_col = _lerp(mat, _const(mat, 0.70, 320, -580), "", _const(mat, 1.02, 320, -530), "", rock_ao_raw, "", 400, -550)
     rock_tinted = _mul(mat, _mul(mat, _mul(mat, sw_albedo, "", sw_strata, "", 380, -500), "", tint, "RGB", 460, -500), "", rock_crevice_col, "", 540, -500)
     base_moss = _lerp(mat, rock_tinted, "", moss_shaded, "", moss_blend, "", 740, -520)
     rough_moss = _lerp(mat, rock_rough, "", _const(mat, 0.88, 520, 1040), "", moss_blend, "", 700, 1000)
 
-    # Seamless RVT terrain-contact skirt (DEC-056 / AR2-P1-02: 135 cm blend height fuses cliff bases smoothly into karst walls!)
+    # Seamless RVT terrain-contact skirt (VR2-P1-03: 175 cm blend height fuses shadowed outer-rim rock bases into karst hills!)
     rvt_blend_amt = _scalar_param(mat, "RVTBlendAmount", 0.92, 520, -320)
     h_above_bed = _sub(mat, wpos_z_rock, "", wl_preview_z, "", 620, 1520)
     if (
@@ -3149,8 +3162,8 @@ def build_m_murim_rock(
             MEL.connect_material_expressions(rvt_mip_c, "", s_rvt_h, "MipValue")
         h_above = _sub(mat, wpos_z_rock, "", s_rvt_h, "WorldHeight", 620, 40)
         h_above_bed = h_above
-        skirt_raw = _one_minus(mat, _sat(mat, _mul(mat, h_above, "", _const(mat, 1.0 / 135.0, 620, 120), "", 720, 60), "", 800, 60), "", 880, 60)
-        skirt_w = _sat(mat, _mul(mat, _mul(mat, skirt_raw, "", rvt_blend_amt, "", 780, -140), "", _add(mat, _const(mat, 0.55, 680, -180), "", _mul(mat, s_moss_noise, "R", _const(mat, 0.45, 680, -120), "", 740, -140), "", 820, -160), "", 900, -140), "", 960, -140)
+        skirt_raw = _one_minus(mat, _sat(mat, _mul(mat, h_above, "", _const(mat, 1.0 / 240.0, 620, 120), "", 720, 60), "", 800, 60), "", 880, 60)
+        skirt_w = _sat(mat, _mul(mat, _mul(mat, skirt_raw, "", rvt_blend_amt, "", 780, -140), "", _add(mat, _const(mat, 0.68, 680, -180), "", _mul(mat, s_moss_noise, "R", _const(mat, 0.32, 680, -120), "", 740, -140), "", 820, -160), "", 900, -140), "", 960, -140)
         base_moss = _lerp(mat, base_moss, "", s_rvt_surf, "BaseColor", skirt_w, "", 820, -480)
         rough_moss = _lerp(mat, rough_moss, "", s_rvt_surf, "Roughness", skirt_w, "", 800, 980)
 
@@ -3358,60 +3371,97 @@ def build_m_murim_sky_cloud(mpc: unreal.MaterialParameterCollection) -> unreal.M
     mpc_wdir = _mpc_param(mat, mpc, "WindDirection", -1000, 160)
     mpc_sun = _mpc_param(mat, mpc, "SunDirection", -1000, -480)
 
-    # AR1-P1-04b / VR1-P0-03: Fair-weather valley-scale broken cumulus (~5.5 km tile -> ~900-1600 m puffs with ~65%
-    # wide-open sunlit sky in Clear!) casting soft, readable drifting cloud-shadow dapple without darkening the valley!
+    # VR2-P0-01 FIX: Flat-bottomed, domed alpine cumulus (~17.9 km tile -> ~2.0-2.5 km wide puffs vs ~0.85 km vertical
+    # thickness => ~2.5:1 flat horizontal aspect ratio, ZERO vertical barcode/shower-curtain pillars!).
+    # Uses 2 rotated isotropic macro octaves + detail erosion (1 shared hardware sampler), explicit smoothstep altitude
+    # bell-curve tapering strictly to 0.0 at bottom/top, ~28% Clear coverage (bright sunlit meadows + soft broken dapple),
+    # and strict SunUp gating so Night sky (PT-08-night, PT-13-hud-night) has ZERO glowing white cloud pillars!
     wpos = _node(mat, unreal.MaterialExpressionWorldPosition, -1000, -340)
     wpos_xy = _mask(mat, wpos, "", r=True, g=True, x=-820, y=-340)
-    cloud_uv_base = _mul(mat, wpos_xy, "", _const(mat, 0.0000018, -820, -260), "", -640, -300)
+    cloud_uv_base = _add(
+        mat,
+        _mul(mat, wpos_xy, "", _const(mat, 0.00000056, -820, -260), "", -640, -300),
+        "",
+        _const2(mat, 0.50, 0.30, -640, -220),
+        "",
+        -500,
+        -280,
+    )
 
     wind_xy = _mask(mat, mpc_wdir, "", r=True, g=True, x=-820, y=160)
-    drift = _mul(mat, wind_xy, "", _mul(mat, mpc_wtime, "", _const(mat, 0.0012, -820, 80), "", -640, 60), "", -480, 100)
-    cloud_uv = _add(mat, cloud_uv_base, "", drift, "", -320, -200)
+    drift = _mul(mat, wind_xy, "", _mul(mat, mpc_wtime, "", _const(mat, 0.00038, -820, 80), "", -640, 60), "", -480, 100)
+    cloud_uv = _add(mat, cloud_uv_base, "", drift, "", -340, -200)
     cloud_uv_rot = _rot37_uv(mat, cloud_uv, x=-240, y=-60)
     detail_uv = _add(
         mat,
-        _mul(mat, cloud_uv_rot, "", _const(mat, 2.35, -180, -120), "", -100, -60),
+        _mul(mat, cloud_uv_rot, "", _const(mat, 1.85, -180, -40), "", -100, -20),
         "",
-        _mul(mat, drift, "", _const(mat, 1.35, -320, 40), "", -180, 40),
+        _mul(mat, drift, "", _const(mat, 1.35, -320, 60), "", -180, 60),
         "",
         -20,
-        -20,
+        20,
     )
 
+    # 2 texture fetches total (1 shared hardware sampler!) keeps VolumetricCloud GPU cost lean for PT-15 1080p60!
     t_cloud = _load_tex("/Game/VFX/T_Sky_CloudNoise")
-    s_macro = _tex_sample(mat, t_cloud, unreal.MaterialSamplerType.SAMPLERTYPE_MASKS, clamp=False, x=-100, y=-240)
+    to_cloud = _tex_obj_param(mat, "SkyCloudNoise", t_cloud, unreal.MaterialSamplerType.SAMPLERTYPE_MASKS, x=-240, y=-340)
+    s_macro = _tex_sample(mat, None, unreal.MaterialSamplerType.SAMPLERTYPE_MASKS, clamp=False, x=100, y=-240)
+    MEL.connect_material_expressions(to_cloud, "", s_macro, "Tex")
     MEL.connect_material_expressions(cloud_uv, "", s_macro, "UVs")
-    s_detail = _tex_sample(mat, t_cloud, unreal.MaterialSamplerType.SAMPLERTYPE_MASKS, clamp=False, x=100, y=-20)
+    s_detail = _tex_sample(mat, None, unreal.MaterialSamplerType.SAMPLERTYPE_MASKS, clamp=False, x=100, y=20)
+    MEL.connect_material_expressions(to_cloud, "", s_detail, "Tex")
     MEL.connect_material_expressions(detail_uv, "", s_detail, "UVs")
 
-    alt_node = _node(mat, unreal.MaterialExpressionCloudSampleAttribute, 220, 260)
-    bottom_ramp = _sat(mat, _mul(mat, alt_node, "NormAltitudeInLayer", _const(mat, 5.5, 420, 300), "", 540, 240), "", 660, 240)
-    top_cap = _add(mat, _const(mat, 0.58, 240, 400), "", _mul(mat, mpc_cov, "", _const(mat, 0.34, 240, 460), "", 380, 440), "", 500, 420)
-    top_ramp = _sat(mat, _mul(mat, _sub(mat, top_cap, "", alt_node, "NormAltitudeInLayer", 620, 380), "", _const(mat, 3.2, 620, 460), "", 740, 380), "", 840, 380)
-    vert_profile = _mul(mat, bottom_ramp, "", top_ramp, "", 940, 300)
+    # Explicit normalized altitude bell-curve profile via CloudSampleAttribute.NormAltitudeInLayer:
+    # flat bottom ramp smoothstep(0.0, 0.22, h) * domed top taper (1.0 - smoothstep(0.42, 0.92, h)) -> strictly 0.0 at layer bounds!
+    alt_node = _node(mat, unreal.MaterialExpressionCloudSampleAttribute, 220, 280)
+    bottom_t = _mul(mat, alt_node, "NormAltitudeInLayer", _const(mat, 1.0 / 0.22, 360, 260), "", 460, 240)
+    bottom_ramp = _smoothstep_alg(mat, bottom_t, "", 580, 240)
+    top_t = _mul(mat, _sub(mat, alt_node, "NormAltitudeInLayer", _const(mat, 0.42, 360, 380), "", 460, 380), "", _const(mat, 1.0 / 0.50, 460, 440), "", 580, 380)
+    top_ramp = _one_minus(mat, _smoothstep_alg(mat, top_t, "", 680, 380), "", 800, 380)
+    vert_profile = _mul(mat, bottom_ramp, "", top_ramp, "", 920, 300)
 
-    eroded_raw = _sub(mat, s_macro, "R", _mul(mat, _one_minus(mat, s_detail, "G", 240, 40), "", _const(mat, 0.22, 240, 110), "", 360, 40), "", 460, -140)
-    dome_taper = _mul(mat, alt_node, "NormAltitudeInLayer", _const(mat, 0.18, 360, 180), "", 480, 140)
-    eroded = _sub(mat, eroded_raw, "", dome_taper, "", 560, -100)
-    # Fair-weather broken cumulus (~28-34% coverage at Clear CloudCoverage=0.15) projecting soft meadow shadow dapple!
-    threshold = _sub(mat, _const(mat, 0.65, -100, 180), "", _mul(mat, mpc_cov, "", _const(mat, 0.34, -100, 240), "", 60, 200), "", 240, 180)
-    raw_density = _sat(mat, _mul(mat, _sub(mat, eroded, "", threshold, "", 660, -80), "", _const(mat, 4.0, 660, 20), "", 780, -60), "", 880, -60)
+    # 2-octave isotropic horizontal cloud field (0.68 * R + 0.32 * G_rot) eroded by B_rot & domed with altitude!
+    macro_comb = _add(
+        mat,
+        _mul(mat, s_macro, "R", _const(mat, 0.68, 220, -240), "", 320, -240),
+        "",
+        _mul(mat, s_detail, "G", _const(mat, 0.32, 220, -100), "", 320, -120),
+        "",
+        420,
+        -180,
+    )
+    eroded_raw = _sub(mat, macro_comb, "", _mul(mat, _one_minus(mat, s_detail, "B", 240, 80), "", _const(mat, 0.18, 240, 140), "", 360, 80), "", 500, -140)
+    dome_taper = _mul(mat, alt_node, "NormAltitudeInLayer", _const(mat, 0.24, 360, 180), "", 480, 140)
+    eroded = _sub(mat, eroded_raw, "", dome_taper, "", 580, -100)
+    # Calibrated to ~28.6% Clear base coverage (CloudCoverage=0.15 -> thr=0.485) & ~88.8% Overcast (CloudCoverage=0.85 -> thr=0.289)!
+    threshold = _sub(mat, _const(mat, 0.527, -100, 180), "", _mul(mat, mpc_cov, "", _const(mat, 0.28, -100, 240), "", 60, 200), "", 240, 180)
+    raw_density = _sat(mat, _mul(mat, _sub(mat, eroded, "", threshold, "", 680, -80), "", _const(mat, 2.8, 680, 20), "", 780, -60), "", 880, -60)
 
+    # Strict SunUp gating: day_twilight_gate = smoothstep(-0.22, 0.08, sun_z) -> EXACT 0.0 at Night (sun_z < -0.22)
+    # so PT-08-night.png and PT-13-hud-night.png show pristine dark silver-slate alpine skies with ZERO glowing white pillars!
     sun_z = _mask(mat, mpc_sun, "", b=True, x=-820, y=-480)
-    night_w = _sat(mat, _mul(mat, _sub(mat, _const(mat, 0.06, -680, -540), "", sun_z, "", -560, -480), "", _const(mat, 5.0, -560, -420), "", -440, -480), "", -320, -480)
-    twilight_w = _mul(mat, _sat(mat, _mul(mat, _add(mat, sun_z, "", _const(mat, 0.04, -680, -600), "", -560, -580), "", _const(mat, 4.0, -560, -620), "", -440, -580), "", -320, -580), "", _one_minus(mat, _sat(mat, _mul(mat, _sub(mat, sun_z, "", _const(mat, 0.24, -680, -660), "", -560, -660), "", _const(mat, 4.0, -560, -700), "", -440, -660), "", -320, -660), "", -200, -660), "", -80, -620)
+    day_twilight_t = _mul(mat, _add(mat, sun_z, "", _const(mat, 0.22, -680, -520), "", -560, -480), "", _const(mat, 1.0 / 0.30, -560, -420), "", -440, -480)
+    day_twilight_gate = _smoothstep_alg(mat, day_twilight_t, "", -320, -480)
+    twilight_w = _mul(
+        mat,
+        day_twilight_gate,
+        "",
+        _one_minus(mat, _sat(mat, _mul(mat, _sub(mat, sun_z, "", _const(mat, 0.22, -680, -660), "", -560, -660), "", _const(mat, 4.0, -560, -700), "", -440, -660), "", -320, -660), "", -200, -660),
+        "",
+        -80,
+        -620,
+    )
 
     density = _mul(mat, raw_density, "", vert_profile, "", 1040, 40)
-    # Airy daytime cumulus optical depth (0.022) for soft ~22-30% meadow shadow dapple, dropping to 0.0018 at Night!
-    ext_scale = _lerp(mat, _const(mat, 0.022, 960, 140), "", _const(mat, 0.0018, 960, 200), "", night_w, "", 1080, 160)
-    extinction = _mul(mat, density, "", ext_scale, "", 1180, 60)
+    # Airy daytime cumulus optical depth (0.018) gated strictly to 0.0 at Night!
+    extinction = _mul(mat, _mul(mat, density, "", day_twilight_gate, "", 1120, 40), "", _const(mat, 0.018, 1120, 120), "", 1220, 60)
 
     albedo_day = _lerp(mat, _const3(mat, 0.92, 0.95, 0.99, 880, -320), "", _const3(mat, 1.00, 0.99, 0.97, 880, -220), "", alt_node, "NormAltitudeInLayer", 1080, -260)
     albedo = _lerp(mat, albedo_day, "", _const3(mat, 1.00, 0.88, 0.74, 960, -380), "", _mul(mat, twilight_w, "", _const(mat, 0.45, 960, -440), "", 1040, -400), "", 1160, -280)
-    # Whisper-soft moonlit silver-slate cloud emission at Night (calibrated for +5 EV Night auto-exposure -> zero white cotton balls or bright Night overcast!)
-    night_cloud_emit = _mul(mat, _mul(mat, density, "", night_w, "", 1080, -100), "", _const3(mat, 0.0014, 0.0020, 0.0032, 1080, -40), "", 1220, -80)
-    twilight_cloud_emit = _mul(mat, _mul(mat, density, "", twilight_w, "", 1080, -160), "", _const3(mat, 0.006, 0.0045, 0.0032, 1080, -200), "", 1220, -160)
-    cloud_emit = _add(mat, night_cloud_emit, "", twilight_cloud_emit, "", 1340, -120)
+    # ZERO Night cloud emission (prevents +5 EV Night auto-exposure from turning clouds into glowing white pillars!);
+    # only whisper-soft golden twilight rim-scatter when sun is near horizon!
+    cloud_emit = _mul(mat, _mul(mat, density, "", twilight_w, "", 1080, -160), "", _const3(mat, 0.0042, 0.0030, 0.0020, 1080, -220), "", 1240, -160)
 
     MEL.connect_material_property(albedo, "", unreal.MaterialProperty.MP_BASE_COLOR)
     MEL.connect_material_property(cloud_emit, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
@@ -4085,33 +4135,35 @@ def _build_opaque_bark_mi(
 def build_and_assign_material_instances(
     m_water: unreal.Material,
     m_bark: Optional[unreal.Material],
-    m_foliage: unreal.Material,
-    m_grass: unreal.Material,
+    m_foliage: Optional[unreal.Material],
+    m_grass: Optional[unreal.Material],
     m_rock: unreal.Material,
     m_ridge_cloud: Optional[unreal.Material],
     m_light_shaft: Optional[unreal.Material],
     include_vfx: bool = True,
     include_debris_aquatic: bool = True,
+    include_ground_foliage: bool = True,
 ) -> None:
-    # ART-001: Single 3-tier Horizon Ridge (bHorizonAerialMode=True, HorizonNormalStrength=1.65, DisplacementScale=0.0)
-    mi_horizon = _create_mi("/Game/Environment/Assets/Ground", "MI_HorizonRidge", m_rock)
-    MEL.clear_all_material_instance_parameters(mi_horizon)
-    _set_static_switch(mi_horizon, "bUseUV0Mode", False)
-    _set_static_switch(mi_horizon, "bHorizonAerialMode", True)
-    MEL.set_material_instance_texture_parameter_value(mi_horizon, "RockAlbedo", _load_tex("/Game/Environment/Assets/Ground/T_Ground_Rock_D"))
-    MEL.set_material_instance_texture_parameter_value(mi_horizon, "RockNormal", _load_tex("/Game/Environment/Assets/Ground/T_Ground_Rock_N"))
-    MEL.set_material_instance_texture_parameter_value(mi_horizon, "RockORM", _load_tex("/Game/Environment/Assets/Ground/T_Ground_Rock_ORM"))
-    MEL.set_material_instance_scalar_parameter_value(mi_horizon, "TriplanarScale", 0.000048)
-    MEL.set_material_instance_scalar_parameter_value(mi_horizon, "HorizonNormalStrength", 1.65)
-    MEL.set_material_instance_scalar_parameter_value(mi_horizon, "RockSlopeAlbedoScale", 0.92)
-    MEL.set_material_instance_scalar_parameter_value(mi_horizon, "KarstStrataContrast", 0.16)
-    MEL.set_material_instance_scalar_parameter_value(mi_horizon, "MossAmount", 0.0)
-    MEL.set_material_instance_scalar_parameter_value(mi_horizon, "RVTBlendAmount", 0.0)
-    MEL.set_material_instance_scalar_parameter_value(mi_horizon, "DisplacementScale", 0.0)
-    MEL.set_material_instance_vector_parameter_value(mi_horizon, "RockTint", unreal.LinearColor(0.86, 0.90, 0.94, 1.0))
-    MEL.update_material_instance(mi_horizon)
-    _save_asset(mi_horizon, "/Game/Environment/Assets/Ground/MI_HorizonRidge")
-    _assign_material_to_mesh("/Game/Environment/Assets/Ground/SM_HorizonRidgeRing", mi_horizon)
+    if include_ground_foliage:
+        # ART-001: Single 3-tier Horizon Ridge (bHorizonAerialMode=True, HorizonNormalStrength=1.65, DisplacementScale=0.0)
+        mi_horizon = _create_mi("/Game/Environment/Assets/Ground", "MI_HorizonRidge", m_rock)
+        MEL.clear_all_material_instance_parameters(mi_horizon)
+        _set_static_switch(mi_horizon, "bUseUV0Mode", False)
+        _set_static_switch(mi_horizon, "bHorizonAerialMode", True)
+        MEL.set_material_instance_texture_parameter_value(mi_horizon, "RockAlbedo", _load_tex("/Game/Environment/Assets/Ground/T_Ground_Rock_D"))
+        MEL.set_material_instance_texture_parameter_value(mi_horizon, "RockNormal", _load_tex("/Game/Environment/Assets/Ground/T_Ground_Rock_N"))
+        MEL.set_material_instance_texture_parameter_value(mi_horizon, "RockORM", _load_tex("/Game/Environment/Assets/Ground/T_Ground_Rock_ORM"))
+        MEL.set_material_instance_scalar_parameter_value(mi_horizon, "TriplanarScale", 0.000048)
+        MEL.set_material_instance_scalar_parameter_value(mi_horizon, "HorizonNormalStrength", 1.65)
+        MEL.set_material_instance_scalar_parameter_value(mi_horizon, "RockSlopeAlbedoScale", 0.92)
+        MEL.set_material_instance_scalar_parameter_value(mi_horizon, "KarstStrataContrast", 0.16)
+        MEL.set_material_instance_scalar_parameter_value(mi_horizon, "MossAmount", 0.0)
+        MEL.set_material_instance_scalar_parameter_value(mi_horizon, "RVTBlendAmount", 0.0)
+        MEL.set_material_instance_scalar_parameter_value(mi_horizon, "DisplacementScale", 0.0)
+        MEL.set_material_instance_vector_parameter_value(mi_horizon, "RockTint", unreal.LinearColor(0.86, 0.90, 0.94, 1.0))
+        MEL.update_material_instance(mi_horizon)
+        _save_asset(mi_horizon, "/Game/Environment/Assets/Ground/MI_HorizonRidge")
+        _assign_material_to_mesh("/Game/Environment/Assets/Ground/SM_HorizonRidgeRing", mi_horizon)
 
     if include_vfx and m_ridge_cloud is not None and m_light_shaft is not None:
         # ART-008: Drifting Ridge Cloud-Bank & Sunlit Canopy Light Shaft MIs
@@ -4142,6 +4194,40 @@ def build_and_assign_material_instances(
     MEL.update_material_instance(mi_pool)
     _save_asset(mi_pool, "/Game/Environment/Assets/Water/MI_Water_Pool")
     _assign_material_to_mesh("/Game/Environment/Assets/Water/SM_NaturalPool_01", mi_pool)
+
+    # ART-007: Nanite Tessellated Karst Cliffs, Boulders & Scree (PD-03 de-chalked 0.92x + VR2-P1-03 shadowed rim harmony!)
+    mi_rock = _create_mi("/Game/Environment/Assets/Rocks", "MI_Rock_Mountain", m_rock)
+    MEL.clear_all_material_instance_parameters(mi_rock)
+    _set_static_switch(mi_rock, "bUseUV0Mode", False)
+    _set_static_switch(mi_rock, "bHorizonAerialMode", False)
+    MEL.set_material_instance_texture_parameter_value(mi_rock, "RockAlbedo", _load_tex("/Game/Environment/Assets/Rocks/T_Rock_Mountain_D"))
+    MEL.set_material_instance_texture_parameter_value(mi_rock, "RockNormal", _load_tex("/Game/Environment/Assets/Rocks/T_Rock_Mountain_N"))
+    MEL.set_material_instance_texture_parameter_value(mi_rock, "RockORM", _load_tex("/Game/Environment/Assets/Rocks/T_Rock_Mountain_ORM"))
+    MEL.set_material_instance_scalar_parameter_value(mi_rock, "TriplanarScale", 0.0032)
+    MEL.set_material_instance_scalar_parameter_value(mi_rock, "RockSlopeAlbedoScale", 0.92)
+    MEL.set_material_instance_scalar_parameter_value(mi_rock, "KarstStrataContrast", 0.16)
+    MEL.set_material_instance_scalar_parameter_value(mi_rock, "MossAmount", 0.54)
+    MEL.set_material_instance_scalar_parameter_value(mi_rock, "RVTBlendAmount", 0.94)
+    MEL.set_material_instance_scalar_parameter_value(mi_rock, "DisplacementScale", 0.70)
+    MEL.set_material_instance_scalar_parameter_value(mi_rock, "WaterlineBandHeightCm", 125.0)
+    MEL.set_material_instance_scalar_parameter_value(mi_rock, "WaterlineCapillaryStrength", 1.0)
+    MEL.set_material_instance_scalar_parameter_value(mi_rock, "WaterlineMossStrength", 0.95)
+    MEL.set_material_instance_vector_parameter_value(mi_rock, "RockTint", unreal.LinearColor(0.58, 0.54, 0.48, 1.0))
+    MEL.update_material_instance(mi_rock)
+    _save_asset(mi_rock, "/Game/Environment/Assets/Rocks/MI_Rock_Mountain")
+    for rname in (
+        "SM_Rock_Cliff_01",
+        "SM_Rock_Cliff_02",
+        "SM_Rock_Boulder_01",
+        "SM_Rock_Boulder_02",
+        "SM_Rock_Scree_01",
+        "SM_Rock_Scree_02",
+    ):
+        _assign_material_to_mesh(f"/Game/Environment/Assets/Rocks/{rname}", mi_rock)
+
+    if not include_ground_foliage:
+        unreal.log("[REM2-TA-UE] Scoped Material Instance rebuild complete (Water + Rocks only; zero Ground/Foliage/Debris/Aquatic/VFX writes).")
+        return
 
     # v0.1.4 PC-03 Dedicated Opaque Substrate Bark MIs (Slot 0 on all 9 2-slot trees: Deciduous, Pine, Bamboo, Willow)
     if m_bark is not None:
@@ -4485,36 +4571,6 @@ def build_and_assign_material_instances(
     MEL.update_material_instance(mi_wf)
     _save_asset(mi_wf, "/Game/Environment/Assets/Foliage/MI_Foliage_Wildflower")
     _assign_material_to_mesh("/Game/Environment/Assets/Foliage/SM_Groundcover_Wildflower_01", mi_wf)
-
-    # ART-007: Nanite Tessellated Karst Cliffs, Boulders & Scree (PD-03 de-chalked 0.92x + strata + waterline wet/moss!)
-    mi_rock = _create_mi("/Game/Environment/Assets/Rocks", "MI_Rock_Mountain", m_rock)
-    MEL.clear_all_material_instance_parameters(mi_rock)
-    _set_static_switch(mi_rock, "bUseUV0Mode", False)
-    _set_static_switch(mi_rock, "bHorizonAerialMode", False)
-    MEL.set_material_instance_texture_parameter_value(mi_rock, "RockAlbedo", _load_tex("/Game/Environment/Assets/Rocks/T_Rock_Mountain_D"))
-    MEL.set_material_instance_texture_parameter_value(mi_rock, "RockNormal", _load_tex("/Game/Environment/Assets/Rocks/T_Rock_Mountain_N"))
-    MEL.set_material_instance_texture_parameter_value(mi_rock, "RockORM", _load_tex("/Game/Environment/Assets/Rocks/T_Rock_Mountain_ORM"))
-    MEL.set_material_instance_scalar_parameter_value(mi_rock, "TriplanarScale", 0.0032)
-    MEL.set_material_instance_scalar_parameter_value(mi_rock, "RockSlopeAlbedoScale", 0.92)
-    MEL.set_material_instance_scalar_parameter_value(mi_rock, "KarstStrataContrast", 0.16)
-    MEL.set_material_instance_scalar_parameter_value(mi_rock, "MossAmount", 0.42)
-    MEL.set_material_instance_scalar_parameter_value(mi_rock, "RVTBlendAmount", 0.92)
-    MEL.set_material_instance_scalar_parameter_value(mi_rock, "DisplacementScale", 0.70)
-    MEL.set_material_instance_scalar_parameter_value(mi_rock, "WaterlineBandHeightCm", 125.0)
-    MEL.set_material_instance_scalar_parameter_value(mi_rock, "WaterlineCapillaryStrength", 1.0)
-    MEL.set_material_instance_scalar_parameter_value(mi_rock, "WaterlineMossStrength", 0.95)
-    MEL.set_material_instance_vector_parameter_value(mi_rock, "RockTint", unreal.LinearColor(0.76, 0.74, 0.70, 1.0))
-    MEL.update_material_instance(mi_rock)
-    _save_asset(mi_rock, "/Game/Environment/Assets/Rocks/MI_Rock_Mountain")
-    for rname in (
-        "SM_Rock_Cliff_01",
-        "SM_Rock_Cliff_02",
-        "SM_Rock_Boulder_01",
-        "SM_Rock_Boulder_02",
-        "SM_Rock_Scree_01",
-        "SM_Rock_Scree_02",
-    ):
-        _assign_material_to_mesh(f"/Game/Environment/Assets/Rocks/{rname}", mi_rock)
 
     if include_debris_aquatic:
         # ART-017: Woodland Floor Debris & Shoreline Cobbles
@@ -5871,6 +5927,34 @@ def main() -> int:
         render_lookdev_previews()
         return 0
     if "--only-core-env" in sys.argv or os.environ.get("MURIM_ONLY_CORE_ENV", "").strip() == "1":
+        rem2_scope = "--only-rem2-owned" in sys.argv or os.environ.get("MURIM_ONLY_REM2_OWNED", "").strip() == "1"
+        if rem2_scope:
+            unreal.log("[REM2-TA-UE] Scoped Core/Water/Rock rebuild (--only-core-env --only-rem2-owned): M_MurimSkyCloud, M_MurimWater, M_MurimRock, MI_Water_*, MI_Rock_Mountain ONLY (ZERO Ground/Foliage/Aquatic/Debris/VFX/UI writes)...")
+            mpc = EAL.load_asset(MPC_PATH)
+            mf_weather = EAL.load_asset(MF_WEATHER_PATH)
+            rvt_surface = EAL.load_asset("/Game/Core/RVT_HomeValley_Surface")
+            rvt_height = EAL.load_asset("/Game/Core/RVT_HomeValley_Height")
+            if not mpc or not mf_weather or not rvt_surface or not rvt_height:
+                raise RuntimeError("Missing prerequisite Core assets for scoped REM2 rebuild.")
+            m_water = build_m_murim_water(mpc, rvt_height=rvt_height)
+            m_rock = build_m_murim_rock(mpc, mf_weather, rvt_surface=rvt_surface, rvt_height=rvt_height)
+            build_m_murim_sky_cloud(mpc)
+            build_and_assign_material_instances(
+                m_water,
+                None,
+                None,
+                None,
+                m_rock,
+                None,
+                None,
+                include_vfx=False,
+                include_debris_aquatic=False,
+                include_ground_foliage=False,
+            )
+            audit_material_invariants()
+            audit_v015_pd03_parameters()
+            unreal.log("[REM2-TA-UE] SUCCESS: Rebuilt Core/Water/Rock materials & MIs (0 Foliage/Ground/Aquatic/Debris/VFX/UI writes) and passed EC-16/PA-03/PD-03 audits.")
+            return 0
         unreal.log("[ARCH-004] Targeted v0.1.5 PD-03 rebuild (--only-core-env): Core & Environment Materials/MIs (ZERO /Game/VFX/ or /Game/UI/ writes)...")
         mpc = build_mpc_world_state()
         mf_weather = build_mf_weather_surface(mpc)
