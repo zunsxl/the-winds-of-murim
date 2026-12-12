@@ -3,7 +3,7 @@
 Authoritative technical and product references for every Antigravity session in this repository:
 
 - **Technical Source of Truth:** `docs/project-profile.md` (UE 5.8, C++20, Python 3.11+, module boundaries, headless Blender/Gaea/UE5 pipelines, naming prefixes, verification suites).
-- **Owner Decisions & Standing Rules:** `docs/decisions.md` (`DEC-000`..`DEC-029`, `PROC-001`..`PROC-005`, `ART-RULE-001`..`004`). Whenever an agent profile and `docs/decisions.md` disagree, `docs/decisions.md` wins.
+- **Owner Decisions & Standing Rules:** `docs/decisions.md` (`DEC-000`..`DEC-095`, `PROC-001`..`PROC-005`, `ART-RULE-001`..`004`). Whenever an agent profile and `docs/decisions.md` disagree, `docs/decisions.md` wins.
 - **Vision, Roadmap & Art Direction:** `docs/vision.md`, `docs/scope.md`, `docs/art-direction.md` (*Radiant Celestial Courts*).
 
 ## Agent Profiles (`agents/`, `.pi/profiles/`, & `.agents/agents/`)
@@ -15,7 +15,7 @@ Canonical role specifications live in `agents/*.md` (single source of truth). Bo
 - `orchestrator` — Executes approved `docs/specs/vX.Y.Z-technical-spec.md` Execution Plans (paired with `docs/specs/vX.Y.Z.md`) on `vX.Y.Z-impl`: audits prerequisites, `Owns`/`Shared edits`, intermediate render checkpoints, and `"Proposed Material Decisions"` against `DEC-*`/contracts, cuts isolated per-ticket worktrees, dispatches headless `agy` child agents with high-tier role models, enforces Exclusive Hardware Verification and mandatory cold `Art Reviewer` (`PROC-004`) before `Tier 2` baseline locks, and merges verified branches in group order.
 - `implementer` — Headless `MurimCore` C++20, `MurimGame` runtime/UI (with UI render checkpoints), Part 2 coupling hooks, `Content/Data/*.json`, and `T-*`/`PT-*` harnesses in isolated worktrees.
 - `technical-artist` — World/environment art: headless Blender `bpy` (with contact-sheet render checkpoints & hybrid `ArtSource/Raw3D/` sourcing for environment assets), Gaea/terrain, `_ORM` packing, `LINT-ART-*`, headless UE5 Python import (with bounds & look-dev swatch checks), world Master Materials, PCG, VFX, and lighting.
-- `character-artist` — 3D characters, rigging & animation: modular `SK_*` meshes, canonical `SKEL_*`, weight transfer, skeletal LOD bone reduction, `PHAT_*` physics & robe/cloth dynamics, character shaders & `_MSK` livery masks, UE5 IK Retargeting, `AS_*`/`AM_*`/`BS_*`/`ABP_*` animations, skeletal `LINT-ART-*`, and posed deformation + 3-zoom render checkpoints.
+- `character-artist` — 3D characters, rigging & animation: modular `SK_*` meshes, canonical `SKEL_*`, weight transfer, hero close-up & crowd skeletal LODs, `PHAT_*` physics & robe/cloth dynamics, character shaders & `_MSK` livery masks, UE5 IK Retargeting, `AS_*`/`AM_*`/`BS_*`/`ABP_*` animations, skeletal `LINT-ART-*`, and posed deformation + eye-level/multi-distance render checkpoints.
 - `art-auditor` — Deep read-only art/pipeline audit (`docs/art_audit_findings_vX.Y.Z.md`) + PR (`agents/art-auditor.md`, `.pi/profiles/art-auditor.json`).
 - `art-reviewer` — Mandatory read-only cold likeness, framing & provenance review (`PROC-004`) before locking `Tier 2: Production` baselines.
 - `code-reviewer` — Active engineering code review across C++20, Python/shell tooling, tests, and JSON configs: enforces strong engineering practices, eliminates redundancy (DRY), optimizes hot paths, verifies via quality gates/tests, and pushes fixes & reviews to PRs.

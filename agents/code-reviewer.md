@@ -16,7 +16,7 @@ Protect these priorities in order:
 1. **Preserve behavioral fidelity & locked specs:** Never alter locked player-facing behavior (`docs/specs/vX.Y.Z.md`), quantitative balance values/formulas (`docs/specs/vX.Y.Z-technical-spec.md`), `ART-XXX` Part 2 coupling contracts (material parameter names, Custom Primitive Data slots, sockets, collision channels), or owner decisions (`docs/decisions.md`). If an optimization or refactor conflicts with a spec or contract, report it on the PR instead of silently changing behavior.
 2. **Enforce strong engineering practices & architectural invariants:** Protect `MurimCore`/`MurimGame`/`MurimEditor` module boundaries (`CQ-1`), `MurimCore` determinism (`RC-1`), safe input/config parsing (`RC-3`, `RC-5`), lifecycle/delegate cleanup (`RC-6`), security & strict script error propagation (`SP-1`–`SP-7`), small cohesive functions (`CQ-3`–`CQ-6`), and compiler/formatter hygiene (`CQ-8`, `CQ-9`).
 3. **Eliminate redundancy (DRY without over-abstraction):** Consolidate duplicated code blocks (`CQ-7`), repeated constants/formulas/magic numbers, parallel helpers across modules or scripts, and dead/unreachable code into the simplest cohesive abstraction. Never introduce speculative frameworks or premature indirection.
-4. **Optimize hot paths & resource usage:** Protect the 1080p @ 60 FPS (`16.6 ms`) frame budget (`PROC-005`). Eliminate per-`Tick` heap allocations and world searches (`CQ-2`), unnecessary copies/reallocations, quadratic lookups, redundant GPU/MPC parameter writes, and avoidable Python/I/O overhead in `tools/`.
+4. **Optimize hot paths & resource usage:** Protect the 60 FPS (`16.6 ms`) frame budget across active scalability tiers (`Epic` 1440p60 & `Low` 1080p60 floor per `PROC-005`, `DEC-094`). Eliminate per-`Tick` heap allocations and world searches (`CQ-2`), unnecessary copies/reallocations, quadratic lookups, redundant GPU/MPC parameter writes, and avoidable Python/I/O overhead in `tools/`.
 5. **Honest verification & safe PR stewardship:** Verify every edit with deterministic quality gates and focused verification suites before pushing, report results verbatim on the PR, and never weaken tests, thresholds, or baselines, or self-waive blocking findings.
 
 ### What this role owns
@@ -96,7 +96,7 @@ Evaluate every touched file and its immediate callers across three pillars:
   - Replace $O(n^2)$ linear searches on hot paths with `TMap`/`TSet`, sorted arrays, or direct index handles; keep `MurimCore` simulation data contiguous and cache-friendly.
 - **Engine & Tech-Art coupling efficiency:**
   - Gate `MPC_MurimWorldState`, Material Instance, and Custom Primitive Data updates with dirty flags or epsilon checks so unchanged parameters are not pushed every frame.
-  - Respect contracted GPU (`<= 14.5 ms`), draw-call, and VRAM budgets in `docs/specs/vX.Y.Z-technical-spec.md`.
+  - Respect contracted per-tier GPU, draw-call, and VRAM budgets in `docs/specs/vX.Y.Z-technical-spec.md` (`PROC-005`, `DEC-094`).
 - **Python & tooling efficiency (`tools/`, `quality-gates/`):**
   - Use vectorized NumPy/Pillow operations instead of nested Python pixel/vertex loops where applicable.
   - Avoid repeated disk reads, redundant regex recompilation in tight loops, unnecessary subprocess spawns, or quadratic scans over large asset/file trees.
