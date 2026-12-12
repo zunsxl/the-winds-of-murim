@@ -2567,26 +2567,54 @@ Source files go under `Staging/`.
             asset.write_bytes(b"PNGDATA123")
             digest = generate_nano_banana.compute_sha256(asset)
             manifest = repo / "ArtSource" / "NanoBanana_Manifest.json"
-            manifest.write_text(
-                json.dumps({
-                    "schemaVersion": 1,
-                    "entries": [{"path": "ArtSource/Concepts_2D/UI/T_Sample.png", "sha256": digest}],
-                }),
-                encoding="utf-8",
-            )
-            ok, errs = generate_nano_banana.verify_nano_banana_manifest(manifest, repo_root=repo)
-            self.assertTrue(ok, errs)
 
+            # Real schema ("outputs") plus backward-compatible "entries" and "assets" schemas
+            for key in ("outputs", "entries", "assets"):
+                manifest.write_text(
+                    json.dumps({
+                        "schemaVersion": 1,
+                        key: [{"path": "ArtSource/Concepts_2D/UI/T_Sample.png", "sha256": digest}],
+                    }),
+                    encoding="utf-8",
+                )
+                ok, errs = generate_nano_banana.verify_nano_banana_manifest(manifest, repo_root=repo)
+                self.assertTrue(ok, (key, errs))
+
+            # SHA-256 mismatch fails on "outputs"
             manifest.write_text(
                 json.dumps({
                     "schemaVersion": 1,
-                    "entries": [{"path": "../escape.png", "sha256": digest}],
+                    "outputs": [{"path": "ArtSource/Concepts_2D/UI/T_Sample.png", "sha256": "0" * 64}],
                 }),
                 encoding="utf-8",
             )
-            bad_ok, bad_errs = generate_nano_banana.verify_nano_banana_manifest(manifest, repo_root=repo)
-            self.assertFalse(bad_ok)
-            self.assertTrue(any("Unsafe" in e for e in bad_errs))
+            mismatch_ok, mismatch_errs = generate_nano_banana.verify_nano_banana_manifest(manifest, repo_root=repo)
+            self.assertFalse(mismatch_ok)
+            self.assertTrue(any("SHA-256 mismatch" in e for e in mismatch_errs), mismatch_errs)
+
+            # Path traversal rejected on "outputs" and "entries"
+            for key in ("outputs", "entries"):
+                manifest.write_text(
+                    json.dumps({
+                        "schemaVersion": 1,
+                        key: [{"path": "../escape.png", "sha256": digest}],
+                    }),
+                    encoding="utf-8",
+                )
+                bad_ok, bad_errs = generate_nano_banana.verify_nano_banana_manifest(manifest, repo_root=repo)
+                self.assertFalse(bad_ok)
+                self.assertTrue(any("Unsafe" in e for e in bad_errs), bad_errs)
+
+        # Verify the real repository ArtSource/NanoBanana_Manifest.json ("outputs" schema, 79 entries)
+        repo_root = ROOT.parent
+        real_manifest = repo_root / "ArtSource" / "NanoBanana_Manifest.json"
+        self.assertTrue(real_manifest.is_file(), f"Missing manifest: {real_manifest}")
+        real_doc = json.loads(real_manifest.read_text(encoding="utf-8"))
+        self.assertEqual(real_doc.get("schemaVersion"), 1)
+        self.assertIsInstance(real_doc.get("outputs"), list)
+        self.assertEqual(len(real_doc["outputs"]), 79)
+        real_ok, real_errs = generate_nano_banana.verify_nano_banana_manifest(real_manifest, repo_root=repo_root)
+        self.assertTrue(real_ok, real_errs)
 
     def test_t_tool_02_out_of_order_uv_layers_and_multislot_resolver(self) -> None:
         """Regression: non-sequential FBX UV layer indices and UE5 multi-slot resolver (DEC-061)."""
