@@ -35,7 +35,7 @@ if str(SCRIPT_DIR) not in sys.path:
 from common_fbx import (
     add_bark_tube, add_bent_card, add_domed_pad, compute_wrap_uv_metrics,
     create_capsule_collision, export_ue5_fbx, finalize_render_mesh,
-    normalize_foliage_bounds, parse_script_args, reset_scene_cm,
+    normalize_foliage_bounds, parse_script_args, reset_scene_cm, trim_interior_cards,
 )
 from dcc_common import append_uv_grid_faces, eval_cubic_bezier
 
@@ -552,6 +552,7 @@ def build_deciduous_variant(
                 )
 
     normalize_foliage_bounds(bm, height_m, max_radius_m, radius_trigger=0.97, radius_target=0.96)
+    trim_interior_cards(bm, tag_layer, name)
 
     crown_norm_origin = Vector((lean_x * 0.4, lean_y * 0.4, height_m * 0.44))
 

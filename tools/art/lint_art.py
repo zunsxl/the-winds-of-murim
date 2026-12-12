@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Staging & Asset Pipeline Linter (LINT-ART-01 through LINT-ART-10) for The Winds of Murim (v0.1.5 ARCH-003).
+"""Staging & Asset Pipeline Linter (LINT-ART-01 through LINT-ART-10) for The Winds of Murim (v0.1.6 ARCH-003).
 
 Usage:
-  python tools/art/lint_art.py [--spec docs/specs/v0.1.5-technical-spec.md]
+  python tools/art/lint_art.py [--spec docs/specs/v0.1.6-technical-spec.md]
                                [--paths Staging/Meshes Staging/Textures Staging/UI]
                                [--filter LINT-ART-01,LINT-ART-02,LINT-ART-03,LINT-ART-04]
                                [--require-imported] [--format text|json]
@@ -30,7 +30,10 @@ for _p in (GATES_ROOT, REPO_ROOT / "tools", REPO_ROOT / "tools" / "art", REPO_RO
     if str(_p) not in sys.path:
         sys.path.insert(0, str(_p))
 
-from generate_home_valley import TERRAIN_MASKS_V011, compute_steep_slope_fft_ratio  # noqa: E402
+from generate_home_valley import (  # noqa: E402
+    TERRAIN_MASKS_V011, clearing_pads, compute_steep_slope_fft_ratio,
+    pad_metrics, sample_fluvial_channel_field,
+)
 from pack_pbr_maps import compute_autocorr_and_mirror  # noqa: E402
 from terrain_spline import (  # noqa: E402
     DEFAULT_KS_MIN_M,
@@ -75,8 +78,8 @@ BORDER_LAPLACIAN_RATIO_MIN = 0.65
 BORDER_BAND_PX = 64
 AUTOCORR_PEAK_MAX = 0.42
 MIRROR_CORR_MAX = 0.45
-CLAMP_UV0_MIN = -0.005
-CLAMP_UV0_MAX = 1.005
+CLAMP_UV0_MIN = 0.002
+CLAMP_UV0_MAX = 0.998
 BOTANICAL_SKY_GAP_MIN_PCT = 8.0
 BOTANICAL_FILL_WINDOWS: Dict[str, Tuple[float, float]] = {
     "pine": (28.0, 48.0),
@@ -88,10 +91,6 @@ RETIRED_STAGING_TEXTURES: Tuple[str, ...] = (
     "Staging/Textures/Foliage/T_Bamboo_CulmLeaf_D.png",
     "Staging/Textures/Foliage/T_Bamboo_CulmLeaf_N.png",
     "Staging/Textures/Foliage/T_Bamboo_CulmLeaf_ORM.png",
-)
-MACRO_WORLD_MESH_RE = re.compile(
-    r"(?:SM_HorizonRidgeRing|SM_RidgeCloudBank|SM_StreamRibbon|SM_NaturalPool)",
-    re.IGNORECASE,
 )
 
 
@@ -163,6 +162,7 @@ class FbxExtendedInfo:
     uv_layer_count: int = 0
     uv_layers_bounds: List[Tuple[float, float, float, float]] = field(default_factory=list)
     uv0_per_corner: List[Tuple[float, float]] = field(default_factory=list)
+    uv1_per_corner: List[Tuple[float, float]] = field(default_factory=list)
     collision_hulls: Dict[str, Tuple[List[Tuple[float, float, float]], List[Tuple[int, ...]]]] = field(
         default_factory=dict
     )
@@ -235,6 +235,9 @@ def inspect_fbx_extended(path: Path) -> FbxExtendedInfo:
 
             if COLLISION_PREFIX_RE.match(geom_base):
                 hull_key = re.sub(r"\.\d{3}$", "", geom_base)
+                # A duplicate must fail validation rather than overwrite the first hull.
+                if hull_key in ext.collision_hulls:
+                    hull_key = f'{hull_key} (duplicate)'
                 ext.collision_hulls[hull_key] = (verts, polys)
                 continue
 
@@ -242,7 +245,6 @@ def inspect_fbx_extended(path: Path) -> FbxExtendedInfo:
             ext.render_polys = polys
             ext.render_poly_indices = raw_poly_idx
 
-            uv0_layer_assigned = False
             for sub in obj.children:
                 if sub.name == "LayerElementUV":
                     raw_uv: List[float] = []
@@ -261,19 +263,15 @@ def inspect_fbx_extended(path: Path) -> FbxExtendedInfo:
                         us = [raw_uv[i] for i in range(0, len(raw_uv) - 1, 2)]
                         vs = [raw_uv[i + 1] for i in range(0, len(raw_uv) - 1, 2)]
                         ext.uv_layers_bounds.append((min(us), max(us), min(vs), max(vs)))
-                        if layer_idx == 0 or (not uv0_layer_assigned and ext.uv_layer_count == 1):
-                            pairs = [(raw_uv[i], raw_uv[i + 1]) for i in range(0, len(raw_uv) - 1, 2)]
-                            if uv_mapping == "ByVertice" and raw_poly_idx:
-                                mapped_uv = [pairs[ui] for ui in uv_idx if 0 <= ui < len(pairs)] if uv_idx is not None else pairs
-                                ext.uv0_per_corner = [
-                                    mapped_uv[vi] if 0 <= vi < len(mapped_uv) else (0.0, 0.0) for vi in raw_poly_idx
-                                ]
-                            elif uv_idx is not None:
-                                ext.uv0_per_corner = [pairs[ui] for ui in uv_idx if 0 <= ui < len(pairs)]
-                            else:
-                                ext.uv0_per_corner = pairs
-                            if layer_idx == 0:
-                                uv0_layer_assigned = True
+                        if layer_idx in (0, 1):
+                            pairs = list(zip(us, vs))
+                            invalid = (math.nan, math.nan)
+                            if uv_idx is not None:
+                                pairs = [pairs[i] if 0 <= i < len(pairs) else invalid for i in uv_idx]
+                            if uv_mapping == "ByVertice":
+                                pairs = [pairs[i] if 0 <= i < len(pairs) else invalid for i in raw_poly_idx]
+                            dest = ext.uv0_per_corner if layer_idx == 0 else ext.uv1_per_corner
+                            dest.extend(pairs)
                 elif sub.name == "LayerElementMaterial":
                     mat_map_type = ""
                     raw_mat_ids: List[int] = []
@@ -361,31 +359,36 @@ def is_hull_closed_and_convex(
     edge_counts: Dict[Tuple[int, int], int] = {}
     for poly in polys:
         m = len(poly)
+        if m < 3 or len(set(poly)) != m or min(poly) < 0 or max(poly) >= len(verts):
+            return False, "invalid face indices"
         for i in range(m):
             a, b = poly[i], poly[(i + 1) % m]
             key = (a, b) if a < b else (b, a)
             edge_counts[key] = edge_counts.get(key, 0) + 1
-    open_edges = sum(1 for c in edge_counts.values() if c < 2)
-    if open_edges > 0:
-        return False, f"hull is not closed ({open_edges} boundary edge(s))"
+    bad_edges = sum(c != 2 for c in edge_counts.values())
+    if bad_edges or len(verts) - len(edge_counts) + len(polys) != 2:
+        return False, f"hull is not a closed manifold ({bad_edges} invalid edges)"
 
     pts = np.asarray(verts, dtype=np.float64)
     center = pts.mean(axis=0)
     span = max(float(np.linalg.norm(pts.max(axis=0) - pts.min(axis=0))), 1e-4)
-    tol = span * 0.02 + 1e-3
+    if not np.isfinite(pts).all() or np.linalg.matrix_rank(pts - center) < 3:
+        return False, "non-finite or flat hull"
+    # Only allow float32 round-off, not the engine's separate bounds tolerance.
+    tol = span * 1e-5
 
     for poly in polys:
-        if len(poly) < 3:
-            continue
         p0, p1, p2 = pts[poly[0]], pts[poly[1]], pts[poly[2]]
         normal = np.cross(p1 - p0, p2 - p0)
         nlen = float(np.linalg.norm(normal))
-        if nlen < 1e-9:
-            continue
+        if nlen < 1e-12:
+            return False, "degenerate hull face"
         normal /= nlen
         if float(np.dot(normal, p0 - center)) < 0.0:
             normal = -normal
         signed = np.dot(pts - p0, normal)
+        if np.abs(signed[list(poly)]).max() > tol:
+            return False, "non-planar hull face"
         if float(signed.max()) > tol:
             return False, f"hull fails convexity (max plane protrusion {float(signed.max()):.4f} m)"
 
@@ -739,7 +742,11 @@ def classify_fbx_material_slots(
     modes: Dict[int, str] = {}
     for idx in range(slot_count):
         mname = ext.material_names[idx] if idx < len(ext.material_names) else ""
-        if CLAMP_MATERIAL_NAME_RE.search(mname):
+        # ART-007 samples the seamless Mountain set; ART-017 uses the same
+        # master but is mapped to quadrants of the Clamp debris atlas.
+        if "SM_Rock_" in rel_path or "SM_StreamRibbon_" in rel_path:
+            modes[idx] = "Wrap"
+        elif CLAMP_MATERIAL_NAME_RE.search(mname):
             modes[idx] = "Clamp"
         elif WRAP_MATERIAL_NAME_RE.search(mname):
             modes[idx] = "Wrap"
@@ -759,7 +766,7 @@ def validate_fbx_slot_uvs(
     texture_size_px: Optional[int] = None,
     allow_wrap_uv0: bool = False,
 ) -> List[str]:
-    """LINT-ART-06: enforce Clamp UV0 in [-0.005, 1.005] and Wrap hero world texel density (128-512 px/m, <= 2.2:1)."""
+    """LINT-ART-06: enforce Clamp UV0 in [0.002, 0.998] and Wrap hero world texel density (128-512 px/m, <= 2.2:1)."""
     errs: List[str] = []
     if not ext.uv0_per_corner or not ext.render_polys:
         return [f"{rel_path}: Missing UV0 coordinates or polygon topology for LINT-ART-06 UV check."]
@@ -772,8 +779,12 @@ def validate_fbx_slot_uvs(
     )
     verts = ext.render_verts_m
     uvs = ext.uv0_per_corner
-    poly_mats = ext.poly_material_indices if len(ext.poly_material_indices) == len(ext.render_polys) else [0] * len(ext.render_polys)
-    is_macro_world = bool(MACRO_WORLD_MESH_RE.search(rel_path))
+    if len(uvs) != sum(map(len, ext.render_polys)) or not np.isfinite(uvs).all():
+        return [f"{rel_path}: Incomplete or non-finite corner UV0."]
+    poly_mats = ext.poly_material_indices or [0] * len(ext.render_polys)
+    if len(poly_mats) != len(ext.render_polys) or min(poly_mats) < 0 or max(poly_mats) >= max(1, len(ext.material_names)):
+        return [f"{rel_path}: Invalid UV0 material mapping."]
+    wrap_slots = {i for i in set(poly_mats) if slot_modes[i] == 'Wrap'}
 
     clamp_oob_by_slot: Dict[int, Tuple[float, float, float, float]] = {}
     wrap_td_samples: Dict[int, List[Tuple[float, float]]] = {}
@@ -782,8 +793,6 @@ def validate_fbx_slot_uvs(
     cursor = 0
     for poly_idx, poly in enumerate(ext.render_polys):
         plen = len(poly)
-        if cursor + plen > len(uvs):
-            break
         slot = poly_mats[poly_idx]
         mode = slot_modes.get(slot, "Clamp")
         tri_uvs = uvs[cursor : cursor + plen]
@@ -799,7 +808,7 @@ def validate_fbx_slot_uvs(
                     clamp_oob_by_slot[slot] = (u_lo, u_hi, v_lo, v_hi)
                 else:
                     clamp_oob_by_slot[slot] = (min(prev[0], u_lo), max(prev[1], u_hi), min(prev[2], v_lo), max(prev[3], v_hi))
-        elif mode == "Wrap" and not is_macro_world and plen == 3 and verts:
+        elif mode == "Wrap" and plen == 3 and verts:
             p0, p1, p2 = verts[poly[0]], verts[poly[1]], verts[poly[2]]
             e1x, e1y, e1z = p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]
             e2x, e2y, e2z = p2[0] - p0[0], p2[1] - p0[1], p2[2] - p0[2]
@@ -815,13 +824,13 @@ def validate_fbx_slot_uvs(
             du1, dv1 = u1 - u0, v1 - v0
             du2, dv2 = u2 - u0, v2 - v0
             area_uv = 0.5 * abs(du1 * dv2 - du2 * dv1)
-            if area_uv <= 1e-9:
-                continue
+            if not math.isfinite(area3d) or area_uv == 0.0:
+                return [f'{rel_path}: Invalid or collapsed Wrap mapping on triangle {poly_idx}.']
 
             mname = ext.material_names[slot] if slot < len(ext.material_names) else ""
             if texture_size_px is not None:
                 tex_sz = float(texture_size_px)
-            elif "bark" in mname.lower() or "sm_tree_" in rel_path.lower() or "sm_bamboo_" in rel_path.lower():
+            elif "bark" in mname.lower() or any(t in rel_path.lower() for t in ("sm_tree_", "sm_bamboo_", "sm_streamribbon_")):
                 tex_sz = 1024.0
             else:
                 tex_sz = 2048.0
@@ -838,6 +847,8 @@ def validate_fbx_slot_uvs(
             f"exceed [{CLAMP_UV0_MIN:.3f}, {CLAMP_UV0_MAX:.3f}]."
         )
 
+    for slot in sorted(wrap_slots - (wrap_td_samples.keys() & wrap_aniso_samples.keys())):
+        errs.append(f"{rel_path}: Wrap slot {slot} has no measurable UV triangles.")
     for slot, td_pairs in sorted(wrap_td_samples.items()):
         if not td_pairs:
             continue
@@ -1143,6 +1154,29 @@ def check_clearing_slopes_and_gullies(
         if p95_slope > 6.0:
             errs.append(f"LINT-ART-10: ClearingTurf >= 0.75 p95 slope {p95_slope:.2f} deg exceeds <= 6.0 deg cap.")
 
+    # Evaluate only staged core pixels; recompute signed bank distances from
+    # the perturbed spline and smooth pool union, not the preview or a mask EDT.
+    pads = terrain_cache.vars_cfg.get('clearingPads')
+    pad_summary = []
+    if pads != clearing_pads():
+        errs.append('LINT-ART-10: clearingPads must match the four locked named footprints and 18 m setback.')
+    elif clear_core.any():
+        rows, cols = np.nonzero(clear_core)
+        world_x = cols.astype(np.float32) * terrain_cache.spacing_m - terrain_cache.half_ext_m
+        world_y = rows.astype(np.float32) * terrain_cache.spacing_m - terrain_cache.half_ext_m
+        distance = sample_fluvial_channel_field(world_x, world_y, terrain_cache.vars_cfg)['d_water']
+        pad_summary.append(f'aggregate_min_water={distance.min():.2f}m')
+        try:
+            for name, _, mean, p95, setback in pad_metrics(
+                pads, rows, cols, height_m[clear_core], slope_deg[clear_core], distance
+            ):
+                metrics = f'{name}: mean={mean:.2f}deg p95={p95:.2f}deg min_water={setback:.2f}m'
+                pad_summary.append(metrics)
+                if not (mean <= 4.5 and p95 <= 6.0 and setback >= 18.0):
+                    errs.append(f'LINT-ART-10: {metrics} (require <=4.5deg, <=6deg, >=18m).')
+        except ValueError as exc:
+            errs.append(f'LINT-ART-10: {exc}')
+
     # 2. Steep mountain slopes (> 16 deg outside clearings) exhibit measurable hydraulic gully relief without striping
     gully_hp = height_m - gaussian_filter(height_m, sigma=8.0)
     steep_mask = (slope_deg > 16.0) & (ct_01 < 0.10)
@@ -1246,7 +1280,7 @@ def check_clearing_slopes_and_gullies(
         f"gully_p95={gully_p95:.3f}m, FFT={fft_ratio:.3f}x (<3.0x), "
         f"SI_full={si_full:.3f}/SI_upper={si_upper:.3f} (>=1.18), "
         f"pchip_uphill={pchip_uphill}, smin_cusps={dry_cusps}/{junction_total} "
-        f"(min_junc_depth={min_junc_depth_cm:.1f}cm)"
+        f"(min_junc_depth={min_junc_depth_cm:.1f}cm); " + '; '.join(pad_summary)
     )
     return errs, summary
 
@@ -1279,6 +1313,37 @@ def check_foliage_atlas_fill(repo: Path) -> Tuple[List[str], str]:
             notes.append(s_note)
 
     return errs, "; ".join(notes)
+
+
+def check_wind_channels(rel_path: str, ext: FbxExtendedInfo) -> List[str]:
+    """Verify actual corner correspondence, not just UV layer count or extrema."""
+    indices = ext.render_poly_indices
+    colors = ext.color_layers['WindWeights']
+    errors = []
+    rgba = np.asarray(colors)
+    if not indices or rgba.shape != (len(indices), 4) or not np.isfinite(rgba).all() or rgba.min() < 0 or rgba.max() > 1:
+        errors.append(f'{rel_path}: WindWeights requires finite normalized RGBA on every corner.')
+    elif 'SM_Tree_' in rel_path or 'SM_Bamboo_' in rel_path:
+        slots = np.repeat(ext.poly_material_indices, 3)
+        if slots.size != len(indices) or not np.allclose(rgba[:, 2], slots, atol=0.02):
+            errors.append(f'{rel_path}: WindWeights.B must match bark (0) / leaf (1) slots.')
+    elif np.any(rgba[:, 2] < 0.98):
+        errors.append(f'{rel_path}: Expected WindWeights.B=1 for foliage/blades.')
+
+    uv = np.asarray(ext.uv1_per_corner)
+    if not indices or min(indices) < 0 or max(indices) >= len(ext.render_verts_m):
+        errors.append(f'{rel_path}: Invalid vertex indices for UV1 wind-pivot check.')
+    elif uv.shape != (len(indices), 2) or not np.isfinite(uv).all() or uv.min() < 0 or uv.max() > 1:
+        errors.append(f'{rel_path}: Missing or invalid UV1 wind-pivot/AO corners.')
+    else:
+        # Inverse check of common_fbx.build_wind_pivot_ao_uv1, in local mesh meters.
+        x, y, z = np.asarray(ext.render_verts_m).T
+        height = (z - z.min()) / max(np.ptp(z), 1e-4)
+        radius = np.hypot(x, y)
+        ao = 0.25 + 0.45 * height + 0.30 * radius / max(radius.max(), 1e-4)
+        if not np.allclose(uv, np.column_stack((ao, height))[indices], atol=1e-5):
+            errors.append(f'{rel_path}: UV1 does not encode macro AO (U) and normalized pivot height (V).')
+    return errors
 
 
 def check_foliage_leaf_normals(rel_path: str, ext: FbxExtendedInfo) -> Tuple[Optional[str], str]:
@@ -1743,7 +1808,7 @@ def run_lint(
                     if fbx.max_radius_m > rule.max_radius_m + 1e-3:
                         errs.append(f"{d.rel_path}: Radius {fbx.max_radius_m:.2f} m exceeds max {rule.max_radius_m:.2f} m.")
 
-                # Scoped Clamp UV0 in [-0.005, 1.005] + Wrap world texel density (128-512 px/m, <= 2.2:1)
+                # Clamp atlas bleed margin and area-weighted Wrap Jacobian metrics.
                 errs.extend(
                     validate_fbx_slot_uvs(
                         ext,
@@ -1759,17 +1824,15 @@ def run_lint(
                     if pinch_err:
                         errs.append(pinch_err)
 
-                req_hulls = expected_collisions.get(d.rel_path, [])
-                for hname in req_hulls:
-                    alt_hname = hname.replace("UCX_", "UCP_", 1) if hname.startswith("UCX_SM_Bamboo_") else hname
-                    matched_key = hname if hname in ext.collision_hulls else (alt_hname if alt_hname in ext.collision_hulls else None)
-                    if matched_key is None:
-                        errs.append(f"{d.rel_path}: Missing contracted collision hull {hname} (or {alt_hname}).")
-                    else:
-                        h_verts, h_polys = ext.collision_hulls[matched_key]
-                        ok_hull, reason = is_hull_closed_and_convex(h_verts, h_polys)
-                        if not ok_hull:
-                            errs.append(f"{d.rel_path}: Collision hull {matched_key} invalid: {reason}.")
+                required = set(expected_collisions.get(d.rel_path, []))
+                for name in sorted(required - ext.collision_hulls.keys()):
+                    errs.append(f"{d.rel_path}: Missing contracted collision hull {name}.")
+                for name, (points, faces) in ext.collision_hulls.items():
+                    if name not in required:
+                        errs.append(f"{d.rel_path}: Unexpected collision hull {name}.")
+                    ok_hull, reason = is_hull_closed_and_convex(points, faces)
+                    if not ok_hull:
+                        errs.append(f"{d.rel_path}: Collision hull {name} invalid: {reason}.")
             results.append(
                 LintCheckResult(
                     "LINT-ART-06",
@@ -1801,6 +1864,7 @@ def run_lint(
                 if not cols:
                     errs.append(f"{d.rel_path}: WindWeights attribute has 0 entries.")
                     continue
+                errs.extend(check_wind_channels(d.rel_path, ext))
                 rs = [c[0] for c in cols]
                 bs = [c[2] for c in cols]
                 min_r, max_r = min(rs), max(rs)
@@ -1821,7 +1885,7 @@ def run_lint(
             results.append(
                 LintCheckResult(
                     "LINT-ART-07",
-                    "WindWeights vertex color attribute on botanical meshes",
+                    "WindWeights and UV1 wind-pivot/AO on botanical meshes",
                     "PASS" if not errs else "FAIL",
                     f"Checked {len(foliage_items)} botanical FBX(s); {len(errs)} error(s)",
                     errs,
@@ -1897,7 +1961,7 @@ def run_lint(
             )
 
     # ------------------------------------------------------------------
-    # LINT-ART-10: Buildable clearing flatness, slope gully relief, sinuosity SI, PCHIP Z & poly_smin smoothness (v0.1.5)
+    # LINT-ART-10: Aggregate and per-pad flatness/setbacks, relief, SI, PCHIP Z and pool confluence.
     # ------------------------------------------------------------------
     if should_run("LINT-ART-10", matchers):
         check_terrain_10 = not paths or any("Terrain" in p for p in paths)
@@ -1926,8 +1990,8 @@ def run_lint(
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Staging & Asset Pipeline Linter (LINT-ART-01..10, v0.1.5).")
-    parser.add_argument("--spec", default="docs/specs/v0.1.5-technical-spec.md", help="Technical spec path")
+    parser = argparse.ArgumentParser(description="Staging & Asset Pipeline Linter (LINT-ART-01..10, v0.1.6).")
+    parser.add_argument("--spec", default="docs/specs/v0.1.6-technical-spec.md", help="Technical spec path")
     parser.add_argument("--repo", default=str(REPO_ROOT), help="Repository root")
     parser.add_argument("--paths", nargs="*", default=None, help="Optional scoped paths/directories")
     parser.add_argument("--filter", default=None, help="Optional regex or comma-separated filter on check IDs")

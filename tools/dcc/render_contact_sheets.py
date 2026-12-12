@@ -175,6 +175,30 @@ def _sheet_definitions() -> Dict[str, Tuple[str, str, List[Tuple[str, str]], int
     }
 
 
+def compose_silhouettes(out_dir: Path) -> None:
+    """Pair management and side views using the neutral Cycles RGBA tiles."""
+    from PIL import Image, ImageDraw, ImageOps
+
+    canvas = Image.new('RGB', (1024, 1024), (205, 211, 213))
+    draw = ImageDraw.Draw(canvas)
+    pairs = [('Bamboo', 'art005_b'), ('Willow', 'art016_w'), ('Deciduous', 'art003_d')]
+    rows = [[(f'{prefix}0{i}_{angle}', f'{label} 0{i} / {angle}')
+             for i in (1, 2) for angle in ('45', 'side')] for label, prefix in pairs]
+    rows.append([(f'art003_d03_{angle}', f'Blossom 03 / {angle}') for angle in ('28', '45', '58', 'side')])
+    for r, row in enumerate(rows):
+        for c, (stem, caption) in enumerate(row):
+            x, y = c * 256, r * 256
+            with Image.open(out_dir / '_tiles' / f'{stem}.png') as tile:
+                bounds = tile.getchannel('A').getbbox()
+                if not bounds:
+                    raise ValueError(f'Empty silhouette: {stem}')
+                cutout = ImageOps.contain(tile.crop(bounds), (246, 227), Image.Resampling.LANCZOS)
+                canvas.paste(cutout, (x + (256-cutout.width)//2, y + (236-cutout.height)//2), cutout)
+            draw.rectangle((x, y+236, x+255, y+255), fill=(30, 34, 42))
+            draw.text((x+8, y+239), caption, fill=(228, 223, 214))
+    canvas.save(out_dir / 'ART-003-005-016-silhouettes.png')
+
+
 def _run_wrapper() -> int:
     from PIL import Image, ImageDraw
 
@@ -185,9 +209,16 @@ def _run_wrapper() -> int:
     parser.add_argument("--res", type=int, default=1024, help="Per-tile render resolution (default: 1024)")
     parser.add_argument("--samples", type=int, default=32, help="Cycles samples per tile (default: 32)")
     parser.add_argument("--cpu", action="store_true", help="Force Cycles CPU execution instead of auto-GPU")
+    parser.add_argument('--silhouettes', action='store_true', help='Render and assemble the Phase E neutral sheet')
+    parser.add_argument('--compose-silhouettes', action='store_true', help='Assemble existing neutral tiles only')
     parser.add_argument("--out-dir", default="Saved/Previews/DCC", help="Output directory relative to repo root")
     args = parser.parse_args()
 
+    if args.compose_silhouettes:
+        compose_silhouettes(Path(args.out_dir))
+        return 0
+    if args.silhouettes:
+        args.only = 'ART-003,ART-005,ART-016'
     sheets = _sheet_definitions()
     only_set = {tok.strip().upper() for tok in args.only.split(",") if tok.strip()}
     unknown_sheets = sorted(only_set - set(sheets))
@@ -232,6 +263,8 @@ def _run_wrapper() -> int:
         cmd.extend(["--only", args.only])
     if args.cpu:
         cmd.append("--cpu")
+    if args.silhouettes:
+        cmd.append('--silhouettes')
 
     print(
         f"[PREVIEW] Rendering v0.1.3 {args.res}x{args.res} OIDN Cycles contact sheets "
@@ -246,6 +279,9 @@ def _run_wrapper() -> int:
         if line.startswith(("[TILE]", "[CYCLES]")):
             print(f"  {line}")
 
+    if args.silhouettes:
+        compose_silhouettes(out_dir)
+        return 0
     for sid, (out_name, title, tiles, cols) in sheets.items():
         if only_set and sid not in only_set:
             continue
@@ -317,6 +353,7 @@ def _run_blender() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--repo", default="")
     parser.add_argument("--tiles-dir", default="")
+    parser.add_argument("--silhouettes", action="store_true", help="Neutral, transparent Cycles tiles for Phase E crown measurements")
     parser.add_argument("--only", default="")
     parser.add_argument("--res", type=int, default=1024)
     parser.add_argument("--samples", type=int, default=32)
@@ -394,6 +431,12 @@ def _run_blender() -> int:
             bsdf.inputs["Base Color"].default_value = (0.24, 0.30, 0.18, 1.0)
             bsdf.inputs["Roughness"].default_value = 0.92
         gnd.data.materials.append(gmat)
+        if args.silhouettes:
+            gnd.hide_render = True
+            scene.render.film_transparent = True
+            scene.render.image_settings.color_mode = 'RGBA'
+            bg.inputs['Color'].default_value = (0.68, 0.68, 0.68, 1.)
+            sun_data.color = (1., 1., 1.)
 
     def _wire_dx_normal_map(nt: bpy.types.NodeTree, n_path: Path, strength: float = 0.85):
         """Load a UE5 DirectX (-Y) normal map and flip G -> OpenGL (+Y) for Cycles."""
@@ -753,7 +796,10 @@ def _run_blender() -> int:
         bpy.data.cameras.remove(cam_data)
 
     def turntable_specs(prefix: str) -> List[Tuple[str, float, float, bool]]:
-        return [(f"{prefix}_{suffix}.png", pitch, yaw, False) for suffix, pitch, yaw in TURNTABLE_VIEWS]
+        views = [(f"{prefix}_{suffix}.png", pitch, yaw, False) for suffix, pitch, yaw in TURNTABLE_VIEWS]
+        if args.silhouettes:
+            views.append((f'{prefix}_side.png', 0., -45., True))
+        return views
 
     def build_terrain_mesh_from_h16(
         step: int,

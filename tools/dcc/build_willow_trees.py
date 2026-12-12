@@ -41,7 +41,7 @@ from common_fbx import (
     create_capsule_collision,
     export_ue5_fbx,
     finalize_render_mesh,
-    normalize_foliage_bounds,
+    normalize_foliage_bounds, trim_interior_cards,
     parse_script_args,
     reset_scene_cm,
 )
@@ -280,7 +280,7 @@ def build_willow_variant(
         for j_idx, side_s in ((3, -1.0), (5, 1.0)):
             s_orig = b_pts[j_idx].copy()
             s_tang = (b_pts[min(7, j_idx + 1)] - b_pts[max(0, j_idx - 1)]).normalized()
-            s_az = az_base + side_s * rng.uniform(0.40, 0.72)
+            s_az = az_base + side_s * rng.uniform(0.30, 0.92)
             s_dir = Vector((math.cos(s_az), math.sin(s_az), 0.0))
             s_reach = min(max_radius_m * 0.42, b_reach * rng.uniform(0.48, 0.64))
 
@@ -399,7 +399,8 @@ def build_willow_variant(
         # Asymmetric cluster rhythm: outer tips get paired angled curtains, inner boughs get single airy drapes
         n_pair = 2 if (is_outer and c_idx % 3 != 0) else 1
         for pi in range(n_pair):
-            ang_off = (pi - 0.5 * (n_pair - 1)) * 0.62 + rng.uniform(-0.22, 0.22)
+            splay = 0.7 + 0.22 * math.sin(3. * math.atan2(c_dir.y, c_dir.x))
+            ang_off = (pi - 0.5 * (n_pair - 1)) * splay + rng.uniform(-0.22, 0.22)
             base_az = math.atan2(c_dir.y, c_dir.x) + ang_off
             p_dir = Vector((math.cos(base_az), math.sin(base_az), 0.0))
             p_anchor = c_pos + p_dir * rng.uniform(0.08, 0.48) + Vector((0.0, 0.0, rng.uniform(-0.05, 0.42)))
@@ -456,6 +457,7 @@ def build_willow_variant(
                 )
 
     normalize_foliage_bounds(bm, height_m, max_radius_m, radius_trigger=0.96, radius_target=0.95)
+    trim_interior_cards(bm, tag_layer, name)
 
     # Outward/upward hemispherical crown normals on all leaf curtains (LINT-ART-09)
     crown_norm_origin = Vector((lean_dir_x * 0.45, lean_dir_y * 0.45, height_m * 0.34))
