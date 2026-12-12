@@ -1,6 +1,6 @@
 # The Winds of Murim — Art Direction
 
-> **Status:** Approved ([DEC-029](decisions.md#art-direction-decisions); amended for third-person open-world eye-level presentation by [DEC-087](decisions.md#open-world-pivot-decisions-v020)–[DEC-089](decisions.md#open-world-pivot-decisions-v020), [DEC-093](decisions.md#open-world-pivot-decisions-v020), [DEC-094](decisions.md#open-world-pivot-decisions-v020))
+> **Status:** Approved ([DEC-029](decisions.md#art-direction-decisions); amended for third-person open-world eye-level presentation by [DEC-087](decisions.md#open-world-pivot-decisions-v020)–[DEC-089](decisions.md#open-world-pivot-decisions-v020), [DEC-093](decisions.md#open-world-pivot-decisions-v020), [DEC-094](decisions.md#open-world-pivot-decisions-v020), and milestone timing by [DEC-097](decisions.md#v020-decisions))
 > **Direction:** Radiant Celestial Courts
 > **Coverage:** Full grounded-to-celestial visual arc across **Yunchuan** from third-person eye level, walk-in interiors, rooftops, and vistas
 > **Owner:** Designer, with the project owner
@@ -83,7 +83,7 @@ Grounded architecture uses weathered timber, earthy mineral plaster, grey clay r
 ### Seamless Walk-In Interiors & Furnishings (`DEC-088`)
 
 - **Every standing building is walk-in ready:** Zero loading screens. Exterior doors, shutters, interior thresholds, stairs, upper galleries, and balconies align seamlessly between exterior shells and interior spaces so daylight, weather, and lantern bounce flow credibly across openings.
-- **Bespoke landmarks + modular furnished archetypes:** Hero landmarks (Port Guildhall, Grand Teahouse/Inn, Martial Hall, Customs House, Canal Warehouse, Harbor Shrine, Black-Market Den) receive unique architectural layouts and custom centerpiece props. Everyday merchant shophouses, dockside tenements, and residential courtyards are assembled from rich modular timber/plaster structural kits paired with varied furnished room presets (shop counter, tea parlor, study, bedroom, kitchen/hearth, storage loft) so every entered room feels genuinely lived-in.
+- **Bespoke landmarks + modular furnished archetypes:** Hero landmarks (Port Guildhall, Grand Teahouse/Inn, Martial Hall, Customs House, Canal Warehouse, Harbor Shrine & Signal Tower, Black-Market Den) receive unique architectural layouts and custom centerpiece props. Everyday merchant shophouses, dockside tenements, and residential courtyards are assembled from rich modular timber/plaster structural kits paired with varied furnished room presets (shop counter, tea parlor, study, bedroom, kitchen/hearth, storage loft) so every entered room feels genuinely lived-in.
 - **Traversal & combat-ready metrics (`DEC-088`, `DEC-089`):** Every city structure enforces continuous *qinggong*-ready rooftop/eave lines and generous interior clearances (`>= 1.6 m` doorways, `>= 2.0 m` primary corridors/stairs, `>= 3.2 m` ceiling heights) so third-person over-the-shoulder camera framing and indoor martial combat never clip or demand geometry rebuilds.
 
 | Material | Visual role | Eye-level & distance treatment |
