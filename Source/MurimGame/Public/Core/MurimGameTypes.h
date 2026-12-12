@@ -165,5 +165,5 @@ struct MURIMGAME_API FMurimMpcParameterSnapshot
 	FLinearColor MoonDirection = FLinearColor(0.0f, -0.5f, -0.8660254f, 0.0f);
 
 	UPROPERTY(BlueprintReadOnly, Category = "Murim|WorldState")
-	FLinearColor SeasonalFoliageTint = FLinearColor(1.12f, 1.18f, 0.68f, 1.0f);
+	FLinearColor SeasonalFoliageTint = FLinearColor(0.95f, 1.01f, 0.86f, 1.0f);
 };

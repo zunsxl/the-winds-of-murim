@@ -115,5 +115,26 @@ bool FMurimConfigT10Test::RunTest(const FString& Parameters)
 	TestFalse(TEXT("T-CORE-10 Out-of-range DragReleaseGlideScale rejected"), BadCamRes.bValid);
 	TestEqual(TEXT("T-CORE-10 Out-of-range DragReleaseGlideScale fallback"), BadV014Cam.DragReleaseGlideScale, 0.45);
 
+	// Valid and invalid v0.1.5 solarLateralTiltBase & solarLateralTiltSeasonDelta (PD-04)
+	FMurimWeatherConfig ValidSolarWeather;
+	ValidSolarWeather.SolarLateralTiltBase = 0.68;
+	ValidSolarWeather.SolarLateralTiltSeasonDelta = -0.14;
+	const FMurimConfigValidationResult ValidSolarRes = MurimConfigValidator::ValidateWeatherConfig(ValidSolarWeather);
+	TestTrue(TEXT("T-CORE-10 Valid v0.1.5 solar tilt tunables accepted"), ValidSolarRes.bValid);
+	TestEqual(TEXT("T-CORE-10 Custom SolarLateralTiltBase preserved"), ValidSolarWeather.SolarLateralTiltBase, 0.68);
+	TestEqual(TEXT("T-CORE-10 Custom SolarLateralTiltSeasonDelta preserved"), ValidSolarWeather.SolarLateralTiltSeasonDelta, -0.14);
+
+	FMurimWeatherConfig BadTiltBaseWeather;
+	BadTiltBaseWeather.SolarLateralTiltBase = 0.15;
+	const FMurimConfigValidationResult BadTiltBaseRes = MurimConfigValidator::ValidateWeatherConfig(BadTiltBaseWeather);
+	TestFalse(TEXT("T-CORE-10 Out-of-range SolarLateralTiltBase rejected"), BadTiltBaseRes.bValid);
+	TestEqual(TEXT("T-CORE-10 SolarLateralTiltBase fallback restores 0.72"), BadTiltBaseWeather.SolarLateralTiltBase, 0.72);
+
+	FMurimWeatherConfig BadTiltDeltaWeather;
+	BadTiltDeltaWeather.SolarLateralTiltSeasonDelta = 0.50;
+	const FMurimConfigValidationResult BadTiltDeltaRes = MurimConfigValidator::ValidateWeatherConfig(BadTiltDeltaWeather);
+	TestFalse(TEXT("T-CORE-10 Out-of-range SolarLateralTiltSeasonDelta rejected"), BadTiltDeltaRes.bValid);
+	TestEqual(TEXT("T-CORE-10 SolarLateralTiltSeasonDelta fallback restores -0.10"), BadTiltDeltaWeather.SolarLateralTiltSeasonDelta, -0.10);
+
 	return true;
 }

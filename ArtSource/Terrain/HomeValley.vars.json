@@ -28,28 +28,40 @@
     "eastPoolsideMeadowMax": 14.0,
     "lowerSectBench": 52.0,
     "upperSectBench": 80.0,
-    "springElevation": 135.0,
+    "springElevation": 141.0,
     "naturalPoolElevation": 4.0,
     "outerRidgeMin": 160.0,
     "outerRidgeMax": 240.0
   },
   "streamWaypointsMeters": [
-    [680.0, 560.0, 152.0, 9.0],
-    [560.0, 460.0, 135.0, 11.0],
-    [450.0, 375.0, 96.0, 13.0],
-    [330.0, 275.0, 56.0, 15.0],
-    [200.0, 175.0, 26.0, 17.0],
-    [70.0, 95.0, 12.5, 19.0],
-    [-40.0, 65.0, 8.0, 21.0],
-    [-145.0, 105.0, 5.6, 22.0],
-    [-255.0, 175.0, 4.05, 26.0],
-    [-340.0, 210.0, 4.0, 38.0],
-    [-435.0, 235.0, 3.92, 26.0],
-    [-560.0, 285.0, 2.9, 22.0],
-    [-700.0, 345.0, 2.2, 22.0],
-    [-950.0, 415.0, 1.4, 24.0],
-    [-1260.0, 470.0, 0.8, 26.0]
+    [585.0, 475.0, 141.0, 3.2],
+    [548.0, 422.0, 131.5, 4.4],
+    [505.0, 368.0, 117.0, 5.8],
+    [432.0, 392.0, 93.0, 7.8],
+    [338.0, 238.0, 58.0, 10.4],
+    [236.0, 254.0, 31.0, 12.8],
+    [138.0, 114.0, 17.4, 14.8],
+    [36.0, 48.0, 10.8, 17.2],
+    [-64.0, 138.0, 7.2, 18.4],
+    [-166.0, 96.0, 5.2, 19.4],
+    [-254.0, 168.0, 4.04, 22.8],
+    [-340.0, 210.0, 4.0, 33.0],
+    [-430.0, 232.0, 3.94, 22.8],
+    [-546.0, 196.0, 3.05, 19.6],
+    [-686.0, 314.0, 2.25, 20.6],
+    [-856.0, 276.0, 1.65, 21.6],
+    [-1046.0, 436.0, 1.15, 22.8],
+    [-1260.0, 535.0, 0.8, 24.0]
   ],
+  "springheadGrottoMeters": {
+    "centerX": 585.0,
+    "centerY": 475.0,
+    "waterSurfaceZ": 141.0,
+    "upstreamSemiAxisM": 11.0,
+    "lateralExtraM": 2.0,
+    "outerPocketRadiusM": 14.0,
+    "zeroMaskCutoffXM": 602.0
+  },
   "naturalPoolMeters": {
     "centerX": -340.0,
     "centerY": 210.0,
@@ -57,19 +69,32 @@
     "bedDepth": 2.45,
     "radiusX": 74.0,
     "radiusY": 58.0,
-    "rotationDeg": -22.0
+    "rotationDeg": -22.0,
+    "meanRadiusM": 65.5,
+    "confluenceSminRadiusM": 22.0,
+    "levelRadiusMax": 1.25
   },
   "streamTroughMeters": {
-    "centerDepthMin": 1.92,
-    "centerDepthMax": 2.20,
-    "bankRiseAboveWater": 1.85,
+    "centerDepthMin": 1.95,
+    "centerDepthMax": 2.25,
+    "bankRiseAboveWater": 1.95,
+    "outerCutBankRiseAboveWater": 2.35,
+    "outerShelfFraction": 0.16,
     "bankRiseOutsideFactor": 1.05,
     "bankSkirtTuckM": 2.0,
+    "curvatureRefRadiusM": 140.0,
+    "clearingMarginM": 18.0,
+    "innerPointBarMeters": {
+      "bandStartFrac": 0.42,
+      "bandEndFrac": 1.0,
+      "depthMinM": 0.18,
+      "depthMaxM": 0.55
+    },
     "shallowCobbleShelfMeters": {
       "bandMinM": 3.5,
       "bandMaxM": 7.0,
-      "depthMinM": 0.25,
-      "depthMaxM": 0.85
+      "depthMinM": 0.18,
+      "depthMaxM": 0.55
     }
   },
   "clearingSlopeLimitsDeg": {
@@ -78,7 +103,7 @@
     "maxP95SlopeDeg": 6.0
   },
   "erosion": {
-    "solver": "multigrid-lagrangian-dinf-v014",
+    "solver": "multigrid-lagrangian-dinf-v015",
     "multiGridLevels": [256, 512, 1024, 2521],
     "lagrangianDropletsByLevel": [40000, 60000, 75000, 75000],
     "totalLagrangianDroplets": 250000,

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Staging & Asset Pipeline Linter (LINT-ART-01 through LINT-ART-10) for The Winds of Murim (v0.1.4 ARCH-004).
+"""Staging & Asset Pipeline Linter (LINT-ART-01 through LINT-ART-10) for The Winds of Murim (v0.1.5 ARCH-003).
 
 Usage:
-  python tools/art/lint_art.py [--spec docs/specs/v0.1.4-technical-spec.md]
+  python tools/art/lint_art.py [--spec docs/specs/v0.1.5-technical-spec.md]
                                [--paths Staging/Meshes Staging/Textures Staging/UI]
                                [--filter LINT-ART-01,LINT-ART-02,LINT-ART-03,LINT-ART-04]
                                [--require-imported] [--format text|json]
@@ -32,7 +32,15 @@ for _p in (GATES_ROOT, REPO_ROOT / "tools", REPO_ROOT / "tools" / "art", REPO_RO
 
 from generate_home_valley import TERRAIN_MASKS_V011, compute_steep_slope_fft_ratio  # noqa: E402
 from pack_pbr_maps import compute_autocorr_and_mirror  # noqa: E402
-from terrain_spline import catmull_rom_samples  # noqa: E402
+from terrain_spline import (  # noqa: E402
+    DEFAULT_KS_MIN_M,
+    catmull_rom_samples,
+    compute_sinuosity_index,
+    evaluate_perturbed_channel,
+    evaluate_pool_confluence_sdf,
+    poly_smin,
+    pool_norm_radius,
+)
 
 from gates.art_quality_gate import (  # noqa: E402
     BARK_WRAP_SLOT_RE as WRAP_MATERIAL_NAME_RE,
@@ -414,14 +422,22 @@ def parse_expected_rock_embeds(spec_text: str) -> Dict[str, float]:
 
 
 def parse_spec_model_rows(spec_text: str) -> Dict[str, str]:
-    """Map staged FBX rel_path -> full spec table row text for per-row rule extraction."""
+    """Map staged FBX rel_path -> Art Delivery Contract table row text for per-row rule extraction."""
     rows: Dict[str, str] = {}
     for line in spec_text.splitlines():
         if ".fbx`" not in line.lower():
             continue
+        # Prefer authoritative Art Delivery Contract table rows (`| `path.fbx` | ...`) so later
+        # ticket-table prose mentioning the same `.fbx` never overwrites its contract row.
+        m_table = re.match(r"^\|\s*`([^`]+?\.fbx)`\s*\|", line.strip(), re.IGNORECASE)
+        if m_table:
+            rows[m_table.group(1).strip()] = line
+            continue
         m_fbx = re.search(r"`([^`]+?\.fbx)`", line, re.IGNORECASE)
         if m_fbx:
-            rows[m_fbx.group(1).strip()] = line
+            rel = m_fbx.group(1).strip()
+            if rel not in rows:
+                rows[rel] = line
     return rows
 
 
@@ -713,11 +729,12 @@ def classify_fbx_material_slots(
     ext: FbxExtendedInfo,
     rel_path: str,
     spec_row_text: str = "",
+    allow_wrap_uv0: bool = False,
 ) -> Dict[int, str]:
     """Classify each FBX material slot index as 'Wrap' or 'Clamp' per DEC-061."""
     slot_count = max(len(ext.material_names), (max(ext.poly_material_indices) + 1) if ext.poly_material_indices else 1)
     is_tree = any(tok in rel_path.lower() for tok in ("sm_tree_", "sm_bamboo_"))
-    row_allows_wrap = bool(re.search(r"\bwrap\b", spec_row_text, re.IGNORECASE))
+    row_allows_wrap = allow_wrap_uv0 or bool(re.search(r"\bwrap\b", spec_row_text, re.IGNORECASE))
 
     modes: Dict[int, str] = {}
     for idx in range(slot_count):
@@ -740,13 +757,19 @@ def validate_fbx_slot_uvs(
     rel_path: str,
     spec_row_text: str = "",
     texture_size_px: Optional[int] = None,
+    allow_wrap_uv0: bool = False,
 ) -> List[str]:
     """LINT-ART-06: enforce Clamp UV0 in [-0.005, 1.005] and Wrap hero world texel density (128-512 px/m, <= 2.2:1)."""
     errs: List[str] = []
     if not ext.uv0_per_corner or not ext.render_polys:
         return [f"{rel_path}: Missing UV0 coordinates or polygon topology for LINT-ART-06 UV check."]
 
-    slot_modes = classify_fbx_material_slots(ext, rel_path, spec_row_text=spec_row_text)
+    slot_modes = classify_fbx_material_slots(
+        ext,
+        rel_path,
+        spec_row_text=spec_row_text,
+        allow_wrap_uv0=allow_wrap_uv0,
+    )
     verts = ext.render_verts_m
     uvs = ext.uv0_per_corner
     poly_mats = ext.poly_material_indices if len(ext.poly_material_indices) == len(ext.render_polys) else [0] * len(ext.render_polys)
@@ -978,6 +1001,7 @@ def check_terrain_destriping_and_troughs(
         errs.append("Staging/Terrain/T_HomeValley_H16.png: Heightmap contains NaN/Inf or flatline elevation.")
 
     masks_ok = 0
+    streambed_arr: Optional[np.ndarray] = None
     for mname in TERRAIN_MASKS_V011:
         mp = repo / "Staging/Terrain" / mname
         if not mp.is_file():
@@ -991,6 +1015,8 @@ def check_terrain_destriping_and_troughs(
                 errs.append(f"Staging/Terrain/{mname}: Expected 8-bit single-channel grayscale, got shape {marr.shape}.")
             else:
                 masks_ok += 1
+                if mname == "T_HomeValley_Mask_Streambed.png":
+                    streambed_arr = marr
 
     flowmap_path = repo / "Staging/Terrain/T_Water_FlowMap.png"
     flowmap_ok = False
@@ -1016,25 +1042,37 @@ def check_terrain_destriping_and_troughs(
             f"(at {peak_wl:.2f}m) exceeds < 3.0x de-striping limit."
         )
 
-    # 2. Carved streambed depth >= 160 cm along playable centerline (X in [-700, 560])
-    dense = catmull_rom_samples(vars_cfg["streamWaypointsMeters"], samples_per_seg=14)
+    # 2. Full-span [-1250, +575] m carved streambed centerline depth >= 160 cm & PCHIP monotonic Z (v0.1.5 PD-01/PD-02)
+    pool_cfg = vars_cfg["naturalPoolMeters"]
+    dense = catmull_rom_samples(
+        vars_cfg["streamWaypointsMeters"],
+        samples_per_seg=20,
+        pool_cfg=pool_cfg,
+        monotone_z=True,
+    )
+    pchip_uphill = sum(1 for i in range(len(dense) - 1) if dense[i + 1][2] > dense[i][2] + 1e-9)
+    if pchip_uphill > 0:
+        errs.append(
+            f"ArtSource/Terrain/HomeValley.vars.json: PCHIP spline Z monotonicity violated "
+            f"({pchip_uphill} uphill segment(s) with dZ > 0)."
+        )
+
     stream_depths_cm: List[float] = []
     for wx, wy, wz, _hw in dense:
-        if -700.0 <= wx <= 560.0:
+        if -1250.0 <= wx <= 575.0:
             col = int(round(wx + half_ext_m))
             row = int(round(wy + half_ext_m))
             if 0 <= row < h and 0 <= col < w:
                 stream_depths_cm.append((wz - float(height_m[row, col])) * 100.0)
     min_stream_cm = min(stream_depths_cm) if stream_depths_cm else 0.0
     mean_stream_cm = float(np.mean(stream_depths_cm)) if stream_depths_cm else 0.0
-    if min_stream_cm < 160.0:
+    if not stream_depths_cm or min_stream_cm < 160.0:
         errs.append(
-            f"Staging/Terrain/T_HomeValley_H16.png: Minimum carved streambed centerline depth "
-            f"{min_stream_cm:.1f} cm < 160.0 cm required."
+            f"Staging/Terrain/T_HomeValley_H16.png: Minimum full-span [-1250, +575] m carved streambed centerline "
+            f"depth {min_stream_cm:.1f} cm < 160.0 cm required."
         )
 
     # 3. Natural Pool basin depth >= 220 cm at (-340 m, +210 m)
-    pool_cfg = vars_cfg["naturalPoolMeters"]
     pcol = int(round(float(pool_cfg["centerX"]) + half_ext_m))
     prow = int(round(float(pool_cfg["centerY"]) + half_ext_m))
     pool_patch = height_m[max(0, prow - 5) : min(h, prow + 6), max(0, pcol - 5) : min(w, pcol + 6)]
@@ -1044,11 +1082,26 @@ def check_terrain_destriping_and_troughs(
             f"Staging/Terrain/T_HomeValley_H16.png: Natural Pool center depth {pool_depth_cm:.1f} cm < 220.0 cm required."
         )
 
+    # 4. Zero dry streambed mask upstream of closed NE springhead grotto pocket (Mask_Streambed[X > +602 m] == 0)
+    spring_cfg = vars_cfg.get("springheadGrottoMeters", {})
+    cutoff_x_m = float(spring_cfg.get("zeroMaskCutoffXM", 602.0))
+    upstream_sb_max = -1
+    if streambed_arr is not None:
+        col_gt_cutoff = int(math.floor(cutoff_x_m + half_ext_m)) + 1
+        if col_gt_cutoff < w:
+            upstream_sb_max = int(streambed_arr[:, col_gt_cutoff:].max())
+            if upstream_sb_max != 0:
+                errs.append(
+                    f"Staging/Terrain/T_HomeValley_Mask_Streambed.png: Expected 0 dry streambed mask upstream of "
+                    f"X > +{cutoff_x_m:.0f} m, got max={upstream_sb_max}."
+                )
+
     info = (
         f"masks={masks_ok}/10, flowmap={'ok' if flowmap_ok else 'fail'}, "
         f"FFT_6_14m={fft_ratio:.3f}x (<3.0x), "
-        f"stream_depth={min_stream_cm:.1f}..{mean_stream_cm:.1f}cm (>=160cm), "
-        f"pool_depth={pool_depth_cm:.1f}cm (>=220cm)"
+        f"stream_depth_fullspan={min_stream_cm:.1f}..{mean_stream_cm:.1f}cm (>=160cm), "
+        f"pool_depth={pool_depth_cm:.1f}cm (>=220cm), "
+        f"pchip_uphill={pchip_uphill}, upstream_sb_gt{cutoff_x_m:.0f}m={upstream_sb_max}"
     )
     return errs, info
 
@@ -1110,10 +1163,90 @@ def check_clearing_slopes_and_gullies(
     if fft_ratio >= 3.0:
         errs.append(f"LINT-ART-10: Steep-slope FFT ratio {fft_ratio:.3f}x (wl={peak_wl:.2f}m) >= 3.0x periodic striping cap.")
 
+    # 3. River sinuosity SI >= 1.18 (full-valley & upper-to-pool) + PCHIP monotonic Z & pool leveling (v0.1.5 PD-02)
+    vars_cfg = terrain_cache.vars_cfg
+    half_ext_m = terrain_cache.half_ext_m
+    waypoints = vars_cfg["streamWaypointsMeters"]
+    pool_cfg = vars_cfg["naturalPoolMeters"]
+    dense = catmull_rom_samples(waypoints, samples_per_seg=24, pool_cfg=pool_cfg, monotone_z=True)
+    si_full = compute_sinuosity_index(dense)
+    si_upper = compute_sinuosity_index(dense, x_min=-340.0, x_max=585.0)
+    if si_full < 1.18:
+        errs.append(f"LINT-ART-10: Full-valley river sinuosity SI={si_full:.4f} < 1.18 minimum.")
+    if si_upper < 1.18:
+        errs.append(f"LINT-ART-10: Upper-to-pool river sinuosity SI={si_upper:.4f} < 1.18 minimum.")
+
+    pchip_uphill = sum(1 for i in range(len(dense) - 1) if dense[i + 1][2] > dense[i][2] + 1e-9)
+    if pchip_uphill > 0:
+        errs.append(f"LINT-ART-10: PCHIP spline Z monotonicity violated ({pchip_uphill} uphill dZ > 0 segment(s)).")
+
+    pool_z = float(pool_cfg["waterSurfaceZ"])
+    level_r_in = float(pool_cfg.get("levelRadiusMax", 1.25))
+    pool_level_err = max(
+        (abs(wz - pool_z) for wx, wy, wz, _hw in dense if pool_norm_radius(wx, wy, pool_cfg) <= level_r_in),
+        default=0.0,
+    )
+    if pool_level_err > 1e-4:
+        errs.append(
+            f"LINT-ART-10: Natural Pool PCHIP leveling drift {pool_level_err:.5f} m > 1e-4 m across pool_r <= {level_r_in}."
+        )
+
+    # 4. C1 poly_smin Natural Pool confluence smoothness (k_smin >= 18 m, C1 derivative < 1e-4, 0 dry V-cusp wedges)
+    k_smin = float(pool_cfg.get("confluenceSminRadiusM", DEFAULT_KS_MIN_M))
+    if k_smin < 18.0:
+        errs.append(f"LINT-ART-10: Natural Pool confluenceSminRadiusM={k_smin:.2f} m < 18.0 m minimum.")
+    eps = 1e-6
+    for seam_u in (-k_smin, k_smin):
+        f_m = poly_smin(10.0 + seam_u - eps, 10.0, k_smin)
+        f_0 = poly_smin(10.0 + seam_u, 10.0, k_smin)
+        f_p = poly_smin(10.0 + seam_u + eps, 10.0, k_smin)
+        c1_jump = abs(((f_p - f_0) - (f_0 - f_m)) / eps)
+        if c1_jump > 1e-4:
+            errs.append(f"LINT-ART-10: poly_smin C1 derivative jump {c1_jump:.6f} > 1e-4 at |d_p - d_s| == {k_smin:.1f} m.")
+
+    seed = int(vars_cfg.get("seed", 20260101))
+    ch_full = evaluate_perturbed_channel(waypoints, samples_per_seg=18, pool_cfg=pool_cfg, seed=seed)
+    px0 = float(pool_cfg["centerX"])
+    py0 = float(pool_cfg["centerY"])
+    local_ch = [s for s in ch_full if math.hypot(s["x"] - px0, s["y"] - py0) <= 220.0] or ch_full
+    h_rows, h_cols = height_m.shape
+    junction_total = 0
+    dry_cusps = 0
+    min_junc_depth_cm = 1e9
+    for wy_i in range(int(py0 - 105), int(py0 + 106), 2):
+        for wx_i in range(int(px0 - 115), int(px0 + 116), 2):
+            sdf = evaluate_pool_confluence_sdf(
+                float(wx_i),
+                float(wy_i),
+                local_ch,
+                pool_cfg,
+                k_smin=k_smin,
+                springhead_pocket=False,
+            )
+            if abs(sdf["d_pool"]) <= 2.5 and abs(sdf["d_stream"]) <= 2.5:
+                junction_total += 1
+                col = int(round(wx_i + half_ext_m))
+                row = int(round(wy_i + half_ext_m))
+                if 0 <= row < h_rows and 0 <= col < h_cols:
+                    depth_cm = (pool_z - float(height_m[row, col])) * 100.0
+                    min_junc_depth_cm = min(min_junc_depth_cm, depth_cm)
+                    if sdf["d_water"] > -2.5 or depth_cm < 15.0:
+                        dry_cusps += 1
+    if junction_total == 0:
+        errs.append("LINT-ART-10: Found 0 Natural Pool confluence junction points for poly_smin smoothness check.")
+    elif dry_cusps > 0:
+        errs.append(
+            f"LINT-ART-10: Detected {dry_cusps}/{junction_total} unsmoothed V-cusp junction point(s) at Natural Pool mouths "
+            f"(min carved junction depth={min_junc_depth_cm:.1f} cm; require >= 15.0 cm & d_water <= -2.5 m)."
+        )
+
     summary = (
         f"clearing_cov={clear_pct:.2f}%, mean_slope={mean_slope:.2f}deg (<=4.5), "
         f"p95_slope={p95_slope:.2f}deg (<=6.0), gully_std={gully_std:.3f}m, "
-        f"gully_p95={gully_p95:.3f}m, FFT={fft_ratio:.3f}x (<3.0x)"
+        f"gully_p95={gully_p95:.3f}m, FFT={fft_ratio:.3f}x (<3.0x), "
+        f"SI_full={si_full:.3f}/SI_upper={si_upper:.3f} (>=1.18), "
+        f"pchip_uphill={pchip_uphill}, smin_cusps={dry_cusps}/{junction_total} "
+        f"(min_junc_depth={min_junc_depth_cm:.1f}cm)"
     )
     return errs, summary
 
@@ -1616,6 +1749,7 @@ def run_lint(
                         ext,
                         d.rel_path,
                         spec_row_text=spec_model_rows.get(d.rel_path, ""),
+                        allow_wrap_uv0=bool(getattr(rule, "allow_wrap_uv0", False)),
                     )
                 )
 
@@ -1763,7 +1897,7 @@ def run_lint(
             )
 
     # ------------------------------------------------------------------
-    # LINT-ART-10: Buildable clearing flatness & steep-slope hydraulic gully relief (v0.1.1)
+    # LINT-ART-10: Buildable clearing flatness, slope gully relief, sinuosity SI, PCHIP Z & poly_smin smoothness (v0.1.5)
     # ------------------------------------------------------------------
     if should_run("LINT-ART-10", matchers):
         check_terrain_10 = not paths or any("Terrain" in p for p in paths)
@@ -1771,7 +1905,7 @@ def run_lint(
             results.append(
                 LintCheckResult(
                     "LINT-ART-10",
-                    "Buildable clearing flatness & slope gully relief",
+                    "Clearing flatness, gully relief, river sinuosity SI & poly_smin confluence smoothness",
                     "SKIP",
                     "No terrain paths in scope",
                 )
@@ -1781,7 +1915,7 @@ def run_lint(
             results.append(
                 LintCheckResult(
                     "LINT-ART-10",
-                    "Buildable clearing flatness & slope gully relief",
+                    "Clearing flatness, gully relief, river sinuosity SI & poly_smin confluence smoothness",
                     "PASS" if not t10_errs else "FAIL",
                     f"{t10_summary}; {len(t10_errs)} error(s)",
                     t10_errs,
@@ -1792,8 +1926,8 @@ def run_lint(
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Staging & Asset Pipeline Linter (LINT-ART-01..10, v0.1.4).")
-    parser.add_argument("--spec", default="docs/specs/v0.1.4-technical-spec.md", help="Technical spec path")
+    parser = argparse.ArgumentParser(description="Staging & Asset Pipeline Linter (LINT-ART-01..10, v0.1.5).")
+    parser.add_argument("--spec", default="docs/specs/v0.1.5-technical-spec.md", help="Technical spec path")
     parser.add_argument("--repo", default=str(REPO_ROOT), help="Repository root")
     parser.add_argument("--paths", nargs="*", default=None, help="Optional scoped paths/directories")
     parser.add_argument("--filter", default=None, help="Optional regex or comma-separated filter on check IDs")

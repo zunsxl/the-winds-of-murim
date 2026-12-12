@@ -509,10 +509,11 @@ def build_manifests(include_ui: bool = True) -> Tuple[List[TextureSpec], List[Me
             single_mat_path="/Game/VFX/MI_RidgeCloud",
         ),
         # ART-002 Water (ignores MurimTerrain; distance_field_scale=0.0 so DistanceToNearestSurface never self-hits water!)
+        # v0.1.5 ARCH-003/004: uncropped full-span [-1260, +585] m SM_StreamRibbon_01 (Height: 140.0 m +-10%)
         MeshSpec(
             "Staging/Meshes/Water/SM_StreamRibbon_01.fbx",
             "/Game/Environment/Assets/Water",
-            expected_height_m=131.0,
+            expected_height_m=140.0,
             nanite=False,
             collision_profile="NoCollision",
             distance_field_scale=0.0,
@@ -1338,7 +1339,23 @@ def main() -> int:
     skip_textures = ("--skip-textures" in sys.argv) or (os.environ.get("MURIM_SKIP_TEXTURES", "").strip() == "1")
     only_meshes = _parse_filter_set("--only-meshes", "MURIM_ONLY_MESHES")
     only_textures = _parse_filter_set("--only-textures", "MURIM_ONLY_TEXTURES")
+    only_dest_prefixes = _parse_filter_set("--only-dest-prefixes", "MURIM_ONLY_DEST_PREFIXES")
+    if ("--only-ground-water" in sys.argv) or (os.environ.get("MURIM_ONLY_GROUND_WATER", "").strip() == "1"):
+        only_dest_prefixes = {"/Game/Environment/Assets/Ground", "/Game/Environment/Assets/Water"}
+    if only_dest_prefixes is not None:
+        include_ui = False
+
+    def _dest_allowed(dest_pkg: str) -> bool:
+        if only_dest_prefixes is None:
+            return True
+        norm = dest_pkg.rstrip("/")
+        return any(norm == p.rstrip("/") or norm.startswith(p.rstrip("/") + "/") for p in only_dest_prefixes)
+
     textures, meshes, fonts = build_manifests(include_ui=include_ui)
+    if only_dest_prefixes is not None:
+        textures = [t for t in textures if _dest_allowed(t.dest_pkg)]
+        meshes = [m for m in meshes if _dest_allowed(m.dest_pkg)]
+        fonts = [f for f in fonts if _dest_allowed(f.dest_pkg)]
     if meshes_only:
         textures = []
         fonts = []
@@ -1352,8 +1369,9 @@ def main() -> int:
         meshes = [m for m in meshes if Path(m.rel_src).stem in only_meshes]
     total_expected = len(textures) + len(meshes) + len(fonts)
     unreal.log(
-        f"[ARCH-005] Starting headless UE5 batch import (include_ui={include_ui}, meshes_only={meshes_only}, "
+        f"[ARCH-004] Starting headless UE5 batch import (include_ui={include_ui}, meshes_only={meshes_only}, "
         f"skip_textures={skip_textures}, textures_only={textures_only}, force_reimport_meshes={force_reimport_meshes}, "
+        f"only_dest_prefixes={sorted(only_dest_prefixes) if only_dest_prefixes else None}, "
         f"only_textures={sorted(only_textures) if only_textures else None}, "
         f"only_meshes={sorted(only_meshes) if only_meshes else None}): "
         f"{len(textures)} textures, {len(meshes)} meshes, {len(fonts)} fonts ({total_expected} items)."
@@ -1366,7 +1384,7 @@ def main() -> int:
         errors.extend(import_meshes(meshes, force_reimport=force_reimport_meshes))
     if fonts:
         errors.extend(import_fonts(fonts))
-    if not meshes_only and only_textures is None:
+    if not meshes_only and only_textures is None and only_dest_prefixes is None:
         cleanup_retired_assets()
 
     if errors:

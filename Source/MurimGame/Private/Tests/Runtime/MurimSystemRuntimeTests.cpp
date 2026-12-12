@@ -181,10 +181,12 @@ bool FMurimTimeWeatherMpcT02Test::RunTest(const FString& Parameters)
 	TestNotNull(TEXT("T-ENG-02 FogComp valid"), FogComp);
 	if (SunComp && SkyComp && FogComp)
 	{
-		TestTrue(TEXT("T-ENG-02 Clear Day Sun intensity >= 4.0"), SunComp->Intensity >= 4.0f);
-		TestTrue(TEXT("T-ENG-02 Clear Day Sky cool fill intensity >= 1.0"), SkyComp->Intensity >= 1.0f);
+		TestTrue(TEXT("T-ENG-02 Clear Day Sun intensity >= 8.5"), SunComp->Intensity >= 8.5f);
+		TestTrue(TEXT("T-ENG-02 Clear Day Sky fill intensity in [0.85, 0.98]"),
+		         SkyComp->Intensity >= 0.85f && SkyComp->Intensity <= 0.98f);
 		TestTrue(TEXT("T-ENG-02 Clear Day Sky cool tint (B > R)"), SkyComp->GetLightColor().B > SkyComp->GetLightColor().R);
-		TestTrue(TEXT("T-ENG-02 Fog StartDistance >= 18000 cm"), FogComp->StartDistance >= 18000.0f - 1.0f);
+		TestTrue(TEXT("T-ENG-02 Fog StartDistance in [10000, 11000] cm"),
+		         FogComp->StartDistance >= 10000.0f && FogComp->StartDistance <= 11000.0f);
 		TestTrue(TEXT("T-ENG-02 Fog MaxOpacity <= 0.56"), FogComp->FogMaxOpacity <= 0.56f + 1e-3f);
 	}
 
@@ -239,25 +241,32 @@ bool FMurimTimeWeatherMpcT02Test::RunTest(const FString& Parameters)
 	TW->ForceWeather(EMurimWeatherState::OvercastMist, true);
 	if (SunComp && SkyComp && FogComp)
 	{
-		TestTrue(TEXT("T-ENG-02 OvercastMist Sun softened to overcast range [1.35, 1.65]"),
-			SunComp->Intensity >= 1.35f && SunComp->Intensity <= 1.65f);
+		TestTrue(TEXT("T-ENG-02 OvercastMist Sun softened to overcast range [2.30, 2.75]"),
+			SunComp->Intensity >= 2.30f && SunComp->Intensity <= 2.75f);
 		TestTrue(TEXT("T-ENG-02 OvercastMist Sun cool diffused tint (B > R)"),
 			SunComp->GetLightColor().B > SunComp->GetLightColor().R);
-		TestTrue(TEXT("T-ENG-02 OvercastMist SkyLight cool fill lifted [1.50, 1.60]"),
-			SkyComp->Intensity >= 1.50f - 1e-3f && SkyComp->Intensity <= 1.60f + 1e-3f);
+		TestTrue(TEXT("T-ENG-02 OvercastMist SkyLight cool fill lifted [3.20, 3.70]"),
+			SkyComp->Intensity >= 3.20f - 1e-3f && SkyComp->Intensity <= 3.70f + 1e-3f);
+		TestTrue(TEXT("T-ENG-02 OvercastMist SkyLight cool tint (B > R)"),
+			SkyComp->GetLightColor().B > SkyComp->GetLightColor().R);
 		TestTrue(TEXT("T-ENG-02 OvercastMist Fog StartDistance in [13000, 15000] cm"),
 			FogComp->StartDistance >= 13000.0f - 1.0f && FogComp->StartDistance <= 15000.0f + 1.0f);
-		TestTrue(TEXT("T-ENG-02 OvercastMist Fog density ~2.5-3.5x Clear Day"),
-			FogComp->FogDensity >= 0.0028f * 2.5f && FogComp->FogDensity <= 0.0028f * 3.6f);
+		TestTrue(TEXT("T-ENG-02 OvercastMist Fog density >= 1.55x Clear Day"),
+			FogComp->FogDensity >= 0.0044f * 1.55f && FogComp->FogDensity <= 0.0044f * 2.6f);
 		TestTrue(TEXT("T-ENG-02 OvercastMist Fog MaxOpacity <= 0.56 (EC-11)"),
 			FogComp->FogMaxOpacity <= 0.56f + 1e-3f);
 		TestTrue(TEXT("T-ENG-02 OvercastMist Fog cool blue-silver inscattering (B > R)"),
 			FogComp->FogInscatteringLuminance.B > FogComp->FogInscatteringLuminance.R);
 	}
 
-	// Niagara pause freeze and unpause
+	// Niagara pause freeze, unpause, and Rain daytime SkyLight diffuse fill lift (AR1-P1-05 / VR1-P1-02)
 	TW->ForceClockState(1, EMurimSeason::Spring, 1, 1200);
 	TW->ForceWeather(EMurimWeatherState::Rain, true);
+	if (SkyComp)
+	{
+		TestTrue(TEXT("T-ENG-02 Rain Day SkyLight diffuse fill lifted >= 2.35"), SkyComp->Intensity >= 2.35f);
+		TestTrue(TEXT("T-ENG-02 Rain Day SkyLight cool slate tint (B > R)"), SkyComp->GetLightColor().B > SkyComp->GetLightColor().R);
+	}
 	TestFalse(TEXT("T-ENG-02 Rain Niagara active while unpaused"), RainComp->IsPaused());
 	TW->SetPaused(true);
 	TW->Tick(0.05f);
@@ -737,16 +746,35 @@ bool FMurimLightingShaftsLocalFogT14Test::RunTest(const FString& Parameters)
 	TestTrue(TEXT("T-ENG-14 Spring Clear Dawn LocalFogVolume extinction > 0"), LocalFogComp->RadialFogExtinction > 0.0f);
 	TestTrue(TEXT("T-ENG-14 Spring Clear Dawn CanopyShafts hidden outside Day"), CanopyActor->IsHidden());
 
-	// 2. Winter Clear Dawn: LocalFogVolume extinction strictly 0.0, HeightFog drops to clear baseline (EC-21)
+	// 2. Winter Clear Dawn: LocalFogVolume extinction & MorningMistWeight strictly 0.0, secondary river mist zeroed (EC-21)
 	TW->ForceClockState(1, EMurimSeason::Winter, 2, 600);
 	TW->ForceWeather(EMurimWeatherState::Clear, true);
+	TestEqual(TEXT("T-ENG-14 Winter Clear Dawn MorningMistWeight == 0.0 (EC-21)"),
+	          TW->GetEnvironmentSnapshot().MorningMistWeight, 0.0);
 	TestEqual(TEXT("T-ENG-14 Winter Clear Dawn LocalFogVolume RadialFogExtinction == 0.0 (EC-21)"), LocalFogComp->RadialFogExtinction, 0.0f);
 	TestEqual(TEXT("T-ENG-14 Winter Clear Dawn LocalFogVolume HeightFogExtinction == 0.0 (EC-21)"), LocalFogComp->HeightFogExtinction, 0.0f);
+	TestEqual(TEXT("T-ENG-14 Winter Clear Dawn SecondFogData.FogDensity == 0.0 (EC-21)"), FogComp->SecondFogData.FogDensity, 0.0f);
 	TestTrue(TEXT("T-ENG-14 Winter Clear Dawn HeightFog drops below Spring Clear Dawn"), FogComp->FogDensity < SpringDawnFogDensity);
 
-	// 3. Summer Clear Day: light shafts + CanopyShafts visible, LocalFogVolume == 0.0
+	// 3. Summer Clear Noon: sculptural sun <= 54.6 deg (MaxUpZ=0.81), cloud shadows active, SkyLight <= 0.95,
+	// HeightFog.StartDistance <= 11000 cm, river-corridor SecondFogData active, CanopyShafts visible, LocalFogVolume == 0.0
 	TW->ForceClockState(1, EMurimSeason::Summer, 2, 1200);
 	TW->ForceWeather(EMurimWeatherState::Clear, true);
+	const double SummerNoonSunZUp = -SunActor->GetActorForwardVector().Z;
+	TestTrue(TEXT("T-ENG-14 Summer Clear Noon Sun up-elevation <= 54.6 deg (MaxUpZ=0.81)"),
+	         SummerNoonSunZUp <= FMath::Sin(FMath::DegreesToRadians(54.6)) + 1e-3);
+	TestTrue(TEXT("T-ENG-14 Summer Clear Noon Sun bCastCloudShadows == true"),
+	         static_cast<bool>(SunComp->bCastCloudShadows));
+	TestTrue(TEXT("T-ENG-14 Summer Clear Noon Sun CloudShadowStrength == 0.34"),
+	         FMath::IsNearlyEqual(SunComp->CloudShadowStrength, 0.34f, 1e-3f));
+	TestTrue(TEXT("T-ENG-14 Summer Clear Noon Sun CloudShadowExtent == 32.0"),
+	         FMath::IsNearlyEqual(SunComp->CloudShadowExtent, 32.0f, 0.1f));
+	TestTrue(TEXT("T-ENG-14 Summer Clear Noon SkyLight intensity <= 0.95"),
+	         SkyActor->GetLightComponent()->Intensity <= 0.95f);
+	TestTrue(TEXT("T-ENG-14 Summer Clear Noon HeightFog StartDistance <= 11000 cm"),
+	         FogComp->StartDistance <= 11000.0f);
+	TestTrue(TEXT("T-ENG-14 Summer Clear Noon SecondFogData.FogDensity == 0.0060"),
+	         FMath::IsNearlyEqual(FogComp->SecondFogData.FogDensity, 0.0060f, 1e-4f));
 	TestTrue(TEXT("T-ENG-14 Summer Clear Day Sun LightShaftBloom enabled"), static_cast<bool>(SunComp->bEnableLightShaftBloom));
 	TestTrue(TEXT("T-ENG-14 Summer Clear Day Sun BloomScale in (0, 0.28]"), SunComp->BloomScale > 0.0f && SunComp->BloomScale <= 0.28f + 1e-4f);
 	TestFalse(TEXT("T-ENG-14 Summer Clear Day CanopyShafts visible"), CanopyActor->IsHidden());
@@ -757,6 +785,8 @@ bool FMurimLightingShaftsLocalFogT14Test::RunTest(const FString& Parameters)
 	TW->ForceWeather(EMurimWeatherState::OvercastMist, true);
 	TestFalse(TEXT("T-ENG-14 OvercastMist Sun LightShaftBloom disabled"), static_cast<bool>(SunComp->bEnableLightShaftBloom));
 	TestEqual(TEXT("T-ENG-14 OvercastMist Sun BloomScale == 0.0"), SunComp->BloomScale, 0.0f);
+	TestTrue(TEXT("T-ENG-14 OvercastMist Sun CloudShadowStrength == 0.10"),
+	         FMath::IsNearlyEqual(SunComp->CloudShadowStrength, 0.10f, 1e-3f));
 	TestTrue(TEXT("T-ENG-14 OvercastMist LocalFogVolume extinction > 0"), LocalFogComp->RadialFogExtinction > 0.0f);
 	TestTrue(TEXT("T-ENG-14 OvercastMist CanopyShafts hidden"), CanopyActor->IsHidden());
 
@@ -765,6 +795,8 @@ bool FMurimLightingShaftsLocalFogT14Test::RunTest(const FString& Parameters)
 	TW->ForceWeather(EMurimWeatherState::Clear, true);
 	TestFalse(TEXT("T-ENG-14 Night Sun LightShaftBloom disabled"), static_cast<bool>(SunComp->bEnableLightShaftBloom));
 	TestEqual(TEXT("T-ENG-14 Night Sun BloomScale == 0.0"), SunComp->BloomScale, 0.0f);
+	TestTrue(TEXT("T-ENG-14 Night Sun CloudShadowStrength == 0.0"),
+	         FMath::IsNearlyEqual(SunComp->CloudShadowStrength, 0.0f, 1e-4f));
 	TestTrue(TEXT("T-ENG-14 Night MoonLight Intensity >= 1.4"), MoonComp->Intensity >= 1.4f);
 	TestTrue(TEXT("T-ENG-14 Night MoonLight SpecularScale >= 2.5"), MoonComp->SpecularScale >= 2.5f);
 	const double NightMoonZUp = -MoonActor->GetActorForwardVector().Z;

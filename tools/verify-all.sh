@@ -232,8 +232,8 @@ run_art_suite() {
   echo ""
   echo "--- [art] Art Staging Lint & Art Quality Gate ---"
   local effective_spec="${SPEC_PATH}"
-  if [[ -z "${effective_spec}" && -f "${REPO_ROOT}/docs/specs/v0.1.4-technical-spec.md" ]]; then
-    effective_spec="docs/specs/v0.1.4-technical-spec.md"
+  if [[ -z "${effective_spec}" && -f "${REPO_ROOT}/docs/specs/v0.1.5-technical-spec.md" ]]; then
+    effective_spec="docs/specs/v0.1.5-technical-spec.md"
   fi
   if [[ -f "${REPO_ROOT}/tools/art/lint_art.py" ]]; then
     local lint_args=()

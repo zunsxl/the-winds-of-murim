@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Automated Playtest Harness (PT-01 .. PT-20) for packaged Win64 Test/Development builds."""
+"""Automated Playtest Harness (PT-01 .. PT-21) for packaged Win64 Test/Development builds."""
 
 from __future__ import annotations
 
@@ -19,8 +19,8 @@ from typing import Dict, List, Optional, Sequence, Tuple
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_SCRIPTS_DIR = REPO_ROOT / "tests" / "playtest" / "scripts"
 DEFAULT_CAPTURES_DIR = REPO_ROOT / "Saved" / "PlaytestCaptures"
-DEFAULT_BASELINES_DIR = REPO_ROOT / "tests" / "playtest" / "baselines" / "v0.1.4"
-ART_REVIEW_V1_PATH = REPO_ROOT / "tests" / "playtest" / "v0.1.4-art-review-v1.md"
+DEFAULT_BASELINES_DIR = REPO_ROOT / "tests" / "playtest" / "baselines" / "v0.1.5"
+ART_REVIEW_V1_PATH = REPO_ROOT / "tests" / "playtest" / "v0.1.5-art-review-v1.md"
 
 BASELINE_RMSE_LIMIT = 0.025
 PT18_ACTIVE_MIN_RMSE = 0.0080
@@ -68,6 +68,10 @@ EXPECTED_CAPTURE_PNGS = (
     "PT-20-pool-autumn.png",
     "PT-20-pool-winter.png",
     "PT-20-debris-rain.png",
+    "PT-21-springhead-grotto.png",
+    "PT-21-pool-meander-confluence.png",
+    "PT-21-south-gorge-outflow.png",
+    "PT-21-summer-midday-vista.png",
 )
 
 PII_LEAK_RE = re.compile(
@@ -816,13 +820,13 @@ def run_single_playtest(
 
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
-    parser = argparse.ArgumentParser(description="Run The Winds of Murim PT-01..PT-20 playtests.")
+    parser = argparse.ArgumentParser(description="Run The Winds of Murim PT-01..PT-21 playtests.")
     parser.add_argument("--filter", default=None, help="Regex filter for playtest IDs (e.g. 'PT-03|PT-08')")
     parser.add_argument("--exe", default=None, help="Path to packaged Win64 Test/Development executable")
     parser.add_argument("--scripts-dir", type=Path, default=DEFAULT_SCRIPTS_DIR)
     parser.add_argument("--captures-dir", type=Path, default=DEFAULT_CAPTURES_DIR)
     parser.add_argument("--baselines-dir", type=Path, default=DEFAULT_BASELINES_DIR)
-    parser.add_argument("--spec", type=Path, default=None, help="Optional technical spec path (e.g. docs/specs/v0.1.4-technical-spec.md)")
+    parser.add_argument("--spec", type=Path, default=None, help="Optional technical spec path (e.g. docs/specs/v0.1.5-technical-spec.md)")
     parser.add_argument("--validate-only", action="store_true", help="Validate PT-* JSON scripts without running UE5")
     parser.add_argument(
         "--capture-only",
@@ -834,7 +838,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     parser.add_argument(
         "--strict-baseline",
         action="store_true",
-        help="Enforce <= 0.025 (2.5%) RMSE match against baselines-dir even before v0.1.4-art-review-v1.md exists.",
+        help="Enforce <= 0.025 (2.5%) RMSE match against baselines-dir even before v0.1.5-art-review-v1.md exists.",
     )
     args = parser.parse_args(argv)
 

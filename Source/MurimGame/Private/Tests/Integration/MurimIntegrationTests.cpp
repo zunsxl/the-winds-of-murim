@@ -11,13 +11,16 @@
 #include "Camera/MurimPlayerController.h"
 #include "Components/BoxComponent.h"
 #include "Components/Button.h"
+#include "Components/DirectionalLightComponent.h"
 #include "Components/HierarchicalInstancedStaticMeshComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/SkyLightComponent.h"
+#include "Components/SplineComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Core/MurimConstants.h"
 #include "Core/MurimGameMode.h"
 #include "Core/MurimTimeWeatherSubsystem.h"
+#include "Engine/DirectionalLight.h"
 #include "Engine/Engine.h"
 #include "Engine/GameInstance.h"
 #include "Engine/PostProcessVolume.h"
@@ -43,6 +46,7 @@
 #include "PCGVolume.h"
 #include "Scalability.h"
 #include "Settings/MurimUserSettings.h"
+#include "StaticMeshResources.h"
 #include "Subsystems/PCGSubsystem.h"
 #include "UI/MurimCompassWidget.h"
 #include "UI/MurimHudBarWidget.h"
@@ -57,10 +61,13 @@
 
 #if WITH_EDITOR
 #include "AssetRegistry/AssetRegistryModule.h"
+#include "MaterialShared.h"
 #include "Materials/Material.h"
+#include "Materials/MaterialExpressionTextureSample.h"
 #include "Materials/MaterialExpressionTime.h"
 #include "Materials/MaterialFunction.h"
 #include "Modules/ModuleManager.h"
+#include "RHI.h"
 #endif
 
 namespace
@@ -537,6 +544,7 @@ namespace
 
 		int32 PpvCount = 0;
 		bool bZeroColorGradingLut = false;
+		bool bAmbientOcclusionOk = false;
 		for (TActorIterator<APostProcessVolume> It(World); It; ++It)
 		{
 			const APostProcessVolume* Ppv = *It;
@@ -550,9 +558,15 @@ namespace
 			{
 				bZeroColorGradingLut = true;
 			}
+			if (Ppv->Settings.bOverride_AmbientOcclusionIntensity
+			    && Ppv->Settings.AmbientOcclusionIntensity >= 0.44f - 1e-4f)
+			{
+				bAmbientOcclusionOk = true;
+			}
 		}
 		Test.TestTrue(TEXT("T-ENG-17 L_HomeValley contains APostProcessVolume"), PpvCount >= 1);
 		Test.TestTrue(TEXT("T-ENG-17 PostProcessVolume ColorGradingIntensity == 0.0f (HDR ACES)"), bZeroColorGradingLut);
+		Test.TestTrue(TEXT("T-ENG-17 PostProcessVolume AmbientOcclusionIntensity >= 0.44f"), bAmbientOcclusionOk);
 	}
 
 	void VerifyRvtTileCountT17(FAutomationTestBase& Test, const TCHAR* AssetPath, int32 ExpectedTileCountLog2)
@@ -757,6 +771,11 @@ namespace
 		}
 
 		static const FMurimTextureAuditSpecT16 ExtraSpecs[] = {
+			{TEXT("/Game/Environment/Assets/Ground/T_HomeValley_H16.T_HomeValley_H16"), TC_Grayscale, false, TA_Clamp, TEXTUREGROUP_World, false},
+			{TEXT("/Game/Environment/Assets/Ground/T_HomeValley_Mask_Flow.T_HomeValley_Mask_Flow"), TC_Grayscale, false, TA_Clamp, TEXTUREGROUP_World, false},
+			{TEXT("/Game/Environment/Assets/Ground/T_HomeValley_Mask_Cavity.T_HomeValley_Mask_Cavity"), TC_Grayscale, false, TA_Clamp, TEXTUREGROUP_World, false},
+			{TEXT("/Game/Environment/Assets/Ground/T_HomeValley_Mask_Talus.T_HomeValley_Mask_Talus"), TC_Grayscale, false, TA_Clamp, TEXTUREGROUP_World, false},
+			{TEXT("/Game/Environment/Assets/Ground/T_HomeValley_Mask_ClearingTurf.T_HomeValley_Mask_ClearingTurf"), TC_Grayscale, false, TA_Clamp, TEXTUREGROUP_World, false},
 			{TEXT("/Game/Environment/Assets/Water/T_Water_FlowMap.T_Water_FlowMap"), TC_Default, false, TA_Clamp, TEXTUREGROUP_World, false},
 			{TEXT("/Game/Environment/Assets/Water/T_Water_Flow_N.T_Water_Flow_N"), TC_Normalmap, false, TA_Wrap, TEXTUREGROUP_World, false},
 			{TEXT("/Game/Environment/Assets/Water/T_Water_RippleDetail_N.T_Water_RippleDetail_N"), TC_Normalmap, false, TA_Wrap, TEXTUREGROUP_World, false},
@@ -771,6 +790,87 @@ namespace
 		for (const FMurimTextureAuditSpecT16& Spec : ExtraSpecs)
 		{
 			VerifySingleTextureAuditT16(Test, Spec);
+		}
+	}
+
+	void VerifyUncroppedWaterMeshesT16(FAutomationTestBase& Test)
+	{
+		const UStaticMesh* StreamMesh = LoadObject<UStaticMesh>(
+			nullptr, TEXT("/Game/Environment/Assets/Water/SM_StreamRibbon_01.SM_StreamRibbon_01"));
+		Test.TestNotNull(TEXT("T-ENG-16 Loaded SM_StreamRibbon_01"), StreamMesh);
+		if (StreamMesh)
+		{
+			const FVector Ext = StreamMesh->GetBounds().BoxExtent;
+			const double SpanCm = FMath::Max(Ext.X, Ext.Y) * 2.0;
+			const double HeightCm = Ext.Z * 2.0;
+			Test.TestTrue(
+				FString::Printf(TEXT("T-ENG-16 SM_StreamRibbon_01 uncropped span >= 182000 cm (got %.1f)"), SpanCm),
+				SpanCm >= 182000.0);
+			Test.TestTrue(
+				FString::Printf(TEXT("T-ENG-16 SM_StreamRibbon_01 height in [12600, 15400] cm (got %.1f)"), HeightCm),
+				HeightCm >= 12600.0 && HeightCm <= 15400.0);
+		}
+
+		const UStaticMesh* PoolMesh = LoadObject<UStaticMesh>(
+			nullptr, TEXT("/Game/Environment/Assets/Water/SM_NaturalPool_01.SM_NaturalPool_01"));
+		Test.TestNotNull(TEXT("T-ENG-16 Loaded SM_NaturalPool_01"), PoolMesh);
+		if (PoolMesh)
+		{
+			const FVector Ext = PoolMesh->GetBounds().BoxExtent;
+			const double RadiusCm = FMath::Max(Ext.X, Ext.Y);
+			Test.TestTrue(
+				FString::Printf(TEXT("T-ENG-16 SM_NaturalPool_01 radius <= 9200 cm (got %.1f)"), RadiusCm),
+				RadiusCm <= 9200.0 + 1.0);
+		}
+	}
+
+	struct FMurimScalarCheckT16
+	{
+		const TCHAR* MatPath;
+		const TCHAR* ParamName;
+		float MinVal;
+		float MaxVal;
+	};
+
+	void VerifyDaytimeMaterialScalarsT16(FAutomationTestBase& Test)
+	{
+		static const FMurimScalarCheckT16 Checks[] = {
+			{TEXT("/Game/Core/M_MurimFoliage.M_MurimFoliage"), TEXT("CrownAOMin"), 0.40f, 0.50f},
+			{TEXT("/Game/Core/M_MurimFoliage.M_MurimFoliage"), TEXT("FrontLitSSSMax"), 0.0f, 0.08f},
+			{TEXT("/Game/Environment/Assets/Foliage/MI_Foliage_Deciduous.MI_Foliage_Deciduous"), TEXT("CrownAOMin"), 0.40f, 0.50f},
+			{TEXT("/Game/Environment/Assets/Foliage/MI_Foliage_Deciduous.MI_Foliage_Deciduous"), TEXT("FrontLitSSSMax"), 0.0f, 0.08f},
+			{TEXT("/Game/Environment/Assets/Foliage/MI_Foliage_Willow.MI_Foliage_Willow"), TEXT("CrownAOMin"), 0.40f, 0.52f},
+			{TEXT("/Game/Environment/Assets/Foliage/MI_Foliage_Willow.MI_Foliage_Willow"), TEXT("FrontLitSSSMax"), 0.0f, 0.08f},
+			{TEXT("/Game/Environment/Assets/Foliage/MI_Foliage_Pine.MI_Foliage_Pine"), TEXT("CrownAOMin"), 0.35f, 0.48f},
+			{TEXT("/Game/Environment/Assets/Foliage/MI_Foliage_Pine.MI_Foliage_Pine"), TEXT("FrontLitSSSMax"), 0.0f, 0.08f},
+			{TEXT("/Game/Environment/Assets/Foliage/MI_Foliage_Bamboo.MI_Foliage_Bamboo"), TEXT("CrownAOMin"), 0.42f, 0.55f},
+			{TEXT("/Game/Environment/Assets/Foliage/MI_Foliage_Bamboo.MI_Foliage_Bamboo"), TEXT("FrontLitSSSMax"), 0.0f, 0.08f},
+			{TEXT("/Game/Environment/Assets/Foliage/MI_Foliage_Groundcover.MI_Foliage_Groundcover"), TEXT("CrownAOMin"), 0.55f, 0.70f},
+			{TEXT("/Game/Environment/Assets/Foliage/MI_Foliage_Groundcover.MI_Foliage_Groundcover"), TEXT("FrontLitSSSMax"), 0.0f, 0.08f},
+			{TEXT("/Game/Core/M_MurimWater.M_MurimWater"), TEXT("WaterBaseSpecular"), 0.45f, 0.60f},
+			{TEXT("/Game/Environment/Assets/Water/MI_Water_Stream.MI_Water_Stream"), TEXT("WaterBaseSpecular"), 0.45f, 0.60f},
+			{TEXT("/Game/Environment/Assets/Water/MI_Water_Pool.MI_Water_Pool"), TEXT("WaterBaseSpecular"), 0.45f, 0.60f},
+			{TEXT("/Game/Core/M_MurimLandscape.M_MurimLandscape"), TEXT("RockSlopeAlbedoScale"), 0.80f, 0.96f},
+			{TEXT("/Game/Core/M_MurimRock.M_MurimRock"), TEXT("RockSlopeAlbedoScale"), 0.80f, 0.96f},
+			{TEXT("/Game/Environment/Assets/Rocks/MI_Rock_Mountain.MI_Rock_Mountain"), TEXT("RockSlopeAlbedoScale"), 0.80f, 0.96f},
+			{TEXT("/Game/Environment/Assets/Ground/MI_HorizonRidge.MI_HorizonRidge"), TEXT("RockSlopeAlbedoScale"), 0.80f, 0.96f},
+			{TEXT("/Game/Core/M_MurimGrass.M_MurimGrass"), TEXT("RvtTipBlendWeight"), 0.25f, 0.42f},
+			{TEXT("/Game/Environment/Assets/Foliage/MI_Foliage_GrassTall.MI_Foliage_GrassTall"), TEXT("RvtTipBlendWeight"), 0.25f, 0.42f},
+			{TEXT("/Game/Environment/Assets/Foliage/MI_Foliage_ClearingTurf.MI_Foliage_ClearingTurf"), TEXT("RvtTipBlendWeight"), 0.25f, 0.42f}
+		};
+		for (const FMurimScalarCheckT16& Entry : Checks)
+		{
+			UMaterialInterface* Mat = LoadObject<UMaterialInterface>(nullptr, Entry.MatPath);
+			Test.TestNotNull(FString::Printf(TEXT("T-ENG-16 Loaded %s"), Entry.MatPath), Mat);
+			if (!Mat)
+			{
+				continue;
+			}
+			float Val = 0.0f;
+			const bool bFound = Mat->GetScalarParameterValue(FName(Entry.ParamName), Val);
+			Test.TestTrue(
+				FString::Printf(TEXT("T-ENG-16 %s.%s in [%.2f, %.2f] (got %.3f)"), Entry.MatPath, Entry.ParamName, Entry.MinVal, Entry.MaxVal, Val),
+				bFound && Val >= Entry.MinVal - 1e-4f && Val <= Entry.MaxVal + 1e-4f);
 		}
 	}
 
@@ -1175,7 +1275,7 @@ bool FMurimReassembledLevelRendererAuditT17Test::RunTest(const FString& Paramete
 	return !HasAnyErrors();
 }
 
-// T-ENG-16: v0.1.3 restaged float32 4-octave PBR textures, multi-slot MI_Bark_* / UV1 readiness & UI audit.
+// T-ENG-16: v0.1.5 restaged PBR, auxiliary Flow/Cavity/Talus masks, uncropped water, daytime scalars & multi-slot audit.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(
 	FMurimRestagedPbrAndMultiSlotAuditT16Test,
 	"MurimGame.Integration.T_ENG_16_RestagedPbrAndMultiSlotAudit",
@@ -1190,6 +1290,8 @@ bool FMurimRestagedPbrAndMultiSlotAuditT16Test::RunTest(const FString& Parameter
 	}
 
 	VerifyRestagedTexturesT16(*this);
+	VerifyUncroppedWaterMeshesT16(*this);
+	VerifyDaytimeMaterialScalarsT16(*this);
 	VerifyBarkMaterialInstancesT16(*this);
 	VerifyMeshSlotsAndDynamicUv1T16(*this);
 	VerifyMultiSlotBindingHelperT16(*this);
@@ -1466,6 +1568,397 @@ bool FMurimLivePcgSubstrateAndScalabilityT19Test::RunTest(const FString& Paramet
 	VerifyClearingExcludeDifferenceT19(*this, Refs.World, AquaticVol);
 	VerifySubstrateNaniteAndOpaqueGrassT19(*this);
 	VerifyScalabilityPresetTransitionsT19(*this);
+
+	return !HasAnyErrors();
+}
+
+namespace
+{
+	struct FMurimTerrainGridT20
+	{
+		int32 Res = 2521;
+		ETextureSourceFormat Format = TSF_Invalid;
+		TArray64<uint8> Bytes;
+
+		bool Load(const TCHAR* AssetPath)
+		{
+#if WITH_EDITORONLY_DATA
+			UTexture2D* Tex = LoadObject<UTexture2D>(nullptr, AssetPath);
+			if (!Tex || Tex->Source.GetSizeX() != 2521 || Tex->Source.GetSizeY() != 2521)
+			{
+				return false;
+			}
+			Format = Tex->Source.GetFormat();
+			return Tex->Source.GetMipData(Bytes, 0) && Bytes.Num() > 0;
+#else
+			return false;
+#endif
+		}
+
+		float ReadNormPixel(int32 Col, int32 Row) const
+		{
+			const int32 Cx = FMath::Clamp(Col, 0, Res - 1);
+			const int32 Cy = FMath::Clamp(Row, 0, Res - 1);
+			const int64 Idx = static_cast<int64>(Cy) * Res + Cx;
+			if (Format == TSF_G16 && (Idx * 2 + 1) < Bytes.Num())
+			{
+				const uint16 Val = static_cast<uint16>(Bytes[Idx * 2]) | (static_cast<uint16>(Bytes[Idx * 2 + 1]) << 8);
+				return static_cast<float>(Val) / 65535.0f;
+			}
+			if (Format == TSF_G8 && Idx < Bytes.Num())
+			{
+				return static_cast<float>(Bytes[Idx]) / 255.0f;
+			}
+			if (Format == TSF_BGRA8 && (Idx * 4 + 2) < Bytes.Num())
+			{
+				return static_cast<float>(Bytes[Idx * 4 + 2]) / 255.0f;
+			}
+			return 0.0f;
+		}
+
+		float SampleMask(double XCm, double YCm) const
+		{
+			const int32 Col = FMath::Clamp(FMath::RoundToInt((XCm + 126000.0) / 100.0), 0, Res - 1);
+			const int32 Row = FMath::Clamp(FMath::RoundToInt((YCm + 126000.0) / 100.0), 0, Res - 1);
+			return ReadNormPixel(Col, Row);
+		}
+
+		double PixelHeightCm(int32 Col, int32 Row) const
+		{
+			const int64 Idx = static_cast<int64>(FMath::Clamp(Row, 0, Res - 1)) * Res + FMath::Clamp(Col, 0, Res - 1);
+			if (Format == TSF_G16 && (Idx * 2 + 1) < Bytes.Num())
+			{
+				const uint16 Val = static_cast<uint16>(Bytes[Idx * 2]) | (static_cast<uint16>(Bytes[Idx * 2 + 1]) << 8);
+				return ((static_cast<double>(Val) - 32768.0) / 128.0) * 100.0;
+			}
+			return 0.0;
+		}
+
+		double SampleHeightCm(double XCm, double YCm) const
+		{
+			const double Fx = FMath::Clamp((XCm + 126000.0) / 100.0, 0.0, static_cast<double>(Res - 1));
+			const double Fy = FMath::Clamp((YCm + 126000.0) / 100.0, 0.0, static_cast<double>(Res - 1));
+			const int32 X0 = FMath::Min(Res - 2, static_cast<int32>(Fx));
+			const int32 Y0 = FMath::Min(Res - 2, static_cast<int32>(Fy));
+			const double Tx = Fx - X0;
+			const double Ty = Fy - Y0;
+			const double Top = FMath::Lerp(PixelHeightCm(X0, Y0), PixelHeightCm(X0 + 1, Y0), Tx);
+			const double Bot = FMath::Lerp(PixelHeightCm(X0, Y0 + 1), PixelHeightCm(X0 + 1, Y0 + 1), Tx);
+			return FMath::Lerp(Top, Bot, Ty);
+		}
+	};
+
+	double PoolNormRadiusT20(double XCm, double YCm)
+	{
+		const double Pang = FMath::DegreesToRadians(-22.0);
+		const double Cp = FMath::Cos(Pang);
+		const double Sp = FMath::Sin(Pang);
+		const double Dx = XCm - (-34000.0);
+		const double Dy = YCm - 21000.0;
+		const double Rxp = Dx * Cp - Dy * Sp;
+		const double Ryp = Dx * Sp + Dy * Cp;
+		const double Ang = FMath::Atan2(Ryp / 5800.0, Rxp / 7400.0);
+		const double Wobble = 1.0 + 0.05 * FMath::Sin(Ang * 3.0 + 0.5) + 0.03 * FMath::Cos(Ang * 5.0 - 0.8);
+		const double RxNorm = Rxp / 7400.0;
+		const double RyNorm = Ryp / 5800.0;
+		return FMath::Sqrt(RxNorm * RxNorm + RyNorm * RyNorm) / Wobble;
+	}
+
+	void VerifyStreamRibbonAndPokesT20(FAutomationTestBase& Test, UWorld* World, const FMurimTerrainGridT20& H16)
+	{
+		const AStaticMeshActor* StreamActor = nullptr;
+		for (TActorIterator<AStaticMeshActor> It(World); It; ++It)
+		{
+			const UStaticMeshComponent* Mc = It->GetStaticMeshComponent();
+			const UStaticMesh* Sm = Mc ? Mc->GetStaticMesh() : nullptr;
+			if (Sm && Sm->GetName() == TEXT("SM_StreamRibbon_01"))
+			{
+				StreamActor = *It;
+				break;
+			}
+		}
+		Test.TestNotNull(TEXT("T-ENG-20 Found SM_StreamRibbon_01 actor in L_HomeValley"), StreamActor);
+		if (!StreamActor)
+		{
+			return;
+		}
+		const FBox WorldBox = StreamActor->GetComponentsBoundingBox(true);
+		Test.TestTrue(
+			FString::Printf(TEXT("T-ENG-20 SM_StreamRibbon_01 MinX <= -124000 cm (got %.1f)"), WorldBox.Min.X),
+			WorldBox.Min.X <= -124000.0);
+		Test.TestTrue(
+			FString::Printf(TEXT("T-ENG-20 SM_StreamRibbon_01 MaxX >= +58000 cm (got %.1f)"), WorldBox.Max.X),
+			WorldBox.Max.X >= 58000.0);
+
+		const UStaticMeshComponent* Mc = StreamActor->GetStaticMeshComponent();
+		const FStaticMeshRenderData* Rd = Mc && Mc->GetStaticMesh() ? Mc->GetStaticMesh()->GetRenderData() : nullptr;
+		Test.TestTrue(TEXT("T-ENG-20 SM_StreamRibbon_01 LOD0 render data available"), Rd && Rd->LODResources.Num() > 0);
+		if (!Rd || Rd->LODResources.Num() == 0)
+		{
+			return;
+		}
+		const FPositionVertexBuffer& PosBuf = Rd->LODResources[0].VertexBuffers.PositionVertexBuffer;
+		const FColorVertexBuffer& ColBuf = Rd->LODResources[0].VertexBuffers.ColorVertexBuffer;
+		const FTransform Xf = Mc->GetComponentTransform();
+		const bool bHasColors = ColBuf.GetNumVertices() == PosBuf.GetNumVertices();
+		int32 Checked = 0;
+		int32 Pokes = 0;
+		for (uint32 Idx = 0; Idx < PosBuf.GetNumVertices(); ++Idx)
+		{
+			if (bHasColors && ColBuf.VertexColor(Idx).R < 245)
+			{
+				continue;
+			}
+			const FVector Wp = Xf.TransformPosition(FVector(PosBuf.VertexPosition(Idx)));
+			if (Wp.X < -125500.0 || Wp.X > 58500.0 || PoolNormRadiusT20(Wp.X, Wp.Y) < 1.15)
+			{
+				continue;
+			}
+			++Checked;
+			if (Wp.Z <= H16.SampleHeightCm(Wp.X, Wp.Y))
+			{
+				++Pokes;
+			}
+		}
+		Test.TestTrue(FString::Printf(TEXT("T-ENG-20 Checked interior water vertices > 0 (got %d)"), Checked), Checked > 0);
+		Test.TestEqual(TEXT("T-ENG-20 SM_StreamRibbon_01 zero interior terrain pokes"), Pokes, 0);
+	}
+
+	void VerifyStreamSplineT20(FAutomationTestBase& Test, UWorld* World)
+	{
+		const USplineComponent* SplineComp = nullptr;
+		for (TActorIterator<AActor> It(World); It; ++It)
+		{
+			if (It->ActorHasTag(FName(TEXT("MurimStreamSpline"))))
+			{
+				SplineComp = It->FindComponentByClass<USplineComponent>();
+				break;
+			}
+		}
+		Test.TestNotNull(TEXT("T-ENG-20 Found TAG_STREAM_SPLINE (MurimStreamSpline)"), SplineComp);
+		if (!SplineComp)
+		{
+			return;
+		}
+		const float LenCm = SplineComp->GetSplineLength();
+		Test.TestTrue(FString::Printf(TEXT("T-ENG-20 MurimStreamSpline length >= 210000 cm (got %.1f)"), LenCm), LenCm >= 210000.0f);
+
+		constexpr int32 Samples = 200;
+		double ArcXy = 0.0;
+		FVector Prev = SplineComp->GetLocationAtDistanceAlongSpline(0.0f, ESplineCoordinateSpace::World);
+		const FVector First = Prev;
+		for (int32 I = 1; I <= Samples; ++I)
+		{
+			const float Dist = LenCm * (static_cast<float>(I) / static_cast<float>(Samples));
+			const FVector Cur = SplineComp->GetLocationAtDistanceAlongSpline(Dist, ESplineCoordinateSpace::World);
+			ArcXy += FVector2D::Distance(FVector2D(Prev.X, Prev.Y), FVector2D(Cur.X, Cur.Y));
+			Prev = Cur;
+		}
+		const double ChordXy = FVector2D::Distance(FVector2D(First.X, First.Y), FVector2D(Prev.X, Prev.Y));
+		const double Sinuosity = (ChordXy > 1.0) ? (ArcXy / ChordXy) : 0.0;
+		Test.TestTrue(FString::Printf(TEXT("T-ENG-20 MurimStreamSpline SI >= 1.18 (got %.3f)"), Sinuosity), Sinuosity >= 1.18);
+	}
+
+	void VerifyGrottoAndSouthernGorgeT20(FAutomationTestBase& Test, UWorld* World)
+	{
+		int32 GrottoRocks = 0;
+		int32 SouthOccluders = 0;
+		const FVector2D GrottoOrigin(58500.0, 47500.0);
+		for (TActorIterator<AStaticMeshActor> It(World); It; ++It)
+		{
+			const UStaticMeshComponent* Mc = It->GetStaticMeshComponent();
+			const UStaticMesh* Sm = Mc ? Mc->GetStaticMesh() : nullptr;
+			if (!Sm)
+			{
+				continue;
+			}
+			const FString Name = Sm->GetName();
+			const FVector Loc = It->GetActorLocation();
+			const bool bIsCliffOrBoulder = Name.StartsWith(TEXT("SM_Rock_Cliff_")) || Name.StartsWith(TEXT("SM_Rock_Boulder_"));
+			const bool bIsScreeOrPine = Name.StartsWith(TEXT("SM_Rock_Scree_")) || Name.StartsWith(TEXT("SM_Tree_Pine_"));
+#if WITH_EDITORONLY_DATA
+			const bool bNanite = Sm->GetNaniteSettings().bEnabled;
+#else
+			const bool bNanite = Sm->HasValidNaniteData();
+#endif
+			if (bIsCliffOrBoulder && bNanite && FVector2D::Distance(FVector2D(Loc.X, Loc.Y), GrottoOrigin) <= 6500.0)
+			{
+				++GrottoRocks;
+			}
+			if ((bIsCliffOrBoulder || bIsScreeOrPine) && Loc.X < -88000.0)
+			{
+				++SouthOccluders;
+			}
+		}
+		Test.TestTrue(FString::Printf(TEXT("T-ENG-20 NE springhead grotto Nanite rocks >= 3 (got %d)"), GrottoRocks), GrottoRocks >= 3);
+		Test.TestTrue(FString::Printf(TEXT("T-ENG-20 Southern canyon bend occluders >= 6 (got %d)"), SouthOccluders), SouthOccluders >= 6);
+	}
+
+#if WITH_EDITOR
+	void VerifyLandscapeSamplersT20(FAutomationTestBase& Test)
+	{
+		UMaterial* LandMat = LoadObject<UMaterial>(nullptr, TEXT("/Game/Core/M_MurimLandscape.M_MurimLandscape"));
+		Test.TestNotNull(TEXT("T-ENG-20 Loaded M_MurimLandscape"), LandMat);
+		if (!LandMat)
+		{
+			return;
+		}
+		bool bWrapShared = false;
+		bool bClampShared = false;
+		int32 SampleNodes = 0;
+		TSet<const UTexture*> UnsharedTextures;
+		for (const TObjectPtr<UMaterialExpression>& Expr : LandMat->GetExpressions())
+		{
+			const UMaterialExpressionTextureSample* Ts = Cast<UMaterialExpressionTextureSample>(Expr.Get());
+			if (!Ts)
+			{
+				continue;
+			}
+			++SampleNodes;
+			if (Ts->SamplerSource == SSM_Wrap_WorldGroupSettings)
+			{
+				bWrapShared = true;
+			}
+			else if (Ts->SamplerSource == SSM_Clamp_WorldGroupSettings)
+			{
+				bClampShared = true;
+			}
+			else if (Ts->SamplerSource == SSM_FromTextureAsset && Ts->Texture)
+			{
+				UnsharedTextures.Add(Ts->Texture);
+			}
+		}
+		const int32 EstimatedSamplers = (bWrapShared ? 1 : 0) + (bClampShared ? 1 : 0) + UnsharedTextures.Num();
+		Test.TestTrue(FString::Printf(TEXT("T-ENG-20 M_MurimLandscape texture samples >= 18 (got %d)"), SampleNodes), SampleNodes >= 18);
+		Test.TestTrue(TEXT("T-ENG-20 M_MurimLandscape uses shared Wrap & Clamp samplers"), bWrapShared && bClampShared);
+		Test.TestTrue(
+			FString::Printf(TEXT("T-ENG-20 M_MurimLandscape authored samplers <= 14 (got %d)"), EstimatedSamplers),
+			EstimatedSamplers > 0 && EstimatedSamplers <= 14);
+
+		if (FMaterialResource* Res = LandMat->GetMaterialResource(GMaxRHIShaderPlatform))
+		{
+			if (!Res->IsGameThreadShaderMapComplete())
+			{
+				LandMat->CacheShaders(EMaterialShaderPrecompileMode::Synchronous);
+			}
+			const int32 CompiledSamplers = Res->GetSamplerUsage();
+			if (CompiledSamplers >= 0)
+			{
+				Test.TestTrue(
+					FString::Printf(TEXT("T-ENG-20 M_MurimLandscape compiled samplers <= 14 (got %d)"), CompiledSamplers),
+					CompiledSamplers <= 14);
+			}
+		}
+	}
+#endif
+
+	void VerifySummerNoonSunAndShadersT20(FAutomationTestBase& Test, FMurimIntegrationRefs& Refs)
+	{
+		if (UMurimTitleScreenWidget* Title = Refs.UI->GetTitleScreenWidget())
+		{
+			Title->ClickStart();
+		}
+		Refs.TW->ForceClockState(1, EMurimSeason::Summer, 3, 1200);
+		Refs.TW->ForceWeather(EMurimWeatherState::Clear, true);
+		Refs.TW->SetPaused(false);
+		Refs.TW->Tick(0.05f);
+
+		const ADirectionalLight* SunActor = nullptr;
+		for (TActorIterator<ADirectionalLight> It(Refs.World); It; ++It)
+		{
+			if (It->ActorHasTag(MurimSceneTags::SunLight))
+			{
+				SunActor = *It;
+				break;
+			}
+		}
+		Test.TestNotNull(TEXT("T-ENG-20 Found MurimSun ADirectionalLight"), SunActor);
+		if (SunActor)
+		{
+			const UDirectionalLightComponent* SunComp = Cast<UDirectionalLightComponent>(SunActor->GetLightComponent());
+			const double SunUpZ = -SunActor->GetActorForwardVector().Z;
+			Test.TestTrue(FString::Printf(TEXT("T-ENG-20 Summer noon SunLight MaxUpZ <= 0.815 (got %.4f)"), SunUpZ), SunUpZ <= 0.815);
+			Test.TestTrue(TEXT("T-ENG-20 SunLight bCastCloudShadows == true"), SunComp && static_cast<bool>(SunComp->bCastCloudShadows));
+		}
+
+		const UMaterialInterface* WaterMat = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Core/M_MurimWater.M_MurimWater"));
+		float WaterSpec = 0.0f;
+		Test.TestTrue(
+			TEXT("T-ENG-20 M_MurimWater WaterBaseSpecular >= 0.45"),
+			WaterMat && WaterMat->GetScalarParameterValue(FName(TEXT("WaterBaseSpecular")), WaterSpec) && WaterSpec >= 0.45f);
+
+#if WITH_EDITOR
+		VerifyLandscapeSamplersT20(Test);
+#endif
+	}
+
+	void VerifyClearingCoreAndFringeT20(FAutomationTestBase& Test, UWorld* World, const FMurimTerrainGridT20& ClearingMask)
+	{
+		int32 CoreViolations = 0;
+		int32 FringeShrubs = 0;
+		int32 FringeWildflowers = 0;
+		for (TActorIterator<APCGVolume> It(World); It; ++It)
+		{
+			TArray<UInstancedStaticMeshComponent*> IsmComps;
+			It->GetComponents(IsmComps);
+			for (const UInstancedStaticMeshComponent* Ism : IsmComps)
+			{
+				const UStaticMesh* Sm = Ism ? Ism->GetStaticMesh() : nullptr;
+				if (!Sm || Ism->GetInstanceCount() <= 0)
+				{
+					continue;
+				}
+				const FString Name = Sm->GetName();
+				const bool bProtected = Name.StartsWith(TEXT("SM_Tree_")) || Name.StartsWith(TEXT("SM_Bamboo_Grove_"))
+					|| Name.StartsWith(TEXT("SM_Rock_Boulder_")) || Name.StartsWith(TEXT("SM_Rock_Cliff_"));
+				const bool bShrub = (Name == TEXT("SM_Groundcover_Shrub_01"));
+				const bool bWildflower = (Name == TEXT("SM_Groundcover_Wildflower_01"));
+				if (!bProtected && !bShrub && !bWildflower)
+				{
+					continue;
+				}
+				for (int32 I = 0; I < Ism->GetInstanceCount(); ++I)
+				{
+					FTransform Xf;
+					Ism->GetInstanceTransform(I, Xf, true);
+					const float Ct = ClearingMask.SampleMask(Xf.GetLocation().X, Xf.GetLocation().Y);
+					CoreViolations += (bProtected && Ct >= 0.75f) ? 1 : 0;
+					FringeShrubs += (bShrub && Ct >= 0.12f && Ct < 0.72f) ? 1 : 0;
+					FringeWildflowers += (bWildflower && Ct >= 0.12f && Ct < 0.72f) ? 1 : 0;
+				}
+			}
+		}
+		Test.TestEqual(TEXT("T-ENG-20 EC-20 ClearingTurf >= 0.75 zero tree/boulder instances"), CoreViolations, 0);
+		Test.TestTrue(
+			FString::Printf(TEXT("T-ENG-20 EC-20 fringe [0.12, 0.72) shrubs > 0 & wildflowers > 0 (%d / %d)"), FringeShrubs, FringeWildflowers),
+			FringeShrubs > 0 && FringeWildflowers > 0);
+	}
+}
+
+// T-ENG-20: v0.1.5 full-span fluvial endpoints, NE springhead grotto, southern gorge occlusion, Sun/shaders & EC-20 clearing audit.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FMurimFullSpanFluvialGrottoGorgeAndClearingT20Test,
+	"MurimGame.Integration.T_ENG_20_FullSpanFluvialGrottoGorgeAndClearingAudit",
+	GMurimIntegrationTestFlags)
+
+bool FMurimFullSpanFluvialGrottoGorgeAndClearingT20Test::RunTest(const FString& Parameters)
+{
+	FMurimIntegrationRefs Refs;
+	if (!Refs.Init(*this))
+	{
+		return false;
+	}
+
+	FMurimTerrainGridT20 H16Grid;
+	FMurimTerrainGridT20 ClearingGrid;
+	TestTrue(TEXT("T-ENG-20 Loaded T_HomeValley_H16 grid"), H16Grid.Load(TEXT("/Game/Environment/Assets/Ground/T_HomeValley_H16.T_HomeValley_H16")));
+	TestTrue(TEXT("T-ENG-20 Loaded T_HomeValley_Mask_ClearingTurf grid"), ClearingGrid.Load(TEXT("/Game/Environment/Assets/Ground/T_HomeValley_Mask_ClearingTurf.T_HomeValley_Mask_ClearingTurf")));
+
+	VerifyStreamRibbonAndPokesT20(*this, Refs.World, H16Grid);
+	VerifyStreamSplineT20(*this, Refs.World);
+	VerifyGrottoAndSouthernGorgeT20(*this, Refs.World);
+	VerifySummerNoonSunAndShadersT20(*this, Refs);
+	VerifyClearingCoreAndFringeT20(*this, Refs.World, ClearingGrid);
 
 	return !HasAnyErrors();
 }
