@@ -830,7 +830,8 @@ def _run_blender() -> int:
             )
             for s_i, (a_i, ang_rad, slen) in enumerate(sub_specs):
                 orig = spine[a_i]
-                az = ang_rad + rng.uniform(-0.10, 0.10)
+                # Turn successive internode fans away from the central spine.
+                az = ang_rad + rng.uniform(-0.14, 0.14) + (0.055 if s_i % 2 else -0.055)
                 s_dir = Vector((math.cos(az), math.sin(az), 0.0))
                 mid = orig + s_dir * (slen * 0.55) + Vector((0, 0, 0.02))
                 tip = orig + s_dir * slen + Vector((0, 0, 0.035))
@@ -975,7 +976,10 @@ def _run_blender() -> int:
                     for li in range(n_leaves):
                         ang = naz + (li - 0.5 * (n_leaves - 1)) * 0.46 + rng.uniform(-0.14, 0.14)
                         llen = rng.uniform(0.112, 0.152)
+                        # Keep outer silhouettes full, taper crowded axial leaflets.
                         lw = llen * rng.uniform(0.32, 0.40)
+                        if abs(li - 0.5 * (n_leaves - 1)) < 1.0:
+                            lw *= 0.92
                         petiole = 0.014
                         if abs((npos.x + math.cos(ang) * (llen + petiole)) - qx) > 0.455 or abs((npos.y + math.sin(ang) * (llen + petiole)) - qy) > 0.455:
                             llen *= 0.70
@@ -1105,7 +1109,8 @@ def _run_blender() -> int:
                 x0 = sx + base_dx
                 sway_a = rng.uniform(0.016, 0.040) * (1.0 if (w_i + s_idx) % 2 == 0 else -1.0)
                 sway_ph = rng.uniform(0.0, math.tau)
-                drift_x = rng.uniform(-0.040, 0.040)
+                # Splay neighbouring curtains without changing the four strip gutters.
+                drift_x = rng.uniform(-0.040, 0.040) + 0.085 * base_dx
                 n_steps = 14
                 pts: List[Vector] = []
                 for k in range(n_steps):

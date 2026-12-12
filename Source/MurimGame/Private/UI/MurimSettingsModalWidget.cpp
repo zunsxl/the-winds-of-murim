@@ -429,8 +429,12 @@ void UMurimSettingsModalWidget::BuildDisplayTab(UWidgetSwitcher* Switcher, UMuri
 	ModeRow->AddChildToHorizontalBox(WindowModeCombo);
 
 	UHorizontalBox* ResRow = MakeSettingRow(WidgetTree, Box, TEXT("ResolutionRow"), TEXT("Resolution"), Helper);
+	UBorder* ResolutionStateBacking = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("ResolutionStateBacking"));
+	ResolutionStateBacking->SetPadding(FMargin(6.0f, 2.0f));
 	ResolutionStateLabel = Helper->ConstructStyledText(WidgetTree, TEXT("ResolutionStateLabel"), TEXT(""), Helper->GetTheme().BodySmallPt);
-	if (UHorizontalBoxSlot* StateSlot = ResRow->AddChildToHorizontalBox(ResolutionStateLabel))
+	ResolutionStateBacking->SetContent(ResolutionStateLabel);
+	ResolutionStateBacking->SetVisibility(ESlateVisibility::Collapsed);
+	if (UHorizontalBoxSlot* StateSlot = ResRow->AddChildToHorizontalBox(ResolutionStateBacking))
 	{
 		StateSlot->SetPadding(FMargin(0.0f, 0.0f, 8.0f, 0.0f));
 		StateSlot->SetVerticalAlignment(VAlign_Center);
@@ -803,6 +807,24 @@ void UMurimSettingsModalWidget::UpdateDisplayControlStates()
 		const FMurimControlVisualSpec ResSpec = Helper->GetControlVisualSpec(GetResolutionControlState());
 		ResolutionStateLabel->SetText(FText::FromString(bResEnabled ? TEXT("") : TEXT("[Native]")));
 		ResolutionStateLabel->SetColorAndOpacity(FSlateColor(ResSpec.TextColor));
+		if (UBorder* StateBacking = Cast<UBorder>(ResolutionStateLabel->GetParent()))
+		{
+			if (bResEnabled)
+			{
+				StateBacking->SetVisibility(ESlateVisibility::Collapsed);
+				StateBacking->SetBrush(FSlateNoResource());
+			}
+			else
+			{
+				FSlateBrush PillBrush;
+				PillBrush.DrawAs = ESlateBrushDrawType::RoundedBox;
+				PillBrush.TintColor = FSlateColor(FLinearColor::FromSRGBColor(FColor(0x26, 0x23, 0x20, 255)));
+				PillBrush.OutlineSettings = FSlateBrushOutlineSettings(2.0f, ResSpec.BorderColor, 1.0f);
+				StateBacking->SetBrush(PillBrush);
+				StateBacking->SetPadding(FMargin(6.0f, 2.0f));
+				StateBacking->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
+			}
+		}
 	}
 
 	const EMurimControlState ApplyState = GetApplyControlState();

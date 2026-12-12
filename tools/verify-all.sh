@@ -156,10 +156,31 @@ echo "Suite:  ${SUITE}"
 echo "Commit: ${HEAD_SHA}"
 echo "Python: ${PYTHON_BIN}"
 
+stage_release_notices() {
+  local target_root="$1"
+  if [[ -z "${target_root}" ]]; then
+    echo "ERROR: stage_release_notices requires a target root directory." >&2
+    return 2
+  fi
+  if [[ ! -f "${REPO_ROOT}/Build/Notices/NOTICES.txt" ]] || [[ ! -d "${REPO_ROOT}/Build/Notices/ThirdPartyNotices" ]]; then
+    echo "ERROR: Build/Notices/NOTICES.txt or ThirdPartyNotices/ missing." >&2
+    return 2
+  fi
+  mkdir -p "${target_root}/ThirdPartyNotices"
+  cp -f "${REPO_ROOT}/Build/Notices/NOTICES.txt" "${target_root}/NOTICES.txt"
+  cp -rf "${REPO_ROOT}/Build/Notices/ThirdPartyNotices/." "${target_root}/ThirdPartyNotices/"
+}
+
 run_gates_suite() {
   echo ""
   echo "--- [gates] Quality Gate Unit Tests ---"
   "${PYTHON_BIN}" -m unittest discover -s quality-gates/tests -v
+
+  if [[ -f "${REPO_ROOT}/tools/art/verify_release_notices.py" ]]; then
+    echo ""
+    echo "--- [gates] Release Notice Gate Unit Tests (T-TOOL-06) ---"
+    "${PYTHON_BIN}" -m unittest "${REPO_ROOT}/tools/art/verify_release_notices.py" -v
+  fi
 
   echo ""
   echo "--- [gates] Security & Privacy Gate ---"
@@ -232,8 +253,8 @@ run_art_suite() {
   echo ""
   echo "--- [art] Art Staging Lint & Art Quality Gate ---"
   local effective_spec="${SPEC_PATH}"
-  if [[ -z "${effective_spec}" && -f "${REPO_ROOT}/docs/specs/v0.1.5-technical-spec.md" ]]; then
-    effective_spec="docs/specs/v0.1.5-technical-spec.md"
+  if [[ -z "${effective_spec}" && -f "${REPO_ROOT}/docs/specs/v0.1.6-technical-spec.md" ]]; then
+    effective_spec="docs/specs/v0.1.6-technical-spec.md"
   fi
   if [[ -f "${REPO_ROOT}/tools/art/lint_art.py" ]]; then
     local lint_args=()
@@ -284,6 +305,32 @@ run_playtest_suite() {
   fi
 }
 
+run_build_suite() {
+  echo ""
+  echo "--- [build] Stage & Verify Release Notices (C-P0-3 / T-TOOL-06) ---"
+  if [[ -n "${PACKAGE_STAGE_DIR:-}" ]]; then
+    stage_release_notices "${PACKAGE_STAGE_DIR}"
+  fi
+  if [[ -n "${RELEASE_ZIP_PATH:-}" ]]; then
+    "${PYTHON_BIN}" "${REPO_ROOT}/tools/art/verify_release_notices.py" --zip "${RELEASE_ZIP_PATH}"
+  elif [[ -n "${PACKAGE_STAGE_DIR:-}" ]]; then
+    local tmp_zip
+    tmp_zip="$(mktemp /tmp/murim_notices_XXXXXX.zip)"
+    "${PYTHON_BIN}" -c "
+import pathlib, zipfile
+root = pathlib.Path('${PACKAGE_STAGE_DIR}')
+with zipfile.ZipFile('${tmp_zip}', 'w') as zf:
+    for p in root.rglob('*'):
+        if p.is_file():
+            zf.write(p, p.relative_to(root).as_posix())
+"
+    "${PYTHON_BIN}" "${REPO_ROOT}/tools/art/verify_release_notices.py" --zip "${tmp_zip}"
+    rm -f "${tmp_zip}"
+  else
+    "${PYTHON_BIN}" -m unittest "${REPO_ROOT}/tools/art/verify_release_notices.py" -v
+  fi
+}
+
 case "${SUITE}" in
   gates)
     run_gates_suite
@@ -300,6 +347,9 @@ case "${SUITE}" in
   playtest)
     run_playtest_suite
     ;;
+  build)
+    run_build_suite
+    ;;
   all)
     run_gates_suite
     run_core_suite
@@ -308,7 +358,7 @@ case "${SUITE}" in
     run_playtest_suite
     ;;
   *)
-    echo "ERROR: Unknown suite '${SUITE}'. Expected: gates, core, engine, art, playtest, all." >&2
+    echo "ERROR: Unknown suite '${SUITE}'. Expected: gates, core, engine, art, playtest, build, all." >&2
     exit 2
     ;;
 esac

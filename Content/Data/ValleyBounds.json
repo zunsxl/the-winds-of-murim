@@ -10,5 +10,47 @@
   "playableMaxYCm": 70000.0,
   "softClampMarginCm": 5000.0,
   "horizonInnerRadiusCm": 124000.0,
-  "horizonOuterRadiusCm": 600000.0
+  "horizonOuterRadiusCm": 600000.0,
+  "clearingPads": [
+    {
+      "id": "VillageClearing",
+      "centerXM": -250.0,
+      "centerYM": -245.0,
+      "radiusXM": 350.0,
+      "radiusYM": 325.0,
+      "rotationDeg": 0.0,
+      "targetElevationM": 9.2,
+      "minWaterSetbackM": 18.0
+    },
+    {
+      "id": "EastPoolsideMeadow",
+      "centerXM": -265.0,
+      "centerYM": 435.0,
+      "radiusXM": 310.0,
+      "radiusYM": 220.0,
+      "rotationDeg": 0.0,
+      "targetElevationM": 8.4,
+      "minWaterSetbackM": 18.0
+    },
+    {
+      "id": "LowerBench",
+      "centerXM": 275.0,
+      "centerYM": -335.0,
+      "radiusXM": 255.0,
+      "radiusYM": 305.0,
+      "rotationDeg": -18.0,
+      "targetElevationM": 51.5,
+      "minWaterSetbackM": 18.0
+    },
+    {
+      "id": "UpperBench",
+      "centerXM": 410.0,
+      "centerYM": -355.0,
+      "radiusXM": 178.0,
+      "radiusYM": 220.0,
+      "rotationDeg": -18.0,
+      "targetElevationM": 79.5,
+      "minWaterSetbackM": 18.0
+    }
+  ]
 }

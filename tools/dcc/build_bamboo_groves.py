@@ -32,11 +32,12 @@ if str(SCRIPT_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPT_DIR))
 
 from common_fbx import (
+    add_tapered_tube,
     compute_wrap_uv_metrics,
     create_capsule_collision,
     export_ue5_fbx,
     finalize_render_mesh,
-    normalize_foliage_bounds,
+    normalize_foliage_bounds, trim_interior_cards,
     parse_script_args,
     reset_scene_cm,
 )
@@ -226,6 +227,8 @@ def build_bamboo_variant(
 
         # Combine radial outward arch + cohesive waterward wind/bank lean (strong on SM_Bamboo_Grove_02!)
         arch_vec = Vector((math.cos(lean_ang) * lean_dist + directional_lean_x, math.sin(lean_ang) * lean_dist, 0.0))
+        lean_deg = 4.5 + 9.5 * ((s_idx * 0.618034 + seed * 0.17) % 1.)
+        arch_vec.length = stalk_h * math.tan(math.radians(lean_deg))
         arch_mag = arch_vec.length
         max_culm_xy = max_radius_m * 0.84
         if math.hypot(bx + arch_vec.x, by + arch_vec.y) > max_culm_xy:
@@ -237,6 +240,7 @@ def build_bamboo_variant(
         n_nodes = 18
         base_r = rng.uniform(0.048, 0.064)
         tip_droop_z = rng.uniform(0.85, 1.75) * (arch_vec.length / max(arch_reach_m, 0.5))
+        arch_vec.length = min(arch_vec.length, (stalk_h - tip_droop_z) * math.tan(math.radians(14.)))
 
         for ni in range(n_nodes):
             t = ni / float(n_nodes - 1)
@@ -262,8 +266,8 @@ def build_bamboo_variant(
 
         # Pick 5-6 irregular staggered upper-arch foliage cluster nodes per culm (NO uniform rings!)
         out_dir = arch_vec.normalized() if arch_vec.length > 1e-4 else Vector((1.0, 0.0, 0.0))
-        start_node = 7 + (s_idx % 2)  # Stagger start heights across 42-50% of culm!
-        chosen_nodes = [start_node, start_node + 2, start_node + 4, n_nodes - 4, n_nodes - 2, n_nodes - 1]
+        start_node = 8 + (s_idx % 3)
+        chosen_nodes = [start_node, start_node + 1, 13, 14, 16, 17]
         chosen_nodes = sorted(set(n for n in chosen_nodes if 6 <= n < n_nodes))
 
         for ni in chosen_nodes:
@@ -275,7 +279,8 @@ def build_bamboo_variant(
         is_tip = t_node >= 0.88
         is_upper = t_node >= 0.70
         spray_count = 3 if is_tip else 2
-        culm_az = math.atan2(culm_out.y, culm_out.x)
+        # Alternating internodes turn into discrete mid and tip spray fans.
+        culm_az = math.atan2(culm_out.y, culm_out.x) + 0.46 * math.sin(11. * t_node + 2.4 * s_idx)
 
         for sp in range(spray_count):
             if is_tip:
@@ -364,6 +369,7 @@ def build_bamboo_variant(
             for lp in f.loops:
                 lp[uv_layer].uv = (lp[uv_layer].uv[0], lp[uv_layer].uv[1] * z_sc_expected)
 
+    trim_interior_cards(bm, tag_layer, name)
     crown_origin = Vector((directional_lean_x * 0.35, 0.0, height_m * 0.48))
 
     def bamboo_leaf_normal(co_m: Vector, face_n: Vector, _tag: int) -> Vector:

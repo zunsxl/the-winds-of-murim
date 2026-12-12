@@ -29,6 +29,8 @@ if str(TOOLS_DIR) not in sys.path:
     sys.path.insert(0, str(TOOLS_DIR))
 
 from terrain_spline import (  # noqa: E402
+    BANK_SAMPLES_PER_SEG,
+    classify_bank_curvature_frames,
     DEFAULT_KS_MIN_M,
     catmull_rom_samples,
     compute_sinuosity_index,
@@ -62,6 +64,36 @@ class TestTerrainSpline(unittest.TestCase):
         for i in range(len(self.waypoints) - 1):
             self.assertGreater(self.waypoints[i][0], self.waypoints[i + 1][0])
             self.assertGreaterEqual(self.waypoints[i][2], self.waypoints[i + 1][2])
+
+    def test_bank_frames_all_stations_and_meander_apices(self) -> None:
+        samples = evaluate_perturbed_channel(self.waypoints, BANK_SAMPLES_PER_SEG, self.pool_cfg)
+        frames = classify_bank_curvature_frames(samples)
+        self.assertEqual(len(frames), len(samples))
+        self.assertEqual({f['cut_side'] for f in frames}, {-1, 0, 1})
+        for s, f in zip(samples, frames):
+            self.assertNotIn('cut_side', s)
+            self.assertEqual((s['rx'], s['ry']), (-s['ty'], s['tx']))
+            cut = f['cut_side']
+            if abs(s['kappa']) < 0.0045:
+                self.assertEqual((cut, f['point_bar_side'], f['shelf_profile_m']), (0, 0, ()))
+                continue
+            # Remove independent shoreline noise before comparing the curvature-only width gains.
+            gains = [s['w_' + side] / s['base_half_w'] - 1 - s['delta_w_' + side]
+                     for side in ('left', 'right')]
+            self.assertEqual(cut, -1 if s['kappa'] > 0 else 1)
+            self.assertEqual({cut, f['point_bar_side']}, {-1, 1})
+            self.assertAlmostEqual(gains[int(cut > 0)], 0.0)
+            self.assertAlmostEqual(gains[int(cut < 0)], 0.16 * abs(s['kappa_norm']))
+            width = f['shelf_width_m']
+            self.assertTrue(2.5 <= width <= 6.5)
+            self.assertEqual(f['shelf_profile_m'], ((0, 0.18), (width, 0.55)))
+            self.assertTrue(0 < f['outer_slope_deg'] < 90)
+
+    def test_bank_threshold_inclusive(self) -> None:
+        seed = evaluate_perturbed_channel(self.waypoints)[0]
+        samples = [dict(seed, kappa=k) for k in (-0.0045, -0.004499, 0, 0.004499, 0.0045)]
+        self.assertEqual([f['cut_side'] for f in classify_bank_curvature_frames(samples)], [1, 0, 0, 0, -1])
+        self.assertFalse(any(f['cut_side'] for f in classify_bank_curvature_frames(samples, 0.005)))
 
     def test_sinuosity_index_full_and_upper_to_pool(self) -> None:
         dense = catmull_rom_samples(self.waypoints, samples_per_seg=24, pool_cfg=self.pool_cfg)

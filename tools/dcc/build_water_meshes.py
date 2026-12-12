@@ -16,7 +16,7 @@ Contract (docs/specs/v0.1.5-technical-spec.md, ART-002, ARCH-003):
         * WaterMask.B = organic multi-octave longitudinal + lateral perturbed cascade/riffle weight
           (peaking ~0.68-0.85 in broken NE springhead plunge tongues X >= +535 m and narrow steep-drop
           eddies, tapering to 0 along banks, <= 0.28 across X < +350 m with zero bank-to-bank bars).
-        * Monotonic metric Wrap UV0 (U = across-channel meters / 24 m, V = arc-length meters / 24 m)
+        * Monotonic metric Wrap UV0 (U = across-channel meters / 4 m, V = arc-length meters / 4 m)
           with seamless rigid-projected NE springhead cap UVs (~1:1 aspect ratio, zero seam jumps).
         * 0 interior terrain pokes and 100% in-bounds outer dry-bank skirts tucked >= 200 cm underground.
   - Staging/Meshes/Water/SM_NaturalPool_01.fbx:
@@ -49,6 +49,7 @@ for _p in (SCRIPT_DIR, SCRIPT_DIR.parent):
 
 from common_fbx import export_ue5_fbx, finalize_render_mesh, parse_script_args, reset_scene_cm
 from terrain_spline import (
+    BANK_SAMPLES_PER_SEG,
     DEFAULT_CURVATURE_REF_RADIUS_M,
     DEFAULT_KS_MIN_M,
     DEFAULT_SPRINGHEAD_LATERAL_EXTRA_M,
@@ -334,7 +335,6 @@ def build_stream_ribbon(
     pool_cfg = vars_cfg["naturalPoolMeters"]
     trough_cfg = vars_cfg.get("streamTroughMeters", {})
     spring_cfg = vars_cfg.get("springheadGrottoMeters", {})
-    pool_water_z = float(pool_cfg["waterSurfaceZ"])
     px0 = float(pool_cfg["centerX"])
     py0 = float(pool_cfg["centerY"])
     k_smin = float(pool_cfg.get("confluenceSminRadiusM", DEFAULT_KS_MIN_M))
@@ -347,7 +347,7 @@ def build_stream_ribbon(
     # Full-span uncropped meandering channel with Fritsch-Carlson PCHIP monotone Z(s) & perturbed W_L/W_R
     channel = evaluate_perturbed_channel(
         raw_wps,
-        samples_per_seg=28,
+        samples_per_seg=BANK_SAMPLES_PER_SEG,
         pool_cfg=pool_cfg,
         seed=seed,
         r_ref_m=r_ref_m,
@@ -355,11 +355,10 @@ def build_stream_ribbon(
     if flared_pool_r is None:
         flared_pool_r, _ = compute_flared_pool_profile(channel, pool_cfg)
 
-    tuck_m = max(2.2, float(trough_cfg.get("bankSkirtTuckM", 2.0)) + 0.25)
+    tuck_m = max(2.5, float(trough_cfg.get("bankSkirtTuckM", 2.0)) + 0.5)
     cap_tuck_m = 2.5  # Contract: NE springhead cap tucked 2.5 m inside the +585 m grotto pocket walls
     sx0 = float(spring_cfg.get("centerX", channel[0]["x"]))
     sy0 = float(spring_cfg.get("centerY", channel[0]["y"]))
-    spring_z = float(spring_cfg.get("waterSurfaceZ", channel[0]["z"]))
     w0 = float(channel[0]["base_half_w"])
     up_semi = float(spring_cfg.get("upstreamSemiAxisM", DEFAULT_SPRINGHEAD_UPSTREAM_SEMI_M))
     lat_semi = max(w0 + float(spring_cfg.get("lateralExtraM", DEFAULT_SPRINGHEAD_LATERAL_EXTRA_M)), 1.0)
@@ -400,6 +399,47 @@ def build_stream_ribbon(
     ]
     cross_samples = len(cross_profile)
 
+    def bank_offset(sample, frac, offset, extra, *, stagger=0.1):
+        """Register the last wet rail and skirt to the actual bank, not row width.
+
+        Leave the flared confluence to the overlapping pool mesh. Elsewhere a
+        tight bend can move the nearest station (and shore) by over a metre.
+        """
+        if abs(frac) < 0.98:
+            return offset, 0.
+        side = math.copysign(1., frac)
+        target = tuck_m if extra else 0.
+        if pool_norm_radius(sample['x'], sample['y'], pool_cfg) < 1.55:
+            # Only extend dry skirts here; the pool owns the visible shoreline.
+            x = sample['x'] + offset * sample['rx']
+            y = sample['y'] + offset * sample['ry']
+            if not extra or evaluate_pool_confluence_sdf(x, y, channel, pool_cfg, k_smin=k_smin)['d_water'] <= 0.:
+                return offset, 0.
+        # A rail on a bend's exact bisector can switch nearest segment upon
+        # float32 export. Stagger the outer rails downstream by 10 cm.
+        shift = stagger if 0. < sample['s'] < channel[-1]['s'] else 0.
+        anchor_x = sample['x'] + shift * sample['tx']
+        anchor_y = sample['y'] + shift * sample['ty']
+        lo, hi = abs(offset) - 3., abs(offset) + 6.
+        for _ in range(12):
+            mid = (lo + hi) * 0.5
+            sdf = evaluate_pool_confluence_sdf(
+                anchor_x + side * mid * sample['rx'], anchor_y + side * mid * sample['ry'],
+                channel, pool_cfg, k_smin=k_smin,
+            )
+            if sdf['d_water'] < target:
+                lo = mid
+            else:
+                hi = mid
+        # At the spring pocket's clipped SDF boundary a cross-section may
+        # skip zero. Move that rail slightly upstream onto the rounded cap.
+        edge_x = anchor_x + side * hi * sample['rx']
+        if not extra and (abs(sdf['d_water']) >= 0.04 or abs(edge_x - (sx0 - 6.0)) < 0.03):
+            if stagger < 0.:
+                raise ValueError(f"Bank registration failed at s={sample['s']:.2f} m")
+            return bank_offset(sample, frac, offset, extra, stagger=-0.65)
+        return side * hi, shift
+
     # Row-0 cross-section XY coordinates: smoothly follow the NE springhead grotto pocket width on both sides
     # so the transition from the semi-elliptical cap into row 0..5 has zero diagonal crease or width jump!
     ch0 = channel[0]
@@ -413,7 +453,7 @@ def build_stream_ribbon(
             extra_eff = max(extra_m, 2.5)
         elif extra_m < 0.0:
             extra_eff = min(extra_m, -2.5)
-        lat_off = frac_w * w_side + extra_eff
+        lat_off, _ = bank_offset(ch0, frac_w, frac_w * w_side + extra_eff, extra_eff)
         row0_pts.append((ch0["x"] + ch0["rx"] * lat_off, ch0["y"] + ch0["ry"] * lat_off))
 
     ang_l = math.atan2(row0_pts[0][1] - sy0, row0_pts[0][0] - sx0)
@@ -437,8 +477,8 @@ def build_stream_ribbon(
 
     rows: List[List[bmesh.types.BMVert]] = []
     row_uvs: List[List[Tuple[float, float]]] = []
-    # Metric Wrap UV scale: 1 UV tile = 24 m across channel (U) and 24 m along cumulative arc-length (V)
-    uv_tile_scale_m = 24.0
+    # The 1024 px Wrap normals target 256 px/m in both spline directions.
+    uv_tile_scale_m = 4.0
     uv_inv_scale = 1.0 / uv_tile_scale_m
     vert_meta: Dict[Tuple[int, int, int], Tuple[float, float, float, float, float, bool, float, float, float]] = {}
 
@@ -449,7 +489,7 @@ def build_stream_ribbon(
     cap_rim_tucked = 0
     cap_rim_total = 0
 
-    # Restrict local channel list for fast SDF lookups near endpoints and pool
+    # Link vertex data across Blender's float32 cm transform.
     def _quant_key(x_m: float, y_m: float, z_m: float) -> Tuple[int, int, int]:
         return (int(round(x_m * 100.0)), int(round(y_m * 100.0)), int(round(z_m * 100.0)))
 
@@ -471,7 +511,7 @@ def build_stream_ribbon(
             vy_w = ry0 + (ry1 - ry0) * t_cap
             d_sp = springhead_pocket_norm_radius(vx_w, vy_w, sx0, sy0, w0, up_semi, lat_semi - w0)
             skirt_here = is_outer_cap_row or (is_skirt and d_sp >= 1.02)
-            vz_surf = spring_z
+            vz_surf = evaluate_pool_confluence_sdf(vx_w, vy_w, channel, pool_cfg, k_smin=k_smin)['water_z']
             vz_w = vz_surf - (0.15 if skirt_here else 0.0)
             tz = sample_terrain_m(terrain_grid, vx_w, vy_w, half_ext_m)
             if tz is not None:
@@ -522,7 +562,6 @@ def build_stream_ribbon(
     for i, sample in enumerate(channel):
         wx = sample["x"]
         wy = sample["y"]
-        wz = sample["z"]
         s_m = sample["s"]
         rx = sample["rx"]
         ry = sample["ry"]
@@ -541,6 +580,11 @@ def build_stream_ribbon(
 
         row = []
         r_uv = []
+        spring_edges = {}
+        if i < 6:
+            for side, width in ((-1, w_left + 0.6 * grotto_skirt_blend), (1, w_right + 2.6 * grotto_skirt_blend)):
+                edge, _ = bank_offset(sample, side * 0.98, side * 0.98 * width, 0.)
+                spring_edges[side] = abs(edge)
         v_arc = s_m * uv_inv_scale
         for j, (frac_w, extra_m, is_interior, is_skirt) in enumerate(cross_profile):
             w_raw_side = (w_right + 2.6 * grotto_skirt_blend) if frac_w >= 0.0 else (w_left + 0.6 * grotto_skirt_blend)
@@ -551,15 +595,19 @@ def build_stream_ribbon(
             elif extra_m < 0.0:
                 extra_eff = extra_m + (-2.5 - extra_m) * grotto_skirt_blend
 
-            lat_off = frac_w * w_side + extra_eff
-            vx_w = wx + rx * lat_off
-            vy_w = wy + ry * lat_off
-            r_uv.append((lat_off * uv_inv_scale, v_arc))
+            # Keep the interior rails inside the solved shoreline at the
+            # rapidly contracting springhead mouth.
+            if spring_edges and abs(frac_w) < 0.98:
+                w_side = min(w_side, spring_edges[1 if frac_w >= 0. else -1])
+            lat_off, shift = bank_offset(sample, frac_w, frac_w * w_side + extra_eff, extra_eff)
+            vx_w = wx + rx * lat_off + sample['tx'] * shift
+            vy_w = wy + ry * lat_off + sample['ty'] * shift
+            r_uv.append((lat_off * uv_inv_scale, v_arc + shift * uv_inv_scale))
 
-            # Coplanar 4.000 m leveling and smooth -0.22 m submersion underneath flared SM_NaturalPool_01
-            pr_v = pool_norm_radius(vx_w, vy_w, pool_cfg)
-            v_level_w = 1.0 - smoothstep_f(1.05, 1.50, pr_v)
-            vz_surf = wz * (1.0 - v_level_w) + pool_water_z * v_level_w
+            # At sharp bends the nearest projected station at the bank can
+            # differ from the centerline row. Use the terrain's exact field.
+            sdf = evaluate_pool_confluence_sdf(vx_w, vy_w, channel, pool_cfg, k_smin=k_smin)
+            vz_surf = sdf['water_z']
 
             dx_p = vx_w - px0
             dy_p = vy_w - py0
@@ -571,11 +619,7 @@ def build_stream_ribbon(
             skirt_drop = -0.15 if is_skirt else 0.0
             vz_w = vz_surf + pool_submerge + skirt_drop
 
-            # Approximate signed shoreline distance (negative = wet interior, positive = buried bank)
-            d_s_local = abs(lat_off) - (w_right if frac_w >= 0.0 else w_left)
-            d_p_local = (pr_v - 1.0) * float(pool_cfg.get("meanRadiusM", 65.5))
-            h_s = max(0.0, min(1.0, 0.5 + (d_p_local - d_s_local) / (2.0 * k_smin)))
-            d_water_est = d_p_local * (1.0 - h_s) + d_s_local * h_s - k_smin * h_s * (1.0 - h_s)
+            d_water_est = sdf['d_water']
 
             in_terrain_bounds = (-half_ext_m <= vx_w <= half_ext_m) and (-half_ext_m <= vy_w <= half_ext_m)
             tz = sample_terrain_m(terrain_grid, vx_w, vy_w, half_ext_m) if in_terrain_bounds else None
@@ -612,8 +656,7 @@ def build_stream_ribbon(
         row_uvs.append(r_uv)
 
     # Monotonic metric Wrap spline UVs:
-    #   U = across-channel signed offset in meters / 24.0 m
-    #   V = cumulative arc-length in meters / 24.0 m
+    #   U = signed lateral meters / tile scale; V = cumulative arc meters / tile scale.
     # Strictly monotonic across every ring and along the spline with zero sudden UV jumps or aspect pinching.
     n_rows = len(rows)
     for i in range(n_rows - 1):
@@ -843,7 +886,7 @@ def build_natural_pool(
     if channel is None:
         channel = evaluate_perturbed_channel(
             vars_cfg["streamWaypointsMeters"],
-            samples_per_seg=28,
+            samples_per_seg=BANK_SAMPLES_PER_SEG,
             pool_cfg=pool_cfg,
             seed=seed,
             r_ref_m=r_ref_m,
@@ -1051,7 +1094,7 @@ def build_natural_pool(
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Build v0.1.5 full-span ART-002 stream and flared pool FBX meshes.")
+    parser = argparse.ArgumentParser(description="Build v0.1.6 full-span ART-002 stream and flared pool FBX meshes.")
     parser.add_argument("--vars", default="ArtSource/Terrain/HomeValley.vars.json")
     parser.add_argument("--h16", default="Staging/Terrain/T_HomeValley_H16.png")
     parser.add_argument("--output-dir", default="Staging/Meshes/Water")
@@ -1066,7 +1109,7 @@ def main() -> int:
     trough_cfg = vars_cfg.get("streamTroughMeters", {})
     channel = evaluate_perturbed_channel(
         vars_cfg["streamWaypointsMeters"],
-        samples_per_seg=28,
+        samples_per_seg=BANK_SAMPLES_PER_SEG,
         pool_cfg=pool_cfg,
         seed=int(vars_cfg.get("seed", 20260101)),
         r_ref_m=float(trough_cfg.get("curvatureRefRadiusM", DEFAULT_CURVATURE_REF_RADIUS_M)),

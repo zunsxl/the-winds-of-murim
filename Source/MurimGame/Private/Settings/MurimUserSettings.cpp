@@ -6,10 +6,13 @@
 #include "Framework/Application/SlateApplication.h"
 #include "GameFramework/GameUserSettings.h"
 #include "GenericPlatform/GenericApplication.h"
+#include "HAL/FileManager.h"
 #include "HAL/IConsoleManager.h"
+#include "Misc/CommandLine.h"
 #include "Misc/ConfigCacheIni.h"
 #include "Misc/CoreDelegates.h"
-#include "Modules/ModuleManager.h"
+#include "Misc/Parse.h"
+#include "Misc/Paths.h"
 #include "RHI.h"
 #include "Scalability.h"
 #include "Widgets/SWindow.h"
@@ -56,12 +59,6 @@ namespace
 		}
 	}
 
-	bool ProbeUpscalerModule(const TCHAR* ModuleName)
-	{
-		FModuleManager& ModMgr = FModuleManager::Get();
-		return ModMgr.IsModuleLoaded(ModuleName) || ModMgr.ModuleExists(ModuleName);
-	}
-
 	struct FEnumConfigSpec
 	{
 		const TCHAR* Key;
@@ -73,6 +70,48 @@ namespace
 
 	const TCHAR* const GPresetNames[] = {TEXT("Medium"), TEXT("High"), TEXT("Epic"), TEXT("Cinematic")};
 	const TCHAR* const GUpscalerNames[] = {TEXT("TSR"), TEXT("DLSS"), TEXT("DLAA"), TEXT("FSR"), TEXT("XeSS")};
+
+	const TCHAR* GetUpscalerModeDisplayName(EMurimUpscalerMode Mode)
+	{
+		const int32 Idx = static_cast<int32>(Mode);
+		if (Idx >= 0 && Idx < UE_ARRAY_COUNT(GUpscalerNames))
+		{
+			return GUpscalerNames[Idx];
+		}
+		return TEXT("Unknown");
+	}
+
+#if !UE_BUILD_SHIPPING
+	struct FPlaytestIniState
+	{
+		bool bActive = false;
+		FString RelativePath;
+		FString ResolvedPath;
+		FString SavedEngineIniPath;
+		bool bHasSavedEngineIniPath = false;
+	};
+
+	FPlaytestIniState& GetPlaytestIniState()
+	{
+		static FPlaytestIniState State;
+		return State;
+	}
+
+	bool ContainsOnlySafeIniPathChars(const FString& InStr)
+	{
+		for (TCHAR Ch : InStr)
+		{
+			const bool bAlphaNum = (Ch >= TEXT('a') && Ch <= TEXT('z'))
+				|| (Ch >= TEXT('A') && Ch <= TEXT('Z'))
+				|| (Ch >= TEXT('0') && Ch <= TEXT('9'));
+			if (!bAlphaNum && Ch != TEXT('/') && Ch != TEXT('_') && Ch != TEXT('-') && Ch != TEXT('.'))
+			{
+				return false;
+			}
+		}
+		return !InStr.IsEmpty();
+	}
+#endif
 
 	void NormalizeEnumConfigKey(const FString& IniPath, const FEnumConfigSpec& Spec)
 	{
@@ -97,6 +136,15 @@ namespace
 		int32 ParsedInt = -1;
 		const int32 MaxIdx = Spec.MinIdx + Spec.Count - 1;
 		const bool bOk = LexTryParseString(ParsedInt, *Raw) && ParsedInt >= Spec.MinIdx && ParsedInt <= MaxIdx;
+		if (!bOk)
+		{
+			UE_LOG(
+				LogMurimGame,
+				Warning,
+				TEXT("Setting '%s' had unsupported config value; falling back to '%s'."),
+				Spec.Key,
+				Spec.Names[Spec.DefaultIdx - Spec.MinIdx]);
+		}
 		const int32 ResolvedSlot = bOk ? (ParsedInt - Spec.MinIdx) : (Spec.DefaultIdx - Spec.MinIdx);
 		GConfig->SetString(Section, Spec.Key, Spec.Names[ResolvedSlot], IniPath);
 	}
@@ -120,6 +168,11 @@ void UMurimUserSettings::SanitizeSettings()
 	if (RawUpscaler < 0 || RawUpscaler > static_cast<int32>(EMurimUpscalerMode::XeSS)
 		|| !IsUpscalerModeSupported(UpscalerMode))
 	{
+		UE_LOG(
+			LogMurimGame,
+			Warning,
+			TEXT("Setting 'UpscalerMode' requested unsupported mode '%s'; falling back to 'TSR'."),
+			GetUpscalerModeDisplayName(UpscalerMode));
 		UpscalerMode = EMurimUpscalerMode::TSR;
 	}
 
@@ -127,9 +180,7 @@ void UMurimUserSettings::SanitizeSettings()
 	{
 		RenderScalePct = 100.0f;
 	}
-	RenderScalePct = (UpscalerMode == EMurimUpscalerMode::DLAA)
-		? 100.0f
-		: FMath::Clamp(RenderScalePct, 50.0f, 100.0f);
+	RenderScalePct = FMath::Clamp(RenderScalePct, 50.0f, 100.0f);
 
 	if (!FMath::IsFinite(UpscalerSharpness))
 	{
@@ -155,7 +206,11 @@ void UMurimUserSettings::LoadFromConfig(const FString& ConfigIniOverride)
 	const FString IniPath = ResolveConfigIniPath(ConfigIniOverride);
 	if (GConfig)
 	{
-		if (!ConfigIniOverride.IsEmpty())
+		bool bShouldUnload = !ConfigIniOverride.IsEmpty();
+#if !UE_BUILD_SHIPPING
+		bShouldUnload = bShouldUnload || IsPlaytestIniIsolated();
+#endif
+		if (bShouldUnload)
 		{
 			GConfig->UnloadFile(IniPath);
 		}
@@ -180,38 +235,97 @@ void UMurimUserSettings::SaveToConfig(const FString& ConfigIniOverride)
 	}
 }
 
+namespace
+{
+	void ResolveLaunchDisplayCapabilities(
+		const TArray<FIntPoint>& AvailableResolutionsOverride,
+		const FIntPoint& NativeResolutionOverride,
+		TArray<FIntPoint>& OutAvailable,
+		FIntPoint& OutNative)
+	{
+		OutNative = NativeResolutionOverride;
+		if (AvailableResolutionsOverride.Num() > 0)
+		{
+			OutAvailable = AvailableResolutionsOverride;
+			if (OutNative.X <= 0 || OutNative.Y <= 0)
+			{
+				OutNative = OutAvailable.Last();
+			}
+			return;
+		}
+		UMurimUserSettings::QueryDisplayCapabilities(OutAvailable, OutNative);
+		if (NativeResolutionOverride.X > 0 && NativeResolutionOverride.Y > 0)
+		{
+			OutNative = NativeResolutionOverride;
+		}
+	}
+
+#if !UE_BUILD_SHIPPING
+	bool ApplyPlaytestCliResolutionOverride(
+		const FString& IniPath,
+		EMurimWindowModeOption& InOutWindowMode,
+		int32& InOutWidth,
+		int32& InOutHeight)
+	{
+		FString SavedWindowMode;
+		const bool bHasSavedWindowMode = GConfig && GConfig->GetString(
+			TEXT("/Script/MurimGame.MurimUserSettings"), TEXT("WindowMode"), SavedWindowMode, IniPath);
+		const bool bCliWindowed = FParse::Param(FCommandLine::Get(), TEXT("Windowed"));
+		int32 CliResX = 0;
+		int32 CliResY = 0;
+		const bool bHasCliRes = FParse::Value(FCommandLine::Get(), TEXT("ResX="), CliResX)
+			&& FParse::Value(FCommandLine::Get(), TEXT("ResY="), CliResY)
+			&& CliResX > 0 && CliResY > 0;
+		if (bHasSavedWindowMode || (!bCliWindowed && !bHasCliRes))
+		{
+			return InOutWindowMode == EMurimWindowModeOption::Windowed;
+		}
+		if (bCliWindowed)
+		{
+			InOutWindowMode = EMurimWindowModeOption::Windowed;
+		}
+		if (bHasCliRes)
+		{
+			const FIntPoint Clamped = UMurimUserSettings::ClampWindowResolution(FIntPoint(CliResX, CliResY));
+			InOutWidth = Clamped.X;
+			InOutHeight = Clamped.Y;
+			return true;
+		}
+		return false;
+	}
+#endif
+}
+
 bool UMurimUserSettings::ValidateAndApplyOnLaunch(
 	const TArray<FIntPoint>& AvailableResolutionsOverride,
 	const FIntPoint& NativeResolutionOverride,
 	const FString& ConfigIniOverride)
 {
+#if !UE_BUILD_SHIPPING
+	if (ConfigIniOverride.IsEmpty() && !IsPlaytestIniIsolated())
+	{
+		ConfigurePlaytestIniFromCommandLine();
+	}
+#endif
 	LoadFromConfig(ConfigIniOverride);
 	bDidFallbackToNativeBorderless = false;
 
+	bool bBypassDesktopCapForPlaytest = false;
+#if !UE_BUILD_SHIPPING
+	if (ConfigIniOverride.IsEmpty() && IsPlaytestIniIsolated())
+	{
+		bBypassDesktopCapForPlaytest = ApplyPlaytestCliResolutionOverride(
+			ResolveConfigIniPath(ConfigIniOverride), WindowMode, ResolutionWidth, ResolutionHeight);
+	}
+#endif
+
 	TArray<FIntPoint> Available;
-	FIntPoint Native = NativeResolutionOverride;
-	if (AvailableResolutionsOverride.Num() > 0)
-	{
-		Available = AvailableResolutionsOverride;
-		if (Native.X <= 0 || Native.Y <= 0)
-		{
-			Native = Available.Last();
-		}
-	}
-	else
-	{
-		QueryDisplayCapabilities(Available, Native);
-		if (NativeResolutionOverride.X > 0 && NativeResolutionOverride.Y > 0)
-		{
-			Native = NativeResolutionOverride;
-		}
-	}
+	FIntPoint Native;
+	ResolveLaunchDisplayCapabilities(AvailableResolutionsOverride, NativeResolutionOverride, Available, Native);
 
 	const FIntPoint Requested(ResolutionWidth, ResolutionHeight);
-	const bool bNeedCheck = (WindowMode != EMurimWindowModeOption::BorderlessWindowed);
-	const bool bValidSize = IsSupportedDesktopAspect(Requested);
-
-	if (!bValidSize || (bNeedCheck && !IsResolutionSupported(Requested, Available, Native)))
+	const bool bNeedCheck = (WindowMode != EMurimWindowModeOption::BorderlessWindowed) && !bBypassDesktopCapForPlaytest;
+	if (!IsSupportedDesktopAspect(Requested) || (bNeedCheck && !IsResolutionSupported(Requested, Available, Native)))
 	{
 		UE_LOG(
 			LogMurimGame,
@@ -498,40 +612,18 @@ TArray<FIntPoint> UMurimUserSettings::BuildSupported16x9Resolutions(
 
 TArray<EMurimUpscalerMode> UMurimUserSettings::QueryAvailableUpscalerModes()
 {
-	TArray<EMurimUpscalerMode> Modes;
-	Modes.Add(EMurimUpscalerMode::TSR);
-	if (ProbeUpscalerModule(TEXT("DLSS")))
-	{
-		Modes.Add(EMurimUpscalerMode::DLSS);
-		Modes.Add(EMurimUpscalerMode::DLAA);
-	}
-	if (ProbeUpscalerModule(TEXT("FFXFSR3")) || ProbeUpscalerModule(TEXT("FSR2")))
-	{
-		Modes.Add(EMurimUpscalerMode::FSR);
-	}
-	if (ProbeUpscalerModule(TEXT("XeSSPlugin")) || ProbeUpscalerModule(TEXT("XeSS")))
-	{
-		Modes.Add(EMurimUpscalerMode::XeSS);
-	}
-	return Modes;
+	// C-P2-1: Advertise only upscaler renderers vetted and wired into ApplyGraphicsToEngine().
+	return {EMurimUpscalerMode::TSR};
 }
 
 bool UMurimUserSettings::IsUpscalerModeSupported(EMurimUpscalerMode Mode)
 {
-	switch (Mode)
-	{
-		case EMurimUpscalerMode::TSR:
-			return true;
-		case EMurimUpscalerMode::DLSS:
-		case EMurimUpscalerMode::DLAA:
-			return ProbeUpscalerModule(TEXT("DLSS"));
-		case EMurimUpscalerMode::FSR:
-			return ProbeUpscalerModule(TEXT("FFXFSR3")) || ProbeUpscalerModule(TEXT("FSR2"));
-		case EMurimUpscalerMode::XeSS:
-			return ProbeUpscalerModule(TEXT("XeSSPlugin")) || ProbeUpscalerModule(TEXT("XeSS"));
-		default:
-			return false;
-	}
+	return Mode == EMurimUpscalerMode::TSR;
+}
+
+FString UMurimUserSettings::GetActiveUpscalerRendererName()
+{
+	return TEXT("TSR");
 }
 
 bool UMurimUserSettings::IsResolutionSupported(
@@ -568,7 +660,18 @@ void UMurimUserSettings::ApplyToEngineViewport()
 		EngineSettings->SetScreenResolution(FIntPoint(ResolutionWidth, ResolutionHeight));
 		EngineSettings->SetFullscreenMode(ToEngineWindowMode(WindowMode));
 		EngineSettings->SetVSyncEnabled(bVSyncEnabled);
-		EngineSettings->ApplySettings(false);
+#if !UE_BUILD_SHIPPING
+		if (IsPlaytestIniIsolated())
+		{
+			// Apply viewport/VSync without writing to host GameUserSettings.ini.
+			EngineSettings->ApplyResolutionSettings(false);
+			EngineSettings->ApplyNonResolutionSettings();
+		}
+		else
+#endif
+		{
+			EngineSettings->ApplySettings(false);
+		}
 	}
 }
 
@@ -576,9 +679,7 @@ void UMurimUserSettings::ApplyGraphicsToEngine()
 {
 	SanitizeSettings();
 	const int32 QualityLevel = FMath::Clamp(static_cast<int32>(GraphicsQualityPreset), 1, 4);
-	const float EffectiveScale = (UpscalerMode == EMurimUpscalerMode::DLAA)
-		? 100.0f
-		: FMath::Clamp(RenderScalePct, 50.0f, 100.0f);
+	const float EffectiveScale = FMath::Clamp(RenderScalePct, 50.0f, 100.0f);
 
 	Scalability::FQualityLevels Levels = Scalability::GetQualityLevels();
 	Levels.SetFromSingleQualityLevel(QualityLevel);
@@ -587,13 +688,161 @@ void UMurimUserSettings::ApplyGraphicsToEngine()
 
 	SetTypedFloatCVar(TEXT("r.ScreenPercentage"), EffectiveScale);
 	SetTypedFloatCVar(TEXT("r.Tonemapper.Sharpen"), UpscalerSharpness);
-	if (UpscalerMode == EMurimUpscalerMode::TSR)
-	{
-		SetTypedIntCVar(TEXT("r.AntiAliasingMethod"), 4);
-	}
+	SetTypedIntCVar(TEXT("r.AntiAliasingMethod"), 4);
 }
 
 FString UMurimUserSettings::ResolveConfigIniPath(const FString& ConfigIniOverride) const
 {
-	return ConfigIniOverride.IsEmpty() ? GGameUserSettingsIni : ConfigIniOverride;
+	if (!ConfigIniOverride.IsEmpty())
+	{
+		return ConfigIniOverride;
+	}
+#if !UE_BUILD_SHIPPING
+	const FPlaytestIniState& State = GetPlaytestIniState();
+	if (State.bActive && !State.ResolvedPath.IsEmpty())
+	{
+		return State.ResolvedPath;
+	}
+#endif
+	return GGameUserSettingsIni;
 }
+
+#if !UE_BUILD_SHIPPING
+bool UMurimUserSettings::ValidatePlaytestIniRelativePath(const FString& RawRelativePath, FString& OutResolvedPath)
+{
+	OutResolvedPath.Reset();
+	FString Normalized = RawRelativePath.TrimStartAndEnd();
+	Normalized.ReplaceInline(TEXT("\\"), TEXT("/"));
+	if (!ContainsOnlySafeIniPathChars(Normalized))
+	{
+		return false;
+	}
+	if (Normalized.StartsWith(TEXT("/")) || Normalized.Contains(TEXT(":")))
+	{
+		return false;
+	}
+	if (!Normalized.StartsWith(TEXT("Saved/Playtest/"), ESearchCase::CaseSensitive)
+		|| !Normalized.EndsWith(TEXT(".ini"), ESearchCase::IgnoreCase))
+	{
+		return false;
+	}
+	if (Normalized.Contains(TEXT("..")))
+	{
+		return false;
+	}
+
+	TArray<FString> Segments;
+	Normalized.ParseIntoArray(Segments, TEXT("/"), false);
+	if (Segments.Num() < 3)
+	{
+		return false;
+	}
+	for (const FString& Segment : Segments)
+	{
+		if (Segment.IsEmpty() || Segment == TEXT(".") || Segment == TEXT(".."))
+		{
+			return false;
+		}
+	}
+
+	const FString PlaytestRoot = FPaths::ConvertRelativePathToFull(
+		FPaths::Combine(FPaths::ProjectDir(), TEXT("Saved/Playtest")));
+	const FString FullTarget = FPaths::ConvertRelativePathToFull(
+		FPaths::Combine(FPaths::ProjectDir(), Normalized));
+	const FString NormalizedRoot = PlaytestRoot.EndsWith(TEXT("/")) ? PlaytestRoot : (PlaytestRoot + TEXT("/"));
+	if (!FullTarget.StartsWith(NormalizedRoot, ESearchCase::CaseSensitive))
+	{
+		return false;
+	}
+
+	OutResolvedPath = FullTarget;
+	return true;
+}
+
+bool UMurimUserSettings::ConfigurePlaytestIniFromCommandLine(const TCHAR* CmdLine)
+{
+	const TCHAR* EffectiveCmdLine = CmdLine ? CmdLine : FCommandLine::Get();
+	FString RawPlaytestIni;
+	if (!FParse::Value(EffectiveCmdLine, TEXT("MurimPlaytestIni="), RawPlaytestIni))
+	{
+		return false;
+	}
+
+	FString ResolvedPath;
+	if (!ValidatePlaytestIniRelativePath(RawPlaytestIni, ResolvedPath))
+	{
+		UE_LOG(
+			LogMurimGame,
+			Warning,
+			TEXT("Rejected invalid -MurimPlaytestIni argument; path must stay inside Saved/Playtest/ and end with .ini."));
+		return false;
+	}
+
+	FPlaytestIniState& State = GetPlaytestIniState();
+	if (!State.bHasSavedEngineIniPath)
+	{
+		State.SavedEngineIniPath = GGameUserSettingsIni;
+		State.bHasSavedEngineIniPath = true;
+	}
+
+	FString CleanRelative = RawPlaytestIni.TrimStartAndEnd();
+	CleanRelative.ReplaceInline(TEXT("\\"), TEXT("/"));
+	State.bActive = true;
+	State.RelativePath = CleanRelative;
+	State.ResolvedPath = ResolvedPath;
+
+	IFileManager::Get().MakeDirectory(*FPaths::GetPath(ResolvedPath), true);
+	GGameUserSettingsIni = ResolvedPath;
+	if (GConfig)
+	{
+		GConfig->UnloadFile(ResolvedPath);
+		GConfig->LoadFile(ResolvedPath);
+	}
+	return true;
+}
+
+void UMurimUserSettings::SetPlaytestIniOverrideForTest(const FString& ResolvedIniPath)
+{
+	FPlaytestIniState& State = GetPlaytestIniState();
+	if (!State.bHasSavedEngineIniPath)
+	{
+		State.SavedEngineIniPath = GGameUserSettingsIni;
+		State.bHasSavedEngineIniPath = true;
+	}
+	State.bActive = true;
+	State.RelativePath = TEXT("Saved/Playtest/TestOverride.ini");
+	State.ResolvedPath = ResolvedIniPath;
+	if (!ResolvedIniPath.IsEmpty())
+	{
+		IFileManager::Get().MakeDirectory(*FPaths::GetPath(ResolvedIniPath), true);
+		GGameUserSettingsIni = ResolvedIniPath;
+	}
+}
+
+void UMurimUserSettings::ClearPlaytestIniOverrideForTest()
+{
+	FPlaytestIniState& State = GetPlaytestIniState();
+	State.bActive = false;
+	State.RelativePath.Reset();
+	if (!State.ResolvedPath.IsEmpty() && GConfig)
+	{
+		GConfig->UnloadFile(State.ResolvedPath);
+	}
+	State.ResolvedPath.Reset();
+	if (State.bHasSavedEngineIniPath)
+	{
+		GGameUserSettingsIni = State.SavedEngineIniPath;
+	}
+}
+
+bool UMurimUserSettings::IsPlaytestIniIsolated()
+{
+	const FPlaytestIniState& State = GetPlaytestIniState();
+	return State.bActive && !State.ResolvedPath.IsEmpty();
+}
+
+FString UMurimUserSettings::GetPlaytestIniRelativePath()
+{
+	return GetPlaytestIniState().RelativePath;
+}
+#endif

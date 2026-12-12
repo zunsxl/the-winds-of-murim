@@ -106,6 +106,34 @@ public:
 	void SetUiHookHandler(FMurimPlaytestUiHook InHandler);
 	void ClearUiHookHandler();
 
+	struct FMurimPerfSummary
+	{
+		int32 FrameCount = 0;
+		int32 ValidFrameSampleCount = 0;
+		int32 ValidGpuSampleCount = 0;
+		int32 ViewportWidth = 0;
+		int32 ViewportHeight = 0;
+		int32 BackbufferWidth = 0;
+		int32 BackbufferHeight = 0;
+		double ScreenPercentageActual = 100.0;
+		FString ActiveUpscalerRenderer;
+		double MeanFrameMs = 0.0;
+		double P95FrameMs = 0.0;
+		double PeakFrameMs = 0.0;
+		double MeanGameThreadMs = 0.0;
+		double MeanRenderThreadMs = 0.0;
+		double MeanGpuMs = 0.0;
+		int32 PeakDrawCalls = 0;
+		double AssetVramMiB = 0.0;
+		double PeakTextureVramMiB = 0.0;
+		double PeakRenderTargetMiB = 0.0;
+		double NaniteStreamingPoolMiB = 0.0;
+		double RvtPoolAllocatedMiB = 0.0;
+		double StaticMeshGeometryMiB = 0.0;
+		double ResidencyOverlapExcludedMiB = 0.0;
+		double TotalReportedAssetResidencyMiB = 0.0;
+	};
+
 	bool HasForcedSeed() const { return bHasForcedSeed; }
 	uint64 GetForcedSeed() const { return ForcedSeed; }
 	bool IsScriptRunning() const { return bScriptRunning; }
@@ -124,6 +152,8 @@ private:
 	void AdvanceScript(float DeltaTime);
 	void RecordPerfSample(float DeltaTime);
 	void ExecuteCurrentStep();
+	bool ShouldWaitBeforeStep(const FMurimPlaytestStep& Step);
+	bool ConsumeWaitStep(const FMurimPlaytestStep& Step);
 	bool DispatchStep(const FMurimPlaytestStep& Step);
 	bool DispatchSessionStep(const FMurimPlaytestStep& Step, AMurimGameMode* GM);
 	bool DispatchClockStep(const FMurimPlaytestStep& Step, UMurimTimeWeatherSubsystem* TW);
@@ -134,6 +164,9 @@ private:
 	bool DispatchAssertStep(const FMurimPlaytestStep& Step, AMurimGameMode* GM, AMurimCameraRig* Rig, UMurimTimeWeatherSubsystem* TW);
 	bool DispatchVfxAssertStep(const FMurimPlaytestStep& Step, const UMurimTimeWeatherSubsystem* TW);
 	bool DispatchArtifactStep(const FMurimPlaytestStep& Step);
+	bool TriggerCaptureToPath(const FString& OutPath, const FString& FailureTag);
+	bool HandleCaptureMotionPair(const FMurimPlaytestStep& Step, const FString& OutDir, const FString& SafeName);
+	void HandleSampleTelemetry(const FMurimPlaytestStep& Step);
 	bool UpdateScreenshotWait();
 	bool RequestPlaytestScreenshot(const FString& OutPath);
 	void HandleScreenshotCaptured(int32 InWidth, int32 InHeight, const TArray<FColor>& InBitmap);
@@ -154,6 +187,8 @@ private:
 	static constexpr int32 InitialWarmupFrames = 15;
 	static constexpr int32 MinPostOverrideCaptureFrames = 6;
 	static constexpr int32 MinPostCaptureWaitFrames = 4;
+	static constexpr int32 MaxResolutionSettleFrames = 120;
+	static constexpr int32 MinConsecutiveSettledFrames = 2;
 	static constexpr int32 MaxScreenshotWaitFrames = 180;
 	static constexpr int32 DeterministicCaptureSeed = 1337;
 
@@ -165,6 +200,15 @@ private:
 	bool bCaptureDeterminismInitialized = false;
 	uint64 ForcedSeed = 20260101ULL;
 	FString PlaytestOutDirRel = TEXT("PlaytestCaptures");
+	FString ScriptCheckId;
+
+	int32 ExpectedCaptureWidth = 1920;
+	int32 ExpectedCaptureHeight = 1080;
+	int32 ResolutionSettleWaitFrames = 0;
+	int32 ConsecutiveSettledFrames = 0;
+	FIntPoint LastObservedViewportSize = FIntPoint::ZeroValue;
+	FIntPoint LastObservedBackbufferSize = FIntPoint::ZeroValue;
+	bool bOffscreenSceneFallbackForCapture = false;
 
 	bool bScriptRunning = false;
 	bool bScriptPassed = true;
@@ -181,24 +225,50 @@ private:
 		double PeakFrameMs = 0.0;
 		int32 PeakDrawCalls = 0;
 		int32 FrameCount = 0;
+		int32 ValidFrameSampleCount = 0;
+		int32 ValidGpuSampleCount = 0;
+		double PeakTextureVramMiB = 0.0;
+		double PeakNonStreamingVramMiB = 0.0;
+		double PeakRenderTargetMiB = 0.0;
 		double FrameMsSamples[MaxPerfSamples] = {};
 		int32 StoredSampleCount = 0;
 		int32 SampleWriteIndex = 0;
 	};
-	struct FMurimPerfSummary
+	struct FMurimPerfWindowRecord
 	{
-		int32 FrameCount = 0;
-		double MeanFrameMs = 0.0;
-		double P95FrameMs = 0.0;
-		double PeakFrameMs = 0.0;
-		double MeanGameThreadMs = 0.0;
-		double MeanRenderThreadMs = 0.0;
-		double MeanGpuMs = 0.0;
-		int32 PeakDrawCalls = 0;
-		double AssetVramMiB = 0.0;
+		FString Name;
+		int32 Season = 0;
+		int32 Weather = 0;
+		double ArmLengthCm = 9500.0;
+		FMurimPerfSummary Summary;
 	};
+	struct FMurimResidencySnapshot
+	{
+		double RvtPoolAllocatedMiB = 0.0;
+		double RenderTargetStatsMiB = 0.0;
+		double NaniteStreamingPoolMiB = 0.0;
+		double StaticMeshGeometryMiB = 0.0;
+		double ResidencyOverlapExcludedMiB = 0.0;
+	};
+	FMurimResidencySnapshot QueryEngineResidencySnapshot(double PeakNonStreamingMiB, double PeakRtMiB) const;
+	FMurimPerfSummary BuildPerfSummaryFromAccum(const FMurimPerfAccum& InAccum, int32 OverrideRtFrames = -1, double OverrideRtSec = -1.0) const;
 	FMurimPerfSummary BuildPerfSummary() const;
+	void BeginPerfWindow(const FString& WindowName);
+	void EndPerfWindow();
+	void QueryCurrentRenderDimensions(FIntPoint& OutViewport, FIntPoint& OutBackbuffer, double& OutScreenPct) const;
+	bool EnsureCaptureResolutionSettled();
+	bool CaptureSceneAndUiOffscreenToPng(const FString& OutPath, int32 TargetW, int32 TargetH);
+	bool CaptureUiWidgetOffscreenToPng(const FString& OutPath, int32 TargetW, int32 TargetH);
+	bool WriteCaptureMetaSidecar(const FString& PngPath, int32 ExpectedW, int32 ExpectedH, bool bOffscreenUiOnly) const;
+
 	FMurimPerfAccum PerfAccum;
+	bool bActivePerfWindow = false;
+	FString ActivePerfWindowName;
+	int32 ActiveWindowStartRtFrames = 0;
+	double ActiveWindowStartRtSec = 0.0;
+	FMurimPerfAccum ActiveWindowAccum;
+	TArray<FMurimPerfWindowRecord> RecordedPerfWindows;
+	mutable double CachedRvtPoolAllocatedMiB = 0.0;
 
 	bool bWaitingForScreenshot = false;
 	bool bScreenshotCallbackCompleted = false;

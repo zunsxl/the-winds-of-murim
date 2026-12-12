@@ -437,6 +437,36 @@ def evaluate_perturbed_channel(
     return out
 
 
+BANK_KAPPA_THRESHOLD = 0.0045
+BANK_SAMPLES_PER_SEG = 28
+
+
+def classify_bank_curvature_frames(
+    channel_samples: Sequence[Mapping[str, float]], kappa_cut_thresh: float = BANK_KAPPA_THRESHOLD,
+) -> List[dict]:
+    """Annotate evaluate_perturbed_channel stations without mutating the shared plan.
+
+    R=(-ty,tx); dot(dT/ds,R)>0 makes R the *inside*. Shelf coordinates
+    are (metres inward from the submerged shoulder, depth in metres).
+    The slope is the nominal dry-bank rise/run angle before terrain blending.
+    """
+    if not math.isfinite(kappa_cut_thresh) or kappa_cut_thresh <= 0:
+        raise ValueError("Expected a finite positive curvature threshold")
+    frames = []
+    for station in channel_samples:
+        k = station["kappa"]
+        cut = -1 if k >= kappa_cut_thresh else 1 if k <= -kappa_cut_thresh else 0
+        outer = station["w_left" if cut < 0 else "w_right"]
+        inner = station["w_right" if cut < 0 else "w_left"]
+        width = _clamp(0.58 * inner - 0.65, 2.5, 6.5) if cut else 0.0
+        profile = ((0.0, 0.18), (width, 0.55)) if cut else ()
+        rise = 1.95 + 0.40 * abs(station["kappa_norm"]) if cut else 1.95
+        slope = math.degrees(math.atan2(rise, _clamp(0.85 * outer, 5.5, 16.0)))
+        frames.append(dict(station, cut_side=cut, point_bar_side=-cut, shelf_width_m=width,
+                           shelf_profile_m=profile, outer_slope_deg=slope))
+    return frames
+
+
 def poly_smin(d_p: float, d_s: float, k_smin: float = DEFAULT_KS_MIN_M) -> float:
     """C1-continuous quadratic polynomial smooth-minimum over signed distances (k_smin = 22.0 m).
 

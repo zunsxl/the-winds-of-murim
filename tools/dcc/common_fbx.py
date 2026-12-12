@@ -178,7 +178,7 @@ def classify_material_slot_mode(mat_name: str, slot_idx: int, total_slots: int) 
 def clamp_uv_layer(
     mesh: bpy.types.Mesh,
     layer_name: str,
-    eps: float = 0.001,
+    eps: float = 0.002,
     clamp_slots: Optional[Set[int]] = None,
 ) -> None:
     """Clamp UV coordinates strictly to [eps, 1-eps] on all faces or only faces in ``clamp_slots``."""
@@ -355,6 +355,50 @@ def compute_wrap_uv_metrics(
     return (weighted_median(td_samples), weighted_median(aniso_samples))
 
 
+def trim_interior_cards(bm, tag_layer, name):
+    """Remove whole overlapping leaf islands, never isolated triangles or bark.
+
+    Use actual card area (masked pass workload), not card count. Prefer groups
+    with crowded centres while keeping the crown envelope and tip silhouettes.
+    """
+    bm.faces.index_update()
+    seen = set()
+    cards = []
+    for root in bm.faces:
+        if root[tag_layer] != 1 or root.index in seen:
+            continue
+        pending, faces = [root], []
+        while pending:
+            f = pending.pop()
+            if f.index in seen or f[tag_layer] != 1:
+                continue
+            seen.add(f.index)
+            faces.append(f)
+            pending.extend(n for e in f.edges for n in e.link_faces)
+        center = sum((f.calc_center_median() for f in faces), Vector()) / len(faces)
+        cards.append((center, sum(f.calc_area() for f in faces), faces))
+
+    total = sum(area for _, area, _ in cards)
+    origin = sum((p for p, _, _ in cards), Vector()) / len(cards)
+    radius = max((p - origin).length for p, _, _ in cards)
+
+    def crowding(card):
+        p, area, _ = card
+        neighbours = sum(max(0., 1. - (p-q).length_squared / (area + a)) for q, a, _ in cards)
+        return neighbours * (1. - 0.85 * (p-origin).length / radius)
+
+    removed, discard = 0., []
+    for _, area, faces in sorted(cards, key=crowding, reverse=True):
+        if removed + area <= 0.12 * total:
+            discard.extend(faces)
+            removed += area
+        if removed >= 0.11 * total:
+            break
+    assert 0.10 <= removed / total <= 0.12, f'{name}: cannot trim whole cards within contract'
+    bmesh.ops.delete(bm, geom=discard, context='FACES')
+    print(f'[PE-04] {name}: interior masked area -{100 * removed / total:.2f}% ({removed:.2f}/{total:.2f} m2)')
+
+
 def triangulate_bmesh(bm: bmesh.types.BMesh) -> None:
     bmesh.ops.triangulate(bm, faces=bm.faces[:], quad_method="BEAUTY", ngon_method="BEAUTY")
 
@@ -381,7 +425,7 @@ def finalize_render_mesh(
       - ``material_slots``: Sequence of 1..N slot material names (e.g. ``["MI_Bark_Wrap", "MI_Foliage_Clamp"]``).
         When supplied, faces map from ``RegionTag`` (via ``tag_to_slot`` or direct clamped index) to ``material_index``.
       - ``wrap_slots``: Optional indices of Wrap slots whose UV0 stays unconfined; all other slots are clamped
-        to ``[0.001, 0.999]``. If omitted in multi-slot mode, auto-detected via ``classify_material_slot_mode``.
+        to ``[0.002, 0.998]``. If omitted in multi-slot mode, auto-detected via ``classify_material_slot_mode``.
       - ``uv1_mode``: ``"none"`` (default under dynamic lighting — no dummy LightmapUV grid), ``"wind_pivot_ao"``,
         or ``"lightmap"`` (opt-in legacy static-lighting grid). Providing ``uv1_fn`` enables ``"wind_pivot_ao"``.
       - ``leaf_normal_fn``: Optional callback setting deterministic custom split normals per loop (LINT-ART-09).
@@ -447,6 +491,8 @@ def finalize_render_mesh(
         clamp_uv_layer(mesh, "UVMap", clamp_slots=clamp_slot_set if wrap_slot_set else None)
 
     eff_uv1_mode = "wind_pivot_ao" if (uv1_fn is not None and uv1_mode == "none") else uv1_mode.lower()
+    if color_attr_name == 'WindWeights' and eff_uv1_mode == 'none':
+        eff_uv1_mode = 'wind_pivot_ao'
     if eff_uv1_mode == "lightmap":
         build_lightmap_uv1(mesh)
     elif eff_uv1_mode in ("wind_pivot_ao", "custom"):
@@ -737,8 +783,12 @@ def add_tapered_tube(
             f[tag_layer] = tag_value
             if material_index is not None:
                 f.material_index = int(material_index)
+            # Unwrap end grain in the terminal ring frame. Reusing a single
+            # longitudinal coordinate collapses the entire cap to one texel.
             for loop in f.loops:
-                loop[uv_layer].uv = (cap_u, cap_v)
+                radial = loop.vert.co - top_center.co
+                loop[uv_layer].uv = (cap_u + radial.dot(n_vec) * uv_per_m,
+                                     cap_v + radial.dot(b_vec) * uv_per_m)
 
 
 def add_bark_tube(

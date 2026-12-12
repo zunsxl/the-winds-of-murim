@@ -14,9 +14,11 @@ from __future__ import annotations
 
 import argparse
 import base64
+import hashlib
 import json
 import mimetypes
 import os
+import re
 import sys
 import time
 import urllib.error
@@ -28,6 +30,9 @@ API_URL = "https://generativelanguage.googleapis.com/v1beta/interactions"
 API_REVISION = "2026-05-20"
 DEFAULT_MODEL = "gemini-nano-banana-3"
 FALLBACK_EXIT_CODE = 42
+DEFAULT_MANIFEST_REL = Path("ArtSource/NanoBanana_Manifest.json")
+MAX_MANIFEST_BYTES = 65536
+_SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
 DEFAULT_COOLDOWN_SECONDS = 900
 DEFAULT_TIMEOUT_SECONDS = 180
 MAX_REFERENCE_IMAGES = 14
@@ -370,16 +375,187 @@ def _parse_args(argv: list[str]) -> argparse.Namespace:
         action="store_true",
         help="Report API key detection (without revealing the key) and cooldown status, then exit.",
     )
+    parser.add_argument(
+        "--manifest",
+        type=Path,
+        default=DEFAULT_MANIFEST_REL,
+        help="Path to ArtSource/NanoBanana_Manifest.json for SHA-256 pinning and verification.",
+    )
+    parser.add_argument(
+        "--verify-manifest",
+        action="store_true",
+        help="Verify SHA-256 hashes of all accepted outputs recorded in NanoBanana_Manifest.json and exit.",
+    )
+    parser.add_argument(
+        "--force-regenerate",
+        action="store_true",
+        help="Bypass pinned manifest reuse and call the remote generator even when output SHA-256 matches.",
+    )
     return parser.parse_args(argv)
+
+
+def compute_sha256(path: Path) -> str:
+    """Compute lowercase hexadecimal SHA-256 digest for a file."""
+    hasher = hashlib.sha256()
+    with path.open("rb") as fh:
+        for chunk in iter(lambda: fh.read(65536), b""):
+            hasher.update(chunk)
+    return hasher.hexdigest()
+
+
+def _is_safe_repo_relpath(rel_str: str) -> bool:
+    norm = rel_str.replace("\\", "/").strip()
+    if not norm or norm.startswith("/") or ":" in norm or ".." in norm.split("/"):
+        return False
+    return True
+
+
+def _load_manifest_entries(manifest_path: Path) -> tuple[list[dict[str, str]], list[str]]:
+    if not manifest_path.is_file():
+        return [], [f"Manifest file not found: {manifest_path}"]
+    raw_bytes = manifest_path.read_bytes()
+    if len(raw_bytes) > MAX_MANIFEST_BYTES:
+        return [], [f"Manifest exceeds {MAX_MANIFEST_BYTES} bytes limit: {manifest_path}"]
+    try:
+        doc = json.loads(raw_bytes.decode("utf-8"))
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+        return [], [f"Invalid manifest JSON ({manifest_path}): {exc}"]
+
+    if not isinstance(doc, dict) or not isinstance(doc.get("schemaVersion"), int) or isinstance(doc.get("schemaVersion"), bool):
+        return [], [f"Manifest requires integer schemaVersion: {manifest_path}"]
+    if doc["schemaVersion"] != 1:
+        return [], [f"Unsupported manifest schemaVersion {doc['schemaVersion']} (expected 1)"]
+
+    entries: list[dict[str, str]] = []
+    raw_list = None
+    for key in ("outputs", "entries", "assets"):
+        if key in doc:
+            raw_list = doc.get(key)
+            break
+    if isinstance(raw_list, list):
+        for idx, item in enumerate(raw_list):
+            if not isinstance(item, dict):
+                return [], [f"Manifest entry #{idx} must be an object"]
+            rel = str(item.get("path") or item.get("output") or item.get("file") or "").strip()
+            sha = str(item.get("sha256") or "").strip().lower()
+            entries.append({"path": rel, "sha256": sha})
+    elif isinstance(raw_list, dict):
+        for rel_key, val in raw_list.items():
+            sha = str(val.get("sha256") if isinstance(val, dict) else val).strip().lower()
+            entries.append({"path": str(rel_key).strip(), "sha256": sha})
+    else:
+        return [], [f"Manifest missing outputs/entries/assets collection: {manifest_path}"]
+
+    return entries, []
+
+
+def verify_nano_banana_manifest(
+    manifest_path: Path,
+    repo_root: Path | None = None,
+    filter_output: Path | None = None,
+) -> tuple[bool, list[str]]:
+    """Verify recorded SHA-256 digests in NanoBanana_Manifest.json against files on disk."""
+    root = (repo_root or Path.cwd()).resolve()
+    entries, load_errors = _load_manifest_entries(manifest_path)
+    if load_errors:
+        return False, load_errors
+
+    filter_resolved = filter_output.resolve() if filter_output is not None else None
+    errors: list[str] = []
+    checked = 0
+    for entry in entries:
+        rel_str = entry["path"]
+        expected_sha = entry["sha256"]
+        if not _is_safe_repo_relpath(rel_str):
+            errors.append(f"Unsafe manifest path rejected: {rel_str!r}")
+            continue
+        if not _SHA256_RE.match(expected_sha):
+            errors.append(f"Invalid SHA-256 digest for {rel_str}: {expected_sha!r}")
+            continue
+        candidate = (root / rel_str).resolve()
+        try:
+            candidate.relative_to(root)
+        except ValueError:
+            errors.append(f"Manifest entry escapes repository root: {rel_str!r}")
+            continue
+        if filter_resolved is not None and candidate != filter_resolved:
+            continue
+        checked += 1
+        if not candidate.is_file():
+            errors.append(f"Missing manifest asset file: {rel_str}")
+            continue
+        actual_sha = compute_sha256(candidate)
+        if actual_sha != expected_sha:
+            errors.append(f"SHA-256 mismatch for {rel_str}: expected {expected_sha}, got {actual_sha}")
+
+    if filter_resolved is not None and checked == 0:
+        errors.append(f"Output path not pinned in manifest: {filter_output}")
+    return len(errors) == 0, errors
+
+
+def _lookup_pinned_output(manifest_path: Path, output_path: Path) -> str | None:
+    if not manifest_path.is_file():
+        return None
+    entries, errs = _load_manifest_entries(manifest_path)
+    if errs:
+        return None
+    root = Path.cwd().resolve()
+    target = output_path.resolve()
+    for entry in entries:
+        rel_str = entry["path"]
+        sha = entry["sha256"]
+        if _is_safe_repo_relpath(rel_str) and _SHA256_RE.match(sha):
+            if (root / rel_str).resolve() == target:
+                return sha
+    return None
 
 
 def main(argv: list[str] | None = None) -> int:
     args = _parse_args(argv if argv is not None else sys.argv[1:])
 
+    if args.verify_manifest:
+        ok, errs = verify_nano_banana_manifest(
+            args.manifest,
+            repo_root=Path.cwd(),
+            filter_output=Path(args.output) if args.output else None,
+        )
+        if ok:
+            _emit({"status": "ok", "manifest": str(args.manifest), "verified": True})
+            return 0
+        _emit({"status": "error", "manifest": str(args.manifest), "errors": errs}, stream=sys.stderr)
+        return 1
+
     if args.reset_cooldown:
         _clear_cooldown()
         _emit({"status": "ok", "cooldown_cleared": True})
         return 0
+
+    if args.output and not args.force_regenerate:
+        output_candidate = Path(args.output)
+        pinned_sha = _lookup_pinned_output(args.manifest, output_candidate)
+        if pinned_sha and output_candidate.is_file():
+            actual_sha = compute_sha256(output_candidate)
+            if actual_sha == pinned_sha:
+                _emit(
+                    {
+                        "status": "ok",
+                        "provider": "manifest-pinned",
+                        "output": str(output_candidate),
+                        "sha256": actual_sha,
+                    }
+                )
+                return 0
+            _emit(
+                {
+                    "status": "error",
+                    "reason": (
+                        f"Existing output {output_candidate} SHA-256 ({actual_sha}) does not match "
+                        f"pinned manifest SHA-256 ({pinned_sha}); pass --force-regenerate to overwrite."
+                    ),
+                },
+                stream=sys.stderr,
+            )
+            return 1
 
     api_key, key_source = _resolve_api_key()
     cooldown = _read_cooldown()
