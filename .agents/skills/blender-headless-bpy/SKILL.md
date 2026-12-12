@@ -57,7 +57,7 @@ Bundle UE5 collision hulls in the same FBX alongside the render mesh `SM_<Name>`
 ## 5. Mandatory Render Checkpoint & Verification (`Tier 2: Production`)
 
 Before exporting final FBXs or marking a DCC ticket complete:
-1. **Headless Blender Contact-Sheet Render (`Saved/Previews/`):** Render non-committed angled top-down (`45°`) and side-elevation previews (EEVEE/Cycles) of every mesh with its real albedo/alpha texture and inspect them side-by-side against locked `docs/references/vX.Y.Z/` Look-Dev boards. Confirm silhouette massing, card density, rock fracture, UV projection (no polar pinching), and outward/upward normal shading before committing.
+1. **Headless Blender Contact-Sheet Render (`Saved/Previews/`):** Render non-committed `1024×1024` OIDN-denoised Cycles previews of every mesh with its real albedo/alpha texture. Include human-scale eye-level (`1.6–2.0 m` camera height), 3/4, side-elevation and silhouette views, plus rooftop/elevated views where relevant (`DEC-093`). Inspect them side-by-side against locked `docs/references/vX.Y.Z/` Look-Dev boards. Confirm joinery, furnished interior proportions, silhouette massing, card density, rock fracture, UV projection (no polar pinching), and outward/upward normal shading before committing.
 2. **Staging Gate:** Validate exported FBX files in `Staging/` against the spec's Art Delivery Contract before UE5 import:
 
 ```bash
