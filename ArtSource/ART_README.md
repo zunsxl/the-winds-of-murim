@@ -1,15 +1,38 @@
 # ArtSource Inventory, Provenance & Pipeline Manifest — *The Winds of Murim*
 
-> **Tickets:** `v0.1.4` Phase C (`ARCH-002` — Designer 2D Source Refresh, Separated Bamboo Culm, Song-Dynasty UI Polish & Calligraphic Serif Font — `DEC-064`–`DEC-069`) · `v0.1.3` Phase B (`ARCH-002`, `ARCH-003`, `REM2-DES` — `DEC-061`–`DEC-063`) · `v0.1.1` `ARCH-002` · Prior `v0.1.0` baseline: `ARCH-002`, `ARCH-010`, `REM2-DES`, `REM4-DES` (`DEC-045`)  
-> **Governing Specs:** [docs/specs/v0.1.1.md](../docs/specs/v0.1.1.md) (`DEC-046`–`DEC-056`, traced per `DEC-064`–`DEC-068` Owner Overrides) · [docs/specs/v0.1.4-technical-spec.md](../docs/specs/v0.1.4-technical-spec.md) (`DEC-064`–`DEC-069`) · [docs/specs/v0.1.3-technical-spec.md](../docs/specs/v0.1.3-technical-spec.md) · [docs/specs/v0.1.1-technical-spec.md](../docs/specs/v0.1.1-technical-spec.md)  
+> **Current:** [`v0.1.6` Phase E](../docs/specs/v0.1.6-technical-spec.md) (`ARCH-002` — font notices and source pins, `DEC-079`–`DEC-083`) · [`v0.1.5` Phase D](../docs/specs/v0.1.5-technical-spec.md) (`DEC-073`–`DEC-078`)
+>
+> **Earlier tickets:** `v0.1.4` Phase C (`ARCH-002` — Designer 2D Source Refresh, Separated Bamboo Culm, Song-Dynasty UI Polish & Calligraphic Serif Font — `DEC-064`–`DEC-069`) · `v0.1.3` Phase B (`ARCH-002`, `ARCH-003`, `REM2-DES` — `DEC-061`–`DEC-063`) · `v0.1.1` `ARCH-002` · Prior `v0.1.0` baseline: `ARCH-002`, `ARCH-010`, `REM2-DES`, `REM4-DES` (`DEC-045`)
+>
+> **Earlier specs:** [docs/specs/v0.1.1.md](../docs/specs/v0.1.1.md) (`DEC-046`–`DEC-056`, traced per `DEC-064`–`DEC-068` Owner Overrides) · [docs/specs/v0.1.4-technical-spec.md](../docs/specs/v0.1.4-technical-spec.md) (`DEC-064`–`DEC-069`) · [docs/specs/v0.1.3-technical-spec.md](../docs/specs/v0.1.3-technical-spec.md) · [docs/specs/v0.1.1-technical-spec.md](../docs/specs/v0.1.1-technical-spec.md)
+>
 > **Visual Direction:** [docs/art-direction.md](../docs/art-direction.md) (*Radiant Celestial Courts*, `DEC-029`), `DEC-055` Environmental Look Lock (`A, A, B, A`), and `DEC-064` Song-Dynasty Xuan-Paper & Calligraphic Serif UI Upgrade (extending `DEC-042` Family 4 Dark Lacquer-Ink Slate)  
 > **Sourcing Compliance:** `ART-RULE-001`–`ART-RULE-004` (`docs/decisions.md`) — 100% original project-authored assets or verified commercial-licensed open fonts (`SIL OFL 1.1`). Zero external game extractions, zero copied/traced IP, zero watermarks, zero shipping files from `docs/references/`.
 
 ---
 
-## 1. Release `v0.1.4` Provenance & License Registry (`ART-001`–`ART-019`)
+## 1. Provenance & License Registry through `v0.1.6` (`ART-001`–`ART-019`)
 
-Every `v0.1.4` asset family (`ART-001`–`ART-019`) — including `ArtSource/Concepts_2D/`, `ArtSource/Terrain/`, `ArtSource/Raw3D/`, and static `SIL OFL 1.1` UI fonts — is registered below per `LINT-ART-01`, `AQ-8`, and `ART-RULE-003`.
+### 1.1 Release changes and rights (`ART-RULE-003`)
+
+The table distinguishes changes to the whole family from changes to its source files. Phase D is the `v0.1.5` release; Phase E records the `v0.1.6` contracts, not sign-off on other tickets. See §6 for inputs, tool versions, seeds and SHA-256 records.
+
+| Art IDs | `v0.1.5` Phase D | `v0.1.6` Phase E |
+|---|---|---|
+| `ART-001`, `ART-002` | Modify: new terrain, masks, FlowMap and full-span water meshes | Modify: four pad descriptors, bedding and wet-bank masks, curvature-driven banks and wakes |
+| `ART-003`, `ART-005`, `ART-016` | Modify: foliage shading and placement; meshes reused | Modify: open deciduous, bamboo and willow silhouettes within existing atlas sets |
+| `ART-004`, `ART-018` | Modify: ridge pine and aquatic placement | Reuse: same pine and aquatic sources; ridge placement handled in assembly |
+| `ART-006`, `ART-007`, `ART-017` | Modify: grass shading, grotto, gorge and fringe dressing | Modify: protected short turf, continuous fringe, asymmetric rock clusters and drip-line debris |
+| `ART-008` | Modify: solar arc, cloud shadows and valley depth | Modify: cull hidden overdraw; retain `DEC-078` lighting |
+| `ART-009`, `ART-011`, `ART-012`, `ART-013`, `ART-019` | Reuse | Reuse: precipitation, title, HUD, panels, cursors and ambient effects |
+| `ART-010`, `ART-014` | Reuse | Modify: ripple sampling and disabled-control contrast; no new textures |
+| `ART-015` | Reuse | Modify: correct Adobe notice and supply both licenses; no font binary changes |
+
+The project owner retains commercial use and redistribution rights in the original artwork, procedural sources and derived terrain, meshes, textures and UI. This does not relicense the two font programs: retain each copyright and full SIL OFL 1.1 when bundling or redistributing; do not sell the fonts by themselves or use the reserved name on a modified font without permission. The rendered wordmark is artwork, not a font program. FreeType is separately credited under the FreeType Project License. Neither owner boards nor external reference imagery are production inputs for distribution.
+
+### 1.2 Inherited source inventory (`v0.1.4` origin; current font credits)
+
+The original ticket numbers and Phase C dispositions below document how each family entered the pipeline. §1.1 applies the subsequent release changes.
 
 | Art ID | Asset Family | Disposition (`v0.1.4`) | Owner / Authored By | Source Path(s) | Commercial License / Provenance | Locked Direction (`DEC-055` / `DEC-064`) |
 |---|---|---|---|---|---|---|
@@ -27,7 +50,7 @@ Every `v0.1.4` asset family (`ART-001`–`ART-019`) — including `ArtSource/Con
 | **ART-012** | Clock, Calendar & Weather HUD Bar | Modify (`DEC-064`) | Designer (`v0.1.4` `ARCH-002`: dark xuan-paper / woven-silk micro-grain & brushed bronze finish on `T_UI_HudBarFrame` & `T_UI_SunMoonDialBg`, preserving all 13 crisp warm-ivory silhouette icons & dial needle) → Technical Artist (`ARCH-004`/`005`) | `ArtSource/Concepts_2D/UI/HUD/T_UI_{HudBarFrame,SunMoonDialBg,SunMoonDialNeedle}.png`, `T_UI_Icon_{Season_*,Weather_*,Clock_*,Menu}.png` | **Project Original** — Original Song-dynasty HUD bar, astronomical dial, and monochrome warm-ivory icon suite created exclusively for *The Winds of Murim* | `DEC-064` `PC-05` + `DEC-042` Family 4 Option B |
 | **ART-013** | Compass Rose, System/Settings Panels & Mouse Cursor | Modify (`DEC-064`) | Designer (`v0.1.4` `ARCH-002`: uniform `#1E1C1A` dark xuan-paper / woven-silk micro-grain on `T_UI_ModalFrame`, `T_UI_CompassBase`, `T_UI_KeycapBadge`, brushed sumi-ink & bronze-gold `T_UI_DividerLine`; preserving pixel-exact needle center & cursor hotspots) → Technical Artist (`ARCH-004`/`005`) | `ArtSource/Concepts_2D/UI/Panels/T_UI_{CompassBase,CompassNeedle,ModalFrame,DividerLine,KeycapBadge,Cursor_Default,Cursor_CameraDrag}.png` | **Project Original** — Original compass, modal chrome, brushed divider, keycap badge, and 2-state custom cursor art created exclusively for *The Winds of Murim* | `DEC-064` `PC-05` + `DEC-042` Family 4 Option B + Default D2 |
 | **ART-014** | UI Interactive Control States | Modify (`DEC-064`) | Designer (`v0.1.4` `ARCH-002`: tactile xuan-paper / woven-silk micro-grain, brushed bronze corner warmth, and carved cinnabar lacquer grain on `T_UI_State_*` & `T_UI_Slider*`, preserving 100% of `v0.1.0` 5-state non-color differentiation & crisp checkbox/dropdown silhouettes) → Technical Artist (`ARCH-004`/`005`) | `ArtSource/Concepts_2D/UI/States/T_UI_State_{Idle,Hover,Pressed,Selected,Disabled}.png`, `T_UI_{Checkbox_Off,Checkbox_On,DropdownArrow,SliderTrack,SliderThumb}.png` | **Project Original** — Original 9-slice non-color differentiated state frames and form controls created exclusively for *The Winds of Murim* | `DEC-064` `PC-05` + `DEC-042` Family 4 Option B + Default D2 |
-| **ART-015** | UI Typography & Font Set | Modify (`DEC-064`) | Upstream open-source static fonts curated & verified by Designer (`v0.1.4` `ARCH-002`: replaced Roman *Cinzel* with East-Asian calligraphic serif *Kaisei Tokumin Medium*; retained *Source Sans 3 Regular* verbatim) | `ArtSource/Concepts_2D/UI/Fonts/MurimDisplay.ttf` (*Kaisei Tokumin Medium*, static, unmodified upstream binary) + `MurimDisplay-LICENSE.txt`; `ArtSource/Concepts_2D/UI/Fonts/MurimBody.ttf` (*Source Sans 3 Regular*, static, unmodified upstream binary) + `MurimBody-LICENSE.txt` | **SIL Open Font License 1.1 (`SIL OFL 1.1`)** — Commercial use, bundling, embedding, and redistribution permitted. *Kaisei Tokumin* © 2020 The Kaisei Project Authors (`Font-Kai/Kaisei`, no Reserved Font Names); *Source Sans 3* © 2010–2020 Adobe (`adobe-fonts/source-sans`, Reserved Font Name `Source`). Full verbatim licenses included sidecar. | `DEC-064` `PC-05` — East-Asian calligraphic-inspired static serif display (`Kaisei Tokumin Medium`) paired with legible humanist sans body (`Source Sans 3 Regular`) |
+| **ART-015** | UI Typography & Font Set | Modify (`DEC-064`) | Upstream open-source static fonts curated & verified by Designer (`v0.1.4` `ARCH-002`: replaced Roman *Cinzel* with East-Asian calligraphic serif *Kaisei Tokumin Medium*; retained *Source Sans 3 Regular* verbatim) | `ArtSource/Concepts_2D/UI/Fonts/MurimDisplay.ttf` (*Kaisei Tokumin Medium*, static, unmodified upstream binary) + `MurimDisplay-LICENSE.txt`; `ArtSource/Concepts_2D/UI/Fonts/MurimBody.ttf` (*Source Sans 3 Regular*, static, unmodified upstream binary) + `MurimBody-LICENSE.txt` | **SIL Open Font License 1.1 (`SIL OFL 1.1`)** — Commercial use, bundling, embedding, and redistribution permitted. *Kaisei Tokumin* © 2020 The Kaisei Project Authors (`Font-Kai/Kaisei`, no Reserved Font Names); *Source Sans 3* © 2023 Adobe (`adobe-fonts/source-sans`, Reserved Font Name `Source`). Full licenses accompany both binaries and are reproduced in [the player notices](../Build/Notices/NOTICES.txt). | `DEC-064` `PC-05` — East-Asian calligraphic-inspired static serif display (`Kaisei Tokumin Medium`) paired with legible humanist sans body (`Source Sans 3 Regular`) |
 | **ART-016** | Riverside Weeping Willow Trees | Modify | Designer (`v0.1.1` `ARCH-002`: seamless furrowed `T_Bark_Willow_{D,H}` + hanging curtain source `T_Leaf_Willow_{D,H}`) + Technical Artist (`ARCH-004`: 3D Cycles willow frond bake per `DEC-061`, 2-slot willow FBXs, PBR packing) | `ArtSource/Concepts_2D/Environment/Foliage/T_Bark_Willow_{D,H}.png`, `T_Leaf_Willow_{D,H}.png`; 3D Cycles bake (`tools/dcc/bake_botanical_atlases.py`) | **Project Original** — Original botanical source art & deterministic Cycles bakes created exclusively for *The Winds of Murim* (full commercial & redistribution rights) | `DEC-055` Family 2 Option A — Wuxia Cinematic Naturalism (deeply furrowed dark riverside bark; graceful backlit chartreuse-emerald hanging lanceolate frond curtains shifting to honey-gold in Autumn & bare twigs in Winter) |
 | **ART-017** | Woodland Floor Debris & Shoreline Cobble Scatter | Modify | Designer (`v0.1.1` `ARCH-002`: cohesive `2048×2048` 2×2 `T_Woodland_Debris_{D,H}` atlas) + Technical Artist (`ARCH-004`: `15k–35k`-tri Nanite `ArtSource/Raw3D/Debris/*.ply` fallen logs, karst stones & shoreline cobbles, 3D-baked ferns, PBR packing) | `ArtSource/Concepts_2D/Environment/Debris/T_Woodland_Debris_{D,H}.png`; `ArtSource/Raw3D/Debris/*.ply` (`ARCH-004`) | **Project Original** — Original micro-prop source art and deterministic `Raw3D` sculpts created exclusively for *The Winds of Murim* (full commercial & redistribution rights) | `DEC-055` Family 1 Option A — Sunlit Jiangnan Limestone & Jade Stream (natural woodland fern rosette, weathered mossy fallen timber, moss-draped limestone stones, smooth pale-grey/slate/ochre shoreline cobbles) |
 | **ART-018** | Calm-Pool Aquatic Flora | Modify | Designer (`v0.1.1` `ARCH-002`: `1024×1024` 2×2 `T_Aquatic_Flora_{D,H}` source) + Technical Artist (`ARCH-004`: 3D cupped water-lily/bloom/rush Cycles bake per `DEC-061`, aquatic FBXs, PBR packing) | `ArtSource/Concepts_2D/Environment/Aquatic/T_Aquatic_Flora_{D,H}.png`; 3D Cycles bake (`tools/dcc/bake_botanical_atlases.py`) | **Project Original** — Original botanical aquatic source art & deterministic Cycles bakes created exclusively for *The Winds of Murim* (full commercial & redistribution rights) | `DEC-055` Family 2 Option A — Wuxia Cinematic Naturalism (olive-emerald notched water-lily pads, delicate restrained ivory-blush blooms, slender dark-olive submerged shallow-water rushes dormant in Winter) |
@@ -180,7 +203,9 @@ All `ART-001`–`ART-019` provenance and commercial license entries in Section 1
 
 ---
 
-## 6. Revision Log (`v0.1.4` Phase C — `ARCH-002` Karst Limestone, Ground & Bamboo Bark Refresh + Song-Dynasty UI & Calligraphic Serif Polish)
+## 6. Revision Log and Source Hashes (`v0.1.4`–`v0.1.6`)
+
+### 6.1 `v0.1.4` Phase C — `ARCH-002` Karst Limestone, Ground & Bamboo Bark Refresh + Song-Dynasty UI & Calligraphic Serif Polish
 
 All `ART-001`–`ART-019` provenance and commercial license entries in Section 1 (`Project Original` + `SIL OFL 1.1` static UI fonts `MurimDisplay.ttf` / `MurimBody.ttf` with verbatim sidecar license files + `ArtSource/Raw3D/` sculpts) comply 100% with `ART-RULE-001`–`ART-RULE-004` and `docs/specs/v0.1.4-technical-spec.md` (`DEC-064`–`DEC-069`):
 
@@ -188,3 +213,44 @@ All `ART-001`–`ART-019` provenance and commercial license entries in Section 1
 - **`ART-001` (`PC-01`) Five Refreshed Seamless Ground Pairs (`T_Ground_{Meadow,Bench,Rock,Woodland,Streambed}_{D,H}.png`):** Re-authored all 5 `2048×2048` 4-way seamless ground pairs via minimum-error boundary-cut quilting and periodic dielectric delighting — eliminating all `2×2` internal grid repeats (`ac_peak <= 0.09`), Rorschach mirror seams (`mirror_corr <= 0.04`), cross-fade border blur (`lap_ratio >= 0.93×`), and dark shadow crushing (`p05 >= 42.2 sRGB`, `p95 <= 189.1 sRGB`, `tb_bias <= 0.80%`) while staying faithful to `DEC-055` *Sunlit Jiangnan Limestone & Jade Stream*.
 - **`ART-005` (`PC-03`) Separated Waxy Jade Bamboo Culm (`T_Bark_Bamboo_{D,H}.png`):** Authored new 4-way seamless `1024×1024` waxy jade bamboo culm + 3 buff-ivory double-ridged nodal ring maps (`35–45 cm` organic internode proportions, subtle powdery bloom & vertical vascular fibers, `ac_peak <= 0.35`, `mirror_corr <= 0.34`, `lap_ratio = 1.10×`) for 2-slot `Slot 0` `MI_Bark_Bamboo` (`Wrap`), and deleted retired `T_Bamboo_CulmLeaf_{D,H}.png`.
 - **`ART-011`–`ART-015` (`PC-05`, `DEC-064`) Song-Dynasty Xuan-Paper UI Polish & Calligraphic Serif Display Font:** Replaced Roman *Cinzel* in `ArtSource/Concepts_2D/UI/Fonts/MurimDisplay.ttf` (+ verbatim `MurimDisplay-LICENSE.txt`) with static `SIL OFL 1.1` East-Asian calligraphic-inspired serif **`Kaisei Tokumin Medium`** (`Font-Kai/Kaisei`, verified `fvar`-free with 100% crisp coverage of `U+0020–U+007E`, `·`, `—`, and `×`) while retaining *Source Sans 3 Regular* `MurimBody.ttf`. Re-typeset `T_UI_TitleWordmark.png` (`1024×256`) in *Kaisei Tokumin Medium* with a brushed ivory-gold finish, sumi-ink halo, and carved cinnabar chop seal; re-authored `T_UI_DividerLine.png` (`512×32`) with brushed sumi-ink & antique bronze-gold taper and faceted cinnabar diamond seal; and infused subtle uniform dark xuan-paper / woven-silk micro-grain inside `#1E1C1A` translucent lacquer panels (`TitlePanel`, `PrimaryBtnFrame`, `HudBarFrame`, `SunMoonDialBg`, `ModalFrame`, `CompassBase`, `KeycapBadge`, `State_{Idle,Hover,Pressed,Selected,Disabled}`, `SliderTrack`, `SliderThumb`) while preserving exact dimensions, alpha transparency, 9-slice center uniformity, dial/compass centers, cursor hotspots, and 100% of `v0.1.0` 5-state non-color differentiation.
+
+### 6.2 `v0.1.5` Phase D — Terrain and water derivation (`DEC-073`–`DEC-078`)
+
+The Technical Artist changed the two Home Valley sources, 12 staged terrain PNGs and two water FBXs relative to `v0.1.4`. All `Concepts_2D/` sources and `Raw3D/` rock and debris sculpts carried forward unchanged. The original terrain and mesh derivatives have the same project commercial and redistribution rights as their inputs (§1.1).
+
+1. `HomeValley.vars.json` supplies seed `20260101`, 18 river waypoints, the pool and erosion settings. The companion Gaea graph records version `2.3.0.1` (optional Swarm route). The default Python 3.11+ solver uses 40k/60k/75k/75k droplets on 256/512/1024/2521 grids with D-infinity drainage. `terrain_spline.py` supplies the Catmull–Rom plan, monotone PCHIP elevation and 22 m smooth-minimum pool join. The generator writes the 16-bit heightfield, ten masks and FlowMap.
+2. `build_water_meshes.py` reads the same parameters, seed, spline and staged heightfield for the stream ribbon from the northeast grotto to the southern gorge and the flared pool mouths. Both FBX headers identify Blender `5.2.5 LTS`, stable FBX IO `5.15.0`.
+3. UE `5.8.4` assembly uses PCG seed `20260101` for valley placement. The Phase D fringe, grotto, gorge, shading and atmospheric revisions reuse the Phase C 2D library. `DEC-078` records the final lighting calibration.
+
+**Phase D SHA-256** at tag `v0.1.5` (`0b2cc0418fc64dccce0329cc7ce8fd98dfe2f2aa`). Hash file contents after Git LFS checkout, not pointer text. These are the Phase E starting inputs, not hashes of later regenerations.
+
+| Source or derived file | SHA-256 |
+|---|---|
+| `ArtSource/Terrain/HomeValley.terrain` | `3a9a1d350582b636977a1366fce054aaa3e851c6e1a8e5260d6698f0f35b9d96` |
+| `ArtSource/Terrain/HomeValley.vars.json` | `14611a2a6e5fafc7b8113f7c1c640be8ac02c5ee2246bdc008244b4094dedf3b` |
+| `tools/terrain_spline.py` | `73d361b14fbd499a04aa9ffa3c88d7b84fdb90164a94ab83704e35a1ffa78c9a` |
+| `tools/terrain/generate_home_valley.py` | `f2ca1cafa34c7b58a94ac410658ebf566b23a174a3c6c933012fb29a76d57f10` |
+| `tools/dcc/build_water_meshes.py` | `f994441273a9be231437c62c19963166af9796152c9e82f7c9600469775492d5` |
+| `Staging/Terrain/T_HomeValley_H16.png` | `309fb343c19259c0d8bcaf04add50b96e8094dafe03687d6575a4cb05f3c91fd` |
+| `Staging/Terrain/T_Water_FlowMap.png` | `4d0a8b1ffe6ca760f472f6fd2ca056cee9dcb5440b21fcdde297142189ed61a7` |
+| `Staging/Meshes/Water/SM_StreamRibbon_01.fbx` | `78fb2d6343864be708336f660a2bb10267929ae71c9fe51c281d5fcee35c7c12` |
+| `Staging/Meshes/Water/SM_NaturalPool_01.fbx` | `cb2229b119039a29540d2e1f4becca3d142e9957e335e07c627d46185bfc258d` |
+
+### 6.3 `v0.1.6` Phase E — Accepted 2D sources and downstream derivations
+
+[`NanoBanana_Manifest.json`](NanoBanana_Manifest.json) pins **79 accepted PNGs** (39 environment, 36 UI, 4 VFX) unchanged from Phase D. Its `schemaVersion: 1` `outputs` array pairs each repository-relative `path` with the lowercase `sha256` of the final PNG bytes. Compare against the tracked `ArtSource/Concepts_2D/` PNG inventory after LFS checkout. This includes local and post-processed work; it does not attribute every image to a remote model. Historical per-image remote seeds and model versions are not recorded. Verify the accepted files rather than regenerating them. No remote generation was used for this update.
+
+`ARCH-003` owns the Phase E terrain and botanical rebuilds. The inputs at the ticket base use seed `20260101` for terrain and water. The Blender 5.2 deciduous, bamboo and willow builders default to `20260103`, `20260105` and `20260116` respectively, plus the one-based variant number. The Cycles atlas baker defaults to `20260103 + 997 × target index` in the full target list. These are local generator defaults, not image-service seeds. Curvature, wet-bank and bedding changes derive from the Phase D river and terrain; opening crowns does not add an atlas or change the accepted PNG sources. The 2D staging map in §2 remains applicable.
+
+### 6.4 `v0.1.6` Phase E — `ART-015` distribution (`DEC-083`)
+
+Python `3.12.3` / fontTools `4.69.1` inspection confirmed static fonts (no `fvar`), all 98 required code points and source-to-stage byte parity. The first line of each sidecar is the font's `name` ID 0. Only the Adobe header changed; the OFL text is unchanged. No font transformation or random seed applies.
+
+| File under `ArtSource/Concepts_2D/UI/Fonts/` and `Staging/UI/Fonts/` | Identity | SHA-256 |
+|---|---|---|
+| `MurimBody.ttf` | Source Sans 3 Regular `3.052` | `4644c81b86ec9caaa76b634889968ed3c4f4f52f054855933acc7c2b21e53b0f` |
+| `MurimBody-LICENSE.txt` | © 2023 Adobe, reserved name ‘Source’ | `c8b48ae9117df80244f2b692a3338ccd67aae27c85efcd909dd3c5ecda874a14` |
+| `MurimDisplay.ttf` | Kaisei Tokumin Medium `5.003` | `fc58ac081468ca3a06c9f8b89077fbbf01c57729c1d5787cc7f33adb3e40d6f3` |
+| `MurimDisplay-LICENSE.txt` | Copyright 2020 The Kaisei Project Authors | `6c5445d4febbf6d84025b874a85c51e7e4bfa7495279eccdb4c317a6de857b46` |
+
+`Build/Notices/ThirdPartyNotices/Murim{Body,Display}-OFL-1.1.txt` are byte copies of those sidecars. `Build/Notices/NOTICES.txt` combines both complete texts (LF line endings) with UE 5.8's `NOTICES.txt` credit and `Freetype2.14.1_License.TXT` from `Engine/Source/ThirdParty/Licenses/`. `ARCH-001` stages the notices for players; `ARCH-007` verifies the final Win64 Shipping ZIP with `T-TOOL-06`. Source checks do not certify that ZIP.
