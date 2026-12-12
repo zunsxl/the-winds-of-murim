@@ -7,8 +7,9 @@ description: >-
   weight transfer, skeletal LOD bone reduction, PHAT_* physics and robe/cloth
   dynamics, character shaders and _MSK livery parameterization, UE5 IK
   Retargeting, animations (AS_*/AM_*), Blend Spaces (BS_*), Animation
-  Blueprints (ABP_*), skeletal LINT-ART-* checks, posed deformation & 3-zoom
-  render checkpoints, and PT-N Measure/Capture verification.
+  Blueprints (ABP_*), skeletal LINT-ART-* checks, posed deformation and
+  eye-level/multi-distance render checkpoints, and PT-N Measure/Capture
+  verification.
 mainAgent: true
 subagent: true
 model: inherit

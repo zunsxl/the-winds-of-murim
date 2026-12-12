@@ -45,7 +45,9 @@ Inside `Source/MurimCore/` (non-test files):
 - **Delegate Teardown (`RC-6`):** Every delegate bound in `BeginPlay` / `NativeConstruct` / `Initialize` must be unbound in `EndPlay` / `NativeDestruct` / `Deinitialize`.
 - **Complexity Thresholds (`CQ-3..7`):** Keep functions `<= 60` lines, nesting `<= 4`, parameters `<= 5`, cyclomatic complexity `<= 15`, and avoid duplicated blocks (`>= 10` lines).
 - **Warnings as Errors (`CQ-9`):** Set `bWarningsAsErrors = true;` in `Source/MurimCore/MurimCore.Build.cs` and game `*.Target.cs`. Format C++ with `.clang-format`.
-- **External Data (`RC-5`, `SP-5`):** Store tunables in `Content/Data/*.json` (`<= 64 KiB`, integer `schemaVersion`, finite numbers only, explicit warning + safe default fallback on missing/malformed files).
+- **External Data (`RC-5`, `SP-5`):** Store tunables in `Content/Data/*.json`. Require valid JSON, integer `schemaVersion` and finite numbers in every file. Warn and fall back to safe defaults on missing, malformed or oversized input.
+  - Keep ordinary configs `<= 64 KiB` per file. Split larger open-world city/interior datasets into partitions of `<= 64 KiB` each with current tooling.
+  - `DEC-095` permits expanded files only for these datasets. Before using one, verify dataset-specific bounds in the loader, `SP-5` and `RC-5`. Test that all three still reject oversized ordinary configs.
 - **Security & Privacy (`SP-2..4`):** Never log or collect usernames, machine names, or device IDs (`FPlatformProcess::UserName`, `FPlatformMisc::GetDeviceId`). Never launch shell interpreters via `FPlatformProcess::CreateProc` or pass non-literal strings to `ConsoleCommand`.
 
 ## 4. Build Targets & Dev Hooks (`SP-4`, `PROC-002`)

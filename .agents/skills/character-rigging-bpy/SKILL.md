@@ -4,7 +4,7 @@ description: >-
   Guides headless Blender 5.2 (bpy) 3D character assembly, modular garment and
   hair fitting, canonical skeleton binding, weight transfer and normalization,
   skeletal LOD bone reduction, binary FBX 7.4+ skeletal/animation export, and
-  posed deformation plus 3-zoom readability contact sheets under
+  posed deformation plus eye-level/multi-distance readability sheets under
   tools/characters/. Use when authoring or processing SK_* skeletal meshes,
   robes, rigs, or animation FBXs. Don't use for static environment meshes (use
   blender-headless-bpy) or UE5 skeletal import/retargeting (use
@@ -42,13 +42,13 @@ Always separate script arguments after `--` and parse `sys.argv[sys.argv.index("
   - Transfer weights cleanly from the canonical base body or cage mesh to modular robes/garments using `DATA_TRANSFER` (`VGROUP_WEIGHTS`, nearest interpolated face) followed by smooth/cleanup passes.
   - Enforce **max 4 bone influences per vertex** (`bpy.ops.object.vertex_group_limit_total(limit=4)`) unless the spec explicitly contracts `8`, normalize all weights (`vertex_group_normalize_all`), and assert **zero unweighted vertices** (`sum(w) > 0.999` for every vertex).
 - **Robe & Garment Articulation:** Use contracted secondary skirt/sleeve/sash bone chains or clean vertex-group cloth masks (pinning waist/collar/shoulders `0.0`, grading lower hem `0.0 → 1.0`) so martial stances and strides do not cause leg/thigh interpenetration.
-- **Skeletal LODs & Bone Reduction:** Generate `LOD0`–`LOD3` (or export clean LOD meshes per contract) matching Part 3 crowd budgets, progressively merging/dropping finger, facial, and secondary ribbon/cloth bone weights onto parent limb/pelvis bones in mid/overview LODs (`LOD2+`).
+- **Skeletal LODs & Bone Reduction:** Generate `LOD0`–`LOD3` (or export clean LOD meshes per contract) within Part 3 per-tier budgets. Preserve full hero/near-camera face, finger, cloth and hair fidelity at `LOD0`–`LOD1`. For distant crowds (`LOD2+`), progressively reassign finger, facial and secondary ribbon/cloth weights to retained parent bones before removing bones.
 - **FBX Export Settings:** Binary FBX 7.4+, `object_types={'ARMATURE', 'MESH'}` for `SK_*` (`bake_anim=False`, `add_leaf_bones=False`, `use_mesh_modifiers=True`, triangulated, zero cameras/lights), and `object_types={'ARMATURE'}` with `bake_anim=True` (`bake_anim_use_all_actions=False`, `add_leaf_bones=False`) for `AS_*` animation clips.
 
 ## 4. Mandatory Render & Deformation Checkpoints (`Tier 2: Production`)
 
 Never commit skeletal FBX outputs without rendering and visually inspecting non-committed previews under `Saved/Previews/`:
-1. **Turnaround & 3-Zoom Readability Sheet:** Render OIDN-denoised Cycles front, side, back, and 3/4 views plus angled top-down gameplay-camera frames at **`10 m` closest zoom**, **ordinary management view**, and **domain overview** (`ART-RULE-002`, `DEC-068`). Verify costume silhouette, villager/disciple/elder rank distinction, and clean hair/cloth read against `docs/references/vX.Y.Z/`.
+1. **Turnaround & Eye-Level Multi-Distance Readability Sheet:** Render OIDN-denoised Cycles front, side, back, and 3/4 views plus third-person eye-level previews at **close `2–6 m` over-the-shoulder**, **mid-distance across a street block**, and **far crowd/vista distance** (`ART-RULE-002`, `DEC-093`). Check hero cloth and hair detail, distinct role/rank silhouettes, and non-shimmering crowd shapes against `docs/references/vX.Y.Z/`.
 2. **Deformation Stress-Test Pose Sheet:** Pose the rigged character in **6 standard test poses** (bind A-pose, arms raised overhead, deep martial horse stance / crouch, full running stride, overhead sword/palm strike, and robe/sleeve sway) and inspect for skinning spikes, shoulder/hip collapse, wrist candy-wrapper twisting, and cloth-through-body clipping.
 3. **Staging Gate:** Run skeletal `LINT-ART-*` and `art-quality` before UE5 import:
 
