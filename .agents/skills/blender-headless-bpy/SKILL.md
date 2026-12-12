@@ -4,8 +4,9 @@ description: >-
   Guides headless Blender 5.2 (bpy) 3D asset generation, UV unwrapping, auto-LOD
   generation, UCX_/UBX_/UCP_/USP_ collision hull creation, vertex-color wind
   encoding, and binary FBX 7.4+ export into Staging/ under tools/dcc/. Use when
-  writing or debugging Blender Python scripts for meshes, foliage cards, or
-  modular kits. Don't use for UE5 Editor import (use ue5-python-import) or Gaea
+  writing or debugging Blender Python scripts for environment meshes, foliage
+  cards, or modular kits. Don't use for 3D skeletal characters or rigging (use
+  character-rigging-bpy), UE5 Editor import (use ue5-python-import), or Gaea
   terrain generation (use terrain-gaea-pipeline).
 ---
 
@@ -51,7 +52,7 @@ Bundle UE5 collision hulls in the same FBX alongside the render mesh `SM_<Name>`
 - Use `mesh.color_attributes.new(name="WindWeights", type='BYTE_COLOR', domain='CORNER')` instead of legacy `vertex_colors`.
 - Seed any procedural variation explicitly from a CLI `--seed` integer (never wall-clock randomness).
 - Exit with non-zero status on any assertion failure (`sys.exit(1)`).
-- **Hybrid 3D Sourcing (`PROC-003`):** For hero `Tier 2: Production` organic/sculptural assets (gnarled pines, bamboo, fractured cliffs, characters), either iterate with rendered visual inspection until silhouettes match `docs/references/vX.Y.Z/` OR clean/process approved commercially licensed / CC0 base meshes under `ArtSource/Raw3D/` (`ART-RULE-003`) deterministically via `bpy` (UV/trim mapping, `WindWeights`, LODs, `UCX_`). Never ship blind one-shot procedural math (e.g., displaced icosphere boulders or sparse stick-figure pines).
+- **Hybrid 3D Sourcing (`PROC-003`):** For hero `Tier 2: Production` organic/sculptural environment assets (gnarled pines, bamboo, fractured cliffs, statues/props), either iterate with rendered visual inspection until silhouettes match `docs/references/vX.Y.Z/` OR clean/process approved commercially licensed / CC0 base meshes under `ArtSource/Raw3D/` (`ART-RULE-003`) deterministically via `bpy` (UV/trim mapping, `WindWeights`, LODs, `UCX_`). Never ship blind one-shot procedural math (e.g., displaced icosphere boulders or sparse stick-figure pines). For 3D skeletal characters and rigging, use `character-rigging-bpy`.
 
 ## 5. Mandatory Render Checkpoint & Verification (`Tier 2: Production`)
 

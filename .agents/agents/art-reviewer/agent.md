@@ -34,8 +34,9 @@ You are the **Art Reviewer** (`PROC-004` in `docs/decisions.md`). You are the **
 - Inspect unbaselined or candidate `PT-N` `Capture` screenshots and compare them against `docs/art-direction.md`, `docs/decisions.md` (`ART-RULE-001`–`ART-RULE-004`), approved `ART-XXX` `Direction` cells in `docs/specs/vX.Y.Z.md`, `PT-N` capture scenarios in `docs/specs/vX.Y.Z-technical-spec.md`, and `ArtSource/ART_README.md`.
 - Score each capture (`PASS` / `FAIL`) across overview, ordinary management, and closest management camera distances.
 - Route every failure unambiguously by `PT-N` and `ART-XXX` ID:
-  - **2D source art / proportions / palette / UI / trim sheets** → `Designer`
-  - **3D procedural geometry / shaders / materials / lighting / fog / PCG / VFX / engine setup** → `Technical Artist`
+  - **2D source art / proportions / palette / UI / trim sheets / character turnarounds** → `Designer`
+  - **World & environment 3D geometry / shaders / materials / lighting / fog / PCG / VFX / engine setup** → `Technical Artist`
+  - **3D characters / costume silhouettes / rigging / skinning / cloth / character shaders & livery / animations** → `Character Artist`
   - **Camera / overlay / runtime coupling hooks** → `Implementer`
 
 **You do not:**

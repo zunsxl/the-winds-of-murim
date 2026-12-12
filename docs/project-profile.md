@@ -1,6 +1,6 @@
 # Project Profile
 
-Single technical source of truth for *The Winds of Murim* across all agent profiles (`agents/product-manager.md`, `agents/software-architect.md`, `agents/designer.md`, `agents/implementer.md`, `agents/technical-artist.md`, and `agents/art-reviewer.md`). Override machine-local binary install paths in `.env.local` (never commit `.env.local`).
+Single technical source of truth for *The Winds of Murim* across all agent profiles (`agents/product-manager.md`, `agents/software-architect.md`, `agents/designer.md`, `agents/implementer.md`, `agents/technical-artist.md`, `agents/character-artist.md`, and `agents/art-reviewer.md`). Override machine-local binary install paths in `.env.local` (never commit `.env.local`).
 
 ---
 
@@ -45,23 +45,26 @@ Single technical source of truth for *The Winds of Murim* across all agent profi
 ├── ArtSource/                   # Raw 2D/3D source assets & templates (never packaged directly)
 │   ├── ART_README.md            # Asset inventory & license manifest
 │   ├── Concepts_2D/             # 2D textures, trim sheets, foliage cards, UI/icons, fonts
+│   ├── Characters/              # Approved original / licensed clean base humanoid rigs, garments, hair & mocap sources
 │   ├── Terrain/                 # Parameterized Gaea .terrain templates + vars JSON / Python terrain specs
-│   └── Raw3D/                   # Unprocessed Image-to-3D outputs prior to Blender cleanup
-├── Staging/                     # Deterministic pre-import outputs (.fbx, packed _ORM, 16-bit _H16)
+│   └── Raw3D/                   # Unprocessed Image-to-3D environment/prop outputs prior to Blender cleanup
+├── Staging/                     # Deterministic pre-import outputs (.fbx, packed _ORM/_MSK, 16-bit _H16)
+│   └── Characters/              # Staged skeletal character FBXs (SK_*), animations (AS_*), and character maps
 ├── Content/                     # Imported UE5 assets (strictly generated/imported via headless pipelines)
 │   ├── Core/                    # Master Materials (M_), Material Functions (MF_), Parameter Collections
 │   ├── Data/                    # Versioned JSON/CSV tunables (schemaVersion integer required, <= 64 KiB)
 │   ├── Environment/             # Landscapes, Biomes, Modular Kits, Foliage, PCG Graphs
-│   ├── Entities/                # Characters, Props, Interactables
+│   ├── Entities/                # Characters (SK_*, SKEL_*, PHAT_*, AS_*, AM_*, BS_*, ABP_*), Props, Interactables
 │   ├── VFX/                     # Niagara Systems (NS_)
 │   ├── UI/                      # Widgets, Icons, Fonts
 │   └── Maps/                    # Persistent levels + Data Layers / Sublevels (WorldPartition OFPA tickets must also own Content/__ExternalActors__/Maps/<Level>/ & Content/__ExternalObjects__/Maps/<Level>/)
 ├── tools/
 │   ├── verify-all.sh            # SHA-stamped focused & full verification wrapper
 │   ├── terrain/                 # Python 16-bit heightmap & hydraulic/thermal erosion generators
-│   ├── dcc/                     # Headless Blender (bpy) mesh, UV, LOD, UCX, and wind-weight scripts
-│   ├── art/                     # PBR normal derivation, _ORM channel packer, LINT-ART-* validator
-│   └── ue_import/               # Headless UnrealEditor-Cmd Python import & Material Instance wiring
+│   ├── dcc/                     # Headless Blender (bpy) world/environment mesh, UV, LOD, UCX, and wind-weight scripts
+│   ├── characters/              # Headless Blender (bpy) modular character, weight-transfer, LOD bone-reduction & posed-preview scripts
+│   ├── art/                     # PBR normal derivation, _ORM/_MSK channel packer, LINT-ART-* validator
+│   └── ue_import/               # Headless UnrealEditor-Cmd Python import, IK Retargeting & Material Instance wiring
 ├── quality-gates/
 │   └── run_gates.py             # Deterministic spec, architecture, security, code, and art gates
 ├── tests/
@@ -85,14 +88,17 @@ Single technical source of truth for *The Winds of Murim* across all agent profi
 ## 3. Asset Naming, Staging & Tooling Conventions
 
 - **Asset Pipeline Flow:** `ArtSource/` (2D Designer source art, raw inputs, terrain specs) → `Staging/` (headless Blender `bpy` `.fbx`, packed `_ORM`, 16-bit `_H16`, validated via `LINT-ART-*` / `art-quality`) → `Content/` (headless `UnrealEditor-Cmd` batch import into `.uasset`/`.umap`).
-- **Role Split (`PROC-003`, `DEC-061`, `DEC-064`):**
-  - **Designer:** `docs/references/` look-dev mockups and 2D production source art (`ArtSource/` UI, icons, trim sheets, foliage cards, base textures, static fonts + `-LICENSE.txt`), plus co-ownership with Technical Artist of 3D-baked Cycles botanical/trim atlases (`DEC-061`).
-  - **Technical Artist:** Headless Blender `bpy` 3D/LOD/UV/`UCX_` collision & Cycles 3D-to-2D baking scripts (`tools/dcc/bake_botanical_atlases.py`), Gaea 2 / Lagrangian-D-infinity terrain solvers, float32 multi-octave `_N`/`_ORM`/transmission channel packing, `LINT-ART-*`, headless UE5 batch imports, Substrate Master Materials (`M_`), live executed `PCGGraph` pipelines, VFX (`NS_`), lighting, and scalability profiles.
+- **Role Split (`PROC-003`, `DEC-061`, `DEC-064`, `DEC-073`):**
+  - **Designer:** `docs/references/` look-dev mockups (including character turnarounds and livery palettes) and 2D production source art (`ArtSource/` UI, icons, trim sheets, cloth patterns, foliage cards, base textures, static fonts + `-LICENSE.txt`), plus co-ownership with Technical Artist of 3D-baked Cycles botanical/trim atlases (`DEC-061`).
+  - **Technical Artist:** World/environment headless Blender `bpy` 3D/LOD/UV/`UCX_` collision & Cycles 3D-to-2D baking scripts (`tools/dcc/bake_botanical_atlases.py`), Gaea 2 / Lagrangian-D-infinity terrain solvers, float32 multi-octave `_N`/`_ORM`/transmission channel packing, `LINT-ART-*`, headless UE5 world batch imports, world Substrate Master Materials (`M_`) & shared `MF_MurimWeatherSurface`, live executed `PCGGraph` pipelines, VFX (`NS_`), lighting, and scalability profiles.
+  - **Character Artist:** End-to-end 3D characters, rigging, cloth, and animation (`tools/characters/`, `Staging/Characters/`, `Content/Entities/Characters/`): modular `SK_*` meshes built on a shared canonical skeleton (`SKEL_MurimHumanoid`), deformation-safe topology, weight transfer & normalization, skeletal LOD bone reduction, `PHAT_*` physics & robe/cloth dynamics, character shaders (`M_MurimSkin`, `M_MurimCloth`, `M_MurimHair`) + `_MSK` livery/aging masks (consuming `MF_MurimWeatherSurface`), UE5 IK Rig/Retargeter (`IKR_*`, `RTG_*`), animations (`AS_*`, `AM_*`), Blend Spaces (`BS_*`), Animation Blueprints (`ABP_*`), skeletal `LINT-ART-*`, and posed deformation + 3-zoom render checkpoints.
 - **Unreal Naming Prefixes & Channel Suffixes:**
-  - `T_` (textures), `SM_` (static meshes), `SK_` (skeletal meshes), `M_` (Master Materials), `MI_` (Material Instances), `MF_` (Material Functions), `NS_` (Niagara Systems), `UCX_` / `UBX_` / `UCP_` / `USP_` (UE5 collision hulls bundled in static mesh FBX exports).
-  - Texture suffixes: `_D` (albedo/diffuse, sRGB; optional linear height/displacement/transmission alpha where contracted), `_N` (float32 multi-octave tangent-space DirectX `-Y` normal map, `Normalmap` compression, sRGB off), `_ORM` (horizon AO / cavity Roughness / Metallic, `Masks` compression, sRGB off), `_T` (optional leaf-lamina subsurface transmission mask), `_H16` (16-bit grayscale heightmap).
-- **FBX & Texture Invariants (`DEC-061`, `DEC-062`, `DEC-064`, `DEC-065`):** Z-up, X-forward, centimeters (`UnitScaleFactor = 1.0`), binary FBX 7.4+, triangulated, per-category material slot caps (`2` slots on botanical trees `Slot 0` Opaque `M_MurimBark` `Wrap` + `Slot 1` Masked `M_MurimFoliage` `Clamp`, `<= 1` on single-surface rocks/props/geometry grass, `<= 6` on modular architectural kits), `UV0` inside `[0, 1]` strictly on `Clamp`/cutout atlas slots while `Wrap` slots permit unconfined `UV0` tiling within `128–512 px/m` world texel density (`<= 2.2:1` UV anisotropy), optional `UV1` wind-pivot/macro-AO channels when `r.AllowStaticLighting=False`, bottom-center pivot unless contracted otherwise; foliage leaf cards must maintain outward/upward vertex normals (mean `normal.z > 0.15` on leaf cards); power-of-two PNGs for mipmapped World/Effects textures (UI/no-mip sprites may be non-POT), max size `<= 8192`.
-- **Intermediate Render Checkpoints (`Tier 2: Production`):** Before merging `ARCH-NNN` tickets that produce 3D meshes, Master Materials/VFX, or UI chrome, authors generate non-committed visual preview sheets under gitignored `Saved/Previews/` (`1024×1024` OIDN-denoised Blender Cycles `-28°`/`-45°`/`-58°` contact sheets, UE5 `MovieRenderPipeline` + GBuffer `BaseColor`/`WorldNormal`/`Roughness`/`SubsurfaceColor` look-dev swatches, and standalone UI state/tab sheets) and inspect them side-by-side against `docs/references/vX.Y.Z/` Look-Dev boards.
+  - `T_` (textures), `SM_` (static meshes), `SK_` (skeletal meshes), `SKEL_` (canonical skeletons), `PHAT_` (physics assets), `AS_` (animation sequences), `AM_` (animation montages), `BS_` (blend spaces), `ABP_` (Animation Blueprints), `IKR_` (IK Rigs), `RTG_` (IK Retargeters), `M_` (Master Materials), `MI_` (Material Instances), `MF_` (Material Functions), `NS_` (Niagara Systems), `UCX_` / `UBX_` / `UCP_` / `USP_` (UE5 collision hulls bundled in static mesh FBX exports).
+  - Texture suffixes: `_D` (albedo/diffuse, sRGB; optional linear height/displacement/transmission alpha where contracted), `_N` (float32 multi-octave tangent-space DirectX `-Y` normal map, `Normalmap` compression, sRGB off), `_ORM` (horizon AO / cavity Roughness / Metallic, `Masks` compression, sRGB off), `_MSK` (character livery/dye/wear/aging channel mask, `Masks` compression, sRGB off), `_T` (optional leaf-lamina subsurface transmission mask), `_H16` (16-bit grayscale heightmap).
+- **FBX & Texture Invariants (`DEC-061`, `DEC-062`, `DEC-064`, `DEC-065`, `DEC-073`):**
+  - **Static / Environment FBX (`SM_*`):** Z-up, X-forward, centimeters (`UnitScaleFactor = 1.0`), binary FBX 7.4+, triangulated, per-category material slot caps (`2` slots on botanical trees `Slot 0` Opaque `M_MurimBark` `Wrap` + `Slot 1` Masked `M_MurimFoliage` `Clamp`, `<= 1` on single-surface rocks/props/geometry grass, `<= 6` on modular architectural kits), `UV0` inside `[0, 1]` strictly on `Clamp`/cutout atlas slots while `Wrap` slots permit unconfined `UV0` tiling within `128–512 px/m` world texel density (`<= 2.2:1` UV anisotropy), optional `UV1` wind-pivot/macro-AO channels when `r.AllowStaticLighting=False`, bottom-center pivot unless contracted otherwise; foliage leaf cards must maintain outward/upward vertex normals (mean `normal.z > 0.15` on leaf cards); power-of-two PNGs for mipmapped World/Effects textures (UI/no-mip sprites may be non-POT), max size `<= 8192`.
+  - **Skeletal / Character FBX (`SK_*`, `AS_*`):** Z-up, centimeters (`UnitScaleFactor = 1.0`), binary FBX 7.4+, triangulated (preserving deformation-safe joint edge loops prior to export), canonical humanoid skeleton (`SKEL_MurimHumanoid`) with root bone at `(0, 0, 0)` and zero non-uniform armature/bone scale, standardized facing axis (`-Y` forward UE5 humanoid convention unless explicitly contracted otherwise in the spec), A-pose bind pose, max `<= 4` bone influences per vertex (unless contracted `<= 8`), normalized non-zero weights on every vertex, progressive skeletal LOD bone reduction (`LOD2+` drops finger/face/secondary cloth bones for 1080p60 crowds), `PHAT_*` physics/capsule collision (never `UCX_`), and clean `AS_*` animation exports with zero leaf bones (`add_leaf_bones=False`).
+- **Intermediate Render Checkpoints (`Tier 2: Production`):** Before merging `ARCH-NNN` tickets that produce 3D meshes, skeletal characters/rigs/animations, Master Materials/VFX, or UI chrome, authors generate non-committed visual preview sheets under gitignored `Saved/Previews/` (`1024×1024` OIDN-denoised Blender Cycles `-28°`/`-45°`/`-58°` contact sheets for environment meshes; turnaround, 3-zoom readability, 6-pose deformation stress-test sheets, livery swatches, and animation filmstrips for characters; UE5 `MovieRenderPipeline` + GBuffer `BaseColor`/`WorldNormal`/`Roughness`/`SubsurfaceColor` look-dev swatches; and standalone UI state/tab sheets) and inspect them side-by-side against `docs/references/vX.Y.Z/` Look-Dev boards.
 
 ---
 

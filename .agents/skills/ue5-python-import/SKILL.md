@@ -5,8 +5,10 @@ description: >-
   wiring, PCG/WorldPartition Data Layer automation, and UnrealEditor-Cmd
   commandlet execution under tools/ue_import/. Use when importing staged FBX,
   PNG, _ORM, _H16, or font assets from Staging/ into Content/, or wiring Part 2
-  Code-to-Tech-Art material parameters. Don't use for Blender mesh authoring
-  (use blender-headless-bpy) or C++ gameplay code (use ue5-cpp-architecture).
+  Code-to-Tech-Art material parameters. Don't use for 3D skeletal character /
+  animation / IK Retargeting pipelines (use ue5-skeletal-anim-pipeline), Blender
+  mesh authoring (use blender-headless-bpy), or C++ gameplay code (use
+  ue5-cpp-architecture).
 ---
 
 # UE5.8 Headless Python Asset Import & Wiring
@@ -37,7 +39,7 @@ Enforce `docs/project-profile.md` Section 3 and `art-quality` gate contracts:
 | `T_*_H16` | 16-bit grayscale heightmap | `sRGB = False`, 16-bit grayscale, no lossy compression |
 | `T_*` (UI / sprites) | UI icons & 2D sprites | `sRGB = True`, `TEXTUREGROUP_UI`, `MipGenSettings = TMGS_NoMipmaps` (non-POT permitted when no-mip) |
 | `SM_*` | Static Mesh (from binary FBX 7.4+) | `import_mesh = True`, `combine_meshes = True`, preserve bundled `UCX_`/`UBX_`/`UCP_`/`USP_` collision (`auto_generate_collision = False` when custom hulls exist) |
-| `SK_*` | Skeletal Mesh | `import_as_skeletal = True`, skeleton/physics asset per spec contract |
+| `SK_*` | Skeletal Mesh | `import_as_skeletal = True`, canonical skeleton/physics asset per spec contract (see `ue5-skeletal-anim-pipeline`) |
 | `M_*` / `MI_*` / `MF_*` | Master Material / Instance / Function | Reuse existing `Content/Core/M_*` Master Materials before creating new ones |
 | `NS_*` | Niagara System | Stored under `Content/VFX/` |
 

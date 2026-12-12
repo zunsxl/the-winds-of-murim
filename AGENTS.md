@@ -14,14 +14,15 @@ Select a role via `/agents`, `agy --agent <name>`, or `invoke_subagent`:
 - `designer` — `docs/art-direction.md`, A/B/C look-dev mockups (`docs/references/`), `ART-XXX` look lock (`docs/specs/vX.Y.Z.md`), 2D `ArtSource/` delivery, and side-by-side `PT-N` capture review (promoting `Tier 2` baselines only after cold `Art Reviewer` `PASS`).
 - `orchestrator` — Executes approved `docs/specs/vX.Y.Z-technical-spec.md` Execution Plans (paired with `docs/specs/vX.Y.Z.md`) on `vX.Y.Z-impl`: audits prerequisites, `Owns`/`Shared edits`, intermediate render checkpoints, and `"Proposed Material Decisions"` against `DEC-*`/contracts, cuts isolated per-ticket worktrees, dispatches headless `agy` child agents with high-tier role models, enforces Exclusive Hardware Verification and mandatory cold `Art Reviewer` (`PROC-004`) before `Tier 2` baseline locks, and merges verified branches in group order.
 - `implementer` — Headless `MurimCore` C++20, `MurimGame` runtime/UI (with UI render checkpoints), Part 2 coupling hooks, `Content/Data/*.json`, and `T-*`/`PT-*` harnesses in isolated worktrees.
-- `technical-artist` — Headless Blender `bpy` (with contact-sheet render checkpoints & hybrid `ArtSource/Raw3D/` sourcing), Gaea/terrain, `_ORM` packing, `LINT-ART-*`, headless UE5 Python import (with bounds & look-dev swatch checks), Master Materials, PCG, VFX, and lighting.
+- `technical-artist` — World/environment art: headless Blender `bpy` (with contact-sheet render checkpoints & hybrid `ArtSource/Raw3D/` sourcing for environment assets), Gaea/terrain, `_ORM` packing, `LINT-ART-*`, headless UE5 Python import (with bounds & look-dev swatch checks), world Master Materials, PCG, VFX, and lighting.
+- `character-artist` — 3D characters, rigging & animation: modular `SK_*` meshes, canonical `SKEL_*`, weight transfer, skeletal LOD bone reduction, `PHAT_*` physics & robe/cloth dynamics, character shaders & `_MSK` livery masks, UE5 IK Retargeting, `AS_*`/`AM_*`/`BS_*`/`ABP_*` animations, skeletal `LINT-ART-*`, and posed deformation + 3-zoom render checkpoints.
 - `art-reviewer` — Mandatory read-only cold likeness, framing & provenance review (`PROC-004`) before locking `Tier 2: Production` baselines.
 - `code-reviewer` — Active engineering code review across C++20, Python/shell tooling, tests, and JSON configs: enforces strong engineering practices, eliminates redundancy (DRY), optimizes hot paths, verifies via quality gates/tests, and pushes fixes & reviews to PRs.
 
 ## Workspace Skills (`.agents/skills/`)
 
 Activate on demand or via `/<skill-name>`:
-- `ue5-cpp-architecture`, `ue5-python-import`, `blender-headless-bpy`, `terrain-gaea-pipeline`, `pbr-art-pipeline`, `git-worktree-lfs`, `quality-gates-verify`.
+- `ue5-cpp-architecture`, `ue5-python-import`, `ue5-skeletal-anim-pipeline`, `blender-headless-bpy`, `character-rigging-bpy`, `terrain-gaea-pipeline`, `pbr-art-pipeline`, `git-worktree-lfs`, `quality-gates-verify`.
 
 ## Deterministic Quality Gates & Verification
 

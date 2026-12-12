@@ -16,10 +16,11 @@ Follow `docs/project-profile.md` (Section 3), `docs/decisions.md` (`PROC-003`, `
 
 ## 1. Pipeline Flow & Role Split (`PROC-003`)
 
-`ArtSource/` (Designer 2D source art, raw inputs, terrain specs) → `Staging/` (Technical Artist deterministic `.fbx`, packed `_ORM`, 16-bit `_H16`, validated via `LINT-ART-*`) → `Content/` (headless `UnrealEditor-Cmd` batch import into `.uasset`/`.umap`).
+`ArtSource/` (Designer 2D source art, raw inputs, terrain specs, approved character base rigs) → `Staging/` (Technical Artist & Character Artist deterministic `.fbx`, packed `_ORM`/`_MSK`, 16-bit `_H16`, validated via `LINT-ART-*`) → `Content/` (headless `UnrealEditor-Cmd` batch import into `.uasset`/`.umap`).
 
-- **Designer owns:** `docs/references/` look-dev mockups (NEVER shipped), 2D production source art under `ArtSource/Concepts_2D/` (UI, icons, trim sheets, foliage cards, base textures, static fonts + `-LICENSE.txt`), `Direction` cells, and side-by-side `PT-N` visual capture review (`Mode D`; locking `Tier 2` baselines only after cold `Art Reviewer` `PASS` per `PROC-004`).
-- **Technical Artist owns:** `tools/art/` PBR normal derivation, `_ORM` channel packing, `LINT-ART-*` validators, `tools/dcc/` Blender scripts (with contact-sheet render checkpoints and hybrid `ArtSource/Raw3D/` sourcing per `PROC-003`), `tools/terrain/` generators, `tools/ue_import/` imports (with bounds & look-dev swatch checks), Master Materials (`M_`), PCG, VFX (`NS_`), lighting, and post-process.
+- **Designer owns:** `docs/references/` look-dev mockups (NEVER shipped, including character turnarounds & livery palettes), 2D production source art under `ArtSource/Concepts_2D/` (UI, icons, trim sheets, cloth patterns, foliage cards, base textures, static fonts + `-LICENSE.txt`), `Direction` cells, and side-by-side `PT-N` visual capture review (`Mode D`; locking `Tier 2` baselines only after cold `Art Reviewer` `PASS` per `PROC-004`).
+- **Technical Artist owns:** World/environment `tools/art/` PBR normal derivation, `_ORM` channel packing, `LINT-ART-*` validators, `tools/dcc/` Blender scripts (with contact-sheet render checkpoints and hybrid `ArtSource/Raw3D/` sourcing per `PROC-003`), `tools/terrain/` generators, `tools/ue_import/` world imports (with bounds & look-dev swatch checks), world Master Materials (`M_`), shared `MF_MurimWeatherSurface`, PCG, VFX (`NS_`), lighting, and post-process.
+- **Character Artist owns:** End-to-end 3D characters (`tools/characters/`, `Staging/Characters/`, `Content/Entities/Characters/`): modular `SK_*` meshes, canonical `SKEL_*`, weight transfer & skeletal LOD bone reduction, `PHAT_*` & robe/cloth dynamics, character shaders/`_MSK` livery masks, UE5 IK Retargeting & `AS_*`/`AM_*`/`BS_*`/`ABP_*` animations, skeletal `LINT-ART-*`, and posed deformation + 3-zoom render checkpoints.
 - **Art Reviewer (`PROC-004`, mandatory cold gate for `Tier 2`):** Read-only cold visual likeness, capture framing, and provenance review comparing **every** `PT-N` capture side-by-side against locked `docs/references/vX.Y.Z/` Look-Dev boards before `tests/playtest/baselines/` are locked.
 
 ## 2. Texture Naming, Packing & Size Invariants
@@ -29,6 +30,7 @@ Follow `docs/project-profile.md` (Section 3), `docs/decisions.md` (`PROC-003`, `
 | `T_*_D.png` | RGB or RGBA (8-bit) | sRGB | `TC_Default` | Power-of-two for mipmapped World/Effects textures; max `<= 8192` |
 | `T_*_N.png` | RGB (8-bit, tangent-space, UE5 DirectX `-Y` green channel) | Linear (sRGB off) | `TC_Normalmap` | Power-of-two; never store roughness/AO in normal map |
 | `T_*_ORM.png` | **R** = Ambient Occlusion, **G** = Roughness, **B** = Metallic (8-bit RGB) | Linear (sRGB off) | `TC_Masks` | Deterministic packing via `tools/art/`; power-of-two |
+| `T_*_MSK.png` | Character livery / wear / aging channel mask (8-bit RGB/RGBA) | Linear (sRGB off) | `TC_Masks` | Power-of-two; drives modular cloth dye & aging without duplicating albedo sets |
 | `T_*_H16.png` | Grayscale (16-bit) | Linear (sRGB off) | 16-bit heightmap | Terrain elevation; max `<= 8192` |
 | UI / No-Mip Sprites | RGBA (8-bit) | sRGB | `TEXTUREGROUP_UI` | Non-POT permitted when `NoMipmaps`; obey sprite pivot/margin/alpha contract |
 

@@ -41,7 +41,7 @@ Use the project Python venv (`.venv/bin/python` on Linux/macOS, `.venv\Scripts\p
 .venv/bin/python quality-gates/run_gates.py product-spec art-inventory requirements-architecture security-privacy \
   --spec docs/specs/vX.Y.Z-technical-spec.md --product-spec docs/specs/vX.Y.Z.md
 
-# 3. Source/Staging Art & Import Readiness (Technical Artist / Designer)
+# 3. Source/Staging Art & Import Readiness (Technical Artist / Character Artist / Designer)
 .venv/bin/python quality-gates/run_gates.py art-quality \
   --spec docs/specs/vX.Y.Z-technical-spec.md [--base <base-sha> --head HEAD] [--require-imported]
 
