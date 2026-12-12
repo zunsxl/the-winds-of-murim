@@ -5,16 +5,20 @@
 #include "Components/Border.h"
 #include "Components/Button.h"
 #include "Components/ComboBoxString.h"
+#include "Components/ScrollBox.h"
 #include "Components/SizeBox.h"
+#include "Components/TextBlock.h"
 #include "Core/MurimConfigFileLoader.h"
 #include "Core/MurimConstants.h"
 #include "Core/MurimGameMode.h"
 #include "Core/MurimTimeWeatherSubsystem.h"
 #include "Engine/TextureRenderTarget2D.h"
+#include "Engine/UserInterfaceSettings.h"
 #include "Engine/World.h"
 #include "HAL/FileManager.h"
 #include "ImageUtils.h"
 #include "Input/Events.h"
+#include "Layout/ArrangedChildren.h"
 #include "Misc/App.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/FileHelper.h"
@@ -665,17 +669,112 @@ namespace
 				BtnStyle.DownArrowImage.TintColor.GetSpecifiedColor().Equals(FLinearColor::Black, 0.05f));
 		}
 
-		// AR-P2-01: Disabled text nudged brighter than #857F76 for 720p legibility while distinct from #F3ECE0
+		// V-P2-2: Disabled text + opaque #1E1C1A/#262320 backing must exceed 4.5:1 even over Winter snow (Y=0.90)
+		const auto ComputeContrastOverSnow = [](const FLinearColor& Fg, const FLinearColor& Bg) -> float
+		{
+			const float Alpha = FMath::Clamp(Bg.A, 0.0f, 1.0f);
+			const FLinearColor Snow(0.90f, 0.90f, 0.90f, 1.0f);
+			const FLinearColor EffectiveBg(
+				Bg.R * Alpha + Snow.R * (1.0f - Alpha),
+				Bg.G * Alpha + Snow.G * (1.0f - Alpha),
+				Bg.B * Alpha + Snow.B * (1.0f - Alpha),
+				1.0f);
+			const float LumFg = 0.2126f * Fg.R + 0.7152f * Fg.G + 0.0722f * Fg.B;
+			const float LumBg = 0.2126f * EffectiveBg.R + 0.7152f * EffectiveBg.G + 0.0722f * EffectiveBg.B;
+			const float Lighter = FMath::Max(LumFg, LumBg);
+			const float Darker = FMath::Min(LumFg, LumBg);
+			return (Lighter + 0.05f) / (Darker + 0.05f);
+		};
+
 		const FMurimControlVisualSpec DisSpec = Helper->GetControlVisualSpec(EMurimControlState::Disabled);
 		Test.TestTrue(TEXT("T-ENG-18 Disabled text opaque and brighter than DisabledMutedSlate"),
 			DisSpec.TextColor.A >= 0.99f
 			&& DisSpec.TextColor.R > Theme.DisabledMutedSlate.R
 			&& DisSpec.TextColor.R < Theme.WarmIvoryText.R);
+		Test.TestTrue(TEXT("T-ENG-18 Disabled card backing is opaque (alpha >= 0.99)"),
+			DisSpec.BackgroundColor.A >= 0.99f);
+		Test.TestTrue(TEXT("T-ENG-18 Disabled button contrast >= 4.5:1 over Winter snow"),
+			ComputeContrastOverSnow(DisSpec.TextColor, DisSpec.BackgroundColor) >= 4.5f);
+
+		if (Modal && Modal->WidgetTree)
+		{
+			Modal->SelectTab(EMurimSettingsTab::Display);
+			Modal->SetPendingWindowMode(EMurimWindowModeOption::BorderlessWindowed);
+			UBorder* NativeBacking = Cast<UBorder>(Modal->WidgetTree->FindWidget(TEXT("ResolutionStateBacking")));
+			UTextBlock* NativeLabel = Cast<UTextBlock>(Modal->WidgetTree->FindWidget(TEXT("ResolutionStateLabel")));
+			Test.TestNotNull(TEXT("T-ENG-18 ResolutionStateBacking exists"), NativeBacking);
+			Test.TestNotNull(TEXT("T-ENG-18 ResolutionStateLabel exists"), NativeLabel);
+			if (NativeBacking && NativeLabel)
+			{
+				Test.TestTrue(TEXT("T-ENG-18 [Native] label visible in BorderlessWindowed"),
+					NativeBacking->GetVisibility() != ESlateVisibility::Collapsed
+					&& NativeLabel->GetText().ToString().Contains(TEXT("Native")));
+				const FLinearColor PillColor = NativeBacking->Background.TintColor.GetSpecifiedColor();
+				const FLinearColor PillTextColor = NativeLabel->GetColorAndOpacity().GetSpecifiedColor();
+				Test.TestTrue(TEXT("T-ENG-18 [Native] backing opaque (alpha >= 0.99)"), PillColor.A >= 0.99f);
+				Test.TestTrue(TEXT("T-ENG-18 [Native] contrast >= 4.5:1 over Winter snow"),
+					ComputeContrastOverSnow(PillTextColor, PillColor) >= 4.5f);
+			}
+		}
+	}
+
+	void CollectInteractiveBoundsRecursive(
+		const TSharedRef<SWidget>& Widget,
+		const FGeometry& Geo,
+		TArray<TPair<FName, FSlateRect>>& OutControls)
+	{
+		if (Widget->GetVisibility() == EVisibility::Collapsed || Widget->GetVisibility() == EVisibility::Hidden)
+		{
+			return;
+		}
+		const FName TypeName = Widget->GetType();
+		if (TypeName == TEXT("SButton") || TypeName == TEXT("SCheckBox")
+			|| TypeName == TEXT("SSlider") || TypeName == TEXT("SComboButton"))
+		{
+			OutControls.Emplace(TypeName, Geo.GetLayoutBoundingRect());
+			return;
+		}
+		FArrangedChildren Arranged(EVisibility::All);
+		Widget->ArrangeChildren(Geo, Arranged);
+		for (int32 Idx = 0; Idx < Arranged.Num(); ++Idx)
+		{
+			const FArrangedWidget& Child = Arranged[Idx];
+			CollectInteractiveBoundsRecursive(Child.Widget, Child.Geometry, OutControls);
+		}
+	}
+
+	bool FindArrangedGeometryRecursive(
+		const TSharedRef<SWidget>& Widget,
+		const FGeometry& Geo,
+		const SWidget* TargetWidget,
+		FGeometry& OutGeo)
+	{
+		if (&Widget.Get() == TargetWidget)
+		{
+			OutGeo = Geo;
+			return true;
+		}
+		if (Widget->GetVisibility() == EVisibility::Collapsed || Widget->GetVisibility() == EVisibility::Hidden)
+		{
+			return false;
+		}
+		FArrangedChildren Arranged(EVisibility::All);
+		Widget->ArrangeChildren(Geo, Arranged);
+		for (int32 Idx = 0; Idx < Arranged.Num(); ++Idx)
+		{
+			if (FindArrangedGeometryRecursive(Arranged[Idx].Widget, Arranged[Idx].Geometry, TargetWidget, OutGeo))
+			{
+				return true;
+			}
+		}
+		return false;
 	}
 
 	void VerifyMultiAspectBoundsT18(FAutomationTestBase& Test, UMurimSettingsModalWidget* Modal)
 	{
-		if (!Modal) { return; }
+		if (!Modal || !Modal->WidgetTree) { return; }
+		const ESlateVisibility PrevModalVis = Modal->GetVisibility();
+		Modal->SetVisibility(ESlateVisibility::Visible);
 		const FIntPoint Viewports[] = {
 			FIntPoint(1280, 720),
 			FIntPoint(1920, 1200),
@@ -687,18 +786,129 @@ namespace
 			EMurimSettingsTab::Camera,
 			EMurimSettingsTab::ControlsReference
 		};
-		for (const EMurimSettingsTab Tab : Tabs)
+
+		const UUserInterfaceSettings* UiSettings = GetDefault<UUserInterfaceSettings>();
+		UBorder* ModalFrame = Cast<UBorder>(Modal->WidgetTree->FindWidget(TEXT("SettingsModalFrame")));
+		UScrollBox* ControlsScrollBox = Cast<UScrollBox>(Modal->WidgetTree->FindWidget(TEXT("ControlsScrollBox")));
+		Test.TestNotNull(TEXT("T-ENG-18 SettingsModalFrame exists"), ModalFrame);
+		Test.TestNotNull(TEXT("T-ENG-18 ControlsScrollBox exists"), ControlsScrollBox);
+
+		for (const FIntPoint& Vp : Viewports)
 		{
-			Modal->SelectTab(Tab);
-			TSharedRef<SWidget> SlateRoot = Modal->TakeWidget();
-			SlateRoot->SlatePrepass(1.0f);
-			const FVector2D Desired = SlateRoot->GetDesiredSize();
-			for (const FIntPoint& Vp : Viewports)
+			const float CurveDpi = UiSettings
+				? FMath::Max(0.5f, UiSettings->GetDPIScaleBasedOnSize(Vp))
+				: 1.0f;
+			const float DpiScalesToCheck[] = {CurveDpi, 1.0f};
+			UTextureRenderTarget2D* OffscreenRT = NewObject<UTextureRenderTarget2D>(GetTransientPackage());
+			OffscreenRT->RenderTargetFormat = RTF_RGBA8;
+			OffscreenRT->ClearColor = FLinearColor(0.05f, 0.05f, 0.05f, 1.0f);
+			OffscreenRT->InitAutoFormat(Vp.X, Vp.Y);
+			OffscreenRT->UpdateResourceImmediate(true);
+			FWidgetRenderer Renderer(true, true);
+
+			for (const float DpiScale : DpiScalesToCheck)
 			{
-				Test.TestTrue(TEXT("T-ENG-18 Modal fits horizontally inside viewport"), Desired.X <= static_cast<float>(Vp.X));
-				Test.TestTrue(TEXT("T-ENG-18 Modal fits vertically inside viewport"), Desired.Y <= static_cast<float>(Vp.Y));
+				const FVector2D LocalVpSize = FVector2D(Vp) / DpiScale;
+				const FGeometry RootGeo = FGeometry::MakeRoot(LocalVpSize, FSlateLayoutTransform(DpiScale));
+				const FSlateRect ViewportRect(0.0f, 0.0f, static_cast<float>(Vp.X), static_cast<float>(Vp.Y));
+
+				for (const EMurimSettingsTab Tab : Tabs)
+				{
+					Modal->SelectTab(Tab);
+					TSharedRef<SWidget> SlateRoot = Modal->TakeWidget();
+					SlateRoot->SlatePrepass(DpiScale);
+					Renderer.DrawWidget(OffscreenRT, SlateRoot, DpiScale, LocalVpSize, 0.016f);
+
+					if (Tab == EMurimSettingsTab::ControlsReference && ControlsScrollBox)
+					{
+						FGeometry ScrollGeo;
+						if (FindArrangedGeometryRecursive(SlateRoot, RootGeo, ControlsScrollBox->GetCachedWidget().Get(), ScrollGeo))
+						{
+							ControlsScrollBox->ScrollToEnd();
+							ControlsScrollBox->TakeWidget()->Tick(ScrollGeo, 1.0, 0.016f);
+							SlateRoot->SlatePrepass(DpiScale);
+							Renderer.DrawWidget(OffscreenRT, SlateRoot, DpiScale, LocalVpSize, 0.016f);
+						}
+					}
+
+					const FVector2D Desired = SlateRoot->GetDesiredSize();
+					Test.TestTrue(TEXT("T-ENG-18 Modal desired width fits scaled viewport"), Desired.X <= LocalVpSize.X + 1.0f);
+					Test.TestTrue(TEXT("T-ENG-18 Modal desired height fits scaled viewport"), Desired.Y <= LocalVpSize.Y + 1.0f);
+
+					// Arrange real Slate tree and inspect every active interactive control rect + modal frame.
+					TArray<TPair<FName, FSlateRect>> ControlRects;
+					CollectInteractiveBoundsRecursive(SlateRoot, RootGeo, ControlRects);
+					Test.TestTrue(TEXT("T-ENG-18 Interactive controls arranged inside modal"), ControlRects.Num() >= 5);
+
+					for (int32 i = 0; i < ControlRects.Num(); ++i)
+					{
+						const FSlateRect& R = ControlRects[i].Value;
+						Test.TestTrue(TEXT("T-ENG-18 Control rect has positive area"),
+							R.GetSize().X > 2.0f && R.GetSize().Y > 2.0f);
+						Test.TestTrue(TEXT("T-ENG-18 Control rect within viewport left/top"),
+							R.Left >= ViewportRect.Left - 1.5f && R.Top >= ViewportRect.Top - 1.5f);
+						Test.TestTrue(TEXT("T-ENG-18 Control rect within viewport right/bottom"),
+							R.Right <= ViewportRect.Right + 1.5f && R.Bottom <= ViewportRect.Bottom + 1.5f);
+
+						for (int32 j = i + 1; j < ControlRects.Num(); ++j)
+						{
+							const FSlateRect& Other = ControlRects[j].Value;
+							const FSlateRect Shrunk(R.Left + 1.0f, R.Top + 1.0f, R.Right - 1.0f, R.Bottom - 1.0f);
+							const bool bDisjoint = (Shrunk.Right <= Other.Left + 0.5f) || (Other.Right <= Shrunk.Left + 0.5f)
+								|| (Shrunk.Bottom <= Other.Top + 0.5f) || (Other.Bottom <= Shrunk.Top + 0.5f);
+							Test.TestTrue(TEXT("T-ENG-18 No overlap between interactive siblings"), bDisjoint);
+						}
+					}
+
+					if (ModalFrame)
+					{
+						FGeometry FrameGeo;
+						const bool bFoundFrame = FindArrangedGeometryRecursive(
+							SlateRoot, RootGeo, ModalFrame->GetCachedWidget().Get(), FrameGeo);
+						Test.TestTrue(TEXT("T-ENG-18 ModalFrame arranged inside tree"), bFoundFrame);
+						if (bFoundFrame)
+						{
+							const FSlateRect FrameRect = FrameGeo.GetLayoutBoundingRect();
+							Test.TestTrue(TEXT("T-ENG-18 Arranged ModalFrame strictly within viewport bounds"),
+								FrameRect.Left >= ViewportRect.Left - 1.5f
+								&& FrameRect.Top >= ViewportRect.Top - 1.5f
+								&& FrameRect.Right <= ViewportRect.Right + 1.5f
+								&& FrameRect.Bottom <= ViewportRect.Bottom + 1.5f);
+						}
+					}
+
+					if (Tab == EMurimSettingsTab::ControlsReference && ControlsScrollBox
+						&& ControlsScrollBox->GetChildrenCount() > 0)
+					{
+						UWidget* LastRow = ControlsScrollBox->GetChildAt(ControlsScrollBox->GetChildrenCount() - 1);
+						Test.TestNotNull(TEXT("T-ENG-18 Controls Reference last row exists"), LastRow);
+						if (LastRow)
+						{
+							FGeometry ScrollGeo;
+							FGeometry RowGeo;
+							const bool bFoundScroll = FindArrangedGeometryRecursive(
+								SlateRoot, RootGeo, ControlsScrollBox->GetCachedWidget().Get(), ScrollGeo);
+							const bool bFoundRow = FindArrangedGeometryRecursive(
+								SlateRoot, RootGeo, LastRow->GetCachedWidget().Get(), RowGeo);
+							Test.TestTrue(TEXT("T-ENG-18 Found arranged ControlsScrollBox and last row"), bFoundScroll && bFoundRow);
+							if (bFoundScroll && bFoundRow)
+							{
+								const FSlateRect ScrollRect = ScrollGeo.GetLayoutBoundingRect();
+								const FSlateRect RowRect = RowGeo.GetLayoutBoundingRect();
+								Test.TestTrue(TEXT("T-ENG-18 Last Controls row arranged with positive height"),
+									RowRect.GetSize().Y > 10.0f);
+								Test.TestTrue(TEXT("T-ENG-18 ScrollToEnd makes final Controls row fully visible"),
+									RowRect.Top >= ScrollRect.Top - 2.0f
+									&& RowRect.Bottom <= ScrollRect.Bottom + 2.0f
+									&& RowRect.Bottom <= ViewportRect.Bottom + 1.5f);
+							}
+						}
+					}
+				}
 			}
+			FlushRenderingCommands();
 		}
+		Modal->SetVisibility(PrevModalVis);
 	}
 
 	void VerifyExpandedCameraRuntimeT18(FAutomationTestBase& Test, const FMurimUiTestRig& Setup, const FString& TempIni)

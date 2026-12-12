@@ -556,11 +556,12 @@ FMurimControlVisualSpec UMurimUIStyleHelper::GetControlVisualSpec(EMurimControlS
 			break;
 		case EMurimControlState::Disabled:
 		{
-			// AR-P2-01: Nudge disabled label text toward #9A9389 at full alpha for 720p legibility over #1E1C1A.
+			// V-P2-2: Full-alpha disabled ink text + opaque #1E1C1A card backing preserve >= 4.5:1 contrast over Winter snow.
 			const FLinearColor OpaqueMuted(Theme.DisabledMutedSlate.R, Theme.DisabledMutedSlate.G, Theme.DisabledMutedSlate.B, 1.0f);
-			Spec.BackgroundColor = FLinearColor(Theme.PanelSlate.R, Theme.PanelSlate.G, Theme.PanelSlate.B, 0.55f);
-			Spec.BorderColor = Theme.DisabledMutedSlate;
+			Spec.BackgroundColor = FLinearColor(Theme.PanelSlate.R, Theme.PanelSlate.G, Theme.PanelSlate.B, 1.0f);
+			Spec.BorderColor = OpaqueMuted;
 			Spec.TextColor = FMath::Lerp(OpaqueMuted, Theme.WarmIvoryText, 0.13f);
+			Spec.TextColor.A = 1.0f;
 			Spec.BorderWidthPx = 1.0f;
 			Spec.CornerRadiusPx = 2.0f;
 			Spec.NonColorMarker = TEXT("--");
@@ -902,7 +903,18 @@ void UMurimUIStyleHelper::ApplyInkButtonVisualState(
 
 	if (Refs.OuterFrame)
 	{
-		Refs.OuterFrame->SetBrush(FSlateNoResource());
+		if (State == EMurimControlState::Disabled)
+		{
+			FSlateBrush BackingBrush;
+			BackingBrush.DrawAs = ESlateBrushDrawType::RoundedBox;
+			BackingBrush.TintColor = FSlateColor(Spec.BackgroundColor);
+			BackingBrush.OutlineSettings = FSlateBrushOutlineSettings(Spec.CornerRadiusPx, Spec.BorderColor, Spec.BorderWidthPx);
+			Refs.OuterFrame->SetBrush(BackingBrush);
+		}
+		else
+		{
+			Refs.OuterFrame->SetBrush(FSlateNoResource());
+		}
 		Refs.OuterFrame->SetPadding(FMargin(0.0f));
 	}
 	if (Refs.Button)

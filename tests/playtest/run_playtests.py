@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Automated Playtest Harness (PT-01 .. PT-21) for packaged Win64 Test/Development builds."""
+"""Automated Playtest Harness (PT-01 .. PT-22) for packaged Win64 Test/Development builds."""
 
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import math
 import os
@@ -19,15 +20,45 @@ from typing import Dict, List, Optional, Sequence, Tuple
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_SCRIPTS_DIR = REPO_ROOT / "tests" / "playtest" / "scripts"
 DEFAULT_CAPTURES_DIR = REPO_ROOT / "Saved" / "PlaytestCaptures"
-DEFAULT_BASELINES_DIR = REPO_ROOT / "tests" / "playtest" / "baselines" / "v0.1.5"
-ART_REVIEW_V1_PATH = REPO_ROOT / "tests" / "playtest" / "v0.1.5-art-review-v1.md"
+DEFAULT_BASELINES_DIR = REPO_ROOT / "tests" / "playtest" / "baselines" / "v0.1.6"
 
 BASELINE_RMSE_LIMIT = 0.025
 PT18_ACTIVE_MIN_RMSE = 0.0080
 PT18_PAUSED_MAX_RMSE = 0.0060
 PT18_PAUSED_ACTIVE_MAX_RATIO = 0.10
+PT18_WATER_ACTIVE_MIN_RMSE = 0.0100
+PT18_WATER_PAUSED_MAX_RMSE = 0.0060
+PT18_GRASS_ACTIVE_MIN_RMSE = 0.0060
+PT18_GRASS_PAUSED_MAX_RMSE = 0.0050
+PT18_CROWN_ACTIVE_MIN_RMSE = 0.0060
+PT18_CROWN_PAUSED_MAX_RMSE = 0.0050
 
-EXPECTED_CAPTURE_PNGS = (
+VP13_NIGHT_BANK_WATER_MIN_DELTA = 0.035
+VP13_SUMMER_RIDGE_GROVE_MIN_DELTA = 0.040
+VP13_DEFAULT_CROPS: Dict[str, Dict[str, Tuple[float, float, float, float]]] = {
+    "PT-08-dawn.png": {
+        "near_bank": (0.12, 0.56, 0.44, 0.80),
+        "rear_ridge": (0.18, 0.24, 0.82, 0.46),
+    },
+    "PT-09-mist.png": {
+        "near_bank": (0.14, 0.55, 0.48, 0.80),
+        "mid_grove": (0.35, 0.34, 0.72, 0.54),
+    },
+    "PT-13-hud-night.png": {
+        "near_bank": (0.10, 0.56, 0.42, 0.82),
+        "water": (0.48, 0.56, 0.82, 0.82),
+    },
+    "PT-21-summer-midday-vista.png": {
+        "mid_grove": (0.18, 0.46, 0.52, 0.70),
+        "rear_ridge": (0.20, 0.22, 0.80, 0.40),
+    },
+}
+
+MAX_JSON_BYTES = 65536
+_SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
+
+# 44 preserved v0.1.5 filenames + 16 v0.1.6 captures enumerated in docs/specs/v0.1.6-technical-spec.md Test Plan (60 total)
+EXPECTED_CAPTURE_PNGS: Tuple[str, ...] = (
     "PT-01-title.png",
     "PT-03-overview.png",
     "PT-03-stream.png",
@@ -53,7 +84,10 @@ EXPECTED_CAPTURE_PNGS = (
     "PT-13-hud-snow.png",
     "PT-13-hud-night.png",
     "PT-13-settings-720p.png",
+    "PT-13-settings-graphics-720p.png",
+    "PT-13-settings-controls-bottom-720p.png",
     "PT-13-settings-graphics.png",
+    "PT-13-settings-ultrawide.png",
     "PT-13-states.png",
     "PT-13-settings-camera-controls.png",
     "PT-17-spring-petals.png",
@@ -64,6 +98,9 @@ EXPECTED_CAPTURE_PNGS = (
     "PT-19-puddle-drying.png",
     "PT-19-autumn-winter-puddle-clear.png",
     "PT-19-winter-sparkle.png",
+    "PT-19-winter-sweep-70m.png",
+    "PT-19-winter-sweep-85m.png",
+    "PT-19-winter-sweep-100m.png",
     "PT-20-pool-spring.png",
     "PT-20-pool-autumn.png",
     "PT-20-pool-winter.png",
@@ -72,7 +109,25 @@ EXPECTED_CAPTURE_PNGS = (
     "PT-21-pool-meander-confluence.png",
     "PT-21-south-gorge-outflow.png",
     "PT-21-summer-midday-vista.png",
+    "PT-22-transect-10m.png",
+    "PT-22-transect-32m.png",
+    "PT-22-transect-95m.png",
+    "PT-22-transect-260m.png",
+    "PT-22-transect-320m.png",
+    "PT-22-bendA-up.png",
+    "PT-22-bendA-down.png",
+    "PT-22-bendB-up.png",
+    "PT-22-bendB-down.png",
+    "PT-22-rim-320m.png",
 )
+
+EXPECTED_PNG_DIMENSIONS: Dict[str, Tuple[int, int]] = {
+    "PT-13-settings-720p.png": (1280, 720),
+    "PT-13-settings-graphics-720p.png": (1280, 720),
+    "PT-13-settings-controls-bottom-720p.png": (1280, 720),
+    "PT-13-settings-ultrawide.png": (3440, 1440),
+}
+COMPOSED_CAPTURE_PNGS = {"PT-13-states.png", "PT-13-settings-camera-controls.png"}
 
 PII_LEAK_RE = re.compile(
     r"(?:[A-Za-z]:\\{1,2}Users\\{1,2}[^\s\\]+|/(?:Users|home)/[^\s/]+)"
@@ -114,20 +169,60 @@ def discover_scripts(scripts_dir: Path, filter_expr: Optional[str]) -> List[Path
     return scripts
 
 
+def _is_finite_number(val: object) -> bool:
+    return isinstance(val, (int, float)) and not isinstance(val, bool) and math.isfinite(float(val))
+
+
+def _validate_normalized_roi_box(roi: object, label: str) -> Optional[str]:
+    if not isinstance(roi, list) or len(roi) != 4:
+        return f"{label} must be a 4-element [x0, y0, x1, y1] array"
+    if not all(_is_finite_number(v) for v in roi):
+        return f"{label} contains non-finite coordinate"
+    x0, y0, x1, y1 = (float(v) for v in roi)
+    if not (0.0 <= x0 < x1 <= 1.0 and 0.0 <= y0 < y1 <= 1.0):
+        return f"{label} invalid normalized bounds [{x0}, {y0}, {x1}, {y1}]"
+    return None
+
+
+def validate_pt18_roi_schema(data: Dict[str, object]) -> List[str]:
+    errors: List[str] = []
+    roi_keys = ("waterRoi", "grassRoi", "crownRoi")
+    if not any(k in data for k in roi_keys):
+        return []
+    for key in roi_keys:
+        if key not in data:
+            errors.append(f"PT-18 schema missing {key}")
+            continue
+        err = _validate_normalized_roi_box(data[key], key)
+        if err:
+            errors.append(err)
+    if "waterFlowDir" in data:
+        flow_dir = data["waterFlowDir"]
+        if not isinstance(flow_dir, list) or len(flow_dir) != 2 or not all(_is_finite_number(v) for v in flow_dir):
+            errors.append("PT-18 waterFlowDir must be a 2-element finite vector [dx, dy]")
+        elif math.hypot(float(flow_dir[0]), float(flow_dir[1])) <= 1e-6:
+            errors.append("PT-18 waterFlowDir must be non-zero")
+    return errors
+
+
 def validate_script_schema(script_path: Path) -> Tuple[bool, Dict[str, object], str]:
-    if script_path.stat().st_size > 65536:
+    if script_path.stat().st_size > MAX_JSON_BYTES:
         return False, {}, f"{script_path.name}: exceeds 64 KiB cap"
     try:
         data = json.loads(script_path.read_text(encoding="utf-8"))
     except json.JSONDecodeError as exc:
         return False, {}, f"{script_path.name}: invalid JSON ({exc})"
 
-    if not isinstance(data, dict) or data.get("schemaVersion") != 1:
+    if not isinstance(data, dict) or data.get("schemaVersion") != 1 or isinstance(data.get("schemaVersion"), bool):
         return False, {}, f"{script_path.name}: missing integer schemaVersion == 1"
     if not isinstance(data.get("id"), str) or not isinstance(data.get("steps"), list) or not data["steps"]:
         return False, {}, f"{script_path.name}: missing id or non-empty steps list"
     if not isinstance(data.get("evidence"), list) or not data["evidence"]:
         return False, {}, f"{script_path.name}: missing non-empty evidence list"
+
+    roi_errors = validate_pt18_roi_schema(data)
+    if roi_errors:
+        return False, {}, f"{script_path.name}: {'; '.join(roi_errors)}"
     return True, data, "ok"
 
 
@@ -136,6 +231,138 @@ def audit_artifact_privacy(artifact_path: Path) -> List[str]:
         return []
     text = artifact_path.read_text(encoding="utf-8", errors="replace")
     return [m.group(0) for m in PII_LEAK_RE.finditer(text)]
+
+
+def compute_sha256(path: Path) -> str:
+    hasher = hashlib.sha256()
+    with path.open("rb") as fh:
+        for chunk in iter(lambda: fh.read(65536), b""):
+            hasher.update(chunk)
+    return hasher.hexdigest()
+
+
+def read_png_ihdr_dimensions(png_path: Path) -> Tuple[int, int]:
+    """Read (width, height) directly from the PNG IHDR chunk without loading full image pixels."""
+    with png_path.open("rb") as fh:
+        header = fh.read(33)
+    if len(header) < 33 or not header.startswith(PNG_SIGNATURE):
+        raise ValueError("Invalid PNG signature")
+    length, chunk_type = struct.unpack(">I4s", header[8:16])
+    if chunk_type != b"IHDR" or length != 13:
+        raise ValueError("Invalid or missing IHDR chunk")
+    width, height = struct.unpack(">II", header[16:24])
+    if width <= 0 or height <= 0:
+        raise ValueError(f"Non-positive IHDR dimensions {width}x{height}")
+    return int(width), int(height)
+
+
+def expected_dimensions_for_png(art_name: str, script_data: Optional[Dict[str, object]] = None) -> Tuple[int, int]:
+    if art_name in EXPECTED_PNG_DIMENSIONS:
+        return EXPECTED_PNG_DIMENSIONS[art_name]
+    if isinstance(script_data, dict):
+        res = script_data.get("resolution")
+        if isinstance(res, list) and len(res) == 2 and all(_is_finite_number(v) for v in res):
+            return int(res[0]), int(res[1])
+    return 1920, 1080
+
+
+def load_and_verify_baseline_manifest(
+    baselines_dir: Path,
+) -> Tuple[bool, Dict[str, Dict[str, object]], str]:
+    """Load baselines/<version>/MANIFEST.json (<=64 KiB, schemaVersion==1) for strict SHA-256 verification."""
+    manifest_path = baselines_dir / "MANIFEST.json"
+    if not manifest_path.is_file():
+        return False, {}, f"MISSING baseline MANIFEST.json in {baselines_dir.name}"
+    raw = manifest_path.read_bytes()
+    if len(raw) > MAX_JSON_BYTES:
+        return False, {}, f"Baseline MANIFEST.json exceeds {MAX_JSON_BYTES} bytes"
+    try:
+        doc = json.loads(raw.decode("utf-8"))
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+        return False, {}, f"Invalid baseline MANIFEST.json ({exc})"
+
+    if not isinstance(doc, dict) or doc.get("schemaVersion") != 1 or isinstance(doc.get("schemaVersion"), bool):
+        return False, {}, "Baseline MANIFEST.json missing integer schemaVersion == 1"
+    if not isinstance(doc.get("approvedCommitSha"), str) or not doc["approvedCommitSha"].strip():
+        return False, {}, "Baseline MANIFEST.json missing approvedCommitSha"
+    if not isinstance(doc.get("approvalDecisionId"), str) or not doc["approvalDecisionId"].strip():
+        return False, {}, "Baseline MANIFEST.json missing approvalDecisionId"
+
+    entries_raw = doc.get("entries") if "entries" in doc else doc.get("baselines")
+    if not isinstance(entries_raw, list) or not entries_raw:
+        return False, {}, "Baseline MANIFEST.json missing non-empty entries list"
+
+    entries_map: Dict[str, Dict[str, object]] = {}
+    for idx, item in enumerate(entries_raw):
+        if not isinstance(item, dict):
+            return False, {}, f"Baseline MANIFEST.json entry #{idx} must be an object"
+        fname = item.get("filename")
+        sha = item.get("sha256")
+        w = item.get("width")
+        h = item.get("height")
+        if not isinstance(fname, str) or not fname or Path(fname).name != fname or ".." in fname:
+            return False, {}, f"Baseline MANIFEST.json entry #{idx} invalid filename {fname!r}"
+        if not isinstance(sha, str) or not _SHA256_RE.match(sha.lower()):
+            return False, {}, f"Baseline MANIFEST.json entry {fname} invalid sha256"
+        if not isinstance(w, int) or not isinstance(h, int) or isinstance(w, bool) or isinstance(h, bool) or w <= 0 or h <= 0:
+            return False, {}, f"Baseline MANIFEST.json entry {fname} invalid width/height"
+        entries_map[fname] = {
+            "filename": fname,
+            "width": w,
+            "height": h,
+            "sha256": sha.lower(),
+            "composed": bool(item.get("composed", False)),
+        }
+    return True, entries_map, "ok"
+
+
+def _sidecar_path_for_png(art_path: Path) -> Path:
+    return art_path.with_suffix(".meta.json")
+
+
+def verify_capture_meta_sidecar(
+    art_path: Path,
+    art_name: str,
+    exp_w: int,
+    exp_h: int,
+    script_data: Dict[str, object],
+) -> Tuple[bool, str]:
+    if art_name in COMPOSED_CAPTURE_PNGS:
+        return True, "composed"
+    meta_path = _sidecar_path_for_png(art_path)
+    if not meta_path.is_file():
+        return False, f"{art_name}: MISSING .meta.json sidecar ({meta_path.name})"
+    leaks = audit_artifact_privacy(meta_path)
+    if leaks:
+        return False, f"{meta_path.name}: PRIVACY LEAK ({leaks[0]})"
+    if meta_path.stat().st_size > MAX_JSON_BYTES:
+        return False, f"{meta_path.name}: exceeds 64 KiB cap"
+    try:
+        meta = json.loads(meta_path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+        return False, f"{meta_path.name}: invalid JSON ({exc})"
+
+    if not isinstance(meta, dict) or meta.get("schemaVersion") != 1:
+        return False, f"{meta_path.name}: missing schemaVersion == 1"
+    if meta.get("filename") != art_name:
+        return False, f"{meta_path.name}: filename mismatch ({meta.get('filename')!r} != {art_name!r})"
+    expected_id = str(script_data.get("id", ""))
+    if expected_id and meta.get("checkId") != expected_id:
+        return False, f"{meta_path.name}: checkId mismatch ({meta.get('checkId')!r} != {expected_id!r})"
+
+    for w_key, h_key in (
+        ("expectedWidth", "expectedHeight"),
+        ("observedViewportWidth", "observedViewportHeight"),
+        ("observedBackbufferWidth", "observedBackbufferHeight"),
+    ):
+        mw, mh = meta.get(w_key), meta.get(h_key)
+        if not (_is_finite_number(mw) and _is_finite_number(mh)) or int(mw) != exp_w or int(mh) != exp_h:
+            return False, f"{meta_path.name}: {w_key}/{h_key}={mw}x{mh} != {exp_w}x{exp_h}"
+
+    for req_key in ("screenPercentageActual", "graphicsQualityPreset", "activeUpscalerRenderer", "cameraPose", "clock", "weather"):
+        if req_key not in meta:
+            return False, f"{meta_path.name}: missing {req_key}"
+    return True, "meta ok"
 
 
 def find_packaged_exe(explicit_exe: Optional[str]) -> Optional[Path]:
@@ -332,6 +559,15 @@ def check_png_non_blank(png_path: Path) -> Tuple[bool, str]:
     return True, f"max_rgb={max_rgb}, viewport_max_rgb={region_max_rgb}"
 
 
+def _norm_crop_to_pixel_box(size: Tuple[int, int], norm_box: Sequence[float]) -> Tuple[int, int, int, int]:
+    w, h = size
+    x0 = max(0, min(w - 1, int(round(float(norm_box[0]) * w))))
+    y0 = max(0, min(h - 1, int(round(float(norm_box[1]) * h))))
+    x1 = max(x0 + 1, min(w, int(round(float(norm_box[2]) * w))))
+    y1 = max(y0 + 1, min(h, int(round(float(norm_box[3]) * h))))
+    return x0, y0, x1, y1
+
+
 def _compute_rgb_rmse_normalized(rgb_a, rgb_b) -> Tuple[Optional[float], str]:
     from PIL import ImageChops  # type: ignore
 
@@ -344,14 +580,131 @@ def _compute_rgb_rmse_normalized(rgb_a, rgb_b) -> Tuple[Optional[float], str]:
     return rmse_norm, "ok"
 
 
-def compute_png_rmse_normalized(png_a: Path, png_b: Path) -> Tuple[Optional[float], str]:
+def compute_png_rmse_normalized(
+    png_a: Path,
+    png_b: Path,
+    norm_crop: Optional[Sequence[float]] = None,
+) -> Tuple[Optional[float], str]:
     try:
         from PIL import Image  # type: ignore
     except ImportError:
         return None, "Pillow unavailable"
 
     with Image.open(png_a) as img_a, Image.open(png_b) as img_b:
-        return _compute_rgb_rmse_normalized(img_a.convert("RGB"), img_b.convert("RGB"))
+        rgb_a = img_a.convert("RGB")
+        rgb_b = img_b.convert("RGB")
+        if rgb_a.size != rgb_b.size:
+            return None, f"Resolution mismatch: {rgb_a.size} vs {rgb_b.size}"
+        if norm_crop is not None:
+            px_box = _norm_crop_to_pixel_box(rgb_a.size, norm_crop)
+            rgb_a = rgb_a.crop(px_box)
+            rgb_b = rgb_b.crop(px_box)
+        return _compute_rgb_rmse_normalized(rgb_a, rgb_b)
+
+
+def compute_phase_correlation_shift(
+    png_a: Path,
+    png_b: Path,
+    norm_crop: Optional[Sequence[float]] = None,
+) -> Tuple[float, float]:
+    """Compute sub-pixel 2D FFT phase-correlation shift (dx, dy) from image A to image B."""
+    from PIL import Image  # type: ignore
+    import numpy as np  # type: ignore
+
+    with Image.open(png_a) as im_a, Image.open(png_b) as im_b:
+        rgb_a = im_a.convert("RGB")
+        rgb_b = im_b.convert("RGB")
+        if rgb_a.size != rgb_b.size:
+            raise ValueError(f"Resolution mismatch: {rgb_a.size} vs {rgb_b.size}")
+        if norm_crop is not None:
+            box = _norm_crop_to_pixel_box(rgb_a.size, norm_crop)
+            rgb_a = rgb_a.crop(box)
+            rgb_b = rgb_b.crop(box)
+        arr_a = np.asarray(rgb_a, dtype=np.float64)
+        arr_b = np.asarray(rgb_b, dtype=np.float64)
+
+    lum_a = (0.2126 * arr_a[..., 0] + 0.7152 * arr_a[..., 1] + 0.0722 * arr_a[..., 2]) / 255.0
+    lum_b = (0.2126 * arr_b[..., 0] + 0.7152 * arr_b[..., 1] + 0.0722 * arr_b[..., 2]) / 255.0
+    lum_a = lum_a - np.mean(lum_a)
+    lum_b = lum_b - np.mean(lum_b)
+
+    h, w = lum_a.shape
+    win = np.outer(np.hanning(h), np.hanning(w))
+    fa = np.fft.rfft2(lum_a * win)
+    fb = np.fft.rfft2(lum_b * win)
+    # Cross-power spectrum where positive shift moves features from A(x,y) to B(x+dx, y+dy)
+    cross = fb * np.conj(fa)
+    mag = np.abs(cross)
+    norm_cross = np.where(mag > 1e-12, cross / mag, 0.0)
+    corr = np.fft.irfft2(norm_cross, s=(h, w))
+
+    peak_y, peak_x = np.unravel_index(np.argmax(corr), corr.shape)
+
+    def _subpixel(vec_prev: float, vec_curr: float, vec_next: float) -> float:
+        denom = 2.0 * (vec_prev - 2.0 * vec_curr + vec_next)
+        if abs(denom) <= 1e-12:
+            return 0.0
+        return float(max(-0.5, min(0.5, (vec_prev - vec_next) / denom)))
+
+    sub_y = _subpixel(corr[(peak_y - 1) % h, peak_x], corr[peak_y, peak_x], corr[(peak_y + 1) % h, peak_x])
+    sub_x = _subpixel(corr[peak_y, (peak_x - 1) % w], corr[peak_y, peak_x], corr[peak_y, (peak_x + 1) % w])
+
+    dx = float(peak_x if peak_x <= w // 2 else peak_x - w) + sub_x
+    dy = float(peak_y if peak_y <= h // 2 else peak_y - h) + sub_y
+    return dx, dy
+
+
+def compute_crop_luminance_and_contrast(png_path: Path, norm_box: Sequence[float]) -> Tuple[float, float]:
+    """Compute Rec.709 mean luminance and Michelson contrast on a normalized sky/HUD-excluded crop."""
+    from PIL import Image  # type: ignore
+    import numpy as np  # type: ignore
+
+    with Image.open(png_path) as im:
+        rgb = im.convert("RGB")
+        box = _norm_crop_to_pixel_box(rgb.size, norm_box)
+        arr = np.asarray(rgb.crop(box), dtype=np.float64) / 255.0
+    lum = 0.2126 * arr[..., 0] + 0.7152 * arr[..., 1] + 0.0722 * arr[..., 2]
+    mean_lum = float(np.mean(lum))
+    l_max = float(np.max(lum))
+    l_min = float(np.min(lum))
+    michelson = (l_max - l_min) / max(1e-6, l_max + l_min)
+    return mean_lum, michelson
+
+
+def verify_vp13_crop_luminance(
+    captures_dir: Path,
+    crop_overrides: Optional[Dict[str, Dict[str, Tuple[float, float, float, float]]]] = None,
+) -> Tuple[bool, List[str]]:
+    """Verify V-P1-3 sky/HUD-excluded near-bank, mid-grove, and rear-ridge luminance separation."""
+    crops_table = crop_overrides or VP13_DEFAULT_CROPS
+    ok = True
+    notes: List[str] = []
+
+    for png_name, regions in crops_table.items():
+        png_path = captures_dir / png_name
+        if not png_path.is_file():
+            continue
+        metrics: Dict[str, Tuple[float, float]] = {}
+        for region_name, box in regions.items():
+            mean_l, michelson = compute_crop_luminance_and_contrast(png_path, box)
+            metrics[region_name] = (mean_l, michelson)
+            notes.append(f"V-P1-3 {png_name} [{region_name}]: L={mean_l:.4f}, C={michelson:.4f}")
+
+        if png_name == "PT-13-hud-night.png" and "near_bank" in metrics and "water" in metrics:
+            delta = abs(metrics["near_bank"][0] - metrics["water"][0])
+            if delta < VP13_NIGHT_BANK_WATER_MIN_DELTA:
+                ok = False
+                notes.append(
+                    f"V-P1-3 FAIL {png_name}: |L_bank - L_water|={delta:.4f} < {VP13_NIGHT_BANK_WATER_MIN_DELTA:.3f}"
+                )
+        elif png_name == "PT-21-summer-midday-vista.png" and "rear_ridge" in metrics and "mid_grove" in metrics:
+            delta = abs(metrics["rear_ridge"][0] - metrics["mid_grove"][0])
+            if delta < VP13_SUMMER_RIDGE_GROVE_MIN_DELTA:
+                ok = False
+                notes.append(
+                    f"V-P1-3 FAIL {png_name}: |L_ridge - L_grove|={delta:.4f} < {VP13_SUMMER_RIDGE_GROVE_MIN_DELTA:.3f}"
+                )
+    return ok, notes
 
 
 def _check_img_sharpness(img) -> Tuple[bool, str]:
@@ -363,7 +716,6 @@ def _check_img_sharpness(img) -> Tuple[bool, str]:
     pos_img = crop.filter(ImageFilter.Kernel((3, 3), [0, -1, 0, -1, 4, -1, 0, -1, 0], scale=4, offset=0))
     neg_img = crop.filter(ImageFilter.Kernel((3, 3), [0, 1, 0, 1, -4, 1, 0, 1, 0], scale=4, offset=0))
     if crop.width > 2 and crop.height > 2:
-        # Exclude the 1px outer border left unconvolved (raw luminance) by Pillow's 3x3 Kernel filter.
         inner = (1, 1, crop.width - 1, crop.height - 1)
         pos_img = pos_img.crop(inner)
         neg_img = neg_img.crop(inner)
@@ -463,17 +815,40 @@ def compare_capture_rmse(actual_png: Path, baseline_png: Path) -> Tuple[bool, st
     return rmse_norm <= BASELINE_RMSE_LIMIT, f"RMSE={rmse_norm:.4f} ({rmse_norm * 100.0:.3f}%, limit <= {BASELINE_RMSE_LIMIT:.3f})"
 
 
-def verify_pt18_motion_pairs(captures_dir: Path) -> Tuple[bool, List[str]]:
-    """Verify PT-18 active/paused/resumed motion-pair pixel RMSE invariants (EC-16, AC-033)."""
+def verify_pt18_motion_pairs(
+    captures_dir: Path,
+    script_data: Optional[Dict[str, object]] = None,
+) -> Tuple[bool, List[str]]:
+    """Verify PT-18 full-frame, regional ROI RMSE, pause ratio, and downstream water flow."""
     pair_specs: List[Tuple[str, str, Optional[float], Optional[float], bool]] = [
         ("PT-18-active-t0.png", "PT-18-active-t1.png", PT18_ACTIVE_MIN_RMSE, None, True),
         ("PT-18-paused-t0.png", "PT-18-paused-t1.png", None, PT18_PAUSED_MAX_RMSE, True),
         ("PT-18-resumed-t0.png", "PT-18-resumed-t1.png", PT18_ACTIVE_MIN_RMSE, None, False),
     ]
+    roi_defs: Tuple[Tuple[str, float, float], ...] = (
+        ("waterRoi", PT18_WATER_ACTIVE_MIN_RMSE, PT18_WATER_PAUSED_MAX_RMSE),
+        ("grassRoi", PT18_GRASS_ACTIVE_MIN_RMSE, PT18_GRASS_PAUSED_MAX_RMSE),
+        ("crownRoi", PT18_CROWN_ACTIVE_MIN_RMSE, PT18_CROWN_PAUSED_MAX_RMSE),
+    )
+
     ok = True
     notes: List[str] = []
     active_rmse: Optional[float] = None
     paused_rmse: Optional[float] = None
+
+    has_rois = isinstance(script_data, dict) and any(k in script_data for k, _, _ in roi_defs)
+    if isinstance(script_data, dict) and has_rois:
+        schema_errs = validate_pt18_roi_schema(script_data)
+        if schema_errs:
+            ok = False
+            notes.extend(schema_errs)
+
+    flow_dir = [1.0, 0.0]
+    if isinstance(script_data, dict) and isinstance(script_data.get("waterFlowDir"), list) and len(script_data["waterFlowDir"]) == 2:
+        flow_dir = [float(script_data["waterFlowDir"][0]), float(script_data["waterFlowDir"][1])]
+    flow_mag = math.hypot(flow_dir[0], flow_dir[1])
+    flow_unit = (flow_dir[0] / flow_mag, flow_dir[1] / flow_mag) if flow_mag > 1e-6 else (1.0, 0.0)
+
     for name_a, name_b, min_rmse, max_rmse, required in pair_specs:
         path_a = captures_dir / name_a
         path_b = captures_dir / name_b
@@ -487,19 +862,43 @@ def verify_pt18_motion_pairs(captures_dir: Path) -> Tuple[bool, List[str]]:
             ok = False
             notes.append(f"PT-18 pair {name_a} vs {name_b}: {status}")
             continue
+        is_paused = name_a == "PT-18-paused-t0.png"
         if name_a == "PT-18-active-t0.png":
             active_rmse = rmse_norm
-        elif name_a == "PT-18-paused-t0.png":
+        elif is_paused:
             paused_rmse = rmse_norm
-        pair_ok = True
-        if min_rmse is not None and rmse_norm < min_rmse:
-            pair_ok = False
-        if max_rmse is not None and rmse_norm > max_rmse:
-            pair_ok = False
+        pair_ok = (min_rmse is None or rmse_norm >= min_rmse) and (max_rmse is None or rmse_norm <= max_rmse)
         if not pair_ok:
             ok = False
         bound_desc = f">= {min_rmse:.4f}" if min_rmse is not None else f"<= {max_rmse:.4f}"
         notes.append(f"{name_a} vs {name_b}: RMSE={rmse_norm:.4f} (expected {bound_desc})")
+
+        if has_rois and isinstance(script_data, dict):
+            for roi_key, roi_act_min, roi_pause_max in roi_defs:
+                roi_box = script_data.get(roi_key)
+                if not isinstance(roi_box, list) or len(roi_box) != 4:
+                    continue
+                roi_rmse, roi_status = compute_png_rmse_normalized(path_a, path_b, norm_crop=roi_box)
+                if roi_rmse is None:
+                    ok = False
+                    notes.append(f"PT-18 {roi_key} ({name_a}): {roi_status}")
+                    continue
+                roi_ok = (roi_rmse <= roi_pause_max) if is_paused else (roi_rmse >= roi_act_min)
+                if not roi_ok:
+                    ok = False
+                roi_bound = f"<= {roi_pause_max:.4f}" if is_paused else f">= {roi_act_min:.4f}"
+                notes.append(f"PT-18 {roi_key} ({name_a}): RMSE={roi_rmse:.4f} (expected {roi_bound})")
+
+            if name_a == "PT-18-active-t0.png" and isinstance(script_data.get("waterRoi"), list):
+                try:
+                    dx, dy = compute_phase_correlation_shift(path_a, path_b, norm_crop=script_data["waterRoi"])
+                    proj = dx * flow_unit[0] + dy * flow_unit[1]
+                    if proj <= 0.0:
+                        ok = False
+                    notes.append(f"PT-18 waterRoi phase shift=({dx:.2f}, {dy:.2f}) downstream_proj={proj:.2f} px (expected > 0.0)")
+                except Exception as exc:  # noqa: BLE001
+                    ok = False
+                    notes.append(f"PT-18 waterRoi phase correlation failed: {exc}")
 
     if active_rmse is not None and paused_rmse is not None:
         if active_rmse <= 0.0:
@@ -509,8 +908,7 @@ def verify_pt18_motion_pairs(captures_dir: Path) -> Tuple[bool, List[str]]:
             )
         else:
             ratio = paused_rmse / active_rmse
-            ratio_ok = ratio <= PT18_PAUSED_ACTIVE_MAX_RATIO
-            if not ratio_ok:
+            if ratio > PT18_PAUSED_ACTIVE_MAX_RATIO:
                 ok = False
             notes.append(
                 f"PT-18 paused/active RMSE ratio={ratio:.4f} (expected <= {PT18_PAUSED_ACTIVE_MAX_RATIO:.2f})"
@@ -542,30 +940,68 @@ def _to_exe_script_arg(exe_path: Path, script_path: Path) -> str:
         return resolved.as_posix()
 
 
-def _is_finite_number(val: object) -> bool:
-    return isinstance(val, (int, float)) and not isinstance(val, bool) and math.isfinite(float(val))
+def _check_pt15_window_metrics(
+    target_obj: Dict[str, object],
+    budgets: Dict[str, object],
+    label: str,
+    errors: List[str],
+) -> None:
+    ceiling_checks = (
+        ("p95FrameMs", budgets.get("p95FrameMs", PERF_BUDGETS["p95_frame_ms"])),
+        ("meanGpuMs", budgets.get("meanGpuMs", PERF_BUDGETS["mean_gpu_ms"])),
+        ("meanGameThreadMs", budgets.get("meanGameThreadMs", PERF_BUDGETS["game_thread_ms"])),
+        ("meanRenderThreadMs", budgets.get("meanRenderThreadMs", PERF_BUDGETS["render_thread_ms"])),
+        ("peakDrawCalls", budgets.get("peakDrawCalls", PERF_BUDGETS["peak_draw_calls"])),
+        ("assetVramMiB", budgets.get("assetVramMiB", PERF_BUDGETS["asset_vram_mib"])),
+    )
+    for field, limit in ceiling_checks:
+        raw = target_obj.get(field)
+        if not _is_finite_number(raw):
+            errors.append(f"MISSING/NON-FINITE {field} in {label} telemetry")
+        elif float(raw) > float(limit):
+            errors.append(f"BUDGET EXCEEDED {label} {field}={float(raw):.3f} > {limit}")
+
+    for positive_field in ("meanGpuMs", "p95FrameMs", "peakDrawCalls", "assetVramMiB", "peakTextureVramMiB"):
+        raw = target_obj.get(positive_field)
+        if not _is_finite_number(raw):
+            errors.append(f"MISSING/NON-FINITE {positive_field} in {label} telemetry")
+        elif float(raw) <= 0.0:
+            errors.append(f"INVALID ZERO TELEMETRY {label} {positive_field}={float(raw):.3f} <= 0.0")
+
+    for count_field in ("validFrameSampleCount", "validGpuSampleCount"):
+        raw_count = target_obj.get(count_field)
+        if not _is_finite_number(raw_count):
+            errors.append(f"MISSING/NON-FINITE {count_field} in {label} telemetry")
+        elif int(raw_count) < 60:
+            errors.append(f"INSUFFICIENT SAMPLES {label} {count_field}={int(raw_count)} < 60")
+
+    bb_w = target_obj.get("backbufferWidth")
+    bb_h = target_obj.get("backbufferHeight")
+    if not (_is_finite_number(bb_w) and _is_finite_number(bb_h)) or int(bb_w) != 1920 or int(bb_h) != 1080:
+        errors.append(f"INVALID BACKBUFFER {label} {bb_w}x{bb_h} != 1920x1080")
+
+    pct = target_obj.get("screenPercentageActual")
+    if not _is_finite_number(pct) or abs(float(pct) - 100.0) > 0.5:
+        errors.append(f"INVALID SCREEN_PERCENTAGE {label} screenPercentageActual={pct} != 100.0+-0.5")
 
 
 def check_perf_budgets(payload: Dict[str, object], script_data: Optional[Dict[str, object]] = None) -> List[str]:
-    """Verify PT-14/PT-15/PT-16 telemetry against locked DEC-052/DEC-056/DEC-058/DEC-061 ceilings."""
+    """Verify PT-14/PT-15/PT-16 telemetry against locked budgets and validity gates."""
     check_id = str(payload.get("checkId", ""))
     errors: List[str] = []
     if check_id == "PT-15":
-        budgets = script_data.get("budgets") if isinstance(script_data, dict) and isinstance(script_data.get("budgets"), dict) else {}
-        checks = (
-            ("p95FrameMs", budgets.get("p95FrameMs", PERF_BUDGETS["p95_frame_ms"])),
-            ("meanGpuMs", budgets.get("meanGpuMs", PERF_BUDGETS["mean_gpu_ms"])),
-            ("meanGameThreadMs", budgets.get("meanGameThreadMs", PERF_BUDGETS["game_thread_ms"])),
-            ("meanRenderThreadMs", budgets.get("meanRenderThreadMs", PERF_BUDGETS["render_thread_ms"])),
-            ("peakDrawCalls", budgets.get("peakDrawCalls", PERF_BUDGETS["peak_draw_calls"])),
-            ("assetVramMiB", budgets.get("assetVramMiB", PERF_BUDGETS["asset_vram_mib"])),
+        budgets = (
+            script_data.get("budgets")
+            if isinstance(script_data, dict) and isinstance(script_data.get("budgets"), dict)
+            else {}
         )
-        for field, limit in checks:
-            raw = payload.get(field)
-            if not _is_finite_number(raw):
-                errors.append(f"MISSING/NON-FINITE {field} in PT-15 telemetry")
-            elif float(raw) > float(limit):
-                errors.append(f"BUDGET EXCEEDED {field}={float(raw):.3f} > {limit}")
+        _check_pt15_window_metrics(payload, budgets, "PT-15", errors)
+        windows = payload.get("windows")
+        if isinstance(windows, list) and windows:
+            for idx, win in enumerate(windows):
+                if isinstance(win, dict):
+                    win_name = str(win.get("name") or f"window[{idx}]")
+                    _check_pt15_window_metrics(win, budgets, f"PT-15[{win_name}]", errors)
     elif check_id == "PT-14" and payload.get("windSwayTelemetryAvailable") is True:
         dec = payload.get("deciduousWindSwayMultiplier")
         wil = payload.get("willowWindSwayMultiplier")
@@ -591,7 +1027,24 @@ def _verify_png_artifact(
     script_data: Dict[str, object],
     baselines_dir: Path,
     candidate_mode: bool,
+    strict_baseline: bool = False,
+    manifest_entries: Optional[Dict[str, Dict[str, object]]] = None,
 ) -> Tuple[bool, str]:
+    exp_w, exp_h = expected_dimensions_for_png(art_name, script_data)
+    try:
+        actual_w, actual_h = read_png_ihdr_dimensions(art_path)
+    except Exception as exc:  # noqa: BLE001
+        return False, f"{art_name}: INVALID PNG IHDR ({exc})"
+    if (actual_w, actual_h) != (exp_w, exp_h):
+        return (
+            False,
+            f"{art_name}: IHDR RESOLUTION MISMATCH {actual_w}x{actual_h} != expected {exp_w}x{exp_h} (0px tolerance)",
+        )
+
+    meta_ok, meta_msg = verify_capture_meta_sidecar(art_path, art_name, exp_w, exp_h, script_data)
+    if not meta_ok:
+        return False, meta_msg
+
     rgb_img = None
     try:
         from PIL import Image  # type: ignore
@@ -613,10 +1066,26 @@ def _verify_png_artifact(
     if not sharp_ok:
         return False, f"{art_name}: {non_blank_msg}; {sharp_msg}"
     if str(script_data.get("kind", "")) == "Measure" or str(script_data.get("id", "")) == "PT-18":
-        return True, f"{art_name}: {non_blank_msg}; {sharp_msg}; MOTION-PAIR (pairwise RMSE)"
+        return True, f"{art_name}: {actual_w}x{actual_h}; {non_blank_msg}; {sharp_msg}; MOTION-PAIR (pairwise RMSE)"
+
     baseline = baselines_dir / art_name
     if not baseline.is_file():
-        return True, f"{art_name}: {non_blank_msg}; {sharp_msg}; UNBASELINED (routed for Designer sign-off)"
+        if candidate_mode and not strict_baseline:
+            return True, f"{art_name}: {actual_w}x{actual_h}; {non_blank_msg}; {sharp_msg}; UNBASELINED (--candidate pending sign-off)"
+        mode_tag = " under --strict-baseline" if strict_baseline else ""
+        return False, f"{art_name}: MISSING BASELINE{mode_tag}"
+
+    if strict_baseline:
+        if manifest_entries is None or art_name not in manifest_entries:
+            return False, f"{art_name}: MISSING MANIFEST.json entry under --strict-baseline"
+        entry = manifest_entries[art_name]
+        base_sha = compute_sha256(baseline)
+        if base_sha != entry["sha256"]:
+            return False, f"{art_name}: BASELINE SHA-256 MISMATCH against MANIFEST.json"
+        base_w, base_h = read_png_ihdr_dimensions(baseline)
+        if (base_w, base_h) != (entry["width"], entry["height"]):
+            return False, f"{art_name}: BASELINE IHDR {base_w}x{base_h} != MANIFEST {entry['width']}x{entry['height']}"
+
     if rgb_img is not None:
         from PIL import Image  # type: ignore
 
@@ -629,9 +1098,9 @@ def _verify_png_artifact(
             msg = f"RMSE={rmse_norm:.4f} ({rmse_norm * 100.0:.3f}%, limit <= {BASELINE_RMSE_LIMIT:.3f})"
     else:
         matched, msg = compare_capture_rmse(art_path, baseline)
-    if candidate_mode:
-        return True, f"{art_name}: {non_blank_msg}; {sharp_msg}; CANDIDATE (pending Designer/ArtReview sign-off; vs baseline {msg})"
-    return matched, f"{art_name}: {non_blank_msg}; {sharp_msg}; {msg}"
+    if candidate_mode and not strict_baseline:
+        return True, f"{art_name}: {actual_w}x{actual_h}; {non_blank_msg}; {sharp_msg}; CANDIDATE (pending sign-off; vs baseline {msg})"
+    return matched, f"{art_name}: {actual_w}x{actual_h}; {non_blank_msg}; {sharp_msg}; {msg}"
 
 
 def verify_evidence(
@@ -639,12 +1108,20 @@ def verify_evidence(
     captures_dir: Path,
     baselines_dir: Path,
     candidate_mode: bool = False,
+    strict_baseline: bool = False,
+    manifest_entries: Optional[Dict[str, Dict[str, object]]] = None,
 ) -> Tuple[bool, List[str]]:
     notes: List[str] = []
     ok = True
     evidence_list = script_data.get("evidence", [])
     if not isinstance(evidence_list, list):
         return False, ["Invalid evidence field"]
+
+    if strict_baseline and manifest_entries is None and str(script_data.get("kind", "")) == "Capture":
+        man_ok, loaded_entries, man_msg = load_and_verify_baseline_manifest(baselines_dir)
+        if not man_ok:
+            return False, [man_msg]
+        manifest_entries = loaded_entries
 
     for item in evidence_list:
         art_name = str(item)
@@ -670,14 +1147,34 @@ def verify_evidence(
                 ok = False
                 notes.append(f"INVALID JSON in {art_name}: {exc}")
         elif art_path.suffix.lower() == ".png":
-            png_ok, png_msg = _verify_png_artifact(art_path, art_name, script_data, baselines_dir, candidate_mode)
+            png_ok, png_msg = _verify_png_artifact(
+                art_path,
+                art_name,
+                script_data,
+                baselines_dir,
+                candidate_mode=candidate_mode,
+                strict_baseline=strict_baseline,
+                manifest_entries=manifest_entries,
+            )
             ok &= png_ok
             notes.append(png_msg)
 
     if str(script_data.get("id", "")) == "PT-18":
-        pair_ok, pair_notes = verify_pt18_motion_pairs(captures_dir)
+        pair_ok, pair_notes = verify_pt18_motion_pairs(captures_dir, script_data=script_data)
         ok &= pair_ok
         notes.extend(pair_notes)
+
+    if str(script_data.get("id", "")) in {"PT-08", "PT-09", "PT-13", "PT-21"}:
+        subset_crops = {
+            name: regions
+            for name, regions in VP13_DEFAULT_CROPS.items()
+            if name in {str(x) for x in evidence_list}
+        }
+        if subset_crops:
+            vp13_ok, vp13_notes = verify_vp13_crop_luminance(captures_dir, crop_overrides=subset_crops)
+            ok &= vp13_ok
+            notes.extend(vp13_notes)
+
     return ok, notes
 
 
@@ -695,7 +1192,6 @@ def _compose_pt13_sheets(captures_dir: Path) -> None:
             cam_rgb = im_cam.convert("RGB")
             ctrl_rgb = im_ctrl.convert("RGB")
             w, h = cam_rgb.size
-            # Crop centered modal region (modal is ~740x600 centered in 1920x1080)
             cx0, cy0 = max(0, (w - 860) // 2), max(0, (h - 720) // 2)
             cx1, cy1 = min(w, cx0 + 860), min(h, cy0 + 720)
             crop_cam = cam_rgb.crop((cx0, cy0, cx1, cy1))
@@ -721,7 +1217,6 @@ def _compose_pt13_sheets(captures_dir: Path) -> None:
             with Image.open(disp_paths[idx]) as im_d, Image.open(cam_paths[idx]) as im_c:
                 d_rgb = im_d.convert("RGB")
                 c_rgb = im_c.convert("RGB")
-                # Modal center in 1920x1080 + HUD top + Compass top-right + Cursors
                 hud_crop = d_rgb.crop((520, 10, 1140, 82)).resize((col_w - 20, 48))
                 modal_d = d_rgb.crop((540, 200, 1380, 850)).resize((col_w - 20, 310))
                 modal_c = c_rgb.crop((540, 340, 1380, 740)).resize((col_w - 20, 170))
@@ -742,10 +1237,10 @@ def _compose_pt13_sheets(captures_dir: Path) -> None:
                     draw.text((col_w + 40, 796), "Cursor: CameraDrag", fill=(235, 224, 198))
         sheet.save(captures_dir / "PT-13-states.png")
 
-    # Clean up temporary intermediate slice PNGs so captures_dir keeps only the 39 contracted PNGs
     for tmp in [tab_cam, tab_ctrl, *disp_paths, *cam_paths]:
-        if tmp.is_file():
-            tmp.unlink()
+        for target in (tmp, _sidecar_path_for_png(tmp)):
+            if target.is_file():
+                target.unlink()
 
 
 def run_single_playtest(
@@ -755,10 +1250,13 @@ def run_single_playtest(
     captures_dir: Path,
     baselines_dir: Path,
     candidate_mode: bool = False,
+    strict_baseline: bool = False,
+    manifest_entries: Optional[Dict[str, Dict[str, object]]] = None,
 ) -> Tuple[bool, str]:
     res = script_data.get("resolution", [1920, 1080])
     res_x = int(res[0]) if isinstance(res, list) and len(res) == 2 else 1920
     res_y = int(res[1]) if isinstance(res, list) and len(res) == 2 else 1080
+    script_id = str(script_data.get("id") or script_path.stem)
     script_arg = _to_exe_script_arg(exe_path, script_path)
     packaged_captures_dir = _resolve_packaged_captures_dir(exe_path)
 
@@ -767,7 +1265,7 @@ def run_single_playtest(
     for step in (script_data.get("steps", []) if isinstance(script_data.get("steps"), list) else []):
         if not isinstance(step, dict) or not step.get("output"):
             continue
-        if step.get("op") == "capture_screenshot":
+        if step.get("op") in {"capture_screenshot", "capture_ui_offscreen", "ui_capture_offscreen"}:
             step_outputs.append(str(step["output"]))
         elif step.get("op") == "capture_motion_pair":
             base = Path(str(step["output"])).name
@@ -775,7 +1273,11 @@ def run_single_playtest(
                 base = base[:-4]
             step_outputs.extend([f"{base}-t0.png", f"{base}-t1.png"])
     unique_outputs = list(dict.fromkeys(str(item) for item in [*evidence_items, *step_outputs]))
+    copy_candidates: List[str] = list(unique_outputs)
     for item in unique_outputs:
+        if item.lower().endswith(".png"):
+            copy_candidates.append(str(Path(item).with_suffix(".meta.json")))
+    for item in copy_candidates:
         for d in (captures_dir, packaged_captures_dir):
             if d is not None:
                 stale = d / item
@@ -785,6 +1287,7 @@ def run_single_playtest(
     cmd = [
         str(exe_path),
         f"-PlaytestScript={script_arg}",
+        f"-MurimPlaytestIni=Saved/Playtest/{script_id}_run.ini",
         "-ForceSeed=20260101",
         "-Windowed",
         f"-ResX={res_x}",
@@ -807,38 +1310,45 @@ def run_single_playtest(
         return False, f"Process exited with code {proc.returncode}"
 
     if packaged_captures_dir is not None and packaged_captures_dir.resolve() != captures_dir.resolve():
-        for item in unique_outputs:
+        for item in copy_candidates:
             src = packaged_captures_dir / item
             if src.is_file():
                 shutil.copy2(src, captures_dir / item)
 
-    if str(script_data.get("id", "")) == "PT-13":
+    if script_id == "PT-13":
         _compose_pt13_sheets(captures_dir)
 
-    ok, notes = verify_evidence(script_data, captures_dir, baselines_dir, candidate_mode=candidate_mode)
+    ok, notes = verify_evidence(
+        script_data,
+        captures_dir,
+        baselines_dir,
+        candidate_mode=candidate_mode,
+        strict_baseline=strict_baseline,
+        manifest_entries=manifest_entries,
+    )
     return ok, "; ".join(notes) if notes else "PASS"
 
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
-    parser = argparse.ArgumentParser(description="Run The Winds of Murim PT-01..PT-21 playtests.")
+    parser = argparse.ArgumentParser(description="Run The Winds of Murim PT-01..PT-22 playtests.")
     parser.add_argument("--filter", default=None, help="Regex filter for playtest IDs (e.g. 'PT-03|PT-08')")
     parser.add_argument("--exe", default=None, help="Path to packaged Win64 Test/Development executable")
     parser.add_argument("--scripts-dir", type=Path, default=DEFAULT_SCRIPTS_DIR)
     parser.add_argument("--captures-dir", type=Path, default=DEFAULT_CAPTURES_DIR)
     parser.add_argument("--baselines-dir", type=Path, default=DEFAULT_BASELINES_DIR)
-    parser.add_argument("--spec", type=Path, default=None, help="Optional technical spec path (e.g. docs/specs/v0.1.5-technical-spec.md)")
+    parser.add_argument("--spec", type=Path, default=None, help="Optional technical spec path (e.g. docs/specs/v0.1.6-technical-spec.md)")
     parser.add_argument("--validate-only", action="store_true", help="Validate PT-* JSON scripts without running UE5")
     parser.add_argument(
         "--capture-only",
         "--candidate",
         dest="candidate",
         action="store_true",
-        help="Run Assert/Measure checks and generate non-blank candidate captures without failing on superseded baselines.",
+        help="Run Assert/Measure checks and generate non-blank candidate captures allowing unbaselined PNGs.",
     )
     parser.add_argument(
         "--strict-baseline",
         action="store_true",
-        help="Enforce <= 0.025 (2.5%) RMSE match against baselines-dir even before v0.1.5-art-review-v1.md exists.",
+        help="Enforce MANIFEST.json SHA-256 verification and <= 0.025 (2.5%) RMSE match against baselines-dir.",
     )
     args = parser.parse_args(argv)
 
@@ -868,8 +1378,14 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         print("BLOCKED: Packaged executable not found. Pass --exe or set MURIM_TEST_EXE.", file=sys.stderr)
         return 2
 
-    awaiting_signoff = not ART_REVIEW_V1_PATH.is_file()
-    candidate_mode = (args.candidate or awaiting_signoff) and not args.strict_baseline
+    strict_baseline = bool(args.strict_baseline)
+    candidate_mode = bool(args.candidate) and not strict_baseline
+    manifest_entries: Optional[Dict[str, Dict[str, object]]] = None
+    if strict_baseline:
+        man_ok, manifest_entries, man_msg = load_and_verify_baseline_manifest(args.baselines_dir)
+        if not man_ok:
+            print(f"FAIL {man_msg}", file=sys.stderr)
+            return 1
 
     args.captures_dir.mkdir(parents=True, exist_ok=True)
     failures = 0
@@ -881,6 +1397,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             args.captures_dir,
             args.baselines_dir,
             candidate_mode=candidate_mode,
+            strict_baseline=strict_baseline,
+            manifest_entries=manifest_entries,
         )
         status = "PASS" if ok else "FAIL"
         print(f"[{status}] {sp.stem}: {detail}")
