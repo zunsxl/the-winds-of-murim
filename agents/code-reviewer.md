@@ -70,7 +70,8 @@ Evaluate every touched file and its immediate callers across three pillars:
   - `MurimCore` uses explicitly seeded deterministic PRNG, integer fixed ticks, and deterministic math—zero wall-clock time, global RNG (`FMath::Rand`, `rand()`), nondeterministic threading/pointer iteration, or CPU-dependent transcendentals (`RC-1`).
   - Named collision channel/profile constants only—no raw `ECC_GameTraceChannelN` literals or inline channel strings (`RC-2`).
   - Validated, locale-independent numeric parsing (`LexTryParseString`) instead of `Atof`/`atof`/`atoi` (`RC-3`); zero empty/swallowed `catch` blocks (`RC-4`).
-  - `Content/Data/*.json` configs remain valid JSON, `<= 64 KiB`, with integer `schemaVersion`, finite numeric values, and warning + safe-default fallback (`RC-5`, `SP-5`).
+  - Check every `Content/Data/*.json` file for valid JSON, integer `schemaVersion` and finite numbers. Verify warning + safe-default fallback on missing, malformed or oversized input (`RC-5`, `SP-5`).
+  - Reject ordinary configs over `64 KiB`. For larger open-world city/interior datasets, require partitions of `<= 64 KiB` each under current tooling. `DEC-095` permits expanded files only for these datasets; block their use until tests verify dataset-specific bounds in the loader, `SP-5` and `RC-5` and continued rejection of oversized ordinary configs.
   - Every bound delegate/timer/callback is unbound in `EndPlay`, `NativeDestruct`, or destructor (`RC-6`).
 - **Clarity, cohesion & maintainability (`CQ-3`–`CQ-6`, `CQ-9`):**
   - Keep functions focused and readable (`<= 60` lines, nesting `<= 4`, parameters `<= 5`, cyclomatic complexity `<= 15`). Prefer guard clauses / early returns, plain parameter structs, `const`-correctness, explicit ownership/lifetimes, and `.clang-format` compliance.
