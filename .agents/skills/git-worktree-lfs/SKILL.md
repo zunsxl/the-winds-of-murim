@@ -19,7 +19,7 @@ Follow `docs/project-profile.md` (Section 1 & 4) and `docs/decisions.md` (`PROC-
 | :--- | :--- | :--- |
 | **Version Spec** | `vX.Y.Z-spec` (never `vX.Y.Z`) | Product Manager (`docs/specs/vX.Y.Z.md`) → Software Architect (`docs/specs/vX.Y.Z-technical-spec.md`) → Designer (Look Lock) |
 | **Integration** | `vX.Y.Z-impl` | Orchestrator merges verified ticket branches in Execution Plan group order |
-| **Parallel Ticket** | `vX.Y.Z-impl-ARCH-NNN` | Isolated Git worktree per ticket (`Implementer`, `Technical Artist`, or `Designer`) |
+| **Parallel Ticket** | `vX.Y.Z-impl-ARCH-NNN` | Isolated Git worktree per ticket (`Implementer`, `Technical Artist`, `Character Artist`, or `Designer`) |
 | **Standalone Art Direction** | `art-direction-<topic>` | Designer pre-spec/standalone `docs/art-direction.md` amendments |
 
 ### Creating and Cleaning Up a Ticket Worktree
