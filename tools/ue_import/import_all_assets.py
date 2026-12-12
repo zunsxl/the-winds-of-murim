@@ -36,8 +36,10 @@ Execution (from repo root via .env.local):
 from __future__ import annotations
 
 import gc
+import math
 import os
 import re
+import struct
 import sys
 from dataclasses import dataclass
 from pathlib import Path
@@ -57,6 +59,8 @@ if str(_GATES_DIR) not in sys.path:
 from gates.art_quality_gate import (  # noqa: E402
     BARK_WRAP_SLOT_RE as _BARK_WRAP_SLOT_RE,
     FOLIAGE_CLAMP_SLOT_RE as _FOLIAGE_CLAMP_SLOT_RE,
+    _extract_fbx_uv_layer,
+    _parse_fbx_nodes,
 )
 
 TMat = TypeVar("TMat")
@@ -827,6 +831,7 @@ def _apply_fbx_static_mesh_import_settings(sm_data, spec: MeshSpec, defer_nanite
     """Apply deterministic scale, normal, vertex-color, collision, and Nanite FBX import settings."""
     sm_data.set_editor_property("combine_meshes", True)
     sm_data.set_editor_property("auto_generate_collision", False)
+    sm_data.set_editor_property("one_convex_hull_per_ucx", True)
     sm_data.set_editor_property("remove_degenerates", True)
     sm_data.set_editor_property("generate_lightmap_u_vs", False)
     # Blender common_fbx.py exports cm vertices with Lcl Scaling=(100,100,100) and UnitScaleFactor=1.0;
@@ -987,6 +992,7 @@ def _enforce_lod_build_settings(
     lod_count = max(1, int(sm_sub.get_lod_count(mesh)))
     for lod_idx in range(lod_count):
         bs = sm_sub.get_lod_build_settings(mesh, lod_idx)
+        original = bs.export_text()
         bs.set_editor_property("generate_lightmap_u_vs", False)
         bs.set_editor_property("distance_field_resolution_scale", float(distance_field_scale))
         if float(distance_field_scale) <= 0.0:
@@ -997,7 +1003,8 @@ def _enforce_lod_build_settings(
         if lod_idx == 0 and preserve_split_normals:
             bs.set_editor_property("recompute_normals", False)
             bs.set_editor_property("recompute_tangents", True)
-        sm_sub.set_lod_build_settings(mesh, lod_idx, bs)
+        if bs.export_text() != original:
+            sm_sub.set_lod_build_settings(mesh, lod_idx, bs)
 
 
 def _bind_existing_mesh_materials(mesh: unreal.StaticMesh, spec: MeshSpec, asset_path: str) -> List[str]:
@@ -1051,8 +1058,9 @@ def _configure_collision_profile(mesh: unreal.StaticMesh, profile_name: str) -> 
         body_setup.set_editor_property("default_instance", default_inst)
 
 
-def _clear_stale_nanite_uasset_for_fresh_import(asset_path: str) -> bool:
-    """Remove an unloaded Nanite StaticMesh .uasset prior to fresh FBX import.
+def _clear_stale_mesh_for_fresh_import(asset_path: str) -> bool:
+    """Move an unloaded StaticMesh aside before import. Reimporting in place
+    can also merge obsolete slots into the new two-slot foliage mesh.
 
     Works around a UE 5.8 FbxFactory atomic-reimport assertion
     (``UObjectArray.cpp:405 ObjectItem->GetRefCount() == 0``) when replacing an existing
@@ -1072,14 +1080,128 @@ def _clear_stale_nanite_uasset_for_fresh_import(asset_path: str) -> bool:
     except Exception:  # noqa: BLE001
         pass
     try:
-        disk_file.unlink()
+        backup = REPO_ROOT / 'Saved/Previews/Materials/previous' / disk_file.name
+        backup.parent.mkdir(parents=True, exist_ok=True)
+        disk_file.replace(backup)
         ar = unreal.AssetRegistryHelpers.get_asset_registry()
         ar.scan_modified_asset_files([asset_path])
-        unreal.log(f"[ARCH-005] Cleared unloaded Nanite .uasset for crash-free fresh import: {asset_path}")
+        unreal.log(f"[ARCH-005] Backed up unloaded .uasset for crash-free fresh import: {asset_path}")
         return True
     except Exception as exc:  # noqa: BLE001
-        unreal.log_warning(f"[ARCH-005] Could not unlink {disk_file}: {exc}")
+        unreal.log_warning(f"[ARCH-005] Could not back up {asset_path}: {exc}")
         return False
+
+
+_PRIMITIVES = {'UCX': 'convex_elems', 'UCP': 'sphyl_elems', 'UBX': 'box_elems', 'USP': 'sphere_elems'}
+
+
+def _envelope(points):
+    axes = list(zip(*points))
+    if len(axes) != 3 or not all(math.isfinite(v) for axis in axes for v in axis):
+        raise ValueError('Empty or non-finite collision geometry')
+    return tuple((min(axis), max(axis)) for axis in axes)
+
+
+def _staged_manifest(path, botanical):
+    """Read the linted Blender FBX itself, never a potentially stale sidecar.
+
+    The classic importer maps staged cm (x,y,z) to (-y,-x,z), and flips V.
+    UCP and USP describe analytic round primitives, not faceted convex hulls.
+    """
+    data = path.read_bytes()
+    nodes = _parse_fbx_nodes(data, 27, len(data), struct.unpack_from('<I', data, 23)[0])
+    objects = next(n for n in nodes if n.name == 'Objects')
+    hulls, corners = [], []
+    for geom in objects.children:
+        if geom.name != 'Geometry' or geom.props[2] != 'Mesh':
+            continue
+        name = geom.props[1].split('\0')[0]
+        kind = name.split('_', 1)[0]
+        if kind not in _PRIMITIVES and not botanical:
+            continue
+        raw = next(n.props[0] for n in geom.children if n.name == 'Vertices')
+        points = [(-y, -x, z) for x, y, z in zip(*[iter(raw)] * 3)]
+        if kind in _PRIMITIVES:
+            bounds = _envelope(points)
+            if kind in ('UCP', 'USP'):
+                # Z-aligned capsule rings are decagons: their inscribed Y span
+                # is not the capsule diameter. Recover radius from the ring.
+                center = [(lo + hi) / 2 for lo, hi in bounds]
+                dims = 2 if kind == 'UCP' else 3
+                radius = max(math.dist(p[:dims], center[:dims]) for p in points)
+                bounds = tuple((c - radius, c + radius) for c in center[:dims]) + bounds[dims:]
+            hulls.append((kind, bounds))
+            continue
+        layer = next((n for n in geom.children if n.name == 'LayerElementUV' and n.props[0] == 1), None)
+        if layer is None:
+            raise ValueError(f'{name}: missing staged UV1')
+        pairs, indices, mapping = _extract_fbx_uv_layer(layer)
+        polygon = next(n.props[0] for n in geom.children if n.name == 'PolygonVertexIndex')
+        if mapping not in ('ByPolygonVertex', 'ByVertice'):
+            raise ValueError(f'{name}: unsupported UV1 mapping {mapping}')
+        for i, idx in enumerate(polygon):
+            vertex = idx if idx >= 0 else ~idx
+            key = vertex if mapping == 'ByVertice' else i
+            u, v = pairs[indices[key] if indices is not None else key]
+            corners.append((points[vertex], (u, 1.0 - v)))
+    return hulls, corners
+
+
+def _body_bounds(kind, elem):
+    get = elem.get_editor_property
+    if kind == 'UCX':
+        # FKConvexElem.VertexData is serialized but not Blueprint-readable in 5.8.
+        vertices = elem.export_text().split('VertexData=', 1)[1].split('),IndexData=', 1)[0]
+        points = re.findall(r'\(X=([^,]+),Y=([^,]+),Z=([^)]+)\)', vertices)
+        return _envelope(tuple(map(float, p)) for p in points)
+    center = get('center').to_tuple()
+    if kind == 'USP':
+        extents = [get('radius')] * 3
+    else:
+        rotation = get('rotation')
+        axes = (rotation.get_forward_vector(), rotation.get_right_vector(), rotation.get_up_vector())
+        if kind == 'UCP':
+            extents = [get('radius') + abs(v) * get('length') / 2 for v in axes[2].to_tuple()]
+        else:
+            half = [get(k) / 2 for k in 'xyz']
+            extents = [sum(abs(v) * h for v, h in zip(row, half)) for row in zip(*(a.to_tuple() for a in axes))]
+    return tuple((c - e, c + e) for c, e in zip(center, extents))
+
+
+def _verify_collision(mesh, sm_sub, staged):
+    simple = sm_sub.get_simple_collision_count(mesh)
+    convex = sm_sub.get_convex_collision_count(mesh)
+    if min(simple, convex) < 0 or simple + convex <= 0 or not staged:
+        raise ValueError(f'missing custom collision: simple={simple}, convex={convex}, staged={len(staged)}')
+    agg = mesh.get_editor_property('body_setup').get_editor_property('agg_geom')
+    actual = [(kind, _body_bounds(kind, elem)) for kind, prop in _PRIMITIVES.items()
+              for elem in agg.get_editor_property(prop)]
+    if len(actual) != len(staged) or simple + convex != len(staged):
+        raise ValueError(f'collision count: imported={len(actual)}, simple={simple}, convex={convex}, staged={len(staged)}')
+    for kind, expected in staged:
+        for i, (got_kind, bounds) in enumerate(actual):
+            if got_kind == kind and all(hi > lo and max(abs(a-lo), abs(b-hi), abs((b-a)-(hi-lo))) <= 0.02 * (hi-lo)
+                                        for (lo, hi), (a, b) in zip(expected, bounds)):
+                actual.pop(i)
+                break
+        else:
+            raise ValueError(f'collision type/envelope outside 2%: expected {kind} {expected}, remaining {actual}')
+
+
+def _verify_uv1(mesh, corners):
+    # Compare every LOD0 wedge, not just channel count or min/max. The classic
+    # FBX importer creates vertex instances in polygon-corner order.
+    if not corners or mesh.get_num_tex_coords(0) < 2:
+        raise ValueError('missing wind-pivot UV1')
+    desc = mesh.get_static_mesh_description(0)
+    if desc.get_vertex_instance_count() != len(corners):
+        raise ValueError(f'UV1 corner count {desc.get_vertex_instance_count()} vs {len(corners)} staged')
+    for i, (point, expected) in enumerate(corners):
+        vid = unreal.VertexInstanceID(i)
+        xyz = desc.get_vertex_position(desc.get_vertex_instance_vertex(vid)).to_tuple()
+        uv = desc.get_vertex_instance_uv(vid, 1).to_tuple()
+        if not (math.dist(point, xyz) <= 0.002 and math.dist(expected, uv) <= 1e-6):
+            raise ValueError(f'UV1 corner {i}: expected {point} {expected}, got {xyz} {uv}')
 
 
 def import_meshes(specs: List[MeshSpec], force_reimport: bool = False) -> List[str]:
@@ -1106,12 +1228,15 @@ def import_meshes(specs: List[MeshSpec], force_reimport: bool = False) -> List[s
         _ensure_dir(spec.dest_pkg)
 
         asset_path = f"{spec.dest_pkg}/{src_path.stem}"
+        botanical = src_path.parent.name in ('Foliage', 'Aquatic') or src_path.stem == 'SM_Debris_Fern_01'
+        hulls, corners = _staged_manifest(src_path, botanical) if botanical or spec.preserve_custom_collision else ([], [])
         opts = _build_fbx_import_options(spec, defer_nanite=True)
         asset_exists = unreal.EditorAssetLibrary.does_asset_exist(asset_path)
 
         if not asset_exists or force_reimport:
-            if asset_exists and spec.nanite:
-                _clear_stale_nanite_uasset_for_fresh_import(asset_path)
+            if asset_exists:
+                if not _clear_stale_mesh_for_fresh_import(asset_path):
+                    raise RuntimeError(f'{asset_path}: fresh import requires an unloaded package; launch on Template_Default')
                 gc.collect()
                 unreal.SystemLibrary.collect_garbage()
             task = unreal.AssetImportTask()
@@ -1125,6 +1250,8 @@ def import_meshes(specs: List[MeshSpec], force_reimport: bool = False) -> List[s
             task.options = opts
             asset_tools.import_asset_tasks([task])
             imported_paths = list(task.imported_object_paths)
+            if not imported_paths:
+                raise RuntimeError(f'{asset_path}: FBX import returned no objects')
         else:
             imported_paths = [asset_path]
 
@@ -1164,16 +1291,16 @@ def import_meshes(specs: List[MeshSpec], force_reimport: bool = False) -> List[s
 
         # Enforce Nanite setting explicitly AFTER LOD build settings so Nanite compiles ONCE per mesh!
         nanite_settings = sm_sub.get_nanite_settings(mesh)
-        nanite_settings.enabled = spec.nanite
-        sm_sub.set_nanite_settings(mesh, nanite_settings, apply_changes=True)
+        if nanite_settings.enabled != spec.nanite:
+            nanite_settings.enabled = spec.nanite
+            sm_sub.set_nanite_settings(mesh, nanite_settings, apply_changes=True)
         actual_nanite = bool(sm_sub.get_nanite_settings(mesh).enabled)
         if actual_nanite != spec.nanite:
             errors.append(f"{asset_path}: Nanite enabled mismatch (actual={actual_nanite}, expected={spec.nanite})")
 
-        # Verify bGenerateLightmapUVs remained False on LOD0 (DEC-061 dynamic-lighting UV1 preservation)
-        lod0_bs = sm_sub.get_lod_build_settings(mesh, 0)
-        if bool(lod0_bs.get_editor_property("generate_lightmap_u_vs")):
-            errors.append(f"{asset_path}: bGenerateLightmapUVs unexpectedly True on LOD0 (DEC-061 violation)")
+        for lod in range(sm_sub.get_lod_count(mesh)):
+            if sm_sub.get_lod_build_settings(mesh, lod).get_editor_property('generate_lightmap_u_vs'):
+                raise RuntimeError(f'{asset_path}: bGenerateLightmapUVs unexpectedly True on LOD{lod}')
 
         # Verify multi-slot material cap and rebind existing single/multi-slot MIs cleanly
         errors.extend(_bind_existing_mesh_materials(mesh, spec, asset_path))
@@ -1182,7 +1309,7 @@ def import_meshes(specs: List[MeshSpec], force_reimport: bool = False) -> List[s
         bbox = mesh.get_bounding_box()
         imported_max_z_m = float(bbox.max.z) / 100.0
         imported_span_z_m = float(bbox.max.z - bbox.min.z) / 100.0
-        tol_m = spec.expected_height_m * 0.10 + 0.02
+        tol_m = spec.expected_height_m * 0.10
         uv_channels = int(sm_sub.get_num_uv_channels(mesh, 0)) if hasattr(sm_sub, "get_num_uv_channels") else -1
         if abs(imported_max_z_m - spec.expected_height_m) > tol_m and abs(imported_span_z_m - spec.expected_height_m) > tol_m:
             errors.append(
@@ -1199,12 +1326,14 @@ def import_meshes(specs: List[MeshSpec], force_reimport: bool = False) -> List[s
         # Collision profile & verification
         if spec.collision_profile:
             _configure_collision_profile(mesh, spec.collision_profile)
-        if spec.preserve_custom_collision:
-            simple_count = sm_sub.get_simple_collision_count(mesh)
-            convex_count = sm_sub.get_convex_collision_count(mesh)
-            if (simple_count + convex_count) == 0:
-                unreal.log_warning(f"[ARCH-004] {asset_path}: 0 custom collision primitives detected after import; adding convex hull.")
-                sm_sub.set_convex_decomposition_collisions(mesh, 1, 16, 50000)
+        try:
+            if spec.preserve_custom_collision:
+                _verify_collision(mesh, sm_sub, hulls)
+            if botanical:
+                _verify_uv1(mesh, corners)
+        except ValueError as exc:
+            raise RuntimeError(f'{asset_path}: {exc}') from exc
+        unreal.log(f'[PE] {asset_path}: verified hulls={len(hulls)}, UV1 corners={len(corners)}')
 
         if not unreal.EditorAssetLibrary.save_loaded_asset(mesh, only_if_is_dirty=False):
             errors.append(f"Failed to save StaticMesh: {asset_path}")
