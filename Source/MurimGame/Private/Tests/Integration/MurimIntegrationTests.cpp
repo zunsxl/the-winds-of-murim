@@ -1852,6 +1852,7 @@ namespace
 	}
 #endif
 
+#if !UE_BUILD_SHIPPING
 	void VerifySummerNoonSunAndShadersT20(FAutomationTestBase& Test, FMurimIntegrationRefs& Refs)
 	{
 		if (UMurimTitleScreenWidget* Title = Refs.UI->GetTitleScreenWidget())
@@ -1891,6 +1892,7 @@ namespace
 		VerifyLandscapeSamplersT20(Test);
 #endif
 	}
+#endif
 
 	void VerifyClearingCoreAndFringeT20(FAutomationTestBase& Test, UWorld* World, const FMurimTerrainGridT20& ClearingMask)
 	{
@@ -1957,7 +1959,9 @@ bool FMurimFullSpanFluvialGrottoGorgeAndClearingT20Test::RunTest(const FString& 
 	VerifyStreamRibbonAndPokesT20(*this, Refs.World, H16Grid);
 	VerifyStreamSplineT20(*this, Refs.World);
 	VerifyGrottoAndSouthernGorgeT20(*this, Refs.World);
+#if !UE_BUILD_SHIPPING
 	VerifySummerNoonSunAndShadersT20(*this, Refs);
+#endif
 	VerifyClearingCoreAndFringeT20(*this, Refs.World, ClearingGrid);
 
 	return !HasAnyErrors();
