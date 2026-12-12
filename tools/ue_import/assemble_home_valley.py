@@ -2824,32 +2824,38 @@ def assemble_springhead_grotto(
         _spawn_static_prop(eas, lbl, folder, mpath, (wx, wy, tz + z_off), rot_d, scl, is_rock=True, affect_df=True)
         rock_count += 1
 
-    # Channel-aligned rocky ravine bank armor along upper 95 m brook (X = +582 -> +490 m, both banks!)
+    # VR2-P1-01: Channel-aligned mossy karst bank armor hugging BOTH lips of the upper 95 m brook (X = +582 -> +490 m)
+    # Tighter 6.0 m spacing directly on the beveled chute lip (especially camera-left +rx in PT-21-springhead-grotto!)
+    # with affect_df=False so zero spurious bank foam triggers while dissolving the straight vertical chute edge!
     last_rv_s = -999.0
     rv_idx = 0
     for sp in sampler.channel_m:
         if sp["x"] > 583.0 or sp["x"] < 490.0:
             continue
-        if (sp["s"] - last_rv_s) < 9.5:
+        if (sp["s"] - last_rv_s) < 6.2:
             continue
         last_rv_s = sp["s"]
         for side_s, side_tag in ((-1.0, "L"), (1.0, "R")):
             w_s = sp["w_right"] if side_s > 0.0 else sp["w_left"]
-            mult = 1.08 + 0.14 * ((rv_idx % 3) - 1)
-            bx_cm = (sp["x"] + sp["rx"] * side_s * (w_s * mult + 1.8)) * 100.0
-            by_cm = (sp["y"] + sp["ry"] * side_s * (w_s * mult + 1.8)) * 100.0
+            # Camera-left (+rx, side_s > 0) hugs exact chute edge (0.96 * w_s + 0.45 m) to mask straight lower-left cut lip
+            edge_dist = (w_s * 0.96 + 0.45 + 0.35 * (rv_idx % 2)) if side_s > 0.0 else (w_s * 1.00 + 0.85 + 0.40 * (rv_idx % 2))
+            bx_cm = (sp["x"] + sp["rx"] * side_s * edge_dist) * 100.0
+            by_cm = (sp["y"] + sp["ry"] * side_s * edge_dist) * 100.0
             tz = sampler.height_cm(bx_cm, by_cm)
-            mpath = (
-                "/Game/Environment/Assets/Rocks/SM_Rock_Boulder_01"
-                if (rv_idx + (0 if side_s < 0 else 1)) % 2 == 0
-                else "/Game/Environment/Assets/Rocks/SM_Rock_Boulder_02"
-            )
+            if (rv_idx % 3 == 2) and side_s > 0.0:
+                mpath = "/Game/Environment/Assets/Rocks/SM_Rock_Scree_02"
+            else:
+                mpath = (
+                    "/Game/Environment/Assets/Rocks/SM_Rock_Boulder_01"
+                    if (rv_idx + (0 if side_s < 0 else 1)) % 2 == 0
+                    else "/Game/Environment/Assets/Rocks/SM_Rock_Boulder_02"
+                )
             yaw = (rv_idx * 67.0 + (180.0 if side_s > 0 else 0.0)) % 360.0
-            sc_xy = 1.18 + 0.16 * (rv_idx % 3)
-            sc_z = 0.94 + 0.14 * ((rv_idx + 1) % 3)
+            sc_xy = 1.14 + 0.16 * (rv_idx % 3)
+            sc_z = 0.88 + 0.14 * ((rv_idx + 1) % 3)
             _spawn_static_prop(
                 eas, f"SM_SpringheadRavine_Bank_{rv_idx:02d}_{side_tag}", folder, mpath,
-                (bx_cm, by_cm, tz - 62.0), (3.0 * side_s, yaw, -4.0 * side_s), (sc_xy, sc_xy * 0.92, sc_z),
+                (bx_cm, by_cm, tz - 56.0), (3.0 * side_s, yaw, -4.0 * side_s), (sc_xy, sc_xy * 0.92, sc_z),
                 is_rock=True, affect_df=False,
             )
             rock_count += 1
@@ -2986,21 +2992,22 @@ def assemble_southern_gorge_screen(
         _spawn_static_prop(eas, lbl, folder, mpath, (wx, wy, tz + z_off), rot_d, scl, is_rock=True, affect_df=False)
         rock_count += 1
 
-    # AR1-P1-02 / VR1-P1-01: Dress the steep LEFT riverbank cut-wall visible in PT-08-day.png (X=-142..-60 m,
-    # +rx bank side in PT-08-day view!) with deeply-sunk mossy boulders & scree (affect_df=False so no bank foam!),
-    # plus 4 grounded right-bank accent stones so both banks read organically!
+    # VR2-P1-01: Dress BOTH exposed bank cut-wall lips in PT-03-stream.png & PT-08-day.png (X=-152..-62 m,
+    # camera-left +rx mud lip AND camera-right -rx beveled cobble lip) with deeply-seated mossy boulders & scree
+    # (affect_df=False so ZERO bank foam triggers!), plus 4 emergent mid-stream riffle boulders (affect_df=True)
+    # generating crisp directional upstream bow crests & downstream V-wakes in PT-03-stream.png & PT-08-day.png!
     bank_folder = "DL_FoliageRocks/PT08_CutBankDressing"
     last_cb_s = -999.0
     cb_i = 0
     for sp in sampler.channel_m:
-        if sp["x"] < -142.0 or sp["x"] > -60.0:
+        if sp["x"] < -152.0 or sp["x"] > -62.0:
             continue
-        if (sp["s"] - last_cb_s) < 7.5:
+        if (sp["s"] - last_cb_s) < 6.0:
             continue
         last_cb_s = sp["s"]
         w_r = sp["w_right"]
-        bx_cm = (sp["x"] + sp["rx"] * (w_r + 1.4)) * 100.0
-        by_cm = (sp["y"] + sp["ry"] * (w_r + 1.4)) * 100.0
+        bx_cm = (sp["x"] + sp["rx"] * (w_r * 0.96 + 0.35 + 0.40 * (cb_i % 2))) * 100.0
+        by_cm = (sp["y"] + sp["ry"] * (w_r * 0.96 + 0.35 + 0.40 * (cb_i % 2))) * 100.0
         tz = sampler.height_cm(bx_cm, by_cm)
         mpath = (
             "/Game/Environment/Assets/Rocks/SM_Rock_Scree_02"
@@ -3011,25 +3018,89 @@ def assemble_southern_gorge_screen(
                 else "/Game/Environment/Assets/Rocks/SM_Rock_Boulder_02"
             )
         )
-        scl = (1.22, 1.08, 0.94) if "Scree" in mpath else (1.18 + 0.14 * (cb_i % 2), 1.08, 0.92 + 0.10 * (cb_i % 2))
+        scl = (1.24, 1.10, 0.94) if "Scree" in mpath else (1.20 + 0.14 * (cb_i % 2), 1.10, 0.94 + 0.10 * (cb_i % 2))
         _spawn_static_prop(
             eas, f"SM_PT08CutBank_Left_{cb_i:02d}", bank_folder, mpath,
-            (bx_cm, by_cm, tz - 64.0), (2.0, (cb_i * 53.0 + 18.0) % 360.0, -3.0), scl,
+            (bx_cm, by_cm, tz - 58.0), (2.0, (cb_i * 53.0 + 18.0) % 360.0, -3.0), scl,
             is_rock=True, affect_df=False,
         )
         rock_count += 1
-        if cb_i % 3 == 0:
-            w_l = sp["w_left"]
-            rx_cm = (sp["x"] - sp["rx"] * (w_l + 2.0)) * 100.0
-            ry_cm = (sp["y"] - sp["ry"] * (w_l + 2.0)) * 100.0
-            rtz = sampler.height_cm(rx_cm, ry_cm)
-            _spawn_static_prop(
-                eas, f"SM_PT08CutBank_Right_{cb_i:02d}", bank_folder, "/Game/Environment/Assets/Rocks/SM_Rock_Boulder_02",
-                (rx_cm, ry_cm, rtz - 60.0), (-2.0, (cb_i * 79.0 + 44.0) % 360.0, 2.0), (1.10, 1.02, 0.86),
-                is_rock=True, affect_df=False,
+        # Camera-right (-rx) beveled cobble lip dressing (every step staggered for natural Jiangnan stone bank!)
+        w_l = sp["w_left"]
+        rx_cm = (sp["x"] - sp["rx"] * (w_l * 0.96 + 0.45 + 0.45 * ((cb_i + 1) % 2))) * 100.0
+        ry_cm = (sp["y"] - sp["ry"] * (w_l * 0.96 + 0.45 + 0.45 * ((cb_i + 1) % 2))) * 100.0
+        rtz = sampler.height_cm(rx_cm, ry_cm)
+        rmpath = (
+            "/Game/Environment/Assets/Rocks/SM_Rock_Scree_01"
+            if cb_i % 3 == 1
+            else (
+                "/Game/Environment/Assets/Rocks/SM_Rock_Boulder_02"
+                if cb_i % 2 == 0
+                else "/Game/Environment/Assets/Rocks/SM_Rock_Boulder_01"
             )
-            rock_count += 1
+        )
+        rscl = (1.18, 1.06, 0.88) if "Scree" in rmpath else (1.14 + 0.12 * (cb_i % 2), 1.04, 0.88 + 0.08 * (cb_i % 2))
+        _spawn_static_prop(
+            eas, f"SM_PT08CutBank_Right_{cb_i:02d}", bank_folder, rmpath,
+            (rx_cm, ry_cm, rtz - 56.0), (-2.0, (cb_i * 79.0 + 44.0) % 360.0, 2.0), rscl,
+            is_rock=True, affect_df=False,
+        )
+        rock_count += 1
         cb_i += 1
+
+    # 4 substantial grounded emergent mid-stream riffle boulders (affect_df=True -> directional bow + downstream V-wakes!)
+    # Scaled 1.45-1.60x and anchored at water_z - 122 cm so broad mossy limestone backs crest ~90-115 cm above the current!
+    riffle_specs = [
+        (-107.0, +0.24, "/Game/Environment/Assets/Rocks/SM_Rock_Boulder_01", 34.0, (1.54, 1.38, 1.36)),
+        (-97.5,  -0.22, "/Game/Environment/Assets/Rocks/SM_Rock_Boulder_02", 148.0, (1.62, 1.44, 1.42)),
+        (-88.0,  +0.18, "/Game/Environment/Assets/Rocks/SM_Rock_Boulder_01", 236.0, (1.46, 1.32, 1.30)),
+        (-77.5,  -0.28, "/Game/Environment/Assets/Rocks/SM_Rock_Boulder_02", 82.0, (1.56, 1.40, 1.38)),
+    ]
+    for ri, (target_xm, lat_frac, mpath, yaw_d, rscl) in enumerate(riffle_specs):
+        sp_r = min(sampler.channel_m, key=lambda s: abs(s["x"] - target_xm))
+        w_ref = sp_r["w_right"] if lat_frac >= 0.0 else sp_r["w_left"]
+        rx_cm = (sp_r["x"] + sp_r["rx"] * lat_frac * w_ref) * 100.0
+        ry_cm = (sp_r["y"] + sp_r["ry"] * lat_frac * w_ref) * 100.0
+        wz_cm = sp_r["z"] * 100.0
+        z_place = wz_cm - 122.0
+        _spawn_static_prop(
+            eas, f"SM_PT03Stream_RiffleBoulder_{ri:02d}", bank_folder, mpath,
+            (rx_cm, ry_cm, z_place), (2.0, yaw_d, -2.0), rscl,
+            is_rock=True, affect_df=True,
+        )
+        rock_count += 1
+
+    # VR2-P1-03 / AR2-P2-03: Clustered basal SM_Rock_Scree_01/02 aprons + grounded overlapping SM_Rock_Cliff_01/02
+    # karst formations across the shadowed outer-rim hills framed by PT-06-rim-checks.png (X=730..1090 m, Y=-560..-920 m)
+    # so embedded outer-rim outcrops integrate harmoniously with dark shadowed karst slopes (lap_var >= 45.0, rocks <= 1800)!
+    pt06_folder = "DL_FoliageRocks/PT06_RimKarstClusters"
+    pt06_rocks = [
+        # (label, mesh, wx_cm, wy_cm, z_off_cm, (p, y, r), (sx, sy, sz))
+        ("SM_PT06Rim_Scree_01", "/Game/Environment/Assets/Rocks/SM_Rock_Scree_01",  74500.0, -72200.0, -96.0, (4.0, 28.0, -3.0), (1.58, 1.44, 1.18)),
+        ("SM_PT06Rim_Scree_02", "/Game/Environment/Assets/Rocks/SM_Rock_Scree_02",  76800.0, -75600.0, -98.0, (-3.0, 94.0, 4.0), (1.62, 1.48, 1.20)),
+        ("SM_PT06Rim_Scree_03", "/Game/Environment/Assets/Rocks/SM_Rock_Scree_01",  79400.0, -61800.0, -94.0, (3.0, 162.0, -2.0), (1.54, 1.40, 1.14)),
+        ("SM_PT06Rim_Scree_04", "/Game/Environment/Assets/Rocks/SM_Rock_Scree_02",  81600.0, -56800.0, -98.0, (-4.0, 218.0, 3.0), (1.60, 1.46, 1.18)),
+        ("SM_PT06Rim_Scree_05", "/Game/Environment/Assets/Rocks/SM_Rock_Scree_01",  78200.0, -80400.0, -96.0, (2.0, 312.0, -4.0), (1.66, 1.50, 1.22)),
+        ("SM_PT06Rim_Scree_06", "/Game/Environment/Assets/Rocks/SM_Rock_Scree_02",  83500.0, -82400.0, -98.0, (-3.0, 46.0, 2.0), (1.64, 1.48, 1.20)),
+        ("SM_PT06Rim_Scree_07", "/Game/Environment/Assets/Rocks/SM_Rock_Scree_01",  86200.0, -77200.0, -96.0, (4.0, 118.0, -3.0), (1.58, 1.44, 1.16)),
+        ("SM_PT06Rim_Scree_08", "/Game/Environment/Assets/Rocks/SM_Rock_Scree_02",  89800.0, -66400.0, -94.0, (-2.0, 192.0, 4.0), (1.62, 1.46, 1.18)),
+        ("SM_PT06Rim_Scree_09", "/Game/Environment/Assets/Rocks/SM_Rock_Scree_01",  87400.0, -58600.0, -96.0, (3.0, 264.0, -2.0), (1.56, 1.42, 1.16)),
+        ("SM_PT06Rim_Scree_10", "/Game/Environment/Assets/Rocks/SM_Rock_Scree_02",  93400.0, -73800.0, -98.0, (-4.0, 336.0, 3.0), (1.68, 1.52, 1.22)),
+        ("SM_PT06Rim_Scree_11", "/Game/Environment/Assets/Rocks/SM_Rock_Scree_01",  96800.0, -81200.0, -98.0, (2.0, 72.0, -3.0), (1.70, 1.54, 1.24)),
+        ("SM_PT06Rim_Scree_12", "/Game/Environment/Assets/Rocks/SM_Rock_Scree_02", 101500.0, -76400.0, -96.0, (-3.0, 148.0, 2.0), (1.72, 1.56, 1.24)),
+        ("SM_PT06Rim_Scree_13", "/Game/Environment/Assets/Rocks/SM_Rock_Scree_01", 105800.0, -89400.0, -100.0, (4.0, 224.0, -4.0), (1.76, 1.60, 1.26)),
+        ("SM_PT06Rim_Scree_14", "/Game/Environment/Assets/Rocks/SM_Rock_Scree_02", 109600.0, -80200.0, -100.0, (-2.0, 298.0, 3.0), (1.78, 1.62, 1.26)),
+        ("SM_PT06Rim_Cliff_01", "/Game/Environment/Assets/Rocks/SM_Rock_Cliff_01",  77400.0, -74800.0, -820.0, (3.0, 52.0, -4.0), (1.54, 1.40, 1.26)),
+        ("SM_PT06Rim_Cliff_02", "/Game/Environment/Assets/Rocks/SM_Rock_Cliff_02",  82600.0, -58200.0, -840.0, (-3.0, 134.0, 3.0), (1.58, 1.44, 1.28)),
+        ("SM_PT06Rim_Cliff_03", "/Game/Environment/Assets/Rocks/SM_Rock_Cliff_01",  85200.0, -79800.0, -840.0, (4.0, 212.0, -3.0), (1.62, 1.46, 1.30)),
+        ("SM_PT06Rim_Cliff_04", "/Game/Environment/Assets/Rocks/SM_Rock_Cliff_02",  94800.0, -75600.0, -860.0, (-2.0, 286.0, 4.0), (1.66, 1.50, 1.34)),
+        ("SM_PT06Rim_Cliff_05", "/Game/Environment/Assets/Rocks/SM_Rock_Cliff_01", 104200.0, -83400.0, -860.0, (3.0, 16.0, -2.0), (1.72, 1.54, 1.38)),
+        ("SM_PT06Rim_Cliff_06", "/Game/Environment/Assets/Rocks/SM_Rock_Cliff_02", 111200.0, -75800.0, -880.0, (-4.0, 108.0, 3.0), (1.74, 1.58, 1.40)),
+    ]
+    for lbl, mpath, wx, wy, z_off, rot_d, scl in pt06_rocks:
+        tz = sampler.height_cm(wx, wy)
+        _spawn_static_prop(eas, lbl, pt06_folder, mpath, (wx, wy, tz + z_off), rot_d, scl, is_rock=True, affect_df=False)
+        rock_count += 1
 
     gorge_pines = [
         ("SM_SouthGorge_Pine_W1", "/Game/Environment/Assets/Foliage/SM_Tree_Pine_01", -89800.0, 23200.0, -55.0, (-2.0, 34.0, 3.0), (1.18, 1.18, 1.24)),
@@ -3546,8 +3617,8 @@ def configure_lighting_and_vfx(
         ("cast_volumetric_shadow", True),
         ("volumetric_scattering_intensity", 1.55),
         ("cast_cloud_shadows", True),
-        ("cloud_shadow_strength", 0.55),
-        ("cloud_shadow_extent", 25.0),
+        ("cloud_shadow_strength", 0.34),
+        ("cloud_shadow_extent", 32.0),
         ("dynamic_shadow_cascades", 3),
         ("dynamic_shadow_distance_movable_light", 45000.0),
         ("far_shadow_cascade_count", 0),
@@ -3657,17 +3728,20 @@ def configure_lighting_and_vfx(
     vc_c = clouds.get_component_by_class(unreal.VolumetricCloudComponent)
     if vc_c is not None:
         vc_c.set_editor_property("material", mi_cloud)
-        # AR1-P1-04b / VR1-P0-03: Valley-scale alpine cumulus deck (1.80..3.80 km) casting soft meadow shadow dapple!
-        vc_c.set_editor_property("layer_bottom_altitude", 1.80)
-        vc_c.set_editor_property("layer_height", 2.0)
-        vc_c.set_editor_property("tracing_max_distance", 85.0)
+        # VR2-P0-01 FIX: High-altitude shallow alpine cumulus deck (4.60..6.20 km, layer_height=1.60 km) so horizon views
+        # see natural flat-bottomed distant horizontal cumulus decks — NEVER low vertical barcode walls!
+        # Tuned sample scales (0.70 / 0.48) keep PT-15 1080p60 p95FrameMs comfortably below 16.6 ms!
+        vc_c.set_editor_property("layer_bottom_altitude", 4.60)
+        vc_c.set_editor_property("layer_height", 1.60)
+        vc_c.set_editor_property("tracing_max_distance", 70.0)
         for prop, val in (
-            ("view_sample_count_scale", 0.65),
-            ("reflection_sample_count_scale", 0.35),
-            ("shadow_tracing_distance", 18.0),
-            ("shadow_view_sample_count_scale", 0.55),
-            ("shadow_reflection_sample_count_scale", 0.40),
-            ("sky_light_cloud_bottom_occlusion", 0.28),
+            ("tracing_start_max_distance", 350.0),
+            ("view_sample_count_scale", 0.70),
+            ("reflection_sample_count_scale", 0.30),
+            ("shadow_tracing_distance", 10.0),
+            ("shadow_view_sample_count_scale", 0.48),
+            ("shadow_reflection_sample_count_scale", 0.30),
+            ("sky_light_cloud_bottom_occlusion", 0.20),
             ("ground_albedo", unreal.Color(72, 82, 68, 255)),
             ("visible_in_real_time_sky_captures", False),
         ):
