@@ -2,13 +2,16 @@
   "schemaVersion": 1,
   "id": "PT-19",
   "kind": "Capture",
-  "releaseChecks": ["AC-034", "EC-18", "ART-010"],
+  "releaseChecks": ["F-04", "EC-18", "AC-013", "AC-034", "ART-006", "ART-010"],
   "resolution": [1920, 1080],
   "evidence": [
     "PT-19-puddle-rain.png",
     "PT-19-puddle-drying.png",
     "PT-19-autumn-winter-puddle-clear.png",
     "PT-19-winter-sparkle.png",
+    "PT-19-winter-sweep-70m.png",
+    "PT-19-winter-sweep-85m.png",
+    "PT-19-winter-sweep-100m.png",
     "PT-19-surface.json"
   ],
   "steps": [
@@ -43,6 +46,17 @@
     {"op": "assert_state", "target": "puddle_fill", "minValue": 0.0, "maxValue": 0.001},
     {"op": "assert_state", "target": "snow_cover", "minValue": 0.50, "maxValue": 1.0},
     {"op": "capture_screenshot", "output": "PT-19-winter-sparkle.png"},
+    {"op": "toggle_pause"},
+    {"op": "assert_state", "target": "paused", "flag": true},
+    {"op": "set_camera_pose", "x": -18000.0, "y": 14000.0, "yaw": 20.0, "armLength": 7000.0, "pitchOffset": 8.0},
+    {"op": "wait_frames", "frames": 20},
+    {"op": "capture_screenshot", "output": "PT-19-winter-sweep-70m.png"},
+    {"op": "set_camera_pose", "x": -18000.0, "y": 14000.0, "yaw": 20.0, "armLength": 8500.0, "pitchOffset": 8.0},
+    {"op": "wait_frames", "frames": 20},
+    {"op": "capture_screenshot", "output": "PT-19-winter-sweep-85m.png"},
+    {"op": "set_camera_pose", "x": -18000.0, "y": 14000.0, "yaw": 20.0, "armLength": 10000.0, "pitchOffset": 8.0},
+    {"op": "wait_frames", "frames": 20},
+    {"op": "capture_screenshot", "output": "PT-19-winter-sweep-100m.png"},
     {"op": "sample_telemetry", "target": "PT-19", "output": "PT-19-surface.json"},
     {"op": "quit_app"}
   ]

@@ -3,6 +3,9 @@
   "id": "PT-18",
   "kind": "Measure",
   "releaseChecks": [
+    "F-03",
+    "F-05",
+    "AC-011",
     "AC-033",
     "EC-16",
     "ART-002",
@@ -15,6 +18,10 @@
     "ART-019"
   ],
   "resolution": [1920, 1080],
+  "waterRoi": [0.03, 0.33, 0.18, 0.41],
+  "grassRoi": [0.06, 0.58, 0.36, 0.92],
+  "crownRoi": [0.56, 0.08, 0.88, 0.42],
+  "waterFlowDir": [0.97, -0.24],
   "evidence": [
     "PT-18-motion-parity.json",
     "PT-18-active-t0.png",
