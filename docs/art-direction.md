@@ -158,7 +158,7 @@ Body text stays readily legible; decorative calligraphy stays strictly on displa
 | Milestone | Art-direction application |
 |---|---|
 | `v0.1.0`–`v0.1.6` *(Shipped)* | Grounded Jiangnan valley (`Home Valley`), water, PCG vegetation, sky/seasons/weather, sumi-ink UI shell |
-| `v0.2.0` — Shuangjin Port City & 3P Foundation | Eye-level *Where Winds Meet* canal-port craft across 6 Shuangjin districts, 100% seamless furnished walk-in interiors, Lantern Ward distant vista, hero protagonist silhouette, `Epic`/`Low` visual sign-off |
+| `v0.2.0` — Shuangjin Port City & 3P Foundation | Eye-level *Where Winds Meet* canal-port craft across 6 Shuangjin districts, 100% seamless furnished walk-in interiors, Lantern Ward distant vista, hero protagonist silhouette; `Epic` 1440p60 visual and performance sign-off; `Low` 1080p60 automated floor check |
 | `v0.3.0` *(Tentative)* — *Qinggong*, Riverboats & Mounts | Athletic *qinggong* wind/water feedback, Song-inspired sampans/riverboats, mounts, redesigned sumi-ink 3P HUD & minimap |
 | `v0.4.0` *(Tentative)* — Living Shuangjin | Port citizens, merchants, and patrons with realistic eye-level costume variety and day/night interior warmth |
 | `v0.5.0` *(Tentative)* — Grounded *Wuxia* Combat | Crisp steel weapon craft, deflection sparks, posture feedback, grounded martial motion & restrained *qi* VFX |
