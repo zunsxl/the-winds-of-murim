@@ -208,6 +208,6 @@ Inspect at overview, ordinary management, and close management distances.
 
 ## 15. Approval and amendments
 
-Approved under [DEC-029](decisions.md#art-direction-decisions) covering the visual arc across the roadmap. Amendments follow the Designer profile (`agents/designer.md`): resolve new visual questions with the owner, obtain explicit approval, and update this document and [docs/decisions.md](decisions.md).
+Approved under [DEC-029](decisions.md#art-direction-decisions) covering the visual arc across the roadmap. Amendments follow the Designer profile (`zunsxl/agents: agents/designer.md`, synced locally to `~/.pi-profile-switch/agents/designer.md` and `.agents/agents/designer/agent.md`): resolve new visual questions with the owner, obtain explicit approval, and update this document and [docs/decisions.md](decisions.md).
 
 The Product Manager owns `ART-XXX` scope inventories, the Software Architect owns technical delivery contracts and budgets, the Designer owns look-dev and 2D source art within this direction, and the Technical Artist executes procedural/3D pipelines and engine-side art within contracts and budgets (`PROC-001`, `PROC-003`).

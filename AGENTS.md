@@ -6,9 +6,9 @@ Authoritative technical and product references for every Antigravity session in 
 - **Owner Decisions & Standing Rules:** `docs/decisions.md` (`DEC-000`..`DEC-029`, `PROC-001`..`PROC-005`, `ART-RULE-001`..`004`). Whenever an agent profile and `docs/decisions.md` disagree, `docs/decisions.md` wins.
 - **Vision, Roadmap & Art Direction:** `docs/vision.md`, `docs/scope.md`, `docs/art-direction.md` (*Radiant Celestial Courts*).
 
-## Agent Profiles (`.agents/agents/`)
+## Agent Profiles (`.agents/agents/` & `zunsxl/agents`)
 
-Select a role via `/agents`, `agy --agent <name>`, or `invoke_subagent`:
+Canonical role specifications and `pi.dev` profiles are maintained in `https://github.com/zunsxl/agents` (`agents/*.md`, synced locally to `~/.pi-profile-switch/agents/*.md`), alongside Antigravity workspace agent definitions in `.agents/agents/*/agent.md`. Select a role via `pi-profile <name>`, `/agents`, `agy --agent <name>`, or `invoke_subagent`:
 - `product-manager` — Vision, roadmap, product specs & `ART-XXX` scope inventories (`docs/specs/vX.Y.Z.md`).
 - `software-architect` — Companion technical specs (`docs/specs/vX.Y.Z-technical-spec.md` on `vX.Y.Z-spec`): quantitative balance, `MurimCore`/`MurimGame` architecture, 3-part `ART-XXX` contracts, `ARCH-NNN` tickets, and `T-*`/`LINT-ART-*`/`PT-*` test plans.
 - `designer` — `docs/art-direction.md`, A/B/C look-dev mockups (`docs/references/`), `ART-XXX` look lock (`docs/specs/vX.Y.Z.md`), 2D `ArtSource/` delivery, and side-by-side `PT-N` capture review (promoting `Tier 2` baselines only after cold `Art Reviewer` `PASS`).
