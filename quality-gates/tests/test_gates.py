@@ -2310,15 +2310,25 @@ Source files go under `Staging/`.
             self.assertIn("outside airy window", aq4_msgs["Staging/Textures/Foliage/T_Bamboo_CulmLeaf_D.png"])
             self.assertIn("sky-gap perforations", aq4_msgs["Staging/Textures/Foliage/T_Leaf_Deciduous_D.png"])
 
-    def test_t_tool_04_v015_spec_contracts_version_and_playtest_harness_regression(self) -> None:
-        """T-TOOL-04: Verify v0.1.5 version sync, 153-deliverable spec parsing, and 44-PNG playtest harness."""
+    def test_t_tool_04_v016_spec_contracts_version_and_playtest_harness_regression(self) -> None:
+        """T-TOOL-04: Verify v0.1.6 version sync, notice staging, 4-pad mirror, 153-deliverable spec, and harness."""
         repo_root = ROOT.parent
-        self.assertEqual((repo_root / "VERSION").read_text(encoding="utf-8").strip(), "0.1.5")
+        self.assertEqual((repo_root / "VERSION").read_text(encoding="utf-8").strip(), "0.1.6")
         ini_text = (repo_root / "Config" / "DefaultGame.ini").read_text(encoding="utf-8")
-        self.assertIn("ProjectVersion=0.1.5", ini_text)
+        self.assertIn("ProjectVersion=0.1.6", ini_text)
+        self.assertIn('DirectoriesToAlwaysStageAsNonUFS=(Path="../Build/Notices")', ini_text)
 
-        v015_spec = repo_root / "docs" / "specs" / "v0.1.5-technical-spec.md"
-        parsed = parse_art_contract(v015_spec.read_text(encoding="utf-8"))
+        theme_data = json.loads((repo_root / "Content" / "Data" / "UIThemeConfig.json").read_text(encoding="utf-8"))
+        self.assertEqual(theme_data["palette"]["disabledMutedSlateHex"], "#938D83")
+
+        valley_data = json.loads((repo_root / "Content" / "Data" / "ValleyBounds.json").read_text(encoding="utf-8"))
+        pads = {p["id"]: p for p in valley_data.get("clearingPads", [])}
+        self.assertEqual(set(pads.keys()), {"VillageClearing", "EastPoolsideMeadow", "LowerBench", "UpperBench"})
+        for pad in pads.values():
+            self.assertEqual(pad["minWaterSetbackM"], 18.0)
+
+        v016_spec = repo_root / "docs" / "specs" / "v0.1.6-technical-spec.md"
+        parsed = parse_art_contract(v016_spec.read_text(encoding="utf-8"))
         self.assertEqual(len(parsed.deliverables), 153)
         models = {d.filename: d.model_rule for d in parsed.deliverables if d.kind == "model"}
         textures = {d.filename: d.texture_rule for d in parsed.deliverables if d.kind == "texture"}
@@ -2350,24 +2360,27 @@ Source files go under `Staging/`.
         self.assertNotIn("T_Bamboo_CulmLeaf_D.png", textures)
         self.assertEqual(textures["T_Rock_Mountain_D.png"].channels, "RGBA")
 
-        # Verify playtest harness alignment for v0.1.5 44-PNG baselines & 1024 MiB VRAM ceiling
+        # Verify playtest harness alignment for v0.1.6 baselines, MANIFEST enforcement & PT-15 validity gate
         playtest_dir = repo_root / "tests" / "playtest"
         if str(playtest_dir) not in sys.path:
             sys.path.insert(0, str(playtest_dir))
         import run_playtests  # type: ignore
 
-        self.assertEqual(run_playtests.DEFAULT_BASELINES_DIR.name, "v0.1.5")
-        self.assertEqual(run_playtests.ART_REVIEW_V1_PATH.name, "v0.1.5-art-review-v1.md")
+        self.assertEqual(run_playtests.DEFAULT_BASELINES_DIR.name, "v0.1.6")
+        self.assertFalse(hasattr(run_playtests, "ART_REVIEW_V1_PATH"))
         self.assertEqual(run_playtests.PERF_BUDGETS["asset_vram_mib"], 1024.0)
-        self.assertEqual(len(run_playtests.EXPECTED_CAPTURE_PNGS), 44)
-        self.assertIn("PT-13-settings-graphics.png", run_playtests.EXPECTED_CAPTURE_PNGS)
-        for pt21_png in (
-            "PT-21-springhead-grotto.png",
-            "PT-21-pool-meander-confluence.png",
-            "PT-21-south-gorge-outflow.png",
-            "PT-21-summer-midday-vista.png",
+        self.assertEqual(len(run_playtests.EXPECTED_CAPTURE_PNGS), 60)
+        for req_png in (
+            "PT-13-settings-graphics.png",
+            "PT-13-settings-graphics-720p.png",
+            "PT-13-settings-controls-bottom-720p.png",
+            "PT-13-settings-ultrawide.png",
+            "PT-19-winter-sweep-70m.png",
+            "PT-22-transect-10m.png",
+            "PT-22-bendA-up.png",
+            "PT-22-rim-320m.png",
         ):
-            self.assertIn(pt21_png, run_playtests.EXPECTED_CAPTURE_PNGS)
+            self.assertIn(req_png, run_playtests.EXPECTED_CAPTURE_PNGS)
 
         pt21_path = playtest_dir / "scripts" / "PT-21.json"
         valid_pt21, pt21_data, msg_pt21 = run_playtests.validate_script_schema(pt21_path)
@@ -2381,17 +2394,199 @@ Source files go under `Staging/`.
 
         ok_telem = {
             "checkId": "PT-15",
+            "validFrameSampleCount": 120,
+            "validGpuSampleCount": 120,
+            "backbufferWidth": 1920,
+            "backbufferHeight": 1080,
+            "screenPercentageActual": 100.0,
             "p95FrameMs": 14.5,
             "meanGpuMs": 13.0,
             "meanGameThreadMs": 2.8,
             "meanRenderThreadMs": 4.2,
             "peakDrawCalls": 580,
             "assetVramMiB": 980.0,
+            "peakTextureVramMiB": 985.0,
         }
         self.assertEqual(run_playtests.check_perf_budgets(ok_telem, pt15_data), [])
-        over_telem = dict(ok_telem, assetVramMiB=1040.0)
-        errs = run_playtests.check_perf_budgets(over_telem, pt15_data)
-        self.assertTrue(any("assetVramMiB" in e for e in errs), errs)
+        for bad_patch, substr in (
+            ({"assetVramMiB": 1040.0}, "assetVramMiB"),
+            ({"meanGpuMs": 0.0}, "INVALID ZERO TELEMETRY"),
+            ({"validGpuSampleCount": 12}, "INSUFFICIENT SAMPLES"),
+            ({"backbufferWidth": 1707, "backbufferHeight": 1067}, "INVALID BACKBUFFER"),
+            ({"screenPercentageActual": 75.0}, "INVALID SCREEN_PERCENTAGE"),
+        ):
+            errs = run_playtests.check_perf_budgets(dict(ok_telem, **bad_patch), pt15_data)
+            self.assertTrue(any(substr in e for e in errs), (bad_patch, errs))
+
+    def test_v016_playtest_harness_ihdr_strict_manifest_sidecars_pt18_and_vp13(self) -> None:
+        """Verify PNG IHDR rejection, --strict-baseline MANIFEST SHA-256 lock, .meta.json sidecar, PT-18 flow, and V-P1-3."""
+        repo_root = ROOT.parent
+        playtest_dir = repo_root / "tests" / "playtest"
+        if str(playtest_dir) not in sys.path:
+            sys.path.insert(0, str(playtest_dir))
+        import shutil
+        import run_playtests  # type: ignore
+        import numpy as np  # type: ignore
+        from PIL import Image  # type: ignore
+
+        def write_meta(png_path: Path, check_id: str, w: int, h: int, extra_path: str = "") -> None:
+            meta = {
+                "schemaVersion": 1,
+                "checkId": check_id,
+                "filename": png_path.name,
+                "expectedWidth": w,
+                "expectedHeight": h,
+                "observedViewportWidth": w,
+                "observedViewportHeight": h,
+                "observedBackbufferWidth": w,
+                "observedBackbufferHeight": h,
+                "screenPercentageActual": 100.0,
+                "graphicsQualityPreset": "High",
+                "activeUpscalerRenderer": "TSR",
+                "cameraPose": {"focusXCm": 0.0, "focusYCm": 0.0, "focusZCm": 0.0, "yawDeg": 0.0, "armLengthCm": 9500.0, "effectivePitchDeg": -42.0, "eyeXCm": 0.0, "eyeYCm": 0.0, "eyeZCm": 5000.0, "fovDeg": 55.0},
+                "clock": {"year": 1, "season": 0, "day": 1, "tickInDay": 750, "paused": False},
+                "weather": {"state": "Clear", "blendAlpha": 1.0, "rain": 0.0, "snow": 0.0, "mist": 0.0},
+            }
+            if extra_path:
+                meta["note"] = extra_path
+            png_path.with_suffix(".meta.json").write_text(json.dumps(meta), encoding="utf-8")
+
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            cap_dir = root / "captures"
+            base_dir = root / "baselines"
+            cap_dir.mkdir()
+            base_dir.mkdir()
+
+            # 1. IHDR size exactness + strict baseline missing/SHA-256 lock + sidecar privacy
+            good_png = cap_dir / "PT-01-title.png"
+            xs = (np.arange(1920, dtype=np.uint8) * 13) & 0x7F
+            ys = ((np.arange(1080, dtype=np.uint8) * 17) & 0x7F)[:, None]
+            arr = np.zeros((1080, 1920, 3), dtype=np.uint8)
+            arr[..., 0] = 60 + ((xs ^ ys) & 0x7F)
+            arr[..., 1] = 70 + (((xs * 3) + ys) & 0x7F)
+            arr[..., 2] = 80
+            Image.fromarray(arr, mode="RGB").save(good_png)
+            write_meta(good_png, "PT-01", 1920, 1080)
+
+            bad_ihdr = cap_dir / "PT-01-bad.png"
+            Image.fromarray(arr[:1067, :1707, :], mode="RGB").save(bad_ihdr)
+            write_meta(bad_ihdr, "PT-01", 1707, 1067)
+
+            script = {"schemaVersion": 1, "id": "PT-01", "kind": "Capture", "resolution": [1920, 1080], "evidence": ["PT-01-title.png"]}
+            ok_ihdr, msg_ihdr = run_playtests._verify_png_artifact(bad_ihdr, "PT-01-bad.png", script, base_dir, candidate_mode=True)
+            self.assertFalse(ok_ihdr)
+            self.assertIn("IHDR RESOLUTION MISMATCH", msg_ihdr)
+
+            # Missing baseline passes ONLY under --candidate, MUST fail under --strict-baseline
+            ok_cand, _ = run_playtests.verify_evidence(script, cap_dir, base_dir, candidate_mode=True, strict_baseline=False)
+            self.assertTrue(ok_cand)
+            ok_strict_missing, strict_notes = run_playtests.verify_evidence(script, cap_dir, base_dir, candidate_mode=False, strict_baseline=True)
+            self.assertFalse(ok_strict_missing)
+            self.assertTrue(any("MANIFEST.json" in n or "MISSING" in n for n in strict_notes))
+
+            # Add valid baseline + MANIFEST.json -> strict passes; tamper baseline -> strict fails
+            base_png = base_dir / "PT-01-title.png"
+            shutil.copy2(good_png, base_png)
+            manifest = {
+                "schemaVersion": 1,
+                "approvedCommitSha": "27606fac",
+                "approvalDecisionId": "DEC-082",
+                "entries": [{
+                    "filename": "PT-01-title.png",
+                    "width": 1920,
+                    "height": 1080,
+                    "sha256": run_playtests.compute_sha256(base_png),
+                    "composed": False,
+                }],
+            }
+            (base_dir / "MANIFEST.json").write_text(json.dumps(manifest), encoding="utf-8")
+            ok_strict, strict_notes_ok = run_playtests.verify_evidence(script, cap_dir, base_dir, candidate_mode=False, strict_baseline=True)
+            self.assertTrue(ok_strict, strict_notes_ok)
+
+            manifest["entries"][0]["sha256"] = "0" * 64
+            (base_dir / "MANIFEST.json").write_text(json.dumps(manifest), encoding="utf-8")
+            ok_tamper, tamper_notes = run_playtests.verify_evidence(script, cap_dir, base_dir, candidate_mode=False, strict_baseline=True)
+            self.assertFalse(ok_tamper)
+            self.assertTrue(any("SHA-256 MISMATCH" in n for n in tamper_notes), tamper_notes)
+
+            # Sidecar PII leak fails
+            write_meta(good_png, "PT-01", 1920, 1080, extra_path="/" + "Users/synthetic" + "_acct/secret.ini")
+            ok_pii, pii_notes = run_playtests.verify_evidence(script, cap_dir, base_dir, candidate_mode=True)
+            self.assertFalse(ok_pii)
+            self.assertTrue(any("PRIVACY LEAK" in n for n in pii_notes), pii_notes)
+
+            # 2. PT-18 regional ROIs + phase correlation direction check (synthetic 200x200 motion pairs)
+            h, w = 200, 200
+            yy, xx = np.mgrid[0:h, 0:w].astype(np.float64)
+            base_wave = 120.0 + 70.0 * np.sin(xx * 0.35 + yy * 0.15) * np.cos(yy * 0.25)
+            shift_wave = 120.0 + 70.0 * np.sin((xx - 4.0) * 0.35 + yy * 0.15) * np.cos(yy * 0.25)
+            img_t0 = np.stack([base_wave, base_wave, base_wave], axis=-1).clip(0, 255).astype(np.uint8)
+            img_t1_fwd = np.stack([shift_wave, shift_wave, shift_wave], axis=-1).clip(0, 255).astype(np.uint8)
+            Image.fromarray(img_t0).save(cap_dir / "PT-18-active-t0.png")
+            Image.fromarray(img_t1_fwd).save(cap_dir / "PT-18-active-t1.png")
+            Image.fromarray(img_t0).save(cap_dir / "PT-18-paused-t0.png")
+            Image.fromarray(img_t0).save(cap_dir / "PT-18-paused-t1.png")
+            pt18_data = {
+                "schemaVersion": 1,
+                "id": "PT-18",
+                "waterRoi": [0.1, 0.1, 0.9, 0.9],
+                "grassRoi": [0.1, 0.1, 0.9, 0.9],
+                "crownRoi": [0.1, 0.1, 0.9, 0.9],
+                "waterFlowDir": [1.0, 0.0],
+            }
+            self.assertEqual(run_playtests.validate_pt18_roi_schema(pt18_data), [])
+            ok_flow, flow_notes = run_playtests.verify_pt18_motion_pairs(cap_dir, pt18_data)
+            self.assertTrue(ok_flow, flow_notes)
+
+            pt18_rev = dict(pt18_data, waterFlowDir=[-1.0, 0.0])
+            ok_rev, rev_notes = run_playtests.verify_pt18_motion_pairs(cap_dir, pt18_rev)
+            self.assertFalse(ok_rev, rev_notes)
+
+            # 3. V-P1-3 sky/HUD-excluded crop luminance check
+            night_arr = np.full((100, 100, 3), 25, dtype=np.uint8)
+            night_arr[:, 45:, :] = 120  # clear water/bank contrast
+            Image.fromarray(night_arr).save(cap_dir / "PT-13-hud-night.png")
+            vista_arr = np.full((100, 100, 3), 50, dtype=np.uint8)
+            vista_arr[:42, :, :] = 135  # rear ridge distinct from mid-grove
+            Image.fromarray(vista_arr).save(cap_dir / "PT-21-summer-midday-vista.png")
+            ok_vp13, vp13_notes = run_playtests.verify_vp13_crop_luminance(cap_dir)
+            self.assertTrue(ok_vp13, vp13_notes)
+
+    def test_v016_nano_banana_manifest_pinning(self) -> None:
+        """Verify NanoBanana_Manifest.json SHA-256 pinning and path-traversal rejection."""
+        tools_art = ROOT.parent / "tools" / "art"
+        if str(tools_art) not in sys.path:
+            sys.path.insert(0, str(tools_art))
+        import generate_nano_banana  # type: ignore
+
+        with tempfile.TemporaryDirectory() as td:
+            repo = Path(td)
+            asset = repo / "ArtSource" / "Concepts_2D" / "UI" / "T_Sample.png"
+            asset.parent.mkdir(parents=True, exist_ok=True)
+            asset.write_bytes(b"PNGDATA123")
+            digest = generate_nano_banana.compute_sha256(asset)
+            manifest = repo / "ArtSource" / "NanoBanana_Manifest.json"
+            manifest.write_text(
+                json.dumps({
+                    "schemaVersion": 1,
+                    "entries": [{"path": "ArtSource/Concepts_2D/UI/T_Sample.png", "sha256": digest}],
+                }),
+                encoding="utf-8",
+            )
+            ok, errs = generate_nano_banana.verify_nano_banana_manifest(manifest, repo_root=repo)
+            self.assertTrue(ok, errs)
+
+            manifest.write_text(
+                json.dumps({
+                    "schemaVersion": 1,
+                    "entries": [{"path": "../escape.png", "sha256": digest}],
+                }),
+                encoding="utf-8",
+            )
+            bad_ok, bad_errs = generate_nano_banana.verify_nano_banana_manifest(manifest, repo_root=repo)
+            self.assertFalse(bad_ok)
+            self.assertTrue(any("Unsafe" in e for e in bad_errs))
 
     def test_t_tool_02_out_of_order_uv_layers_and_multislot_resolver(self) -> None:
         """Regression: non-sequential FBX UV layer indices and UE5 multi-slot resolver (DEC-061)."""

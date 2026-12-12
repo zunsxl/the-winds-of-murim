@@ -79,6 +79,16 @@ public:
 
 	static TArray<EMurimUpscalerMode> QueryAvailableUpscalerModes();
 	static bool IsUpscalerModeSupported(EMurimUpscalerMode Mode);
+	static FString GetActiveUpscalerRendererName();
+
+#if !UE_BUILD_SHIPPING
+	static bool ValidatePlaytestIniRelativePath(const FString& RawRelativePath, FString& OutResolvedPath);
+	static bool ConfigurePlaytestIniFromCommandLine(const TCHAR* CmdLine = nullptr);
+	static void SetPlaytestIniOverrideForTest(const FString& ResolvedIniPath);
+	static void ClearPlaytestIniOverrideForTest();
+	static bool IsPlaytestIniIsolated();
+	static FString GetPlaytestIniRelativePath();
+#endif
 
 	EMurimWindowModeOption GetWindowMode() const { return WindowMode; }
 	int32 GetResolutionWidth() const { return ResolutionWidth; }

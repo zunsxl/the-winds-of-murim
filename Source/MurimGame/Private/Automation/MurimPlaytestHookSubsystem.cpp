@@ -1,8 +1,12 @@
 #include "Automation/MurimPlaytestHookSubsystem.h"
 #include "Algo/Sort.h"
+#include "Async/TaskGraphInterfaces.h"
+#include "Blueprint/WidgetTree.h"
 #include "Camera/MurimCameraRig.h"
 #include "Camera/MurimPlayerController.h"
 #include "Camera/PlayerCameraManager.h"
+#include "Components/SceneCaptureComponent2D.h"
+#include "Components/ScrollBox.h"
 #include "Core/MurimConfigFileLoader.h"
 #include "Core/MurimConstants.h"
 #include "Core/MurimGameMode.h"
@@ -13,8 +17,11 @@
 #include "Engine/Engine.h"
 #include "Engine/GameInstance.h"
 #include "Engine/GameViewportClient.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/TextureRenderTarget2D.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "Framework/Application/SlateApplication.h"
 #include "HAL/FileManager.h"
 #include "HAL/PlatformTime.h"
 #include "ImageUtils.h"
@@ -28,12 +35,28 @@
 #include "NiagaraParameterStore.h"
 #include "NiagaraTypes.h"
 #include "RHIStats.h"
+#include "RenderTargetPool.h"
 #include "RenderTimer.h"
+#include "Rendering/NaniteStreamingManager.h"
 #include "RenderingThread.h"
 #include "Serialization/JsonSerializer.h"
 #include "Serialization/JsonWriter.h"
 #include "Settings/MurimUserSettings.h"
+#include "Slate/SceneViewport.h"
+#include "Slate/WidgetRenderer.h"
+#include "StaticMeshResources.h"
+#include "Stats/StatsData.h"
+#include "Stats/StatsSystemTypes.h"
+#include "UI/MurimBaseWidget.h"
+#include "UI/MurimCompassWidget.h"
+#include "UI/MurimHudBarWidget.h"
+#include "UI/MurimPauseMenuWidget.h"
+#include "UI/MurimSettingsModalWidget.h"
+#include "UI/MurimTitleScreenWidget.h"
+#include "UI/MurimUISubsystem.h"
 #include "UnrealClient.h"
+#include "UObject/UObjectIterator.h"
+#include "Widgets/SWindow.h"
 
 #if !UE_BUILD_SHIPPING
 #if PLATFORM_WINDOWS
@@ -244,15 +267,89 @@ EMurimClockSpeed IntToSpeed(int32 Idx)
 	return static_cast<EMurimClockSpeed>(FMath::Clamp(Idx, 0, 3));
 }
 
+struct FMurimTextureMemSnapshot
+{
+	double TotalTextureMiB = 0.0;
+	double NonStreamingMiB = 0.0;
+	double RenderTargetPoolMiB = 0.0;
+};
+
+FMurimTextureMemSnapshot QueryTextureAndRtMemSnapshot()
+{
+	FMurimTextureMemSnapshot Out;
+	if (GDynamicRHI != nullptr)
+	{
+		FTextureMemoryStats TexStats;
+		RHIGetTextureMemoryStats(TexStats);
+		Out.TotalTextureMiB =
+		    static_cast<double>(TexStats.StreamingMemorySize + TexStats.NonStreamingMemorySize) / (1024.0 * 1024.0);
+		Out.NonStreamingMiB = static_cast<double>(TexStats.NonStreamingMemorySize) / (1024.0 * 1024.0);
+	}
+	uint32 WholeCount = 0;
+	uint32 WholePoolKB = 0;
+	uint32 UsedKB = 0;
+	GRenderTargetPool.GetStats(WholeCount, WholePoolKB, UsedKB);
+	Out.RenderTargetPoolMiB = static_cast<double>(WholePoolKB) / 1024.0;
+	return Out;
+}
+
 double QueryAssetVramMiB()
 {
-	if (GDynamicRHI == nullptr)
+	return QueryTextureAndRtMemSnapshot().TotalTextureMiB;
+}
+
+const TCHAR* GraphicsPresetToString(EMurimGraphicsQualityPreset Preset)
+{
+	switch (Preset)
 	{
-		return 0.0;
+		case EMurimGraphicsQualityPreset::Medium: return TEXT("Medium");
+		case EMurimGraphicsQualityPreset::High: return TEXT("High");
+		case EMurimGraphicsQualityPreset::Epic: return TEXT("Epic");
+		case EMurimGraphicsQualityPreset::Cinematic: return TEXT("Cinematic");
+		default: return TEXT("High");
 	}
-	FTextureMemoryStats TexStats;
-	RHIGetTextureMemoryStats(TexStats);
-	return static_cast<double>(TexStats.StreamingMemorySize + TexStats.NonStreamingMemorySize) / (1024.0 * 1024.0);
+}
+
+const TCHAR* WeatherStateToString(EMurimWeatherState State)
+{
+	switch (State)
+	{
+		case EMurimWeatherState::Clear: return TEXT("Clear");
+		case EMurimWeatherState::OvercastMist: return TEXT("OvercastMist");
+		case EMurimWeatherState::Rain: return TEXT("Rain");
+		case EMurimWeatherState::Snow: return TEXT("Snow");
+		default: return TEXT("Clear");
+	}
+}
+
+uint64 ComputeNonNaniteStaticMeshGeometryBytes()
+{
+	uint64 TotalBytes = 0;
+	for (TObjectIterator<UStaticMesh> It; It; ++It)
+	{
+		const UStaticMesh* Mesh = *It;
+		if (!IsValid(Mesh) || Mesh->HasValidNaniteData())
+		{
+			continue;
+		}
+		const FStaticMeshRenderData* RenderData = Mesh->GetRenderData();
+		if (!RenderData)
+		{
+			continue;
+		}
+		for (const FStaticMeshLODResources& LOD : RenderData->LODResources)
+		{
+			TotalBytes += static_cast<uint64>(LOD.VertexBuffers.StaticMeshVertexBuffer.GetResourceSize());
+			TotalBytes += static_cast<uint64>(LOD.VertexBuffers.PositionVertexBuffer.GetStride()) *
+			              static_cast<uint64>(LOD.VertexBuffers.PositionVertexBuffer.GetNumVertices());
+			TotalBytes += static_cast<uint64>(LOD.VertexBuffers.ColorVertexBuffer.GetStride()) *
+			              static_cast<uint64>(LOD.VertexBuffers.ColorVertexBuffer.GetNumVertices());
+			const uint64 IndexStride = LOD.IndexBuffer.Is32Bit() ? 4ULL : 2ULL;
+			TotalBytes += IndexStride * static_cast<uint64>(LOD.IndexBuffer.GetNumIndices());
+			TotalBytes += IndexStride * static_cast<uint64>(LOD.DepthOnlyIndexBuffer.GetNumIndices());
+		}
+	}
+	return TotalBytes;
 }
 
 double CyclesToValidMs(uint32 Cycles)
@@ -496,6 +593,16 @@ bool ParseStepObject(const FJsonObject& Obj, FMurimPlaytestStep& OutStep)
 	Obj.TryGetStringField(TEXT("controlType"), OutStep.ControlType);
 	Obj.TryGetStringField(TEXT("state"), OutStep.StateName);
 	Obj.TryGetStringField(TEXT("cursor"), OutStep.CursorState);
+	if (OutStep.Target.IsEmpty())
+	{
+		Obj.TryGetStringField(TEXT("window"), OutStep.Target);
+	}
+	if ((OutStep.Op == TEXT("capture_ui_offscreen") || OutStep.Op == TEXT("ui_capture_offscreen"))
+	    && !Obj.HasField(TEXT("width")))
+	{
+		OutStep.Width = 3440;
+		OutStep.Height = 1440;
+	}
 	ParseV014StepFields(Obj, OutStep);
 	return true;
 }
@@ -606,6 +713,17 @@ void UMurimPlaytestHookSubsystem::ParseCommandLineFlags()
 	const TCHAR* CmdLine = FCommandLine::Get();
 	bDevLogEnabled = FParse::Param(CmdLine, TEXT("devlog"));
 
+	UMurimUserSettings::ConfigurePlaytestIniFromCommandLine(CmdLine);
+
+	int32 CliResX = 0;
+	int32 CliResY = 0;
+	if (FParse::Value(CmdLine, TEXT("ResX="), CliResX) && FParse::Value(CmdLine, TEXT("ResY="), CliResY)
+	    && CliResX > 0 && CliResY > 0)
+	{
+		ExpectedCaptureWidth = CliResX;
+		ExpectedCaptureHeight = CliResY;
+	}
+
 	FString SeedStr;
 	if (FParse::Value(CmdLine, TEXT("ForceSeed="), SeedStr))
 	{
@@ -679,41 +797,65 @@ void UMurimPlaytestHookSubsystem::UnregisterConsoleCommands()
 	ConsoleCommands.Reset();
 }
 
-bool UMurimPlaytestHookSubsystem::LoadPlaytestScriptFromFile(const FString& RelativeOrTestPath)
+namespace
 {
-	ResetCaptureState();
-	Steps.Reset();
-	AssertionLogLines.Reset();
-	CurrentStepIndex = 0;
-	RemainingWaitFrames = 0;
-	RemainingWaitSec = 0.0;
-	PerfAccum = FMurimPerfAccum{};
-	ResetRtCpuSampling(this);
-	bScriptRunning = false;
-	bScriptPassed = true;
-	bCursorHiddenForCapture = false;
-	bScriptCursorHidden = true;
-	bIsCaptureScript = false;
-	bCaptureDeterminismInitialized = false;
-	FramesSinceVisualOverride = 0;
-
-	const FString SafeRel = RelativeOrTestPath.Replace(TEXT(".."), TEXT(""));
-	const FString FullPath = FPaths::IsRelative(SafeRel) ? FPaths::Combine(FPaths::ProjectDir(), SafeRel) : SafeRel;
-
-	TSharedPtr<FJsonObject> Root;
-	FString Warning;
-	if (!UMurimConfigFileLoader::LoadBoundedJsonFromDisk(FullPath, FPaths::GetCleanFilename(SafeRel), Root, Warning))
+void ParseCliResolutionOrDefault(int32& OutWidth, int32& OutHeight)
+{
+	OutWidth = 1920;
+	OutHeight = 1080;
+	int32 CliResX = 0;
+	int32 CliResY = 0;
+	if (FParse::Value(FCommandLine::Get(), TEXT("ResX="), CliResX)
+	    && FParse::Value(FCommandLine::Get(), TEXT("ResY="), CliResY)
+	    && CliResX > 0 && CliResY > 0)
 	{
-		UE_LOG(LogMurimGame, Warning, TEXT("Playtest script failed to load (%s)."), *Warning);
-		return false;
+		OutWidth = CliResX;
+		OutHeight = CliResY;
 	}
+}
 
+struct FScriptHeaderMeta
+{
+	FString CheckId;
+	int32 Width = 1920;
+	int32 Height = 1080;
+	bool bIsCaptureScript = false;
+};
+
+FScriptHeaderMeta ParseScriptHeaderMetadata(
+    const FJsonObject& Root, const FString& SafeRel, int32 DefaultW, int32 DefaultH)
+{
+	FScriptHeaderMeta Meta;
+	Meta.Width = DefaultW;
+	Meta.Height = DefaultH;
+	Root.TryGetStringField(TEXT("id"), Meta.CheckId);
+	if (Meta.CheckId.IsEmpty())
+	{
+		Meta.CheckId = FPaths::GetBaseFilename(SafeRel);
+	}
+	const TArray<TSharedPtr<FJsonValue>>* ResArr = nullptr;
+	if (Root.TryGetArrayField(TEXT("resolution"), ResArr) && ResArr && ResArr->Num() == 2)
+	{
+		double WVal = 0.0;
+		double HVal = 0.0;
+		if ((*ResArr)[0].IsValid() && (*ResArr)[0]->TryGetNumber(WVal)
+		    && (*ResArr)[1].IsValid() && (*ResArr)[1]->TryGetNumber(HVal)
+		    && WVal >= 320.0 && HVal >= 240.0)
+		{
+			Meta.Width = FMath::RoundToInt(WVal);
+			Meta.Height = FMath::RoundToInt(HVal);
+		}
+	}
 	FString ScriptKind;
-	Root->TryGetStringField(TEXT("kind"), ScriptKind);
-	bIsCaptureScript = ScriptKind.Equals(TEXT("Capture"), ESearchCase::IgnoreCase);
+	Root.TryGetStringField(TEXT("kind"), ScriptKind);
+	Meta.bIsCaptureScript = ScriptKind.Equals(TEXT("Capture"), ESearchCase::IgnoreCase);
+	return Meta;
+}
 
+bool ParseScriptStepsArray(const FJsonObject& Root, TArray<FMurimPlaytestStep>& OutSteps)
+{
 	const TArray<TSharedPtr<FJsonValue>>* StepsArr = nullptr;
-	if (!Root->TryGetArrayField(TEXT("steps"), StepsArr) || !StepsArr)
+	if (!Root.TryGetArrayField(TEXT("steps"), StepsArr) || !StepsArr)
 	{
 		return false;
 	}
@@ -725,16 +867,60 @@ bool UMurimPlaytestHookSubsystem::LoadPlaytestScriptFromFile(const FString& Rela
 			FMurimPlaytestStep Parsed;
 			if (ParseStepObject(**StepObj, Parsed))
 			{
-				Steps.Add(Parsed);
+				OutSteps.Add(Parsed);
 			}
 		}
 	}
+	return true;
+}
+} // namespace
+
+bool UMurimPlaytestHookSubsystem::LoadPlaytestScriptFromFile(const FString& RelativeOrTestPath)
+{
+	ResetCaptureState();
+	Steps.Reset();
+	AssertionLogLines.Reset();
+	CurrentStepIndex = 0;
+	RemainingWaitFrames = 0;
+	RemainingWaitSec = 0.0;
+	PerfAccum = FMurimPerfAccum{};
+	ActiveWindowAccum = FMurimPerfAccum{};
+	bActivePerfWindow = false;
+	ActivePerfWindowName.Reset();
+	ActiveWindowStartRtFrames = 0;
+	ActiveWindowStartRtSec = 0.0;
+	RecordedPerfWindows.Reset();
+	ResetRtCpuSampling(this);
+	bScriptRunning = false;
+	bScriptPassed = true;
+	bCursorHiddenForCapture = false;
+	bScriptCursorHidden = true;
+	bCaptureDeterminismInitialized = false;
+	FramesSinceVisualOverride = 0;
+	ParseCliResolutionOrDefault(ExpectedCaptureWidth, ExpectedCaptureHeight);
+
+	const FString SafeRel = RelativeOrTestPath.Replace(TEXT(".."), TEXT(""));
+	const FString FullPath = FPaths::IsRelative(SafeRel) ? FPaths::Combine(FPaths::ProjectDir(), SafeRel) : SafeRel;
+	TSharedPtr<FJsonObject> Root;
+	FString Warning;
+	if (!UMurimConfigFileLoader::LoadBoundedJsonFromDisk(FullPath, FPaths::GetCleanFilename(SafeRel), Root, Warning))
+	{
+		UE_LOG(LogMurimGame, Warning, TEXT("Playtest script failed to load (%s)."), *Warning);
+		return false;
+	}
+
+	const FScriptHeaderMeta HeaderMeta = ParseScriptHeaderMetadata(*Root, SafeRel, ExpectedCaptureWidth, ExpectedCaptureHeight);
+	ScriptCheckId = HeaderMeta.CheckId;
+	ExpectedCaptureWidth = HeaderMeta.Width;
+	ExpectedCaptureHeight = HeaderMeta.Height;
+	bIsCaptureScript = HeaderMeta.bIsCaptureScript;
+	if (!ParseScriptStepsArray(*Root, Steps))
+	{
+		return false;
+	}
 
 	bScriptRunning = Steps.Num() > 0;
-	if (bScriptRunning)
-	{
-		RemainingWaitFrames = InitialWarmupFrames;
-	}
+	RemainingWaitFrames = bScriptRunning ? InitialWarmupFrames : 0;
 	return bScriptRunning;
 }
 
@@ -748,33 +934,79 @@ void UMurimPlaytestHookSubsystem::ClearUiHookHandler()
 	UiHookHandler.Unbind();
 }
 
+namespace
+{
+struct FMurimPerfSampleValues
+{
+	double FrameMs = 0.0;
+	double DeltaSec = 0.0;
+	double GameThreadMs = 0.0;
+	double RenderThreadMs = 0.0;
+	double GpuMs = 0.0;
+	int32 DrawCalls = 0;
+	double TexVramMiB = 0.0;
+	double NonStreamingMiB = 0.0;
+	double RenderTargetMiB = 0.0;
+};
+
+template <typename TAccum>
+void RecordSampleIntoAccum(TAccum& Accum, const FMurimPerfSampleValues& Sample)
+{
+	Accum.TotalElapsedSec += Sample.DeltaSec;
+	Accum.TotalGameThreadMs += Sample.GameThreadMs;
+	Accum.TotalRenderThreadMs += Sample.RenderThreadMs;
+	Accum.TotalGpuMs += Sample.GpuMs;
+	Accum.PeakFrameMs = FMath::Max(Accum.PeakFrameMs, Sample.FrameMs);
+	Accum.PeakDrawCalls = FMath::Max(Accum.PeakDrawCalls, Sample.DrawCalls);
+	Accum.PeakTextureVramMiB = FMath::Max(Accum.PeakTextureVramMiB, Sample.TexVramMiB);
+	Accum.PeakNonStreamingVramMiB = FMath::Max(Accum.PeakNonStreamingVramMiB, Sample.NonStreamingMiB);
+	Accum.PeakRenderTargetMiB = FMath::Max(Accum.PeakRenderTargetMiB, Sample.RenderTargetMiB);
+	if (Sample.FrameMs > 0.0 && FMath::IsFinite(Sample.FrameMs))
+	{
+		++Accum.ValidFrameSampleCount;
+	}
+	if (Sample.GpuMs > 0.0 && FMath::IsFinite(Sample.GpuMs))
+	{
+		++Accum.ValidGpuSampleCount;
+	}
+	Accum.FrameMsSamples[Accum.SampleWriteIndex] = Sample.FrameMs;
+	Accum.SampleWriteIndex = (Accum.SampleWriteIndex + 1) % TAccum::MaxPerfSamples;
+	if (Accum.StoredSampleCount < TAccum::MaxPerfSamples)
+	{
+		++Accum.StoredSampleCount;
+	}
+	++Accum.FrameCount;
+}
+} // namespace
+
 void UMurimPlaytestHookSubsystem::RecordPerfSample(float DeltaTime)
 {
 	if (CurrentStepIndex <= 0)
 	{
 		return;
 	}
-	const double FrameMs = static_cast<double>(DeltaTime) * 1000.0;
-	const double GameThreadMs = CyclesToValidMs(GGameThreadTime);
-	const double RenderThreadMs = CyclesToValidMs(GRenderThreadTime);
-	const double GpuMs = CyclesToValidMs(RHIGetGPUFrameCycles());
+	const uint32 RawGpuCycles = RHIGetGPUFrameCycles();
+	const FMurimTextureMemSnapshot TexSnap = QueryTextureAndRtMemSnapshot();
+	const double PureRtMiB = FMath::Max(0.0, TexSnap.RenderTargetPoolMiB - CachedRvtPoolAllocatedMiB);
+	FMurimPerfSampleValues Sample;
+	Sample.FrameMs = static_cast<double>(DeltaTime) * 1000.0;
+	Sample.DeltaSec = static_cast<double>(DeltaTime);
+	Sample.GameThreadMs = CyclesToValidMs(GGameThreadTime);
+	Sample.RenderThreadMs = CyclesToValidMs(GRenderThreadTime);
+	Sample.GpuMs = CyclesToValidMs(RawGpuCycles);
+	Sample.DrawCalls = GNumDrawCallsRHI[0];
+	Sample.TexVramMiB = TexSnap.TotalTextureMiB;
+	Sample.NonStreamingMiB = TexSnap.NonStreamingMiB;
+	Sample.RenderTargetMiB = PureRtMiB;
 	if (GIsThreadedRendering)
 	{
 		EnqueueRtFrameSample(this);
 	}
-	PerfAccum.TotalElapsedSec += static_cast<double>(DeltaTime);
-	PerfAccum.TotalGameThreadMs += GameThreadMs;
-	PerfAccum.TotalRenderThreadMs += RenderThreadMs;
-	PerfAccum.TotalGpuMs += GpuMs;
-	PerfAccum.PeakFrameMs = FMath::Max(PerfAccum.PeakFrameMs, FrameMs);
-	PerfAccum.PeakDrawCalls = FMath::Max(PerfAccum.PeakDrawCalls, GNumDrawCallsRHI[0]);
-	PerfAccum.FrameMsSamples[PerfAccum.SampleWriteIndex] = FrameMs;
-	PerfAccum.SampleWriteIndex = (PerfAccum.SampleWriteIndex + 1) % FMurimPerfAccum::MaxPerfSamples;
-	if (PerfAccum.StoredSampleCount < FMurimPerfAccum::MaxPerfSamples)
+	RecordSampleIntoAccum(PerfAccum, Sample);
+	if (bActivePerfWindow)
 	{
-		++PerfAccum.StoredSampleCount;
+		RecordSampleIntoAccum(ActiveWindowAccum, Sample);
 	}
-	++PerfAccum.FrameCount;
 }
 
 void UMurimPlaytestHookSubsystem::AdvanceScript(float DeltaTime)
@@ -788,7 +1020,6 @@ void UMurimPlaytestHookSubsystem::AdvanceScript(float DeltaTime)
 		ApplyCaptureCursorHidden(true);
 	}
 	++FramesSinceVisualOverride;
-
 	if (RemainingWaitFrames > 0)
 	{
 		--RemainingWaitFrames;
@@ -811,7 +1042,6 @@ void UMurimPlaytestHookSubsystem::AdvanceScript(float DeltaTime)
 	}
 
 	RecordPerfSample(DeltaTime);
-
 	if (RemainingWaitSec > 0.0)
 	{
 		RemainingWaitSec -= static_cast<double>(DeltaTime);
@@ -822,11 +1052,54 @@ void UMurimPlaytestHookSubsystem::AdvanceScript(float DeltaTime)
 		bMotionPairPendingSecondCapture = false;
 		const FString SecondPath = MoveTemp(PendingMotionPairSecondPath);
 		PendingMotionPairSecondPath.Reset();
-		RequestPlaytestScreenshot(SecondPath);
+		if (bOffscreenSceneFallbackForCapture)
+		{
+			CaptureSceneAndUiOffscreenToPng(SecondPath, ExpectedCaptureWidth, ExpectedCaptureHeight);
+		}
+		else
+		{
+			RequestPlaytestScreenshot(SecondPath);
+		}
 		return;
 	}
 
 	ExecuteCurrentStep();
+}
+
+bool UMurimPlaytestHookSubsystem::ShouldWaitBeforeStep(const FMurimPlaytestStep& Step)
+{
+	if (Step.Op != TEXT("capture_screenshot") && Step.Op != TEXT("capture_motion_pair"))
+	{
+		return false;
+	}
+	if (FramesSinceVisualOverride < MinPostOverrideCaptureFrames)
+	{
+		RemainingWaitFrames = MinPostOverrideCaptureFrames - FramesSinceVisualOverride;
+		return true;
+	}
+	if (!EnsureCaptureResolutionSettled())
+	{
+		RemainingWaitFrames = 1;
+		return true;
+	}
+	return false;
+}
+
+bool UMurimPlaytestHookSubsystem::ConsumeWaitStep(const FMurimPlaytestStep& Step)
+{
+	if (Step.Op == TEXT("wait_frames"))
+	{
+		RemainingWaitFrames = FMath::Max(0, Step.WaitFrames);
+		RemainingWaitSec = 0.0;
+		return true;
+	}
+	if (Step.Op == TEXT("wait_seconds"))
+	{
+		RemainingWaitFrames = 0;
+		RemainingWaitSec = FMath::Max(0.0, Step.DurationSec);
+		return true;
+	}
+	return false;
 }
 
 void UMurimPlaytestHookSubsystem::ExecuteCurrentStep()
@@ -834,22 +1107,13 @@ void UMurimPlaytestHookSubsystem::ExecuteCurrentStep()
 	while (bScriptRunning && CurrentStepIndex < Steps.Num())
 	{
 		const FMurimPlaytestStep& Step = Steps[CurrentStepIndex];
-		if ((Step.Op == TEXT("capture_screenshot") || Step.Op == TEXT("capture_motion_pair")) &&
-		    FramesSinceVisualOverride < MinPostOverrideCaptureFrames)
+		if (ShouldWaitBeforeStep(Step))
 		{
-			RemainingWaitFrames = MinPostOverrideCaptureFrames - FramesSinceVisualOverride;
 			return;
 		}
 		++CurrentStepIndex;
-
-		if (Step.Op == TEXT("wait_frames"))
+		if (ConsumeWaitStep(Step))
 		{
-			RemainingWaitFrames = FMath::Max(0, Step.WaitFrames);
-			return;
-		}
-		if (Step.Op == TEXT("wait_seconds"))
-		{
-			RemainingWaitSec = FMath::Max(0.0, Step.DurationSec);
 			return;
 		}
 		DispatchStep(Step);
@@ -1044,6 +1308,44 @@ bool UMurimPlaytestHookSubsystem::DispatchCameraStep(const FMurimPlaytestStep& S
 	return false;
 }
 
+namespace
+{
+void ApplyWindowResolutionResize(int32 TargetW, int32 TargetH)
+{
+	if (UMurimUserSettings* Settings = UMurimUserSettings::Get())
+	{
+		Settings->ApplyDisplaySettings(EMurimWindowModeOption::Windowed, TargetW, TargetH, Settings->IsVSyncEnabled());
+	}
+	if (!GEngine || !GEngine->GameViewport)
+	{
+		return;
+	}
+	if (TSharedPtr<SWindow> Win = GEngine->GameViewport->GetWindow())
+	{
+		const float Dpi = FMath::Max(0.5f, Win->GetDPIScaleFactor());
+		Win->Resize(FVector2D(static_cast<float>(TargetW) / Dpi, static_cast<float>(TargetH) / Dpi));
+	}
+	if (FSceneViewport* SceneVp = GEngine->GameViewport->GetGameViewport())
+	{
+		SceneVp->SetFixedViewportSize(static_cast<uint32>(TargetW), static_cast<uint32>(TargetH));
+	}
+}
+
+void ScrollControlsBoxToEnd(UWorld* World)
+{
+	UMurimUISubsystem* UI = World ? World->GetSubsystem<UMurimUISubsystem>() : nullptr;
+	UMurimSettingsModalWidget* Modal = UI ? UI->GetSettingsModalWidget() : nullptr;
+	UScrollBox* ScrollBox = (Modal && Modal->WidgetTree)
+	                            ? Cast<UScrollBox>(Modal->WidgetTree->FindWidget(TEXT("ControlsScrollBox")))
+	                            : nullptr;
+	if (ScrollBox)
+	{
+		ScrollBox->ScrollToEnd();
+		ScrollBox->InvalidateLayoutAndVolatility();
+	}
+}
+} // namespace
+
 bool UMurimPlaytestHookSubsystem::DispatchGlobalSettingsInputStep(const FMurimPlaytestStep& Step)
 {
 	if (Step.Op == TEXT("ui_set_graphics_preset"))
@@ -1059,12 +1361,20 @@ bool UMurimPlaytestHookSubsystem::DispatchGlobalSettingsInputStep(const FMurimPl
 	}
 	if (Step.Op == TEXT("set_resolution"))
 	{
-		const int32 TargetW = FMath::Max(1280, Step.Width);
-		const int32 TargetH = FMath::Max(720, Step.Height);
-		if (UMurimUserSettings* Settings = UMurimUserSettings::Get())
-		{
-			Settings->ApplyDisplaySettings(EMurimWindowModeOption::Windowed, TargetW, TargetH, Settings->IsVSyncEnabled());
-		}
+		ExpectedCaptureWidth = FMath::Max(1280, Step.Width);
+		ExpectedCaptureHeight = FMath::Max(720, Step.Height);
+		ResolutionSettleWaitFrames = 0;
+		ConsecutiveSettledFrames = 0;
+		bOffscreenSceneFallbackForCapture = false;
+		LastObservedViewportSize = FIntPoint::ZeroValue;
+		LastObservedBackbufferSize = FIntPoint::ZeroValue;
+		ApplyWindowResolutionResize(ExpectedCaptureWidth, ExpectedCaptureHeight);
+		FramesSinceVisualOverride = 0;
+		return true;
+	}
+	if (Step.Op == TEXT("ui_scroll_controls_end") || Step.Op == TEXT("scroll_controls_end"))
+	{
+		ScrollControlsBoxToEnd(GetWorld());
 		FramesSinceVisualOverride = 0;
 		return true;
 	}
@@ -1272,50 +1582,115 @@ bool UMurimPlaytestHookSubsystem::DispatchVfxAssertStep(const FMurimPlaytestStep
 	return true;
 }
 
-bool UMurimPlaytestHookSubsystem::DispatchArtifactStep(const FMurimPlaytestStep& Step)
+namespace
 {
-	if (Step.Op == TEXT("capture_screenshot") && !Step.OutputName.IsEmpty())
+FString FormatPt15PerfCsv(const UMurimPlaytestHookSubsystem::FMurimPerfSummary& Perf)
+{
+	return FString::Printf(
+	    TEXT("frames,validFrameSamples,validGpuSamples,viewportW,viewportH,backbufferW,backbufferH,"
+	         "screenPercentageActual,activeUpscalerRenderer,meanFrameMs,p95FrameMs,peakFrameMs,"
+	         "meanGameThreadMs,meanRenderThreadMs,meanGpuMs,peakDrawCalls,assetVramMiB,peakTextureVramMiB,"
+	         "peakRenderTargetMiB,naniteStreamingPoolMiB,rvtPoolAllocatedMiB,staticMeshGeometryMiB,"
+	         "residencyOverlapExcludedMiB,totalReportedAssetResidencyMiB\n"
+	         "%d,%d,%d,%d,%d,%d,%d,%.2f,%s,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%d,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f\n"),
+	    Perf.FrameCount, Perf.ValidFrameSampleCount, Perf.ValidGpuSampleCount, Perf.ViewportWidth,
+	    Perf.ViewportHeight, Perf.BackbufferWidth, Perf.BackbufferHeight, Perf.ScreenPercentageActual,
+	    *Perf.ActiveUpscalerRenderer, Perf.MeanFrameMs, Perf.P95FrameMs, Perf.PeakFrameMs,
+	    Perf.MeanGameThreadMs, Perf.MeanRenderThreadMs, Perf.MeanGpuMs, Perf.PeakDrawCalls,
+	    Perf.AssetVramMiB, Perf.PeakTextureVramMiB, Perf.PeakRenderTargetMiB, Perf.NaniteStreamingPoolMiB,
+	    Perf.RvtPoolAllocatedMiB, Perf.StaticMeshGeometryMiB, Perf.ResidencyOverlapExcludedMiB,
+	    Perf.TotalReportedAssetResidencyMiB);
+}
+} // namespace
+
+bool UMurimPlaytestHookSubsystem::TriggerCaptureToPath(const FString& OutPath, const FString& FailureTag)
+{
+	FlushLandscapeGrassAtCamera(GetWorld(), ResolvePlayerController(), ResolveCameraRig(), false);
+	if (!bOffscreenSceneFallbackForCapture)
 	{
-		FlushLandscapeGrassAtCamera(GetWorld(), ResolvePlayerController(), ResolveCameraRig(), false);
-		const FString SafeName = FPaths::GetCleanFilename(Step.OutputName);
-		const FString OutPath = FPaths::Combine(FPaths::ProjectSavedDir(), PlaytestOutDirRel, SafeName);
 		return RequestPlaytestScreenshot(OutPath);
 	}
-	if (Step.Op == TEXT("capture_motion_pair") && !Step.OutputName.IsEmpty())
+	if (!CaptureSceneAndUiOffscreenToPng(OutPath, ExpectedCaptureWidth, ExpectedCaptureHeight))
 	{
-		FlushLandscapeGrassAtCamera(GetWorld(), ResolvePlayerController(), ResolveCameraRig(), false);
-		FString BaseName = FPaths::GetCleanFilename(Step.OutputName);
-		if (BaseName.EndsWith(TEXT(".png"), ESearchCase::IgnoreCase))
-		{
-			BaseName.LeftChopInline(4);
-		}
-		const FString OutDir = FPaths::Combine(FPaths::ProjectSavedDir(), PlaytestOutDirRel);
-		const FString PathT0 = FPaths::Combine(OutDir, BaseName + TEXT("-t0.png"));
-		PendingMotionPairSecondPath = FPaths::Combine(OutDir, BaseName + TEXT("-t1.png"));
-		PendingMotionPairDurationSec = (Step.DurationSec > 0.0) ? Step.DurationSec : 1.2;
-		bMotionPairPendingWait = true;
-		bMotionPairPendingSecondCapture = false;
-		return RequestPlaytestScreenshot(PathT0);
+		RecordAssertionResult(FailureTag, false, TEXT("offscreen fallback capture failed"));
 	}
-	if (Step.Op == TEXT("sample_telemetry") && !Step.OutputName.IsEmpty())
+	return true;
+}
+
+bool UMurimPlaytestHookSubsystem::HandleCaptureMotionPair(
+    const FMurimPlaytestStep& Step, const FString& OutDir, const FString& SafeName)
+{
+	FString BaseName = SafeName;
+	if (BaseName.EndsWith(TEXT(".png"), ESearchCase::IgnoreCase))
 	{
-		if (IsInGameThread() && GIsThreadedRendering && FindRtTracker(this).IsValid())
+		BaseName.LeftChopInline(4);
+	}
+	const FString PathT0 = FPaths::Combine(OutDir, BaseName + TEXT("-t0.png"));
+	PendingMotionPairSecondPath = FPaths::Combine(OutDir, BaseName + TEXT("-t1.png"));
+	PendingMotionPairDurationSec = (Step.DurationSec > 0.0) ? Step.DurationSec : 1.2;
+	bMotionPairPendingWait = true;
+	bMotionPairPendingSecondCapture = false;
+	return TriggerCaptureToPath(PathT0, BaseName + TEXT("-t0.png"));
+}
+
+void UMurimPlaytestHookSubsystem::HandleSampleTelemetry(const FMurimPlaytestStep& Step)
+{
+	if (bActivePerfWindow)
+	{
+		EndPerfWindow();
+	}
+	if (IsInGameThread() && GIsThreadedRendering && FindRtTracker(this).IsValid())
+	{
+		FlushRenderingCommands();
+	}
+	WriteSanitizedJsonArtifact(Step.OutputName, BuildSanitizedTelemetryJson(Step.Target));
+	if (Step.Target == TEXT("PT-15"))
+	{
+		WriteSanitizedJsonArtifact(TEXT("PT-15-perf.csv"), FormatPt15PerfCsv(BuildPerfSummary()));
+	}
+}
+
+bool UMurimPlaytestHookSubsystem::DispatchArtifactStep(const FMurimPlaytestStep& Step)
+{
+	if ((Step.Op == TEXT("perf_window_begin") || Step.Op == TEXT("begin_perf_window")) && !Step.Target.IsEmpty())
+	{
+		BeginPerfWindow(Step.Target);
+		return true;
+	}
+	if (Step.Op == TEXT("perf_window_end") || Step.Op == TEXT("end_perf_window"))
+	{
+		EndPerfWindow();
+		return true;
+	}
+	if (Step.OutputName.IsEmpty())
+	{
+		return false;
+	}
+	const FString SafeName = FPaths::GetCleanFilename(Step.OutputName);
+	const FString OutDir = FPaths::Combine(FPaths::ProjectSavedDir(), PlaytestOutDirRel);
+	const FString OutPath = FPaths::Combine(OutDir, SafeName);
+
+	if (Step.Op == TEXT("capture_ui_offscreen") || Step.Op == TEXT("ui_capture_offscreen"))
+	{
+		const int32 TargetW = Step.Width > 0 ? Step.Width : 3440;
+		const int32 TargetH = Step.Height > 0 ? Step.Height : 1440;
+		if (!CaptureUiWidgetOffscreenToPng(OutPath, TargetW, TargetH))
 		{
-			FlushRenderingCommands();
+			RecordAssertionResult(SafeName, false, TEXT("capture_ui_offscreen failed"));
 		}
-		const FString Json = BuildSanitizedTelemetryJson(Step.Target);
-		WriteSanitizedJsonArtifact(Step.OutputName, Json);
-		if (Step.Target == TEXT("PT-15"))
-		{
-			const FMurimPerfSummary Perf = BuildPerfSummary();
-			const FString Csv =
-			    FString::Printf(TEXT("frames,meanFrameMs,p95FrameMs,peakFrameMs,meanGameThreadMs,meanRenderThreadMs,"
-			                         "meanGpuMs,peakDrawCalls,assetVramMiB\n%d,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%d,%.3f\n"),
-			                    Perf.FrameCount, Perf.MeanFrameMs, Perf.P95FrameMs, Perf.PeakFrameMs,
-			                    Perf.MeanGameThreadMs, Perf.MeanRenderThreadMs, Perf.MeanGpuMs, Perf.PeakDrawCalls,
-			                    Perf.AssetVramMiB);
-			WriteSanitizedJsonArtifact(TEXT("PT-15-perf.csv"), Csv);
-		}
+		return true;
+	}
+	if (Step.Op == TEXT("capture_screenshot"))
+	{
+		return TriggerCaptureToPath(OutPath, SafeName);
+	}
+	if (Step.Op == TEXT("capture_motion_pair"))
+	{
+		return HandleCaptureMotionPair(Step, OutDir, SafeName);
+	}
+	if (Step.Op == TEXT("sample_telemetry"))
+	{
+		HandleSampleTelemetry(Step);
 		return true;
 	}
 	return false;
@@ -1389,6 +1764,27 @@ void UMurimPlaytestHookSubsystem::HandleScreenshotCaptured(int32 InWidth, int32 
 		return;
 	}
 
+	if (InWidth != ExpectedCaptureWidth || InHeight != ExpectedCaptureHeight)
+	{
+		UE_LOG(
+			LogMurimGame,
+			Warning,
+			TEXT("Swapchain screenshot dimensions %dx%d differed from requested %dx%d; using offscreen RHI capture (no resampling)."),
+			InWidth,
+			InHeight,
+			ExpectedCaptureWidth,
+			ExpectedCaptureHeight);
+		bOffscreenSceneFallbackForCapture = true;
+		if (!CaptureSceneAndUiOffscreenToPng(PendingScreenshotPath, ExpectedCaptureWidth, ExpectedCaptureHeight))
+		{
+			RecordAssertionResult(
+				FPaths::GetCleanFilename(PendingScreenshotPath),
+				false,
+				FString::Printf(TEXT("screenshot size mismatch %dx%d != %dx%d"), InWidth, InHeight, ExpectedCaptureWidth, ExpectedCaptureHeight));
+		}
+		return;
+	}
+
 	WorkingBitmap = InBitmap;
 	for (FColor& Pixel : WorkingBitmap)
 	{
@@ -1397,9 +1793,9 @@ void UMurimPlaytestHookSubsystem::HandleScreenshotCaptured(int32 InWidth, int32 
 
 	WorkingPngBytes.Reset();
 	FImageUtils::PNGCompressImageArray(InWidth, InHeight, WorkingBitmap, WorkingPngBytes);
-	if (WorkingPngBytes.Num() > 0)
+	if (WorkingPngBytes.Num() > 0 && FFileHelper::SaveArrayToFile(WorkingPngBytes, *PendingScreenshotPath))
 	{
-		FFileHelper::SaveArrayToFile(WorkingPngBytes, *PendingScreenshotPath);
+		WriteCaptureMetaSidecar(PendingScreenshotPath, ExpectedCaptureWidth, ExpectedCaptureHeight, false);
 	}
 }
 
@@ -1461,6 +1857,16 @@ void UMurimPlaytestHookSubsystem::RecordAssertionResult(const FString& Name, boo
 void UMurimPlaytestHookSubsystem::FinalizeScriptRun(bool bAllPassed)
 {
 	ApplyCaptureCursorHidden(false);
+	if (GEngine && GEngine->GameViewport)
+	{
+		if (FSceneViewport* SceneVp = GEngine->GameViewport->GetGameViewport())
+		{
+			if (SceneVp->HasFixedSize())
+			{
+				SceneVp->SetFixedViewportSize(0, 0);
+			}
+		}
+	}
 	ResetCaptureState();
 	bScriptRunning = false;
 	bScriptPassed = bAllPassed;
@@ -1603,6 +2009,174 @@ void AppendWindSwayTelemetry(FJsonObject& Root)
 	}
 	Root.SetBoolField(TEXT("windSwayTelemetryAvailable"), bAllWindMIs);
 }
+
+void AppendPerfSummaryToJson(FJsonObject& Target, const UMurimPlaytestHookSubsystem::FMurimPerfSummary& Perf)
+{
+	Target.SetNumberField(TEXT("frameCount"), Perf.FrameCount);
+	Target.SetNumberField(TEXT("validFrameSampleCount"), Perf.ValidFrameSampleCount);
+	Target.SetNumberField(TEXT("validGpuSampleCount"), Perf.ValidGpuSampleCount);
+	Target.SetNumberField(TEXT("viewportWidth"), Perf.ViewportWidth);
+	Target.SetNumberField(TEXT("viewportHeight"), Perf.ViewportHeight);
+	Target.SetNumberField(TEXT("backbufferWidth"), Perf.BackbufferWidth);
+	Target.SetNumberField(TEXT("backbufferHeight"), Perf.BackbufferHeight);
+	Target.SetNumberField(TEXT("screenPercentageActual"), Perf.ScreenPercentageActual);
+	Target.SetStringField(TEXT("activeUpscalerRenderer"), Perf.ActiveUpscalerRenderer);
+	Target.SetNumberField(TEXT("meanFrameMs"), Perf.MeanFrameMs);
+	Target.SetNumberField(TEXT("p95FrameMs"), Perf.P95FrameMs);
+	Target.SetNumberField(TEXT("peakFrameMs"), Perf.PeakFrameMs);
+	Target.SetNumberField(TEXT("meanGameThreadMs"), Perf.MeanGameThreadMs);
+	Target.SetNumberField(TEXT("meanRenderThreadMs"), Perf.MeanRenderThreadMs);
+	Target.SetNumberField(TEXT("meanGpuMs"), Perf.MeanGpuMs);
+	Target.SetNumberField(TEXT("peakDrawCalls"), Perf.PeakDrawCalls);
+	Target.SetNumberField(TEXT("assetVramMiB"), Perf.AssetVramMiB);
+	Target.SetNumberField(TEXT("peakTextureVramMiB"), Perf.PeakTextureVramMiB);
+	Target.SetNumberField(TEXT("peakRenderTargetMiB"), Perf.PeakRenderTargetMiB);
+	Target.SetNumberField(TEXT("naniteStreamingPoolMiB"), Perf.NaniteStreamingPoolMiB);
+	Target.SetNumberField(TEXT("rvtPoolAllocatedMiB"), Perf.RvtPoolAllocatedMiB);
+	Target.SetNumberField(TEXT("staticMeshGeometryMiB"), Perf.StaticMeshGeometryMiB);
+	Target.SetNumberField(TEXT("residencyOverlapExcludedMiB"), Perf.ResidencyOverlapExcludedMiB);
+	Target.SetNumberField(TEXT("totalReportedAssetResidencyMiB"), Perf.TotalReportedAssetResidencyMiB);
+}
+
+void BlendUiLayerOntoScene(TArray<FColor>& ScenePixels, const TArray<FColor>& UiPixels)
+{
+	const int32 Count = FMath::Min(ScenePixels.Num(), UiPixels.Num());
+	for (int32 Idx = 0; Idx < Count; ++Idx)
+	{
+		const FColor& Ui = UiPixels[Idx];
+		if (Ui.A == 0)
+		{
+			continue;
+		}
+		if (Ui.A == 255)
+		{
+			ScenePixels[Idx] = Ui;
+			continue;
+		}
+		FColor& Dst = ScenePixels[Idx];
+		const float Alpha = static_cast<float>(Ui.A) / 255.0f;
+		const float InvAlpha = 1.0f - Alpha;
+		Dst.R = static_cast<uint8>(FMath::Clamp(FMath::RoundToInt(Ui.R * Alpha + Dst.R * InvAlpha), 0, 255));
+		Dst.G = static_cast<uint8>(FMath::Clamp(FMath::RoundToInt(Ui.G * Alpha + Dst.G * InvAlpha), 0, 255));
+		Dst.B = static_cast<uint8>(FMath::Clamp(FMath::RoundToInt(Ui.B * Alpha + Dst.B * InvAlpha), 0, 255));
+		Dst.A = 255;
+	}
+}
+} // namespace
+
+namespace
+{
+void AppendCameraTelemetryFields(FJsonObject& Root, const AMurimCameraRig* Rig, const AMurimPlayerController* PC)
+{
+	if (Rig)
+	{
+		const FMurimCameraPose& Pose = Rig->GetPose();
+		Root.SetNumberField(TEXT("focusXCm"), Pose.FocusXCm);
+		Root.SetNumberField(TEXT("focusYCm"), Pose.FocusYCm);
+		Root.SetNumberField(TEXT("focusZCm"), Pose.FocusZCm);
+		Root.SetNumberField(TEXT("yawDeg"), Pose.YawDeg);
+		Root.SetNumberField(TEXT("armLengthCm"), Pose.ArmLengthCm);
+		Root.SetNumberField(TEXT("effectivePitchDeg"), Pose.EffectivePitchDeg);
+		Root.SetNumberField(TEXT("minEyeClearanceCm"), Rig->GetLastMeasuredEyeClearanceCm());
+	}
+	if (PC)
+	{
+		const AActor* ViewTarget = PC->GetViewTarget();
+		Root.SetStringField(TEXT("viewTarget"), ViewTarget ? ViewTarget->GetName() : TEXT("None"));
+		if (const APlayerCameraManager* CamMgr = PC->PlayerCameraManager)
+		{
+			const FVector CamLoc = CamMgr->GetCameraLocation();
+			const FRotator CamRot = CamMgr->GetCameraRotation();
+			Root.SetNumberField(TEXT("cameraXCm"), CamLoc.X);
+			Root.SetNumberField(TEXT("cameraYCm"), CamLoc.Y);
+			Root.SetNumberField(TEXT("cameraZCm"), CamLoc.Z);
+			Root.SetNumberField(TEXT("cameraPitchDeg"), CamRot.Pitch);
+			Root.SetNumberField(TEXT("cameraYawDeg"), CamRot.Yaw);
+		}
+	}
+}
+
+void QueryPermanentResidencyStats(double& OutRvtMiB, double& OutRtMiB, double& OutNaniteMiB)
+{
+	OutRvtMiB = 0.0;
+	OutRtMiB = 0.0;
+	OutNaniteMiB = 0.0;
+#if STATS
+	if (!FTaskGraphInterface::IsRunning() || !FThreadStats::WillEverCollectData())
+	{
+		return;
+	}
+	int64 RvtBytes = 0;
+	int64 RtBytes = 0;
+	double NaniteTotalMB = 0.0;
+	TArray<FStatMessage> PermanentStats;
+	GetPermanentStats(PermanentStats);
+	for (const FStatMessage& Msg : PermanentStats)
+	{
+		const FName Group = Msg.NameAndInfo.GetGroupName();
+		const FName ShortName = Msg.NameAndInfo.GetShortName();
+		if (Group == TEXT("STATGROUP_VirtualTextureMemory") && ShortName == TEXT("STAT_TotalPhysicalMemory"))
+		{
+			RvtBytes = Msg.GetValue_int64();
+		}
+		else if (Group == TEXT("STATGROUP_RHI")
+		         && (ShortName == TEXT("STAT_RenderTargetMemory2D")
+		             || ShortName == TEXT("STAT_RenderTargetMemory3D")
+		             || ShortName == TEXT("STAT_RenderTargetMemoryCube")))
+		{
+			RtBytes += Msg.GetValue_int64();
+		}
+		else if (Group == TEXT("STATGROUP_NaniteStreaming")
+		         && ShortName == TEXT("STAT_NaniteStreaming12_TotalPoolSizeMB"))
+		{
+			NaniteTotalMB = Msg.GetValue_double();
+		}
+	}
+	OutRvtMiB = static_cast<double>(FMath::Max<int64>(0, RvtBytes)) / (1024.0 * 1024.0);
+	OutRtMiB = static_cast<double>(FMath::Max<int64>(0, RtBytes)) / (1024.0 * 1024.0);
+	OutNaniteMiB = FMath::Max(0.0, NaniteTotalMB);
+#endif
+}
+
+double QueryRvtPoolMiBFromPoolDump()
+{
+	double DumpRvtKB = 0.0;
+	FStringOutputDevice PoolLog;
+	GRenderTargetPool.DumpMemoryUsage(PoolLog);
+	TArray<FString> Lines;
+	PoolLog.ParseIntoArrayLines(Lines);
+	for (const FString& Line : Lines)
+	{
+		if (!Line.Contains(TEXT("VirtualTexture_Physical")))
+		{
+			continue;
+		}
+		const FString Trimmed = Line.TrimStart();
+		double KbVal = 0.0;
+		if (LexTryParseString(KbVal, *Trimmed.Left(Trimmed.Find(TEXT(" ")))))
+		{
+			DumpRvtKB += FMath::Max(0.0, KbVal);
+		}
+	}
+	return DumpRvtKB / 1024.0;
+}
+
+void RequestViewportResizeOnce(int32 TargetW, int32 TargetH)
+{
+	if (!GEngine || !GEngine->GameViewport)
+	{
+		return;
+	}
+	if (TSharedPtr<SWindow> Win = GEngine->GameViewport->GetWindow())
+	{
+		const float Dpi = FMath::Max(0.5f, Win->GetDPIScaleFactor());
+		Win->Resize(FVector2D(static_cast<float>(TargetW) / Dpi, static_cast<float>(TargetH) / Dpi));
+	}
+	if (FSceneViewport* SceneVp = GEngine->GameViewport->GetGameViewport())
+	{
+		SceneVp->SetFixedViewportSize(static_cast<uint32>(TargetW), static_cast<uint32>(TargetH));
+	}
+}
 } // namespace
 
 FString UMurimPlaytestHookSubsystem::BuildSanitizedTelemetryJson(const FString& CheckId) const
@@ -1612,48 +2186,41 @@ FString UMurimPlaytestHookSubsystem::BuildSanitizedTelemetryJson(const FString& 
 	Root->SetStringField(TEXT("checkId"), CheckId);
 	Root->SetBoolField(TEXT("passed"), bScriptPassed);
 
-	AppendTimeWeatherTelemetry(*Root, ResolveTimeWeather());
+	const UMurimTimeWeatherSubsystem* TW = ResolveTimeWeather();
+	const AMurimCameraRig* Rig = ResolveCameraRig();
+	AppendTimeWeatherTelemetry(*Root, TW);
 	AppendGraphicsAndCameraTelemetry(*Root);
 	if (CheckId == TEXT("PT-14"))
 	{
 		AppendWindSwayTelemetry(*Root);
 	}
-	if (const AMurimCameraRig* Rig = ResolveCameraRig())
-	{
-		const FMurimCameraPose& Pose = Rig->GetPose();
-		Root->SetNumberField(TEXT("focusXCm"), Pose.FocusXCm);
-		Root->SetNumberField(TEXT("focusYCm"), Pose.FocusYCm);
-		Root->SetNumberField(TEXT("focusZCm"), Pose.FocusZCm);
-		Root->SetNumberField(TEXT("yawDeg"), Pose.YawDeg);
-		Root->SetNumberField(TEXT("armLengthCm"), Pose.ArmLengthCm);
-		Root->SetNumberField(TEXT("effectivePitchDeg"), Pose.EffectivePitchDeg);
-		Root->SetNumberField(TEXT("minEyeClearanceCm"), Rig->GetLastMeasuredEyeClearanceCm());
-	}
-	if (const AMurimPlayerController* PC = ResolvePlayerController())
-	{
-		const AActor* ViewTarget = PC->GetViewTarget();
-		Root->SetStringField(TEXT("viewTarget"), ViewTarget ? ViewTarget->GetName() : TEXT("None"));
-		if (const APlayerCameraManager* CamMgr = PC->PlayerCameraManager)
-		{
-			const FVector CamLoc = CamMgr->GetCameraLocation();
-			const FRotator CamRot = CamMgr->GetCameraRotation();
-			Root->SetNumberField(TEXT("cameraXCm"), CamLoc.X);
-			Root->SetNumberField(TEXT("cameraYCm"), CamLoc.Y);
-			Root->SetNumberField(TEXT("cameraZCm"), CamLoc.Z);
-			Root->SetNumberField(TEXT("cameraPitchDeg"), CamRot.Pitch);
-			Root->SetNumberField(TEXT("cameraYawDeg"), CamRot.Yaw);
-		}
-	}
+	AppendCameraTelemetryFields(*Root, Rig, ResolvePlayerController());
 
 	const FMurimPerfSummary Perf = BuildPerfSummary();
-	Root->SetNumberField(TEXT("meanFrameMs"), Perf.MeanFrameMs);
-	Root->SetNumberField(TEXT("p95FrameMs"), Perf.P95FrameMs);
-	Root->SetNumberField(TEXT("peakFrameMs"), Perf.PeakFrameMs);
-	Root->SetNumberField(TEXT("meanGameThreadMs"), Perf.MeanGameThreadMs);
-	Root->SetNumberField(TEXT("meanRenderThreadMs"), Perf.MeanRenderThreadMs);
-	Root->SetNumberField(TEXT("meanGpuMs"), Perf.MeanGpuMs);
-	Root->SetNumberField(TEXT("peakDrawCalls"), Perf.PeakDrawCalls);
-	Root->SetNumberField(TEXT("assetVramMiB"), Perf.AssetVramMiB);
+	AppendPerfSummaryToJson(*Root, Perf);
+
+	TArray<TSharedPtr<FJsonValue>> WindowsJson;
+	for (const FMurimPerfWindowRecord& WinRec : RecordedPerfWindows)
+	{
+		TSharedRef<FJsonObject> WinObj = MakeShared<FJsonObject>();
+		WinObj->SetStringField(TEXT("name"), WinRec.Name);
+		WinObj->SetNumberField(TEXT("season"), WinRec.Season);
+		WinObj->SetNumberField(TEXT("weather"), WinRec.Weather);
+		WinObj->SetNumberField(TEXT("armLengthCm"), WinRec.ArmLengthCm);
+		AppendPerfSummaryToJson(*WinObj, WinRec.Summary);
+		WindowsJson.Add(MakeShared<FJsonValueObject>(WinObj));
+	}
+	if (WindowsJson.Num() == 0 && CheckId == TEXT("PT-15"))
+	{
+		TSharedRef<FJsonObject> WinObj = MakeShared<FJsonObject>();
+		WinObj->SetStringField(TEXT("name"), TEXT("aggregate"));
+		WinObj->SetNumberField(TEXT("season"), TW ? static_cast<int32>(TW->GetSeason()) : 0);
+		WinObj->SetNumberField(TEXT("weather"), TW ? static_cast<int32>(TW->GetDisplayWeather()) : 0);
+		WinObj->SetNumberField(TEXT("armLengthCm"), Rig ? Rig->GetPose().ArmLengthCm : 9500.0);
+		AppendPerfSummaryToJson(*WinObj, Perf);
+		WindowsJson.Add(MakeShared<FJsonValueObject>(WinObj));
+	}
+	Root->SetArrayField(TEXT("windows"), WindowsJson);
 
 	FString OutJson;
 	const TSharedRef<TJsonWriter<>> Writer = TJsonWriterFactory<>::Create(&OutJson);
@@ -1681,44 +2248,490 @@ void FRtCpuTracker::OnEndFrameRT()
 }
 } // namespace
 
-UMurimPlaytestHookSubsystem::FMurimPerfSummary UMurimPlaytestHookSubsystem::BuildPerfSummary() const
+UMurimPlaytestHookSubsystem::FMurimResidencySnapshot
+UMurimPlaytestHookSubsystem::QueryEngineResidencySnapshot(double PeakNonStreamingMiB, double PeakRtMiB) const
+{
+	FMurimResidencySnapshot Out;
+	double StatsRvtMiB = 0.0;
+	double StatsRtMiB = 0.0;
+	double StatsNaniteMiB = 0.0;
+	QueryPermanentResidencyStats(StatsRvtMiB, StatsRtMiB, StatsNaniteMiB);
+
+	Out.RvtPoolAllocatedMiB = (StatsRvtMiB > 0.0) ? StatsRvtMiB : QueryRvtPoolMiBFromPoolDump();
+	CachedRvtPoolAllocatedMiB = Out.RvtPoolAllocatedMiB;
+	Out.NaniteStreamingPoolMiB = StatsNaniteMiB;
+
+	const double EffectiveRtMiB = FMath::Max(PeakRtMiB, StatsRtMiB);
+	Out.RenderTargetStatsMiB = EffectiveRtMiB;
+	Out.StaticMeshGeometryMiB = static_cast<double>(ComputeNonNaniteStaticMeshGeometryBytes()) / (1024.0 * 1024.0);
+	Out.ResidencyOverlapExcludedMiB = FMath::Min(PeakNonStreamingMiB, EffectiveRtMiB + Out.RvtPoolAllocatedMiB);
+	return Out;
+}
+
+void UMurimPlaytestHookSubsystem::QueryCurrentRenderDimensions(
+    FIntPoint& OutViewport, FIntPoint& OutBackbuffer, double& OutScreenPct) const
+{
+	OutViewport = FIntPoint::ZeroValue;
+	OutBackbuffer = FIntPoint::ZeroValue;
+	OutScreenPct = 100.0;
+
+	if (GEngine && GEngine->GameViewport)
+	{
+		FVector2D VpSize(0.0, 0.0);
+		GEngine->GameViewport->GetViewportSize(VpSize);
+		OutViewport = FIntPoint(FMath::RoundToInt(VpSize.X), FMath::RoundToInt(VpSize.Y));
+		if (const FSceneViewport* SceneVp = GEngine->GameViewport->GetGameViewport())
+		{
+			OutBackbuffer = SceneVp->GetRenderTargetTextureSizeXY();
+		}
+	}
+	if (const IConsoleVariable* PctVar = IConsoleManager::Get().FindConsoleVariable(TEXT("r.ScreenPercentage")))
+	{
+		const float Pct = PctVar->GetFloat();
+		OutScreenPct = (FMath::IsFinite(Pct) && Pct > 0.0f) ? static_cast<double>(Pct) : 100.0;
+	}
+}
+
+bool UMurimPlaytestHookSubsystem::EnsureCaptureResolutionSettled()
+{
+	if (bOffscreenSceneFallbackForCapture)
+	{
+		return true;
+	}
+	FIntPoint Viewport(0, 0);
+	FIntPoint Backbuffer(0, 0);
+	double ScreenPct = 100.0;
+	QueryCurrentRenderDimensions(Viewport, Backbuffer, ScreenPct);
+
+	const FIntPoint Expected(ExpectedCaptureWidth, ExpectedCaptureHeight);
+	const bool bMatches = (Viewport == Expected && Backbuffer == Expected);
+	const bool bStable = (Viewport == LastObservedViewportSize && Backbuffer == LastObservedBackbufferSize);
+	ConsecutiveSettledFrames = bMatches ? (bStable ? ConsecutiveSettledFrames + 1 : 1) : 0;
+	LastObservedViewportSize = Viewport;
+	LastObservedBackbufferSize = Backbuffer;
+
+	if (ConsecutiveSettledFrames >= MinConsecutiveSettledFrames)
+	{
+		return true;
+	}
+	if (ResolutionSettleWaitFrames == 0)
+	{
+		RequestViewportResizeOnce(ExpectedCaptureWidth, ExpectedCaptureHeight);
+	}
+	++ResolutionSettleWaitFrames;
+	if (ResolutionSettleWaitFrames >= 45)
+	{
+		bOffscreenSceneFallbackForCapture = true;
+		return true;
+	}
+	return false;
+}
+
+void UMurimPlaytestHookSubsystem::BeginPerfWindow(const FString& WindowName)
+{
+	if (bActivePerfWindow)
+	{
+		EndPerfWindow();
+	}
+	if (IsInGameThread() && GIsThreadedRendering && FindRtTracker(this).IsValid())
+	{
+		FlushRenderingCommands();
+	}
+	bActivePerfWindow = true;
+	ActivePerfWindowName = WindowName;
+	ActiveWindowAccum = FMurimPerfAccum{};
+	ActiveWindowStartRtFrames = 0;
+	ActiveWindowStartRtSec = 0.0;
+	if (const TSharedPtr<FRtCpuTracker, ESPMode::ThreadSafe> Tracker = FindRtTracker(this))
+	{
+		ActiveWindowStartRtFrames = Tracker->SampledRtFrames;
+		ActiveWindowStartRtSec = Tracker->AccumulatedActiveCpuSec;
+	}
+}
+
+void UMurimPlaytestHookSubsystem::EndPerfWindow()
+{
+	if (!bActivePerfWindow)
+	{
+		return;
+	}
+	if (IsInGameThread() && GIsThreadedRendering && FindRtTracker(this).IsValid())
+	{
+		FlushRenderingCommands();
+	}
+	int32 DeltaRtFrames = -1;
+	double DeltaRtSec = -1.0;
+	if (const TSharedPtr<FRtCpuTracker, ESPMode::ThreadSafe> Tracker = FindRtTracker(this))
+	{
+		DeltaRtFrames = FMath::Max(0, Tracker->SampledRtFrames - ActiveWindowStartRtFrames);
+		DeltaRtSec = FMath::Max(0.0, Tracker->AccumulatedActiveCpuSec - ActiveWindowStartRtSec);
+	}
+	FMurimPerfWindowRecord Rec;
+	Rec.Name = ActivePerfWindowName;
+	if (const UMurimTimeWeatherSubsystem* TW = ResolveTimeWeather())
+	{
+		Rec.Season = static_cast<int32>(TW->GetSeason());
+		Rec.Weather = static_cast<int32>(TW->GetDisplayWeather());
+	}
+	if (const AMurimCameraRig* Rig = ResolveCameraRig())
+	{
+		Rec.ArmLengthCm = Rig->GetPose().ArmLengthCm;
+	}
+	Rec.Summary = BuildPerfSummaryFromAccum(ActiveWindowAccum, DeltaRtFrames, DeltaRtSec);
+	RecordedPerfWindows.Add(MoveTemp(Rec));
+	bActivePerfWindow = false;
+	ActivePerfWindowName.Reset();
+}
+
+bool UMurimPlaytestHookSubsystem::CaptureUiWidgetOffscreenToPng(const FString& OutPath, int32 TargetW, int32 TargetH)
+{
+	if (TargetW <= 0 || TargetH <= 0 || OutPath.IsEmpty())
+	{
+		return false;
+	}
+	UWorld* World = GetWorld();
+	UMurimUISubsystem* UI = World ? World->GetSubsystem<UMurimUISubsystem>() : nullptr;
+	UMurimSettingsModalWidget* Modal = UI ? UI->GetSettingsModalWidget() : nullptr;
+	if (!Modal)
+	{
+		return false;
+	}
+
+	UTextureRenderTarget2D* RT = NewObject<UTextureRenderTarget2D>(GetTransientPackage());
+	RT->RenderTargetFormat = RTF_RGBA8;
+	RT->ClearColor = FLinearColor(0.06f, 0.055f, 0.05f, 1.0f);
+	RT->InitAutoFormat(TargetW, TargetH);
+	RT->UpdateResourceImmediate(true);
+
+	TSharedRef<SWidget> SlateRoot = Modal->TakeWidget();
+	SlateRoot->SlatePrepass(1.0f);
+	FWidgetRenderer Renderer(true, true);
+	Renderer.DrawWidget(RT, SlateRoot, 1.0f, FVector2D(TargetW, TargetH), 0.0f);
+	FlushRenderingCommands();
+
+	TArray<FColor> Bitmap;
+	FTextureRenderTargetResource* Res = RT->GameThread_GetRenderTargetResource();
+	if (!Res || !Res->ReadPixels(Bitmap) || Bitmap.Num() != TargetW * TargetH)
+	{
+		return false;
+	}
+	for (FColor& Px : Bitmap)
+	{
+		Px.A = 255;
+	}
+
+	const FString OutDir = FPaths::GetPath(OutPath);
+	if (!OutDir.IsEmpty())
+	{
+		IFileManager::Get().MakeDirectory(*OutDir, true);
+	}
+	TArray64<uint8> PngBytes;
+	FImageUtils::PNGCompressImageArray(TargetW, TargetH, Bitmap, PngBytes);
+	if (PngBytes.Num() == 0 || !FFileHelper::SaveArrayToFile(PngBytes, *OutPath))
+	{
+		return false;
+	}
+	return WriteCaptureMetaSidecar(OutPath, TargetW, TargetH, true);
+}
+
+namespace
+{
+bool RenderSceneViewOffscreen(
+    UWorld* World, const FMinimalViewInfo& CamView, int32 TargetW, int32 TargetH, TArray<FColor>& OutBitmap)
+{
+	UTextureRenderTarget2D* SceneRT = NewObject<UTextureRenderTarget2D>(GetTransientPackage());
+	SceneRT->RenderTargetFormat = RTF_RGBA8;
+	SceneRT->ClearColor = FLinearColor::Black;
+	SceneRT->InitAutoFormat(TargetW, TargetH);
+	SceneRT->UpdateResourceImmediate(true);
+
+	AActor* CaptureActor = World->SpawnActor<AActor>(AActor::StaticClass(), CamView.Location, CamView.Rotation);
+	if (!CaptureActor)
+	{
+		return false;
+	}
+	USceneCaptureComponent2D* CapComp = NewObject<USceneCaptureComponent2D>(CaptureActor);
+	CapComp->RegisterComponent();
+	CapComp->SetWorldLocationAndRotation(CamView.Location, CamView.Rotation);
+	CapComp->FOVAngle = CamView.FOV;
+	CapComp->TextureTarget = SceneRT;
+	CapComp->CaptureSource = ESceneCaptureSource::SCS_FinalColorLDR;
+	CapComp->bCaptureEveryFrame = false;
+	CapComp->bCaptureOnMovement = false;
+	CapComp->CaptureScene();
+	FlushRenderingCommands();
+
+	FTextureRenderTargetResource* SceneRes = SceneRT->GameThread_GetRenderTargetResource();
+	const bool bOk = SceneRes && SceneRes->ReadPixels(OutBitmap) && OutBitmap.Num() == TargetW * TargetH;
+	CaptureActor->Destroy();
+	if (!bOk)
+	{
+		return false;
+	}
+	for (FColor& Px : OutBitmap)
+	{
+		Px.A = 255;
+	}
+	return true;
+}
+
+void CompositeVisibleUiWidgets(UWorld* World, int32 TargetW, int32 TargetH, TArray<FColor>& InOutSceneBitmap)
+{
+	UMurimUISubsystem* UI = World ? World->GetSubsystem<UMurimUISubsystem>() : nullptr;
+	if (!UI)
+	{
+		return;
+	}
+	UUserWidget* OrderedWidgets[] = {
+	    UI->GetTitleScreenWidget(),
+	    UI->GetHudBarWidget(),
+	    UI->GetCompassWidget(),
+	    UI->GetPauseMenuWidget(),
+	    UI->GetSettingsModalWidget(),
+	};
+	for (UUserWidget* Widget : OrderedWidgets)
+	{
+		if (!Widget || Widget->GetVisibility() == ESlateVisibility::Collapsed
+		    || Widget->GetVisibility() == ESlateVisibility::Hidden)
+		{
+			continue;
+		}
+		UTextureRenderTarget2D* UiRT = NewObject<UTextureRenderTarget2D>(GetTransientPackage());
+		UiRT->RenderTargetFormat = RTF_RGBA8;
+		UiRT->ClearColor = FLinearColor(0.0f, 0.0f, 0.0f, 0.0f);
+		UiRT->InitAutoFormat(TargetW, TargetH);
+		UiRT->UpdateResourceImmediate(true);
+
+		TSharedRef<SWidget> SlateRoot = Widget->TakeWidget();
+		SlateRoot->SlatePrepass(1.0f);
+		FWidgetRenderer Renderer(true, true);
+		Renderer.DrawWidget(UiRT, SlateRoot, 1.0f, FVector2D(TargetW, TargetH), 0.0f);
+		FlushRenderingCommands();
+
+		TArray<FColor> UiBitmap;
+		if (FTextureRenderTargetResource* UiRes = UiRT->GameThread_GetRenderTargetResource();
+		    UiRes && UiRes->ReadPixels(UiBitmap) && UiBitmap.Num() == TargetW * TargetH)
+		{
+			BlendUiLayerOntoScene(InOutSceneBitmap, UiBitmap);
+		}
+	}
+}
+
+bool SaveRgbaBitmapAsPng(const FString& OutPath, int32 TargetW, int32 TargetH, const TArray<FColor>& Bitmap)
+{
+	const FString OutDir = FPaths::GetPath(OutPath);
+	if (!OutDir.IsEmpty())
+	{
+		IFileManager::Get().MakeDirectory(*OutDir, true);
+	}
+	TArray64<uint8> PngBytes;
+	FImageUtils::PNGCompressImageArray(TargetW, TargetH, Bitmap, PngBytes);
+	return PngBytes.Num() > 0 && FFileHelper::SaveArrayToFile(PngBytes, *OutPath);
+}
+
+TSharedRef<FJsonObject> BuildMetaCameraPoseObject(const AMurimCameraRig* Rig, const AMurimPlayerController* PC)
+{
+	TSharedRef<FJsonObject> CamObj = MakeShared<FJsonObject>();
+	if (Rig)
+	{
+		const FMurimCameraPose& Pose = Rig->GetPose();
+		CamObj->SetNumberField(TEXT("focusXCm"), Pose.FocusXCm);
+		CamObj->SetNumberField(TEXT("focusYCm"), Pose.FocusYCm);
+		CamObj->SetNumberField(TEXT("focusZCm"), Pose.FocusZCm);
+		CamObj->SetNumberField(TEXT("yawDeg"), Pose.YawDeg);
+		CamObj->SetNumberField(TEXT("armLengthCm"), Pose.ArmLengthCm);
+		CamObj->SetNumberField(TEXT("effectivePitchDeg"), Pose.EffectivePitchDeg);
+	}
+	if (PC && PC->PlayerCameraManager)
+	{
+		const FVector EyeLoc = PC->PlayerCameraManager->GetCameraLocation();
+		CamObj->SetNumberField(TEXT("eyeXCm"), EyeLoc.X);
+		CamObj->SetNumberField(TEXT("eyeYCm"), EyeLoc.Y);
+		CamObj->SetNumberField(TEXT("eyeZCm"), EyeLoc.Z);
+		CamObj->SetNumberField(TEXT("fovDeg"), PC->PlayerCameraManager->GetFOVAngle());
+	}
+	return CamObj;
+}
+
+void BuildMetaClockAndWeatherObjects(
+    const UMurimTimeWeatherSubsystem* TW, TSharedRef<FJsonObject>& OutClock, TSharedRef<FJsonObject>& OutWeather)
+{
+	if (!TW)
+	{
+		return;
+	}
+	OutClock->SetNumberField(TEXT("year"), TW->GetYear());
+	OutClock->SetNumberField(TEXT("season"), static_cast<int32>(TW->GetSeason()));
+	OutClock->SetNumberField(TEXT("day"), TW->GetDayOfSeason());
+	OutClock->SetNumberField(TEXT("tickInDay"), TW->GetTickInDay());
+	OutClock->SetBoolField(TEXT("paused"), TW->IsPaused());
+
+	const FMurimWorldEnvironmentSnapshot& Env = TW->GetEnvironmentSnapshot();
+	const double BlendAlpha = TW->GetWeatherModel().IsBlending()
+		? static_cast<double>(TW->GetWeatherModel().GetBlendTickCounter()) / 150.0
+		: 1.0;
+	OutWeather->SetStringField(TEXT("state"), WeatherStateToString(TW->GetDisplayWeather()));
+	OutWeather->SetNumberField(TEXT("blendAlpha"), FMath::Clamp(BlendAlpha, 0.0, 1.0));
+	OutWeather->SetNumberField(TEXT("rain"), Env.RainIntensity);
+	OutWeather->SetNumberField(TEXT("snow"), Env.SnowIntensity);
+	OutWeather->SetNumberField(TEXT("mist"), Env.MistDensity);
+}
+
+double ComputeP95FromRingSamples(const double* Samples, int32 StoredCount, int32 MaxSamples)
+{
+	const int32 SampleCount = FMath::Min(StoredCount, MaxSamples);
+	if (SampleCount <= 0)
+	{
+		return 0.0;
+	}
+	double SortedSamples[4096];
+	const int32 Bounded = FMath::Min(SampleCount, 4096);
+	for (int32 Idx = 0; Idx < Bounded; ++Idx)
+	{
+		SortedSamples[Idx] = Samples[Idx];
+	}
+	Algo::Sort(MakeArrayView(SortedSamples, Bounded));
+	const int32 P95Idx = FMath::Clamp(FMath::CeilToInt(0.95 * static_cast<double>(Bounded)) - 1, 0, Bounded - 1);
+	return SortedSamples[P95Idx];
+}
+} // namespace
+
+bool UMurimPlaytestHookSubsystem::CaptureSceneAndUiOffscreenToPng(const FString& OutPath, int32 TargetW, int32 TargetH)
+{
+	UWorld* World = GetWorld();
+	AMurimPlayerController* PC = ResolvePlayerController();
+	if (!World || !PC || !PC->PlayerCameraManager || TargetW <= 0 || TargetH <= 0 || OutPath.IsEmpty())
+	{
+		return false;
+	}
+
+	FMinimalViewInfo CamView;
+	PC->PlayerCameraManager->GetCameraViewPoint(CamView.Location, CamView.Rotation);
+	CamView.FOV = PC->PlayerCameraManager->GetFOVAngle();
+
+	TArray<FColor> SceneBitmap;
+	if (!RenderSceneViewOffscreen(World, CamView, TargetW, TargetH, SceneBitmap))
+	{
+		return false;
+	}
+	CompositeVisibleUiWidgets(World, TargetW, TargetH, SceneBitmap);
+	if (!SaveRgbaBitmapAsPng(OutPath, TargetW, TargetH, SceneBitmap))
+	{
+		return false;
+	}
+	return WriteCaptureMetaSidecar(OutPath, TargetW, TargetH, false);
+}
+
+bool UMurimPlaytestHookSubsystem::WriteCaptureMetaSidecar(
+    const FString& PngPath, int32 ExpectedW, int32 ExpectedH, bool bOffscreenUiOnly) const
+{
+	if (PngPath.IsEmpty())
+	{
+		return false;
+	}
+	FString MetaPath = PngPath;
+	if (MetaPath.EndsWith(TEXT(".png"), ESearchCase::IgnoreCase))
+	{
+		MetaPath.LeftChopInline(4);
+	}
+	MetaPath += TEXT(".meta.json");
+
+	FIntPoint ObservedVp(ExpectedW, ExpectedH);
+	FIntPoint ObservedBb(ExpectedW, ExpectedH);
+	double ScreenPct = 100.0;
+	QueryCurrentRenderDimensions(ObservedVp, ObservedBb, ScreenPct);
+	if (bOffscreenUiOnly || bOffscreenSceneFallbackForCapture)
+	{
+		ObservedVp = FIntPoint(ExpectedW, ExpectedH);
+		ObservedBb = FIntPoint(ExpectedW, ExpectedH);
+	}
+
+	const UMurimUserSettings* Settings = UMurimUserSettings::Get();
+	const FString PresetStr = Settings ? GraphicsPresetToString(Settings->GetGraphicsQualityPreset()) : TEXT("High");
+	TSharedRef<FJsonObject> Root = MakeShared<FJsonObject>();
+	Root->SetNumberField(TEXT("schemaVersion"), 1);
+	Root->SetStringField(TEXT("checkId"), ScriptCheckId.IsEmpty() ? TEXT("PT") : ScriptCheckId);
+	Root->SetStringField(TEXT("filename"), FPaths::GetCleanFilename(PngPath));
+	Root->SetNumberField(TEXT("expectedWidth"), ExpectedW);
+	Root->SetNumberField(TEXT("expectedHeight"), ExpectedH);
+	Root->SetNumberField(TEXT("observedViewportWidth"), ObservedVp.X);
+	Root->SetNumberField(TEXT("observedViewportHeight"), ObservedVp.Y);
+	Root->SetNumberField(TEXT("observedBackbufferWidth"), ObservedBb.X);
+	Root->SetNumberField(TEXT("observedBackbufferHeight"), ObservedBb.Y);
+	Root->SetNumberField(TEXT("screenPercentageActual"), ScreenPct);
+	Root->SetStringField(TEXT("graphicsQualityPreset"), PresetStr);
+	Root->SetStringField(TEXT("activeUpscalerRenderer"), UMurimUserSettings::GetActiveUpscalerRendererName());
+	Root->SetObjectField(TEXT("cameraPose"), BuildMetaCameraPoseObject(ResolveCameraRig(), ResolvePlayerController()));
+
+	TSharedRef<FJsonObject> ClockObj = MakeShared<FJsonObject>();
+	TSharedRef<FJsonObject> WeatherObj = MakeShared<FJsonObject>();
+	BuildMetaClockAndWeatherObjects(ResolveTimeWeather(), ClockObj, WeatherObj);
+	Root->SetObjectField(TEXT("clock"), ClockObj);
+	Root->SetObjectField(TEXT("weather"), WeatherObj);
+
+	FString MetaJson;
+	const TSharedRef<TJsonWriter<>> Writer = TJsonWriterFactory<>::Create(&MetaJson);
+	FJsonSerializer::Serialize(Root, Writer);
+	return FFileHelper::SaveStringToFile(MetaJson, *MetaPath, FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM);
+}
+
+UMurimPlaytestHookSubsystem::FMurimPerfSummary UMurimPlaytestHookSubsystem::BuildPerfSummaryFromAccum(
+    const FMurimPerfAccum& InAccum, int32 OverrideRtFrames, double OverrideRtSec) const
 {
 	FMurimPerfSummary Out;
-	Out.FrameCount = PerfAccum.FrameCount;
-	Out.PeakFrameMs = PerfAccum.PeakFrameMs;
-	Out.PeakDrawCalls = PerfAccum.PeakDrawCalls;
-	Out.AssetVramMiB = QueryAssetVramMiB();
-	if (PerfAccum.FrameCount > 0)
+	Out.FrameCount = InAccum.FrameCount;
+	Out.ValidFrameSampleCount = InAccum.ValidFrameSampleCount;
+	Out.ValidGpuSampleCount = InAccum.ValidGpuSampleCount;
+	Out.PeakFrameMs = InAccum.PeakFrameMs;
+	Out.PeakDrawCalls = InAccum.PeakDrawCalls;
+
+	FIntPoint Vp(0, 0);
+	FIntPoint Bb(0, 0);
+	QueryCurrentRenderDimensions(Vp, Bb, Out.ScreenPercentageActual);
+	Out.ViewportWidth = Vp.X;
+	Out.ViewportHeight = Vp.Y;
+	Out.BackbufferWidth = Bb.X;
+	Out.BackbufferHeight = Bb.Y;
+	Out.ActiveUpscalerRenderer = UMurimUserSettings::GetActiveUpscalerRendererName();
+
+	const FMurimTextureMemSnapshot CurrentTex = QueryTextureAndRtMemSnapshot();
+	Out.AssetVramMiB = CurrentTex.TotalTextureMiB;
+	Out.PeakTextureVramMiB = FMath::Max(InAccum.PeakTextureVramMiB, CurrentTex.TotalTextureMiB);
+	const double PeakNonStreamingMiB = FMath::Max(InAccum.PeakNonStreamingVramMiB, CurrentTex.NonStreamingMiB);
+	const FMurimResidencySnapshot Residency = QueryEngineResidencySnapshot(PeakNonStreamingMiB, InAccum.PeakRenderTargetMiB);
+	Out.PeakRenderTargetMiB = FMath::Max(InAccum.PeakRenderTargetMiB, Residency.RenderTargetStatsMiB);
+	Out.NaniteStreamingPoolMiB = Residency.NaniteStreamingPoolMiB;
+	Out.RvtPoolAllocatedMiB = Residency.RvtPoolAllocatedMiB;
+	Out.StaticMeshGeometryMiB = Residency.StaticMeshGeometryMiB;
+	Out.ResidencyOverlapExcludedMiB = Residency.ResidencyOverlapExcludedMiB;
+	Out.TotalReportedAssetResidencyMiB = FMath::Max(
+	    0.0,
+	    Out.PeakTextureVramMiB + Out.NaniteStreamingPoolMiB + Out.RvtPoolAllocatedMiB + Out.StaticMeshGeometryMiB
+	        - Out.ResidencyOverlapExcludedMiB);
+
+	if (InAccum.FrameCount > 0)
 	{
-		const double Denom = static_cast<double>(PerfAccum.FrameCount);
-		Out.MeanFrameMs = (PerfAccum.TotalElapsedSec * 1000.0) / Denom;
-		Out.MeanGameThreadMs = PerfAccum.TotalGameThreadMs / Denom;
+		const double Denom = static_cast<double>(InAccum.FrameCount);
+		Out.MeanFrameMs = (InAccum.TotalElapsedSec * 1000.0) / Denom;
+		Out.MeanGameThreadMs = InAccum.TotalGameThreadMs / Denom;
 		const TSharedPtr<FRtCpuTracker, ESPMode::ThreadSafe> Tracker = FindRtTracker(this);
-		if (GIsThreadedRendering && Tracker.IsValid() && Tracker->SampledRtFrames > 0)
-		{
-			Out.MeanRenderThreadMs =
-			    (Tracker->AccumulatedActiveCpuSec * 1000.0) / static_cast<double>(Tracker->SampledRtFrames);
-		}
-		else
-		{
-			Out.MeanRenderThreadMs = PerfAccum.TotalRenderThreadMs / Denom;
-		}
-		Out.MeanGpuMs = PerfAccum.TotalGpuMs / Denom;
+		const int32 EffRtFrames = (OverrideRtFrames >= 0) ? OverrideRtFrames
+		                                                  : (Tracker.IsValid() ? Tracker->SampledRtFrames : 0);
+		const double EffRtSec = (OverrideRtSec >= 0.0) ? OverrideRtSec
+		                                               : (Tracker.IsValid() ? Tracker->AccumulatedActiveCpuSec : 0.0);
+		Out.MeanRenderThreadMs = (GIsThreadedRendering && EffRtFrames > 0)
+		                             ? ((EffRtSec * 1000.0) / static_cast<double>(EffRtFrames))
+		                             : (InAccum.TotalRenderThreadMs / Denom);
+		const double GpuDenom = (InAccum.ValidGpuSampleCount > 0) ? static_cast<double>(InAccum.ValidGpuSampleCount) : Denom;
+		Out.MeanGpuMs = InAccum.TotalGpuMs / GpuDenom;
 	}
-	const int32 SampleCount = FMath::Min(PerfAccum.StoredSampleCount, FMurimPerfAccum::MaxPerfSamples);
-	if (SampleCount > 0)
-	{
-		double SortedSamples[FMurimPerfAccum::MaxPerfSamples];
-		for (int32 Idx = 0; Idx < SampleCount; ++Idx)
-		{
-			SortedSamples[Idx] = PerfAccum.FrameMsSamples[Idx];
-		}
-		Algo::Sort(MakeArrayView(SortedSamples, SampleCount));
-		const int32 P95Idx = FMath::Clamp(FMath::CeilToInt(0.95 * static_cast<double>(SampleCount)) - 1, 0,
-		                                  SampleCount - 1);
-		Out.P95FrameMs = SortedSamples[P95Idx];
-	}
+	Out.P95FrameMs = ComputeP95FromRingSamples(InAccum.FrameMsSamples, InAccum.StoredSampleCount, FMurimPerfAccum::MaxPerfSamples);
 	return Out;
+}
+
+UMurimPlaytestHookSubsystem::FMurimPerfSummary UMurimPlaytestHookSubsystem::BuildPerfSummary() const
+{
+	return BuildPerfSummaryFromAccum(PerfAccum);
 }
 
 bool UMurimPlaytestHookSubsystem::WriteSanitizedJsonArtifact(const FString& Filename, const FString& JsonContent) const

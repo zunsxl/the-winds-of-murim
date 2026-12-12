@@ -12,6 +12,7 @@
 #include "Engine/GameInstance.h"
 #include "Engine/SkyLight.h"
 #include "HAL/FileManager.h"
+#include "HAL/IConsoleManager.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
@@ -400,6 +401,51 @@ bool FMurimUserSettingsT05Test::RunTest(const FString& Parameters)
 	TestEqual(TEXT("T-ENG-05 Fallback mode BorderlessWindowed"), static_cast<uint8>(Reader->GetWindowMode()), static_cast<uint8>(EMurimWindowModeOption::BorderlessWindowed));
 	TestEqual(TEXT("T-ENG-05 Fallback native width 1920"), Reader->GetResolutionWidth(), 1920);
 	TestEqual(TEXT("T-ENG-05 Fallback native height 1080"), Reader->GetResolutionHeight(), 1080);
+
+#if !UE_BUILD_SHIPPING
+	// C-P0-2: -MurimPlaytestIni containment & UGameUserSettings isolation
+	const FString SavedOrigEngineIni = GGameUserSettingsIni;
+	const FDateTime OrigIniMtime = FPaths::FileExists(SavedOrigEngineIni)
+		? IFileManager::Get().GetTimeStamp(*SavedOrigEngineIni)
+		: FDateTime::MinValue();
+
+	FString DummyResolved;
+	TestFalse(TEXT("T-ENG-05 Reject traversal in -MurimPlaytestIni"),
+		UMurimUserSettings::ValidatePlaytestIniRelativePath(TEXT("Saved/Playtest/../Tests/evil.ini"), DummyResolved));
+	TestFalse(TEXT("T-ENG-05 Reject absolute Windows path in -MurimPlaytestIni"),
+		UMurimUserSettings::ValidatePlaytestIniRelativePath(TEXT("C:/Temp/evil.ini"), DummyResolved));
+	TestFalse(TEXT("T-ENG-05 Reject Unix rooted path in -MurimPlaytestIni"),
+		UMurimUserSettings::ValidatePlaytestIniRelativePath(TEXT("/tmp/evil.ini"), DummyResolved));
+	TestFalse(TEXT("T-ENG-05 Reject outside Saved/Playtest in -MurimPlaytestIni"),
+		UMurimUserSettings::ValidatePlaytestIniRelativePath(TEXT("Saved/Config/GameUserSettings.ini"), DummyResolved));
+	TestFalse(TEXT("T-ENG-05 Reject non-.ini suffix in -MurimPlaytestIni"),
+		UMurimUserSettings::ValidatePlaytestIniRelativePath(TEXT("Saved/Playtest/bad.txt"), DummyResolved));
+
+	const FString IsolatedRel = TEXT("Saved/Playtest/T_ENG_05_Isolated.ini");
+	const FString IsolatedFull = FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::ProjectDir(), IsolatedRel));
+	IFileManager::Get().Delete(*IsolatedFull, false, true);
+	AddExpectedError(TEXT("Rejected invalid -MurimPlaytestIni argument"), EAutomationExpectedErrorFlags::Contains, 1);
+	TestFalse(TEXT("T-ENG-05 Invalid CLI -MurimPlaytestIni rejected cleanly"),
+		UMurimUserSettings::ConfigurePlaytestIniFromCommandLine(TEXT("-MurimPlaytestIni=Saved/Playtest/../../bad.ini")));
+	TestTrue(TEXT("T-ENG-05 Valid CLI -MurimPlaytestIni accepted"),
+		UMurimUserSettings::ConfigurePlaytestIniFromCommandLine(TEXT("-MurimPlaytestIni=Saved/Playtest/T_ENG_05_Isolated.ini")));
+	TestTrue(TEXT("T-ENG-05 Playtest ini isolated flag active"), UMurimUserSettings::IsPlaytestIniIsolated());
+	TestTrue(TEXT("T-ENG-05 GGameUserSettingsIni redirected into Saved/Playtest"),
+		GGameUserSettingsIni.Replace(TEXT("\\"), TEXT("/")).EndsWith(TEXT("Saved/Playtest/T_ENG_05_Isolated.ini")));
+
+	UMurimUserSettings* IsolatedSettings = NewObject<UMurimUserSettings>();
+	IsolatedSettings->ApplyDisplaySettings(EMurimWindowModeOption::Windowed, 1280, 720, false);
+	TestTrue(TEXT("T-ENG-05 Isolated SaveToConfig wrote to Saved/Playtest ini"), FPaths::FileExists(IsolatedFull));
+	if (OrigIniMtime != FDateTime::MinValue())
+	{
+		TestEqual(TEXT("T-ENG-05 Host GameUserSettings.ini mtime untouched"),
+			IFileManager::Get().GetTimeStamp(*SavedOrigEngineIni), OrigIniMtime);
+	}
+	UMurimUserSettings::ClearPlaytestIniOverrideForTest();
+	TestFalse(TEXT("T-ENG-05 Cleared playtest ini override"), UMurimUserSettings::IsPlaytestIniIsolated());
+	TestEqual(TEXT("T-ENG-05 Restored GGameUserSettingsIni"), GGameUserSettingsIni, SavedOrigEngineIni);
+	IFileManager::Get().Delete(*IsolatedFull, false, true);
+#endif
 
 	IFileManager::Get().Delete(*TempIni, false, true);
 	return true;
@@ -1293,5 +1339,85 @@ bool FMurimSystemT16Test::RunTest(const FString& Parameters)
 #endif
 	VerifyCanopyShaftsAndMoonT16(*this, World);
 	VerifyPlaytestEdgePanSuppressionT16(*this, World);
+	return !HasAnyErrors();
+}
+
+// T-ENG-22 (C-P2-1): Upscaler activation honesty — advertise only TSR, report active renderer, and clean .ini fallback.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FMurimUpscalerHonestyT22Test,
+	"MurimGame.Runtime.T_ENG_22_UpscalerHonestyAndFallback",
+	GMurimSystemTestFlags)
+
+bool FMurimUpscalerHonestyT22Test::RunTest(const FString& Parameters)
+{
+	const TArray<EMurimUpscalerMode> AvailableModes = UMurimUserSettings::QueryAvailableUpscalerModes();
+	TestEqual(TEXT("T-ENG-22 Exactly one vetted upscaler mode available"), AvailableModes.Num(), 1);
+	if (AvailableModes.Num() == 1)
+	{
+		TestEqual(TEXT("T-ENG-22 Only TSR advertised"),
+			static_cast<uint8>(AvailableModes[0]),
+			static_cast<uint8>(EMurimUpscalerMode::TSR));
+	}
+
+	TestTrue(TEXT("T-ENG-22 TSR supported"), UMurimUserSettings::IsUpscalerModeSupported(EMurimUpscalerMode::TSR));
+	TestFalse(TEXT("T-ENG-22 DLSS unsupported"), UMurimUserSettings::IsUpscalerModeSupported(EMurimUpscalerMode::DLSS));
+	TestFalse(TEXT("T-ENG-22 DLAA unsupported"), UMurimUserSettings::IsUpscalerModeSupported(EMurimUpscalerMode::DLAA));
+	TestFalse(TEXT("T-ENG-22 FSR unsupported"), UMurimUserSettings::IsUpscalerModeSupported(EMurimUpscalerMode::FSR));
+	TestFalse(TEXT("T-ENG-22 XeSS unsupported"), UMurimUserSettings::IsUpscalerModeSupported(EMurimUpscalerMode::XeSS));
+	TestEqual(TEXT("T-ENG-22 Active upscaler renderer name == TSR"),
+		UMurimUserSettings::GetActiveUpscalerRendererName(), FString(TEXT("TSR")));
+
+	const FString TempIni = FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("Tests/T_ENG_22_UpscalerFallback.ini"));
+	const TCHAR* UnintegratedModes[] = {TEXT("DLSS"), TEXT("DLAA"), TEXT("FSR"), TEXT("XeSS")};
+	for (const TCHAR* ModeName : UnintegratedModes)
+	{
+		IFileManager::Get().Delete(*TempIni, false, true);
+		const FString IniBody = FString::Printf(
+			TEXT("[/Script/MurimGame.MurimUserSettings]\n"
+			     "WindowMode=Windowed\n"
+			     "ResolutionWidth=1920\n"
+			     "ResolutionHeight=1080\n"
+			     "GraphicsQualityPreset=High\n"
+			     "UpscalerMode=%s\n"
+			     "RenderScalePct=75.0\n"
+			     "UpscalerSharpness=0.35\n"),
+			ModeName);
+		FFileHelper::SaveStringToFile(IniBody, *TempIni);
+
+		AddExpectedError(TEXT("falling back to 'TSR'"), EAutomationExpectedErrorFlags::Contains, 1);
+		UMurimUserSettings* Reader = NewObject<UMurimUserSettings>();
+		Reader->LoadFromConfig(TempIni);
+		TestEqual(TEXT("T-ENG-22 Unsupported INI upscaler fell back to TSR"),
+			static_cast<uint8>(Reader->GetUpscalerMode()),
+			static_cast<uint8>(EMurimUpscalerMode::TSR));
+		TestTrue(TEXT("T-ENG-22 RenderScalePct preserved cleanly across fallback"),
+			FMath::IsNearlyEqual(Reader->GetRenderScalePct(), 75.0f, 0.5f));
+	}
+
+	UMurimUserSettings* Applier = NewObject<UMurimUserSettings>();
+	FMurimDisplayGraphicsSettings Settings;
+	Settings.WindowMode = EMurimWindowModeOption::Windowed;
+	Settings.Width = 1920;
+	Settings.Height = 1080;
+	Settings.GraphicsQualityPreset = EMurimGraphicsQualityPreset::High;
+	Settings.UpscalerMode = EMurimUpscalerMode::DLSS;
+	Settings.RenderScalePct = 85.0f;
+	Settings.UpscalerSharpness = 0.40f;
+	AddExpectedError(TEXT("falling back to 'TSR'"), EAutomationExpectedErrorFlags::Contains, 1);
+	Applier->ApplyDisplayAndGraphicsSettings(Settings, TempIni);
+	TestEqual(TEXT("T-ENG-22 Apply forced unintegrated mode to TSR"),
+		static_cast<uint8>(Applier->GetUpscalerMode()),
+		static_cast<uint8>(EMurimUpscalerMode::TSR));
+	if (const IConsoleVariable* AaVar = IConsoleManager::Get().FindConsoleVariable(TEXT("r.AntiAliasingMethod")))
+	{
+		TestEqual(TEXT("T-ENG-22 r.AntiAliasingMethod set to TSR (4)"), AaVar->GetInt(), 4);
+	}
+	if (const IConsoleVariable* PctVar = IConsoleManager::Get().FindConsoleVariable(TEXT("r.ScreenPercentage")))
+	{
+		TestTrue(TEXT("T-ENG-22 r.ScreenPercentage applied == 85.0"),
+			FMath::IsNearlyEqual(PctVar->GetFloat(), 85.0f, 0.5f));
+	}
+
+	IFileManager::Get().Delete(*TempIni, false, true);
 	return !HasAnyErrors();
 }
