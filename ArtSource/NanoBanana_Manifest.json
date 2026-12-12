@@ -1,0 +1,321 @@
+{
+  "schemaVersion": 1,
+  "outputs": [
+    {
+      "path": "ArtSource/Concepts_2D/Environment/Aquatic/T_Aquatic_Flora_D.png",
+      "sha256": "1a817b91c6229c8c5323505701c630b8dd28112539fbe4ff48a6627288e24e1f"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/Environment/Aquatic/T_Aquatic_Flora_H.png",
+      "sha256": "f49f5b12de4cdb45c98e5b4540e946e34f5c1f3be75e67060efda485ac44647f"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/Environment/Debris/T_Woodland_Debris_D.png",
+      "sha256": "2a05e10d5d23022e86fa13894c874da08e1c12e3d85e6c5217c6cf3358282d29"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/Environment/Debris/T_Woodland_Debris_H.png",
+      "sha256": "9fbefe4d31c829680b2e99ffd171fd1cb6adf6a9df834b4e68e9566722b6d369"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/Environment/Foliage/T_Bark_Bamboo_D.png",
+      "sha256": "f27247f88b8f1a34428d4886e0a9a7c7f0002ad4f47aca9d80698bba1fd0248b"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/Environment/Foliage/T_Bark_Bamboo_H.png",
+      "sha256": "612e7f27585e765ed6b25e5f5539e20113155fa9689ca27bb055572093d6009c"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/Environment/Foliage/T_Bark_Deciduous_D.png",
+      "sha256": "35b28203aacb38e04a658120f7002f4d3f9b5f631b2d57f11085d9f545cea849"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/Environment/Foliage/T_Bark_Deciduous_H.png",
+      "sha256": "8f994b4bb65faad637f1af1cd35dd3a64a290efd6f20c9545d94520aaef25acc"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/Environment/Foliage/T_Bark_Pine_D.png",
+      "sha256": "d96c6f8d76dc443c67c614465baeb25ceafff4acbaa34a2ec041ddac32ab0d26"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/Environment/Foliage/T_Bark_Pine_H.png",
+      "sha256": "ad13bc2339c55e0d900e7cfd78c835ff9b5e58639bfd209e2b917e3cb2c8f280"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/Environment/Foliage/T_Bark_Willow_D.png",
+      "sha256": "bf6ee5131d8fbbe52f96133b7582dd438cf8a56343eb7bc5c191bd2b7fff56bf"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/Environment/Foliage/T_Bark_Willow_H.png",
+      "sha256": "38517f6e5c5ec9877737aec789d0b56e1e034f3ac06023672ded037894e622d4"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/Environment/Foliage/T_Groundcover_Atlas_D.png",
+      "sha256": "d58ec155ad57e264a496d7df9d9aa77426196ae7b000c75f0b5556042b37b722"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/Environment/Foliage/T_Groundcover_Atlas_H.png",
+      "sha256": "e75dbf118801b322cf88e4ea1c128115fdf7344b0a4aac0dfa13616224a2ba28"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/Environment/Foliage/T_Leaf_Deciduous_D.png",
+      "sha256": "414f6dc2241f7baf6324a2d7d6a9b057b1f01ad9333bb4e2c10360b346b0f6ea"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/Environment/Foliage/T_Leaf_Deciduous_H.png",
+      "sha256": "71605f1e8fa85cc35c70360f5831eec01b90f593e63a2b3ce9712a91b5efb0f6"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/Environment/Foliage/T_Leaf_Pine_D.png",
+      "sha256": "2e43f2dee8272693238afcac6e837dd80c8d0d90176f87c853f2470001262a10"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/Environment/Foliage/T_Leaf_Pine_H.png",
+      "sha256": "40899c1895c89a96c625adc1313b307404319684b0905b4b48a2690f48e98d50"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/Environment/Foliage/T_Leaf_Willow_D.png",
+      "sha256": "550a24faa09207691947e7074c02b5cde655f66d0b209bfbefcdbbd7bd7a5be8"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/Environment/Foliage/T_Leaf_Willow_H.png",
+      "sha256": "2f050f79617e468e4a1c723daea2fd2e38ce30de8c139a3e30bb267928cbaee4"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/Environment/Foliage/T_Wildflower_Atlas_D.png",
+      "sha256": "6b7332d7b8f27c1295150b2dc0227fdcf1137018f0165e53f28af768be11a039"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/Environment/Foliage/T_Wildflower_Atlas_H.png",
+      "sha256": "fca0fe179f7a1dbd102db04998005d1985a40f7f3ce34ee19ac840ca9e23ca72"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/Environment/Ground/T_Ground_Bench_D.png",
+      "sha256": "9de44cd57ae6e2bcd9f0166dcbc329a513c47aa8302a6eefbd0b7b42beb31be2"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/Environment/Ground/T_Ground_Bench_H.png",
+      "sha256": "f4975ddf473922934617f975caa926584a0672b16c7ef37dfe335675b6258725"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/Environment/Ground/T_Ground_Meadow_D.png",
+      "sha256": "c4e5ec898f83b05f74ef7bd3f4116d9d38725cb41a7bafcd287952461aaa3021"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/Environment/Ground/T_Ground_Meadow_H.png",
+      "sha256": "4f17fce6f8786a88854106369cc8f5f2b327abe0f22b7c48b53c13a68ac64b23"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/Environment/Ground/T_Ground_Rock_D.png",
+      "sha256": "d11313fbae2a720f99a3aa88e1227f1e9f2e7d8c22f0d8479625e8b4445390c9"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/Environment/Ground/T_Ground_Rock_H.png",
+      "sha256": "3fe4e44e344b5fc64b60898bbc74e067ef87a973c08f3c9a0310c398a5a80315"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/Environment/Ground/T_Ground_Streambed_D.png",
+      "sha256": "4e84654c10f392b18cfc8c993e3e0214a9853906d8a00d104a3c2011fd6e0725"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/Environment/Ground/T_Ground_Streambed_H.png",
+      "sha256": "bf07ba88408d37baeba287ed37cf3444241e774e0fdefe1ec24d3000c8f85487"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/Environment/Ground/T_Ground_Woodland_D.png",
+      "sha256": "daf6e7567194c3c3416d28c1a1f2cf382873ab801aea76749df702bf4e186342"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/Environment/Ground/T_Ground_Woodland_H.png",
+      "sha256": "c7beff8b66099724e46263963f53b21a764854b201bf7d11a06e3ddc41b07a13"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/Environment/Rocks/T_Rock_Mountain_D.png",
+      "sha256": "130d4e44555b0f4abb846dcd64509be37048cac2169ed52ba9bca62fbc922f9c"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/Environment/Rocks/T_Rock_Mountain_H.png",
+      "sha256": "358df4fd5c5bbf5129601a261f1db234f532f111e3d823d89e1341778fa4ee1c"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/Environment/Water/T_Water_BankFrost_D.png",
+      "sha256": "6dee936585ea72e435844ad5f8ba56f38174cde4c8758a798de825f63a6cd82d"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/Environment/Water/T_Water_BankFrost_H.png",
+      "sha256": "d34464462ee2faff74b0c51b9859e63b8cdff4c628b8ecaa2e8d536901fcbd58"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/Environment/Water/T_Water_BoulderFoam_D.png",
+      "sha256": "66ade54ba4a3231803881c77061946b4cfbf1bd32408732d107fe61cff9bd329"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/Environment/Water/T_Water_Flow_H.png",
+      "sha256": "36f5cb361edd9e5145c4bc4883db5ce1f1b35d48cd079b4056d6b9f1d1c51e9c"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/Environment/Water/T_Water_RippleDetail_H.png",
+      "sha256": "2922a8ba8e2e0daaac6fff6177bc3acc2079ecf400872f8c9010af0a7a439bc2"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/UI/HUD/T_UI_HudBarFrame.png",
+      "sha256": "2edb88eb7832041d7e12b5cb7719c35e048aca3c4a2ed2baf582bd6bfc3f263c"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/UI/HUD/T_UI_Icon_Clock_Fast.png",
+      "sha256": "6d002cf2a6712fc2d5d50cf4a969ea62482c1f62c8fa0123849b198999db5a78"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/UI/HUD/T_UI_Icon_Clock_Fastest.png",
+      "sha256": "f7320609ceeef3d6ecb25a2c75fe065cc2046def5805b6ad77b16f437ec961aa"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/UI/HUD/T_UI_Icon_Clock_Normal.png",
+      "sha256": "2236079342a71faf14101999ae82417eb465214dcc74a138b61041d758621719"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/UI/HUD/T_UI_Icon_Clock_Pause.png",
+      "sha256": "7cd42a8ddd352d9c7125e136441dbcdb8b68062c4cd8c387b6f65c7f765238d1"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/UI/HUD/T_UI_Icon_Menu.png",
+      "sha256": "11467a878bc78d5e5348dcabf1266d9c4371b1048f9eae3a739e574cccc3a1ed"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/UI/HUD/T_UI_Icon_Season_Autumn.png",
+      "sha256": "232ff9b0df454d5e69e4422763ea635901d02c53189133b96127eeceeeca1df4"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/UI/HUD/T_UI_Icon_Season_Spring.png",
+      "sha256": "fe87407bb53c794c940bc59ac45377c735d7aab778b00e2b75fe95352d052701"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/UI/HUD/T_UI_Icon_Season_Summer.png",
+      "sha256": "b25ea3aa8c32600da705dce625d234439c7b6705ad233be5823ccbbc096689f3"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/UI/HUD/T_UI_Icon_Season_Winter.png",
+      "sha256": "8391a1df0cf0f21f2503809f4ee707c2586aaa9581b493ce808586f453152200"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/UI/HUD/T_UI_Icon_Weather_Clear.png",
+      "sha256": "73ec091bee3059e63e2836868022190b3f4cd2a4c4566daf05bec48c50fe0585"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/UI/HUD/T_UI_Icon_Weather_Mist.png",
+      "sha256": "9096d63719f908bc7db7626e1b4e724c463927b61726e2f5ff8d52d730f7d9d2"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/UI/HUD/T_UI_Icon_Weather_Rain.png",
+      "sha256": "fee9bd8511c2d1f69aa98406b1961fbae25183387b2e5e3ac830df3ee2da9bc7"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/UI/HUD/T_UI_Icon_Weather_Snow.png",
+      "sha256": "1c6baaca948131b4d7ab0aaa2c8482f2c9aa49dda9087bf93e16146e10553338"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/UI/HUD/T_UI_SunMoonDialBg.png",
+      "sha256": "9473f31d6d05013a0c8c8aaf4531c66150a471b64a883b9b96c70444370d6a0d"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/UI/HUD/T_UI_SunMoonDialNeedle.png",
+      "sha256": "008e3d595dba2090d76a998cc4e50f8594d409f65823b02daba09b6992aebdfe"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/UI/Panels/T_UI_CompassBase.png",
+      "sha256": "1a2f55e3974fa75733b49e3d3ff368e20cbd53c886a03d983a2f2b8968521cac"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/UI/Panels/T_UI_CompassNeedle.png",
+      "sha256": "04b436c08b3bb3d3e9cf961b8ae39bf8b50b5d59fc49aa6fd634cc8a32168593"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/UI/Panels/T_UI_Cursor_CameraDrag.png",
+      "sha256": "54eee7e0f03481e43bb3ceb58bfd9001e78bddfafec47f876402088bd30411b3"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/UI/Panels/T_UI_Cursor_Default.png",
+      "sha256": "c20242f14cc50051e520e6f37dd1d6e05cd6e52071cf453b8bc16b0bc0a45e39"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/UI/Panels/T_UI_DividerLine.png",
+      "sha256": "77928b4d9c6bfb510467fbfc80e2e2aa6b226c8b1abe4a19590691f29a761015"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/UI/Panels/T_UI_KeycapBadge.png",
+      "sha256": "0540041ccf7be5a322440b4e163092be5035c79e0bed1d49d618885a53984541"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/UI/Panels/T_UI_ModalFrame.png",
+      "sha256": "6c163a7fe1924aa939e28d3540bd81a1cd706ac66939789b506af2c88ce2c16b"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/UI/States/T_UI_Checkbox_Off.png",
+      "sha256": "9a22599858d06cfe04178dae0f2a927778ae5c6f5c610f2910931418b693859b"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/UI/States/T_UI_Checkbox_On.png",
+      "sha256": "936a80b587b9ece386e933001a65448c50a7f2f6cb924dea02a42688772f5a36"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/UI/States/T_UI_DropdownArrow.png",
+      "sha256": "4633193c76bda1c05649bfbed27007117f14a1a3ad68eea656be1b2e9ccc9a71"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/UI/States/T_UI_SliderThumb.png",
+      "sha256": "8bb91d8f1cd23e53cac7cb63230300b69703198fac1528fb232885e1c923ee2b"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/UI/States/T_UI_SliderTrack.png",
+      "sha256": "6fb2239b14b6ce64ed09560eabca29d0c322c5f4b77d5920467f6481211142bc"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/UI/States/T_UI_State_Disabled.png",
+      "sha256": "5a3b3605e31b888922a8404ec19e5d026a3d68752ac039ae2fc62280a6d77e1d"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/UI/States/T_UI_State_Hover.png",
+      "sha256": "515c05305e15d43ef89ca0ccb1a1a49fa563b07ffff9361acb6a39bf10359ec0"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/UI/States/T_UI_State_Idle.png",
+      "sha256": "c582fb5460b73b3b4298c2cd710392b7c28c80ae7568dab5480eb1d10b73c529"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/UI/States/T_UI_State_Pressed.png",
+      "sha256": "4595dd4901023df1f14099f27cbde9ff60bea50d7e22eaf262f746e8c5ed9517"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/UI/States/T_UI_State_Selected.png",
+      "sha256": "228d65e65751b4401191852b4c7d623d0ee51df85605cb7f450843ac2a1c4a02"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/UI/Title/T_UI_PrimaryBtnFrame.png",
+      "sha256": "cff12595c84cf5b7ad5b0fd4eea0e41b337222fe0f1450ada90285b32b179049"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/UI/Title/T_UI_TitlePanel.png",
+      "sha256": "29bc35c6334360545c3229d49404d431d822076ed994f6c4713a0da8483bf7c2"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/UI/Title/T_UI_TitleWordmark.png",
+      "sha256": "8e434648d9f23cc3f4c1875325ff1329154bde92ed430d07f08146853260f792"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/VFX/T_VFX_AutumnLeaf_D.png",
+      "sha256": "26eeeacd969a4166364b976f7968bc591d56378c7eaaa8181fbba8ed7b631070"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/VFX/T_VFX_BlossomPetal_D.png",
+      "sha256": "afd61f7602b78ec3b1e41983c3b9d1ef0342100bd58f35e519ce1d4c29e79ccc"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/VFX/T_VFX_MistWisp_D.png",
+      "sha256": "171b0e0127b99e38bb3e0f19f8078b7967982289b1694f728d673ddcf7d92230"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/VFX/T_VFX_WindStreak_D.png",
+      "sha256": "e86a50ec3946a847e0472817ab7f4dd13f132232f456679dc952a3b99ad27991"
+    }
+  ]
+}
