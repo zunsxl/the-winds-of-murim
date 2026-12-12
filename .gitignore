@@ -8,3 +8,5 @@ Saved/
 DerivedDataCache/
 .vs/
 .idea/
+.pi/*
+!.pi/settings.json
