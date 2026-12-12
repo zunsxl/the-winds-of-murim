@@ -20,7 +20,7 @@
 
 - **An original, fictional martial world.** The *Murim* is our own invention. It draws on the look and atmosphere of the historical-China martial world seen in *Where Winds Meet*, with zero real dynasties, historical figures, real-world places, or external game IP ([DEC-016](decisions.md#vision-decisions), [ART-RULE-001](decisions.md#art-sourcing-rules)).
 - **High cultivation is woven into the world.** Spiritual veins, spirit stones, alchemy, talismans, classical multi-stage cultivation realms, breakthroughs, and heavenly tribulations sit naturally alongside grounded martial society ([DEC-001](decisions.md#vision-decisions), [DEC-086](decisions.md#open-world-pivot-decisions-v020)).
-- **Classical *xianxia* / *xuanhuan* climb.** Personal cultivation follows a classical **7–9 realm ladder** (with Early/Mid/Late/Peak sub-stages, closed-door breakthroughs, and tribulations), paired with discovering and mastering martial manuals across cities, sects, and hidden landmarks ([DEC-086](decisions.md#open-world-pivot-decisions-v020)).
+- **Classical *xianxia* / *xuanhuan* climb.** You progress through **7–9 cultivation realms**, each with **four sub-stages: Early, Mid, Late, and Peak**. Along the way, you pursue closed-door breakthroughs, face tribulations, and discover and master martial manuals across cities, sects, and hidden landmarks ([DEC-086](decisions.md#open-world-pivot-decisions-v020)).
 
 ## The World of Yunchuan
 
