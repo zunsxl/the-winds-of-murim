@@ -372,7 +372,7 @@ FDirLightDriveParams BuildSunDriveParams(const FTimePhaseWeights& W, const FWeat
 	                                      FLinearColor(0.84f, 0.89f, 0.96f, 1.0f) * WB.RainBlend +
 	                                      FLinearColor(0.94f, 0.97f, 1.00f, 1.0f) * WB.SnowBlend;
 	const float OvercastSunIntensity =
-	    (1.62f * WB.PlainOvercastBlend + 2.90f * WB.RainBlend + 4.2f * WB.SnowBlend) * W.SunUp;
+	    (2.55f * WB.PlainOvercastBlend + 2.90f * WB.RainBlend + 4.2f * WB.SnowBlend) * W.SunUp;
 
 	FDirLightDriveParams SunParams;
 	SunParams.Color = FMath::Lerp(ClearSunColor, OvercastSunColor, WB.EffectiveLightAlpha);
@@ -389,8 +389,9 @@ FDirLightDriveParams BuildSunDriveParams(const FTimePhaseWeights& W, const FWeat
 	SunParams.VolumetricScatteringIntensity = 1.55f + 0.95f * W.Twilight;
 	SunParams.SpecularScale = 1.0f;
 	SunParams.bCastCloudShadows = true;
-	SunParams.CloudShadowStrength = FMath::Lerp(0.55f, 0.15f, WB.EffectiveLightAlpha);
-	SunParams.CloudShadowExtent = 25.0f;
+	SunParams.CloudShadowStrength =
+	    (W.SunUp > 0.001f) ? (FMath::Lerp(0.34f, 0.10f, WB.EffectiveLightAlpha) * W.SunUp) : 0.0f;
+	SunParams.CloudShadowExtent = 32.0f;
 	if (W.SunUp > 0.001f)
 	{
 		SunParams.MinUpZ = 0.26f * FMath::SmoothStep(0.0f, 0.20f, W.SunUp);
@@ -440,8 +441,8 @@ void DriveSkyLight(ASkyLight* SkyLightActor, const FTimePhaseWeights& W, const F
 	    FLinearColor(0.72f, 0.82f, 0.96f, 1.0f) * W.Day + FLinearColor(0.62f, 0.74f, 0.96f, 1.0f) * W.Dawn +
 	    FLinearColor(0.56f, 0.68f, 0.94f, 1.0f) * W.Dusk + FLinearColor(0.56f, 0.62f, 0.72f, 1.0f) * W.Night;
 
-	const float DayOvercastInt = 2.50f * WB.PlainOvercastBlend + 2.75f * WB.RainBlend + 1.50f * WB.SnowBlend;
-	const FLinearColor DayOvercastCol = FLinearColor(0.78f, 0.86f, 0.95f, 1.0f) * WB.PlainOvercastBlend +
+	const float DayOvercastInt = 3.45f * WB.PlainOvercastBlend + 2.75f * WB.RainBlend + 1.50f * WB.SnowBlend;
+	const FLinearColor DayOvercastCol = FLinearColor(0.85f, 0.90f, 0.95f, 1.0f) * WB.PlainOvercastBlend +
 	                                    FLinearColor(0.74f, 0.82f, 0.91f, 1.0f) * WB.RainBlend +
 	                                    FLinearColor(0.86f, 0.91f, 0.98f, 1.0f) * WB.SnowBlend;
 
