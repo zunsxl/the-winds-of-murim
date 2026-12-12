@@ -427,7 +427,11 @@ def _load_manifest_entries(manifest_path: Path) -> tuple[list[dict[str, str]], l
         return [], [f"Unsupported manifest schemaVersion {doc['schemaVersion']} (expected 1)"]
 
     entries: list[dict[str, str]] = []
-    raw_list = doc.get("entries") if "entries" in doc else doc.get("assets")
+    raw_list = None
+    for key in ("outputs", "entries", "assets"):
+        if key in doc:
+            raw_list = doc.get(key)
+            break
     if isinstance(raw_list, list):
         for idx, item in enumerate(raw_list):
             if not isinstance(item, dict):
@@ -440,7 +444,7 @@ def _load_manifest_entries(manifest_path: Path) -> tuple[list[dict[str, str]], l
             sha = str(val.get("sha256") if isinstance(val, dict) else val).strip().lower()
             entries.append({"path": str(rel_key).strip(), "sha256": sha})
     else:
-        return [], [f"Manifest missing entries/assets collection: {manifest_path}"]
+        return [], [f"Manifest missing outputs/entries/assets collection: {manifest_path}"]
 
     return entries, []
 
