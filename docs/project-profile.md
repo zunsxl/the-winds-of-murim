@@ -1,6 +1,6 @@
 # Project Profile
 
-Single technical source of truth for *The Winds of Murim* across all agent profiles (`zunsxl/agents`: `agents/*.md`, synced locally to `~/.pi-profile-switch/agents/*.md`, and workspace `.agents/agents/*/agent.md`). Override machine-local binary install paths in `.env.local` (never commit `.env.local`).
+Single technical source of truth for *The Winds of Murim* across all agent profiles (`agents/*.md`, `.pi/profiles/*.json`, and workspace `.agents/agents/*/agent.md`). Override machine-local binary install paths in `.env.local` (never commit `.env.local`).
 
 ---
 

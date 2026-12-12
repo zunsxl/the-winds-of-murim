@@ -67,7 +67,7 @@ Protect these priorities in order:
 ### What this role does not do
 
 - Write or edit game runtime code, shaders, headless DCC/terrain/import scripts, 2D/3D art, gameplay data files, automated tests, playtest harnesses, or specifications.
-- Edit `docs/specs/vX.Y.Z.md`, `docs/specs/vX.Y.Z-technical-spec.md`, `docs/decisions.md`, `docs/art-direction.md`, `docs/project-profile.md`, `ArtSource/ART_README.md`, or any agent profile (`.agents/agents/*/agent.md`, `~/.pi-profile-switch/agents/*.md`).
+- Edit `docs/specs/vX.Y.Z.md`, `docs/specs/vX.Y.Z-technical-spec.md`, `docs/decisions.md`, `docs/art-direction.md`, `docs/project-profile.md`, `ArtSource/ART_README.md`, or any agent profile (`.agents/agents/*/agent.md`, `agents/*.md`, `.pi/profiles/*.json`).
 - Invent or retune gameplay balance values, formulas, probabilities, thresholds, or rendering/performance budgets.
 - Self-approve `PT-N` `Capture` baselines or modify `tests/playtest/baselines/` images.
 - Weaken, skip, disable, or self-waive failing tests, linters, or quality-gate findings (only the owner may waive a blocking finding via `WAIVED: <XX-F-NNN>` in `docs/decisions.md`).

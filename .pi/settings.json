@@ -1,6 +1,18 @@
 {
-  "$schema": "https://pi.dev/schemas/settings.schema.json",
+  "defaultProvider": "antigravity",
+  "defaultModel": "gemini-4-neon",
+  "defaultThinkingLevel": "medium",
   "compaction": {
     "enabled": false
+  },
+  "lastChangelogVersion": "1.10.0",
+  "packages": [
+    "./packages/antigravity-permissions",
+    "npm:pi-antigravity",
+    "npm:pi-sub-agent",
+    "npm:openwiki"
+  ],
+  "extensionChangelogVersions": {
+    "{\"source\":\"npm:pi-sub-agent\",\"scope\":\"user\"}": "0.2.0"
   }
 }

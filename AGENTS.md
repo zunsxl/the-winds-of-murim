@@ -6,9 +6,9 @@ Authoritative technical and product references for every Antigravity session in 
 - **Owner Decisions & Standing Rules:** `docs/decisions.md` (`DEC-000`..`DEC-029`, `PROC-001`..`PROC-005`, `ART-RULE-001`..`004`). Whenever an agent profile and `docs/decisions.md` disagree, `docs/decisions.md` wins.
 - **Vision, Roadmap & Art Direction:** `docs/vision.md`, `docs/scope.md`, `docs/art-direction.md` (*Radiant Celestial Courts*).
 
-## Agent Profiles (`.agents/agents/` & `zunsxl/agents`)
+## Agent Profiles (`agents/`, `.pi/profiles/`, & `.agents/agents/`)
 
-Canonical role specifications and `pi.dev` profiles are maintained in `https://github.com/zunsxl/agents` (`agents/*.md`, synced locally to `~/.pi-profile-switch/agents/*.md`), alongside Antigravity workspace agent definitions in `.agents/agents/*/agent.md`. Select a role via `pi-profile <name>`, `/agents`, `agy --agent <name>`, or `invoke_subagent`:
+Canonical role specifications live in `agents/*.md`, `pi.dev` profiles live in `.pi/profiles/*.json` (with project settings in `.pi/settings.json` and `.pi/packages/`), and Antigravity workspace agent definitions live in `.agents/agents/*/agent.md`. Select a role via `pi-profile <name>`, `/agents`, `agy --agent <name>`, or `invoke_subagent`:
 - `product-manager` — Vision, roadmap, product specs & `ART-XXX` scope inventories (`docs/specs/vX.Y.Z.md`).
 - `software-architect` — Companion technical specs (`docs/specs/vX.Y.Z-technical-spec.md` on `vX.Y.Z-spec`): quantitative balance, `MurimCore`/`MurimGame` architecture, 3-part `ART-XXX` contracts, `ARCH-NNN` tickets, and `T-*`/`LINT-ART-*`/`PT-*` test plans.
 - `designer` — `docs/art-direction.md`, A/B/C look-dev mockups (`docs/references/`), `ART-XXX` look lock (`docs/specs/vX.Y.Z.md`), 2D `ArtSource/` delivery, and side-by-side `PT-N` capture review (promoting `Tier 2` baselines only after cold `Art Reviewer` `PASS`).
@@ -16,6 +16,7 @@ Canonical role specifications and `pi.dev` profiles are maintained in `https://g
 - `implementer` — Headless `MurimCore` C++20, `MurimGame` runtime/UI (with UI render checkpoints), Part 2 coupling hooks, `Content/Data/*.json`, and `T-*`/`PT-*` harnesses in isolated worktrees.
 - `technical-artist` — World/environment art: headless Blender `bpy` (with contact-sheet render checkpoints & hybrid `ArtSource/Raw3D/` sourcing for environment assets), Gaea/terrain, `_ORM` packing, `LINT-ART-*`, headless UE5 Python import (with bounds & look-dev swatch checks), world Master Materials, PCG, VFX, and lighting.
 - `character-artist` — 3D characters, rigging & animation: modular `SK_*` meshes, canonical `SKEL_*`, weight transfer, skeletal LOD bone reduction, `PHAT_*` physics & robe/cloth dynamics, character shaders & `_MSK` livery masks, UE5 IK Retargeting, `AS_*`/`AM_*`/`BS_*`/`ABP_*` animations, skeletal `LINT-ART-*`, and posed deformation + 3-zoom render checkpoints.
+- `art-auditor` — Deep read-only art/pipeline audit (`docs/art_audit_findings_vX.Y.Z.md`) + PR (`agents/art-auditor.md`, `.pi/profiles/art-auditor.json`).
 - `art-reviewer` — Mandatory read-only cold likeness, framing & provenance review (`PROC-004`) before locking `Tier 2: Production` baselines.
 - `code-reviewer` — Active engineering code review across C++20, Python/shell tooling, tests, and JSON configs: enforces strong engineering practices, eliminates redundancy (DRY), optimizes hot paths, verifies via quality gates/tests, and pushes fixes & reviews to PRs.
 

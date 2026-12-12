@@ -10,3 +10,5 @@ DerivedDataCache/
 .idea/
 .pi/*
 !.pi/settings.json
+!.pi/packages/
+!.pi/profiles/
