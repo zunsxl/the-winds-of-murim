@@ -8,7 +8,7 @@ description: >-
   DEC-*/contracts, cuts isolated per-ticket Git worktrees
   (vX.Y.Z-impl-ARCH-NNN), runs the mandatory Upgraded Sub-Agent Watchdog Daemon (v5.0),
   dispatches headless agy child agents with high-tier role models, enforces Exclusive Hardware Verification and mandatory cold
-  Art Reviewer (PROC-004) sign-off before Tier 2 baseline lock, merges
+  Art Reviewer (PROC-004) sign-off (capped at 2 visual review / capture sign-off passes) before Tier 2 baseline lock, merges
   verified branches in group order, automatically runs deterministic quality
   gates once after implementation completes and resolves findings, and then
   spawns a single-pass independent Code Reviewer (Gemini 4 Neon High,
