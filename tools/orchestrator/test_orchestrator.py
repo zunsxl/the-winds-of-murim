@@ -21,6 +21,7 @@ import audit as orch_audit  # noqa: E402
 import build_ticket_brief as btb  # noqa: E402
 import common as orch_common  # noqa: E402
 import dispatch as orch_dispatch  # noqa: E402
+import pipeline as orch_pipeline  # noqa: E402
 import watchdog as orch_wd  # noqa: E402
 
 
@@ -287,6 +288,80 @@ class TestAuditAndMerge(unittest.TestCase):
                 )
             )
             self.assertTrue(allowed_res.passed, allowed_res.failures)
+
+
+class TestPipelineAndSpecModelOverrides(unittest.TestCase):
+    def test_parse_spec_model_overrides_and_precedence(self) -> None:
+        spec_text = """
+# v0.3.0 Spec
+**Status:** Approved
+
+## Workflow Model Overrides
+
+| Role | Provider | Model | Thinking |
+| :--- | :--- | :--- | :--- |
+| Software Architect | openai-codex | gpt-6.3-astra | high |
+| Orchestrator | antigravity | gemini-4-neon | default |
+| Implementer | antigravity | claude-opus-5-5 | medium |
+"""
+        parsed = orch_common.parse_spec_model_overrides(spec_text)
+        self.assertEqual(parsed["software-architect"], {"provider": "openai-codex", "model": "gpt-6.3-astra", "thinking": "high"})
+        self.assertEqual(parsed["orchestrator"], {"provider": "antigravity", "model": "gemini-4-neon"})
+        self.assertEqual(parsed["implementer"], {"provider": "antigravity", "model": "claude-opus-5-5", "thinking": "medium"})
+
+        effective, _ = orch_pipeline.compute_effective_overrides(
+            spec_text,
+            ui_overrides={"orchestrator": {"provider": "openai-codex", "model": "gpt-6.3-astra", "thinking": "medium"}},
+        )
+        # UI override wins over spec
+        self.assertEqual(effective["orchestrator"]["provider"], "openai-codex")
+        self.assertEqual(effective["orchestrator"]["source"], "custom")
+        # Spec override wins over default
+        self.assertEqual(effective["software-architect"]["model"], "gpt-6.3-astra")
+        self.assertEqual(effective["software-architect"]["source"], "spec")
+        # Unspecified role reverts to default
+        self.assertEqual(effective["technical-artist"]["provider"], "openai-codex")
+        self.assertEqual(effective["technical-artist"]["model"], "gpt-6.3-astra")
+        self.assertEqual(effective["technical-artist"]["source"], "default")
+
+    def test_load_run_overrides_and_resolve_role_routing(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            ov_path = root / "Saved" / "Logs" / "orchestrator" / "v0.3.0" / "run-overrides.json"
+            orch_common.atomic_write_json(
+                ov_path,
+                {"roles": {"implementer": {"provider": "antigravity", "model": "claude-opus-5-5", "thinking": "medium"}}},
+            )
+            loaded = orch_common.load_run_overrides(root, "v0.3.0")
+            self.assertEqual(
+                orch_common.resolve_role_routing("implementer", run_overrides=loaded),
+                ("antigravity", "claude-opus-5-5", "medium"),
+            )
+            # Explicit CLI flag supersedes run-overrides.json
+            self.assertEqual(
+                orch_common.resolve_role_routing("implementer", cli_model="gemini-4-hydrogen", run_overrides=loaded),
+                ("antigravity", "gemini-4-hydrogen", "medium"),
+            )
+
+    def test_verify_architect_handoff_requires_approved_status(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            wt = Path(td)
+            spec = wt / "docs" / "specs" / "v0.3.0-technical-spec.md"
+            spec.parent.mkdir(parents=True)
+            spec.write_text("# v0.3.0 Technical Spec\n**Status:** Draft 1\n", encoding="utf-8")
+            ok, msg = orch_pipeline.verify_architect_handoff(wt, "v0.3.0")
+            self.assertFalse(ok)
+            self.assertIn("Status: Approved", msg)
+
+            spec.write_text("# v0.3.0 Technical Spec\n**Status:** Approved\n", encoding="utf-8")
+            ok2, _ = orch_pipeline.verify_architect_handoff(wt, "v0.3.0")
+            self.assertTrue(ok2)
+
+    def test_architect_prompt_contains_delegated_decision_authority(self) -> None:
+        prompt = orch_pipeline.build_architect_prompt(REPO_ROOT, "v0.3.0", "v0.3.0-spec", 42)
+        self.assertIn("DELEGATED PRODUCT / TRADEOFF AUTHORITY", prompt)
+        self.assertIn("readOnly: true", prompt)
+        self.assertIn("#42", prompt)
 
 
 if __name__ == "__main__":

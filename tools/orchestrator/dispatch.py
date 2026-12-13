@@ -45,11 +45,13 @@ from common import (  # noqa: E402
     expand_boundary_patterns,
     find_boundary_overlaps,
     find_repo_root,
+    load_run_overrides,
     normalize_role_key,
     orchestrator_runtime_dir,
     pid_alive,
     read_proc_stat,
     resolve_gitdir,
+    resolve_role_routing,
     run_git,
     utc_now_iso,
 )
@@ -524,9 +526,15 @@ def _resolve_launch_context(args: argparse.Namespace, repo_root: Path) -> Launch
     run_id = f"{args.ticket}-{ts}-{secrets.token_hex(2)}"
     log_path = orchestrator_runtime_dir(repo_root) / version / f"{args.ticket}-{ts}.log"
 
-    provider = args.provider or role.pi_provider
-    model = args.model or (role.agy_model if args.runtime == "agy" else role.pi_model)
-    thinking = args.thinking or role.pi_thinking
+    run_overrides = load_run_overrides(repo_root, version)
+    provider, model, thinking = resolve_role_routing(
+        role_key,
+        runtime=args.runtime,
+        cli_provider=args.provider,
+        cli_model=args.model,
+        cli_thinking=args.thinking,
+        run_overrides=run_overrides,
+    )
     profile_name = args.profile or ("READ_ONLY_REVIEW" if role.read_only else "HEADLESS_FAST")
     lfs_mode = decide_lfs_mode(args.lfs_mode, role.role_key, profile_name, owns + shared)
     gate_cmd = args.gate_cmd if args.gate_cmd is not None else _default_shift_left_gate(role, base_sha, tech_spec, repo_root)
