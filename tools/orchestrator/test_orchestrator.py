@@ -685,7 +685,7 @@ class TestPipelineAndSpecModelOverrides(unittest.TestCase):
             def fake_run_stage_agent(**kwargs):
                 sid = kwargs["stage_id"]
                 calls.append(dict(kwargs))
-                log_p = ver_dir / f"{sid}-test.log"
+                log_p = ver_dir / f"{sid}-{len(calls)}.log"
                 if sid == "PM-COLD-REVIEW":
                     log_p.write_text(
                         "=== ORCHESTRATOR CHILD DISPATCH ===\n"
@@ -694,6 +694,16 @@ class TestPipelineAndSpecModelOverrides(unittest.TestCase):
                         "1. [P1] Add missing river dock edge case to docs/specs/v0.9.5.md.\n"
                         "[PM-STEP] COLD-REVIEW: pass=1 status=FINDINGS findings=1 summary=Missing dock edge case\n"
                         "=== ORCHESTRATOR CHILD EXIT code=0 utc=2026-12-13T18:00:00Z ===\n",
+                        encoding="utf-8",
+                    )
+                elif sid == "ARCHITECT-COLD-REVIEW":
+                    log_p.write_text(
+                        "=== ORCHESTRATOR CHILD DISPATCH ===\n"
+                        "Ticket ID: ARCHITECT-COLD-REVIEW\n"
+                        "===================================\n"
+                        "1. [P1] Clarify ARCH-002 file ownership boundary in docs/specs/v0.9.5-technical-spec.md.\n"
+                        "[ARCHITECT-STEP] COLD-REVIEW: pass=1 status=FINDINGS findings=1 summary=Clarify ARCH-002 owns\n"
+                        "=== ORCHESTRATOR CHILD EXIT code=0 utc=2026-12-13T18:02:00Z ===\n",
                         encoding="utf-8",
                     )
                 else:
@@ -705,7 +715,7 @@ class TestPipelineAndSpecModelOverrides(unittest.TestCase):
                         encoding="utf-8",
                     )
                 if kwargs.get("state_cb"):
-                    kwargs["state_cb"](12345, 12345, str(log_p), f"{sid}-run")
+                    kwargs["state_cb"](12345, 12345, str(log_p), f"{sid}-run-{len(calls)}")
                 return 0, log_p
 
             args = orch_pipeline.argparse.Namespace(
@@ -738,17 +748,34 @@ class TestPipelineAndSpecModelOverrides(unittest.TestCase):
             self.assertEqual(rc, 0)
             self.assertEqual(
                 [c["stage_id"] for c in calls],
-                ["PM-COLD-REVIEW", "PRODUCT-MANAGER", "SOFTWARE-ARCHITECT", "ORCHESTRATOR"],
+                [
+                    "PM-COLD-REVIEW",
+                    "PRODUCT-MANAGER",
+                    "SOFTWARE-ARCHITECT",
+                    "ARCHITECT-COLD-REVIEW",
+                    "SOFTWARE-ARCHITECT",
+                    "ORCHESTRATOR",
+                ],
             )
-            cold_call, pm_call = calls[0], calls[1]
-            self.assertEqual(cold_call["role_key"], "pm-cold-review")
+            pm_cold_call, pm_call, arch_draft_call, arch_cold_call, arch_triage_call = calls[:5]
+            self.assertEqual(pm_cold_call["role_key"], "pm-cold-review")
             self.assertTrue(orch_common.ROLE_ROUTES["pm-cold-review"].read_only)
-            self.assertFalse(cold_call["allow_subagent"])
+            self.assertFalse(pm_cold_call["allow_subagent"])
             self.assertEqual(pm_call["role_key"], "product-manager")
             self.assertFalse(pm_call["allow_subagent"])
             self.assertIn("Add missing river dock edge case", str(pm_call["prompt_text"]))
             self.assertIn("quality-gates/run_gates.py product-spec art-inventory", str(pm_call["prompt_text"]))
             self.assertIn("do not spawn remediation tasks", str(pm_call["prompt_text"]).lower())
+
+            self.assertEqual(arch_draft_call["role_key"], "software-architect")
+            self.assertFalse(arch_draft_call["allow_subagent"])
+            self.assertEqual(arch_cold_call["role_key"], "architect-cold-review")
+            self.assertTrue(orch_common.ROLE_ROUTES["architect-cold-review"].read_only)
+            self.assertFalse(arch_cold_call["allow_subagent"])
+            self.assertEqual(arch_triage_call["role_key"], "software-architect")
+            self.assertFalse(arch_triage_call["allow_subagent"])
+            self.assertIn("Clarify ARCH-002 file ownership boundary", str(arch_triage_call["prompt_text"]))
+            self.assertIn("triage & implement findings", str(arch_triage_call["prompt_text"]).lower())
             mock_pm_gate.assert_called_once_with(repo, "v0.9.5")
 
     def test_stage_stop_product_manager_also_stops_active_cold_review(self) -> None:
@@ -794,6 +821,50 @@ class TestPipelineAndSpecModelOverrides(unittest.TestCase):
             self.assertEqual(updated["status"], "stopped")
             self.assertEqual(updated["stages"]["PRODUCT-MANAGER"]["status"], "stopped")
             self.assertEqual(updated["stages"]["PM-COLD-REVIEW"]["status"], "stopped")
+
+    def test_stage_stop_software_architect_also_stops_active_cold_review(self) -> None:
+        """Stopping SOFTWARE-ARCHITECT cleanly stops an in-flight ARCHITECT-COLD-REVIEW too."""
+        with tempfile.TemporaryDirectory() as td:
+            repo = Path(td)
+            ver_dir = repo / "Saved" / "Logs" / "orchestrator" / "v0.9.7"
+            active_dir = repo / "Saved" / "Logs" / "orchestrator" / "active"
+            ver_dir.mkdir(parents=True)
+            active_dir.mkdir(parents=True)
+
+            (ver_dir / "pipeline-state.json").write_text(
+                json.dumps(
+                    {
+                        "version": "v0.9.7",
+                        "status": "running",
+                        "runner_pid": 999999,
+                        "stages": {
+                            "SOFTWARE-ARCHITECT": {"status": "running", "pid": None, "pgid": None},
+                            "ARCHITECT-COLD-REVIEW": {"status": "running", "pid": 999997, "pgid": 999997},
+                        },
+                    }
+                ),
+                encoding="utf-8",
+            )
+            (active_dir / "ARCHITECT-COLD-REVIEW.json").write_text(
+                json.dumps({"ticket_id": "ARCHITECT-COLD-REVIEW", "pid": 999997, "pgid": 999997, "run_id": "arch-cold-1"}),
+                encoding="utf-8",
+            )
+
+            args = orch_pipeline.argparse.Namespace(repo_root=repo, version="v0.9.7", stage="SOFTWARE-ARCHITECT")
+            with (
+                mock.patch.object(orch_pipeline, "find_repo_root", return_value=repo),
+                mock.patch.object(orch_pipeline, "_terminate_pgid") as mock_term,
+            ):
+                rc = orch_pipeline.cmd_stage_stop(args)
+
+            self.assertEqual(rc, 0)
+            self.assertGreaterEqual(mock_term.call_count, 1)
+            self.assertFalse((active_dir / "ARCHITECT-COLD-REVIEW.json").exists())
+            self.assertTrue((active_dir / "ARCHITECT-COLD-REVIEW.exit.json").is_file())
+            updated = json.loads((ver_dir / "pipeline-state.json").read_text(encoding="utf-8"))
+            self.assertEqual(updated["status"], "stopped")
+            self.assertEqual(updated["stages"]["SOFTWARE-ARCHITECT"]["status"], "stopped")
+            self.assertEqual(updated["stages"]["ARCHITECT-COLD-REVIEW"]["status"], "stopped")
 
 
 if __name__ == "__main__":
