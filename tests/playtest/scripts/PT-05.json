@@ -31,6 +31,13 @@
       "op": "start_session"
     },
     {
+      "op": "ui_set_graphics_preset",
+      "target": "Epic",
+      "upscaler": "TSR",
+      "renderScale": 100.0,
+      "sharpness": 0.35
+    },
+    {
       "op": "force_clock",
       "year": 1,
       "season": 0,
@@ -46,15 +53,15 @@
     },
     {
       "op": "set_camera_pose",
-      "x": -12950.0,
-      "y": 10440.0,
+      "x": -13020.0,
+      "y": 10500.0,
       "z": 345.0,
-      "yaw": 13.5,
-      "pitch": -4.0
+      "yaw": 0.0,
+      "pitch": -3.0
     },
     {
       "op": "wait_frames",
-      "frames": 18
+      "frames": 30
     },
     {
       "op": "assert_ui",
@@ -86,15 +93,15 @@
     },
     {
       "op": "set_camera_pose",
-      "x": -12830.0,
-      "y": 10440.0,
+      "x": -12440.0,
+      "y": 10460.0,
       "z": 345.0,
-      "yaw": 12.0,
+      "yaw": 172.0,
       "pitch": -4.0
     },
     {
       "op": "wait_frames",
-      "frames": 16
+      "frames": 24
     },
     {
       "op": "capture_screenshot",
@@ -102,11 +109,11 @@
     },
     {
       "op": "set_camera_pose",
-      "x": -12950.0,
-      "y": 10440.0,
+      "x": -13020.0,
+      "y": 10500.0,
       "z": 345.0,
-      "yaw": 13.5,
-      "pitch": -4.0
+      "yaw": 0.0,
+      "pitch": -3.0
     },
     {
       "op": "interact_door"

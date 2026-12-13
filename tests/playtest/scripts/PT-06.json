@@ -29,6 +29,13 @@
       "op": "start_session"
     },
     {
+      "op": "ui_set_graphics_preset",
+      "target": "Epic",
+      "upscaler": "TSR",
+      "renderScale": 100.0,
+      "sharpness": 0.35
+    },
+    {
       "op": "force_clock",
       "year": 1,
       "season": 0,
@@ -104,7 +111,7 @@
     },
     {
       "op": "wait_frames",
-      "frames": 20
+      "frames": 30
     },
     {
       "op": "capture_screenshot",
@@ -112,15 +119,15 @@
     },
     {
       "op": "set_camera_pose",
-      "x": -4020.0,
-      "y": 23140.0,
-      "z": 4575.0,
-      "yaw": -127.1,
-      "pitch": -8.2
+      "x": -3995.0,
+      "y": 22510.0,
+      "z": 4565.0,
+      "yaw": -158.0,
+      "pitch": -7.0
     },
     {
       "op": "wait_frames",
-      "frames": 20
+      "frames": 24
     },
     {
       "op": "capture_screenshot",

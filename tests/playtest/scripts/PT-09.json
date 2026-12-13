@@ -29,6 +29,13 @@
       "op": "start_session"
     },
     {
+      "op": "ui_set_graphics_preset",
+      "target": "Epic",
+      "upscaler": "TSR",
+      "renderScale": 100.0,
+      "sharpness": 0.35
+    },
+    {
       "op": "force_clock",
       "year": 1,
       "season": 0,
@@ -44,15 +51,15 @@
     },
     {
       "op": "set_camera_pose",
-      "x": -8600.0,
-      "y": -4500.0,
-      "z": 720.0,
-      "yaw": -35.0,
-      "pitch": -10.0
+      "x": -8400.0,
+      "y": -4700.0,
+      "z": 680.0,
+      "yaw": -34.0,
+      "pitch": -8.0
     },
     {
       "op": "wait_frames",
-      "frames": 24
+      "frames": 30
     },
     {
       "op": "capture_screenshot",
@@ -73,11 +80,6 @@
       "flag": true
     },
     {
-      "op": "force_weather",
-      "speed": 0,
-      "flag": false
-    },
-    {
       "op": "advance_ticks",
       "ticks": 1200
     },
@@ -90,11 +92,11 @@
       "y": -5050.0,
       "z": 448.0,
       "yaw": -26.9,
-      "pitch": -6.0
+      "pitch": -5.0
     },
     {
       "op": "wait_frames",
-      "frames": 24
+      "frames": 30
     },
     {
       "op": "capture_screenshot",
@@ -115,11 +117,6 @@
       "flag": true
     },
     {
-      "op": "force_weather",
-      "speed": 0,
-      "flag": false
-    },
-    {
       "op": "advance_ticks",
       "ticks": 1800
     },
@@ -134,15 +131,15 @@
     },
     {
       "op": "set_camera_pose",
-      "x": 6890.0,
-      "y": -6450.0,
-      "z": 926.0,
-      "yaw": -33.5,
-      "pitch": 4.0
+      "x": -3600.0,
+      "y": -5200.0,
+      "z": 680.0,
+      "yaw": 38.0,
+      "pitch": -6.0
     },
     {
       "op": "wait_frames",
-      "frames": 24
+      "frames": 30
     },
     {
       "op": "capture_screenshot",

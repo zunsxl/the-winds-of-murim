@@ -71,7 +71,7 @@
     },
     {
       "op": "wait_frames",
-      "frames": 20
+      "frames": 40
     },
     {
       "op": "capture_screenshot",
@@ -79,11 +79,11 @@
     },
     {
       "op": "set_camera_pose",
-      "x": -16300.0,
-      "y": -14800.0,
-      "z": 700.0,
-      "yaw": 105.0,
-      "pitch": -9.0
+      "x": -17000.0,
+      "y": -15000.0,
+      "z": 540.0,
+      "yaw": 80.0,
+      "pitch": -11.0
     },
     {
       "op": "force_clock",
@@ -96,7 +96,7 @@
     },
     {
       "op": "wait_frames",
-      "frames": 18
+      "frames": 40
     },
     {
       "op": "capture_screenshot",
@@ -125,11 +125,6 @@
       "flag": true
     },
     {
-      "op": "force_weather",
-      "speed": 0,
-      "flag": false
-    },
-    {
       "op": "advance_ticks",
       "ticks": 1800
     },
@@ -138,7 +133,7 @@
     },
     {
       "op": "wait_frames",
-      "frames": 20
+      "frames": 40
     },
     {
       "op": "capture_screenshot",
@@ -181,7 +176,10 @@
     },
     {
       "op": "ui_select_settings_tab",
-      "tab": "Display"
+      "tab": "Controls"
+    },
+    {
+      "op": "ui_scroll_controls_end"
     },
     {
       "op": "wait_frames",
@@ -192,6 +190,10 @@
       "width": 3440,
       "height": 1440,
       "output": "PT-13-settings-ultrawide.png"
+    },
+    {
+      "op": "ui_select_settings_tab",
+      "tab": "Camera"
     },
     {
       "op": "set_resolution",
@@ -205,6 +207,10 @@
     {
       "op": "capture_screenshot",
       "output": "PT-13-settings-16x10.png"
+    },
+    {
+      "op": "ui_select_settings_tab",
+      "tab": "Display"
     },
     {
       "op": "set_resolution",
