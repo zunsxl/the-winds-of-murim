@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Deterministic Float32 4-Octave PBR Normal/Horizon-AO/Transmission Packer & UI Stager (v0.1.4 ARCH-004).
+"""Deterministic Float32 4-Octave PBR Packer & UI Stager.
+
+Use --shuangjin for the v0.2.0 city-only build; legacy world builds also
+stage current UI unless --skip-ui is supplied.
 
 Reads Designer-authored 2D sources under ``ArtSource/Concepts_2D/`` and
 deterministically stages contracted deliverables under ``Staging/Textures/``
@@ -429,13 +432,29 @@ CYCLES_BAKED_ATLAS_NAMES: Sequence[str] = (
     "T_Aquatic_Flora",
 )
 
+CITY_UI = {
+    'HUD/T_UI_HudBarFrame.png': (512, 96),
+    'HUD/T_UI_Reticle_Idle.png': (64, 64),
+    'HUD/T_UI_Reticle_Target.png': (64, 64),
+    'HUD/T_UI_InteractPromptFrame.png': (256, 64),
+    'HUD/T_UI_PassTimeDial.png': (256, 256),
+    'Panels/T_UI_CompassRibbonFrame.png': (1024, 64),
+    'Panels/T_UI_CompassTicks.png': (1024, 32),
+    'Panels/T_UI_CompassCenterMark.png': (32, 32),
+}
+RETIRED_UI = (
+    *(f'HUD/T_UI_Icon_Clock_{speed}.png' for speed in ('Pause', 'Normal', 'Fast', 'Fastest')),
+    'HUD/T_UI_Icon_Menu.png', 'Panels/T_UI_CompassBase.png',
+    'Panels/T_UI_CompassNeedle.png', 'Panels/T_UI_Cursor_CameraDrag.png',
+)
+
 UI_PNG_SPECS: Sequence[Tuple[str, Tuple[int, int]]] = (
     # ART-011: Title
     ("Title/T_UI_TitleWordmark.png", (1024, 256)),
     ("Title/T_UI_TitlePanel.png", (512, 512)),
     ("Title/T_UI_PrimaryBtnFrame.png", (512, 128)),
     # ART-012: HUD
-    ("HUD/T_UI_HudBarFrame.png", (1024, 128)),
+    *CITY_UI.items(),
     ("HUD/T_UI_SunMoonDialBg.png", (256, 256)),
     ("HUD/T_UI_SunMoonDialNeedle.png", (256, 256)),
     ("HUD/T_UI_Icon_Season_Spring.png", (128, 128)),
@@ -446,19 +465,11 @@ UI_PNG_SPECS: Sequence[Tuple[str, Tuple[int, int]]] = (
     ("HUD/T_UI_Icon_Weather_Mist.png", (128, 128)),
     ("HUD/T_UI_Icon_Weather_Rain.png", (128, 128)),
     ("HUD/T_UI_Icon_Weather_Snow.png", (128, 128)),
-    ("HUD/T_UI_Icon_Clock_Pause.png", (128, 128)),
-    ("HUD/T_UI_Icon_Clock_Normal.png", (128, 128)),
-    ("HUD/T_UI_Icon_Clock_Fast.png", (128, 128)),
-    ("HUD/T_UI_Icon_Clock_Fastest.png", (128, 128)),
-    ("HUD/T_UI_Icon_Menu.png", (128, 128)),
-    # ART-013: Panels & Cursors
-    ("Panels/T_UI_CompassBase.png", (256, 256)),
-    ("Panels/T_UI_CompassNeedle.png", (256, 256)),
+    # ART-013: retained panels & pointer
     ("Panels/T_UI_ModalFrame.png", (512, 512)),
     ("Panels/T_UI_DividerLine.png", (512, 32)),
     ("Panels/T_UI_KeycapBadge.png", (128, 128)),
     ("Panels/T_UI_Cursor_Default.png", (64, 64)),
-    ("Panels/T_UI_Cursor_CameraDrag.png", (64, 64)),
     # ART-014: Interactive Control States
     ("States/T_UI_State_Idle.png", (256, 128)),
     ("States/T_UI_State_Hover.png", (256, 128)),
@@ -2940,7 +2951,7 @@ def run_packer(
     # 4. UI & Font staging (enabled by default in v0.1.4 per DEC-064 PC-05 Song-dynasty UI & Kaisei Tokumin font)
     if include_ui:
         for rel_ui, size in UI_PNG_SPECS:
-            src_p = art_src / "UI" / rel_ui
+            src_p = _ui_source(art_src, rel_ui)
             dst_p = stg_ui / rel_ui
             _validate_and_copy_png(src_p, dst_p, size, "RGBA", seamless=False)
             if rel_ui == "Panels/T_UI_ModalFrame.png":
@@ -2956,6 +2967,7 @@ def run_packer(
             counts["ui_pngs"] += 1
         print(f"[STAGE] {counts['ui_pngs']} UI PNGs -> Staging/UI/{{Title,HUD,Panels,States}}/")
 
+        _remove_retired_ui(stg_ui)
         staged_fonts = _validate_and_stage_fonts(art_src / "UI" / "Fonts", stg_ui / "Fonts")
         counts["fonts_and_licenses"] = len(staged_fonts)
         print(f"[STAGE] {len(staged_fonts)} font/license files -> Staging/UI/Fonts/: {', '.join(staged_fonts)}")
@@ -2969,6 +2981,115 @@ def run_packer(
         f"ui={counts['ui_pngs']}, fonts+lic={counts['fonts_and_licenses']})."
     )
     return counts
+
+
+def _ui_source(src, rel):
+    return src / 'UI' / ('Shuangjin/' + Path(rel).name if rel in CITY_UI else rel)
+
+
+def _remove_retired_ui(dst):
+    for rel in RETIRED_UI:
+        (dst / rel).unlink(missing_ok=True)
+
+
+# Image-space regions per ArtSource/ART_README.md. Never infer metal from
+# luminance: the hardware atlas includes lacquer and timber behind the pulls.
+def _city_metals(name, height, orm):
+    metal = orm[..., 2]
+    if name == 'T_Door_HardwareTrim':
+        # Raised bronze plates, iron bosses and the two solid stock swatches.
+        y, x = np.ogrid[:2048, :2048]
+        plates = (x < 1024) & (abs(x % 512 - 256) <= 126) & (y >= 118) & (y < 1940)
+        metal[plates & ndimage.binary_fill_holes(height > 135)] = 225
+        bosses = (x - 1280)**2 + (y - 196 - 330 * np.rint((y - 196) / 330))**2 < 94**2
+        metal[bosses] = 213
+        metal[1536:, 1536:1792] = 225
+        metal[1536:, 1792:] = 213
+    elif name == 'T_Arch_SongJoineryTrim':
+        y, x = np.ogrid[:2048, :2048]
+        metal[(x % 256 - 128)**2 + (y - 1280)**2 <= 37**2] = 220
+        metal[1536:] = 225
+    elif name == 'T_Landmark_CenterpieceProps':
+        metal[1024:, 1024:] = 230
+    elif name in ('T_Interior_TextilesCeramics', 'T_Props_StreetDressing'):
+        metal[1536:, 1024:1536] = 225
+        metal[1536:, 1536:] = 213
+    elif name == 'T_Light_LanternFixtures':
+        metal[:512, 512:768] = 225
+        metal[:512, 768:] = 213
+        metal[:256, 704:832] = 0
+    else:
+        return
+    # Preserve cavity variation on rubbed metal, with a lower roughness floor.
+    rough = orm[..., 1]
+    rough[metal > 0] = np.rint(rough[metal > 0] * .65)
+
+
+def _city_triplet(src, dst, rel):
+    name = rel.name.removesuffix('_H.png')
+    size = (1024, 1024) if rel.parent.name == 'Lighting' else (2048, 2048)
+    displacement = rel.parent.name == 'Ground' or name in {
+        'T_Arch_RoofClayTile', 'T_Arch_StoneAshlar', 'T_Arch_PaleShrineStone', 'T_Waterfront_CanalMasonry'}
+    alpha = displacement or name in ('T_Arch_LatticeScreen', 'T_Props_StreetDressing')
+    trim = name == 'T_Arch_SongJoineryTrim'
+    wrap = displacement or name in {'T_Arch_TimberWeathered', 'T_Arch_TimberLacquered',
+                                    'T_Arch_PlasterLimewash', 'T_Waterfront_WharfTimber', 'T_Interior_FurnitureWood'}
+    polished = name in ('T_Interior_FurnitureWood', 'T_Arch_TimberLacquered', 'T_Interior_TextilesCeramics')
+    spec = PbrMaterialSpec(name, str(rel.parent), str(rel.parent), size, 'RGBA' if alpha else 'RGB',
+                           True, True, True, wrap or trim, normal_strength=11 if displacement else 8,
+                           ao_strength=.62, ao_min=.34, rough_min=.34 if polished else .55,
+                           rough_max=.69 if polished else .93)
+    albedo = rel.with_name(name + '_D.png')
+    d = _load_albedo_source(src / albedo, size, spec.albedo_mode)
+    h = _load_height_u8(src / rel, size)
+    if displacement and not np.array_equal(h, d[..., 3]):
+        raise ValueError(f'{name}: mismatched displacement alpha')
+    # Replicate the clamped trim rows beyond the largest Gaussian and AO
+    # footprints; sampling stays periodic along X only.
+    hf = h.astype(np.float32) / 255
+    color = d[..., :3].astype(np.float32) / 255
+    if trim:
+        pad = math.ceil(4 * max(NORMAL_PYRAMID_SIGMAS))
+        hf = np.pad(hf, ((pad, pad), (0, 0)), mode='edge')
+        color = np.pad(color, ((pad, pad), (0, 0), (0, 0)), mode='edge')
+    normal = height_to_directx_normal(hf, spec.normal_strength, spec.seamless)
+    orm = derive_orm(hf, color, spec)
+    if trim:
+        normal, orm = normal[pad:-pad], orm[pad:-pad]
+    _city_metals(name, h, orm)
+    _validate_normal_map(normal, name)
+    if wrap or trim:
+        for arr in (d, normal, orm):
+            (_validate_seamless_lr if trim else _validate_seamless)(arr, name)
+    folder = dst / rel.parent
+    folder.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(src / albedo, dst / albedo)
+    _save_png(normal, folder / (name + '_N.png'), 'RGB')
+    _save_png(orm, folder / (name + '_ORM.png'), 'RGB')
+    return name
+
+
+def pack_shuangjin(root, ui, workers):
+    src, staging = root / 'ArtSource/Concepts_2D', root / 'Staging'
+    dst = staging / 'Textures/Shuangjin'
+    city = src / 'Shuangjin'
+    pairs = sorted(p.relative_to(city) for p in city.glob('*/*_H.png'))
+    if len(pairs) != 25:
+        raise ValueError(f'Expected 25 Shuangjin height pairs, found {len(pairs)}')
+    if ui:
+        for rel, size in UI_PNG_SPECS:
+            if rel.startswith(('HUD/', 'Panels/')):
+                _validate_and_copy_png(_ui_source(src, rel), staging / 'UI' / rel, size, 'RGBA')
+        _remove_retired_ui(staging / 'UI')
+    for mask in ('Vista/T_LanternWard_Glow_MSK.png', 'Lighting/T_Light_LanternEmissive_MSK.png'):
+        _validate_and_copy_png(city / mask, dst / mask, (1024, 1024), 'RGB')
+    flame = 'T_VFX_FlameFlipbook_D.png'
+    _validate_and_copy_png(src / 'VFX' / flame, dst / 'Lighting' / flame, (512, 512), 'RGBA')
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        jobs = [pool.submit(_city_triplet, city, dst, p) for p in pairs]
+        for job in as_completed(jobs):
+            print('[PBR]', job.result(), flush=True)
+    print('[DONE] Shuangjin: 25 triplets, 2 masks, 1 flame flipbook; UI:', 'staged' if ui else 'skipped')
 
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
@@ -3020,7 +3141,13 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         action="store_true",
         help="Skip PBR specs whose SHA-256 input fingerprint is unchanged and outputs exist.",
     )
+    parser.add_argument('--shuangjin', action='store_true', help='Pack only v0.2.0 city maps and HUD/panels.')
     args = parser.parse_args(argv)
+    if args.shuangjin:
+        if args.only_names or args.incremental or args.write_previews:
+            parser.error('Shuangjin builds always pack the complete city without legacy previews')
+        pack_shuangjin(args.repo_root.resolve(), not args.skip_ui, args.workers)
+        return 0
     run_packer(
         args.repo_root.resolve(),
         include_ui=(not args.skip_ui),

@@ -5,7 +5,7 @@
 
 /**
  * Deterministic transcendental-free math helpers for MurimCore.
- * Uses algebraic smoothstep, rational damping, and a 256-entry sine LUT.
+ * Uses algebraic smoothstep, rational damping, minimax arctan, and a 256-entry sine LUT.
  */
 namespace MurimCoreMath
 {
@@ -23,6 +23,8 @@ namespace MurimCoreMath
 	MURIMCORE_API double LutCosNormalized(double Turns01);
 	MURIMCORE_API double LutSinDeg(double AngleDeg);
 	MURIMCORE_API double LutCosDeg(double AngleDeg);
+	MURIMCORE_API double Atan2Deg(double Y, double X);
+	MURIMCORE_API void DirectionToYawPitchDeg(const FMurimVec3& Dir, double& OutYawDeg, double& OutPitchDeg);
 	MURIMCORE_API FMurimVec2 Normalize2D(double X, double Y, double FallbackX = 1.0, double FallbackY = 0.0);
 	MURIMCORE_API FMurimVec3 Normalize3D(double X, double Y, double Z, double FallbackZ = 1.0);
 }

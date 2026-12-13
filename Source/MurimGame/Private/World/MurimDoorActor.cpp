@@ -1,0 +1,434 @@
+#include "World/MurimDoorActor.h"
+#include "Camera/MurimGhostCamera.h"
+#include "Components/BoxComponent.h"
+#include "Components/SceneComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Core/MurimCollisionChannels.h"
+#include "Core/MurimConfigFileLoader.h"
+#include "Engine/World.h"
+#include "World/MurimDoorRegistrySubsystem.h"
+
+namespace
+{
+struct FDoorBoxBoundsSpec
+{
+	FVector Extent;
+	FVector RelativeLocation;
+	bool bCollisionActive = true;
+};
+
+void ConfigureDoorLeafBox(UBoxComponent* Box, const FDoorBoxBoundsSpec& Spec)
+{
+	if (!Box)
+	{
+		return;
+	}
+	Box->SetBoxExtent(Spec.Extent);
+	Box->SetRelativeLocation(Spec.RelativeLocation);
+	Box->SetCollisionEnabled(Spec.bCollisionActive ? ECollisionEnabled::QueryAndPhysics
+	                                               : ECollisionEnabled::NoCollision);
+}
+
+struct FSecondaryLeafLayoutParams
+{
+	USceneComponent* Pivot = nullptr;
+	UStaticMeshComponent* Mesh = nullptr;
+	UBoxComponent* CollisionBox = nullptr;
+	double SpanCm = 0.0;
+	bool bPaired = false;
+	bool bHasStaticMesh = false;
+};
+
+void ConfigureSecondaryLeafPair(const FSecondaryLeafLayoutParams& Params, const FDoorBoxBoundsSpec& BoxSpec)
+{
+	if (Params.Pivot)
+	{
+		Params.Pivot->SetVisibility(Params.bPaired, true);
+		Params.Pivot->SetRelativeLocation(Params.bPaired ? FVector(Params.SpanCm, 0.0, 0.0) : FVector::ZeroVector);
+		// ART-024: positive-scale (1,1,1) paired leaf rotated 180 deg yaw at opposite jamb (never negative scale).
+		Params.Pivot->SetRelativeRotation(Params.bPaired ? FRotator(0.0, 180.0, 0.0) : FRotator::ZeroRotator);
+	}
+	if (Params.Mesh)
+	{
+		Params.Mesh->SetRelativeScale3D(FVector(1.0, 1.0, 1.0));
+		Params.Mesh->SetVisibility(Params.bPaired);
+		Params.Mesh->SetCollisionEnabled((Params.bPaired && Params.bHasStaticMesh) ? ECollisionEnabled::QueryAndPhysics
+		                                                                           : ECollisionEnabled::NoCollision);
+	}
+	ConfigureDoorLeafBox(Params.CollisionBox, BoxSpec);
+}
+
+const TMap<FString, FMurimDoorInstanceSpec>& GetCachedShuangjinDoorSpecs()
+{
+	static TMap<FString, FMurimDoorInstanceSpec> CachedSpecs;
+	static bool bLoaded = false;
+	if (!bLoaded)
+	{
+		bLoaded = true;
+		TArray<FMurimDoorInstanceSpec> Specs;
+		UMurimConfigFileLoader::LoadShuangjinDoorsConfig(Specs);
+		CachedSpecs.Reserve(Specs.Num());
+		for (const FMurimDoorInstanceSpec& Spec : Specs)
+		{
+			if (!Spec.DoorId.IsEmpty())
+			{
+				CachedSpecs.Add(Spec.DoorId, Spec);
+			}
+		}
+	}
+	return CachedSpecs;
+}
+
+bool TryParseVariantTag(const AActor* Actor, EMurimDoorVariant& OutVariant)
+{
+	if (!Actor)
+	{
+		return false;
+	}
+	static const TPair<FName, EMurimDoorVariant> TagVariants[] = {
+	    {FName(TEXT("SingleHinged")), EMurimDoorVariant::SingleHinged},
+	    {FName(TEXT("DoubleHinged")), EMurimDoorVariant::DoubleHinged},
+	    {FName(TEXT("SlidingLattice")), EMurimDoorVariant::SlidingLattice},
+	    {FName(TEXT("CourtyardGate")), EMurimDoorVariant::CourtyardGate},
+	};
+	for (const TPair<FName, EMurimDoorVariant>& Entry : TagVariants)
+	{
+		if (Actor->ActorHasTag(Entry.Key))
+		{
+			OutVariant = Entry.Value;
+			return true;
+		}
+	}
+	return false;
+}
+} // namespace
+
+AMurimDoorActor::AMurimDoorActor()
+{
+	PrimaryActorTick.bCanEverTick = false;
+
+	DoorRoot = CreateDefaultSubobject<USceneComponent>(TEXT("DoorRoot"));
+	RootComponent = DoorRoot;
+
+	PrimaryLeafPivot = CreateDefaultSubobject<USceneComponent>(TEXT("PrimaryLeafPivot"));
+	PrimaryLeafPivot->SetupAttachment(DoorRoot);
+
+	PrimaryLeafMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("PrimaryLeafMesh"));
+	PrimaryLeafMesh->SetupAttachment(PrimaryLeafPivot);
+	PrimaryLeafMesh->SetRelativeScale3D(FVector(1.0, 1.0, 1.0));
+	PrimaryLeafMesh->SetCollisionProfileName(MurimCollisionProfiles::GetDoorLeafProfileName());
+
+	PrimaryLeafCollisionBox = CreateDefaultSubobject<UBoxComponent>(TEXT("PrimaryLeafCollisionBox"));
+	PrimaryLeafCollisionBox->SetupAttachment(PrimaryLeafPivot);
+	PrimaryLeafCollisionBox->SetCollisionProfileName(MurimCollisionProfiles::GetDoorLeafProfileName());
+	PrimaryLeafCollisionBox->SetHiddenInGame(true);
+
+	SecondaryLeafPivot = CreateDefaultSubobject<USceneComponent>(TEXT("SecondaryLeafPivot"));
+	SecondaryLeafPivot->SetupAttachment(DoorRoot);
+
+	SecondaryLeafMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("SecondaryLeafMesh"));
+	SecondaryLeafMesh->SetupAttachment(SecondaryLeafPivot);
+	SecondaryLeafMesh->SetRelativeScale3D(FVector(1.0, 1.0, 1.0));
+	SecondaryLeafMesh->SetCollisionProfileName(MurimCollisionProfiles::GetDoorLeafProfileName());
+
+	SecondaryLeafCollisionBox = CreateDefaultSubobject<UBoxComponent>(TEXT("SecondaryLeafCollisionBox"));
+	SecondaryLeafCollisionBox->SetupAttachment(SecondaryLeafPivot);
+	SecondaryLeafCollisionBox->SetCollisionProfileName(MurimCollisionProfiles::GetDoorLeafProfileName());
+	SecondaryLeafCollisionBox->SetHiddenInGame(true);
+
+	InteractHitBox = CreateDefaultSubobject<UBoxComponent>(TEXT("InteractHitBox"));
+	InteractHitBox->SetupAttachment(DoorRoot);
+	InteractHitBox->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+	InteractHitBox->SetCollisionObjectType(ECC_WorldDynamic);
+	InteractHitBox->SetCollisionResponseToAllChannels(ECR_Ignore);
+	InteractHitBox->SetCollisionResponseToChannel(ECC_MurimInteractable, ECR_Block);
+	InteractHitBox->SetGenerateOverlapEvents(false);
+	InteractHitBox->SetHiddenInGame(true);
+
+	ClearanceZone = CreateDefaultSubobject<UBoxComponent>(TEXT("ClearanceZone"));
+	ClearanceZone->SetupAttachment(DoorRoot);
+	ClearanceZone->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+	ClearanceZone->SetCollisionObjectType(ECC_WorldDynamic);
+	ClearanceZone->SetCollisionResponseToAllChannels(ECR_Ignore);
+	ClearanceZone->SetGenerateOverlapEvents(false);
+	ClearanceZone->SetHiddenInGame(true);
+
+	ConfigureGeometryLayout();
+}
+
+void AMurimDoorActor::BeginPlay()
+{
+	Super::BeginPlay();
+	ResolveVariantFromMetadata();
+	DoorModel.Configure(DoorVariant, DoorConfig);
+	DoorModel.ResetToClosed();
+	ConfigureGeometryLayout();
+	ApplyLeafTransforms();
+
+	if (UWorld* World = GetWorld())
+	{
+		if (UMurimDoorRegistrySubsystem* Registry = World->GetSubsystem<UMurimDoorRegistrySubsystem>())
+		{
+			Registry->RegisterDoor(this);
+		}
+	}
+}
+
+void AMurimDoorActor::ResolveVariantFromMetadata()
+{
+	const FMurimDoorInstanceSpec* Spec =
+	    !DoorId.IsEmpty() ? GetCachedShuangjinDoorSpecs().Find(DoorId) : nullptr;
+	if (Spec)
+	{
+		DoorVariant = Spec->Variant;
+		if (ClearOpeningCm <= 0.0 && Spec->ClearOpeningCm > 0.0)
+		{
+			ClearOpeningCm = Spec->ClearOpeningCm;
+		}
+		HingeSign = (Spec->HingeSign < 0) ? -1 : 1;
+	}
+	else
+	{
+		EMurimDoorVariant TagVariant = DoorVariant;
+		if (TryParseVariantTag(this, TagVariant))
+		{
+			DoorVariant = TagVariant;
+		}
+	}
+
+	const bool bPaired =
+	    (DoorVariant == EMurimDoorVariant::DoubleHinged || DoorVariant == EMurimDoorVariant::CourtyardGate);
+	if (bPaired && PrimaryLeafMesh && SecondaryLeafMesh && PrimaryLeafMesh->GetStaticMesh() != nullptr &&
+	    SecondaryLeafMesh->GetStaticMesh() == nullptr)
+	{
+		SecondaryLeafMesh->SetStaticMesh(PrimaryLeafMesh->GetStaticMesh());
+		SecondaryLeafMesh->SetRelativeScale3D(FVector(1.0, 1.0, 1.0));
+	}
+}
+
+void AMurimDoorActor::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	if (UWorld* World = GetWorld())
+	{
+		if (UMurimDoorRegistrySubsystem* Registry = World->GetSubsystem<UMurimDoorRegistrySubsystem>())
+		{
+			Registry->UnregisterDoor(this);
+		}
+	}
+	Super::EndPlay(EndPlayReason);
+}
+
+void AMurimDoorActor::InitializeFromSpec(const FMurimDoorInstanceSpec& Spec, const FMurimDoorConfig& InDoorConfig)
+{
+	DoorId = Spec.DoorId;
+	BuildingId = Spec.BuildingId;
+	DoorVariant = Spec.Variant;
+	ClearOpeningCm = Spec.ClearOpeningCm > 0.0 ? Spec.ClearOpeningCm : 170.0;
+	HingeSign = (Spec.HingeSign < 0) ? -1 : 1;
+	DoorConfig = InDoorConfig;
+
+	SetActorLocationAndRotation(Spec.LocationCm, FRotator(0.0, Spec.YawDeg, 0.0));
+	DoorModel.Configure(DoorVariant, DoorConfig);
+	DoorModel.SetTargetState(Spec.InitialState);
+	if (Spec.InitialState == EMurimDoorTargetState::Closed)
+	{
+		DoorModel.ResetToClosed();
+	}
+	ConfigureGeometryLayout();
+	ApplyLeafTransforms();
+}
+
+void AMurimDoorActor::AssignLeafStaticMesh(UStaticMesh* LeafMesh)
+{
+	const bool bHasMesh = (LeafMesh != nullptr);
+	if (PrimaryLeafMesh)
+	{
+		PrimaryLeafMesh->SetStaticMesh(LeafMesh);
+		PrimaryLeafMesh->SetRelativeScale3D(FVector(1.0, 1.0, 1.0));
+		PrimaryLeafMesh->SetCollisionEnabled(bHasMesh ? ECollisionEnabled::QueryAndPhysics
+		                                              : ECollisionEnabled::NoCollision);
+	}
+	if (PrimaryLeafCollisionBox)
+	{
+		PrimaryLeafCollisionBox->SetCollisionEnabled(bHasMesh ? ECollisionEnabled::NoCollision
+		                                                      : ECollisionEnabled::QueryAndPhysics);
+	}
+
+	const bool bPaired =
+	    (DoorVariant == EMurimDoorVariant::DoubleHinged || DoorVariant == EMurimDoorVariant::CourtyardGate);
+	if (SecondaryLeafMesh)
+	{
+		SecondaryLeafMesh->SetStaticMesh(bPaired ? LeafMesh : nullptr);
+		SecondaryLeafMesh->SetRelativeScale3D(FVector(1.0, 1.0, 1.0));
+		SecondaryLeafMesh->SetCollisionEnabled((bPaired && bHasMesh) ? ECollisionEnabled::QueryAndPhysics
+		                                                             : ECollisionEnabled::NoCollision);
+	}
+	if (SecondaryLeafCollisionBox)
+	{
+		SecondaryLeafCollisionBox->SetCollisionEnabled((bPaired && !bHasMesh) ? ECollisionEnabled::QueryAndPhysics
+		                                                                      : ECollisionEnabled::NoCollision);
+	}
+}
+
+void AMurimDoorActor::ConfigureGeometryLayout()
+{
+	const int32 VariantIdx = FMath::Clamp(static_cast<int32>(DoorVariant), 0, 3);
+	const FMurimDoorVariantConfig& VCfg = DoorConfig.Variants[VariantIdx];
+	const double SpanCm = ClearOpeningCm > 0.0 ? ClearOpeningCm : VCfg.ClearWidthCm;
+	const double HeightCm = VCfg.ClearHeightCm > 0.0 ? VCfg.ClearHeightCm : 255.0;
+	const bool bPaired =
+	    (DoorVariant == EMurimDoorVariant::DoubleHinged || DoorVariant == EMurimDoorVariant::CourtyardGate);
+	const bool bHasStaticMesh = (PrimaryLeafMesh && PrimaryLeafMesh->GetStaticMesh() != nullptr);
+	const double LeafWidthCm = bPaired ? (SpanCm * 0.5) : SpanCm;
+	constexpr double HalfThicknessCm = 6.0;
+
+	if (PrimaryLeafPivot)
+	{
+		PrimaryLeafPivot->SetRelativeLocation(FVector::ZeroVector);
+		PrimaryLeafPivot->SetRelativeRotation(FRotator::ZeroRotator);
+	}
+	const bool bSliding = (DoorVariant == EMurimDoorVariant::SlidingLattice);
+	const double SlideDistCm = bSliding ? (VCfg.SlideDistanceCm * static_cast<double>(HingeSign)) : 0.0;
+	const double PrimaryBoxCenterX = bSliding ? 0.0 : (LeafWidthCm * 0.5);
+	const FVector LeafExtent(LeafWidthCm * 0.5, HalfThicknessCm, HeightCm * 0.5);
+	ConfigureDoorLeafBox(PrimaryLeafCollisionBox,
+	                     FDoorBoxBoundsSpec{LeafExtent, FVector(PrimaryBoxCenterX, 0.0, HeightCm * 0.5), !bHasStaticMesh});
+	ConfigureSecondaryLeafPair(
+	    FSecondaryLeafLayoutParams{SecondaryLeafPivot, SecondaryLeafMesh, SecondaryLeafCollisionBox, SpanCm, bPaired,
+	                               bHasStaticMesh},
+	    FDoorBoxBoundsSpec{LeafExtent, FVector(LeafWidthCm * 0.5, 0.0, HeightCm * 0.5), bPaired && !bHasStaticMesh});
+
+	const double CenterX = bSliding ? 0.0 : (SpanCm * 0.5);
+	if (InteractHitBox)
+	{
+		InteractHitBox->SetBoxExtent(FVector(SpanCm * 0.5, 28.0, HeightCm * 0.5));
+		InteractHitBox->SetRelativeLocation(FVector(CenterX, 0.0, HeightCm * 0.5));
+	}
+	if (ClearanceZone)
+	{
+		// Cover full 105-deg swing arc (+27% leaf width past jamb X, LeafWidth + 6 cm in Y) and full lateral slide travel.
+		const double ClearanceCenterX = CenterX + SlideDistCm * 0.5;
+		const double ClearanceXHalfCm = (SpanCm + FMath::Abs(SlideDistCm)) * 0.5 + (bSliding ? 0.0 : (LeafWidthCm * 0.27));
+		const double ClearanceYHalfCm = bSliding ? 35.0 : FMath::Max(75.0, LeafWidthCm + 6.0);
+		ClearanceZone->SetBoxExtent(FVector(ClearanceXHalfCm, ClearanceYHalfCm, HeightCm * 0.5));
+		ClearanceZone->SetRelativeLocation(FVector(ClearanceCenterX, 0.0, HeightCm * 0.5));
+	}
+}
+
+void AMurimDoorActor::ToggleDoor(AMurimGhostCamera* RequestingCamera)
+{
+	DoorModel.Toggle();
+	bNudgeAttemptedThisClose = false;
+	if (DoorModel.GetTargetState() == EMurimDoorTargetState::Closed && RequestingCamera)
+	{
+		TryNudgeCameraClearOnClose(RequestingCamera, RequestingCamera->GetCameraConfig().DoorNudgeMarginCm);
+	}
+}
+
+void AMurimDoorActor::ResetDoorToClosed()
+{
+	DoorModel.ResetToClosed();
+	bNudgeAttemptedThisClose = false;
+	ApplyLeafTransforms();
+}
+
+void AMurimDoorActor::StepDoor(float DeltaSeconds, bool bPaused, AMurimGhostCamera* ActiveCamera,
+                               double DoorNudgeMarginCm)
+{
+	if (bPaused || !DoorModel.IsMoving())
+	{
+		return;
+	}
+
+	if (DoorModel.GetTargetState() == EMurimDoorTargetState::Closed && ActiveCamera && !bNudgeAttemptedThisClose)
+	{
+		TryNudgeCameraClearOnClose(ActiveCamera, DoorNudgeMarginCm);
+	}
+
+	DoorModel.Step(DeltaSeconds, false);
+	ApplyLeafTransforms();
+}
+
+void AMurimDoorActor::ApplyLeafTransforms()
+{
+	const bool bPaired =
+	    (DoorVariant == EMurimDoorVariant::DoubleHinged || DoorVariant == EMurimDoorVariant::CourtyardGate);
+
+	if (DoorVariant == EMurimDoorVariant::SlidingLattice)
+	{
+		const double SlideCm = DoorModel.GetCurrentSlideOffsetCm() * static_cast<double>(HingeSign);
+		if (PrimaryLeafPivot)
+		{
+			PrimaryLeafPivot->SetRelativeLocation(FVector(SlideCm, 0.0, 0.0));
+			PrimaryLeafPivot->SetRelativeRotation(FRotator::ZeroRotator);
+		}
+		return;
+	}
+
+	const double YawOffsetDeg = DoorModel.GetCurrentYawOffsetDeg() * static_cast<double>(HingeSign);
+	if (PrimaryLeafPivot)
+	{
+		PrimaryLeafPivot->SetRelativeLocation(FVector::ZeroVector);
+		PrimaryLeafPivot->SetRelativeRotation(FRotator(0.0, YawOffsetDeg, 0.0));
+	}
+	if (bPaired && SecondaryLeafPivot)
+	{
+		const int32 VariantIdx = FMath::Clamp(static_cast<int32>(DoorVariant), 0, 3);
+		const double SpanCm = ClearOpeningCm > 0.0 ? ClearOpeningCm : DoorConfig.Variants[VariantIdx].ClearWidthCm;
+		SecondaryLeafPivot->SetRelativeLocation(FVector(SpanCm, 0.0, 0.0));
+		SecondaryLeafPivot->SetRelativeRotation(FRotator(0.0, 180.0 - YawOffsetDeg, 0.0));
+	}
+}
+
+void AMurimDoorActor::TryNudgeCameraClearOnClose(AMurimGhostCamera* ActiveCamera, double DoorNudgeMarginCm)
+{
+	if (!ActiveCamera || !ClearanceZone)
+	{
+		return;
+	}
+
+	const FVector CamPos = ActiveCamera->GetActorLocation();
+	const FTransform ZoneXform = ClearanceZone->GetComponentTransform();
+	const FVector LocalCam = ZoneXform.InverseTransformPosition(CamPos);
+	const FVector HalfExtent = ClearanceZone->GetUnscaledBoxExtent();
+	const double SphereRadiusCm = ActiveCamera->GetCameraConfig().CollisionSphereRadiusCm;
+	const double PadY = SphereRadiusCm + DoorNudgeMarginCm;
+
+	// Threshold corridor slab around the closed door plane (Local Y within +/- PadY)
+	const bool bInsideSpanX = FMath::Abs(LocalCam.X) <= (HalfExtent.X + SphereRadiusCm);
+	const bool bInsideSlabY = FMath::Abs(LocalCam.Y) < PadY;
+	const bool bInsideHeightZ = FMath::Abs(LocalCam.Z) <= (HalfExtent.Z + SphereRadiusCm);
+	if (!bInsideSpanX || !bInsideSlabY || !bInsideHeightZ)
+	{
+		return;
+	}
+
+	bNudgeAttemptedThisClose = true;
+	const double PushDirSign = (LocalCam.Y >= 0.0) ? 1.0 : -1.0;
+	const FVector DoorForwardOutY = ZoneXform.GetUnitAxis(EAxis::Y) * PushDirSign;
+	const FVector DoorLateralX = ZoneXform.GetUnitAxis(EAxis::X);
+	const double NeededDistance = (PadY - FMath::Abs(LocalCam.Y)) + 2.0;
+
+	// Ignore our own closing leaves while sweeping the camera clear of the threshold; walls/frames still block.
+	UPrimitiveComponent* LeafPrimitives[] = {
+	    PrimaryLeafMesh, SecondaryLeafMesh, PrimaryLeafCollisionBox, SecondaryLeafCollisionBox};
+	ECollisionResponse PrevResponses[UE_ARRAY_COUNT(LeafPrimitives)] = {};
+	for (int32 Idx = 0; Idx < UE_ARRAY_COUNT(LeafPrimitives); ++Idx)
+	{
+		if (LeafPrimitives[Idx])
+		{
+			PrevResponses[Idx] = LeafPrimitives[Idx]->GetCollisionResponseToChannel(ECC_MurimGhostCamera);
+			LeafPrimitives[Idx]->SetCollisionResponseToChannel(ECC_MurimGhostCamera, ECR_Overlap);
+		}
+	}
+
+	ActiveCamera->NudgeClearOfClosingDoor(DoorForwardOutY, DoorLateralX, NeededDistance);
+
+	for (int32 Idx = 0; Idx < UE_ARRAY_COUNT(LeafPrimitives); ++Idx)
+	{
+		if (LeafPrimitives[Idx])
+		{
+			LeafPrimitives[Idx]->SetCollisionResponseToChannel(ECC_MurimGhostCamera, PrevResponses[Idx]);
+		}
+	}
+}

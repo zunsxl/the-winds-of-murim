@@ -5,14 +5,15 @@
 #include "GameFramework/GameModeBase.h"
 #include "MurimGameMode.generated.h"
 
-class AMurimCameraRig;
+class AMurimGhostCamera;
 
 DECLARE_MULTICAST_DELEGATE_OneParam(FOnMurimSessionStateChanged, EMurimGameSessionState);
 DECLARE_MULTICAST_DELEGATE_OneParam(FOnMurimHudVisibilityChanged, bool);
 DECLARE_MULTICAST_DELEGATE(FOnMurimQuitRequested);
+DECLARE_MULTICAST_DELEGATE_TwoParams(FOnMurimPassTimeFadeRequested, EMurimPassTimePreset, int32);
 
 /**
- * Primary GameMode orchestrating Title Screen -> Start -> Live Valley -> Pause/Settings -> Return to Title -> Quit.
+ * Primary GameMode orchestrating Title Screen -> Start -> Live City -> Pause/Settings/PassTime -> Return to Title -> Quit.
  */
 UCLASS()
 class MURIMGAME_API AMurimGameMode : public AGameModeBase
@@ -30,9 +31,14 @@ public:
 	void ReturnToTitle();
 	void OpenPauseMenu();
 	void ClosePauseMenu();
+	void OpenPassTimeModal();
+	void ClosePassTimeModal();
+	void RequestPassTimeJump(EMurimPassTimePreset Preset, int32 CustomHours = 1);
+	void CommitPassTimeJump(EMurimPassTimePreset Preset, int32 CustomHours = 1);
 	void OpenSettingsModal(EMurimModalCaller Caller);
 	void CloseSettingsModal();
 	void HandleEscapePressed();
+	void HandlePassTimeTogglePressed();
 
 	void SetHudHidden(bool bInHidden);
 	void ToggleHudVisibility();
@@ -42,17 +48,20 @@ public:
 	EMurimModalCaller GetSettingsCaller() const { return SettingsCaller; }
 	bool IsHudHidden() const { return bHudHidden; }
 	bool WasQuitRequested() const { return bQuitRequested; }
-	AMurimCameraRig* GetCameraRig() const { return CachedCameraRig.Get(); }
+	AMurimGhostCamera* GetGhostCamera() const { return CachedGhostCamera.Get(); }
 
 	FOnMurimSessionStateChanged& OnSessionStateChanged() { return SessionStateChangedDelegate; }
 	FOnMurimHudVisibilityChanged& OnHudVisibilityChanged() { return HudVisibilityChangedDelegate; }
 	FOnMurimQuitRequested& OnQuitRequested() { return QuitRequestedDelegate; }
+	FOnMurimPassTimeFadeRequested& OnPassTimeFadeRequested() { return PassTimeFadeRequestedDelegate; }
 
 private:
-	AMurimCameraRig* EnsureCameraRig();
+	AMurimGhostCamera* EnsureGhostCamera();
+	void OpenPausedModal(EMurimGameSessionState ModalState);
+	void ClosePausedModal(EMurimGameSessionState ExpectedState);
 	void TransitionSessionState(EMurimGameSessionState NewState);
 
-	TWeakObjectPtr<AMurimCameraRig> CachedCameraRig;
+	TWeakObjectPtr<AMurimGhostCamera> CachedGhostCamera;
 	EMurimGameSessionState SessionState = EMurimGameSessionState::TitleScreen;
 	EMurimModalCaller SettingsCaller = EMurimModalCaller::None;
 	bool bHudHidden = false;
@@ -61,4 +70,5 @@ private:
 	FOnMurimSessionStateChanged SessionStateChangedDelegate;
 	FOnMurimHudVisibilityChanged HudVisibilityChangedDelegate;
 	FOnMurimQuitRequested QuitRequestedDelegate;
+	FOnMurimPassTimeFadeRequested PassTimeFadeRequestedDelegate;
 };

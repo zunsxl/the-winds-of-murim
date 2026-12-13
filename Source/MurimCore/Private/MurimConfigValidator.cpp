@@ -30,6 +30,17 @@ bool RequireFiniteRange(double Value, double MinVal, double MaxVal, const TCHAR*
 	return true;
 }
 
+bool RequireVec3Finite(const FMurimVec3& V, const TCHAR* FieldName, FMurimConfigValidationResult& Out)
+{
+	if (!MurimCoreMath::IsFiniteDouble(V.X) || !MurimCoreMath::IsFiniteDouble(V.Y) ||
+	    !MurimCoreMath::IsFiniteDouble(V.Z))
+	{
+		FailWithWarning(Out, FieldName);
+		return false;
+	}
+	return true;
+}
+
 bool RequireColorFiniteAndUnit(const FMurimLinearColor& Color, const TCHAR* Name, FMurimConfigValidationResult& Out)
 {
 	if (!MurimCoreMath::IsFiniteColor(Color))
@@ -43,84 +54,6 @@ bool RequireColorFiniteAndUnit(const FMurimLinearColor& Color, const TCHAR* Name
 		return false;
 	}
 	return true;
-}
-
-void ValidateCameraZoomAndPitch(const FMurimCameraConfig& C, FMurimConfigValidationResult& Out)
-{
-	RequireFiniteRange(C.MinZoomCm, 100.0, 50000.0, TEXT("CameraConfig.MinZoomCm"), Out);
-	RequireFiniteRange(C.MaxZoomCm, C.MinZoomCm + 100.0, 200000.0, TEXT("CameraConfig.MaxZoomCm"), Out);
-	RequireFiniteRange(C.HomeZoomCm, C.MinZoomCm, C.MaxZoomCm, TEXT("CameraConfig.HomeZoomCm"), Out);
-	RequireFiniteRange(C.WheelZoomFactor, 0.01, 0.80, TEXT("CameraConfig.WheelZoomFactor"), Out);
-	RequireFiniteRange(C.WheelZoomBaseStepCm, 1.0, 10000.0, TEXT("CameraConfig.WheelZoomBaseStepCm"), Out);
-	RequireFiniteRange(C.ZoomSettleTauSec, 0.005, 5.0, TEXT("CameraConfig.ZoomSettleTauSec"), Out);
-	RequireFiniteRange(C.HardPitchMinDeg, -89.0, -10.0, TEXT("CameraConfig.HardPitchMinDeg"), Out);
-	RequireFiniteRange(C.HardPitchMaxDeg, C.HardPitchMinDeg + 5.0, -5.0, TEXT("CameraConfig.HardPitchMaxDeg"), Out);
-	RequireFiniteRange(C.BasePitchSteepDeg, C.HardPitchMinDeg, C.HardPitchMaxDeg,
-	                   TEXT("CameraConfig.BasePitchSteepDeg"), Out);
-	RequireFiniteRange(C.BasePitchShallowDeg, C.BasePitchSteepDeg, C.HardPitchMaxDeg,
-	                   TEXT("CameraConfig.BasePitchShallowDeg"), Out);
-}
-
-void ValidateCameraControls(const FMurimCameraConfig& C, FMurimConfigValidationResult& Out)
-{
-	RequireFiniteRange(C.ManualPitchRateDegPerSec, 1.0, 360.0, TEXT("CameraConfig.ManualPitchRateDegPerSec"), Out);
-	RequireFiniteRange(C.MmbPitchDegPerPx, 0.01, 5.0, TEXT("CameraConfig.MmbPitchDegPerPx"), Out);
-	RequireFiniteRange(C.WheelPitchDecayPerNotch, 0.05, 0.99, TEXT("CameraConfig.WheelPitchDecayPerNotch"), Out);
-	RequireFiniteRange(C.PanBaseSpeedCmPerSec, 50.0, 50000.0, TEXT("CameraConfig.PanBaseSpeedCmPerSec"), Out);
-	RequireFiniteRange(C.PanZoomSpeedRangeCmPerSec, 0.0, 100000.0, TEXT("CameraConfig.PanZoomSpeedRangeCmPerSec"), Out);
-	RequireFiniteRange(C.ShiftBoostMultiplier, 1.0, 10.0, TEXT("CameraConfig.ShiftBoostMultiplier"), Out);
-	RequireFiniteRange(C.EdgePanTriggerBandPx, 1.0, 200.0, TEXT("CameraConfig.EdgePanTriggerBandPx"), Out);
-	RequireFiniteRange(C.RmbDragMaxStepCmPerFrame, 100.0, 50000.0, TEXT("CameraConfig.RmbDragMaxStepCmPerFrame"), Out);
-	RequireFiniteRange(C.YawKeyRateDegPerSec, 1.0, 360.0, TEXT("CameraConfig.YawKeyRateDegPerSec"), Out);
-	RequireFiniteRange(C.MmbYawDegPerPx, 0.01, 5.0, TEXT("CameraConfig.MmbYawDegPerPx"), Out);
-}
-
-void ValidateCameraFollowAndOrbit(const FMurimCameraConfig& C, FMurimConfigValidationResult& Out)
-{
-	RequireFiniteRange(C.TerrainFollowTauSec, 0.005, 5.0, TEXT("CameraConfig.TerrainFollowTauSec"), Out);
-	RequireFiniteRange(C.EyeSafetyProbeOffsetCm, 10.0, 5000.0, TEXT("CameraConfig.EyeSafetyProbeOffsetCm"), Out);
-	RequireFiniteRange(C.MinEyeClearanceCm, 50.0, 5000.0, TEXT("CameraConfig.MinEyeClearanceCm"), Out);
-	RequireFiniteRange(C.HomeFocusXCm, -1000000.0, 1000000.0, TEXT("CameraConfig.HomeFocusXCm"), Out);
-	RequireFiniteRange(C.HomeFocusYCm, -1000000.0, 1000000.0, TEXT("CameraConfig.HomeFocusYCm"), Out);
-	RequireFiniteRange(C.HomeYawDeg, -360.0, 360.0, TEXT("CameraConfig.HomeYawDeg"), Out);
-	RequireFiniteRange(C.HomeTransitionDurationSec, 0.05, 10.0, TEXT("CameraConfig.HomeTransitionDurationSec"), Out);
-	RequireFiniteRange(C.NorthResetDurationSec, 0.05, 10.0, TEXT("CameraConfig.NorthResetDurationSec"), Out);
-	RequireFiniteRange(C.MinSensitivity, 0.05, 5.0, TEXT("CameraConfig.MinSensitivity"), Out);
-	RequireFiniteRange(C.MaxSensitivity, C.MinSensitivity, 10.0, TEXT("CameraConfig.MaxSensitivity"), Out);
-	RequireFiniteRange(C.DefaultSensitivity, C.MinSensitivity, C.MaxSensitivity,
-	                   TEXT("CameraConfig.DefaultSensitivity"), Out);
-	RequireFiniteRange(C.MaxFrameDtSec, 0.01, 1.0, TEXT("CameraConfig.MaxFrameDtSec"), Out);
-	RequireFiniteRange(C.TitleOrbitCenterXCm, -1000000.0, 1000000.0, TEXT("CameraConfig.TitleOrbitCenterXCm"), Out);
-	RequireFiniteRange(C.TitleOrbitCenterYCm, -1000000.0, 1000000.0, TEXT("CameraConfig.TitleOrbitCenterYCm"), Out);
-	RequireFiniteRange(C.TitleOrbitRadiusXCm, 100.0, 500000.0, TEXT("CameraConfig.TitleOrbitRadiusXCm"), Out);
-	RequireFiniteRange(C.TitleOrbitRadiusYCm, 100.0, 500000.0, TEXT("CameraConfig.TitleOrbitRadiusYCm"), Out);
-	RequireFiniteRange(C.TitleOrbitInitialAngleDeg, -360.0, 360.0, TEXT("CameraConfig.TitleOrbitInitialAngleDeg"), Out);
-	RequireFiniteRange(C.TitleOrbitAngularVelDegPerSec, 0.0, 90.0, TEXT("CameraConfig.TitleOrbitAngularVelDegPerSec"),
-	                   Out);
-	RequireFiniteRange(C.TitleOrbitArmLengthCm, C.MinZoomCm, C.MaxZoomCm, TEXT("CameraConfig.TitleOrbitArmLengthCm"),
-	                   Out);
-	RequireFiniteRange(C.TitleOrbitPitchDeg, C.HardPitchMinDeg, C.HardPitchMaxDeg,
-	                   TEXT("CameraConfig.TitleOrbitPitchDeg"), Out);
-}
-
-void ValidateCameraV014SmoothingAndControls(const FMurimCameraConfig& C, FMurimConfigValidationResult& Out)
-{
-	RequireFiniteRange(C.PanAccelTauSec, 0.0, 2.0, TEXT("CameraConfig.PanAccelTauSec"), Out);
-	RequireFiniteRange(C.PanDecelTauSec, 0.0, 2.0, TEXT("CameraConfig.PanDecelTauSec"), Out);
-	RequireFiniteRange(C.RotateSmoothTauSec, 0.0, 2.0, TEXT("CameraConfig.RotateSmoothTauSec"), Out);
-	RequireFiniteRange(C.DragMomentumTauSec, 0.0, 2.0, TEXT("CameraConfig.DragMomentumTauSec"), Out);
-	RequireFiniteRange(C.DragReleaseGlideScale, 0.0, 2.0, TEXT("CameraConfig.DragReleaseGlideScale"), Out);
-	RequireFiniteRange(C.EyeLiftRiseTauSec, 0.0, 2.0, TEXT("CameraConfig.EyeLiftRiseTauSec"), Out);
-	RequireFiniteRange(C.EyeLiftFallTauSec, 0.0, 2.0, TEXT("CameraConfig.EyeLiftFallTauSec"), Out);
-	RequireFiniteRange(C.KeyboardZoomNotchesPerSec, 0.5, 60.0, TEXT("CameraConfig.KeyboardZoomNotchesPerSec"), Out);
-	RequireFiniteRange(C.AltRmbZoomNotchesPerPx, 0.001, 1.0, TEXT("CameraConfig.AltRmbZoomNotchesPerPx"), Out);
-	RequireFiniteRange(C.CtrlWheelPitchDegPerNotch, 0.1, 30.0, TEXT("CameraConfig.CtrlWheelPitchDegPerNotch"), Out);
-	RequireFiniteRange(C.ZoomToCursorStrength, 0.0, 1.0, TEXT("CameraConfig.ZoomToCursorStrength"), Out);
-	RequireFiniteRange(C.YawSnapStepDeg, 5.0, 180.0, TEXT("CameraConfig.YawSnapStepDeg"), Out);
-	RequireFiniteRange(C.YawSnapDurationSec, 0.05, 5.0, TEXT("CameraConfig.YawSnapDurationSec"), Out);
-	RequireFiniteRange(C.FocusGlideDurationSec, 0.05, 5.0, TEXT("CameraConfig.FocusGlideDurationSec"), Out);
-	RequireFiniteRange(C.BookmarkTransitionDurationSec, 0.05, 5.0,
-	                   TEXT("CameraConfig.BookmarkTransitionDurationSec"), Out);
 }
 
 void ValidateMarkovMatrix(const FMurimWeatherConfig& W, FMurimConfigValidationResult& Out)
@@ -159,19 +92,25 @@ void ValidateMarkovMatrix(const FMurimWeatherConfig& W, FMurimConfigValidationRe
 	}
 }
 
-void ValidateWeatherCurves(const FMurimWeatherConfig& W, FMurimConfigValidationResult& Out)
+void ValidateWeatherRatesAndCurves(const FMurimWeatherConfig& W, FMurimConfigValidationResult& Out)
 {
+	constexpr double MinTickRate = 1e-5;
 	RequireFiniteRange(W.CloudTargetClear, 0.0, 1.0, TEXT("WeatherConfig.CloudTargetClear"), Out);
 	RequireFiniteRange(W.CloudTargetOvercast, 0.0, 1.0, TEXT("WeatherConfig.CloudTargetOvercast"), Out);
-	RequireFiniteRange(W.CloudSlewPerTick, 0.0001, 1.0, TEXT("WeatherConfig.CloudSlewPerTick"), Out);
-	RequireFiniteRange(W.WetnessGainRainPerTick, 0.0001, 1.0, TEXT("WeatherConfig.WetnessGainRainPerTick"), Out);
-	RequireFiniteRange(W.WetnessLossClearPerTick, 0.0001, 1.0, TEXT("WeatherConfig.WetnessLossClearPerTick"), Out);
-	RequireFiniteRange(W.WetnessLossMistPerTick, 0.0001, 1.0, TEXT("WeatherConfig.WetnessLossMistPerTick"), Out);
-	RequireFiniteRange(W.WetnessLossWinterPerTick, 0.0001, 1.0, TEXT("WeatherConfig.WetnessLossWinterPerTick"), Out);
-	RequireFiniteRange(W.SnowGainPerTick, 0.0001, 1.0, TEXT("WeatherConfig.SnowGainPerTick"), Out);
+	RequireFiniteRange(W.CloudSlewPerTick, MinTickRate, 1.0, TEXT("WeatherConfig.CloudSlewPerTick"), Out);
+	RequireFiniteRange(W.WetnessGainRainPerTick, MinTickRate, 1.0, TEXT("WeatherConfig.WetnessGainRainPerTick"), Out);
+	RequireFiniteRange(W.WetnessLossClearPerTick, MinTickRate, 1.0, TEXT("WeatherConfig.WetnessLossClearPerTick"), Out);
+	RequireFiniteRange(W.WetnessLossMistPerTick, MinTickRate, 1.0, TEXT("WeatherConfig.WetnessLossMistPerTick"), Out);
+	RequireFiniteRange(W.WetnessLossWinterPerTick, MinTickRate, 1.0, TEXT("WeatherConfig.WetnessLossWinterPerTick"), Out);
+	RequireFiniteRange(W.PuddleGainRainPerTick, MinTickRate, 1.0, TEXT("WeatherConfig.PuddleGainRainPerTick"), Out);
+	RequireFiniteRange(W.PuddleLossClearPerTick, MinTickRate, 1.0, TEXT("WeatherConfig.PuddleLossClearPerTick"), Out);
+	RequireFiniteRange(W.PuddleLossMistPerTick, MinTickRate, 1.0, TEXT("WeatherConfig.PuddleLossMistPerTick"), Out);
+	RequireFiniteRange(W.PuddleLossWinterPerTick, MinTickRate, 1.0, TEXT("WeatherConfig.PuddleLossWinterPerTick"), Out);
+	RequireFiniteRange(W.PuddleMinWetness, 0.0, 1.0, TEXT("WeatherConfig.PuddleMinWetness"), Out);
+	RequireFiniteRange(W.SnowGainPerTick, MinTickRate, 1.0, TEXT("WeatherConfig.SnowGainPerTick"), Out);
 	RequireFiniteRange(W.SnowWinterAmbientFloorMax, 0.0, 1.0, TEXT("WeatherConfig.SnowWinterAmbientFloorMax"), Out);
 	RequireFiniteRange(W.SnowWinterAmbientRampDays, 0.1, 6.0, TEXT("WeatherConfig.SnowWinterAmbientRampDays"), Out);
-	RequireFiniteRange(W.SnowMeltPerTick, 0.0001, 1.0, TEXT("WeatherConfig.SnowMeltPerTick"), Out);
+	RequireFiniteRange(W.SnowMeltPerTick, MinTickRate, 1.0, TEXT("WeatherConfig.SnowMeltPerTick"), Out);
 	RequireFiniteRange(W.FrostWinterRampDays, 0.1, 6.0, TEXT("WeatherConfig.FrostWinterRampDays"), Out);
 	RequireFiniteRange(W.FrostSpringMeltDays, 0.1, 6.0, TEXT("WeatherConfig.FrostSpringMeltDays"), Out);
 	RequireFiniteRange(W.BarenessAutumnStartDay, 0.0, 6.0, TEXT("WeatherConfig.BarenessAutumnStartDay"), Out);
@@ -188,95 +127,149 @@ void ValidateWeatherCurves(const FMurimWeatherConfig& W, FMurimConfigValidationR
 
 void ValidateWeatherMistWindSeason(const FMurimWeatherConfig& W, FMurimConfigValidationResult& Out)
 {
+	constexpr double MinTickRate = 1e-5;
 	RequireFiniteRange(W.MistTargetClear, 0.0, 1.0, TEXT("WeatherConfig.MistTargetClear"), Out);
 	RequireFiniteRange(W.MistTargetOvercast, 0.0, 1.0, TEXT("WeatherConfig.MistTargetOvercast"), Out);
 	RequireFiniteRange(W.MistTargetRain, 0.0, 1.0, TEXT("WeatherConfig.MistTargetRain"), Out);
 	RequireFiniteRange(W.MistTargetSnow, 0.0, 1.0, TEXT("WeatherConfig.MistTargetSnow"), Out);
-	RequireFiniteRange(W.MistSlewPerTick, 0.0001, 1.0, TEXT("WeatherConfig.MistSlewPerTick"), Out);
+	RequireFiniteRange(W.MistSlewPerTick, MinTickRate, 1.0, TEXT("WeatherConfig.MistSlewPerTick"), Out);
+	RequireFiniteRange(W.MorningMistSlewPerTick, MinTickRate, 1.0, TEXT("WeatherConfig.MorningMistSlewPerTick"), Out);
+	RequireFiniteRange(W.SunbeamSlewPerTick, MinTickRate, 1.0, TEXT("WeatherConfig.SunbeamSlewPerTick"), Out);
+	RequireFiniteRange(W.AmbientSlewPerTick, MinTickRate, 1.0, TEXT("WeatherConfig.AmbientSlewPerTick"), Out);
 	RequireFiniteRange(W.WindTargetClear, 0.0, 1.0, TEXT("WeatherConfig.WindTargetClear"), Out);
 	RequireFiniteRange(W.WindTargetOvercast, 0.0, 1.0, TEXT("WeatherConfig.WindTargetOvercast"), Out);
 	RequireFiniteRange(W.WindTargetRain, 0.0, 1.0, TEXT("WeatherConfig.WindTargetRain"), Out);
 	RequireFiniteRange(W.WindTargetSnow, 0.0, 1.0, TEXT("WeatherConfig.WindTargetSnow"), Out);
-	RequireFiniteRange(W.WindSlewPerTick, 0.0001, 1.0, TEXT("WeatherConfig.WindSlewPerTick"), Out);
+	RequireFiniteRange(W.WindSlewPerTick, MinTickRate, 1.0, TEXT("WeatherConfig.WindSlewPerTick"), Out);
 	RequireFiniteRange(W.WindTimeBaseScale, 0.0, 10.0, TEXT("WeatherConfig.WindTimeBaseScale"), Out);
 	RequireFiniteRange(W.WindTimeStrengthScale, 0.0, 10.0, TEXT("WeatherConfig.WindTimeStrengthScale"), Out);
+	RequireFiniteRange(W.WindGustBaseScale, 0.0, 10.0, TEXT("WeatherConfig.WindGustBaseScale"), Out);
+	RequireFiniteRange(W.WindGustWaveScale, 0.0, 10.0, TEXT("WeatherConfig.WindGustWaveScale"), Out);
 	RequireFiniteRange(W.WindPrevailingX, -1.0, 1.0, TEXT("WeatherConfig.WindPrevailingX"), Out);
 	RequireFiniteRange(W.WindPrevailingY, -1.0, 1.0, TEXT("WeatherConfig.WindPrevailingY"), Out);
 	RequireFiniteRange(W.WindOscillationDeg, 0.0, 180.0, TEXT("WeatherConfig.WindOscillationDeg"), Out);
 	RequireFiniteRange(static_cast<double>(W.WindCycleTicks), 100.0, 1000000.0, TEXT("WeatherConfig.WindCycleTicks"),
 	                   Out);
 	RequireFiniteRange(W.AutumnLeafMaxWetness, 0.0, 1.0, TEXT("WeatherConfig.AutumnLeafMaxWetness"), Out);
+	RequireFiniteRange(W.SolarLateralTiltBase, 0.25, 1.25, TEXT("WeatherConfig.SolarLateralTiltBase"), Out);
+	RequireFiniteRange(W.SolarLateralTiltSeasonDelta, -0.35, 0.35, TEXT("WeatherConfig.SolarLateralTiltSeasonDelta"),
+	                   Out);
 	RequireColorFiniteAndUnit(W.SeasonalTintSpring, TEXT("WeatherConfig.SeasonalTintSpring"), Out);
 	RequireColorFiniteAndUnit(W.SeasonalTintSummer, TEXT("WeatherConfig.SeasonalTintSummer"), Out);
 	RequireColorFiniteAndUnit(W.SeasonalTintAutumn, TEXT("WeatherConfig.SeasonalTintAutumn"), Out);
 	RequireColorFiniteAndUnit(W.SeasonalTintWinter, TEXT("WeatherConfig.SeasonalTintWinter"), Out);
 }
-
-void ValidateWeatherV011Curves(const FMurimWeatherConfig& W, FMurimConfigValidationResult& Out)
+bool IsValidDistrictRect(const FMurimDistrictRect& R)
 {
-	RequireFiniteRange(W.PuddleGainRainPerTick, 0.0001, 1.0, TEXT("WeatherConfig.PuddleGainRainPerTick"), Out);
-	RequireFiniteRange(W.PuddleLossClearPerTick, 0.0001, 1.0, TEXT("WeatherConfig.PuddleLossClearPerTick"), Out);
-	RequireFiniteRange(W.PuddleLossMistPerTick, 0.0001, 1.0, TEXT("WeatherConfig.PuddleLossMistPerTick"), Out);
-	RequireFiniteRange(W.PuddleLossWinterPerTick, 0.0001, 1.0, TEXT("WeatherConfig.PuddleLossWinterPerTick"), Out);
-	RequireFiniteRange(W.PuddleMinWetness, 0.0, 1.0, TEXT("WeatherConfig.PuddleMinWetness"), Out);
-	RequireFiniteRange(W.MorningMistSlewPerTick, 0.0001, 1.0, TEXT("WeatherConfig.MorningMistSlewPerTick"), Out);
-	RequireFiniteRange(W.SunbeamSlewPerTick, 0.0001, 1.0, TEXT("WeatherConfig.SunbeamSlewPerTick"), Out);
-	RequireFiniteRange(W.AmbientSlewPerTick, 0.0001, 1.0, TEXT("WeatherConfig.AmbientSlewPerTick"), Out);
-	RequireFiniteRange(W.WindGustBaseScale, 0.0, 10.0, TEXT("WeatherConfig.WindGustBaseScale"), Out);
-	RequireFiniteRange(W.WindGustWaveScale, 0.0, 10.0, TEXT("WeatherConfig.WindGustWaveScale"), Out);
-	RequireFiniteRange(W.SolarLateralTiltBase, 0.25, 1.25, TEXT("WeatherConfig.SolarLateralTiltBase"), Out);
-	RequireFiniteRange(W.SolarLateralTiltSeasonDelta, -0.35, 0.35, TEXT("WeatherConfig.SolarLateralTiltSeasonDelta"),
-	                   Out);
+	return !R.DisplayName.IsEmpty() && MurimCoreMath::IsFiniteDouble(R.MinXCm) &&
+	       MurimCoreMath::IsFiniteDouble(R.MaxXCm) && MurimCoreMath::IsFiniteDouble(R.MinYCm) &&
+	       MurimCoreMath::IsFiniteDouble(R.MaxYCm) && MurimCoreMath::IsFiniteDouble(R.CentroidXCm) &&
+	       MurimCoreMath::IsFiniteDouble(R.CentroidYCm) && R.MaxXCm > R.MinXCm && R.MaxYCm > R.MinYCm;
 }
 } // namespace
 
-FMurimConfigValidationResult MurimConfigValidator::ValidateValleyBounds(FMurimValleyBoundsConfig& InOutConfig)
+FMurimConfigValidationResult MurimConfigValidator::ValidateShuangjinBounds(FMurimShuangjinBoundsConfig& InOutConfig)
 {
 	FMurimConfigValidationResult Result;
-	RequireSchemaV1(InOutConfig.SchemaVersion, TEXT("ValleyBounds.SchemaVersion"), Result);
+	RequireSchemaV1(InOutConfig.SchemaVersion, TEXT("ShuangjinBounds.SchemaVersion"), Result);
 	RequireFiniteRange(static_cast<double>(InOutConfig.LandscapeResolution), 257.0, 16385.0,
-	                   TEXT("ValleyBounds.LandscapeResolution"), Result);
-	RequireFiniteRange(InOutConfig.VertexSpacingCm, 10.0, 1000.0, TEXT("ValleyBounds.VertexSpacingCm"), Result);
-	RequireFiniteRange(InOutConfig.LandscapeHalfExtentCm, 1000.0, 2000000.0, TEXT("ValleyBounds.LandscapeHalfExtentCm"),
+	                   TEXT("ShuangjinBounds.LandscapeResolution"), Result);
+	RequireFiniteRange(InOutConfig.VertexSpacingCm, 10.0, 1000.0, TEXT("ShuangjinBounds.VertexSpacingCm"), Result);
+	RequireFiniteRange(InOutConfig.LandscapeHalfExtentCm, 1000.0, 2000000.0,
+	                   TEXT("ShuangjinBounds.LandscapeHalfExtentCm"), Result);
+	RequireFiniteRange(InOutConfig.LandscapeZScale, 1.0, 10000.0, TEXT("ShuangjinBounds.LandscapeZScale"), Result);
+	RequireFiniteRange(InOutConfig.WaterSurfaceZCm, -10000.0, 10000.0, TEXT("ShuangjinBounds.WaterSurfaceZCm"),
 	                   Result);
-	RequireFiniteRange(InOutConfig.LandscapeZScale, 1.0, 10000.0, TEXT("ValleyBounds.LandscapeZScale"), Result);
 	RequireFiniteRange(InOutConfig.PlayableMinXCm, -InOutConfig.LandscapeHalfExtentCm, 0.0,
-	                   TEXT("ValleyBounds.PlayableMinXCm"), Result);
+	                   TEXT("ShuangjinBounds.PlayableMinXCm"), Result);
 	RequireFiniteRange(InOutConfig.PlayableMaxXCm, InOutConfig.PlayableMinXCm + 1000.0,
-	                   InOutConfig.LandscapeHalfExtentCm, TEXT("ValleyBounds.PlayableMaxXCm"), Result);
+	                   InOutConfig.LandscapeHalfExtentCm, TEXT("ShuangjinBounds.PlayableMaxXCm"), Result);
 	RequireFiniteRange(InOutConfig.PlayableMinYCm, -InOutConfig.LandscapeHalfExtentCm, 0.0,
-	                   TEXT("ValleyBounds.PlayableMinYCm"), Result);
+	                   TEXT("ShuangjinBounds.PlayableMinYCm"), Result);
 	RequireFiniteRange(InOutConfig.PlayableMaxYCm, InOutConfig.PlayableMinYCm + 1000.0,
-	                   InOutConfig.LandscapeHalfExtentCm, TEXT("ValleyBounds.PlayableMaxYCm"), Result);
+	                   InOutConfig.LandscapeHalfExtentCm, TEXT("ShuangjinBounds.PlayableMaxYCm"), Result);
 	const double HalfSpanX = 0.5 * (InOutConfig.PlayableMaxXCm - InOutConfig.PlayableMinXCm);
 	const double HalfSpanY = 0.5 * (InOutConfig.PlayableMaxYCm - InOutConfig.PlayableMinYCm);
 	const double MaxMargin = HalfSpanX < HalfSpanY ? HalfSpanX : HalfSpanY;
-	RequireFiniteRange(InOutConfig.SoftClampMarginCm, 0.0, MaxMargin - 1.0, TEXT("ValleyBounds.SoftClampMarginCm"),
+	RequireFiniteRange(InOutConfig.SoftClampMarginCm, 0.0, MaxMargin - 1.0, TEXT("ShuangjinBounds.SoftClampMarginCm"),
 	                   Result);
-	RequireFiniteRange(InOutConfig.HorizonInnerRadiusCm, 1000.0, 2000000.0, TEXT("ValleyBounds.HorizonInnerRadiusCm"),
-	                   Result);
-	RequireFiniteRange(InOutConfig.HorizonOuterRadiusCm, InOutConfig.HorizonInnerRadiusCm + 1000.0, 10000000.0,
-	                   TEXT("ValleyBounds.HorizonOuterRadiusCm"), Result);
+	RequireFiniteRange(InOutConfig.MinWaterClearanceCm, InOutConfig.WaterSurfaceZCm + 28.0, 5000.0,
+	                   TEXT("ShuangjinBounds.MinWaterClearanceCm"), Result);
+	RequireFiniteRange(InOutConfig.SkyCeilingZCm, InOutConfig.MinWaterClearanceCm + 1000.0, 500000.0,
+	                   TEXT("ShuangjinBounds.SkyCeilingZCm"), Result);
+	RequireFiniteRange(InOutConfig.ShelterBoundsMinXCm, -100000.0, InOutConfig.PlayableMinXCm,
+	                   TEXT("ShuangjinBounds.ShelterBoundsMinXCm"), Result);
+	RequireFiniteRange(InOutConfig.ShelterBoundsMaxXCm, InOutConfig.PlayableMaxXCm, 100000.0,
+	                   TEXT("ShuangjinBounds.ShelterBoundsMaxXCm"), Result);
+	RequireFiniteRange(InOutConfig.ShelterBoundsMinYCm, -100000.0, InOutConfig.PlayableMinYCm,
+	                   TEXT("ShuangjinBounds.ShelterBoundsMinYCm"), Result);
+	RequireFiniteRange(InOutConfig.ShelterBoundsMaxYCm, InOutConfig.PlayableMaxYCm, 100000.0,
+	                   TEXT("ShuangjinBounds.ShelterBoundsMaxYCm"), Result);
+	RequireFiniteRange(InOutConfig.HorizonInnerHalfExtentCm, 1000.0, 2000000.0,
+	                   TEXT("ShuangjinBounds.HorizonInnerHalfExtentCm"), Result);
+	RequireFiniteRange(InOutConfig.HorizonOuterRadiusCm, InOutConfig.HorizonInnerHalfExtentCm + 1000.0, 10000000.0,
+	                   TEXT("ShuangjinBounds.HorizonOuterRadiusCm"), Result);
+	RequireVec3Finite(InOutConfig.LanternWardCenterCm, TEXT("ShuangjinBounds.LanternWardCenterCm"), Result);
 
 	if (!Result.bValid)
 	{
-		InOutConfig = FMurimValleyBoundsConfig{};
+		InOutConfig = FMurimShuangjinBoundsConfig{};
 	}
 	return Result;
 }
 
-FMurimConfigValidationResult MurimConfigValidator::ValidateCameraConfig(FMurimCameraConfig& InOutConfig)
+FMurimConfigValidationResult MurimConfigValidator::ValidateGhostCameraConfig(FMurimGhostCameraConfig& InOutConfig)
 {
 	FMurimConfigValidationResult Result;
-	RequireSchemaV1(InOutConfig.SchemaVersion, TEXT("CameraConfig.SchemaVersion"), Result);
-	ValidateCameraZoomAndPitch(InOutConfig, Result);
-	ValidateCameraControls(InOutConfig, Result);
-	ValidateCameraFollowAndOrbit(InOutConfig, Result);
-	ValidateCameraV014SmoothingAndControls(InOutConfig, Result);
+	RequireSchemaV1(InOutConfig.SchemaVersion, TEXT("GhostCameraConfig.SchemaVersion"), Result);
+	RequireFiniteRange(InOutConfig.FovDeg, 30.0, 120.0, TEXT("GhostCameraConfig.FovDeg"), Result);
+	RequireFiniteRange(InOutConfig.CollisionSphereRadiusCm, 5.0, 200.0,
+	                   TEXT("GhostCameraConfig.CollisionSphereRadiusCm"), Result);
+	RequireFiniteRange(static_cast<double>(InOutConfig.MaxSlideIterations), 1.0, 8.0,
+	                   TEXT("GhostCameraConfig.MaxSlideIterations"), Result);
+	RequireFiniteRange(InOutConfig.MinPitchDeg, -89.0, -10.0, TEXT("GhostCameraConfig.MinPitchDeg"), Result);
+	RequireFiniteRange(InOutConfig.MaxPitchDeg, 10.0, 89.0, TEXT("GhostCameraConfig.MaxPitchDeg"), Result);
+	RequireFiniteRange(InOutConfig.MouseDegPerCount, 0.01, 5.0, TEXT("GhostCameraConfig.MouseDegPerCount"), Result);
+	RequireFiniteRange(InOutConfig.MinSensitivity, 0.05, 5.0, TEXT("GhostCameraConfig.MinSensitivity"), Result);
+	RequireFiniteRange(InOutConfig.MaxSensitivity, InOutConfig.MinSensitivity, 10.0,
+	                   TEXT("GhostCameraConfig.MaxSensitivity"), Result);
+	RequireFiniteRange(InOutConfig.DefaultSensitivity, InOutConfig.MinSensitivity, InOutConfig.MaxSensitivity,
+	                   TEXT("GhostCameraConfig.DefaultSensitivity"), Result);
+	RequireFiniteRange(InOutConfig.MinUserBaseSpeedCmPerSec, 50.0, 5000.0,
+	                   TEXT("GhostCameraConfig.MinUserBaseSpeedCmPerSec"), Result);
+	RequireFiniteRange(InOutConfig.MaxUserBaseSpeedCmPerSec, InOutConfig.MinUserBaseSpeedCmPerSec, 20000.0,
+	                   TEXT("GhostCameraConfig.MaxUserBaseSpeedCmPerSec"), Result);
+	RequireFiniteRange(InOutConfig.DefaultBaseFlightSpeedCmPerSec, InOutConfig.MinUserBaseSpeedCmPerSec,
+	                   InOutConfig.MaxUserBaseSpeedCmPerSec, TEXT("GhostCameraConfig.DefaultBaseFlightSpeedCmPerSec"),
+	                   Result);
+	RequireFiniteRange(InOutConfig.MinSessionSpeedCmPerSec, 10.0, InOutConfig.MinUserBaseSpeedCmPerSec,
+	                   TEXT("GhostCameraConfig.MinSessionSpeedCmPerSec"), Result);
+	RequireFiniteRange(InOutConfig.MaxSessionSpeedCmPerSec, InOutConfig.MaxUserBaseSpeedCmPerSec, 50000.0,
+	                   TEXT("GhostCameraConfig.MaxSessionSpeedCmPerSec"), Result);
+	RequireFiniteRange(InOutConfig.WheelStepFactor, 1.01, 3.0, TEXT("GhostCameraConfig.WheelStepFactor"), Result);
+	RequireFiniteRange(InOutConfig.ShiftMultiplier, 1.0, 10.0, TEXT("GhostCameraConfig.ShiftMultiplier"), Result);
+	RequireFiniteRange(InOutConfig.AltMultiplier, 0.05, 1.0, TEXT("GhostCameraConfig.AltMultiplier"), Result);
+	RequireFiniteRange(InOutConfig.AccelTauSec, 0.0, 2.0, TEXT("GhostCameraConfig.AccelTauSec"), Result);
+	RequireFiniteRange(InOutConfig.DecelTauSec, 0.0, 2.0, TEXT("GhostCameraConfig.DecelTauSec"), Result);
+	RequireFiniteRange(InOutConfig.MaxFrameDtSec, 0.01, 1.0, TEXT("GhostCameraConfig.MaxFrameDtSec"), Result);
+	RequireFiniteRange(InOutConfig.DoorInteractReachCm, 50.0, 2000.0, TEXT("GhostCameraConfig.DoorInteractReachCm"),
+	                   Result);
+	RequireFiniteRange(InOutConfig.DoorNudgeMarginCm, 1.0, 200.0, TEXT("GhostCameraConfig.DoorNudgeMarginCm"), Result);
+	RequireVec3Finite(InOutConfig.HomePosCm, TEXT("GhostCameraConfig.HomePosCm"), Result);
+	RequireFiniteRange(InOutConfig.HomeYawDeg, -360.0, 360.0, TEXT("GhostCameraConfig.HomeYawDeg"), Result);
+	RequireFiniteRange(InOutConfig.HomePitchDeg, InOutConfig.MinPitchDeg, InOutConfig.MaxPitchDeg,
+	                   TEXT("GhostCameraConfig.HomePitchDeg"), Result);
+	RequireFiniteRange(InOutConfig.HomeTransitionDurationSec, 0.05, 10.0,
+	                   TEXT("GhostCameraConfig.HomeTransitionDurationSec"), Result);
+	RequireVec3Finite(InOutConfig.TitleDriftStartPosCm, TEXT("GhostCameraConfig.TitleDriftStartPosCm"), Result);
+	RequireVec3Finite(InOutConfig.TitleDriftEndPosCm, TEXT("GhostCameraConfig.TitleDriftEndPosCm"), Result);
+	RequireVec3Finite(InOutConfig.TitleDriftLookTargetCm, TEXT("GhostCameraConfig.TitleDriftLookTargetCm"), Result);
+	RequireFiniteRange(InOutConfig.TitleDriftPeriodSec, 1.0, 600.0, TEXT("GhostCameraConfig.TitleDriftPeriodSec"),
+	                   Result);
 
 	if (!Result.bValid)
 	{
-		InOutConfig = FMurimCameraConfig{};
+		InOutConfig = FMurimGhostCameraConfig{};
 	}
 	return Result;
 }
@@ -288,22 +281,14 @@ FMurimConfigValidationResult MurimConfigValidator::ValidateClockConfig(FMurimClo
 	RequireFiniteRange(InOutConfig.BaseTickSeconds, 0.005, 1.0, TEXT("ClockConfig.BaseTickSeconds"), Result);
 	RequireFiniteRange(InOutConfig.MaxDeltaSeconds, InOutConfig.BaseTickSeconds, 1.0,
 	                   TEXT("ClockConfig.MaxDeltaSeconds"), Result);
-	RequireFiniteRange(static_cast<double>(InOutConfig.TicksPerGameHour), 1.0, 10000.0,
+	RequireFiniteRange(static_cast<double>(InOutConfig.TicksPerGameHour), 1.0, 20000.0,
 	                   TEXT("ClockConfig.TicksPerGameHour"), Result);
-	RequireFiniteRange(static_cast<double>(InOutConfig.TicksPerGameDay), 24.0, 240000.0,
+	RequireFiniteRange(static_cast<double>(InOutConfig.TicksPerGameDay), 24.0, 480000.0,
 	                   TEXT("ClockConfig.TicksPerGameDay"), Result);
 	RequireFiniteRange(static_cast<double>(InOutConfig.DaysPerSeason), 1.0, 365.0, TEXT("ClockConfig.DaysPerSeason"),
 	                   Result);
 	RequireFiniteRange(static_cast<double>(InOutConfig.SeasonsPerYear), 4.0, 4.0, TEXT("ClockConfig.SeasonsPerYear"),
 	                   Result);
-	RequireFiniteRange(static_cast<double>(InOutConfig.NormalMultiplier), 1.0, 100.0,
-	                   TEXT("ClockConfig.NormalMultiplier"), Result);
-	RequireFiniteRange(static_cast<double>(InOutConfig.FastMultiplier),
-	                   static_cast<double>(InOutConfig.NormalMultiplier + 1), 100.0, TEXT("ClockConfig.FastMultiplier"),
-	                   Result);
-	RequireFiniteRange(static_cast<double>(InOutConfig.FastestMultiplier),
-	                   static_cast<double>(InOutConfig.FastMultiplier + 1), 200.0,
-	                   TEXT("ClockConfig.FastestMultiplier"), Result);
 	RequireFiniteRange(static_cast<double>(InOutConfig.InitialYear), 1.0, 9999.0, TEXT("ClockConfig.InitialYear"),
 	                   Result);
 	RequireFiniteRange(static_cast<double>(InOutConfig.InitialSeasonIndex), 0.0, 3.0,
@@ -339,22 +324,79 @@ FMurimConfigValidationResult MurimConfigValidator::ValidateWeatherConfig(FMurimW
 {
 	FMurimConfigValidationResult Result;
 	RequireSchemaV1(InOutConfig.SchemaVersion, TEXT("WeatherConfig.SchemaVersion"), Result);
-	RequireFiniteRange(static_cast<double>(InOutConfig.InitialClearTicks), 0.0, 100000.0,
+	RequireFiniteRange(static_cast<double>(InOutConfig.InitialClearTicks), 0.0, 200000.0,
 	                   TEXT("WeatherConfig.InitialClearTicks"), Result);
-	RequireFiniteRange(static_cast<double>(InOutConfig.MinHoldTicks), 1.0, 100000.0, TEXT("WeatherConfig.MinHoldTicks"),
+	RequireFiniteRange(static_cast<double>(InOutConfig.MinHoldTicks), 1.0, 200000.0, TEXT("WeatherConfig.MinHoldTicks"),
 	                   Result);
 	RequireFiniteRange(static_cast<double>(InOutConfig.MaxHoldTicks), static_cast<double>(InOutConfig.MinHoldTicks),
-	                   200000.0, TEXT("WeatherConfig.MaxHoldTicks"), Result);
-	RequireFiniteRange(static_cast<double>(InOutConfig.WeatherBlendTicks), 1.0, 10000.0,
+	                   400000.0, TEXT("WeatherConfig.MaxHoldTicks"), Result);
+	RequireFiniteRange(static_cast<double>(InOutConfig.WeatherBlendTicks), 1.0, 20000.0,
 	                   TEXT("WeatherConfig.WeatherBlendTicks"), Result);
+	RequireFiniteRange(static_cast<double>(InOutConfig.PassTimeQuantumTicks), 1.0, 2000.0,
+	                   TEXT("WeatherConfig.PassTimeQuantumTicks"), Result);
 	ValidateMarkovMatrix(InOutConfig, Result);
-	ValidateWeatherCurves(InOutConfig, Result);
+	ValidateWeatherRatesAndCurves(InOutConfig, Result);
 	ValidateWeatherMistWindSeason(InOutConfig, Result);
-	ValidateWeatherV011Curves(InOutConfig, Result);
 
 	if (!Result.bValid)
 	{
 		InOutConfig = FMurimWeatherConfig{};
+	}
+	return Result;
+}
+
+FMurimConfigValidationResult MurimConfigValidator::ValidateDistrictsConfig(FMurimDistrictsConfig& InOutConfig)
+{
+	FMurimConfigValidationResult Result;
+	RequireSchemaV1(InOutConfig.SchemaVersion, TEXT("DistrictsConfig.SchemaVersion"), Result);
+	RequireFiniteRange(InOutConfig.DistrictHysteresisCm, 0.0, 1000.0, TEXT("DistrictsConfig.DistrictHysteresisCm"),
+	                   Result);
+	if (InOutConfig.Districts.Num() != static_cast<int32>(EMurimDistrictId::Count))
+	{
+		FailWithWarning(Result, TEXT("DistrictsConfig.Districts count != 6"));
+	}
+	bool SeenIds[static_cast<int32>(EMurimDistrictId::Count)] = {};
+	for (int32 Idx = 0; Idx < InOutConfig.Districts.Num(); ++Idx)
+	{
+		const FMurimDistrictRect& R = InOutConfig.Districts[Idx];
+		const int32 IdInt = static_cast<int32>(R.Id);
+		if (IdInt < 0 || IdInt >= static_cast<int32>(EMurimDistrictId::Count) || SeenIds[IdInt])
+		{
+			FailWithWarning(Result, TEXT("DistrictsConfig.Districts duplicate or invalid district id"));
+			break;
+		}
+		SeenIds[IdInt] = true;
+		if (!IsValidDistrictRect(R))
+		{
+			FailWithWarning(Result, TEXT("DistrictsConfig.Districts invalid rect"));
+			break;
+		}
+	}
+
+	if (!Result.bValid)
+	{
+		InOutConfig = FMurimDistrictsConfig::MakeCompiledDefaults();
+	}
+	return Result;
+}
+
+FMurimConfigValidationResult MurimConfigValidator::ValidateDoorConfig(FMurimDoorConfig& InOutConfig)
+{
+	FMurimConfigValidationResult Result;
+	RequireSchemaV1(InOutConfig.SchemaVersion, TEXT("DoorConfig.SchemaVersion"), Result);
+	for (int32 Idx = 0; Idx < 4; ++Idx)
+	{
+		const FMurimDoorVariantConfig& V = InOutConfig.Variants[Idx];
+		RequireFiniteRange(V.DurationSec, 0.05, 10.0, TEXT("DoorConfig.DurationSec"), Result);
+		RequireFiniteRange(V.OpenAngleDeg, 0.0, 180.0, TEXT("DoorConfig.OpenAngleDeg"), Result);
+		RequireFiniteRange(V.SlideDistanceCm, 0.0, 500.0, TEXT("DoorConfig.SlideDistanceCm"), Result);
+		RequireFiniteRange(V.ClearWidthCm, 160.0, 1000.0, TEXT("DoorConfig.ClearWidthCm"), Result);
+		RequireFiniteRange(V.ClearHeightCm, 245.0, 1000.0, TEXT("DoorConfig.ClearHeightCm"), Result);
+	}
+
+	if (!Result.bValid)
+	{
+		InOutConfig = FMurimDoorConfig{};
 	}
 	return Result;
 }

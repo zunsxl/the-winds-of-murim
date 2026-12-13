@@ -2,24 +2,140 @@
   "schemaVersion": 1,
   "id": "PT-12",
   "kind": "Assert",
-  "releaseChecks": ["AC-018", "AC-020", "CE-24", "EC-13", "EC-14", "ART-013", "ART-014", "ART-015"],
-  "resolution": [1920, 1080],
-  "evidence": ["PT-12-assert.json"],
+  "releaseChecks": [
+    "F-06",
+    "CE-1",
+    "CE-12",
+    "CE-13",
+    "EC-10",
+    "EC-17",
+    "AC-025",
+    "ART-013"
+  ],
+  "resolution": [
+    1920,
+    1080
+  ],
+  "evidence": [
+    "PT-12-assert.json"
+  ],
   "steps": [
-    {"op": "start_session"},
-    {"op": "ui_set_graphics_preset", "target": "Epic", "upscaler": "TSR", "renderScale": 85.0, "sharpness": 0.50},
-    {"op": "assert_graphics_state", "target": "Epic", "upscaler": "TSR", "renderScale": 85.0, "sharpness": 0.50},
-    {"op": "set_resolution", "width": 1920, "height": 1200},
-    {"op": "wait_frames", "frames": 2},
-    {"op": "set_resolution", "width": 3440, "height": 1440},
-    {"op": "wait_frames", "frames": 2},
-    {"op": "set_resolution", "width": 1920, "height": 1080},
-    {"op": "set_camera_settings", "flag": false, "zoomToCursor": false, "autoPitch": false, "invertOrbit": true, "invertTilt": true, "sensitivity": 1.25, "smoothing": 0.90},
-    {"op": "wait_frames", "frames": 4},
-    {"op": "ui_set_graphics_preset", "target": "High", "upscaler": "TSR", "renderScale": 100.0, "sharpness": 0.35},
-    {"op": "assert_graphics_state", "target": "High", "upscaler": "TSR", "renderScale": 100.0, "sharpness": 0.35},
-    {"op": "set_camera_settings", "flag": true, "zoomToCursor": true, "autoPitch": true, "invertOrbit": false, "invertTilt": false, "sensitivity": 1.0, "smoothing": 0.65},
-    {"op": "sample_telemetry", "target": "PT-12", "output": "PT-12-assert.json"},
-    {"op": "quit_app"}
+    {
+      "op": "start_session"
+    },
+    {
+      "op": "open_pause_menu"
+    },
+    {
+      "op": "ui_open_settings"
+    },
+    {
+      "op": "assert_ui",
+      "target": "apply_enabled",
+      "flag": false
+    },
+    {
+      "op": "ui_set_window_mode",
+      "speed": 1
+    },
+    {
+      "op": "assert_ui",
+      "target": "resolution_enabled",
+      "flag": false
+    },
+    {
+      "op": "assert_ui",
+      "target": "apply_enabled",
+      "flag": true
+    },
+    {
+      "op": "ui_click",
+      "target": "apply"
+    },
+    {
+      "op": "assert_ui",
+      "target": "apply_enabled",
+      "flag": false
+    },
+    {
+      "op": "ui_set_window_mode",
+      "speed": 2
+    },
+    {
+      "op": "assert_ui",
+      "target": "resolution_enabled",
+      "flag": true
+    },
+    {
+      "op": "assert_ui",
+      "target": "apply_enabled",
+      "flag": true
+    },
+    {
+      "op": "ui_set_resolution",
+      "width": 1280,
+      "height": 720
+    },
+    {
+      "op": "ui_click",
+      "target": "apply"
+    },
+    {
+      "op": "ui_select_settings_tab",
+      "tab": "Graphics"
+    },
+    {
+      "op": "ui_set_graphics_preset",
+      "target": "Epic",
+      "upscaler": "TSR",
+      "renderScale": 100.0,
+      "sharpness": 0.35,
+      "flag": true
+    },
+    {
+      "op": "assert_graphics_state",
+      "target": "Epic",
+      "upscaler": "TSR",
+      "renderScale": 100.0,
+      "sharpness": 0.35
+    },
+    {
+      "op": "ui_select_settings_tab",
+      "tab": "Camera"
+    },
+    {
+      "op": "ui_set_sensitivity",
+      "sensitivity": 1.35
+    },
+    {
+      "op": "ui_set_invert_look_y",
+      "flag": true
+    },
+    {
+      "op": "ui_set_base_flight_speed",
+      "flightSpeed": 850.0
+    },
+    {
+      "op": "ui_close_settings"
+    },
+    {
+      "op": "ui_click",
+      "target": "resume"
+    },
+    {
+      "op": "ui_set_graphics_preset",
+      "target": "High",
+      "upscaler": "TSR",
+      "renderScale": 100.0,
+      "sharpness": 0.35
+    },
+    {
+      "op": "sample_telemetry",
+      "target": "PT-12",
+      "output": "PT-12-assert.json"
+    },
+    {
+      "op": "quit_app"
+    }
   ]
 }

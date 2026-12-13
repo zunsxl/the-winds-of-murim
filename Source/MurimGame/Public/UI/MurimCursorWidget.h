@@ -9,8 +9,8 @@ class AMurimPlayerController;
 class UImage;
 
 /**
- * Custom 2-state ink-and-paper mouse cursor widget (ART-013):
- * Default (64x64, hotspot 4,4) and CameraDrag (64x64, hotspot 32,32).
+ * Custom Dark Lacquer-Ink pointer cursor widget (ART-013):
+ * Default pointer (64x64, hotspot 4,4).
  */
 UCLASS()
 class MURIMGAME_API UMurimCursorWidget : public UMurimBaseWidget
@@ -30,16 +30,27 @@ public:
 protected:
 	virtual void BuildWidgetTree() override;
 	virtual void ApplyThemeStyles() override;
-	virtual void NativeConstruct() override;
-	virtual void NativeDestruct() override;
 
 private:
-	void HandleCameraDragChanged(bool bDragActive);
-
 	UPROPERTY()
 	TObjectPtr<UImage> CursorImage = nullptr;
 
 	TWeakObjectPtr<AMurimPlayerController> CachedPC;
-	FDelegateHandle DragStateHandle;
 	EMurimCursorVisualState CurrentCursorState = EMurimCursorVisualState::Default;
+};
+
+/**
+ * Concrete full-screen Dark Lacquer-Ink fade veil for Pass Time transitions (AC-016).
+ */
+UCLASS()
+class MURIMGAME_API UMurimInkFadeVeilWidget : public UMurimBaseWidget
+{
+	GENERATED_BODY()
+
+public:
+	UMurimInkFadeVeilWidget(const FObjectInitializer& ObjectInitializer);
+
+protected:
+	virtual void BuildWidgetTree() override;
+	virtual void ApplyThemeStyles() override;
 };

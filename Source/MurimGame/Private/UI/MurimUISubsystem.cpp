@@ -1,5 +1,6 @@
 #include "UI/MurimUISubsystem.h"
 #include "Automation/MurimPlaytestHookSubsystem.h"
+#include "Blueprint/UserWidget.h"
 #include "Camera/MurimPlayerController.h"
 #include "Core/MurimGameMode.h"
 #include "Core/MurimTimeWeatherSubsystem.h"
@@ -7,32 +8,27 @@
 #include "Engine/GameInstance.h"
 #include "Engine/GameViewportClient.h"
 #include "Engine/World.h"
+#include "UI/MurimBaseWidget.h"
 #include "UI/MurimCompassWidget.h"
 #include "UI/MurimCursorWidget.h"
 #include "UI/MurimHudBarWidget.h"
+#include "UI/MurimPassTimeModalWidget.h"
 #include "UI/MurimPauseMenuWidget.h"
+#include "UI/MurimReticlePromptWidget.h"
 #include "UI/MurimSettingsModalWidget.h"
 #include "UI/MurimTitleScreenWidget.h"
 #include "UI/MurimUIStyleHelper.h"
 
 namespace
 {
-	void RemoveWidgetCleanly(UUserWidget* Widget)
+void SetWidgetShown(UWidget* Widget, bool bVisible, ESlateVisibility ShownVis)
+{
+	if (Widget)
 	{
-		if (Widget && Widget->IsInViewport())
-		{
-			Widget->RemoveFromParent();
-		}
-	}
-
-	void SetWidgetShown(UUserWidget* Widget, bool bShow, ESlateVisibility ShownVis)
-	{
-		if (Widget)
-		{
-			Widget->SetVisibility(bShow ? ShownVis : ESlateVisibility::Collapsed);
-		}
+		Widget->SetVisibility(bVisible ? ShownVis : ESlateVisibility::Collapsed);
 	}
 }
+} // namespace
 
 bool UMurimUISubsystem::ShouldCreateSubsystem(UObject* Outer) const
 {
@@ -43,7 +39,8 @@ bool UMurimUISubsystem::ShouldCreateSubsystem(UObject* Outer) const
 void UMurimUISubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
 	Super::Initialize(Collection);
-	StyleHelper = NewObject<UMurimUIStyleHelper>(this);
+
+	StyleHelper = NewObject<UMurimUIStyleHelper>(this, TEXT("MurimUIStyleHelper"));
 	StyleHelper->LoadThemeConfig();
 }
 
@@ -53,9 +50,11 @@ void UMurimUISubsystem::Deinitialize()
 	{
 		GM->OnSessionStateChanged().Remove(SessionChangedHandle);
 		GM->OnHudVisibilityChanged().Remove(HudVisChangedHandle);
+		GM->OnPassTimeFadeRequested().Remove(PassTimeFadeHandle);
 	}
 	SessionChangedHandle.Reset();
 	HudVisChangedHandle.Reset();
+	PassTimeFadeHandle.Reset();
 
 #if !UE_BUILD_SHIPPING
 	if (UMurimPlaytestHookSubsystem* Hooks = CachedPlaytestHooks.Get())
@@ -64,31 +63,21 @@ void UMurimUISubsystem::Deinitialize()
 	}
 #endif
 
-	if (HudBarWidget)
-	{
-		HudBarWidget->BindToTimeWeather(nullptr);
-	}
-	if (CursorWidget)
-	{
-		CursorWidget->BindToPlayerController(nullptr);
-	}
-
-	RemoveWidgetCleanly(TitleScreenWidget);
-	RemoveWidgetCleanly(HudBarWidget);
-	RemoveWidgetCleanly(CompassWidget);
-	RemoveWidgetCleanly(PauseMenuWidget);
-	RemoveWidgetCleanly(SettingsModalWidget);
-	RemoveWidgetCleanly(CursorWidget);
-	RemoveWidgetCleanly(CursorPreviewWidget);
-
+	CachedGameMode.Reset();
+	CachedPlaytestHooks.Reset();
 	TitleScreenWidget = nullptr;
 	HudBarWidget = nullptr;
 	CompassWidget = nullptr;
+	ReticlePromptWidget = nullptr;
 	PauseMenuWidget = nullptr;
+	PassTimeModalWidget = nullptr;
 	SettingsModalWidget = nullptr;
 	CursorWidget = nullptr;
 	CursorPreviewWidget = nullptr;
-	bCursorPreviewVisible = false;
+	InkFadeVeilWidget = nullptr;
+	StyleHelper = nullptr;
+	FadePhase = EInkFadePhase::Idle;
+	InkFadeAlpha = 0.0f;
 	bUiInitialized = false;
 
 	Super::Deinitialize();
@@ -100,6 +89,11 @@ void UMurimUISubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	EnsureUiInitialized();
 }
 
+TStatId UMurimUISubsystem::GetStatId() const
+{
+	RETURN_QUICK_DECLARE_CYCLE_STAT(UMurimUISubsystem, STATGROUP_Tickables);
+}
+
 void UMurimUISubsystem::EnsureUiInitialized()
 {
 	UWorld* World = GetWorld();
@@ -109,48 +103,37 @@ void UMurimUISubsystem::EnsureUiInitialized()
 	}
 	if (!StyleHelper)
 	{
-		StyleHelper = NewObject<UMurimUIStyleHelper>(this);
+		StyleHelper = NewObject<UMurimUIStyleHelper>(this, TEXT("MurimUIStyleHelper"));
 		StyleHelper->LoadThemeConfig();
 	}
-	if (!bUiInitialized)
-	{
-		CreateWidgetsIfNeeded(*World);
-		BindWorldDelegates(*World);
-		bUiInitialized = true;
-	}
+	CreateWidgetsIfNeeded(*World);
+	BindWorldDelegates(*World);
+	bUiInitialized = true;
 	RefreshAllWidgetVisibility();
 }
 
 void UMurimUISubsystem::CreateWidgetsIfNeeded(UWorld& World)
 {
-	if (!TitleScreenWidget)
+	if (!TitleScreenWidget) { TitleScreenWidget = CreateWidget<UMurimTitleScreenWidget>(&World); }
+	if (!HudBarWidget) { HudBarWidget = CreateWidget<UMurimHudBarWidget>(&World); }
+	if (!CompassWidget) { CompassWidget = CreateWidget<UMurimCompassWidget>(&World); }
+	if (!ReticlePromptWidget) { ReticlePromptWidget = CreateWidget<UMurimReticlePromptWidget>(&World); }
+	if (!PauseMenuWidget) { PauseMenuWidget = CreateWidget<UMurimPauseMenuWidget>(&World); }
+	if (!PassTimeModalWidget) { PassTimeModalWidget = CreateWidget<UMurimPassTimeModalWidget>(&World); }
+	if (!SettingsModalWidget) { SettingsModalWidget = CreateWidget<UMurimSettingsModalWidget>(&World); }
+	if (!CursorWidget) { CursorWidget = CreateWidget<UMurimCursorWidget>(&World); }
+	if (!InkFadeVeilWidget)
 	{
-		TitleScreenWidget = CreateWidget<UMurimTitleScreenWidget>(&World);
-	}
-	if (!HudBarWidget)
-	{
-		HudBarWidget = CreateWidget<UMurimHudBarWidget>(&World);
-	}
-	if (!CompassWidget)
-	{
-		CompassWidget = CreateWidget<UMurimCompassWidget>(&World);
-	}
-	if (!PauseMenuWidget)
-	{
-		PauseMenuWidget = CreateWidget<UMurimPauseMenuWidget>(&World);
-	}
-	if (!SettingsModalWidget)
-	{
-		SettingsModalWidget = CreateWidget<UMurimSettingsModalWidget>(&World);
-	}
-	if (!CursorWidget)
-	{
-		CursorWidget = CreateWidget<UMurimCursorWidget>(&World);
+		InkFadeVeilWidget = CreateWidget<UMurimInkFadeVeilWidget>(&World);
+		if (InkFadeVeilWidget)
+		{
+			InkFadeVeilWidget->SetVisibility(ESlateVisibility::Collapsed);
+		}
 	}
 
 	UMurimBaseWidget* AllWidgets[] = {
-		TitleScreenWidget, HudBarWidget, CompassWidget, PauseMenuWidget, SettingsModalWidget, CursorWidget
-	};
+	    TitleScreenWidget, HudBarWidget, CompassWidget, ReticlePromptWidget,
+	    PauseMenuWidget, PassTimeModalWidget, SettingsModalWidget, CursorWidget, InkFadeVeilWidget};
 	for (UMurimBaseWidget* Widget : AllWidgets)
 	{
 		if (Widget)
@@ -162,12 +145,15 @@ void UMurimUISubsystem::CreateWidgetsIfNeeded(UWorld& World)
 
 	AddWidgetToViewportIfAvailable(HudBarWidget, 10);
 	AddWidgetToViewportIfAvailable(CompassWidget, 10);
+	AddWidgetToViewportIfAvailable(ReticlePromptWidget, 12);
 	AddWidgetToViewportIfAvailable(TitleScreenWidget, 20);
 	AddWidgetToViewportIfAvailable(PauseMenuWidget, 30);
+	AddWidgetToViewportIfAvailable(PassTimeModalWidget, 35);
 	AddWidgetToViewportIfAvailable(SettingsModalWidget, 40);
+	AddWidgetToViewportIfAvailable(InkFadeVeilWidget, 250);
 }
 
-void UMurimUISubsystem::AddWidgetToViewportIfAvailable(UMurimBaseWidget* Widget, int32 ZOrder)
+void UMurimUISubsystem::AddWidgetToViewportIfAvailable(UUserWidget* Widget, int32 ZOrder)
 {
 	UWorld* World = GetWorld();
 	if (!Widget || !World || !GEngine || !GEngine->GameViewport)
@@ -187,20 +173,35 @@ void UMurimUISubsystem::BindWorldDelegates(UWorld& World)
 		CachedGameMode = GM;
 		if (!SessionChangedHandle.IsValid())
 		{
-			SessionChangedHandle = GM->OnSessionStateChanged().AddUObject(this, &UMurimUISubsystem::HandleSessionStateChanged);
+			SessionChangedHandle = GM->OnSessionStateChanged().AddUObject(
+			    this, &UMurimUISubsystem::HandleSessionStateChanged);
 		}
 		if (!HudVisChangedHandle.IsValid())
 		{
-			HudVisChangedHandle = GM->OnHudVisibilityChanged().AddUObject(this, &UMurimUISubsystem::HandleHudVisibilityChanged);
+			HudVisChangedHandle = GM->OnHudVisibilityChanged().AddUObject(
+			    this, &UMurimUISubsystem::HandleHudVisibilityChanged);
+		}
+		if (!PassTimeFadeHandle.IsValid())
+		{
+			PassTimeFadeHandle = GM->OnPassTimeFadeRequested().AddUObject(
+			    this, &UMurimUISubsystem::HandlePassTimeFadeRequested);
 		}
 		CachedSessionState = GM->GetSessionState();
 		bCachedHudHidden = GM->IsHudHidden();
 		if (CompassWidget)
 		{
-			CompassWidget->SetCameraRig(GM->GetCameraRig());
+			CompassWidget->SetGhostCamera(GM->GetGhostCamera());
+		}
+		if (ReticlePromptWidget)
+		{
+			ReticlePromptWidget->SetGhostCamera(GM->GetGhostCamera());
 		}
 	}
+	BindAuxiliarySubsystems(World);
+}
 
+void UMurimUISubsystem::BindAuxiliarySubsystems(UWorld& World)
+{
 	if (UMurimTimeWeatherSubsystem* TW = World.GetSubsystem<UMurimTimeWeatherSubsystem>())
 	{
 		if (HudBarWidget)
@@ -233,50 +234,138 @@ void UMurimUISubsystem::BindWorldDelegates(UWorld& World)
 #endif
 }
 
+void UMurimUISubsystem::Tick(float DeltaTime)
+{
+	Super::Tick(DeltaTime);
+
+	if (FadePhase == EInkFadePhase::Idle || !StyleHelper)
+	{
+		return;
+	}
+
+	const FMurimUIThemeConfig& Theme = StyleHelper->GetTheme();
+	FadeElapsedSec += FMath::Max(0.0f, DeltaTime);
+
+	if (FadePhase == EInkFadePhase::FadeOut)
+	{
+		const float Dur = FMath::Max(0.05f, Theme.PassTimeFadeOutSec);
+		InkFadeAlpha = FMath::Clamp(FadeElapsedSec / Dur, 0.0f, 1.0f);
+		UpdateInkFadeVisual();
+		if (FadeElapsedSec >= Dur)
+		{
+			if (AMurimGameMode* GM = CachedGameMode.Get())
+			{
+				GM->CommitPassTimeJump(PendingFadePreset, PendingFadeCustomHours);
+			}
+			FadePhase = EInkFadePhase::FadeIn;
+			FadeElapsedSec = 0.0f;
+			InkFadeAlpha = 1.0f;
+			UpdateInkFadeVisual();
+		}
+		return;
+	}
+
+	const float InDur = FMath::Max(0.05f, Theme.PassTimeFadeInSec);
+	InkFadeAlpha = 1.0f - FMath::Clamp(FadeElapsedSec / InDur, 0.0f, 1.0f);
+	UpdateInkFadeVisual();
+	if (FadeElapsedSec >= InDur)
+	{
+		FadePhase = EInkFadePhase::Idle;
+		FadeElapsedSec = 0.0f;
+		InkFadeAlpha = 0.0f;
+		UpdateInkFadeVisual();
+	}
+}
+
+void UMurimUISubsystem::HandlePassTimeFadeRequested(EMurimPassTimePreset Preset, int32 CustomHours)
+{
+	PendingFadePreset = Preset;
+	PendingFadeCustomHours = CustomHours;
+	FadePhase = EInkFadePhase::FadeOut;
+	FadeElapsedSec = 0.0f;
+	InkFadeAlpha = 0.0f;
+	if (PassTimeModalWidget)
+	{
+		PassTimeModalWidget->SetVisibility(ESlateVisibility::Collapsed);
+	}
+	UpdateInkFadeVisual();
+}
+
+void UMurimUISubsystem::UpdateInkFadeVisual()
+{
+	if (!InkFadeVeilWidget)
+	{
+		return;
+	}
+	InkFadeVeilWidget->SetRenderOpacity(InkFadeAlpha);
+	InkFadeVeilWidget->SetColorAndOpacity(FLinearColor(0.015f, 0.013f, 0.011f, InkFadeAlpha));
+	InkFadeVeilWidget->SetVisibility(
+	    (FadePhase != EInkFadePhase::Idle || InkFadeAlpha > 0.001f) ? ESlateVisibility::HitTestInvisible
+	                                                                : ESlateVisibility::Collapsed);
+}
+
 void UMurimUISubsystem::HandleSessionStateChanged(EMurimGameSessionState NewState)
 {
 	CachedSessionState = NewState;
 	if (AMurimGameMode* GM = CachedGameMode.Get())
 	{
 		bCachedHudHidden = GM->IsHudHidden();
-		if (CompassWidget && GM->GetCameraRig())
+		if (CompassWidget && GM->GetGhostCamera())
 		{
-			CompassWidget->SetCameraRig(GM->GetCameraRig());
+			CompassWidget->SetGhostCamera(GM->GetGhostCamera());
+		}
+		if (ReticlePromptWidget && GM->GetGhostCamera())
+		{
+			ReticlePromptWidget->SetGhostCamera(GM->GetGhostCamera());
 		}
 	}
 	if (NewState == EMurimGameSessionState::SettingsModal && SettingsModalWidget)
 	{
 		SettingsModalWidget->RefreshFromSettings();
 	}
-	if (NewState != EMurimGameSessionState::LiveValley)
+	if (NewState == EMurimGameSessionState::PassTimeModal && PassTimeModalWidget)
 	{
-		UMurimUIStyleHelper::NotifyPointerOverHud(GetWorld(), false);
+		PassTimeModalWidget->RefreshFromTimeWeather();
 	}
+#if !UE_BUILD_SHIPPING
+	if (NewState == EMurimGameSessionState::LiveCity)
+	{
+		bCursorPreviewVisible = false;
+		if (CursorPreviewWidget)
+		{
+			CursorPreviewWidget->SetVisibility(ESlateVisibility::Collapsed);
+		}
+	}
+#endif
 	RefreshAllWidgetVisibility();
 }
 
 void UMurimUISubsystem::HandleHudVisibilityChanged(bool bInHidden)
 {
 	bCachedHudHidden = bInHidden;
-	if (bInHidden)
-	{
-		UMurimUIStyleHelper::NotifyPointerOverHud(GetWorld(), false);
-	}
 	RefreshAllWidgetVisibility();
 }
 
 void UMurimUISubsystem::RefreshAllWidgetVisibility()
 {
 	const EMurimGameSessionState State = CachedSessionState;
-	const EMurimModalCaller Caller = CachedGameMode.IsValid() ? CachedGameMode->GetSettingsCaller() : EMurimModalCaller::None;
-	const bool bShowHudInState = (State == EMurimGameSessionState::LiveValley || State == EMurimGameSessionState::PauseMenu
-		|| (State == EMurimGameSessionState::SettingsModal && Caller == EMurimModalCaller::PauseMenu));
+	const EMurimModalCaller Caller =
+	    CachedGameMode.IsValid() ? CachedGameMode->GetSettingsCaller() : EMurimModalCaller::None;
+	const bool bShowHudInState =
+	    (State == EMurimGameSessionState::LiveCity || State == EMurimGameSessionState::PauseMenu ||
+	     State == EMurimGameSessionState::PassTimeModal ||
+	     (State == EMurimGameSessionState::SettingsModal && Caller == EMurimModalCaller::PauseMenu));
 	const bool bShowHud = bShowHudInState && !bCachedHudHidden;
 
 	SetWidgetShown(TitleScreenWidget, State == EMurimGameSessionState::TitleScreen, ESlateVisibility::Visible);
 	SetWidgetShown(HudBarWidget, bShowHud, ESlateVisibility::SelfHitTestInvisible);
 	SetWidgetShown(CompassWidget, bShowHud, ESlateVisibility::SelfHitTestInvisible);
+	SetWidgetShown(ReticlePromptWidget, (State == EMurimGameSessionState::LiveCity) && !bCachedHudHidden,
+	               ESlateVisibility::SelfHitTestInvisible);
 	SetWidgetShown(PauseMenuWidget, State == EMurimGameSessionState::PauseMenu, ESlateVisibility::Visible);
+	SetWidgetShown(PassTimeModalWidget,
+	               (State == EMurimGameSessionState::PassTimeModal) && FadePhase == EInkFadePhase::Idle,
+	               ESlateVisibility::Visible);
 	SetWidgetShown(SettingsModalWidget, State == EMurimGameSessionState::SettingsModal, ESlateVisibility::Visible);
 
 	if (bShowHud && HudBarWidget)
@@ -285,112 +374,78 @@ void UMurimUISubsystem::RefreshAllWidgetVisibility()
 	}
 	if (bShowHud && CompassWidget)
 	{
-		CompassWidget->SyncFromCameraRig();
+		CompassWidget->SyncFromWorld();
+	}
+	if (State == EMurimGameSessionState::LiveCity && ReticlePromptWidget)
+	{
+		ReticlePromptWidget->SyncFromWorld();
 	}
 }
 
 bool UMurimUISubsystem::IsHudActuallyVisible() const
 {
-	return HudBarWidget && HudBarWidget->GetVisibility() != ESlateVisibility::Collapsed
-		&& CompassWidget && CompassWidget->GetVisibility() != ESlateVisibility::Collapsed;
+	return HudBarWidget && HudBarWidget->GetVisibility() != ESlateVisibility::Collapsed && CompassWidget &&
+	       CompassWidget->GetVisibility() != ESlateVisibility::Collapsed;
 }
 
 #if !UE_BUILD_SHIPPING
 namespace
 {
-	bool TryParseSettingsTabName(const FString& Raw, EMurimSettingsTab& OutTab)
+bool TryParseSettingsTabName(const FString& Raw, EMurimSettingsTab& OutTab)
+{
+	if (Raw.Equals(TEXT("Display"), ESearchCase::IgnoreCase)) { OutTab = EMurimSettingsTab::Display; return true; }
+	if (Raw.Equals(TEXT("Graphics"), ESearchCase::IgnoreCase)) { OutTab = EMurimSettingsTab::Graphics; return true; }
+	if (Raw.Equals(TEXT("Camera"), ESearchCase::IgnoreCase)) { OutTab = EMurimSettingsTab::Camera; return true; }
+	if (Raw.Equals(TEXT("Controls"), ESearchCase::IgnoreCase) ||
+	    Raw.Equals(TEXT("ControlsReference"), ESearchCase::IgnoreCase) ||
+	    Raw.Equals(TEXT("Controls Reference"), ESearchCase::IgnoreCase) ||
+	    Raw.Equals(TEXT("Controls_Reference"), ESearchCase::IgnoreCase))
 	{
-		if (Raw.Equals(TEXT("Display"), ESearchCase::IgnoreCase))
-		{
-			OutTab = EMurimSettingsTab::Display;
-			return true;
-		}
-		if (Raw.Equals(TEXT("Graphics"), ESearchCase::IgnoreCase))
-		{
-			OutTab = EMurimSettingsTab::Graphics;
-			return true;
-		}
-		if (Raw.Equals(TEXT("Camera"), ESearchCase::IgnoreCase))
-		{
-			OutTab = EMurimSettingsTab::Camera;
-			return true;
-		}
-		if (Raw.Equals(TEXT("Controls"), ESearchCase::IgnoreCase)
-			|| Raw.Equals(TEXT("ControlsReference"), ESearchCase::IgnoreCase)
-			|| Raw.Equals(TEXT("Controls Reference"), ESearchCase::IgnoreCase)
-			|| Raw.Equals(TEXT("Controls_Reference"), ESearchCase::IgnoreCase))
-		{
-			OutTab = EMurimSettingsTab::ControlsReference;
-			return true;
-		}
-		return false;
+		OutTab = EMurimSettingsTab::ControlsReference;
+		return true;
 	}
-
-	bool TryParseControlStateName(const FString& Raw, EMurimControlState& OutState)
-	{
-		if (Raw.Equals(TEXT("Idle"), ESearchCase::IgnoreCase))
-		{
-			OutState = EMurimControlState::Idle;
-			return true;
-		}
-		if (Raw.Equals(TEXT("Hover"), ESearchCase::IgnoreCase))
-		{
-			OutState = EMurimControlState::Hover;
-			return true;
-		}
-		if (Raw.Equals(TEXT("Pressed"), ESearchCase::IgnoreCase))
-		{
-			OutState = EMurimControlState::Pressed;
-			return true;
-		}
-		if (Raw.Equals(TEXT("Selected"), ESearchCase::IgnoreCase))
-		{
-			OutState = EMurimControlState::Selected;
-			return true;
-		}
-		if (Raw.Equals(TEXT("Disabled"), ESearchCase::IgnoreCase))
-		{
-			OutState = EMurimControlState::Disabled;
-			return true;
-		}
-		return false;
-	}
-
-	bool TryParseControlTypeName(const FString& Raw, EMurimControlType& OutType)
-	{
-		if (Raw.Equals(TEXT("ActionButton"), ESearchCase::IgnoreCase) || Raw.Equals(TEXT("action_button"), ESearchCase::IgnoreCase))
-		{
-			OutType = EMurimControlType::ActionButton;
-			return true;
-		}
-		if (Raw.Equals(TEXT("ClockToggle"), ESearchCase::IgnoreCase) || Raw.Equals(TEXT("clock_toggle"), ESearchCase::IgnoreCase))
-		{
-			OutType = EMurimControlType::ClockToggle;
-			return true;
-		}
-		if (Raw.Equals(TEXT("CompassButton"), ESearchCase::IgnoreCase) || Raw.Equals(TEXT("compass_button"), ESearchCase::IgnoreCase) || Raw.Equals(TEXT("compass"), ESearchCase::IgnoreCase))
-		{
-			OutType = EMurimControlType::CompassButton;
-			return true;
-		}
-		if (Raw.Equals(TEXT("CheckboxToggle"), ESearchCase::IgnoreCase) || Raw.Equals(TEXT("checkbox_toggle"), ESearchCase::IgnoreCase) || Raw.Equals(TEXT("checkbox"), ESearchCase::IgnoreCase))
-		{
-			OutType = EMurimControlType::CheckboxToggle;
-			return true;
-		}
-		if (Raw.Equals(TEXT("Dropdown"), ESearchCase::IgnoreCase))
-		{
-			OutType = EMurimControlType::Dropdown;
-			return true;
-		}
-		if (Raw.Equals(TEXT("Slider"), ESearchCase::IgnoreCase))
-		{
-			OutType = EMurimControlType::Slider;
-			return true;
-		}
-		return false;
-	}
+	return false;
 }
+
+bool TryParseControlStateName(const FString& Raw, EMurimControlState& OutState)
+{
+	if (Raw.Equals(TEXT("Idle"), ESearchCase::IgnoreCase)) { OutState = EMurimControlState::Idle; return true; }
+	if (Raw.Equals(TEXT("Hover"), ESearchCase::IgnoreCase)) { OutState = EMurimControlState::Hover; return true; }
+	if (Raw.Equals(TEXT("Pressed"), ESearchCase::IgnoreCase)) { OutState = EMurimControlState::Pressed; return true; }
+	if (Raw.Equals(TEXT("Selected"), ESearchCase::IgnoreCase)) { OutState = EMurimControlState::Selected; return true; }
+	if (Raw.Equals(TEXT("Disabled"), ESearchCase::IgnoreCase)) { OutState = EMurimControlState::Disabled; return true; }
+	return false;
+}
+
+bool TryParseControlTypeName(const FString& Raw, EMurimControlType& OutType)
+{
+	if (Raw.Equals(TEXT("ActionButton"), ESearchCase::IgnoreCase) || Raw.Equals(TEXT("action_button"), ESearchCase::IgnoreCase))
+	{ OutType = EMurimControlType::ActionButton; return true; }
+	if (Raw.Equals(TEXT("PassTimePreset"), ESearchCase::IgnoreCase) || Raw.Equals(TEXT("pass_time_preset"), ESearchCase::IgnoreCase))
+	{ OutType = EMurimControlType::PassTimePreset; return true; }
+	if (Raw.Equals(TEXT("TabButton"), ESearchCase::IgnoreCase) || Raw.Equals(TEXT("tab_button"), ESearchCase::IgnoreCase))
+	{ OutType = EMurimControlType::TabButton; return true; }
+	if (Raw.Equals(TEXT("CheckboxToggle"), ESearchCase::IgnoreCase) || Raw.Equals(TEXT("checkbox_toggle"), ESearchCase::IgnoreCase) || Raw.Equals(TEXT("checkbox"), ESearchCase::IgnoreCase))
+	{ OutType = EMurimControlType::CheckboxToggle; return true; }
+	if (Raw.Equals(TEXT("Dropdown"), ESearchCase::IgnoreCase))
+	{ OutType = EMurimControlType::Dropdown; return true; }
+	if (Raw.Equals(TEXT("Slider"), ESearchCase::IgnoreCase))
+	{ OutType = EMurimControlType::Slider; return true; }
+	return false;
+}
+
+bool TryParsePassTimePresetName(const FString& Raw, EMurimPassTimePreset& OutPreset)
+{
+	if (Raw.Equals(TEXT("CustomHours"), ESearchCase::IgnoreCase)) { OutPreset = EMurimPassTimePreset::CustomHours; return true; }
+	if (Raw.Equals(TEXT("NextDawn"), ESearchCase::IgnoreCase)) { OutPreset = EMurimPassTimePreset::NextDawn; return true; }
+	if (Raw.Equals(TEXT("NextDay"), ESearchCase::IgnoreCase)) { OutPreset = EMurimPassTimePreset::NextDay; return true; }
+	if (Raw.Equals(TEXT("NextDusk"), ESearchCase::IgnoreCase)) { OutPreset = EMurimPassTimePreset::NextDusk; return true; }
+	if (Raw.Equals(TEXT("NextNight"), ESearchCase::IgnoreCase)) { OutPreset = EMurimPassTimePreset::NextNight; return true; }
+	if (Raw.Equals(TEXT("PlusOneDay"), ESearchCase::IgnoreCase)) { OutPreset = EMurimPassTimePreset::PlusOneDay; return true; }
+	if (Raw.Equals(TEXT("NextSeason"), ESearchCase::IgnoreCase)) { OutPreset = EMurimPassTimePreset::NextSeason; return true; }
+	return false;
+}
+} // namespace
 
 EMurimControlState UMurimUISubsystem::GetPreviewedControlState(EMurimControlType ControlType) const
 {
@@ -401,9 +456,9 @@ EMurimControlState UMurimUISubsystem::GetPreviewedControlState(EMurimControlType
 bool UMurimUISubsystem::HandlePlaytestCursorPreview(const FMurimPlaytestStep& Step)
 {
 	const FString RawCursor = !Step.CursorState.IsEmpty() ? Step.CursorState : Step.Target;
-	if (RawCursor.Equals(TEXT("hide"), ESearchCase::IgnoreCase)
-		|| RawCursor.Equals(TEXT("none"), ESearchCase::IgnoreCase)
-		|| RawCursor.Equals(TEXT("off"), ESearchCase::IgnoreCase))
+	if (RawCursor.Equals(TEXT("hide"), ESearchCase::IgnoreCase) ||
+	    RawCursor.Equals(TEXT("none"), ESearchCase::IgnoreCase) ||
+	    RawCursor.Equals(TEXT("off"), ESearchCase::IgnoreCase))
 	{
 		bCursorPreviewVisible = false;
 		if (CursorPreviewWidget)
@@ -413,14 +468,11 @@ bool UMurimUISubsystem::HandlePlaytestCursorPreview(const FMurimPlaytestStep& St
 		return true;
 	}
 
-	const EMurimCursorVisualState NextCursor = RawCursor.Contains(TEXT("Drag"), ESearchCase::IgnoreCase)
-		? EMurimCursorVisualState::CameraDrag
-		: EMurimCursorVisualState::Default;
-	PreviewCursorState = NextCursor;
+	PreviewCursorState = EMurimCursorVisualState::Default;
 	bCursorPreviewVisible = true;
 	if (CursorWidget)
 	{
-		CursorWidget->SetCursorState(NextCursor);
+		CursorWidget->SetCursorState(PreviewCursorState);
 	}
 	if (UWorld* World = GetWorld())
 	{
@@ -436,7 +488,7 @@ bool UMurimUISubsystem::HandlePlaytestCursorPreview(const FMurimPlaytestStep& St
 		if (CursorPreviewWidget)
 		{
 			AddWidgetToViewportIfAvailable(CursorPreviewWidget, 200);
-			CursorPreviewWidget->SetCursorState(NextCursor);
+			CursorPreviewWidget->SetCursorState(PreviewCursorState);
 			CursorPreviewWidget->SetVisibility(ESlateVisibility::HitTestInvisible);
 			const FVector2D PosPx(Step.X > 0.0 ? Step.X : 640.0, Step.Y > 0.0 ? Step.Y : 360.0);
 			CursorPreviewWidget->SetPositionInViewport(PosPx, false);
@@ -450,28 +502,15 @@ void UMurimUISubsystem::ApplyPlaytestControlPreviewState(EMurimControlType CtrlT
 	PreviewedControlStates[FMath::Clamp(static_cast<int32>(CtrlType), 0, 5)] = State;
 	if (CtrlType == EMurimControlType::ActionButton)
 	{
-		if (TitleScreenWidget)
-		{
-			TitleScreenWidget->SetPlaytestActionPreviewState(State);
-		}
-		if (PauseMenuWidget)
-		{
-			PauseMenuWidget->SetPlaytestActionPreviewState(State);
-		}
-		if (SettingsModalWidget)
-		{
-			SettingsModalWidget->SetPlaytestControlPreviewState(CtrlType, State);
-		}
+		if (TitleScreenWidget) { TitleScreenWidget->SetPlaytestActionPreviewState(State); }
+		if (PauseMenuWidget) { PauseMenuWidget->SetPlaytestActionPreviewState(State); }
+		if (SettingsModalWidget) { SettingsModalWidget->SetPlaytestControlPreviewState(CtrlType, State); }
+		if (PassTimeModalWidget) { PassTimeModalWidget->SetPlaytestControlPreviewState(CtrlType, State); }
 		return;
 	}
-	if (CtrlType == EMurimControlType::ClockToggle && HudBarWidget)
+	if (CtrlType == EMurimControlType::PassTimePreset && PassTimeModalWidget)
 	{
-		HudBarWidget->SetPlaytestClockPreviewState(State);
-		return;
-	}
-	if (CtrlType == EMurimControlType::CompassButton && CompassWidget)
-	{
-		CompassWidget->SetPlaytestPreviewState(State);
+		PassTimeModalWidget->SetPlaytestControlPreviewState(CtrlType, State);
 		return;
 	}
 	if (SettingsModalWidget)
@@ -512,18 +551,18 @@ bool UMurimUISubsystem::HandlePlaytestControlPreview(const FMurimPlaytestStep& S
 
 bool UMurimUISubsystem::HandlePlaytestGraphicsPresetStep(const FMurimPlaytestStep& Step)
 {
-	if (!SettingsModalWidget || !CachedGameMode.IsValid()
-		|| CachedGameMode->GetSessionState() != EMurimGameSessionState::SettingsModal)
+	if (!SettingsModalWidget || !CachedGameMode.IsValid() ||
+	    CachedGameMode->GetSessionState() != EMurimGameSessionState::SettingsModal)
 	{
 		return false;
 	}
 	struct FPresetEntry { const TCHAR* Name; EMurimGraphicsQualityPreset Preset; };
 	static const FPresetEntry Presets[] = {
-		{TEXT("Medium"), EMurimGraphicsQualityPreset::Medium},
-		{TEXT("Epic"), EMurimGraphicsQualityPreset::Epic},
-		{TEXT("Cinematic"), EMurimGraphicsQualityPreset::Cinematic},
-		{TEXT("High"), EMurimGraphicsQualityPreset::High}
-	};
+	    {TEXT("Low"), EMurimGraphicsQualityPreset::Low},
+	    {TEXT("Medium"), EMurimGraphicsQualityPreset::Medium},
+	    {TEXT("High"), EMurimGraphicsQualityPreset::High},
+	    {TEXT("Epic"), EMurimGraphicsQualityPreset::Epic},
+	    {TEXT("Cinematic"), EMurimGraphicsQualityPreset::Cinematic}};
 	for (const FPresetEntry& Entry : Presets)
 	{
 		if (Step.Target.Equals(Entry.Name, ESearchCase::IgnoreCase))
@@ -563,41 +602,55 @@ bool UMurimUISubsystem::HandlePlaytestSettingsStep(const FMurimPlaytestStep& Ste
 	}
 	if (Step.Op == TEXT("ui_set_resolution")) { SettingsModalWidget->SetPendingResolution(Step.Width, Step.Height); return true; }
 	if (Step.Op == TEXT("ui_set_vsync")) { SettingsModalWidget->SetPendingVSync(Step.bFlag); return true; }
-	if (Step.Op == TEXT("ui_set_edge_pan")) { SettingsModalWidget->SetScreenEdgePanning(Step.bFlag); return true; }
-	if (Step.Op == TEXT("ui_set_sensitivity")) { SettingsModalWidget->SetCameraSensitivity(Step.Sensitivity); return true; }
+	if (Step.Op == TEXT("ui_set_invert_look_y")) { SettingsModalWidget->SetInvertLookY(Step.bFlag); return true; }
+	if (Step.Op == TEXT("ui_set_sensitivity")) { SettingsModalWidget->SetMouseLookSensitivity(Step.Sensitivity); return true; }
+	if (Step.Op == TEXT("ui_set_base_flight_speed")) { SettingsModalWidget->SetBaseFlightSpeedCmPerSec(Step.FlightSpeedCmPerSec); return true; }
 	if (Step.Op == TEXT("ui_set_graphics_preset")) { return HandlePlaytestGraphicsPresetStep(Step); }
 	return false;
 }
 
 bool UMurimUISubsystem::HandlePlaytestUiStep(const FMurimPlaytestStep& Step)
 {
-	if (Step.Op == TEXT("ui_click"))
-	{
-		return HandlePlaytestUiClick(Step.Target);
-	}
-	if (Step.Op == TEXT("assert_ui"))
-	{
-		return HandlePlaytestAssertUi(Step);
-	}
+	if (Step.Op == TEXT("ui_click")) { return HandlePlaytestUiClick(Step.Target); }
+	if (Step.Op == TEXT("assert_ui")) { return HandlePlaytestAssertUi(Step); }
 	if (Step.Op == TEXT("ui_open_settings"))
 	{
 		if (AMurimGameMode* GM = CachedGameMode.Get())
 		{
 			const EMurimModalCaller Caller = (GM->GetSessionState() == EMurimGameSessionState::TitleScreen)
-				? EMurimModalCaller::TitleScreen
-				: EMurimModalCaller::PauseMenu;
+			    ? EMurimModalCaller::TitleScreen
+			    : EMurimModalCaller::PauseMenu;
 			GM->OpenSettingsModal(Caller);
 		}
 		return true;
 	}
-	if (Step.Op == TEXT("ui_show_cursor_preview"))
+	if (Step.Op == TEXT("ui_open_pass_time"))
 	{
-		return HandlePlaytestCursorPreview(Step);
+		if (AMurimGameMode* GM = CachedGameMode.Get())
+		{
+			GM->OpenPassTimeModal();
+		}
+		return true;
 	}
-	if (Step.Op == TEXT("ui_set_control_preview_state"))
+	if (Step.Op == TEXT("ui_select_pass_time") && PassTimeModalWidget)
 	{
-		return HandlePlaytestControlPreview(Step);
+		EMurimPassTimePreset Preset = EMurimPassTimePreset::NextDawn;
+		if (TryParsePassTimePresetName(Step.Target, Preset))
+		{
+			if (Preset == EMurimPassTimePreset::CustomHours)
+			{
+				PassTimeModalWidget->SelectCustomHours(Step.Speed > 0 ? Step.Speed : 1);
+			}
+			else
+			{
+				PassTimeModalWidget->SelectPreset(Preset);
+			}
+			return true;
+		}
+		return false;
 	}
+	if (Step.Op == TEXT("ui_show_cursor_preview")) { return HandlePlaytestCursorPreview(Step); }
+	if (Step.Op == TEXT("ui_set_control_preview_state")) { return HandlePlaytestControlPreview(Step); }
 	return HandlePlaytestSettingsStep(Step);
 }
 
@@ -610,19 +663,17 @@ bool UMurimUISubsystem::HandlePlaytestUiClick(const FString& Target)
 		TFunction<void()> Action;
 	};
 	const FUiClickEntry Entries[] = {
-		{TEXT("start"), TitleScreenWidget, [this]() { TitleScreenWidget->ClickStart(); }},
-		{TEXT("title_settings"), TitleScreenWidget, [this]() { TitleScreenWidget->ClickSettings(); }},
-		{TEXT("title_quit"), TitleScreenWidget, [this]() { TitleScreenWidget->ClickQuit(); }},
-		{TEXT("resume"), PauseMenuWidget, [this]() { PauseMenuWidget->ClickResume(); }},
-		{TEXT("pause_settings"), PauseMenuWidget, [this]() { PauseMenuWidget->ClickSettings(); }},
-		{TEXT("return_to_title"), PauseMenuWidget, [this]() { PauseMenuWidget->ClickReturnToTitle(); }},
-		{TEXT("pause_quit"), PauseMenuWidget, [this]() { PauseMenuWidget->ClickQuit(); }},
-		{TEXT("compass"), CompassWidget, [this]() { CompassWidget->ClickCompass(); }},
-		{TEXT("hud_pause"), HudBarWidget, [this]() { HudBarWidget->ClickPauseButton(); }},
-		{TEXT("hud_menu"), HudBarWidget, [this]() { HudBarWidget->ClickMenuButton(); }},
-		{TEXT("apply"), SettingsModalWidget, [this]() { SettingsModalWidget->ClickApplyDisplay(); }},
-		{TEXT("back"), SettingsModalWidget, [this]() { SettingsModalWidget->ClickBack(); }}
-	};
+	    {TEXT("start"), TitleScreenWidget, [this]() { TitleScreenWidget->ClickStart(); }},
+	    {TEXT("title_settings"), TitleScreenWidget, [this]() { TitleScreenWidget->ClickSettings(); }},
+	    {TEXT("title_quit"), TitleScreenWidget, [this]() { TitleScreenWidget->ClickQuit(); }},
+	    {TEXT("resume"), PauseMenuWidget, [this]() { PauseMenuWidget->ClickResume(); }},
+	    {TEXT("pause_settings"), PauseMenuWidget, [this]() { PauseMenuWidget->ClickSettings(); }},
+	    {TEXT("return_to_title"), PauseMenuWidget, [this]() { PauseMenuWidget->ClickReturnToTitle(); }},
+	    {TEXT("pause_quit"), PauseMenuWidget, [this]() { PauseMenuWidget->ClickQuit(); }},
+	    {TEXT("pass_time_confirm"), PassTimeModalWidget, [this]() { PassTimeModalWidget->ClickConfirm(); }},
+	    {TEXT("pass_time_cancel"), PassTimeModalWidget, [this]() { PassTimeModalWidget->ClickCancel(); }},
+	    {TEXT("apply"), SettingsModalWidget, [this]() { SettingsModalWidget->ClickApplyDisplay(); }},
+	    {TEXT("back"), SettingsModalWidget, [this]() { SettingsModalWidget->ClickBack(); }}};
 	for (const FUiClickEntry& Entry : Entries)
 	{
 		if (Target == Entry.Name && Entry.Widget)
@@ -636,9 +687,14 @@ bool UMurimUISubsystem::HandlePlaytestUiClick(const FString& Target)
 
 bool UMurimUISubsystem::HandlePlaytestAssertUi(const FMurimPlaytestStep& Step) const
 {
-	if (Step.Target == TEXT("hud_visible"))
+	if (Step.Target == TEXT("hud_visible")) { return IsHudActuallyVisible() == Step.bFlag; }
+	if (Step.Target == TEXT("reticle_visible") && ReticlePromptWidget)
 	{
-		return IsHudActuallyVisible() == Step.bFlag;
+		return (ReticlePromptWidget->GetVisibility() != ESlateVisibility::Collapsed) == Step.bFlag;
+	}
+	if (Step.Target == TEXT("door_prompt_visible") && ReticlePromptWidget)
+	{
+		return ReticlePromptWidget->HasActiveDoorTarget() == Step.bFlag;
 	}
 	if (Step.Target == TEXT("apply_enabled") && SettingsModalWidget)
 	{
@@ -658,10 +714,7 @@ bool UMurimUISubsystem::HandlePlaytestAssertUi(const FMurimPlaytestStep& Step) c
 		}
 		return static_cast<int32>(SettingsModalWidget->GetActiveTab()) == Step.Speed;
 	}
-	if (Step.Target == TEXT("cursor_preview"))
-	{
-		return bCursorPreviewVisible == Step.bFlag;
-	}
+	if (Step.Target == TEXT("cursor_preview")) { return bCursorPreviewVisible == Step.bFlag; }
 	return false;
 }
 #endif

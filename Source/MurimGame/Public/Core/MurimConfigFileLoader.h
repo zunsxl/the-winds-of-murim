@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Core/MurimGameTypes.h"
 #include "MurimCoreTypes.h"
 #include "UObject/Object.h"
 #include "MurimConfigFileLoader.generated.h"
@@ -25,12 +26,25 @@ public:
 		TSharedPtr<FJsonObject>& OutObject,
 		FString& OutWarning);
 
-	static bool LoadValleyBoundsConfig(
-		FMurimValleyBoundsConfig& OutConfig,
+	static bool LoadShuangjinBoundsConfig(
+		FMurimShuangjinBoundsConfig& OutConfig,
 		const FString& OverrideFullPath = FString());
 
-	static bool LoadCameraConfig(
-		FMurimCameraConfig& OutConfig,
+	static bool LoadGhostCameraConfig(
+		FMurimGhostCameraConfig& OutConfig,
+		const FString& OverrideFullPath = FString());
+
+	static bool LoadShuangjinDistrictsConfig(
+		FMurimDistrictsConfig& OutConfig,
+		const FString& OverrideFullPath = FString());
+
+	static bool LoadShuangjinBuildingsConfig(
+		TArray<FMurimBuildingShelterSpec>& OutBuildings,
+		FVector4f& OutShelterBoundsMinMaxCm,
+		const FString& OverrideFullPath = FString());
+
+	static bool LoadShuangjinDoorsConfig(
+		TArray<FMurimDoorInstanceSpec>& OutDoors,
 		const FString& OverrideFullPath = FString());
 
 	static bool LoadClockConfig(

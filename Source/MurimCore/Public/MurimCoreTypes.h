@@ -20,12 +20,15 @@ enum class EMurimDayPhase : uint8
 	Night = 3
 };
 
-enum class EMurimClockSpeed : uint8
+enum class EMurimPassTimePreset : uint8
 {
-	Paused = 0,
-	Normal = 1,
-	Fast = 2,
-	Fastest = 3
+	CustomHours = 0,
+	NextDawn = 1,
+	NextDay = 2,
+	NextDusk = 3,
+	NextNight = 4,
+	PlusOneDay = 5,
+	NextSeason = 6
 };
 
 enum class EMurimWeatherState : uint8
@@ -34,6 +37,31 @@ enum class EMurimWeatherState : uint8
 	OvercastMist = 1,
 	Rain = 2,
 	Snow = 3
+};
+
+enum class EMurimDistrictId : uint8
+{
+	D1_TwinFordWharves = 0,
+	D2_CanalMarket = 1,
+	D3_GuildCustoms = 2,
+	D4_LanternTeahouse = 3,
+	D5_TerracedResidential = 4,
+	D6_HarborShrine = 5,
+	Count = 6
+};
+
+enum class EMurimDoorVariant : uint8
+{
+	SingleHinged = 0,
+	DoubleHinged = 1,
+	SlidingLattice = 2,
+	CourtyardGate = 3
+};
+
+enum class EMurimDoorTargetState : uint8
+{
+	Closed = 0,
+	Open = 1
 };
 
 struct MURIMCORE_API FMurimVec2
@@ -63,128 +91,98 @@ struct MURIMCORE_API FMurimConfigValidationResult
 	TArray<FString> Warnings;
 };
 
-/** Spatial bounds matching Content/Data/ValleyBounds.json (v0.1.0 DEC-043). */
-struct MURIMCORE_API FMurimValleyBoundsConfig
+/** Spatial bounds matching Content/Data/ShuangjinBounds.json (v0.2.0 DEC-103, DEC-104). */
+struct MURIMCORE_API FMurimShuangjinBoundsConfig
 {
 	int32 SchemaVersion = 1;
-	int32 LandscapeResolution = 2521;
+	int32 LandscapeResolution = 1009;
 	double VertexSpacingCm = 100.0;
-	double LandscapeHalfExtentCm = 126000.0;
+	double LandscapeHalfExtentCm = 50400.0;
 	double LandscapeZScale = 100.0;
-	double PlayableMinXCm = -70000.0;
-	double PlayableMaxXCm = 70000.0;
-	double PlayableMinYCm = -70000.0;
-	double PlayableMaxYCm = 70000.0;
-	double SoftClampMarginCm = 5000.0;
-	double HorizonInnerRadiusCm = 124000.0;
-	double HorizonOuterRadiusCm = 600000.0;
+	double WaterSurfaceZCm = 0.0;
+	double PlayableMinXCm = -25500.0;
+	double PlayableMaxXCm = 23500.0;
+	double PlayableMinYCm = -28000.0;
+	double PlayableMaxYCm = 28000.0;
+	double SoftClampMarginCm = 800.0;
+	double MinWaterClearanceCm = 95.0;
+	double SkyCeilingZCm = 16000.0;
+	double ShelterBoundsMinXCm = -26400.0;
+	double ShelterBoundsMaxXCm = 24800.0;
+	double ShelterBoundsMinYCm = -28800.0;
+	double ShelterBoundsMaxYCm = 28800.0;
+	double HorizonInnerHalfExtentCm = 50400.0;
+	double HorizonOuterRadiusCm = 650000.0;
+	FMurimVec3 LanternWardCenterCm{-120000.0, 0.0, 0.0};
 };
 
-/** Camera tunables matching Content/Data/CameraConfig.json (v0.1.4 DEC-068). */
-struct MURIMCORE_API FMurimCameraConfig
+/** Bounded 6-DOF ghost inspection camera tunables matching Content/Data/GhostCameraConfig.json (v0.2.0 DEC-097). */
+struct MURIMCORE_API FMurimGhostCameraConfig
 {
 	int32 SchemaVersion = 1;
-	double MinZoomCm = 1000.0;
-	double MaxZoomCm = 32000.0;
-	double HomeZoomCm = 9500.0;
-	double WheelZoomFactor = 0.11;
-	double WheelZoomBaseStepCm = 220.0;
-	double ZoomSettleTauSec = 0.11;
-	double BasePitchShallowDeg = -26.0;
-	double BasePitchSteepDeg = -60.0;
-	double HardPitchMinDeg = -80.0;
-	double HardPitchMaxDeg = -15.0;
-	double ManualPitchRateDegPerSec = 45.0;
-	double MmbPitchDegPerPx = 0.20;
-	double WheelPitchDecayPerNotch = 0.82;
-	double PanBaseSpeedCmPerSec = 1500.0;
-	double PanZoomSpeedRangeCmPerSec = 13600.0;
-	double ShiftBoostMultiplier = 2.25;
-	double EdgePanTriggerBandPx = 28.0;
-	double RmbDragMaxStepCmPerFrame = 4000.0;
-	double YawKeyRateDegPerSec = 90.0;
-	double MmbYawDegPerPx = 0.22;
-	double TerrainFollowTauSec = 0.12;
-	double EyeSafetyProbeOffsetCm = 300.0;
-	double MinEyeClearanceCm = 450.0;
-	double HomeFocusXCm = -15000.0;
-	double HomeFocusYCm = 0.0;
-	double HomeYawDeg = 0.0;
-	double HomeTransitionDurationSec = 0.65;
-	double NorthResetDurationSec = 0.40;
-	double DefaultSensitivity = 1.0;
+	double FovDeg = 75.0;
+	double CollisionSphereRadiusCm = 28.0;
+	int32 MaxSlideIterations = 3;
+	double MinPitchDeg = -85.0;
+	double MaxPitchDeg = 85.0;
+	double MouseDegPerCount = 0.14;
+	double DefaultSensitivity = 1.00;
 	double MinSensitivity = 0.25;
 	double MaxSensitivity = 2.50;
+	double DefaultBaseFlightSpeedCmPerSec = 600.0;
+	double MinUserBaseSpeedCmPerSec = 300.0;
+	double MaxUserBaseSpeedCmPerSec = 1800.0;
+	double MinSessionSpeedCmPerSec = 150.0;
+	double MaxSessionSpeedCmPerSec = 3600.0;
+	double WheelStepFactor = 1.20;
+	double ShiftMultiplier = 2.50;
+	double AltMultiplier = 0.35;
+	double AccelTauSec = 0.055;
+	double DecelTauSec = 0.075;
 	double MaxFrameDtSec = 0.10;
-	double TitleOrbitCenterXCm = -33500.0;
-	double TitleOrbitCenterYCm = 20500.0;
-	double TitleOrbitRadiusXCm = 14000.0;
-	double TitleOrbitRadiusYCm = 14000.0;
-	double TitleOrbitInitialAngleDeg = -18.0;
-	double TitleOrbitAngularVelDegPerSec = 1.8;
-	double TitleOrbitArmLengthCm = 15800.0;
-	double TitleOrbitPitchDeg = -24.5;
-	double PanAccelTauSec = 0.065;
-	double PanDecelTauSec = 0.095;
-	double RotateSmoothTauSec = 0.055;
-	double DragMomentumTauSec = 0.085;
-	double DragReleaseGlideScale = 0.45;
-	double EyeLiftRiseTauSec = 0.065;
-	double EyeLiftFallTauSec = 0.160;
-	double KeyboardZoomNotchesPerSec = 7.5;
-	double AltRmbZoomNotchesPerPx = 0.035;
-	double CtrlWheelPitchDegPerNotch = 3.0;
-	double ZoomToCursorStrength = 0.85;
-	double YawSnapStepDeg = 45.0;
-	double YawSnapDurationSec = 0.28;
-	double FocusGlideDurationSec = 0.42;
-	double BookmarkTransitionDurationSec = 0.55;
+	double DoorInteractReachCm = 350.0;
+	double DoorNudgeMarginCm = 18.0;
+	FMurimVec3 HomePosCm{-17200.0, -1800.0, 390.0};
+	double HomeYawDeg = 12.0;
+	double HomePitchDeg = -4.0;
+	double HomeTransitionDurationSec = 0.85;
+	FMurimVec3 TitleDriftStartPosCm{-24500.0, -11000.0, 2600.0};
+	FMurimVec3 TitleDriftEndPosCm{-23500.0, 9500.0, 2800.0};
+	FMurimVec3 TitleDriftLookTargetCm{-4000.0, 1500.0, 950.0};
+	double TitleDriftPeriodSec = 48.0;
 };
 
-/** Stored camera pose bookmark for F5..F8 recall (CE-23). */
-struct MURIMCORE_API FMurimCameraBookmark
-{
-	double FocusXCm = -15000.0;
-	double FocusYCm = 0.0;
-	double YawDeg = 0.0;
-	double ArmLengthCm = 9500.0;
-	double PitchOffsetDeg = 0.0;
-	bool bValid = false;
-};
-
-/** Simulation clock tunables matching Content/Data/ClockConfig.json. */
+/** Simulation clock tunables matching Content/Data/ClockConfig.json (43,200 ticks/day = 36 min/day). */
 struct MURIMCORE_API FMurimClockConfig
 {
 	int32 SchemaVersion = 1;
 	double BaseTickSeconds = 0.05;
 	double MaxDeltaSeconds = 0.10;
-	int32 TicksPerGameHour = 100;
-	int32 TicksPerGameDay = 2400;
+	int32 TicksPerGameHour = 1800;
+	int32 TicksPerGameDay = 43200;
 	int32 DaysPerSeason = 6;
 	int32 SeasonsPerYear = 4;
-	int32 NormalMultiplier = 1;
-	int32 FastMultiplier = 4;
-	int32 FastestMultiplier = 12;
 	int32 InitialYear = 1;
 	int32 InitialSeasonIndex = 0;
 	int32 InitialDayOfSeason = 1;
-	int32 InitialTickInDay = 750;
-	int32 TitleTickInDay = 950;
-	int32 DawnStartTick = 500;
-	int32 DayStartTick = 700;
-	int32 DuskStartTick = 1800;
-	int32 NightStartTick = 2000;
+	int32 InitialTickInDay = 14400;
+	int32 TitleTickInDay = 16200;
+	int32 DawnStartTick = 9000;
+	int32 DayStartTick = 12600;
+	int32 DuskStartTick = 32400;
+	int32 NightStartTick = 36000;
 };
 
-/** Weather and seasonal surface tunables matching Content/Data/WeatherConfig.json. */
+/** Weather and seasonal surface tunables matching Content/Data/WeatherConfig.json (1/18-rescaled slews). */
 struct MURIMCORE_API FMurimWeatherConfig
 {
 	int32 SchemaVersion = 1;
 	uint64 DefaultWorldSeed = 20260101ULL;
-	int32 InitialClearTicks = 800;
-	int32 MinHoldTicks = 600;
-	int32 MaxHoldTicks = 1600;
-	int32 WeatherBlendTicks = 150;
+	int32 InitialClearTicks = 7200;
+	int32 MinHoldTicks = 7200;
+	int32 MaxHoldTicks = 18000;
+	int32 WeatherBlendTicks = 1800;
+	int32 PassTimeQuantumTicks = 100;
 
 	/** MarkovTransition[Season][FromState][ToState] rows sum to 1.00. */
 	double MarkovTransitions[4][4][4] = {
@@ -220,23 +218,23 @@ struct MURIMCORE_API FMurimWeatherConfig
 
 	double CloudTargetClear = 0.15;
 	double CloudTargetOvercast = 1.00;
-	double CloudSlewPerTick = 0.006;
+	double CloudSlewPerTick = 0.006 / 18.0;
 
-	double WetnessGainRainPerTick = 0.005;
-	double WetnessLossClearPerTick = 0.0035;
-	double WetnessLossMistPerTick = 0.0015;
-	double WetnessLossWinterPerTick = 0.004;
+	double WetnessGainRainPerTick = 0.005 / 18.0;
+	double WetnessLossClearPerTick = 0.0035 / 18.0;
+	double WetnessLossMistPerTick = 0.0015 / 18.0;
+	double WetnessLossWinterPerTick = 0.004 / 18.0;
 
-	double PuddleGainRainPerTick = 0.0035;
-	double PuddleLossClearPerTick = 0.0020;
-	double PuddleLossMistPerTick = 0.0010;
-	double PuddleLossWinterPerTick = 0.0080;
+	double PuddleGainRainPerTick = 0.0035 / 18.0;
+	double PuddleLossClearPerTick = 0.0020 / 18.0;
+	double PuddleLossMistPerTick = 0.0010 / 18.0;
+	double PuddleLossWinterPerTick = 0.0080 / 18.0;
 	double PuddleMinWetness = 0.25;
 
-	double SnowGainPerTick = 0.0025;
+	double SnowGainPerTick = 0.0025 / 18.0;
 	double SnowWinterAmbientFloorMax = 0.25;
 	double SnowWinterAmbientRampDays = 2.0;
-	double SnowMeltPerTick = 0.002;
+	double SnowMeltPerTick = 0.002 / 18.0;
 
 	double FrostWinterRampDays = 1.5;
 	double FrostSpringMeltDays = 1.0;
@@ -245,16 +243,16 @@ struct MURIMCORE_API FMurimWeatherConfig
 	double MistTargetOvercast = 0.85;
 	double MistTargetRain = 0.35;
 	double MistTargetSnow = 0.45;
-	double MistSlewPerTick = 0.006;
-	double MorningMistSlewPerTick = 0.020;
-	double SunbeamSlewPerTick = 0.030;
-	double AmbientSlewPerTick = 0.025;
+	double MistSlewPerTick = 0.006 / 18.0;
+	double MorningMistSlewPerTick = 0.020 / 18.0;
+	double SunbeamSlewPerTick = 0.030 / 18.0;
+	double AmbientSlewPerTick = 0.025 / 18.0;
 
 	double WindTargetClear = 0.25;
 	double WindTargetOvercast = 0.40;
 	double WindTargetRain = 0.85;
 	double WindTargetSnow = 0.60;
-	double WindSlewPerTick = 0.008;
+	double WindSlewPerTick = 0.008 / 18.0;
 	double WindTimeBaseScale = 0.6;
 	double WindTimeStrengthScale = 1.4;
 	double WindGustBaseScale = 0.65;
@@ -262,17 +260,15 @@ struct MURIMCORE_API FMurimWeatherConfig
 	double WindPrevailingX = 0.8660254;
 	double WindPrevailingY = 0.500;
 	double WindOscillationDeg = 25.0;
-	int32 WindCycleTicks = 7200;
+	int32 WindCycleTicks = 129600;
 
 	double BarenessAutumnStartDay = 4.0;
 	double BarenessWinterEndDay = 1.5;
 	double BarenessSpringRecoverDays = 1.0;
-
 	double BlossomSpringRampStartDay = 0.5;
 	double BlossomSpringFullStartDay = 1.5;
 	double BlossomSpringFadeStartDay = 4.5;
 	double BlossomSpringFadeEndDay = 5.5;
-
 	double AutumnLeafMaxWetness = 0.35;
 
 	double SolarLateralTiltBase = 0.72;
@@ -282,4 +278,52 @@ struct MURIMCORE_API FMurimWeatherConfig
 	FMurimLinearColor SeasonalTintSummer{0.82f, 0.94f, 0.76f, 1.0f};
 	FMurimLinearColor SeasonalTintAutumn{1.68f, 0.52f, 0.18f, 1.0f};
 	FMurimLinearColor SeasonalTintWinter{0.78f, 0.74f, 0.68f, 1.0f};
+};
+
+/** Single Shuangjin district bounding rect and display metadata (Content/Data/ShuangjinDistricts.json). */
+struct MURIMCORE_API FMurimDistrictRect
+{
+	EMurimDistrictId Id = EMurimDistrictId::D1_TwinFordWharves;
+	FString DisplayName;
+	double MinXCm = 0.0;
+	double MaxXCm = 0.0;
+	double MinYCm = 0.0;
+	double MaxYCm = 0.0;
+	double CentroidXCm = 0.0;
+	double CentroidYCm = 0.0;
+};
+
+/** Partitioned 6-district layout config matching Content/Data/ShuangjinDistricts.json. */
+struct MURIMCORE_API FMurimDistrictsConfig
+{
+	int32 SchemaVersion = 1;
+	double DistrictHysteresisCm = 150.0;
+	TArray<FMurimDistrictRect> Districts;
+
+	static FMurimDistrictsConfig MakeCompiledDefaults();
+};
+
+/** Working door kinematics per variant matching Content/Data/ShuangjinDoors.json. */
+struct MURIMCORE_API FMurimDoorVariantConfig
+{
+	double DurationSec = 0.55;
+	double OpenAngleDeg = 105.0;
+	double SlideDistanceCm = 0.0;
+	double ClearWidthCm = 170.0;
+	double ClearHeightCm = 255.0;
+};
+
+struct MURIMCORE_API FMurimDoorConfig
+{
+	int32 SchemaVersion = 1;
+	FMurimDoorVariantConfig Variants[4] = {
+		// SingleHinged
+		{0.55, 105.0, 0.0, 170.0, 255.0},
+		// DoubleHinged
+		{0.55, 105.0, 0.0, 240.0, 290.0},
+		// SlidingLattice
+		{0.45, 0.0, 165.0, 175.0, 250.0},
+		// CourtyardGate
+		{0.75, 100.0, 0.0, 280.0, 310.0}
+	};
 };

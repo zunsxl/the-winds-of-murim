@@ -1,21 +1,161 @@
 {
   "schemaVersion": 1,
   "id": "PT-06",
-  "kind": "Assert",
-  "releaseChecks": ["AC-008", "AC-009", "EC-1"],
-  "resolution": [1920, 1080],
-  "evidence": ["PT-06-assert.json", "PT-06-rim-checks.png"],
+  "kind": "Capture",
+  "releaseChecks": [
+    "F-01",
+    "EC-1",
+    "EC-2",
+    "EC-3",
+    "AC-004",
+    "AC-014",
+    "AC-027",
+    "ART-020",
+    "ART-021",
+    "ART-025"
+  ],
+  "resolution": [
+    2560,
+    1440
+  ],
+  "evidence": [
+    "PT-06-assert.json",
+    "PT-06-lantern-ward-vista.png",
+    "PT-06-signal-tower-lookout.png",
+    "PT-06-rooftop-skyline.png"
+  ],
   "steps": [
-    {"op": "start_session"},
-    {"op": "set_camera_pose", "x": 69500.0, "y": -64000.0, "yaw": -22.0, "armLength": 15000.0, "pitchOffset": 35.5},
-    {"op": "inject_key", "forward": 1, "right": 0, "yawAxis": 0, "pitchAxis": 0, "flag": true},
-    {"op": "wait_seconds", "durationSec": 1.0},
-    {"op": "inject_key", "forward": 0, "right": 0, "yawAxis": 0, "pitchAxis": 0, "flag": false},
-    {"op": "assert_state", "target": "bounds_x", "minValue": -70000.0, "maxValue": 70000.0},
-    {"op": "wait_frames", "frames": 8},
-    {"op": "capture_screenshot", "output": "PT-06-rim-checks.png"},
-    {"op": "set_camera_settings", "flag": false, "sensitivity": 1.0},
-    {"op": "sample_telemetry", "target": "PT-06", "output": "PT-06-assert.json"},
-    {"op": "quit_app"}
+    {
+      "op": "start_session"
+    },
+    {
+      "op": "ui_set_graphics_preset",
+      "target": "Epic",
+      "upscaler": "TSR",
+      "renderScale": 100.0,
+      "sharpness": 0.35
+    },
+    {
+      "op": "force_clock",
+      "year": 1,
+      "season": 0,
+      "day": 2,
+      "tickInDay": 18000,
+      "speed": 1,
+      "flag": true
+    },
+    {
+      "op": "force_weather",
+      "speed": 0,
+      "flag": true
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -30000.0,
+      "y": -35000.0,
+      "z": 40.0,
+      "yaw": 0.0,
+      "pitch": 0.0
+    },
+    {
+      "op": "assert_state",
+      "target": "bounds_x",
+      "minValue": -25505.0,
+      "maxValue": -25490.0
+    },
+    {
+      "op": "assert_state",
+      "target": "bounds_y",
+      "minValue": -28005.0,
+      "maxValue": -27990.0
+    },
+    {
+      "op": "assert_state",
+      "target": "bounds_z",
+      "minValue": 95.0,
+      "maxValue": 200.0
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 28000.0,
+      "y": 32000.0,
+      "z": 18000.0,
+      "yaw": 0.0,
+      "pitch": 0.0
+    },
+    {
+      "op": "assert_state",
+      "target": "bounds_x",
+      "minValue": 23490.0,
+      "maxValue": 23505.0
+    },
+    {
+      "op": "assert_state",
+      "target": "bounds_y",
+      "minValue": 27990.0,
+      "maxValue": 28005.0
+    },
+    {
+      "op": "assert_state",
+      "target": "bounds_z",
+      "minValue": 15990.0,
+      "maxValue": 16005.0
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -15300.0,
+      "y": -3800.0,
+      "z": 1000.0,
+      "yaw": 177.9,
+      "pitch": -6.4
+    },
+    {
+      "op": "wait_frames",
+      "frames": 30
+    },
+    {
+      "op": "capture_screenshot",
+      "output": "PT-06-lantern-ward-vista.png"
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -3995.0,
+      "y": 22510.0,
+      "z": 4565.0,
+      "yaw": -158.0,
+      "pitch": -7.0
+    },
+    {
+      "op": "wait_frames",
+      "frames": 24
+    },
+    {
+      "op": "capture_screenshot",
+      "output": "PT-06-signal-tower-lookout.png"
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 13800.0,
+      "y": -3800.0,
+      "z": 2650.0,
+      "yaw": 176.0,
+      "pitch": -9.0
+    },
+    {
+      "op": "wait_frames",
+      "frames": 20
+    },
+    {
+      "op": "capture_screenshot",
+      "output": "PT-06-rooftop-skyline.png"
+    },
+    {
+      "op": "sample_telemetry",
+      "target": "PT-06",
+      "output": "PT-06-assert.json"
+    },
+    {
+      "op": "quit_app"
+    }
   ]
 }

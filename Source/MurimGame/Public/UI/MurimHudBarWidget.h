@@ -13,8 +13,9 @@ class UTextBlock;
 class UMurimTimeWeatherSubsystem;
 
 /**
- * Minimal Dark Lacquer-Ink HUD bar (ART-012) presenting Year/Season/Day, Sun/Moon dial,
- * Weather icon+label, Pause/Normal/Fast/Fastest controls, and integrated Menu button.
+ * Compact Dark Lacquer-Ink exploration badge (ART-012, DEC-100, AC-002):
+ * presents Year/Season/Day, Sun/Moon dial + phase label, and Weather icon + label.
+ * Contains zero speed/pause/menu buttons.
  */
 UCLASS()
 class MURIMGAME_API UMurimHudBarWidget : public UMurimBaseWidget
@@ -27,54 +28,19 @@ public:
 	void BindToTimeWeather(UMurimTimeWeatherSubsystem* InTimeWeather);
 	void RefreshFromTimeWeather();
 
-	UFUNCTION()
-	void ClickPauseButton();
-
-	UFUNCTION()
-	void ClickNormalButton();
-
-	UFUNCTION()
-	void ClickFastButton();
-
-	UFUNCTION()
-	void ClickFastestButton();
-
-	UFUNCTION()
-	void ClickMenuButton();
-
-	void ClickSpeedButton(EMurimClockSpeed Speed);
-
 	FString GetCalendarText() const;
 	FString GetYearText() const;
 	FString GetSeasonText() const;
 	FString GetDayText() const;
 	FString GetDayPhaseText() const;
 	FString GetWeatherText() const;
-	float GetSunMoonDialAngleDeg() const
-	{
-		return CurrentDialAngleDeg;
-	}
-	FString GetSeasonIconPath() const
-	{
-		return CurrentSeasonIconPath;
-	}
-	FString GetWeatherIconPath() const
-	{
-		return CurrentWeatherIconPath;
-	}
-	EMurimControlState GetClockButtonState(EMurimClockSpeed Speed) const;
-	FString GetClockButtonMarker(EMurimClockSpeed Speed) const;
+	float GetSunMoonDialAngleDeg() const { return CurrentDialAngleDeg; }
+	FString GetSeasonIconPath() const { return CurrentSeasonIconPath; }
+	FString GetWeatherIconPath() const { return CurrentWeatherIconPath; }
 	FMargin GetHudBarPadding() const;
 	FVector2D GetDialSizePx() const;
 	bool HasDuplicateSeasonLabelWidget() const;
-	const FMurimInkButtonRefs& GetNormalButtonRefs() const
-	{
-		return NormalBtn;
-	}
-
-#if !UE_BUILD_SHIPPING
-	void SetPlaytestClockPreviewState(EMurimControlState State);
-#endif
+	bool HasAnyInteractiveButtons() const;
 
 protected:
 	virtual void BuildWidgetTree() override;
@@ -84,8 +50,6 @@ protected:
 
 private:
 	void UnbindTimeWeather();
-	void BuildClockButtonsSection(class UHorizontalBox* BarRow, UMurimUIStyleHelper* Helper, int32 BodyPt);
-	void UpdateClockButtonStates(bool bPaused, EMurimClockSpeed ActiveSpeed);
 	void ApplySeasonDisplay(EMurimSeason Season, UMurimUIStyleHelper* Helper);
 	void ApplyWeatherDisplay(EMurimWeatherState Weather, UMurimUIStyleHelper* Helper);
 	void ApplyDayPhaseDisplay(EMurimDayPhase Phase, float TimeOfDay01);
@@ -117,36 +81,16 @@ private:
 	UPROPERTY()
 	TObjectPtr<UTextBlock> WeatherLabelText = nullptr;
 
-	UPROPERTY()
-	FMurimInkButtonRefs PauseBtn;
-
-	UPROPERTY()
-	FMurimInkButtonRefs NormalBtn;
-
-	UPROPERTY()
-	FMurimInkButtonRefs FastBtn;
-
-	UPROPERTY()
-	FMurimInkButtonRefs FastestBtn;
-
-	UPROPERTY()
-	FMurimInkButtonRefs MenuBtn;
-
 	TWeakObjectPtr<UMurimTimeWeatherSubsystem> CachedTimeWeather;
-	FDelegateHandle TimeWeatherChangedHandle;
+	FDelegateHandle TimeWeatherHandle;
 
-	EMurimControlState ClockStates[4] = {EMurimControlState::Idle, EMurimControlState::Selected,
-	                                     EMurimControlState::Idle, EMurimControlState::Idle};
-	float CurrentDialAngleDeg = 0.0f;
 	int32 CachedYear = 1;
-	int32 CachedDay = 1;
 	EMurimSeason CachedSeason = EMurimSeason::Spring;
+	int32 CachedDay = 1;
 	EMurimWeatherState CachedWeather = EMurimWeatherState::Clear;
 	EMurimDayPhase CachedDayPhase = EMurimDayPhase::Day;
-	bool bCachedPaused = false;
-	EMurimClockSpeed CachedActiveSpeed = EMurimClockSpeed::Normal;
-	bool bDisplayCacheValid = false;
-	FString CurrentSeasonLabel = TEXT("Spring");
+	float CurrentDialAngleDeg = 0.0f;
+	bool bHudDisplaySynced = false;
 	FString CurrentSeasonIconPath;
 	FString CurrentWeatherIconPath;
 };

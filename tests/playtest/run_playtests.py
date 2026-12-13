@@ -20,7 +20,7 @@ from typing import Dict, List, Optional, Sequence, Tuple
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_SCRIPTS_DIR = REPO_ROOT / "tests" / "playtest" / "scripts"
 DEFAULT_CAPTURES_DIR = REPO_ROOT / "Saved" / "PlaytestCaptures"
-DEFAULT_BASELINES_DIR = REPO_ROOT / "tests" / "playtest" / "baselines" / "v0.1.6"
+DEFAULT_BASELINES_DIR = REPO_ROOT / "tests" / "playtest" / "baselines" / "v0.2.0"
 
 BASELINE_RMSE_LIMIT = 0.025
 PT18_ACTIVE_MIN_RMSE = 0.0080
@@ -28,6 +28,10 @@ PT18_PAUSED_MAX_RMSE = 0.0060
 PT18_PAUSED_ACTIVE_MAX_RATIO = 0.10
 PT18_WATER_ACTIVE_MIN_RMSE = 0.0100
 PT18_WATER_PAUSED_MAX_RMSE = 0.0060
+PT18_FLAME_ACTIVE_MIN_RMSE = 0.0080
+PT18_FLAME_PAUSED_MAX_RMSE = 0.0050
+PT18_FOLIAGE_ACTIVE_MIN_RMSE = 0.0080
+PT18_FOLIAGE_PAUSED_MAX_RMSE = 0.0050
 PT18_GRASS_ACTIVE_MIN_RMSE = 0.0060
 PT18_GRASS_PAUSED_MAX_RMSE = 0.0050
 PT18_CROWN_ACTIVE_MIN_RMSE = 0.0060
@@ -48,31 +52,33 @@ VP13_DEFAULT_CROPS: Dict[str, Dict[str, Tuple[float, float, float, float]]] = {
         "near_bank": (0.10, 0.56, 0.42, 0.82),
         "water": (0.48, 0.56, 0.82, 0.82),
     },
-    "PT-21-summer-midday-vista.png": {
-        "mid_grove": (0.18, 0.46, 0.52, 0.70),
-        "rear_ridge": (0.20, 0.22, 0.80, 0.40),
-    },
 }
 
 MAX_JSON_BYTES = 65536
 _SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
 
-# 44 preserved v0.1.5 filenames + 16 v0.1.6 captures enumerated in docs/specs/v0.1.6-technical-spec.md Test Plan (60 total)
+# 54 v0.2.0 Capture PNG filenames enumerated in docs/specs/v0.2.0-technical-spec.md Test Plan
 EXPECTED_CAPTURE_PNGS: Tuple[str, ...] = (
     "PT-01-title.png",
-    "PT-03-overview.png",
-    "PT-03-stream.png",
-    "PT-03-woodland.png",
-    "PT-03-bench.png",
-    "PT-03-pool-flora.png",
-    "PT-03-clearing-edge.png",
-    "PT-06-rim-checks.png",
+    "PT-03-d1-wharves.png",
+    "PT-03-d2-canal.png",
+    "PT-03-d3-guild.png",
+    "PT-03-d4-teahouse.png",
+    "PT-03-d5-terraces.png",
+    "PT-03-d6-shrine.png",
+    "PT-03-low-d1-wharves.png",
+    "PT-03-low-d4-teahouse.png",
+    "PT-05-door-targeted.png",
+    "PT-05-door-open-interior.png",
+    "PT-06-lantern-ward-vista.png",
+    "PT-06-signal-tower-lookout.png",
+    "PT-06-rooftop-skyline.png",
     "PT-08-dawn.png",
     "PT-08-day.png",
-    "PT-08-dusk.png",
-    "PT-08-night.png",
-    "PT-08-night-water.png",
-    "PT-08-winter-dawn-clear.png",
+    "PT-08-dusk-lantern-street.png",
+    "PT-08-night-lantern-street.png",
+    "PT-08-night-harbor-beacon.png",
+    "PT-08-night-interior-hearth.png",
     "PT-09-mist.png",
     "PT-09-rain.png",
     "PT-09-snow.png",
@@ -80,80 +86,103 @@ EXPECTED_CAPTURE_PNGS: Tuple[str, ...] = (
     "PT-10-summer.png",
     "PT-10-autumn.png",
     "PT-10-winter.png",
-    "PT-13-hud-dawn.png",
-    "PT-13-hud-snow.png",
+    "PT-13-hud-day.png",
     "PT-13-hud-night.png",
+    "PT-13-hud-snow.png",
+    "PT-13-passtime-modal.png",
     "PT-13-settings-720p.png",
     "PT-13-settings-graphics-720p.png",
-    "PT-13-settings-controls-bottom-720p.png",
-    "PT-13-settings-graphics.png",
+    "PT-13-settings-16x10.png",
     "PT-13-settings-ultrawide.png",
     "PT-13-states.png",
-    "PT-13-settings-camera-controls.png",
-    "PT-17-spring-petals.png",
-    "PT-17-sunlit-motes.png",
-    "PT-17-fireflies-dusk.png",
-    "PT-17-fireflies-night.png",
-    "PT-19-puddle-rain.png",
-    "PT-19-puddle-drying.png",
-    "PT-19-autumn-winter-puddle-clear.png",
-    "PT-19-winter-sparkle.png",
-    "PT-19-winter-sweep-70m.png",
-    "PT-19-winter-sweep-85m.png",
-    "PT-19-winter-sweep-100m.png",
-    "PT-20-pool-spring.png",
-    "PT-20-pool-autumn.png",
-    "PT-20-pool-winter.png",
-    "PT-20-debris-rain.png",
-    "PT-21-springhead-grotto.png",
-    "PT-21-pool-meander-confluence.png",
-    "PT-21-south-gorge-outflow.png",
-    "PT-21-summer-midday-vista.png",
-    "PT-22-transect-10m.png",
-    "PT-22-transect-32m.png",
-    "PT-22-transect-95m.png",
-    "PT-22-transect-260m.png",
-    "PT-22-transect-320m.png",
-    "PT-22-bendA-up.png",
-    "PT-22-bendA-down.png",
-    "PT-22-bendB-up.png",
-    "PT-22-bendB-down.png",
-    "PT-22-rim-320m.png",
+    "PT-17-lm-blackmarket.png",
+    "PT-17-lm-warehouse.png",
+    "PT-17-lm-guildhall.png",
+    "PT-17-lm-customs.png",
+    "PT-17-lm-teahouse.png",
+    "PT-17-lm-martial.png",
+    "PT-17-lm-shrine.png",
+    "PT-17-mod-shop-tea.png",
+    "PT-17-mod-study-bed.png",
+    "PT-17-mod-kitchen-loft.png",
+    "PT-18-active-t0.png",
+    "PT-18-active-t1.png",
+    "PT-18-paused-t0.png",
+    "PT-18-paused-t1.png",
+    "PT-18-resumed-t0.png",
+    "PT-18-resumed-t1.png",
+    "PT-19-rain-threshold-dry.png",
+    "PT-19-snow-threshold-dry.png",
 )
 
 EXPECTED_PNG_DIMENSIONS: Dict[str, Tuple[int, int]] = {
+    "PT-03-low-d1-wharves.png": (1920, 1080),
+    "PT-03-low-d4-teahouse.png": (1920, 1080),
     "PT-13-settings-720p.png": (1280, 720),
     "PT-13-settings-graphics-720p.png": (1280, 720),
-    "PT-13-settings-controls-bottom-720p.png": (1280, 720),
+    "PT-13-settings-16x10.png": (1920, 1200),
     "PT-13-settings-ultrawide.png": (3440, 1440),
+    "PT-13-states.png": (1920, 1080),
 }
-COMPOSED_CAPTURE_PNGS = {"PT-13-states.png", "PT-13-settings-camera-controls.png"}
+COMPOSED_CAPTURE_PNGS = {"PT-13-states.png"}
+LOW_TIER_CAPTURE_PNGS = frozenset({"PT-03-low-d1-wharves.png", "PT-03-low-d4-teahouse.png"})
+RAIN_CAPTURE_PNGS = frozenset({
+    "PT-09-rain.png",
+    "PT-18-active-t0.png",
+    "PT-18-active-t1.png",
+    "PT-18-paused-t0.png",
+    "PT-18-paused-t1.png",
+    "PT-18-resumed-t0.png",
+    "PT-18-resumed-t1.png",
+    "PT-19-rain-threshold-dry.png",
+})
+SNOW_CAPTURE_PNGS = frozenset({
+    "PT-09-snow.png",
+    "PT-10-winter.png",
+    "PT-13-hud-snow.png",
+    "PT-19-snow-threshold-dry.png",
+})
+MIST_CAPTURE_PNGS = frozenset({"PT-09-mist.png"})
 
 PII_LEAK_RE = re.compile(
     r"(?:[A-Za-z]:\\{1,2}Users\\{1,2}[^\s\\]+|/(?:Users|home)/[^\s/]+)"
 )
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 
-PERF_BUDGETS = {
-    "p95_frame_ms": 16.6,
-    "mean_gpu_ms": 15.1,
-    "game_thread_ms": 3.5,
-    "render_thread_ms": 5.0,
-    "peak_draw_calls": 650,
-    "asset_vram_mib": 1024.0,
+PERF_BUDGETS_BY_TIER = {
+    "epic": {
+        "width": 2560,
+        "height": 1440,
+        "p95_frame_ms": 16.6,
+        "mean_gpu_ms": 15.1,
+        "game_thread_ms": 4.0,
+        "render_thread_ms": 5.5,
+        "peak_draw_calls": 1400,
+        "asset_vram_mib": 3584.0,
+    },
+    "low": {
+        "width": 1920,
+        "height": 1080,
+        "p95_frame_ms": 16.6,
+        "mean_gpu_ms": 15.1,
+        "game_thread_ms": 4.0,
+        "render_thread_ms": 5.5,
+        "peak_draw_calls": 900,
+        "asset_vram_mib": 1536.0,
+    },
 }
+PERF_BUDGETS = PERF_BUDGETS_BY_TIER["epic"]
 
 MIN_SHARPNESS_LAP_VAR = 45.0
 MIN_SHARPNESS_LAP_ABS = 2.0
 CAMERA_MOTION_OPS = {
     "inject_key",
-    "inject_mouse_drag",
+    "inject_look",
     "inject_wheel",
-    "inject_cursor_wheel",
-    "double_click_ground",
-    "camera_bookmark",
+    "interact_door",
+    "return_home",
     "home_reset",
-    "compass_north",
+    "pass_time",
     "return_to_title",
     "start_session",
 }
@@ -186,16 +215,23 @@ def _validate_normalized_roi_box(roi: object, label: str) -> Optional[str]:
 
 def validate_pt18_roi_schema(data: Dict[str, object]) -> List[str]:
     errors: List[str] = []
-    roi_keys = ("waterRoi", "grassRoi", "crownRoi")
-    if not any(k in data for k in roi_keys):
+    v020_keys = ("waterRoi", "flameRoi", "foliageRoi")
+    legacy_keys = ("waterRoi", "grassRoi", "crownRoi")
+    all_roi_keys = ("waterRoi", "flameRoi", "foliageRoi", "grassRoi", "crownRoi")
+    if not any(k in data for k in all_roi_keys):
         return []
-    for key in roi_keys:
+    if "flameRoi" in data or "foliageRoi" in data:
+        required_keys = v020_keys
+    else:
+        required_keys = legacy_keys
+    for key in required_keys:
         if key not in data:
             errors.append(f"PT-18 schema missing {key}")
-            continue
-        err = _validate_normalized_roi_box(data[key], key)
-        if err:
-            errors.append(err)
+    for key in all_roi_keys:
+        if key in data:
+            err = _validate_normalized_roi_box(data[key], key)
+            if err:
+                errors.append(err)
     if "waterFlowDir" in data:
         flow_dir = data["waterFlowDir"]
         if not isinstance(flow_dir, list) or len(flow_dir) != 2 or not all(_is_finite_number(v) for v in flow_dir):
@@ -263,7 +299,7 @@ def expected_dimensions_for_png(art_name: str, script_data: Optional[Dict[str, o
         res = script_data.get("resolution")
         if isinstance(res, list) and len(res) == 2 and all(_is_finite_number(v) for v in res):
             return int(res[0]), int(res[1])
-    return 1920, 1080
+    return 2560, 1440
 
 
 def load_and_verify_baseline_manifest(
@@ -327,8 +363,6 @@ def verify_capture_meta_sidecar(
     exp_h: int,
     script_data: Dict[str, object],
 ) -> Tuple[bool, str]:
-    if art_name in COMPOSED_CAPTURE_PNGS:
-        return True, "composed"
     meta_path = _sidecar_path_for_png(art_path)
     if not meta_path.is_file():
         return False, f"{art_name}: MISSING .meta.json sidecar ({meta_path.name})"
@@ -362,6 +396,30 @@ def verify_capture_meta_sidecar(
     for req_key in ("screenPercentageActual", "graphicsQualityPreset", "activeUpscalerRenderer", "cameraPose", "clock", "weather"):
         if req_key not in meta:
             return False, f"{meta_path.name}: missing {req_key}"
+
+    preset = meta.get("graphicsQualityPreset")
+    if art_name in LOW_TIER_CAPTURE_PNGS:
+        if preset != "Low":
+            return False, f"{meta_path.name}: Low-tier capture expected graphicsQualityPreset='Low', got {preset!r}"
+    elif script_data.get("resolution") == [2560, 1440]:
+        if preset != "Epic":
+            return False, f"{meta_path.name}: Epic sign-off capture expected graphicsQualityPreset='Epic', got {preset!r}"
+
+    weather = meta.get("weather") if isinstance(meta.get("weather"), dict) else {}
+    if art_name in RAIN_CAPTURE_PNGS:
+        if weather.get("state") != "Rain" or not _is_finite_number(weather.get("rain")) or float(weather.get("rain", 0.0)) < 0.5:
+            return False, f"{meta_path.name}: expected active Rain weather (got {weather!r})"
+    elif art_name in SNOW_CAPTURE_PNGS:
+        if weather.get("state") != "Snow" or not _is_finite_number(weather.get("snow")) or float(weather.get("snow", 0.0)) < 0.5:
+            return False, f"{meta_path.name}: expected active Snow weather (got {weather!r})"
+    elif art_name in MIST_CAPTURE_PNGS:
+        if weather.get("state") != "OvercastMist":
+            return False, f"{meta_path.name}: expected OvercastMist weather (got {weather!r})"
+
+    if art_name in COMPOSED_CAPTURE_PNGS:
+        constituents = meta.get("constituents")
+        if not meta.get("composed") or not isinstance(constituents, list) or not constituents:
+            return False, f"{meta_path.name}: composed capture missing constituents provenance"
     return True, "meta ok"
 
 
@@ -773,32 +831,37 @@ def _find_static_camera_pose(script_data: Dict[str, object], art_name: str) -> O
 
 
 def check_focus_drift(script_data: Dict[str, object], payload: Dict[str, object], art_name: str) -> List[str]:
-    """Validate camera focus coordinates against world bounds and prior static set_camera_pose steps."""
-    if not any(k in payload for k in ("focusXCm", "focusYCm", "effectivePitchDeg")):
+    """Validate ghost camera coordinates against Shuangjin bounds and prior static set_camera_pose steps."""
+    if not any(k in payload for k in ("posXCm", "posYCm", "posZCm", "pitchDeg", "focusXCm", "focusYCm")):
         return []
     errors: List[str] = []
-    for axis in ("focusXCm", "focusYCm"):
-        if axis in payload:
-            val = payload.get(axis)
-            if not _is_finite_number(val):
-                errors.append(f"NON-FINITE {axis}={val!r}")
-            elif not (-70000.0 <= float(val) <= 70000.0):
-                errors.append(f"FOCUS OUT OF BOUNDS {axis}={float(val):.1f}")
-    if "effectivePitchDeg" in payload:
-        pitch = payload.get("effectivePitchDeg")
-        if not _is_finite_number(pitch):
-            errors.append(f"NON-FINITE effectivePitchDeg={pitch!r}")
-        elif not (-80.0 <= float(pitch) <= -15.0):
-            errors.append(f"CAMERA PITCH OUT OF BOUNDS effectivePitchDeg={float(pitch):.2f}")
+    if "posXCm" in payload or "posYCm" in payload:
+        for axis, lo, hi in (
+            ("posXCm", -25500.0, 23500.0),
+            ("posYCm", -28000.0, 28000.0),
+            ("posZCm", 95.0, 16000.0),
+        ):
+            if axis in payload:
+                val = payload.get(axis)
+                if not _is_finite_number(val):
+                    errors.append(f"NON-FINITE {axis}={val!r}")
+                elif not (lo - 5.0 <= float(val) <= hi + 5.0):
+                    errors.append(f"CAMERA OUT OF BOUNDS {axis}={float(val):.1f}")
+        if "pitchDeg" in payload:
+            pitch = payload.get("pitchDeg")
+            if not _is_finite_number(pitch):
+                errors.append(f"NON-FINITE pitchDeg={pitch!r}")
+            elif not (-85.1 <= float(pitch) <= 85.1):
+                errors.append(f"CAMERA PITCH OUT OF BOUNDS pitchDeg={float(pitch):.2f}")
 
     last_pose = _find_static_camera_pose(script_data, art_name)
     if not last_pose:
         return errors
-    for key, pkey, tol in (("focusXCm", "x", 2.0), ("focusYCm", "y", 2.0), ("armLengthCm", "armLength", 5.0)):
+    for key, pkey, tol in (("posXCm", "x", 2.0), ("posYCm", "y", 2.0), ("posZCm", "z", 2.0)):
         if _is_finite_number(payload.get(key)) and _is_finite_number(last_pose.get(pkey)):
             delta = abs(float(payload[key]) - float(last_pose[pkey]))
             if delta > tol:
-                errors.append(f"FOCUS DRIFT {key}={float(payload[key]):.2f} vs set_camera_pose.{pkey}={float(last_pose[pkey]):.2f}")
+                errors.append(f"CAMERA DRIFT {key}={float(payload[key]):.2f} vs set_camera_pose.{pkey}={float(last_pose[pkey]):.2f}")
     if _is_finite_number(payload.get("yawDeg")) and _is_finite_number(last_pose.get("yaw")):
         yaw_diff = abs(((float(payload["yawDeg"]) - float(last_pose["yaw"]) + 180.0) % 360.0) - 180.0)
         if yaw_diff > 0.1:
@@ -827,6 +890,8 @@ def verify_pt18_motion_pairs(
     ]
     roi_defs: Tuple[Tuple[str, float, float], ...] = (
         ("waterRoi", PT18_WATER_ACTIVE_MIN_RMSE, PT18_WATER_PAUSED_MAX_RMSE),
+        ("flameRoi", PT18_FLAME_ACTIVE_MIN_RMSE, PT18_FLAME_PAUSED_MAX_RMSE),
+        ("foliageRoi", PT18_FOLIAGE_ACTIVE_MIN_RMSE, PT18_FOLIAGE_PAUSED_MAX_RMSE),
         ("grassRoi", PT18_GRASS_ACTIVE_MIN_RMSE, PT18_GRASS_PAUSED_MAX_RMSE),
         ("crownRoi", PT18_CROWN_ACTIVE_MIN_RMSE, PT18_CROWN_PAUSED_MAX_RMSE),
     )
@@ -940,19 +1005,33 @@ def _to_exe_script_arg(exe_path: Path, script_path: Path) -> str:
         return resolved.as_posix()
 
 
+def _resolve_pt15_tier_key(target_obj: Dict[str, object], label: str) -> str:
+    raw_tier = str(target_obj.get("tier") or "").strip().lower()
+    if raw_tier in PERF_BUDGETS_BY_TIER:
+        return raw_tier
+    if "low" in label.lower() or target_obj.get("graphicsQualityPreset") == 0:
+        return "low"
+    return "epic"
+
+
 def _check_pt15_window_metrics(
     target_obj: Dict[str, object],
     budgets: Dict[str, object],
     label: str,
     errors: List[str],
 ) -> None:
+    tier_key = _resolve_pt15_tier_key(target_obj, label)
+    tier_defaults = PERF_BUDGETS_BY_TIER[tier_key]
+    tier_budgets_raw = budgets.get(tier_key)
+    tier_budgets = tier_budgets_raw if isinstance(tier_budgets_raw, dict) else budgets
+
     ceiling_checks = (
-        ("p95FrameMs", budgets.get("p95FrameMs", PERF_BUDGETS["p95_frame_ms"])),
-        ("meanGpuMs", budgets.get("meanGpuMs", PERF_BUDGETS["mean_gpu_ms"])),
-        ("meanGameThreadMs", budgets.get("meanGameThreadMs", PERF_BUDGETS["game_thread_ms"])),
-        ("meanRenderThreadMs", budgets.get("meanRenderThreadMs", PERF_BUDGETS["render_thread_ms"])),
-        ("peakDrawCalls", budgets.get("peakDrawCalls", PERF_BUDGETS["peak_draw_calls"])),
-        ("assetVramMiB", budgets.get("assetVramMiB", PERF_BUDGETS["asset_vram_mib"])),
+        ("p95FrameMs", tier_budgets.get("p95FrameMs", tier_defaults["p95_frame_ms"])),
+        ("meanGpuMs", tier_budgets.get("meanGpuMs", tier_defaults["mean_gpu_ms"])),
+        ("meanGameThreadMs", tier_budgets.get("meanGameThreadMs", tier_defaults["game_thread_ms"])),
+        ("meanRenderThreadMs", tier_budgets.get("meanRenderThreadMs", tier_defaults["render_thread_ms"])),
+        ("peakDrawCalls", tier_budgets.get("peakDrawCalls", tier_defaults["peak_draw_calls"])),
+        ("assetVramMiB", tier_budgets.get("assetVramMiB", tier_defaults["asset_vram_mib"])),
     )
     for field, limit in ceiling_checks:
         raw = target_obj.get(field)
@@ -975,10 +1054,12 @@ def _check_pt15_window_metrics(
         elif int(raw_count) < 60:
             errors.append(f"INSUFFICIENT SAMPLES {label} {count_field}={int(raw_count)} < 60")
 
+    exp_w = int(tier_budgets.get("width", tier_defaults["width"]))
+    exp_h = int(tier_budgets.get("height", tier_defaults["height"]))
     bb_w = target_obj.get("backbufferWidth")
     bb_h = target_obj.get("backbufferHeight")
-    if not (_is_finite_number(bb_w) and _is_finite_number(bb_h)) or int(bb_w) != 1920 or int(bb_h) != 1080:
-        errors.append(f"INVALID BACKBUFFER {label} {bb_w}x{bb_h} != 1920x1080")
+    if not (_is_finite_number(bb_w) and _is_finite_number(bb_h)) or int(bb_w) != exp_w or int(bb_h) != exp_h:
+        errors.append(f"INVALID BACKBUFFER {label} {bb_w}x{bb_h} != {exp_w}x{exp_h}")
 
     pct = target_obj.get("screenPercentageActual")
     if not _is_finite_number(pct) or abs(float(pct) - 100.0) > 0.5:
@@ -1002,22 +1083,16 @@ def check_perf_budgets(payload: Dict[str, object], script_data: Optional[Dict[st
                 if isinstance(win, dict):
                     win_name = str(win.get("name") or f"window[{idx}]")
                     _check_pt15_window_metrics(win, budgets, f"PT-15[{win_name}]", errors)
-    elif check_id == "PT-14" and payload.get("windSwayTelemetryAvailable") is True:
-        dec = payload.get("deciduousWindSwayMultiplier")
-        wil = payload.get("willowWindSwayMultiplier")
-        bam = payload.get("bambooWindSwayMultiplier")
-        if not all(_is_finite_number(v) for v in (dec, wil, bam)):
-            errors.append("MISSING/NON-FINITE WindSwayAmplitudeMultiplier telemetry in PT-14")
-        elif not (float(bam) > float(wil) > float(dec) > 0.0):
-            errors.append(
-                f"PT-14 WindSway ordering invalid: deciduous={dec}, willow={wil}, bamboo={bam}"
-            )
+    elif check_id == "PT-14":
+        ticks = payload.get("totalTicks")
+        if _is_finite_number(ticks) and float(ticks) < 0.0:
+            errors.append(f"NEGATIVE CLOCK TICKS in PT-14: {ticks}")
     elif check_id == "PT-16":
-        raw_clear = payload.get("minEyeClearanceCm")
-        if not _is_finite_number(raw_clear):
-            errors.append("MISSING/NON-FINITE minEyeClearanceCm in PT-16 telemetry")
-        elif float(raw_clear) < 450.0:
-            errors.append(f"EYE CLEARANCE FAIL minEyeClearanceCm={float(raw_clear):.2f} < 450.0")
+        pos_z = payload.get("posZCm")
+        if not _is_finite_number(pos_z):
+            errors.append("MISSING/NON-FINITE posZCm in PT-16 telemetry")
+        elif float(pos_z) < 95.0:
+            errors.append(f"WATER CLEARANCE FAIL posZCm={float(pos_z):.2f} < 95.0")
     return errors
 
 
@@ -1178,66 +1253,119 @@ def verify_evidence(
     return ok, notes
 
 
+def _fit_crop_preserve_aspect(rgb_img, crop_box: Tuple[int, int, int, int], max_w: int, max_h: int):
+    from PIL import Image  # type: ignore
+
+    x0, y0, x1, y1 = crop_box
+    x0 = max(0, min(rgb_img.width - 1, x0))
+    y0 = max(0, min(rgb_img.height - 1, y0))
+    x1 = max(x0 + 1, min(rgb_img.width, x1))
+    y1 = max(y0 + 1, min(rgb_img.height, y1))
+    cropped = rgb_img.crop((x0, y0, x1, y1))
+    scale = min(float(max_w) / float(cropped.width), float(max_h) / float(cropped.height), 1.0)
+    new_w = max(1, int(round(cropped.width * scale)))
+    new_h = max(1, int(round(cropped.height * scale)))
+    if (new_w, new_h) != cropped.size:
+        resampling = getattr(getattr(Image, "Resampling", Image), "LANCZOS", Image.BICUBIC)
+        cropped = cropped.resize((new_w, new_h), resampling)
+    return cropped
+
+
 def _compose_pt13_sheets(captures_dir: Path) -> None:
-    """Assemble PT-13-settings-camera-controls.png and PT-13-states.png from captured UI slices."""
+    """Assemble PT-13-states.png (5 un-squished interactive states x 6 controls) + PT-13-states.meta.json."""
     try:
         from PIL import Image, ImageDraw  # type: ignore
     except ImportError:
         return
 
-    tab_cam = captures_dir / "_PT-13-tab-camera.png"
-    tab_ctrl = captures_dir / "_PT-13-tab-controls.png"
-    if tab_cam.is_file() and tab_ctrl.is_file():
-        with Image.open(tab_cam) as im_cam, Image.open(tab_ctrl) as im_ctrl:
-            cam_rgb = im_cam.convert("RGB")
-            ctrl_rgb = im_ctrl.convert("RGB")
-            w, h = cam_rgb.size
-            cx0, cy0 = max(0, (w - 860) // 2), max(0, (h - 720) // 2)
-            cx1, cy1 = min(w, cx0 + 860), min(h, cy0 + 720)
-            crop_cam = cam_rgb.crop((cx0, cy0, cx1, cy1))
-            crop_ctrl = ctrl_rgb.crop((cx0, cy0, cx1, cy1))
-            sheet = Image.new("RGB", (1920, 1080), (22, 20, 18))
-            pad_x = (1920 - crop_cam.width * 2) // 3
-            pad_y = (1080 - crop_cam.height) // 2
-            sheet.paste(crop_cam, (pad_x, pad_y))
-            sheet.paste(crop_ctrl, (pad_x * 2 + crop_cam.width, pad_y))
-            draw = ImageDraw.Draw(sheet)
-            draw.text((pad_x, max(16, pad_y - 28)), "PT-13 Settings: Camera Tab (7 Immediate Camera Settings)", fill=(235, 224, 198))
-            draw.text((pad_x * 2 + crop_cam.width, max(16, pad_y - 28)), "PT-13 Settings: Controls Reference (22 Keycap Rows)", fill=(235, 224, 198))
-            sheet.save(captures_dir / "PT-13-settings-camera-controls.png")
-
     states = ("idle", "hover", "pressed", "selected", "disabled")
     disp_paths = [captures_dir / f"_PT-13-st-disp-{s}.png" for s in states]
     cam_paths = [captures_dir / f"_PT-13-st-cam-{s}.png" for s in states]
+    pass_paths = [captures_dir / f"_PT-13-st-pass-{s}.png" for s in states]
+    has_pass_slices = all(p.is_file() for p in pass_paths)
+
     if all(p.is_file() for p in disp_paths) and all(p.is_file() for p in cam_paths):
         sheet = Image.new("RGB", (1920, 1080), (24, 22, 20))
         draw = ImageDraw.Draw(sheet)
         col_w = 1920 // 5
+        cell_w = col_w - 20
+
+        constituent_paths: List[Path] = [*disp_paths, *cam_paths]
+        if has_pass_slices:
+            constituent_paths.extend(pass_paths)
+
         for idx, state in enumerate(states):
+            col_x = idx * col_w
+            draw.text((col_x + 12, 12), f"STATE: {state.upper()}", fill=(235, 224, 198))
             with Image.open(disp_paths[idx]) as im_d, Image.open(cam_paths[idx]) as im_c:
                 d_rgb = im_d.convert("RGB")
                 c_rgb = im_c.convert("RGB")
-                hud_crop = d_rgb.crop((520, 10, 1140, 82)).resize((col_w - 20, 48))
-                modal_d = d_rgb.crop((540, 200, 1380, 850)).resize((col_w - 20, 310))
-                modal_c = c_rgb.crop((540, 340, 1380, 740)).resize((col_w - 20, 170))
-                comp_crop = d_rgb.crop((1765, 10, 1905, 136))
-                sheet.paste(hud_crop, (idx * col_w + 10, 46))
-                sheet.paste(modal_d, (idx * col_w + 10, 110))
-                sheet.paste(modal_c, (idx * col_w + 10, 434))
-                sheet.paste(comp_crop, (idx * col_w + (col_w - comp_crop.width) // 2, 618))
-                draw.text((idx * col_w + 16, 16), f"STATE: {state.upper()}", fill=(235, 224, 198))
-                draw.text((idx * col_w + 110, 756), f"Compass ({state})", fill=(210, 195, 165))
-                if idx == 0:
-                    cur_def = d_rgb.crop((895, 115, 1025, 215))
-                    sheet.paste(cur_def, (40, 820))
-                    draw.text((40, 796), "Cursor: Default", fill=(235, 224, 198))
-                elif idx == 1:
-                    cur_drag = d_rgb.crop((895, 115, 1025, 215))
-                    sheet.paste(cur_drag, (col_w + 40, 820))
-                    draw.text((col_w + 40, 796), "Cursor: CameraDrag", fill=(235, 224, 198))
-        sheet.save(captures_dir / "PT-13-states.png")
 
-    for tmp in [tab_cam, tab_ctrl, *disp_paths, *cam_paths]:
+                rows: List[Tuple[str, object, int, int]] = [
+                    ("POINTER", _fit_crop_preserve_aspect(d_rgb, (915, 125, 1025, 205), cell_w, 72), 40, 56),
+                    ("TAB BUTTONS", _fit_crop_preserve_aspect(d_rgb, (580, 330, 1020, 386), cell_w, 50), 138, 154),
+                    ("DROPDOWNS & CHECKBOX", _fit_crop_preserve_aspect(d_rgb, (920, 388, 1344, 548), cell_w, 136), 214, 230),
+                    ("SLIDERS & CHECKBOX", _fit_crop_preserve_aspect(c_rgb, (820, 388, 1344, 548), cell_w, 112), 376, 392),
+                ]
+                if has_pass_slices:
+                    with Image.open(pass_paths[idx]) as im_p:
+                        p_rgb = im_p.convert("RGB")
+                        rows.append(("PASS TIME PRESETS", _fit_crop_preserve_aspect(p_rgb, (665, 640, 1255, 748), cell_w, 72), 514, 530))
+                rows.append(("ACTION BUTTONS", _fit_crop_preserve_aspect(d_rgb, (990, 748, 1350, 824), cell_w, 76), 614, 630))
+                rows.append(("MODAL OVERVIEW", _fit_crop_preserve_aspect(d_rgb, (545, 235, 1375, 845), cell_w, 300), 720, 738))
+
+                for label, crop_img, label_y, paste_y in rows:
+                    draw.text((col_x + 12, label_y), label, fill=(196, 162, 103))
+                    paste_x = col_x + 10 + (cell_w - crop_img.width) // 2
+                    sheet.paste(crop_img, (paste_x, paste_y))
+
+        sheet_path = captures_dir / "PT-13-states.png"
+        sheet.save(sheet_path)
+
+        # Emit PT-13-states.meta.json from constituent sidecars before cleanup
+        constituents_meta: List[Dict[str, object]] = []
+        base_meta: Optional[Dict[str, object]] = None
+        for cpath in constituent_paths:
+            cmeta_path = _sidecar_path_for_png(cpath)
+            if not cmeta_path.is_file():
+                continue
+            try:
+                cmeta = json.loads(cmeta_path.read_text(encoding="utf-8"))
+            except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+                continue
+            if base_meta is None:
+                base_meta = cmeta
+            constituents_meta.append({
+                "filename": cpath.name,
+                "sha256": compute_sha256(cpath),
+                "width": cmeta.get("observedBackbufferWidth", 1920),
+                "height": cmeta.get("observedBackbufferHeight", 1080),
+                "graphicsQualityPreset": cmeta.get("graphicsQualityPreset", "Epic"),
+            })
+
+        if base_meta is not None and constituents_meta:
+            composed_meta = {
+                "schemaVersion": 1,
+                "checkId": "PT-13",
+                "filename": "PT-13-states.png",
+                "expectedWidth": 1920,
+                "expectedHeight": 1080,
+                "observedViewportWidth": 1920,
+                "observedViewportHeight": 1080,
+                "observedBackbufferWidth": 1920,
+                "observedBackbufferHeight": 1080,
+                "screenPercentageActual": base_meta.get("screenPercentageActual", 100.0),
+                "graphicsQualityPreset": base_meta.get("graphicsQualityPreset", "Epic"),
+                "activeUpscalerRenderer": base_meta.get("activeUpscalerRenderer", "TSR"),
+                "cameraPose": base_meta.get("cameraPose", {}),
+                "clock": base_meta.get("clock", {}),
+                "weather": base_meta.get("weather", {}),
+                "composed": True,
+                "constituents": constituents_meta,
+            }
+            _sidecar_path_for_png(sheet_path).write_text(json.dumps(composed_meta, indent=2) + "\n", encoding="utf-8")
+
+    for tmp in [*disp_paths, *cam_paths, *pass_paths]:
         for target in (tmp, _sidecar_path_for_png(tmp)):
             if target.is_file():
                 target.unlink()
@@ -1262,6 +1390,9 @@ def _collect_script_outputs(script_data: Dict[str, object]) -> List[str]:
             if base.lower().endswith(".png"):
                 base = base[:-4]
             step_outputs.extend([f"{base}-t0.png", f"{base}-t1.png"])
+    if str(script_data.get("id", "")) == "PT-13":
+        for state in ("idle", "hover", "pressed", "selected", "disabled"):
+            step_outputs.append(f"_PT-13-st-pass-{state}.png")
     unique_outputs = list(dict.fromkeys(str(item) for item in [*evidence_items, *step_outputs]))
     copy_candidates: List[str] = list(unique_outputs)
     for item in unique_outputs:
@@ -1285,15 +1416,22 @@ def partition_scripts_for_batching(
     for sp, data in parsed_scripts:
         sid = str(data.get("id") or sp.stem)
         res = data.get("resolution", [1920, 1080])
-        is_1080p = isinstance(res, list) and len(res) == 2 and int(res[0]) == 1920 and int(res[1]) == 1080
+        res_tuple = (
+            (int(res[0]), int(res[1]))
+            if isinstance(res, list) and len(res) == 2
+            else (1920, 1080)
+        )
         steps = data.get("steps", []) if isinstance(data.get("steps"), list) else []
         mutates_env = any(isinstance(st, dict) and str(st.get("op", "")) in ISOLATED_STEP_OPS for st in steps)
-        if sid in ISOLATED_SCRIPT_IDS or not is_1080p or mutates_env:
+        is_capture = str(data.get("kind", "")) == "Capture"
+        if sid in ISOLATED_SCRIPT_IDS or mutates_env:
             isolated.append((sp, data))
-        elif str(data.get("kind", "")) == "Capture":
+        elif is_capture and res_tuple in {(2560, 1440), (1920, 1080)}:
             capture_batch.append((sp, data))
-        else:
+        elif not is_capture and res_tuple == (1920, 1080):
             other_batch.append((sp, data))
+        else:
+            isolated.append((sp, data))
     return isolated, capture_batch, other_batch
 
 
@@ -1398,14 +1536,17 @@ def run_playtest_batch(
     }
     manifest_path.write_text(json.dumps(manifest_payload, indent=2) + "\n", encoding="utf-8")
 
+    batch_res = batch_items[0][1].get("resolution", [1920, 1080]) if batch_items else [1920, 1080]
+    batch_w = int(batch_res[0]) if isinstance(batch_res, list) and len(batch_res) == 2 else 1920
+    batch_h = int(batch_res[1]) if isinstance(batch_res, list) and len(batch_res) == 2 else 1080
     cmd = [
         str(exe_path),
         f"-PlaytestBatch={_to_exe_script_arg(exe_path, manifest_path)}",
         f"-MurimPlaytestIni=Saved/Playtest/batch_{batch_label}.ini",
         "-ForceSeed=20260101",
         "-Windowed",
-        "-ResX=1920",
-        "-ResY=1080",
+        f"-ResX={batch_w}",
+        f"-ResY={batch_h}",
         "-nosound",
         "-unattended",
     ]
@@ -1457,13 +1598,13 @@ def run_playtest_batch(
 
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
-    parser = argparse.ArgumentParser(description="Run The Winds of Murim PT-01..PT-22 playtests.")
+    parser = argparse.ArgumentParser(description="Run The Winds of Murim v0.2.0 PT-01..PT-20 playtests.")
     parser.add_argument("--filter", default=None, help="Regex filter for playtest IDs (e.g. 'PT-03|PT-08')")
     parser.add_argument("--exe", default=None, help="Path to packaged Win64 Test/Development executable")
     parser.add_argument("--scripts-dir", type=Path, default=DEFAULT_SCRIPTS_DIR)
     parser.add_argument("--captures-dir", type=Path, default=DEFAULT_CAPTURES_DIR)
     parser.add_argument("--baselines-dir", type=Path, default=DEFAULT_BASELINES_DIR)
-    parser.add_argument("--spec", type=Path, default=None, help="Optional technical spec path (e.g. docs/specs/v0.1.6-technical-spec.md)")
+    parser.add_argument("--spec", type=Path, default=None, help="Optional technical spec path (e.g. docs/specs/v0.2.0-technical-spec.md)")
     parser.add_argument("--validate-only", action="store_true", help="Validate PT-* JSON scripts without running UE5")
     parser.add_argument(
         "--capture-only",
@@ -1551,7 +1692,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                 run_playtest_batch(
                     exe_path,
                     capture_batch,
-                    "capture_1080p",
+                    "capture_1440p",
                     True,
                     args.captures_dir,
                     args.baselines_dir,

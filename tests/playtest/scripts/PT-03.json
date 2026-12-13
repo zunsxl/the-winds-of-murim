@@ -3,15 +3,9 @@
   "id": "PT-03",
   "kind": "Capture",
   "releaseChecks": [
+    "F-01",
     "AC-003",
     "AC-027",
-    "AC-028",
-    "AC-029",
-    "AC-030",
-    "AC-035",
-    "EC-20",
-    "ART-001",
-    "ART-002",
     "ART-003",
     "ART-004",
     "ART-005",
@@ -19,45 +13,207 @@
     "ART-007",
     "ART-016",
     "ART-017",
-    "ART-018"
+    "ART-018",
+    "ART-020",
+    "ART-021",
+    "ART-022",
+    "ART-023",
+    "ART-025",
+    "ART-027"
   ],
-  "resolution": [1920, 1080],
+  "resolution": [
+    2560,
+    1440
+  ],
   "evidence": [
-    "PT-03-overview.png",
-    "PT-03-stream.png",
-    "PT-03-woodland.png",
-    "PT-03-bench.png",
-    "PT-03-pool-flora.png",
-    "PT-03-clearing-edge.png"
+    "PT-03-d1-wharves.png",
+    "PT-03-d2-canal.png",
+    "PT-03-d3-guild.png",
+    "PT-03-d4-teahouse.png",
+    "PT-03-d5-terraces.png",
+    "PT-03-d6-shrine.png",
+    "PT-03-low-d1-wharves.png",
+    "PT-03-low-d4-teahouse.png"
   ],
   "steps": [
-    {"op": "start_session"},
-    {"op": "force_clock", "year": 1, "season": 0, "day": 1, "tickInDay": 950, "speed": 1, "flag": true},
-    {"op": "force_weather", "speed": 0, "flag": true},
-    {"op": "set_camera_pose", "x": -20000.0, "y": 16000.0, "yaw": 162.0, "armLength": 16000.0, "pitchOffset": 36.0},
-    {"op": "wait_seconds", "durationSec": 1.0},
-    {"op": "wait_frames", "frames": 16},
-    {"op": "capture_screenshot", "output": "PT-03-overview.png"},
-    {"op": "set_camera_pose", "x": -11400.0, "y": 12700.0, "yaw": 35.0, "armLength": 4200.0, "pitchOffset": -1.5},
-    {"op": "wait_seconds", "durationSec": 1.0},
-    {"op": "wait_frames", "frames": 16},
-    {"op": "capture_screenshot", "output": "PT-03-stream.png"},
-    {"op": "set_camera_pose", "x": -4400.0, "y": 20900.0, "yaw": -135.0, "armLength": 2150.0, "pitchOffset": -5.5},
-    {"op": "wait_seconds", "durationSec": 1.0},
-    {"op": "wait_frames", "frames": 16},
-    {"op": "capture_screenshot", "output": "PT-03-woodland.png"},
-    {"op": "set_camera_pose", "x": 34000.0, "y": -22000.0, "yaw": -125.0, "armLength": 8200.0, "pitchOffset": 16.0},
-    {"op": "wait_seconds", "durationSec": 1.2},
-    {"op": "wait_frames", "frames": 24},
-    {"op": "capture_screenshot", "output": "PT-03-bench.png"},
-    {"op": "set_camera_pose", "x": -38000.0, "y": 24500.0, "yaw": 135.0, "armLength": 2300.0, "pitchOffset": -4.0},
-    {"op": "wait_seconds", "durationSec": 1.0},
-    {"op": "wait_frames", "frames": 20},
-    {"op": "capture_screenshot", "output": "PT-03-pool-flora.png"},
-    {"op": "set_camera_pose", "x": -15000.0, "y": 3500.0, "yaw": -25.0, "armLength": 3200.0, "pitchOffset": -8.0},
-    {"op": "wait_seconds", "durationSec": 1.0},
-    {"op": "wait_frames", "frames": 20},
-    {"op": "capture_screenshot", "output": "PT-03-clearing-edge.png"},
-    {"op": "quit_app"}
+    {
+      "op": "start_session"
+    },
+    {
+      "op": "ui_set_graphics_preset",
+      "target": "Epic",
+      "upscaler": "TSR",
+      "renderScale": 100.0,
+      "sharpness": 0.35
+    },
+    {
+      "op": "force_clock",
+      "year": 1,
+      "season": 0,
+      "day": 2,
+      "tickInDay": 18000,
+      "speed": 1,
+      "flag": true
+    },
+    {
+      "op": "force_weather",
+      "speed": 0,
+      "flag": true
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -19500.0,
+      "y": -14120.0,
+      "z": 393.0,
+      "yaw": -13.5,
+      "pitch": -3.5
+    },
+    {
+      "op": "wait_frames",
+      "frames": 40
+    },
+    {
+      "op": "capture_screenshot",
+      "output": "PT-03-d1-wharves.png"
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -7100.0,
+      "y": -5050.0,
+      "z": 448.0,
+      "yaw": -26.9,
+      "pitch": -1.4
+    },
+    {
+      "op": "wait_frames",
+      "frames": 24
+    },
+    {
+      "op": "capture_screenshot",
+      "output": "PT-03-d2-canal.png"
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -2100.0,
+      "y": -18800.0,
+      "z": 740.0,
+      "yaw": -35.0,
+      "pitch": -4.0
+    },
+    {
+      "op": "wait_frames",
+      "frames": 24
+    },
+    {
+      "op": "capture_screenshot",
+      "output": "PT-03-d3-guild.png"
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 6980.0,
+      "y": -11800.0,
+      "z": 910.0,
+      "yaw": 76.0,
+      "pitch": 2.5
+    },
+    {
+      "op": "wait_frames",
+      "frames": 24
+    },
+    {
+      "op": "capture_screenshot",
+      "output": "PT-03-d4-teahouse.png"
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 18400.0,
+      "y": -12400.0,
+      "z": 1900.0,
+      "yaw": 82.0,
+      "pitch": 1.5
+    },
+    {
+      "op": "wait_frames",
+      "frames": 24
+    },
+    {
+      "op": "capture_screenshot",
+      "output": "PT-03-d5-terraces.png"
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -7800.0,
+      "y": 19200.0,
+      "z": 2750.0,
+      "yaw": 42.0,
+      "pitch": 6.0
+    },
+    {
+      "op": "wait_frames",
+      "frames": 24
+    },
+    {
+      "op": "capture_screenshot",
+      "output": "PT-03-d6-shrine.png"
+    },
+    {
+      "op": "set_resolution",
+      "width": 1920,
+      "height": 1080
+    },
+    {
+      "op": "ui_set_graphics_preset",
+      "target": "Low",
+      "upscaler": "TSR",
+      "renderScale": 100.0,
+      "sharpness": 0.35
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -19500.0,
+      "y": -14120.0,
+      "z": 393.0,
+      "yaw": -13.5,
+      "pitch": -3.5
+    },
+    {
+      "op": "wait_frames",
+      "frames": 30
+    },
+    {
+      "op": "capture_screenshot",
+      "output": "PT-03-low-d1-wharves.png"
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 6980.0,
+      "y": -11800.0,
+      "z": 910.0,
+      "yaw": 76.0,
+      "pitch": 2.5
+    },
+    {
+      "op": "wait_frames",
+      "frames": 24
+    },
+    {
+      "op": "capture_screenshot",
+      "output": "PT-03-low-d4-teahouse.png"
+    },
+    {
+      "op": "set_resolution",
+      "width": 2560,
+      "height": 1440
+    },
+    {
+      "op": "ui_set_graphics_preset",
+      "target": "High",
+      "upscaler": "TSR",
+      "renderScale": 100.0,
+      "sharpness": 0.35
+    },
+    {
+      "op": "quit_app"
+    }
   ]
 }

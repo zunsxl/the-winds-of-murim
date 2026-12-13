@@ -68,7 +68,7 @@ namespace
 		int32 DefaultIdx;
 	};
 
-	const TCHAR* const GPresetNames[] = {TEXT("Medium"), TEXT("High"), TEXT("Epic"), TEXT("Cinematic")};
+	const TCHAR* const GPresetNames[] = {TEXT("Low"), TEXT("Medium"), TEXT("High"), TEXT("Epic"), TEXT("Cinematic")};
 	const TCHAR* const GUpscalerNames[] = {TEXT("TSR"), TEXT("DLSS"), TEXT("DLAA"), TEXT("FSR"), TEXT("XeSS")};
 
 	const TCHAR* GetUpscalerModeDisplayName(EMurimUpscalerMode Mode)
@@ -158,7 +158,7 @@ UMurimUserSettings* UMurimUserSettings::Get()
 void UMurimUserSettings::SanitizeSettings()
 {
 	const int32 RawPreset = static_cast<int32>(GraphicsQualityPreset);
-	if (RawPreset < static_cast<int32>(EMurimGraphicsQualityPreset::Medium)
+	if (RawPreset < static_cast<int32>(EMurimGraphicsQualityPreset::Low)
 		|| RawPreset > static_cast<int32>(EMurimGraphicsQualityPreset::Cinematic))
 	{
 		GraphicsQualityPreset = EMurimGraphicsQualityPreset::High;
@@ -188,17 +188,17 @@ void UMurimUserSettings::SanitizeSettings()
 	}
 	UpscalerSharpness = FMath::Clamp(UpscalerSharpness, 0.0f, 1.0f);
 
-	if (!FMath::IsFinite(CameraSensitivity))
+	if (!FMath::IsFinite(MouseLookSensitivity))
 	{
-		CameraSensitivity = 1.0f;
+		MouseLookSensitivity = 1.0f;
 	}
-	CameraSensitivity = FMath::Clamp(CameraSensitivity, 0.25f, 2.50f);
+	MouseLookSensitivity = FMath::Clamp(MouseLookSensitivity, 0.25f, 2.50f);
 
-	if (!FMath::IsFinite(CameraSmoothing))
+	if (!FMath::IsFinite(BaseFlightSpeedCmPerSec))
 	{
-		CameraSmoothing = 0.65f;
+		BaseFlightSpeedCmPerSec = 600.0f;
 	}
-	CameraSmoothing = FMath::Clamp(CameraSmoothing, 0.0f, 1.0f);
+	BaseFlightSpeedCmPerSec = FMath::Clamp(BaseFlightSpeedCmPerSec, 300.0f, 1800.0f);
 }
 
 void UMurimUserSettings::LoadFromConfig(const FString& ConfigIniOverride)
@@ -216,7 +216,7 @@ void UMurimUserSettings::LoadFromConfig(const FString& ConfigIniOverride)
 		}
 		GConfig->LoadFile(IniPath);
 		NormalizeEnumConfigKey(
-			IniPath, FEnumConfigSpec{TEXT("GraphicsQualityPreset"), GPresetNames, UE_ARRAY_COUNT(GPresetNames), 1, 2});
+			IniPath, FEnumConfigSpec{TEXT("GraphicsQualityPreset"), GPresetNames, UE_ARRAY_COUNT(GPresetNames), 0, 2});
 		NormalizeEnumConfigKey(
 			IniPath, FEnumConfigSpec{TEXT("UpscalerMode"), GUpscalerNames, UE_ARRAY_COUNT(GUpscalerNames), 0, 0});
 	}
@@ -415,13 +415,15 @@ bool UMurimUserSettings::ApplyDisplayAndGraphicsSettings(
 }
 
 void UMurimUserSettings::SetCameraSettingsImmediate(
-	bool bInScreenEdgePanning,
-	float InCameraSensitivity,
+	float InMouseLookSensitivity,
+	bool bInInvertLookY,
+	float InBaseFlightSpeedCmPerSec,
 	const FString& ConfigIniOverride)
 {
-	FMurimCameraUserSettings Cam = GetCameraUserSettings();
-	Cam.bScreenEdgePanning = bInScreenEdgePanning;
-	Cam.CameraSensitivity = InCameraSensitivity;
+	FMurimCameraUserSettings Cam;
+	Cam.MouseLookSensitivity = InMouseLookSensitivity;
+	Cam.bInvertLookY = bInInvertLookY;
+	Cam.BaseFlightSpeedCmPerSec = InBaseFlightSpeedCmPerSec;
 	SetCameraUserSettings(Cam, ConfigIniOverride);
 }
 
@@ -429,13 +431,9 @@ void UMurimUserSettings::SetCameraUserSettings(
 	const FMurimCameraUserSettings& InCameraSettings,
 	const FString& ConfigIniOverride)
 {
-	bScreenEdgePanning = InCameraSettings.bScreenEdgePanning;
-	bZoomToCursor = InCameraSettings.bZoomToCursor;
-	bAutoPitchOnZoom = InCameraSettings.bAutoPitchOnZoom;
-	bInvertOrbitYaw = InCameraSettings.bInvertOrbitYaw;
-	bInvertPitchTilt = InCameraSettings.bInvertPitchTilt;
-	CameraSensitivity = InCameraSettings.CameraSensitivity;
-	CameraSmoothing = InCameraSettings.CameraSmoothing;
+	MouseLookSensitivity = InCameraSettings.MouseLookSensitivity;
+	bInvertLookY = InCameraSettings.bInvertLookY;
+	BaseFlightSpeedCmPerSec = InCameraSettings.BaseFlightSpeedCmPerSec;
 	SaveToConfig(ConfigIniOverride);
 	SettingsChangedDelegate.Broadcast();
 }
@@ -490,13 +488,9 @@ FMurimDisplayGraphicsSettings UMurimUserSettings::GetDisplayGraphicsSettings() c
 FMurimCameraUserSettings UMurimUserSettings::GetCameraUserSettings() const
 {
 	FMurimCameraUserSettings Out;
-	Out.bScreenEdgePanning = bScreenEdgePanning;
-	Out.bZoomToCursor = bZoomToCursor;
-	Out.bAutoPitchOnZoom = bAutoPitchOnZoom;
-	Out.bInvertOrbitYaw = bInvertOrbitYaw;
-	Out.bInvertPitchTilt = bInvertPitchTilt;
-	Out.CameraSensitivity = CameraSensitivity;
-	Out.CameraSmoothing = CameraSmoothing;
+	Out.MouseLookSensitivity = MouseLookSensitivity;
+	Out.bInvertLookY = bInvertLookY;
+	Out.BaseFlightSpeedCmPerSec = BaseFlightSpeedCmPerSec;
 	return Out;
 }
 
@@ -678,7 +672,7 @@ void UMurimUserSettings::ApplyToEngineViewport()
 void UMurimUserSettings::ApplyGraphicsToEngine()
 {
 	SanitizeSettings();
-	const int32 QualityLevel = FMath::Clamp(static_cast<int32>(GraphicsQualityPreset), 1, 4);
+	const int32 QualityLevel = FMath::Clamp(static_cast<int32>(GraphicsQualityPreset), 0, 4);
 	const float EffectiveScale = FMath::Clamp(RenderScalePct, 50.0f, 100.0f);
 
 	Scalability::FQualityLevels Levels = Scalability::GetQualityLevels();

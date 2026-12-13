@@ -2,59 +2,199 @@
   "schemaVersion": 1,
   "id": "PT-08",
   "kind": "Capture",
-  "releaseChecks": ["AC-012", "AC-030", "AC-031", "ART-002", "ART-008", "ART-009", "ART-012", "ART-019", "EC-9", "EC-11", "EC-21"],
-  "resolution": [1920, 1080],
+  "releaseChecks": [
+    "F-05",
+    "EC-15",
+    "AC-017",
+    "AC-027",
+    "ART-008",
+    "ART-021",
+    "ART-028"
+  ],
+  "resolution": [
+    2560,
+    1440
+  ],
   "evidence": [
     "PT-08-dawn.png",
     "PT-08-day.png",
-    "PT-08-dusk.png",
-    "PT-08-night.png",
-    "PT-08-night-water.png",
-    "PT-08-winter-dawn-clear.png"
+    "PT-08-dusk-lantern-street.png",
+    "PT-08-night-lantern-street.png",
+    "PT-08-night-harbor-beacon.png",
+    "PT-08-night-interior-hearth.png"
   ],
   "steps": [
-    {"op": "start_session"},
-    {"op": "force_weather", "speed": 0, "flag": true},
-    {"op": "set_camera_pose", "x": -28000.0, "y": 12000.0, "yaw": 20.0, "armLength": 14800.0, "pitchOffset": 35.0},
-    {"op": "force_clock", "year": 1, "season": 0, "day": 1, "tickInDay": 600, "speed": 1, "flag": true},
-    {"op": "wait_seconds", "durationSec": 1.0},
-    {"op": "wait_frames", "frames": 24},
-    {"op": "capture_screenshot", "output": "PT-08-dawn.png"},
-    {"op": "set_camera_pose", "x": -9600.0, "y": 12600.0, "yaw": 36.0, "armLength": 4800.0, "pitchOffset": 9.0},
-    {"op": "force_clock", "year": 1, "season": 0, "day": 1, "tickInDay": 1200, "speed": 1, "flag": true},
-    {"op": "wait_seconds", "durationSec": 1.0},
-    {"op": "wait_frames", "frames": 18},
-    {"op": "capture_screenshot", "output": "PT-08-day.png"},
-    {"op": "set_camera_pose", "x": -20000.0, "y": 16000.0, "yaw": 160.0, "armLength": 15000.0, "pitchOffset": 35.0},
-    {"op": "force_clock", "year": 1, "season": 0, "day": 1, "tickInDay": 1850, "speed": 1, "flag": true},
-    {"op": "wait_seconds", "durationSec": 1.0},
-    {"op": "wait_frames", "frames": 18},
-    {"op": "capture_screenshot", "output": "PT-08-dusk.png"},
-    {"op": "set_camera_pose", "x": -28000.0, "y": 19500.0, "yaw": -52.0, "armLength": 13500.0, "pitchOffset": 32.0},
-    {"op": "force_clock", "year": 1, "season": 0, "day": 1, "tickInDay": 2300, "speed": 1, "flag": true},
-    {"op": "wait_seconds", "durationSec": 1.0},
-    {"op": "wait_frames", "frames": 18},
-    {"op": "capture_screenshot", "output": "PT-08-night.png"},
-    {"op": "force_clock", "year": 1, "season": 0, "day": 1, "tickInDay": 2040, "speed": 1, "flag": true},
-    {"op": "set_camera_pose", "x": -34500.0, "y": 21500.0, "yaw": -24.0, "armLength": 6800.0, "pitchOffset": 5.0},
-    {"op": "wait_seconds", "durationSec": 1.0},
-    {"op": "wait_frames", "frames": 18},
-    {"op": "capture_screenshot", "output": "PT-08-night-water.png"},
-    {"op": "set_camera_pose", "x": -28000.0, "y": 12000.0, "yaw": 18.0, "armLength": 14800.0, "pitchOffset": 35.0},
-    {"op": "force_clock", "year": 1, "season": 3, "day": 2, "tickInDay": 300, "speed": 1, "flag": false},
-    {"op": "force_weather", "speed": 3, "flag": true},
-    {"op": "force_weather", "speed": 0, "flag": false},
-    {"op": "advance_ticks", "ticks": 300},
-    {"op": "toggle_pause"},
-    {"op": "assert_state", "target": "paused", "flag": true},
-    {"op": "assert_state", "target": "snow_cover", "minValue": 0.65, "maxValue": 1.0},
-    {"op": "assert_state", "target": "frost_level", "minValue": 0.75, "maxValue": 1.0},
-    {"op": "assert_state", "target": "morning_mist_weight", "minValue": 0.0, "maxValue": 0.001},
-    {"op": "wait_seconds", "durationSec": 1.0},
-    {"op": "wait_frames", "frames": 24},
-    {"op": "capture_screenshot", "output": "PT-08-winter-dawn-clear.png"},
-    {"op": "force_clock", "year": 1, "season": 0, "day": 1, "tickInDay": 2390, "speed": 1, "flag": false},
-    {"op": "advance_ticks", "ticks": 20},
-    {"op": "quit_app"}
+    {
+      "op": "start_session"
+    },
+    {
+      "op": "ui_set_graphics_preset",
+      "target": "Epic",
+      "upscaler": "TSR",
+      "renderScale": 100.0,
+      "sharpness": 0.35
+    },
+    {
+      "op": "force_weather",
+      "speed": 0,
+      "flag": true
+    },
+    {
+      "op": "force_clock",
+      "year": 1,
+      "season": 0,
+      "day": 1,
+      "tickInDay": 10800,
+      "speed": 1,
+      "flag": true
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -17200.0,
+      "y": -14350.0,
+      "z": 405.0,
+      "yaw": -6.0,
+      "pitch": -1.0
+    },
+    {
+      "op": "wait_frames",
+      "frames": 30
+    },
+    {
+      "op": "assert_state",
+      "target": "urban_light_weight",
+      "minValue": 0.4,
+      "maxValue": 0.6
+    },
+    {
+      "op": "capture_screenshot",
+      "output": "PT-08-dawn.png"
+    },
+    {
+      "op": "force_clock",
+      "year": 1,
+      "season": 0,
+      "day": 1,
+      "tickInDay": 19800,
+      "speed": 1,
+      "flag": true
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -17200.0,
+      "y": -14350.0,
+      "z": 405.0,
+      "yaw": -6.0,
+      "pitch": -1.0
+    },
+    {
+      "op": "wait_frames",
+      "frames": 24
+    },
+    {
+      "op": "assert_state",
+      "target": "urban_light_weight",
+      "minValue": -0.01,
+      "maxValue": 0.01
+    },
+    {
+      "op": "capture_screenshot",
+      "output": "PT-08-day.png"
+    },
+    {
+      "op": "force_clock",
+      "year": 1,
+      "season": 0,
+      "day": 1,
+      "tickInDay": 34200,
+      "speed": 1,
+      "flag": true
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 6980.0,
+      "y": -11800.0,
+      "z": 910.0,
+      "yaw": 76.0,
+      "pitch": 2.5
+    },
+    {
+      "op": "wait_frames",
+      "frames": 24
+    },
+    {
+      "op": "assert_state",
+      "target": "urban_light_weight",
+      "minValue": 0.99,
+      "maxValue": 1.01
+    },
+    {
+      "op": "assert_state",
+      "target": "shadow_urban_lights"
+    },
+    {
+      "op": "capture_screenshot",
+      "output": "PT-08-dusk-lantern-street.png"
+    },
+    {
+      "op": "force_clock",
+      "year": 1,
+      "season": 0,
+      "day": 1,
+      "tickInDay": 41400,
+      "speed": 1,
+      "flag": true
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 6980.0,
+      "y": -11800.0,
+      "z": 910.0,
+      "yaw": 76.0,
+      "pitch": 2.5
+    },
+    {
+      "op": "wait_frames",
+      "frames": 24
+    },
+    {
+      "op": "capture_screenshot",
+      "output": "PT-08-night-lantern-street.png"
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -4000.0,
+      "y": 22640.0,
+      "z": 4565.0,
+      "yaw": -148.0,
+      "pitch": -7.5
+    },
+    {
+      "op": "wait_frames",
+      "frames": 24
+    },
+    {
+      "op": "capture_screenshot",
+      "output": "PT-08-night-harbor-beacon.png"
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -10960.0,
+      "y": -11050.0,
+      "z": 365.0,
+      "yaw": -125.0,
+      "pitch": -14.0
+    },
+    {
+      "op": "wait_frames",
+      "frames": 24
+    },
+    {
+      "op": "capture_screenshot",
+      "output": "PT-08-night-interior-hearth.png"
+    },
+    {
+      "op": "quit_app"
+    }
   ]
 }
