@@ -884,6 +884,75 @@ bool ParseScriptStepsArray(const FJsonObject& Root, TArray<FMurimPlaytestStep>& 
 	}
 	return true;
 }
+
+bool ResolvePlaytestJsonPath(const FString& RawPath, FString& OutFullPath, FString& OutDisplayName)
+{
+	FString Candidate = RawPath.TrimStartAndEnd();
+	if (Candidate.IsEmpty())
+	{
+		return false;
+	}
+	FPaths::NormalizeFilename(Candidate);
+
+	const FString ProjectRoot = FPaths::ConvertRelativePathToFull(FPaths::ProjectDir());
+	const FString SavedRoot = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir());
+	auto IsUnderAllowedRoot = [&ProjectRoot, &SavedRoot](const FString& FullPath) -> bool
+	{
+		return FPaths::IsUnderDirectory(FullPath, ProjectRoot)
+		    || FPaths::IsUnderDirectory(FullPath, SavedRoot);
+	};
+
+	if (!FPaths::IsRelative(Candidate))
+	{
+		FString FullCandidate = FPaths::ConvertRelativePathToFull(Candidate);
+		if (!FPaths::CollapseRelativeDirectories(FullCandidate))
+		{
+			return false;
+		}
+		OutFullPath = MoveTemp(FullCandidate);
+		OutDisplayName = FPaths::GetCleanFilename(OutFullPath);
+		return true;
+	}
+
+	// Check ProjectDir-relative paths first (e.g. "tests/playtest/PT-01.json", "Saved/Playtest/...").
+	FString ProjectRelativeFull = FPaths::ConvertRelativePathToFull(ProjectRoot, Candidate);
+	if (FPaths::CollapseRelativeDirectories(ProjectRelativeFull) && IsUnderAllowedRoot(ProjectRelativeFull))
+	{
+		OutFullPath = MoveTemp(ProjectRelativeFull);
+		OutDisplayName = FPaths::GetCleanFilename(OutFullPath);
+		return true;
+	}
+
+	// Also support engine BaseDir-relative paths (e.g. FPaths::ProjectSavedDir() starting with "../../../../../../").
+	FString BaseDirRelativeFull = FPaths::ConvertRelativePathToFull(Candidate);
+	if (FPaths::CollapseRelativeDirectories(BaseDirRelativeFull) && IsUnderAllowedRoot(BaseDirRelativeFull))
+	{
+		OutFullPath = MoveTemp(BaseDirRelativeFull);
+		OutDisplayName = FPaths::GetCleanFilename(OutFullPath);
+		return true;
+	}
+
+	return false;
+}
+
+bool LoadValidatedPlaytestJson(const FString& RawPath, const TCHAR* ContextLabel,
+                               FString& OutDisplayName, TSharedPtr<FJsonObject>& OutRoot)
+{
+	FString FullPath;
+	if (!ResolvePlaytestJsonPath(RawPath, FullPath, OutDisplayName))
+	{
+		UE_LOG(LogMurimGame, Warning, TEXT("%s rejected invalid path: %s"), ContextLabel, *RawPath);
+		return false;
+	}
+
+	FString Warning;
+	if (!UMurimConfigFileLoader::LoadBoundedJsonFromDisk(FullPath, OutDisplayName, OutRoot, Warning))
+	{
+		UE_LOG(LogMurimGame, Warning, TEXT("%s failed to load (%s)."), ContextLabel, *Warning);
+		return false;
+	}
+	return true;
+}
 } // namespace
 
 bool UMurimPlaytestHookSubsystem::LoadPlaytestScriptFromFile(const FString& RelativeOrTestPath)
@@ -910,17 +979,14 @@ bool UMurimPlaytestHookSubsystem::LoadPlaytestScriptFromFile(const FString& Rela
 	FramesSinceVisualOverride = 0;
 	ParseCliResolutionOrDefault(ExpectedCaptureWidth, ExpectedCaptureHeight);
 
-	const FString SafeRel = RelativeOrTestPath.Replace(TEXT(".."), TEXT(""));
-	const FString FullPath = FPaths::IsRelative(SafeRel) ? FPaths::Combine(FPaths::ProjectDir(), SafeRel) : SafeRel;
+	FString SafeDisplayName;
 	TSharedPtr<FJsonObject> Root;
-	FString Warning;
-	if (!UMurimConfigFileLoader::LoadBoundedJsonFromDisk(FullPath, FPaths::GetCleanFilename(SafeRel), Root, Warning))
+	if (!LoadValidatedPlaytestJson(RelativeOrTestPath, TEXT("Playtest script"), SafeDisplayName, Root))
 	{
-		UE_LOG(LogMurimGame, Warning, TEXT("Playtest script failed to load (%s)."), *Warning);
 		return false;
 	}
 
-	const FScriptHeaderMeta HeaderMeta = ParseScriptHeaderMetadata(*Root, SafeRel, ExpectedCaptureWidth, ExpectedCaptureHeight);
+	const FScriptHeaderMeta HeaderMeta = ParseScriptHeaderMetadata(*Root, SafeDisplayName, ExpectedCaptureWidth, ExpectedCaptureHeight);
 	ScriptCheckId = HeaderMeta.CheckId;
 	ExpectedCaptureWidth = HeaderMeta.Width;
 	ExpectedCaptureHeight = HeaderMeta.Height;
@@ -937,13 +1003,10 @@ bool UMurimPlaytestHookSubsystem::LoadPlaytestScriptFromFile(const FString& Rela
 
 bool UMurimPlaytestHookSubsystem::LoadPlaytestBatchFromFile(const FString& BatchManifestPath)
 {
-	const FString SafeRel = BatchManifestPath.Replace(TEXT(".."), TEXT(""));
-	const FString FullPath = FPaths::IsRelative(SafeRel) ? FPaths::Combine(FPaths::ProjectDir(), SafeRel) : SafeRel;
+	FString SafeDisplayName;
 	TSharedPtr<FJsonObject> Root;
-	FString Warning;
-	if (!UMurimConfigFileLoader::LoadBoundedJsonFromDisk(FullPath, FPaths::GetCleanFilename(SafeRel), Root, Warning))
+	if (!LoadValidatedPlaytestJson(BatchManifestPath, TEXT("Playtest batch manifest"), SafeDisplayName, Root))
 	{
-		UE_LOG(LogMurimGame, Warning, TEXT("Playtest batch manifest failed to load (%s)."), *Warning);
 		return false;
 	}
 	int32 SchemaVer = 0;
