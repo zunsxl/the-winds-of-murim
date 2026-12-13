@@ -359,9 +359,26 @@ def find_repo_root(explicit: Path | None = None) -> Path:
     return Path(out).resolve()
 
 
+def resolve_primary_repo_root(repo_root: Path) -> Path:
+    """If `repo_root` is a linked git worktree, resolve the primary repository root."""
+    resolved = repo_root.resolve()
+    dot_git = resolved / ".git"
+    if dot_git.is_file():
+        res = run_git(resolved, ["rev-parse", "--git-common-dir"], timeout=10)
+        if res.returncode == 0 and res.stdout.strip():
+            common_dir = Path(res.stdout.strip())
+            if not common_dir.is_absolute():
+                common_dir = (resolved / common_dir).resolve()
+            else:
+                common_dir = common_dir.resolve()
+            if common_dir.name == ".git":
+                return common_dir.parent
+    return resolved
+
+
 def orchestrator_runtime_dir(repo_root: Path) -> Path:
-    """Return the gitignored local orchestrator runtime directory."""
-    return repo_root / "Saved" / "Logs" / "orchestrator"
+    """Return the gitignored local orchestrator runtime directory (always anchored on primary repo root)."""
+    return resolve_primary_repo_root(repo_root) / "Saved" / "Logs" / "orchestrator"
 
 
 def atomic_write_text(path: Path, text: str) -> None:

@@ -153,7 +153,7 @@ def build_pm_prompt(
     if isinstance(cold_review_cfg, dict) and cold_review_cfg.get("model"):
         cold_desc = f" (configured model: `{cold_review_cfg.get('provider', 'antigravity')}/{cold_review_cfg['model']}` thinking=`{cold_review_cfg.get('thinking', 'high')}`)"
     cold_cmd = (
-        f"python3 tools/orchestrator/pipeline.py stage-start --repo-root . --version {version} "
+        f"python3 tools/orchestrator/pipeline.py stage-start --repo-root {shlex.quote(str(repo_root))} --version {version} "
         f"--stage PM-COLD-REVIEW --mode start --branch {branch}"
     )
     body = "\n".join(
@@ -196,7 +196,7 @@ def build_architect_prompt(
     if isinstance(cold_review_cfg, dict) and cold_review_cfg.get("model"):
         cold_desc = f" (configured model: `{cold_review_cfg.get('provider', 'antigravity')}/{cold_review_cfg['model']}` thinking=`{cold_review_cfg.get('thinking', 'high')}`)"
     cold_cmd = (
-        f"python3 tools/orchestrator/pipeline.py stage-start --repo-root . --version {version} "
+        f"python3 tools/orchestrator/pipeline.py stage-start --repo-root {shlex.quote(str(repo_root))} --version {version} "
         f"--stage ARCHITECT-COLD-REVIEW --mode start --branch {branch}"
     )
     body = "\n".join(

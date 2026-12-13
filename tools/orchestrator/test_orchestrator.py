@@ -637,6 +637,33 @@ class TestPipelineAndSpecModelOverrides(unittest.TestCase):
                 if role_obj.read_only:
                     self.assertEqual(cmd[cmd.index("--tools") + 1], "read,grep,find,ls")
 
+    def test_worktree_resolves_primary_repo_runtime_dir_for_overrides(self) -> None:
+        """Linked git worktrees must resolve Saved/Logs/orchestrator to the primary repo root."""
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            main_repo = root / "main-repo"
+            main_repo.mkdir()
+            subprocess.run(["git", "-C", str(main_repo), "init", "-q"], check=True)
+            subprocess.run(["git", "-C", str(main_repo), "config", "user.name", "Test"], check=True)
+            subprocess.run(["git", "-C", str(main_repo), "config", "user.email", "test@example.com"], check=True)
+            (main_repo / "README.md").write_text("hi\n", encoding="utf-8")
+            subprocess.run(["git", "-C", str(main_repo), "add", "."], check=True)
+            subprocess.run(["git", "-C", str(main_repo), "commit", "-q", "-m", "init"], check=True)
+
+            wt_dir = root / "wt-spec"
+            subprocess.run(
+                ["git", "-C", str(main_repo), "worktree", "add", "-q", "-b", "v0.9.9-spec", str(wt_dir)],
+                check=True,
+            )
+            try:
+                self.assertEqual(orch_common.resolve_primary_repo_root(wt_dir), main_repo.resolve())
+                self.assertEqual(
+                    orch_common.orchestrator_runtime_dir(wt_dir),
+                    main_repo.resolve() / "Saved" / "Logs" / "orchestrator",
+                )
+            finally:
+                subprocess.run(["git", "-C", str(main_repo), "worktree", "remove", "--force", str(wt_dir)], check=False)
+
 
 if __name__ == "__main__":
     unittest.main()
