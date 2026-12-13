@@ -20,6 +20,10 @@ Enforces Common 3D Model Rules (docs/specs/v0.1.3-technical-spec.md, DEC-061, DE
 
 from __future__ import annotations
 
+from contextlib import contextmanager
+from datetime import datetime
+from functools import partial
+import hashlib
 import math
 import re
 import sys
@@ -166,6 +170,10 @@ def ensure_single_material(obj: bpy.types.Object, mat_name: str) -> None:
 
 def classify_material_slot_mode(mat_name: str, slot_idx: int, total_slots: int) -> str:
     """Classify a material slot as ``Wrap`` or ``Clamp`` matching lint_art.py / DEC-061."""
+    if mat_name.endswith(('Wrap', 'WrapDry')):
+        return 'Wrap'
+    if mat_name.endswith(('Clamp', 'ClampDry')):
+        return 'Clamp'
     if _CLAMP_SLOT_RE.search(mat_name):
         return "Clamp"
     if _WRAP_SLOT_RE.search(mat_name):
@@ -636,6 +644,84 @@ def create_convex_collision_from_points(
     for x, y, z in points_m:
         bm.verts.new((float(x), float(y), float(z)))
     return _finalize_convex_collision(bm, name)
+
+
+@contextmanager
+def stable_fbx_metadata():
+    """Pin Blender FBX timestamp and salted object IDs for repeatable SJ021 exports."""
+    from io_scene_fbx import export_fbx_bin, fbx_utils
+    header, allocate = export_fbx_bin.fbx_header_elements, fbx_utils._key_to_uuid
+
+    def stable_id(used, key):
+        if not isinstance(key, int):
+            key = int.from_bytes(hashlib.sha256(str(key).encode('utf8')).digest()[:7], 'big')
+        return allocate(used, key)
+
+    try:
+        fbx_utils._key_to_uuid = stable_id
+        export_fbx_bin.fbx_header_elements = partial(header, time=datetime(2026, 4, 2))
+        yield
+    finally:
+        export_fbx_bin.fbx_header_elements = header
+        fbx_utils._key_to_uuid = allocate
+
+
+def export_shuangjin_fbx(row, root=_DCC_DIR.parents[1]):
+    """Export one catalog render node + matching hulls from a reset_scene_cm scene.
+
+    Author positions in cm, including collision. Keep numeric XYZ unchanged:
+    city_fbx on import is the sole Y reflection. Sockets are named FBX nulls.
+    """
+    scene = bpy.context.scene
+    bpy.context.view_layer.update()
+    stem = row['variant']
+    dest = root / row['mesh']
+    dest.resolve().relative_to(root.resolve() / 'Staging/Meshes/Shuangjin')
+    if dest.is_symlink():
+        raise ValueError(f'{stem}: linked export path')
+    if dest.stem != stem or abs(scene.unit_settings.scale_length-0.01) > 1e-7:
+        raise ValueError(f'{stem}: expected identity cm scene and catalog path')
+    render = scene.objects[stem]
+    if [m.name for m in render.data.materials] != row['slots']:
+        raise ValueError(f'{stem}: slot order differs from catalog')
+    hulls = [obj for obj in scene.objects if obj.type == 'MESH' and obj != render]
+    expected = {f"{row['collision']}_{stem}_{n+1:02}" for n in range(len(hulls))}
+    if (row['collision'] == 'none') != (not hulls) or expected != {obj.name for obj in hulls}:
+        raise ValueError(f'{stem}: invalid collision set')
+    for obj in [render, *hulls]:
+        if obj.data.name != obj.name or obj.matrix_world != Matrix.Identity(4) or obj.modifiers:
+            raise ValueError(f'{obj.name}: apply transforms and modifiers; match geometry name')
+    for i, axis in enumerate(zip(*render.bound_box)):
+        tolerance = max(1, row['spanCm'][i]*0.01)
+        if (abs(max(axis)-min(axis)-row['spanCm'][i]) > tolerance or
+                abs(min(axis)-row['boundsCm'][i]) > tolerance or abs(max(axis)-row['boundsCm'][i+3]) > tolerance):
+            raise ValueError(f'{stem}: axis {i} outside catalog bounds')
+    if any(obj.type == 'EMPTY' for obj in scene.objects):
+        raise ValueError(f'{stem}: unexpected empty in export scene')
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    sockets = []
+    try:
+        for key, point in sorted(row['sockets'].items()):
+            label = f'SOCKET_{stem}_{key}'
+            obj = bpy.data.objects.new(label, None)
+            sockets.append(obj)
+            if obj.name != label:
+                raise ValueError(f'{stem}: truncated or duplicate socket')
+            obj.location = point
+            scene.collection.objects.link(obj)
+        with stable_fbx_metadata():
+            result = bpy.ops.export_scene.fbx(
+                filepath=str(dest), object_types={'MESH','EMPTY'}, global_scale=1.0,
+                apply_unit_scale=True, apply_scale_options='FBX_SCALE_NONE',
+                use_space_transform=False, axis_forward='X', axis_up='Z',
+                use_triangles=True, mesh_smooth_type='FACE', colors_type='LINEAR',
+                bake_anim=False, add_leaf_bones=False, embed_textures=False)
+        if result != {'FINISHED'}:
+            raise RuntimeError(f'{stem}: Blender FBX export failed')
+    finally:
+        for obj in sockets:
+            bpy.data.objects.remove(obj, do_unlink=True)
+    return dest
 
 
 def export_ue5_fbx(output_path: Path) -> None:

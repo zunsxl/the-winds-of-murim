@@ -61,6 +61,7 @@ TURNTABLE_VIEWS: Tuple[Tuple[str, float, float], ...] = (
 
 
 CITY_VIEWS = ('eye', 'three-quarter', 'rooftop', 'silhouette')
+MESH_VIEWS = (*CITY_VIEWS[:-1], 'back', 'underside', 'interior', 'silhouette')
 
 
 def _city_options(parser):
@@ -251,7 +252,8 @@ def _run_wrapper() -> int:
     only_set = {tok.strip().upper() for tok in args.only.split(",") if tok.strip()}
     if args.eye_level or 'ART-020' in only_set:
         stem = args.eye_level.stem if args.eye_level else 'ART-020'
-        tiles = [(view, f'{stem}_{view}.png') for view in CITY_VIEWS]
+        views = MESH_VIEWS if args.eye_level else CITY_VIEWS
+        tiles = [(view, f'{stem}_{view}.png') for view in views]
         sheets['EYE' if args.eye_level else 'ART-020'] = (f'{stem}-views.png', stem, tiles, 2)
     unknown_sheets = sorted(only_set - set(sheets))
     if unknown_sheets:
@@ -310,7 +312,8 @@ def _run_wrapper() -> int:
         return built
 
     def _invoke_blender(only_arg: str) -> Tuple[str, List[str]]:
-        proc = subprocess.run(_build_blender_cmd(only_arg), stdin=subprocess.DEVNULL, capture_output=True, text=True)
+        proc = subprocess.run(_build_blender_cmd(only_arg), stdin=subprocess.DEVNULL,
+                              capture_output=True, text=True, timeout=3600)
         if proc.returncode != 0:
             detail = (proc.stdout + "\n" + proc.stderr).strip()
             raise RuntimeError(f"Blender render failed ({proc.returncode}) for '{only_arg or 'ALL'}':\n{detail}")
@@ -361,8 +364,8 @@ def _run_wrapper() -> int:
         if not loaded:
             continue
         if sid in ('EYE', 'ART-020'):
-            cw = ch = 1024
             tw = th = 512
+            cw, ch = 1024, th*((len(loaded)+1)//2)
             canvas = Image.new('RGB', (cw, ch))
             draw = ImageDraw.Draw(canvas)
             for i, (label, tile) in enumerate(loaded):
@@ -892,9 +895,20 @@ def _run_blender() -> int:
     ) -> bpy.types.Object:
         region = 'Shuangjin' if obj_name == 'Shuangjin' else 'HomeValley'
         vars_cfg = json.loads((repo / f'ArtSource/Terrain/{region}.vars.json').read_text(encoding='utf-8'))
-        from build_water_meshes import load_h16_meters
-
-        if h16_cache is None:
+        if region == 'Shuangjin' and h16_cache is None:
+            import numpy as np
+            source = bpy.data.images.load(str(repo / 'Staging/Terrain/T_Shuangjin_H16.png'))
+            source.colorspace_settings.name = 'Non-Color'
+            res_h = vars_cfg['landscapeResolution']
+            if tuple(source.size) != (res_h,res_h) or not source.is_float:
+                raise ValueError('Expected full precision Shuangjin heightfield')
+            pixels = np.empty(len(source.pixels), dtype=np.float32)
+            source.pixels.foreach_get(pixels)
+            # Blender stores rows bottom-first. The landscape starts at north.
+            raw = np.rint(pixels.reshape(res_h,res_h,-1)[::-1,:,0]*65535)
+            h_vals = ((raw-vars_cfg['u16ZeroElevation'])/vars_cfg['u16UnitsPerMeter']).ravel()
+        elif h16_cache is None:
+            from build_water_meshes import load_h16_meters
             res_h, h_vals = load_h16_meters(repo / f'Staging/Terrain/T_{region}_H16.png', vars_cfg)
         else:
             res_h, h_vals = h16_cache
@@ -1022,7 +1036,14 @@ def _run_blender() -> int:
             views = [((-104, -50, point.z + args.eye_height), (-36, -65, 4)),
                      ((-410, 247, 230), (2, 0, 7)), ((87, 51, 54), (184, -21, 14)),
                      ((-530, 0, 6), (0, 0, 6))]
-        for name, (pos, target) in zip(CITY_VIEWS, views):
+        else:
+            # Show returns and underside without a ground plane occluding them.
+            views[3:3] = [(center+Vector((-1.1,2,0.8))*radius,center),
+                          (center+Vector((0.8,-1.1,-2))*radius,center),
+                          ((center.x,center.y-radius*0.15,args.eye_height),
+                           (center.x+radius*0.3,center.y+radius*0.65,args.eye_height))]
+        for name, (pos, target) in zip(CITY_VIEWS if terrain else MESH_VIEWS, views, strict=True):
+            ground.hide_render = name == 'underside'
             camera.location = pos
             camera.rotation_euler = (Vector(target) - camera.location).to_track_quat('-Z', 'Y').to_euler()
             if name == 'silhouette':
@@ -1053,7 +1074,7 @@ def _run_blender() -> int:
         water = bpy.data.objects['PreviewGround'].data.materials[0].node_tree.nodes['Principled BSDF']
         water.inputs['Base Color'].default_value = (0.046, 0.22, 0.18, 1)
         water.inputs['Alpha'].default_value = 1.0
-        obj = build_terrain_mesh_from_h16(2, 'Shuangjin', (0.57, 0.39, 0.21, 1))
+        obj = build_terrain_mesh_from_h16(1, 'Shuangjin', (0.57, 0.39, 0.21, 1))
         render_city(obj, 'ART-020', terrain=True)
 
     # 1. ART-001 & ART-008 Horizon Ridge Ring & Ridge Cloud Bank

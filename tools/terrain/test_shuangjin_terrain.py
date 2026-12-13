@@ -1,5 +1,8 @@
 """T-TOOL-07: independently sample the staged Landscape, flow and dry-mask contracts."""
 import itertools
+import math
+import tempfile
+from pathlib import Path
 import json
 import unittest
 
@@ -9,6 +12,8 @@ from scipy.ndimage import label, map_coordinates
 
 from tools.terrain import generate_shuangjin_terrain as terrain
 from tools.art import lint_art
+
+sj = terrain.sj
 
 
 class ShuangjinTerrain(unittest.TestCase):
@@ -23,7 +28,7 @@ class ShuangjinTerrain(unittest.TestCase):
 
     def test_repeatable_bake(self):
         rebuilt = terrain.generate(self.cfg, self.controls, self.districts, self.city)
-        self.assertEqual(len(rebuilt), 12)
+        self.assertEqual(len(rebuilt), 13)
         self.assertEqual(self.maps.keys(), rebuilt.keys())
         for name, pixels in rebuilt.items():
             with self.subTest(name=name):
@@ -37,16 +42,37 @@ class ShuangjinTerrain(unittest.TestCase):
         # The inland climb from timber through market and tea street to the two residential benches.
         profile = self.z[504, np.array([-200, -150, -55, 32, 109, 170, 212, 232, 380]) + 504]
         self.assertTrue((np.diff(profile) > 0).all(), profile)
-        for b in self.city['buildings']:
-            box = b['shelterBox']
-            xs, ys = [slice(int(np.floor(box['min' + k + 'Cm'] / 100)) + 504,
-                            int(np.ceil(box['max' + k + 'Cm'] / 100)) + 505) for k in 'XY']
-            with self.subTest(building=b['id']):
-                np.testing.assert_allclose(self.z[ys, xs], box['floorZCm'] / 100 - 0.02, atol=0.004)
-        for b in self.city['openAirStructures']:
-            if b['kind'] == 'Pier':
-                x, y, _ = b['centerCm']
-                self.assertTrue(-3.5 < self.z[504 + y // 100, 504 + x // 100] < -1.6)
+        lots = [lot for lot in self.city['Lots'] if lot['kind'] != 'OpenAir']
+        self.assertEqual(len(lots),240)
+        for lot in lots:
+            x,y,z = lot['centerCm']
+            # Cardinal yaws: independently project the footprint, including the
+            # fractional edge cells sampled by Landscape triangles.
+            a = math.radians(lot['yawDeg'])
+            c,s = round(math.cos(a)),round(math.sin(a))
+            bounds = np.array(lot['footprintCm']) @ np.array([[c,s],[-s,c]])+[x,y]
+            xs,ys = [slice(504+math.floor(min(v)/100),505+math.ceil(max(v)/100)) for v in bounds.T]
+            with self.subTest(building=lot['id']):
+                np.testing.assert_allclose(self.z[ys,xs],z/100-0.02,atol=0.004)
+        for link in self.city['Links']:
+            if 'FreightPier' in link['design']:
+                x,y,_ = link['pointsCm'][-1]
+                self.assertTrue(-3.5 < self.z[504+round(y/100),504+round(x/100)] < -1.6)
+
+    def test_protected_perimeter(self):
+        for name,pixels in self.maps.items():
+            if name == 'ContactMap':
+                continue
+            n = len(pixels)
+            if name == 'Mask_InteriorDry':
+                x,y = (np.arange(n)+0.5)*25-26400,(np.arange(n)+0.5)*28.125-28800
+            elif n == 1024:
+                x = y = (np.arange(n)+0.5)*100800/1024-50400
+            else:
+                x = y = (np.arange(n)-504)*100
+            collar = (x<=-25500) | (x>=23500) | (abs(y[:,None])>=28000)
+            with self.subTest(name=name):
+                np.testing.assert_array_equal(pixels[collar],terrain.baseline_map(name)[collar],strict=True)
 
     def test_navigable_troughs_and_directed_current(self):
         self.assertEqual(label(self.z < 0)[1], 1)
@@ -92,6 +118,64 @@ class ShuangjinTerrain(unittest.TestCase):
             self.assertGreater(np.ptp(mask), 0)
         self.assertFalse(self.maps['Mask_Puddle'][self.z < 0].any())
 
+    def test_contact_distances_berths_and_clear_channel(self):
+        contact = self.maps['ContactMap']
+        self.assertEqual(contact.shape,(2048,2048,4))
+        self.assertEqual(contact.dtype,np.uint8)
+        self.assertTrue(all(np.ptp(c)>0 for c in contact.transpose(2,0,1)))
+        # Directly interpolate the zero crossings across the North reach.
+        for x in (-113,-96,-72,-48):
+            i = round((x+504)*2048/1008-0.5)
+            col = self.z[:,504+x]
+            j, = np.flatnonzero((col[425:445]<0)&(col[424:444]>=0))+424
+            shore = j+col[j]/(col[j]-col[j+1])-504
+            for k in range(-4,5):
+                v = int((shore+504)*2048/1008)+k
+                dist = abs((v+0.5)*1008/2048-504-shore)
+                self.assertAlmostEqual(contact[v,i,0]/255,min(1,dist/2),delta=0.05)
+        catalog = sj.load_catalog()
+        self.assertEqual(len(self.city['Berths']),84)
+        for berth in self.city['Berths']:
+            x,y,h = berth['centerCm']
+            self.assertEqual(h,0)
+            i,j = ((np.array([x,y])+50400)*2048//100800)
+            self.assertEqual(contact[j,i,1],0)
+            self.assertEqual(contact[j,i,3],255)
+            # Test entire nominal waterline against actual decoded terrain and
+            # the reserved four-metre swath, including junctions and bends.
+            l,w,_ = catalog[berth['design']]['spanCm']
+            t = np.linspace(0,2*np.pi,129)
+            a = np.deg2rad(berth['yawDeg'])
+            border = np.column_stack((l*np.cos(t),w*np.sin(t)))/2
+            xy = border @ np.array([[np.cos(a),np.sin(a)],[-np.sin(a),np.cos(a)]])+[x,y]
+            with self.subTest(berth=berth['id']):
+                depths = -map_coordinates(self.z,(xy/100+504).T[::-1],order=1)
+                self.assertGreater(depths.min(),-catalog[berth['design']]['boundsCm'][2]/100)
+                for canal in self.cfg['canals'].values():
+                    for p,q in itertools.pairwise(np.asarray(canal['pointsM'])*100):
+                        u = (q-p)/np.linalg.norm(q-p)
+                        proj = np.clip((xy-p)@u,0,np.linalg.norm(q-p))
+                        self.assertGreaterEqual(np.linalg.norm(xy-p-proj[:,None]*u,axis=1).min(),200)
+        # A known straight midships normal, far from anchors and other hulls.
+        x,y,_ = next(b['centerCm'] for b in self.city['Berths'] if b['id']=='BRTH_001')
+        for delta in (0.2,0.8,1.4,2.4):
+            col = int((x/100-2.08-delta+504)*2048/1008)
+            row = int((y/100+504)*2048/1008)
+            dist = x/100-2.08-((col+0.5)*1008/2048-504)
+            self.assertAlmostEqual(contact[row,col,1]/255,min(1,dist/2),delta=0.01)
+
+    def test_flow_settings_and_seam(self):
+        flow = self.maps['WaterFlowMap']
+        for (x,y),speed in zip([(-230,0),(-172,0),(-85,-64),(-17,-35),(-52,-64),(-32,78)],
+                               [65,28,45,18,35,12], strict=True):
+            i,j = ((np.array([x,y])+504)*1024/1008).astype(int)
+            self.assertAlmostEqual(flow[j,i,2]*100.0/255,speed,delta=0.20*speed)
+        for y in (-62,75):
+            u,v = ((np.array([-140,y])+504)*1024/1008).astype(int)
+            seam = flow[v,u-1:u+2].astype(float)
+            self.assertLess(np.ptp(seam,axis=0).max(),0.1*seam[:,2].min())
+        np.testing.assert_array_equal(flow[512,512],[128,128,0])
+
     def test_closed_roof_boxes_and_deck_exposure(self):
         dry = self.maps['Mask_InteriorDry']
         self.assertEqual(dry.shape, (2048, 2048, 4))
@@ -99,30 +183,117 @@ class ShuangjinTerrain(unittest.TestCase):
         self.assertEqual(dry.nbytes, 16 * 1024**2)
         decoded = (dry[..., 1].astype(float) * 256 + dry[..., 2]) * 6000 / 65535
         covered = np.zeros(decoded.shape, dtype=bool)
-        self.assertEqual(len(self.city['buildings']), 45)
-        self.assertEqual(len(self.cfg['roofFootprints']), 45)
-        for b, mirror in zip(self.city['buildings'], self.cfg['roofFootprints'], strict=True):
-            with self.subTest(building=b['id']):
-                self.assertEqual(mirror, {k: b[k] for k in ('id', 'districtId', 'shelterBox')})
-                box = b['shelterBox']
-                # UE nearest sampling at both bounds; maximum is inclusive, even at a texel boundary.
-                u = [(box[k] + 26400) * 2048 // 51200 for k in ('minXCm', 'maxXCm')]
-                v = [(box[k] + 28800) * 2048 // 57600 for k in ('minYCm', 'maxYCm')]
-                sl = np.s_[v[0]:v[1] + 1, u[0]:u[1] + 1]
-                self.assertFalse(covered[sl].any())
-                covered[sl] = True
-                self.assertLess(np.abs(decoded[sl] - box['roofZCm']).max(), 0.1)
-                self.assertTrue((decoded[sl] - 20 > box['floorZCm']).all())
-                self.assertGreater(np.ptp(dry[sl][..., 3]), 0)
-                if b['id'] == 'LM_HarborShrineSignalTower':
-                    self.assertLess(decoded[sl].max() - 20, 4400)
-        np.testing.assert_array_equal(dry[..., 0], covered * 255)
+        self.assertNotIn('roofFootprints',self.cfg)
+        self.assertEqual(len(self.city['Cover']),274)
+        self.assertEqual(len({r['ownerId'] for r in self.city['Cover']}),252)
+        highest = np.zeros_like(decoded)
+        x,y = (np.arange(2048)+0.5)*25-26400,(np.arange(2048)+0.5)*28.125-28800
+        for row in self.city['Cover']:
+            a,b,floor,c,d,top = row['boxCm']
+            sl = np.ix_((b<=y)&(y<=d),(a<=x)&(x<=c))
+            covered[sl] = True
+            highest[sl] = np.maximum(highest[sl],top)
+            self.assertTrue((decoded[sl]-20>floor).all())
+            self.assertGreater(np.ptp(dry[sl][...,3]),0)
+        encoded = dry[...,1].astype(int)*256+dry[...,2]
+        np.testing.assert_array_equal(encoded,np.rint(highest*65535/6000))
+        np.testing.assert_array_equal(dry[...,0],covered*255)
         self.assertFalse(decoded[~covered].any())
-        self.assertEqual(label(covered)[1], 45)
+        # Beacon is at local (+560,+340) with a 180 degree yaw, not lot centre.
+        self.assertFalse(covered[int((22160+28800)/28.125),int((-5760+26400)/25)])
+
+    def test_catalog_bounds_and_pages(self):
+        catalog = sj.load_catalog()
+        items,_,_ = lint_art.load_effective_contract(terrain.ROOT,terrain.ROOT/'docs/specs/v0.2.1-technical-spec.md')
+        self.assertEqual(len(items),877)
+        models = {d.rel_path:d for d in items if d.model_rule and d.model_rule.max_span_xyz_m}
+        self.assertEqual({r['mesh'] for r in catalog.values()},models.keys())
+        self.assertEqual(len(catalog),649)
+        self.assertEqual(sum(r['counted'] for r in catalog.values()),530)
+        for row in catalog.values():
+            d = models[row['mesh']]
+            lo,hi = np.reshape(row['boundsCm'],(2,3))
+            np.testing.assert_allclose(hi-lo,row['spanCm'])
+            self.assertTrue((hi-lo<=np.array(d.model_rule.max_span_xyz_m)*100).all())
+            self.assertLessEqual(len(row['slots']),d.model_rule.max_materials)
+            for pt in row['sockets'].values():
+                self.assertTrue((lo<=pt).all() and (hi>=pt).all())
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder)/'Catalog.json'
+            sj.write_table(path,catalog.values())
+            for part in path.parent.glob('*.json'):
+                self.assertLessEqual(part.stat().st_size,65536)
+                self.assertEqual(part.read_bytes(),(terrain.ROOT/'Staging/City'/part.name).read_bytes())
+            path.with_name('Catalog_001.json').write_bytes(b'{}')
+            with self.assertRaises(ValueError):
+                sj.read_table(path)
 
 
 class ShuangjinLint(unittest.TestCase):
     """Exercise LINT-ART-02..06 and LINT-ART-11 before downstream FBXs are available."""
+
+    def test_sj021_scope_and_catalog_negative_cases(self):
+        spec = terrain.ROOT/'docs/specs/v0.2.1-technical-spec.md'
+        rules,_,_ = lint_art.load_effective_contract(terrain.ROOT,spec)
+        scoped,_ = lint_art.resolve_scoped_deliverables(rules,terrain.ROOT,['Staging/Terrain'])
+        self.assertEqual(len(scoped),13)
+        for invalid in ('../Staging','Staging/Unknown','Staging/Meshes/../Terrain'):
+            with self.assertRaises(ValueError):
+                lint_art.resolve_scoped_deliverables(rules,terrain.ROOT,[invalid])
+        row = sj.load_catalog()['SM_Vessel_Junk_01']
+        rule = next(d.model_rule for d in rules if d.rel_path==row['mesh'])
+        sockets = {f"SOCKET_{row['id']}_{key}":value for key,value in row['sockets'].items()}
+        lo,hi = np.reshape(row['boundsCm'],(2,3))/100
+        ext = lint_art.FbxExtendedInfo(render_verts_m=[lo,hi],material_names=row['slots'],sockets_cm=sockets)
+        self.assertFalse(lint_art.check_catalog_mesh(ext,row,rule))
+        for delta in ([0.14,0,0],[0,0.05,0],[0,0,0.14]):
+            ext.render_verts_m = [lo,hi+delta]
+            self.assertTrue(lint_art.check_catalog_mesh(ext,row,rule))
+        ext.render_verts_m = [lo+1,hi+1]
+        self.assertTrue(lint_art.check_catalog_mesh(ext,row,rule))
+        ext.render_verts_m = [lo,hi]
+        sockets.pop(next(iter(sockets)))
+        self.assertTrue(lint_art.check_catalog_mesh(ext,row,rule))
+
+    def test_contact_and_ubx_geometry(self):
+        triangles = np.array([[[0,0,0],[100,0,0],[0,100,0]]])
+        self.assertTrue(lint_art.touches_surface(triangles,[40,40,2],2))
+        self.assertFalse(lint_art.touches_surface(triangles,[80,80,0],2))
+        cube = list(itertools.product([0,1],repeat=3))
+        self.assertTrue(lint_art.is_oriented_box(cube))
+        cube[0] = (0,0.2,0)
+        self.assertFalse(lint_art.is_oriented_box(cube))
+
+    def test_transformed_clone_and_motif(self):
+        """LINT-ART-12: geometry, not mesh label, material, transform or UV offset."""
+        vertices = np.array([[0,0,0],[2,0,0],[0,3,0],[0,0,4],[2,1,1]],float)
+        ext = lint_art.FbxExtendedInfo(render_verts_m=vertices,
+            render_polys=[(0,1,2),(0,1,3),(2,3,4)],uv0_per_corner=[(0,0),(0,1),(1,1)]*3)
+        before = lint_art.geometry_signature(ext)
+        ext.render_verts_m = vertices @ np.array([[0,2,0],[-4,0,0],[0,0,5]])+[6,7,8]
+        ext.material_names = ['Tint']
+        ext.uv0_per_corner = np.asarray(ext.uv0_per_corner)+[0.3,0.2]
+        self.assertEqual(before[:2],lint_art.geometry_signature(ext)[:2])
+        ext.render_verts_m[4,0] += 1
+        self.assertNotEqual(before[0],lint_art.geometry_signature(ext)[0])
+
+    def test_neighbor_and_support_signatures(self):
+        """LINT-ART-12: no credit for shuffled, rotated, scaled or renamed arrangements."""
+        catalog = sj.load_catalog()
+        items = [{'id':f'I{i}','variant':v,'supportId':s,'offsetCm':p} for i,(v,s,p) in enumerate([
+            ('SM_Int_Furniture_01','Ground',[0,0,0]),('SM_Int_Decor_01','I0',[0,0,78]),
+            ('SM_Trace_Ceramic_01','I0',[40,0,78])])]
+        sig = lint_art.arrangement_signature(items,catalog)
+        rotated = [dict(i,offsetCm=np.array(sj.transform_cm(i['offsetCm'],[1,2,3],90))*2) for i in items]
+        self.assertEqual(sig,lint_art.arrangement_signature(rotated[::-1],catalog))
+        rotated[2]['offsetCm'] += [75,50,0]
+        self.assertNotEqual(sig,lint_art.arrangement_signature(rotated,catalog))
+        items[0]['supportId'] = 'I2'
+        with self.assertRaises(ValueError):
+            lint_art.arrangement_signature(items,catalog)
+        lots = [dict(id=str(i),centerCm=[x,y,0],yawDeg=yaw,footprintCm=[[-2,-2],[-2,2],[2,2],[2,-2]])
+                for i,(x,y,yaw) in enumerate([(0,0,0),(10,0,0),(20,0,0),(0,-10,180)])]
+        self.assertEqual(lint_art.neighbor_pairs(lots),[('0','1'),('0','3'),('1','2')])
 
     def test_lattice_transmission_is_not_cutout_coverage(self):
         screen = np.full((16, 16, 4), 128, dtype=np.uint8)
