@@ -2823,6 +2823,7 @@ bool FMurimShuangjinAssetCollisionMaterialAuditT16Test::RunTest(const FString& P
 	return !HasAnyErrors();
 }
 
+#if WITH_DEV_AUTOMATION_TESTS && !UE_BUILD_SHIPPING
 namespace
 {
 	const UNiagaraDataInterfaceArrayFloat4* ReadShelterBoxesDiT25(const UNiagaraComponent* Comp)
@@ -3718,4 +3719,5 @@ bool FMurimShuangjinUrbanLightingAuditT27Test::RunTest(const FString& Parameters
 	Refs.TW->SetPaused(false);
 	return !HasAnyErrors();
 }
+#endif
 

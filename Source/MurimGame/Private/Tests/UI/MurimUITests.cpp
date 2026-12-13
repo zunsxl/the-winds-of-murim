@@ -162,6 +162,16 @@ void VerifyDropdownAndContrastT18(
 	const FMurimControlVisualSpec DisSpec = Helper->GetControlVisualSpec(EMurimControlState::Disabled);
 	Test.TestTrue(TEXT("T-ENG-18 Disabled button contrast >= 4.5:1 over Winter snow"),
 	              ComputeContrastOverSnow(DisSpec.TextColor, DisSpec.BackgroundColor) >= 4.5f);
+	const float LumFg = 0.2126f * DisSpec.TextColor.R + 0.7152f * DisSpec.TextColor.G + 0.0722f * DisSpec.TextColor.B;
+	const float LumBg = 0.2126f * DisSpec.BackgroundColor.R + 0.7152f * DisSpec.BackgroundColor.G + 0.0722f * DisSpec.BackgroundColor.B;
+	const float DisabledButtonContrast = (FMath::Max(LumFg, LumBg) + 0.05f) / (FMath::Min(LumFg, LumBg) + 0.05f);
+	Test.TestTrue(TEXT("T-ENG-18 Disabled Apply text contrast >= 4.5:1 over #1E1C1A card"), DisabledButtonContrast >= 4.5f);
+	if (const UWidget* ApplyWidget = Modal->WidgetTree->FindWidget(TEXT("DisplayApplyBtn")))
+	{
+		Test.TestEqual(TEXT("T-ENG-18 Disabled Apply button uses HitTestInvisible without Slate DisabledEffect dimming"),
+		               static_cast<uint8>(ApplyWidget->GetVisibility()),
+		               static_cast<uint8>(ESlateVisibility::HitTestInvisible));
+	}
 }
 
 void CollectInteractiveBoundsRecursive(
@@ -423,6 +433,20 @@ bool FMurimCompassRibbonAndDistrictT08Test::RunTest(const FString& Parameters)
 	UMurimCompassWidget* Compass = Setup.UI->GetCompassWidget();
 	TestNotNull(TEXT("T-ENG-08 CompassWidget exists"), Compass);
 	if (!Compass) { return false; }
+
+	if (Compass->WidgetTree)
+	{
+		TestNotNull(TEXT("T-ENG-08 CompassTrackOverlay exists"), Compass->WidgetTree->FindWidget(TEXT("CompassTrackOverlay")));
+		TestNotNull(TEXT("T-ENG-08 CompassTicksStrip exists"), Compass->WidgetTree->FindWidget(TEXT("CompassTicksStrip")));
+		const UWidget* LabelsStrip = Compass->WidgetTree->FindWidget(TEXT("CompassCardinalLabelsStrip"));
+		TestNotNull(TEXT("T-ENG-08 CompassCardinalLabelsStrip always present"), LabelsStrip);
+		TestTrue(TEXT("T-ENG-08 CompassCardinalLabelsStrip visible"),
+		         LabelsStrip && LabelsStrip->GetVisibility() != ESlateVisibility::Collapsed);
+		const UBorder* DistFrame = Cast<UBorder>(Compass->WidgetTree->FindWidget(TEXT("CompassDistrictSubtitleFrame")));
+		TestNotNull(TEXT("T-ENG-08 CompassDistrictSubtitleFrame lacquer backing exists"), DistFrame);
+		TestTrue(TEXT("T-ENG-08 CompassDistrictSubtitleFrame encloses CompassDistrictLabel"),
+		         DistFrame && DistFrame->GetContent() == Compass->WidgetTree->FindWidget(TEXT("CompassDistrictLabel")));
+	}
 
 #if !UE_BUILD_SHIPPING
 	// HeadingFromNorthDeg = WrapAngle360(Yaw + 90): -90->0 (N), 0->90 (E), +90->180 (S), 180->270 (W)

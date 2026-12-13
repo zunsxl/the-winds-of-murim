@@ -254,7 +254,7 @@ void UMurimPassTimeModalWidget::BuildWidgetTree()
 	}
 
 	ModalFrameBorder = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("PassTimeModalFrame"));
-	ModalFrameBorder->SetPadding(FMargin(32.0f, 22.0f));
+	ModalFrameBorder->SetPadding(FMargin(32.0f, 22.0f, 32.0f, 32.0f));
 	Sizer->AddChild(ModalFrameBorder);
 
 	UVerticalBox* Stack = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("PassTimeStack"));

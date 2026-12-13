@@ -28,6 +28,10 @@ PT18_PAUSED_MAX_RMSE = 0.0060
 PT18_PAUSED_ACTIVE_MAX_RATIO = 0.10
 PT18_WATER_ACTIVE_MIN_RMSE = 0.0100
 PT18_WATER_PAUSED_MAX_RMSE = 0.0060
+PT18_FLAME_ACTIVE_MIN_RMSE = 0.0080
+PT18_FLAME_PAUSED_MAX_RMSE = 0.0050
+PT18_FOLIAGE_ACTIVE_MIN_RMSE = 0.0080
+PT18_FOLIAGE_PAUSED_MAX_RMSE = 0.0050
 PT18_GRASS_ACTIVE_MIN_RMSE = 0.0060
 PT18_GRASS_PAUSED_MAX_RMSE = 0.0050
 PT18_CROWN_ACTIVE_MIN_RMSE = 0.0060
@@ -121,6 +125,24 @@ EXPECTED_PNG_DIMENSIONS: Dict[str, Tuple[int, int]] = {
     "PT-13-states.png": (1920, 1080),
 }
 COMPOSED_CAPTURE_PNGS = {"PT-13-states.png"}
+LOW_TIER_CAPTURE_PNGS = frozenset({"PT-03-low-d1-wharves.png", "PT-03-low-d4-teahouse.png"})
+RAIN_CAPTURE_PNGS = frozenset({
+    "PT-09-rain.png",
+    "PT-18-active-t0.png",
+    "PT-18-active-t1.png",
+    "PT-18-paused-t0.png",
+    "PT-18-paused-t1.png",
+    "PT-18-resumed-t0.png",
+    "PT-18-resumed-t1.png",
+    "PT-19-rain-threshold-dry.png",
+})
+SNOW_CAPTURE_PNGS = frozenset({
+    "PT-09-snow.png",
+    "PT-10-winter.png",
+    "PT-13-hud-snow.png",
+    "PT-19-snow-threshold-dry.png",
+})
+MIST_CAPTURE_PNGS = frozenset({"PT-09-mist.png"})
 
 PII_LEAK_RE = re.compile(
     r"(?:[A-Za-z]:\\{1,2}Users\\{1,2}[^\s\\]+|/(?:Users|home)/[^\s/]+)"
@@ -193,16 +215,23 @@ def _validate_normalized_roi_box(roi: object, label: str) -> Optional[str]:
 
 def validate_pt18_roi_schema(data: Dict[str, object]) -> List[str]:
     errors: List[str] = []
-    roi_keys = ("waterRoi", "grassRoi", "crownRoi")
-    if not any(k in data for k in roi_keys):
+    v020_keys = ("waterRoi", "flameRoi", "foliageRoi")
+    legacy_keys = ("waterRoi", "grassRoi", "crownRoi")
+    all_roi_keys = ("waterRoi", "flameRoi", "foliageRoi", "grassRoi", "crownRoi")
+    if not any(k in data for k in all_roi_keys):
         return []
-    for key in roi_keys:
+    if "flameRoi" in data or "foliageRoi" in data:
+        required_keys = v020_keys
+    else:
+        required_keys = legacy_keys
+    for key in required_keys:
         if key not in data:
             errors.append(f"PT-18 schema missing {key}")
-            continue
-        err = _validate_normalized_roi_box(data[key], key)
-        if err:
-            errors.append(err)
+    for key in all_roi_keys:
+        if key in data:
+            err = _validate_normalized_roi_box(data[key], key)
+            if err:
+                errors.append(err)
     if "waterFlowDir" in data:
         flow_dir = data["waterFlowDir"]
         if not isinstance(flow_dir, list) or len(flow_dir) != 2 or not all(_is_finite_number(v) for v in flow_dir):
@@ -334,8 +363,6 @@ def verify_capture_meta_sidecar(
     exp_h: int,
     script_data: Dict[str, object],
 ) -> Tuple[bool, str]:
-    if art_name in COMPOSED_CAPTURE_PNGS:
-        return True, "composed"
     meta_path = _sidecar_path_for_png(art_path)
     if not meta_path.is_file():
         return False, f"{art_name}: MISSING .meta.json sidecar ({meta_path.name})"
@@ -369,6 +396,30 @@ def verify_capture_meta_sidecar(
     for req_key in ("screenPercentageActual", "graphicsQualityPreset", "activeUpscalerRenderer", "cameraPose", "clock", "weather"):
         if req_key not in meta:
             return False, f"{meta_path.name}: missing {req_key}"
+
+    preset = meta.get("graphicsQualityPreset")
+    if art_name in LOW_TIER_CAPTURE_PNGS:
+        if preset != "Low":
+            return False, f"{meta_path.name}: Low-tier capture expected graphicsQualityPreset='Low', got {preset!r}"
+    elif script_data.get("resolution") == [2560, 1440]:
+        if preset != "Epic":
+            return False, f"{meta_path.name}: Epic sign-off capture expected graphicsQualityPreset='Epic', got {preset!r}"
+
+    weather = meta.get("weather") if isinstance(meta.get("weather"), dict) else {}
+    if art_name in RAIN_CAPTURE_PNGS:
+        if weather.get("state") != "Rain" or not _is_finite_number(weather.get("rain")) or float(weather.get("rain", 0.0)) < 0.5:
+            return False, f"{meta_path.name}: expected active Rain weather (got {weather!r})"
+    elif art_name in SNOW_CAPTURE_PNGS:
+        if weather.get("state") != "Snow" or not _is_finite_number(weather.get("snow")) or float(weather.get("snow", 0.0)) < 0.5:
+            return False, f"{meta_path.name}: expected active Snow weather (got {weather!r})"
+    elif art_name in MIST_CAPTURE_PNGS:
+        if weather.get("state") != "OvercastMist":
+            return False, f"{meta_path.name}: expected OvercastMist weather (got {weather!r})"
+
+    if art_name in COMPOSED_CAPTURE_PNGS:
+        constituents = meta.get("constituents")
+        if not meta.get("composed") or not isinstance(constituents, list) or not constituents:
+            return False, f"{meta_path.name}: composed capture missing constituents provenance"
     return True, "meta ok"
 
 
@@ -839,6 +890,8 @@ def verify_pt18_motion_pairs(
     ]
     roi_defs: Tuple[Tuple[str, float, float], ...] = (
         ("waterRoi", PT18_WATER_ACTIVE_MIN_RMSE, PT18_WATER_PAUSED_MAX_RMSE),
+        ("flameRoi", PT18_FLAME_ACTIVE_MIN_RMSE, PT18_FLAME_PAUSED_MAX_RMSE),
+        ("foliageRoi", PT18_FOLIAGE_ACTIVE_MIN_RMSE, PT18_FOLIAGE_PAUSED_MAX_RMSE),
         ("grassRoi", PT18_GRASS_ACTIVE_MIN_RMSE, PT18_GRASS_PAUSED_MAX_RMSE),
         ("crownRoi", PT18_CROWN_ACTIVE_MIN_RMSE, PT18_CROWN_PAUSED_MAX_RMSE),
     )
@@ -1200,8 +1253,26 @@ def verify_evidence(
     return ok, notes
 
 
+def _fit_crop_preserve_aspect(rgb_img, crop_box: Tuple[int, int, int, int], max_w: int, max_h: int):
+    from PIL import Image  # type: ignore
+
+    x0, y0, x1, y1 = crop_box
+    x0 = max(0, min(rgb_img.width - 1, x0))
+    y0 = max(0, min(rgb_img.height - 1, y0))
+    x1 = max(x0 + 1, min(rgb_img.width, x1))
+    y1 = max(y0 + 1, min(rgb_img.height, y1))
+    cropped = rgb_img.crop((x0, y0, x1, y1))
+    scale = min(float(max_w) / float(cropped.width), float(max_h) / float(cropped.height), 1.0)
+    new_w = max(1, int(round(cropped.width * scale)))
+    new_h = max(1, int(round(cropped.height * scale)))
+    if (new_w, new_h) != cropped.size:
+        resampling = getattr(getattr(Image, "Resampling", Image), "LANCZOS", Image.BICUBIC)
+        cropped = cropped.resize((new_w, new_h), resampling)
+    return cropped
+
+
 def _compose_pt13_sheets(captures_dir: Path) -> None:
-    """Assemble PT-13-states.png (5 interactive control states) from captured UI slices."""
+    """Assemble PT-13-states.png (5 un-squished interactive states x 6 controls) + PT-13-states.meta.json."""
     try:
         from PIL import Image, ImageDraw  # type: ignore
     except ImportError:
@@ -1210,22 +1281,91 @@ def _compose_pt13_sheets(captures_dir: Path) -> None:
     states = ("idle", "hover", "pressed", "selected", "disabled")
     disp_paths = [captures_dir / f"_PT-13-st-disp-{s}.png" for s in states]
     cam_paths = [captures_dir / f"_PT-13-st-cam-{s}.png" for s in states]
+    pass_paths = [captures_dir / f"_PT-13-st-pass-{s}.png" for s in states]
+    has_pass_slices = all(p.is_file() for p in pass_paths)
+
     if all(p.is_file() for p in disp_paths) and all(p.is_file() for p in cam_paths):
         sheet = Image.new("RGB", (1920, 1080), (24, 22, 20))
         draw = ImageDraw.Draw(sheet)
         col_w = 1920 // 5
+        cell_w = col_w - 20
+
+        constituent_paths: List[Path] = [*disp_paths, *cam_paths]
+        if has_pass_slices:
+            constituent_paths.extend(pass_paths)
+
         for idx, state in enumerate(states):
+            col_x = idx * col_w
+            draw.text((col_x + 12, 12), f"STATE: {state.upper()}", fill=(235, 224, 198))
             with Image.open(disp_paths[idx]) as im_d, Image.open(cam_paths[idx]) as im_c:
                 d_rgb = im_d.convert("RGB")
                 c_rgb = im_c.convert("RGB")
-                modal_d = d_rgb.resize((col_w - 20, 380))
-                modal_c = c_rgb.resize((col_w - 20, 380))
-                sheet.paste(modal_d, (idx * col_w + 10, 64))
-                sheet.paste(modal_c, (idx * col_w + 10, 484))
-                draw.text((idx * col_w + 16, 24), f"STATE: {state.upper()}", fill=(235, 224, 198))
-        sheet.save(captures_dir / "PT-13-states.png")
 
-    for tmp in [*disp_paths, *cam_paths]:
+                rows: List[Tuple[str, object, int, int]] = [
+                    ("POINTER", _fit_crop_preserve_aspect(d_rgb, (915, 125, 1025, 205), cell_w, 72), 40, 56),
+                    ("TAB BUTTONS", _fit_crop_preserve_aspect(d_rgb, (580, 330, 1020, 386), cell_w, 50), 138, 154),
+                    ("DROPDOWNS & CHECKBOX", _fit_crop_preserve_aspect(d_rgb, (920, 388, 1344, 548), cell_w, 136), 214, 230),
+                    ("SLIDERS & CHECKBOX", _fit_crop_preserve_aspect(c_rgb, (820, 388, 1344, 548), cell_w, 112), 376, 392),
+                ]
+                if has_pass_slices:
+                    with Image.open(pass_paths[idx]) as im_p:
+                        p_rgb = im_p.convert("RGB")
+                        rows.append(("PASS TIME PRESETS", _fit_crop_preserve_aspect(p_rgb, (665, 640, 1255, 748), cell_w, 72), 514, 530))
+                rows.append(("ACTION BUTTONS", _fit_crop_preserve_aspect(d_rgb, (990, 748, 1350, 824), cell_w, 76), 614, 630))
+                rows.append(("MODAL OVERVIEW", _fit_crop_preserve_aspect(d_rgb, (545, 235, 1375, 845), cell_w, 300), 720, 738))
+
+                for label, crop_img, label_y, paste_y in rows:
+                    draw.text((col_x + 12, label_y), label, fill=(196, 162, 103))
+                    paste_x = col_x + 10 + (cell_w - crop_img.width) // 2
+                    sheet.paste(crop_img, (paste_x, paste_y))
+
+        sheet_path = captures_dir / "PT-13-states.png"
+        sheet.save(sheet_path)
+
+        # Emit PT-13-states.meta.json from constituent sidecars before cleanup
+        constituents_meta: List[Dict[str, object]] = []
+        base_meta: Optional[Dict[str, object]] = None
+        for cpath in constituent_paths:
+            cmeta_path = _sidecar_path_for_png(cpath)
+            if not cmeta_path.is_file():
+                continue
+            try:
+                cmeta = json.loads(cmeta_path.read_text(encoding="utf-8"))
+            except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+                continue
+            if base_meta is None:
+                base_meta = cmeta
+            constituents_meta.append({
+                "filename": cpath.name,
+                "sha256": compute_sha256(cpath),
+                "width": cmeta.get("observedBackbufferWidth", 1920),
+                "height": cmeta.get("observedBackbufferHeight", 1080),
+                "graphicsQualityPreset": cmeta.get("graphicsQualityPreset", "Epic"),
+            })
+
+        if base_meta is not None and constituents_meta:
+            composed_meta = {
+                "schemaVersion": 1,
+                "checkId": "PT-13",
+                "filename": "PT-13-states.png",
+                "expectedWidth": 1920,
+                "expectedHeight": 1080,
+                "observedViewportWidth": 1920,
+                "observedViewportHeight": 1080,
+                "observedBackbufferWidth": 1920,
+                "observedBackbufferHeight": 1080,
+                "screenPercentageActual": base_meta.get("screenPercentageActual", 100.0),
+                "graphicsQualityPreset": base_meta.get("graphicsQualityPreset", "Epic"),
+                "activeUpscalerRenderer": base_meta.get("activeUpscalerRenderer", "TSR"),
+                "cameraPose": base_meta.get("cameraPose", {}),
+                "clock": base_meta.get("clock", {}),
+                "weather": base_meta.get("weather", {}),
+                "composed": True,
+                "constituents": constituents_meta,
+            }
+            _sidecar_path_for_png(sheet_path).write_text(json.dumps(composed_meta, indent=2) + "\n", encoding="utf-8")
+
+    for tmp in [*disp_paths, *cam_paths, *pass_paths]:
         for target in (tmp, _sidecar_path_for_png(tmp)):
             if target.is_file():
                 target.unlink()
@@ -1250,6 +1390,9 @@ def _collect_script_outputs(script_data: Dict[str, object]) -> List[str]:
             if base.lower().endswith(".png"):
                 base = base[:-4]
             step_outputs.extend([f"{base}-t0.png", f"{base}-t1.png"])
+    if str(script_data.get("id", "")) == "PT-13":
+        for state in ("idle", "hover", "pressed", "selected", "disabled"):
+            step_outputs.append(f"_PT-13-st-pass-{state}.png")
     unique_outputs = list(dict.fromkeys(str(item) for item in [*evidence_items, *step_outputs]))
     copy_candidates: List[str] = list(unique_outputs)
     for item in unique_outputs:
@@ -1273,15 +1416,22 @@ def partition_scripts_for_batching(
     for sp, data in parsed_scripts:
         sid = str(data.get("id") or sp.stem)
         res = data.get("resolution", [1920, 1080])
-        is_1080p = isinstance(res, list) and len(res) == 2 and int(res[0]) == 1920 and int(res[1]) == 1080
+        res_tuple = (
+            (int(res[0]), int(res[1]))
+            if isinstance(res, list) and len(res) == 2
+            else (1920, 1080)
+        )
         steps = data.get("steps", []) if isinstance(data.get("steps"), list) else []
         mutates_env = any(isinstance(st, dict) and str(st.get("op", "")) in ISOLATED_STEP_OPS for st in steps)
-        if sid in ISOLATED_SCRIPT_IDS or not is_1080p or mutates_env:
+        is_capture = str(data.get("kind", "")) == "Capture"
+        if sid in ISOLATED_SCRIPT_IDS or mutates_env:
             isolated.append((sp, data))
-        elif str(data.get("kind", "")) == "Capture":
+        elif is_capture and res_tuple in {(2560, 1440), (1920, 1080)}:
             capture_batch.append((sp, data))
-        else:
+        elif not is_capture and res_tuple == (1920, 1080):
             other_batch.append((sp, data))
+        else:
+            isolated.append((sp, data))
     return isolated, capture_batch, other_batch
 
 
@@ -1386,14 +1536,17 @@ def run_playtest_batch(
     }
     manifest_path.write_text(json.dumps(manifest_payload, indent=2) + "\n", encoding="utf-8")
 
+    batch_res = batch_items[0][1].get("resolution", [1920, 1080]) if batch_items else [1920, 1080]
+    batch_w = int(batch_res[0]) if isinstance(batch_res, list) and len(batch_res) == 2 else 1920
+    batch_h = int(batch_res[1]) if isinstance(batch_res, list) and len(batch_res) == 2 else 1080
     cmd = [
         str(exe_path),
         f"-PlaytestBatch={_to_exe_script_arg(exe_path, manifest_path)}",
         f"-MurimPlaytestIni=Saved/Playtest/batch_{batch_label}.ini",
         "-ForceSeed=20260101",
         "-Windowed",
-        "-ResX=1920",
-        "-ResY=1080",
+        f"-ResX={batch_w}",
+        f"-ResY={batch_h}",
         "-nosound",
         "-unattended",
     ]
@@ -1539,7 +1692,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                 run_playtest_batch(
                     exe_path,
                     capture_batch,
-                    "capture_1080p",
+                    "capture_1440p",
                     True,
                     args.captures_dir,
                     args.baselines_dir,
