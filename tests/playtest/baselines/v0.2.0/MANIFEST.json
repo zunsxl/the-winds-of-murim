@@ -1,0 +1,343 @@
+{
+  "schemaVersion": 1,
+  "approvedCommitSha": "860343d5d1af34bbdae32ac61c38975c0fe32f4b",
+  "approvalDecisionId": "DEC-109",
+  "entries": [
+    {
+      "filename": "PT-01-title.png",
+      "sha256": "b460a7219ccfa40f947d958aa40afe497f7d3704384ba593d50c3fba7ad1f618",
+      "width": 2560,
+      "height": 1440,
+      "composed": false
+    },
+    {
+      "filename": "PT-03-d1-wharves.png",
+      "sha256": "83f9016ae159566b7603c0ddecbb3e534befc892ebeee12a5451c9799c293917",
+      "width": 2560,
+      "height": 1440,
+      "composed": false
+    },
+    {
+      "filename": "PT-03-d2-canal.png",
+      "sha256": "499a666acbf8502c6a5dfe71b8dd4c0db5e5cdf4b8b27b4c9de8a7baa49844e7",
+      "width": 2560,
+      "height": 1440,
+      "composed": false
+    },
+    {
+      "filename": "PT-03-d3-guild.png",
+      "sha256": "701cbca63dd5f9183ee669929cebbccfe2d989b94f36a6251feab5dbdf2f6b01",
+      "width": 2560,
+      "height": 1440,
+      "composed": false
+    },
+    {
+      "filename": "PT-03-d4-teahouse.png",
+      "sha256": "939c034570282fe52eb87d9c61bdbe10905e4f6da6e76fb1acf3204ea346197f",
+      "width": 2560,
+      "height": 1440,
+      "composed": false
+    },
+    {
+      "filename": "PT-03-d5-terraces.png",
+      "sha256": "59bcc963a04178e272749c3433f7987d52db49308c48a171d7000e6944a3c18b",
+      "width": 2560,
+      "height": 1440,
+      "composed": false
+    },
+    {
+      "filename": "PT-03-d6-shrine.png",
+      "sha256": "1bfbae43ce7f3f7801835372f64203be21b20e833c460dbde6c7d2f244ec2133",
+      "width": 2560,
+      "height": 1440,
+      "composed": false
+    },
+    {
+      "filename": "PT-03-low-d1-wharves.png",
+      "sha256": "0bb384d28a1fcd5732979188764398a3468f17c8d7cee7b47f951fb3fe977e16",
+      "width": 1920,
+      "height": 1080,
+      "composed": false
+    },
+    {
+      "filename": "PT-03-low-d4-teahouse.png",
+      "sha256": "e9ac161b0f6f2ddebdb5e10275bd0c6465f857bd667b98318dd62a845b5cae8f",
+      "width": 1920,
+      "height": 1080,
+      "composed": false
+    },
+    {
+      "filename": "PT-05-door-open-interior.png",
+      "sha256": "dade3af46e42c3ee69c500a96a445155219e5815d5b5b52bd0640bb6e6b5bdb6",
+      "width": 2560,
+      "height": 1440,
+      "composed": false
+    },
+    {
+      "filename": "PT-05-door-targeted.png",
+      "sha256": "1e94059bd9610db761e222557c157c58e0dd84ab505eb57c208fc9d43081054a",
+      "width": 2560,
+      "height": 1440,
+      "composed": false
+    },
+    {
+      "filename": "PT-06-lantern-ward-vista.png",
+      "sha256": "0180ed35621b8a0c2b487452def668edfd907dd685e4d611ac95cac546932e87",
+      "width": 2560,
+      "height": 1440,
+      "composed": false
+    },
+    {
+      "filename": "PT-06-rooftop-skyline.png",
+      "sha256": "acea3d98daf844ca4f46ebe307046c41d84b6940f1d7855560d1da49931c4429",
+      "width": 2560,
+      "height": 1440,
+      "composed": false
+    },
+    {
+      "filename": "PT-06-signal-tower-lookout.png",
+      "sha256": "5861be9367b071cbf4cd3a5a10ca7c2b7ff3ce8e8583ed39391390fd684a0fed",
+      "width": 2560,
+      "height": 1440,
+      "composed": false
+    },
+    {
+      "filename": "PT-08-dawn.png",
+      "sha256": "b5c7c1a9163702d5e717d9d195742be69a521825b4e08cd07db7e6a376ade16f",
+      "width": 2560,
+      "height": 1440,
+      "composed": false
+    },
+    {
+      "filename": "PT-08-day.png",
+      "sha256": "1cbd59681424b6263d503e33445862cc924a9b6ffb514353c78a55562a57ae19",
+      "width": 2560,
+      "height": 1440,
+      "composed": false
+    },
+    {
+      "filename": "PT-08-dusk-lantern-street.png",
+      "sha256": "1cfce95d40f73e46b2d4a04dd579521682fc24d8858b0b633bc8a2c0fd3f0791",
+      "width": 2560,
+      "height": 1440,
+      "composed": false
+    },
+    {
+      "filename": "PT-08-night-harbor-beacon.png",
+      "sha256": "81e22da0bb6225fb2f49d2bd4b34ee5236ce9638e45fe37e0424eb641ffda41f",
+      "width": 2560,
+      "height": 1440,
+      "composed": false
+    },
+    {
+      "filename": "PT-08-night-interior-hearth.png",
+      "sha256": "8696bb880546b7cbfbc17bc3e26d9476ff5a93c0d42b8e758734953d5c277e9a",
+      "width": 2560,
+      "height": 1440,
+      "composed": false
+    },
+    {
+      "filename": "PT-08-night-lantern-street.png",
+      "sha256": "650c0ed9f2823245f8145bbca6a2faef2571565edca2ba43dc953817f87323a8",
+      "width": 2560,
+      "height": 1440,
+      "composed": false
+    },
+    {
+      "filename": "PT-09-mist.png",
+      "sha256": "82daad327817b833305a84e5701608b5ee61068933cc3a521dedba3a15c540c0",
+      "width": 2560,
+      "height": 1440,
+      "composed": false
+    },
+    {
+      "filename": "PT-09-rain.png",
+      "sha256": "e09cb0d2ff6728eebf3c2090fe64c0d32c882f59eb35acb4ea950f9c8fc9bb5c",
+      "width": 2560,
+      "height": 1440,
+      "composed": false
+    },
+    {
+      "filename": "PT-09-snow.png",
+      "sha256": "8a1ec2efff3f33fcf8059ca740c52481faaa70a1887bd236d1fe06c4b3f9e4cb",
+      "width": 2560,
+      "height": 1440,
+      "composed": false
+    },
+    {
+      "filename": "PT-10-autumn.png",
+      "sha256": "f7dc8ae34fb4f35ba2cb6fd68b7a1d350cbca93b80571a13707de7a138d8c4c1",
+      "width": 2560,
+      "height": 1440,
+      "composed": false
+    },
+    {
+      "filename": "PT-10-spring.png",
+      "sha256": "5b3663b865e9804c8d79dcd92828f8a858a1c4c8363c195005af0a7e54f1756b",
+      "width": 2560,
+      "height": 1440,
+      "composed": false
+    },
+    {
+      "filename": "PT-10-summer.png",
+      "sha256": "2fa654ef1e5b2fa66a24e087b7b687f7d714f1b247587cca57c76c04757ed737",
+      "width": 2560,
+      "height": 1440,
+      "composed": false
+    },
+    {
+      "filename": "PT-10-winter.png",
+      "sha256": "7b542b1ca0a3d5521dfcc08943b78f9ae18957455ddc121837e22226d0a2ad97",
+      "width": 2560,
+      "height": 1440,
+      "composed": false
+    },
+    {
+      "filename": "PT-13-hud-day.png",
+      "sha256": "bb7f02e4740a023864c24cf2287243a17e92e04ac1122e11601721f5f18a2c6b",
+      "width": 2560,
+      "height": 1440,
+      "composed": false
+    },
+    {
+      "filename": "PT-13-hud-night.png",
+      "sha256": "7dd99af20ea7d7ae081fc181c6761812f76d60b59a579eaed5195eea1e20dbec",
+      "width": 2560,
+      "height": 1440,
+      "composed": false
+    },
+    {
+      "filename": "PT-13-hud-snow.png",
+      "sha256": "695afc281fe5dc929f80346ca188d0ae4b448b5c5e1532466befb8adbf92d024",
+      "width": 2560,
+      "height": 1440,
+      "composed": false
+    },
+    {
+      "filename": "PT-13-passtime-modal.png",
+      "sha256": "6995aa28c9fc1f0d0adec6106161af9e78c7f22701a8739d4b9d91b1eca7315c",
+      "width": 2560,
+      "height": 1440,
+      "composed": false
+    },
+    {
+      "filename": "PT-13-settings-16x10.png",
+      "sha256": "1e9b8bfe338c6dfccc8ad4c2b6ec97310ca479ad6f43557558bf426552d7a2ed",
+      "width": 1920,
+      "height": 1200,
+      "composed": false
+    },
+    {
+      "filename": "PT-13-settings-720p.png",
+      "sha256": "4cf977cf415662d029dc469caf99d6194841f1badf6dd46d006a3318f6cea0ad",
+      "width": 1280,
+      "height": 720,
+      "composed": false
+    },
+    {
+      "filename": "PT-13-settings-graphics-720p.png",
+      "sha256": "9c590c9a851e748aca56a3563306e501e7fc05acf7048cae2c491c630d1e063d",
+      "width": 1280,
+      "height": 720,
+      "composed": false
+    },
+    {
+      "filename": "PT-13-settings-ultrawide.png",
+      "sha256": "783e5a69fff86ecd0fd166bf8c901be843d85197fa29cf71ce0581eb6897d78d",
+      "width": 3440,
+      "height": 1440,
+      "composed": false
+    },
+    {
+      "filename": "PT-13-states.png",
+      "sha256": "b1d24001287f502c840b2352eb3a093a31af7b7bafc3ed8402a6db4b68afea93",
+      "width": 1920,
+      "height": 1080,
+      "composed": true
+    },
+    {
+      "filename": "PT-17-lm-blackmarket.png",
+      "sha256": "9b2a3599d9e05951971f5e9b845bb45901ff57479632c05ef98bfb23d62fe673",
+      "width": 2560,
+      "height": 1440,
+      "composed": false
+    },
+    {
+      "filename": "PT-17-lm-customs.png",
+      "sha256": "dac76a9303d01e0915e74e60ae089b07ebed969accdb4ae2eb14dff898bae139",
+      "width": 2560,
+      "height": 1440,
+      "composed": false
+    },
+    {
+      "filename": "PT-17-lm-guildhall.png",
+      "sha256": "9a29016a27832b0b63b52e048f1d77eb90f3904e0b9b5711f589dcb47e02b886",
+      "width": 2560,
+      "height": 1440,
+      "composed": false
+    },
+    {
+      "filename": "PT-17-lm-martial.png",
+      "sha256": "44a34a12625890702bb4e2339e6dfa5727a40afa2eecc3f781dd15898721cbde",
+      "width": 2560,
+      "height": 1440,
+      "composed": false
+    },
+    {
+      "filename": "PT-17-lm-shrine.png",
+      "sha256": "3c130ad88d91fe2695ae33637efac5a9a1120e8279afd20795eaafc3a84f53a8",
+      "width": 2560,
+      "height": 1440,
+      "composed": false
+    },
+    {
+      "filename": "PT-17-lm-teahouse.png",
+      "sha256": "8153c24295fde478af5227f1dadb66b8992f4d68509a1e239b1a3a1043ea82e7",
+      "width": 2560,
+      "height": 1440,
+      "composed": false
+    },
+    {
+      "filename": "PT-17-lm-warehouse.png",
+      "sha256": "47168312c9b53e64eae385e2828a533699d63a6090abe61c9dc219b80c892915",
+      "width": 2560,
+      "height": 1440,
+      "composed": false
+    },
+    {
+      "filename": "PT-17-mod-kitchen-loft.png",
+      "sha256": "660bd30ab4a03a4dfb83bb449c0fe822d7555a23719f01f191f08a70493016a4",
+      "width": 2560,
+      "height": 1440,
+      "composed": false
+    },
+    {
+      "filename": "PT-17-mod-shop-tea.png",
+      "sha256": "6003167f6d28561b27c8b68a71db2b55973e21d8d2c56675b714d5e9ca297faa",
+      "width": 2560,
+      "height": 1440,
+      "composed": false
+    },
+    {
+      "filename": "PT-17-mod-study-bed.png",
+      "sha256": "9214192d345f4b6e4853dc74632bd7c38b0c7d28bc174f049cb363cd3050f8cf",
+      "width": 2560,
+      "height": 1440,
+      "composed": false
+    },
+    {
+      "filename": "PT-19-rain-threshold-dry.png",
+      "sha256": "38bcb642f05c5ed32e8c9e25cc254c2277e0d207cad2e71884a3baf6be53e2b9",
+      "width": 2560,
+      "height": 1440,
+      "composed": false
+    },
+    {
+      "filename": "PT-19-snow-threshold-dry.png",
+      "sha256": "fa910ed8925ee27a2262547bf19334d4652e8648aa98684eeccb2bee3f6d1eed",
+      "width": 2560,
+      "height": 1440,
+      "composed": false
+    }
+  ]
+}
