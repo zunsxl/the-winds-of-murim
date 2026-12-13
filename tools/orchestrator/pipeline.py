@@ -45,14 +45,17 @@ from common import (  # noqa: E402
     atomic_write_json,
     atomic_write_text,
     find_repo_root,
+    load_run_overrides,
     orchestrator_runtime_dir,
     parse_spec_model_overrides,
     pid_alive,
     read_proc_stat,
+    resolve_gitdir,
     resolve_role_routing,
     run_git,
     utc_now_iso,
 )
+import dispatch as orch_dispatch  # noqa: E402
 
 STATUS_APPROVED_RE = re.compile(r"^\s*\*{0,2}Status\s*:?\*{0,2}\s*:?\s*Approved\b", re.IGNORECASE | re.MULTILINE)
 
@@ -219,13 +222,26 @@ def _ensure_watchdog(repo_root: Path) -> None:
     )
 
 
-def _prepare_spec_worktree(repo_root: Path, version: str, branch: str) -> tuple[Path, str]:
-    """Fetch origin/<branch> and prepare a clean selective-LFS worktree for Software Architect."""
+def _prepare_spec_worktree(
+    repo_root: Path,
+    version: str,
+    branch: str,
+    preserve_existing: bool = False,
+) -> tuple[Path, str]:
+    """Fetch origin/<branch> and prepare (or resume) a selective-LFS worktree for Software Architect."""
     fetch = run_git(repo_root, ["fetch", "origin", branch], timeout=120)
     if fetch.returncode != 0:
         raise RuntimeError(f"git fetch origin {branch} failed: {fetch.stderr.strip()}")
 
     wt_path = (repo_root.parent / f"twom-{version}-spec").resolve()
+    if preserve_existing and wt_path.is_dir() and (wt_path / ".git").exists():
+        gitdir = resolve_gitdir(wt_path)
+        if gitdir:
+            for lock_f in gitdir.glob("*.lock"):
+                lock_f.unlink(missing_ok=True)
+        base_sha = run_git(wt_path, ["rev-parse", "HEAD"], timeout=10).stdout.strip()
+        return wt_path, base_sha
+
     if wt_path.exists():
         run_git(repo_root, ["worktree", "remove", "--force", str(wt_path)], timeout=60)
         if wt_path.exists():
@@ -550,10 +566,22 @@ def cmd_run(args: argparse.Namespace) -> int:
     # Stage 1: Software Architect (Option 2: Single-Agent Self-Loop)
     if not args.skip_architect:
         wt_path: Path | None = None
+        arch_succeeded = False
         try:
-            wt_path, base_sha = _prepare_spec_worktree(repo_root, version, branch)
+            resume_arch = bool(getattr(args, "resume_architect", False))
+            wt_path, base_sha = _prepare_spec_worktree(repo_root, version, branch, preserve_existing=resume_arch)
             arch_cfg = effective_roles["software-architect"]
             arch_prompt = build_architect_prompt(repo_root, version, branch, args.pr)
+            if resume_arch:
+                arch_prompt += (
+                    "\n\nRESUME INSTRUCTION (MODEL SWITCH / CONTINUATION):\n"
+                    "This worktree preserves prior partial draft work on `"
+                    + branch
+                    + "`. Inspect `git status`, `git diff`, and `docs/specs/"
+                    + version
+                    + "-technical-spec.md` first, keep all valid progress, finish any remaining sections, "
+                    "run deterministic quality gates + cold read-only subagent review, mark Approved, push, and comment on the PR."
+                )
             state["phase"] = "architect"
             state["stages"]["SOFTWARE-ARCHITECT"]["status"] = "running"
             save_state()
@@ -601,6 +629,7 @@ def cmd_run(args: argparse.Namespace) -> int:
             # Ensure pushed commit is fetched into main repo before cleaning up worktree
             run_git(repo_root, ["fetch", "origin", branch], timeout=120)
             state["stages"]["SOFTWARE-ARCHITECT"]["status"] = "completed"
+            arch_succeeded = True
             save_state()
         except Exception as exc:
             state["stages"]["SOFTWARE-ARCHITECT"]["status"] = "failed"
@@ -610,7 +639,7 @@ def cmd_run(args: argparse.Namespace) -> int:
             save_state()
             return 1
         finally:
-            if wt_path is not None:
+            if wt_path is not None and arch_succeeded:
                 _cleanup_spec_worktree(repo_root, wt_path)
 
     # Stage 2: Orchestrator Handoff
@@ -622,6 +651,12 @@ def cmd_run(args: argparse.Namespace) -> int:
 
         orch_cfg = effective_roles["orchestrator"]
         orch_prompt = build_orchestrator_prompt(repo_root, version, branch, args.pr)
+        if bool(getattr(args, "resume_orchestrator", False)):
+            orch_prompt += (
+                "\n\nRESUME INSTRUCTION (MODEL SWITCH / CONTINUATION):\n"
+                f"Resume `{version}-impl` from its current merged commits and existing worktrees without reverting valid progress, "
+                f"honoring updated per-role models in `Saved/Logs/orchestrator/{version}/run-overrides.json`."
+            )
         state["phase"] = "orchestrator"
         state["stages"]["ORCHESTRATOR"]["status"] = "running"
         save_state()
@@ -734,6 +769,331 @@ def cmd_status(args: argparse.Namespace) -> int:
     return 0
 
 
+def _persist_single_role_override(
+    repo_root: Path,
+    version: str,
+    role_key: str,
+    provider: str | None,
+    model: str | None,
+    thinking: str | None,
+) -> None:
+    if not role_key or not any((provider, model, thinking)):
+        return
+    ov_path = run_overrides_path(repo_root, version)
+    existing: dict[str, Any] = {}
+    if ov_path.is_file():
+        try:
+            existing = json.loads(ov_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            existing = {}
+    roles = dict(existing.get("roles") or {})
+    sources = dict(existing.get("sources") or {})
+    cur = dict(roles.get(role_key) or {})
+    if provider:
+        cur["provider"] = provider
+    if model:
+        cur["model"] = model
+    if thinking:
+        cur["thinking"] = thinking.lower()
+    roles[role_key] = cur
+    sources[role_key] = "custom"
+    atomic_write_json(
+        ov_path,
+        {
+            "version": version,
+            "updated_utc": utc_now_iso(),
+            "roles": roles,
+            "sources": sources,
+        },
+    )
+
+
+def _find_active_stage_file(active_dir: Path, stage_id: str, version: str) -> Path | None:
+    direct = active_dir / f"{stage_id}.json"
+    if direct.is_file():
+        return direct
+    mapped_candidates = {
+        "REVIEW-DESIGN": [f"DESIGN-REVIEW-{version}", f"REVIEW-DESIGN-{version}"],
+        "REVIEW-ART": [f"ART-REVIEW-{version}", f"REVIEW-ART-{version}"],
+        "CODE-REVIEW": [f"CODE-REVIEW-{version}"],
+        "STAGE1-GATES": [f"QUALITY-GATES-{version}", f"STAGE1-GATES-{version}"],
+    }.get(stage_id, [])
+    for cand in mapped_candidates:
+        p = active_dir / f"{cand}.json"
+        if p.is_file():
+            return p
+    return None
+
+
+def cmd_stage_stop(args: argparse.Namespace) -> int:
+    """Stop a single running stage cleanly while preserving its worktree for Resume."""
+    repo_root = find_repo_root(args.repo_root)
+    version = args.version
+    stage_id = args.stage.strip()
+    wd_active = orchestrator_runtime_dir(repo_root) / "active"
+
+    stopped = False
+    sp = pipeline_state_path(repo_root, version)
+    if stage_id in ("SOFTWARE-ARCHITECT", "ORCHESTRATOR") and sp.is_file():
+        state = json.loads(sp.read_text(encoding="utf-8"))
+        st_obj = (state.get("stages") or {}).get(stage_id)
+        if isinstance(st_obj, dict):
+            if st_obj.get("pgid") or st_obj.get("pid"):
+                _terminate_pgid(st_obj.get("pgid"), st_obj.get("pid"))
+                stopped = True
+            st_obj["status"] = "stopped"
+        rpid = state.get("runner_pid")
+        if isinstance(rpid, int) and rpid > 0 and rpid != os.getpid() and pid_alive(rpid):
+            try:
+                os.kill(rpid, signal.SIGTERM)
+                stopped = True
+            except ProcessLookupError:
+                pass
+        state["status"] = "stopped"
+        state["updated_utc"] = utc_now_iso()
+        atomic_write_json(sp, state)
+
+    meta_file = _find_active_stage_file(wd_active, stage_id, version)
+    if meta_file and meta_file.is_file():
+        try:
+            meta = json.loads(meta_file.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            meta = {}
+        _terminate_pgid(meta.get("pgid"), meta.get("pid"))
+        stopped = True
+        tid = str(meta.get("ticket_id") or stage_id)
+        log_file = str(meta.get("log_file") or "")
+        done_utc = utc_now_iso()
+        if log_file and Path(log_file).is_file():
+            with Path(log_file).open("a", encoding="utf-8") as fh:
+                fh.write(f"\n=== ORCHESTRATOR CHILD EXIT code=-15 utc={done_utc} ===\n")
+        atomic_write_json(
+            wd_active / f"{tid}.exit.json",
+            {
+                "run_id": str(meta.get("run_id") or tid),
+                "exit_code": -15,
+                "completed_utc": done_utc,
+                "log_file": log_file,
+                "stopped_by_user": True,
+            },
+        )
+        meta_file.unlink(missing_ok=True)
+
+    print(json.dumps({"stopped": stopped, "version": version, "stage": stage_id}))
+    return 0
+
+
+def _locate_tech_spec(repo_root: Path, version: str) -> Path | None:
+    rel = Path("docs") / "specs" / f"{version}-technical-spec.md"
+    for cand in (repo_root / rel, repo_root.parent / f"twom-{version}-spec" / rel):
+        if cand.is_file():
+            return cand
+    return None
+
+
+def cmd_stage_start(args: argparse.Namespace) -> int:
+    """Start or resume a single stage (with newly selected model overrides)."""
+    repo_root = find_repo_root(args.repo_root)
+    version = args.version
+    stage_id = args.stage.strip()
+    mode = args.mode
+    branch = args.branch or f"{version}-spec"
+
+    role_key = ROLE_ALIASES.get((args.role or "").strip().lower(), "")
+    if not role_key:
+        role_defaults_by_stage = {
+            "SOFTWARE-ARCHITECT": "software-architect",
+            "ORCHESTRATOR": "orchestrator",
+            "REVIEW-DESIGN": "designer",
+            "REVIEW-ART": "art-reviewer",
+            "CODE-REVIEW": "code-reviewer",
+            "STAGE1-GATES": "orchestrator",
+            "RELEASE-LOCK": "orchestrator",
+        }
+        role_key = role_defaults_by_stage.get(stage_id, "")
+
+    if role_key:
+        _persist_single_role_override(repo_root, version, role_key, args.provider, args.model, args.thinking)
+
+    if stage_id == "SOFTWARE-ARCHITECT":
+        run_args = argparse.Namespace(
+            repo_root=repo_root,
+            version=version,
+            branch=branch,
+            pr=args.pr,
+            head_sha="",
+            overrides_json=run_overrides_path(repo_root, version) if run_overrides_path(repo_root, version).is_file() else None,
+            skip_architect=False,
+            resume_architect=(mode == "resume"),
+            resume_orchestrator=False,
+            dry_run=args.dry_run,
+        )
+        return cmd_run(run_args)
+
+    if stage_id in ("ORCHESTRATOR", "RELEASE-LOCK"):
+        run_args = argparse.Namespace(
+            repo_root=repo_root,
+            version=version,
+            branch=branch,
+            pr=args.pr,
+            head_sha="",
+            overrides_json=run_overrides_path(repo_root, version) if run_overrides_path(repo_root, version).is_file() else None,
+            skip_architect=True,
+            resume_architect=False,
+            resume_orchestrator=(mode == "resume"),
+            dry_run=args.dry_run,
+        )
+        return cmd_run(run_args)
+
+    tech_spec = _locate_tech_spec(repo_root, version)
+    if tech_spec is None:
+        print(f"ERROR: Cannot start stage {stage_id}: docs/specs/{version}-technical-spec.md not found locally.", file=sys.stderr)
+        return 2
+
+    if stage_id == "STAGE1-GATES":
+        if args.dry_run:
+            print(json.dumps({"dry_run": True, "stage": stage_id, "spec": str(tech_spec)}))
+            return 0
+        ts = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")
+        log_path = orchestrator_runtime_dir(repo_root) / version / f"STAGE1-GATES-{ts}.log"
+        log_path.parent.mkdir(parents=True, exist_ok=True)
+        header = (
+            f"=== ORCHESTRATOR CHILD DISPATCH ===\n"
+            f"Ticket ID:    STAGE1-GATES\n"
+            f"Run ID:       STAGE1-GATES-{ts}\n"
+            f"Role Profile: agents/orchestrator.md (orchestrator)\n"
+            f"Runtime:      verify-all.sh\n"
+            f"Branch:       {version}-impl\n"
+            f"Dispatch UTC: {utc_now_iso()}\n"
+            f"===================================\n\n"
+        )
+        atomic_write_text(log_path, header)
+        with log_path.open("a", encoding="utf-8", buffering=1) as fh:
+            proc = subprocess.run(
+                ["bash", "tools/verify-all.sh", "--suite", "gates", "--spec", str(tech_spec)],
+                cwd=str(repo_root),
+                stdin=subprocess.DEVNULL,
+                stdout=fh,
+                stderr=subprocess.STDOUT,
+                check=False,
+            )
+            fh.write(f"\n=== ORCHESTRATOR CHILD EXIT code={proc.returncode} utc={utc_now_iso()} ===\n")
+        return proc.returncode
+
+    # Ticket (ARCH-NNN) or Review Stage (REVIEW-DESIGN / REVIEW-ART / CODE-REVIEW)
+    dispatch_mode = {
+        "REVIEW-DESIGN": "visual-review",
+        "REVIEW-ART": "art-review",
+        "CODE-REVIEW": "code-review",
+    }.get(stage_id, "ticket")
+    ticket_id = {
+        "REVIEW-DESIGN": f"DESIGN-REVIEW-{version}",
+        "REVIEW-ART": f"ART-REVIEW-{version}",
+        "CODE-REVIEW": f"CODE-REVIEW-{version}",
+    }.get(stage_id, stage_id)
+
+    base_sha = run_git(repo_root, ["rev-parse", "--verify", f"{version}-impl"], timeout=10).stdout.strip()
+    if not base_sha:
+        base_sha = run_git(repo_root, ["rev-parse", "HEAD"], timeout=10).stdout.strip()
+
+    wt_path = (repo_root.parent / f"twom-{ticket_id}").resolve()
+    branch_name = f"{version}-impl-{ticket_id}"
+    prod_spec = repo_root / "docs" / "specs" / f"{version}.md"
+
+    extra = ""
+    if mode == "resume":
+        extra = (
+            "RESUME WITH UPDATED MODEL: This worktree preserves prior partial work. "
+            "Inspect `git status`, `git diff`, and recent commits first; preserve valid edits inside Owns + Shared edits, "
+            "complete remaining work and verification/shift-left gates, commit locally, and output your Completion Report."
+        )
+
+    launch_argv = [
+        "launch",
+        "--repo-root",
+        str(repo_root),
+        "--spec",
+        str(tech_spec),
+        "--version",
+        version,
+        "--ticket",
+        ticket_id,
+        "--mode",
+        dispatch_mode,
+        "--base-sha",
+        base_sha,
+        "--branch",
+        branch_name,
+        "--worktree",
+        str(wt_path),
+    ]
+    if prod_spec.is_file():
+        launch_argv.extend(["--product-spec", str(prod_spec)])
+    if role_key:
+        launch_argv.extend(["--role", role_key])
+    if args.provider:
+        launch_argv.extend(["--provider", args.provider])
+    if args.model:
+        launch_argv.extend(["--model", args.model])
+    if args.thinking:
+        launch_argv.extend(["--thinking", args.thinking])
+    if extra:
+        launch_argv.extend(["--extra-instructions", extra])
+    if args.dry_run:
+        launch_argv.append("--dry-run")
+
+    if args.dry_run:
+        return orch_dispatch.main(launch_argv)
+
+    _ensure_watchdog(repo_root)
+
+    # On Resume with existing worktree, reuse it directly instead of failing worktree-exists check
+    if mode == "resume" and wt_path.is_dir() and (wt_path / ".git").exists():
+        gitdir = resolve_gitdir(wt_path)
+        if gitdir:
+            for lock_f in gitdir.glob("*.lock"):
+                lock_f.unlink(missing_ok=True)
+        # Parse args via dispatch parser and launch into existing worktree
+        p = argparse.ArgumentParser()
+        sub = p.add_subparsers(dest="command", required=True)
+        orch_dispatch._add_launch_parser(sub)
+        parsed = p.parse_args(launch_argv)
+        ctx = orch_dispatch._resolve_launch_context(parsed, repo_root)
+        prompt = orch_dispatch.build_child_prompt(ctx)
+        orch_dispatch._preflight_launch_guards(ctx)
+        pid, pgid, start_ticks = orch_dispatch._spawn_detached_child(ctx, prompt)
+        meta_path = orch_dispatch._register_with_watchdog(ctx, pid, pgid, start_ticks)
+        print(
+            json.dumps(
+                {
+                    "resumed": True,
+                    "ticket_id": ctx.ticket_id,
+                    "run_id": ctx.run_id,
+                    "pid": pid,
+                    "pgid": pgid,
+                    "provider": ctx.provider,
+                    "model": ctx.model,
+                    "thinking": ctx.thinking,
+                    "worktree": str(ctx.worktree),
+                    "log_path": str(ctx.log_path),
+                    "meta_path": str(meta_path),
+                },
+                indent=2,
+            )
+        )
+        return 0
+
+    # Fresh Start: if an old worktree exists and isn't active, remove it cleanly before dispatch.py launch
+    if mode == "start" and wt_path.exists():
+        run_git(repo_root, ["worktree", "remove", "--force", str(wt_path)], timeout=60)
+        if wt_path.exists():
+            shutil.rmtree(wt_path, ignore_errors=True)
+        run_git(repo_root, ["worktree", "prune"], timeout=30)
+        run_git(repo_root, ["branch", "-D", branch_name], timeout=15)
+
+    return orch_dispatch.main(launch_argv)
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Autonomous PR -> Software Architect -> Orchestrator Pipeline CLI")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -746,6 +1106,8 @@ def main(argv: list[str] | None = None) -> int:
     pr.add_argument("--head-sha", default="", help="Detected PR head commit SHA")
     pr.add_argument("--overrides-json", type=Path, default=None, help="Optional JSON file with UI model overrides")
     pr.add_argument("--skip-architect", action="store_true", help="Jump directly to Orchestrator handoff")
+    pr.add_argument("--resume-architect", action="store_true", help="Preserve existing spec worktree and resume Software Architect")
+    pr.add_argument("--resume-orchestrator", action="store_true", help="Resume Orchestrator from existing vX.Y.Z-impl progress")
     pr.add_argument("--dry-run", action="store_true")
 
     ps = sub.add_parser("status", help="Inspect pipeline-state.json for a version")
@@ -756,11 +1118,33 @@ def main(argv: list[str] | None = None) -> int:
     pt.add_argument("--repo-root", type=Path, default=None)
     pt.add_argument("--version", required=True)
 
+    pst = sub.add_parser("stage-stop", help="Stop one active stage while preserving its worktree for Resume")
+    pst.add_argument("--repo-root", type=Path, default=None)
+    pst.add_argument("--version", required=True)
+    pst.add_argument("--stage", required=True)
+
+    pss = sub.add_parser("stage-start", help="Start or resume one stage with updated model overrides")
+    pss.add_argument("--repo-root", type=Path, default=None)
+    pss.add_argument("--version", required=True)
+    pss.add_argument("--stage", required=True)
+    pss.add_argument("--mode", choices=("start", "resume"), default="start")
+    pss.add_argument("--branch", default=None)
+    pss.add_argument("--pr", type=int, default=None)
+    pss.add_argument("--role", default=None)
+    pss.add_argument("--provider", default=None)
+    pss.add_argument("--model", default=None)
+    pss.add_argument("--thinking", default=None)
+    pss.add_argument("--dry-run", action="store_true")
+
     args = parser.parse_args(argv)
     if args.command == "run":
         return cmd_run(args)
     if args.command == "stop":
         return cmd_stop(args)
+    if args.command == "stage-stop":
+        return cmd_stage_stop(args)
+    if args.command == "stage-start":
+        return cmd_stage_start(args)
     return cmd_status(args)
 
 

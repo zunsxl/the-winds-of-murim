@@ -363,6 +363,52 @@ class TestPipelineAndSpecModelOverrides(unittest.TestCase):
         self.assertIn("readOnly: true", prompt)
         self.assertIn("#42", prompt)
 
+    def test_stage_stop_marks_exit_and_preserves_worktree(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            active = root / "Saved" / "Logs" / "orchestrator" / "active"
+            active.mkdir(parents=True)
+            log_p = root / "Saved" / "Logs" / "orchestrator" / "v0.3.0" / "ARCH-001.log"
+            orch_common.atomic_write_text(log_p, "working...\n")
+            orch_common.atomic_write_json(
+                active / "ARCH-001.json",
+                {"ticket_id": "ARCH-001", "run_id": "r1", "pid": 0, "pgid": 0, "log_file": str(log_p)},
+            )
+            with mock.patch.object(orch_pipeline, "_terminate_pgid"):
+                rc = orch_pipeline.main(["stage-stop", "--repo-root", str(root), "--version", "v0.3.0", "--stage", "ARCH-001"])
+            self.assertEqual(rc, 0)
+            self.assertFalse((active / "ARCH-001.json").exists())
+            exit_data = json.loads((active / "ARCH-001.exit.json").read_text(encoding="utf-8"))
+            self.assertTrue(exit_data["stopped_by_user"])
+            self.assertEqual(exit_data["exit_code"], -15)
+
+    def test_stage_start_persists_override_and_dry_runs_architect(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            rc = orch_pipeline.main(
+                [
+                    "stage-start",
+                    "--repo-root",
+                    str(root),
+                    "--version",
+                    "v0.3.0",
+                    "--stage",
+                    "SOFTWARE-ARCHITECT",
+                    "--mode",
+                    "resume",
+                    "--provider",
+                    "openai-codex",
+                    "--model",
+                    "gpt-6.3-astra",
+                    "--thinking",
+                    "medium",
+                    "--dry-run",
+                ]
+            )
+            self.assertEqual(rc, 0)
+            ov = orch_common.load_run_overrides(root, "v0.3.0")
+            self.assertEqual(ov["software-architect"], {"provider": "openai-codex", "model": "gpt-6.3-astra", "thinking": "medium"})
+
 
 if __name__ == "__main__":
     unittest.main()
