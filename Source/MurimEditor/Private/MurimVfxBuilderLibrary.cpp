@@ -2,6 +2,7 @@
 
 #include "AssetRegistry/AssetRegistryModule.h"
 #include "Core/MurimConstants.h"
+#include "EdGraphSchema_Niagara.h"
 #include "Editor.h"
 #include "FileHelpers.h"
 #include "Misc/PackageName.h"
@@ -1010,6 +1011,78 @@ namespace
 		return Node;
 	}
 
+	UEdGraphPin* FindDynamicAddPin(UNiagaraNodeWithDynamicPins* Node, EEdGraphPinDirection Direction)
+	{
+		static const FName DynamicAddPinSubCategory(TEXT("DynamicAddPin"));
+		if (!Node)
+		{
+			return nullptr;
+		}
+		for (UEdGraphPin* Pin : Node->Pins)
+		{
+			if (Pin && Pin->Direction == Direction
+				&& Pin->PinType.PinCategory == UEdGraphSchema_Niagara::PinCategoryMisc
+				&& Pin->PinType.PinSubCategory == DynamicAddPinSubCategory)
+			{
+				return Pin;
+			}
+		}
+		return nullptr;
+	}
+
+	UEdGraphPin* AddDynamicTypedPin(
+		UNiagaraGraph* Graph,
+		UNiagaraNodeWithDynamicPins* TargetNode,
+		EEdGraphPinDirection Direction,
+		const FNiagaraTypeDefinition& Type,
+		FName DesiredPinName)
+	{
+		UEdGraphPin* AddPin = FindDynamicAddPin(TargetNode, Direction);
+		if (!Graph || !AddPin)
+		{
+			return nullptr;
+		}
+
+		// Use exported/virtual PinConnectionListChanged + CommitEditablePinName to convert the dynamic
+		// Add pin inside NiagaraEditor.dll without calling unexported RequestNewTypedPin/AddParameterPin.
+		UEdGraphNode* TempNode = NewObject<UEdGraphNode>(Graph, NAME_None, RF_Transient);
+		const EEdGraphPinDirection TempDirection = (Direction == EGPD_Input) ? EGPD_Output : EGPD_Input;
+		UEdGraphPin* TempPin = TempNode->CreatePin(
+			TempDirection, UEdGraphSchema_Niagara::TypeDefinitionToPinType(Type), DesiredPinName);
+		if (!TempPin)
+		{
+			return nullptr;
+		}
+
+		TempPin->MakeLinkTo(AddPin);
+		TargetNode->PinConnectionListChanged(AddPin);
+		TempPin->BreakAllPinLinks(/*bNotifyNodes=*/false);
+		TempNode->RemovePin(TempPin);
+
+		if (AddPin->PinName != DesiredPinName)
+		{
+			TargetNode->CommitEditablePinName(FText::FromName(DesiredPinName), AddPin, /*bSuppressEvents=*/false);
+		}
+		return AddPin;
+	}
+
+	void SetCustomHlslCode(UNiagaraNodeCustomHlsl* HlslNode, const FString& HlslCode)
+	{
+		if (!HlslNode)
+		{
+			return;
+		}
+		if (FStrProperty* CustomHlslProp =
+				FindFProperty<FStrProperty>(UNiagaraNodeCustomHlsl::StaticClass(), TEXT("CustomHlsl")))
+		{
+			HlslNode->Modify();
+			CustomHlslProp->SetPropertyValue_InContainer(HlslNode, HlslCode);
+			FPropertyChangedEvent PropEvent(CustomHlslProp);
+			HlslNode->PostEditChangeProperty(PropEvent);
+			HlslNode->MarkNodeRequiresSynchronization(TEXT("SetCustomHlslCode"), true);
+		}
+	}
+
 	UNiagaraScript* CreateScratchPadHlslModule(
 		UNiagaraSystem* System,
 		FName ModuleName,
@@ -1054,8 +1127,8 @@ namespace
 		FGraphNodeCreator<UNiagaraNodeCustomHlsl> HlslCreator(*Graph);
 		UNiagaraNodeCustomHlsl* HlslNode = HlslCreator.CreateNode(false);
 		HlslNode->ScriptUsage = ENiagaraScriptUsage::Module;
-		HlslNode->SetCustomHlsl(HlslCode);
 		HlslCreator.Finalize();
+		SetCustomHlslCode(HlslNode, HlslCode);
 
 		MapIn->GetOutputPin(0)->MakeLinkTo(MapGet->GetInputPin(0));
 		MapIn->GetOutputPin(0)->MakeLinkTo(MapSet->GetInputPin(0));
@@ -1063,8 +1136,20 @@ namespace
 
 		for (const FCustomHlslPinSpec& Spec : Inputs)
 		{
-			UEdGraphPin* GetPin = MapGet->AddParameterPin(FNiagaraVariable(Spec.Type, Spec.ParameterName), EGPD_Output);
-			UEdGraphPin* HlslIn = HlslNode->RequestNewTypedPin(EGPD_Input, Spec.Type, Spec.HlslPinName);
+			UEdGraphPin* GetPin = AddDynamicTypedPin(Graph, MapGet, EGPD_Output, Spec.Type, Spec.ParameterName);
+			if (GetPin && Spec.ParameterName == FName(TEXT("DataInstance.Alive")))
+			{
+				const FEdGraphPinType BoolPinType =
+					UEdGraphSchema_Niagara::TypeDefinitionToPinType(FNiagaraTypeDefinition::GetBoolDef());
+				for (UEdGraphPin* MapGetPin : MapGet->Pins)
+				{
+					if (MapGetPin && MapGetPin->Direction == EGPD_Input && MapGetPin->PinType == BoolPinType)
+					{
+						MapGetPin->DefaultValue = TEXT("true");
+					}
+				}
+			}
+			UEdGraphPin* HlslIn = AddDynamicTypedPin(Graph, HlslNode, EGPD_Input, Spec.Type, Spec.HlslPinName);
 			if (GetPin && HlslIn)
 			{
 				GetPin->MakeLinkTo(HlslIn);
@@ -1073,8 +1158,8 @@ namespace
 
 		for (const FCustomHlslPinSpec& Spec : Outputs)
 		{
-			UEdGraphPin* HlslOut = HlslNode->RequestNewTypedPin(EGPD_Output, Spec.Type, Spec.HlslPinName);
-			UEdGraphPin* SetPin = MapSet->AddParameterPin(FNiagaraVariable(Spec.Type, Spec.ParameterName), EGPD_Input);
+			UEdGraphPin* HlslOut = AddDynamicTypedPin(Graph, HlslNode, EGPD_Output, Spec.Type, Spec.HlslPinName);
+			UEdGraphPin* SetPin = AddDynamicTypedPin(Graph, MapSet, EGPD_Input, Spec.Type, Spec.ParameterName);
 			if (HlslOut && SetPin)
 			{
 				HlslOut->MakeLinkTo(SetPin);
@@ -1088,78 +1173,68 @@ namespace
 
 	UNiagaraScript* CreateShelterGridKillModule(UNiagaraSystem* System)
 	{
+		// VectorVM hlslcc has no runtime branch/loop opcodes: keep loops compile-time unrollable,
+		// avoid ifs around DI calls, and leave out-target locals uninitialized before DI calls.
 		static const FString ShelterHlsl = TEXT(
-			"OutAlive = InAlive;\n"
-			"int NumCells = 0;\n"
+			"bool bSheltered = false;\n"
+			"int NumCells;\n"
 			"ShelterCells.Length(NumCells);\n"
-			"if (InAlive && NumCells >= 4609)\n"
+			"int NumBoxes2;\n"
+			"ShelterRoofBoxes.Length(NumBoxes2);\n"
+			"int NumIndices;\n"
+			"ShelterIndices.Length(NumIndices);\n"
+			"float3 Pos1 = ParticlePos;\n"
+			"float Dt = max(DeltaTime, 0.0);\n"
+			"float3 Pos0 = Pos1 - ParticleVel * Dt;\n"
+			"float HalfExt = 0.5 * max(max(abs(SpriteSize.x), abs(SpriteSize.y)), 0.0);\n"
+			"float MinX = min(Pos0.x, Pos1.x) - HalfExt;\n"
+			"float MaxX = max(Pos0.x, Pos1.x) + HalfExt;\n"
+			"float MinY = min(Pos0.y, Pos1.y) - HalfExt;\n"
+			"float MaxY = max(Pos0.y, Pos1.y) + HalfExt;\n"
+			"float MinZ = min(Pos0.z, Pos1.z) - HalfExt;\n"
+			"float MaxZ = max(Pos0.z, Pos1.z) + HalfExt;\n"
+			"bool bActive = InAlive && (NumCells >= 4609) && (NumBoxes2 >= 2) && (NumIndices > 0)\n"
+			"    && (MaxX >= -26400.0) && (MinX <= 24800.0) && (MaxY >= -28800.0) && (MinY <= 28800.0);\n"
+			"int C0 = min(max((int)floor((MinX + 26400.0) / 800.0), 0), 63);\n"
+			"int C1 = min(max((int)floor((MaxX + 26400.0) / 800.0), 0), 63);\n"
+			"int R0 = min(max((int)floor((MinY + 28800.0) / 800.0), 0), 71);\n"
+			"int R1 = min(max((int)floor((MaxY + 28800.0) / 800.0), 0), 71);\n"
+			"int MaxIdx = max(NumIndices - 1, 0);\n"
+			"int MaxPair = max(NumBoxes2 - 2, 0);\n"
+			"[unroll]\n"
+			"for (int Corner = 0; Corner < 4; ++Corner)\n"
 			"{\n"
-			"    int NumBoxes2 = 0;\n"
-			"    ShelterRoofBoxes.Length(NumBoxes2);\n"
-			"    int NumIndices = 0;\n"
-			"    ShelterIndices.Length(NumIndices);\n"
-			"    if (NumBoxes2 >= 2 && NumIndices > 0)\n"
+			"    int C = (Corner == 1 || Corner == 3) ? C1 : C0;\n"
+			"    int R = (Corner >= 2) ? R1 : R0;\n"
+			"    int CellIdx = bActive ? (R * 64 + C) : 0;\n"
+			"    int StartIdx;\n"
+			"    int EndIdx;\n"
+			"    ShelterCells.Get(CellIdx, StartIdx);\n"
+			"    ShelterCells.Get(CellIdx + 1, EndIdx);\n"
+			"    int Count = bActive ? min(max(EndIdx - StartIdx, 0), 32) : 0;\n"
+			"    [unroll]\n"
+			"    for (int K = 0; K < 32; ++K)\n"
 			"    {\n"
-			"        float3 Pos1 = ParticlePos;\n"
-			"        float Dt = max(DeltaTime, 0.0);\n"
-			"        float3 Pos0 = Pos1 - ParticleVel * Dt;\n"
-			"        float HalfExt = 0.5 * max(max(abs(SpriteSize.x), abs(SpriteSize.y)), 0.0);\n"
-			"        float MinX = min(Pos0.x, Pos1.x) - HalfExt;\n"
-			"        float MaxX = max(Pos0.x, Pos1.x) + HalfExt;\n"
-			"        float MinY = min(Pos0.y, Pos1.y) - HalfExt;\n"
-			"        float MaxY = max(Pos0.y, Pos1.y) + HalfExt;\n"
-			"        float MinZ = min(Pos0.z, Pos1.z) - HalfExt;\n"
-			"        float MaxZ = max(Pos0.z, Pos1.z) + HalfExt;\n"
-			"        if (MaxX >= -26400.0 && MinX <= 24800.0 && MaxY >= -28800.0 && MinY <= 28800.0)\n"
-			"        {\n"
-			"            int C0 = clamp((int)floor((MinX + 26400.0) / 800.0), 0, 63);\n"
-			"            int C1 = min(clamp((int)floor((MaxX + 26400.0) / 800.0), 0, 63), C0 + 2);\n"
-			"            int R0 = clamp((int)floor((MinY + 28800.0) / 800.0), 0, 71);\n"
-			"            int R1 = min(clamp((int)floor((MaxY + 28800.0) / 800.0), 0, 71), R0 + 2);\n"
-			"            bool bSheltered = false;\n"
-			"            for (int R = R0; R <= R1 && !bSheltered; ++R)\n"
-			"            {\n"
-			"                for (int C = C0; C <= C1 && !bSheltered; ++C)\n"
-			"                {\n"
-			"                    int CellIdx = R * 64 + C;\n"
-			"                    int StartIdx = 0;\n"
-			"                    int EndIdx = 0;\n"
-			"                    ShelterCells.Get(CellIdx, StartIdx);\n"
-			"                    ShelterCells.Get(CellIdx + 1, EndIdx);\n"
-			"                    int Count = min(EndIdx - StartIdx, 32);\n"
-			"                    for (int K = 0; K < Count; ++K)\n"
-			"                    {\n"
-			"                        int FlatIdx = StartIdx + K;\n"
-			"                        if (FlatIdx >= 0 && FlatIdx < NumIndices)\n"
-			"                        {\n"
-			"                            int BoxIdx = 0;\n"
-			"                            ShelterIndices.Get(FlatIdx, BoxIdx);\n"
-			"                            int PairBase = BoxIdx * 2;\n"
-			"                            if (PairBase >= 0 && PairBase + 1 < NumBoxes2)\n"
-			"                            {\n"
-			"                                float4 XYBounds = float4(0, 0, 0, 0);\n"
-			"                                float4 ZBounds = float4(0, 0, 0, 0);\n"
-			"                                ShelterRoofBoxes.Get(PairBase, XYBounds);\n"
-			"                                ShelterRoofBoxes.Get(PairBase + 1, ZBounds);\n"
-			"                                if (MaxX >= XYBounds.x && MinX <= XYBounds.z &&\n"
-			"                                    MaxY >= XYBounds.y && MinY <= XYBounds.w &&\n"
-			"                                    MaxZ >= ZBounds.x && MinZ <= ZBounds.y)\n"
-			"                                {\n"
-			"                                    bSheltered = true;\n"
-			"                                    break;\n"
-			"                                }\n"
-			"                            }\n"
-			"                        }\n"
-			"                    }\n"
-			"                }\n"
-			"            }\n"
-			"            if (bSheltered)\n"
-			"            {\n"
-			"                OutAlive = false;\n"
-			"            }\n"
-			"        }\n"
+			"        int FlatIdx = StartIdx + K;\n"
+			"        bool bInRange = bActive && (K < Count) && (FlatIdx >= 0) && (FlatIdx < NumIndices);\n"
+			"        int SafeFlatIdx = bInRange ? min(max(FlatIdx, 0), MaxIdx) : 0;\n"
+			"        int BoxIdx;\n"
+			"        ShelterIndices.Get(SafeFlatIdx, BoxIdx);\n"
+			"        int PairBase = BoxIdx * 2;\n"
+			"        bool bPairOk = bInRange && (PairBase >= 0) && (PairBase + 1 < NumBoxes2);\n"
+			"        int SafePairBase = bPairOk ? min(max(PairBase, 0), MaxPair) : 0;\n"
+			"        float4 XYBounds;\n"
+			"        float4 ZBounds;\n"
+			"        ShelterRoofBoxes.Get(SafePairBase, XYBounds);\n"
+			"        ShelterRoofBoxes.Get(SafePairBase + 1, ZBounds);\n"
+			"        bool bHit = bPairOk\n"
+			"            && (MaxX >= XYBounds.x) && (MinX <= XYBounds.z)\n"
+			"            && (MaxY >= XYBounds.y) && (MinY <= XYBounds.w)\n"
+			"            && (MaxZ >= ZBounds.x) && (MinZ <= ZBounds.y);\n"
+			"        bSheltered = bSheltered || bHit;\n"
 			"    }\n"
-			"}\n");
+			"}\n"
+			"OutAlive = InAlive && !bSheltered;\n");
 
 		const TArray<FCustomHlslPinSpec> Inputs = {
 			{TEXT("Particles.Position"), TEXT("ParticlePos"), FNiagaraTypeDefinition::GetPositionDef()},
@@ -1180,16 +1255,11 @@ namespace
 	UNiagaraScript* CreateSourceContainmentModule(UNiagaraSystem* System)
 	{
 		static const FString ContainHlsl = TEXT(
-			"OutAlive = InAlive;\n"
-			"OutVelocity = ParticleVel * clamp(SimulationSpeed, 0.0, 2.0);\n"
-			"if (InAlive && SourceExtent.x > 1.0 && SourceExtent.y > 1.0 && SourceExtent.z > 1.0)\n"
-			"{\n"
-			"    float3 Delta = abs(ParticlePos - SourceCenter);\n"
-			"    if (Delta.x > SourceExtent.x || Delta.y > SourceExtent.y || Delta.z > SourceExtent.z)\n"
-			"    {\n"
-			"        OutAlive = false;\n"
-			"    }\n"
-			"}\n");
+			"bool bHasBounds = (SourceExtent.x > 1.0) && (SourceExtent.y > 1.0) && (SourceExtent.z > 1.0);\n"
+			"float3 Delta = abs(ParticlePos - SourceCenter);\n"
+			"bool bOutside = (Delta.x > SourceExtent.x) || (Delta.y > SourceExtent.y) || (Delta.z > SourceExtent.z);\n"
+			"OutAlive = InAlive && !(bHasBounds && bOutside);\n"
+			"OutVelocity = ParticleVel * clamp(SimulationSpeed, 0.0, 2.0);\n");
 
 		const TArray<FCustomHlslPinSpec> Inputs = {
 			{TEXT("Particles.Position"), TEXT("ParticlePos"), FNiagaraTypeDefinition::GetPositionDef()},

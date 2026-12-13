@@ -677,7 +677,7 @@ void VerifyWeatherConfigV010Compat(FAutomationTestBase& Test)
 
 	const FString BadPath = FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("Tests/T_ENG_13_InvalidV011.json"));
 	FFileHelper::SaveStringToFile(FString::Join(InvalidLines, TEXT("\n")), *BadPath);
-	Test.AddExpectedError(TEXT("failed validation"), EAutomationExpectedErrorFlags::Contains, 1);
+	Test.AddExpectedError(TEXT("WeatherConfig.json' failed validation"), EAutomationExpectedErrorFlags::Contains, 1);
 	FMurimWeatherConfig InvalidCfg;
 	Test.TestFalse(TEXT("T-ENG-13 Out-of-range v0.1.1 key rejects safely"),
 	               UMurimConfigFileLoader::LoadWeatherConfig(InvalidCfg, BadPath));
@@ -898,6 +898,7 @@ bool FMurimEightVfxAndConfigCompatT13Test::RunTest(const FString& Parameters)
 		{
 			const FString BadBldPath = FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("Tests/T_ENG_13_MalformedBuildings.json"));
 			FFileHelper::SaveStringToFile(TEXT("{\"schemaVersion\":2,\"revision\":1,\"parts\":[]}"), *BadBldPath);
+			AddExpectedError(TEXT("ShuangjinBuildings.json' failed validation"), EAutomationExpectedErrorFlags::Contains, 1);
 			TestFalse(TEXT("T-ENG-13 Malformed Shuangjin shelter data rejected before activation (no empty-grid pass)"),
 			          BadTW->ReloadShelterDataFromPathForTest(BadBldPath));
 			TestFalse(TEXT("T-ENG-13 CanActivateCityShelterGrid is false on incomplete grid"),
