@@ -632,11 +632,23 @@ def main(argv: list[str] | None = None) -> int:
         out_pdf = desktop / f"{version}-look-lock.pdf"
 
     convert_html_to_pdf(html_text, out_pdf)
+
+    # Mirror a gitignored copy inside Saved/Logs/look-lock/<version>/ so local web UI can serve it cleanly
+    mirror_pdf: Path | None = None
+    if (repo_root / ".git").exists():
+        mirror_dir = repo_root / "Saved" / "Logs" / "look-lock" / version
+        mirror_dir.mkdir(parents=True, exist_ok=True)
+        mirror_cand = (mirror_dir / f"{version}-look-lock.pdf").resolve()
+        if mirror_cand != out_pdf.resolve():
+            shutil.copy2(out_pdf, mirror_cand)
+        mirror_pdf = mirror_cand
+
     print(
         json.dumps(
             {
                 "version": version,
                 "pdf_path": str(out_pdf),
+                "mirror_pdf_path": str(mirror_pdf) if mirror_pdf else "",
                 "size_bytes": out_pdf.stat().st_size,
                 "items": len(manifest.get("items") or []),
             },
