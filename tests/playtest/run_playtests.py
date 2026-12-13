@@ -1243,23 +1243,13 @@ def _compose_pt13_sheets(captures_dir: Path) -> None:
                 target.unlink()
 
 
-def run_single_playtest(
-    exe_path: Path,
-    script_path: Path,
-    script_data: Dict[str, object],
-    captures_dir: Path,
-    baselines_dir: Path,
-    candidate_mode: bool = False,
-    strict_baseline: bool = False,
-    manifest_entries: Optional[Dict[str, Dict[str, object]]] = None,
-) -> Tuple[bool, str]:
-    res = script_data.get("resolution", [1920, 1080])
-    res_x = int(res[0]) if isinstance(res, list) and len(res) == 2 else 1920
-    res_y = int(res[1]) if isinstance(res, list) and len(res) == 2 else 1080
-    script_id = str(script_data.get("id") or script_path.stem)
-    script_arg = _to_exe_script_arg(exe_path, script_path)
-    packaged_captures_dir = _resolve_packaged_captures_dir(exe_path)
+ISOLATED_SCRIPT_IDS = frozenset({"PT-01", "PT-02", "PT-11", "PT-12", "PT-13", "PT-15"})
+ISOLATED_STEP_OPS = frozenset(
+    {"set_resolution", "set_graphics_preset", "set_display_settings", "corrupt_settings_ini", "reload_settings"}
+)
 
+
+def _collect_script_outputs(script_data: Dict[str, object]) -> List[str]:
     evidence_items = script_data.get("evidence", []) if isinstance(script_data.get("evidence"), list) else []
     step_outputs: List[str] = []
     for step in (script_data.get("steps", []) if isinstance(script_data.get("steps"), list) else []):
@@ -1277,6 +1267,53 @@ def run_single_playtest(
     for item in unique_outputs:
         if item.lower().endswith(".png"):
             copy_candidates.append(str(Path(item).with_suffix(".meta.json")))
+    return copy_candidates
+
+
+def partition_scripts_for_batching(
+    parsed_scripts: Sequence[Tuple[Path, Dict[str, object]]],
+) -> Tuple[
+    List[Tuple[Path, Dict[str, object]]],
+    List[Tuple[Path, Dict[str, object]]],
+    List[Tuple[Path, Dict[str, object]]],
+]:
+    """Split scripts into (isolated, capture_batch, assert_measure_batch) safely."""
+    isolated: List[Tuple[Path, Dict[str, object]]] = []
+    capture_batch: List[Tuple[Path, Dict[str, object]]] = []
+    other_batch: List[Tuple[Path, Dict[str, object]]] = []
+
+    for sp, data in parsed_scripts:
+        sid = str(data.get("id") or sp.stem)
+        res = data.get("resolution", [1920, 1080])
+        is_1080p = isinstance(res, list) and len(res) == 2 and int(res[0]) == 1920 and int(res[1]) == 1080
+        steps = data.get("steps", []) if isinstance(data.get("steps"), list) else []
+        mutates_env = any(isinstance(st, dict) and str(st.get("op", "")) in ISOLATED_STEP_OPS for st in steps)
+        if sid in ISOLATED_SCRIPT_IDS or not is_1080p or mutates_env:
+            isolated.append((sp, data))
+        elif str(data.get("kind", "")) == "Capture":
+            capture_batch.append((sp, data))
+        else:
+            other_batch.append((sp, data))
+    return isolated, capture_batch, other_batch
+
+
+def run_single_playtest(
+    exe_path: Path,
+    script_path: Path,
+    script_data: Dict[str, object],
+    captures_dir: Path,
+    baselines_dir: Path,
+    candidate_mode: bool = False,
+    strict_baseline: bool = False,
+    manifest_entries: Optional[Dict[str, Dict[str, object]]] = None,
+) -> Tuple[bool, str]:
+    res = script_data.get("resolution", [1920, 1080])
+    res_x = int(res[0]) if isinstance(res, list) and len(res) == 2 else 1920
+    res_y = int(res[1]) if isinstance(res, list) and len(res) == 2 else 1080
+    script_id = str(script_data.get("id") or script_path.stem)
+    script_arg = _to_exe_script_arg(exe_path, script_path)
+    packaged_captures_dir = _resolve_packaged_captures_dir(exe_path)
+    copy_candidates = _collect_script_outputs(script_data)
     for item in copy_candidates:
         for d in (captures_dir, packaged_captures_dir):
             if d is not None:
@@ -1329,6 +1366,96 @@ def run_single_playtest(
     return ok, "; ".join(notes) if notes else "PASS"
 
 
+def run_playtest_batch(
+    exe_path: Path,
+    batch_items: Sequence[Tuple[Path, Dict[str, object]]],
+    batch_label: str,
+    deterministic_capture: bool,
+    captures_dir: Path,
+    baselines_dir: Path,
+    candidate_mode: bool = False,
+    strict_baseline: bool = False,
+    manifest_entries: Optional[Dict[str, Dict[str, object]]] = None,
+) -> Dict[str, Tuple[bool, str]]:
+    """Run multiple compatible 1080p scripts in one UE5 process with automatic per-script fallback."""
+    packaged_captures_dir = _resolve_packaged_captures_dir(exe_path)
+    all_outputs: List[str] = []
+    for _, data in batch_items:
+        all_outputs.extend(_collect_script_outputs(data))
+    for item in dict.fromkeys(all_outputs):
+        for d in (captures_dir, packaged_captures_dir):
+            if d is not None:
+                stale = d / item
+                if stale.is_file():
+                    stale.unlink()
+
+    manifest_dir = REPO_ROOT / "Saved" / "Playtest"
+    manifest_dir.mkdir(parents=True, exist_ok=True)
+    manifest_path = manifest_dir / f"batch_{batch_label}.json"
+    manifest_payload = {
+        "schemaVersion": 1,
+        "scripts": [_to_exe_script_arg(exe_path, sp) for sp, _ in batch_items],
+    }
+    manifest_path.write_text(json.dumps(manifest_payload, indent=2) + "\n", encoding="utf-8")
+
+    cmd = [
+        str(exe_path),
+        f"-PlaytestBatch={_to_exe_script_arg(exe_path, manifest_path)}",
+        f"-MurimPlaytestIni=Saved/Playtest/batch_{batch_label}.ini",
+        "-ForceSeed=20260101",
+        "-Windowed",
+        "-ResX=1920",
+        "-ResY=1080",
+        "-nosound",
+        "-unattended",
+    ]
+    if deterministic_capture:
+        cmd.extend(["-usefixedtimestep", "-fps=30", "-Deterministic"])
+
+    run_cwd = exe_path.parent if str(exe_path).lower().endswith(".exe") else REPO_ROOT
+    proc = subprocess.run(
+        cmd,
+        cwd=run_cwd,
+        stdin=subprocess.DEVNULL,
+        capture_output=True,
+        text=True,
+        timeout=max(300, 120 * len(batch_items)),
+    )
+
+    if proc.returncode == 0 and packaged_captures_dir is not None and packaged_captures_dir.resolve() != captures_dir.resolve():
+        for item in dict.fromkeys(all_outputs):
+            src = packaged_captures_dir / item
+            if src.is_file():
+                shutil.copy2(src, captures_dir / item)
+
+    results: Dict[str, Tuple[bool, str]] = {}
+    for sp, data in batch_items:
+        if proc.returncode == 0:
+            ok, notes = verify_evidence(
+                data,
+                captures_dir,
+                baselines_dir,
+                candidate_mode=candidate_mode,
+                strict_baseline=strict_baseline,
+                manifest_entries=manifest_entries,
+            )
+            if ok:
+                results[sp.stem] = (True, "; ".join(notes) if notes else "PASS")
+                continue
+        # Automatic isolated fallback on batch failure or missing/failed individual evidence
+        results[sp.stem] = run_single_playtest(
+            exe_path,
+            sp,
+            data,
+            captures_dir,
+            baselines_dir,
+            candidate_mode=candidate_mode,
+            strict_baseline=strict_baseline,
+            manifest_entries=manifest_entries,
+        )
+    return results
+
+
 def main(argv: Optional[Sequence[str]] = None) -> int:
     parser = argparse.ArgumentParser(description="Run The Winds of Murim PT-01..PT-22 playtests.")
     parser.add_argument("--filter", default=None, help="Regex filter for playtest IDs (e.g. 'PT-03|PT-08')")
@@ -1348,7 +1475,12 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     parser.add_argument(
         "--strict-baseline",
         action="store_true",
-        help="Enforce MANIFEST.json SHA-256 verification and <= 0.025 (2.5%) RMSE match against baselines-dir.",
+        help="Enforce MANIFEST.json SHA-256 verification and <= 0.025 (2.5%%) RMSE match against baselines-dir.",
+    )
+    parser.add_argument(
+        "--no-batch",
+        action="store_true",
+        help="Disable multi-script batching (-PlaytestBatch) and launch one UE5 process per PT script.",
     )
     args = parser.parse_args(argv)
 
@@ -1388,18 +1520,88 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             return 1
 
     args.captures_dir.mkdir(parents=True, exist_ok=True)
+    results_map: Dict[str, Tuple[bool, str]] = {}
+    if args.no_batch or len(parsed_scripts) <= 1:
+        for sp, data in parsed_scripts:
+            results_map[sp.stem] = run_single_playtest(
+                exe_path,
+                sp,
+                data,
+                args.captures_dir,
+                args.baselines_dir,
+                candidate_mode=candidate_mode,
+                strict_baseline=strict_baseline,
+                manifest_entries=manifest_entries,
+            )
+    else:
+        isolated, capture_batch, other_batch = partition_scripts_for_batching(parsed_scripts)
+        for sp, data in isolated:
+            results_map[sp.stem] = run_single_playtest(
+                exe_path,
+                sp,
+                data,
+                args.captures_dir,
+                args.baselines_dir,
+                candidate_mode=candidate_mode,
+                strict_baseline=strict_baseline,
+                manifest_entries=manifest_entries,
+            )
+        if len(capture_batch) > 1:
+            results_map.update(
+                run_playtest_batch(
+                    exe_path,
+                    capture_batch,
+                    "capture_1080p",
+                    True,
+                    args.captures_dir,
+                    args.baselines_dir,
+                    candidate_mode=candidate_mode,
+                    strict_baseline=strict_baseline,
+                    manifest_entries=manifest_entries,
+                )
+            )
+        else:
+            for sp, data in capture_batch:
+                results_map[sp.stem] = run_single_playtest(
+                    exe_path,
+                    sp,
+                    data,
+                    args.captures_dir,
+                    args.baselines_dir,
+                    candidate_mode=candidate_mode,
+                    strict_baseline=strict_baseline,
+                    manifest_entries=manifest_entries,
+                )
+        if len(other_batch) > 1:
+            results_map.update(
+                run_playtest_batch(
+                    exe_path,
+                    other_batch,
+                    "assert_measure_1080p",
+                    False,
+                    args.captures_dir,
+                    args.baselines_dir,
+                    candidate_mode=candidate_mode,
+                    strict_baseline=strict_baseline,
+                    manifest_entries=manifest_entries,
+                )
+            )
+        else:
+            for sp, data in other_batch:
+                results_map[sp.stem] = run_single_playtest(
+                    exe_path,
+                    sp,
+                    data,
+                    args.captures_dir,
+                    args.baselines_dir,
+                    candidate_mode=candidate_mode,
+                    strict_baseline=strict_baseline,
+                    manifest_entries=manifest_entries,
+                )
+
     failures = 0
-    for sp, data in parsed_scripts:
-        ok, detail = run_single_playtest(
-            exe_path,
-            sp,
-            data,
-            args.captures_dir,
-            args.baselines_dir,
-            candidate_mode=candidate_mode,
-            strict_baseline=strict_baseline,
-            manifest_entries=manifest_entries,
-        )
+    for sp, _ in parsed_scripts:
+        ok, detail = results_map[sp.stem]
         status = "PASS" if ok else "FAIL"
         print(f"[{status}] {sp.stem}: {detail}")
         if not ok:

@@ -1,0 +1,315 @@
+#!/usr/bin/env python3
+"""Single-session UnrealEditor-Cmd Python step runner & launcher.
+
+Chains multiple tools/ue_import/*.py scripts (e.g. import_all_assets.py + build_materials_vfx.py)
+inside ONE UnrealEditor-Cmd boot to avoid repeated 30-90s engine cold-starts and Asset Registry scans.
+
+Also supports:
+- --diff-base <sha>: auto-scopes import_all_assets.py via MURIM_ONLY_MESHES / MURIM_ONLY_TEXTURES
+- --use-mirror / --pull-paths: syncs through TWOM_WIN_MIRROR_DIR warm NTFS mirror & shared TWOM_UE_DDC_DIR
+"""
+
+from __future__ import annotations
+
+import argparse
+import importlib.util
+import json
+import os
+import shlex
+import shutil
+import subprocess
+import sys
+import time
+from pathlib import Path
+from typing import Dict, List, Sequence, Tuple
+
+STEP_ALIASES: Dict[str, str] = {
+    "import": "tools/ue_import/import_all_assets.py",
+    "materials": "tools/ue_import/build_materials_vfx.py",
+    "assemble": "tools/ue_import/assemble_home_valley.py",
+}
+
+
+def _is_inside_unreal() -> bool:
+    try:
+        import unreal  # type: ignore # noqa: F401
+        return True
+    except ImportError:
+        return False
+
+
+def _load_env_local(repo_root: Path) -> Dict[str, str]:
+    env_map: Dict[str, str] = {}
+    for cand in (repo_root / ".env.local", repo_root.parent / "the-winds-of-murim" / ".env.local"):
+        if not cand.is_file():
+            continue
+        for raw in cand.read_text(encoding="utf-8", errors="replace").splitlines():
+            line = raw.strip()
+            if not line or line.startswith("#") or "=" not in line:
+                continue
+            k, v = line.split("=", 1)
+            env_map[k.strip()] = v.strip().strip('"').strip("'")
+        break
+    return env_map
+
+
+def _to_win_path(raw: str) -> str:
+    if len(raw) >= 2 and raw[1] == ":":
+        return raw.replace("/", "\\")
+    if shutil.which("wslpath"):
+        return subprocess.check_output(["wslpath", "-w", raw], stdin=subprocess.DEVNULL, text=True).strip()
+    return raw
+
+
+def resolve_step_scripts(repo_root: Path, steps_csv: str) -> List[Path]:
+    """Resolve comma-separated step aliases or relative script paths under the repo."""
+    resolved: List[Path] = []
+    for raw in steps_csv.split(","):
+        tok = raw.strip()
+        if not tok:
+            continue
+        rel = STEP_ALIASES.get(tok.lower(), tok)
+        candidate = (repo_root / rel).resolve()
+        if not candidate.is_file():
+            raise FileNotFoundError(f"UE step script not found: {rel}")
+        resolved.append(candidate)
+    if not resolved:
+        raise ValueError("At least one step script must be specified via --steps.")
+    return resolved
+
+
+def compute_diff_scoped_import_env(repo_root: Path, diff_base: str) -> Dict[str, str]:
+    """Inspect git diff <diff_base>..HEAD for changed Staging/ meshes & textures."""
+    res = subprocess.run(
+        ["git", "-C", str(repo_root), "diff", "--name-only", f"{diff_base}..HEAD"],
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        check=False,
+    )
+    if res.returncode != 0:
+        raise RuntimeError(f"git diff failed for {diff_base}..HEAD: {res.stderr.strip()}")
+    meshes: set[str] = set()
+    textures: set[str] = set()
+    for line in res.stdout.splitlines():
+        rel = line.strip().replace("\\", "/")
+        if rel.startswith("Staging/Meshes/") and rel.lower().endswith(".fbx"):
+            meshes.add(Path(rel).stem)
+        elif rel.startswith(("Staging/Textures/", "Staging/Terrain/")) and rel.lower().endswith(".png"):
+            textures.add(Path(rel).stem)
+    env_overrides: Dict[str, str] = {}
+    if meshes:
+        env_overrides["MURIM_ONLY_MESHES"] = ",".join(sorted(meshes))
+    if textures:
+        env_overrides["MURIM_ONLY_TEXTURES"] = ",".join(sorted(textures))
+    return env_overrides
+
+
+def _parse_kv_overrides(pairs: Sequence[str]) -> Dict[str, str]:
+    out: Dict[str, str] = {}
+    for item in pairs:
+        if "=" not in item:
+            raise ValueError(f"Invalid --env entry '{item}' (expected KEY=VALUE).")
+        k, v = item.split("=", 1)
+        out[k.strip()] = v.strip()
+    return out
+
+
+def _run_inside_unreal(repo_root: Path, steps_csv: str) -> int:
+    import unreal  # type: ignore
+
+    scripts = resolve_step_scripts(repo_root, steps_csv)
+    t_total = time.monotonic()
+    for idx, script_path in enumerate(scripts, start=1):
+        label = script_path.relative_to(repo_root).as_posix() if script_path.is_relative_to(repo_root) else script_path.name
+        unreal.log(f"[UE-STEPS] ({idx}/{len(scripts)}) Running {label} ...")
+        t0 = time.monotonic()
+        script_dir = str(script_path.parent)
+        if script_dir not in sys.path:
+            sys.path.insert(0, script_dir)
+        spec = importlib.util.spec_from_file_location(f"murim_ue_step_{idx}_{script_path.stem}", script_path)
+        if spec is None or spec.loader is None:
+            unreal.log_error(f"[UE-STEPS] Could not load module spec for {label}")
+            return 1
+        module = importlib.util.module_from_spec(spec)
+        prev_argv = sys.argv
+        try:
+            sys.argv = [str(script_path)]
+            spec.loader.exec_module(module)
+            main_fn = getattr(module, "main", None)
+            if callable(main_fn):
+                rc = main_fn()
+                if isinstance(rc, int) and rc != 0:
+                    unreal.log_error(f"[UE-STEPS] Step {label} returned exit code {rc}")
+                    return rc
+        except SystemExit as exc:
+            code = exc.code if isinstance(exc.code, int) else (0 if exc.code is None else 1)
+            if code != 0:
+                unreal.log_error(f"[UE-STEPS] Step {label} exited with code {code}")
+                return code
+        finally:
+            sys.argv = prev_argv
+        unreal.log(f"[UE-STEPS] ({idx}/{len(scripts)}) Completed {label} in {time.monotonic() - t0:.1f}s")
+    unreal.log(f"[UE-STEPS] SUCCESS: All {len(scripts)} step(s) finished in {time.monotonic() - t_total:.1f}s")
+    return 0
+
+
+def _build_ue_launch_command(
+    ue_cmd: str,
+    uproject: str,
+    script_arg: str,
+    nullrhi: bool,
+) -> List[str]:
+    cmd = [
+        ue_cmd,
+        uproject,
+        f"-ExecutePythonScript={script_arg}",
+        "-unattended",
+        "-nop4",
+        "-nosplash",
+        "-nosound",
+        "-stdout",
+        "-FullStdOutLogOutput",
+    ]
+    if nullrhi:
+        cmd.append("-nullrhi")
+    return cmd
+
+
+def _prepare_ue_run_env(
+    step_env: Dict[str, str],
+    ddc_dir: str,
+    is_win_exe: bool,
+) -> Dict[str, str]:
+    run_env = os.environ.copy()
+    run_env.update(step_env)
+    wslenv_keys = list(step_env.keys())
+    if ddc_dir:
+        run_env["UE-LocalDataCachePath"] = _to_win_path(ddc_dir)
+        wslenv_keys.append("UE-LocalDataCachePath")
+    if wslenv_keys and is_win_exe:
+        existing = run_env.get("WSLENV", "")
+        run_env["WSLENV"] = ":".join([x for x in [existing, *wslenv_keys] if x])
+    return run_env
+
+
+def _invoke_ue_process(
+    ue_cmd: str,
+    project_root_win: str,
+    exec_arg: str,
+    run_env: Dict[str, str],
+    opts: Tuple[Path, bool],
+) -> int:
+    repo_root, nullrhi = opts
+    is_win_exe = ue_cmd.lower().endswith(".exe")
+    if is_win_exe and project_root_win.startswith("\\\\") and shutil.which("powershell.exe"):
+        run_env["MURIM_WIN_REPO"] = project_root_win
+        run_env["MURIM_UE_CMD"] = _to_win_path(ue_cmd)
+        run_env["MURIM_PY_ARG"] = exec_arg
+        existing = run_env.get("WSLENV", "")
+        run_env["WSLENV"] = ":".join([x for x in [existing, "MURIM_WIN_REPO", "MURIM_UE_CMD", "MURIM_PY_ARG"] if x])
+        rhi_tok = " -nullrhi" if nullrhi else ""
+        ps_cmd = (
+            'cmd.exe /v:on /c "pushd ""%MURIM_WIN_REPO%"" && ""%MURIM_UE_CMD%"" '
+            f'!CD!\\TheWindsOfMurim.uproject ""-ExecutePythonScript=%MURIM_PY_ARG%"" '
+            f'-unattended -nop4 -nosplash -nosound{rhi_tok} -stdout -FullStdOutLogOutput '
+            '& set RC=!ERRORLEVEL! & popd & exit /b !RC!"'
+        )
+        return subprocess.run(
+            ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", ps_cmd],
+            stdin=subprocess.DEVNULL,
+            env=run_env,
+            check=False,
+        ).returncode
+    uproject = f"{project_root_win}\\TheWindsOfMurim.uproject" if is_win_exe else str(repo_root / "TheWindsOfMurim.uproject")
+    cmd = _build_ue_launch_command(ue_cmd, uproject, exec_arg, nullrhi)
+    print(f"[UE-STEPS] Executing: {' '.join(shlex.quote(c) for c in cmd)}")
+    return subprocess.run(cmd, cwd=str(repo_root), stdin=subprocess.DEVNULL, env=run_env, check=False).returncode
+
+
+def _run_launcher(args: argparse.Namespace) -> int:
+    repo_root = args.repo_root.resolve() if args.repo_root else Path(__file__).resolve().parents[2]
+    scripts = resolve_step_scripts(repo_root, args.steps)
+    env_local = _load_env_local(repo_root)
+    ue_cmd = os.environ.get("UE_EDITOR_CMD") or env_local.get("UE_EDITOR_CMD", "")
+    mirror_dir = os.environ.get("TWOM_WIN_MIRROR_DIR") or env_local.get("TWOM_WIN_MIRROR_DIR", "")
+    ddc_dir = os.environ.get("TWOM_UE_DDC_DIR") or env_local.get("TWOM_UE_DDC_DIR", "")
+    use_mirror = bool(args.use_mirror or os.environ.get("TWOM_USE_WIN_MIRROR") == "1" or env_local.get("TWOM_USE_WIN_MIRROR") == "1")
+
+    step_env: Dict[str, str] = compute_diff_scoped_import_env(repo_root, args.diff_base) if args.diff_base else {}
+    step_env.update(_parse_kv_overrides(args.env))
+    rel_steps = ",".join(
+        p.relative_to(repo_root).as_posix() if p.is_relative_to(repo_root) else str(p) for p in scripts
+    )
+    if args.dry_run:
+        print(
+            json.dumps(
+                {
+                    "dry_run": True,
+                    "steps": rel_steps.split(","),
+                    "use_mirror": use_mirror and bool(mirror_dir),
+                    "mirror_dir": mirror_dir if use_mirror else "",
+                    "ddc_dir": ddc_dir,
+                    "env_overrides": step_env,
+                    "nullrhi": bool(args.nullrhi),
+                },
+                indent=2,
+            )
+        )
+        return 0
+    if not ue_cmd or not Path(ue_cmd).is_file():
+        print("ERROR: UE_EDITOR_CMD not configured or missing in .env.local.", file=sys.stderr)
+        return 2
+
+    sync_script = repo_root / "tools" / "orchestrator" / "sync_win_mirror.sh"
+    if use_mirror and mirror_dir:
+        rc_push = subprocess.run(
+            ["bash", str(sync_script), "push", "--worktree", str(repo_root), "--mirror", mirror_dir],
+            stdin=subprocess.DEVNULL,
+            check=False,
+        ).returncode
+        if rc_push != 0:
+            return rc_push
+        project_root_win = _to_win_path(mirror_dir)
+    else:
+        project_root_win = _to_win_path(str(repo_root))
+
+    run_env = _prepare_ue_run_env(step_env, ddc_dir, ue_cmd.lower().endswith(".exe"))
+    exec_arg = f"tools/ue_import/run_ue_steps.py --in-unreal --steps {rel_steps}"
+    rc = _invoke_ue_process(ue_cmd, project_root_win, exec_arg, run_env, (repo_root, bool(args.nullrhi)))
+    if rc != 0:
+        return rc
+    if use_mirror and mirror_dir and args.pull_paths:
+        return subprocess.run(
+            ["bash", str(sync_script), "pull", "--worktree", str(repo_root), "--mirror", mirror_dir, "--paths", args.pull_paths],
+            stdin=subprocess.DEVNULL,
+            check=False,
+        ).returncode
+    return 0
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(description="Run multiple tools/ue_import/*.py scripts in one UnrealEditor-Cmd boot.")
+    parser.add_argument("--steps", required=True, help="Comma-separated aliases (import,materials,assemble) or script paths")
+    parser.add_argument("--repo-root", type=Path, default=None, help="Repository root directory")
+    parser.add_argument("--diff-base", default=None, help="Git base SHA to auto-scope Staging/ imports via MURIM_ONLY_*")
+    parser.add_argument("--env", action="append", default=[], help="Extra KEY=VALUE env override(s) forwarded to UE5")
+    parser.add_argument("--nullrhi", action="store_true", help="Pass -nullrhi to UnrealEditor-Cmd")
+    parser.add_argument("--use-mirror", action="store_true", help="Sync and execute on TWOM_WIN_MIRROR_DIR local NTFS")
+    parser.add_argument("--pull-paths", default="", help="Comma-separated owned relative paths to pull back after mirror run")
+    parser.add_argument("--in-unreal", action="store_true", help="Internal flag when invoked inside UnrealEditor-Cmd")
+    parser.add_argument("--dry-run", action="store_true", help="Print resolved execution plan JSON without launching UE5")
+    return parser
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
+    if args.in_unreal or _is_inside_unreal():
+        repo_root = args.repo_root.resolve() if args.repo_root else Path(__file__).resolve().parents[2]
+        return _run_inside_unreal(repo_root, args.steps)
+    return _run_launcher(args)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

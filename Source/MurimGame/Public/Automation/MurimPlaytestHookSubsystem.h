@@ -103,6 +103,8 @@ public:
 
 #if !UE_BUILD_SHIPPING
 	bool LoadPlaytestScriptFromFile(const FString& RelativeOrTestPath);
+	bool LoadPlaytestBatchFromFile(const FString& BatchManifestPath);
+	bool LoadPlaytestBatchList(const TArray<FString>& ScriptPaths);
 	void SetUiHookHandler(FMurimPlaytestUiHook InHandler);
 	void ClearUiHookHandler();
 
@@ -139,6 +141,8 @@ public:
 	bool IsScriptRunning() const { return bScriptRunning; }
 	bool DidScriptPass() const { return bScriptPassed; }
 	int32 GetStepCount() const { return Steps.Num(); }
+	int32 GetRemainingBatchCount() const { return FMath::Max(0, BatchScriptQueue.Num() - BatchScriptIndex); }
+	bool DidAllBatchScriptsPass() const { return bAllBatchScriptsPassed; }
 
 	FString BuildSanitizedTelemetryJson(const FString& CheckId) const;
 	bool WriteSanitizedJsonArtifact(const FString& Filename, const FString& JsonContent) const;
@@ -175,6 +179,9 @@ private:
 	void ApplyCaptureCursorHidden(bool bHide);
 	void RecordAssertionResult(const FString& Name, bool bPassed, const FString& Detail);
 	void FinalizeScriptRun(bool bAllPassed);
+	bool HasNextBatchScript() const;
+	void ResetSessionForNextBatchScript();
+	bool AdvanceToNextBatchScript();
 	void InitializeDeterministicCaptureState();
 	void SeedDeterministicCaptureRng() const;
 	void ResetNiagaraDeterminism(bool bReinitializeActive) const;
@@ -284,6 +291,10 @@ private:
 	TArray64<uint8> WorkingPngBytes;
 
 	TArray<FMurimPlaytestStep> Steps;
+	TArray<FString> BatchScriptQueue;
+	int32 BatchScriptIndex = 0;
+	bool bBatchModeActive = false;
+	bool bAllBatchScriptsPassed = true;
 	TArray<FString> AssertionLogLines;
 	TArray<IConsoleObject*> ConsoleCommands;
 	FMurimPlaytestUiHook UiHookHandler;

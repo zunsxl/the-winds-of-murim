@@ -1316,6 +1316,43 @@ bool VerifyPlaytestEdgePanSuppressionT16(FAutomationTestBase& Test, UWorld* Worl
 	IFileManager::Get().Delete(*TempIniPath);
 	return bResult;
 }
+
+bool VerifyPlaytestBatchQueueT16(FAutomationTestBase& Test, UWorld* World)
+{
+	UGameInstance* GI = World->GetGameInstance();
+	UMurimPlaytestHookSubsystem* Hooks = GI ? GI->GetSubsystem<UMurimPlaytestHookSubsystem>() : nullptr;
+	if (!Hooks)
+	{
+		return false;
+	}
+#if !UE_BUILD_SHIPPING
+	const FString BaseDir = FPaths::ProjectSavedDir() / TEXT("Tests/BatchQueue");
+	IFileManager::Get().MakeDirectory(*BaseDir, true);
+	const FString ScriptA = BaseDir / TEXT("PT_Batch_A.json");
+	const FString ScriptB = BaseDir / TEXT("PT_Batch_B.json");
+	const FString ManifestPath = BaseDir / TEXT("batch_manifest.json");
+	const FString BodyA = TEXT("{\"schemaVersion\":1,\"id\":\"PT-A\",\"kind\":\"Assert\",\"steps\":[{\"op\":\"wait_frames\",\"frames\":1},{\"op\":\"quit_app\"}]}");
+	const FString BodyB = TEXT("{\"schemaVersion\":1,\"id\":\"PT-B\",\"kind\":\"Assert\",\"steps\":[{\"op\":\"wait_frames\",\"frames\":1},{\"op\":\"quit_app\"}]}");
+	FFileHelper::SaveStringToFile(BodyA, *ScriptA);
+	FFileHelper::SaveStringToFile(BodyB, *ScriptB);
+	const FString EscA = ScriptA.Replace(TEXT("\\"), TEXT("\\\\"));
+	const FString EscB = ScriptB.Replace(TEXT("\\"), TEXT("\\\\"));
+	const FString ManifestJson = FString::Printf(TEXT("{\"schemaVersion\":1,\"scripts\":[\"%s\",\"%s\"]}"), *EscA, *EscB);
+	FFileHelper::SaveStringToFile(ManifestJson, *ManifestPath);
+
+	const bool bLoaded = Hooks->LoadPlaytestBatchFromFile(ManifestPath);
+	Test.TestTrue(TEXT("T-ENG-16 Loaded batch playtest manifest"), bLoaded);
+	Test.TestTrue(TEXT("T-ENG-16 Batch first script running"), Hooks->IsScriptRunning());
+	Test.TestEqual(TEXT("T-ENG-16 One remaining queued script after loading first"), Hooks->GetRemainingBatchCount(), 1);
+
+	IFileManager::Get().Delete(*ScriptA);
+	IFileManager::Get().Delete(*ScriptB);
+	IFileManager::Get().Delete(*ManifestPath);
+	return bLoaded;
+#else
+	return true;
+#endif
+}
 } // namespace
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimSystemT16Test, "MurimGame.Runtime.T_ENG_16_PhaseARuntimeAndNiagaraBuilders",
@@ -1339,6 +1376,7 @@ bool FMurimSystemT16Test::RunTest(const FString& Parameters)
 #endif
 	VerifyCanopyShaftsAndMoonT16(*this, World);
 	VerifyPlaytestEdgePanSuppressionT16(*this, World);
+	VerifyPlaytestBatchQueueT16(*this, World);
 	return !HasAnyErrors();
 }
 

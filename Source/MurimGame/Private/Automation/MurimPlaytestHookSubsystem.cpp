@@ -223,6 +223,9 @@ void UMurimPlaytestHookSubsystem::Deinitialize()
 	UiHookHandler.Unbind();
 	UnregisterConsoleCommands();
 	Steps.Reset();
+	BatchScriptQueue.Reset();
+	BatchScriptIndex = 0;
+	bBatchModeActive = false;
 	AssertionLogLines.Reset();
 #endif
 	Super::Deinitialize();
@@ -739,6 +742,22 @@ void UMurimPlaytestHookSubsystem::ParseCommandLineFlags()
 		}
 	}
 
+	FString BatchArg;
+	if (FParse::Value(CmdLine, TEXT("PlaytestBatch="), BatchArg) && !BatchArg.IsEmpty())
+	{
+		if (BatchArg.Contains(TEXT(",")) && !BatchArg.EndsWith(TEXT(".json"), ESearchCase::IgnoreCase))
+		{
+			TArray<FString> SplitPaths;
+			BatchArg.ParseIntoArray(SplitPaths, TEXT(","), true);
+			LoadPlaytestBatchList(SplitPaths);
+		}
+		else
+		{
+			LoadPlaytestBatchFromFile(BatchArg);
+		}
+		return;
+	}
+
 	FString ScriptRel;
 	if (FParse::Value(CmdLine, TEXT("PlaytestScript="), ScriptRel))
 	{
@@ -922,6 +941,105 @@ bool UMurimPlaytestHookSubsystem::LoadPlaytestScriptFromFile(const FString& Rela
 	bScriptRunning = Steps.Num() > 0;
 	RemainingWaitFrames = bScriptRunning ? InitialWarmupFrames : 0;
 	return bScriptRunning;
+}
+
+bool UMurimPlaytestHookSubsystem::LoadPlaytestBatchFromFile(const FString& BatchManifestPath)
+{
+	const FString SafeRel = BatchManifestPath.Replace(TEXT(".."), TEXT(""));
+	const FString FullPath = FPaths::IsRelative(SafeRel) ? FPaths::Combine(FPaths::ProjectDir(), SafeRel) : SafeRel;
+	TSharedPtr<FJsonObject> Root;
+	FString Warning;
+	if (!UMurimConfigFileLoader::LoadBoundedJsonFromDisk(FullPath, FPaths::GetCleanFilename(SafeRel), Root, Warning))
+	{
+		UE_LOG(LogMurimGame, Warning, TEXT("Playtest batch manifest failed to load (%s)."), *Warning);
+		return false;
+	}
+	int32 SchemaVer = 0;
+	if (!Root->TryGetNumberField(TEXT("schemaVersion"), SchemaVer) || SchemaVer < 1)
+	{
+		UE_LOG(LogMurimGame, Warning, TEXT("Playtest batch manifest missing valid schemaVersion."));
+		return false;
+	}
+	const TArray<TSharedPtr<FJsonValue>>* ScriptsArr = nullptr;
+	if (!Root->TryGetArrayField(TEXT("scripts"), ScriptsArr) || !ScriptsArr)
+	{
+		UE_LOG(LogMurimGame, Warning, TEXT("Playtest batch manifest missing scripts array."));
+		return false;
+	}
+	TArray<FString> ScriptPaths;
+	ScriptPaths.Reserve(ScriptsArr->Num());
+	for (const TSharedPtr<FJsonValue>& Val : *ScriptsArr)
+	{
+		FString ItemPath;
+		if (Val.IsValid() && Val->TryGetString(ItemPath) && !ItemPath.IsEmpty())
+		{
+			ScriptPaths.Add(ItemPath);
+		}
+	}
+	return LoadPlaytestBatchList(ScriptPaths);
+}
+
+bool UMurimPlaytestHookSubsystem::LoadPlaytestBatchList(const TArray<FString>& ScriptPaths)
+{
+	BatchScriptQueue.Reset();
+	BatchScriptQueue.Reserve(ScriptPaths.Num());
+	for (const FString& RawPath : ScriptPaths)
+	{
+		const FString Trimmed = RawPath.TrimStartAndEnd();
+		if (!Trimmed.IsEmpty())
+		{
+			BatchScriptQueue.Add(Trimmed);
+		}
+	}
+	BatchScriptIndex = 0;
+	bAllBatchScriptsPassed = true;
+	if (BatchScriptQueue.IsEmpty())
+	{
+		bBatchModeActive = false;
+		return false;
+	}
+	bBatchModeActive = true;
+	return AdvanceToNextBatchScript();
+}
+
+bool UMurimPlaytestHookSubsystem::HasNextBatchScript() const
+{
+	return bBatchModeActive && BatchScriptIndex < BatchScriptQueue.Num();
+}
+
+void UMurimPlaytestHookSubsystem::ResetSessionForNextBatchScript()
+{
+	if (AMurimGameMode* GM = ResolveGameMode())
+	{
+		GM->ReturnToTitle();
+	}
+	if (AMurimCameraRig* Rig = ResolveCameraRig())
+	{
+		Rig->ResetCameraMotion();
+	}
+	if (bHasForcedSeed)
+	{
+		if (UMurimTimeWeatherSubsystem* TW = ResolveTimeWeather())
+		{
+			TW->SetForcedSeed(ForcedSeed);
+		}
+	}
+}
+
+bool UMurimPlaytestHookSubsystem::AdvanceToNextBatchScript()
+{
+	while (BatchScriptIndex < BatchScriptQueue.Num())
+	{
+		const FString NextPath = BatchScriptQueue[BatchScriptIndex++];
+		if (LoadPlaytestScriptFromFile(NextPath))
+		{
+			return true;
+		}
+		bAllBatchScriptsPassed = false;
+		UE_LOG(LogMurimGame, Warning, TEXT("Playtest batch skipped unreadable script: %s"), *NextPath);
+	}
+	bBatchModeActive = false;
+	return false;
 }
 
 void UMurimPlaytestHookSubsystem::SetUiHookHandler(FMurimPlaytestUiHook InHandler)
@@ -1210,6 +1328,11 @@ bool UMurimPlaytestHookSubsystem::DispatchSessionStep(const FMurimPlaytestStep& 
 	}
 	if (Step.Op == TEXT("quit_app"))
 	{
+		if (HasNextBatchScript())
+		{
+			CurrentStepIndex = Steps.Num();
+			return true;
+		}
 		GM->RequestQuit();
 		return true;
 	}
@@ -1873,6 +1996,24 @@ void UMurimPlaytestHookSubsystem::FinalizeScriptRun(bool bAllPassed)
 	if (bDevLogEnabled)
 	{
 		UE_LOG(LogMurimGame, Display, TEXT("Playtest script finished: %s"), bAllPassed ? TEXT("PASS") : TEXT("FAIL"));
+	}
+	if (!bBatchModeActive)
+	{
+		return;
+	}
+	bAllBatchScriptsPassed = bAllBatchScriptsPassed && bAllPassed;
+	if (HasNextBatchScript())
+	{
+		ResetSessionForNextBatchScript();
+		if (AdvanceToNextBatchScript())
+		{
+			return;
+		}
+	}
+	bBatchModeActive = false;
+	if (AMurimGameMode* GM = ResolveGameMode())
+	{
+		GM->RequestQuit();
 	}
 }
 
