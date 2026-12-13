@@ -27,9 +27,11 @@ class MURIMGAME_API AMurimBerthActor : public AActor
 public:
 	AMurimBerthActor();
 
+	virtual void OnConstruction(const FTransform& Transform) override;
 	virtual void BeginPlay() override;
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
+	UFUNCTION(BlueprintCallable, Category = "Murim|Berth")
 	void ConfigureBerth(
 		const FString& InBerthId,
 		int32 InWaterSettingIndex,
@@ -39,7 +41,20 @@ public:
 		const FVector& InShoreAnchorAWorldCm,
 		const FVector& InShoreAnchorBWorldCm);
 
+	UFUNCTION(BlueprintCallable, Category = "Murim|Berth")
 	void AssignHullMesh(UStaticMesh* InHullMesh);
+
+	UFUNCTION(BlueprintCallable, Category = "Murim|Berth")
+	void SetExplicitSocketOverrides(
+		const FVector& InLineALocalCm,
+		const FVector& InLineBLocalCm,
+		const FVector& InRigRootLocalCm);
+
+	UFUNCTION(BlueprintCallable, Category = "Murim|Berth")
+	void ClearExplicitSocketOverrides();
+
+	UFUNCTION(BlueprintCallable, Category = "Murim|Berth")
+	void SyncSocketsFromMeshOrOverrides();
 
 	/** Updates moving hull heave/pitch/roll from deterministic MurimCore motion model (zero scene queries). */
 	void ApplyMotionPose(const FMurimMotionModel& MotionModel, double PhaseSec);
@@ -47,8 +62,24 @@ public:
 	/** Evaluates current world-space sagged mooring line point for s in [0, 1]. */
 	FVector EvaluateMooringLinePoint(bool bLineB, double S01, const FMurimMotionModel& MotionModel) const;
 
+	UFUNCTION(BlueprintCallable, Category = "Murim|Berth")
 	FVector GetLineASocketWorldLocation() const;
+
+	UFUNCTION(BlueprintCallable, Category = "Murim|Berth")
 	FVector GetLineBSocketWorldLocation() const;
+
+	UFUNCTION(BlueprintCallable, Category = "Murim|Berth")
+	FVector GetRigRootWorldLocation() const;
+
+	UFUNCTION(BlueprintCallable, Category = "Murim|Berth")
+	FVector GetLineASocketLocalLocation() const;
+
+	UFUNCTION(BlueprintCallable, Category = "Murim|Berth")
+	FVector GetLineBSocketLocalLocation() const;
+
+	UFUNCTION(BlueprintCallable, Category = "Murim|Berth")
+	FVector GetRigRootLocalLocation() const;
+
 	const FString& GetBerthId() const { return BerthId; }
 	int32 GetWaterSettingIndex() const { return WaterSettingIndex; }
 	double GetLastHeaveCm() const { return LastHeaveCm; }
@@ -58,6 +89,18 @@ public:
 	UStaticMeshComponent* GetHullMeshComponent() const { return HullMeshComponent; }
 	USceneComponent* GetHullPivot() const { return HullPivot; }
 	USceneComponent* GetRigRoot() const { return RigRoot; }
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Murim|Berth")
+	bool bUseExplicitSocketOverrides = false;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Murim|Berth", meta = (EditCondition = "bUseExplicitSocketOverrides"))
+	FVector LineALocalCm = FVector(-294.0, 0.0, 112.0);
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Murim|Berth", meta = (EditCondition = "bUseExplicitSocketOverrides"))
+	FVector LineBLocalCm = FVector(294.0, 0.0, 112.0);
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Murim|Berth", meta = (EditCondition = "bUseExplicitSocketOverrides"))
+	FVector RigRootLocalCm = FVector(0.0, 0.0, 112.0);
 
 private:
 	void RebuildStationaryEnvelope(double MaxHeaveCm);
