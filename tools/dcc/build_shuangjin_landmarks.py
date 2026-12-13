@@ -11,7 +11,7 @@ import sys
 
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 from build_shuangjin_kits import (CUBE, FLOOR, LIME, PALE, PI, STONE, TILE, WOOD,
-    Joinery, arch, bracket, divider, entrance, floor_opening, manifest, plan,
+    Joinery, arch, bent_slab, bracket, divider, entrance, floor_opening, manifest, plan,
     portal, post, rail, roof, run, stairs, wall)
 from build_shuangjin_interiors import chest, curtain, jar, table, tea
 
@@ -57,22 +57,47 @@ def crest(m, x, y, eave, ridge, timber):
             m.beam(TILE,(0,s*(y-.19),ridge-.1),(t*.28,s*(y-.02),ridge+.12),.22,.19)
 
 
-def belt(m, x, y, z, timber, radius=1.18):
+def relief_base(m, depth, span, gap):
+    """Stepped limestone courses and recessed tide panels flanking a clear sill."""
+    for s in (-1,1):
+        width = span-gap
+        mid = s*(span+gap)/2
+        for z,d,h in ((0,.84,.19),(.19,.727,.13),(.32,.59,.66),(.98,.715,.098),(1.078,.77,.067)):
+            m.box(PALE,-depth,mid,z,d,width,h)
+        m.hull(-depth,mid,0,.776,width,1.145)
+        n = max(1,round(width/2.36))
+        for i in range(n):
+            u = mid+width*((i+.5)/n-.5)
+            m.box('tide',-depth-.322,u,.377,.072,width/n-.147,.538)
+            for side in (-1,1):
+                m.box(PALE,-depth-.359,u+side*(width/n-.08)/2,.32,.096,.069,.66)
+            for z in (.327,.913):
+                m.box('key',-depth-.364,u,z,.071,width/n-.084,.059)
+
+
+def belt(m, x, y, z, timber, radius=1.18, sweep=.39):
     """Four separate lean-to runs; no invisible floor across the atrium."""
     for side in range(4):
         a,b = (x,y) if side%2==0 else (y,x)
         with m.at(z=z,angle=side*PI/2):
-            for j in range(10):
-                u,v = j*.2-1,(j+1)*.2-1
-                p = [(a-.08,u*b,.61),(a+radius,u*(b+radius),.08+.39*u**6),
-                     (a+radius,v*(b+radius),.08+.39*v**6),(a-.08,v*b,.61)]
-                m.solid(TILE,[(xx,yy,zz-.13) for xx,yy,zz in p]+p,CUBE)
-                m.beam(timber,(p[1][0],p[1][1],p[1][2]-.17),(p[2][0],p[2][1],p[2][2]-.17),.15,.19)
-            m.hull(a+radius/2,0,0,radius,2*(b+radius),.34)
+            def point(t,r):
+                return (a+radius*r,t*(b+radius*r),.08+.53*(1-r)**1.72+sweep*t**6*(.24+.76*r))
             count = round(b*8)
+            sections = []
             for j in range(count+1):
                 t = 2*j/count-1
-                m.beam(TILE,(a,t*b,.645),(a+radius+.06,t*(b+radius),.12+.39*t**6),.082,.092)
+                line = [point(t,i/5) for i in range(6)]
+                for p,q in zip(line,line[1:]):
+                    m.beam(TILE,(*p[:2],p[2]+.034),(*q[:2],q[2]+.034),.086,.086)
+                if sections:
+                    p,q = sections[-1][-1],line[-1]
+                    m.beam(timber,(*p[:2],p[2]-.17),(*q[:2],q[2]-.17),.15,.19)
+                sections.append(line)
+            for j in range(5):
+                bent_slab(m,TILE,[[(*p[:2],p[2]+dz) for p,dz in
+                                   ((line[j],0),(line[j+1],0),(line[j+1],-.13),(line[j],-.13))]
+                                  for line in sections])
+            m.hull(a+radius/2,0,0,radius,2*(b+radius),.34)
             for j in range(-2,3):
                 bracket(m,a+.15,j*b*.4,.04,timber,3)
 
@@ -143,15 +168,28 @@ def hall_shell(m, kind, dx, dy, sockets):
                         post(m,-x-2.31,j*2.96,0,pitch,WOOD,LIME)
                         bracket(m,-x-2.31,j*2.96,pitch)
                 if not i:
-                    arcade(m,-x-.55,y,0,pitch,'red' if civic or shrine else WOOD,fill,register)
+                    arcade(m,-x-.55,y,0,pitch,'red' if civic or shrine else WOOD,fill,
+                           None if civic or shrine else register)
                     if kind in ('BlackMarketDen','CanalWarehouse'):
                         with m.at(-x-.78):
                             arch(m,4.12,3.12,1.48,STONE,.56)
                     if shrine:
+                        relief_base(m,x+.72,y,1.89)
                         for s in (-1,1):
-                            m.box('key',-x-.94,s*4.86,0,.092,5.73,.48)
+                            with m.at(angle=s*PI/2):
+                                relief_base(m,y,x,.02)
         if civic or shrine or kind=='MartialHall':
-            belt(m,x,y,pitch,WOOD,1.24)
+            belt(m,x,y,pitch,'red' if shrine or civic else WOOD,1.64 if shrine else 1.24,.74 if shrine else .47)
+        if civic or shrine:
+            # Set the carved lintel proud of the arcade and pick out the
+            # stepped corbel ends under the broad lower eave.
+            with m.at(-x-.97,angle=-PI/2):
+                m.box('red',0,0,pitch-.55,2*y,.29,.174)
+                for j in range(-5,6):
+                    u = j*(y-.46)/5
+                    bracket(m,u,0,pitch-.07,WOOD,3)
+                    m.box('honey',u,-.57,pitch-.32,.232,.132,.139)
+                frieze(m,register,0,-.23,pitch-1.47,3.74,.738)
         if tea_house:
             for z in (pitch,2*pitch):
                 with m.at(-x-2.98,z=z-.09):
@@ -179,7 +217,7 @@ def hall_shell(m, kind, dx, dy, sockets):
                     u = s*(1.73+j*(y-2)/4)
                     post(m,-x-.72,u,pitch+.45,pitch-1.29,WOOD,fill,.159,hit=False)
         m.box(WOOD,0,0,top-.18,a*2-.51,b*2-.51,.18,hit=True)
-        roof(m,a,b,top,peak-.24,lift=.79)
+        roof(m,a,b,top,peak-.24,lift=1.04 if shrine else .79,lined=shrine or civic)
         crest(m,a,b,top,peak-.24,WOOD)
         if shrine:
             # Covered transverse gate between hall and tower; shared world centre.
@@ -188,18 +226,32 @@ def hall_shell(m, kind, dx, dy, sockets):
                 roof(m,1.32,2.17,3.82,4.91,lift=.26,courses=False)
 
 
+def barrel(m, span, spring, rise, depth, thickness):
+    """Elliptic intrados and extrados. Share every spring-to-crown joint.
+
+    Collision remains oriented rectangular chord boxes, not a filled arch.
+    """
+    sections = []
+    centre = []
+    for j in range(49):
+        angle = j*PI/48
+        c,s = math.cos(angle),math.sin(angle)
+        centre.append((0,span*c/2,spring+rise*s))
+        sections.append([(x*depth/2,(span/2+dr)*c,spring+(rise+dr)*s) for x,dr in
+                         ((-1,-thickness/2),(1,-thickness/2),(1,thickness/2),(-1,thickness/2))])
+    bent_slab(m,STONE,sections)
+    for p,q in zip(centre[::3],centre[3::3]):
+        m.hulls.append(list(map(m.world,m.beam_points(p,q,depth,thickness))))
+
+
 def vault(m, dx, dy):
     # The stone barrel turns across the freight bays, leaving a central lane.
     for j in range(-3,4):
         with m.at(j*2.69):
-            arch(m,dy*2-.55,3.66,2.81,STONE,.38)
+            barrel(m,dy*2-.55,3.66,2.81,.38,.34)
             for s in (-1,1):
                 m.box(STONE,0,s*(dy-.27),FLOOR,.45,.57,3.67,hit=True)
-    for i in range(16):
-        a,b = PI*i/16,PI*(i+1)/16
-        p = (0,(dy-.27)*math.cos(a),3.87+2.78*math.sin(a))
-        q = (0,(dy-.27)*math.cos(b),3.87+2.78*math.sin(b))
-        m.beam(STONE,p,q,2*dx,.18,hit=True)
+    barrel(m,2*dy-.54,3.87,2.78,2*dx,.18)
     table(m,0,3.73,FLOOR,3.36,1.05,.91,WOOD,.116)
     m.box('ledger',0,3.66,.926,.67,.48,.047)
     frieze(m,'dais',0,3.27,.39,2.95,.35)
@@ -209,9 +261,31 @@ def vault(m, dx, dy):
             if i != 1:
                 chest(m,s*(4.2+i*1.17),-4.56,.81,.97,.82,.68)
         with m.at(s*5.45,4.84,angle=PI/2):
-            arch(m,3.15,2.78,.98,STONE,.5)
+            barrel(m,3.15,2.78,.98,.5,.33)
             for t in (-1,1):
                 m.box(STONE,0,t*1.56,0,.45,.39,2.8,hit=True)
+
+
+def freight_bay(m, x, y, index):
+    """A braced, stocked rack, open on the aisle side."""
+    m.hull(x,y,FLOOR,1.55,1.19,3.25)
+    for s in (-1,1):
+        for t in (-1,1):
+            m.box(WOOD,x+s*.72,y+t*.53,FLOOR,.106,.105,3.25)
+        m.beam(WOOD,(x+s*.71,y+.51,.13),(x-s*.71,y+.51,3.16),.065,.095)
+    for i in range(4):
+        z = FLOOR+.08+i*1.01
+        m.box(WOOD,x,y,z,1.55,1.19,.098)
+        m.box('honey',x,y-.6,z+.008,1.53,.022,.076)
+        if i == 3:
+            continue
+        if (index+i)%2:
+            chest(m,x,y,z+.098,1.28,.97,.766)
+        else:
+            for k in range(3):
+                m.box('linen' if (i+k)%2 else 'blue',x,y,z+.098+k*.25,1.19,.947,.248)
+            for s in (-1,1):
+                m.box('smoked',x+s*.383,y,z+.098,.041,.96,.756)
 
 
 def hoist(m, y, pitch):
@@ -222,8 +296,7 @@ def hoist(m, y, pitch):
         m.box('smoked',s*3.94,1.275,pitch+2.14,4.17,.082,.37)
         for j in range(4):
             u = s*(1.42+j*1.57)
-            for i in range(1+(j+int(s))%3):
-                chest(m,u,y-1.74,FLOOR+i*.87,1.49,1.1,.87)
+            freight_bay(m,u,y-1.74,j)
             for k in range(3):
                 m.box('linen' if j%2 else 'blue',u,y-3,FLOOR+k*.35,1.28,.88,.35)
             m.hull(u,y-3,FLOOR,1.28,.88,1.05)
@@ -276,7 +349,8 @@ def dais(m, kind, y):
 
 
 def customs(m,y):
-    with m.at(-2.76,3.12,FLOOR):
+    # Leave the gallery lamp at (-4.4,3.1) on the visitor side.
+    with m.at(-2.14,4.27,FLOOR):
         table(m,0,0,0,4.49,1.33,1,WOOD,.124)
         frieze(m,'dais',0,-.67,.225,3.93,.61)
         m.box('ledger',-.91,0,1,.68,.49,.047)
@@ -288,12 +362,30 @@ def customs(m,y):
                 m.beam('bronze',(x,0,2.05),(x+a*.16,0,1.382),.016,.016)
             m.turned('bronze',x,0,1.32,[(.1,0),(.231,.057),(.205,.065),(.11,.024)])
     with m.at(4.37,4.57,angle=PI/2):
-        arch(m,3.63,2.82,1.39,STONE,.56)
+        barrel(m,3.63,2.82,1.39,.56,.35)
         for s in (-1,1):
             m.box(STONE,0,s*2.51,0,.59,1.52,4.43,hit=True)
     table(m,4.31,y-1.19,FLOOR,3.35,1,.86,WOOD)
     for i in range(4):
         m.box('ledger',3.25+i*.58,y-1.19,.872,.414,.423,.052)
+
+
+def valance(m,z,drop):
+    """Draped brocade; carry one continuous UV chart around the folds."""
+    pts,faces,charts = [],[],{}
+    for i in range(65):
+        u = i/64
+        x = 7.7*(u-.5)
+        sag = 4*u*(1-u)
+        y = -2.19-.23*sag+.027*math.sin(19*PI*u)
+        for dy,v in ((0,0),(.036,0),(.036,1),(0,1)):
+            pts.append((x,y+dy,z-.42-drop*sag+(.22+.22*sag)*(v-1)))
+        if i:
+            for a in range(4):
+                k,l = 4*i+a,4*i+(a+1)%4
+                faces.append((k-4,l-4,l,k))
+                charts[len(faces)-1] = [(u-1/64,0),(u-1/64,1),(u,1),(u,0)]
+    m.solid('brocade',pts,faces+[(3,2,1,0),(256,257,258,259)],charts)
 
 
 def stage(m, y, pitch):
@@ -314,11 +406,16 @@ def stage(m, y, pitch):
             curtain(m,side*3.75,-1.96,pitch+.13,1.21,pitch-.38,-side,'brocade')
         for z in (pitch,2*pitch):
             m.box('honey',0,-2.09,z-.34,8.62,.39,.38)
-            for i in range(24):
-                def swag(j):
-                    t = 2*j/24-1
-                    return (3.92*t,-2.05,z-.39-1.03*(1-t*t))
-                m.beam('brocade',swag(i),swag(i+1),.096,.38)
+            valance(m,z,.92)
+            if z > pitch:
+                valance(m,z-.46,1.53)
+            for side in (-1,1):
+                bracket(m,side*3.48,-2.13,z-.23,WOOD,3)
+                m.box('dais',side*2.68,-2.298,z-.319,1.93,.067,.303)
+            frieze(m,'dais',0,-2.24,z-.56,2.86,.54)
+        for i in range(-3,4):
+            m.box(WOOD,i*1.06,1.67,.55,.082,.19,4.4)
+        m.box('smoked',0,1.65,2.72,7.54,.24,.214)
         with m.at(0,1.96,.54,-PI/2):
             wall(m,7.54,4.71,WOOD,WOOD,bays=5)
         table(m,0,-.07,.54,2.07,1.04,.52,WOOD)
@@ -381,11 +478,22 @@ def hall_inside(m,kind,x,y,sockets):
     y -= .44
     if kind=='HarborShrine':
         y = 8.13
-    else:
+    elif kind=='MartialHall':
         divider(m,sockets[0],WOOD)
         for s in (-1,1):
             post(m,s*3,0,FLOOR,3.68,WOOD,WOOD,.151)
             bracket(m,s*3,0,3.64,WOOD,2)
+    else:
+        # Keep the manifest's working centre leaves and their exact reveal,
+        # but open both sides of the frame to the galleries and freight bays.
+        width,height,_ = sockets[0]
+        for s in (-1,1):
+            u = s*(width/2+.085)
+            m.box(WOOD,u,0,FLOOR,.17,.29,height-FLOOR,hit=True)
+            bracket(m,u,0,height+.47,WOOD,2)
+        m.box(WOOD,0,0,height,width+.56,.32,.182)
+        m.box('honey',0,0,height+.182,width+.83,.31,.171)
+        m.hull(0,0,height,width+.83,.32,.353)
     cx = 2.75 if kind=='MartialHall' else 0
     x -= cx
     with m.at(cx):
@@ -435,7 +543,12 @@ def lookout(m,sockets):
                         for t in (-1,1):
                             m.box(PALE,s*x,t*(y-.31),j*.804,.59,.68+(.35 if j%2 else 0),.769)
             if i in (1,2,3):
-                belt(m,x,y,0,WOOD,1.39)
+                belt(m,x,y,0,'red',1.76 if i==3 else 1.48,.76)
+            if i == 0:
+                for face in range(4):
+                    with m.at(angle=face*PI/2):
+                        depth,span,gap = (x,y,1.9) if face%2==0 else (y,x,.02)
+                        relief_base(m,depth,span,gap)
             # Deep limestone returns at the base, lighter timber above. Keep
             # the foot of the shaft and the two entrance sweeps unobstructed.
             for face in range(4):
@@ -444,8 +557,7 @@ def lookout(m,sockets):
                     if i < 2:
                         for s in (-1,1):
                             m.box('key',-depth-.21,s*(span+2)/2,3.71,.149,span-2,.63)
-                            if i==0:
-                                m.box(PALE,-depth-.21,s*(span+2)/2,0,.57,span-2,.48,hit=True)
+                            m.box(PALE,-depth-.206,s*(span+2)/2,3.55,.22,span-2,.134)
                     else:
                         with m.at(-depth-.61,angle=PI/2):
                             rail(m,0,0,.61,span*2+1.22,WOOD,WOOD)
@@ -456,20 +568,23 @@ def lookout(m,sockets):
                             bracket(m,-depth-.39,v,4.84,WOOD,3)
     floor_opening(m,5.67,7.99,20,(-2.73,.09,-RUN/2,1.92),PALE)
     for s in (-1,1):
-        rail(m,0,s*7.87,20,11.17,PALE,WOOD,True)
-        with m.at(s*5.53,angle=PI/2):
-            rail(m,0,0,20,15.76,PALE,WOOD,True)
+        rail(m,0,s*7.79,20,10.94,PALE,WOOD,True)
+        with m.at(s*5.47,angle=PI/2):
+            rail(m,0,0,20,15.16,PALE,WOOD,True)
     m.inside = False
     # Small offset headhouse shelters the opening, never the beacon or view.
     with m.at(-1.32,-.94,20):
         for s in (-1,1):
             for t in (-1,1):
-                post(m,s*1.57,t*3.04,0,3.48,WOOD,PALE,.124)
-                bracket(m,s*1.57,t*3.04,3.43,WOOD,2)
-            with m.at(s*1.49,0,angle=PI/2):
-                rail(m,0,0,0,5.97,WOOD,WOOD)
-        rail(m,0,3,0,3,WOOD,WOOD)
-        roof(m,2.39,3.88,3.51,4.39,lift=.4)
+                post(m,s*1.72,t*3.25,0,3.48,WOOD,PALE,.137)
+                bracket(m,s*1.72,t*3.25,3.43,WOOD,3)
+            with m.at(s*1.72,0,angle=PI/2):
+                rail(m,0,0,0,6.12,WOOD,'red')
+        rail(m,0,3.25,0,3.08,WOOD,'red')
+        m.box(WOOD,0,0,3.29,4.15,7.16,.19,hit=True)
+        for j in range(-4,5):
+            m.box('red' if abs(j)==4 else WOOD,0,j*.81,3.213,4.36,.136,.126)
+        roof(m,2.68,4.27,3.51,4.52,lift=.65,lined=True)
 
 
 def stairwell(m):

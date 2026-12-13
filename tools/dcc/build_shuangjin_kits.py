@@ -218,8 +218,9 @@ class Joinery:
         if hit:
             self.hull(*dims)
 
-    def beam(self, mat, start, end, w, h, hit=False):
-        """Rectangular rafter or stringer with a matching oriented box."""
+    @staticmethod
+    def beam_points(start, end, w, h):
+        """Rectangular rafter or oriented collision proxy in the local frame."""
         from mathutils import Vector
         p, q = Vector(start), Vector(end)
         tangent = (q-p).normalized()
@@ -227,7 +228,10 @@ class Joinery:
         if side.length < .1:
             side = Vector((0,1,0))
         up = tangent.cross(side)
-        pts = [tuple(v+side*(w*i/2)+up*(h*k/2)) for k in (-1,1) for v,i in ((p,-1),(q,-1),(q,1),(p,1))]
+        return [tuple(v+side*(w*i/2)+up*(h*k/2)) for k in (-1,1) for v,i in ((p,-1),(q,-1),(q,1),(p,1))]
+
+    def beam(self, mat, start, end, w, h, hit=False):
+        pts = self.beam_points(start,end,w,h)
         self.solid(mat, pts, CUBE)
         if hit:
             self.hulls.append(list(map(self.world, pts)))
@@ -360,7 +364,36 @@ def floor_opening(m, x, y, z, opening, mat):
             m.box(mat,(x0+x1)/2,(y0+y1)/2,z-.18,x1-x0,y1-y0,.18,hit=True)
 
 
-def roof(m, x, y, eave, peak, timber=WOOD, lift=.42, courses=True):
+def bent_slab(m, material, sections):
+    """Join CCW section rings by shared edges, with just two end caps."""
+    points = [p for row in sections for p in row]
+    faces = [(3,2,1,0),tuple(range(len(points)-4,len(points)))]
+    for k in range(0,len(points)-4,4):
+        for j in range(4):
+            a,b = k+j,k+(j+1)%4
+            faces.append((a,b,b+4,a+4))
+    m.solid(material,points,faces)
+
+
+def roof_skin(m, point, segments):
+    """Continuous tile deck and return soffit, with no internal cell walls."""
+    stride = 25
+    top = [point(i/segments,j/12) for i in range(-segments,segments+1) for j in range(-12,13)]
+    n = len(top)
+    faces = []
+    for i in range(2*segments):
+        for j in range(stride-1):
+            a = i*stride+j
+            cell = (a,a+stride,a+stride+1,a+1)
+            faces.extend((cell,tuple(k+n for k in reversed(cell))))
+    rim = [*range(0,n-stride,stride),*range(n-stride,n-1),
+           *range(n-1,stride-1,-stride),*range(stride-1,0,-1)]
+    for a,b in zip(rim,rim[1:]+rim[:1]):
+        faces.append((a,a+n,b+n,b))
+    m.solid(TILE,top+[(u,v,z-.16) for u,v,z in top],faces)
+
+
+def roof(m, x, y, eave, peak, timber=WOOD, lift=.42, courses=True, lined=False):
     """Concave purlin profile, swept verges, linked ridge and round tile noses.
 
     x/y are half extents. Each pitch step has oriented UBX cheek and centre
@@ -369,14 +402,22 @@ def roof(m, x, y, eave, peak, timber=WOOD, lift=.42, courses=True):
     def point(t, v):
         return (t*x, v*y, eave+(peak-eave-.29)*(1-abs(t))**1.64 + lift*abs(v)**6*(.36+.64*abs(t)))
     segments = 7 if x >= 2 else 3
+    if lined:
+        segments = 12 if x >= 2 else 4
+        roof_skin(m,point,segments)
     count = max(8, round(2*y/.255))
     # A narrow gate canopy has no separate walkable cheeks. A single broad
     # pitched box per segment spans it, rather than rows of little ledges.
     cover = ((0,2),) if x < 2 else ((0,1.5),(-.875,.25),(.875,.25))
+    if lined:
+        # Equal walkable lanes across the ridge, rather than two narrow
+        # slivers on the cheeks. Sample pitch separately along each lane.
+        lanes = max(1,int(2*y/2.15))
+        cover = [((2*i+1)/lanes-1,2/lanes) for i in range(lanes)]
     for sign in (-1,1):
         for i in range(segments):
             a,b = sign*i/segments, sign*(i+1)/segments
-            for j in range(12):
+            for j in range(0 if lined else 12):
                 u,v = j/6-1, (j+1)/6-1
                 top = [point(a,u),point(b,u),point(b,v),point(a,v)]
                 if sign < 0:
@@ -567,9 +608,21 @@ def shell(m, dx, dy, sockets, floors, height, district, corner=False):
     half_y = {1:5.06,2:5.36 if corner else 5.06,3:6.29,4:6.02,5:6.02,6:6.18}[district]
     with m.at(cx):
         m.box(DRY,0,0,eave-.17,2*half_x-.36,2*half_y-.45,.17,hit=True)
-        roof(m,half_x,half_y,eave,height,lift=.29)
+        roof(m,half_x,half_y,eave,height,lift=.48 if district==4 else .29,lined=district==4)
         # Gable-end closures under the swept verge. Keep the roof void sealed.
         for s in (-1,1):
+            if district == 4:
+                gable = []
+                for j in range(-12,13):
+                    t = abs(j/12)
+                    h = (height-eave-.29)*(1-t)**1.64+.48*(1-.27/half_y)**6*(.36+.64*t)
+                    gable.append([(half_x*j/12,s*(half_y-.27)+v,z) for v,z in
+                                  ((-.06,eave-.12),(.06,eave-.12),(.06,eave+h-.08),(-.06,eave+h-.08))])
+                bent_slab(m,timber,gable)
+                for j in range(-12,12):
+                    low = min(gable[j+12][2][2],gable[j+13][2][2])
+                    m.hull((j+.5)*half_x/12,s*(half_y-.27),eave-.08,half_x/12,.12,low-eave+.08)
+                continue
             for j in range(-14,14):
                 u = (j+.5)/14
                 h = (height-eave-.29)*(1-abs(u))**1.64+.12
@@ -578,7 +631,10 @@ def shell(m, dx, dy, sockets, floors, height, district, corner=False):
     if district == 4:
         for z in (pitch,2*pitch):
             with m.at(-x-.61,z=z):
-                roof(m,.56,5.98,-.25,.16,lift=.15,courses=False)
+                roof(m,.56,5.98,-.25,.16,lift=.15,courses=False,lined=True)
+                m.box('red',-.52,0,-.47,.127,11.48,.086)
+                for j in range(-3,4):
+                    bracket(m,-.06,j*1.62,-.38,WOOD,2)
 
 
 def arch(m, span, spring, rise, stone, depth=.46, hit=True):
@@ -640,7 +696,7 @@ def open_kit(m, kind):
                 m.box('paper',-1.64,v,9.15,.325,.325,.5)
                 for z in (9.09,9.65):
                     m.box('red',-1.64,v,z,.405,.405,.06)
-        roof(m,x+.45,y+.37,eave,peak)
+        roof(m,x+.45,y+.37,eave,peak,lined=gallery)
 
 
 def kits():
@@ -726,7 +782,12 @@ def render(m, obj, family, samples):
         bounce.rotation_euler = (Vector(target)*100-bounce.location).to_track_quat('-Z','Y').to_euler()
     views = [(eye,target),((-1.32*scale,-1.13*scale,1.24*scale),(0,0,h*.44)),
              ((.66*scale,-.85*scale,1.96*scale),(0,0,h*.38)),((0,-2*scale,h/2),(0,0,h/2))]
+    if m.stem.endswith('SignalTower_Ext'):
+        views.append(((3.74,-5.63,21.75),(-1.32,-.94,22.12)))
+    if m.stem.endswith('HarborShrine_Ext'):
+        views.append(((-10.42,-3.73,1.75),(-5.46,-3.6,1.46)))
     for i,(p,q) in enumerate(views):
+        camera.data.type = 'PERSP'
         camera.location = Vector(p)*100
         camera.rotation_euler = (Vector(q)-Vector(p)).to_track_quat('-Z','Y').to_euler()
         camera.data.lens = (17 if interior else 29) if i==0 and not prop else 33
@@ -881,13 +942,15 @@ def run(family, factory):
     parser = argparse.ArgumentParser()
     parser.add_argument('-NoProfile','-NonInteractive',action='store_true',help=argparse.SUPPRESS)
     parser.add_argument('--preview',action='store_true')
-    parser.add_argument('--only',default='')
+    parser.add_argument('--only',nargs='+',default=[''])
     parser.add_argument('--samples',type=int,default=4)
     args = parser.parse_args(sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else [])
+    from build_shuangjin_world_infra import stable_fbx_metadata
     for m in factory():
-        if args.only not in m.stem:
+        if not any(key in m.stem for key in args.only):
             continue
-        obj = m.export(family)
+        with stable_fbx_metadata():
+            obj = m.export(family)
         if args.preview:
             render(m,obj,family,args.samples)
 
