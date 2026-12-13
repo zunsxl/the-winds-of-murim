@@ -21,6 +21,8 @@
 #include "NiagaraComponent.h"
 #include "NiagaraDataInterfaceArrayFunctionLibrary.h"
 #include "Settings/MurimUserSettings.h"
+#include "World/MurimBerthActor.h"
+#include "World/MurimCityFallbackDataActor.h"
 #include "World/MurimDoorRegistrySubsystem.h"
 #include "World/MurimInteriorShelterVolume.h"
 
@@ -600,18 +602,26 @@ void UMurimTimeWeatherSubsystem::Initialize(FSubsystemCollectionBase& Collection
 	UMurimConfigFileLoader::LoadWeatherConfig(WeatherConfig);
 	UMurimConfigFileLoader::LoadShuangjinDistrictsConfig(DistrictsConfig);
 	UMurimConfigFileLoader::LoadShuangjinBoundsConfig(BoundsConfig);
-	UMurimConfigFileLoader::LoadShuangjinBuildingsConfig(BuildingShelters, ShelterBoundsMinMaxCm);
+	UMurimConfigFileLoader::LoadShuangjinMotionConfig(MotionConfig);
+	bLoadedBuildingsFromDisk =
+	    UMurimConfigFileLoader::LoadShuangjinBuildingsConfig(BuildingShelters, ShelterBoundsMinMaxCm);
 	BuildShelterRoofBoxesArray();
 
 	ActiveWorldSeed = WeatherConfig.DefaultWorldSeed;
 	ClockModel.Configure(ClockConfig);
 	WeatherModel.Configure(WeatherConfig, ActiveWorldSeed);
 	DistrictModel.Configure(DistrictsConfig);
+	MotionModel.Configure(MotionConfig);
 
 	const FString PackageName = FPackageName::ObjectPathToPackageName(FString(MurimAssetPaths::MpcWorldState));
 	if (FPackageName::DoesPackageExist(PackageName))
 	{
 		CachedMpcAsset = LoadObject<UMaterialParameterCollection>(nullptr, MurimAssetPaths::MpcWorldState);
+	}
+	const FString MotionMpcPkg = FPackageName::ObjectPathToPackageName(FString(MurimAssetPaths::MpcSJMotion));
+	if (FPackageName::DoesPackageExist(MotionMpcPkg))
+	{
+		CachedSJMotionMpcAsset = LoadObject<UMaterialParameterCollection>(nullptr, MurimAssetPaths::MpcSJMotion);
 	}
 
 	FocusDeactivatedHandle = FCoreDelegates::ApplicationWillDeactivateDelegate.AddUObject(
@@ -629,15 +639,61 @@ void UMurimTimeWeatherSubsystem::Initialize(FSubsystemCollectionBase& Collection
 void UMurimTimeWeatherSubsystem::BuildShelterRoofBoxesArray()
 {
 	ShelterRoofBoxArray.Reset();
-	ShelterRoofBoxArray.SetNumZeroed(MurimConfigLimits::ShelterRoofBoxFloat4Count);
-	const int32 Count = FMath::Min(BuildingShelters.Num(), MurimConfigLimits::ExpectedStandingBuildingBoxes);
-	for (int32 Idx = 0; Idx < Count; ++Idx)
+	ShelterGrid.Reset();
+
+	if (BuildingShelters.IsEmpty())
 	{
-		const FMurimBuildingShelterSpec& B = BuildingShelters[Idx];
-		ShelterRoofBoxArray[Idx * 2] = FVector4f(B.MinXCm, B.MinYCm, B.MaxXCm, B.MaxYCm);
-		ShelterRoofBoxArray[Idx * 2 + 1] = FVector4f(B.FloorZCm, B.RoofZCm, 0.0f, 0.0f);
+		return;
+	}
+
+	TArray<FMurimBuildingShelterSpec> SortedShelters = BuildingShelters;
+	SortedShelters.Sort([](const FMurimBuildingShelterSpec& A, const FMurimBuildingShelterSpec& B)
+	{
+		return A.Id < B.Id;
+	});
+
+	TArray<FMurimCoverBox> CoverBoxes;
+	CoverBoxes.Reserve(FMath::Min(SortedShelters.Num(), MurimConfigLimits::MaxCoverBoxes));
+	for (const FMurimBuildingShelterSpec& B : SortedShelters)
+	{
+		if (CoverBoxes.Num() >= MurimConfigLimits::MaxCoverBoxes)
+		{
+			break;
+		}
+		CoverBoxes.Add(FMurimCoverBox{
+		    static_cast<double>(B.MinXCm), static_cast<double>(B.MinYCm), static_cast<double>(B.FloorZCm),
+		    static_cast<double>(B.MaxXCm), static_cast<double>(B.MaxYCm), static_cast<double>(B.RoofZCm)});
+	}
+
+	FString GridError;
+	if (!ShelterGrid.Build(CoverBoxes, GridError))
+	{
+		UE_LOG(LogMurimGame, Warning, TEXT("ShelterGrid build rejected: %s"), *GridError);
+		return;
+	}
+
+	ShelterRoofBoxArray.SetNumZeroed(CoverBoxes.Num() * 2);
+	for (int32 Idx = 0; Idx < CoverBoxes.Num(); ++Idx)
+	{
+		const FMurimCoverBox& B = CoverBoxes[Idx];
+		ShelterRoofBoxArray[Idx * 2] = FVector4f(
+		    static_cast<float>(B.MinXCm), static_cast<float>(B.MinYCm),
+		    static_cast<float>(B.MaxXCm), static_cast<float>(B.MaxYCm));
+		ShelterRoofBoxArray[Idx * 2 + 1] = FVector4f(
+		    static_cast<float>(B.FloorZCm), static_cast<float>(B.RoofZCm), 0.0f, 0.0f);
 	}
 }
+
+#if !UE_BUILD_SHIPPING
+bool UMurimTimeWeatherSubsystem::ReloadShelterDataFromPathForTest(const FString& OverrideFullPath)
+{
+	BuildingShelters.Reset();
+	bLoadedBuildingsFromDisk = UMurimConfigFileLoader::LoadShuangjinBuildingsConfig(
+	    BuildingShelters, ShelterBoundsMinMaxCm, OverrideFullPath);
+	BuildShelterRoofBoxesArray();
+	return CanActivateCityShelterGrid();
+}
+#endif
 
 void UMurimTimeWeatherSubsystem::ResetCachedSceneBindings(bool bResetDirtyCounter)
 {
@@ -652,6 +708,7 @@ void UMurimTimeWeatherSubsystem::ResetCachedSceneBindings(bool bResetDirtyCounte
 	CachedLocalFogVolumes.Reset();
 	CachedUrbanLights.Reset();
 	CachedLowTierFillLights.Reset();
+	CachedBerths.Reset();
 	ActiveShadowCastingUrbanLights = 0;
 	CachedLocalFogState = FLocalFogCacheState{};
 	if (bResetDirtyCounter)
@@ -704,11 +761,27 @@ void UMurimTimeWeatherSubsystem::ResolveWorldBindings()
 		CachedMpcInstance = World->GetParameterCollectionInstance(CachedMpcAsset);
 		bHasPushedMpcSnapshot = false;
 	}
+	if (CachedSJMotionMpcAsset)
+	{
+		CachedSJMotionMpcInstance = World->GetParameterCollectionInstance(CachedSJMotionMpcAsset);
+	}
 	bOutputsUpToDate = false;
 	ResetCachedSceneBindings(false);
 
 	for (TActorIterator<AActor> It(World); It; ++It)
 	{
+		if (AMurimBerthActor* Berth = Cast<AMurimBerthActor>(*It))
+		{
+			CachedBerths.AddUnique(Berth);
+		}
+		else if (!bLoadedBuildingsFromDisk || !ShelterGrid.IsValidCompleteGrid())
+		{
+			if (const AMurimCityFallbackDataActor* FallbackActor = Cast<AMurimCityFallbackDataActor>(*It))
+			{
+				FallbackActor->ExtractBuildingShelters(BuildingShelters);
+				BuildShelterRoofBoxesArray();
+			}
+		}
 		BindWorldActor(*It);
 	}
 
@@ -830,12 +903,20 @@ void UMurimTimeWeatherSubsystem::BindWorldActor(AActor* Actor)
 
 void UMurimTimeWeatherSubsystem::PushShelterRoofBoxesToVfx(UNiagaraComponent* Comp) const
 {
-	if (!Comp || ShelterRoofBoxArray.Num() != MurimConfigLimits::ShelterRoofBoxFloat4Count)
+	if (!Comp)
+	{
+		return;
+	}
+	if (!ShelterGrid.IsValidCompleteGrid() || ShelterRoofBoxArray.IsEmpty())
 	{
 		return;
 	}
 	UNiagaraDataInterfaceArrayFunctionLibrary::SetNiagaraArrayVector4(
 	    Comp, MurimNiagaraParams::ShelterRoofBoxes, MakeArrayView(ShelterRoofBoxArray));
+	UNiagaraDataInterfaceArrayFunctionLibrary::SetNiagaraArrayInt32(
+	    Comp, MurimNiagaraParams::ShelterCells, ShelterGrid.GetCells());
+	UNiagaraDataInterfaceArrayFunctionLibrary::SetNiagaraArrayInt32(
+	    Comp, MurimNiagaraParams::ShelterIndices, ShelterGrid.GetIndices());
 }
 
 void UMurimTimeWeatherSubsystem::Tick(float DeltaTime)
@@ -861,13 +942,34 @@ void UMurimTimeWeatherSubsystem::Tick(float DeltaTime)
 	UpdateCameraShelterAndDistrict();
 
 	const uint64 TicksAdvanced = ClockModel.Step(static_cast<double>(DeltaTime));
+	if (TicksAdvanced > 0 || !bOutputsUpToDate)
+	{
+		WeatherModel.Update(ClockModel, TicksAdvanced);
+	}
+
+	const FMurimWorldEnvironmentSnapshot& EnvSnap = WeatherModel.GetSnapshot();
+	const bool bRainAllowed = ClockModel.GetSeason() != EMurimSeason::Winter;
+	MotionModel.StepLive(
+	    static_cast<int64>(ClockModel.GetTotalTicks()),
+	    ClockModel.GetSubTickAlpha(),
+	    static_cast<double>(DeltaTime),
+	    EnvSnap.RainIntensity,
+	    EnvSnap.WindGustStrength,
+	    bRainAllowed,
+	    ClockModel.IsPaused());
+
+	if (!ClockModel.IsPaused())
+	{
+		StepRegisteredBerths();
+		PushMotionSnapshotToMpc();
+	}
+
 	if (TicksAdvanced == 0 && bOutputsUpToDate)
 	{
 		UpdateFrustumTrackedVfxLocations();
 		return;
 	}
 
-	WeatherModel.Update(ClockModel, TicksAdvanced);
 	RefreshSnapshotsAndOutputs();
 
 	if (TicksAdvanced > 0)
@@ -889,6 +991,7 @@ void UMurimTimeWeatherSubsystem::EnterTitleScreen()
 	ClockModel.ConfigureForTitleScreen();
 	WeatherModel.ConfigureForTitleScreen(ClockModel);
 	DistrictModel.ResetToSessionStart();
+	MotionModel.Reset();
 	ActiveDistrict = DistrictModel.GetCurrentDistrict();
 	LastCameraShelterAlpha = 0.0f;
 	RefreshSnapshotsAndOutputs();
@@ -917,6 +1020,7 @@ void UMurimTimeWeatherSubsystem::StartNewSession(uint64 WorldSeedOverride)
 	ClockModel.ResetToSessionStart();
 	WeatherModel.ResetToSessionStart(ActiveWorldSeed, ClockModel.GetNormalizedTimeOfDay());
 	DistrictModel.ResetToSessionStart();
+	MotionModel.Reset();
 	ActiveDistrict = DistrictModel.GetCurrentDistrict();
 	LastCameraShelterAlpha = 0.0f;
 	RefreshSnapshotsAndOutputs();
@@ -960,6 +1064,13 @@ void UMurimTimeWeatherSubsystem::ExecutePassTime(EMurimPassTimePreset Preset, in
 	}
 	const uint64 DeltaTicks = ClockModel.ComputePassTimeDeltaTicks(Preset, CustomHours);
 	WeatherModel.AdvanceForPassTime(ClockModel, DeltaTicks);
+	const FMurimWorldEnvironmentSnapshot& DestSnap = WeatherModel.GetSnapshot();
+	MotionModel.OnPassTimeSkip(
+	    static_cast<int64>(ClockModel.GetTotalTicks()),
+	    DestSnap.RainIntensity,
+	    DestSnap.WindGustStrength,
+	    ClockModel.GetSeason() != EMurimSeason::Winter);
+	StepRegisteredBerths();
 	RefreshSnapshotsAndOutputs();
 	DeactivateInactiveWeatherVfx();
 	TimeWeatherChangedDelegate.Broadcast();
@@ -1112,6 +1223,7 @@ void UMurimTimeWeatherSubsystem::RefreshSnapshotsAndOutputs()
 	UpdateCameraShelterAndDistrict();
 	BuildMpcSnapshot();
 	PushSnapshotToMpc();
+	PushMotionSnapshotToMpc();
 	UpdateLightingAndVfx();
 	bOutputsUpToDate = true;
 }
@@ -1143,7 +1255,9 @@ void UMurimTimeWeatherSubsystem::BuildMpcSnapshot()
 	CachedMpcSnapshot.BlossomPetalWeight = static_cast<float>(S.BlossomPetalWeight);
 	CachedMpcSnapshot.SunlitMoteWeight = static_cast<float>(S.SunlitMoteWeight);
 	CachedMpcSnapshot.FireflyWeight = static_cast<float>(S.FireflyWeight);
-	CachedMpcSnapshot.WindGustStrength = static_cast<float>(S.WindGustStrength);
+	CachedMpcSnapshot.WindGustStrength = IsShuangjinCityWorld()
+	    ? static_cast<float>(MotionModel.GetSnapshot().Gust012[2])
+	    : static_cast<float>(S.WindGustStrength);
 	CachedMpcSnapshot.UrbanLightWeight = static_cast<float>(S.UrbanLightWeight);
 
 	CachedMpcSnapshot.WindDirection =
@@ -1231,9 +1345,131 @@ void UMurimTimeWeatherSubsystem::UnregisterShelterVolume(AMurimInteriorShelterVo
 	                               { return !Ptr.IsValid() || Ptr.Get() == Volume; });
 }
 
+void UMurimTimeWeatherSubsystem::RegisterBerthActor(AMurimBerthActor* Berth)
+{
+	if (Berth)
+	{
+		CachedBerths.AddUnique(Berth);
+	}
+}
+
+void UMurimTimeWeatherSubsystem::UnregisterBerthActor(AMurimBerthActor* Berth)
+{
+	if (Berth)
+	{
+		CachedBerths.RemoveAll(
+		    [Berth](const TWeakObjectPtr<AMurimBerthActor>& Ptr) { return !Ptr.IsValid() || Ptr.Get() == Berth; });
+	}
+}
+
+bool UMurimTimeWeatherSubsystem::IsShuangjinCityWorld() const
+{
+#if !UE_BUILD_SHIPPING
+	if (ForcedShuangjinCityMode.IsSet())
+	{
+		return ForcedShuangjinCityMode.GetValue();
+	}
+#endif
+	if (const UWorld* World = GetWorld())
+	{
+		const FString MapName = World->GetMapName();
+		if (MapName.Contains(TEXT("L_Shuangjin"), ESearchCase::IgnoreCase))
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
+#if !UE_BUILD_SHIPPING
+void UMurimTimeWeatherSubsystem::SetForceShuangjinCityModeForTest(TOptional<bool> bForceCityMode)
+{
+	ForcedShuangjinCityMode = bForceCityMode;
+	RefreshSnapshotsAndOutputs();
+}
+
+bool UMurimTimeWeatherSubsystem::RebuildShelterGridFromShelters(const TArray<FMurimBuildingShelterSpec>& InShelters)
+{
+	BuildingShelters = InShelters;
+	BuildShelterRoofBoxesArray();
+	for (int32 Idx = 0; Idx < VfxSlotCount; ++Idx)
+	{
+		if (UNiagaraComponent* Comp = CachedVfxComps[Idx].Get())
+		{
+			PushShelterRoofBoxesToVfx(Comp);
+		}
+	}
+	return ShelterGrid.IsValidCompleteGrid();
+}
+#endif
+
+void UMurimTimeWeatherSubsystem::PushMotionSnapshotToMpc()
+{
+	UMaterialParameterCollectionInstance* Mpc = CachedSJMotionMpcInstance;
+	if (!Mpc)
+	{
+		return;
+	}
+	const FMurimMotionSnapshot& MS = MotionModel.GetSnapshot();
+	const FMurimMotionConfig& MC = MotionModel.GetConfig();
+	Mpc->SetScalarParameterValue(MurimSJMotionMpcParams::PhaseSec, static_cast<float>(MS.PhaseSec));
+	Mpc->SetScalarParameterValue(MurimSJMotionMpcParams::Runoff01, static_cast<float>(MS.Runoff01));
+	Mpc->SetVectorParameterValue(
+	    MurimSJMotionMpcParams::Gust012,
+	    FLinearColor(static_cast<float>(MS.Gust012[0]), static_cast<float>(MS.Gust012[1]),
+	                 static_cast<float>(MS.Gust012[2]), 0.0f));
+	Mpc->SetVectorParameterValue(
+	    MurimSJMotionMpcParams::WaveParams,
+	    FLinearColor(static_cast<float>(MC.WavePeriodsSec[0]), static_cast<float>(MC.WavePeriodsSec[1]),
+	                 static_cast<float>(MC.WaveWeights[0]), static_cast<float>(MC.WaveWeights[1])));
+	Mpc->SetVectorParameterValue(
+	    MurimSJMotionMpcParams::Speed0,
+	    FLinearColor(static_cast<float>(MC.SpeedCmSec[0]), static_cast<float>(MC.SpeedCmSec[1]),
+	                 static_cast<float>(MC.SpeedCmSec[2]), static_cast<float>(MC.SpeedCmSec[3])));
+	Mpc->SetVectorParameterValue(
+	    MurimSJMotionMpcParams::Speed1,
+	    FLinearColor(static_cast<float>(MC.SpeedCmSec[4]), static_cast<float>(MC.SpeedCmSec[5]), 0.0f, 0.0f));
+	Mpc->SetVectorParameterValue(
+	    MurimSJMotionMpcParams::Amp0,
+	    FLinearColor(static_cast<float>(MC.AmplitudeCm[0]), static_cast<float>(MC.AmplitudeCm[1]),
+	                 static_cast<float>(MC.AmplitudeCm[2]), static_cast<float>(MC.AmplitudeCm[3])));
+	Mpc->SetVectorParameterValue(
+	    MurimSJMotionMpcParams::Amp1,
+	    FLinearColor(static_cast<float>(MC.AmplitudeCm[4]), static_cast<float>(MC.AmplitudeCm[5]), 0.0f, 0.0f));
+}
+
+void UMurimTimeWeatherSubsystem::StepRegisteredBerths()
+{
+	if (CachedBerths.IsEmpty())
+	{
+		return;
+	}
+	const double PhaseSec = MotionModel.GetSnapshot().PhaseSec;
+	bool bHasStale = false;
+	for (const TWeakObjectPtr<AMurimBerthActor>& WeakBerth : CachedBerths)
+	{
+		if (AMurimBerthActor* Berth = WeakBerth.Get())
+		{
+			Berth->ApplyMotionPose(MotionModel, PhaseSec);
+		}
+		else
+		{
+			bHasStale = true;
+		}
+	}
+	if (bHasStale)
+	{
+		CachedBerths.RemoveAll([](const TWeakObjectPtr<AMurimBerthActor>& Ptr) { return !Ptr.IsValid(); });
+	}
+}
+
 float UMurimTimeWeatherSubsystem::EvaluateCachedShelterSuppression(const FVector& WorldPointCm)
 {
 	float MaxSuppression = 0.0f;
+	if (ShelterGrid.IsPointSheltered(WorldPointCm.X, WorldPointCm.Y, WorldPointCm.Z))
+	{
+		MaxSuppression = 1.0f;
+	}
 	bool bHasStale = false;
 	for (const TWeakObjectPtr<AMurimInteriorShelterVolume>& WeakVol : CachedShelterVolumes)
 	{

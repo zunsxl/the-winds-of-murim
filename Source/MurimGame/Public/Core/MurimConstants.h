@@ -13,13 +13,20 @@ namespace MurimConfigLimits
 	inline constexpr double MaxVfxVisualSpeed = 2.5;
 	inline constexpr int32 MaxShadowCastingUrbanLights = 32;
 	inline constexpr int32 MaxLowTierInteriorFillLights = 24;
-	inline constexpr int32 ExpectedStandingBuildingBoxes = 45;
-	inline constexpr int32 ShelterRoofBoxFloat4Count = 90;
+	inline constexpr int32 ExpectedStandingBuildings = 240;
+	inline constexpr int32 ExpectedBerths = 84;
+	inline constexpr int32 ExpectedScenes = 72;
+	inline constexpr int32 MaxCoverBoxes = 4096;
+	inline constexpr int32 ShelterGridCols = 64;
+	inline constexpr int32 ShelterGridRows = 72;
+	inline constexpr int32 ShelterGridPrefixCount = 4609;
+	inline constexpr int32 ShelterGridMaxCandidatesPerCell = 32;
 }
 
 namespace MurimAssetPaths
 {
 	inline constexpr const TCHAR* MpcWorldState = TEXT("/Game/Core/MPC_MurimWorldState.MPC_MurimWorldState");
+	inline constexpr const TCHAR* MpcSJMotion = TEXT("/Game/Core/MPC_SJMotion.MPC_SJMotion");
 	inline constexpr const TCHAR* HomeValleyMap = TEXT("/Game/Maps/L_HomeValley");
 	inline constexpr const TCHAR* ShuangjinMap = TEXT("/Game/Maps/L_Shuangjin");
 	inline constexpr const TCHAR* ValleyMistVfx = TEXT("/Game/VFX/NS_ValleyMist.NS_ValleyMist");
@@ -32,6 +39,14 @@ namespace MurimAssetPaths
 	inline constexpr const TCHAR* WindGustVfx = TEXT("/Game/VFX/NS_WindGustStreaks.NS_WindGustStreaks");
 	inline constexpr const TCHAR* HearthFlameVfx = TEXT("/Game/VFX/NS_HearthFlame.NS_HearthFlame");
 	inline constexpr const TCHAR* BeaconFlameVfx = TEXT("/Game/VFX/NS_BeaconFlame.NS_BeaconFlame");
+	inline constexpr const TCHAR* SJFloatersVfx = TEXT("/Game/Environment/Shuangjin/Motion/NS_SJ_Floaters.NS_SJ_Floaters");
+	inline constexpr const TCHAR* SJChimneyVfx = TEXT("/Game/Environment/Shuangjin/Motion/NS_SJ_Chimney.NS_SJ_Chimney");
+	inline constexpr const TCHAR* SJCookingVfx = TEXT("/Game/Environment/Shuangjin/Motion/NS_SJ_Cooking.NS_SJ_Cooking");
+	inline constexpr const TCHAR* SJIncenseVfx = TEXT("/Game/Environment/Shuangjin/Motion/NS_SJ_Incense.NS_SJ_Incense");
+	inline constexpr const TCHAR* SJDustVfx = TEXT("/Game/Environment/Shuangjin/Motion/NS_SJ_Dust.NS_SJ_Dust");
+	inline constexpr const TCHAR* SJDripVfx = TEXT("/Game/Environment/Shuangjin/Motion/NS_SJ_Drip.NS_SJ_Drip");
+	inline constexpr const TCHAR* SJDrainVfx = TEXT("/Game/Environment/Shuangjin/Motion/NS_SJ_Drain.NS_SJ_Drain");
+	inline constexpr const TCHAR* SJSplashVfx = TEXT("/Game/Environment/Shuangjin/Motion/NS_SJ_Splash.NS_SJ_Splash");
 	inline constexpr const TCHAR* FoliageDeciduousMi =
 	    TEXT("/Game/Environment/Assets/Foliage/MI_Foliage_Deciduous.MI_Foliage_Deciduous");
 	inline constexpr const TCHAR* FoliageWillowMi =
@@ -49,6 +64,7 @@ namespace MurimDataFiles
 	inline constexpr const TCHAR* ShuangjinDistricts = TEXT("ShuangjinDistricts.json");
 	inline constexpr const TCHAR* ShuangjinBuildings = TEXT("ShuangjinBuildings.json");
 	inline constexpr const TCHAR* ShuangjinDoors = TEXT("ShuangjinDoors.json");
+	inline constexpr const TCHAR* ShuangjinMotion = TEXT("ShuangjinMotion.json");
 	inline constexpr const TCHAR* UiThemeConfig = TEXT("UIThemeConfig.json");
 }
 
@@ -90,12 +106,28 @@ namespace MurimMpcParams
 	inline const FName ShelterBoundsMinMax(TEXT("ShelterBoundsMinMax"));
 }
 
+namespace MurimSJMotionMpcParams
+{
+	inline const FName PhaseSec(TEXT("PhaseSec"));
+	inline const FName Runoff01(TEXT("Runoff01"));
+	inline const FName Gust012(TEXT("Gust012"));
+	inline const FName WaveParams(TEXT("WaveParams"));
+	inline const FName Speed0(TEXT("Speed0"));
+	inline const FName Speed1(TEXT("Speed1"));
+	inline const FName Amp0(TEXT("Amp0"));
+	inline const FName Amp1(TEXT("Amp1"));
+}
+
 namespace MurimNiagaraParams
 {
 	inline const FName SpawnRateScale(TEXT("User.SpawnRateScale"));
 	inline const FName WindVector(TEXT("User.WindVector"));
 	inline const FName SimulationSpeed(TEXT("User.SimulationSpeed"));
 	inline const FName ShelterRoofBoxes(TEXT("User.ShelterRoofBoxes"));
+	inline const FName ShelterCells(TEXT("User.ShelterCells"));
+	inline const FName ShelterIndices(TEXT("User.ShelterIndices"));
+	inline const FName SourceCenter(TEXT("User.SourceCenter"));
+	inline const FName SourceExtent(TEXT("User.SourceExtent"));
 	inline const FName UrbanLightWeight(TEXT("User.UrbanLightWeight"));
 }
 
@@ -118,6 +150,8 @@ namespace MurimSceneTags
 	inline const FName CanopyShafts(TEXT("MurimCanopyShafts"));
 	inline const FName UrbanLight(TEXT("MurimUrbanLight"));
 	inline const FName LowTierInteriorFill(TEXT("MurimLowTierInteriorFill"));
+	inline const FName Berth(TEXT("MurimBerth"));
+	inline const FName DoorLeaf(TEXT("MurimDoorLeaf"));
 }
 
 namespace MurimInputConstants

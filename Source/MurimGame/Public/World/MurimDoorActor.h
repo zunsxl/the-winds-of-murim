@@ -53,7 +53,7 @@ private:
 	void ResolveVariantFromMetadata();
 	void ConfigureGeometryLayout();
 	void ApplyLeafTransforms();
-	void TryNudgeCameraClearOnClose(AMurimGhostCamera* ActiveCamera, double DoorNudgeMarginCm);
+	bool TryNudgeCameraClearOnClose(AMurimGhostCamera* ActiveCamera, double DoorNudgeMarginCm);
 
 	UPROPERTY(VisibleAnywhere, Category = "Murim|Door")
 	TObjectPtr<USceneComponent> DoorRoot = nullptr;

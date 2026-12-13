@@ -340,9 +340,13 @@ void AMurimDoorActor::StepDoor(float DeltaSeconds, bool bPaused, AMurimGhostCame
 		return;
 	}
 
-	if (DoorModel.GetTargetState() == EMurimDoorTargetState::Closed && ActiveCamera && !bNudgeAttemptedThisClose)
+	if (DoorModel.GetTargetState() == EMurimDoorTargetState::Closed && ActiveCamera)
 	{
-		TryNudgeCameraClearOnClose(ActiveCamera, DoorNudgeMarginCm);
+		if (!TryNudgeCameraClearOnClose(ActiveCamera, DoorNudgeMarginCm))
+		{
+			// Obstructed: hold door progress and retry next tick rather than committing overlap (§2.3).
+			return;
+		}
 	}
 
 	DoorModel.Step(DeltaSeconds, false);
@@ -380,11 +384,11 @@ void AMurimDoorActor::ApplyLeafTransforms()
 	}
 }
 
-void AMurimDoorActor::TryNudgeCameraClearOnClose(AMurimGhostCamera* ActiveCamera, double DoorNudgeMarginCm)
+bool AMurimDoorActor::TryNudgeCameraClearOnClose(AMurimGhostCamera* ActiveCamera, double DoorNudgeMarginCm)
 {
 	if (!ActiveCamera || !ClearanceZone)
 	{
-		return;
+		return true;
 	}
 
 	const FVector CamPos = ActiveCamera->GetActorLocation();
@@ -394,20 +398,44 @@ void AMurimDoorActor::TryNudgeCameraClearOnClose(AMurimGhostCamera* ActiveCamera
 	const double SphereRadiusCm = ActiveCamera->GetCameraConfig().CollisionSphereRadiusCm;
 	const double PadY = SphereRadiusCm + DoorNudgeMarginCm;
 
-	// Threshold corridor slab around the closed door plane (Local Y within +/- PadY)
-	const bool bInsideSpanX = FMath::Abs(LocalCam.X) <= (HalfExtent.X + SphereRadiusCm);
-	const bool bInsideSlabY = FMath::Abs(LocalCam.Y) < PadY;
-	const bool bInsideHeightZ = FMath::Abs(LocalCam.Z) <= (HalfExtent.Z + SphereRadiusCm);
-	if (!bInsideSpanX || !bInsideSlabY || !bInsideHeightZ)
+	// Compute remaining swept leaf extent along local Y for hinged arcs vs sliding tracks (§2.3).
+	const bool bPaired =
+	    (DoorVariant == EMurimDoorVariant::DoubleHinged || DoorVariant == EMurimDoorVariant::CourtyardGate);
+	const int32 VariantIdx = FMath::Clamp(static_cast<int32>(DoorVariant), 0, 3);
+	const double SpanCm = ClearOpeningCm > 0.0 ? ClearOpeningCm : DoorConfig.Variants[VariantIdx].ClearWidthCm;
+	const double LeafLenCm = bPaired ? (SpanCm * 0.5) : SpanCm;
+	double SweptMinY = -PadY;
+	double SweptMaxY = PadY;
+	if (DoorVariant != EMurimDoorVariant::SlidingLattice)
 	{
-		return;
+		const double CurYawRad = FMath::DegreesToRadians(FMath::Abs(DoorModel.GetCurrentYawOffsetDeg()));
+		const double SweptDepthY = LeafLenCm * FMath::Sin(FMath::Min(CurYawRad, PI * 0.5));
+		if (HingeSign >= 0)
+		{
+			SweptMaxY = FMath::Max(PadY, SweptDepthY + PadY);
+		}
+		else
+		{
+			SweptMinY = FMath::Min(-PadY, -(SweptDepthY + PadY));
+		}
+	}
+
+	const bool bInsideSpanX = FMath::Abs(LocalCam.X) <= (HalfExtent.X + SphereRadiusCm);
+	const bool bInsideSweptY = (LocalCam.Y > SweptMinY && LocalCam.Y < SweptMaxY);
+	const bool bInsideHeightZ = FMath::Abs(LocalCam.Z) <= (HalfExtent.Z + SphereRadiusCm);
+	if (!bInsideSpanX || !bInsideSweptY || !bInsideHeightZ)
+	{
+		return true;
 	}
 
 	bNudgeAttemptedThisClose = true;
-	const double PushDirSign = (LocalCam.Y >= 0.0) ? 1.0 : -1.0;
+	const double DistToPos = SweptMaxY - LocalCam.Y;
+	const double DistToNeg = LocalCam.Y - SweptMinY;
+	// Push toward nearer clear side; tie breaks to local +Y (§2.3).
+	const double PushDirSign = (DistToPos <= DistToNeg) ? 1.0 : -1.0;
 	const FVector DoorForwardOutY = ZoneXform.GetUnitAxis(EAxis::Y) * PushDirSign;
 	const FVector DoorLateralX = ZoneXform.GetUnitAxis(EAxis::X);
-	const double NeededDistance = (PadY - FMath::Abs(LocalCam.Y)) + 2.0;
+	const double NeededDistance = ((PushDirSign > 0.0) ? DistToPos : DistToNeg) + 2.0;
 
 	// Ignore our own closing leaves while sweeping the camera clear of the threshold; walls/frames still block.
 	UPrimitiveComponent* LeafPrimitives[] = {
@@ -422,7 +450,7 @@ void AMurimDoorActor::TryNudgeCameraClearOnClose(AMurimGhostCamera* ActiveCamera
 		}
 	}
 
-	ActiveCamera->NudgeClearOfClosingDoor(DoorForwardOutY, DoorLateralX, NeededDistance);
+	const bool bCleared = ActiveCamera->NudgeClearOfClosingDoor(DoorForwardOutY, DoorLateralX, NeededDistance);
 
 	for (int32 Idx = 0; Idx < UE_ARRAY_COUNT(LeafPrimitives); ++Idx)
 	{
@@ -431,4 +459,5 @@ void AMurimDoorActor::TryNudgeCameraClearOnClose(AMurimGhostCamera* ActiveCamera
 			LeafPrimitives[Idx]->SetCollisionResponseToChannel(ECC_MurimGhostCamera, PrevResponses[Idx]);
 		}
 	}
+	return bCleared;
 }

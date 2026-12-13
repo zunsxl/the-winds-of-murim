@@ -85,6 +85,15 @@ struct MURIMGAME_API FMurimBuildingShelterSpec
 	float RoofZCm = 0.0f;
 };
 
+/** Baked air return link loaded from v2 SJ_Links_*.json or cooked fallback (§2.3 Home routing). */
+struct MURIMGAME_API FMurimAirLinkSpec
+{
+	FString Id;
+	FString FromNode;
+	FString ToNode;
+	TArray<FVector> PointsCm;
+};
+
 /** Working door placement entry loaded from ShuangjinDoors.json (ART-024, AC-006..009). */
 struct MURIMGAME_API FMurimDoorInstanceSpec
 {
