@@ -1866,30 +1866,44 @@ def check_apertures(ext, stem, layout):
     return issues
 
 
+def connection_errors(ext, stem, targets, tolerance):
+    """A socket alone is not a walkable join: probe render and collision surfaces."""
+    if not ext.collision_hulls or not ext.render_polys or any(len(f)!=3 for f in ext.render_polys):
+        return [f'{stem}: missing deck or collision']
+    render = np.asarray(ext.render_verts_m)[np.asarray(ext.render_polys)] * 100
+    # Fan triangulation is exact for convex hull faces, including quad box sides.
+    collision = np.asarray([[verts[face[0]], verts[b], verts[c]]
+                            for verts, faces in ext.collision_hulls.values() for face in faces
+                            for b, c in zip(face[1:], face[2:])]) * 100
+    if not len(collision):
+        return [f'{stem}: missing collision faces']
+    errors = []
+    for key, target in targets.items():
+        socket = ext.sockets_cm.get(f'SOCKET_{stem}_{key}')
+        if socket is None or not math.dist(socket, target) <= 1:
+            errors.append(f'{stem}: displaced {key}')
+        for name, triangles in (('render', render), ('collision', collision)):
+            if not touches_surface(triangles, target, tolerance):
+                errors.append(f'{stem}: no {name} contact at {key}')
+    return errors
+
+
 def check_port_connections(repo, models, layout):
-    """The boarding points must have actual deck triangles, not just named sockets."""
     errors = []
     for d in models:
-        if d.art_id!='ART-023' or 'BoatShed' in d.filename:
-            continue
-        fp = repo/d.rel_path
-        link = next(r for r in layout['Links'] if r['design']==fp.stem)
-        a,b = link['pointsCm']
-        length = math.dist(a[:2],b[:2])
-        repeats = math.ceil(length/4800)
-        ext = inspect_fbx_extended(fp)
-        if not ext.collision_hulls or not ext.render_polys or any(len(f)!=3 for f in ext.render_polys):
-            errors.append(f'{fp.stem}: missing deck or collision')
-            continue
-        triangles = np.asarray(ext.render_verts_m)[np.asarray(ext.render_polys)]*100
-        for key,target in [('Approach',(0,0,a[2])),('Exit',(length/repeats,0,b[2]))]:
-            socket = ext.sockets_cm.get(f'SOCKET_{fp.stem}_{key}')
-            if socket is None or math.dist(socket,target)>1:
-                errors.append(f'{fp.stem}: displaced {key}')
-            # Closest point on each triangle, via projected barycentrics plus
-            # clamped edge projections. Also covers points on a step nose.
-            if not touches_surface(triangles,target,2):
-                errors.append(f'{fp.stem}: no render contact at {key}')
+        fp = repo / d.rel_path
+        if d.art_id == 'ART-020' and fp.stem.startswith('SM_Street_'):
+            district = int(fp.stem.split('_')[2][1:])
+            targets = {f"Sill_{r['buildingId']}": r['locationCm'] for r in layout['Doors']
+                       if r['doorId'].endswith('_01') and layout['DistrictById'][r['doorId']] == district}
+            errors.extend(connection_errors(inspect_fbx_extended(fp), fp.stem, targets, 1))
+        elif d.art_id == 'ART-023' and 'BoatShed' not in d.filename:
+            link = next(r for r in layout['Links'] if r['design'] == fp.stem)
+            a, b = link['pointsCm']
+            length = math.dist(a[:2], b[:2])
+            repeats = math.ceil(length / 4800)
+            targets = {'Approach': (0, 0, a[2]), 'Exit': (length / repeats, 0, b[2])}
+            errors.extend(connection_errors(inspect_fbx_extended(fp), fp.stem, targets, 2))
     return errors
 
 

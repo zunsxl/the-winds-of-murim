@@ -202,6 +202,30 @@ class ShuangjinTerrain(unittest.TestCase):
         # Beacon is at local (+560,+340) with a 180 degree yaw, not lot centre.
         self.assertFalse(covered[int((22160+28800)/28.125),int((-5760+26400)/25)])
 
+    def test_table_byte_and_record_limits(self):
+        """SP-5: include page metadata, brackets, separators and LF in the limit."""
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / 'Catalog.json'
+            part = path.with_name('Catalog_001.json')
+            row = {'id': 'A', 'text': '津'}
+            sj.write_table(path, [row])
+            row['text'] += 'x' * (65536 - part.stat().st_size)
+            rows = [row, {'id': 'B'}]
+            self.assertEqual(sj.write_table(path, rows), 2)
+            self.assertEqual(part.stat().st_size, 65536)
+            self.assertEqual(sj.read_table(path), rows)
+            with self.assertRaisesRegex(ValueError, 'oversized record'):
+                sj.write_table(path, [dict(row, text=row['text']+'x')])
+            self.assertEqual(sj.read_table(path), rows)  # no partial publication
+            with part.open('ab') as handle:
+                handle.write(b' ')
+            with self.assertRaisesRegex(ValueError, 'oversized input'):
+                sj.read_table(path)
+            small = [{'id': f'R{i:03}'} for i in range(257)]
+            self.assertEqual(sj.write_table(path, reversed(small)), 2)
+            self.assertEqual(len(json.loads(part.read_bytes())['rows']), 256)
+            self.assertEqual(sj.read_table(path), small)
+
     def test_catalog_bounds_and_pages(self):
         catalog = sj.load_catalog()
         items,_,_ = lint_art.load_effective_contract(terrain.ROOT,terrain.ROOT/'docs/specs/v0.2.1-technical-spec.md')
@@ -263,6 +287,21 @@ class ShuangjinLint(unittest.TestCase):
         self.assertTrue(lint_art.is_oriented_box(cube))
         cube[0] = (0,0.2,0)
         self.assertFalse(lint_art.is_oriented_box(cube))
+
+    def test_sill_needs_both_render_and_collision_contact(self):
+        """LINT-ART-11: a correct socket cannot hide a missing or sunken landing."""
+        verts = [(0,0,0), (1,0,0), (1,1,0), (0,1,0)]
+        target = {'Sill_A': (50,50,0)}
+        ext = lint_art.FbxExtendedInfo(render_verts_m=verts, render_polys=[(0,1,2),(0,2,3)],
+            sockets_cm={'SOCKET_Street_Sill_A': target['Sill_A']},
+            collision_hulls={'UBX_Street_01': (verts, [(0,1,2,3)])})
+        self.assertEqual(lint_art.connection_errors(ext, 'Street', target, 1), [])
+        sunken = [(x,y,-0.02) for x,y,_ in verts]
+        ext.collision_hulls['UBX_Street_01'] = (sunken, [(0,1,2,3)])
+        self.assertEqual(lint_art.connection_errors(ext, 'Street', target, 1),
+                         ['Street: no collision contact at Sill_A'])
+        ext.render_verts_m = sunken
+        self.assertIn('Street: no render contact at Sill_A', lint_art.connection_errors(ext, 'Street', target, 1))
 
     def test_transformed_clone_and_motif(self):
         """LINT-ART-12: geometry, not mesh label, material, transform or UV offset."""

@@ -77,7 +77,10 @@ def _validate(value, depth=0):
 def read_json(path, digest=None):
     if path.is_symlink() or path.stat().st_size > PAGE_BYTES:
         raise ValueError(f'{path.name}: link or oversized input')
-    raw = path.read_bytes()
+    with path.open('rb') as handle:
+        raw = handle.read(PAGE_BYTES + 1)
+    if len(raw) > PAGE_BYTES:
+        raise ValueError(f'{path.name}: oversized input')
     if digest is not None and sha256(raw).hexdigest() != digest:
         raise ValueError(f'{path.name}: digest mismatch')
     data = json.loads(raw.decode('utf8'), object_pairs_hook=_unique)
@@ -169,19 +172,25 @@ def write_table(path, rows):
     records = sorted(rows, key=lambda r: r['id'])
     if not records or len({r['id'] for r in records}) != len(records):
         raise ValueError('empty or duplicate table IDs')
-    pages, batch, size = [], [], 0
+    # Count the serialized envelope (including the final LF) and each comma.
+    # Recompute it as page numbers acquire more digits, not for every row.
+    pages, batch = [], []
+    size = len(_encode(dict(header, page=1, rows=[])))
     for row in records:
         if not ID.fullmatch(row['id']):
             raise ValueError('invalid table ID')
-        length = len(_encode(row))
-        if len(batch) == 256 or size + length > PAGE_BYTES - 256:
+        length = len(_encode(row)) - 1  # no per-row LF inside the array
+        if batch and (len(batch) == 256 or size + 1 + length > PAGE_BYTES):
             pages.append(batch)
-            batch, size = [], 0
+            if len(pages) >= 512:
+                raise ValueError('table exceeds page budget')
+            batch = []
+            size = len(_encode(dict(header, page=len(pages)+1, rows=[])))
+        size += length + int(bool(batch))
+        if size > PAGE_BYTES:
+            raise ValueError('oversized record')
         batch.append(row)
-        size += length
     pages.append(batch)
-    if len(pages) > 512:
-        raise ValueError('table exceeds page budget')
     outputs, parts = {}, []
     for i, rows in enumerate(pages, 1):
         raw = _encode(dict(header, page=i, rows=rows))
@@ -202,7 +211,8 @@ def read_table(path):
     _safe_table_path(path)
     index = read_json(path)
     header = _header(path)
-    if (not header.items() <= index.items() or not 1 <= len(index['parts']) <= 512
+    if (not header.items() <= index.items() or not isinstance(index['parts'], list)
+            or not 1 <= len(index['parts']) <= 512
             or type(index['count']) is not int or type(index['revision']) is not int):
         raise ValueError(f'{path.name}: bad index')
     rows = []
@@ -210,7 +220,8 @@ def read_table(path):
         if not isinstance(desc['sha256'], str) or not re.fullmatch(r'[a-f0-9]{64}', desc['sha256']):
             raise ValueError(f'{path.name}: invalid digest')
         page = read_json(_page(path, i), desc['sha256'])
-        if (not header.items() <= page.items() or i != desc['page'] or i != page['page']
+        if (not header.items() <= page.items() or type(page['revision']) is not int
+                or i != desc['page'] or i != page['page']
                 or not isinstance(page['rows'], list) or type(page['page']) is not int
                 or type(desc['page']) is not int or type(desc['count']) is not int
                 or not 1 <= len(page['rows']) == desc['count'] <= 256):
