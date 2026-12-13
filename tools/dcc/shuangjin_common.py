@@ -1,0 +1,496 @@
+#!/usr/bin/env python3
+"""SJ021 authoring contract. Standard library only (also imported by Blender and UE).
+
+All points, bounds and socket positions are in UE cm, X east, Y south. A variant
+is the exact mesh stem. `boundsCm` is [minX,minY,minZ,maxX,maxY,maxZ] about its
+pivot; `spanCm` is the nominal size, not an AQ ceiling. `slots` are ordered FBX
+slot names (Wrap or Clamp); suffix Dry means a sheltered surface. The catalog
+is pre-production input, never inferred from exported vertices.
+
+Use write_table(path, rows) for Rooms, Scenes and Placement_Dn as well. Each row
+has a unique `id`. Room/scene `items` and individual placement rows use variant,
+offsetCm, yawDeg, supportId (Ground or earlier item id) and layer. Placement
+rows also carry ownerId, spaceId and world locationCm. Keep all pivots at scale 1.
+"""
+from __future__ import annotations
+
+import argparse
+from collections import Counter, defaultdict
+from hashlib import sha256
+import json
+import math
+from pathlib import Path
+import re
+
+ROOT = Path(__file__).resolve().parents[2]
+REVISION = 20260402
+# Authenticate the frozen indices too: rehashing a changed page into a local
+# descriptor must not permit a second layout at the same revision.
+INDEX_SHA256 = {
+    'Buildings': 'c3e79bdee0fd1a023ae131400fffbfeb47d6570a3731094a8c87612cb2f33367',
+    'Doors': 'e86aa696d76b6fb34d056e41d38f96a942c32ccb2f87ce0a5785fc1d2dd2226c',
+    'Motion': '3f752e8fe2c72d58ebea87899bf173c35d3895c02635c6b2e89cc8bf95416b6d',
+}
+PAGE_BYTES = 65536
+ID = re.compile(r'[A-Za-z0-9_]{1,64}')
+KINDS = ('Lots', 'Spaces', 'Links', 'Cover', 'Berths', 'Scenes', 'Doors')
+SEAM_X_CM = -14000
+
+
+def transform_cm(point, center, yaw_deg):
+    """Local to world, no second coordinate conversion or intermediate rounding."""
+    a = math.radians(yaw_deg)
+    c, s = math.cos(a), math.sin(a)
+    x, y, z = point
+    return [round(center[0] + c*x - s*y, 6), round(center[1] + s*x + c*y, 6), center[2] + z]
+
+
+def local_cm(point, center, yaw_deg):
+    return transform_cm([a-b for a, b in zip(point, center, strict=True)], (0, 0, 0), -yaw_deg)
+
+
+def footprint_bounds(lot):
+    points = [transform_cm((*p, 0), lot['centerCm'], lot['yawDeg']) for p in lot['footprintCm']]
+    x, y, _ = zip(*points)
+    return min(x), min(y), max(x), max(y)
+
+
+def _unique(pairs):
+    result = dict(pairs)
+    if len(result) != len(pairs):
+        raise ValueError('duplicate JSON key')
+    return result
+
+
+def _validate(value, depth=0):
+    if depth > 16:
+        raise ValueError('JSON nesting exceeds 16')
+    if isinstance(value, (dict, list)):
+        if len(value) > 512:
+            raise ValueError('unbounded JSON collection')
+        for child in value.values() if isinstance(value, dict) else value:
+            _validate(child, depth+1)
+    elif isinstance(value, float) and not math.isfinite(value):
+        raise ValueError('non-finite JSON number')
+
+
+def read_json(path, digest=None):
+    if path.is_symlink() or path.stat().st_size > PAGE_BYTES:
+        raise ValueError(f'{path.name}: link or oversized input')
+    with path.open('rb') as handle:
+        raw = handle.read(PAGE_BYTES + 1)
+    if len(raw) > PAGE_BYTES:
+        raise ValueError(f'{path.name}: oversized input')
+    if digest is not None and sha256(raw).hexdigest() != digest:
+        raise ValueError(f'{path.name}: digest mismatch')
+    data = json.loads(raw.decode('utf8'), object_pairs_hook=_unique)
+    _validate(data)
+    if not isinstance(data, dict) or type(data.get('schemaVersion')) is not int:
+        raise ValueError(f'{path.name}: missing schema version')
+    return data
+
+
+def load_layout(root=ROOT):
+    """Read and authenticate both indices and every page, without running a builder."""
+    folder = root / 'Content/Data'
+    folder.resolve().relative_to(root.resolve())
+    layout = {k: [] for k in KINDS}
+    layout['DistrictById'] = {}
+    pages, ids = set(), set()
+    for name in ('Buildings', 'Doors'):
+        index = read_json(folder / f'Shuangjin{name}.json', INDEX_SHA256[name])
+        if index['schemaVersion'] != 2 or index['revision'] != REVISION:
+            raise ValueError(f'{name}: wrong SJ021 revision')
+        layout[name+'Index'] = index
+        for desc in index['parts']:
+            k, d, n = (desc[key] for key in ('kind', 'district', 'page'))
+            if (k not in KINDS or (k == 'Doors') != (name == 'Doors') or type(d) is not int
+                    or type(n) is not int or not 1 <= d <= 6 or not 1 <= n <= 32):
+                raise ValueError('invalid SJ021 descriptor')
+            path = folder / f'SJ_{k}_D{d}_{n:02}.json'
+            if path in pages or len(pages) >= 256:
+                raise ValueError('duplicate or excess layout page')
+            pages.add(path)
+            page = read_json(path, desc['sha256'])
+            rows = page['rows']
+            if (page['schemaVersion'] != 2 or type(page['revision']) is not int or page['revision'] != REVISION
+                    or any(type(page[key]) is not int for key in ('district','page'))
+                    or type(desc['count']) is not int
+                    or any(page[key] != desc[key] for key in ('kind', 'district', 'page'))
+                    or not isinstance(rows, list) or not 1 <= len(rows) == desc['count'] <= 256):
+                raise ValueError(f'{path.name}: descriptor mismatch')
+            keys = [r['doorId' if k == 'Doors' else 'id'] for r in rows]
+            if (sorted(set(keys)) != keys or ids.intersection(keys)
+                    or not all(ID.fullmatch(key) for key in keys)):
+                raise ValueError(f'{path.name}: invalid IDs')
+            ids.update(keys)
+            layout['DistrictById'].update(dict.fromkeys(keys,d))
+            layout[k].extend(rows)
+    if pages != set(folder.glob('SJ_*.json')):
+        raise ValueError('unindexed SJ021 pages')
+    lots = layout['Lots']
+    standing = {l['id'] for l in lots if l['kind'] != 'OpenAir'}
+    if (len(standing) != 240 or layout['BuildingsIndex']['standingBuildingCount'] != len(standing)
+            or len(lots)-240 != layout['BuildingsIndex']['openAirStructureCount']
+            or not 240 <= len(layout['Doors']) == layout['DoorsIndex']['doorCount'] <= 1024
+            or {r['buildingId'] for r in layout['Doors']} != standing
+            or {r['buildingId'] for r in layout['Spaces']} != standing
+            or not 1 <= len(layout['Cover']) <= 4096
+            or {r['ownerId'] for r in layout['Cover']} != {l['id'] for l in lots}
+            or len(layout['Scenes']) != 72 or len(layout['Berths']) != 84):
+        raise ValueError('incomplete SJ021 layout')
+    layout['Motion'] = read_json(folder / 'ShuangjinMotion.json', INDEX_SHA256['Motion'])
+    if layout['Motion']['schemaVersion'] != 1 or len(layout['Motion']['speedCmSec']) != 6:
+        raise ValueError('Invalid motion controls')
+    return layout
+
+
+def _encode(data):
+    _validate(data)
+    return (json.dumps(data, sort_keys=True, separators=(',', ':'), allow_nan=False)+'\n').encode('utf8')
+
+
+def _page(path, number):
+    return path.with_name(f'{path.stem}_{number:03}.json')
+
+
+def _header(path):
+    return dict(schemaVersion=1, revision=REVISION, table=path.stem)
+
+
+def _safe_table_path(path):
+    if path.suffix != '.json' or not ID.fullmatch(path.stem) or '..' in path.parts:
+        raise ValueError('unsafe table path')
+    if path.is_symlink() or any(parent.is_symlink() for parent in path.parents):
+        raise ValueError('table path must not cross symlinks')
+
+
+def write_table(path, rows):
+    """Canonical sorted, hash-bound shards; publish the index last."""
+    _safe_table_path(path)
+    header = _header(path)
+    records = sorted(rows, key=lambda r: r['id'])
+    if not records or len({r['id'] for r in records}) != len(records):
+        raise ValueError('empty or duplicate table IDs')
+    # Count the serialized envelope (including the final LF) and each comma.
+    # Recompute it as page numbers acquire more digits, not for every row.
+    pages, batch = [], []
+    size = len(_encode(dict(header, page=1, rows=[])))
+    for row in records:
+        if not ID.fullmatch(row['id']):
+            raise ValueError('invalid table ID')
+        length = len(_encode(row)) - 1  # no per-row LF inside the array
+        if batch and (len(batch) == 256 or size + 1 + length > PAGE_BYTES):
+            pages.append(batch)
+            if len(pages) >= 512:
+                raise ValueError('table exceeds page budget')
+            batch = []
+            size = len(_encode(dict(header, page=len(pages)+1, rows=[])))
+        size += length + int(bool(batch))
+        if size > PAGE_BYTES:
+            raise ValueError('oversized record')
+        batch.append(row)
+    pages.append(batch)
+    outputs, parts = {}, []
+    for i, rows in enumerate(pages, 1):
+        raw = _encode(dict(header, page=i, rows=rows))
+        if not rows or len(raw) > PAGE_BYTES:
+            raise ValueError('oversized record')
+        outputs[_page(path, i)] = raw
+        parts.append(dict(page=i, count=len(rows), sha256=sha256(raw).hexdigest()))
+    outputs[path] = _encode(dict(header, count=len(records), parts=parts))
+    if len(outputs[path]) > PAGE_BYTES or any(p.is_symlink() for p in outputs):
+        raise ValueError('unsafe output or oversized index')
+    path.parent.mkdir(parents=True, exist_ok=True)
+    for p, raw in outputs.items():
+        p.write_bytes(raw)
+    return len(parts)
+
+
+def read_table(path):
+    _safe_table_path(path)
+    index = read_json(path)
+    header = _header(path)
+    if (not header.items() <= index.items() or not isinstance(index['parts'], list)
+            or not 1 <= len(index['parts']) <= 512
+            or type(index['count']) is not int or type(index['revision']) is not int):
+        raise ValueError(f'{path.name}: bad index')
+    rows = []
+    for i, desc in enumerate(index['parts'], 1):
+        if not isinstance(desc['sha256'], str) or not re.fullmatch(r'[a-f0-9]{64}', desc['sha256']):
+            raise ValueError(f'{path.name}: invalid digest')
+        page = read_json(_page(path, i), desc['sha256'])
+        if (not header.items() <= page.items() or type(page['revision']) is not int
+                or i != desc['page'] or i != page['page']
+                or not isinstance(page['rows'], list) or type(page['page']) is not int
+                or type(desc['page']) is not int or type(desc['count']) is not int
+                or not 1 <= len(page['rows']) == desc['count'] <= 256):
+            raise ValueError(f'{path.name}: bad shard {i}')
+        rows.extend(page['rows'])
+    ids = [row['id'] for row in rows]
+    if (len(rows) != index['count'] or ids != sorted(set(ids)) or not all(ID.fullmatch(k) for k in ids)
+            or set(path.parent.glob(f'{path.stem}_[0-9][0-9][0-9].json')) !=
+            {_page(path, i+1) for i in range(len(index['parts']))}):
+        raise ValueError(f'{path.name}: incomplete, stale or duplicate rows')
+    return rows
+
+
+# One count home per stem. Each set of alternative envelopes describes different
+# physical functions (e.g. tables, benches, wardrobes, screens), in cm.
+OBJECTS = {
+    'Furniture': (48, [(150,80,78),(62,58,46),(184,92,55),(130,52,198),(115,42,96),(140,34,176)]),
+    'Decor': (48, [(31,25,42),(55,36,24),(24,24,35),(64,14,48),(48,35,12),(35,22,28)]),
+    'Stall': (24, [(240,160,265),(180,92,96),(132,74,138),(170,120,218)]),
+    'Goods': (48, [(38,26,18),(62,38,30),(34,34,52),(48,36,15),(28,22,25),(40,28,20)]),
+    'Freight': (32, [(105,69,75),(85,58,55),(64,64,96),(120,80,74)]),
+    'Fishing': (24, [(88,62,52),(42,42,96),(175,26,18),(70,45,38)]),
+    'Amenity': (20, [(150,48,50),(102,66,88),(60,60,110),(95,95,85)]),
+    'Sign': (30, [(72,12,130),(148,14,52),(52,9,170),(85,18,86),(190,10,48)]),
+    'Domestic': (24, [(62,62,55),(88,56,104),(130,55,160),(50,45,48)]),
+    'Garden': (24, [(46,46,92),(92,58,145),(64,64,160),(128,80,94)]),
+    'Ritual': (16, [(64,64,126),(95,55,96),(45,45,88),(80,80,110)]),
+    'StreetLantern': (4, [(48,48,84),(58,58,70),(40,40,92),(65,54,76)]),
+    'InteriorLamp': (4, [(28,28,42),(40,28,36),(34,34,52),(26,26,46)]),
+    'HearthEmbers': (4, [(74,58,34),(89,72,45),(52,52,55),(95,65,36)]),
+    'SignalBeacon': (4, [(170,170,220),(180,180,196),(142,142,260),(165,165,284)]),
+    'Ceramic': (32, [(10,10,8),(22,22,12),(28,22,4),(16,16,23),(9,9,13),(26,5,3),(24,18,7),(14,14,9)]),
+    'Document': (24, [(24,18,4),(31,9,9),(34,24,1),(18,12,3)]),
+    'Textile': (24, [(48,34,10),(64,38,15),(85,52,16),(38,32,9)]),
+    'Personal': (24, [(16,12,8),(24,10,5),(12,12,14),(20,14,6)]),
+    'Meal': (20, [(22,18,9),(28,22,8),(16,14,6),(34,24,12)]),
+    'Medicine': (20, [(8,8,14),(12,12,18),(18,11,7),(10,10,16)]),
+    'Wear': (32, [(46,24,0.4),(32,22,0.3),(65,14,0.5),(28,18,0.6)]),
+}
+FAMILIES = {
+    'Interiors': (26, 'Int', 'Furniture Decor', 'FurnitureWoodWrapDry HouseholdClampDry TextilesCeramicsClampDry'),
+    'Props': (27, 'Trade', 'Stall Goods Freight Fishing Amenity Sign Domestic Garden Ritual',
+              'TimberWrap TradeClamp StreetDressingClamp'),
+    'Lighting': (28, 'Light', 'StreetLantern InteriorLamp HearthEmbers SignalBeacon',
+                 'LanternFixturesClamp LanternEmissiveClamp'),
+    'Details': (30, 'Trace', 'Ceramic Document Textile Personal Meal Medicine Wear', 'HouseholdClamp'),
+}
+HULLS = {  # length, beam, draft, rig height above waterline
+    'Junk': [(1280,416,108,1240),(1190,382,96,1090),(1380,420,112,1370),(1230,400,108,1170)],
+    'Merchant': [(970,310,86,815),(1030,325,92,870),(940,302,80,752),(1050,342,90,890)],
+    'Fishing': [(650,213,54,380),(705,230,60,410),(685,218,55,320),(620,198,52,278)],
+    'Sampan': [(410,142,34,105),(438,150,38,128),(384,132,32,92),(424,144,36,112)],
+    'Utility': [(374,146,36,124),(398,150,38,136)],
+}
+
+
+def _row(folder, art, category, stem, span, slots, *, low_z=0, low_xy=None, pivot='BottomCenter',
+         sockets=None, collision='UBX', **fields):
+    x, y, z = span
+    u, v = low_xy if low_xy is not None else (-x/2, -y/2)
+    return dict(id=stem, variant=stem, artId=f'ART-{art:03}', category=category,
+                mesh=f'Staging/Meshes/Shuangjin/{folder}/{stem}.fbx', slots=slots.split(),
+                boundsCm=[u,v,low_z,u+x,v+y,low_z+z], spanCm=list(span), pivot=pivot,
+                sockets=sockets or {}, collision=collision, counted=folder in FAMILIES, **fields)
+
+
+def _objects():
+    for folder, (art, prefix, categories, materials) in FAMILIES.items():
+        for category in categories.split():
+            count, envelopes = OBJECTS[category]
+            slots = materials
+            if folder == 'Details':
+                slots = {'Document':'LetteringClamp','Textile':'TextileClamp','Wear':'ContactClamp',
+                         'Meal':'TradeClamp'}.get(category, materials)
+            if category == 'Sign':
+                slots += ' LetteringClamp'
+            for i in range(count):
+                series, shape = divmod(i, len(envelopes))
+                x, y, z = envelopes[shape]
+                span = (x + series, y + series//2, z)
+                hanging = category in ('StreetLantern', 'Sign')
+                pivot = 'Suspension' if hanging else 'ContactPlane' if category == 'Wear' else 'BottomCenter'
+                fabric = ((category=='Sign' and shape in (0,2)) or (category=='Stall' and shape in (0,3))
+                          or (category=='Domestic' and shape==2))
+                yield _row(folder, art, category, f'SM_{prefix}_{category}_{i+1:02}', span, slots, fabric=fabric,
+                           pivot=pivot, low_z=-z if hanging else 0,
+                           sockets={'Suspension':[0,0,0]} if hanging else {'Support':[0,0,0], 'Top':[0,0,z]},
+                           collision='none' if art == 30 else 'UBX')
+
+
+def _buildings(layout):
+    grouped = defaultdict(list)
+    for lot in layout['Lots']:
+        if lot['kind'] != 'OpenAir':
+            grouped[lot['design']].append(lot)
+    for stem, lots in grouped.items():
+        lot = lots[0]
+        width, depth = (max(axis)-min(axis) for axis in zip(*lot['footprintCm']))
+        sockets = {}
+        for instance in lots:
+            if instance['footprintCm'] != lot['footprintCm']:
+                raise ValueError(f'{stem}: inconsistent local footprint')
+            for door in layout['Doors']:
+                if door['buildingId'] == instance['id']:
+                    key = 'Door_'+door['doorId'].split('_')[-1]
+                    pos = local_cm(door['locationCm'], instance['centerCm'], instance['yawDeg'])
+                    if sockets.setdefault(key, pos) != pos:
+                        raise ValueError(f'{stem}: inconsistent {key}')
+        rooms = [r for r in layout['Spaces'] if r['buildingId'] == lot['id']]
+        slots = 'TimberWrap PlasterWrap RoofTileWrap StoneWrap JoineryClamp TimberWrapDry'
+        if lot['kind'] == 'Modular':
+            peak = (940,990,1030,960,1010,1060,980,1040)[int(stem[-2:])-1]
+            sockets.update({f"Floor_{r['floor']}":r['anchorCm'] for r in rooms})
+            yield _row('Kits',22,'Kit',stem,(width+110,depth+110,peak+30),slots,
+                       low_z=-30,pivot='FinishedGround',sockets=sockets)
+            continue
+        names = [stem]
+        if stem.endswith('HarborShrine'):
+            names.append('SM_Landmark_SignalTower')
+        for name in names:
+            tower = name.endswith('SignalTower')
+            subset = [r for r in rooms if (r['layout'] in ('LM_BeaconDeck','LM_TowerStairs')) == tower]
+            anchors = {r['layout']:r['anchorCm'] for r in subset}
+            x, y = (540,540) if tower else (width,depth)
+            pos = (560,340) if tower else (0,0)
+            top = max(r['clearBoxCm'][5] for r in subset)
+            for part in ('Ext','Int'):
+                if not tower:
+                    key = 'Door_01' if part == 'Ext' else 'Door_02'
+                    anchors = {**{k:v for k,v in anchors.items() if k.startswith('LM_')},key:sockets[key]}
+                overhang = 75 if part == 'Ext' else -10
+                dx, dy = x+2*overhang, y+2*overhang
+                height = top + (240 if part == 'Ext' else 0)
+                mats = slots if part == 'Ext' else 'TimberWrapDry PlasterWrapDry StoneWrapDry HouseholdClampDry JoineryClampDry'
+                yield _row('Landmarks',25,name.split('_')[-1],f'{name}_{part}',(dx,dy,height+40),mats,
+                           low_z=-40,low_xy=(pos[0]-dx/2,pos[1]-dy/2),pivot='FinishedGround',sockets=anchors)
+    for variant, rule in layout['DoorsIndex']['variants'].items():
+        paired = variant in ('DoubleHinged','CourtyardGate')
+        w = rule['clearWidthCm']/(2 if paired else 1)
+        sliding = variant == 'SlidingLattice'
+        yield _row('Doors',24,variant,f'SM_Door_{variant}_01',(w,12,rule['clearHeightCm']),
+                   'TimberWrap TimberWrapDry HardwareClamp',low_xy=(-w/2 if sliding else 0,-6),
+                   pivot='RailCenter' if sliding else 'LeftHinge',sockets={'Mount':[0,0,0]})
+
+
+def _waterfront(layout):
+    for family, designs in HULLS.items():
+        for i, (length, beam, draft, top) in enumerate(designs, 1):
+            z = round(beam*0.4)
+            sockets = {'LineA':[-length*0.35,0,z], 'LineB':[length*0.35,0,z], 'RigRoot':[0,0,z]}
+            yield _row('Vessels',27,family,f'SM_Vessel_{family}_{i:02}',(length,beam,draft+top),
+                       'WharfTimberWrap VesselsCanvasClamp TradeClamp',low_z=-draft,pivot='Waterline',
+                       sockets=sockets,collision='UCX',fabric=family in ('Junk','Merchant'))
+    mats = 'WharfTimberWrap CanalMasonryWrap JoineryClamp'
+    for link in layout['Links']:
+        stem = link['design']
+        if not stem.startswith('SM_Port_'):
+            continue
+        a, b = link['pointsCm']
+        category = stem.split('_')[2]
+        # Long embankments are edge-to-edge repeat runs, never over-scale meshes.
+        distance = math.dist(a[:2], b[:2])
+        repeats = math.ceil(distance/4800)
+        length = round(distance/repeats, 5)
+        width = link['widthCm']+60
+        top = max(a[2],b[2])+120+(220 if link['kind']=='bridge' else 0)
+        sockets = {'Approach':[0,0,a[2]],'Exit':[length,0,b[2]]}
+        if category in ('FreightPier','Landing','TimberBridge'):
+            stations = (0.21,0.79) if link['kind']=='bridge' else (0.22,0.53,0.89)
+            for i, t in enumerate(stations):
+                for side in (-1,1):
+                    sockets[f'Pile_{2*i+(1 if side<0 else 2):02}'] = [round(t*length,2),side*(width/2-35),0]
+        yield _row('Waterfront',23,category,stem,(length,width,top+340),mats,
+                   low_xy=(0,-width/2),low_z=-340,pivot='WaterDatum',sockets=sockets,repeats=repeats)
+    for i in range(1,4):
+        yield _row('Waterfront',23,'BoatShed',f'SM_Port_BoatShed_{i:02}',(690,530,560+20*i),
+                   mats+' RoofTileWrap',pivot='WaterDatum',sockets={'Floor':[0,0,0]})
+    yield _row('Water',21,'Estuary','SM_ShuangjinEstuaryWater',(247799,460000,0),'WaterWrap',
+               low_xy=(-239799,-230000),pivot='World',collision='none')
+    yield _row('Water',21,'Canal','SM_ShuangjinCanalNetwork',(17900,15500,0),'WaterWrap',
+               low_xy=(SEAM_X_CM,-7200),pivot='World',collision='none')
+
+
+def _streets(layout):
+    for d in range(1,7):
+        district = f'D{d}'
+        lots = [r for r in layout['Lots'] if r['districtId'].startswith(district+'_')]
+        bounds = [footprint_bounds(lot) for lot in lots]
+        points = [(x,y,z) for r in layout['Links'] if r['ownerId']==district and r['kind'] not in ('air','roof','canal')
+                  for x,y,z in r['pointsCm']]
+        bollards = {f"{r['id']}_Bollard{side}":r[f'shore{side}Cm'] for r in layout['Berths']
+                    if layout['DistrictById'][r['id']] == d for side in ('A','B')}
+        points.extend(bollards.values())
+        x,y,z = zip(*(points+[(a,b,lot['centerCm'][2]) for box,lot in zip(bounds,lots)
+                              for a,b in (box[:2],box[2:])]))
+        left, north, bottom = min(x)-240, min(y)-240, min(z)-220
+        span = (max(x)+240-left,max(y)+240-north,max(z)+110-bottom)
+        anchors = {f"Sill_{r['id']}":transform_cm((0,r['footprintCm'][0][1],0),r['centerCm'],r['yawDeg'])
+                   for r in lots if r['kind'] != 'OpenAir'}
+        anchors.update(bollards)
+        yield _row('Streets',20,'Street',f'SM_Street_{district}_Connections',span,
+                   'StoneWrap WharfTimberWrap CanalMasonryWrap ContactClamp',low_xy=(left,north),
+                   low_z=bottom,pivot='World',sockets=anchors)
+
+
+def build_catalog(layout):
+    rows = [*_objects(), *_buildings(layout), *_waterfront(layout), *_streets(layout)]
+    counts = Counter(r['category'] for r in rows if r['counted'])
+    if (len(rows) != 649 or len({r['id'] for r in rows}) != 649 or sum(counts.values()) != 530
+            or counts != {k:v[0] for k,v in OBJECTS.items()}):
+        raise ValueError('SJ021 catalog coverage mismatch')
+    for row in rows:
+        lo, hi = row['boundsCm'][:3], row['boundsCm'][3:]
+        for point in row['sockets'].values():
+            if any(not a <= v <= b for a, v, b in zip(lo, point, hi, strict=True)):
+                raise ValueError(f"{row['id']}: socket outside nominal bounds")
+    return {r['id']: r for r in sorted(rows, key=lambda r:r['id'])}
+
+
+def validate_editor_readback(asset, *, row=None, settings=None, materials=None):
+    """LINT-ART-08 editor half: pass a *reopened* asset after wiring, never the import task.
+
+    `settings` maps editor property names to expected typed values, `materials`
+    is the ordered set of expected material object paths from the wiring plan.
+    Duck typing keeps this module usable without an editor or an engine import.
+    """
+    if not settings and row is None:
+        raise ValueError('missing readback contract')
+    for key, expected in (settings or {}).items():
+        if asset.get_editor_property(key) != expected:
+            raise ValueError(f'{asset.get_name()}: mismatched {key}')
+    if row is None:
+        return
+    if asset.get_name() != row['variant'] or not asset.get_path_name().startswith('/Game/Environment/Shuangjin/'):
+        raise ValueError('unexpected mesh or engine primitive')
+    box = asset.get_bounding_box()
+    for axis, nominal in zip('xyz', row['spanCm']):
+        span = getattr(box.max, axis) - getattr(box.min, axis)
+        if not math.isfinite(span) or abs(span - nominal) > max(1, nominal*0.01):
+            raise ValueError(f"{row['id']}: imported {axis} span {span} cm")
+    slots = asset.get_editor_property('static_materials')
+    if not materials or len(slots) != len(row['slots']) or len(slots) != len(materials):
+        raise ValueError(f"{row['id']}: missing material assignment")
+    for slot, expected in zip(slots, materials):
+        material = slot.get_editor_property('material_interface')
+        if not material or not expected.startswith('/Game/') or material.get_path_name() != expected:
+            raise ValueError(f"{row['id']}: default or unexpected material")
+    for name, target in row['sockets'].items():
+        socket = asset.find_socket(name)
+        if not socket:
+            raise ValueError(f"{row['id']}: missing imported {name}")
+        pos = socket.get_editor_property('relative_location')
+        delta = math.dist((pos.x,pos.y,pos.z),target)
+        if not math.isfinite(delta) or delta > 1:
+            raise ValueError(f"{row['id']}: displaced imported {name}")
+
+
+def load_catalog(root=ROOT):
+    rows = read_table(root / 'Staging/City/Catalog.json')
+    if rows != list(build_catalog(load_layout(root)).values()):
+        raise ValueError('stale SJ021 catalog')
+    return {row['id']:row for row in rows}
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--catalog', action='store_true', required=True)
+    parser.parse_args()
+    catalog = build_catalog(load_layout())
+    count = write_table(ROOT / 'Staging/City/Catalog.json', catalog.values())
+    load_catalog()
+    print(f'SJ021 revision {REVISION}: {len(catalog)} meshes, 530 counted variants, {count} catalog pages')
