@@ -10,6 +10,7 @@ import hashlib
 import json
 import math
 import sys
+from contextlib import contextmanager
 from datetime import datetime
 from functools import partial
 from pathlib import Path
@@ -62,6 +63,10 @@ ROOF = 'Arch_RoofClayTile_Wrap'
 VISTA = 'LanternWard_Vista_Clamp'
 WATER = 'Water_Shuangjin'
 HILLS = 'Ground_Meadow_Wrap'
+
+# Leave a centimetre for float32 rounding when converting metres to FBX cm.
+HORIZON_RADIUS_M = 6495.0 - .01
+ESTUARY_RADIUS_M = 2398.0 - .01
 
 
 def region(slot, u0, v0, u1, v1):
@@ -216,7 +221,9 @@ def collar(step):
 
 def foothills(x, y, fraction, edge):
     angle = math.atan2(y, x)
-    r = math.hypot(x,y) + (6500-math.hypot(x,y))*fraction
+    # Clip only the outer band; keep the native collar and inner ridges fixed.
+    inner = math.hypot(x, y)
+    r = min(inner + (6500 - inner)*fraction, HORIZON_RADIUS_M)
     x, y = r*math.cos(angle), r*math.sin(angle)
     if x < -504:
         return x, y, -10.5
@@ -273,8 +280,10 @@ def water_meshes(height):
     previous = None
     for y in sorted(set(range(-2300, 2301, 25)) | set(range(-100, 101))):
         bank = -140 if abs(y)<=100 else 80
-        west = -math.sqrt(2400**2-y**2)
-        row = sea.points([(west + (bank-west)*i/32, y, 0) for i in range(33)])
+        # Inset only the offshore edge, not the interior grid or canal seam.
+        west = -math.sqrt(2400**2 - y**2)
+        edge = -math.sqrt(ESTUARY_RADIUS_M**2 - y**2)
+        row = sea.points([(max(edge, west + (bank-west)*i/32), y, 0) for i in range(33)])
         if previous:
             for i in range(32):
                 sea.face([previous[i], previous[i+1], row[i+1], row[i]], WATER)
@@ -567,12 +576,9 @@ def export_cm(path):
         raise RuntimeError(f'FBX export failed for {path.name}')
 
 
-def run(builder):
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--only', nargs='+')
-    parser.add_argument('--render', action='store_true')
-    parser.add_argument('--samples', type=int, default=8)
-    args = parser.parse_args([v for v in fbx.parse_script_args() if v not in ('-NoProfile','-NonInteractive')])
+@contextmanager
+def stable_fbx_metadata():
+    """Pin FBX timestamps and object IDs for reproducible staging exports."""
     # Blender's FBX time argument otherwise defaults to the wall clock.
     from io_scene_fbx import export_fbx_bin, fbx_utils
     header = export_fbx_bin.fbx_header_elements
@@ -586,8 +592,21 @@ def run(builder):
         return allocate(used, key)
     fbx_utils._key_to_uuid = stable_id
     export_fbx_bin.fbx_header_elements = partial(header, time=datetime(2026,12,12))
-    written = set()
     try:
+        yield
+    finally:
+        export_fbx_bin.fbx_header_elements = header
+        fbx_utils._key_to_uuid = allocate
+
+
+def run(builder):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--only', nargs='+')
+    parser.add_argument('--render', action='store_true')
+    parser.add_argument('--samples', type=int, default=8)
+    args = parser.parse_args([v for v in fbx.parse_script_args() if v not in ('-NoProfile','-NonInteractive')])
+    written = set()
+    with stable_fbx_metadata():
         for asset in builder():
             if args.only and asset.name not in args.only:
                 continue
@@ -599,9 +618,6 @@ def run(builder):
             written.add(asset.name)
             if args.render:
                 render(obj, asset.family, args.samples)
-    finally:
-        export_fbx_bin.fbx_header_elements = header
-        fbx_utils._key_to_uuid = allocate
     if args.only and written != set(args.only):
         raise ValueError(f'Unknown meshes: {set(args.only)-written}')
 

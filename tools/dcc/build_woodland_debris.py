@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Headless Blender 5.2 exporter for ART-017 Woodland Floor Debris & Shoreline Cobble Scatter (v0.1.4 PC-02).
+"""Headless Blender 5.2 exporter for ART-017 Woodland Floor Debris & Shoreline Cobble Scatter.
 
-Contract (docs/specs/v0.1.4-technical-spec.md, DEC-055 Family 1 Option A, ArtSource/ART_README.md §3.1):
+Contract (docs/specs/v0.2.0-technical-spec.md, DEC-055 Family 1 Option A, ArtSource/ART_README.md §3.1):
   All 4 meshes map cleanly into the 2048x2048 2x2 atlas T_Woodland_Debris_D.png:
   - Staging/Meshes/Debris/SM_Debris_Fern_01.fbx:
       <= 950 tris, H 0.65 m (±10%), R <= 0.85 m, Nanite off, no collision, TL UV quadrant, WindWeights (B=1.0), LINT-ART-09.
@@ -9,11 +9,11 @@ Contract (docs/specs/v0.1.4-technical-spec.md, DEC-055 Family 1 Option A, ArtSou
       15k-35k tris (<= 35,000), H 0.75 m (±10%), R <= 2.10 m, >= 0.20 m below origin, Nanite on,
       UCX_SM_Debris_FallenLog_01_01, sculpted from ArtSource/Raw3D/Debris/Raw_Debris_FallenLog_01.ply.
   - Staging/Meshes/Debris/SM_Debris_GroundStone_01.fbx:
-      15k-25k tris (<= 25,000), H 0.55 m (±10%), R <= 0.95 m, >= 0.15 m below origin, Nanite on, no collision,
-      sculpted from ArtSource/Raw3D/Debris/Raw_Debris_GroundStone_01.ply.
+      15k-25k tris (<= 25,000), H 0.55 m (±10%), R <= 0.95 m, >= 0.15 m below origin, Nanite on,
+      UCX_SM_Debris_GroundStone_01_01, sculpted from ArtSource/Raw3D/Debris/Raw_Debris_GroundStone_01.ply.
   - Staging/Meshes/Debris/SM_Debris_CobbleScatter_01.fbx:
-      15k-25k tris (<= 25,000), H 0.28 m (±10%), R <= 1.35 m, >= 0.10 m below origin, Nanite on, no collision,
-      sculpted from ArtSource/Raw3D/Debris/Raw_Debris_CobbleScatter_01.ply.
+      15k-25k tris (<= 25,000), H 0.28 m (±10%), R <= 1.35 m, >= 0.10 m below origin, Nanite on,
+      UCX_SM_Debris_CobbleScatter_01_01, sculpted from ArtSource/Raw3D/Debris/Raw_Debris_CobbleScatter_01.ply.
 """
 
 from __future__ import annotations
@@ -22,6 +22,7 @@ import argparse
 import math
 import random
 import sys
+from itertools import product
 from pathlib import Path
 from typing import Tuple
 
@@ -46,6 +47,7 @@ from common_fbx import (
     parse_script_args,
     reset_scene_cm,
 )
+from build_shuangjin_world_infra import stable_fbx_metadata
 from dcc_common import extract_tri_mesh_arrays
 
 # ArtSource/ART_README.md §3.1 T_Woodland_Debris_D.png safe Blender UV0 regions
@@ -334,9 +336,6 @@ def build_nanite_debris_from_raw3d(
         pts[:, 0] *= r_sc
         pts[:, 1] *= r_sc
 
-    step = max(1, n_verts // 48)
-    hull_pts_m = [(float(p[0]), float(p[1]), float(p[2])) for p in pts[::step]]
-
     mesh.vertices.foreach_set("co", (pts * float(CM_PER_M)).astype(np.float32).ravel())
     mesh.polygons.foreach_set("use_smooth", [bool(smooth_shading)] * len(mesh.polygons))
     mesh.update()
@@ -355,19 +354,34 @@ def build_nanite_debris_from_raw3d(
     )
     assert min_tris <= tri_count <= max_tris, f"{name}: tri count {tri_count} outside [{min_tris}, {max_tris}]"
     if with_collision:
-        create_convex_collision_from_points(f"UCX_{name}_01", hull_pts_m)
+        if name == "SM_Debris_FallenLog_01":
+            hull_pts_m = pts[::max(1, n_verts // 48)]
+        else:
+            # Keep all six axis extrema and sample the eight diagonals in
+            # unit-box space so low, wide clusters keep their full height.
+            diagonals = np.array(list(product((-1, 1), repeat=3)))
+            support = (pts / np.ptp(pts, axis=0)) @ diagonals.T
+            indices = np.concatenate((pts.argmin(0), pts.argmax(0), support.argmax(0)))
+            hull_pts_m = pts[np.unique(indices)]
+        create_convex_collision_from_points(f"UCX_{name}_01", hull_pts_m.tolist())
     export_ue5_fbx(output_path)
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Build all 4 ART-017 woodland debris & cobble FBXs (v0.1.4).")
+    parser = argparse.ArgumentParser(description="Build ART-017 woodland debris & cobble FBXs.")
+    parser.add_argument("--stones-only", action="store_true", help="Export only GroundStone and CobbleScatter.")
     parser.add_argument("--raw3d-dir", default="ArtSource/Raw3D/Debris")
     parser.add_argument("--output-dir", default="Staging/Meshes/Debris")
     parser.add_argument("--seed", type=int, default=20260117)
-    args = parser.parse_args(parse_script_args())
+    args = parser.parse_args([v for v in parse_script_args() if v not in ("-NoProfile", "-NonInteractive")])
 
     raw_dir = Path(args.raw3d_dir)
     out_dir = Path(args.output_dir)
+
+    with stable_fbx_metadata():
+        build_stones(raw_dir, out_dir)
+    if args.stones_only:
+        return 0
 
     build_woodland_fern(out_dir / "SM_Debris_Fern_01.fbx", seed=args.seed + 1)
     build_nanite_debris_from_raw3d(
@@ -384,6 +398,10 @@ def main() -> int:
         smooth_shading=True,
         with_collision=True,
     )
+    return 0
+
+
+def build_stones(raw_dir: Path, out_dir: Path) -> None:
     build_nanite_debris_from_raw3d(
         "SM_Debris_GroundStone_01",
         raw_dir / "Raw_Debris_GroundStone_01.ply",
@@ -397,7 +415,7 @@ def main() -> int:
         uv_region=UV_STONE,
         tile_scale_m=0.78,
         smooth_shading=False,
-        with_collision=False,
+        with_collision=True,
     )
     build_nanite_debris_from_raw3d(
         "SM_Debris_CobbleScatter_01",
@@ -412,9 +430,8 @@ def main() -> int:
         uv_region=UV_COBBLE,
         tile_scale_m=0.58,
         smooth_shading=True,
-        with_collision=False,
+        with_collision=True,
     )
-    return 0
 
 
 if __name__ == "__main__":
