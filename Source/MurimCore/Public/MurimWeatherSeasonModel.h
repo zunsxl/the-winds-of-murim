@@ -5,12 +5,12 @@
 #include "MurimRng.h"
 
 /**
- * Snapshot of all normalized weather, seasonal, wind, and solar parameters
- * matching MPC_MurimWorldState (25 scalars + 4 vectors in v0.1.1-technical-spec.md).
+ * Snapshot of all normalized weather, seasonal, wind, solar, and urban lighting parameters
+ * matching MPC_MurimWorldState (26 scalars + 5 vectors in v0.2.0-technical-spec.md).
  */
 struct MURIMCORE_API FMurimWorldEnvironmentSnapshot
 {
-	double TimeOfDay01 = 0.3125;
+	double TimeOfDay01 = 14400.0 / 43200.0;
 	int32 SeasonIndex = 0;
 	double SeasonProgress = 0.0;
 	double RainIntensity = 0.0;
@@ -38,6 +38,7 @@ struct MURIMCORE_API FMurimWorldEnvironmentSnapshot
 	double SunlitMoteWeight = 1.0;
 	double FireflyWeight = 0.0;
 	double WindGustStrength = 0.279;
+	double UrbanLightWeight = 0.0;
 	bool bSimulationPaused = false;
 };
 
@@ -49,21 +50,31 @@ class MURIMCORE_API FMurimWeatherSeasonModel
 {
 public:
 	explicit FMurimWeatherSeasonModel(const FMurimWeatherConfig& InConfig = FMurimWeatherConfig{},
-	                                  uint64 InWorldSeed = 20260101ULL);
+	                                  uint64 InWorldSeed = 20260101ULL,
+	                                  double InitialTimeOfDay01 = 14400.0 / 43200.0);
 
-	void Configure(const FMurimWeatherConfig& InConfig, uint64 InWorldSeed);
-	void ResetToSessionStart(uint64 InWorldSeed);
+	void Configure(const FMurimWeatherConfig& InConfig, uint64 InWorldSeed,
+	               double InitialTimeOfDay01 = 14400.0 / 43200.0);
+	void ResetToSessionStart(uint64 InWorldSeed, double InitialTimeOfDay01 = 14400.0 / 43200.0);
 	void ConfigureForTitleScreen(const FMurimClockModel& TitleClock);
 
 	/** Advances weather & surface curves for TicksAdvanced fixed ticks; no-op when paused or 0 ticks. */
 	void Update(const FMurimClockModel& Clock, uint64 TicksAdvanced);
 
-	/** Initiates a 150-tick linear blend to TargetState (used by tests & dev overrides). */
+	/**
+	 * Coupled coarse-quantum forward-only Pass Time advance (100-tick quanta + remainder)
+	 * so season-boundary precipitation guards fire accurately in < 0.3 ms.
+	 */
+	void AdvanceForPassTime(FMurimClockModel& InOutClock, uint64 DeltaTicks);
+
+	/** Initiates a WeatherBlendTicks linear blend to TargetState (used by tests & dev overrides). */
 	void ForceWeatherTransition(EMurimWeatherState TargetState);
 	void ForceWeatherImmediate(EMurimWeatherState NewState);
 
 	/** Re-synchronizes seasonal curves and surface cover immediately after an external clock jump, even if paused. */
 	void SyncAfterClockOverride(const FMurimClockModel& Clock);
+
+	static double ComputeUrbanLightWeight(double TimeOfDay01);
 
 	const FMurimWeatherConfig& GetConfig() const
 	{
@@ -100,16 +111,17 @@ public:
 	}
 
 private:
-	void StepOneTick(const FMurimClockModel& Clock, uint64 SimTickIndex);
+	void StepQuantum(const FMurimClockModel& Clock, uint64 SimTickIndex, uint64 QuantumTicks);
 	void ApplyCrossSeasonGuard(EMurimSeason Season);
-	void StepWeatherStateMachine(EMurimSeason Season);
+	void StepWeatherStateMachine(EMurimSeason Season, uint64 QuantumTicks);
 	EMurimWeatherState SampleMarkovNext(EMurimSeason Season, EMurimWeatherState FromState);
 	void StartBlendTo(EMurimWeatherState NextState);
-	void UpdateSurfaceRates(EMurimSeason Season, double SeasonElapsedDays, double BaseTickSec);
-	void UpdateWetnessAndSnow(EMurimSeason Season, double SeasonElapsedDays, EMurimWeatherState ActiveState);
-	void UpdatePuddleFill(EMurimSeason Season, EMurimWeatherState ActiveState);
-	void UpdateMistAndWind(double MistTarget, double WindTarget, double BaseTickSec);
-	void StepAtmosphericAndAmbientSlews(const FMurimClockModel& Clock, double SpringBlossom);
+	void UpdateSurfaceRates(EMurimSeason Season, double SeasonElapsedDays, double BaseTickSec, uint64 QuantumTicks);
+	void UpdateWetnessAndSnow(EMurimSeason Season, double SeasonElapsedDays, EMurimWeatherState ActiveState,
+	                          double StepScale);
+	void UpdatePuddleFill(EMurimSeason Season, EMurimWeatherState ActiveState, double StepScale);
+	void UpdateMistAndWind(double MistTarget, double WindTarget, double BaseTickSec, double StepScale);
+	void StepAtmosphericAndAmbientSlews(const FMurimClockModel& Clock, double SpringBlossom, double StepScale);
 	void SnapAtmosphericAndAmbientCurves(const FMurimClockModel& Clock);
 	void ResolveAtmosphericTargets(EMurimWeatherState State, double& OutCloud, double& OutMist, double& OutWind) const;
 	void UpdateSeasonalCurves(const FMurimClockModel& Clock);
@@ -121,7 +133,7 @@ private:
 	EMurimWeatherState TargetWeather = EMurimWeatherState::Clear;
 	bool bBlending = false;
 	int32 BlendTickCounter = 0;
-	int32 HoldTicksRemaining = 800;
+	int32 HoldTicksRemaining = 7200;
 	double StartWeights[4] = {1.0, 0.0, 0.0, 0.0};
 	double TargetWeights[4] = {1.0, 0.0, 0.0, 0.0};
 	double LiveWeights[4] = {1.0, 0.0, 0.0, 0.0};

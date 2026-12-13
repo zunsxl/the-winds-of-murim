@@ -8,9 +8,10 @@ UENUM(BlueprintType)
 enum class EMurimGameSessionState : uint8
 {
 	TitleScreen = 0,
-	LiveValley = 1,
+	LiveCity = 1,
 	PauseMenu = 2,
-	SettingsModal = 3
+	SettingsModal = 3,
+	PassTimeModal = 4
 };
 
 UENUM(BlueprintType)
@@ -26,13 +27,14 @@ enum class EMurimModalCaller : uint8
 {
 	None = 0,
 	TitleScreen = 1,
-	PauseMenu = 2
+	PauseMenu = 2,
+	LiveCity = 3
 };
 
 UENUM(BlueprintType)
 enum class EMurimGraphicsQualityPreset : uint8
 {
-	Low = 0 UMETA(Hidden),
+	Low = 0,
 	Medium = 1,
 	High = 2,
 	Epic = 3,
@@ -62,19 +64,52 @@ struct MURIMGAME_API FMurimDisplayGraphicsSettings
 	float UpscalerSharpness = 0.35f;
 };
 
-/** Bundled immediate Camera settings (CE-24, <= 5 function params for CQ-5). */
+/** Bundled immediate Camera settings for v0.2.0 ghost exploration (CE-13, AC-011). */
 struct MURIMGAME_API FMurimCameraUserSettings
 {
-	bool bScreenEdgePanning = true;
-	bool bZoomToCursor = true;
-	bool bAutoPitchOnZoom = true;
-	bool bInvertOrbitYaw = false;
-	bool bInvertPitchTilt = false;
-	float CameraSensitivity = 1.0f;
-	float CameraSmoothing = 0.65f;
+	float MouseLookSensitivity = 1.0f;
+	bool bInvertLookY = false;
+	float BaseFlightSpeedCmPerSec = 600.0f;
 };
 
-/** Snapshot of all 25 scalar and 4 vector parameters written to MPC_MurimWorldState. */
+/** Standing building roof shelter footprint loaded from ShuangjinBuildings.json (EC-14, AC-019). */
+struct MURIMGAME_API FMurimBuildingShelterSpec
+{
+	FString Id;
+	EMurimDistrictId District = EMurimDistrictId::D1_TwinFordWharves;
+	float MinXCm = 0.0f;
+	float MinYCm = 0.0f;
+	float MaxXCm = 0.0f;
+	float MaxYCm = 0.0f;
+	float FloorZCm = 0.0f;
+	float RoofZCm = 0.0f;
+};
+
+/** Working door placement entry loaded from ShuangjinDoors.json (ART-024, AC-006..009). */
+struct MURIMGAME_API FMurimDoorInstanceSpec
+{
+	FString DoorId;
+	FString BuildingId;
+	EMurimDistrictId District = EMurimDistrictId::D1_TwinFordWharves;
+	EMurimDoorVariant Variant = EMurimDoorVariant::SingleHinged;
+	FVector LocationCm = FVector::ZeroVector;
+	float YawDeg = 0.0f;
+	double ClearOpeningCm = 170.0;
+	int32 HingeSign = 1;
+	EMurimDoorTargetState InitialState = EMurimDoorTargetState::Closed;
+};
+
+/** Active door trace readout for HUD prompt + reticle targeting (ART-029, AC-007). */
+struct MURIMGAME_API FMurimDoorTargetInfo
+{
+	bool bHasTarget = false;
+	FString DoorId;
+	EMurimDoorTargetState TargetState = EMurimDoorTargetState::Closed;
+	bool bIsAnimating = false;
+	FString PromptVerb = TEXT("Open Door");
+};
+
+/** Snapshot of all 26 scalar and 5 vector parameters written to MPC_MurimWorldState. */
 USTRUCT(BlueprintType)
 struct MURIMGAME_API FMurimMpcParameterSnapshot
 {
@@ -156,6 +191,9 @@ struct MURIMGAME_API FMurimMpcParameterSnapshot
 	float WindGustStrength = 0.279f;
 
 	UPROPERTY(BlueprintReadOnly, Category = "Murim|WorldState")
+	float UrbanLightWeight = 0.0f;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Murim|WorldState")
 	FLinearColor WindDirection = FLinearColor(0.8660254f, 0.5f, 0.0f, 0.0f);
 
 	UPROPERTY(BlueprintReadOnly, Category = "Murim|WorldState")
@@ -166,4 +204,7 @@ struct MURIMGAME_API FMurimMpcParameterSnapshot
 
 	UPROPERTY(BlueprintReadOnly, Category = "Murim|WorldState")
 	FLinearColor SeasonalFoliageTint = FLinearColor(0.95f, 1.01f, 0.86f, 1.0f);
+
+	UPROPERTY(BlueprintReadOnly, Category = "Murim|WorldState")
+	FLinearColor ShelterBoundsMinMax = FLinearColor(-26400.0f, -28800.0f, 24800.0f, 28800.0f);
 };

@@ -41,8 +41,9 @@ public:
 		const FString& ConfigIniOverride = FString());
 
 	void SetCameraSettingsImmediate(
-		bool bInScreenEdgePanning,
-		float InCameraSensitivity,
+		float InMouseLookSensitivity,
+		bool bInInvertLookY,
+		float InBaseFlightSpeedCmPerSec,
 		const FString& ConfigIniOverride = FString());
 
 	void SetCameraUserSettings(
@@ -98,13 +99,9 @@ public:
 	EMurimUpscalerMode GetUpscalerMode() const { return UpscalerMode; }
 	float GetRenderScalePct() const { return RenderScalePct; }
 	float GetUpscalerSharpness() const { return UpscalerSharpness; }
-	bool IsScreenEdgePanningEnabled() const { return bScreenEdgePanning; }
-	bool IsZoomToCursorEnabled() const { return bZoomToCursor; }
-	bool IsAutoPitchOnZoomEnabled() const { return bAutoPitchOnZoom; }
-	bool IsInvertOrbitYawEnabled() const { return bInvertOrbitYaw; }
-	bool IsInvertPitchTiltEnabled() const { return bInvertPitchTilt; }
-	float GetCameraSensitivity() const { return CameraSensitivity; }
-	float GetCameraSmoothing() const { return CameraSmoothing; }
+	float GetMouseLookSensitivity() const { return MouseLookSensitivity; }
+	bool IsInvertLookYEnabled() const { return bInvertLookY; }
+	float GetBaseFlightSpeedCmPerSec() const { return BaseFlightSpeedCmPerSec; }
 	bool DidLastLaunchFallback() const { return bDidFallbackToNativeBorderless; }
 
 	FOnMurimUserSettingsChanged& OnSettingsChanged() { return SettingsChangedDelegate; }
@@ -145,25 +142,13 @@ private:
 	float UpscalerSharpness = 0.35f;
 
 	UPROPERTY(Config)
-	bool bScreenEdgePanning = true;
+	float MouseLookSensitivity = 1.0f;
 
 	UPROPERTY(Config)
-	bool bZoomToCursor = true;
+	bool bInvertLookY = false;
 
 	UPROPERTY(Config)
-	bool bAutoPitchOnZoom = true;
-
-	UPROPERTY(Config)
-	bool bInvertOrbitYaw = false;
-
-	UPROPERTY(Config)
-	bool bInvertPitchTilt = false;
-
-	UPROPERTY(Config)
-	float CameraSensitivity = 1.0f;
-
-	UPROPERTY(Config)
-	float CameraSmoothing = 0.65f;
+	float BaseFlightSpeedCmPerSec = 600.0f;
 
 	bool bDidFallbackToNativeBorderless = false;
 	FOnMurimUserSettingsChanged SettingsChangedDelegate;

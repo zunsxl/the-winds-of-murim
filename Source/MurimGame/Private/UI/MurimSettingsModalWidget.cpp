@@ -75,6 +75,8 @@ namespace
 	{
 		switch (Preset)
 		{
+			case EMurimGraphicsQualityPreset::Low:
+				return TEXT("Low");
 			case EMurimGraphicsQualityPreset::Medium:
 				return TEXT("Medium");
 			case EMurimGraphicsQualityPreset::Epic:
@@ -89,6 +91,10 @@ namespace
 
 	EMurimGraphicsQualityPreset LabelToQualityPreset(const FString& Label)
 	{
+		if (Label == TEXT("Low"))
+		{
+			return EMurimGraphicsQualityPreset::Low;
+		}
 		if (Label == TEXT("Medium"))
 		{
 			return EMurimGraphicsQualityPreset::Medium;
@@ -462,6 +468,7 @@ void UMurimSettingsModalWidget::BuildGraphicsTab(UWidgetSwitcher* Switcher, UMur
 
 	UHorizontalBox* PresetRow = MakeSettingRow(WidgetTree, Box, TEXT("QualityPresetRow"), Theme.QualityPresetLabel, Helper);
 	QualityPresetCombo = WidgetTree->ConstructWidget<UComboBoxString>(UComboBoxString::StaticClass(), TEXT("QualityPresetCombo"));
+	QualityPresetCombo->AddOption(TEXT("Low"));
 	QualityPresetCombo->AddOption(TEXT("Medium"));
 	QualityPresetCombo->AddOption(TEXT("High"));
 	QualityPresetCombo->AddOption(TEXT("Epic"));
@@ -500,35 +507,19 @@ void UMurimSettingsModalWidget::BuildCameraTab(UWidgetSwitcher* Switcher, UMurim
 	}
 	const FMurimUIThemeConfig& Theme = Helper->GetTheme();
 
-	const FToggleControlPair EdgePair = AddToggleSettingRow(WidgetTree, Box, Helper, TEXT("EdgePanRow"), Theme.EdgePanLabel);
-	EdgePanCheckbox = EdgePair.CheckBox;
-	EdgePanStatusText = EdgePair.StatusText;
-
-	const FToggleControlPair CursorPair = AddToggleSettingRow(WidgetTree, Box, Helper, TEXT("ZoomToCursorRow"), Theme.ZoomToCursorLabel);
-	ZoomToCursorCheckbox = CursorPair.CheckBox;
-	ZoomToCursorStatusText = CursorPair.StatusText;
-
-	const FToggleControlPair AutoPitchPair = AddToggleSettingRow(WidgetTree, Box, Helper, TEXT("AutoPitchRow"), Theme.AutoPitchOnZoomLabel);
-	AutoPitchCheckbox = AutoPitchPair.CheckBox;
-	AutoPitchStatusText = AutoPitchPair.StatusText;
-
-	const FToggleControlPair OrbitPair = AddToggleSettingRow(WidgetTree, Box, Helper, TEXT("InvertOrbitRow"), Theme.InvertOrbitYawLabel);
-	InvertOrbitCheckbox = OrbitPair.CheckBox;
-	InvertOrbitStatusText = OrbitPair.StatusText;
-
-	const FToggleControlPair TiltPair = AddToggleSettingRow(WidgetTree, Box, Helper, TEXT("InvertTiltRow"), Theme.InvertPitchTiltLabel);
-	InvertTiltCheckbox = TiltPair.CheckBox;
-	InvertTiltStatusText = TiltPair.StatusText;
-
 	const FSliderControlPair SensPair = AddSliderSettingRow(
-		WidgetTree, Box, Helper, FSliderBuildDesc{TEXT("SensitivityRow"), Theme.SensitivityLabel, 0.25f, 2.50f, 0.05f, TEXT("1.00")});
+		WidgetTree, Box, Helper, FSliderBuildDesc{TEXT("SensitivityRow"), Theme.MouseSensitivityLabel, 0.25f, 2.50f, 0.05f, TEXT("1.00")});
 	SensitivitySlider = SensPair.Slider;
 	SensitivityValueText = SensPair.ValueText;
 
-	const FSliderControlPair SmoothPair = AddSliderSettingRow(
-		WidgetTree, Box, Helper, FSliderBuildDesc{TEXT("SmoothingRow"), Theme.SmoothingLabel, 0.00f, 1.00f, 0.05f, TEXT("0.65")});
-	SmoothingSlider = SmoothPair.Slider;
-	SmoothingValueText = SmoothPair.ValueText;
+	const FToggleControlPair InvertYPair = AddToggleSettingRow(WidgetTree, Box, Helper, TEXT("InvertLookYRow"), Theme.InvertLookYLabel);
+	InvertLookYCheckbox = InvertYPair.CheckBox;
+	InvertLookYStatusText = InvertYPair.StatusText;
+
+	const FSliderControlPair SpeedPair = AddSliderSettingRow(
+		WidgetTree, Box, Helper, FSliderBuildDesc{TEXT("BaseFlightSpeedRow"), Theme.BaseFlightSpeedLabel, 300.0f, 1800.0f, 50.0f, TEXT("600 cm/s")});
+	BaseFlightSpeedSlider = SpeedPair.Slider;
+	BaseFlightSpeedValueText = SpeedPair.ValueText;
 }
 
 void UMurimSettingsModalWidget::BuildControlsTab(UWidgetSwitcher* Switcher, UMurimUIStyleHelper* Helper, int32 SmallPt)
@@ -643,7 +634,7 @@ void UMurimSettingsModalWidget::ApplyThemeStyles()
 	{
 		ConfigureComboBoxStyle(Combo, Helper, ComboStyle, RowStyle);
 	}
-	UCheckBox* CheckBoxes[] = {VSyncCheckbox, EdgePanCheckbox, ZoomToCursorCheckbox, AutoPitchCheckbox, InvertOrbitCheckbox, InvertTiltCheckbox};
+	UCheckBox* CheckBoxes[] = {VSyncCheckbox, InvertLookYCheckbox};
 	const FCheckBoxStyle CheckStyle = Helper->BuildCheckboxStyle();
 	for (UCheckBox* Box : CheckBoxes)
 	{
@@ -652,7 +643,7 @@ void UMurimSettingsModalWidget::ApplyThemeStyles()
 			Box->SetWidgetStyle(CheckStyle);
 		}
 	}
-	USlider* Sliders[] = {RenderScaleSlider, UpscalerSharpnessSlider, SensitivitySlider, SmoothingSlider};
+	USlider* Sliders[] = {RenderScaleSlider, UpscalerSharpnessSlider, SensitivitySlider, BaseFlightSpeedSlider};
 	const FSliderStyle SliderStyle = Helper->BuildSliderStyle();
 	for (USlider* Slider : Sliders)
 	{
@@ -697,13 +688,9 @@ void UMurimSettingsModalWidget::BindDisplayAndGraphicsDelegates()
 
 void UMurimSettingsModalWidget::BindCameraDelegates()
 {
-	if (EdgePanCheckbox) { EdgePanCheckbox->OnCheckStateChanged.AddUniqueDynamic(this, &UMurimSettingsModalWidget::HandleEdgePanChanged); }
-	if (ZoomToCursorCheckbox) { ZoomToCursorCheckbox->OnCheckStateChanged.AddUniqueDynamic(this, &UMurimSettingsModalWidget::HandleZoomToCursorChanged); }
-	if (AutoPitchCheckbox) { AutoPitchCheckbox->OnCheckStateChanged.AddUniqueDynamic(this, &UMurimSettingsModalWidget::HandleAutoPitchChanged); }
-	if (InvertOrbitCheckbox) { InvertOrbitCheckbox->OnCheckStateChanged.AddUniqueDynamic(this, &UMurimSettingsModalWidget::HandleInvertOrbitChanged); }
-	if (InvertTiltCheckbox) { InvertTiltCheckbox->OnCheckStateChanged.AddUniqueDynamic(this, &UMurimSettingsModalWidget::HandleInvertTiltChanged); }
+	if (InvertLookYCheckbox) { InvertLookYCheckbox->OnCheckStateChanged.AddUniqueDynamic(this, &UMurimSettingsModalWidget::HandleInvertLookYChanged); }
 	if (SensitivitySlider) { SensitivitySlider->OnValueChanged.AddUniqueDynamic(this, &UMurimSettingsModalWidget::HandleSensitivityChanged); }
-	if (SmoothingSlider) { SmoothingSlider->OnValueChanged.AddUniqueDynamic(this, &UMurimSettingsModalWidget::HandleSmoothingChanged); }
+	if (BaseFlightSpeedSlider) { BaseFlightSpeedSlider->OnValueChanged.AddUniqueDynamic(this, &UMurimSettingsModalWidget::HandleBaseFlightSpeedChanged); }
 }
 
 void UMurimSettingsModalWidget::NativeConstruct()
@@ -731,12 +718,12 @@ void UMurimSettingsModalWidget::NativeDestruct()
 			Combo->OnGenerateWidgetEvent.Unbind();
 		}
 	}
-	UCheckBox* CheckBoxes[] = {VSyncCheckbox, EdgePanCheckbox, ZoomToCursorCheckbox, AutoPitchCheckbox, InvertOrbitCheckbox, InvertTiltCheckbox};
+	UCheckBox* CheckBoxes[] = {VSyncCheckbox, InvertLookYCheckbox};
 	for (UCheckBox* Box : CheckBoxes)
 	{
 		if (Box) { Box->OnCheckStateChanged.RemoveAll(this); }
 	}
-	USlider* Sliders[] = {RenderScaleSlider, UpscalerSharpnessSlider, SensitivitySlider, SmoothingSlider};
+	USlider* Sliders[] = {RenderScaleSlider, UpscalerSharpnessSlider, SensitivitySlider, BaseFlightSpeedSlider};
 	for (USlider* Slider : Sliders)
 	{
 		if (Slider) { Slider->OnValueChanged.RemoveAll(this); }
@@ -779,15 +766,11 @@ void UMurimSettingsModalWidget::RefreshFromSettings()
 	SyncCameraToggleUi(VSyncCheckbox, VSyncStatusText, bPendingVSync);
 
 	const FMurimCameraUserSettings Cam = Settings->GetCameraUserSettings();
-	SyncCameraToggleUi(EdgePanCheckbox, EdgePanStatusText, Cam.bScreenEdgePanning);
-	SyncCameraToggleUi(ZoomToCursorCheckbox, ZoomToCursorStatusText, Cam.bZoomToCursor);
-	SyncCameraToggleUi(AutoPitchCheckbox, AutoPitchStatusText, Cam.bAutoPitchOnZoom);
-	SyncCameraToggleUi(InvertOrbitCheckbox, InvertOrbitStatusText, Cam.bInvertOrbitYaw);
-	SyncCameraToggleUi(InvertTiltCheckbox, InvertTiltStatusText, Cam.bInvertPitchTilt);
-	if (SensitivitySlider) { SensitivitySlider->SetValue(Cam.CameraSensitivity); }
-	if (SensitivityValueText) { SensitivityValueText->SetText(FText::FromString(FString::Printf(TEXT("%.2f"), Cam.CameraSensitivity))); }
-	if (SmoothingSlider) { SmoothingSlider->SetValue(Cam.CameraSmoothing); }
-	if (SmoothingValueText) { SmoothingValueText->SetText(FText::FromString(FString::Printf(TEXT("%.2f"), Cam.CameraSmoothing))); }
+	if (SensitivitySlider) { SensitivitySlider->SetValue(Cam.MouseLookSensitivity); }
+	if (SensitivityValueText) { SensitivityValueText->SetText(FText::FromString(FString::Printf(TEXT("%.2f"), Cam.MouseLookSensitivity))); }
+	SyncCameraToggleUi(InvertLookYCheckbox, InvertLookYStatusText, Cam.bInvertLookY);
+	if (BaseFlightSpeedSlider) { BaseFlightSpeedSlider->SetValue(Cam.BaseFlightSpeedCmPerSec); }
+	if (BaseFlightSpeedValueText) { BaseFlightSpeedValueText->SetText(FText::FromString(FString::Printf(TEXT("%d cm/s"), FMath::RoundToInt(Cam.BaseFlightSpeedCmPerSec)))); }
 
 	bSuppressUiCallbacks = false;
 	UpdateDisplayControlStates();
@@ -952,7 +935,7 @@ void UMurimSettingsModalWidget::SetPendingVSync(bool bEnabled)
 
 void UMurimSettingsModalWidget::SetPendingGraphicsPreset(EMurimGraphicsQualityPreset Preset)
 {
-	PendingQualityPreset = (Preset == EMurimGraphicsQualityPreset::Low) ? EMurimGraphicsQualityPreset::High : Preset;
+	PendingQualityPreset = Preset;
 	if (QualityPresetCombo)
 	{
 		bSuppressUiCallbacks = true;
@@ -1016,34 +999,10 @@ void UMurimSettingsModalWidget::ClickBack()
 	}
 }
 
-void UMurimSettingsModalWidget::SetScreenEdgePanning(bool bEnabled)
+void UMurimSettingsModalWidget::SetInvertLookY(bool bEnabled)
 {
-	UpdateCameraFlagInSettings(&FMurimCameraUserSettings::bScreenEdgePanning, bEnabled, ConfigIniOverride);
-	SyncCameraToggleUi(EdgePanCheckbox, EdgePanStatusText, bEnabled);
-}
-
-void UMurimSettingsModalWidget::SetZoomToCursor(bool bEnabled)
-{
-	UpdateCameraFlagInSettings(&FMurimCameraUserSettings::bZoomToCursor, bEnabled, ConfigIniOverride);
-	SyncCameraToggleUi(ZoomToCursorCheckbox, ZoomToCursorStatusText, bEnabled);
-}
-
-void UMurimSettingsModalWidget::SetAutoPitchOnZoom(bool bEnabled)
-{
-	UpdateCameraFlagInSettings(&FMurimCameraUserSettings::bAutoPitchOnZoom, bEnabled, ConfigIniOverride);
-	SyncCameraToggleUi(AutoPitchCheckbox, AutoPitchStatusText, bEnabled);
-}
-
-void UMurimSettingsModalWidget::SetInvertOrbitYaw(bool bEnabled)
-{
-	UpdateCameraFlagInSettings(&FMurimCameraUserSettings::bInvertOrbitYaw, bEnabled, ConfigIniOverride);
-	SyncCameraToggleUi(InvertOrbitCheckbox, InvertOrbitStatusText, bEnabled);
-}
-
-void UMurimSettingsModalWidget::SetInvertPitchTilt(bool bEnabled)
-{
-	UpdateCameraFlagInSettings(&FMurimCameraUserSettings::bInvertPitchTilt, bEnabled, ConfigIniOverride);
-	SyncCameraToggleUi(InvertTiltCheckbox, InvertTiltStatusText, bEnabled);
+	UpdateCameraFlagInSettings(&FMurimCameraUserSettings::bInvertLookY, bEnabled, ConfigIniOverride);
+	SyncCameraToggleUi(InvertLookYCheckbox, InvertLookYStatusText, bEnabled);
 }
 
 void UMurimSettingsModalWidget::ApplyCameraSliderSetting(
@@ -1068,20 +1027,27 @@ void UMurimSettingsModalWidget::ApplyCameraSliderSetting(
 	}
 	if (ValueText)
 	{
-		ValueText->SetText(FText::FromString(FString::Printf(TEXT("%.2f"), Clamped)));
+		if (FieldPtr == &FMurimCameraUserSettings::BaseFlightSpeedCmPerSec)
+		{
+			ValueText->SetText(FText::FromString(FString::Printf(TEXT("%d cm/s"), FMath::RoundToInt(Clamped))));
+		}
+		else
+		{
+			ValueText->SetText(FText::FromString(FString::Printf(TEXT("%.2f"), Clamped)));
+		}
 	}
 }
 
-void UMurimSettingsModalWidget::SetCameraSensitivity(float NewSensitivity)
+void UMurimSettingsModalWidget::SetMouseLookSensitivity(float NewSensitivity)
 {
 	ApplyCameraSliderSetting(
-		&FMurimCameraUserSettings::CameraSensitivity, NewSensitivity, FVector2D(0.25, 2.50), SensitivitySlider, SensitivityValueText);
+		&FMurimCameraUserSettings::MouseLookSensitivity, NewSensitivity, FVector2D(0.25, 2.50), SensitivitySlider, SensitivityValueText);
 }
 
-void UMurimSettingsModalWidget::SetCameraSmoothing(float NewSmoothing)
+void UMurimSettingsModalWidget::SetBaseFlightSpeedCmPerSec(float NewSpeed)
 {
 	ApplyCameraSliderSetting(
-		&FMurimCameraUserSettings::CameraSmoothing, NewSmoothing, FVector2D(0.0, 1.0), SmoothingSlider, SmoothingValueText);
+		&FMurimCameraUserSettings::BaseFlightSpeedCmPerSec, NewSpeed, FVector2D(300.0, 1800.0), BaseFlightSpeedSlider, BaseFlightSpeedValueText);
 }
 
 EMurimControlState UMurimSettingsModalWidget::GetApplyControlState() const
@@ -1120,9 +1086,14 @@ FString UMurimSettingsModalWidget::GetSensitivityReadoutText() const
 	return SensitivityValueText ? SensitivityValueText->GetText().ToString() : TEXT("1.00");
 }
 
-FString UMurimSettingsModalWidget::GetSmoothingReadoutText() const
+FString UMurimSettingsModalWidget::GetBaseFlightSpeedReadoutText() const
 {
-	return SmoothingValueText ? SmoothingValueText->GetText().ToString() : TEXT("0.65");
+	return BaseFlightSpeedValueText ? BaseFlightSpeedValueText->GetText().ToString() : TEXT("600 cm/s");
+}
+
+FString UMurimSettingsModalWidget::GetInvertLookYStatusText() const
+{
+	return InvertLookYStatusText ? InvertLookYStatusText->GetText().ToString() : TEXT("OFF");
 }
 
 FString UMurimSettingsModalWidget::GetRenderScaleReadoutText() const
@@ -1133,11 +1104,6 @@ FString UMurimSettingsModalWidget::GetRenderScaleReadoutText() const
 FString UMurimSettingsModalWidget::GetSharpnessReadoutText() const
 {
 	return UpscalerSharpnessValueText ? UpscalerSharpnessValueText->GetText().ToString() : TEXT("0.35");
-}
-
-FString UMurimSettingsModalWidget::GetEdgePanStatusText() const
-{
-	return EdgePanStatusText ? EdgePanStatusText->GetText().ToString() : TEXT("ON");
 }
 
 FString UMurimSettingsModalWidget::GetVSyncStatusText() const
@@ -1188,39 +1154,19 @@ void UMurimSettingsModalWidget::HandleUpscalerSharpnessChanged(float NewValue)
 	if (!bSuppressUiCallbacks) { SetPendingUpscalerSharpness(NewValue); }
 }
 
-void UMurimSettingsModalWidget::HandleEdgePanChanged(bool bIsChecked)
+void UMurimSettingsModalWidget::HandleInvertLookYChanged(bool bIsChecked)
 {
-	if (!bSuppressUiCallbacks) { SetScreenEdgePanning(bIsChecked); }
-}
-
-void UMurimSettingsModalWidget::HandleZoomToCursorChanged(bool bIsChecked)
-{
-	if (!bSuppressUiCallbacks) { SetZoomToCursor(bIsChecked); }
-}
-
-void UMurimSettingsModalWidget::HandleAutoPitchChanged(bool bIsChecked)
-{
-	if (!bSuppressUiCallbacks) { SetAutoPitchOnZoom(bIsChecked); }
-}
-
-void UMurimSettingsModalWidget::HandleInvertOrbitChanged(bool bIsChecked)
-{
-	if (!bSuppressUiCallbacks) { SetInvertOrbitYaw(bIsChecked); }
-}
-
-void UMurimSettingsModalWidget::HandleInvertTiltChanged(bool bIsChecked)
-{
-	if (!bSuppressUiCallbacks) { SetInvertPitchTilt(bIsChecked); }
+	if (!bSuppressUiCallbacks) { SetInvertLookY(bIsChecked); }
 }
 
 void UMurimSettingsModalWidget::HandleSensitivityChanged(float NewValue)
 {
-	if (!bSuppressUiCallbacks) { SetCameraSensitivity(NewValue); }
+	if (!bSuppressUiCallbacks) { SetMouseLookSensitivity(NewValue); }
 }
 
-void UMurimSettingsModalWidget::HandleSmoothingChanged(float NewValue)
+void UMurimSettingsModalWidget::HandleBaseFlightSpeedChanged(float NewValue)
 {
-	if (!bSuppressUiCallbacks) { SetCameraSmoothing(NewValue); }
+	if (!bSuppressUiCallbacks) { SetBaseFlightSpeedCmPerSec(NewValue); }
 }
 
 UWidget* UMurimSettingsModalWidget::HandleGenerateDropdownItem(FString Item)
@@ -1272,8 +1218,7 @@ void UMurimSettingsModalWidget::SetPlaytestControlPreviewState(EMurimControlType
 	if (ControlType == EMurimControlType::CheckboxToggle)
 	{
 		ApplyCheckboxPreviewState(Helper, VSyncCheckbox, VSyncStatusText, State);
-		ApplyCheckboxPreviewState(Helper, EdgePanCheckbox, EdgePanStatusText, State);
-		ApplyCheckboxPreviewState(Helper, ZoomToCursorCheckbox, ZoomToCursorStatusText, State);
+		ApplyCheckboxPreviewState(Helper, InvertLookYCheckbox, InvertLookYStatusText, State);
 		return;
 	}
 	if (ControlType == EMurimControlType::Dropdown)
@@ -1288,7 +1233,7 @@ void UMurimSettingsModalWidget::SetPlaytestControlPreviewState(EMurimControlType
 	}
 	if (ControlType == EMurimControlType::Slider)
 	{
-		USlider* Sliders[] = {SensitivitySlider, SmoothingSlider, RenderScaleSlider, UpscalerSharpnessSlider};
+		USlider* Sliders[] = {SensitivitySlider, BaseFlightSpeedSlider, RenderScaleSlider, UpscalerSharpnessSlider};
 		const FSliderStyle SliderStyle = Helper->BuildSliderStyleForState(State);
 		for (USlider* Slider : Sliders)
 		{

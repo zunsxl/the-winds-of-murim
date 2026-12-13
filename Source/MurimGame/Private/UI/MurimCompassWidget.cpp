@@ -1,71 +1,143 @@
 #include "UI/MurimCompassWidget.h"
 #include "Blueprint/WidgetTree.h"
-#include "Camera/MurimCameraRig.h"
+#include "Camera/MurimGhostCamera.h"
 #include "Components/Border.h"
-#include "Components/Button.h"
 #include "Components/CanvasPanel.h"
 #include "Components/CanvasPanelSlot.h"
+#include "Components/HorizontalBox.h"
+#include "Components/HorizontalBoxSlot.h"
 #include "Components/Image.h"
 #include "Components/Overlay.h"
 #include "Components/OverlaySlot.h"
 #include "Components/SizeBox.h"
+#include "Components/SizeBoxSlot.h"
 #include "Components/TextBlock.h"
+#include "Components/VerticalBox.h"
+#include "Components/VerticalBoxSlot.h"
 #include "Core/MurimGameMode.h"
+#include "Core/MurimTimeWeatherSubsystem.h"
 #include "Engine/World.h"
+#include "MurimCoreMath.h"
 #include "UI/MurimUIStyleHelper.h"
+
+namespace
+{
+constexpr float CompassPixelsPerDeg = 4.0f; // 360 deg = 1440 px strip; 8 cardinal/intercardinal steps = 180 px each
+constexpr float CompassViewportWidthPx = 460.0f;
+
+void PopulateCompassTicksStrip(UWidgetTree* WidgetTree, UMurimUIStyleHelper* Helper, const FMurimUIThemeConfig& Theme,
+                               UHorizontalBox* Strip)
+{
+	static const TCHAR* StepLabels[8] = {
+	    TEXT("N"), TEXT("NE"), TEXT("E"), TEXT("SE"), TEXT("S"), TEXT("SW"), TEXT("W"), TEXT("NW")};
+	for (int32 Rep = 0; Rep < 3; ++Rep)
+	{
+		for (int32 Step = 0; Step < 8; ++Step)
+		{
+			USizeBox* CellSizer = WidgetTree->ConstructWidget<USizeBox>(
+			    USizeBox::StaticClass(), FName(*FString::Printf(TEXT("CompassCell_%d_%d"), Rep, Step)));
+			CellSizer->SetWidthOverride(45.0f * CompassPixelsPerDeg);
+			CellSizer->SetHeightOverride(28.0f);
+
+			UTextBlock* TickTxt = Helper->ConstructStyledText(
+			    WidgetTree, FName(*FString::Printf(TEXT("CompassTickTxt_%d_%d"), Rep, Step)),
+			    StepLabels[Step], (Step % 2 == 0) ? Theme.BodyHudPt : Theme.BodySmallPt, Step == 0);
+			const FLinearColor TickColor = (Step == 0)
+			    ? Theme.CinnabarBrightRim
+			    : ((Step % 2 == 0) ? Theme.BrightIvoryHighlight : Theme.BronzeGold);
+			TickTxt->SetColorAndOpacity(FSlateColor(TickColor));
+			TickTxt->SetJustification(ETextJustify::Center);
+
+			if (USizeBoxSlot* CellSlot = Cast<USizeBoxSlot>(CellSizer->AddChild(TickTxt)))
+			{
+				CellSlot->SetHorizontalAlignment(HAlign_Center);
+				CellSlot->SetVerticalAlignment(VAlign_Center);
+			}
+			if (UHorizontalBoxSlot* BoxSlot = Strip->AddChildToHorizontalBox(CellSizer))
+			{
+				BoxSlot->SetVerticalAlignment(VAlign_Center);
+			}
+		}
+	}
+}
+} // namespace
 
 UMurimCompassWidget::UMurimCompassWidget(const FObjectInitializer& ObjectInitializer) : Super(ObjectInitializer)
 {
-	bConsumesPointerForHud = true;
 	SetVisibility(ESlateVisibility::SelfHitTestInvisible);
+}
+
+void UMurimCompassWidget::BuildRibbonInterior(USizeBox* RibbonSizer, UMurimUIStyleHelper* Helper,
+                                                const FMurimUIThemeConfig& Theme)
+{
+	RibbonBorder = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("CompassRibbonFrame"));
+	RibbonBorder->SetPadding(FMargin(12.0f, 6.0f));
+	RibbonBorder->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
+	RibbonSizer->AddChild(RibbonBorder);
+
+	TickClipOverlay = WidgetTree->ConstructWidget<UOverlay>(UOverlay::StaticClass(), TEXT("CompassClipOverlay"));
+	TickClipOverlay->SetClipping(EWidgetClipping::ClipToBounds);
+	RibbonBorder->SetContent(TickClipOverlay);
+
+	RibbonTicksImage = WidgetTree->ConstructWidget<UImage>(UImage::StaticClass(), TEXT("CompassTicksImage"));
+	if (UOverlaySlot* TexSlot = TickClipOverlay->AddChildToOverlay(RibbonTicksImage))
+	{
+		TexSlot->SetHorizontalAlignment(HAlign_Center);
+		TexSlot->SetVerticalAlignment(VAlign_Center);
+	}
+
+	FallbackTicksStrip =
+	    WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("CompassFallbackTicksStrip"));
+	PopulateCompassTicksStrip(WidgetTree, Helper, Theme, FallbackTicksStrip);
+	if (UOverlaySlot* StripSlot = TickClipOverlay->AddChildToOverlay(FallbackTicksStrip))
+	{
+		StripSlot->SetHorizontalAlignment(HAlign_Center);
+		StripSlot->SetVerticalAlignment(VAlign_Center);
+	}
+
+	CenterMarkImage = WidgetTree->ConstructWidget<UImage>(UImage::StaticClass(), TEXT("CompassCenterMark"));
+	if (UOverlaySlot* MarkSlot = TickClipOverlay->AddChildToOverlay(CenterMarkImage))
+	{
+		MarkSlot->SetHorizontalAlignment(HAlign_Center);
+		MarkSlot->SetVerticalAlignment(VAlign_Top);
+	}
 }
 
 void UMurimCompassWidget::BuildWidgetTree()
 {
 	UMurimUIStyleHelper* Helper = GetStyleHelper();
+	const FMurimUIThemeConfig& Theme = Helper->GetTheme();
+
 	UCanvasPanel* RootCanvas =
 	    WidgetTree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass(), TEXT("CompassRootCanvas"));
 	WidgetTree->RootWidget = RootCanvas;
 
-	USizeBox* Sizer = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("CompassSizer"));
-	Sizer->SetWidthOverride(104.0f);
-	Sizer->SetHeightOverride(104.0f);
-	if (UCanvasPanelSlot* SizerSlot = RootCanvas->AddChildToCanvas(Sizer))
+	UVerticalBox* RootStack =
+	    WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("CompassRootStack"));
+	if (UCanvasPanelSlot* StackSlot = RootCanvas->AddChildToCanvas(RootStack))
 	{
-		SizerSlot->SetAnchors(FAnchors(0.985f, 0.015f, 0.985f, 0.015f));
-		SizerSlot->SetAlignment(FVector2D(1.0f, 0.0f));
-		SizerSlot->SetAutoSize(true);
+		StackSlot->SetAnchors(FAnchors(0.5f, 0.015f, 0.5f, 0.015f));
+		StackSlot->SetAlignment(FVector2D(0.5f, 0.0f));
+		StackSlot->SetAutoSize(true);
 	}
 
-	CompassBorder = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("CompassBorder"));
-	CompassBorder->SetPadding(FMargin(4.0f));
-	CompassBorder->SetVisibility(ESlateVisibility::Visible);
-	Sizer->AddChild(CompassBorder);
-
-	CompassButton = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass(), TEXT("CompassButton"));
-	CompassBorder->SetContent(CompassButton);
-
-	UOverlay* DialOverlay = WidgetTree->ConstructWidget<UOverlay>(UOverlay::StaticClass(), TEXT("CompassOverlay"));
-	CompassButton->SetContent(DialOverlay);
-
-	CompassBaseImage = WidgetTree->ConstructWidget<UImage>(UImage::StaticClass(), TEXT("CompassBase"));
-	CompassNeedleImage = WidgetTree->ConstructWidget<UImage>(UImage::StaticClass(), TEXT("CompassNeedle"));
-	NorthLabelText = Helper->ConstructStyledText(WidgetTree, TEXT("CompassNorthLabel"), TEXT("N"), 12, true);
-
-	if (UOverlaySlot* BaseSlot = DialOverlay->AddChildToOverlay(CompassBaseImage))
+	USizeBox* RibbonSizer = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("CompassRibbonSizer"));
+	RibbonSizer->SetWidthOverride(CompassViewportWidthPx + 24.0f);
+	RibbonSizer->SetHeightOverride(44.0f);
+	if (UVerticalBoxSlot* RibSlot = RootStack->AddChildToVerticalBox(RibbonSizer))
 	{
-		BaseSlot->SetHorizontalAlignment(HAlign_Fill);
-		BaseSlot->SetVerticalAlignment(VAlign_Fill);
+		RibSlot->SetHorizontalAlignment(HAlign_Center);
 	}
-	if (UOverlaySlot* NeedleSlot = DialOverlay->AddChildToOverlay(CompassNeedleImage))
+	BuildRibbonInterior(RibbonSizer, Helper, Theme);
+
+	DistrictLabelText = Helper->ConstructStyledText(
+	    WidgetTree, TEXT("CompassDistrictLabel"), CachedDistrictName, Theme.BodySmallPt, false);
+	DistrictLabelText->SetJustification(ETextJustify::Center);
+	DistrictLabelText->SetColorAndOpacity(FSlateColor(Theme.BronzeGoldHighlight));
+	if (UVerticalBoxSlot* DistSlot = RootStack->AddChildToVerticalBox(DistrictLabelText))
 	{
-		NeedleSlot->SetHorizontalAlignment(HAlign_Fill);
-		NeedleSlot->SetVerticalAlignment(VAlign_Fill);
-	}
-	if (UOverlaySlot* NSlot = DialOverlay->AddChildToOverlay(NorthLabelText))
-	{
-		NSlot->SetHorizontalAlignment(HAlign_Center);
-		NSlot->SetVerticalAlignment(VAlign_Top);
+		DistSlot->SetHorizontalAlignment(HAlign_Center);
+		DistSlot->SetPadding(FMargin(0.0f, 4.0f, 0.0f, 0.0f));
 	}
 }
 
@@ -73,164 +145,139 @@ void UMurimCompassWidget::ApplyThemeStyles()
 {
 	UMurimUIStyleHelper* Helper = GetStyleHelper();
 	const FMurimUIThemeConfig& Theme = Helper->GetTheme();
-	if (CompassBaseImage)
+	if (RibbonBorder)
 	{
-		CompassBaseImage->SetBrush(
-		    Helper->MakeImageBrush(Theme.CompassBasePath, FVector2D(92.0, 92.0), FLinearColor::White));
+		RibbonBorder->SetBrush(Helper->MakeNineSliceBrush(
+		    Theme.CompassRibbonFramePath, FMargin(0.08f, 0.24f), Theme.PanelSlate, Theme.BronzeGold, 1.5f));
 	}
-	if (CompassNeedleImage)
+	const bool bHasTicksTex = Helper->ResolveTexture(Theme.CompassTicksPath) != nullptr;
+	if (RibbonTicksImage)
 	{
-		CompassNeedleImage->SetBrush(
-		    Helper->MakeImageBrush(Theme.CompassNeedlePath, FVector2D(92.0, 92.0), FLinearColor::White));
-		CompassNeedleImage->SetRenderTransformPivot(Theme.CompassNeedlePivot);
+		RibbonTicksImage->SetBrush(
+		    Helper->MakeImageBrush(Theme.CompassTicksPath, FVector2D(1024.0, 28.0), FLinearColor::White));
+		RibbonTicksImage->SetVisibility(bHasTicksTex ? ESlateVisibility::SelfHitTestInvisible
+		                                             : ESlateVisibility::Collapsed);
 	}
-	if (NorthLabelText)
+	if (FallbackTicksStrip)
 	{
-		NorthLabelText->SetColorAndOpacity(FSlateColor(Theme.CinnabarBrightRim));
+		FallbackTicksStrip->SetVisibility(bHasTicksTex ? ESlateVisibility::Collapsed
+		                                               : ESlateVisibility::SelfHitTestInvisible);
 	}
-	bNeedleSynced = false;
-	ApplyCompassState(CurrentState);
+	if (CenterMarkImage)
+	{
+		CenterMarkImage->SetBrush(Helper->MakeImageBrush(
+		    Theme.CompassCenterMarkPath, FVector2D(14.0, 14.0), Theme.CinnabarBrightRim));
+	}
+	if (DistrictLabelText)
+	{
+		DistrictLabelText->SetColorAndOpacity(FSlateColor(Theme.BronzeGoldHighlight));
+	}
+	bSyncedOnce = false;
+	SyncFromWorld();
 }
 
 void UMurimCompassWidget::NativeConstruct()
 {
 	Super::NativeConstruct();
-	if (!CachedCameraRig.IsValid())
+	if (!CachedGhostCamera.IsValid())
 	{
 		if (UWorld* World = GetWorld())
 		{
 			if (const AMurimGameMode* GM = World->GetAuthGameMode<AMurimGameMode>())
 			{
-				CachedCameraRig = GM->GetCameraRig();
+				CachedGhostCamera = GM->GetGhostCamera();
 			}
 		}
 	}
-
-	if (CompassButton)
-	{
-		CompassButton->OnClicked.AddUniqueDynamic(this, &UMurimCompassWidget::ClickCompass);
-		CompassButton->OnHovered.AddUniqueDynamic(this, &UMurimCompassWidget::HandleHovered);
-		CompassButton->OnUnhovered.AddUniqueDynamic(this, &UMurimCompassWidget::HandleUnhovered);
-		CompassButton->OnPressed.AddUniqueDynamic(this, &UMurimCompassWidget::HandlePressed);
-		CompassButton->OnReleased.AddUniqueDynamic(this, &UMurimCompassWidget::HandleReleased);
-	}
-	SyncFromCameraRig();
-}
-
-void UMurimCompassWidget::NativeDestruct()
-{
-	if (CompassButton)
-	{
-		CompassButton->OnClicked.RemoveAll(this);
-		CompassButton->OnHovered.RemoveAll(this);
-		CompassButton->OnUnhovered.RemoveAll(this);
-		CompassButton->OnPressed.RemoveAll(this);
-		CompassButton->OnReleased.RemoveAll(this);
-	}
-	Super::NativeDestruct();
+	SyncFromWorld();
 }
 
 void UMurimCompassWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 {
 	Super::NativeTick(MyGeometry, InDeltaTime);
-	if (const AMurimCameraRig* Rig = CachedCameraRig.Get())
+	SyncFromWorld();
+}
+
+void UMurimCompassWidget::SetGhostCamera(AMurimGhostCamera* InGhostCamera)
+{
+	CachedGhostCamera = InGhostCamera;
+	SyncFromWorld();
+}
+
+void UMurimCompassWidget::UpdateFromCameraAndDistrict(float CameraYawDeg, const FString& InDistrictName)
+{
+	const float NextHeading =
+	    static_cast<float>(MurimCoreMath::WrapAngle360(static_cast<double>(CameraYawDeg) + 90.0));
+	// Map [0, 360) around center repeat band (center cell = S in middle repeat, N centered via signed [-180, 180])
+	float SignedHeading = NextHeading;
+	if (SignedHeading > 180.0f)
 	{
-		UpdateFromCameraYaw(static_cast<float>(Rig->GetPose().YawDeg));
+		SignedHeading -= 360.0f;
+	}
+	// Strip middle repetition center aligns to S (+180 -> S), so offset by -(SignedHeading - 180)? Wait:
+	// Strip cells: [0..7] Rep0, [8..15] Rep1 (Center between cell 11='SE' and 12='S' => cell 12='S' at +90 px? Better:
+	// Shift by exact index: total 24 cells (24*180 = 4320 px), cell 0..7 + 8(N)..15 + 16..23 -> cell 12='S' starts at 2160
+	// With HAlign_Center, cell 12's LEFT edge is at center (2160 px) and its CENTER (S=180 deg) is at +90 px right.
+	// Wait: cell 8 ('N') center is at (8 * 180 + 90) = 1530 px, which relative to strip center (2160) is -630 px.
+	// To bring N to 0 (SignedHeading == 0): translation = +630 px - SignedHeading * 4.0f!
+	// Check: cell 12 ('S', +180 deg) -> +630 - 720 = -90 px, placing cell 12's center (+90 px) right at 0!
+	const float NextTranslationPx = 630.0f - SignedHeading * CompassPixelsPerDeg;
+
+	if (!bSyncedOnce || !FMath::IsNearlyEqual(HeadingFromNorthDeg, NextHeading, 0.05f))
+	{
+		HeadingFromNorthDeg = NextHeading;
+		CurrentStripTranslationPx = NextTranslationPx;
+		if (FallbackTicksStrip)
+		{
+			FallbackTicksStrip->SetRenderTranslation(FVector2D(CurrentStripTranslationPx, 0.0f));
+		}
+		if (RibbonTicksImage)
+		{
+			RibbonTicksImage->SetRenderTranslation(FVector2D(-SignedHeading * CompassPixelsPerDeg, 0.0f));
+		}
+		bSyncedOnce = true;
+	}
+
+	if (!InDistrictName.IsEmpty() && CachedDistrictName != InDistrictName)
+	{
+		CachedDistrictName = InDistrictName;
+	}
+	if (DistrictLabelText)
+	{
+		DistrictLabelText->SetText(FText::FromString(CachedDistrictName));
 	}
 }
 
-void UMurimCompassWidget::SetCameraRig(AMurimCameraRig* InRig)
+void UMurimCompassWidget::SyncFromWorld()
 {
-	CachedCameraRig = InRig;
-	SyncFromCameraRig();
-}
-
-void UMurimCompassWidget::SyncFromCameraRig()
-{
-	if (const AMurimCameraRig* Rig = CachedCameraRig.Get())
-	{
-		UpdateFromCameraYaw(static_cast<float>(Rig->GetPose().YawDeg));
-	}
-}
-
-void UMurimCompassWidget::UpdateFromCameraYaw(float CameraYawDeg)
-{
-	const float NewNeedleAngleDeg = -CameraYawDeg;
-	if (bNeedleSynced && FMath::IsNearlyEqual(NewNeedleAngleDeg, CurrentNeedleAngleDeg, 0.01f))
-	{
-		return;
-	}
-	CurrentNeedleAngleDeg = NewNeedleAngleDeg;
-	bNeedleSynced = true;
-	if (CompassNeedleImage)
-	{
-		CompassNeedleImage->SetRenderTransformPivot(GetStyleHelper()->GetTheme().CompassNeedlePivot);
-		CompassNeedleImage->SetRenderTransformAngle(CurrentNeedleAngleDeg);
-	}
-}
-
-void UMurimCompassWidget::ClickCompass()
-{
-	if (AMurimCameraRig* Rig = CachedCameraRig.Get())
-	{
-		Rig->RequestNorthReset();
-	}
-	else if (UWorld* World = GetWorld())
+	UWorld* World = GetWorld();
+	if (!CachedGhostCamera.IsValid() && World)
 	{
 		if (const AMurimGameMode* GM = World->GetAuthGameMode<AMurimGameMode>())
 		{
-			if (AMurimCameraRig* GMFoundRig = GM->GetCameraRig())
-			{
-				CachedCameraRig = GMFoundRig;
-				GMFoundRig->RequestNorthReset();
-			}
+			CachedGhostCamera = GM->GetGhostCamera();
 		}
 	}
-}
 
-void UMurimCompassWidget::HandleHovered()
-{
-	ApplyCompassState(EMurimControlState::Hover);
-}
-
-void UMurimCompassWidget::HandleUnhovered()
-{
-	ApplyCompassState(EMurimControlState::Idle);
-}
-
-void UMurimCompassWidget::HandlePressed()
-{
-	ApplyCompassState(EMurimControlState::Pressed);
-}
-
-void UMurimCompassWidget::HandleReleased()
-{
-	ApplyCompassState(EMurimControlState::Idle);
-}
-
-void UMurimCompassWidget::ApplyCompassState(EMurimControlState NewState)
-{
-	CurrentState = NewState;
-	UMurimUIStyleHelper* Helper = GetStyleHelper();
-	if (CompassBorder)
+	float YawDeg = 0.0f;
+	if (const AMurimGhostCamera* GhostCam = CachedGhostCamera.Get())
 	{
-		CompassBorder->SetBrush(FSlateNoResource());
-		CompassBorder->SetPadding(FMargin(0.0f));
+		YawDeg = static_cast<float>(GhostCam->GetPose().YawDeg);
 	}
-	if (CompassButton)
+
+	FString DistrictStr = CachedDistrictName;
+	if (World)
 	{
-		FButtonStyle Style =
-		    Helper->BuildInkButtonStyle(false, NewState != EMurimControlState::Disabled, false, true, NewState);
-		Style.SetNormalPadding(FMargin(6.0f));
-		Style.SetPressedPadding(FMargin(6.0f, 7.0f, 6.0f, 5.0f));
-		CompassButton->SetStyle(Style);
-		CompassButton->SetIsEnabled(NewState != EMurimControlState::Disabled);
+		if (const UMurimTimeWeatherSubsystem* TW = World->GetSubsystem<UMurimTimeWeatherSubsystem>())
+		{
+			DistrictStr = TW->GetCurrentDistrictDisplayName();
+		}
 	}
+
+	UpdateFromCameraAndDistrict(YawDeg, DistrictStr);
 }
 
-#if !UE_BUILD_SHIPPING
-void UMurimCompassWidget::SetPlaytestPreviewState(EMurimControlState State)
+FString UMurimCompassWidget::GetDistrictDisplayName() const
 {
-	ApplyCompassState(State);
+	return DistrictLabelText ? DistrictLabelText->GetText().ToString() : CachedDistrictName;
 }
-#endif

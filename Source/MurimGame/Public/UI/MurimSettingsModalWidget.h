@@ -50,13 +50,9 @@ public:
 	UFUNCTION()
 	void ClickBack();
 
-	void SetScreenEdgePanning(bool bEnabled);
-	void SetZoomToCursor(bool bEnabled);
-	void SetAutoPitchOnZoom(bool bEnabled);
-	void SetInvertOrbitYaw(bool bEnabled);
-	void SetInvertPitchTilt(bool bEnabled);
-	void SetCameraSensitivity(float NewSensitivity);
-	void SetCameraSmoothing(float NewSmoothing);
+	void SetMouseLookSensitivity(float NewSensitivity);
+	void SetInvertLookY(bool bEnabled);
+	void SetBaseFlightSpeedCmPerSec(float NewSpeed);
 
 	EMurimControlState GetApplyControlState() const;
 	EMurimControlState GetResolutionControlState() const;
@@ -66,10 +62,10 @@ public:
 	bool IsRenderScaleSliderEnabled() const;
 	int32 GetControlsReferenceRowCount() const { return ControlsRowCount; }
 	FString GetSensitivityReadoutText() const;
-	FString GetSmoothingReadoutText() const;
+	FString GetBaseFlightSpeedReadoutText() const;
+	FString GetInvertLookYStatusText() const;
 	FString GetRenderScaleReadoutText() const;
 	FString GetSharpnessReadoutText() const;
-	FString GetEdgePanStatusText() const;
 	FString GetVSyncStatusText() const;
 	USizeBox* GetDividerSizeBox() const { return DividerSizer; }
 	const FMurimInkButtonRefs& GetBackButtonRefs() const { return BackBtn; }
@@ -148,25 +144,13 @@ private:
 	void HandleUpscalerSharpnessChanged(float NewValue);
 
 	UFUNCTION()
-	void HandleEdgePanChanged(bool bIsChecked);
-
-	UFUNCTION()
-	void HandleZoomToCursorChanged(bool bIsChecked);
-
-	UFUNCTION()
-	void HandleAutoPitchChanged(bool bIsChecked);
-
-	UFUNCTION()
-	void HandleInvertOrbitChanged(bool bIsChecked);
-
-	UFUNCTION()
-	void HandleInvertTiltChanged(bool bIsChecked);
+	void HandleInvertLookYChanged(bool bIsChecked);
 
 	UFUNCTION()
 	void HandleSensitivityChanged(float NewValue);
 
 	UFUNCTION()
-	void HandleSmoothingChanged(float NewValue);
+	void HandleBaseFlightSpeedChanged(float NewValue);
 
 	UFUNCTION()
 	UWidget* HandleGenerateDropdownItem(FString Item);
@@ -238,34 +222,10 @@ private:
 	FMurimInkButtonRefs ApplyBtn;
 
 	UPROPERTY()
-	TObjectPtr<UCheckBox> EdgePanCheckbox = nullptr;
+	TObjectPtr<UCheckBox> InvertLookYCheckbox = nullptr;
 
 	UPROPERTY()
-	TObjectPtr<UTextBlock> EdgePanStatusText = nullptr;
-
-	UPROPERTY()
-	TObjectPtr<UCheckBox> ZoomToCursorCheckbox = nullptr;
-
-	UPROPERTY()
-	TObjectPtr<UTextBlock> ZoomToCursorStatusText = nullptr;
-
-	UPROPERTY()
-	TObjectPtr<UCheckBox> AutoPitchCheckbox = nullptr;
-
-	UPROPERTY()
-	TObjectPtr<UTextBlock> AutoPitchStatusText = nullptr;
-
-	UPROPERTY()
-	TObjectPtr<UCheckBox> InvertOrbitCheckbox = nullptr;
-
-	UPROPERTY()
-	TObjectPtr<UTextBlock> InvertOrbitStatusText = nullptr;
-
-	UPROPERTY()
-	TObjectPtr<UCheckBox> InvertTiltCheckbox = nullptr;
-
-	UPROPERTY()
-	TObjectPtr<UTextBlock> InvertTiltStatusText = nullptr;
+	TObjectPtr<UTextBlock> InvertLookYStatusText = nullptr;
 
 	UPROPERTY()
 	TObjectPtr<USlider> SensitivitySlider = nullptr;
@@ -274,10 +234,10 @@ private:
 	TObjectPtr<UTextBlock> SensitivityValueText = nullptr;
 
 	UPROPERTY()
-	TObjectPtr<USlider> SmoothingSlider = nullptr;
+	TObjectPtr<USlider> BaseFlightSpeedSlider = nullptr;
 
 	UPROPERTY()
-	TObjectPtr<UTextBlock> SmoothingValueText = nullptr;
+	TObjectPtr<UTextBlock> BaseFlightSpeedValueText = nullptr;
 
 	UPROPERTY()
 	TObjectPtr<UScrollBox> CameraScrollBox = nullptr;

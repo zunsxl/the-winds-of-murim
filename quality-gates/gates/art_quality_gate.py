@@ -2197,7 +2197,21 @@ def _check_ue_import(
 
 WRAP_TEXEL_DENSITY_MIN_PXM = 128.0
 WRAP_TEXEL_DENSITY_MAX_PXM = 512.0
+URBAN_WRAP_TEXEL_DENSITY_MIN_PXM = 256.0
+URBAN_WRAP_TEXEL_DENSITY_MAX_PXM = 1024.0
 WRAP_UV_ANISOTROPY_MAX = 2.2
+
+_URBAN_WRAP_PATH_RE = re.compile(
+    r"(?:Shuangjin/(?:Kits|Landmarks|Doors|Interiors|Waterfront|Props|Lighting)|256\s*[-–—]\s*1024\s*px/m)",
+    re.IGNORECASE,
+)
+
+
+def get_wrap_texel_density_band(rel_path: str = "", notes: str = "") -> Tuple[float, float]:
+    """Return contracted Wrap texel density band in px/m (256-1024 urban eye-level, 128-512 macro)."""
+    if _URBAN_WRAP_PATH_RE.search(f"{rel_path} {notes}"):
+        return URBAN_WRAP_TEXEL_DENSITY_MIN_PXM, URBAN_WRAP_TEXEL_DENSITY_MAX_PXM
+    return WRAP_TEXEL_DENSITY_MIN_PXM, WRAP_TEXEL_DENSITY_MAX_PXM
 
 BARK_WRAP_SLOT_PATTERN = (
     r"(?:bark|wrap|trunk|culm|stem|wood|timber|tile|plaster|wall|roof|brick|floor|trim|stone_tile)"

@@ -7,8 +7,11 @@
  *   LINT-ART-09, LINT-ART-10.
  */
 
-#include "Camera/MurimCameraRig.h"
+#include "Camera/MurimGhostCamera.h"
 #include "Camera/MurimPlayerController.h"
+#include "Core/MurimCollisionChannels.h"
+#include "World/MurimDoorActor.h"
+#include "World/MurimDoorRegistrySubsystem.h"
 #include "Components/BoxComponent.h"
 #include "Components/Button.h"
 #include "Components/DirectionalLightComponent.h"
@@ -61,7 +64,9 @@
 #include "Subsystems/PCGSubsystem.h"
 #include "UI/MurimCompassWidget.h"
 #include "UI/MurimHudBarWidget.h"
+#include "UI/MurimPassTimeModalWidget.h"
 #include "UI/MurimPauseMenuWidget.h"
+#include "UI/MurimReticlePromptWidget.h"
 #include "UI/MurimSettingsModalWidget.h"
 #include "UI/MurimTitleScreenWidget.h"
 #include "UI/MurimUIStyleHelper.h"
@@ -207,9 +212,10 @@ namespace
 		UWorld* World = nullptr;
 		AMurimGameMode* GM = nullptr;
 		AMurimPlayerController* PC = nullptr;
-		AMurimCameraRig* Rig = nullptr;
+		AMurimGhostCamera* GhostCamera = nullptr;
 		UMurimTimeWeatherSubsystem* TW = nullptr;
 		UMurimUISubsystem* UI = nullptr;
+		UMurimDoorRegistrySubsystem* DoorRegistry = nullptr;
 
 		bool Init(FAutomationTestBase& Test)
 		{
@@ -223,18 +229,20 @@ namespace
 			PC = Cast<AMurimPlayerController>(World->GetFirstPlayerController());
 			TW = World->GetSubsystem<UMurimTimeWeatherSubsystem>();
 			UI = World->GetSubsystem<UMurimUISubsystem>();
+			DoorRegistry = World->GetSubsystem<UMurimDoorRegistrySubsystem>();
 			if (UI)
 			{
 				UI->EnsureUiInitialized();
 			}
-			Rig = GM ? GM->GetCameraRig() : nullptr;
+			GhostCamera = GM ? GM->GetGhostCamera() : nullptr;
 
 			Test.TestNotNull(TEXT("T-ENG-12 L_HomeValley AMurimGameMode active"), GM);
 			Test.TestNotNull(TEXT("T-ENG-12 AMurimPlayerController spawned"), PC);
-			Test.TestNotNull(TEXT("T-ENG-12 AMurimCameraRig active"), Rig);
+			Test.TestNotNull(TEXT("T-ENG-12 AMurimGhostCamera active"), GhostCamera);
 			Test.TestNotNull(TEXT("T-ENG-12 UMurimTimeWeatherSubsystem active"), TW);
 			Test.TestNotNull(TEXT("T-ENG-12 UMurimUISubsystem active"), UI);
-			return GM && PC && Rig && TW && UI;
+			Test.TestNotNull(TEXT("T-ENG-12 UMurimDoorRegistrySubsystem active"), DoorRegistry);
+			return GM && PC && GhostCamera && TW && UI && DoorRegistry;
 		}
 	};
 
@@ -267,23 +275,20 @@ namespace
 		Test.TestFalse(FString::Printf(TEXT("%s HUD hidden on TitleScreen"), PhaseTag), Refs.UI->IsHudActuallyVisible());
 		Test.TestTrue(FString::Printf(TEXT("%s Clock in TitleScreen mode"), PhaseTag), Refs.TW->IsTitleScreenMode());
 		Test.TestTrue(FString::Printf(TEXT("%s Clock paused on TitleScreen"), PhaseTag), Refs.TW->IsPaused());
-		Test.TestTrue(FString::Printf(TEXT("%s Camera in TitleOrbitMode"), PhaseTag), Refs.Rig->IsTitleOrbitMode());
+		Test.TestTrue(FString::Printf(TEXT("%s Camera in TitleDriftMode"), PhaseTag), Refs.GhostCamera->IsTitleDriftMode());
 
-		const FMurimCameraPose OrbitBefore = Refs.Rig->GetPose();
-		Test.TestTrue(
-			FString::Printf(TEXT("%s Title orbit pitch == -24.5 deg"), PhaseTag),
-			FMath::IsNearlyEqual(OrbitBefore.EffectivePitchDeg, -24.5, 0.1));
+		const FMurimGhostCameraPose OrbitBefore = Refs.GhostCamera->GetPose();
 		const uint64 TicksBefore = Refs.TW->GetClockModel().GetTotalTicks();
 		for (int32 Step = 0; Step < 20; ++Step)
 		{
-			Refs.Rig->Tick(0.05f);
+			Refs.GhostCamera->StepCamera(0.05f, FMurimGhostCameraInput{});
 			Refs.TW->Tick(0.05f);
 		}
-		const FMurimCameraPose OrbitAfter = Refs.Rig->GetPose();
-		const double DriftDist = FVector::Dist2D(
-			FVector(OrbitBefore.FocusXCm, OrbitBefore.FocusYCm, 0.0),
-			FVector(OrbitAfter.FocusXCm, OrbitAfter.FocusYCm, 0.0));
-		Test.TestTrue(FString::Printf(TEXT("%s Title orbit drifts smoothly"), PhaseTag), DriftDist > 50.0);
+		const FMurimGhostCameraPose OrbitAfter = Refs.GhostCamera->GetPose();
+		const double DriftDist = FVector::Dist(
+			FVector(OrbitBefore.PositionCm.X, OrbitBefore.PositionCm.Y, OrbitBefore.PositionCm.Z),
+			FVector(OrbitAfter.PositionCm.X, OrbitAfter.PositionCm.Y, OrbitAfter.PositionCm.Z));
+		Test.TestTrue(FString::Printf(TEXT("%s Title drift moves smoothly"), PhaseTag), DriftDist > 20.0);
 		Test.TestEqual(FString::Printf(TEXT("%s Clock remains inactive during Title drift"), PhaseTag), Refs.TW->GetClockModel().GetTotalTicks(), TicksBefore);
 	}
 
@@ -292,10 +297,12 @@ namespace
 		UMurimTitleScreenWidget* Title = Refs.UI->GetTitleScreenWidget();
 		UMurimHudBarWidget* Hud = Refs.UI->GetHudBarWidget();
 		UMurimCompassWidget* Compass = Refs.UI->GetCompassWidget();
+		UMurimUserSettings* UserSettings = UMurimUserSettings::Get();
+		const double ExpectedSavedSpeed = UserSettings ? UserSettings->GetBaseFlightSpeedCmPerSec() : 600.0;
 		Test.TestEqual(
-			FString::Printf(TEXT("%s SessionState == LiveValley"), PhaseTag),
+			FString::Printf(TEXT("%s SessionState == LiveCity"), PhaseTag),
 			static_cast<uint8>(Refs.GM->GetSessionState()),
-			static_cast<uint8>(EMurimGameSessionState::LiveValley));
+			static_cast<uint8>(EMurimGameSessionState::LiveCity));
 		if (Title)
 		{
 			Test.TestEqual(
@@ -303,6 +310,7 @@ namespace
 				static_cast<uint8>(Title->GetVisibility()),
 				static_cast<uint8>(ESlateVisibility::Collapsed));
 		}
+		Test.TestFalse(FString::Printf(TEXT("%s HUD hide flag cleared"), PhaseTag), Refs.GM->IsHudHidden());
 		Test.TestTrue(FString::Printf(TEXT("%s HUD visible"), PhaseTag), Refs.UI->IsHudActuallyVisible());
 		Test.TestTrue(
 			FString::Printf(TEXT("%s Compass visible"), PhaseTag),
@@ -311,10 +319,9 @@ namespace
 		Test.TestEqual(FString::Printf(TEXT("%s Year == 1"), PhaseTag), Refs.TW->GetYear(), 1);
 		Test.TestEqual(FString::Printf(TEXT("%s Season == Spring"), PhaseTag), static_cast<uint8>(Refs.TW->GetSeason()), static_cast<uint8>(EMurimSeason::Spring));
 		Test.TestEqual(FString::Printf(TEXT("%s Day == 1"), PhaseTag), Refs.TW->GetDayOfSeason(), 1);
-		Test.TestEqual(FString::Printf(TEXT("%s TickInDay == 750 (07:30)"), PhaseTag), Refs.TW->GetTickInDay(), 750);
+		Test.TestEqual(FString::Printf(TEXT("%s TickInDay == 14400 (08:00)"), PhaseTag), Refs.TW->GetTickInDay(), 14400);
 		Test.TestEqual(FString::Printf(TEXT("%s DayPhase == Day"), PhaseTag), static_cast<uint8>(Refs.TW->GetDayPhase()), static_cast<uint8>(EMurimDayPhase::Day));
 		Test.TestEqual(FString::Printf(TEXT("%s Weather == Clear"), PhaseTag), static_cast<uint8>(Refs.TW->GetDisplayWeather()), static_cast<uint8>(EMurimWeatherState::Clear));
-		Test.TestEqual(FString::Printf(TEXT("%s Speed == Normal"), PhaseTag), static_cast<uint8>(Refs.TW->GetActiveSpeed()), static_cast<uint8>(EMurimClockSpeed::Normal));
 		Test.TestFalse(FString::Printf(TEXT("%s Clock running"), PhaseTag), Refs.TW->IsPaused());
 
 		if (Hud)
@@ -322,45 +329,82 @@ namespace
 			Test.TestEqual(FString::Printf(TEXT("%s HUD calendar text"), PhaseTag), Hud->GetCalendarText(), FString(TEXT("Year 1 \u00B7 Spring \u00B7 Day 1")));
 			Test.TestEqual(FString::Printf(TEXT("%s HUD day phase text"), PhaseTag), Hud->GetDayPhaseText(), FString(TEXT("Day")));
 			Test.TestEqual(FString::Printf(TEXT("%s HUD weather text"), PhaseTag), Hud->GetWeatherText(), FString(TEXT("Clear")));
-			Test.TestEqual(FString::Printf(TEXT("%s HUD Normal Selected"), PhaseTag), static_cast<uint8>(Hud->GetClockButtonState(EMurimClockSpeed::Normal)), static_cast<uint8>(EMurimControlState::Selected));
+			Test.TestFalse(FString::Printf(TEXT("%s Lean HUD has zero buttons"), PhaseTag), Hud->HasAnyInteractiveButtons());
 		}
 
-		Test.TestFalse(FString::Printf(TEXT("%s Camera exited TitleOrbitMode"), PhaseTag), Refs.Rig->IsTitleOrbitMode());
-		const FMurimCameraPose Pose = Refs.Rig->GetPose();
-		Test.TestTrue(FString::Printf(TEXT("%s Home FocusX == -15000"), PhaseTag), FMath::IsNearlyEqual(Pose.FocusXCm, -15000.0, 1.0));
-		Test.TestTrue(FString::Printf(TEXT("%s Home FocusY == 0"), PhaseTag), FMath::IsNearlyEqual(Pose.FocusYCm, 0.0, 1.0));
-		Test.TestTrue(FString::Printf(TEXT("%s Home Yaw == 0"), PhaseTag), FMath::IsNearlyEqual(Pose.YawDeg, 0.0, 0.1));
-		Test.TestTrue(FString::Printf(TEXT("%s Home ArmLength == 9500"), PhaseTag), FMath::IsNearlyEqual(Pose.ArmLengthCm, 9500.0, 1.0));
-		Test.TestTrue(FString::Printf(TEXT("%s Home PitchOffset == 0"), PhaseTag), FMath::IsNearlyEqual(Pose.PitchOffsetDeg, 0.0, 0.1));
+		Test.TestFalse(FString::Printf(TEXT("%s Camera exited TitleDriftMode"), PhaseTag), Refs.GhostCamera->IsTitleDriftMode());
+		const FMurimGhostCameraPose Pose = Refs.GhostCamera->GetPose();
+		Test.TestTrue(FString::Printf(TEXT("%s Twin-Ford Spawn X == -17200"), PhaseTag), FMath::IsNearlyEqual(Pose.PositionCm.X, -17200.0, 1.0));
+		Test.TestTrue(FString::Printf(TEXT("%s Twin-Ford Spawn Y == -1800"), PhaseTag), FMath::IsNearlyEqual(Pose.PositionCm.Y, -1800.0, 1.0));
+		Test.TestTrue(FString::Printf(TEXT("%s Twin-Ford Spawn Z == 390"), PhaseTag), FMath::IsNearlyEqual(Pose.PositionCm.Z, 390.0, 1.0));
+		Test.TestTrue(FString::Printf(TEXT("%s Twin-Ford Spawn Yaw == 12"), PhaseTag), FMath::IsNearlyEqual(Pose.YawDeg, 12.0, 0.1));
+		Test.TestTrue(FString::Printf(TEXT("%s Twin-Ford Spawn Pitch == -4"), PhaseTag), FMath::IsNearlyEqual(Pose.PitchDeg, -4.0, 0.1));
+		Test.TestTrue(FString::Printf(TEXT("%s Speed == saved BaseFlightSpeed"), PhaseTag), FMath::IsNearlyEqual(Pose.ActiveSessionSpeedCmPerSec, ExpectedSavedSpeed, 0.5));
+
+		for (AMurimDoorActor* Door : Refs.DoorRegistry->GetRegisteredDoors())
+		{
+			Test.TestTrue(
+				FString::Printf(TEXT("%s Door %s reset to Closed"), PhaseTag, *Door->GetDoorId()),
+				Door->GetDoorModel().IsFullyClosed());
+		}
 	}
 
-	void AdvanceTwoDaysAndMoveCamera(FAutomationTestBase& Test, FMurimIntegrationRefs& Refs)
+	void MutateCitySessionStateT12(FAutomationTestBase& Test, FMurimIntegrationRefs& Refs, AMurimDoorActor* TestDoor)
 	{
-		Refs.TW->SetSpeed(EMurimClockSpeed::Fastest);
-		for (int32 Step = 0; Step < 400; ++Step)
+		// Open a registered working door
+		if (TestDoor)
 		{
-			Refs.TW->Tick(0.05f);
-		}
-		Test.TestEqual(TEXT("T-ENG-12 Advanced 2 days -> Day 3"), Refs.TW->GetDayOfSeason(), 3);
-		if (UMurimHudBarWidget* Hud = Refs.UI->GetHudBarWidget())
-		{
-			Test.TestEqual(TEXT("T-ENG-12 HUD reflects Day 3"), Hud->GetCalendarText(), FString(TEXT("Year 1 \u00B7 Spring \u00B7 Day 3")));
+			TestDoor->ToggleDoor(Refs.GhostCamera);
+			for (int32 Step = 0; Step < 20; ++Step)
+			{
+				Refs.TW->Tick(0.05f);
+			}
+			Test.TestFalse(TEXT("T-ENG-12 Working door opened prior to ReturnToTitle"), TestDoor->GetDoorModel().IsFullyClosed());
 		}
 
-		const FMurimCameraPose BeforeMove = Refs.Rig->GetPose();
-		Refs.PC->InjectSyntheticKeyAxis(1, 1, 1, 0, true);
+		// Step flight speed, move camera, and rotate yaw
+		const FMurimGhostCameraPose BeforeMove = Refs.GhostCamera->GetPose();
+		Refs.PC->InjectSyntheticWheelSteps(2.0f);
+		Refs.PC->InjectSyntheticKeyAxis(1, 0, 1, false, false);
+		Refs.PC->InjectSyntheticMouseLook(FVector2D(150.0f, 0.0f));
 		for (int32 Step = 0; Step < 20; ++Step)
 		{
 			Refs.PC->PlayerTick(0.05f);
 		}
 		Refs.PC->ClearHeldInputs();
 
-		const FMurimCameraPose AfterMove = Refs.Rig->GetPose();
-		const double MovedDist = FVector::Dist2D(
-			FVector(BeforeMove.FocusXCm, BeforeMove.FocusYCm, 0.0),
-			FVector(AfterMove.FocusXCm, AfterMove.FocusYCm, 0.0));
-		Test.TestTrue(TEXT("T-ENG-12 Camera moved away from Home"), MovedDist > 500.0);
-		Test.TestTrue(TEXT("T-ENG-12 Camera yaw rotated away from North"), AfterMove.YawDeg > 10.0);
+		const FMurimGhostCameraPose AfterMove = Refs.GhostCamera->GetPose();
+		const double MovedDist = FVector::Dist(
+			FVector(BeforeMove.PositionCm.X, BeforeMove.PositionCm.Y, BeforeMove.PositionCm.Z),
+			FVector(AfterMove.PositionCm.X, AfterMove.PositionCm.Y, AfterMove.PositionCm.Z));
+		Test.TestTrue(TEXT("T-ENG-12 Camera moved away from Twin-Ford spawn"), MovedDist > 200.0);
+		Test.TestTrue(TEXT("T-ENG-12 Camera speed stepped up"), AfterMove.ActiveSessionSpeedCmPerSec > 700.0);
+		Test.TestTrue(TEXT("T-ENG-12 Camera yaw rotated"), FMath::Abs(AfterMove.YawDeg - BeforeMove.YawDeg) > 10.0);
+
+		// Open Pass Time modal and confirm +1 Day
+		Refs.GM->OpenPassTimeModal();
+		UMurimPassTimeModalWidget* PassTimeModal = Refs.UI->GetPassTimeModalWidget();
+		Test.TestNotNull(TEXT("T-ENG-12 PassTimeModalWidget valid"), PassTimeModal);
+		if (PassTimeModal)
+		{
+			PassTimeModal->SelectPreset(EMurimPassTimePreset::PlusOneDay);
+			PassTimeModal->ClickConfirm();
+		}
+		for (int32 Step = 0; Step < 14; ++Step)
+		{
+			Refs.UI->Tick(0.05f);
+			Refs.TW->Tick(0.05f);
+		}
+		Test.TestEqual(TEXT("T-ENG-12 Pass Time +1 Day advanced to Day 2"), Refs.TW->GetDayOfSeason(), 2);
+		if (UMurimHudBarWidget* Hud = Refs.UI->GetHudBarWidget())
+		{
+			Test.TestEqual(TEXT("T-ENG-12 HUD reflects Day 2"), Hud->GetCalendarText(), FString(TEXT("Year 1 \u00B7 Spring \u00B7 Day 2")));
+		}
+
+		// Toggle HUD hidden via F10
+		Refs.GM->ToggleHudVisibility();
+		Test.TestTrue(TEXT("T-ENG-12 F10 sets bHudHidden"), Refs.GM->IsHudHidden());
+		Test.TestFalse(TEXT("T-ENG-12 F10 hides HUD"), Refs.UI->IsHudActuallyVisible());
 	}
 
 	void VerifyDualQuitTriggers(FAutomationTestBase& Test, FMurimIntegrationRefs& Refs)
@@ -410,12 +454,11 @@ namespace
 
 		const FString* TexturePaths[] = {
 			&Theme.TitleWordmarkPath, &Theme.TitlePanelPath, &Theme.PrimaryButtonFramePath,
-			&Theme.HudBarFramePath, &Theme.SunMoonDialBgPath, &Theme.SunMoonDialNeedlePath, &Theme.MenuIconPath,
+			&Theme.HudBarFramePath, &Theme.SunMoonDialBgPath, &Theme.SunMoonDialNeedlePath,
 			&Theme.SeasonSpringIconPath, &Theme.SeasonSummerIconPath, &Theme.SeasonAutumnIconPath, &Theme.SeasonWinterIconPath,
 			&Theme.WeatherClearIconPath, &Theme.WeatherMistIconPath, &Theme.WeatherRainIconPath, &Theme.WeatherSnowIconPath,
-			&Theme.ClockPauseIconPath, &Theme.ClockNormalIconPath, &Theme.ClockFastIconPath, &Theme.ClockFastestIconPath,
-			&Theme.CompassBasePath, &Theme.CompassNeedlePath, &Theme.ModalFramePath, &Theme.DividerLinePath,
-			&Theme.KeycapBadgePath, &Theme.CursorDefaultPath, &Theme.CursorCameraDragPath,
+			&Theme.ModalFramePath, &Theme.DividerLinePath,
+			&Theme.KeycapBadgePath, &Theme.CursorDefaultPath,
 			&Theme.StateIdlePath, &Theme.StateHoverPath, &Theme.StatePressedPath, &Theme.StateSelectedPath, &Theme.StateDisabledPath,
 			&Theme.CheckboxOffPath, &Theme.CheckboxOnPath, &Theme.DropdownArrowPath, &Theme.SliderTrackPath, &Theme.SliderThumbPath
 		};
@@ -432,6 +475,8 @@ namespace
 		Test.TestNotNull(TEXT("T-ENG-15 TitleScreenWidget valid"), Refs.UI->GetTitleScreenWidget());
 		Test.TestNotNull(TEXT("T-ENG-15 HudBarWidget valid"), Refs.UI->GetHudBarWidget());
 		Test.TestNotNull(TEXT("T-ENG-15 CompassWidget valid"), Refs.UI->GetCompassWidget());
+		Test.TestNotNull(TEXT("T-ENG-15 ReticlePromptWidget valid"), Refs.UI->GetReticlePromptWidget());
+		Test.TestNotNull(TEXT("T-ENG-15 PassTimeModalWidget valid"), Refs.UI->GetPassTimeModalWidget());
 		Test.TestNotNull(TEXT("T-ENG-15 PauseMenuWidget valid"), Refs.UI->GetPauseMenuWidget());
 		Test.TestNotNull(TEXT("T-ENG-15 SettingsModalWidget valid"), Refs.UI->GetSettingsModalWidget());
 		Test.TestNotNull(TEXT("T-ENG-15 CursorWidget valid"), Refs.UI->GetCursorWidget());
@@ -2250,20 +2295,44 @@ bool FMurimFullIntegrationLifecycleT12Test::RunTest(const FString& Parameters)
 	TestFalse(TEXT("T-ENG-12 Zero SM_HomeValleyTerrain/SM_HomeValleyStream fallback"), bHasLegacyTerrainFallback);
 
 	// Verify L_HomeValley terrain collision and UIThemeConfig.json loaded from disk
-	double HomeTerrainZ = 0.0;
-	TestTrue(TEXT("T-ENG-12 L_HomeValley terrain blocks ECC_MurimTerrain at Home"), Refs.Rig->TraceTerrainZ(-15000.0, 0.0, HomeTerrainZ));
+	FHitResult TerrainHit;
+	const bool bTerrainHit = Refs.World->LineTraceSingleByChannel(
+		TerrainHit,
+		FVector(-15000.0, 0.0, 20000.0),
+		FVector(-15000.0, 0.0, -5000.0),
+		ECC_MurimTerrain);
+	TestTrue(TEXT("T-ENG-12 L_HomeValley terrain blocks ECC_MurimTerrain at Home"), bTerrainHit);
 	UMurimUIStyleHelper* Helper = Refs.UI->GetStyleHelper();
 	TestTrue(TEXT("T-ENG-12 UIThemeConfig.json loaded from disk"), Helper && Helper->DidLoadFromDisk());
 
-	// 1. Launch -> Title Screen (overlay + orbit drift + HUD hidden + clock inactive)
+	// Spawn an AMurimDoorActor to verify stateless door reset across ReturnToTitle -> Start
+	FActorSpawnParameters DoorSpawnParams;
+	DoorSpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	AMurimDoorActor* TestDoor = Refs.World->SpawnActor<AMurimDoorActor>(
+		AMurimDoorActor::StaticClass(),
+		FVector(-17200.0, -1400.0, 390.0),
+		FRotator::ZeroRotator,
+		DoorSpawnParams);
+	if (TestDoor)
+	{
+		FMurimDoorInstanceSpec Spec;
+		Spec.DoorId = TEXT("T12_TestDoor");
+		Spec.BuildingId = TEXT("T12_Bldg");
+		Spec.Variant = EMurimDoorVariant::SingleHinged;
+		Spec.LocationCm = FVector(-17200.0, -1400.0, 390.0);
+		TestDoor->InitializeFromSpec(Spec);
+	}
+	TestNotNull(TEXT("T-ENG-12 Test AMurimDoorActor spawned"), TestDoor);
+
+	// 1. Launch -> Title Screen (overlay + drift + HUD hidden + clock inactive)
 	VerifyTitleScreenState(*this, Refs, TEXT("T-ENG-12 Launch"));
 
-	// 2. Click Start -> fresh Year 1 Spring Day 1 07:30 Clear Normal Home
+	// 2. Click Start -> fresh Year 1 Spring Day 1 08:00 Clear Twin-Ford spawn, doors closed
 	Refs.UI->GetTitleScreenWidget()->ClickStart();
 	VerifyFreshSessionState(*this, Refs, TEXT("T-ENG-12 Start1"));
 
-	// 3. Advance 2 days & move camera
-	AdvanceTwoDaysAndMoveCamera(*this, Refs);
+	// 3. Open doors + step speed + Pass Time (+1 Day) + F10 HUD hide
+	MutateCitySessionStateT12(*this, Refs, TestDoor);
 
 	// 4. Esc -> Return to Title (immediate Title restore, HUD hidden, clock inactive)
 	Refs.GM->HandleEscapePressed();
@@ -2271,7 +2340,7 @@ bool FMurimFullIntegrationLifecycleT12Test::RunTest(const FString& Parameters)
 	Refs.UI->GetPauseMenuWidget()->ClickReturnToTitle();
 	VerifyTitleScreenState(*this, Refs, TEXT("T-ENG-12 ReturnToTitle"));
 
-	// 5. Second Start -> fresh Year 1 Spring Day 1 07:30 Clear Normal Home reset
+	// 5. Second Start -> fresh Year 1 Spring Day 1 08:00 Clear Twin-Ford reset, all doors Closed
 	Refs.UI->GetTitleScreenWidget()->ClickStart();
 	VerifyFreshSessionState(*this, Refs, TEXT("T-ENG-12 Start2"));
 

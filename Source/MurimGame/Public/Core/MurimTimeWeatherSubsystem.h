@@ -3,25 +3,28 @@
 #include "Core/MurimGameTypes.h"
 #include "CoreMinimal.h"
 #include "MurimClockModel.h"
+#include "MurimDistrictModel.h"
 #include "MurimWeatherSeasonModel.h"
 #include "Subsystems/WorldSubsystem.h"
 #include "MurimTimeWeatherSubsystem.generated.h"
 
 class ADirectionalLight;
 class AExponentialHeightFog;
-class AMurimCameraRig;
+class AMurimGhostCamera;
 class ASkyLight;
+class ULightComponent;
 class ULocalFogVolumeComponent;
 class UMaterialParameterCollection;
 class UMaterialParameterCollectionInstance;
 class UNiagaraComponent;
-struct FMurimCameraPose;
 
 DECLARE_MULTICAST_DELEGATE(FOnMurimTimeWeatherChanged);
 
 /**
- * Tickable WorldSubsystem bridging MurimCore Clock & Weather models to
- * MPC_MurimWorldState, Sun/Moon DirectionalLights, HeightFog, and Niagara VFX.
+ * Tickable WorldSubsystem bridging MurimCore Clock, Weather, and District models to
+ * MPC_MurimWorldState (26 scalar + 5 vector), Sun/Moon DirectionalLights, HeightFog,
+ * LocalFog shelter damping, MurimUrbanLight (<= 32 shadow casters), Low-tier interior fills (<= 24),
+ * CPU+GPU User.ShelterRoofBoxes (90 Float4), and active AMurimDoorActor stepping.
  */
 UCLASS()
 class MURIMGAME_API UMurimTimeWeatherSubsystem : public UTickableWorldSubsystem
@@ -41,13 +44,14 @@ public:
 
 	void TogglePause();
 	void SetPaused(bool bInPaused);
-	void SetSpeed(EMurimClockSpeed NewSpeed);
+	void ExecutePassTime(EMurimPassTimePreset Preset, int32 CustomHours = 1);
+	uint64 PreviewPassTimeDeltaTicks(EMurimPassTimePreset Preset, int32 CustomHours = 1) const;
 
 	void PauseForSystemMenu();
 	void RestoreFromSystemMenu();
 	void HandleApplicationFocusLost();
 
-	/** Resolves MPC instance and tagged scene lighting/VFX actors (never called in Tick). */
+	/** Resolves MPC instance, shelter array, doors, and tagged scene lighting/VFX actors (never called in Tick). */
 	void ResolveWorldBindings();
 
 #if !UE_BUILD_SHIPPING
@@ -57,78 +61,33 @@ public:
 	void ForceClockState(int32 Year, EMurimSeason Season, int32 DayOfSeason, int32 TickInDay);
 	void ForceWeather(EMurimWeatherState TargetState, bool bImmediate);
 	UNiagaraComponent* GetBoundVfxComponent(FName SceneTag) const;
-	AActor* GetBoundCanopyShaftsActor() const
-	{
-		return CachedCanopyShaftsActor.Get();
-	}
-	uint64 GetLocalFogDirtyUpdateCount() const
-	{
-		return LocalFogDirtyUpdateCount;
-	}
+	AActor* GetBoundCanopyShaftsActor() const { return CachedCanopyShaftsActor.Get(); }
+	uint64 GetLocalFogDirtyUpdateCount() const { return LocalFogDirtyUpdateCount; }
+	int32 GetShadowCastingUrbanLightCount() const { return ActiveShadowCastingUrbanLights; }
+	int32 GetBoundLowTierFillCount() const { return CachedLowTierFillLights.Num(); }
+	const TArray<FVector4f>& GetShelterRoofBoxesFloat4() const { return ShelterRoofBoxArray; }
 #endif
 
-	const FMurimClockModel& GetClockModel() const
-	{
-		return ClockModel;
-	}
-	const FMurimWeatherSeasonModel& GetWeatherModel() const
-	{
-		return WeatherModel;
-	}
-	const FMurimWorldEnvironmentSnapshot& GetEnvironmentSnapshot() const
-	{
-		return WeatherModel.GetSnapshot();
-	}
-	const FMurimMpcParameterSnapshot& GetMpcParameterSnapshot() const
-	{
-		return CachedMpcSnapshot;
-	}
+	const FMurimClockModel& GetClockModel() const { return ClockModel; }
+	const FMurimWeatherSeasonModel& GetWeatherModel() const { return WeatherModel; }
+	const FMurimDistrictModel& GetDistrictModel() const { return DistrictModel; }
+	const FMurimWorldEnvironmentSnapshot& GetEnvironmentSnapshot() const { return WeatherModel.GetSnapshot(); }
+	const FMurimMpcParameterSnapshot& GetMpcParameterSnapshot() const { return CachedMpcSnapshot; }
 
-	int32 GetYear() const
-	{
-		return ClockModel.GetYear();
-	}
-	EMurimSeason GetSeason() const
-	{
-		return ClockModel.GetSeason();
-	}
-	int32 GetDayOfSeason() const
-	{
-		return ClockModel.GetDayOfSeason();
-	}
-	int32 GetTickInDay() const
-	{
-		return ClockModel.GetTickInDay();
-	}
-	EMurimDayPhase GetDayPhase() const
-	{
-		return ClockModel.GetDayPhase();
-	}
-	EMurimClockSpeed GetActiveSpeed() const
-	{
-		return ClockModel.GetActiveSpeed();
-	}
-	EMurimClockSpeed GetLastActiveSpeed() const
-	{
-		return ClockModel.GetLastActiveSpeed();
-	}
-	EMurimWeatherState GetDisplayWeather() const
-	{
-		return WeatherModel.GetDisplayWeather();
-	}
-	bool IsPaused() const
-	{
-		return ClockModel.IsPaused();
-	}
-	bool IsTitleScreenMode() const
-	{
-		return bTitleScreenMode;
-	}
+	int32 GetYear() const { return ClockModel.GetYear(); }
+	EMurimSeason GetSeason() const { return ClockModel.GetSeason(); }
+	int32 GetDayOfSeason() const { return ClockModel.GetDayOfSeason(); }
+	int32 GetTickInDay() const { return ClockModel.GetTickInDay(); }
+	EMurimDayPhase GetDayPhase() const { return ClockModel.GetDayPhase(); }
+	EMurimWeatherState GetDisplayWeather() const { return WeatherModel.GetDisplayWeather(); }
+	EMurimDistrictId GetCurrentDistrict() const { return ActiveDistrict; }
+	FString GetCurrentDistrictDisplayName() const { return DistrictModel.GetDistrictDisplayName(ActiveDistrict); }
+	bool IsPaused() const { return ClockModel.IsPaused(); }
+	bool IsTitleScreenMode() const { return bTitleScreenMode; }
+	bool IsCameraSheltered() const { return LastCameraShelterAlpha > 0.25f; }
+	bool IsLowTierIndirectBounceActive() const;
 
-	FOnMurimTimeWeatherChanged& OnTimeWeatherChanged()
-	{
-		return TimeWeatherChangedDelegate;
-	}
+	FOnMurimTimeWeatherChanged& OnTimeWeatherChanged() { return TimeWeatherChangedDelegate; }
 
 private:
 	enum class EVfxSlot : uint8
@@ -145,24 +104,46 @@ private:
 	};
 	static constexpr int32 VfxSlotCount = static_cast<int32>(EVfxSlot::Count);
 
+	struct FCachedLightEntry
+	{
+		TWeakObjectPtr<ULightComponent> LightComp;
+		float BaseIntensity = 0.0f;
+		bool bAllowShadow = false;
+	};
+
+	void BuildShelterRoofBoxesArray();
 	void RefreshSnapshotsAndOutputs();
 	void ResetCachedSceneBindings(bool bResetDirtyCounter);
 	void BindWorldActor(AActor* Actor);
+	bool TryBindSceneEnvironmentActor(AActor* Actor);
+	void BindTaggedLightActor(AActor* Actor);
+	void PushShelterRoofBoxesToVfx(UNiagaraComponent* Comp) const;
 	void BuildMpcSnapshot();
 	void PushSnapshotToMpc();
 	void UpdateLightingAndVfx();
+	void UpdateUrbanAndLowTierLighting(float UrbanLightWeight);
+	void UpdateCameraShelterAndDistrict();
 	void UpdateFrustumTrackedVfxLocations();
-	void DriveLocalFogVolumes(float DayWeight, float DawnWeight, float DuskWeight, float NightWeight);
+	void DriveLocalFogVolumes(float DayWeight, float DawnWeight, float DuskWeight, float NightWeight,
+	                          float ShelterFogScale);
 	void UpdateVfxLocation(UNiagaraComponent* Comp, const FVector& TargetLoc) const;
 	void UpdateNiagaraSystem(EVfxSlot Slot, float SpawnRateScale, float SimSpeed, const FVector& WindVec);
+	void UpdateFlameVfxSystems(float SimSpeed, const FVector& WindVec);
 	void DeactivateInactiveWeatherVfx() const;
-	AMurimCameraRig* ResolveCameraRigCached();
+	AMurimGhostCamera* ResolveGhostCameraCached();
 	void HandleApplicationDeactivated();
 
 	FMurimClockConfig ClockConfig;
 	FMurimWeatherConfig WeatherConfig;
+	FMurimDistrictsConfig DistrictsConfig;
+	FMurimShuangjinBoundsConfig BoundsConfig;
 	FMurimClockModel ClockModel;
 	FMurimWeatherSeasonModel WeatherModel;
+	FMurimDistrictModel DistrictModel;
+
+	TArray<FMurimBuildingShelterSpec> BuildingShelters;
+	FVector4f ShelterBoundsMinMaxCm = FVector4f(-26400.0f, -28800.0f, 24800.0f, 28800.0f);
+	TArray<FVector4f> ShelterRoofBoxArray;
 
 	uint64 ActiveWorldSeed = 20260101ULL;
 	bool bHasForcedSeed = false;
@@ -171,6 +152,8 @@ private:
 	bool bTitleScreenMode = true;
 	bool bMenuOpen = false;
 	bool bPausedBeforeMenu = false;
+	EMurimDistrictId ActiveDistrict = EMurimDistrictId::D1_TwinFordWharves;
+	float LastCameraShelterAlpha = 0.0f;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UMaterialParameterCollection> CachedMpcAsset = nullptr;
@@ -198,11 +181,16 @@ private:
 	TWeakObjectPtr<ADirectionalLight> CachedMoonLight;
 	TWeakObjectPtr<ASkyLight> CachedSkyLight;
 	TWeakObjectPtr<AExponentialHeightFog> CachedHeightFog;
-	TWeakObjectPtr<AMurimCameraRig> CachedCameraRig;
+	TWeakObjectPtr<AMurimGhostCamera> CachedGhostCamera;
 	TWeakObjectPtr<AActor> CachedCanopyShaftsActor;
 	TWeakObjectPtr<UNiagaraComponent> CachedVfxComps[VfxSlotCount];
 	FVfxPushCache CachedVfxState[VfxSlotCount];
+	TArray<TWeakObjectPtr<UNiagaraComponent>> CachedFlameVfxComps;
 	TArray<TWeakObjectPtr<ULocalFogVolumeComponent>> CachedLocalFogVolumes;
+	TArray<FCachedLightEntry> CachedUrbanLights;
+	TArray<FCachedLightEntry> CachedLowTierFillLights;
+	int32 ActiveShadowCastingUrbanLights = 0;
+
 	FLocalFogCacheState CachedLocalFogState;
 	uint64 LocalFogDirtyUpdateCount = 0;
 
@@ -211,5 +199,6 @@ private:
 	bool bHasPushedMpcSnapshot = false;
 	bool bOutputsUpToDate = false;
 	FDelegateHandle FocusDeactivatedHandle;
+	FDelegateHandle SettingsChangedHandle;
 	FOnMurimTimeWeatherChanged TimeWeatherChangedDelegate;
 };

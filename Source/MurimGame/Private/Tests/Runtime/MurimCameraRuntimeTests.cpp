@@ -1,276 +1,283 @@
-#include "Camera/MurimCameraRig.h"
+#include "Camera/MurimGhostCamera.h"
 #include "Camera/MurimPlayerController.h"
 #include "Components/BoxComponent.h"
 #include "Core/MurimCollisionChannels.h"
 #include "Core/MurimGameMode.h"
 #include "Core/MurimTimeWeatherSubsystem.h"
 #include "Engine/World.h"
-#include "GameFramework/Actor.h"
 #include "Misc/AutomationTest.h"
 #include "Tests/Runtime/MurimTestWorldHelper.h"
+#include "World/MurimDoorActor.h"
 
 namespace
 {
-	constexpr EAutomationTestFlags GMurimEngineTestFlags =
-		EAutomationTestFlags::EditorContext
-		| EAutomationTestFlags::ClientContext
-		| EAutomationTestFlags::CommandletContext
-		| EAutomationTestFlags::ProductFilter;
+constexpr EAutomationTestFlags GMurimCameraTestFlags =
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter;
 
-	AActor* SpawnTerrainBox(UWorld* World, const FVector& Center, const FVector& Extent, const FRotator& Rot = FRotator::ZeroRotator)
-	{
-		FActorSpawnParameters Params;
-		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-		AActor* Actor = World->SpawnActor<AActor>(AActor::StaticClass(), Center, Rot, Params);
-		if (Actor)
-		{
-			UBoxComponent* Box = NewObject<UBoxComponent>(Actor, TEXT("TerrainBox"));
-			Box->SetBoxExtent(Extent);
-			Box->SetCollisionProfileName(MurimCollisionProfiles::GetTerrainProfileName());
-			Box->RegisterComponent();
-			Actor->SetRootComponent(Box);
-			Actor->SetActorLocationAndRotation(Center, Rot);
-		}
-		return Actor;
-	}
-}
-
-// T-ENG-01: ECC_MurimTerrain tracing across floor, stream bed, and steep 60-deg cliff with 4-point safety probe >= 450 cm.
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(
-	FMurimTerrainAndCameraRigT01Test,
-	"MurimGame.Runtime.T_ENG_01_TerrainFollowAndCliffSafetyProbe",
-	GMurimEngineTestFlags)
-
-bool FMurimTerrainAndCameraRigT01Test::RunTest(const FString& Parameters)
+AActor* SpawnWallBlocker(UWorld* World, const FVector& CenterCm, const FVector& ExtentCm)
 {
-	FMurimScopedTestWorld TestWorld(true);
+	FActorSpawnParameters Params;
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	AActor* Wall = World->SpawnActor<AActor>(AActor::StaticClass(), CenterCm, FRotator::ZeroRotator, Params);
+	UBoxComponent* Box = NewObject<UBoxComponent>(Wall, TEXT("WallBox"));
+	Box->SetBoxExtent(ExtentCm);
+	Box->SetCollisionProfileName(TEXT("BlockAll"));
+	Box->SetCollisionResponseToChannel(ECC_MurimGhostCamera, ECR_Block);
+	Box->SetCollisionResponseToChannel(ECC_Visibility, ECR_Block);
+	Box->RegisterComponent();
+	Wall->SetRootComponent(Box);
+	Wall->SetActorLocation(CenterCm);
+	return Wall;
+}
+} // namespace
+
+// T-ENG-01: Ghost camera 28 cm sweep-and-slide against walls & closed doors plus water/sky/perimeter bounds.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FMurimGhostCameraCollisionT01Test,
+	"MurimGame.Runtime.T_ENG_01_GhostCameraCollisionAndBounds",
+	GMurimCameraTestFlags)
+
+bool FMurimGhostCameraCollisionT01Test::RunTest(const FString& Parameters)
+{
+	FMurimScopedTestWorld TestWorld(false, AMurimGameMode::StaticClass());
 	UWorld* World = TestWorld.World;
-	TestNotNull(TEXT("T-ENG-01 Test World created"), World);
 	if (!World)
 	{
 		return false;
 	}
 
-	// Flat valley floor at Z=0, stream bed at Z=-400, and steep 60-deg cliff proxy rising to Z=8000 behind eye.
-	SpawnTerrainBox(World, FVector(0.0, 0.0, -50.0), FVector(50000.0, 50000.0, 50.0));
-	SpawnTerrainBox(World, FVector(5000.0, 0.0, -450.0), FVector(2000.0, 2000.0, 50.0));
-	SpawnTerrainBox(World, FVector(-22000.0, 0.0, 4000.0), FVector(4000.0, 6000.0, 4000.0), FRotator(60.0, 0.0, 0.0));
-
-	FActorSpawnParameters RigParams;
-	RigParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-	AMurimCameraRig* Rig = World->SpawnActor<AMurimCameraRig>(AMurimCameraRig::StaticClass(), FVector::ZeroVector, FRotator::ZeroRotator, RigParams);
-	TestNotNull(TEXT("T-ENG-01 CameraRig spawned"), Rig);
-	if (!Rig)
+	FActorSpawnParameters SpawnParams;
+	SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	AMurimGhostCamera* GhostCam = World->SpawnActor<AMurimGhostCamera>(
+	    AMurimGhostCamera::StaticClass(), FVector::ZeroVector, FRotator::ZeroRotator, SpawnParams);
+	TestNotNull(TEXT("T-ENG-01 AMurimGhostCamera spawned"), GhostCam);
+	if (!GhostCam)
 	{
 		return false;
 	}
 
-	Rig->SnapToHome();
-	double FloorZ = -9999.0;
-	TestTrue(TEXT("T-ENG-01 ECC_MurimTerrain hits flat floor"), Rig->TraceTerrainZ(-15000.0, 0.0, FloorZ));
-	TestTrue(TEXT("T-ENG-01 Floor elevation ~0"), FMath::IsNearlyEqual(FloorZ, 0.0, 5.0));
+	// Solid East wall spanning X in [200, 260], Y in [-500, +500], Z in [0, 800]
+	SpawnWallBlocker(World, FVector(230.0, 0.0, 400.0), FVector(30.0, 500.0, 400.0));
 
-	// Step toward steep cliff area and verify 5-point damped safety probe >= 450 cm without NaN/pops
-	double PrevLift = Rig->GetSmoothedEyeLiftZCm();
+	GhostCam->SetCameraPoseForPlaytest(100.0, 0.0, 300.0, 0.0, 0.0);
+	FMurimGhostCameraInput DiagInput;
+	DiagInput.ForwardAxis = 1; // +X into wall
+	DiagInput.RightAxis = 1;   // +Y parallel to wall (sweep-and-slide expected)
+	DiagInput.MouseSensitivity = 1.0;
+	DiagInput.SavedBaseFlightSpeedCmPerSec = 600.0;
+
+	for (int32 Step = 0; Step < 20; ++Step)
+	{
+		GhostCam->StepCamera(0.05f, DiagInput);
+	}
+	const FMurimGhostCameraPose& WallPose = GhostCam->GetPose();
+	TestTrue(TEXT("T-ENG-01 Ghost camera stopped cleanly outside wall face (X <= 173 cm)"),
+	         WallPose.PositionCm.X <= 175.0);
+	TestTrue(TEXT("T-ENG-01 Diagonal movement slid smoothly along wall (+Y > 150 cm)"),
+	         WallPose.PositionCm.Y > 150.0);
+
+	// Closed working door blocks ghost camera; opening lets ghost camera pass through doorway
+	AMurimDoorActor* Door = World->SpawnActor<AMurimDoorActor>(
+	    AMurimDoorActor::StaticClass(), FVector::ZeroVector, FRotator::ZeroRotator, SpawnParams);
+	FMurimDoorInstanceSpec DoorSpec;
+	DoorSpec.DoorId = TEXT("T01_Door");
+	DoorSpec.Variant = EMurimDoorVariant::SingleHinged;
+	DoorSpec.LocationCm = FVector(1000.0, 915.0, 200.0);
+	DoorSpec.YawDeg = 90.0f; // Leaf runs along Y in [915, 1085], doorway faces +/-X
+	DoorSpec.ClearOpeningCm = 170.0;
+	DoorSpec.InitialState = EMurimDoorTargetState::Closed;
+	Door->InitializeFromSpec(DoorSpec);
+
+	GhostCam->SetCameraPoseForPlaytest(900.0, 1000.0, 320.0, 0.0, 0.0);
+	FMurimGhostCameraInput ThruInput;
+	ThruInput.ForwardAxis = 1; // +X toward closed door at X=1000
+	ThruInput.MouseSensitivity = 1.0;
+	ThruInput.SavedBaseFlightSpeedCmPerSec = 600.0;
+	for (int32 Step = 0; Step < 20; ++Step)
+	{
+		GhostCam->StepCamera(0.05f, ThruInput);
+	}
+	TestTrue(TEXT("T-ENG-01 Closed door blocked ghost camera (X < 985)"), GhostCam->GetPose().PositionCm.X < 985.0);
+
+	Door->ToggleDoor(GhostCam);
+	for (int32 Step = 0; Step < 16; ++Step)
+	{
+		Door->StepDoor(0.05f, false, GhostCam, 18.0);
+	}
+	TestTrue(TEXT("T-ENG-01 Door reached Open state"), Door->GetDoorModel().IsFullyOpen());
+	for (int32 Step = 0; Step < 20; ++Step)
+	{
+		GhostCam->StepCamera(0.05f, ThruInput);
+	}
+	TestTrue(TEXT("T-ENG-01 Opened door permits ghost camera fly-through (X > 1050)"),
+	         GhostCam->GetPose().PositionCm.X > 1050.0);
+
+	// Water floor (Z >= 95 cm) & Sky ceiling (Z <= 16000 cm)
+	GhostCam->SetCameraPoseForPlaytest(0.0, 0.0, 110.0, 0.0, 0.0);
+	FMurimGhostCameraInput DiveInput;
+	DiveInput.UpAxis = -1;
+	DiveInput.SavedBaseFlightSpeedCmPerSec = 1200.0;
 	for (int32 Step = 0; Step < 40; ++Step)
 	{
-		FMurimCameraInput PanBack;
-		PanBack.ForwardAxis = -1;
-		Rig->StepCamera(0.05f, PanBack);
-		const double CurLift = Rig->GetSmoothedEyeLiftZCm();
-		TestTrue(TEXT("T-ENG-01 SmoothedEyeLiftZCm finite & non-negative"), FMath::IsFinite(CurLift) && CurLift >= 0.0);
-		TestTrue(
-			TEXT("T-ENG-01 5-point damped safety probe maintains >= 450 cm eye clearance"),
-			Rig->GetLastMeasuredEyeClearanceCm() >= 450.0 - 1e-3);
-		PrevLift = CurLift;
+		GhostCam->StepCamera(0.05f, DiveInput);
 	}
-	TestTrue(TEXT("T-ENG-01 Lift engaged cleanly or stayed grounded"), FMath::IsFinite(PrevLift));
+	TestTrue(TEXT("T-ENG-01 Water floor clamps Z >= 95 cm"),
+	         GhostCam->GetPose().PositionCm.Z >= 95.0 && GhostCam->GetPose().PositionCm.Z <= 95.5);
 
-	return true;
+	GhostCam->SetCameraPoseForPlaytest(0.0, 0.0, 15985.0, 0.0, 0.0);
+	FMurimGhostCameraInput ClimbInput;
+	ClimbInput.UpAxis = 1;
+	ClimbInput.SavedBaseFlightSpeedCmPerSec = 1200.0;
+	for (int32 Step = 0; Step < 40; ++Step)
+	{
+		GhostCam->StepCamera(0.05f, ClimbInput);
+	}
+	TestTrue(TEXT("T-ENG-01 Sky ceiling clamps Z <= 16000 cm"),
+	         GhostCam->GetPose().PositionCm.Z <= 16000.0 && GhostCam->GetPose().PositionCm.Z >= 15999.5);
+
+	return !HasAnyErrors();
 }
 
-// T-ENG-03: Enhanced Input camera controls while paused and deterministic Title Screen orbit.
+// T-ENG-03: Enhanced Input CE-1..CE-7 (look, WASD, Space/C, Shift, Alt, wheel speed, Home + manual cancel, Title drift).
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(
-	FMurimCameraInputT03Test,
-	"MurimGame.Runtime.T_ENG_03_CameraControlsWhilePausedAndTitleOrbit",
-	GMurimEngineTestFlags)
+	FMurimGhostCameraControlsT03Test,
+	"MurimGame.Runtime.T_ENG_03_GhostCameraControlsAndTitleDrift",
+	GMurimCameraTestFlags)
 
-bool FMurimCameraInputT03Test::RunTest(const FString& Parameters)
+bool FMurimGhostCameraControlsT03Test::RunTest(const FString& Parameters)
 {
 	FMurimScopedTestWorld TestWorld(false, AMurimGameMode::StaticClass());
 	UWorld* World = TestWorld.World;
-	TestNotNull(TEXT("T-ENG-03 Test World created"), World);
 	if (!World)
 	{
 		return false;
 	}
 
-	FActorSpawnParameters SpawnParams;
-	SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-	AMurimPlayerController* PC = World->SpawnActor<AMurimPlayerController>(AMurimPlayerController::StaticClass(), FVector::ZeroVector, FRotator::ZeroRotator, SpawnParams);
-	World->InitializeActorsForPlay(FURL());
-	World->BeginPlay();
-
 	AMurimGameMode* GM = World->GetAuthGameMode<AMurimGameMode>();
-	UMurimTimeWeatherSubsystem* TW = World->GetSubsystem<UMurimTimeWeatherSubsystem>();
-	AMurimCameraRig* Rig = GM ? GM->GetCameraRig() : nullptr;
-	TestNotNull(TEXT("T-ENG-03 GameMode valid"), GM);
-	TestNotNull(TEXT("T-ENG-03 PlayerController valid"), PC);
-	TestNotNull(TEXT("T-ENG-03 CameraRig valid"), Rig);
-	TestNotNull(TEXT("T-ENG-03 TimeWeather subsystem valid"), TW);
-	if (!GM || !PC || !Rig || !TW)
+	AMurimPlayerController* PC = World->SpawnActor<AMurimPlayerController>();
+	if (!GM || !PC)
 	{
 		return false;
 	}
 
-	TestEqual(TEXT("T-ENG-03 Programmatic 24 Enhanced Input Actions"), PC->GetRegisteredActions().Num(), 24);
-	TestNotNull(TEXT("T-ENG-03 IMC_LiveValley created"), PC->GetLiveValleyMappingContext());
-	TestNotNull(TEXT("T-ENG-03 IMC_ModalUI created"), PC->GetModalUiMappingContext());
-
-	// Verify Title orbit starts at theta=-18 deg (Yaw=162 valley panorama), Pitch=-24.5 deg and drifts while clock stays stationary
-	TestTrue(TEXT("T-ENG-03 Starts in TitleOrbitMode"), Rig->IsTitleOrbitMode());
-	const FVector TitleStartPos = FVector(Rig->GetPose().FocusXCm, Rig->GetPose().FocusYCm, 0.0);
-	const double RadStart = FMath::DegreesToRadians(-18.0);
-	const double ExpectedFocusX = -33500.0 + 14000.0 * FMath::Cos(RadStart);
-	const double ExpectedFocusY = 20500.0 + 14000.0 * FMath::Sin(RadStart);
-	TestTrue(TEXT("T-ENG-03 Title orbit starts at theta=-18 FocusX"), FMath::IsNearlyEqual(Rig->GetPose().FocusXCm, ExpectedFocusX, 25.0));
-	TestTrue(TEXT("T-ENG-03 Title orbit starts at theta=-18 FocusY"), FMath::IsNearlyEqual(Rig->GetPose().FocusYCm, ExpectedFocusY, 25.0));
-	TestTrue(TEXT("T-ENG-03 Title orbit starts facing valley Yaw=162"), FMath::IsNearlyEqual(Rig->GetPose().YawDeg, 162.0, 0.5));
-	TestTrue(TEXT("T-ENG-03 Title orbit pitch == -24.5"), FMath::IsNearlyEqual(Rig->GetPose().EffectivePitchDeg, -24.5, 0.5));
-	for (int32 i = 0; i < 80; ++i)
+	GM->ReturnToTitle();
+	AMurimGhostCamera* GhostCam = GM->GetGhostCamera();
+	TestNotNull(TEXT("T-ENG-03 GhostCamera exists"), GhostCam);
+	if (!GhostCam)
 	{
-		Rig->Tick(0.05f);
-		TW->Tick(0.05f);
+		return false;
 	}
-	const FVector TitleEndPos = FVector(Rig->GetPose().FocusXCm, Rig->GetPose().FocusYCm, 0.0);
-	TestTrue(TEXT("T-ENG-03 Title orbit moved > 200 cm"), FVector::Dist(TitleStartPos, TitleEndPos) > 200.0);
-	TestEqual(TEXT("T-ENG-03 Clock ticks == 0 during Title"), TW->GetClockModel().GetTotalTicks(), uint64(0));
+	PC->SetGhostCamera(GhostCam);
 
-	// Start session, pause clock, and verify camera navigation (CE-1..CE-9) still works
+	// Title drift advances deterministically without clock running
+	const FMurimGhostCameraPose TitleBefore = GhostCam->GetPose();
+	for (int32 Step = 0; Step < 10; ++Step)
+	{
+		GhostCam->StepCamera(0.05f, FMurimGhostCameraInput{});
+	}
+	const FMurimGhostCameraPose TitleAfter = GhostCam->GetPose();
+	TestTrue(TEXT("T-ENG-03 Title waterfront drift moves smoothly"),
+	         FVector::Dist2D(
+	             FVector(TitleBefore.PositionCm.X, TitleBefore.PositionCm.Y, 0.0),
+	             FVector(TitleAfter.PositionCm.X, TitleAfter.PositionCm.Y, 0.0)) > 5.0);
+
+	// Enter LiveCity -> Shift (2.5x) / Alt (0.35x) / Wheel / Home / manual cancel
 	GM->StartNewSession();
-	TW->SetPaused(true);
-	const double HomeX = Rig->GetPose().FocusXCm;
-	const double HomePitch = Rig->GetPose().EffectivePitchDeg;
-	const double HomeArm = Rig->GetPose().ArmLengthCm;
-	PC->InjectSyntheticKeyAxis(1, 0, 1, 1, true);
-	PC->InjectSyntheticWheelNotches(1.0f);
-	for (int32 i = 0; i < 10; ++i)
+	PC->SetInputModeState(EMurimGameSessionState::LiveCity);
+
+	const double StartX = GhostCam->GetPose().PositionCm.X;
+	PC->InjectSyntheticKeyAxis(1, 0, 0, false, false);
+	for (int32 Step = 0; Step < 10; ++Step)
 	{
 		PC->PlayerTick(0.05f);
 	}
-	TestTrue(TEXT("T-ENG-03 Camera moved while simulation paused"), Rig->GetPose().FocusXCm > HomeX + 500.0);
-	TestTrue(TEXT("T-ENG-03 Camera yaw rotated while simulation paused"), Rig->GetPose().YawDeg > 10.0);
-	TestTrue(TEXT("T-ENG-03 Camera pitch tilted while simulation paused"), Rig->GetPose().EffectivePitchDeg > HomePitch + 5.0);
-	TestTrue(TEXT("T-ENG-03 Camera zoomed in while simulation paused"), Rig->GetPose().ArmLengthCm < HomeArm - 100.0);
-	TestTrue(TEXT("T-ENG-03 Clock remains paused"), TW->IsPaused());
+	const double BaseDeltaX = GhostCam->GetPose().PositionCm.X - StartX;
+	TestTrue(TEXT("T-ENG-03 W forward moves along initial heading"), BaseDeltaX > 100.0);
 
-	// Verify Home transition (CE-9) works while paused
 	PC->ClearHeldInputs();
-	Rig->RequestHomeTransition();
-	for (int32 i = 0; i < 15; ++i)
-	{
-		PC->PlayerTick(0.05f);
-	}
-	TestTrue(TEXT("T-ENG-03 Home transition returns FocusX while paused"), FMath::IsNearlyEqual(Rig->GetPose().FocusXCm, HomeX, 5.0));
-	TestTrue(TEXT("T-ENG-03 Clock remains paused after Home transition"), TW->IsPaused());
-
-	// Case C: Alt+LMB orbit drag also clears cleanly with zero velocity bleed after Esc
-	PC->InjectSyntheticMouseDrag(false, true, FVector2D(25.0f, -15.0f), true);
-	TestTrue(TEXT("T-ENG-04 Alt+LMB drag cursor active before Esc"), PC->IsCameraDragActive());
-	GM->HandleEscapePressed();
-	TestFalse(TEXT("T-ENG-04 Alt+LMB drag cursor reverted on Esc"), PC->IsCameraDragActive());
-	GM->HandleEscapePressed();
-	const FMurimCameraPose PoseAfterAltEsc = Rig->GetPose();
+	GhostCam->SnapToHome(600.0);
+	PC->InjectSyntheticWheelSteps(3.0f);
 	PC->PlayerTick(0.05f);
-	TestEqual(TEXT("T-ENG-04 Zero yaw drift after Alt+LMB Esc"), Rig->GetPose().YawDeg, PoseAfterAltEsc.YawDeg);
-	TestEqual(TEXT("T-ENG-04 Zero pitch drift after Alt+LMB Esc"), Rig->GetPose().PitchOffsetDeg, PoseAfterAltEsc.PitchOffsetDeg);
+	TestTrue(TEXT("T-ENG-03 Wheel up scales session speed (~1036.8 cm/s) without altering BaseFlightSpeed"),
+	         FMath::IsNearlyEqual(GhostCam->GetPose().ActiveSessionSpeedCmPerSec, 600.0 * 1.2 * 1.2 * 1.2, 2.0));
 
-	return true;
+	// Move away, trigger Home, then verify manual look cancels Home immediately
+	GhostCam->SetCameraPoseForPlaytest(2000.0, 2000.0, 1200.0, 45.0, -10.0);
+	PC->TriggerReturnHome();
+	PC->PlayerTick(0.05f);
+	TestTrue(TEXT("T-ENG-03 Home transition started"), GhostCam->GetPose().bInHomeTransition);
+	PC->InjectSyntheticMouseLook(FVector2D(15.0f, 0.0f));
+	PC->PlayerTick(0.05f);
+	TestFalse(TEXT("T-ENG-03 Manual input cancels Home transition immediately"), GhostCam->GetPose().bInHomeTransition);
+
+	return !HasAnyErrors();
 }
 
-// T-ENG-04: Held input/drag clear on Esc and OS focus loss; auto-pause remains Paused on focus return.
+// T-ENG-04: Esc, Pass Time [T], and non-stacking OS focus loss cleanup & auto-pause.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(
-	FMurimFocusAndInputClearT04Test,
-	"MurimGame.Runtime.T_ENG_04_EscAndFocusLossClearInputsAndAutoPause",
-	GMurimEngineTestFlags)
+	FMurimFocusLossAndPauseT04Test,
+	"MurimGame.Runtime.T_ENG_04_EscPassTimeAndFocusLoss",
+	GMurimCameraTestFlags)
 
-bool FMurimFocusAndInputClearT04Test::RunTest(const FString& Parameters)
+bool FMurimFocusLossAndPauseT04Test::RunTest(const FString& Parameters)
 {
 	FMurimScopedTestWorld TestWorld(false, AMurimGameMode::StaticClass());
 	UWorld* World = TestWorld.World;
-	TestNotNull(TEXT("T-ENG-04 Test World created"), World);
 	if (!World)
 	{
 		return false;
 	}
 
-	FActorSpawnParameters SpawnParams;
-	SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-	AMurimPlayerController* PC = World->SpawnActor<AMurimPlayerController>(AMurimPlayerController::StaticClass(), FVector::ZeroVector, FRotator::ZeroRotator, SpawnParams);
-	World->InitializeActorsForPlay(FURL());
-	World->BeginPlay();
-
 	AMurimGameMode* GM = World->GetAuthGameMode<AMurimGameMode>();
 	UMurimTimeWeatherSubsystem* TW = World->GetSubsystem<UMurimTimeWeatherSubsystem>();
-	AMurimCameraRig* Rig = GM ? GM->GetCameraRig() : nullptr;
-	TestNotNull(TEXT("T-ENG-04 GameMode valid"), GM);
-	TestNotNull(TEXT("T-ENG-04 PlayerController valid"), PC);
-	TestNotNull(TEXT("T-ENG-04 CameraRig valid"), Rig);
-	TestNotNull(TEXT("T-ENG-04 TimeWeather subsystem valid"), TW);
-	if (!GM || !PC || !Rig || !TW)
+	AMurimPlayerController* PC = World->SpawnActor<AMurimPlayerController>();
+	if (!GM || !TW || !PC)
 	{
 		return false;
 	}
+
 	GM->StartNewSession();
-	TestTrue(TEXT("T-ENG-04 Edge-pan allowed in LiveValley"), PC->IsEdgePanAllowed());
+	AMurimGhostCamera* GhostCam = GM->GetGhostCamera();
+	if (!GhostCam)
+	{
+		return false;
+	}
+	PC->SetGhostCamera(GhostCam);
+	PC->SetInputModeState(EMurimGameSessionState::LiveCity);
 
-	// Case A: Hold W + Q + RMB drag, then press Esc -> inputs and drag cursor clear immediately
-	PC->InjectSyntheticKeyAxis(1, 0, -1, 0, false);
-	PC->InjectSyntheticMouseDrag(true, false, FVector2D(15.0f, 0.0f));
-	TestTrue(TEXT("T-ENG-04 Camera drag cursor active before Esc"), PC->IsCameraDragActive());
+	// Hold W+Space+Shift -> build velocity -> Esc pauses cleanly and zeroes motion
+	PC->InjectSyntheticKeyAxis(1, 0, 1, true, false);
+	for (int32 Step = 0; Step < 5; ++Step)
+	{
+		PC->PlayerTick(0.05f);
+	}
+	GM->OpenPauseMenu();
+	TestTrue(TEXT("T-ENG-04 PauseMenu pauses simulation"), TW->IsPaused());
+	TestTrue(TEXT("T-ENG-04 Velocity zeroed immediately on pause"),
+	         FMath::IsNearlyZero(GhostCam->GetCameraModel().GetVelocityCmPerSec().X, 1e-4) &&
+	         FMath::IsNearlyZero(GhostCam->GetCameraModel().GetVelocityCmPerSec().Z, 1e-4));
 
-	GM->HandleEscapePressed();
-	TestFalse(TEXT("T-ENG-04 Camera drag cursor reverted on Esc"), PC->IsCameraDragActive());
-	TestFalse(TEXT("T-ENG-04 Edge-pan suspended while Esc menu open"), PC->IsEdgePanAllowed());
-	GM->HandleEscapePressed(); // Close menu
-	const FMurimCameraPose PoseAfterClose = Rig->GetPose();
-	PC->PlayerTick(0.05f);
-	TestEqual(TEXT("T-ENG-04 Zero post-Esc camera X drift"), Rig->GetPose().FocusXCm, PoseAfterClose.FocusXCm);
-	TestEqual(TEXT("T-ENG-04 Zero post-Esc camera Y drift"), Rig->GetPose().FocusYCm, PoseAfterClose.FocusYCm);
-	TestEqual(TEXT("T-ENG-04 Zero post-Esc camera yaw drift"), Rig->GetPose().YawDeg, PoseAfterClose.YawDeg);
+	// OS focus loss while PauseMenu is already open must NOT stack or corrupt bPausedBeforeMenu
+	PC->SimulateApplicationFocusChanged(false);
+	TestEqual(TEXT("T-ENG-04 SessionState stays PauseMenu (non-stacking)"),
+	          static_cast<uint8>(GM->GetSessionState()),
+	          static_cast<uint8>(EMurimGameSessionState::PauseMenu));
+	PC->SimulateApplicationFocusChanged(true);
+	GM->ClosePauseMenu();
+	TestFalse(TEXT("T-ENG-04 Resuming after non-stacked focus loss unpauses cleanly"), TW->IsPaused());
 
-	// Case B: OS focus loss auto-pauses clock and clears held inputs; remains paused on return
-	PC->InjectSyntheticKeyAxis(1, 0, 1, 0, false);
-	PC->InjectSyntheticMouseDrag(false, true, FVector2D(20.0f, 0.0f));
-	TestTrue(TEXT("T-ENG-04 Camera drag cursor active before focus loss"), PC->IsCameraDragActive());
+	// [T] opens PassTimeModal & pauses; OS focus loss in live play pauses cleanly
+	GM->HandlePassTimeTogglePressed();
+	TestEqual(TEXT("T-ENG-04 [T] opens PassTimeModal"),
+	          static_cast<uint8>(GM->GetSessionState()),
+	          static_cast<uint8>(EMurimGameSessionState::PassTimeModal));
+	TestTrue(TEXT("T-ENG-04 PassTimeModal pauses simulation"), TW->IsPaused());
+	GM->ClosePassTimeModal();
+	TestFalse(TEXT("T-ENG-04 Cancelling PassTimeModal unpauses"), TW->IsPaused());
 
 	PC->SimulateApplicationFocusChanged(false);
-	TestFalse(TEXT("T-ENG-04 Window focus false"), PC->IsWindowFocused());
-	TestFalse(TEXT("T-ENG-04 Drag cleared on focus loss"), PC->IsCameraDragActive());
-	TestFalse(TEXT("T-ENG-04 Edge-pan suspended on focus loss"), PC->IsEdgePanAllowed());
-	TestTrue(TEXT("T-ENG-04 Clock auto-paused on OS focus loss"), TW->IsPaused());
-	const FMurimCameraPose PoseWhileUnfocused = Rig->GetPose();
-	PC->PlayerTick(0.05f);
-	TestEqual(TEXT("T-ENG-04 Zero camera movement while unfocused"), Rig->GetPose().FocusXCm, PoseWhileUnfocused.FocusXCm);
+	TestTrue(TEXT("T-ENG-04 Live OS focus loss auto-pauses clock"), TW->IsPaused());
+	TestFalse(TEXT("T-ENG-04 Window focus cleared on focus loss"), PC->IsWindowFocused());
 
-	PC->SimulateApplicationFocusChanged(true);
-	TestTrue(TEXT("T-ENG-04 Window focus restored"), PC->IsWindowFocused());
-	TestTrue(TEXT("T-ENG-04 Clock remains Paused after focus return"), TW->IsPaused());
-	const FMurimCameraPose PoseOnReturn = Rig->GetPose();
-	PC->PlayerTick(0.05f);
-	TestEqual(TEXT("T-ENG-04 Zero drift after OS focus return"), Rig->GetPose().FocusXCm, PoseOnReturn.FocusXCm);
-	TestEqual(TEXT("T-ENG-04 Zero yaw drift after OS focus return"), Rig->GetPose().YawDeg, PoseOnReturn.YawDeg);
-
-	// Case C: Alt+LMB orbit drag also clears cleanly with zero velocity bleed after Esc
-	PC->InjectSyntheticMouseDrag(false, true, FVector2D(25.0f, -15.0f), true);
-	TestTrue(TEXT("T-ENG-04 Alt+LMB drag cursor active before Esc"), PC->IsCameraDragActive());
-	GM->HandleEscapePressed();
-	TestFalse(TEXT("T-ENG-04 Alt+LMB drag cursor reverted on Esc"), PC->IsCameraDragActive());
-	GM->HandleEscapePressed();
-	const FMurimCameraPose PoseAfterAltEsc = Rig->GetPose();
-	PC->PlayerTick(0.05f);
-	TestEqual(TEXT("T-ENG-04 Zero yaw drift after Alt+LMB Esc"), Rig->GetPose().YawDeg, PoseAfterAltEsc.YawDeg);
-	TestEqual(TEXT("T-ENG-04 Zero pitch drift after Alt+LMB Esc"), Rig->GetPose().PitchOffsetDeg, PoseAfterAltEsc.PitchOffsetDeg);
-
-	return true;
+	return !HasAnyErrors();
 }

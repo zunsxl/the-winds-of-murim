@@ -7,12 +7,15 @@
 #include "MurimUISubsystem.generated.h"
 
 class AMurimGameMode;
+class UBorder;
 class UMurimBaseWidget;
 class UMurimCompassWidget;
 class UMurimCursorWidget;
 class UMurimHudBarWidget;
+class UMurimPassTimeModalWidget;
 class UMurimPauseMenuWidget;
 class UMurimPlaytestHookSubsystem;
+class UMurimReticlePromptWidget;
 class UMurimSettingsModalWidget;
 class UMurimTitleScreenWidget;
 class UMurimUIStyleHelper;
@@ -20,10 +23,11 @@ struct FMurimPlaytestStep;
 
 /**
  * WorldSubsystem owning the C++ UMG ink-and-paper UI hierarchy, session-state visibility
- * routing, F10 HUD hide/restore preservation, and non-Shipping playtest UI hooks.
+ * routing, F10 HUD hide/restore preservation, Pass Time ink-fade transition (0.50 s),
+ * and non-Shipping playtest UI hooks.
  */
 UCLASS()
-class MURIMGAME_API UMurimUISubsystem : public UWorldSubsystem
+class MURIMGAME_API UMurimUISubsystem : public UTickableWorldSubsystem
 {
 	GENERATED_BODY()
 
@@ -32,6 +36,8 @@ public:
 	virtual void Initialize(FSubsystemCollectionBase& Collection) override;
 	virtual void Deinitialize() override;
 	virtual void OnWorldBeginPlay(UWorld& InWorld) override;
+	virtual void Tick(float DeltaTime) override;
+	virtual TStatId GetStatId() const override;
 
 	/** Idempotent setup helper safe for headless automation tests and live worlds. */
 	void EnsureUiInitialized();
@@ -40,11 +46,15 @@ public:
 	UMurimTitleScreenWidget* GetTitleScreenWidget() const { return TitleScreenWidget; }
 	UMurimHudBarWidget* GetHudBarWidget() const { return HudBarWidget; }
 	UMurimCompassWidget* GetCompassWidget() const { return CompassWidget; }
+	UMurimReticlePromptWidget* GetReticlePromptWidget() const { return ReticlePromptWidget; }
 	UMurimPauseMenuWidget* GetPauseMenuWidget() const { return PauseMenuWidget; }
+	UMurimPassTimeModalWidget* GetPassTimeModalWidget() const { return PassTimeModalWidget; }
 	UMurimSettingsModalWidget* GetSettingsModalWidget() const { return SettingsModalWidget; }
 	UMurimCursorWidget* GetCursorWidget() const { return CursorWidget; }
 
 	bool IsHudActuallyVisible() const;
+	bool IsPassTimeFadeActive() const { return FadePhase != EInkFadePhase::Idle; }
+	float GetCurrentInkFadeAlpha() const { return InkFadeAlpha; }
 
 #if !UE_BUILD_SHIPPING
 	bool HandlePlaytestUiStep(const FMurimPlaytestStep& Step);
@@ -62,13 +72,23 @@ public:
 #endif
 
 private:
+	enum class EInkFadePhase : uint8
+	{
+		Idle = 0,
+		FadeOut = 1,
+		FadeIn = 2
+	};
+
 	void CreateWidgetsIfNeeded(UWorld& World);
 	void BindWorldDelegates(UWorld& World);
+	void BindAuxiliarySubsystems(UWorld& World);
 	void RefreshAllWidgetVisibility();
-	void AddWidgetToViewportIfAvailable(UMurimBaseWidget* Widget, int32 ZOrder);
+	void AddWidgetToViewportIfAvailable(UUserWidget* Widget, int32 ZOrder);
 
 	void HandleSessionStateChanged(EMurimGameSessionState NewState);
 	void HandleHudVisibilityChanged(bool bInHidden);
+	void HandlePassTimeFadeRequested(EMurimPassTimePreset Preset, int32 CustomHours);
+	void UpdateInkFadeVisual();
 
 	UPROPERTY(Transient)
 	TObjectPtr<UMurimUIStyleHelper> StyleHelper = nullptr;
@@ -83,7 +103,13 @@ private:
 	TObjectPtr<UMurimCompassWidget> CompassWidget = nullptr;
 
 	UPROPERTY(Transient)
+	TObjectPtr<UMurimReticlePromptWidget> ReticlePromptWidget = nullptr;
+
+	UPROPERTY(Transient)
 	TObjectPtr<UMurimPauseMenuWidget> PauseMenuWidget = nullptr;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UMurimPassTimeModalWidget> PassTimeModalWidget = nullptr;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UMurimSettingsModalWidget> SettingsModalWidget = nullptr;
@@ -94,22 +120,32 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<UMurimCursorWidget> CursorPreviewWidget = nullptr;
 
+	UPROPERTY(Transient)
+	TObjectPtr<UMurimBaseWidget> InkFadeVeilWidget = nullptr;
+
 	TWeakObjectPtr<AMurimGameMode> CachedGameMode;
 	TWeakObjectPtr<UMurimPlaytestHookSubsystem> CachedPlaytestHooks;
 	FDelegateHandle SessionChangedHandle;
 	FDelegateHandle HudVisChangedHandle;
+	FDelegateHandle PassTimeFadeHandle;
 
 	EMurimGameSessionState CachedSessionState = EMurimGameSessionState::TitleScreen;
 	bool bCachedHudHidden = false;
 	bool bUiInitialized = false;
+
+	EInkFadePhase FadePhase = EInkFadePhase::Idle;
+	float FadeElapsedSec = 0.0f;
+	float InkFadeAlpha = 0.0f;
+	EMurimPassTimePreset PendingFadePreset = EMurimPassTimePreset::NextDawn;
+	int32 PendingFadeCustomHours = 1;
+
 	EMurimControlState PreviewedControlStates[6] = {
-		EMurimControlState::Idle,
-		EMurimControlState::Idle,
-		EMurimControlState::Idle,
-		EMurimControlState::Idle,
-		EMurimControlState::Idle,
-		EMurimControlState::Idle
-	};
+	    EMurimControlState::Idle,
+	    EMurimControlState::Idle,
+	    EMurimControlState::Idle,
+	    EMurimControlState::Idle,
+	    EMurimControlState::Idle,
+	    EMurimControlState::Idle};
 	EMurimCursorVisualState PreviewCursorState = EMurimCursorVisualState::Default;
 	bool bCursorPreviewVisible = false;
 };

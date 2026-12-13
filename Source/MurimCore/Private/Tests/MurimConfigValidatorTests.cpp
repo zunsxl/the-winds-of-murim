@@ -9,132 +9,83 @@ constexpr EAutomationTestFlags GMurimConfigTestFlags =
     EAutomationTestFlags::CommandletContext | EAutomationTestFlags::ProductFilter;
 }
 
-// T-CORE-10: MurimConfigValidator rejects invalid schemaVersion, NaN/Inf, bad Markov rows, and out-of-range values.
+// T-CORE-10: MurimConfigValidator rejects NaN/Inf, negative, inverted bounds, and invalid schemaVersion across all v0.2.0 POD configs.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimConfigT10Test, "MurimCore.Config.T_CORE_10_ValidatorAndFallbacks",
                                  GMurimConfigTestFlags)
 
 bool FMurimConfigT10Test::RunTest(const FString& Parameters)
 {
-	// Valid custom config preserves exact values
+	// 1. Valid ClockConfig preserves custom values; invalid schemaVersion resets
 	FMurimClockConfig ValidClock;
 	ValidClock.DaysPerSeason = 8;
 	ValidClock.InitialDayOfSeason = 2;
-	const FMurimConfigValidationResult ValidResult = MurimConfigValidator::ValidateClockConfig(ValidClock);
-	TestTrue(TEXT("T-CORE-10 Valid clock accepted"), ValidResult.bValid);
+	TestTrue(TEXT("T-CORE-10 Valid clock accepted"), MurimConfigValidator::ValidateClockConfig(ValidClock).bValid);
 	TestEqual(TEXT("T-CORE-10 Custom DaysPerSeason preserved"), ValidClock.DaysPerSeason, 8);
 
-	// Wrong schemaVersion = 99 falls back to defaults
-	FMurimCameraConfig BadSchemaCam;
-	BadSchemaCam.SchemaVersion = 99;
-	BadSchemaCam.HomeZoomCm = 12345.0;
-	const FMurimConfigValidationResult SchemaResult = MurimConfigValidator::ValidateCameraConfig(BadSchemaCam);
-	TestFalse(TEXT("T-CORE-10 Wrong schemaVersion rejected"), SchemaResult.bValid);
-	TestEqual(TEXT("T-CORE-10 Camera schema fallback resets HomeZoom"), BadSchemaCam.HomeZoomCm, 9500.0);
+	FMurimClockConfig BadSchemaClock;
+	BadSchemaClock.SchemaVersion = 99;
+	BadSchemaClock.TicksPerGameDay = 1000;
+	TestFalse(TEXT("T-CORE-10 Bad ClockConfig schemaVersion rejected"),
+	          MurimConfigValidator::ValidateClockConfig(BadSchemaClock).bValid);
+	TestEqual(TEXT("T-CORE-10 Clock fallback resets TicksPerGameDay == 43200"), BadSchemaClock.TicksPerGameDay, 43200);
 
-	// NaN / Inf floats fall back to defaults
-	FMurimValleyBoundsConfig NanBounds;
+	// 2. ShuangjinBounds NaN & inverted bounds
+	FMurimShuangjinBoundsConfig NanBounds;
 	NanBounds.SoftClampMarginCm = std::numeric_limits<double>::quiet_NaN();
-	const FMurimConfigValidationResult NanResult = MurimConfigValidator::ValidateValleyBounds(NanBounds);
-	TestFalse(TEXT("T-CORE-10 NaN bounds rejected"), NanResult.bValid);
-	TestEqual(TEXT("T-CORE-10 NaN bounds fallback resets margin"), NanBounds.SoftClampMarginCm, 5000.0);
+	TestFalse(TEXT("T-CORE-10 NaN ShuangjinBounds rejected"),
+	          MurimConfigValidator::ValidateShuangjinBounds(NanBounds).bValid);
+	TestEqual(TEXT("T-CORE-10 NaN bounds fallback resets margin == 800"), NanBounds.SoftClampMarginCm, 800.0);
 
-	FMurimCameraConfig InfCam;
-	InfCam.MaxZoomCm = std::numeric_limits<double>::infinity();
-	const FMurimConfigValidationResult InfResult = MurimConfigValidator::ValidateCameraConfig(InfCam);
-	TestFalse(TEXT("T-CORE-10 Inf camera rejected"), InfResult.bValid);
-	TestEqual(TEXT("T-CORE-10 Inf camera fallback resets MaxZoom"), InfCam.MaxZoomCm, 32000.0);
+	FMurimShuangjinBoundsConfig InvertedBounds;
+	InvertedBounds.PlayableMaxXCm = -30000.0; // < PlayableMinXCm (-25500)
+	TestFalse(TEXT("T-CORE-10 Inverted ShuangjinBounds rejected"),
+	          MurimConfigValidator::ValidateShuangjinBounds(InvertedBounds).bValid);
+	TestEqual(TEXT("T-CORE-10 Inverted bounds fallback resets PlayableMaxXCm == 23500"), InvertedBounds.PlayableMaxXCm,
+	          23500.0);
 
-	// Invalid Markov row sum fails and resets to defaults
+	// 3. GhostCameraConfig Inf, negative & inverted bounds
+	FMurimGhostCameraConfig InfCam;
+	InfCam.MaxSessionSpeedCmPerSec = std::numeric_limits<double>::infinity();
+	TestFalse(TEXT("T-CORE-10 Inf GhostCameraConfig rejected"),
+	          MurimConfigValidator::ValidateGhostCameraConfig(InfCam).bValid);
+	TestEqual(TEXT("T-CORE-10 Inf GhostCamera fallback resets MaxSessionSpeed == 3600"),
+	          InfCam.MaxSessionSpeedCmPerSec, 3600.0);
+
+	FMurimGhostCameraConfig NegCam;
+	NegCam.CollisionSphereRadiusCm = -5.0;
+	TestFalse(TEXT("T-CORE-10 Negative CollisionSphereRadiusCm rejected"),
+	          MurimConfigValidator::ValidateGhostCameraConfig(NegCam).bValid);
+	TestEqual(TEXT("T-CORE-10 Negative radius fallback resets 28.0"), NegCam.CollisionSphereRadiusCm, 28.0);
+
+	// 4. WeatherConfig Markov, 1/18 slew bounds & NaN rejection
+	FMurimWeatherConfig ValidWeather;
+	TestTrue(TEXT("T-CORE-10 Default 1/18-rescaled WeatherConfig accepted"),
+	         MurimConfigValidator::ValidateWeatherConfig(ValidWeather).bValid);
+
 	FMurimWeatherConfig BadMarkov;
-	BadMarkov.MarkovTransitions[0][0][0] = 0.90; // Row sum = 1.50
-	const FMurimConfigValidationResult MarkovResult = MurimConfigValidator::ValidateWeatherConfig(BadMarkov);
-	TestFalse(TEXT("T-CORE-10 Invalid Markov row sum rejected"), MarkovResult.bValid);
+	BadMarkov.MarkovTransitions[0][0][0] = 0.90;
+	TestFalse(TEXT("T-CORE-10 Bad Markov rejected"), MurimConfigValidator::ValidateWeatherConfig(BadMarkov).bValid);
 	TestEqual(TEXT("T-CORE-10 Bad Markov fallback restores 0.40"), BadMarkov.MarkovTransitions[0][0][0], 0.40);
 
-	// Invalid bareness/blossom curve bounds fail and reset to defaults (prevents divide-by-zero)
-	FMurimWeatherConfig BadSeasonCurve;
-	BadSeasonCurve.BarenessSpringRecoverDays = 0.0;
-	const FMurimConfigValidationResult CurveResult = MurimConfigValidator::ValidateWeatherConfig(BadSeasonCurve);
-	TestFalse(TEXT("T-CORE-10 Zero BarenessSpringRecoverDays rejected"), CurveResult.bValid);
-	TestEqual(TEXT("T-CORE-10 Bad curve fallback restores 1.0"), BadSeasonCurve.BarenessSpringRecoverDays, 1.0);
+	FMurimWeatherConfig NanWeather;
+	NanWeather.AmbientSlewPerTick = std::numeric_limits<double>::quiet_NaN();
+	TestFalse(TEXT("T-CORE-10 NaN AmbientSlewPerTick rejected"),
+	          MurimConfigValidator::ValidateWeatherConfig(NanWeather).bValid);
+	TestTrue(TEXT("T-CORE-10 NaN AmbientSlewPerTick fallback restores 0.025/18"),
+	         FMath::IsNearlyEqual(NanWeather.AmbientSlewPerTick, 0.025 / 18.0, 1e-8));
 
-	// Out-of-range value fails and resets to defaults
-	FMurimValleyBoundsConfig BadRangeBounds;
-	BadRangeBounds.PlayableMaxXCm = 200000.0; // Exceeds LandscapeHalfExtentCm (126000)
-	const FMurimConfigValidationResult RangeResult = MurimConfigValidator::ValidateValleyBounds(BadRangeBounds);
-	TestFalse(TEXT("T-CORE-10 Out-of-range bounds rejected"), RangeResult.bValid);
-	TestEqual(TEXT("T-CORE-10 Out-of-range bounds fallback restores 70000"), BadRangeBounds.PlayableMaxXCm, 70000.0);
+	// 5. DistrictsConfig & DoorConfig validation
+	FMurimDistrictsConfig BadDistricts = FMurimDistrictsConfig::MakeCompiledDefaults();
+	BadDistricts.Districts.Pop(); // Only 5 districts
+	TestFalse(TEXT("T-CORE-10 DistrictsConfig < 6 districts rejected"),
+	          MurimConfigValidator::ValidateDistrictsConfig(BadDistricts).bValid);
+	TestEqual(TEXT("T-CORE-10 DistrictsConfig fallback restores 6 districts"), BadDistricts.Districts.Num(), 6);
 
-	// Valid additive v0.1.1 WeatherConfig puddle/slew/gust fields are preserved
-	FMurimWeatherConfig ValidV011Weather;
-	ValidV011Weather.PuddleGainRainPerTick = 0.0045;
-	ValidV011Weather.MorningMistSlewPerTick = 0.025;
-	ValidV011Weather.WindGustWaveScale = 0.80;
-	const FMurimConfigValidationResult ValidWeatherResult = MurimConfigValidator::ValidateWeatherConfig(ValidV011Weather);
-	TestTrue(TEXT("T-CORE-10 Valid v0.1.1 WeatherConfig accepted"), ValidWeatherResult.bValid);
-	TestEqual(TEXT("T-CORE-10 Custom PuddleGainRainPerTick preserved"), ValidV011Weather.PuddleGainRainPerTick, 0.0045);
-	TestEqual(TEXT("T-CORE-10 Custom MorningMistSlewPerTick preserved"), ValidV011Weather.MorningMistSlewPerTick, 0.025);
-	TestEqual(TEXT("T-CORE-10 Custom WindGustWaveScale preserved"), ValidV011Weather.WindGustWaveScale, 0.80);
-
-	// Out-of-range or non-finite v0.1.1 puddle/slew/gust tunables fail and fall back to compiled defaults
-	FMurimWeatherConfig BadPuddleWeather;
-	BadPuddleWeather.PuddleMinWetness = -0.1;
-	const FMurimConfigValidationResult BadPuddleResult = MurimConfigValidator::ValidateWeatherConfig(BadPuddleWeather);
-	TestFalse(TEXT("T-CORE-10 Negative PuddleMinWetness rejected"), BadPuddleResult.bValid);
-	TestEqual(TEXT("T-CORE-10 Negative PuddleMinWetness fallback"), BadPuddleWeather.PuddleMinWetness, 0.25);
-
-	FMurimWeatherConfig BadSlewWeather;
-	BadSlewWeather.MorningMistSlewPerTick = 0.0;
-	const FMurimConfigValidationResult BadSlewResult = MurimConfigValidator::ValidateWeatherConfig(BadSlewWeather);
-	TestFalse(TEXT("T-CORE-10 Zero MorningMistSlewPerTick rejected"), BadSlewResult.bValid);
-	TestEqual(TEXT("T-CORE-10 Zero MorningMistSlewPerTick fallback"), BadSlewWeather.MorningMistSlewPerTick, 0.020);
-
-	FMurimWeatherConfig BadGustWeather;
-	BadGustWeather.WindGustWaveScale = 12.0;
-	const FMurimConfigValidationResult BadGustResult = MurimConfigValidator::ValidateWeatherConfig(BadGustWeather);
-	TestFalse(TEXT("T-CORE-10 Out-of-range WindGustWaveScale rejected"), BadGustResult.bValid);
-	TestEqual(TEXT("T-CORE-10 Out-of-range WindGustWaveScale fallback"), BadGustWeather.WindGustWaveScale, 0.70);
-
-	FMurimWeatherConfig NanAmbientWeather;
-	NanAmbientWeather.AmbientSlewPerTick = std::numeric_limits<double>::quiet_NaN();
-	const FMurimConfigValidationResult NanAmbientResult = MurimConfigValidator::ValidateWeatherConfig(NanAmbientWeather);
-	TestFalse(TEXT("T-CORE-10 NaN AmbientSlewPerTick rejected"), NanAmbientResult.bValid);
-	TestEqual(TEXT("T-CORE-10 NaN AmbientSlewPerTick fallback"), NanAmbientWeather.AmbientSlewPerTick, 0.025);
-
-	// Valid and invalid v0.1.4 CameraConfig damping/control fields
-	FMurimCameraConfig ValidV014Cam;
-	ValidV014Cam.PanAccelTauSec = 0.08;
-	ValidV014Cam.FocusGlideDurationSec = 0.50;
-	const FMurimConfigValidationResult ValidCamRes = MurimConfigValidator::ValidateCameraConfig(ValidV014Cam);
-	TestTrue(TEXT("T-CORE-10 Valid v0.1.4 CameraConfig accepted"), ValidCamRes.bValid);
-	TestEqual(TEXT("T-CORE-10 Custom PanAccelTauSec preserved"), ValidV014Cam.PanAccelTauSec, 0.08);
-
-	FMurimCameraConfig BadV014Cam;
-	BadV014Cam.DragReleaseGlideScale = 5.0;
-	const FMurimConfigValidationResult BadCamRes = MurimConfigValidator::ValidateCameraConfig(BadV014Cam);
-	TestFalse(TEXT("T-CORE-10 Out-of-range DragReleaseGlideScale rejected"), BadCamRes.bValid);
-	TestEqual(TEXT("T-CORE-10 Out-of-range DragReleaseGlideScale fallback"), BadV014Cam.DragReleaseGlideScale, 0.45);
-
-	// Valid and invalid v0.1.5 solarLateralTiltBase & solarLateralTiltSeasonDelta (PD-04)
-	FMurimWeatherConfig ValidSolarWeather;
-	ValidSolarWeather.SolarLateralTiltBase = 0.68;
-	ValidSolarWeather.SolarLateralTiltSeasonDelta = -0.14;
-	const FMurimConfigValidationResult ValidSolarRes = MurimConfigValidator::ValidateWeatherConfig(ValidSolarWeather);
-	TestTrue(TEXT("T-CORE-10 Valid v0.1.5 solar tilt tunables accepted"), ValidSolarRes.bValid);
-	TestEqual(TEXT("T-CORE-10 Custom SolarLateralTiltBase preserved"), ValidSolarWeather.SolarLateralTiltBase, 0.68);
-	TestEqual(TEXT("T-CORE-10 Custom SolarLateralTiltSeasonDelta preserved"), ValidSolarWeather.SolarLateralTiltSeasonDelta, -0.14);
-
-	FMurimWeatherConfig BadTiltBaseWeather;
-	BadTiltBaseWeather.SolarLateralTiltBase = 0.15;
-	const FMurimConfigValidationResult BadTiltBaseRes = MurimConfigValidator::ValidateWeatherConfig(BadTiltBaseWeather);
-	TestFalse(TEXT("T-CORE-10 Out-of-range SolarLateralTiltBase rejected"), BadTiltBaseRes.bValid);
-	TestEqual(TEXT("T-CORE-10 SolarLateralTiltBase fallback restores 0.72"), BadTiltBaseWeather.SolarLateralTiltBase, 0.72);
-
-	FMurimWeatherConfig BadTiltDeltaWeather;
-	BadTiltDeltaWeather.SolarLateralTiltSeasonDelta = 0.50;
-	const FMurimConfigValidationResult BadTiltDeltaRes = MurimConfigValidator::ValidateWeatherConfig(BadTiltDeltaWeather);
-	TestFalse(TEXT("T-CORE-10 Out-of-range SolarLateralTiltSeasonDelta rejected"), BadTiltDeltaRes.bValid);
-	TestEqual(TEXT("T-CORE-10 SolarLateralTiltSeasonDelta fallback restores -0.10"), BadTiltDeltaWeather.SolarLateralTiltSeasonDelta, -0.10);
+	FMurimDoorConfig BadDoors;
+	BadDoors.Variants[0].ClearWidthCm = 120.0; // Below 160 cm minimum
+	TestFalse(TEXT("T-CORE-10 DoorConfig < 160 cm clear width rejected"),
+	          MurimConfigValidator::ValidateDoorConfig(BadDoors).bValid);
+	TestEqual(TEXT("T-CORE-10 DoorConfig fallback restores 170 cm"), BadDoors.Variants[0].ClearWidthCm, 170.0);
 
 	return true;
 }
