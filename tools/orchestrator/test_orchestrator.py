@@ -866,6 +866,44 @@ class TestPipelineAndSpecModelOverrides(unittest.TestCase):
             self.assertEqual(updated["stages"]["SOFTWARE-ARCHITECT"]["status"], "stopped")
             self.assertEqual(updated["stages"]["ARCHITECT-COLD-REVIEW"]["status"], "stopped")
 
+    def test_user_default_models_file_precedence_below_overrides_above_builtin(self) -> None:
+        """Persisted default-models.json overrides built-in ROLE_ROUTES, while per-run overrides still win."""
+        with tempfile.TemporaryDirectory() as td:
+            defaults_path = Path(td) / "default-models.json"
+            defaults_path.write_text(
+                json.dumps(
+                    {
+                        "roles": {
+                            "pm-cold-review": {
+                                "provider": "openai-codex",
+                                "model": "gpt-6.3-astra",
+                                "thinking": "medium",
+                            },
+                            "implementer": {
+                                "provider": "openai-codex",
+                                "model": "gpt-6.3-astra",
+                                "thinking": "low",
+                            },
+                        }
+                    }
+                ),
+                encoding="utf-8",
+            )
+            with mock.patch.dict(os.environ, {"WORKFLOW_DEFAULT_MODELS_FILE": str(defaults_path)}):
+                # Without per-run overrides, persisted defaults apply as source="default"
+                eff, _ = orch_pipeline.compute_effective_overrides("# No table\n", {})
+                self.assertEqual(eff["pm-cold-review"]["provider"], "openai-codex")
+                self.assertEqual(eff["pm-cold-review"]["model"], "gpt-6.3-astra")
+                self.assertEqual(eff["pm-cold-review"]["thinking"], "medium")
+                self.assertEqual(eff["pm-cold-review"]["source"], "default")
+
+                # Per-run override takes precedence over persisted default
+                p, m, t = orch_common.resolve_role_routing(
+                    "implementer",
+                    run_overrides={"implementer": {"provider": "antigravity", "model": "gemini-4-neon", "thinking": "high"}},
+                )
+                self.assertEqual((p, m, t), ("antigravity", "gemini-4-neon", "high"))
+
 
 if __name__ == "__main__":
     unittest.main()

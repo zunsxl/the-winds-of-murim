@@ -292,6 +292,47 @@ def load_run_overrides(repo_root: Path, version: str) -> dict[str, dict[str, str
     return result
 
 
+def default_models_config_path() -> Path:
+    """Path where Agent Workflow Monitor persists user-configured Default Models."""
+    explicit = os.environ.get("WORKFLOW_DEFAULT_MODELS_FILE", "").strip()
+    if explicit:
+        return Path(explicit).expanduser()
+    xdg = os.environ.get("XDG_CONFIG_HOME", "").strip()
+    base = Path(xdg).expanduser() if xdg else (Path.home() / ".config")
+    return base / "agent-workflow-monitor" / "default-models.json"
+
+
+def load_user_default_models() -> dict[str, dict[str, str]]:
+    """Load persisted user default model selections (applied below run/spec overrides, above ROLE_ROUTES)."""
+    path = default_models_config_path()
+    if not path.is_file():
+        return {}
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return {}
+    roles_raw = data.get("roles", data) if isinstance(data, dict) else {}
+    if not isinstance(roles_raw, dict):
+        return {}
+    result: dict[str, dict[str, str]] = {}
+    for k, v in roles_raw.items():
+        if not isinstance(v, dict):
+            continue
+        rk = ROLE_ALIASES.get(str(k).strip().lower())
+        if not rk:
+            continue
+        clean: dict[str, str] = {}
+        for field in ("provider", "model", "thinking"):
+            val = str(v.get(field) or "").strip()
+            if val:
+                clean[field] = val.lower() if field == "thinking" else val
+        if clean.get("thinking") and clean["thinking"] not in VALID_THINKING_LEVELS:
+            clean.pop("thinking", None)
+        if clean:
+            result[rk] = clean
+    return result
+
+
 def resolve_role_routing(
     role_key: str,
     runtime: str = "pi-profile",
@@ -303,21 +344,25 @@ def resolve_role_routing(
 ) -> tuple[str, str, str]:
     """Resolve effective (provider, model, thinking).
 
-    Default precedence: run_overrides (UI/Spec) > CLI > ROLE_ROUTES so Orchestrator default CLI
-    flags cannot accidentally clobber owner selections in `run-overrides.json`. Pass
-    `force_cli=True` to explicitly supersede `run-overrides.json`.
+    Default precedence: run_overrides (UI/Spec) > CLI > saved user defaults > ROLE_ROUTES so
+    Orchestrator default CLI flags cannot accidentally clobber owner selections in
+    `run-overrides.json`, while persisted Default Models automatically apply to all runs without
+    needing per-run overrides. Pass `force_cli=True` to explicitly supersede `run-overrides.json`.
     """
     role = ROLE_ROUTES[role_key]
     ov = (run_overrides or {}).get(role_key, {})
-    default_model = role.agy_model if runtime == "agy" else role.pi_model
+    user_def = load_user_default_models().get(role_key, {}) if runtime != "agy" else {}
+    default_provider = user_def.get("provider") or role.pi_provider
+    default_model = role.agy_model if runtime == "agy" else (user_def.get("model") or role.pi_model)
+    default_thinking = user_def.get("thinking") or role.pi_thinking
     if force_cli:
-        provider = cli_provider or ov.get("provider") or role.pi_provider
+        provider = cli_provider or ov.get("provider") or default_provider
         model = cli_model or ov.get("model") or default_model
-        thinking = cli_thinking or ov.get("thinking") or role.pi_thinking
+        thinking = cli_thinking or ov.get("thinking") or default_thinking
     else:
-        provider = ov.get("provider") or cli_provider or role.pi_provider
+        provider = ov.get("provider") or cli_provider or default_provider
         model = ov.get("model") or cli_model or default_model
-        thinking = ov.get("thinking") or cli_thinking or role.pi_thinking
+        thinking = ov.get("thinking") or cli_thinking or default_thinking
     return provider, model, thinking
 
 BINARY_LFS_EXTENSIONS: tuple[str, ...] = (
