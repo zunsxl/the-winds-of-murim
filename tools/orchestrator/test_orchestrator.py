@@ -1129,6 +1129,72 @@ class TestPipelineAndSpecModelOverrides(unittest.TestCase):
             arch_exit = json.loads((active_dir / "ARCH-001.exit.json").read_text(encoding="utf-8"))
             self.assertTrue(arch_exit["stopped_by_user"])
 
+    def test_cmd_stage_reset_reverts_pre_stage_and_ticket_cleanly(self) -> None:
+        """pipeline.py stage-reset clears stage/ticket logs, markers, pipeline-state entry, and isolated worktree."""
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            repo = root / "repo"
+            repo.mkdir()
+            subprocess.run(["git", "-C", str(repo), "init", "-q"], check=True)
+            subprocess.run(["git", "-C", str(repo), "config", "user.name", "Test"], check=True)
+            subprocess.run(["git", "-C", str(repo), "config", "user.email", "test@example.com"], check=True)
+            (repo / "README.md").write_text("hi\n", encoding="utf-8")
+            subprocess.run(["git", "-C", str(repo), "add", "."], check=True)
+            subprocess.run(["git", "-C", str(repo), "commit", "-q", "-m", "init"], check=True)
+
+            wt_arch = root / "twom-ARCH-001"
+            subprocess.run(["git", "-C", str(repo), "worktree", "add", "-q", "-b", "v0.9.11-impl-ARCH-001", str(wt_arch)], check=True)
+
+            ver_dir = repo / "Saved" / "Logs" / "orchestrator" / "v0.9.11"
+            active_dir = repo / "Saved" / "Logs" / "orchestrator" / "active"
+            (ver_dir / "prompts").mkdir(parents=True)
+            (ver_dir / "briefs").mkdir(parents=True)
+            active_dir.mkdir(parents=True)
+
+            (ver_dir / "SOFTWARE-ARCHITECT-1.log").write_text("sa log", encoding="utf-8")
+            (ver_dir / "ARCHITECT-COLD-REVIEW-1.log").write_text("cr log", encoding="utf-8")
+            (active_dir / "SOFTWARE-ARCHITECT.exit.json").write_text("{}", encoding="utf-8")
+            (active_dir / "ARCHITECT-COLD-REVIEW.exit.json").write_text("{}", encoding="utf-8")
+            (ver_dir / "ARCH-001-1.log").write_text("t log", encoding="utf-8")
+            (ver_dir / "briefs" / "ARCH-001.md").write_text("brief", encoding="utf-8")
+            (active_dir / "ARCH-001.exit.json").write_text("{}", encoding="utf-8")
+
+            (ver_dir / "pipeline-state.json").write_text(
+                json.dumps(
+                    {
+                        "version": "v0.9.11",
+                        "status": "failed",
+                        "error": "sa failed",
+                        "stages": {
+                            "PRODUCT-MANAGER": {"status": "completed"},
+                            "SOFTWARE-ARCHITECT": {"status": "failed", "exit_code": 1},
+                            "ARCHITECT-COLD-REVIEW": {"status": "completed", "exit_code": 0},
+                        },
+                    }
+                ),
+                encoding="utf-8",
+            )
+
+            with mock.patch.object(orch_pipeline, "find_repo_root", return_value=repo):
+                rc1 = orch_pipeline.cmd_stage_reset(
+                    orch_pipeline.argparse.Namespace(repo_root=repo, version="v0.9.11", stage="SOFTWARE-ARCHITECT")
+                )
+                rc2 = orch_pipeline.cmd_stage_reset(
+                    orch_pipeline.argparse.Namespace(repo_root=repo, version="v0.9.11", stage="ARCH-001")
+                )
+
+            self.assertEqual(rc1, 0)
+            self.assertEqual(rc2, 0)
+            self.assertFalse((ver_dir / "SOFTWARE-ARCHITECT-1.log").exists())
+            self.assertFalse((ver_dir / "ARCHITECT-COLD-REVIEW-1.log").exists())
+            self.assertFalse((ver_dir / "ARCH-001-1.log").exists())
+            self.assertFalse((ver_dir / "briefs" / "ARCH-001.md").exists())
+            self.assertFalse(wt_arch.exists())
+            pstate = json.loads((ver_dir / "pipeline-state.json").read_text(encoding="utf-8"))
+            self.assertEqual(pstate["stages"]["PRODUCT-MANAGER"]["status"], "completed")
+            self.assertEqual(pstate["stages"]["SOFTWARE-ARCHITECT"]["status"], "pending")
+            self.assertEqual(pstate["stages"]["ARCHITECT-COLD-REVIEW"]["status"], "pending")
+
 
 if __name__ == "__main__":
     unittest.main()

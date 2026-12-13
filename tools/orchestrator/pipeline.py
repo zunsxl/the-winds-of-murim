@@ -2040,6 +2040,167 @@ def cmd_stage_start(args: argparse.Namespace) -> int:
     return orch_dispatch.main(launch_argv)
 
 
+def _stage_reset_id_set(stage_id: str, version: str) -> list[str]:
+    """Return all stage/ticket IDs whose logs and active markers belong to `stage_id`."""
+    ids = [stage_id]
+    if stage_id == "PRODUCT-MANAGER":
+        ids.append("PM-COLD-REVIEW")
+    elif stage_id == "SOFTWARE-ARCHITECT":
+        ids.append("ARCHITECT-COLD-REVIEW")
+    elif stage_id == "REVIEW-DESIGN":
+        ids.extend([f"DESIGN-REVIEW-{version}", f"REVIEW-DESIGN-{version}"])
+    elif stage_id == "REVIEW-ART":
+        ids.extend([f"ART-REVIEW-{version}", f"REVIEW-ART-{version}"])
+    elif stage_id == "CODE-REVIEW":
+        ids.append(f"CODE-REVIEW-{version}")
+    elif stage_id == "STAGE1-GATES":
+        ids.extend([f"QUALITY-GATES-{version}", f"STAGE1-GATES-{version}"])
+    return ids
+
+
+def cmd_stage_reset(args: argparse.Namespace) -> int:
+    """Reset one pipeline stage or ticket back to its pre-run state (stop if running, clear logs/markers/worktree)."""
+    repo_root = find_repo_root(args.repo_root)
+    version = args.version
+    stage_id = args.stage.strip()
+    orch_dir = orchestrator_runtime_dir(repo_root)
+    wd_active = orch_dir / "active"
+    ver_dir = orch_dir / version
+
+    ids_to_clear = _stage_reset_id_set(stage_id, version)
+    removed_files: list[str] = []
+    removed_worktrees: list[str] = []
+
+    # 1. Stop any running processes for this stage (and nested cold review)
+    sp = pipeline_state_path(repo_root, version)
+    if sp.is_file():
+        try:
+            state = json.loads(sp.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            state = {}
+        stages = state.get("stages") if isinstance(state, dict) else {}
+        if isinstance(stages, dict):
+            stage_was_active_phase = any(
+                isinstance(stages.get(sid), dict) and stages[sid].get("status") == "running" for sid in ids_to_clear
+            )
+            for sid in ids_to_clear:
+                st_obj = stages.get(sid)
+                if isinstance(st_obj, dict):
+                    if st_obj.get("pgid") or st_obj.get("pid"):
+                        _terminate_pgid(st_obj.get("pgid"), st_obj.get("pid"))
+                    st_obj["status"] = "pending"
+                    st_obj["pid"] = None
+                    st_obj["pgid"] = None
+                    st_obj["log_file"] = ""
+                    st_obj["exit_code"] = None
+                    if "handoff_note" in st_obj:
+                        st_obj["handoff_note"] = ""
+                    if "run_id" in st_obj:
+                        st_obj["run_id"] = ""
+            if stage_id in ("PRODUCT-MANAGER", "SOFTWARE-ARCHITECT", "ORCHESTRATOR"):
+                rpid = state.get("runner_pid")
+                if stage_was_active_phase and isinstance(rpid, int) and rpid > 0 and rpid != os.getpid() and pid_alive(rpid):
+                    try:
+                        os.kill(rpid, signal.SIGTERM)
+                    except ProcessLookupError:
+                        pass
+                any_progressed = any(
+                    isinstance(v, dict) and v.get("status") not in ("pending", "skipped", "", None)
+                    for v in stages.values()
+                )
+                if not any_progressed:
+                    sp.unlink(missing_ok=True)
+                    removed_files.append(sp.name)
+                else:
+                    if state.get("status") in ("failed", "stopped") or stage_was_active_phase:
+                        state["status"] = "completed"
+                        state["error"] = ""
+                    state["updated_utc"] = utc_now_iso()
+                    atomic_write_json(sp, state)
+
+    # 2. Terminate and delete active/<id>.json and active/<id>.exit.json
+    if wd_active.is_dir():
+        for sid in ids_to_clear:
+            mf = wd_active / f"{sid}.json"
+            if mf.is_file():
+                try:
+                    meta = json.loads(mf.read_text(encoding="utf-8"))
+                    _terminate_pgid(meta.get("pgid"), meta.get("pid"))
+                except (OSError, json.JSONDecodeError):
+                    pass
+                mf.unlink(missing_ok=True)
+                removed_files.append(f"active/{mf.name}")
+            ef = wd_active / f"{sid}.exit.json"
+            if ef.is_file():
+                ef.unlink(missing_ok=True)
+                removed_files.append(f"active/{ef.name}")
+
+    # 3. Delete stage logs, prompts, and briefs under Saved/Logs/orchestrator/<version>/
+    if ver_dir.is_dir():
+        for sid in ids_to_clear:
+            for pat in (f"{sid}-*.log", f"{sid}.log", f"stage-action-{sid}.log"):
+                for f in ver_dir.glob(pat):
+                    if f.is_file():
+                        f.unlink(missing_ok=True)
+                        removed_files.append(f.name)
+            prompts_dir = ver_dir / "prompts"
+            if prompts_dir.is_dir():
+                for f in prompts_dir.glob(f"{sid}-*"):
+                    if f.is_file():
+                        f.unlink(missing_ok=True)
+                        removed_files.append(f"prompts/{f.name}")
+            briefs_dir = ver_dir / "briefs"
+            if briefs_dir.is_dir():
+                for f in briefs_dir.glob(f"{sid}.*"):
+                    if f.is_file():
+                        f.unlink(missing_ok=True)
+                        removed_files.append(f"briefs/{f.name}")
+
+    # 4. Remove isolated stage/ticket worktree (never deletes main, <version>-spec, or <version>-impl branches)
+    if stage_id in ("PRODUCT-MANAGER", "SOFTWARE-ARCHITECT"):
+        other_stage = "SOFTWARE-ARCHITECT" if stage_id == "PRODUCT-MANAGER" else "PRODUCT-MANAGER"
+        if _find_live_stage_pid(repo_root, version, other_stage) is None:
+            spec_wt = (repo_root.parent / f"twom-{version}-spec").resolve()
+            if spec_wt.exists():
+                _cleanup_spec_worktree(repo_root, spec_wt)
+                removed_worktrees.append(str(spec_wt))
+    elif stage_id != "ORCHESTRATOR":
+        branch_name = f"{version}-impl-{stage_id}"
+        wt_candidates = [(repo_root.parent / f"twom-{stage_id}").resolve()]
+        wt_list = run_git(repo_root, ["worktree", "list", "--porcelain"], timeout=15)
+        if wt_list.returncode == 0:
+            cur_wt: Path | None = None
+            for line in wt_list.stdout.splitlines():
+                if line.startswith("worktree "):
+                    cur_wt = Path(line.split(" ", 1)[1].strip()).resolve()
+                elif line.startswith("branch ") and cur_wt is not None:
+                    br = line.split(" ", 1)[1].strip().removeprefix("refs/heads/")
+                    if br == branch_name and cur_wt != repo_root.resolve() and cur_wt not in wt_candidates:
+                        wt_candidates.append(cur_wt)
+        for wt_path in wt_candidates:
+            if wt_path.exists() and wt_path != repo_root.resolve():
+                run_git(repo_root, ["worktree", "remove", "--force", str(wt_path)], timeout=60)
+                if wt_path.exists():
+                    shutil.rmtree(wt_path, ignore_errors=True)
+                removed_worktrees.append(str(wt_path))
+        run_git(repo_root, ["worktree", "prune"], timeout=30)
+        if branch_name not in ("main", f"{version}-spec", f"{version}-impl"):
+            run_git(repo_root, ["branch", "-D", branch_name], timeout=15)
+
+    print(
+        json.dumps(
+            {
+                "reset": True,
+                "version": version,
+                "stage": stage_id,
+                "removed_files": removed_files,
+                "removed_worktrees": removed_worktrees,
+            }
+        )
+    )
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Autonomous PR -> Software Architect -> Orchestrator Pipeline CLI")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -2071,6 +2232,11 @@ def main(argv: list[str] | None = None) -> int:
     pst.add_argument("--version", required=True)
     pst.add_argument("--stage", required=True)
 
+    psr = sub.add_parser("stage-reset", help="Reset one stage or ticket back to its pre-run state")
+    psr.add_argument("--repo-root", type=Path, default=None)
+    psr.add_argument("--version", required=True)
+    psr.add_argument("--stage", required=True)
+
     pss = sub.add_parser("stage-start", help="Start or resume one stage with updated model overrides")
     pss.add_argument("--repo-root", type=Path, default=None)
     pss.add_argument("--version", required=True)
@@ -2091,6 +2257,8 @@ def main(argv: list[str] | None = None) -> int:
         return cmd_stop(args)
     if args.command == "stage-stop":
         return cmd_stage_stop(args)
+    if args.command == "stage-reset":
+        return cmd_stage_reset(args)
     if args.command == "stage-start":
         return cmd_stage_start(args)
     return cmd_status(args)
