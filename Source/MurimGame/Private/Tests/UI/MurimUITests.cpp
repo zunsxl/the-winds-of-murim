@@ -183,10 +183,14 @@ void CollectInteractiveBoundsRecursive(
 	}
 	const FName TypeName = Widget->GetType();
 	if (TypeName == TEXT("SButton") || TypeName == TEXT("SCheckBox") ||
-	    TypeName == TEXT("SSlider") || TypeName == TEXT("SComboButton"))
+	    TypeName == TEXT("SSlider") || TypeName == TEXT("SComboButton") ||
+	    TypeName == TEXT("STextBlock"))
 	{
 		OutControls.Emplace(TypeName, Geo.GetLayoutBoundingRect());
-		return;
+		if (TypeName != TEXT("STextBlock"))
+		{
+			return;
+		}
 	}
 	FArrangedChildren Arranged(EVisibility::All);
 	Widget->ArrangeChildren(Geo, Arranged);
@@ -225,8 +229,16 @@ void VerifyWidgetTreeFitsViewport(
 		Test.TestTrue(TEXT("T-ENG-18 Control rect within viewport"),
 		              R.Left >= ViewportRect.Left - 2.0f && R.Top >= ViewportRect.Top - 2.0f &&
 		              R.Right <= ViewportRect.Right + 2.0f && R.Bottom <= ViewportRect.Bottom + 2.0f);
+		if (ControlRects[i].Key == TEXT("STextBlock"))
+		{
+			continue;
+		}
 		for (int32 j = i + 1; j < ControlRects.Num(); ++j)
 		{
+			if (ControlRects[j].Key == TEXT("STextBlock"))
+			{
+				continue;
+			}
 			const FSlateRect& Other = ControlRects[j].Value;
 			const FSlateRect Shrunk(R.Left + 1.0f, R.Top + 1.0f, R.Right - 1.0f, R.Bottom - 1.0f);
 			const bool bDisjoint = (Shrunk.Right <= Other.Left + 0.5f) || (Other.Right <= Shrunk.Left + 0.5f) ||
@@ -530,6 +542,14 @@ bool FMurimF10PreservedAcrossModalsT09Test::RunTest(const FString& Parameters)
 	TestFalse(TEXT("T-ENG-09 bHudHidden false after restore"), Setup.GM->IsHudHidden());
 	TestTrue(TEXT("T-ENG-09 HUD restored"), Setup.UI->IsHudActuallyVisible());
 
+	// F10 hidden state resets cleanly on ReturnToTitle -> StartNewSession (AC-001 / T-ENG-09)
+	Setup.GM->ToggleHudVisibility();
+	TestTrue(TEXT("T-ENG-09 bHudHidden true before restart"), Setup.GM->IsHudHidden());
+	Setup.GM->ReturnToTitle();
+	Setup.GM->StartNewSession();
+	TestFalse(TEXT("T-ENG-09 bHudHidden reset to false on Start"), Setup.GM->IsHudHidden());
+	TestTrue(TEXT("T-ENG-09 HUD visible after Start"), Setup.UI->IsHudActuallyVisible());
+
 	return !HasAnyErrors();
 }
 
@@ -586,6 +606,32 @@ bool FMurimModalInputIsolationT10Test::RunTest(const FString& Parameters)
 
 	Setup.GM->OpenSettingsModal(EMurimModalCaller::PauseMenu);
 	VerifyInputsBlockedInCurrentModal(TEXT("T-ENG-10 Movement blocked in SettingsModal"));
+
+	// Esc from Settings returns to PauseMenu, then Esc resumes LiveCity
+	Setup.GM->HandleEscapePressed();
+	TestEqual(TEXT("T-ENG-10 Esc returns Settings -> PauseMenu"),
+	          static_cast<uint8>(Setup.GM->GetSessionState()),
+	          static_cast<uint8>(EMurimGameSessionState::PauseMenu));
+	Setup.GM->HandleEscapePressed();
+	TestEqual(TEXT("T-ENG-10 Esc resumes LiveCity"),
+	          static_cast<uint8>(Setup.GM->GetSessionState()),
+	          static_cast<uint8>(EMurimGameSessionState::LiveCity));
+
+	// Live focus loss clears held input, pauses world clock, blocks world input, and does NOT auto-resume on focus return
+	Setup.PC->InjectSyntheticKeyAxis(1, 0, 0, true, false);
+	Setup.PC->SimulateApplicationFocusChanged(false);
+	TestFalse(TEXT("T-ENG-10 Window focus cleared on focus loss"), Setup.PC->IsWindowFocused());
+	TestTrue(TEXT("T-ENG-10 Live focus loss pauses clock"), Setup.TW->IsPaused());
+	VerifyInputsBlockedInCurrentModal(TEXT("T-ENG-10 Movement blocked after focus loss"));
+	Setup.PC->SimulateApplicationFocusChanged(true);
+	TestTrue(TEXT("T-ENG-10 Focus return does not auto-resume"), Setup.TW->IsPaused());
+
+	// Focus loss on TitleScreen never stacks PauseMenu
+	Setup.GM->ReturnToTitle();
+	Setup.PC->SimulateApplicationFocusChanged(false);
+	TestEqual(TEXT("T-ENG-10 Title focus loss stays on TitleScreen"),
+	          static_cast<uint8>(Setup.GM->GetSessionState()),
+	          static_cast<uint8>(EMurimGameSessionState::TitleScreen));
 
 	return !HasAnyErrors();
 }

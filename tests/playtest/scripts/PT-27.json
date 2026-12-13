@@ -1,0 +1,78 @@
+{
+  "schemaVersion": 1,
+  "id": "PT-27",
+  "kind": "Capture",
+  "releaseChecks": [
+    "AC-018",
+    "ART-003",
+    "ART-004",
+    "ART-006",
+    "ART-007",
+    "ART-009",
+    "ART-010",
+    "ART-017",
+    "ART-018",
+    "ART-019"
+  ],
+  "resolution": [
+    2560,
+    1440
+  ],
+  "routeIndex": "tests/playtest/routes/motion_trials.json",
+  "evidence": [
+    "PT-27-weather-coverage.json"
+  ],
+  "steps": [
+    {
+      "op": "start_session"
+    },
+    {
+      "op": "ui_set_graphics_preset",
+      "target": "Epic",
+      "upscaler": "TSR",
+      "renderScale": 100.0,
+      "sharpness": 0.35
+    },
+    {
+      "op": "force_clock",
+      "year": 1,
+      "season": 0,
+      "day": 2,
+      "tickInDay": 21600,
+      "speed": 1,
+      "flag": false
+    },
+    {
+      "op": "force_weather",
+      "speed": 2,
+      "flag": true
+    },
+    {
+      "op": "wait_frames",
+      "frames": 120
+    },
+    {
+      "op": "probe_subject",
+      "subjectId": "W01_EaveDrip",
+      "x": -16800.0,
+      "y": -1800.0,
+      "z": 390.0
+    },
+    {
+      "op": "force_weather",
+      "speed": 0,
+      "flag": false
+    },
+    {
+      "op": "wait_seconds",
+      "durationSec": 30.0
+    },
+    {
+      "op": "audit_coverage",
+      "output": "PT-27-weather-coverage.json"
+    },
+    {
+      "op": "quit_app"
+    }
+  ]
+}

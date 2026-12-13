@@ -1,0 +1,556 @@
+{
+  "schemaVersion": 1,
+  "dataRevision": 20260402,
+  "cityClips": [
+    {
+      "clipKey": "PT-25-open_estuary-day-stationary",
+      "waterSetting": "open_estuary",
+      "targetSpeedCmPerSec": 65.0,
+      "moving": false,
+      "condition": "day",
+      "tickInDay": 21600,
+      "weather": 0,
+      "durationSec": 12.0,
+      "posCm": [
+        -19000,
+        -9000,
+        320
+      ]
+    },
+    {
+      "clipKey": "PT-25-open_estuary-night-stationary",
+      "waterSetting": "open_estuary",
+      "targetSpeedCmPerSec": 65.0,
+      "moving": false,
+      "condition": "night",
+      "tickInDay": 41400,
+      "weather": 0,
+      "durationSec": 12.0,
+      "posCm": [
+        -19000,
+        -9000,
+        320
+      ]
+    },
+    {
+      "clipKey": "PT-25-open_estuary-rain-stationary",
+      "waterSetting": "open_estuary",
+      "targetSpeedCmPerSec": 65.0,
+      "moving": false,
+      "condition": "rain",
+      "tickInDay": 21600,
+      "weather": 2,
+      "durationSec": 12.0,
+      "posCm": [
+        -19000,
+        -9000,
+        320
+      ]
+    },
+    {
+      "clipKey": "PT-25-open_estuary-day-moving",
+      "waterSetting": "open_estuary",
+      "targetSpeedCmPerSec": 65.0,
+      "moving": true,
+      "condition": "day",
+      "tickInDay": 21600,
+      "weather": 0,
+      "durationSec": 12.0,
+      "posCm": [
+        -19000,
+        -9000,
+        320
+      ]
+    },
+    {
+      "clipKey": "PT-25-open_estuary-night-moving",
+      "waterSetting": "open_estuary",
+      "targetSpeedCmPerSec": 65.0,
+      "moving": true,
+      "condition": "night",
+      "tickInDay": 41400,
+      "weather": 0,
+      "durationSec": 12.0,
+      "posCm": [
+        -19000,
+        -9000,
+        320
+      ]
+    },
+    {
+      "clipKey": "PT-25-open_estuary-rain-moving",
+      "waterSetting": "open_estuary",
+      "targetSpeedCmPerSec": 65.0,
+      "moving": true,
+      "condition": "rain",
+      "tickInDay": 21600,
+      "weather": 2,
+      "durationSec": 12.0,
+      "posCm": [
+        -19000,
+        -9000,
+        320
+      ]
+    },
+    {
+      "clipKey": "PT-25-sheltered_harbor-day-stationary",
+      "waterSetting": "sheltered_harbor",
+      "targetSpeedCmPerSec": 28.0,
+      "moving": false,
+      "condition": "day",
+      "tickInDay": 21600,
+      "weather": 0,
+      "durationSec": 12.0,
+      "posCm": [
+        -15200,
+        -2400,
+        290
+      ]
+    },
+    {
+      "clipKey": "PT-25-sheltered_harbor-night-stationary",
+      "waterSetting": "sheltered_harbor",
+      "targetSpeedCmPerSec": 28.0,
+      "moving": false,
+      "condition": "night",
+      "tickInDay": 41400,
+      "weather": 0,
+      "durationSec": 12.0,
+      "posCm": [
+        -15200,
+        -2400,
+        290
+      ]
+    },
+    {
+      "clipKey": "PT-25-sheltered_harbor-rain-stationary",
+      "waterSetting": "sheltered_harbor",
+      "targetSpeedCmPerSec": 28.0,
+      "moving": false,
+      "condition": "rain",
+      "tickInDay": 21600,
+      "weather": 2,
+      "durationSec": 12.0,
+      "posCm": [
+        -15200,
+        -2400,
+        290
+      ]
+    },
+    {
+      "clipKey": "PT-25-sheltered_harbor-day-moving",
+      "waterSetting": "sheltered_harbor",
+      "targetSpeedCmPerSec": 28.0,
+      "moving": true,
+      "condition": "day",
+      "tickInDay": 21600,
+      "weather": 0,
+      "durationSec": 12.0,
+      "posCm": [
+        -15200,
+        -2400,
+        290
+      ]
+    },
+    {
+      "clipKey": "PT-25-sheltered_harbor-night-moving",
+      "waterSetting": "sheltered_harbor",
+      "targetSpeedCmPerSec": 28.0,
+      "moving": true,
+      "condition": "night",
+      "tickInDay": 41400,
+      "weather": 0,
+      "durationSec": 12.0,
+      "posCm": [
+        -15200,
+        -2400,
+        290
+      ]
+    },
+    {
+      "clipKey": "PT-25-sheltered_harbor-rain-moving",
+      "waterSetting": "sheltered_harbor",
+      "targetSpeedCmPerSec": 28.0,
+      "moving": true,
+      "condition": "rain",
+      "tickInDay": 21600,
+      "weather": 2,
+      "durationSec": 12.0,
+      "posCm": [
+        -15200,
+        -2400,
+        290
+      ]
+    },
+    {
+      "clipKey": "PT-25-main_canal-day-stationary",
+      "waterSetting": "main_canal",
+      "targetSpeedCmPerSec": 45.0,
+      "moving": false,
+      "condition": "day",
+      "tickInDay": 21600,
+      "weather": 0,
+      "durationSec": 12.0,
+      "posCm": [
+        -4200,
+        -1600,
+        260
+      ]
+    },
+    {
+      "clipKey": "PT-25-main_canal-night-stationary",
+      "waterSetting": "main_canal",
+      "targetSpeedCmPerSec": 45.0,
+      "moving": false,
+      "condition": "night",
+      "tickInDay": 41400,
+      "weather": 0,
+      "durationSec": 12.0,
+      "posCm": [
+        -4200,
+        -1600,
+        260
+      ]
+    },
+    {
+      "clipKey": "PT-25-main_canal-rain-stationary",
+      "waterSetting": "main_canal",
+      "targetSpeedCmPerSec": 45.0,
+      "moving": false,
+      "condition": "rain",
+      "tickInDay": 21600,
+      "weather": 2,
+      "durationSec": 12.0,
+      "posCm": [
+        -4200,
+        -1600,
+        260
+      ]
+    },
+    {
+      "clipKey": "PT-25-main_canal-day-moving",
+      "waterSetting": "main_canal",
+      "targetSpeedCmPerSec": 45.0,
+      "moving": true,
+      "condition": "day",
+      "tickInDay": 21600,
+      "weather": 0,
+      "durationSec": 12.0,
+      "posCm": [
+        -4200,
+        -1600,
+        260
+      ]
+    },
+    {
+      "clipKey": "PT-25-main_canal-night-moving",
+      "waterSetting": "main_canal",
+      "targetSpeedCmPerSec": 45.0,
+      "moving": true,
+      "condition": "night",
+      "tickInDay": 41400,
+      "weather": 0,
+      "durationSec": 12.0,
+      "posCm": [
+        -4200,
+        -1600,
+        260
+      ]
+    },
+    {
+      "clipKey": "PT-25-main_canal-rain-moving",
+      "waterSetting": "main_canal",
+      "targetSpeedCmPerSec": 45.0,
+      "moving": true,
+      "condition": "rain",
+      "tickInDay": 21600,
+      "weather": 2,
+      "durationSec": 12.0,
+      "posCm": [
+        -4200,
+        -1600,
+        260
+      ]
+    },
+    {
+      "clipKey": "PT-25-narrow_residential_canal-day-stationary",
+      "waterSetting": "narrow_residential_canal",
+      "targetSpeedCmPerSec": 18.0,
+      "moving": false,
+      "condition": "day",
+      "tickInDay": 21600,
+      "weather": 0,
+      "durationSec": 12.0,
+      "posCm": [
+        4800,
+        5200,
+        240
+      ]
+    },
+    {
+      "clipKey": "PT-25-narrow_residential_canal-night-stationary",
+      "waterSetting": "narrow_residential_canal",
+      "targetSpeedCmPerSec": 18.0,
+      "moving": false,
+      "condition": "night",
+      "tickInDay": 41400,
+      "weather": 0,
+      "durationSec": 12.0,
+      "posCm": [
+        4800,
+        5200,
+        240
+      ]
+    },
+    {
+      "clipKey": "PT-25-narrow_residential_canal-rain-stationary",
+      "waterSetting": "narrow_residential_canal",
+      "targetSpeedCmPerSec": 18.0,
+      "moving": false,
+      "condition": "rain",
+      "tickInDay": 21600,
+      "weather": 2,
+      "durationSec": 12.0,
+      "posCm": [
+        4800,
+        5200,
+        240
+      ]
+    },
+    {
+      "clipKey": "PT-25-narrow_residential_canal-day-moving",
+      "waterSetting": "narrow_residential_canal",
+      "targetSpeedCmPerSec": 18.0,
+      "moving": true,
+      "condition": "day",
+      "tickInDay": 21600,
+      "weather": 0,
+      "durationSec": 12.0,
+      "posCm": [
+        4800,
+        5200,
+        240
+      ]
+    },
+    {
+      "clipKey": "PT-25-narrow_residential_canal-night-moving",
+      "waterSetting": "narrow_residential_canal",
+      "targetSpeedCmPerSec": 18.0,
+      "moving": true,
+      "condition": "night",
+      "tickInDay": 41400,
+      "weather": 0,
+      "durationSec": 12.0,
+      "posCm": [
+        4800,
+        5200,
+        240
+      ]
+    },
+    {
+      "clipKey": "PT-25-narrow_residential_canal-rain-moving",
+      "waterSetting": "narrow_residential_canal",
+      "targetSpeedCmPerSec": 18.0,
+      "moving": true,
+      "condition": "rain",
+      "tickInDay": 21600,
+      "weather": 2,
+      "durationSec": 12.0,
+      "posCm": [
+        4800,
+        5200,
+        240
+      ]
+    },
+    {
+      "clipKey": "PT-25-crossings-day-stationary",
+      "waterSetting": "crossings",
+      "targetSpeedCmPerSec": 35.0,
+      "moving": false,
+      "condition": "day",
+      "tickInDay": 21600,
+      "weather": 0,
+      "durationSec": 12.0,
+      "posCm": [
+        -1200,
+        2400,
+        310
+      ]
+    },
+    {
+      "clipKey": "PT-25-crossings-night-stationary",
+      "waterSetting": "crossings",
+      "targetSpeedCmPerSec": 35.0,
+      "moving": false,
+      "condition": "night",
+      "tickInDay": 41400,
+      "weather": 0,
+      "durationSec": 12.0,
+      "posCm": [
+        -1200,
+        2400,
+        310
+      ]
+    },
+    {
+      "clipKey": "PT-25-crossings-rain-stationary",
+      "waterSetting": "crossings",
+      "targetSpeedCmPerSec": 35.0,
+      "moving": false,
+      "condition": "rain",
+      "tickInDay": 21600,
+      "weather": 2,
+      "durationSec": 12.0,
+      "posCm": [
+        -1200,
+        2400,
+        310
+      ]
+    },
+    {
+      "clipKey": "PT-25-crossings-day-moving",
+      "waterSetting": "crossings",
+      "targetSpeedCmPerSec": 35.0,
+      "moving": true,
+      "condition": "day",
+      "tickInDay": 21600,
+      "weather": 0,
+      "durationSec": 12.0,
+      "posCm": [
+        -1200,
+        2400,
+        310
+      ]
+    },
+    {
+      "clipKey": "PT-25-crossings-night-moving",
+      "waterSetting": "crossings",
+      "targetSpeedCmPerSec": 35.0,
+      "moving": true,
+      "condition": "night",
+      "tickInDay": 41400,
+      "weather": 0,
+      "durationSec": 12.0,
+      "posCm": [
+        -1200,
+        2400,
+        310
+      ]
+    },
+    {
+      "clipKey": "PT-25-crossings-rain-moving",
+      "waterSetting": "crossings",
+      "targetSpeedCmPerSec": 35.0,
+      "moving": true,
+      "condition": "rain",
+      "tickInDay": 21600,
+      "weather": 2,
+      "durationSec": 12.0,
+      "posCm": [
+        -1200,
+        2400,
+        310
+      ]
+    },
+    {
+      "clipKey": "PT-25-steps-day-stationary",
+      "waterSetting": "steps",
+      "targetSpeedCmPerSec": 12.0,
+      "moving": false,
+      "condition": "day",
+      "tickInDay": 21600,
+      "weather": 0,
+      "durationSec": 12.0,
+      "posCm": [
+        -6800,
+        -3400,
+        210
+      ]
+    },
+    {
+      "clipKey": "PT-25-steps-night-stationary",
+      "waterSetting": "steps",
+      "targetSpeedCmPerSec": 12.0,
+      "moving": false,
+      "condition": "night",
+      "tickInDay": 41400,
+      "weather": 0,
+      "durationSec": 12.0,
+      "posCm": [
+        -6800,
+        -3400,
+        210
+      ]
+    },
+    {
+      "clipKey": "PT-25-steps-rain-stationary",
+      "waterSetting": "steps",
+      "targetSpeedCmPerSec": 12.0,
+      "moving": false,
+      "condition": "rain",
+      "tickInDay": 21600,
+      "weather": 2,
+      "durationSec": 12.0,
+      "posCm": [
+        -6800,
+        -3400,
+        210
+      ]
+    },
+    {
+      "clipKey": "PT-25-steps-day-moving",
+      "waterSetting": "steps",
+      "targetSpeedCmPerSec": 12.0,
+      "moving": true,
+      "condition": "day",
+      "tickInDay": 21600,
+      "weather": 0,
+      "durationSec": 12.0,
+      "posCm": [
+        -6800,
+        -3400,
+        210
+      ]
+    },
+    {
+      "clipKey": "PT-25-steps-night-moving",
+      "waterSetting": "steps",
+      "targetSpeedCmPerSec": 12.0,
+      "moving": true,
+      "condition": "night",
+      "tickInDay": 41400,
+      "weather": 0,
+      "durationSec": 12.0,
+      "posCm": [
+        -6800,
+        -3400,
+        210
+      ]
+    },
+    {
+      "clipKey": "PT-25-steps-rain-moving",
+      "waterSetting": "steps",
+      "targetSpeedCmPerSec": 12.0,
+      "moving": true,
+      "condition": "rain",
+      "tickInDay": 21600,
+      "weather": 2,
+      "durationSec": 12.0,
+      "posCm": [
+        -6800,
+        -3400,
+        210
+      ]
+    }
+  ],
+  "comparatorRelease": "v0.1.6",
+  "comparatorCommitSha": "a653138faa52984916df42b5128ab331d474b512",
+  "comparatorClips": [
+    "HV-water-confluence-day-stationary",
+    "HV-water-confluence-day-moving",
+    "HV-water-confluence-night-stationary",
+    "HV-water-confluence-night-moving",
+    "HV-water-confluence-rain-stationary",
+    "HV-water-confluence-rain-moving"
+  ]
+}

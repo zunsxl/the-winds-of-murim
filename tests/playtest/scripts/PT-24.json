@@ -1,0 +1,52 @@
+{
+  "schemaVersion": 1,
+  "id": "PT-24",
+  "kind": "Capture",
+  "releaseChecks": [
+    "AC-011",
+    "AC-012",
+    "ART-023",
+    "ART-027",
+    "ART-031"
+  ],
+  "resolution": [
+    2560,
+    1440
+  ],
+  "routeIndex": "tests/playtest/routes/routes_index.json",
+  "evidence": [
+    "PT-24-berth-contact.json",
+    "PT-24-waterfront-coverage.json"
+  ],
+  "steps": [
+    {
+      "op": "start_session"
+    },
+    {
+      "op": "ui_set_graphics_preset",
+      "target": "Epic",
+      "upscaler": "TSR",
+      "renderScale": 100.0,
+      "sharpness": 0.35
+    },
+    {
+      "op": "wait_frames",
+      "frames": 120
+    },
+    {
+      "op": "sample_contact",
+      "subjectId": "BRTH_001",
+      "x": -16800.0,
+      "y": -2100.0,
+      "z": 0.0,
+      "output": "PT-24-berth-contact.json"
+    },
+    {
+      "op": "audit_coverage",
+      "output": "PT-24-waterfront-coverage.json"
+    },
+    {
+      "op": "quit_app"
+    }
+  ]
+}

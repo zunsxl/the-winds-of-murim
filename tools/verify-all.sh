@@ -49,6 +49,10 @@ BASE_REF=""
 HEAD_REF="HEAD"
 USE_MIRROR="${TWOM_USE_WIN_MIRROR:-0}"
 NO_BATCH=0
+CANDIDATE_MODE=0
+STRICT_BASELINE=0
+TIER_HOST=""
+JOIN_EVIDENCE=0
 UE_PLAYTEST_CONFIG="${UE_PLAYTEST_CONFIG:-Development}"
 
 usage() {
@@ -70,6 +74,10 @@ Options:
   --head <sha>      Optional head git revision (default: HEAD)
   --use-mirror      Sync worktree to TWOM_WIN_MIRROR_DIR and run UE5 on local NTFS
   --no-batch        Disable batch playtest execution in run_playtests.py
+  --candidate       Forward --candidate to run_playtests.py (allow unbaselined new captures)
+  --strict-baseline Forward --strict-baseline to run_playtests.py
+  --tier-host <h>   Forward --tier-host <epic|low> to run_playtests.py
+  --join-evidence   Forward --join-evidence to run_playtests.py
   -h, --help        Show this help
 EOF
 }
@@ -102,6 +110,22 @@ while [[ $# -gt 0 ]]; do
       ;;
     --no-batch)
       NO_BATCH=1
+      shift
+      ;;
+    --candidate)
+      CANDIDATE_MODE=1
+      shift
+      ;;
+    --strict-baseline)
+      STRICT_BASELINE=1
+      shift
+      ;;
+    --tier-host)
+      TIER_HOST="${2:-}"
+      shift 2
+      ;;
+    --join-evidence)
+      JOIN_EVIDENCE=1
       shift
       ;;
     -h|--help)
@@ -235,6 +259,12 @@ run_gates_suite() {
     "${PYTHON_BIN}" -m unittest discover -s "${REPO_ROOT}/tools/orchestrator" -v
   fi
 
+  if [[ -d "${REPO_ROOT}/tests/playtest/evidence" ]]; then
+    echo ""
+    echo "--- [gates] Playtest Evidence Validator Unit Tests (T-TOOL-09) ---"
+    "${PYTHON_BIN}" -m unittest discover -s "${REPO_ROOT}/tests/playtest/evidence" -v
+  fi
+
   echo ""
   echo "--- [gates] Security & Privacy Gate ---"
   if [[ -n "${BASE_REF}" ]]; then
@@ -306,7 +336,9 @@ run_art_suite() {
   echo ""
   echo "--- [art] Art Staging Lint & Art Quality Gate ---"
   local effective_spec="${SPEC_PATH}"
-  if [[ -z "${effective_spec}" && -f "${REPO_ROOT}/docs/specs/v0.2.0-technical-spec.md" ]]; then
+  if [[ -z "${effective_spec}" && -f "${REPO_ROOT}/docs/specs/v0.2.1-technical-spec.md" ]]; then
+    effective_spec="docs/specs/v0.2.1-technical-spec.md"
+  elif [[ -z "${effective_spec}" && -f "${REPO_ROOT}/docs/specs/v0.2.0-technical-spec.md" ]]; then
     effective_spec="docs/specs/v0.2.0-technical-spec.md"
   fi
   if [[ -f "${REPO_ROOT}/tools/art/lint_art.py" ]]; then
@@ -353,6 +385,18 @@ run_playtest_suite() {
     fi
     if (( NO_BATCH == 1 )); then
       playtest_args+=(--no-batch)
+    fi
+    if (( CANDIDATE_MODE == 1 )); then
+      playtest_args+=(--candidate)
+    fi
+    if (( STRICT_BASELINE == 1 )); then
+      playtest_args+=(--strict-baseline)
+    fi
+    if [[ -n "${TIER_HOST}" ]]; then
+      playtest_args+=(--tier-host "${TIER_HOST}")
+    fi
+    if (( JOIN_EVIDENCE == 1 )); then
+      playtest_args+=(--join-evidence)
     fi
     "${PYTHON_BIN}" "${REPO_ROOT}/tests/playtest/run_playtests.py" "${playtest_args[@]}"
   else

@@ -2363,13 +2363,14 @@ Source files go under `Staging/`.
         self.assertNotIn("T_UI_CompassBase.png", textures)
         self.assertNotIn("T_UI_Icon_Clock_Pause.png", textures)
 
-        # Verify playtest harness alignment for v0.2.0 baselines, dual-tier PT-15 budgets & IHDR expectations
+        # Verify playtest harness alignment for v0.2.1 baselines, historical 48-view manifest, dual-tier PT-15 budgets & tier-host routing
         playtest_dir = repo_root / "tests" / "playtest"
         if str(playtest_dir) not in sys.path:
             sys.path.insert(0, str(playtest_dir))
         import run_playtests  # type: ignore
 
-        self.assertEqual(run_playtests.DEFAULT_BASELINES_DIR.name, "v0.2.0")
+        self.assertEqual(run_playtests.DEFAULT_BASELINES_DIR.name, "v0.2.1")
+        self.assertEqual(len(run_playtests.HISTORICAL_V020_STANDARD_VIEWS), 48)
         self.assertEqual(len(run_playtests.EXPECTED_CAPTURE_PNGS), 54)
         self.assertEqual(run_playtests.expected_dimensions_for_png("PT-01-title.png"), (2560, 1440))
         self.assertEqual(run_playtests.expected_dimensions_for_png("PT-03-low-d1-wharves.png"), (1920, 1080))
@@ -2379,6 +2380,21 @@ Source files go under `Staging/`.
         self.assertEqual(run_playtests.PERF_BUDGETS_BY_TIER["epic"]["asset_vram_mib"], 3584.0)
         self.assertEqual(run_playtests.PERF_BUDGETS_BY_TIER["low"]["peak_draw_calls"], 900)
         self.assertEqual(run_playtests.PERF_BUDGETS_BY_TIER["low"]["asset_vram_mib"], 1536.0)
+
+        # Verify all PT-01..PT-29 scripts validate and --tier-host low filters cleanly
+        scripts_dir = repo_root / "tests" / "playtest" / "scripts"
+        discovered = run_playtests.discover_scripts(scripts_dir, None)
+        self.assertEqual(len(discovered), 29)
+        parsed = []
+        for sp in discovered:
+            ok_s, s_data, s_msg = run_playtests.validate_script_schema(sp)
+            self.assertTrue(ok_s, f"{sp.name}: {s_msg}")
+            parsed.append((sp, s_data))
+        low_filtered = run_playtests.filter_scripts_for_tier_host(parsed, "low")
+        self.assertEqual({sp.stem for sp, _ in low_filtered}, {"PT-03", "PT-15", "PT-29"})
+        with tempfile.TemporaryDirectory() as td_join:
+            rc_join = run_playtests.main(["--captures-dir", td_join, "--join-evidence"])
+            self.assertEqual(rc_join, 1)
 
         epic_ok = {
             "checkId": "PT-15",

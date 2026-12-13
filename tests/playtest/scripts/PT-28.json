@@ -1,0 +1,63 @@
+{
+  "schemaVersion": 1,
+  "id": "PT-28",
+  "kind": "Capture",
+  "releaseChecks": [
+    "AC-015",
+    "AC-023",
+    "ART-008",
+    "ART-028"
+  ],
+  "resolution": [
+    2560,
+    1440
+  ],
+  "routeIndex": "tests/playtest/routes/routes_index.json",
+  "evidence": [
+    "PT-28-contrast-lightleak.json"
+  ],
+  "steps": [
+    {
+      "op": "start_session"
+    },
+    {
+      "op": "ui_set_graphics_preset",
+      "target": "Epic",
+      "upscaler": "TSR",
+      "renderScale": 100.0,
+      "sharpness": 0.35
+    },
+    {
+      "op": "force_clock",
+      "year": 1,
+      "season": 0,
+      "day": 2,
+      "tickInDay": 41400,
+      "speed": 1,
+      "flag": false
+    },
+    {
+      "op": "force_weather",
+      "speed": 0,
+      "flag": true
+    },
+    {
+      "op": "wait_frames",
+      "frames": 120
+    },
+    {
+      "op": "probe_subject",
+      "subjectId": "D4_Night_Street_ROI",
+      "x": 9600.0,
+      "y": -2900.0,
+      "z": 400.0
+    },
+    {
+      "op": "audit_coverage",
+      "output": "PT-28-contrast-lightleak.json"
+    },
+    {
+      "op": "quit_app"
+    }
+  ]
+}

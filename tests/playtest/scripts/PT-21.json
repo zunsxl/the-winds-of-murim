@@ -1,0 +1,147 @@
+{
+  "schemaVersion": 1,
+  "id": "PT-21",
+  "kind": "Capture",
+  "releaseChecks": [
+    "AC-004",
+    "AC-010",
+    "AC-022",
+    "ART-005",
+    "ART-016",
+    "ART-020",
+    "ART-022",
+    "ART-032"
+  ],
+  "resolution": [
+    2560,
+    1440
+  ],
+  "routeIndex": "tests/playtest/routes/routes_index.json",
+  "evidence": [
+    "PT-21-D1-routeA.clip.json",
+    "PT-21-coverage.json"
+  ],
+  "steps": [
+    {
+      "op": "start_session"
+    },
+    {
+      "op": "ui_set_graphics_preset",
+      "target": "Epic",
+      "upscaler": "TSR",
+      "renderScale": 100.0,
+      "sharpness": 0.35
+    },
+    {
+      "op": "force_clock",
+      "year": 1,
+      "season": 0,
+      "day": 2,
+      "tickInDay": 18000,
+      "speed": 1,
+      "flag": false
+    },
+    {
+      "op": "force_weather",
+      "speed": 0,
+      "flag": true
+    },
+    {
+      "op": "wait_frames",
+      "frames": 120
+    },
+    {
+      "op": "record_begin",
+      "clipStem": "PT-21-D1-routeA",
+      "fps": 60,
+      "maxFrames": 2700
+    },
+    {
+      "op": "follow_route",
+      "routeId": "D1_Route_A",
+      "waypointsCm": [
+        [
+          -15075,
+          -26509,
+          370
+        ],
+        [
+          -13225,
+          -26509,
+          381
+        ],
+        [
+          -11375,
+          -26509,
+          392
+        ],
+        [
+          -9525,
+          -26509,
+          404
+        ],
+        [
+          -15075,
+          -24726,
+          370
+        ],
+        [
+          -13225,
+          -24726,
+          381
+        ],
+        [
+          -11375,
+          -24726,
+          392
+        ],
+        [
+          -9525,
+          -24726,
+          404
+        ],
+        [
+          -15075,
+          -22943,
+          370
+        ],
+        [
+          -13225,
+          -22943,
+          381
+        ],
+        [
+          -11375,
+          -22943,
+          392
+        ],
+        [
+          -9525,
+          -22943,
+          404
+        ]
+      ],
+      "stepSpeedCmPerSec": 600.0,
+      "output": "PT-21-D1-routeA-trace.json"
+    },
+    {
+      "op": "record_end",
+      "output": "PT-21-D1-routeA.clip.json"
+    },
+    {
+      "op": "probe_subject",
+      "subjectId": "BLD_D1_001",
+      "x": -15075.0,
+      "y": -26509.0,
+      "z": 370.0,
+      "output": "PT-21-probe-01.json"
+    },
+    {
+      "op": "audit_coverage",
+      "output": "PT-21-coverage.json"
+    },
+    {
+      "op": "quit_app"
+    }
+  ]
+}

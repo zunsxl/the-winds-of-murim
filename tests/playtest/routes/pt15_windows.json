@@ -1,0 +1,92 @@
+{
+  "schemaVersion": 1,
+  "dataRevision": 20260402,
+  "minValidFrames": 1200,
+  "minDurationSec": 30.0,
+  "windows": [
+    {
+      "name": "summer_clear_market_noon",
+      "season": 1,
+      "day": 3,
+      "tickInDay": 21600,
+      "weather": 0,
+      "posCm": [
+        -7200,
+        -5600,
+        400
+      ],
+      "yawDeg": 0.0,
+      "pitchDeg": -8.0
+    },
+    {
+      "name": "spring_night_lantern_teahouse",
+      "season": 0,
+      "day": 1,
+      "tickInDay": 41400,
+      "weather": 0,
+      "posCm": [
+        9600,
+        -2900,
+        960
+      ],
+      "yawDeg": 12.0,
+      "pitchDeg": -8.0
+    },
+    {
+      "name": "winter_snow_wharf",
+      "season": 3,
+      "day": 3,
+      "tickInDay": 21600,
+      "weather": 3,
+      "posCm": [
+        -14600,
+        -14600,
+        380
+      ],
+      "yawDeg": 175.0,
+      "pitchDeg": -8.0
+    },
+    {
+      "name": "autumn_rain_trade_alley",
+      "season": 2,
+      "day": 3,
+      "tickInDay": 21600,
+      "weather": 2,
+      "posCm": [
+        -3400,
+        -4200,
+        320
+      ],
+      "yawDeg": 45.0,
+      "pitchDeg": -6.0
+    },
+    {
+      "name": "upper_room_threshold_to_street",
+      "season": 0,
+      "day": 2,
+      "tickInDay": 18000,
+      "weather": 0,
+      "posCm": [
+        4200,
+        -1800,
+        680
+      ],
+      "yawDeg": -90.0,
+      "pitchDeg": -10.0
+    },
+    {
+      "name": "moving_harbor_under_bridge_rain",
+      "season": 0,
+      "day": 3,
+      "tickInDay": 21600,
+      "weather": 2,
+      "posCm": [
+        -11200,
+        -2200,
+        260
+      ],
+      "yawDeg": 85.0,
+      "pitchDeg": -4.0
+    }
+  ]
+}
