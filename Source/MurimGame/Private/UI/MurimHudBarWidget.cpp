@@ -196,6 +196,7 @@ void UMurimHudBarWidget::ApplyThemeStyles()
 		    Helper->MakeImageBrush(Theme.SunMoonDialNeedlePath, FVector2D(64.0, 64.0), FLinearColor::White));
 		SunMoonDialNeedleImage->SetRenderTransformPivot(Theme.SunMoonDialPivot);
 	}
+	bHudDisplaySynced = false;
 	RefreshFromTimeWeather();
 }
 
@@ -296,15 +297,20 @@ void UMurimHudBarWidget::ApplyWeatherDisplay(EMurimWeatherState Weather, UMurimU
 
 void UMurimHudBarWidget::ApplyDayPhaseDisplay(EMurimDayPhase Phase, float TimeOfDay01)
 {
-	CurrentDialAngleDeg = TimeOfDay01 * 360.0f;
-	if (SunMoonDialNeedleImage)
+	const float NextDialAngleDeg = TimeOfDay01 * 360.0f;
+	if (!bHudDisplaySynced || !FMath::IsNearlyEqual(CurrentDialAngleDeg, NextDialAngleDeg, 0.05f))
 	{
-		SunMoonDialNeedleImage->SetRenderTransformAngle(CurrentDialAngleDeg);
+		CurrentDialAngleDeg = NextDialAngleDeg;
+		if (SunMoonDialNeedleImage)
+		{
+			SunMoonDialNeedleImage->SetRenderTransformAngle(CurrentDialAngleDeg);
+		}
 	}
-	if (DayPhaseLabelText)
+	if (DayPhaseLabelText && (!bHudDisplaySynced || Phase != CachedDayPhase))
 	{
 		DayPhaseLabelText->SetText(FText::FromString(DayPhaseDisplayName(Phase)));
 	}
+	CachedDayPhase = Phase;
 }
 
 void UMurimHudBarWidget::RefreshFromTimeWeather()
@@ -316,11 +322,23 @@ void UMurimHudBarWidget::RefreshFromTimeWeather()
 	}
 
 	UMurimUIStyleHelper* Helper = GetStyleHelper();
-	CachedYear = TW->GetYear();
-	CachedSeason = TW->GetSeason();
-	CachedDay = TW->GetDayOfSeason();
+	const int32 NextYear = TW->GetYear();
+	const EMurimSeason NextSeason = TW->GetSeason();
+	const int32 NextDay = TW->GetDayOfSeason();
+	const EMurimWeatherState NextWeather = TW->GetDisplayWeather();
+	const EMurimDayPhase NextPhase = TW->GetDayPhase();
 
-	if (CalendarText)
+	const bool bCalendarChanged =
+	    !bHudDisplaySynced || NextYear != CachedYear || NextSeason != CachedSeason || NextDay != CachedDay;
+	const bool bSeasonChanged = !bHudDisplaySynced || NextSeason != CachedSeason;
+	const bool bWeatherChanged = !bHudDisplaySynced || NextWeather != CachedWeather;
+
+	CachedYear = NextYear;
+	CachedSeason = NextSeason;
+	CachedDay = NextDay;
+	CachedWeather = NextWeather;
+
+	if (CalendarText && bCalendarChanged)
 	{
 		const FString Combined = FString::Printf(
 		    TEXT("Year %d \u00B7 %s \u00B7 Day %d"),
@@ -328,9 +346,16 @@ void UMurimHudBarWidget::RefreshFromTimeWeather()
 		CalendarText->SetText(FText::FromString(Combined));
 	}
 
-	ApplySeasonDisplay(CachedSeason, Helper);
-	ApplyWeatherDisplay(TW->GetDisplayWeather(), Helper);
-	ApplyDayPhaseDisplay(TW->GetDayPhase(), static_cast<float>(TW->GetClockModel().GetNormalizedTimeOfDay()));
+	if (bSeasonChanged)
+	{
+		ApplySeasonDisplay(CachedSeason, Helper);
+	}
+	if (bWeatherChanged)
+	{
+		ApplyWeatherDisplay(CachedWeather, Helper);
+	}
+	ApplyDayPhaseDisplay(NextPhase, static_cast<float>(TW->GetClockModel().GetNormalizedTimeOfDay()));
+	bHudDisplaySynced = true;
 }
 
 FString UMurimHudBarWidget::GetCalendarText() const

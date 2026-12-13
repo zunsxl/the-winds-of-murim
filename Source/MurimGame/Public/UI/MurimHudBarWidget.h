@@ -87,7 +87,10 @@ private:
 	int32 CachedYear = 1;
 	EMurimSeason CachedSeason = EMurimSeason::Spring;
 	int32 CachedDay = 1;
+	EMurimWeatherState CachedWeather = EMurimWeatherState::Clear;
+	EMurimDayPhase CachedDayPhase = EMurimDayPhase::Day;
 	float CurrentDialAngleDeg = 0.0f;
+	bool bHudDisplaySynced = false;
 	FString CurrentSeasonIconPath;
 	FString CurrentWeatherIconPath;
 };

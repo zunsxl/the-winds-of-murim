@@ -104,23 +104,23 @@ void FMurimGhostCameraModel::ApplyWheelSpeedSteps(double WheelSteps)
 	{
 		return;
 	}
-	double Rem = WheelSteps;
+	double Rem = MurimCoreMath::Clamp(WheelSteps, -1024.0, 1024.0);
 	const double Factor = CamConfig.WheelStepFactor;
-	while (Rem >= 1.0)
+	while (Rem >= 1.0 && Pose.ActiveSessionSpeedCmPerSec < CamConfig.MaxSessionSpeedCmPerSec)
 	{
 		Pose.ActiveSessionSpeedCmPerSec *= Factor;
 		Rem -= 1.0;
 	}
-	while (Rem <= -1.0)
+	while (Rem <= -1.0 && Pose.ActiveSessionSpeedCmPerSec > CamConfig.MinSessionSpeedCmPerSec)
 	{
 		Pose.ActiveSessionSpeedCmPerSec /= Factor;
 		Rem += 1.0;
 	}
-	if (Rem > 1e-6)
+	if (Rem > 1e-6 && Pose.ActiveSessionSpeedCmPerSec < CamConfig.MaxSessionSpeedCmPerSec)
 	{
 		Pose.ActiveSessionSpeedCmPerSec *= MurimCoreMath::Lerp(1.0, Factor, Rem);
 	}
-	else if (Rem < -1e-6)
+	else if (Rem < -1e-6 && Pose.ActiveSessionSpeedCmPerSec > CamConfig.MinSessionSpeedCmPerSec)
 	{
 		Pose.ActiveSessionSpeedCmPerSec /= MurimCoreMath::Lerp(1.0, Factor, -Rem);
 	}

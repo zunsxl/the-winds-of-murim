@@ -337,14 +337,8 @@ void AMurimPlayerController::HandleUserSettingsChanged()
 		{
 			if (!GhostCamera->IsTitleDriftMode())
 			{
-				const FMurimGhostCameraPose PrevPose = GhostCamera->GetPose();
-				GhostCamera->SnapToHome(NewBaseSpeed);
-				// Restore current camera pose while applying updated base speed immediately (AC-011).
-#if !UE_BUILD_SHIPPING
-				GhostCamera->SetCameraPoseForPlaytest(
-				    PrevPose.PositionCm.X, PrevPose.PositionCm.Y, PrevPose.PositionCm.Z,
-				    PrevPose.YawDeg, PrevPose.PitchDeg);
-#endif
+				// Apply updated base speed immediately without disturbing current camera pose (AC-011).
+				GhostCamera->SetActiveSessionSpeed(NewBaseSpeed);
 			}
 		}
 	}

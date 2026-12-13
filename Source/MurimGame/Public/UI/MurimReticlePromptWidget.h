@@ -59,4 +59,5 @@ private:
 
 	TWeakObjectPtr<AMurimGhostCamera> CachedGhostCamera;
 	FMurimDoorTargetInfo CurrentTargetInfo;
+	bool bVisualStateInitialized = false;
 };

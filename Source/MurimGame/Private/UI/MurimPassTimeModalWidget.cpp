@@ -216,17 +216,17 @@ void UMurimPassTimeModalWidget::BuildPresetsAndFooterSection(UVerticalBox* Stack
 
 void UMurimPassTimeModalWidget::BindButtonHandlers()
 {
-	if (HoursMinusBtn.Button) { HoursMinusBtn.Button->OnClicked.AddDynamic(this, &UMurimPassTimeModalWidget::HandleDecreaseHours); }
-	if (HoursPlusBtn.Button) { HoursPlusBtn.Button->OnClicked.AddDynamic(this, &UMurimPassTimeModalWidget::HandleIncreaseHours); }
-	if (UseCustomHoursBtn.Button) { UseCustomHoursBtn.Button->OnClicked.AddDynamic(this, &UMurimPassTimeModalWidget::HandleSelectCustomHours); }
-	if (NextDawnBtn.Button) { NextDawnBtn.Button->OnClicked.AddDynamic(this, &UMurimPassTimeModalWidget::HandleNextDawn); }
-	if (NextDayBtn.Button) { NextDayBtn.Button->OnClicked.AddDynamic(this, &UMurimPassTimeModalWidget::HandleNextDay); }
-	if (NextDuskBtn.Button) { NextDuskBtn.Button->OnClicked.AddDynamic(this, &UMurimPassTimeModalWidget::HandleNextDusk); }
-	if (NextNightBtn.Button) { NextNightBtn.Button->OnClicked.AddDynamic(this, &UMurimPassTimeModalWidget::HandleNextNight); }
-	if (PlusOneDayBtn.Button) { PlusOneDayBtn.Button->OnClicked.AddDynamic(this, &UMurimPassTimeModalWidget::HandlePlusOneDay); }
-	if (NextSeasonBtn.Button) { NextSeasonBtn.Button->OnClicked.AddDynamic(this, &UMurimPassTimeModalWidget::HandleNextSeason); }
-	if (ConfirmBtn.Button) { ConfirmBtn.Button->OnClicked.AddDynamic(this, &UMurimPassTimeModalWidget::ClickConfirm); }
-	if (CancelBtn.Button) { CancelBtn.Button->OnClicked.AddDynamic(this, &UMurimPassTimeModalWidget::ClickCancel); }
+	if (HoursMinusBtn.Button) { HoursMinusBtn.Button->OnClicked.AddUniqueDynamic(this, &UMurimPassTimeModalWidget::HandleDecreaseHours); }
+	if (HoursPlusBtn.Button) { HoursPlusBtn.Button->OnClicked.AddUniqueDynamic(this, &UMurimPassTimeModalWidget::HandleIncreaseHours); }
+	if (UseCustomHoursBtn.Button) { UseCustomHoursBtn.Button->OnClicked.AddUniqueDynamic(this, &UMurimPassTimeModalWidget::HandleSelectCustomHours); }
+	if (NextDawnBtn.Button) { NextDawnBtn.Button->OnClicked.AddUniqueDynamic(this, &UMurimPassTimeModalWidget::HandleNextDawn); }
+	if (NextDayBtn.Button) { NextDayBtn.Button->OnClicked.AddUniqueDynamic(this, &UMurimPassTimeModalWidget::HandleNextDay); }
+	if (NextDuskBtn.Button) { NextDuskBtn.Button->OnClicked.AddUniqueDynamic(this, &UMurimPassTimeModalWidget::HandleNextDusk); }
+	if (NextNightBtn.Button) { NextNightBtn.Button->OnClicked.AddUniqueDynamic(this, &UMurimPassTimeModalWidget::HandleNextNight); }
+	if (PlusOneDayBtn.Button) { PlusOneDayBtn.Button->OnClicked.AddUniqueDynamic(this, &UMurimPassTimeModalWidget::HandlePlusOneDay); }
+	if (NextSeasonBtn.Button) { NextSeasonBtn.Button->OnClicked.AddUniqueDynamic(this, &UMurimPassTimeModalWidget::HandleNextSeason); }
+	if (ConfirmBtn.Button) { ConfirmBtn.Button->OnClicked.AddUniqueDynamic(this, &UMurimPassTimeModalWidget::ClickConfirm); }
+	if (CancelBtn.Button) { CancelBtn.Button->OnClicked.AddUniqueDynamic(this, &UMurimPassTimeModalWidget::ClickCancel); }
 }
 
 void UMurimPassTimeModalWidget::BuildWidgetTree()
@@ -311,7 +311,25 @@ void UMurimPassTimeModalWidget::ApplyThemeStyles()
 void UMurimPassTimeModalWidget::NativeConstruct()
 {
 	Super::NativeConstruct();
+	BindButtonHandlers();
 	RefreshFromTimeWeather();
+}
+
+void UMurimPassTimeModalWidget::NativeDestruct()
+{
+	UButton* Buttons[] = {
+	    HoursMinusBtn.Button, HoursPlusBtn.Button, UseCustomHoursBtn.Button, NextDawnBtn.Button,
+	    NextDayBtn.Button,    NextDuskBtn.Button,  NextNightBtn.Button,      PlusOneDayBtn.Button,
+	    NextSeasonBtn.Button, ConfirmBtn.Button,   CancelBtn.Button,
+	};
+	for (UButton* Btn : Buttons)
+	{
+		if (Btn)
+		{
+			Btn->OnClicked.RemoveAll(this);
+		}
+	}
+	Super::NativeDestruct();
 }
 
 void UMurimPassTimeModalWidget::RefreshFromTimeWeather()

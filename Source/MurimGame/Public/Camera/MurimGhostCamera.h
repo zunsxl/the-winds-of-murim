@@ -30,6 +30,7 @@ public:
 	bool IsTitleDriftMode() const { return bTitleDriftMode; }
 
 	void SnapToHome(double SavedBaseFlightSpeedCmPerSec = 600.0);
+	void SetActiveSessionSpeed(double SpeedCmPerSec);
 	void ResetCameraMotion();
 	void RequestHomeTransition();
 	void StepCamera(float DeltaSeconds, const FMurimGhostCameraInput& Input);

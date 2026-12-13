@@ -81,6 +81,13 @@ bool FMurimConfigT10Test::RunTest(const FString& Parameters)
 	          MurimConfigValidator::ValidateDistrictsConfig(BadDistricts).bValid);
 	TestEqual(TEXT("T-CORE-10 DistrictsConfig fallback restores 6 districts"), BadDistricts.Districts.Num(), 6);
 
+	FMurimDistrictsConfig DupDistricts = FMurimDistrictsConfig::MakeCompiledDefaults();
+	DupDistricts.Districts[1].Id = DupDistricts.Districts[0].Id;
+	TestFalse(TEXT("T-CORE-10 DistrictsConfig duplicate district id rejected"),
+	          MurimConfigValidator::ValidateDistrictsConfig(DupDistricts).bValid);
+	TestEqual(TEXT("T-CORE-10 Duplicate id fallback restores D2_CanalMarket"),
+	          DupDistricts.Districts[1].Id, EMurimDistrictId::D2_CanalMarket);
+
 	FMurimDoorConfig BadDoors;
 	BadDoors.Variants[0].ClearWidthCm = 120.0; // Below 160 cm minimum
 	TestFalse(TEXT("T-CORE-10 DoorConfig < 160 cm clear width rejected"),

@@ -26,13 +26,21 @@ void UMurimDoorRegistrySubsystem::UnregisterDoor(AMurimDoorActor* Door)
 void UMurimDoorRegistrySubsystem::StepAllDoors(float DeltaSeconds, bool bPaused, AMurimGhostCamera* ActiveCamera,
                                                double DoorNudgeMarginCm)
 {
-	RegisteredDoors.RemoveAll([](const TWeakObjectPtr<AMurimDoorActor>& Ptr) { return !Ptr.IsValid(); });
+	bool bHasStale = false;
 	for (const TWeakObjectPtr<AMurimDoorActor>& Ptr : RegisteredDoors)
 	{
 		if (AMurimDoorActor* Door = Ptr.Get())
 		{
 			Door->StepDoor(DeltaSeconds, bPaused, ActiveCamera, DoorNudgeMarginCm);
 		}
+		else
+		{
+			bHasStale = true;
+		}
+	}
+	if (bHasStale)
+	{
+		RegisteredDoors.RemoveAll([](const TWeakObjectPtr<AMurimDoorActor>& Ptr) { return !Ptr.IsValid(); });
 	}
 }
 

@@ -92,6 +92,11 @@ void AMurimGhostCamera::SnapToHome(double SavedBaseFlightSpeedCmPerSec)
 	RefreshDoorInteractTarget();
 }
 
+void AMurimGhostCamera::SetActiveSessionSpeed(double SpeedCmPerSec)
+{
+	CameraModel.SetActiveSessionSpeed(SpeedCmPerSec);
+}
+
 void AMurimGhostCamera::ResetCameraMotion()
 {
 	CameraModel.ResetMotion();
@@ -257,11 +262,9 @@ bool AMurimGhostCamera::NudgeClearOfClosingDoor(const FVector& PreferredNormalCm
 	}
 
 	const FVector StartPos = GetActorLocation();
-	const FVector Candidates[4] = {
-	    PreferredNormalCm.GetSafeNormal() * DistanceCm,
-	    -PreferredNormalCm.GetSafeNormal() * DistanceCm,
-	    LateralTangentCm.GetSafeNormal() * DistanceCm,
-	    -LateralTangentCm.GetSafeNormal() * DistanceCm};
+	const FVector NormDir = PreferredNormalCm.GetSafeNormal() * DistanceCm;
+	const FVector LatDir = LateralTangentCm.GetSafeNormal() * DistanceCm;
+	const FVector Candidates[4] = {NormDir, -NormDir, LatDir, -LatDir};
 
 	UWorld* World = GetWorld();
 	const float RadiusCm = static_cast<float>(CameraModel.GetCameraConfig().CollisionSphereRadiusCm);

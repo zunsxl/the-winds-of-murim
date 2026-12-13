@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "MurimCoreTypes.h"
 #include "UI/MurimBaseWidget.h"
 #include "UI/MurimUITypes.h"
 #include "MurimCompassWidget.generated.h"
@@ -73,5 +74,7 @@ private:
 	float HeadingFromNorthDeg = 0.0f;
 	float CurrentStripTranslationPx = 0.0f;
 	bool bSyncedOnce = false;
+	bool bDistrictLabelSynced = false;
+	EMurimDistrictId LastPolledDistrictId = EMurimDistrictId::Count;
 	FString CachedDistrictName = TEXT("Twin-Ford Wharves & Timber Docks");
 };

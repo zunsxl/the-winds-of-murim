@@ -146,13 +146,16 @@ private:
 	void RegisterConsoleCommands();
 	void UnregisterConsoleCommands();
 	void AdvanceScript(float DeltaTime);
+	bool AdvancePrecipitationSettleOrMotionPair();
 	void RecordPerfSample(float DeltaTime);
 	void ExecuteCurrentStep();
 	bool ShouldWaitBeforeStep(const FMurimPlaytestStep& Step);
 	bool ConsumeWaitStep(const FMurimPlaytestStep& Step);
+	void UpdateCursorPreviewTracking(const FString& Op);
 	bool DispatchStep(const FMurimPlaytestStep& Step);
 	bool DispatchSessionStep(const FMurimPlaytestStep& Step, AMurimGameMode* GM);
 	bool DispatchClockStep(const FMurimPlaytestStep& Step, UMurimTimeWeatherSubsystem* TW);
+	void HandleForceWeatherStep(const FMurimPlaytestStep& Step, UMurimTimeWeatherSubsystem* TW);
 	bool DispatchCameraStep(const FMurimPlaytestStep& Step, AMurimGhostCamera* GhostCamera);
 	bool DispatchInputStep(const FMurimPlaytestStep& Step, AMurimPlayerController* PC);
 	bool DispatchGlobalSettingsInputStep(const FMurimPlaytestStep& Step);
@@ -160,6 +163,7 @@ private:
 	bool DispatchAssertStep(const FMurimPlaytestStep& Step, AMurimGameMode* GM, AMurimGhostCamera* GhostCamera, UMurimTimeWeatherSubsystem* TW);
 	bool DispatchVfxAssertStep(const FMurimPlaytestStep& Step, const UMurimTimeWeatherSubsystem* TW);
 	bool DispatchArtifactStep(const FMurimPlaytestStep& Step);
+	void TryCaptureCompanionPassTimeState(const FString& OutPath);
 	bool TriggerCaptureToPath(const FString& OutPath, const FString& FailureTag);
 	bool HandleCaptureMotionPair(const FMurimPlaytestStep& Step, const FString& OutDir, const FString& SafeName);
 	void HandleSampleTelemetry(const FMurimPlaytestStep& Step);
