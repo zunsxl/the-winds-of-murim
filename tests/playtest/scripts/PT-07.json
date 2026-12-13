@@ -2,23 +2,174 @@
   "schemaVersion": 1,
   "id": "PT-07",
   "kind": "Assert",
-  "releaseChecks": ["AC-010", "AC-011", "EC-8"],
-  "resolution": [1920, 1080],
-  "evidence": ["PT-07-assert.json"],
+  "releaseChecks": [
+    "F-04",
+    "CE-9",
+    "CE-10",
+    "CE-12",
+    "EC-10",
+    "EC-12",
+    "AC-015",
+    "AC-016",
+    "ART-024",
+    "ART-029"
+  ],
+  "resolution": [
+    1920,
+    1080
+  ],
+  "evidence": [
+    "PT-07-assert.json"
+  ],
   "steps": [
-    {"op": "start_session"},
-    {"op": "set_speed", "speed": 2},
-    {"op": "toggle_pause"},
-    {"op": "assert_state", "target": "paused", "flag": true},
-    {"op": "inject_key", "forward": 1, "right": 0, "yawAxis": 0, "pitchAxis": 0, "flag": true},
-    {"op": "wait_seconds", "durationSec": 0.5},
-    {"op": "inject_key", "forward": 0, "right": 0, "yawAxis": 0, "pitchAxis": 0, "flag": false},
-    {"op": "toggle_pause"},
-    {"op": "assert_state", "target": "paused", "flag": false},
-    {"op": "set_speed", "speed": 0},
-    {"op": "set_speed", "speed": 3},
-    {"op": "assert_state", "target": "paused", "flag": false},
-    {"op": "sample_telemetry", "target": "PT-07", "output": "PT-07-assert.json"},
-    {"op": "quit_app"}
+    {
+      "op": "start_session"
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -12920.0,
+      "y": 10500.0,
+      "z": 325.0,
+      "yaw": 0.0,
+      "pitch": -2.0
+    },
+    {
+      "op": "wait_frames",
+      "frames": 6
+    },
+    {
+      "op": "interact_door"
+    },
+    {
+      "op": "wait_seconds",
+      "durationSec": 0.7
+    },
+    {
+      "op": "assert_state",
+      "target": "door_open",
+      "output": "LM_BlackMarketDen_Door_01",
+      "flag": true
+    },
+    {
+      "op": "ui_open_pass_time"
+    },
+    {
+      "op": "assert_state",
+      "target": "paused",
+      "flag": true
+    },
+    {
+      "op": "ui_click",
+      "target": "pass_time_cancel"
+    },
+    {
+      "op": "assert_state",
+      "target": "paused",
+      "flag": false
+    },
+    {
+      "op": "ui_open_pass_time"
+    },
+    {
+      "op": "ui_select_pass_time",
+      "target": "PlusSixHours"
+    },
+    {
+      "op": "ui_click",
+      "target": "pass_time_confirm"
+    },
+    {
+      "op": "wait_seconds",
+      "durationSec": 0.7
+    },
+    {
+      "op": "ui_open_pass_time"
+    },
+    {
+      "op": "ui_select_pass_time",
+      "target": "NextDusk"
+    },
+    {
+      "op": "ui_click",
+      "target": "pass_time_confirm"
+    },
+    {
+      "op": "wait_seconds",
+      "durationSec": 0.7
+    },
+    {
+      "op": "ui_open_pass_time"
+    },
+    {
+      "op": "ui_select_pass_time",
+      "target": "NextNight"
+    },
+    {
+      "op": "ui_click",
+      "target": "pass_time_confirm"
+    },
+    {
+      "op": "wait_seconds",
+      "durationSec": 0.7
+    },
+    {
+      "op": "ui_open_pass_time"
+    },
+    {
+      "op": "ui_select_pass_time",
+      "target": "NextDawn"
+    },
+    {
+      "op": "ui_click",
+      "target": "pass_time_confirm"
+    },
+    {
+      "op": "wait_seconds",
+      "durationSec": 0.7
+    },
+    {
+      "op": "ui_open_pass_time"
+    },
+    {
+      "op": "ui_select_pass_time",
+      "target": "NextDay"
+    },
+    {
+      "op": "ui_click",
+      "target": "pass_time_confirm"
+    },
+    {
+      "op": "wait_seconds",
+      "durationSec": 0.7
+    },
+    {
+      "op": "ui_open_pass_time"
+    },
+    {
+      "op": "ui_select_pass_time",
+      "target": "NextSeason"
+    },
+    {
+      "op": "ui_click",
+      "target": "pass_time_confirm"
+    },
+    {
+      "op": "wait_seconds",
+      "durationSec": 0.7
+    },
+    {
+      "op": "assert_state",
+      "target": "door_open",
+      "output": "LM_BlackMarketDen_Door_01",
+      "flag": true
+    },
+    {
+      "op": "sample_telemetry",
+      "target": "PT-07",
+      "output": "PT-07-assert.json"
+    },
+    {
+      "op": "quit_app"
+    }
   ]
 }
