@@ -24,7 +24,6 @@ void FMurimClockModel::ResetToSessionStart()
 	TickAccumulator = 0.0;
 	SubTickAlpha = 0.0;
 	bPaused = false;
-	LastActiveSpeed = EMurimClockSpeed::Normal;
 }
 
 void FMurimClockModel::ConfigureForTitleScreen()
@@ -42,19 +41,95 @@ uint64 FMurimClockModel::Step(double DeltaSeconds)
 	}
 
 	const double ClampedDt = MurimCoreMath::Clamp(DeltaSeconds, 0.0, Config.MaxDeltaSeconds);
-	const int32 Mult = GetSpeedMultiplier();
-	TickAccumulator += ClampedDt * static_cast<double>(Mult);
+	TickAccumulator += ClampedDt;
 
+	constexpr double AccumulatorEpsilon = 1e-12;
 	uint64 TicksAdvanced = 0;
-	while (TickAccumulator >= Config.BaseTickSeconds)
+	while (TickAccumulator + AccumulatorEpsilon >= Config.BaseTickSeconds)
 	{
-		TickAccumulator -= Config.BaseTickSeconds;
+		TickAccumulator = FMath::Max(0.0, TickAccumulator - Config.BaseTickSeconds);
 		AdvanceOneTick();
 		++TicksAdvanced;
 	}
 
 	SubTickAlpha = MurimCoreMath::Clamp(TickAccumulator / Config.BaseTickSeconds, 0.0, 0.999999);
 	return TicksAdvanced;
+}
+
+uint64 FMurimClockModel::ComputePassTimeDeltaTicks(EMurimPassTimePreset Preset, int32 CustomHours) const
+{
+	const int32 DayTicks = Config.TicksPerGameDay;
+	auto ForwardToTick = [DayTicks](int32 CurTick, int32 TargetTick) -> uint64
+	{
+		if (TargetTick > CurTick)
+		{
+			return static_cast<uint64>(TargetTick - CurTick);
+		}
+		return static_cast<uint64>(DayTicks - CurTick + TargetTick);
+	};
+
+	switch (Preset)
+	{
+		case EMurimPassTimePreset::CustomHours:
+		{
+			const int32 ClampedHours = CustomHours < 1 ? 1 : (CustomHours > 24 ? 24 : CustomHours);
+			return static_cast<uint64>(ClampedHours) * static_cast<uint64>(Config.TicksPerGameHour);
+		}
+		case EMurimPassTimePreset::NextDawn:
+			return ForwardToTick(TickInDay, Config.DawnStartTick);
+		case EMurimPassTimePreset::NextDay:
+			return ForwardToTick(TickInDay, Config.DayStartTick);
+		case EMurimPassTimePreset::NextDusk:
+			return ForwardToTick(TickInDay, Config.DuskStartTick);
+		case EMurimPassTimePreset::NextNight:
+			return ForwardToTick(TickInDay, Config.NightStartTick);
+		case EMurimPassTimePreset::PlusOneDay:
+			return static_cast<uint64>(DayTicks);
+		case EMurimPassTimePreset::NextSeason:
+		{
+			const uint64 RemainingToday = static_cast<uint64>(DayTicks - TickInDay);
+			const uint64 RemainingFullDays = static_cast<uint64>(Config.DaysPerSeason - DayOfSeason);
+			return RemainingToday + RemainingFullDays * static_cast<uint64>(DayTicks) +
+			       static_cast<uint64>(Config.InitialTickInDay);
+		}
+		default:
+			return static_cast<uint64>(Config.TicksPerGameHour);
+	}
+}
+
+void FMurimClockModel::AdvanceByTicks(uint64 DeltaTicks)
+{
+	if (DeltaTicks == 0)
+	{
+		return;
+	}
+
+	TotalTicks += DeltaTicks;
+
+	const uint64 DayTicks = static_cast<uint64>(Config.TicksPerGameDay);
+	const uint64 CombinedTicksInDay = static_cast<uint64>(TickInDay) + DeltaTicks;
+	TickInDay = static_cast<int32>(CombinedTicksInDay % DayTicks);
+	const uint64 DaysAdvanced = CombinedTicksInDay / DayTicks;
+
+	if (DaysAdvanced > 0)
+	{
+		const uint64 ZeroBasedDay = static_cast<uint64>(DayOfSeason - 1) + DaysAdvanced;
+		const uint64 DaysPerSeasonU = static_cast<uint64>(Config.DaysPerSeason);
+		DayOfSeason = static_cast<int32>(ZeroBasedDay % DaysPerSeasonU) + 1;
+		const uint64 SeasonsAdvanced = ZeroBasedDay / DaysPerSeasonU;
+
+		if (SeasonsAdvanced > 0)
+		{
+			const uint64 ZeroBasedSeason = static_cast<uint64>(static_cast<uint8>(Season)) + SeasonsAdvanced;
+			const uint64 SeasonsPerYearU = static_cast<uint64>(Config.SeasonsPerYear);
+			Season = static_cast<EMurimSeason>(static_cast<uint8>(ZeroBasedSeason % SeasonsPerYearU));
+			const uint64 YearsAdvanced = ZeroBasedSeason / SeasonsPerYearU;
+			Year += static_cast<int32>(YearsAdvanced);
+		}
+	}
+
+	TickAccumulator = 0.0;
+	SubTickAlpha = 0.0;
 }
 
 void FMurimClockModel::SetPaused(bool bInPaused)
@@ -65,36 +140,6 @@ void FMurimClockModel::SetPaused(bool bInPaused)
 void FMurimClockModel::TogglePause()
 {
 	bPaused = !bPaused;
-}
-
-void FMurimClockModel::SetSpeed(EMurimClockSpeed NewSpeed)
-{
-	if (NewSpeed == EMurimClockSpeed::Paused)
-	{
-		bPaused = true;
-		return;
-	}
-	LastActiveSpeed = NewSpeed;
-	bPaused = false;
-}
-
-int32 FMurimClockModel::GetSpeedMultiplier() const
-{
-	if (bPaused)
-	{
-		return 0;
-	}
-	switch (LastActiveSpeed)
-	{
-		case EMurimClockSpeed::Normal:
-			return Config.NormalMultiplier;
-		case EMurimClockSpeed::Fast:
-			return Config.FastMultiplier;
-		case EMurimClockSpeed::Fastest:
-			return Config.FastestMultiplier;
-		default:
-			return 0;
-	}
 }
 
 double FMurimClockModel::GetNormalizedTimeOfDay() const

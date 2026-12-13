@@ -2,7 +2,9 @@
 #include "Algo/Sort.h"
 #include "Async/TaskGraphInterfaces.h"
 #include "Blueprint/WidgetTree.h"
-#include "Camera/MurimCameraRig.h"
+#include "Camera/MurimGhostCamera.h"
+#include "World/MurimDoorActor.h"
+#include "World/MurimDoorRegistrySubsystem.h"
 #include "Camera/MurimPlayerController.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Components/SceneCaptureComponent2D.h"
@@ -265,11 +267,6 @@ EMurimWeatherState IntToWeather(int32 Idx)
 	return static_cast<EMurimWeatherState>(FMath::Clamp(Idx, 0, 3));
 }
 
-EMurimClockSpeed IntToSpeed(int32 Idx)
-{
-	return static_cast<EMurimClockSpeed>(FMath::Clamp(Idx, 0, 3));
-}
-
 struct FMurimTextureMemSnapshot
 {
 	double TotalTextureMiB = 0.0;
@@ -305,6 +302,7 @@ const TCHAR* GraphicsPresetToString(EMurimGraphicsQualityPreset Preset)
 {
 	switch (Preset)
 	{
+		case EMurimGraphicsQualityPreset::Low: return TEXT("Low");
 		case EMurimGraphicsQualityPreset::Medium: return TEXT("Medium");
 		case EMurimGraphicsQualityPreset::High: return TEXT("High");
 		case EMurimGraphicsQualityPreset::Epic: return TEXT("Epic");
@@ -409,10 +407,10 @@ double QueryCurrentThreadCpuSeconds()
 void ParseV014StepFields(const FJsonObject& Obj, FMurimPlaytestStep& OutStep)
 {
 	double TmpNum = 0.0;
-	if (Obj.TryGetNumberField(TEXT("smoothing"), TmpNum))
+	if (Obj.TryGetNumberField(TEXT("flightSpeed"), TmpNum))
 	{
-		OutStep.Smoothing = static_cast<float>(TmpNum);
-		OutStep.bHasSmoothing = true;
+		OutStep.FlightSpeedCmPerSec = static_cast<float>(TmpNum);
+		OutStep.bHasFlightSpeed = true;
 	}
 	if (Obj.TryGetNumberField(TEXT("renderScale"), TmpNum))
 	{
@@ -424,19 +422,16 @@ void ParseV014StepFields(const FJsonObject& Obj, FMurimPlaytestStep& OutStep)
 		OutStep.Sharpness = static_cast<float>(TmpNum);
 		OutStep.bHasSharpness = true;
 	}
-	OutStep.bHasZoomToCursor = Obj.TryGetBoolField(TEXT("zoomToCursor"), OutStep.bZoomToCursor);
-	OutStep.bHasAutoPitch = Obj.TryGetBoolField(TEXT("autoPitch"), OutStep.bAutoPitch);
-	OutStep.bHasInvertOrbit = Obj.TryGetBoolField(TEXT("invertOrbit"), OutStep.bInvertOrbit);
-	OutStep.bHasInvertTilt = Obj.TryGetBoolField(TEXT("invertTilt"), OutStep.bInvertTilt);
-	Obj.TryGetNumberField(TEXT("bookmark"), OutStep.BookmarkSlot);
+	OutStep.bHasInvertLookY = Obj.TryGetBoolField(TEXT("invertLookY"), OutStep.bInvertLookY);
+	Obj.TryGetNumberField(TEXT("customHours"), OutStep.CustomHours);
 	Obj.TryGetBoolField(TEXT("alt"), OutStep.bAlt);
 	Obj.TryGetBoolField(TEXT("ctrl"), OutStep.bCtrl);
-	Obj.TryGetBoolField(TEXT("doubleClick"), OutStep.bDoubleClick);
 	Obj.TryGetStringField(TEXT("upscaler"), OutStep.Upscaler);
 }
 
 bool TryParsePresetName(const FString& Raw, EMurimGraphicsQualityPreset& OutPreset)
 {
+	if (Raw.Equals(TEXT("Low"), ESearchCase::IgnoreCase)) { OutPreset = EMurimGraphicsQualityPreset::Low; return true; }
 	if (Raw.Equals(TEXT("Medium"), ESearchCase::IgnoreCase)) { OutPreset = EMurimGraphicsQualityPreset::Medium; return true; }
 	if (Raw.Equals(TEXT("High"), ESearchCase::IgnoreCase)) { OutPreset = EMurimGraphicsQualityPreset::High; return true; }
 	if (Raw.Equals(TEXT("Epic"), ESearchCase::IgnoreCase)) { OutPreset = EMurimGraphicsQualityPreset::Epic; return true; }
@@ -491,13 +486,9 @@ void ApplyCameraSettingsStep(const FMurimPlaytestStep& Step)
 		return;
 	}
 	FMurimCameraUserSettings Next = Settings->GetCameraUserSettings();
-	Next.bScreenEdgePanning = Step.bFlag;
-	Next.CameraSensitivity = Step.Sensitivity;
-	if (Step.bHasZoomToCursor) { Next.bZoomToCursor = Step.bZoomToCursor; }
-	if (Step.bHasAutoPitch) { Next.bAutoPitchOnZoom = Step.bAutoPitch; }
-	if (Step.bHasInvertOrbit) { Next.bInvertOrbitYaw = Step.bInvertOrbit; }
-	if (Step.bHasInvertTilt) { Next.bInvertPitchTilt = Step.bInvertTilt; }
-	if (Step.bHasSmoothing) { Next.CameraSmoothing = Step.Smoothing; }
+	Next.MouseLookSensitivity = Step.Sensitivity;
+	if (Step.bHasInvertLookY) { Next.bInvertLookY = Step.bInvertLookY; }
+	if (Step.bHasFlightSpeed) { Next.BaseFlightSpeedCmPerSec = Step.FlightSpeedCmPerSec; }
 	Settings->SetCameraUserSettings(Next);
 }
 
@@ -545,8 +536,9 @@ void AppendGraphicsAndCameraTelemetry(FJsonObject& Root)
 		Root.SetNumberField(TEXT("upscalerMode"), static_cast<int32>(Settings->GetUpscalerMode()));
 		Root.SetNumberField(TEXT("renderScalePct"), Settings->GetRenderScalePct());
 		Root.SetNumberField(TEXT("upscalerSharpness"), Settings->GetUpscalerSharpness());
-		Root.SetNumberField(TEXT("cameraSensitivity"), Settings->GetCameraSensitivity());
-		Root.SetNumberField(TEXT("cameraSmoothing"), Settings->GetCameraSmoothing());
+		Root.SetNumberField(TEXT("mouseLookSensitivity"), Settings->GetMouseLookSensitivity());
+		Root.SetBoolField(TEXT("invertLookY"), Settings->IsInvertLookYEnabled());
+		Root.SetNumberField(TEXT("baseFlightSpeedCmPerSec"), Settings->GetBaseFlightSpeedCmPerSec());
 	}
 }
 
@@ -569,13 +561,12 @@ bool ParseStepObject(const FJsonObject& Obj, FMurimPlaytestStep& OutStep)
 	Obj.TryGetBoolField(TEXT("flag"), OutStep.bFlag);
 	Obj.TryGetNumberField(TEXT("x"), OutStep.X);
 	Obj.TryGetNumberField(TEXT("y"), OutStep.Y);
+	Obj.TryGetNumberField(TEXT("z"), OutStep.Z);
 	Obj.TryGetNumberField(TEXT("yaw"), OutStep.YawDeg);
-	Obj.TryGetNumberField(TEXT("armLength"), OutStep.ArmLengthCm);
-	Obj.TryGetNumberField(TEXT("pitchOffset"), OutStep.PitchOffsetDeg);
+	Obj.TryGetNumberField(TEXT("pitch"), OutStep.PitchDeg);
 	Obj.TryGetNumberField(TEXT("forward"), OutStep.Forward);
 	Obj.TryGetNumberField(TEXT("right"), OutStep.Right);
-	Obj.TryGetNumberField(TEXT("yawAxis"), OutStep.YawAxis);
-	Obj.TryGetNumberField(TEXT("pitchAxis"), OutStep.PitchAxis);
+	Obj.TryGetNumberField(TEXT("up"), OutStep.Up);
 	double TmpNum = 0.0;
 	if (Obj.TryGetNumberField(TEXT("wheel"), TmpNum)) { OutStep.WheelNotches = static_cast<float>(TmpNum); }
 	if (Obj.TryGetNumberField(TEXT("sensitivity"), TmpNum)) { OutStep.Sensitivity = static_cast<float>(TmpNum); }
@@ -659,7 +650,7 @@ struct FScopedGrassCvarBoost
 	}
 };
 
-void FlushLandscapeGrassAtCamera(UWorld* World, const AMurimPlayerController* PC, const AMurimCameraRig* Rig,
+void FlushLandscapeGrassAtCamera(UWorld* World, const AMurimPlayerController* PC, const AMurimGhostCamera* GhostCamera,
                                  bool bIsTeleport)
 {
 	if (!World || !World->IsGameWorld() || !FApp::CanEverRender())
@@ -673,9 +664,10 @@ void FlushLandscapeGrassAtCamera(UWorld* World, const AMurimPlayerController* PC
 		CameraLoc = PC->PlayerCameraManager->GetCameraLocation();
 		bHasCamera = true;
 	}
-	else if (Rig)
+	else if (GhostCamera)
 	{
-		CameraLoc = Rig->GetEyeWorldLocation();
+		const FMurimVec3& Pos = GhostCamera->GetPose().PositionCm;
+		CameraLoc = FVector(Pos.X, Pos.Y, Pos.Z);
 		bHasCamera = true;
 	}
 	if (!bHasCamera)
@@ -1013,9 +1005,9 @@ void UMurimPlaytestHookSubsystem::ResetSessionForNextBatchScript()
 	{
 		GM->ReturnToTitle();
 	}
-	if (AMurimCameraRig* Rig = ResolveCameraRig())
+	if (AMurimGhostCamera* GhostCamera = ResolveGhostCamera())
 	{
-		Rig->ResetCameraMotion();
+		GhostCamera->ResetCameraMotion();
 	}
 	if (bHasForcedSeed)
 	{
@@ -1251,7 +1243,7 @@ bool UMurimPlaytestHookSubsystem::DispatchStep(const FMurimPlaytestStep& Step)
 {
 	AMurimGameMode* GM = ResolveGameMode();
 	AMurimPlayerController* PC = ResolvePlayerController();
-	AMurimCameraRig* Rig = ResolveCameraRig();
+	AMurimGhostCamera* GhostCamera = ResolveGhostCamera();
 	UMurimTimeWeatherSubsystem* TW = ResolveTimeWeather();
 
 	if (Step.Op == TEXT("assert_ui"))
@@ -1268,11 +1260,11 @@ bool UMurimPlaytestHookSubsystem::DispatchStep(const FMurimPlaytestStep& Step)
 	{
 		return true;
 	}
-	if (DispatchCameraStep(Step, Rig) || DispatchInputStep(Step, PC))
+	if (DispatchCameraStep(Step, GhostCamera) || DispatchInputStep(Step, PC))
 	{
 		return true;
 	}
-	if (DispatchAssertStep(Step, GM, Rig, TW))
+	if (DispatchAssertStep(Step, GM, GhostCamera, TW))
 	{
 		return true;
 	}
@@ -1349,7 +1341,6 @@ bool UMurimPlaytestHookSubsystem::DispatchClockStep(const FMurimPlaytestStep& St
 	{
 		SeedDeterministicCaptureRng();
 		TW->ForceClockState(Step.Year, IntToSeason(Step.Season), Step.Day, Step.TickInDay);
-		TW->SetSpeed(IntToSpeed(Step.Speed));
 		TW->SetPaused(Step.bFlag);
 		FramesSinceVisualOverride = 0;
 		return true;
@@ -1367,41 +1358,32 @@ bool UMurimPlaytestHookSubsystem::DispatchClockStep(const FMurimPlaytestStep& St
 		FramesSinceVisualOverride = 0;
 		return true;
 	}
+	if (Step.Op == TEXT("pass_time"))
+	{
+		SeedDeterministicCaptureRng();
+		const EMurimPassTimePreset Preset =
+		    static_cast<EMurimPassTimePreset>(FMath::Clamp(Step.Speed, 0, static_cast<int32>(EMurimPassTimePreset::NextSeason)));
+		TW->ExecutePassTime(Preset, FMath::Clamp(Step.CustomHours, 1, 24));
+		FramesSinceVisualOverride = 0;
+		return true;
+	}
 	if (Step.Op == TEXT("toggle_pause"))
 	{
 		TW->TogglePause();
 		return true;
 	}
-	if (Step.Op == TEXT("set_speed"))
-	{
-		TW->SetSpeed(IntToSpeed(Step.Speed));
-		return true;
-	}
 	return false;
 }
 
-bool UMurimPlaytestHookSubsystem::DispatchCameraStep(const FMurimPlaytestStep& Step, AMurimCameraRig* Rig)
+bool UMurimPlaytestHookSubsystem::DispatchCameraStep(const FMurimPlaytestStep& Step, AMurimGhostCamera* GhostCamera)
 {
-	if (!Rig)
+	if (!GhostCamera)
 	{
 		return false;
 	}
 	if (Step.Op == TEXT("set_camera_pose"))
 	{
-		Rig->SetCameraPoseForPlaytest(Step.X, Step.Y, Step.YawDeg, Step.ArmLengthCm, Step.PitchOffsetDeg);
-		// Drain residual terrain-follow / zoom-damping lag immediately so teleports settle before capture.
-		const FMurimCameraInput ZeroInput;
-		for (int32 Iter = 0; Iter < 48; ++Iter)
-		{
-			const double PrevZ = Rig->GetPose().FocusZCm;
-			const double PrevArm = Rig->GetPose().ArmLengthCm;
-			Rig->StepCamera(0.10f, ZeroInput);
-			if (FMath::Abs(Rig->GetPose().FocusZCm - PrevZ) < 0.05 &&
-			    FMath::Abs(Rig->GetPose().ArmLengthCm - PrevArm) < 0.05)
-			{
-				break;
-			}
-		}
+		GhostCamera->SetCameraPoseForPlaytest(Step.X, Step.Y, Step.Z, Step.YawDeg, Step.PitchDeg);
 		AMurimPlayerController* PC = ResolvePlayerController();
 		if (PC)
 		{
@@ -1411,20 +1393,14 @@ bool UMurimPlaytestHookSubsystem::DispatchCameraStep(const FMurimPlaytestStep& S
 				CamMgr->SetGameCameraCutThisFrame();
 			}
 		}
-		FlushLandscapeGrassAtCamera(GetWorld(), PC, Rig, true);
+		FlushLandscapeGrassAtCamera(GetWorld(), PC, GhostCamera, true);
 		RemainingWaitFrames = FMath::Max(RemainingWaitFrames, 12);
 		FramesSinceVisualOverride = 0;
 		return true;
 	}
 	if (Step.Op == TEXT("home_reset"))
 	{
-		Rig->RequestHomeTransition();
-		FramesSinceVisualOverride = 0;
-		return true;
-	}
-	if (Step.Op == TEXT("compass_north"))
-	{
-		Rig->RequestNorthReset();
+		GhostCamera->RequestHomeTransition();
 		FramesSinceVisualOverride = 0;
 		return true;
 	}
@@ -1513,29 +1489,11 @@ bool UMurimPlaytestHookSubsystem::DispatchGlobalSettingsInputStep(const FMurimPl
 bool UMurimPlaytestHookSubsystem::DispatchControllerInputStep(const FMurimPlaytestStep& Step, AMurimPlayerController* PC)
 {
 	if (!PC) { return false; }
-	if (Step.Op == TEXT("inject_key")) { PC->InjectSyntheticKeyAxis(Step.Forward, Step.Right, Step.YawAxis, Step.PitchAxis, Step.bFlag); return true; }
-	if (Step.Op == TEXT("inject_wheel")) { PC->InjectSyntheticWheelNotches(Step.WheelNotches, Step.bCtrl, nullptr); return true; }
-	if (Step.Op == TEXT("inject_cursor_wheel"))
-	{
-		const FVector2D CursorPx(Step.X, Step.Y);
-		PC->InjectSyntheticWheelNotches(Step.WheelNotches, Step.bCtrl, (Step.X > 0.0 || Step.Y > 0.0) ? &CursorPx : nullptr);
-		return true;
-	}
-	if (Step.Op == TEXT("inject_mouse_drag")) { PC->InjectSyntheticMouseDrag(Step.Speed == 1, Step.Speed == 2, FVector2D(Step.X, Step.Y), Step.bAlt); return true; }
-	if (Step.Op == TEXT("double_click_ground"))
-	{
-		int32 ViewW = 1920, ViewH = 1080;
-		PC->GetViewportSize(ViewW, ViewH);
-		const FVector2D ScreenPos((Step.X > 0.0 || Step.Y > 0.0) ? FVector2D(Step.X, Step.Y) : FVector2D(ViewW * 0.5, ViewH * 0.5));
-		PC->TriggerDoubleClickGroundAtScreenPos(ScreenPos);
-		return true;
-	}
-	if (Step.Op == TEXT("camera_bookmark"))
-	{
-		if (Step.bCtrl) { PC->SaveBookmark(Step.BookmarkSlot); } else { PC->RecallBookmark(Step.BookmarkSlot); }
-		return true;
-	}
-	if (Step.Op == TEXT("set_pointer_over_hud")) { PC->SetPointerOverHud(Step.bFlag); return true; }
+	if (Step.Op == TEXT("inject_key")) { PC->InjectSyntheticKeyAxis(Step.Forward, Step.Right, Step.Up, Step.bFlag, Step.bAlt); return true; }
+	if (Step.Op == TEXT("inject_look")) { PC->InjectSyntheticMouseLook(FVector2D(Step.X, Step.Y)); return true; }
+	if (Step.Op == TEXT("inject_wheel")) { PC->InjectSyntheticWheelSteps(Step.WheelNotches); return true; }
+	if (Step.Op == TEXT("interact_door")) { PC->TriggerInteractDoor(); return true; }
+	if (Step.Op == TEXT("return_home")) { PC->TriggerReturnHome(); return true; }
 	if (Step.Op == TEXT("simulate_focus")) { PC->SimulateApplicationFocusChanged(Step.bFlag); return true; }
 	return false;
 }
@@ -1547,12 +1505,26 @@ bool UMurimPlaytestHookSubsystem::DispatchInputStep(const FMurimPlaytestStep& St
 
 namespace
 {
-bool TryEvaluateScalarRangeAssert(const FMurimPlaytestStep& Step, const AMurimCameraRig* Rig,
+bool TryEvaluateScalarRangeAssert(const FMurimPlaytestStep& Step, const AMurimGhostCamera* GhostCamera,
                                   const UMurimTimeWeatherSubsystem* TW, bool& OutPass, FString& OutDetail)
 {
-	if (Step.Target == TEXT("bounds_x") && Rig)
+	if (Step.Target == TEXT("bounds_x") && GhostCamera)
 	{
-		const double Value = Rig->GetPose().FocusXCm;
+		const double Value = GhostCamera->GetPose().PositionCm.X;
+		OutPass = (Value >= Step.MinDelta && Value <= Step.MaxDelta);
+		OutDetail = FString::Printf(TEXT("%s=%.4f"), *Step.Target, Value);
+		return true;
+	}
+	if (Step.Target == TEXT("bounds_y") && GhostCamera)
+	{
+		const double Value = GhostCamera->GetPose().PositionCm.Y;
+		OutPass = (Value >= Step.MinDelta && Value <= Step.MaxDelta);
+		OutDetail = FString::Printf(TEXT("%s=%.4f"), *Step.Target, Value);
+		return true;
+	}
+	if ((Step.Target == TEXT("bounds_z") || Step.Target == TEXT("pos_z")) && GhostCamera)
+	{
+		const double Value = GhostCamera->GetPose().PositionCm.Z;
 		OutPass = (Value >= Step.MinDelta && Value <= Step.MaxDelta);
 		OutDetail = FString::Printf(TEXT("%s=%.4f"), *Step.Target, Value);
 		return true;
@@ -1574,6 +1546,7 @@ bool TryEvaluateScalarRangeAssert(const FMurimPlaytestStep& Step, const AMurimCa
 	    {TEXT("frost_level"), Env.FrostLevel},
 	    {TEXT("morning_mist_weight"), Env.MorningMistWeight},
 	    {TEXT("sunbeam_intensity"), Env.SunbeamIntensity},
+	    {TEXT("urban_light_weight"), Env.UrbanLightWeight},
 	};
 	for (const FScalarTarget& Entry : Targets)
 	{
@@ -1586,10 +1559,75 @@ bool TryEvaluateScalarRangeAssert(const FMurimPlaytestStep& Step, const AMurimCa
 	}
 	return false;
 }
+
+struct FPlaytestRuntimeAssertContext
+{
+	AMurimGameMode* GM = nullptr;
+	AMurimGhostCamera* GhostCamera = nullptr;
+	UMurimTimeWeatherSubsystem* TW = nullptr;
+	UWorld* World = nullptr;
+};
+
+bool TryEvaluateDoorAndLightAssert(const FMurimPlaytestStep& Step, const FPlaytestRuntimeAssertContext& Ctx,
+                                   bool& OutPass, FString& OutDetail)
+{
+	if (Step.Target == TEXT("door_open"))
+	{
+		UMurimDoorRegistrySubsystem* Registry =
+		    Ctx.World ? Ctx.World->GetSubsystem<UMurimDoorRegistrySubsystem>() : nullptr;
+		AMurimDoorActor* Door = Registry ? Registry->FindDoorById(Step.OutputName) : nullptr;
+		if (!Door && Ctx.GhostCamera)
+		{
+			Door = Ctx.GhostCamera->GetTargetDoorActor();
+		}
+		OutPass =
+		    (Door != nullptr) && ((Door->GetDoorModel().GetTargetState() == EMurimDoorTargetState::Open) == Step.bFlag);
+		OutDetail = Door ? Door->GetDoorId() : TEXT("missing door");
+		return true;
+	}
+	if (Step.Target == TEXT("shadow_urban_lights"))
+	{
+		const int32 Count = Ctx.TW ? Ctx.TW->GetShadowCastingUrbanLightCount() : -1;
+		OutPass = (Ctx.TW != nullptr) && (Count >= 0 && Count <= MurimConfigLimits::MaxShadowCastingUrbanLights);
+		OutDetail = FString::Printf(TEXT("shadowUrbanLights=%d"), Count);
+		return true;
+	}
+	return false;
+}
+
+bool TryEvaluateRuntimeFlagAssert(const FMurimPlaytestStep& Step, const FPlaytestRuntimeAssertContext& Ctx,
+                                  bool& OutPass, FString& OutDetail)
+{
+	OutDetail = TEXT("ok");
+	if (Step.Target == TEXT("paused"))
+	{
+		OutPass = (Ctx.TW != nullptr) && (Ctx.TW->IsPaused() == Step.bFlag);
+		return true;
+	}
+	if (Step.Target == TEXT("hud_hidden"))
+	{
+		OutPass = (Ctx.GM != nullptr) && (Ctx.GM->IsHudHidden() == Step.bFlag);
+		return true;
+	}
+	if (Step.Target == TEXT("sheltered"))
+	{
+		OutPass = (Ctx.TW != nullptr) && (Ctx.TW->IsCameraSheltered() == Step.bFlag);
+		OutDetail = FString::Printf(TEXT("sheltered=%d"), Ctx.TW && Ctx.TW->IsCameraSheltered() ? 1 : 0);
+		return true;
+	}
+	if (Step.Target == TEXT("district"))
+	{
+		OutPass = (Ctx.TW != nullptr) && (Ctx.TW->GetCurrentDistrictDisplayName() == Step.OutputName ||
+		                                  static_cast<int32>(Ctx.TW->GetCurrentDistrict()) == Step.Speed);
+		OutDetail = Ctx.TW ? Ctx.TW->GetCurrentDistrictDisplayName() : TEXT("missing TimeWeatherSubsystem");
+		return true;
+	}
+	return TryEvaluateDoorAndLightAssert(Step, Ctx, OutPass, OutDetail);
+}
 } // namespace
 
 bool UMurimPlaytestHookSubsystem::DispatchAssertStep(const FMurimPlaytestStep& Step, AMurimGameMode* GM,
-                                                     AMurimCameraRig* Rig, UMurimTimeWeatherSubsystem* TW)
+                                                     AMurimGhostCamera* GhostCamera, UMurimTimeWeatherSubsystem* TW)
 {
 	if (Step.Op == TEXT("assert_vfx_states"))
 	{
@@ -1609,36 +1647,9 @@ bool UMurimPlaytestHookSubsystem::DispatchAssertStep(const FMurimPlaytestStep& S
 
 	bool bPass = false;
 	FString Detail = TEXT("ok");
-	if (Step.Target == TEXT("paused"))
-	{
-		bPass = (TW != nullptr) && (TW->IsPaused() == Step.bFlag);
-		if (!TW)
-		{
-			Detail = TEXT("missing TimeWeatherSubsystem");
-		}
-	}
-	else if (Step.Target == TEXT("hud_hidden"))
-	{
-		bPass = (GM != nullptr) && (GM->IsHudHidden() == Step.bFlag);
-		if (!GM)
-		{
-			Detail = TEXT("missing GameMode");
-		}
-	}
-	else if (Step.Target == TEXT("eye_clearance"))
-	{
-		if (Rig)
-		{
-			const double Clearance = Rig->GetLastMeasuredEyeClearanceCm();
-			bPass = (Clearance >= Step.MinDelta);
-			Detail = FString::Printf(TEXT("clearance=%.2f"), Clearance);
-		}
-		else
-		{
-			Detail = TEXT("missing CameraRig");
-		}
-	}
-	else if (!TryEvaluateScalarRangeAssert(Step, Rig, TW, bPass, Detail))
+	const FPlaytestRuntimeAssertContext Ctx{GM, GhostCamera, TW, GetWorld()};
+	if (!TryEvaluateRuntimeFlagAssert(Step, Ctx, bPass, Detail) &&
+	    !TryEvaluateScalarRangeAssert(Step, GhostCamera, TW, bPass, Detail))
 	{
 		bPass = false;
 		Detail = FString::Printf(TEXT("unknown assert_state target '%s' or missing subsystem"), *Step.Target);
@@ -1728,7 +1739,7 @@ FString FormatPt15PerfCsv(const UMurimPlaytestHookSubsystem::FMurimPerfSummary& 
 
 bool UMurimPlaytestHookSubsystem::TriggerCaptureToPath(const FString& OutPath, const FString& FailureTag)
 {
-	FlushLandscapeGrassAtCamera(GetWorld(), ResolvePlayerController(), ResolveCameraRig(), false);
+	FlushLandscapeGrassAtCamera(GetWorld(), ResolvePlayerController(), ResolveGhostCamera(), false);
 	if (!bOffscreenSceneFallbackForCapture)
 	{
 		return RequestPlaytestScreenshot(OutPath);
@@ -2020,11 +2031,11 @@ void UMurimPlaytestHookSubsystem::FinalizeScriptRun(bool bAllPassed)
 void UMurimPlaytestHookSubsystem::InitializeDeterministicCaptureState()
 {
 	bCaptureDeterminismInitialized = true;
-	if (AMurimCameraRig* Rig = ResolveCameraRig())
+	if (AMurimGhostCamera* GhostCamera = ResolveGhostCamera())
 	{
-		if (Rig->IsTitleOrbitMode())
+		if (GhostCamera->IsTitleDriftMode())
 		{
-			Rig->SetTitleOrbitMode(true, 0.0);
+			GhostCamera->SetTitleDriftMode(true, 0.0);
 			if (AMurimPlayerController* PC = ResolvePlayerController())
 			{
 				if (APlayerCameraManager* CamMgr = PC->PlayerCameraManager)
@@ -2111,6 +2122,9 @@ void AppendTimeWeatherTelemetry(FJsonObject& Root, const UMurimTimeWeatherSubsys
 	Root.SetNumberField(TEXT("sunlitMoteWeight"), Env.SunlitMoteWeight);
 	Root.SetNumberField(TEXT("fireflyWeight"), Env.FireflyWeight);
 	Root.SetNumberField(TEXT("windGustStrength"), Env.WindGustStrength);
+	Root.SetNumberField(TEXT("urbanLightWeight"), Env.UrbanLightWeight);
+	Root.SetStringField(TEXT("district"), TW->GetCurrentDistrictDisplayName());
+	Root.SetBoolField(TEXT("cameraSheltered"), TW->IsCameraSheltered());
 }
 
 void AppendWindSwayTelemetry(FJsonObject& Root)
@@ -2207,18 +2221,17 @@ void BlendUiLayerOntoScene(TArray<FColor>& ScenePixels, const TArray<FColor>& Ui
 
 namespace
 {
-void AppendCameraTelemetryFields(FJsonObject& Root, const AMurimCameraRig* Rig, const AMurimPlayerController* PC)
+void AppendCameraTelemetryFields(FJsonObject& Root, const AMurimGhostCamera* GhostCamera, const AMurimPlayerController* PC)
 {
-	if (Rig)
+	if (GhostCamera)
 	{
-		const FMurimCameraPose& Pose = Rig->GetPose();
-		Root.SetNumberField(TEXT("focusXCm"), Pose.FocusXCm);
-		Root.SetNumberField(TEXT("focusYCm"), Pose.FocusYCm);
-		Root.SetNumberField(TEXT("focusZCm"), Pose.FocusZCm);
+		const FMurimGhostCameraPose& Pose = GhostCamera->GetPose();
+		Root.SetNumberField(TEXT("posXCm"), Pose.PositionCm.X);
+		Root.SetNumberField(TEXT("posYCm"), Pose.PositionCm.Y);
+		Root.SetNumberField(TEXT("posZCm"), Pose.PositionCm.Z);
 		Root.SetNumberField(TEXT("yawDeg"), Pose.YawDeg);
-		Root.SetNumberField(TEXT("armLengthCm"), Pose.ArmLengthCm);
-		Root.SetNumberField(TEXT("effectivePitchDeg"), Pose.EffectivePitchDeg);
-		Root.SetNumberField(TEXT("minEyeClearanceCm"), Rig->GetLastMeasuredEyeClearanceCm());
+		Root.SetNumberField(TEXT("pitchDeg"), Pose.PitchDeg);
+		Root.SetNumberField(TEXT("activeSessionSpeedCmPerSec"), Pose.ActiveSessionSpeedCmPerSec);
 	}
 	if (PC)
 	{
@@ -2328,14 +2341,14 @@ FString UMurimPlaytestHookSubsystem::BuildSanitizedTelemetryJson(const FString& 
 	Root->SetBoolField(TEXT("passed"), bScriptPassed);
 
 	const UMurimTimeWeatherSubsystem* TW = ResolveTimeWeather();
-	const AMurimCameraRig* Rig = ResolveCameraRig();
+	const AMurimGhostCamera* GhostCamera = ResolveGhostCamera();
 	AppendTimeWeatherTelemetry(*Root, TW);
 	AppendGraphicsAndCameraTelemetry(*Root);
 	if (CheckId == TEXT("PT-14"))
 	{
 		AppendWindSwayTelemetry(*Root);
 	}
-	AppendCameraTelemetryFields(*Root, Rig, ResolvePlayerController());
+	AppendCameraTelemetryFields(*Root, GhostCamera, ResolvePlayerController());
 
 	const FMurimPerfSummary Perf = BuildPerfSummary();
 	AppendPerfSummaryToJson(*Root, Perf);
@@ -2347,7 +2360,7 @@ FString UMurimPlaytestHookSubsystem::BuildSanitizedTelemetryJson(const FString& 
 		WinObj->SetStringField(TEXT("name"), WinRec.Name);
 		WinObj->SetNumberField(TEXT("season"), WinRec.Season);
 		WinObj->SetNumberField(TEXT("weather"), WinRec.Weather);
-		WinObj->SetNumberField(TEXT("armLengthCm"), WinRec.ArmLengthCm);
+		WinObj->SetNumberField(TEXT("flightSpeedCmPerSec"), WinRec.FlightSpeedCmPerSec);
 		AppendPerfSummaryToJson(*WinObj, WinRec.Summary);
 		WindowsJson.Add(MakeShared<FJsonValueObject>(WinObj));
 	}
@@ -2357,7 +2370,7 @@ FString UMurimPlaytestHookSubsystem::BuildSanitizedTelemetryJson(const FString& 
 		WinObj->SetStringField(TEXT("name"), TEXT("aggregate"));
 		WinObj->SetNumberField(TEXT("season"), TW ? static_cast<int32>(TW->GetSeason()) : 0);
 		WinObj->SetNumberField(TEXT("weather"), TW ? static_cast<int32>(TW->GetDisplayWeather()) : 0);
-		WinObj->SetNumberField(TEXT("armLengthCm"), Rig ? Rig->GetPose().ArmLengthCm : 9500.0);
+		WinObj->SetNumberField(TEXT("flightSpeedCmPerSec"), GhostCamera ? GhostCamera->GetPose().ActiveSessionSpeedCmPerSec : 600.0);
 		AppendPerfSummaryToJson(*WinObj, Perf);
 		WindowsJson.Add(MakeShared<FJsonValueObject>(WinObj));
 	}
@@ -2514,9 +2527,9 @@ void UMurimPlaytestHookSubsystem::EndPerfWindow()
 		Rec.Season = static_cast<int32>(TW->GetSeason());
 		Rec.Weather = static_cast<int32>(TW->GetDisplayWeather());
 	}
-	if (const AMurimCameraRig* Rig = ResolveCameraRig())
+	if (const AMurimGhostCamera* GhostCamera = ResolveGhostCamera())
 	{
-		Rec.ArmLengthCm = Rig->GetPose().ArmLengthCm;
+		Rec.FlightSpeedCmPerSec = GhostCamera->GetPose().ActiveSessionSpeedCmPerSec;
 	}
 	Rec.Summary = BuildPerfSummaryFromAccum(ActiveWindowAccum, DeltaRtFrames, DeltaRtSec);
 	RecordedPerfWindows.Add(MoveTemp(Rec));
@@ -2670,18 +2683,18 @@ bool SaveRgbaBitmapAsPng(const FString& OutPath, int32 TargetW, int32 TargetH, c
 	return PngBytes.Num() > 0 && FFileHelper::SaveArrayToFile(PngBytes, *OutPath);
 }
 
-TSharedRef<FJsonObject> BuildMetaCameraPoseObject(const AMurimCameraRig* Rig, const AMurimPlayerController* PC)
+TSharedRef<FJsonObject> BuildMetaCameraPoseObject(const AMurimGhostCamera* GhostCamera, const AMurimPlayerController* PC)
 {
 	TSharedRef<FJsonObject> CamObj = MakeShared<FJsonObject>();
-	if (Rig)
+	if (GhostCamera)
 	{
-		const FMurimCameraPose& Pose = Rig->GetPose();
-		CamObj->SetNumberField(TEXT("focusXCm"), Pose.FocusXCm);
-		CamObj->SetNumberField(TEXT("focusYCm"), Pose.FocusYCm);
-		CamObj->SetNumberField(TEXT("focusZCm"), Pose.FocusZCm);
+		const FMurimGhostCameraPose& Pose = GhostCamera->GetPose();
+		CamObj->SetNumberField(TEXT("posXCm"), Pose.PositionCm.X);
+		CamObj->SetNumberField(TEXT("posYCm"), Pose.PositionCm.Y);
+		CamObj->SetNumberField(TEXT("posZCm"), Pose.PositionCm.Z);
 		CamObj->SetNumberField(TEXT("yawDeg"), Pose.YawDeg);
-		CamObj->SetNumberField(TEXT("armLengthCm"), Pose.ArmLengthCm);
-		CamObj->SetNumberField(TEXT("effectivePitchDeg"), Pose.EffectivePitchDeg);
+		CamObj->SetNumberField(TEXT("pitchDeg"), Pose.PitchDeg);
+		CamObj->SetNumberField(TEXT("activeSessionSpeedCmPerSec"), Pose.ActiveSessionSpeedCmPerSec);
 	}
 	if (PC && PC->PlayerCameraManager)
 	{
@@ -2802,7 +2815,7 @@ bool UMurimPlaytestHookSubsystem::WriteCaptureMetaSidecar(
 	Root->SetNumberField(TEXT("screenPercentageActual"), ScreenPct);
 	Root->SetStringField(TEXT("graphicsQualityPreset"), PresetStr);
 	Root->SetStringField(TEXT("activeUpscalerRenderer"), UMurimUserSettings::GetActiveUpscalerRendererName());
-	Root->SetObjectField(TEXT("cameraPose"), BuildMetaCameraPoseObject(ResolveCameraRig(), ResolvePlayerController()));
+	Root->SetObjectField(TEXT("cameraPose"), BuildMetaCameraPoseObject(ResolveGhostCamera(), ResolvePlayerController()));
 
 	TSharedRef<FJsonObject> ClockObj = MakeShared<FJsonObject>();
 	TSharedRef<FJsonObject> WeatherObj = MakeShared<FJsonObject>();
@@ -2894,10 +2907,10 @@ AMurimPlayerController* UMurimPlaytestHookSubsystem::ResolvePlayerController() c
 	return World ? Cast<AMurimPlayerController>(World->GetFirstPlayerController()) : nullptr;
 }
 
-AMurimCameraRig* UMurimPlaytestHookSubsystem::ResolveCameraRig() const
+AMurimGhostCamera* UMurimPlaytestHookSubsystem::ResolveGhostCamera() const
 {
 	const AMurimGameMode* GM = ResolveGameMode();
-	return GM ? GM->GetCameraRig() : nullptr;
+	return GM ? GM->GetGhostCamera() : nullptr;
 }
 
 UMurimTimeWeatherSubsystem* UMurimPlaytestHookSubsystem::ResolveTimeWeather() const

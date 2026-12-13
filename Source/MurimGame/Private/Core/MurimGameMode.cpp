@@ -1,6 +1,6 @@
 #include "Core/MurimGameMode.h"
 #include "Automation/MurimPlaytestHookSubsystem.h"
-#include "Camera/MurimCameraRig.h"
+#include "Camera/MurimGhostCamera.h"
 #include "Camera/MurimPlayerController.h"
 #include "Core/MurimTimeWeatherSubsystem.h"
 #include "Engine/GameInstance.h"
@@ -9,6 +9,7 @@
 #include "GenericPlatform/GenericPlatformMisc.h"
 #include "Kismet/KismetSystemLibrary.h"
 #include "Settings/MurimUserSettings.h"
+#include "World/MurimDoorRegistrySubsystem.h"
 
 AMurimGameMode::AMurimGameMode()
 {
@@ -30,7 +31,7 @@ void AMurimGameMode::BeginPlay()
 
 void AMurimGameMode::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
-	CachedCameraRig.Reset();
+	CachedGhostCamera.Reset();
 	Super::EndPlay(EndPlayReason);
 }
 
@@ -40,58 +41,59 @@ void AMurimGameMode::PostLogin(APlayerController* NewPlayer)
 
 	if (AMurimPlayerController* PC = Cast<AMurimPlayerController>(NewPlayer))
 	{
-		PC->SetCameraRig(EnsureCameraRig());
+		PC->SetGhostCamera(EnsureGhostCamera());
 		PC->SetInputModeState(SessionState);
 	}
 }
 
-AMurimCameraRig* AMurimGameMode::EnsureCameraRig()
+AMurimGhostCamera* AMurimGameMode::EnsureGhostCamera()
 {
 	UWorld* World = GetWorld();
 	if (!World)
 	{
 		return nullptr;
 	}
-	if (!CachedCameraRig.IsValid())
+	if (!CachedGhostCamera.IsValid())
 	{
-		for (TActorIterator<AMurimCameraRig> It(World); It; ++It)
+		for (TActorIterator<AMurimGhostCamera> It(World); It; ++It)
 		{
-			CachedCameraRig = *It;
+			CachedGhostCamera = *It;
 			break;
 		}
-		if (!CachedCameraRig.IsValid())
+		if (!CachedGhostCamera.IsValid())
 		{
 			FActorSpawnParameters SpawnParams;
 			SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-			CachedCameraRig = World->SpawnActor<AMurimCameraRig>(AMurimCameraRig::StaticClass(), FVector::ZeroVector, FRotator::ZeroRotator, SpawnParams);
+			CachedGhostCamera = World->SpawnActor<AMurimGhostCamera>(
+			    AMurimGhostCamera::StaticClass(), FVector::ZeroVector, FRotator::ZeroRotator, SpawnParams);
 		}
 	}
 	if (AMurimPlayerController* PC = Cast<AMurimPlayerController>(World->GetFirstPlayerController()))
 	{
-		PC->SetCameraRig(CachedCameraRig.Get());
+		PC->SetGhostCamera(CachedGhostCamera.Get());
 	}
-	return CachedCameraRig.Get();
+	return CachedGhostCamera.Get();
 }
 
 namespace
 {
-	uint64 ResolveForcedSeedOverride(const UGameInstance* GI)
-	{
+uint64 ResolveForcedSeedOverride(const UGameInstance* GI)
+{
 #if !UE_BUILD_SHIPPING
-		if (GI)
+	if (GI)
+	{
+		if (const UMurimPlaytestHookSubsystem* Hooks = GI->GetSubsystem<UMurimPlaytestHookSubsystem>())
 		{
-			if (const UMurimPlaytestHookSubsystem* Hooks = GI->GetSubsystem<UMurimPlaytestHookSubsystem>())
+			if (Hooks->HasForcedSeed())
 			{
-				if (Hooks->HasForcedSeed())
-				{
-					return Hooks->GetForcedSeed();
-				}
+				return Hooks->GetForcedSeed();
 			}
 		}
-#endif
-		return 0;
 	}
+#endif
+	return 0;
 }
+} // namespace
 
 void AMurimGameMode::StartNewSession()
 {
@@ -105,25 +107,23 @@ void AMurimGameMode::StartNewSession()
 		{
 			TimeWeather->StartNewSession(ResolveForcedSeedOverride(GetGameInstance()));
 		}
-		static const FMurimCameraBookmark CuratedBookmarks[4] = {
-			{-15000.0, 0.0, 0.0, 9500.0, 0.0, true},
-			{-38000.0, 24500.0, 135.0, 3800.0, 0.0, true},
-			{34000.0, -22000.0, 235.0, 8200.0, 0.0, true},
-			{-20000.0, 16000.0, 162.0, 22000.0, 12.0, true}
-		};
-		for (FConstPlayerControllerIterator It = World->GetPlayerControllerIterator(); It; ++It)
+		if (UMurimDoorRegistrySubsystem* DoorRegistry = World->GetSubsystem<UMurimDoorRegistrySubsystem>())
 		{
-			if (AMurimPlayerController* PC = Cast<AMurimPlayerController>(It->Get()))
-			{
-				PC->SeedDefaultBookmarks(CuratedBookmarks);
-			}
+			DoorRegistry->ResetAllDoorsToClosed();
 		}
 	}
-	if (AMurimCameraRig* Rig = EnsureCameraRig())
+
+	double SavedBaseSpeed = 600.0;
+	if (const UMurimUserSettings* Settings = UMurimUserSettings::Get())
 	{
-		Rig->SnapToHome();
+		SavedBaseSpeed = Settings->GetCameraUserSettings().BaseFlightSpeedCmPerSec;
 	}
-	TransitionSessionState(EMurimGameSessionState::LiveValley);
+	if (AMurimGhostCamera* GhostCamera = EnsureGhostCamera())
+	{
+		GhostCamera->SnapToHome(SavedBaseSpeed);
+		GhostCamera->ResetCameraMotion();
+	}
+	TransitionSessionState(EMurimGameSessionState::LiveCity);
 }
 
 void AMurimGameMode::ReturnToTitle()
@@ -138,17 +138,22 @@ void AMurimGameMode::ReturnToTitle()
 		{
 			TimeWeather->EnterTitleScreen();
 		}
+		if (UMurimDoorRegistrySubsystem* DoorRegistry = World->GetSubsystem<UMurimDoorRegistrySubsystem>())
+		{
+			DoorRegistry->ResetAllDoorsToClosed();
+		}
 	}
-	if (AMurimCameraRig* Rig = EnsureCameraRig())
+	if (AMurimGhostCamera* GhostCamera = EnsureGhostCamera())
 	{
-		Rig->SetTitleOrbitMode(true, 0.0);
+		GhostCamera->ResetCameraMotion();
+		GhostCamera->SetTitleDriftMode(true, 0.0);
 	}
 	TransitionSessionState(EMurimGameSessionState::TitleScreen);
 }
 
 void AMurimGameMode::OpenPauseMenu()
 {
-	if (SessionState != EMurimGameSessionState::LiveValley)
+	if (SessionState != EMurimGameSessionState::LiveCity)
 	{
 		return;
 	}
@@ -158,6 +163,10 @@ void AMurimGameMode::OpenPauseMenu()
 		{
 			TimeWeather->PauseForSystemMenu();
 		}
+	}
+	if (AMurimGhostCamera* GhostCamera = CachedGhostCamera.Get())
+	{
+		GhostCamera->ResetCameraMotion();
 	}
 	TransitionSessionState(EMurimGameSessionState::PauseMenu);
 }
@@ -175,7 +184,75 @@ void AMurimGameMode::ClosePauseMenu()
 			TimeWeather->RestoreFromSystemMenu();
 		}
 	}
-	TransitionSessionState(EMurimGameSessionState::LiveValley);
+	TransitionSessionState(EMurimGameSessionState::LiveCity);
+}
+
+void AMurimGameMode::OpenPassTimeModal()
+{
+	if (SessionState != EMurimGameSessionState::LiveCity)
+	{
+		return;
+	}
+	if (UWorld* World = GetWorld())
+	{
+		if (UMurimTimeWeatherSubsystem* TimeWeather = World->GetSubsystem<UMurimTimeWeatherSubsystem>())
+		{
+			TimeWeather->PauseForSystemMenu();
+		}
+	}
+	if (AMurimGhostCamera* GhostCamera = CachedGhostCamera.Get())
+	{
+		GhostCamera->ResetCameraMotion();
+	}
+	TransitionSessionState(EMurimGameSessionState::PassTimeModal);
+}
+
+void AMurimGameMode::ClosePassTimeModal()
+{
+	if (SessionState != EMurimGameSessionState::PassTimeModal)
+	{
+		return;
+	}
+	if (UWorld* World = GetWorld())
+	{
+		if (UMurimTimeWeatherSubsystem* TimeWeather = World->GetSubsystem<UMurimTimeWeatherSubsystem>())
+		{
+			TimeWeather->RestoreFromSystemMenu();
+		}
+	}
+	TransitionSessionState(EMurimGameSessionState::LiveCity);
+}
+
+void AMurimGameMode::RequestPassTimeJump(EMurimPassTimePreset Preset, int32 CustomHours)
+{
+	if (SessionState != EMurimGameSessionState::PassTimeModal)
+	{
+		return;
+	}
+	if (PassTimeFadeRequestedDelegate.IsBound())
+	{
+		PassTimeFadeRequestedDelegate.Broadcast(Preset, CustomHours);
+	}
+	else
+	{
+		CommitPassTimeJump(Preset, CustomHours);
+	}
+}
+
+void AMurimGameMode::CommitPassTimeJump(EMurimPassTimePreset Preset, int32 CustomHours)
+{
+	if (UWorld* World = GetWorld())
+	{
+		if (UMurimTimeWeatherSubsystem* TimeWeather = World->GetSubsystem<UMurimTimeWeatherSubsystem>())
+		{
+			TimeWeather->ExecutePassTime(Preset, CustomHours);
+			if (SessionState == EMurimGameSessionState::PassTimeModal)
+			{
+				TimeWeather->RestoreFromSystemMenu();
+			}
+		}
+	}
+	TransitionSessionState(EMurimGameSessionState::LiveCity);
 }
 
 void AMurimGameMode::OpenSettingsModal(EMurimModalCaller Caller)
@@ -183,8 +260,8 @@ void AMurimGameMode::OpenSettingsModal(EMurimModalCaller Caller)
 	if (Caller == EMurimModalCaller::None)
 	{
 		Caller = (SessionState == EMurimGameSessionState::TitleScreen)
-			? EMurimModalCaller::TitleScreen
-			: EMurimModalCaller::PauseMenu;
+		    ? EMurimModalCaller::TitleScreen
+		    : EMurimModalCaller::PauseMenu;
 	}
 	SettingsCaller = Caller;
 	TransitionSessionState(EMurimGameSessionState::SettingsModal);
@@ -197,8 +274,8 @@ void AMurimGameMode::CloseSettingsModal()
 		return;
 	}
 	const EMurimGameSessionState Target = (SettingsCaller == EMurimModalCaller::TitleScreen)
-		? EMurimGameSessionState::TitleScreen
-		: EMurimGameSessionState::PauseMenu;
+	    ? EMurimGameSessionState::TitleScreen
+	    : EMurimGameSessionState::PauseMenu;
 	SettingsCaller = EMurimModalCaller::None;
 	TransitionSessionState(Target);
 }
@@ -207,18 +284,33 @@ void AMurimGameMode::HandleEscapePressed()
 {
 	switch (SessionState)
 	{
-		case EMurimGameSessionState::LiveValley:
-			OpenPauseMenu();
-			break;
-		case EMurimGameSessionState::PauseMenu:
-			ClosePauseMenu();
-			break;
-		case EMurimGameSessionState::SettingsModal:
-			CloseSettingsModal();
-			break;
-		case EMurimGameSessionState::TitleScreen:
-		default:
-			break;
+	case EMurimGameSessionState::LiveCity:
+		OpenPauseMenu();
+		break;
+	case EMurimGameSessionState::PauseMenu:
+		ClosePauseMenu();
+		break;
+	case EMurimGameSessionState::PassTimeModal:
+		ClosePassTimeModal();
+		break;
+	case EMurimGameSessionState::SettingsModal:
+		CloseSettingsModal();
+		break;
+	case EMurimGameSessionState::TitleScreen:
+	default:
+		break;
+	}
+}
+
+void AMurimGameMode::HandlePassTimeTogglePressed()
+{
+	if (SessionState == EMurimGameSessionState::LiveCity)
+	{
+		OpenPassTimeModal();
+	}
+	else if (SessionState == EMurimGameSessionState::PassTimeModal)
+	{
+		ClosePassTimeModal();
 	}
 }
 
@@ -233,7 +325,7 @@ void AMurimGameMode::SetHudHidden(bool bInHidden)
 
 void AMurimGameMode::ToggleHudVisibility()
 {
-	if (SessionState == EMurimGameSessionState::LiveValley)
+	if (SessionState == EMurimGameSessionState::LiveCity)
 	{
 		SetHudHidden(!bHudHidden);
 	}

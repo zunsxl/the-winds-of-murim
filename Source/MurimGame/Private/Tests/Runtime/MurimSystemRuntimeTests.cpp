@@ -292,33 +292,27 @@ namespace
 		DG.Width = 1920;
 		DG.Height = 1200;
 		DG.bVSyncEnabled = true;
-		DG.GraphicsQualityPreset = EMurimGraphicsQualityPreset::Epic;
+		DG.GraphicsQualityPreset = EMurimGraphicsQualityPreset::Low;
 		DG.UpscalerMode = EMurimUpscalerMode::TSR;
 		DG.RenderScalePct = 80.0f;
 		DG.UpscalerSharpness = 0.55f;
 		Writer->ApplyDisplayAndGraphicsSettings(DG, TempIni);
 
 		FMurimCameraUserSettings Cam;
-		Cam.bScreenEdgePanning = false;
-		Cam.bZoomToCursor = false;
-		Cam.bAutoPitchOnZoom = false;
-		Cam.bInvertOrbitYaw = true;
-		Cam.bInvertPitchTilt = true;
-		Cam.CameraSensitivity = 1.75f;
-		Cam.CameraSmoothing = 0.90f;
+		Cam.MouseLookSensitivity = 1.75f;
+		Cam.bInvertLookY = true;
+		Cam.BaseFlightSpeedCmPerSec = 1200.0f;
 		Writer->SetCameraUserSettings(Cam, TempIni);
 
 		UMurimUserSettings* Reader = NewObject<UMurimUserSettings>();
 		Reader->LoadFromConfig(TempIni);
-		Test.TestEqual(TEXT("T-ENG-05 Reload GraphicsPreset Epic"), static_cast<uint8>(Reader->GetGraphicsQualityPreset()), static_cast<uint8>(EMurimGraphicsQualityPreset::Epic));
+		Test.TestEqual(TEXT("T-ENG-05 Reload GraphicsPreset Low"), static_cast<uint8>(Reader->GetGraphicsQualityPreset()), static_cast<uint8>(EMurimGraphicsQualityPreset::Low));
 		Test.TestEqual(TEXT("T-ENG-05 Reload Upscaler TSR"), static_cast<uint8>(Reader->GetUpscalerMode()), static_cast<uint8>(EMurimUpscalerMode::TSR));
 		Test.TestTrue(TEXT("T-ENG-05 Reload RenderScale 80%"), FMath::IsNearlyEqual(Reader->GetRenderScalePct(), 80.0f, 0.1f));
 		Test.TestTrue(TEXT("T-ENG-05 Reload Sharpness 0.55"), FMath::IsNearlyEqual(Reader->GetUpscalerSharpness(), 0.55f, 1e-3f));
-		Test.TestFalse(TEXT("T-ENG-05 Reload bZoomToCursor false"), Reader->IsZoomToCursorEnabled());
-		Test.TestFalse(TEXT("T-ENG-05 Reload bAutoPitchOnZoom false"), Reader->IsAutoPitchOnZoomEnabled());
-		Test.TestTrue(TEXT("T-ENG-05 Reload bInvertOrbitYaw true"), Reader->IsInvertOrbitYawEnabled());
-		Test.TestTrue(TEXT("T-ENG-05 Reload bInvertPitchTilt true"), Reader->IsInvertPitchTiltEnabled());
-		Test.TestTrue(TEXT("T-ENG-05 Reload CameraSmoothing 0.90"), FMath::IsNearlyEqual(Reader->GetCameraSmoothing(), 0.90f, 1e-3f));
+		Test.TestTrue(TEXT("T-ENG-05 Reload MouseLookSensitivity 1.75"), FMath::IsNearlyEqual(Reader->GetMouseLookSensitivity(), 1.75f, 1e-3f));
+		Test.TestTrue(TEXT("T-ENG-05 Reload bInvertLookY true"), Reader->IsInvertLookYEnabled());
+		Test.TestTrue(TEXT("T-ENG-05 Reload BaseFlightSpeed 1200"), FMath::IsNearlyEqual(Reader->GetBaseFlightSpeedCmPerSec(), 1200.0f, 0.1f));
 	}
 
 	void VerifyV014AspectAndClampsT05(FAutomationTestBase& Test, const FString& TempIni)
@@ -340,14 +334,14 @@ namespace
 			"UpscalerMode=77\n"
 			"RenderScalePct=10.0\n"
 			"UpscalerSharpness=5.0\n"
-			"CameraSmoothing=2.0\n");
+			"BaseFlightSpeedCmPerSec=9999.0\n");
 		FFileHelper::SaveStringToFile(BadIniText, *TempIni);
 		Reader->LoadFromConfig(TempIni);
 		Test.TestEqual(TEXT("T-ENG-05 Out-of-range preset clamps to High(2)"), static_cast<uint8>(Reader->GetGraphicsQualityPreset()), static_cast<uint8>(EMurimGraphicsQualityPreset::High));
 		Test.TestEqual(TEXT("T-ENG-05 Out-of-range upscaler clamps to TSR(0)"), static_cast<uint8>(Reader->GetUpscalerMode()), static_cast<uint8>(EMurimUpscalerMode::TSR));
 		Test.TestTrue(TEXT("T-ENG-05 Out-of-range RenderScale clamps to 50%"), FMath::IsNearlyEqual(Reader->GetRenderScalePct(), 50.0f, 0.1f));
 		Test.TestTrue(TEXT("T-ENG-05 Out-of-range Sharpness clamps to 1.0"), FMath::IsNearlyEqual(Reader->GetUpscalerSharpness(), 1.0f, 1e-3f));
-		Test.TestTrue(TEXT("T-ENG-05 Out-of-range Smoothing clamps to 1.0"), FMath::IsNearlyEqual(Reader->GetCameraSmoothing(), 1.0f, 1e-3f));
+		Test.TestTrue(TEXT("T-ENG-05 Out-of-range FlightSpeed clamps to 1800"), FMath::IsNearlyEqual(Reader->GetBaseFlightSpeedCmPerSec(), 1800.0f, 0.1f));
 	}
 }
 
@@ -368,7 +362,7 @@ bool FMurimUserSettingsT05Test::RunTest(const FString& Parameters)
 
 	UMurimUserSettings* Writer = NewObject<UMurimUserSettings>();
 	Writer->ApplyDisplaySettings(EMurimWindowModeOption::Windowed, 1600, 900, false, TempIni);
-	Writer->SetCameraSettingsImmediate(false, 1.75f, TempIni);
+	Writer->SetCameraSettingsImmediate(1.75f, true, 1200.0f, TempIni);
 
 	UMurimUserSettings* Reader = NewObject<UMurimUserSettings>();
 	Reader->LoadFromConfig(TempIni);
@@ -376,8 +370,9 @@ bool FMurimUserSettingsT05Test::RunTest(const FString& Parameters)
 	TestEqual(TEXT("T-ENG-05 Reload Width"), Reader->GetResolutionWidth(), 1600);
 	TestEqual(TEXT("T-ENG-05 Reload Height"), Reader->GetResolutionHeight(), 900);
 	TestFalse(TEXT("T-ENG-05 Reload VSync"), Reader->IsVSyncEnabled());
-	TestFalse(TEXT("T-ENG-05 Reload EdgePan"), Reader->IsScreenEdgePanningEnabled());
-	TestTrue(TEXT("T-ENG-05 Reload Sensitivity"), FMath::IsNearlyEqual(Reader->GetCameraSensitivity(), 1.75f, 1e-4f));
+	TestTrue(TEXT("T-ENG-05 Reload InvertLookY"), Reader->IsInvertLookYEnabled());
+	TestTrue(TEXT("T-ENG-05 Reload Sensitivity"), FMath::IsNearlyEqual(Reader->GetMouseLookSensitivity(), 1.75f, 1e-4f));
+	TestTrue(TEXT("T-ENG-05 Reload BaseFlightSpeed"), FMath::IsNearlyEqual(Reader->GetBaseFlightSpeedCmPerSec(), 1200.0f, 0.1f));
 
 	const FIntPoint Clamped = UMurimUserSettings::ClampWindowResolution(FIntPoint(800, 600));
 	TestEqual(TEXT("T-ENG-05 Min resize width == 1280"), Clamped.X, 1280);
@@ -474,10 +469,30 @@ bool FMurimConfigAndPlaytestHooksT06Test::RunTest(const FString& Parameters)
 	TestFalse(TEXT("T-ENG-06 Reject oversized >64 KiB JSON"), UMurimConfigFileLoader::LoadClockConfig(ClockOut, OversizedPath));
 	TestEqual(TEXT("T-ENG-06 Oversized falls back to default"), ClockOut.InitialYear, 1);
 
-	FMurimCameraConfig CamOut;
-	CamOut.HomeZoomCm = 1234.0;
-	TestFalse(TEXT("T-ENG-06 Reject malformed JSON"), UMurimConfigFileLoader::LoadCameraConfig(CamOut, MalformedPath));
-	TestEqual(TEXT("T-ENG-06 Malformed falls back to default"), CamOut.HomeZoomCm, 9500.0);
+	FMurimGhostCameraConfig GhostCfgOut;
+	GhostCfgOut.DefaultBaseFlightSpeedCmPerSec = 1234.0;
+	TestFalse(TEXT("T-ENG-06 Reject malformed GhostCameraConfig JSON"),
+	          UMurimConfigFileLoader::LoadGhostCameraConfig(GhostCfgOut, MalformedPath));
+	TestEqual(TEXT("T-ENG-06 Malformed falls back to default"), GhostCfgOut.DefaultBaseFlightSpeedCmPerSec, 600.0);
+
+	// Verify all 7 structured v0.2.0 Data configs load & pass validation from Content/Data/
+	FMurimClockConfig LiveClock;
+	FMurimWeatherConfig LiveWeather;
+	FMurimGhostCameraConfig LiveGhost;
+	FMurimShuangjinBoundsConfig LiveBounds;
+	FMurimDistrictsConfig LiveDistricts;
+	TArray<FMurimBuildingShelterSpec> LiveBuildings;
+	FVector4f ShelterBounds = FVector4f::Zero();
+	TArray<FMurimDoorInstanceSpec> LiveDoors;
+	TestTrue(TEXT("T-ENG-06 Live ClockConfig loads"), UMurimConfigFileLoader::LoadClockConfig(LiveClock));
+	TestTrue(TEXT("T-ENG-06 Live WeatherConfig loads"), UMurimConfigFileLoader::LoadWeatherConfig(LiveWeather));
+	TestTrue(TEXT("T-ENG-06 Live GhostCameraConfig loads"), UMurimConfigFileLoader::LoadGhostCameraConfig(LiveGhost));
+	TestTrue(TEXT("T-ENG-06 Live ShuangjinBounds loads"), UMurimConfigFileLoader::LoadShuangjinBoundsConfig(LiveBounds));
+	TestTrue(TEXT("T-ENG-06 Live ShuangjinDistricts loads"), UMurimConfigFileLoader::LoadShuangjinDistrictsConfig(LiveDistricts));
+	TestTrue(TEXT("T-ENG-06 Live ShuangjinBuildings loads 45 boxes"),
+	         UMurimConfigFileLoader::LoadShuangjinBuildingsConfig(LiveBuildings, ShelterBounds) && LiveBuildings.Num() == 45);
+	TestTrue(TEXT("T-ENG-06 Live ShuangjinDoors loads 84 doors"),
+	         UMurimConfigFileLoader::LoadShuangjinDoorsConfig(LiveDoors) && LiveDoors.Num() == 84);
 
 	IFileManager::Get().Delete(*OversizedPath, false, true);
 	IFileManager::Get().Delete(*MalformedPath, false, true);
@@ -1273,48 +1288,38 @@ bool VerifyCanopyShaftsAndMoonT16(FAutomationTestBase& Test, UWorld* World)
 	return true;
 }
 
-bool VerifyPlaytestEdgePanSuppressionT16(FAutomationTestBase& Test, UWorld* World)
+bool VerifyLowTierPresetAndShelterArrayT16(FAutomationTestBase& Test, UWorld* World)
 {
 	AMurimPlayerController* PC = World->SpawnActor<AMurimPlayerController>();
-	UGameInstance* GI = World->GetGameInstance();
-	UMurimPlaytestHookSubsystem* Hooks = GI ? GI->GetSubsystem<UMurimPlaytestHookSubsystem>() : nullptr;
-	Test.TestTrue(TEXT("T-ENG-16 PlayerController & PlaytestHookSubsystem exist"), PC != nullptr && Hooks != nullptr);
-	if (!PC || !Hooks)
+	UMurimTimeWeatherSubsystem* TW = World->GetSubsystem<UMurimTimeWeatherSubsystem>();
+	Test.TestTrue(TEXT("T-ENG-16 PlayerController & TimeWeatherSubsystem exist"), PC != nullptr && TW != nullptr);
+	if (!PC || !TW)
 	{
 		return false;
 	}
-	PC->SetInputModeState(EMurimGameSessionState::LiveValley);
+	PC->SetInputModeState(EMurimGameSessionState::LiveCity);
 	PC->SimulateApplicationFocusChanged(true);
-	PC->SetPointerOverHud(false);
 	const FString TempIniPath = FPaths::ProjectSavedDir() / TEXT("Tests/T_ENG_16_UserSettings.ini");
 	UMurimUserSettings* Settings = UMurimUserSettings::Get();
-	const bool bPrevEdgePan = Settings ? Settings->IsScreenEdgePanningEnabled() : true;
-	const float PrevSensitivity = Settings ? Settings->GetCameraSensitivity() : 1.0f;
+	const EMurimGraphicsQualityPreset PrevPreset = Settings ? Settings->GetGraphicsQualityPreset() : EMurimGraphicsQualityPreset::High;
 	if (Settings)
 	{
-		Settings->SetCameraSettingsImmediate(true, PrevSensitivity, TempIniPath);
+		FMurimDisplayGraphicsSettings DG = Settings->GetDisplayGraphicsSettings();
+		DG.GraphicsQualityPreset = EMurimGraphicsQualityPreset::Low;
+		Settings->ApplyDisplayAndGraphicsSettings(DG, TempIniPath);
+		Test.TestEqual(TEXT("T-ENG-16 Low quality preset applied cleanly"),
+		               static_cast<uint8>(Settings->GetGraphicsQualityPreset()),
+		               static_cast<uint8>(EMurimGraphicsQualityPreset::Low));
+		DG.GraphicsQualityPreset = PrevPreset;
+		Settings->ApplyDisplayAndGraphicsSettings(DG, TempIniPath);
 	}
-	Test.TestTrue(TEXT("T-ENG-16 IsEdgePanAllowed == true before script starts"), PC->IsEdgePanAllowed());
-
-	bool bResult = true;
 #if !UE_BUILD_SHIPPING
-	const FString TempPath = FPaths::ProjectSavedDir() / TEXT("Tests/T_ENG_16_EdgePan.json");
-	const FString ScriptJson = TEXT("{\"schemaVersion\":1,\"id\":\"T-ENG-16\",\"kind\":\"Capture\",\"steps\":[{\"op\":\"wait_seconds\",\"durationSec\":5.0},{\"op\":\"quit_app\"}]}");
-	IFileManager::Get().MakeDirectory(*FPaths::GetPath(TempPath), true);
-	FFileHelper::SaveStringToFile(ScriptJson, *TempPath);
-
-	bResult = Hooks->LoadPlaytestScriptFromFile(TempPath);
-	Test.TestTrue(TEXT("T-ENG-16 Loaded temp playtest script"), bResult);
-	Test.TestTrue(TEXT("T-ENG-16 IsScriptRunning == true"), Hooks->IsScriptRunning());
-	Test.TestFalse(TEXT("T-ENG-16 IsEdgePanAllowed suppressed while script runs"), PC->IsEdgePanAllowed());
-	IFileManager::Get().Delete(*TempPath);
+	Test.TestEqual(TEXT("T-ENG-16 TimeWeather loaded 90 Float4 ShelterRoofBoxes"),
+	               TW->GetShelterRoofBoxesFloat4().Num(),
+	               MurimConfigLimits::ShelterRoofBoxFloat4Count);
 #endif
-	if (Settings)
-	{
-		Settings->SetCameraSettingsImmediate(bPrevEdgePan, PrevSensitivity, TempIniPath);
-	}
 	IFileManager::Get().Delete(*TempIniPath);
-	return bResult;
+	return true;
 }
 
 bool VerifyPlaytestBatchQueueT16(FAutomationTestBase& Test, UWorld* World)
@@ -1375,7 +1380,7 @@ bool FMurimSystemT16Test::RunTest(const FString& Parameters)
 	VerifyRainSplashSystemT16(*this, World);
 #endif
 	VerifyCanopyShaftsAndMoonT16(*this, World);
-	VerifyPlaytestEdgePanSuppressionT16(*this, World);
+	VerifyLowTierPresetAndShelterArrayT16(*this, World);
 	VerifyPlaytestBatchQueueT16(*this, World);
 	return !HasAnyErrors();
 }

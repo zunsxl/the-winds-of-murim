@@ -5,6 +5,7 @@
 #include "Editor.h"
 #include "FileHelpers.h"
 #include "Misc/PackageName.h"
+#include "NiagaraDataInterfaceArrayFloat.h"
 #include "NiagaraEditorSettings.h"
 #include "NiagaraEmitter.h"
 #include "NiagaraEmitterHandle.h"
@@ -31,7 +32,9 @@ namespace
 		BlossomPetals2x2SubUV,
 		SunlitMotes,
 		Fireflies,
-		WindGustStreaks
+		WindGustStreaks,
+		HearthFlame,
+		BeaconFlame
 	};
 
 	struct FEmitterRecipe
@@ -79,6 +82,8 @@ namespace
 			{TEXT("SunlitMotes"), EMurimWeatherVfxKind::SunlitMotes},
 			{TEXT("Fireflies"), EMurimWeatherVfxKind::Fireflies},
 			{TEXT("WindGustStreaks"), EMurimWeatherVfxKind::WindGustStreaks},
+			{TEXT("HearthFlame"), EMurimWeatherVfxKind::HearthFlame},
+			{TEXT("BeaconFlame"), EMurimWeatherVfxKind::BeaconFlame},
 		};
 		for (const FKindEntry& Entry : KindTable)
 		{
@@ -155,6 +160,23 @@ namespace
 		const FVector3f DefaultWind(0.25f, 0.14f, 0.0f);
 		WindVar.DefaultValue.InitializeAs(FNiagaraTypeDefinition::GetVec3Struct(), reinterpret_cast<const uint8*>(&DefaultWind));
 		UNiagaraExternalEditUtilities::AddUserVariable(System, WindVar, Context);
+
+		FNiagaraExt_UserVariable UrbanLightVar;
+		UrbanLightVar.Name = MurimNiagaraParams::UrbanLightWeight;
+		UrbanLightVar.Type = FNiagaraTypeDefinition::GetFloatDef();
+		UrbanLightVar.DefaultValue.InitializeAs<FNiagaraFloat>(FNiagaraFloat(0.0f));
+		UNiagaraExternalEditUtilities::AddUserVariable(System, UrbanLightVar, Context);
+
+		// CPU+GPU shelter box bounds (90 Float4 entries = 2 per each of 45 standing buildings).
+		const FNiagaraVariable ShelterVar(
+			FNiagaraTypeDefinition(UNiagaraDataInterfaceArrayFloat4::StaticClass()),
+			MurimNiagaraParams::ShelterRoofBoxes);
+		System->GetExposedParameters().AddParameter(ShelterVar, true, true);
+		if (UNiagaraDataInterfaceArrayFloat4* ShelterDI =
+				Cast<UNiagaraDataInterfaceArrayFloat4>(System->GetExposedParameters().GetDataInterface(ShelterVar)))
+		{
+			ShelterDI->FloatData.SetNumZeroed(MurimConfigLimits::ShelterRoofBoxFloat4Count);
+		}
 	}
 
 	UNiagaraEmitter* LoadTemplateEmitter(const TCHAR* AssetPath)
@@ -1342,6 +1364,48 @@ namespace
 		ConfigureEmitterPropertiesAndRenderer(System, TrailRecipe, Material, false);
 	}
 
+	FEmitterRecipe MakeHearthFlameRecipe(int32 MaxParticles)
+	{
+		FEmitterRecipe R;
+		R.EmitterName = TEXT("HearthFlame");
+		R.MaxParticles = FMath::Min(MaxParticles, 128);
+		R.LifetimeMin = 0.75f;
+		R.LifetimeMax = 1.25f;
+		R.SpawnRate = FMath::Min(28.0f, static_cast<float>(MaxParticles));
+		R.SpriteSize = FVector2f(42.0f, 56.0f);
+		R.BoxSize = FVector3f(32.0f, 32.0f, 16.0f);
+		R.BaseVelocity = FVector3f(0.0f, 0.0f, 65.0f);
+		R.WindScale = 12.0f;
+		R.CurlStrength = 28.0f;
+		R.CurlFrequency = 1.1f;
+		R.BaseColor = FLinearColor(2.40f, 1.35f, 0.42f, 0.92f);
+		R.SubImageSize = FVector2D(4.0, 4.0);
+		R.bEnableSubUV = true;
+		R.bRandomizeSubUV = true;
+		return R;
+	}
+
+	FEmitterRecipe MakeBeaconFlameRecipe(int32 MaxParticles)
+	{
+		FEmitterRecipe R;
+		R.EmitterName = TEXT("BeaconFlame");
+		R.MaxParticles = FMath::Min(MaxParticles, 256);
+		R.LifetimeMin = 0.90f;
+		R.LifetimeMax = 1.60f;
+		R.SpawnRate = FMath::Min(48.0f, static_cast<float>(MaxParticles));
+		R.SpriteSize = FVector2f(115.0f, 155.0f);
+		R.BoxSize = FVector3f(72.0f, 72.0f, 24.0f);
+		R.BaseVelocity = FVector3f(0.0f, 0.0f, 125.0f);
+		R.WindScale = 45.0f;
+		R.CurlStrength = 55.0f;
+		R.CurlFrequency = 0.85f;
+		R.BaseColor = FLinearColor(2.90f, 1.55f, 0.48f, 0.95f);
+		R.SubImageSize = FVector2D(4.0, 4.0);
+		R.bEnableSubUV = true;
+		R.bRandomizeSubUV = true;
+		return R;
+	}
+
 	FEmitterRecipe MakeWeatherRecipe(EMurimWeatherVfxKind Kind, int32 MaxParticles, bool bSecondaryRipples)
 	{
 		switch (Kind)
@@ -1360,6 +1424,10 @@ namespace
 				return MakeFirefliesRecipe(MaxParticles);
 			case EMurimWeatherVfxKind::WindGustStreaks:
 				return MakeWindGustStreaksRecipe(MaxParticles);
+			case EMurimWeatherVfxKind::HearthFlame:
+				return MakeHearthFlameRecipe(MaxParticles);
+			case EMurimWeatherVfxKind::BeaconFlame:
+				return MakeBeaconFlameRecipe(MaxParticles);
 			case EMurimWeatherVfxKind::AutumnLeaves2x2SubUV:
 			default:
 				return MakeLeavesRecipe(MaxParticles);

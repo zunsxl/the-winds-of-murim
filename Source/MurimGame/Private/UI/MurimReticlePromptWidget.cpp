@@ -1,0 +1,217 @@
+#include "UI/MurimReticlePromptWidget.h"
+#include "Blueprint/WidgetTree.h"
+#include "Camera/MurimGhostCamera.h"
+#include "Components/Border.h"
+#include "Components/BorderSlot.h"
+#include "Components/CanvasPanel.h"
+#include "Components/CanvasPanelSlot.h"
+#include "Components/HorizontalBox.h"
+#include "Components/HorizontalBoxSlot.h"
+#include "Components/Image.h"
+#include "Components/Overlay.h"
+#include "Components/OverlaySlot.h"
+#include "Components/SizeBox.h"
+#include "Components/TextBlock.h"
+#include "Components/VerticalBox.h"
+#include "Components/VerticalBoxSlot.h"
+#include "Core/MurimGameMode.h"
+#include "Engine/World.h"
+#include "UI/MurimUIStyleHelper.h"
+
+namespace
+{
+void BuildReticleOverlaySection(UWidgetTree* WidgetTree, UMurimUIStyleHelper* Helper, UVerticalBox* CenterStack,
+                                TObjectPtr<UImage>& OutReticleImage, TObjectPtr<UTextBlock>& OutFallbackSymbol)
+{
+	USizeBox* ReticleSizer = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("ReticleSizer"));
+	ReticleSizer->SetWidthOverride(36.0f);
+	ReticleSizer->SetHeightOverride(36.0f);
+	if (UVerticalBoxSlot* RetSlot = CenterStack->AddChildToVerticalBox(ReticleSizer))
+	{
+		RetSlot->SetHorizontalAlignment(HAlign_Center);
+	}
+
+	UOverlay* ReticleOverlay = WidgetTree->ConstructWidget<UOverlay>(UOverlay::StaticClass(), TEXT("ReticleOverlay"));
+	ReticleSizer->AddChild(ReticleOverlay);
+
+	OutReticleImage = WidgetTree->ConstructWidget<UImage>(UImage::StaticClass(), TEXT("ReticleImage"));
+	if (UOverlaySlot* ImgSlot = ReticleOverlay->AddChildToOverlay(OutReticleImage))
+	{
+		ImgSlot->SetHorizontalAlignment(HAlign_Center);
+		ImgSlot->SetVerticalAlignment(VAlign_Center);
+	}
+
+	OutFallbackSymbol = Helper->ConstructStyledText(WidgetTree, TEXT("ReticleFallbackSymbol"), TEXT("+"), 18, false);
+	OutFallbackSymbol->SetJustification(ETextJustify::Center);
+	if (UOverlaySlot* SymSlot = ReticleOverlay->AddChildToOverlay(OutFallbackSymbol))
+	{
+		SymSlot->SetHorizontalAlignment(HAlign_Center);
+		SymSlot->SetVerticalAlignment(VAlign_Center);
+	}
+}
+} // namespace
+
+UMurimReticlePromptWidget::UMurimReticlePromptWidget(const FObjectInitializer& ObjectInitializer)
+	: Super(ObjectInitializer)
+{
+	SetVisibility(ESlateVisibility::SelfHitTestInvisible);
+}
+
+void UMurimReticlePromptWidget::BuildWidgetTree()
+{
+	UMurimUIStyleHelper* Helper = GetStyleHelper();
+	const FMurimUIThemeConfig& Theme = Helper->GetTheme();
+
+	UCanvasPanel* RootCanvas =
+	    WidgetTree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass(), TEXT("ReticleRootCanvas"));
+	WidgetTree->RootWidget = RootCanvas;
+
+	UVerticalBox* CenterStack =
+	    WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("ReticleCenterStack"));
+	if (UCanvasPanelSlot* CenterSlot = RootCanvas->AddChildToCanvas(CenterStack))
+	{
+		CenterSlot->SetAnchors(FAnchors(0.5f, 0.5f, 0.5f, 0.5f));
+		CenterSlot->SetAlignment(FVector2D(0.5f, 0.25f));
+		CenterSlot->SetAutoSize(true);
+	}
+
+	BuildReticleOverlaySection(WidgetTree, Helper, CenterStack, ReticleImage, ReticleFallbackSymbol);
+
+	PromptFrameBorder = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("DoorPromptFrame"));
+	PromptFrameBorder->SetPadding(FMargin(12.0f, 6.0f));
+	PromptFrameBorder->SetVisibility(ESlateVisibility::Collapsed);
+	if (UVerticalBoxSlot* PromptSlot = CenterStack->AddChildToVerticalBox(PromptFrameBorder))
+	{
+		PromptSlot->SetHorizontalAlignment(HAlign_Center);
+		PromptSlot->SetPadding(FMargin(0.0f, 10.0f, 0.0f, 0.0f));
+	}
+
+	UHorizontalBox* PromptRow = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("PromptRow"));
+	PromptFrameBorder->SetContent(PromptRow);
+
+	KeycapBadgeBorder = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("PromptKeycapBadge"));
+	KeycapBadgeBorder->SetPadding(FMargin(7.0f, 2.0f));
+	KeycapText = Helper->ConstructStyledText(WidgetTree, TEXT("PromptKeycapText"), TEXT("E"), Theme.BodySmallPt, true);
+	KeycapText->SetColorAndOpacity(FSlateColor(Theme.BrightIvoryHighlight));
+	if (UBorderSlot* KeySlot = Cast<UBorderSlot>(KeycapBadgeBorder->SetContent(KeycapText)))
+	{
+		KeySlot->SetHorizontalAlignment(HAlign_Center);
+		KeySlot->SetVerticalAlignment(VAlign_Center);
+	}
+	if (UHorizontalBoxSlot* BadgeBoxSlot = PromptRow->AddChildToHorizontalBox(KeycapBadgeBorder))
+	{
+		BadgeBoxSlot->SetPadding(FMargin(0.0f, 0.0f, 8.0f, 0.0f));
+		BadgeBoxSlot->SetVerticalAlignment(VAlign_Center);
+	}
+
+	PromptVerbText = Helper->ConstructStyledText(
+	    WidgetTree, TEXT("PromptVerbText"), TEXT("Open Door"), Theme.BodyHudPt, false);
+	if (UHorizontalBoxSlot* VerbSlot = PromptRow->AddChildToHorizontalBox(PromptVerbText))
+	{
+		VerbSlot->SetVerticalAlignment(VAlign_Center);
+	}
+}
+
+void UMurimReticlePromptWidget::ApplyThemeStyles()
+{
+	RefreshVisualState();
+}
+
+void UMurimReticlePromptWidget::NativeConstruct()
+{
+	Super::NativeConstruct();
+	SyncFromWorld();
+}
+
+void UMurimReticlePromptWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
+{
+	Super::NativeTick(MyGeometry, InDeltaTime);
+	SyncFromWorld();
+}
+
+void UMurimReticlePromptWidget::SetGhostCamera(AMurimGhostCamera* InGhostCamera)
+{
+	CachedGhostCamera = InGhostCamera;
+	SyncFromWorld();
+}
+
+void UMurimReticlePromptWidget::SetDoorTargetInfo(const FMurimDoorTargetInfo& TargetInfo)
+{
+	CurrentTargetInfo = TargetInfo;
+	RefreshVisualState();
+}
+
+void UMurimReticlePromptWidget::SyncFromWorld()
+{
+	if (!CachedGhostCamera.IsValid())
+	{
+		if (UWorld* World = GetWorld())
+		{
+			if (const AMurimGameMode* GM = World->GetAuthGameMode<AMurimGameMode>())
+			{
+				CachedGhostCamera = GM->GetGhostCamera();
+			}
+		}
+	}
+	if (const AMurimGhostCamera* GhostCamera = CachedGhostCamera.Get())
+	{
+		SetDoorTargetInfo(GhostCamera->GetDoorTargetInfo());
+	}
+}
+
+void UMurimReticlePromptWidget::RefreshVisualState()
+{
+	UMurimUIStyleHelper* Helper = GetStyleHelper();
+	const FMurimUIThemeConfig& Theme = Helper->GetTheme();
+	const bool bTarget = CurrentTargetInfo.bHasTarget;
+	const FString& TexPath = bTarget ? Theme.ReticleTargetPath : Theme.ReticleIdlePath;
+	const bool bHasTex = Helper->ResolveTexture(TexPath) != nullptr;
+
+	if (ReticleImage)
+	{
+		ReticleImage->SetBrush(Helper->MakeImageBrush(
+		    TexPath, FVector2D(32.0, 32.0), bTarget ? Theme.BronzeGoldHighlight : Theme.WarmIvoryText));
+		ReticleImage->SetVisibility(bHasTex ? ESlateVisibility::SelfHitTestInvisible : ESlateVisibility::Collapsed);
+	}
+	if (ReticleFallbackSymbol)
+	{
+		ReticleFallbackSymbol->SetText(FText::FromString(bTarget ? TEXT("[\u25C6]") : TEXT("+")));
+		ReticleFallbackSymbol->SetColorAndOpacity(
+		    FSlateColor(bTarget ? Theme.BronzeGoldHighlight : FLinearColor(Theme.WarmIvoryText.R, Theme.WarmIvoryText.G, Theme.WarmIvoryText.B, 0.78f)));
+		ReticleFallbackSymbol->SetVisibility(
+		    bHasTex ? ESlateVisibility::Collapsed : ESlateVisibility::SelfHitTestInvisible);
+	}
+	if (PromptFrameBorder)
+	{
+		PromptFrameBorder->SetBrush(Helper->MakeNineSliceBrush(
+		    Theme.InteractPromptFramePath, Theme.InteractPromptMargin, Theme.PanelSlate, Theme.BronzeGold, 1.5f));
+		PromptFrameBorder->SetVisibility(bTarget ? ESlateVisibility::SelfHitTestInvisible : ESlateVisibility::Collapsed);
+	}
+	if (KeycapBadgeBorder)
+	{
+		KeycapBadgeBorder->SetBrush(Helper->MakeNineSliceBrush(
+		    Theme.KeycapBadgePath, Theme.KeycapBadgeMargin, Theme.PressedInk, Theme.BronzeGoldHighlight, 1.5f));
+	}
+	if (PromptVerbText)
+	{
+		const FString Verb = CurrentTargetInfo.PromptVerb.IsEmpty() ? TEXT("Open Door") : CurrentTargetInfo.PromptVerb;
+		PromptVerbText->SetText(FText::FromString(Verb));
+		PromptVerbText->SetColorAndOpacity(FSlateColor(Theme.BrightIvoryHighlight));
+	}
+}
+
+FString UMurimReticlePromptWidget::GetPromptText() const
+{
+	if (!CurrentTargetInfo.bHasTarget)
+	{
+		return FString();
+	}
+	const FString Verb = CurrentTargetInfo.PromptVerb.IsEmpty() ? TEXT("Open Door") : CurrentTargetInfo.PromptVerb;
+	return FString::Printf(TEXT("[E] %s"), *Verb);
+}
+
+FString UMurimReticlePromptWidget::GetReticleTexturePath() const
+{
+	const FMurimUIThemeConfig& Theme = const_cast<UMurimReticlePromptWidget*>(this)->GetStyleHelper()->GetTheme();
+	return CurrentTargetInfo.bHasTarget ? Theme.ReticleTargetPath : Theme.ReticleIdlePath;
+}

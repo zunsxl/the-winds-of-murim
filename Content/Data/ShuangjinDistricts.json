@@ -1,0 +1,78 @@
+{
+  "schemaVersion": 1,
+  "districtHysteresisCm": 150.0,
+  "districts": [
+    {
+      "id": "D1_TwinFordWharves",
+      "index": 0,
+      "displayName": "Twin-Ford Wharves & Timber Docks",
+      "minXCm": -25500.0,
+      "maxXCm": -8000.0,
+      "minYCm": -28000.0,
+      "maxYCm": 16000.0,
+      "minZCm": 180.0,
+      "maxZCm": 240.0,
+      "centroidCm": [-16750.0, -6000.0]
+    },
+    {
+      "id": "D2_CanalMarket",
+      "index": 1,
+      "displayName": "Canal Market & Arch Bridges",
+      "minXCm": -8000.0,
+      "maxXCm": 6500.0,
+      "minYCm": -14500.0,
+      "maxYCm": 16000.0,
+      "minZCm": 240.0,
+      "maxZCm": 500.0,
+      "centroidCm": [-750.0, 750.0]
+    },
+    {
+      "id": "D3_GuildCustoms",
+      "index": 2,
+      "displayName": "Guild & Maritime Customs Quarter",
+      "minXCm": -8000.0,
+      "maxXCm": 15000.0,
+      "minYCm": -28000.0,
+      "maxYCm": -14500.0,
+      "minZCm": 450.0,
+      "maxZCm": 800.0,
+      "centroidCm": [3500.0, -21250.0]
+    },
+    {
+      "id": "D4_LanternTeahouse",
+      "index": 3,
+      "displayName": "Lantern & Grand Teahouse Street",
+      "minXCm": 6500.0,
+      "maxXCm": 15000.0,
+      "minYCm": -14500.0,
+      "maxYCm": 16000.0,
+      "minZCm": 650.0,
+      "maxZCm": 1200.0,
+      "centroidCm": [10750.0, 750.0]
+    },
+    {
+      "id": "D5_TerracedResidential",
+      "index": 4,
+      "displayName": "Terraced Residential Lanes",
+      "minXCm": 15000.0,
+      "maxXCm": 23500.0,
+      "minYCm": -28000.0,
+      "maxYCm": 16000.0,
+      "minZCm": 1200.0,
+      "maxZCm": 2600.0,
+      "centroidCm": [19250.0, -6000.0]
+    },
+    {
+      "id": "D6_HarborShrine",
+      "index": 5,
+      "displayName": "Harbor Shrine & Signal Tower",
+      "minXCm": -25500.0,
+      "maxXCm": 23500.0,
+      "minYCm": 16000.0,
+      "maxYCm": 28000.0,
+      "minZCm": 1400.0,
+      "maxZCm": 3200.0,
+      "centroidCm": [-1000.0, 22000.0]
+    }
+  ]
+}

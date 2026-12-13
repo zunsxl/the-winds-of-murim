@@ -18,8 +18,8 @@ UENUM(BlueprintType)
 enum class EMurimControlType : uint8
 {
 	ActionButton = 0,
-	ClockToggle = 1,
-	CompassButton = 2,
+	PassTimePreset = 1,
+	TabButton = 2,
 	CheckboxToggle = 3,
 	Dropdown = 4,
 	Slider = 5
@@ -28,8 +28,7 @@ enum class EMurimControlType : uint8
 UENUM(BlueprintType)
 enum class EMurimCursorVisualState : uint8
 {
-	Default = 0,
-	CameraDrag = 1
+	Default = 0
 };
 
 UENUM(BlueprintType)
@@ -72,7 +71,7 @@ struct MURIMGAME_API FMurimControlVisualSpec
 	FString FrameTexturePath;
 };
 
-/** Read-only Controls Reference row (F-06, ART-013). */
+/** Read-only Controls Reference row (F-06, ART-013, CE-1..CE-13). */
 USTRUCT(BlueprintType)
 struct MURIMGAME_API FMurimControlsRefRow
 {
@@ -88,7 +87,7 @@ struct MURIMGAME_API FMurimControlsRefRow
 	FString ContextLabel;
 };
 
-/** Parsed UIThemeConfig.json payload with compiled Dark Lacquer-Ink Slate defaults (ART_README §3.2). */
+/** Parsed UIThemeConfig.json payload with compiled Dark Lacquer-Ink Slate defaults (v0.2.0 ART-011..015, ART-029). */
 USTRUCT(BlueprintType)
 struct MURIMGAME_API FMurimUIThemeConfig
 {
@@ -97,7 +96,7 @@ struct MURIMGAME_API FMurimUIThemeConfig
 	UPROPERTY(BlueprintReadOnly, Category = "Murim|UI")
 	int32 SchemaVersion = 1;
 
-	// Dark Lacquer-Ink Slate palette (DEC-042 Family 4 Option B, ART_README §3.2)
+	// Dark Lacquer-Ink Slate palette (#1E1C1A .. #938D83)
 	UPROPERTY(BlueprintReadOnly, Category = "Murim|UI")
 	FLinearColor PanelSlate = FLinearColor(0.0137f, 0.0116f, 0.0103f, 0.92f); // #1E1C1A
 
@@ -129,7 +128,7 @@ struct MURIMGAME_API FMurimUIThemeConfig
 	FLinearColor CinnabarBrightRim = FLinearColor(0.745f, 0.084f, 0.051f, 1.0f); // #E05240
 
 	UPROPERTY(BlueprintReadOnly, Category = "Murim|UI")
-	FLinearColor DisabledMutedSlate = FLinearColor(0.235f, 0.212f, 0.181f, 0.75f); // #857F76
+	FLinearColor DisabledMutedSlate = FLinearColor(0.287f, 0.262f, 0.223f, 0.85f); // #938D83 (>= 4.5:1 contrast)
 
 	// Typography
 	UPROPERTY(BlueprintReadOnly, Category = "Murim|UI")
@@ -150,20 +149,19 @@ struct MURIMGAME_API FMurimUIThemeConfig
 	UPROPERTY(BlueprintReadOnly, Category = "Murim|UI")
 	int32 BodySmallPt = 14;
 
-	// 9-slice margins (ART_README §3.2)
+	// 9-slice margins
 	FMargin TitlePanelMargin = FMargin(0.125f);
 	FMargin ModalFrameMargin = FMargin(0.125f);
 	FMargin PrimaryBtnMargin = FMargin(0.08f, 0.28f, 0.08f, 0.28f);
-	FMargin HudBarMargin = FMargin(0.04f, 0.28f, 0.04f, 0.28f);
+	FMargin HudBarMargin = FMargin(0.08f, 0.24f, 0.08f, 0.24f);
 	FMargin StateFrameMargin = FMargin(0.14f, 0.26f, 0.14f, 0.26f);
-	FMargin KeycapBadgeMargin = FMargin(0.20f);
+	FMargin KeycapBadgeMargin = FMargin(0.10f);
 	FMargin SliderTrackMargin = FMargin(0.10f, 0.35f, 0.10f, 0.35f);
+	FMargin InteractPromptMargin = FMargin(0.14f, 0.25f, 0.14f, 0.25f);
 
-	// Pivots and cursor hotspots (ART_README §3.2)
+	// Pivots and cursor hotspots
 	FVector2D SunMoonDialPivot = FVector2D(0.5, 0.5);
-	FVector2D CompassNeedlePivot = FVector2D(0.5, 0.5);
 	FVector2D CursorDefaultHotspot = FVector2D(0.0625, 0.0625);
-	FVector2D CursorCameraDragHotspot = FVector2D(0.5, 0.5);
 	FVector2D CursorSizePx = FVector2D(64.0, 64.0);
 
 	// Contracted UI texture paths (/Game/UI/Textures/...)
@@ -174,7 +172,6 @@ struct MURIMGAME_API FMurimUIThemeConfig
 	FString HudBarFramePath = TEXT("/Game/UI/Textures/HUD/T_UI_HudBarFrame.T_UI_HudBarFrame");
 	FString SunMoonDialBgPath = TEXT("/Game/UI/Textures/HUD/T_UI_SunMoonDialBg.T_UI_SunMoonDialBg");
 	FString SunMoonDialNeedlePath = TEXT("/Game/UI/Textures/HUD/T_UI_SunMoonDialNeedle.T_UI_SunMoonDialNeedle");
-	FString MenuIconPath = TEXT("/Game/UI/Textures/HUD/T_UI_Icon_Menu.T_UI_Icon_Menu");
 
 	FString SeasonSpringIconPath = TEXT("/Game/UI/Textures/HUD/T_UI_Icon_Season_Spring.T_UI_Icon_Season_Spring");
 	FString SeasonSummerIconPath = TEXT("/Game/UI/Textures/HUD/T_UI_Icon_Season_Summer.T_UI_Icon_Season_Summer");
@@ -186,18 +183,18 @@ struct MURIMGAME_API FMurimUIThemeConfig
 	FString WeatherRainIconPath = TEXT("/Game/UI/Textures/HUD/T_UI_Icon_Weather_Rain.T_UI_Icon_Weather_Rain");
 	FString WeatherSnowIconPath = TEXT("/Game/UI/Textures/HUD/T_UI_Icon_Weather_Snow.T_UI_Icon_Weather_Snow");
 
-	FString ClockPauseIconPath = TEXT("/Game/UI/Textures/HUD/T_UI_Icon_Clock_Pause.T_UI_Icon_Clock_Pause");
-	FString ClockNormalIconPath = TEXT("/Game/UI/Textures/HUD/T_UI_Icon_Clock_Normal.T_UI_Icon_Clock_Normal");
-	FString ClockFastIconPath = TEXT("/Game/UI/Textures/HUD/T_UI_Icon_Clock_Fast.T_UI_Icon_Clock_Fast");
-	FString ClockFastestIconPath = TEXT("/Game/UI/Textures/HUD/T_UI_Icon_Clock_Fastest.T_UI_Icon_Clock_Fastest");
+	FString ReticleIdlePath = TEXT("/Game/UI/Textures/HUD/T_UI_Reticle_Idle.T_UI_Reticle_Idle");
+	FString ReticleTargetPath = TEXT("/Game/UI/Textures/HUD/T_UI_Reticle_Target.T_UI_Reticle_Target");
+	FString InteractPromptFramePath = TEXT("/Game/UI/Textures/HUD/T_UI_InteractPromptFrame.T_UI_InteractPromptFrame");
+	FString PassTimeDialPath = TEXT("/Game/UI/Textures/HUD/T_UI_PassTimeDial.T_UI_PassTimeDial");
 
-	FString CompassBasePath = TEXT("/Game/UI/Textures/Panels/T_UI_CompassBase.T_UI_CompassBase");
-	FString CompassNeedlePath = TEXT("/Game/UI/Textures/Panels/T_UI_CompassNeedle.T_UI_CompassNeedle");
+	FString CompassRibbonFramePath = TEXT("/Game/UI/Textures/Panels/T_UI_CompassRibbonFrame.T_UI_CompassRibbonFrame");
+	FString CompassTicksPath = TEXT("/Game/UI/Textures/Panels/T_UI_CompassTicks.T_UI_CompassTicks");
+	FString CompassCenterMarkPath = TEXT("/Game/UI/Textures/Panels/T_UI_CompassCenterMark.T_UI_CompassCenterMark");
 	FString ModalFramePath = TEXT("/Game/UI/Textures/Panels/T_UI_ModalFrame.T_UI_ModalFrame");
 	FString DividerLinePath = TEXT("/Game/UI/Textures/Panels/T_UI_DividerLine.T_UI_DividerLine");
 	FString KeycapBadgePath = TEXT("/Game/UI/Textures/Panels/T_UI_KeycapBadge.T_UI_KeycapBadge");
 	FString CursorDefaultPath = TEXT("/Game/UI/Textures/Panels/T_UI_Cursor_Default.T_UI_Cursor_Default");
-	FString CursorCameraDragPath = TEXT("/Game/UI/Textures/Panels/T_UI_Cursor_CameraDrag.T_UI_Cursor_CameraDrag");
 
 	FString StateIdlePath = TEXT("/Game/UI/Textures/States/T_UI_State_Idle.T_UI_State_Idle");
 	FString StateHoverPath = TEXT("/Game/UI/Textures/States/T_UI_State_Hover.T_UI_State_Hover");
@@ -210,7 +207,7 @@ struct MURIMGAME_API FMurimUIThemeConfig
 	FString SliderTrackPath = TEXT("/Game/UI/Textures/States/T_UI_SliderTrack.T_UI_SliderTrack");
 	FString SliderThumbPath = TEXT("/Game/UI/Textures/States/T_UI_SliderThumb.T_UI_SliderThumb");
 
-	// Additive v0.1.4 Graphics & Camera labels (compiled fallbacks keep schemaVersion: 1 compat)
+	// Graphics, Camera & Pass Time labels
 	FString GraphicsTabLabel = TEXT("Graphics");
 	FString QualityPresetLabel = TEXT("Quality Preset");
 	FString UpscalerModeLabel = TEXT("Upscaler / AA");
@@ -218,11 +215,11 @@ struct MURIMGAME_API FMurimUIThemeConfig
 	FString SharpnessLabel = TEXT("Upscaler Sharpness");
 
 	FString CameraTabLabel = TEXT("Camera");
-	FString EdgePanLabel = TEXT("Screen-Edge Panning");
-	FString ZoomToCursorLabel = TEXT("Zoom to Cursor");
-	FString AutoPitchOnZoomLabel = TEXT("Auto-Adjust Pitch on Zoom");
-	FString InvertOrbitYawLabel = TEXT("Invert Mouse Orbit");
-	FString InvertPitchTiltLabel = TEXT("Invert Mouse Tilt");
-	FString SensitivityLabel = TEXT("Camera Sensitivity");
-	FString SmoothingLabel = TEXT("Camera Smoothing");
+	FString MouseSensitivityLabel = TEXT("Mouse Look Sensitivity");
+	FString InvertLookYLabel = TEXT("Invert Look Y-Axis");
+	FString BaseFlightSpeedLabel = TEXT("Base Flight Speed");
+
+	FString PassTimeTitleLabel = TEXT("Pass Time");
+	float PassTimeFadeOutSec = 0.22f;
+	float PassTimeFadeInSec = 0.28f;
 };

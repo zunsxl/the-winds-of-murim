@@ -192,11 +192,10 @@ namespace
 		bOk &= ReadMarginField(**Margins, TEXT("stateFrame"), OutTheme.StateFrameMargin);
 		bOk &= ReadMarginField(**Margins, TEXT("keycapBadge"), OutTheme.KeycapBadgeMargin);
 		bOk &= ReadMarginField(**Margins, TEXT("sliderTrack"), OutTheme.SliderTrackMargin);
+		bOk &= ReadMarginField(**Margins, TEXT("interactPrompt"), OutTheme.InteractPromptMargin);
 
 		bOk &= ReadVec2Field(**Pivots, TEXT("sunMoonDialPivot"), OutTheme.SunMoonDialPivot);
-		bOk &= ReadVec2Field(**Pivots, TEXT("compassNeedlePivot"), OutTheme.CompassNeedlePivot);
 		bOk &= ReadVec2Field(**Pivots, TEXT("cursorDefaultHotspot"), OutTheme.CursorDefaultHotspot);
-		bOk &= ReadVec2Field(**Pivots, TEXT("cursorCameraDragHotspot"), OutTheme.CursorCameraDragHotspot);
 		bOk &= ReadVec2Field(**Pivots, TEXT("cursorSizePx"), OutTheme.CursorSizePx);
 		return bOk;
 	}
@@ -215,7 +214,6 @@ namespace
 			{TEXT("hudBarFramePath"), &OutTheme.HudBarFramePath},
 			{TEXT("sunMoonDialBgPath"), &OutTheme.SunMoonDialBgPath},
 			{TEXT("sunMoonDialNeedlePath"), &OutTheme.SunMoonDialNeedlePath},
-			{TEXT("menuIconPath"), &OutTheme.MenuIconPath},
 			{TEXT("seasonSpringIconPath"), &OutTheme.SeasonSpringIconPath},
 			{TEXT("seasonSummerIconPath"), &OutTheme.SeasonSummerIconPath},
 			{TEXT("seasonAutumnIconPath"), &OutTheme.SeasonAutumnIconPath},
@@ -224,17 +222,17 @@ namespace
 			{TEXT("weatherMistIconPath"), &OutTheme.WeatherMistIconPath},
 			{TEXT("weatherRainIconPath"), &OutTheme.WeatherRainIconPath},
 			{TEXT("weatherSnowIconPath"), &OutTheme.WeatherSnowIconPath},
-			{TEXT("clockPauseIconPath"), &OutTheme.ClockPauseIconPath},
-			{TEXT("clockNormalIconPath"), &OutTheme.ClockNormalIconPath},
-			{TEXT("clockFastIconPath"), &OutTheme.ClockFastIconPath},
-			{TEXT("clockFastestIconPath"), &OutTheme.ClockFastestIconPath},
-			{TEXT("compassBasePath"), &OutTheme.CompassBasePath},
-			{TEXT("compassNeedlePath"), &OutTheme.CompassNeedlePath},
+			{TEXT("reticleIdlePath"), &OutTheme.ReticleIdlePath},
+			{TEXT("reticleTargetPath"), &OutTheme.ReticleTargetPath},
+			{TEXT("interactPromptFramePath"), &OutTheme.InteractPromptFramePath},
+			{TEXT("passTimeDialPath"), &OutTheme.PassTimeDialPath},
+			{TEXT("compassRibbonFramePath"), &OutTheme.CompassRibbonFramePath},
+			{TEXT("compassTicksPath"), &OutTheme.CompassTicksPath},
+			{TEXT("compassCenterMarkPath"), &OutTheme.CompassCenterMarkPath},
 			{TEXT("modalFramePath"), &OutTheme.ModalFramePath},
 			{TEXT("dividerLinePath"), &OutTheme.DividerLinePath},
 			{TEXT("keycapBadgePath"), &OutTheme.KeycapBadgePath},
 			{TEXT("cursorDefaultPath"), &OutTheme.CursorDefaultPath},
-			{TEXT("cursorCameraDragPath"), &OutTheme.CursorCameraDragPath},
 			{TEXT("stateIdlePath"), &OutTheme.StateIdlePath},
 			{TEXT("stateHoverPath"), &OutTheme.StateHoverPath},
 			{TEXT("statePressedPath"), &OutTheme.StatePressedPath},
@@ -287,15 +285,31 @@ namespace
 
 		const TPair<const TCHAR*, FString*> CameraPairs[] = {
 			{TEXT("tabLabel"), &OutTheme.CameraTabLabel},
-			{TEXT("edgePanLabel"), &OutTheme.EdgePanLabel},
-			{TEXT("zoomToCursorLabel"), &OutTheme.ZoomToCursorLabel},
-			{TEXT("autoPitchOnZoomLabel"), &OutTheme.AutoPitchOnZoomLabel},
-			{TEXT("invertOrbitYawLabel"), &OutTheme.InvertOrbitYawLabel},
-			{TEXT("invertPitchTiltLabel"), &OutTheme.InvertPitchTiltLabel},
-			{TEXT("sensitivityLabel"), &OutTheme.SensitivityLabel},
-			{TEXT("smoothingLabel"), &OutTheme.SmoothingLabel}
+			{TEXT("sensitivityLabel"), &OutTheme.MouseSensitivityLabel},
+			{TEXT("invertLookYLabel"), &OutTheme.InvertLookYLabel},
+			{TEXT("baseFlightSpeedLabel"), &OutTheme.BaseFlightSpeedLabel}
 		};
 		ReadOptionalLabelsGroup(Root, TEXT("cameraSettingsLabels"), CameraPairs, UE_ARRAY_COUNT(CameraPairs));
+
+		const TSharedPtr<FJsonObject>* PassObj = nullptr;
+		if (Root.TryGetObjectField(TEXT("passTimeModal"), PassObj) && PassObj && PassObj->IsValid())
+		{
+			FString TitleVal;
+			if ((*PassObj)->TryGetStringField(TEXT("titleLabel"), TitleVal) && !TitleVal.TrimStartAndEnd().IsEmpty())
+			{
+				OutTheme.PassTimeTitleLabel = TitleVal;
+			}
+			double FadeOutRaw = 0.0;
+			if ((*PassObj)->TryGetNumberField(TEXT("fadeOutSec"), FadeOutRaw) && FMath::IsFinite(FadeOutRaw) && FadeOutRaw > 0.0)
+			{
+				OutTheme.PassTimeFadeOutSec = static_cast<float>(FMath::Clamp(FadeOutRaw, 0.05, 2.0));
+			}
+			double FadeInRaw = 0.0;
+			if ((*PassObj)->TryGetNumberField(TEXT("fadeInSec"), FadeInRaw) && FMath::IsFinite(FadeInRaw) && FadeInRaw > 0.0)
+			{
+				OutTheme.PassTimeFadeInSec = static_cast<float>(FMath::Clamp(FadeInRaw, 0.05, 2.0));
+			}
+		}
 	}
 
 	bool HasValidFontFaceData(const UFontFace* FaceAsset)
@@ -403,12 +417,12 @@ void UMurimUIStyleHelper::PreloadThemeAssets()
 
 	const FString TexturePaths[] = {
 		Theme.TitleWordmarkPath, Theme.TitlePanelPath, Theme.PrimaryButtonFramePath,
-		Theme.HudBarFramePath, Theme.SunMoonDialBgPath, Theme.SunMoonDialNeedlePath, Theme.MenuIconPath,
+		Theme.HudBarFramePath, Theme.SunMoonDialBgPath, Theme.SunMoonDialNeedlePath,
 		Theme.SeasonSpringIconPath, Theme.SeasonSummerIconPath, Theme.SeasonAutumnIconPath, Theme.SeasonWinterIconPath,
 		Theme.WeatherClearIconPath, Theme.WeatherMistIconPath, Theme.WeatherRainIconPath, Theme.WeatherSnowIconPath,
-		Theme.ClockPauseIconPath, Theme.ClockNormalIconPath, Theme.ClockFastIconPath, Theme.ClockFastestIconPath,
-		Theme.CompassBasePath, Theme.CompassNeedlePath, Theme.ModalFramePath, Theme.DividerLinePath,
-		Theme.KeycapBadgePath, Theme.CursorDefaultPath, Theme.CursorCameraDragPath,
+		Theme.ReticleIdlePath, Theme.ReticleTargetPath, Theme.InteractPromptFramePath, Theme.PassTimeDialPath,
+		Theme.CompassRibbonFramePath, Theme.CompassTicksPath, Theme.CompassCenterMarkPath,
+		Theme.ModalFramePath, Theme.DividerLinePath, Theme.KeycapBadgePath, Theme.CursorDefaultPath,
 		Theme.StateIdlePath, Theme.StateHoverPath, Theme.StatePressedPath, Theme.StateSelectedPath, Theme.StateDisabledPath,
 		Theme.CheckboxOffPath, Theme.CheckboxOnPath, Theme.DropdownArrowPath, Theme.SliderTrackPath, Theme.SliderThumbPath
 	};
@@ -590,7 +604,8 @@ bool UMurimUIStyleHelper::IsStateApplicable(EMurimControlType ControlType, EMuri
 	}
 	if (State == EMurimControlState::Selected)
 	{
-		return ControlType == EMurimControlType::ClockToggle
+		return ControlType == EMurimControlType::PassTimePreset
+			|| ControlType == EMurimControlType::TabButton
 			|| ControlType == EMurimControlType::CheckboxToggle
 			|| ControlType == EMurimControlType::Dropdown
 			|| ControlType == EMurimControlType::ActionButton;
@@ -988,51 +1003,32 @@ USizeBox* UMurimUIStyleHelper::ConstructDividerLine(
 TArray<FMurimControlsRefRow> UMurimUIStyleHelper::GetControlsReferenceRows()
 {
 	TArray<FMurimControlsRefRow> Rows;
-	Rows.Reserve(22);
+	Rows.Reserve(12);
 
 	const FMurimControlsRefRow NavRows[] = {
-		{TEXT("W / A / S / D  or  Arrows"), TEXT("Pan Camera"), TEXT("Live Valley")},
-		{TEXT("Shift (Hold)"), TEXT("Accelerated Pan (2.25\u00D7)"), TEXT("Live Valley")},
-		{TEXT("Right Mouse (Drag)"), TEXT("Anchored Ground-Plane Pan"), TEXT("Live Valley")},
-		{TEXT("Screen Edges"), TEXT("Edge Pan (Toggleable)"), TEXT("Live Valley")},
-		{TEXT("Q / E"), TEXT("Rotate Camera Yaw"), TEXT("Live Valley")},
-		{TEXT("[ / ]"), TEXT("Snap Yaw -45\u00B0 / +45\u00B0"), TEXT("Live Valley")},
-		{TEXT("N  or  Click Compass"), TEXT("Face North"), TEXT("Live Valley")},
-		{TEXT("Middle Mouse / Alt+LMB"), TEXT("Orbit Yaw & Tilt Pitch"), TEXT("Live Valley")},
+		{TEXT("Mouse Move"), TEXT("Look (Yaw & Pitch)"), TEXT("Live City")},
+		{TEXT("W / A / S / D"), TEXT("Move Horizontally (View-Relative)"), TEXT("Live City")},
+		{TEXT("Space / C"), TEXT("Fly Up / Down (World-Vertical)"), TEXT("Live City")},
+		{TEXT("Shift (Hold)"), TEXT("Fast Flight Boost (2.50\u00D7)"), TEXT("Live City")},
+		{TEXT("Alt (Hold)"), TEXT("Slow Precision Inspection (0.35\u00D7)"), TEXT("Live City")},
+		{TEXT("Mouse Wheel"), TEXT("Step Session Flight Speed (150\u20133600 cm/s)"), TEXT("Live City")},
+		{TEXT("Home"), TEXT("Return to Twin-Ford Wharf Overview"), TEXT("Live City")},
 	};
-	const FMurimControlsRefRow ViewRows[] = {
-		{TEXT("R / F  or  Ctrl+Wheel"), TEXT("Tilt Pitch Up / Down"), TEXT("Live Valley")},
-		{TEXT("T  or  Double-Click MMB"), TEXT("Reset Pitch to Zoom Curve"), TEXT("Live Valley")},
-		{TEXT("Mouse Wheel"), TEXT("Zoom (Cursor-Centric Option)"), TEXT("Live Valley")},
-		{TEXT("= / -  or  PgUp / PgDn"), TEXT("Continuous Keyboard Zoom"), TEXT("Live Valley")},
-		{TEXT("Num+ / Num-"), TEXT("Continuous Numpad Zoom"), TEXT("Live Valley")},
-		{TEXT("Alt + Right Mouse"), TEXT("Stepless Dolly Zoom"), TEXT("Live Valley")},
-		{TEXT("Double-Click Left Mouse"), TEXT("Glide Focus to Terrain"), TEXT("Live Valley")},
-		{TEXT("Home"), TEXT("Reset Valley Overview"), TEXT("Live Valley")},
-	};
-	const FMurimControlsRefRow SystemRows[] = {
-		{TEXT("Ctrl + F5..F8"), TEXT("Save Camera Bookmark 1\u20134"), TEXT("Live Valley")},
-		{TEXT("F5..F8"), TEXT("Recall Camera Bookmark 1\u20134"), TEXT("Live Valley")},
-		{TEXT("Space"), TEXT("Pause / Resume Clock"), TEXT("Live Valley")},
-		{TEXT("1 / 2 / 3"), TEXT("Normal / Fast / Fastest Speed"), TEXT("Live Valley")},
-		{TEXT("F10"), TEXT("Hide / Restore HUD"), TEXT("Live Valley")},
-		{TEXT("Esc"), TEXT("System Menu / Back"), TEXT("Global")},
+	const FMurimControlsRefRow WorldSystemRows[] = {
+		{TEXT("E"), TEXT("Open / Close Targeted Door"), TEXT("Live City")},
+		{TEXT("T"), TEXT("Open / Close Pass Time Modal"), TEXT("Live City / Modal")},
+		{TEXT("F10"), TEXT("Hide / Restore Exploration HUD"), TEXT("Live City")},
+		{TEXT("Esc"), TEXT("System Menu / Close Modal"), TEXT("Global")},
+		{TEXT("Settings \u2192 Graphics"), TEXT("5-Tier Scalability & Upscaler Controls"), TEXT("Menu")},
 	};
 
 	Rows.Append(NavRows, UE_ARRAY_COUNT(NavRows));
-	Rows.Append(ViewRows, UE_ARRAY_COUNT(ViewRows));
-	Rows.Append(SystemRows, UE_ARRAY_COUNT(SystemRows));
+	Rows.Append(WorldSystemRows, UE_ARRAY_COUNT(WorldSystemRows));
 	return Rows;
 }
 
 void UMurimUIStyleHelper::NotifyPointerOverHud(UWorld* World, bool bOverHud)
 {
-	if (!World)
-	{
-		return;
-	}
-	if (AMurimPlayerController* PC = Cast<AMurimPlayerController>(World->GetFirstPlayerController()))
-	{
-		PC->SetPointerOverHud(bOverHud);
-	}
+	(void)World;
+	(void)bOverHud;
 }

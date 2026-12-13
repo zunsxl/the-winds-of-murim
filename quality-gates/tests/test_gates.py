@@ -2310,113 +2310,123 @@ Source files go under `Staging/`.
             self.assertIn("outside airy window", aq4_msgs["Staging/Textures/Foliage/T_Bamboo_CulmLeaf_D.png"])
             self.assertIn("sky-gap perforations", aq4_msgs["Staging/Textures/Foliage/T_Leaf_Deciduous_D.png"])
 
-    def test_t_tool_04_v016_spec_contracts_version_and_playtest_harness_regression(self) -> None:
-        """T-TOOL-04: Verify v0.1.6 version sync, notice staging, 4-pad mirror, 153-deliverable spec, and harness."""
+    def test_t_tool_04_v020_spec_contracts_version_and_playtest_harness_regression(self) -> None:
+        """T-TOOL-04: Verify v0.2.0 version sync, 27 ART-003..029 specs, urban Wrap density band, and dual-tier harness."""
+        from gates.art_quality_gate import (
+            URBAN_WRAP_TEXEL_DENSITY_MAX_PXM,
+            URBAN_WRAP_TEXEL_DENSITY_MIN_PXM,
+            WRAP_TEXEL_DENSITY_MAX_PXM,
+            WRAP_TEXEL_DENSITY_MIN_PXM,
+            get_wrap_texel_density_band,
+        )
+
         repo_root = ROOT.parent
-        self.assertEqual((repo_root / "VERSION").read_text(encoding="utf-8").strip(), "0.1.6")
+        self.assertEqual((repo_root / "VERSION").read_text(encoding="utf-8").strip(), "0.2.0")
         ini_text = (repo_root / "Config" / "DefaultGame.ini").read_text(encoding="utf-8")
-        self.assertIn("ProjectVersion=0.1.6", ini_text)
+        self.assertIn("ProjectVersion=0.2.0", ini_text)
         self.assertIn('DirectoriesToAlwaysStageAsNonUFS=(Path="../Build/Notices")', ini_text)
+        self.assertIn('+MapsToCook=(FilePath="/Game/Maps/L_Shuangjin")', ini_text)
 
         theme_data = json.loads((repo_root / "Content" / "Data" / "UIThemeConfig.json").read_text(encoding="utf-8"))
         self.assertEqual(theme_data["palette"]["disabledMutedSlateHex"], "#938D83")
 
+        # Home Valley clearing pads preserved intact for P2-1 regression (DEC-096)
         valley_data = json.loads((repo_root / "Content" / "Data" / "ValleyBounds.json").read_text(encoding="utf-8"))
         pads = {p["id"]: p for p in valley_data.get("clearingPads", [])}
         self.assertEqual(set(pads.keys()), {"VillageClearing", "EastPoolsideMeadow", "LowerBench", "UpperBench"})
-        for pad in pads.values():
-            self.assertEqual(pad["minWaterSetbackM"], 18.0)
 
-        v016_spec = repo_root / "docs" / "specs" / "v0.1.6-technical-spec.md"
-        parsed = parse_art_contract(v016_spec.read_text(encoding="utf-8"))
-        self.assertEqual(len(parsed.deliverables), 153)
+        # Verify urban eye-level Wrap texel density band [256, 1024] vs macro [128, 512]
+        self.assertEqual((URBAN_WRAP_TEXEL_DENSITY_MIN_PXM, URBAN_WRAP_TEXEL_DENSITY_MAX_PXM), (256.0, 1024.0))
+        self.assertEqual(
+            get_wrap_texel_density_band("Staging/Meshes/Shuangjin/Kits/SM_Kit_D1_Wall_01.fbx"),
+            (URBAN_WRAP_TEXEL_DENSITY_MIN_PXM, URBAN_WRAP_TEXEL_DENSITY_MAX_PXM),
+        )
+        self.assertEqual(
+            get_wrap_texel_density_band("Staging/Meshes/Foliage/SM_Tree_Deciduous_01.fbx"),
+            (WRAP_TEXEL_DENSITY_MIN_PXM, WRAP_TEXEL_DENSITY_MAX_PXM),
+        )
+
+        v020_spec = repo_root / "docs" / "specs" / "v0.2.0-technical-spec.md"
+        parsed = parse_art_contract(v020_spec.read_text(encoding="utf-8"))
+        art_ids = {d.art_id for d in parsed.deliverables}
+        self.assertEqual(len(art_ids), 27)
+        for num in range(3, 30):
+            self.assertIn(f"ART-{num:03d}", art_ids)
+
         models = {d.filename: d.model_rule for d in parsed.deliverables if d.kind == "model"}
         textures = {d.filename: d.texture_rule for d in parsed.deliverables if d.kind == "texture"}
-        self.assertEqual(len(models), 30)
-        for tree_fbx in (
-            "SM_Tree_Deciduous_01.fbx",
-            "SM_Tree_Pine_01.fbx",
-            "SM_Bamboo_Grove_01.fbx",
-            "SM_Tree_Willow_01.fbx",
-        ):
-            self.assertEqual(models[tree_fbx].max_materials, 2, tree_fbx)
-            self.assertTrue(models[tree_fbx].allow_wrap_uv0, tree_fbx)
-            self.assertFalse(models[tree_fbx].require_uv1, tree_fbx)
-        stream_rule = models["SM_StreamRibbon_01.fbx"]
-        self.assertEqual(stream_rule.max_materials, 1)
-        self.assertTrue(stream_rule.allow_wrap_uv0)
-        self.assertEqual(stream_rule.max_triangles, 24000)
-        self.assertAlmostEqual(stream_rule.height_m or 0.0, 140.0, places=3)
-        self.assertAlmostEqual(stream_rule.max_radius_m or 0.0, 1050.0, places=3)
-        pool_rule = models["SM_NaturalPool_01.fbx"]
-        self.assertEqual(pool_rule.max_triangles, 9000)
-        self.assertAlmostEqual(pool_rule.height_m or 0.0, 2.0, places=3)
-        self.assertAlmostEqual(pool_rule.max_radius_m or 0.0, 92.0, places=3)
-        self.assertEqual(models["SM_Rock_Cliff_01.fbx"].max_materials, 1)
-        self.assertEqual(models["SM_Rock_Cliff_01.fbx"].max_triangles, 350000)
-        self.assertEqual(models["SM_Groundcover_Grass_01.fbx"].max_triangles, 140)
-        self.assertIn("T_Bark_Bamboo_D.png", textures)
-        self.assertIn("T_Leaf_Bamboo_D.png", textures)
-        self.assertNotIn("T_Bamboo_CulmLeaf_D.png", textures)
-        self.assertEqual(textures["T_Rock_Mountain_D.png"].channels, "RGBA")
+        self.assertEqual(models["SM_Door_SingleHinged_01.fbx"].max_materials, 3)
+        self.assertEqual(models["SM_Landmark_GrandTeahouse_Ext.fbx"].max_materials, 6)
+        self.assertIn("T_Shuangjin_H16.png", textures)
+        self.assertIn("T_Shuangjin_Mask_InteriorDry.png", textures)
+        self.assertIn("T_UI_CompassRibbonFrame.png", textures)
+        self.assertNotIn("T_UI_CompassBase.png", textures)
+        self.assertNotIn("T_UI_Icon_Clock_Pause.png", textures)
 
-        # Verify playtest harness alignment for v0.1.6 baselines, MANIFEST enforcement & PT-15 validity gate
+        # Verify playtest harness alignment for v0.2.0 baselines, dual-tier PT-15 budgets & IHDR expectations
         playtest_dir = repo_root / "tests" / "playtest"
         if str(playtest_dir) not in sys.path:
             sys.path.insert(0, str(playtest_dir))
         import run_playtests  # type: ignore
 
-        self.assertEqual(run_playtests.DEFAULT_BASELINES_DIR.name, "v0.1.6")
-        self.assertFalse(hasattr(run_playtests, "ART_REVIEW_V1_PATH"))
-        self.assertEqual(run_playtests.PERF_BUDGETS["asset_vram_mib"], 1024.0)
-        self.assertEqual(len(run_playtests.EXPECTED_CAPTURE_PNGS), 60)
-        for req_png in (
-            "PT-13-settings-graphics.png",
-            "PT-13-settings-graphics-720p.png",
-            "PT-13-settings-controls-bottom-720p.png",
-            "PT-13-settings-ultrawide.png",
-            "PT-19-winter-sweep-70m.png",
-            "PT-22-transect-10m.png",
-            "PT-22-bendA-up.png",
-            "PT-22-rim-320m.png",
-        ):
-            self.assertIn(req_png, run_playtests.EXPECTED_CAPTURE_PNGS)
+        self.assertEqual(run_playtests.DEFAULT_BASELINES_DIR.name, "v0.2.0")
+        self.assertEqual(len(run_playtests.EXPECTED_CAPTURE_PNGS), 54)
+        self.assertEqual(run_playtests.expected_dimensions_for_png("PT-01-title.png"), (2560, 1440))
+        self.assertEqual(run_playtests.expected_dimensions_for_png("PT-03-low-d1-wharves.png"), (1920, 1080))
+        self.assertEqual(run_playtests.expected_dimensions_for_png("PT-13-settings-720p.png"), (1280, 720))
+        self.assertEqual(run_playtests.expected_dimensions_for_png("PT-13-settings-ultrawide.png"), (3440, 1440))
+        self.assertEqual(run_playtests.PERF_BUDGETS_BY_TIER["epic"]["peak_draw_calls"], 1400)
+        self.assertEqual(run_playtests.PERF_BUDGETS_BY_TIER["epic"]["asset_vram_mib"], 3584.0)
+        self.assertEqual(run_playtests.PERF_BUDGETS_BY_TIER["low"]["peak_draw_calls"], 900)
+        self.assertEqual(run_playtests.PERF_BUDGETS_BY_TIER["low"]["asset_vram_mib"], 1536.0)
 
-        pt21_path = playtest_dir / "scripts" / "PT-21.json"
-        valid_pt21, pt21_data, msg_pt21 = run_playtests.validate_script_schema(pt21_path)
-        self.assertTrue(valid_pt21, msg_pt21)
-        self.assertEqual(pt21_data.get("kind"), "Capture")
-
-        pt15_path = playtest_dir / "scripts" / "PT-15.json"
-        valid, pt15_data, msg = run_playtests.validate_script_schema(pt15_path)
-        self.assertTrue(valid, msg)
-        self.assertEqual(pt15_data["budgets"]["assetVramMiB"], 1024.0)
-
-        ok_telem = {
+        epic_ok = {
             "checkId": "PT-15",
+            "tier": "Epic",
             "validFrameSampleCount": 120,
             "validGpuSampleCount": 120,
-            "backbufferWidth": 1920,
-            "backbufferHeight": 1080,
+            "backbufferWidth": 2560,
+            "backbufferHeight": 1440,
             "screenPercentageActual": 100.0,
             "p95FrameMs": 14.5,
             "meanGpuMs": 13.0,
             "meanGameThreadMs": 2.8,
             "meanRenderThreadMs": 4.2,
-            "peakDrawCalls": 580,
-            "assetVramMiB": 980.0,
-            "peakTextureVramMiB": 985.0,
+            "peakDrawCalls": 1250,
+            "assetVramMiB": 2800.0,
+            "peakTextureVramMiB": 2400.0,
         }
-        self.assertEqual(run_playtests.check_perf_budgets(ok_telem, pt15_data), [])
-        for bad_patch, substr in (
-            ({"assetVramMiB": 1040.0}, "assetVramMiB"),
-            ({"meanGpuMs": 0.0}, "INVALID ZERO TELEMETRY"),
-            ({"validGpuSampleCount": 12}, "INSUFFICIENT SAMPLES"),
-            ({"backbufferWidth": 1707, "backbufferHeight": 1067}, "INVALID BACKBUFFER"),
-            ({"screenPercentageActual": 75.0}, "INVALID SCREEN_PERCENTAGE"),
+        low_ok = {
+            "checkId": "PT-15",
+            "tier": "Low",
+            "graphicsQualityPreset": 0,
+            "validFrameSampleCount": 120,
+            "validGpuSampleCount": 120,
+            "backbufferWidth": 1920,
+            "backbufferHeight": 1080,
+            "screenPercentageActual": 100.0,
+            "p95FrameMs": 14.0,
+            "meanGpuMs": 12.2,
+            "meanGameThreadMs": 2.6,
+            "meanRenderThreadMs": 4.0,
+            "peakDrawCalls": 820,
+            "assetVramMiB": 1380.0,
+            "peakTextureVramMiB": 1100.0,
+        }
+        self.assertEqual(run_playtests.check_perf_budgets(epic_ok, {}), [])
+        self.assertEqual(run_playtests.check_perf_budgets(low_ok, {}), [])
+        for bad_telem, substr in (
+            (dict(epic_ok, assetVramMiB=3700.0), "assetVramMiB"),
+            (dict(epic_ok, peakDrawCalls=1450), "peakDrawCalls"),
+            (dict(epic_ok, backbufferWidth=1920, backbufferHeight=1080), "INVALID BACKBUFFER"),
+            (dict(low_ok, assetVramMiB=1600.0), "assetVramMiB"),
+            (dict(low_ok, peakDrawCalls=950), "peakDrawCalls"),
+            (dict(low_ok, meanGpuMs=0.0), "INVALID ZERO TELEMETRY"),
+            (dict(epic_ok, validGpuSampleCount=12), "INSUFFICIENT SAMPLES"),
+            (dict(epic_ok, screenPercentageActual=75.0), "INVALID SCREEN_PERCENTAGE"),
         ):
-            errs = run_playtests.check_perf_budgets(dict(ok_telem, **bad_patch), pt15_data)
-            self.assertTrue(any(substr in e for e in errs), (bad_patch, errs))
+            errs = run_playtests.check_perf_budgets(bad_telem, {})
+            self.assertTrue(any(substr in e for e in errs), (bad_telem, errs))
 
     def test_v016_playtest_harness_ihdr_strict_manifest_sidecars_pt18_and_vp13(self) -> None:
         """Verify PNG IHDR rejection, --strict-baseline MANIFEST SHA-256 lock, .meta.json sidecar, PT-18 flow, and V-P1-3."""

@@ -6,7 +6,7 @@
 #include "Tickable.h"
 #include "MurimPlaytestHookSubsystem.generated.h"
 
-class AMurimCameraRig;
+class AMurimGhostCamera;
 class AMurimGameMode;
 class AMurimPlayerController;
 class FJsonObject;
@@ -25,38 +25,30 @@ struct FMurimPlaytestStep
 	int32 Year = 1;
 	int32 Season = 0;
 	int32 Day = 1;
-	int32 TickInDay = 750;
+	int32 TickInDay = 14400;
 	int32 Speed = 1;
 	bool bFlag = false;
-	double X = 0.0;
-	double Y = 0.0;
-	double YawDeg = 0.0;
-	double ArmLengthCm = 9500.0;
-	double PitchOffsetDeg = 0.0;
+	double X = -17200.0;
+	double Y = -1800.0;
+	double Z = 390.0;
+	double YawDeg = 12.0;
+	double PitchDeg = -4.0;
 	int32 Forward = 0;
 	int32 Right = 0;
-	int32 YawAxis = 0;
-	int32 PitchAxis = 0;
+	int32 Up = 0;
 	float WheelNotches = 0.0f;
 	float Sensitivity = 1.0f;
-	float Smoothing = 0.65f;
+	float FlightSpeedCmPerSec = 600.0f;
 	float RenderScalePct = 100.0f;
 	float Sharpness = 0.35f;
-	bool bHasSmoothing = false;
+	bool bHasFlightSpeed = false;
 	bool bHasRenderScale = false;
 	bool bHasSharpness = false;
-	bool bZoomToCursor = true;
-	bool bHasZoomToCursor = false;
-	bool bAutoPitch = true;
-	bool bHasAutoPitch = false;
-	bool bInvertOrbit = false;
-	bool bHasInvertOrbit = false;
-	bool bInvertTilt = false;
-	bool bHasInvertTilt = false;
-	int32 BookmarkSlot = 0;
+	bool bInvertLookY = false;
+	bool bHasInvertLookY = false;
 	bool bAlt = false;
 	bool bCtrl = false;
-	bool bDoubleClick = false;
+	int32 CustomHours = 1;
 	int32 Width = 1920;
 	int32 Height = 1080;
 	double MinDelta = -1e12;
@@ -161,11 +153,11 @@ private:
 	bool DispatchStep(const FMurimPlaytestStep& Step);
 	bool DispatchSessionStep(const FMurimPlaytestStep& Step, AMurimGameMode* GM);
 	bool DispatchClockStep(const FMurimPlaytestStep& Step, UMurimTimeWeatherSubsystem* TW);
-	bool DispatchCameraStep(const FMurimPlaytestStep& Step, AMurimCameraRig* Rig);
+	bool DispatchCameraStep(const FMurimPlaytestStep& Step, AMurimGhostCamera* GhostCamera);
 	bool DispatchInputStep(const FMurimPlaytestStep& Step, AMurimPlayerController* PC);
 	bool DispatchGlobalSettingsInputStep(const FMurimPlaytestStep& Step);
 	bool DispatchControllerInputStep(const FMurimPlaytestStep& Step, AMurimPlayerController* PC);
-	bool DispatchAssertStep(const FMurimPlaytestStep& Step, AMurimGameMode* GM, AMurimCameraRig* Rig, UMurimTimeWeatherSubsystem* TW);
+	bool DispatchAssertStep(const FMurimPlaytestStep& Step, AMurimGameMode* GM, AMurimGhostCamera* GhostCamera, UMurimTimeWeatherSubsystem* TW);
 	bool DispatchVfxAssertStep(const FMurimPlaytestStep& Step, const UMurimTimeWeatherSubsystem* TW);
 	bool DispatchArtifactStep(const FMurimPlaytestStep& Step);
 	bool TriggerCaptureToPath(const FString& OutPath, const FString& FailureTag);
@@ -188,7 +180,7 @@ private:
 
 	AMurimGameMode* ResolveGameMode() const;
 	AMurimPlayerController* ResolvePlayerController() const;
-	AMurimCameraRig* ResolveCameraRig() const;
+	AMurimGhostCamera* ResolveGhostCamera() const;
 	UMurimTimeWeatherSubsystem* ResolveTimeWeather() const;
 
 	static constexpr int32 InitialWarmupFrames = 15;
@@ -246,7 +238,7 @@ private:
 		FString Name;
 		int32 Season = 0;
 		int32 Weather = 0;
-		double ArmLengthCm = 9500.0;
+		double FlightSpeedCmPerSec = 600.0;
 		FMurimPerfSummary Summary;
 	};
 	struct FMurimResidencySnapshot

@@ -199,6 +199,54 @@ double MurimCoreMath::LutCosDeg(double AngleDeg)
 	return LutCosNormalized(AngleDeg / 360.0);
 }
 
+double MurimCoreMath::Atan2Deg(double Y, double X)
+{
+	if (!FMath::IsFinite(X) || !FMath::IsFinite(Y) || (X == 0.0 && Y == 0.0))
+	{
+		return 0.0;
+	}
+	auto AtanUnitRad = [](double U) -> double
+	{
+		constexpr double Tan15 = 0.2679491924311227;
+		constexpr double Tan30 = 0.57735026918962576;
+		constexpr double PiOver6 = 0.5235987755982989;
+		double Offset = 0.0;
+		double Z = U;
+		if (U > Tan15)
+		{
+			Z = (U - Tan30) / (1.0 + Tan30 * U);
+			Offset = PiOver6;
+		}
+		const double Z2 = Z * Z;
+		const double Poly = Z * (1.0 + Z2 * (-1.0 / 3.0 + Z2 * (1.0 / 5.0 + Z2 * (-1.0 / 7.0 + Z2 / 9.0))));
+		return Offset + Poly;
+	};
+	constexpr double RadToDeg = 57.29577951308232;
+	constexpr double HalfPi = 1.5707963267948966;
+	constexpr double Pi = 3.1415926535897932;
+
+	const double AbsX = X < 0.0 ? -X : X;
+	const double AbsY = Y < 0.0 ? -Y : Y;
+	double BaseRad = (AbsX >= AbsY) ? AtanUnitRad(AbsY / AbsX) : (HalfPi - AtanUnitRad(AbsX / AbsY));
+	if (X < 0.0)
+	{
+		BaseRad = Pi - BaseRad;
+	}
+	if (Y < 0.0)
+	{
+		BaseRad = -BaseRad;
+	}
+	return BaseRad * RadToDeg;
+}
+
+void MurimCoreMath::DirectionToYawPitchDeg(const FMurimVec3& Dir, double& OutYawDeg, double& OutPitchDeg)
+{
+	const FMurimVec3 N = Normalize3D(Dir.X, Dir.Y, Dir.Z);
+	OutYawDeg = WrapAngle360(Atan2Deg(N.Y, N.X));
+	const double Horiz = FMath::Sqrt(N.X * N.X + N.Y * N.Y);
+	OutPitchDeg = Atan2Deg(N.Z, Horiz);
+}
+
 FMurimVec2 MurimCoreMath::Normalize2D(double X, double Y, double FallbackX, double FallbackY)
 {
 	const double LenSq = X * X + Y * Y;

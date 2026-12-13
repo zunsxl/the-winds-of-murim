@@ -29,6 +29,15 @@ bool ReadJsonInt32(const FJsonObject& Obj, const TCHAR* Key, int32& OutValue)
 	return true;
 }
 
+bool ReadOptionalJsonInt32(const FJsonObject& Obj, const TCHAR* Key, int32& InOutValue)
+{
+	if (!Obj.HasField(Key))
+	{
+		return true;
+	}
+	return ReadJsonInt32(Obj, Key, InOutValue);
+}
+
 bool ReadJsonUInt64(const FJsonObject& Obj, const TCHAR* Key, uint64& OutValue)
 {
 	double Raw = 0.0;
@@ -65,7 +74,26 @@ bool ReadOptionalJsonDouble(const FJsonObject& Obj, const TCHAR* Key, double& In
 	return ReadJsonDouble(Obj, Key, InOutValue);
 }
 
-bool ReadJsonColor(const FJsonObject& Obj, const TCHAR* Key, FMurimLinearColor& OutColor)
+bool ReadJsonVec2(const FJsonObject& Obj, const TCHAR* Key, double& OutX, double& OutY)
+{
+	const TArray<TSharedPtr<FJsonValue>>* Arr = nullptr;
+	if (!Obj.TryGetArrayField(Key, Arr) || Arr == nullptr || Arr->Num() != 2)
+	{
+		return false;
+	}
+	double V0 = 0.0;
+	double V1 = 0.0;
+	if (!(*Arr)[0].IsValid() || !(*Arr)[0]->TryGetNumber(V0) || !FMath::IsFinite(V0) ||
+	    !(*Arr)[1].IsValid() || !(*Arr)[1]->TryGetNumber(V1) || !FMath::IsFinite(V1))
+	{
+		return false;
+	}
+	OutX = V0;
+	OutY = V1;
+	return true;
+}
+
+bool ReadJsonVec3(const FJsonObject& Obj, const TCHAR* Key, FMurimVec3& OutVec)
 {
 	const TArray<TSharedPtr<FJsonValue>>* Arr = nullptr;
 	if (!Obj.TryGetArrayField(Key, Arr) || Arr == nullptr || Arr->Num() != 3)
@@ -80,8 +108,19 @@ bool ReadJsonColor(const FJsonObject& Obj, const TCHAR* Key, FMurimLinearColor& 
 			return false;
 		}
 	}
-	OutColor = FMurimLinearColor{static_cast<float>(Channels[0]), static_cast<float>(Channels[1]),
-	                             static_cast<float>(Channels[2]), 1.0f};
+	OutVec = FMurimVec3{Channels[0], Channels[1], Channels[2]};
+	return true;
+}
+
+bool ReadJsonColor(const FJsonObject& Obj, const TCHAR* Key, FMurimLinearColor& OutColor)
+{
+	FMurimVec3 Vec;
+	if (!ReadJsonVec3(Obj, Key, Vec))
+	{
+		return false;
+	}
+	OutColor = FMurimLinearColor{static_cast<float>(Vec.X), static_cast<float>(Vec.Y),
+	                             static_cast<float>(Vec.Z), 1.0f};
 	return true;
 }
 
@@ -156,74 +195,195 @@ bool LoadAndCheckSchema(const FString& DefaultFilename, const FString& OverrideF
 	return true;
 }
 
-bool PopulateCameraZoomPitch(const FJsonObject& Obj, FMurimCameraConfig& C)
+bool ParseDistrictIdString(const FString& IdStr, EMurimDistrictId& OutId)
 {
-	bool bOk = ReadJsonInt32(Obj, TEXT("schemaVersion"), C.SchemaVersion);
-	bOk &= ReadJsonDouble(Obj, TEXT("minZoomCm"), C.MinZoomCm);
-	bOk &= ReadJsonDouble(Obj, TEXT("maxZoomCm"), C.MaxZoomCm);
-	bOk &= ReadJsonDouble(Obj, TEXT("homeZoomCm"), C.HomeZoomCm);
-	bOk &= ReadJsonDouble(Obj, TEXT("wheelZoomFactor"), C.WheelZoomFactor);
-	bOk &= ReadJsonDouble(Obj, TEXT("wheelZoomBaseStepCm"), C.WheelZoomBaseStepCm);
-	bOk &= ReadJsonDouble(Obj, TEXT("zoomSettleTauSec"), C.ZoomSettleTauSec);
-	bOk &= ReadJsonDouble(Obj, TEXT("basePitchShallowDeg"), C.BasePitchShallowDeg);
-	bOk &= ReadJsonDouble(Obj, TEXT("basePitchSteepDeg"), C.BasePitchSteepDeg);
-	bOk &= ReadJsonDouble(Obj, TEXT("hardPitchMinDeg"), C.HardPitchMinDeg);
-	bOk &= ReadJsonDouble(Obj, TEXT("hardPitchMaxDeg"), C.HardPitchMaxDeg);
-	bOk &= ReadJsonDouble(Obj, TEXT("manualPitchRateDegPerSec"), C.ManualPitchRateDegPerSec);
-	bOk &= ReadJsonDouble(Obj, TEXT("mmbPitchDegPerPx"), C.MmbPitchDegPerPx);
-	bOk &= ReadJsonDouble(Obj, TEXT("wheelPitchDecayPerNotch"), C.WheelPitchDecayPerNotch);
+	if (IdStr == TEXT("D1_TwinFordWharves"))
+	{
+		OutId = EMurimDistrictId::D1_TwinFordWharves;
+		return true;
+	}
+	if (IdStr == TEXT("D2_CanalMarket"))
+	{
+		OutId = EMurimDistrictId::D2_CanalMarket;
+		return true;
+	}
+	if (IdStr == TEXT("D3_GuildCustoms"))
+	{
+		OutId = EMurimDistrictId::D3_GuildCustoms;
+		return true;
+	}
+	if (IdStr == TEXT("D4_LanternTeahouse"))
+	{
+		OutId = EMurimDistrictId::D4_LanternTeahouse;
+		return true;
+	}
+	if (IdStr == TEXT("D5_TerracedResidential"))
+	{
+		OutId = EMurimDistrictId::D5_TerracedResidential;
+		return true;
+	}
+	if (IdStr == TEXT("D6_HarborShrine"))
+	{
+		OutId = EMurimDistrictId::D6_HarborShrine;
+		return true;
+	}
+	return false;
+}
+
+bool ParseDoorVariantString(const FString& VariantStr, EMurimDoorVariant& OutVariant)
+{
+	if (VariantStr == TEXT("SingleHinged"))
+	{
+		OutVariant = EMurimDoorVariant::SingleHinged;
+		return true;
+	}
+	if (VariantStr == TEXT("DoubleHinged"))
+	{
+		OutVariant = EMurimDoorVariant::DoubleHinged;
+		return true;
+	}
+	if (VariantStr == TEXT("SlidingLattice"))
+	{
+		OutVariant = EMurimDoorVariant::SlidingLattice;
+		return true;
+	}
+	if (VariantStr == TEXT("CourtyardGate"))
+	{
+		OutVariant = EMurimDoorVariant::CourtyardGate;
+		return true;
+	}
+	return false;
+}
+
+bool ParseDoorStateString(const FString& StateStr, EMurimDoorTargetState& OutState)
+{
+	if (StateStr == TEXT("Closed"))
+	{
+		OutState = EMurimDoorTargetState::Closed;
+		return true;
+	}
+	if (StateStr == TEXT("Open"))
+	{
+		OutState = EMurimDoorTargetState::Open;
+		return true;
+	}
+	return false;
+}
+
+bool PopulateShuangjinBounds(const FJsonObject& Obj, FMurimShuangjinBoundsConfig& B)
+{
+	bool bOk = ReadJsonInt32(Obj, TEXT("schemaVersion"), B.SchemaVersion);
+	bOk &= ReadJsonInt32(Obj, TEXT("landscapeResolution"), B.LandscapeResolution);
+	bOk &= ReadJsonDouble(Obj, TEXT("vertexSpacingCm"), B.VertexSpacingCm);
+	bOk &= ReadJsonDouble(Obj, TEXT("landscapeHalfExtentCm"), B.LandscapeHalfExtentCm);
+	bOk &= ReadJsonDouble(Obj, TEXT("landscapeZScale"), B.LandscapeZScale);
+	bOk &= ReadJsonDouble(Obj, TEXT("waterSurfaceZCm"), B.WaterSurfaceZCm);
+	bOk &= ReadJsonDouble(Obj, TEXT("playableMinXCm"), B.PlayableMinXCm);
+	bOk &= ReadJsonDouble(Obj, TEXT("playableMaxXCm"), B.PlayableMaxXCm);
+	bOk &= ReadJsonDouble(Obj, TEXT("playableMinYCm"), B.PlayableMinYCm);
+	bOk &= ReadJsonDouble(Obj, TEXT("playableMaxYCm"), B.PlayableMaxYCm);
+	bOk &= ReadJsonDouble(Obj, TEXT("softClampMarginCm"), B.SoftClampMarginCm);
+	bOk &= ReadJsonDouble(Obj, TEXT("minWaterClearanceCm"), B.MinWaterClearanceCm);
+	bOk &= ReadJsonDouble(Obj, TEXT("skyCeilingZCm"), B.SkyCeilingZCm);
+	bOk &= ReadJsonDouble(Obj, TEXT("shelterBoundsMinXCm"), B.ShelterBoundsMinXCm);
+	bOk &= ReadJsonDouble(Obj, TEXT("shelterBoundsMaxXCm"), B.ShelterBoundsMaxXCm);
+	bOk &= ReadJsonDouble(Obj, TEXT("shelterBoundsMinYCm"), B.ShelterBoundsMinYCm);
+	bOk &= ReadJsonDouble(Obj, TEXT("shelterBoundsMaxYCm"), B.ShelterBoundsMaxYCm);
+	bOk &= ReadJsonDouble(Obj, TEXT("horizonInnerHalfExtentCm"), B.HorizonInnerHalfExtentCm);
+	bOk &= ReadJsonDouble(Obj, TEXT("horizonOuterRadiusCm"), B.HorizonOuterRadiusCm);
+	bOk &= ReadJsonVec3(Obj, TEXT("lanternWardCenterCm"), B.LanternWardCenterCm);
 	return bOk;
 }
 
-bool PopulateCameraPanAndOrbit(const FJsonObject& Obj, FMurimCameraConfig& C)
+bool PopulateGhostCameraConfig(const FJsonObject& Obj, FMurimGhostCameraConfig& C)
 {
-	bool bOk = ReadJsonDouble(Obj, TEXT("panBaseSpeedCmPerSec"), C.PanBaseSpeedCmPerSec);
-	bOk &= ReadJsonDouble(Obj, TEXT("panZoomSpeedRangeCmPerSec"), C.PanZoomSpeedRangeCmPerSec);
-	bOk &= ReadJsonDouble(Obj, TEXT("shiftBoostMultiplier"), C.ShiftBoostMultiplier);
-	bOk &= ReadJsonDouble(Obj, TEXT("edgePanTriggerBandPx"), C.EdgePanTriggerBandPx);
-	bOk &= ReadJsonDouble(Obj, TEXT("rmbDragMaxStepCmPerFrame"), C.RmbDragMaxStepCmPerFrame);
-	bOk &= ReadJsonDouble(Obj, TEXT("yawKeyRateDegPerSec"), C.YawKeyRateDegPerSec);
-	bOk &= ReadJsonDouble(Obj, TEXT("mmbYawDegPerPx"), C.MmbYawDegPerPx);
-	bOk &= ReadJsonDouble(Obj, TEXT("terrainFollowTauSec"), C.TerrainFollowTauSec);
-	bOk &= ReadJsonDouble(Obj, TEXT("eyeSafetyProbeOffsetCm"), C.EyeSafetyProbeOffsetCm);
-	bOk &= ReadJsonDouble(Obj, TEXT("minEyeClearanceCm"), C.MinEyeClearanceCm);
-	bOk &= ReadJsonDouble(Obj, TEXT("homeFocusXCm"), C.HomeFocusXCm);
-	bOk &= ReadJsonDouble(Obj, TEXT("homeFocusYCm"), C.HomeFocusYCm);
-	bOk &= ReadJsonDouble(Obj, TEXT("homeYawDeg"), C.HomeYawDeg);
-	bOk &= ReadJsonDouble(Obj, TEXT("homeTransitionDurationSec"), C.HomeTransitionDurationSec);
-	bOk &= ReadJsonDouble(Obj, TEXT("northResetDurationSec"), C.NorthResetDurationSec);
+	bool bOk = ReadJsonInt32(Obj, TEXT("schemaVersion"), C.SchemaVersion);
+	bOk &= ReadJsonDouble(Obj, TEXT("fovDeg"), C.FovDeg);
+	bOk &= ReadJsonDouble(Obj, TEXT("collisionSphereRadiusCm"), C.CollisionSphereRadiusCm);
+	bOk &= ReadJsonInt32(Obj, TEXT("maxSlideIterations"), C.MaxSlideIterations);
+	bOk &= ReadJsonDouble(Obj, TEXT("minPitchDeg"), C.MinPitchDeg);
+	bOk &= ReadJsonDouble(Obj, TEXT("maxPitchDeg"), C.MaxPitchDeg);
+	bOk &= ReadJsonDouble(Obj, TEXT("mouseDegPerCount"), C.MouseDegPerCount);
 	bOk &= ReadJsonDouble(Obj, TEXT("defaultSensitivity"), C.DefaultSensitivity);
 	bOk &= ReadJsonDouble(Obj, TEXT("minSensitivity"), C.MinSensitivity);
 	bOk &= ReadJsonDouble(Obj, TEXT("maxSensitivity"), C.MaxSensitivity);
+	bOk &= ReadJsonDouble(Obj, TEXT("defaultBaseFlightSpeedCmPerSec"), C.DefaultBaseFlightSpeedCmPerSec);
+	bOk &= ReadJsonDouble(Obj, TEXT("minUserBaseSpeedCmPerSec"), C.MinUserBaseSpeedCmPerSec);
+	bOk &= ReadJsonDouble(Obj, TEXT("maxUserBaseSpeedCmPerSec"), C.MaxUserBaseSpeedCmPerSec);
+	bOk &= ReadJsonDouble(Obj, TEXT("minSessionSpeedCmPerSec"), C.MinSessionSpeedCmPerSec);
+	bOk &= ReadJsonDouble(Obj, TEXT("maxSessionSpeedCmPerSec"), C.MaxSessionSpeedCmPerSec);
+	bOk &= ReadJsonDouble(Obj, TEXT("wheelStepFactor"), C.WheelStepFactor);
+	bOk &= ReadJsonDouble(Obj, TEXT("shiftMultiplier"), C.ShiftMultiplier);
+	bOk &= ReadJsonDouble(Obj, TEXT("altMultiplier"), C.AltMultiplier);
+	bOk &= ReadJsonDouble(Obj, TEXT("accelTauSec"), C.AccelTauSec);
+	bOk &= ReadJsonDouble(Obj, TEXT("decelTauSec"), C.DecelTauSec);
 	bOk &= ReadJsonDouble(Obj, TEXT("maxFrameDtSec"), C.MaxFrameDtSec);
-	bOk &= ReadJsonDouble(Obj, TEXT("titleOrbitCenterXCm"), C.TitleOrbitCenterXCm);
-	bOk &= ReadJsonDouble(Obj, TEXT("titleOrbitCenterYCm"), C.TitleOrbitCenterYCm);
-	bOk &= ReadJsonDouble(Obj, TEXT("titleOrbitRadiusXCm"), C.TitleOrbitRadiusXCm);
-	bOk &= ReadJsonDouble(Obj, TEXT("titleOrbitRadiusYCm"), C.TitleOrbitRadiusYCm);
-	bOk &= ReadJsonDouble(Obj, TEXT("titleOrbitInitialAngleDeg"), C.TitleOrbitInitialAngleDeg);
-	bOk &= ReadJsonDouble(Obj, TEXT("titleOrbitAngularVelDegPerSec"), C.TitleOrbitAngularVelDegPerSec);
-	bOk &= ReadJsonDouble(Obj, TEXT("titleOrbitArmLengthCm"), C.TitleOrbitArmLengthCm);
-	bOk &= ReadJsonDouble(Obj, TEXT("titleOrbitPitchDeg"), C.TitleOrbitPitchDeg);
+	bOk &= ReadJsonDouble(Obj, TEXT("doorInteractReachCm"), C.DoorInteractReachCm);
+	bOk &= ReadJsonDouble(Obj, TEXT("doorNudgeMarginCm"), C.DoorNudgeMarginCm);
+	bOk &= ReadJsonVec3(Obj, TEXT("homePosCm"), C.HomePosCm);
+	bOk &= ReadJsonDouble(Obj, TEXT("homeYawDeg"), C.HomeYawDeg);
+	bOk &= ReadJsonDouble(Obj, TEXT("homePitchDeg"), C.HomePitchDeg);
+	bOk &= ReadJsonDouble(Obj, TEXT("homeTransitionDurationSec"), C.HomeTransitionDurationSec);
+	bOk &= ReadJsonVec3(Obj, TEXT("titleDriftStartPosCm"), C.TitleDriftStartPosCm);
+	bOk &= ReadJsonVec3(Obj, TEXT("titleDriftEndPosCm"), C.TitleDriftEndPosCm);
+	bOk &= ReadJsonVec3(Obj, TEXT("titleDriftLookTargetCm"), C.TitleDriftLookTargetCm);
+	bOk &= ReadJsonDouble(Obj, TEXT("titleDriftPeriodSec"), C.TitleDriftPeriodSec);
 	return bOk;
 }
 
-bool PopulateCameraV014SmoothingAndControls(const FJsonObject& Obj, FMurimCameraConfig& C)
+bool PopulateDistrictsConfig(const FJsonObject& Obj, FMurimDistrictsConfig& D)
 {
-	bool bOk = ReadOptionalJsonDouble(Obj, TEXT("panAccelTauSec"), C.PanAccelTauSec);
-	bOk &= ReadOptionalJsonDouble(Obj, TEXT("panDecelTauSec"), C.PanDecelTauSec);
-	bOk &= ReadOptionalJsonDouble(Obj, TEXT("rotateSmoothTauSec"), C.RotateSmoothTauSec);
-	bOk &= ReadOptionalJsonDouble(Obj, TEXT("dragMomentumTauSec"), C.DragMomentumTauSec);
-	bOk &= ReadOptionalJsonDouble(Obj, TEXT("dragReleaseGlideScale"), C.DragReleaseGlideScale);
-	bOk &= ReadOptionalJsonDouble(Obj, TEXT("eyeLiftRiseTauSec"), C.EyeLiftRiseTauSec);
-	bOk &= ReadOptionalJsonDouble(Obj, TEXT("eyeLiftFallTauSec"), C.EyeLiftFallTauSec);
-	bOk &= ReadOptionalJsonDouble(Obj, TEXT("keyboardZoomNotchesPerSec"), C.KeyboardZoomNotchesPerSec);
-	bOk &= ReadOptionalJsonDouble(Obj, TEXT("altRmbZoomNotchesPerPx"), C.AltRmbZoomNotchesPerPx);
-	bOk &= ReadOptionalJsonDouble(Obj, TEXT("ctrlWheelPitchDegPerNotch"), C.CtrlWheelPitchDegPerNotch);
-	bOk &= ReadOptionalJsonDouble(Obj, TEXT("zoomToCursorStrength"), C.ZoomToCursorStrength);
-	bOk &= ReadOptionalJsonDouble(Obj, TEXT("yawSnapStepDeg"), C.YawSnapStepDeg);
-	bOk &= ReadOptionalJsonDouble(Obj, TEXT("yawSnapDurationSec"), C.YawSnapDurationSec);
-	bOk &= ReadOptionalJsonDouble(Obj, TEXT("focusGlideDurationSec"), C.FocusGlideDurationSec);
-	bOk &= ReadOptionalJsonDouble(Obj, TEXT("bookmarkTransitionDurationSec"), C.BookmarkTransitionDurationSec);
+	bool bOk = ReadJsonInt32(Obj, TEXT("schemaVersion"), D.SchemaVersion);
+	bOk &= ReadJsonDouble(Obj, TEXT("districtHysteresisCm"), D.DistrictHysteresisCm);
+	const TArray<TSharedPtr<FJsonValue>>* Arr = nullptr;
+	if (!Obj.TryGetArrayField(TEXT("districts"), Arr) || Arr == nullptr || Arr->Num() != 6)
+	{
+		return false;
+	}
+	D.Districts.SetNum(6);
+	for (int32 Idx = 0; Idx < 6; ++Idx)
+	{
+		const TSharedPtr<FJsonObject>* EntryPtr = nullptr;
+		if (!(*Arr)[Idx].IsValid() || !(*Arr)[Idx]->TryGetObject(EntryPtr) || EntryPtr == nullptr)
+		{
+			return false;
+		}
+		const FJsonObject& Entry = *(*EntryPtr);
+		FString IdStr;
+		FMurimDistrictRect Rect;
+		if (!Entry.TryGetStringField(TEXT("id"), IdStr) || !ParseDistrictIdString(IdStr, Rect.Id) ||
+		    !Entry.TryGetStringField(TEXT("displayName"), Rect.DisplayName) || Rect.DisplayName.IsEmpty())
+		{
+			return false;
+		}
+		bOk &= ReadJsonDouble(Entry, TEXT("minXCm"), Rect.MinXCm);
+		bOk &= ReadJsonDouble(Entry, TEXT("maxXCm"), Rect.MaxXCm);
+		bOk &= ReadJsonDouble(Entry, TEXT("minYCm"), Rect.MinYCm);
+		bOk &= ReadJsonDouble(Entry, TEXT("maxYCm"), Rect.MaxYCm);
+		bOk &= ReadJsonVec2(Entry, TEXT("centroidCm"), Rect.CentroidXCm, Rect.CentroidYCm);
+		D.Districts[Idx] = Rect;
+	}
+	return bOk;
+}
+
+bool PopulateClockConfig(const FJsonObject& Obj, FMurimClockConfig& C)
+{
+	bool bOk = ReadJsonInt32(Obj, TEXT("schemaVersion"), C.SchemaVersion);
+	bOk &= ReadJsonDouble(Obj, TEXT("baseTickSeconds"), C.BaseTickSeconds);
+	bOk &= ReadJsonDouble(Obj, TEXT("maxDeltaSeconds"), C.MaxDeltaSeconds);
+	bOk &= ReadJsonInt32(Obj, TEXT("ticksPerGameHour"), C.TicksPerGameHour);
+	bOk &= ReadJsonInt32(Obj, TEXT("ticksPerGameDay"), C.TicksPerGameDay);
+	bOk &= ReadJsonInt32(Obj, TEXT("daysPerSeason"), C.DaysPerSeason);
+	bOk &= ReadJsonInt32(Obj, TEXT("seasonsPerYear"), C.SeasonsPerYear);
+	bOk &= ReadJsonInt32(Obj, TEXT("initialYear"), C.InitialYear);
+	bOk &= ReadJsonInt32(Obj, TEXT("initialSeasonIndex"), C.InitialSeasonIndex);
+	bOk &= ReadJsonInt32(Obj, TEXT("initialDayOfSeason"), C.InitialDayOfSeason);
+	bOk &= ReadJsonInt32(Obj, TEXT("initialTickInDay"), C.InitialTickInDay);
+	bOk &= ReadJsonInt32(Obj, TEXT("titleTickInDay"), C.TitleTickInDay);
+	bOk &= ReadJsonInt32(Obj, TEXT("dawnStartTick"), C.DawnStartTick);
+	bOk &= ReadJsonInt32(Obj, TEXT("dayStartTick"), C.DayStartTick);
+	bOk &= ReadJsonInt32(Obj, TEXT("duskStartTick"), C.DuskStartTick);
+	bOk &= ReadJsonInt32(Obj, TEXT("nightStartTick"), C.NightStartTick);
 	return bOk;
 }
 
@@ -235,6 +395,7 @@ bool PopulateWeatherRates(const FJsonObject& Obj, FMurimWeatherConfig& W)
 	bOk &= ReadJsonInt32(Obj, TEXT("minHoldTicks"), W.MinHoldTicks);
 	bOk &= ReadJsonInt32(Obj, TEXT("maxHoldTicks"), W.MaxHoldTicks);
 	bOk &= ReadJsonInt32(Obj, TEXT("weatherBlendTicks"), W.WeatherBlendTicks);
+	bOk &= ReadOptionalJsonInt32(Obj, TEXT("passTimeQuantumTicks"), W.PassTimeQuantumTicks);
 	bOk &= ReadJsonMarkov(Obj, W);
 	bOk &= ReadJsonDouble(Obj, TEXT("cloudTargetClear"), W.CloudTargetClear);
 	bOk &= ReadJsonDouble(Obj, TEXT("cloudTargetOvercast"), W.CloudTargetOvercast);
@@ -285,7 +446,7 @@ bool PopulateWeatherMistWindSeasons(const FJsonObject& Obj, FMurimWeatherConfig&
 	return bOk;
 }
 
-bool PopulateWeatherV011Curves(const FJsonObject& Obj, FMurimWeatherConfig& W)
+bool PopulateWeatherOptionalCurves(const FJsonObject& Obj, FMurimWeatherConfig& W)
 {
 	bool bOk = ReadOptionalJsonDouble(Obj, TEXT("puddleGainRainPerTick"), W.PuddleGainRainPerTick);
 	bOk &= ReadOptionalJsonDouble(Obj, TEXT("puddleLossClearPerTick"), W.PuddleLossClearPerTick);
@@ -299,47 +460,6 @@ bool PopulateWeatherV011Curves(const FJsonObject& Obj, FMurimWeatherConfig& W)
 	bOk &= ReadOptionalJsonDouble(Obj, TEXT("windGustWaveScale"), W.WindGustWaveScale);
 	bOk &= ReadOptionalJsonDouble(Obj, TEXT("solarLateralTiltBase"), W.SolarLateralTiltBase);
 	bOk &= ReadOptionalJsonDouble(Obj, TEXT("solarLateralTiltSeasonDelta"), W.SolarLateralTiltSeasonDelta);
-	return bOk;
-}
-
-bool PopulateValleyBounds(const FJsonObject& Obj, FMurimValleyBoundsConfig& B)
-{
-	bool bOk = ReadJsonInt32(Obj, TEXT("schemaVersion"), B.SchemaVersion);
-	bOk &= ReadJsonInt32(Obj, TEXT("landscapeResolution"), B.LandscapeResolution);
-	bOk &= ReadJsonDouble(Obj, TEXT("vertexSpacingCm"), B.VertexSpacingCm);
-	bOk &= ReadJsonDouble(Obj, TEXT("landscapeHalfExtentCm"), B.LandscapeHalfExtentCm);
-	bOk &= ReadJsonDouble(Obj, TEXT("landscapeZScale"), B.LandscapeZScale);
-	bOk &= ReadJsonDouble(Obj, TEXT("playableMinXCm"), B.PlayableMinXCm);
-	bOk &= ReadJsonDouble(Obj, TEXT("playableMaxXCm"), B.PlayableMaxXCm);
-	bOk &= ReadJsonDouble(Obj, TEXT("playableMinYCm"), B.PlayableMinYCm);
-	bOk &= ReadJsonDouble(Obj, TEXT("playableMaxYCm"), B.PlayableMaxYCm);
-	bOk &= ReadJsonDouble(Obj, TEXT("softClampMarginCm"), B.SoftClampMarginCm);
-	bOk &= ReadJsonDouble(Obj, TEXT("horizonInnerRadiusCm"), B.HorizonInnerRadiusCm);
-	bOk &= ReadJsonDouble(Obj, TEXT("horizonOuterRadiusCm"), B.HorizonOuterRadiusCm);
-	return bOk;
-}
-
-bool PopulateClockConfig(const FJsonObject& Obj, FMurimClockConfig& C)
-{
-	bool bOk = ReadJsonInt32(Obj, TEXT("schemaVersion"), C.SchemaVersion);
-	bOk &= ReadJsonDouble(Obj, TEXT("baseTickSeconds"), C.BaseTickSeconds);
-	bOk &= ReadJsonDouble(Obj, TEXT("maxDeltaSeconds"), C.MaxDeltaSeconds);
-	bOk &= ReadJsonInt32(Obj, TEXT("ticksPerGameHour"), C.TicksPerGameHour);
-	bOk &= ReadJsonInt32(Obj, TEXT("ticksPerGameDay"), C.TicksPerGameDay);
-	bOk &= ReadJsonInt32(Obj, TEXT("daysPerSeason"), C.DaysPerSeason);
-	bOk &= ReadJsonInt32(Obj, TEXT("seasonsPerYear"), C.SeasonsPerYear);
-	bOk &= ReadJsonInt32(Obj, TEXT("normalMultiplier"), C.NormalMultiplier);
-	bOk &= ReadJsonInt32(Obj, TEXT("fastMultiplier"), C.FastMultiplier);
-	bOk &= ReadJsonInt32(Obj, TEXT("fastestMultiplier"), C.FastestMultiplier);
-	bOk &= ReadJsonInt32(Obj, TEXT("initialYear"), C.InitialYear);
-	bOk &= ReadJsonInt32(Obj, TEXT("initialSeasonIndex"), C.InitialSeasonIndex);
-	bOk &= ReadJsonInt32(Obj, TEXT("initialDayOfSeason"), C.InitialDayOfSeason);
-	bOk &= ReadJsonInt32(Obj, TEXT("initialTickInDay"), C.InitialTickInDay);
-	bOk &= ReadJsonInt32(Obj, TEXT("titleTickInDay"), C.TitleTickInDay);
-	bOk &= ReadJsonInt32(Obj, TEXT("dawnStartTick"), C.DawnStartTick);
-	bOk &= ReadJsonInt32(Obj, TEXT("dayStartTick"), C.DayStartTick);
-	bOk &= ReadJsonInt32(Obj, TEXT("duskStartTick"), C.DuskStartTick);
-	bOk &= ReadJsonInt32(Obj, TEXT("nightStartTick"), C.NightStartTick);
 	return bOk;
 }
 
@@ -404,23 +524,221 @@ bool UMurimConfigFileLoader::LoadBoundedJsonFromDisk(const FString& FullPath, co
 	return true;
 }
 
-bool UMurimConfigFileLoader::LoadValleyBoundsConfig(FMurimValleyBoundsConfig& OutConfig,
-                                                    const FString& OverrideFullPath)
+namespace
 {
-	return LoadValidatedConfig(MurimDataFiles::ValleyBounds, OverrideFullPath, OutConfig, PopulateValleyBounds,
-	                           MurimConfigValidator::ValidateValleyBounds);
+bool ParseShelterBoxBounds(const FJsonObject& Box, const FString& DisplayName,
+                           FMurimBuildingShelterSpec& OutSpec)
+{
+	double BoxMinX = 0.0;
+	double BoxMinY = 0.0;
+	double BoxMaxX = 0.0;
+	double BoxMaxY = 0.0;
+	double FloorZ = 0.0;
+	double RoofZ = 0.0;
+	const bool bParsedAll =
+	    ReadJsonDouble(Box, TEXT("minXCm"), BoxMinX) && ReadJsonDouble(Box, TEXT("minYCm"), BoxMinY) &&
+	    ReadJsonDouble(Box, TEXT("maxXCm"), BoxMaxX) && ReadJsonDouble(Box, TEXT("maxYCm"), BoxMaxY) &&
+	    ReadJsonDouble(Box, TEXT("floorZCm"), FloorZ) && ReadJsonDouble(Box, TEXT("roofZCm"), RoofZ);
+	if (!bParsedAll || BoxMaxX <= BoxMinX || BoxMaxY <= BoxMinY || RoofZ <= FloorZ)
+	{
+		LogConfigFallback(DisplayName, TEXT("invalid shelterBox bounds"));
+		return false;
+	}
+
+	OutSpec.MinXCm = static_cast<float>(BoxMinX);
+	OutSpec.MinYCm = static_cast<float>(BoxMinY);
+	OutSpec.MaxXCm = static_cast<float>(BoxMaxX);
+	OutSpec.MaxYCm = static_cast<float>(BoxMaxY);
+	OutSpec.FloorZCm = static_cast<float>(FloorZ);
+	OutSpec.RoofZCm = static_cast<float>(RoofZ);
+	return true;
 }
 
-bool UMurimConfigFileLoader::LoadCameraConfig(FMurimCameraConfig& OutConfig, const FString& OverrideFullPath)
+bool ParseBuildingShelterItem(const TSharedPtr<FJsonValue>& Val, const FString& DisplayName,
+                              FMurimBuildingShelterSpec& OutSpec)
 {
-	return LoadValidatedConfig(
-	    MurimDataFiles::CameraConfig, OverrideFullPath, OutConfig,
-	    [](const FJsonObject& Obj, FMurimCameraConfig& Parsed)
-	    {
-		    return PopulateCameraZoomPitch(Obj, Parsed) && PopulateCameraPanAndOrbit(Obj, Parsed)
-		        && PopulateCameraV014SmoothingAndControls(Obj, Parsed);
-	    },
-	    MurimConfigValidator::ValidateCameraConfig);
+	const TSharedPtr<FJsonObject>* BldPtr = nullptr;
+	if (!Val.IsValid() || !Val->TryGetObject(BldPtr) || BldPtr == nullptr)
+	{
+		LogConfigFallback(DisplayName, TEXT("invalid building entry"));
+		return false;
+	}
+	const FJsonObject& Bld = *(*BldPtr);
+	FString DistrictStr;
+	const TSharedPtr<FJsonObject>* BoxPtr = nullptr;
+	if (!Bld.TryGetStringField(TEXT("id"), OutSpec.Id) || OutSpec.Id.IsEmpty() ||
+	    !Bld.TryGetStringField(TEXT("districtId"), DistrictStr) ||
+	    !ParseDistrictIdString(DistrictStr, OutSpec.District) ||
+	    !Bld.TryGetObjectField(TEXT("shelterBox"), BoxPtr) || BoxPtr == nullptr)
+	{
+		LogConfigFallback(DisplayName, TEXT("building missing id/districtId/shelterBox"));
+		return false;
+	}
+	return ParseShelterBoxBounds(*(*BoxPtr), DisplayName, OutSpec);
+}
+
+bool ParseDoorInstanceItem(const TSharedPtr<FJsonValue>& Val, const FString& DisplayName,
+                           const FMurimDoorConfig& Defaults, FMurimDoorInstanceSpec& OutSpec)
+{
+	const TSharedPtr<FJsonObject>* DoorPtr = nullptr;
+	if (!Val.IsValid() || !Val->TryGetObject(DoorPtr) || DoorPtr == nullptr)
+	{
+		LogConfigFallback(DisplayName, TEXT("invalid door entry"));
+		return false;
+	}
+	const FJsonObject& DoorObj = *(*DoorPtr);
+	FString VariantStr;
+	FString StateStr;
+	FMurimVec3 LocCm;
+	double YawDeg = 0.0;
+	if (!DoorObj.TryGetStringField(TEXT("doorId"), OutSpec.DoorId) || OutSpec.DoorId.IsEmpty() ||
+	    !DoorObj.TryGetStringField(TEXT("buildingId"), OutSpec.BuildingId) ||
+	    !DoorObj.TryGetStringField(TEXT("variant"), VariantStr) ||
+	    !ParseDoorVariantString(VariantStr, OutSpec.Variant) ||
+	    !DoorObj.TryGetStringField(TEXT("initialState"), StateStr) ||
+	    !ParseDoorStateString(StateStr, OutSpec.InitialState) ||
+	    !ReadJsonVec3(DoorObj, TEXT("locationCm"), LocCm) ||
+	    !ReadJsonDouble(DoorObj, TEXT("yawDeg"), YawDeg))
+	{
+		LogConfigFallback(DisplayName, TEXT("door entry failed field validation"));
+		return false;
+	}
+
+	OutSpec.LocationCm = FVector(LocCm.X, LocCm.Y, LocCm.Z);
+	OutSpec.YawDeg = static_cast<float>(YawDeg);
+	OutSpec.ClearOpeningCm = Defaults.Variants[static_cast<int32>(OutSpec.Variant)].ClearWidthCm;
+	ReadOptionalJsonDouble(DoorObj, TEXT("clearOpeningCm"), OutSpec.ClearOpeningCm);
+	ReadOptionalJsonInt32(DoorObj, TEXT("hingeSign"), OutSpec.HingeSign);
+	OutSpec.HingeSign = (OutSpec.HingeSign < 0) ? -1 : 1;
+	return true;
+}
+} // namespace
+
+bool UMurimConfigFileLoader::LoadShuangjinBoundsConfig(FMurimShuangjinBoundsConfig& OutConfig,
+                                                       const FString& OverrideFullPath)
+{
+	return LoadValidatedConfig(MurimDataFiles::ShuangjinBounds, OverrideFullPath, OutConfig,
+	                           PopulateShuangjinBounds, MurimConfigValidator::ValidateShuangjinBounds);
+}
+
+bool UMurimConfigFileLoader::LoadGhostCameraConfig(FMurimGhostCameraConfig& OutConfig,
+                                                   const FString& OverrideFullPath)
+{
+	return LoadValidatedConfig(MurimDataFiles::GhostCameraConfig, OverrideFullPath, OutConfig,
+	                           PopulateGhostCameraConfig, MurimConfigValidator::ValidateGhostCameraConfig);
+}
+
+bool UMurimConfigFileLoader::LoadShuangjinDistrictsConfig(FMurimDistrictsConfig& OutConfig,
+                                                          const FString& OverrideFullPath)
+{
+	FMurimDistrictsConfig Fallback = FMurimDistrictsConfig::MakeCompiledDefaults();
+	TSharedPtr<FJsonObject> Obj;
+	FString DisplayName;
+	if (!LoadAndCheckSchema(MurimDataFiles::ShuangjinDistricts, OverrideFullPath, Obj, DisplayName))
+	{
+		OutConfig = MoveTemp(Fallback);
+		return false;
+	}
+
+	FMurimDistrictsConfig Parsed;
+	const bool bOk = PopulateDistrictsConfig(*Obj, Parsed);
+	const FMurimConfigValidationResult Validation = MurimConfigValidator::ValidateDistrictsConfig(Parsed);
+	if (!bOk || !Validation.bValid)
+	{
+		LogConfigFallback(DisplayName, TEXT("failed field/range validation"));
+		OutConfig = MoveTemp(Fallback);
+		return false;
+	}
+	OutConfig = MoveTemp(Parsed);
+	return true;
+}
+
+bool UMurimConfigFileLoader::LoadShuangjinBuildingsConfig(TArray<FMurimBuildingShelterSpec>& OutBuildings,
+                                                          FVector4f& OutShelterBoundsMinMaxCm,
+                                                          const FString& OverrideFullPath)
+{
+	OutBuildings.Reset();
+	OutShelterBoundsMinMaxCm = FVector4f(-26400.0f, -28800.0f, 24800.0f, 28800.0f);
+
+	TSharedPtr<FJsonObject> Obj;
+	FString DisplayName;
+	if (!LoadAndCheckSchema(MurimDataFiles::ShuangjinBuildings, OverrideFullPath, Obj, DisplayName))
+	{
+		return false;
+	}
+
+	const TArray<TSharedPtr<FJsonValue>>* Arr = nullptr;
+	if (!Obj->TryGetArrayField(TEXT("buildings"), Arr) || Arr == nullptr || Arr->Num() <= 0)
+	{
+		LogConfigFallback(DisplayName, TEXT("missing buildings array"));
+		return false;
+	}
+
+	TArray<FMurimBuildingShelterSpec> Parsed;
+	Parsed.Reserve(Arr->Num());
+	float MinX = FLT_MAX;
+	float MinY = FLT_MAX;
+	float MaxX = -FLT_MAX;
+	float MaxY = -FLT_MAX;
+
+	for (const TSharedPtr<FJsonValue>& Val : *Arr)
+	{
+		FMurimBuildingShelterSpec Spec;
+		if (!ParseBuildingShelterItem(Val, DisplayName, Spec))
+		{
+			return false;
+		}
+		MinX = FMath::Min(MinX, Spec.MinXCm);
+		MinY = FMath::Min(MinY, Spec.MinYCm);
+		MaxX = FMath::Max(MaxX, Spec.MaxXCm);
+		MaxY = FMath::Max(MaxY, Spec.MaxYCm);
+		Parsed.Add(MoveTemp(Spec));
+	}
+
+	OutBuildings = MoveTemp(Parsed);
+	if (MinX < MaxX && MinY < MaxY)
+	{
+		OutShelterBoundsMinMaxCm = FVector4f(
+		    FMath::Min(-26400.0f, MinX), FMath::Min(-28800.0f, MinY),
+		    FMath::Max(24800.0f, MaxX), FMath::Max(28800.0f, MaxY));
+	}
+	return true;
+}
+
+bool UMurimConfigFileLoader::LoadShuangjinDoorsConfig(TArray<FMurimDoorInstanceSpec>& OutDoors,
+                                                      const FString& OverrideFullPath)
+{
+	OutDoors.Reset();
+
+	TSharedPtr<FJsonObject> Obj;
+	FString DisplayName;
+	if (!LoadAndCheckSchema(MurimDataFiles::ShuangjinDoors, OverrideFullPath, Obj, DisplayName))
+	{
+		return false;
+	}
+
+	const TArray<TSharedPtr<FJsonValue>>* Arr = nullptr;
+	if (!Obj->TryGetArrayField(TEXT("doors"), Arr) || Arr == nullptr || Arr->Num() <= 0)
+	{
+		LogConfigFallback(DisplayName, TEXT("missing doors array"));
+		return false;
+	}
+
+	TArray<FMurimDoorInstanceSpec> Parsed;
+	Parsed.Reserve(Arr->Num());
+	const FMurimDoorConfig Defaults;
+	for (const TSharedPtr<FJsonValue>& Val : *Arr)
+	{
+		FMurimDoorInstanceSpec Spec;
+		if (!ParseDoorInstanceItem(Val, DisplayName, Defaults, Spec))
+		{
+			return false;
+		}
+		Parsed.Add(MoveTemp(Spec));
+	}
+
+	OutDoors = MoveTemp(Parsed);
+	return true;
 }
 
 bool UMurimConfigFileLoader::LoadClockConfig(FMurimClockConfig& OutConfig, const FString& OverrideFullPath)
@@ -436,7 +754,7 @@ bool UMurimConfigFileLoader::LoadWeatherConfig(FMurimWeatherConfig& OutConfig, c
 	    [](const FJsonObject& Obj, FMurimWeatherConfig& Parsed)
 	    {
 		    return PopulateWeatherRates(Obj, Parsed) && PopulateWeatherMistWindSeasons(Obj, Parsed) &&
-		           PopulateWeatherV011Curves(Obj, Parsed);
+		           PopulateWeatherOptionalCurves(Obj, Parsed);
 	    },
 	    MurimConfigValidator::ValidateWeatherConfig);
 }
