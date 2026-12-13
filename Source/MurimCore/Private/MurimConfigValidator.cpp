@@ -159,6 +159,13 @@ void ValidateWeatherMistWindSeason(const FMurimWeatherConfig& W, FMurimConfigVal
 	RequireColorFiniteAndUnit(W.SeasonalTintAutumn, TEXT("WeatherConfig.SeasonalTintAutumn"), Out);
 	RequireColorFiniteAndUnit(W.SeasonalTintWinter, TEXT("WeatherConfig.SeasonalTintWinter"), Out);
 }
+bool IsValidDistrictRect(const FMurimDistrictRect& R)
+{
+	return !R.DisplayName.IsEmpty() && MurimCoreMath::IsFiniteDouble(R.MinXCm) &&
+	       MurimCoreMath::IsFiniteDouble(R.MaxXCm) && MurimCoreMath::IsFiniteDouble(R.MinYCm) &&
+	       MurimCoreMath::IsFiniteDouble(R.MaxYCm) && MurimCoreMath::IsFiniteDouble(R.CentroidXCm) &&
+	       MurimCoreMath::IsFiniteDouble(R.CentroidYCm) && R.MaxXCm > R.MinXCm && R.MaxYCm > R.MinYCm;
+}
 } // namespace
 
 FMurimConfigValidationResult MurimConfigValidator::ValidateShuangjinBounds(FMurimShuangjinBoundsConfig& InOutConfig)
@@ -348,13 +355,18 @@ FMurimConfigValidationResult MurimConfigValidator::ValidateDistrictsConfig(FMuri
 	{
 		FailWithWarning(Result, TEXT("DistrictsConfig.Districts count != 6"));
 	}
+	bool SeenIds[static_cast<int32>(EMurimDistrictId::Count)] = {};
 	for (int32 Idx = 0; Idx < InOutConfig.Districts.Num(); ++Idx)
 	{
 		const FMurimDistrictRect& R = InOutConfig.Districts[Idx];
-		if (R.DisplayName.IsEmpty() || !MurimCoreMath::IsFiniteDouble(R.MinXCm) ||
-		    !MurimCoreMath::IsFiniteDouble(R.MaxXCm) || !MurimCoreMath::IsFiniteDouble(R.MinYCm) ||
-		    !MurimCoreMath::IsFiniteDouble(R.MaxYCm) || !MurimCoreMath::IsFiniteDouble(R.CentroidXCm) ||
-		    !MurimCoreMath::IsFiniteDouble(R.CentroidYCm) || R.MaxXCm <= R.MinXCm || R.MaxYCm <= R.MinYCm)
+		const int32 IdInt = static_cast<int32>(R.Id);
+		if (IdInt < 0 || IdInt >= static_cast<int32>(EMurimDistrictId::Count) || SeenIds[IdInt])
+		{
+			FailWithWarning(Result, TEXT("DistrictsConfig.Districts duplicate or invalid district id"));
+			break;
+		}
+		SeenIds[IdInt] = true;
+		if (!IsValidDistrictRect(R))
 		{
 			FailWithWarning(Result, TEXT("DistrictsConfig.Districts invalid rect"));
 			break;

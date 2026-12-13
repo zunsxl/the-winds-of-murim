@@ -57,6 +57,8 @@ public:
 
 private:
 	AMurimGhostCamera* EnsureGhostCamera();
+	void OpenPausedModal(EMurimGameSessionState ModalState);
+	void ClosePausedModal(EMurimGameSessionState ExpectedState);
 	void TransitionSessionState(EMurimGameSessionState NewState);
 
 	TWeakObjectPtr<AMurimGhostCamera> CachedGhostCamera;

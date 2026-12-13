@@ -1,6 +1,8 @@
 #include "World/MurimInteriorShelterVolume.h"
 #include "Components/BoxComponent.h"
 #include "Core/MurimCollisionChannels.h"
+#include "Core/MurimTimeWeatherSubsystem.h"
+#include "Engine/World.h"
 #include "EngineUtils.h"
 
 AMurimInteriorShelterVolume::AMurimInteriorShelterVolume()
@@ -15,6 +17,30 @@ AMurimInteriorShelterVolume::AMurimInteriorShelterVolume()
 	ShelterBoxComponent->CanCharacterStepUpOn = ECB_No;
 	ShelterBoxComponent->SetHiddenInGame(true);
 	ShelterBoxComponent->SetBoxExtent(FVector(400.0, 400.0, 200.0));
+}
+
+void AMurimInteriorShelterVolume::BeginPlay()
+{
+	Super::BeginPlay();
+	if (UWorld* World = GetWorld())
+	{
+		if (UMurimTimeWeatherSubsystem* TW = World->GetSubsystem<UMurimTimeWeatherSubsystem>())
+		{
+			TW->RegisterShelterVolume(this);
+		}
+	}
+}
+
+void AMurimInteriorShelterVolume::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	if (UWorld* World = GetWorld())
+	{
+		if (UMurimTimeWeatherSubsystem* TW = World->GetSubsystem<UMurimTimeWeatherSubsystem>())
+		{
+			TW->UnregisterShelterVolume(this);
+		}
+	}
+	Super::EndPlay(EndPlayReason);
 }
 
 void AMurimInteriorShelterVolume::ConfigureShelterBox(const FString& InBuildingId, const FVector& BoxCenterCm,
@@ -35,8 +61,7 @@ bool AMurimInteriorShelterVolume::ContainsWorldPoint(const FVector& WorldPointCm
 	{
 		return false;
 	}
-	const FTransform InvXform = ShelterBoxComponent->GetComponentTransform().Inverse();
-	const FVector LocalPt = InvXform.TransformPosition(WorldPointCm);
+	const FVector LocalPt = ShelterBoxComponent->GetComponentTransform().InverseTransformPosition(WorldPointCm);
 	const FVector Extent = ShelterBoxComponent->GetUnscaledBoxExtent();
 	return FMath::Abs(LocalPt.X) <= Extent.X && FMath::Abs(LocalPt.Y) <= Extent.Y &&
 	       FMath::Abs(LocalPt.Z) <= Extent.Z;

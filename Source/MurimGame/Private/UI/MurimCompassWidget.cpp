@@ -236,6 +236,8 @@ void UMurimCompassWidget::ApplyThemeStyles()
 		DistrictLabelText->SetColorAndOpacity(FSlateColor(Theme.BronzeGoldHighlight));
 	}
 	bSyncedOnce = false;
+	bDistrictLabelSynced = false;
+	LastPolledDistrictId = EMurimDistrictId::Count;
 	SyncFromWorld();
 }
 
@@ -293,13 +295,15 @@ void UMurimCompassWidget::UpdateFromCameraAndDistrict(float CameraYawDeg, const 
 		bSyncedOnce = true;
 	}
 
-	if (!InDistrictName.IsEmpty() && CachedDistrictName != InDistrictName)
+	const bool bDistrictChanged = !InDistrictName.IsEmpty() && CachedDistrictName != InDistrictName;
+	if (bDistrictChanged)
 	{
 		CachedDistrictName = InDistrictName;
 	}
-	if (DistrictLabelText)
+	if (DistrictLabelText && (!bDistrictLabelSynced || bDistrictChanged))
 	{
 		DistrictLabelText->SetText(FText::FromString(CachedDistrictName));
+		bDistrictLabelSynced = true;
 	}
 }
 
@@ -320,16 +324,21 @@ void UMurimCompassWidget::SyncFromWorld()
 		YawDeg = static_cast<float>(GhostCam->GetPose().YawDeg);
 	}
 
-	FString DistrictStr = CachedDistrictName;
 	if (World)
 	{
 		if (const UMurimTimeWeatherSubsystem* TW = World->GetSubsystem<UMurimTimeWeatherSubsystem>())
 		{
-			DistrictStr = TW->GetCurrentDistrictDisplayName();
+			const EMurimDistrictId LiveDistrictId = TW->GetCurrentDistrict();
+			if (!bDistrictLabelSynced || LiveDistrictId != LastPolledDistrictId)
+			{
+				LastPolledDistrictId = LiveDistrictId;
+				UpdateFromCameraAndDistrict(YawDeg, TW->GetCurrentDistrictDisplayName());
+				return;
+			}
 		}
 	}
 
-	UpdateFromCameraAndDistrict(YawDeg, DistrictStr);
+	UpdateFromCameraAndDistrict(YawDeg, CachedDistrictName);
 }
 
 FString UMurimCompassWidget::GetDistrictDisplayName() const

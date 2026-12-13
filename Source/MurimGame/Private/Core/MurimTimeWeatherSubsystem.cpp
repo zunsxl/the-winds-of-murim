@@ -648,6 +648,7 @@ void UMurimTimeWeatherSubsystem::ResetCachedSceneBindings(bool bResetDirtyCounte
 		CachedVfxState[Idx] = FVfxPushCache{};
 	}
 	CachedFlameVfxComps.Reset();
+	CachedShelterVolumes.Reset();
 	CachedLocalFogVolumes.Reset();
 	CachedUrbanLights.Reset();
 	CachedLowTierFillLights.Reset();
@@ -773,6 +774,11 @@ bool UMurimTimeWeatherSubsystem::TryBindSceneEnvironmentActor(AActor* Actor)
 	if (Actor->ActorHasTag(MurimSceneTags::CanopyShafts)) { CachedCanopyShaftsActor = Actor; return true; }
 	if (ASkyLight* SkyLight = Cast<ASkyLight>(Actor)) { CachedSkyLight = SkyLight; return true; }
 	if (AMurimGhostCamera* GhostCam = Cast<AMurimGhostCamera>(Actor)) { CachedGhostCamera = GhostCam; return true; }
+	if (AMurimInteriorShelterVolume* ShelterVol = Cast<AMurimInteriorShelterVolume>(Actor))
+	{
+		CachedShelterVolumes.AddUnique(ShelterVol);
+		return true;
+	}
 	if (Actor->ActorHasTag(MurimSceneTags::LocalFog))
 	{
 		if (ULocalFogVolumeComponent* LocalFogComp = Actor->FindComponentByClass<ULocalFogVolumeComponent>())
@@ -799,7 +805,15 @@ void UMurimTimeWeatherSubsystem::BindWorldActor(AActor* Actor)
 	{
 		if (UNiagaraComponent* Comp = Actor->FindComponentByClass<UNiagaraComponent>())
 		{
-			CachedFlameVfxComps.AddUnique(Comp);
+			const bool bAlreadyAdded = CachedFlameVfxComps.ContainsByPredicate(
+			    [Comp](const FFlameVfxEntry& Entry) { return Entry.Comp.Get() == Comp; });
+			if (!bAlreadyAdded)
+			{
+				FFlameVfxEntry Entry;
+				Entry.Comp = Comp;
+				Entry.bIsBeacon = Actor->ActorHasTag(MurimSceneTags::BeaconFlameVfx);
+				CachedFlameVfxComps.Add(Entry);
+			}
 		}
 		return;
 	}
@@ -1203,6 +1217,46 @@ void UMurimTimeWeatherSubsystem::PushSnapshotToMpc()
 	bHasPushedMpcSnapshot = true;
 }
 
+void UMurimTimeWeatherSubsystem::RegisterShelterVolume(AMurimInteriorShelterVolume* Volume)
+{
+	if (Volume)
+	{
+		CachedShelterVolumes.AddUnique(Volume);
+	}
+}
+
+void UMurimTimeWeatherSubsystem::UnregisterShelterVolume(AMurimInteriorShelterVolume* Volume)
+{
+	CachedShelterVolumes.RemoveAll([Volume](const TWeakObjectPtr<AMurimInteriorShelterVolume>& Ptr)
+	                               { return !Ptr.IsValid() || Ptr.Get() == Volume; });
+}
+
+float UMurimTimeWeatherSubsystem::EvaluateCachedShelterSuppression(const FVector& WorldPointCm)
+{
+	float MaxSuppression = 0.0f;
+	bool bHasStale = false;
+	for (const TWeakObjectPtr<AMurimInteriorShelterVolume>& WeakVol : CachedShelterVolumes)
+	{
+		if (const AMurimInteriorShelterVolume* Volume = WeakVol.Get())
+		{
+			if (Volume->ContainsWorldPoint(WorldPointCm))
+			{
+				MaxSuppression = FMath::Max(MaxSuppression, Volume->GetFogSuppressionAlpha());
+			}
+		}
+		else
+		{
+			bHasStale = true;
+		}
+	}
+	if (bHasStale)
+	{
+		CachedShelterVolumes.RemoveAll(
+		    [](const TWeakObjectPtr<AMurimInteriorShelterVolume>& Ptr) { return !Ptr.IsValid(); });
+	}
+	return MaxSuppression;
+}
+
 void UMurimTimeWeatherSubsystem::UpdateCameraShelterAndDistrict()
 {
 	AMurimGhostCamera* GhostCamera = ResolveGhostCameraCached();
@@ -1216,7 +1270,7 @@ void UMurimTimeWeatherSubsystem::UpdateCameraShelterAndDistrict()
 
 	const float PrevShelterAlpha = LastCameraShelterAlpha;
 	const FVector CamWorldLoc(Pose.PositionCm.X, Pose.PositionCm.Y, Pose.PositionCm.Z);
-	LastCameraShelterAlpha = AMurimInteriorShelterVolume::EvaluateFogSuppressionAtLocation(GetWorld(), CamWorldLoc);
+	LastCameraShelterAlpha = EvaluateCachedShelterSuppression(CamWorldLoc);
 	if (!FMath::IsNearlyEqual(PrevShelterAlpha, LastCameraShelterAlpha, 0.05f))
 	{
 		const FTimePhaseWeights W = ComputeTimePhaseWeights(CachedMpcSnapshot.TimeOfDay01);
@@ -1402,16 +1456,10 @@ AMurimGhostCamera* UMurimTimeWeatherSubsystem::ResolveGhostCameraCached()
 	return CachedGhostCamera.Get();
 }
 
-void UMurimTimeWeatherSubsystem::UpdateNiagaraSystem(EVfxSlot Slot, float SpawnRateScale, float SimSpeed,
-                                                     const FVector& WindVec)
+void UMurimTimeWeatherSubsystem::ApplyCachedVfxParams(UNiagaraComponent* Comp, FVfxPushCache& Cache,
+                                                      float SpawnRateScale, float SimSpeed,
+                                                      const FVector& WindVec) const
 {
-	const int32 SlotIdx = static_cast<int32>(Slot);
-	UNiagaraComponent* Comp = CachedVfxComps[SlotIdx].Get();
-	if (!Comp)
-	{
-		return;
-	}
-	FVfxPushCache& Cache = CachedVfxState[SlotIdx];
 	if (!Cache.bValid || !FMath::IsNearlyEqual(Cache.SpawnRateScale, SpawnRateScale, 1e-4f))
 	{
 		Comp->SetVariableFloat(MurimNiagaraParams::SpawnRateScale, SpawnRateScale);
@@ -1438,7 +1486,19 @@ void UMurimTimeWeatherSubsystem::UpdateNiagaraSystem(EVfxSlot Slot, float SpawnR
 	{
 		Comp->SetPaused(bShouldPause);
 	}
-	if (!bShouldPause && SpawnRateScale > 0.001f && !Comp->IsActive())
+}
+
+void UMurimTimeWeatherSubsystem::UpdateNiagaraSystem(EVfxSlot Slot, float SpawnRateScale, float SimSpeed,
+                                                     const FVector& WindVec)
+{
+	const int32 SlotIdx = static_cast<int32>(Slot);
+	UNiagaraComponent* Comp = CachedVfxComps[SlotIdx].Get();
+	if (!Comp)
+	{
+		return;
+	}
+	ApplyCachedVfxParams(Comp, CachedVfxState[SlotIdx], SpawnRateScale, SimSpeed, WindVec);
+	if (SimSpeed > 0.0f && SpawnRateScale > 0.001f && !Comp->IsActive())
 	{
 		Comp->Activate(false);
 	}
@@ -1447,38 +1507,27 @@ void UMurimTimeWeatherSubsystem::UpdateNiagaraSystem(EVfxSlot Slot, float SpawnR
 void UMurimTimeWeatherSubsystem::UpdateFlameVfxSystems(float SimSpeed, const FVector& WindVec)
 {
 	const float UrbanWeight = FMath::Clamp(CachedMpcSnapshot.UrbanLightWeight, 0.0f, 1.0f);
-	const bool bShouldPause = (SimSpeed <= 0.0f);
+	const bool bRunning = (SimSpeed > 0.0f);
 
-	for (const TWeakObjectPtr<UNiagaraComponent>& WeakComp : CachedFlameVfxComps)
+	for (FFlameVfxEntry& Entry : CachedFlameVfxComps)
 	{
-		UNiagaraComponent* Comp = WeakComp.Get();
+		UNiagaraComponent* Comp = Entry.Comp.Get();
 		if (!Comp)
 		{
 			continue;
 		}
-		const AActor* Owner = Comp->GetOwner();
-		const bool bIsBeacon = Owner && Owner->ActorHasTag(MurimSceneTags::BeaconFlameVfx);
-		const float SpawnScale = bIsBeacon ? UrbanWeight : FMath::Lerp(0.35f, 1.0f, UrbanWeight);
-
-		Comp->SetVariableFloat(MurimNiagaraParams::SpawnRateScale, SpawnScale);
-		Comp->SetVariableFloat(MurimNiagaraParams::SimulationSpeed, SimSpeed);
-		Comp->SetVariableFloat(MurimNiagaraParams::UrbanLightWeight, UrbanWeight);
-		Comp->SetVariableVec3(MurimNiagaraParams::WindVector, WindVec);
-
-		const float TargetDilation = FMath::Max(0.0f, SimSpeed);
-		if (!FMath::IsNearlyEqual(Comp->GetCustomTimeDilation(), TargetDilation, 1e-4f))
+		const float SpawnScale = Entry.bIsBeacon ? UrbanWeight : FMath::Lerp(0.35f, 1.0f, UrbanWeight);
+		if (!Entry.Cache.bValid || !FMath::IsNearlyEqual(Entry.LastUrbanWeight, UrbanWeight, 1e-4f))
 		{
-			Comp->SetCustomTimeDilation(TargetDilation);
+			Comp->SetVariableFloat(MurimNiagaraParams::UrbanLightWeight, UrbanWeight);
+			Entry.LastUrbanWeight = UrbanWeight;
 		}
-		if (Comp->IsPaused() != bShouldPause)
-		{
-			Comp->SetPaused(bShouldPause);
-		}
-		if (!bShouldPause && SpawnScale > 0.001f && !Comp->IsActive())
+		ApplyCachedVfxParams(Comp, Entry.Cache, SpawnScale, SimSpeed, WindVec);
+		if (bRunning && SpawnScale > 0.001f && !Comp->IsActive())
 		{
 			Comp->Activate(false);
 		}
-		else if (!bShouldPause && SpawnScale <= 0.001f && Comp->IsActive())
+		else if (bRunning && SpawnScale <= 0.001f && Comp->IsActive())
 		{
 			Comp->Deactivate();
 		}

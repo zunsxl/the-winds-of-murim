@@ -176,25 +176,16 @@ void AMurimDoorActor::BeginPlay()
 
 void AMurimDoorActor::ResolveVariantFromMetadata()
 {
-	if (!DoorId.IsEmpty())
+	const FMurimDoorInstanceSpec* Spec =
+	    !DoorId.IsEmpty() ? GetCachedShuangjinDoorSpecs().Find(DoorId) : nullptr;
+	if (Spec)
 	{
-		if (const FMurimDoorInstanceSpec* Spec = GetCachedShuangjinDoorSpecs().Find(DoorId))
+		DoorVariant = Spec->Variant;
+		if (ClearOpeningCm <= 0.0 && Spec->ClearOpeningCm > 0.0)
 		{
-			DoorVariant = Spec->Variant;
-			if (ClearOpeningCm <= 0.0 && Spec->ClearOpeningCm > 0.0)
-			{
-				ClearOpeningCm = Spec->ClearOpeningCm;
-			}
-			HingeSign = (Spec->HingeSign < 0) ? -1 : 1;
+			ClearOpeningCm = Spec->ClearOpeningCm;
 		}
-		else
-		{
-			EMurimDoorVariant TagVariant = DoorVariant;
-			if (TryParseVariantTag(this, TagVariant))
-			{
-				DoorVariant = TagVariant;
-			}
-		}
+		HingeSign = (Spec->HingeSign < 0) ? -1 : 1;
 	}
 	else
 	{
@@ -344,13 +335,17 @@ void AMurimDoorActor::ResetDoorToClosed()
 void AMurimDoorActor::StepDoor(float DeltaSeconds, bool bPaused, AMurimGhostCamera* ActiveCamera,
                                double DoorNudgeMarginCm)
 {
-	if (!bPaused && DoorModel.GetTargetState() == EMurimDoorTargetState::Closed && DoorModel.IsMoving() &&
-	    ActiveCamera && !bNudgeAttemptedThisClose)
+	if (bPaused || !DoorModel.IsMoving())
+	{
+		return;
+	}
+
+	if (DoorModel.GetTargetState() == EMurimDoorTargetState::Closed && ActiveCamera && !bNudgeAttemptedThisClose)
 	{
 		TryNudgeCameraClearOnClose(ActiveCamera, DoorNudgeMarginCm);
 	}
 
-	DoorModel.Step(DeltaSeconds, bPaused);
+	DoorModel.Step(DeltaSeconds, false);
 	ApplyLeafTransforms();
 }
 
@@ -378,7 +373,8 @@ void AMurimDoorActor::ApplyLeafTransforms()
 	}
 	if (bPaired && SecondaryLeafPivot)
 	{
-		const double SpanCm = ClearOpeningCm > 0.0 ? ClearOpeningCm : DoorConfig.Variants[static_cast<int32>(DoorVariant)].ClearWidthCm;
+		const int32 VariantIdx = FMath::Clamp(static_cast<int32>(DoorVariant), 0, 3);
+		const double SpanCm = ClearOpeningCm > 0.0 ? ClearOpeningCm : DoorConfig.Variants[VariantIdx].ClearWidthCm;
 		SecondaryLeafPivot->SetRelativeLocation(FVector(SpanCm, 0.0, 0.0));
 		SecondaryLeafPivot->SetRelativeRotation(FRotator(0.0, 180.0 - YawOffsetDeg, 0.0));
 	}

@@ -18,6 +18,9 @@ class MURIMGAME_API AMurimInteriorShelterVolume : public AActor
 public:
 	AMurimInteriorShelterVolume();
 
+	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
+
 	void ConfigureShelterBox(const FString& InBuildingId, const FVector& BoxCenterCm, const FVector& BoxExtentCm,
 	                         float InFogSuppressionAlpha = 0.85f);
 

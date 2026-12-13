@@ -79,6 +79,7 @@ protected:
 	virtual void BuildWidgetTree() override;
 	virtual void ApplyThemeStyles() override;
 	virtual void NativeConstruct() override;
+	virtual void NativeDestruct() override;
 
 private:
 	void BuildHeaderAndStatusSection(UVerticalBox* Stack, UMurimUIStyleHelper* Helper, const FMurimUIThemeConfig& Theme);

@@ -114,6 +114,23 @@ void UMurimReticlePromptWidget::BuildWidgetTree()
 
 void UMurimReticlePromptWidget::ApplyThemeStyles()
 {
+	UMurimUIStyleHelper* Helper = GetStyleHelper();
+	const FMurimUIThemeConfig& Theme = Helper->GetTheme();
+	if (PromptFrameBorder)
+	{
+		PromptFrameBorder->SetBrush(Helper->MakeNineSliceBrush(
+		    Theme.InteractPromptFramePath, Theme.InteractPromptMargin, Theme.PanelSlate, Theme.BronzeGold, 1.5f));
+	}
+	if (KeycapBadgeBorder)
+	{
+		KeycapBadgeBorder->SetBrush(Helper->MakeNineSliceBrush(
+		    Theme.KeycapBadgePath, Theme.KeycapBadgeMargin, Theme.PressedInk, Theme.BronzeGoldHighlight, 1.5f));
+	}
+	if (PromptVerbText)
+	{
+		PromptVerbText->SetColorAndOpacity(FSlateColor(Theme.BrightIvoryHighlight));
+	}
+	bVisualStateInitialized = false;
 	RefreshVisualState();
 }
 
@@ -137,8 +154,13 @@ void UMurimReticlePromptWidget::SetGhostCamera(AMurimGhostCamera* InGhostCamera)
 
 void UMurimReticlePromptWidget::SetDoorTargetInfo(const FMurimDoorTargetInfo& TargetInfo)
 {
+	const bool bVisualChanged = !bVisualStateInitialized || CurrentTargetInfo.bHasTarget != TargetInfo.bHasTarget ||
+	                            CurrentTargetInfo.PromptVerb != TargetInfo.PromptVerb;
 	CurrentTargetInfo = TargetInfo;
-	RefreshVisualState();
+	if (bVisualChanged)
+	{
+		RefreshVisualState();
+	}
 }
 
 void UMurimReticlePromptWidget::SyncFromWorld()
@@ -183,21 +205,14 @@ void UMurimReticlePromptWidget::RefreshVisualState()
 	}
 	if (PromptFrameBorder)
 	{
-		PromptFrameBorder->SetBrush(Helper->MakeNineSliceBrush(
-		    Theme.InteractPromptFramePath, Theme.InteractPromptMargin, Theme.PanelSlate, Theme.BronzeGold, 1.5f));
 		PromptFrameBorder->SetVisibility(bTarget ? ESlateVisibility::SelfHitTestInvisible : ESlateVisibility::Collapsed);
-	}
-	if (KeycapBadgeBorder)
-	{
-		KeycapBadgeBorder->SetBrush(Helper->MakeNineSliceBrush(
-		    Theme.KeycapBadgePath, Theme.KeycapBadgeMargin, Theme.PressedInk, Theme.BronzeGoldHighlight, 1.5f));
 	}
 	if (PromptVerbText)
 	{
 		const FString Verb = CurrentTargetInfo.PromptVerb.IsEmpty() ? TEXT("Open Door") : CurrentTargetInfo.PromptVerb;
 		PromptVerbText->SetText(FText::FromString(Verb));
-		PromptVerbText->SetColorAndOpacity(FSlateColor(Theme.BrightIvoryHighlight));
 	}
+	bVisualStateInitialized = true;
 }
 
 FString UMurimReticlePromptWidget::GetPromptText() const

@@ -151,7 +151,7 @@ void AMurimGameMode::ReturnToTitle()
 	TransitionSessionState(EMurimGameSessionState::TitleScreen);
 }
 
-void AMurimGameMode::OpenPauseMenu()
+void AMurimGameMode::OpenPausedModal(EMurimGameSessionState ModalState)
 {
 	if (SessionState != EMurimGameSessionState::LiveCity)
 	{
@@ -168,59 +168,43 @@ void AMurimGameMode::OpenPauseMenu()
 	{
 		GhostCamera->ResetCameraMotion();
 	}
-	TransitionSessionState(EMurimGameSessionState::PauseMenu);
+	TransitionSessionState(ModalState);
+}
+
+void AMurimGameMode::ClosePausedModal(EMurimGameSessionState ExpectedState)
+{
+	if (SessionState != ExpectedState)
+	{
+		return;
+	}
+	if (UWorld* World = GetWorld())
+	{
+		if (UMurimTimeWeatherSubsystem* TimeWeather = World->GetSubsystem<UMurimTimeWeatherSubsystem>())
+		{
+			TimeWeather->RestoreFromSystemMenu();
+		}
+	}
+	TransitionSessionState(EMurimGameSessionState::LiveCity);
+}
+
+void AMurimGameMode::OpenPauseMenu()
+{
+	OpenPausedModal(EMurimGameSessionState::PauseMenu);
 }
 
 void AMurimGameMode::ClosePauseMenu()
 {
-	if (SessionState != EMurimGameSessionState::PauseMenu)
-	{
-		return;
-	}
-	if (UWorld* World = GetWorld())
-	{
-		if (UMurimTimeWeatherSubsystem* TimeWeather = World->GetSubsystem<UMurimTimeWeatherSubsystem>())
-		{
-			TimeWeather->RestoreFromSystemMenu();
-		}
-	}
-	TransitionSessionState(EMurimGameSessionState::LiveCity);
+	ClosePausedModal(EMurimGameSessionState::PauseMenu);
 }
 
 void AMurimGameMode::OpenPassTimeModal()
 {
-	if (SessionState != EMurimGameSessionState::LiveCity)
-	{
-		return;
-	}
-	if (UWorld* World = GetWorld())
-	{
-		if (UMurimTimeWeatherSubsystem* TimeWeather = World->GetSubsystem<UMurimTimeWeatherSubsystem>())
-		{
-			TimeWeather->PauseForSystemMenu();
-		}
-	}
-	if (AMurimGhostCamera* GhostCamera = CachedGhostCamera.Get())
-	{
-		GhostCamera->ResetCameraMotion();
-	}
-	TransitionSessionState(EMurimGameSessionState::PassTimeModal);
+	OpenPausedModal(EMurimGameSessionState::PassTimeModal);
 }
 
 void AMurimGameMode::ClosePassTimeModal()
 {
-	if (SessionState != EMurimGameSessionState::PassTimeModal)
-	{
-		return;
-	}
-	if (UWorld* World = GetWorld())
-	{
-		if (UMurimTimeWeatherSubsystem* TimeWeather = World->GetSubsystem<UMurimTimeWeatherSubsystem>())
-		{
-			TimeWeather->RestoreFromSystemMenu();
-		}
-	}
-	TransitionSessionState(EMurimGameSessionState::LiveCity);
+	ClosePausedModal(EMurimGameSessionState::PassTimeModal);
 }
 
 void AMurimGameMode::RequestPassTimeJump(EMurimPassTimePreset Preset, int32 CustomHours)

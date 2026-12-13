@@ -11,6 +11,7 @@
 class ADirectionalLight;
 class AExponentialHeightFog;
 class AMurimGhostCamera;
+class AMurimInteriorShelterVolume;
 class ASkyLight;
 class ULightComponent;
 class ULocalFogVolumeComponent;
@@ -53,6 +54,10 @@ public:
 
 	/** Resolves MPC instance, shelter array, doors, and tagged scene lighting/VFX actors (never called in Tick). */
 	void ResolveWorldBindings();
+
+	/** Registers/unregisters shelter volumes so Tick evaluates fog suppression without a world actor scan. */
+	void RegisterShelterVolume(AMurimInteriorShelterVolume* Volume);
+	void UnregisterShelterVolume(AMurimInteriorShelterVolume* Volume);
 
 #if !UE_BUILD_SHIPPING
 	void SetForcedSeed(uint64 InForcedSeed);
@@ -111,6 +116,22 @@ private:
 		bool bAllowShadow = false;
 	};
 
+	struct FVfxPushCache
+	{
+		bool bValid = false;
+		float SpawnRateScale = 0.0f;
+		float SimSpeed = 0.0f;
+		FVector WindVec = FVector::ZeroVector;
+	};
+
+	struct FFlameVfxEntry
+	{
+		TWeakObjectPtr<UNiagaraComponent> Comp;
+		bool bIsBeacon = false;
+		FVfxPushCache Cache;
+		float LastUrbanWeight = -1.0f;
+	};
+
 	void BuildShelterRoofBoxesArray();
 	void RefreshSnapshotsAndOutputs();
 	void ResetCachedSceneBindings(bool bResetDirtyCounter);
@@ -128,6 +149,8 @@ private:
 	                          float ShelterFogScale);
 	void UpdateVfxLocation(UNiagaraComponent* Comp, const FVector& TargetLoc) const;
 	void UpdateNiagaraSystem(EVfxSlot Slot, float SpawnRateScale, float SimSpeed, const FVector& WindVec);
+	void ApplyCachedVfxParams(UNiagaraComponent* Comp, FVfxPushCache& Cache, float SpawnRateScale, float SimSpeed,
+	                          const FVector& WindVec) const;
 	void UpdateFlameVfxSystems(float SimSpeed, const FVector& WindVec);
 	void DeactivateInactiveWeatherVfx() const;
 	AMurimGhostCamera* ResolveGhostCameraCached();
@@ -169,13 +192,7 @@ private:
 		FLinearColor Albedo = FLinearColor::Black;
 	};
 
-	struct FVfxPushCache
-	{
-		bool bValid = false;
-		float SpawnRateScale = 0.0f;
-		float SimSpeed = 0.0f;
-		FVector WindVec = FVector::ZeroVector;
-	};
+	float EvaluateCachedShelterSuppression(const FVector& WorldPointCm);
 
 	TWeakObjectPtr<ADirectionalLight> CachedSunLight;
 	TWeakObjectPtr<ADirectionalLight> CachedMoonLight;
@@ -185,7 +202,8 @@ private:
 	TWeakObjectPtr<AActor> CachedCanopyShaftsActor;
 	TWeakObjectPtr<UNiagaraComponent> CachedVfxComps[VfxSlotCount];
 	FVfxPushCache CachedVfxState[VfxSlotCount];
-	TArray<TWeakObjectPtr<UNiagaraComponent>> CachedFlameVfxComps;
+	TArray<FFlameVfxEntry> CachedFlameVfxComps;
+	TArray<TWeakObjectPtr<AMurimInteriorShelterVolume>> CachedShelterVolumes;
 	TArray<TWeakObjectPtr<ULocalFogVolumeComponent>> CachedLocalFogVolumes;
 	TArray<FCachedLightEntry> CachedUrbanLights;
 	TArray<FCachedLightEntry> CachedLowTierFillLights;
