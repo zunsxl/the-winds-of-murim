@@ -13,7 +13,20 @@
 
 ---
 
-## Shuangjin Proper — `v0.2.1` (`ARCH-003`)
+## Shuangjin Proper — `v0.2.1`
+
+### SJ021 procedural sources and catalog
+
+**Project Original · commercial use and repository redistribution with The Winds of Murim** (`ART-RULE-003`). The Implementer’s `tools/city/build_layout.py` supplies the city layout in `Content/Data/`. The Technical Artist’s `tools/dcc/shuangjin_common.py --catalog` combines it with project design rules to generate `Staging/City/Catalog.json` and its five pages: 649 mesh definitions, including 530 counted variants. These are specifications, not proof of export. No third-party art or reference-board pixels are inputs.
+
+| Family | Source and derivation |
+|---|---|
+| `ART-020` / `ART-021` | Technical Artist: `tools/terrain/generate_shuangjin_terrain.py` uses `ArtSource/Terrain/Shuangjin.terrain`, `Shuangjin.vars.json` (seed `108020`) and the city layout to bake height, masks and water flow under `Staging/Terrain/`. `T_Shuangjin_ContactMap.png` derives shore distance from H16 and obstacle distance from catalog hull spans, pile sockets and berth anchors; B/A encode chop shelter and edge strength. It is not the Designer’s Contact wear atlas. |
+| `ART-030` | The catalog defines 176 `SM_Trace_*` incidental objects and wear traces for Technical Artist Blender authoring (`ARCH-005`). It assigns the Designer’s Lettering atlas to documents, Textile to cloth, Trade to meals, Contact to wear and Household to the remaining objects. |
+| `ART-031` | Implementer and Technical Artist: `Content/Data/ShuangjinMotion.json` supplies timing and wave parameters for 14 coordinated environmental motions using project assemblies, materials and effects, not additional models. |
+| `ART-032` | Technical Artist: `tools/dcc/build_shuangjin_scenes.py` combines original work sequences with district scene records and catalog supports to generate 72 outdoor activity recipes in `Staging/City/Scenes/Scenes.json` and its pages. Placements reuse `ART-027` and `ART-030` variants. |
+
+### Designer source plates (`ARCH-003`)
 
 **Project Original · Designer · commercial use and repository redistribution with The Winds of Murim** (`ART-RULE-003`). This applies to all six Detail families and the HardwareTrim revision. Seven original text-only 2K plates (one per family, including metal stock) came from Google AI Studio `gemini-nano-banana-3` through `tools/art/generate_nano_banana.py`, no seed or image input supplied. The nine `DEC-117` boards were used for inspection only. No stock art, game extractions, external glyph files or board pixels were used.
 
