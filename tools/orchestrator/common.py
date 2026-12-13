@@ -7,6 +7,7 @@ import fnmatch
 import json
 import os
 import posixpath
+import re
 import subprocess
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -46,6 +47,7 @@ WATCHDOG_PROFILES: dict[str, WatchdogProfile] = {
     "ENGINE_BUILD_IMPORT": WatchdogProfile("ENGINE_BUILD_IMPORT", 900, 7200, "ue", 1, 0),
     "PACKAGED_PLAYTEST": WatchdogProfile("PACKAGED_PLAYTEST", 900, 7200, "ue", 1, 0),
     "READ_ONLY_REVIEW": WatchdogProfile("READ_ONLY_REVIEW", 900, 2700, "none", 0, 1),
+    "PIPELINE_STAGE": WatchdogProfile("PIPELINE_STAGE", 1200, 14400, "none", 0, 1),
 }
 
 ROLE_ROUTES: dict[str, RoleRoute] = {
@@ -100,9 +102,58 @@ ROLE_ROUTES: dict[str, RoleRoute] = {
         "high",
         "gemini-4-neon-high",
     ),
+    "product-manager": RoleRoute(
+        "product-manager",
+        "product-manager",
+        "agents/product-manager.md",
+        "gemini-4-neon",
+        "high",
+        "gemini-4-neon-high",
+    ),
+    "pm-cold-review": RoleRoute(
+        "pm-cold-review",
+        "product-manager",
+        "agents/product-manager.md",
+        "gemini-4-neon",
+        "high",
+        "gemini-4-neon-high",
+        pi_provider="antigravity",
+        read_only=True,
+    ),
+    "software-architect": RoleRoute(
+        "software-architect",
+        "software-architect",
+        "agents/software-architect.md",
+        "gemini-4-neon",
+        "high",
+        "gemini-4-neon-high",
+    ),
+    "architect-cold-review": RoleRoute(
+        "architect-cold-review",
+        "software-architect",
+        "agents/software-architect.md",
+        "gemini-4-neon",
+        "high",
+        "gemini-4-neon-high",
+        pi_provider="antigravity",
+        read_only=True,
+    ),
+    "orchestrator": RoleRoute(
+        "orchestrator",
+        "orchestrator",
+        "agents/orchestrator.md",
+        "gemini-4-neon",
+        "high",
+        "gemini-4-neon-high",
+    ),
 }
 
 ROLE_ALIASES: dict[str, str] = {
+    "product manager": "product-manager",
+    "product-manager": "product-manager",
+    "pm": "product-manager",
+    "pm cold review": "pm-cold-review",
+    "pm-cold-review": "pm-cold-review",
     "implementer": "implementer",
     "technical artist": "technical-artist",
     "technical-artist": "technical-artist",
@@ -113,7 +164,161 @@ ROLE_ALIASES: dict[str, str] = {
     "art-reviewer": "art-reviewer",
     "code reviewer": "code-reviewer",
     "code-reviewer": "code-reviewer",
+    "software architect": "software-architect",
+    "software-architect": "software-architect",
+    "architect": "software-architect",
+    "architect cold review": "architect-cold-review",
+    "architect-cold-review": "architect-cold-review",
+    "cold review": "architect-cold-review",
+    "cold-review": "architect-cold-review",
+    "cold reviewer": "architect-cold-review",
+    "cold-reviewer": "architect-cold-review",
+    "orchestrator": "orchestrator",
 }
+
+MODEL_OVERRIDE_HEADING_RE = re.compile(
+    r"^#{2,3}\s+(?:Workflow\s+Model\s+Overrides|Agent\s+Model\s+Overrides|Model\s+Overrides|Model\s+Routing)\b",
+    re.IGNORECASE,
+)
+VALID_THINKING_LEVELS = {"off", "minimal", "low", "medium", "high", "xhigh"}
+
+
+def _clean_md_cell(cell: str) -> str:
+    return re.sub(r"\s+", " ", cell.strip().strip("`*_")).strip()
+
+
+def parse_spec_model_overrides(spec_text: str) -> dict[str, dict[str, str]]:
+    """Parse optional `## Workflow Model Overrides` table from a product spec.
+
+    Expected Markdown columns: `| Role | Provider | Model | Thinking |` (case-insensitive).
+    Blank cells or `default`/`-`/`—` omit that field so repo defaults remain in effect.
+    """
+    if not spec_text:
+        return {}
+
+    overrides: dict[str, dict[str, str]] = {}
+    in_section = False
+    header_cols: list[str] | None = None
+
+    for raw_line in spec_text.splitlines():
+        stripped = raw_line.strip()
+        if MODEL_OVERRIDE_HEADING_RE.match(stripped):
+            in_section = True
+            header_cols = None
+            continue
+        if in_section and re.match(r"^#{1,3}\s+", stripped):
+            in_section = False
+            header_cols = None
+            continue
+        if not in_section or not stripped.startswith("|"):
+            continue
+
+        cells = [_clean_md_cell(c) for c in stripped.strip("|").split("|")]
+        if not cells:
+            continue
+        if all(re.fullmatch(r":?-+:?", c or "-") for c in cells):
+            continue
+
+        lower_cells = [c.lower() for c in cells]
+        if header_cols is None and "role" in lower_cells:
+            header_cols = lower_cells
+            continue
+
+        if header_cols:
+            col_map = {header_cols[i]: (cells[i] if i < len(cells) else "") for i in range(len(header_cols))}
+            raw_role = col_map.get("role", "")
+            provider = col_map.get("provider", "")
+            model = col_map.get("model", "")
+            thinking = col_map.get("thinking", "") or col_map.get("thinking level", "")
+        else:
+            raw_role = cells[0] if len(cells) > 0 else ""
+            provider = cells[1] if len(cells) > 1 else ""
+            model = cells[2] if len(cells) > 2 else ""
+            thinking = cells[3] if len(cells) > 3 else ""
+
+        role_clean = raw_role.lower()
+        if role_clean not in ROLE_ALIASES:
+            continue
+        role_key = ROLE_ALIASES[role_clean]
+
+        def _norm_val(val: str) -> str:
+            v = val.strip()
+            if not v or v.lower() in ("default", "none", "-", "—", "n/a"):
+                return ""
+            return v
+
+        entry: dict[str, str] = {}
+        p_val = _norm_val(provider)
+        m_val = _norm_val(model)
+        t_val = _norm_val(thinking).lower()
+        if p_val:
+            entry["provider"] = p_val
+        if m_val:
+            entry["model"] = m_val
+        if t_val and t_val in VALID_THINKING_LEVELS:
+            entry["thinking"] = t_val
+        if entry:
+            overrides[role_key] = entry
+
+    return overrides
+
+
+def load_run_overrides(repo_root: Path, version: str) -> dict[str, dict[str, str]]:
+    """Load gitignored per-version model overrides written by pipeline.py / workflow monitor."""
+    path = orchestrator_runtime_dir(repo_root) / version / "run-overrides.json"
+    if not path.is_file():
+        return {}
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return {}
+    roles_raw = data.get("roles", data) if isinstance(data, dict) else {}
+    if not isinstance(roles_raw, dict):
+        return {}
+    result: dict[str, dict[str, str]] = {}
+    for k, v in roles_raw.items():
+        if not isinstance(v, dict):
+            continue
+        rk = ROLE_ALIASES.get(str(k).strip().lower())
+        if not rk:
+            continue
+        clean: dict[str, str] = {}
+        for field in ("provider", "model", "thinking"):
+            val = str(v.get(field) or "").strip()
+            if val:
+                clean[field] = val.lower() if field == "thinking" else val
+        if clean:
+            result[rk] = clean
+    return result
+
+
+def resolve_role_routing(
+    role_key: str,
+    runtime: str = "pi-profile",
+    cli_provider: str | None = None,
+    cli_model: str | None = None,
+    cli_thinking: str | None = None,
+    run_overrides: dict[str, dict[str, str]] | None = None,
+    force_cli: bool = False,
+) -> tuple[str, str, str]:
+    """Resolve effective (provider, model, thinking).
+
+    Default precedence: run_overrides (UI/Spec) > CLI > ROLE_ROUTES so Orchestrator default CLI
+    flags cannot accidentally clobber owner selections in `run-overrides.json`. Pass
+    `force_cli=True` to explicitly supersede `run-overrides.json`.
+    """
+    role = ROLE_ROUTES[role_key]
+    ov = (run_overrides or {}).get(role_key, {})
+    default_model = role.agy_model if runtime == "agy" else role.pi_model
+    if force_cli:
+        provider = cli_provider or ov.get("provider") or role.pi_provider
+        model = cli_model or ov.get("model") or default_model
+        thinking = cli_thinking or ov.get("thinking") or role.pi_thinking
+    else:
+        provider = ov.get("provider") or cli_provider or role.pi_provider
+        model = ov.get("model") or cli_model or default_model
+        thinking = ov.get("thinking") or cli_thinking or role.pi_thinking
+    return provider, model, thinking
 
 BINARY_LFS_EXTENSIONS: tuple[str, ...] = (
     ".uasset",
@@ -154,9 +359,26 @@ def find_repo_root(explicit: Path | None = None) -> Path:
     return Path(out).resolve()
 
 
+def resolve_primary_repo_root(repo_root: Path) -> Path:
+    """If `repo_root` is a linked git worktree, resolve the primary repository root."""
+    resolved = repo_root.resolve()
+    dot_git = resolved / ".git"
+    if dot_git.is_file():
+        res = run_git(resolved, ["rev-parse", "--git-common-dir"], timeout=10)
+        if res.returncode == 0 and res.stdout.strip():
+            common_dir = Path(res.stdout.strip())
+            if not common_dir.is_absolute():
+                common_dir = (resolved / common_dir).resolve()
+            else:
+                common_dir = common_dir.resolve()
+            if common_dir.name == ".git":
+                return common_dir.parent
+    return resolved
+
+
 def orchestrator_runtime_dir(repo_root: Path) -> Path:
-    """Return the gitignored local orchestrator runtime directory."""
-    return repo_root / "Saved" / "Logs" / "orchestrator"
+    """Return the gitignored local orchestrator runtime directory (always anchored on primary repo root)."""
+    return resolve_primary_repo_root(repo_root) / "Saved" / "Logs" / "orchestrator"
 
 
 def atomic_write_text(path: Path, text: str) -> None:

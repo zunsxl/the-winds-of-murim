@@ -15,7 +15,7 @@ When this file and an owner decision in `docs/decisions.md` disagree, the owner 
 
 Protect these priorities in order:
 
-1. Start execution only on an explicit owner instruction; never dispatch against an unapproved spec or unsettled `Tier 2: Production` Look Lock.
+1. Start execution only on an explicit owner instruction (or monitor-triggered `pipeline.py` handoff once `docs/specs/vX.Y.Z-technical-spec.md` has passed deterministic quality gates and cold independent review — no separate technical-spec approval step is required); never dispatch against an unapproved product spec (`docs/specs/vX.Y.Z.md`) or unsettled `Tier 2: Production` Look Lock.
 2. Enforce strict parallel safety: zero overlap in `Owns` / `Shared edits` across all concurrently active worktrees and zero Binary & LFS Lock Rule violations.
 3. Enforce **Exclusive Hardware Verification**: never allow concurrent GPU-bound `playtest` (`Measure` / `Capture`) runs or competing editor/hardware locks.
 4. Enforce **continuous liveness & anti-stall protection**: always verify the versioned **Upgraded Sub-Agent Watchdog Daemon (`v5.1`, `tools/orchestrator/watchdog.py`)** is running before dispatching any child agent, register every child atomically on launch, auto-rescue hung bridges/crash dialogs, terminate true stalls/livelocks cleanly, and detect silent premature exits.
@@ -114,7 +114,7 @@ Dispatch every ticket or review via `tools/orchestrator/dispatch.py launch` from
 | **Art Reviewer** *(Mandatory cold gate for `Tier 2: Production`, `PROC-004`)* | `agents/art-reviewer.md` | **Neon High** *(owner-overridable)* | `antigravity` / `gemini-4-neon` / `high` *(read-only `plan`)* | `gemini-4-neon-high` | Cold, independent, read-only likeness, framing & provenance (`ART-RULE-001`–`004`) scoring of all `PT-N` captures before baseline lock |
 | **Code Reviewer** *(Post-impl single pass)* | `agents/code-reviewer.md` | **Gemini 4 Neon High** | `antigravity` / `gemini-4-neon` / `high` | `gemini-4-neon-high` | Independent single-pass engineering review (`Source/`, `tools/`, `quality-gates/`, `tests/`, `Content/Data/*.json`) and direct remediation of findings |
 
-Owner model/thinking overrides in chat or `docs/decisions.md` always supersede the defaults above. Never substitute a weaker model or lower thinking level silently.
+Owner model/thinking overrides in chat, `Saved/Logs/orchestrator/vX.Y.Z/run-overrides.json` (set by Agent Workflow Monitor or `docs/specs/vX.Y.Z.md`), or `docs/decisions.md` always supersede the defaults above—omit `--provider`/`--model`/`--thinking` on `dispatch.py launch` so `run-overrides.json` applies automatically. Never substitute a weaker model or lower thinking level silently.
 
 ### Lossless Ticket Context Packets (`tools/orchestrator/build_ticket_brief.py`)
 
