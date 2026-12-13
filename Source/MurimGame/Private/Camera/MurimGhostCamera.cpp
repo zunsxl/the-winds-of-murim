@@ -27,6 +27,7 @@ struct FAirGraphNode
 	FVector PosCm = FVector::ZeroVector;
 	FString NodeKey;
 	FString TieId;
+	bool bIsFromNode = false;
 	TArray<int32> Neighbors;
 };
 
@@ -38,6 +39,47 @@ void AddUndirectedEdge(TArray<FAirGraphNode>& Nodes, int32 A, int32 B)
 	}
 	Nodes[A].Neighbors.AddUnique(B);
 	Nodes[B].Neighbors.AddUnique(A);
+}
+
+int32 SelectNextDijkstraNode(const TArray<FAirGraphNode>& Nodes, const TArray<double>& Dist,
+                             const TArray<bool>& Visited)
+{
+	int32 Best = INDEX_NONE;
+	for (int32 i = 0; i < Nodes.Num(); ++i)
+	{
+		if (Visited[i] || Dist[i] >= 1e17)
+		{
+			continue;
+		}
+		const bool bShorter = (Best == INDEX_NONE) || (Dist[i] + 1e-3 < Dist[Best]);
+		const bool bTieWin = (Best != INDEX_NONE) && (FMath::Abs(Dist[i] - Dist[Best]) <= 1e-3)
+			&& (Nodes[i].TieId < Nodes[Best].TieId);
+		if (bShorter || bTieWin)
+		{
+			Best = i;
+		}
+	}
+	return Best;
+}
+
+bool ReconstructAirPath(const TArray<FAirGraphNode>& Nodes, const TArray<int32>& Parent,
+                        int32 StartIdx, int32 GoalIdx, TArray<FVector>& OutChain)
+{
+	if (Parent[GoalIdx] == INDEX_NONE && GoalIdx != StartIdx)
+	{
+		return false;
+	}
+	OutChain.Reset();
+	for (int32 Cur = GoalIdx; Cur != INDEX_NONE; Cur = Parent[Cur])
+	{
+		OutChain.Add(Nodes[Cur].PosCm);
+		if (Cur == StartIdx)
+		{
+			break;
+		}
+	}
+	Algo::Reverse(OutChain);
+	return OutChain.Num() >= 2;
 }
 
 bool RunShortestPathDijkstra(const TArray<FAirGraphNode>& Nodes, int32 StartIdx, int32 GoalIdx,
@@ -54,19 +96,7 @@ bool RunShortestPathDijkstra(const TArray<FAirGraphNode>& Nodes, int32 StartIdx,
 
 	for (int32 Iter = 0; Iter < N; ++Iter)
 	{
-		int32 Best = INDEX_NONE;
-		for (int32 i = 0; i < N; ++i)
-		{
-			if (Visited[i] || Dist[i] >= 1e17)
-			{
-				continue;
-			}
-			if (Best == INDEX_NONE || Dist[i] + 1e-3 < Dist[Best]
-				|| (FMath::Abs(Dist[i] - Dist[Best]) <= 1e-3 && Nodes[i].TieId < Nodes[Best].TieId))
-			{
-				Best = i;
-			}
-		}
+		const int32 Best = SelectNextDijkstraNode(Nodes, Dist, Visited);
 		if (Best == INDEX_NONE || Best == GoalIdx)
 		{
 			break;
@@ -78,8 +108,7 @@ bool RunShortestPathDijkstra(const TArray<FAirGraphNode>& Nodes, int32 StartIdx,
 			{
 				continue;
 			}
-			const double StepLen = FVector::Dist(Nodes[Best].PosCm, Nodes[Next].PosCm);
-			const double CandDist = Dist[Best] + StepLen;
+			const double CandDist = Dist[Best] + FVector::Dist(Nodes[Best].PosCm, Nodes[Next].PosCm);
 			const bool bBetter = (CandDist + 1e-3 < Dist[Next])
 				|| (FMath::Abs(CandDist - Dist[Next]) <= 1e-3 && Parent[Next] != INDEX_NONE
 				    && Nodes[Best].TieId < Nodes[Parent[Next]].TieId);
@@ -91,21 +120,78 @@ bool RunShortestPathDijkstra(const TArray<FAirGraphNode>& Nodes, int32 StartIdx,
 		}
 	}
 
-	if (Parent[GoalIdx] == INDEX_NONE && GoalIdx != StartIdx)
+	return ReconstructAirPath(Nodes, Parent, StartIdx, GoalIdx, OutChain);
+}
+
+void ConnectLogicalAirJunctions(TArray<FAirGraphNode>& Nodes,
+                                const TMap<FString, TArray<int32>>& LogicalNodeBuckets,
+                                TFunctionRef<bool(const FVector&, const FVector&)> IsClearFn)
+{
+	for (const TPair<FString, TArray<int32>>& Pair : LogicalNodeBuckets)
 	{
-		return false;
+		const TArray<int32>& Bucket = Pair.Value;
+		if (Bucket.Num() < 2)
+		{
+			continue;
+		}
+		int32 HubIdx = Bucket[0];
+		for (int32 Idx : Bucket)
+		{
+			if (Nodes[Idx].bIsFromNode)
+			{
+				HubIdx = Idx;
+				break;
+			}
+		}
+		for (int32 Idx : Bucket)
+		{
+			if (Idx == HubIdx)
+			{
+				continue;
+			}
+			if (FVector::DistSquared(Nodes[HubIdx].PosCm, Nodes[Idx].PosCm) <= 1.0
+				|| IsClearFn(Nodes[HubIdx].PosCm, Nodes[Idx].PosCm))
+			{
+				AddUndirectedEdge(Nodes, HubIdx, Idx);
+			}
+		}
 	}
-	OutChain.Reset();
-	for (int32 Cur = GoalIdx; Cur != INDEX_NONE; Cur = Parent[Cur])
+}
+
+void ConnectEndpointToNearestNodes(TArray<FAirGraphNode>& Nodes, int32 EndpointIdx,
+                                   const FVector& EndpointPosCm,
+                                   TFunctionRef<bool(const FVector&, const FVector&)> IsClearFn)
+{
+	TArray<int32> Candidates;
+	Candidates.Reserve(FMath::Max(0, Nodes.Num() - 2));
+	for (int32 i = 2; i < Nodes.Num(); ++i)
 	{
-		OutChain.Add(Nodes[Cur].PosCm);
-		if (Cur == StartIdx)
+		Candidates.Add(i);
+	}
+	Candidates.Sort([&](int32 A, int32 B)
+	{
+		const double DA = FVector::DistSquared(EndpointPosCm, Nodes[A].PosCm);
+		const double DB = FVector::DistSquared(EndpointPosCm, Nodes[B].PosCm);
+		if (FMath::Abs(DA - DB) > 1.0)
+		{
+			return DA < DB;
+		}
+		return Nodes[A].TieId < Nodes[B].TieId;
+	});
+
+	int32 Connections = 0;
+	for (int32 Idx : Candidates)
+	{
+		if (Connections >= MaxNearestConnectorProbes)
 		{
 			break;
 		}
+		if (IsClearFn(EndpointPosCm, Nodes[Idx].PosCm))
+		{
+			AddUndirectedEdge(Nodes, EndpointIdx, Idx);
+			++Connections;
+		}
 	}
-	Algo::Reverse(OutChain);
-	return OutChain.Num() >= 2;
 }
 } // namespace
 
@@ -343,8 +429,8 @@ bool AMurimGhostCamera::BuildAirLinkChain(const FVector& StartPosCm, const FVect
 	}
 
 	TArray<FAirGraphNode> Nodes;
-	Nodes.Add(FAirGraphNode{StartPosCm, TEXT("__START__"), TEXT(""), {}});
-	Nodes.Add(FAirGraphNode{HomePosCm, TEXT("__HOME__"), TEXT("~"), {}});
+	Nodes.Add(FAirGraphNode{StartPosCm, TEXT("__START__"), TEXT(""), false, {}});
+	Nodes.Add(FAirGraphNode{HomePosCm, TEXT("__HOME__"), TEXT("~"), false, {}});
 
 	TMap<FString, TArray<int32>> LogicalNodeBuckets;
 	for (const FMurimAirLinkSpec& Link : BakedAirLinks)
@@ -359,6 +445,7 @@ bool AMurimGhostCamera::BuildAirLinkChain(const FVector& StartPosCm, const FVect
 			if (k == 0 && !Link.FromNode.IsEmpty())
 			{
 				Node.NodeKey = Link.FromNode;
+				Node.bIsFromNode = true;
 				LogicalNodeBuckets.FindOrAdd(Link.FromNode).Add(CurIdx);
 			}
 			else if (k == Link.PointsCm.Num() - 1 && !Link.ToNode.IsEmpty())
@@ -376,80 +463,10 @@ bool AMurimGhostCamera::BuildAirLinkChain(const FVector& StartPosCm, const FVect
 		}
 	}
 
-	// Connect shared logical air junctions (e.g., AIR_D*_Overhead) when clear.
-	for (const TPair<FString, TArray<int32>>& Pair : LogicalNodeBuckets)
-	{
-		const TArray<int32>& Bucket = Pair.Value;
-		if (Bucket.Num() < 2)
-		{
-			continue;
-		}
-		const int32 HubIdx = Bucket[0];
-		for (int32 i = 1; i < Bucket.Num(); ++i)
-		{
-			if (IsSegmentClear(Nodes[HubIdx].PosCm, Nodes[Bucket[i]].PosCm))
-			{
-				AddUndirectedEdge(Nodes, HubIdx, Bucket[i]);
-			}
-		}
-	}
-
-	// Connect Start to nearest reachable connectors (stable ID tie-breaking) and nodes to Home.
-	TArray<int32> Candidates;
-	Candidates.Reserve(Nodes.Num() - 2);
-	for (int32 i = 2; i < Nodes.Num(); ++i)
-	{
-		Candidates.Add(i);
-	}
-	Candidates.Sort([&](int32 A, int32 B)
-	{
-		const double DA = FVector::DistSquared(StartPosCm, Nodes[A].PosCm);
-		const double DB = FVector::DistSquared(StartPosCm, Nodes[B].PosCm);
-		if (FMath::Abs(DA - DB) > 1.0)
-		{
-			return DA < DB;
-		}
-		return Nodes[A].TieId < Nodes[B].TieId;
-	});
-
-	int32 StartConnections = 0;
-	for (int32 Idx : Candidates)
-	{
-		if (StartConnections >= MaxNearestConnectorProbes)
-		{
-			break;
-		}
-		if (IsSegmentClear(StartPosCm, Nodes[Idx].PosCm))
-		{
-			AddUndirectedEdge(Nodes, 0, Idx);
-			++StartConnections;
-		}
-	}
-
-	Candidates.Sort([&](int32 A, int32 B)
-	{
-		const double DA = FVector::DistSquared(HomePosCm, Nodes[A].PosCm);
-		const double DB = FVector::DistSquared(HomePosCm, Nodes[B].PosCm);
-		if (FMath::Abs(DA - DB) > 1.0)
-		{
-			return DA < DB;
-		}
-		return Nodes[A].TieId < Nodes[B].TieId;
-	});
-
-	int32 HomeConnections = 0;
-	for (int32 Idx : Candidates)
-	{
-		if (HomeConnections >= MaxNearestConnectorProbes)
-		{
-			break;
-		}
-		if (IsSegmentClear(Nodes[Idx].PosCm, HomePosCm))
-		{
-			AddUndirectedEdge(Nodes, Idx, 1);
-			++HomeConnections;
-		}
-	}
+	const auto IsClearFn = [this](const FVector& A, const FVector& B) { return IsSegmentClear(A, B); };
+	ConnectLogicalAirJunctions(Nodes, LogicalNodeBuckets, IsClearFn);
+	ConnectEndpointToNearestNodes(Nodes, 0, StartPosCm, IsClearFn);
+	ConnectEndpointToNearestNodes(Nodes, 1, HomePosCm, IsClearFn);
 
 	return RunShortestPathDijkstra(Nodes, 0, 1, OutChain);
 }
