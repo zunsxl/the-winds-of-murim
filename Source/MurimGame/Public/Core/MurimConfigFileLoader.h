@@ -44,6 +44,10 @@ public:
 		FVector4f& OutShelterBoundsMinMaxCm,
 		const FString& OverrideFullPath = FString());
 
+	static bool LoadShuangjinAirLinks(
+		TArray<FMurimAirLinkSpec>& OutAirLinks,
+		const FString& OverrideFullPath = FString());
+
 	static bool LoadShuangjinDoorsConfig(
 		TArray<FMurimDoorInstanceSpec>& OutDoors,
 		const FString& OverrideFullPath = FString());

@@ -684,6 +684,17 @@ void UMurimTimeWeatherSubsystem::BuildShelterRoofBoxesArray()
 	}
 }
 
+#if !UE_BUILD_SHIPPING
+bool UMurimTimeWeatherSubsystem::ReloadShelterDataFromPathForTest(const FString& OverrideFullPath)
+{
+	BuildingShelters.Reset();
+	bLoadedBuildingsFromDisk = UMurimConfigFileLoader::LoadShuangjinBuildingsConfig(
+	    BuildingShelters, ShelterBoundsMinMaxCm, OverrideFullPath);
+	BuildShelterRoofBoxesArray();
+	return CanActivateCityShelterGrid();
+}
+#endif
+
 void UMurimTimeWeatherSubsystem::ResetCachedSceneBindings(bool bResetDirtyCounter)
 {
 	CachedCanopyShaftsActor.Reset();

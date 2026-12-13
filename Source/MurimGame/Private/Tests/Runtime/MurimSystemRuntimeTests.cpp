@@ -798,6 +798,127 @@ bool FMurimEightVfxAndConfigCompatT13Test::RunTest(const FString& Parameters)
 		         bHasCpuRain && bHasGpuSplash);
 	}
 
+#if WITH_EDITOR
+	// Verify executable MurimShelterGridKill module compiles into Spawn + Update graphs on CPU & GPU outdoor systems.
+	if (UClass* BuilderClass = FindObject<UClass>(nullptr, TEXT("/Script/MurimEditor.MurimVfxBuilderLibrary")))
+	{
+		if (UFunction* BuildFn = BuilderClass->FindFunctionByName(TEXT("BuildWeatherNiagaraSystem")))
+		{
+			UMaterialInterface* TestMat = LoadObject<UMaterialInterface>(
+			    nullptr, TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"));
+			struct FBuildOutdoorParams
+			{
+				FString PackagePath;
+				FString SystemKind;
+				UMaterialInterface* PrimaryMaterial = nullptr;
+				UMaterialInterface* SecondaryMaterial = nullptr;
+				int32 MaxParticles = 128;
+				UNiagaraSystem* ReturnValue = nullptr;
+			};
+			const TCHAR* OutdoorKinds[3] = {TEXT("RainWithRipples"), TEXT("Snow"), TEXT("WindGustStreaks")};
+			for (const TCHAR* Kind : OutdoorKinds)
+			{
+				FBuildOutdoorParams Params;
+				Params.PackagePath = FString::Printf(TEXT("/Temp/T_ENG_13_Shelter_%s"), Kind);
+				Params.SystemKind = Kind;
+				Params.PrimaryMaterial = TestMat;
+				Params.SecondaryMaterial = TestMat;
+				Params.MaxParticles = 128;
+				BuilderClass->GetDefaultObject()->ProcessEvent(BuildFn, &Params);
+				UNiagaraSystem* BuiltSys = Params.ReturnValue;
+				TestNotNull(FString::Printf(TEXT("T-ENG-13 Built outdoor system %s"), Kind), BuiltSys);
+				if (!BuiltSys)
+				{
+					continue;
+				}
+				bool bHasScratchPadShelter = false;
+				for (const UNiagaraScript* Scratch : BuiltSys->ScratchPadScripts)
+				{
+					if (Scratch && Scratch->GetName().StartsWith(TEXT("MurimShelterGridKill")))
+					{
+						bHasScratchPadShelter = true;
+						break;
+					}
+				}
+				TestTrue(FString::Printf(TEXT("T-ENG-13 %s embeds executable MurimShelterGridKill scratchpad"), Kind),
+				         bHasScratchPadShelter);
+
+				for (const FNiagaraEmitterHandle& Handle : BuiltSys->GetEmitterHandles())
+				{
+					const FVersionedNiagaraEmitterData* EData = Handle.GetEmitterData();
+					if (!EData)
+					{
+						continue;
+					}
+					const UNiagaraScript* SpawnScript = EData->SpawnScriptProps.Script;
+					const UNiagaraScript* UpdateScript = EData->UpdateScriptProps.Script;
+					const UNiagaraScript* GpuScript = EData->GetGPUComputeScript();
+					if (EData->SimTarget == ENiagaraSimTarget::GPUComputeSim && GpuScript)
+					{
+						TestTrue(FString::Printf(TEXT("T-ENG-13 %s::%s GPU script compiled without error"),
+						                         Kind, *Handle.GetName().ToString()),
+						         GpuScript->GetLastCompileStatus() != ENiagaraScriptCompileStatus::NCS_Error);
+					}
+					else if (SpawnScript && UpdateScript)
+					{
+						TestTrue(FString::Printf(TEXT("T-ENG-13 %s::%s CPU Spawn+Update compiled without error"),
+						                         Kind, *Handle.GetName().ToString()),
+						         SpawnScript->GetLastCompileStatus() != ENiagaraScriptCompileStatus::NCS_Error &&
+						         UpdateScript->GetLastCompileStatus() != ENiagaraScriptCompileStatus::NCS_Error);
+						auto HasShelterDIs = [](const UNiagaraScript* Script) -> bool
+						{
+							bool bCells = false, bIndices = false, bBoxes = false;
+							for (const FNiagaraScriptDataInterfaceCompileInfo& DI : Script->GetVMExecutableData().DataInterfaceInfo)
+							{
+								const FString N = DI.Name.ToString();
+								bCells |= N.Contains(TEXT("ShelterCells"));
+								bIndices |= N.Contains(TEXT("ShelterIndices"));
+								bBoxes |= N.Contains(TEXT("ShelterRoofBoxes"));
+							}
+							return bCells && bIndices && bBoxes;
+						};
+						TestTrue(FString::Printf(TEXT("T-ENG-13 %s::%s SpawnScript executes shelter grid DIs"),
+						                         Kind, *Handle.GetName().ToString()),
+						         HasShelterDIs(SpawnScript));
+						TestTrue(FString::Printf(TEXT("T-ENG-13 %s::%s UpdateScript executes shelter grid DIs"),
+						                         Kind, *Handle.GetName().ToString()),
+						         HasShelterDIs(UpdateScript));
+					}
+				}
+			}
+		}
+	}
+#endif
+
+	// Verify malformed/incomplete Shuangjin shelter grid is rejected before activation and recovers via cooked fallback.
+	{
+		FMurimScopedTestWorld BadWorld(false);
+		UMurimTimeWeatherSubsystem* BadTW = BadWorld.World ? BadWorld.World->GetSubsystem<UMurimTimeWeatherSubsystem>() : nullptr;
+		if (BadTW)
+		{
+			const FString BadBldPath = FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("Tests/T_ENG_13_MalformedBuildings.json"));
+			FFileHelper::SaveStringToFile(TEXT("{\"schemaVersion\":2,\"revision\":1,\"parts\":[]}"), *BadBldPath);
+			TestFalse(TEXT("T-ENG-13 Malformed Shuangjin shelter data rejected before activation (no empty-grid pass)"),
+			          BadTW->ReloadShelterDataFromPathForTest(BadBldPath));
+			TestFalse(TEXT("T-ENG-13 CanActivateCityShelterGrid is false on incomplete grid"),
+			          BadTW->CanActivateCityShelterGrid());
+
+			AMurimCityFallbackDataActor* Fallback = BadWorld.World->SpawnActor<AMurimCityFallbackDataActor>();
+			if (Fallback)
+			{
+				FMurimCookedCoverBoxRecord Rec;
+				Rec.Id = TEXT("COV_FALLBACK_01");
+				Rec.MinCm = FVector(-1000.0, -1000.0, 200.0);
+				Rec.MaxCm = FVector(1000.0, 1000.0, 900.0);
+				Fallback->FallbackCoverBoxes.Add(Rec);
+				BadTW->ResolveWorldBindings();
+				TestTrue(TEXT("T-ENG-13 Cooked fallback actor restores valid complete shelter grid"),
+				         BadTW->CanActivateCityShelterGrid() && BadTW->GetShelterGrid().IsValidCompleteGrid());
+			}
+			IFileManager::Get().Delete(*BadBldPath);
+		}
+	}
+
 	// 1. Spring Clear Noon (21600 = 12:00) (EC-17 + WindVector + anchor preservation + Daytime flame weights)
 	TW->ForceClockState(1, EMurimSeason::Spring, 2, 21600);
 	TW->ForceWeather(EMurimWeatherState::Clear, true);
@@ -1871,9 +1992,29 @@ bool FMurimVfxBuilderSJRecipesT16Test::RunTest(const FString& Parameters)
 		{
 			TestTrue(FString::Printf(TEXT("T-ENG-16 %s has >= 1 emitter"), Kind),
 			         Params.ReturnValue->GetNumEmitters() >= 1);
+			bool bHasContainment = false;
+			for (const UNiagaraScript* Scratch : Params.ReturnValue->ScratchPadScripts)
+			{
+				if (Scratch && Scratch->GetName().StartsWith(TEXT("MurimSourceContainment")))
+				{
+					bHasContainment = true;
+					break;
+				}
+			}
+			TestTrue(FString::Printf(TEXT("T-ENG-16 %s embeds executable MurimSourceContainment module"), Kind),
+			         bHasContainment);
 			if (Params.ReturnValue->GetNumEmitters() >= 1)
 			{
-				DistinctEmitterNames.Add(Params.ReturnValue->GetEmitterHandle(0).GetName());
+				const FNiagaraEmitterHandle& H = Params.ReturnValue->GetEmitterHandle(0);
+				DistinctEmitterNames.Add(H.GetName());
+				if (const FVersionedNiagaraEmitterData* EData = H.GetEmitterData())
+				{
+					TestTrue(FString::Printf(TEXT("T-ENG-16 %s Spawn+Update compiled without error"), Kind),
+					         EData->SpawnScriptProps.Script &&
+					         EData->UpdateScriptProps.Script &&
+					         EData->SpawnScriptProps.Script->GetLastCompileStatus() != ENiagaraScriptCompileStatus::NCS_Error &&
+					         EData->UpdateScriptProps.Script->GetLastCompileStatus() != ENiagaraScriptCompileStatus::NCS_Error);
+				}
 			}
 		}
 	}

@@ -11,8 +11,14 @@
 #include "NiagaraEmitter.h"
 #include "NiagaraEmitterHandle.h"
 #include "NiagaraExternalSystemEditorUtilities.h"
+#include "NiagaraGraph.h"
+#include "NiagaraNodeCustomHlsl.h"
+#include "NiagaraNodeInput.h"
+#include "NiagaraNodeOutput.h"
+#include "NiagaraNodeWithDynamicPins.h"
 #include "NiagaraRibbonRendererProperties.h"
 #include "NiagaraScript.h"
+#include "NiagaraScriptSource.h"
 #include "NiagaraSpriteRendererProperties.h"
 #include "NiagaraSystem.h"
 #include "NiagaraSystemFactoryNew.h"
@@ -981,17 +987,269 @@ namespace
 		ConfigureUpdateAppearance(System, Recipe, ContextPtr);
 	}
 
+	struct FCustomHlslPinSpec
+	{
+		FName ParameterName;
+		FName HlslPinName;
+		FNiagaraTypeDefinition Type;
+	};
+
+	UNiagaraNodeWithDynamicPins* SpawnParameterMapNode(UNiagaraGraph* Graph, const TCHAR* ClassPath)
+	{
+		UClass* NodeClass = StaticLoadClass(UNiagaraNodeWithDynamicPins::StaticClass(), nullptr, ClassPath);
+		if (!NodeClass)
+		{
+			UE_LOG(LogMurimVfxBuilder, Error, TEXT("Failed to load Niagara graph node class '%s'."), ClassPath);
+			return nullptr;
+		}
+		UNiagaraNodeWithDynamicPins* Node = NewObject<UNiagaraNodeWithDynamicPins>(Graph, NodeClass, NAME_None, RF_Transactional);
+		Node->CreateNewGuid();
+		Node->PostPlacedNewNode();
+		Node->AllocateDefaultPins();
+		Graph->AddNode(Node, /*bFromUI=*/false, /*bSelectNewNode=*/false);
+		return Node;
+	}
+
+	UNiagaraScript* CreateScratchPadHlslModule(
+		UNiagaraSystem* System,
+		FName ModuleName,
+		const FString& HlslCode,
+		const TArray<FCustomHlslPinSpec>& Inputs,
+		const TArray<FCustomHlslPinSpec>& Outputs)
+	{
+		UNiagaraScript* Script = NewObject<UNiagaraScript>(System, ModuleName, RF_Transactional);
+		Script->CheckVersionDataAvailable();
+		Script->SetUsage(ENiagaraScriptUsage::Module);
+		if (FVersionedNiagaraScriptData* ScriptData = Script->GetLatestScriptData())
+		{
+			ScriptData->ModuleUsageBitmask = static_cast<int32>(ENiagaraScriptUsageMask::Particle);
+		}
+
+		UNiagaraScriptSource* Source = NewObject<UNiagaraScriptSource>(Script, NAME_None, RF_Transactional);
+		UNiagaraGraph* Graph = NewObject<UNiagaraGraph>(Source, NAME_None, RF_Transactional);
+		Source->NodeGraph = Graph;
+		Script->SetLatestSource(Source);
+
+		FGraphNodeCreator<UNiagaraNodeInput> InCreator(*Graph);
+		UNiagaraNodeInput* MapIn = InCreator.CreateNode(false);
+		MapIn->Input = FNiagaraVariable(FNiagaraTypeDefinition::GetParameterMapDef(), TEXT("InputMap"));
+		MapIn->Usage = ENiagaraInputNodeUsage::Parameter;
+		InCreator.Finalize();
+
+		FGraphNodeCreator<UNiagaraNodeOutput> OutCreator(*Graph);
+		UNiagaraNodeOutput* MapOut = OutCreator.CreateNode(false);
+		MapOut->SetUsage(ENiagaraScriptUsage::Module);
+		MapOut->Outputs.Add(FNiagaraVariable(FNiagaraTypeDefinition::GetParameterMapDef(), TEXT("OutputMap")));
+		OutCreator.Finalize();
+
+		UNiagaraNodeWithDynamicPins* MapGet =
+			SpawnParameterMapNode(Graph, TEXT("/Script/NiagaraEditor.NiagaraNodeParameterMapGet"));
+		UNiagaraNodeWithDynamicPins* MapSet =
+			SpawnParameterMapNode(Graph, TEXT("/Script/NiagaraEditor.NiagaraNodeParameterMapSet"));
+		if (!MapGet || !MapSet)
+		{
+			return nullptr;
+		}
+
+		FGraphNodeCreator<UNiagaraNodeCustomHlsl> HlslCreator(*Graph);
+		UNiagaraNodeCustomHlsl* HlslNode = HlslCreator.CreateNode(false);
+		HlslNode->ScriptUsage = ENiagaraScriptUsage::Module;
+		HlslNode->SetCustomHlsl(HlslCode);
+		HlslCreator.Finalize();
+
+		MapIn->GetOutputPin(0)->MakeLinkTo(MapGet->GetInputPin(0));
+		MapIn->GetOutputPin(0)->MakeLinkTo(MapSet->GetInputPin(0));
+		MapSet->GetOutputPin(0)->MakeLinkTo(MapOut->GetInputPin(0));
+
+		for (const FCustomHlslPinSpec& Spec : Inputs)
+		{
+			UEdGraphPin* GetPin = MapGet->AddParameterPin(FNiagaraVariable(Spec.Type, Spec.ParameterName), EGPD_Output);
+			UEdGraphPin* HlslIn = HlslNode->RequestNewTypedPin(EGPD_Input, Spec.Type, Spec.HlslPinName);
+			if (GetPin && HlslIn)
+			{
+				GetPin->MakeLinkTo(HlslIn);
+			}
+		}
+
+		for (const FCustomHlslPinSpec& Spec : Outputs)
+		{
+			UEdGraphPin* HlslOut = HlslNode->RequestNewTypedPin(EGPD_Output, Spec.Type, Spec.HlslPinName);
+			UEdGraphPin* SetPin = MapSet->AddParameterPin(FNiagaraVariable(Spec.Type, Spec.ParameterName), EGPD_Input);
+			if (HlslOut && SetPin)
+			{
+				HlslOut->MakeLinkTo(SetPin);
+			}
+		}
+
+		Graph->NotifyGraphChanged();
+		System->ScratchPadScripts.Add(Script);
+		return Script;
+	}
+
+	UNiagaraScript* CreateShelterGridKillModule(UNiagaraSystem* System)
+	{
+		static const FString ShelterHlsl = TEXT(
+			"OutAlive = InAlive;\n"
+			"int NumCells = 0;\n"
+			"ShelterCells.Length(NumCells);\n"
+			"if (InAlive && NumCells >= 4609)\n"
+			"{\n"
+			"    int NumBoxes2 = 0;\n"
+			"    ShelterRoofBoxes.Length(NumBoxes2);\n"
+			"    int NumIndices = 0;\n"
+			"    ShelterIndices.Length(NumIndices);\n"
+			"    if (NumBoxes2 >= 2 && NumIndices > 0)\n"
+			"    {\n"
+			"        float3 Pos1 = ParticlePos;\n"
+			"        float Dt = max(DeltaTime, 0.0);\n"
+			"        float3 Pos0 = Pos1 - ParticleVel * Dt;\n"
+			"        float HalfExt = 0.5 * max(max(abs(SpriteSize.x), abs(SpriteSize.y)), 0.0);\n"
+			"        float MinX = min(Pos0.x, Pos1.x) - HalfExt;\n"
+			"        float MaxX = max(Pos0.x, Pos1.x) + HalfExt;\n"
+			"        float MinY = min(Pos0.y, Pos1.y) - HalfExt;\n"
+			"        float MaxY = max(Pos0.y, Pos1.y) + HalfExt;\n"
+			"        float MinZ = min(Pos0.z, Pos1.z) - HalfExt;\n"
+			"        float MaxZ = max(Pos0.z, Pos1.z) + HalfExt;\n"
+			"        if (MaxX >= -26400.0 && MinX <= 24800.0 && MaxY >= -28800.0 && MinY <= 28800.0)\n"
+			"        {\n"
+			"            int C0 = clamp((int)floor((MinX + 26400.0) / 800.0), 0, 63);\n"
+			"            int C1 = min(clamp((int)floor((MaxX + 26400.0) / 800.0), 0, 63), C0 + 2);\n"
+			"            int R0 = clamp((int)floor((MinY + 28800.0) / 800.0), 0, 71);\n"
+			"            int R1 = min(clamp((int)floor((MaxY + 28800.0) / 800.0), 0, 71), R0 + 2);\n"
+			"            bool bSheltered = false;\n"
+			"            for (int R = R0; R <= R1 && !bSheltered; ++R)\n"
+			"            {\n"
+			"                for (int C = C0; C <= C1 && !bSheltered; ++C)\n"
+			"                {\n"
+			"                    int CellIdx = R * 64 + C;\n"
+			"                    int StartIdx = 0;\n"
+			"                    int EndIdx = 0;\n"
+			"                    ShelterCells.Get(CellIdx, StartIdx);\n"
+			"                    ShelterCells.Get(CellIdx + 1, EndIdx);\n"
+			"                    int Count = min(EndIdx - StartIdx, 32);\n"
+			"                    for (int K = 0; K < Count; ++K)\n"
+			"                    {\n"
+			"                        int FlatIdx = StartIdx + K;\n"
+			"                        if (FlatIdx >= 0 && FlatIdx < NumIndices)\n"
+			"                        {\n"
+			"                            int BoxIdx = 0;\n"
+			"                            ShelterIndices.Get(FlatIdx, BoxIdx);\n"
+			"                            int PairBase = BoxIdx * 2;\n"
+			"                            if (PairBase >= 0 && PairBase + 1 < NumBoxes2)\n"
+			"                            {\n"
+			"                                float4 XYBounds = float4(0, 0, 0, 0);\n"
+			"                                float4 ZBounds = float4(0, 0, 0, 0);\n"
+			"                                ShelterRoofBoxes.Get(PairBase, XYBounds);\n"
+			"                                ShelterRoofBoxes.Get(PairBase + 1, ZBounds);\n"
+			"                                if (MaxX >= XYBounds.x && MinX <= XYBounds.z &&\n"
+			"                                    MaxY >= XYBounds.y && MinY <= XYBounds.w &&\n"
+			"                                    MaxZ >= ZBounds.x && MinZ <= ZBounds.y)\n"
+			"                                {\n"
+			"                                    bSheltered = true;\n"
+			"                                    break;\n"
+			"                                }\n"
+			"                            }\n"
+			"                        }\n"
+			"                    }\n"
+			"                }\n"
+			"            }\n"
+			"            if (bSheltered)\n"
+			"            {\n"
+			"                OutAlive = false;\n"
+			"            }\n"
+			"        }\n"
+			"    }\n"
+			"}\n");
+
+		const TArray<FCustomHlslPinSpec> Inputs = {
+			{TEXT("Particles.Position"), TEXT("ParticlePos"), FNiagaraTypeDefinition::GetPositionDef()},
+			{TEXT("Particles.Velocity"), TEXT("ParticleVel"), FNiagaraTypeDefinition::GetVec3Def()},
+			{TEXT("Particles.SpriteSize"), TEXT("SpriteSize"), FNiagaraTypeDefinition::GetVec2Def()},
+			{TEXT("Engine.DeltaTime"), TEXT("DeltaTime"), FNiagaraTypeDefinition::GetFloatDef()},
+			{TEXT("DataInstance.Alive"), TEXT("InAlive"), FNiagaraTypeDefinition::GetBoolDef()},
+			{MurimNiagaraParams::ShelterCells, TEXT("ShelterCells"), FNiagaraTypeDefinition(UNiagaraDataInterfaceArrayInt32::StaticClass())},
+			{MurimNiagaraParams::ShelterIndices, TEXT("ShelterIndices"), FNiagaraTypeDefinition(UNiagaraDataInterfaceArrayInt32::StaticClass())},
+			{MurimNiagaraParams::ShelterRoofBoxes, TEXT("ShelterRoofBoxes"), FNiagaraTypeDefinition(UNiagaraDataInterfaceArrayFloat4::StaticClass())},
+		};
+		const TArray<FCustomHlslPinSpec> Outputs = {
+			{TEXT("DataInstance.Alive"), TEXT("OutAlive"), FNiagaraTypeDefinition::GetBoolDef()},
+		};
+		return CreateScratchPadHlslModule(System, TEXT("MurimShelterGridKill"), ShelterHlsl, Inputs, Outputs);
+	}
+
+	UNiagaraScript* CreateSourceContainmentModule(UNiagaraSystem* System)
+	{
+		static const FString ContainHlsl = TEXT(
+			"OutAlive = InAlive;\n"
+			"OutVelocity = ParticleVel * clamp(SimulationSpeed, 0.0, 2.0);\n"
+			"if (InAlive && SourceExtent.x > 1.0 && SourceExtent.y > 1.0 && SourceExtent.z > 1.0)\n"
+			"{\n"
+			"    float3 Delta = abs(ParticlePos - SourceCenter);\n"
+			"    if (Delta.x > SourceExtent.x || Delta.y > SourceExtent.y || Delta.z > SourceExtent.z)\n"
+			"    {\n"
+			"        OutAlive = false;\n"
+			"    }\n"
+			"}\n");
+
+		const TArray<FCustomHlslPinSpec> Inputs = {
+			{TEXT("Particles.Position"), TEXT("ParticlePos"), FNiagaraTypeDefinition::GetPositionDef()},
+			{TEXT("Particles.Velocity"), TEXT("ParticleVel"), FNiagaraTypeDefinition::GetVec3Def()},
+			{TEXT("DataInstance.Alive"), TEXT("InAlive"), FNiagaraTypeDefinition::GetBoolDef()},
+			{MurimNiagaraParams::SourceCenter, TEXT("SourceCenter"), FNiagaraTypeDefinition::GetVec3Def()},
+			{MurimNiagaraParams::SourceExtent, TEXT("SourceExtent"), FNiagaraTypeDefinition::GetVec3Def()},
+			{MurimNiagaraParams::SimulationSpeed, TEXT("SimulationSpeed"), FNiagaraTypeDefinition::GetFloatDef()},
+		};
+		const TArray<FCustomHlslPinSpec> Outputs = {
+			{TEXT("DataInstance.Alive"), TEXT("OutAlive"), FNiagaraTypeDefinition::GetBoolDef()},
+			{TEXT("Particles.Velocity"), TEXT("OutVelocity"), FNiagaraTypeDefinition::GetVec3Def()},
+		};
+		return CreateScratchPadHlslModule(System, TEXT("MurimSourceContainment"), ContainHlsl, Inputs, Outputs);
+	}
+
+	void AttachModuleToSpawnAndUpdate(
+		UNiagaraSystem* System,
+		FName EmitterName,
+		UNiagaraScript* ModuleScript,
+		FNiagaraExternalEditContext& Context)
+	{
+		if (!ModuleScript)
+		{
+			return;
+		}
+		FNiagaraExt_ModuleTopology SpawnTopo;
+		FNiagaraExt_StackItemReference SpawnRef(System, EmitterName, TEXT("ParticleSpawnScript"));
+		UNiagaraExternalEditUtilities::AddModule(SpawnRef, ModuleScript, SpawnTopo, Context);
+
+		FNiagaraExt_ModuleTopology UpdateTopo;
+		FNiagaraExt_StackItemReference UpdateRef(System, EmitterName, TEXT("ParticleUpdateScript"));
+		UNiagaraExternalEditUtilities::AddModule(UpdateRef, ModuleScript, UpdateTopo, Context);
+	}
+
+	bool IsOutdoorWeatherKind(EMurimWeatherVfxKind Kind)
+	{
+		return Kind == EMurimWeatherVfxKind::Mist
+			|| Kind == EMurimWeatherVfxKind::RainWithRipples
+			|| Kind == EMurimWeatherVfxKind::Snow
+			|| Kind == EMurimWeatherVfxKind::AutumnLeaves2x2SubUV
+			|| Kind == EMurimWeatherVfxKind::BlossomPetals2x2SubUV
+			|| Kind == EMurimWeatherVfxKind::SunlitMotes
+			|| Kind == EMurimWeatherVfxKind::Fireflies
+			|| Kind == EMurimWeatherVfxKind::WindGustStreaks;
+	}
+
 	void BuildEmitterFromRecipe(
 		UNiagaraSystem* System,
 		UNiagaraEmitter* TemplateEmitter,
 		const FEmitterRecipe& Recipe,
 		UMaterialInterface* Material,
-		TUniquePtr<FNiagaraExternalEditContext>& ContextPtr)
+		TUniquePtr<FNiagaraExternalEditContext>& ContextPtr,
+		UNiagaraScript* PostModuleScript = nullptr)
 	{
 		FNiagaraExt_EmitterTopology EmitterTopo;
 		UNiagaraExternalEditUtilities::AddEmitter(TemplateEmitter, Recipe.EmitterName, EmitterTopo, *ContextPtr);
 		ConfigureSpawnModules(System, Recipe, ContextPtr);
 		ConfigureUpdateModules(System, Recipe, ContextPtr);
+		AttachModuleToSpawnAndUpdate(System, Recipe.EmitterName, PostModuleScript, *ContextPtr);
 		ConfigureEmitterPropertiesAndRenderer(System, Recipe, Material);
 	}
 
@@ -1372,7 +1630,8 @@ namespace
 		UNiagaraEmitter* MinimalTemplate,
 		UMaterialInterface* Material,
 		int32 MaxParticles,
-		TUniquePtr<FNiagaraExternalEditContext>& ContextPtr)
+		TUniquePtr<FNiagaraExternalEditContext>& ContextPtr,
+		UNiagaraScript* ShelterModule = nullptr)
 	{
 		ConfigureInfiniteSystemLooping(System, ContextPtr);
 
@@ -1382,6 +1641,7 @@ namespace
 		ConfigureInfiniteEmitterLooping(System, LeaderRecipe.EmitterName, ContextPtr);
 		ConfigureSpawnModules(System, LeaderRecipe, ContextPtr, true);
 		ConfigureUpdateModules(System, LeaderRecipe, ContextPtr);
+		AttachModuleToSpawnAndUpdate(System, LeaderRecipe.EmitterName, ShelterModule, *ContextPtr);
 
 		FNiagaraExt_ModuleTopology GenEvtTopo;
 		const FName GenEvtMod = EnsureModuleInStack(
@@ -1413,6 +1673,7 @@ namespace
 		ConfigureInfiniteEmitterLooping(System, TrailRecipe.EmitterName, ContextPtr);
 		ConfigureInitializeParticle(System, TrailRecipe, ContextPtr);
 		ConfigureWindRibbonTaper(System, TrailRecipe.EmitterName, ContextPtr);
+		AttachModuleToSpawnAndUpdate(System, TrailRecipe.EmitterName, ShelterModule, *ContextPtr);
 		LinkRibbonEventHandler(System, LeaderRecipe.EmitterName, TrailRecipe.EmitterName);
 		ConfigureEmitterPropertiesAndRenderer(System, TrailRecipe, Material, false);
 	}
@@ -1697,20 +1958,30 @@ UNiagaraSystem* UMurimVfxBuilderLibrary::BuildWeatherNiagaraSystem(
 		TUniquePtr<FNiagaraExternalEditContext> ContextPtr = MakeUnique<FNiagaraExternalEditContext>(System);
 		RegisterMurimUserParameters(System, *ContextPtr);
 
+		UNiagaraScript* PostModule = nullptr;
+		if (IsOutdoorWeatherKind(Kind))
+		{
+			PostModule = CreateShelterGridKillModule(System);
+		}
+		else if (IsShuangjinLocalKind(Kind))
+		{
+			PostModule = CreateSourceContainmentModule(System);
+		}
+
 		if (Kind == EMurimWeatherVfxKind::RainWithRipples)
 		{
 			const int32 StreakCap = FMath::Max(8, (ClampedMax * 17) / 25);
 			const int32 RippleCap = FMath::Max(8, ClampedMax - StreakCap);
-			BuildEmitterFromRecipe(System, MinimalTemplate, MakeWeatherRecipe(Kind, StreakCap, false), PrimaryMaterial, ContextPtr);
-			BuildEmitterFromRecipe(System, MinimalTemplate, MakeWeatherRecipe(Kind, RippleCap, true), SecondaryMaterial ? SecondaryMaterial : PrimaryMaterial, ContextPtr);
+			BuildEmitterFromRecipe(System, MinimalTemplate, MakeWeatherRecipe(Kind, StreakCap, false), PrimaryMaterial, ContextPtr, PostModule);
+			BuildEmitterFromRecipe(System, MinimalTemplate, MakeWeatherRecipe(Kind, RippleCap, true), SecondaryMaterial ? SecondaryMaterial : PrimaryMaterial, ContextPtr, PostModule);
 		}
 		else if (Kind == EMurimWeatherVfxKind::WindGustStreaks)
 		{
-			BuildWindGustRibbonSystem(System, MinimalTemplate, PrimaryMaterial, ClampedMax, ContextPtr);
+			BuildWindGustRibbonSystem(System, MinimalTemplate, PrimaryMaterial, ClampedMax, ContextPtr, PostModule);
 		}
 		else
 		{
-			BuildEmitterFromRecipe(System, MinimalTemplate, MakeWeatherRecipe(Kind, ClampedMax, false), PrimaryMaterial, ContextPtr);
+			BuildEmitterFromRecipe(System, MinimalTemplate, MakeWeatherRecipe(Kind, ClampedMax, false), PrimaryMaterial, ContextPtr, PostModule);
 		}
 
 		for (const FText& Err : ContextPtr->Errors)

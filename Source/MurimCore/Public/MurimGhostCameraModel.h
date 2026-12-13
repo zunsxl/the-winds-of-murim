@@ -52,6 +52,10 @@ public:
 	/** Commits world-resolved position after UE5 sweep-and-slide collision, clamping silently to bounds. */
 	void CommitResolvedPosition(const FMurimVec3& WorldResolvedPosCm);
 
+	/** Commits world-resolved pose during arclength-routed Home transitions without resetting speed. */
+	void CommitResolvedPose(const FMurimVec3& WorldResolvedPosCm, double YawDeg, double PitchDeg,
+	                        bool bStillInHomeTransition);
+
 	/** Deterministic Title Screen waterfront drift over Shuangjin Twin-Ford harbor. */
 	void EvaluateTitleDrift(double ElapsedTitleSec, FMurimVec3& OutPosCm, double& OutYawDeg,
 	                        double& OutPitchDeg) const;

@@ -7,6 +7,12 @@ Generates and validates bounded v2 indexed city data under Content/Data/:
   - ShuangjinMotion.json    (v1 motion parameters)
   - SJ_<kind>_D<1..6>_<01..32>.json (<= 65536 bytes each, SHA-256 indexed)
 
+Reads actual coastXYm and canals (North, Cross, South) from
+ArtSource/Terrain/Shuangjin.vars.json (read-only) to guarantee geographic
+water/land parity, zero wet standing buildings, zero dry inland berths,
+zero lot-vs-lot overlap, stepped terrace/wharf elevations, and all 25
+contracted ART-023 waterfront infrastructure designs.
+
 Usage:
   python3 tools/city/build_layout.py --check
   python3 tools/city/build_layout.py --write
@@ -22,10 +28,10 @@ import math
 import re
 import sys
 from pathlib import Path
-from typing import Any, Dict, List, Sequence, Tuple
+from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 SEED = 108021
-REVISION = 20260401
+REVISION = 20260402
 MAX_FILE_BYTES = 65536
 TARGET_PAGE_BYTES = 54000
 MAX_ROWS_PER_PAGE = 256
@@ -39,14 +45,57 @@ SHELTER_MAX_Y = 28800
 SHELTER_CELL_CM = 800
 SHELTER_COLS = 64
 SHELTER_ROWS = 72
+COAST_LAND_MARGIN_CM = 600
+CANAL_LAND_MARGIN_CM = 350
+CLEAR_CHANNEL_HALF_CM = 200  # >= 400 cm clear through-channel
 ID_RE = re.compile(r"^[A-Za-z0-9_]{1,64}$")
+
+HOME_POSE_CM = (-17200, -1800, 390)
+OVERHEAD_LANE_Z_CM = 6500
+
+ART023_REQUIRED_DESIGNS: Tuple[str, ...] = (
+    "SM_Port_StoneArch_01",
+    "SM_Port_StoneArch_02",
+    "SM_Port_StoneArch_03",
+    "SM_Port_StoneArch_04",
+    "SM_Port_TimberBridge_01",
+    "SM_Port_TimberBridge_02",
+    "SM_Port_TimberBridge_03",
+    "SM_Port_FreightPier_01",
+    "SM_Port_FreightPier_02",
+    "SM_Port_FreightPier_03",
+    "SM_Port_FreightPier_04",
+    "SM_Port_Landing_01",
+    "SM_Port_Landing_02",
+    "SM_Port_Landing_03",
+    "SM_Port_Landing_04",
+    "SM_Port_Embankment_01",
+    "SM_Port_Embankment_02",
+    "SM_Port_Embankment_03",
+    "SM_Port_Embankment_04",
+    "SM_Port_WaterStair_01",
+    "SM_Port_WaterStair_02",
+    "SM_Port_WaterStair_03",
+    "SM_Port_BoatShed_01",
+    "SM_Port_BoatShed_02",
+    "SM_Port_BoatShed_03",
+)
+
+WATER_SETTINGS: Tuple[str, ...] = (
+    "OpenEstuary",
+    "ShelteredHarbor",
+    "MainCanal",
+    "NarrowResidentialCanal",
+    "BridgeCrossing",
+    "ShallowShore",
+)
 
 DISTRICTS: Tuple[Dict[str, Any], ...] = (
     {
         "num": 1,
         "id": "D1_TwinFordWharves",
         "minX": -25000,
-        "maxX": -8600,
+        "maxX": -8400,
         "minY": -27400,
         "maxY": 15400,
         "baseZ": 200,
@@ -59,8 +108,8 @@ DISTRICTS: Tuple[Dict[str, Any], ...] = (
         "num": 2,
         "id": "D2_CanalMarket",
         "minX": -7600,
-        "maxX": 6000,
-        "minY": -14000,
+        "maxX": 6100,
+        "minY": -14100,
         "maxY": 15400,
         "baseZ": 320,
         "modular": 51,
@@ -72,9 +121,9 @@ DISTRICTS: Tuple[Dict[str, Any], ...] = (
         "num": 3,
         "id": "D3_GuildCustoms",
         "minX": -7600,
-        "maxX": 14400,
+        "maxX": 14600,
         "minY": -27400,
-        "maxY": -15000,
+        "maxY": -14900,
         "baseZ": 560,
         "modular": 26,
         "scenes": 8,
@@ -84,9 +133,9 @@ DISTRICTS: Tuple[Dict[str, Any], ...] = (
     {
         "num": 4,
         "id": "D4_LanternTeahouse",
-        "minX": 7000,
-        "maxX": 14400,
-        "minY": -14000,
+        "minX": 6900,
+        "maxX": 14600,
+        "minY": -14100,
         "maxY": 15400,
         "baseZ": 860,
         "modular": 34,
@@ -98,7 +147,7 @@ DISTRICTS: Tuple[Dict[str, Any], ...] = (
         "num": 5,
         "id": "D5_TerracedResidential",
         "minX": 15400,
-        "maxX": 23000,
+        "maxX": 23100,
         "minY": -27400,
         "maxY": 15400,
         "baseZ": 1600,
@@ -114,7 +163,7 @@ DISTRICTS: Tuple[Dict[str, Any], ...] = (
         "maxX": 22800,
         "minY": 16600,
         "maxY": 27200,
-        "baseZ": 1900,
+        "baseZ": 2200,
         "modular": 15,
         "scenes": 8,
         "uses": ("IncenseShop", "PilgrimRest", "VotiveWorkshop", "ShrineKitchen", "BellKeeper", "ScriptureRoom", "FlowerStallHouse", "WatchQuarters"),
@@ -174,119 +223,120 @@ DOOR_VARIANTS: Dict[str, Dict[str, float]] = {
 }
 DOOR_VARIANT_NAMES: Tuple[str, ...] = ("SingleHinged", "DoubleHinged", "SlidingLattice", "CourtyardGate")
 
+# Landmark centers and elevations aligned with ArtSource/Terrain/Shuangjin.vars.json.
 LANDMARK_SPECS: Tuple[Dict[str, Any], ...] = (
     {
         "id": "LM_BlackMarketDen",
         "district": 1,
         "design": "SM_Landmark_BlackMarketDen",
-        "center": [-12400, 11200, 200],
+        "center": [-11800, 10500, 180],
         "yaw": 180,
-        "half": (1400, 1100),
-        "height": 760,
+        "half": (900, 750),
+        "height": 680,
         "use": "SmugglerTrade",
         "spaces": [
-            ("DockApproach", "DockWorkroom", 0, (0, -800, 0), (400, 360, 340)),
-            ("TradeChamber", "MerchantShop", 0, (0, 0, 0), (800, 600, 380)),
-            ("FreightAlcoves", "Warehouse", 0, (-600, 400, 0), (480, 420, 340)),
-            ("PrivateRoom", "PrivateStudy", 1, (400, 200, 380), (460, 400, 340)),
+            ("DockApproach", "DockWorkroom", 0, (0, -520, 0), (400, 360, 340)),
+            ("TradeChamber", "MerchantShop", 0, (0, 0, 0), (800, 560, 360)),
+            ("FreightAlcoves", "Warehouse", 0, (-480, 300, 0), (440, 380, 340)),
+            ("PrivateRoom", "PrivateStudy", 1, (320, 180, 340), (440, 380, 340)),
         ],
     },
     {
         "id": "LM_CanalWarehouse",
         "district": 2,
         "design": "SM_Landmark_CanalWarehouse",
-        "center": [-4800, -10800, 320],
+        "center": [-2200, -9800, 260],
         "yaw": 0,
-        "half": (1600, 1200),
-        "height": 840,
+        "half": (1100, 900),
+        "height": 1050,
         "use": "BulkFreight",
         "spaces": [
-            ("LoadingPlatform", "DockWorkroom", 0, (0, -900, 0), (700, 380, 360)),
-            ("StorageBays", "Warehouse", 0, (0, 0, 0), (1100, 720, 400)),
-            ("HoistArea", "Workshop", 0, (600, 300, 0), (440, 440, 400)),
-            ("UpperStore", "StorageLoft", 1, (0, 100, 400), (1000, 620, 360)),
+            ("LoadingPlatform", "DockWorkroom", 0, (0, -640, 0), (700, 380, 360)),
+            ("StorageBays", "Warehouse", 0, (0, 0, 0), (1000, 680, 400)),
+            ("HoistArea", "Workshop", 0, (520, 260, 0), (440, 420, 400)),
+            ("UpperStore", "StorageLoft", 1, (0, 100, 400), (960, 600, 360)),
         ],
     },
     {
         "id": "LM_PortGuildhall",
         "district": 3,
         "design": "SM_Landmark_PortGuildhall",
-        "center": [-3200, -21400, 560],
+        "center": [1800, -21200, 600],
         "yaw": 0,
-        "half": (1700, 1300),
-        "height": 900,
+        "half": (1300, 1100),
+        "height": 1200,
         "use": "MerchantGuild",
         "spaces": [
-            ("EntranceCourt", "AdminOffice", 0, (0, -900, 0), (760, 460, 360)),
-            ("ReceptionHall", "AncestralHall", 0, (0, -100, 0), (960, 640, 420)),
-            ("CouncilChamber", "AdminOffice", 1, (0, 200, 420), (840, 560, 380)),
-            ("AdminOffices", "Archive", 1, (640, -100, 420), (460, 440, 340)),
+            ("EntranceCourt", "AdminOffice", 0, (0, -760, 0), (760, 440, 360)),
+            ("ReceptionHall", "AncestralHall", 0, (0, -80, 0), (920, 620, 420)),
+            ("CouncilChamber", "AdminOffice", 1, (0, 180, 420), (820, 540, 380)),
+            ("AdminOffices", "Archive", 1, (560, -80, 420), (440, 420, 340)),
         ],
     },
     {
         "id": "LM_CustomsHouse",
         "district": 3,
         "design": "SM_Landmark_CustomsHouse",
-        "center": [7800, -21400, 560],
+        "center": [-4200, -20500, 480],
         "yaw": 180,
-        "half": (1600, 1200),
-        "height": 860,
+        "half": (1100, 950),
+        "height": 1100,
         "use": "MaritimeCustoms",
         "spaces": [
-            ("InspectionYard", "DockWorkroom", 0, (0, -860, 0), (800, 440, 360)),
-            ("DeclarationCounters", "AdminOffice", 0, (0, -120, 0), (880, 520, 380)),
-            ("WeighingScales", "Warehouse", 0, (-560, 360, 0), (460, 420, 360)),
-            ("RecordsArchive", "Archive", 1, (200, 200, 380), (760, 520, 360)),
+            ("InspectionYard", "DockWorkroom", 0, (0, -680, 0), (760, 420, 360)),
+            ("DeclarationCounters", "AdminOffice", 0, (0, -80, 0), (840, 500, 380)),
+            ("WeighingScales", "Warehouse", 0, (-480, 300, 0), (440, 400, 360)),
+            ("RecordsArchive", "Archive", 1, (180, 180, 380), (720, 480, 360)),
         ],
     },
     {
         "id": "LM_GrandTeahouse",
         "district": 4,
         "design": "SM_Landmark_GrandTeahouse",
-        "center": [10400, -7600, 860],
+        "center": [10800, -2800, 800],
         "yaw": -90,
-        "half": (1600, 1400),
-        "height": 1120,
+        "half": (1250, 1050),
+        "height": 1650,
         "use": "GrandTeahouseInn",
         "spaces": [
-            ("Atrium", "TeaParlor", 0, (0, 0, 0), (960, 760, 720)),
-            ("ClothStage", "Dining", 0, (0, 520, 0), (540, 360, 420)),
-            ("DiningGalleries", "Dining", 1, (0, -200, 380), (880, 540, 340)),
-            ("Kitchen", "Kitchen", 0, (-720, -400, 0), (460, 420, 340)),
-            ("Guestrooms", "InnGuestroom", 2, (0, 100, 740), (840, 520, 340)),
+            ("Atrium", "TeaParlor", 0, (0, 0, 0), (900, 700, 720)),
+            ("ClothStage", "Dining", 0, (0, 420, 0), (500, 340, 420)),
+            ("DiningGalleries", "Dining", 1, (0, -160, 380), (840, 520, 340)),
+            ("Kitchen", "Kitchen", 0, (-580, -320, 0), (440, 400, 340)),
+            ("Guestrooms", "InnGuestroom", 2, (0, 80, 740), (800, 500, 340)),
         ],
     },
     {
         "id": "LM_MartialHall",
         "district": 4,
         "design": "SM_Landmark_MartialHall",
-        "center": [10400, 9200, 860],
+        "center": [11200, 9200, 950],
         "yaw": -90,
-        "half": (1500, 1300),
-        "height": 900,
+        "half": (1350, 1150),
+        "height": 1150,
         "use": "MartialAcademy",
         "spaces": [
-            ("TrainingCourt", "Workshop", 0, (0, -820, 0), (840, 460, 360)),
-            ("MainHall", "AncestralHall", 0, (0, 0, 0), (960, 680, 440)),
-            ("ChangingRooms", "Bedroom", 0, (-680, 200, 0), (420, 380, 340)),
-            ("AncestralChamber", "ShrineChamber", 1, (0, 300, 440), (620, 480, 360)),
+            ("TrainingCourt", "Workshop", 0, (0, -720, 0), (820, 440, 360)),
+            ("MainHall", "AncestralHall", 0, (0, 0, 0), (940, 660, 440)),
+            ("ChangingRooms", "Bedroom", 0, (-620, 180, 0), (420, 380, 340)),
+            ("AncestralChamber", "ShrineChamber", 1, (0, 260, 440), (600, 460, 360)),
         ],
     },
     {
         "id": "LM_HarborShrine",
         "district": 6,
         "design": "SM_Landmark_HarborShrine",
-        "center": [-1200, 22400, 1900],
+        "center": [-5200, 22500, 2400],
         "yaw": 180,
-        "half": (1800, 1600),
-        "height": 2500,
+        "half": (1200, 1000),
+        "height": 1800,
         "use": "HarborShrineBeacon",
         "spaces": [
-            ("ProcessionalApproach", "ShrineChamber", 0, (0, -1100, 0), (600, 520, 380)),
-            ("OfferingCourt", "ShrineChamber", 0, (0, -300, 0), (860, 560, 400)),
-            ("Sanctuary", "ShrineChamber", 0, (0, 420, 0), (760, 560, 460)),
-            ("TowerStairs", "StorageLoft", 1, (760, 420, 460), (360, 360, 1800)),
-            ("BeaconDeck", "ShrineChamber", 2, (760, 420, 2500), (480, 480, 400)),
+            ("ProcessionalApproach", "ShrineChamber", 0, (0, -740, 0), (560, 480, 380)),
+            ("OfferingCourt", "ShrineChamber", 0, (0, -200, 0), (800, 520, 400)),
+            ("Sanctuary", "ShrineChamber", 0, (0, 340, 0), (720, 520, 460)),
+            ("TowerStairs", "StorageLoft", 1, (560, 340, 460), (340, 340, 1540)),
+            ("BeaconDeck", "ShrineChamber", 2, (560, 340, 2000), (460, 460, 400)),
         ],
     },
 )
@@ -338,6 +388,149 @@ SCENE_VARIANTS: Tuple[str, ...] = (
 )
 
 
+class TerrainGeography:
+    """Read-only geographic oracle parsed from ArtSource/Terrain/Shuangjin.vars.json."""
+
+    def __init__(self, vars_path: Path) -> None:
+        raw = json.loads(vars_path.read_text(encoding="utf-8"))
+        self.coast_cm: List[Tuple[float, float]] = [
+            (float(pt[0]) * 100.0, float(pt[1]) * 100.0) for pt in raw["coastXYm"]
+        ]
+        self.coast_cm.sort(key=lambda p: p[1])
+        self.canals: Dict[str, Dict[str, Any]] = {}
+        for cname, cdata in raw["canals"].items():
+            pts_cm = [(float(pt[0]) * 100.0, float(pt[1]) * 100.0) for pt in cdata["pointsM"]]
+            self.canals[cname] = {
+                "halfWidthCm": float(cdata["halfWidthM"]) * 100.0,
+                "pointsCm": pts_cm,
+            }
+
+    def coast_x_cm(self, y_cm: float) -> float:
+        pts = self.coast_cm
+        if y_cm <= pts[0][1]:
+            return pts[0][0]
+        if y_cm >= pts[-1][1]:
+            return pts[-1][0]
+        for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
+            if y0 <= y_cm <= y1:
+                if abs(y1 - y0) < 1e-6:
+                    return x0
+                t = (y_cm - y0) / (y1 - y0)
+                return x0 + t * (x1 - x0)
+        return pts[-1][0]
+
+    @staticmethod
+    def _point_to_segment_dist(px: float, py: float, ax: float, ay: float, bx: float, by: float) -> Tuple[float, float, float, float]:
+        dx, dy = bx - ax, by - ay
+        len2 = dx * dx + dy * dy
+        if len2 < 1e-6:
+            return math.hypot(px - ax, py - ay), ax, ay, 0.0
+        t = max(0.0, min(1.0, ((px - ax) * dx + (py - ay) * dy) / len2))
+        cx, cy = ax + t * dx, ay + t * dy
+        return math.hypot(px - cx, py - cy), cx, cy, t
+
+    def nearest_canal_info(self, x_cm: float, y_cm: float) -> Tuple[str, float, float]:
+        """Returns (canal_name, dist_to_centerline_cm, half_width_cm)."""
+        best_name = ""
+        best_dist = 1e12
+        best_hw = 0.0
+        for cname, cdata in self.canals.items():
+            pts = cdata["pointsCm"]
+            hw = cdata["halfWidthCm"]
+            for (ax, ay), (bx, by) in zip(pts, pts[1:]):
+                d, _, _, _ = self._point_to_segment_dist(x_cm, y_cm, ax, ay, bx, by)
+                if d < best_dist:
+                    best_dist = d
+                    best_name = cname
+                    best_hw = hw
+        return best_name, best_dist, best_hw
+
+    def is_in_estuary(self, x_cm: float, y_cm: float, margin_cm: float = 0.0) -> bool:
+        return x_cm < self.coast_x_cm(y_cm) - margin_cm
+
+    def is_in_canal(self, x_cm: float, y_cm: float, margin_cm: float = 0.0) -> bool:
+        _, dist, hw = self.nearest_canal_info(x_cm, y_cm)
+        return dist <= hw + margin_cm
+
+    def is_in_water(self, x_cm: float, y_cm: float) -> bool:
+        return self.is_in_estuary(x_cm, y_cm, 0.0) or self.is_in_canal(x_cm, y_cm, 0.0)
+
+    def is_dry_land(self, x_cm: float, y_cm: float, coast_margin: float = COAST_LAND_MARGIN_CM, canal_margin: float = CANAL_LAND_MARGIN_CM) -> bool:
+        if x_cm < self.coast_x_cm(y_cm) + coast_margin:
+            return False
+        if self.is_in_canal(x_cm, y_cm, canal_margin):
+            return False
+        return True
+
+    def sample_canal_point(self, canal_name: str, frac: float) -> Tuple[float, float, float, float]:
+        """Sample point (x, y) and unit tangent (tx, ty) along a canal polyline by arc-length fraction [0, 1]."""
+        pts = self.canals[canal_name]["pointsCm"]
+        segs = []
+        total = 0.0
+        for (ax, ay), (bx, by) in zip(pts, pts[1:]):
+            seg_len = math.hypot(bx - ax, by - ay)
+            segs.append((ax, ay, bx, by, seg_len))
+            total += seg_len
+        target = max(0.0, min(1.0, frac)) * total
+        acc = 0.0
+        for ax, ay, bx, by, seg_len in segs:
+            if acc + seg_len >= target or seg_len < 1e-6:
+                t = 0.0 if seg_len < 1e-6 else max(0.0, min(1.0, (target - acc) / seg_len))
+                return (
+                    ax + t * (bx - ax),
+                    ay + t * (by - ay),
+                    (bx - ax) / max(seg_len, 1e-6),
+                    (by - ay) / max(seg_len, 1e-6),
+                )
+            acc += seg_len
+        ax, ay, bx, by, seg_len = segs[-1]
+        return bx, by, (bx - ax) / max(seg_len, 1e-6), (by - ay) / max(seg_len, 1e-6)
+
+
+def _smoothstep(v: float, lo: float, hi: float) -> float:
+    t = max(0.0, min(1.0, (v - lo) / (hi - lo)))
+    return t * t * (3.0 - 2.0 * t)
+
+
+def _interp1d(x: float, xs: Sequence[float], ys: Sequence[float]) -> float:
+    if x <= xs[0]:
+        return ys[0]
+    if x >= xs[-1]:
+        return ys[-1]
+    for i in range(len(xs) - 1):
+        if xs[i] <= x <= xs[i + 1]:
+            t = (x - xs[i]) / (xs[i + 1] - xs[i])
+            return ys[i] + t * (ys[i + 1] - ys[i])
+    return ys[-1]
+
+
+def terrain_elevation_cm(x_cm: float, y_cm: float, district_num: int) -> int:
+    """Deterministic stepped terrace/wharf elevation matching Shuangjin.vars.json & inland()."""
+    xm = x_cm / 100.0
+    ym = y_cm / 100.0
+    if district_num == 1:
+        z_m = _interp1d(xm, (-168.0, -80.0), (1.84, 2.38))
+        return int(round(max(180.0, min(240.0, z_m * 100.0))))
+    if district_num == 2:
+        z_m = _interp1d(xm, (-80.0, 0.0, 58.0, 65.0), (2.38, 3.46, 4.88, 5.00))
+        return int(round(max(240.0, min(500.0, z_m * 100.0))))
+    if district_num == 3:
+        z_m = _interp1d(xm, (-80.0, -49.0, 20.0, 134.0, 150.0), (4.50, 4.90, 6.00, 7.60, 8.00))
+        return int(round(max(450.0, min(800.0, z_m * 100.0))))
+    if district_num == 4:
+        tea = 7.3 + 1.8 * _smoothstep(xm, 90.0, 115.0) + 1.3 * _smoothstep(xm, 120.0, 134.0) + max(-145.0, min(160.0, ym)) * 0.006
+        return int(round(max(650.0, min(1200.0, tea * 100.0))))
+    if district_num == 5:
+        lower = 13.0 + max(0.0, min(4.5, (ym + 230.0) / 80.0))
+        upper = 20.0 + max(0.0, min(5.5, (ym + 190.0) / 60.0))
+        z_m = lower + (upper - lower) * (0.46 * _smoothstep(xm, 179.0, 184.0) + 0.54 * _smoothstep(xm, 194.0, 199.0))
+        z_m += 1.6 * _smoothstep(xm, 223.0, 230.0)
+        return int(round(max(1250.0, min(2600.0, z_m * 100.0))))
+    # D6 Harbor Shrine headland
+    bench = 24.0 - 2.0 * _smoothstep(xm, -24.0, 40.0) + 4.0 * _smoothstep(xm, 60.0, 110.0)
+    return int(round(max(1800.0, min(2800.0, bench * 100.0))))
+
+
 def _digest_int(key: str, mod: int) -> int:
     h = hashlib.sha256(f"{SEED}:{key}".encode("utf-8")).digest()
     return int.from_bytes(h[:8], "big") % mod
@@ -353,6 +546,23 @@ def _rotate_local_xy(lx: int, ly: int, yaw_deg: int) -> Tuple[int, int]:
 def _local_to_world(center: Sequence[int], yaw_deg: int, local: Sequence[int]) -> List[int]:
     rx, ry = _rotate_local_xy(int(local[0]), int(local[1]), yaw_deg)
     return [int(center[0]) + rx, int(center[1]) + ry, int(center[2]) + int(local[2])]
+
+
+def _world_footprint_aabb(center: Sequence[int], yaw_deg: int, footprint_cm: Sequence[Sequence[int]]) -> Tuple[int, int, int, int]:
+    pts = [_local_to_world(center, yaw_deg, (p[0], p[1], 0)) for p in footprint_cm]
+    xs = [p[0] for p in pts]
+    ys = [p[1] for p in pts]
+    return min(xs), min(ys), max(xs), max(ys)
+
+
+def _world_footprint_sample_points(center: Sequence[int], yaw_deg: int, footprint_cm: Sequence[Sequence[int]]) -> List[Tuple[int, int]]:
+    pts = [_local_to_world(center, yaw_deg, (p[0], p[1], 0)) for p in footprint_cm]
+    samples: List[Tuple[int, int]] = [(int(center[0]), int(center[1]))]
+    for i, p in enumerate(pts):
+        q = pts[(i + 1) % len(pts)]
+        samples.append((p[0], p[1]))
+        samples.append(((p[0] + q[0]) // 2, (p[1] + q[1]) // 2))
+    return samples
 
 
 def _world_box_from_local(
@@ -432,8 +642,311 @@ def _paginate_rows(
     return descriptors, files
 
 
-def generate_layout_files() -> Dict[str, bytes]:
+def _default_repo_root() -> Path:
+    return Path(__file__).resolve().parents[2]
+
+
+def load_geography(repo_root: Optional[Path] = None) -> TerrainGeography:
+    root = repo_root.resolve() if repo_root else _default_repo_root()
+    vars_path = root / "ArtSource" / "Terrain" / "Shuangjin.vars.json"
+    if not vars_path.is_file():
+        raise FileNotFoundError(f"Missing terrain geography source: {vars_path}")
+    return TerrainGeography(vars_path)
+
+
+def _lot_is_dry_and_clear(
+    geo: TerrainGeography,
+    center: Sequence[int],
+    yaw_deg: int,
+    footprint: Sequence[Sequence[int]],
+    occupied: Sequence[Tuple[int, int, int, int]],
+    pad_cm: int = 160,
+) -> bool:
+    for sx, sy in _world_footprint_sample_points(center, yaw_deg, footprint):
+        if not geo.is_dry_land(sx, sy, COAST_LAND_MARGIN_CM, CANAL_LAND_MARGIN_CM):
+            return False
+    x0, y0, x1, y1 = _world_footprint_aabb(center, yaw_deg, footprint)
+    for ox0, oy0, ox1, oy1 in occupied:
+        if not (x1 + pad_cm <= ox0 or x0 - pad_cm >= ox1 or y1 + pad_cm <= oy0 or y0 - pad_cm >= oy1):
+            return False
+    return True
+
+
+def _build_art023_waterfront_links(geo: TerrainGeography, links_by_d: Dict[int, List[Dict[str, Any]]]) -> None:
+    """Emit all non-BoatShed ART-023 waterfront infrastructure designs (22 designs across Bridges, Piers, Landings, Embankments, WaterStairs)."""
+    # 4 StoneArch bridges across North, Cross, and South canals (D2)
+    stone_arch_specs = [
+        ("SM_Port_StoneArch_01", 2, "North", 0.62, "BridgeNorthWest"),
+        ("SM_Port_StoneArch_02", 2, "North", 0.85, "BridgeNorthEast"),
+        ("SM_Port_StoneArch_03", 2, "Cross", 0.45, "BridgeCrossMid"),
+        ("SM_Port_StoneArch_04", 2, "South", 0.35, "BridgeSouthEast"),
+    ]
+    for design, d_num, cname, frac, tag in stone_arch_specs:
+        cx, cy, tx, ty = geo.sample_canal_point(cname, frac)
+        nx, ny = -ty, tx
+        hw = geo.canals[cname]["halfWidthCm"] + 260.0
+        z_bank = terrain_elevation_cm(cx, cy, d_num)
+        p0 = [int(round(cx - nx * hw)), int(round(cy - ny * hw)), z_bank + 40]
+        p1 = [int(round(cx + nx * hw)), int(round(cy + ny * hw)), z_bank + 40]
+        links_by_d[d_num].append(
+            {
+                "id": f"LNK_Port_{tag}",
+                "kind": "bridge",
+                "pointsCm": [p0, p1],
+                "widthCm": 440,
+                "heightCm": 380,
+                "from": f"PUB_D{d_num}_Junction_01",
+                "to": f"PUB_D{d_num}_Junction_02",
+                "design": design,
+                "ownerId": f"D{d_num}",
+            }
+        )
+
+    # 3 TimberBridge crossings (D1 North/South canal mouths + D2 Cross canal)
+    timber_bridge_specs = [
+        ("SM_Port_TimberBridge_01", 1, "North", 0.30, "TimberNorthMouth"),
+        ("SM_Port_TimberBridge_02", 1, "South", 0.72, "TimberSouthMouth"),
+        ("SM_Port_TimberBridge_03", 2, "Cross", 0.78, "TimberCrossSouth"),
+    ]
+    for design, d_num, cname, frac, tag in timber_bridge_specs:
+        cx, cy, tx, ty = geo.sample_canal_point(cname, frac)
+        nx, ny = -ty, tx
+        hw = geo.canals[cname]["halfWidthCm"] + 240.0
+        z_bank = terrain_elevation_cm(cx, cy, d_num)
+        p0 = [int(round(cx - nx * hw)), int(round(cy - ny * hw)), z_bank + 30]
+        p1 = [int(round(cx + nx * hw)), int(round(cy + ny * hw)), z_bank + 30]
+        links_by_d[d_num].append(
+            {
+                "id": f"LNK_Port_{tag}",
+                "kind": "bridge",
+                "pointsCm": [p0, p1],
+                "widthCm": 360,
+                "heightCm": 360,
+                "from": f"PUB_D{d_num}_Junction_01",
+                "to": f"PUB_D{d_num}_Junction_02",
+                "design": design,
+                "ownerId": f"D{d_num}",
+            }
+        )
+
+    # 4 FreightPier structures extending west from D1 coast into estuary/harbor
+    pier_ys = (-22500, -14200, -1600, 11800)
+    for idx, py in enumerate(pier_ys, start=1):
+        cx = int(round(geo.coast_x_cm(py)))
+        links_by_d[1].append(
+            {
+                "id": f"LNK_Port_FreightPier_{idx:02d}",
+                "kind": "landing",
+                "pointsCm": [[cx + 120, py, 180], [cx - 2400, py, 160]],
+                "widthCm": 520,
+                "heightCm": 380,
+                "from": "PUB_D1_Junction_01",
+                "to": f"PUB_D1_PierTip_{idx:02d}",
+                "design": f"SM_Port_FreightPier_{idx:02d}",
+                "ownerId": "D1",
+            }
+        )
+
+    # 4 Landing structures along D1, D2, and D6 waterfronts
+    landing_specs = [
+        ("SM_Port_Landing_01", 1, int(round(geo.coast_x_cm(-18200))) + 100, -18200, int(round(geo.coast_x_cm(-18200))) - 600, -18200, 180),
+        ("SM_Port_Landing_02", 1, int(round(geo.coast_x_cm(3200))) + 100, 3200, int(round(geo.coast_x_cm(3200))) - 600, 3200, 180),
+        ("SM_Port_Landing_03", 2, -5200, -5450, -5200, -6100, 260),
+        ("SM_Port_Landing_04", 6, int(round(geo.coast_x_cm(20400))) + 120, 20400, int(round(geo.coast_x_cm(20400))) - 700, 20400, 200),
+    ]
+    for idx, (design, d_num, x0, y0, x1, y1, z0) in enumerate(landing_specs, start=1):
+        links_by_d[d_num].append(
+            {
+                "id": f"LNK_Port_Landing_{idx:02d}",
+                "kind": "landing",
+                "pointsCm": [[x0, y0, z0], [x1, y1, 80]],
+                "widthCm": 340,
+                "heightCm": 360,
+                "from": f"PUB_D{d_num}_Junction_01",
+                "to": f"PUB_D{d_num}_Landing_{idx:02d}",
+                "design": design,
+                "ownerId": f"D{d_num}",
+            }
+        )
+
+    # 4 Embankment segments along D1 coast and D2 canal banks
+    embankment_specs = [
+        ("SM_Port_Embankment_01", 1, int(round(geo.coast_x_cm(-24000))) + 150, -24000, int(round(geo.coast_x_cm(-10000))) + 150, -10000, 190),
+        ("SM_Port_Embankment_02", 1, int(round(geo.coast_x_cm(-3500))) + 150, -3500, int(round(geo.coast_x_cm(5000))) + 150, 5000, 190),
+        ("SM_Port_Embankment_03", 2, -7400, -5500, 2600, -5500, 280),
+        ("SM_Port_Embankment_04", 2, -7400, 8100, 1600, 8100, 290),
+    ]
+    for idx, (design, d_num, x0, y0, x1, y1, z0) in enumerate(embankment_specs, start=1):
+        links_by_d[d_num].append(
+            {
+                "id": f"LNK_Port_Embankment_{idx:02d}",
+                "kind": "gallery",
+                "pointsCm": [[x0, y0, z0], [x1, y1, z0]],
+                "widthCm": 320,
+                "heightCm": 360,
+                "from": f"PUB_D{d_num}_Junction_01",
+                "to": f"PUB_D{d_num}_Junction_02",
+                "design": design,
+                "ownerId": f"D{d_num}",
+            }
+        )
+
+    # 3 WaterStair descents along D1, D2, and D6
+    water_stair_specs = [
+        ("SM_Port_WaterStair_01", 1, int(round(geo.coast_x_cm(-9800))) + 200, -9800, int(round(geo.coast_x_cm(-9800))) - 180, -9800, 195),
+        ("SM_Port_WaterStair_02", 2, -3200, 8150, -3200, 7750, 280),
+        ("SM_Port_WaterStair_03", 6, int(round(geo.coast_x_cm(18200))) + 240, 18200, int(round(geo.coast_x_cm(18200))) - 200, 18200, 240),
+    ]
+    for idx, (design, d_num, x0, y0, x1, y1, z0) in enumerate(water_stair_specs, start=1):
+        links_by_d[d_num].append(
+            {
+                "id": f"LNK_Port_WaterStair_{idx:02d}",
+                "kind": "stair",
+                "pointsCm": [[x0, y0, z0], [x1, y1, 40]],
+                "widthCm": 240,
+                "heightCm": 340,
+                "from": f"PUB_D{d_num}_Junction_01",
+                "to": f"PUB_D{d_num}_WaterEdge_{idx:02d}",
+                "design": design,
+                "ownerId": f"D{d_num}",
+            }
+        )
+
+
+def _generate_water_berth_slots(geo: TerrainGeography) -> List[Tuple[int, int, int, int, List[int], List[int], str]]:
+    """Build >= 84 geographically valid water berth slots (d_num, bx, by, yaw, shoreA, shoreB, waterSetting).
+
+    All berths sit at Z=0 strictly in real estuary/harbor/canal water, with >= 400 cm clear
+    through-channels and shoreACm/shoreBCm on adjacent land or piers.
+    """
+    slots: List[Tuple[int, int, int, int, List[int], List[int], str]] = []
+
+    # 1. OpenEstuary berths (16 slots) along D1 outer freight piers & D6 western estuary pier (west of coastXYm)
+    estuary_ys_d1 = (-25200, -23400, -21400, -19600, -15800, -13000, -10800, -3400, -400, 2400, 10200, 12800)
+    for py in estuary_ys_d1:
+        cx = int(round(geo.coast_x_cm(py)))
+        bx = cx - 2200
+        # Moor to adjacent offshore timber pier/dolphin at cx - 1500, Z = 160
+        shore_x = cx - 1450
+        slots.append((1, bx, py, 90, [shore_x, py - 380, 160], [shore_x, py + 380, 160], "OpenEstuary"))
+
+    estuary_ys_d6 = (17600, 19800, 22200, 24600)
+    for py in estuary_ys_d6:
+        cx = int(round(geo.coast_x_cm(py)))
+        bx = cx - 1900
+        shore_x = cx - 1150
+        slots.append((6, bx, py, 90, [shore_x, py - 360, 160], [shore_x, py + 360, 160], "OpenEstuary"))
+
+    # 2. ShelteredHarbor berths (24 slots) along D1 western quay face, strictly west of coastXYm
+    harbor_ys = (
+        -26000, -24200, -22000, -20200, -18400, -16600, -14800, -12400, -10400, -8600,
+        -4200, -2600, -1000, 600, 2200, 3800, 5200, 9400, 11000, 12600, 14000,
+    )
+    for py in harbor_ys:
+        cx = int(round(geo.coast_x_cm(py)))
+        bx = cx - 560
+        shore_x = cx + 180
+        slots.append((1, bx, py, 90, [shore_x, py - 340, 185], [shore_x, py + 340, 185], "ShelteredHarbor"))
+
+    # Additional 3 ShelteredHarbor berths in D6 western cove
+    for py in (18600, 21000, 23400):
+        cx = int(round(geo.coast_x_cm(py)))
+        bx = cx - 580
+        shore_x = cx + 180
+        slots.append((6, bx, py, 90, [shore_x, py - 320, 190], [shore_x, py + 320, 190], "ShelteredHarbor"))
+
+    # 3. ShallowShore berths (12 slots) along D1 & D6 stepped waterfront landings
+    shallow_d1_ys = (-23000, -17500, -11500, -1800, 1400, 4600, 10200, 13400)
+    for py in shallow_d1_ys:
+        cx = int(round(geo.coast_x_cm(py)))
+        bx = cx - 1150
+        shore_x = cx + 120
+        slots.append((1, bx, py, 90, [shore_x, py - 260, 150], [shore_x, py + 260, 150], "ShallowShore"))
+    for py in (16800, 19200, 21600, 24000):
+        cx = int(round(geo.coast_x_cm(py)))
+        bx = cx - 1100
+        shore_x = cx + 120
+        slots.append((6, bx, py, 90, [shore_x, py - 260, 150], [shore_x, py + 260, 150], "ShallowShore"))
+
+    # 4. MainCanal berths (16 slots) along North & South canals in D1 & D2
+    # Canal halfWidth is 700 cm; place berths at +/- 480 cm from centerline (strictly in water,
+    # leaving central >= 400 cm through-channel clear) and shore anchors at +/- 820 cm on dry bank.
+    north_fracs = (0.18, 0.28, 0.42, 0.54, 0.68, 0.78, 0.88, 0.94)
+    for idx, frac in enumerate(north_fracs):
+        cx, cy, tx, ty = geo.sample_canal_point("North", frac)
+        nx, ny = -ty, tx
+        side = 1.0 if idx % 2 == 0 else -1.0
+        bx = int(round(cx + nx * side * 480.0))
+        by = int(round(cy + ny * side * 480.0))
+        d_num = 1 if bx < -8000 else 2
+        z_bank = terrain_elevation_cm(cx + nx * side * 820.0, cy + ny * side * 820.0, d_num)
+        sa = [int(round(cx + nx * side * 820.0 - tx * 220.0)), int(round(cy + ny * side * 820.0 - ty * 220.0)), z_bank]
+        sb = [int(round(cx + nx * side * 820.0 + tx * 220.0)), int(round(cy + ny * side * 820.0 + ty * 220.0)), z_bank]
+        yaw = int(round(math.degrees(math.atan2(ty, tx))))
+        slots.append((d_num, bx, by, yaw, sa, sb, "MainCanal"))
+
+    south_fracs = (0.12, 0.22, 0.34, 0.48, 0.58, 0.68, 0.78, 0.88)
+    for idx, frac in enumerate(south_fracs):
+        cx, cy, tx, ty = geo.sample_canal_point("South", frac)
+        nx, ny = -ty, tx
+        side = 1.0 if idx % 2 == 0 else -1.0
+        bx = int(round(cx + nx * side * 480.0))
+        by = int(round(cy + ny * side * 480.0))
+        d_num = 1 if bx < -8000 else 2
+        z_bank = terrain_elevation_cm(cx + nx * side * 820.0, cy + ny * side * 820.0, d_num)
+        sa = [int(round(cx + nx * side * 820.0 - tx * 220.0)), int(round(cy + ny * side * 820.0 - ty * 220.0)), z_bank]
+        sb = [int(round(cx + nx * side * 820.0 + tx * 220.0)), int(round(cy + ny * side * 820.0 + ty * 220.0)), z_bank]
+        yaw = int(round(math.degrees(math.atan2(ty, tx))))
+        slots.append((d_num, bx, by, yaw, sa, sb, "MainCanal"))
+
+    # 5. NarrowResidentialCanal berths (8 slots) along Cross canal (halfWidth 550 cm -> berth at +/- 410 cm, bank at +/- 680 cm)
+    cross_fracs = (0.14, 0.26, 0.36, 0.52, 0.62, 0.72, 0.84, 0.92)
+    for idx, frac in enumerate(cross_fracs):
+        cx, cy, tx, ty = geo.sample_canal_point("Cross", frac)
+        nx, ny = -ty, tx
+        side = 1.0 if idx % 2 == 0 else -1.0
+        bx = int(round(cx + nx * side * 410.0))
+        by = int(round(cy + ny * side * 410.0))
+        z_bank = terrain_elevation_cm(cx + nx * side * 680.0, cy + ny * side * 680.0, 2)
+        sa = [int(round(cx + nx * side * 680.0 - tx * 180.0)), int(round(cy + ny * side * 680.0 - ty * 180.0)), z_bank]
+        sb = [int(round(cx + nx * side * 680.0 + tx * 180.0)), int(round(cy + ny * side * 680.0 + ty * 180.0)), z_bank]
+        yaw = int(round(math.degrees(math.atan2(ty, tx))))
+        slots.append((2, bx, by, yaw, sa, sb, "NarrowResidentialCanal"))
+
+    # 6. BridgeCrossing berths (8 slots) adjacent to North, Cross, and South canal bridge approaches
+    bridge_berths = [
+        ("North", 0.35, -1.0),
+        ("North", 0.60, 1.0),
+        ("North", 0.83, -1.0),
+        ("Cross", 0.42, 1.0),
+        ("Cross", 0.76, -1.0),
+        ("South", 0.30, 1.0),
+        ("South", 0.52, -1.0),
+        ("South", 0.74, 1.0),
+    ]
+    for cname, frac, side in bridge_berths:
+        cx, cy, tx, ty = geo.sample_canal_point(cname, frac)
+        nx, ny = -ty, tx
+        hw = geo.canals[cname]["halfWidthCm"]
+        off = 410.0 if hw <= 560.0 else 480.0
+        bank_off = hw + 130.0
+        bx = int(round(cx + nx * side * off))
+        by = int(round(cy + ny * side * off))
+        d_num = 1 if bx < -8000 else 2
+        z_bank = terrain_elevation_cm(cx + nx * side * bank_off, cy + ny * side * bank_off, d_num)
+        sa = [int(round(cx + nx * side * bank_off - tx * 180.0)), int(round(cy + ny * side * bank_off - ty * 180.0)), z_bank]
+        sb = [int(round(cx + nx * side * bank_off + tx * 180.0)), int(round(cy + ny * side * bank_off + ty * 180.0)), z_bank]
+        yaw = int(round(math.degrees(math.atan2(ty, tx))))
+        slots.append((d_num, bx, by, yaw, sa, sb, "BridgeCrossing"))
+
+    assert len(slots) == 84, f"Expected 84 water berth slots, got {len(slots)}"
+    return slots
+
+
+def generate_layout_files(repo_root: Optional[Path] = None) -> Dict[str, bytes]:
     """Deterministically compile all v0.2.1 Shuangjin v2 data files in memory."""
+    geo = load_geography(repo_root)
+
     lots_by_d: Dict[int, List[Dict[str, Any]]] = {d: [] for d in range(1, 7)}
     spaces_by_d: Dict[int, List[Dict[str, Any]]] = {d: [] for d in range(1, 7)}
     cover_by_d: Dict[int, List[Dict[str, Any]]] = {d: [] for d in range(1, 7)}
@@ -442,17 +955,19 @@ def generate_layout_files() -> Dict[str, bytes]:
     scenes_by_d: Dict[int, List[Dict[str, Any]]] = {d: [] for d in range(1, 7)}
     doors_by_d: Dict[int, List[Dict[str, Any]]] = {d: [] for d in range(1, 7)}
 
-    # Track placed lot rectangles per district for overlap avoidance with landmarks.
-    occupied_rects: Dict[int, List[Tuple[int, int, int, int]]] = {d: [] for d in range(1, 7)}
+    # Track placed standing lot world AABBs globally for zero overlap.
+    occupied_rects: List[Tuple[int, int, int, int]] = []
 
-    # 1. Place the 7 landmarks first so modular lots cleanly avoid them.
+    # 1. Place the 7 landmarks first at their Shuangjin.vars.json coordinates.
     for lm in LANDMARK_SPECS:
         d_num = lm["district"]
         d_id = DISTRICTS[d_num - 1]["id"]
         cx, cy, cz = lm["center"]
         hx, hy = lm["half"]
         yaw = lm["yaw"]
-        occupied_rects[d_num].append((cx - hx - 300, cy - hy - 300, cx + hx + 300, cy + hy + 300))
+        fp = [[-hx, -hy], [hx, -hy], [hx, hy], [-hx, hy]]
+        aabb = _world_footprint_aabb((cx, cy, cz), yaw, fp)
+        occupied_rects.append(aabb)
 
         lots_by_d[d_num].append(
             {
@@ -462,7 +977,7 @@ def generate_layout_files() -> Dict[str, bytes]:
                 "design": lm["design"],
                 "centerCm": [cx, cy, cz],
                 "yawDeg": yaw,
-                "footprintCm": [[-hx, -hy], [hx, -hy], [hx, hy], [-hx, hy]],
+                "footprintCm": fp,
                 "use": lm["use"],
                 "means": "Civic",
                 "upkeep": "Maintained",
@@ -511,7 +1026,6 @@ def generate_layout_files() -> Dict[str, bytes]:
                         "kind": "Room",
                     }
                 )
-            # Exterior entrance door on first space + interior door between spaces 0->1.
             if s_idx == 0:
                 door_pos = _local_to_world((cx, cy, cz), yaw, (0, -hy, 0))
                 doors_by_d[d_num].append(
@@ -544,13 +1058,13 @@ def generate_layout_files() -> Dict[str, bytes]:
                 )
             prev_space_id = sid
 
-        # Air return link from landmark interior to overhead return lane.
+        # Baked air return link from landmark aperture to overhead return lane.
         air_start = _local_to_world((cx, cy, cz), yaw, (0, -hy - 120, 220))
         links_by_d[d_num].append(
             {
                 "id": f"LNK_Air_{lm['id']}",
                 "kind": "air",
-                "pointsCm": [air_start, [air_start[0], air_start[1], 6500]],
+                "pointsCm": [air_start, [air_start[0], air_start[1], OVERHEAD_LANE_Z_CM]],
                 "widthCm": 120,
                 "heightCm": 120,
                 "from": f"{lm['id']}_Sp_{lm['spaces'][0][0]}",
@@ -560,63 +1074,58 @@ def generate_layout_files() -> Dict[str, bytes]:
             }
         )
 
-    # 2. Place 233 modular standing buildings across D1..D6, covering all 48 kits and all 64 room layouts.
+    # 2. Place 233 modular standing buildings across D1..D6 strictly on dry land east of coastXYm,
+    #    clear of all 3 canals, with zero lot-vs-lot overlap, covering all 48 kits and all 64 room layouts.
     preset_cursor = 0
     modular_room_count = 0
     means_tiers = ("Modest", "Working", "Prosperous", "Merchant")
     upkeep_tiers = ("Weathered", "LivedIn", "Maintained", "Refurbished")
 
+    # Per-district dry-land grid search parameters (cols, rows, hx, hy) chosen to easily fit all lots on dry land.
+    district_grid_params: Dict[int, Tuple[int, int, int, int, int]] = {
+        1: (-16000, -8600, 4, 24, 340),  # X in dry wharf belt east of coastXYm
+        2: (-7400, 5900, 9, 16, 400),
+        3: (-7400, 14400, 10, 6, 440),
+        4: (7100, 14400, 4, 16, 420),
+        5: (15600, 22900, 6, 22, 350),
+        6: (-13000, 22400, 12, 4, 460),  # Dry headland east of D6 coastXYm
+    }
+
     for d_info in DISTRICTS:
         d_num = d_info["num"]
         d_id = d_info["id"]
         count = d_info["modular"]
-        min_x, max_x = d_info["minX"], d_info["maxX"]
         min_y, max_y = d_info["minY"], d_info["maxY"]
-        base_z = d_info["baseZ"]
-        span_x = max_x - min_x
-        span_y = max_y - min_y
-
-        # Grid dimensions sufficient to place `count` lots with clear streets (>= 400 cm) & alleys (>= 160 cm).
-        aspect = span_x / max(span_y, 1)
-        cols = max(3, int(round(math.sqrt((count + 8) * aspect))))
-        rows = max(3, int(math.ceil((count + 8) / cols)))
-        step_x = span_x // cols
-        step_y = span_y // rows
+        gx0, gx1, cols, rows, half_sz = district_grid_params[d_num]
+        step_x = (gx1 - gx0) // cols
+        step_y = (max_y - min_y) // rows
+        hx = min(half_sz, max(280, (step_x - 240) // 2))
+        hy = min(half_sz, max(280, (step_y - 240) // 2))
 
         placed = 0
-        slot_idx = 0
         district_lots: List[Dict[str, Any]] = []
 
         for r in range(rows):
             for c in range(cols):
                 if placed >= count:
                     break
-                cx = min_x + step_x // 2 + c * step_x
+                cx = gx0 + step_x // 2 + c * step_x
                 cy = min_y + step_y // 2 + r * step_y
-                # Deterministic gentle variation in lot size while keeping >= 400 cm street/alley clearance.
-                hx = min(560, max(360, (step_x - 460) // 2))
-                hy = min(520, max(340, (step_y - 460) // 2))
-                if hx < 300:
-                    hx = 300
-                if hy < 300:
-                    hy = 300
-                # Avoid landmarks.
-                overlaps_lm = False
-                for ox0, oy0, ox1, oy1 in occupied_rects[d_num]:
-                    if not (cx + hx < ox0 or cx - hx > ox1 or cy + hy < oy0 or cy - hy > oy1):
-                        overlaps_lm = True
-                        break
-                if overlaps_lm:
+                yaw = (0, 90, 180, -90)[(r + c) % 4]
+                fp = [[-hx, -hy], [hx, -hy], [hx, hy], [-hx, hy]]
+                cz = terrain_elevation_cm(cx, cy, d_num)
+
+                if not _lot_is_dry_and_clear(geo, (cx, cy, cz), yaw, fp, occupied_rects, pad_cm=160):
                     continue
 
                 b_idx = placed + 1
                 bid = f"BLD_D{d_num}_{b_idx:03d}"
-                # Cycle 8 designs using checkerboard offset so adjacent row/col neighbors never match.
                 design_idx = ((r * 3 + c) % 8) + 1
                 design = f"SM_Kit_D{d_num}_{design_idx:02d}"
-                yaw = (0, 90, 180, -90)[(r + c) % 4]
-                cz = base_z + (r * 40 if d_num == 5 else (r % 3) * 20)
                 use_name = d_info["uses"][(placed + _digest_int(bid, 3)) % len(d_info["uses"])]
+
+                aabb = _world_footprint_aabb((cx, cy, cz), yaw, fp)
+                occupied_rects.append(aabb)
 
                 lot = {
                     "id": bid,
@@ -625,7 +1134,7 @@ def generate_layout_files() -> Dict[str, bytes]:
                     "design": design,
                     "centerCm": [cx, cy, cz],
                     "yawDeg": yaw,
-                    "footprintCm": [[-hx, -hy], [hx, -hy], [hx, hy], [-hx, hy]],
+                    "footprintCm": fp,
                     "use": use_name,
                     "means": means_tiers[_digest_int(bid + ":m", len(means_tiers))],
                     "upkeep": upkeep_tiers[_digest_int(bid + ":u", len(upkeep_tiers))],
@@ -634,8 +1143,6 @@ def generate_layout_files() -> Dict[str, bytes]:
                 lots_by_d[d_num].append(lot)
                 district_lots.append(lot)
 
-                # Assign 2 rooms per modular building (ground + upper) ensuring all 64 presets appear
-                # and neighboring lots get distinct layout signatures.
                 p0_idx = (preset_cursor // 4) % len(ROOM_PURPOSES)
                 l0_idx = (preset_cursor + r + c) % 4
                 preset_cursor += 1
@@ -674,7 +1181,6 @@ def generate_layout_files() -> Dict[str, bytes]:
                 )
                 modular_room_count += 2
 
-                # Dry cover volume for the building shell.
                 roof_z = min(740, 5900 - cz)
                 cover_by_d[d_num].append(
                     {
@@ -685,7 +1191,6 @@ def generate_layout_files() -> Dict[str, bytes]:
                     }
                 )
 
-                # Operable entrance door on front sill.
                 door_var = DOOR_VARIANT_NAMES[(placed + d_num) % len(DOOR_VARIANT_NAMES)]
                 door_pos = _local_to_world((cx, cy, cz), yaw, (0, -hy, 0))
                 doors_by_d[d_num].append(
@@ -702,13 +1207,12 @@ def generate_layout_files() -> Dict[str, bytes]:
                     }
                 )
 
-                # Baked air return link from open shutter/gallery aperture to overhead return lane.
                 air_exit = _local_to_world((cx, cy, cz), yaw, (0, -hy - 100, 520))
                 links_by_d[d_num].append(
                     {
                         "id": f"LNK_Air_{bid}",
                         "kind": "air",
-                        "pointsCm": [air_exit, [air_exit[0], air_exit[1], 6500]],
+                        "pointsCm": [air_exit, [air_exit[0], air_exit[1], OVERHEAD_LANE_Z_CM]],
                         "widthCm": 100,
                         "heightCm": 100,
                         "from": sp1_id,
@@ -719,27 +1223,35 @@ def generate_layout_files() -> Dict[str, bytes]:
                 )
 
                 placed += 1
-                slot_idx += 1
 
         if placed != count:
-            raise RuntimeError(f"District D{d_num} placed {placed}/{count} modular buildings")
+            raise RuntimeError(f"District D{d_num} placed {placed}/{count} modular buildings on dry land")
 
-        # 3. Two open-air covered structures per district (12 total; excluded from standingBuildingCount).
+        # 3. Open-air BoatShed structures (excluded from standingBuildingCount; covers all 3 SM_Port_BoatShed_01..03).
         for oa_i in range(1, 3):
             oa_id = f"OA_D{d_num}_{oa_i:02d}"
-            ox = min_x + 600 + oa_i * 1200
-            oy = max_y - 600
-            oz = base_z
+            # Place on dry waterfront/district margin
+            if d_num == 1:
+                oy = -19000 + oa_i * 9000
+                ox = int(round(geo.coast_x_cm(oy))) + 220
+            elif d_num == 6:
+                oy = 17400 + oa_i * 1200
+                ox = int(round(geo.coast_x_cm(oy))) + 400
+            else:
+                ox = gx0 + 500 + oa_i * 1100
+                oy = max_y - 500
+            oz = terrain_elevation_cm(ox, oy, d_num)
+            shed_idx = ((d_num + oa_i - 2) % 3) + 1
             lots_by_d[d_num].append(
                 {
                     "id": oa_id,
                     "kind": "OpenAir",
                     "districtId": d_id,
-                    "design": f"SM_Port_BoatShed_0{((d_num + oa_i) % 3) + 1}",
+                    "design": f"SM_Port_BoatShed_{shed_idx:02d}",
                     "centerCm": [ox, oy, oz],
                     "yawDeg": 0,
                     "footprintCm": [[-300, -220], [300, -220], [300, 220], [-300, 220]],
-                    "use": "CoveredMarketShed",
+                    "use": "CoveredBoatShed",
                     "means": "Public",
                     "upkeep": "Maintained",
                     "detailId": f"DTL_{oa_id}",
@@ -754,20 +1266,17 @@ def generate_layout_files() -> Dict[str, bytes]:
                 }
             )
 
-        # 4. District circulation links (street, lane, stair, gallery, roof, canal, landing, bridge, drainage, planting-edge).
-        mid_x = (min_x + max_x) // 2
+        # 4. District circulation links & overhead air return backbone to Home.
+        mid_x = (gx0 + gx1) // 2
         mid_y = (min_y + max_y) // 2
+        mid_z = terrain_elevation_cm(mid_x, mid_y, d_num)
         link_defs = [
-            ("street", "MainStreet", [[min_x + 300, mid_y, base_z], [max_x - 300, mid_y, base_z]], 480, 600, "None"),
-            ("lane", "BackAlley", [[min_x + 300, min_y + 500, base_z], [max_x - 300, min_y + 500, base_z]], 220, 400, "None"),
-            ("stair", "TerraceStair", [[mid_x, mid_y, base_z], [mid_x + 400, mid_y + 400, base_z + 180]], 240, 360, "SM_Port_WaterStair_01"),
-            ("gallery", "CoveredWalk", [[min_x + 500, max_y - 500, base_z], [max_x - 500, max_y - 500, base_z]], 240, 340, "None"),
-            ("roof", "RoofRun", [[min_x + 400, mid_y, base_z + 760], [max_x - 400, mid_y, base_z + 760]], 140, 260, "None"),
-            ("canal", "CanalChannel", [[mid_x, min_y + 200, 0], [mid_x, max_y - 200, 0]], 600, 420, "None"),
-            ("landing", "WaterLanding", [[min_x + 200, mid_y - 300, 80], [min_x + 600, mid_y - 300, base_z]], 300, 360, "SM_Port_Landing_01"),
-            ("bridge", "ArchBridge", [[mid_x - 500, mid_y, base_z + 60], [mid_x + 500, mid_y, base_z + 60]], 420, 400, "SM_Port_StoneArch_01"),
-            ("drainage", "StormDrain", [[min_x + 300, mid_y - 220, base_z - 10], [max_x - 300, mid_y - 220, base_z - 10]], 40, 40, "None"),
-            ("planting_edge", "PlantingStrip", [[min_x + 400, mid_y + 260, base_z], [max_x - 400, mid_y + 260, base_z]], 120, 200, "None"),
+            ("street", "MainStreet", [[gx0 + 200, mid_y, mid_z], [gx1 - 200, mid_y, mid_z]], 480, 600, "None"),
+            ("lane", "BackAlley", [[gx0 + 200, min_y + 500, mid_z], [gx1 - 200, min_y + 500, mid_z]], 220, 400, "None"),
+            ("roof", "RoofRun", [[gx0 + 400, mid_y, mid_z + 760], [gx1 - 400, mid_y, mid_z + 760]], 140, 260, "None"),
+            ("drainage", "StormDrain", [[gx0 + 200, mid_y - 220, mid_z - 10], [gx1 - 200, mid_y - 220, mid_z - 10]], 40, 40, "None"),
+            ("planting_edge", "PlantingStrip", [[gx0 + 300, mid_y + 260, mid_z], [gx1 - 300, mid_y + 260, mid_z]], 120, 200, "None"),
+            ("air", "OverheadToHome", [[mid_x, mid_y, OVERHEAD_LANE_Z_CM], [HOME_POSE_CM[0], HOME_POSE_CM[1], OVERHEAD_LANE_Z_CM], list(HOME_POSE_CM)], 240, 240, "None"),
         ]
         for l_kind, l_tag, pts, w_cm, h_cm, l_design in link_defs:
             links_by_d[d_num].append(
@@ -777,8 +1286,8 @@ def generate_layout_files() -> Dict[str, bytes]:
                     "pointsCm": pts,
                     "widthCm": w_cm,
                     "heightCm": h_cm,
-                    "from": f"PUB_D{d_num}_Junction_01",
-                    "to": f"PUB_D{d_num}_Junction_02",
+                    "from": f"AIR_D{d_num}_Overhead" if l_kind == "air" else f"PUB_D{d_num}_Junction_01",
+                    "to": "AIR_Home_Pose" if l_kind == "air" else f"PUB_D{d_num}_Junction_02",
                     "design": l_design,
                     "ownerId": f"D{d_num}",
                 }
@@ -806,59 +1315,43 @@ def generate_layout_files() -> Dict[str, bytes]:
                     "id": sc_id,
                     "lotId": host_lot["id"],
                     "linkId": f"LNK_D{d_num}_MainStreet",
-                    "centerCm": [hcx, hcy - 420, hcz],
+                    "centerCm": [hcx, hcy - 340, hcz],
                     "yawDeg": host_lot["yawDeg"],
                     "activity": act,
                     "items": items,
                 }
             )
 
-    # 6. Place exactly 84 moored vessel berths across the 5 classes (12+16+20+24+12 = 84).
-    # Keep them along the western estuary/harbor (D1), canal edges (D2, D3), and southern headland (D6),
-    # outside the 400 cm clear central channel.
-    water_settings = (
-        "OpenEstuary",
-        "ShelteredHarbor",
-        "MainCanal",
-        "NarrowResidentialCanal",
-        "BridgeCrossing",
-        "ShallowShore",
-    )
+    # Emit canal polyline links directly from Shuangjin.vars.json canals.
+    for cname, cdata in geo.canals.items():
+        pts = [[int(round(px)), int(round(py)), 0] for px, py in cdata["pointsCm"]]
+        d_num = 2 if cname == "Cross" else 1
+        links_by_d[d_num].append(
+            {
+                "id": f"LNK_Canal_{cname}",
+                "kind": "canal",
+                "pointsCm": pts,
+                "widthCm": int(round(cdata["halfWidthCm"] * 2.0)),
+                "heightCm": 420,
+                "from": f"CANAL_{cname}_Start",
+                "to": f"CANAL_{cname}_End",
+                "design": "None",
+                "ownerId": f"D{d_num}",
+            }
+        )
+
+    # Emit all 22 non-BoatShed ART-023 waterfront infrastructure designs in Links.
+    _build_art023_waterfront_links(geo, links_by_d)
+
+    # 6. Place exactly 84 moored vessel berths strictly in water (Z=0) across all 6 waterSettings and 18 designs.
+    water_slots = _generate_water_berth_slots(geo)
     berth_idx = 0
     for cls_name, design_cnt, total_cnt in VESSEL_CLASS_QUOTAS:
         for k in range(total_cnt):
+            d_num, bx, by, yaw, shore_a, shore_b, ws = water_slots[berth_idx]
             berth_idx += 1
             d_var = (k % design_cnt) + 1
             design = f"SM_Vessel_{cls_name}_{d_var:02d}"
-            # Distribute across waterfront districts D1 (36), D2 (20), D3 (12), D6 (16).
-            if berth_idx <= 36:
-                d_num = 1
-                bx = -24600 + (berth_idx % 3) * 1400
-                by = -25000 + (berth_idx // 3) * 3200
-                yaw = 90
-                ws = "ShelteredHarbor" if berth_idx % 2 == 0 else "OpenEstuary"
-            elif berth_idx <= 56:
-                d_num = 2
-                j = berth_idx - 36
-                bx = -7200 + (j % 2) * 12400
-                by = -12500 + (j // 2) * 2600
-                yaw = 0
-                ws = "MainCanal" if j % 2 == 0 else "ShallowShore"
-            elif berth_idx <= 68:
-                d_num = 3
-                j = berth_idx - 56
-                bx = -6800 + j * 1650
-                by = -26800
-                yaw = 180
-                ws = "BridgeCrossing" if j % 2 == 0 else "MainCanal"
-            else:
-                d_num = 6
-                j = berth_idx - 68
-                bx = -22000 + j * 2700
-                by = 17200
-                yaw = 0
-                ws = water_settings[j % len(water_settings)]
-
             berths_by_d[d_num].append(
                 {
                     "id": f"BRTH_{berth_idx:03d}",
@@ -866,8 +1359,8 @@ def generate_layout_files() -> Dict[str, bytes]:
                     "centerCm": [bx, by, 0],
                     "yawDeg": yaw,
                     "loadId": f"LOAD_{cls_name}_{k + 1:02d}",
-                    "shoreACm": [bx - 420, by - 360, 140],
-                    "shoreBCm": [bx + 420, by - 360, 140],
+                    "shoreACm": shore_a,
+                    "shoreBCm": shore_b,
                     "waterSetting": ws,
                 }
             )
@@ -916,9 +1409,11 @@ def generate_layout_files() -> Dict[str, bytes]:
     return all_files
 
 
-def validate_layout_files(files: Dict[str, bytes]) -> List[str]:
-    """Validate all §2.1, §2.2, §2.4, §3 invariants on the compiled layout file map."""
+def validate_layout_files(files: Dict[str, bytes], repo_root: Optional[Path] = None) -> List[str]:
+    """Validate all §2.1, §2.2, §2.4, §3 and geographic water/land invariants."""
     errors: List[str] = []
+    geo = load_geography(repo_root)
+
     for name, raw in files.items():
         if len(raw) > MAX_FILE_BYTES:
             errors.append(f"{name}: exceeds 65536 bytes ({len(raw)})")
@@ -956,10 +1451,10 @@ def validate_layout_files(files: Dict[str, bytes]) -> List[str]:
                 errors.append(f"Row count violation in {fname}")
             rows_by_kind.setdefault(desc["kind"], []).extend(rows)
 
-    # Check IDs, counts, presets, berths, scenes, doors, cover grid.
     lots = rows_by_kind.get("Lots", [])
     spaces = rows_by_kind.get("Spaces", [])
     covers = rows_by_kind.get("Cover", [])
+    links = rows_by_kind.get("Links", [])
     berths = rows_by_kind.get("Berths", [])
     scenes = rows_by_kind.get("Scenes", [])
     doors = rows_by_kind.get("Doors", [])
@@ -975,6 +1470,61 @@ def validate_layout_files(files: Dict[str, bytes]) -> List[str]:
         errors.append(f"Door count {len(doors)} out of [240, 1024]")
     if not (1 <= len(covers) <= MAX_COVER_BOXES):
         errors.append(f"Cover count {len(covers)} out of [1, {MAX_COVER_BOXES}]")
+
+    # Geographic invariant 1: Zero wet standing buildings (all corners east of coastXYm & clear of canals).
+    standing_aabbs: List[Tuple[str, Tuple[int, int, int, int]]] = []
+    for lot in standing_lots:
+        center = lot["centerCm"]
+        yaw = lot["yawDeg"]
+        fp = lot["footprintCm"]
+        for sx, sy in _world_footprint_sample_points(center, yaw, fp):
+            if sx < geo.coast_x_cm(sy):
+                errors.append(f"Wet standing building {lot['id']} west of coastXYm at ({sx},{sy}) < {geo.coast_x_cm(sy):.0f}")
+                break
+            if geo.is_in_canal(sx, sy, 0.0):
+                errors.append(f"Wet standing building {lot['id']} inside canal at ({sx},{sy})")
+                break
+        standing_aabbs.append((lot["id"], _world_footprint_aabb(center, yaw, fp)))
+
+    # Geographic invariant 2: Zero lot-vs-lot footprint overlap among standing buildings.
+    for i in range(len(standing_aabbs)):
+        id_a, (ax0, ay0, ax1, ay1) = standing_aabbs[i]
+        for j in range(i + 1, len(standing_aabbs)):
+            id_b, (bx0, by0, bx1, by1) = standing_aabbs[j]
+            if not (ax1 <= bx0 or ax0 >= bx1 or ay1 <= by0 or ay0 >= by1):
+                errors.append(f"Footprint overlap between standing lots {id_a} and {id_b}")
+
+    # Geographic invariant 3: Zero dry inland berths; all 84 berths at Z=0 strictly in estuary/harbor/canal water,
+    # covering all 6 waterSettings and all 18 vessel designs with >= 400 cm clear through-channels.
+    seen_ws: set[str] = set()
+    seen_vessel_designs: set[str] = set()
+    for b in berths:
+        bx, by, bz = b["centerCm"]
+        seen_ws.add(b["waterSetting"])
+        seen_vessel_designs.add(b["design"])
+        if bz != 0:
+            errors.append(f"Berth {b['id']} Z={bz} != 0")
+        if not geo.is_in_water(bx, by):
+            errors.append(f"Dry inland berth {b['id']} at ({bx},{by}) outside estuary and canals")
+        # For canal berths (east of coastXYm), verify >= 400 cm clear through-channel (|offset| >= 200 cm)
+        if bx >= geo.coast_x_cm(by):
+            cname, dist, hw = geo.nearest_canal_info(bx, by)
+            if dist < CLEAR_CHANNEL_HALF_CM:
+                errors.append(f"Berth {b['id']} encroaches on 400cm through-channel of canal {cname} (dist={dist:.1f}cm)")
+            if dist > hw:
+                errors.append(f"Berth {b['id']} outside canal {cname} water (dist={dist:.1f}cm > {hw:.1f}cm)")
+
+    missing_ws = set(WATER_SETTINGS) - seen_ws
+    if missing_ws:
+        errors.append(f"Missing waterSettings across berths: {sorted(missing_ws)}")
+    if len(seen_vessel_designs) != 18:
+        errors.append(f"Expected 18 unique vessel designs across berths, got {len(seen_vessel_designs)}")
+
+    # Geographic invariant 4: All 25 contracted ART-023 waterfront infrastructure designs present.
+    emitted_designs = {l.get("design", "") for l in links} | {l.get("design", "") for l in lots if l["kind"] == "OpenAir"}
+    missing_art023 = [d for d in ART023_REQUIRED_DESIGNS if d not in emitted_designs]
+    if missing_art023:
+        errors.append(f"Missing ART-023 waterfront designs ({len(missing_art023)}): {missing_art023[:5]}")
 
     # Verify all 64 modular presets appear.
     modular_ids = {l["id"] for l in lots if l["kind"] == "Modular"}
@@ -1008,7 +1558,6 @@ def validate_layout_files(files: Dict[str, bytes]) -> List[str]:
                 if cell_counts[idx] > MAX_COVER_PER_CELL:
                     errors.append(f"Shelter cell ({cc},{rr}) exceeds {MAX_COVER_PER_CELL} candidates")
 
-    # Verify motion config ranges.
     if m_root.get("schemaVersion") != 1:
         errors.append("ShuangjinMotion.json schemaVersion must be 1")
     if abs(sum(m_root.get("waveWeights", [])) - 1.0) > 1e-6:
@@ -1057,7 +1606,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--repo-root", type=Path, default=None, help="Repository root override")
     args = parser.parse_args(argv)
 
-    repo_root = args.repo_root.resolve() if args.repo_root else Path(__file__).resolve().parents[2]
+    repo_root = args.repo_root.resolve() if args.repo_root else _default_repo_root()
     data_dir = repo_root / "Content" / "Data"
 
     if args.check_sources:
@@ -1069,13 +1618,13 @@ def main(argv: Sequence[str] | None = None) -> int:
         print("SOURCES_OK")
         return 0
 
-    files_a = generate_layout_files()
-    files_b = generate_layout_files()
+    files_a = generate_layout_files(repo_root)
+    files_b = generate_layout_files(repo_root)
     if files_a != files_b:
         print("ERROR: Layout compiler is non-deterministic across consecutive runs!", file=sys.stderr)
         return 1
 
-    val_errs = validate_layout_files(files_a)
+    val_errs = validate_layout_files(files_a, repo_root)
     if val_errs:
         for e in val_errs:
             print(f"VALIDATION ERROR: {e}", file=sys.stderr)
@@ -1083,7 +1632,6 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     if args.write:
         data_dir.mkdir(parents=True, exist_ok=True)
-        # Remove obsolete SJ_*.json pages not in the new set.
         for existing in data_dir.glob("SJ_*.json"):
             if existing.name not in files_a:
                 existing.unlink()
@@ -1092,7 +1640,6 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(f"LAYOUT_WRITTEN files={len(files_a)} revision={REVISION}")
         return 0
 
-    # Default / --check mode.
     diffs: List[str] = []
     for fname, raw in sorted(files_a.items()):
         target = data_dir / fname
@@ -1108,7 +1655,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(f"CHECK FAIL: {d}", file=sys.stderr)
         return 1
 
-    print(f"LAYOUT_CHECK_OK files={len(files_a)} revision={REVISION} standing=240 berths=84 scenes=72")
+    print(f"LAYOUT_CHECK_OK files={len(files_a)} revision={REVISION} standing=240 berths=84 scenes=72 art023=25")
     return 0
 
 

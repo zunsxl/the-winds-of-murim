@@ -998,6 +998,92 @@ bool UMurimConfigFileLoader::LoadShuangjinBuildingsConfig(TArray<FMurimBuildingS
 	return true;
 }
 
+namespace
+{
+bool ParseAirLinkPoint3(const TSharedPtr<FJsonValue>& PtVal, FVector& OutPoint)
+{
+	const TArray<TSharedPtr<FJsonValue>>* Coords = nullptr;
+	if (!PtVal.IsValid() || !PtVal->TryGetArray(Coords) || Coords == nullptr || Coords->Num() != 3)
+	{
+		return false;
+	}
+	double V[3] = {};
+	for (int32 i = 0; i < 3; ++i)
+	{
+		if (!(*Coords)[i].IsValid() || !(*Coords)[i]->TryGetNumber(V[i]) || !FMath::IsFinite(V[i]))
+		{
+			return false;
+		}
+	}
+	OutPoint = FVector(V[0], V[1], V[2]);
+	return true;
+}
+
+bool ParseV2AirLinkRow(const FJsonObject& Row, FMurimAirLinkSpec& OutSpec)
+{
+	const TArray<TSharedPtr<FJsonValue>>* PtsArr = nullptr;
+	if (!Row.TryGetStringField(TEXT("id"), OutSpec.Id) || OutSpec.Id.IsEmpty()
+		|| !Row.TryGetArrayField(TEXT("pointsCm"), PtsArr) || PtsArr == nullptr || PtsArr->Num() < 2)
+	{
+		return false;
+	}
+	Row.TryGetStringField(TEXT("from"), OutSpec.FromNode);
+	Row.TryGetStringField(TEXT("to"), OutSpec.ToNode);
+	OutSpec.PointsCm.Reserve(PtsArr->Num());
+	for (const TSharedPtr<FJsonValue>& PtVal : *PtsArr)
+	{
+		FVector Pt;
+		if (!ParseAirLinkPoint3(PtVal, Pt))
+		{
+			return false;
+		}
+		OutSpec.PointsCm.Add(Pt);
+	}
+	return true;
+}
+} // namespace
+
+bool UMurimConfigFileLoader::LoadShuangjinAirLinks(TArray<FMurimAirLinkSpec>& OutAirLinks,
+                                                   const FString& OverrideFullPath)
+{
+	OutAirLinks.Reset();
+
+	const FString FullPath = OverrideFullPath.IsEmpty()
+		? ResolveDataFilePath(MurimDataFiles::ShuangjinBuildings)
+		: OverrideFullPath;
+	TSharedPtr<FJsonObject> Obj;
+	FString LoadWarn;
+	int32 SchemaVersion = 0;
+	TArray<TSharedPtr<FJsonObject>> LinkRows;
+	if (!LoadBoundedJsonFromDisk(FullPath, MurimDataFiles::ShuangjinBuildings, Obj, LoadWarn)
+		|| !Obj.IsValid() || !ReadJsonInt32(*Obj, TEXT("schemaVersion"), SchemaVersion) || SchemaVersion != 2
+		|| !LoadV2PartitionPages(FullPath, MurimDataFiles::ShuangjinBuildings, *Obj, false, TEXT("Links"), LinkRows))
+	{
+		return false;
+	}
+
+	TArray<FMurimAirLinkSpec> Parsed;
+	for (const TSharedPtr<FJsonObject>& Row : LinkRows)
+	{
+		FString Kind;
+		if (!Row.IsValid() || !Row->TryGetStringField(TEXT("kind"), Kind)
+			|| !Kind.Equals(TEXT("air"), ESearchCase::IgnoreCase))
+		{
+			continue;
+		}
+		FMurimAirLinkSpec Spec;
+		if (!ParseV2AirLinkRow(*Row, Spec))
+		{
+			return false;
+		}
+		Parsed.Add(MoveTemp(Spec));
+	}
+
+	Parsed.Sort([](const FMurimAirLinkSpec& A, const FMurimAirLinkSpec& B) { return A.Id < B.Id; });
+	OutAirLinks = MoveTemp(Parsed);
+	return !OutAirLinks.IsEmpty();
+}
+
 bool UMurimConfigFileLoader::LoadShuangjinDoorsConfig(TArray<FMurimDoorInstanceSpec>& OutDoors,
                                                       const FString& OverrideFullPath)
 {

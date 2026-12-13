@@ -108,6 +108,15 @@ public:
 	bool IsTitleScreenMode() const { return bTitleScreenMode; }
 	bool IsCameraSheltered() const { return LastCameraShelterAlpha > 0.25f; }
 	bool IsLowTierIndirectBounceActive() const;
+	/** §2.4: Shuangjin requires a validated complete 4609-entry grid before activation. */
+	bool CanActivateCityShelterGrid() const
+	{
+		return ShelterGrid.IsValidCompleteGrid() && !ShelterRoofBoxArray.IsEmpty();
+	}
+
+#if !UE_BUILD_SHIPPING
+	bool ReloadShelterDataFromPathForTest(const FString& OverrideFullPath);
+#endif
 
 	FOnMurimTimeWeatherChanged& OnTimeWeatherChanged() { return TimeWeatherChangedDelegate; }
 
