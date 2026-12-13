@@ -28,6 +28,13 @@
       "op": "start_session"
     },
     {
+      "op": "ui_set_graphics_preset",
+      "target": "Epic",
+      "upscaler": "TSR",
+      "renderScale": 100.0,
+      "sharpness": 0.35
+    },
+    {
       "op": "force_weather",
       "speed": 0,
       "flag": true
@@ -43,15 +50,15 @@
     },
     {
       "op": "set_camera_pose",
-      "x": -17500.0,
-      "y": -12000.0,
-      "z": 550.0,
-      "yaw": -105.0,
-      "pitch": -8.0
+      "x": -17200.0,
+      "y": -14350.0,
+      "z": 405.0,
+      "yaw": -6.0,
+      "pitch": -1.0
     },
     {
       "op": "wait_frames",
-      "frames": 20
+      "frames": 30
     },
     {
       "op": "assert_state",
@@ -74,15 +81,15 @@
     },
     {
       "op": "set_camera_pose",
-      "x": -17500.0,
-      "y": -12000.0,
-      "z": 550.0,
-      "yaw": -105.0,
-      "pitch": -8.0
+      "x": -17200.0,
+      "y": -14350.0,
+      "z": 405.0,
+      "yaw": -6.0,
+      "pitch": -1.0
     },
     {
       "op": "wait_frames",
-      "frames": 20
+      "frames": 24
     },
     {
       "op": "assert_state",
@@ -105,15 +112,15 @@
     },
     {
       "op": "set_camera_pose",
-      "x": 6890.0,
-      "y": -6450.0,
-      "z": 926.0,
-      "yaw": -33.5,
-      "pitch": 7.3
+      "x": 6980.0,
+      "y": -11800.0,
+      "z": 910.0,
+      "yaw": 76.0,
+      "pitch": 2.5
     },
     {
       "op": "wait_frames",
-      "frames": 20
+      "frames": 24
     },
     {
       "op": "assert_state",
@@ -140,15 +147,15 @@
     },
     {
       "op": "set_camera_pose",
-      "x": 6890.0,
-      "y": -6450.0,
-      "z": 926.0,
-      "yaw": -33.5,
-      "pitch": 7.3
+      "x": 6980.0,
+      "y": -11800.0,
+      "z": 910.0,
+      "yaw": 76.0,
+      "pitch": 2.5
     },
     {
       "op": "wait_frames",
-      "frames": 20
+      "frames": 24
     },
     {
       "op": "capture_screenshot",
@@ -156,15 +163,15 @@
     },
     {
       "op": "set_camera_pose",
-      "x": -6200.0,
-      "y": 19200.0,
-      "z": 2750.0,
-      "yaw": 58.0,
-      "pitch": 22.0
+      "x": -4000.0,
+      "y": 22640.0,
+      "z": 4565.0,
+      "yaw": -148.0,
+      "pitch": -7.5
     },
     {
       "op": "wait_frames",
-      "frames": 20
+      "frames": 24
     },
     {
       "op": "capture_screenshot",
@@ -172,15 +179,15 @@
     },
     {
       "op": "set_camera_pose",
-      "x": -11900.0,
-      "y": -11250.0,
+      "x": -10960.0,
+      "y": -11050.0,
       "z": 365.0,
-      "yaw": 24.0,
-      "pitch": -8.0
+      "yaw": -125.0,
+      "pitch": -14.0
     },
     {
       "op": "wait_frames",
-      "frames": 20
+      "frames": 24
     },
     {
       "op": "capture_screenshot",

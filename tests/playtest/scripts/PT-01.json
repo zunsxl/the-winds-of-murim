@@ -38,7 +38,7 @@
     },
     {
       "op": "wait_frames",
-      "frames": 12
+      "frames": 40
     },
     {
       "op": "capture_screenshot",

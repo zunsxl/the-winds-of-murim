@@ -9,6 +9,8 @@
 #include "Tests/Runtime/MurimTestWorldHelper.h"
 #include "World/MurimDoorActor.h"
 
+#if WITH_DEV_AUTOMATION_TESTS && !UE_BUILD_SHIPPING
+
 namespace
 {
 constexpr EAutomationTestFlags GMurimCameraTestFlags =
@@ -281,3 +283,5 @@ bool FMurimFocusLossAndPauseT04Test::RunTest(const FString& Parameters)
 
 	return !HasAnyErrors();
 }
+
+#endif // WITH_DEV_AUTOMATION_TESTS && !UE_BUILD_SHIPPING

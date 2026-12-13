@@ -28,6 +28,13 @@
       "op": "start_session"
     },
     {
+      "op": "ui_set_graphics_preset",
+      "target": "Epic",
+      "upscaler": "TSR",
+      "renderScale": 100.0,
+      "sharpness": 0.35
+    },
+    {
       "op": "set_camera_pose",
       "x": 9370.0,
       "y": -2800.0,
@@ -61,11 +68,6 @@
       "flag": true
     },
     {
-      "op": "force_weather",
-      "speed": 0,
-      "flag": false
-    },
-    {
       "op": "advance_ticks",
       "ticks": 1200
     },
@@ -74,15 +76,15 @@
     },
     {
       "op": "set_camera_pose",
-      "x": 9440.0,
-      "y": -2960.0,
+      "x": 9950.0,
+      "y": -2800.0,
       "z": 975.0,
-      "yaw": 28.0,
-      "pitch": -14.0
+      "yaw": 172.0,
+      "pitch": -6.0
     },
     {
       "op": "wait_frames",
-      "frames": 24
+      "frames": 30
     },
     {
       "op": "capture_screenshot",
@@ -103,11 +105,6 @@
       "flag": true
     },
     {
-      "op": "force_weather",
-      "speed": 0,
-      "flag": false
-    },
-    {
       "op": "advance_ticks",
       "ticks": 1800
     },
@@ -116,15 +113,15 @@
     },
     {
       "op": "set_camera_pose",
-      "x": 9440.0,
-      "y": -2960.0,
+      "x": 9950.0,
+      "y": -2800.0,
       "z": 975.0,
-      "yaw": 28.0,
-      "pitch": -14.0
+      "yaw": 172.0,
+      "pitch": -6.0
     },
     {
       "op": "wait_frames",
-      "frames": 24
+      "frames": 30
     },
     {
       "op": "capture_screenshot",
