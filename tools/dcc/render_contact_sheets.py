@@ -17,6 +17,11 @@ Outputs strictly to gitignored Saved/Previews/DCC/ (NEVER committed):
   - Saved/Previews/DCC/ART-017-debris-cobbles.png (4 woodland debris/cobble props: -28/-45/-58 deg)
   - Saved/Previews/DCC/ART-018-aquatic.png        (2 aquatic flora props: -28/-45/-58 deg at Z=0)
 
+Shuangjin rig: 1.75 m eye level, three-quarter, rooftop and silhouette, 1024 square sheet.
+  python tools/dcc/render_contact_sheets.py --only ART-020 --cpu
+  python tools/dcc/render_contact_sheets.py --eye-level path.fbx --albedos slot0_D.png slot1_D.png
+Supply albedos in slot order; adjacent _N/_ORM maps are auto-wired.
+
 Run via Python wrapper:
   python tools/dcc/render_contact_sheets.py [--only ART-003,ART-004,...] [--res 1024] [--samples 32] [--cpu]
 """
@@ -53,6 +58,15 @@ TURNTABLE_VIEWS: Tuple[Tuple[str, float, float], ...] = (
     ("45", 45.0, 20.0),
     ("58", 58.0, 75.0),
 )
+
+
+CITY_VIEWS = ('eye', 'three-quarter', 'rooftop', 'silhouette')
+
+
+def _city_options(parser):
+    parser.add_argument('--eye-level', type=Path, help='Inspect a staged FBX at human scale')
+    parser.add_argument('--albedos', type=Path, nargs='+', help='Albedos in material slot order')
+    parser.add_argument('--eye-height', type=float, default=1.75, help='Camera height in metres (1.6 to 2.0)')
 
 
 def _sheet_definitions() -> Dict[str, Tuple[str, str, List[Tuple[str, str]], int]]:
@@ -219,7 +233,14 @@ def _run_wrapper() -> int:
     parser.add_argument('--silhouettes', action='store_true', help='Render and assemble the Phase E neutral sheet')
     parser.add_argument('--compose-silhouettes', action='store_true', help='Assemble existing neutral tiles only')
     parser.add_argument("--out-dir", default="Saved/Previews/DCC", help="Output directory relative to repo root")
+    _city_options(parser)
     args = parser.parse_args()
+    if not 1.6 <= args.eye_height <= 2.0:
+        parser.error('--eye-height must be 1.6 to 2.0 metres')
+    if args.eye_level:
+        if args.only or args.silhouettes or not args.albedos:
+            parser.error('--eye-level needs --albedos and is independent of --only/--silhouettes')
+        args.only = 'EYE'
 
     if args.compose_silhouettes:
         compose_silhouettes(Path(args.out_dir))
@@ -228,6 +249,10 @@ def _run_wrapper() -> int:
         args.only = 'ART-003,ART-005,ART-016'
     sheets = _sheet_definitions()
     only_set = {tok.strip().upper() for tok in args.only.split(",") if tok.strip()}
+    if args.eye_level or 'ART-020' in only_set:
+        stem = args.eye_level.stem if args.eye_level else 'ART-020'
+        tiles = [(view, f'{stem}_{view}.png') for view in CITY_VIEWS]
+        sheets['EYE' if args.eye_level else 'ART-020'] = (f'{stem}-views.png', stem, tiles, 2)
     unknown_sheets = sorted(only_set - set(sheets))
     if unknown_sheets:
         print(
@@ -270,6 +295,12 @@ def _run_wrapper() -> int:
             "--samples",
             str(max(8, args.samples)),
         ]
+        if is_win:
+            built.extend(['-NoProfile', '-NonInteractive'])
+        built.extend(['--eye-height', str(args.eye_height)])
+        if args.eye_level:
+            built.extend(['--eye-level', _to_tool_path(args.eye_level.resolve(), is_win), '--albedos'])
+            built.extend(_to_tool_path(p.resolve(), is_win) for p in args.albedos)
         if only_arg:
             built.extend(["--only", only_arg])
         if args.cpu:
@@ -287,8 +318,8 @@ def _run_wrapper() -> int:
 
     use_parallel = eff_workers > 1 and not args.silhouettes and len(selected_sids) > 1
     print(
-        f"[PREVIEW] Rendering v0.1.3 {args.res}x{args.res} OIDN Cycles contact sheets "
-        f"({args.samples} samples, workers={eff_workers if use_parallel else 1}, pitches -28/-45/-58 deg)..."
+        f"[PREVIEW] Rendering {args.res}x{args.res} OIDN Cycles contact sheets "
+        f"({args.samples} samples, workers={eff_workers if use_parallel else 1})..."
     )
     if use_parallel:
         tile_logs: Dict[str, List[str]] = {}
@@ -316,10 +347,31 @@ def _run_wrapper() -> int:
             fp = raw_dir / fn
             if fp.is_file():
                 with Image.open(fp) as raw_im:
-                    loaded.append((lbl, raw_im.convert("RGB")))
+                    if lbl == 'silhouette':
+                        alpha = raw_im.getchannel('A')
+                        if not alpha.getbbox():
+                            raise ValueError(f'Empty silhouette: {fp}')
+                        image = Image.new('RGB', raw_im.size, '#f3eacb')
+                        image.paste('#152b2d', (0, 0, *raw_im.size), alpha)
+                    else:
+                        image = raw_im.convert('RGB')
+                    loaded.append((lbl, image))
+            elif sid in ('EYE', 'ART-020'):
+                raise FileNotFoundError(fp)
         if not loaded:
             continue
-        if sid == "ART-002":
+        if sid in ('EYE', 'ART-020'):
+            cw = ch = 1024
+            tw = th = 512
+            canvas = Image.new('RGB', (cw, ch))
+            draw = ImageDraw.Draw(canvas)
+            for i, (label, tile) in enumerate(loaded):
+                x, y = (i % 2) * tw, (i // 2) * th
+                canvas.paste(tile.resize((tw, th), Image.Resampling.LANCZOS), (x, y))
+                if label == 'eye':
+                    label += f' {args.eye_height:g} m'
+                draw.text((x + 9, y + 8), label, fill='white', stroke_width=2, stroke_fill='#132826')
+        elif sid == "ART-002":
             # Contracted exact 1024x1024 4-up diagnostic contact sheet (v0.1.5 ARCH-003)
             cw, ch = 1024, 1024
             pad = 8
@@ -384,6 +436,8 @@ def _run_blender() -> int:
     parser.add_argument("--res", type=int, default=1024)
     parser.add_argument("--samples", type=int, default=32)
     parser.add_argument("--cpu", action="store_true")
+    _city_options(parser)
+    parser.add_argument('-NoProfile', '-NonInteractive', action='store_true', help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
 
     direct_blender_cli = not bool(args.tiles_dir)
@@ -836,11 +890,12 @@ def _run_blender() -> int:
         h16_cache: Optional[Tuple[int, List[float]]] = None,
         streambed_mask_path: Optional[Path] = None,
     ) -> bpy.types.Object:
-        vars_cfg = json.loads((repo / "ArtSource/Terrain/HomeValley.vars.json").read_text(encoding="utf-8"))
+        region = 'Shuangjin' if obj_name == 'Shuangjin' else 'HomeValley'
+        vars_cfg = json.loads((repo / f'ArtSource/Terrain/{region}.vars.json').read_text(encoding='utf-8'))
         from build_water_meshes import load_h16_meters
 
         if h16_cache is None:
-            res_h, h_vals = load_h16_meters(repo / "Staging/Terrain/T_HomeValley_H16.png", vars_cfg)
+            res_h, h_vals = load_h16_meters(repo / f'Staging/Terrain/T_{region}_H16.png', vars_cfg)
         else:
             res_h, h_vals = h16_cache
 
@@ -915,10 +970,91 @@ def _run_blender() -> int:
             nt.links.new(img_sb.outputs["Color"], mix_sb.inputs["Factor"])
             nt.links.new(mix_rock.outputs[2], mix_sb.inputs[6])
             nt.links.new(mix_sb.outputs[2], bsdf.inputs["Base Color"])
+        elif region == 'Shuangjin':
+            # False-colour hypsometry for reading the retaining steps against the
+            # foothills, not a substitute for the six runtime ground materials.
+            pos = nt.nodes.new('ShaderNodeNewGeometry')
+            split = nt.nodes.new('ShaderNodeSeparateXYZ')
+            scale = nt.nodes.new('ShaderNodeMapRange')
+            scale.inputs['From Max'].default_value = 48
+            ramp = nt.nodes.new('ShaderNodeValToRGB')
+            stops = ramp.color_ramp.elements
+            stops[0].color = (0.27, 0.19, 0.11, 1)
+            stops[1].color = (0.075, 0.15, 0.08, 1)
+            stops.new(0.12).color = color_rgba
+            stops.new(0.36).color = (0.39, 0.32, 0.16, 1)
+            stops.new(0.52).color = (0.54, 0.46, 0.28, 1)
+            nt.links.new(pos.outputs['Position'], split.inputs[0])
+            nt.links.new(split.outputs['Z'], scale.inputs[0])
+            nt.links.new(scale.outputs[0], ramp.inputs[0])
+            nt.links.new(ramp.outputs[0], bsdf.inputs['Base Color'])
         else:
             bsdf.inputs["Base Color"].default_value = color_rgba
         t_obj.data.materials.append(t_mat)
         return t_obj
+
+    def render_city(obj, stem, terrain=False):
+        scene = bpy.context.scene
+        bpy.context.view_layer.update()
+        corners = [obj.matrix_world @ Vector(p) for p in obj.bound_box]
+        center = sum(corners, Vector()) / 8
+        radius = max((p - center).length for p in corners)
+        ground = bpy.data.objects['PreviewGround']
+        ground.location.z = -0.01
+        ground.scale = (radius / 5,) * 3
+        lens = bpy.data.cameras.new('StreetCam')
+        lens.clip_end = 18000
+        lens.clip_start = 0.02
+        lens.angle = math.radians(65)
+        camera = bpy.data.objects.new('StreetCam', lens)
+        scene.collection.objects.link(camera)
+        scene.camera = camera
+        # Absolute eye height, not an orbit pitch scaled by the model bounds.
+        distance = max(radius * 2.15, 1.9)
+        eye = (center.x + distance * 0.23, center.y - distance, args.eye_height)
+        views = [(eye, center), (center + Vector((1.4, -1.9, 1.1)) * radius, center),
+                 (center + Vector((-0.5, -0.8, 2.4)) * radius, center),
+                 (center + Vector((0, -3, 0)) * radius, center)]
+        if terrain:
+            hit, point, _, _ = obj.ray_cast((-104, -50, 150), (0, 0, -1))
+            if not hit:
+                raise ValueError('Missing ground below the north canal camera')
+            views = [((-104, -50, point.z + args.eye_height), (-36, -65, 4)),
+                     ((-410, 247, 230), (2, 0, 7)), ((87, 51, 54), (184, -21, 14)),
+                     ((-530, 0, 6), (0, 0, 6))]
+        for name, (pos, target) in zip(CITY_VIEWS, views):
+            camera.location = pos
+            camera.rotation_euler = (Vector(target) - camera.location).to_track_quat('-Z', 'Y').to_euler()
+            if name == 'silhouette':
+                lens.type = 'ORTHO'
+                lens.ortho_scale = 1060 if terrain else radius * 2.2
+                ground.hide_render = scene.render.film_transparent = True
+                scene.render.image_settings.color_mode = 'RGBA'
+            scene.render.filepath = str(tiles_dir / f'{stem}_{name}.png')
+            bpy.ops.render.render(write_still=True)
+            print(f'[TILE] {stem}_{name}.png')
+
+    if args.eye_level:
+        reset_render_scene()
+        obj = import_render_mesh(args.eye_level, raw_ue5_space=True)
+        if len(obj.material_slots) != len(args.albedos):
+            raise ValueError('One albedo per material slot required')
+        for slot, path in zip(obj.material_slots, args.albedos):
+            material = build_solid_material(slot.name, *resolve_tex_set(str(path), str(path)))
+            if 'cutout' in slot.name.lower() or path.stem == 'T_Props_StreetDressing_D':
+                nt = material.node_tree
+                nt.links.new(nt.nodes['Image Texture'].outputs['Alpha'], nt.nodes['Principled BSDF'].inputs['Alpha'])
+            slot.material = material
+        render_city(obj, args.eye_level.stem)
+        return 0
+
+    if 'ART-020' in only_set:
+        reset_render_scene(water_ground=True)
+        water = bpy.data.objects['PreviewGround'].data.materials[0].node_tree.nodes['Principled BSDF']
+        water.inputs['Base Color'].default_value = (0.046, 0.22, 0.18, 1)
+        water.inputs['Alpha'].default_value = 1.0
+        obj = build_terrain_mesh_from_h16(2, 'Shuangjin', (0.57, 0.39, 0.21, 1))
+        render_city(obj, 'ART-020', terrain=True)
 
     # 1. ART-001 & ART-008 Horizon Ridge Ring & Ridge Cloud Bank
     if not only_set or "ART-001" in only_set:
