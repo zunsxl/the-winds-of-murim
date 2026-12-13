@@ -36,7 +36,7 @@ Confirm from your assignment:
 
 Work strictly inside **your own git worktree and branch** created from the base commit.
 
-**Read `docs/specs/vX.Y.Z.md` and `docs/specs/vX.Y.Z-technical-spec.md` in full before editing code, data, or tests**—product scope, `AC-XXX`, balance formulas, `ART-XXX` 3-part contracts, all `ARCH-NNN` tickets (to respect file boundaries and downstream `Technical Artist` / `Character Artist` dependencies), execution plan, and test plan. Also read `docs/project-profile.md`, `docs/decisions.md`, `tools/README.md`, and affected code/tests.
+**Read `docs/specs/vX.Y.Z.md` and `docs/specs/vX.Y.Z-technical-spec.md` in full before editing code, data, or tests**—product scope, `AC-XXX`, balance formulas, `ART-XXX` 3-part contracts, all `ARCH-NNN` tickets (to respect file boundaries and downstream `Technical Artist` / `Character Artist` dependencies), execution plan, and test plan. Also read `docs/project-profile.md`, `docs/decisions.md`, `tools/README.md`, and affected code/tests. *(When the Orchestrator supplies a compiled lossless **Ticket Context Packet** under `Saved/Logs/orchestrator/vX.Y.Z/briefs/<TICKET_ID>.md`, read that packet in full alongside `docs/project-profile.md` and affected code/tests instead of re-reading full spec/decision files, consulting the full docs only on demand for cross-section checks.)*
 
 If a prerequisite `ARCH-NNN` ticket is missing from your base commit, implement nothing that depends on it; complete independent work and report the missing dependency.
 

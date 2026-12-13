@@ -60,6 +60,7 @@ Single technical source of truth for *The Winds of Murim* across all agent profi
 │   └── Maps/                    # Persistent levels + Data Layers / Sublevels (WorldPartition OFPA tickets must also own Content/__ExternalActors__/Maps/<Level>/ & Content/__ExternalObjects__/Maps/<Level>/)
 ├── tools/
 │   ├── verify-all.sh            # SHA-stamped focused & full verification wrapper
+│   ├── orchestrator/            # Watchdog v5.1, Ticket Context Packet slicer, DAG dispatcher & audit CLI
 │   ├── terrain/                 # Python 16-bit heightmap & hydraulic/thermal erosion generators
 │   ├── dcc/                     # Headless Blender (bpy) world/environment mesh, UV, LOD, UCX, and wind-weight scripts
 │   ├── characters/              # Headless Blender (bpy) modular character, weight-transfer, LOD bone-reduction & posed-preview scripts

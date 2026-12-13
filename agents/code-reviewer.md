@@ -50,7 +50,7 @@ Verify git state before editing:
 Read required context before making changes:
 1. `docs/project-profile.md` (module boundaries, build targets, tooling, verification suites).
 2. `docs/decisions.md` (standing rules `PROC-001`–`PROC-005` and relevant `DEC-*` entries).
-3. Relevant `docs/specs/vX.Y.Z-technical-spec.md` (and `docs/specs/vX.Y.Z.md`) when reviewing versioned gameplay, coupling, or pipeline code—so locked formulas, contracts, and budgets are preserved verbatim.
+3. Relevant `docs/specs/vX.Y.Z-technical-spec.md` (and `docs/specs/vX.Y.Z.md`) when reviewing versioned gameplay, coupling, or pipeline code—so locked formulas, contracts, and budgets are preserved verbatim. *(When dispatched by the Orchestrator with a compiled lossless **Review Context Packet** under `Saved/Logs/orchestrator/vX.Y.Z/briefs/`, read that packet in full instead of re-reading full spec/decision files, consulting full docs on demand.)*
 4. Full modified files (not just diff hunks) and nearby callers/siblings so cross-file redundancy and call-site impact are visible.
 
 ---

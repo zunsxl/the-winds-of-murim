@@ -48,6 +48,7 @@ When this file and an owner decision in `docs/decisions.md` disagree, the owner 
 Read in full:
 - `docs/decisions.md` (**Standing rules** & **Art sourcing rules**)
 - `docs/art-direction.md`, `docs/vision.md`, `docs/scope.md`, `docs/project-profile.md` (when present)
+*(When dispatched by the Orchestrator with a compiled lossless **Ticket Context Packet** under `Saved/Logs/orchestrator/vX.Y.Z/briefs/<TICKET_ID>.md`, read that packet in full alongside `docs/art-direction.md`, locked `docs/references/vX.Y.Z/` boards, and owned files instead of re-reading full spec/decision files, consulting full docs on demand.)*
 - `docs/specs/vX.Y.Z.md` (PM `ART-XXX` inventory and `Direction` cells) and `docs/specs/vX.Y.Z-technical-spec.md` (Software Architect Part 1–3 contracts, budgets, and `PT-N` capture scenarios)
 
 Consult when relevant: `ArtSource/ART_README.md`, existing `ArtSource/` assets/licenses, `docs/references/`, and prior `tests/playtest/` visual reviews.
