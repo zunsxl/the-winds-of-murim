@@ -9,6 +9,7 @@ from __future__ import annotations
 import gc
 import itertools
 import math
+import os
 import re
 import struct
 import sys
@@ -215,6 +216,9 @@ def import_mesh(name, item, nanite, kind):
     legacy._enforce_lod_build_settings(editor, mesh, True, 1.0 if kind else 0.0)
     settings = editor.get_nanite_settings(mesh)
     settings.enabled = nanite
+    if nanite:
+        # Retain fine roof lips, forged details and the long quay edges through reduction.
+        settings.set_editor_property('max_edge_length_factor', 1.)
     editor.set_nanite_settings(mesh, settings, apply_changes=True)
     profile = 'MurimDoorLeaf' if name.startswith('SM_Door_') else 'BlockAll'
     legacy._configure_collision_profile(mesh, profile if hulls else 'NoCollision')
@@ -236,11 +240,31 @@ def retire_ui():
             (ROOT / 'Content/UI/Textures' / folder / (stem + '.uasset')).unlink(missing_ok=True)
 
 
+def mesh_patch(meshes, names):
+    """MURIM_ONLY_MESHES from a staging diff: never run UI/debris steps for a mesh repair."""
+    willows = [s for s in legacy.build_manifests(False)[1]
+               if Path(s.rel_src).stem in names and Path(s.rel_src).stem in {'SM_Tree_Willow_01', 'SM_Tree_Willow_02'}]
+    city = names.intersection(meshes)
+    if not names or len(city) + len(willows) != len(names):
+        raise ValueError(f'Invalid Shuangjin mesh selection: {names - city}')
+    for name in sorted(city):
+        import_mesh(name, *meshes[name])
+    # Trees retain their original FBX basis, bent split normals, UCP and willow_5lod profile.
+    if willows:
+        errors = legacy.import_meshes(willows, force_reimport=True)
+        if errors:
+            raise RuntimeError(f'Willow import failed: {errors}')
+    ue.log(f'[SJ] Mesh patch complete: {len(city)} city, {len(willows)} willow')
+
+
 def main():
     textures, meshes = manifest()
     ue.SystemLibrary.execute_console_command(None, 'Interchange.FeatureFlags.Import.FBX 0')
     gc.collect()
     ue.SystemLibrary.collect_garbage()
+    if 'MURIM_ONLY_MESHES' in os.environ:
+        mesh_patch(meshes, set(os.environ['MURIM_ONLY_MESHES'].split(',')))
+        return
     for name, spec in sorted(meshes.items(), key=lambda pair: not pair[1][2]):
         import_mesh(name, *spec)
     debris = [replace(s, preserve_custom_collision=True) for s in legacy.build_manifests(False)[1]

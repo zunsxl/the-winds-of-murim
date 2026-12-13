@@ -128,6 +128,22 @@ def weather_function(mpc):
             effective = graph._mul(mf, src, '', exposed, '', -990, -700 + 230*i, True)
             for dst, pin in links:
                 connect(effective, '', dst, pin)
+        nodes = graph._iter_asset_expressions(mf)
+    # A roof footprint stores a single height (the ridge). Low, swept tile
+    # courses are exterior even below it. Never override the two indoor flags.
+    exposed, = [n for n in nodes if isinstance(n, ue.MaterialExpressionCustom)
+                and n.get_editor_property('description') == 'Shuangjin exposure']
+    if not any(isinstance(n, ue.MaterialExpressionScalarParameter) and
+               str(n.get_editor_property('parameter_name')) == 'ExteriorTile' for n in nodes):
+        links = consumers(mf, nodes, exposed)
+        tile = scalar(mf, 'ExteriorTile')
+        dry = {str(n.get_editor_property('parameter_name')): n for n in nodes
+               if isinstance(n, ue.MaterialExpressionScalarParameter)}
+        coverage = graph._shader_math(mf, 'Exposed eave courses', 'FLOAT1',
+            {'Weather': exposed, 'Tile': tile, 'Indoor': dry['ShelteredInterior'], 'Dry': dry['bIsInteriorDry']},
+            'return max(Weather, Tile * (1. - step(.5, max(Indoor,Dry))));', -1250, 970, True)
+        for dst, pin in links:
+            connect(coverage, '', dst, pin)
         mel.update_material_function(mf)
         batch.save(mf)
     return mf
@@ -184,6 +200,56 @@ def riverbed_parameter(m, nodes):
     return True
 
 
+def break_water_repetition(m, nodes):
+    """Warp the inherited paired flow phases together, before normal sampling.
+
+    Keep the flow map, frost, RVT and paused WindTime advection in their own
+    coordinates. Zero gain leaves non-port instances on the original response.
+    """
+    if any(isinstance(n, ue.MaterialExpressionScalarParameter) and
+           str(n.get_editor_property('parameter_name')) == 'HarborShelter' for n in nodes):
+        return False
+    shelter = scalar(m, 'HarborShelter')
+    world = graph._node(m, ue.MaterialExpressionWorldPosition)
+    warp = graph._shader_math(m, 'Cross-current refraction', 'FLOAT2', {'P': world, 'Gain': shelter}, '''
+        float2 p = P.xy * .00037;
+        float2 twist = sin(float2(dot(p,float2(.86,.51)),dot(p,float2(-.62,.78))));
+        return step(.01,Gain)*(.29*twist + .073*sin(p.yx*3.47 + twist));
+    ''', -720, -680)
+    count = 0
+    for sample in nodes:
+        if not isinstance(sample, ue.MaterialExpressionTextureSample):
+            continue
+        inputs = list(mel.get_inputs_for_material_expression(m, sample))
+        if not any(isinstance(n, ue.MaterialExpressionTextureObjectParameter) and
+                   str(n.get_editor_property('parameter_name')) == 'WaterFlowNormal' for n in inputs) and not (
+                isinstance(sample, ue.MaterialExpressionTextureSampleParameter2D) and
+                str(sample.get_editor_property('parameter_name')) == 'WaterRippleNormal'):
+            continue
+        coords = inputs[0]
+        connect(graph._add(m, coords, '', warp), '', sample, 'UVs')
+        count += 1
+    if count != 3:
+        raise RuntimeError(f'Expected two flow phases and one ripple layer, got {count}')
+    normal = mel.get_material_property_input_node(m, mp.MP_NORMAL)
+    # At grazing angles the normal-map mip chain converges to axial bands.
+    # Transfer energy to longer, oblique wind waves before the far bank.
+    filtered = graph._shader_math(m, 'Fetch and distance attenuation', 'FLOAT3',
+        {'Waves': normal, 'Gain': shelter, 'DepthCm': graph._node(m, ue.MaterialExpressionPixelDepth),
+         'P': world, 'TimeWind': graph._mpc_param(m, load(graph.MPC_PATH), 'WindTime')}, '''
+        float fetch = smoothstep(1800., 14500., DepthCm);
+        float2 p = P.xy * .01;
+        float2 chop = sin(float2(dot(p,float2(.58,.37)),dot(p,float2(-.23,.47))) + TimeWind*.53);
+        float2 crest = sin(float2(dot(p,float2(1.96,.41)),dot(p,float2(-1.34,.89)))
+                          + chop.yx*2.6 + TimeWind*float2(1.8,-1.4));
+        float2 swell = float2(.038,.018)*(crest+.45*chop);
+        float2 n = lerp(Waves.xy, swell, .96*fetch)*(1.-Gain);
+        return normalize(float3(lerp(Waves.xy,n,step(.01,Gain)), Waves.z));
+    ''', 1640, -120)
+    output(filtered, mp.MP_NORMAL)
+    return True
+
+
 def water():
     m = load(CORE + 'M_MurimWater')
     changed = riverbed_parameter(m, graph._iter_asset_expressions(m))
@@ -205,7 +271,7 @@ def water():
             connect(new, channel or '', dst, pin)
         mel.delete_material_expression(m, old)
         changed = True
-    if changed:
+    if break_water_repetition(m, graph._iter_asset_expressions(m)) or changed:
         finish(m)
     folder = CITY + 'Water'
     waters = {}
@@ -213,7 +279,11 @@ def water():
     for key in ('Estuary', 'Canal'):
         mi = instance(folder, 'MI_Water_Shuangjin' + key, m,
                       {'FlowMap': load(folder + '/T_Shuangjin_WaterFlowMap')},
-                      colors={'FlowMapBoundsMinMax': ue.LinearColor(-50400., -50400., 50400., 50400.)})
+                      values={'HarborShelter': .6875 if key == 'Canal' else .5,
+                              'WorldFlowScale': 5/8192, 'WorldRippleScale': 15/8192,
+                              'NearRoughness': .125, 'FarDistanceRoughness': .28125},
+                      colors={'FlowMapBoundsMinMax': ue.LinearColor(-50400., -50400., 50400., 50400.),
+                              'WaterScattering': ue.LinearColor(.015625, .046875, .0390625, 1.)})
         mel.set_material_instance_runtime_virtual_texture_parameter_value(mi, 'RiverbedHeight', height)
         if mel.get_material_instance_runtime_virtual_texture_parameter_value(mi, 'RiverbedHeight') != height:
             raise RuntimeError(f'{key}: rejected local riverbed RVT')
@@ -221,6 +291,25 @@ def water():
         batch.save(mi)
         waters[key] = mi
     return waters
+
+
+def stone_weather(m, height, catchment, roof=False):
+    # The registered linear _D.A medians are .48 (clay) and .59 (stone).
+    # Keep relief at mortar lines and wear through ridges instead of erasing
+    # the albedo. The MF applies slope, PuddleNoise and dry-volume gating.
+    weather = graph._shader_math(m, 'Tile beds' if roof else 'Worn tread edges', 'FLOAT2',
+        {'H': height, 'Basin': catchment}, '''
+        float snow = .78 - .22*smoothstep(.39,.65,H);
+        return float2(snow,0.);
+        ''' if roof else '''
+        float snow = .12 + .47 * (1.-smoothstep(.46,.72,H));
+        float bed = smoothstep(.39,.54,H) * (1.-smoothstep(.57,.69,H));
+        return float2(snow, Basin * bed * .54);
+        ''', 100, 560)
+    return dict(snow_scale_node=graph._mask(m, weather, '', r=True),
+                wet_rough_min_node=graph._const(m, .46 if roof else .43),
+                bias_node=graph._const(m, .29 if roof else 0.),
+                puddle_mask_node=graph._mask(m, weather, '', g=True))
 
 
 def build_landscape(mf):
@@ -239,7 +328,7 @@ def build_landscape(mf):
         layer.set_editor_property('blend_type', ue.LandscapeLayerBlendType.LB_HEIGHT_BLEND)
         layer.set_editor_property('preview_weight', float(key == 'CanalFlagstone'))
         layers.append(layer)
-    blends = [graph._node(m, ue.MaterialExpressionLandscapeLayerBlend) for _ in range(3)]
+    blends = [graph._node(m, ue.MaterialExpressionLandscapeLayerBlend) for _ in range(4)]
     for blend in blends:
         blend.set_editor_property('layers', layers)
     for key, tile in LAYERS.items():
@@ -249,9 +338,10 @@ def build_landscape(mf):
             connect(coords, '', sample, 'UVs')
             connect(sample, 'RGB', blend, 'Layer ' + key)
             if suffix == 'D':
+                connect(sample, 'A', blends[3], 'Layer ' + key)
                 for target in blends:
                     connect(sample, 'A', target, 'Height ' + key)
-    base, normal, orm = blends
+    base, normal, orm, relief = blends
     normal = graph._norm(m, normal)
     rough = graph._mask(m, orm, '', g=True)
     rvt = graph._node(m, ue.MaterialExpressionRuntimeVirtualTextureOutput)
@@ -264,7 +354,7 @@ def build_landscape(mf):
                             'return (P.xy + 50450.) / 100900.;', -500, 200)
     connect(uv, '', puddle, 'UVs')
     fn = graph._call_weather_fn(m, mf, base, '', rough, '', normal, '', enable_puddles=True,
-                                puddle_mask_node=graph._mask(m, puddle, 'RGB', r=True))
+                                **stone_weather(m, relief, graph._mask(m, puddle, 'RGB', r=True)))
     weather_outputs(fn)
     output(graph._mask(m, orm, '', r=True), mp.MP_AMBIENT_OCCLUSION)
     return finish(m)
@@ -294,7 +384,7 @@ def emission(m, mpc, family, albedo):
         connect(graph._add(m, phase, '', scalar(m, 'FlickerPhase', 2)), '', sine, '')
         pulse = graph._add(m, graph._const(m, .94), '', graph._mul(m, sine, '', graph._const(m, .06)))
         strength = graph._mul(m, strength, '', pulse)
-    amber = graph._vector_param(m, 'BaseWarmAmber', (4., 1.85, .52, 1.))
+    amber = graph._vector_param(m, 'BaseWarmAmber', (1.85, .78, .205, 1.))
     return graph._mul(m, amber, '', strength)
 
 
@@ -334,10 +424,26 @@ def urban_master(family, mpc, mf, defaults):
     elif family == 'Architecture':
         tint['Cinnabar'] = scalar(m, 'Cinnabar', 1)
         code += 'wood.r *= 1. + .13 * Cinnabar * saturate(8.*(wood.r - wood.g));'
+    elif family == 'CoastalBank':
+        # The horizon and the skyline's new meadow slot are both open sheets,
+        # but the latter also contains closed pavilions. Cull per material.
+        m.set_editor_property('two_sided', True)
+        code += '''
+            float2 p = P.xy * .0012;
+            float grove = .5 + .25*sin(p.x*.47+p.y*.72) + .25*sin(p.y*1.35-p.x*.94);
+            float3 foliage = lerp(float3(.045,.103,.057),float3(.18,.242,.088),grove);
+            wood = lerp(float3(.29,.225,.15),foliage,smoothstep(75.,550.,P.z)) * (.65 + ColorIn.g*2.);
+        '''
+    elif family in ('Fixture', 'LanternEmissive'):
+        tint['Alloy'] = graph._mask(m, orm, 'RGB', b=True)
+        code += 'wood = lerp(wood, max(wood,float3(.31,.165,.064)), Alloy*.78);'
     base = graph._shader_math(m, 'Salt line and finish', 'FLOAT3', tint, code + 'return wood;', 100, -300)
     puddles = family == 'Architecture'
-    fn = graph._call_weather_fn(m, mf, base, '', orm, 'G', normal, 'RGB', enable_puddles=puddles,
-                                puddle_mask_node=graph._mask(m, orm, 'RGB', g=True) if puddles else None)
+    controls = {'snow_scale_node': graph._const(m, .48)}
+    if puddles or family == 'RoofTile':
+        h = graph._mask(m, albedo, 'A', r=True)
+        controls = stone_weather(m, h, graph._const(m, 1.), family == 'RoofTile')
+    fn = graph._call_weather_fn(m, mf, base, '', orm, 'G', normal, 'RGB', enable_puddles=puddles, **controls)
     metal = graph._mask(m, orm, 'RGB', b=True)
     diffuse = graph._mul(m, fn, 'OutBaseColor', graph._one_minus(m, metal))
     dielectric = graph._lerp(m, graph._const3(m, .04, .04, .04), '', graph._const3(m, .02, .02, .02), '',
@@ -368,6 +474,9 @@ def urban_instances(textures, mpc, mf):
                 'Interior_FurnitureWood': 'InteriorProp', 'Interior_TextilesCeramics': 'InteriorProp',
                 'Props_StreetDressing': 'StreetFabric'}
     masters, instances = {}, {}
+    maps = {s: load('/Game/Environment/Assets/Ground/T_Ground_Meadow_' + s) for s, _ in pbr_types()}
+    coast = urban_master('CoastalBank', mpc, mf, maps.values())
+    instances['MI_Ground_Meadow'] = instance(CITY + 'Ground', 'MI_Ground_Meadow', coast, maps)
     for stem, item in textures.items():
         if not stem.endswith('_ORM') or item.art_id == 'ART-020':
             continue
@@ -385,15 +494,19 @@ def urban_instances(textures, mpc, mf):
             if family not in masters:
                 masters[family] = urban_master(family, mpc, mf, maps.values())
             values = {'bIsInteriorDry': float(suffix == '_Interior')}
+            if family == 'RoofTile':
+                values['ExteriorTile'] = 1.
             if key.startswith('Waterfront_'):
                 values['Capillary'] = 1.
             if suffix == '_Moving':
                 values['ClothSway'] = 1.
             if suffix.endswith('_Swing'):
                 values['LanternSwing'] = 1.
-            colors = {'BaseWarmAmber': ue.LinearColor(.72, .32, .10, 1.)} if family == 'WindowGlow' else {}
+            colors = {'BaseWarmAmber': ue.LinearColor(.212, .098, .033, 1.)} if family == 'WindowGlow' else {}
             name = 'MI_' + key + suffix
             instances[name] = instance(folder, name, masters[family], maps, values, colors)
+    soil = {s: load(CITY + 'Ground/T_ShuangjinGround_WharfDirt_' + s) for s, _ in pbr_types()}
+    instances['MI_WharfSoil'] = instance(CITY + 'Ground', 'MI_WharfSoil', masters['Architecture'], soil)
     return instances
 
 
@@ -422,17 +535,33 @@ def validate_bound_mesh(mesh, item, nanite, hulls):
         batch.save(mesh)
     if mesh.get_name() in EDGE_LIMITED:
         settings = editor.get_nanite_settings(mesh)
-        if settings.get_editor_property('max_edge_length_factor') != 1.:
+        if settings.get_editor_property('max_edge_length_factor') < 1.:
             settings.set_editor_property('max_edge_length_factor', 1.)
+            if mesh.get_name() == 'SM_Wharf_TimberPier_01':
+                settings.set_editor_property('fallback_relative_error', 1.)
             editor.set_nanite_settings(mesh, settings, apply_changes=True)
             batch.save(mesh)
     mesh.get_num_vertices(0)  # Block until the post-binding build has completed.
+    if nanite:
+        target = item.model_rule.height_m * 100
+        # Long horizontal beams may extrapolate beyond the original end caps
+        # at coarse reductions. Rebuild with stricter edge costs, never clip
+        # bounds or change the collision. Fail the normal audit if none fit.
+        for factor in (2., 4., 8., 16., .5, .125):
+            z = mesh.get_bounding_box().max.z
+            if abs(z-target) <= target*.1:
+                break
+            settings = editor.get_nanite_settings(mesh)
+            ue.log(f'[SJ] {mesh.get_name()} reduction Z={z:.1f} cm; rebuilding edge factor {factor}')
+            settings.set_editor_property('max_edge_length_factor', factor)
+            editor.set_nanite_settings(mesh, settings, apply_changes=True)
+            mesh.get_num_vertices(0)
+            batch.save(mesh)
     batch.check_mesh(mesh, item, nanite, hulls, editor)
 
 
 def bind_meshes(meshes, instances, waters):
-    instances.update(MI_Ground_Meadow=load('/Game/Environment/Assets/Ground/MI_HorizonRidge'),
-                     MI_Leaf_Bamboo=load('/Game/Environment/Assets/Foliage/MI_Foliage_Bamboo'),
+    instances.update(MI_Leaf_Bamboo=load('/Game/Environment/Assets/Foliage/MI_Foliage_Bamboo'),
                      MI_Rock_Mountain=load('/Game/Environment/Assets/Rocks/MI_Rock_Mountain'))
     interiors = 0
     for name, (item, nanite, kind) in meshes.items():
@@ -468,20 +597,50 @@ def bind_meshes(meshes, instances, waters):
     ue.log(f'[SJ] Bound {len(meshes)} meshes, {interiors} standing dry kits')
 
 
+def winter_canopy(mpc):
+    # Dormant canopy WPO switches off with distance. Also reject masked
+    # fragments on every LOD, preserving evergreen and groundcover controls.
+    m = load(CORE + 'M_MurimFoliage')
+    mask = mel.get_material_property_input_node(m, mp.MP_OPACITY_MASK)
+    if isinstance(mask, ue.MaterialExpressionCustom) and mask.get_editor_property('description') == 'Winter abscission':
+        return
+    params = {str(n.get_editor_property('parameter_name')): n for n in graph._iter_asset_expressions(m)
+              if isinstance(n, ue.MaterialExpressionScalarParameter)}
+    cutoff = graph._shader_math(m, 'Winter abscission', 'FLOAT1', {
+        'Coverage': mask, 'Respond': params['BarenessResponse'], 'Evergreen': params['bEvergreen'],
+        'Drop': graph._mpc_param(m, mpc, 'DeciduousBareness'), 'Season': graph._mpc_param(m, mpc, 'SeasonIndex')},
+        'return (Evergreen < .5 && Respond > .5 && (Season > 2.5 || Drop >= .999)) ? 0. : Coverage;', 980, 680)
+    output(cutoff, mp.MP_OPACITY_MASK)
+    finish(m)
+
+
 def build_vfx(mpc):
     # The particle renderer also clips the final shaded position at eaves. This
     # supplements, but cannot replace, simulation-side ArrayFloat4 kill modules.
     for name in ('M_MurimVfxSprite', 'M_VFX_RainSplashRipple'):
         mat = load('/Game/VFX/' + name)
-        if any(isinstance(n, ue.MaterialExpressionCollectionParameter) and
-               str(n.get_editor_property('parameter_name')) == 'ShelterBoundsMinMax'
-               for n in graph._iter_asset_expressions(mat)):
-            continue
-        old = mel.get_material_property_input_node(mat, mp.MP_OPACITY)
-        channel = mel.get_material_property_input_node_output_name(mat, mp.MP_OPACITY)
-        output(graph._mul(mat, old, channel, exposure(mat, mpc, False)), mp.MP_OPACITY)
+        clips = [n for n in graph._iter_asset_expressions(mat) if isinstance(n, ue.MaterialExpressionCustom)
+                 and n.get_editor_property('description') == 'Shuangjin exposure']
+        if not clips:
+            old = mel.get_material_property_input_node(mat, mp.MP_OPACITY)
+            channel = mel.get_material_property_input_node_output_name(mat, mp.MP_OPACITY)
+            clips = [exposure(mat, mpc, False)]
+            output(graph._mul(mat, old, channel, clips[0]), mp.MP_OPACITY)
+        # Particles, unlike surface weather, have no 20 cm tile allowance.
+        clips[0].set_editor_property('code', '''
+            float roof = dot(DryMask.gb, float2(65280.,255.)) * (6000./65535.);
+            return 1. - step(.5,DryMask.r) * step(P.z,roof+.05);
+        ''')
         finish(mat)
     sprites = {p.stem: load('/Game/VFX/' + p.stem) for p in (ROOT / 'Content/VFX').glob('MI_VFX_*.uasset')}
+    for key, opacity, size in (('Rain', .68, .59), ('Snow', .91, .53),
+                               ('BlossomPetal', 1., 1.18), ('AutumnLeaf', 1., .91)):
+        mi = sprites['MI_VFX_' + key]
+        cfg = dict(graph.VFX_SPRITE_MI_CONFIGS[mi.get_name()], opac=opacity, size_scale=size,
+                   near_start=135., near_end=390.)
+        graph._apply_vfx_sprite_mi_config(mi, cfg)
+        mel.update_material_instance(mi)
+        batch.save(mi)
     graph.build_niagara_systems(sprites)
     flame = material('M_VFX_ShuangjinFlame', '/Game/VFX')
     flame.set_editor_property('blend_mode', ue.BlendMode.BLEND_ADDITIVE)
@@ -491,7 +650,7 @@ def build_vfx(mpc):
     sprite = graph._node(flame, ue.MaterialExpressionParticleSubUV)
     sprite.set_editor_property('texture', load(CITY + 'Lighting/T_VFX_FlameFlipbook_D'))
     light = graph._mpc_param(flame, mpc, 'UrbanLightWeight')
-    output(graph._mul(flame, sprite, 'RGB', graph._const(flame, 4.)), mp.MP_EMISSIVE_COLOR)
+    output(graph._mul(flame, sprite, 'RGB', graph._const(flame, 2.4)), mp.MP_EMISSIVE_COLOR)
     fade = graph._mul(flame, graph._node(flame, ue.MaterialExpressionParticleColor), 'A', light)
     output(graph._mul(flame, sprite, 'A', fade), mp.MP_OPACITY)
     finish(flame)
@@ -507,6 +666,10 @@ def build_vfx(mpc):
 
 def build():
     textures, meshes = batch.manifest()
+    if '-SJWaterOnly' in ue.SystemLibrary.get_command_line():
+        water()
+        graph.audit_material_invariants()
+        return
     if '-SJBindOnly' in ue.SystemLibrary.get_command_line():
         instances = {p.stem: load(CITY + p.parent.name + '/' + p.stem)
                      for p in (ROOT / 'Content/Environment/Shuangjin').rglob('MI_*.uasset')}
@@ -519,6 +682,7 @@ def build():
     build_landscape(mf)
     waters = water()
     instances = urban_instances(textures, mpc, mf)
+    winter_canopy(mpc)
     build_vfx(mpc)
     bind_meshes(meshes, instances, waters)
     graph.audit_material_invariants()
@@ -595,21 +759,19 @@ def preview_scene(actors):
 
 
 def preview_particles(world, actors, name, position):
-    # Run each preview system in isolation: the editor world doesn't tick
-    # between Python calls and the normal world manager batches emitters.
+    # Isolate each system for deterministic warm-up after the registration tick.
     system = load('/Game/VFX/NS_' + name)
     ue.SystemLibrary.execute_console_command(world, 'Editor.AsyncAssetCompilationFinishAll')
     actor = actors.spawn_actor_from_class(ue.NiagaraActor, ue.Vector(*position))
     comp = actor.niagara_component
     comp.set_force_solo(True)
-    comp.set_allow_scalability(False)
+    comp.set_editor_property('allow_scalability', False)
     comp.set_asset(system)
     comp.set_variable_float('User.SpawnRateScale', 1.)
     comp.set_variable_float('User.SimulationSpeed', 1.)
     comp.set_variable_float('User.UrbanLightWeight', float(name.endswith('Flame')))
     comp.activate(True)
-    comp.advance_simulation(90, 1. / 30.)
-    ue.log(f'[SJ] {name} preview active={comp.is_active()} at {actor.get_actor_location()}')
+    ue.log(f'[SJ] Registered preview system {name}')
     return actor
 
 
@@ -629,10 +791,31 @@ def preview_stats():
         graph._log_material_stats(load('/Game/VFX/' + name), name)
 
 
+def run_preview(frames, label):
+    """Advance on distinct editor ticks for Nanite, Niagara and skylight updates."""
+    def advance(_dt):
+        if frames.gi_running:
+            return
+        try:
+            next(frames)
+            return
+        except StopIteration:
+            ue.log(f'[{label}] Preview complete')
+        except Exception:
+            import traceback
+            ue.log_error(traceback.format_exc())
+        ue.unregister_slate_post_tick_callback(handle)
+        ue.EditorPythonScripting.set_keep_python_script_alive(False)
+
+    handle = ue.register_slate_post_tick_callback(advance)
+    ue.EditorPythonScripting.set_keep_python_script_alive(True)
+
+
 def render_swatches():
     preview_stats()
     folder = ROOT / 'Saved/Previews/Materials/Shuangjin'
     folder.mkdir(parents=True, exist_ok=True)
+    (folder / 'complete').unlink(missing_ok=True)
     ue.get_editor_subsystem(ue.LevelEditorSubsystem).load_level('/Engine/Maps/Templates/Template_Default')
     world = ue.get_editor_subsystem(ue.UnrealEditorSubsystem).get_editor_world()
     actors = ue.get_editor_subsystem(ue.EditorActorSubsystem)
@@ -670,21 +853,34 @@ def render_swatches():
         sun.set_light_color(ue.LinearColor(.53, .68, 1., 1.) if label == 'night' else ue.LinearColor(1., .94, .84, 1.))
         sky.recapture_sky()
         particles = [preview_particles(world, actors, *recipe) for recipe in effects.get(label, ())]
+        for _ in range(45):
+            yield
+        for actor in particles:
+            comp = actor.niagara_component
+            comp.activate(True)
+            comp.advance_simulation(90, 1. / 30.)
+            ue.log(f'[SJ] {comp.get_asset().get_name()} preview active={comp.is_active()}')
         for key, (origin, target) in views.items():
             loc = ue.Vector(*origin)
-            camera.set_actor_location_and_rotation(loc, ue.MathLibrary.find_look_at_rotation(loc, ue.Vector(*target)), False, False)
+            rotation = ue.MathLibrary.find_look_at_rotation(loc, ue.Vector(*target))
+            camera.set_actor_location_and_rotation(loc, rotation, False, False)
+            ue.get_editor_subsystem(ue.UnrealEditorSubsystem).set_level_viewport_camera_info(loc, rotation)
+            for _ in range(24):
+                yield
             passes = ('lit', 'basecolor', 'worldnormal', 'roughness') if label == 'rain' else ('lit',)
             for channel in passes:
                 post = gbuffer.get(channel)
                 graph._apply_pp_blendable(cap, post)
-                for _ in range(6):
+                for _ in range(12):
                     cap.capture_scene()
+                    yield
                 filename = f'{key}-{label}-{channel}.png'
                 ue.RenderingLibrary.export_render_target(world, rt, str(folder), filename)
                 graph._apply_pp_blendable(cap, None, post)
                 ue.log(f'[SJ] RHI capture {filename}')
         for actor in particles:
             actors.destroy_actor(actor)
+    (folder / 'complete').write_text('28 RHI tiles', encoding='utf-8')
 
 
 def export_ui():
@@ -804,6 +1000,8 @@ def check_swatches(folder):
 def stitch(previews):
     from PIL import Image, ImageDraw, ImageFont
     directory = previews / 'Materials'
+    if not (directory / 'Shuangjin/complete').is_file():
+        raise ValueError('Incomplete RHI run; inspect the editor log')
     check_swatches(directory / 'Shuangjin')
     font = ImageFont.truetype(str(ROOT / 'Staging/UI/Fonts/MurimBody.ttf'), 24)
     sheet = Image.new('RGB', (4*960, 7*578), '#1E1C1A')
@@ -819,17 +1017,19 @@ def stitch(previews):
     out = ROOT / 'Saved/Previews/Materials'
     out.mkdir(parents=True, exist_ok=True)
     sheet.save(out / 'v020-shuangjin-lookdev-swatches.png')
-    ui_sheet(previews / 'UI')
+    if '--materials-only' not in sys.argv:
+        ui_sheet(previews / 'UI')
 
 
 if __name__ == '__main__':
     if not ue:
-        if len(sys.argv) != 3 or sys.argv[1] != '--stitch':
+        if len(sys.argv) < 3 or sys.argv[1] != '--stitch':
             raise SystemExit('Use --stitch <Saved/Previews> outside UE')
         stitch(Path(sys.argv[2]))
     else:
         if '-SJPreviewOnly' not in ue.SystemLibrary.get_command_line():
             build()
         if '-SJBuildOnly' not in ue.SystemLibrary.get_command_line():
-            export_ui()
-            render_swatches()
+            if '-SJMaterialsOnly' not in ue.SystemLibrary.get_command_line():
+                export_ui()
+            run_preview(render_swatches(), 'SJ')
