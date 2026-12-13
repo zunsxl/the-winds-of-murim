@@ -18,18 +18,52 @@
 
 namespace
 {
+const TCHAR* DayPhaseLabel(EMurimDayPhase Phase)
+{
+	static const TCHAR* PhaseNames[4] = {TEXT("Dawn"), TEXT("Day"), TEXT("Dusk"), TEXT("Night")};
+	return PhaseNames[FMath::Clamp(static_cast<int32>(Phase), 0, 3)];
+}
+
 FString FormatClockDateTime(const FMurimClockModel& Clock)
 {
 	static const TCHAR* SeasonNames[4] = {TEXT("Spring"), TEXT("Summer"), TEXT("Autumn"), TEXT("Winter")};
-	static const TCHAR* PhaseNames[4] = {TEXT("Dawn"), TEXT("Day"), TEXT("Dusk"), TEXT("Night")};
 	const int32 SIdx = FMath::Clamp(static_cast<int32>(Clock.GetSeason()), 0, 3);
-	const int32 PIdx = FMath::Clamp(static_cast<int32>(Clock.GetDayPhase()), 0, 3);
 	const int32 TotalMinutes = FMath::FloorToInt(Clock.GetNormalizedTimeOfDay() * 1440.0 + 1e-4) % 1440;
 	const int32 Hour24 = TotalMinutes / 60;
 	const int32 Minute = TotalMinutes % 60;
 	return FString::Printf(
 	    TEXT("Year %d \u00B7 %s \u00B7 Day %d  \u2014  %02d:%02d (%s)"),
-	    Clock.GetYear(), SeasonNames[SIdx], Clock.GetDayOfSeason(), Hour24, Minute, PhaseNames[PIdx]);
+	    Clock.GetYear(), SeasonNames[SIdx], Clock.GetDayOfSeason(), Hour24, Minute, DayPhaseLabel(Clock.GetDayPhase()));
+}
+
+USizeBox* BuildPassTimeDialBlock(
+    UWidgetTree* Tree, UMurimUIStyleHelper* Helper, const FMurimUIThemeConfig& Theme,
+    TObjectPtr<UImage>& OutDialImage)
+{
+	USizeBox* DialSizer = Tree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("PassTimeDialSizer"));
+	DialSizer->SetWidthOverride(176.0f);
+	DialSizer->SetHeightOverride(176.0f);
+
+	UOverlay* DialOverlay = Tree->ConstructWidget<UOverlay>(UOverlay::StaticClass(), TEXT("PassTimeDialOverlay"));
+	DialSizer->AddChild(DialOverlay);
+
+	OutDialImage = Tree->ConstructWidget<UImage>(UImage::StaticClass(), TEXT("PassTimeDialImage"));
+	if (UOverlaySlot* DialImgSlot = DialOverlay->AddChildToOverlay(OutDialImage))
+	{
+		DialImgSlot->SetHorizontalAlignment(HAlign_Fill);
+		DialImgSlot->SetVerticalAlignment(VAlign_Fill);
+	}
+
+	UTextBlock* DialPhaseText =
+	    Helper->ConstructStyledText(Tree, TEXT("PassTimeDialPhaseLabel"), TEXT("Day"), Theme.BodyHudPt, false);
+	DialPhaseText->SetJustification(ETextJustify::Center);
+	DialPhaseText->SetColorAndOpacity(FSlateColor(Theme.BrightIvoryHighlight));
+	if (UOverlaySlot* PhaseSlot = DialOverlay->AddChildToOverlay(DialPhaseText))
+	{
+		PhaseSlot->SetHorizontalAlignment(HAlign_Center);
+		PhaseSlot->SetVerticalAlignment(VAlign_Center);
+	}
+	return DialSizer;
 }
 } // namespace
 
@@ -48,7 +82,28 @@ void UMurimPassTimeModalWidget::BuildHeaderAndStatusSection(UVerticalBox* Stack,
 	if (UVerticalBoxSlot* HeadSlot = Stack->AddChildToVerticalBox(HeaderText))
 	{
 		HeadSlot->SetHorizontalAlignment(HAlign_Center);
-		HeadSlot->SetPadding(FMargin(0.0f, 0.0f, 0.0f, 8.0f));
+		HeadSlot->SetPadding(FMargin(0.0f, 0.0f, 0.0f, 4.0f));
+	}
+
+	CurrentTimeText = Helper->ConstructStyledText(
+	    WidgetTree, TEXT("PassTimeCurrentText"), TEXT("Year 1 \u00B7 Spring \u00B7 Day 1  \u2014  08:00 (Day)"),
+	    Theme.BodyHudPt);
+	CurrentTimeText->SetJustification(ETextJustify::Center);
+	if (UVerticalBoxSlot* CurSlot = Stack->AddChildToVerticalBox(CurrentTimeText))
+	{
+		CurSlot->SetHorizontalAlignment(HAlign_Center);
+		CurSlot->SetPadding(FMargin(0.0f, 0.0f, 0.0f, 2.0f));
+	}
+
+	PreviewTargetText = Helper->ConstructStyledText(
+	    WidgetTree, TEXT("PassTimePreviewText"), TEXT("Advances to: Year 1 \u00B7 Spring \u00B7 Day 2  \u2014  05:00 (Dawn)"),
+	    Theme.BodySmallPt);
+	PreviewTargetText->SetJustification(ETextJustify::Center);
+	PreviewTargetText->SetColorAndOpacity(FSlateColor(Theme.BronzeGoldHighlight));
+	if (UVerticalBoxSlot* PrevSlot = Stack->AddChildToVerticalBox(PreviewTargetText))
+	{
+		PrevSlot->SetHorizontalAlignment(HAlign_Center);
+		PrevSlot->SetPadding(FMargin(0.0f, 0.0f, 0.0f, 6.0f));
 	}
 
 	UImage* DividerPtr = nullptr;
@@ -57,38 +112,15 @@ void UMurimPassTimeModalWidget::BuildHeaderAndStatusSection(UVerticalBox* Stack,
 	if (UVerticalBoxSlot* DivSlot = Stack->AddChildToVerticalBox(DividerSizer))
 	{
 		DivSlot->SetHorizontalAlignment(HAlign_Center);
-		DivSlot->SetPadding(FMargin(0.0f, 0.0f, 0.0f, 12.0f));
+		DivSlot->SetPadding(FMargin(0.0f, 0.0f, 0.0f, 8.0f));
 	}
 
-	UHorizontalBox* DialStatusRow =
-	    WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("PassTimeDialRow"));
-	PassTimeDialImage = WidgetTree->ConstructWidget<UImage>(UImage::StaticClass(), TEXT("PassTimeDialImage"));
-	if (UHorizontalBoxSlot* DialSlot = DialStatusRow->AddChildToHorizontalBox(PassTimeDialImage))
+	// ART-029 (Owner Pick 8C Bronze Seal): Broad centered four-phase dial above hour selector and 2x3 presets
+	USizeBox* DialSizer = BuildPassTimeDialBlock(WidgetTree, Helper, Theme, PassTimeDialImage);
+	if (UVerticalBoxSlot* DialBoxSlot = Stack->AddChildToVerticalBox(DialSizer))
 	{
-		DialSlot->SetPadding(FMargin(0.0f, 0.0f, 14.0f, 0.0f));
-		DialSlot->SetVerticalAlignment(VAlign_Center);
-	}
-
-	UVerticalBox* StatusCol =
-	    WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("PassTimeStatusCol"));
-	CurrentTimeText = Helper->ConstructStyledText(
-	    WidgetTree, TEXT("PassTimeCurrentText"), TEXT("Year 1 \u00B7 Spring \u00B7 Day 1  \u2014  08:00 (Day)"),
-	    Theme.BodyHudPt);
-	PreviewTargetText = Helper->ConstructStyledText(
-	    WidgetTree, TEXT("PassTimePreviewText"), TEXT("Advances to: Year 1 \u00B7 Spring \u00B7 Day 2  \u2014  05:00 (Dawn)"),
-	    Theme.BodySmallPt);
-	PreviewTargetText->SetColorAndOpacity(FSlateColor(Theme.BronzeGoldHighlight));
-	StatusCol->AddChildToVerticalBox(CurrentTimeText);
-	StatusCol->AddChildToVerticalBox(PreviewTargetText);
-	if (UHorizontalBoxSlot* ColSlot = DialStatusRow->AddChildToHorizontalBox(StatusCol))
-	{
-		ColSlot->SetVerticalAlignment(VAlign_Center);
-		ColSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
-	}
-	if (UVerticalBoxSlot* StatusRowSlot = Stack->AddChildToVerticalBox(DialStatusRow))
-	{
-		StatusRowSlot->SetPadding(FMargin(0.0f, 0.0f, 0.0f, 14.0f));
-		StatusRowSlot->SetHorizontalAlignment(HAlign_Fill);
+		DialBoxSlot->SetHorizontalAlignment(HAlign_Center);
+		DialBoxSlot->SetPadding(FMargin(0.0f, 0.0f, 0.0f, 10.0f));
 	}
 }
 
@@ -124,7 +156,7 @@ void UMurimPassTimeModalWidget::BuildCustomHoursSection(UVerticalBox* Stack, UMu
 	}
 	if (UVerticalBoxSlot* CustomBoxSlot = Stack->AddChildToVerticalBox(CustomRow))
 	{
-		CustomBoxSlot->SetPadding(FMargin(0.0f, 0.0f, 0.0f, 14.0f));
+		CustomBoxSlot->SetPadding(FMargin(0.0f, 0.0f, 0.0f, 10.0f));
 		CustomBoxSlot->SetHorizontalAlignment(HAlign_Center);
 	}
 }
@@ -157,7 +189,7 @@ void UMurimPassTimeModalWidget::BuildPresetsAndFooterSection(UVerticalBox* Stack
 		}
 		if (UVerticalBoxSlot* RowSlot = Stack->AddChildToVerticalBox(Row))
 		{
-			RowSlot->SetPadding(FMargin(0.0f, 0.0f, 0.0f, RowIdx == 0 ? 8.0f : 16.0f));
+			RowSlot->SetPadding(FMargin(0.0f, 0.0f, 0.0f, RowIdx == 0 ? 8.0f : 12.0f));
 			RowSlot->SetHorizontalAlignment(HAlign_Fill);
 		}
 	}
@@ -166,14 +198,19 @@ void UMurimPassTimeModalWidget::BuildPresetsAndFooterSection(UVerticalBox* Stack
 	    WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("PassTimeFooterRow"));
 	ConfirmBtn = Helper->ConstructInkButton(WidgetTree, TEXT("PassTimeConfirmBtn"), TEXT("Confirm"), BodyPt);
 	CancelBtn = Helper->ConstructInkButton(WidgetTree, TEXT("PassTimeCancelBtn"), TEXT("Cancel"), BodyPt);
+	if (UHorizontalBoxSlot* CancSlot = FooterRow->AddChildToHorizontalBox(CancelBtn.OuterFrame))
+	{
+		CancSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+		CancSlot->SetPadding(FMargin(0.0f, 0.0f, 6.0f, 0.0f));
+	}
 	if (UHorizontalBoxSlot* ConfSlot = FooterRow->AddChildToHorizontalBox(ConfirmBtn.OuterFrame))
 	{
-		ConfSlot->SetPadding(FMargin(0.0f, 0.0f, 12.0f, 0.0f));
+		ConfSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+		ConfSlot->SetPadding(FMargin(6.0f, 0.0f, 0.0f, 0.0f));
 	}
-	FooterRow->AddChildToHorizontalBox(CancelBtn.OuterFrame);
 	if (UVerticalBoxSlot* FootSlot = Stack->AddChildToVerticalBox(FooterRow))
 	{
-		FootSlot->SetHorizontalAlignment(HAlign_Right);
+		FootSlot->SetHorizontalAlignment(HAlign_Fill);
 	}
 }
 
@@ -217,7 +254,7 @@ void UMurimPassTimeModalWidget::BuildWidgetTree()
 	}
 
 	ModalFrameBorder = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("PassTimeModalFrame"));
-	ModalFrameBorder->SetPadding(FMargin(32.0f, 26.0f));
+	ModalFrameBorder->SetPadding(FMargin(32.0f, 22.0f));
 	Sizer->AddChild(ModalFrameBorder);
 
 	UVerticalBox* Stack = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("PassTimeStack"));
@@ -247,11 +284,11 @@ void UMurimPassTimeModalWidget::ApplyThemeStyles()
 	}
 	if (PassTimeDialImage)
 	{
-		PassTimeDialImage->SetDesiredSizeOverride(FVector2D(64.0f, 64.0f));
+		PassTimeDialImage->SetDesiredSizeOverride(FVector2D(176.0f, 176.0f));
 		if (Helper->ResolveTexture(Theme.PassTimeDialPath))
 		{
 			PassTimeDialImage->SetBrush(Helper->MakeImageBrush(
-			    Theme.PassTimeDialPath, FVector2D(64.0, 64.0), FLinearColor::White));
+			    Theme.PassTimeDialPath, FVector2D(176.0, 176.0), FLinearColor::White));
 		}
 		else
 		{
@@ -291,6 +328,11 @@ void UMurimPassTimeModalWidget::RefreshFromTimeWeather()
 			if (CurrentTimeText)
 			{
 				CurrentTimeText->SetText(FText::FromString(FormatClockDateTime(TW->GetClockModel())));
+			}
+			if (UTextBlock* DialPhaseText =
+			        WidgetTree ? Cast<UTextBlock>(WidgetTree->FindWidget(TEXT("PassTimeDialPhaseLabel"))) : nullptr)
+			{
+				DialPhaseText->SetText(FText::FromString(DayPhaseLabel(TW->GetClockModel().GetDayPhase())));
 			}
 		}
 	}

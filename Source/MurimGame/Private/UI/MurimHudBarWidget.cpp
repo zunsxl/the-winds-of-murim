@@ -11,6 +11,8 @@
 #include "Components/OverlaySlot.h"
 #include "Components/SizeBox.h"
 #include "Components/TextBlock.h"
+#include "Components/VerticalBox.h"
+#include "Components/VerticalBoxSlot.h"
 #include "Core/MurimTimeWeatherSubsystem.h"
 #include "Engine/World.h"
 
@@ -75,6 +77,51 @@ FString WeatherDisplayName(EMurimWeatherState Weather)
 		return TEXT("Clear");
 	}
 }
+struct FHudLabelsWidgets
+{
+	TObjectPtr<UImage> SeasonIcon;
+	TObjectPtr<UTextBlock> CalendarText;
+	TObjectPtr<UImage> WeatherIcon;
+	TObjectPtr<UTextBlock> DayPhaseLabel;
+	TObjectPtr<UTextBlock> WeatherLabel;
+};
+
+UVerticalBox* BuildHudLabelsColumn(
+    UWidgetTree* Tree, UMurimUIStyleHelper* Helper, int32 BodyPt, FHudLabelsWidgets& OutWidgets)
+{
+	UVerticalBox* LabelsCol =
+	    Tree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("HudLabelsCol"));
+
+	UHorizontalBox* CalendarRow =
+	    Tree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("HudCalendarRow"));
+	OutWidgets.SeasonIcon = Tree->ConstructWidget<UImage>(UImage::StaticClass(), TEXT("HudSeasonIcon"));
+	AddBadgeItem(CalendarRow, OutWidgets.SeasonIcon, FMargin(0.0f, 0.0f, 8.0f, 0.0f));
+	OutWidgets.CalendarText = Helper->ConstructStyledText(
+	    Tree, TEXT("HudCalendarText"), TEXT("Year 1 \u00B7 Spring \u00B7 Day 1"), BodyPt);
+	AddBadgeItem(CalendarRow, OutWidgets.CalendarText, FMargin(0.0f));
+	if (UVerticalBoxSlot* CalRowSlot = LabelsCol->AddChildToVerticalBox(CalendarRow))
+	{
+		CalRowSlot->SetHorizontalAlignment(HAlign_Left);
+		CalRowSlot->SetPadding(FMargin(0.0f, 0.0f, 0.0f, 4.0f));
+	}
+
+	UHorizontalBox* StatusRow =
+	    Tree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("HudStatusRow"));
+	OutWidgets.WeatherIcon = Tree->ConstructWidget<UImage>(UImage::StaticClass(), TEXT("HudWeatherIcon"));
+	AddBadgeItem(StatusRow, OutWidgets.WeatherIcon, FMargin(0.0f, 0.0f, 8.0f, 0.0f));
+	OutWidgets.DayPhaseLabel = Helper->ConstructStyledText(Tree, TEXT("HudDayPhaseLabel"), TEXT("Day"), BodyPt);
+	AddBadgeItem(StatusRow, OutWidgets.DayPhaseLabel, FMargin(0.0f));
+	UTextBlock* PhaseWeatherSep =
+	    Helper->ConstructStyledText(Tree, TEXT("HudPhaseWeatherSep"), TEXT(" \u00B7 "), BodyPt);
+	AddBadgeItem(StatusRow, PhaseWeatherSep, FMargin(0.0f));
+	OutWidgets.WeatherLabel = Helper->ConstructStyledText(Tree, TEXT("HudWeatherLabel"), TEXT("Clear"), BodyPt);
+	AddBadgeItem(StatusRow, OutWidgets.WeatherLabel, FMargin(0.0f));
+	if (UVerticalBoxSlot* StatusRowSlot = LabelsCol->AddChildToVerticalBox(StatusRow))
+	{
+		StatusRowSlot->SetHorizontalAlignment(HAlign_Left);
+	}
+	return LabelsCol;
+}
 } // namespace
 
 UMurimHudBarWidget::UMurimHudBarWidget(const FObjectInitializer& ObjectInitializer) : Super(ObjectInitializer)
@@ -91,13 +138,14 @@ void UMurimHudBarWidget::BuildWidgetTree()
 	    WidgetTree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass(), TEXT("HudBarRootCanvas"));
 	WidgetTree->RootWidget = RootCanvas;
 
+	// ART-012 (Owner Pick 8C Bronze Seal): Lower-left compact dark lacquer badge
 	HudBarBorder = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("HudBarFrame"));
-	HudBarBorder->SetPadding(FMargin(18.0f, 8.0f, 18.0f, 8.0f));
+	HudBarBorder->SetPadding(FMargin(18.0f, 12.0f, 22.0f, 12.0f));
 	HudBarBorder->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
 	if (UCanvasPanelSlot* BarSlot = RootCanvas->AddChildToCanvas(HudBarBorder))
 	{
-		BarSlot->SetAnchors(FAnchors(0.015f, 0.015f, 0.015f, 0.015f));
-		BarSlot->SetAlignment(FVector2D(0.0f, 0.0f));
+		BarSlot->SetAnchors(FAnchors(0.015f, 0.985f, 0.015f, 0.985f));
+		BarSlot->SetAlignment(FVector2D(0.0f, 1.0f));
 		BarSlot->SetAutoSize(true);
 	}
 
@@ -105,31 +153,27 @@ void UMurimHudBarWidget::BuildWidgetTree()
 	    WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("HudBarRow"));
 	HudBarBorder->SetContent(BarRow);
 
-	SeasonIconImage = WidgetTree->ConstructWidget<UImage>(UImage::StaticClass(), TEXT("HudSeasonIcon"));
-	AddBadgeItem(BarRow, SeasonIconImage, FMargin(0.0f, 0.0f, 6.0f, 0.0f));
-
-	CalendarText = Helper->ConstructStyledText(WidgetTree, TEXT("HudCalendarText"),
-	                                           TEXT("Year 1 \u00B7 Spring \u00B7 Day 1"), BodyPt);
-	AddBadgeItem(BarRow, CalendarText, FMargin(0.0f, 0.0f, 10.0f, 0.0f));
-
+	// Left: Sun/Moon phase dial spanning the two label rows
 	DialSizer = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("HudDialSizer"));
-	DialSizer->SetWidthOverride(44.0f);
-	DialSizer->SetHeightOverride(44.0f);
+	DialSizer->SetWidthOverride(64.0f);
+	DialSizer->SetHeightOverride(64.0f);
 	UOverlay* DialOverlay = WidgetTree->ConstructWidget<UOverlay>(UOverlay::StaticClass(), TEXT("HudDialOverlay"));
 	DialSizer->AddChild(DialOverlay);
 	SunMoonDialBgImage = WidgetTree->ConstructWidget<UImage>(UImage::StaticClass(), TEXT("HudDialBg"));
 	SunMoonDialNeedleImage = WidgetTree->ConstructWidget<UImage>(UImage::StaticClass(), TEXT("HudDialNeedle"));
 	DialOverlay->AddChildToOverlay(SunMoonDialBgImage);
 	DialOverlay->AddChildToOverlay(SunMoonDialNeedleImage);
-	AddBadgeItem(BarRow, DialSizer, FMargin(0.0f, 0.0f, 6.0f, 0.0f));
+	AddBadgeItem(BarRow, DialSizer, FMargin(0.0f, 0.0f, 14.0f, 0.0f));
 
-	DayPhaseLabelText = Helper->ConstructStyledText(WidgetTree, TEXT("HudDayPhaseLabel"), TEXT("Day"), BodyPt);
-	AddBadgeItem(BarRow, DayPhaseLabelText, FMargin(0.0f, 0.0f, 10.0f, 0.0f));
-
-	WeatherIconImage = WidgetTree->ConstructWidget<UImage>(UImage::StaticClass(), TEXT("HudWeatherIcon"));
-	AddBadgeItem(BarRow, WeatherIconImage, FMargin(0.0f, 0.0f, 4.0f, 0.0f));
-	WeatherLabelText = Helper->ConstructStyledText(WidgetTree, TEXT("HudWeatherLabel"), TEXT("Clear"), BodyPt);
-	AddBadgeItem(BarRow, WeatherLabelText, FMargin(0.0f, 0.0f, 2.0f, 0.0f));
+	// Right: Two rows of ivory labels and icons (Row 1: Season + Calendar; Row 2: Weather + Phase · Weather)
+	FHudLabelsWidgets LabelRefs;
+	UVerticalBox* LabelsCol = BuildHudLabelsColumn(WidgetTree, Helper, BodyPt, LabelRefs);
+	SeasonIconImage = LabelRefs.SeasonIcon;
+	CalendarText = LabelRefs.CalendarText;
+	WeatherIconImage = LabelRefs.WeatherIcon;
+	DayPhaseLabelText = LabelRefs.DayPhaseLabel;
+	WeatherLabelText = LabelRefs.WeatherLabel;
+	AddBadgeItem(BarRow, LabelsCol, FMargin(0.0f));
 }
 
 void UMurimHudBarWidget::ApplyThemeStyles()
@@ -144,12 +188,12 @@ void UMurimHudBarWidget::ApplyThemeStyles()
 	if (SunMoonDialBgImage)
 	{
 		SunMoonDialBgImage->SetBrush(
-		    Helper->MakeImageBrush(Theme.SunMoonDialBgPath, FVector2D(44.0, 44.0), FLinearColor::White));
+		    Helper->MakeImageBrush(Theme.SunMoonDialBgPath, FVector2D(64.0, 64.0), FLinearColor::White));
 	}
 	if (SunMoonDialNeedleImage)
 	{
 		SunMoonDialNeedleImage->SetBrush(
-		    Helper->MakeImageBrush(Theme.SunMoonDialNeedlePath, FVector2D(44.0, 44.0), FLinearColor::White));
+		    Helper->MakeImageBrush(Theme.SunMoonDialNeedlePath, FVector2D(64.0, 64.0), FLinearColor::White));
 		SunMoonDialNeedleImage->SetRenderTransformPivot(Theme.SunMoonDialPivot);
 	}
 	RefreshFromTimeWeather();
@@ -216,7 +260,7 @@ void UMurimHudBarWidget::ApplySeasonDisplay(EMurimSeason Season, UMurimUIStyleHe
 	if (SeasonIconImage)
 	{
 		SeasonIconImage->SetBrush(
-		    Helper->MakeImageBrush(CurrentSeasonIconPath, FVector2D(28.0, 28.0), FLinearColor::White));
+		    Helper->MakeImageBrush(CurrentSeasonIconPath, FVector2D(22.0, 22.0), FLinearColor::White));
 	}
 }
 
@@ -242,7 +286,7 @@ void UMurimHudBarWidget::ApplyWeatherDisplay(EMurimWeatherState Weather, UMurimU
 	if (WeatherIconImage)
 	{
 		WeatherIconImage->SetBrush(
-		    Helper->MakeImageBrush(CurrentWeatherIconPath, FVector2D(28.0, 28.0), FLinearColor::White));
+		    Helper->MakeImageBrush(CurrentWeatherIconPath, FVector2D(22.0, 22.0), FLinearColor::White));
 	}
 	if (WeatherLabelText)
 	{

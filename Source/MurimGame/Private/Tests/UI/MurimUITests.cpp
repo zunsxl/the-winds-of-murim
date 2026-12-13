@@ -4,10 +4,13 @@
 #include "Camera/MurimPlayerController.h"
 #include "Components/Border.h"
 #include "Components/Button.h"
+#include "Components/CanvasPanelSlot.h"
 #include "Components/ComboBoxString.h"
+#include "Components/Image.h"
 #include "Components/ScrollBox.h"
 #include "Components/SizeBox.h"
 #include "Components/TextBlock.h"
+#include "Components/VerticalBoxSlot.h"
 #include "Core/MurimConfigFileLoader.h"
 #include "Core/MurimConstants.h"
 #include "Core/MurimGameMode.h"
@@ -365,6 +368,24 @@ bool FMurimHudBarBindingT07Test::RunTest(const FString& Parameters)
 	         FMath::IsNearlyEqual(Hud->GetSunMoonDialAngleDeg(), 120.0f, 0.5f));
 	TestFalse(TEXT("T-ENG-07 Retired speed/pause/menu buttons removed from HudBarWidget"), Hud->HasAnyInteractiveButtons());
 	TestFalse(TEXT("T-ENG-07 Duplicate SeasonLabelText removed"), Hud->HasDuplicateSeasonLabelWidget());
+	TestTrue(TEXT("T-ENG-07 Dial sized for two-row badge (>= 60x60 px)"),
+	         Hud->GetDialSizePx().X >= 60.0 && Hud->GetDialSizePx().Y >= 60.0);
+	if (const UWidget* HudFrame = Hud->WidgetTree ? Hud->WidgetTree->FindWidget(TEXT("HudBarFrame")) : nullptr)
+	{
+		const UCanvasPanelSlot* BarSlot = Cast<UCanvasPanelSlot>(HudFrame->Slot);
+		TestNotNull(TEXT("T-ENG-07 HudBarFrame lives in CanvasPanelSlot"), BarSlot);
+		if (BarSlot)
+		{
+			const FAnchors Anchors = BarSlot->GetAnchors();
+			const FVector2D Align = BarSlot->GetAlignment();
+			TestTrue(TEXT("T-ENG-07 ART-012 8C anchored at lower-left"),
+			         Anchors.Minimum.X <= 0.05f && Anchors.Minimum.Y >= 0.90f && Align.X <= 0.1f && Align.Y >= 0.95f);
+		}
+		TestNotNull(TEXT("T-ENG-07 ART-012 8C two-row calendar row present"),
+		            Hud->WidgetTree->FindWidget(TEXT("HudCalendarRow")));
+		TestNotNull(TEXT("T-ENG-07 ART-012 8C two-row status row present"),
+		            Hud->WidgetTree->FindWidget(TEXT("HudStatusRow")));
+	}
 
 #if !UE_BUILD_SHIPPING
 	const EMurimSeason Seasons[] = {EMurimSeason::Spring, EMurimSeason::Summer, EMurimSeason::Autumn, EMurimSeason::Winter};
@@ -605,10 +626,29 @@ bool FMurimSettingsPassTimeAndStatesT11Test::RunTest(const FString& Parameters)
 	          static_cast<uint8>(Setup.GM->GetSessionState()),
 	          static_cast<uint8>(EMurimGameSessionState::TitleScreen));
 
-	// 2. Pass Time Modal + 0.50s ink fade
+	// 2. Pass Time Modal + 0.50s ink fade + ART-029 8C centered broad phase ring
 	Setup.GM->StartNewSession();
 	const int32 StartTick = Setup.TW->GetTickInDay();
 	Setup.GM->OpenPassTimeModal();
+	if (const USizeBox* PassDialSizer =
+	        PassTime->WidgetTree ? Cast<USizeBox>(PassTime->WidgetTree->FindWidget(TEXT("PassTimeDialSizer"))) : nullptr)
+	{
+		TestTrue(TEXT("T-ENG-11 ART-029 8C broad PassTimeDial >= 160 px"),
+		         PassDialSizer->GetWidthOverride() >= 160.0f && PassDialSizer->GetHeightOverride() >= 160.0f);
+		const UVerticalBoxSlot* DialVSlot = Cast<UVerticalBoxSlot>(PassDialSizer->Slot);
+		TestTrue(TEXT("T-ENG-11 ART-029 8C PassTimeDial centered above hour selector"),
+		         DialVSlot && DialVSlot->GetHorizontalAlignment() == HAlign_Center);
+	}
+	else
+	{
+		AddError(TEXT("T-ENG-11 Missing PassTimeDialSizer in PassTimeModalWidget"));
+	}
+	if (const UTextBlock* DialPhaseTxt =
+	        PassTime->WidgetTree ? Cast<UTextBlock>(PassTime->WidgetTree->FindWidget(TEXT("PassTimeDialPhaseLabel"))) : nullptr)
+	{
+		TestEqual(TEXT("T-ENG-11 PassTimeDialPhaseLabel shows Day at 08:00"),
+		          DialPhaseTxt->GetText().ToString(), FString(TEXT("Day")));
+	}
 	PassTime->SelectCustomHours(26); // Clamps cleanly to 24
 	TestEqual(TEXT("T-ENG-11 Custom hours clamp <= 24"), PassTime->GetSelectedCustomHours(), 24);
 	PassTime->SelectPreset(EMurimPassTimePreset::NextDusk);
