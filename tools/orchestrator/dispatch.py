@@ -534,6 +534,7 @@ def _resolve_launch_context(args: argparse.Namespace, repo_root: Path) -> Launch
         cli_model=args.model,
         cli_thinking=args.thinking,
         run_overrides=run_overrides,
+        force_cli=bool(getattr(args, "force_cli_model", False)),
     )
     profile_name = args.profile or ("READ_ONLY_REVIEW" if role.read_only else "HEADLESS_FAST")
     lfs_mode = decide_lfs_mode(args.lfs_mode, role.role_key, profile_name, owns + shared)
@@ -811,6 +812,7 @@ def _add_launch_parser(sub: argparse._SubParsersAction[argparse.ArgumentParser])
     p.add_argument("--provider", default=None)
     p.add_argument("--model", default=None)
     p.add_argument("--thinking", default=None)
+    p.add_argument("--force-cli-model", action="store_true", help="Let CLI --provider/--model/--thinking supersede run-overrides.json")
     p.add_argument("--lfs-mode", choices=("auto", "full", "selective"), default="auto")
     p.add_argument("--owns", nargs="*", default=None)
     p.add_argument("--shared-edits", nargs="*", default=None)

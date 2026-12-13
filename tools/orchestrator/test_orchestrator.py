@@ -337,9 +337,16 @@ class TestPipelineAndSpecModelOverrides(unittest.TestCase):
                 orch_common.resolve_role_routing("implementer", run_overrides=loaded),
                 ("antigravity", "claude-opus-5-5", "medium"),
             )
-            # Explicit CLI flag supersedes run-overrides.json
+            # Default precedence: run-overrides.json (UI/Spec) beats default CLI flags
             self.assertEqual(
                 orch_common.resolve_role_routing("implementer", cli_model="gemini-4-hydrogen", run_overrides=loaded),
+                ("antigravity", "claude-opus-5-5", "medium"),
+            )
+            # Explicit force_cli=True supersedes run-overrides.json
+            self.assertEqual(
+                orch_common.resolve_role_routing(
+                    "implementer", cli_model="gemini-4-hydrogen", run_overrides=loaded, force_cli=True
+                ),
                 ("antigravity", "gemini-4-hydrogen", "medium"),
             )
 

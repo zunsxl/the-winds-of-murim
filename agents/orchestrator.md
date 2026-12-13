@@ -114,7 +114,7 @@ Dispatch every ticket or review via `tools/orchestrator/dispatch.py launch` from
 | **Art Reviewer** *(Mandatory cold gate for `Tier 2: Production`, `PROC-004`)* | `agents/art-reviewer.md` | **Neon High** *(owner-overridable)* | `antigravity` / `gemini-4-neon` / `high` *(read-only `plan`)* | `gemini-4-neon-high` | Cold, independent, read-only likeness, framing & provenance (`ART-RULE-001`–`004`) scoring of all `PT-N` captures before baseline lock |
 | **Code Reviewer** *(Post-impl single pass)* | `agents/code-reviewer.md` | **Gemini 4 Neon High** | `antigravity` / `gemini-4-neon` / `high` | `gemini-4-neon-high` | Independent single-pass engineering review (`Source/`, `tools/`, `quality-gates/`, `tests/`, `Content/Data/*.json`) and direct remediation of findings |
 
-Owner model/thinking overrides in chat or `docs/decisions.md` always supersede the defaults above. Never substitute a weaker model or lower thinking level silently.
+Owner model/thinking overrides in chat, `Saved/Logs/orchestrator/vX.Y.Z/run-overrides.json` (set by Agent Workflow Monitor or `docs/specs/vX.Y.Z.md`), or `docs/decisions.md` always supersede the defaults above—omit `--provider`/`--model`/`--thinking` on `dispatch.py launch` so `run-overrides.json` applies automatically. Never substitute a weaker model or lower thinking level silently.
 
 ### Lossless Ticket Context Packets (`tools/orchestrator/build_ticket_brief.py`)
 

@@ -260,14 +260,25 @@ def resolve_role_routing(
     cli_model: str | None = None,
     cli_thinking: str | None = None,
     run_overrides: dict[str, dict[str, str]] | None = None,
+    force_cli: bool = False,
 ) -> tuple[str, str, str]:
-    """Resolve effective (provider, model, thinking) with precedence: CLI > run_overrides > ROLE_ROUTES."""
+    """Resolve effective (provider, model, thinking).
+
+    Default precedence: run_overrides (UI/Spec) > CLI > ROLE_ROUTES so Orchestrator default CLI
+    flags cannot accidentally clobber owner selections in `run-overrides.json`. Pass
+    `force_cli=True` to explicitly supersede `run-overrides.json`.
+    """
     role = ROLE_ROUTES[role_key]
     ov = (run_overrides or {}).get(role_key, {})
-    provider = cli_provider or ov.get("provider") or role.pi_provider
     default_model = role.agy_model if runtime == "agy" else role.pi_model
-    model = cli_model or ov.get("model") or default_model
-    thinking = cli_thinking or ov.get("thinking") or role.pi_thinking
+    if force_cli:
+        provider = cli_provider or ov.get("provider") or role.pi_provider
+        model = cli_model or ov.get("model") or default_model
+        thinking = cli_thinking or ov.get("thinking") or role.pi_thinking
+    else:
+        provider = ov.get("provider") or cli_provider or role.pi_provider
+        model = ov.get("model") or cli_model or default_model
+        thinking = ov.get("thinking") or cli_thinking or role.pi_thinking
     return provider, model, thinking
 
 BINARY_LFS_EXTENSIONS: tuple[str, ...] = (
