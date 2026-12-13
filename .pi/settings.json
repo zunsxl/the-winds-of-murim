@@ -10,7 +10,8 @@
     "./packages/antigravity-permissions",
     "npm:pi-antigravity",
     "npm:pi-sub-agent",
-    "npm:openwiki"
+    "npm:openwiki",
+    "npm:pi-compact-display"
   ],
   "extensionChangelogVersions": {
     "{\"source\":\"npm:pi-sub-agent\",\"scope\":\"user\"}": "0.2.0"

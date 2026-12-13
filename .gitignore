@@ -12,3 +12,4 @@ DerivedDataCache/
 !.pi/settings.json
 !.pi/packages/
 !.pi/profiles/
+!.pi/extensions/
