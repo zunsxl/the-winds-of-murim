@@ -65,6 +65,7 @@ Suites:
   engine    Run UE5 Automation / Functional tests (T-ENG-*) via UnrealEditor-Cmd
   art       Run staging art lint (LINT-ART-*) and art-quality gate
   playtest  Run packaged Test-build scripted playtests (PT-*)
+  perf      Run standalone performance & tech-debt profiling harness (PROC-006)
   all       Run all verification suites sequentially
 
 Options:
@@ -405,6 +406,23 @@ run_playtest_suite() {
   fi
 }
 
+run_perf_suite() {
+  echo ""
+  echo "--- [perf] Standalone Performance & Tech-Debt Profiling Suite (PROC-006) ---"
+  "${PYTHON_BIN}" -m unittest discover -s "${REPO_ROOT}/tools/perf" -p "test_*.py" -v
+  local perf_args=(--markdown)
+  if [[ -n "${SPEC_PATH}" ]]; then
+    perf_args+=(--spec "${SPEC_PATH}")
+  fi
+  if [[ -n "${BASE_REF}" ]]; then
+    perf_args+=(--base "${BASE_REF}" --head "${HEAD_REF}")
+  fi
+  if [[ -n "${FILTER}" ]]; then
+    perf_args+=(--filter "${FILTER}")
+  fi
+  "${PYTHON_BIN}" "${REPO_ROOT}/tools/perf/run_perf_profile.py" "${perf_args[@]}"
+}
+
 run_build_suite() {
   echo ""
   echo "--- [build] Stage & Verify Release Notices (C-P0-3 / T-TOOL-06) ---"
@@ -447,6 +465,9 @@ case "${SUITE}" in
   playtest)
     run_playtest_suite
     ;;
+  perf)
+    run_perf_suite
+    ;;
   build)
     run_build_suite
     ;;
@@ -458,7 +479,7 @@ case "${SUITE}" in
     run_playtest_suite
     ;;
   *)
-    echo "ERROR: Unknown suite '${SUITE}'. Expected: gates, core, engine, art, playtest, build, all." >&2
+    echo "ERROR: Unknown suite '${SUITE}'. Expected: gates, core, engine, art, playtest, perf, build, all." >&2
     exit 2
     ;;
 esac
