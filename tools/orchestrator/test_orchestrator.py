@@ -742,6 +742,12 @@ class TestPipelineAndSpecModelOverrides(unittest.TestCase):
                 mock.patch.object(orch_pipeline, "_run_stage_agent", side_effect=fake_run_stage_agent),
                 mock.patch.object(orch_pipeline, "verify_pm_handoff", return_value=(True, "quality gates PASS")) as mock_pm_gate,
                 mock.patch.object(orch_pipeline, "verify_architect_handoff", return_value=(True, "arch gates PASS")),
+                mock.patch.object(orch_pipeline, "_sync_spec_worktree_to_pr", return_value=(True, "Synced")) as mock_sync_pr,
+                mock.patch.object(
+                    orch_pipeline,
+                    "load_stage_auto_start",
+                    return_value={"PRODUCT-MANAGER": True, "SOFTWARE-ARCHITECT": True, "ORCHESTRATOR": True},
+                ),
             ):
                 rc = orch_pipeline.cmd_stage_start(args)
 
@@ -777,6 +783,8 @@ class TestPipelineAndSpecModelOverrides(unittest.TestCase):
             self.assertIn("Clarify ARCH-002 file ownership boundary", str(arch_triage_call["prompt_text"]))
             self.assertIn("triage & implement findings", str(arch_triage_call["prompt_text"]).lower())
             mock_pm_gate.assert_called_once_with(repo, "v0.9.5")
+            # PR sync must run after PM updates, after SA draft, and after SA cold-review triage/gates
+            self.assertEqual(mock_sync_pr.call_count, 3)
 
     def test_stage_stop_product_manager_also_stops_active_cold_review(self) -> None:
         """Stopping PRODUCT-MANAGER cleanly stops an in-flight PM-COLD-REVIEW too."""
@@ -903,6 +911,130 @@ class TestPipelineAndSpecModelOverrides(unittest.TestCase):
                     run_overrides={"implementer": {"provider": "antigravity", "model": "gemini-4-neon", "thinking": "high"}},
                 )
                 self.assertEqual((p, m, t), ("antigravity", "gemini-4-neon", "high"))
+
+    def test_stage_auto_start_gates_handoffs_when_disabled(self) -> None:
+        """When SA or Orchestrator Auto-Start is disabled, pipeline.py stops cleanly after upstream handoff."""
+        with tempfile.TemporaryDirectory() as td:
+            repo = Path(td)
+            (repo / "docs" / "specs").mkdir(parents=True)
+            (repo / "agents").mkdir(parents=True)
+            (repo / "docs" / "specs" / "v0.9.8.md").write_text("# v0.9.8\n", encoding="utf-8")
+            (repo / "agents" / "product-manager.md").write_text("# PM\n", encoding="utf-8")
+            (repo / "agents" / "software-architect.md").write_text("# SA\n", encoding="utf-8")
+            (repo / "agents" / "orchestrator.md").write_text("# Orch\n", encoding="utf-8")
+            ver_dir = repo / "Saved" / "Logs" / "orchestrator" / "v0.9.8"
+            ver_dir.mkdir(parents=True)
+
+            auto_file = repo / "auto-start.json"
+            auto_file.write_text(
+                json.dumps({"stages": {"PRODUCT-MANAGER": False, "SOFTWARE-ARCHITECT": False, "ORCHESTRATOR": False}}),
+                encoding="utf-8",
+            )
+
+            calls: list[str] = []
+
+            def fake_run(**kwargs):
+                sid = kwargs["stage_id"]
+                calls.append(sid)
+                lp = ver_dir / f"{sid}-{len(calls)}.log"
+                lp.write_text("OK\n", encoding="utf-8")
+                if kwargs.get("state_cb"):
+                    kwargs["state_cb"](111, 111, str(lp), f"{sid}-{len(calls)}")
+                return 0, lp
+
+            pm_args = orch_pipeline.argparse.Namespace(
+                repo_root=repo,
+                version="v0.9.8",
+                stage="PRODUCT-MANAGER",
+                mode="start",
+                branch="v0.9.8-spec",
+                pr=21,
+                role="product-manager",
+                provider="",
+                model="",
+                thinking="",
+                dry_run=False,
+            )
+
+            with (
+                mock.patch.dict(os.environ, {"WORKFLOW_AUTO_START_FILE": str(auto_file)}),
+                mock.patch.object(orch_pipeline, "find_repo_root", return_value=repo),
+                mock.patch.object(orch_pipeline, "_read_spec_text_from_ref", return_value="# v0.9.8\n"),
+                mock.patch.object(orch_pipeline, "_ensure_watchdog"),
+                mock.patch.object(orch_pipeline, "_prepare_spec_worktree", return_value=(repo, "abc")),
+                mock.patch.object(orch_pipeline, "_cleanup_spec_worktree"),
+                mock.patch.object(orch_pipeline, "run_git"),
+                mock.patch.object(orch_pipeline, "_run_stage_agent", side_effect=fake_run),
+                mock.patch.object(orch_pipeline, "verify_pm_handoff", return_value=(True, "PASS")),
+                mock.patch.object(orch_pipeline, "verify_architect_handoff", return_value=(True, "PASS")),
+                mock.patch.object(orch_pipeline, "_sync_spec_worktree_to_pr", return_value=(True, "Synced")),
+            ):
+                rc1 = orch_pipeline.cmd_stage_start(pm_args)
+                self.assertEqual(rc1, 0)
+                self.assertEqual(calls, ["PM-COLD-REVIEW", "PRODUCT-MANAGER"])
+                st1 = json.loads((ver_dir / "pipeline-state.json").read_text(encoding="utf-8"))
+                self.assertEqual(st1["phase"], "awaiting-architect")
+                self.assertEqual(st1["stages"]["PRODUCT-MANAGER"]["status"], "completed")
+                self.assertEqual(st1["stages"]["SOFTWARE-ARCHITECT"]["status"], "pending")
+
+                # Now manually start SOFTWARE-ARCHITECT with ORCHESTRATOR auto-start still OFF
+                sa_args = orch_pipeline.argparse.Namespace(**{**vars(pm_args), "stage": "SOFTWARE-ARCHITECT", "role": "software-architect"})
+                rc2 = orch_pipeline.cmd_stage_start(sa_args)
+                self.assertEqual(rc2, 0)
+                self.assertEqual(
+                    calls,
+                    ["PM-COLD-REVIEW", "PRODUCT-MANAGER", "SOFTWARE-ARCHITECT", "ARCHITECT-COLD-REVIEW", "SOFTWARE-ARCHITECT"],
+                )
+                st2 = json.loads((ver_dir / "pipeline-state.json").read_text(encoding="utf-8"))
+                self.assertEqual(st2["phase"], "awaiting-orchestrator")
+                # Completed PRODUCT-MANAGER must be preserved (not reset to skipped)
+                self.assertEqual(st2["stages"]["PRODUCT-MANAGER"]["status"], "completed")
+                self.assertEqual(st2["stages"]["SOFTWARE-ARCHITECT"]["status"], "completed")
+                self.assertEqual(st2["stages"]["ORCHESTRATOR"]["status"], "pending")
+
+    def test_sync_spec_worktree_to_pr_commits_and_pushes_updates(self) -> None:
+        """_sync_spec_worktree_to_pr commits dirty changes and pushes ahead commits to origin/<branch>."""
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            remote = root / "origin.git"
+            repo = root / "repo"
+            subprocess.run(["git", "init", "--bare", "-q", str(remote)], check=True)
+            subprocess.run(["git", "clone", "-q", str(remote), str(repo)], check=True)
+            subprocess.run(["git", "-C", str(repo), "config", "user.name", "Test"], check=True)
+            subprocess.run(["git", "-C", str(repo), "config", "user.email", "test@example.com"], check=True)
+            subprocess.run(["git", "-C", str(repo), "checkout", "-q", "-b", "v0.9.9-spec"], check=True)
+            (repo / "docs").mkdir()
+            (repo / "docs" / "spec.md").write_text("# v1\n", encoding="utf-8")
+            subprocess.run(["git", "-C", str(repo), "add", "."], check=True)
+            subprocess.run(["git", "-C", str(repo), "commit", "-q", "-m", "initial spec"], check=True)
+            subprocess.run(["git", "-C", str(repo), "push", "-q", "-u", "origin", "v0.9.9-spec"], check=True)
+
+            # 1. Dirty uncommitted edit -> auto-committed and pushed to origin/v0.9.9-spec
+            (repo / "docs" / "spec.md").write_text("# v2 cold review fix\n", encoding="utf-8")
+            ok1, note1 = orch_pipeline._sync_spec_worktree_to_pr(repo, repo, "v0.9.9-spec", "apply cold review fix")
+            self.assertTrue(ok1, note1)
+            local_sha = subprocess.check_output(["git", "-C", str(repo), "rev-parse", "HEAD"], text=True).strip()
+            remote_sha = subprocess.check_output(["git", "-C", str(remote), "rev-parse", "refs/heads/v0.9.9-spec"], text=True).strip()
+            self.assertEqual(local_sha, remote_sha)
+
+            # 2. Already committed local commit (not yet pushed) -> pushed to origin/v0.9.9-spec
+            (repo / "docs" / "spec.md").write_text("# v3 gate fix\n", encoding="utf-8")
+            subprocess.run(["git", "-C", str(repo), "add", "."], check=True)
+            subprocess.run(["git", "-C", str(repo), "commit", "-q", "-m", "gate fix"], check=True)
+            ok2, note2 = orch_pipeline._sync_spec_worktree_to_pr(repo, repo, "v0.9.9-spec", "unused")
+            self.assertTrue(ok2, note2)
+            local_sha2 = subprocess.check_output(["git", "-C", str(repo), "rev-parse", "HEAD"], text=True).strip()
+            remote_sha2 = subprocess.check_output(["git", "-C", str(remote), "rev-parse", "refs/heads/v0.9.9-spec"], text=True).strip()
+            self.assertEqual(local_sha2, remote_sha2)
+
+            # 3. Clean and already pushed -> no-op success, HEAD unchanged
+            ok3, note3 = orch_pipeline._sync_spec_worktree_to_pr(repo, repo, "v0.9.9-spec", "unused")
+            self.assertTrue(ok3, note3)
+            self.assertIn("already up to date", note3)
+            self.assertEqual(
+                subprocess.check_output(["git", "-C", str(repo), "rev-parse", "HEAD"], text=True).strip(),
+                local_sha2,
+            )
 
 
 if __name__ == "__main__":

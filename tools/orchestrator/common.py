@@ -302,6 +302,39 @@ def default_models_config_path() -> Path:
     return base / "agent-workflow-monitor" / "default-models.json"
 
 
+def auto_start_config_path() -> Path:
+    """Path where Agent Workflow Monitor persists per-stage Auto-Start toggles."""
+    explicit = os.environ.get("WORKFLOW_AUTO_START_FILE", "").strip()
+    if explicit:
+        return Path(explicit).expanduser()
+    xdg = os.environ.get("XDG_CONFIG_HOME", "").strip()
+    base = Path(xdg).expanduser() if xdg else (Path.home() / ".config")
+    return base / "agent-workflow-monitor" / "auto-start.json"
+
+
+def load_stage_auto_start() -> dict[str, bool]:
+    """Load persisted per-stage Auto-Start flags for PRODUCT-MANAGER, SOFTWARE-ARCHITECT, ORCHESTRATOR."""
+    defaults = {
+        "PRODUCT-MANAGER": False,
+        "SOFTWARE-ARCHITECT": False,
+        "ORCHESTRATOR": False,
+    }
+    path = auto_start_config_path()
+    if not path.is_file():
+        return defaults
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return defaults
+    raw = data.get("stages") if isinstance(data, dict) else None
+    if not isinstance(raw, dict):
+        return defaults
+    for key in list(defaults.keys()):
+        if key in raw:
+            defaults[key] = bool(raw[key])
+    return defaults
+
+
 def load_user_default_models() -> dict[str, dict[str, str]]:
     """Load persisted user default model selections (applied below run/spec overrides, above ROLE_ROUTES)."""
     path = default_models_config_path()

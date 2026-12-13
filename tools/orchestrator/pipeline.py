@@ -46,6 +46,7 @@ from common import (  # noqa: E402
     atomic_write_text,
     find_repo_root,
     load_run_overrides,
+    load_stage_auto_start,
     orchestrator_runtime_dir,
     parse_spec_model_overrides,
     pid_alive,
@@ -219,10 +220,10 @@ def build_pm_prompt(
             "```",
             "",
             "STEPS:",
-            f"1. IMPLEMENT COLD REVIEW FINDINGS: Inspect `docs/specs/{version}.md`, `docs/decisions.md`, `docs/vision.md`, `docs/scope.md`, `docs/art-direction.md`, and `docs/project-profile.md` on `{branch}`. Implement all valid findings from the Independent Cold Review above in `docs/specs/{version}.md` (and `docs/decisions.md` if needed) without inventing unapproved owner product decisions. Do NOT re-run `PM-COLD-REVIEW`, and do NOT spawn sub-agents or remediation tasks. Emit `[PM-STEP] COLD-REVIEW: pass=1 status=<PASS|RESOLVED> findings=<N> summary=<brief>` after addressing findings.",
-            f"2. DETERMINISTIC QUALITY GATES: Run `python3 quality-gates/run_gates.py product-spec art-inventory --spec docs/specs/{version}.md` and fix any findings directly in place until every gate returns PASS (do not waive blocking failures and do not spawn remediation tasks). Emit `[PM-STEP] GATES: PS=<PASS|FAIL> AI=<PASS|FAIL> findings=<N>` after running.",
-            f"3. PUSH & HAND OFF TO SOFTWARE ARCHITECT: Verify `git status` is clean, commit any resolved updates on `{branch}`, push `git push origin {branch}`, and post a concise PR comment (`gh pr comment {pr_number or branch} --body ...`) summarizing the cold-review resolution and quality gate PASS output. Emit `[PM-STEP] PUSHED: pushed=yes` when finished.",
-            "4. STOP cleanly after pushing and commenting. Do NOT write the technical spec, do NOT spawn remediation tasks, and do NOT merge the PR — the pipeline controller will immediately hand off to the Software Architect.",
+            f"1. IMPLEMENT COLD REVIEW FINDINGS: Inspect `docs/specs/{version}.md`, `docs/decisions.md`, `docs/vision.md`, `docs/scope.md`, `docs/art-direction.md`, and `docs/project-profile.md` on `{branch}`. Implement all valid findings from the Independent Cold Review above in `docs/specs/{version}.md` (and `docs/decisions.md` if needed) without inventing unapproved owner product decisions. If you made any changes, commit and push `git push origin {branch}` immediately so the PR stays up to date. Do NOT re-run `PM-COLD-REVIEW`, and do NOT spawn sub-agents or remediation tasks. Emit `[PM-STEP] COLD-REVIEW: pass=1 status=<PASS|RESOLVED> findings=<N> summary=<brief>` after addressing findings.",
+            f"2. DETERMINISTIC QUALITY GATES: Run `python3 quality-gates/run_gates.py product-spec art-inventory --spec docs/specs/{version}.md` and fix any findings directly in place until every gate returns PASS (do not waive blocking failures and do not spawn remediation tasks). Whenever gate fixes modify files, commit and push `git push origin {branch}` to keep the PR up to date. Emit `[PM-STEP] GATES: PS=<PASS|FAIL> AI=<PASS|FAIL> findings=<N>` after running.",
+            f"3. FINAL PR SYNC & HAND OFF TO SOFTWARE ARCHITECT: Verify `git status` is clean and all commits are pushed to `origin/{branch}` (`git push origin {branch}`), and post a concise PR comment (`gh pr comment {pr_number or branch} --body ...`) summarizing the cold-review resolution and quality gate PASS output. Emit `[PM-STEP] PUSHED: pushed=yes` when finished.",
+            "4. STOP cleanly after pushing and commenting. Do NOT write the technical spec, do NOT spawn remediation tasks, and do NOT merge the PR — the pipeline controller will hand off to the Software Architect.",
         ]
     )
     if instructions:
@@ -283,7 +284,7 @@ def build_architect_prompt(
             f"2. Write the complete companion technical specification to docs/specs/{version}-technical-spec.md (leaving docs/specs/{version}.md untouched) covering Overview & quantitative balance, 3-part ART-XXX Art Delivery Contracts (honoring already-locked Direction cells), worktree-safe ARCH-NNN Implementation Tickets & Execution Plan, 100% traceable Test Plan, Version, and Risks & Technical Decisions.",
             "3. DELEGATED PRODUCT / TRADEOFF AUTHORITY: If you encounter a genuine product decision, ambiguity, or look-vs-budget conflict, DO NOT block waiting for chat replies. You have explicit owner authority to make the best player-aligned decision possible, and you MUST record a detailed decision update (Context, Options Considered, Decision Made, Rationale, and Player/Budget Impact) in ALL THREE places: (a) docs/decisions.md, (b) `## Risks and Technical Decisions` in docs/specs/" + version + "-technical-spec.md, and (c) the PR summary comment.",
             f"4. DETERMINISTIC QUALITY GATES: Run `python3 quality-gates/run_gates.py requirements-architecture security-privacy --spec docs/specs/{version}-technical-spec.md` and resolve every blocking/HIGH finding in place without waiving anything. Emit a single summary line `[ARCHITECT-STEP] GATES: RA=<PASS|FAIL> SP=<PASS|FAIL> findings=<N>` after running.",
-            "5. STOP CLEANLY FOR AUTOMATIC COLD REVIEW: Do NOT invoke `ARCHITECT-COLD-REVIEW`, do NOT spawn sub-agents or remediation tasks, and do NOT push yet. Leave the clean technical spec changes on disk in the worktree so the pipeline controller immediately runs the read-only Independent Cold Review and returns its findings to you for triage and final push.",
+            f"5. COMMIT & PUSH TO PR BEFORE AUTOMATIC COLD REVIEW: Commit your technical spec draft and any quality-gate updates on `{branch}` and push `git push origin {branch}` so the PR stays up to date before the cold review runs. Do NOT invoke `ARCHITECT-COLD-REVIEW`, and do NOT spawn sub-agents or remediation tasks — stop cleanly after pushing so the pipeline controller immediately runs the read-only Independent Cold Review and returns its findings to you for triage and final updates.",
         ]
     )
     if instructions:
@@ -333,10 +334,10 @@ def build_architect_triage_prompt(
             "```",
             "",
             "STEPS:",
-            f"1. TRIAGE & IMPLEMENT FINDINGS: Review every finding above against `agents/software-architect.md`, `docs/specs/{version}.md`, `docs/decisions.md`, and `docs/project-profile.md`. Implement all valid fixes directly in `docs/specs/{version}-technical-spec.md` (and `docs/decisions.md` if needed), exercising your delegated product/tradeoff authority where appropriate. Do NOT re-run `ARCHITECT-COLD-REVIEW`, and do NOT spawn sub-agents or remediation tasks. Emit `[ARCHITECT-STEP] COLD-REVIEW: pass=1 status=<PASS|RESOLVED> findings=<N> summary=<brief>` after triaging.",
-            f"2. DETERMINISTIC QUALITY GATES: Run `python3 quality-gates/run_gates.py requirements-architecture security-privacy --spec docs/specs/{version}-technical-spec.md` and resolve every blocking/HIGH finding directly in place until every gate returns PASS (do not waive anything and do not spawn remediation tasks). Emit `[ARCHITECT-STEP] GATES: RA=<PASS|FAIL> SP=<PASS|FAIL> findings=<N>` after running.",
-            f"3. PUSH & HAND OFF TO ORCHESTRATOR: No separate approval step is required once gates and cold review triage pass. Verify `git status` is clean, commit on `{branch}`, push `git push origin {branch}`, and post a concise PR comment (`gh pr comment {pr_number or branch} --body ...`) summarizing the technical spec, gate PASS results, cold review triage/resolution, and any delegated product decisions made. Emit `[ARCHITECT-STEP] PUSHED: pushed=yes delegated_decisions=<N>` when finished.",
-            "4. STOP cleanly after pushing and commenting. Do NOT merge the PR or start implementation — the pipeline controller will immediately hand off to the Orchestrator.",
+            f"1. TRIAGE & IMPLEMENT FINDINGS: Review every finding above against `agents/software-architect.md`, `docs/specs/{version}.md`, `docs/decisions.md`, and `docs/project-profile.md`. Implement all valid fixes directly in `docs/specs/{version}-technical-spec.md` (and `docs/decisions.md` if needed), exercising your delegated product/tradeoff authority where appropriate. If you made any changes, commit and push `git push origin {branch}` immediately so the PR stays up to date. Do NOT re-run `ARCHITECT-COLD-REVIEW`, and do NOT spawn sub-agents or remediation tasks. Emit `[ARCHITECT-STEP] COLD-REVIEW: pass=1 status=<PASS|RESOLVED> findings=<N> summary=<brief>` after triaging.",
+            f"2. DETERMINISTIC QUALITY GATES: Run `python3 quality-gates/run_gates.py requirements-architecture security-privacy --spec docs/specs/{version}-technical-spec.md` and resolve every blocking/HIGH finding directly in place until every gate returns PASS (do not waive anything and do not spawn remediation tasks). Whenever gate fixes modify files, commit and push `git push origin {branch}` to keep the PR up to date. Emit `[ARCHITECT-STEP] GATES: RA=<PASS|FAIL> SP=<PASS|FAIL> findings=<N>` after running.",
+            f"3. FINAL PR SYNC & HAND OFF TO ORCHESTRATOR: No separate approval step is required once gates and cold review triage pass. Verify `git status` is clean, ensure all commits are pushed to `origin/{branch}` (`git push origin {branch}`), and post a concise PR comment (`gh pr comment {pr_number or branch} --body ...`) summarizing the technical spec, gate PASS results, cold review triage/resolution, and any delegated product decisions made. Emit `[ARCHITECT-STEP] PUSHED: pushed=yes delegated_decisions=<N>` when finished.",
+            "4. STOP cleanly after pushing and commenting. Do NOT merge the PR or start implementation — the pipeline controller will hand off to the Orchestrator.",
         ]
     )
     if instructions:
@@ -454,6 +455,52 @@ def _cleanup_spec_worktree(repo_root: Path, wt_path: Path) -> None:
     if wt_path.exists():
         shutil.rmtree(wt_path, ignore_errors=True)
     run_git(repo_root, ["worktree", "prune"], timeout=30)
+
+
+def _sync_spec_worktree_to_pr(
+    repo_root: Path,
+    wt_path: Path,
+    branch: str,
+    commit_message: str,
+) -> tuple[bool, str]:
+    """Commit any uncommitted spec/gate changes in `wt_path` and push to `origin/<branch>` to keep the PR up to date."""
+    status = run_git(wt_path, ["status", "--porcelain"], timeout=30)
+    if status.returncode != 0:
+        return False, f"git status failed in {wt_path}: {status.stderr.strip() or status.stdout.strip()}"
+
+    committed = False
+    if status.stdout.strip():
+        add = run_git(wt_path, ["add", "-A"], timeout=30)
+        if add.returncode != 0:
+            return False, f"git add failed in {wt_path}: {add.stderr.strip() or add.stdout.strip()}"
+        commit = run_git(wt_path, ["commit", "-m", commit_message], timeout=120)
+        if commit.returncode != 0:
+            # Re-check in case nothing remained staged
+            st_after = run_git(wt_path, ["status", "--porcelain"], timeout=15)
+            if st_after.stdout.strip():
+                return False, f"git commit failed on {branch}: {commit.stderr.strip() or commit.stdout.strip()}"
+        else:
+            committed = True
+
+    ahead_proc = run_git(wt_path, ["rev-list", "--count", f"origin/{branch}..HEAD"], timeout=15)
+    needs_push = committed or ahead_proc.returncode != 0
+    ahead_count = 0
+    if ahead_proc.returncode == 0:
+        try:
+            ahead_count = int(ahead_proc.stdout.strip() or "0")
+            needs_push = needs_push or (ahead_count > 0)
+        except ValueError:
+            needs_push = True
+
+    if needs_push:
+        push = run_git(wt_path, ["push", "origin", f"HEAD:{branch}"], timeout=120)
+        if push.returncode != 0:
+            return False, f"git push origin {branch} failed: {push.stderr.strip() or push.stdout.strip()}"
+        run_git(repo_root, ["fetch", "origin", branch], timeout=120)
+        return True, f"Synced and pushed {max(ahead_count, 1)} commit(s) to origin/{branch}."
+
+    run_git(repo_root, ["fetch", "origin", branch], timeout=120)
+    return True, f"PR branch origin/{branch} already up to date."
 
 
 def _run_stage_agent(
@@ -718,6 +765,23 @@ def cmd_run(args: argparse.Namespace) -> int:
         },
     )
 
+    prev_state_path = pipeline_state_path(repo_root, version)
+    prev_state: dict[str, Any] = {}
+    if prev_state_path.is_file():
+        try:
+            prev_state = json.loads(prev_state_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            prev_state = {}
+    prev_stages = prev_state.get("stages") if isinstance(prev_state.get("stages"), dict) else {}
+
+    def _preserved_or_default(stage_name: str, skipped: bool, default_obj: dict[str, Any]) -> dict[str, Any]:
+        if skipped:
+            prev_obj = prev_stages.get(stage_name)
+            if isinstance(prev_obj, dict) and prev_obj.get("status") == "completed":
+                return dict(prev_obj)
+        return default_obj
+
+    skip_pm_flag = bool(getattr(args, "skip_pm", False) or args.skip_architect)
     state: dict[str, Any] = {
         "version": version,
         "branch": branch,
@@ -727,7 +791,7 @@ def cmd_run(args: argparse.Namespace) -> int:
         "status": "running",
         "phase": (
             "product-manager"
-            if (not getattr(args, "skip_pm", False) and not args.skip_architect)
+            if not skip_pm_flag
             else ("architect" if not args.skip_architect else "orchestrator")
         ),
         "started_utc": utc_now_iso(),
@@ -736,52 +800,68 @@ def cmd_run(args: argparse.Namespace) -> int:
         "error": "",
         "overrides": effective_roles,
         "stages": {
-            "PRODUCT-MANAGER": {
-                "status": "skipped" if (getattr(args, "skip_pm", False) or args.skip_architect) else "pending",
-                "provider": effective_roles["product-manager"]["provider"],
-                "model": effective_roles["product-manager"]["model"],
-                "thinking": effective_roles["product-manager"]["thinking"],
-                "source": effective_roles["product-manager"]["source"],
-                "pid": None,
-                "pgid": None,
-                "log_file": "",
-                "exit_code": None,
-                "handoff_note": "",
-            },
-            "PM-COLD-REVIEW": {
-                "status": "skipped" if (getattr(args, "skip_pm", False) or args.skip_architect) else "pending",
-                "provider": effective_roles["pm-cold-review"]["provider"],
-                "model": effective_roles["pm-cold-review"]["model"],
-                "thinking": effective_roles["pm-cold-review"]["thinking"],
-                "source": effective_roles["pm-cold-review"]["source"],
-                "pid": None,
-                "pgid": None,
-                "log_file": "",
-                "exit_code": None,
-            },
-            "SOFTWARE-ARCHITECT": {
-                "status": "skipped" if args.skip_architect else "pending",
-                "provider": effective_roles["software-architect"]["provider"],
-                "model": effective_roles["software-architect"]["model"],
-                "thinking": effective_roles["software-architect"]["thinking"],
-                "source": effective_roles["software-architect"]["source"],
-                "pid": None,
-                "pgid": None,
-                "log_file": "",
-                "exit_code": None,
-                "handoff_note": "",
-            },
-            "ARCHITECT-COLD-REVIEW": {
-                "status": "skipped" if args.skip_architect else "pending",
-                "provider": effective_roles["architect-cold-review"]["provider"],
-                "model": effective_roles["architect-cold-review"]["model"],
-                "thinking": effective_roles["architect-cold-review"]["thinking"],
-                "source": effective_roles["architect-cold-review"]["source"],
-                "pid": None,
-                "pgid": None,
-                "log_file": "",
-                "exit_code": None,
-            },
+            "PRODUCT-MANAGER": _preserved_or_default(
+                "PRODUCT-MANAGER",
+                skip_pm_flag,
+                {
+                    "status": "skipped" if skip_pm_flag else "pending",
+                    "provider": effective_roles["product-manager"]["provider"],
+                    "model": effective_roles["product-manager"]["model"],
+                    "thinking": effective_roles["product-manager"]["thinking"],
+                    "source": effective_roles["product-manager"]["source"],
+                    "pid": None,
+                    "pgid": None,
+                    "log_file": "",
+                    "exit_code": None,
+                    "handoff_note": "",
+                },
+            ),
+            "PM-COLD-REVIEW": _preserved_or_default(
+                "PM-COLD-REVIEW",
+                skip_pm_flag,
+                {
+                    "status": "skipped" if skip_pm_flag else "pending",
+                    "provider": effective_roles["pm-cold-review"]["provider"],
+                    "model": effective_roles["pm-cold-review"]["model"],
+                    "thinking": effective_roles["pm-cold-review"]["thinking"],
+                    "source": effective_roles["pm-cold-review"]["source"],
+                    "pid": None,
+                    "pgid": None,
+                    "log_file": "",
+                    "exit_code": None,
+                },
+            ),
+            "SOFTWARE-ARCHITECT": _preserved_or_default(
+                "SOFTWARE-ARCHITECT",
+                bool(args.skip_architect),
+                {
+                    "status": "skipped" if args.skip_architect else "pending",
+                    "provider": effective_roles["software-architect"]["provider"],
+                    "model": effective_roles["software-architect"]["model"],
+                    "thinking": effective_roles["software-architect"]["thinking"],
+                    "source": effective_roles["software-architect"]["source"],
+                    "pid": None,
+                    "pgid": None,
+                    "log_file": "",
+                    "exit_code": None,
+                    "handoff_note": "",
+                },
+            ),
+            "ARCHITECT-COLD-REVIEW": _preserved_or_default(
+                "ARCHITECT-COLD-REVIEW",
+                bool(args.skip_architect),
+                {
+                    "status": "skipped" if args.skip_architect else "pending",
+                    "provider": effective_roles["architect-cold-review"]["provider"],
+                    "model": effective_roles["architect-cold-review"]["model"],
+                    "thinking": effective_roles["architect-cold-review"]["thinking"],
+                    "source": effective_roles["architect-cold-review"]["source"],
+                    "pid": None,
+                    "pgid": None,
+                    "log_file": "",
+                    "exit_code": None,
+                },
+            ),
             "ORCHESTRATOR": {
                 "status": "pending",
                 "provider": effective_roles["orchestrator"]["provider"],
@@ -795,14 +875,6 @@ def cmd_run(args: argparse.Namespace) -> int:
             },
         },
     }
-
-    prev_state_path = pipeline_state_path(repo_root, version)
-    prev_state: dict[str, Any] = {}
-    if prev_state_path.is_file():
-        try:
-            prev_state = json.loads(prev_state_path.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError):
-            prev_state = {}
 
     def save_state() -> None:
         state["updated_utc"] = utc_now_iso()
@@ -942,7 +1014,20 @@ def cmd_run(args: argparse.Namespace) -> int:
                 save_state()
                 return 1
 
-            run_git(repo_root, ["fetch", "origin", branch], timeout=120)
+            sync_ok, sync_note = _sync_spec_worktree_to_pr(
+                repo_root,
+                pm_wt_path,
+                branch,
+                f"{version}: apply Product Manager cold-review and quality-gate updates",
+            )
+            if not sync_ok:
+                state["stages"]["PRODUCT-MANAGER"]["status"] = "failed"
+                state["status"] = "failed"
+                state["error"] = sync_note
+                state["completed_utc"] = utc_now_iso()
+                save_state()
+                return 1
+
             state["stages"]["PRODUCT-MANAGER"]["status"] = "completed"
             pm_succeeded = True
             save_state()
@@ -956,6 +1041,14 @@ def cmd_run(args: argparse.Namespace) -> int:
         finally:
             if pm_wt_path is not None and pm_succeeded:
                 _cleanup_spec_worktree(repo_root, pm_wt_path)
+
+        # Only auto-chain into Software Architect if Software Architect Auto-Start is enabled.
+        if not load_stage_auto_start().get("SOFTWARE-ARCHITECT", False):
+            state["phase"] = "awaiting-architect"
+            state["status"] = "completed"
+            state["completed_utc"] = utc_now_iso()
+            save_state()
+            return 0
 
     # Stage 1: Software Architect (Draft -> Read-Only Cold Review -> Triage/Implement -> Quality Gates -> Orchestrator Handoff)
     if not args.skip_architect:
@@ -1029,6 +1122,20 @@ def cmd_run(args: argparse.Namespace) -> int:
                     state["completed_utc"] = utc_now_iso()
                     save_state()
                     return draft_rc
+
+                draft_sync_ok, draft_sync_note = _sync_spec_worktree_to_pr(
+                    repo_root,
+                    wt_path,
+                    branch,
+                    f"{version}: draft technical spec and pass pre-review quality gates",
+                )
+                if not draft_sync_ok:
+                    state["stages"]["SOFTWARE-ARCHITECT"]["status"] = "failed"
+                    state["status"] = "failed"
+                    state["error"] = draft_sync_note
+                    state["completed_utc"] = utc_now_iso()
+                    save_state()
+                    return 1
 
                 # Step 1.2: Read-only Independent Cold Review analyzes the technical spec and returns findings.
                 state["stages"]["ARCHITECT-COLD-REVIEW"]["status"] = "running"
@@ -1132,8 +1239,21 @@ def cmd_run(args: argparse.Namespace) -> int:
                 save_state()
                 return 1
 
-            # Ensure pushed commit is fetched into main repo before cleaning up worktree
-            run_git(repo_root, ["fetch", "origin", branch], timeout=120)
+            # Ensure all cold-review triage and quality-gate changes are committed & pushed to the PR
+            sync_ok, sync_note = _sync_spec_worktree_to_pr(
+                repo_root,
+                wt_path,
+                branch,
+                f"{version}: apply Software Architect cold-review triage and quality-gate updates",
+            )
+            if not sync_ok:
+                state["stages"]["SOFTWARE-ARCHITECT"]["status"] = "failed"
+                state["status"] = "failed"
+                state["error"] = sync_note
+                state["completed_utc"] = utc_now_iso()
+                save_state()
+                return 1
+
             state["stages"]["SOFTWARE-ARCHITECT"]["status"] = "completed"
             arch_succeeded = True
             save_state()
@@ -1147,6 +1267,14 @@ def cmd_run(args: argparse.Namespace) -> int:
         finally:
             if wt_path is not None and arch_succeeded:
                 _cleanup_spec_worktree(repo_root, wt_path)
+
+        # Only auto-chain into Orchestrator if Orchestrator Auto-Start is enabled.
+        if not load_stage_auto_start().get("ORCHESTRATOR", False):
+            state["phase"] = "awaiting-orchestrator"
+            state["status"] = "completed"
+            state["completed_utc"] = utc_now_iso()
+            save_state()
+            return 0
 
     # Stage 2: Orchestrator Handoff
     try:
