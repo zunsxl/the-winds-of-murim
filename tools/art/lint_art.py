@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Staging & Asset Pipeline Linter (LINT-ART-01 through LINT-ART-10) for The Winds of Murim (v0.1.6 ARCH-003).
+"""Staging & Asset Pipeline Linter (LINT-ART-01 through LINT-ART-11) for The Winds of Murim (v0.2.0 ARCH-003).
 
 Usage:
-  python tools/art/lint_art.py [--spec docs/specs/v0.1.6-technical-spec.md]
+  python tools/art/lint_art.py [--spec docs/specs/v0.2.0-technical-spec.md]
                                [--paths Staging/Meshes Staging/Textures Staging/UI]
                                [--filter LINT-ART-01,LINT-ART-02,LINT-ART-03,LINT-ART-04]
                                [--require-imported] [--format text|json]
@@ -11,6 +11,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import math
 import re
@@ -22,7 +23,7 @@ from typing import Dict, List, Optional, Sequence, Set, Tuple
 
 import numpy as np
 from PIL import Image
-from scipy.ndimage import binary_closing, gaussian_filter, laplace
+from scipy.ndimage import binary_closing, gaussian_filter, label, laplace
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 GATES_ROOT = REPO_ROOT / "quality-gates"
@@ -34,6 +35,7 @@ from generate_home_valley import (  # noqa: E402
     TERRAIN_MASKS_V011, clearing_pads, compute_steep_slope_fft_ratio,
     pad_metrics, sample_fluvial_channel_field,
 )
+import generate_shuangjin_terrain as shuangjin  # noqa: E402
 from pack_pbr_maps import compute_autocorr_and_mirror  # noqa: E402
 from terrain_spline import (  # noqa: E402
     DEFAULT_KS_MIN_M,
@@ -49,8 +51,7 @@ from gates.art_quality_gate import (  # noqa: E402
     BARK_WRAP_SLOT_RE as WRAP_MATERIAL_NAME_RE,
     FBX_MAGIC,
     FOLIAGE_CLAMP_SLOT_RE as CLAMP_MATERIAL_NAME_RE,
-    WRAP_TEXEL_DENSITY_MAX_PXM,
-    WRAP_TEXEL_DENSITY_MIN_PXM,
+    get_wrap_texel_density_band,
     WRAP_UV_ANISOTROPY_MAX,
     ArtDeliverable,
     _parse_fbx_nodes,
@@ -66,7 +67,18 @@ from gates.art_quality_gate import (  # noqa: E402
 
 REQUIRED_EXTRA_GLYPHS = (0x00B7, 0x2014, 0x00D7)  # '·', '—', '×'
 COLLISION_PREFIX_RE = re.compile(r"^(UCX|UBX|UCP|USP)_", re.IGNORECASE)
-SPEC_COLLISION_RE = re.compile(r"\b((?:UCX|UBX|UCP|USP)_[A-Za-z0-9_]+)\b")
+SPEC_COLLISION_RE = re.compile(r"\b((?:UCX|UBX|UCP|USP)_[A-Za-z0-9_]+(?:\.\.NN)?)\b")
+METAL_SHEETS = {
+    'T_Arch_SongJoineryTrim_ORM.png', 'T_Door_HardwareTrim_ORM.png',
+    'T_Landmark_CenterpieceProps_ORM.png', 'T_Interior_TextilesCeramics_ORM.png',
+    'T_Props_StreetDressing_ORM.png', 'T_Light_LanternFixtures_ORM.png',
+}
+CITY_HEIGHT_SHEETS = {
+    'T_Arch_RoofClayTile_D.png', 'T_Arch_StoneAshlar_D.png', 'T_Arch_PaleShrineStone_D.png',
+    'T_Waterfront_CanalMasonry_D.png',
+    *(f'T_ShuangjinGround_{name}_D.png' for name in (
+        'WharfDirt', 'CanalFlagstone', 'CivicSlate', 'TeahousePaver', 'TerraceCobble', 'ShrineStone')),
+}
 
 
 # v0.1.4 Phase C Quantitative Thresholds (docs/specs/v0.1.4-technical-spec.md, DEC-061..DEC-065)
@@ -108,7 +120,7 @@ def is_botanical_mesh(rel_path: str) -> bool:
 def is_height_alpha_albedo(d: ArtDeliverable) -> bool:
     """Return True for World _D.png textures contracted to store linear height/displacement in Alpha.
 
-    Covers Ground/*_D.png (LB_HEIGHT_BLEND) and Rocks/T_Rock_Mountain_D.png (Nanite Tessellation, DEC-065).
+    Covers legacy terrain/rocks and the ten Shuangjin displacement sets.
     """
     return (
         d.kind == "texture"
@@ -118,8 +130,13 @@ def is_height_alpha_albedo(d: ArtDeliverable) -> bool:
         and (
             d.rel_path.startswith("Staging/Textures/Ground/")
             or d.rel_path == "Staging/Textures/Rocks/T_Rock_Mountain_D.png"
+            or d.filename in CITY_HEIGHT_SHEETS
         )
     )
+
+
+def is_translucency_alpha_albedo(d: ArtDeliverable) -> bool:
+    return d.kind == 'texture' and d.filename == 'T_Arch_LatticeScreen_D.png'
 
 
 is_ground_height_albedo = is_height_alpha_albedo
@@ -159,6 +176,8 @@ class LintCheckResult:
 class FbxExtendedInfo:
     version: int = 0
     unit_scale_factor: float = 1.0
+    front_axis: Optional[int] = None
+    transformed_nodes: List[str] = field(default_factory=list)
     uv_layer_count: int = 0
     uv_layers_bounds: List[Tuple[float, float, float, float]] = field(default_factory=list)
     uv0_per_corner: List[Tuple[float, float]] = field(default_factory=list)
@@ -190,6 +209,8 @@ def inspect_fbx_extended(path: Path) -> FbxExtendedInfo:
             for child in node.children:
                 if child.name == "Properties70":
                     for pnode in child.children:
+                        if pnode.name == 'P' and len(pnode.props) >= 5 and pnode.props[0] == 'FrontAxis':
+                            ext.front_axis = pnode.props[4]
                         if pnode.name == "P" and len(pnode.props) >= 5 and str(pnode.props[0]) == "UnitScaleFactor":
                             try:
                                 ext.unit_scale_factor = float(pnode.props[4])
@@ -202,6 +223,19 @@ def inspect_fbx_extended(path: Path) -> FbxExtendedInfo:
         if node.name != "Objects":
             continue
         for obj in node.children:
+            if obj.name == 'Model':
+                for props in obj.children:
+                    if props.name != 'Properties70':
+                        continue
+                    for p in props.children:
+                        if p.name != 'P' or len(p.props) < 7:
+                            continue
+                        if p.props[0] in ('Lcl Translation', 'Lcl Rotation', 'Lcl Scaling', 'GeometricTranslation',
+                                         'GeometricRotation', 'GeometricScaling', 'RotationPivot', 'ScalingPivot'):
+                            expected = 1 if p.props[0].endswith('Scaling') else 0
+                            if not np.allclose(p.props[4:7], expected, atol=1e-5):
+                                ext.transformed_nodes.append(str(p.props[0]))
+                continue
             if obj.name == "Material":
                 mat_name = next((p for p in obj.props if isinstance(p, str) and p != "Material"), "")
                 ext.material_names.append(mat_name.split("\x00", 1)[0].strip())
@@ -396,23 +430,38 @@ def is_hull_closed_and_convex(
 
 
 def parse_expected_collisions(spec_text: str) -> Dict[str, List[str]]:
-    """Map staged FBX rel_path -> list of contracted UCX_/UCP_ hull names."""
+    """Preserve literal single hulls and _01..NN runs from authoritative model rows."""
     mapping: Dict[str, List[str]] = {}
-    for line in spec_text.splitlines():
-        if ".fbx`" not in line.lower():
-            continue
-        m_fbx = re.search(r"`([^`]+?\.fbx)`", line, re.IGNORECASE)
-        if not m_fbx:
-            continue
-        rel = m_fbx.group(1).strip()
+    for rel, line in parse_spec_model_rows(spec_text).items():
         hulls = SPEC_COLLISION_RE.findall(line)
         if hulls:
             mapping[rel] = hulls
     return mapping
 
 
+def collision_errors(path, required, hulls):
+    errors = []
+    expected = set()
+    for token in required:
+        if token.endswith('_01..NN'):
+            prefix = token.removesuffix('01..NN')
+            count = sum(bool(re.fullmatch(re.escape(prefix) + r'\d{2,}', key)) for key in hulls)
+            expected.update(f'{prefix}{i:02d}' for i in range(1, max(count, 1) + 1))
+        else:
+            expected.add(token)
+    for name in sorted(expected - hulls.keys()):
+        errors.append(f'{path}: Missing contracted collision hull {name}.')
+    for name, (points, faces) in hulls.items():
+        if name not in expected:
+            errors.append(f'{path}: Unexpected collision hull {name}.')
+        valid, reason = is_hull_closed_and_convex(points, faces)
+        if not valid:
+            errors.append(f'{path}: Collision hull {name} invalid: {reason}.')
+    return errors
+
+
 def parse_expected_rock_embeds(spec_text: str) -> Dict[str, float]:
-    """Extract per-row below-origin embed depth in meters for ART-007 rocks."""
+    """Extract per-row below-origin embed depths for rocks, waterfront and vessels."""
     embeds: Dict[str, float] = {}
     for line in spec_text.splitlines():
         if ".fbx`" not in line.lower():
@@ -507,6 +556,7 @@ def check_dielectric_albedo_array(
     *,
     seamless_wrap: bool,
     height_in_alpha: bool = False,
+    translucency_in_alpha: bool = False,
 ) -> Tuple[List[str], Dict[str, float]]:
     """LINT-ART-03: verify dielectric sRGB p05 >= 32, p95 <= 238, and <= 8% top-vs-bottom bias on Wrap tiles."""
     errs: List[str] = []
@@ -515,7 +565,9 @@ def check_dielectric_albedo_array(
 
     rgb = arr[..., :3].astype(np.float32)
     lum = 0.2126 * rgb[..., 0] + 0.7152 * rgb[..., 1] + 0.0722 * rgb[..., 2]
-    if arr.shape[2] == 4 and not height_in_alpha:
+    if translucency_in_alpha and (arr.shape[2] != 4 or not np.ptp(arr[..., 3])):
+        errs.append(f'{rel_path}: Missing or constant paper translucency alpha.')
+    if arr.shape[2] == 4 and not (height_in_alpha or translucency_in_alpha):
         opaque = arr[..., 3] >= 128
         op_lum = lum[opaque] if np.any(opaque) else lum.ravel()
     else:
@@ -588,6 +640,19 @@ def check_seamless_tile_quality(
             errs.append(f"{rel_path}: Seamless left-right edge RMSE {lr_rmse:.2f} > {SEAMLESS_EDGE_RMSE_MAX:.1f}.")
         if has_alpha and lr_a > SEAMLESS_EDGE_RMSE_MAX:
             errs.append(f"{rel_path}: Seamless left-right alpha edge RMSE {lr_a:.2f} > {SEAMLESS_EDGE_RMSE_MAX:.1f}.")
+        # Trim bands and compass divisions intentionally repeat in X, and Y
+        # clamps. Measure sharpness only at the wrapped pair of borders.
+        band = min(BORDER_BAND_PX, arr_raw.shape[1] // 4)
+        if band >= 8:
+            signal = arr_raw.astype(np.float32)
+            if signal.ndim == 3:
+                signal = signal.mean(axis=2)
+            sharp = laplace(signal)
+            interior = float(sharp[:, band:-band].var())
+            edges = np.concatenate((sharp[:, :band], sharp[:, -band:]), axis=1)
+            metrics['lap_ratio'] = float(edges.var()) / max(interior, 1e-6)
+            if interior > 1e-3 and metrics['lap_ratio'] < BORDER_LAPLACIAN_RATIO_MIN:
+                errs.append(f'{rel_path}: Blurry left-right {band}px seam (Laplacian ratio {metrics["lap_ratio"]:.3f}).')
         return errs, metrics
 
     tb_rmse = _rmse(arr_rgb[0, :], arr_rgb[-1, :])
@@ -748,11 +813,13 @@ def classify_fbx_material_slots(
             modes[idx] = "Wrap"
         elif CLAMP_MATERIAL_NAME_RE.search(mname):
             modes[idx] = "Clamp"
+        elif 'Shuangjin/' in rel_path and re.search(r'lattice|hardware|ceramics|carvedrelief|centerpiece|streetdressing|vesselscanvas|lanternfixtures|glow', mname, re.I):
+            modes[idx] = 'Clamp'
         elif WRAP_MATERIAL_NAME_RE.search(mname):
             modes[idx] = "Wrap"
         elif is_tree and slot_count >= 2:
             modes[idx] = "Wrap" if idx == 0 else "Clamp"
-        elif row_allows_wrap and slot_count == 1:
+        elif row_allows_wrap and (slot_count == 1 or ('Shuangjin/' in rel_path and 'Wrap' in spec_row_text and 'Clamp' not in spec_row_text)):
             modes[idx] = "Wrap"
         else:
             modes[idx] = "Clamp"
@@ -766,7 +833,7 @@ def validate_fbx_slot_uvs(
     texture_size_px: Optional[int] = None,
     allow_wrap_uv0: bool = False,
 ) -> List[str]:
-    """LINT-ART-06: enforce Clamp UV0 in [0.002, 0.998] and Wrap hero world texel density (128-512 px/m, <= 2.2:1)."""
+    """LINT-ART-06: enforce Clamp margins and per-contract Wrap texel density/anisotropy."""
     errs: List[str] = []
     if not ext.uv0_per_corner or not ext.render_polys:
         return [f"{rel_path}: Missing UV0 coordinates or polygon topology for LINT-ART-06 UV check."]
@@ -830,6 +897,8 @@ def validate_fbx_slot_uvs(
             mname = ext.material_names[slot] if slot < len(ext.material_names) else ""
             if texture_size_px is not None:
                 tex_sz = float(texture_size_px)
+            elif 'Shuangjin/Water/' in rel_path or 'Shuangjin/Lighting/' in rel_path:
+                tex_sz = 1024.0
             elif "bark" in mname.lower() or any(t in rel_path.lower() for t in ("sm_tree_", "sm_bamboo_", "sm_streamribbon_")):
                 tex_sz = 1024.0
             else:
@@ -853,10 +922,11 @@ def validate_fbx_slot_uvs(
         if not td_pairs:
             continue
         td_med = weighted_median(td_pairs)
-        if td_med < WRAP_TEXEL_DENSITY_MIN_PXM or td_med > WRAP_TEXEL_DENSITY_MAX_PXM:
+        low, high = get_wrap_texel_density_band(rel_path, spec_row_text)
+        if td_med < low or td_med > high:
             errs.append(
                 f"{rel_path}: Wrap slot {slot} world texel density {td_med:.1f} px/m outside "
-                f"[{WRAP_TEXEL_DENSITY_MIN_PXM:.0f}, {WRAP_TEXEL_DENSITY_MAX_PXM:.0f}] px/m."
+                f"[{low:.0f}, {high:.0f}] px/m."
             )
     for slot, aniso_pairs in sorted(wrap_aniso_samples.items()):
         if not aniso_pairs:
@@ -1432,6 +1502,182 @@ def check_rock_polar_uv_pinching(rel_path: str, ext: FbxExtendedInfo) -> Optiona
     return None
 
 
+def check_source_ledger(repo):
+    """Compare actual bytes after LFS checkout. Do not open paths supplied by a manifest."""
+    errors = []
+    manifest = shuangjin.read_json(repo / 'ArtSource/NanoBanana_Manifest.json')
+    records = manifest['outputs']
+    hashes = {row['path']: row['sha256'] for row in records}
+    sources = {p.relative_to(repo).as_posix(): p for p in (repo / 'ArtSource/Concepts_2D').rglob('*.png')}
+    if manifest['schemaVersion'] != 1 or len(records) != 140 or len(hashes) != len(records) or hashes.keys() != sources.keys():
+        errors.append('NanoBanana_Manifest.json: expected one record per source PNG (140 total).')
+    for rel, path in sources.items():
+        if hashlib.sha256(path.read_bytes()).hexdigest() != hashes.get(rel):
+            errors.append(f'{rel}: source SHA-256 mismatch.')
+    # Size is only a prefilter; compare byte hashes even for renamed board copies.
+    refs = {}
+    for p in (repo / 'docs/references').rglob('*'):
+        if p.suffix.lower() in ('.jpg', '.jpeg', '.webp', '.png') and p.is_file():
+            refs.setdefault(p.stat().st_size, []).append(p)
+    for tree in ('Staging', 'Content'):
+        for path in (repo / tree).rglob('*'):
+            if path.is_file() and path.stat().st_size in refs:
+                digest = hashlib.sha256(path.read_bytes()).digest()
+                if any(hashlib.sha256(p.read_bytes()).digest() == digest for p in refs[path.stat().st_size]):
+                    errors.append(f'{path.relative_to(repo)}: copy of a non-shipping reference.')
+    return errors
+
+
+def check_city_terrain(repo, *, dry=False):
+    """LINT-ART-05/11. Validate the staged pixels, not just the source recipe."""
+    errors = []
+    cfg, _, districts, city = shuangjin.load_inputs(repo / 'ArtSource/Terrain/Shuangjin.vars.json', root=repo)
+
+    def read(name, shape, dtype=np.uint8):
+        path = repo / f'Staging/Terrain/T_Shuangjin_{name}.png'
+        with Image.open(path) as image:
+            arr = np.asarray(image)
+            if image.format != 'PNG' or arr.shape != shape or arr.dtype != dtype or 'srgb' in image.info:
+                raise ValueError(f'{path.name}: expected linear PNG {shape} {dtype}, got {arr.shape} {arr.dtype}')
+        return arr
+
+    shape = (1009, 1009)
+    h16 = read('H16', shape, np.uint16)
+    if not np.all(h16[:, 0] < 32768) or not np.all(h16[:, -1] > 32768):
+        errors.append('H16: western estuary or eastern foothill collar interrupted.')
+    if label(h16 < 32768)[1] != 1:
+        errors.append('H16: isolated water pocket outside the connected harbor and canals.')
+    for reach, canal in cfg['canals'].items():
+        points = np.array(canal['pointsM'])
+        for start, end in zip(points, points[1:]):
+            samples = np.linspace(start, end, int(np.linalg.norm(end - start) * 4) + 2)
+            x, y = np.rint(samples.T).astype(int) + 504
+            if np.any(h16[y, x] >= 32768):
+                errors.append(f'H16: dry obstruction in {reach} canal.')
+                break
+    if dry:
+        rgba = read('Mask_InteriorDry', (2048, 2048, 4))
+        if not np.array_equal(rgba, shuangjin.shelter_texture(cfg)):
+            errors.append('InteriorDry: shelter footprint, 16-bit elevation or AO mismatch against 45 roof boxes.')
+        for building in city['buildings']:
+            x, y, z = building['centerCm']
+            actual = (int(h16[504 + round(y / 100), 504 + round(x / 100)]) - 32768) * 100 / 128
+            if abs(actual - z) > 2.5:
+                errors.append(f"{building['id']}: terrain is not seated at the floor.")
+            if not (building['doorwayClearWidthCm'] >= 160 and building['corridorClearWidthCm'] >= 200
+                    and building['ceilingClearHeightCm'] >= 320):
+                errors.append(f"{building['id']}: manifest clearance violation.")
+        return errors
+    total = np.zeros(shape, dtype=np.uint16)
+    for layer, district in zip(shuangjin.LAYERS, districts, strict=True):
+        weight = read('Mask_' + layer, shape)
+        x, y = district['centroidCm']
+        if weight[504 + round(y / 100), 504 + round(x / 100)] != 255:
+            errors.append(f'{layer}: wrong district centre.')
+        total += weight
+    if not np.all(total == 255):
+        errors.append('Shuangjin layer weights do not sum to 255 at every vertex.')
+    for name in ('Flow', 'Cavity', 'Puddle'):
+        if not np.ptp(read('Mask_' + name, shape)):
+            errors.append(f'Constant Shuangjin {name} mask.')
+    flow = read('WaterFlowMap', (1024, 1024, 3))
+    if not all(np.ptp(channel) for channel in flow.transpose(2, 0, 1)):
+        errors.append('Degenerate Shuangjin flow vectors or speed.')
+    return errors
+
+
+def check_door_pivot(ext, variant, settings):
+    """AMurimDoorActor swings a single +X leaf or translates a centred slider."""
+    if ext.transformed_nodes or not ext.render_verts_m or len(ext.collision_hulls) != 1:
+        return ['Expected applied transforms, one rendered leaf and one UBX.']
+    width = settings['clearWidthCm'] / (200 if variant in ('DoubleHinged', 'CourtyardGate') else 100)
+    start = -width / 2 if variant == 'SlidingLattice' else 0
+    for name, verts in [('render', ext.render_verts_m), ('UBX', next(iter(ext.collision_hulls.values()))[0])]:
+        if not verts:
+            return [f'Empty {name} leaf.']
+        lo, hi = np.min(verts, axis=0), np.max(verts, axis=0)
+        if not np.allclose([lo[0], hi[0], lo[2]], [start, start + width, 0], rtol=0, atol=1e-4):
+            return [f'{name}: wrong hinge/rail pivot or leaf width; expected X [{start}, {start + width}], Zmin=0.']
+        if name == 'UBX' and (abs(lo[1] + hi[1]) > 1e-4 or abs(hi[2] - settings['clearHeightCm'] / 100) > 1e-4):
+            return ['UBX not centred on pivot plane or wrong door clearance height.']
+    return []
+
+
+def check_building_clearance(ext, stem):
+    """Probe walkable space directly against the architectural UBX collision.
+
+    Flood from the exterior with a doorway-sized swept footprint. Require a
+    connected full-height corridor in the core, not just a large exterior AABB.
+    Axis-aligned bounds conservatively enclose any rotated boxes. Open-air
+    wall/rail pieces have no enclosed room; still inspect their stair runs.
+    """
+    if not ext.render_verts_m or not ext.collision_hulls or ext.transformed_nodes:
+        return ['Missing geometry, missing structural collision or unapplied transforms.']
+    boxes = []
+    for verts, _ in ext.collision_hulls.values():
+        if len(verts) < 4 or not np.isfinite(verts).all():
+            return ['Invalid structural hull.']
+        boxes.append((np.min(verts, axis=0), np.max(verts, axis=0)))
+    lo, hi = np.array(boxes).transpose(1, 0, 2)
+    size = hi - lo
+    errors = []
+    # Consecutive, parallel, rising treads with abutting noses. Exclude isolated
+    # plinths and floor slabs; check the transverse width of each step in a run.
+    for axis in (0, 1):
+        across = 1 - axis
+        steps = np.flatnonzero((size[:, axis] >= 0.15) & (size[:, axis] <= 0.65) & (size[:, across] >= 0.7))
+        for i in steps:
+            rise = np.abs(hi[steps, 2] - hi[i, 2])
+            adjacent = np.abs(lo[steps, axis] - hi[i, axis]) < 0.05
+            aligned = np.abs(lo[steps, across] - lo[i, across]) < 0.05
+            run = steps[adjacent & aligned & (rise >= 0.08) & (rise <= 0.3)]
+            if run.size and min(size[i, across], size[run, across].min()) < 2 - 1e-5:
+                errors.append('Stair tread clear width below 2 m.')
+                break
+    # A retaining wall or balcony is not an enclosed room. Archways still
+    # need a through-route between the supporting piers.
+    if any(k in stem for k in ('Balcony', 'TerraceWall')):
+        return errors
+    if 'CourtyardWall' in stem or 'AlleyWall' in stem:
+        across = int(np.argmax(np.ptp(np.vstack((lo, hi))[:, :2], axis=0)))
+        spans = sorted((a[across], b[across]) for a, b in boxes if a[2] < 2.45 - 1e-5 and b[2] > 0.05)
+        edge = lo[:, across].min()
+        widest = 0.0
+        for start, end in spans:
+            widest = max(widest, start - edge)
+            edge = max(edge, end)
+        if widest < 1.6 - 1e-5:
+            errors.append('No clear 1.6 x 2.45 m gateway through wall.')
+        return errors
+    left, right = lo[:, :2].min(axis=0), hi[:, :2].max(axis=0)
+    if (right - left > 50).any() or (right - left < 2).any():
+        return errors + ['Invalid room footprint.']
+    axes = [np.arange(a - 1, b + 1.05, 0.05) for a, b in zip(left, right)]
+    # Use the top of the actual ground slab when it is raised above the pivot.
+    slabs = (size[:, 0] >= 2) & (size[:, 1] >= 2) & (hi[:, 2] <= 0.5)
+    floor = hi[slabs, 2].max(initial=0)
+
+    def clear(width, height):
+        free = np.ones(tuple(map(len, axes)), dtype=bool)
+        for i in np.flatnonzero((hi[:, 2] > floor + 1e-5) & (lo[:, 2] < floor + height - 1e-5)):
+            spans = []
+            for axis, coords in enumerate(axes):
+                a = np.searchsorted(coords, lo[i, axis] - width / 2 + 1e-5)
+                b = np.searchsorted(coords, hi[i, axis] + width / 2 - 1e-5)
+                spans.append(slice(a, b))
+            free[tuple(spans)] = False
+        return free
+
+    paths, _ = label(clear(1.6, 2.45))
+    core = tuple(slice(len(a) // 3, 2 * len(a) // 3) for a in axes)
+    reachable = paths[core] == paths[0, 0]
+    if not reachable.any():
+        errors.append('No 1.6 x 2.45 m doorway route to interior.')
+    elif not (reachable & clear(2, 3.2)[core]).any():
+        errors.append('No connected 2 m corridor with 3.2 m ceiling.')
+    return errors
+
+
 def run_lint(
     repo: Path,
     spec_path: Path,
@@ -1441,8 +1687,18 @@ def run_lint(
 ) -> List[LintCheckResult]:
     deliverables, effective_text, linked_baseline = load_effective_contract(repo, spec_path)
     scoped, scope_prefixes = resolve_scoped_deliverables(deliverables, repo, paths)
+    city_contract = any(d.filename == 'T_Shuangjin_H16.png' for d in deliverables)
     expected_collisions = parse_expected_collisions(effective_text)
     expected_embeds = parse_expected_rock_embeds(linked_baseline) if linked_baseline else {}
+    if city_contract:
+        # ART-017 is a verbatim v0.1.6 reuse. Its new rows omit the legacy
+        # below-origin numbers, not the embedding requirement. Never inherit
+        # old material or collision rules over explicit new ones.
+        legacy = repo / 'docs/specs/v0.1.6-technical-spec.md'
+        if legacy.is_file():
+            inherited = parse_expected_rock_embeds(legacy.read_text(encoding='utf-8'))
+            expected_embeds.update({d.rel_path: inherited[d.rel_path] for d in scoped
+                                    if d.art_id == 'ART-017' and d.rel_path in inherited})
     expected_embeds.update(parse_expected_rock_embeds(effective_text))
     expected_max_materials = parse_expected_max_materials(effective_text)
     spec_model_rows = parse_spec_model_rows(effective_text)
@@ -1460,9 +1716,9 @@ def run_lint(
             errs.append("Missing ArtSource/ART_README.md provenance registry.")
         else:
             readme_txt = readme_path.read_text(encoding="utf-8", errors="replace")
-            for idx in range(1, 20):
+            for idx in range(1, 30 if city_contract else 20):
                 aid = f"ART-{idx:03d}"
-                if aid not in readme_txt:
+                if not re.search(rf'\b{aid}\b', readme_txt):
                     errs.append(f"ArtSource/ART_README.md missing entry for {aid}.")
             stock_re = re.compile(
                 r"(?:shutterstock|getty\s*images|istockphoto|adobe\s+stock|alamy|depositphotos|dreamstime|(?<!zero\s)(?<!no\s)\bwatermark)",
@@ -1471,6 +1727,11 @@ def run_lint(
             if stock_re.search(readme_txt):
                 errs.append("ArtSource/ART_README.md contains forbidden watermark/stock-agency text.")
 
+        if city_contract:
+            try:
+                errs.extend(check_source_ledger(repo))
+            except (OSError, ValueError, TypeError, KeyError) as exc:
+                errs.append(f'Invalid provenance inputs: {exc}')
         font_deliverables = [d for d in scoped if d.kind == "font"]
         fonts_checked = 0
         for fd in font_deliverables:
@@ -1498,13 +1759,22 @@ def run_lint(
                 lic_file = fp.with_name(f"{fp.stem}-LICENSE.txt")
                 if not lic_file.is_file() or lic_file.stat().st_size == 0:
                     errs.append(f"{fd.rel_path}/{fp.name}: Missing companion license sidecar {lic_file.name}.")
+                elif city_contract:
+                    notice = repo / f'Build/Notices/ThirdPartyNotices/{fp.stem}-OFL-1.1.txt'
+                    source = repo / 'ArtSource/Concepts_2D/UI/Fonts'
+                    if (not notice.is_file() or not (source / lic_file.name).is_file() or not (source / fp.name).is_file()
+                            or (source / fp.name).read_bytes() != fp.read_bytes()
+                            or lic_file.read_bytes() != (source / lic_file.name).read_bytes()
+                            or not notice.read_text(encoding='utf-8').endswith(lic_file.read_text(encoding='utf-8'))
+                            or b'SIL OPEN FONT LICENSE Version 1.1' not in lic_file.read_bytes()):
+                        errs.append(f'{fp.name}: source, static font or OFL notice parity failure.')
 
         results.append(
             LintCheckResult(
                 check_id="LINT-ART-01",
                 title="Provenance, license & static font completeness",
                 status="PASS" if not errs else "FAIL",
-                summary=f"ART_README verified (ART-001..ART-019); {fonts_checked} staged font(s) checked; {len(errs)} error(s)",
+                summary=f"ART_README ({'ART-003..ART-029' if city_contract else 'ART-001..ART-019'}); {fonts_checked} staged font(s) checked; {len(errs)} error(s)",
                 errors=errs,
             )
         )
@@ -1548,6 +1818,11 @@ def run_lint(
                     errs.append(f"{d.rel_path}: Expected {rule.bit_depth}-bit, got {info.bit_depth}-bit.")
                 if rule.channels and info.channels != rule.channels:
                     errs.append(f"{d.rel_path}: Expected {rule.channels}, got {info.channels}.")
+                if is_translucency_alpha_albedo(d) and info.channels == 'RGBA':
+                    with Image.open(fp) as screen:
+                        a_min, a_max = screen.getchannel('A').getextrema()
+                        if a_min == a_max:
+                            errs.append(f'{d.rel_path}: Flat paper translucency alpha.')
                 if is_height_alpha_albedo(d) and info.channels == "RGBA":
                     alpha_err = _check_height_alpha(d, fp)
                     if alpha_err:
@@ -1609,7 +1884,7 @@ def run_lint(
                                 errs.append(
                                     f"{d.rel_path}: Botanical cutout _ORM.B missing leaf-lamina transmission metadata (all zero)."
                                 )
-                        else:
+                        elif d.filename not in METAL_SHEETS:
                             if int(arr[:, :, 2].max()) != 0:
                                 errs.append(
                                     f"{d.rel_path}: Opaque dielectric _ORM.B metallic must be 0 (got max={int(arr[:, :, 2].max())})."
@@ -1634,6 +1909,7 @@ def run_lint(
                     d.rel_path,
                     seamless_wrap=bool(d.texture_rule and d.texture_rule.seamless_4way),
                     height_in_alpha=is_height_alpha_albedo(d),
+                    translucency_in_alpha=is_translucency_alpha_albedo(d),
                 )
                 errs.extend(d_errs)
             summary = f"Checked {len(pbr_items)} PBR map(s)"
@@ -1705,13 +1981,8 @@ def run_lint(
     # LINT-ART-05 & LINT-ART-06: Terrain de-striping/troughs, FBX invariants, bounds & collision hulls
     # ------------------------------------------------------------------
     model_items = [d for d in scoped if d.kind == "model"]
-    fbx_cache: Dict[str, Tuple[object, FbxExtendedInfo]] = {}
-    need_fbx = any(should_run(cid, matchers) for cid in ("LINT-ART-05", "LINT-ART-06", "LINT-ART-07", "LINT-ART-09"))
-    if need_fbx:
-        for d in model_items:
-            fp = repo / d.rel_path
-            if fp.is_file():
-                fbx_cache[d.rel_path] = (inspect_fbx(fp), inspect_fbx_extended(fp))
+    # Stream FBXs: do not retain millions of corner tuples across 92 meshes.
+    city_models = [d for d in model_items if d.art_id in ('ART-022', 'ART-024', 'ART-025')]
 
     # Shared terrain heightmap/slope/FFT cache for LINT-ART-05 & LINT-ART-10 (avoids 2x 2521x2521 PNG decode + FFT)
     check_terrain_any = not paths or any("Terrain" in p for p in paths)
@@ -1729,15 +2000,23 @@ def run_lint(
             if check_terrain:
                 t_errs, terrain_summary = check_terrain_destriping_and_troughs(repo, terrain_cache=terrain_cache)
                 errs.extend(t_errs)
+                if city_contract:
+                    try:
+                        errs.extend(check_city_terrain(repo))
+                    except (OSError, ValueError, TypeError, KeyError, IndexError) as exc:
+                        errs.append(f'Invalid Shuangjin terrain: {exc}')
 
             for d in model_items:
-                if d.rel_path not in fbx_cache:
+                fp = repo / d.rel_path
+                if not fp.is_file():
                     errs.append(f"{d.art_id}: Missing staged FBX {d.rel_path}.")
                     continue
-                fbx, ext = fbx_cache[d.rel_path]
+                fbx, ext = inspect_fbx(fp), inspect_fbx_extended(fp)
                 if not fbx.valid or not fbx.is_binary or ext.version < 7400:
                     errs.append(f"{d.rel_path}: Must be valid binary FBX 7.4+ (got valid={fbx.valid}, ver={ext.version}).")
                     continue
+                if ext.front_axis != 0:
+                    errs.append(f'{d.rel_path}: Expected X-forward (FrontAxis=0), got {ext.front_axis}.')
                 if fbx.up_axis != 2:
                     errs.append(f"{d.rel_path}: Expected Z-up (UpAxis=2), got {fbx.up_axis}.")
                 if abs(ext.unit_scale_factor - 1.0) > 1e-4:
@@ -1767,6 +2046,10 @@ def run_lint(
                 if req_embed is not None:
                     if fbx.min_up_m is None or (-fbx.min_up_m) + 1e-3 < req_embed:
                         errs.append(f"{d.rel_path}: Mesh must extend >= {req_embed:.2f} m below origin (got {fbx.min_up_m}).")
+                elif d.filename == 'SM_YunchuanDeltaHorizon.fbx':
+                    western = [z for x, _, z in ext.render_verts_m if x < -504]
+                    if not western or max(western) >= -8:
+                        errs.append(f'{d.rel_path}: western channel must be depressed below -8 m.')
                 else:
                     if fbx.min_up_m is not None and fbx.min_up_m < -0.05:
                         errs.append(f"{d.rel_path}: Ground-pivot mesh extends below origin (min Z={fbx.min_up_m:.3f} m).")
@@ -1791,10 +2074,11 @@ def run_lint(
         else:
             errs = []
             for d in model_items:
-                if d.rel_path not in fbx_cache:
+                fp = repo / d.rel_path
+                if not fp.is_file():
                     errs.append(f"{d.art_id}: Missing staged FBX {d.rel_path}.")
                     continue
-                fbx, ext = fbx_cache[d.rel_path]
+                fbx, ext = inspect_fbx(fp), inspect_fbx_extended(fp)
                 rule = d.model_rule
                 assert rule is not None
 
@@ -1824,15 +2108,7 @@ def run_lint(
                     if pinch_err:
                         errs.append(pinch_err)
 
-                required = set(expected_collisions.get(d.rel_path, []))
-                for name in sorted(required - ext.collision_hulls.keys()):
-                    errs.append(f"{d.rel_path}: Missing contracted collision hull {name}.")
-                for name, (points, faces) in ext.collision_hulls.items():
-                    if name not in required:
-                        errs.append(f"{d.rel_path}: Unexpected collision hull {name}.")
-                    ok_hull, reason = is_hull_closed_and_convex(points, faces)
-                    if not ok_hull:
-                        errs.append(f"{d.rel_path}: Collision hull {name} invalid: {reason}.")
+                errs.extend(collision_errors(d.rel_path, expected_collisions.get(d.rel_path, []), ext.collision_hulls))
             results.append(
                 LintCheckResult(
                     "LINT-ART-06",
@@ -1853,10 +2129,10 @@ def run_lint(
         else:
             errs = []
             for d in foliage_items:
-                if d.rel_path not in fbx_cache:
+                if not (repo / d.rel_path).is_file():
                     errs.append(f"{d.rel_path}: Missing botanical FBX.")
                     continue
-                _, ext = fbx_cache[d.rel_path]
+                ext = inspect_fbx_extended(repo / d.rel_path)
                 if "WindWeights" not in ext.color_layers:
                     errs.append(f"{d.rel_path}: Missing WindWeights vertex color attribute (found {list(ext.color_layers.keys())}).")
                     continue
@@ -1941,10 +2217,10 @@ def run_lint(
             errs = []
             metrics: List[str] = []
             for d in foliage_items:
-                if d.rel_path not in fbx_cache:
+                if not (repo / d.rel_path).is_file():
                     errs.append(f"{d.rel_path}: Missing botanical FBX.")
                     continue
-                _, ext = fbx_cache[d.rel_path]
+                ext = inspect_fbx_extended(repo / d.rel_path)
                 err_msg, metric = check_foliage_leaf_normals(d.rel_path, ext)
                 if metric:
                     metrics.append(metric)
@@ -1986,12 +2262,38 @@ def run_lint(
                 )
             )
 
+    if city_contract and should_run('LINT-ART-11', matchers):
+        errs = []
+        check_city = check_terrain_any or any('Shuangjin' in p for p in scope_prefixes)
+        try:
+            if check_city:
+                errs.extend(check_city_terrain(repo, dry=True))
+            if city_models:
+                variants = shuangjin.read_json(repo / 'Content/Data/ShuangjinDoors.json')['variants']
+            for d in city_models:
+                fp = repo / d.rel_path
+                if not fp.is_file():
+                    errs.append(f'{d.art_id}: Missing staged FBX {d.rel_path}.')
+                    continue
+                ext = inspect_fbx_extended(fp)
+                if d.art_id == 'ART-024':
+                    variant = fp.stem.split('_')[2]
+                    issues = check_door_pivot(ext, variant, variants[variant])
+                else:
+                    issues = check_building_clearance(ext, fp.stem)
+                errs.extend(f'{fp.name}: {issue}' for issue in issues)
+        except (OSError, ValueError, TypeError, KeyError, IndexError) as exc:
+            errs.append(f'Invalid Shuangjin inputs: {exc}')
+        status = 'PASS' if check_city or city_models else 'SKIP'
+        results.append(LintCheckResult('LINT-ART-11', 'Shuangjin H16, dry mask, clearances and door pivots',
+                                       'FAIL' if errs else status,
+                                       f'{45 if check_city else 0} roofs, {len(city_models)} FBX contracts; {len(errs)} error(s)', errs))
     return results
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Staging & Asset Pipeline Linter (LINT-ART-01..10, v0.1.6).")
-    parser.add_argument("--spec", default="docs/specs/v0.1.6-technical-spec.md", help="Technical spec path")
+    parser = argparse.ArgumentParser(description="Staging & Asset Pipeline Linter (LINT-ART-01..11, v0.2.0).")
+    parser.add_argument("--spec", default="docs/specs/v0.2.0-technical-spec.md", help="Technical spec path")
     parser.add_argument("--repo", default=str(REPO_ROOT), help="Repository root")
     parser.add_argument("--paths", nargs="*", default=None, help="Optional scoped paths/directories")
     parser.add_argument("--filter", default=None, help="Optional regex or comma-separated filter on check IDs")
