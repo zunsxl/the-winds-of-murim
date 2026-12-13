@@ -1082,6 +1082,53 @@ class TestPipelineAndSpecModelOverrides(unittest.TestCase):
             self.assertEqual(rc, 2)
             mock_run.assert_not_called()
 
+    def test_cmd_stop_terminates_active_ticket_workers_as_well_as_stages(self) -> None:
+        """pipeline.py stop must stop active ticket workers (e.g. ARCH-001 Implementer) in addition to pipeline stages."""
+        with tempfile.TemporaryDirectory() as td:
+            repo = Path(td)
+            ver_dir = repo / "Saved" / "Logs" / "orchestrator" / "v0.9.10"
+            active_dir = repo / "Saved" / "Logs" / "orchestrator" / "active"
+            ver_dir.mkdir(parents=True)
+            active_dir.mkdir(parents=True)
+
+            (ver_dir / "pipeline-state.json").write_text(
+                json.dumps(
+                    {
+                        "version": "v0.9.10",
+                        "status": "running",
+                        "runner_pid": 999999,
+                        "stages": {
+                            "ORCHESTRATOR": {"status": "running", "pid": 999995, "pgid": 999995},
+                        },
+                    }
+                ),
+                encoding="utf-8",
+            )
+            (active_dir / "ORCHESTRATOR.json").write_text(
+                json.dumps({"ticket_id": "ORCHESTRATOR", "pid": 999995, "pgid": 999995, "run_id": "orch-1"}),
+                encoding="utf-8",
+            )
+            (active_dir / "ARCH-001.json").write_text(
+                json.dumps({"ticket_id": "ARCH-001", "pid": 999994, "pgid": 999994, "run_id": "arch1-1"}),
+                encoding="utf-8",
+            )
+
+            args = orch_pipeline.argparse.Namespace(repo_root=repo, version="v0.9.10")
+            with (
+                mock.patch.object(orch_pipeline, "find_repo_root", return_value=repo),
+                mock.patch.object(orch_pipeline, "_terminate_pgid") as mock_term,
+            ):
+                rc = orch_pipeline.cmd_stop(args)
+
+            self.assertEqual(rc, 0)
+            self.assertGreaterEqual(mock_term.call_count, 2)
+            self.assertFalse((active_dir / "ORCHESTRATOR.json").exists())
+            self.assertFalse((active_dir / "ARCH-001.json").exists())
+            self.assertTrue((active_dir / "ORCHESTRATOR.exit.json").is_file())
+            self.assertTrue((active_dir / "ARCH-001.exit.json").is_file())
+            arch_exit = json.loads((active_dir / "ARCH-001.exit.json").read_text(encoding="utf-8"))
+            self.assertTrue(arch_exit["stopped_by_user"])
+
 
 if __name__ == "__main__":
     unittest.main()

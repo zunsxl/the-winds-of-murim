@@ -1457,32 +1457,70 @@ def _terminate_pgid(pgid: int | None, pid: int | None) -> None:
 def cmd_stop(args: argparse.Namespace) -> int:
     repo_root = find_repo_root(args.repo_root)
     sp = pipeline_state_path(repo_root, args.version)
-    if not sp.is_file():
-        print(json.dumps({"stopped": False, "reason": "No pipeline state found"}))
+    wd_active = orchestrator_runtime_dir(repo_root) / "active"
+
+    stopped_any = False
+    stopped_workers: list[str] = []
+
+    if sp.is_file():
+        state = json.loads(sp.read_text(encoding="utf-8"))
+        for stage in (state.get("stages") or {}).values():
+            if isinstance(stage, dict) and stage.get("status") == "running":
+                _terminate_pgid(stage.get("pgid"), stage.get("pid"))
+                stage["status"] = "stopped"
+                stopped_any = True
+
+        rpid = state.get("runner_pid")
+        if isinstance(rpid, int) and rpid > 0 and rpid != os.getpid() and pid_alive(rpid):
+            try:
+                os.kill(rpid, signal.SIGTERM)
+                stopped_any = True
+            except ProcessLookupError:
+                pass
+
+        state["status"] = "stopped"
+        state["updated_utc"] = utc_now_iso()
+        state["completed_utc"] = utc_now_iso()
+        atomic_write_json(sp, state)
+
+    # Terminate ALL active stage and ticket worker processes (including implementer/artist ARCH-NNN tickets)
+    if wd_active.is_dir():
+        done_utc = utc_now_iso()
+        for meta_file in sorted(wd_active.glob("*.json")):
+            if meta_file.name.endswith(".exit.json"):
+                continue
+            try:
+                meta = json.loads(meta_file.read_text(encoding="utf-8"))
+            except (OSError, json.JSONDecodeError):
+                meta = {}
+            _terminate_pgid(meta.get("pgid"), meta.get("pid"))
+            stopped_any = True
+            tid = str(meta.get("ticket_id") or meta_file.stem)
+            log_file = str(meta.get("log_file") or "")
+            if log_file and Path(log_file).is_file():
+                try:
+                    with Path(log_file).open("a", encoding="utf-8") as fh:
+                        fh.write(f"\n=== ORCHESTRATOR CHILD EXIT code=-15 utc={done_utc} ===\n")
+                except OSError:
+                    pass
+            atomic_write_json(
+                wd_active / f"{tid}.exit.json",
+                {
+                    "run_id": str(meta.get("run_id") or tid),
+                    "exit_code": -15,
+                    "completed_utc": done_utc,
+                    "log_file": log_file,
+                    "stopped_by_user": True,
+                },
+            )
+            meta_file.unlink(missing_ok=True)
+            stopped_workers.append(tid)
+
+    if not sp.is_file() and not stopped_workers:
+        print(json.dumps({"stopped": False, "reason": "No pipeline state or active workers found"}))
         return 0
 
-    state = json.loads(sp.read_text(encoding="utf-8"))
-    for stage in (state.get("stages") or {}).values():
-        if isinstance(stage, dict) and stage.get("status") == "running":
-            _terminate_pgid(stage.get("pgid"), stage.get("pid"))
-            stage["status"] = "stopped"
-
-    rpid = state.get("runner_pid")
-    if isinstance(rpid, int) and rpid > 0 and rpid != os.getpid() and pid_alive(rpid):
-        try:
-            os.kill(rpid, signal.SIGTERM)
-        except ProcessLookupError:
-            pass
-
-    wd_active = orchestrator_runtime_dir(repo_root) / "active"
-    for sid in ("PRODUCT-MANAGER", "PM-COLD-REVIEW", "SOFTWARE-ARCHITECT", "ARCHITECT-COLD-REVIEW", "ORCHESTRATOR"):
-        (wd_active / f"{sid}.json").unlink(missing_ok=True)
-
-    state["status"] = "stopped"
-    state["updated_utc"] = utc_now_iso()
-    state["completed_utc"] = utc_now_iso()
-    atomic_write_json(sp, state)
-    print(json.dumps({"stopped": True, "version": args.version}))
+    print(json.dumps({"stopped": stopped_any or bool(stopped_workers), "version": args.version, "stopped_workers": stopped_workers}))
     return 0
 
 
