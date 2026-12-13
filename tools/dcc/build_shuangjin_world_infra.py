@@ -59,7 +59,6 @@ import common_fbx as fbx
 WHARF = 'Waterfront_WharfTimber_Wrap'
 STONE = 'Waterfront_CanalMasonry_Wrap'
 WOOD = 'Arch_TimberWeathered_Wrap'
-ROOF = 'Arch_RoofClayTile_Wrap'
 VISTA = 'LanternWard_Vista_Clamp'
 WATER = 'Water_Shuangjin'
 HILLS = 'Ground_Meadow_Wrap'
@@ -221,9 +220,8 @@ def collar(step):
 
 def foothills(x, y, fraction, edge):
     angle = math.atan2(y, x)
-    # Clip only the outer band; keep the native collar and inner ridges fixed.
     inner = math.hypot(x, y)
-    r = min(inner + (6500 - inner)*fraction, HORIZON_RADIUS_M)
+    r = inner + (HORIZON_RADIUS_M - inner)*fraction
     x, y = r*math.cos(angle), r*math.sin(angle)
     if x < -504:
         return x, y, -10.5
@@ -236,7 +234,11 @@ def foothills(x, y, fraction, edge):
     hills = 23 + 620*ridge*(.17+.83*fraction)
     if r < 1650:
         hills = .55*hills + .45*round(hills/7)*7
-    land = max(0, min(1, (x+95+25*math.sin(y/130))/150))
+    # Roll the headlands off into the channel, and turn the last ridge
+    # down beyond its crest instead of slicing it at the outer ring.
+    coast = min(1, max(0, (x+436+45*math.sin(y/280))/min(1420, 380+.2*r)))
+    rim = min(1, (1-fraction)*6)
+    land = coast**2*(3-2*coast) * rim**2*(3-2*rim)
     z = -10.5 + land*(hills+10.5)
     return x, y, edge + min(1, fraction*8)*(z-edge)
 
@@ -299,31 +301,62 @@ def pavilion_roof(m, center, size):
     for f, rise in ((.96,0), (1,.07), (.72,.23), (.42,.54), (.045,1)):
         rings.append([(x+i*f*a,y+j*f*b,z+h*(rise+.18*abs(i*j)*f*f))
                       for i,j in ((-1,-1),(0,-1),(1,-1),(1,0),(1,1),(0,1),(-1,1),(-1,0))])
+    tile = region(VISTA,.01,.012,.99,.15)
     # The tips lift away from the eave plane: cap with a fan, never an
     # eight-point non-planar ngon whose first three points project vertically.
     rows = [m.points(ring) for ring in rings]
     for row, dz, sign in ((rows[0],0,-1), (rows[-1],h,1)):
         center = m.points([(x,y,z+dz)])[0]
         for i in range(8):
-            m.face([center,row[i-1],row[i]][::sign], ROOF)
+            m.face([center,row[i-1],row[i]][::sign], tile)
     for lower, upper in zip(rows,rows[1:]):
         for i in range(8):
-            m.face([lower[i-1],lower[i],upper[i]], ROOF)
-            m.face([lower[i-1],upper[i],upper[i-1]], ROOF)
-    m.box(ROOF, (x,y,z+h*.97), (a*.15,b*.72,h*.06))
+            m.face([lower[i-1],lower[i],upper[i]], tile)
+            m.face([lower[i-1],upper[i],upper[i-1]], tile)
+    m.box(tile, (x,y,z+h*.97), (a*.15,b*.72,h*.06))
+
+
+def far_bank(m):
+    """1B: keep the western channel of ART-020 submerged. The dry bank
+    belongs to the displaced ART-021 skyline, not the world-origin ring.
+    Two shoulders behind the quays frame a low winding inlet at the centre.
+    """
+    previous = None
+    for i in range(161):
+        y = (i-80)*6.86
+        edge = min(1, (550-abs(y))/96)
+        inlet = math.exp(-((y+15)/83)**2)
+        front = (172+39*math.cos(y/52)+19*math.sin(y/13))*(1-inlet)-219*inlet
+        row = []
+        for j in range(65):
+            t = j/64
+            x = front-(front+250)*t
+            ridge = math.sin(y/57+x/24)+.54*math.sin(y/22-x/16)+.26*math.cos(y/8+x/5)
+            high = .68+.23*math.cos(y/96+1.6)+.09*math.cos(y/44)
+            shoulder = math.exp(-((x+105+23*math.sin(y/76))/52)**2)
+            crest = math.exp(-((x+218+10*math.cos(y/39))/29)**2)
+            h = 4 + 24*shoulder + 80*high*crest
+            slope = min(1, j/4, (64-j)/4)*edge*(1-.78*inlet)
+            row.append((x,y,slope*h*(1+.13*ridge)))
+        current = m.points(row)
+        if previous:
+            for j in range(64):
+                m.face([previous[j],current[j],current[j+1],previous[j+1]], HILLS)
+        previous = current
 
 
 def skyline():
     m = PortMesh('Vista', 'SM_LanternWard_Skyline')
     rng = np.random.default_rng(108020)
+    far_bank(m)
     for side in (-1,1):
         offset = .5 if side > 0 else 0
         for row in range(4):
             for i in range(11):
-                y = side*(72 + i*44 + row*5)
-                x = 191 - 118*row + rng.uniform(-10,10)
-                height = rng.uniform(10,20) + row*6
-                m.box(STONE, (x-12,y,2+row), (120,44,4+2*row))
+                y = side*(74 + i*43 + row*5)
+                x = 162 - 104*row + 24*math.sin(i*.63+side) + rng.uniform(-9,9)
+                height = rng.uniform(8,17) + row*6
+                m.box(STONE, (x-9,y,2+row), (110,43,4+2*row))
                 start = rng.choice([.01,.16,.605,.765])
                 front = region(VISTA,start,offset+.345,start+.15,offset+.485)
                 m.box(front, (x,y,4+height/2), (32,40,height))
@@ -346,14 +379,17 @@ def wharf(pier):
     length, width, deck, top, depth = (30,6,2.15,2.7,3.5) if pier else (26,7,2.1,2.4,3.4)
     # Heads sit proud of the wale; walkway remains unobstructed down the middle.
     count = int(length*4)
+    # Continuous subdeck hides the stringers even at grazing incidence.
+    # Cut a shallow V between boards, not a through-gap down to the piles.
+    m.box(WOOD,(0,0,deck-.129),(length,width-.65,.118))
     for i in range(count):
         x = (i+.5)/4 - length/2
-        m.box(WHARF, (x,0,deck-.075), (.244,width-.65,.15), .009)
+        m.box(WHARF, (x,0,deck-.038), (.249,width-.65,.076), .004)
     m.block((0,0,deck-.27), (length,width-.65,.54))
     for side in (-1,1):
         y = side*(width/2-.29)
         for offset in (.03,1.6):
-            m.box(WOOD, (0,y-side*offset,deck-.33), (length,.33,.39), .015)
+            m.box(WOOD, (0,y-side*offset,deck-.379), (length,.33,.39), .015)
         n = 8 if pier else 7
         for i in range(n+1):
             x = (length-.64)*(i/n-.5)
@@ -368,7 +404,7 @@ def wharf(pier):
                 m.beam(WOOD,(x,y,.1),(end,y,deck-.4),.18)
                 m.beam(WOOD,(end,y-side*.19,.1),(x,y-side*.19,deck-.4),.18)
             if side == 1:
-                m.box(WOOD,(x,0,deck-.63),(.28,width-.24,.28),.01)
+                m.box(WOOD,(x,0,deck-.71),(.28,width-.24,.28),.01)
     if not pier:
         for i in range(12):
             m.box(WHARF,(0,-2.89,1.82-i*.27),(26,.18,.264),.009)
@@ -384,24 +420,32 @@ def wharf(pier):
 def bridge():
     m = PortMesh('Waterfront', 'SM_Canal_ArchBridge_01', 'UCX')
     # Longitudinal slices keep the channel open; the soffit clears 2.8 m
-    # over the central 7 m. No single convex proxy across the navigation arch.
+    # over the central 7 m. Spring inside the 6 m quay line, not behind it.
+    spring = 5.85
     def levels(x):
         t = abs(x)
-        return 3.93*math.sqrt(max(0, 1-(t/8)**2)), 4.54-.21*max(0,t-1.6)
-    stations = list(range(-12,-8)) + list(np.linspace(-8,8,41)) + list(range(9,13))
+        return 3.91*math.sqrt(max(0, 1-(t/spring)**2)), 4.54-.21*max(0,t-1.6)
+    arch = [-spring*math.cos(math.pi*i/48) for i in range(49)]
+    stations = [-12,-9,-7,*arch,7,9,12]
     def section(x, y, width, a, b):
         return [(x,y+j*width/2,z) for j,z in ((-1,a),(1,a),(1,b),(-1,b))]
+    # One indexed soffit: no internal slice caps or discontinuous jambs.
+    m.loft([section(x,0,4,*levels(x)) for x in stations], STONE)
     for x0,x1 in zip(stations, stations[1:]):
         ends = (x0,x1)
-        profiles = [section(x,0,4, *levels(x)) for x in ends]
-        m.loft(profiles, STONE)
         m.hulls.append([p for x in ends for p in section(x,0,4,levels(x)[0],levels(x)[1]+.046)])
         for side in (-1,1):
             y = side*1.89
-            if -8 <= x0 < 8:
-                stones = (x0+.003, x1-.003)
-                m.loft([section(x,side*2,.19,levels(x)[0],levels(x)[0]+.29) for x in stones], STONE)
-                m.loft([section(x,side*2,.223,levels(x)[0]+.23,levels(x)[0]+.298) for x in stones], STONE)
+            if -spring <= x0 < spring:
+                # Dressed concentric archivolt, including the vertical returns.
+                for scale, width in ((1.077,.19),(1.092,.227)):
+                    profiles = []
+                    for x in ends:
+                        z = levels(x)[0]
+                        inner = 1 if scale < 1.08 else 1.073
+                        profiles.append([(x*s,side*2+dy*width/2,z*s) for s,dy in
+                                         ((inner,-1),(inner,1),(scale,1),(scale,-1))])
+                    m.loft(profiles, STONE)
             m.loft([section(x,y,.22,levels(x)[1]-.03,levels(x)[1]+.78) for x in ends], STONE)
             for dz, w in ((-.13,.38),(.74,.33)):
                 m.loft([section(x,y,w,levels(x)[1]+dz,levels(x)[1]+dz+.12) for x in ends], STONE)
@@ -433,18 +477,30 @@ def embankment(stairs):
         for i in range(25):
             x = (i-12)*.42
             top = -1.56 + i*(4.16/24)
-            m.box(STONE,(x,0,(top-2.4)/2),(.42,4.2,top+2.4),.015)
+            m.box(STONE,(x,0,(top-2.4)/2),(.42,4.2,top+2.4))
             m.block((x,0,(top-2.4)/2),(.42,4.2,top+2.4))
-            for side in (-1,1):
-                m.box(STONE,(x,side*2.22,(top-2.4)/2),(.42,.27,top+2.4),.012)
+        # Solid raking cheeks, with one continuous sloped cap per side.
+        for side in (-1,1):
+            y = side*2.225
+            for cap in (False,True):
+                profiles = []
+                for x,top in ((-5.25,-1.48),(4.62,2.54),(5.25,2.54)):
+                    bottom,half = (top-.09,.153) if cap else (-2.4,.134)
+                    upper = top+.06 if cap else top-.08
+                    profiles.append([(x,y+v,z) for v,z in ((-half,bottom),(half,bottom),(half,upper),(-half,upper))])
+                m.loft(profiles,STONE)
         return m
     m.box(STONE,(0,0,.04),(23,1.6,5.08))
     m.block((0,0,.25),(23,1.84,5.5))
     for i in range(11):
         for side in (-1,1):
             for j in range(16):
-                x = (j-7.5)*1.4 + (-.27 if i%2 else .27)
-                m.box(STONE,(x,side*.815,-2.27+.46*i),(1.396,.15,.457),.013)
+                # Alternate stretcher joints but return both ends flush: no
+                # exposed teeth where a run meets a bridge spring or landing.
+                shift = -.27 if i%2 else .27
+                a = -11.5 if j==0 else (j-8)*1.42+shift
+                b = 11.5 if j==15 else (j-7)*1.42+shift
+                m.box(STONE,((a+b)/2,side*.815,-2.27+.46*i),(b-a-.004,.15,.457),.013)
     for i in range(20):
         m.box(STONE,((i-9.5)*1.15,0,2.78),(1.145,1.91,.44),.018)
     return m
@@ -484,14 +540,18 @@ def preview_material(mat):
         nt.links.new(normal.outputs[0], shader.inputs['Normal'])
         return
     inherited = {'Ground_Meadow':'Ground', 'Leaf_Bamboo':'Foliage', 'Rock_Mountain':'Rocks'}
-    if slot in inherited:
+    if slot == 'Foliage_Willow':
+        slot = 'Leaf_Willow'
+    if slot.endswith('_Willow'):
+        path = TEXTURES.parent / 'Foliage' / f'T_{slot}_D.png'
+    elif slot in inherited:
         path = TEXTURES.parent / inherited[slot] / f'T_{slot}_D.png'
     else:
         path = next(TEXTURES.glob(f'*/T_{slot}_D.png'))
     tex = nt.nodes.new('ShaderNodeTexImage')
     tex.image = bpy.data.images.load(str(path), check_existing=True)
     nt.links.new(tex.outputs['Color'], shader.inputs['Base Color'])
-    if 'StreetDressing' in slot or 'Leaf_Bamboo' in slot:
+    if 'StreetDressing' in slot or slot.startswith('Leaf_'):
         nt.links.new(tex.outputs['Alpha'], shader.inputs['Alpha'])
     if 'Emissive' in mat.name:
         mask = nt.nodes.new('ShaderNodeTexImage')
@@ -556,7 +616,16 @@ def render(obj, family, samples):
             shader = black.node_tree.nodes['Principled BSDF']
             shader.inputs['Base Color'].default_value = (.003,.003,.003,1)
             shader.inputs['Specular IOR Level'].default_value = 0
-            scene.view_layers[0].material_override = black
+            if family == 'Foliage':
+                # Keep the atlas cutouts in silhouette, not opaque card rectangles.
+                for mat in obj.data.materials:
+                    tree = mat.node_tree
+                    surface = tree.nodes['Principled BSDF']
+                    tree.links.remove(surface.inputs['Base Color'].links[0])
+                    surface.inputs['Base Color'].default_value = (.003,.003,.003,1)
+                    surface.inputs['Specular IOR Level'].default_value = 0
+            else:
+                scene.view_layers[0].material_override = black
         camera.location = pos
         camera.rotation_euler = (focus-pos).to_track_quat('-Z','Y').to_euler()
         scene.render.filepath = str(PREVIEWS / f'{obj.name}_{label}.png')

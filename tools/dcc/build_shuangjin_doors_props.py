@@ -67,24 +67,27 @@ def hardware(m, variant, width, height):
             m.box(HINGE,(.074,side*.05,anchor),(.093,.013,.36))
             m.box(BRONZE,(.23,side*.049,anchor),(.23,.01,.038),.003)
         n = 7 if variant == 'CourtyardGate' else 5
-        for row in (.15,height*.34,height*.68,height-.15):
+        for row in (.072,height*.34,height*.68,height-.072):
             for i in range(n):
                 px = .19+i*(width-.38)/(n-1)
-                m.tube(IRON, [(px,side*.028,row),(px,side*.054,row),(px,side*.06,row)], [.022,.022,.013])
+                # Forged lenticular cap seated on the rail, 9 mm proud.
+                profile = ((.043,.026),(.048,.026),(.052,.021),(.055,.011),(.056,.004))
+                m.tube(IRON,[(px,side*d,row) for d,_ in profile],[r for _,r in profile],12)
 
 
 def door(variant, settings):
     width = settings['clearWidthCm']/(200 if variant in ('DoubleHinged','CourtyardGate') else 100)
     height = settings['clearHeightCm']/100
     m = PortMesh('Doors', f'SM_Door_{variant}_01', 'UBX')
+    m.scale = .48  # 983 px/m on both 2K timber sheets at interaction range.
     sliding = variant == 'SlidingLattice'
     cx = 0 if sliding else width*.5
     m.block((cx,0,height/2),(width,.12,height))
     rail = WOOD if sliding else LACQUER
     for side in (-1,1):
         m.box(rail,(cx+side*(width/2-.067),0,height/2),(.134,.092,height),.006)
-    for z in (.061,height-.061):
-        m.box(rail,(cx,0,z),(width-.26,.09,.122),.005)
+    for z in (.072,height-.072):
+        m.box(rail,(cx,0,z),(width-.266,.094,.144),.005)
     if sliding:
         m.box(PAPER,(0,0,1.41),(width-.26,.032,1.94))
         m.box(WOOD,(0,0,.27),(width-.26,.055,.34),.007)
@@ -95,10 +98,14 @@ def door(variant, settings):
     else:
         n = {'SingleHinged':7,'DoubleHinged':5,'CourtyardGate':6}[variant]
         pitch = (width-.26)/n
-        for i in range(n):
-            m.box(WOOD,(.13+(i+.5)*pitch,0,height/2),(pitch,.059,height-.22),.007)
-        for z in (height*.34,height*.68):
-            m.box(rail,(cx,0,z),(width-.25,.09,.123),.007)
+        low = .141
+        for middle in (height*.34,height*.68,height-.06):
+            high = middle-.081
+            for i in range(n):
+                m.box(WOOD,(.13+(i+.5)*pitch,0,(low+high)/2),(pitch,.068,high-low),.004)
+            if middle < height-.1:
+                m.box(rail,(cx,0,middle),(width-.266,.094,.168),.005)
+            low = middle+.081
     hardware(m,variant,width,height)
     return m
 
@@ -132,14 +139,34 @@ def bale(m, pos, size):
         m.box(WOOD,(x+side*(w/2+.004),y,z+h*.48),(.014,d-.074,.027),.004)
 
 
-def cargo(m, origin, count, size):
+def freight(m, pos, size, linen):
+    """Pale plank tea chests and folded linen with narrow hemp lashings."""
+    x,y,z = pos
+    w,d,h = size
+    m.box(SAIL if linen else PLANK,(x,y,z+h/2),size,.048 if linen else .013)
+    if not linen:
+        m.box(PLANK,(x,y,z+h-.032),(w+.012,d+.012,.069),.008)
+    for s in (-.29,.29):
+        m.box(LINE,(x+s*w,y,z+h/2),(.023,d+.02,h+.014),.004)
+    if linen:
+        m.box(LINE,(x,y,z+h*.44),(w+.015,d+.014,.022),.003)
+    else:
+        for s in (-1,1):
+            m.box(PLANK,(x,y+s*d*.5,z+.042),(w,.026,.06),.004)
+
+
+def cargo(m, origin, count, size, aboard=False):
     x,y,z = origin
     nx,ny,nz = count
     w,d,h = size
     for i in range(nx):
         for j in range(ny):
             for k in range(nz):
-                bale(m,(x+(i-(nx-1)/2)*(w+.034),y+(j-(ny-1)/2)*(d+.03),z+.009+k*(h+.019)),size)
+                pos = (x+(i-(nx-1)/2)*(w+.034),y+(j-(ny-1)/2)*(d+.03),z+.009+k*(h+.019))
+                if aboard:
+                    freight(m,pos,size,(i+2*j+k)%3==0)
+                else:
+                    bale(m,pos,size)
     m.block((x,y,z+nz*(h+.015)/2),((w+.034)*nx,(d+.03)*ny,(h+.015)*nz))
 
 
@@ -201,7 +228,12 @@ def hull(m, length, beam, depth, deck):
                 x,y,z = ends[0]
                 m.box(WOOD,(x+.06,side*y,z+.15),(.107,.098,.46),.008)
         x,y,z = ends[0]
-        m.box(PLANK,(x+length/count/2,0,z+.008),(length/count-.004,2*y-.094,.048),.005)
+        if length > 10:
+            # Match the flared sheer exactly at both ends of each thwart.
+            m.loft([[(u,v*(r-.04),h+dz) for v,dz in
+                     ((-1,-.018),(1,-.018),(1,.037),(-1,.037))] for u,r,h in ends],PLANK)
+        else:
+            m.box(PLANK,(x+length/count/2,0,z+.008),(length/count-.004,2*y-.094,.048),.005)
     for x,y,z in stations[::count]:
         m.box(WOOD,(math.copysign(abs(x)-.07,x),0,z+.146),(.14,y*2+.1,.31),.008)
         for side in (-1,1):
@@ -228,17 +260,22 @@ def rig(m, x, peak, span):
             for dz in (.021,.055,.089):
                 m.box(LINE,(px,y,z0+.18+dz),(.129,.154,.03),.004)
         m.tube(LINE,[(x+side*(span/2-.21),-.17,z),(x,0,peak-.32)],.019)
-    # Slack cloth between reef points; three nested folds and turns of cord.
-    for layer in range(3):
-        path = []
-        for i in range(65):
-            sag = .158*math.sin(math.pi*i/8)**2
-            path.append((x+span*(i/64-.5),-.19-.065*layer,z-.115-.11*layer-sag))
-        m.tube(SAIL,path,.098,9)
-    for i in range(9):
-        px = x+span*(i/8-.5)
-        m.tube(LINE,[(px,-.17+.212*math.cos(t*.31416),z-.158+.303*math.sin(t*.31416)) for t in range(21)],.024,6)
-    m.block((x,-.26,z-.23),(span,.39,.67))
+    # A single fluted roll on the yard. Ties share its exact cross section;
+    # pinching at a tie changes thickness, never the axis of the bundle.
+    bays = round(span/.86)
+    def fold(u, angle, band=0):
+        fullness = .88+.12*math.sin(math.pi*u*bays)**2
+        r = fullness*(.168+.009*math.cos(7*angle+.48*math.sin(9*u)))+band
+        return (x+(span-.24)*(u-.5),-.226+r*math.cos(angle),z-.102+.94*r*math.sin(angle))
+    angles = [math.tau*i/28 for i in range(28)]
+    m.loft([[fold(j/(8*bays),a) for a in angles] for j in range(8*bays+1)],SAIL)
+    for j in range(bays+1):
+        u = j/bays
+        # Two narrow turns tucked into the reef, no loose rope hoops.
+        for dx in (-.012,.012):
+            path = [fold(u+dx/span,a,.003) for a in angles+[0]]
+            m.tube(LINE,path,.011,6)
+    m.block((x,-.216,z-.1),(span,.35,.34))
 
 
 def junk():
@@ -246,8 +283,8 @@ def junk():
     hull(m,16,4.35,1.4,.82)
     rig(m,-3.8,6.51,4.8)
     rig(m,2.44,8.1,6.7)
-    cargo(m,(-1.15,.15,.87),(4,3,2),(.77,.65,.48))
-    cargo(m,(4.25,.17,.943),(2,2,1),(.85,.69,.53))
+    cargo(m,(-1.15,.15,.862),(4,3,2),(.77,.65,.48),aboard=True)
+    cargo(m,(4.25,.17,.922),(2,2,1),(.85,.69,.53),aboard=True)
     for x in (-5.3,5.6):
         m.box(WOOD,(x,0,1.104),(.25,3.26,.17),.017)
     coil(m,(1.47,-.75,.86))
@@ -499,21 +536,29 @@ def beacon():
     m = PortMesh('Lighting','SM_Light_SignalBeacon_01','UCX')
     for i in (-1,1):
         for j in (-1,1):
-            m.box(FRAME,(i*.621,j*.621,.157),(.25,.25,.314),.019)
-            m.beam(FRAME,(i*.646,j*.646,.49),(i*.94,j*.94,2.56),.109)
-            m.box(FRAME,(i*.933,j*.933,2.52),(.169,.169,.16),.008)
-    for width,z,h in ((1.53,.245,.142),(1.386,.41,.213),(1.52,.561,.119)):
-        m.box(FRAME,(0,0,z),(width,width,h),.018)
-    embers(m,1.245,.648)
-    for i in (-1,1):
-        for axis in (0,1):
-            def point(x,y,z):
-                return (x,i*y,z) if axis else (i*y,x,z)
-            for j in range(-4,5):
-                m.beam(FRAME,point(j*.135,.675,.52),point(j*.19,.933,2.51),.05)
-            for z,r,w in ((.6,.691,.117),(.718,.691,.04),(2.52,.935,.149),(2.408,.931,.044)):
-                m.beam(BANDING if w<.1 else FRAME,point(-r,r,z),point(r,r,z),w)
-    m.hulls.append([(x*r,y*r,z) for r,z in ((.76,0),(1,2.6)) for x in (-1,1) for y in (-1,1)])
+            m.box(FRAME,(i*.39,j*.39,.066),(.145,.145,.132),.013)
+            m.box(BANDING,(i*.452,j*.452,.684),(.058,.058,.866),.009)
+    for width,z,h,stock in ((1.03,.132,.076,BANDING),(.914,.225,.132,FRAME),
+                            (.959,.236,.026,BANDING),(.995,.316,.079,BANDING)):
+        m.box(stock,(0,0,z),(width,width,h),.011)
+    embers(m,.83,.373)
+    for axis in (0,1):
+        def point(x,y,z):
+            return (x,y,z) if axis else (y,x,z)
+        for i in (-1,1):
+            for j in range(-3,4):
+                m.box(BANDING,point(j*.113,i*.452,.715),(.033,.033,.78),.006)
+            for z,w,h in ((.393,.055,.076),(.464,.046,.024),(1.024,.05,.024),(1.09,.079,.073)):
+                m.box(BANDING,point(0,i*.452,z),point(.906,w,h),.008)
+        for j in range(-1,2):
+            z = .521+axis*.122
+            m.tube(FRAME,[point(-.373,j*.226,z),point(.37,j*.184,z+.045)],.068,9)
+    # Slender lifting bail keeps the 2.60 m fixture height without putting a
+    # tall screen of bars across the lookout. Flame socket remains at +.80 m.
+    bail = [(.496*math.cos(i*math.pi/32),0,1.79+.653*math.sin(i*math.pi/32)) for i in range(33)]
+    m.tube(BANDING,[(.496,0,1.07),*bail,(-.496,0,1.07)],.016)
+    hoop(m,BANDING,(0,0,2.509),.077,.014)
+    m.hulls.append([(x*r,y*r,z) for r,z in ((.515,0),(.515,1.13),(.09,2.6)) for x in (-1,1) for y in (-1,1)])
     return m
 
 
