@@ -1,6 +1,6 @@
 # The Winds of Murim — Art Direction
 
-> **Status:** Approved ([DEC-029](decisions.md#art-direction-decisions); amended for third-person open-world eye-level presentation by [DEC-087](decisions.md#open-world-pivot-decisions-v020)–[DEC-089](decisions.md#open-world-pivot-decisions-v020), [DEC-093](decisions.md#open-world-pivot-decisions-v020), [DEC-094](decisions.md#open-world-pivot-decisions-v020))
+> **Status:** Approved ([DEC-029](decisions.md#art-direction-decisions); amended for third-person open-world eye-level presentation by [DEC-087](decisions.md#open-world-pivot-decisions-v020)–[DEC-089](decisions.md#open-world-pivot-decisions-v020), [DEC-093](decisions.md#open-world-pivot-decisions-v020), [DEC-094](decisions.md#open-world-pivot-decisions-v020), and milestone timing by [DEC-097](decisions.md#v020-decisions))
 > **Direction:** Radiant Celestial Courts
 > **Coverage:** Full grounded-to-celestial visual arc across **Yunchuan** from third-person eye level, walk-in interiors, rooftops, and vistas
 > **Owner:** Designer, with the project owner
@@ -83,7 +83,7 @@ Grounded architecture uses weathered timber, earthy mineral plaster, grey clay r
 ### Seamless Walk-In Interiors & Furnishings (`DEC-088`)
 
 - **Every standing building is walk-in ready:** Zero loading screens. Exterior doors, shutters, interior thresholds, stairs, upper galleries, and balconies align seamlessly between exterior shells and interior spaces so daylight, weather, and lantern bounce flow credibly across openings.
-- **Bespoke landmarks + modular furnished archetypes:** Hero landmarks (Port Guildhall, Grand Teahouse/Inn, Martial Hall, Customs House, Canal Warehouse, Harbor Shrine, Black-Market Den) receive unique architectural layouts and custom centerpiece props. Everyday merchant shophouses, dockside tenements, and residential courtyards are assembled from rich modular timber/plaster structural kits paired with varied furnished room presets (shop counter, tea parlor, study, bedroom, kitchen/hearth, storage loft) so every entered room feels genuinely lived-in.
+- **Bespoke landmarks + modular furnished archetypes:** Hero landmarks (Port Guildhall, Grand Teahouse/Inn, Martial Hall, Customs House, Canal Warehouse, Harbor Shrine & Signal Tower, Black-Market Den) receive unique architectural layouts and custom centerpiece props. Everyday merchant shophouses, dockside tenements, and residential courtyards are assembled from rich modular timber/plaster structural kits paired with varied furnished room presets (shop counter, tea parlor, study, bedroom, kitchen/hearth, storage loft) so every entered room feels genuinely lived-in.
 - **Traversal & combat-ready metrics (`DEC-088`, `DEC-089`):** Every city structure enforces continuous *qinggong*-ready rooftop/eave lines and generous interior clearances (`>= 1.6 m` doorways, `>= 2.0 m` primary corridors/stairs, `>= 3.2 m` ceiling heights) so third-person over-the-shoulder camera framing and indoor martial combat never clip or demand geometry rebuilds.
 
 | Material | Visual role | Eye-level & distance treatment |
@@ -158,11 +158,12 @@ Body text stays readily legible; decorative calligraphy stays strictly on displa
 | Milestone | Art-direction application |
 |---|---|
 | `v0.1.0`–`v0.1.6` *(Shipped)* | Grounded Jiangnan valley (`Home Valley`), water, PCG vegetation, sky/seasons/weather, sumi-ink UI shell |
-| `v0.2.0` — Shuangjin Port City & 3P Foundation | Eye-level *Where Winds Meet* canal-port craft across 6 Shuangjin districts, 100% seamless furnished walk-in interiors, Lantern Ward distant vista, hero protagonist silhouette; `Epic` 1440p60 visual and performance sign-off; `Low` 1080p60 automated floor check |
-| `v0.3.0` *(Tentative)* — *Qinggong*, Riverboats & Mounts | Athletic *qinggong* wind/water feedback, Song-inspired sampans/riverboats, mounts, redesigned sumi-ink 3P HUD & minimap |
-| `v0.4.0` *(Tentative)* — Living Shuangjin | Port citizens, merchants, and patrons with realistic eye-level costume variety and day/night interior warmth |
-| `v0.5.0` *(Tentative)* — Grounded *Wuxia* Combat | Crisp steel weapon craft, deflection sparks, posture feedback, grounded martial motion & restrained *qi* VFX |
-| `v0.6.0` *(Tentative)* — *Jianghu* Sandbox | *Yamen* constables, bounty hunters, faction emblems/banners, cinnabar heat seals, and street-hustle props |
+| `v0.2.0` — Shuangjin Port City | Eye-level *Where Winds Meet* canal-port craft across 6 Shuangjin districts, 100% seamless furnished walk-in interiors (7 paired landmarks + 6×2 modular room presets), dusk/night lantern lighting, sheltered-interior weather masking, Lantern Ward distant vista, lean sumi-ink exploration HUD & `Pass Time` modal (zero character assets; inspected via bounded ghost camera per [DEC-097](decisions.md#v020-decisions)); `Epic` 1440p60 visual and performance sign-off; `Low` 1080p60 automated floor check |
+| `v0.3.0` *(Tentative)* — Third-Person Protagonist, Grounded Movement & Camera | Locked default hero protagonist silhouette, layered grounded *Jianghu* attire, eye-level cloth/hair/surface fidelity, grounded locomotion animations, and `2–6 m` over-the-shoulder camera framing ([DEC-097](decisions.md#v020-decisions)) |
+| `v0.4.0` *(Tentative)* — *Qinggong*, Riverboats & Mounts | Athletic *qinggong* wind/water feedback, Song-inspired drivable sampans/riverboats, mounts, ink-wash minimap & expanded sumi-ink 3P HUD |
+| `v0.5.0` *(Tentative)* — Living Shuangjin | Port citizens, merchants, and patrons with realistic eye-level costume variety and day/night interior warmth |
+| `v0.6.0` *(Tentative)* — Grounded *Wuxia* Combat | Crisp steel weapon craft, deflection sparks, posture feedback, grounded martial motion & restrained *qi* VFX |
+| `v0.7.0` *(Tentative)* — *Jianghu* Sandbox | *Yamen* constables, bounty hunters, faction emblems/banners, cinnabar heat seals, and street-hustle props |
 | `P2-1`–`P2-4` *(Tentative)* — Yunchuan Expansion & Cultivation | Coherent regional material shifts across Lantern Ward, Danyang, alpine/autumn/arid/karst biomes, the 4 Sect Seats, plus Stage 2 amber-jade cultivation & tribulations |
 | `P2-5`–`P2-6` *(Tentative)* — Celestial Courts & Character Creator | Stage 3 pale-stone suspended Celestial Courts, selective gold radiance, and full protagonist customization options |
 
@@ -202,6 +203,6 @@ Inspect across **eye-level street framing (`2–6 m`)**, **seamless walk-in furn
 
 ## 15. Approval and amendments
 
-Approved under [DEC-029](decisions.md#art-direction-decisions) and amended for the third-person open-world pivot under [DEC-087](decisions.md#open-world-pivot-decisions-v020)–[DEC-089](decisions.md#open-world-pivot-decisions-v020) and [DEC-093](decisions.md#open-world-pivot-decisions-v020)–[DEC-094](decisions.md#open-world-pivot-decisions-v020). Amendments follow the Designer profile (`agents/designer.md`): resolve new visual questions with the owner, obtain explicit approval, and update this document and [docs/decisions.md](decisions.md).
+Approved under [DEC-029](decisions.md#art-direction-decisions) and amended for the third-person open-world pivot under [DEC-087](decisions.md#open-world-pivot-decisions-v020)–[DEC-089](decisions.md#open-world-pivot-decisions-v020) and [DEC-093](decisions.md#open-world-pivot-decisions-v020)–[DEC-094](decisions.md#open-world-pivot-decisions-v020) (with Section 12 milestone timing amended by [DEC-097](decisions.md#v020-decisions) to defer hero character assets from `v0.2.0` to `v0.3.0`). Amendments follow the Designer profile (`agents/designer.md`): resolve new visual questions with the owner, obtain explicit approval, and update this document and [docs/decisions.md](decisions.md).
 
 The Product Manager owns `ART-XXX` scope inventories, the Software Architect owns technical delivery contracts and scalability budgets, the Designer owns look-dev and 2D source art within this direction, the Technical Artist executes environment/architecture/interior/world pipelines, and the Character Artist executes skeletal hero/NPC character pipelines (`PROC-001`, `PROC-003`).
