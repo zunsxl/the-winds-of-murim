@@ -11,18 +11,22 @@ Single technical source of truth for *The Winds of Murim* across all agent profi
 | **Game Engine** | Unreal Engine 5.8 (update path if pinned to another 5.x release) |
 | **Primary Languages** | C++20 (Core & Runtime), Python 3.11+ (UE5 Editor API, Blender `bpy`, Terrain/Linting scripts) |
 | **Required UE5 Plugins** | `PythonScriptPlugin`, `EditorScriptingUtilities`, `PCG` (Procedural Content Generation), `WorldPartition`, `AutomationDriver` / `FunctionalTestingEditor` |
-| **Dev OS & Shell** | Windows 11 · PowerShell 7 (`pwsh`) + Git Bash (for `tools/verify-all.sh`) |
-| **Agent CLI & Parallelism** | Antigravity CLI (`agy`) using isolated Git worktrees (`vX.Y.Z-impl-ARCH-NNN`) |
+| **Dev OS & Shell** | WSL2 (Linux single Git source of truth, Bash) + non-Git Windows 11 NTFS warm build cache (`TWOM_WIN_MIRROR_DIR` + `TWOM_UE_DDC_DIR`) synced via `tools/orchestrator/sync_win_mirror.sh` |
+| **Agent CLI & Parallelism** | `pi.dev` (`pi-profile` + `pi-antigravity` / `agy acp`) using `tools/orchestrator/` DAG streaming and isolated Git worktrees (`vX.Y.Z-impl-ARCH-NNN`) |
 | **Version Control & LFS** | Git + Git LFS tracking `*.uasset`, `*.umap`, `*.fbx`, `*.glb`, `*.blend`, `*.terrain`, `*.png`, `*.exr`, `*.tga`, `*.wav` |
 | **Project Version Files** | `VERSION` (root semver string) and `Config/DefaultGame.ini` (`ProjectVersion=`) |
 
 ### Local Tool Paths (Override via `.env.local` — never commit `.env.local`)
-- `UE_ROOT`: `C:\Program Files\Epic Games\UE_5.8`
+- `UE_ROOT`: `C:\Program Files\Epic Games\UE_5.8` (or `/mnt/c/Program Files/Epic Games/UE_5.8` from WSL2)
 - `UE_EDITOR_CMD`: `%UE_ROOT%\Engine\Binaries\Win64\UnrealEditor-Cmd.exe`
 - `UE_UAT`: `%UE_ROOT%\Engine\Build\BatchFiles\RunUAT.bat`
+- `UE_PLAYTEST_CONFIG`: `Development` (pinned for Epic Launcher binary UE 5.8 builds that omit `Test`)
+- `TWOM_WIN_MIRROR_DIR`: Non-Git Windows NTFS warm build mirror (e.g., `C:/twom-build/mirror` or `C:/Users/<user>/twom-build/mirror`) so UE5 builds/cooks run on native NTFS while WSL2 remains the single Git source of truth
+- `TWOM_UE_DDC_DIR`: Shared persistent UE5 Local DerivedDataCache on Windows NTFS (e.g., `C:/twom-build/DDC` or `C:/Users/<user>/twom-build/DDC`)
+- `TWOM_USE_WIN_MIRROR`: `1` to enable incremental WSL2 -> Windows NTFS mirror sync in `tools/verify-all.sh`
 - `BLENDER_BIN`: `C:\Program Files\Blender Foundation\Blender 5.2\blender.exe`
 - `GAEA_SWARM`: `C:\Program Files\QuadSpinner\Gaea 2\Gaea.Swarm.exe`
-- `PYTHON_VENV`: `.venv\Scripts\python.exe` (project tooling venv for terrain, PBR packing, linting, and quality gates)
+- `PYTHON_VENV`: `.venv/bin/python` on WSL2/Linux (or `.venv\Scripts\python.exe` on Windows) for terrain, PBR packing, linting, and quality gates
 
 ### Build Targets & Dev Hooks
 - **`DevelopmentEditor`:** Local builds and headless Python asset-import commandlets.
