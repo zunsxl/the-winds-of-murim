@@ -1,0 +1,399 @@
+#!/usr/bin/env python3
+"""Shared repository, git, process, and file-boundary helpers for Orchestrator CLI tools."""
+
+from __future__ import annotations
+
+import fnmatch
+import json
+import os
+import posixpath
+import subprocess
+from dataclasses import dataclass
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, Sequence
+
+
+@dataclass(frozen=True)
+class WatchdogProfile:
+    """Timeout and Windows worker-scope settings for a dispatched ticket class."""
+
+    name: str
+    stall_sec: int
+    max_wall_sec: int
+    win_worker_scope: str
+    kill_win_on_stall: int
+    allow_agy_io_no_desc: int
+
+
+@dataclass(frozen=True)
+class RoleRoute:
+    """Default provider/model/thinking routing and agent profile paths for an Execution Plan role."""
+
+    role_key: str
+    profile_name: str
+    agent_doc: str
+    pi_model: str
+    pi_thinking: str
+    agy_model: str
+    pi_provider: str = "antigravity"
+    read_only: bool = False
+
+
+WATCHDOG_PROFILES: dict[str, WatchdogProfile] = {
+    "HEADLESS_FAST": WatchdogProfile("HEADLESS_FAST", 480, 2400, "none", 0, 0),
+    "DCC_TERRAIN": WatchdogProfile("DCC_TERRAIN", 600, 3600, "dcc", 1, 0),
+    "ENGINE_BUILD_IMPORT": WatchdogProfile("ENGINE_BUILD_IMPORT", 900, 7200, "ue", 1, 0),
+    "PACKAGED_PLAYTEST": WatchdogProfile("PACKAGED_PLAYTEST", 900, 7200, "ue", 1, 0),
+    "READ_ONLY_REVIEW": WatchdogProfile("READ_ONLY_REVIEW", 900, 2700, "none", 0, 1),
+}
+
+ROLE_ROUTES: dict[str, RoleRoute] = {
+    "implementer": RoleRoute(
+        "implementer",
+        "implementer",
+        "agents/implementer.md",
+        "gemini-4-hydrogen",
+        "high",
+        "gemini-4-hydrogen-high",
+    ),
+    "technical-artist": RoleRoute(
+        "technical-artist",
+        "technical-artist",
+        "agents/technical-artist.md",
+        "gpt-6.3-astra",
+        "high",
+        "gemini-4-neon-high",
+        pi_provider="openai-codex",
+    ),
+    "character-artist": RoleRoute(
+        "character-artist",
+        "character-artist",
+        "agents/character-artist.md",
+        "gemini-4-neon",
+        "high",
+        "gemini-4-neon-high",
+    ),
+    "designer": RoleRoute(
+        "designer",
+        "designer",
+        "agents/designer.md",
+        "gpt-6.3-astra",
+        "high",
+        "gemini-4-neon-high",
+        pi_provider="openai-codex",
+    ),
+    "art-reviewer": RoleRoute(
+        "art-reviewer",
+        "art-reviewer",
+        "agents/art-reviewer.md",
+        "gemini-4-neon",
+        "high",
+        "gemini-4-neon-high",
+        read_only=True,
+    ),
+    "code-reviewer": RoleRoute(
+        "code-reviewer",
+        "code-reviewer",
+        "agents/code-reviewer.md",
+        "gemini-4-neon",
+        "high",
+        "gemini-4-neon-high",
+    ),
+}
+
+ROLE_ALIASES: dict[str, str] = {
+    "implementer": "implementer",
+    "technical artist": "technical-artist",
+    "technical-artist": "technical-artist",
+    "character artist": "character-artist",
+    "character-artist": "character-artist",
+    "designer": "designer",
+    "art reviewer": "art-reviewer",
+    "art-reviewer": "art-reviewer",
+    "code reviewer": "code-reviewer",
+    "code-reviewer": "code-reviewer",
+}
+
+BINARY_LFS_EXTENSIONS: tuple[str, ...] = (
+    ".uasset",
+    ".umap",
+    ".fbx",
+    ".glb",
+    ".blend",
+    ".terrain",
+    ".png",
+    ".exr",
+    ".tga",
+    ".wav",
+)
+
+
+def normalize_role_key(raw_role: str) -> str:
+    """Normalize a spec Owner label or profile name into a canonical ROLE_ROUTES key."""
+    cleaned = raw_role.strip().strip("`*_").lower()
+    if cleaned in ROLE_ALIASES:
+        return ROLE_ALIASES[cleaned]
+    raise ValueError(f"Unknown role '{raw_role}'. Expected one of: {', '.join(sorted(ROLE_ROUTES))}")
+
+
+def utc_now_iso() -> str:
+    """Return current UTC timestamp in ISO-8601 Z format."""
+    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def find_repo_root(explicit: Path | None = None) -> Path:
+    """Resolve the git repository top-level root dynamically (never hardcode user paths)."""
+    if explicit is not None:
+        return explicit.resolve()
+    out = subprocess.check_output(
+        ["git", "rev-parse", "--show-toplevel"],
+        stdin=subprocess.DEVNULL,
+        text=True,
+    ).strip()
+    return Path(out).resolve()
+
+
+def orchestrator_runtime_dir(repo_root: Path) -> Path:
+    """Return the gitignored local orchestrator runtime directory."""
+    return repo_root / "Saved" / "Logs" / "orchestrator"
+
+
+def atomic_write_text(path: Path, text: str) -> None:
+    """Atomically write UTF-8 text via a sibling temp file and os.replace."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(path.suffix + f".tmp.{os.getpid()}")
+    tmp.write_text(text, encoding="utf-8")
+    os.replace(tmp, path)
+
+
+def atomic_write_json(path: Path, data: dict[str, Any]) -> None:
+    """Atomically serialize JSON with stable formatting via os.replace."""
+    atomic_write_text(path, json.dumps(data, indent=2, sort_keys=False) + "\n")
+
+
+def run_git(repo_dir: Path, args: Sequence[str], timeout: int = 30) -> subprocess.CompletedProcess[str]:
+    """Run a non-interactive git command inside repo_dir with explicit timeout."""
+    return subprocess.run(
+        ["git", "-C", str(repo_dir), *args],
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        timeout=timeout,
+        check=False,
+    )
+
+
+def resolve_gitdir(worktree: Path) -> Path | None:
+    """Resolve the real gitdir path for a regular checkout or linked git worktree."""
+    dot_git = worktree / ".git"
+    if dot_git.is_dir():
+        return dot_git
+    if not dot_git.is_file():
+        return None
+    try:
+        content = dot_git.read_text(encoding="utf-8", errors="replace").strip()
+    except OSError:
+        return None
+    if not content.startswith("gitdir:"):
+        return None
+    target = Path(content.split(":", 1)[1].strip())
+    return target if target.is_absolute() else (worktree / target).resolve()
+
+
+def read_proc_stat(pid: int) -> dict[str, Any] | None:
+    """Parse Linux /proc/<pid>/stat safely, returning None when the process no longer exists."""
+    try:
+        raw = Path(f"/proc/{pid}/stat").read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return None
+    lparen = raw.find("(")
+    rparen = raw.rfind(")")
+    if lparen == -1 or rparen <= lparen:
+        return None
+    rest = raw[rparen + 2 :].split()
+    if len(rest) < 20:
+        return None
+    try:
+        return {
+            "pid": pid,
+            "comm": raw[lparen + 1 : rparen],
+            "state": rest[0],
+            "ppid": int(rest[1]),
+            "pgid": int(rest[2]),
+            "utime": int(rest[11]),
+            "stime": int(rest[12]),
+            "starttime": int(rest[19]),
+        }
+    except (ValueError, IndexError):
+        return None
+
+
+def read_proc_cmdline(pid: int) -> str:
+    """Read NUL-delimited /proc/<pid>/cmdline as a single space-joined string."""
+    try:
+        raw = Path(f"/proc/{pid}/cmdline").read_bytes()
+    except OSError:
+        return ""
+    return raw.replace(b"\x00", b" ").decode("utf-8", errors="replace").strip()
+
+
+def read_proc_io_bytes(pid: int) -> int | None:
+    """Sum rchar + wchar from /proc/<pid>/io, returning None if unreadable."""
+    try:
+        text = Path(f"/proc/{pid}/io").read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return None
+    total = 0
+    found = False
+    for line in text.splitlines():
+        if not line.startswith(("rchar:", "wchar:")):
+            continue
+        parts = line.split()
+        if len(parts) >= 2 and parts[1].isdigit():
+            total += int(parts[1])
+            found = True
+    return total if found else None
+
+
+def proc_has_env_token(pid: int, token: str) -> bool:
+    """Return True if /proc/<pid>/environ contains the exact UTF-8 token."""
+    try:
+        raw = Path(f"/proc/{pid}/environ").read_bytes()
+    except OSError:
+        return False
+    return token.encode("utf-8") in raw
+
+
+def pid_alive(pid: int) -> bool:
+    """Check whether a Linux PID exists without signalling it."""
+    if pid <= 0:
+        return False
+    try:
+        os.kill(pid, 0)
+        return True
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+
+
+def normalize_boundary_pattern(raw: str) -> str:
+    """Normalize a repo-relative path or glob pattern for consistent comparison."""
+    cleaned = raw.strip().strip("`'\"").replace("\\", "/")
+    while cleaned.startswith("./"):
+        cleaned = cleaned[2:]
+    if cleaned.endswith("/") and len(cleaned) > 1:
+        return posixpath.normpath(cleaned) + "/"
+    return posixpath.normpath(cleaned) if cleaned else ""
+
+
+def _pattern_has_glob(pattern: str) -> bool:
+    return any(ch in pattern for ch in ("*", "?", "["))
+
+
+def _expand_braces(pattern: str) -> list[str]:
+    """Expand single-level brace expressions like Source/MurimGame/{Public,Private}/Core/."""
+    open_idx = pattern.find("{")
+    close_idx = pattern.find("}", open_idx + 1) if open_idx != -1 else -1
+    if open_idx == -1 or close_idx == -1:
+        return [pattern]
+    prefix = pattern[:open_idx]
+    suffix = pattern[close_idx + 1 :]
+    options = [opt.strip() for opt in pattern[open_idx + 1 : close_idx].split(",") if opt.strip()]
+    expanded: list[str] = []
+    for opt in options:
+        expanded.extend(_expand_braces(f"{prefix}{opt}{suffix}"))
+    return expanded
+
+
+def expand_boundary_patterns(patterns: Sequence[str]) -> list[str]:
+    """Normalize and expand brace expressions across a list of ownership patterns."""
+    result: list[str] = []
+    for raw in patterns:
+        norm = normalize_boundary_pattern(raw)
+        if not norm or norm.lower() in ("none", "n/a"):
+            continue
+        for item in _expand_braces(norm):
+            cleaned = normalize_boundary_pattern(item)
+            if cleaned and cleaned not in result:
+                result.append(cleaned)
+    return result
+
+
+def matches_single_pattern(rel_path: str, pattern: str) -> bool:
+    """Return True if repo-relative POSIX path matches a single normalized boundary pattern."""
+    path = normalize_boundary_pattern(rel_path).rstrip("/")
+    pat = normalize_boundary_pattern(pattern)
+    if not path or not pat:
+        return False
+    if pat.endswith("/"):
+        return path == pat[:-1] or path.startswith(pat)
+    if _pattern_has_glob(pat):
+        if fnmatch.fnmatch(path, pat):
+            return True
+        if pat.endswith("/**") and (path == pat[:-3] or path.startswith(pat[:-2])):
+            return True
+        return False
+    return path == pat or path.startswith(pat + "/")
+
+
+def matches_boundary(rel_path: str, patterns: Sequence[str]) -> bool:
+    """Return True if rel_path falls inside any expanded Owns/Shared edits pattern."""
+    return any(matches_single_pattern(rel_path, pat) for pat in expand_boundary_patterns(patterns))
+
+
+def _static_prefix(pattern: str) -> str:
+    """Extract the longest non-glob path prefix before wildcard characters."""
+    cut = len(pattern)
+    for ch in ("*", "?", "["):
+        idx = pattern.find(ch)
+        if idx != -1 and idx < cut:
+            cut = idx
+    prefix = pattern[:cut].rstrip("/")
+    if "/" in prefix and cut < len(pattern) and pattern[cut - 1] != "/":
+        prefix = prefix.rsplit("/", 1)[0]
+    return prefix
+
+
+def patterns_overlap(pat_a: str, pat_b: str) -> bool:
+    """Conservatively return True if two ownership patterns can match a common file."""
+    a = normalize_boundary_pattern(pat_a)
+    b = normalize_boundary_pattern(pat_b)
+    if not a or not b:
+        return False
+    if a == b:
+        return True
+    if matches_single_pattern(a.rstrip("/"), b) or matches_single_pattern(b.rstrip("/"), a):
+        return True
+    if _pattern_has_glob(a) or _pattern_has_glob(b):
+        pref_a = _static_prefix(a)
+        pref_b = _static_prefix(b)
+        if not pref_a or not pref_b:
+            return True
+        if pref_a == pref_b:
+            # Disjoint extensions in the same directory (e.g. *.json vs *.png) do not overlap.
+            ext_a = Path(a).suffix.lower() if not _pattern_has_glob(Path(a).suffix) else ""
+            ext_b = Path(b).suffix.lower() if not _pattern_has_glob(Path(b).suffix) else ""
+            if ext_a and ext_b and ext_a != ext_b:
+                return False
+            return True
+        if pref_a.startswith(pref_b + "/") or pref_b.startswith(pref_a + "/"):
+            return True
+    return False
+
+
+def find_boundary_overlaps(
+    patterns_a: Sequence[str],
+    patterns_b: Sequence[str],
+) -> list[tuple[str, str]]:
+    """Return all overlapping (pattern_a, pattern_b) pairs across two boundary lists."""
+    exp_a = expand_boundary_patterns(patterns_a)
+    exp_b = expand_boundary_patterns(patterns_b)
+    overlaps: list[tuple[str, str]] = []
+    for a in exp_a:
+        for b in exp_b:
+            if patterns_overlap(a, b):
+                overlaps.append((a, b))
+    return overlaps

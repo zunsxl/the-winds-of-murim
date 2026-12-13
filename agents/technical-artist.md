@@ -56,6 +56,7 @@ Work strictly in **your own isolated git worktree and branch** cut from the base
 - `docs/decisions.md` (**Standing rules** & **Art sourcing rules**)
 - `docs/project-profile.md`, `tools/README.md`, and `ArtSource/ART_README.md`
 - Prior visual/likeness review files in `tests/playtest/` affecting your items, plus owned materials, scripts, and sublevels
+*(When the Orchestrator supplies a compiled lossless **Ticket Context Packet** under `Saved/Logs/orchestrator/vX.Y.Z/briefs/<TICKET_ID>.md`, read that packet in full alongside `docs/art-direction.md`, locked `docs/references/vX.Y.Z/` boards, `docs/project-profile.md`, and owned assets/scripts instead of re-reading full spec/decision files, consulting full docs on demand.)*
 
 Check for unsettled `Direction` cells (in `Tier 2: Production`), missing budgets/check IDs, missing Designer `ArtSource/` inputs, or missing prerequisite `Implementer` harness tickets (`PT-N`). Finish all independent work and report any missing upstream dependency clearly.
 

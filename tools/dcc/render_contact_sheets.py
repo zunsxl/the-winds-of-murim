@@ -24,6 +24,7 @@ Run via Python wrapper:
 from __future__ import annotations
 
 import argparse
+from concurrent.futures import ThreadPoolExecutor, as_completed
 import json
 import math
 import os
@@ -209,6 +210,12 @@ def _run_wrapper() -> int:
     parser.add_argument("--res", type=int, default=1024, help="Per-tile render resolution (default: 1024)")
     parser.add_argument("--samples", type=int, default=32, help="Cycles samples per tile (default: 32)")
     parser.add_argument("--cpu", action="store_true", help="Force Cycles CPU execution instead of auto-GPU")
+    parser.add_argument(
+        "--workers",
+        type=int,
+        default=0,
+        help="Parallel Blender sheet workers (default: 1 on GPU, up to 4 on --cpu)",
+    )
     parser.add_argument('--silhouettes', action='store_true', help='Render and assemble the Phase E neutral sheet')
     parser.add_argument('--compose-silhouettes', action='store_true', help='Assemble existing neutral tiles only')
     parser.add_argument("--out-dir", default="Saved/Previews/DCC", help="Output directory relative to repo root")
@@ -241,42 +248,61 @@ def _run_wrapper() -> int:
     raw_dir = out_dir / "_tiles"
     raw_dir.mkdir(parents=True, exist_ok=True)
 
-    cmd = [
-        blender_bin,
-        "--background",
-        "--factory-startup",
-        "--python-exit-code",
-        "1",
-        "--python",
-        _to_tool_path(Path(__file__), is_win),
-        "--",
-        "--repo",
-        _to_tool_path(repo_root, is_win),
-        "--tiles-dir",
-        _to_tool_path(raw_dir, is_win),
-        "--res",
-        str(max(128, args.res)),
-        "--samples",
-        str(max(8, args.samples)),
-    ]
-    if args.only:
-        cmd.extend(["--only", args.only])
-    if args.cpu:
-        cmd.append("--cpu")
-    if args.silhouettes:
-        cmd.append('--silhouettes')
+    selected_sids = [sid for sid in sheets if (not only_set or sid in only_set)]
+    eff_workers = args.workers if args.workers > 0 else (min(4, max(1, os.cpu_count() or 2)) if args.cpu else 1)
 
+    def _build_blender_cmd(only_arg: str) -> List[str]:
+        built = [
+            blender_bin,
+            "--background",
+            "--factory-startup",
+            "--python-exit-code",
+            "1",
+            "--python",
+            _to_tool_path(Path(__file__), is_win),
+            "--",
+            "--repo",
+            _to_tool_path(repo_root, is_win),
+            "--tiles-dir",
+            _to_tool_path(raw_dir, is_win),
+            "--res",
+            str(max(128, args.res)),
+            "--samples",
+            str(max(8, args.samples)),
+        ]
+        if only_arg:
+            built.extend(["--only", only_arg])
+        if args.cpu:
+            built.append("--cpu")
+        if args.silhouettes:
+            built.append("--silhouettes")
+        return built
+
+    def _invoke_blender(only_arg: str) -> Tuple[str, List[str]]:
+        proc = subprocess.run(_build_blender_cmd(only_arg), stdin=subprocess.DEVNULL, capture_output=True, text=True)
+        if proc.returncode != 0:
+            detail = (proc.stdout + "\n" + proc.stderr).strip()
+            raise RuntimeError(f"Blender render failed ({proc.returncode}) for '{only_arg or 'ALL'}':\n{detail}")
+        return only_arg, [ln for ln in proc.stdout.splitlines() if ln.startswith(("[TILE]", "[CYCLES]"))]
+
+    use_parallel = eff_workers > 1 and not args.silhouettes and len(selected_sids) > 1
     print(
         f"[PREVIEW] Rendering v0.1.3 {args.res}x{args.res} OIDN Cycles contact sheets "
-        f"({args.samples} samples, pitches -28/-45/-58 deg)..."
+        f"({args.samples} samples, workers={eff_workers if use_parallel else 1}, pitches -28/-45/-58 deg)..."
     )
-    proc = subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True)
-    if proc.returncode != 0:
-        print(proc.stdout, file=sys.stderr)
-        print(proc.stderr, file=sys.stderr)
-        return proc.returncode
-    for line in proc.stdout.splitlines():
-        if line.startswith(("[TILE]", "[CYCLES]")):
+    if use_parallel:
+        tile_logs: Dict[str, List[str]] = {}
+        with ThreadPoolExecutor(max_workers=min(eff_workers, len(selected_sids))) as pool:
+            futs = {pool.submit(_invoke_blender, sid): sid for sid in selected_sids}
+            for fut in as_completed(futs):
+                sid_done, lines = fut.result()
+                tile_logs[sid_done] = lines
+        for sid in selected_sids:
+            for line in tile_logs.get(sid, ()):
+                print(f"  {line}")
+    else:
+        _, lines = _invoke_blender(args.only)
+        for line in lines:
             print(f"  {line}")
 
     if args.silhouettes:

@@ -47,6 +47,9 @@ FILTER=""
 SPEC_PATH=""
 BASE_REF=""
 HEAD_REF="HEAD"
+USE_MIRROR="${TWOM_USE_WIN_MIRROR:-0}"
+NO_BATCH=0
+UE_PLAYTEST_CONFIG="${UE_PLAYTEST_CONFIG:-Development}"
 
 usage() {
   cat <<'EOF'
@@ -65,6 +68,8 @@ Options:
   --spec <path>     Optional spec path (product spec docs/specs/vX.Y.Z.md or technical spec docs/specs/vX.Y.Z-technical-spec.md)
   --base <sha>      Optional base git revision for diff-scoped gates
   --head <sha>      Optional head git revision (default: HEAD)
+  --use-mirror      Sync worktree to TWOM_WIN_MIRROR_DIR and run UE5 on local NTFS
+  --no-batch        Disable batch playtest execution in run_playtests.py
   -h, --help        Show this help
 EOF
 }
@@ -90,6 +95,14 @@ while [[ $# -gt 0 ]]; do
     --head)
       HEAD_REF="${2:-}"
       shift 2
+      ;;
+    --use-mirror)
+      USE_MIRROR="1"
+      shift
+      ;;
+    --no-batch)
+      NO_BATCH=1
+      shift
       ;;
     -h|--help)
       usage
@@ -119,23 +132,56 @@ to_ue_path() {
   fi
 }
 
-# Run UE5 Automation tests; on WSL2 UNC paths (\\wsl.localhost\...), map a temporary drive via pushd
-# because UnrealEditor-Cmd.exe strips leading backslashes from raw UNC .uproject paths.
+# Run UE5 Automation tests; supports warm NTFS build mirror (TWOM_WIN_MIRROR_DIR) and shared DDC
+# (TWOM_UE_DDC_DIR), falling back to temporary pushd drive mapping on WSL2 UNC paths.
 run_ue_automation_tests() {
   local test_filter="$1"
   if [[ ! "${test_filter}" =~ ^[A-Za-z0-9_.*+\ -]+$ ]]; then
     echo "ERROR: Invalid characters in --filter '${test_filter}'." >&2
     return 2
   fi
+  local ddc_win=""
+  if [[ -n "${TWOM_UE_DDC_DIR:-}" ]]; then
+    if [[ "${TWOM_UE_DDC_DIR}" =~ ^[A-Za-z]:[/\\] ]]; then
+      ddc_win="${TWOM_UE_DDC_DIR//\//\\}"
+    elif command -v wslpath >/dev/null 2>&1; then
+      ddc_win="$(wslpath -w "${TWOM_UE_DDC_DIR}")"
+    else
+      ddc_win="${TWOM_UE_DDC_DIR}"
+    fi
+  fi
   if [[ "${UE_EDITOR_CMD:-}" == *.exe ]] && command -v wslpath >/dev/null 2>&1; then
-    local win_repo win_ue_cmd
-    win_repo="$(wslpath -w "${REPO_ROOT}")"
+    local win_ue_cmd
     win_ue_cmd="$(wslpath -w "${UE_EDITOR_CMD}")"
+    if [[ "${USE_MIRROR}" == "1" && -n "${TWOM_WIN_MIRROR_DIR:-}" && -x "${REPO_ROOT}/tools/orchestrator/sync_win_mirror.sh" ]]; then
+      bash "${REPO_ROOT}/tools/orchestrator/sync_win_mirror.sh" push --worktree "${REPO_ROOT}" --mirror "${TWOM_WIN_MIRROR_DIR}"
+      local mirror_win="${TWOM_WIN_MIRROR_DIR//\//\\}"
+      local wslenv_vars="MURIM_UE_CMD:MURIM_TEST_FILTER:MURIM_UPROJECT"
+      if [[ -n "${ddc_win}" ]]; then
+        wslenv_vars="${wslenv_vars}:UE-LocalDataCachePath"
+      fi
+      UE_LOCAL_DDC="${ddc_win}" \
+      MURIM_UE_CMD="${win_ue_cmd}" \
+      MURIM_TEST_FILTER="${test_filter}" \
+      MURIM_UPROJECT="${mirror_win}\\TheWindsOfMurim.uproject" \
+      WSLENV="${wslenv_vars}" \
+      env ${ddc_win:+"UE-LocalDataCachePath=${ddc_win}"} \
+      powershell.exe -NoProfile -NonInteractive -Command \
+        '& $env:MURIM_UE_CMD $env:MURIM_UPROJECT "-ExecCmds=Automation RunTests $env:MURIM_TEST_FILTER; Quit" "-TestExit=Automation Test Queue Empty" -unattended -nullrhi -nosound -nosplash -stdout; exit $LASTEXITCODE' < /dev/null
+      return $?
+    fi
+    local win_repo
+    win_repo="$(wslpath -w "${REPO_ROOT}")"
     if [[ "${win_repo}" == \\\\* ]]; then
+      local wslenv_vars="MURIM_WIN_REPO:MURIM_UE_CMD:MURIM_TEST_FILTER"
+      if [[ -n "${ddc_win}" ]]; then
+        wslenv_vars="${wslenv_vars}:UE-LocalDataCachePath"
+      fi
       MURIM_WIN_REPO="${win_repo}" \
       MURIM_UE_CMD="${win_ue_cmd}" \
       MURIM_TEST_FILTER="${test_filter}" \
-      WSLENV="MURIM_WIN_REPO:MURIM_UE_CMD:MURIM_TEST_FILTER" \
+      WSLENV="${wslenv_vars}" \
+      env ${ddc_win:+"UE-LocalDataCachePath=${ddc_win}"} \
       powershell.exe -NoProfile -NonInteractive -Command \
         'cmd.exe /v:on /c "pushd ""%MURIM_WIN_REPO%"" && ""%MURIM_UE_CMD%"" !CD!\TheWindsOfMurim.uproject ""-ExecCmds=Automation RunTests %MURIM_TEST_FILTER%; Quit"" ""-TestExit=Automation Test Queue Empty"" -unattended -nullrhi -nosound -nosplash -stdout & set RC=!ERRORLEVEL! & popd & exit /b !RC!"' < /dev/null
       return $?
@@ -143,6 +189,7 @@ run_ue_automation_tests() {
   fi
   local uproject_arg
   uproject_arg="$(to_ue_path "${REPO_ROOT}/TheWindsOfMurim.uproject")"
+  env ${ddc_win:+"UE-LocalDataCachePath=${ddc_win}"} \
   "${UE_EDITOR_CMD}" "${uproject_arg}" \
     "-ExecCmds=Automation RunTests ${test_filter}; Quit" \
     -TestExit="Automation Test Queue Empty" \
@@ -180,6 +227,12 @@ run_gates_suite() {
     echo ""
     echo "--- [gates] Release Notice Gate Unit Tests (T-TOOL-06) ---"
     "${PYTHON_BIN}" -m unittest "${REPO_ROOT}/tools/art/verify_release_notices.py" -v
+  fi
+
+  if [[ -f "${REPO_ROOT}/tools/orchestrator/test_orchestrator.py" ]]; then
+    echo ""
+    echo "--- [gates] Orchestrator Toolkit Unit Tests ---"
+    "${PYTHON_BIN}" -m unittest discover -s "${REPO_ROOT}/tools/orchestrator" -v
   fi
 
   echo ""
@@ -297,6 +350,9 @@ run_playtest_suite() {
   elif [[ -f "${REPO_ROOT}/tests/playtest/run_playtests.py" ]]; then
     if [[ -n "${SPEC_PATH}" ]]; then
       playtest_args+=(--spec "${SPEC_PATH}")
+    fi
+    if (( NO_BATCH == 1 )); then
+      playtest_args+=(--no-batch)
     fi
     "${PYTHON_BIN}" "${REPO_ROOT}/tests/playtest/run_playtests.py" "${playtest_args[@]}"
   else

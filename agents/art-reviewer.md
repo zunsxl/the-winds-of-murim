@@ -35,7 +35,7 @@ Read in full:
 - `docs/specs/vX.Y.Z-technical-spec.md` (`PT-N` capture scenarios and art delivery contracts)
 - Locked Look-Dev mockup boards and composition outlines in `docs/references/vX.Y.Z/` and `docs/references/art-direction/` (visually inspected side-by-side with every candidate capture)
 - `ArtSource/ART_README.md` (provenance and commercial license manifest)
-- *(Intentionally skip prior `tests/playtest/vX.Y.Z-visual-review.md` pass/fail tables to preserve cold independence.)*
+- *(Intentionally skip prior `tests/playtest/vX.Y.Z-visual-review.md` pass/fail tables to preserve cold independence. When dispatched by the Orchestrator with a compiled cold **Review Context Packet** under `Saved/Logs/orchestrator/vX.Y.Z/briefs/`, read that packet in full alongside `docs/art-direction.md`, locked `docs/references/` boards, and `ArtSource/ART_README.md` instead of re-reading full spec/decision files.)*
 
 ## Review output format
 

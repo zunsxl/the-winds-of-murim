@@ -40,7 +40,11 @@ Zero hardcoded machine/user paths (SP-2). Deterministic across repeated runs.
 from __future__ import annotations
 
 import argparse
+from concurrent.futures import ThreadPoolExecutor, as_completed
+import hashlib
+import json
 import math
+import os
 import shutil
 import sys
 from dataclasses import dataclass
@@ -2499,17 +2503,259 @@ def _cleanup_legacy_textures(stg_tex: Path, repo_root: Path) -> int:
 # ---------------------------------------------------------------------------
 
 
+def _pbr_spec_expected_outputs(spec: PbrSpec, stg_tex: Path) -> List[Path]:
+    dst_folder = stg_tex / spec.dst_subdir
+    outs: List[Path] = []
+    if spec.emit_albedo:
+        outs.append(dst_folder / f"{spec.name}_D.png")
+    if spec.emit_normal:
+        outs.append(dst_folder / f"{spec.name}_N.png")
+    if spec.emit_orm:
+        outs.append(dst_folder / f"{spec.name}_ORM.png")
+    return outs
+
+
+def _compute_pbr_spec_fingerprint(spec: PbrSpec, art_src: Path, script_sha: str, write_previews: bool) -> str:
+    hasher = hashlib.sha256()
+    hasher.update(f"{script_sha}|{spec.name}|{write_previews}\n".encode("utf-8"))
+    src_folder = art_src / spec.src_subdir
+    for suffix in ("_D.png", "_H.png"):
+        cand = src_folder / f"{spec.name}{suffix}"
+        if cand.is_file():
+            hasher.update(cand.name.encode("utf-8"))
+            hasher.update(b"\x00")
+            hasher.update(cand.read_bytes())
+            hasher.update(b"\x00")
+    return hasher.hexdigest()
+
+
+def _load_pbr_cache(cache_path: Path) -> Dict[str, str]:
+    if not cache_path.is_file():
+        return {}
+    try:
+        data = json.loads(cache_path.read_text(encoding="utf-8"))
+        return {str(k): str(v) for k, v in data.items()} if isinstance(data, dict) else {}
+    except (OSError, json.JSONDecodeError):
+        return {}
+
+
+def _save_pbr_cache(cache_path: Path, data: Dict[str, str]) -> None:
+    cache_path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = cache_path.with_suffix(f".json.tmp.{os.getpid()}")
+    tmp.write_text(json.dumps(data, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    os.replace(tmp, cache_path)
+
+
+def _process_single_pbr_spec(
+    spec: PbrSpec,
+    repo_root: Path,
+    write_previews: bool,
+) -> Tuple[str, Dict[str, int], List[str]]:
+    """Process one independent PbrSpec deterministically and return (name, counts, log_lines)."""
+    art_src = repo_root / "ArtSource" / "Concepts_2D"
+    stg_tex = repo_root / "Staging" / "Textures"
+    preview_dir = repo_root / "Saved" / "Previews" / "Textures"
+    src_folder = art_src / spec.src_subdir
+    dst_folder = stg_tex / spec.dst_subdir
+    dst_folder.mkdir(parents=True, exist_ok=True)
+
+    local_counts = {"pbr_albedo": 0, "pbr_normal": 0, "pbr_orm": 0, "previews_written": 0}
+    logs: List[str] = []
+
+    src_albedo_orig: Optional[np.ndarray] = None
+    albedo_u8: Optional[np.ndarray] = None
+    albedo_arr: Optional[np.ndarray] = None
+    opaque_mask: Optional[np.ndarray] = None
+    shadow_ao_transfer: Optional[np.ndarray] = None
+    height_f: Optional[np.ndarray] = None
+    n_rgb_out: Optional[np.ndarray] = None
+    orm_rgb_out: Optional[np.ndarray] = None
+
+    needs_h_file = (
+        spec.pack_height_in_alpha
+        or ((spec.emit_normal or spec.emit_orm) and spec.albedo_height_mode is None)
+    )
+    if needs_h_file:
+        h_src = src_folder / f"{spec.name}_H.png"
+        height_f = _load_height_u8(h_src, spec.size).astype(np.float32) / 255.0
+
+    if spec.emit_albedo:
+        assert spec.albedo_mode is not None
+        d_src = src_folder / f"{spec.name}_D.png"
+        d_dst = dst_folder / f"{spec.name}_D.png"
+        src_albedo_orig = _load_albedo_source(d_src, spec.size, spec.albedo_mode)
+
+        rgb_work = src_albedo_orig[..., :3].copy()
+        alpha_work: Optional[np.ndarray] = src_albedo_orig[..., 3].copy() if spec.albedo_mode == "RGBA" else None
+
+        repair_note = ""
+        if spec.seamless:
+            rgb_work, height_f, alpha_work, repair_note = repair_seamless_tile_pair(
+                rgb_work, height_f, alpha_work, spec
+            )
+
+        if spec.albedo_mode == "RGBA" and alpha_work is not None:
+            opaque_mask = alpha_work >= 128
+        rgb_delighted, shadow_ao_transfer, d_stats = delight_dielectric_albedo(
+            rgb_work,
+            seamless=spec.seamless,
+            opaque_mask=opaque_mask,
+            bright_white_surface=spec.bright_white_surface,
+        )
+
+        if spec.pack_height_in_alpha:
+            assert height_f is not None
+            h_u8 = np.clip(np.rint(height_f * 255.0), 0.0, 255.0).astype(np.uint8)
+            h_min, h_max = int(h_u8.min()), int(h_u8.max())
+            h_std = float(h_u8.astype(np.float32).std())
+            if (h_max - h_min) < GROUND_HEIGHT_MIN_SPAN or h_std < GROUND_HEIGHT_MIN_STD:
+                raise ValueError(
+                    f"{spec.name}_H.png: linear height is flat/degenerate "
+                    f"(min={h_min}, max={h_max}, std={h_std:.2f})"
+                )
+            albedo_u8 = np.dstack([rgb_delighted, h_u8])
+            lr_rgb, tb_rgb = _edge_seam_diff(albedo_u8)
+            lr_a, tb_a = _edge_seam_diff(h_u8)
+            _validate_seamless(albedo_u8, d_dst.name)
+            _save_png(albedo_u8, d_dst, mode="RGBA")
+            logs.append(
+                f"[PACK] {d_dst.relative_to(repo_root).as_posix()} "
+                f"(RGBA height-in-A [{h_min}..{h_max}] std={h_std:.1f}, "
+                f"p05={d_stats['p05']:.1f} p95={d_stats['p95']:.1f} tb={d_stats['tb_bias_pct']:.1f}%, "
+                f"seam RGB={lr_rgb:.2f}/{tb_rgb:.2f} A={lr_a:.2f}/{tb_a:.2f}"
+                f"{', ' + repair_note if repair_note else ''})"
+            )
+        elif spec.albedo_mode == "RGBA":
+            assert alpha_work is not None
+            rgba_out = np.dstack([rgb_delighted, alpha_work])
+            if spec.dilate_cutout_rgb or spec.albedo_height_mode is not None:
+                rgba_out, _ = _dilate_cutout_transparent_rgb(rgba_out)
+            if spec.seamless:
+                _validate_seamless(rgba_out, d_dst.name)
+            _save_png(rgba_out, d_dst, mode="RGBA")
+            albedo_u8 = rgba_out
+            logs.append(
+                f"[PACK] {d_dst.relative_to(repo_root).as_posix()} "
+                f"(RGBA delighted p05={d_stats['p05']:.1f} p95={d_stats['p95']:.1f} "
+                f"tb={d_stats['tb_bias_pct']:.1f}%{', ' + repair_note if repair_note else ''})"
+            )
+        else:
+            if spec.seamless:
+                _validate_seamless(rgb_delighted, d_dst.name)
+            _save_png(rgb_delighted, d_dst, mode="RGB")
+            albedo_u8 = rgb_delighted
+            logs.append(
+                f"[PACK] {d_dst.relative_to(repo_root).as_posix()} "
+                f"(RGB delighted p05={d_stats['p05']:.1f} p95={d_stats['p95']:.1f} "
+                f"tb={d_stats['tb_bias_pct']:.1f}%{', ' + repair_note if repair_note else ''})"
+            )
+
+        albedo_arr = albedo_u8.astype(np.float32)[..., :3] / 255.0
+        opaque_mask = (albedo_u8[..., 3] >= 128) if (spec.albedo_mode == "RGBA" and not spec.seamless) else None
+        local_counts["pbr_albedo"] += 1
+        if not (spec.emit_normal or spec.emit_orm):
+            if write_previews:
+                _write_pbr_preview_sheet(
+                    preview_dir, spec.name, src_albedo_orig, albedo_u8, None, None, spec.seamless
+                )
+                local_counts["previews_written"] += 1
+            return spec.name, local_counts, logs
+
+    if spec.albedo_height_mode is not None:
+        assert albedo_u8 is not None and albedo_u8.shape[2] == 4
+        fill_report = _validate_remediated_foliage_atlas(spec.name, albedo_u8)
+        logs.append(f"[STAGE] {(dst_folder / f'{spec.name}_D.png').relative_to(repo_root).as_posix()} ({fill_report})")
+        if spec.albedo_height_mode == "pine_atlas":
+            n_rgb, orm_rgb = pack_pine_atlas_maps(albedo_u8, spec, shadow_ao_transfer=shadow_ao_transfer)
+        elif spec.albedo_height_mode == "bamboo_atlas":
+            n_rgb, orm_rgb = pack_bamboo_atlas_maps(albedo_u8, spec, shadow_ao_transfer=shadow_ao_transfer)
+        else:
+            raise ValueError(f"Unsupported albedo_height_mode: {spec.albedo_height_mode}")
+
+        n_rgb_out = n_rgb
+        orm_rgb_out = orm_rgb
+        if spec.emit_normal:
+            n_dst = dst_folder / f"{spec.name}_N.png"
+            b_mean = _validate_normal_map(n_rgb, n_dst.relative_to(repo_root).as_posix())
+            _save_png(n_rgb, n_dst, mode="RGB")
+            local_counts["pbr_normal"] += 1
+            logs.append(f"[PACK] {n_dst.relative_to(repo_root).as_posix()} (4-oct albedo-derived, B_mean={b_mean:.1f})")
+        if spec.emit_orm:
+            orm_dst = dst_folder / f"{spec.name}_ORM.png"
+            _save_png(orm_rgb, orm_dst, mode="RGB")
+            local_counts["pbr_orm"] += 1
+            logs.append(
+                f"[PACK] {orm_dst.relative_to(repo_root).as_posix()} "
+                f"(horizon-AO/lamina, AO={orm_rgb[...,0].mean():.1f}, "
+                f"Rough={orm_rgb[...,1].mean():.1f}, Lamina={orm_rgb[...,2].mean():.1f})"
+            )
+        if write_previews:
+            _write_pbr_preview_sheet(
+                preview_dir, spec.name, src_albedo_orig, albedo_u8, n_rgb_out, orm_rgb_out, spec.seamless
+            )
+            local_counts["previews_written"] += 1
+        return spec.name, local_counts, logs
+
+    assert height_f is not None
+    height = _prepare_cutout_height(height_f, opaque_mask) if opaque_mask is not None else height_f
+
+    if spec.emit_normal:
+        n_rgb = height_to_directx_normal(height, spec.normal_strength, seamless=spec.seamless)
+        n_dst = dst_folder / f"{spec.name}_N.png"
+        b_mean = _validate_normal_map(n_rgb, n_dst.relative_to(repo_root).as_posix())
+        seam_note = ""
+        if spec.seamless:
+            lr, tb = _validate_seamless(n_rgb, n_dst.relative_to(repo_root).as_posix())
+            seam_note = f", seam LR={lr:.2f} TB={tb:.2f}"
+        _save_png(n_rgb, n_dst, mode="RGB")
+        n_rgb_out = n_rgb
+        local_counts["pbr_normal"] += 1
+        logs.append(f"[PACK] {n_dst.relative_to(repo_root).as_posix()} (4-oct B_mean={b_mean:.1f}{seam_note})")
+
+    if spec.emit_orm:
+        orm_rgb = derive_orm(
+            height,
+            albedo_arr,
+            spec,
+            opaque_mask=opaque_mask,
+            shadow_ao_transfer=shadow_ao_transfer,
+        )
+        orm_dst = dst_folder / f"{spec.name}_ORM.png"
+        if not spec.encode_lamina_transmission and spec.metallic_val == 0.0 and int(orm_rgb[..., 2].max()) != 0:
+            raise ValueError(f"{orm_dst.name}: dielectric _ORM must have B=0 metallic.")
+        seam_note = ""
+        if spec.seamless:
+            lr, tb = _validate_seamless(orm_rgb, orm_dst.relative_to(repo_root).as_posix())
+            seam_note = f" (seam LR={lr:.2f} TB={tb:.2f})"
+        _save_png(orm_rgb, orm_dst, mode="RGB")
+        orm_rgb_out = orm_rgb
+        local_counts["pbr_orm"] += 1
+        b_label = f"Lamina={orm_rgb[...,2].mean():.1f}" if spec.encode_lamina_transmission else f"Met={orm_rgb[...,2].max()}"
+        logs.append(
+            f"[PACK] {orm_dst.relative_to(repo_root).as_posix()}"
+            f"{seam_note} [AO={orm_rgb[...,0].mean():.1f}, Rough={orm_rgb[...,1].mean():.1f}, {b_label}]"
+        )
+
+    if write_previews:
+        _write_pbr_preview_sheet(
+            preview_dir, spec.name, src_albedo_orig, albedo_u8, n_rgb_out, orm_rgb_out, spec.seamless
+        )
+        local_counts["previews_written"] += 1
+    return spec.name, local_counts, logs
+
+
 def run_packer(
     repo_root: Path,
     include_ui: bool = True,
     only_names: Optional[Sequence[str]] = None,
     write_previews: bool = False,
     skip_baked_atlases: bool = False,
+    workers: int = 1,
+    incremental: bool = False,
 ) -> Dict[str, int]:
     art_src = repo_root / "ArtSource" / "Concepts_2D"
     stg_tex = repo_root / "Staging" / "Textures"
     stg_ui = repo_root / "Staging" / "UI"
-    preview_dir = repo_root / "Saved" / "Previews" / "Textures"
     name_filter = set(only_names) if only_names else None
     baked_skip_set = set(CYCLES_BAKED_ATLAS_NAMES) if skip_baked_atlases else set()
 
@@ -2530,207 +2776,50 @@ def run_packer(
         counts["legacy_removed"] = _cleanup_legacy_textures(stg_tex, repo_root)
 
     # 1. Environment PBR sets (ART-001..ART-007, ART-016..ART-018)
+    cache_path = repo_root / "Saved" / "Logs" / "pbr_cache.json"
+    pbr_cache = _load_pbr_cache(cache_path) if incremental else {}
+    script_sha = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()[:16] if incremental else ""
+
+    active_specs: List[Tuple[PbrSpec, str]] = []
     for spec in PBR_SPECS:
         if name_filter is not None and spec.name not in name_filter:
             continue
         if spec.name in baked_skip_set:
             print(f"[SKIP] {spec.name} (preserved 3D-baked Cycles atlas)")
             continue
-        src_folder = art_src / spec.src_subdir
-        dst_folder = stg_tex / spec.dst_subdir
-        dst_folder.mkdir(parents=True, exist_ok=True)
-
-        src_albedo_orig: Optional[np.ndarray] = None
-        albedo_u8: Optional[np.ndarray] = None
-        albedo_arr: Optional[np.ndarray] = None
-        opaque_mask: Optional[np.ndarray] = None
-        shadow_ao_transfer: Optional[np.ndarray] = None
-        height_f: Optional[np.ndarray] = None
-        n_rgb_out: Optional[np.ndarray] = None
-        orm_rgb_out: Optional[np.ndarray] = None
-
-        # Load height source upfront if needed so seamless repair runs jointly on (_D, _H, alpha)
-        needs_h_file = (
-            spec.pack_height_in_alpha
-            or ((spec.emit_normal or spec.emit_orm) and spec.albedo_height_mode is None)
-        )
-        if needs_h_file:
-            h_src = src_folder / f"{spec.name}_H.png"
-            height_f = _load_height_u8(h_src, spec.size).astype(np.float32) / 255.0
-
-        if spec.emit_albedo:
-            assert spec.albedo_mode is not None
-            d_src = src_folder / f"{spec.name}_D.png"
-            d_dst = dst_folder / f"{spec.name}_D.png"
-            src_albedo_orig = _load_albedo_source(d_src, spec.size, spec.albedo_mode)
-
-            rgb_work = src_albedo_orig[..., :3].copy()
-            alpha_work: Optional[np.ndarray] = src_albedo_orig[..., 3].copy() if spec.albedo_mode == "RGBA" else None
-
-            # A. Joint seamless repair (border-sharpness DP quilt + 2x2/half-period repeat breaker)
-            repair_note = ""
-            if spec.seamless:
-                rgb_work, height_f, alpha_work, repair_note = repair_seamless_tile_pair(
-                    rgb_work, height_f, alpha_work, spec
-                )
-
-            # B. Frequency-separation shadow-to-AO delighting (p05 >= 32, p95 <= 238, <= 8% TB bias)
-            if spec.albedo_mode == "RGBA" and alpha_work is not None:
-                opaque_mask = alpha_work >= 128
-            rgb_delighted, shadow_ao_transfer, d_stats = delight_dielectric_albedo(
-                rgb_work,
-                seamless=spec.seamless,
-                opaque_mask=opaque_mask,
-                bright_white_surface=spec.bright_white_surface,
-            )
-
-            # C. Pack final _D (Ground RGBA linear height-in-alpha vs Cutout RGBA dilated vs RGB)
-            if spec.pack_height_in_alpha:
-                assert height_f is not None
-                h_u8 = np.clip(np.rint(height_f * 255.0), 0.0, 255.0).astype(np.uint8)
-                h_min, h_max = int(h_u8.min()), int(h_u8.max())
-                h_std = float(h_u8.astype(np.float32).std())
-                if (h_max - h_min) < GROUND_HEIGHT_MIN_SPAN or h_std < GROUND_HEIGHT_MIN_STD:
-                    raise ValueError(
-                        f"{spec.name}_H.png: linear height is flat/degenerate "
-                        f"(min={h_min}, max={h_max}, std={h_std:.2f})"
-                    )
-                albedo_u8 = np.dstack([rgb_delighted, h_u8])
-                lr_rgb, tb_rgb = _edge_seam_diff(albedo_u8)
-                lr_a, tb_a = _edge_seam_diff(h_u8)
-                _validate_seamless(albedo_u8, d_dst.name)
-                _save_png(albedo_u8, d_dst, mode="RGBA")
-                print(
-                    f"[PACK] {d_dst.relative_to(repo_root).as_posix()} "
-                    f"(RGBA height-in-A [{h_min}..{h_max}] std={h_std:.1f}, "
-                    f"p05={d_stats['p05']:.1f} p95={d_stats['p95']:.1f} tb={d_stats['tb_bias_pct']:.1f}%, "
-                    f"seam RGB={lr_rgb:.2f}/{tb_rgb:.2f} A={lr_a:.2f}/{tb_a:.2f}"
-                    f"{', ' + repair_note if repair_note else ''})"
-                )
-            elif spec.albedo_mode == "RGBA":
-                assert alpha_work is not None
-                rgba_out = np.dstack([rgb_delighted, alpha_work])
-                if spec.dilate_cutout_rgb or spec.albedo_height_mode is not None:
-                    rgba_out, _ = _dilate_cutout_transparent_rgb(rgba_out)
-                if spec.seamless:
-                    _validate_seamless(rgba_out, d_dst.name)
-                _save_png(rgba_out, d_dst, mode="RGBA")
-                albedo_u8 = rgba_out
-                print(
-                    f"[PACK] {d_dst.relative_to(repo_root).as_posix()} "
-                    f"(RGBA delighted p05={d_stats['p05']:.1f} p95={d_stats['p95']:.1f} "
-                    f"tb={d_stats['tb_bias_pct']:.1f}%{', ' + repair_note if repair_note else ''})"
-                )
-            else:
-                if spec.seamless:
-                    _validate_seamless(rgb_delighted, d_dst.name)
-                _save_png(rgb_delighted, d_dst, mode="RGB")
-                albedo_u8 = rgb_delighted
-                print(
-                    f"[PACK] {d_dst.relative_to(repo_root).as_posix()} "
-                    f"(RGB delighted p05={d_stats['p05']:.1f} p95={d_stats['p95']:.1f} "
-                    f"tb={d_stats['tb_bias_pct']:.1f}%{', ' + repair_note if repair_note else ''})"
-                )
-
-            albedo_arr = albedo_u8.astype(np.float32)[..., :3] / 255.0
-            if spec.albedo_mode == "RGBA" and not spec.seamless:
-                opaque_mask = albedo_u8[..., 3] >= 128
-            else:
-                opaque_mask = None
-            counts["pbr_albedo"] += 1
-            if not (spec.emit_normal or spec.emit_orm):
-                if write_previews:
-                    _write_pbr_preview_sheet(
-                        preview_dir, spec.name, src_albedo_orig, albedo_u8, None, None, spec.seamless
-                    )
-                    counts["previews_written"] += 1
-                continue
-
-        if spec.albedo_height_mode is not None:
-            assert albedo_u8 is not None and albedo_u8.shape[2] == 4
-            fill_report = _validate_remediated_foliage_atlas(spec.name, albedo_u8)
-            print(f"[STAGE] {(dst_folder / f'{spec.name}_D.png').relative_to(repo_root).as_posix()} ({fill_report})")
-            if spec.albedo_height_mode == "pine_atlas":
-                n_rgb, orm_rgb = pack_pine_atlas_maps(albedo_u8, spec, shadow_ao_transfer=shadow_ao_transfer)
-            elif spec.albedo_height_mode == "bamboo_atlas":
-                n_rgb, orm_rgb = pack_bamboo_atlas_maps(albedo_u8, spec, shadow_ao_transfer=shadow_ao_transfer)
-            else:
-                raise ValueError(f"Unsupported albedo_height_mode: {spec.albedo_height_mode}")
-
-            n_rgb_out = n_rgb
-            orm_rgb_out = orm_rgb
-
-            if spec.emit_normal:
-                n_dst = dst_folder / f"{spec.name}_N.png"
-                b_mean = _validate_normal_map(n_rgb, n_dst.relative_to(repo_root).as_posix())
-                _save_png(n_rgb, n_dst, mode="RGB")
-                counts["pbr_normal"] += 1
-                print(f"[PACK] {n_dst.relative_to(repo_root).as_posix()} (4-oct albedo-derived, B_mean={b_mean:.1f})")
-
-            if spec.emit_orm:
-                orm_dst = dst_folder / f"{spec.name}_ORM.png"
-                _save_png(orm_rgb, orm_dst, mode="RGB")
-                counts["pbr_orm"] += 1
-                print(
-                    f"[PACK] {orm_dst.relative_to(repo_root).as_posix()} "
-                    f"(horizon-AO/lamina, AO={orm_rgb[...,0].mean():.1f}, "
-                    f"Rough={orm_rgb[...,1].mean():.1f}, Lamina={orm_rgb[...,2].mean():.1f})"
-                )
-
-            if write_previews:
-                _write_pbr_preview_sheet(
-                    preview_dir, spec.name, src_albedo_orig, albedo_u8, n_rgb_out, orm_rgb_out, spec.seamless
-                )
-                counts["previews_written"] += 1
+        fp = _compute_pbr_spec_fingerprint(spec, art_src, script_sha, write_previews) if incremental else ""
+        if incremental and pbr_cache.get(spec.name) == fp and all(p.is_file() for p in _pbr_spec_expected_outputs(spec, stg_tex)):
+            print(f"[SKIP] {spec.name} (unchanged SHA-256 fingerprint)")
             continue
+        active_specs.append((spec, fp))
 
-        assert height_f is not None
-        height = height_f
-        if opaque_mask is not None:
-            height = _prepare_cutout_height(height, opaque_mask)
+    eff_workers = max(1, min(workers, len(active_specs))) if active_specs else 1
+    spec_results: Dict[str, Tuple[Dict[str, int], List[str]]] = {}
+    if eff_workers > 1:
+        with ThreadPoolExecutor(max_workers=eff_workers) as pool:
+            fmap = {pool.submit(_process_single_pbr_spec, sp, repo_root, write_previews): (sp, fp) for sp, fp in active_specs}
+            for fut in as_completed(fmap):
+                sp, fp = fmap[fut]
+                name, local_counts, logs = fut.result()
+                spec_results[name] = (local_counts, logs)
+                if incremental:
+                    pbr_cache[sp.name] = fp
+    else:
+        for sp, fp in active_specs:
+            name, local_counts, logs = _process_single_pbr_spec(sp, repo_root, write_previews)
+            spec_results[name] = (local_counts, logs)
+            if incremental:
+                pbr_cache[sp.name] = fp
 
-        if spec.emit_normal:
-            n_rgb = height_to_directx_normal(height, spec.normal_strength, seamless=spec.seamless)
-            n_dst = dst_folder / f"{spec.name}_N.png"
-            b_mean = _validate_normal_map(n_rgb, n_dst.relative_to(repo_root).as_posix())
-            seam_note = ""
-            if spec.seamless:
-                lr, tb = _validate_seamless(n_rgb, n_dst.relative_to(repo_root).as_posix())
-                seam_note = f", seam LR={lr:.2f} TB={tb:.2f}"
-            _save_png(n_rgb, n_dst, mode="RGB")
-            n_rgb_out = n_rgb
-            counts["pbr_normal"] += 1
-            print(f"[PACK] {n_dst.relative_to(repo_root).as_posix()} (4-oct B_mean={b_mean:.1f}{seam_note})")
+    for sp, _ in active_specs:
+        local_counts, logs = spec_results[sp.name]
+        for k, v in local_counts.items():
+            counts[k] += v
+        for line in logs:
+            print(line)
 
-        if spec.emit_orm:
-            orm_rgb = derive_orm(
-                height,
-                albedo_arr,
-                spec,
-                opaque_mask=opaque_mask,
-                shadow_ao_transfer=shadow_ao_transfer,
-            )
-            orm_dst = dst_folder / f"{spec.name}_ORM.png"
-            if not spec.encode_lamina_transmission and spec.metallic_val == 0.0 and int(orm_rgb[..., 2].max()) != 0:
-                raise ValueError(f"{orm_dst.name}: dielectric _ORM must have B=0 metallic.")
-            seam_note = ""
-            if spec.seamless:
-                lr, tb = _validate_seamless(orm_rgb, orm_dst.relative_to(repo_root).as_posix())
-                seam_note = f" (seam LR={lr:.2f} TB={tb:.2f})"
-            _save_png(orm_rgb, orm_dst, mode="RGB")
-            orm_rgb_out = orm_rgb
-            counts["pbr_orm"] += 1
-            b_label = f"Lamina={orm_rgb[...,2].mean():.1f}" if spec.encode_lamina_transmission else f"Met={orm_rgb[...,2].max()}"
-            print(
-                f"[PACK] {orm_dst.relative_to(repo_root).as_posix()}"
-                f"{seam_note} [AO={orm_rgb[...,0].mean():.1f}, Rough={orm_rgb[...,1].mean():.1f}, {b_label}]"
-            )
-
-        if write_previews:
-            _write_pbr_preview_sheet(
-                preview_dir, spec.name, src_albedo_orig, albedo_u8, n_rgb_out, orm_rgb_out, spec.seamless
-            )
-            counts["previews_written"] += 1
+    if incremental and active_specs:
+        _save_pbr_cache(cache_path, pbr_cache)
 
     # 2. Designer VFX sprites & 3. Procedural VFX/Atmosphere/Weather textures (skipped when --only-names filters PBR specs)
     if name_filter is None:
@@ -2919,6 +3008,18 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         action="store_true",
         help="Write non-committed look-dev comparison sheets into gitignored Saved/Previews/Textures/.",
     )
+    default_workers = min(4, max(1, os.cpu_count() or 2))
+    parser.add_argument(
+        "--workers",
+        type=int,
+        default=default_workers,
+        help=f"Parallel PBR worker threads (default: {default_workers}; pass 1 for sequential).",
+    )
+    parser.add_argument(
+        "--incremental",
+        action="store_true",
+        help="Skip PBR specs whose SHA-256 input fingerprint is unchanged and outputs exist.",
+    )
     args = parser.parse_args(argv)
     run_packer(
         args.repo_root.resolve(),
@@ -2926,6 +3027,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         only_names=args.only_names,
         write_previews=args.write_previews,
         skip_baked_atlases=args.skip_baked_atlases,
+        workers=args.workers,
+        incremental=args.incremental,
     )
     return 0
 

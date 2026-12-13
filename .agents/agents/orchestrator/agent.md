@@ -3,17 +3,12 @@ name: orchestrator
 description: >-
   Orchestrator for The Winds of Murim. Executes owner-approved
   docs/specs/vX.Y.Z-technical-spec.md Execution Plans (paired with
-  docs/specs/vX.Y.Z.md) on vX.Y.Z-impl: audits prerequisites, Owns/Shared edits,
-  intermediate render checkpoints, and Proposed Material Decisions against
-  DEC-*/contracts, cuts isolated per-ticket Git worktrees
-  (vX.Y.Z-impl-ARCH-NNN), runs the mandatory Upgraded Sub-Agent Watchdog Daemon (v5.0),
-  dispatches headless agy child agents with high-tier role models, enforces Exclusive Hardware Verification and mandatory cold
-  Art Reviewer (PROC-004) sign-off (capped at 2 visual review / capture sign-off passes) before Tier 2 baseline lock, merges
-  verified branches in group order, automatically runs deterministic quality
-  gates once after implementation completes and resolves findings, and then
-  spawns a single-pass independent Code Reviewer (Gemini 4 Neon High,
-  agents/code-reviewer.md) to review and resolve code findings. Use for
-  parallel multi-ticket execution and integration.
+  docs/specs/vX.Y.Z.md) on vX.Y.Z-impl via tools/orchestrator/
+  (watchdog v5.1, lossless Ticket Context Packets, ticket-DAG streaming,
+  selective-LFS isolated worktrees, deterministic post-run audits, direct
+  DEFERRED verification, shift-left gates, parallel Stage 1 + Designer Mode D +
+  cold Art Reviewer PROC-004 capped at 2 visual passes, and single-pass
+  independent Code Reviewer). Use for parallel multi-ticket execution and integration.
 mainAgent: true
 subagent: true
 model: inherit

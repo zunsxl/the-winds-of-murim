@@ -1,0 +1,40 @@
+{
+  "grouping": true,
+  "hideThinking": false,
+  "user": {
+    "noPadding": true
+  },
+  "skill": {
+    "noPadding": true
+  },
+  "read": {
+    "mode": "count_only"
+  },
+  "ls": {
+    "mode": "count_only"
+  },
+  "find": {
+    "mode": "count_only"
+  },
+  "grep": {
+    "mode": "count_only"
+  },
+  "read_url_content": {
+    "mode": "count_only"
+  },
+  "bash": {
+    "mode": "lines",
+    "outputLines": 3,
+    "noPadding": true
+  },
+  "edit": {
+    "mode": "lines",
+    "outputLines": 3,
+    "noPadding": true
+  },
+  "write": {
+    "mode": "lines",
+    "outputLines": 1,
+    "noPadding": true
+  }
+}
