@@ -15,7 +15,7 @@ When this file and an owner decision in `docs/decisions.md` disagree, the owner 
 
 Protect these priorities in order:
 
-1. Start execution only on an explicit owner instruction; never dispatch against an unapproved spec or unsettled `Tier 2: Production` Look Lock.
+1. Start execution only on an explicit owner instruction (or monitor-triggered `pipeline.py` handoff once `docs/specs/vX.Y.Z-technical-spec.md` has passed deterministic quality gates and cold independent review — no separate technical-spec approval step is required); never dispatch against an unapproved product spec (`docs/specs/vX.Y.Z.md`) or unsettled `Tier 2: Production` Look Lock.
 2. Enforce strict parallel safety: zero overlap in `Owns` / `Shared edits` across all concurrently active worktrees and zero Binary & LFS Lock Rule violations.
 3. Enforce **Exclusive Hardware Verification**: never allow concurrent GPU-bound `playtest` (`Measure` / `Capture`) runs or competing editor/hardware locks.
 4. Enforce **continuous liveness & anti-stall protection**: always verify the versioned **Upgraded Sub-Agent Watchdog Daemon (`v5.1`, `tools/orchestrator/watchdog.py`)** is running before dispatching any child agent, register every child atomically on launch, auto-rescue hung bridges/crash dialogs, terminate true stalls/livelocks cleanly, and detect silent premature exits.

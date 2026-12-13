@@ -168,7 +168,7 @@ def build_architect_prompt(
             "3. DELEGATED PRODUCT / TRADEOFF AUTHORITY: If you encounter a genuine product decision, ambiguity, or look-vs-budget conflict, DO NOT block waiting for chat replies. You have explicit owner authority to make the best player-aligned decision possible, and you MUST record a detailed decision update (Context, Options Considered, Decision Made, Rationale, and Player/Budget Impact) in ALL THREE places: (a) docs/decisions.md, (b) `## Risks and Technical Decisions` in docs/specs/" + version + "-technical-spec.md, and (c) the PR summary comment.",
             f"4. DETERMINISTIC QUALITY GATES: Run `python3 quality-gates/run_gates.py requirements-architecture security-privacy --spec docs/specs/{version}-technical-spec.md` and resolve every blocking/HIGH finding without waiving anything. Emit a single summary line `[ARCHITECT-STEP] GATES: RA=<PASS|FAIL> SP=<PASS|FAIL> findings=<N>` after running.",
             "5. COLD SUB-AGENT REVIEW (SINGLE-AGENT SELF-LOOP): Spawn one cold read-only sub-agent via the `subagent` tool (`readOnly: true`) instructing it to review `docs/specs/" + version + "-technical-spec.md` strictly against `agents/software-architect.md`, `docs/specs/" + version + ".md`, `docs/decisions.md`, and `docs/project-profile.md` and return numbered findings without editing files. Emit `[ARCHITECT-STEP] COLD-REVIEW: pass=<1|2> status=<PASS|RESOLVED|FINDINGS> findings=<N> summary=<brief>` after each pass. Resolve all valid findings and re-run the deterministic quality gates until PASS (cap at 2 cold-review passes).",
-            f"6. APPROVE, PUSH & COMMENT: Set `**Status:** Approved` (with automated owner-delegated approval provenance recorded in `docs/decisions.md`), verify `git status` is clean, commit on `{branch}`, push `git push origin {branch}`, and post a concise PR comment (`gh pr comment {pr_number or branch} --body ...`) summarizing the technical spec, gate PASS results, cold review resolution, and any delegated product decisions made. Emit `[ARCHITECT-STEP] APPROVED: pushed=yes delegated_decisions=<N>` when finished.",
+            f"6. PUSH & HAND OFF: No separate approval step is required once gates and cold review pass. Verify `git status` is clean, commit on `{branch}`, push `git push origin {branch}`, and post a concise PR comment (`gh pr comment {pr_number or branch} --body ...`) summarizing the technical spec, gate PASS results, cold review resolution, and any delegated product decisions made. Emit `[ARCHITECT-STEP] PUSHED: pushed=yes delegated_decisions=<N>` when finished.",
             "7. STOP cleanly after pushing and commenting. Do NOT merge the PR or start implementation — the pipeline controller will immediately hand off to the Orchestrator.",
         ]
     )
@@ -191,7 +191,7 @@ def build_orchestrator_prompt(
             "ROLE PROFILE: Follow agents/orchestrator.md strictly.",
             "",
             "EXPLICIT OWNER START AUTHORIZATION:",
-            f"The owner explicitly started the automated workflow pipeline from Agent Workflow Monitor. Software Architect has completed, verified, approved, and pushed `docs/specs/{version}-technical-spec.md` on `{branch}`{pr_note}.",
+            f"The owner explicitly started the automated workflow pipeline from Agent Workflow Monitor. Software Architect has written `docs/specs/{version}-technical-spec.md` on `{branch}`{pr_note}, passed deterministic quality gates and cold independent review, and pushed directly for execution (no separate technical-spec approval step required).",
             "",
             "ASSIGNMENT:",
             f"- Execute the approved `{version}` Execution Plan end-to-end on `{version}-impl` branched from `origin/{branch}`.",
@@ -432,13 +432,13 @@ def _run_stage_agent(
 
 
 def verify_architect_handoff(worktree: Path, version: str) -> tuple[bool, str]:
-    """Deterministic post-architect sanity gate before handing off to Orchestrator."""
+    """Deterministic post-architect sanity gate before handing off directly to Orchestrator."""
     tech_spec = worktree / "docs" / "specs" / f"{version}-technical-spec.md"
     if not tech_spec.is_file():
         return False, f"Missing companion technical spec: {tech_spec.name}"
     text = tech_spec.read_text(encoding="utf-8", errors="replace")
-    if not STATUS_APPROVED_RE.search(text):
-        return False, f"{tech_spec.name} is not marked `Status: Approved`."
+    if "## Implementation Tickets" not in text:
+        return False, f"{tech_spec.name} is missing `## Implementation Tickets`."
 
     gate_script = worktree / "quality-gates" / "run_gates.py"
     if gate_script.is_file():
@@ -464,7 +464,7 @@ def verify_architect_handoff(worktree: Path, version: str) -> tuple[bool, str]:
         if proc.returncode != 0:
             tail = "\n".join(proc.stdout.splitlines()[-25:])
             return False, f"Deterministic handoff gates failed (rc={proc.returncode}):\n{tail}"
-    return True, "Technical spec verified (Approved + quality gates PASS)."
+    return True, "Technical spec verified (quality gates PASS) — handing off to Orchestrator."
 
 
 def cmd_run(args: argparse.Namespace) -> int:
@@ -580,7 +580,7 @@ def cmd_run(args: argparse.Namespace) -> int:
                     + "`. Inspect `git status`, `git diff`, and `docs/specs/"
                     + version
                     + "-technical-spec.md` first, keep all valid progress, finish any remaining sections, "
-                    "run deterministic quality gates + cold read-only subagent review, mark Approved, push, and comment on the PR."
+                    "run deterministic quality gates + cold read-only subagent review, commit, push, and comment on the PR for direct Orchestrator handoff."
                 )
             state["phase"] = "architect"
             state["stages"]["SOFTWARE-ARCHITECT"]["status"] = "running"

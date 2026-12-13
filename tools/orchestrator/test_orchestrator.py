@@ -350,17 +350,18 @@ class TestPipelineAndSpecModelOverrides(unittest.TestCase):
                 ("antigravity", "gemini-4-hydrogen", "medium"),
             )
 
-    def test_verify_architect_handoff_requires_approved_status(self) -> None:
+    def test_verify_architect_handoff_requires_tickets_without_approval_gate(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             wt = Path(td)
             spec = wt / "docs" / "specs" / "v0.3.0-technical-spec.md"
             spec.parent.mkdir(parents=True)
-            spec.write_text("# v0.3.0 Technical Spec\n**Status:** Draft 1\n", encoding="utf-8")
+            spec.write_text("# v0.3.0 Technical Spec\nNo tickets yet.\n", encoding="utf-8")
             ok, msg = orch_pipeline.verify_architect_handoff(wt, "v0.3.0")
             self.assertFalse(ok)
-            self.assertIn("Status: Approved", msg)
+            self.assertIn("Implementation Tickets", msg)
 
-            spec.write_text("# v0.3.0 Technical Spec\n**Status:** Approved\n", encoding="utf-8")
+            # Passes directly without needing `Status: Approved` once tickets & gates are valid
+            spec.write_text("# v0.3.0 Technical Spec\n\n## Implementation Tickets\n", encoding="utf-8")
             ok2, _ = orch_pipeline.verify_architect_handoff(wt, "v0.3.0")
             self.assertTrue(ok2)
 
