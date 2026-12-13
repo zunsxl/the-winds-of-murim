@@ -9,7 +9,7 @@ from pathlib import Path
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from build_shuangjin_kits import DRY, PI, ROOT, WOOD, corners, reveals, run, sj
+from build_shuangjin_kits import DRY, PI, ROOT, WOOD, corners, door_mount, door_packers, run, sj
 
 # Designer HardwareTrim, expressed in top-origin image space.
 BRONZE = ('HardwareClamp', .759, .76, .861, .987)
@@ -114,7 +114,24 @@ def envelope(ext):
     return np.vstack((tris.min(axis=1), boxes.min(axis=1))), np.vstack((tris.max(axis=1), boxes.max(axis=1)))
 
 
-def sweep(door, rule, shell, leaf_bounds, modular):
+def mounted_stops(lot, door, layout, limits):
+    """Check the assembly transform before reusing any local sweep result."""
+    center, yaw = door_mount(door, limits)
+    rule = limits[door['variant']]
+    offset = 0 if rule['slideDistanceCm'] else -rule['clearWidthCm']/2
+    local = sj.local_cm(center, door['locationCm'], door['yawDeg'])
+    if yaw != door['yawDeg'] or math.dist(local, (offset, 0, 0)) > .01:
+        raise ValueError(f"{door['doorId']}: misplaced leaf pivot")
+    stops = []
+    for point, (w, d, h), _ in door_packers(lot, door, layout['Lots'], layout['Doors'], limits):
+        x, y, z = sj.local_cm(point, door['locationCm'], yaw)
+        stops.append((x, y, z-h/2, w, d, h))
+    if bool(stops) != (lot['kind'] == 'Modular'):
+        raise ValueError(f"{door['doorId']}: incorrect return assembly")
+    return tuple(stops)
+
+
+def sweep(door, rule, shell, leaf_bounds, stops):
     """SAT of actual door UBX vs solid bounds. Pad by max arc between samples.
 
     Motion is planar. Each angular midpoint covers its complete subinterval by
@@ -122,20 +139,25 @@ def sweep(door, rule, shell, leaf_bounds, modular):
     """
     import numpy as np
     lo, hi = shell
-    if modular:
-        stops = np.array([corners(*dims[:-1]) for dims in reveals(door,rule)])
-        lo = np.vstack((lo,stops.min(axis=1)))
-        hi = np.vstack((hi,stops.max(axis=1)))
+    if stops:
+        boxes = np.array([corners(*dims) for dims in stops])
+        lo = np.vstack((lo,boxes.min(axis=1)))
+        hi = np.vstack((hi,boxes.max(axis=1)))
     width, height = rule['clearWidthCm'], rule['clearHeightCm']
     sign = door['hingeSign']
     travel = rule['slideDistanceCm']
     low, high = leaf_bounds
     blade, depth = high[:2]-low[:2]
-    if not np.allclose([low[2], high[2], high[1]+low[1]], [0,height,0]):
+    pivot_x = -blade/2 if travel else 0
+    if not np.allclose([low[0], low[2], high[2], high[1]+low[1]], [pivot_x,0,height,0], atol=.001, rtol=0):
         raise ValueError('Bad leaf registration')
     if not np.isclose(width, blade*(2 if door['variant'] in ('DoubleHinged','CourtyardGate') else 1)):
         raise ValueError('Width mismatch')
-    mask = (lo[:,2]<height-.001)&(hi[:,2]>.001)&(lo[:,1]<185)&(hi[:,1]>-185)&(lo[:,0]<260)&(hi[:,0]>-260)
+    # Broad phase covers either swing sign and both leaves, including the far corner.
+    radius = math.hypot(blade, depth/2)
+    reach = (width/2+travel, depth/2) if travel else (width/2+radius, radius)
+    mask = (lo[:,2]<height-.001)&(hi[:,2]>.001)
+    mask &= (lo[:,:2] < reach).all(axis=1) & (-hi[:,:2] < reach).all(axis=1)
     centers = (lo[mask,:2]+hi[mask,:2])/2
     extents = (hi[mask,:2]-lo[mask,:2])/2
     if travel:
@@ -145,7 +167,7 @@ def sweep(door, rule, shell, leaf_bounds, modular):
     else:
         arc = math.radians(rule['openAngleDeg'])
         steps = 360
-        pad = math.hypot(blade,depth/2)*arc/(2*steps)
+        pad = radius*arc/(2*steps)
         for i in range(steps):
             a = sign*arc*(i+.5)/steps
             x, y = (blade*math.cos(a)-width)/2, blade*math.sin(a)/2
@@ -265,10 +287,11 @@ def audit():
             if len(sockets)!=1 or math.dist(sockets[0],p)>.01 or door['yawDeg']!=lot['yawDeg']:
                 raise ValueError(door['doorId'])
             variant = door['variant']
-            identity = stem, tuple(p), variant, door['hingeSign']
+            stops = mounted_stops(lot, door, layout, limits)
+            identity = stem, tuple(p), variant, door['hingeSign'], stops
             if identity not in cache:
                 try:
-                    cache[identity] = sweep(door,limits[variant],tuple(b-p for b in bounds),leaves[variant],modular)
+                    cache[identity] = sweep(door,limits[variant],tuple(b-p for b in bounds),leaves[variant],stops)
                 except ValueError as exc:
                     raise ValueError(f'{identity}: {exc}') from exc
             widths.append(cache[identity])
