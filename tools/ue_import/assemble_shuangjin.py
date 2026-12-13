@@ -299,18 +299,47 @@ def quay_runs():
         yield 'Wharf_TimberQuay', x, y, 0, -90
     for x, y, yaw in BRIDGES:
         yield 'Canal_ArchBridge', x, y, 0, yaw
-    # Full ashlar courses flank the flat stretches, with landing breaks and
-    # continuous open channels at the two T-junctions.
-    for x, y, angle in ((-146, -62, 0), (-115, -62, 0), (-92, -63, -3.8), (-43, -64, 0),
-                        (-131, 75, 0), (-108, 75, 0), (-67, 73, -5), (-39, 72, 0)):
-        for side in (-1, 1):
-            yield 'Canal_EmbankmentWall', x, y + side * 7, -.45 if x < -80 else 0, angle
-    for y in (-43, -20, 3, 26, 49):
-        for sign in (-1, 1):
-            yield 'Canal_EmbankmentWall', -17.5 + sign * 5.5, y, .21, 90
-    for x, y, yaw in ((-74, -59, 90), (-73, -69, -90), (-87, 79, 90), (-87, 71, -90),
-                      (-149, 69, -90), (-36, -59, 90), (-51, 67, -90)):
-        yield 'Canal_WaterStairs', x, y, 0, yaw
+    for x, y, yaw in LANDINGS:
+        yield 'Canal_WaterStairs', x, y, -.45 if x < -80 else 0, yaw
+
+
+LANDINGS = ((-74, -59, 90), (-73, -69, -90), (-87, 79, 90), (-87, 71, -90),
+            (-149, 69, -90), (-36, -59, 90), (-51, 67, -90))
+
+
+def embankments(mesh):
+    # Water-facing coping lines, in metres. The two folded runs return around
+    # the terminal basins; only the river mouths, stairs and cross channel open.
+    runs = (
+        ((-170,-69),(-108,-69),(-78,-71),(17,-71),(34,-63),(38,-58),(36,-52),(30,-51),
+         (15,-57),(-11.5,-57),(-12.5,13),(-11.5,65),(5,65),(15,55),(21,55),(25,60),
+         (24,65),(10,79),(-62,79),(-89,82),(-139,82),(-158,80)),
+        ((-170,-55),(-108,-55),(-78,-57),(-22.5,-57),(-23.5,13),(-22.5,65),
+         (-62,65),(-89,68),(-139,68),(-158,66)),
+        ((-167,-269),(-167,-214),(-166,-140),(-166,-100),(-169,-69)),
+        ((-170,-55),(-170,-39),(-168,0),(-165,30),(-160,66)),
+        ((-158,80),(-154,100),(-146,132),(-145,141)),
+    )
+    count = 0
+    for run in runs:
+        for a, b in zip(run, run[1:]):
+            dx, dy = b[0]-a[0], b[1]-a[1]
+            length = math.hypot(dx, dy)
+            gaps = sorted(((x-a[0])*dx+(y-a[1])*dy)/length for x,y,_ in LANDINGS
+                          if min(a[0],b[0]) < x < max(a[0],b[0]) and abs(y-a[1]) < 4.5 and abs(dx)>abs(dy))
+            for lo, hi in zip([0]+[s+2.38 for s in gaps], [s-2.38 for s in gaps]+[length]):
+                if hi <= lo:
+                    continue
+                n = math.ceil((hi-lo)/23.)
+                for i in range(n):
+                    t = (lo+(hi-lo)*(i+.5)/n)/length
+                    x, y = a[0]+dx*t, a[1]+dy*t
+                    top = max(2.13, min(4.4, 3.19 + x*.027 if x > -24 else 3.22 + x*.009))
+                    comp = place(mesh, f'Ashlar_{count}', (x*100, y*100, (top-3)*100),
+                                 math.degrees(math.atan2(dy,dx)), 'Estuary/Works')
+                    comp.get_owner().set_actor_scale3d(ue.Vector((hi-lo)/(23*n), 1, 1))
+                    count += 1
+    ue.log(f'[SJ7] {count} ashlar runs, two enclosed canal heads')
 
 
 def vessels(meshes):
@@ -327,6 +356,8 @@ def vessels(meshes):
 
 
 def waterfront(meshes, plan):
+    embankments(meshes['SM_Canal_EmbankmentWall_01'])
+    tree_wells(plan['sites'])
     for i, (key, x, y, z, yaw) in enumerate(quay_runs()):
         place(meshes[f'SM_{key}_01'], f'{key}_{i}', (100*x, 100*y, 100*z), yaw, 'Estuary/Works')
     vessels(meshes)
@@ -349,8 +380,28 @@ def waterfront(meshes, plan):
     for stem, pts in plan['works'].items():
         for i, pt in enumerate(pts):
             place(meshes[stem], stem + str(i), pt[:3], pt[3], 'Terraces')
+    for i, (size, pts) in enumerate(plan['masonry']):
+        block = instances(load('/Engine/BasicShapes/Cube'), f'Plinth_{i}', pts, size=size, folder='Terraces')
+        block.set_material(0, load(CITY + 'Architecture/MI_Arch_StoneAshlar'))
     for stem, pts in plan['street'].items():
         instances(meshes[stem], 'Market_' + stem, pts, folder='Dressing')
+
+
+def tree_wells(sites):
+    curbs, beds = [], []
+    for key, pts in sites.items():
+        if not key.startswith(('Tree_Willow', 'Tree_Deciduous')):
+            continue
+        for x, y, z, _ in pts:
+            if not (-15500 < x < 7000 and abs(y) < 14500):
+                continue
+            beds.append((x, y, z+2, 0))
+            for side in (-1, 1):
+                curbs.extend(((x+side*98, y+side*10, z+5, 90), (x-side*10, y+side*98, z+5, 0)))
+    curb = instances(load('/Engine/BasicShapes/Cube'), 'TreeWells', curbs, size=(1.96,.2,.28), folder='Terraces')
+    curb.set_material(0, load(CITY + 'Architecture/MI_Arch_StoneAshlar'))
+    soil = instances(load('/Engine/BasicShapes/Cube'), 'RootBeds', beds, size=(1.8,1.8,.1), solid=False, folder='Terraces')
+    soil.set_material(0, load(CITY + 'Ground/MI_WharfSoil'))
 
 
 def street_plan(z):
@@ -394,10 +445,52 @@ def street_plan(z):
             for s in (-1, 1):
                 cy = y+s*10
                 works[f'SM_Kit_{stem}_01'].append([100*x, 100*cy, 100*z(x, cy)-8, 90])
-    for x in (-72, -52, -32):
-        works['SM_Kit_D6_ShrineTerraceWall_01'].append([x*100, 17300, 100*z(x, 178)-520, 90])
-    require(len(occupied) <= 240, 'Street dressing budget')
-    return street, works, occupied
+    masonry = defaultdict(list)
+    # Layer street-facing open arcades onto the fixed 45-building plan. Do
+    # not invent locked background houses, or move a doorway off its H16 pad.
+    for stem, x, ys, depth in (
+        ('D1_WharfShed', -146, (-190,-174,-158,-126,-109,-94,-34,-18,-2,14,30,46), 9.6),
+        ('D4_TeahouseBalcony', 77, (-96,-81,-55,-40,-25,-10,6,37,52,67,82,97,112), 4),
+        ('D4_TeahouseBalcony', 94, (-113,-98,-83,-68,-53,2,17,32,47,62,119,134), 4),
+        ('D5_TerraceAlleyWall', 161, (-212,-196,-180,-164,-135,-119,-103,-87,-53,-37,-21,-5,25,41,57,73), .55),
+    ):
+        for y in ys:
+            h = z(x,y)
+            works[f'SM_Kit_{stem}_01'].append([x*100,y*100,h*100-4,0])
+            masonry[depth,14.4,1.25].append((100*x,100*y,100*h-67,0))
+            for along in (-5,0,5):
+                occupied.append((x,y+along,depth*.5))
+    for x in (-72,-52,-32):
+        works['SM_Kit_D6_ShrineTerraceWall_01'].append([x*100,17300,100*z(x,178)-520,90])
+    # Cut stone stair over the final 2 m rise north of the headland.
+    for i in range(13):
+        masonry[8.,.52,2.35].append((-5400,18970+52*i,2200+(i+1)*16-117.5,0))
+    for s in (-1,1):
+        for y in (199,207,213):
+            dress(6, -54+6*s, y, 0 if s==1 else 180)
+        for x in (-42,18):
+            for i in range(3):
+                wx = x+8*s
+                wy = (-185 if x < 0 else -190) + 4*i
+                masonry[3.6,3.98,.68].append((wx*100,wy*100,z(wx,wy)*100-11,0))
+                dress(3,wx,wy,0,z(wx,wy)+.23)
+    # Alternate long rows and breaks at landings, avoiding circulation lanes.
+    for y, yaw, start, end in ((-77,180,-100,21),(-50,0,-110,22),(59,180,-112,6),(86,0,-106,21)):
+        for x in range(start,end,6):
+            if any(math.hypot(x-u,y-v)<4.8 for u,v in protected):
+                continue
+            if any(math.hypot(x-u,y-v)<r+2.7 for u,v,r in occupied):
+                continue
+            if any(r['shelterBox']['minXCm']-300 < x*100 < r['shelterBox']['maxXCm']+300 and
+                   r['shelterBox']['minYCm']-300 < y*100 < r['shelterBox']['maxYCm']+300 for r in rows):
+                continue
+            if max(abs(z(x+dx,y+dy)-z(x,y)) for dx in (-2,2) for dy in (-1,1)) < .13:
+                dress(2,x,y,yaw,z(x,y)-.04)
+    for y in (-91,-76,-60,-46,-32,-17,-3,12,27,42,57,72,87,102,117):
+        if all(abs(y-v)>7 for v in (-110,-68,22,132)):
+            dress(4,81,y,180)
+    require(sum(map(len, street.values())) <= 240, 'Street dressing budget')
+    return street, works, occupied, list(masonry.items())
 
 
 # Count, bounding radius (m), cull (m). Use one native PCG spawner per mesh,
@@ -425,13 +518,17 @@ def candidate(rng, kind):
         x = rand(-60, -25)
         return x, rng.choice((-64, 72)) + rng.choice((-1, 1)) * rand(3.8, 4.9)
     if 'Willow' in kind:
-        return rand(-152, 8), rng.choice((-63, 73)) + rng.choice((-1, 1)) * rand(10, 14)
+        if rng.random() < .32:
+            return -17.5 + rng.choice((-1, 1))*rand(9,15), rand(-51,60)
+        return rand(-139, 8), rng.choice((-63, 73)) + rng.choice((-1, 1)) * rand(10, 17)
     if 'Bamboo' in kind:
         return rng.choice((rand(147, 155), rand(179, 184), rand(195, 199), rand(229, 260))), rand(-273, 151)
     if 'Cliff' in kind or 'Reed' in kind or 'Cobble' in kind:
         return rand(-189, -120), rng.choice((rand(146, 284), rand(-318, -268)))
     if 'Pine' in kind or 'Rock' in kind:
         return rand(-173, 310), rand(160, 337)
+    if 'Deciduous' in kind and rng.random() < .4:
+        return rand(-134, 50), rng.choice((-1, 1))*rand(32, 141)
     if 'Deciduous' in kind and rng.random() < .78:
         return rand(-143, 208), rng.choice((-1, 1))*rand(159, 278)
     return rng.choice(((rand(240, 325), rand(-311, 300)), (rand(-151, 260), rand(244, 335)),
@@ -453,7 +550,13 @@ def planting(z, occupied):
         occupied.append((*[v/100 for v in row['centerCm'][:2]], 11))
     woody = []
     sites = defaultdict(list)
-    for key, (budget, radius, _) in PLANTS.items():
+    # Allocate the limited quay frontage before the broader courtyard canopy.
+    for key in sorted(PLANTS, key=lambda k: 'Willow' not in k):
+        budget, radius, _ = PLANTS[key]
+        if 'Willow' in key:
+            # Alternate cultivars along opposite banks rather than exhausting
+            # the narrow stone verge with one species before the next pass.
+            budget = min(budget, 10)
         water = key.startswith('Aquatic')
         tall = key.startswith(('Tree', 'Bamboo'))
         for _ in range(budget*100):
@@ -469,7 +572,9 @@ def planting(z, occupied):
                 continue
             if -210-radius < x < -140+radius and -258-radius < y < 145+radius:
                 continue  # reserved wharf and shed aprons
-            if any(math.hypot(x-u, y-v) < r+radius for u, v, r in occupied):
+            # Allow tips to overhang a stall, never put a trunk in a stall.
+            clearance = radius*.56 if 'Willow' in key else radius
+            if any(math.hypot(x-u, y-v) < r+clearance for u, v, r in occupied):
                 continue
             if any(a-radius-2.5 < x < b+radius+2.5 and c-radius-2.5 < y < d+radius+2.5 for a,b,c,d in boxes):
                 continue
@@ -477,11 +582,18 @@ def planting(z, occupied):
                 continue
             if not water and -255-radius < x < 235+radius and abs(y) < 280+radius:
                 paved = any(mask[round(x)+504, round(y)+504] > 25 for mask in paving)
-                if paved and not ('Willow' in key or 'Bamboo' in key):
+                if 'Willow' in key or ('Deciduous' in key and abs(y)<145):
+                    if math.hypot(x+84,y+47)<13 or math.hypot(x+71,y+50.5)<9:
+                        continue
+                    if max(abs(z(x+i,y+j)-h) for i in (-1,1) for j in (-1,1)) > .09:
+                        continue
+                elif paved and 'Bamboo' not in key:
                     continue
                 if -90 < x < -10 and 150 < y < 240:
                     continue
             if tall:
+                if math.hypot(x-148,y+135)<9:
+                    continue
                 if any(math.hypot(x-u, y-v) < .55*(r+radius) for u,v,r in woody):
                     continue
                 woody.append((x, y, radius))
@@ -505,10 +617,12 @@ def soil_beds(saved, sites):
     require(np.all(weights.sum(axis=0) == 255), 'Incomplete district paint')
     soil = np.zeros(weights.shape[1:], dtype=np.float32)
     for key, points in sites.items():
-        if key.startswith('Aquatic'):
+        if key.startswith('Aquatic') or 'Willow' in key:
             continue
         radius = 2.5 if key.startswith('Bamboo') else 1.6
         for x, y, *_ in points:
+            if 'Deciduous' in key and abs(y) < 14500:
+                continue
             u, v = x/100+504, y/100+504
             left, top = int(u)-4, int(v)-4
             dy, dx = np.ogrid[top:top+10, left:left+10]
@@ -541,11 +655,11 @@ def plan_sites(saved):
             for y in range(box['minYCm']//100, math.ceil(box['maxYCm']/100)+1):
                 gap = box['floorZCm'] - 100*z(x, y)
                 require(.1 < gap < 8, f"{row['id']} unsupported pad at {x,y}: {gap} cm")
-    street, works, occupied = street_plan(z)
+    street, works, occupied, masonry = street_plan(z)
     sites = planting(z, occupied)
     soil_beds(saved, sites)
     result = dict(street=street, works=works, sites=sites)
-    (saved / PLAN).write_text(json.dumps(result, allow_nan=False), encoding='utf-8')
+    (saved / PLAN).write_text(json.dumps(dict(result, masonry=masonry), allow_nan=False), encoding='utf-8')
     print('Shuangjin sites:', {k: sum(map(len,v.values())) for k,v in result.items()})
 
 
@@ -605,8 +719,18 @@ def atmosphere():
           aerial_pespective_view_distance_scale=2.1)  # UE 5.8 reflected spelling
     fill = sky_actor(ue.SkyLight, 'EstuaryBounce', 4200).light_component
     fill.set_mobility(ue.ComponentMobility.MOVABLE)
-    props(fill, real_time_capture=True, lower_hemisphere_is_black=False, sky_distance_threshold=40000.)
+    props(fill, real_time_capture=True, lower_hemisphere_is_black=False, sky_distance_threshold=40000.,
+          indirect_lighting_intensity=1.75)
     fill.set_intensity(.92)
+    # Phase intensities are owned by the runtime. A diffuse-only, unshadowed
+    # return from the estuary keeps gallery soffits legible on both GI tiers.
+    bounce = sky_actor(ue.DirectionalLight, 'EstuaryDiffuseReturn', 4100)
+    bounce.set_actor_rotation(ue.Rotator(pitch=-28, yaw=31), False)
+    b = bounce.light_component
+    b.set_mobility(ue.ComponentMobility.MOVABLE)
+    b.set_intensity(.48)
+    b.set_light_color(ue.LinearColor(.71,.82,1.,1.))
+    props(b, cast_shadows=False, atmosphere_sun_light=False, specular_scale=0., volumetric_scattering_intensity=0.)
     sphere = load('/Engine/EngineSky/SM_SkySphere')
     for mode, radius in (('Visible', 4500000), ('SkyCapture', 4300000)):
         dome = place(sphere, 'NightSkyDome_' + mode, (0, 0, 0), folder='Sky', permanent=True, solid=False)
@@ -645,13 +769,13 @@ def atmosphere():
               height_fog_extinction=0., height_fog_falloff=1.35, fog_albedo=ue.LinearColor(.76, .84, .92, 1.))
     post = sky_actor(ue.PostProcessVolume, 'HarborACES', 0)
     settings = post.get_editor_property('settings')
-    for k, v in dict(auto_exposure_min_brightness=.25, auto_exposure_max_brightness=2.8, auto_exposure_bias=0.,
+    for k, v in dict(auto_exposure_min_brightness=-2.4, auto_exposure_max_brightness=3.1, auto_exposure_bias=.12,
                      auto_exposure_speed_up=20., auto_exposure_speed_down=20., color_grading_intensity=0.,
                      # Oiled-paper lattice admits diffuse sky but the opaque
                      # mesh blocks GI. Preserve contact falloff at joinery.
-                     lumen_skylight_leaking=.24, lumen_full_skylight_leaking_distance=125.,
-                     indirect_lighting_intensity=1.5, bloom_intensity=.14,
-                     bloom_threshold=2.45, vignette_intensity=.14).items():
+                     lumen_skylight_leaking=.66, lumen_full_skylight_leaking_distance=84.,
+                     lumen_diffuse_color_boost=1.45, indirect_lighting_intensity=1.9,
+                     film_toe=.39, bloom_intensity=.11, bloom_threshold=2.45, vignette_intensity=.1).items():
         settings.set_editor_property('override_' + k, True)
         settings.set_editor_property(k, v)
     props(post, unbound=True, enabled=True, settings=settings)
@@ -672,7 +796,7 @@ def weather():
         ('RainPrecipitation', shared.TAG_RAIN_VFX, (-17200, -1800, 2400)),
         ('SnowPrecipitation', shared.TAG_SNOW_VFX, (-17200, -1800, 1900)),
         ('AutumnLeaves', shared.TAG_AUTUMN_LEAVES_VFX, (-7600, -5400, 920)),
-        ('SpringBlossomPetals', shared.TAG_BLOSSOM_PETALS_VFX, (15200, 11600, 2120)),
+        ('SpringBlossomPetals', shared.TAG_BLOSSOM_PETALS_VFX, (-6900, -5400, 1120)),
         ('SunlitMotes', shared.TAG_SUNLIT_MOTES_VFX, (-15000, -1800, 510)),
         ('Fireflies', shared.TAG_FIREFLIES_VFX, (-7300, 7200, 165)),
         ('WindGustStreaks', shared.TAG_WIND_GUST_VFX, (-17200, -1800, 830)),
@@ -690,9 +814,9 @@ def lamplight(meshes):
         c.set_mobility(ue.ComponentMobility.MOVABLE)
         c.set_cast_shadows(shadow)
         c.set_intensity(intensity)
-        c.set_light_color(ue.LinearColor(1., .79 if low else .46, .58 if low else .145, 1.))
-        props(c, attenuation_radius=radius, source_radius=11., max_draw_distance=6000. if shadow else 4500.,
-              max_distance_fade_range=700., volumetric_scattering_intensity=.26)
+        c.set_light_color(ue.LinearColor(1., .79 if low else .62, .58 if low else .32, 1.))
+        props(c, attenuation_radius=radius, source_radius=24., max_draw_distance=6000. if shadow else 4500.,
+              indirect_lighting_intensity=1.55, max_distance_fade_range=1500., volumetric_scattering_intensity=.16)
         c.set_visibility(False)  # subsystem caches intensity, then switches by phase / Lumen tier
         counts['low' if low else 'hero' if shadow else 'fill'] += 1
 
@@ -700,6 +824,7 @@ def lamplight(meshes):
         comp = place(meshes['SM_Light_' + kind + '_01'], name, pos, folder='Lighting/Fixtures',
                      dry=dry, solid=kind=='SignalBeacon')
         comp.set_cast_shadow(kind=='SignalBeacon')
+        return comp
 
     hangers = []
     for row in manifest()[0]:
@@ -713,35 +838,55 @@ def lamplight(meshes):
             # Connect the hoop (1.026 m) to the wall/header, even on
             # frontages without an overhanging balcony at this height.
             hangers.append((west-24, base[1], base[2]+103, 0))
-            if sign == 1 or hero:
-                cast = sign == 1 and (hero or district in ('D2', 'D4'))
-                light(f'Entry_{key}_{sign}', offset(base, (-.18, 0, .48)), 8., 530., cast)
+            if sign == 1 and (district in ('D4','D6') if hero else district != 'D6'):
+                cast = hero or district in ('D2', 'D4', 'D1')
+                light(f'Entry_{key}', offset(base, (-.35, 0, .48)), 20., 870., cast)
         if hero:
             for sign in (-1, 1):
-                pos = offset(xyz, (sign*4.4, 3.1, .012))
+                center = offset(xyz, compound_offset('HarborShrine')) if 'secondaryExtMesh' in row else xyz
+                x = 3.5 if district == 'D6' else 4.4
+                pos = offset(center, (sign*x, 2.62 if key == 'LM_CustomsHouse' else 3.1, .012))
                 fixture('InteriorLamp', f'GalleryLamp_{key}_{sign}', pos, True)
-                light(f'Gallery_{key}_{sign}', offset(pos, (0, 0, .52)), 14., 780., sign==1)
-                light(f'Bounce_{key}_{sign}', offset(xyz, (sign*3.8, -1.85, 3)), 18., 1100., low=True)
-            light('UpperBounce_' + key, offset(xyz, (0, 1.3, 5.5)), 16., 1050., low=True)
+                light(f'Gallery_{key}_{sign}', offset(pos, (0, 0, 1.45)), 48., 1450., sign==1)
+                light(f'Bounce_{key}_{sign}', offset(center, (sign*3.8, -1.85, 3)), 18., 1100., low=True)
+            light('UpperBounce_' + key, offset(center, (0, 1.3, 5.5)), 16., 1050., low=True)
         else:
-            lamp = offset(xyz, (-3.7, -2.6, .012))
-            fixture('InteriorLamp', 'Lamp_' + key, lamp, True)
-            light('Inside_' + key, offset(lamp, (0, 0, .5)), 7., 520.)
-            for stem, x, y, z, _ in furnished_rooms(row):
+            parts = list(furnished_rooms(row))
+            require(len(parts)==2*len(row['roomPresets']), key+' missing furniture pair')
+            for i, preset in enumerate(row['roomPresets']):
+                stem, x, y, z, yaw = parts[2*i]
+                label = f'{key}_{i}'
                 if 'ClayHearth' in stem:
-                    embers = offset(xyz, (x+.39, y+1.02, z))
-                    fixture('HearthEmbers', 'Coals_' + key, embers, True)
-                    flame = offset(embers, (0, 0, .32))
-                    light('Fire_' + key, flame, 4., 310.)
+                    require(yaw == 180, 'Recalculate stove socket for ' + preset)
+                    # Recess the .89 m tray into the .64 m iron reveal; the
+                    # solid ash door closes the back of this shallow firebox.
+                    embers = offset(xyz, (x+.39, y+.51, z+.25))
+                    tray = fixture('HearthEmbers', 'Coals_' + key, embers, True)
+                    tray.get_owner().set_actor_scale3d(ue.Vector(.68,.32,.63))
+                    flame = offset(embers, (0,.12,.18))
                     effect('HearthFlame', 'MurimHearthFlameVfx', flame, key)
+                    _, tx, ty, tz, angle = parts[2*i+1]
+                    # Clear the jar row and sit on the front corner of the prep table.
+                    lamp = offset(xyz, (tx-.79,ty+.18,tz+.842) if angle==180 else (tx-.18,ty-.79,tz+.842))
+                else:
+                    lamp = offset(xyz, (1.44, math.copysign(1.45,y), z))
+                fixture('InteriorLamp', 'Lamp_'+label, lamp, True)
+                light('Inside_'+label, offset(lamp, (0,0,.98)), 23., 980.)
         if 'secondaryExtMesh' in row:
             tower = offset(xyz, compound_offset('SignalTower'))
-            beacon = offset(tower, (2.75, 0, 20))
+            # Leave a clear east-west inspection lane across the open deck.
+            # North of the centreline the full basket hull and its lifting
+            # bail clear both the stair canopy and the eastern balustrade.
+            beacon = offset(tower, (2.95, -1.85, 20))
             require(beacon[2] == 4400, 'Beacon must be exposed at +44m')
             fixture('SignalBeacon', 'SignalBasket', beacon)
             flame = offset(beacon, (0, 0, .8))
             light('SignalFire', flame, 45., 1100., True)
             effect('BeaconFlame', 'MurimBeaconFlameVfx', flame)
+    for side in (-1,1):
+        bowl = (-5400+side*505.3,19900,2507.)
+        effect('HearthFlame', 'MurimHearthFlameVfx', bowl, f'_Shrine{side}')
+        light(f'Brazier_{side}', offset(bowl,(0,0,.26)), 22., 720.)
     brackets = instances(load('/Engine/BasicShapes/Cube'), 'LanternCorbels', hangers,
                          folder='Lighting/Fixtures', solid=False, size=(.68, .085, .085))
     brackets.set_material(0, load(CITY + 'Architecture/MI_Arch_TimberLacquered'))
@@ -771,6 +916,8 @@ def assemble():
     weather()
     lamplight(meshes)
     foliage(plan['sites'])
+    # Drain pending Niagara graph compilation before editor teardown.
+    ue.SystemLibrary.execute_console_command(world, 'Editor.AsyncAssetCompilationFinishAll')
     require(level.save_current_level(), 'Map save failed')
     level.save_all_dirty_levels()
     ue.log(f'[SJ7] Saved {len(actors())} actors')
@@ -873,24 +1020,8 @@ def preview():
     # Streaming, GPU scene updates, skylight time slicing and shader installation
     # need distinct editor frames. Repeated CaptureScene calls in one tick do not
     # advance any of them. Keep the unattended editor alive only for this job.
-    frames = preview_frames(out)
-
-    def advance(_dt):
-        if frames.gi_running:
-            return
-        try:
-            next(frames)
-            return
-        except StopIteration:
-            ue.log('[SJ7] Preview complete')
-        except Exception:
-            import traceback
-            ue.log_error(traceback.format_exc())
-        ue.unregister_slate_post_tick_callback(handle)
-        ue.EditorPythonScripting.set_keep_python_script_alive(False)
-
-    handle = ue.register_slate_post_tick_callback(advance)
-    ue.EditorPythonScripting.set_keep_python_script_alive(True)
+    from build_shuangjin_materials_vfx import run_preview
+    run_preview(preview_frames(out), 'SJ7')
 
 
 def preview_frames(out):
