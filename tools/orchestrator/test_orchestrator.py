@@ -1036,6 +1036,52 @@ class TestPipelineAndSpecModelOverrides(unittest.TestCase):
                 local_sha2,
             )
 
+    def test_duplicate_stage_start_rejected_and_architect_prompt_enforces_chunked_writing(self) -> None:
+        """Duplicate stage-start is rejected while a live run exists, and architect prompts enforce chunked writes."""
+        with tempfile.TemporaryDirectory() as td:
+            repo = Path(td)
+            (repo / "agents").mkdir(parents=True)
+            (repo / "agents" / "software-architect.md").write_text("# SA\n", encoding="utf-8")
+            active_dir = repo / "Saved" / "Logs" / "orchestrator" / "active"
+            ver_dir = repo / "Saved" / "Logs" / "orchestrator" / "v0.9.9"
+            active_dir.mkdir(parents=True)
+            ver_dir.mkdir(parents=True)
+
+            draft_prompt = orch_pipeline.build_architect_prompt(repo, "v0.9.9", "v0.9.9-spec", 21)
+            self.assertIn("CHUNKED WRITING (ANTI-TRUNCATION)", draft_prompt)
+            triage_prompt = orch_pipeline.build_architect_triage_prompt(
+                repo, "v0.9.9", "v0.9.9-spec", 21, cold_review_findings="1. Minor fix"
+            )
+            self.assertIn("output token truncation", triage_prompt)
+
+            # Active live process with PID != os.getpid() must block duplicate stage-start
+            other_pid = os.getpid() + 100000
+            (active_dir / "SOFTWARE-ARCHITECT.json").write_text(
+                json.dumps({"ticket_id": "SOFTWARE-ARCHITECT", "pid": other_pid, "run_id": "live-1"}),
+                encoding="utf-8",
+            )
+            args = orch_pipeline.argparse.Namespace(
+                repo_root=repo,
+                version="v0.9.9",
+                stage="SOFTWARE-ARCHITECT",
+                mode="start",
+                branch="v0.9.9-spec",
+                pr=21,
+                role="software-architect",
+                provider="",
+                model="",
+                thinking="",
+                dry_run=False,
+            )
+            with (
+                mock.patch.object(orch_pipeline, "find_repo_root", return_value=repo),
+                mock.patch.object(orch_pipeline, "pid_alive", side_effect=lambda p: p == other_pid),
+                mock.patch.object(orch_pipeline, "_run_stage_agent") as mock_run,
+            ):
+                rc = orch_pipeline.cmd_stage_start(args)
+            self.assertEqual(rc, 2)
+            mock_run.assert_not_called()
+
 
 if __name__ == "__main__":
     unittest.main()

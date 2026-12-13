@@ -281,7 +281,7 @@ def build_architect_prompt(
             "",
             "AUTONOMOUS EXECUTION & DELEGATED AUTHORITY RULES:",
             f"1. Read agents/software-architect.md, docs/specs/{version}.md, docs/project-profile.md, docs/decisions.md, docs/art-direction.md, and affected repo directories in full.",
-            f"2. Write the complete companion technical specification to docs/specs/{version}-technical-spec.md (leaving docs/specs/{version}.md untouched) covering Overview & quantitative balance, 3-part ART-XXX Art Delivery Contracts (honoring already-locked Direction cells), worktree-safe ARCH-NNN Implementation Tickets & Execution Plan, 100% traceable Test Plan, Version, and Risks & Technical Decisions.",
+            f"2. Write the complete companion technical specification to docs/specs/{version}-technical-spec.md (leaving docs/specs/{version}.md untouched) covering Overview & quantitative balance, 3-part ART-XXX Art Delivery Contracts (honoring already-locked Direction cells), worktree-safe ARCH-NNN Implementation Tickets & Execution Plan, 100% traceable Test Plan, Version, and Risks & Technical Decisions. IMPORTANT — CHUNKED WRITING (ANTI-TRUNCATION): Never emit an entire large technical spec (>15 KB) in a single response or single `write` call. Build `docs/specs/{version}-technical-spec.md` incrementally across 3–5 bounded turns (~10–15 KB per tool call: e.g., Overview & Architecture first via `write`, then append ART-XXX Contracts, then ARCH-NNN Implementation Tickets & Execution Plan, then Test Plan / Version / Risks via targeted `edit` or file-append) so you never hit the model's single-response output token limit.",
             "3. DELEGATED PRODUCT / TRADEOFF AUTHORITY: If you encounter a genuine product decision, ambiguity, or look-vs-budget conflict, DO NOT block waiting for chat replies. You have explicit owner authority to make the best player-aligned decision possible, and you MUST record a detailed decision update (Context, Options Considered, Decision Made, Rationale, and Player/Budget Impact) in ALL THREE places: (a) docs/decisions.md, (b) `## Risks and Technical Decisions` in docs/specs/" + version + "-technical-spec.md, and (c) the PR summary comment.",
             f"4. DETERMINISTIC QUALITY GATES: Run `python3 quality-gates/run_gates.py requirements-architecture security-privacy --spec docs/specs/{version}-technical-spec.md` and resolve every blocking/HIGH finding in place without waiving anything. Emit a single summary line `[ARCHITECT-STEP] GATES: RA=<PASS|FAIL> SP=<PASS|FAIL> findings=<N>` after running.",
             f"5. COMMIT & PUSH TO PR BEFORE AUTOMATIC COLD REVIEW: Commit your technical spec draft and any quality-gate updates on `{branch}` and push `git push origin {branch}` so the PR stays up to date before the cold review runs. Do NOT invoke `ARCHITECT-COLD-REVIEW`, and do NOT spawn sub-agents or remediation tasks — stop cleanly after pushing so the pipeline controller immediately runs the read-only Independent Cold Review and returns its findings to you for triage and final updates.",
@@ -334,7 +334,7 @@ def build_architect_triage_prompt(
             "```",
             "",
             "STEPS:",
-            f"1. TRIAGE & IMPLEMENT FINDINGS: Review every finding above against `agents/software-architect.md`, `docs/specs/{version}.md`, `docs/decisions.md`, and `docs/project-profile.md`. Implement all valid fixes directly in `docs/specs/{version}-technical-spec.md` (and `docs/decisions.md` if needed), exercising your delegated product/tradeoff authority where appropriate. If you made any changes, commit and push `git push origin {branch}` immediately so the PR stays up to date. Do NOT re-run `ARCHITECT-COLD-REVIEW`, and do NOT spawn sub-agents or remediation tasks. Emit `[ARCHITECT-STEP] COLD-REVIEW: pass=1 status=<PASS|RESOLVED> findings=<N> summary=<brief>` after triaging.",
+            f"1. TRIAGE & IMPLEMENT FINDINGS: Review every finding above against `agents/software-architect.md`, `docs/specs/{version}.md`, `docs/decisions.md`, and `docs/project-profile.md`. Implement all valid fixes directly in `docs/specs/{version}-technical-spec.md` (and `docs/decisions.md` if needed) using targeted `edit` replacements (never rewrite the entire file in one huge output turn so you avoid output token truncation), exercising your delegated product/tradeoff authority where appropriate. If you made any changes, commit and push `git push origin {branch}` immediately so the PR stays up to date. Do NOT re-run `ARCHITECT-COLD-REVIEW`, and do NOT spawn sub-agents or remediation tasks. Emit `[ARCHITECT-STEP] COLD-REVIEW: pass=1 status=<PASS|RESOLVED> findings=<N> summary=<brief>` after triaging.",
             f"2. DETERMINISTIC QUALITY GATES: Run `python3 quality-gates/run_gates.py requirements-architecture security-privacy --spec docs/specs/{version}-technical-spec.md` and resolve every blocking/HIGH finding directly in place until every gate returns PASS (do not waive anything and do not spawn remediation tasks). Whenever gate fixes modify files, commit and push `git push origin {branch}` to keep the PR up to date. Emit `[ARCHITECT-STEP] GATES: RA=<PASS|FAIL> SP=<PASS|FAIL> findings=<N>` after running.",
             f"3. FINAL PR SYNC & HAND OFF TO ORCHESTRATOR: No separate approval step is required once gates and cold review triage pass. Verify `git status` is clean, ensure all commits are pushed to `origin/{branch}` (`git push origin {branch}`), and post a concise PR comment (`gh pr comment {pr_number or branch} --body ...`) summarizing the technical spec, gate PASS results, cold review triage/resolution, and any delegated product decisions made. Emit `[ARCHITECT-STEP] PUSHED: pushed=yes delegated_decisions=<N>` when finished.",
             "4. STOP cleanly after pushing and commenting. Do NOT merge the PR or start implementation — the pipeline controller will hand off to the Orchestrator.",
@@ -634,16 +634,29 @@ def _run_stage_agent(
         fh.write(f"\n=== ORCHESTRATOR CHILD EXIT code={rc} utc={done} ===\n")
         fh.flush()
 
-    atomic_write_json(
-        exit_marker,
-        {
-            "run_id": run_id,
-            "exit_code": rc,
-            "completed_utc": done,
-            "log_file": str(log_path),
-        },
-    )
-    meta_path.unlink(missing_ok=True)
+    # Only clear active/<stage_id>.json and record exit marker if no newer live run replaced it
+    owned_by_other_live = False
+    if meta_path.is_file():
+        try:
+            cur_meta = json.loads(meta_path.read_text(encoding="utf-8"))
+            cur_rid = str(cur_meta.get("run_id") or "")
+            cur_pid = cur_meta.get("pid")
+            if cur_rid and cur_rid != run_id and isinstance(cur_pid, int) and cur_pid > 0 and pid_alive(cur_pid):
+                owned_by_other_live = True
+        except (OSError, json.JSONDecodeError):
+            pass
+
+    if not owned_by_other_live:
+        atomic_write_json(
+            exit_marker,
+            {
+                "run_id": run_id,
+                "exit_code": rc,
+                "completed_utc": done,
+                "log_file": str(log_path),
+            },
+        )
+        meta_path.unlink(missing_ok=True)
     return rc, log_path
 
 
@@ -716,6 +729,52 @@ def verify_architect_handoff(worktree: Path, version: str) -> tuple[bool, str]:
     return True, "Technical spec verified (quality gates PASS) — handing off to Orchestrator."
 
 
+def _find_live_stage_pid(repo_root: Path, version: str, stage_id: str) -> int | None:
+    """Return an active live PID (excluding our own process) if `stage_id` or its pipeline runner is already running."""
+    my_pid = os.getpid()
+    wd_active = orchestrator_runtime_dir(repo_root) / "active"
+    check_ids = [stage_id]
+    if stage_id == "PRODUCT-MANAGER":
+        check_ids.append("PM-COLD-REVIEW")
+    elif stage_id == "SOFTWARE-ARCHITECT":
+        check_ids.append("ARCHITECT-COLD-REVIEW")
+
+    for sid in check_ids:
+        mf = wd_active / f"{sid}.json"
+        if mf.is_file():
+            try:
+                meta = json.loads(mf.read_text(encoding="utf-8"))
+                pid = meta.get("pid")
+                if isinstance(pid, int) and pid > 0 and pid != my_pid and pid_alive(pid):
+                    return pid
+            except (OSError, json.JSONDecodeError):
+                pass
+
+    sp = pipeline_state_path(repo_root, version)
+    if sp.is_file():
+        try:
+            cur = json.loads(sp.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            cur = {}
+        stages = cur.get("stages") if isinstance(cur, dict) else {}
+        if isinstance(stages, dict):
+            for sid in check_ids:
+                st_obj = stages.get(sid)
+                if isinstance(st_obj, dict) and st_obj.get("status") == "running":
+                    pid = st_obj.get("pid")
+                    if isinstance(pid, int) and pid > 0 and pid != my_pid and pid_alive(pid):
+                        return pid
+        if isinstance(cur, dict) and cur.get("status") == "running" and stage_id in (
+            "PRODUCT-MANAGER",
+            "SOFTWARE-ARCHITECT",
+            "ORCHESTRATOR",
+        ):
+            rpid = cur.get("runner_pid")
+            if isinstance(rpid, int) and rpid > 0 and rpid != my_pid and pid_alive(rpid):
+                return rpid
+    return None
+
+
 def cmd_run(args: argparse.Namespace) -> int:
     repo_root = find_repo_root(args.repo_root)
     version = args.version
@@ -772,6 +831,28 @@ def cmd_run(args: argparse.Namespace) -> int:
             prev_state = json.loads(prev_state_path.read_text(encoding="utf-8"))
         except (OSError, json.JSONDecodeError):
             prev_state = {}
+
+    if not args.dry_run:
+        target_stage = (
+            "PRODUCT-MANAGER"
+            if not (getattr(args, "skip_pm", False) or args.skip_architect)
+            else ("SOFTWARE-ARCHITECT" if not args.skip_architect else "ORCHESTRATOR")
+        )
+        live_pid = _find_live_stage_pid(repo_root, version, target_stage)
+        if live_pid is not None:
+            print(
+                json.dumps(
+                    {
+                        "error": f"Stage {target_stage} is already running (PID {live_pid}). Stop it first before starting again.",
+                        "already_running": True,
+                        "pid": live_pid,
+                        "stage": target_stage,
+                        "version": version,
+                    }
+                )
+            )
+            return 2
+
     prev_stages = prev_state.get("stages") if isinstance(prev_state.get("stages"), dict) else {}
 
     def _preserved_or_default(stage_name: str, skipped: bool, default_obj: dict[str, Any]) -> dict[str, Any]:
@@ -877,8 +958,23 @@ def cmd_run(args: argparse.Namespace) -> int:
     }
 
     def save_state() -> None:
+        sp = pipeline_state_path(repo_root, version)
+        if sp.is_file():
+            try:
+                cur_on_disk = json.loads(sp.read_text(encoding="utf-8"))
+                disk_rpid = cur_on_disk.get("runner_pid") if isinstance(cur_on_disk, dict) else None
+                if (
+                    isinstance(disk_rpid, int)
+                    and disk_rpid > 0
+                    and disk_rpid != os.getpid()
+                    and cur_on_disk.get("status") == "running"
+                    and pid_alive(disk_rpid)
+                ):
+                    return
+            except (OSError, json.JSONDecodeError):
+                pass
         state["updated_utc"] = utc_now_iso()
-        atomic_write_json(pipeline_state_path(repo_root, version), state)
+        atomic_write_json(sp, state)
 
     save_state()
     _ensure_watchdog(repo_root)
@@ -1561,6 +1657,22 @@ def cmd_stage_start(args: argparse.Namespace) -> int:
 
     if role_key:
         _persist_single_role_override(repo_root, version, role_key, args.provider, args.model, args.thinking)
+
+    if not args.dry_run:
+        live_pid = _find_live_stage_pid(repo_root, version, stage_id)
+        if live_pid is not None:
+            print(
+                json.dumps(
+                    {
+                        "error": f"Stage {stage_id} is already running (PID {live_pid}). Stop it first before starting again.",
+                        "already_running": True,
+                        "pid": live_pid,
+                        "stage": stage_id,
+                        "version": version,
+                    }
+                )
+            )
+            return 2
 
     if stage_id == "PM-COLD-REVIEW":
         spec_text = _read_spec_text_from_ref(repo_root, branch, version)
