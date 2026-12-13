@@ -102,6 +102,24 @@ ROLE_ROUTES: dict[str, RoleRoute] = {
         "high",
         "gemini-4-neon-high",
     ),
+    "product-manager": RoleRoute(
+        "product-manager",
+        "product-manager",
+        "agents/product-manager.md",
+        "gemini-4-neon",
+        "high",
+        "gemini-4-neon-high",
+    ),
+    "pm-cold-review": RoleRoute(
+        "pm-cold-review",
+        "product-manager",
+        "agents/product-manager.md",
+        "gemini-4-neon",
+        "high",
+        "gemini-4-neon-high",
+        pi_provider="antigravity",
+        read_only=True,
+    ),
     "software-architect": RoleRoute(
         "software-architect",
         "software-architect",
@@ -131,6 +149,11 @@ ROLE_ROUTES: dict[str, RoleRoute] = {
 }
 
 ROLE_ALIASES: dict[str, str] = {
+    "product manager": "product-manager",
+    "product-manager": "product-manager",
+    "pm": "product-manager",
+    "pm cold review": "pm-cold-review",
+    "pm-cold-review": "pm-cold-review",
     "implementer": "implementer",
     "technical artist": "technical-artist",
     "technical-artist": "technical-artist",
