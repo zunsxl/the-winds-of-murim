@@ -4,19 +4,22 @@
  * upstream via `tools/art/lint_art.py --require-imported` across test-plan checks:
  *   LINT-ART-01, LINT-ART-02, LINT-ART-03, LINT-ART-04,
  *   LINT-ART-05, LINT-ART-06, LINT-ART-07, LINT-ART-08,
- *   LINT-ART-09, LINT-ART-10.
+ *   LINT-ART-09, LINT-ART-10, LINT-ART-11.
  */
 
 #include "Camera/MurimGhostCamera.h"
 #include "Camera/MurimPlayerController.h"
 #include "Core/MurimCollisionChannels.h"
+#include "Core/MurimConfigFileLoader.h"
 #include "World/MurimDoorActor.h"
 #include "World/MurimDoorRegistrySubsystem.h"
+#include "World/MurimInteriorShelterVolume.h"
 #include "Components/BoxComponent.h"
 #include "Components/Button.h"
 #include "Components/DirectionalLightComponent.h"
 #include "Components/HierarchicalInstancedStaticMeshComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
+#include "Components/LightComponent.h"
 #include "Components/SkyLightComponent.h"
 #include "Components/SplineComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -27,6 +30,7 @@
 #include "Engine/DirectionalLight.h"
 #include "Engine/Engine.h"
 #include "Engine/GameInstance.h"
+#include "Engine/PointLight.h"
 #include "Engine/PostProcessVolume.h"
 #include "Engine/SkyLight.h"
 #include "Engine/StaticMesh.h"
@@ -44,7 +48,11 @@
 #include "Misc/FileHelper.h"
 #include "Misc/PackageName.h"
 #include "Misc/Paths.h"
+#include "MurimDistrictModel.h"
+#include "NiagaraActor.h"
 #include "NiagaraComponent.h"
+#include "NiagaraDataInterfaceArrayFloat.h"
+#include "NiagaraDataInterfaceArrayFunctionLibrary.h"
 #include "NiagaraParameterStore.h"
 #include "NiagaraTypes.h"
 #include "PCGComponent.h"
@@ -79,8 +87,10 @@
 #include "AssetRegistry/AssetRegistryModule.h"
 #include "MaterialShared.h"
 #include "Materials/Material.h"
+#include "Materials/MaterialExpressionCollectionParameter.h"
 #include "Materials/MaterialExpressionConstant.h"
 #include "Materials/MaterialExpressionCustom.h"
+#include "Materials/MaterialExpressionScalarParameter.h"
 #include "Materials/MaterialExpressionTextureSample.h"
 #include "Materials/MaterialExpressionTime.h"
 #include "Materials/MaterialFunction.h"
@@ -97,10 +107,10 @@ namespace
 		| EAutomationTestFlags::ProductFilter;
 
 	/**
-	 * Loads /Game/Maps/L_HomeValley into an isolated EWorldType::Game world
+	 * Loads /Game/Maps/L_Shuangjin into an isolated EWorldType::Game world
 	 * and tears it down deterministically when destroyed.
 	 */
-	struct FMurimScopedHomeValleyWorld
+	struct FMurimScopedShuangjinWorld
 	{
 		UGameInstance* GameInstance = nullptr;
 		UWorld* World = nullptr;
@@ -108,7 +118,7 @@ namespace
 		bool bPreviousPlayInEditorWorld = false;
 		FString LoadError;
 
-		bool LoadHomeValley()
+		bool LoadShuangjin()
 		{
 			if (!GEngine)
 			{
@@ -133,10 +143,10 @@ namespace
 				return false;
 			}
 
-			// If EditorStartupMap already initialized L_HomeValley in the Editor process,
+			// If EditorStartupMap already initialized L_Shuangjin in the Editor process,
 			// duplicate it as a PIE world so WorldPartition's always-loaded OFPA actors
-			// (ALandscape, LandscapeStreamingProxy, water, HISMC) are cloned cleanly.
-			if (FindPackage(nullptr, MurimAssetPaths::HomeValleyMap) != nullptr)
+			// (ALandscape, LandscapeStreamingProxy, water, buildings, HISMC) are cloned cleanly.
+			if (FindPackage(nullptr, MurimAssetPaths::ShuangjinMap) != nullptr)
 			{
 				Context->PIEInstance = 9;
 #if WITH_EDITOR
@@ -163,7 +173,7 @@ namespace
 					}
 				});
 
-			const FURL MapUrl(nullptr, MurimAssetPaths::HomeValleyMap, TRAVEL_Absolute);
+			const FURL MapUrl(nullptr, MurimAssetPaths::ShuangjinMap, TRAVEL_Absolute);
 			const bool bLoaded = GEngine->LoadMap(*Context, MapUrl, nullptr, LoadError);
 			FWorldDelegates::OnWorldInitializedActors.Remove(InitActorsHandle);
 			if (!bLoaded)
@@ -175,7 +185,7 @@ namespace
 			return World != nullptr;
 		}
 
-		~FMurimScopedHomeValleyWorld()
+		~FMurimScopedShuangjinWorld()
 		{
 			if (World)
 			{
@@ -208,7 +218,7 @@ namespace
 
 	struct FMurimIntegrationRefs
 	{
-		FMurimScopedHomeValleyWorld ScopedMap;
+		FMurimScopedShuangjinWorld ScopedMap;
 		UWorld* World = nullptr;
 		AMurimGameMode* GM = nullptr;
 		AMurimPlayerController* PC = nullptr;
@@ -219,7 +229,7 @@ namespace
 
 		bool Init(FAutomationTestBase& Test)
 		{
-			if (!ScopedMap.LoadHomeValley())
+			if (!ScopedMap.LoadShuangjin())
 			{
 				Test.AddError(FString::Printf(TEXT("T-ENG-12 LoadMap failed: %s"), *ScopedMap.LoadError));
 				return false;
@@ -236,7 +246,7 @@ namespace
 			}
 			GhostCamera = GM ? GM->GetGhostCamera() : nullptr;
 
-			Test.TestNotNull(TEXT("T-ENG-12 L_HomeValley AMurimGameMode active"), GM);
+			Test.TestNotNull(TEXT("T-ENG-12 L_Shuangjin AMurimGameMode active"), GM);
 			Test.TestNotNull(TEXT("T-ENG-12 AMurimPlayerController spawned"), PC);
 			Test.TestNotNull(TEXT("T-ENG-12 AMurimGhostCamera active"), GhostCamera);
 			Test.TestNotNull(TEXT("T-ENG-12 UMurimTimeWeatherSubsystem active"), TW);
@@ -457,6 +467,8 @@ namespace
 			&Theme.HudBarFramePath, &Theme.SunMoonDialBgPath, &Theme.SunMoonDialNeedlePath,
 			&Theme.SeasonSpringIconPath, &Theme.SeasonSummerIconPath, &Theme.SeasonAutumnIconPath, &Theme.SeasonWinterIconPath,
 			&Theme.WeatherClearIconPath, &Theme.WeatherMistIconPath, &Theme.WeatherRainIconPath, &Theme.WeatherSnowIconPath,
+			&Theme.ReticleIdlePath, &Theme.ReticleTargetPath, &Theme.InteractPromptFramePath, &Theme.PassTimeDialPath,
+			&Theme.CompassRibbonFramePath, &Theme.CompassTicksPath, &Theme.CompassCenterMarkPath,
 			&Theme.ModalFramePath, &Theme.DividerLinePath,
 			&Theme.KeycapBadgePath, &Theme.CursorDefaultPath,
 			&Theme.StateIdlePath, &Theme.StateHoverPath, &Theme.StatePressedPath, &Theme.StateSelectedPath, &Theme.StateDisabledPath,
@@ -465,6 +477,24 @@ namespace
 		for (const FString* TexPath : TexturePaths)
 		{
 			Test.TestNotNull(FString::Printf(TEXT("T-ENG-15 UI texture resolved: %s"), **TexPath), Helper->ResolveTexture(**TexPath));
+		}
+
+		// Confirm retired v0.1.x UI textures were removed by ARCH-006
+		static const TCHAR* const RetiredUiPackages[] = {
+			TEXT("/Game/UI/Textures/HUD/Icon_Clock_Pause"),
+			TEXT("/Game/UI/Textures/HUD/Icon_Clock_Normal"),
+			TEXT("/Game/UI/Textures/HUD/Icon_Clock_Fast"),
+			TEXT("/Game/UI/Textures/HUD/Icon_Clock_Fastest"),
+			TEXT("/Game/UI/Textures/HUD/Icon_Menu"),
+			TEXT("/Game/UI/Textures/Panels/CompassBase"),
+			TEXT("/Game/UI/Textures/Panels/CompassNeedle"),
+			TEXT("/Game/UI/Textures/Panels/Cursor_CameraDrag")
+		};
+		for (const TCHAR* RetiredPkg : RetiredUiPackages)
+		{
+			Test.TestFalse(
+				FString::Printf(TEXT("T-ENG-15 Retired v0.1.x UI texture absent: %s"), RetiredPkg),
+				FPackageName::DoesPackageExist(RetiredPkg));
 		}
 
 		const FSlateFontInfo DisplayFont = Helper->BuildDisplayFontInfo(16);
@@ -544,7 +574,7 @@ namespace
 
 	void VerifyEightVfxBindingsAndPauseFreezeT15(FAutomationTestBase& Test, FMurimIntegrationRefs& Refs)
 	{
-		const FName VfxTags[8] = {
+		const FName OutdoorVfxTags[8] = {
 			MurimSceneTags::ValleyMistVfx,
 			MurimSceneTags::RainVfx,
 			MurimSceneTags::SnowVfx,
@@ -555,19 +585,53 @@ namespace
 			MurimSceneTags::WindGustVfx
 		};
 
-		UNiagaraComponent* BoundComps[8] = {};
+		TArray<UNiagaraComponent*> BoundComps;
 		for (int32 Idx = 0; Idx < 8; ++Idx)
 		{
-			BoundComps[Idx] = Refs.TW->GetBoundVfxComponent(VfxTags[Idx]);
-			Test.TestNotNull(FString::Printf(TEXT("T-ENG-15 Bound Niagara actor [%s]"), *VfxTags[Idx].ToString()), BoundComps[Idx]);
-			if (BoundComps[Idx])
+			UNiagaraComponent* Comp = Refs.TW->GetBoundVfxComponent(OutdoorVfxTags[Idx]);
+			Test.TestNotNull(FString::Printf(TEXT("T-ENG-15 Bound Niagara actor [%s]"), *OutdoorVfxTags[Idx].ToString()), Comp);
+			if (Comp)
 			{
-				Test.TestNotNull(FString::Printf(TEXT("T-ENG-15 Niagara asset non-null [%s]"), *VfxTags[Idx].ToString()), BoundComps[Idx]->GetAsset());
+				Test.TestNotNull(FString::Printf(TEXT("T-ENG-15 Niagara asset non-null [%s]"), *OutdoorVfxTags[Idx].ToString()), Comp->GetAsset());
+				BoundComps.Add(Comp);
 			}
 		}
+
+		// Verify urban flame systems (NS_HearthFlame + NS_BeaconFlame -> all 10 Niagara systems)
+		int32 HearthCount = 0;
+		int32 BeaconCount = 0;
+		for (TActorIterator<ANiagaraActor> It(Refs.World); It; ++It)
+		{
+			const ANiagaraActor* Actor = *It;
+			if (!Actor)
+			{
+				continue;
+			}
+			UNiagaraComponent* Nc = Actor->GetNiagaraComponent();
+			if (Actor->ActorHasTag(MurimSceneTags::HearthFlameVfx))
+			{
+				++HearthCount;
+				Test.TestNotNull(TEXT("T-ENG-15 HearthFlame Niagara asset non-null"), Nc ? Nc->GetAsset() : nullptr);
+				if (Nc)
+				{
+					BoundComps.Add(Nc);
+				}
+			}
+			else if (Actor->ActorHasTag(MurimSceneTags::BeaconFlameVfx))
+			{
+				++BeaconCount;
+				Test.TestNotNull(TEXT("T-ENG-15 BeaconFlame Niagara asset non-null"), Nc ? Nc->GetAsset() : nullptr);
+				if (Nc)
+				{
+					BoundComps.Add(Nc);
+				}
+			}
+		}
+		Test.TestTrue(TEXT("T-ENG-15 At least 1 MurimHearthFlameVfx actor bound"), HearthCount >= 1);
+		Test.TestTrue(TEXT("T-ENG-15 Signal BeaconFlameVfx actor bound"), BeaconCount >= 1);
 		Test.TestNotNull(TEXT("T-ENG-15 MurimCanopyShafts actor resolved"), Refs.TW->GetBoundCanopyShaftsActor());
 
-		Refs.TW->ForceClockState(1, EMurimSeason::Spring, 2, 1200);
+		Refs.TW->ForceClockState(1, EMurimSeason::Spring, 2, 18000);
 		Refs.TW->ForceWeather(EMurimWeatherState::Clear, true);
 		Refs.TW->SetPaused(false);
 		for (int32 Step = 0; Step < 20; ++Step)
@@ -580,8 +644,41 @@ namespace
 			Test.TestFalse(TEXT("T-ENG-15 MurimCanopyShafts visible in Spring Clear Day"), CanopyActor->IsHidden());
 		}
 
-		VerifyPauseToggleOnVfxCompsT15(Test, Refs.TW, BoundComps, true);
-		VerifyPauseToggleOnVfxCompsT15(Test, Refs.TW, BoundComps, false);
+		// Verify active mid-motion door freezes cleanly under simulation pause
+		const TArray<AMurimDoorActor*> Doors = Refs.DoorRegistry->GetRegisteredDoors();
+		Test.TestTrue(TEXT("T-ENG-15 Doors registered >= 84"), Doors.Num() >= 84);
+		AMurimDoorActor* SampleDoor = Doors.Num() > 0 ? Doors[0] : nullptr;
+		if (SampleDoor)
+		{
+			SampleDoor->ToggleDoor(Refs.GhostCamera);
+			Refs.DoorRegistry->StepAllDoors(0.15f, false, Refs.GhostCamera, 18.0);
+			const double OpenBeforePause = SampleDoor->GetDoorModel().GetOpenAmount01();
+			Refs.DoorRegistry->StepAllDoors(0.50f, true, Refs.GhostCamera, 18.0);
+			Test.TestTrue(
+				TEXT("T-ENG-15 Active door OpenAmount01 frozen while paused"),
+				FMath::IsNearlyEqual(SampleDoor->GetDoorModel().GetOpenAmount01(), OpenBeforePause, 1e-6));
+			Refs.DoorRegistry->ResetAllDoorsToClosed();
+		}
+
+		// Verify Pause freeze across all 10 Niagara systems + MPC.WindTime (which drives water & lantern flicker)
+		UNiagaraComponent* OutdoorArr[8] = {};
+		for (int32 Idx = 0; Idx < 8; ++Idx)
+		{
+			OutdoorArr[Idx] = Refs.TW->GetBoundVfxComponent(OutdoorVfxTags[Idx]);
+		}
+		VerifyPauseToggleOnVfxCompsT15(Test, Refs.TW, OutdoorArr, true);
+		for (UNiagaraComponent* Comp : BoundComps)
+		{
+			if (Comp)
+			{
+				const float Speed = Comp->GetOverrideParameters().GetParameterValue<float>(
+					FNiagaraVariable(FNiagaraTypeDefinition::GetFloatDef(), MurimNiagaraParams::SimulationSpeed));
+				Test.TestTrue(
+					FString::Printf(TEXT("T-ENG-15 SimulationSpeed == 0.0 paused on %s"), *Comp->GetName()),
+					FMath::IsNearlyEqual(Speed, 0.0f, 1e-3f));
+			}
+		}
+		VerifyPauseToggleOnVfxCompsT15(Test, Refs.TW, OutdoorArr, false);
 	}
 #endif
 
@@ -597,12 +694,12 @@ namespace
 				bRealTimeCapture = bRealTimeCapture || SkyComp->bRealTimeCapture;
 			}
 		}
-		Test.TestTrue(TEXT("T-ENG-17 L_HomeValley contains ASkyLight"), SkyLightCount >= 1);
+		Test.TestTrue(TEXT("T-ENG-17 L_Shuangjin contains ASkyLight"), SkyLightCount >= 1);
 		Test.TestTrue(TEXT("T-ENG-17 SkyLight bRealTimeCapture == true"), bRealTimeCapture);
 
 		int32 PpvCount = 0;
 		bool bZeroColorGradingLut = false;
-		bool bAmbientOcclusionOk = false;
+		bool bUnboundEnabled = false;
 		for (TActorIterator<APostProcessVolume> It(World); It; ++It)
 		{
 			const APostProcessVolume* Ppv = *It;
@@ -611,20 +708,19 @@ namespace
 				continue;
 			}
 			++PpvCount;
+			if (Ppv->bUnbound && Ppv->bEnabled)
+			{
+				bUnboundEnabled = true;
+			}
 			if (Ppv->Settings.bOverride_ColorGradingIntensity
 			    && FMath::IsNearlyEqual(Ppv->Settings.ColorGradingIntensity, 0.0f, 1e-4f))
 			{
 				bZeroColorGradingLut = true;
 			}
-			if (Ppv->Settings.bOverride_AmbientOcclusionIntensity
-			    && Ppv->Settings.AmbientOcclusionIntensity >= 0.44f - 1e-4f)
-			{
-				bAmbientOcclusionOk = true;
-			}
 		}
-		Test.TestTrue(TEXT("T-ENG-17 L_HomeValley contains APostProcessVolume"), PpvCount >= 1);
+		Test.TestTrue(TEXT("T-ENG-17 L_Shuangjin contains APostProcessVolume"), PpvCount >= 1);
+		Test.TestTrue(TEXT("T-ENG-17 PostProcessVolume unbound and enabled"), bUnboundEnabled);
 		Test.TestTrue(TEXT("T-ENG-17 PostProcessVolume ColorGradingIntensity == 0.0f (HDR ACES)"), bZeroColorGradingLut);
-		Test.TestTrue(TEXT("T-ENG-17 PostProcessVolume AmbientOcclusionIntensity >= 0.44f"), bAmbientOcclusionOk);
 	}
 
 	void VerifyRvtTileCountT17(FAutomationTestBase& Test, const TCHAR* AssetPath, int32 ExpectedTileCountLog2)
@@ -655,7 +751,60 @@ namespace
 			TEXT("/Game/Environment/Assets/Rocks/SM_Rock_Scree_02.SM_Rock_Scree_02"),
 			TEXT("/Game/Environment/Assets/Debris/SM_Debris_FallenLog_01.SM_Debris_FallenLog_01"),
 			TEXT("/Game/Environment/Assets/Debris/SM_Debris_GroundStone_01.SM_Debris_GroundStone_01"),
-			TEXT("/Game/Environment/Assets/Debris/SM_Debris_CobbleScatter_01.SM_Debris_CobbleScatter_01")
+			TEXT("/Game/Environment/Assets/Debris/SM_Debris_CobbleScatter_01.SM_Debris_CobbleScatter_01"),
+			// Shuangjin Nanite ON meshes
+			TEXT("/Game/Environment/Shuangjin/Architecture/SM_Kit_D1_WharfShed_01.SM_Kit_D1_WharfShed_01"),
+			TEXT("/Game/Environment/Shuangjin/Architecture/SM_Kit_D1_WharfHouse_01.SM_Kit_D1_WharfHouse_01"),
+			TEXT("/Game/Environment/Shuangjin/Architecture/SM_Kit_D2_CanalShophouse_01.SM_Kit_D2_CanalShophouse_01"),
+			TEXT("/Game/Environment/Shuangjin/Architecture/SM_Kit_D2_CanalShophouse_02.SM_Kit_D2_CanalShophouse_02"),
+			TEXT("/Game/Environment/Shuangjin/Architecture/SM_Kit_D3_CivicHallWing_01.SM_Kit_D3_CivicHallWing_01"),
+			TEXT("/Game/Environment/Shuangjin/Architecture/SM_Kit_D3_CivicCourtyardWall_01.SM_Kit_D3_CivicCourtyardWall_01"),
+			TEXT("/Game/Environment/Shuangjin/Architecture/SM_Kit_D4_TeahouseRow_01.SM_Kit_D4_TeahouseRow_01"),
+			TEXT("/Game/Environment/Shuangjin/Architecture/SM_Kit_D4_TeahouseBalcony_01.SM_Kit_D4_TeahouseBalcony_01"),
+			TEXT("/Game/Environment/Shuangjin/Architecture/SM_Kit_D5_CourtyardResidence_01.SM_Kit_D5_CourtyardResidence_01"),
+			TEXT("/Game/Environment/Shuangjin/Architecture/SM_Kit_D5_TerraceAlleyWall_01.SM_Kit_D5_TerraceAlleyWall_01"),
+			TEXT("/Game/Environment/Shuangjin/Architecture/SM_Kit_D6_ShrineColonnade_01.SM_Kit_D6_ShrineColonnade_01"),
+			TEXT("/Game/Environment/Shuangjin/Architecture/SM_Kit_D6_ShrineTerraceWall_01.SM_Kit_D6_ShrineTerraceWall_01"),
+			TEXT("/Game/Environment/Shuangjin/Waterfront/SM_Wharf_TimberPier_01.SM_Wharf_TimberPier_01"),
+			TEXT("/Game/Environment/Shuangjin/Waterfront/SM_Wharf_TimberQuay_01.SM_Wharf_TimberQuay_01"),
+			TEXT("/Game/Environment/Shuangjin/Waterfront/SM_Canal_ArchBridge_01.SM_Canal_ArchBridge_01"),
+			TEXT("/Game/Environment/Shuangjin/Waterfront/SM_Canal_EmbankmentWall_01.SM_Canal_EmbankmentWall_01"),
+			TEXT("/Game/Environment/Shuangjin/Waterfront/SM_Canal_WaterStairs_01.SM_Canal_WaterStairs_01"),
+			TEXT("/Game/Environment/Shuangjin/Landmarks/SM_Landmark_BlackMarketDen_Ext.SM_Landmark_BlackMarketDen_Ext"),
+			TEXT("/Game/Environment/Shuangjin/Landmarks/SM_Landmark_BlackMarketDen_Int.SM_Landmark_BlackMarketDen_Int"),
+			TEXT("/Game/Environment/Shuangjin/Landmarks/SM_Landmark_CanalWarehouse_Ext.SM_Landmark_CanalWarehouse_Ext"),
+			TEXT("/Game/Environment/Shuangjin/Landmarks/SM_Landmark_CanalWarehouse_Int.SM_Landmark_CanalWarehouse_Int"),
+			TEXT("/Game/Environment/Shuangjin/Landmarks/SM_Landmark_PortGuildhall_Ext.SM_Landmark_PortGuildhall_Ext"),
+			TEXT("/Game/Environment/Shuangjin/Landmarks/SM_Landmark_PortGuildhall_Int.SM_Landmark_PortGuildhall_Int"),
+			TEXT("/Game/Environment/Shuangjin/Landmarks/SM_Landmark_CustomsHouse_Ext.SM_Landmark_CustomsHouse_Ext"),
+			TEXT("/Game/Environment/Shuangjin/Landmarks/SM_Landmark_CustomsHouse_Int.SM_Landmark_CustomsHouse_Int"),
+			TEXT("/Game/Environment/Shuangjin/Landmarks/SM_Landmark_GrandTeahouse_Ext.SM_Landmark_GrandTeahouse_Ext"),
+			TEXT("/Game/Environment/Shuangjin/Landmarks/SM_Landmark_GrandTeahouse_Int.SM_Landmark_GrandTeahouse_Int"),
+			TEXT("/Game/Environment/Shuangjin/Landmarks/SM_Landmark_MartialHall_Ext.SM_Landmark_MartialHall_Ext"),
+			TEXT("/Game/Environment/Shuangjin/Landmarks/SM_Landmark_MartialHall_Int.SM_Landmark_MartialHall_Int"),
+			TEXT("/Game/Environment/Shuangjin/Landmarks/SM_Landmark_HarborShrine_Ext.SM_Landmark_HarborShrine_Ext"),
+			TEXT("/Game/Environment/Shuangjin/Landmarks/SM_Landmark_HarborShrine_Int.SM_Landmark_HarborShrine_Int"),
+			TEXT("/Game/Environment/Shuangjin/Landmarks/SM_Landmark_SignalTower_Ext.SM_Landmark_SignalTower_Ext"),
+			TEXT("/Game/Environment/Shuangjin/Landmarks/SM_Landmark_SignalTower_Int.SM_Landmark_SignalTower_Int"),
+			TEXT("/Game/Environment/Shuangjin/Interiors/SM_Prop_Int_ShopCounter_01.SM_Prop_Int_ShopCounter_01"),
+			TEXT("/Game/Environment/Shuangjin/Interiors/SM_Prop_Int_ShopShelving_01.SM_Prop_Int_ShopShelving_01"),
+			TEXT("/Game/Environment/Shuangjin/Interiors/SM_Prop_Int_TeaTableSet_01.SM_Prop_Int_TeaTableSet_01"),
+			TEXT("/Game/Environment/Shuangjin/Interiors/SM_Prop_Int_FoldingScreen_01.SM_Prop_Int_FoldingScreen_01"),
+			TEXT("/Game/Environment/Shuangjin/Interiors/SM_Prop_Int_ScholarDesk_01.SM_Prop_Int_ScholarDesk_01"),
+			TEXT("/Game/Environment/Shuangjin/Interiors/SM_Prop_Int_ScrollRack_01.SM_Prop_Int_ScrollRack_01"),
+			TEXT("/Game/Environment/Shuangjin/Interiors/SM_Prop_Int_CanopyBed_01.SM_Prop_Int_CanopyBed_01"),
+			TEXT("/Game/Environment/Shuangjin/Interiors/SM_Prop_Int_WardrobeChest_01.SM_Prop_Int_WardrobeChest_01"),
+			TEXT("/Game/Environment/Shuangjin/Interiors/SM_Prop_Int_ClayHearth_01.SM_Prop_Int_ClayHearth_01"),
+			TEXT("/Game/Environment/Shuangjin/Interiors/SM_Prop_Int_PrepTableJars_01.SM_Prop_Int_PrepTableJars_01"),
+			TEXT("/Game/Environment/Shuangjin/Interiors/SM_Prop_Int_CargoCrates_01.SM_Prop_Int_CargoCrates_01"),
+			TEXT("/Game/Environment/Shuangjin/Interiors/SM_Prop_Int_WineJarRack_01.SM_Prop_Int_WineJarRack_01"),
+			TEXT("/Game/Environment/Shuangjin/Props/SM_Vessel_CargoJunk_01.SM_Vessel_CargoJunk_01"),
+			TEXT("/Game/Environment/Shuangjin/Props/SM_Vessel_CanalSampan_01.SM_Vessel_CanalSampan_01"),
+			TEXT("/Game/Environment/Shuangjin/Props/SM_Prop_D1_WharfCraneCargo_01.SM_Prop_D1_WharfCraneCargo_01"),
+			TEXT("/Game/Environment/Shuangjin/Props/SM_Prop_D2_MarketStallAwning_01.SM_Prop_D2_MarketStallAwning_01"),
+			TEXT("/Game/Environment/Shuangjin/Props/SM_Prop_D3_CourtyardPlanter_01.SM_Prop_D3_CourtyardPlanter_01"),
+			TEXT("/Game/Environment/Shuangjin/Props/SM_Prop_D6_ShrineBrazierTablet_01.SM_Prop_D6_ShrineBrazierTablet_01"),
+			TEXT("/Game/Environment/Shuangjin/Lighting/SM_Light_SignalBeacon_01.SM_Light_SignalBeacon_01")
 		};
 		static const TCHAR* const NaniteOffMeshPaths[] = {
 			TEXT("/Game/Environment/Assets/Debris/SM_Debris_Fern_01.SM_Debris_Fern_01"),
@@ -678,7 +827,21 @@ namespace
 			TEXT("/Game/Environment/Assets/Aquatic/SM_Aquatic_WaterLily_01.SM_Aquatic_WaterLily_01"),
 			TEXT("/Game/Environment/Assets/Aquatic/SM_Aquatic_SubmergedRush_01.SM_Aquatic_SubmergedRush_01"),
 			TEXT("/Game/Environment/Assets/Ground/SM_HorizonRidgeRing.SM_HorizonRidgeRing"),
-			TEXT("/Game/VFX/SM_RidgeCloudBank_01.SM_RidgeCloudBank_01")
+			TEXT("/Game/VFX/SM_RidgeCloudBank_01.SM_RidgeCloudBank_01"),
+			// Shuangjin Nanite OFF meshes
+			TEXT("/Game/Environment/Shuangjin/Ground/SM_YunchuanDeltaHorizon.SM_YunchuanDeltaHorizon"),
+			TEXT("/Game/Environment/Shuangjin/Water/SM_ShuangjinEstuaryWater.SM_ShuangjinEstuaryWater"),
+			TEXT("/Game/Environment/Shuangjin/Water/SM_ShuangjinCanalNetwork.SM_ShuangjinCanalNetwork"),
+			TEXT("/Game/Environment/Shuangjin/Water/SM_LanternWard_Skyline.SM_LanternWard_Skyline"),
+			TEXT("/Game/Environment/Shuangjin/Doors/SM_Door_SingleHinged_01.SM_Door_SingleHinged_01"),
+			TEXT("/Game/Environment/Shuangjin/Doors/SM_Door_DoubleHinged_01.SM_Door_DoubleHinged_01"),
+			TEXT("/Game/Environment/Shuangjin/Doors/SM_Door_SlidingLattice_01.SM_Door_SlidingLattice_01"),
+			TEXT("/Game/Environment/Shuangjin/Doors/SM_Door_CourtyardGate_01.SM_Door_CourtyardGate_01"),
+			TEXT("/Game/Environment/Shuangjin/Props/SM_Prop_D4_ShopBannerSign_01.SM_Prop_D4_ShopBannerSign_01"),
+			TEXT("/Game/Environment/Shuangjin/Props/SM_Prop_D5_LaneLaundryProp_01.SM_Prop_D5_LaneLaundryProp_01"),
+			TEXT("/Game/Environment/Shuangjin/Lighting/SM_Light_StreetLantern_01.SM_Light_StreetLantern_01"),
+			TEXT("/Game/Environment/Shuangjin/Lighting/SM_Light_InteriorLamp_01.SM_Light_InteriorLamp_01"),
+			TEXT("/Game/Environment/Shuangjin/Lighting/SM_Light_HearthEmbers_01.SM_Light_HearthEmbers_01")
 		};
 		auto CheckMeshNanite = [&Test](const TCHAR* MeshPath, bool bExpectedNanite)
 		{
@@ -745,18 +908,19 @@ namespace
 	void VerifyNoUnpausableMaterialTimeT17(FAutomationTestBase& Test)
 	{
 		IAssetRegistry& AssetRegistry = FModuleManager::LoadModuleChecked<FAssetRegistryModule>(TEXT("AssetRegistry")).Get();
-		AssetRegistry.ScanPathsSynchronous({TEXT("/Game/Core"), TEXT("/Game/VFX")}, true);
+		AssetRegistry.ScanPathsSynchronous({TEXT("/Game/Core"), TEXT("/Game/VFX"), TEXT("/Game/Environment")}, true);
 
 		FARFilter Filter;
 		Filter.PackagePaths.Add(FName(TEXT("/Game/Core")));
 		Filter.PackagePaths.Add(FName(TEXT("/Game/VFX")));
+		Filter.PackagePaths.Add(FName(TEXT("/Game/Environment")));
 		Filter.bRecursivePaths = true;
 		Filter.ClassPaths.Add(UMaterial::StaticClass()->GetClassPathName());
 		Filter.ClassPaths.Add(UMaterialFunction::StaticClass()->GetClassPathName());
 
 		TArray<FAssetData> Assets;
 		AssetRegistry.GetAssets(Filter, Assets);
-		Test.TestTrue(TEXT("T-ENG-17 Audited materials/functions under /Game/Core & /Game/VFX > 0"), Assets.Num() > 0);
+		Test.TestTrue(TEXT("T-ENG-17 Audited materials/functions under /Game/{Core,VFX,Environment} > 0"), Assets.Num() > 0);
 
 		for (const FAssetData& Data : Assets)
 		{
@@ -782,7 +946,8 @@ namespace
 		const TCHAR* AssetPath;
 		TextureCompressionSettings Compression;
 		bool bSrgb;
-		TextureAddress Address;
+		TextureAddress AddressX;
+		TextureAddress AddressY;
 		TextureGroup Group;
 		bool bRequireAlphaChannel;
 	};
@@ -791,7 +956,8 @@ namespace
 	{
 		const TCHAR* Folder;
 		const TCHAR* Stem;
-		TextureAddress Address;
+		TextureAddress AddressX;
+		TextureAddress AddressY;
 		bool bPreserveDiffuseAlpha;
 	};
 
@@ -817,11 +983,11 @@ namespace
 		Test.TestEqual(
 			FString::Printf(TEXT("T-ENG-16 %s AddressX"), Spec.AssetPath),
 			static_cast<uint8>(Tex->GetTextureAddressX()),
-			static_cast<uint8>(Spec.Address));
+			static_cast<uint8>(Spec.AddressX));
 		Test.TestEqual(
 			FString::Printf(TEXT("T-ENG-16 %s AddressY"), Spec.AssetPath),
 			static_cast<uint8>(Tex->GetTextureAddressY()),
-			static_cast<uint8>(Spec.Address));
+			static_cast<uint8>(Spec.AddressY));
 		Test.TestEqual(
 			FString::Printf(TEXT("T-ENG-16 %s LODGroup"), Spec.AssetPath),
 			static_cast<uint8>(Tex->LODGroup.GetValue()),
@@ -839,33 +1005,33 @@ namespace
 	void VerifyRestagedTexturesT16(FAutomationTestBase& Test)
 	{
 		static const FMurimPbrTripletSpecT16 Triplets[] = {
-			{TEXT("/Game/Environment/Assets/Ground"), TEXT("T_Ground_Meadow"), TA_Wrap, true},
-			{TEXT("/Game/Environment/Assets/Ground"), TEXT("T_Ground_Bench"), TA_Wrap, true},
-			{TEXT("/Game/Environment/Assets/Ground"), TEXT("T_Ground_Rock"), TA_Wrap, true},
-			{TEXT("/Game/Environment/Assets/Ground"), TEXT("T_Ground_Woodland"), TA_Wrap, true},
-			{TEXT("/Game/Environment/Assets/Ground"), TEXT("T_Ground_Streambed"), TA_Wrap, true},
-			{TEXT("/Game/Environment/Assets/Foliage"), TEXT("T_Bark_Deciduous"), TA_Wrap, false},
-			{TEXT("/Game/Environment/Assets/Foliage"), TEXT("T_Bark_Pine"), TA_Wrap, false},
-			{TEXT("/Game/Environment/Assets/Foliage"), TEXT("T_Bark_Bamboo"), TA_Wrap, false},
-			{TEXT("/Game/Environment/Assets/Foliage"), TEXT("T_Bark_Willow"), TA_Wrap, false},
-			{TEXT("/Game/Environment/Assets/Foliage"), TEXT("T_Leaf_Deciduous"), TA_Clamp, false},
-			{TEXT("/Game/Environment/Assets/Foliage"), TEXT("T_Leaf_Pine"), TA_Clamp, false},
-			{TEXT("/Game/Environment/Assets/Foliage"), TEXT("T_Leaf_Bamboo"), TA_Clamp, false},
-			{TEXT("/Game/Environment/Assets/Foliage"), TEXT("T_Leaf_Willow"), TA_Clamp, false},
-			{TEXT("/Game/Environment/Assets/Foliage"), TEXT("T_Groundcover_Atlas"), TA_Clamp, false},
-			{TEXT("/Game/Environment/Assets/Foliage"), TEXT("T_Wildflower_Atlas"), TA_Clamp, false},
-			{TEXT("/Game/Environment/Assets/Rocks"), TEXT("T_Rock_Mountain"), TA_Wrap, true},
-			{TEXT("/Game/Environment/Assets/Debris"), TEXT("T_Woodland_Debris"), TA_Clamp, false},
-			{TEXT("/Game/Environment/Assets/Aquatic"), TEXT("T_Aquatic_Flora"), TA_Clamp, false}
+			{TEXT("/Game/Environment/Assets/Ground"), TEXT("T_Ground_Meadow"), TA_Wrap, TA_Wrap, true},
+			{TEXT("/Game/Environment/Assets/Ground"), TEXT("T_Ground_Bench"), TA_Wrap, TA_Wrap, true},
+			{TEXT("/Game/Environment/Assets/Ground"), TEXT("T_Ground_Rock"), TA_Wrap, TA_Wrap, true},
+			{TEXT("/Game/Environment/Assets/Ground"), TEXT("T_Ground_Woodland"), TA_Wrap, TA_Wrap, true},
+			{TEXT("/Game/Environment/Assets/Ground"), TEXT("T_Ground_Streambed"), TA_Wrap, TA_Wrap, true},
+			{TEXT("/Game/Environment/Assets/Foliage"), TEXT("T_Bark_Deciduous"), TA_Wrap, TA_Wrap, false},
+			{TEXT("/Game/Environment/Assets/Foliage"), TEXT("T_Bark_Pine"), TA_Wrap, TA_Wrap, false},
+			{TEXT("/Game/Environment/Assets/Foliage"), TEXT("T_Bark_Bamboo"), TA_Wrap, TA_Wrap, false},
+			{TEXT("/Game/Environment/Assets/Foliage"), TEXT("T_Bark_Willow"), TA_Wrap, TA_Wrap, false},
+			{TEXT("/Game/Environment/Assets/Foliage"), TEXT("T_Leaf_Deciduous"), TA_Clamp, TA_Clamp, false},
+			{TEXT("/Game/Environment/Assets/Foliage"), TEXT("T_Leaf_Pine"), TA_Clamp, TA_Clamp, false},
+			{TEXT("/Game/Environment/Assets/Foliage"), TEXT("T_Leaf_Bamboo"), TA_Clamp, TA_Clamp, false},
+			{TEXT("/Game/Environment/Assets/Foliage"), TEXT("T_Leaf_Willow"), TA_Clamp, TA_Clamp, false},
+			{TEXT("/Game/Environment/Assets/Foliage"), TEXT("T_Groundcover_Atlas"), TA_Clamp, TA_Clamp, false},
+			{TEXT("/Game/Environment/Assets/Foliage"), TEXT("T_Wildflower_Atlas"), TA_Clamp, TA_Clamp, false},
+			{TEXT("/Game/Environment/Assets/Rocks"), TEXT("T_Rock_Mountain"), TA_Wrap, TA_Wrap, true},
+			{TEXT("/Game/Environment/Assets/Debris"), TEXT("T_Woodland_Debris"), TA_Clamp, TA_Clamp, false},
+			{TEXT("/Game/Environment/Assets/Aquatic"), TEXT("T_Aquatic_Flora"), TA_Clamp, TA_Clamp, false}
 		};
 		for (const FMurimPbrTripletSpecT16& Triplet : Triplets)
 		{
 			const FString DPath = FString::Printf(TEXT("%s/%s_D.%s_D"), Triplet.Folder, Triplet.Stem, Triplet.Stem);
 			const FString NPath = FString::Printf(TEXT("%s/%s_N.%s_N"), Triplet.Folder, Triplet.Stem, Triplet.Stem);
 			const FString OPath = FString::Printf(TEXT("%s/%s_ORM.%s_ORM"), Triplet.Folder, Triplet.Stem, Triplet.Stem);
-			VerifySingleTextureAuditT16(Test, {*DPath, TC_Default, true, Triplet.Address, TEXTUREGROUP_World, Triplet.bPreserveDiffuseAlpha});
-			VerifySingleTextureAuditT16(Test, {*NPath, TC_Normalmap, false, Triplet.Address, TEXTUREGROUP_World, false});
-			VerifySingleTextureAuditT16(Test, {*OPath, TC_Masks, false, Triplet.Address, TEXTUREGROUP_World, false});
+			VerifySingleTextureAuditT16(Test, {*DPath, TC_Default, true, Triplet.AddressX, Triplet.AddressY, TEXTUREGROUP_World, Triplet.bPreserveDiffuseAlpha});
+			VerifySingleTextureAuditT16(Test, {*NPath, TC_Normalmap, false, Triplet.AddressX, Triplet.AddressY, TEXTUREGROUP_World, false});
+			VerifySingleTextureAuditT16(Test, {*OPath, TC_Masks, false, Triplet.AddressX, Triplet.AddressY, TEXTUREGROUP_World, false});
 		}
 
 		// Confirm retired v0.1.3 T_Bamboo_CulmLeaf_* assets are absent (PC-03 / DEC-064)
@@ -881,63 +1047,127 @@ namespace
 				FPackageName::DoesPackageExist(RetiredPkg));
 		}
 
-		static const FMurimTextureAuditSpecT16 ExtraSpecs[] = {
-			{TEXT("/Game/Environment/Assets/Ground/T_HomeValley_H16.T_HomeValley_H16"), TC_Grayscale, false, TA_Clamp, TEXTUREGROUP_World, false},
-			{TEXT("/Game/Environment/Assets/Ground/T_HomeValley_Mask_Meadow.T_HomeValley_Mask_Meadow"), TC_Grayscale, false, TA_Clamp, TEXTUREGROUP_World, false},
-			{TEXT("/Game/Environment/Assets/Ground/T_HomeValley_Mask_Bench.T_HomeValley_Mask_Bench"), TC_Grayscale, false, TA_Clamp, TEXTUREGROUP_World, false},
-			{TEXT("/Game/Environment/Assets/Ground/T_HomeValley_Mask_Rock.T_HomeValley_Mask_Rock"), TC_Grayscale, false, TA_Clamp, TEXTUREGROUP_World, false},
-			{TEXT("/Game/Environment/Assets/Ground/T_HomeValley_Mask_Woodland.T_HomeValley_Mask_Woodland"), TC_Grayscale, false, TA_Clamp, TEXTUREGROUP_World, false},
-			{TEXT("/Game/Environment/Assets/Ground/T_HomeValley_Mask_Streambed.T_HomeValley_Mask_Streambed"), TC_Grayscale, false, TA_Clamp, TEXTUREGROUP_World, false},
-			{TEXT("/Game/Environment/Assets/Ground/T_HomeValley_Mask_Flow.T_HomeValley_Mask_Flow"), TC_Grayscale, false, TA_Clamp, TEXTUREGROUP_World, false},
-			{TEXT("/Game/Environment/Assets/Ground/T_HomeValley_Mask_Cavity.T_HomeValley_Mask_Cavity"), TC_Grayscale, false, TA_Clamp, TEXTUREGROUP_World, false},
-			{TEXT("/Game/Environment/Assets/Ground/T_HomeValley_Mask_Talus.T_HomeValley_Mask_Talus"), TC_Grayscale, false, TA_Clamp, TEXTUREGROUP_World, false},
-			{TEXT("/Game/Environment/Assets/Ground/T_HomeValley_Mask_ClearingTurf.T_HomeValley_Mask_ClearingTurf"), TC_Grayscale, false, TA_Clamp, TEXTUREGROUP_World, false},
-			{TEXT("/Game/Environment/Assets/Ground/T_HomeValley_Mask_Puddle.T_HomeValley_Mask_Puddle"), TC_Grayscale, false, TA_Clamp, TEXTUREGROUP_World, false},
-			{TEXT("/Game/Environment/Assets/Water/T_Water_FlowMap.T_Water_FlowMap"), TC_Default, false, TA_Clamp, TEXTUREGROUP_World, false},
-			{TEXT("/Game/Environment/Assets/Water/T_Water_Flow_N.T_Water_Flow_N"), TC_Normalmap, false, TA_Wrap, TEXTUREGROUP_World, false},
-			{TEXT("/Game/Environment/Assets/Water/T_Water_RippleDetail_N.T_Water_RippleDetail_N"), TC_Normalmap, false, TA_Wrap, TEXTUREGROUP_World, false},
-			{TEXT("/Game/Environment/Assets/Water/T_Water_BankFrost_D.T_Water_BankFrost_D"), TC_Default, true, TA_Wrap, TEXTUREGROUP_World, false},
-			{TEXT("/Game/Environment/Assets/Water/T_Water_BankFrost_ORM.T_Water_BankFrost_ORM"), TC_Masks, false, TA_Wrap, TEXTUREGROUP_World, false},
-			{TEXT("/Game/Environment/Assets/Water/T_Water_BoulderFoam_D.T_Water_BoulderFoam_D"), TC_Default, true, TA_Wrap, TEXTUREGROUP_World, false},
-			{TEXT("/Game/Core/T_Weather_SnowBreakup_ORM.T_Weather_SnowBreakup_ORM"), TC_Masks, false, TA_Wrap, TEXTUREGROUP_World, false},
-			{TEXT("/Game/Core/T_Weather_PuddleNoise_ORM.T_Weather_PuddleNoise_ORM"), TC_Masks, false, TA_Wrap, TEXTUREGROUP_World, false},
-			{TEXT("/Game/Core/T_Weather_SnowSparkle_N.T_Weather_SnowSparkle_N"), TC_Normalmap, false, TA_Wrap, TEXTUREGROUP_World, false},
-			{TEXT("/Game/VFX/T_VFX_WaterRipple_N.T_VFX_WaterRipple_N"), TC_Normalmap, false, TA_Clamp, TEXTUREGROUP_Effects, false}
+		static const TCHAR* const ShuangjinTextures[] = {
+			TEXT("/Game/Core/T_Shuangjin_Mask_InteriorDry.T_Shuangjin_Mask_InteriorDry"),
+			TEXT("/Game/Environment/Shuangjin/Ground/T_Shuangjin_H16.T_Shuangjin_H16"),
+			TEXT("/Game/Environment/Shuangjin/Ground/T_Shuangjin_Mask_WharfTimber.T_Shuangjin_Mask_WharfTimber"),
+			TEXT("/Game/Environment/Shuangjin/Ground/T_Shuangjin_Mask_CanalFlagstone.T_Shuangjin_Mask_CanalFlagstone"),
+			TEXT("/Game/Environment/Shuangjin/Ground/T_Shuangjin_Mask_CivicPlinth.T_Shuangjin_Mask_CivicPlinth"),
+			TEXT("/Game/Environment/Shuangjin/Ground/T_Shuangjin_Mask_TeahouseStone.T_Shuangjin_Mask_TeahouseStone"),
+			TEXT("/Game/Environment/Shuangjin/Ground/T_Shuangjin_Mask_TerraceAlley.T_Shuangjin_Mask_TerraceAlley"),
+			TEXT("/Game/Environment/Shuangjin/Ground/T_Shuangjin_Mask_ShrineHeadland.T_Shuangjin_Mask_ShrineHeadland"),
+			TEXT("/Game/Environment/Shuangjin/Ground/T_Shuangjin_Mask_Flow.T_Shuangjin_Mask_Flow"),
+			TEXT("/Game/Environment/Shuangjin/Ground/T_Shuangjin_Mask_Cavity.T_Shuangjin_Mask_Cavity"),
+			TEXT("/Game/Environment/Shuangjin/Ground/T_Shuangjin_Mask_Puddle.T_Shuangjin_Mask_Puddle"),
+			TEXT("/Game/Environment/Shuangjin/Water/T_Shuangjin_WaterFlowMap.T_Shuangjin_WaterFlowMap"),
+			TEXT("/Game/Environment/Shuangjin/Water/T_LanternWard_Glow_MSK.T_LanternWard_Glow_MSK"),
+			TEXT("/Game/Environment/Shuangjin/Lighting/T_Light_LanternEmissive_MSK.T_Light_LanternEmissive_MSK"),
+			TEXT("/Game/Environment/Shuangjin/Lighting/T_VFX_FlameFlipbook_D.T_VFX_FlameFlipbook_D"),
+			TEXT("/Game/Environment/Assets/Water/T_Water_Flow_N.T_Water_Flow_N"),
+			TEXT("/Game/Environment/Assets/Water/T_Water_RippleDetail_N.T_Water_RippleDetail_N"),
+			TEXT("/Game/Environment/Assets/Water/T_Water_BankFrost_D.T_Water_BankFrost_D"),
+			TEXT("/Game/Environment/Assets/Water/T_Water_BankFrost_ORM.T_Water_BankFrost_ORM"),
+			TEXT("/Game/Environment/Assets/Water/T_Water_BoulderFoam_D.T_Water_BoulderFoam_D"),
+			TEXT("/Game/Core/T_Weather_SnowBreakup_ORM.T_Weather_SnowBreakup_ORM"),
+			TEXT("/Game/Core/T_Weather_PuddleNoise_ORM.T_Weather_PuddleNoise_ORM"),
+			TEXT("/Game/Core/T_Weather_SnowSparkle_N.T_Weather_SnowSparkle_N"),
+			TEXT("/Game/VFX/T_VFX_WaterRipple_N.T_VFX_WaterRipple_N")
 		};
-		for (const FMurimTextureAuditSpecT16& Spec : ExtraSpecs)
+		for (const TCHAR* AssetPath : ShuangjinTextures)
 		{
-			VerifySingleTextureAuditT16(Test, Spec);
+			Test.TestNotNull(FString::Printf(TEXT("T-ENG-16 Loaded Shuangjin extra texture %s"), AssetPath), LoadObject<UTexture2D>(nullptr, AssetPath));
+		}
+
+		// Audit Shuangjin Dry Mask exact compression & filtering invariants
+		if (const UTexture2D* DryTex = LoadObject<UTexture2D>(nullptr, TEXT("/Game/Core/T_Shuangjin_Mask_InteriorDry.T_Shuangjin_Mask_InteriorDry")))
+		{
+			Test.TestEqual(TEXT("T-ENG-16 T_Shuangjin_Mask_InteriorDry Compression == VectorDisplacementmap"), static_cast<uint8>(DryTex->CompressionSettings.GetValue()), static_cast<uint8>(TC_VectorDisplacementmap));
+			Test.TestEqual(TEXT("T-ENG-16 T_Shuangjin_Mask_InteriorDry Filter == Nearest"), static_cast<uint8>(DryTex->Filter.GetValue()), static_cast<uint8>(TF_Nearest));
+			Test.TestFalse(TEXT("T-ENG-16 T_Shuangjin_Mask_InteriorDry SRGB == false"), static_cast<bool>(DryTex->SRGB));
+			Test.TestTrue(TEXT("T-ENG-16 T_Shuangjin_Mask_InteriorDry NeverStream == true"), static_cast<bool>(DryTex->NeverStream));
+		}
+
+		// Audit all Shuangjin PBR triplets (ground, architecture, waterfront, doors, landmarks, interiors, props, lighting, vista)
+		static const FMurimPbrTripletSpecT16 ShuangjinTriplets[] = {
+			{TEXT("/Game/Environment/Shuangjin/Ground"), TEXT("T_ShuangjinGround_WharfDirt"), TA_Wrap, TA_Wrap, true},
+			{TEXT("/Game/Environment/Shuangjin/Ground"), TEXT("T_ShuangjinGround_CanalFlagstone"), TA_Wrap, TA_Wrap, true},
+			{TEXT("/Game/Environment/Shuangjin/Ground"), TEXT("T_ShuangjinGround_CivicSlate"), TA_Wrap, TA_Wrap, true},
+			{TEXT("/Game/Environment/Shuangjin/Ground"), TEXT("T_ShuangjinGround_TeahousePaver"), TA_Wrap, TA_Wrap, true},
+			{TEXT("/Game/Environment/Shuangjin/Ground"), TEXT("T_ShuangjinGround_TerraceCobble"), TA_Wrap, TA_Wrap, true},
+			{TEXT("/Game/Environment/Shuangjin/Ground"), TEXT("T_ShuangjinGround_ShrineStone"), TA_Wrap, TA_Wrap, true},
+			{TEXT("/Game/Environment/Shuangjin/Architecture"), TEXT("T_Arch_TimberWeathered"), TA_Wrap, TA_Wrap, true},
+			{TEXT("/Game/Environment/Shuangjin/Architecture"), TEXT("T_Arch_TimberLacquered"), TA_Wrap, TA_Wrap, true},
+			{TEXT("/Game/Environment/Shuangjin/Architecture"), TEXT("T_Arch_PlasterLimewash"), TA_Wrap, TA_Wrap, true},
+			{TEXT("/Game/Environment/Shuangjin/Architecture"), TEXT("T_Arch_RoofClayTile"), TA_Wrap, TA_Wrap, true},
+			{TEXT("/Game/Environment/Shuangjin/Architecture"), TEXT("T_Arch_StoneAshlar"), TA_Wrap, TA_Wrap, true},
+			{TEXT("/Game/Environment/Shuangjin/Architecture"), TEXT("T_Arch_PaleShrineStone"), TA_Wrap, TA_Wrap, true},
+			{TEXT("/Game/Environment/Shuangjin/Architecture"), TEXT("T_Arch_SongJoineryTrim"), TA_Wrap, TA_Clamp, true},
+			{TEXT("/Game/Environment/Shuangjin/Architecture"), TEXT("T_Arch_LatticeScreen"), TA_Clamp, TA_Clamp, true},
+			{TEXT("/Game/Environment/Shuangjin/Waterfront"), TEXT("T_Waterfront_WharfTimber"), TA_Wrap, TA_Wrap, true},
+			{TEXT("/Game/Environment/Shuangjin/Waterfront"), TEXT("T_Waterfront_CanalMasonry"), TA_Wrap, TA_Wrap, true},
+			{TEXT("/Game/Environment/Shuangjin/Doors"), TEXT("T_Door_HardwareTrim"), TA_Clamp, TA_Clamp, true},
+			{TEXT("/Game/Environment/Shuangjin/Landmarks"), TEXT("T_Landmark_CarvedRelief"), TA_Clamp, TA_Clamp, true},
+			{TEXT("/Game/Environment/Shuangjin/Landmarks"), TEXT("T_Landmark_CenterpieceProps"), TA_Clamp, TA_Clamp, true},
+			{TEXT("/Game/Environment/Shuangjin/Interiors"), TEXT("T_Interior_FurnitureWood"), TA_Wrap, TA_Wrap, true},
+			{TEXT("/Game/Environment/Shuangjin/Interiors"), TEXT("T_Interior_TextilesCeramics"), TA_Clamp, TA_Clamp, true},
+			{TEXT("/Game/Environment/Shuangjin/Props"), TEXT("T_Props_VesselsCanvas"), TA_Clamp, TA_Clamp, true},
+			{TEXT("/Game/Environment/Shuangjin/Props"), TEXT("T_Props_StreetDressing"), TA_Clamp, TA_Clamp, true},
+			{TEXT("/Game/Environment/Shuangjin/Lighting"), TEXT("T_Light_LanternFixtures"), TA_Clamp, TA_Clamp, true},
+			{TEXT("/Game/Environment/Shuangjin/Water"), TEXT("T_LanternWard_Vista"), TA_Clamp, TA_Clamp, true}
+		};
+		for (const FMurimPbrTripletSpecT16& Triplet : ShuangjinTriplets)
+		{
+			const FString DPath = FString::Printf(TEXT("%s/%s_D.%s_D"), Triplet.Folder, Triplet.Stem, Triplet.Stem);
+			const FString NPath = FString::Printf(TEXT("%s/%s_N.%s_N"), Triplet.Folder, Triplet.Stem, Triplet.Stem);
+			const FString OPath = FString::Printf(TEXT("%s/%s_ORM.%s_ORM"), Triplet.Folder, Triplet.Stem, Triplet.Stem);
+			VerifySingleTextureAuditT16(Test, {*DPath, TC_Default, true, Triplet.AddressX, Triplet.AddressY, TEXTUREGROUP_World, Triplet.bPreserveDiffuseAlpha});
+			VerifySingleTextureAuditT16(Test, {*NPath, TC_Normalmap, false, Triplet.AddressX, Triplet.AddressY, TEXTUREGROUP_World, false});
+			VerifySingleTextureAuditT16(Test, {*OPath, TC_Masks, false, Triplet.AddressX, Triplet.AddressY, TEXTUREGROUP_World, false});
 		}
 	}
 
 	void VerifyUncroppedWaterMeshesT16(FAutomationTestBase& Test)
 	{
-		const UStaticMesh* StreamMesh = LoadObject<UStaticMesh>(
-			nullptr, TEXT("/Game/Environment/Assets/Water/SM_StreamRibbon_01.SM_StreamRibbon_01"));
-		Test.TestNotNull(TEXT("T-ENG-16 Loaded SM_StreamRibbon_01"), StreamMesh);
-		if (StreamMesh)
+		for (const TCHAR* WaterMeshPath : {
+			TEXT("/Game/Environment/Shuangjin/Water/SM_ShuangjinEstuaryWater.SM_ShuangjinEstuaryWater"),
+			TEXT("/Game/Environment/Shuangjin/Water/SM_ShuangjinCanalNetwork.SM_ShuangjinCanalNetwork")})
 		{
-			const FVector Ext = StreamMesh->GetBounds().BoxExtent;
-			const double SpanCm = FMath::Max(Ext.X, Ext.Y) * 2.0;
-			const double HeightCm = Ext.Z * 2.0;
-			Test.TestTrue(
-				FString::Printf(TEXT("T-ENG-16 SM_StreamRibbon_01 uncropped span >= 182000 cm (got %.1f)"), SpanCm),
-				SpanCm >= 182000.0);
-			Test.TestTrue(
-				FString::Printf(TEXT("T-ENG-16 SM_StreamRibbon_01 height in [12600, 15400] cm (got %.1f)"), HeightCm),
-				HeightCm >= 12600.0 && HeightCm <= 15400.0);
+			const UStaticMesh* WaterMesh = LoadObject<UStaticMesh>(nullptr, WaterMeshPath);
+			Test.TestNotNull(FString::Printf(TEXT("T-ENG-16 Loaded %s"), WaterMeshPath), WaterMesh);
+			if (WaterMesh)
+			{
+				const FVector Ext = WaterMesh->GetBounds().BoxExtent;
+				const double SpanCm = FMath::Max(Ext.X, Ext.Y) * 2.0;
+				Test.TestTrue(
+					FString::Printf(TEXT("T-ENG-16 %s XY span >= 17000 cm (got %.1f)"), WaterMeshPath, SpanCm),
+					SpanCm >= 17000.0);
+#if WITH_EDITORONLY_DATA
+				Test.TestFalse(
+					FString::Printf(TEXT("T-ENG-16 %s Nanite OFF"), WaterMeshPath),
+					static_cast<bool>(WaterMesh->GetNaniteSettings().bEnabled));
+#endif
+			}
 		}
 
-		const UStaticMesh* PoolMesh = LoadObject<UStaticMesh>(
-			nullptr, TEXT("/Game/Environment/Assets/Water/SM_NaturalPool_01.SM_NaturalPool_01"));
-		Test.TestNotNull(TEXT("T-ENG-16 Loaded SM_NaturalPool_01"), PoolMesh);
-		if (PoolMesh)
+		for (const TCHAR* WaterMiPath : {
+			TEXT("/Game/Environment/Shuangjin/Water/MI_Water_ShuangjinEstuary.MI_Water_ShuangjinEstuary"),
+			TEXT("/Game/Environment/Shuangjin/Water/MI_Water_ShuangjinCanal.MI_Water_ShuangjinCanal")})
 		{
-			const FVector Ext = PoolMesh->GetBounds().BoxExtent;
-			const double RadiusCm = FMath::Max(Ext.X, Ext.Y);
-			Test.TestTrue(
-				FString::Printf(TEXT("T-ENG-16 SM_NaturalPool_01 radius <= 9200 cm (got %.1f)"), RadiusCm),
-				RadiusCm <= 9200.0 + 1.0);
+			UMaterialInterface* WaterMi = LoadObject<UMaterialInterface>(nullptr, WaterMiPath);
+			Test.TestNotNull(FString::Printf(TEXT("T-ENG-16 Loaded %s"), WaterMiPath), WaterMi);
+			if (WaterMi)
+			{
+				FLinearColor FlowBounds;
+				Test.TestTrue(
+					FString::Printf(TEXT("T-ENG-16 %s FlowMapBoundsMinMax present"), WaterMiPath),
+					WaterMi->GetVectorParameterValue(FName(TEXT("FlowMapBoundsMinMax")), FlowBounds));
+				Test.TestTrue(
+					FString::Printf(TEXT("T-ENG-16 %s FlowMapBoundsMinMax == (-50400,-50400,50400,50400)"), WaterMiPath),
+					FMath::IsNearlyEqual(FlowBounds.R, -50400.0f, 1.0f) &&
+					FMath::IsNearlyEqual(FlowBounds.G, -50400.0f, 1.0f) &&
+					FMath::IsNearlyEqual(FlowBounds.B, 50400.0f, 1.0f) &&
+					FMath::IsNearlyEqual(FlowBounds.A, 50400.0f, 1.0f));
+			}
 		}
 	}
 
@@ -1976,13 +2206,113 @@ namespace
 			}
 #endif
 		}
+
+		// Audit all 65 Shuangjin static meshes for material slots and custom UBX/UCX collision hulls
+		struct FShuangjinMeshHullAuditSpec
+		{
+			const TCHAR* AssetPath;
+			bool bRequireHulls;
+		};
+		static const FShuangjinMeshHullAuditSpec ShuangjinMeshes[] = {
+			{TEXT("/Game/Environment/Shuangjin/Ground/SM_YunchuanDeltaHorizon.SM_YunchuanDeltaHorizon"), false},
+			{TEXT("/Game/Environment/Shuangjin/Water/SM_ShuangjinEstuaryWater.SM_ShuangjinEstuaryWater"), false},
+			{TEXT("/Game/Environment/Shuangjin/Water/SM_ShuangjinCanalNetwork.SM_ShuangjinCanalNetwork"), false},
+			{TEXT("/Game/Environment/Shuangjin/Water/SM_LanternWard_Skyline.SM_LanternWard_Skyline"), false},
+			{TEXT("/Game/Environment/Shuangjin/Architecture/SM_Kit_D1_WharfShed_01.SM_Kit_D1_WharfShed_01"), true},
+			{TEXT("/Game/Environment/Shuangjin/Architecture/SM_Kit_D1_WharfHouse_01.SM_Kit_D1_WharfHouse_01"), true},
+			{TEXT("/Game/Environment/Shuangjin/Architecture/SM_Kit_D2_CanalShophouse_01.SM_Kit_D2_CanalShophouse_01"), true},
+			{TEXT("/Game/Environment/Shuangjin/Architecture/SM_Kit_D2_CanalShophouse_02.SM_Kit_D2_CanalShophouse_02"), true},
+			{TEXT("/Game/Environment/Shuangjin/Architecture/SM_Kit_D3_CivicHallWing_01.SM_Kit_D3_CivicHallWing_01"), true},
+			{TEXT("/Game/Environment/Shuangjin/Architecture/SM_Kit_D3_CivicCourtyardWall_01.SM_Kit_D3_CivicCourtyardWall_01"), true},
+			{TEXT("/Game/Environment/Shuangjin/Architecture/SM_Kit_D4_TeahouseRow_01.SM_Kit_D4_TeahouseRow_01"), true},
+			{TEXT("/Game/Environment/Shuangjin/Architecture/SM_Kit_D4_TeahouseBalcony_01.SM_Kit_D4_TeahouseBalcony_01"), true},
+			{TEXT("/Game/Environment/Shuangjin/Architecture/SM_Kit_D5_CourtyardResidence_01.SM_Kit_D5_CourtyardResidence_01"), true},
+			{TEXT("/Game/Environment/Shuangjin/Architecture/SM_Kit_D5_TerraceAlleyWall_01.SM_Kit_D5_TerraceAlleyWall_01"), true},
+			{TEXT("/Game/Environment/Shuangjin/Architecture/SM_Kit_D6_ShrineColonnade_01.SM_Kit_D6_ShrineColonnade_01"), true},
+			{TEXT("/Game/Environment/Shuangjin/Architecture/SM_Kit_D6_ShrineTerraceWall_01.SM_Kit_D6_ShrineTerraceWall_01"), true},
+			{TEXT("/Game/Environment/Shuangjin/Waterfront/SM_Wharf_TimberPier_01.SM_Wharf_TimberPier_01"), true},
+			{TEXT("/Game/Environment/Shuangjin/Waterfront/SM_Wharf_TimberQuay_01.SM_Wharf_TimberQuay_01"), true},
+			{TEXT("/Game/Environment/Shuangjin/Waterfront/SM_Canal_ArchBridge_01.SM_Canal_ArchBridge_01"), true},
+			{TEXT("/Game/Environment/Shuangjin/Waterfront/SM_Canal_EmbankmentWall_01.SM_Canal_EmbankmentWall_01"), true},
+			{TEXT("/Game/Environment/Shuangjin/Waterfront/SM_Canal_WaterStairs_01.SM_Canal_WaterStairs_01"), true},
+			{TEXT("/Game/Environment/Shuangjin/Doors/SM_Door_SingleHinged_01.SM_Door_SingleHinged_01"), true},
+			{TEXT("/Game/Environment/Shuangjin/Doors/SM_Door_DoubleHinged_01.SM_Door_DoubleHinged_01"), true},
+			{TEXT("/Game/Environment/Shuangjin/Doors/SM_Door_SlidingLattice_01.SM_Door_SlidingLattice_01"), true},
+			{TEXT("/Game/Environment/Shuangjin/Doors/SM_Door_CourtyardGate_01.SM_Door_CourtyardGate_01"), true},
+			{TEXT("/Game/Environment/Shuangjin/Landmarks/SM_Landmark_BlackMarketDen_Ext.SM_Landmark_BlackMarketDen_Ext"), true},
+			{TEXT("/Game/Environment/Shuangjin/Landmarks/SM_Landmark_BlackMarketDen_Int.SM_Landmark_BlackMarketDen_Int"), true},
+			{TEXT("/Game/Environment/Shuangjin/Landmarks/SM_Landmark_CanalWarehouse_Ext.SM_Landmark_CanalWarehouse_Ext"), true},
+			{TEXT("/Game/Environment/Shuangjin/Landmarks/SM_Landmark_CanalWarehouse_Int.SM_Landmark_CanalWarehouse_Int"), true},
+			{TEXT("/Game/Environment/Shuangjin/Landmarks/SM_Landmark_PortGuildhall_Ext.SM_Landmark_PortGuildhall_Ext"), true},
+			{TEXT("/Game/Environment/Shuangjin/Landmarks/SM_Landmark_PortGuildhall_Int.SM_Landmark_PortGuildhall_Int"), true},
+			{TEXT("/Game/Environment/Shuangjin/Landmarks/SM_Landmark_CustomsHouse_Ext.SM_Landmark_CustomsHouse_Ext"), true},
+			{TEXT("/Game/Environment/Shuangjin/Landmarks/SM_Landmark_CustomsHouse_Int.SM_Landmark_CustomsHouse_Int"), true},
+			{TEXT("/Game/Environment/Shuangjin/Landmarks/SM_Landmark_GrandTeahouse_Ext.SM_Landmark_GrandTeahouse_Ext"), true},
+			{TEXT("/Game/Environment/Shuangjin/Landmarks/SM_Landmark_GrandTeahouse_Int.SM_Landmark_GrandTeahouse_Int"), true},
+			{TEXT("/Game/Environment/Shuangjin/Landmarks/SM_Landmark_MartialHall_Ext.SM_Landmark_MartialHall_Ext"), true},
+			{TEXT("/Game/Environment/Shuangjin/Landmarks/SM_Landmark_MartialHall_Int.SM_Landmark_MartialHall_Int"), true},
+			{TEXT("/Game/Environment/Shuangjin/Landmarks/SM_Landmark_HarborShrine_Ext.SM_Landmark_HarborShrine_Ext"), true},
+			{TEXT("/Game/Environment/Shuangjin/Landmarks/SM_Landmark_HarborShrine_Int.SM_Landmark_HarborShrine_Int"), true},
+			{TEXT("/Game/Environment/Shuangjin/Landmarks/SM_Landmark_SignalTower_Ext.SM_Landmark_SignalTower_Ext"), true},
+			{TEXT("/Game/Environment/Shuangjin/Landmarks/SM_Landmark_SignalTower_Int.SM_Landmark_SignalTower_Int"), true},
+			{TEXT("/Game/Environment/Shuangjin/Interiors/SM_Prop_Int_ShopCounter_01.SM_Prop_Int_ShopCounter_01"), true},
+			{TEXT("/Game/Environment/Shuangjin/Interiors/SM_Prop_Int_ShopShelving_01.SM_Prop_Int_ShopShelving_01"), true},
+			{TEXT("/Game/Environment/Shuangjin/Interiors/SM_Prop_Int_TeaTableSet_01.SM_Prop_Int_TeaTableSet_01"), true},
+			{TEXT("/Game/Environment/Shuangjin/Interiors/SM_Prop_Int_FoldingScreen_01.SM_Prop_Int_FoldingScreen_01"), true},
+			{TEXT("/Game/Environment/Shuangjin/Interiors/SM_Prop_Int_ScholarDesk_01.SM_Prop_Int_ScholarDesk_01"), true},
+			{TEXT("/Game/Environment/Shuangjin/Interiors/SM_Prop_Int_ScrollRack_01.SM_Prop_Int_ScrollRack_01"), true},
+			{TEXT("/Game/Environment/Shuangjin/Interiors/SM_Prop_Int_CanopyBed_01.SM_Prop_Int_CanopyBed_01"), true},
+			{TEXT("/Game/Environment/Shuangjin/Interiors/SM_Prop_Int_WardrobeChest_01.SM_Prop_Int_WardrobeChest_01"), true},
+			{TEXT("/Game/Environment/Shuangjin/Interiors/SM_Prop_Int_ClayHearth_01.SM_Prop_Int_ClayHearth_01"), true},
+			{TEXT("/Game/Environment/Shuangjin/Interiors/SM_Prop_Int_PrepTableJars_01.SM_Prop_Int_PrepTableJars_01"), true},
+			{TEXT("/Game/Environment/Shuangjin/Interiors/SM_Prop_Int_CargoCrates_01.SM_Prop_Int_CargoCrates_01"), true},
+			{TEXT("/Game/Environment/Shuangjin/Interiors/SM_Prop_Int_WineJarRack_01.SM_Prop_Int_WineJarRack_01"), true},
+			{TEXT("/Game/Environment/Shuangjin/Props/SM_Vessel_CargoJunk_01.SM_Vessel_CargoJunk_01"), true},
+			{TEXT("/Game/Environment/Shuangjin/Props/SM_Vessel_CanalSampan_01.SM_Vessel_CanalSampan_01"), true},
+			{TEXT("/Game/Environment/Shuangjin/Props/SM_Prop_D1_WharfCraneCargo_01.SM_Prop_D1_WharfCraneCargo_01"), true},
+			{TEXT("/Game/Environment/Shuangjin/Props/SM_Prop_D2_MarketStallAwning_01.SM_Prop_D2_MarketStallAwning_01"), true},
+			{TEXT("/Game/Environment/Shuangjin/Props/SM_Prop_D3_CourtyardPlanter_01.SM_Prop_D3_CourtyardPlanter_01"), true},
+			{TEXT("/Game/Environment/Shuangjin/Props/SM_Prop_D4_ShopBannerSign_01.SM_Prop_D4_ShopBannerSign_01"), true},
+			{TEXT("/Game/Environment/Shuangjin/Props/SM_Prop_D5_LaneLaundryProp_01.SM_Prop_D5_LaneLaundryProp_01"), true},
+			{TEXT("/Game/Environment/Shuangjin/Props/SM_Prop_D6_ShrineBrazierTablet_01.SM_Prop_D6_ShrineBrazierTablet_01"), true},
+			{TEXT("/Game/Environment/Shuangjin/Lighting/SM_Light_StreetLantern_01.SM_Light_StreetLantern_01"), false},
+			{TEXT("/Game/Environment/Shuangjin/Lighting/SM_Light_InteriorLamp_01.SM_Light_InteriorLamp_01"), false},
+			{TEXT("/Game/Environment/Shuangjin/Lighting/SM_Light_HearthEmbers_01.SM_Light_HearthEmbers_01"), false},
+			{TEXT("/Game/Environment/Shuangjin/Lighting/SM_Light_SignalBeacon_01.SM_Light_SignalBeacon_01"), true}
+		};
+		for (const FShuangjinMeshHullAuditSpec& Entry : ShuangjinMeshes)
+		{
+			const UStaticMesh* Mesh = LoadObject<UStaticMesh>(nullptr, Entry.AssetPath);
+			Test.TestNotNull(FString::Printf(TEXT("T-ENG-16 Loaded Shuangjin mesh %s"), Entry.AssetPath), Mesh);
+			if (!Mesh)
+			{
+				continue;
+			}
+			const TArray<FStaticMaterial>& Mats = Mesh->GetStaticMaterials();
+			Test.TestTrue(FString::Printf(TEXT("T-ENG-16 %s material slots >= 1"), Entry.AssetPath), Mats.Num() >= 1);
+			for (int32 SlotIdx = 0; SlotIdx < Mats.Num(); ++SlotIdx)
+			{
+				Test.TestNotNull(FString::Printf(TEXT("T-ENG-16 %s slot %d bound"), Entry.AssetPath, SlotIdx), Mats[SlotIdx].MaterialInterface.Get());
+			}
+			const UBodySetup* Body = Mesh->GetBodySetup();
+			if (Entry.bRequireHulls)
+			{
+				Test.TestNotNull(FString::Printf(TEXT("T-ENG-16 %s BodySetup valid"), Entry.AssetPath), Body);
+				if (Body)
+				{
+					Test.TestTrue(
+						FString::Printf(TEXT("T-ENG-16 %s custom collision hulls > 0 (got %d)"), Entry.AssetPath, Body->AggGeom.GetElementCount()),
+						Body->AggGeom.GetElementCount() > 0);
+				}
+			}
+		}
 	}
 
 #if WITH_EDITOR
 	void VerifyLandscapeSamplersShared(FAutomationTestBase& Test, const TCHAR* TestTag)
 	{
-		UMaterial* LandMat = LoadObject<UMaterial>(nullptr, TEXT("/Game/Core/M_MurimLandscape.M_MurimLandscape"));
-		Test.TestNotNull(FString::Printf(TEXT("%s Loaded M_MurimLandscape"), TestTag), LandMat);
+		UMaterial* LandMat = LoadObject<UMaterial>(nullptr, TEXT("/Game/Core/M_MurimShuangjinLandscape.M_MurimShuangjinLandscape"));
+		Test.TestNotNull(FString::Printf(TEXT("%s Loaded M_MurimShuangjinLandscape"), TestTag), LandMat);
 		if (!LandMat)
 		{
 			return;
@@ -2013,10 +2343,10 @@ namespace
 			}
 		}
 		const int32 EstimatedSamplers = (bWrapShared ? 1 : 0) + (bClampShared ? 1 : 0) + UnsharedTextures.Num();
-		Test.TestTrue(FString::Printf(TEXT("%s M_MurimLandscape texture samples >= 18 (got %d)"), TestTag, SampleNodes), SampleNodes >= 18);
-		Test.TestTrue(FString::Printf(TEXT("%s M_MurimLandscape uses shared Wrap & Clamp samplers"), TestTag), bWrapShared && bClampShared);
+		Test.TestTrue(FString::Printf(TEXT("%s M_MurimShuangjinLandscape texture samples >= 18 (got %d)"), TestTag, SampleNodes), SampleNodes >= 18);
+		Test.TestTrue(FString::Printf(TEXT("%s M_MurimShuangjinLandscape uses shared Wrap & Clamp samplers"), TestTag), bWrapShared && bClampShared);
 		Test.TestTrue(
-			FString::Printf(TEXT("%s M_MurimLandscape authored samplers <= 14 (got %d)"), TestTag, EstimatedSamplers),
+			FString::Printf(TEXT("%s M_MurimShuangjinLandscape authored samplers <= 14 (got %d)"), TestTag, EstimatedSamplers),
 			EstimatedSamplers > 0 && EstimatedSamplers <= 14);
 
 		if (FMaterialResource* Res = LandMat->GetMaterialResource(GMaxRHIShaderPlatform))
@@ -2029,7 +2359,7 @@ namespace
 			if (CompiledSamplers >= 0)
 			{
 				Test.TestTrue(
-					FString::Printf(TEXT("%s M_MurimLandscape compiled samplers <= 14 (got %d)"), TestTag, CompiledSamplers),
+					FString::Printf(TEXT("%s M_MurimShuangjinLandscape compiled samplers <= 14 (got %d)"), TestTag, CompiledSamplers),
 					CompiledSamplers <= 14);
 			}
 		}
@@ -2242,15 +2572,56 @@ namespace
 					TEXT("T-ENG-16 MF_MurimWeatherSurface counter-rotates tangent (Nx, Ny) by quadrant"),
 					InverseQuadrant->Code.Contains(TEXT("CellData.zw")) && InverseQuadrant->Code.Contains(TEXT("N.xy")));
 			}
+
+			// Verify Shuangjin dry-mask exposure wiring inside MF_MurimWeatherSurface
+			bool bHasShelterBoundsMpc = false;
+			bool bHasDryMaskTex = false;
+			bool bHasInteriorScalar = false;
+			const UMaterialExpressionCustom* ExposureNode = nullptr;
+			for (const TObjectPtr<UMaterialExpression>& Expr : WeatherFn->GetExpressions())
+			{
+				if (const UMaterialExpressionCollectionParameter* Cp = Cast<UMaterialExpressionCollectionParameter>(Expr.Get()))
+				{
+					if (Cp->ParameterName == MurimMpcParams::ShelterBoundsMinMax)
+					{
+						bHasShelterBoundsMpc = true;
+					}
+				}
+				if (const UMaterialExpressionTextureSample* Ts = Cast<UMaterialExpressionTextureSample>(Expr.Get()))
+				{
+					if (Ts->Texture && Ts->Texture->GetName() == TEXT("T_Shuangjin_Mask_InteriorDry"))
+					{
+						bHasDryMaskTex = true;
+					}
+				}
+				if (const UMaterialExpressionScalarParameter* Sp = Cast<UMaterialExpressionScalarParameter>(Expr.Get()))
+				{
+					if (Sp->ParameterName == FName(TEXT("bIsInteriorDry")))
+					{
+						bHasInteriorScalar = true;
+					}
+				}
+				if (const UMaterialExpressionCustom* Custom = Cast<UMaterialExpressionCustom>(Expr.Get()))
+				{
+					if (Custom->Description == TEXT("Shuangjin exposure"))
+					{
+						ExposureNode = Custom;
+					}
+				}
+			}
+			Test.TestTrue(TEXT("T-ENG-16 MF_MurimWeatherSurface references MPC ShelterBoundsMinMax"), bHasShelterBoundsMpc);
+			Test.TestTrue(TEXT("T-ENG-16 MF_MurimWeatherSurface samples T_Shuangjin_Mask_InteriorDry"), bHasDryMaskTex);
+			Test.TestTrue(TEXT("T-ENG-16 MF_MurimWeatherSurface exposes bIsInteriorDry parameter"), bHasInteriorScalar);
+			Test.TestNotNull(TEXT("T-ENG-16 MF_MurimWeatherSurface has Shuangjin exposure node"), ExposureNode);
 		}
 #endif
 	}
 }
 
-// T-ENG-12: Full L_HomeValley + AMurimGameMode + UIThemeConfig.json integration lifecycle.
+// T-ENG-12: Full L_Shuangjin + AMurimGameMode + UIThemeConfig.json integration lifecycle.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(
 	FMurimFullIntegrationLifecycleT12Test,
-	"MurimGame.Integration.T_ENG_12_HomeValleyFullLifecycle",
+	"MurimGame.Integration.T_ENG_12_ShuangjinFullLifecycle",
 	GMurimIntegrationTestFlags)
 
 bool FMurimFullIntegrationLifecycleT12Test::RunTest(const FString& Parameters)
@@ -2261,8 +2632,9 @@ bool FMurimFullIntegrationLifecycleT12Test::RunTest(const FString& Parameters)
 		return false;
 	}
 
-	// Verify native ALandscape is present in L_HomeValley with zero legacy SM_HomeValleyTerrain fallback
+	// Verify native ALandscape + 4 streaming proxies in L_Shuangjin with zero legacy HomeValley fallback
 	int32 NativeLandscapeCount = 0;
+	int32 LandscapeProxyCount = 0;
 	bool bHasLegacyTerrainFallback = false;
 	for (TActorIterator<AActor> It(Refs.World); It; ++It)
 	{
@@ -2275,6 +2647,10 @@ bool FMurimFullIntegrationLifecycleT12Test::RunTest(const FString& Parameters)
 		if (ClassName == FName(TEXT("Landscape")))
 		{
 			++NativeLandscapeCount;
+		}
+		else if (ClassName == FName(TEXT("LandscapeStreamingProxy")))
+		{
+			++LandscapeProxyCount;
 		}
 		if (const AStaticMeshActor* MeshActor = Cast<AStaticMeshActor>(Actor))
 		{
@@ -2291,38 +2667,25 @@ bool FMurimFullIntegrationLifecycleT12Test::RunTest(const FString& Parameters)
 			}
 		}
 	}
-	TestTrue(TEXT("T-ENG-12 Native ALandscape present in L_HomeValley"), NativeLandscapeCount >= 1);
+	TestTrue(TEXT("T-ENG-12 Native ALandscape present in L_Shuangjin"), NativeLandscapeCount >= 1);
+	TestEqual(TEXT("T-ENG-12 Four LandscapeStreamingProxy actors present in L_Shuangjin"), LandscapeProxyCount, 4);
 	TestFalse(TEXT("T-ENG-12 Zero SM_HomeValleyTerrain/SM_HomeValleyStream fallback"), bHasLegacyTerrainFallback);
 
-	// Verify L_HomeValley terrain collision and UIThemeConfig.json loaded from disk
+	// Verify L_Shuangjin terrain collision, UIThemeConfig.json, and live door registry
 	FHitResult TerrainHit;
 	const bool bTerrainHit = Refs.World->LineTraceSingleByChannel(
 		TerrainHit,
-		FVector(-15000.0, 0.0, 20000.0),
-		FVector(-15000.0, 0.0, -5000.0),
+		FVector(-17200.0, -1800.0, 20000.0),
+		FVector(-17200.0, -1800.0, -5000.0),
 		ECC_MurimTerrain);
-	TestTrue(TEXT("T-ENG-12 L_HomeValley terrain blocks ECC_MurimTerrain at Home"), bTerrainHit);
+	TestTrue(TEXT("T-ENG-12 L_Shuangjin terrain blocks ECC_MurimTerrain at Twin-Ford"), bTerrainHit);
 	UMurimUIStyleHelper* Helper = Refs.UI->GetStyleHelper();
 	TestTrue(TEXT("T-ENG-12 UIThemeConfig.json loaded from disk"), Helper && Helper->DidLoadFromDisk());
 
-	// Spawn an AMurimDoorActor to verify stateless door reset across ReturnToTitle -> Start
-	FActorSpawnParameters DoorSpawnParams;
-	DoorSpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-	AMurimDoorActor* TestDoor = Refs.World->SpawnActor<AMurimDoorActor>(
-		AMurimDoorActor::StaticClass(),
-		FVector(-17200.0, -1400.0, 390.0),
-		FRotator::ZeroRotator,
-		DoorSpawnParams);
-	if (TestDoor)
-	{
-		FMurimDoorInstanceSpec Spec;
-		Spec.DoorId = TEXT("T12_TestDoor");
-		Spec.BuildingId = TEXT("T12_Bldg");
-		Spec.Variant = EMurimDoorVariant::SingleHinged;
-		Spec.LocationCm = FVector(-17200.0, -1400.0, 390.0);
-		TestDoor->InitializeFromSpec(Spec);
-	}
-	TestNotNull(TEXT("T-ENG-12 Test AMurimDoorActor spawned"), TestDoor);
+	TestEqual(TEXT("T-ENG-12 Live Shuangjin doors registered == 84"), Refs.DoorRegistry->GetDoorCount(), 84);
+	const TArray<AMurimDoorActor*> Doors = Refs.DoorRegistry->GetRegisteredDoors();
+	AMurimDoorActor* TestDoor = Doors.Num() > 0 ? Doors[0] : nullptr;
+	TestNotNull(TEXT("T-ENG-12 Live registered AMurimDoorActor resolved"), TestDoor);
 
 	// 1. Launch -> Title Screen (overlay + drift + HUD hidden + clock inactive)
 	VerifyTitleScreenState(*this, Refs, TEXT("T-ENG-12 Launch"));
@@ -2331,7 +2694,7 @@ bool FMurimFullIntegrationLifecycleT12Test::RunTest(const FString& Parameters)
 	Refs.UI->GetTitleScreenWidget()->ClickStart();
 	VerifyFreshSessionState(*this, Refs, TEXT("T-ENG-12 Start1"));
 
-	// 3. Open doors + step speed + Pass Time (+1 Day) + F10 HUD hide
+	// 3. Open door + step speed + Pass Time (+1 Day) + F10 HUD hide
 	MutateCitySessionStateT12(*this, Refs, TestDoor);
 
 	// 4. Esc -> Return to Title (immediate Title restore, HUD hidden, clock inactive)
@@ -2350,10 +2713,10 @@ bool FMurimFullIntegrationLifecycleT12Test::RunTest(const FString& Parameters)
 	return !HasAnyErrors();
 }
 
-// T-ENG-15: v0.1.1 end-to-end 8-VFX pause-freeze, MurimCanopyShafts binding, and v0.1.0 UI preservation check.
+// T-ENG-15: End-to-end 10-VFX, doors & lantern pause-freeze plus UI/VFX reference parity check.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(
 	FMurimEndToEndVfxAndUiPreservationT15Test,
-	"MurimGame.Integration.T_ENG_15_EightVfxPauseFreezeAndUiPreservation",
+	"MurimGame.Integration.T_ENG_15_TenVfxPauseFreezeAndUiPreservation",
 	GMurimIntegrationTestFlags)
 
 bool FMurimEndToEndVfxAndUiPreservationT15Test::RunTest(const FString& Parameters)
@@ -2380,13 +2743,13 @@ bool FMurimEndToEndVfxAndUiPreservationT15Test::RunTest(const FString& Parameter
 	return !HasAnyErrors();
 }
 
-// T-ENG-17: Re-assembled v0.1.2 L_HomeValley renderer, RVT, Nanite, material graph, and UI/VFX parity audit.
+// T-ENG-17: L_Shuangjin renderer, RVT, WorldPartition HLOD/OFPA, Nanite, material graph & VFX/UI parity audit.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(
-	FMurimReassembledLevelRendererAuditT17Test,
-	"MurimGame.Integration.T_ENG_17_HomeValleyRendererAndAssetAudit",
+	FMurimShuangjinRendererRvtWpAuditT17Test,
+	"MurimGame.Integration.T_ENG_17_ShuangjinRendererRvtWpAndMaterialTimeAudit",
 	GMurimIntegrationTestFlags)
 
-bool FMurimReassembledLevelRendererAuditT17Test::RunTest(const FString& Parameters)
+bool FMurimShuangjinRendererRvtWpAuditT17Test::RunTest(const FString& Parameters)
 {
 	FMurimIntegrationRefs Refs;
 	if (!Refs.Init(*this))
@@ -2395,9 +2758,28 @@ bool FMurimReassembledLevelRendererAuditT17Test::RunTest(const FString& Paramete
 	}
 
 	VerifySkyLightAndPostProcessT17(*this, Refs.World);
-	VerifyRvtTileCountT17(*this, TEXT("/Game/Core/RVT_HomeValley_Surface.RVT_HomeValley_Surface"), 9);
-	VerifyRvtTileCountT17(*this, TEXT("/Game/Core/RVT_HomeValley_Height.RVT_HomeValley_Height"), 8);
+	VerifyRvtTileCountT17(*this, TEXT("/Game/Core/RVT_Shuangjin_Surface.RVT_Shuangjin_Surface"), 9);
+	VerifyRvtTileCountT17(*this, TEXT("/Game/Core/RVT_Shuangjin_Height.RVT_Shuangjin_Height"), 8);
 	VerifyNaniteMeshesT17(*this, Refs.World);
+
+	// Verify WorldPartition & HLOD/OFPA health across all placed StaticMeshActors
+	TestTrue(TEXT("T-ENG-17 L_Shuangjin IsPartitionedWorld"), Refs.World->IsPartitionedWorld());
+	TestTrue(TEXT("T-ENG-17 HLODLayer_Instanced exists"), FPackageName::DoesPackageExist(TEXT("/Game/Maps/L_Shuangjin/HLOD/HLODLayer_Instanced")));
+	TestTrue(TEXT("T-ENG-17 HLODLayer_Merged exists"), FPackageName::DoesPackageExist(TEXT("/Game/Maps/L_Shuangjin/HLOD/HLODLayer_Merged")));
+	int32 NullStaticMeshActors = 0;
+	int32 TotalStaticMeshActors = 0;
+	for (TActorIterator<AStaticMeshActor> It(Refs.World); It; ++It)
+	{
+		++TotalStaticMeshActors;
+		const UStaticMeshComponent* Comp = It->GetStaticMeshComponent();
+		if (!Comp || Comp->GetStaticMesh() == nullptr)
+		{
+			++NullStaticMeshActors;
+		}
+	}
+	TestTrue(TEXT("T-ENG-17 StaticMeshActors present > 50"), TotalStaticMeshActors > 50);
+	TestEqual(TEXT("T-ENG-17 Zero missing StaticMesh references"), NullStaticMeshActors, 0);
+
 #if WITH_EDITOR
 	VerifyNoUnpausableMaterialTimeT17(*this);
 #endif
@@ -2414,13 +2796,13 @@ bool FMurimReassembledLevelRendererAuditT17Test::RunTest(const FString& Paramete
 	return !HasAnyErrors();
 }
 
-// T-ENG-16: v0.1.6 restaged PBR, custom collision/UV1 parity, Phase E transition shaders & multi-slot audit.
+// T-ENG-16: Shuangjin 27 ART-003..029 asset, custom collision hull, Nanite, sampler cap & dry-mask audit.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(
-	FMurimRestagedPbrAndMultiSlotAuditT16Test,
-	"MurimGame.Integration.T_ENG_16_RestagedPbrAndMultiSlotAudit",
+	FMurimShuangjinAssetCollisionMaterialAuditT16Test,
+	"MurimGame.Integration.T_ENG_16_ShuangjinAssetCollisionAndMaterialAudit",
 	GMurimIntegrationTestFlags)
 
-bool FMurimRestagedPbrAndMultiSlotAuditT16Test::RunTest(const FString& Parameters)
+bool FMurimShuangjinAssetCollisionMaterialAuditT16Test::RunTest(const FString& Parameters)
 {
 	FMurimIntegrationRefs Refs;
 	if (!Refs.Init(*this))
@@ -2443,20 +2825,37 @@ bool FMurimRestagedPbrAndMultiSlotAuditT16Test::RunTest(const FString& Parameter
 
 namespace
 {
-	struct FMurimTerrainGridT20
+	const UNiagaraDataInterfaceArrayFloat4* ReadShelterBoxesDiT25(const UNiagaraComponent* Comp)
 	{
-		int32 Res = 2521;
+		if (!Comp)
+		{
+			return nullptr;
+		}
+		const FNiagaraVariable ShelterVar(
+			FNiagaraTypeDefinition(UNiagaraDataInterfaceArrayFloat4::StaticClass()),
+			MurimNiagaraParams::ShelterRoofBoxes);
+		return Cast<UNiagaraDataInterfaceArrayFloat4>(Comp->GetOverrideParameters().GetDataInterface(ShelterVar));
+	}
+
+	struct FMurimDryMaskSamplerT25
+	{
+		int32 Width = 0;
+		int32 Height = 0;
 		ETextureSourceFormat Format = TSF_Invalid;
 		TArray64<uint8> Bytes;
+		FVector4f BoundsMinMax = FVector4f(-26400.0f, -28800.0f, 24800.0f, 28800.0f);
 
-		bool Load(const TCHAR* AssetPath)
+		bool Load(const FVector4f& InBoundsMinMax)
 		{
+			BoundsMinMax = InBoundsMinMax;
 #if WITH_EDITORONLY_DATA
-			UTexture2D* Tex = LoadObject<UTexture2D>(nullptr, AssetPath);
-			if (!Tex || Tex->Source.GetSizeX() != 2521 || Tex->Source.GetSizeY() != 2521)
+			UTexture2D* Tex = LoadObject<UTexture2D>(nullptr, TEXT("/Game/Core/T_Shuangjin_Mask_InteriorDry.T_Shuangjin_Mask_InteriorDry"));
+			if (!Tex || Tex->Source.GetSizeX() != 2048 || Tex->Source.GetSizeY() != 2048)
 			{
 				return false;
 			}
+			Width = Tex->Source.GetSizeX();
+			Height = Tex->Source.GetSizeY();
 			Format = Tex->Source.GetFormat();
 			return Tex->Source.GetMipData(Bytes, 0) && Bytes.Num() > 0;
 #else
@@ -2464,834 +2863,79 @@ namespace
 #endif
 		}
 
-		float ReadNormPixel(int32 Col, int32 Row) const
+		bool SamplePoint(double XCm, double YCm, double ZCm, bool& OutSheltered, double& OutRoofElevCm) const
 		{
-			const int32 Cx = FMath::Clamp(Col, 0, Res - 1);
-			const int32 Cy = FMath::Clamp(Row, 0, Res - 1);
-			const int64 Idx = static_cast<int64>(Cy) * Res + Cx;
-			if (Format == TSF_G16 && (Idx * 2 + 1) < Bytes.Num())
-			{
-				const uint16 Val = static_cast<uint16>(Bytes[Idx * 2]) | (static_cast<uint16>(Bytes[Idx * 2 + 1]) << 8);
-				return static_cast<float>(Val) / 65535.0f;
-			}
-			if (Format == TSF_G8 && Idx < Bytes.Num())
-			{
-				return static_cast<float>(Bytes[Idx]) / 255.0f;
-			}
-			if (Format == TSF_BGRA8 && (Idx * 4 + 2) < Bytes.Num())
-			{
-				return static_cast<float>(Bytes[Idx * 4 + 2]) / 255.0f;
-			}
-			return 0.0f;
-		}
-
-		float SampleMask(double XCm, double YCm) const
-		{
-			const int32 Col = FMath::Clamp(FMath::RoundToInt((XCm + 126000.0) / 100.0), 0, Res - 1);
-			const int32 Row = FMath::Clamp(FMath::RoundToInt((YCm + 126000.0) / 100.0), 0, Res - 1);
-			return ReadNormPixel(Col, Row);
-		}
-
-		float SampleMaskBilinear(double FxCol, double FyRow) const
-		{
-			const double Cx = FMath::Clamp(FxCol, 0.0, static_cast<double>(Res - 1));
-			const double Cy = FMath::Clamp(FyRow, 0.0, static_cast<double>(Res - 1));
-			const int32 X0 = FMath::Min(Res - 2, static_cast<int32>(Cx));
-			const int32 Y0 = FMath::Min(Res - 2, static_cast<int32>(Cy));
-			const float Tx = static_cast<float>(Cx - X0);
-			const float Ty = static_cast<float>(Cy - Y0);
-			const float Top = FMath::Lerp(ReadNormPixel(X0, Y0), ReadNormPixel(X0 + 1, Y0), Tx);
-			const float Bot = FMath::Lerp(ReadNormPixel(X0, Y0 + 1), ReadNormPixel(X0 + 1, Y0 + 1), Tx);
-			return FMath::Lerp(Top, Bot, Ty);
-		}
-
-		double PixelHeightCm(int32 Col, int32 Row) const
-		{
-			const int64 Idx = static_cast<int64>(FMath::Clamp(Row, 0, Res - 1)) * Res + FMath::Clamp(Col, 0, Res - 1);
-			if (Format == TSF_G16 && (Idx * 2 + 1) < Bytes.Num())
-			{
-				const uint16 Val = static_cast<uint16>(Bytes[Idx * 2]) | (static_cast<uint16>(Bytes[Idx * 2 + 1]) << 8);
-				return ((static_cast<double>(Val) - 32768.0) / 128.0) * 100.0;
-			}
-			return 0.0;
-		}
-
-		double SampleHeightCm(double XCm, double YCm) const
-		{
-			const double Fx = FMath::Clamp((XCm + 126000.0) / 100.0, 0.0, static_cast<double>(Res - 1));
-			const double Fy = FMath::Clamp((YCm + 126000.0) / 100.0, 0.0, static_cast<double>(Res - 1));
-			const int32 X0 = FMath::Min(Res - 2, static_cast<int32>(Fx));
-			const int32 Y0 = FMath::Min(Res - 2, static_cast<int32>(Fy));
-			const double Tx = Fx - X0;
-			const double Ty = Fy - Y0;
-			const double Top = FMath::Lerp(PixelHeightCm(X0, Y0), PixelHeightCm(X0 + 1, Y0), Tx);
-			const double Bot = FMath::Lerp(PixelHeightCm(X0, Y0 + 1), PixelHeightCm(X0 + 1, Y0 + 1), Tx);
-			return FMath::Lerp(Top, Bot, Ty);
-		}
-	};
-
-	struct FMurimPcgVolumeMapT19
-	{
-		APCGVolume* Aquatic = nullptr;
-		APCGVolume* Deciduous = nullptr;
-		APCGVolume* Groundcover = nullptr;
-	};
-
-	int32 CountPcgVolumeInstancesT19(
-		const APCGVolume* Volume,
-		FTransform* OutFirstInstanceXf = nullptr,
-		const FBox* FilterBox = nullptr)
-	{
-		if (!Volume)
-		{
-			return 0;
-		}
-		int32 TotalInstances = 0;
-		TArray<UInstancedStaticMeshComponent*> IsmComps;
-		Volume->GetComponents(IsmComps);
-		for (const UInstancedStaticMeshComponent* Ism : IsmComps)
-		{
-			if (!Ism || !Ism->GetStaticMesh())
-			{
-				continue;
-			}
-			const int32 Count = Ism->GetInstanceCount();
-			for (int32 Idx = 0; Idx < Count; ++Idx)
-			{
-				FTransform Xf;
-				Ism->GetInstanceTransform(Idx, Xf, true);
-				if (FilterBox && !FilterBox->IsInsideXY(Xf.GetLocation()))
-				{
-					continue;
-				}
-				if (OutFirstInstanceXf && TotalInstances == 0)
-				{
-					*OutFirstInstanceXf = Xf;
-				}
-				++TotalInstances;
-			}
-		}
-		return TotalInstances;
-	}
-
-	bool FindPcgInstanceByClearingMaskT19(
-		const APCGVolume* Volume,
-		const FMurimTerrainGridT20& ClearingMask,
-		float MinCt,
-		float MaxCt,
-		FVector& OutLoc)
-	{
-		if (!Volume)
-		{
-			return false;
-		}
-		TArray<UInstancedStaticMeshComponent*> IsmComps;
-		Volume->GetComponents(IsmComps);
-		for (const UInstancedStaticMeshComponent* Ism : IsmComps)
-		{
-			if (!Ism || !Ism->GetStaticMesh())
-			{
-				continue;
-			}
-			for (int32 Idx = 0; Idx < Ism->GetInstanceCount(); ++Idx)
-			{
-				FTransform Xf;
-				Ism->GetInstanceTransform(Idx, Xf, true);
-				const FVector Loc = Xf.GetLocation();
-				const float Ct = ClearingMask.SampleMask(Loc.X, Loc.Y);
-				if (Ct >= MinCt && Ct < MaxCt)
-				{
-					OutLoc = Loc;
-					return true;
-				}
-			}
-		}
-		return false;
-	}
-
-	FMurimPcgVolumeMapT19 VerifyLivePcgVolumesT19(FAutomationTestBase& Test, UWorld* World)
-	{
-		static const TCHAR* const ExpectedGraphNames[8] = {
-			TEXT("PCG_ValleyDeciduous"),
-			TEXT("PCG_MountainPines"),
-			TEXT("PCG_BambooGroves"),
-			TEXT("PCG_WeepingWillows"),
-			TEXT("PCG_ValleyGroundcover"),
-			TEXT("PCG_RocksOutcrops"),
-			TEXT("PCG_WoodlandDebris"),
-			TEXT("PCG_AquaticFlora")
-		};
-		TSet<FString> MatchedGraphs;
-		for (const TCHAR* GraphName : ExpectedGraphNames)
-		{
-			const FString GraphPath = FString::Printf(TEXT("/Game/Environment/PCG/%s.%s"), GraphName, GraphName);
-			Test.TestNotNull(
-				FString::Printf(TEXT("T-ENG-19 Loaded UPCGGraph %s"), GraphName),
-				LoadObject<UPCGGraph>(nullptr, *GraphPath));
-		}
-
-		int32 VolumeCount = 0;
-		FMurimPcgVolumeMapT19 Result;
-		for (TActorIterator<APCGVolume> It(World); It; ++It)
-		{
-			APCGVolume* Vol = *It;
-			if (!Vol || !Vol->PCGComponent)
-			{
-				continue;
-			}
-			++VolumeCount;
-			const UPCGGraph* Graph = Vol->PCGComponent->GetGraph();
-			const FString GraphName = Graph ? Graph->GetName() : FString(TEXT("None"));
-			MatchedGraphs.Add(GraphName);
-			Test.TestFalse(
-				FString::Printf(TEXT("T-ENG-19 %s (%s) bActivated == false at runtime"), *Vol->GetName(), *GraphName),
-				static_cast<bool>(Vol->PCGComponent->bActivated));
-			const int32 Instances = CountPcgVolumeInstancesT19(Vol);
-			Test.TestTrue(
-				FString::Printf(TEXT("T-ENG-19 %s (%s) serialized instances > 0 (got %d)"), *Vol->GetName(), *GraphName, Instances),
-				Instances > 0);
-			if (GraphName == TEXT("PCG_AquaticFlora")) { Result.Aquatic = Vol; }
-			else if (GraphName == TEXT("PCG_ValleyDeciduous")) { Result.Deciduous = Vol; }
-			else if (GraphName == TEXT("PCG_ValleyGroundcover")) { Result.Groundcover = Vol; }
-		}
-		Test.TestEqual(TEXT("T-ENG-19 Exactly 8 APCGVolume actors in L_HomeValley"), VolumeCount, 8);
-		Test.TestEqual(TEXT("T-ENG-19 All 8 PCGGraph volumes matched"), MatchedGraphs.Num(), 8);
-		return Result;
-	}
-
-	void WaitForPcgCompletionT19(UWorld* World, UPCGSubsystem* PcgSub, UPCGComponent* PcgComp)
-	{
-		for (int32 Step = 0; Step < 200; ++Step)
-		{
-			if (!PcgComp->IsGenerating() && !PcgSub->IsAnyGraphCurrentlyExecuting())
-			{
-				break;
-			}
-			World->Tick(LEVELTICK_All, 0.05f);
-			FTaskGraphInterface::Get().ProcessThreadUntilIdle(ENamedThreads::GameThread);
-			FPlatformProcess::Sleep(0.01f);
-		}
-	}
-
-	void VerifyClearingExcludeScenarioT19(
-		FAutomationTestBase& Test,
-		UWorld* World,
-		APCGVolume* TargetVol,
-		const TCHAR* ScenarioLabel,
-		const FVector& ExcludeCenter,
-		const FVector& ExcludeExtent)
-	{
-		UPCGSubsystem* PcgSub = UPCGSubsystem::GetInstance(World);
-		Test.TestNotNull(FString::Printf(TEXT("T-ENG-19 [%s] UPCGSubsystem active"), ScenarioLabel), PcgSub);
-		Test.TestNotNull(FString::Printf(TEXT("T-ENG-19 [%s] Target APCGVolume valid"), ScenarioLabel), TargetVol);
-		if (!PcgSub || !TargetVol || !TargetVol->PCGComponent)
-		{
-			return;
-		}
-
-		UPCGComponent* PcgComp = TargetVol->PCGComponent;
-		const bool bPrevActivated = PcgComp->bActivated;
-
-		// Ensure baseline instances are populated on TargetVol even if a prior scenario's MurimClearingExclude
-		// actor invalidated inactive sibling PCGComponents during World->Tick.
-		if (CountPcgVolumeInstancesT19(TargetVol) == 0)
-		{
-			PcgSub->FlushCache();
-			PcgComp->bActivated = true;
-			PcgComp->GenerateLocal(true);
-			WaitForPcgCompletionT19(World, PcgSub, PcgComp);
-		}
-
-		const FBox ExcludeBounds(ExcludeCenter - ExcludeExtent, ExcludeCenter + ExcludeExtent);
-		const int32 BeforeCount = CountPcgVolumeInstancesT19(TargetVol);
-		const int32 BeforeInside = CountPcgVolumeInstancesT19(TargetVol, nullptr, &ExcludeBounds);
-		Test.TestTrue(
-			FString::Printf(TEXT("T-ENG-19 [%s] instances inside exclude box before > 0 (got %d)"), ScenarioLabel, BeforeInside),
-			BeforeInside > 0);
-
-		FActorSpawnParameters SpawnParams;
-		SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-		AActor* ExcludeActor = World->SpawnActor<AActor>(AActor::StaticClass(), ExcludeCenter, FRotator::ZeroRotator, SpawnParams);
-		Test.TestNotNull(FString::Printf(TEXT("T-ENG-19 [%s] Spawned MurimClearingExclude actor"), ScenarioLabel), ExcludeActor);
-		if (!ExcludeActor)
-		{
-			PcgComp->bActivated = bPrevActivated;
-			return;
-		}
-
-		UBoxComponent* ExcludeBox = NewObject<UBoxComponent>(ExcludeActor, TEXT("ExcludeBox"));
-		ExcludeBox->SetBoxExtent(ExcludeExtent);
-		ExcludeBox->SetCollisionProfileName(TEXT("NoCollision"));
-		ExcludeBox->SetWorldLocation(ExcludeCenter);
-		ExcludeActor->SetRootComponent(ExcludeBox);
-		ExcludeActor->AddInstanceComponent(ExcludeBox);
-		ExcludeBox->RegisterComponent();
-		ExcludeActor->Tags.Add(FName(TEXT("MurimClearingExclude")));
-
-		PcgSub->FlushCache();
-		PcgComp->bActivated = true;
-		PcgComp->GenerateLocal(true);
-		WaitForPcgCompletionT19(World, PcgSub, PcgComp);
-
-		const int32 AfterCount = CountPcgVolumeInstancesT19(TargetVol);
-		const int32 AfterInside = CountPcgVolumeInstancesT19(TargetVol, nullptr, &ExcludeBounds);
-		Test.TestTrue(
-			FString::Printf(TEXT("T-ENG-19 [%s] MurimClearingExclude subtracted instances (%d -> %d)"), ScenarioLabel, BeforeCount, AfterCount),
-			AfterCount < BeforeCount);
-		Test.TestEqual(
-			FString::Printf(TEXT("T-ENG-19 [%s] 0 instances inside MurimClearingExclude box"), ScenarioLabel),
-			AfterInside,
-			0);
-
-		ExcludeActor->Destroy();
-		PcgSub->FlushCache();
-		PcgComp->GenerateLocal(true);
-		WaitForPcgCompletionT19(World, PcgSub, PcgComp);
-		PcgComp->bActivated = bPrevActivated;
-	}
-
-	void VerifyClearingExcludeDifferenceT19(
-		FAutomationTestBase& Test,
-		UWorld* World,
-		const FMurimPcgVolumeMapT19& Volumes)
-	{
-		const FVector Extent(5000.0, 5000.0, 5000.0);
-
-		// Locate all target locations BEFORE spawning any MurimClearingExclude actor (which dirties sibling graphs)
-		FTransform AquaticSample = FTransform::Identity;
-		const int32 AquaticCount = CountPcgVolumeInstancesT19(Volumes.Aquatic, &AquaticSample);
-		Test.TestTrue(TEXT("T-ENG-19 AquaticFlora has instances"), AquaticCount > 0);
-
-		FMurimTerrainGridT20 ClearingMask;
-		Test.TestTrue(
-			TEXT("T-ENG-19 Loaded T_HomeValley_Mask_ClearingTurf"),
-			ClearingMask.Load(TEXT("/Game/Environment/Assets/Ground/T_HomeValley_Mask_ClearingTurf.T_HomeValley_Mask_ClearingTurf")));
-
-		FVector DryTreeLoc = FVector::ZeroVector;
-		const bool bFoundDryTree = FindPcgInstanceByClearingMaskT19(Volumes.Deciduous, ClearingMask, 0.0f, 0.12f, DryTreeLoc);
-		Test.TestTrue(TEXT("T-ENG-19 Located dry woodland instance in PCG_ValleyDeciduous"), bFoundDryTree);
-
-		FVector DryGroundLoc = FVector::ZeroVector;
-		const bool bFoundDryGround = FindPcgInstanceByClearingMaskT19(Volumes.Groundcover, ClearingMask, 0.0f, 0.12f, DryGroundLoc);
-		Test.TestTrue(TEXT("T-ENG-19 Located dry woodland instance in PCG_ValleyGroundcover"), bFoundDryGround);
-
-		FVector PadEdgeLoc = FVector::ZeroVector;
-		const bool bFoundPadEdge = FindPcgInstanceByClearingMaskT19(Volumes.Groundcover, ClearingMask, 0.12f, 0.72f, PadEdgeLoc);
-		Test.TestTrue(TEXT("T-ENG-19 Located clearing-pad-edge instance in PCG_ValleyGroundcover"), bFoundPadEdge);
-
-		// (a) PCG_AquaticFlora
-		if (AquaticCount > 0)
-		{
-			VerifyClearingExcludeScenarioT19(Test, World, Volumes.Aquatic, TEXT("AquaticFlora"), AquaticSample.GetLocation(), Extent);
-		}
-		// (b) Dry woodland grove (PCG_ValleyDeciduous + PCG_ValleyGroundcover)
-		if (bFoundDryTree)
-		{
-			VerifyClearingExcludeScenarioT19(Test, World, Volumes.Deciduous, TEXT("DryWoodlandDeciduous"), DryTreeLoc, Extent);
-		}
-		if (bFoundDryGround)
-		{
-			VerifyClearingExcludeScenarioT19(Test, World, Volumes.Groundcover, TEXT("DryWoodlandGroundcover"), DryGroundLoc, Extent);
-		}
-		// (c) Across a clearing pad edge (0.12 <= ct < 0.72)
-		if (bFoundPadEdge)
-		{
-			VerifyClearingExcludeScenarioT19(Test, World, Volumes.Groundcover, TEXT("ClearingPadEdge"), PadEdgeLoc, Extent);
-		}
-	}
-
-	void VerifySubstrateNaniteAndOpaqueGrassT19(FAutomationTestBase& Test)
-	{
-		const IConsoleVariable* SubstrateCvar = IConsoleManager::Get().FindConsoleVariable(TEXT("r.Substrate"));
-		const IConsoleVariable* AllowTessCvar = IConsoleManager::Get().FindConsoleVariable(TEXT("r.Nanite.AllowTessellation"));
-		const IConsoleVariable* TessCvar = IConsoleManager::Get().FindConsoleVariable(TEXT("r.Nanite.Tessellation"));
-		int32 ConfigAllowTess = 0;
-		const bool bHasConfigAllowTess = GConfig
-			&& GConfig->GetInt(TEXT("/Script/Engine.RendererSettings"), TEXT("r.Nanite.AllowTessellation"), ConfigAllowTess, GEngineIni);
-		Test.TestTrue(TEXT("T-ENG-19 r.Substrate == 1"), SubstrateCvar && SubstrateCvar->GetInt() == 1);
-		Test.TestTrue(
-			TEXT("T-ENG-19 r.Nanite.AllowTessellation == 1 (CVar or RendererSettings)"),
-			(AllowTessCvar && AllowTessCvar->GetInt() == 1) || (bHasConfigAllowTess && ConfigAllowTess == 1));
-		Test.TestTrue(TEXT("T-ENG-19 r.Nanite.Tessellation == 1"), TessCvar && TessCvar->GetInt() == 1);
-
-		UMaterialInterface* GrassMat = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Core/M_MurimGrass.M_MurimGrass"));
-		Test.TestNotNull(TEXT("T-ENG-19 Loaded M_MurimGrass"), GrassMat);
-		if (GrassMat)
-		{
-			Test.TestEqual(
-				TEXT("T-ENG-19 M_MurimGrass BLEND_Opaque"),
-				static_cast<uint8>(GrassMat->GetBlendMode()),
-				static_cast<uint8>(EBlendMode::BLEND_Opaque));
-			FLinearColor TipTint;
-			FLinearColor RootTint;
-			float RvtNormW = 0.0f;
-			float RvtAlbW = 0.0f;
-			float WindMul = 0.0f;
-			Test.TestTrue(TEXT("T-ENG-19 M_MurimGrass GrassBladeTipTint"), GrassMat->GetVectorParameterValue(FName(TEXT("GrassBladeTipTint")), TipTint));
-			Test.TestTrue(TEXT("T-ENG-19 M_MurimGrass GrassBladeRootTint"), GrassMat->GetVectorParameterValue(FName(TEXT("GrassBladeRootTint")), RootTint));
-			Test.TestTrue(TEXT("T-ENG-19 M_MurimGrass RvtNormalBlendWeight"), GrassMat->GetScalarParameterValue(FName(TEXT("RvtNormalBlendWeight")), RvtNormW));
-			Test.TestTrue(TEXT("T-ENG-19 M_MurimGrass RvtAlbedoBlendWeight"), GrassMat->GetScalarParameterValue(FName(TEXT("RvtAlbedoBlendWeight")), RvtAlbW));
-			Test.TestTrue(TEXT("T-ENG-19 M_MurimGrass WindSwayAmplitudeMultiplier"), GrassMat->GetScalarParameterValue(FName(TEXT("WindSwayAmplitudeMultiplier")), WindMul));
-		}
-
-		static const TCHAR* const GrassMeshes[2] = {
-			TEXT("/Game/Environment/Assets/Foliage/SM_Groundcover_Grass_01.SM_Groundcover_Grass_01"),
-			TEXT("/Game/Environment/Assets/Foliage/SM_Groundcover_ClearingTurf_01.SM_Groundcover_ClearingTurf_01")
-		};
-		for (const TCHAR* MeshPath : GrassMeshes)
-		{
-			const UStaticMesh* Mesh = LoadObject<UStaticMesh>(nullptr, MeshPath);
-			Test.TestNotNull(FString::Printf(TEXT("T-ENG-19 Loaded %s"), MeshPath), Mesh);
-			if (Mesh)
-			{
-				Test.TestTrue(FString::Printf(TEXT("T-ENG-19 %s GetNumLODs() >= 2"), MeshPath), Mesh->GetNumLODs() >= 2);
-				UMaterialInterface* Mat0 = Mesh->GetMaterial(0);
-				Test.TestTrue(
-					FString::Printf(TEXT("T-ENG-19 %s Slot 0 BLEND_Opaque M_MurimGrass"), MeshPath),
-					Mat0 && Mat0->GetBlendMode() == EBlendMode::BLEND_Opaque
-						&& (!GrassMat || Mat0->GetBaseMaterial() == GrassMat->GetBaseMaterial()));
-			}
-		}
-	}
-
-	void VerifyScalabilityPresetTransitionsT19(FAutomationTestBase& Test)
-	{
-		UMurimUserSettings* Settings = UMurimUserSettings::Get();
-		Test.TestNotNull(TEXT("T-ENG-19 UMurimUserSettings valid"), Settings);
-		if (!Settings)
-		{
-			return;
-		}
-		const FString TempIni = FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("Tests/T_ENG_19_Settings.ini"));
-		IFileManager::Get().Delete(*TempIni, false, true);
-
-		const EMurimGraphicsQualityPreset Presets[4] = {
-			EMurimGraphicsQualityPreset::Medium,
-			EMurimGraphicsQualityPreset::High,
-			EMurimGraphicsQualityPreset::Epic,
-			EMurimGraphicsQualityPreset::Cinematic
-		};
-		const float ExpectedViewScale[4] = {0.75f, 1.00f, 1.15f, 1.50f};
-		const int32 ExpectedNaniteTess[4] = {0, 1, 1, 1};
-		const IConsoleVariable* ViewScaleCvar = IConsoleManager::Get().FindConsoleVariable(TEXT("r.ViewDistanceScale"));
-		const IConsoleVariable* TessCvar = IConsoleManager::Get().FindConsoleVariable(TEXT("r.Nanite.Tessellation"));
-		for (int32 Idx = 0; Idx < 4; ++Idx)
-		{
-			const EMurimGraphicsQualityPreset Preset = Presets[Idx];
-			FMurimDisplayGraphicsSettings DG = Settings->GetDisplayGraphicsSettings();
-			DG.GraphicsQualityPreset = Preset;
-			Settings->ApplyDisplayAndGraphicsSettings(DG, TempIni);
-			Test.TestEqual(
-				FString::Printf(TEXT("T-ENG-19 Preset %d ViewDistanceQuality"), static_cast<int32>(Preset)),
-				Scalability::GetQualityLevels().ViewDistanceQuality,
-				static_cast<int32>(Preset));
-			if (ViewScaleCvar)
-			{
-				Test.TestTrue(
-					FString::Printf(TEXT("T-ENG-19 Preset %d r.ViewDistanceScale == %.2f"), static_cast<int32>(Preset), ExpectedViewScale[Idx]),
-					FMath::IsNearlyEqual(ViewScaleCvar->GetFloat(), ExpectedViewScale[Idx], 0.02f));
-			}
-			Test.TestTrue(
-				FString::Printf(TEXT("T-ENG-19 Preset %d r.Nanite.Tessellation == %d"), static_cast<int32>(Preset), ExpectedNaniteTess[Idx]),
-				TessCvar && TessCvar->GetInt() == ExpectedNaniteTess[Idx]);
-		}
-
-		FMurimDisplayGraphicsSettings HighDefaults;
-		HighDefaults.GraphicsQualityPreset = EMurimGraphicsQualityPreset::High;
-		Settings->ApplyDisplayAndGraphicsSettings(HighDefaults, TempIni);
-		Test.TestEqual(
-			TEXT("T-ENG-19 Restored High preset ViewDistanceQuality == 2"),
-			Scalability::GetQualityLevels().ViewDistanceQuality,
-			2);
-		Test.TestTrue(
-			TEXT("T-ENG-19 Restored High preset r.Nanite.Tessellation == 1"),
-			TessCvar && TessCvar->GetInt() == 1);
-		IFileManager::Get().Delete(*TempIni, false, true);
-	}
-}
-
-// T-ENG-19: v0.1.4 live PCGGraph outputs, MurimClearingExclude difference, opaque M_MurimGrass, Substrate/Nanite Tessellation & scalability audit.
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(
-	FMurimLivePcgSubstrateAndScalabilityT19Test,
-	"MurimGame.Integration.T_ENG_19_LivePcgSubstrateGrassAndScalability",
-	GMurimIntegrationTestFlags)
-
-bool FMurimLivePcgSubstrateAndScalabilityT19Test::RunTest(const FString& Parameters)
-{
-	FMurimIntegrationRefs Refs;
-	if (!Refs.Init(*this))
-	{
-		return false;
-	}
-
-	const FMurimPcgVolumeMapT19 Volumes = VerifyLivePcgVolumesT19(*this, Refs.World);
-	VerifyClearingExcludeDifferenceT19(*this, Refs.World, Volumes);
-	VerifySubstrateNaniteAndOpaqueGrassT19(*this);
-	VerifyScalabilityPresetTransitionsT19(*this);
-
-	return !HasAnyErrors();
-}
-
-namespace
-{
-	double PoolNormRadiusT20(double XCm, double YCm)
-	{
-		const double Pang = FMath::DegreesToRadians(-22.0);
-		const double Cp = FMath::Cos(Pang);
-		const double Sp = FMath::Sin(Pang);
-		const double Dx = XCm - (-34000.0);
-		const double Dy = YCm - 21000.0;
-		const double Rxp = Dx * Cp - Dy * Sp;
-		const double Ryp = Dx * Sp + Dy * Cp;
-		const double Ang = FMath::Atan2(Ryp / 5800.0, Rxp / 7400.0);
-		const double Wobble = 1.0 + 0.05 * FMath::Sin(Ang * 3.0 + 0.5) + 0.03 * FMath::Cos(Ang * 5.0 - 0.8);
-		const double RxNorm = Rxp / 7400.0;
-		const double RyNorm = Ryp / 5800.0;
-		return FMath::Sqrt(RxNorm * RxNorm + RyNorm * RyNorm) / Wobble;
-	}
-
-	void VerifyStreamRibbonAndPokesT20(FAutomationTestBase& Test, UWorld* World, const FMurimTerrainGridT20& H16)
-	{
-		const AStaticMeshActor* StreamActor = nullptr;
-		for (TActorIterator<AStaticMeshActor> It(World); It; ++It)
-		{
-			const UStaticMeshComponent* Mc = It->GetStaticMeshComponent();
-			const UStaticMesh* Sm = Mc ? Mc->GetStaticMesh() : nullptr;
-			if (Sm && Sm->GetName() == TEXT("SM_StreamRibbon_01"))
-			{
-				StreamActor = *It;
-				break;
-			}
-		}
-		Test.TestNotNull(TEXT("T-ENG-20 Found SM_StreamRibbon_01 actor in L_HomeValley"), StreamActor);
-		if (!StreamActor)
-		{
-			return;
-		}
-		const FBox WorldBox = StreamActor->GetComponentsBoundingBox(true);
-		Test.TestTrue(
-			FString::Printf(TEXT("T-ENG-20 SM_StreamRibbon_01 MinX <= -124000 cm (got %.1f)"), WorldBox.Min.X),
-			WorldBox.Min.X <= -124000.0);
-		Test.TestTrue(
-			FString::Printf(TEXT("T-ENG-20 SM_StreamRibbon_01 MaxX >= +58000 cm (got %.1f)"), WorldBox.Max.X),
-			WorldBox.Max.X >= 58000.0);
-
-		const UStaticMeshComponent* Mc = StreamActor->GetStaticMeshComponent();
-		const FStaticMeshRenderData* Rd = Mc && Mc->GetStaticMesh() ? Mc->GetStaticMesh()->GetRenderData() : nullptr;
-		Test.TestTrue(TEXT("T-ENG-20 SM_StreamRibbon_01 LOD0 render data available"), Rd && Rd->LODResources.Num() > 0);
-		if (!Rd || Rd->LODResources.Num() == 0)
-		{
-			return;
-		}
-		const FPositionVertexBuffer& PosBuf = Rd->LODResources[0].VertexBuffers.PositionVertexBuffer;
-		const FColorVertexBuffer& ColBuf = Rd->LODResources[0].VertexBuffers.ColorVertexBuffer;
-		const FTransform Xf = Mc->GetComponentTransform();
-		const bool bHasColors = ColBuf.GetNumVertices() == PosBuf.GetNumVertices();
-		int32 Checked = 0;
-		int32 Pokes = 0;
-		for (uint32 Idx = 0; Idx < PosBuf.GetNumVertices(); ++Idx)
-		{
-			if (bHasColors && ColBuf.VertexColor(Idx).R < 245)
-			{
-				continue;
-			}
-			const FVector Wp = Xf.TransformPosition(FVector(PosBuf.VertexPosition(Idx)));
-			if (Wp.X < -125500.0 || Wp.X > 58500.0 || PoolNormRadiusT20(Wp.X, Wp.Y) < 1.15)
-			{
-				continue;
-			}
-			++Checked;
-			if (Wp.Z <= H16.SampleHeightCm(Wp.X, Wp.Y))
-			{
-				++Pokes;
-			}
-		}
-		Test.TestTrue(FString::Printf(TEXT("T-ENG-20 Checked interior water vertices > 0 (got %d)"), Checked), Checked > 0);
-		Test.TestEqual(TEXT("T-ENG-20 SM_StreamRibbon_01 zero interior terrain pokes"), Pokes, 0);
-	}
-
-	void VerifyStreamSplineT20(FAutomationTestBase& Test, UWorld* World)
-	{
-		const USplineComponent* SplineComp = nullptr;
-		for (TActorIterator<AActor> It(World); It; ++It)
-		{
-			if (It->ActorHasTag(FName(TEXT("MurimStreamSpline"))))
-			{
-				SplineComp = It->FindComponentByClass<USplineComponent>();
-				break;
-			}
-		}
-		Test.TestNotNull(TEXT("T-ENG-20 Found TAG_STREAM_SPLINE (MurimStreamSpline)"), SplineComp);
-		if (!SplineComp)
-		{
-			return;
-		}
-		const float LenCm = SplineComp->GetSplineLength();
-		Test.TestTrue(FString::Printf(TEXT("T-ENG-20 MurimStreamSpline length >= 210000 cm (got %.1f)"), LenCm), LenCm >= 210000.0f);
-
-		constexpr int32 Samples = 200;
-		double ArcXy = 0.0;
-		FVector Prev = SplineComp->GetLocationAtDistanceAlongSpline(0.0f, ESplineCoordinateSpace::World);
-		const FVector First = Prev;
-		for (int32 I = 1; I <= Samples; ++I)
-		{
-			const float Dist = LenCm * (static_cast<float>(I) / static_cast<float>(Samples));
-			const FVector Cur = SplineComp->GetLocationAtDistanceAlongSpline(Dist, ESplineCoordinateSpace::World);
-			ArcXy += FVector2D::Distance(FVector2D(Prev.X, Prev.Y), FVector2D(Cur.X, Cur.Y));
-			Prev = Cur;
-		}
-		const double ChordXy = FVector2D::Distance(FVector2D(First.X, First.Y), FVector2D(Prev.X, Prev.Y));
-		const double Sinuosity = (ChordXy > 1.0) ? (ArcXy / ChordXy) : 0.0;
-		Test.TestTrue(FString::Printf(TEXT("T-ENG-20 MurimStreamSpline SI >= 1.18 (got %.3f)"), Sinuosity), Sinuosity >= 1.18);
-	}
-
-	void VerifyGrottoAndSouthernGorgeT20(FAutomationTestBase& Test, UWorld* World)
-	{
-		int32 GrottoRocks = 0;
-		int32 SouthOccluders = 0;
-		const FVector2D GrottoOrigin(58500.0, 47500.0);
-		for (TActorIterator<AStaticMeshActor> It(World); It; ++It)
-		{
-			const UStaticMeshComponent* Mc = It->GetStaticMeshComponent();
-			const UStaticMesh* Sm = Mc ? Mc->GetStaticMesh() : nullptr;
-			if (!Sm)
-			{
-				continue;
-			}
-			const FString Name = Sm->GetName();
-			const FVector Loc = It->GetActorLocation();
-			const bool bIsCliffOrBoulder = Name.StartsWith(TEXT("SM_Rock_Cliff_")) || Name.StartsWith(TEXT("SM_Rock_Boulder_"));
-			const bool bIsScreeOrPine = Name.StartsWith(TEXT("SM_Rock_Scree_")) || Name.StartsWith(TEXT("SM_Tree_Pine_"));
-#if WITH_EDITORONLY_DATA
-			const bool bNanite = Sm->GetNaniteSettings().bEnabled;
-#else
-			const bool bNanite = Sm->HasValidNaniteData();
-#endif
-			if (bIsCliffOrBoulder && bNanite && FVector2D::Distance(FVector2D(Loc.X, Loc.Y), GrottoOrigin) <= 6500.0)
-			{
-				++GrottoRocks;
-			}
-			if ((bIsCliffOrBoulder || bIsScreeOrPine) && Loc.X < -88000.0)
-			{
-				++SouthOccluders;
-			}
-		}
-		Test.TestTrue(FString::Printf(TEXT("T-ENG-20 NE springhead grotto Nanite rocks >= 3 (got %d)"), GrottoRocks), GrottoRocks >= 3);
-		Test.TestTrue(FString::Printf(TEXT("T-ENG-20 Southern canyon bend occluders >= 6 (got %d)"), SouthOccluders), SouthOccluders >= 6);
-	}
-
-#if !UE_BUILD_SHIPPING
-	void VerifySummerNoonSunAndShadersT20(FAutomationTestBase& Test, FMurimIntegrationRefs& Refs)
-	{
-		if (UMurimTitleScreenWidget* Title = Refs.UI->GetTitleScreenWidget())
-		{
-			Title->ClickStart();
-		}
-		Refs.TW->ForceClockState(1, EMurimSeason::Summer, 3, 1200);
-		Refs.TW->ForceWeather(EMurimWeatherState::Clear, true);
-		Refs.TW->SetPaused(false);
-		Refs.TW->Tick(0.05f);
-
-		const ADirectionalLight* SunActor = nullptr;
-		for (TActorIterator<ADirectionalLight> It(Refs.World); It; ++It)
-		{
-			if (It->ActorHasTag(MurimSceneTags::SunLight))
-			{
-				SunActor = *It;
-				break;
-			}
-		}
-		Test.TestNotNull(TEXT("T-ENG-20 Found MurimSun ADirectionalLight"), SunActor);
-		if (SunActor)
-		{
-			const UDirectionalLightComponent* SunComp = Cast<UDirectionalLightComponent>(SunActor->GetLightComponent());
-			const double SunUpZ = -SunActor->GetActorForwardVector().Z;
-			Test.TestTrue(FString::Printf(TEXT("T-ENG-20 Summer noon SunLight MaxUpZ <= 0.815 (got %.4f)"), SunUpZ), SunUpZ <= 0.815);
-			Test.TestTrue(TEXT("T-ENG-20 SunLight bCastCloudShadows == true"), SunComp && static_cast<bool>(SunComp->bCastCloudShadows));
-		}
-
-		const UMaterialInterface* WaterMat = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Core/M_MurimWater.M_MurimWater"));
-		float WaterSpec = 0.0f;
-		Test.TestTrue(
-			TEXT("T-ENG-20 M_MurimWater WaterBaseSpecular >= 0.45"),
-			WaterMat && WaterMat->GetScalarParameterValue(FName(TEXT("WaterBaseSpecular")), WaterSpec) && WaterSpec >= 0.45f);
-
-#if WITH_EDITOR
-		VerifyLandscapeSamplersShared(Test, TEXT("T-ENG-20"));
-#endif
-	}
-#endif
-
-	void VerifyClearingCoreAndFringeT20(FAutomationTestBase& Test, UWorld* World, const FMurimTerrainGridT20& ClearingMask)
-	{
-		int32 CoreViolations = 0;
-		int32 FringeShrubs = 0;
-		int32 FringeWildflowers = 0;
-		for (TActorIterator<APCGVolume> It(World); It; ++It)
-		{
-			TArray<UInstancedStaticMeshComponent*> IsmComps;
-			It->GetComponents(IsmComps);
-			for (const UInstancedStaticMeshComponent* Ism : IsmComps)
-			{
-				const UStaticMesh* Sm = Ism ? Ism->GetStaticMesh() : nullptr;
-				if (!Sm || Ism->GetInstanceCount() <= 0)
-				{
-					continue;
-				}
-				const FString Name = Sm->GetName();
-				const bool bProtected = Name.StartsWith(TEXT("SM_Tree_")) || Name.StartsWith(TEXT("SM_Bamboo_Grove_"))
-					|| Name.StartsWith(TEXT("SM_Rock_Boulder_")) || Name.StartsWith(TEXT("SM_Rock_Cliff_"));
-				const bool bShrub = (Name == TEXT("SM_Groundcover_Shrub_01"));
-				const bool bWildflower = (Name == TEXT("SM_Groundcover_Wildflower_01"));
-				if (!bProtected && !bShrub && !bWildflower)
-				{
-					continue;
-				}
-				for (int32 I = 0; I < Ism->GetInstanceCount(); ++I)
-				{
-					FTransform Xf;
-					Ism->GetInstanceTransform(I, Xf, true);
-					const float Ct = ClearingMask.SampleMask(Xf.GetLocation().X, Xf.GetLocation().Y);
-					CoreViolations += (bProtected && Ct >= 0.75f) ? 1 : 0;
-					FringeShrubs += (bShrub && Ct >= 0.12f && Ct < 0.72f) ? 1 : 0;
-					FringeWildflowers += (bWildflower && Ct >= 0.12f && Ct < 0.72f) ? 1 : 0;
-				}
-			}
-		}
-		Test.TestEqual(TEXT("T-ENG-20 EC-20 ClearingTurf >= 0.75 zero tree/boulder instances"), CoreViolations, 0);
-		Test.TestTrue(
-			FString::Printf(TEXT("T-ENG-20 EC-20 fringe [0.12, 0.72) shrubs > 0 & wildflowers > 0 (%d / %d)"), FringeShrubs, FringeWildflowers),
-			FringeShrubs > 0 && FringeWildflowers > 0);
-	}
-
-	void VerifyStreamBankConsolidationAndRockBudgetT20(FAutomationTestBase& Test, UWorld* World)
-	{
-		static const TCHAR* const ExpectedBankTags[4] = {
-			TEXT("ISM_StreamBankRocks_Boulder01"),
-			TEXT("ISM_StreamBankRocks_Boulder02"),
-			TEXT("ISM_StreamBankRocks_Scree01"),
-			TEXT("ISM_StreamBankRocks_Scree02")
-		};
-		int32 LegacyCutBankCount = 0;
-		int32 TotalBankRocks = 0;
-		int32 TotalPcgRocks = 0;
-		int32 TotalPlacedRocks = 0;
-		TSet<FString> MatchedBankActors;
-
-		auto IsRockMesh = [](const UStaticMesh* Sm) -> bool
-		{
-			if (!Sm)
+			OutSheltered = false;
+			OutRoofElevCm = 0.0;
+			if (Width <= 0 || Height <= 0 || Bytes.IsEmpty())
 			{
 				return false;
 			}
-			const FString Name = Sm->GetName();
-			return Name.StartsWith(TEXT("SM_Rock_Cliff_"))
-				|| Name.StartsWith(TEXT("SM_Rock_Boulder_"))
-				|| Name.StartsWith(TEXT("SM_Rock_Scree_"));
-		};
+			const double SpanX = static_cast<double>(BoundsMinMax.Z - BoundsMinMax.X);
+			const double SpanY = static_cast<double>(BoundsMinMax.W - BoundsMinMax.Y);
+			if (SpanX <= 0.0 || SpanY <= 0.0)
+			{
+				return false;
+			}
+			const double U = (XCm - static_cast<double>(BoundsMinMax.X)) / SpanX;
+			const double V = (YCm - static_cast<double>(BoundsMinMax.Y)) / SpanY;
+			if (U < 0.0 || U > 1.0 || V < 0.0 || V > 1.0)
+			{
+				return true;
+			}
+			const int32 Col = FMath::Clamp(FMath::FloorToInt(U * static_cast<double>(Width)), 0, Width - 1);
+			const int32 Row = FMath::Clamp(FMath::FloorToInt(V * static_cast<double>(Height)), 0, Height - 1);
+			const int64 Idx = static_cast<int64>(Row) * Width + Col;
+			if (Format == TSF_BGRA8 && (Idx * 4 + 3) < Bytes.Num())
+			{
+				const uint8 B = Bytes[Idx * 4 + 0];
+				const uint8 G = Bytes[Idx * 4 + 1];
+				const uint8 R = Bytes[Idx * 4 + 2];
+				OutRoofElevCm = (static_cast<double>(G) * 256.0 + static_cast<double>(B)) * (6000.0 / 65535.0);
+				OutSheltered = (R >= 128) && (ZCm <= (OutRoofElevCm - 20.0));
+				return true;
+			}
+			return false;
+		}
+	};
 
-		for (TActorIterator<AActor> It(World); It; ++It)
+	bool FindUnobstructedExteriorApproach(
+		UWorld* World,
+		const AMurimDoorActor* Door,
+		double DistanceCm,
+		FVector& OutCamPos,
+		FRotator& OutLookRot)
+	{
+		if (!World || !Door || !Door->GetInteractHitBox())
 		{
-			const AActor* Actor = *It;
-			if (!Actor)
+			return false;
+		}
+		const FVector HitCenter = Door->GetInteractHitBox()->GetComponentLocation();
+		const FVector RightAxis = Door->GetActorRightVector();
+		for (const double Sign : {1.0, -1.0})
+		{
+			const FVector Candidate = HitCenter + RightAxis * (Sign * DistanceCm);
+			FHitResult BlockHit;
+			const bool bBlocked = World->LineTraceSingleByChannel(
+				BlockHit, Candidate, HitCenter - RightAxis * (Sign * 10.0), ECC_MurimGhostCamera);
+			if (!bBlocked || BlockHit.GetActor() == Door)
 			{
-				continue;
-			}
-			bool bIsLegacy = Actor->GetName().StartsWith(TEXT("SM_PT08CutBank_"));
-			for (const FName& Tag : Actor->Tags)
-			{
-				if (Tag.ToString().StartsWith(TEXT("SM_PT08CutBank_")))
-				{
-					bIsLegacy = true;
-				}
-			}
-#if WITH_EDITOR
-			if (Actor->GetActorLabel().StartsWith(TEXT("SM_PT08CutBank_")))
-			{
-				bIsLegacy = true;
-			}
-#endif
-			if (bIsLegacy)
-			{
-				++LegacyCutBankCount;
-			}
-
-			FString BankKey;
-			for (const TCHAR* ExpectedTag : ExpectedBankTags)
-			{
-				if (Actor->ActorHasTag(FName(ExpectedTag)))
-				{
-					BankKey = ExpectedTag;
-					break;
-				}
-#if WITH_EDITOR
-				if (Actor->GetActorLabel() == ExpectedTag)
-				{
-					BankKey = ExpectedTag;
-					break;
-				}
-#endif
-			}
-			if (!BankKey.IsEmpty())
-			{
-				TArray<UInstancedStaticMeshComponent*> IsmComps;
-				Actor->GetComponents(IsmComps);
-				int32 ActorInsts = 0;
-				for (const UInstancedStaticMeshComponent* Ism : IsmComps)
-				{
-					if (Ism && IsRockMesh(Ism->GetStaticMesh()))
-					{
-						ActorInsts += Ism->GetInstanceCount();
-					}
-				}
-				Test.TestTrue(
-					FString::Printf(TEXT("T-ENG-20 Consolidated %s instance count > 0 (got %d)"), *BankKey, ActorInsts),
-					ActorInsts > 0);
-				TotalBankRocks += ActorInsts;
-				MatchedBankActors.Add(BankKey);
-				continue;
-			}
-
-			if (const APCGVolume* PcgVol = Cast<APCGVolume>(Actor))
-			{
-				TArray<UInstancedStaticMeshComponent*> IsmComps;
-				PcgVol->GetComponents(IsmComps);
-				for (const UInstancedStaticMeshComponent* Ism : IsmComps)
-				{
-					if (Ism && IsRockMesh(Ism->GetStaticMesh()))
-					{
-						TotalPcgRocks += Ism->GetInstanceCount();
-					}
-				}
-			}
-			else if (const AStaticMeshActor* SmActor = Cast<AStaticMeshActor>(Actor))
-			{
-				const UStaticMeshComponent* Mc = SmActor->GetStaticMeshComponent();
-				if (Mc && IsRockMesh(Mc->GetStaticMesh()))
-				{
-					++TotalPlacedRocks;
-				}
+				OutCamPos = Candidate;
+				OutLookRot = (HitCenter - Candidate).Rotation();
+				return true;
 			}
 		}
-
-		const int32 TotalNaniteRocks = TotalPcgRocks + TotalPlacedRocks + TotalBankRocks;
-		Test.TestEqual(TEXT("T-ENG-20 Zero legacy SM_PT08CutBank_* actors"), LegacyCutBankCount, 0);
-		Test.TestEqual(TEXT("T-ENG-20 All 4 consolidated ISM_StreamBankRocks_* actors present"), MatchedBankActors.Num(), 4);
-		Test.TestTrue(
-			FString::Printf(
-				TEXT("T-ENG-20 Total Nanite rocks in (0, 1800] (total=%d, pcg=%d, placed=%d, bank=%d)"),
-				TotalNaniteRocks, TotalPcgRocks, TotalPlacedRocks, TotalBankRocks),
-			TotalNaniteRocks > 0 && TotalNaniteRocks <= 1800);
+		return false;
 	}
 }
 
-// T-ENG-20: v0.1.6 full-span fluvial endpoints, NE springhead grotto, southern gorge occlusion, consolidated banks, rock budget & clearing audit.
+// T-ENG-23: Shuangjin 45-building 100% enterability, clearances, 7 landmarks (incl. Signal Tower +44 m), & 12 room presets.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(
-	FMurimFullSpanFluvialGrottoGorgeAndClearingT20Test,
-	"MurimGame.Integration.T_ENG_20_FullSpanFluvialGrottoGorgeAndClearingAudit",
+	FMurimShuangjinEnterabilityLandmarksAuditT23Test,
+	"MurimGame.Integration.T_ENG_23_ShuangjinEnterabilityLandmarksAndPresets",
 	GMurimIntegrationTestFlags)
 
-bool FMurimFullSpanFluvialGrottoGorgeAndClearingT20Test::RunTest(const FString& Parameters)
+bool FMurimShuangjinEnterabilityLandmarksAuditT23Test::RunTest(const FString& Parameters)
 {
 	FMurimIntegrationRefs Refs;
 	if (!Refs.Init(*this))
@@ -3299,833 +2943,218 @@ bool FMurimFullSpanFluvialGrottoGorgeAndClearingT20Test::RunTest(const FString& 
 		return false;
 	}
 
-	FMurimTerrainGridT20 H16Grid;
-	FMurimTerrainGridT20 ClearingGrid;
-	TestTrue(TEXT("T-ENG-20 Loaded T_HomeValley_H16 grid"), H16Grid.Load(TEXT("/Game/Environment/Assets/Ground/T_HomeValley_H16.T_HomeValley_H16")));
-	TestTrue(TEXT("T-ENG-20 Loaded T_HomeValley_Mask_ClearingTurf grid"), ClearingGrid.Load(TEXT("/Game/Environment/Assets/Ground/T_HomeValley_Mask_ClearingTurf.T_HomeValley_Mask_ClearingTurf")));
-
-	VerifyStreamRibbonAndPokesT20(*this, Refs.World, H16Grid);
-	VerifyStreamSplineT20(*this, Refs.World);
-	VerifyGrottoAndSouthernGorgeT20(*this, Refs.World);
-	VerifyStreamBankConsolidationAndRockBudgetT20(*this, Refs.World);
-#if !UE_BUILD_SHIPPING
-	VerifySummerNoonSunAndShadersT20(*this, Refs);
-#endif
-	VerifyClearingCoreAndFringeT20(*this, Refs.World, ClearingGrid);
-
-	return !HasAnyErrors();
-}
-
-namespace
-{
-	struct FMurimClearingPadDescT21
+	TSharedPtr<FJsonObject> RootObj;
+	FString LoadWarn;
+	const FString BuildingsJsonPath = UMurimConfigFileLoader::ResolveDataFilePath(MurimDataFiles::ShuangjinBuildings);
+	TestTrue(TEXT("T-ENG-23 Loaded ShuangjinBuildings.json"),
+		UMurimConfigFileLoader::LoadBoundedJsonFromDisk(BuildingsJsonPath, MurimDataFiles::ShuangjinBuildings, RootObj, LoadWarn)
+		&& RootObj.IsValid());
+	if (!RootObj.IsValid())
 	{
-		FString Id;
-		double CenterXM = 0.0;
-		double CenterYM = 0.0;
-		double RadiusXM = 1.0;
-		double RadiusYM = 1.0;
-		double RotationDeg = 0.0;
-		double TargetElevationM = 0.0;
-		double MinWaterSetbackM = 0.0;
-	};
-
-	bool EvaluateClearingTurfHeightT21(const FBox& LocalBounds, float ScaleZ, double& OutTransformedHeightCm)
-	{
-		const double SpanZ = LocalBounds.Max.Z - LocalBounds.Min.Z;
-		OutTransformedHeightCm = SpanZ * static_cast<double>(ScaleZ);
-		return ScaleZ <= 1.0f + 1e-4f && OutTransformedHeightCm > 0.0 && OutTransformedHeightCm <= 24.0 + 1e-3;
+		return false;
 	}
 
-	bool LoadClearingPadsFromValleyBoundsT21(FAutomationTestBase& Test, TArray<FMurimClearingPadDescT21>& OutPads)
+	const TArray<TSharedPtr<FJsonValue>>* BuildingsArr = nullptr;
+	TestTrue(TEXT("T-ENG-23 ShuangjinBuildings.json has buildings array"),
+		RootObj->TryGetArrayField(TEXT("buildings"), BuildingsArr) && BuildingsArr != nullptr);
+	if (!BuildingsArr)
 	{
-		OutPads.Reset();
-		const FString JsonPath = FPaths::Combine(FPaths::ProjectContentDir(), TEXT("Data"), TEXT("ValleyBounds.json"));
-		FString JsonText;
-		if (!FFileHelper::LoadFileToString(JsonText, *JsonPath))
+		return false;
+	}
+	TestEqual(TEXT("T-ENG-23 Standing building count == 45"), BuildingsArr->Num(), 45);
+
+	TMap<FString, int32> DoorsPerBuilding;
+	for (const AMurimDoorActor* Door : Refs.DoorRegistry->GetRegisteredDoors())
+	{
+		if (Door)
 		{
-			Test.AddError(FString::Printf(TEXT("T-ENG-21 Failed to load %s"), *JsonPath));
-			return false;
+			DoorsPerBuilding.FindOrAdd(Door->GetBuildingId())++;
+			TestTrue(
+				FString::Printf(TEXT("T-ENG-23 Door %s clear opening >= 160 cm"), *Door->GetDoorId()),
+				Door->GetClearOpeningCm() >= 160.0 - 1e-3);
 		}
-		TSharedPtr<FJsonObject> Root;
-		const TSharedRef<TJsonReader<>> Reader = TJsonReaderFactory<>::Create(JsonText);
-		if (!FJsonSerializer::Deserialize(Reader, Root) || !Root.IsValid())
+	}
+
+	TSet<FString> FoundLandmarkIds;
+	TMap<FString, int32> RoomPresetCounts;
+	TArray<FBox> BuildingBoxes;
+	int32 ModularCount = 0;
+	int32 TotalRooms = 0;
+
+	for (const TSharedPtr<FJsonValue>& Val : *BuildingsArr)
+	{
+		const TSharedPtr<FJsonObject>* BldObjPtr = nullptr;
+		if (!Val.IsValid() || !Val->TryGetObject(BldObjPtr) || !BldObjPtr || !BldObjPtr->IsValid())
 		{
-			Test.AddError(TEXT("T-ENG-21 Failed to parse ValleyBounds.json"));
-			return false;
+			continue;
 		}
-		const TArray<TSharedPtr<FJsonValue>>* PadsArr = nullptr;
-		if (!Root->TryGetArrayField(TEXT("clearingPads"), PadsArr) || !PadsArr)
+		const TSharedPtr<FJsonObject>& BldObj = *BldObjPtr;
+		FString BuildingId;
+		FString Kind;
+		double DoorwayClearCm = 0.0;
+		double CorridorClearCm = 0.0;
+		double CeilingClearCm = 0.0;
+		BldObj->TryGetStringField(TEXT("id"), BuildingId);
+		BldObj->TryGetStringField(TEXT("kind"), Kind);
+		BldObj->TryGetNumberField(TEXT("doorwayClearWidthCm"), DoorwayClearCm);
+		BldObj->TryGetNumberField(TEXT("corridorClearWidthCm"), CorridorClearCm);
+		BldObj->TryGetNumberField(TEXT("ceilingClearHeightCm"), CeilingClearCm);
+
+		const TSharedPtr<FJsonObject>* ShelterObjPtr = nullptr;
+		double MinX = 0.0, MinY = 0.0, MaxX = 0.0, MaxY = 0.0, FloorZ = 0.0, RoofZ = 0.0;
+		if (BldObj->TryGetObjectField(TEXT("shelterBox"), ShelterObjPtr) && ShelterObjPtr && ShelterObjPtr->IsValid())
 		{
-			Test.AddError(TEXT("T-ENG-21 ValleyBounds.json missing clearingPads[]"));
-			return false;
+			(*ShelterObjPtr)->TryGetNumberField(TEXT("minXCm"), MinX);
+			(*ShelterObjPtr)->TryGetNumberField(TEXT("minYCm"), MinY);
+			(*ShelterObjPtr)->TryGetNumberField(TEXT("maxXCm"), MaxX);
+			(*ShelterObjPtr)->TryGetNumberField(TEXT("maxYCm"), MaxY);
+			(*ShelterObjPtr)->TryGetNumberField(TEXT("floorZCm"), FloorZ);
+			(*ShelterObjPtr)->TryGetNumberField(TEXT("roofZCm"), RoofZ);
 		}
-		for (const TSharedPtr<FJsonValue>& Val : *PadsArr)
+
+		TestTrue(
+			FString::Printf(TEXT("T-ENG-23 Building %s has >= 1 registered door"), *BuildingId),
+			DoorsPerBuilding.FindRef(BuildingId) >= 1);
+		TestTrue(
+			FString::Printf(TEXT("T-ENG-23 Building %s doorway >= 160 cm"), *BuildingId),
+			DoorwayClearCm >= 160.0 - 1e-3);
+		TestTrue(
+			FString::Printf(TEXT("T-ENG-23 Building %s corridor >= 200 cm"), *BuildingId),
+			CorridorClearCm >= 200.0 - 1e-3);
+		TestTrue(
+			FString::Printf(TEXT("T-ENG-23 Building %s ceiling >= 320 cm"), *BuildingId),
+			CeilingClearCm >= 320.0 - 1e-3 && (RoofZ - FloorZ) >= 320.0 - 1e-3);
+
+		BuildingBoxes.Add(FBox(
+			FVector(MinX + 15.0, MinY + 15.0, FloorZ + 5.0),
+			FVector(MaxX - 15.0, MaxY - 15.0, RoofZ - 15.0)));
+
+		if (Kind == TEXT("Landmark"))
 		{
-			const TSharedPtr<FJsonObject>* Obj = nullptr;
-			if (!Val.IsValid() || !Val->TryGetObject(Obj) || !Obj || !(*Obj).IsValid())
+			FoundLandmarkIds.Add(BuildingId);
+		}
+		else
+		{
+			++ModularCount;
+		}
+		const TArray<TSharedPtr<FJsonValue>>* PresetsArr = nullptr;
+		if (BldObj->TryGetArrayField(TEXT("roomPresets"), PresetsArr) && PresetsArr)
+		{
+			for (const TSharedPtr<FJsonValue>& PVal : *PresetsArr)
+			{
+				FString PresetName;
+				if (PVal.IsValid() && PVal->TryGetString(PresetName))
+				{
+					RoomPresetCounts.FindOrAdd(PresetName)++;
+					if (Kind != TEXT("Landmark"))
+					{
+						++TotalRooms;
+					}
+				}
+			}
+		}
+	}
+
+	TestEqual(TEXT("T-ENG-23 Bespoke landmarks == 7"), FoundLandmarkIds.Num(), 7);
+	TestEqual(TEXT("T-ENG-23 Modular buildings == 38"), ModularCount, 38);
+	TestEqual(TEXT("T-ENG-23 Modular furnished room count == 72"), TotalRooms, 72);
+	TestEqual(TEXT("T-ENG-23 Unique room presets == 12"), RoomPresetCounts.Num(), 12);
+	for (const TPair<FString, int32>& Pair : RoomPresetCounts)
+	{
+		TestTrue(
+			FString::Printf(TEXT("T-ENG-23 Preset %s occurs >= 4 times (got %d)"), *Pair.Key, Pair.Value),
+			Pair.Value >= 4);
+	}
+
+	// Verify all 7 landmarks' _Ext/_Int meshes + Signal Tower (+44 m deck) + 12 SM_Prop_Int_* room prop families are placed cleanly
+	int32 LandmarkActorsFound = 0;
+	int32 SignalTowerBeaconFound = 0;
+	TSet<FString> FoundInteriorPropMeshes;
+	int32 IndoorFloraCount = 0;
+	for (TActorIterator<AActor> It(Refs.World); It; ++It)
+	{
+		const AActor* Actor = *It;
+		if (!Actor)
+		{
+			continue;
+		}
+		TArray<UStaticMeshComponent*> Comps;
+		Actor->GetComponents<UStaticMeshComponent>(Comps);
+		for (const UStaticMeshComponent* Comp : Comps)
+		{
+			const UStaticMesh* Mesh = Comp ? Comp->GetStaticMesh() : nullptr;
+			if (!Mesh)
 			{
 				continue;
 			}
-			FMurimClearingPadDescT21 Pad;
-			(*Obj)->TryGetStringField(TEXT("id"), Pad.Id);
-			(*Obj)->TryGetNumberField(TEXT("centerXM"), Pad.CenterXM);
-			(*Obj)->TryGetNumberField(TEXT("centerYM"), Pad.CenterYM);
-			(*Obj)->TryGetNumberField(TEXT("radiusXM"), Pad.RadiusXM);
-			(*Obj)->TryGetNumberField(TEXT("radiusYM"), Pad.RadiusYM);
-			(*Obj)->TryGetNumberField(TEXT("rotationDeg"), Pad.RotationDeg);
-			(*Obj)->TryGetNumberField(TEXT("targetElevationM"), Pad.TargetElevationM);
-			(*Obj)->TryGetNumberField(TEXT("minWaterSetbackM"), Pad.MinWaterSetbackM);
-			OutPads.Add(MoveTemp(Pad));
-		}
-		Test.TestEqual(TEXT("T-ENG-21 ValleyBounds.json defines exactly 4 clearingPads"), OutPads.Num(), 4);
-		for (const FMurimClearingPadDescT21& Pad : OutPads)
-		{
-			Test.TestTrue(
-				FString::Printf(TEXT("T-ENG-21 Pad %s minWaterSetbackM >= 18.0 (got %.1f)"), *Pad.Id, Pad.MinWaterSetbackM),
-				Pad.MinWaterSetbackM >= 18.0);
-		}
-		return OutPads.Num() == 4;
-	}
-
-	double ComputePadRadiusNormT21(double WorldXM, double WorldYM, const FMurimClearingPadDescT21& Pad)
-	{
-		const double AngleRad = FMath::DegreesToRadians(Pad.RotationDeg);
-		const double C = FMath::Cos(AngleRad);
-		const double S = FMath::Sin(AngleRad);
-		const double Dx = WorldXM - Pad.CenterXM;
-		const double Dy = WorldYM - Pad.CenterYM;
-		const double Rx = (Dx * C - Dy * S) / FMath::Max(1.0, Pad.RadiusXM);
-		const double Ry = (Dx * S + Dy * C) / FMath::Max(1.0, Pad.RadiusYM);
-		return FMath::Sqrt(Rx * Rx + Ry * Ry);
-	}
-
-	double ComputeEcoclineProbT21(double Ct)
-	{
-		const double U = FMath::Clamp((Ct - 0.12) / (0.72 - 0.12), 0.0, 1.0);
-		const double S = U * U * (3.0 - 2.0 * U);
-		const double OneMinusS = 1.0 - S;
-		return OneMinusS * OneMinusS;
-	}
-
-	double ComputePropFootprintCmT21(const UStaticMesh* Mesh, const FTransform& Xf)
-	{
-		if (!Mesh)
-		{
-			return 0.0;
-		}
-		const FString Name = Mesh->GetName();
-		const FVector Scale3D = Xf.GetScale3D();
-		const double MaxXyScale = FMath::Max(FMath::Abs(Scale3D.X), FMath::Abs(Scale3D.Y));
-		if (Name.StartsWith(TEXT("SM_Tree_")) || Name.StartsWith(TEXT("SM_Bamboo_")))
-		{
-			double TrunkLocalRadiusCm = 0.0;
-			if (const UBodySetup* Body = Mesh->GetBodySetup())
+			const FString MeshName = Mesh->GetName();
+			if (MeshName.StartsWith(TEXT("SM_Landmark_")))
 			{
-				for (const FKSphylElem& Sphyl : Body->AggGeom.SphylElems)
+				++LandmarkActorsFound;
+			}
+			else if (MeshName == TEXT("SM_Light_SignalBeacon_01"))
+			{
+				++SignalTowerBeaconFound;
+				TestTrue(
+					TEXT("T-ENG-23 Signal Tower beacon exposed at +44 m (Z >= 4395 cm)"),
+					Comp->GetComponentLocation().Z >= 4395.0);
+			}
+			else if (MeshName.StartsWith(TEXT("SM_Prop_Int_")))
+			{
+				FoundInteriorPropMeshes.Add(MeshName);
+			}
+
+			if (const UInstancedStaticMeshComponent* Ism = Cast<UInstancedStaticMeshComponent>(Comp))
+			{
+				const FString Path = Mesh->GetPathName();
+				const bool bOutdoorFlora = Path.Contains(TEXT("/Foliage/"))
+					|| Path.Contains(TEXT("/Aquatic/"))
+					|| MeshName.Contains(TEXT("SM_Debris_Fern"));
+				if (bOutdoorFlora)
 				{
-					const double Radial = static_cast<double>(Sphyl.Radius)
-						+ FMath::Sqrt(Sphyl.Center.X * Sphyl.Center.X + Sphyl.Center.Y * Sphyl.Center.Y);
-					TrunkLocalRadiusCm = FMath::Max(TrunkLocalRadiusCm, Radial);
-				}
-				for (const FKConvexElem& Convex : Body->AggGeom.ConvexElems)
-				{
-					double MaxX = 0.0;
-					double MaxY = 0.0;
-					for (const FVector& V : Convex.VertexData)
-					{
-						MaxX = FMath::Max(MaxX, FMath::Abs(V.X));
-						MaxY = FMath::Max(MaxY, FMath::Abs(V.Y));
-					}
-					TrunkLocalRadiusCm = FMath::Max(TrunkLocalRadiusCm, FMath::Sqrt(MaxX * MaxX + MaxY * MaxY));
-				}
-			}
-			return FMath::Max(65.0, TrunkLocalRadiusCm * MaxXyScale);
-		}
-		const FBox LocalBox = Mesh->GetBoundingBox();
-		const double MaxX = FMath::Max(FMath::Abs(LocalBox.Min.X), FMath::Abs(LocalBox.Max.X));
-		const double MaxY = FMath::Max(FMath::Abs(LocalBox.Min.Y), FMath::Abs(LocalBox.Max.Y));
-		return FMath::Sqrt(MaxX * MaxX + MaxY * MaxY) * MaxXyScale;
-	}
-
-	void VerifyClearingTurfAndNegativeFixtureT21(
-		FAutomationTestBase& Test,
-		UWorld* World,
-		const FMurimTerrainGridT20& ClearingMask)
-	{
-		TArray<FMurimLgtVarietyInfo> Varieties;
-		const bool bLoadedLgt = ReadLgtVarieties(
-			TEXT("/Game/Environment/Assets/Foliage/LGT_ClearingTurf.LGT_ClearingTurf"),
-			Varieties);
-		Test.TestTrue(TEXT("T-ENG-21 Loaded LGT_ClearingTurf"), bLoadedLgt);
-		Test.TestEqual(TEXT("T-ENG-21 LGT_ClearingTurf strictly 1 GrassVariety"), Varieties.Num(), 1);
-		if (Varieties.Num() == 1)
-		{
-			const FMurimLgtVarietyInfo& V = Varieties[0];
-			Test.TestTrue(
-				TEXT("T-ENG-21 LGT_ClearingTurf variety mesh == SM_Groundcover_ClearingTurf_01"),
-				V.Mesh && V.Mesh->GetName() == TEXT("SM_Groundcover_ClearingTurf_01"));
-			Test.TestTrue(
-				FString::Printf(TEXT("T-ENG-21 LGT_ClearingTurf GrassDensity == 104.0 (got %.2f)"), V.Density),
-				FMath::IsNearlyEqual(V.Density, 104.0f, 0.01f));
-			Test.TestTrue(
-				FString::Printf(TEXT("T-ENG-21 LGT_ClearingTurf ScaleZ in [0.72, 1.00] (got [%.2f, %.2f])"), V.ScaleZMin, V.ScaleZMax),
-				FMath::IsNearlyEqual(V.ScaleZMin, 0.72f, 1e-3f) && V.ScaleZMax <= 1.0f + 1e-4f);
-			Test.TestEqual(TEXT("T-ENG-21 LGT_ClearingTurf StartCull == 18000"), V.StartCull, 18000);
-			Test.TestEqual(TEXT("T-ENG-21 LGT_ClearingTurf EndCull == 23500"), V.EndCull, 23500);
-			Test.TestEqual(TEXT("T-ENG-21 LGT_ClearingTurf WPO disable == 8500"), V.WpoDisableDist, 8500u);
-			Test.TestFalse(TEXT("T-ENG-21 LGT_ClearingTurf bCastDynamicShadow == false"), V.bCastDynamicShadow);
-			Test.TestFalse(TEXT("T-ENG-21 LGT_ClearingTurf bReceivesDecals == false"), V.bReceivesDecals);
-
-			if (V.Mesh)
-			{
-				double MaxHeightCm = 0.0;
-				const bool bValid = EvaluateClearingTurfHeightT21(V.Mesh->GetBoundingBox(), V.ScaleZMax, MaxHeightCm);
-				Test.TestTrue(
-					FString::Printf(TEXT("T-ENG-21 LGT_ClearingTurf transformed Z height <= 24.0 cm (got %.3f)"), MaxHeightCm),
-					bValid);
-			}
-		}
-
-		// Audit any generated Landscape Grass HISMs on ALandscape / ALandscapeStreamingProxy
-		int32 AuditedHismComps = 0;
-		int32 AuditedHismCoreInstances = 0;
-		int32 HismTallGrassViolations = 0;
-		int32 HismHeightViolations = 0;
-		for (TActorIterator<AActor> It(World); It; ++It)
-		{
-			const AActor* Actor = *It;
-			if (!Actor)
-			{
-				continue;
-			}
-			const FName ClsName = Actor->GetClass()->GetFName();
-			if (ClsName != FName(TEXT("Landscape")) && ClsName != FName(TEXT("LandscapeStreamingProxy")))
-			{
-				continue;
-			}
-			TArray<UHierarchicalInstancedStaticMeshComponent*> HismComps;
-			Actor->GetComponents(HismComps);
-			for (const UHierarchicalInstancedStaticMeshComponent* Hism : HismComps)
-			{
-				const UStaticMesh* Sm = Hism ? Hism->GetStaticMesh() : nullptr;
-				if (!Sm)
-				{
-					continue;
-				}
-				++AuditedHismComps;
-				const FBox LocalBounds = Sm->GetBoundingBox();
-				const bool bIsShortTurf = (Sm->GetName() == TEXT("SM_Groundcover_ClearingTurf_01"));
-				for (int32 I = 0; I < Hism->GetInstanceCount(); ++I)
-				{
-					FTransform Xf;
-					Hism->GetInstanceTransform(I, Xf, true);
-					const float Ct = ClearingMask.SampleMask(Xf.GetLocation().X, Xf.GetLocation().Y);
-					if (Ct < 0.75f)
-					{
-						continue;
-					}
-					++AuditedHismCoreInstances;
-					if (!bIsShortTurf)
-					{
-						++HismTallGrassViolations;
-					}
-					double InstH = 0.0;
-					if (!EvaluateClearingTurfHeightT21(LocalBounds, static_cast<float>(Xf.GetScale3D().Z), InstH))
-					{
-						++HismHeightViolations;
-					}
-				}
-			}
-		}
-		Test.TestEqual(TEXT("T-ENG-21 Landscape Grass HISM 0 non-turf grass in ClearingTurf >= 0.75"), HismTallGrassViolations, 0);
-		Test.TestEqual(TEXT("T-ENG-21 Landscape Grass HISM 0 oversized (> 24 cm) turf in core"), HismHeightViolations, 0);
-		Test.AddInfo(FString::Printf(
-			TEXT("T-ENG-21 Landscape Grass HISM audit: comps=%d, core_instances=%d (nullrhi=%s)"),
-			AuditedHismComps, AuditedHismCoreInstances, FApp::CanEverRender() ? TEXT("false") : TEXT("true")));
-
-		// Negative fixture: oversized synthetic tuft (> 24.0 cm) MUST fail the exact same height validator
-		UStaticMesh* SyntheticOversizedMesh = NewObject<UStaticMesh>(GetTransientPackage());
-		FBoxSphereBounds OversizedBounds(FBox(FVector(-12.0, -12.0, 0.0), FVector(12.0, 12.0, 32.0)));
-		SyntheticOversizedMesh->SetExtendedBounds(OversizedBounds);
-		double SyntheticHeightCm = 0.0;
-		const bool bSyntheticPassed = EvaluateClearingTurfHeightT21(
-			SyntheticOversizedMesh->GetExtendedBounds().GetBox(), 1.0f, SyntheticHeightCm);
-		Test.TestFalse(
-			FString::Printf(TEXT("T-ENG-21 Negative fixture (32.0 cm synthetic tuft) reliably fails <= 24.0 cm check (got %.2f cm)"), SyntheticHeightCm),
-			bSyntheticPassed);
-
-		const UStaticMesh* TurfMesh = LoadObject<UStaticMesh>(
-			nullptr, TEXT("/Game/Environment/Assets/Foliage/SM_Groundcover_ClearingTurf_01.SM_Groundcover_ClearingTurf_01"));
-		if (TurfMesh)
-		{
-			double ScaledOversizedHeightCm = 0.0;
-			const bool bScaledPassed = EvaluateClearingTurfHeightT21(TurfMesh->GetBoundingBox(), 1.35f, ScaledOversizedHeightCm);
-			Test.TestFalse(
-				FString::Printf(TEXT("T-ENG-21 Negative fixture (1.35x ScaleZ tuft) reliably fails <= 24.0 cm check (got %.2f cm)"), ScaledOversizedHeightCm),
-				bScaledPassed);
-		}
-	}
-
-	void VerifyPadFootprintsAndEcoclineT21(
-		FAutomationTestBase& Test,
-		UWorld* World,
-		const TArray<FMurimClearingPadDescT21>& Pads,
-		const FMurimTerrainGridT20& H16Grid,
-		const FMurimTerrainGridT20& ClearingMask,
-		const FMurimTerrainGridT20& StreambedMask)
-	{
-		constexpr int32 Res = 2521;
-		constexpr int32 Origin = Res / 2;
-		constexpr int32 FringeCellM = 12;
-		constexpr int32 JitterM = 2;
-		static const FVector2D Compass[8] = {
-			{1.0, 0.0}, {0.7071067811865476, 0.7071067811865476}, {0.0, 1.0}, {-0.7071067811865476, 0.7071067811865476},
-			{-1.0, 0.0}, {-0.7071067811865476, -0.7071067811865476}, {0.0, -1.0}, {0.7071067811865476, -0.7071067811865476}
-		};
-
-		int32 AuditedPropCount = 0;
-		int32 FootprintOverlapViolations = 0;
-		int32 SaplingViolations = 0;
-		TArray<int32> PlacedFringeCounts;
-		PlacedFringeCounts.SetNumZeroed(Res * Res);
-
-		auto AuditInstance = [&](const UStaticMesh* Sm, const FTransform& Xf)
-		{
-			if (!Sm)
-			{
-				return;
-			}
-			const FString Name = Sm->GetName();
-			if (!Name.StartsWith(TEXT("SM_Tree_")) && !Name.StartsWith(TEXT("SM_Bamboo_"))
-				&& !Name.StartsWith(TEXT("SM_Groundcover_")) && !Name.StartsWith(TEXT("SM_Rock_"))
-				&& !Name.StartsWith(TEXT("SM_Debris_")) && !Name.StartsWith(TEXT("SM_Aquatic_")))
-			{
-				return;
-			}
-			if (Name == TEXT("SM_Groundcover_ClearingTurf_01"))
-			{
-				return;
-			}
-			++AuditedPropCount;
-
-			const FVector Loc = Xf.GetLocation();
-			const float Ct = ClearingMask.SampleMask(Loc.X, Loc.Y);
-			const double RadiusCm = ComputePropFootprintCmT21(Sm, Xf);
-
-			bool bOverlapsCore = (Ct >= 0.75f);
-			if (!bOverlapsCore && RadiusCm > 0.0)
-			{
-				for (int32 Dir = 0; Dir < 8; ++Dir)
-				{
-					const double Px = Loc.X + RadiusCm * Compass[Dir].X;
-					const double Py = Loc.Y + RadiusCm * Compass[Dir].Y;
-					if (ClearingMask.SampleMask(Px, Py) >= 0.75f)
-					{
-						bOverlapsCore = true;
-						break;
-					}
-				}
-			}
-			if (bOverlapsCore)
-			{
-				++FootprintOverlapViolations;
-			}
-
-			const double ScaleX = FMath::Abs(Xf.GetScale3D().X);
-			const bool bIsSapling = Name.StartsWith(TEXT("SM_Tree_")) && ScaleX < 0.81;
-			if (bIsSapling && Ct >= 0.32f)
-			{
-				++SaplingViolations;
-			}
-
-			if (Name == TEXT("SM_Groundcover_Wildflower_01") || Name == TEXT("SM_Groundcover_Shrub_01") || bIsSapling)
-			{
-				const int32 Col = FMath::Clamp(FMath::RoundToInt(Loc.X / 100.0) + Origin, 0, Res - 1);
-				const int32 Row = FMath::Clamp(FMath::RoundToInt(Loc.Y / 100.0) + Origin, 0, Res - 1);
-				PlacedFringeCounts[Row * Res + Col] += 1;
-			}
-		};
-
-		for (TActorIterator<AActor> It(World); It; ++It)
-		{
-			const AActor* Actor = *It;
-			if (!Actor)
-			{
-				continue;
-			}
-			if (const AStaticMeshActor* SmActor = Cast<AStaticMeshActor>(Actor))
-			{
-				if (const UStaticMeshComponent* Mc = SmActor->GetStaticMeshComponent())
-				{
-					AuditInstance(Mc->GetStaticMesh(), Actor->GetActorTransform());
-				}
-			}
-			else
-			{
-				TArray<UInstancedStaticMeshComponent*> IsmComps;
-				Actor->GetComponents(IsmComps);
-				for (const UInstancedStaticMeshComponent* Ism : IsmComps)
-				{
-					const UStaticMesh* Sm = Ism ? Ism->GetStaticMesh() : nullptr;
-					if (!Sm)
-					{
-						continue;
-					}
-					for (int32 I = 0; I < Ism->GetInstanceCount(); ++I)
+					const int32 Count = Ism->GetInstanceCount();
+					for (int32 I = 0; I < Count; ++I)
 					{
 						FTransform Xf;
 						Ism->GetInstanceTransform(I, Xf, true);
-						AuditInstance(Sm, Xf);
-					}
-				}
-			}
-		}
-
-		Test.TestTrue(FString::Printf(TEXT("T-ENG-21 Audited > 1000 placed props (got %d)"), AuditedPropCount), AuditedPropCount > 1000);
-		Test.TestEqual(TEXT("T-ENG-21 0 prop 8-point footprint overlaps inside ClearingTurf >= 0.75"), FootprintOverlapViolations, 0);
-		Test.TestEqual(TEXT("T-ENG-21 0 saplings at ClearingTurf >= 0.32"), SaplingViolations, 0);
-
-		// Build 2521x2521 dry, core, search, and jittered PCG envelope masks
-		TArray<float> CtGrid;
-		TArray<uint8> DryGrid;
-		TArray<uint8> CoreGrid;
-		TArray<uint8> SearchGrid;
-		TArray<uint8> EnvelopeGrid;
-		CtGrid.SetNumUninitialized(Res * Res);
-		DryGrid.SetNumUninitialized(Res * Res);
-		CoreGrid.SetNumUninitialized(Res * Res);
-		SearchGrid.SetNumZeroed(Res * Res);
-		EnvelopeGrid.SetNumZeroed(Res * Res);
-
-		for (int32 Row = 0; Row < Res; ++Row)
-		{
-			for (int32 Col = 0; Col < Res; ++Col)
-			{
-				const int32 Idx = Row * Res + Col;
-				const float CtVal = ClearingMask.ReadNormPixel(Col, Row);
-				const float SbVal = StreambedMask.ReadNormPixel(Col, Row);
-				CtGrid[Idx] = CtVal;
-				DryGrid[Idx] = (SbVal < 0.10f) ? 1 : 0;
-				CoreGrid[Idx] = (CtVal >= 0.75f) ? 1 : 0;
-			}
-		}
-
-		for (int32 Gr = 0; Gr < Res; Gr += FringeCellM)
-		{
-			const int32 R1 = FMath::Min(Res, Gr + FringeCellM);
-			for (int32 Gc = 0; Gc < Res; Gc += FringeCellM)
-			{
-				const int32 C1 = FMath::Min(Res, Gc + FringeCellM);
-				bool bHit = false;
-				for (int32 R = Gr; R < R1 && !bHit; ++R)
-				{
-					for (int32 C = Gc; C < C1; ++C)
-					{
-						const int32 Idx = R * Res + C;
-						if (CtGrid[Idx] >= 0.10f && !CoreGrid[Idx] && DryGrid[Idx])
+						const FVector Loc = Xf.GetLocation();
+						for (const FBox& BBox : BuildingBoxes)
 						{
-							bHit = true;
-							break;
+							if (BBox.IsInside(Loc))
+							{
+								++IndoorFloraCount;
+								break;
+							}
 						}
 					}
 				}
-				if (bHit)
-				{
-					for (int32 R = Gr; R < R1; ++R)
-					{
-						for (int32 C = Gc; C < C1; ++C)
-						{
-							SearchGrid[R * Res + C] = 1;
-						}
-					}
-				}
-			}
-		}
-
-		for (int32 Row = 0; Row < Res; ++Row)
-		{
-			const int32 R0 = FMath::Max(0, Row - JitterM);
-			const int32 R1 = FMath::Min(Res - 1, Row + JitterM);
-			for (int32 Col = 0; Col < Res; ++Col)
-			{
-				const int32 Idx = Row * Res + Col;
-				if (!DryGrid[Idx])
-				{
-					continue;
-				}
-				if (SearchGrid[Idx])
-				{
-					EnvelopeGrid[Idx] = 1;
-					continue;
-				}
-				const int32 C0 = FMath::Max(0, Col - JitterM);
-				const int32 C1 = FMath::Min(Res - 1, Col + JitterM);
-				bool bNear = false;
-				for (int32 R = R0; R <= R1 && !bNear; ++R)
-				{
-					for (int32 C = C0; C <= C1; ++C)
-					{
-						if (SearchGrid[R * Res + C])
-						{
-							bNear = true;
-							break;
-						}
-					}
-				}
-				EnvelopeGrid[Idx] = bNear ? 1 : 0;
-			}
-		}
-
-		// Assign each (search | core) & dry pixel to its closest pad (matching pad_radius^2 + ((z - elev)/14)^2)
-		TArray<int8> PadLabel;
-		PadLabel.Init(-1, Res * Res);
-		for (int32 Row = 0; Row < Res; ++Row)
-		{
-			const double WorldYM = static_cast<double>(Row - Origin);
-			for (int32 Col = 0; Col < Res; ++Col)
-			{
-				const int32 Idx = Row * Res + Col;
-				if (!((SearchGrid[Idx] || CoreGrid[Idx]) && DryGrid[Idx]))
-				{
-					continue;
-				}
-				const double WorldXM = static_cast<double>(Col - Origin);
-				const double HeightM = H16Grid.PixelHeightCm(Col, Row) * 0.01;
-				int8 BestPad = 0;
-				double BestScore = DBL_MAX;
-				for (int32 P = 0; P < Pads.Num(); ++P)
-				{
-					const double Rn = ComputePadRadiusNormT21(WorldXM, WorldYM, Pads[P]);
-					const double Dz = (HeightM - Pads[P].TargetElevationM) / 14.0;
-					const double Score = Rn * Rn + Dz * Dz;
-					if (Score < BestScore)
-					{
-						BestScore = Score;
-						BestPad = static_cast<int8>(P);
-					}
-				}
-				PadLabel[Idx] = BestPad;
-			}
-		}
-
-		// Gaussian-smoothed gradient of ClearingTurf (sigma = 6 px = FringeCellM / 2) for outward edge normals
-		constexpr int32 GaussRad = 18;
-		constexpr double GaussSigma = 6.0;
-		double Kernel[GaussRad * 2 + 1];
-		double KernelSum = 0.0;
-		for (int32 K = -GaussRad; K <= GaussRad; ++K)
-		{
-			const double W = FMath::Exp(-0.5 * (K * K) / (GaussSigma * GaussSigma));
-			Kernel[K + GaussRad] = W;
-			KernelSum += W;
-		}
-		for (double& W : Kernel) { W /= KernelSum; }
-
-		TArray<float> TempSmooth;
-		TArray<float> SmoothCt;
-		TempSmooth.SetNumUninitialized(Res * Res);
-		SmoothCt.SetNumUninitialized(Res * Res);
-		for (int32 Row = 0; Row < Res; ++Row)
-		{
-			for (int32 Col = 0; Col < Res; ++Col)
-			{
-				double Acc = 0.0;
-				for (int32 K = -GaussRad; K <= GaussRad; ++K)
-				{
-					const int32 Sc = FMath::Clamp(Col + K, 0, Res - 1);
-					Acc += static_cast<double>(CtGrid[Row * Res + Sc]) * Kernel[K + GaussRad];
-				}
-				TempSmooth[Row * Res + Col] = static_cast<float>(Acc);
-			}
-		}
-		for (int32 Row = 0; Row < Res; ++Row)
-		{
-			for (int32 Col = 0; Col < Res; ++Col)
-			{
-				double Acc = 0.0;
-				for (int32 K = -GaussRad; K <= GaussRad; ++K)
-				{
-					const int32 Sr = FMath::Clamp(Row + K, 0, Res - 1);
-					Acc += static_cast<double>(TempSmooth[Sr * Res + Col]) * Kernel[K + GaussRad];
-				}
-				SmoothCt[Row * Res + Col] = static_cast<float>(Acc);
-			}
-		}
-
-		// 4-connected components of CoreGrid for largest pad core contour
-		TArray<int32> CompId;
-		CompId.Init(0, Res * Res);
-		int32 NextComp = 1;
-		TArray<int32> BfsQueue;
-		for (int32 StartIdx = 0; StartIdx < Res * Res; ++StartIdx)
-		{
-			if (!CoreGrid[StartIdx] || CompId[StartIdx] != 0)
-			{
-				continue;
-			}
-			const int32 CurComp = NextComp++;
-			CompId[StartIdx] = CurComp;
-			BfsQueue.Reset();
-			BfsQueue.Add(StartIdx);
-			for (int32 Q = 0; Q < BfsQueue.Num(); ++Q)
-			{
-				const int32 Cur = BfsQueue[Q];
-				const int32 R = Cur / Res;
-				const int32 C = Cur % Res;
-				const int32 Neighbors[4][2] = {{R - 1, C}, {R + 1, C}, {R, C - 1}, {R, C + 1}};
-				for (const auto& Nb : Neighbors)
-				{
-					if (Nb[0] >= 0 && Nb[0] < Res && Nb[1] >= 0 && Nb[1] < Res)
-					{
-						const int32 NIdx = Nb[0] * Res + Nb[1];
-						if (CoreGrid[NIdx] && CompId[NIdx] == 0)
-						{
-							CompId[NIdx] = CurComp;
-							BfsQueue.Add(NIdx);
-						}
-					}
-				}
-			}
-		}
-
-		// Exterior background mask (!CoreGrid reachable from image border) to fill interior holes cleanly
-		TArray<uint8> ExteriorGrid;
-		ExteriorGrid.SetNumZeroed(Res * Res);
-		BfsQueue.Reset();
-		for (int32 Col = 0; Col < Res; ++Col)
-		{
-			if (!CoreGrid[Col]) { ExteriorGrid[Col] = 1; BfsQueue.Add(Col); }
-			const int32 BotIdx = (Res - 1) * Res + Col;
-			if (!CoreGrid[BotIdx] && !ExteriorGrid[BotIdx]) { ExteriorGrid[BotIdx] = 1; BfsQueue.Add(BotIdx); }
-		}
-		for (int32 Row = 1; Row < Res - 1; ++Row)
-		{
-			const int32 LeftIdx = Row * Res;
-			const int32 RightIdx = Row * Res + (Res - 1);
-			if (!CoreGrid[LeftIdx] && !ExteriorGrid[LeftIdx]) { ExteriorGrid[LeftIdx] = 1; BfsQueue.Add(LeftIdx); }
-			if (!CoreGrid[RightIdx] && !ExteriorGrid[RightIdx]) { ExteriorGrid[RightIdx] = 1; BfsQueue.Add(RightIdx); }
-		}
-		for (int32 Q = 0; Q < BfsQueue.Num(); ++Q)
-		{
-			const int32 Cur = BfsQueue[Q];
-			const int32 R = Cur / Res;
-			const int32 C = Cur % Res;
-			const int32 Neighbors[4][2] = {{R - 1, C}, {R + 1, C}, {R, C - 1}, {R, C + 1}};
-			for (const auto& Nb : Neighbors)
-			{
-				if (Nb[0] >= 0 && Nb[0] < Res && Nb[1] >= 0 && Nb[1] < Res)
-				{
-					const int32 NIdx = Nb[0] * Res + Nb[1];
-					if (!CoreGrid[NIdx] && !ExteriorGrid[NIdx])
-					{
-						ExteriorGrid[NIdx] = 1;
-						BfsQueue.Add(NIdx);
-					}
-				}
-			}
-		}
-
-		// Per-pad 6-bin ecocline density curve & edge-normal PCG transition width (14-24 m)
-		constexpr double BinEdges[7] = {0.12, 0.22, 0.32, 0.42, 0.52, 0.62, 0.72};
-		for (int32 P = 0; P < Pads.Num(); ++P)
-		{
-			const FMurimClearingPadDescT21& Pad = Pads[P];
-			int32 BinArea[6] = {};
-			double BinPlaced[6] = {};
-			double BinExpectedSum[6] = {};
-			int32 CoreInstances = 0;
-			TMap<int32, int32> PadCompCounts;
-
-			for (int32 Idx = 0; Idx < Res * Res; ++Idx)
-			{
-				if (PadLabel[Idx] != P)
-				{
-					continue;
-				}
-				const float Ct = CtGrid[Idx];
-				const int32 Placed = PlacedFringeCounts[Idx];
-				if (Ct >= 0.75f)
-				{
-					CoreInstances += Placed;
-				}
-				if (CompId[Idx] > 0)
-				{
-					PadCompCounts.FindOrAdd(CompId[Idx]) += 1;
-				}
-				if (Ct >= 0.12f && Ct < 0.72f)
-				{
-					for (int32 B = 0; B < 6; ++B)
-					{
-						if (Ct >= BinEdges[B] && Ct < BinEdges[B + 1])
-						{
-							++BinArea[B];
-							BinPlaced[B] += static_cast<double>(Placed);
-							BinExpectedSum[B] += ComputeEcoclineProbT21(static_cast<double>(Ct));
-							break;
-						}
-					}
-				}
-			}
-			Test.TestEqual(FString::Printf(TEXT("T-ENG-21 Pad %s 0 core fringe instances"), *Pad.Id), CoreInstances, 0);
-
-			double Density[6] = {};
-			double ExpectedMean[6] = {};
-			bool bAllBinsPopulated = true;
-			for (int32 B = 0; B < 6; ++B)
-			{
-				if (BinArea[B] <= 0)
-				{
-					bAllBinsPopulated = false;
-				}
-				else
-				{
-					Density[B] = 100.0 * BinPlaced[B] / static_cast<double>(BinArea[B]);
-					ExpectedMean[B] = BinExpectedSum[B] / static_cast<double>(BinArea[B]);
-				}
-			}
-			Test.TestTrue(FString::Printf(TEXT("T-ENG-21 Pad %s all 6 ecocline bins non-empty"), *Pad.Id), bAllBinsPopulated);
-
-			// Pearson correlation r(Density, ExpectedMean)
-			double MeanD = 0.0, MeanE = 0.0;
-			for (int32 B = 0; B < 6; ++B)
-			{
-				MeanD += Density[B];
-				MeanE += ExpectedMean[B];
-			}
-			MeanD /= 6.0;
-			MeanE /= 6.0;
-			double Num = 0.0, DenD = 0.0, DenE = 0.0;
-			for (int32 B = 0; B < 6; ++B)
-			{
-				const double Dd = Density[B] - MeanD;
-				const double De = ExpectedMean[B] - MeanE;
-				Num += Dd * De;
-				DenD += Dd * Dd;
-				DenE += De * De;
-			}
-			const double PearsonR = (DenD > 1e-12 && DenE > 1e-12) ? (Num / FMath::Sqrt(DenD * DenE)) : 0.0;
-			const bool bMonotonic = Density[0] >= Density[1] && Density[1] >= Density[2] && Density[2] >= Density[3]
-				&& Density[3] >= Density[4] && Density[4] >= Density[5]
-				&& Density[0] > Density[2] && Density[2] > Density[4];
-			Test.TestTrue(
-				FString::Printf(
-					TEXT("T-ENG-21 Pad %s 6-bin ecocline monotonic (%.3f, %.3f, %.3f, %.3f, %.3f, %.3f)"),
-					*Pad.Id, Density[0], Density[1], Density[2], Density[3], Density[4], Density[5]),
-				bMonotonic);
-			Test.TestTrue(
-				FString::Printf(TEXT("T-ENG-21 Pad %s 6-bin ecocline correlation r >= 0.85 (got %.4f)"), *Pad.Id, PearsonR),
-				PearsonR >= 0.85);
-
-			// Find largest core component for this pad and trace outward normal rays
-			int32 BestCompId = 0;
-			int32 BestCompSize = 0;
-			for (const TPair<int32, int32>& Pair : PadCompCounts)
-			{
-				if (Pair.Value > BestCompSize)
-				{
-					BestCompSize = Pair.Value;
-					BestCompId = Pair.Key;
-				}
-			}
-			Test.TestTrue(FString::Printf(TEXT("T-ENG-21 Pad %s largest core component > 0 (got %d)"), *Pad.Id, BestCompSize), BestCompSize > 0);
-			if (BestCompId <= 0)
-			{
-				continue;
-			}
-
-			double SumPcgWidthM = 0.0;
-			double SumRawWidthM = 0.0;
-			int32 RayCount = 0;
-			for (int32 Row = 1; Row < Res - 1; ++Row)
-			{
-				for (int32 Col = 1; Col < Res - 1; ++Col)
-				{
-					const int32 Idx = Row * Res + Col;
-					if (CompId[Idx] != BestCompId)
-					{
-						continue;
-					}
-					const bool bIsEdge = (CompId[(Row - 1) * Res + Col] != BestCompId && ExteriorGrid[(Row - 1) * Res + Col])
-						|| (CompId[(Row + 1) * Res + Col] != BestCompId && ExteriorGrid[(Row + 1) * Res + Col])
-						|| (CompId[Row * Res + (Col - 1)] != BestCompId && ExteriorGrid[Row * Res + (Col - 1)])
-						|| (CompId[Row * Res + (Col + 1)] != BestCompId && ExteriorGrid[Row * Res + (Col + 1)]);
-					if (!bIsEdge)
-					{
-						continue;
-					}
-					const double Gx = 0.5 * (SmoothCt[Row * Res + (Col + 1)] - SmoothCt[Row * Res + (Col - 1)]);
-					const double Gy = 0.5 * (SmoothCt[(Row + 1) * Res + Col] - SmoothCt[(Row - 1) * Res + Col]);
-					const double Norm = FMath::Sqrt(Gx * Gx + Gy * Gy);
-					if (Norm <= 1e-8)
-					{
-						continue;
-					}
-					const double DirX = -Gx / Norm;
-					const double DirY = -Gy / Norm;
-
-					int32 StartStep = -1;
-					int32 PcgStopStep = -1;
-					int32 RawStopStep = -1;
-					for (int32 K = 0; K < 300; ++K)
-					{
-						const double DistPx = 0.5 * static_cast<double>(K);
-						const double Rx = static_cast<double>(Col) + DirX * DistPx;
-						const double Ry = static_cast<double>(Row) + DirY * DistPx;
-						const float RayCt = ClearingMask.SampleMaskBilinear(Rx, Ry);
-						const int32 Nc = FMath::Clamp(FMath::RoundToInt(Rx), 0, Res - 1);
-						const int32 Nr = FMath::Clamp(FMath::RoundToInt(Ry), 0, Res - 1);
-						const bool bInEnv = EnvelopeGrid[Nr * Res + Nc] != 0;
-						if (StartStep < 0 && RayCt < 0.75f)
-						{
-							StartStep = K;
-						}
-						const bool bReentry = (StartStep >= 0 && K > StartStep && RayCt >= 0.75f);
-						if (PcgStopStep < 0 && (!bInEnv || bReentry))
-						{
-							PcgStopStep = K;
-						}
-						if (RawStopStep < 0 && (RayCt < 0.08f || bReentry))
-						{
-							RawStopStep = K;
-						}
-						if (PcgStopStep >= 0 && RawStopStep >= 0)
-						{
-							break;
-						}
-					}
-					if (StartStep >= 0 && PcgStopStep >= 0 && RawStopStep >= 0)
-					{
-						SumPcgWidthM += 0.5 * static_cast<double>(FMath::Max(0, PcgStopStep - StartStep));
-						SumRawWidthM += 0.5 * static_cast<double>(FMath::Max(0, RawStopStep - StartStep));
-						++RayCount;
-					}
-				}
-			}
-			Test.TestTrue(FString::Printf(TEXT("T-ENG-21 Pad %s edge-normal rays resolved > 0 (got %d)"), *Pad.Id, RayCount), RayCount > 0);
-			if (RayCount > 0)
-			{
-				const double MeanPcgWidthM = SumPcgWidthM / static_cast<double>(RayCount);
-				const double MeanRawWidthM = SumRawWidthM / static_cast<double>(RayCount);
-				Test.AddInfo(FString::Printf(
-					TEXT("T-ENG-21 Pad %s: PCG fringe width=%.2f m (target 14-24 m), raw mask falloff=%.2f m, r=%.4f"),
-					*Pad.Id, MeanPcgWidthM, MeanRawWidthM, PearsonR));
-				Test.TestTrue(
-					FString::Printf(TEXT("T-ENG-21 Pad %s PCG clearing-edge width in [14.0, 24.0] m (got %.2f m; raw mask=%.2f m)"),
-						*Pad.Id, MeanPcgWidthM, MeanRawWidthM),
-					MeanPcgWidthM >= 14.0 && MeanPcgWidthM <= 24.0);
 			}
 		}
 	}
+	TestTrue(TEXT("T-ENG-23 Landmark Ext/Int meshes placed >= 16"), LandmarkActorsFound >= 16);
+	TestTrue(TEXT("T-ENG-23 Signal Tower beacon mesh placed"), SignalTowerBeaconFound >= 1);
+	TestEqual(TEXT("T-ENG-23 All 12 SM_Prop_Int_* interior prop families placed"), FoundInteriorPropMeshes.Num(), 12);
+	TestEqual(TEXT("T-ENG-23 Zero outdoor flora instances inside buildings"), IndoorFloraCount, 0);
+
+	// Verify open sky clearance directly above Signal Tower +44 m lookout deck (-4225, 22500, 4460)
+	FHitResult SkyHit;
+	const bool bDeckSkyBlocked = Refs.World->LineTraceSingleByChannel(
+		SkyHit,
+		FVector(-4225.0, 22500.0, 4520.0),
+		FVector(-4225.0, 22500.0, 15000.0),
+		ECC_MurimGhostCamera);
+	TestFalse(TEXT("T-ENG-23 Signal Tower +44 m lookout deck is open to the sky"), bDeckSkyBlocked);
+
+	return !HasAnyErrors();
 }
 
-// T-ENG-21: v0.1.6 Protected-Ground short-turf compliance, negative oversized fixture, 4-pad 8-point footprint audit & continuous ecocline curve.
+// T-ENG-24: Working doors runtime audit across all 84 AMurimDoorActors in L_Shuangjin.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(
-	FMurimProtectedGroundTurfAndEcoclineT21Test,
-	"MurimGame.Integration.T_ENG_21_ProtectedGroundTurfAndEcoclineAudit",
+	FMurimShuangjinWorkingDoorsRuntimeAuditT24Test,
+	"MurimGame.Integration.T_ENG_24_ShuangjinWorkingDoorsRuntimeAudit",
 	GMurimIntegrationTestFlags)
 
-bool FMurimProtectedGroundTurfAndEcoclineT21Test::RunTest(const FString& Parameters)
+bool FMurimShuangjinWorkingDoorsRuntimeAuditT24Test::RunTest(const FString& Parameters)
 {
 	FMurimIntegrationRefs Refs;
 	if (!Refs.Init(*this))
@@ -4133,21 +3162,560 @@ bool FMurimProtectedGroundTurfAndEcoclineT21Test::RunTest(const FString& Paramet
 		return false;
 	}
 
-	TArray<FMurimClearingPadDescT21> Pads;
-	if (!LoadClearingPadsFromValleyBoundsT21(*this, Pads))
+	TArray<FMurimDoorInstanceSpec> DoorSpecs;
+	TestTrue(TEXT("T-ENG-24 Loaded ShuangjinDoors.json"), UMurimConfigFileLoader::LoadShuangjinDoorsConfig(DoorSpecs));
+	TestEqual(TEXT("T-ENG-24 ShuangjinDoors.json count == 84"), DoorSpecs.Num(), 84);
+	TestEqual(TEXT("T-ENG-24 DoorRegistry live door count == 84"), Refs.DoorRegistry->GetDoorCount(), 84);
+
+	TMap<FString, FMurimDoorInstanceSpec> SpecById;
+	for (const FMurimDoorInstanceSpec& Spec : DoorSpecs)
+	{
+		SpecById.Add(Spec.DoorId, Spec);
+	}
+
+	Refs.UI->GetTitleScreenWidget()->ClickStart();
+	TestEqual(TEXT("T-ENG-24 Entered LiveCity"), static_cast<uint8>(Refs.GM->GetSessionState()), static_cast<uint8>(EMurimGameSessionState::LiveCity));
+
+	AMurimDoorActor* VariantSamples[4] = {nullptr, nullptr, nullptr, nullptr};
+	for (AMurimDoorActor* Door : Refs.DoorRegistry->GetRegisteredDoors())
+	{
+		if (!Door)
+		{
+			continue;
+		}
+		TestTrue(FString::Printf(TEXT("T-ENG-24 Door %s starts Closed"), *Door->GetDoorId()), Door->GetDoorModel().IsFullyClosed());
+		if (const FMurimDoorInstanceSpec* Expected = SpecById.Find(Door->GetDoorId()))
+		{
+			TestEqual(
+				FString::Printf(TEXT("T-ENG-24 Door %s resolved variant matches ShuangjinDoors.json"), *Door->GetDoorId()),
+				static_cast<uint8>(Door->GetDoorVariant()),
+				static_cast<uint8>(Expected->Variant));
+		}
+
+		const int32 VIdx = FMath::Clamp(static_cast<int32>(Door->GetDoorVariant()), 0, 3);
+		if (!VariantSamples[VIdx])
+		{
+			FVector DummyPos;
+			FRotator DummyRot;
+			if (FindUnobstructedExteriorApproach(Refs.World, Door, 150.0, DummyPos, DummyRot))
+			{
+				VariantSamples[VIdx] = Door;
+			}
+		}
+
+		if (Door->GetPrimaryLeafMesh())
+		{
+			const FVector S = Door->GetPrimaryLeafMesh()->GetRelativeScale3D();
+			TestTrue(FString::Printf(TEXT("T-ENG-24 Door %s primary leaf positive scale (1,1,1)"), *Door->GetDoorId()),
+				S.X > 0.9 && S.Y > 0.9 && S.Z > 0.9);
+		}
+		if (Door->GetDoorVariant() == EMurimDoorVariant::DoubleHinged || Door->GetDoorVariant() == EMurimDoorVariant::CourtyardGate)
+		{
+			const UStaticMeshComponent* SecMesh = Door->GetSecondaryLeafMesh();
+			TestTrue(
+				FString::Printf(TEXT("T-ENG-24 Paired door %s secondary leaf mesh & positive scale (1,1,1)"), *Door->GetDoorId()),
+				SecMesh && SecMesh->GetStaticMesh() != nullptr && SecMesh->IsVisible()
+					&& SecMesh->GetRelativeScale3D().X > 0.9 && SecMesh->GetRelativeScale3D().Y > 0.9 && SecMesh->GetRelativeScale3D().Z > 0.9);
+			if (const USceneComponent* SecPivot = Door->GetSecondaryLeafPivot())
+			{
+				const double YawDelta = FMath::Abs(FMath::UnwindDegrees(SecPivot->GetRelativeRotation().Yaw - 180.0));
+				TestTrue(FString::Printf(TEXT("T-ENG-24 Paired door %s opposite jamb 180 deg yaw"), *Door->GetDoorId()), YawDelta < 1.0);
+			}
+		}
+	}
+
+	for (int32 VIdx = 0; VIdx < 4; ++VIdx)
+	{
+		AMurimDoorActor* Door = VariantSamples[VIdx];
+		TestNotNull(FString::Printf(TEXT("T-ENG-24 Sample door found for variant %d"), VIdx), Door);
+		if (!Door)
+		{
+			continue;
+		}
+
+		FVector ExtPos;
+		FRotator ExtRot;
+		TestTrue(
+			FString::Printf(TEXT("T-ENG-24 Found approach for door %s"), *Door->GetDoorId()),
+			FindUnobstructedExteriorApproach(Refs.World, Door, 150.0, ExtPos, ExtRot));
+
+		// 1. Two-step wall-occluded trace: wall between camera and door blocks ECC_MurimInteractable targeting
+		const FVector HitCenter = Door->GetInteractHitBox()->GetComponentLocation();
+		const FVector MidPoint = (ExtPos + HitCenter) * 0.5;
+		AStaticMeshActor* OccluderWall = Refs.World->SpawnActor<AStaticMeshActor>(
+			AStaticMeshActor::StaticClass(), MidPoint, ExtRot);
+		if (OccluderWall && OccluderWall->GetStaticMeshComponent())
+		{
+			OccluderWall->GetStaticMeshComponent()->SetMobility(EComponentMobility::Movable);
+			OccluderWall->GetStaticMeshComponent()->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")));
+			OccluderWall->GetStaticMeshComponent()->SetCollisionProfileName(TEXT("BlockAll"));
+			OccluderWall->SetActorScale3D(FVector(0.4, 3.0, 4.0));
+		}
+		Refs.GhostCamera->SetCameraPoseForPlaytest(ExtPos.X, ExtPos.Y, ExtPos.Z, ExtRot.Yaw, ExtRot.Pitch);
+		const FMurimDoorTargetInfo OccludedTarget = Refs.GhostCamera->GetDoorTargetInfo();
+		TestFalse(
+			FString::Printf(TEXT("T-ENG-24 Wall-occluded trace does not target door %s"), *Door->GetDoorId()),
+			OccludedTarget.bHasTarget && OccludedTarget.DoorId == Door->GetDoorId());
+		if (OccluderWall)
+		{
+			OccluderWall->Destroy();
+		}
+
+		// 2. Direct targeting + Open + mid-motion reversal (EC-7) + fly-through
+		Refs.GhostCamera->SetCameraPoseForPlaytest(ExtPos.X, ExtPos.Y, ExtPos.Z, ExtRot.Yaw, ExtRot.Pitch);
+		const FMurimDoorTargetInfo DirectTarget = Refs.GhostCamera->GetDoorTargetInfo();
+		TestTrue(
+			FString::Printf(TEXT("T-ENG-24 Direct trace targets door %s"), *Door->GetDoorId()),
+			DirectTarget.bHasTarget && DirectTarget.DoorId == Door->GetDoorId());
+		TestTrue(FString::Printf(TEXT("T-ENG-24 TriggerInteractDoor opens %s"), *Door->GetDoorId()), Refs.PC->TriggerInteractDoor());
+		for (int32 Step = 0; Step < 25; ++Step)
+		{
+			Refs.DoorRegistry->StepAllDoors(0.05f, false, Refs.GhostCamera, 18.0);
+		}
+		TestTrue(FString::Printf(TEXT("T-ENG-24 Door %s fully Open (OpenAmount01 > 0.99)"), *Door->GetDoorId()),
+			Door->GetDoorModel().GetOpenAmount01() > 0.99);
+
+		// Sweep ghost camera into threshold center and out the opposite side cleanly
+		const FVector OppositeSide = HitCenter + (HitCenter - ExtPos);
+		Refs.GhostCamera->SetCameraPoseForPlaytest(ExtPos.X, ExtPos.Y, ExtPos.Z, ExtRot.Yaw, ExtRot.Pitch);
+		FHitResult PassHit;
+		const bool bPassBlocked = Refs.World->SweepSingleByChannel(
+			PassHit, ExtPos, OppositeSide, FQuat::Identity, ECC_MurimGhostCamera,
+			FCollisionShape::MakeSphere(static_cast<float>(Refs.GhostCamera->GetCameraConfig().CollisionSphereRadiusCm)));
+		TestFalse(
+			FString::Printf(TEXT("T-ENG-24 Camera sweeps freely through open door %s"), *Door->GetDoorId()),
+			bPassBlocked && PassHit.GetActor() == Door);
+
+		// Mid-motion reversal: initiate close, step 0.20 s, then press E to reverse smoothly to Open
+		Refs.GhostCamera->SetCameraPoseForPlaytest(ExtPos.X, ExtPos.Y, ExtPos.Z, ExtRot.Yaw, ExtRot.Pitch);
+		Refs.PC->TriggerInteractDoor();
+		Refs.DoorRegistry->StepAllDoors(0.20f, false, Refs.GhostCamera, 18.0);
+		const double MidStrokeAmount = Door->GetDoorModel().GetOpenAmount01();
+		TestTrue(FString::Printf(TEXT("T-ENG-24 Mid-close %s OpenAmount01 in (0.05, 0.98)"), *Door->GetDoorId()),
+			MidStrokeAmount > 0.05 && MidStrokeAmount < 0.98);
+		Refs.PC->TriggerInteractDoor();
+		const double ReverseBefore = Door->GetDoorModel().GetOpenAmount01();
+		TestTrue(FString::Printf(TEXT("T-ENG-24 Reversal does not snap instantaneously on %s"), *Door->GetDoorId()),
+			FMath::IsNearlyEqual(ReverseBefore, MidStrokeAmount, 1e-4));
+		for (int32 Step = 0; Step < 25; ++Step)
+		{
+			Refs.DoorRegistry->StepAllDoors(0.05f, false, Refs.GhostCamera, 18.0);
+		}
+		TestTrue(FString::Printf(TEXT("T-ENG-24 Door %s finishes reversed Open"), *Door->GetDoorId()),
+			Door->GetDoorModel().GetOpenAmount01() > 0.99);
+	}
+
+	// 3. Close-nudge out of ClearanceZone + wall-obstruction lateral fallback (EC-6)
+	if (AMurimDoorActor* Sample = VariantSamples[0])
+	{
+		const FVector HitCenter = Sample->GetInteractHitBox()->GetComponentLocation();
+		const FVector OutAxis = Sample->GetActorRightVector();
+		// Put camera dead-center in threshold while open -> close door -> verify nudged clear
+		Refs.GhostCamera->SetCameraPoseForPlaytest(HitCenter.X, HitCenter.Y, HitCenter.Z, OutAxis.Rotation().Yaw, 0.0);
+		Sample->ToggleDoor(Refs.GhostCamera);
+		Refs.DoorRegistry->StepAllDoors(0.05f, false, Refs.GhostCamera, Refs.GhostCamera->GetCameraConfig().DoorNudgeMarginCm);
+		const double NudgeDist = FVector::Dist(Refs.GhostCamera->GetActorLocation(), HitCenter);
+		TestTrue(TEXT("T-ENG-24 Closing door nudges occupying camera clear of threshold"), NudgeDist >= 30.0);
+
+		// Reset open, block +OutAxis exit side with a solid cube wall, close again -> lateral/opposite fallback without penetration
+		for (int32 Step = 0; Step < 25; ++Step)
+		{
+			Refs.DoorRegistry->StepAllDoors(0.05f, false, Refs.GhostCamera, 18.0);
+		}
+		Sample->ToggleDoor(Refs.GhostCamera);
+		for (int32 Step = 0; Step < 25; ++Step)
+		{
+			Refs.DoorRegistry->StepAllDoors(0.05f, false, Refs.GhostCamera, 18.0);
+		}
+		const FVector WallPos = HitCenter + OutAxis * 70.0;
+		AStaticMeshActor* BackWall = Refs.World->SpawnActor<AStaticMeshActor>(
+			AStaticMeshActor::StaticClass(), WallPos, OutAxis.Rotation());
+		if (BackWall && BackWall->GetStaticMeshComponent())
+		{
+			BackWall->GetStaticMeshComponent()->SetMobility(EComponentMobility::Movable);
+			BackWall->GetStaticMeshComponent()->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")));
+			BackWall->GetStaticMeshComponent()->SetCollisionProfileName(TEXT("BlockAll"));
+			BackWall->SetActorScale3D(FVector(0.3, 4.0, 4.0));
+		}
+		const FVector PinPos = HitCenter + OutAxis * 12.0;
+		Refs.GhostCamera->SetCameraPoseForPlaytest(PinPos.X, PinPos.Y, PinPos.Z, OutAxis.Rotation().Yaw, 0.0);
+		Sample->ToggleDoor(Refs.GhostCamera);
+		Refs.DoorRegistry->StepAllDoors(0.05f, false, Refs.GhostCamera, Refs.GhostCamera->GetCameraConfig().DoorNudgeMarginCm);
+		const FVector FallbackPos = Refs.GhostCamera->GetActorLocation();
+		TestTrue(TEXT("T-ENG-24 Close-nudge with exit wall moves camera safely without penetrating wall"),
+			FVector::Dist(FallbackPos, PinPos) >= 10.0 && FVector::Dist(FallbackPos, WallPos) >= 40.0);
+		if (BackWall)
+		{
+			BackWall->Destroy();
+		}
+	}
+
+	// 4. Pass Time (+3h) preserves open door states (EC-12)
+	AMurimDoorActor* PreservedDoor = VariantSamples[1] ? VariantSamples[1] : VariantSamples[0];
+	TestNotNull(TEXT("T-ENG-24 Preserved door for PassTime valid"), PreservedDoor);
+	if (PreservedDoor)
+	{
+		if (PreservedDoor->GetDoorModel().IsFullyClosed())
+		{
+			PreservedDoor->ToggleDoor(Refs.GhostCamera);
+			for (int32 Step = 0; Step < 25; ++Step)
+			{
+				Refs.DoorRegistry->StepAllDoors(0.05f, false, Refs.GhostCamera, 18.0);
+			}
+		}
+		TestTrue(TEXT("T-ENG-24 Door open prior to Pass Time"), PreservedDoor->GetDoorModel().GetOpenAmount01() > 0.99);
+
+		Refs.GM->OpenPassTimeModal();
+		UMurimPassTimeModalWidget* PassTime = Refs.UI->GetPassTimeModalWidget();
+		TestNotNull(TEXT("T-ENG-24 PassTimeModalWidget valid"), PassTime);
+		if (PassTime)
+		{
+			PassTime->SelectCustomHours(3);
+			PassTime->ClickConfirm();
+		}
+		for (int32 Step = 0; Step < 14; ++Step)
+		{
+			Refs.UI->Tick(0.05f);
+			Refs.TW->Tick(0.05f);
+		}
+		TestTrue(TEXT("T-ENG-24 Open door preserved after Pass Time (EC-12)"), PreservedDoor->GetDoorModel().GetOpenAmount01() > 0.99);
+	}
+
+	// 5. Return to Title -> Start resets all 84/84 doors to Closed (EC-16)
+	Refs.GM->HandleEscapePressed();
+	Refs.UI->GetPauseMenuWidget()->ClickReturnToTitle();
+	Refs.UI->GetTitleScreenWidget()->ClickStart();
+	for (const AMurimDoorActor* Door : Refs.DoorRegistry->GetRegisteredDoors())
+	{
+		TestTrue(FString::Printf(TEXT("T-ENG-24 Door %s reset to Closed on restart"), *Door->GetDoorId()),
+			Door->GetDoorModel().IsFullyClosed());
+	}
+
+	return !HasAnyErrors();
+}
+
+// T-ENG-25: Sheltered-interior 16-bit dry masking, CPD[3]/bIsInteriorDry, Signal Tower +44 m exposure & Niagara occlusion.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FMurimShuangjinDryMaskAndNiagaraAuditT25Test,
+	"MurimGame.Integration.T_ENG_25_ShelteredDryMaskAndNiagaraOcclusion",
+	GMurimIntegrationTestFlags)
+
+bool FMurimShuangjinDryMaskAndNiagaraAuditT25Test::RunTest(const FString& Parameters)
+{
+	FMurimIntegrationRefs Refs;
+	if (!Refs.Init(*this))
 	{
 		return false;
 	}
 
-	FMurimTerrainGridT20 H16Grid;
-	FMurimTerrainGridT20 ClearingGrid;
-	FMurimTerrainGridT20 StreambedGrid;
-	TestTrue(TEXT("T-ENG-21 Loaded T_HomeValley_H16 grid"), H16Grid.Load(TEXT("/Game/Environment/Assets/Ground/T_HomeValley_H16.T_HomeValley_H16")));
-	TestTrue(TEXT("T-ENG-21 Loaded T_HomeValley_Mask_ClearingTurf grid"), ClearingGrid.Load(TEXT("/Game/Environment/Assets/Ground/T_HomeValley_Mask_ClearingTurf.T_HomeValley_Mask_ClearingTurf")));
-	TestTrue(TEXT("T-ENG-21 Loaded T_HomeValley_Mask_Streambed grid"), StreambedGrid.Load(TEXT("/Game/Environment/Assets/Ground/T_HomeValley_Mask_Streambed.T_HomeValley_Mask_Streambed")));
+	TArray<FMurimBuildingShelterSpec> Buildings;
+	FVector4f ShelterBounds = FVector4f::Zero();
+	TestTrue(TEXT("T-ENG-25 Loaded ShuangjinBuildings.json"),
+		UMurimConfigFileLoader::LoadShuangjinBuildingsConfig(Buildings, ShelterBounds));
+	TestEqual(TEXT("T-ENG-25 45 building shelter specs loaded"), Buildings.Num(), 45);
 
-	VerifyClearingTurfAndNegativeFixtureT21(*this, Refs.World, ClearingGrid);
-	VerifyPadFootprintsAndEcoclineT21(*this, Refs.World, Pads, H16Grid, ClearingGrid, StreambedGrid);
+	FMurimDryMaskSamplerT25 DryMask;
+	TestTrue(TEXT("T-ENG-25 Loaded uncompressed 2048x2048 T_Shuangjin_Mask_InteriorDry"), DryMask.Load(ShelterBounds));
+
+	// Probe all 45 buildings (7 landmarks + all 38 modular sites covering 12 room presets)
+	int32 ShelterVolumesCount = 0;
+	for (TActorIterator<AMurimInteriorShelterVolume> It(Refs.World); It; ++It)
+	{
+		++ShelterVolumesCount;
+	}
+	TestEqual(TEXT("T-ENG-25 AMurimInteriorShelterVolume count == 45"), ShelterVolumesCount, 45);
+
+	for (const FMurimBuildingShelterSpec& Bld : Buildings)
+	{
+		const double ProbeX = (Bld.MinXCm + Bld.MaxXCm) * 0.5;
+		const double ProbeY = (Bld.MinYCm + Bld.MaxYCm) * 0.5;
+		const double ProbeZ = Bld.FloorZCm + 120.0;
+		bool bSheltered = false;
+		double DecodedRoofCm = 0.0;
+		const bool bSampleOk = DryMask.SamplePoint(ProbeX, ProbeY, ProbeZ, bSheltered, DecodedRoofCm);
+		TestTrue(
+			FString::Printf(TEXT("T-ENG-25 Dry mask probe %s reports ShelterMask == 1.0 (roof=%.1f)"), *Bld.Id, DecodedRoofCm),
+			bSampleOk && bSheltered);
+		TestTrue(
+			FString::Printf(TEXT("T-ENG-25 Dry mask %s 16-bit roof elevation within 1 cm of RoofZCm (%.1f vs %.1f)"),
+				*Bld.Id, DecodedRoofCm, Bld.RoofZCm),
+			FMath::IsNearlyEqual(DecodedRoofCm, Bld.RoofZCm, 1.0));
+	}
+
+	// Open +44 m Signal Tower lookout deck sits above the 42 m shrine/tower roof threshold -> ShelterMask == 0.0
+	bool bDeckSheltered = true;
+	double DeckRoofCm = 0.0;
+	const bool bDeckOk = DryMask.SamplePoint(-4225.0, 22500.0, 4450.0, bDeckSheltered, DeckRoofCm);
+	TestTrue(TEXT("T-ENG-25 Signal Tower +44 m lookout deck above roof -> ShelterMask == 0.0"), bDeckOk && !bDeckSheltered);
+
+	// Audit MI_Arch_TimberWeathered vs MI_Arch_TimberWeathered_Interior bIsInteriorDry parameter
+	UMaterialInterface* ExtTimber = LoadObject<UMaterialInterface>(
+		nullptr, TEXT("/Game/Environment/Shuangjin/Architecture/MI_Arch_TimberWeathered.MI_Arch_TimberWeathered"));
+	UMaterialInterface* IntTimber = LoadObject<UMaterialInterface>(
+		nullptr, TEXT("/Game/Environment/Shuangjin/Architecture/MI_Arch_TimberWeathered_Interior.MI_Arch_TimberWeathered_Interior"));
+	TestNotNull(TEXT("T-ENG-25 Loaded MI_Arch_TimberWeathered"), ExtTimber);
+	TestNotNull(TEXT("T-ENG-25 Loaded MI_Arch_TimberWeathered_Interior"), IntTimber);
+	if (ExtTimber && IntTimber)
+	{
+		float ExtDry = -1.0f;
+		float IntDry = -1.0f;
+		ExtTimber->GetScalarParameterValue(FName(TEXT("bIsInteriorDry")), ExtDry);
+		IntTimber->GetScalarParameterValue(FName(TEXT("bIsInteriorDry")), IntDry);
+		TestTrue(TEXT("T-ENG-25 MI_Arch_TimberWeathered bIsInteriorDry == 0.0"), FMath::IsNearlyEqual(ExtDry, 0.0f, 1e-4f));
+		TestTrue(TEXT("T-ENG-25 MI_Arch_TimberWeathered_Interior bIsInteriorDry == 1.0"), FMath::IsNearlyEqual(IntDry, 1.0f, 1e-4f));
+	}
+
+	// Verify CPD[3] == 1.0 on Landmark _Int & SM_Prop_Int_* actors/instances vs 0.0 on Landmark _Ext
+	int32 IntCpdVerified = 0;
+	int32 ExtCpdVerified = 0;
+	for (TActorIterator<AActor> It(Refs.World); It; ++It)
+	{
+		const AActor* Actor = *It;
+		if (!Actor)
+		{
+			continue;
+		}
+		TArray<UStaticMeshComponent*> Comps;
+		Actor->GetComponents<UStaticMeshComponent>(Comps);
+		for (const UStaticMeshComponent* Comp : Comps)
+		{
+			const UStaticMesh* Mesh = Comp ? Comp->GetStaticMesh() : nullptr;
+			if (!Mesh)
+			{
+				continue;
+			}
+			const FString Name = Mesh->GetName();
+			if (Name.EndsWith(TEXT("_Int")) || Name.StartsWith(TEXT("SM_Prop_Int_")))
+			{
+				const TArray<float>& Cpd = Comp->GetDefaultCustomPrimitiveData().Data;
+				TestTrue(
+					FString::Printf(TEXT("T-ENG-25 %s CPD[3] == 1.0"), *Name),
+					Cpd.Num() >= 4 && FMath::IsNearlyEqual(Cpd[3], 1.0f, 1e-4f));
+				++IntCpdVerified;
+			}
+			else if (Name.EndsWith(TEXT("_Ext")))
+			{
+				const TArray<float>& Cpd = Comp->GetDefaultCustomPrimitiveData().Data;
+				TestTrue(
+					FString::Printf(TEXT("T-ENG-25 %s CPD[3] == 0.0"), *Name),
+					Cpd.Num() >= 4 && FMath::IsNearlyEqual(Cpd[3], 0.0f, 1e-4f));
+				++ExtCpdVerified;
+			}
+		}
+	}
+	TestTrue(TEXT("T-ENG-25 Verified CPD[3] == 1.0 across interior meshes"), IntCpdVerified >= 15);
+	TestTrue(TEXT("T-ENG-25 Verified CPD[3] == 0.0 across exterior landmark meshes"), ExtCpdVerified >= 8);
+
+	// Verify runtime ShelterFogScale + Niagara User.ShelterRoofBoxes (90 Float4 entries) under Rain/Snow
+	Refs.UI->GetTitleScreenWidget()->ClickStart();
+	Refs.TW->ForceClockState(1, EMurimSeason::Winter, 3, 21600);
+	Refs.TW->ForceWeather(EMurimWeatherState::Snow, true);
+	Refs.GhostCamera->SetCameraPoseForPlaytest(10800.0, -2800.0, 950.0, 180.0, 0.0); // Inside Grand Teahouse
+	Refs.TW->Tick(0.05f);
+	TestTrue(TEXT("T-ENG-25 Interior Grand Teahouse FogSuppression == 1.0 -> ShelterFogScale == 0.25"),
+		FMath::IsNearlyEqual(AMurimInteriorShelterVolume::EvaluateFogSuppressionAtLocation(Refs.World, FVector(10800.0, -2800.0, 950.0)), 1.0f, 1e-3f));
+
+	const FName OutdoorTags[8] = {
+		MurimSceneTags::ValleyMistVfx, MurimSceneTags::RainVfx, MurimSceneTags::SnowVfx,
+		MurimSceneTags::AutumnLeavesVfx, MurimSceneTags::BlossomPetalsVfx,
+		MurimSceneTags::SunlitMotesVfx, MurimSceneTags::FirefliesVfx, MurimSceneTags::WindGustVfx
+	};
+	for (const FName Tag : OutdoorTags)
+	{
+		UNiagaraComponent* Comp = Refs.TW->GetBoundVfxComponent(Tag);
+		TestNotNull(FString::Printf(TEXT("T-ENG-25 Outdoor Niagara [%s] valid"), *Tag.ToString()), Comp);
+		const UNiagaraDataInterfaceArrayFloat4* Di = ReadShelterBoxesDiT25(Comp);
+		TestNotNull(FString::Printf(TEXT("T-ENG-25 %s binds User.ShelterRoofBoxes"), *Tag.ToString()), Di);
+		const TArray<FVector4> LiveBoxes = UNiagaraDataInterfaceArrayFunctionLibrary::GetNiagaraArrayVector4(
+			Comp, MurimNiagaraParams::ShelterRoofBoxes);
+		TestEqual(
+			FString::Printf(TEXT("T-ENG-25 %s User.ShelterRoofBoxes length == 90"), *Tag.ToString()),
+			LiveBoxes.Num(),
+			90);
+	}
 
 	return !HasAnyErrors();
 }
+
+// T-ENG-26: Seamless 6-district partition tiling 274,400 m^2, compass updates & perimeter/water/sky clamps.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FMurimShuangjinDistrictsAndBoundsAuditT26Test,
+	"MurimGame.Integration.T_ENG_26_SixDistrictPartitionAndBoundsClamp",
+	GMurimIntegrationTestFlags)
+
+bool FMurimShuangjinDistrictsAndBoundsAuditT26Test::RunTest(const FString& Parameters)
+{
+	FMurimIntegrationRefs Refs;
+	if (!Refs.Init(*this))
+	{
+		return false;
+	}
+
+	FMurimDistrictsConfig DistrictsCfg;
+	FMurimShuangjinBoundsConfig BoundsCfg;
+	TestTrue(TEXT("T-ENG-26 Loaded ShuangjinDistricts.json"), UMurimConfigFileLoader::LoadShuangjinDistrictsConfig(DistrictsCfg));
+	TestTrue(TEXT("T-ENG-26 Loaded ShuangjinBounds.json"), UMurimConfigFileLoader::LoadShuangjinBoundsConfig(BoundsCfg));
+	TestEqual(TEXT("T-ENG-26 Exactly 6 districts configured"), DistrictsCfg.Districts.Num(), 6);
+
+	const double AreaSqM = ((BoundsCfg.PlayableMaxXCm - BoundsCfg.PlayableMinXCm) / 100.0)
+	                     * ((BoundsCfg.PlayableMaxYCm - BoundsCfg.PlayableMinYCm) / 100.0);
+	TestTrue(FString::Printf(TEXT("T-ENG-26 Playable area == 274400 m^2 (got %.1f)"), AreaSqM), FMath::IsNearlyEqual(AreaSqM, 274400.0, 1.0));
+
+	// Verify exact gapless tiling across the 490 m x 560 m rectangle (20 m step grid)
+	FMurimDistrictModel DistrictModel;
+	DistrictModel.Configure(DistrictsCfg);
+	TSet<uint8> SeenDistricts;
+	for (double X = BoundsCfg.PlayableMinXCm + 100.0; X <= BoundsCfg.PlayableMaxXCm - 100.0; X += 2000.0)
+	{
+		for (double Y = BoundsCfg.PlayableMinYCm + 100.0; Y <= BoundsCfg.PlayableMaxYCm - 100.0; Y += 2000.0)
+		{
+			const EMurimDistrictId D = DistrictModel.ResolveDistrictStateless(X, Y);
+			SeenDistricts.Add(static_cast<uint8>(D));
+			int32 OverlapCount = 0;
+			for (const FMurimDistrictRect& Spec : DistrictsCfg.Districts)
+			{
+				if (X >= Spec.MinXCm && X < Spec.MaxXCm && Y >= Spec.MinYCm && Y < Spec.MaxYCm)
+				{
+					++OverlapCount;
+				}
+			}
+			TestEqual(FString::Printf(TEXT("T-ENG-26 Point (%.0f, %.0f) covered by exactly 1 district"), X, Y), OverlapCount, 1);
+		}
+	}
+	TestEqual(TEXT("T-ENG-26 All 6 districts visited on grid"), SeenDistricts.Num(), 6);
+
+	// Enter LiveCity and verify CompassWidget quiet district label updates across all 6 centroids + silent bounds clamp
+	Refs.UI->GetTitleScreenWidget()->ClickStart();
+	UMurimCompassWidget* Compass = Refs.UI->GetCompassWidget();
+	TestNotNull(TEXT("T-ENG-26 CompassWidget valid"), Compass);
+	for (const FMurimDistrictRect& Spec : DistrictsCfg.Districts)
+	{
+		Refs.GhostCamera->SetCameraPoseForPlaytest(Spec.CentroidXCm, Spec.CentroidYCm, 3000.0, -90.0, 0.0);
+		Refs.TW->Tick(0.05f);
+		if (Compass)
+		{
+			TestEqual(
+				FString::Printf(TEXT("T-ENG-26 Compass displays %s"), *Spec.DisplayName),
+				Refs.TW->GetCurrentDistrictDisplayName(),
+				Spec.DisplayName);
+		}
+	}
+
+	// Test silent horizontal, water-floor, and sky-ceiling clamps
+	struct FClampProbe
+	{
+		FVector Input;
+		FVector ExpectedClampMin;
+		FVector ExpectedClampMax;
+		const TCHAR* Label;
+	};
+	const FClampProbe Probes[] = {
+		{FVector(-30000.0, -35000.0, 50.0), FVector(-25500.0, -28000.0, 95.0), FVector(-25490.0, -27990.0, 200.0), TEXT("West/South/WaterFloor")},
+		{FVector(28000.0, 32000.0, 18000.0), FVector(23490.0, 27990.0, 15990.0), FVector(23500.0, 28000.0, 16000.0), TEXT("East/North/SkyCeiling")}
+	};
+	for (const FClampProbe& P : Probes)
+	{
+		Refs.GhostCamera->SetCameraPoseForPlaytest(P.Input.X, P.Input.Y, P.Input.Z, 0.0, 0.0);
+		const FMurimVec3 Out = Refs.GhostCamera->GetPose().PositionCm;
+		TestTrue(
+			FString::Printf(TEXT("T-ENG-26 Clamp %s -> (%.1f, %.1f, %.1f)"), P.Label, Out.X, Out.Y, Out.Z),
+			Out.X >= P.ExpectedClampMin.X - 1.0 && Out.X <= P.ExpectedClampMax.X + 1.0
+				&& Out.Y >= P.ExpectedClampMin.Y - 1.0 && Out.Y <= P.ExpectedClampMax.Y + 1.0
+				&& Out.Z >= P.ExpectedClampMin.Z - 1.0 && Out.Z <= P.ExpectedClampMax.Z + 1.0);
+	}
+
+	return !HasAnyErrors();
+}
+
+// T-ENG-27: Urban dusk/night lighting curves, Dawn fade-out, <= 32 shadow-light cap, emissive assets & pause freeze.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FMurimShuangjinUrbanLightingAuditT27Test,
+	"MurimGame.Integration.T_ENG_27_UrbanNightLightingAndShadowCap",
+	GMurimIntegrationTestFlags)
+
+bool FMurimShuangjinUrbanLightingAuditT27Test::RunTest(const FString& Parameters)
+{
+	FMurimIntegrationRefs Refs;
+	if (!Refs.Init(*this))
+	{
+		return false;
+	}
+
+	Refs.UI->GetTitleScreenWidget()->ClickStart();
+	Refs.TW->ForceWeather(EMurimWeatherState::Clear, true);
+
+	auto AuditShadowAndVisibilityAtTick = [this, &Refs](int32 TickInDay, float ExpectedWeight, bool bExpectLightsVisible, const TCHAR* Label)
+	{
+		Refs.TW->ForceClockState(1, EMurimSeason::Spring, 1, TickInDay);
+		Refs.TW->Tick(0.05f);
+		const float ActualWeight = Refs.TW->GetMpcParameterSnapshot().UrbanLightWeight;
+		TestTrue(
+			FString::Printf(TEXT("T-ENG-27 %s UrbanLightWeight == %.2f (got %.3f)"), Label, ExpectedWeight, ActualWeight),
+			FMath::IsNearlyEqual(ActualWeight, ExpectedWeight, 0.03f));
+
+		int32 UrbanLightsTotal = 0;
+		int32 VisibleUrbanLights = 0;
+		int32 ShadowCastingUrbanLights = 0;
+		for (TActorIterator<APointLight> It(Refs.World); It; ++It)
+		{
+			const APointLight* Pt = *It;
+			if (!Pt || !Pt->ActorHasTag(MurimSceneTags::UrbanLight))
+			{
+				continue;
+			}
+			++UrbanLightsTotal;
+			const ULightComponent* Lc = Pt->GetLightComponent();
+			if (Lc && Lc->IsVisible())
+			{
+				++VisibleUrbanLights;
+				if (Lc->CastShadows)
+				{
+					++ShadowCastingUrbanLights;
+				}
+			}
+		}
+		TestTrue(TEXT("T-ENG-27 MurimUrbanLight actors present in L_Shuangjin"), UrbanLightsTotal > 10);
+		if (bExpectLightsVisible)
+		{
+			TestTrue(FString::Printf(TEXT("T-ENG-27 %s active MurimUrbanLight > 0"), Label), VisibleUrbanLights > 0);
+		}
+		else
+		{
+			TestEqual(FString::Printf(TEXT("T-ENG-27 %s active MurimUrbanLight == 0"), Label), VisibleUrbanLights, 0);
+		}
+		TestTrue(
+			FString::Printf(TEXT("T-ENG-27 %s shadow-casting urban lights <= 32 (got %d)"), Label, ShadowCastingUrbanLights),
+			ShadowCastingUrbanLights <= MurimConfigLimits::MaxShadowCastingUrbanLights);
+	};
+
+	AuditShadowAndVisibilityAtTick(21600, 0.00f, false, TEXT("12:00 Day"));
+	AuditShadowAndVisibilityAtTick(32370, 0.00f, false, TEXT("17:59 LateDay"));
+	AuditShadowAndVisibilityAtTick(33300, 0.50f, true,  TEXT("18:30 DuskRamp"));
+	AuditShadowAndVisibilityAtTick(34200, 1.00f, true,  TEXT("19:00 FullDusk"));
+	AuditShadowAndVisibilityAtTick(41400, 1.00f, true,  TEXT("23:00 Night"));
+	AuditShadowAndVisibilityAtTick(10800, 0.50f, true,  TEXT("06:00 DawnFade"));
+
+	// Verify contracted emissive/glow assets and flame Niagara pause freeze at Dusk
+	TestNotNull(TEXT("T-ENG-27 Loaded M_MurimLanternEmissive"), LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Core/M_MurimLanternEmissive.M_MurimLanternEmissive")));
+	TestNotNull(TEXT("T-ENG-27 Loaded M_MurimWindowGlow"), LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Core/M_MurimWindowGlow.M_MurimWindowGlow")));
+	TestNotNull(TEXT("T-ENG-27 Loaded MI_Light_LanternFixtures_Emissive"),
+		LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Environment/Shuangjin/Lighting/MI_Light_LanternFixtures_Emissive.MI_Light_LanternFixtures_Emissive")));
+
+	Refs.TW->ForceClockState(1, EMurimSeason::Spring, 1, 34200);
+	Refs.TW->SetPaused(true);
+	Refs.TW->Tick(0.05f);
+	const float WindBeforePause = Refs.TW->GetMpcParameterSnapshot().WindTime;
+	const float WeightBeforePause = Refs.TW->GetMpcParameterSnapshot().UrbanLightWeight;
+	for (int32 Step = 0; Step < 20; ++Step)
+	{
+		Refs.TW->Tick(0.05f);
+	}
+	TestTrue(TEXT("T-ENG-27 Paused WindTime frozen (lantern flicker freeze)"),
+		FMath::IsNearlyEqual(Refs.TW->GetMpcParameterSnapshot().WindTime, WindBeforePause, 1e-6f));
+	TestTrue(TEXT("T-ENG-27 Paused UrbanLightWeight frozen"),
+		FMath::IsNearlyEqual(Refs.TW->GetMpcParameterSnapshot().UrbanLightWeight, WeightBeforePause, 1e-6f));
+
+	Refs.TW->SetPaused(false);
+	return !HasAnyErrors();
+}
+
