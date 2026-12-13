@@ -664,6 +664,137 @@ class TestPipelineAndSpecModelOverrides(unittest.TestCase):
             finally:
                 subprocess.run(["git", "-C", str(main_repo), "worktree", "remove", "--force", str(wt_dir)], check=False)
 
+    def test_pm_start_runs_cold_review_then_pm_gates_and_architect_handoff(self) -> None:
+        """Starting PRODUCT-MANAGER runs read-only PM-COLD-REVIEW first, passes findings to PM, runs gates, then hands off to Software Architect."""
+        with tempfile.TemporaryDirectory() as td:
+            repo = Path(td)
+            (repo / "docs" / "specs").mkdir(parents=True)
+            (repo / "agents").mkdir(parents=True)
+            (repo / "docs" / "specs" / "v0.9.5.md").write_text("# v0.9.5 Product Spec\n", encoding="utf-8")
+            (repo / "docs" / "specs" / "v0.9.5-technical-spec.md").write_text(
+                "# v0.9.5 Tech Spec\n\n## Implementation Tickets\n", encoding="utf-8"
+            )
+            (repo / "agents" / "product-manager.md").write_text("# PM\n", encoding="utf-8")
+            (repo / "agents" / "software-architect.md").write_text("# Architect\n", encoding="utf-8")
+            (repo / "agents" / "orchestrator.md").write_text("# Orchestrator\n", encoding="utf-8")
+
+            calls: list[dict[str, object]] = []
+            ver_dir = repo / "Saved" / "Logs" / "orchestrator" / "v0.9.5"
+            ver_dir.mkdir(parents=True)
+
+            def fake_run_stage_agent(**kwargs):
+                sid = kwargs["stage_id"]
+                calls.append(dict(kwargs))
+                log_p = ver_dir / f"{sid}-test.log"
+                if sid == "PM-COLD-REVIEW":
+                    log_p.write_text(
+                        "=== ORCHESTRATOR CHILD DISPATCH ===\n"
+                        "Ticket ID: PM-COLD-REVIEW\n"
+                        "===================================\n"
+                        "1. [P1] Add missing river dock edge case to docs/specs/v0.9.5.md.\n"
+                        "[PM-STEP] COLD-REVIEW: pass=1 status=FINDINGS findings=1 summary=Missing dock edge case\n"
+                        "=== ORCHESTRATOR CHILD EXIT code=0 utc=2026-12-13T18:00:00Z ===\n",
+                        encoding="utf-8",
+                    )
+                else:
+                    log_p.write_text(
+                        "=== ORCHESTRATOR CHILD DISPATCH ===\n"
+                        "===================================\n"
+                        "OK\n"
+                        "=== ORCHESTRATOR CHILD EXIT code=0 utc=2026-12-13T18:01:00Z ===\n",
+                        encoding="utf-8",
+                    )
+                if kwargs.get("state_cb"):
+                    kwargs["state_cb"](12345, 12345, str(log_p), f"{sid}-run")
+                return 0, log_p
+
+            args = orch_pipeline.argparse.Namespace(
+                repo_root=repo,
+                version="v0.9.5",
+                stage="PRODUCT-MANAGER",
+                mode="start",
+                branch="v0.9.5-spec",
+                pr=21,
+                role="product-manager",
+                provider="",
+                model="",
+                thinking="",
+                dry_run=False,
+            )
+
+            with (
+                mock.patch.object(orch_pipeline, "find_repo_root", return_value=repo),
+                mock.patch.object(orch_pipeline, "_read_spec_text_from_ref", return_value="# v0.9.5\n"),
+                mock.patch.object(orch_pipeline, "_ensure_watchdog"),
+                mock.patch.object(orch_pipeline, "_prepare_spec_worktree", return_value=(repo, "abc123")),
+                mock.patch.object(orch_pipeline, "_cleanup_spec_worktree"),
+                mock.patch.object(orch_pipeline, "run_git"),
+                mock.patch.object(orch_pipeline, "_run_stage_agent", side_effect=fake_run_stage_agent),
+                mock.patch.object(orch_pipeline, "verify_pm_handoff", return_value=(True, "quality gates PASS")) as mock_pm_gate,
+                mock.patch.object(orch_pipeline, "verify_architect_handoff", return_value=(True, "arch gates PASS")),
+            ):
+                rc = orch_pipeline.cmd_stage_start(args)
+
+            self.assertEqual(rc, 0)
+            self.assertEqual(
+                [c["stage_id"] for c in calls],
+                ["PM-COLD-REVIEW", "PRODUCT-MANAGER", "SOFTWARE-ARCHITECT", "ORCHESTRATOR"],
+            )
+            cold_call, pm_call = calls[0], calls[1]
+            self.assertEqual(cold_call["role_key"], "pm-cold-review")
+            self.assertTrue(orch_common.ROLE_ROUTES["pm-cold-review"].read_only)
+            self.assertFalse(cold_call["allow_subagent"])
+            self.assertEqual(pm_call["role_key"], "product-manager")
+            self.assertFalse(pm_call["allow_subagent"])
+            self.assertIn("Add missing river dock edge case", str(pm_call["prompt_text"]))
+            self.assertIn("quality-gates/run_gates.py product-spec art-inventory", str(pm_call["prompt_text"]))
+            self.assertIn("do not spawn remediation tasks", str(pm_call["prompt_text"]).lower())
+            mock_pm_gate.assert_called_once_with(repo, "v0.9.5")
+
+    def test_stage_stop_product_manager_also_stops_active_cold_review(self) -> None:
+        """Stopping PRODUCT-MANAGER cleanly stops an in-flight PM-COLD-REVIEW too."""
+        with tempfile.TemporaryDirectory() as td:
+            repo = Path(td)
+            ver_dir = repo / "Saved" / "Logs" / "orchestrator" / "v0.9.6"
+            active_dir = repo / "Saved" / "Logs" / "orchestrator" / "active"
+            ver_dir.mkdir(parents=True)
+            active_dir.mkdir(parents=True)
+
+            (ver_dir / "pipeline-state.json").write_text(
+                json.dumps(
+                    {
+                        "version": "v0.9.6",
+                        "status": "running",
+                        "runner_pid": 999999,
+                        "stages": {
+                            "PRODUCT-MANAGER": {"status": "running", "pid": None, "pgid": None},
+                            "PM-COLD-REVIEW": {"status": "running", "pid": 999998, "pgid": 999998},
+                        },
+                    }
+                ),
+                encoding="utf-8",
+            )
+            (active_dir / "PM-COLD-REVIEW.json").write_text(
+                json.dumps({"ticket_id": "PM-COLD-REVIEW", "pid": 999998, "pgid": 999998, "run_id": "cold-1"}),
+                encoding="utf-8",
+            )
+
+            args = orch_pipeline.argparse.Namespace(repo_root=repo, version="v0.9.6", stage="PRODUCT-MANAGER")
+            with (
+                mock.patch.object(orch_pipeline, "find_repo_root", return_value=repo),
+                mock.patch.object(orch_pipeline, "_terminate_pgid") as mock_term,
+            ):
+                rc = orch_pipeline.cmd_stage_stop(args)
+
+            self.assertEqual(rc, 0)
+            self.assertGreaterEqual(mock_term.call_count, 1)
+            self.assertFalse((active_dir / "PM-COLD-REVIEW.json").exists())
+            self.assertTrue((active_dir / "PM-COLD-REVIEW.exit.json").is_file())
+            updated = json.loads((ver_dir / "pipeline-state.json").read_text(encoding="utf-8"))
+            self.assertEqual(updated["status"], "stopped")
+            self.assertEqual(updated["stages"]["PRODUCT-MANAGER"]["status"], "stopped")
+            self.assertEqual(updated["stages"]["PM-COLD-REVIEW"]["status"], "stopped")
+
 
 if __name__ == "__main__":
     unittest.main()
