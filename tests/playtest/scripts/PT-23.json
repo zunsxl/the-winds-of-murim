@@ -1,0 +1,52 @@
+{
+  "schemaVersion": 1,
+  "id": "PT-23",
+  "kind": "Capture",
+  "releaseChecks": [
+    "AC-008",
+    "AC-009",
+    "AC-010",
+    "ART-026",
+    "ART-027",
+    "ART-030",
+    "ART-032"
+  ],
+  "resolution": [
+    2560,
+    1440
+  ],
+  "routeIndex": "tests/playtest/routes/routes_index.json",
+  "evidence": [
+    "PT-23-object-register.json"
+  ],
+  "steps": [
+    {
+      "op": "start_session"
+    },
+    {
+      "op": "ui_set_graphics_preset",
+      "target": "Epic",
+      "upscaler": "TSR",
+      "renderScale": 100.0,
+      "sharpness": 0.35
+    },
+    {
+      "op": "wait_frames",
+      "frames": 120
+    },
+    {
+      "op": "probe_subject",
+      "subjectId": "SCN_D1_01",
+      "x": -15075.0,
+      "y": -26509.0,
+      "z": 370.0
+    },
+    {
+      "op": "audit_coverage",
+      "output": "PT-23-object-register.json"
+    },
+    {
+      "op": "quit_app"
+    }
+  ]
+}

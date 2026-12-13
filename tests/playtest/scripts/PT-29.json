@@ -1,0 +1,79 @@
+{
+  "schemaVersion": 1,
+  "id": "PT-29",
+  "kind": "Assert",
+  "releaseChecks": [
+    "AC-005",
+    "AC-021",
+    "AC-023"
+  ],
+  "resolution": [
+    1920,
+    1080
+  ],
+  "routeIndex": "tests/playtest/routes/routes_index.json",
+  "evidence": [
+    "PT-29-preset-parity.json"
+  ],
+  "steps": [
+    {
+      "op": "start_session"
+    },
+    {
+      "op": "ui_set_graphics_preset",
+      "target": "Low",
+      "upscaler": "TSR",
+      "renderScale": 100.0,
+      "sharpness": 0.35
+    },
+    {
+      "op": "assert_graphics_state",
+      "target": "Low",
+      "upscaler": "TSR",
+      "renderScale": 100.0,
+      "sharpness": 0.35
+    },
+    {
+      "op": "ui_set_graphics_preset",
+      "target": "Medium",
+      "upscaler": "TSR",
+      "renderScale": 100.0,
+      "sharpness": 0.35
+    },
+    {
+      "op": "ui_set_graphics_preset",
+      "target": "High",
+      "upscaler": "TSR",
+      "renderScale": 100.0,
+      "sharpness": 0.35
+    },
+    {
+      "op": "ui_set_graphics_preset",
+      "target": "Epic",
+      "upscaler": "TSR",
+      "renderScale": 100.0,
+      "sharpness": 0.35
+    },
+    {
+      "op": "ui_set_graphics_preset",
+      "target": "Cinematic",
+      "upscaler": "TSR",
+      "renderScale": 100.0,
+      "sharpness": 0.35
+    },
+    {
+      "op": "ui_set_graphics_preset",
+      "target": "Epic",
+      "upscaler": "TSR",
+      "renderScale": 100.0,
+      "sharpness": 0.35
+    },
+    {
+      "op": "audit_coverage",
+      "output": "PT-29-preset-parity.json"
+    },
+    {
+      "op": "quit_app"
+    }
+  ]
+}

@@ -1,0 +1,71 @@
+{
+  "schemaVersion": 1,
+  "id": "PT-26",
+  "kind": "Capture",
+  "releaseChecks": [
+    "AC-016",
+    "ART-005",
+    "ART-019",
+    "ART-031"
+  ],
+  "resolution": [
+    2560,
+    1440
+  ],
+  "routeIndex": "tests/playtest/routes/motion_trials.json",
+  "evidence": [
+    "PT-26-M01-Esc.clip.json",
+    "PT-26-motion-coverage.json"
+  ],
+  "steps": [
+    {
+      "op": "start_session"
+    },
+    {
+      "op": "ui_set_graphics_preset",
+      "target": "Epic",
+      "upscaler": "TSR",
+      "renderScale": 100.0,
+      "sharpness": 0.35
+    },
+    {
+      "op": "wait_frames",
+      "frames": 120
+    },
+    {
+      "op": "record_begin",
+      "clipStem": "PT-26-M01-Esc",
+      "fps": 60,
+      "maxFrames": 600
+    },
+    {
+      "op": "wait_seconds",
+      "durationSec": 4.0
+    },
+    {
+      "op": "open_pause_menu"
+    },
+    {
+      "op": "wait_seconds",
+      "durationSec": 2.0
+    },
+    {
+      "op": "close_pause_menu"
+    },
+    {
+      "op": "wait_seconds",
+      "durationSec": 4.0
+    },
+    {
+      "op": "record_end",
+      "output": "PT-26-M01-Esc.clip.json"
+    },
+    {
+      "op": "audit_coverage",
+      "output": "PT-26-motion-coverage.json"
+    },
+    {
+      "op": "quit_app"
+    }
+  ]
+}

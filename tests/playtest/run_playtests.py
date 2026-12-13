@@ -19,8 +19,77 @@ from typing import Dict, List, Optional, Sequence, Tuple
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_SCRIPTS_DIR = REPO_ROOT / "tests" / "playtest" / "scripts"
+DEFAULT_ROUTES_DIR = REPO_ROOT / "tests" / "playtest" / "routes"
 DEFAULT_CAPTURES_DIR = REPO_ROOT / "Saved" / "PlaytestCaptures"
-DEFAULT_BASELINES_DIR = REPO_ROOT / "tests" / "playtest" / "baselines" / "v0.2.0"
+HISTORICAL_V020_BASELINES_DIR = REPO_ROOT / "tests" / "playtest" / "baselines" / "v0.2.0"
+DEFAULT_BASELINES_DIR = REPO_ROOT / "tests" / "playtest" / "baselines" / "v0.2.1"
+
+LOW_HOST_SCRIPT_IDS = frozenset({"PT-03", "PT-15", "PT-29"})
+FIXED_60HZ_CLIP_SCRIPT_IDS = frozenset({"PT-21", "PT-25", "PT-26"})
+
+KNOWN_PLAYTEST_OPS = frozenset({
+    "start_session",
+    "return_to_title",
+    "open_pause_menu",
+    "close_pause_menu",
+    "open_settings_modal",
+    "toggle_hud",
+    "quit_app",
+    "force_clock",
+    "force_weather",
+    "advance_ticks",
+    "pass_time",
+    "toggle_pause",
+    "set_camera_pose",
+    "home_reset",
+    "ui_set_graphics_preset",
+    "set_camera_settings",
+    "set_resolution",
+    "ui_scroll_controls_end",
+    "scroll_controls_end",
+    "set_cursor_hidden",
+    "inject_key",
+    "inject_look",
+    "inject_wheel",
+    "interact_door",
+    "return_home",
+    "simulate_focus",
+    "assert_state",
+    "assert_ui",
+    "assert_vfx_states",
+    "assert_graphics_state",
+    "ui_show_cursor_preview",
+    "ui_set_control_preview_state",
+    "ui_open_settings",
+    "ui_open_pass_time",
+    "ui_select_pass_time",
+    "ui_select_settings_tab",
+    "ui_set_base_flight_speed",
+    "ui_set_invert_look_y",
+    "ui_set_resolution",
+    "ui_set_sensitivity",
+    "ui_set_window_mode",
+    "ui_click",
+    "ui_close_settings",
+    "wait_frames",
+    "wait_seconds",
+    "perf_window_begin",
+    "begin_perf_window",
+    "perf_window_end",
+    "end_perf_window",
+    "capture_ui_offscreen",
+    "ui_capture_offscreen",
+    "capture_screenshot",
+    "capture_motion_pair",
+    "sample_telemetry",
+    # v0.2.1 evidence protocol opcodes (§2.5)
+    "follow_route",
+    "probe_subject",
+    "record_begin",
+    "record_end",
+    "sample_contact",
+    "audit_coverage",
+})
 
 BASELINE_RMSE_LIMIT = 0.025
 PT18_ACTIVE_MIN_RMSE = 0.0080
@@ -113,6 +182,11 @@ EXPECTED_CAPTURE_PNGS: Tuple[str, ...] = (
     "PT-18-resumed-t1.png",
     "PT-19-rain-threshold-dry.png",
     "PT-19-snow-threshold-dry.png",
+)
+
+# 48 historical standard views matching tests/playtest/baselines/v0.2.0/MANIFEST.json (excluding 6 PT-18 diagnostic frames)
+HISTORICAL_V020_STANDARD_VIEWS: Tuple[str, ...] = tuple(
+    name for name in EXPECTED_CAPTURE_PNGS if not name.startswith("PT-18-")
 )
 
 EXPECTED_PNG_DIMENSIONS: Dict[str, Tuple[int, int]] = {
@@ -256,10 +330,101 @@ def validate_script_schema(script_path: Path) -> Tuple[bool, Dict[str, object], 
     if not isinstance(data.get("evidence"), list) or not data["evidence"]:
         return False, {}, f"{script_path.name}: missing non-empty evidence list"
 
+    for idx, step in enumerate(data["steps"]):
+        if not isinstance(step, dict) or not isinstance(step.get("op"), str):
+            return False, {}, f"{script_path.name}: step {idx} missing string op"
+        if step["op"] not in KNOWN_PLAYTEST_OPS:
+            return False, {}, f"{script_path.name}: unknown op '{step['op']}' at step {idx}"
+
+    route_idx = data.get("routeIndex")
+    if route_idx is not None:
+        if not isinstance(route_idx, str) or ".." in Path(route_idx).parts:
+            return False, {}, f"{script_path.name}: invalid routeIndex '{route_idx}'"
+        rpath = (REPO_ROOT / route_idx).resolve()
+        if not str(rpath).startswith(str(REPO_ROOT.resolve())) or not rpath.is_file():
+            return False, {}, f"{script_path.name}: missing or escaping routeIndex '{route_idx}'"
+        if rpath.stat().st_size > MAX_JSON_BYTES:
+            return False, {}, f"{script_path.name}: routeIndex exceeds 64 KiB"
+
     roi_errors = validate_pt18_roi_schema(data)
     if roi_errors:
         return False, {}, f"{script_path.name}: {'; '.join(roi_errors)}"
     return True, data, "ok"
+
+
+def _compute_script_timeout_sec(script_data: Dict[str, object]) -> int:
+    """Compute bounded job-specific timeout from script duration/frames instead of a fixed 300s cap."""
+    steps = script_data.get("steps", [])
+    est = 120.0
+    if isinstance(steps, list):
+        for st in steps:
+            if not isinstance(st, dict):
+                continue
+            dur = st.get("durationSec")
+            if isinstance(dur, (int, float)) and not isinstance(dur, bool):
+                est += float(dur) * 2.5
+            max_f = st.get("maxFrames")
+            if isinstance(max_f, int) and not isinstance(max_f, bool):
+                est += float(max_f) / 10.0
+            est += 2.0
+    return int(max(180.0, min(3600.0, est)))
+
+
+def filter_scripts_for_tier_host(
+    parsed_scripts: Sequence[Tuple[Path, Dict[str, object]]],
+    tier_host: Optional[str],
+) -> List[Tuple[Path, Dict[str, object]]]:
+    """Filter discovered scripts for --tier-host epic|low execution."""
+    if not tier_host or tier_host.lower() == "epic":
+        return list(parsed_scripts)
+    if tier_host.lower() == "low":
+        return [
+            (sp, data)
+            for sp, data in parsed_scripts
+            if str(data.get("id") or sp.stem) in LOW_HOST_SCRIPT_IDS
+        ]
+    raise ValueError(f"Unsupported --tier-host value: {tier_host!r}")
+
+
+def run_join_evidence_audit(
+    captures_dir: Path,
+    epic_report_path: Optional[Path] = None,
+    low_report_path: Optional[Path] = None,
+    comparator_dir: Optional[Path] = None,
+) -> Tuple[bool, List[str], Dict[str, object]]:
+    """Run offline --join-evidence dual-tier + coverage + comparator audit."""
+    from evidence.validators import join_dual_tier_evidence  # local package import
+
+    def _load_opt_json(p: Path) -> Optional[Dict[str, object]]:
+        if not p.is_file():
+            return None
+        try:
+            return json.loads(p.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            return None
+
+    epic_rep = _load_opt_json(epic_report_path or (captures_dir / "PT-15-epic-report.json"))
+    low_rep = _load_opt_json(low_report_path or (captures_dir / "PT-15-low-report.json"))
+    comp_root = comparator_dir or (captures_dir / "comparator_v016")
+    comp_manifest = _load_opt_json(comp_root / "comparator_manifest.json")
+
+    cov_ledger_in = _load_opt_json(captures_dir / "coverage_records.json") or {}
+    expected_keys = cov_ledger_in.get("expectedKeys", []) if isinstance(cov_ledger_in, dict) else []
+    records = cov_ledger_in.get("records", []) if isinstance(cov_ledger_in, dict) else []
+
+    ok, errs, ledger = join_dual_tier_evidence(
+        epic_rep,
+        low_rep,
+        expected_keys if isinstance(expected_keys, list) else [],
+        records if isinstance(records, list) else [],
+        comparator_manifest=comp_manifest,
+        comparator_dir=comp_root,
+        require_comparator_files=True,
+    )
+    captures_dir.mkdir(parents=True, exist_ok=True)
+    out_path = captures_dir / "coverage.json"
+    out_path.write_text(json.dumps(ledger, indent=2) + "\n", encoding="utf-8")
+    return ok, errs, ledger
 
 
 def audit_artifact_privacy(artifact_path: Path) -> List[str]:
@@ -1470,7 +1635,9 @@ def run_single_playtest(
         "-nosound",
         "-unattended",
     ]
-    if str(script_data.get("kind", "")) == "Capture":
+    if script_id in FIXED_60HZ_CLIP_SCRIPT_IDS:
+        cmd.extend(["-usefixedtimestep", "-fps=60", "-Deterministic"])
+    elif str(script_data.get("kind", "")) == "Capture":
         cmd.extend(["-usefixedtimestep", "-fps=30", "-Deterministic"])
     run_cwd = exe_path.parent if str(exe_path).lower().endswith(".exe") else REPO_ROOT
     proc = subprocess.run(
@@ -1479,7 +1646,7 @@ def run_single_playtest(
         stdin=subprocess.DEVNULL,
         capture_output=True,
         text=True,
-        timeout=300,
+        timeout=_compute_script_timeout_sec(script_data),
     )
     if proc.returncode != 0:
         return False, f"Process exited with code {proc.returncode}"
@@ -1598,14 +1765,28 @@ def run_playtest_batch(
 
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
-    parser = argparse.ArgumentParser(description="Run The Winds of Murim v0.2.0 PT-01..PT-20 playtests.")
+    parser = argparse.ArgumentParser(description="Run The Winds of Murim v0.2.1 PT-01..PT-29 playtests.")
     parser.add_argument("--filter", default=None, help="Regex filter for playtest IDs (e.g. 'PT-03|PT-08')")
     parser.add_argument("--exe", default=None, help="Path to packaged Win64 Test/Development executable")
     parser.add_argument("--scripts-dir", type=Path, default=DEFAULT_SCRIPTS_DIR)
     parser.add_argument("--captures-dir", type=Path, default=DEFAULT_CAPTURES_DIR)
     parser.add_argument("--baselines-dir", type=Path, default=DEFAULT_BASELINES_DIR)
-    parser.add_argument("--spec", type=Path, default=None, help="Optional technical spec path (e.g. docs/specs/v0.2.0-technical-spec.md)")
+    parser.add_argument("--spec", type=Path, default=None, help="Optional technical spec path (e.g. docs/specs/v0.2.1-technical-spec.md)")
     parser.add_argument("--validate-only", action="store_true", help="Validate PT-* JSON scripts without running UE5")
+    parser.add_argument(
+        "--tier-host",
+        choices=("epic", "low"),
+        default=None,
+        help="Target reference host role: 'epic' (full suite + Epic PT-15) or 'low' (Low PT-15 + Low parity).",
+    )
+    parser.add_argument(
+        "--join-evidence",
+        action="store_true",
+        help="Run offline obligatory combined audit joining Epic host, Low host, comparator, and coverage ledger.",
+    )
+    parser.add_argument("--epic-report", type=Path, default=None, help="Optional path to Epic PT-15 report JSON for --join-evidence.")
+    parser.add_argument("--low-report", type=Path, default=None, help="Optional path to Low PT-15 report JSON for --join-evidence.")
+    parser.add_argument("--comparator-dir", type=Path, default=None, help="Optional path to v0.1.6 Home Valley comparator bundle.")
     parser.add_argument(
         "--capture-only",
         "--candidate",
@@ -1625,6 +1806,20 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     )
     args = parser.parse_args(argv)
 
+    if args.join_evidence:
+        ok_join, join_errs, _ = run_join_evidence_audit(
+            args.captures_dir,
+            epic_report_path=args.epic_report,
+            low_report_path=args.low_report,
+            comparator_dir=args.comparator_dir,
+        )
+        if ok_join:
+            print("PASS: --join-evidence dual-tier, coverage, and comparator audit succeeded.")
+            return 0
+        for err in join_errs:
+            print(f"[FAIL] {err}", file=sys.stderr)
+        return 1
+
     try:
         scripts = discover_scripts(args.scripts_dir, args.filter)
     except re.error as exc:
@@ -1641,6 +1836,11 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             print(f"FAIL {sp.name}: {msg}", file=sys.stderr)
             return 1
         parsed_scripts.append((sp, data))
+
+    parsed_scripts = filter_scripts_for_tier_host(parsed_scripts, args.tier_host)
+    if not parsed_scripts:
+        print(f"ERROR: No playtest scripts matched --tier-host={args.tier_host}", file=sys.stderr)
+        return 2
 
     if args.validate_only:
         print(f"PASS: Validated {len(parsed_scripts)} playtest script(s).")
@@ -1748,8 +1948,14 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         if not ok:
             failures += 1
 
-    if args.filter is None:
-        missing_pngs = [name for name in EXPECTED_CAPTURE_PNGS if not (args.captures_dir / name).is_file()]
+    if args.filter is None and args.tier_host != "low":
+        expected_pngs = sorted({
+            str(item)
+            for _, data in parsed_scripts
+            for item in (data.get("evidence") or [])
+            if isinstance(item, str) and item.lower().endswith(".png")
+        })
+        missing_pngs = [name for name in expected_pngs if not (args.captures_dir / name).is_file()]
         if missing_pngs:
             print(f"[FAIL] Missing expected capture PNG(s): {', '.join(missing_pngs)}", file=sys.stderr)
             failures += 1
@@ -1758,7 +1964,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                 disp_dir = args.captures_dir.relative_to(REPO_ROOT).as_posix()
             except ValueError:
                 disp_dir = args.captures_dir.name
-            print(f"[SUMMARY] Generated all {len(EXPECTED_CAPTURE_PNGS)}/{len(EXPECTED_CAPTURE_PNGS)} expected capture PNGs in {disp_dir}.")
+            print(f"[SUMMARY] Generated all {len(expected_pngs)}/{len(expected_pngs)} expected capture PNGs in {disp_dir}.")
 
     return 0 if failures == 0 else 1
 

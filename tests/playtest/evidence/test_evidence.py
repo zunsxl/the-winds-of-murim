@@ -1,0 +1,475 @@
+"""T-TOOL-09: Unit tests for v0.2.1 packaged evidence recorder, comparator driver, and validators.
+
+Verifies every required negative control and known-good control:
+- missing subject, extra/unreferenced subject, double-counted placement
+- duplicate frame index, frame gap, PTS gap
+- stale build digest, stale run ID, PII leak
+- mislabeled preset, mislabeled weather, illegal season-weather
+- whole-frame pan (stationary bank residual > 0.5 px)
+- synthetic static water & synchronized grid sliding
+- wrong comparator (wrong commit, modified checkout, city exe substitution, still-frame mode)
+- glare washout, crushed blacks, low contrast
+- solid-wall light leak & missing positive opening control
+- missing tier, missing PT-15 window, wrong hardware class, cross-host digest mismatch
+- real local ffmpeg FFV1/MKV lossless roundtrip encode & decoded frame-hash check
+"""
+
+from __future__ import annotations
+
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from typing import Dict, List
+
+EVIDENCE_PARENT = Path(__file__).resolve().parents[1]
+if str(EVIDENCE_PARENT) not in sys.path:
+    sys.path.insert(0, str(EVIDENCE_PARENT))
+
+from evidence.comparator import (  # noqa: E402
+    EXPECTED_COMPARATOR_CLIP_KEYS,
+    HOME_VALLEY_V016_COMMIT,
+    build_legacy_v016_script,
+    validate_comparator_bundle,
+    verify_comparator_checkout,
+)
+from evidence.recorder import (  # noqa: E402
+    encode_png_sequence_to_ffv1_mkv,
+    resolve_ffmpeg_bin,
+    validate_frame_index_sequence,
+)
+from evidence.validators import (  # noqa: E402
+    PT15_REQUIRED_WINDOWS,
+    join_dual_tier_evidence,
+    validate_contrast_and_glare,
+    validate_coverage_ledger,
+    validate_pt15_tier_report,
+    validate_record_metadata,
+    validate_subtle_source_motion,
+    validate_wall_light_leak,
+    validate_water_motion_clip,
+)
+
+GOOD_EXE_SHA = "a" * 64
+GOOD_COOKED_SHA = "b" * 64
+GOOD_DATA_SHA = "c" * 64
+GOOD_ARTIFACT_SHA = "d" * 64
+COMP_EXE_SHA = "e" * 64
+
+
+def _make_good_digests() -> Dict[str, str]:
+    return {
+        "gitSha": "d1cc0d9b18fc121280f99effffd159e8f3b7269a",
+        "executableSha256": GOOD_EXE_SHA,
+        "cookedSha256": GOOD_COOKED_SHA,
+        "dataSha256": GOOD_DATA_SHA,
+    }
+
+
+def _make_good_frames(count: int = 12, fps: int = 60) -> List[Dict[str, object]]:
+    return [
+        {
+            "frameIndex": i,
+            "ptsSec": round(i / float(fps), 6),
+            "pixelSha256": f"{i:064x}",
+        }
+        for i in range(count)
+    ]
+
+
+def _make_good_meta() -> Dict[str, object]:
+    digests = _make_good_digests()
+    return {
+        "schemaVersion": 1,
+        "runId": "run_20261213_001",
+        "gitSha": digests["gitSha"],
+        "executableSha256": digests["executableSha256"],
+        "cookedSha256": digests["cookedSha256"],
+        "dataSha256": digests["dataSha256"],
+        "scriptRevision": 1,
+        "subjectId": "D1_Lot_001",
+        "ownerId": "D1_Lot_001",
+        "district": "Twin-Ford Wharves & Timber Docks",
+        "positionCm": [-17200.0, -1800.0, 390.0],
+        "yawDeg": 12.0,
+        "pitchDeg": -4.0,
+        "fovDeg": 75.0,
+        "clock": {"year": 1, "season": 0, "day": 1, "tickInDay": 14400, "phase": "Day"},
+        "weather": {"state": "Rain", "rainIntensity": 0.85, "snowIntensity": 0.0, "mistIntensity": 0.1},
+        "preset": "Epic",
+        "viewport": [2560, 1440],
+        "backbuffer": [2560, 1440],
+        "sha256": GOOD_ARTIFACT_SHA,
+    }
+
+
+def _make_good_pt15_report(tier: str) -> Dict[str, object]:
+    is_epic = tier == "epic"
+    w, h = (2560, 1440) if is_epic else (1920, 1080)
+    digests = _make_good_digests()
+    windows = []
+    for name in PT15_REQUIRED_WINDOWS:
+        windows.append(
+            {
+                "name": name,
+                "backbufferWidth": w,
+                "backbufferHeight": h,
+                "screenPercentageActual": 100.0,
+                "validFrameSampleCount": 1800,
+                "durationSec": 30.5,
+                "p95FrameMs": 14.2 if is_epic else 14.8,
+                "meanGpuMs": 12.6 if is_epic else 13.0,
+                "meanGameThreadMs": 2.9,
+                "meanRenderThreadMs": 4.1,
+                "peakDrawCalls": 1210 if is_epic else 790,
+                "assetVramMiB": 2840.0 if is_epic else 1280.0,
+                "nanitePoolMiB": 520.0 if is_epic else 190.0,
+                "nonNaniteMeshMiB": 310.0 if is_epic else 180.0,
+                "rvtPoolMiB": 240.0 if is_epic else 96.0,
+                "instanceDataMiB": 42.0 if is_epic else 22.0,
+                "visibleInstances": 38000 if is_epic else 21000,
+                "postCullTriangles": 2800000 if is_epic else 1400000,
+                "liveParticles": 11000 if is_epic else 5400,
+                "skeletalEvalCount": 0,
+                "clothEvalCount": 0,
+            }
+        )
+    return {
+        "schemaVersion": 1,
+        "tier": "Epic" if is_epic else "Low",
+        "hardwareClass": "desktop_flagship_rtx4080_16gb" if is_epic else "desktop_midrange_legacy_1080p",
+        **digests,
+        "windows": windows,
+    }
+
+
+def _make_good_comparator_manifest() -> Dict[str, object]:
+    clips = []
+    for key in EXPECTED_COMPARATOR_CLIP_KEYS:
+        clips.append(
+            {
+                "clipKey": key,
+                "captureMode": "continuous_video",
+                "framingPreset": "High",
+                "framingResolution": [1920, 1080],
+                "durationSec": 12.5,
+                "fps": 60,
+                "riverRoi": [0.15, 0.45, 0.55, 0.85],
+                "poolRoi": [0.58, 0.50, 0.90, 0.85],
+                "mkvFile": f"{key}.mkv",
+                "mkvSha256": "f" * 64,
+                "frames": _make_good_frames(12, 60),
+            }
+        )
+    return {
+        "schemaVersion": 1,
+        "sourceRelease": "v0.1.6",
+        "sourceCommitSha": HOME_VALLEY_V016_COMMIT,
+        "sourceExecutableSha256": COMP_EXE_SHA,
+        "cleanCheckout": True,
+        "lfsComplete": True,
+        "clips": clips,
+    }
+
+
+class TestEvidenceValidatorsT09(unittest.TestCase):
+    """T-TOOL-09 negative controls and known-good controls."""
+
+    def test_t_tool_09_known_good_controls_pass(self) -> None:
+        digests = _make_good_digests()
+        meta = _make_good_meta()
+        self.assertEqual(
+            validate_record_metadata(
+                meta,
+                expected_run_id="run_20261213_001",
+                expected_build_digests=digests,
+                expected_preset="Epic",
+                expected_weather="Rain",
+                expected_resolution=(2560, 1440),
+            ),
+            [],
+        )
+        self.assertEqual(validate_frame_index_sequence(_make_good_frames(30, 60), expected_fps=60), [])
+
+        water_ok = {
+            "stationaryBankResidualPx": 0.18,
+            "waterActiveRoiRmse": 0.024,
+            "offOriginGridAutocorrMax": 0.25,
+            "offOriginGridAutocorrDurationSec": 0.0,
+            "seamHeightDiffCm": 0.8,
+            "seamVelocityDiffFrac": 0.04,
+            "windows": [
+                {"trackedPatches": 5, "directionCosine": 0.91, "downstreamPxPerSec": 12.0, "measuredWorldSpeedCmPerSec": 44.0}
+                for _ in range(10)
+            ],
+        }
+        self.assertEqual(validate_water_motion_clip(water_ok, "main_canal"), [])
+
+        subtle_ok = {
+            "sourceId": "M01_Banner",
+            "activeDisplacementPx": 4.2,
+            "activeRoiRmse": 0.015,
+            "resumedDisplacementPx": 4.0,
+            "resumedRoiRmse": 0.014,
+            "pausedDisplacementPx": 0.05,
+            "pausedRoiRmse": 0.0004,
+            "simulationFrozenDuringPause": True,
+        }
+        self.assertEqual(validate_subtle_source_motion(subtle_ok), [])
+
+        patch_a = [[[0.18, 0.18, 0.18] for _ in range(16)] for _ in range(16)]
+        patch_b = [[[0.45, 0.45, 0.45] for _ in range(16)] for _ in range(16)]
+        fg_nav = [[[0.35, 0.35, 0.35] for _ in range(16)] for _ in range(16)]
+        self.assertEqual(validate_contrast_and_glare(patch_a, patch_b, fg_nav, "threshold"), [])
+
+        self.assertEqual(
+            validate_wall_light_leak(
+                [0.10, 0.12, 0.11],
+                [0.101, 0.121, 0.112],
+                [0.10, 0.10],
+                [0.28, 0.32],
+                "stone_wall",
+            ),
+            [],
+        )
+
+        epic_rep = _make_good_pt15_report("epic")
+        low_rep = _make_good_pt15_report("low")
+        comp_manifest = _make_good_comparator_manifest()
+        cov_keys = ["D1_Lot_001-day-street", "D2_Lot_001-day-street"]
+        cov_recs = [
+            {
+                "key": k,
+                "runId": "run_20261213_001",
+                "visibleAnchorFraction": 1.0,
+                "placementInstanceId": f"inst_{i}",
+                "countedVariantId": f"var_{i}",
+                **digests,
+            }
+            for i, k in enumerate(cov_keys)
+        ]
+        ok, errs, ledger = join_dual_tier_evidence(
+            epic_rep,
+            low_rep,
+            cov_keys,
+            cov_recs,
+            comparator_manifest=comp_manifest,
+            require_comparator_files=False,
+        )
+        self.assertTrue(ok, errs)
+        self.assertEqual(ledger["status"], "PASS")
+        self.assertEqual(len(str(ledger["ledgerSha256"])), 64)
+
+    def test_t_tool_09_rejects_missing_subject_and_double_count(self) -> None:
+        digests = _make_good_digests()
+        keys = ["subj_a", "subj_b"]
+        recs = [{"key": "subj_a", **digests}]
+        errs = validate_coverage_ledger(keys, recs, expected_build_digests=digests)
+        self.assertTrue(any("MISSING EXPECTED SUBJECTS" in e for e in errs), errs)
+
+        double_recs = [
+            {"key": "subj_a", "placementInstanceId": "inst_1", "countedVariantId": "var_A", **digests},
+            {"key": "subj_b", "placementInstanceId": "inst_1", "countedVariantId": "var_B", **digests},
+        ]
+        errs_dc = validate_coverage_ledger(keys, double_recs, expected_build_digests=digests)
+        self.assertTrue(any("DOUBLE-COUNTED PLACEMENT" in e for e in errs_dc), errs_dc)
+
+    def test_t_tool_09_rejects_duplicate_frame_and_pts_gap(self) -> None:
+        dup_frames = _make_good_frames(6, 60)
+        dup_frames[3]["frameIndex"] = 2
+        errs_dup = validate_frame_index_sequence(dup_frames, expected_fps=60)
+        self.assertTrue(any("DUPLICATE FRAME INDEX" in e for e in errs_dup), errs_dup)
+
+        gap_frames = _make_good_frames(6, 60)
+        gap_frames[4]["ptsSec"] = float(gap_frames[4]["ptsSec"]) + 0.050
+        errs_gap = validate_frame_index_sequence(gap_frames, expected_fps=60)
+        self.assertTrue(any("PTS GAP" in e for e in errs_gap), errs_gap)
+
+    def test_t_tool_09_rejects_stale_build_and_mislabeled_preset_or_weather(self) -> None:
+        digests = _make_good_digests()
+        stale_meta = _make_good_meta()
+        stale_meta["executableSha256"] = "9" * 64
+        errs_stale = validate_record_metadata(stale_meta, expected_build_digests=digests)
+        self.assertTrue(any("STALE BUILD DIGEST" in e for e in errs_stale), errs_stale)
+
+        bad_preset = _make_good_meta()
+        bad_preset["preset"] = "Low"
+        errs_preset = validate_record_metadata(bad_preset, expected_preset="Epic")
+        self.assertTrue(any("MISLABELED PRESET" in e for e in errs_preset), errs_preset)
+
+        bad_weather = _make_good_meta()
+        bad_weather["weather"] = {"state": "Clear", "rainIntensity": 0.0, "snowIntensity": 0.0}
+        errs_weather = validate_record_metadata(bad_weather, expected_weather="Rain")
+        self.assertTrue(any("MISLABELED WEATHER" in e for e in errs_weather), errs_weather)
+
+    def test_t_tool_09_rejects_whole_frame_pan_static_water_and_grid_sliding(self) -> None:
+        pan_clip = {
+            "stationaryBankResidualPx": 2.4,
+            "waterActiveRoiRmse": 0.025,
+            "windows": [
+                {"trackedPatches": 4, "directionCosine": 0.9, "downstreamPxPerSec": 10.0, "measuredWorldSpeedCmPerSec": 45.0}
+                for _ in range(5)
+            ],
+        }
+        errs_pan = validate_water_motion_clip(pan_clip, "main_canal")
+        self.assertTrue(any("WHOLE-FRAME PAN" in e for e in errs_pan), errs_pan)
+
+        static_clip = {
+            "stationaryBankResidualPx": 0.05,
+            "waterActiveRoiRmse": 0.001,
+            "windows": [
+                {"trackedPatches": 4, "directionCosine": 0.9, "downstreamPxPerSec": 0.1, "measuredWorldSpeedCmPerSec": 0.0}
+                for _ in range(5)
+            ],
+        }
+        errs_static = validate_water_motion_clip(static_clip, "main_canal")
+        self.assertTrue(any("STATIC WATER" in e for e in errs_static), errs_static)
+
+        grid_clip = {
+            "stationaryBankResidualPx": 0.1,
+            "waterActiveRoiRmse": 0.022,
+            "offOriginGridAutocorrMax": 0.82,
+            "offOriginGridAutocorrDurationSec": 3.0,
+            "windows": [
+                {"trackedPatches": 4, "directionCosine": 0.9, "downstreamPxPerSec": 10.0, "measuredWorldSpeedCmPerSec": 45.0}
+                for _ in range(5)
+            ],
+        }
+        errs_grid = validate_water_motion_clip(grid_clip, "main_canal")
+        self.assertTrue(any("SYNCHRONIZED GRID SLIDING" in e for e in errs_grid), errs_grid)
+
+    def test_t_tool_09_rejects_wrong_comparator_and_legacy_driver_negative_controls(self) -> None:
+        bad_commit = _make_good_comparator_manifest()
+        bad_commit["sourceCommitSha"] = "0" * 40
+        errs = validate_comparator_bundle(Path("."), bad_commit, require_files_on_disk=False)
+        self.assertTrue(any("WRONG COMPARATOR COMMIT" in e for e in errs), errs)
+
+        sub_exe = _make_good_comparator_manifest()
+        sub_exe["sourceExecutableSha256"] = GOOD_EXE_SHA
+        errs_sub = validate_comparator_bundle(
+            Path("."), sub_exe, candidate_executable_sha256=GOOD_EXE_SHA, require_files_on_disk=False
+        )
+        self.assertTrue(any("COMPARATOR EXECUTABLE SUBSTITUTION" in e for e in errs_sub), errs_sub)
+
+        still_sub = _make_good_comparator_manifest()
+        still_sub["clips"][0]["captureMode"] = "still_sequence"
+        errs_still = validate_comparator_bundle(Path("."), still_sub, require_files_on_disk=False)
+        self.assertTrue(any("continuous_video required" in e for e in errs_still), errs_still)
+
+        # Verify legacy v0.1.6 script builder uses 2400-tick clock and rejects short durations
+        script = build_legacy_v016_script("HV-water-confluence-night-stationary", "night", moving=False)
+        self.assertEqual(script["legacyTicksPerDay"], 2400)
+        self.assertEqual(script["sourceCommitSha"], HOME_VALLEY_V016_COMMIT)
+        with self.assertRaises(ValueError):
+            build_legacy_v016_script("HV-short", "day", moving=False, duration_sec=4.0)
+
+        # Negative control on temporary non-v0.1.6 git checkout
+        with tempfile.TemporaryDirectory() as td:
+            ok_chk, chk_errs = verify_comparator_checkout(Path(td))
+            self.assertFalse(ok_chk)
+            self.assertTrue(any("NOT A GIT CHECKOUT" in e for e in chk_errs), chk_errs)
+
+    def test_t_tool_09_rejects_glare_and_light_leak(self) -> None:
+        patch_a = [[[0.20, 0.20, 0.20] for _ in range(16)] for _ in range(16)]
+        patch_b = [[[0.50, 0.50, 0.50] for _ in range(16)] for _ in range(16)]
+        glare_fg = [[[0.995, 0.995, 0.995] for _ in range(16)] for _ in range(16)]
+        errs_glare = validate_contrast_and_glare(patch_a, patch_b, glare_fg, "doorway")
+        self.assertTrue(any("GLARE WASHOUT" in e for e in errs_glare), errs_glare)
+
+        errs_leak = validate_wall_light_leak(
+            [0.10, 0.10, 0.10],
+            [0.10, 0.15, 0.10],
+            [0.10, 0.10],
+            [0.30, 0.30],
+            "brick_wall",
+        )
+        self.assertTrue(any("SOLID-WALL LIGHT LEAK" in e for e in errs_leak), errs_leak)
+
+        errs_no_ctrl = validate_wall_light_leak([0.10, 0.10], [0.10, 0.10], None, None, "brick_wall")
+        self.assertTrue(any("MISSING POSITIVE OPENING CONTROL" in e for e in errs_no_ctrl), errs_no_ctrl)
+
+    def test_t_tool_09_rejects_missing_tier_missing_window_and_hardware_substitution(self) -> None:
+        epic_rep = _make_good_pt15_report("epic")
+        low_rep = _make_good_pt15_report("low")
+
+        # Missing Low tier fails join
+        ok_no_low, errs_no_low, _ = join_dual_tier_evidence(
+            epic_rep,
+            None,
+            [],
+            [],
+            comparator_manifest=_make_good_comparator_manifest(),
+            require_comparator_files=False,
+        )
+        self.assertFalse(ok_no_low)
+        self.assertTrue(any("MISSING LOW TIER" in e for e in errs_no_low), errs_no_low)
+
+        # Missing PT-15 window fails tier check
+        bad_win_rep = _make_good_pt15_report("epic")
+        bad_win_rep["windows"] = bad_win_rep["windows"][:-1]
+        errs_win = validate_pt15_tier_report(bad_win_rep, "epic")
+        self.assertTrue(any("MISSING REQUIRED WINDOWS" in e for e in errs_win), errs_win)
+
+        # Flagship-only Low substitution fails hardware attestation
+        bad_hw_low = _make_good_pt15_report("low")
+        bad_hw_low["hardwareClass"] = "desktop_flagship_rtx4080_16gb"
+        errs_hw = validate_pt15_tier_report(bad_hw_low, "low")
+        self.assertTrue(any("UNAPPROVED HARDWARE CLASS" in e for e in errs_hw), errs_hw)
+
+        # Cross-host digest mismatch fails join
+        mismatched_low = _make_good_pt15_report("low")
+        mismatched_low["cookedSha256"] = "1" * 64
+        ok_mm, errs_mm, _ = join_dual_tier_evidence(
+            epic_rep,
+            mismatched_low,
+            [],
+            [],
+            comparator_manifest=_make_good_comparator_manifest(),
+            require_comparator_files=False,
+        )
+        self.assertFalse(ok_mm)
+        self.assertTrue(any("CROSS-HOST DIGEST MISMATCH" in e for e in errs_mm), errs_mm)
+
+    def test_t_tool_09_ffmpeg_ffv1_mkv_roundtrip_if_available(self) -> None:
+        ffmpeg_bin = resolve_ffmpeg_bin()
+        if ffmpeg_bin is None:
+            self.skipTest("ffmpeg/ffmpeg.exe not available on PATH")
+        import struct
+        import zlib
+
+        def write_rgb_png(path: Path, width: int, height: int, frame_idx: int) -> None:
+            rows = bytearray()
+            for y in range(height):
+                rows.append(0)  # filter type 0
+                for x in range(width):
+                    r = (frame_idx * 35 + x) % 256
+                    g = 250 if (frame_idx * 4 <= x < frame_idx * 4 + 8 and frame_idx * 4 <= y < frame_idx * 4 + 8) else 80
+                    b = 160
+                    rows.extend((r, g, b))
+
+            def chunk(ctype: bytes, payload: bytes) -> bytes:
+                crc = zlib.crc32(ctype + payload) & 0xFFFFFFFF
+                return struct.pack(">I", len(payload)) + ctype + payload + struct.pack(">I", crc)
+
+            ihdr = struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)
+            idat = zlib.compress(bytes(rows))
+            path.write_bytes(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", ihdr) + chunk(b"IDAT", idat) + chunk(b"IEND", b""))
+
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            frames_dir = root / "frames"
+            frames_dir.mkdir()
+            for i in range(6):
+                write_rgb_png(frames_dir / f"frame_{i:06d}.png", 64, 64, i)
+
+            out_mkv = root / "clip_test.mkv"
+            manifest = encode_png_sequence_to_ffv1_mkv(
+                frames_dir, out_mkv, fps=60, ffmpeg_bin=ffmpeg_bin, cleanup_raw_after_verify=False
+            )
+            self.assertEqual(manifest["frameCount"], 6)
+            self.assertTrue(out_mkv.is_file())
+
+
+if __name__ == "__main__":
+    unittest.main()

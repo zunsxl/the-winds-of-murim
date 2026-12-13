@@ -1,0 +1,62 @@
+{
+  "schemaVersion": 1,
+  "id": "PT-22",
+  "kind": "Capture",
+  "releaseChecks": [
+    "AC-004",
+    "AC-005",
+    "AC-006",
+    "AC-007",
+    "AC-008",
+    "ART-022",
+    "ART-024",
+    "ART-025",
+    "ART-026",
+    "ART-030"
+  ],
+  "resolution": [
+    2560,
+    1440
+  ],
+  "routeIndex": "tests/playtest/routes/routes_index.json",
+  "evidence": [
+    "PT-22-entry-coverage.json"
+  ],
+  "steps": [
+    {
+      "op": "start_session"
+    },
+    {
+      "op": "ui_set_graphics_preset",
+      "target": "Epic",
+      "upscaler": "TSR",
+      "renderScale": 100.0,
+      "sharpness": 0.35
+    },
+    {
+      "op": "wait_frames",
+      "frames": 120
+    },
+    {
+      "op": "probe_subject",
+      "subjectId": "BLD_D1_001",
+      "x": -15075.0,
+      "y": -26509.0,
+      "z": 370.0
+    },
+    {
+      "op": "interact_door"
+    },
+    {
+      "op": "wait_seconds",
+      "durationSec": 0.75
+    },
+    {
+      "op": "audit_coverage",
+      "output": "PT-22-entry-coverage.json"
+    },
+    {
+      "op": "quit_app"
+    }
+  ]
+}

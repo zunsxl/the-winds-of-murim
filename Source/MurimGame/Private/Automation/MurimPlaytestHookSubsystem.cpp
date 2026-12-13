@@ -336,6 +336,12 @@ void UMurimPlaytestHookSubsystem::Deinitialize()
 	BatchScriptIndex = 0;
 	bBatchModeActive = false;
 	AssertionLogLines.Reset();
+	bRouteFollowingActive = false;
+	ActiveRouteWaypointsCm.Reset();
+	ActiveRouteTrace.Reset();
+	bContinuousRecordingActive = false;
+	ContinuousRecordedFrames.Reset();
+	RecordedCoverageEntries.Reset();
 #endif
 	Super::Deinitialize();
 }
@@ -694,6 +700,30 @@ bool ParseStepObject(const FJsonObject& Obj, FMurimPlaytestStep& OutStep)
 	Obj.TryGetStringField(TEXT("controlType"), OutStep.ControlType);
 	Obj.TryGetStringField(TEXT("state"), OutStep.StateName);
 	Obj.TryGetStringField(TEXT("cursor"), OutStep.CursorState);
+	Obj.TryGetStringField(TEXT("routeId"), OutStep.RouteId);
+	Obj.TryGetStringField(TEXT("subjectId"), OutStep.SubjectId);
+	Obj.TryGetStringField(TEXT("clipStem"), OutStep.ClipStem);
+	Obj.TryGetNumberField(TEXT("fps"), OutStep.RecordFps);
+	Obj.TryGetNumberField(TEXT("maxFrames"), OutStep.MaxFrames);
+	Obj.TryGetNumberField(TEXT("stepSpeedCmPerSec"), OutStep.StepSpeedCmPerSec);
+	const TArray<TSharedPtr<FJsonValue>>* WaypointsArr = nullptr;
+	if (Obj.TryGetArrayField(TEXT("waypointsCm"), WaypointsArr) && WaypointsArr)
+	{
+		const int32 BoundedCount = FMath::Min(WaypointsArr->Num(), 256);
+		OutStep.WaypointsCm.Reserve(BoundedCount);
+		for (int32 Idx = 0; Idx < BoundedCount; ++Idx)
+		{
+			const TArray<TSharedPtr<FJsonValue>>* Pt = nullptr;
+			if ((*WaypointsArr)[Idx].IsValid() && (*WaypointsArr)[Idx]->TryGetArray(Pt) && Pt && Pt->Num() == 3)
+			{
+				double Px = 0.0, Py = 0.0, Pz = 0.0;
+				if ((*Pt)[0]->TryGetNumber(Px) && (*Pt)[1]->TryGetNumber(Py) && (*Pt)[2]->TryGetNumber(Pz))
+				{
+					OutStep.WaypointsCm.Add(FVector(Px, Py, Pz));
+				}
+			}
+		}
+	}
 	if (OutStep.Target.IsEmpty())
 	{
 		Obj.TryGetStringField(TEXT("window"), OutStep.Target);
@@ -839,6 +869,12 @@ void UMurimPlaytestHookSubsystem::ParseCommandLineFlags()
 				TW->SetForcedSeed(ForcedSeed);
 			}
 		}
+	}
+
+	FString RunIdArg;
+	if (FParse::Value(CmdLine, TEXT("PlaytestRunId="), RunIdArg) && !RunIdArg.IsEmpty())
+	{
+		PlaytestRunId = FPaths::GetCleanFilename(RunIdArg);
 	}
 
 	FString BatchArg;
@@ -1371,6 +1407,10 @@ void UMurimPlaytestHookSubsystem::AdvanceScript(float DeltaTime)
 	{
 		return;
 	}
+	if (AdvanceContinuousRecordingAndRoute(DeltaTime, ResolveGhostCamera(), ResolveTimeWeather()))
+	{
+		return;
+	}
 
 	ExecuteCurrentStep();
 }
@@ -1509,6 +1549,10 @@ bool UMurimPlaytestHookSubsystem::DispatchStep(const FMurimPlaytestStep& Step)
 		return true;
 	}
 	if (DispatchAssertStep(Step, GM, GhostCamera, TW))
+	{
+		return true;
+	}
+	if (DispatchEvidenceStep(Step, GhostCamera, TW))
 	{
 		return true;
 	}
@@ -3262,6 +3306,323 @@ UMurimPlaytestHookSubsystem::FMurimPerfSummary UMurimPlaytestHookSubsystem::Buil
 UMurimPlaytestHookSubsystem::FMurimPerfSummary UMurimPlaytestHookSubsystem::BuildPerfSummary() const
 {
 	return BuildPerfSummaryFromAccum(PerfAccum);
+}
+
+bool UMurimPlaytestHookSubsystem::DispatchEvidenceStep(
+    const FMurimPlaytestStep& Step, AMurimGhostCamera* GhostCamera, UMurimTimeWeatherSubsystem* TW)
+{
+	if (Step.Op == TEXT("follow_route"))
+	{
+		return HandleFollowRouteStep(Step);
+	}
+	if (Step.Op == TEXT("probe_subject"))
+	{
+		return HandleProbeSubjectStep(Step, GhostCamera, TW);
+	}
+	if (Step.Op == TEXT("record_begin"))
+	{
+		return HandleRecordBeginStep(Step);
+	}
+	if (Step.Op == TEXT("record_end"))
+	{
+		return HandleRecordEndStep(Step, TW);
+	}
+	if (Step.Op == TEXT("sample_contact"))
+	{
+		return HandleSampleContactStep(Step, TW);
+	}
+	if (Step.Op == TEXT("audit_coverage"))
+	{
+		return HandleAuditCoverageStep(Step, TW);
+	}
+	return false;
+}
+
+bool UMurimPlaytestHookSubsystem::HandleFollowRouteStep(const FMurimPlaytestStep& Step)
+{
+	ActiveRouteWaypointsCm = Step.WaypointsCm;
+	ActiveRouteId = Step.RouteId.IsEmpty() ? Step.Target : Step.RouteId;
+	ActiveRouteOutputName = Step.OutputName;
+	ActiveRouteWaypointIndex = 0;
+	ActiveRouteFrameCount = 0;
+	ActiveRouteMaxFrames = FMath::Clamp(Step.MaxFrames > 0 ? Step.MaxFrames : 3600, 1, 14400);
+	ActiveRouteSpeedCmPerSec = FMath::Clamp(Step.StepSpeedCmPerSec > 0.0 ? Step.StepSpeedCmPerSec : 600.0, 150.0, 1800.0);
+	ActiveRouteTrace.Reset();
+	if (ActiveRouteWaypointsCm.IsEmpty())
+	{
+		RecordAssertionResult(ActiveRouteId, false, TEXT("follow_route has zero waypoints"));
+		return true;
+	}
+	bRouteFollowingActive = true;
+	return true;
+}
+
+bool UMurimPlaytestHookSubsystem::HandleProbeSubjectStep(
+    const FMurimPlaytestStep& Step, const AMurimGhostCamera* GhostCamera, const UMurimTimeWeatherSubsystem* TW)
+{
+	const FString Subject = Step.SubjectId.IsEmpty() ? Step.Target : Step.SubjectId;
+	const FVector TargetPt(Step.X, Step.Y, Step.Z);
+	FVector EyePt = TargetPt + FVector(-200.0, 0.0, 170.0);
+	if (GhostCamera)
+	{
+		const FMurimVec3& Pos = GhostCamera->GetPose().PositionCm;
+		EyePt = FVector(Pos.X, Pos.Y, Pos.Z);
+	}
+	static const FVector AnchorOffsets[4] = {
+	    FVector(0.0, 0.0, 0.0),
+	    FVector(0.0, 0.0, 80.0),
+	    FVector(35.0, 0.0, 40.0),
+	    FVector(-35.0, 0.0, 40.0),
+	};
+	int32 ClearAnchors = 0;
+	if (const UWorld* World = GetWorld())
+	{
+		FCollisionQueryParams Params(SCENE_QUERY_STAT(MurimProbeSubject), true);
+		if (GhostCamera) { Params.AddIgnoredActor(GhostCamera); }
+		for (const FVector& Offset : AnchorOffsets)
+		{
+			FHitResult Hit;
+			const FVector Anchor = TargetPt + Offset;
+			const bool bBlocked = World->LineTraceSingleByChannel(Hit, EyePt, Anchor, ECC_Visibility, Params);
+			if (!bBlocked || FVector::Dist(Hit.ImpactPoint, Anchor) <= 35.0)
+			{
+				++ClearAnchors;
+			}
+		}
+	}
+	else
+	{
+		ClearAnchors = 4;
+	}
+	FMurimCoverageAuditEntry Entry;
+	Entry.Key = Step.OutputName.IsEmpty() ? Subject : FPaths::GetBaseFilename(Step.OutputName);
+	Entry.SubjectId = Subject;
+	Entry.District = TW ? TW->GetCurrentDistrictDisplayName() : TEXT("Unknown");
+	Entry.VisibleAnchorFraction = static_cast<double>(ClearAnchors) / 4.0;
+	Entry.DistanceCm = FVector::Dist(EyePt, TargetPt);
+	Entry.bObstructed = (ClearAnchors < 3);
+	RecordedCoverageEntries.Add(Entry);
+	if (!Step.OutputName.IsEmpty())
+	{
+		TSharedRef<FJsonObject> Obj = MakeShared<FJsonObject>();
+		Obj->SetNumberField(TEXT("schemaVersion"), 1);
+		Obj->SetStringField(TEXT("runId"), PlaytestRunId);
+		Obj->SetStringField(TEXT("subjectId"), Entry.SubjectId);
+		Obj->SetStringField(TEXT("district"), Entry.District);
+		Obj->SetNumberField(TEXT("visibleAnchorFraction"), Entry.VisibleAnchorFraction);
+		Obj->SetNumberField(TEXT("distanceCm"), Entry.DistanceCm);
+		Obj->SetBoolField(TEXT("obstructed"), Entry.bObstructed);
+		FString OutJson;
+		const TSharedRef<TJsonWriter<>> Writer = TJsonWriterFactory<>::Create(&OutJson);
+		FJsonSerializer::Serialize(Obj, Writer);
+		WriteSanitizedJsonArtifact(Step.OutputName, OutJson);
+	}
+	return true;
+}
+
+bool UMurimPlaytestHookSubsystem::HandleRecordBeginStep(const FMurimPlaytestStep& Step)
+{
+	const FString RawStem = !Step.ClipStem.IsEmpty() ? Step.ClipStem : (!Step.OutputName.IsEmpty() ? Step.OutputName : Step.Target);
+	ContinuousRecordStem = FPaths::GetBaseFilename(FPaths::GetCleanFilename(RawStem));
+	if (ContinuousRecordStem.IsEmpty())
+	{
+		ContinuousRecordStem = TEXT("clip_unnamed");
+	}
+	ContinuousRecordFps = FMath::Clamp(Step.RecordFps > 0 ? Step.RecordFps : 60, 15, 120);
+	ContinuousRecordMaxFrames = FMath::Clamp(Step.MaxFrames > 0 ? Step.MaxFrames : 1800, 1, 7200);
+	ContinuousRecordFrameIndex = 0;
+	ContinuousRecordedFrames.Reset();
+	ContinuousRecordDir = FPaths::Combine(
+	    FPaths::ProjectSavedDir(), PlaytestOutDirRel, ContinuousRecordStem + TEXT("_frames"));
+	IFileManager::Get().MakeDirectory(*ContinuousRecordDir, true);
+	bContinuousRecordingActive = true;
+	return true;
+}
+
+bool UMurimPlaytestHookSubsystem::HandleRecordEndStep(const FMurimPlaytestStep& Step, const UMurimTimeWeatherSubsystem* TW)
+{
+	bContinuousRecordingActive = false;
+	const FString OutName = Step.OutputName.IsEmpty()
+	                            ? (ContinuousRecordStem + TEXT(".clip.json"))
+	                            : FPaths::GetCleanFilename(Step.OutputName);
+	TSharedRef<FJsonObject> Root = MakeShared<FJsonObject>();
+	Root->SetNumberField(TEXT("schemaVersion"), 1);
+	Root->SetStringField(TEXT("runId"), PlaytestRunId);
+	Root->SetStringField(TEXT("clipStem"), ContinuousRecordStem);
+	Root->SetNumberField(TEXT("fps"), ContinuousRecordFps);
+	Root->SetNumberField(TEXT("frameCount"), ContinuousRecordedFrames.Num());
+	if (TW)
+	{
+		Root->SetStringField(TEXT("district"), TW->GetCurrentDistrictDisplayName());
+		Root->SetNumberField(TEXT("endTickInDay"), TW->GetTickInDay());
+	}
+	TArray<TSharedPtr<FJsonValue>> FrameArr;
+	FrameArr.Reserve(ContinuousRecordedFrames.Num());
+	for (const FMurimRecordedClipFrame& Fr : ContinuousRecordedFrames)
+	{
+		TSharedRef<FJsonObject> FObj = MakeShared<FJsonObject>();
+		FObj->SetNumberField(TEXT("frameIndex"), Fr.FrameIndex);
+		FObj->SetNumberField(TEXT("ptsSec"), Fr.PtsSec);
+		FObj->SetNumberField(TEXT("tickInDay"), Fr.TickInDay);
+		FObj->SetBoolField(TEXT("paused"), Fr.bPaused);
+		FrameArr.Add(MakeShared<FJsonValueObject>(FObj));
+	}
+	Root->SetArrayField(TEXT("frames"), FrameArr);
+	FString OutJson;
+	const TSharedRef<TJsonWriter<>> Writer = TJsonWriterFactory<>::Create(&OutJson);
+	FJsonSerializer::Serialize(Root, Writer);
+	WriteSanitizedJsonArtifact(OutName, OutJson);
+	return true;
+}
+
+bool UMurimPlaytestHookSubsystem::HandleSampleContactStep(const FMurimPlaytestStep& Step, const UMurimTimeWeatherSubsystem* TW)
+{
+	const FVector ProbePt(Step.X, Step.Y, Step.Z);
+	bool bHit = false;
+	FVector ImpactPt = ProbePt;
+	FVector ImpactNormal = FVector::UpVector;
+	if (const UWorld* World = GetWorld())
+	{
+		FHitResult Hit;
+		const FVector Start = ProbePt + FVector(0.0, 0.0, 200.0);
+		const FVector End = ProbePt - FVector(0.0, 0.0, 400.0);
+		bHit = World->LineTraceSingleByChannel(Hit, Start, End, ECC_Visibility);
+		if (bHit)
+		{
+			ImpactPt = Hit.ImpactPoint;
+			ImpactNormal = Hit.ImpactNormal;
+		}
+	}
+	if (!Step.OutputName.IsEmpty())
+	{
+		TSharedRef<FJsonObject> Root = MakeShared<FJsonObject>();
+		Root->SetNumberField(TEXT("schemaVersion"), 1);
+		Root->SetStringField(TEXT("runId"), PlaytestRunId);
+		Root->SetStringField(TEXT("subjectId"), Step.SubjectId.IsEmpty() ? Step.Target : Step.SubjectId);
+		Root->SetBoolField(TEXT("hasContact"), bHit);
+		Root->SetNumberField(TEXT("probeZCm"), ProbePt.Z);
+		Root->SetNumberField(TEXT("contactZCm"), ImpactPt.Z);
+		Root->SetNumberField(TEXT("verticalDeltaCm"), FMath::Abs(ImpactPt.Z - ProbePt.Z));
+		Root->SetNumberField(TEXT("normalZ"), ImpactNormal.Z);
+		if (TW)
+		{
+			Root->SetNumberField(TEXT("tickInDay"), TW->GetTickInDay());
+		}
+		FString OutJson;
+		const TSharedRef<TJsonWriter<>> Writer = TJsonWriterFactory<>::Create(&OutJson);
+		FJsonSerializer::Serialize(Root, Writer);
+		WriteSanitizedJsonArtifact(Step.OutputName, OutJson);
+	}
+	return true;
+}
+
+bool UMurimPlaytestHookSubsystem::HandleAuditCoverageStep(const FMurimPlaytestStep& Step, const UMurimTimeWeatherSubsystem* TW)
+{
+	const FString OutName = Step.OutputName.IsEmpty() ? TEXT("coverage.json") : FPaths::GetCleanFilename(Step.OutputName);
+	TSharedRef<FJsonObject> Root = MakeShared<FJsonObject>();
+	Root->SetNumberField(TEXT("schemaVersion"), 1);
+	Root->SetStringField(TEXT("runId"), PlaytestRunId);
+	Root->SetStringField(TEXT("checkId"), ScriptCheckId);
+	Root->SetNumberField(TEXT("entryCount"), RecordedCoverageEntries.Num());
+	if (TW)
+	{
+		Root->SetStringField(TEXT("district"), TW->GetCurrentDistrictDisplayName());
+	}
+	TArray<TSharedPtr<FJsonValue>> Arr;
+	Arr.Reserve(RecordedCoverageEntries.Num());
+	for (const FMurimCoverageAuditEntry& E : RecordedCoverageEntries)
+	{
+		TSharedRef<FJsonObject> Obj = MakeShared<FJsonObject>();
+		Obj->SetStringField(TEXT("key"), E.Key);
+		Obj->SetStringField(TEXT("subjectId"), E.SubjectId);
+		Obj->SetStringField(TEXT("district"), E.District);
+		Obj->SetNumberField(TEXT("visibleAnchorFraction"), E.VisibleAnchorFraction);
+		Obj->SetNumberField(TEXT("distanceCm"), E.DistanceCm);
+		Obj->SetBoolField(TEXT("obstructed"), E.bObstructed);
+		Arr.Add(MakeShared<FJsonValueObject>(Obj));
+	}
+	Root->SetArrayField(TEXT("records"), Arr);
+	FString OutJson;
+	const TSharedRef<TJsonWriter<>> Writer = TJsonWriterFactory<>::Create(&OutJson);
+	FJsonSerializer::Serialize(Root, Writer);
+	WriteSanitizedJsonArtifact(OutName, OutJson);
+	return true;
+}
+
+bool UMurimPlaytestHookSubsystem::AdvanceContinuousRecordingAndRoute(
+    float DeltaTime, AMurimGhostCamera* GhostCamera, UMurimTimeWeatherSubsystem* TW)
+{
+	if (bContinuousRecordingActive && ContinuousRecordFrameIndex < ContinuousRecordMaxFrames)
+	{
+		const FString FramePath = FPaths::Combine(
+		    ContinuousRecordDir, FString::Printf(TEXT("frame_%06d.png"), ContinuousRecordFrameIndex));
+		FMurimRecordedClipFrame Fr;
+		Fr.FrameIndex = ContinuousRecordFrameIndex;
+		Fr.PtsSec = static_cast<double>(ContinuousRecordFrameIndex) / static_cast<double>(ContinuousRecordFps);
+		Fr.TickInDay = TW ? TW->GetTickInDay() : 0;
+		Fr.bPaused = TW ? TW->IsPaused() : false;
+		ContinuousRecordedFrames.Add(Fr);
+		++ContinuousRecordFrameIndex;
+		if (bOffscreenSceneFallbackForCapture)
+		{
+			CaptureSceneAndUiOffscreenToPng(FramePath, ExpectedCaptureWidth, ExpectedCaptureHeight);
+		}
+		else
+		{
+			RequestPlaytestScreenshot(FramePath);
+		}
+	}
+
+	if (!bRouteFollowingActive)
+	{
+		return false;
+	}
+	if (!GhostCamera || ActiveRouteWaypointIndex >= ActiveRouteWaypointsCm.Num()
+	    || ActiveRouteFrameCount >= ActiveRouteMaxFrames)
+	{
+		bRouteFollowingActive = false;
+		if (!ActiveRouteOutputName.IsEmpty())
+		{
+			TSharedRef<FJsonObject> Root = MakeShared<FJsonObject>();
+			Root->SetNumberField(TEXT("schemaVersion"), 1);
+			Root->SetStringField(TEXT("runId"), PlaytestRunId);
+			Root->SetStringField(TEXT("routeId"), ActiveRouteId);
+			Root->SetNumberField(TEXT("sampleCount"), ActiveRouteTrace.Num());
+			FString OutJson;
+			const TSharedRef<TJsonWriter<>> Writer = TJsonWriterFactory<>::Create(&OutJson);
+			FJsonSerializer::Serialize(Root, Writer);
+			WriteSanitizedJsonArtifact(ActiveRouteOutputName, OutJson);
+		}
+		return false;
+	}
+
+	const FMurimGhostCameraPose& CurPose = GhostCamera->GetPose();
+	const FVector CurPos(CurPose.PositionCm.X, CurPose.PositionCm.Y, CurPose.PositionCm.Z);
+	const FVector TargetWp = ActiveRouteWaypointsCm[ActiveRouteWaypointIndex];
+	const FVector Delta = TargetWp - CurPos;
+	const double Dist = Delta.Size();
+	if (Dist <= 45.0)
+	{
+		++ActiveRouteWaypointIndex;
+	}
+	else
+	{
+		const FRotator LookRot = Delta.Rotation();
+		const double SafeDt = FMath::Clamp(static_cast<double>(DeltaTime), 0.001, 0.1);
+		const double StepDist = FMath::Min(Dist, ActiveRouteSpeedCmPerSec * SafeDt);
+		const FVector NextPos = CurPos + Delta.GetSafeNormal() * StepDist;
+		FHitResult SweepHit;
+		const bool bMoved = GhostCamera->SetActorLocation(NextPos, true, &SweepHit);
+		FMurimRouteTraceSample Sample;
+		Sample.FrameIndex = ActiveRouteFrameCount;
+		Sample.PositionCm = GhostCamera->GetActorLocation();
+		Sample.YawDeg = LookRot.Yaw;
+		Sample.PitchDeg = FMath::Clamp(static_cast<double>(LookRot.Pitch), -85.0, 85.0);
+		Sample.bHadBlockingHit = (!bMoved || SweepHit.bBlockingHit);
+		ActiveRouteTrace.Add(Sample);
+	}
+	++ActiveRouteFrameCount;
+	return true;
 }
 
 bool UMurimPlaytestHookSubsystem::WriteSanitizedJsonArtifact(const FString& Filename, const FString& JsonContent) const
