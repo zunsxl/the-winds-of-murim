@@ -18,6 +18,8 @@
 #include "Engine/GameInstance.h"
 #include "Engine/PointLight.h"
 #include "Engine/SkyLight.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/StaticMeshSocket.h"
 #include "HAL/FileManager.h"
 #include "HAL/IConsoleManager.h"
 #include "Materials/MaterialInterface.h"
@@ -2100,6 +2102,83 @@ bool FMurimBerthFixtureT28Test::RunTest(const FString& Parameters)
 		         FVector::Dist(LineAEnd, ShoreA) <= 1.0);
 		TestTrue(TEXT("T-ENG-28 Mooring LineA midspan sag == -18 cm"),
 		         FVector::Dist(LineAMid, ExpectedMid) <= 1.0);
+	}
+
+	// Verify catalog SM_Vessel_Junk_01 socket defaults (-448, 0, 166) / (448, 0, 166) / (0, 0, 166) <= 1 cm.
+	const FVector JunkLineA(-448.0, 0.0, 166.0);
+	const FVector JunkLineB(448.0, 0.0, 166.0);
+	const FVector JunkRigRoot(0.0, 0.0, 166.0);
+	Berth->ConfigureBerth(TEXT("BRTH_JUNK_01"), 0, 640.0f, 208.0f, 1348.0f, ShoreA, ShoreB);
+	TestTrue(TEXT("T-ENG-28 Catalog Junk_01 LineA socket error <= 1 cm"),
+	         FVector::Dist(Berth->GetLineASocketLocalLocation(), JunkLineA) <= 1.0);
+	TestTrue(TEXT("T-ENG-28 Catalog Junk_01 LineB socket error <= 1 cm"),
+	         FVector::Dist(Berth->GetLineBSocketLocalLocation(), JunkLineB) <= 1.0);
+	TestTrue(TEXT("T-ENG-28 Catalog Junk_01 RigRoot socket error <= 1 cm"),
+	         FVector::Dist(Berth->GetRigRootLocalLocation(), JunkRigRoot) <= 1.0);
+
+	// Verify BlueprintCallable explicit socket overrides take effect with <= 1 cm error across motion poses.
+	const FVector OverrideLineA(-412.5, -18.0, 174.0);
+	const FVector OverrideLineB(412.5, 18.0, 174.0);
+	const FVector OverrideRigRoot(0.0, 0.0, 172.0);
+	Berth->SetExplicitSocketOverrides(OverrideLineA, OverrideLineB, OverrideRigRoot);
+	TestTrue(TEXT("T-ENG-28 Explicit override LineA local parity <= 1 cm"),
+	         FVector::Dist(Berth->GetLineASocketLocalLocation(), OverrideLineA) <= 1.0);
+	TestTrue(TEXT("T-ENG-28 Explicit override LineB local parity <= 1 cm"),
+	         FVector::Dist(Berth->GetLineBSocketLocalLocation(), OverrideLineB) <= 1.0);
+	TestTrue(TEXT("T-ENG-28 Explicit override RigRoot local parity <= 1 cm"),
+	         FVector::Dist(Berth->GetRigRootLocalLocation(), OverrideRigRoot) <= 1.0);
+
+	Berth->ApplyMotionPose(Motion, 3.25);
+	const FTransform PivotXform = Berth->GetHullPivot()->GetComponentTransform();
+	TestTrue(TEXT("T-ENG-28 Explicit override LineA world parity <= 1 cm"),
+	         FVector::Dist(Berth->GetLineASocketWorldLocation(), PivotXform.TransformPosition(OverrideLineA)) <= 1.0);
+	TestTrue(TEXT("T-ENG-28 Explicit override LineB world parity <= 1 cm"),
+	         FVector::Dist(Berth->GetLineBSocketWorldLocation(), PivotXform.TransformPosition(OverrideLineB)) <= 1.0);
+	TestTrue(TEXT("T-ENG-28 Explicit override mooring start parity <= 1 cm"),
+	         FVector::Dist(Berth->EvaluateMooringLinePoint(false, 0.0, Motion),
+	                       PivotXform.TransformPosition(OverrideLineA)) <= 1.0);
+
+	// Verify StaticMesh named socket reading ('LineA', 'LineB', 'RigRoot') and imported mesh swept envelope bounds.
+	Berth->ClearExplicitSocketOverrides();
+	Berth->ConfigureBerth(TEXT("BRTH_MESH_JUNK_01"), 0, 500.0f, 160.0f, 260.0f, ShoreA, ShoreB);
+	UStaticMesh* TransientJunkMesh = NewObject<UStaticMesh>(GetTransientPackage(), NAME_None, RF_Transient);
+	if (TestNotNull(TEXT("T-ENG-28 Transient Junk_01 StaticMesh created"), TransientJunkMesh))
+	{
+		auto AddNamedSocket = [TransientJunkMesh](const FName Name, const FVector& Loc)
+		{
+			UStaticMeshSocket* Sock = NewObject<UStaticMeshSocket>(TransientJunkMesh);
+			Sock->SocketName = Name;
+			Sock->RelativeLocation = Loc;
+			TransientJunkMesh->AddSocket(Sock);
+		};
+		AddNamedSocket(TEXT("LineA"), JunkLineA);
+		AddNamedSocket(TEXT("LineB"), JunkLineB);
+		AddNamedSocket(TEXT("RigRoot"), JunkRigRoot);
+
+		const FBox JunkLocalBounds(FVector(-640.0, -208.0, -108.0), FVector(640.0, 208.0, 1240.0));
+		TransientJunkMesh->SetExtendedBounds(FBoxSphereBounds(JunkLocalBounds));
+
+		Berth->AssignHullMesh(TransientJunkMesh);
+		TestTrue(TEXT("T-ENG-28 StaticMesh LineA socket overrides analytic fallback <= 1 cm"),
+		         FVector::Dist(Berth->GetLineASocketLocalLocation(), JunkLineA) <= 1.0);
+		TestTrue(TEXT("T-ENG-28 StaticMesh LineB socket overrides analytic fallback <= 1 cm"),
+		         FVector::Dist(Berth->GetLineBSocketLocalLocation(), JunkLineB) <= 1.0);
+		TestTrue(TEXT("T-ENG-28 StaticMesh RigRoot socket overrides analytic fallback <= 1 cm"),
+		         FVector::Dist(Berth->GetRigRootLocalLocation(), JunkRigRoot) <= 1.0);
+		TestEqual(TEXT("T-ENG-28 Assigned HullMesh stays NoCollision"),
+		          static_cast<uint8>(Berth->GetHullMeshComponent()->GetCollisionEnabled()),
+		          static_cast<uint8>(ECollisionEnabled::NoCollision));
+
+		const FVector SweptExtent = Berth->GetStationaryEnvelopeCollision()->GetUnscaledBoxExtent();
+		const FVector SweptCenter = Berth->GetStationaryEnvelopeCollision()->GetRelativeLocation();
+		TestTrue(TEXT("T-ENG-28 Stationary envelope X covers imported mesh + tilt"),
+		         SweptExtent.X > 640.0 + 30.0);
+		TestTrue(TEXT("T-ENG-28 Stationary envelope Y covers imported mesh + tilt"),
+		         SweptExtent.Y > 208.0 + 30.0);
+		TestTrue(TEXT("T-ENG-28 Stationary envelope Z covers imported draft+rig + heave/tilt"),
+		         SweptExtent.Z > 674.0 + 35.0);
+		TestTrue(TEXT("T-ENG-28 Stationary envelope center matches imported mesh bounds center"),
+		         FMath::Abs(SweptCenter.Z - 566.0) <= 1.0);
 	}
 
 	TW->UnregisterBerthActor(Berth);
