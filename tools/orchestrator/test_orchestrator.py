@@ -40,6 +40,19 @@ class TestCommonBoundaries(unittest.TestCase):
         self.assertFalse(orch_common.find_boundary_overlaps(["Content/Data/*.json"], ["Content/Data/*.csv"]))
         self.assertFalse(orch_common.find_boundary_overlaps(["Source/MurimCore/"], ["Staging/Terrain/"]))
 
+    def test_role_route_defaults_match_pi_profiles(self) -> None:
+        for role_key in ("designer", "technical-artist"):
+            route = orch_common.ROLE_ROUTES[role_key]
+            self.assertEqual(route.pi_provider, "openai-codex")
+            self.assertEqual(route.pi_model, "gpt-6.3-astra")
+            self.assertEqual(route.pi_thinking, "high")
+            prof = json.loads((REPO_ROOT / ".pi" / "profiles" / f"{role_key}.json").read_text(encoding="utf-8"))
+            self.assertEqual(prof["defaultProvider"], "openai-codex")
+            self.assertEqual(prof["defaultModel"], "gpt-6.3-astra")
+            self.assertEqual(prof["defaultThinkingLevel"], "high")
+        impl = orch_common.ROLE_ROUTES["implementer"]
+        self.assertEqual((impl.pi_provider, impl.pi_model, impl.pi_thinking), ("antigravity", "gemini-4-hydrogen", "high"))
+
 
 class TestTicketBriefSlicer(unittest.TestCase):
     def test_parse_v016_spec_dag_and_ranges(self) -> None:

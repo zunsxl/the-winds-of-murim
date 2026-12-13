@@ -28,7 +28,7 @@ class WatchdogProfile:
 
 @dataclass(frozen=True)
 class RoleRoute:
-    """Default model/thinking routing and agent profile paths for an Execution Plan role."""
+    """Default provider/model/thinking routing and agent profile paths for an Execution Plan role."""
 
     role_key: str
     profile_name: str
@@ -36,6 +36,7 @@ class RoleRoute:
     pi_model: str
     pi_thinking: str
     agy_model: str
+    pi_provider: str = "antigravity"
     read_only: bool = False
 
 
@@ -60,9 +61,10 @@ ROLE_ROUTES: dict[str, RoleRoute] = {
         "technical-artist",
         "technical-artist",
         "agents/technical-artist.md",
-        "gemini-4-neon",
+        "gpt-6.3-astra",
         "high",
         "gemini-4-neon-high",
+        pi_provider="openai-codex",
     ),
     "character-artist": RoleRoute(
         "character-artist",
@@ -76,9 +78,10 @@ ROLE_ROUTES: dict[str, RoleRoute] = {
         "designer",
         "designer",
         "agents/designer.md",
-        "gemini-4-neon",
+        "gpt-6.3-astra",
         "high",
         "gemini-4-neon-high",
+        pi_provider="openai-codex",
     ),
     "art-reviewer": RoleRoute(
         "art-reviewer",

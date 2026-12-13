@@ -380,7 +380,7 @@ def _write_log_header(ctx: LaunchContext, cmd_display: str) -> None:
             f"Ticket ID:    {ctx.ticket_id}",
             f"Run ID:       {ctx.run_id}",
             f"Role Profile: {ctx.role.agent_doc} ({ctx.role.profile_name})",
-            f"Runtime:      {ctx.runtime} (model={ctx.model}, thinking={ctx.thinking})",
+            f"Runtime:      {ctx.runtime} (provider={ctx.provider}, model={ctx.model}, thinking={ctx.thinking})",
             f"Worktree:     {ctx.worktree}",
             f"Branch:       {ctx.branch}",
             f"Base SHA:     {ctx.base_sha}",
@@ -411,7 +411,7 @@ def _spawn_detached_child(ctx: LaunchContext, prompt_text: str) -> tuple[int, in
     env = os.environ.copy()
     env["TWOM_WATCHDOG_TICKET"] = ctx.ticket_id
     env["TWOM_WATCHDOG_RUN_ID"] = ctx.run_id
-    if ctx.runtime == "pi-profile":
+    if ctx.runtime == "pi-profile" and ctx.provider == "antigravity":
         env["ANTIGRAVITY_ACP_DANGEROUSLY_SKIP_PERMISSIONS"] = "1"
         env["ANTIGRAVITY_ACP_AUTO_APPROVE"] = "1"
         env["ANTIGRAVITY_ACP_MODE"] = "plan" if ctx.role.read_only else "auto"
@@ -524,6 +524,7 @@ def _resolve_launch_context(args: argparse.Namespace, repo_root: Path) -> Launch
     run_id = f"{args.ticket}-{ts}-{secrets.token_hex(2)}"
     log_path = orchestrator_runtime_dir(repo_root) / version / f"{args.ticket}-{ts}.log"
 
+    provider = args.provider or role.pi_provider
     model = args.model or (role.agy_model if args.runtime == "agy" else role.pi_model)
     thinking = args.thinking or role.pi_thinking
     profile_name = args.profile or ("READ_ONLY_REVIEW" if role.read_only else "HEADLESS_FAST")
@@ -555,7 +556,7 @@ def _resolve_launch_context(args: argparse.Namespace, repo_root: Path) -> Launch
         verify_cmd=verify_cmd,
         gate_cmd=gate_cmd,
         runtime=args.runtime,
-        provider=args.provider,
+        provider=provider,
         model=model,
         thinking=thinking,
         mirror_dir=args.mirror_dir or "",
@@ -799,7 +800,7 @@ def _add_launch_parser(sub: argparse._SubParsersAction[argparse.ArgumentParser])
     p.add_argument("--profile", choices=tuple(WATCHDOG_PROFILES), default=None)
     p.add_argument("--hardware", choices=("GRANTED", "DEFERRED"), default="DEFERRED")
     p.add_argument("--runtime", choices=("pi-profile", "agy"), default="pi-profile")
-    p.add_argument("--provider", default="antigravity")
+    p.add_argument("--provider", default=None)
     p.add_argument("--model", default=None)
     p.add_argument("--thinking", default=None)
     p.add_argument("--lfs-mode", choices=("auto", "full", "selective"), default="auto")
