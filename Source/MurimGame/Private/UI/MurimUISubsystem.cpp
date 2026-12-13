@@ -327,6 +327,16 @@ void UMurimUISubsystem::HandleSessionStateChanged(EMurimGameSessionState NewStat
 	{
 		PassTimeModalWidget->RefreshFromTimeWeather();
 	}
+#if !UE_BUILD_SHIPPING
+	if (NewState == EMurimGameSessionState::LiveCity)
+	{
+		bCursorPreviewVisible = false;
+		if (CursorPreviewWidget)
+		{
+			CursorPreviewWidget->SetVisibility(ESlateVisibility::Collapsed);
+		}
+	}
+#endif
 	RefreshAllWidgetVisibility();
 }
 

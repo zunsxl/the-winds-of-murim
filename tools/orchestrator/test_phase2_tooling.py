@@ -178,12 +178,14 @@ class TestPlaytestBatchPartitioning(unittest.TestCase):
         iso_ids = {str(d.get("id")) for _, d in isolated}
         cap_ids = {str(d.get("id")) for _, d in cap_batch}
         other_ids = {str(d.get("id")) for _, d in other_batch}
-        self.assertTrue({"PT-01", "PT-02", "PT-11", "PT-12", "PT-13", "PT-15"}.issubset(iso_ids))
-        self.assertIn("PT-03", cap_ids)
+        self.assertTrue({"PT-01", "PT-02", "PT-03", "PT-11", "PT-12", "PT-13", "PT-15", "PT-18"}.issubset(iso_ids))
+        self.assertIn("PT-05", cap_ids)
         self.assertIn("PT-08", cap_ids)
-        self.assertIn("PT-22", cap_ids)
+        self.assertIn("PT-17", cap_ids)
+        self.assertIn("PT-19", cap_ids)
         self.assertIn("PT-04", other_ids)
-        self.assertIn("PT-18", other_ids)
+        self.assertIn("PT-14", other_ids)
+        self.assertIn("PT-20", other_ids)
         self.assertEqual(len(isolated) + len(cap_batch) + len(other_batch), len(parsed))
         # Total launches (isolated + 2 batch runs) must be dramatically lower than 1-per-script
         self.assertLessEqual(len(isolated) + 2, 10)

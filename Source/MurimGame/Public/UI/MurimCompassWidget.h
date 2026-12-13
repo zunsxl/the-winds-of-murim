@@ -49,13 +49,22 @@ private:
 	TObjectPtr<UOverlay> TickClipOverlay = nullptr;
 
 	UPROPERTY()
-	TObjectPtr<UImage> RibbonTicksImage = nullptr;
+	TObjectPtr<UOverlay> CompassTrackOverlay = nullptr;
 
 	UPROPERTY()
-	TObjectPtr<UHorizontalBox> FallbackTicksStrip = nullptr;
+	TObjectPtr<UHorizontalBox> RibbonTicksStrip = nullptr;
+
+	UPROPERTY()
+	TArray<TObjectPtr<UImage>> RibbonTickTiles;
+
+	UPROPERTY()
+	TObjectPtr<UHorizontalBox> CardinalLabelsStrip = nullptr;
 
 	UPROPERTY()
 	TObjectPtr<UImage> CenterMarkImage = nullptr;
+
+	UPROPERTY()
+	TObjectPtr<UBorder> DistrictSubtitleBorder = nullptr;
 
 	UPROPERTY()
 	TObjectPtr<UTextBlock> DistrictLabelText = nullptr;

@@ -24,41 +24,77 @@ namespace
 {
 constexpr float CompassPixelsPerDeg = 4.0f; // 360 deg = 1440 px strip; 8 cardinal/intercardinal steps = 180 px each
 constexpr float CompassViewportWidthPx = 460.0f;
+constexpr float CompassTileWidthPx = 360.0f * CompassPixelsPerDeg; // 1440 px per 360 deg cycle
+constexpr int32 CompassTileCount = 4; // 5760 px total; center (2880 px) aligns directly to North (0 deg)
 
-void PopulateCompassTicksStrip(UWidgetTree* WidgetTree, UMurimUIStyleHelper* Helper, const FMurimUIThemeConfig& Theme,
-                               UHorizontalBox* Strip)
+void PopulateCompassTicksTiles(UWidgetTree* WidgetTree, UHorizontalBox* TicksStrip, TArray<TObjectPtr<UImage>>& OutTiles)
+{
+	OutTiles.Reset();
+	for (int32 TileIdx = 0; TileIdx < CompassTileCount; ++TileIdx)
+	{
+		UImage* TileImg = WidgetTree->ConstructWidget<UImage>(
+		    UImage::StaticClass(), FName(*FString::Printf(TEXT("CompassTicksTile_%d"), TileIdx)));
+		if (UHorizontalBoxSlot* TileSlot = TicksStrip->AddChildToHorizontalBox(TileImg))
+		{
+			TileSlot->SetVerticalAlignment(VAlign_Center);
+		}
+		OutTiles.Add(TileImg);
+	}
+}
+
+void AddSpacerCell(UWidgetTree* WidgetTree, UHorizontalBox* Strip, FName CellName, float WidthPx)
+{
+	USizeBox* Spacer = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), CellName);
+	Spacer->SetWidthOverride(WidthPx);
+	Spacer->SetHeightOverride(28.0f);
+	if (UHorizontalBoxSlot* BoxSlot = Strip->AddChildToHorizontalBox(Spacer))
+	{
+		BoxSlot->SetVerticalAlignment(VAlign_Center);
+	}
+}
+
+void PopulateCardinalLabelsStrip(UWidgetTree* WidgetTree, UMurimUIStyleHelper* Helper, const FMurimUIThemeConfig& Theme,
+                                 UHorizontalBox* Strip)
 {
 	static const TCHAR* StepLabels[8] = {
 	    TEXT("N"), TEXT("NE"), TEXT("E"), TEXT("SE"), TEXT("S"), TEXT("SW"), TEXT("W"), TEXT("NW")};
-	for (int32 Rep = 0; Rep < 3; ++Rep)
+	const float StepWidthPx = 45.0f * CompassPixelsPerDeg; // 180 px
+	// Align cell centers to multiples of 180 px (x = 180, 360, ..., 2880=N, ..., 5580) matching T_UI_CompassTicks gaps.
+	AddSpacerCell(WidgetTree, Strip, TEXT("CompassLabelSpacerLeft"), StepWidthPx * 0.5f);
+	const int32 TotalCells = CompassTileCount * 8 - 1; // 31 cells -> 90 + 31*180 + 90 = 5760 px
+	for (int32 Idx = 1; Idx <= TotalCells; ++Idx)
 	{
-		for (int32 Step = 0; Step < 8; ++Step)
+		const int32 Step = Idx % 8;
+		USizeBox* CellSizer = WidgetTree->ConstructWidget<USizeBox>(
+		    USizeBox::StaticClass(), FName(*FString::Printf(TEXT("CompassCell_%d"), Idx)));
+		CellSizer->SetWidthOverride(StepWidthPx);
+		CellSizer->SetHeightOverride(28.0f);
+
+		const bool bIsNorth = (Step == 0);
+		const bool bIsCardinal = (Step % 2 == 0);
+		const int32 FontPt = bIsNorth ? Theme.BodyHudPt : (bIsCardinal ? FMath::Max(13, Theme.BodyHudPt - 1) : Theme.BodySmallPt);
+		UTextBlock* TickTxt = Helper->ConstructStyledText(
+		    WidgetTree, FName(*FString::Printf(TEXT("CompassTickTxt_%d"), Idx)),
+		    StepLabels[Step], FontPt, bIsNorth);
+		const FLinearColor TickColor = bIsNorth
+		    ? Theme.CinnabarBrightRim
+		    : (bIsCardinal ? Theme.BrightIvoryHighlight : Theme.BronzeGoldHighlight);
+		TickTxt->SetColorAndOpacity(FSlateColor(TickColor));
+		TickTxt->SetShadowOffset(FVector2D(1.0f, 1.0f));
+		TickTxt->SetShadowColorAndOpacity(FLinearColor(0.0f, 0.0f, 0.0f, 0.90f));
+		TickTxt->SetJustification(ETextJustify::Center);
+
+		if (USizeBoxSlot* CellSlot = Cast<USizeBoxSlot>(CellSizer->AddChild(TickTxt)))
 		{
-			USizeBox* CellSizer = WidgetTree->ConstructWidget<USizeBox>(
-			    USizeBox::StaticClass(), FName(*FString::Printf(TEXT("CompassCell_%d_%d"), Rep, Step)));
-			CellSizer->SetWidthOverride(45.0f * CompassPixelsPerDeg);
-			CellSizer->SetHeightOverride(28.0f);
-
-			UTextBlock* TickTxt = Helper->ConstructStyledText(
-			    WidgetTree, FName(*FString::Printf(TEXT("CompassTickTxt_%d_%d"), Rep, Step)),
-			    StepLabels[Step], (Step % 2 == 0) ? Theme.BodyHudPt : Theme.BodySmallPt, Step == 0);
-			const FLinearColor TickColor = (Step == 0)
-			    ? Theme.CinnabarBrightRim
-			    : ((Step % 2 == 0) ? Theme.BrightIvoryHighlight : Theme.BronzeGold);
-			TickTxt->SetColorAndOpacity(FSlateColor(TickColor));
-			TickTxt->SetJustification(ETextJustify::Center);
-
-			if (USizeBoxSlot* CellSlot = Cast<USizeBoxSlot>(CellSizer->AddChild(TickTxt)))
-			{
-				CellSlot->SetHorizontalAlignment(HAlign_Center);
-				CellSlot->SetVerticalAlignment(VAlign_Center);
-			}
-			if (UHorizontalBoxSlot* BoxSlot = Strip->AddChildToHorizontalBox(CellSizer))
-			{
-				BoxSlot->SetVerticalAlignment(VAlign_Center);
-			}
+			CellSlot->SetHorizontalAlignment(HAlign_Center);
+			CellSlot->SetVerticalAlignment(VAlign_Center);
+		}
+		if (UHorizontalBoxSlot* BoxSlot = Strip->AddChildToHorizontalBox(CellSizer))
+		{
+			BoxSlot->SetVerticalAlignment(VAlign_Center);
 		}
 	}
+	AddSpacerCell(WidgetTree, Strip, TEXT("CompassLabelSpacerRight"), StepWidthPx * 0.5f);
 }
 } // namespace
 
@@ -79,17 +115,26 @@ void UMurimCompassWidget::BuildRibbonInterior(USizeBox* RibbonSizer, UMurimUISty
 	TickClipOverlay->SetClipping(EWidgetClipping::ClipToBounds);
 	RibbonBorder->SetContent(TickClipOverlay);
 
-	RibbonTicksImage = WidgetTree->ConstructWidget<UImage>(UImage::StaticClass(), TEXT("CompassTicksImage"));
-	if (UOverlaySlot* TexSlot = TickClipOverlay->AddChildToOverlay(RibbonTicksImage))
+	CompassTrackOverlay = WidgetTree->ConstructWidget<UOverlay>(UOverlay::StaticClass(), TEXT("CompassTrackOverlay"));
+	if (UOverlaySlot* TrackSlot = TickClipOverlay->AddChildToOverlay(CompassTrackOverlay))
+	{
+		TrackSlot->SetHorizontalAlignment(HAlign_Center);
+		TrackSlot->SetVerticalAlignment(VAlign_Center);
+	}
+
+	RibbonTicksStrip =
+	    WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("CompassTicksStrip"));
+	PopulateCompassTicksTiles(WidgetTree, RibbonTicksStrip, RibbonTickTiles);
+	if (UOverlaySlot* TexSlot = CompassTrackOverlay->AddChildToOverlay(RibbonTicksStrip))
 	{
 		TexSlot->SetHorizontalAlignment(HAlign_Center);
 		TexSlot->SetVerticalAlignment(VAlign_Center);
 	}
 
-	FallbackTicksStrip =
-	    WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("CompassFallbackTicksStrip"));
-	PopulateCompassTicksStrip(WidgetTree, Helper, Theme, FallbackTicksStrip);
-	if (UOverlaySlot* StripSlot = TickClipOverlay->AddChildToOverlay(FallbackTicksStrip))
+	CardinalLabelsStrip =
+	    WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("CompassCardinalLabelsStrip"));
+	PopulateCardinalLabelsStrip(WidgetTree, Helper, Theme, CardinalLabelsStrip);
+	if (UOverlaySlot* StripSlot = CompassTrackOverlay->AddChildToOverlay(CardinalLabelsStrip))
 	{
 		StripSlot->SetHorizontalAlignment(HAlign_Center);
 		StripSlot->SetVerticalAlignment(VAlign_Center);
@@ -130,11 +175,18 @@ void UMurimCompassWidget::BuildWidgetTree()
 	}
 	BuildRibbonInterior(RibbonSizer, Helper, Theme);
 
+	DistrictSubtitleBorder =
+	    WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("CompassDistrictSubtitleFrame"));
+	DistrictSubtitleBorder->SetPadding(FMargin(14.0f, 3.0f));
+	DistrictSubtitleBorder->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
+
 	DistrictLabelText = Helper->ConstructStyledText(
 	    WidgetTree, TEXT("CompassDistrictLabel"), CachedDistrictName, Theme.BodySmallPt, false);
 	DistrictLabelText->SetJustification(ETextJustify::Center);
 	DistrictLabelText->SetColorAndOpacity(FSlateColor(Theme.BronzeGoldHighlight));
-	if (UVerticalBoxSlot* DistSlot = RootStack->AddChildToVerticalBox(DistrictLabelText))
+	DistrictSubtitleBorder->SetContent(DistrictLabelText);
+
+	if (UVerticalBoxSlot* DistSlot = RootStack->AddChildToVerticalBox(DistrictSubtitleBorder))
 	{
 		DistSlot->SetHorizontalAlignment(HAlign_Center);
 		DistSlot->SetPadding(FMargin(0.0f, 4.0f, 0.0f, 0.0f));
@@ -151,22 +203,33 @@ void UMurimCompassWidget::ApplyThemeStyles()
 		    Theme.CompassRibbonFramePath, FMargin(0.08f, 0.24f), Theme.PanelSlate, Theme.BronzeGold, 1.5f));
 	}
 	const bool bHasTicksTex = Helper->ResolveTexture(Theme.CompassTicksPath) != nullptr;
-	if (RibbonTicksImage)
+	for (UImage* TileImg : RibbonTickTiles)
 	{
-		RibbonTicksImage->SetBrush(
-		    Helper->MakeImageBrush(Theme.CompassTicksPath, FVector2D(1024.0, 28.0), FLinearColor::White));
-		RibbonTicksImage->SetVisibility(bHasTicksTex ? ESlateVisibility::SelfHitTestInvisible
+		if (TileImg)
+		{
+			TileImg->SetBrush(Helper->MakeImageBrush(
+			    Theme.CompassTicksPath, FVector2D(CompassTileWidthPx, 28.0), FLinearColor::White));
+		}
+	}
+	if (RibbonTicksStrip)
+	{
+		RibbonTicksStrip->SetVisibility(bHasTicksTex ? ESlateVisibility::SelfHitTestInvisible
 		                                             : ESlateVisibility::Collapsed);
 	}
-	if (FallbackTicksStrip)
+	if (CardinalLabelsStrip)
 	{
-		FallbackTicksStrip->SetVisibility(bHasTicksTex ? ESlateVisibility::Collapsed
-		                                               : ESlateVisibility::SelfHitTestInvisible);
+		CardinalLabelsStrip->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
 	}
 	if (CenterMarkImage)
 	{
 		CenterMarkImage->SetBrush(Helper->MakeImageBrush(
 		    Theme.CompassCenterMarkPath, FVector2D(14.0, 14.0), Theme.CinnabarBrightRim));
+	}
+	if (DistrictSubtitleBorder)
+	{
+		const FLinearColor LacquerBackdrop(Theme.PressedInk.R, Theme.PressedInk.G, Theme.PressedInk.B, 0.94f);
+		DistrictSubtitleBorder->SetBrush(Helper->MakeNineSliceBrush(
+		    Theme.InteractPromptFramePath, Theme.InteractPromptMargin, LacquerBackdrop, Theme.BronzeGoldShadow, 1.0f));
 	}
 	if (DistrictLabelText)
 	{
@@ -214,26 +277,18 @@ void UMurimCompassWidget::UpdateFromCameraAndDistrict(float CameraYawDeg, const 
 	{
 		SignedHeading -= 360.0f;
 	}
-	// Strip middle repetition center aligns to S (+180 -> S), so offset by -(SignedHeading - 180)? Wait:
-	// Strip cells: [0..7] Rep0, [8..15] Rep1 (Center between cell 11='SE' and 12='S' => cell 12='S' at +90 px? Better:
-	// Shift by exact index: total 24 cells (24*180 = 4320 px), cell 0..7 + 8(N)..15 + 16..23 -> cell 12='S' starts at 2160
-	// With HAlign_Center, cell 12's LEFT edge is at center (2160 px) and its CENTER (S=180 deg) is at +90 px right.
-	// Wait: cell 8 ('N') center is at (8 * 180 + 90) = 1530 px, which relative to strip center (2160) is -630 px.
-	// To bring N to 0 (SignedHeading == 0): translation = +630 px - SignedHeading * 4.0f!
-	// Check: cell 12 ('S', +180 deg) -> +630 - 720 = -90 px, placing cell 12's center (+90 px) right at 0!
-	const float NextTranslationPx = 630.0f - SignedHeading * CompassPixelsPerDeg;
+	// Track center (2880 px across 4 x 1440 px tiles) aligns directly to North (0 deg),
+	// so SignedHeading in [-180, +180] translates symmetrically by [-720, +720] px, keeping
+	// the 460 px viewport 100% covered across [1930, 3830] inside [0, 5760] at every yaw.
+	const float NextTranslationPx = -SignedHeading * CompassPixelsPerDeg;
 
 	if (!bSyncedOnce || !FMath::IsNearlyEqual(HeadingFromNorthDeg, NextHeading, 0.05f))
 	{
 		HeadingFromNorthDeg = NextHeading;
 		CurrentStripTranslationPx = NextTranslationPx;
-		if (FallbackTicksStrip)
+		if (CompassTrackOverlay)
 		{
-			FallbackTicksStrip->SetRenderTranslation(FVector2D(CurrentStripTranslationPx, 0.0f));
-		}
-		if (RibbonTicksImage)
-		{
-			RibbonTicksImage->SetRenderTranslation(FVector2D(-SignedHeading * CompassPixelsPerDeg, 0.0f));
+			CompassTrackOverlay->SetRenderTranslation(FVector2D(CurrentStripTranslationPx, 0.0f));
 		}
 		bSyncedOnce = true;
 	}

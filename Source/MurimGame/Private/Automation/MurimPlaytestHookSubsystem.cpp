@@ -52,12 +52,15 @@
 #include "UI/MurimBaseWidget.h"
 #include "UI/MurimCompassWidget.h"
 #include "UI/MurimHudBarWidget.h"
+#include "UI/MurimPassTimeModalWidget.h"
 #include "UI/MurimPauseMenuWidget.h"
 #include "UI/MurimSettingsModalWidget.h"
 #include "UI/MurimTitleScreenWidget.h"
 #include "UI/MurimUISubsystem.h"
 #include "UnrealClient.h"
 #include "UObject/UObjectIterator.h"
+#include "Widgets/Layout/SBox.h"
+#include "Widgets/SOverlay.h"
 #include "Widgets/SWindow.h"
 
 #if !UE_BUILD_SHIPPING
@@ -111,6 +114,109 @@ TMap<const UMurimPlaytestHookSubsystem*, FRtTrackerRegistration>& GetRtTrackerRe
 {
 	static TMap<const UMurimPlaytestHookSubsystem*, FRtTrackerRegistration> Registry;
 	return Registry;
+}
+
+struct FPlaytestExtraState
+{
+	bool bHasLockedForcedWeather = false;
+	EMurimWeatherState LockedForcedWeather = EMurimWeatherState::Clear;
+	bool bPrecipitationSettledForPose = false;
+	bool bWaitingPrecipitationSettle = false;
+	bool bSavedWasPaused = false;
+	int32 SavedYear = 1;
+	EMurimSeason SavedSeason = EMurimSeason::Spring;
+	int32 SavedDay = 1;
+	int32 SavedTickInDay = 14400;
+	bool bExplicitCursorOverride = false;
+	bool bInControlStatePreview = false;
+	bool bEnforcedInitialEpicPreset = false;
+
+	void Reset()
+	{
+		*this = FPlaytestExtraState{};
+	}
+};
+
+TMap<const UMurimPlaytestHookSubsystem*, FPlaytestExtraState>& GetExtraStateRegistry()
+{
+	static TMap<const UMurimPlaytestHookSubsystem*, FPlaytestExtraState> Registry;
+	return Registry;
+}
+
+FPlaytestExtraState& GetExtraState(const UMurimPlaytestHookSubsystem* Subsystem)
+{
+	return GetExtraStateRegistry().FindOrAdd(Subsystem);
+}
+
+void EnforceEpicCapturePreset(FPlaytestExtraState& Extra, bool bIsSignOffCapture)
+{
+	if (!bIsSignOffCapture || Extra.bEnforcedInitialEpicPreset)
+	{
+		return;
+	}
+	if (UMurimUserSettings* Settings = UMurimUserSettings::Get())
+	{
+		FMurimDisplayGraphicsSettings Next = Settings->GetDisplayGraphicsSettings();
+		Next.GraphicsQualityPreset = EMurimGraphicsQualityPreset::Epic;
+		Next.UpscalerMode = EMurimUpscalerMode::TSR;
+		Next.RenderScalePct = 100.0f;
+		Next.UpscalerSharpness = 0.35f;
+		Settings->ApplyDisplayAndGraphicsSettings(Next);
+		Extra.bEnforcedInitialEpicPreset = true;
+	}
+}
+
+FVector2D ComputeModalCursorPreviewPosition(EMurimGameSessionState State, int32 TargetW, int32 TargetH)
+{
+	const float W = static_cast<float>(FMath::Max(1280, TargetW));
+	const float H = static_cast<float>(FMath::Max(720, TargetH));
+	switch (State)
+	{
+		case EMurimGameSessionState::TitleScreen:
+			return FVector2D(W * 0.05f + 280.0f, H * 0.50f + 34.0f);
+		case EMurimGameSessionState::PauseMenu:
+			return FVector2D(W * 0.50f + 100.0f, H * 0.50f - 12.0f);
+		case EMurimGameSessionState::PassTimeModal:
+			return FVector2D(W * 0.50f + 150.0f, H * 0.50f + 195.0f);
+		case EMurimGameSessionState::SettingsModal:
+		default:
+			return FVector2D(W * 0.50f + 180.0f, H * 0.50f - 145.0f);
+	}
+}
+
+bool EnsureModalCursorPreviewState(
+    UWorld* World, const AMurimGameMode* GM, const FPlaytestExtraState& Extra, int32 TargetW, int32 TargetH)
+{
+	UMurimUISubsystem* UI = World ? World->GetSubsystem<UMurimUISubsystem>() : nullptr;
+	if (!UI || !GM)
+	{
+		return false;
+	}
+	const EMurimGameSessionState SessionState = GM->GetSessionState();
+	if (SessionState == EMurimGameSessionState::LiveCity)
+	{
+		if (UI->IsCursorPreviewVisible() && !Extra.bExplicitCursorOverride)
+		{
+			FMurimPlaytestStep HideStep;
+			HideStep.Op = TEXT("ui_show_cursor_preview");
+			HideStep.CursorState = TEXT("Hide");
+			UI->HandlePlaytestCursorPreview(HideStep);
+		}
+		return false;
+	}
+	if (Extra.bExplicitCursorOverride || Extra.bInControlStatePreview)
+	{
+		return false;
+	}
+	const bool bWasVisible = UI->IsCursorPreviewVisible();
+	const FVector2D Pos = ComputeModalCursorPreviewPosition(SessionState, TargetW, TargetH);
+	FMurimPlaytestStep ShowStep;
+	ShowStep.Op = TEXT("ui_show_cursor_preview");
+	ShowStep.CursorState = TEXT("Default");
+	ShowStep.X = Pos.X;
+	ShowStep.Y = Pos.Y;
+	UI->HandlePlaytestCursorPreview(ShowStep);
+	return !bWasVisible;
 }
 
 TSharedPtr<FRtCpuTracker, ESPMode::ThreadSafe> FindRtTracker(const UMurimPlaytestHookSubsystem* Subsystem)
@@ -213,6 +319,7 @@ void UMurimPlaytestHookSubsystem::Deinitialize()
 		FlushRenderingCommands();
 	}
 	Removed.Tracker.Reset();
+	GetExtraStateRegistry().Remove(this);
 	if (bWaitingForScreenshot && FScreenshotRequest::IsScreenshotRequested())
 	{
 		FScreenshotRequest::Reset();
@@ -977,6 +1084,7 @@ bool UMurimPlaytestHookSubsystem::LoadPlaytestScriptFromFile(const FString& Rela
 	bScriptCursorHidden = true;
 	bCaptureDeterminismInitialized = false;
 	FramesSinceVisualOverride = 0;
+	GetExtraState(this).Reset();
 	ParseCliResolutionOrDefault(ExpectedCaptureWidth, ExpectedCaptureHeight);
 
 	FString SafeDisplayName;
@@ -995,6 +1103,10 @@ bool UMurimPlaytestHookSubsystem::LoadPlaytestScriptFromFile(const FString& Rela
 	{
 		return false;
 	}
+
+	const bool bSignOffCapture = bIsCaptureScript || ScriptCheckId == TEXT("PT-18");
+	EnforceEpicCapturePreset(GetExtraState(this), bSignOffCapture);
+	FramesSinceVisualOverride = 0;
 
 	bScriptRunning = Steps.Num() > 0;
 	RemainingWaitFrames = bScriptRunning ? InitialWarmupFrames : 0;
@@ -1202,6 +1314,7 @@ void UMurimPlaytestHookSubsystem::AdvanceScript(float DeltaTime)
 	{
 		InitializeDeterministicCaptureState();
 	}
+	EnforceEpicCapturePreset(GetExtraState(this), bIsCaptureScript || ScriptCheckId == TEXT("PT-18"));
 	if (UpdateScreenshotWait())
 	{
 		return;
@@ -1219,6 +1332,22 @@ void UMurimPlaytestHookSubsystem::AdvanceScript(float DeltaTime)
 	{
 		RemainingWaitSec -= static_cast<double>(DeltaTime);
 		return;
+	}
+	{
+		FPlaytestExtraState& Extra = GetExtraState(this);
+		if (Extra.bWaitingPrecipitationSettle)
+		{
+			Extra.bWaitingPrecipitationSettle = false;
+			Extra.bPrecipitationSettledForPose = true;
+			if (UMurimTimeWeatherSubsystem* TW = ResolveTimeWeather())
+			{
+				TW->ForceClockState(Extra.SavedYear, Extra.SavedSeason, Extra.SavedDay, Extra.SavedTickInDay);
+				TW->ForceWeather(Extra.LockedForcedWeather, true);
+				TW->SetPaused(Extra.bSavedWasPaused);
+			}
+			RemainingWaitFrames = FMath::Max(RemainingWaitFrames, 2);
+			return;
+		}
 	}
 	if (bMotionPairPendingSecondCapture)
 	{
@@ -1244,6 +1373,29 @@ bool UMurimPlaytestHookSubsystem::ShouldWaitBeforeStep(const FMurimPlaytestStep&
 	if (Step.Op != TEXT("capture_screenshot") && Step.Op != TEXT("capture_motion_pair"))
 	{
 		return false;
+	}
+	FPlaytestExtraState& Extra = GetExtraState(this);
+	AMurimGameMode* GM = ResolveGameMode();
+	UMurimTimeWeatherSubsystem* TW = ResolveTimeWeather();
+	if (Step.Op == TEXT("capture_screenshot") && Extra.bHasLockedForcedWeather
+	    && (Extra.LockedForcedWeather == EMurimWeatherState::Rain || Extra.LockedForcedWeather == EMurimWeatherState::Snow)
+	    && !Extra.bPrecipitationSettledForPose && GM && GM->GetSessionState() == EMurimGameSessionState::LiveCity && TW)
+	{
+		Extra.bSavedWasPaused = TW->IsPaused();
+		Extra.SavedYear = TW->GetYear();
+		Extra.SavedSeason = TW->GetSeason();
+		Extra.SavedDay = TW->GetDayOfSeason();
+		Extra.SavedTickInDay = TW->GetTickInDay();
+		Extra.bWaitingPrecipitationSettle = true;
+		TW->SetPaused(false);
+		TW->ForceWeather(Extra.LockedForcedWeather, true);
+		RemainingWaitSec = 1.5;
+		return true;
+	}
+	if (EnsureModalCursorPreviewState(GetWorld(), GM, Extra, ExpectedCaptureWidth, ExpectedCaptureHeight))
+	{
+		RemainingWaitFrames = FMath::Max(RemainingWaitFrames, 2);
+		return true;
 	}
 	if (FramesSinceVisualOverride < MinPostOverrideCaptureFrames)
 	{
@@ -1315,6 +1467,23 @@ bool UMurimPlaytestHookSubsystem::DispatchStep(const FMurimPlaytestStep& Step)
 		RecordAssertionResult(Step.Target, bPass, bPass ? TEXT("ok") : TEXT("ui assertion failed"));
 		return true;
 	}
+	{
+		FPlaytestExtraState& Extra = GetExtraState(this);
+		if (Step.Op == TEXT("ui_show_cursor_preview"))
+		{
+			Extra.bExplicitCursorOverride = true;
+		}
+		else if (Step.Op == TEXT("ui_set_control_preview_state"))
+		{
+			Extra.bInControlStatePreview = true;
+		}
+		else if (Step.Op == TEXT("ui_open_settings") || Step.Op == TEXT("ui_open_pass_time")
+		         || Step.Op == TEXT("ui_click") || Step.Op == TEXT("ui_close_settings"))
+		{
+			Extra.bExplicitCursorOverride = false;
+			Extra.bInControlStatePreview = false;
+		}
+	}
 	if (UiHookHandler.IsBound() && UiHookHandler.Execute(Step))
 	{
 		return true;
@@ -1343,6 +1512,11 @@ bool UMurimPlaytestHookSubsystem::DispatchSessionStep(const FMurimPlaytestStep& 
 	if (Step.Op == TEXT("start_session"))
 	{
 		SeedDeterministicCaptureRng();
+		FPlaytestExtraState& Extra = GetExtraState(this);
+		Extra.bHasLockedForcedWeather = false;
+		Extra.bPrecipitationSettledForPose = false;
+		Extra.bExplicitCursorOverride = false;
+		Extra.bInControlStatePreview = false;
 		GM->StartNewSession();
 		if (bIsCaptureScript) { ResetNiagaraDeterminism(true); }
 		FramesSinceVisualOverride = 0;
@@ -1350,24 +1524,36 @@ bool UMurimPlaytestHookSubsystem::DispatchSessionStep(const FMurimPlaytestStep& 
 	}
 	if (Step.Op == TEXT("return_to_title"))
 	{
+		FPlaytestExtraState& Extra = GetExtraState(this);
+		Extra.bExplicitCursorOverride = false;
+		Extra.bInControlStatePreview = false;
 		GM->ReturnToTitle();
 		FramesSinceVisualOverride = 0;
 		return true;
 	}
 	if (Step.Op == TEXT("open_pause_menu"))
 	{
+		FPlaytestExtraState& Extra = GetExtraState(this);
+		Extra.bExplicitCursorOverride = false;
+		Extra.bInControlStatePreview = false;
 		GM->OpenPauseMenu();
 		FramesSinceVisualOverride = 0;
 		return true;
 	}
 	if (Step.Op == TEXT("close_pause_menu"))
 	{
+		FPlaytestExtraState& Extra = GetExtraState(this);
+		Extra.bExplicitCursorOverride = false;
+		Extra.bInControlStatePreview = false;
 		GM->ClosePauseMenu();
 		FramesSinceVisualOverride = 0;
 		return true;
 	}
 	if (Step.Op == TEXT("open_settings_modal"))
 	{
+		FPlaytestExtraState& Extra = GetExtraState(this);
+		Extra.bExplicitCursorOverride = false;
+		Extra.bInControlStatePreview = false;
 		const EMurimModalCaller Caller = (GM->GetSessionState() == EMurimGameSessionState::TitleScreen)
 		                                     ? EMurimModalCaller::TitleScreen
 		                                     : EMurimModalCaller::PauseMenu;
@@ -1411,19 +1597,46 @@ bool UMurimPlaytestHookSubsystem::DispatchClockStep(const FMurimPlaytestStep& St
 	if (Step.Op == TEXT("force_weather"))
 	{
 		SeedDeterministicCaptureRng();
-		TW->ForceWeather(IntToWeather(Step.Speed), Step.bFlag);
+		FPlaytestExtraState& Extra = GetExtraState(this);
+		if (Step.bFlag)
+		{
+			Extra.LockedForcedWeather = IntToWeather(Step.Speed);
+			Extra.bHasLockedForcedWeather = true;
+			Extra.bPrecipitationSettledForPose = false;
+			TW->ForceWeather(Extra.LockedForcedWeather, true);
+		}
+		else if (Extra.bHasLockedForcedWeather && Step.Speed == 0)
+		{
+			// Preserve previously locked Rain/Snow/Mist instead of reverting to Clear on legacy speed=0/flag=false steps.
+			TW->ForceWeather(Extra.LockedForcedWeather, true);
+		}
+		else
+		{
+			Extra.LockedForcedWeather = IntToWeather(Step.Speed);
+			Extra.bHasLockedForcedWeather = true;
+			Extra.bPrecipitationSettledForPose = false;
+			TW->ForceWeather(Extra.LockedForcedWeather, false);
+		}
 		FramesSinceVisualOverride = 0;
 		return true;
 	}
 	if (Step.Op == TEXT("advance_ticks"))
 	{
 		TW->AdvanceTimeTicks(static_cast<uint64>(FMath::Max(0, Step.Ticks)));
+		const FPlaytestExtraState& Extra = GetExtraState(this);
+		if (Extra.bHasLockedForcedWeather && TW->GetDisplayWeather() != Extra.LockedForcedWeather)
+		{
+			TW->ForceWeather(Extra.LockedForcedWeather, true);
+		}
 		FramesSinceVisualOverride = 0;
 		return true;
 	}
 	if (Step.Op == TEXT("pass_time"))
 	{
 		SeedDeterministicCaptureRng();
+		FPlaytestExtraState& Extra = GetExtraState(this);
+		Extra.bHasLockedForcedWeather = false;
+		Extra.bPrecipitationSettledForPose = false;
 		const EMurimPassTimePreset Preset =
 		    static_cast<EMurimPassTimePreset>(FMath::Clamp(Step.Speed, 0, static_cast<int32>(EMurimPassTimePreset::NextSeason)));
 		TW->ExecutePassTime(Preset, FMath::Clamp(Step.CustomHours, 1, 24));
@@ -1446,6 +1659,7 @@ bool UMurimPlaytestHookSubsystem::DispatchCameraStep(const FMurimPlaytestStep& S
 	}
 	if (Step.Op == TEXT("set_camera_pose"))
 	{
+		GetExtraState(this).bPrecipitationSettledForPose = false;
 		GhostCamera->SetCameraPoseForPlaytest(Step.X, Step.Y, Step.Z, Step.YawDeg, Step.PitchDeg);
 		AMurimPlayerController* PC = ResolvePlayerController();
 		if (PC)
@@ -1798,11 +2012,141 @@ FString FormatPt15PerfCsv(const UMurimPlaytestHookSubsystem::FMurimPerfSummary& 
 	    Perf.RvtPoolAllocatedMiB, Perf.StaticMeshGeometryMiB, Perf.ResidencyOverlapExcludedMiB,
 	    Perf.TotalReportedAssetResidencyMiB);
 }
+bool RenderUserWidgetToBitmap(
+    UUserWidget* Widget, int32 TargetW, int32 TargetH, const FLinearColor& ClearCol, TArray<FColor>& OutBitmap)
+{
+	if (!Widget || TargetW <= 0 || TargetH <= 0)
+	{
+		return false;
+	}
+	UTextureRenderTarget2D* RT = NewObject<UTextureRenderTarget2D>(GetTransientPackage());
+	RT->RenderTargetFormat = RTF_RGBA8;
+	RT->ClearColor = ClearCol;
+	RT->InitAutoFormat(TargetW, TargetH);
+	RT->UpdateResourceImmediate(true);
+
+	TSharedRef<SWidget> SlateRoot = Widget->TakeWidget();
+	SlateRoot->SlatePrepass(1.0f);
+	FWidgetRenderer Renderer(true, true);
+	Renderer.DrawWidget(RT, SlateRoot, 1.0f, FVector2D(TargetW, TargetH), 0.0f);
+	FlushRenderingCommands();
+
+	FTextureRenderTargetResource* Res = RT->GameThread_GetRenderTargetResource();
+	return Res && Res->ReadPixels(OutBitmap) && OutBitmap.Num() == TargetW * TargetH;
+}
+
+void BlendUiLayerOntoScene(TArray<FColor>& ScenePixels, const TArray<FColor>& UiPixels)
+{
+	const int32 Count = FMath::Min(ScenePixels.Num(), UiPixels.Num());
+	for (int32 Idx = 0; Idx < Count; ++Idx)
+	{
+		const FColor& Ui = UiPixels[Idx];
+		if (Ui.A == 0)
+		{
+			continue;
+		}
+		if (Ui.A == 255)
+		{
+			ScenePixels[Idx] = Ui;
+			continue;
+		}
+		FColor& Dst = ScenePixels[Idx];
+		const float Alpha = static_cast<float>(Ui.A) / 255.0f;
+		const float InvAlpha = 1.0f - Alpha;
+		Dst.R = static_cast<uint8>(FMath::Clamp(FMath::RoundToInt(Ui.R * Alpha + Dst.R * InvAlpha), 0, 255));
+		Dst.G = static_cast<uint8>(FMath::Clamp(FMath::RoundToInt(Ui.G * Alpha + Dst.G * InvAlpha), 0, 255));
+		Dst.B = static_cast<uint8>(FMath::Clamp(FMath::RoundToInt(Ui.B * Alpha + Dst.B * InvAlpha), 0, 255));
+		Dst.A = 255;
+	}
+}
+
+void CompositeModalCursorOffscreen(
+    UWorld* World, const AMurimGameMode* GM, const FPlaytestExtraState& Extra,
+    int32 TargetW, int32 TargetH, TArray<FColor>& InOutBitmap)
+{
+	UMurimUISubsystem* UI = World ? World->GetSubsystem<UMurimUISubsystem>() : nullptr;
+	if (!UI || !GM || GM->GetSessionState() == EMurimGameSessionState::LiveCity)
+	{
+		return;
+	}
+	if ((Extra.bExplicitCursorOverride || Extra.bInControlStatePreview) && !UI->IsCursorPreviewVisible())
+	{
+		return;
+	}
+	UMurimCursorWidget* TempCursor = CreateWidget<UMurimCursorWidget>(World);
+	if (!TempCursor)
+	{
+		return;
+	}
+	TempCursor->SetStyleHelper(UI->GetStyleHelper());
+	TempCursor->EnsureWidgetTreeBuilt();
+	TempCursor->SetCursorState(EMurimCursorVisualState::Default);
+
+	const FVector2D CursorPos = ComputeModalCursorPreviewPosition(GM->GetSessionState(), TargetW, TargetH);
+	UTextureRenderTarget2D* CursorRT = NewObject<UTextureRenderTarget2D>(GetTransientPackage());
+	CursorRT->RenderTargetFormat = RTF_RGBA8;
+	CursorRT->ClearColor = FLinearColor(0.0f, 0.0f, 0.0f, 0.0f);
+	CursorRT->InitAutoFormat(TargetW, TargetH);
+	CursorRT->UpdateResourceImmediate(true);
+
+	TSharedRef<SWidget> CursorOverlay =
+	    SNew(SOverlay)
+	    + SOverlay::Slot()
+	    .HAlign(HAlign_Left)
+	    .VAlign(VAlign_Top)
+	    .Padding(FMargin(static_cast<float>(CursorPos.X), static_cast<float>(CursorPos.Y), 0.0f, 0.0f))
+	    [
+		    TempCursor->TakeWidget()
+	    ];
+	CursorOverlay->SlatePrepass(1.0f);
+	FWidgetRenderer Renderer(true, true);
+	Renderer.DrawWidget(CursorRT, CursorOverlay, 1.0f, FVector2D(TargetW, TargetH), 0.0f);
+	FlushRenderingCommands();
+
+	TArray<FColor> CursorBitmap;
+	if (FTextureRenderTargetResource* Res = CursorRT->GameThread_GetRenderTargetResource();
+	    Res && Res->ReadPixels(CursorBitmap) && CursorBitmap.Num() == TargetW * TargetH)
+	{
+		BlendUiLayerOntoScene(InOutBitmap, CursorBitmap);
+	}
+}
 } // namespace
 
 bool UMurimPlaytestHookSubsystem::TriggerCaptureToPath(const FString& OutPath, const FString& FailureTag)
 {
 	FlushLandscapeGrassAtCamera(GetWorld(), ResolvePlayerController(), ResolveGhostCamera(), false);
+
+	const FString CleanName = FPaths::GetCleanFilename(OutPath);
+	if (CleanName.StartsWith(TEXT("_PT-13-st-cam-")) && CleanName.EndsWith(TEXT(".png")))
+	{
+		const FString StateSuffix = CleanName.Mid(14, CleanName.Len() - 18); // idle/hover/pressed/selected/disabled
+		if (UWorld* World = GetWorld())
+		{
+			if (UMurimUISubsystem* UI = World->GetSubsystem<UMurimUISubsystem>())
+			{
+				if (UMurimPassTimeModalWidget* PassTime = UI->GetPassTimeModalWidget())
+				{
+					PassTime->RefreshFromTimeWeather();
+					const FString PassPath = FPaths::Combine(
+					    FPaths::GetPath(OutPath), FString::Printf(TEXT("_PT-13-st-pass-%s.png"), *StateSuffix));
+					TArray<FColor> PassBitmap;
+					if (RenderUserWidgetToBitmap(
+					        PassTime, ExpectedCaptureWidth, ExpectedCaptureHeight,
+					        FLinearColor(0.06f, 0.055f, 0.05f, 1.0f), PassBitmap))
+					{
+						for (FColor& Px : PassBitmap) { Px.A = 255; }
+						TArray64<uint8> PngBytes;
+						FImageUtils::PNGCompressImageArray(ExpectedCaptureWidth, ExpectedCaptureHeight, PassBitmap, PngBytes);
+						if (PngBytes.Num() > 0 && FFileHelper::SaveArrayToFile(PngBytes, *PassPath))
+						{
+							WriteCaptureMetaSidecar(PassPath, ExpectedCaptureWidth, ExpectedCaptureHeight, true);
+						}
+					}
+				}
+			}
+		}
+	}
+
 	if (!bOffscreenSceneFallbackForCapture)
 	{
 		return RequestPlaytestScreenshot(OutPath);
@@ -2255,31 +2599,6 @@ void AppendPerfSummaryToJson(FJsonObject& Target, const UMurimPlaytestHookSubsys
 	Target.SetNumberField(TEXT("residencyOverlapExcludedMiB"), Perf.ResidencyOverlapExcludedMiB);
 	Target.SetNumberField(TEXT("totalReportedAssetResidencyMiB"), Perf.TotalReportedAssetResidencyMiB);
 }
-
-void BlendUiLayerOntoScene(TArray<FColor>& ScenePixels, const TArray<FColor>& UiPixels)
-{
-	const int32 Count = FMath::Min(ScenePixels.Num(), UiPixels.Num());
-	for (int32 Idx = 0; Idx < Count; ++Idx)
-	{
-		const FColor& Ui = UiPixels[Idx];
-		if (Ui.A == 0)
-		{
-			continue;
-		}
-		if (Ui.A == 255)
-		{
-			ScenePixels[Idx] = Ui;
-			continue;
-		}
-		FColor& Dst = ScenePixels[Idx];
-		const float Alpha = static_cast<float>(Ui.A) / 255.0f;
-		const float InvAlpha = 1.0f - Alpha;
-		Dst.R = static_cast<uint8>(FMath::Clamp(FMath::RoundToInt(Ui.R * Alpha + Dst.R * InvAlpha), 0, 255));
-		Dst.G = static_cast<uint8>(FMath::Clamp(FMath::RoundToInt(Ui.G * Alpha + Dst.G * InvAlpha), 0, 255));
-		Dst.B = static_cast<uint8>(FMath::Clamp(FMath::RoundToInt(Ui.B * Alpha + Dst.B * InvAlpha), 0, 255));
-		Dst.A = 255;
-	}
-}
 } // namespace
 
 namespace
@@ -2614,21 +2933,8 @@ bool UMurimPlaytestHookSubsystem::CaptureUiWidgetOffscreenToPng(const FString& O
 		return false;
 	}
 
-	UTextureRenderTarget2D* RT = NewObject<UTextureRenderTarget2D>(GetTransientPackage());
-	RT->RenderTargetFormat = RTF_RGBA8;
-	RT->ClearColor = FLinearColor(0.06f, 0.055f, 0.05f, 1.0f);
-	RT->InitAutoFormat(TargetW, TargetH);
-	RT->UpdateResourceImmediate(true);
-
-	TSharedRef<SWidget> SlateRoot = Modal->TakeWidget();
-	SlateRoot->SlatePrepass(1.0f);
-	FWidgetRenderer Renderer(true, true);
-	Renderer.DrawWidget(RT, SlateRoot, 1.0f, FVector2D(TargetW, TargetH), 0.0f);
-	FlushRenderingCommands();
-
 	TArray<FColor> Bitmap;
-	FTextureRenderTargetResource* Res = RT->GameThread_GetRenderTargetResource();
-	if (!Res || !Res->ReadPixels(Bitmap) || Bitmap.Num() != TargetW * TargetH)
+	if (!RenderUserWidgetToBitmap(Modal, TargetW, TargetH, FLinearColor(0.06f, 0.055f, 0.05f, 1.0f), Bitmap))
 	{
 		return false;
 	}
@@ -2636,6 +2942,7 @@ bool UMurimPlaytestHookSubsystem::CaptureUiWidgetOffscreenToPng(const FString& O
 	{
 		Px.A = 255;
 	}
+	CompositeModalCursorOffscreen(World, ResolveGameMode(), GetExtraState(this), TargetW, TargetH, Bitmap);
 
 	const FString OutDir = FPaths::GetPath(OutPath);
 	if (!OutDir.IsEmpty())
@@ -2704,6 +3011,7 @@ void CompositeVisibleUiWidgets(UWorld* World, int32 TargetW, int32 TargetH, TArr
 	    UI->GetHudBarWidget(),
 	    UI->GetCompassWidget(),
 	    UI->GetPauseMenuWidget(),
+	    UI->GetPassTimeModalWidget(),
 	    UI->GetSettingsModalWidget(),
 	};
 	for (UUserWidget* Widget : OrderedWidgets)
@@ -2832,6 +3140,7 @@ bool UMurimPlaytestHookSubsystem::CaptureSceneAndUiOffscreenToPng(const FString&
 		return false;
 	}
 	CompositeVisibleUiWidgets(World, TargetW, TargetH, SceneBitmap);
+	CompositeModalCursorOffscreen(World, ResolveGameMode(), GetExtraState(this), TargetW, TargetH, SceneBitmap);
 	if (!SaveRgbaBitmapAsPng(OutPath, TargetW, TargetH, SceneBitmap))
 	{
 		return false;

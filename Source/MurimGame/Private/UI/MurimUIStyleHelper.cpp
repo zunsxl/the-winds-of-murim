@@ -570,11 +570,11 @@ FMurimControlVisualSpec UMurimUIStyleHelper::GetControlVisualSpec(EMurimControlS
 			break;
 		case EMurimControlState::Disabled:
 		{
-			// V-P2-2: Full-alpha disabled ink text + opaque #1E1C1A card backing preserve >= 4.5:1 contrast over Winter snow.
+			// V-P2-2 / I6: Full-alpha lifted muted ink text + opaque #1E1C1A card backing preserve >= 4.5:1 rendered contrast over Winter snow.
 			const FLinearColor OpaqueMuted(Theme.DisabledMutedSlate.R, Theme.DisabledMutedSlate.G, Theme.DisabledMutedSlate.B, 1.0f);
 			Spec.BackgroundColor = FLinearColor(Theme.PanelSlate.R, Theme.PanelSlate.G, Theme.PanelSlate.B, 1.0f);
 			Spec.BorderColor = OpaqueMuted;
-			Spec.TextColor = FMath::Lerp(OpaqueMuted, Theme.WarmIvoryText, 0.13f);
+			Spec.TextColor = FMath::Lerp(OpaqueMuted, Theme.WarmIvoryText, 0.35f);
 			Spec.TextColor.A = 1.0f;
 			Spec.BorderWidthPx = 1.0f;
 			Spec.CornerRadiusPx = 2.0f;
@@ -680,16 +680,35 @@ FButtonStyle UMurimUIStyleHelper::BuildInkButtonStyle(
 	const FMargin& NormalMargin = bUsePrimaryForNormal ? Theme.PrimaryBtnMargin : Theme.StateFrameMargin;
 
 	FButtonStyle Style = FButtonStyle::GetDefault();
-	Style.SetNormal(MakeNineSliceBrush(NormalTex, NormalMargin, IdleSpec.BackgroundColor, IdleSpec.BorderColor, IdleSpec.BorderWidthPx));
-	Style.SetHovered(MakeNineSliceBrush(HoverSpec.FrameTexturePath, Theme.StateFrameMargin, HoverSpec.BackgroundColor, HoverSpec.BorderColor, HoverSpec.BorderWidthPx));
-	Style.SetPressed(MakeNineSliceBrush(PressSpec.FrameTexturePath, Theme.StateFrameMargin, PressSpec.BackgroundColor, PressSpec.BorderColor, PressSpec.BorderWidthPx));
-	Style.SetDisabled(MakeNineSliceBrush(DisSpec.FrameTexturePath, Theme.StateFrameMargin, DisSpec.BackgroundColor, DisSpec.BorderColor, DisSpec.BorderWidthPx));
-	Style.SetNormalPadding(FMargin(17.0f, 7.0f));
-	Style.SetPressedPadding(FMargin(17.0f, 8.0f, 17.0f, 6.0f));
-	Style.SetNormalForeground(FSlateColor(bEnabled ? IdleSpec.TextColor : DisSpec.TextColor));
-	Style.SetHoveredForeground(FSlateColor(HoverSpec.TextColor));
-	Style.SetPressedForeground(FSlateColor(PressSpec.TextColor));
-	Style.SetDisabledForeground(FSlateColor(DisSpec.TextColor));
+	const bool bRenderDisabled = !bEnabled || (bForceVisualState && ForcedState == EMurimControlState::Disabled);
+	const FSlateBrush DisabledBrush = MakeNineSliceBrush(
+	    DisSpec.FrameTexturePath, Theme.StateFrameMargin, DisSpec.BackgroundColor, DisSpec.BorderColor, DisSpec.BorderWidthPx);
+	if (bRenderDisabled)
+	{
+		Style.SetNormal(DisabledBrush);
+		Style.SetHovered(DisabledBrush);
+		Style.SetPressed(DisabledBrush);
+		Style.SetDisabled(DisabledBrush);
+		Style.SetNormalPadding(FMargin(17.0f, 7.0f));
+		Style.SetPressedPadding(FMargin(17.0f, 7.0f));
+		Style.SetNormalForeground(FSlateColor(DisSpec.TextColor));
+		Style.SetHoveredForeground(FSlateColor(DisSpec.TextColor));
+		Style.SetPressedForeground(FSlateColor(DisSpec.TextColor));
+		Style.SetDisabledForeground(FSlateColor(DisSpec.TextColor));
+	}
+	else
+	{
+		Style.SetNormal(MakeNineSliceBrush(NormalTex, NormalMargin, IdleSpec.BackgroundColor, IdleSpec.BorderColor, IdleSpec.BorderWidthPx));
+		Style.SetHovered(MakeNineSliceBrush(HoverSpec.FrameTexturePath, Theme.StateFrameMargin, HoverSpec.BackgroundColor, HoverSpec.BorderColor, HoverSpec.BorderWidthPx));
+		Style.SetPressed(MakeNineSliceBrush(PressSpec.FrameTexturePath, Theme.StateFrameMargin, PressSpec.BackgroundColor, PressSpec.BorderColor, PressSpec.BorderWidthPx));
+		Style.SetDisabled(DisabledBrush);
+		Style.SetNormalPadding(FMargin(17.0f, 7.0f));
+		Style.SetPressedPadding(FMargin(17.0f, 8.0f, 17.0f, 6.0f));
+		Style.SetNormalForeground(FSlateColor(IdleSpec.TextColor));
+		Style.SetHoveredForeground(FSlateColor(HoverSpec.TextColor));
+		Style.SetPressedForeground(FSlateColor(PressSpec.TextColor));
+		Style.SetDisabledForeground(FSlateColor(DisSpec.TextColor));
+	}
 	return Style;
 }
 
@@ -923,7 +942,11 @@ void UMurimUIStyleHelper::ApplyInkButtonVisualState(
 			FSlateBrush BackingBrush;
 			BackingBrush.DrawAs = ESlateBrushDrawType::RoundedBox;
 			BackingBrush.TintColor = FSlateColor(Spec.BackgroundColor);
-			BackingBrush.OutlineSettings = FSlateBrushOutlineSettings(Spec.CornerRadiusPx, Spec.BorderColor, Spec.BorderWidthPx);
+			const bool bHasDisabledTex = ResolveTexture(Spec.FrameTexturePath) != nullptr;
+			// Preserve the broken dashed texture border cleanly instead of painting a solid outline over it.
+			BackingBrush.OutlineSettings = bHasDisabledTex
+				? FSlateBrushOutlineSettings(Spec.CornerRadiusPx, FLinearColor::Transparent, 0.0f)
+				: FSlateBrushOutlineSettings(Spec.CornerRadiusPx, Spec.BorderColor, Spec.BorderWidthPx);
 			Refs.OuterFrame->SetBrush(BackingBrush);
 		}
 		else
@@ -935,7 +958,9 @@ void UMurimUIStyleHelper::ApplyInkButtonVisualState(
 	if (Refs.Button)
 	{
 		Refs.Button->SetStyle(BuildInkButtonStyle(bSelected, bEnabled, bUsePrimaryFrame, bForceVisualState, State));
-		Refs.Button->SetIsEnabled(bEnabled);
+		// Keep Enabled=true with HitTestInvisible when Disabled so Slate's DisabledEffect does not crush text/dashed-border luminance below 4.5:1.
+		Refs.Button->SetIsEnabled(true);
+		Refs.Button->SetVisibility(bEnabled ? ESlateVisibility::Visible : ESlateVisibility::HitTestInvisible);
 	}
 	if (Refs.StateBadgeText)
 	{
