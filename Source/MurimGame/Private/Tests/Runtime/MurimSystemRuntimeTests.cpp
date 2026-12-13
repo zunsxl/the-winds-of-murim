@@ -1,14 +1,18 @@
 #include "Automation/MurimPlaytestHookSubsystem.h"
 #include "Camera/MurimGhostCamera.h"
+#include "Components/BoxComponent.h"
 #include "Components/DirectionalLightComponent.h"
 #include "Components/ExponentialHeightFogComponent.h"
 #include "Components/LightComponent.h"
 #include "Components/LocalFogVolumeComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Components/SkyLightComponent.h"
+#include "Components/StaticMeshComponent.h"
 #include "Core/MurimConfigFileLoader.h"
 #include "Core/MurimConstants.h"
 #include "Core/MurimTimeWeatherSubsystem.h"
+#include "World/MurimBerthActor.h"
+#include "World/MurimCityFallbackDataActor.h"
 #include "Engine/DirectionalLight.h"
 #include "Engine/ExponentialHeightFog.h"
 #include "Engine/GameInstance.h"
@@ -517,10 +521,12 @@ bool FMurimConfigAndPlaytestHooksT06Test::RunTest(const FString& Parameters)
 	TestTrue(TEXT("T-ENG-06 Live GhostCameraConfig loads"), UMurimConfigFileLoader::LoadGhostCameraConfig(LiveGhost));
 	TestTrue(TEXT("T-ENG-06 Live ShuangjinBounds loads"), UMurimConfigFileLoader::LoadShuangjinBoundsConfig(LiveBounds));
 	TestTrue(TEXT("T-ENG-06 Live ShuangjinDistricts loads"), UMurimConfigFileLoader::LoadShuangjinDistrictsConfig(LiveDistricts));
-	TestTrue(TEXT("T-ENG-06 Live ShuangjinBuildings loads 45 boxes"),
-	         UMurimConfigFileLoader::LoadShuangjinBuildingsConfig(LiveBuildings, ShelterBounds) && LiveBuildings.Num() == 45);
-	TestTrue(TEXT("T-ENG-06 Live ShuangjinDoors loads 84 doors"),
-	         UMurimConfigFileLoader::LoadShuangjinDoorsConfig(LiveDoors) && LiveDoors.Num() == 84);
+	TestTrue(TEXT("T-ENG-06 Live v2 ShuangjinBuildings loads >= 240 cover boxes"),
+	         UMurimConfigFileLoader::LoadShuangjinBuildingsConfig(LiveBuildings, ShelterBounds)
+	             && LiveBuildings.Num() >= 240 && LiveBuildings.Num() <= MurimConfigLimits::MaxCoverBoxes);
+	TestTrue(TEXT("T-ENG-06 Live v2 ShuangjinDoors loads 240..1024 doors"),
+	         UMurimConfigFileLoader::LoadShuangjinDoorsConfig(LiveDoors)
+	             && LiveDoors.Num() >= 240 && LiveDoors.Num() <= 1024);
 
 	IFileManager::Get().Delete(*OversizedPath, false, true);
 	IFileManager::Get().Delete(*MalformedPath, false, true);
@@ -731,10 +737,13 @@ bool FMurimEightVfxAndConfigCompatT13Test::RunTest(const FString& Parameters)
 	TW->StartNewSession();
 	TW->SetPaused(false);
 
-	// 0. Verify CPU+GPU User.ShelterRoofBoxes (90 Float4 entries) pushed across all 8 outdoor systems
+	// 0. Verify 8 m indexed shelter grid (4609 offsets) and User.ShelterRoofBoxes pushed across all 8 outdoor systems
 	const TArray<FVector4f>& ExpectedBoxes = TW->GetShelterRoofBoxesFloat4();
-	TestEqual(TEXT("T-ENG-13 TimeWeather holds 90 Float4 ShelterRoofBoxes"),
-	          ExpectedBoxes.Num(), MurimConfigLimits::ShelterRoofBoxFloat4Count);
+	TestTrue(TEXT("T-ENG-13 TimeWeather holds valid complete shelter grid"), TW->GetShelterGrid().IsValidCompleteGrid());
+	TestEqual(TEXT("T-ENG-13 TimeWeather holds 4609 shelter cell prefix offsets"),
+	          TW->GetShelterCellOffsets().Num(), MurimConfigLimits::ShelterGridPrefixCount);
+	TestTrue(TEXT("T-ENG-13 TimeWeather holds >= 480 Float4 ShelterRoofBoxes for v0.2.1"),
+	         ExpectedBoxes.Num() >= 480 && (ExpectedBoxes.Num() % 2 == 0));
 	for (int32 Idx = 0; Idx < 8; ++Idx)
 	{
 		TestNotNull(FString::Printf(TEXT("T-ENG-13 OutdoorComp[%d] has loaded UNiagaraSystem asset"), Idx),
@@ -744,14 +753,33 @@ bool FMurimEightVfxAndConfigCompatT13Test::RunTest(const FString& Parameters)
 		            ShelterDI);
 		const TArray<FVector4> LiveBoxes = UNiagaraDataInterfaceArrayFunctionLibrary::GetNiagaraArrayVector4(
 		    OutdoorComps[Idx], MurimNiagaraParams::ShelterRoofBoxes);
-		TestEqual(FString::Printf(TEXT("T-ENG-13 OutdoorComp[%d] ShelterRoofBoxes has 90 Float4 entries"), Idx),
-		          LiveBoxes.Num(), MurimConfigLimits::ShelterRoofBoxFloat4Count);
+		TestEqual(FString::Printf(TEXT("T-ENG-13 OutdoorComp[%d] ShelterRoofBoxes matches built grid box count"), Idx),
+		          LiveBoxes.Num(), ExpectedBoxes.Num());
 		if (LiveBoxes.Num() == ExpectedBoxes.Num() && ExpectedBoxes.Num() > 1)
 		{
 			const FVector4 Exp0(ExpectedBoxes[0].X, ExpectedBoxes[0].Y, ExpectedBoxes[0].Z, ExpectedBoxes[0].W);
 			const FVector4 Exp1(ExpectedBoxes[1].X, ExpectedBoxes[1].Y, ExpectedBoxes[1].Z, ExpectedBoxes[1].W);
 			TestTrue(FString::Printf(TEXT("T-ENG-13 OutdoorComp[%d] ShelterRoofBoxes entry[0..1] matches ShuangjinBuildings"), Idx),
 			         LiveBoxes[0].Equals(Exp0, 1e-2) && LiveBoxes[1].Equals(Exp1, 1e-2));
+		}
+	}
+	// Verify guard semantics: missing/empty/4608-entry cell arrays return exposed (zero shelter kills for Home Valley).
+	{
+		TArray<int32> ShortCells;
+		ShortCells.SetNumZeroed(4608);
+		const TArray<FMurimCoverBox>& GridBoxes = TW->GetShelterGrid().GetBoxes();
+		if (!GridBoxes.IsEmpty())
+		{
+			const FMurimCoverBox& B0 = GridBoxes[0];
+			const double Cx = (B0.MinXCm + B0.MaxXCm) * 0.5;
+			const double Cy = (B0.MinYCm + B0.MaxYCm) * 0.5;
+			const double Cz = (B0.FloorZCm + B0.RoofZCm) * 0.5;
+			TestTrue(TEXT("T-ENG-13 Complete grid shelters interior box center"),
+			         TW->GetShelterGrid().IsPointSheltered(Cx, Cy, Cz));
+			TestFalse(TEXT("T-ENG-13 4608-entry cell grid returns exposed"),
+			          FMurimShelterGrid::QueryRawArrays(GridBoxes, ShortCells, TW->GetShelterBoxIndices(), Cx, Cy, Cz));
+			TestFalse(TEXT("T-ENG-13 Empty cell grid returns exposed"),
+			          FMurimShelterGrid::QueryRawArrays(GridBoxes, TArray<int32>{}, TArray<int32>{}, Cx, Cy, Cz));
 		}
 	}
 	if (const UNiagaraSystem* RainAsset = RainComp->GetAsset())
@@ -1526,9 +1554,10 @@ bool VerifyLowTierPresetAndShelterArrayT16(FAutomationTestBase& Test, UWorld* Wo
 		Settings->ApplyDisplayAndGraphicsSettings(DG, TempIniPath);
 	}
 #if !UE_BUILD_SHIPPING
-	Test.TestEqual(TEXT("T-ENG-16 TimeWeather loaded 90 Float4 ShelterRoofBoxes"),
-	               TW->GetShelterRoofBoxesFloat4().Num(),
-	               MurimConfigLimits::ShelterRoofBoxFloat4Count);
+	Test.TestTrue(TEXT("T-ENG-16 TimeWeather loaded complete 8 m shelter grid"),
+	              TW->GetShelterGrid().IsValidCompleteGrid()
+	                  && TW->GetShelterCellOffsets().Num() == MurimConfigLimits::ShelterGridPrefixCount
+	                  && TW->GetShelterRoofBoxesFloat4().Num() >= 480);
 #endif
 	IFileManager::Get().Delete(*TempIniPath);
 	return true;
@@ -1676,3 +1705,264 @@ bool FMurimUpscalerHonestyT22Test::RunTest(const FString& Parameters)
 	IFileManager::Get().Delete(*TempIni, false, true);
 	return !HasAnyErrors();
 }
+
+#if WITH_DEV_AUTOMATION_TESTS && !UE_BUILD_SHIPPING
+// T-ENG-06 (v0.2.1): Real v2 partitioned city data + atomic rejection of bad fixtures + cooked fallback actor.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimV2DataPartitionsT06Test, "MurimGame.Runtime.T_ENG_06_V2PartitionsValidationAndFallback",
+                                 GMurimSystemTestFlags)
+
+bool FMurimV2DataPartitionsT06Test::RunTest(const FString& Parameters)
+{
+	// 1. Real checked-in v2 ShuangjinBuildings, ShuangjinDoors, and ShuangjinMotion load cleanly.
+	TArray<FMurimBuildingShelterSpec> RealCover;
+	FVector4f BoundsMinMax;
+	TestTrue(TEXT("T-ENG-06 Real v2 ShuangjinBuildings loads"),
+	         UMurimConfigFileLoader::LoadShuangjinBuildingsConfig(RealCover, BoundsMinMax));
+	TestTrue(TEXT("T-ENG-06 Real v2 Cover count >= 240"), RealCover.Num() >= 240);
+
+	TArray<FMurimDoorInstanceSpec> RealDoors;
+	TestTrue(TEXT("T-ENG-06 Real v2 ShuangjinDoors loads"),
+	         UMurimConfigFileLoader::LoadShuangjinDoorsConfig(RealDoors));
+	TestTrue(TEXT("T-ENG-06 Real v2 Door count in [240, 1024]"), RealDoors.Num() >= 240 && RealDoors.Num() <= 1024);
+
+	FMurimMotionConfig RealMotion;
+	TestTrue(TEXT("T-ENG-06 Real v1 ShuangjinMotion loads"),
+	         UMurimConfigFileLoader::LoadShuangjinMotionConfig(RealMotion));
+	TestTrue(TEXT("T-ENG-06 Real ShuangjinMotion cycleSec == 120"), FMath::IsNearlyEqual(RealMotion.CycleSec, 120.0, 1e-4));
+
+	// 2. Bad fixtures reject atomically: boolean schemaVersion, >65536 bytes, bad hash, missing page.
+	const FString FixDir = FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("Tests/T_ENG_06_V2Bad"));
+	IFileManager::Get().MakeDirectory(*FixDir, true);
+
+	const FString BoolSchemaPath = FixDir / TEXT("bool_schema.json");
+	FFileHelper::SaveStringToFile(TEXT("{\"schemaVersion\":true,\"revision\":1,\"parts\":[]}"), *BoolSchemaPath);
+	TArray<FMurimBuildingShelterSpec> BadOut;
+	TestFalse(TEXT("T-ENG-06 Boolean schemaVersion rejected"),
+	          UMurimConfigFileLoader::LoadShuangjinBuildingsConfig(BadOut, BoundsMinMax, BoolSchemaPath));
+	TestEqual(TEXT("T-ENG-06 Atomic rejection leaves output empty"), BadOut.Num(), 0);
+
+	const FString OversizePath = FixDir / TEXT("oversize.json");
+	FString BigStr = TEXT("{\"schemaVersion\":2,\"pad\":\"");
+	BigStr.Reserve(66000);
+	for (int32 i = 0; i < 65540; ++i)
+	{
+		BigStr.AppendChar(TEXT('a'));
+	}
+	BigStr += TEXT("\"}");
+	FFileHelper::SaveStringToFile(BigStr, *OversizePath);
+	TestFalse(TEXT("T-ENG-06 >65536 byte file rejected"),
+	          UMurimConfigFileLoader::LoadShuangjinBuildingsConfig(BadOut, BoundsMinMax, OversizePath));
+
+	const FString HashDriftPath = FixDir / TEXT("hash_drift.json");
+	const FString PagePath = FixDir / TEXT("SJ_Cover_D1_01.json");
+	FFileHelper::SaveStringToFile(
+	    TEXT("{\"schemaVersion\":2,\"revision\":1,\"kind\":\"Cover\",\"district\":1,\"page\":1,\"rows\":[{\"id\":\"COV_1\",\"ownerId\":\"B1\",\"boxCm\":[0,0,0,100,100,400],\"kind\":\"Room\"}]}"),
+	    *PagePath);
+	FFileHelper::SaveStringToFile(
+	    TEXT("{\"schemaVersion\":2,\"revision\":1,\"standingBuildingCount\":240,\"parts\":[{\"kind\":\"Cover\",\"district\":1,\"page\":1,\"count\":1,\"sha256\":\"0000000000000000000000000000000000000000000000000000000000000000\"}]}"),
+	    *HashDriftPath);
+	TestFalse(TEXT("T-ENG-06 SHA-256 hash drift rejected"),
+	          UMurimConfigFileLoader::LoadShuangjinBuildingsConfig(BadOut, BoundsMinMax, HashDriftPath));
+
+	// 3. Cooked fallback actor extracts shelter boxes cleanly.
+	FMurimScopedTestWorld Scope;
+	UWorld* World = Scope.World;
+	if (TestNotNull(TEXT("T-ENG-06 Test world created"), World))
+	{
+		AMurimCityFallbackDataActor* Fallback = World->SpawnActor<AMurimCityFallbackDataActor>();
+		if (TestNotNull(TEXT("T-ENG-06 FallbackDataActor spawned"), Fallback))
+		{
+			FMurimCookedCoverBoxRecord Rec;
+			Rec.Id = TEXT("COV_Fallback_01");
+			Rec.MinCm = FVector(-500.0, -500.0, 200.0);
+			Rec.MaxCm = FVector(500.0, 500.0, 700.0);
+			Fallback->FallbackCoverBoxes.Add(Rec);
+			TArray<FMurimBuildingShelterSpec> Extracted;
+			Fallback->ExtractBuildingShelters(Extracted);
+			TestEqual(TEXT("T-ENG-06 Cooked fallback extracts 1 cover box"), Extracted.Num(), 1);
+		}
+	}
+
+	IFileManager::Get().DeleteDirectory(*FixDir, false, true);
+	return !HasAnyErrors();
+}
+
+// T-ENG-02 (v0.2.1): MPC_SJMotion path constant + city-only 6-tick delayed WindGustStrength routing.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimGustRoutingT02Test, "MurimGame.Runtime.T_ENG_02_SJMotionMpcAndGustDelayRouting",
+                                 GMurimSystemTestFlags)
+
+bool FMurimGustRoutingT02Test::RunTest(const FString& Parameters)
+{
+	TestEqual(TEXT("T-ENG-02 MpcSJMotion path constant"),
+	          FString(MurimAssetPaths::MpcSJMotion),
+	          FString(TEXT("/Game/Core/MPC_SJMotion.MPC_SJMotion")));
+
+	FMurimScopedTestWorld Scope;
+	UWorld* World = Scope.World;
+	UMurimTimeWeatherSubsystem* TW = World ? World->GetSubsystem<UMurimTimeWeatherSubsystem>() : nullptr;
+	if (!TestNotNull(TEXT("T-ENG-02 TimeWeatherSubsystem present"), TW))
+	{
+		return false;
+	}
+
+	TW->StartNewSession();
+	TW->SetPaused(false);
+	TW->SetForceShuangjinCityModeForTest(false);
+	const float NonCityGust = TW->GetMpcParameterSnapshot().WindGustStrength;
+	const float RawModelGust = static_cast<float>(TW->GetEnvironmentSnapshot().WindGustStrength);
+	TestTrue(TEXT("T-ENG-02 Outside city preserves undelayed model WindGustStrength"),
+	         FMath::IsNearlyEqual(NonCityGust, RawModelGust, 1e-5f));
+
+	TW->SetForceShuangjinCityModeForTest(true);
+	const float CityGust = TW->GetMpcParameterSnapshot().WindGustStrength;
+	const float LaggedGustZ = static_cast<float>(TW->GetMotionSnapshot().Gust012[2]);
+	TestTrue(TEXT("T-ENG-02 Inside Shuangjin publishes Gust012.z to WindGustStrength"),
+	         FMath::IsNearlyEqual(CityGust, LaggedGustZ, 1e-5f));
+	TW->SetForceShuangjinCityModeForTest(TOptional<bool>());
+	return !HasAnyErrors();
+}
+
+#if WITH_EDITOR
+// T-ENG-16 (v0.2.1): Native UMurimVfxBuilderLibrary accepts all 8 SJ_<K> kinds and rejects unknown kinds.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimVfxBuilderSJRecipesT16Test, "MurimGame.Runtime.T_ENG_16_NativeBuilderAcceptsEightSJKinds",
+                                 GMurimSystemTestFlags)
+
+bool FMurimVfxBuilderSJRecipesT16Test::RunTest(const FString& Parameters)
+{
+	UClass* BuilderClass = FindObject<UClass>(nullptr, TEXT("/Script/MurimEditor.MurimVfxBuilderLibrary"));
+	UFunction* BuildFn = BuilderClass ? BuilderClass->FindFunctionByName(TEXT("BuildWeatherNiagaraSystem")) : nullptr;
+	if (!TestNotNull(TEXT("T-ENG-16 MurimVfxBuilderLibrary::BuildWeatherNiagaraSystem found"), BuildFn))
+	{
+		return false;
+	}
+
+	UMaterialInterface* DefaultMat = LoadObject<UMaterialInterface>(nullptr, TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"));
+	if (!TestNotNull(TEXT("T-ENG-16 BasicShapeMaterial loaded as pre-import fixture"), DefaultMat))
+	{
+		return false;
+	}
+
+	struct FBuildParams
+	{
+		FString PackagePath;
+		FString SystemKind;
+		UMaterialInterface* PrimaryMaterial = nullptr;
+		UMaterialInterface* SecondaryMaterial = nullptr;
+		int32 MaxParticles = 128;
+		UNiagaraSystem* ReturnValue = nullptr;
+	};
+
+	const TCHAR* SJKinds[8] = {
+		TEXT("SJ_Floaters"), TEXT("SJ_Chimney"), TEXT("SJ_Cooking"), TEXT("SJ_Incense"),
+		TEXT("SJ_Dust"), TEXT("SJ_Drip"), TEXT("SJ_Drain"), TEXT("SJ_Splash")
+	};
+	TSet<FName> DistinctEmitterNames;
+	for (const TCHAR* Kind : SJKinds)
+	{
+		FBuildParams Params;
+		Params.PackagePath = FString::Printf(TEXT("/Temp/Test_%s"), Kind);
+		Params.SystemKind = Kind;
+		Params.PrimaryMaterial = DefaultMat;
+		Params.SecondaryMaterial = nullptr;
+		Params.MaxParticles = 128;
+		BuilderClass->GetDefaultObject()->ProcessEvent(BuildFn, &Params);
+		TestNotNull(FString::Printf(TEXT("T-ENG-16 Built NiagaraSystem for %s"), Kind), Params.ReturnValue);
+		if (Params.ReturnValue)
+		{
+			TestTrue(FString::Printf(TEXT("T-ENG-16 %s has >= 1 emitter"), Kind),
+			         Params.ReturnValue->GetNumEmitters() >= 1);
+			if (Params.ReturnValue->GetNumEmitters() >= 1)
+			{
+				DistinctEmitterNames.Add(Params.ReturnValue->GetEmitterHandle(0).GetName());
+			}
+		}
+	}
+	TestEqual(TEXT("T-ENG-16 All 8 SJ kinds produce distinct emitter names"), DistinctEmitterNames.Num(), 8);
+
+	// Unknown kind must be rejected (returns nullptr).
+	AddExpectedError(TEXT("Unsupported SystemKind"), EAutomationExpectedErrorFlags::Contains, 1);
+	FBuildParams BadParams;
+	BadParams.PackagePath = TEXT("/Temp/Test_SJ_Unknown");
+	BadParams.SystemKind = TEXT("SJ_UnknownInvalidKind");
+	BadParams.PrimaryMaterial = DefaultMat;
+	BadParams.MaxParticles = 64;
+	BuilderClass->GetDefaultObject()->ProcessEvent(BuildFn, &BadParams);
+	TestNull(TEXT("T-ENG-16 Unknown SystemKind rejected cleanly"), BadParams.ReturnValue);
+
+	return !HasAnyErrors();
+}
+#endif
+
+// T-ENG-28: Berth motion fixture, stationary swept collision envelope vs NoCollision visual hull,
+// waterline heave parity, mooring line sockets & sag, and subsystem registration lifetime.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimBerthFixtureT28Test, "MurimGame.Runtime.T_ENG_28_BerthFixtureMotionEnvelopeAndSockets",
+                                 GMurimSystemTestFlags)
+
+bool FMurimBerthFixtureT28Test::RunTest(const FString& Parameters)
+{
+	FMurimScopedTestWorld Scope;
+	UWorld* World = Scope.World;
+	UMurimTimeWeatherSubsystem* TW = World ? World->GetSubsystem<UMurimTimeWeatherSubsystem>() : nullptr;
+	if (!TestNotNull(TEXT("T-ENG-28 World and TimeWeatherSubsystem present"), TW))
+	{
+		return false;
+	}
+
+	const FVector RootPos(-20000.0, 2000.0, 0.0);
+	const FVector ShoreA(-20420.0, 1640.0, 140.0);
+	const FVector ShoreB(-19580.0, 1640.0, 140.0);
+
+	AMurimBerthActor* Berth = World->SpawnActor<AMurimBerthActor>(RootPos, FRotator(0.0, 90.0, 0.0));
+	if (!TestNotNull(TEXT("T-ENG-28 Berth actor spawned"), Berth))
+	{
+		return false;
+	}
+	Berth->ConfigureBerth(TEXT("BRTH_TEST_01"), 0, 500.0f, 160.0f, 260.0f, ShoreA, ShoreB);
+	TW->RegisterBerthActor(Berth);
+	TestEqual(TEXT("T-ENG-28 Berth registered cleanly"), TW->GetRegisteredBerthCount(), 1);
+
+	// Moving visuals must be NoCollision; stationary envelope on root must be BlockAll.
+	TestEqual(TEXT("T-ENG-28 Moving HullMesh is NoCollision"),
+	          static_cast<uint8>(Berth->GetHullMeshComponent()->GetCollisionEnabled()),
+	          static_cast<uint8>(ECollisionEnabled::NoCollision));
+	TestEqual(TEXT("T-ENG-28 Stationary envelope is QueryAndPhysics"),
+	          static_cast<uint8>(Berth->GetStationaryEnvelopeCollision()->GetCollisionEnabled()),
+	          static_cast<uint8>(ECollisionEnabled::QueryAndPhysics));
+	TestEqual(TEXT("T-ENG-28 Stationary envelope profile is BlockAll"),
+	          Berth->GetStationaryEnvelopeCollision()->GetCollisionProfileName(),
+	          UCollisionProfile::BlockAll_ProfileName);
+
+	const FTransform EnvelopeBefore = Berth->GetStationaryEnvelopeCollision()->GetComponentTransform();
+	const FMurimMotionModel& Motion = TW->GetMotionModel();
+
+	// Sample across multiple phases and verify waterline heave, clamped tilt, stationary envelope, and mooring sag.
+	for (double Phase = 0.0; Phase < 12.0; Phase += 0.75)
+	{
+		Berth->ApplyMotionPose(Motion, Phase);
+		const double ExpectedHeave = Motion.EvaluateWaveHeightCm(Phase, RootPos.X, RootPos.Y, 0);
+		TestTrue(TEXT("T-ENG-28 Visual waterline heave error <= 3 cm"),
+		         FMath::Abs(Berth->GetLastHeaveCm() - ExpectedHeave) <= 0.01);
+		TestTrue(TEXT("T-ENG-28 Pitch & roll clamped <= 1.5 deg"),
+		         FMath::Abs(Berth->GetLastPitchDeg()) <= 1.5 + 1e-4
+		             && FMath::Abs(Berth->GetLastRollDeg()) <= 1.5 + 1e-4);
+		TestTrue(TEXT("T-ENG-28 Stationary collision envelope never drifts"),
+		         Berth->GetStationaryEnvelopeCollision()->GetComponentTransform().Equals(EnvelopeBefore, 1e-4));
+
+		const FVector LineAStart = Berth->EvaluateMooringLinePoint(false, 0.0, Motion);
+		const FVector LineAEnd = Berth->EvaluateMooringLinePoint(false, 1.0, Motion);
+		const FVector LineAMid = Berth->EvaluateMooringLinePoint(false, 0.5, Motion);
+		const FVector ExpectedMid = FMath::Lerp(Berth->GetLineASocketWorldLocation(), ShoreA, 0.5) + FVector(0.0, 0.0, -18.0);
+		TestTrue(TEXT("T-ENG-28 Mooring LineA socket error <= 1 cm"),
+		         FVector::Dist(LineAStart, Berth->GetLineASocketWorldLocation()) <= 1.0);
+		TestTrue(TEXT("T-ENG-28 Mooring LineA shore anchor error <= 1 cm"),
+		         FVector::Dist(LineAEnd, ShoreA) <= 1.0);
+		TestTrue(TEXT("T-ENG-28 Mooring LineA midspan sag == -18 cm"),
+		         FVector::Dist(LineAMid, ExpectedMid) <= 1.0);
+	}
+
+	TW->UnregisterBerthActor(Berth);
+	TestEqual(TEXT("T-ENG-28 Berth unregistered cleanly on teardown"), TW->GetRegisteredBerthCount(), 0);
+	Berth->Destroy();
+	return !HasAnyErrors();
+}
+#endif

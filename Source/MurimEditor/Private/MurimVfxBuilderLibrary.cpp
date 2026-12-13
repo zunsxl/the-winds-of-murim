@@ -6,6 +6,7 @@
 #include "FileHelpers.h"
 #include "Misc/PackageName.h"
 #include "NiagaraDataInterfaceArrayFloat.h"
+#include "NiagaraDataInterfaceArrayInt.h"
 #include "NiagaraEditorSettings.h"
 #include "NiagaraEmitter.h"
 #include "NiagaraEmitterHandle.h"
@@ -34,7 +35,15 @@ namespace
 		Fireflies,
 		WindGustStreaks,
 		HearthFlame,
-		BeaconFlame
+		BeaconFlame,
+		SJ_Floaters,
+		SJ_Chimney,
+		SJ_Cooking,
+		SJ_Incense,
+		SJ_Dust,
+		SJ_Drip,
+		SJ_Drain,
+		SJ_Splash
 	};
 
 	struct FEmitterRecipe
@@ -84,6 +93,14 @@ namespace
 			{TEXT("WindGustStreaks"), EMurimWeatherVfxKind::WindGustStreaks},
 			{TEXT("HearthFlame"), EMurimWeatherVfxKind::HearthFlame},
 			{TEXT("BeaconFlame"), EMurimWeatherVfxKind::BeaconFlame},
+			{TEXT("SJ_Floaters"), EMurimWeatherVfxKind::SJ_Floaters},
+			{TEXT("SJ_Chimney"), EMurimWeatherVfxKind::SJ_Chimney},
+			{TEXT("SJ_Cooking"), EMurimWeatherVfxKind::SJ_Cooking},
+			{TEXT("SJ_Incense"), EMurimWeatherVfxKind::SJ_Incense},
+			{TEXT("SJ_Dust"), EMurimWeatherVfxKind::SJ_Dust},
+			{TEXT("SJ_Drip"), EMurimWeatherVfxKind::SJ_Drip},
+			{TEXT("SJ_Drain"), EMurimWeatherVfxKind::SJ_Drain},
+			{TEXT("SJ_Splash"), EMurimWeatherVfxKind::SJ_Splash},
 		};
 		for (const FKindEntry& Entry : KindTable)
 		{
@@ -167,7 +184,23 @@ namespace
 		UrbanLightVar.DefaultValue.InitializeAs<FNiagaraFloat>(FNiagaraFloat(0.0f));
 		UNiagaraExternalEditUtilities::AddUserVariable(System, UrbanLightVar, Context);
 
-		// CPU+GPU shelter box bounds (90 Float4 entries = 2 per each of 45 standing buildings).
+		FNiagaraExt_UserVariable SourceCenterVar;
+		SourceCenterVar.Name = MurimNiagaraParams::SourceCenter;
+		SourceCenterVar.Type = FNiagaraTypeDefinition::GetVec3Def();
+		const FVector3f DefaultSourceCenter = FVector3f::ZeroVector;
+		SourceCenterVar.DefaultValue.InitializeAs(
+			FNiagaraTypeDefinition::GetVec3Struct(), reinterpret_cast<const uint8*>(&DefaultSourceCenter));
+		UNiagaraExternalEditUtilities::AddUserVariable(System, SourceCenterVar, Context);
+
+		FNiagaraExt_UserVariable SourceExtentVar;
+		SourceExtentVar.Name = MurimNiagaraParams::SourceExtent;
+		SourceExtentVar.Type = FNiagaraTypeDefinition::GetVec3Def();
+		const FVector3f DefaultSourceExtent(200.0f, 200.0f, 200.0f);
+		SourceExtentVar.DefaultValue.InitializeAs(
+			FNiagaraTypeDefinition::GetVec3Struct(), reinterpret_cast<const uint8*>(&DefaultSourceExtent));
+		UNiagaraExternalEditUtilities::AddUserVariable(System, SourceExtentVar, Context);
+
+		// CPU+GPU 8 m indexed shelter grid arrays (empty by default -> exposed outside Shuangjin).
 		const FNiagaraVariable ShelterVar(
 			FNiagaraTypeDefinition(UNiagaraDataInterfaceArrayFloat4::StaticClass()),
 			MurimNiagaraParams::ShelterRoofBoxes);
@@ -175,7 +208,27 @@ namespace
 		if (UNiagaraDataInterfaceArrayFloat4* ShelterDI =
 				Cast<UNiagaraDataInterfaceArrayFloat4>(System->GetExposedParameters().GetDataInterface(ShelterVar)))
 		{
-			ShelterDI->FloatData.SetNumZeroed(MurimConfigLimits::ShelterRoofBoxFloat4Count);
+			ShelterDI->FloatData.Reset();
+		}
+
+		const FNiagaraVariable ShelterCellsVar(
+			FNiagaraTypeDefinition(UNiagaraDataInterfaceArrayInt32::StaticClass()),
+			MurimNiagaraParams::ShelterCells);
+		System->GetExposedParameters().AddParameter(ShelterCellsVar, true, true);
+		if (UNiagaraDataInterfaceArrayInt32* CellsDI =
+				Cast<UNiagaraDataInterfaceArrayInt32>(System->GetExposedParameters().GetDataInterface(ShelterCellsVar)))
+		{
+			CellsDI->IntData.Reset();
+		}
+
+		const FNiagaraVariable ShelterIndicesVar(
+			FNiagaraTypeDefinition(UNiagaraDataInterfaceArrayInt32::StaticClass()),
+			MurimNiagaraParams::ShelterIndices);
+		System->GetExposedParameters().AddParameter(ShelterIndicesVar, true, true);
+		if (UNiagaraDataInterfaceArrayInt32* IndicesDI =
+				Cast<UNiagaraDataInterfaceArrayInt32>(System->GetExposedParameters().GetDataInterface(ShelterIndicesVar)))
+		{
+			IndicesDI->IntData.Reset();
 		}
 	}
 
@@ -1406,6 +1459,153 @@ namespace
 		return R;
 	}
 
+	FEmitterRecipe MakeSJFloatersRecipe(int32 MaxParticles)
+	{
+		FEmitterRecipe R;
+		R.EmitterName = TEXT("SJ_Floaters");
+		R.MaxParticles = MaxParticles;
+		R.SpawnRate = FMath::Clamp(static_cast<float>(MaxParticles) * 0.20f, 4.0f, 80.0f);
+		R.LifetimeMin = 5.0f;
+		R.LifetimeMax = 9.0f;
+		R.SpriteSize = FVector2f(14.0f, 14.0f);
+		R.BoxSize = FVector3f(900.0f, 900.0f, 4.0f);
+		R.BaseVelocity = FVector3f(40.0f, 0.0f, 0.0f);
+		R.WindScale = 25.0f;
+		R.CurlStrength = 8.0f;
+		R.CurlFrequency = 0.25f;
+		R.BaseColor = FLinearColor(0.56f, 0.44f, 0.26f, 0.90f);
+		R.bHorizontalFlat = true;
+		return R;
+	}
+
+	FEmitterRecipe MakeSJChimneyRecipe(int32 MaxParticles)
+	{
+		FEmitterRecipe R;
+		R.EmitterName = TEXT("SJ_Chimney");
+		R.MaxParticles = MaxParticles;
+		R.SpawnRate = FMath::Clamp(static_cast<float>(MaxParticles) * 0.28f, 6.0f, 90.0f);
+		R.LifetimeMin = 3.2f;
+		R.LifetimeMax = 5.5f;
+		R.SpriteSize = FVector2f(42.0f, 42.0f);
+		R.BoxSize = FVector3f(36.0f, 36.0f, 16.0f);
+		R.BaseVelocity = FVector3f(0.0f, 0.0f, 85.0f);
+		R.WindScale = 120.0f;
+		R.CurlStrength = 26.0f;
+		R.CurlFrequency = 0.45f;
+		R.BaseColor = FLinearColor(0.76f, 0.78f, 0.80f, 0.42f);
+		R.bExpandSize = true;
+		return R;
+	}
+
+	FEmitterRecipe MakeSJCookingRecipe(int32 MaxParticles)
+	{
+		FEmitterRecipe R;
+		R.EmitterName = TEXT("SJ_Cooking");
+		R.MaxParticles = MaxParticles;
+		R.SpawnRate = FMath::Clamp(static_cast<float>(MaxParticles) * 0.35f, 8.0f, 96.0f);
+		R.LifetimeMin = 1.6f;
+		R.LifetimeMax = 2.8f;
+		R.SpriteSize = FVector2f(22.0f, 22.0f);
+		R.BoxSize = FVector3f(44.0f, 44.0f, 12.0f);
+		R.BaseVelocity = FVector3f(0.0f, 0.0f, 54.0f);
+		R.WindScale = 30.0f;
+		R.CurlStrength = 18.0f;
+		R.CurlFrequency = 0.8f;
+		R.BaseColor = FLinearColor(0.92f, 0.91f, 0.88f, 0.38f);
+		R.bExpandSize = true;
+		return R;
+	}
+
+	FEmitterRecipe MakeSJIncenseRecipe(int32 MaxParticles)
+	{
+		FEmitterRecipe R;
+		R.EmitterName = TEXT("SJ_Incense");
+		R.MaxParticles = MaxParticles;
+		R.SpawnRate = FMath::Clamp(static_cast<float>(MaxParticles) * 0.30f, 5.0f, 64.0f);
+		R.LifetimeMin = 2.4f;
+		R.LifetimeMax = 4.0f;
+		R.SpriteSize = FVector2f(10.0f, 10.0f);
+		R.BoxSize = FVector3f(14.0f, 14.0f, 8.0f);
+		R.BaseVelocity = FVector3f(0.0f, 0.0f, 32.0f);
+		R.WindScale = 14.0f;
+		R.CurlStrength = 14.0f;
+		R.CurlFrequency = 1.1f;
+		R.BaseColor = FLinearColor(0.84f, 0.86f, 0.90f, 0.34f);
+		R.bExpandSize = true;
+		return R;
+	}
+
+	FEmitterRecipe MakeSJDustRecipe(int32 MaxParticles)
+	{
+		FEmitterRecipe R;
+		R.EmitterName = TEXT("SJ_Dust");
+		R.MaxParticles = MaxParticles;
+		R.SpawnRate = FMath::Clamp(static_cast<float>(MaxParticles) * 0.25f, 6.0f, 100.0f);
+		R.LifetimeMin = 3.5f;
+		R.LifetimeMax = 6.5f;
+		R.SpriteSize = FVector2f(4.5f, 4.5f);
+		R.BoxSize = FVector3f(360.0f, 360.0f, 240.0f);
+		R.BaseVelocity = FVector3f(0.0f, 0.0f, 4.0f);
+		R.WindScale = 10.0f;
+		R.CurlStrength = 12.0f;
+		R.CurlFrequency = 0.6f;
+		R.BaseColor = FLinearColor(0.98f, 0.93f, 0.80f, 0.36f);
+		return R;
+	}
+
+	FEmitterRecipe MakeSJDripRecipe(int32 MaxParticles)
+	{
+		FEmitterRecipe R;
+		R.EmitterName = TEXT("SJ_Drip");
+		R.MaxParticles = MaxParticles;
+		R.SpawnRate = FMath::Clamp(static_cast<float>(MaxParticles) * 0.55f, 10.0f, 180.0f);
+		R.LifetimeMin = 0.7f;
+		R.LifetimeMax = 1.2f;
+		R.SpriteSize = FVector2f(3.0f, 22.0f);
+		R.BoxSize = FVector3f(280.0f, 24.0f, 8.0f);
+		R.BaseVelocity = FVector3f(0.0f, 0.0f, -420.0f);
+		R.WindScale = 35.0f;
+		R.BaseColor = FLinearColor(0.80f, 0.86f, 0.92f, 0.62f);
+		R.Alignment = ENiagaraSpriteAlignment::VelocityAligned;
+		return R;
+	}
+
+	FEmitterRecipe MakeSJDrainRecipe(int32 MaxParticles)
+	{
+		FEmitterRecipe R;
+		R.EmitterName = TEXT("SJ_Drain");
+		R.MaxParticles = MaxParticles;
+		R.SpawnRate = FMath::Clamp(static_cast<float>(MaxParticles) * 0.45f, 8.0f, 140.0f);
+		R.LifetimeMin = 0.9f;
+		R.LifetimeMax = 1.6f;
+		R.SpriteSize = FVector2f(10.0f, 28.0f);
+		R.BoxSize = FVector3f(32.0f, 32.0f, 12.0f);
+		R.BaseVelocity = FVector3f(90.0f, 0.0f, -180.0f);
+		R.WindScale = 20.0f;
+		R.BaseColor = FLinearColor(0.76f, 0.83f, 0.90f, 0.66f);
+		R.Alignment = ENiagaraSpriteAlignment::VelocityAligned;
+		return R;
+	}
+
+	FEmitterRecipe MakeSJSplashRecipe(int32 MaxParticles)
+	{
+		FEmitterRecipe R;
+		R.EmitterName = TEXT("SJ_Splash");
+		R.MaxParticles = MaxParticles;
+		R.SpawnRate = FMath::Clamp(static_cast<float>(MaxParticles) * 0.70f, 12.0f, 220.0f);
+		R.LifetimeMin = 0.25f;
+		R.LifetimeMax = 0.55f;
+		R.SpriteSize = FVector2f(16.0f, 16.0f);
+		R.BoxSize = FVector3f(320.0f, 320.0f, 10.0f);
+		R.BaseVelocity = FVector3f(0.0f, 0.0f, 65.0f);
+		R.WindScale = 15.0f;
+		R.CurlStrength = 22.0f;
+		R.CurlFrequency = 1.6f;
+		R.BaseColor = FLinearColor(0.84f, 0.90f, 0.95f, 0.54f);
+		R.bExpandSize = true;
+		return R;
+	}
+
 	FEmitterRecipe MakeWeatherRecipe(EMurimWeatherVfxKind Kind, int32 MaxParticles, bool bSecondaryRipples)
 	{
 		switch (Kind)
@@ -1428,10 +1628,38 @@ namespace
 				return MakeHearthFlameRecipe(MaxParticles);
 			case EMurimWeatherVfxKind::BeaconFlame:
 				return MakeBeaconFlameRecipe(MaxParticles);
+			case EMurimWeatherVfxKind::SJ_Floaters:
+				return MakeSJFloatersRecipe(MaxParticles);
+			case EMurimWeatherVfxKind::SJ_Chimney:
+				return MakeSJChimneyRecipe(MaxParticles);
+			case EMurimWeatherVfxKind::SJ_Cooking:
+				return MakeSJCookingRecipe(MaxParticles);
+			case EMurimWeatherVfxKind::SJ_Incense:
+				return MakeSJIncenseRecipe(MaxParticles);
+			case EMurimWeatherVfxKind::SJ_Dust:
+				return MakeSJDustRecipe(MaxParticles);
+			case EMurimWeatherVfxKind::SJ_Drip:
+				return MakeSJDripRecipe(MaxParticles);
+			case EMurimWeatherVfxKind::SJ_Drain:
+				return MakeSJDrainRecipe(MaxParticles);
+			case EMurimWeatherVfxKind::SJ_Splash:
+				return MakeSJSplashRecipe(MaxParticles);
 			case EMurimWeatherVfxKind::AutumnLeaves2x2SubUV:
 			default:
 				return MakeLeavesRecipe(MaxParticles);
 		}
+	}
+
+	bool IsShuangjinLocalKind(EMurimWeatherVfxKind Kind)
+	{
+		return Kind == EMurimWeatherVfxKind::SJ_Floaters
+			|| Kind == EMurimWeatherVfxKind::SJ_Chimney
+			|| Kind == EMurimWeatherVfxKind::SJ_Cooking
+			|| Kind == EMurimWeatherVfxKind::SJ_Incense
+			|| Kind == EMurimWeatherVfxKind::SJ_Dust
+			|| Kind == EMurimWeatherVfxKind::SJ_Drip
+			|| Kind == EMurimWeatherVfxKind::SJ_Drain
+			|| Kind == EMurimWeatherVfxKind::SJ_Splash;
 	}
 }
 
@@ -1446,6 +1674,11 @@ UNiagaraSystem* UMurimVfxBuilderLibrary::BuildWeatherNiagaraSystem(
 	if (Kind == EMurimWeatherVfxKind::Invalid)
 	{
 		UE_LOG(LogMurimVfxBuilder, Error, TEXT("Unsupported SystemKind '%s'."), *SystemKind);
+		return nullptr;
+	}
+	if (IsShuangjinLocalKind(Kind) && (!PrimaryMaterial || MaxParticles <= 0))
+	{
+		UE_LOG(LogMurimVfxBuilder, Error, TEXT("SJ local SystemKind '%s' requires a valid PrimaryMaterial and positive MaxParticles."), *SystemKind);
 		return nullptr;
 	}
 

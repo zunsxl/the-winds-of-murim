@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "Core/MurimGameTypes.h"
 #include "MurimCoreTypes.h"
+#include "MurimMotionModel.h"
 #include "UObject/Object.h"
 #include "MurimConfigFileLoader.generated.h"
 
@@ -45,6 +46,10 @@ public:
 
 	static bool LoadShuangjinDoorsConfig(
 		TArray<FMurimDoorInstanceSpec>& OutDoors,
+		const FString& OverrideFullPath = FString());
+
+	static bool LoadShuangjinMotionConfig(
+		FMurimMotionConfig& OutConfig,
 		const FString& OverrideFullPath = FString());
 
 	static bool LoadClockConfig(

@@ -4,12 +4,15 @@
 #include "CoreMinimal.h"
 #include "MurimClockModel.h"
 #include "MurimDistrictModel.h"
+#include "MurimMotionModel.h"
+#include "MurimShelterGrid.h"
 #include "MurimWeatherSeasonModel.h"
 #include "Subsystems/WorldSubsystem.h"
 #include "MurimTimeWeatherSubsystem.generated.h"
 
 class ADirectionalLight;
 class AExponentialHeightFog;
+class AMurimBerthActor;
 class AMurimGhostCamera;
 class AMurimInteriorShelterVolume;
 class ASkyLight;
@@ -59,18 +62,32 @@ public:
 	void RegisterShelterVolume(AMurimInteriorShelterVolume* Volume);
 	void UnregisterShelterVolume(AMurimInteriorShelterVolume* Volume);
 
+	/** Registers/unregisters moored berths so Tick updates all berths in one cached batch. */
+	void RegisterBerthActor(AMurimBerthActor* Berth);
+	void UnregisterBerthActor(AMurimBerthActor* Berth);
+
+	bool IsShuangjinCityWorld() const;
+	const FMurimMotionModel& GetMotionModel() const { return MotionModel; }
+	const FMurimMotionSnapshot& GetMotionSnapshot() const { return MotionModel.GetSnapshot(); }
+	const FMurimShelterGrid& GetShelterGrid() const { return ShelterGrid; }
+
 #if !UE_BUILD_SHIPPING
 	void SetForcedSeed(uint64 InForcedSeed);
 	void ClearForcedSeed();
 	void AdvanceTimeTicks(uint64 TicksToAdvance);
 	void ForceClockState(int32 Year, EMurimSeason Season, int32 DayOfSeason, int32 TickInDay);
 	void ForceWeather(EMurimWeatherState TargetState, bool bImmediate);
+	void SetForceShuangjinCityModeForTest(TOptional<bool> bForceCityMode);
+	bool RebuildShelterGridFromShelters(const TArray<FMurimBuildingShelterSpec>& InShelters);
 	UNiagaraComponent* GetBoundVfxComponent(FName SceneTag) const;
 	AActor* GetBoundCanopyShaftsActor() const { return CachedCanopyShaftsActor.Get(); }
 	uint64 GetLocalFogDirtyUpdateCount() const { return LocalFogDirtyUpdateCount; }
 	int32 GetShadowCastingUrbanLightCount() const { return ActiveShadowCastingUrbanLights; }
 	int32 GetBoundLowTierFillCount() const { return CachedLowTierFillLights.Num(); }
 	const TArray<FVector4f>& GetShelterRoofBoxesFloat4() const { return ShelterRoofBoxArray; }
+	const TArray<int32>& GetShelterCellOffsets() const { return ShelterGrid.GetCells(); }
+	const TArray<int32>& GetShelterBoxIndices() const { return ShelterGrid.GetIndices(); }
+	int32 GetRegisteredBerthCount() const { return CachedBerths.Num(); }
 #endif
 
 	const FMurimClockModel& GetClockModel() const { return ClockModel; }
@@ -141,6 +158,8 @@ private:
 	void PushShelterRoofBoxesToVfx(UNiagaraComponent* Comp) const;
 	void BuildMpcSnapshot();
 	void PushSnapshotToMpc();
+	void PushMotionSnapshotToMpc();
+	void StepRegisteredBerths();
 	void UpdateLightingAndVfx();
 	void UpdateUrbanAndLowTierLighting(float UrbanLightWeight);
 	void UpdateCameraShelterAndDistrict();
@@ -160,13 +179,20 @@ private:
 	FMurimWeatherConfig WeatherConfig;
 	FMurimDistrictsConfig DistrictsConfig;
 	FMurimShuangjinBoundsConfig BoundsConfig;
+	FMurimMotionConfig MotionConfig;
 	FMurimClockModel ClockModel;
 	FMurimWeatherSeasonModel WeatherModel;
 	FMurimDistrictModel DistrictModel;
+	FMurimMotionModel MotionModel;
+	FMurimShelterGrid ShelterGrid;
 
 	TArray<FMurimBuildingShelterSpec> BuildingShelters;
 	FVector4f ShelterBoundsMinMaxCm = FVector4f(-26400.0f, -28800.0f, 24800.0f, 28800.0f);
 	TArray<FVector4f> ShelterRoofBoxArray;
+	bool bLoadedBuildingsFromDisk = false;
+#if !UE_BUILD_SHIPPING
+	TOptional<bool> ForcedShuangjinCityMode;
+#endif
 
 	uint64 ActiveWorldSeed = 20260101ULL;
 	bool bHasForcedSeed = false;
@@ -183,6 +209,14 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<UMaterialParameterCollectionInstance> CachedMpcInstance = nullptr;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UMaterialParameterCollection> CachedSJMotionMpcAsset = nullptr;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UMaterialParameterCollectionInstance> CachedSJMotionMpcInstance = nullptr;
+
+	TArray<TWeakObjectPtr<AMurimBerthActor>> CachedBerths;
 
 	struct FLocalFogCacheState
 	{

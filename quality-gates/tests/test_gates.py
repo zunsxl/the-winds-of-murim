@@ -2321,9 +2321,9 @@ Source files go under `Staging/`.
         )
 
         repo_root = ROOT.parent
-        self.assertEqual((repo_root / "VERSION").read_text(encoding="utf-8").strip(), "0.2.0")
+        self.assertEqual((repo_root / "VERSION").read_text(encoding="utf-8").strip(), "0.2.1")
         ini_text = (repo_root / "Config" / "DefaultGame.ini").read_text(encoding="utf-8")
-        self.assertIn("ProjectVersion=0.2.0", ini_text)
+        self.assertIn("ProjectVersion=0.2.1", ini_text)
         self.assertIn('DirectoriesToAlwaysStageAsNonUFS=(Path="../Build/Notices")', ini_text)
         self.assertIn('+MapsToCook=(FilePath="/Game/Maps/L_Shuangjin")', ini_text)
 
@@ -2427,6 +2427,184 @@ Source files go under `Staging/`.
         ):
             errs = run_playtests.check_perf_budgets(bad_telem, {})
             self.assertTrue(any(substr in e for e in errs), (bad_telem, errs))
+
+    def test_t_tool_08_sj021_expansion_and_aq5_span_fixtures(self) -> None:
+        """T-TOOL-04 & T-TOOL-08: Isolated v0.2.0 (272) & v0.2.1 SJ021 (877) parses, AQ-5 span & datum fixtures."""
+        import struct as _st
+        from unittest import mock
+        from gates.art_quality_gate import ArtDeliverable, ModelRule, ParsedArtContract, inspect_fbx, run_art_quality_gate
+
+        repo_root = ROOT.parent
+        v020_parsed = parse_art_contract((repo_root / "docs" / "specs" / "v0.2.0-technical-spec.md").read_text(encoding="utf-8"))
+        self.assertEqual(len(v020_parsed.deliverables), 272)
+
+        v021_parsed = parse_art_contract((repo_root / "docs" / "specs" / "v0.2.1-technical-spec.md").read_text(encoding="utf-8"))
+        self.assertEqual(len(v021_parsed.deliverables), 877)
+        self.assertEqual(len({d.rel_path for d in v021_parsed.deliverables}), 877)
+        self.assertTrue(all(d.source_rule_text for d in v021_parsed.deliverables))
+
+        rebuilt_models = [d for d in v021_parsed.deliverables if d.kind == "model" and d.model_rule and d.model_rule.max_span_xyz_m is not None]
+        self.assertEqual(len(rebuilt_models), 649)
+        for d in rebuilt_models:
+            if d.art_id == "ART-021":
+                self.assertEqual(d.model_rule.height_m, 0.0)
+            else:
+                self.assertIsNone(d.model_rule.height_m)
+
+        with self.assertRaises(ValueError):
+            parse_art_contract("**Closed inventory `UNKNOWN999`**")
+
+        def _write_span_fbx(path: Path, sx: float, sy: float, sz: float, z0: float = 0.0) -> None:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            verts_cm = [
+                0.0, 0.0, z0 * 100.0,
+                sx * 100.0, 0.0, z0 * 100.0,
+                0.0, sy * 100.0, (z0 + sz) * 100.0,
+            ]
+
+            def _prop(tc: str, val: object) -> bytes:
+                if tc == "S":
+                    b = str(val).encode("utf-8")
+                    return b"S" + _st.pack("<I", len(b)) + b
+                if tc == "I":
+                    return b"I" + _st.pack("<i", int(val))
+                if tc == "L":
+                    return b"L" + _st.pack("<q", int(val))
+                if tc == "D":
+                    return b"D" + _st.pack("<d", float(val))
+                if tc == "d":
+                    arr = list(val)  # type: ignore[arg-type]
+                    raw_b = _st.pack(f"<{len(arr)}d", *arr)
+                    return b"d" + _st.pack("<III", len(arr), 0, len(raw_b)) + raw_b
+                if tc == "i":
+                    arr = list(val)  # type: ignore[arg-type]
+                    raw_b = _st.pack(f"<{len(arr)}i", *arr)
+                    return b"i" + _st.pack("<III", len(arr), 0, len(raw_b)) + raw_b
+                raise ValueError(tc)
+
+            def _build_node(name: str, props: list[tuple[str, object]], child_specs: list, offset: int) -> bytes:
+                nb = name.encode("ascii")
+                pb = b"".join(_prop(t, v) for t, v in props)
+                cur = offset + 13 + len(nb) + len(pb)
+                cb = bytearray()
+                if child_specs:
+                    for cn, cp, cc in child_specs:
+                        built = _build_node(cn, cp, cc, cur)
+                        cb.extend(built)
+                        cur += len(built)
+                    cb.extend(b"\x00" * 13)
+                    cur += 13
+                return _st.pack("<III", cur, len(props), len(pb)) + bytes([len(nb)]) + nb + pb + bytes(cb)
+
+            header = b"Kaydara FBX Binary  \x00\x1a\x00" + _st.pack("<I", 7400)
+            gs_spec = (
+                "GlobalSettings",
+                [],
+                [
+                    (
+                        "Properties70",
+                        [],
+                        [
+                            ("P", [("S", "UpAxis"), ("S", "int"), ("S", "Integer"), ("S", ""), ("I", 2)], []),
+                            ("P", [("S", "UnitScaleFactor"), ("S", "double"), ("S", "Number"), ("S", ""), ("D", 1.0)], []),
+                        ],
+                    )
+                ],
+            )
+            geom_spec = (
+                "Geometry",
+                [("L", 100), ("S", "Geometry::Mesh"), ("S", "Mesh")],
+                [
+                    ("Vertices", [("d", verts_cm)], []),
+                    ("PolygonVertexIndex", [("i", [0, 1, ~2])], []),
+                    ("LayerElementNormal", [("I", 0)], [("Normals", [("d", [0.0, 0.0, 1.0] * 3)], [])]),
+                    ("LayerElementUV", [("I", 0)], [("UV", [("d", [0.0, 0.0, 1.0, 0.0, 0.0, 1.0])], [])]),
+                ],
+            )
+            obj_spec = (
+                "Objects",
+                [],
+                [
+                    geom_spec,
+                    ("Material", [("L", 200), ("S", "Material::M_Test"), ("S", "")], []),
+                ],
+            )
+            pos = len(header)
+            b1 = _build_node(*gs_spec, pos)
+            pos += len(b1)
+            b2 = _build_node(*obj_spec, pos)
+            path.write_bytes(header + b1 + b2 + b"\x00" * 13)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            ok_fbx = tmp_path / "Staging" / "Meshes" / "Shuangjin" / "Kits" / "SM_Kit_D1_01.fbx"
+            _write_span_fbx(ok_fbx, 8.0, 10.0, 6.0)
+            info_ok = inspect_fbx(ok_fbx)
+            self.assertTrue(info_ok.valid)
+            self.assertIsNotNone(info_ok.bbox_min_m)
+            self.assertIsNotNone(info_ok.bbox_max_m)
+            self.assertAlmostEqual(info_ok.bbox_max_m[0] - info_ok.bbox_min_m[0], 8.0, places=4)
+            self.assertAlmostEqual(info_ok.bbox_max_m[1] - info_ok.bbox_min_m[1], 10.0, places=4)
+            self.assertAlmostEqual(info_ok.bbox_max_m[2] - info_ok.bbox_min_m[2], 6.0, places=4)
+
+            def _run_single_model_aq(rel_path: str, m_rule: ModelRule, art_id: str = "ART-022"):
+                spec_file = tmp_path / "dummy-spec.md"
+                spec_file.write_text("# Dummy\n", encoding="utf-8")
+                contract = ParsedArtContract(
+                    base_dir="Staging",
+                    deliverables=[
+                        ArtDeliverable(
+                            art_id=art_id,
+                            kind="model",
+                            rel_path=rel_path,
+                            filename=Path(rel_path).name,
+                            source_line=1,
+                            model_rule=m_rule,
+                        )
+                    ],
+                )
+                with mock.patch("gates.art_quality_gate.parse_art_contract", return_value=contract):
+                    return run_art_quality_gate(spec_file, tmp_path)
+
+            kit_rule = ModelRule(
+                allow_wrap_uv0=True,
+                uv0_in_0_1=False,
+                one_material=False,
+                max_materials=6,
+                max_materials_explicit=True,
+                max_span_xyz_m=(24.0, 26.0, 22.0),
+                height_m=None,
+            )
+            rep_ok = _run_single_model_aq("Staging/Meshes/Shuangjin/Kits/SM_Kit_D1_01.fbx", kit_rule)
+            self.assertEqual([c.status for c in rep_ok.checks if c.check_id == "AQ-5"], ["PASS"])
+
+            for axis_vals in ((24.05, 10.0, 6.0), (8.0, 26.05, 6.0), (8.0, 10.0, 22.05)):
+                _write_span_fbx(ok_fbx, *axis_vals)
+                rep_over = _run_single_model_aq("Staging/Meshes/Shuangjin/Kits/SM_Kit_D1_01.fbx", kit_rule)
+                self.assertEqual([c.status for c in rep_over.checks if c.check_id == "AQ-5"], ["FAIL"])
+
+            water_fbx = tmp_path / "Staging" / "Meshes" / "Shuangjin" / "Water" / "SM_ShuangjinEstuaryWater.fbx"
+            water_rule = ModelRule(
+                allow_wrap_uv0=True,
+                uv0_in_0_1=False,
+                one_material=True,
+                max_materials=1,
+                max_materials_explicit=True,
+                max_span_xyz_m=(13000.0, 13000.0, 0.0),
+                height_m=0.0,
+                height_tol_pct=0.0,
+            )
+            _write_span_fbx(water_fbx, 100.0, 100.0, 0.0, z0=0.0)
+            rep_w_ok = _run_single_model_aq("Staging/Meshes/Shuangjin/Water/SM_ShuangjinEstuaryWater.fbx", water_rule, "ART-021")
+            self.assertEqual([c.status for c in rep_w_ok.checks if c.check_id == "AQ-5"], ["PASS"])
+
+            _write_span_fbx(water_fbx, 100.0, 100.0, 0.0, z0=0.05)
+            rep_w_bad = _run_single_model_aq("Staging/Meshes/Shuangjin/Water/SM_ShuangjinEstuaryWater.fbx", water_rule, "ART-021")
+            self.assertEqual([c.status for c in rep_w_bad.checks if c.check_id == "AQ-5"], ["FAIL"])
+
+            water_fbx.unlink()
+            rep_missing = _run_single_model_aq("Staging/Meshes/Shuangjin/Water/SM_ShuangjinEstuaryWater.fbx", water_rule, "ART-021")
+            self.assertEqual([c.status for c in rep_missing.checks if c.check_id == "AQ-2"], ["FAIL"])
 
     def test_v016_playtest_harness_ihdr_strict_manifest_sidecars_pt18_and_vp13(self) -> None:
         """Verify PNG IHDR rejection, --strict-baseline MANIFEST SHA-256 lock, .meta.json sidecar, PT-18 flow, and V-P1-3."""

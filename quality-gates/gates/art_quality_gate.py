@@ -148,6 +148,7 @@ class ModelRule:
     no_rig_anim_cam_light: bool = True
     height_m: Optional[float] = None
     height_tol_pct: float = 10.0
+    max_span_xyz_m: Optional[Tuple[float, float, float]] = None
     max_radius_m: Optional[float] = None
     max_triangles: Optional[int] = None
     below_origin_m: Optional[float] = None
@@ -177,6 +178,7 @@ class ArtDeliverable:
     font_rule: Optional[FontRule] = None
     companion_of: Optional[str] = None
     ue_package_dir: str = ""  # e.g. "/Game/Environment/Rocks" when the contract names it
+    source_rule_text: str = ""
 
 
 @dataclass
@@ -587,8 +589,311 @@ def _split_rule_paragraphs(preamble: str) -> Tuple[str, str, str]:
     return "\n\n".join(generic), "\n\n".join(tile), "\n\n".join(sprite)
 
 
+_SJ021_FOLDER_TO_UE: Dict[str, str] = {
+    "Kits": "Architecture",
+    "Streets": "Ground",
+    "Vessels": "Props",
+}
+
+_SJ021_MESH_FAMILIES: Tuple[Tuple[str, str, int, int, Tuple[float, float, float], int, str], ...] = (
+    ("ART-020", "Streets/SM_Street_D{d}_Connections", 6, 180000, (490.0, 560.0, 40.0), 6, "UBX"),
+    ("ART-021", "Water/SM_Shuangjin{EstuaryWater,CanalNetwork}", 2, 320000, (13000.0, 13000.0, 0.0), 1, "none"),
+    ("ART-022", "Kits/SM_Kit_D{d}_{i}", 48, 145000, (24.0, 26.0, 22.0), 6, "UBX"),
+    (
+        "ART-023",
+        "Waterfront/SM_Port_{StoneArch:4,TimberBridge:3,FreightPier:4,Landing:4,Embankment:4,WaterStair:3,BoatShed:3}",
+        25,
+        85000,
+        (48.0, 32.0, 18.0),
+        6,
+        "UBX",
+    ),
+    ("ART-024", "Doors/SM_Door_{SingleHinged,DoubleHinged,SlidingLattice,CourtyardGate}_01", 4, 12000, (1.75, 0.18, 3.10), 3, "UBX"),
+    (
+        "ART-025",
+        "Landmarks/SM_Landmark_{BlackMarketDen,CanalWarehouse,PortGuildhall,CustomsHouse,GrandTeahouse,MartialHall,HarborShrine,SignalTower}_{Ext,Int}",
+        16,
+        320000,
+        (55.0, 55.0, 40.0),
+        6,
+        "UBX",
+    ),
+    ("ART-026", "Interiors/SM_Int_{Furniture:48,Decor:48}", 96, 18000, (5.0, 5.0, 4.0), 4, "UBX"),
+    (
+        "ART-027",
+        "Props/SM_Trade_{Stall:24,Goods:48,Freight:32,Fishing:24,Amenity:20,Sign:30,Domestic:24,Garden:24,Ritual:16}",
+        242,
+        24000,
+        (10.0, 10.0, 14.0),
+        4,
+        "UBX",
+    ),
+    ("ART-027", "Vessels/SM_Vessel_{Junk:4,Merchant:4,Fishing:4,Sampan:4,Utility:2}", 18, 65000, (30.0, 9.0, 24.0), 6, "UCX"),
+    ("ART-028", "Lighting/SM_Light_{StreetLantern:4,InteriorLamp:4,HearthEmbers:4,SignalBeacon:4}", 16, 16000, (4.0, 4.0, 6.0), 4, "UBX"),
+    (
+        "ART-030",
+        "Details/SM_Trace_{Ceramic:32,Document:24,Textile:24,Personal:24,Meal:20,Medicine:20,Wear:32}",
+        176,
+        5500,
+        (3.0, 3.0, 2.0),
+        2,
+        "none",
+    ),
+)
+
+_SJ021_DETAIL_FAMILIES: Tuple[str, ...] = ("Joinery", "Trade", "Household", "Textile", "Lettering", "Contact")
+_CLOSED_INVENTORY_RE = re.compile(r"\*\*Closed inventory\s+`([A-Za-z0-9_-]+)`\*\*")
+
+
+def _expand_sj021_pattern(pattern: str) -> List[str]:
+    """Deterministically expand a single SJ021 folder/stem pattern into relative .fbx paths."""
+    m = re.search(r"\{([^{}]+)\}", pattern)
+    if not m:
+        return [pattern]
+    prefix = pattern[: m.start()]
+    suffix = pattern[m.end() :]
+    inner = m.group(1)
+    if inner == "d":
+        choices = [str(d) for d in range(1, 7)]
+    elif inner == "i":
+        choices = [f"{i:02d}" for i in range(1, 9)]
+    else:
+        choices = []
+        for token in inner.split(","):
+            tok = token.strip()
+            if ":" in tok:
+                name, count_s = tok.split(":", 1)
+                count = int(count_s)
+                for idx in range(1, count + 1):
+                    choices.append(f"{name}_{idx:02d}")
+            else:
+                choices.append(tok)
+    results: List[str] = []
+    for ch in choices:
+        results.extend(_expand_sj021_pattern(f"{prefix}{ch}{suffix}"))
+    return results
+
+
+def _expand_sj021_contract(text: str, parent_spec_path: Optional[Path] = None) -> ParsedArtContract:
+    """Expand the closed SJ021 v0.2.1 art contract from pinned v0.2.0 parent + SJ021 recipes (877 rules)."""
+    if parent_spec_path is None:
+        parent_spec_path = Path(__file__).resolve().parents[2] / "docs" / "specs" / "v0.2.0-technical-spec.md"
+    if not parent_spec_path.is_file():
+        raise ValueError(f"SJ021 expansion failed: pinned parent spec missing at {parent_spec_path}")
+
+    parent_text = parent_spec_path.read_text(encoding="utf-8", errors="replace")
+    parent_lines = parent_text.splitlines()
+    parent_parsed = parse_art_contract(parent_text)
+    if len(parent_parsed.deliverables) != 272:
+        raise ValueError(f"SJ021 parent spec expected 272 deliverables, got {len(parent_parsed.deliverables)}")
+
+    preserved: List[ArtDeliverable] = []
+    for d in parent_parsed.deliverables:
+        if d.kind == "model" and d.rel_path.startswith("Staging/Meshes/Shuangjin/"):
+            if not (
+                d.rel_path.startswith("Staging/Meshes/Shuangjin/Terrain/")
+                or d.rel_path.startswith("Staging/Meshes/Shuangjin/Vista/")
+            ):
+                continue
+        src_text = (
+            parent_lines[d.source_line - 1].strip()
+            if 1 <= d.source_line <= len(parent_lines)
+            else f"inherited:{d.rel_path}"
+        )
+        preserved.append(
+            ArtDeliverable(
+                art_id=d.art_id,
+                kind=d.kind,
+                rel_path=d.rel_path,
+                filename=d.filename,
+                source_line=0,
+                texture_rule=d.texture_rule,
+                model_rule=d.model_rule,
+                font_rule=d.font_rule,
+                companion_of=d.companion_of,
+                ue_package_dir=d.ue_package_dir,
+                source_rule_text=src_text,
+            )
+        )
+    if len(preserved) != 209:
+        raise ValueError(f"SJ021 expected 209 preserved parent deliverables, got {len(preserved)}")
+
+    rebuilt_models: List[ArtDeliverable] = []
+    for art_id, pat, expected_count, max_tris, span_xyz, max_slots, coll in _SJ021_MESH_FAMILIES:
+        expanded = _expand_sj021_pattern(pat)
+        if len(expanded) != expected_count:
+            raise ValueError(f"SJ021 family {art_id} ({pat}) expected {expected_count} files, got {len(expanded)}")
+        for item in expanded:
+            folder, stem = item.split("/", 1)
+            ue_folder = _SJ021_FOLDER_TO_UE.get(folder, folder)
+            rel_path = f"Staging/Meshes/Shuangjin/{folder}/{stem}.fbx"
+            ue_dir = f"/Game/Environment/Shuangjin/{ue_folder}"
+            is_water = art_id == "ART-021"
+            m_rule = ModelRule(
+                binary_fbx=True,
+                up_axis="Z",
+                allow_rig=False,
+                one_mesh=True,
+                one_material=(max_slots == 1),
+                max_materials=max_slots,
+                max_materials_explicit=True,
+                uv0_in_0_1=False,
+                allow_wrap_uv0=True,
+                require_uv1=False,
+                require_normals=True,
+                triangulated=True,
+                no_rig_anim_cam_light=True,
+                height_m=0.0 if is_water else None,
+                height_tol_pct=0.0 if is_water else 10.0,
+                max_span_xyz_m=span_xyz,
+                max_triangles=max_tris,
+            )
+            rebuilt_models.append(
+                ArtDeliverable(
+                    art_id=art_id,
+                    kind="model",
+                    rel_path=rel_path,
+                    filename=f"{stem}.fbx",
+                    source_line=0,
+                    model_rule=m_rule,
+                    ue_package_dir=ue_dir,
+                    source_rule_text=(
+                        f"SJ021 {art_id} {rel_path} -> {ue_dir} "
+                        f"(tris<={max_tris}; span<={span_xyz[0]}x{span_xyz[1]}x{span_xyz[2]}m; slots<={max_slots}; collision={coll})"
+                    ),
+                )
+            )
+    if len(rebuilt_models) != 649:
+        raise ValueError(f"SJ021 expected 649 rebuilt models, got {len(rebuilt_models)}")
+
+    detail_textures: List[ArtDeliverable] = []
+    detail_ue_dir = "/Game/Environment/Shuangjin/Detail"
+    for fam in _SJ021_DETAIL_FAMILIES:
+        for suffix in ("D", "N", "ORM"):
+            fname = f"T_SJ_{fam}_{suffix}.png"
+            rel_path = f"Staging/Textures/Shuangjin/Detail/{fname}"
+            if suffix == "D":
+                t_rule = TextureRule(
+                    width=2048,
+                    height=2048,
+                    channels="RGB",
+                    bit_depth=8,
+                    srgb=True,
+                    seamless_4way=False,
+                    import_settings={
+                        "srgb": True,
+                        "compression": "Default",
+                        "mip_gen": "Full",
+                        "lod_group": "World",
+                        "address_x": "Clamp",
+                        "address_y": "Clamp",
+                    },
+                )
+            elif suffix == "N":
+                t_rule = TextureRule(
+                    width=2048,
+                    height=2048,
+                    channels="RGB",
+                    bit_depth=8,
+                    srgb=False,
+                    seamless_4way=False,
+                    import_settings={
+                        "srgb": False,
+                        "compression": "Normalmap",
+                        "mip_gen": "Full",
+                        "lod_group": "World",
+                        "address_x": "Clamp",
+                        "address_y": "Clamp",
+                    },
+                )
+            else:
+                t_rule = TextureRule(
+                    width=2048,
+                    height=2048,
+                    channels="RGB",
+                    bit_depth=8,
+                    srgb=False,
+                    seamless_4way=False,
+                    import_settings={
+                        "srgb": False,
+                        "compression": "Masks",
+                        "mip_gen": "Full",
+                        "lod_group": "World",
+                        "address_x": "Clamp",
+                        "address_y": "Clamp",
+                    },
+                )
+            detail_textures.append(
+                ArtDeliverable(
+                    art_id="ART-030",
+                    kind="texture",
+                    rel_path=rel_path,
+                    filename=fname,
+                    source_line=0,
+                    texture_rule=t_rule,
+                    ue_package_dir=detail_ue_dir,
+                    source_rule_text=f"SJ021 Detail {rel_path} -> {detail_ue_dir} (2048x2048 RGB8 Clamp Full)",
+                )
+            )
+
+    contact_map = ArtDeliverable(
+        art_id="ART-021",
+        kind="texture",
+        rel_path="Staging/Terrain/T_Shuangjin_ContactMap.png",
+        filename="T_Shuangjin_ContactMap.png",
+        source_line=0,
+        texture_rule=TextureRule(
+            width=2048,
+            height=2048,
+            channels="RGBA",
+            bit_depth=8,
+            srgb=False,
+            seamless_4way=False,
+            import_settings={
+                "srgb": False,
+                "compression": "VectorDisplacementmap",
+                "mip_gen": "NoMipmaps",
+                "lod_group": "World",
+                "address_x": "Clamp",
+                "address_y": "Clamp",
+            },
+        ),
+        ue_package_dir="/Game/Environment/Shuangjin/Water",
+        source_rule_text="SJ021 ART-021 Staging/Terrain/T_Shuangjin_ContactMap.png -> /Game/Environment/Shuangjin/Water (2048x2048 RGBA8 linear VectorDisplacementmap NoMipmaps Clamp)",
+    )
+
+    all_deliverables = [*preserved, *rebuilt_models, *detail_textures, contact_map]
+    seen_paths: Set[str] = set()
+    for d in all_deliverables:
+        if d.rel_path in seen_paths:
+            raise ValueError(f"SJ021 duplicate deliverable path: {d.rel_path}")
+        seen_paths.add(d.rel_path)
+    if len(all_deliverables) != 877:
+        raise ValueError(f"SJ021 expected 877 total deliverables, got {len(all_deliverables)}")
+
+    ue_dirs: Dict[str, str] = dict(parent_parsed.ue_dirs)
+    for d in all_deliverables:
+        if d.ue_package_dir and d.art_id not in ue_dirs:
+            ue_dirs[d.art_id] = d.ue_package_dir
+
+    return ParsedArtContract(
+        base_dir=parent_parsed.base_dir or "Staging",
+        require_art_readme_credits=True,
+        forbid_models=False,
+        deliverables=all_deliverables,
+        ue_dirs=ue_dirs,
+    )
+
+
 def parse_art_contract(text: str) -> ParsedArtContract:
     """Parse art delivery contracts from a technical spec or standalone contract markdown."""
+    closed_m = _CLOSED_INVENTORY_RE.search(text)
+    if closed_m:
+        recipe = closed_m.group(1)
+        if recipe == "SJ021":
+            return _expand_sj021_contract(text)
+        raise ValueError(f"Unknown closed inventory recipe: {recipe}")
+
     sections = parse_sections(text)
     contract_sec = find_section(sections, r"\bart\s+delivery\s+contracts?\b", r"\basset\s+pipeline\b", r"\bart\s+contracts?\b")
 
@@ -1208,6 +1513,9 @@ class FbxInfo:
     uv1_max: Optional[Tuple[float, float]] = None
     min_up_m: Optional[float] = None  # extent along the file's UpAxis
     max_up_m: Optional[float] = None
+    bbox_min_m: Optional[Tuple[float, float, float]] = None
+    bbox_max_m: Optional[Tuple[float, float, float]] = None
+    has_nonfinite_verts: bool = False
     max_radius_m: Optional[float] = None
     has_rig_or_anim: bool = False
     has_camera: bool = False
@@ -1576,13 +1884,21 @@ def inspect_fbx(path: Path) -> FbxInfo:
     info.material_names = _resolve_fbx_material_names(top_nodes, render_model_ids)
 
     if all_verts:
-        up = info.up_axis if info.up_axis in (0, 1, 2) else 1
-        horiz = [a for a in (0, 1, 2) if a != up]
-        ups = [v[up] for v in all_verts]
-        radii = [math.hypot(v[horiz[0]], v[horiz[1]]) for v in all_verts]
-        info.min_up_m = min(ups)
-        info.max_up_m = max(ups)
-        info.max_radius_m = max(radii)
+        if any(not (math.isfinite(v[0]) and math.isfinite(v[1]) and math.isfinite(v[2])) for v in all_verts):
+            info.has_nonfinite_verts = True
+        else:
+            up = info.up_axis if info.up_axis in (0, 1, 2) else 1
+            horiz = [a for a in (0, 1, 2) if a != up]
+            xs = [v[0] for v in all_verts]
+            ys = [v[1] for v in all_verts]
+            zs = [v[2] for v in all_verts]
+            ups = [v[up] for v in all_verts]
+            radii = [math.hypot(v[horiz[0]], v[horiz[1]]) for v in all_verts]
+            info.bbox_min_m = (min(xs), min(ys), min(zs))
+            info.bbox_max_m = (max(xs), max(ys), max(zs))
+            info.min_up_m = min(ups)
+            info.max_up_m = max(ups)
+            info.max_radius_m = max(radii)
     if all_normals:
         up = info.up_axis if info.up_axis in (0, 1, 2) else 1
         info.mean_normal_up = sum(n[up] for n in all_normals) / len(all_normals)
@@ -2847,9 +3163,47 @@ def run_art_quality_gate(
                         f"Strip cameras and lights from `{d.filename}`.",
                     )
 
+            if m_rule.max_span_xyz_m is not None:
+                if fbx.has_nonfinite_verts or fbx.bbox_min_m is None or fbx.bbox_max_m is None:
+                    aq5_fail += 1
+                    report.add_finding(
+                        "AQ-5",
+                        "HIGH",
+                        d.rel_path,
+                        f"`{d.art_id}` FBX has missing or non-finite render vertex bounds.",
+                        f"Re-export `{d.filename}` with finite render geometry vertices.",
+                    )
+                else:
+                    spans = (
+                        fbx.bbox_max_m[0] - fbx.bbox_min_m[0],
+                        fbx.bbox_max_m[1] - fbx.bbox_min_m[1],
+                        fbx.bbox_max_m[2] - fbx.bbox_min_m[2],
+                    )
+                    for axis_idx, axis_name in ((0, "X"), (1, "Y"), (2, "Z")):
+                        ceil_m = m_rule.max_span_xyz_m[axis_idx]
+                        if spans[axis_idx] > ceil_m + 1e-4:
+                            aq5_fail += 1
+                            report.add_finding(
+                                "AQ-5",
+                                "HIGH",
+                                d.rel_path,
+                                f"`{d.art_id}` FBX {axis_name} span is {spans[axis_idx]:.4f} m (exceeds max {ceil_m:.4f} m).",
+                                f"Fit `{d.filename}` render geometry within {axis_name} span <= {ceil_m:.4f} m.",
+                            )
+
             if m_rule.height_m is not None and fbx.max_up_m is not None:
                 tol = m_rule.height_m * (m_rule.height_tol_pct / 100.0)
-                if abs(fbx.max_up_m - m_rule.height_m) > tol + 1e-4:
+                if m_rule.height_m == 0.0 and m_rule.height_tol_pct == 0.0:
+                    if abs(fbx.max_up_m) > 1e-4 or (fbx.min_up_m is not None and abs(fbx.min_up_m) > 1e-4):
+                        aq5_fail += 1
+                        report.add_finding(
+                            "AQ-5",
+                            "HIGH",
+                            d.rel_path,
+                            f"`{d.art_id}` flat datum mesh Z range [{fbx.min_up_m or 0.0:.4f}, {fbx.max_up_m:.4f}] m deviates from 0.0 m datum.",
+                            f"Place all pre-displacement vertices of `{d.filename}` at Z=0.0 m within 0.0001 m.",
+                        )
+                elif abs(fbx.max_up_m - m_rule.height_m) > tol + 1e-4:
                     aq5_fail += 1
                     report.add_finding(
                         "AQ-5",
