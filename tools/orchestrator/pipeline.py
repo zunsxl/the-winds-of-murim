@@ -144,10 +144,18 @@ def build_architect_prompt(
     version: str,
     branch: str,
     pr_number: int | None,
+    cold_review_cfg: dict[str, str] | None = None,
 ) -> str:
     """Assemble the autonomous single-agent self-loop prompt for Software Architect."""
     instructions = _load_profile_instructions(repo_root, "software-architect")
     pr_line = f"- Pull Request: #{pr_number} on branch `{branch}`" if pr_number else f"- Spec Branch: `{branch}`"
+    cold_desc = ""
+    if isinstance(cold_review_cfg, dict) and cold_review_cfg.get("model"):
+        cold_desc = f" (configured model: `{cold_review_cfg.get('provider', 'antigravity')}/{cold_review_cfg['model']}` thinking=`{cold_review_cfg.get('thinking', 'high')}`)"
+    cold_cmd = (
+        f"python3 tools/orchestrator/pipeline.py stage-start --repo-root . --version {version} "
+        f"--stage ARCHITECT-COLD-REVIEW --mode start --branch {branch}"
+    )
     body = "\n".join(
         [
             "ROLE PROFILE: Follow agents/software-architect.md strictly (Mode: Autonomous Monitor-Triggered Pipeline Pass).",
@@ -167,7 +175,7 @@ def build_architect_prompt(
             f"2. Write the complete companion technical specification to docs/specs/{version}-technical-spec.md (leaving docs/specs/{version}.md untouched) covering Overview & quantitative balance, 3-part ART-XXX Art Delivery Contracts (honoring already-locked Direction cells), worktree-safe ARCH-NNN Implementation Tickets & Execution Plan, 100% traceable Test Plan, Version, and Risks & Technical Decisions.",
             "3. DELEGATED PRODUCT / TRADEOFF AUTHORITY: If you encounter a genuine product decision, ambiguity, or look-vs-budget conflict, DO NOT block waiting for chat replies. You have explicit owner authority to make the best player-aligned decision possible, and you MUST record a detailed decision update (Context, Options Considered, Decision Made, Rationale, and Player/Budget Impact) in ALL THREE places: (a) docs/decisions.md, (b) `## Risks and Technical Decisions` in docs/specs/" + version + "-technical-spec.md, and (c) the PR summary comment.",
             f"4. DETERMINISTIC QUALITY GATES: Run `python3 quality-gates/run_gates.py requirements-architecture security-privacy --spec docs/specs/{version}-technical-spec.md` and resolve every blocking/HIGH finding without waiving anything. Emit a single summary line `[ARCHITECT-STEP] GATES: RA=<PASS|FAIL> SP=<PASS|FAIL> findings=<N>` after running.",
-            "5. COLD SUB-AGENT REVIEW (SINGLE-AGENT SELF-LOOP): Spawn one cold read-only sub-agent via the `subagent` tool (`readOnly: true`) instructing it to review `docs/specs/" + version + "-technical-spec.md` strictly against `agents/software-architect.md`, `docs/specs/" + version + ".md`, `docs/decisions.md`, and `docs/project-profile.md` and return numbered findings without editing files. Emit `[ARCHITECT-STEP] COLD-REVIEW: pass=<1|2> status=<PASS|RESOLVED|FINDINGS> findings=<N> summary=<brief>` after each pass. Resolve all valid findings and re-run the deterministic quality gates until PASS (cap at 2 cold-review passes).",
+            f"5. INDEPENDENT COLD REVIEW{cold_desc}: Execute the configured read-only cold reviewer via `{cold_cmd}` (use `--mode resume` on a follow-up pass 2 if needed) so the exact model configured for `architect-cold-review` in `run-overrides.json` reviews `docs/specs/{version}-technical-spec.md` strictly against `agents/software-architect.md`, `docs/specs/{version}.md`, `docs/decisions.md`, and `docs/project-profile.md` without editing files. Emit `[ARCHITECT-STEP] COLD-REVIEW: pass=<1|2> status=<PASS|RESOLVED|FINDINGS> findings=<N> summary=<brief>` after each pass. Resolve all valid findings and re-run the deterministic quality gates until PASS (cap at 2 cold-review passes).",
             f"6. PUSH & HAND OFF: No separate approval step is required once gates and cold review pass. Verify `git status` is clean, commit on `{branch}`, push `git push origin {branch}`, and post a concise PR comment (`gh pr comment {pr_number or branch} --body ...`) summarizing the technical spec, gate PASS results, cold review resolution, and any delegated product decisions made. Emit `[ARCHITECT-STEP] PUSHED: pushed=yes delegated_decisions=<N>` when finished.",
             "7. STOP cleanly after pushing and commenting. Do NOT merge the PR or start implementation — the pipeline controller will immediately hand off to the Orchestrator.",
         ]
@@ -329,7 +337,9 @@ def _run_stage_agent(
         "--no-session",
         "--approve",
     ]
-    if not allow_subagent:
+    if role.read_only:
+        cmd.extend(["--tools", "read,grep,find,ls"])
+    elif not allow_subagent:
         cmd.extend(["--exclude-tools", "subagent"])
     cmd.extend(["--", prompt_text])
 
@@ -542,6 +552,17 @@ def cmd_run(args: argparse.Namespace) -> int:
                 "exit_code": None,
                 "handoff_note": "",
             },
+            "ARCHITECT-COLD-REVIEW": {
+                "status": "skipped" if args.skip_architect else "pending",
+                "provider": effective_roles["architect-cold-review"]["provider"],
+                "model": effective_roles["architect-cold-review"]["model"],
+                "thinking": effective_roles["architect-cold-review"]["thinking"],
+                "source": effective_roles["architect-cold-review"]["source"],
+                "pid": None,
+                "pgid": None,
+                "log_file": "",
+                "exit_code": None,
+            },
             "ORCHESTRATOR": {
                 "status": "pending",
                 "provider": effective_roles["orchestrator"]["provider"],
@@ -571,7 +592,13 @@ def cmd_run(args: argparse.Namespace) -> int:
             resume_arch = bool(getattr(args, "resume_architect", False))
             wt_path, base_sha = _prepare_spec_worktree(repo_root, version, branch, preserve_existing=resume_arch)
             arch_cfg = effective_roles["software-architect"]
-            arch_prompt = build_architect_prompt(repo_root, version, branch, args.pr)
+            arch_prompt = build_architect_prompt(
+                repo_root,
+                version,
+                branch,
+                args.pr,
+                cold_review_cfg=effective_roles.get("architect-cold-review"),
+            )
             if resume_arch:
                 arch_prompt += (
                     "\n\nRESUME INSTRUCTION (MODEL SWITCH / CONTINUATION):\n"
@@ -834,7 +861,7 @@ def cmd_stage_stop(args: argparse.Namespace) -> int:
 
     stopped = False
     sp = pipeline_state_path(repo_root, version)
-    if stage_id in ("SOFTWARE-ARCHITECT", "ORCHESTRATOR") and sp.is_file():
+    if stage_id in ("SOFTWARE-ARCHITECT", "ARCHITECT-COLD-REVIEW", "ORCHESTRATOR") and sp.is_file():
         state = json.loads(sp.read_text(encoding="utf-8"))
         st_obj = (state.get("stages") or {}).get(stage_id)
         if isinstance(st_obj, dict):
@@ -842,14 +869,15 @@ def cmd_stage_stop(args: argparse.Namespace) -> int:
                 _terminate_pgid(st_obj.get("pgid"), st_obj.get("pid"))
                 stopped = True
             st_obj["status"] = "stopped"
-        rpid = state.get("runner_pid")
-        if isinstance(rpid, int) and rpid > 0 and rpid != os.getpid() and pid_alive(rpid):
-            try:
-                os.kill(rpid, signal.SIGTERM)
-                stopped = True
-            except ProcessLookupError:
-                pass
-        state["status"] = "stopped"
+        if stage_id != "ARCHITECT-COLD-REVIEW":
+            rpid = state.get("runner_pid")
+            if isinstance(rpid, int) and rpid > 0 and rpid != os.getpid() and pid_alive(rpid):
+                try:
+                    os.kill(rpid, signal.SIGTERM)
+                    stopped = True
+                except ProcessLookupError:
+                    pass
+            state["status"] = "stopped"
         state["updated_utc"] = utc_now_iso()
         atomic_write_json(sp, state)
 
@@ -903,6 +931,7 @@ def cmd_stage_start(args: argparse.Namespace) -> int:
     if not role_key:
         role_defaults_by_stage = {
             "SOFTWARE-ARCHITECT": "software-architect",
+            "ARCHITECT-COLD-REVIEW": "architect-cold-review",
             "ORCHESTRATOR": "orchestrator",
             "REVIEW-DESIGN": "designer",
             "REVIEW-ART": "art-reviewer",
@@ -914,6 +943,85 @@ def cmd_stage_start(args: argparse.Namespace) -> int:
 
     if role_key:
         _persist_single_role_override(repo_root, version, role_key, args.provider, args.model, args.thinking)
+
+    if stage_id == "ARCHITECT-COLD-REVIEW":
+        spec_text = _read_spec_text_from_ref(repo_root, branch, version)
+        ui_ov = load_run_overrides(repo_root, version)
+        effective_roles, _ = compute_effective_overrides(spec_text, ui_ov)
+        cold_cfg = effective_roles.get("architect-cold-review") or {
+            "provider": args.provider or "antigravity",
+            "model": args.model or "gemini-4-neon",
+            "thinking": args.thinking or "high",
+            "source": "default",
+        }
+        if args.dry_run:
+            print(json.dumps({"dry_run": True, "stage": stage_id, "role": "architect-cold-review", "routing": cold_cfg}))
+            return 0
+        if (repo_root / "docs" / "specs" / f"{version}-technical-spec.md").is_file():
+            wt_path = repo_root
+            base_sha = run_git(wt_path, ["rev-parse", "HEAD"], timeout=10).stdout.strip() or "HEAD"
+        else:
+            wt_path, base_sha = _prepare_spec_worktree(repo_root, version, branch, preserve_existing=True)
+        sp = pipeline_state_path(repo_root, version)
+        state = json.loads(sp.read_text(encoding="utf-8")) if sp.is_file() else {"version": version, "branch": branch, "stages": {}}
+        state.setdefault("stages", {})
+        state["stages"]["ARCHITECT-COLD-REVIEW"] = {
+            "status": "running",
+            "provider": cold_cfg["provider"],
+            "model": cold_cfg["model"],
+            "thinking": cold_cfg["thinking"],
+            "source": cold_cfg.get("source", "default"),
+            "started_utc": utc_now_iso(),
+        }
+        state["updated_utc"] = utc_now_iso()
+        atomic_write_json(sp, state)
+
+        def _on_cold_start(pid: int, pgid: int, log_f: str, run_id: str) -> None:
+            state["stages"]["ARCHITECT-COLD-REVIEW"].update(
+                {"pid": pid, "pgid": pgid, "log_file": log_f, "run_id": run_id}
+            )
+            state["updated_utc"] = utc_now_iso()
+            atomic_write_json(sp, state)
+
+        cold_prompt = "\n".join(
+            [
+                f"INDEPENDENT COLD READ-ONLY REVIEW FOR {version} TECHNICAL SPEC (branch `{branch}`).",
+                "",
+                "CONSTRAINTS:",
+                "- You are an independent cold reviewer. Do NOT modify, create, or delete any files.",
+                "- Review `docs/specs/" + version + "-technical-spec.md` strictly against `agents/software-architect.md`, `docs/specs/" + version + ".md`, `docs/decisions.md`, and `docs/project-profile.md`.",
+                "- Check completeness, architecture soundness, file-ownership boundaries, ticket DAG dependencies, acceptance criteria, and quality-gate compliance.",
+                "- Return concise numbered findings (severity, location, concrete issue, recommended fix), or state no blocking findings if clean.",
+                "- On the final line of your response, emit exactly:",
+                "  `[ARCHITECT-STEP] COLD-REVIEW: pass=1 status=<PASS|FINDINGS> findings=<N> summary=<brief>`",
+            ]
+        )
+        if mode == "resume":
+            cold_prompt += "\n- This is a follow-up independent cold review pass (use `pass=2` if verifying fixes after an earlier pass)."
+
+        rc, log_path = _run_stage_agent(
+            repo_root=repo_root,
+            version=version,
+            stage_id="ARCHITECT-COLD-REVIEW",
+            role_key="architect-cold-review",
+            cwd=wt_path,
+            branch=branch,
+            base_sha=base_sha,
+            provider=cold_cfg["provider"],
+            model=cold_cfg["model"],
+            thinking=cold_cfg["thinking"],
+            prompt_text=cold_prompt,
+            allow_subagent=False,
+            state_cb=_on_cold_start,
+        )
+        state["stages"]["ARCHITECT-COLD-REVIEW"]["exit_code"] = rc
+        state["stages"]["ARCHITECT-COLD-REVIEW"]["status"] = "completed" if rc == 0 else "failed"
+        state["stages"]["ARCHITECT-COLD-REVIEW"]["completed_utc"] = utc_now_iso()
+        state["updated_utc"] = utc_now_iso()
+        atomic_write_json(sp, state)
+        if log_path.is_file():
+            print(log_path.read_text(encoding="utf-8", errors="replace"))
+        return rc
 
     if stage_id == "SOFTWARE-ARCHITECT":
         run_args = argparse.Namespace(

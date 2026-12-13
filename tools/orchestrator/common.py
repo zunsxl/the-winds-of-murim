@@ -110,6 +110,16 @@ ROLE_ROUTES: dict[str, RoleRoute] = {
         "high",
         "gemini-4-neon-high",
     ),
+    "architect-cold-review": RoleRoute(
+        "architect-cold-review",
+        "software-architect",
+        "agents/software-architect.md",
+        "gemini-4-neon",
+        "high",
+        "gemini-4-neon-high",
+        pi_provider="antigravity",
+        read_only=True,
+    ),
     "orchestrator": RoleRoute(
         "orchestrator",
         "orchestrator",
@@ -134,6 +144,12 @@ ROLE_ALIASES: dict[str, str] = {
     "software architect": "software-architect",
     "software-architect": "software-architect",
     "architect": "software-architect",
+    "architect cold review": "architect-cold-review",
+    "architect-cold-review": "architect-cold-review",
+    "cold review": "architect-cold-review",
+    "cold-review": "architect-cold-review",
+    "cold reviewer": "architect-cold-review",
+    "cold-reviewer": "architect-cold-review",
     "orchestrator": "orchestrator",
 }
 

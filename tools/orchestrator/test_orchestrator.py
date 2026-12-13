@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -366,9 +367,16 @@ class TestPipelineAndSpecModelOverrides(unittest.TestCase):
             self.assertTrue(ok2)
 
     def test_architect_prompt_contains_delegated_decision_authority(self) -> None:
-        prompt = orch_pipeline.build_architect_prompt(REPO_ROOT, "v0.3.0", "v0.3.0-spec", 42)
+        prompt = orch_pipeline.build_architect_prompt(
+            REPO_ROOT,
+            "v0.3.0",
+            "v0.3.0-spec",
+            42,
+            cold_review_cfg={"provider": "antigravity", "model": "gemini-4-neon", "thinking": "high"},
+        )
         self.assertIn("DELEGATED PRODUCT / TRADEOFF AUTHORITY", prompt)
-        self.assertIn("readOnly: true", prompt)
+        self.assertIn("ARCHITECT-COLD-REVIEW", prompt)
+        self.assertIn("antigravity/gemini-4-neon", prompt)
         self.assertIn("#42", prompt)
 
     def test_stage_stop_marks_exit_and_preserves_worktree(self) -> None:
@@ -416,6 +424,218 @@ class TestPipelineAndSpecModelOverrides(unittest.TestCase):
             self.assertEqual(rc, 0)
             ov = orch_common.load_run_overrides(root, "v0.3.0")
             self.assertEqual(ov["software-architect"], {"provider": "openai-codex", "model": "gpt-6.3-astra", "thinking": "medium"})
+
+    def test_executed_pi_profile_commands_match_configured_overrides_end_to_end(self) -> None:
+        """Verify that user-configured per-role overrides are the exact flags executed by pi-profile."""
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            (root / "docs" / "specs").mkdir(parents=True)
+            (root / "docs" / "specs" / "v0.9.0.md").write_text("# v0.9.0 Product Spec\n", encoding="utf-8")
+            (root / "docs" / "specs" / "v0.9.0-technical-spec.md").write_text(
+                "# v0.9.0 Technical Spec\n\n## Implementation Tickets\n", encoding="utf-8"
+            )
+
+            # Create an executable fake `pi-profile` shim that logs exact executed argv & ACP env vars
+            shim_dir = root / "fake-bin"
+            shim_dir.mkdir()
+            exec_log = root / "pi-profile-execs.jsonl"
+            shim = shim_dir / "pi-profile"
+            shim.write_text(
+                f"#!{sys.executable}\n"
+                "import json, os, sys\n"
+                "from pathlib import Path\n"
+                f"log_p = Path({str(exec_log)!r})\n"
+                "rec = {\n"
+                "    'argv': sys.argv[1:],\n"
+                "    'acp_auto': os.environ.get('ANTIGRAVITY_ACP_AUTO_APPROVE'),\n"
+                "    'acp_mode': os.environ.get('ANTIGRAVITY_ACP_MODE'),\n"
+                "    'ticket_env': os.environ.get('TWOM_WATCHDOG_TICKET'),\n"
+                "}\n"
+                "with log_p.open('a', encoding='utf-8') as fh:\n"
+                "    fh.write(json.dumps(rec) + '\\n')\n"
+                "print('[ARCHITECT-STEP] COLD-REVIEW: pass=1 status=PASS findings=0 summary=clean')\n",
+                encoding="utf-8",
+            )
+            shim.chmod(0o755)
+
+            # Default check: architect-cold-review defaults to antigravity / gemini-4-neon / high & read_only=True
+            cr_route = orch_common.ROLE_ROUTES["architect-cold-review"]
+            self.assertEqual((cr_route.pi_provider, cr_route.pi_model, cr_route.pi_thinking, cr_route.read_only), ("antigravity", "gemini-4-neon", "high", True))
+
+            # Persist custom overrides for all pipeline roles
+            custom_overrides = {
+                "software-architect": {"provider": "openai-codex", "model": "gpt-6.3-astra", "thinking": "medium"},
+                "architect-cold-review": {"provider": "antigravity", "model": "gemini-4-neon", "thinking": "high"},
+                "orchestrator": {"provider": "google-ai-ultra", "model": "gemini-2.5-pro", "thinking": "low"},
+                "implementer": {"provider": "openai-codex", "model": "gpt-6.3-astra", "thinking": "xhigh"},
+                "technical-artist": {"provider": "antigravity", "model": "gemini-4-hydrogen", "thinking": "medium"},
+                "character-artist": {"provider": "openai-codex", "model": "gpt-6.3-astra", "thinking": "low"},
+                "designer": {"provider": "antigravity", "model": "gemini-4-neon", "thinking": "high"},
+                "art-reviewer": {"provider": "openai-codex", "model": "gpt-6.3-astra", "thinking": "high"},
+                "code-reviewer": {"provider": "antigravity", "model": "gemini-4-hydrogen", "thinking": "medium"},
+            }
+            orch_common.atomic_write_json(
+                orch_pipeline.run_overrides_path(root, "v0.9.0"),
+                {"version": "v0.9.0", "roles": custom_overrides, "sources": {k: "custom" for k in custom_overrides}},
+            )
+
+            patched_env = os.environ.copy()
+            patched_env["PATH"] = f"{shim_dir}{os.pathsep}{patched_env.get('PATH', '')}"
+            patched_env.pop("ANTIGRAVITY_ACP_AUTO_APPROVE", None)
+            patched_env.pop("ANTIGRAVITY_ACP_MODE", None)
+
+            with mock.patch.dict(os.environ, patched_env, clear=True):
+                # 1. Execute ARCHITECT-COLD-REVIEW with default/configured antigravity/gemini-4-neon/high
+                rc1 = orch_pipeline.main(
+                    [
+                        "stage-start",
+                        "--repo-root",
+                        str(root),
+                        "--version",
+                        "v0.9.0",
+                        "--stage",
+                        "ARCHITECT-COLD-REVIEW",
+                        "--mode",
+                        "start",
+                    ]
+                )
+                self.assertEqual(rc1, 0)
+
+                # 2. Switch ARCHITECT-COLD-REVIEW via CLI override to openai-codex/gpt-6.3-astra/low and resume
+                rc2 = orch_pipeline.main(
+                    [
+                        "stage-start",
+                        "--repo-root",
+                        str(root),
+                        "--version",
+                        "v0.9.0",
+                        "--stage",
+                        "ARCHITECT-COLD-REVIEW",
+                        "--mode",
+                        "resume",
+                        "--provider",
+                        "openai-codex",
+                        "--model",
+                        "gpt-6.3-astra",
+                        "--thinking",
+                        "low",
+                    ]
+                )
+                self.assertEqual(rc2, 0)
+
+                # 3. Execute _run_stage_agent directly for SOFTWARE-ARCHITECT & ORCHESTRATOR using resolved overrides
+                loaded = orch_common.load_run_overrides(root, "v0.9.0")
+                for sid, rkey, allow_sub in [
+                    ("SOFTWARE-ARCHITECT", "software-architect", True),
+                    ("ORCHESTRATOR", "orchestrator", False),
+                ]:
+                    prov, mod, think = orch_common.resolve_role_routing(rkey, run_overrides=loaded)
+                    rc, _ = orch_pipeline._run_stage_agent(
+                        repo_root=root,
+                        version="v0.9.0",
+                        stage_id=sid,
+                        role_key=rkey,
+                        cwd=root,
+                        branch="v0.9.0-spec",
+                        base_sha="HEAD",
+                        provider=prov,
+                        model=mod,
+                        thinking=think,
+                        prompt_text="smoke test",
+                        allow_subagent=allow_sub,
+                    )
+                    self.assertEqual(rc, 0)
+
+            execs = [json.loads(ln) for ln in exec_log.read_text(encoding="utf-8").splitlines() if ln.strip()]
+            self.assertEqual(len(execs), 4)
+
+            # Assert execution #1 (cold review on antigravity/gemini-4-neon/high, strictly read-only)
+            a1 = execs[0]["argv"]
+            self.assertEqual(a1[0], "software-architect")
+            self.assertEqual(a1[a1.index("--provider") + 1], "antigravity")
+            self.assertEqual(a1[a1.index("--model") + 1], "gemini-4-neon")
+            self.assertEqual(a1[a1.index("--thinking") + 1], "high")
+            self.assertEqual(a1[a1.index("--tools") + 1], "read,grep,find,ls")
+            self.assertEqual(execs[0]["acp_auto"], "1")
+            self.assertEqual(execs[0]["ticket_env"], "ARCHITECT-COLD-REVIEW")
+
+            # Assert execution #2 (cold review switched to openai-codex/gpt-6.3-astra/low, NO ACP env leak)
+            a2 = execs[1]["argv"]
+            self.assertEqual(a2[a2.index("--provider") + 1], "openai-codex")
+            self.assertEqual(a2[a2.index("--model") + 1], "gpt-6.3-astra")
+            self.assertEqual(a2[a2.index("--thinking") + 1], "low")
+            self.assertEqual(a2[a2.index("--tools") + 1], "read,grep,find,ls")
+            self.assertIsNone(execs[1]["acp_auto"])
+
+            # Assert execution #3 (SOFTWARE-ARCHITECT on openai-codex/gpt-6.3-astra/medium)
+            a3 = execs[2]["argv"]
+            self.assertEqual(a3[0], "software-architect")
+            self.assertEqual(a3[a3.index("--provider") + 1], "openai-codex")
+            self.assertEqual(a3[a3.index("--model") + 1], "gpt-6.3-astra")
+            self.assertEqual(a3[a3.index("--thinking") + 1], "medium")
+            self.assertNotIn("--tools", a3)
+
+            # Assert execution #4 (ORCHESTRATOR on google-ai-ultra/gemini-2.5-pro/low, subagent excluded)
+            a4 = execs[3]["argv"]
+            self.assertEqual(a4[0], "orchestrator")
+            self.assertEqual(a4[a4.index("--provider") + 1], "google-ai-ultra")
+            self.assertEqual(a4[a4.index("--model") + 1], "gemini-2.5-pro")
+            self.assertEqual(a4[a4.index("--thinking") + 1], "low")
+            self.assertEqual(a4[a4.index("--exclude-tools") + 1], "subagent")
+
+            # 4. Verify dispatch.py resolves and builds exact pi-profile commands for every ticket & review role
+            loaded_after = orch_common.load_run_overrides(root, "v0.9.0")
+            for role_key in ("implementer", "technical-artist", "character-artist", "designer", "art-reviewer", "code-reviewer"):
+                expected = custom_overrides[role_key]
+                # Even if CLI passes stale defaults without force_cli, run-overrides.json MUST win
+                prov, mod, think = orch_common.resolve_role_routing(
+                    role_key,
+                    cli_provider="wrong-provider",
+                    cli_model="wrong-model",
+                    cli_thinking="off",
+                    run_overrides=loaded_after,
+                    force_cli=False,
+                )
+                self.assertEqual((prov, mod, think), (expected["provider"], expected["model"], expected["thinking"]))
+                role_obj = orch_common.ROLE_ROUTES[role_key]
+                ctx = orch_dispatch.LaunchContext(
+                    repo_root=root,
+                    ticket_id=f"T-{role_key}",
+                    run_id=f"T-{role_key}-1",
+                    version="v0.9.0",
+                    role=role_obj,
+                    mode="ticket",
+                    base_sha="HEAD",
+                    branch="v0.9.0-impl",
+                    worktree=root,
+                    profile_name="HEADLESS_FAST",
+                    hardware_flag="DEFERRED",
+                    owns=[],
+                    shared_edits=[],
+                    lfs_mode="none",
+                    brief_path=root / "brief.md",
+                    log_path=root / "run.log",
+                    verify_cmd="",
+                    gate_cmd="",
+                    runtime="pi-profile",
+                    provider=prov,
+                    model=mod,
+                    thinking=think,
+                    mirror_dir="",
+                    attempt=1,
+                    release_tier="Tier 2: Production",
+                    tech_spec_rel="docs/specs/v0.9.0-technical-spec.md",
+                    prod_spec_rel="docs/specs/v0.9.0.md",
+                    extra_instructions="",
+                )
+                cmd = orch_dispatch.build_dispatch_command(ctx, root / "prompt.txt")
+                self.assertEqual(cmd[0], "pi-profile")
+                self.assertEqual(cmd[1], role_obj.profile_name)
+                self.assertEqual(cmd[cmd.index("--provider") + 1], expected["provider"])
+                self.assertEqual(cmd[cmd.index("--model") + 1], expected["model"])
+                self.assertEqual(cmd[cmd.index("--thinking") + 1], expected["thinking"])
+                if role_obj.read_only:
+                    self.assertEqual(cmd[cmd.index("--tools") + 1], "read,grep,find,ls")
 
 
 if __name__ == "__main__":
