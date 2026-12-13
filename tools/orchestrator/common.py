@@ -697,3 +697,36 @@ def find_boundary_overlaps(
             if patterns_overlap(a, b):
                 overlaps.append((a, b))
     return overlaps
+
+
+OUTPUT_TRUNCATED_RE = re.compile(
+    r"Response was truncated:.*output token limit|reached its output token limit",
+    re.I,
+)
+WIP_COMMIT_RE = re.compile(r"^WIP(?:\s*[:\-(\[]|\b)", re.I)
+FORBIDDEN_COMMIT_PREFIXES: tuple[str, ...] = (
+    ".env.local",
+    "Saved/Logs/orchestrator/",
+    "Binaries/",
+    "Intermediate/",
+    "DerivedDataCache/",
+    ".venv/",
+)
+
+
+def detect_output_truncation(log_path: Path, max_window: int = 8192) -> bool:
+    """Return True if the child log head or tail contains an output-token truncation banner."""
+    if not log_path.is_file():
+        return False
+    try:
+        size = log_path.stat().st_size
+        with log_path.open("rb") as fh:
+            head = fh.read(max_window).decode("utf-8", errors="replace")
+            if size > max_window:
+                fh.seek(max(0, size - max_window))
+                tail = fh.read(max_window).decode("utf-8", errors="replace")
+            else:
+                tail = head
+    except OSError:
+        return False
+    return bool(OUTPUT_TRUNCATED_RE.search(head) or OUTPUT_TRUNCATED_RE.search(tail))

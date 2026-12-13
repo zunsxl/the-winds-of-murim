@@ -6,6 +6,7 @@ Subcommands:
 - launch:          Pre-flight check, selective/full LFS worktree cut, brief slice, detached launch & registration
 - wait:            Event-driven monitor waking immediately on first ticket exit (--any) or fatal alerts
 - verify-deferred: Run serialized hardware verification directly without spawning a cold LLM
+- checkpoint-wip:  Safely commit in-bounds partial work as a WIP checkpoint before resuming a truncated/failed ticket
 """
 
 from __future__ import annotations
@@ -37,6 +38,7 @@ from build_ticket_brief import (  # noqa: E402
     resolve_default_brief_path,
 )
 from common import (  # noqa: E402
+    FORBIDDEN_COMMIT_PREFIXES,
     ROLE_ROUTES,
     WATCHDOG_PROFILES,
     RoleRoute,
@@ -46,6 +48,7 @@ from common import (  # noqa: E402
     find_boundary_overlaps,
     find_repo_root,
     load_run_overrides,
+    matches_boundary,
     normalize_role_key,
     orchestrator_runtime_dir,
     pid_alive,
@@ -340,9 +343,16 @@ def build_child_prompt(ctx: LaunchContext) -> str:
             "3. Never invent/retune gameplay balance or budgets, weaken tests/linters/thresholds, or self-approve unbaselined Capture baselines.",
             "4. Return your role profile's exact structured Completion Report (or Review Output Format) with verbatim command outputs and PASS/FAIL counts.",
             "5. ANTI-STALL EXECUTION HYGIENE: Pass `-NoProfile -NonInteractive` and `< /dev/null` on every `powershell.exe`, `cmd.exe`, `UnrealEditor-Cmd.exe`, `RunUAT.bat`, or `blender.exe` call; never run `Get-PSDrive` or interactive prompts; bound all wait/poll loops; leave zero background processes running on exit.",
-            "6. STOP immediately after committing locally and outputting your report. Do NOT merge into vX.Y.Z-impl or main, do NOT push, do NOT open/write PRs, and do NOT spawn sub-agents.",
+            f"6. ANTI-TRUNCATION OUTPUT BUDGETING: Never emit a huge file (>12 KB) or multi-hundred-line log dump in a single response/tool call. Build large edits incrementally across bounded turns, save verbose inventories and verbatim verification logs under gitignored `Saved/Previews/{ctx.ticket_id}/`, and keep your final Completion Report compact (<=6 KB) with concise PASS/FAIL counts and log paths so you never hit the model's output token limit (`stopReason=length`).",
+            "7. STOP immediately after committing locally and outputting your report. Do NOT merge into vX.Y.Z-impl or main, do NOT push, do NOT open/write PRs, and do NOT spawn sub-agents.",
         ]
     )
+    if ctx.attempt > 1:
+        payload += (
+            f"\n\nRESUME ATTEMPT {ctx.attempt} PROTOCOL:\n"
+            f"- Inspect `git log --oneline {ctx.base_sha}..HEAD` and `git status --short` first so you preserve valid prior work (including any `WIP:` checkpoint commits) instead of redoing finished artifacts.\n"
+            "- Finish only the remaining work, re-run verification & shift-left gates, and create a final non-WIP commit (do NOT start the final commit message with `WIP:`)."
+        )
     if ctx.extra_instructions:
         payload += f"\n\nADDITIONAL ORCHESTRATOR INSTRUCTIONS:\n{ctx.extra_instructions}"
     sections.append(payload)
@@ -418,24 +428,35 @@ def _spawn_detached_child(ctx: LaunchContext, prompt_text: str) -> tuple[int, in
         env["ANTIGRAVITY_ACP_AUTO_APPROVE"] = "1"
         env["ANTIGRAVITY_ACP_MODE"] = "plan" if ctx.role.read_only else "auto"
 
-    wrapper_code = (
-        "import json, os, subprocess, sys, time; "
-        "from datetime import datetime, timezone; "
-        "from pathlib import Path; "
-        "prompt = Path(sys.argv[1]).read_text(encoding='utf-8'); "
-        "log_p = Path(sys.argv[2]); "
-        "exit_p = Path(sys.argv[3]); "
-        "run_id = sys.argv[4]; "
-        "cmd = [prompt if a == '__PROMPT_PLACEHOLDER__' else a for a in sys.argv[5:]]; "
-        "fh = log_p.open('a', encoding='utf-8', buffering=1); "
-        "rc = subprocess.call(cmd, stdin=subprocess.DEVNULL, stdout=fh, stderr=subprocess.STDOUT); "
-        "done = datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'); "
-        "fh.write(f'\\n=== ORCHESTRATOR CHILD EXIT code={rc} utc={done} ===\\n'); "
-        "fh.flush(); fh.close(); "
-        "tmp = exit_p.with_suffix('.tmp.' + str(os.getpid())); "
-        "tmp.write_text(json.dumps({'run_id': run_id, 'exit_code': rc, 'completed_utc': done, 'log_file': str(log_p)}, indent=2) + '\\n', encoding='utf-8'); "
-        "os.replace(tmp, exit_p); "
-        "sys.exit(rc)"
+    wrapper_code = "\n".join(
+        [
+            "import json, os, re, subprocess, sys",
+            "from datetime import datetime, timezone",
+            "from pathlib import Path",
+            "prompt = Path(sys.argv[1]).read_text(encoding='utf-8')",
+            "log_p = Path(sys.argv[2])",
+            "exit_p = Path(sys.argv[3])",
+            "run_id = sys.argv[4]",
+            "cmd = [prompt if a == '__PROMPT_PLACEHOLDER__' else a for a in sys.argv[5:]]",
+            "with log_p.open('a', encoding='utf-8', buffering=1) as fh:",
+            "    rc = subprocess.call(cmd, stdin=subprocess.DEVNULL, stdout=fh, stderr=subprocess.STDOUT)",
+            "    done = datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')",
+            "    fh.write(f'\\n=== ORCHESTRATOR CHILD EXIT code={rc} utc={done} ===\\n')",
+            "    fh.flush()",
+            "head = tail = ''",
+            "if log_p.is_file():",
+            "    sz = log_p.stat().st_size",
+            "    with log_p.open('rb') as rf:",
+            "        head = rf.read(8192).decode('utf-8', errors='replace')",
+            "        rf.seek(max(0, sz - 8192))",
+            "        tail = rf.read(8192).decode('utf-8', errors='replace')",
+            "trunc = bool(re.search(r'Response was truncated:.*output token limit|reached its output token limit', head + '\\n' + tail, re.I))",
+            "reason = 'output_token_limit' if (trunc and rc != 0) else ''",
+            "tmp = exit_p.with_suffix('.tmp.' + str(os.getpid()))",
+            "tmp.write_text(json.dumps({'run_id': run_id, 'exit_code': rc, 'completed_utc': done, 'log_file': str(log_p), 'output_truncated': trunc, 'exit_reason': reason}, indent=2) + '\\n', encoding='utf-8')",
+            "os.replace(tmp, exit_p)",
+            "sys.exit(rc)",
+        ]
     )
     proc = subprocess.Popen(
         [sys.executable, "-u", "-c", wrapper_code, str(prompt_file), str(ctx.log_path), str(exit_marker), ctx.run_id, *cmd_template],
@@ -825,6 +846,85 @@ def _add_launch_parser(sub: argparse._SubParsersAction[argparse.ArgumentParser])
     p.add_argument("--dry-run", action="store_true")
 
 
+def checkpoint_wip_worktree(
+    worktree: Path,
+    ticket_id: str,
+    owns: Sequence[str],
+    shared_edits: Sequence[str] = (),
+    reason: str = "output token limit",
+) -> tuple[int, dict[str, Any]]:
+    """Safely commit in-bounds dirty worktree edits as a WIP checkpoint before resume."""
+    worktree = worktree.resolve()
+    status_res = run_git(worktree, ["status", "--porcelain", "-uall"])
+    if status_res.returncode != 0:
+        return 2, {"committed": False, "error": f"git status failed: {status_res.stderr.strip()}"}
+
+    dirty_files: list[str] = []
+    for raw_line in status_res.stdout.splitlines():
+        if len(raw_line) < 4:
+            continue
+        path_part = raw_line[3:].strip()
+        if " -> " in path_part:
+            path_part = path_part.split(" -> ", 1)[1].strip()
+        path_part = path_part.strip('"').replace("\\", "/")
+        if path_part:
+            dirty_files.append(path_part)
+
+    if not dirty_files:
+        head = run_git(worktree, ["rev-parse", "--short", "HEAD"]).stdout.strip()
+        return 0, {"committed": False, "reason": "working_tree_clean", "head_sha": head, "files": []}
+
+    allowed = expand_boundary_patterns(list(owns) + list(shared_edits))
+    violations: list[str] = []
+    for rel in dirty_files:
+        if any(rel == pref.rstrip("/") or rel.startswith(pref) for pref in FORBIDDEN_COMMIT_PREFIXES):
+            violations.append(f"forbidden:{rel}")
+        elif not allowed or not matches_boundary(rel, allowed):
+            violations.append(f"out_of_bounds:{rel}")
+
+    if violations:
+        return 1, {
+            "committed": False,
+            "error": "Refusing WIP checkpoint because dirty files fall outside Owns + Shared edits.",
+            "violations": violations,
+            "files": dirty_files,
+        }
+
+    add_res = run_git(worktree, ["add", "--", *dirty_files])
+    if add_res.returncode != 0:
+        return 2, {"committed": False, "error": f"git add failed: {add_res.stderr.strip()}"}
+
+    msg = f"WIP: {ticket_id} checkpoint before resume ({reason})"
+    commit_res = run_git(worktree, ["commit", "-m", msg])
+    if commit_res.returncode != 0:
+        return 2, {"committed": False, "error": f"git commit failed: {commit_res.stderr.strip()}"}
+
+    wip_sha = run_git(worktree, ["rev-parse", "HEAD"]).stdout.strip()
+    return 0, {"committed": True, "wip_sha": wip_sha, "message": msg, "files": dirty_files}
+
+
+def cmd_checkpoint_wip(args: argparse.Namespace) -> int:
+    owns = list(args.owns or [])
+    shared = list(args.shared_edits or [])
+    if args.spec and not owns:
+        spec_path = args.spec if args.spec.is_absolute() else (find_repo_root(args.repo_root) / args.spec)
+        if spec_path.is_file():
+            tickets = parse_technical_spec_tickets(spec_path.read_text(encoding="utf-8", errors="replace"))
+            spec_ticket = tickets.get(args.ticket)
+            if spec_ticket:
+                owns = list(spec_ticket.owns)
+                shared = list(spec_ticket.shared_edits)
+    rc, payload = checkpoint_wip_worktree(
+        args.worktree,
+        args.ticket,
+        owns=owns,
+        shared_edits=shared,
+        reason=args.reason,
+    )
+    print(json.dumps(payload, indent=2))
+    return rc
+
+
 def _add_wait_and_verify_parsers(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
     pw = sub.add_parser("wait", help="Wait for first (--any) or all tickets in a wave to finish")
     pw.add_argument("--repo-root", type=Path, default=None)
@@ -842,6 +942,15 @@ def _add_wait_and_verify_parsers(sub: argparse._SubParsersAction[argparse.Argume
     pv.add_argument("--base", default=None)
     pv.add_argument("--log-label", default=None)
 
+    pc = sub.add_parser("checkpoint-wip", help="Safely commit in-bounds partial worktape edits as WIP before resume")
+    pc.add_argument("--repo-root", type=Path, default=None)
+    pc.add_argument("--worktree", type=Path, required=True)
+    pc.add_argument("--ticket", required=True)
+    pc.add_argument("--spec", type=Path, default=None)
+    pc.add_argument("--owns", nargs="*", default=None)
+    pc.add_argument("--shared-edits", nargs="*", default=None)
+    pc.add_argument("--reason", default="output token limit")
+
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Orchestrator DAG scheduler, launcher & monitor CLI")
@@ -857,6 +966,8 @@ def main(argv: list[str] | None = None) -> int:
         return cmd_launch(args)
     if args.command == "wait":
         return cmd_wait(args)
+    if args.command == "checkpoint-wip":
+        return cmd_checkpoint_wip(args)
     return cmd_verify_deferred(args)
 
 

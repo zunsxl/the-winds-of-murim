@@ -1196,5 +1196,268 @@ class TestPipelineAndSpecModelOverrides(unittest.TestCase):
             self.assertEqual(pstate["stages"]["ARCHITECT-COLD-REVIEW"]["status"], "pending")
 
 
+class TestAntiTruncationAndRecovery(unittest.TestCase):
+    def _init_git_repo(self, path: Path) -> str:
+        path.mkdir(parents=True, exist_ok=True)
+        subprocess.run(["git", "-C", str(path), "init", "-q"], check=True)
+        subprocess.run(["git", "-C", str(path), "config", "user.name", "Test"], check=True)
+        subprocess.run(["git", "-C", str(path), "config", "user.email", "test@example.com"], check=True)
+        (path / "README.md").write_text("base\n", encoding="utf-8")
+        (path / ".gitignore").write_text("Saved/\n", encoding="utf-8")
+        subprocess.run(["git", "-C", str(path), "add", "."], check=True)
+        subprocess.run(["git", "-C", str(path), "commit", "-q", "-m", "init"], check=True)
+        return subprocess.check_output(["git", "-C", str(path), "rev-parse", "HEAD"], text=True).strip()
+
+    def test_child_prompt_includes_anti_truncation_and_resume_rules(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            repo = Path(td) / "repo"
+            repo.mkdir()
+            (repo / ".pi" / "profiles").mkdir(parents=True)
+            (repo / ".pi" / "profiles" / "technical-artist.json").write_text(
+                json.dumps({"instructions": "Role instructions."}),
+                encoding="utf-8",
+            )
+            role = orch_common.ROLE_ROUTES["technical-artist"]
+            ctx1 = orch_dispatch.LaunchContext(
+                repo_root=repo,
+                version="v0.2.1",
+                release_tier="Tier 2: Production",
+                ticket_id="ARCH-012",
+                role=role,
+                mode="ticket",
+                base_sha="abc1234",
+                branch="v0.2.1-impl-ARCH-012",
+                worktree=repo,
+                tech_spec_rel="docs/specs/v0.2.1-technical-spec.md",
+                prod_spec_rel="docs/specs/v0.2.1.md",
+                brief_path=None,
+                owns=["Staging/Meshes/Shuangjin/Props/"],
+                shared_edits=[],
+                verify_cmd="bash tools/verify-all.sh --suite art",
+                gate_cmd="python3 quality-gates/run_gates.py",
+                hardware_flag="DEFERRED",
+                profile_name="DCC_TERRAIN",
+                runtime="pi-profile",
+                provider="openai-codex",
+                model="gpt-6.3-astra",
+                thinking="high",
+                mirror_dir="",
+                run_id="ARCH-012-1",
+                log_path=repo / "log.txt",
+                lfs_mode="auto",
+                extra_instructions="",
+                attempt=1,
+            )
+            p1 = orch_dispatch.build_child_prompt(ctx1)
+            self.assertIn("ANTI-TRUNCATION OUTPUT BUDGETING", p1)
+            self.assertIn("Saved/Previews/ARCH-012/", p1)
+            self.assertNotIn("RESUME ATTEMPT", p1)
+
+            ctx2 = orch_dispatch.LaunchContext(**{**ctx1.__dict__, "attempt": 2})
+            p2 = orch_dispatch.build_child_prompt(ctx2)
+            self.assertIn("RESUME ATTEMPT 2 PROTOCOL", p2)
+            self.assertIn("WIP:", p2)
+
+    def test_spawn_wrapper_records_output_truncated_in_exit_marker(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            repo = Path(td) / "repo"
+            repo.mkdir()
+            active = repo / "Saved" / "Logs" / "orchestrator" / "active"
+            ver = repo / "Saved" / "Logs" / "orchestrator" / "v0.2.1"
+            active.mkdir(parents=True)
+            ver.mkdir(parents=True)
+            log_path = ver / "ARCH-012-1.log"
+            ctx = orch_dispatch.LaunchContext(
+                repo_root=repo,
+                version="v0.2.1",
+                release_tier="Tier 2: Production",
+                ticket_id="ARCH-012",
+                role=orch_common.ROLE_ROUTES["technical-artist"],
+                mode="ticket",
+                base_sha="abc1234",
+                branch="v0.2.1-impl-ARCH-012",
+                worktree=repo,
+                tech_spec_rel="docs/specs/v0.2.1-technical-spec.md",
+                prod_spec_rel="",
+                brief_path=None,
+                owns=["a.txt"],
+                shared_edits=[],
+                verify_cmd="",
+                gate_cmd="",
+                hardware_flag="DEFERRED",
+                profile_name="HEADLESS_FAST",
+                runtime="pi-profile",
+                provider="openai-codex",
+                model="gpt-6.3-astra",
+                thinking="high",
+                mirror_dir="",
+                run_id="ARCH-012-trunc",
+                log_path=log_path,
+                lfs_mode="auto",
+                extra_instructions="",
+                attempt=1,
+            )
+            fake_cmd = [
+                sys.executable,
+                "-c",
+                "import sys; print('Response was truncated: the model reached its output token limit.'); sys.exit(1)",
+            ]
+            with mock.patch.object(orch_dispatch, "build_dispatch_command", return_value=fake_cmd):
+                orch_dispatch._spawn_detached_child(ctx, "hello")
+
+            exit_marker = active / "ARCH-012.exit.json"
+            deadline = time.monotonic() + 10.0
+            while not exit_marker.is_file() and time.monotonic() < deadline:
+                time.sleep(0.05)
+            self.assertTrue(exit_marker.is_file(), "Exit marker should be written by wrapper")
+            data = json.loads(exit_marker.read_text(encoding="utf-8"))
+            self.assertEqual(data["exit_code"], 1)
+            self.assertTrue(data["output_truncated"])
+            self.assertEqual(data["exit_reason"], "output_token_limit")
+
+    def test_audit_truncated_safeguards_pass_only_after_clean_non_wip_commit(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            repo = Path(td) / "repo"
+            base_sha = self._init_git_repo(repo)
+            active = repo / "Saved" / "Logs" / "orchestrator" / "active"
+            ver = repo / "Saved" / "Logs" / "orchestrator" / "v0.2.1"
+            active.mkdir(parents=True)
+            ver.mkdir(parents=True)
+
+            # 1. Authoring ticket with clean non-WIP commit + report + strict Owns + truncated exit 1 -> PASS with warning
+            (repo / "owned.txt").write_text("done\n", encoding="utf-8")
+            subprocess.run(["git", "-C", str(repo), "add", "owned.txt"], check=True)
+            subprocess.run(["git", "-C", str(repo), "commit", "-q", "-m", "ARCH-012: complete work"], check=True)
+            log_ok = ver / "ARCH-012.log"
+            log_ok.write_text(
+                "Response was truncated: the model reached its output token limit.\n"
+                "## ARCH-012 Completion Report\nOwnership Audit: 1/1 in bounds.\n",
+                encoding="utf-8",
+            )
+            orch_common.atomic_write_json(
+                active / "ARCH-012.exit.json",
+                {
+                    "run_id": "r1",
+                    "exit_code": 1,
+                    "log_file": str(log_ok),
+                    "output_truncated": True,
+                    "exit_reason": "output_token_limit",
+                },
+            )
+            res_ok = orch_audit.run_ticket_audit(
+                orch_audit.AuditConfig(
+                    repo_root=repo,
+                    worktree=repo,
+                    base_sha=base_sha,
+                    ticket_id="ARCH-012",
+                    role_key="technical-artist",
+                    owns=["owned.txt"],
+                    shared_edits=[],
+                    log_file=log_ok,
+                    run_gates=False,
+                )
+            )
+            self.assertTrue(res_ok.passed, f"Expected pass with warning, got failures={res_ok.failures}")
+            self.assertTrue(res_ok.checks["transcript"]["truncated_after_clean_commit"])
+            self.assertTrue(any("Output token limit reached" in w for w in res_ok.warnings))
+
+            # 2. Same commit, but read-only art-reviewer role -> MUST FAIL (never waive truncated review verdicts)
+            res_review = orch_audit.run_ticket_audit(
+                orch_audit.AuditConfig(
+                    repo_root=repo,
+                    worktree=repo,
+                    base_sha=subprocess.check_output(["git", "-C", str(repo), "rev-parse", "HEAD"], text=True).strip(),
+                    ticket_id="ARCH-012",
+                    role_key="art-reviewer",
+                    owns=[],
+                    shared_edits=[],
+                    log_file=log_ok,
+                    run_gates=False,
+                )
+            )
+            self.assertFalse(res_review.passed)
+            self.assertTrue(any("OUTPUT_TOKEN_LIMIT_INCOMPLETE" in f for f in res_review.failures))
+
+            # 3. Missing completion report on truncated exit -> MUST FAIL
+            log_norep = ver / "ARCH-006.log"
+            log_norep.write_text("Response was truncated: the model reached its output token limit.\n", encoding="utf-8")
+            orch_common.atomic_write_json(
+                active / "ARCH-006.exit.json",
+                {"run_id": "r2", "exit_code": 1, "log_file": str(log_norep), "output_truncated": True},
+            )
+            res_norep = orch_audit.run_ticket_audit(
+                orch_audit.AuditConfig(
+                    repo_root=repo,
+                    worktree=repo,
+                    base_sha=base_sha,
+                    ticket_id="ARCH-006",
+                    role_key="technical-artist",
+                    owns=["owned.txt"],
+                    shared_edits=[],
+                    log_file=log_norep,
+                    run_gates=False,
+                )
+            )
+            self.assertFalse(res_norep.passed)
+            self.assertTrue(any("OUTPUT_TOKEN_LIMIT_INCOMPLETE" in f for f in res_norep.failures))
+
+            # 4. Non-truncation exit_code=1 -> MUST STILL FAIL even with clean commit + report
+            log_err = ver / "ARCH-099.log"
+            log_err.write_text("## ARCH-099 Completion Report\nAssertionError: test failed\n", encoding="utf-8")
+            orch_common.atomic_write_json(
+                active / "ARCH-099.exit.json",
+                {"run_id": "r3", "exit_code": 1, "log_file": str(log_err), "output_truncated": False},
+            )
+            res_err = orch_audit.run_ticket_audit(
+                orch_audit.AuditConfig(
+                    repo_root=repo,
+                    worktree=repo,
+                    base_sha=base_sha,
+                    ticket_id="ARCH-099",
+                    role_key="technical-artist",
+                    owns=["owned.txt"],
+                    shared_edits=[],
+                    log_file=log_err,
+                    run_gates=False,
+                )
+            )
+            self.assertFalse(res_err.passed)
+            self.assertTrue(any("Non-zero child exit code: 1" in f for f in res_err.failures))
+
+            # 5. WIP checkpoint tip commit -> MUST FAIL audit even with exit_code=0 or truncated exit_code=1
+            (repo / "owned.txt").write_text("partial\n", encoding="utf-8")
+            rc_wip, wip_info = orch_dispatch.checkpoint_wip_worktree(
+                repo, "ARCH-012", owns=["owned.txt"], reason="output token limit"
+            )
+            self.assertEqual(rc_wip, 0)
+            self.assertTrue(wip_info["committed"])
+            self.assertTrue(wip_info["message"].startswith("WIP: ARCH-012"))
+
+            res_wip = orch_audit.run_ticket_audit(
+                orch_audit.AuditConfig(
+                    repo_root=repo,
+                    worktree=repo,
+                    base_sha=base_sha,
+                    ticket_id="ARCH-012",
+                    role_key="technical-artist",
+                    owns=["owned.txt"],
+                    shared_edits=[],
+                    log_file=log_ok,
+                    run_gates=False,
+                )
+            )
+            self.assertFalse(res_wip.passed)
+            self.assertTrue(any("WIP checkpoint commit" in f for f in res_wip.failures))
+
+            # 6. checkpoint-wip MUST refuse out-of-bounds dirty files
+            (repo / "unowned.txt").write_text("oops\n", encoding="utf-8")
+            rc_oob, oob_info = orch_dispatch.checkpoint_wip_worktree(
+                repo, "ARCH-012", owns=["owned.txt"]
+            )
+            self.assertEqual(rc_oob, 1)
+            self.assertFalse(oob_info["committed"])
+            self.assertIn("out_of_bounds:unowned.txt", oob_info["violations"])
+
+
 if __name__ == "__main__":
     unittest.main()
