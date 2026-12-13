@@ -158,6 +158,214 @@
       "sha256": "2922a8ba8e2e0daaac6fff6177bc3acc2079ecf400872f8c9010af0a7a439bc2"
     },
     {
+      "path": "ArtSource/Concepts_2D/Shuangjin/Architecture/T_Arch_LatticeScreen_D.png",
+      "sha256": "3840a967a8db08bbe6180d56a1c4bdcf2f311de51f69900f17590b09d4851ca1"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/Shuangjin/Architecture/T_Arch_LatticeScreen_H.png",
+      "sha256": "a957b2c9f7c961bdb2f68253696eb71c0fb2d761b2885c38798479cc112e669b"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/Shuangjin/Architecture/T_Arch_PaleShrineStone_D.png",
+      "sha256": "5613085c565caa995686c21ad420c0aed7c07a4d4b92109b54adb3b70eba928a"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/Shuangjin/Architecture/T_Arch_PaleShrineStone_H.png",
+      "sha256": "716eeed893ff7674746072704a185f5ae4f444071f51b26d8e1c5e5b1aaaa0f6"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/Shuangjin/Architecture/T_Arch_PlasterLimewash_D.png",
+      "sha256": "ca29922a05b1f225f044bc735c01c4cb26708805c15e93c3b3645a415dfb56c5"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/Shuangjin/Architecture/T_Arch_PlasterLimewash_H.png",
+      "sha256": "039d9b7818d4f0b511b508921751578b1905ef0d435e43f3d5f9379d16179fb4"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/Shuangjin/Architecture/T_Arch_RoofClayTile_D.png",
+      "sha256": "78c5082aef105307aca81b3b92cec2d77cfdb0ff33dcdf405181463a09dc459e"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/Shuangjin/Architecture/T_Arch_RoofClayTile_H.png",
+      "sha256": "325afc7ca1531d9531807344c0dd735e5edc8fa42bcc4b2e49a151cbe5d95473"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/Shuangjin/Architecture/T_Arch_SongJoineryTrim_D.png",
+      "sha256": "7e3bc6b034ca24fa6369fec4090e4626ca9eb93b4101c7035f92df2cb318e161"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/Shuangjin/Architecture/T_Arch_SongJoineryTrim_H.png",
+      "sha256": "4b722e182462d4e5267081e383568c182f8e863acb2be06c70f5972a2cd311f9"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/Shuangjin/Architecture/T_Arch_StoneAshlar_D.png",
+      "sha256": "34ec6ffeccca237fd35d44b209d9eb123fa9ace854bdf3b967f77c3ccfeb0c2b"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/Shuangjin/Architecture/T_Arch_StoneAshlar_H.png",
+      "sha256": "7e21dfa6371e15ae88051d21248ca4b050103ce2cb2078a5a9d012e518bfdb56"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/Shuangjin/Architecture/T_Arch_TimberLacquered_D.png",
+      "sha256": "91bd64f1312a29cfec781c189300df13a159a45c43abb6354d392d1a380bf6bf"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/Shuangjin/Architecture/T_Arch_TimberLacquered_H.png",
+      "sha256": "c24aad931cf31011421323729ffaa115633d5b99d294d2df74f64a64a7021437"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/Shuangjin/Architecture/T_Arch_TimberWeathered_D.png",
+      "sha256": "76eb570d0d98280f0ef5e02ebb7092e99e1bd42969a72d7879f324a5ceab8c3b"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/Shuangjin/Architecture/T_Arch_TimberWeathered_H.png",
+      "sha256": "2bcfab6a2f49c3e4757a76d7056003b6ab0d37b5032b5b0ee161699d5094e421"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/Shuangjin/Doors/T_Door_HardwareTrim_D.png",
+      "sha256": "8f509adecc9d3109228d6416f746b2876a3d02f9f0a2e5c7424bea1ab63720cf"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/Shuangjin/Doors/T_Door_HardwareTrim_H.png",
+      "sha256": "bc0a634d2a44351e438de7eb6a46ff0c1d8376ea1ebc419635d362bbc5c37da4"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/Shuangjin/Ground/T_ShuangjinGround_CanalFlagstone_D.png",
+      "sha256": "92069f5569281e79c9f8d3e18cd17eb6a5ef7fdfd58ae503c353abea81ae0dc1"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/Shuangjin/Ground/T_ShuangjinGround_CanalFlagstone_H.png",
+      "sha256": "37e93fcfcf8974e71d004d328794227053c601a9769b221119c6cb49c9c15bfd"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/Shuangjin/Ground/T_ShuangjinGround_CivicSlate_D.png",
+      "sha256": "bc9efdc5ee9c52e4baf8f23fd76bf8a19cf023f8a9a86ca103158a7e6dd66bfc"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/Shuangjin/Ground/T_ShuangjinGround_CivicSlate_H.png",
+      "sha256": "c10e9aca785fa61f566894ea93b685c069495d8d5508a09bab2a793df0544cfd"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/Shuangjin/Ground/T_ShuangjinGround_ShrineStone_D.png",
+      "sha256": "5ea01c15e840408419ae4ac5d2421f2e6891b579b8c879ce59b895191b93d9f4"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/Shuangjin/Ground/T_ShuangjinGround_ShrineStone_H.png",
+      "sha256": "7553e95d51fa8cc4f03237c53448f019617872286245027c2ee0635bc1814fe9"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/Shuangjin/Ground/T_ShuangjinGround_TeahousePaver_D.png",
+      "sha256": "3e86571f099cb1c219668b8ca4150da39952ad4943d610beda6ba9db9710acde"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/Shuangjin/Ground/T_ShuangjinGround_TeahousePaver_H.png",
+      "sha256": "78d93c876cd8cc1064153c918d47a669a34f4f18e858c5844011950a227cd455"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/Shuangjin/Ground/T_ShuangjinGround_TerraceCobble_D.png",
+      "sha256": "c892a4be1ffb49450a93f9a43d71e5603d16159981f8c940fe885e22e36c2323"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/Shuangjin/Ground/T_ShuangjinGround_TerraceCobble_H.png",
+      "sha256": "b1e1074a116916b0ba1f7efdf8dda644650e48769ce41a4d7fa444b54096e4c4"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/Shuangjin/Ground/T_ShuangjinGround_WharfDirt_D.png",
+      "sha256": "ad3800f5e85c14994711722f1e8dab24ad1679d02ddb7a45407431841382a9b7"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/Shuangjin/Ground/T_ShuangjinGround_WharfDirt_H.png",
+      "sha256": "cf0c6d0b497ca921e9c2c6a8713cb11d0f8f6c6474259e52847ce77fd3d54592"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/Shuangjin/Interiors/T_Interior_FurnitureWood_D.png",
+      "sha256": "900f3c089992c6ba98cc1a2228b91e49929cdbaad013451d4b58e95b99e97c68"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/Shuangjin/Interiors/T_Interior_FurnitureWood_H.png",
+      "sha256": "2fa7956bdf6c443e7c7f9b19fb7a52d0a1b84073c9d41538027ec2dcfd9cb7d1"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/Shuangjin/Interiors/T_Interior_TextilesCeramics_D.png",
+      "sha256": "1dea0b4b4f86ebfdd3d95f480752ac7dcc72208c3fd3cc2d38696f1c864487a0"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/Shuangjin/Interiors/T_Interior_TextilesCeramics_H.png",
+      "sha256": "f63cb71e92171da780c0756b4d3865fa5856a5825b18e5f4ffbc4932090dcbaa"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/Shuangjin/Landmarks/T_Landmark_CarvedRelief_D.png",
+      "sha256": "8bdd39300b227f1ba5ce4e615b0629651f4e189a66af6f941b4140d424ae9f9d"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/Shuangjin/Landmarks/T_Landmark_CarvedRelief_H.png",
+      "sha256": "5a6478c9f59598e04ded97330ae513fa11eec4099a1347cbdbe776d455411e3d"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/Shuangjin/Landmarks/T_Landmark_CenterpieceProps_D.png",
+      "sha256": "adc3fd858ac09c4c467fade925af5dafa94d408b4a8e45ddd01c4e793ef26c5a"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/Shuangjin/Landmarks/T_Landmark_CenterpieceProps_H.png",
+      "sha256": "6c782ba4fc3a41aad209c45d97c527deebb176bf39bfdab46da74dc7f0234f1d"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/Shuangjin/Lighting/T_Light_LanternEmissive_MSK.png",
+      "sha256": "f3fbd1b8ffd87b6420f2a7dcb40fe5c0d884e3ef5316d2c79d15f1bbcbd3a6ec"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/Shuangjin/Lighting/T_Light_LanternFixtures_D.png",
+      "sha256": "1cf42ea7fb8b9a98f72324dd4aa8fd53a9b06468b33c289910758390f8bb7506"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/Shuangjin/Lighting/T_Light_LanternFixtures_H.png",
+      "sha256": "b773680ac0d9636b77009f5f37e8df1c5a9b6c324f296d292527fd6deb2a5970"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/Shuangjin/Props/T_Props_StreetDressing_D.png",
+      "sha256": "458598edc0fcfbccd13362b2e7f2faee1fe54ef5dc51719da6459d27d2be4eb0"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/Shuangjin/Props/T_Props_StreetDressing_H.png",
+      "sha256": "84f5bc4c76f1290b3c8e143fa63680bff6400ed6d53ec6f14340d7067e2ee911"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/Shuangjin/Props/T_Props_VesselsCanvas_D.png",
+      "sha256": "7efbd754e5e422a582e77b5c7ae61f790b000d6c9b7fef3725f97e1783c15996"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/Shuangjin/Props/T_Props_VesselsCanvas_H.png",
+      "sha256": "f2383f9fa9d1a81bd40fc32d3fd602ed0e8ea918eeef7bb777384786b28a16d2"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/Shuangjin/Vista/T_LanternWard_Glow_MSK.png",
+      "sha256": "11914f5cd5f70f95df90b771958f3ff1e32bc1448a78f9beb611a373d341c405"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/Shuangjin/Vista/T_LanternWard_Vista_D.png",
+      "sha256": "4de9e1a2487f73092c40d278338f61a1aa3e5683c4483dfe6a6a389991a907b4"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/Shuangjin/Vista/T_LanternWard_Vista_H.png",
+      "sha256": "d4341c555d20383a440b2c9a2ba158df82e7b7031ffbdaa78a161df67041d52e"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/Shuangjin/Waterfront/T_Waterfront_CanalMasonry_D.png",
+      "sha256": "04476781fd6e8586c4f7fd9c8a8b5dd4f3ccb96919dfc4bfa5e38aca0e46d3b0"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/Shuangjin/Waterfront/T_Waterfront_CanalMasonry_H.png",
+      "sha256": "0497bad0bc9669a55f9cfdb63fee0abc6289b61399138ff02feb8c75cb22e565"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/Shuangjin/Waterfront/T_Waterfront_WharfTimber_D.png",
+      "sha256": "fc8c7169278ed1bb32a5364544d046ebdc6e9b3a694878cf42b9209d305cbd3e"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/Shuangjin/Waterfront/T_Waterfront_WharfTimber_H.png",
+      "sha256": "30e22dfa5189bb1c2817f9a61d7317ecb27888192272616bdda970c836205e4b"
+    },
+    {
       "path": "ArtSource/Concepts_2D/UI/HUD/T_UI_HudBarFrame.png",
       "sha256": "2edb88eb7832041d7e12b5cb7719c35e048aca3c4a2ed2baf582bd6bfc3f263c"
     },
@@ -250,6 +458,38 @@
       "sha256": "6c163a7fe1924aa939e28d3540bd81a1cd706ac66939789b506af2c88ce2c16b"
     },
     {
+      "path": "ArtSource/Concepts_2D/UI/Shuangjin/T_UI_CompassCenterMark.png",
+      "sha256": "668add65da243976383f5e583f6ed3448d5fdbdf3c27cfd6385418456f26ed1c"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/UI/Shuangjin/T_UI_CompassRibbonFrame.png",
+      "sha256": "69d9f78f31de68f8cf975b90ecca7544caca4342828a7d1e1e6ecb0ee79e743b"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/UI/Shuangjin/T_UI_CompassTicks.png",
+      "sha256": "1406d9f81e138468947eb86f8222aa099b349c94babb2a811aec6341c8ceaaf5"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/UI/Shuangjin/T_UI_HudBarFrame.png",
+      "sha256": "0e2ca81f5d775b45e3326f1e2d87cc207cc472907e04335410935b48ececcfbd"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/UI/Shuangjin/T_UI_InteractPromptFrame.png",
+      "sha256": "e41fd44b3952ddb10990f647e302e763372dd5ada942d5e6edd0ee48b04c8fc0"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/UI/Shuangjin/T_UI_PassTimeDial.png",
+      "sha256": "6d1591f74136660838f891d18eda4fcf994ff186290ea044d6724bc4fe5598e7"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/UI/Shuangjin/T_UI_Reticle_Idle.png",
+      "sha256": "f6ef34432fd8b7a3e13e0af1b0f898492c0ccad16eed867506c6009aeb76b2a0"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/UI/Shuangjin/T_UI_Reticle_Target.png",
+      "sha256": "53a22390f0b81fd21891989585a4d76a0dcf14c1dd15d8ca0831227867e089c3"
+    },
+    {
       "path": "ArtSource/Concepts_2D/UI/States/T_UI_Checkbox_Off.png",
       "sha256": "9a22599858d06cfe04178dae0f2a927778ae5c6f5c610f2910931418b693859b"
     },
@@ -308,6 +548,10 @@
     {
       "path": "ArtSource/Concepts_2D/VFX/T_VFX_BlossomPetal_D.png",
       "sha256": "afd61f7602b78ec3b1e41983c3b9d1ef0342100bd58f35e519ce1d4c29e79ccc"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/VFX/T_VFX_FlameFlipbook_D.png",
+      "sha256": "475b3af560b08c1805989942e707956d8134f70d6ac018614e5d2781ce9fba35"
     },
     {
       "path": "ArtSource/Concepts_2D/VFX/T_VFX_MistWisp_D.png",

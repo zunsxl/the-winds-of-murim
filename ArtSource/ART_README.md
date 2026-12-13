@@ -1,6 +1,8 @@
 # ArtSource Inventory, Provenance & Pipeline Manifest — *The Winds of Murim*
 
-> **Current:** [`v0.1.6` Phase E](../docs/specs/v0.1.6-technical-spec.md) (`ARCH-002` — font notices and source pins, `DEC-079`–`DEC-083`) · [`v0.1.5` Phase D](../docs/specs/v0.1.5-technical-spec.md) (`DEC-073`–`DEC-078`)
+> **Current:** [`v0.2.0` Shuangjin](../docs/specs/v0.2.0-technical-spec.md) — `ARCH-002` source inventory and atlas coordinates below (`DEC-108`).
+>
+> **Previous:** [`v0.1.6` Phase E](../docs/specs/v0.1.6-technical-spec.md) (`ARCH-002` — font notices and source pins, `DEC-079`–`DEC-083`) · [`v0.1.5` Phase D](../docs/specs/v0.1.5-technical-spec.md) (`DEC-073`–`DEC-078`)
 >
 > **Earlier tickets:** `v0.1.4` Phase C (`ARCH-002` — Designer 2D Source Refresh, Separated Bamboo Culm, Song-Dynasty UI Polish & Calligraphic Serif Font — `DEC-064`–`DEC-069`) · `v0.1.3` Phase B (`ARCH-002`, `ARCH-003`, `REM2-DES` — `DEC-061`–`DEC-063`) · `v0.1.1` `ARCH-002` · Prior `v0.1.0` baseline: `ARCH-002`, `ARCH-010`, `REM2-DES`, `REM4-DES` (`DEC-045`)
 >
@@ -8,6 +10,51 @@
 >
 > **Visual Direction:** [docs/art-direction.md](../docs/art-direction.md) (*Radiant Celestial Courts*, `DEC-029`), `DEC-055` Environmental Look Lock (`A, A, B, A`), and `DEC-064` Song-Dynasty Xuan-Paper & Calligraphic Serif UI Upgrade (extending `DEC-042` Family 4 Dark Lacquer-Ink Slate)  
 > **Sourcing Compliance:** `ART-RULE-001`–`ART-RULE-004` (`docs/decisions.md`) — 100% original project-authored assets or verified commercial-licensed open fonts (`SIL OFL 1.1`). Zero external game extractions, zero copied/traced IP, zero watermarks, zero shipping files from `docs/references/`.
+
+---
+
+## Shuangjin source inventory — `v0.2.0` (`ARCH-002`)
+
+**Project Original · Designer · commercial use and redistribution with The Winds of Murim** (`ART-RULE-003`). The 61 new PNGs are project artwork, not licensed stock. Twelve text-only Google AI Studio generations (`gemini-nano-banana-3` via `tools/art/generate_nano_banana.py`, no remote seed supplied) provided mineral, timber, craft, stone, roof, hardware, freight, relief, parlor, harbor, fire and lacquer plates. No reference files were supplied to the generator. The [owner selections](../docs/decisions.md#v020-decisions) guided visual inspection only. No external game or third-party art was used. Font licenses remain separate (§6.4).
+
+Designer finishing: Python 3.12.3, Pillow 13.0.0, NumPy 2.5.5 and SciPy 1.18.1; local variation seed `108020`, masonry courses `18`–`24`. Work included color balancing, minimum-error quilting, grain alignment, individual stone beds, chipped edges, relief heights, original rail and lattice patterns, UV assembly, registered light masks, flame isolation and supersampled UI linework. The finished PNGs are the inputs, not remote regenerations. [NanoBanana_Manifest.json](NanoBanana_Manifest.json) records individual SHA-256 values for all **140 PNGs** (79 inherited + 61 new). SHA-256 of the 61 new records sorted by path, each formatted as lowercase digest, two spaces, repository-relative path and LF: `35d04f7a3b8a4e251a3c7a6a458105e1a7cec2724feb856511eb2e37b955627f`. Hash the PNG bytes after LFS checkout, not the pointers.
+
+### Family register and staging handoff
+
+The ten **Reuse** families are `ART-003`, `ART-004`, `ART-005`, `ART-006`, `ART-007`, `ART-011`, `ART-015`, `ART-016`, `ART-017` and `ART-018`. See §§1–3 and 6 for their original project sources and font notices. The following register covers all seven **Modify** and ten **New** families. All retain project commercial and redistribution rights as in §1.1; entries for downstream work describe the source dependency, not engine sign-off.
+
+| Family | DEC-108 | Source under `ArtSource/Concepts_2D/` and use |
+|---|---|---|
+| `ART-008` | 6B | Technical Artist: procedural estuary sky and shafts; inherited §1.2 sky inputs, no new illustration. |
+| `ART-009` | 6B | Technical Artist: exterior weather and mist use existing `VFX/T_VFX_{MistWisp,AutumnLeaf}_D.png` and procedural precipitation. |
+| `ART-010` | 6B | Technical Artist: procedural wet/snow response and dry mask; the new albedos supply dry material, not baked weather. |
+| `ART-012` | 8C | `UI/Shuangjin/T_UI_HudBarFrame.png` replaces the old bar for staging only; reuse §2.2 dial, needle and eight weather/season icons. |
+| `ART-013` | 8C | `UI/Shuangjin/T_UI_Compass{RibbonFrame,Ticks,CenterMark}.png`; keep §2.2 paper panels and default pointer. |
+| `ART-014` | 8C | Reuse the ten `UI/States/` sources. The two `ART-029` diamonds supply the new targeting distinction; verbs and control states are live, not painted labels. |
+| `ART-019` | 6B | Technical Artist: outdoor particles use existing `VFX/T_VFX_{BlossomPetal,WindStreak}_D.png` and procedural motes/fireflies. |
+| `ART-020` | 1B | `Shuangjin/Ground/T_ShuangjinGround_{WharfDirt,CanalFlagstone,CivicSlate,TeahousePaver,TerraceCobble,ShrineStone}` — six wrapping ground pairs in district order. |
+| `ART-021` | 1B | `Shuangjin/Vista/T_LanternWard_Vista` pair + `T_LanternWard_Glow_MSK.png`. Existing water inputs per §2.1. |
+| `ART-022` | 3C | `Shuangjin/Architecture/T_Arch_{TimberWeathered,TimberLacquered,PlasterLimewash,RoofClayTile,StoneAshlar,PaleShrineStone,SongJoineryTrim,LatticeScreen}` — six wrapping pairs, one horizontal trim and one paper screen. |
+| `ART-023` | 2B | `Shuangjin/Waterfront/T_Waterfront_{WharfTimber,CanalMasonry}` — vertical salt-worn boards and long silver courses, both wrapping. |
+| `ART-024` | 3C | `Shuangjin/Doors/T_Door_HardwareTrim` with `ART-022` timber and screen. |
+| `ART-025` | 4B | `Shuangjin/Landmarks/T_Landmark_{CarvedRelief,CenterpieceProps}` — stone relief, formal plaques, dais, brocade and trade fittings. |
+| `ART-026` | 5B | `Shuangjin/Interiors/T_Interior_{FurnitureWood,TextilesCeramics}` — wrapping oiled walnut and a clamped room atlas. |
+| `ART-027` | 2B | `Shuangjin/Props/T_Props_{VesselsCanvas,StreetDressing}` — two clamped atlases. |
+| `ART-028` | 7B | `Shuangjin/Lighting/T_Light_LanternFixtures` pair + `T_Light_LanternEmissive_MSK.png` and `VFX/T_VFX_FlameFlipbook_D.png`. |
+| `ART-029` | 8C | `UI/Shuangjin/T_UI_{Reticle_Idle,Reticle_Target,InteractPromptFrame,PassTimeDial}.png`; reuse §2.2 modal, divider, keycap and states. |
+
+### Texture and UV guide for `ARCH-004`–`ARCH-006`
+
+`Shuangjin/` mirrors `Staging/Textures/Shuangjin/`. Each of the 25 pairs is **8-bit sRGB `_D.png` + registered linear grayscale `_H.png`** at 2048² (fixtures 1024²). `_H` is a source for packing, not an extra runtime texture. For all six grounds, roof, both architectural stones and canal masonry, `_D.A` already equals `_H` byte-for-byte. Only `LatticeScreen` (paper transmission, black ribs) and `StreetDressing` (cloth coverage) carry other alpha. Remaining pairs are RGB. Both 1024² `_MSK` files store linear intensity replicated in RGB; use the same normalized UVs as the corresponding albedo. Only the six designated metal-bearing sheets have metal regions below; other surfaces are dielectric.
+
+Use image coordinates (§3), with an inner gutter on each sampled region. Unless marked Wrap, use Clamp. Quadrants read **TL / TR / BL / BR**.
+
+- **Vista:** Two independent 2048×1024 harbor elevations, one per roof group. Within each, use `y=16–320` for roof material, `y=680–1008` for continuous frontage, `x=860–1188, y=380–898` for the central pavilion with UVs following its silhouette. Leave open sky between the two mesh groups; neither the tile swatch nor the full atlas is a sky backdrop. The mask isolates windows and hanging lights.
+- **SongJoineryTrim:** Wrap X only. Four equal horizontal bands: honey fret, stepped smoked rail, cinnabar rail with bronze studs (centers `x=128+256i, y=1280`, radius 37 px), bronze fitting stock. **HardwareTrim:** Four equal columns: long bronze pull plate, bronze hinge, six iron bosses, lattice detail. The last column below `V=.75` splits equally into bronze and iron stock. Use the full `LatticeScreen` for translucent sliders.
+- **CarvedRelief:** Four equal horizontal bands: pale plinth key, shrine mountain and tide, guild junk, ancestral pine. **CenterpieceProps:** Tea-stage cloth / carved dais / ledger / brass. **TextilesCeramics:** Unbroken ink landscape across the upper half. Below: ivory and indigo at `U=0–.25` and `.25–.5`; the remaining quadrant subdivides into celadon / clay glaze / brass / iron.
+- **VesselsCanvas:** Upper half hull planks, lower left sail, lower right bamboo above rope (`V=.875` break). **StreetDressing:** Split TL into tea banner and laundry; TR awning; BL planter carving; BR subdivides into rope / bamboo / bronze / iron. Cutout alpha is confined to the upper half.
+- **LanternFixtures:** Left half framed paper. Upper right split vertically into bronze and iron, except the wick insert `x=704–831, y=0–255`. Lower right embers. **Flame:** Stage to `Lighting/`; 512² RGBA, 16 row-major 128² cells, straight color and soft alpha with a clear gutter per cell.
+- **UI:** Eight RGBA sprites, no mipmaps. Stage the three compass files to `UI/Panels/` (1024×64 frame, 1024×32 X-wrapping ticks, 32² diamond); stage the rest to `UI/HUD/`. Use the new 512×96 badge with `.08/.24` margins and 256×64 prompt with `.14/.25`. Both 64² reticles center on `(0.5,0.5)`; targeting adds side notches. The 256² phase dial leaves its center for live text. Retired speed, menu, rose and drag sprites remain historical sources only.
 
 ---
 
@@ -238,7 +285,7 @@ The Technical Artist changed the two Home Valley sources, 12 staged terrain PNGs
 
 ### 6.3 `v0.1.6` Phase E — Accepted 2D sources and downstream derivations
 
-[`NanoBanana_Manifest.json`](NanoBanana_Manifest.json) pins **79 accepted PNGs** (39 environment, 36 UI, 4 VFX) unchanged from Phase D. Its `schemaVersion: 1` `outputs` array pairs each repository-relative `path` with the lowercase `sha256` of the final PNG bytes. Compare against the tracked `ArtSource/Concepts_2D/` PNG inventory after LFS checkout. This includes local and post-processed work; it does not attribute every image to a remote model. Historical per-image remote seeds and model versions are not recorded. Verify the accepted files rather than regenerating them. No remote generation was used for this update.
+At `v0.1.6`, [`NanoBanana_Manifest.json`](NanoBanana_Manifest.json) pinned **79 accepted PNGs** (39 environment, 36 UI, 4 VFX) unchanged from Phase D. Its `schemaVersion: 1` `outputs` array pairs each repository-relative `path` with the lowercase `sha256` of the final PNG bytes. Compare against the tracked `ArtSource/Concepts_2D/` PNG inventory after LFS checkout. This includes local and post-processed work; it does not attribute every image to a remote model. Historical per-image remote seeds and model versions are not recorded. Verify the accepted files rather than regenerating them. No remote generation was used for this update.
 
 `ARCH-003` owns the Phase E terrain and botanical rebuilds. The inputs at the ticket base use seed `20260101` for terrain and water. The Blender 5.2 deciduous, bamboo and willow builders default to `20260103`, `20260105` and `20260116` respectively, plus the one-based variant number. The Cycles atlas baker defaults to `20260103 + 997 × target index` in the full target list. These are local generator defaults, not image-service seeds. Curvature, wet-bank and bedding changes derive from the Phase D river and terrain; opening crowns does not add an atlas or change the accepted PNG sources. The 2D staging map in §2 remains applicable.
 
