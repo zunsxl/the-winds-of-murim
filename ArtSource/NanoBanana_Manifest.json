@@ -3,6 +3,19 @@
   "provenance": {
     "inventory": "ArtSource/ART_README.md",
     "inherited": "Unmarked records retain their original v0.1.6 or v0.2.0 provenance. Manifest membership does not imply remote generation.",
+    "SJ022": {
+      "author": "The Winds of Murim / Designer, ARCH-002 (v0.2.2)",
+      "rights": "Project Original; commercial use and repository redistribution with The Winds of Murim",
+      "plates": "Five generated 1024-square material plates preserved from the ARCH-002 production run. Provider and model not recorded in the recovered files. Roof and timber also use the project originals from v0.2.0.",
+      "plateSha256": {
+        "cloth": "b0bd1b5e82ccada068ba83857bb51075a31119536be1dbd258a09e88edd0d691",
+        "flag": "86c3f1fa5806619eb5f9204cd7ab0549bf790ac3acfe044ccbb7606dffc38f1c",
+        "plaster": "9ae7d29bf297e55672c8030c07a245d3f41452d11bfba4f93f7357dde02ba647",
+        "stone": "acc0b60ea9f2c8e7323f26d0513291002cb893c831281294382b748485342d83",
+        "wood": "f29bf49d08f4e58590b7f3e86d193b9574f8c70bc21f3b019a386ab8874965d6"
+      },
+      "finish": "Python / Pillow / NumPy / SciPy, local variation seed 108022. Material de-lighting, joint and bevel profiles, wear masks, textile borders, registered height and horizontal trim gutters. No reference-board pixels."
+    },
     "SJ021": {
       "author": "The Winds of Murim / Designer, ARCH-003",
       "rights": "Project Original; commercial use and repository redistribution with The Winds of Murim",
@@ -193,11 +206,13 @@
     },
     {
       "path": "ArtSource/Concepts_2D/Shuangjin/Architecture/T_Arch_RoofClayTile_D.png",
-      "sha256": "78c5082aef105307aca81b3b92cec2d77cfdb0ff33dcdf405181463a09dc459e"
+      "sha256": "49db02e5c6e97f596a28d274aca8bc7d7c9a090479353d3676d177162f5ecacb",
+      "provenance": "SJ022"
     },
     {
       "path": "ArtSource/Concepts_2D/Shuangjin/Architecture/T_Arch_RoofClayTile_H.png",
-      "sha256": "325afc7ca1531d9531807344c0dd735e5edc8fa42bcc4b2e49a151cbe5d95473"
+      "sha256": "46882004a70e7bde2426decb9f3bf1256113d7a204086820f4f7c63b28f7885c",
+      "provenance": "SJ022"
     },
     {
       "path": "ArtSource/Concepts_2D/Shuangjin/Architecture/T_Arch_SongJoineryTrim_D.png",
@@ -225,11 +240,53 @@
     },
     {
       "path": "ArtSource/Concepts_2D/Shuangjin/Architecture/T_Arch_TimberWeathered_D.png",
-      "sha256": "76eb570d0d98280f0ef5e02ebb7092e99e1bd42969a72d7879f324a5ceab8c3b"
+      "sha256": "17b59d6945702bce7ef728c50b03ad749d185a53dc2a47eb0763305c034faaf2",
+      "provenance": "SJ022"
     },
     {
       "path": "ArtSource/Concepts_2D/Shuangjin/Architecture/T_Arch_TimberWeathered_H.png",
-      "sha256": "2bcfab6a2f49c3e4757a76d7056003b6ab0d37b5032b5b0ee161699d5094e421"
+      "sha256": "3c174edc1370e5faad072dfe55a14030a000ace99a87b7f42a60962da8072a50",
+      "provenance": "SJ022"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/Shuangjin/Connectives/T_SJ_BazaarCloth_D.png",
+      "sha256": "bbe1477df911f94abb874fbfb4ffc63ec574f56947e24b36d655d552ac1bec3a",
+      "provenance": "SJ022"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/Shuangjin/Connectives/T_SJ_BazaarCloth_H.png",
+      "sha256": "df182da50906f0dba23851b014b6ac72b16b989b8d4c6c002088e5cdefd7ac6a",
+      "provenance": "SJ022"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/Shuangjin/Connectives/T_SJ_ConnectiveStone_D.png",
+      "sha256": "3f48394c76d1dc12feab30283d9d6855b86b6a1970011f22d89bf12cd84ed57f",
+      "provenance": "SJ022"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/Shuangjin/Connectives/T_SJ_ConnectiveStone_H.png",
+      "sha256": "e2eb9ed8e3756db32b1705d996f89a88f1907fa4cca886354b3b8a83e2fe8669",
+      "provenance": "SJ022"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/Shuangjin/Connectives/T_SJ_CurvedFlagstone_D.png",
+      "sha256": "779eb5ae9ea7baf02f6fe59c3faaf3981cadcf76304351d0ff1a194c09a9e556",
+      "provenance": "SJ022"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/Shuangjin/Connectives/T_SJ_CurvedFlagstone_H.png",
+      "sha256": "e4bf03abda9595008e72f81eec87c5574c9c36c56c3c2c44f942c25806177508",
+      "provenance": "SJ022"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/Shuangjin/Connectives/T_SJ_WeatheredPlaster_D.png",
+      "sha256": "737559a2c81baed4a8ada7b8f8eface96cf1cb15685e9e9f8254595c5711a983",
+      "provenance": "SJ022"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/Shuangjin/Connectives/T_SJ_WeatheredPlaster_H.png",
+      "sha256": "29074f1f8bdd003ae087f0338e465ef9f626199bc09787ade04db6e4271644cc",
+      "provenance": "SJ022"
     },
     {
       "path": "ArtSource/Concepts_2D/Shuangjin/Detail/T_SJ_Contact_D.png",
