@@ -6,12 +6,14 @@
 #include "Tickable.h"
 #include "MurimPlaytestHookSubsystem.generated.h"
 
+class AActor;
 class AMurimGhostCamera;
 class AMurimGameMode;
 class AMurimPlayerController;
 class FJsonObject;
 class IConsoleObject;
 class UMurimTimeWeatherSubsystem;
+class USceneCaptureComponent2D;
 class UTextureRenderTarget2D;
 
 #if !UE_BUILD_SHIPPING
@@ -158,6 +160,12 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<UTextureRenderTarget2D> CachedOffscreenUiRT = nullptr;
 
+	UPROPERTY(Transient)
+	TObjectPtr<AActor> CachedOffscreenCaptureActor = nullptr;
+
+	UPROPERTY(Transient)
+	TObjectPtr<USceneCaptureComponent2D> CachedOffscreenCaptureComp = nullptr;
+
 #if !UE_BUILD_SHIPPING
 	void ParseCommandLineFlags();
 	void RegisterConsoleCommands();
@@ -239,6 +247,13 @@ private:
 	FIntPoint LastObservedViewportSize = FIntPoint::ZeroValue;
 	FIntPoint LastObservedBackbufferSize = FIntPoint::ZeroValue;
 	bool bOffscreenSceneFallbackForCapture = false;
+	bool bHasLastOffscreenCaptureState = false;
+	FVector LastOffscreenCaptureLoc = FVector::ZeroVector;
+	FRotator LastOffscreenCaptureRot = FRotator::ZeroRotator;
+	bool bLastOffscreenLumenGi = false;
+	bool bLastOffscreenLumenRefl = false;
+	int32 LastOffscreenTickInDay = -1;
+	int32 LastOffscreenWeather = -1;
 
 	bool bScriptRunning = false;
 	bool bScriptPassed = true;
@@ -289,6 +304,11 @@ private:
 	bool EnsureCaptureResolutionSettled();
 	UTextureRenderTarget2D* EnsureCachedOffscreenSceneRT(int32 TargetW, int32 TargetH);
 	UTextureRenderTarget2D* EnsureCachedOffscreenUiRT(int32 TargetW, int32 TargetH);
+	USceneCaptureComponent2D* EnsureCachedOffscreenCaptureComponent(UWorld* World, UTextureRenderTarget2D* SceneRT);
+	void DestroyCachedOffscreenCaptureActor();
+	bool RenderSceneViewOffscreen(
+	    UWorld* World, UTextureRenderTarget2D* SceneRT, const FMinimalViewInfo& CamView, int32 TargetW, int32 TargetH,
+	    TArray<FColor>& OutBitmap);
 	bool CaptureSceneAndUiOffscreenToPng(const FString& OutPath, int32 TargetW, int32 TargetH);
 	bool CaptureUiWidgetOffscreenToPng(const FString& OutPath, int32 TargetW, int32 TargetH);
 	bool WriteCaptureMetaSidecar(const FString& PngPath, int32 ExpectedW, int32 ExpectedH, bool bOffscreenUiOnly) const;
