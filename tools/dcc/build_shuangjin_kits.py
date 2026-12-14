@@ -149,7 +149,25 @@ class Joinery:
         self.hulls.append(list(map(self.world, corners(*dims))))
 
     def box(self, mat, *dims, hit=False, finishes=None):
+        if mat in MOTIFS and 'LatticeClamp' in self.slots:
+            # Exterior trim shares the timber section. Model the relief rather
+            # than sampling the Joinery atlas through the window material.
+            self.carved_trim(mat, *dims)
+            return
         self.solid(mat, corners(*dims), hit=hit, finishes=finishes)
+
+    def carved_trim(self, motif, x, y, z, w, d, h):
+        self.solid(WOOD, corners(x, y, z, w, d, h))
+        if motif in ('end', 'tenon', 'scarf'):
+            self.turned(WOOD, x, y-d/2, z+h/2, [(min(w,h)*.24,0),(min(w,h)*.19,.8)], 8, True)
+            return
+        # Raised lozenges run along the rail; short bracket ends take one.
+        n = max(1, round(w/(h*(1.4 if motif == 'key' else 2))))
+        for i in range(n):
+            u = x+w*((i+.5)/n-.5)
+            rim = [(u+sx*w/n*r, y-d/2-depth, z+h*(.5+sz*r))
+                   for r,depth in ((.46,0),(.34,.9)) for sx,sz in ((1,0),(0,1),(-1,0),(0,-1))]
+            self.solid(WOOD, rim)
 
     def beam(self, mat, start, end, width, height, hit=False):
         from mathutils import Vector
@@ -224,26 +242,26 @@ def bracket(m, x, y, top, tiers):
             m.box('cloud', x+sign*(length/2-9), y-7.4, z+1, 17, 1, 6)
 
 
-def rail(m, x, y, z, length, pattern=0):
+def rail(m, x, y, z, length, pattern=0, timber=DRY):
     count = max(1, round(length/152))
     for i in range(count+1):
         u = x+length*(i/count-.5)
-        m.box(DRY, u, y, z, 9, 9, 105)
-        m.box(DRY, u, y, z+104, 11, 11, 5)
-        m.turned(DRY, u, y, z+109, [(4,0),(5,4),(2,8)], 8)
+        m.box(timber, u, y, z, 9, 9, 105)
+        m.box(timber, u, y, z+104, 11, 11, 5)
+        m.turned(timber, u, y, z+109, [(4,0),(5,4),(2,8)], 8)
     for h in (10, 73, 94):
-        m.box(DRY, x, y, z+h, length, 7 if h==94 else 5, 6)
+        m.box(timber, x, y, z+h, length, 7 if h==94 else 5, 6)
     n = max(1, round(length/16))
     for i in range(n):
         u = x+length*((i+.5)/n-.5)
-        m.box(DRY, u, y, z+16, 3.5, 4, 57)
+        m.box(timber, u, y, z+16, 3.5, 4, 57)
         if (i+pattern)%3 == 1:
-            m.box(DRY, u, y, z+79, 5, 5, 15)
+            m.box(timber, u, y, z+79, 5, 5, 15)
             m.box('diamond', u, y-3, z+81, 9, 2, 10)
     m.hull(x, y, z, length+8, 9, 105)
 
 
-def flight(m, run, rise, width=204, guards=(-1,1)):
+def flight(m, run, rise, width=204, guards=(-1,1), *, flush=False):
     """Local +X stair, open soffit, rails outside the clear walking rectangle."""
     n = math.ceil(rise/(19.5 if rise<120 else 18))
     d, h = run/n, rise/n
@@ -252,11 +270,16 @@ def flight(m, run, rise, width=204, guards=(-1,1)):
     for i in range(n):
         x, z = (i+.5)*d, i*h
         m.box(DRY, x, 0, z, d, width, h-3.5, hit=False)
-        m.box(DRY, x-1, 0, z+h-3.5, d+2, width+.6, 3.5)
+        lip = 0 if flush and not i else 2
+        m.box(DRY, x-lip/2, 0, z+h-3.5, d+lip, width+.6, 3.5)
         m.hull(x, 0, z, d, width, h)
+    # On tight returns keep the sloped UBX's entire end section within
+    # the run. Its 10 cm half-depth projects along X by 10 sin(pitch).
+    inset = 10*rise/math.hypot(run,rise) if flush else 0
+    start_z = inset*rise/run-8
     for side in (-1,1):
         y = side*(width/2-6)
-        m.beam(DRY, (0,y,-8), (run,y,rise-8), 12, 20, hit=True)
+        m.beam(DRY, (inset,y,start_z), (run,y,rise-8), 12, 20, hit=True)
         if side not in guards:
             continue
         y = side*(width/2+5)
@@ -288,6 +311,16 @@ def lattice(m, x, z, width, height, style=0, y=0):
     for h in (0, height-8):
         m.box(WOOD, x, y, z+h, width-16, 10, 8)
     n = max(2, round((width-16)/(12+style*2)))
+    if 'LatticeClamp' in m.slots:
+        # Registered 128 px ribs on the 2048 screen. Span several leaves on
+        # wide bays; start and finish each crop on a rib beneath real timber.
+        leaves = math.ceil(n/14)
+        for i in range(leaves):
+            a, b = round(n*i/leaves), round(n*(i+1)/leaves)
+            center = x+(width-16)*((a+b)/(2*n)-.5)
+            paper = ('LatticeClamp', 1/16, .04, (1+b-a)/16, .96)
+            m.box(WOOD, center, y+2.5, z+8, (width-16)*(b-a)/n, 1, height-16,
+                  finishes={2:paper, 4:paper})
     for i in range(1,n):
         u = x+(width-16)*(i/n-.5)
         m.box(WOOD, u, y, z+8, 2.7, 4, height-16)
@@ -558,7 +591,7 @@ def shell(m, layout):
 TEXTURES = {'TimberWrap':'Architecture/T_Arch_TimberWeathered', 'PlasterWrap':'Architecture/T_Arch_PlasterLimewash',
             'StoneWrap':'Architecture/T_Arch_StoneAshlar', 'RoofTileWrap':'Architecture/T_Arch_RoofClayTile',
             'JoineryClamp':'Detail/T_SJ_Joinery', 'HardwareClamp':'Doors/T_Door_HardwareTrim',
-            'HouseholdClamp':'Detail/T_SJ_Household'}
+            'HouseholdClamp':'Detail/T_SJ_Household', 'LatticeClamp':'Architecture/T_Arch_LatticeScreen'}
 
 
 def render(m, samples, *, poses=None, prefix=None):
@@ -644,9 +677,12 @@ def views(m):
     yield (x+scale*2,y,z), (x,y,z), -scale*1.11
 
 
-def sheets():
+def sheets(selection=None):
     from PIL import Image, ImageDraw
-    files = [r['variant'] for r in sj.load_catalog().values() if r['artId'] in ('ART-022','ART-024','ART-025')]
+    files = [r['variant'] for r in sj.load_catalog().values() if r['artId'] in ('ART-022','ART-024','ART-025')
+             and (not selection or r['variant'] in selection)]
+    if 'SM_Landmark_SignalTower_Ext' in files:
+        files.append('BeaconDeck')
     for j, stem in enumerate(files):
         sheet = Image.new('RGB',(1024,1024),'#dedacf')
         for i in range(6):
@@ -684,10 +720,16 @@ def run(family, build):
     parser.add_argument('--samples', type=int, default=3)
     parser.add_argument('--resume-preview', action='store_true')
     parser.add_argument('--sheets', action='store_true')
+    parser.add_argument('--ticket', default='ARCH-006', help='preview folder under Saved/Previews')
     default_args = [] if 'bpy' in sys.modules else sys.argv[1:]
     args = parser.parse_args(sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else default_args)
+    global PREVIEW
+    if not sj.ID.fullmatch(args.ticket.replace('-', '_')):
+        parser.error('Invalid preview ticket')
+    PREVIEW = ROOT / 'Saved/Previews' / args.ticket
+    PREVIEW.resolve().relative_to(ROOT / 'Saved/Previews')
     if args.sheets:
-        sheets()
+        sheets(args.only)
         return
     from common_fbx import reset_scene_cm, export_shuangjin_fbx
     layout = sj.load_layout()
@@ -715,6 +757,9 @@ def run(family, build):
         m.bake(not args.preview)
         if args.preview:
             render(m, args.samples)
+            if m.stem == 'SM_Landmark_SignalTower_Ext':
+                from build_shuangjin_landmarks import beacon_preview
+                beacon_preview(layout, args.samples)
         else:
             export_shuangjin_fbx(row)
         counts.append(len(m.faces))

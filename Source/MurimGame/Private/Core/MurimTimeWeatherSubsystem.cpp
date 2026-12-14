@@ -704,6 +704,7 @@ void UMurimTimeWeatherSubsystem::ResetCachedSceneBindings(bool bResetDirtyCounte
 		CachedVfxState[Idx] = FVfxPushCache{};
 	}
 	CachedFlameVfxComps.Reset();
+	CachedLocalVfxComps.Reset();
 	CachedShelterVolumes.Reset();
 	CachedLocalFogVolumes.Reset();
 	CachedUrbanLights.Reset();
@@ -897,6 +898,74 @@ void UMurimTimeWeatherSubsystem::BindWorldActor(AActor* Actor)
 			CachedVfxComps[Idx] = Actor->FindComponentByClass<UNiagaraComponent>();
 			CachedVfxState[Idx] = FVfxPushCache{};
 			return;
+		}
+	}
+
+	// Cache placed Shuangjin local motion/water VFX (NS_SJ_{Floaters,Chimney,Cooking,Incense,Dust,Drip,Drain,Splash})
+	// by tag or Niagara asset name so Tick drives them with zero per-frame actor searches.
+	if (UNiagaraComponent* Comp = Actor->FindComponentByClass<UNiagaraComponent>())
+	{
+		auto ResolveLocalKindFromString = [](const FString& NameStr, ESJLocalVfxKind& OutKind) -> bool
+		{
+			struct FKindMatch
+			{
+				const TCHAR* Token;
+				ESJLocalVfxKind Kind;
+			};
+			static constexpr FKindMatch Table[] = {
+				{TEXT("SJ_Floaters"), ESJLocalVfxKind::Floaters},
+				{TEXT("SJFloaters"), ESJLocalVfxKind::Floaters},
+				{TEXT("SJ_Chimney"), ESJLocalVfxKind::Chimney},
+				{TEXT("SJChimney"), ESJLocalVfxKind::Chimney},
+				{TEXT("SJ_Cooking"), ESJLocalVfxKind::Cooking},
+				{TEXT("SJCooking"), ESJLocalVfxKind::Cooking},
+				{TEXT("SJ_Incense"), ESJLocalVfxKind::Incense},
+				{TEXT("SJIncense"), ESJLocalVfxKind::Incense},
+				{TEXT("SJ_Dust"), ESJLocalVfxKind::Dust},
+				{TEXT("SJDust"), ESJLocalVfxKind::Dust},
+				{TEXT("SJ_Drip"), ESJLocalVfxKind::Drip},
+				{TEXT("SJDrip"), ESJLocalVfxKind::Drip},
+				{TEXT("SJ_Drain"), ESJLocalVfxKind::Drain},
+				{TEXT("SJDrain"), ESJLocalVfxKind::Drain},
+				{TEXT("SJ_Splash"), ESJLocalVfxKind::Splash},
+				{TEXT("SJSplash"), ESJLocalVfxKind::Splash},
+			};
+			for (const FKindMatch& Entry : Table)
+			{
+				if (NameStr.Contains(Entry.Token, ESearchCase::IgnoreCase))
+				{
+					OutKind = Entry.Kind;
+					return true;
+				}
+			}
+			return false;
+		};
+
+		ESJLocalVfxKind MatchedKind = ESJLocalVfxKind::Floaters;
+		bool bMatched = false;
+		for (const FName& Tag : Actor->Tags)
+		{
+			if (ResolveLocalKindFromString(Tag.ToString(), MatchedKind))
+			{
+				bMatched = true;
+				break;
+			}
+		}
+		if (!bMatched && Comp->GetAsset())
+		{
+			bMatched = ResolveLocalKindFromString(Comp->GetAsset()->GetName(), MatchedKind);
+		}
+		if (bMatched)
+		{
+			const bool bAlreadyAdded = CachedLocalVfxComps.ContainsByPredicate(
+			    [Comp](const FLocalVfxEntry& Entry) { return Entry.Comp.Get() == Comp; });
+			if (!bAlreadyAdded)
+			{
+				FLocalVfxEntry Entry;
+				Entry.Comp = Comp;
+				Entry.Kind = MatchedKind;
+				CachedLocalVfxComps.Add(Entry);
+			}
 		}
 	}
 }
@@ -1566,6 +1635,7 @@ void UMurimTimeWeatherSubsystem::UpdateLightingAndVfx()
 		                    WindVec);
 	}
 	UpdateFlameVfxSystems(SimSpeed, WindVec);
+	UpdateLocalVfxSystems(SimSpeed, WindVec);
 }
 
 void UMurimTimeWeatherSubsystem::UpdateUrbanAndLowTierLighting(float UrbanLightWeight)
@@ -1770,12 +1840,83 @@ void UMurimTimeWeatherSubsystem::UpdateFlameVfxSystems(float SimSpeed, const FVe
 	}
 }
 
+float UMurimTimeWeatherSubsystem::ComputeLocalVfxSpawnRate(ESJLocalVfxKind Kind) const
+{
+	const bool bIsWinter = (ClockModel.GetSeason() == EMurimSeason::Winter);
+	const float Rain = FMath::Clamp(CachedMpcSnapshot.RainIntensity, 0.0f, 1.0f);
+	const float Runoff = FMath::Clamp(static_cast<float>(MotionModel.GetSnapshot().Runoff01), 0.0f, 1.0f);
+	const float Urban = FMath::Clamp(CachedMpcSnapshot.UrbanLightWeight, 0.0f, 1.0f);
+	const float Wind = FMath::Clamp(CachedMpcSnapshot.WindStrength, 0.0f, 1.0f);
+
+	switch (Kind)
+	{
+	case ESJLocalVfxKind::Drip:
+		return bIsWinter ? 0.0f : FMath::Clamp(FMath::Max(Rain, Runoff), 0.0f, 1.0f);
+	case ESJLocalVfxKind::Drain:
+		return bIsWinter ? 0.0f : FMath::Clamp(FMath::Max(Rain * 0.85f, Runoff), 0.0f, 1.0f);
+	case ESJLocalVfxKind::Splash:
+		return bIsWinter ? 0.0f : Rain;
+	case ESJLocalVfxKind::Chimney:
+		return FMath::Clamp(FMath::Lerp(0.45f, 1.0f, FMath::Max(Urban, bIsWinter ? 0.85f : 0.0f)), 0.0f, 1.0f);
+	case ESJLocalVfxKind::Cooking:
+		return FMath::Clamp(FMath::Lerp(0.35f, 1.0f, 1.0f - 0.5f * Urban), 0.0f, 1.0f);
+	case ESJLocalVfxKind::Incense:
+		return FMath::Clamp(FMath::Lerp(0.65f, 1.0f, Urban), 0.0f, 1.0f);
+	case ESJLocalVfxKind::Dust:
+		return (Rain > 0.25f) ? 0.15f : FMath::Clamp(FMath::Max(0.35f, CachedMpcSnapshot.SunlitMoteWeight), 0.0f, 1.0f);
+	case ESJLocalVfxKind::Floaters:
+	default:
+		return bIsWinter ? 0.0f : FMath::Clamp(0.55f + 0.45f * Wind, 0.0f, 1.0f);
+	}
+}
+
+void UMurimTimeWeatherSubsystem::UpdateLocalVfxSystems(float SimSpeed, const FVector& WindVec)
+{
+	if (CachedLocalVfxComps.IsEmpty())
+	{
+		return;
+	}
+	const bool bRunning = (SimSpeed > 0.0f);
+	bool bHasStale = false;
+	for (FLocalVfxEntry& Entry : CachedLocalVfxComps)
+	{
+		UNiagaraComponent* Comp = Entry.Comp.Get();
+		if (!Comp)
+		{
+			bHasStale = true;
+			continue;
+		}
+		const float SpawnScale = ComputeLocalVfxSpawnRate(Entry.Kind);
+		ApplyCachedVfxParams(Comp, Entry.Cache, SpawnScale, SimSpeed, WindVec);
+		if (bRunning && SpawnScale > 0.001f && !Comp->IsActive())
+		{
+			Comp->Activate(false);
+		}
+		else if (bRunning && SpawnScale <= 0.001f && Comp->IsActive())
+		{
+			Comp->Deactivate();
+		}
+	}
+	if (bHasStale)
+	{
+		CachedLocalVfxComps.RemoveAll([](const FLocalVfxEntry& Entry) { return !Entry.Comp.IsValid(); });
+	}
+}
+
 void UMurimTimeWeatherSubsystem::DeactivateInactiveWeatherVfx() const
 {
 	for (int32 Idx = 0; Idx < VfxSlotCount; ++Idx)
 	{
 		UNiagaraComponent* Comp = CachedVfxComps[Idx].Get();
 		if (Comp && GetVfxSpawnRateForSlot(Idx, CachedMpcSnapshot) <= 0.001f)
+		{
+			Comp->DeactivateImmediate();
+		}
+	}
+	for (const FLocalVfxEntry& Entry : CachedLocalVfxComps)
+	{
+		UNiagaraComponent* Comp = Entry.Comp.Get();
+		if (Comp && ComputeLocalVfxSpawnRate(Entry.Kind) <= 0.001f)
 		{
 			Comp->DeactivateImmediate();
 		}
