@@ -197,10 +197,10 @@ def build_pm_cold_review_prompt(version: str, branch: str, resume: bool = False)
             "",
             "CONSTRAINTS:",
             "- You are an independent cold reviewer operating in strict READ-ONLY mode.",
-            "- Do NOT modify, create, or delete any files, do NOT run commits/pushes, and do NOT spawn sub-agents or remediation tasks.",
-            f"- Review `docs/specs/{version}.md` strictly against `agents/product-manager.md`, `docs/decisions.md`, `docs/vision.md`, `docs/scope.md`, `docs/art-direction.md`, and `docs/project-profile.md`.",
+            "- NEVER write, edit, create, delete, stage, commit, or push any files under any circumstances, and do NOT spawn sub-agents or remediation tasks.",
+            f"- Analyze `docs/specs/{version}.md` strictly read-only against `agents/product-manager.md`, `docs/decisions.md`, `docs/vision.md`, `docs/scope.md`, `docs/art-direction.md`, and `docs/project-profile.md`.",
             "- Check feature completeness, acceptance criteria (`[AUTO-CHECK]`), edge cases, 5-domain `ART-XXX` scope inventory, and quality-gate readiness.",
-            "- Return concise numbered findings (severity, location, concrete issue, recommended fix) for the Product Manager to implement, or state no blocking findings if clean.",
+            "- Gather concise numbered findings (severity, location, concrete issue, recommended fix) and send them back to the parent Product Manager for triage and review, or state no blocking findings if clean.",
             "- On the final line of your response, emit exactly:",
             "  `[PM-STEP] COLD-REVIEW: pass=1 status=<PASS|FINDINGS> findings=<N> summary=<brief>`",
         ]
@@ -219,7 +219,7 @@ def build_pm_prompt(
     cold_review_findings: str = "",
     cold_review_log_path: str = "",
 ) -> str:
-    """Assemble the autonomous Stage 0 prompt for Product Manager (implement cold-review findings + quality gates + handoff)."""
+    """Assemble the autonomous Stage 0 prompt for Product Manager (triage cold-review findings, implement valid fixes only, quality gates & handoff)."""
     instructions = _load_profile_instructions(repo_root, "product-manager")
     pr_line = f"- Pull Request: #{pr_number} on branch `{branch}`" if pr_number else f"- Spec Branch: `{branch}`"
     cold_desc = ""
@@ -238,23 +238,23 @@ def build_pm_prompt(
 
     body = "\n".join(
         [
-            "ROLE PROFILE: Follow agents/product-manager.md strictly (Mode: Autonomous Pipeline Stage 0 — Implement Cold Review Findings, Quality Gates & Architect Handoff).",
+            "ROLE PROFILE: Follow agents/product-manager.md strictly (Mode: Autonomous Pipeline Stage 0 — Triage & Review Cold Review Findings, Implement Valid Fixes Only, Quality Gates & Architect Handoff).",
             "",
             "EXPLICIT OWNER START AUTHORIZATION:",
-            f"The owner started the Product Manager stage on `{branch}`. The read-only Independent Cold Review{cold_desc} has already run and returned its findings below. Implement all valid findings in `docs/specs/{version}.md`, run deterministic quality gates, push updates to `{branch}`, and hand off cleanly to Software Architect.",
+            f"The owner started the Product Manager stage on `{branch}`. The strictly read-only Independent Cold Review sub-agent{cold_desc} has analyzed `docs/specs/{version}.md` without writing any files and sent its findings back to you below. Triage and review every finding carefully, implement ONLY the findings that you agree are valid in `docs/specs/{version}.md`, run deterministic quality gates, push any updates to `{branch}`, and hand off cleanly to Software Architect.",
             "",
             "ASSIGNMENT:",
             *assignment_lines,
             "",
-            f"INDEPENDENT COLD REVIEW FINDINGS (READ-ONLY PASS){cold_desc}:",
+            f"INDEPENDENT COLD REVIEW FINDINGS (READ-ONLY PASS — FOR PARENT PM TRIAGE){cold_desc}:",
             "```",
             findings_block,
             "```",
             "",
             "STEPS:",
-            f"1. IMPLEMENT COLD REVIEW FINDINGS: Inspect `docs/specs/{version}.md`, `docs/decisions.md`, `docs/vision.md`, `docs/scope.md`, `docs/art-direction.md`, and `docs/project-profile.md` on `{branch}`. Implement all valid findings from the Independent Cold Review above in `docs/specs/{version}.md` (and `docs/decisions.md` if needed) without inventing unapproved owner product decisions. If you made any changes, commit and push `git push origin {branch}` immediately so the PR stays up to date. Do NOT re-run `PM-COLD-REVIEW`, and do NOT spawn sub-agents or remediation tasks. Emit `[PM-STEP] COLD-REVIEW: pass=1 status=<PASS|RESOLVED> findings=<N> summary=<brief>` after addressing findings.",
+            f"1. TRIAGE & REVIEW COLD REVIEW FINDINGS (IMPLEMENT VALID FINDINGS ONLY): Inspect `docs/specs/{version}.md`, `docs/decisions.md`, `docs/vision.md`, `docs/scope.md`, `docs/art-direction.md`, and `docs/project-profile.md` on `{branch}`. Critically triage and review EVERY numbered finding from the Independent Cold Review above, deciding explicitly for each one whether you **ACCEPT** (agree it is valid) or **REJECT** (disagree — invalid, false positive, stylistic nitpick, out-of-scope, or conflicts with locked owner decisions in `docs/decisions.md`) with a concise rationale. Implement **ONLY the findings that you agree are valid** in `docs/specs/{version}.md` (and `docs/decisions.md` only if strictly needed, without inventing unapproved owner product decisions). Do NOT implement findings you disagree with. Include a concise **Cold Review Triage Summary** listing each finding as ACCEPTED or REJECTED with a brief reason. If you made any changes, commit and push `git push origin {branch}` immediately so the PR stays up to date (if 0 findings were accepted, make no unnecessary edits). Do NOT re-run `PM-COLD-REVIEW`, and do NOT spawn sub-agents or remediation tasks. Emit `[PM-STEP] COLD-REVIEW: pass=1 status=<PASS|RESOLVED|TRIAGED> findings=<N> accepted=<A> rejected=<R> summary=<brief>` after completing triage and implementing valid fixes.",
             f"2. DETERMINISTIC QUALITY GATES: Run `python3 quality-gates/run_gates.py product-spec art-inventory --spec docs/specs/{version}.md` and fix any findings directly in place until every gate returns PASS (do not waive blocking failures and do not spawn remediation tasks). Whenever gate fixes modify files, commit and push `git push origin {branch}` to keep the PR up to date. Emit `[PM-STEP] GATES: PS=<PASS|FAIL> AI=<PASS|FAIL> findings=<N>` after running.",
-            f"3. FINAL PR SYNC & HAND OFF TO SOFTWARE ARCHITECT: Verify `git status` is clean and all commits are pushed to `origin/{branch}` (`git push origin {branch}`), and post a concise PR comment (`gh pr comment {pr_number or branch} --body ...`) summarizing the cold-review resolution and quality gate PASS output. Emit `[PM-STEP] PUSHED: pushed=yes` when finished.",
+            f"3. FINAL PR SYNC & HAND OFF TO SOFTWARE ARCHITECT: Verify `git status` is clean and all commits are pushed to `origin/{branch}` (`git push origin {branch}`), and post a concise PR comment (`gh pr comment {pr_number or branch} --body ...`) summarizing your cold-review triage decisions (accepted & implemented vs. rejected & rationale) and quality gate PASS output. Emit `[PM-STEP] PUSHED: pushed=yes` when finished.",
             "4. STOP cleanly after pushing and commenting. Do NOT write the technical spec, do NOT spawn remediation tasks, and do NOT merge the PR — the pipeline controller will hand off to the Software Architect.",
         ]
     )
@@ -567,6 +567,68 @@ def _sync_spec_worktree_to_pr(
 
     run_git(repo_root, ["fetch", "origin", branch], timeout=120)
     return True, f"PR branch origin/{branch} already up to date."
+
+
+def _snapshot_worktree_state(wt_path: Path) -> dict[str, Any] | None:
+    """Capture git HEAD + porcelain status (excluding Saved/Logs/orchestrator runtime logs) before running a strictly read-only agent."""
+    head_proc = run_git(wt_path, ["rev-parse", "HEAD"], timeout=15)
+    st_proc = run_git(wt_path, ["status", "--porcelain", "--untracked-files=all"], timeout=15)
+    if getattr(head_proc, "returncode", None) != 0 or getattr(st_proc, "returncode", None) != 0:
+        return None
+    head = str(getattr(head_proc, "stdout", "") or "").strip()
+    raw_status = str(getattr(st_proc, "stdout", "") or "")
+    if not head:
+        return None
+
+    def _is_runtime_log_line(line: str) -> bool:
+        path_part = line[3:].strip().strip('"').replace("\\", "/")
+        return path_part == "Saved/Logs/orchestrator" or path_part.startswith("Saved/Logs/orchestrator/")
+
+    status_lines = [ln for ln in raw_status.splitlines() if ln.strip() and not _is_runtime_log_line(ln)]
+    untracked = {
+        line[3:].strip().strip('"')
+        for line in status_lines
+        if line.startswith("?? ") and line[3:].strip()
+    }
+    return {"head": head, "status": "\n".join(status_lines), "untracked": untracked}
+
+
+def _enforce_read_only_worktree(
+    wt_path: Path,
+    before: dict[str, Any] | None,
+    stage_id: str,
+) -> tuple[bool, str]:
+    """Verify a read-only stage left zero worktree writes/commits; revert any unauthorized mutations."""
+    if before is None:
+        return True, ""
+    after = _snapshot_worktree_state(wt_path)
+    if after is None:
+        return True, ""
+    if after["head"] == before["head"] and after["status"] == before["status"]:
+        return True, ""
+
+    details: list[str] = []
+    if after["head"] != before["head"]:
+        details.append(f"HEAD moved {before['head'][:10]}->{after['head'][:10]}")
+    before_lines = set(before["status"].splitlines())
+    changed_lines = [ln.strip() for ln in after["status"].splitlines() if ln not in before_lines]
+    if changed_lines:
+        preview = ", ".join(changed_lines[:8])
+        if len(changed_lines) > 8:
+            preview += f" (+{len(changed_lines) - 8} more)"
+        details.append(preview)
+
+    # Revert tracked edits/commits back to exact pre-review HEAD and remove newly created untracked files
+    run_git(wt_path, ["reset", "--hard", before["head"]], timeout=30)
+    new_untracked = sorted(after["untracked"] - before["untracked"])
+    if new_untracked:
+        run_git(wt_path, ["clean", "-fd", "--", *new_untracked], timeout=30)
+
+    detail_txt = "; ".join(details) or "unexpected working tree mutation"
+    return (
+        False,
+        f"Read-only violation: {stage_id} must never write, but modified the worktree ({detail_txt}); all unauthorized writes were reverted.",
+    )
 
 
 def _run_stage_agent(
@@ -1109,6 +1171,7 @@ def cmd_run(args: argparse.Namespace) -> int:
                         save_state()
 
                     cold_prompt = build_pm_cold_review_prompt(version, branch, resume=False)
+                    pre_cold_snap = _snapshot_worktree_state(pm_wt_path)
                     cold_rc, cold_log_path = _run_stage_agent(
                         repo_root=repo_root,
                         version=version,
@@ -1124,6 +1187,17 @@ def cmd_run(args: argparse.Namespace) -> int:
                         allow_subagent=False,
                         state_cb=_on_pm_cold_start,
                     )
+                    ro_ok, ro_err = _enforce_read_only_worktree(pm_wt_path, pre_cold_snap, "PM-COLD-REVIEW")
+                    if not ro_ok:
+                        state["stages"]["PM-COLD-REVIEW"]["exit_code"] = cold_rc or 1
+                        state["stages"]["PM-COLD-REVIEW"]["status"] = "failed"
+                        state["stages"]["PM-COLD-REVIEW"]["error"] = ro_err
+                        state["stages"]["PRODUCT-MANAGER"]["status"] = "failed"
+                        state["status"] = "failed"
+                        state["error"] = ro_err
+                        state["completed_utc"] = utc_now_iso()
+                        save_state()
+                        return 1
                     state["stages"]["PM-COLD-REVIEW"]["exit_code"] = cold_rc
                     if cold_rc != 0:
                         state["stages"]["PM-COLD-REVIEW"]["status"] = "failed"
@@ -1138,7 +1212,7 @@ def cmd_run(args: argparse.Namespace) -> int:
 
                 cold_findings = _extract_agent_output_body(cold_log_path)
 
-                # Step 0.2: Product Manager implements findings, runs quality gates, commits/pushes, and hands off.
+                # Step 0.2: Parent Product Manager triages & reviews findings, implements valid fixes only, runs quality gates, commits/pushes, and hands off.
                 pm_prompt = build_pm_prompt(
                     repo_root,
                     version,
@@ -1152,7 +1226,7 @@ def cmd_run(args: argparse.Namespace) -> int:
                     pm_prompt += (
                         "\n\nRESUME INSTRUCTION:\n"
                         f"This worktree preserves prior progress on `{branch}`. Inspect `git status` and `docs/specs/{version}.md`, "
-                        "complete any remaining cold-review or quality-gate resolution, commit, push, and hand off to Software Architect."
+                        "complete any remaining cold-review triage/valid fixes or quality-gate resolution, commit, push, and hand off to Software Architect."
                     )
 
                 def _on_pm_start(pid: int, pgid: int, log_f: str, run_id: str) -> None:
@@ -1936,6 +2010,7 @@ def cmd_stage_start(args: argparse.Namespace) -> int:
             atomic_write_json(sp, state)
 
         cold_prompt = build_pm_cold_review_prompt(version, branch, resume=(mode == "resume"))
+        pre_cold_snap = _snapshot_worktree_state(wt_path)
 
         rc, log_path = _run_stage_agent(
             repo_root=repo_root,
@@ -1952,6 +2027,16 @@ def cmd_stage_start(args: argparse.Namespace) -> int:
             allow_subagent=False,
             state_cb=_on_pm_cold_start,
         )
+        ro_ok, ro_err = _enforce_read_only_worktree(wt_path, pre_cold_snap, "PM-COLD-REVIEW")
+        if not ro_ok:
+            state["stages"]["PM-COLD-REVIEW"]["exit_code"] = rc or 1
+            state["stages"]["PM-COLD-REVIEW"]["status"] = "failed"
+            state["stages"]["PM-COLD-REVIEW"]["error"] = ro_err
+            state["stages"]["PM-COLD-REVIEW"]["completed_utc"] = utc_now_iso()
+            state["updated_utc"] = utc_now_iso()
+            atomic_write_json(sp, state)
+            print(ro_err, file=sys.stderr)
+            return 1
         state["stages"]["PM-COLD-REVIEW"]["exit_code"] = rc
         state["stages"]["PM-COLD-REVIEW"]["status"] = "completed" if rc == 0 else "failed"
         state["stages"]["PM-COLD-REVIEW"]["completed_utc"] = utc_now_iso()
