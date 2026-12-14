@@ -105,6 +105,7 @@ class LaunchContext:
     tech_spec_rel: str
     prod_spec_rel: str
     extra_instructions: str
+    caused_by: str = ""
 
 
 def _load_active_metas(repo_root: Path) -> list[dict[str, Any]]:
@@ -472,12 +473,16 @@ def build_dispatch_command(ctx: LaunchContext, prompt_file: Path) -> list[str]:
 
 
 def _write_log_header(ctx: LaunchContext, cmd_display: str) -> None:
-    header = "\n".join(
+    header_lines = [
+        "=== ORCHESTRATOR CHILD DISPATCH ===",
+        f"Ticket ID:    {ctx.ticket_id}",
+        f"Run ID:       {ctx.run_id}",
+        f"Attempt:      {ctx.attempt}",
+    ]
+    if ctx.caused_by:
+        header_lines.append(f"Caused By:    {ctx.caused_by}")
+    header_lines.extend(
         [
-            "=== ORCHESTRATOR CHILD DISPATCH ===",
-            f"Ticket ID:    {ctx.ticket_id}",
-            f"Run ID:       {ctx.run_id}",
-            f"Attempt:      {ctx.attempt}",
             f"Role Profile: {ctx.role.agent_doc} ({ctx.role.profile_name})",
             f"Runtime:      {ctx.runtime} (provider={ctx.provider}, model={ctx.model}, thinking={ctx.thinking})",
             f"Worktree:     {ctx.worktree}",
@@ -489,7 +494,7 @@ def _write_log_header(ctx: LaunchContext, cmd_display: str) -> None:
             "",
         ]
     )
-    atomic_write_text(ctx.log_path, header)
+    atomic_write_text(ctx.log_path, "\n".join(header_lines))
 
 
 def _spawn_detached_child(ctx: LaunchContext, prompt_text: str) -> tuple[int, int, int]:
@@ -610,6 +615,9 @@ def _register_with_watchdog(ctx: LaunchContext, pid: int, pgid: int, start_ticks
         "attempt": ctx.attempt,
         "is_authoring": not ctx.role.read_only,
     }
+    if ctx.caused_by:
+        meta["caused_by"] = ctx.caused_by
+        meta["attached_to"] = ctx.caused_by
     meta_path = orchestrator_runtime_dir(ctx.repo_root) / "active" / f"{ctx.ticket_id}.json"
     atomic_write_json(meta_path, meta)
     return meta_path
@@ -716,6 +724,7 @@ def _resolve_launch_context(args: argparse.Namespace, repo_root: Path) -> Launch
         tech_spec_rel=tech_rel,
         prod_spec_rel=prod_rel,
         extra_instructions=args.extra_instructions or "",
+        caused_by=(getattr(args, "caused_by", "") or "").strip(),
     )
 
 
@@ -814,6 +823,7 @@ def cmd_launch(args: argparse.Namespace) -> int:
             "brief_path": str(ctx.brief_path) if ctx.brief_path else "",
             "owns": ctx.owns,
             "shared_edits": ctx.shared_edits,
+            "caused_by": ctx.caused_by,
             "prompt_bytes": len(prompt.encode("utf-8")),
         }
         print(json.dumps(summary, indent=2))
@@ -837,6 +847,7 @@ def cmd_launch(args: argparse.Namespace) -> int:
                 "brief_path": str(ctx.brief_path) if ctx.brief_path else "",
                 "log_path": str(ctx.log_path),
                 "meta_path": str(meta_path),
+                "caused_by": ctx.caused_by,
             },
             indent=2,
         )
@@ -1009,6 +1020,13 @@ def _add_launch_parser(sub: argparse._SubParsersAction[argparse.ArgumentParser])
     p.add_argument("--gate-cmd", default=None)
     p.add_argument("--mirror-dir", default=None)
     p.add_argument("--attempt", type=int, default=1)
+    p.add_argument(
+        "--caused-by",
+        "--attached-to",
+        dest="caused_by",
+        default="",
+        help="Optional causing spec ticket ID or pipeline stage ID (e.g. ARCH-007, STAGE1-GATES, REVIEW-ART) for remediation dispatches",
+    )
     p.add_argument("--extra-instructions", default="")
     p.add_argument("--no-brief", action="store_true")
     p.add_argument("--dry-run", action="store_true")

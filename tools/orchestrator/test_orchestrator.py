@@ -2133,6 +2133,61 @@ class TestAntiTruncationAndRecovery(unittest.TestCase):
         self.assertEqual(merge_cmd, ["git", "-C", "/tmp/repo", "merge", "--no-ff", "feat"])
         self.assertIsNone(merge_env)
 
+    def test_dispatch_caused_by_persists_to_log_header_and_active_meta(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp) / "repo"
+            (repo / "Saved" / "Logs" / "orchestrator" / "v0.9.0").mkdir(parents=True)
+            (repo / "Saved" / "Logs" / "orchestrator" / "active").mkdir(parents=True)
+            log_path = repo / "Saved" / "Logs" / "orchestrator" / "v0.9.0" / "REM0-TA-SYNC-20261214-231913.log"
+
+            parser = orch_dispatch.argparse.ArgumentParser()
+            sub = parser.add_subparsers(dest="command")
+            orch_dispatch._add_launch_parser(sub)
+            ns1 = parser.parse_args(["launch", "--spec", "spec.md", "--ticket", "REM0-TA-SYNC", "--caused-by", "ARCH-007"])
+            self.assertEqual(ns1.caused_by, "ARCH-007")
+            ns2 = parser.parse_args(["launch", "--spec", "spec.md", "--ticket", "REM1-TA", "--attached-to", "REVIEW-ART"])
+            self.assertEqual(ns2.caused_by, "REVIEW-ART")
+
+            ctx = orch_dispatch.LaunchContext(
+                repo_root=repo,
+                ticket_id="REM0-TA-SYNC",
+                run_id="REM0-TA-SYNC-1",
+                version="v0.9.0",
+                role=orch_common.ROLE_ROUTES["technical-artist"],
+                mode="ticket",
+                base_sha="abc1234",
+                branch="v0.9.0-impl-REM0-TA-SYNC",
+                worktree=repo,
+                profile_name="DCC_TERRAIN",
+                hardware_flag="DEFERRED",
+                owns=["Staging/Terrain/"],
+                shared_edits=[],
+                lfs_mode="full",
+                brief_path=None,
+                log_path=log_path,
+                verify_cmd="",
+                gate_cmd="",
+                runtime="pi-profile",
+                provider="openai-codex",
+                model="gpt-6.3-astra",
+                thinking="high",
+                mirror_dir="",
+                attempt=1,
+                release_tier="Tier 2: Production",
+                tech_spec_rel="docs/specs/v0.9.0-technical-spec.md",
+                prod_spec_rel="",
+                extra_instructions="",
+                caused_by="ARCH-007",
+            )
+            orch_dispatch._write_log_header(ctx, "pi-profile technical-artist")
+            header_txt = log_path.read_text(encoding="utf-8")
+            self.assertIn("Caused By:    ARCH-007", header_txt)
+
+            meta_path = orch_dispatch._register_with_watchdog(ctx, pid=12345, pgid=12345, start_ticks=1)
+            meta = json.loads(meta_path.read_text(encoding="utf-8"))
+            self.assertEqual(meta["caused_by"], "ARCH-007")
+            self.assertEqual(meta["attached_to"], "ARCH-007")
+
 
 if __name__ == "__main__":
     unittest.main()
