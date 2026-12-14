@@ -2021,6 +2021,44 @@ class TestAntiTruncationAndRecovery(unittest.TestCase):
             self.assertNotIn("ANTIGRAVITY_ACP_MODE", cleaned)
             self.assertEqual(cleaned["PATH"], "/usr/bin")
 
+    def test_fs_walk_timeout_suppresses_livelock_and_run_id_resets_state(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            repo = Path(td)
+            (repo / "Saved" / "Logs" / "orchestrator" / "active").mkdir(parents=True)
+            daemon = orch_wd.WatchdogDaemon(repo_root=repo, interval_sec=30)
+
+            # 1. Changing run_id resets stale per-ticket state (e.g. last_fs_epoch from attempt 1)
+            s1 = daemon._init_ticket_state("ARCH-006", now=1000.0, run_id="run-1")
+            s1["last_fs_epoch"] = 100.0
+            s2 = daemon._init_ticket_state("ARCH-006", now=2000.0, run_id="run-2")
+            self.assertEqual(s2["run_id"], "run-2")
+            self.assertEqual(s2["last_fs_epoch"], 2000.0)
+
+            # 2. When fs_walk times out, LIVELOCK_NO_FS_PROGRESS must NOT fire
+            s2["last_fs_epoch"] = 0.0
+            s2["last_progress_epoch"] = 2500.0
+            s2["fs_probe_timed_out"] = True
+            ctx = orch_wd.TicketEvalContext(
+                now=2600.0,
+                meta={
+                    "ticket_id": "ARCH-006",
+                    "dispatch_epoch": 1000.0,
+                    "stall_sec": 600,
+                    "max_wall_sec": 3600,
+                    "is_authoring": True,
+                },
+                meta_path=repo / "Saved" / "Logs" / "orchestrator" / "active" / "ARCH-006.json",
+                all_procs={},
+                win_grouped={},
+                win_probe_ok=True,
+                active_metas=[],
+            )
+            self.assertIsNone(daemon._check_breach_reason(ctx, s2, log_size=1024))
+
+            # 3. Once fs_walk succeeds again, LIVELOCK_NO_FS_PROGRESS fires normally
+            s2["fs_probe_timed_out"] = False
+            self.assertEqual(daemon._check_breach_reason(ctx, s2, log_size=1024), "LIVELOCK_NO_FS_PROGRESS")
+
 
 if __name__ == "__main__":
     unittest.main()
