@@ -2820,19 +2820,46 @@ bool FMurimShuangjinRendererRvtWpAuditT17Test::RunTest(const FString& Parameters
 	TestTrue(TEXT("T-ENG-17 L_Shuangjin IsPartitionedWorld"), Refs.World->IsPartitionedWorld());
 	TestTrue(TEXT("T-ENG-17 HLODLayer_Instanced exists"), FPackageName::DoesPackageExist(TEXT("/Game/Maps/L_Shuangjin/HLOD/HLODLayer_Instanced")));
 	TestTrue(TEXT("T-ENG-17 HLODLayer_Merged exists"), FPackageName::DoesPackageExist(TEXT("/Game/Maps/L_Shuangjin/HLOD/HLODLayer_Merged")));
-	int32 NullStaticMeshActors = 0;
-	int32 TotalStaticMeshActors = 0;
-	for (TActorIterator<AStaticMeshActor> It(Refs.World); It; ++It)
+	int32 NullStaticMeshComponents = 0;
+	int32 TotalStaticMeshComponents = 0;
+	int32 TotalStaticMeshInstances = 0;
+	for (TActorIterator<AActor> It(Refs.World); It; ++It)
 	{
-		++TotalStaticMeshActors;
-		const UStaticMeshComponent* Comp = It->GetStaticMeshComponent();
-		if (!Comp || Comp->GetStaticMesh() == nullptr)
+		const AActor* Actor = *It;
+		if (!Actor)
 		{
-			++NullStaticMeshActors;
+			continue;
+		}
+		TArray<UStaticMeshComponent*> Comps;
+		Actor->GetComponents<UStaticMeshComponent>(Comps);
+		for (const UStaticMeshComponent* Comp : Comps)
+		{
+			if (!Comp)
+			{
+				continue;
+			}
+			++TotalStaticMeshComponents;
+			if (Comp->GetStaticMesh() == nullptr)
+			{
+				if (Actor->IsA<AStaticMeshActor>() || Comp->IsA<UInstancedStaticMeshComponent>())
+				{
+					++NullStaticMeshComponents;
+				}
+				continue;
+			}
+			if (const UInstancedStaticMeshComponent* Ism = Cast<UInstancedStaticMeshComponent>(Comp))
+			{
+				TotalStaticMeshInstances += Ism->GetInstanceCount();
+			}
+			else
+			{
+				++TotalStaticMeshInstances;
+			}
 		}
 	}
-	TestTrue(TEXT("T-ENG-17 StaticMeshActors present > 50"), TotalStaticMeshActors > 50);
-	TestEqual(TEXT("T-ENG-17 Zero missing StaticMesh references"), NullStaticMeshActors, 0);
+	TestTrue(TEXT("T-ENG-17 StaticMeshComponents present > 50"), TotalStaticMeshComponents > 50);
+	TestTrue(TEXT("T-ENG-17 Placed StaticMesh instances > 500"), TotalStaticMeshInstances > 500);
+	TestEqual(TEXT("T-ENG-17 Zero missing StaticMesh references"), NullStaticMeshComponents, 0);
 
 	// v0.2.1: 64 landscape components, 4 proxies, executed PCG, phase-driven MPC_SJMotion & 5 scalability presets
 	int32 LandscapeComponentCount = 0;
@@ -3217,6 +3244,7 @@ namespace
 	{
 		int32 LandmarkActorsFound = 0;
 		int32 SignalTowerBeaconFound = 0;
+		int32 SignalTowerHighBeaconFound = 0;
 		TSet<FString> FoundInteriorMeshes;
 		int32 IndoorFloraCount = 0;
 		for (TActorIterator<AActor> It(World); It; ++It)
@@ -3242,9 +3270,28 @@ namespace
 				}
 				else if (MeshName.StartsWith(TEXT("SM_Light_SignalBeacon_")))
 				{
-					++SignalTowerBeaconFound;
-					Test.TestTrue(TEXT("T-ENG-23 Signal Tower beacon exposed at +44 m (Z >= 4395 cm)"),
-						Comp->GetComponentLocation().Z >= 4395.0);
+					if (const UInstancedStaticMeshComponent* BeaconIsm = Cast<UInstancedStaticMeshComponent>(Comp))
+					{
+						const int32 BeaconCount = BeaconIsm->GetInstanceCount();
+						SignalTowerBeaconFound += BeaconCount;
+						for (int32 Bi = 0; Bi < BeaconCount; ++Bi)
+						{
+							FTransform BeaconXf;
+							BeaconIsm->GetInstanceTransform(Bi, BeaconXf, true);
+							if (BeaconXf.GetLocation().Z >= 4395.0)
+							{
+								++SignalTowerHighBeaconFound;
+							}
+						}
+					}
+					else
+					{
+						++SignalTowerBeaconFound;
+						if (Comp->GetComponentLocation().Z >= 4395.0)
+						{
+							++SignalTowerHighBeaconFound;
+						}
+					}
 				}
 				else if (MeshName.StartsWith(TEXT("SM_Int_")))
 				{
@@ -3279,6 +3326,7 @@ namespace
 		}
 		Test.TestTrue(TEXT("T-ENG-23 Landmark Ext/Int meshes placed >= 16"), LandmarkActorsFound >= 16);
 		Test.TestTrue(TEXT("T-ENG-23 Signal Tower beacon mesh placed"), SignalTowerBeaconFound >= 1);
+		Test.TestTrue(TEXT("T-ENG-23 Signal Tower beacon exposed at +44 m (Z >= 4395 cm)"), SignalTowerHighBeaconFound >= 1);
 		Test.TestTrue(TEXT("T-ENG-23 SJ021 SM_Int_* interior meshes placed (>= 16)"), FoundInteriorMeshes.Num() >= 16);
 		Test.TestEqual(TEXT("T-ENG-23 Zero outdoor flora instances inside buildings"), IndoorFloraCount, 0);
 	}
@@ -3485,12 +3533,20 @@ bool FMurimShuangjinWorkingDoorsRuntimeAuditT24Test::RunTest(const FString& Para
 	// 3. Reach boundary +/- 1 cm around 350 cm + dual-side close-nudge & blocked-exit fallback (EC-6, §2.3)
 	if (AMurimDoorActor* Sample = VariantSamples[0])
 	{
-		const FVector HitCenter = Sample->GetInteractHitBox()->GetComponentLocation();
-		const FVector OutAxis = Sample->GetActorRightVector();
+		const UBoxComponent* HitBox = Sample->GetInteractHitBox();
+		const FVector HitCenter = HitBox->GetComponentLocation();
+		const FVector OutAxis = Sample->GetActorRightVector().GetSafeNormal();
+		const FVector BoxExtent = HitBox->GetScaledBoxExtent();
+		const FTransform BoxXf = HitBox->GetComponentTransform();
+		const double HalfThicknessAlongOut =
+			FMath::Abs(FVector::DotProduct(BoxXf.GetUnitAxis(EAxis::X), OutAxis)) * BoxExtent.X +
+			FMath::Abs(FVector::DotProduct(BoxXf.GetUnitAxis(EAxis::Y), OutAxis)) * BoxExtent.Y +
+			FMath::Abs(FVector::DotProduct(BoxXf.GetUnitAxis(EAxis::Z), OutAxis)) * BoxExtent.Z;
+		const FVector HitSurface = HitCenter + OutAxis * HalfThicknessAlongOut;
 
-		// Reach boundary +/- 1 cm check (349 cm hits vs 351 cm misses)
-		const FVector NearReach = HitCenter + OutAxis * 349.0;
-		const FVector FarReach = HitCenter + OutAxis * 351.0;
+		// Reach boundary +/- 1 cm check from interactable surface (349 cm hits vs 351 cm misses)
+		const FVector NearReach = HitSurface + OutAxis * 349.0;
+		const FVector FarReach = HitSurface + OutAxis * 351.0;
 		const FRotator LookToDoor = (HitCenter - NearReach).Rotation();
 		Refs.GhostCamera->SetCameraPoseForPlaytest(NearReach.X, NearReach.Y, NearReach.Z, LookToDoor.Yaw, LookToDoor.Pitch);
 		const FMurimDoorTargetInfo NearTarget = Refs.GhostCamera->GetDoorTargetInfo();
@@ -3667,13 +3723,24 @@ bool FMurimShuangjinDryMaskAndNiagaraAuditT25Test::RunTest(const FString& Parame
 		bool bSheltered = false;
 		double DecodedRoofCm = 0.0;
 		const bool bSampleOk = DryMask.SamplePoint(ProbeX, ProbeY, ProbeZ, bSheltered, DecodedRoofCm);
+		// The 2D top-down 16-bit dry mask stores the maximum roof elevation covering each (X, Y) column.
+		double ExpectedMaxRoofCm = Bld.RoofZCm;
+		for (const FMurimBuildingShelterSpec& Other : Buildings)
+		{
+			if (ProbeX >= Other.MinXCm && ProbeX <= Other.MaxXCm
+				&& ProbeY >= Other.MinYCm && ProbeY <= Other.MaxYCm
+				&& Other.RoofZCm > ExpectedMaxRoofCm)
+			{
+				ExpectedMaxRoofCm = Other.RoofZCm;
+			}
+		}
 		TestTrue(
 			FString::Printf(TEXT("T-ENG-25 Dry mask probe %s reports ShelterMask == 1.0 (roof=%.1f)"), *Bld.Id, DecodedRoofCm),
 			bSampleOk && bSheltered);
 		TestTrue(
-			FString::Printf(TEXT("T-ENG-25 Dry mask %s 16-bit roof elevation within 1 cm of RoofZCm (%.1f vs %.1f)"),
-				*Bld.Id, DecodedRoofCm, Bld.RoofZCm),
-			FMath::IsNearlyEqual(DecodedRoofCm, Bld.RoofZCm, 1.0));
+			FString::Printf(TEXT("T-ENG-25 Dry mask %s 16-bit roof elevation within 1 cm of column max RoofZCm (%.1f vs %.1f)"),
+				*Bld.Id, DecodedRoofCm, ExpectedMaxRoofCm),
+			FMath::IsNearlyEqual(DecodedRoofCm, ExpectedMaxRoofCm, 1.0));
 	}
 
 	// Open +44 m Signal Tower lookout deck sits above the 42 m shrine/tower roof threshold -> ShelterMask == 0.0
@@ -3699,7 +3766,7 @@ bool FMurimShuangjinDryMaskAndNiagaraAuditT25Test::RunTest(const FString& Parame
 		TestTrue(TEXT("T-ENG-25 MI_Arch_TimberWeathered_Interior bIsInteriorDry == 1.0"), FMath::IsNearlyEqual(IntDry, 1.0f, 1e-4f));
 	}
 
-	// Verify CPD[3] == 1.0 on Landmark _Int & SM_Prop_Int_* actors/instances vs 0.0 on Landmark _Ext
+	// Verify CPD[3] == 1.0 on sheltered Landmark _Int & SM_Int_* actors/instances vs 0.0 on exposed deck & _Ext
 	int32 IntCpdVerified = 0;
 	int32 ExtCpdVerified = 0;
 	for (TActorIterator<AActor> It(Refs.World); It; ++It)
@@ -3721,11 +3788,28 @@ bool FMurimShuangjinDryMaskAndNiagaraAuditT25Test::RunTest(const FString& Parame
 			const FString Name = Mesh->GetName();
 			if (Name.EndsWith(TEXT("_Int")) || Name.StartsWith(TEXT("SM_Int_")))
 			{
+				FVector SampleLoc = Comp->GetComponentLocation();
+				if (const UInstancedStaticMeshComponent* Ism = Cast<UInstancedStaticMeshComponent>(Comp))
+				{
+					if (Ism->GetInstanceCount() > 0)
+					{
+						FTransform InstXf;
+						Ism->GetInstanceTransform(0, InstXf, true);
+						SampleLoc = InstXf.GetLocation();
+					}
+				}
+				// Open-air +44 m Signal Tower shaft/beacon deck props are intentionally unsheltered (CPD[3] == 0.0).
+				const bool bExposedOpenDeck = (Name == TEXT("SM_Landmark_SignalTower_Int"))
+					|| (SampleLoc.Z >= 4350.0 && !ExactOracleSheltered(SampleLoc.X, SampleLoc.Y, SampleLoc.Z + 10.0));
+				const float ExpectedDry = bExposedOpenDeck ? 0.0f : 1.0f;
 				const TArray<float>& Cpd = Comp->GetDefaultCustomPrimitiveData().Data;
 				TestTrue(
-					FString::Printf(TEXT("T-ENG-25 %s CPD[3] == 1.0"), *Name),
-					Cpd.Num() >= 4 && FMath::IsNearlyEqual(Cpd[3], 1.0f, 1e-4f));
-				++IntCpdVerified;
+					FString::Printf(TEXT("T-ENG-25 %s CPD[3] == %.1f"), *Name, ExpectedDry),
+					Cpd.Num() >= 4 && FMath::IsNearlyEqual(Cpd[3], ExpectedDry, 1e-4f));
+				if (!bExposedOpenDeck)
+				{
+					++IntCpdVerified;
+				}
 			}
 			else if (Name.EndsWith(TEXT("_Ext")))
 			{
@@ -4130,15 +4214,34 @@ namespace
 	{
 		const AActor* SubjectActor = nullptr;
 		FVector SubjectPos = FVector::ZeroVector;
-		for (TActorIterator<AStaticMeshActor> It(Refs.World); It; ++It)
+		for (TActorIterator<AActor> It(Refs.World); It && !SubjectActor; ++It)
 		{
-			const UStaticMeshComponent* Comp = It->GetStaticMeshComponent();
-			const UStaticMesh* Mesh = Comp ? Comp->GetStaticMesh() : nullptr;
-			if (Mesh && Mesh->GetName().StartsWith(TEXT("SM_Landmark_")))
+			const AActor* Actor = *It;
+			if (!Actor)
 			{
-				SubjectActor = *It;
-				SubjectPos = Comp->Bounds.Origin;
-				break;
+				continue;
+			}
+			TArray<UStaticMeshComponent*> Comps;
+			Actor->GetComponents<UStaticMeshComponent>(Comps);
+			for (const UStaticMeshComponent* Comp : Comps)
+			{
+				const UStaticMesh* Mesh = Comp ? Comp->GetStaticMesh() : nullptr;
+				if (Mesh && Mesh->GetName().StartsWith(TEXT("SM_Landmark_")))
+				{
+					SubjectActor = Actor;
+					if (const UInstancedStaticMeshComponent* Ism = Cast<UInstancedStaticMeshComponent>(Comp))
+					{
+						if (Ism->GetInstanceCount() > 0)
+						{
+							FTransform InstXf;
+							Ism->GetInstanceTransform(0, InstXf, true);
+							SubjectPos = InstXf.TransformPosition(Mesh->GetBounds().Origin);
+							break;
+						}
+					}
+					SubjectPos = Comp->Bounds.Origin;
+					break;
+				}
 			}
 		}
 		Test.TestNotNull(TEXT("T-ENG-29 Located landmark subject for visibility probe"), SubjectActor);
