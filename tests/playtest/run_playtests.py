@@ -365,7 +365,7 @@ def _compute_script_timeout_sec(script_data: Dict[str, object]) -> int:
                 est += float(dur) * 2.5
             max_f = st.get("maxFrames")
             if isinstance(max_f, int) and not isinstance(max_f, bool):
-                est += float(max_f) / 10.0
+                est += float(max_f) * 0.5
             est += 2.0
     return int(max(180.0, min(3600.0, est)))
 

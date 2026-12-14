@@ -343,6 +343,7 @@ void UMurimPlaytestHookSubsystem::Deinitialize()
 	bContinuousRecordingActive = false;
 	ContinuousRecordedFrames.Reset();
 	RecordedCoverageEntries.Reset();
+	DestroyCachedOffscreenCaptureActor();
 	if (IsValid(CachedOffscreenSceneRT))
 	{
 		CachedOffscreenSceneRT->ReleaseResource();
@@ -1225,6 +1226,7 @@ bool UMurimPlaytestHookSubsystem::HasNextBatchScript() const
 
 void UMurimPlaytestHookSubsystem::ResetSessionForNextBatchScript()
 {
+	bHasLastOffscreenCaptureState = false;
 	if (AMurimGameMode* GM = ResolveGameMode())
 	{
 		GM->ReturnToTitle();
@@ -3066,46 +3068,6 @@ bool UMurimPlaytestHookSubsystem::CaptureUiWidgetOffscreenToPng(const FString& O
 
 namespace
 {
-bool RenderSceneViewOffscreen(
-    UWorld* World, UTextureRenderTarget2D* SceneRT, const FMinimalViewInfo& CamView, int32 TargetW, int32 TargetH,
-    TArray<FColor>& OutBitmap)
-{
-	if (!World || !SceneRT)
-	{
-		return false;
-	}
-
-	AActor* CaptureActor = World->SpawnActor<AActor>(AActor::StaticClass(), CamView.Location, CamView.Rotation);
-	if (!CaptureActor)
-	{
-		return false;
-	}
-	USceneCaptureComponent2D* CapComp = NewObject<USceneCaptureComponent2D>(CaptureActor);
-	CapComp->RegisterComponent();
-	CapComp->SetWorldLocationAndRotation(CamView.Location, CamView.Rotation);
-	CapComp->FOVAngle = CamView.FOV;
-	CapComp->TextureTarget = SceneRT;
-	CapComp->CaptureSource = ESceneCaptureSource::SCS_FinalColorLDR;
-	CapComp->bCaptureEveryFrame = false;
-	CapComp->bCaptureOnMovement = false;
-	CapComp->CaptureScene();
-	FlushRenderingCommands();
-
-	FTextureRenderTargetResource* SceneRes = SceneRT->GameThread_GetRenderTargetResource();
-	const bool bOk = SceneRes && SceneRes->ReadPixels(OutBitmap) && OutBitmap.Num() == TargetW * TargetH;
-	CapComp->TextureTarget = nullptr;
-	CaptureActor->Destroy();
-	if (!bOk)
-	{
-		return false;
-	}
-	for (FColor& Px : OutBitmap)
-	{
-		Px.A = 255;
-	}
-	return true;
-}
-
 void CompositeVisibleUiWidgets(
     UWorld* World, UTextureRenderTarget2D* UiRT, int32 TargetW, int32 TargetH, TArray<FColor>& InOutSceneBitmap)
 {
@@ -3224,6 +3186,158 @@ double ComputeP95FromRingSamples(const double* Samples, int32 StoredCount, int32
 	return SortedSamples[P95Idx];
 }
 } // namespace
+
+void UMurimPlaytestHookSubsystem::DestroyCachedOffscreenCaptureActor()
+{
+	if (IsValid(CachedOffscreenCaptureComp))
+	{
+		CachedOffscreenCaptureComp->TextureTarget = nullptr;
+		CachedOffscreenCaptureComp->UnregisterComponent();
+	}
+	CachedOffscreenCaptureComp = nullptr;
+	if (IsValid(CachedOffscreenCaptureActor))
+	{
+		CachedOffscreenCaptureActor->Destroy();
+	}
+	CachedOffscreenCaptureActor = nullptr;
+	bHasLastOffscreenCaptureState = false;
+}
+
+USceneCaptureComponent2D* UMurimPlaytestHookSubsystem::EnsureCachedOffscreenCaptureComponent(
+    UWorld* World, UTextureRenderTarget2D* SceneRT)
+{
+	if (!World || !SceneRT)
+	{
+		return nullptr;
+	}
+	if (!IsValid(CachedOffscreenCaptureActor)
+	    || !IsValid(CachedOffscreenCaptureComp)
+	    || CachedOffscreenCaptureActor->GetWorld() != World)
+	{
+		DestroyCachedOffscreenCaptureActor();
+		FActorSpawnParameters SpawnParams;
+		SpawnParams.ObjectFlags |= RF_Transient;
+		SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		AActor* CaptureActor = World->SpawnActor<AActor>(
+		    AActor::StaticClass(), FVector::ZeroVector, FRotator::ZeroRotator, SpawnParams);
+		if (!CaptureActor)
+		{
+			return nullptr;
+		}
+		USceneCaptureComponent2D* CapComp = NewObject<USceneCaptureComponent2D>(
+		    CaptureActor, TEXT("PlaytestOffscreenCapture"));
+		if (!CapComp)
+		{
+			CaptureActor->Destroy();
+			return nullptr;
+		}
+		CapComp->SetFlags(RF_Transient);
+		CaptureActor->SetRootComponent(CapComp);
+		CapComp->bAlwaysPersistRenderingState = true;
+		CapComp->bCaptureEveryFrame = false;
+		CapComp->bCaptureOnMovement = false;
+		CapComp->PostProcessBlendWeight = 1.0f;
+		CapComp->CaptureSource = ESceneCaptureSource::SCS_FinalColorLDR;
+		CapComp->RegisterComponent();
+		CachedOffscreenCaptureActor = CaptureActor;
+		CachedOffscreenCaptureComp = CapComp;
+		bHasLastOffscreenCaptureState = false;
+	}
+	CachedOffscreenCaptureComp->TextureTarget = SceneRT;
+	return CachedOffscreenCaptureComp.Get();
+}
+
+bool UMurimPlaytestHookSubsystem::RenderSceneViewOffscreen(
+    UWorld* World, UTextureRenderTarget2D* SceneRT, const FMinimalViewInfo& CamView, int32 TargetW, int32 TargetH,
+    TArray<FColor>& OutBitmap)
+{
+	USceneCaptureComponent2D* CapComp = EnsureCachedOffscreenCaptureComponent(World, SceneRT);
+	if (!CapComp)
+	{
+		return false;
+	}
+
+	const IConsoleVariable* LumenGiVar =
+	    IConsoleManager::Get().FindConsoleVariable(TEXT("r.Lumen.DiffuseIndirect.Allow"));
+	const IConsoleVariable* LumenReflVar =
+	    IConsoleManager::Get().FindConsoleVariable(TEXT("r.Lumen.Reflections.Allow"));
+	const bool bLumenGiAllowed = !LumenGiVar || LumenGiVar->GetInt() > 0;
+	const bool bLumenReflAllowed = !LumenReflVar || LumenReflVar->GetInt() > 0;
+
+	CapComp->bAlwaysPersistRenderingState = true;
+	CapComp->SetWorldLocationAndRotation(CamView.Location, CamView.Rotation);
+	CapComp->FOVAngle = CamView.FOV;
+	CapComp->CaptureSource = ESceneCaptureSource::SCS_FinalColorLDR;
+	CapComp->PostProcessBlendWeight = 1.0f;
+
+	CapComp->ShowFlags.EnableAdvancedFeatures();
+	CapComp->ShowFlags.SetPostProcessing(true);
+	CapComp->ShowFlags.SetPostProcessMaterial(true);
+	CapComp->ShowFlags.SetSkyLighting(true);
+	CapComp->ShowFlags.SetGlobalIllumination(true);
+	CapComp->ShowFlags.SetVolumetricFog(true);
+	CapComp->ShowFlags.SetLumenGlobalIllumination(bLumenGiAllowed);
+	CapComp->ShowFlags.SetLumenReflections(bLumenReflAllowed);
+	if (const int32 SingleLayerWaterIdx = FEngineShowFlags::FindIndexByName(TEXT("SingleLayerWater"));
+	    SingleLayerWaterIdx != INDEX_NONE)
+	{
+		CapComp->ShowFlags.SetSingleFlag(SingleLayerWaterIdx, true);
+	}
+
+	CapComp->PostProcessSettings.bOverride_DynamicGlobalIlluminationMethod = true;
+	CapComp->PostProcessSettings.DynamicGlobalIlluminationMethod = bLumenGiAllowed
+	    ? EDynamicGlobalIlluminationMethod::Lumen
+	    : EDynamicGlobalIlluminationMethod::None;
+	CapComp->PostProcessSettings.bOverride_ReflectionMethod = true;
+	CapComp->PostProcessSettings.ReflectionMethod = bLumenReflAllowed
+	    ? EReflectionMethod::Lumen
+	    : EReflectionMethod::None;
+
+	const UMurimTimeWeatherSubsystem* TW = ResolveTimeWeather();
+	const int32 CurTickInDay = TW ? TW->GetTickInDay() : -1;
+	const int32 CurWeather = TW ? static_cast<int32>(TW->GetDisplayWeather()) : -1;
+
+	const bool bPoseOrLightingChanged = !bHasLastOffscreenCaptureState
+	    || FVector::DistSquared(LastOffscreenCaptureLoc, CamView.Location) > (50.0 * 50.0)
+	    || !LastOffscreenCaptureRot.Equals(CamView.Rotation, 2.0f)
+	    || bLastOffscreenLumenGi != bLumenGiAllowed
+	    || bLastOffscreenLumenRefl != bLumenReflAllowed
+	    || LastOffscreenTickInDay != CurTickInDay
+	    || LastOffscreenWeather != CurWeather;
+
+	// Warm up Lumen ScreenProbeGather/RadianceCache and AutoExposure when camera teleports or
+	// lighting/preset changes; keep continuous 60Hz clip recording at 1 capture per frame.
+	const bool bAllowWarmup = !bContinuousRecordingActive || ContinuousRecordFrameIndex <= 1;
+	const int32 WarmupCaptures = (bPoseOrLightingChanged && bAllowWarmup) ? (bLumenGiAllowed ? 12 : 2) : 0;
+	for (int32 WarmupIdx = 0; WarmupIdx < WarmupCaptures; ++WarmupIdx)
+	{
+		CapComp->CaptureScene();
+		FlushRenderingCommands();
+	}
+
+	CapComp->CaptureScene();
+	FlushRenderingCommands();
+
+	bHasLastOffscreenCaptureState = true;
+	LastOffscreenCaptureLoc = CamView.Location;
+	LastOffscreenCaptureRot = CamView.Rotation;
+	bLastOffscreenLumenGi = bLumenGiAllowed;
+	bLastOffscreenLumenRefl = bLumenReflAllowed;
+	LastOffscreenTickInDay = CurTickInDay;
+	LastOffscreenWeather = CurWeather;
+
+	FTextureRenderTargetResource* SceneRes = SceneRT->GameThread_GetRenderTargetResource();
+	const bool bOk = SceneRes && SceneRes->ReadPixels(OutBitmap) && OutBitmap.Num() == TargetW * TargetH;
+	if (!bOk)
+	{
+		return false;
+	}
+	for (FColor& Px : OutBitmap)
+	{
+		Px.A = 255;
+	}
+	return true;
+}
 
 bool UMurimPlaytestHookSubsystem::CaptureSceneAndUiOffscreenToPng(const FString& OutPath, int32 TargetW, int32 TargetH)
 {
