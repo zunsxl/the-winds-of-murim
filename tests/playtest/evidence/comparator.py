@@ -185,7 +185,8 @@ def validate_comparator_bundle(
     errors: List[str] = []
     if not isinstance(manifest_data, dict):
         return ["INVALID COMPARATOR MANIFEST: expected JSON object"]
-    if manifest_data.get("schemaVersion") != 1:
+    schema_ver = manifest_data.get("schemaVersion")
+    if isinstance(schema_ver, bool) or schema_ver != 1:
         errors.append("INVALID COMPARATOR MANIFEST schemaVersion (expected 1)")
 
     release = manifest_data.get("sourceRelease")
@@ -257,13 +258,19 @@ def validate_comparator_bundle(
 
         if require_files_on_disk:
             mkv_name = str(entry.get("mkvFile", ""))
-            mkv_path = bundle_dir / mkv_name if mkv_name else Path()
-            if not mkv_name or not mkv_path.is_file():
-                errors.append(f"COMPARATOR {key}: missing MKV file {mkv_name!r}")
+            bundle_root = bundle_dir.resolve()
+            if not mkv_name or Path(mkv_name).is_absolute() or ".." in Path(mkv_name).parts:
+                errors.append(f"COMPARATOR {key}: invalid or escaping MKV file path {mkv_name!r}")
             else:
-                expected_sha = str(entry.get("mkvSha256", ""))
-                if len(expected_sha) != 64 or sha256_file(mkv_path) != expected_sha:
-                    errors.append(f"COMPARATOR {key}: MKV SHA256 mismatch")
+                mkv_path = (bundle_root / mkv_name).resolve()
+                if not mkv_path.is_relative_to(bundle_root):
+                    errors.append(f"COMPARATOR {key}: MKV file path escapes bundle_dir {mkv_name!r}")
+                elif not mkv_path.is_file():
+                    errors.append(f"COMPARATOR {key}: missing MKV file {mkv_name!r}")
+                else:
+                    expected_sha = str(entry.get("mkvSha256", ""))
+                    if len(expected_sha) != 64 or sha256_file(mkv_path) != expected_sha:
+                        errors.append(f"COMPARATOR {key}: MKV SHA256 mismatch")
 
     return errors
 

@@ -27,6 +27,7 @@
 #include "HAL/FileManager.h"
 #include "HAL/PlatformTime.h"
 #include "ImageUtils.h"
+#include "Kismet/KismetRenderingLibrary.h"
 #include "Materials/MaterialInterface.h"
 #include "Misc/CommandLine.h"
 #include "Misc/CoreDelegates.h"
@@ -342,6 +343,16 @@ void UMurimPlaytestHookSubsystem::Deinitialize()
 	bContinuousRecordingActive = false;
 	ContinuousRecordedFrames.Reset();
 	RecordedCoverageEntries.Reset();
+	if (IsValid(CachedOffscreenSceneRT))
+	{
+		CachedOffscreenSceneRT->ReleaseResource();
+	}
+	CachedOffscreenSceneRT = nullptr;
+	if (IsValid(CachedOffscreenUiRT))
+	{
+		CachedOffscreenUiRT->ReleaseResource();
+	}
+	CachedOffscreenUiRT = nullptr;
 #endif
 	Super::Deinitialize();
 }
@@ -717,7 +728,9 @@ bool ParseStepObject(const FJsonObject& Obj, FMurimPlaytestStep& OutStep)
 			if ((*WaypointsArr)[Idx].IsValid() && (*WaypointsArr)[Idx]->TryGetArray(Pt) && Pt && Pt->Num() == 3)
 			{
 				double Px = 0.0, Py = 0.0, Pz = 0.0;
-				if ((*Pt)[0]->TryGetNumber(Px) && (*Pt)[1]->TryGetNumber(Py) && (*Pt)[2]->TryGetNumber(Pz))
+				if ((*Pt)[0].IsValid() && (*Pt)[1].IsValid() && (*Pt)[2].IsValid()
+				    && (*Pt)[0]->TryGetNumber(Px) && (*Pt)[1]->TryGetNumber(Py) && (*Pt)[2]->TryGetNumber(Pz)
+				    && FMath::IsFinite(Px) && FMath::IsFinite(Py) && FMath::IsFinite(Pz))
 				{
 					OutStep.WaypointsCm.Add(FVector(Px, Py, Pz));
 				}
@@ -2055,21 +2068,18 @@ FString FormatPt15PerfCsv(const UMurimPlaytestHookSubsystem::FMurimPerfSummary& 
 	    Perf.TotalReportedAssetResidencyMiB);
 }
 bool RenderUserWidgetToBitmap(
-    UUserWidget* Widget, int32 TargetW, int32 TargetH, const FLinearColor& ClearCol, TArray<FColor>& OutBitmap)
+    UWorld* World, UTextureRenderTarget2D* RT, UUserWidget* Widget, int32 TargetW, int32 TargetH,
+    const FLinearColor& ClearCol, TArray<FColor>& OutBitmap)
 {
-	if (!Widget || TargetW <= 0 || TargetH <= 0)
+	if (!World || !RT || !Widget || TargetW <= 0 || TargetH <= 0)
 	{
 		return false;
 	}
-	UTextureRenderTarget2D* RT = NewObject<UTextureRenderTarget2D>(GetTransientPackage());
-	RT->RenderTargetFormat = RTF_RGBA8;
-	RT->ClearColor = ClearCol;
-	RT->InitAutoFormat(TargetW, TargetH);
-	RT->UpdateResourceImmediate(true);
+	UKismetRenderingLibrary::ClearRenderTarget2D(World, RT, ClearCol);
 
 	TSharedRef<SWidget> SlateRoot = Widget->TakeWidget();
 	SlateRoot->SlatePrepass(1.0f);
-	FWidgetRenderer Renderer(true, true);
+	FWidgetRenderer Renderer(true, false);
 	Renderer.DrawWidget(RT, SlateRoot, 1.0f, FVector2D(TargetW, TargetH), 0.0f);
 	FlushRenderingCommands();
 
@@ -2103,13 +2113,13 @@ void BlendUiLayerOntoScene(TArray<FColor>& ScenePixels, const TArray<FColor>& Ui
 }
 
 void CompositeModalCursorOffscreen(
-    UWorld* World, const AMurimGameMode* GM, const FPlaytestExtraState& Extra,
+    UWorld* World, UTextureRenderTarget2D* CursorRT, const AMurimGameMode* GM, const FPlaytestExtraState& Extra,
     const FIntPoint& TargetSize, TArray<FColor>& InOutBitmap)
 {
 	const int32 TargetW = TargetSize.X;
 	const int32 TargetH = TargetSize.Y;
 	UMurimUISubsystem* UI = World ? World->GetSubsystem<UMurimUISubsystem>() : nullptr;
-	if (!UI || !GM || GM->GetSessionState() == EMurimGameSessionState::LiveCity)
+	if (!UI || !CursorRT || !GM || GM->GetSessionState() == EMurimGameSessionState::LiveCity)
 	{
 		return;
 	}
@@ -2127,11 +2137,7 @@ void CompositeModalCursorOffscreen(
 	TempCursor->SetCursorState(EMurimCursorVisualState::Default);
 
 	const FVector2D CursorPos = ComputeModalCursorPreviewPosition(GM->GetSessionState(), TargetW, TargetH);
-	UTextureRenderTarget2D* CursorRT = NewObject<UTextureRenderTarget2D>(GetTransientPackage());
-	CursorRT->RenderTargetFormat = RTF_RGBA8;
-	CursorRT->ClearColor = FLinearColor(0.0f, 0.0f, 0.0f, 0.0f);
-	CursorRT->InitAutoFormat(TargetW, TargetH);
-	CursorRT->UpdateResourceImmediate(true);
+	UKismetRenderingLibrary::ClearRenderTarget2D(World, CursorRT, FLinearColor(0.0f, 0.0f, 0.0f, 0.0f));
 
 	TSharedRef<SWidget> CursorOverlay =
 	    SNew(SOverlay)
@@ -2143,7 +2149,7 @@ void CompositeModalCursorOffscreen(
 		    TempCursor->TakeWidget()
 	    ];
 	CursorOverlay->SlatePrepass(1.0f);
-	FWidgetRenderer Renderer(true, true);
+	FWidgetRenderer Renderer(true, false);
 	Renderer.DrawWidget(CursorRT, CursorOverlay, 1.0f, FVector2D(TargetW, TargetH), 0.0f);
 	FlushRenderingCommands();
 
@@ -2174,9 +2180,10 @@ void UMurimPlaytestHookSubsystem::TryCaptureCompanionPassTimeState(const FString
 	PassTime->RefreshFromTimeWeather();
 	const FString PassPath = FPaths::Combine(
 	    FPaths::GetPath(OutPath), FString::Printf(TEXT("_PT-13-st-pass-%s.png"), *StateSuffix));
+	UTextureRenderTarget2D* UiRT = EnsureCachedOffscreenUiRT(ExpectedCaptureWidth, ExpectedCaptureHeight);
 	TArray<FColor> PassBitmap;
 	if (!RenderUserWidgetToBitmap(
-	        PassTime, ExpectedCaptureWidth, ExpectedCaptureHeight,
+	        World, UiRT, PassTime, ExpectedCaptureWidth, ExpectedCaptureHeight,
 	        FLinearColor(0.06f, 0.055f, 0.05f, 1.0f), PassBitmap))
 	{
 		return;
@@ -2967,6 +2974,56 @@ void UMurimPlaytestHookSubsystem::EndPerfWindow()
 	ActivePerfWindowName.Reset();
 }
 
+UTextureRenderTarget2D* UMurimPlaytestHookSubsystem::EnsureCachedOffscreenSceneRT(int32 TargetW, int32 TargetH)
+{
+	if (TargetW <= 0 || TargetH <= 0)
+	{
+		return nullptr;
+	}
+	if (!IsValid(CachedOffscreenSceneRT)
+	    || CachedOffscreenSceneRT->SizeX != TargetW
+	    || CachedOffscreenSceneRT->SizeY != TargetH)
+	{
+		if (IsValid(CachedOffscreenSceneRT))
+		{
+			CachedOffscreenSceneRT->ReleaseResource();
+			CachedOffscreenSceneRT = nullptr;
+		}
+		UTextureRenderTarget2D* SceneRT = NewObject<UTextureRenderTarget2D>(this);
+		SceneRT->RenderTargetFormat = RTF_RGBA8;
+		SceneRT->ClearColor = FLinearColor::Black;
+		SceneRT->InitAutoFormat(TargetW, TargetH);
+		SceneRT->UpdateResourceImmediate(true);
+		CachedOffscreenSceneRT = SceneRT;
+	}
+	return CachedOffscreenSceneRT.Get();
+}
+
+UTextureRenderTarget2D* UMurimPlaytestHookSubsystem::EnsureCachedOffscreenUiRT(int32 TargetW, int32 TargetH)
+{
+	if (TargetW <= 0 || TargetH <= 0)
+	{
+		return nullptr;
+	}
+	if (!IsValid(CachedOffscreenUiRT)
+	    || CachedOffscreenUiRT->SizeX != TargetW
+	    || CachedOffscreenUiRT->SizeY != TargetH)
+	{
+		if (IsValid(CachedOffscreenUiRT))
+		{
+			CachedOffscreenUiRT->ReleaseResource();
+			CachedOffscreenUiRT = nullptr;
+		}
+		UTextureRenderTarget2D* UiRT = NewObject<UTextureRenderTarget2D>(this);
+		UiRT->RenderTargetFormat = RTF_RGBA8;
+		UiRT->ClearColor = FLinearColor(0.0f, 0.0f, 0.0f, 0.0f);
+		UiRT->InitAutoFormat(TargetW, TargetH);
+		UiRT->UpdateResourceImmediate(true);
+		CachedOffscreenUiRT = UiRT;
+	}
+	return CachedOffscreenUiRT.Get();
+}
+
 bool UMurimPlaytestHookSubsystem::CaptureUiWidgetOffscreenToPng(const FString& OutPath, int32 TargetW, int32 TargetH)
 {
 	if (TargetW <= 0 || TargetH <= 0 || OutPath.IsEmpty())
@@ -2981,8 +3038,9 @@ bool UMurimPlaytestHookSubsystem::CaptureUiWidgetOffscreenToPng(const FString& O
 		return false;
 	}
 
+	UTextureRenderTarget2D* UiRT = EnsureCachedOffscreenUiRT(TargetW, TargetH);
 	TArray<FColor> Bitmap;
-	if (!RenderUserWidgetToBitmap(Modal, TargetW, TargetH, FLinearColor(0.06f, 0.055f, 0.05f, 1.0f), Bitmap))
+	if (!RenderUserWidgetToBitmap(World, UiRT, Modal, TargetW, TargetH, FLinearColor(0.06f, 0.055f, 0.05f, 1.0f), Bitmap))
 	{
 		return false;
 	}
@@ -2990,7 +3048,7 @@ bool UMurimPlaytestHookSubsystem::CaptureUiWidgetOffscreenToPng(const FString& O
 	{
 		Px.A = 255;
 	}
-	CompositeModalCursorOffscreen(World, ResolveGameMode(), GetExtraState(this), FIntPoint(TargetW, TargetH), Bitmap);
+	CompositeModalCursorOffscreen(World, UiRT, ResolveGameMode(), GetExtraState(this), FIntPoint(TargetW, TargetH), Bitmap);
 
 	const FString OutDir = FPaths::GetPath(OutPath);
 	if (!OutDir.IsEmpty())
@@ -3009,13 +3067,13 @@ bool UMurimPlaytestHookSubsystem::CaptureUiWidgetOffscreenToPng(const FString& O
 namespace
 {
 bool RenderSceneViewOffscreen(
-    UWorld* World, const FMinimalViewInfo& CamView, int32 TargetW, int32 TargetH, TArray<FColor>& OutBitmap)
+    UWorld* World, UTextureRenderTarget2D* SceneRT, const FMinimalViewInfo& CamView, int32 TargetW, int32 TargetH,
+    TArray<FColor>& OutBitmap)
 {
-	UTextureRenderTarget2D* SceneRT = NewObject<UTextureRenderTarget2D>(GetTransientPackage());
-	SceneRT->RenderTargetFormat = RTF_RGBA8;
-	SceneRT->ClearColor = FLinearColor::Black;
-	SceneRT->InitAutoFormat(TargetW, TargetH);
-	SceneRT->UpdateResourceImmediate(true);
+	if (!World || !SceneRT)
+	{
+		return false;
+	}
 
 	AActor* CaptureActor = World->SpawnActor<AActor>(AActor::StaticClass(), CamView.Location, CamView.Rotation);
 	if (!CaptureActor)
@@ -3035,6 +3093,7 @@ bool RenderSceneViewOffscreen(
 
 	FTextureRenderTargetResource* SceneRes = SceneRT->GameThread_GetRenderTargetResource();
 	const bool bOk = SceneRes && SceneRes->ReadPixels(OutBitmap) && OutBitmap.Num() == TargetW * TargetH;
+	CapComp->TextureTarget = nullptr;
 	CaptureActor->Destroy();
 	if (!bOk)
 	{
@@ -3047,10 +3106,11 @@ bool RenderSceneViewOffscreen(
 	return true;
 }
 
-void CompositeVisibleUiWidgets(UWorld* World, int32 TargetW, int32 TargetH, TArray<FColor>& InOutSceneBitmap)
+void CompositeVisibleUiWidgets(
+    UWorld* World, UTextureRenderTarget2D* UiRT, int32 TargetW, int32 TargetH, TArray<FColor>& InOutSceneBitmap)
 {
 	UMurimUISubsystem* UI = World ? World->GetSubsystem<UMurimUISubsystem>() : nullptr;
-	if (!UI)
+	if (!UI || !UiRT)
 	{
 		return;
 	}
@@ -3069,15 +3129,11 @@ void CompositeVisibleUiWidgets(UWorld* World, int32 TargetW, int32 TargetH, TArr
 		{
 			continue;
 		}
-		UTextureRenderTarget2D* UiRT = NewObject<UTextureRenderTarget2D>(GetTransientPackage());
-		UiRT->RenderTargetFormat = RTF_RGBA8;
-		UiRT->ClearColor = FLinearColor(0.0f, 0.0f, 0.0f, 0.0f);
-		UiRT->InitAutoFormat(TargetW, TargetH);
-		UiRT->UpdateResourceImmediate(true);
+		UKismetRenderingLibrary::ClearRenderTarget2D(World, UiRT, FLinearColor(0.0f, 0.0f, 0.0f, 0.0f));
 
 		TSharedRef<SWidget> SlateRoot = Widget->TakeWidget();
 		SlateRoot->SlatePrepass(1.0f);
-		FWidgetRenderer Renderer(true, true);
+		FWidgetRenderer Renderer(true, false);
 		Renderer.DrawWidget(UiRT, SlateRoot, 1.0f, FVector2D(TargetW, TargetH), 0.0f);
 		FlushRenderingCommands();
 
@@ -3182,13 +3238,15 @@ bool UMurimPlaytestHookSubsystem::CaptureSceneAndUiOffscreenToPng(const FString&
 	PC->PlayerCameraManager->GetCameraViewPoint(CamView.Location, CamView.Rotation);
 	CamView.FOV = PC->PlayerCameraManager->GetFOVAngle();
 
+	UTextureRenderTarget2D* SceneRT = EnsureCachedOffscreenSceneRT(TargetW, TargetH);
+	UTextureRenderTarget2D* UiRT = EnsureCachedOffscreenUiRT(TargetW, TargetH);
 	TArray<FColor> SceneBitmap;
-	if (!RenderSceneViewOffscreen(World, CamView, TargetW, TargetH, SceneBitmap))
+	if (!RenderSceneViewOffscreen(World, SceneRT, CamView, TargetW, TargetH, SceneBitmap))
 	{
 		return false;
 	}
-	CompositeVisibleUiWidgets(World, TargetW, TargetH, SceneBitmap);
-	CompositeModalCursorOffscreen(World, ResolveGameMode(), GetExtraState(this), FIntPoint(TargetW, TargetH), SceneBitmap);
+	CompositeVisibleUiWidgets(World, UiRT, TargetW, TargetH, SceneBitmap);
+	CompositeModalCursorOffscreen(World, UiRT, ResolveGameMode(), GetExtraState(this), FIntPoint(TargetW, TargetH), SceneBitmap);
 	if (!SaveRgbaBitmapAsPng(OutPath, TargetW, TargetH, SceneBitmap))
 	{
 		return false;

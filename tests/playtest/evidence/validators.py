@@ -395,13 +395,33 @@ def validate_subtle_source_motion(source_metrics: Dict[str, object]) -> List[str
     errors: List[str] = []
     sid = str(source_metrics.get("sourceId", "unknown"))
 
-    act_disp = float(source_metrics.get("activeDisplacementPx", 0.0))
-    act_rmse = float(source_metrics.get("activeRoiRmse", 0.0))
-    res_disp = float(source_metrics.get("resumedDisplacementPx", 0.0))
-    res_rmse = float(source_metrics.get("resumedRoiRmse", 0.0))
-    pau_disp = float(source_metrics.get("pausedDisplacementPx", 999.0))
-    pau_rmse = float(source_metrics.get("pausedRoiRmse", 999.0))
+    def _finite_metric(key: str, default: float) -> Optional[float]:
+        raw = source_metrics.get(key, default)
+        if isinstance(raw, bool) or not isinstance(raw, (int, float)):
+            errors.append(f"SOURCE {sid}: non-numeric {key}={raw!r}")
+            return None
+        val = float(raw)
+        if not math.isfinite(val):
+            errors.append(f"SOURCE {sid}: non-finite {key}={raw!r}")
+            return None
+        return val
+
+    act_disp = _finite_metric("activeDisplacementPx", 0.0)
+    act_rmse = _finite_metric("activeRoiRmse", 0.0)
+    res_disp = _finite_metric("resumedDisplacementPx", 0.0)
+    res_rmse = _finite_metric("resumedRoiRmse", 0.0)
+    pau_disp = _finite_metric("pausedDisplacementPx", 999.0)
+    pau_rmse = _finite_metric("pausedRoiRmse", 999.0)
     sim_frozen = source_metrics.get("simulationFrozenDuringPause")
+
+    if None in (act_disp, act_rmse, res_disp, res_rmse, pau_disp, pau_rmse):
+        if sim_frozen is not True:
+            errors.append(f"SOURCE {sid}: simulationFrozenDuringPause is not true")
+        return errors
+
+    assert act_disp is not None and act_rmse is not None
+    assert res_disp is not None and res_rmse is not None
+    assert pau_disp is not None and pau_rmse is not None
 
     if act_disp < SUBTLE_SOURCE_MIN_DISPLACEMENT_PX and act_rmse < PT18_ACTIVE_MIN_RMSE:
         errors.append(
@@ -761,8 +781,13 @@ def _load_calibrated_catalog_ids(data_dir: Path, routes_dir: Path) -> Dict[str, 
             except (OSError, json.JSONDecodeError):
                 continue
             for row in payload.get("rows", []):
-                if isinstance(row, dict) and isinstance(row.get("id"), str) and row["id"].strip():
-                    catalog[bucket].add(row["id"].strip())
+                if not isinstance(row, dict):
+                    continue
+                raw_id = row.get("id")
+                if not isinstance(raw_id, str) or not raw_id.strip():
+                    raw_id = row.get("doorId")
+                if isinstance(raw_id, str) and raw_id.strip():
+                    catalog[bucket].add(raw_id.strip())
 
     motion_path = routes_dir / "motion_trials.json"
     if motion_path.is_file():
