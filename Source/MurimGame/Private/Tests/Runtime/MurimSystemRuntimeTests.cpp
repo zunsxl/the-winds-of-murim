@@ -3,6 +3,7 @@
 #include "Components/BoxComponent.h"
 #include "Components/DirectionalLightComponent.h"
 #include "Components/ExponentialHeightFogComponent.h"
+#include "Components/InstancedStaticMeshComponent.h"
 #include "Components/LightComponent.h"
 #include "Components/LocalFogVolumeComponent.h"
 #include "Components/PointLightComponent.h"
@@ -817,7 +818,27 @@ bool FMurimEightVfxAndConfigCompatT13Test::RunTest(const FString& Parameters)
 				int32 MaxParticles = 128;
 				UNiagaraSystem* ReturnValue = nullptr;
 			};
-			const TCHAR* OutdoorKinds[3] = {TEXT("RainWithRipples"), TEXT("Snow"), TEXT("WindGustStreaks")};
+			const TCHAR* OutdoorKinds[5] = {
+				TEXT("RainWithRipples"), TEXT("Snow"), TEXT("AutumnLeaves2x2SubUV"),
+				TEXT("BlossomPetals2x2SubUV"), TEXT("WindGustStreaks")
+			};
+			// Build a 1-box shelter grid covering [-10000..10000] x [-10000..10000] x [-5000..5000] for covered control.
+			FMurimShelterGrid TestGrid;
+			TArray<FMurimCoverBox> CoverBoxes;
+			FMurimCoverBox BigRoof;
+			BigRoof.MinXCm = -10000.0;
+			BigRoof.MaxXCm = 10000.0;
+			BigRoof.MinYCm = -10000.0;
+			BigRoof.MaxYCm = 10000.0;
+			BigRoof.FloorZCm = -5000.0;
+			BigRoof.RoofZCm = 5000.0;
+			CoverBoxes.Add(BigRoof);
+			FString GridBuildErr;
+			TestGrid.Build(CoverBoxes, GridBuildErr);
+			TArray<FVector4f> CoverFloat4;
+			CoverFloat4.Add(FVector4f(-10000.0f, -10000.0f, 10000.0f, 10000.0f));
+			CoverFloat4.Add(FVector4f(-5000.0f, 5000.0f, 0.0f, 0.0f));
+
 			for (const TCHAR* Kind : OutdoorKinds)
 			{
 				FBuildOutdoorParams Params;
@@ -886,6 +907,60 @@ bool FMurimEightVfxAndConfigCompatT13Test::RunTest(const FString& Parameters)
 						                         Kind, *Handle.GetName().ToString()),
 						         HasShelterDIs(UpdateScript));
 					}
+				}
+
+				if (FApp::CanEverRender())
+				{
+					auto CountLiveParticles = [&](bool bCovered) -> int32
+					{
+						AActor* ProbeHost = World->SpawnActor<AActor>(FVector::ZeroVector, FRotator::ZeroRotator);
+						USceneComponent* ProbeRoot = NewObject<USceneComponent>(ProbeHost);
+						ProbeRoot->RegisterComponent();
+						ProbeHost->SetRootComponent(ProbeRoot);
+						UNiagaraComponent* ProbeComp = NewObject<UNiagaraComponent>(ProbeHost);
+						ProbeComp->SetupAttachment(ProbeRoot);
+						ProbeComp->SetAsset(BuiltSys);
+						ProbeComp->SetForceSolo(true);
+						ProbeComp->SetAutoDestroy(false);
+						ProbeComp->RegisterComponent();
+						ProbeComp->SetVariableFloat(MurimNiagaraParams::SpawnRateScale, 2.0f);
+						ProbeComp->SetVariableFloat(MurimNiagaraParams::SimulationSpeed, 1.0f);
+						ProbeComp->SetVariableVec3(MurimNiagaraParams::WindVector, FVector(1.0, 0.25, 0.0));
+						if (bCovered && TestGrid.IsValidCompleteGrid())
+						{
+							UNiagaraDataInterfaceArrayFunctionLibrary::SetNiagaraArrayVector4(
+								ProbeComp, MurimNiagaraParams::ShelterRoofBoxes, MakeArrayView(CoverFloat4));
+							UNiagaraDataInterfaceArrayFunctionLibrary::SetNiagaraArrayInt32(
+								ProbeComp, MurimNiagaraParams::ShelterCells, TestGrid.GetCells());
+							UNiagaraDataInterfaceArrayFunctionLibrary::SetNiagaraArrayInt32(
+								ProbeComp, MurimNiagaraParams::ShelterIndices, TestGrid.GetIndices());
+						}
+						ProbeComp->Activate(true);
+						ProbeComp->AdvanceSimulation(30, 0.05f);
+						int32 TotalLive = 0;
+						if (FNiagaraSystemInstanceControllerPtr Ctrl = ProbeComp->GetSystemInstanceController())
+						{
+							if (FNiagaraSystemInstance* Inst = Ctrl->GetSystemInstance_Unsafe())
+							{
+								for (const FNiagaraEmitterInstanceRef& Em : Inst->GetEmitters())
+								{
+									if (const FNiagaraDataBuffer* Buf = Em->GetParticleData().GetCurrentData())
+									{
+										TotalLive += static_cast<int32>(Buf->GetNumInstances());
+									}
+								}
+							}
+						}
+						ProbeHost->Destroy();
+						return TotalLive;
+					};
+
+					const int32 ExposedLive = CountLiveParticles(/*bCovered=*/false);
+					const int32 CoveredLive = CountLiveParticles(/*bCovered=*/true);
+					TestTrue(FString::Printf(TEXT("T-ENG-13 Real-RHI %s exposed spawns live particles (%d > 0)"), Kind, ExposedLive),
+					         ExposedLive > 0);
+					TestEqual(FString::Printf(TEXT("T-ENG-13 Real-RHI %s covered by shelter kills particles"), Kind),
+					          CoveredLive, 0);
 				}
 			}
 		}
@@ -1011,6 +1086,54 @@ bool FMurimEightVfxAndConfigCompatT13Test::RunTest(const FString& Parameters)
 		TestTrue(FString::Printf(TEXT("T-ENG-13 Comp[%d] CustomTimeDilation > 0 after Unpause"), Idx),
 		         AllComps[Idx]->GetCustomTimeDilation() > 0.0f);
 	}
+
+	// 6. Verify cached NS_SJ_* local source driving (wet/dry/winter conditions + pause/resume without actor search in Tick).
+	UNiagaraComponent* SJCookingComp = SpawnTaggedVfxActor(World, FName(TEXT("SJ_Cooking")), FVector::ZeroVector, TEXT("T13_SJ_Cooking"), nullptr);
+	UNiagaraComponent* SJDripComp = SpawnTaggedVfxActor(World, FName(TEXT("SJ_Drip")), FVector::ZeroVector, TEXT("T13_SJ_Drip"), nullptr);
+	UNiagaraComponent* SJDrainComp = SpawnTaggedVfxActor(World, FName(TEXT("SJ_Drain")), FVector::ZeroVector, TEXT("T13_SJ_Drain"), nullptr);
+	UNiagaraComponent* SJSplashComp = SpawnTaggedVfxActor(World, FName(TEXT("SJ_Splash")), FVector::ZeroVector, TEXT("T13_SJ_Splash"), nullptr);
+	UNiagaraComponent* SJFloatersComp = SpawnTaggedVfxActor(World, FName(TEXT("SJ_Floaters")), FVector::ZeroVector, TEXT("T13_SJ_Floaters"), nullptr);
+	TW->ResolveWorldBindings();
+	TestEqual(TEXT("T-ENG-13 Cached 5 tagged SJ_* local VFX components"), TW->GetBoundLocalVfxCount(), 5);
+
+	TW->ForceClockState(1, EMurimSeason::Summer, 2, 21600);
+	TW->ForceWeather(EMurimWeatherState::Rain, true);
+	TW->Tick(0.05f);
+	TestTrue(TEXT("T-ENG-13 Summer Rain SJ_Drip SpawnRateScale > 0"),
+	         ReadVfxFloatParam(SJDripComp, MurimNiagaraParams::SpawnRateScale) > 0.0f);
+	TestTrue(TEXT("T-ENG-13 Summer Rain SJ_Drain SpawnRateScale > 0"),
+	         ReadVfxFloatParam(SJDrainComp, MurimNiagaraParams::SpawnRateScale) > 0.0f);
+	TestTrue(TEXT("T-ENG-13 Summer Rain SJ_Splash SpawnRateScale > 0"),
+	         ReadVfxFloatParam(SJSplashComp, MurimNiagaraParams::SpawnRateScale) > 0.0f);
+	TestTrue(TEXT("T-ENG-13 Summer Rain SJ_Cooking SpawnRateScale > 0"),
+	         ReadVfxFloatParam(SJCookingComp, MurimNiagaraParams::SpawnRateScale) > 0.0f);
+	TestTrue(TEXT("T-ENG-13 Summer Rain SJ_Floaters SpawnRateScale > 0"),
+	         ReadVfxFloatParam(SJFloatersComp, MurimNiagaraParams::SpawnRateScale) > 0.0f);
+
+	TW->ForceClockState(1, EMurimSeason::Winter, 3, 21600);
+	TW->ForceWeather(EMurimWeatherState::Snow, true);
+	TW->Tick(0.05f);
+	TestEqual(TEXT("T-ENG-13 Winter SJ_Drip SpawnRateScale == 0"),
+	          ReadVfxFloatParam(SJDripComp, MurimNiagaraParams::SpawnRateScale), 0.0f);
+	TestEqual(TEXT("T-ENG-13 Winter SJ_Drain SpawnRateScale == 0"),
+	          ReadVfxFloatParam(SJDrainComp, MurimNiagaraParams::SpawnRateScale), 0.0f);
+	TestEqual(TEXT("T-ENG-13 Winter SJ_Splash SpawnRateScale == 0"),
+	          ReadVfxFloatParam(SJSplashComp, MurimNiagaraParams::SpawnRateScale), 0.0f);
+	TestEqual(TEXT("T-ENG-13 Winter SJ_Floaters SpawnRateScale == 0"),
+	          ReadVfxFloatParam(SJFloatersComp, MurimNiagaraParams::SpawnRateScale), 0.0f);
+	TestTrue(TEXT("T-ENG-13 Winter SJ_Cooking stays active"),
+	         ReadVfxFloatParam(SJCookingComp, MurimNiagaraParams::SpawnRateScale) > 0.0f);
+
+	TW->SetPaused(true);
+	TW->Tick(0.05f);
+	TestEqual(TEXT("T-ENG-13 Pause freezes SJ_Cooking SimulationSpeed == 0"),
+	          ReadVfxFloatParam(SJCookingComp, MurimNiagaraParams::SimulationSpeed), 0.0f);
+	TestTrue(TEXT("T-ENG-13 Pause sets SJ_Cooking IsPaused == true"), SJCookingComp->IsPaused());
+	TW->SetPaused(false);
+	TW->Tick(0.05f);
+	TestEqual(TEXT("T-ENG-13 Unpause restores SJ_Cooking SimulationSpeed == 1"),
+	          ReadVfxFloatParam(SJCookingComp, MurimNiagaraParams::SimulationSpeed), 1.0f);
+	TestFalse(TEXT("T-ENG-13 Unpause restores SJ_Cooking IsPaused == false"), SJCookingComp->IsPaused());
 #endif
 	return true;
 }
@@ -1980,6 +2103,8 @@ bool FMurimVfxBuilderSJRecipesT16Test::RunTest(const FString& Parameters)
 		TEXT("SJ_Floaters"), TEXT("SJ_Chimney"), TEXT("SJ_Cooking"), TEXT("SJ_Incense"),
 		TEXT("SJ_Dust"), TEXT("SJ_Drip"), TEXT("SJ_Drain"), TEXT("SJ_Splash")
 	};
+	FMurimScopedTestWorld LiveWorldScope;
+	UWorld* LiveWorld = LiveWorldScope.World;
 	TSet<FName> DistinctEmitterNames;
 	for (const TCHAR* Kind : SJKinds)
 	{
@@ -2017,6 +2142,36 @@ bool FMurimVfxBuilderSJRecipesT16Test::RunTest(const FString& Parameters)
 					         EData->UpdateScriptProps.Script &&
 					         EData->SpawnScriptProps.Script->GetLastCompileStatus() != ENiagaraScriptCompileStatus::NCS_Error &&
 					         EData->UpdateScriptProps.Script->GetLastCompileStatus() != ENiagaraScriptCompileStatus::NCS_Error);
+				}
+			}
+			if (FApp::CanEverRender() && LiveWorld)
+			{
+				UNiagaraComponent* Comp = SpawnSoloNiagaraT16(LiveWorld, Params.ReturnValue, 1.0f, 25);
+				const FNiagaraDataSet* DataSet = FindEmitterDataSetT16(Comp, TEXT(""));
+				const FNiagaraDataBuffer* Buf = DataSet ? DataSet->GetCurrentData() : nullptr;
+				const int32 LiveCount = Buf ? static_cast<int32>(Buf->GetNumInstances()) : 0;
+				TestTrue(FString::Printf(TEXT("T-ENG-16 Real-RHI %s spawns live particles (%d > 0)"), Kind, LiveCount),
+				         LiveCount > 0);
+				if (FString(Kind).Equals(TEXT("SJ_Cooking")))
+				{
+					// Containment kills particles outside SourceCenter +- SourceExtent.
+					Comp->SetVariableVec3(MurimNiagaraParams::SourceCenter, FVector(50000.0, 0.0, 0.0));
+					Comp->SetVariableVec3(MurimNiagaraParams::SourceExtent, FVector(100.0, 100.0, 100.0));
+					Comp->AdvanceSimulation(10, 0.05f);
+					const FNiagaraDataBuffer* OutBuf = DataSet ? DataSet->GetCurrentData() : nullptr;
+					const int32 OutCount = OutBuf ? static_cast<int32>(OutBuf->GetNumInstances()) : 0;
+					TestEqual(TEXT("T-ENG-16 Real-RHI SJ_Cooking kills particles outside SourceCenter+-SourceExtent"),
+					          OutCount, 0);
+
+					// Inside containment restores live particles, and SimulationSpeed == 0 freezes velocity.
+					Comp->SetVariableVec3(MurimNiagaraParams::SourceCenter, FVector::ZeroVector);
+					Comp->SetVariableVec3(MurimNiagaraParams::SourceExtent, FVector(600.0, 600.0, 600.0));
+					Comp->SetVariableFloat(MurimNiagaraParams::SimulationSpeed, 1.0f);
+					Comp->AdvanceSimulation(20, 0.05f);
+					const FNiagaraDataBuffer* InBuf = DataSet ? DataSet->GetCurrentData() : nullptr;
+					const int32 InCount = InBuf ? static_cast<int32>(InBuf->GetNumInstances()) : 0;
+					TestTrue(FString::Printf(TEXT("T-ENG-16 Real-RHI SJ_Cooking stays alive inside containment (%d > 0)"), InCount),
+					         InCount > 0);
 				}
 			}
 		}
@@ -2065,10 +2220,44 @@ bool FMurimBerthFixtureT28Test::RunTest(const FString& Parameters)
 	TW->RegisterBerthActor(Berth);
 	TestEqual(TEXT("T-ENG-28 Berth registered cleanly"), TW->GetRegisteredBerthCount(), 1);
 
-	// Moving visuals must be NoCollision; stationary envelope on root must be BlockAll.
+	// Moving visuals (HullMesh, MooringLineA/B, WaterDisturbanceCollar) must be NoCollision;
+	// stationary envelope on root must be the SOLE BlockAll collider.
 	TestEqual(TEXT("T-ENG-28 Moving HullMesh is NoCollision"),
 	          static_cast<uint8>(Berth->GetHullMeshComponent()->GetCollisionEnabled()),
 	          static_cast<uint8>(ECollisionEnabled::NoCollision));
+	TestNotNull(TEXT("T-ENG-28 Visible MooringLineAMesh present"), Berth->GetMooringLineAMesh());
+	TestNotNull(TEXT("T-ENG-28 Visible MooringLineBMesh present"), Berth->GetMooringLineBMesh());
+	TestNotNull(TEXT("T-ENG-28 Visible WaterDisturbanceCollar present"), Berth->GetWaterDisturbanceCollar());
+	if (Berth->GetMooringLineAMesh())
+	{
+		TestEqual(TEXT("T-ENG-28 MooringLineAMesh is NoCollision"),
+		          static_cast<uint8>(Berth->GetMooringLineAMesh()->GetCollisionEnabled()),
+		          static_cast<uint8>(ECollisionEnabled::NoCollision));
+	}
+	if (Berth->GetMooringLineBMesh())
+	{
+		TestEqual(TEXT("T-ENG-28 MooringLineBMesh is NoCollision"),
+		          static_cast<uint8>(Berth->GetMooringLineBMesh()->GetCollisionEnabled()),
+		          static_cast<uint8>(ECollisionEnabled::NoCollision));
+	}
+	if (Berth->GetWaterDisturbanceCollar())
+	{
+		TestEqual(TEXT("T-ENG-28 WaterDisturbanceCollar is NoCollision"),
+		          static_cast<uint8>(Berth->GetWaterDisturbanceCollar()->GetCollisionEnabled()),
+		          static_cast<uint8>(ECollisionEnabled::NoCollision));
+	}
+	int32 CollidingPrimitiveCount = 0;
+	TInlineComponentArray<UPrimitiveComponent*> BerthPrims;
+	Berth->GetComponents(BerthPrims);
+	for (const UPrimitiveComponent* Prim : BerthPrims)
+	{
+		if (Prim && Prim->GetCollisionEnabled() != ECollisionEnabled::NoCollision)
+		{
+			++CollidingPrimitiveCount;
+		}
+	}
+	TestEqual(TEXT("T-ENG-28 StationaryEnvelopeCollision is the SOLE colliding primitive on berth"),
+	          CollidingPrimitiveCount, 1);
 	TestEqual(TEXT("T-ENG-28 Stationary envelope is QueryAndPhysics"),
 	          static_cast<uint8>(Berth->GetStationaryEnvelopeCollision()->GetCollisionEnabled()),
 	          static_cast<uint8>(ECollisionEnabled::QueryAndPhysics));
@@ -2102,6 +2291,25 @@ bool FMurimBerthFixtureT28Test::RunTest(const FString& Parameters)
 		         FVector::Dist(LineAEnd, ShoreA) <= 1.0);
 		TestTrue(TEXT("T-ENG-28 Mooring LineA midspan sag == -18 cm"),
 		         FVector::Dist(LineAMid, ExpectedMid) <= 1.0);
+
+		FVector RenderedAStart = FVector::ZeroVector;
+		FVector RenderedAEnd = FVector::ZeroVector;
+		FVector RenderedBStart = FVector::ZeroVector;
+		FVector RenderedBEnd = FVector::ZeroVector;
+		TestTrue(TEXT("T-ENG-28 Rendered MooringLineA geometry populated"),
+		         Berth->GetMooringLineRenderedEndpoints(false, RenderedAStart, RenderedAEnd));
+		TestTrue(TEXT("T-ENG-28 Rendered MooringLineB geometry populated"),
+		         Berth->GetMooringLineRenderedEndpoints(true, RenderedBStart, RenderedBEnd));
+		TestTrue(TEXT("T-ENG-28 Rendered MooringLineA tracks LineA socket <= 1 cm"),
+		         FVector::Dist(RenderedAStart, Berth->GetLineASocketWorldLocation()) <= 1.0);
+		TestTrue(TEXT("T-ENG-28 Rendered MooringLineA tracks ShoreAnchorA <= 1 cm"),
+		         FVector::Dist(RenderedAEnd, ShoreA) <= 1.0);
+		TestTrue(TEXT("T-ENG-28 Rendered MooringLineB tracks LineB socket <= 1 cm"),
+		         FVector::Dist(RenderedBStart, Berth->GetLineBSocketWorldLocation()) <= 1.0);
+		TestTrue(TEXT("T-ENG-28 Rendered MooringLineB tracks ShoreAnchorB <= 1 cm"),
+		         FVector::Dist(RenderedBEnd, ShoreB) <= 1.0);
+		TestTrue(TEXT("T-ENG-28 Water disturbance collar intensity in [0.25, 1.0]"),
+		         Berth->GetLastWaterDisturbanceIntensity() >= 0.25f && Berth->GetLastWaterDisturbanceIntensity() <= 1.0f);
 	}
 
 	// Verify catalog SM_Vessel_Junk_01 socket defaults (-448, 0, 166) / (448, 0, 166) / (0, 0, 166) <= 1 cm.
