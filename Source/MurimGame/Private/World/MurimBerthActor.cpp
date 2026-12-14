@@ -1,6 +1,7 @@
 #include "World/MurimBerthActor.h"
 
 #include "Components/BoxComponent.h"
+#include "Components/InstancedStaticMeshComponent.h"
 #include "Components/SceneComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Core/MurimConstants.h"
@@ -8,6 +9,7 @@
 #include "Engine/StaticMesh.h"
 #include "Engine/StaticMeshSocket.h"
 #include "Engine/World.h"
+#include "UObject/ConstructorHelpers.h"
 
 namespace
 {
@@ -15,6 +17,11 @@ namespace
 	const FName BerthLineBSocketName(TEXT("LineB"));
 	const FName BerthRigRootSocketName(TEXT("RigRoot"));
 	constexpr double BerthDefaultMaxHeaveCm = 15.0;
+	constexpr int32 MooringSegmentCount = 6;
+	constexpr double MooringRopeRadiusCm = 3.5;
+	constexpr double BasicCylinderHalfHeightCm = 50.0;
+	constexpr double BasicCylinderRadiusCm = 50.0;
+	constexpr double DefaultMooringMaxSagCm = 18.0;
 }
 
 AMurimBerthActor::AMurimBerthActor()
@@ -50,8 +57,44 @@ AMurimBerthActor::AMurimBerthActor()
 	LineBSocket = CreateDefaultSubobject<USceneComponent>(TEXT("LineB"));
 	LineBSocket->SetupAttachment(HullPivot);
 
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> BasicCylinderFinder(
+		TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
+	UStaticMesh* CylinderMesh = BasicCylinderFinder.Succeeded() ? BasicCylinderFinder.Object : nullptr;
+
+	auto InitNoCollisionLineMesh = [this, CylinderMesh](const TCHAR* Name) -> UInstancedStaticMeshComponent*
+	{
+		UInstancedStaticMeshComponent* Comp = CreateDefaultSubobject<UInstancedStaticMeshComponent>(Name);
+		Comp->SetupAttachment(BerthRoot);
+		Comp->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Comp->SetCollisionProfileName(UCollisionProfile::NoCollision_ProfileName);
+		Comp->SetGenerateOverlapEvents(false);
+		Comp->SetCanEverAffectNavigation(false);
+		Comp->SetCastShadow(false);
+		if (CylinderMesh)
+		{
+			Comp->SetStaticMesh(CylinderMesh);
+		}
+		return Comp;
+	};
+
+	MooringLineAMesh = InitNoCollisionLineMesh(TEXT("MooringLineAMesh"));
+	MooringLineBMesh = InitNoCollisionLineMesh(TEXT("MooringLineBMesh"));
+
+	WaterDisturbanceCollar = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("WaterDisturbanceCollar"));
+	WaterDisturbanceCollar->SetupAttachment(BerthRoot);
+	WaterDisturbanceCollar->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	WaterDisturbanceCollar->SetCollisionProfileName(UCollisionProfile::NoCollision_ProfileName);
+	WaterDisturbanceCollar->SetGenerateOverlapEvents(false);
+	WaterDisturbanceCollar->SetCanEverAffectNavigation(false);
+	WaterDisturbanceCollar->SetCastShadow(false);
+	if (CylinderMesh)
+	{
+		WaterDisturbanceCollar->SetStaticMesh(CylinderMesh);
+	}
+
 	SyncSocketsFromMeshOrOverrides();
 	RebuildStationaryEnvelope(BerthDefaultMaxHeaveCm);
+	UpdateWaterDisturbanceVisual(0.0);
 }
 
 void AMurimBerthActor::OnConstruction(const FTransform& Transform)
@@ -59,6 +102,9 @@ void AMurimBerthActor::OnConstruction(const FTransform& Transform)
 	Super::OnConstruction(Transform);
 	SyncSocketsFromMeshOrOverrides();
 	RebuildStationaryEnvelope(BerthDefaultMaxHeaveCm);
+	UpdateMooringLineVisual(MooringLineAMesh, false, nullptr);
+	UpdateMooringLineVisual(MooringLineBMesh, true, nullptr);
+	UpdateWaterDisturbanceVisual(LastPhaseSec);
 }
 
 void AMurimBerthActor::BeginPlay()
@@ -66,6 +112,9 @@ void AMurimBerthActor::BeginPlay()
 	Super::BeginPlay();
 	SyncSocketsFromMeshOrOverrides();
 	RebuildStationaryEnvelope(BerthDefaultMaxHeaveCm);
+	UpdateMooringLineVisual(MooringLineAMesh, false, nullptr);
+	UpdateMooringLineVisual(MooringLineBMesh, true, nullptr);
+	UpdateWaterDisturbanceVisual(LastPhaseSec);
 	if (UWorld* World = GetWorld())
 	{
 		if (UMurimTimeWeatherSubsystem* Sub = World->GetSubsystem<UMurimTimeWeatherSubsystem>())
@@ -106,6 +155,9 @@ void AMurimBerthActor::ConfigureBerth(
 
 	SyncSocketsFromMeshOrOverrides();
 	RebuildStationaryEnvelope(BerthDefaultMaxHeaveCm);
+	UpdateMooringLineVisual(MooringLineAMesh, false, nullptr);
+	UpdateMooringLineVisual(MooringLineBMesh, true, nullptr);
+	UpdateWaterDisturbanceVisual(LastPhaseSec);
 }
 
 void AMurimBerthActor::AssignHullMesh(UStaticMesh* InHullMesh)
@@ -227,8 +279,120 @@ void AMurimBerthActor::RebuildStationaryEnvelope(double MaxHeaveCm)
 	StationaryEnvelopeCollision->SetRelativeLocation(Center);
 }
 
+void AMurimBerthActor::EnsureMooringLineInstances(UInstancedStaticMeshComponent* LineMesh)
+{
+	if (!LineMesh)
+	{
+		return;
+	}
+	if (LineMesh->GetInstanceCount() == MooringSegmentCount)
+	{
+		return;
+	}
+	LineMesh->ClearInstances();
+	const FTransform ZeroXform(FQuat::Identity, FVector::ZeroVector, FVector(0.01, 0.01, 0.01));
+	for (int32 Seg = 0; Seg < MooringSegmentCount; ++Seg)
+	{
+		LineMesh->AddInstance(ZeroXform, /*bWorldSpace=*/false);
+	}
+}
+
+void AMurimBerthActor::UpdateMooringLineVisual(
+	UInstancedStaticMeshComponent* LineMesh,
+	bool bLineB,
+	const FMurimMotionModel* MotionModel)
+{
+	if (!LineMesh)
+	{
+		return;
+	}
+	const FVector Start = bLineB ? GetLineBSocketWorldLocation() : GetLineASocketWorldLocation();
+	const FVector End = bLineB ? ShoreAnchorBWorldCm : ShoreAnchorAWorldCm;
+	if (Start.Equals(End, 1.0) || End.IsNearlyZero(1e-3))
+	{
+		LineMesh->SetVisibility(false, false);
+		return;
+	}
+	EnsureMooringLineInstances(LineMesh);
+	LineMesh->SetVisibility(true, false);
+
+	auto EvalPoint = [&](double S) -> FVector
+	{
+		if (MotionModel)
+		{
+			return EvaluateMooringLinePoint(bLineB, S, *MotionModel);
+		}
+		FVector Pt = FMath::Lerp(Start, End, S);
+		Pt.Z += -4.0 * S * (1.0 - S) * DefaultMooringMaxSagCm;
+		return Pt;
+	};
+
+	const double InvCount = 1.0 / static_cast<double>(MooringSegmentCount);
+	const double RopeScaleXY = MooringRopeRadiusCm / BasicCylinderRadiusCm;
+	FVector P0 = EvalPoint(0.0);
+	for (int32 Seg = 0; Seg < MooringSegmentCount; ++Seg)
+	{
+		const FVector P1 = EvalPoint(static_cast<double>(Seg + 1) * InvCount);
+		const FVector Delta = P1 - P0;
+		const double SegLen = FMath::Max(Delta.Size(), 1.0);
+		const FVector Dir = Delta / SegLen;
+		const FQuat Rot = FRotationMatrix::MakeFromZ(Dir).ToQuat();
+		const FVector Mid = 0.5 * (P0 + P1);
+		const FVector Scale(RopeScaleXY, RopeScaleXY, SegLen / (2.0 * BasicCylinderHalfHeightCm));
+		const bool bMarkDirty = (Seg == MooringSegmentCount - 1);
+		LineMesh->UpdateInstanceTransform(
+			Seg, FTransform(Rot, Mid, Scale), /*bWorldSpace=*/true, bMarkDirty, /*bTeleport=*/true);
+		P0 = P1;
+	}
+}
+
+void AMurimBerthActor::UpdateWaterDisturbanceVisual(double PhaseSec)
+{
+	if (!WaterDisturbanceCollar)
+	{
+		return;
+	}
+	const float SpeedNorm = FMath::Clamp(FMath::Abs(LastVerticalSpeedCmPerSec) / 24.0f, 0.0f, 1.0f);
+	const float PhaseRipple = 0.5f + 0.5f * FMath::Sin(static_cast<float>(PhaseSec) * 1.8f);
+	LastWaterDisturbanceIntensity = FMath::Clamp(0.25f + 0.55f * SpeedNorm + 0.20f * PhaseRipple, 0.0f, 1.0f);
+
+	const double Pulse = 1.0 + 0.04 * static_cast<double>(LastWaterDisturbanceIntensity);
+	const double ScaleX = (static_cast<double>(HalfLengthCm) * 1.12 * Pulse) / BasicCylinderRadiusCm;
+	const double ScaleY = (static_cast<double>(HalfBeamCm) * 1.18 * Pulse) / BasicCylinderRadiusCm;
+	WaterDisturbanceCollar->SetRelativeLocation(FVector(0.0, 0.0, LastHeaveCm * 0.15));
+	WaterDisturbanceCollar->SetRelativeRotation(FRotator::ZeroRotator);
+	WaterDisturbanceCollar->SetRelativeScale3D(FVector(ScaleX, ScaleY, 0.04));
+	WaterDisturbanceCollar->SetCustomPrimitiveDataFloat(0, LastWaterDisturbanceIntensity);
+	WaterDisturbanceCollar->SetCustomPrimitiveDataFloat(1, static_cast<float>(FMath::Fmod(PhaseSec, 60.0)));
+	WaterDisturbanceCollar->SetCustomPrimitiveDataFloat(2, static_cast<float>(LastHeaveCm));
+	WaterDisturbanceCollar->SetCustomPrimitiveDataFloat(3, LastVerticalSpeedCmPerSec);
+}
+
+bool AMurimBerthActor::GetMooringLineRenderedEndpoints(
+	bool bLineB,
+	FVector& OutStartWorldCm,
+	FVector& OutEndWorldCm) const
+{
+	const UInstancedStaticMeshComponent* LineMesh = bLineB ? MooringLineBMesh.Get() : MooringLineAMesh.Get();
+	if (!LineMesh || LineMesh->GetInstanceCount() < 1)
+	{
+		return false;
+	}
+	FTransform FirstXform;
+	FTransform LastXform;
+	if (!LineMesh->GetInstanceTransform(0, FirstXform, /*bWorldSpace=*/true)
+		|| !LineMesh->GetInstanceTransform(LineMesh->GetInstanceCount() - 1, LastXform, /*bWorldSpace=*/true))
+	{
+		return false;
+	}
+	OutStartWorldCm = FirstXform.TransformPosition(FVector(0.0, 0.0, -BasicCylinderHalfHeightCm));
+	OutEndWorldCm = LastXform.TransformPosition(FVector(0.0, 0.0, BasicCylinderHalfHeightCm));
+	return true;
+}
+
 void AMurimBerthActor::ApplyMotionPose(const FMurimMotionModel& MotionModel, double PhaseSec)
 {
+	const double PrevHeaveCm = LastHeaveCm;
 	const FVector RootLoc = GetActorLocation();
 	const double YawDeg = static_cast<double>(GetActorRotation().Yaw);
 	MotionModel.EvaluateBerthPose(
@@ -243,11 +407,26 @@ void AMurimBerthActor::ApplyMotionPose(const FMurimMotionModel& MotionModel, dou
 		LastPitchDeg,
 		LastRollDeg);
 
+	if (bHasLastPhase)
+	{
+		const double Dt = PhaseSec - LastPhaseSec;
+		if (FMath::Abs(Dt) > 1e-4)
+		{
+			LastVerticalSpeedCmPerSec = static_cast<float>((LastHeaveCm - PrevHeaveCm) / Dt);
+		}
+	}
+	LastPhaseSec = PhaseSec;
+	bHasLastPhase = true;
+
 	if (HullPivot)
 	{
 		HullPivot->SetRelativeLocation(FVector(0.0, 0.0, LastHeaveCm));
 		HullPivot->SetRelativeRotation(FRotator(LastPitchDeg, 0.0, LastRollDeg));
 	}
+
+	UpdateMooringLineVisual(MooringLineAMesh, false, &MotionModel);
+	UpdateMooringLineVisual(MooringLineBMesh, true, &MotionModel);
+	UpdateWaterDisturbanceVisual(PhaseSec);
 }
 
 FVector AMurimBerthActor::GetLineASocketWorldLocation() const

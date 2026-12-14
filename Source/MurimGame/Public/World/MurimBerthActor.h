@@ -6,6 +6,7 @@
 #include "MurimBerthActor.generated.h"
 
 class UBoxComponent;
+class UInstancedStaticMeshComponent;
 class USceneComponent;
 class UStaticMesh;
 class UStaticMeshComponent;
@@ -89,6 +90,11 @@ public:
 	UStaticMeshComponent* GetHullMeshComponent() const { return HullMeshComponent; }
 	USceneComponent* GetHullPivot() const { return HullPivot; }
 	USceneComponent* GetRigRoot() const { return RigRoot; }
+	UInstancedStaticMeshComponent* GetMooringLineAMesh() const { return MooringLineAMesh; }
+	UInstancedStaticMeshComponent* GetMooringLineBMesh() const { return MooringLineBMesh; }
+	UStaticMeshComponent* GetWaterDisturbanceCollar() const { return WaterDisturbanceCollar; }
+	float GetLastWaterDisturbanceIntensity() const { return LastWaterDisturbanceIntensity; }
+	bool GetMooringLineRenderedEndpoints(bool bLineB, FVector& OutStartWorldCm, FVector& OutEndWorldCm) const;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Murim|Berth")
 	bool bUseExplicitSocketOverrides = false;
@@ -104,6 +110,9 @@ public:
 
 private:
 	void RebuildStationaryEnvelope(double MaxHeaveCm);
+	void EnsureMooringLineInstances(UInstancedStaticMeshComponent* LineMesh);
+	void UpdateMooringLineVisual(UInstancedStaticMeshComponent* LineMesh, bool bLineB, const FMurimMotionModel* MotionModel);
+	void UpdateWaterDisturbanceVisual(double PhaseSec);
 
 	UPROPERTY(VisibleAnywhere, Category = "Murim|Berth")
 	TObjectPtr<USceneComponent> BerthRoot = nullptr;
@@ -125,6 +134,15 @@ private:
 
 	UPROPERTY(VisibleAnywhere, Category = "Murim|Berth")
 	TObjectPtr<USceneComponent> LineBSocket = nullptr;
+
+	UPROPERTY(VisibleAnywhere, Category = "Murim|Berth")
+	TObjectPtr<UInstancedStaticMeshComponent> MooringLineAMesh = nullptr;
+
+	UPROPERTY(VisibleAnywhere, Category = "Murim|Berth")
+	TObjectPtr<UInstancedStaticMeshComponent> MooringLineBMesh = nullptr;
+
+	UPROPERTY(VisibleAnywhere, Category = "Murim|Berth")
+	TObjectPtr<UStaticMeshComponent> WaterDisturbanceCollar = nullptr;
 
 	UPROPERTY(EditAnywhere, Category = "Murim|Berth")
 	FString BerthId;
@@ -150,4 +168,8 @@ private:
 	double LastHeaveCm = 0.0;
 	double LastPitchDeg = 0.0;
 	double LastRollDeg = 0.0;
+	double LastPhaseSec = 0.0;
+	bool bHasLastPhase = false;
+	float LastVerticalSpeedCmPerSec = 0.0f;
+	float LastWaterDisturbanceIntensity = 0.25f;
 };
