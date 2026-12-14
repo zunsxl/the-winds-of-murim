@@ -11,7 +11,7 @@ import json
 import math
 import struct
 import sys
-from hashlib import sha256
+from hashlib import md5, sha256
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -155,16 +155,14 @@ class Plan:
             d = self.layout['DistrictById'][key]
             xyz, yaw, design = lot['centerCm'], lot['yawDeg'], lot['design']
             if lot['kind'] == 'OpenAir':
-                # Street FBX includes the foundation at exactly this height. Moving
-                # only the shed breaks both the pier and indexed dry volume. Record
-                # the required landscape cut for the terrain/assembly writer.
+                # Never move the shed independently from its foundation and dry volume.
                 x, y, z = xyz
                 ground = grade(x, y)
                 cut = round(max(0, ground - z + 2), 2)
                 self.add(d, key, key, design, xyz, yaw, support=f'Street_D{d}', connectors=('Floor',),
                          terrainCm=ground, padCutCm=cut, seatBoxCm=[x-305, y-228, x+305, y+228, z-2])
                 if cut:
-                    print(f'[SJ] {key} pad z={z} cm; landscape cut required at centre: {cut} cm')
+                    raise ValueError(f'{key}: terrain exceeds pad clearance by {cut} cm')
                 continue
             if lot['kind'] == 'Landmark':
                 parts = [design] + (['SM_Landmark_SignalTower'] if design.endswith('HarborShrine') else [])
@@ -277,6 +275,33 @@ class Plan:
                          connectors=(scene['lotId'], scene['linkId']))
 
 
+def check_seats(plan):
+    """Check the exposed lookout against upward deck triangles, not its envelope."""
+    import numpy as np
+    sys.path.insert(0, str(ROOT))
+    from tools.art.lint_art import inspect_fbx_extended
+    row = plan.catalog['SM_Landmark_SignalTower_Ext']
+    tower = plan.rows[row['id']]
+    surface = inspect_fbx_extended(ROOT/row['mesh'])
+    stone = surface.material_names.index('StoneWrap')
+    faces = np.asarray(surface.render_polys)[np.asarray(surface.poly_material_indices) == stone]
+    triangles = np.asarray(surface.render_verts_m)[faces]*100
+    deck = next(s for s in plan.layout['Spaces'] if s['layout']=='LM_BeaconDeck')
+    contacts = [r for r in plan.rows.values() if r['spaceId']==deck['id'] and r['supportId']=='Ground']
+    for obj in contacts:
+        x,y,z = sj.local_cm(obj['locationCm'],tower['locationCm'],tower['yawDeg'])
+        top = triangles[np.all(abs(triangles[:,:,2]-z)<.001,axis=1),:,:2]
+        edge = np.roll(top,-1,axis=1)-top
+        delta = (x,y)-top
+        cross = edge[:,:,0]*delta[:,:,1]-edge[:,:,1]*delta[:,:,0]
+        if not ((cross>=-.001).all(axis=1) & (cross.sum(axis=1)>0)).any():
+            raise ValueError(f"{obj['id']}: no upward StoneWrap bearing at {(x,y,z)}")
+    pads = sum('padCutCm' in r for r in plan.rows.values())
+    if pads != plan.layout['BuildingsIndex']['openAirStructureCount'] or len(contacts)!=3:
+        raise ValueError('Incomplete OpenAir or BeaconDeck placement')
+    print(f'[SJ] OpenAir seated={pads} cuts=0; BeaconDeck bearings={len(contacts)} failures=0')
+
+
 def resolve_plan():
     from PIL import Image
     textures, meshes = manifest()
@@ -288,6 +313,11 @@ def resolve_plan():
             return round((height.getpixel((504+round(x/100), 504+round(y/100)))-32768)*100/128, 3)
         plan.buildings(grade)
     plan.dressing()
+    check_seats(plan)
+    windows = [row for _,_,row in meshes.values() if row['category']=='Kit' or row['id'].endswith('_Ext')]
+    if len(windows)!=56 or any(row['slots'].count('LatticeClamp')!=1 for row in windows):
+        raise ValueError('Missing or ambiguous window slot')
+    print(f'[SJ] LatticeClamp catalog slots={len(windows)}/56')
     missing = meshes.keys() - {r['variant'] for r in plan.rows.values()}
     if missing:
         raise ValueError(f'Unplaced: {sorted(missing)}')
@@ -398,9 +428,25 @@ def texture_settings(item):
                 filter=ue.TextureFilter.TF_NEAREST if name == DRY else legacy._filter_enum(filtering))
 
 
-def import_textures(textures):
-    tasks = {name: task_for(item, ROOT/item.rel_path) for name, item in textures.items() if changed_texture(name)}
-    ue.AssetToolsHelpers.get_asset_tools().import_asset_tasks(list(tasks.values()))
+def source_matches(name, item):
+    """Compare the UE importer fingerprint without loading a mesh due for replacement."""
+    data = ue.EditorAssetLibrary.find_asset_data(item.ue_package_dir+'/'+name)
+    if not data.is_valid():
+        return False
+    info = json.loads(data.get_tag_value('AssetImportData') or '[]')
+    source = ROOT/item.rel_path
+    if len(info)!=1 or Path(info[0]['RelativeFilename']).name != source.name:
+        return False
+    raw = source.read_bytes() if item.texture_rule else reflected_fbx(source)
+    # UE records FileMD5 (not a security or provenance check).
+    return md5(raw, usedforsecurity=False).hexdigest() == info[0]['FileMD5'].lower()
+
+
+def import_textures(textures, delta):
+    tasks = {name: task_for(item, ROOT/item.rel_path) for name, item in textures.items()
+             if changed_texture(name) and not (delta and source_matches(name, item))}
+    if tasks:
+        ue.AssetToolsHelpers.get_asset_tools().import_asset_tasks(list(tasks.values()))
     for name, task in tasks.items():
         tex = result(task, ue.Texture2D)
         settings = texture_settings(textures[name])
@@ -635,6 +681,59 @@ def resume_mesh(name, item, nanite, row):
     return True
 
 
+def check_imports(textures, meshes):
+    """Fresh-process readback, including any packages retained by a delta import."""
+    for name,item in textures.items():
+        tex = ue.EditorAssetLibrary.load_asset(item.ue_package_dir+'/'+name)
+        if not isinstance(tex,ue.Texture2D):
+            raise RuntimeError(f'Missing texture: {name}')
+        if changed_texture(name):
+            sj.validate_editor_readback(tex,settings=texture_settings(item))
+            if not source_matches(name,item):
+                raise ValueError(f'Stale texture: {name}')
+    for name,(item,_,_) in meshes.items():
+        if not source_matches(name,item):
+            raise ValueError(f'Stale mesh: {name}')
+    ue.log(f'[SJ] Import sources verified: {len(meshes)} meshes, {sum(map(changed_texture,textures))} textures')
+
+
+def check_windows(meshes):
+    path = CITY+'Architecture/MI_SJ_WindowGlow_LatticeClamp'
+    mi = ue.EditorAssetLibrary.load_asset(path)
+    if not mi or mi.get_editor_property('parent') != ue.EditorAssetLibrary.load_asset('/Game/Core/M_MurimWindowGlow'):
+        raise ValueError('Missing window glow master or instance')
+    count = 0
+    for name,(item,_,row) in meshes.items():
+        if row['category']=='Kit' or name.endswith('_Ext'):
+            mesh = ue.EditorAssetLibrary.load_asset(item.ue_package_dir+'/'+name)
+            slots = list(legacy.get_static_mesh_slot_names(mesh))
+            if slots.count('LatticeClamp')!=1 or mesh.get_material(slots.index('LatticeClamp'))!=mi:
+                raise ValueError(f'{name}: incorrect window binding')
+            count += 1
+    if count!=56:
+        raise ValueError('Incomplete window bindings')
+    ue.log(f'[SJ] LatticeClamp -> MI_SJ_WindowGlow_LatticeClamp: {count}/56')
+
+
+def make_grid():
+    boxes, indices, offsets = [], [], [0]
+    cells = [[] for _ in range(64*72)]
+    def index(x, origin, n):
+        return min(n-1,max(0,(x-origin)//800))
+    for i,r in enumerate(sorted(sj.load_layout()['Cover'],key=lambda c:c['id'])):
+        x,y,z,u,v,w = r['boxCm']
+        boxes.extend((ue.Vector4(x,y,u,v),ue.Vector4(z,w,0,0)))
+        for j in range(index(y,-28800,72),index(v,-28800,72)+1):
+            for k in range(index(x,-26400,64),index(u,-26400,64)+1):
+                cells[64*j+k].append(i)
+    for cell in cells:
+        if len(cell)>32:
+            raise ValueError('Cover grid overflow')
+        indices.extend(cell)
+        offsets.append(len(indices))
+    return boxes,offsets,indices
+
+
 def check_placements(meshes):
     layout = sj.load_layout()
     districts = layout['DistrictById'] | {f'D{d}': d for d in range(1, 7)}
@@ -669,18 +768,17 @@ def main():
     ue.SystemLibrary.execute_console_command(None, 'Interchange.FeatureFlags.Import.FBX 0')
     gc.collect()
     ue.SystemLibrary.collect_garbage()
-    if resume:
-        for name, item in textures.items():
-            if changed_texture(name):
-                asset = ue.EditorAssetLibrary.load_asset(item.ue_package_dir+'/'+name)
-                sj.validate_editor_readback(asset,settings=texture_settings(item))
-    else:
-        import_textures(textures)
+    delta = '-SJDeltaImport' in ue.SystemLibrary.get_command_line()
+    import_textures(textures, delta or resume)
+    count = 0
     for name, spec in sorted(meshes.items()):
+        if delta and source_matches(name, spec[0]):
+            continue
         if not resume or not resume_mesh(name, *spec):
             import_mesh(name, *spec)
+            count += 1
     protected_hashes()
-    ue.log('[SJ] Batch import complete')
+    ue.log(f'[SJ] Batch import complete: {count} meshes imported, {len(meshes)-count} retained')
 
 
 if __name__ == '__main__':

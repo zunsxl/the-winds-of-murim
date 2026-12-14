@@ -542,7 +542,6 @@ def binding(row, slot):
 def urban_instances(meshes, world, motion, mf):
     masters, instances = {}, {}
     requests = [(row,slot) for _,_,row in meshes.values() for slot in row['slots']]
-    requests.append(({'id':'Lattice','artId':'ART-028','category':'Window','pivot':'Sill'}, 'LatticeClamp'))
     for row,slot in requests:
         path,family,plate,values = binding(row,slot)
         if path in instances:
@@ -767,6 +766,7 @@ def bind_meshes(meshes, instances=None):
             batch.check_mesh(asset,item,nanite,row,hulls)
     if conflicts:
         raise RuntimeError(f'Binding/readback failed for {len(conflicts)} meshes: {conflicts}')
+    batch.check_windows(meshes)
     ue.log(f'[SJ] {len(meshes)} mesh bindings verified')
     scratch.reset()
     ue.SystemLibrary.collect_garbage()
@@ -895,10 +895,7 @@ def probe_berths(meshes):
 def readback():
     textures,meshes = batch.manifest()
     batch.check_placements(meshes)
-    for name,item in textures.items():
-        tex = load(item.ue_package_dir+'/'+name)
-        if batch.changed_texture(name):
-            batch.sj.validate_editor_readback(tex,settings=batch.texture_settings(item))
+    batch.check_imports(textures,meshes)
     for key in LOCAL:
         load(MOTION+'NS_SJ_'+key)
     for key in (*OUTDOOR,'HearthFlame','BeaconFlame'):
@@ -927,25 +924,6 @@ def readback():
     ue.log('[SJ] Serialized readback complete')
 
 
-def make_grid():
-    boxes, indices, offsets = [], [], [0]
-    cells = [[] for _ in range(64*72)]
-    def index(x, origin, n):
-        return min(n-1,max(0,(x-origin)//800))
-    for i,r in enumerate(sorted(batch.sj.load_layout()['Cover'],key=lambda c:c['id'])):
-        x,y,z,u,v,w = r['boxCm']
-        boxes.extend((ue.Vector4(x,y,u,v),ue.Vector4(z,w,0,0)))
-        for j in range(index(y,-28800,72),index(v,-28800,72)+1):
-            for k in range(index(x,-26400,64),index(u,-26400,64)+1):
-                cells[64*j+k].append(i)
-    for cell in cells:
-        if len(cell)>32:
-            raise ValueError('Cover grid overflow')
-        indices.extend(cell)
-        offsets.append(len(indices))
-    return boxes,offsets,indices
-
-
 def preview_particles(world, actors, name, position, grid):
     local = name in LOCAL
     asset = load((MOTION+'NS_SJ_' if local else VFX+'NS_')+name)
@@ -960,7 +938,8 @@ def preview_particles(world, actors, name, position, grid):
     comp.set_variable_float('User.UrbanLightWeight',float(name.endswith('Flame')))
     if local:
         comp.set_variable_vec3('User.SourceCenter',ue.Vector(*position))
-        comp.set_variable_vec3('User.SourceExtent',ue.Vector(120,120,220))
+        radius = 450 if name=='Floaters' else 120
+        comp.set_variable_vec3('User.SourceExtent',ue.Vector(radius,radius,220))
     if name in OUTDOOR and grid is not None:
         lib = ue.NiagaraDataInterfaceArrayFunctionLibrary
         lib.set_niagara_array_vector4(comp,'User.ShelterRoofBoxes',grid[0])
@@ -985,11 +964,16 @@ def probe_rain(world, actors):
     flat = [0]*4608
     lib = ue.NiagaraSimCacheFunctionLibrary
     failures = []
-    for label,grid in (('BeaconFlame',None),('Cooking',None),('absent',None),('empty',([],[],[])),
+    controls = [(k,None) for k in ('BeaconFlame',*LOCAL,'Outside')]
+    for label,grid in (*controls,('absent',None),('empty',([],[],[])),
                        ('short',(boxes,cells[:-1],flat)),('cut',(boxes,cells,flat))):
-        system_name = label if label in ('BeaconFlame','Cooking') else 'RainPrecipitation'
+        system_name = label if label in LOCAL or label=='BeaconFlame' else 'RainPrecipitation'
+        if label=='Outside':
+            system_name = 'Cooking'
         actor = preview_particles(world,actors,system_name,(0,0,1670),grid)
         comp = actor.niagara_component
+        if label=='Outside':
+            comp.set_variable_vec3('User.SourceCenter',ue.Vector(50000,0,1670))
         for _ in range(30):
             yield
         comp.reinitialize_system()
@@ -1007,12 +991,10 @@ def probe_rain(world, actors):
         if cache.get_num_frames()!=1 or not comp.is_active():
             raise RuntimeError(f'Inactive Niagara probe: {label}')
         if system_name != 'RainPrecipitation':
-            # Positive readback control without a kill module, then a contained
-            # plume. Neither may stand in for an outdoor CPU or GPU result.
-            emitter = 'SJ_Cooking' if label=='Cooking' else label
+            emitter = 'SJ_'+system_name if system_name in LOCAL else label
             points = cache.read_position_attribute('Position',emitter,True,0)
-            ue.log(f'[SJ] T-ENG-16 {emitter}: live={len(points)}')
-            if not points or (label=='Cooking' and any(abs(p.x)>120 or abs(p.y)>120 or abs(p.z-1670)>220 for p in points)):
+            ue.log(f'[SJ] T-ENG-16 {emitter} {label}: live={len(points)}')
+            if (not points)!=(label=='Outside') or (label=='Cooking' and any(abs(p.x)>120 or abs(p.y)>120 or abs(p.z-1670)>220 for p in points)):
                 failures.append((emitter,label))
             actors.destroy_actor(actor)
             continue
@@ -1048,17 +1030,31 @@ def rig(world, actors):
     sky = spawn(ue.SkyLight,ue.Vector(0,0,700)).get_component_by_class(ue.SkyLightComponent)
     sky.set_mobility(ue.ComponentMobility.MOVABLE)
     sky.set_editor_property('real_time_capture',True)
+    # Shadowed bounce at the street, entrance, stair turn and upper gallery.
+    lights = []
+    for pos,radius in (((11900,11640,675),1100.),((12100,12360,628),560.),
+                       ((11940,12725,710),570.),((12040,12300,970),580.)):
+        light = spawn(ue.PointLight,ue.Vector(*pos)).light_component
+        light.set_mobility(ue.ComponentMobility.MOVABLE)
+        light.set_cast_shadows(True)
+        light.set_editor_property('intensity_units',ue.LightUnits.CANDELAS)
+        light.set_editor_property('attenuation_radius',radius)
+        light.set_editor_property('source_radius',36.)
+        lights.append(light)
     camera = spawn(ue.SceneCapture2D,ue.Vector(-500,0,175))
     rt = ue.RenderingLibrary.create_render_target2d(world,960,540,ue.TextureRenderTargetFormat.RTF_RGBA8_SRGB)
     cap = camera.capture_component2d
     graph._configure_preview_capture(cap,rt,49.)
     pps = cap.get_editor_property('post_process_settings')
+    # Scene captures opt out of the project's Lumen bounce by default.
+    pps.set_editor_property('override_dynamic_global_illumination_method',True)
+    pps.set_editor_property('dynamic_global_illumination_method',ue.DynamicGlobalIlluminationMethod.LUMEN)
     for limit in ('min','max'):
         name = 'auto_exposure_'+limit+'_brightness'
         pps.set_editor_property('override_'+name,True)
         pps.set_editor_property(name,1.)
     cap.set_editor_property('post_process_settings',pps)
-    return camera,sun,fill,sky,rt
+    return camera,sun,fill,sky,rt,lights
 
 
 def preview_scene(actors):
@@ -1098,7 +1094,8 @@ def preview_scene(actors):
     place(plane,(8000,-25000,100),(18,18,1),stone)
     place(CITY+'Lighting/SM_Light_HearthEmbers_01',(8120,-25110,100)).set_custom_primitive_data_float(3,1.)
     place(CITY+'Lighting/SM_Light_SignalBeacon_01',(7930,-25000,100))
-    place(CITY+'Architecture/SM_Kit_D4_01',(12000,12500,400))
+    place(plane,(12000,11600,399),(18,9,1),stone)
+    place(CITY+'Architecture/SM_Kit_D4_01',(12000,12500,400)).set_custom_primitive_data_float(2,.72)
     place(CITY+'Props/SM_Trade_Sign_01',(11700,12054,726))
     place(CITY+'Lighting/SM_Light_StreetLantern_01',(12300,12054,726))
 
@@ -1118,12 +1115,12 @@ def render_swatches(reopened):
     editor = ue.get_editor_subsystem(ue.UnrealEditorSubsystem)
     world = editor.get_editor_world()
     actors = ue.get_editor_subsystem(ue.EditorActorSubsystem)
-    camera,sun,fill,sky,rt = rig(world,actors)
+    camera,sun,fill,sky,rt,lights = rig(world,actors)
     cap = camera.capture_component2d
     mpc,motion = load(graph.MPC_PATH),load(CLOCK)
     gbuffer = graph._build_gbuffer_pp_materials()
     preview_scene(actors)
-    grid = make_grid()
+    grid = batch.make_grid()
     ue.SystemLibrary.execute_console_command(world,'Editor.AsyncAssetCompilationFinishAll')
     effects = {
         'dry':[('Cooking',(8120,-25110,143))],
@@ -1145,6 +1142,11 @@ def render_swatches(reopened):
         sun.set_intensity(1.35 if label=='night' else 5.)
         fill.set_intensity(.36 if label=='night' else 1.9)
         sun.set_light_color(ue.LinearColor(.53,.68,1.,1.) if label=='night' else ue.LinearColor(1.,.94,.84,1.))
+        night = label=='night'
+        for i,light in enumerate(lights):
+            light.set_intensity((36.,14.,12.,10.)[i] if night else (54.,18.,20.,14.)[i])
+            tint = (1.,.61,.3) if night else (1.,.88,.74)
+            light.set_light_color(ue.LinearColor(*((.64,.77,1.) if i==0 else tint),1.))
         sky.recapture_sky()
         particles = [preview_particles(world,actors,*recipe,grid) for recipe in effects[label]]
         for _ in range(45):
@@ -1242,8 +1244,7 @@ def stitch(previews):
     def probe(tile,x,y):
         with Image.open(folder/(tile+'.png')) as image:
             return ImageStat.Stat(image.convert('RGB').crop((x-8,y-8,x+8,y+8))).median
-    # Centre of the door's solid lower rail and the lantern's lit paper.
-    # At y=202 the sightlines hit a lattice opening and the bare floor.
+    # Sample the solid lower rail and lit paper, not the aperture.
     front = probe('lamp-rain-worldnormal',480,318)
     inside = probe('sill-rain-roughness',260,430)[0]
     outside = probe('sill-rain-roughness',700,430)[0]
@@ -1274,14 +1275,13 @@ if __name__ == '__main__':
         elif '-SJPreviewOnly' in args:
             readback()
             reopened = True
-        elif '-SJVfxOnly' in args:
-            build_vfx(load(graph.MPC_PATH))
-            batch.audit_dirty()
-            batch.protected_hashes()
-        elif '-SJRebind' in args:
-            _, meshes = batch.manifest()
-            targets = {binding(row, slot)[0] for _,_,row in meshes.values() for slot in row['slots']}
-            bind_meshes(meshes, {path:load(path) for path in sorted(targets)})
+        elif '-SJVfxOnly' in args or '-SJRebind' in args:
+            if '-SJVfxOnly' in args:
+                build_vfx(load(graph.MPC_PATH))
+            if '-SJRebind' in args:
+                _, meshes = batch.manifest()
+                paths = {binding(r,s)[0] for _,_,r in meshes.values() for s in r['slots']}
+                bind_meshes(meshes,{p:load(p) for p in sorted(paths)})
             batch.audit_dirty()
             batch.protected_hashes()
         elif '-SJSurfacesOnly' in args:
