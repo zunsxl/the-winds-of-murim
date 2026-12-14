@@ -309,7 +309,8 @@ private:
 	bool RenderSceneViewOffscreen(
 	    UWorld* World, UTextureRenderTarget2D* SceneRT, const FMinimalViewInfo& CamView, int32 TargetW, int32 TargetH,
 	    TArray<FColor>& OutBitmap);
-	bool CaptureSceneAndUiOffscreenToPng(const FString& OutPath, int32 TargetW, int32 TargetH);
+	bool CaptureSceneAndUiOffscreenToPng(
+	    const FString& OutPath, int32 TargetW, int32 TargetH, bool bWriteSidecar = true);
 	bool CaptureUiWidgetOffscreenToPng(const FString& OutPath, int32 TargetW, int32 TargetH);
 	bool WriteCaptureMetaSidecar(const FString& PngPath, int32 ExpectedW, int32 ExpectedH, bool bOffscreenUiOnly) const;
 

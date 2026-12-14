@@ -70,6 +70,9 @@ public:
 	FString GetCurrentReadoutText() const;
 	FString GetPreviewReadoutText() const;
 	const FMurimInkButtonRefs& GetPresetButtonRefs(EMurimPassTimePreset Preset) const;
+	const FMurimInkButtonRefs& GetConfirmButtonRefs() const { return ConfirmBtn; }
+	const FMurimInkButtonRefs& GetCancelButtonRefs() const { return CancelBtn; }
+	UBorder* GetModalFrameBorder() const { return ModalFrameBorder; }
 
 #if !UE_BUILD_SHIPPING
 	void SetPlaytestControlPreviewState(EMurimControlType ControlType, EMurimControlState State);

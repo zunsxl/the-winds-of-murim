@@ -196,7 +196,7 @@ private:
 	void BuildMpcSnapshot();
 	void PushSnapshotToMpc();
 	void PushMotionSnapshotToMpc();
-	void StepRegisteredBerths();
+	void StepRegisteredBerths(bool bForceAll = false);
 	void UpdateLightingAndVfx();
 	void UpdateUrbanAndLowTierLighting(float UrbanLightWeight);
 	void UpdateCameraShelterAndDistrict();
@@ -314,8 +314,9 @@ private:
 	float LastLocalVfxUrban = -1.0f;
 	float LastLocalVfxWind = -1.0f;
 	float LastLocalVfxSunlitMote = -1.0f;
-	bool bLastLocalVfxWinter = false;
+	EMurimSeason LastLocalVfxSeason = EMurimSeason::Spring;
 	FVector LastLocalVfxWindVec = FVector::ZeroVector;
+	uint32 BerthStepCounter = 0;
 	bool bOutputsUpToDate = false;
 	FDelegateHandle FocusDeactivatedHandle;
 	FDelegateHandle SettingsChangedHandle;
