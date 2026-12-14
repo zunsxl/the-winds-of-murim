@@ -6,6 +6,7 @@ Subcommands:
 - launch:          Pre-flight check, selective/full LFS worktree cut, brief slice, detached launch & registration
 - wait:            Event-driven monitor waking immediately on first ticket exit (--any) or fatal alerts
 - verify-deferred: Run serialized hardware verification directly without spawning a cold LLM
+- checkpoint-wip:  Safely commit in-bounds partial work as a WIP checkpoint before resuming a truncated/failed ticket
 """
 
 from __future__ import annotations
@@ -37,15 +38,18 @@ from build_ticket_brief import (  # noqa: E402
     resolve_default_brief_path,
 )
 from common import (  # noqa: E402
+    FORBIDDEN_COMMIT_PREFIXES,
     ROLE_ROUTES,
     WATCHDOG_PROFILES,
     RoleRoute,
     atomic_write_json,
     atomic_write_text,
+    clean_pi_child_env,
     expand_boundary_patterns,
     find_boundary_overlaps,
     find_repo_root,
     load_run_overrides,
+    matches_boundary,
     normalize_role_key,
     orchestrator_runtime_dir,
     pid_alive,
@@ -115,8 +119,25 @@ def _load_active_metas(repo_root: Path) -> list[dict[str, Any]]:
             data = json.loads(path.read_text(encoding="utf-8"))
         except (OSError, json.JSONDecodeError):
             continue
-        if isinstance(data, dict) and data.get("ticket_id"):
-            metas.append(data)
+        if not isinstance(data, dict) or not data.get("ticket_id"):
+            continue
+        tid = str(data["ticket_id"])
+        pid = data.get("pid")
+        if isinstance(pid, int) and pid > 0:
+            if not pid_alive(pid):
+                continue
+            st = read_proc_stat(pid)
+            if st and st.get("state") == "Z":
+                continue
+        exit_p = active_dir / f"{tid}.exit.json"
+        if exit_p.is_file():
+            try:
+                em = json.loads(exit_p.read_text(encoding="utf-8"))
+                if isinstance(em, dict) and em.get("run_id") and em.get("run_id") == data.get("run_id"):
+                    continue
+            except (OSError, json.JSONDecodeError):
+                pass
+        metas.append(data)
     return metas
 
 
@@ -134,6 +155,7 @@ def compute_dag_plan(
 ) -> dict[str, Any]:
     """Compute ready DAG frontier, conflict-free next wave, blocked tickets, and spec overlaps."""
     spec_overlaps = _find_same_group_overlaps(tickets)
+    dag_incomparable_overlaps = _find_dag_incomparable_overlaps(tickets)
     ready: list[dict[str, Any]] = []
     blocked: list[dict[str, Any]] = []
 
@@ -168,6 +190,7 @@ def compute_dag_plan(
         "active": sorted(active_ids),
         "active_hardware_busy": active_hw_busy,
         "spec_same_group_overlaps": spec_overlaps,
+        "spec_dag_incomparable_overlaps": dag_incomparable_overlaps,
         "ready": ready,
         "next_wave": next_wave,
         "blocked": blocked,
@@ -186,6 +209,48 @@ def _find_same_group_overlaps(tickets: Sequence[TicketSpec]) -> list[dict[str, A
                 hits = find_boundary_overlaps(left.owns + left.shared_edits, right.owns + right.shared_edits)
                 if hits:
                     issues.append({"group": group_name, "tickets": [left.ticket_id, right.ticket_id], "overlaps": hits})
+    return issues
+
+
+def _compute_transitive_ancestors(tickets: Sequence[TicketSpec]) -> dict[str, set[str]]:
+    by_id = {t.ticket_id: t for t in tickets}
+    memo: dict[str, set[str]] = {}
+
+    def _collect(tid: str, visiting: set[str]) -> set[str]:
+        if tid in memo:
+            return memo[tid]
+        anc: set[str] = set()
+        for dep in by_id[tid].depends_on:
+            if dep in by_id and dep not in visiting:
+                anc.add(dep)
+                anc.update(_collect(dep, visiting | {dep}))
+        memo[tid] = anc
+        return anc
+
+    for ticket in tickets:
+        _collect(ticket.ticket_id, {ticket.ticket_id})
+    return memo
+
+
+def _find_dag_incomparable_overlaps(tickets: Sequence[TicketSpec]) -> list[dict[str, Any]]:
+    """Detect boundary overlaps between any pair of tickets without a transitive Depends-on order."""
+    ancestors = _compute_transitive_ancestors(tickets)
+    issues: list[dict[str, Any]] = []
+    for idx, left in enumerate(tickets):
+        for right in tickets[idx + 1 :]:
+            if left.ticket_id in ancestors.get(right.ticket_id, set()):
+                continue
+            if right.ticket_id in ancestors.get(left.ticket_id, set()):
+                continue
+            hits = find_boundary_overlaps(left.owns + left.shared_edits, right.owns + right.shared_edits)
+            if hits:
+                issues.append(
+                    {
+                        "groups": [left.group, right.group],
+                        "tickets": [left.ticket_id, right.ticket_id],
+                        "overlaps": hits,
+                    }
+                )
     return issues
 
 
@@ -217,6 +282,16 @@ def _select_conflict_free_wave(ready: Sequence[dict[str, Any]], active_hw_busy: 
     return wave
 
 
+def _touches_binary_lfs_tree(pattern: str) -> bool:
+    """Return True for binary Content/Staging trees, excluding plain-text Content/Data/ configs."""
+    cleaned = pattern.strip().strip("`'\"").replace("\\", "/")
+    while cleaned.startswith("./"):
+        cleaned = cleaned[2:]
+    if cleaned == "Content/Data" or cleaned.startswith("Content/Data/"):
+        return False
+    return cleaned.startswith(("Content/", "Staging/"))
+
+
 def decide_lfs_mode(requested: str, role_key: str, profile_name: str, bounds: Sequence[str]) -> str:
     """Resolve auto LFS mode: selective for non-UE5/review/designer tickets, full for UE5/DCC."""
     if requested in ("full", "selective"):
@@ -225,19 +300,33 @@ def decide_lfs_mode(requested: str, role_key: str, profile_name: str, bounds: Se
         return "selective"
     if profile_name in ("ENGINE_BUILD_IMPORT", "PACKAGED_PLAYTEST", "DCC_TERRAIN"):
         return "full"
-    touches_content = any(p.startswith(("Content/", "Staging/")) for p in bounds)
+    touches_content = any(_touches_binary_lfs_tree(p) for p in bounds)
     return "full" if touches_content else "selective"
 
 
 def create_isolated_worktree(ctx: LaunchContext) -> None:
-    """Create a clean isolated Git worktree with optional selective LFS materialization."""
+    """Create (or reuse on resume attempt > 1) an isolated Git worktree with optional selective LFS materialization."""
     if ctx.worktree.exists():
+        if ctx.attempt > 1 and ctx.worktree.is_dir() and (ctx.worktree / ".git").exists():
+            gitdir = resolve_gitdir(ctx.worktree)
+            if gitdir:
+                for lock_f in gitdir.glob("*.lock"):
+                    lock_f.unlink(missing_ok=True)
+            env_local = ctx.repo_root / ".env.local"
+            if env_local.is_file() and not (ctx.worktree / ".env.local").exists():
+                shutil.copy2(env_local, ctx.worktree / ".env.local")
+            return
         raise RuntimeError(f"Worktree path already exists: {ctx.worktree}")
     env = os.environ.copy()
     if ctx.lfs_mode == "selective":
         env["GIT_LFS_SKIP_SMUDGE"] = "1"
+    branch_exists = run_git(ctx.repo_root, ["rev-parse", "--verify", f"refs/heads/{ctx.branch}"], timeout=10).returncode == 0
+    if branch_exists and ctx.attempt > 1:
+        wt_cmd = ["git", "-C", str(ctx.repo_root), "worktree", "add", str(ctx.worktree), ctx.branch]
+    else:
+        wt_cmd = ["git", "-C", str(ctx.repo_root), "worktree", "add", "-b", ctx.branch, str(ctx.worktree), ctx.base_sha]
     res = subprocess.run(
-        ["git", "-C", str(ctx.repo_root), "worktree", "add", "-b", ctx.branch, str(ctx.worktree), ctx.base_sha],
+        wt_cmd,
         stdin=subprocess.DEVNULL,
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
@@ -340,9 +429,16 @@ def build_child_prompt(ctx: LaunchContext) -> str:
             "3. Never invent/retune gameplay balance or budgets, weaken tests/linters/thresholds, or self-approve unbaselined Capture baselines.",
             "4. Return your role profile's exact structured Completion Report (or Review Output Format) with verbatim command outputs and PASS/FAIL counts.",
             "5. ANTI-STALL EXECUTION HYGIENE: Pass `-NoProfile -NonInteractive` and `< /dev/null` on every `powershell.exe`, `cmd.exe`, `UnrealEditor-Cmd.exe`, `RunUAT.bat`, or `blender.exe` call; never run `Get-PSDrive` or interactive prompts; bound all wait/poll loops; leave zero background processes running on exit.",
-            "6. STOP immediately after committing locally and outputting your report. Do NOT merge into vX.Y.Z-impl or main, do NOT push, do NOT open/write PRs, and do NOT spawn sub-agents.",
+            f"6. ANTI-TRUNCATION OUTPUT BUDGETING: Never emit a huge file (>12 KB) or multi-hundred-line log dump in a single response/tool call. Build large edits incrementally across bounded turns, save verbose inventories and verbatim verification logs under gitignored `Saved/Previews/{ctx.ticket_id}/`, and keep your final Completion Report compact (<=6 KB) with concise PASS/FAIL counts and log paths so you never hit the model's output token limit (`stopReason=length`).",
+            "7. STOP immediately after committing locally and outputting your report. Do NOT merge into vX.Y.Z-impl or main, do NOT push, do NOT open/write PRs, and do NOT spawn sub-agents.",
         ]
     )
+    if ctx.attempt > 1:
+        payload += (
+            f"\n\nRESUME ATTEMPT {ctx.attempt} PROTOCOL:\n"
+            f"- Inspect `git log --oneline {ctx.base_sha}..HEAD` and `git status --short` first so you preserve valid prior work (including any `WIP:` checkpoint commits) instead of redoing finished artifacts.\n"
+            "- Finish only the remaining work, re-run verification & shift-left gates, and create a final non-WIP commit (do NOT start the final commit message with `WIP:`)."
+        )
     if ctx.extra_instructions:
         payload += f"\n\nADDITIONAL ORCHESTRATOR INSTRUCTIONS:\n{ctx.extra_instructions}"
     sections.append(payload)
@@ -381,6 +477,7 @@ def _write_log_header(ctx: LaunchContext, cmd_display: str) -> None:
             "=== ORCHESTRATOR CHILD DISPATCH ===",
             f"Ticket ID:    {ctx.ticket_id}",
             f"Run ID:       {ctx.run_id}",
+            f"Attempt:      {ctx.attempt}",
             f"Role Profile: {ctx.role.agent_doc} ({ctx.role.profile_name})",
             f"Runtime:      {ctx.runtime} (provider={ctx.provider}, model={ctx.model}, thinking={ctx.thinking})",
             f"Worktree:     {ctx.worktree}",
@@ -407,10 +504,13 @@ def _spawn_detached_child(ctx: LaunchContext, prompt_text: str) -> tuple[int, in
     cmd_display = " ".join(shlex.quote(tok) for tok in cmd_template)
     _write_log_header(ctx, cmd_display)
 
-    exit_marker = wd_dir / "active" / f"{ctx.ticket_id}.exit.json"
+    active_dir = wd_dir / "active"
+    active_dir.mkdir(parents=True, exist_ok=True)
+    exit_marker = active_dir / f"{ctx.ticket_id}.exit.json"
+    meta_file = active_dir / f"{ctx.ticket_id}.json"
     exit_marker.unlink(missing_ok=True)
 
-    env = os.environ.copy()
+    env = clean_pi_child_env()
     env["TWOM_WATCHDOG_TICKET"] = ctx.ticket_id
     env["TWOM_WATCHDOG_RUN_ID"] = ctx.run_id
     if ctx.runtime == "pi-profile" and ctx.provider == "antigravity":
@@ -418,27 +518,55 @@ def _spawn_detached_child(ctx: LaunchContext, prompt_text: str) -> tuple[int, in
         env["ANTIGRAVITY_ACP_AUTO_APPROVE"] = "1"
         env["ANTIGRAVITY_ACP_MODE"] = "plan" if ctx.role.read_only else "auto"
 
-    wrapper_code = (
-        "import json, os, subprocess, sys, time; "
-        "from datetime import datetime, timezone; "
-        "from pathlib import Path; "
-        "prompt = Path(sys.argv[1]).read_text(encoding='utf-8'); "
-        "log_p = Path(sys.argv[2]); "
-        "exit_p = Path(sys.argv[3]); "
-        "run_id = sys.argv[4]; "
-        "cmd = [prompt if a == '__PROMPT_PLACEHOLDER__' else a for a in sys.argv[5:]]; "
-        "fh = log_p.open('a', encoding='utf-8', buffering=1); "
-        "rc = subprocess.call(cmd, stdin=subprocess.DEVNULL, stdout=fh, stderr=subprocess.STDOUT); "
-        "done = datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'); "
-        "fh.write(f'\\n=== ORCHESTRATOR CHILD EXIT code={rc} utc={done} ===\\n'); "
-        "fh.flush(); fh.close(); "
-        "tmp = exit_p.with_suffix('.tmp.' + str(os.getpid())); "
-        "tmp.write_text(json.dumps({'run_id': run_id, 'exit_code': rc, 'completed_utc': done, 'log_file': str(log_p)}, indent=2) + '\\n', encoding='utf-8'); "
-        "os.replace(tmp, exit_p); "
-        "sys.exit(rc)"
+    wrapper_code = "\n".join(
+        [
+            "import json, os, re, subprocess, sys",
+            "from datetime import datetime, timezone",
+            "from pathlib import Path",
+            "prompt = Path(sys.argv[1]).read_text(encoding='utf-8')",
+            "log_p = Path(sys.argv[2])",
+            "exit_p = Path(sys.argv[3])",
+            "meta_p = Path(sys.argv[4])",
+            "run_id = sys.argv[5]",
+            "cmd = [prompt if a == '__PROMPT_PLACEHOLDER__' else a for a in sys.argv[6:]]",
+            "with log_p.open('a', encoding='utf-8', buffering=1) as fh:",
+            "    rc = subprocess.call(cmd, stdin=subprocess.DEVNULL, stdout=fh, stderr=subprocess.STDOUT)",
+            "    done = datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')",
+            "    fh.write(f'\\n=== ORCHESTRATOR CHILD EXIT code={rc} utc={done} ===\\n')",
+            "    fh.flush()",
+            "head = tail = ''",
+            "if log_p.is_file():",
+            "    sz = log_p.stat().st_size",
+            "    with log_p.open('rb') as rf:",
+            "        head = rf.read(8192).decode('utf-8', errors='replace')",
+            "        rf.seek(max(0, sz - 32768))",
+            "        tail = rf.read(32768).decode('utf-8', errors='replace')",
+            "trunc = bool(re.search(r\"Response was truncated:.*output token limit|reached its output token limit|stopReason[=:\\s\\\"']+length\\b|finish_reason[=:\\s\\\"']+length\\b|\\bMAX_TOKENS\\b|\\bmax_output_tokens\\b\", head + '\\n' + tail, re.I))",
+            "reason = 'output_token_limit' if (trunc and rc != 0) else ''",
+            "owned_by_other = False",
+            "if meta_p.is_file():",
+            "    try:",
+            "        cur_m = json.loads(meta_p.read_text(encoding='utf-8'))",
+            "        if isinstance(cur_m, dict) and cur_m.get('run_id') and cur_m.get('run_id') != run_id:",
+            "            owned_by_other = True",
+            "    except Exception:",
+            "        pass",
+            "if not owned_by_other:",
+            "    tmp = exit_p.with_suffix('.tmp.' + str(os.getpid()))",
+            "    tmp.write_text(json.dumps({'run_id': run_id, 'exit_code': rc, 'completed_utc': done, 'log_file': str(log_p), 'output_truncated': trunc, 'exit_reason': reason}, indent=2) + '\\n', encoding='utf-8')",
+            "    os.replace(tmp, exit_p)",
+            "    try:",
+            "        if meta_p.is_file():",
+            "            cur_m2 = json.loads(meta_p.read_text(encoding='utf-8'))",
+            "            if isinstance(cur_m2, dict) and cur_m2.get('run_id') == run_id:",
+            "                meta_p.unlink(missing_ok=True)",
+            "    except Exception:",
+            "        pass",
+            "sys.exit(rc)",
+        ]
     )
     proc = subprocess.Popen(
-        [sys.executable, "-u", "-c", wrapper_code, str(prompt_file), str(ctx.log_path), str(exit_marker), ctx.run_id, *cmd_template],
+        [sys.executable, "-u", "-c", wrapper_code, str(prompt_file), str(ctx.log_path), str(exit_marker), str(meta_file), ctx.run_id, *cmd_template],
         cwd=str(ctx.worktree),
         stdin=subprocess.DEVNULL,
         stdout=subprocess.DEVNULL,
@@ -457,6 +585,7 @@ def _register_with_watchdog(ctx: LaunchContext, pid: int, pgid: int, start_ticks
     prof = WATCHDOG_PROFILES[ctx.profile_name]
     meta = {
         "ticket_id": ctx.ticket_id,
+        "version": ctx.version,
         "run_id": ctx.run_id,
         "pid": pid,
         "pgid": pgid,
@@ -502,6 +631,12 @@ def _preflight_launch_guards(ctx: LaunchContext) -> None:
     for other in active_metas:
         if other.get("ticket_id") == ctx.ticket_id:
             raise RuntimeError(f"Ticket {ctx.ticket_id} is already registered as active.")
+        if ctx.hardware_flag == "GRANTED" and (
+            other.get("hardware_flag") == "GRANTED" or other.get("win_worker_scope") == "ue"
+        ):
+            raise RuntimeError(
+                f"Exclusive Hardware Verification block: {other.get('ticket_id')} already holds hardware access."
+            )
         other_bounds = list(other.get("owns", [])) + list(other.get("shared_edits", []))
         hits = find_boundary_overlaps(ctx.owns + ctx.shared_edits, other_bounds)
         if hits:
@@ -516,7 +651,7 @@ def _resolve_launch_context(args: argparse.Namespace, repo_root: Path) -> Launch
 
     role_key = normalize_role_key(args.role) if args.role else _infer_role_key(args.mode, ticket_spec)
     role = ROLE_ROUTES[role_key]
-    owns = expand_boundary_patterns(args.owns) if args.owns else _default_owns(args.mode, ticket_spec)
+    owns = expand_boundary_patterns(args.owns) if args.owns else _default_owns(args.mode, ticket_spec, version=version)
     shared = expand_boundary_patterns(args.shared_edits) if args.shared_edits else (ticket_spec.shared_edits if ticket_spec else [])
 
     base_sha = args.base_sha or run_git(repo_root, ["rev-parse", "HEAD"]).stdout.strip()
@@ -536,7 +671,14 @@ def _resolve_launch_context(args: argparse.Namespace, repo_root: Path) -> Launch
         run_overrides=run_overrides,
         force_cli=bool(getattr(args, "force_cli_model", False)),
     )
-    profile_name = args.profile or ("READ_ONLY_REVIEW" if role.read_only else "HEADLESS_FAST")
+    if args.profile:
+        profile_name = args.profile
+    elif role.read_only or args.mode == "visual-review":
+        profile_name = "READ_ONLY_REVIEW"
+    elif ticket_spec is not None and _ticket_requires_hardware(ticket_spec):
+        profile_name = "ENGINE_BUILD_IMPORT"
+    else:
+        profile_name = "HEADLESS_FAST"
     lfs_mode = decide_lfs_mode(args.lfs_mode, role.role_key, profile_name, owns + shared)
     gate_cmd = args.gate_cmd if args.gate_cmd is not None else _default_shift_left_gate(role, base_sha, tech_spec, repo_root)
     verify_cmd = args.verify_cmd or (ticket_spec.verification_cmd if ticket_spec else "")
@@ -591,11 +733,14 @@ def _infer_role_key(mode: str, ticket_spec: TicketSpec | None) -> str:
     raise ValueError("--role is required when ticket ID is not an ARCH-NNN row in the technical spec.")
 
 
-def _default_owns(mode: str, ticket_spec: TicketSpec | None) -> list[str]:
+def _default_owns(mode: str, ticket_spec: TicketSpec | None, version: str = "") -> list[str]:
     if ticket_spec is not None:
         return list(ticket_spec.owns)
     if mode == "code-review":
         return list(CODE_REVIEW_OWNS)
+    if mode == "visual-review":
+        ver = version or "v0.0.0"
+        return [f"tests/playtest/{ver}-visual-review.md", f"tests/playtest/baselines/{ver}/**"]
     return []
 
 
@@ -649,7 +794,7 @@ def cmd_plan(args: argparse.Namespace) -> int:
 
     plan = compute_dag_plan(tickets, merged_ids, active_ids, active_bounds, active_hw_busy=active_hw_busy)
     print(json.dumps(plan, indent=2))
-    return 1 if plan["spec_same_group_overlaps"] else 0
+    return 1 if (plan["spec_same_group_overlaps"] or plan["spec_dag_incomparable_overlaps"]) else 0
 
 
 def cmd_launch(args: argparse.Namespace) -> int:
@@ -699,17 +844,28 @@ def cmd_launch(args: argparse.Namespace) -> int:
     return 0
 
 
-def _read_fatal_alerts(repo_root: Path, since_size: int) -> list[str]:
+def _read_fatal_alerts(repo_root: Path, since_size: int, target_tickets: Sequence[str] | None = None) -> list[str]:
     alerts_log = orchestrator_runtime_dir(repo_root) / "alerts.log"
     if not alerts_log.is_file():
         return []
     try:
+        sz = alerts_log.stat().st_size
+        offset = since_size if sz >= since_size else 0
         with alerts_log.open("rb") as fh:
-            fh.seek(since_size)
+            fh.seek(offset)
             text = fh.read().decode("utf-8", errors="replace")
     except OSError:
         return []
-    return [line for line in text.splitlines() if any(tok in line for tok in FATAL_ALERT_TOKENS)]
+    target_set = set(target_tickets or [])
+    out: list[str] = []
+    for line in text.splitlines():
+        if not any(tok in line for tok in FATAL_ALERT_TOKENS):
+            continue
+        if target_set and "ticket=" in line:
+            if not any(f"ticket={t}" in line for t in target_set):
+                continue
+        out.append(line)
+    return out
 
 
 def cmd_wait(args: argparse.Namespace) -> int:
@@ -729,18 +885,43 @@ def cmd_wait(args: argparse.Namespace) -> int:
         for tid in targets:
             exit_file = active_dir / f"{tid}.exit.json"
             meta_file = active_dir / f"{tid}.json"
+            meta: dict[str, Any] | None = None
+            if meta_file.is_file():
+                try:
+                    loaded_m = json.loads(meta_file.read_text(encoding="utf-8"))
+                    if isinstance(loaded_m, dict):
+                        meta = loaded_m
+                except (OSError, json.JSONDecodeError):
+                    meta = None
+            em: dict[str, Any] | None = None
             if exit_file.is_file():
-                completed[tid] = json.loads(exit_file.read_text(encoding="utf-8"))
-            elif meta_file.is_file():
-                meta = json.loads(meta_file.read_text(encoding="utf-8"))
-                if pid_alive(int(meta.get("pid", 0))):
+                try:
+                    loaded_e = json.loads(exit_file.read_text(encoding="utf-8"))
+                    if isinstance(loaded_e, dict):
+                        em = loaded_e
+                except (OSError, json.JSONDecodeError):
+                    em = None
+
+            # Only accept .exit.json if there is no newer live active meta with a different run_id
+            if em is not None:
+                if meta is not None and meta.get("run_id") and em.get("run_id") and em.get("run_id") != meta.get("run_id"):
+                    mpid = int(meta.get("pid", 0) or 0)
+                    mst = read_proc_stat(mpid) if mpid > 0 else None
+                    if mpid > 0 and pid_alive(mpid) and (not mst or mst.get("state") != "Z"):
+                        running.append(tid)
+                        continue
+                completed[tid] = em
+            elif meta is not None:
+                mpid = int(meta.get("pid", 0) or 0)
+                mst = read_proc_stat(mpid) if mpid > 0 else None
+                if mpid > 0 and pid_alive(mpid) and (not mst or mst.get("state") != "Z"):
                     running.append(tid)
                 else:
                     completed[tid] = {"exit_code": None, "note": "process_exited_without_marker"}
             else:
                 completed[tid] = {"exit_code": None, "note": "unregistered"}
 
-        fatal = _read_fatal_alerts(repo_root, initial_alerts_size)
+        fatal = _read_fatal_alerts(repo_root, initial_alerts_size, target_tickets=targets)
         done_now = (bool(completed) and args.any) or (not running) or bool(fatal)
         if done_now or time.monotonic() >= deadline:
             result = {
@@ -761,6 +942,14 @@ def cmd_verify_deferred(args: argparse.Namespace) -> int:
         ok, msg, status = check_watchdog_health(repo_root)
         if ok and int(status.get("win_workers", 0)) > 0:
             print(f"BLOCKED: Exclusive Hardware Verification active (win_workers={status.get('win_workers')}).", file=sys.stderr)
+            return 2
+        active_hw = [
+            m.get("ticket_id")
+            for m in _load_active_metas(repo_root)
+            if m.get("hardware_flag") == "GRANTED" or m.get("win_worker_scope") == "ue"
+        ]
+        if active_hw:
+            print(f"BLOCKED: Exclusive Hardware Verification held by active tickets {active_hw}.", file=sys.stderr)
             return 2
         if not ok:
             print(f"WARN: Watchdog not running ({msg}); proceeding with direct verification.", file=sys.stderr)
@@ -825,6 +1014,95 @@ def _add_launch_parser(sub: argparse._SubParsersAction[argparse.ArgumentParser])
     p.add_argument("--dry-run", action="store_true")
 
 
+def checkpoint_wip_worktree(
+    worktree: Path,
+    ticket_id: str,
+    owns: Sequence[str],
+    shared_edits: Sequence[str] = (),
+    reason: str = "output token limit",
+) -> tuple[int, dict[str, Any]]:
+    """Safely commit in-bounds dirty worktree edits as a WIP checkpoint before resume."""
+    worktree = worktree.resolve()
+    status_res = run_git(worktree, ["status", "--porcelain", "-uall"])
+    if status_res.returncode != 0:
+        return 2, {"committed": False, "error": f"git status failed: {status_res.stderr.strip()}"}
+
+    dirty_files: list[str] = []
+    boundary_check_files: list[str] = []
+    for raw_line in status_res.stdout.splitlines():
+        if len(raw_line) < 4:
+            continue
+        path_part = raw_line[3:].strip()
+        if " -> " in path_part:
+            src_part, dst_part = path_part.split(" -> ", 1)
+            src_clean = src_part.strip().strip('"').replace("\\", "/")
+            dst_clean = dst_part.strip().strip('"').replace("\\", "/")
+            if src_clean:
+                boundary_check_files.append(src_clean)
+            if dst_clean:
+                dirty_files.append(dst_clean)
+                boundary_check_files.append(dst_clean)
+            continue
+        cleaned = path_part.strip('"').replace("\\", "/")
+        if cleaned:
+            dirty_files.append(cleaned)
+            boundary_check_files.append(cleaned)
+
+    if not dirty_files:
+        head = run_git(worktree, ["rev-parse", "--short", "HEAD"]).stdout.strip()
+        return 0, {"committed": False, "reason": "working_tree_clean", "head_sha": head, "files": []}
+
+    allowed = expand_boundary_patterns(list(owns) + list(shared_edits))
+    violations: list[str] = []
+    for rel in boundary_check_files:
+        if any(rel == pref.rstrip("/") or rel.startswith(pref) for pref in FORBIDDEN_COMMIT_PREFIXES):
+            violations.append(f"forbidden:{rel}")
+        elif not allowed or not matches_boundary(rel, allowed):
+            violations.append(f"out_of_bounds:{rel}")
+
+    if violations:
+        return 1, {
+            "committed": False,
+            "error": "Refusing WIP checkpoint because dirty files fall outside Owns + Shared edits.",
+            "violations": violations,
+            "files": dirty_files,
+        }
+
+    add_res = run_git(worktree, ["add", "--", *dirty_files], timeout=120)
+    if add_res.returncode != 0:
+        return 2, {"committed": False, "error": f"git add failed: {add_res.stderr.strip()}"}
+
+    msg = f"WIP: {ticket_id} checkpoint before resume ({reason})"
+    commit_res = run_git(worktree, ["commit", "-m", msg], timeout=120)
+    if commit_res.returncode != 0:
+        return 2, {"committed": False, "error": f"git commit failed: {commit_res.stderr.strip()}"}
+
+    wip_sha = run_git(worktree, ["rev-parse", "HEAD"]).stdout.strip()
+    return 0, {"committed": True, "wip_sha": wip_sha, "message": msg, "files": dirty_files}
+
+
+def cmd_checkpoint_wip(args: argparse.Namespace) -> int:
+    owns = list(args.owns or [])
+    shared = list(args.shared_edits or [])
+    if args.spec and not owns:
+        spec_path = args.spec if args.spec.is_absolute() else (find_repo_root(args.repo_root) / args.spec)
+        if spec_path.is_file():
+            tickets = parse_technical_spec_tickets(spec_path)
+            spec_ticket = next((t for t in tickets if t.ticket_id == args.ticket), None)
+            if spec_ticket:
+                owns = list(spec_ticket.owns)
+                shared = list(spec_ticket.shared_edits)
+    rc, payload = checkpoint_wip_worktree(
+        args.worktree,
+        args.ticket,
+        owns=owns,
+        shared_edits=shared,
+        reason=args.reason,
+    )
+    print(json.dumps(payload, indent=2))
+    return rc
+
+
 def _add_wait_and_verify_parsers(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
     pw = sub.add_parser("wait", help="Wait for first (--any) or all tickets in a wave to finish")
     pw.add_argument("--repo-root", type=Path, default=None)
@@ -842,6 +1120,15 @@ def _add_wait_and_verify_parsers(sub: argparse._SubParsersAction[argparse.Argume
     pv.add_argument("--base", default=None)
     pv.add_argument("--log-label", default=None)
 
+    pc = sub.add_parser("checkpoint-wip", help="Safely commit in-bounds partial worktape edits as WIP before resume")
+    pc.add_argument("--repo-root", type=Path, default=None)
+    pc.add_argument("--worktree", type=Path, required=True)
+    pc.add_argument("--ticket", required=True)
+    pc.add_argument("--spec", type=Path, default=None)
+    pc.add_argument("--owns", nargs="*", default=None)
+    pc.add_argument("--shared-edits", nargs="*", default=None)
+    pc.add_argument("--reason", default="output token limit")
+
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Orchestrator DAG scheduler, launcher & monitor CLI")
@@ -857,6 +1144,8 @@ def main(argv: list[str] | None = None) -> int:
         return cmd_launch(args)
     if args.command == "wait":
         return cmd_wait(args)
+    if args.command == "checkpoint-wip":
+        return cmd_checkpoint_wip(args)
     return cmd_verify_deferred(args)
 
 

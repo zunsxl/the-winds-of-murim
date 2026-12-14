@@ -89,7 +89,7 @@ When `playtest` produces unbaselined `Capture` images:
 3. Write `tests/playtest/vX.Y.Z-visual-review.md` (`Commit SHA`, explicit list of reference boards compared, and table of `PT-N | ART-XXX | View | PASS/FAIL | Reason & Owner Routing`).
 4. **Two-Stage Baseline Lock (`PROC-004`):**
    - For **`Tier 1: Greybox`** shader proofs: copy `PASS` captures to `tests/playtest/baselines/vX.Y.Z/` and commit on the implementation branch.
-   - For **`Tier 2: Production`**: do **not** solo-lock `tests/playtest/baselines/vX.Y.Z/` until the **cold independent `Art Reviewer` (`PROC-004`) returns `PASS`** across all captures. Once `Art Reviewer` passes, promote all verified PNGs from that exact commit SHA to `tests/playtest/baselines/vX.Y.Z/` (Git LFS tracked) and commit on `vX.Y.Z-impl`.
+   - For **`Tier 2: Production`**: do **not** solo-lock `tests/playtest/baselines/vX.Y.Z/` before the single cold `Art Reviewer` (`PROC-004`) pass runs. Once either (a) `Art Reviewer` returns `PASS` across all captures, **or** (b) Stage 1 visual review remediation changes are applied, merged, verified, and marked `PASS` (post-remediation), promote all verified PNGs from that exact commit SHA to `tests/playtest/baselines/vX.Y.Z/` (Git LFS tracked) and commit on `vX.Y.Z-impl`.
 
 ## When blocked & Communication
 Keep updates terse: **Done / Waiting / Needed from Owner**. If image generation/editing tools are unavailable, state it plainly and never fake or skip mockup/asset delivery.

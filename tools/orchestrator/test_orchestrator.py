@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import io
 import json
 import os
 import subprocess
@@ -10,6 +11,7 @@ import sys
 import tempfile
 import time
 import unittest
+from contextlib import redirect_stdout
 from pathlib import Path
 from unittest import mock
 
@@ -41,6 +43,15 @@ class TestCommonBoundaries(unittest.TestCase):
         self.assertTrue(orch_common.find_boundary_overlaps(["Content/Data/*.json"], ["Content/Data/WeatherConfig.json"]))
         self.assertFalse(orch_common.find_boundary_overlaps(["Content/Data/*.json"], ["Content/Data/*.csv"]))
         self.assertFalse(orch_common.find_boundary_overlaps(["Source/MurimCore/"], ["Staging/Terrain/"]))
+        # Disjoint filename-prefix globs and sibling directories must not false-overlap.
+        self.assertFalse(orch_common.find_boundary_overlaps(["Staging/City/Catalog*"], ["Staging/City/Rooms/"]))
+        self.assertFalse(orch_common.find_boundary_overlaps(["Content/Data/SJ_Buildings*.json"], ["Content/Data/SJ_Water*.json"]))
+        self.assertFalse(orch_common.find_boundary_overlaps(["Staging/Meshes/*_D.png"], ["Staging/Meshes/*_H.png"]))
+        self.assertFalse(orch_common.find_boundary_overlaps(["Staging/City/Cat"], ["Staging/City/Catalog*"]))
+        # True overlapping globs remain conservatively detected.
+        self.assertTrue(orch_common.find_boundary_overlaps(["Staging/City/Catalog*"], ["Staging/City/"]))
+        self.assertTrue(orch_common.find_boundary_overlaps(["Staging/City/Catalog*"], ["Staging/City/Catalog/sub.json"]))
+        self.assertTrue(orch_common.find_boundary_overlaps(["Staging/Meshes/*_D.png"], ["Staging/Meshes/Sub/"]))
 
     def test_role_route_defaults_match_pi_profiles(self) -> None:
         for role_key in ("designer", "technical-artist"):
@@ -223,7 +234,54 @@ class TestDispatchDagAndWait(unittest.TestCase):
         self.assertEqual(orch_dispatch.decide_lfs_mode("auto", "code-reviewer", "HEADLESS_FAST", ["Source/"]), "selective")
         self.assertEqual(orch_dispatch.decide_lfs_mode("auto", "art-reviewer", "READ_ONLY_REVIEW", []), "selective")
         self.assertEqual(orch_dispatch.decide_lfs_mode("auto", "implementer", "HEADLESS_FAST", ["Source/MurimCore/"]), "selective")
+        self.assertEqual(
+            orch_dispatch.decide_lfs_mode("auto", "implementer", "HEADLESS_FAST", ["Source/MurimCore/", "Content/Data/ShuangjinBounds.json"]),
+            "selective",
+        )
+        self.assertEqual(orch_dispatch.decide_lfs_mode("auto", "implementer", "HEADLESS_FAST", ["Content/Environment/Shuangjin/"]), "full")
         self.assertEqual(orch_dispatch.decide_lfs_mode("auto", "technical-artist", "ENGINE_BUILD_IMPORT", ["Content/Core/"]), "full")
+
+    def test_dag_incomparable_overlaps_detect_cross_group_conflicts(self) -> None:
+        t1 = btb.TicketSpec(
+            ticket_id="ARCH-001",
+            title="Seed",
+            owner="Implementer",
+            role_key="implementer",
+            scope_text="",
+            depends_on=[],
+            owns=["Content/Data/Shuangjin.json", "quality-gates/tests/test_gates.py"],
+            group="1",
+        )
+        t2 = btb.TicketSpec(
+            ticket_id="ARCH-002",
+            title="Designer",
+            owner="Designer",
+            role_key="designer",
+            scope_text="",
+            depends_on=[],
+            owns=["ArtSource/Concepts_2D/Shuangjin/"],
+            shared_edits=["quality-gates/tests/test_gates.py"],
+            group="2",
+        )
+        t3 = btb.TicketSpec(
+            ticket_id="ARCH-003",
+            title="Ordered consumer",
+            owner="Implementer",
+            role_key="implementer",
+            scope_text="",
+            depends_on=["ARCH-001"],
+            owns=["Source/MurimGame/Automation/"],
+            shared_edits=["quality-gates/tests/test_gates.py"],
+            group="3",
+        )
+        plan = orch_dispatch.compute_dag_plan([t1, t2, t3], set(), set(), {})
+        self.assertEqual(plan["spec_same_group_overlaps"], [])
+        pairs = [tuple(item["tickets"]) for item in plan["spec_dag_incomparable_overlaps"]]
+        # ARCH-001 & ARCH-002 (and ARCH-002 & ARCH-003) are cross-group & incomparable -> flagged;
+        # ARCH-001 & ARCH-003 are ordered via depends_on -> NOT flagged.
+        self.assertIn(("ARCH-001", "ARCH-002"), pairs)
+        self.assertIn(("ARCH-002", "ARCH-003"), pairs)
+        self.assertNotIn(("ARCH-001", "ARCH-003"), pairs)
 
     def test_wait_any_returns_on_first_exit_marker(self) -> None:
         with tempfile.TemporaryDirectory() as td:
@@ -493,6 +551,7 @@ class TestPipelineAndSpecModelOverrides(unittest.TestCase):
         )
         self.assertIn("DELEGATED PRODUCT / TRADEOFF AUTHORITY", prompt)
         self.assertIn("ARCHITECT-COLD-REVIEW", prompt)
+        self.assertIn("dispatch.py plan", prompt)
         self.assertIn("antigravity/gemini-4-neon", prompt)
         self.assertIn("#42", prompt)
 
@@ -1311,6 +1370,656 @@ class TestPipelineAndSpecModelOverrides(unittest.TestCase):
             self.assertEqual(pstate["stages"]["PRODUCT-MANAGER"]["status"], "completed")
             self.assertEqual(pstate["stages"]["SOFTWARE-ARCHITECT"]["status"], "pending")
             self.assertEqual(pstate["stages"]["ARCHITECT-COLD-REVIEW"]["status"], "pending")
+
+
+class TestAntiTruncationAndRecovery(unittest.TestCase):
+    def _init_git_repo(self, path: Path) -> str:
+        path.mkdir(parents=True, exist_ok=True)
+        subprocess.run(["git", "-C", str(path), "init", "-q"], check=True)
+        subprocess.run(["git", "-C", str(path), "config", "user.name", "Test"], check=True)
+        subprocess.run(["git", "-C", str(path), "config", "user.email", "test@example.com"], check=True)
+        (path / "README.md").write_text("base\n", encoding="utf-8")
+        (path / ".gitignore").write_text("Saved/\n", encoding="utf-8")
+        subprocess.run(["git", "-C", str(path), "add", "."], check=True)
+        subprocess.run(["git", "-C", str(path), "commit", "-q", "-m", "init"], check=True)
+        return subprocess.check_output(["git", "-C", str(path), "rev-parse", "HEAD"], text=True).strip()
+
+    def test_child_prompt_includes_anti_truncation_and_resume_rules(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            repo = Path(td) / "repo"
+            repo.mkdir()
+            (repo / ".pi" / "profiles").mkdir(parents=True)
+            (repo / ".pi" / "profiles" / "technical-artist.json").write_text(
+                json.dumps({"instructions": "Role instructions."}),
+                encoding="utf-8",
+            )
+            role = orch_common.ROLE_ROUTES["technical-artist"]
+            ctx1 = orch_dispatch.LaunchContext(
+                repo_root=repo,
+                version="v0.2.1",
+                release_tier="Tier 2: Production",
+                ticket_id="ARCH-012",
+                role=role,
+                mode="ticket",
+                base_sha="abc1234",
+                branch="v0.2.1-impl-ARCH-012",
+                worktree=repo,
+                tech_spec_rel="docs/specs/v0.2.1-technical-spec.md",
+                prod_spec_rel="docs/specs/v0.2.1.md",
+                brief_path=None,
+                owns=["Staging/Meshes/Shuangjin/Props/"],
+                shared_edits=[],
+                verify_cmd="bash tools/verify-all.sh --suite art",
+                gate_cmd="python3 quality-gates/run_gates.py",
+                hardware_flag="DEFERRED",
+                profile_name="DCC_TERRAIN",
+                runtime="pi-profile",
+                provider="openai-codex",
+                model="gpt-6.3-astra",
+                thinking="high",
+                mirror_dir="",
+                run_id="ARCH-012-1",
+                log_path=repo / "log.txt",
+                lfs_mode="auto",
+                extra_instructions="",
+                attempt=1,
+            )
+            p1 = orch_dispatch.build_child_prompt(ctx1)
+            self.assertIn("ANTI-TRUNCATION OUTPUT BUDGETING", p1)
+            self.assertIn("Saved/Previews/ARCH-012/", p1)
+            self.assertNotIn("RESUME ATTEMPT", p1)
+
+            ctx2 = orch_dispatch.LaunchContext(**{**ctx1.__dict__, "attempt": 2})
+            p2 = orch_dispatch.build_child_prompt(ctx2)
+            self.assertIn("RESUME ATTEMPT 2 PROTOCOL", p2)
+            self.assertIn("WIP:", p2)
+
+    def test_spawn_wrapper_records_output_truncated_in_exit_marker(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            repo = Path(td) / "repo"
+            repo.mkdir()
+            active = repo / "Saved" / "Logs" / "orchestrator" / "active"
+            ver = repo / "Saved" / "Logs" / "orchestrator" / "v0.2.1"
+            active.mkdir(parents=True)
+            ver.mkdir(parents=True)
+            log_path = ver / "ARCH-012-1.log"
+            ctx = orch_dispatch.LaunchContext(
+                repo_root=repo,
+                version="v0.2.1",
+                release_tier="Tier 2: Production",
+                ticket_id="ARCH-012",
+                role=orch_common.ROLE_ROUTES["technical-artist"],
+                mode="ticket",
+                base_sha="abc1234",
+                branch="v0.2.1-impl-ARCH-012",
+                worktree=repo,
+                tech_spec_rel="docs/specs/v0.2.1-technical-spec.md",
+                prod_spec_rel="",
+                brief_path=None,
+                owns=["a.txt"],
+                shared_edits=[],
+                verify_cmd="",
+                gate_cmd="",
+                hardware_flag="DEFERRED",
+                profile_name="HEADLESS_FAST",
+                runtime="pi-profile",
+                provider="openai-codex",
+                model="gpt-6.3-astra",
+                thinking="high",
+                mirror_dir="",
+                run_id="ARCH-012-trunc",
+                log_path=log_path,
+                lfs_mode="auto",
+                extra_instructions="",
+                attempt=1,
+            )
+            fake_cmd = [
+                sys.executable,
+                "-c",
+                "import sys; print('Response was truncated: the model reached its output token limit.'); sys.exit(1)",
+            ]
+            with mock.patch.object(orch_dispatch, "build_dispatch_command", return_value=fake_cmd):
+                orch_dispatch._spawn_detached_child(ctx, "hello")
+
+            exit_marker = active / "ARCH-012.exit.json"
+            deadline = time.monotonic() + 10.0
+            while not exit_marker.is_file() and time.monotonic() < deadline:
+                time.sleep(0.05)
+            self.assertTrue(exit_marker.is_file(), "Exit marker should be written by wrapper")
+            data = json.loads(exit_marker.read_text(encoding="utf-8"))
+            self.assertEqual(data["exit_code"], 1)
+            self.assertTrue(data["output_truncated"])
+            self.assertEqual(data["exit_reason"], "output_token_limit")
+
+    def test_audit_truncated_safeguards_pass_only_after_clean_non_wip_commit(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            repo = Path(td) / "repo"
+            base_sha = self._init_git_repo(repo)
+            active = repo / "Saved" / "Logs" / "orchestrator" / "active"
+            ver = repo / "Saved" / "Logs" / "orchestrator" / "v0.2.1"
+            active.mkdir(parents=True)
+            ver.mkdir(parents=True)
+
+            # 1. Authoring ticket with clean non-WIP commit + report + strict Owns + truncated exit 1 -> PASS with warning
+            (repo / "owned.txt").write_text("done\n", encoding="utf-8")
+            subprocess.run(["git", "-C", str(repo), "add", "owned.txt"], check=True)
+            subprocess.run(["git", "-C", str(repo), "commit", "-q", "-m", "ARCH-012: complete work"], check=True)
+            log_ok = ver / "ARCH-012.log"
+            log_ok.write_text(
+                "Response was truncated: the model reached its output token limit.\n"
+                "## ARCH-012 Completion Report\nOwnership Audit: 1/1 in bounds.\n",
+                encoding="utf-8",
+            )
+            orch_common.atomic_write_json(
+                active / "ARCH-012.exit.json",
+                {
+                    "run_id": "r1",
+                    "exit_code": 1,
+                    "log_file": str(log_ok),
+                    "output_truncated": True,
+                    "exit_reason": "output_token_limit",
+                },
+            )
+            res_ok = orch_audit.run_ticket_audit(
+                orch_audit.AuditConfig(
+                    repo_root=repo,
+                    worktree=repo,
+                    base_sha=base_sha,
+                    ticket_id="ARCH-012",
+                    role_key="technical-artist",
+                    owns=["owned.txt"],
+                    shared_edits=[],
+                    log_file=log_ok,
+                    run_gates=False,
+                )
+            )
+            self.assertTrue(res_ok.passed, f"Expected pass with warning, got failures={res_ok.failures}")
+            self.assertTrue(res_ok.checks["transcript"]["truncated_after_clean_commit"])
+            self.assertTrue(any("Output token limit reached" in w for w in res_ok.warnings))
+
+            # 2. Same commit, but read-only art-reviewer role -> MUST FAIL (never waive truncated review verdicts)
+            res_review = orch_audit.run_ticket_audit(
+                orch_audit.AuditConfig(
+                    repo_root=repo,
+                    worktree=repo,
+                    base_sha=subprocess.check_output(["git", "-C", str(repo), "rev-parse", "HEAD"], text=True).strip(),
+                    ticket_id="ARCH-012",
+                    role_key="art-reviewer",
+                    owns=[],
+                    shared_edits=[],
+                    log_file=log_ok,
+                    run_gates=False,
+                )
+            )
+            self.assertFalse(res_review.passed)
+            self.assertTrue(any("OUTPUT_TOKEN_LIMIT_INCOMPLETE" in f for f in res_review.failures))
+
+            # 3. Missing completion report on truncated exit -> MUST FAIL
+            log_norep = ver / "ARCH-006.log"
+            log_norep.write_text("Response was truncated: the model reached its output token limit.\n", encoding="utf-8")
+            orch_common.atomic_write_json(
+                active / "ARCH-006.exit.json",
+                {"run_id": "r2", "exit_code": 1, "log_file": str(log_norep), "output_truncated": True},
+            )
+            res_norep = orch_audit.run_ticket_audit(
+                orch_audit.AuditConfig(
+                    repo_root=repo,
+                    worktree=repo,
+                    base_sha=base_sha,
+                    ticket_id="ARCH-006",
+                    role_key="technical-artist",
+                    owns=["owned.txt"],
+                    shared_edits=[],
+                    log_file=log_norep,
+                    run_gates=False,
+                )
+            )
+            self.assertFalse(res_norep.passed)
+            self.assertTrue(any("OUTPUT_TOKEN_LIMIT_INCOMPLETE" in f for f in res_norep.failures))
+
+            # 4. Non-truncation exit_code=1 -> MUST STILL FAIL even with clean commit + report
+            log_err = ver / "ARCH-099.log"
+            log_err.write_text("## ARCH-099 Completion Report\nAssertionError: test failed\n", encoding="utf-8")
+            orch_common.atomic_write_json(
+                active / "ARCH-099.exit.json",
+                {"run_id": "r3", "exit_code": 1, "log_file": str(log_err), "output_truncated": False},
+            )
+            res_err = orch_audit.run_ticket_audit(
+                orch_audit.AuditConfig(
+                    repo_root=repo,
+                    worktree=repo,
+                    base_sha=base_sha,
+                    ticket_id="ARCH-099",
+                    role_key="technical-artist",
+                    owns=["owned.txt"],
+                    shared_edits=[],
+                    log_file=log_err,
+                    run_gates=False,
+                )
+            )
+            self.assertFalse(res_err.passed)
+            self.assertTrue(any("Non-zero child exit code: 1" in f for f in res_err.failures))
+
+            # 5. WIP checkpoint tip commit -> MUST FAIL audit even with exit_code=0 or truncated exit_code=1
+            (repo / "owned.txt").write_text("partial\n", encoding="utf-8")
+            rc_wip, wip_info = orch_dispatch.checkpoint_wip_worktree(
+                repo, "ARCH-012", owns=["owned.txt"], reason="output token limit"
+            )
+            self.assertEqual(rc_wip, 0)
+            self.assertTrue(wip_info["committed"])
+            self.assertTrue(wip_info["message"].startswith("WIP: ARCH-012"))
+
+            res_wip = orch_audit.run_ticket_audit(
+                orch_audit.AuditConfig(
+                    repo_root=repo,
+                    worktree=repo,
+                    base_sha=base_sha,
+                    ticket_id="ARCH-012",
+                    role_key="technical-artist",
+                    owns=["owned.txt"],
+                    shared_edits=[],
+                    log_file=log_ok,
+                    run_gates=False,
+                )
+            )
+            self.assertFalse(res_wip.passed)
+            self.assertTrue(any("WIP checkpoint commit" in f for f in res_wip.failures))
+
+            # 6. checkpoint-wip MUST refuse out-of-bounds dirty files
+            (repo / "unowned.txt").write_text("oops\n", encoding="utf-8")
+            rc_oob, oob_info = orch_dispatch.checkpoint_wip_worktree(
+                repo, "ARCH-012", owns=["owned.txt"]
+            )
+            self.assertEqual(rc_oob, 1)
+            self.assertFalse(oob_info["committed"])
+            self.assertIn("out_of_bounds:unowned.txt", oob_info["violations"])
+
+    def test_pm_auto_handoff_to_sa_when_pr_has_only_technical_spec(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            repo = Path(td) / "tech-debt-repo"
+            specs_dir = repo / "docs" / "specs"
+            specs_dir.mkdir(parents=True)
+            # Only technical-spec exists (no v0.9.1.md product spec) -> technical-debt PR
+            (specs_dir / "v0.9.1-technical-spec.md").write_text(
+                "# Technical Spec v0.9.1\n\n## Implementation Tickets\n",
+                encoding="utf-8",
+            )
+            called_stages: list[str] = []
+
+            def fake_run_stage_agent(**kwargs):
+                called_stages.append(str(kwargs["stage_id"]))
+                log_p = repo / "Saved" / "Logs" / "orchestrator" / "v0.9.1" / f"{kwargs['stage_id']}.log"
+                log_p.parent.mkdir(parents=True, exist_ok=True)
+                log_p.write_text("ok\n", encoding="utf-8")
+                return 0, log_p
+
+            with (
+                mock.patch.object(orch_pipeline, "find_repo_root", return_value=repo),
+                mock.patch.object(orch_pipeline, "_ensure_watchdog"),
+                mock.patch.object(orch_pipeline, "_prepare_spec_worktree", return_value=(repo, "abc123")),
+                mock.patch.object(orch_pipeline, "_cleanup_spec_worktree"),
+                mock.patch.object(orch_pipeline, "_run_stage_agent", side_effect=fake_run_stage_agent),
+                mock.patch.object(orch_pipeline, "verify_architect_handoff", return_value=(True, "ok")),
+                mock.patch.object(orch_pipeline, "_sync_spec_worktree_to_pr", return_value=(True, "pushed")),
+                mock.patch.object(
+                    orch_pipeline,
+                    "load_stage_auto_start",
+                    return_value={"SOFTWARE-ARCHITECT": False, "ORCHESTRATOR": False},
+                ),
+            ):
+                rc = orch_pipeline.main(
+                    [
+                        "run",
+                        "--repo-root",
+                        str(repo),
+                        "--version",
+                        "v0.9.1",
+                        "--branch",
+                        "v0.9.1-spec",
+                        "--pr",
+                        "42",
+                    ]
+                )
+
+            self.assertEqual(rc, 0)
+            # PM-COLD-REVIEW and PRODUCT-MANAGER must NOT run; SA runs immediately even with SA auto-start False
+            self.assertNotIn("PM-COLD-REVIEW", called_stages)
+            self.assertNotIn("PRODUCT-MANAGER", called_stages)
+            self.assertIn("SOFTWARE-ARCHITECT", called_stages)
+
+            state = json.loads(orch_pipeline.pipeline_state_path(repo, "v0.9.1").read_text(encoding="utf-8"))
+            self.assertEqual(state["stages"]["PRODUCT-MANAGER"]["status"], "completed")
+            self.assertTrue(state["stages"]["PRODUCT-MANAGER"].get("skipped_tech_debt"))
+            self.assertEqual(state["stages"]["PM-COLD-REVIEW"]["status"], "skipped")
+            self.assertEqual(state["stages"]["SOFTWARE-ARCHITECT"]["status"], "completed")
+
+    def test_locate_tech_spec_from_git_refs_stage1_gates_and_dedicated_release_lock(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            bare = root / "origin.git"
+            repo = root / "repo"
+            subprocess.run(["git", "init", "--bare", "-q", str(bare)], check=True)
+            subprocess.run(["git", "init", "-q", "-b", "main", str(repo)], check=True)
+            subprocess.run(["git", "-C", str(repo), "config", "user.email", "t@t"], check=True)
+            subprocess.run(["git", "-C", str(repo), "config", "user.name", "T"], check=True)
+            (repo / "quality-gates").mkdir(parents=True)
+            gate_args_log = root / "gate_args.json"
+            (repo / "quality-gates" / "run_gates.py").write_text(
+                f"import json, sys\nfrom pathlib import Path\nPath({str(gate_args_log)!r}).write_text(json.dumps(sys.argv[1:]))\n"
+                "print('## Gate: Code Quality\\n**Decision:** **PASS**')\nsys.exit(0)\n",
+                encoding="utf-8",
+            )
+            (repo / "agents").mkdir()
+            (repo / "agents" / "orchestrator.md").write_text("# orch\n", encoding="utf-8")
+            (repo / "README.md").write_text("# repo\n", encoding="utf-8")
+            subprocess.run(["git", "-C", str(repo), "add", "."], check=True)
+            subprocess.run(["git", "-C", str(repo), "commit", "-q", "-m", "init"], check=True)
+            subprocess.run(["git", "-C", str(repo), "remote", "add", "origin", str(bare)], check=True)
+            subprocess.run(["git", "-C", str(repo), "push", "-q", "-u", "origin", "main"], check=True)
+
+            # Commit technical spec ONLY on origin/v0.9.5-spec, then return repo_root to main & delete local spec branch
+            subprocess.run(["git", "-C", str(repo), "checkout", "-q", "-b", "v0.9.5-spec"], check=True)
+            (repo / "docs" / "specs").mkdir(parents=True)
+            (repo / "docs" / "specs" / "v0.9.5-technical-spec.md").write_text(
+                "# Tech Spec v0.9.5\n\n## Implementation Tickets\n"
+                "| ID | Title | Owner | Scope and contract | Depends On | ACs | Checks |\n"
+                "|---|---|---|---|---|---|---|\n"
+                "| ARCH-001 | Core | Implementer | **Owns:** `src/a.txt` | None | AC-1 | T-1 |\n",
+                encoding="utf-8",
+            )
+            subprocess.run(["git", "-C", str(repo), "add", "."], check=True)
+            subprocess.run(["git", "-C", str(repo), "commit", "-q", "-m", "spec"], check=True)
+            subprocess.run(["git", "-C", str(repo), "push", "-q", "-u", "origin", "v0.9.5-spec"], check=True)
+            subprocess.run(["git", "-C", str(repo), "checkout", "-q", "main"], check=True)
+            subprocess.run(["git", "-C", str(repo), "branch", "-D", "v0.9.5-spec"], check=True)
+
+            # 1. _locate_tech_spec materializes from origin/v0.9.5-spec even when repo_root is on main
+            found_spec = orch_pipeline._locate_tech_spec(repo, "v0.9.5")
+            self.assertIsNotNone(found_spec)
+            self.assertTrue(found_spec.is_file())
+
+            # 2. STAGE1-GATES executes run_gates.py with all 4 Stage 1 gates and writes active/STAGE1-GATES.exit.json
+            rc_s1 = orch_pipeline.main(
+                ["stage-start", "--repo-root", str(repo), "--version", "v0.9.5", "--stage", "STAGE1-GATES", "--mode", "start"]
+            )
+            self.assertEqual(rc_s1, 0)
+            gate_argv = json.loads(gate_args_log.read_text(encoding="utf-8"))
+            for g in ("code-quality", "correctness-maintainability", "security-privacy", "art-quality"):
+                self.assertIn(g, gate_argv)
+            active_dir = orch_common.orchestrator_runtime_dir(repo) / "active"
+            self.assertFalse((active_dir / "STAGE1-GATES.json").exists())
+            self.assertTrue((active_dir / "STAGE1-GATES.exit.json").is_file())
+
+            # 3. RELEASE-LOCK uses dedicated RELEASE-LOCK stage (not ORCHESTRATOR rerun) and normalizes branch="main"
+            buf = io.StringIO()
+            with redirect_stdout(buf):
+                rc_rel = orch_pipeline.main(
+                    [
+                        "stage-start",
+                        "--repo-root",
+                        str(repo),
+                        "--version",
+                        "v0.9.5",
+                        "--stage",
+                        "RELEASE-LOCK",
+                        "--mode",
+                        "start",
+                        "--branch",
+                        "main",
+                        "--dry-run",
+                    ]
+                )
+            self.assertEqual(rc_rel, 0)
+            rel_payload = json.loads(buf.getvalue())
+            self.assertEqual(rel_payload["stage"], "RELEASE-LOCK")
+            self.assertEqual(rel_payload["branch"], "v0.9.5-spec")
+
+    def test_checkpoint_wip_cli_with_spec_resume_worktree_and_visual_review_defaults(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            repo = root / "repo"
+            subprocess.run(["git", "init", "-q", "-b", "main", str(repo)], check=True)
+            subprocess.run(["git", "-C", str(repo), "config", "user.email", "t@t"], check=True)
+            subprocess.run(["git", "-C", str(repo), "config", "user.name", "T"], check=True)
+            (repo / "docs" / "specs").mkdir(parents=True)
+            spec_p = repo / "docs" / "specs" / "v0.9.6-technical-spec.md"
+            spec_p.write_text(
+                "# Tech Spec v0.9.6\n\n## Implementation Tickets\n"
+                "| ID | Title | Owner | Scope and contract | Depends On | ACs | Checks |\n"
+                "|---|---|---|---|---|---|---|\n"
+                "| ARCH-001 | Core | Implementer | **Owns:** `src/a.txt` | None | AC-1 | T-1 |\n",
+                encoding="utf-8",
+            )
+            (repo / "src").mkdir()
+            (repo / "src" / "a.txt").write_text("v1\n", encoding="utf-8")
+            (repo / "outside.txt").write_text("secret\n", encoding="utf-8")
+            subprocess.run(["git", "-C", str(repo), "add", "."], check=True)
+            subprocess.run(["git", "-C", str(repo), "commit", "-q", "-m", "init"], check=True)
+            base_sha = subprocess.run(["git", "-C", str(repo), "rev-parse", "HEAD"], stdout=subprocess.PIPE, text=True, check=True).stdout.strip()
+
+            # 1. checkpoint-wip CLI with --spec works cleanly without AttributeError
+            (repo / "src" / "a.txt").write_text("v2 wip\n", encoding="utf-8")
+            buf = io.StringIO()
+            with redirect_stdout(buf):
+                rc_wip = orch_dispatch.main(
+                    [
+                        "checkpoint-wip",
+                        "--repo-root",
+                        str(repo),
+                        "--worktree",
+                        str(repo),
+                        "--ticket",
+                        "ARCH-001",
+                        "--spec",
+                        str(spec_p),
+                    ]
+                )
+            self.assertEqual(rc_wip, 0)
+            wip_res = json.loads(buf.getvalue())
+            self.assertTrue(wip_res["committed"])
+            self.assertIn("WIP: ARCH-001", wip_res["message"])
+
+            # 2. Out-of-bounds rename (outside.txt -> src/a.txt) must be rejected by checkpoint_wip_worktree
+            subprocess.run(["git", "-C", str(repo), "mv", "-f", "outside.txt", "src/a.txt"], check=True)
+            rc_oob, oob_res = orch_dispatch.checkpoint_wip_worktree(repo, "ARCH-001", owns=["src/a.txt"])
+            self.assertEqual(rc_oob, 1)
+            self.assertTrue(any("outside.txt" in v for v in oob_res.get("violations", [])))
+            subprocess.run(["git", "-C", str(repo), "reset", "--hard", "HEAD"], check=True)
+
+            # 3. create_isolated_worktree with attempt=2 reuses existing worktree & cleans stale lock
+            wt_p = root / "twom-ARCH-001"
+            subprocess.run(["git", "-C", str(repo), "worktree", "add", "-q", "-b", "v0.9.6-impl-ARCH-001", str(wt_p), base_sha], check=True)
+            gitdir = orch_common.resolve_gitdir(wt_p)
+            (gitdir / "index.lock").write_text("stale", encoding="utf-8")
+            ctx = orch_dispatch.LaunchContext(
+                repo_root=repo,
+                version="v0.9.6",
+                ticket_id="ARCH-001",
+                run_id="ARCH-001-r2",
+                mode="ticket",
+                role=orch_common.ROLE_ROUTES["implementer"],
+                branch="v0.9.6-impl-ARCH-001",
+                base_sha=base_sha,
+                worktree=wt_p,
+                lfs_mode="selective",
+                profile_name="HEADLESS_FAST",
+                hardware_flag="DEFERRED",
+                owns=["src/a.txt"],
+                shared_edits=[],
+                brief_path=None,
+                log_path=root / "a.log",
+                verify_cmd="",
+                gate_cmd="",
+                runtime="pi-profile",
+                provider="antigravity",
+                model="gemini-4-hydrogen",
+                thinking="high",
+                mirror_dir="",
+                attempt=2,
+                release_tier="Tier 1",
+                tech_spec_rel="docs/specs/v0.9.6-technical-spec.md",
+                prod_spec_rel="",
+                extra_instructions="",
+            )
+            orch_dispatch.create_isolated_worktree(ctx)
+            self.assertFalse((gitdir / "index.lock").exists())
+
+            # 4. REVIEW-DESIGN (visual-review) defaults to non-empty owns & READ_ONLY_REVIEW profile
+            rd_owns = orch_dispatch._default_owns("visual-review", None, version="v0.9.6")
+            self.assertIn("tests/playtest/v0.9.6-visual-review.md", rd_owns)
+            self.assertTrue(any("baselines/v0.9.6" in p for p in rd_owns))
+
+    def test_watchdog_fs_skip_fatal_patterns_targeted_kill_and_exit_marker(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            repo = root / "repo"
+            orch_dir = repo / "Saved" / "Logs" / "orchestrator"
+            (orch_dir / "active").mkdir(parents=True)
+            (repo / "src").mkdir()
+            (repo / "src" / "main.cpp").write_text("// ok\n", encoding="utf-8")
+
+            # 1. walk_fs_signature skips Saved/Logs/orchestrator so watchdog writes don't reset idle_sec
+            sig1 = orch_wd.walk_fs_signature(repo, None, skip_paths={orch_dir})
+            time.sleep(0.02)
+            (orch_dir / "status.json").write_text('{"seq": 1}\n', encoding="utf-8")
+            (orch_dir / "health.log").write_text("TICK seq=1\n" * 10, encoding="utf-8")
+            sig2 = orch_wd.walk_fs_signature(repo, None, skip_paths={orch_dir})
+            self.assertEqual(sig1[:2], sig2[:2])
+
+            # 2. FATAL_PATTERNS do not false-trigger on bare 401/403/429 numbers, but match HTTP/error status lines
+            by_name = {name: rx for name, rx, _ in orch_wd.FATAL_PATTERNS}
+            self.assertIsNone(by_name["AUTH_FAILURE"].search("Compiled Actor.cpp line 401 (403 warnings)"))
+            self.assertIsNone(by_name["QUOTA_429"].search("Vertex count: 429 triangles"))
+            self.assertIsNotNone(by_name["AUTH_FAILURE"].search("HTTP 401 Unauthorized"))
+            self.assertIsNotNone(by_name["QUOTA_429"].search("status=429 RESOURCE_EXHAUSTED"))
+
+            # 3. _targeted_win_kill excludes PowerShell $PID from matching itself
+            captured_cmds: list[list[str]] = []
+            wd = orch_wd.WatchdogDaemon(repo, interval_sec=30, hung_bridge_sec=120)
+            with (
+                mock.patch.object(orch_wd.shutil, "which", return_value="/usr/bin/powershell.exe"),
+                mock.patch.object(
+                    orch_wd.subprocess,
+                    "run",
+                    side_effect=lambda cmd, **kw: (captured_cmds.append(cmd), subprocess.CompletedProcess(cmd, 0, "1\n", ""))[1],
+                ),
+            ):
+                self.assertTrue(wd._targeted_win_kill("ARCH-001", ["twom-ARCH-001"]))
+            self.assertIn("$_.ProcessId -ne $PID", captured_cmds[0][-1])
+
+            # 4. _terminate_ticket writes atomic .exit.json with termination_reason & appends exit footer to log
+            log_p = orch_dir / "v0.9.7" / "ARCH-001-20261214.log"
+            log_p.parent.mkdir(parents=True)
+            log_p.write_text("=== ORCHESTRATOR CHILD DISPATCH ===\nTicket ID: ARCH-001\n", encoding="utf-8")
+            meta_p = orch_dir / "active" / "ARCH-001.json"
+            meta = {"ticket_id": "ARCH-001", "run_id": "r-stall", "pid": 0, "pgid": 0, "log_file": str(log_p)}
+            meta_p.write_text(json.dumps(meta), encoding="utf-8")
+            req = orch_wd.TeardownRequest(
+                reason="STALL_TIMEOUT",
+                meta=meta,
+                meta_path=meta_p,
+                tstate={"last_progress_epoch": time.time(), "last_fs_epoch": time.time()},
+                tree={},
+                win_grouped={"ue": [], "dcc": [], "crash": []},
+                active_metas=[meta],
+            )
+            wd._terminate_ticket(req)
+            self.assertFalse(meta_p.exists())
+            em = json.loads((orch_dir / "active" / "ARCH-001.exit.json").read_text(encoding="utf-8"))
+            self.assertEqual(em["exit_code"], -15)
+            self.assertEqual(em["termination_reason"], "stall_timeout")
+            self.assertIn("=== ORCHESTRATOR CHILD EXIT code=-15", log_p.read_text(encoding="utf-8"))
+
+    def test_stage_reset_cold_review_persists_version_scoped_stop_and_clean_env(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            repo = Path(td) / "repo"
+            orch_dir = repo / "Saved" / "Logs" / "orchestrator"
+            (orch_dir / "active").mkdir(parents=True)
+            (orch_dir / "v0.9.8").mkdir(parents=True)
+            subprocess.run(["git", "init", "-q", "-b", "main", str(repo)], check=True)
+
+            # 1. stage-reset PM-COLD-REVIEW persists pending to pipeline-state.json
+            sp = orch_pipeline.pipeline_state_path(repo, "v0.9.8")
+            sp.write_text(
+                json.dumps(
+                    {
+                        "version": "v0.9.8",
+                        "status": "completed",
+                        "stages": {
+                            "PRODUCT-MANAGER": {"status": "completed"},
+                            "PM-COLD-REVIEW": {"status": "completed", "exit_code": 0},
+                        },
+                    }
+                ),
+                encoding="utf-8",
+            )
+            rc_rst = orch_pipeline.main(
+                ["stage-reset", "--repo-root", str(repo), "--version", "v0.9.8", "--stage", "PM-COLD-REVIEW"]
+            )
+            self.assertEqual(rc_rst, 0)
+            after = json.loads(sp.read_text(encoding="utf-8"))
+            self.assertEqual(after["stages"]["PM-COLD-REVIEW"]["status"], "pending")
+
+            # 2. cmd_stop --version v0.9.8 does NOT kill active v0.9.7 worker
+            (orch_dir / "active" / "ARCH-001.json").write_text(
+                json.dumps({"ticket_id": "ARCH-001", "version": "v0.9.7", "branch": "v0.9.7-impl-ARCH-001", "pid": os.getpid()}),
+                encoding="utf-8",
+            )
+            (orch_dir / "active" / "ARCH-002.json").write_text(
+                json.dumps({"ticket_id": "ARCH-002", "version": "v0.9.8", "branch": "v0.9.8-impl-ARCH-002", "pid": 999991}),
+                encoding="utf-8",
+            )
+            with mock.patch.object(orch_pipeline, "_terminate_pgid"):
+                orch_pipeline.main(["stop", "--repo-root", str(repo), "--version", "v0.9.8"])
+            self.assertTrue((orch_dir / "active" / "ARCH-001.json").is_file(), "v0.9.7 worker must survive v0.9.8 stop")
+            self.assertFalse((orch_dir / "active" / "ARCH-002.json").exists(), "v0.9.8 worker must be stopped")
+
+            # 3. load_run_overrides filters source="default" entries & _load_active_metas ignores completed exit markers
+            (orch_dir / "v0.9.8" / "run-overrides.json").write_text(
+                json.dumps(
+                    {
+                        "roles": {
+                            "orchestrator": {"provider": "openai-codex", "model": "stale-def", "thinking": "low"},
+                            "implementer": {"provider": "openai-codex", "model": "gpt-6.3-astra", "thinking": "high"},
+                        },
+                        "sources": {"orchestrator": "default", "implementer": "custom"},
+                    }
+                ),
+                encoding="utf-8",
+            )
+            ov = orch_common.load_run_overrides(repo, "v0.9.8")
+            self.assertNotIn("orchestrator", ov)
+            self.assertIn("implementer", ov)
+
+            (orch_dir / "active" / "ARCH-001.exit.json").write_text(
+                json.dumps({"run_id": "", "exit_code": 0}),
+                encoding="utf-8",
+            )
+            (orch_dir / "active" / "ARCH-003.json").write_text(
+                json.dumps({"ticket_id": "ARCH-003", "run_id": "done-r1", "pid": os.getpid()}),
+                encoding="utf-8",
+            )
+            (orch_dir / "active" / "ARCH-003.exit.json").write_text(
+                json.dumps({"run_id": "done-r1", "exit_code": 0}),
+                encoding="utf-8",
+            )
+            live_metas = orch_dispatch._load_active_metas(repo)
+            self.assertNotIn("ARCH-003", [m["ticket_id"] for m in live_metas])
+
+            # 4. clean_pi_child_env strips ephemeral pi-profile & ACP vars
+            cleaned = orch_common.clean_pi_child_env(
+                {
+                    "PATH": "/tmp/pi-user/.pi-profile-switch/instances/abc:/usr/bin",
+                    "PI_SESSION_ID": "ephemeral",
+                    "PI_CODING_AGENT_DIR": "/tmp/inst",
+                    "ANTIGRAVITY_ACP_MODE": "auto",
+                    "HOME": "/tmp/pi-user",
+                }
+            )
+            self.assertNotIn("PI_SESSION_ID", cleaned)
+            self.assertNotIn("PI_CODING_AGENT_DIR", cleaned)
+            self.assertNotIn("ANTIGRAVITY_ACP_MODE", cleaned)
+            self.assertEqual(cleaned["PATH"], "/usr/bin")
 
 
 if __name__ == "__main__":

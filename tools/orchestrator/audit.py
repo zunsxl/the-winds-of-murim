@@ -25,6 +25,9 @@ if str(SCRIPT_DIR) not in sys.path:
 
 from build_ticket_brief import parse_technical_spec_tickets  # noqa: E402
 from common import (  # noqa: E402
+    FORBIDDEN_COMMIT_PREFIXES,
+    OUTPUT_TRUNCATED_RE,
+    WIP_COMMIT_RE,
     expand_boundary_patterns,
     find_repo_root,
     matches_boundary,
@@ -32,15 +35,6 @@ from common import (  # noqa: E402
     orchestrator_runtime_dir,
     resolve_gitdir,
     run_git,
-)
-
-FORBIDDEN_COMMIT_PREFIXES: tuple[str, ...] = (
-    ".env.local",
-    "Saved/Logs/orchestrator/",
-    "Binaries/",
-    "Intermediate/",
-    "DerivedDataCache/",
-    ".venv/",
 )
 
 REPORT_MARKERS_RE = re.compile(
@@ -104,26 +98,45 @@ def _load_exit_marker(repo_root: Path, ticket_id: str) -> dict[str, Any] | None:
 
 def _check_transcript(cfg: AuditConfig, exit_marker: dict[str, Any] | None) -> tuple[bool, list[str], dict[str, Any]]:
     failures: list[str] = []
-    info: dict[str, Any] = {"exit_code": None, "report_present": False, "approved_clean": False}
-    if exit_marker is not None:
-        rc = exit_marker.get("exit_code")
-        info["exit_code"] = rc
-        if rc != 0:
-            failures.append(f"Non-zero child exit code: {rc}")
+    rc = exit_marker.get("exit_code") if exit_marker is not None else None
+    marker_truncated = bool(exit_marker.get("output_truncated")) if exit_marker is not None else False
+    info: dict[str, Any] = {
+        "exit_code": rc,
+        "report_present": False,
+        "approved_clean": False,
+        "output_truncated": marker_truncated,
+        "exit_reason": str(exit_marker.get("exit_reason") or "") if exit_marker is not None else "",
+        "truncated_after_clean_commit": False,
+    }
 
     log_path = cfg.log_file
     if log_path is None and exit_marker and exit_marker.get("log_file"):
         log_path = Path(str(exit_marker["log_file"]))
     if log_path is None or not log_path.is_file():
+        if rc is not None and rc != 0:
+            failures.append(f"Non-zero child exit code: {rc}")
         failures.append(f"Missing archived child log transcript ({log_path or 'unspecified'})")
         return False, failures, info
 
     text = log_path.read_text(encoding="utf-8", errors="replace")
+    output_truncated = marker_truncated or bool(OUTPUT_TRUNCATED_RE.search(text))
+    info["output_truncated"] = output_truncated
+    if output_truncated and rc != 0 and not info["exit_reason"]:
+        info["exit_reason"] = "output_token_limit"
+
     has_report = bool(REPORT_MARKERS_RE.search(text))
     info["report_present"] = has_report
     info["approved_clean"] = bool(CODE_REVIEW_APPROVED_RE.search(text))
+
+    if rc is not None and rc != 0 and not (rc == 1 and output_truncated):
+        failures.append(f"Non-zero child exit code: {rc}")
+
     if not has_report:
-        if PREMATURE_IDLE_RE.search(text):
+        if output_truncated:
+            failures.append(
+                "OUTPUT_TOKEN_LIMIT_INCOMPLETE: model reached output token limit before emitting structured Completion Report / Review Verdict"
+            )
+        elif PREMATURE_IDLE_RE.search(text):
             failures.append("PREMATURE_EXIT_INCOMPLETE: transcript ended at 'root agent idle' without completion report")
         else:
             failures.append("PREMATURE_EXIT_INCOMPLETE: structured Completion Report / Review Verdict missing from transcript")
@@ -136,6 +149,7 @@ def _check_git_hygiene(cfg: AuditConfig, approved_clean: bool) -> tuple[str, lis
     if head_res.returncode != 0:
         return "", [], [f"Cannot resolve worktree HEAD: {head_res.stderr.strip()}"]
     head_sha = head_res.stdout.strip()
+    head_subj = run_git(cfg.worktree, ["log", "-1", "--format=%s", "HEAD"]).stdout.strip()
 
     status_res = run_git(cfg.worktree, ["status", "--porcelain"])
     if status_res.stdout.strip():
@@ -160,6 +174,10 @@ def _check_git_hygiene(cfg: AuditConfig, approved_clean: bool) -> tuple[str, lis
     elif not is_readonly and head_sha == cfg.base_sha:
         if not (cfg.role_key == "code-reviewer" and approved_clean):
             failures.append("PREMATURE_EXIT_INCOMPLETE: authoring ticket made zero commits (HEAD == base_sha).")
+    elif not is_readonly and head_sha != cfg.base_sha and WIP_COMMIT_RE.match(head_subj):
+        failures.append(
+            f"PREMATURE_EXIT_INCOMPLETE: HEAD ({head_sha[:8]}) is a WIP checkpoint commit ({head_subj!r}); resume verification and final commit required."
+        )
     return head_sha, changed, failures
 
 
@@ -247,6 +265,34 @@ def run_ticket_audit(cfg: AuditConfig) -> AuditResult:
         checks["deterministic_gates"] = {"passed": gate_ok, "output_tail": gate_out.splitlines()[-20:]}
         if not gate_ok:
             failures.append("Diff-scoped deterministic quality gates failed (see checks.deterministic_gates).")
+
+    # Safeguard for output-token-limit exit_code=1:
+    # Only tolerate rc==1 when the child is an authoring ticket whose non-WIP commit,
+    # clean worktree, strict file boundaries, completion report, and diff gates all passed.
+    # Review-only roles and incomplete/uncommitted/WIP/dirty truncated runs MUST still fail.
+    rc = tr_info.get("exit_code")
+    is_truncated_exit_1 = bool(rc == 1 and tr_info.get("output_truncated"))
+    is_review_role = cfg.role_key in ("art-reviewer", "code-reviewer")
+    if is_truncated_exit_1:
+        if (
+            not is_review_role
+            and tr_ok
+            and not git_fails
+            and not bound_fails
+            and not failures
+            and head_sha
+            and head_sha != cfg.base_sha
+        ):
+            tr_info["truncated_after_clean_commit"] = True
+            warnings.append(
+                "Output token limit reached during final Completion Report (exit_code=1), "
+                "but clean non-WIP commit, strict file boundaries, and verification checks passed."
+            )
+        else:
+            failures.append(
+                "OUTPUT_TOKEN_LIMIT_INCOMPLETE: child exited with code 1 after hitting the output token limit "
+                "before clean completion — checkpoint valid WIP edits (`dispatch.py checkpoint-wip`) and resume."
+            )
 
     return AuditResult(
         ticket_id=cfg.ticket_id,

@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import argparse
+import fnmatch
 import json
+import posixpath
 import re
 import sys
 from collections import deque
@@ -88,6 +90,75 @@ def _expand_all_reqs(text: str) -> Set[str]:
     return reqs
 
 
+FILE_RANGE_RE = re.compile(r"`([^`]*?)(\d+)([^`/]*)`\s*[–\-]\s*`([^`]*?)(\d+)([^`/]*)`")
+
+
+def _normalize_path_pattern(raw: str) -> str:
+    cleaned = raw.strip().strip("`'\"").replace("\\", "/")
+    while cleaned.startswith("./"):
+        cleaned = cleaned[2:]
+    if not cleaned:
+        return ""
+    if cleaned.endswith("/") and len(cleaned) > 1:
+        return posixpath.normpath(cleaned) + "/"
+    return posixpath.normpath(cleaned)
+
+
+def _expand_braces(pattern: str) -> List[str]:
+    open_idx = pattern.find("{")
+    close_idx = pattern.find("}", open_idx + 1) if open_idx != -1 else -1
+    if open_idx == -1 or close_idx == -1:
+        return [pattern]
+    prefix = pattern[:open_idx]
+    suffix = pattern[close_idx + 1 :]
+    options = [opt.strip() for opt in pattern[open_idx + 1 : close_idx].split(",") if opt.strip()]
+    expanded: List[str] = []
+    for opt in options:
+        expanded.extend(_expand_braces(f"{prefix}{opt}{suffix}"))
+    return expanded
+
+
+def _looks_like_repo_path(token: str) -> bool:
+    cleaned = token.strip()
+    if not cleaned or " " in cleaned or cleaned.lower() in ("none", "n/a"):
+        return False
+    if cleaned in ("VERSION", "AGENTS.md", "TheWindsOfMurim.uproject", ".clang-format", ".gitignore"):
+        return True
+    return "/" in cleaned or "." in cleaned
+
+
+def _extract_paths_from_clause(clause: str) -> Set[str]:
+    found: Set[str] = set()
+    cleaned_clause = clause
+    for m in FILE_RANGE_RE.finditer(clause):
+        pref_a, start_s, suf_a = m.group(1), m.group(2), m.group(3)
+        pref_b, end_s, suf_b = m.group(4), m.group(5), m.group(6)
+        if pref_a == pref_b and suf_a == suf_b and int(end_s) >= int(start_s) and (int(end_s) - int(start_s)) <= 100:
+            width = len(start_s)
+            for num in range(int(start_s), int(end_s) + 1):
+                found.add(_normalize_path_pattern(f"{pref_a}{num:0{width}d}{suf_a}"))
+            cleaned_clause = cleaned_clause.replace(m.group(0), " ")
+    for tok in re.findall(r"`([^`]+)`", cleaned_clause):
+        if _looks_like_repo_path(tok):
+            for exp in _expand_braces(tok):
+                norm = _normalize_path_pattern(exp)
+                if norm:
+                    found.add(norm)
+    return found
+
+
+def _extract_inline_ticket_paths(scope_cell: str) -> Set[str]:
+    """Extract expanded paths from inline **Owns:** and **Shared edits:** clauses."""
+    owns_m = re.search(r"\*\*Owns:\*\*\s*(.+?)(?:\.\s*\*\*Shared edits:\*\*|\*\*Shared edits:\*\*|$)", scope_cell, re.S)
+    shared_m = re.search(r"\*\*Shared edits:\*\*\s*(.+?)(?:\.\s*$|$)", scope_cell, re.S)
+    paths: Set[str] = set()
+    if owns_m:
+        paths |= _extract_paths_from_clause(owns_m.group(1))
+    if shared_m:
+        paths |= _extract_paths_from_clause(shared_m.group(1))
+    return paths
+
+
 def _extract_owned_paths_by_ticket(notes: str, tickets: List[str]) -> Dict[str, Set[str]]:
     """Extract backtick-quoted path segments associated with each ticket in an Execution plan note."""
     result: Dict[str, Set[str]] = {t: set() for t in tickets}
@@ -96,20 +167,94 @@ def _extract_owned_paths_by_ticket(notes: str, tickets: List[str]) -> Dict[str, 
         # Find substring starting at this ticket up to the next ticket mention or end
         pat = re.compile(rf"\b{re.escape(t)}\b([^;]*)", re.IGNORECASE)
         for m in pat.finditer(notes):
-            seg = m.group(1)
-            for p in re.findall(r"`([^`]+)`", seg):
-                norm = p.strip().replace("\\", "/")
-                if "/" in norm or "." in norm:
-                    result[t].add(norm)
+            result[t] |= _extract_paths_from_clause(m.group(1))
     return result
 
 
+def _has_glob(pattern: str) -> bool:
+    return any(ch in pattern for ch in ("*", "?", "["))
+
+
+def _matches_pattern(rel_path: str, pattern: str) -> bool:
+    path = _normalize_path_pattern(rel_path).rstrip("/")
+    pat = _normalize_path_pattern(pattern)
+    if not path or not pat:
+        return False
+    if pat.endswith("/"):
+        return path == pat[:-1] or path.startswith(pat)
+    if _has_glob(pat):
+        if fnmatch.fnmatch(path, pat):
+            return True
+        if pat.endswith("/**") and (path == pat[:-3] or path.startswith(pat[:-2])):
+            return True
+        return False
+    return path == pat or path.startswith(pat + "/")
+
+
+def _literal_prefix(pattern: str) -> str:
+    cut = len(pattern)
+    for ch in ("*", "?", "["):
+        idx = pattern.find(ch)
+        if idx != -1 and idx < cut:
+            cut = idx
+    if cut < len(pattern):
+        return pattern[:cut]
+    return pattern.rstrip("/") + "/"
+
+
+def _literal_suffix(pattern: str) -> str:
+    if not _has_glob(pattern) or pattern.endswith(("/", "/**", "/*")):
+        return ""
+    last_wild = max(pattern.rfind("*"), pattern.rfind("?"), pattern.rfind("]"))
+    if last_wild == -1 or last_wild + 1 >= len(pattern):
+        return ""
+    return pattern[last_wild + 1 :]
+
+
 def _paths_overlap(p1: str, p2: str) -> bool:
-    a = p1.rstrip("/")
-    b = p2.rstrip("/")
+    a = _normalize_path_pattern(p1)
+    b = _normalize_path_pattern(p2)
+    if not a or not b:
+        return False
     if a == b:
         return True
-    return a.startswith(b + "/") or b.startswith(a + "/")
+    if _matches_pattern(a.rstrip("/"), b) or _matches_pattern(b.rstrip("/"), a):
+        return True
+    if _has_glob(a) or _has_glob(b):
+        lit_a = _literal_prefix(a)
+        lit_b = _literal_prefix(b)
+        if lit_a and lit_b and not (lit_a.startswith(lit_b) or lit_b.startswith(lit_a)):
+            return False
+        suf_a = _literal_suffix(a)
+        suf_b = _literal_suffix(b)
+        if suf_a and suf_b and not (suf_a.endswith(suf_b) or suf_b.endswith(suf_a)):
+            return False
+        if not a.endswith("/") and not b.endswith("/"):
+            ext_a = Path(a).suffix.lower() if not _has_glob(Path(a).suffix) else ""
+            ext_b = Path(b).suffix.lower() if not _has_glob(Path(b).suffix) else ""
+            if ext_a and ext_b and ext_a != ext_b:
+                return False
+        return True
+    return False
+
+
+def _compute_transitive_ancestors(defined_tickets: Dict[str, Tuple[int, Set[str], Set[str], Set[str]]]) -> Dict[str, Set[str]]:
+    memo: Dict[str, Set[str]] = {}
+
+    def _collect(tid: str, visiting: Set[str]) -> Set[str]:
+        if tid in memo:
+            return memo[tid]
+        anc: Set[str] = set()
+        for dep in defined_tickets[tid][1]:
+            if dep in defined_tickets and dep not in visiting:
+                anc.add(dep)
+                anc |= _collect(dep, visiting | {dep})
+        memo[tid] = anc
+        return anc
+
+    for tid in defined_tickets:
+        _collect(tid, {tid})
+    return memo
 
 
 def run_requirements_architecture_gate(
@@ -268,6 +413,7 @@ def run_requirements_architecture_gate(
     test_sec = find_section(sections, r"\btest\s+plan\b", r"\btest\s*(?:&|and)\s*pipeline\s+verification\b")
 
     defined_tickets: Dict[str, Tuple[int, Set[str], Set[str], Set[str]]] = {}
+    inline_ticket_paths: Dict[str, Set[str]] = {}
     # ticket_id -> (line_no, dep_tickets, acs, checks)
     ticket_tables = parse_tables(tickets_sec.body, start_line_offset=tickets_sec.start_line + 1) if tickets_sec else []
     main_ticket_tbl = next(
@@ -320,6 +466,7 @@ def run_requirements_architecture_gate(
             acs = _expand_all_reqs(ac_cell)
             chks = _expand_all_checks(chk_cell)
             defined_tickets[tid] = (row.line_no, deps, acs, chks)
+            inline_ticket_paths[tid] = _extract_inline_ticket_paths(scope_cell)
     else:
         ra4_fail = True
         report.add_finding(
@@ -401,6 +548,8 @@ def run_requirements_architecture_gate(
         )
     else:
         ticket_group: Dict[str, int] = {}
+        ticket_bounds: Dict[str, Set[str]] = {tid: set(paths) for tid, paths in inline_ticket_paths.items()}
+        reported_overlap_pairs: Set[Tuple[str, str]] = set()
         for row in exec_plan_tbl.rows:
             g_str = row.cells[0].strip()
             gm = re.search(r"\d+", g_str)
@@ -409,17 +558,20 @@ def run_requirements_architecture_gate(
             p_cell = next((v for k, v in row.by_header.items() if "parallel" in k), "")
             n_cell = next((v for k, v in row.by_header.items() if "note" in k), "")
             row_tickets = sorted(expand_prefixed_ids(t_cell, "ARCH"))
+            notes_owned = _extract_owned_paths_by_ticket(n_cell, row_tickets)
             for t in row_tickets:
                 ticket_group[t] = g_num
+                if not ticket_bounds.get(t) and notes_owned.get(t):
+                    ticket_bounds[t] = set(notes_owned[t])
             if re.search(r"\byes\b", p_cell, re.IGNORECASE) and len(row_tickets) > 1:
-                owned = _extract_owned_paths_by_ticket(n_cell, row_tickets)
                 for idx_a in range(len(row_tickets)):
                     for idx_b in range(idx_a + 1, len(row_tickets)):
                         ta, tb = row_tickets[idx_a], row_tickets[idx_b]
-                        for pa in owned[ta]:
-                            for pb in owned[tb]:
+                        for pa in sorted(ticket_bounds.get(ta, set())):
+                            for pb in sorted(ticket_bounds.get(tb, set())):
                                 if _paths_overlap(pa, pb):
                                     ra5_fail = True
+                                    reported_overlap_pairs.add((min(ta, tb), max(ta, tb)))
                                     report.add_finding(
                                         "RA-5",
                                         "HIGH",
@@ -427,6 +579,36 @@ def run_requirements_architecture_gate(
                                         f"Parallel tickets `{ta}` and `{tb}` declare overlapping owned paths `{pa}` and `{pb}`.",
                                         "Sequence the overlapping tickets into separate groups or separate their file ownership.",
                                     )
+
+        # Also validate pairwise disjoint ownership across all DAG-incomparable tickets
+        # (tickets in different groups without a transitive Depends-on order can run concurrently under DAG streaming).
+        ancestors = _compute_transitive_ancestors(defined_tickets)
+        sorted_tids = sorted(defined_tickets.keys())
+        for idx_a, ta in enumerate(sorted_tids):
+            for tb in sorted_tids[idx_a + 1 :]:
+                pair = (ta, tb)
+                if pair in reported_overlap_pairs:
+                    continue
+                if ta in ancestors.get(tb, set()) or tb in ancestors.get(ta, set()):
+                    continue
+                for pa in sorted(ticket_bounds.get(ta, set())):
+                    for pb in sorted(ticket_bounds.get(tb, set())):
+                        if _paths_overlap(pa, pb):
+                            ra5_fail = True
+                            reported_overlap_pairs.add(pair)
+                            ln_a = defined_tickets[ta][0]
+                            ga = ticket_group.get(ta, 0)
+                            gb = ticket_group.get(tb, 0)
+                            report.add_finding(
+                                "RA-5",
+                                "HIGH",
+                                f"{tech_spec_path.name}:{ln_a}",
+                                f"DAG-incomparable tickets `{ta}` (group {ga}) and `{tb}` (group {gb}) declare overlapping paths `{pa}` and `{pb}` without a `Depends on` edge.",
+                                "Add an explicit `Depends on` dependency or separate their `Owns` / `Shared edits` boundaries so DAG streaming stays conflict-free.",
+                            )
+                            break
+                    if pair in reported_overlap_pairs:
+                        break
 
         missing_from_plan = sorted(set(defined_tickets.keys()) - set(ticket_group.keys()))
         if missing_from_plan:
