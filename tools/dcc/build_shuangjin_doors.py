@@ -1,6 +1,6 @@
 """ART-024 • Working leaf sets. Blender CLI as for build_shuangjin_kits.py.
 
-After all 68 exports run with project Python --audit for physical sill checks.
+After all 82 exports run with project Python --audit for physical sill checks.
 The FBX contract is one node per leaf. LOD1/2 are generated on import; the
 frame, rails and hardware are all included in the same 12 cm swept envelope.
 """
@@ -26,6 +26,9 @@ def grip(m, x, z):
         m.box(BRONZE, x, -5.35, z+sign*13-2, 6.3, 1.1, 4)
         m.turned(IRON, x, -5.9, z+sign*13, [(.55,0),(.49,.1)], 12, True)
     m.box(IRON, x,-4.99,z-11,6.35,.18,22)
+    # Thumb ridges across the bottom of the cup, recessed below the frame.
+    for j in (-2,-1,0,1,2):
+        m.box(BRONZE,x,-5.14,z+j*2-.3,4.9,.2,.6)
     for i in range(7):
         a, b = PI*i/7, PI*(i+1)/7
         for sign in (-1,1):
@@ -38,6 +41,12 @@ def ring(m, x, z, radius):
     """Forged oval pull, standing only two cm proud of its backing plate."""
     m.box(BRONZE, x,-3.72,z-22,13,1,50,finishes={2:PULL})
     m.turned(BRONZE, x,-4.14,z+radius, [(2.7,0),(2.5,1.15),(1.6,1.85)], 16, True)
+    # Peened fasteners and scalloped ends on the escutcheon. Keep even the
+    # high bead inside the shared six-centimetre sweep on both leaf faces.
+    for sign in (-1,1):
+        v = z+3+sign*24
+        m.turned(BRONZE,x,-3.3,v,[(6,0),(6,1),(5,1.4)],12,True)
+        m.turned(IRON,x,-4.7,v,[(1.5,0),(1.4,.5),(.7,1)],10,True)
     def point(i):
         t = 2*PI*i/24
         return x+radius*.8*math.cos(t), -5.16, z+radius*math.sin(t)
@@ -99,7 +108,63 @@ def field(m, w, h, mat, variant):
                 m.turned(IRON, u,-4.67,z+8,[(2.6,0),(2.45,.55),(1.66,1.04),(.5,1.33)],12,True)
 
 
+def storefront(m):
+    """5B: paired reed drops over an open walk and a left-hand serving hatch.
+
+    Dry timber is on the shop face. Joinery stock is reserved for the bronze
+    collars, pintles and lash plates, not repeated across the bamboo.
+    """
+    width, depth, height = m.row['spanCm']
+    half = width/2
+    folded = m.row['category']=='FoldedShutter'
+    for hand in (-1,1):
+        x = hand*(half-17)
+        m.turned(WOOD,x,0,0,[(17,0),(17,8),(14,14),(12,22),(11,306)])
+        for z in (18,283):
+            m.turned('stock',x,0,z,[(12,0),(13,2),(13,6),(12,8)])
+        m.hull(x,0,0,30,30,308)
+        m.box(WOOD,x,0,298,29,56,20)
+        m.box('cloud',x,-29,299,27,3,16)
+        if folded:
+            # Two concertina pairs stacked into each jamb, with visible rails.
+            for i in range(4):
+                with m.at(hand*(half-34-i*8),(-1)**i*2,0,(-1)**i*.075):
+                    m.box(DRY,0,0,0,5,57,293,hit=True)
+                    for y in (-26,26):
+                        m.box(WOOD,0,y,0,7,6,293)
+                        for z in (38,236):
+                            m.turned('stock',0,y,z,[(3.5,0),(3.5,13)],10)
+                    for z in (5,85,208,278):
+                        m.box(WOOD,0,0,z,7,50,9)
+        else:
+            m.beam(WOOD,(x,0,255),(x-hand*50,0,311),18,15,hit=True)
+    m.box(WOOD,0,0,311,width,depth,22,hit=True)
+    m.box(DRY,0,0,333,width,57,7,hit=True)
+    m.box('key',0,-34,316,width-16,3,11)
+    for left,right in ((-half+27,-123),(-120,half-27)):
+        cx = (left+right)/2
+        length = right-left
+        for i in range(11):
+            m.box(DRY,cx,-27,294+i*1.55,length,3,1.4)
+        with m.at(cx-length/2,-26,291,PI/2):
+            m.turned(DRY,0,0,0,[(9,0),(9,length)],16,True)
+        for i in range(1,1+math.ceil(length/36)):
+            x = left+length*i/(math.ceil(length/36)+1)
+            with m.at(x,-26,291,PI/2):
+                m.turned(WOOD,0,0,0,[(9.6,-1),(9.6,1)],12,True)
+            m.box(WOOD,x,-29,298,1.5,3,14)
+        m.hull(cx,-26,281,length,20,30)
+    m.box(WOOD,-129,0,0,14,22,311,hit=True)
+    if not folded:
+        m.box(DRY,-half/2-54,0,0,half-142,19,93,hit=True)
+        m.box(WOOD,-half/2-54,0,93,half-134,49,7,hit=True)
+        m.box('butterfly',-half/2-54,-10,68,23,3,12)
+
+
 def leaf(m, layout):
+    if m.stem.startswith('SM_Storefront_'):
+        storefront(m)
+        return
     w, depth, h = m.row['spanCm']
     x = m.row['boundsCm'][0]+w/2
     variant = m.row['category']
@@ -139,7 +204,7 @@ def mounted_stops(lot, door, layout, limits):
     for point, (w, d, h), _ in door_packers(lot, door, layout['Lots'], layout['Doors'], limits):
         x, y, z = sj.local_cm(point, door['locationCm'], yaw)
         stops.append((x, y, z-h/2, w, d, h))
-    if bool(stops) != (lot['kind'] == 'Modular'):
+    if bool(stops) != (lot['kind'] == 'Modular' and door['from'].startswith('PUB_')):
         raise ValueError(f"{door['doorId']}: incorrect return assembly")
     return tuple(stops)
 
@@ -190,9 +255,9 @@ def sweep(door, rule, shell, leaf_bounds, stops):
                 assert_clear(centers,extents,(-x,y),size,-a)
         clear = width-depth/2*abs(math.sin(arc))*(2 if blade < width else 1)
         opening = ((width-clear)/2 if blade == width else 0,0)
-    walking = (lo[:,2]<245-.001)&(hi[:,2]>.001)
+    walking = (lo[:,2]<250-.001)&(hi[:,2]>.001)
     assert_clear((lo[walking,:2]+hi[walking,:2])/2,(hi[walking,:2]-lo[walking,:2])/2,opening,(80,120),0)
-    if clear < 160 or height < 245:
+    if clear < 160 or height < 250:
         raise ValueError('Opening below minimum')
     return clear
 
@@ -223,7 +288,7 @@ def section_clear(boxes, centers, span, origin, half):
     return True
 
 
-def check_treads(geometry):
+def check_treads(geometry, required=True):
     """Check a 200 × 320 standing section at each exported tread midpoint.
 
     Run depth, width and rise identify our tread series independently of names.
@@ -248,11 +313,11 @@ def check_treads(geometry):
         if not any(section_clear(boxes,centers,span,origin+axis*offset,half)
                    for offset in (0,margin,-margin)):
             raise ValueError(f'blocked tread at {centers[index]}')
-    if not treads.any():
+    if required and not treads.any():
         raise ValueError('No stair series found')
     if len(geometry)==4:
         # The only paired lot: check the court approach, the two sides of
-        # the turn into the tower and the exposed landing at world Z=4400.
+        # the turn into the tower and the exposed landing at local Z=2000.
         # Measure between the projecting stringer noses on the continuous
         # turn deck (Y -147..282), not at the join between its two slabs.
         for origin in ((0,-46,160),(719,-46,620),(719,160,620),(719,181,2160)):
@@ -278,10 +343,19 @@ def audit():
             raise ValueError(f'{variant}: hardware outside collision envelope')
     lots = {r['id']:r for r in layout['Lots']}
     cache, widths, treads = {}, [], 0
-    groups = {}
+    groups, frames = {}, {}
+    for lot in lots.values():
+        if lot['kind'] != 'OpenAir':
+            groups.setdefault(lot['design'], [])
+        frame = lot['storefrontFrame']
+        if frame and frame not in frames:
+            frames[frame] = envelope(inspect_fbx_extended(ROOT/catalog[frame]['mesh']))
     for door in layout['Doors']:
         lot = lots[door['buildingId']]
-        groups.setdefault(lot['design'], []).append((lot, door))
+        if door['from'].startswith('PUB_') and lot['apertureKind']=='OpenStorefront':
+            raise ValueError(f"Working door on open bay: {door['doorId']}")
+        groups[lot['design']].append((lot,door))
+    open_count = 0
     for stem, instances in sorted(groups.items()):
         modular = stem.startswith('SM_Kit')
         parts = [stem] if modular else [stem+'_Ext',stem+'_Int']
@@ -289,16 +363,32 @@ def audit():
             parts.extend(['SM_Landmark_SignalTower_Ext','SM_Landmark_SignalTower_Int'])
         geometry = [inspect_fbx_extended(ROOT/catalog[k]['mesh']) for k in parts]
         try:
-            treads += check_treads(geometry)
+            treads += check_treads(geometry,not modular or catalog[stem]['typology']!='1StoryWork')
         except ValueError as exc:
             raise ValueError(f'{stem}: {exc}') from exc
         bounds = [np.vstack(p) for p in zip(*(envelope(ext) for ext in geometry))]
+        # The street bay is static, but the same lot may have a working
+        # UpperDoor_01. Test both sets from the exported local sockets.
+        for lot in lots.values():
+            if lot['design']!=stem or lot['apertureKind']!='OpenStorefront':
+                continue
+            sill = geometry[0].sockets_cm['SOCKET_'+stem+'_Storefront']
+            frame = frames[lot['storefrontFrame']]
+            lo,hi = [np.vstack((a-sill,b)) for a,b in zip(bounds,frame)]
+            mask = (lo[:,2]<280-.001)&(hi[:,2]>.001)
+            assert_clear((lo[mask,:2]+hi[mask,:2])/2,(hi[mask,:2]-lo[mask,:2])/2,(0,0),(120,100),0)
+            open_count += 1
         for lot, door in instances:
-            p = sj.local_cm(door['locationCm'],lot['centerCm'],lot['yawDeg'])
-            key = 'Door_'+door['doorId'][-2:]
-            sockets = [v for ext in geometry for k,v in ext.sockets_cm.items() if k.endswith('_'+key)]
-            if len(sockets)!=1 or math.dist(sockets[0],p)>.01 or door['yawDeg']!=lot['yawDeg']:
+            key = door['doorId'].removeprefix(lot['id']+'_')
+            sockets = [v for part,ext in zip(parts,geometry) for k,v in ext.sockets_cm.items()
+                       if k==f'SOCKET_{part}_{key}']
+            if len(sockets)!=1 or door['yawDeg']!=lot['yawDeg']:
                 raise ValueError(door['doorId'])
+            # The v3 pages round world locations to centimetres. Keep this
+            # residual in SAT: a valid socket match is not a snapped actor.
+            p = sj.local_cm(door['locationCm'],lot['centerCm'],lot['yawDeg'])
+            if math.dist(p,sockets[0])>1:
+                raise ValueError(f"{door['doorId']}: displaced mount")
             variant = door['variant']
             stops = mounted_stops(lot, door, layout, limits)
             identity = stem, tuple(p), variant, door['hingeSign'], stops
@@ -310,6 +400,9 @@ def audit():
             widths.append(cache[identity])
     if len(widths)!=layout['DoorsIndex']['doorCount']:
         raise ValueError('Missing apertures')
+    if open_count!=114 or len(frames)!=2:
+        raise ValueError('Missing storefronts')
+    print(f'Open storefronts: {open_count} PASS at 240 x 280 cm (no sweep)')
     print(f'Tread sections: {treads} PASS at 200 x 320 cm')
     print(f'Portal sweep: {len(widths)}/{len(widths)} PASS, {len(cache)} unique mounts, '
           f'minimum {min(widths):.2f} x {min(v["clearHeightCm"] for v in limits.values()):g} cm')

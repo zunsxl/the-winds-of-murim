@@ -10,7 +10,7 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from shuangjin_common import TOWER_RETURN_CM
 from build_shuangjin_kits import (DRY, LIME, PI, ROUGH_HALF, ROUGH_HEAD, STONE, TILE, WOOD,
-    boards, bracket, flight, lattice, portal, post, rail, reveals, roof, run, wall)
+    barrel, boards, bracket, flight, lattice, portal, post, rail, reveals, roof, run, wall)
 
 # First gallery, loading/stair hand, roof hip, gate canopy width, front motif.
 HALLS = {
@@ -69,6 +69,16 @@ def perimeter(m, x, y, peak, style):
             m.box(motif, s*207,-49,305,21,3,29)
         m.box(WOOD, 0,-27,346,gate*2-42,24,20,hit=True)
         m.box('key',0,-40,347,gate*2-68,4,15)
+        if shrine:
+            stone_frieze(m,0,-41,318,gate*2-38,55)
+            for hand in (-1,1):
+                for u in (207,gate-59):
+                    m.box(STONE,hand*u,-33,-40,39,39,359,hit=True)
+                    for z in (0,63,295):
+                        m.box(STONE,hand*u,-33,z,49,49,18)
+        if civic:
+            for hand in (-1,1):
+                stone_frieze(m,hand*(x+gate)/2,-18,28,x-gate-16,52)
         if not (shrine or civic):
             m.box(STONE,0,-36,-40,320,72,35,hit=True)
             m.box(STONE,0,-45,-5,320,54,5)
@@ -85,10 +95,11 @@ def perimeter(m, x, y, peak, style):
                 post(m, a, 106,0,346)
                 m.beam(WOOD,(a,0,354),(a,118,346),16,13)
             m.box(TILE,0,73,350,y-200,138,12,hit=True)
-    # Seat the dry inner footing in a rebate instead of overlapping the slabs.
-    m.box(STONE,0,0,-40,x*2-76,y*2,11,hit=True)
+    # Key the shell 26 cm into the finish bed on every exposed edge.
+    m.box(STONE,0,0,-40,x*2,y*2,13,hit=True)
     for sign in (-1,1):
-        m.box(STONE,sign*(x-2.5),0,-40,15,y*2,11,hit=True)
+        m.box(STONE,sign*(x-8),0,-40,25,y*2,38,hit=True)
+        m.box(STONE,0,sign*(y-9),-40,x*2,22,34,hit=True)
 
 
 def hall_shell(m, x, y, peak, style):
@@ -106,7 +117,7 @@ def hall_shell(m, x, y, peak, style):
     for i, z in enumerate(levels):
         height = (levels+[zmax])[i+1]-z
         with m.at(mid,y-8,z,PI):
-            wall(m, half*2,height,round(half/112),i+2,True)
+            wall(m, half*2,height,round(half/112),i+2,True,shutters=True)
         for sign, xx in ((-1,left+8),(1,right-8)):
             begin = 79 if shrine and sign>0 else -200
             if begin>0:
@@ -422,8 +433,22 @@ def customs(m):
                 m.box(PAPER,u,507,z+12,9,2,15)
 
 
+def freight(m, x, y, z, layers):
+    """Stacked bamboo bales with binding hoops and tied docket slips."""
+    for k in range(layers):
+        for j in range(3-k):
+            with m.at(x+(j-1+k*.5)*71,y,z+59*k):
+                m.box(BAMBOO,0,0,0,67,68,58)
+                for u in (-22,22):
+                    m.box(DRY,u,0,0,4,71,59)
+                m.box(PAPER,0,-35,27,15,2,23)
+                m.box('scarf',0,-36,43,17,2,4)
+    m.hull(x,y,z,211,71,layers*59)
+
+
 def warehouse(m):
-    for x in (-477,-223,321):
+    for x in (-477,-223,321,577,833):
+        freight(m,x,788,400,2+(x%3==0))
         for u in (-96,96):
             post(m,x+u,633,0,384,10,DRY)
         for z in (43,162,281):
@@ -454,6 +479,17 @@ def warehouse(m):
 
 
 def alcoves(m):
+    # Raised tally frame and ledger sit on the east counter, off the axis.
+    m.box(PAPER,414,212,87,53,34,3)
+    for x in (475,526):
+        m.box(DRY,x,212,87,4,39,5)
+    for v in (194,213,230):
+        m.box(DRY,500,v,87,52,3,5)
+    for i in range(8):
+        u = 480+6*i
+        m.box('stock',u,212,89,1,36,1)
+        for j in range(5):
+            m.box(BAMBOO,u,197+5*j+(j>=3)*7,87,4,3,4)
     for x in (-669,-403,-137):
         for s in (-1,1):
             post(m,x+s*117,476,0,324,10,DRY)
@@ -462,8 +498,7 @@ def alcoves(m):
             def point(t):
                 return x+117*math.cos(t),476,191+109*math.sin(t)
             m.beam(STONE,point(a),point(b),43,21,hit=True)
-        m.box(BAMBOO,x,603,0,216,81,113,hit=True)
-        m.box('scarf',x,561,37,204,5,17)
+        freight(m,x,603,0,3)
     # A pierced return shields the private desk from the freight walk,
     # leaving the entire lower chamber open on arrival.
     with m.at(596,242,340,PI/2):
@@ -510,6 +545,17 @@ def sanctuary(m):
 
 
 def martial(m):
+    for hand in (-1,1):
+        for u in (656,915):
+            x = hand*u
+            m.turned(STONE,x,-712,0,[(44,0),(42,16),(26,28)])
+            m.turned(DRY,x,-712,24,[(20,0),(24,107),(22,163),(18,169)])
+            for z in (46,98,144):
+                m.turned('lacquer',x,-712,z,[(24,0),(25,8)])
+            m.hull(x,-712,0,72,72,193)
+        drape(m,hand*530,-374,100,112,229,5)
+        m.box(DRY,hand*530,-374,329,136,9,10)
+        post(m,hand*596,-374,0,357,9,DRY)
     dais(m,0,669,440,228,'pine')
     # A second, low court shrine anchors the practice floor. Recess the
     # equipment stands and changing screens outside the central mat.
@@ -559,10 +605,26 @@ def hall_inside(m, x, y, style):
         m.box(DRY,s*(x-20),20,top-18,27,372,18,hit=True)
     if kind=='GrandTeahouse':
         stage(m)
+        # The west tea bar and upstairs booths face the central procession.
+        for floor in (380,740):
+            for v in (155,437,719):
+                m.box(DRY,1040,v,floor,57,116,43,hit=True)
+                m.box('lacquer',1066,v,floor+43,9,116,73)
+                m.box(DRY,936,v,floor,37,51,77,hit=True)
+                m.box(DRY,936,v,floor+77,89,108,8)
+                for offset in (-26,26):
+                    m.turned(PAPER,936,v+offset,floor+85,[(7,0),(10,9),(9,11)])
+        m.box(DRY,-767,-53,0,351,72,94,hit=True)
+        m.box('key',-767,-90,63,337,4,19)
+        m.box(DRY,-767,-53,94,369,85,9)
+        for j in range(8):
+            m.turned('lotus',-915+j*42,-56,103,[(8,0),(13,9),(14,14)])
     elif kind=='CanalWarehouse':
         warehouse(m)
     elif kind=='CustomsHouse':
         customs(m)
+        for u in (-682,625):
+            freight(m,u,-591,0,2)
     elif kind=='BlackMarketDen':
         alcoves(m)
     elif kind=='HarborShrine':
@@ -600,11 +662,19 @@ def tower_inside(m):
     The new pitch is 424 cm; the highest covered landing has 358 cm clear.
     """
     m.box(STONE,0,0,-40,520,520,40,hit=True)
+    # The central king post rises from its own drum to the wet deck. Carry
+    # each turn board on a radiating knee, inside the 116 cm open stair eye.
+    post(m,0,0,0,1984,28,DRY)
+    for z in range(220,1984,424):
+        m.turned('stock',0,0,z,[(29,0),(31,3),(31,14),(29,17)])
     rise = 460
     for i in range(11):
         delta = 106
         with m.at(z=rise,angle=(i+1)*PI/2):
             boards(m,-260,-58,-260,-58,0)
+            # Keep the underside above the full 320 cm lower-turn section.
+            m.beam(DRY,(-13,-13,-64),(-111,-111,-22),23,21,hit=True)
+            m.box(DRY,-108,-108,-39,72,72,24,hit=True)
             with m.at(-58,-159):
                 flight(m,116,delta,202,(1,),flush=True)
             if i%4 == 0:
@@ -642,6 +712,19 @@ def stair_pavilion(m):
     center = (north-260)/2
     m.box(STONE,0,center,-40,548,length,39,hit=True)
     m.box(STONE,0,north-17,-40,604,34,512,hit=True)
+    # Bond the stair return to grade with battered courses and alternating
+    # long/short quoins. Both shafts share the same continuous crown.
+    for i in range(10):
+        half = 321-2*i
+        n = 6+i%2
+        for j in range(n):
+            m.box(STONE,(2*j+1-n)*half/n,north-41,46*i,2*half/n-1,27-i,45)
+        for hand in (-1,1):
+            m.box(STONE,hand*(half-14),north+14,46*i,33,93+i%2*27,45,hit=True)
+    for z in (460,845,1230,1615):
+        for hand in (-1,1):
+            m.box(STONE,hand*288,north-25,z,48,53,378,hit=True)
+            m.box(STONE,hand*288,north-25,z+323,60,64,26)
     for z in (5,116,229,342,451):
         m.box(STONE,0,north-31,z,615,20,21)
     for sign in (-1,1):
@@ -685,6 +768,7 @@ def belt(m,z,width):
         u = (i+.5)/n-.5
         flare = 17*(2*u)**6
         m.beam(TILE,(width*u,0,z+11+flare),(width*u,-53,z-18+flare),width/n+.2,11)
+        barrel(m,(width*u,0,z+16+flare),(width*u,-53,z-13+flare))
         m.turned(TILE,width*u,-53,z-18+flare,[(7,-4),(7,5),(5,7)],10,True)
 
 
@@ -808,20 +892,8 @@ def beacon_preview(layout, samples):
     inside = Joinery(sj.load_catalog()['SM_Landmark_SignalTower_Int'])
     landmark(inside,layout)
     inside.bake()
-    # The flame basket is a separate counted ART-028 fixture. Use the live
-    # placement and its actual geometry; never export a duplicate brazier.
-    from build_shuangjin_doors_props import model
-    catalog = sj.load_catalog()
-    deck = inside.row['sockets']['LM_BeaconDeck']
-    row, = [r for r in sj.read_table(Path(__file__).resolve().parents[2]/'Staging/City/Placement_D6.json')
-            if r['variant']=='SM_Light_SignalBeacon_03' and r['ownerId']=='LM_HarborShrine']
-    lot = next(r for r in layout['Lots'] if r['id']==row['ownerId'])
-    xyz = sj.local_cm(row['locationCm'],lot['centerCm'],lot['yawDeg'])
-    if xyz[2]!=deck[2]:
-        raise ValueError('Detached beacon')
-    fixture = model(catalog[row['variant']],preview=True)
-    fixture.location = xyz
-    fixture.rotation_euler.z = math.radians(row['yawDeg']-lot['yawDeg'])
+    # ART-028 is a sibling delivery. Inspect the exposed seat and stair head
+    # without inserting an obsolete SJ021 fixture from stale placement pages.
     render(inside,samples,prefix='BeaconDeck',poses=[
         ((719,-90,2040),(709,380,2080),20), ((1700,-1090,2650),(560,180,1590),27),
         ((60,1570,175),(560,300,1400),17), ((435,177,2175),(676,440,2120),22),
