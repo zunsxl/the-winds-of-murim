@@ -39,6 +39,7 @@ LAYERS = {'WharfTimber':'WharfDirt', 'CanalFlagstone':'CanalFlagstone', 'CivicPl
 PLATES = {
     'TimberWrap':'Architecture/Arch_TimberWeathered', 'PlasterWrap':'Architecture/Arch_PlasterLimewash',
     'StoneWrap':'Architecture/Arch_StoneAshlar', 'RoofTileWrap':'Architecture/Arch_RoofClayTile',
+    'LimestoneWrap':'Architecture/Arch_PaleShrineStone',
     'JoineryClamp':'Detail/SJ_Joinery', 'TradeClamp':'Detail/SJ_Trade', 'HouseholdClamp':'Detail/SJ_Household',
     'LetteringClamp':'Detail/SJ_Lettering', 'TextileClamp':'Detail/SJ_Textile', 'ContactClamp':'Detail/SJ_Contact',
     'WharfTimberWrap':'Waterfront/Waterfront_WharfTimber', 'CanalMasonryWrap':'Waterfront/Waterfront_CanalMasonry',
@@ -274,7 +275,16 @@ def water(layout, motion):
         if isinstance(node, ue.MaterialExpressionCollectionParameter) and str(node.get_editor_property('parameter_name')) == 'WindTime':
             node.set_editor_property('collection', motion)
             node.set_editor_property('parameter_name', 'PhaseSec')
-    if not any(isinstance(n, ue.MaterialExpressionCustom) and n.get_editor_property('description') == 'Berth heave' for n in nodes):
+    kernels = {n.get_editor_property('description'):n for n in nodes if isinstance(n,ue.MaterialExpressionCustom)}
+    heave = kernels.get('Berth heave')
+    if heave:
+        # The local copy survives subsequent delta imports. Refresh the 84
+        # heave centers and replace, rather than layer over, the old normals.
+        heave.set_editor_property('code',wave_kernel(layout))
+        old = kernels.get('Estuary slopes') or kernels['Pier divergence and step lap']
+        pos,phase,flow,contact4,normal = mel.get_inputs_for_material_expression(m,old)[:5]
+        common = dict(P=pos,T=phase,Flow=flow,C=contact4)
+    else:
         pos = graph._node(m, ue.MaterialExpressionWorldPosition)
         area, = [n for n in nodes if isinstance(n, ue.MaterialExpressionVectorParameter)
                  and str(n.get_editor_property('parameter_name')) == 'FlowMapBoundsMinMax']
@@ -295,38 +305,97 @@ def water(layout, motion):
         normal = mel.get_material_property_input_node(m,mp.MP_NORMAL)
         common = dict(P=pos,T=phase,Flow=flow,C=graph._append(m,contact,'RGB',contact,'A'))
         advect(m,nodes,common)
-        waves = graph._shader_math(m,'Pier divergence and step lap','FLOAT3',dict(common,N=normal),'''
-            float2 dir=normalize(Flow.rg*2.-1.+.00001);
-            float2 side=float2(-dir.y,dir.x);
-            float v=dot(P.xy,side);
-            float whirl=saturate((1.-C.g)*C.a*2.);
-            float lap=1.-smoothstep(.05,.20,C.r);
-            float a=6.2831853*T/4.;
-            float b=6.2831853*T/2.5;
-            float2 slope=dir*cos(a+dot(P.xy,float2(.003456,.001571)))*.052;
-            slope+=side*cos(b+dot(P.xy,float2(-.001885,.004084)))*.027;
-            float twist=sin(C.g*17.-a+sin(v*.027+b));
-            slope+=whirl*(side*twist+dir*cos(C.g*11.+b))*.095;
-            slope+=dir*lap*.084*sin(C.r*29.-b);
-            return normalize(float3(N.xy+slope*(1.-.4*C.b),N.z));
-        ''',1300,500)
-        output(waves,mp.MP_NORMAL)
+    # XY = surface slopes, Z = aeration, W = ice. All time frequencies
+    # close at 120 s. Keep CPU-matched geometric heave independent of LOD.
+    code = '''
+        float range=length(P-CameraWS);
+        float fine=1.-smoothstep(12000.,28000.,range);
+        float a=1.57079633*T, b=2.51327412*T;
+        float2 f=normalize(Flow.rg*2.-1.+.00001), s=float2(-f.y,f.x);
+        float2 p=P.xy;
+        float2 swell=sin(p.yx*.00043+sin(p*.00071)+T*.05235988);
+        float2 q=p+530.*swell+230.*sin(p*.00137+swell.yx*2.);
+        float3 trains=sin(float3(dot(q,float2(.00421,.00137))+a,
+            dot(q,float2(-.00215,.00711))-b,dot(q,float2(.00907,-.00539))+T*1.93731547));
+        float2 waves=trains.x*float2(.028,.01)+trains.y*float2(-.009,.019)+trains.z*float2(.014,-.008);
+        float lace=Macro.z;
+        float phase=sin(dot(p,float2(.041,.026))+q.y*.005)+.72*sin(dot(p,float2(.009,-.061))+3.*lace);
+        float wave=C.g*19.-b+phase*1.7+3.*lace;
+        float2 grad=float2(ddx(C.g),ddy(C.g));
+        float2 along=float2(dot(ddx(p),f),dot(ddy(p),f));
+        float lee=saturate(.45+.55*dot(normalize(grad+.00001),normalize(along+.00001)));
+        float nearPin=(1.-smoothstep(.08,1.,C.g))*C.a;
+        float collar=(1.-smoothstep(.03,.21,C.g))*C.a;
+        float lap=1.-smoothstep(.045,.19,C.r);
+        float wash=sin(34.*C.r-a+phase);
+        float crest=sin(wave+sin(dot(p,s)*.055+a));
+        float2 eddy=s*crest+f*cos(wave*.5+phase);
+        float2 contact=(nearPin*(.055+.15*lee)+.06*collar)*eddy+.135*lap*wash*f;
+        float foam=saturate((.53*collar+.47*nearPin*lee)*smoothstep(-.37,.79,crest+.36*phase)
+                            +lap*.43*smoothstep(.36,.94,wash))*(.12+.88*lace);
+        float ice=max(Frost,Snow)*(1.-smoothstep(.065,.18,C.r+.054*phase+.13*N.x-.11*lace))*(.68+.32*lace);
+        // Jittered drops. Max radius plus jitter fits inside the cell even
+        // at full expansion; no clipped rings or synchronous restart.
+        float2 grid=p/85.;
+        float3 h=frac(floor(grid).xyx*float3(.1031,.1030,.0973));
+        h+=dot(h,h.yzx+33.33);
+        h=frac((h.xxy+h.yzz)*h.zyx);
+        float2 d=frac(grid)-.5+.32*(h.xy-.5);
+        float t=frac(1.25*T+h.z);
+        float ring=length(d)-.30*t;
+        float impact=Rain*4.*t*(1.-t)*(1.-smoothstep(.007,.038,abs(ring)))*(1.-smoothstep(1700.,5600.,range));
+        float2 slope=Macro.xy*.19+fine*(N.xy+(1.-.42*C.b)*waves+contact+.26*impact*normalize(d+.00001));
+        return float4(slope*(1.-.78*ice),fine*foam+.26*impact,ice);
+    '''
+    if 'Estuary slopes' in kernels:
+        waves = kernels['Estuary slopes']
+        waves.set_editor_property('code',code)
+    else:
+        world = load(graph.MPC_PATH)
+        uv = graph._shader_math(m,'Broad swell','FLOAT2',{'P':pos,'T':phase},'''
+            float2 p=P.xy*.0000297;
+            return p+sin(p.yx*4.7+sin(p*2.9))*.09+float2(1.,-1.)*T/120.;
+        ''',500,450)
+        macro = graph._tex_sample(m,load('/Game/Environment/Assets/Water/T_Water_Flow_N'),st.SAMPLERTYPE_NORMAL)
+        connect(uv,'',macro,'UVs')
+        params = dict(common,N=normal,Macro=macro,CameraWS=graph._node(m,ue.MaterialExpressionCameraPositionWS),
+                      Rain=graph._mpc_param(m,world,'RainIntensity'),Snow=graph._mpc_param(m,world,'SnowCover'),
+                      Frost=graph._mpc_param(m,world,'FrostLevel'))
+        waves = graph._shader_math(m,'Estuary slopes','FLOAT4',params,code,1300,500)
+        surface = graph._shader_math(m,'Reflection normal','FLOAT3',{'S':waves},
+                                     'return normalize(float3(S.xy,1.));',1550,500)
+        output(surface,mp.MP_NORMAL)
         base = mel.get_material_property_input_node(m,mp.MP_BASE_COLOR)
-        foam = graph._shader_math(m,'Leeward aeration','FLOAT3',dict(common,Albedo=base),'''
-            float2 f=normalize(Flow.rg*2.-1.+.00001);
-            float2 d=float2(ddx(C.g),ddy(C.g));
-            float2 dp=float2(dot(ddx(P.xy),f),dot(ddy(P.xy),f));
-            float wake=saturate(.45+.55*dot(normalize(d+.00001),normalize(dp+.00001)));
-            float theta=T*6.2831853/2.5;
-            float froth=smoothstep(.41,.92,sin(C.g*19.-theta+sin(P.y*.081))+sin(P.x*.034+theta)*.3);
-            return Albedo+float3(.24,.32,.31)*wake*froth*C.a*(1.-smoothstep(.15,1.,C.g));
-        ''',1500,700)
-        output(foam,mp.MP_BASE_COLOR)
+        if 'Leeward aeration' in kernels:
+            base = mel.get_inputs_for_material_expression(m,base)[-1]
+        # SingleLayerWater ignores the color at zero surface opacity.
+        for prop,src,label,width,expr in (
+                (mp.MP_BASE_COLOR,base,'Broken crests','FLOAT3','lerp(B,float3(.76,.87,.89),saturate(S.z*2.+S.w))'),
+                (mp.MP_OPACITY,None,'Surface cover','FLOAT1','max(B,max(S.z,.95*S.w))'),
+                (mp.MP_ROUGHNESS,None,'Rime roughness','FLOAT1','lerp(B,.63,max(S.z,S.w))')):
+            data = dict(S=waves,B=src or mel.get_material_property_input_node(m,prop))
+            output(graph._shader_math(m,label,width,data,'return '+expr+';',1500,700),prop)
+        if 'Moonlit sky return' in kernels:
+            connect(surface,'',kernels['Moonlit sky return'],'WaveN')
+        for key in ('Pier divergence and step lap','Leeward aeration'):
+            if key in kernels:
+                mel.delete_material_expression(m,kernels[key])
+    if 'Contact lace' not in kernels:
+        # Use a separately advected alpha to break up the smooth distance
+        # isolines, without adding another sampler state.
+        coord = graph._shader_math(m,'Contact lace','FLOAT2',common,'''
+            float2 q=P.xy*.00413;
+            return q+.082*sin(q.yx*3.9+sin(q*1.63))-T*float2(9.,7.)/120.;
+        ''',300,850)
+        lace = graph._tex_sample(m,load('/Game/Environment/Assets/Water/T_Water_BoulderFoam_D'),st.SAMPLERTYPE_COLOR)
+        connect(coord,'',lace,'UVs')
+        swell = mel.get_inputs_for_material_expression(m,waves)[5]
+        connect(graph._append(m,graph._mask(m,swell,'',r=True,g=True),'',lace,'A'),'',waves,'Macro')
     finish(m)
     for kind in ('Estuary','Canal'):
         mi = instance(CITY+'Water/MI_Water_Shuangjin'+kind,m,{
             'FlowMap':load(CITY+'Water/T_Shuangjin_WaterFlowMap'), 'ContactMap':load(CITY+'Water/'+batch.CONTACT)},
-            {'HarborShelter':.5, 'FlowCycleFrequency':.125,
+            {'HarborShelter':.5, 'FlowCycleFrequency':.125, 'ShoreFoamStrength':.1875,
              'NearRoughness':.125,'FarDistanceRoughness':.28125},
             {'FlowMapBoundsMinMax':ue.LinearColor(-50400.,-50400.,50400.,50400.),
              'WaterScattering':ue.LinearColor(.015625,.046875,.0390625,1.)})
@@ -451,11 +520,11 @@ def sway(m, world, motion, fabric):
 def emission(m, world, motion, family, albedo):
     if family == 'WindowGlow':
         mask = graph._mask(m,albedo,'A',r=True)
-        tint = (.212,.098,.033,1.)
+        tint = (.52,.218,.058,1.)
     else:
         texture = load(CITY+'Lighting/T_Light_LanternEmissive_MSK')
         mask = graph._mask(m,graph._tex_sample(m,texture,st.SAMPLERTYPE_MASKS,clamp=True),'',r=True)
-        tint = (1.85,.78,.205,1.)
+        tint = (3.65,1.39,.32,1.)
     return graph._shader_math(m,'Paper transmission','FLOAT3',{
         'Amber':graph._vector_param(m,'BaseWarmAmber',tint),'Weight':graph._mpc_param(m,world,'UrbanLightWeight'),
         'MaskValue':mask,'T':graph._mpc_param(m,motion,'PhaseSec'),'Turns':variation(m,'PhaseTurns',2)},
@@ -491,13 +560,16 @@ def urban_master(family, world, motion, mf, defaults):
     base = graph._shader_math(m,'Salt line and finish','FLOAT3',inputs,code+'return timber;',100,-300)
     roof = family == 'RoofTile'
     wet = family in ('Architecture','CoastalBank')
+    # RoofClayTile alpha p10/50/90 = .376/.478/.584. The MF ADDS bias
+    # to normal.z before its slope test. Accumulate in the beds, leave
+    # crests exposed, and keep dry/CPD cuts upstream of the snow mask.
     controls = graph._shader_math(m,'Tile beds and worn edges','FLOAT2',{
         'H':graph._mask(m,albedo,'A',r=True),'Cavity':graph._mask(m,orm,'RGB',r=True)},
-        'return float2(.78-.22*smoothstep(.39,.65,H),0.);' if roof else
+        'return float2(1.12-.83*smoothstep(.495,.62,H),0.);' if roof else
         'return float2(.12+.47*(1.-smoothstep(.46,.72,H)),.54*(1.-Cavity)*smoothstep(.39,.54,H)*(1.-smoothstep(.57,.69,H)));',100,560)
     fn = graph._call_weather_fn(m,mf,base,'',orm,'G',normal,'RGB',
         snow_scale_node=graph._mask(m,controls,'',r=True),wet_rough_min_node=graph._const(m,.46 if roof else .43),
-        bias_node=graph._const(m,.29 if roof else 0.))
+        bias_node=graph._const(m,.36 if roof else 0.))
     basin = graph._mask(m,controls,'',g=True) if wet else None
     slab = weather_slab(m,fn,graph._mask(m,orm,'RGB',b=True),basin)
     if family in ('WindowGlow','LanternEmissive'):
@@ -518,6 +590,10 @@ def binding(row, slot):
         return CITY+'Water/MI_Water_Shuangjin'+row['category'], None, None, None
     dry = slot.endswith('Dry')
     key = slot.removesuffix('Dry')
+    # The sanctuary's tide scrolls are modeled relief with wrapping UVs,
+    # not the four clamped CarvedRelief bands. Keep their carved silhouettes.
+    if row['category']=='HarborShrine' and key=='StoneWrap':
+        key = 'LimestoneWrap'
     folder,plate = PLATES[key].split('/')
     family = {'RoofTileWrap':'RoofTile','LatticeClamp':'WindowGlow','WharfTimberWrap':'CoastalBank',
               'CanalMasonryWrap':'CoastalBank','LanternFixturesClamp':'Fixture',
@@ -558,186 +634,6 @@ def urban_instances(meshes, world, motion, mf):
     return instances
 
 
-def axes(box):
-    return tuple(zip(box.min.to_tuple(), box.max.to_tuple()))
-
-
-def pin_silhouette(data, reduced, original):
-    """Pin QEM's outermost rings back to the six LOD0 support planes.
-
-    Attenuate inward, keeping the interior stationary and the mapping strictly
-    monotonic (no collapsed triangles). Coincident UV splits move together;
-    topology, vertex colours, sockets, collision and LOD0 are untouched.
-    """
-    _, positions, gaps = ue.GeometryScript_MeshQueries.get_all_vertex_positions(data, False)
-    if gaps:
-        raise ValueError('Noncompact render buffer')
-    points = list(ue.GeometryScript_List.convert_vector_list_to_array(positions))
-    for axis, (lo, hi), (left, right) in zip('xyz', axes(reduced), axes(original)):
-        if hi <= lo or right <= left:
-            raise ValueError(f'Degenerate reduction on {axis}')
-        # Ease an overshoot back over at least twice the lost support depth.
-        band = min((hi-lo)*.5, max((hi-lo)*.08, 2*abs(lo-left), 2*abs(hi-right)))
-        for p in points:
-            v = getattr(p, axis)
-            if 2*max(left-lo, hi-right) >= hi-lo:
-                # Very thin relief with no stationary interior left. Interpolate
-                # between supports instead of folding the two bands over.
-                setattr(p, axis, left+(v-lo)*(right-left)/(hi-lo))
-            elif v < lo+band:
-                setattr(p, axis, v+(left-lo)*(1-(v-lo)/band))
-            elif v > hi-band:
-                setattr(p, axis, v+(right-hi)*(1-(hi-v)/band))
-    vectors = ue.GeometryScript_List.convert_array_to_vector_list(points)
-    ue.GeometryScript_MeshEdits.set_all_mesh_vertex_positions(data, vectors)
-
-
-def face_normal(face):
-    a, b, c = face
-    x,y,z = (u-v for u,v in zip(b,a))
-    i,j,k = (u-v for u,v in zip(c,a))
-    return y*k-z*j, z*i-x*k, x*j-y*i
-
-
-def collapse_cost(faces, start, end, supports):
-    """Prefer short edges at shallow angles. Never flip a surviving face."""
-    loss = 0.
-    for face in faces:
-        if end in face:
-            continue
-        old = face_normal(face)
-        new = face_normal([end if v==start else v for v in face])
-        dot = sum(a*b for a,b in zip(old,new))
-        if dot <= 0.:
-            return math.inf
-        loss += math.hypot(*old)-dot/math.hypot(*new)
-    # Penalize losing a silhouette plane, including the base of the support.
-    penalty = sum(a in bounds and a!=b for a,b,bounds in zip(start,end,supports))
-    return (1+8*penalty)*(math.dist(start,end)**2+loss)
-
-
-def reduce_small_mesh(data, limit):
-    """Finish the engine's 64-triangle minimum on tiny rigid props only.
-
-    Move coincident wedges together but never weld their UV/normal seams.
-    Collapse existing edges, not spatial neighbours across an opening.
-    """
-    query = ue.GeometryScript_MeshQueries
-    _, positions, gaps = query.get_all_vertex_positions(data, False)
-    if gaps or data.get_triangle_count() > 64:
-        raise ValueError('Expected compact small-mesh reduction')
-    points = [v.to_tuple() for v in ue.GeometryScript_List.convert_vector_list_to_array(positions)]
-    faces = {}
-    for i in range(data.get_triangle_count()):
-        ids, valid = query.get_triangle_indices(data, i)
-        if not valid:
-            raise ValueError('Missing render triangle')
-        faces[i] = (ids.x, ids.y, ids.z)
-    while len(faces) > limit:
-        supports = [(min(v),max(v)) for v in zip(*points)]
-        fans = {}
-        for indices in faces.values():
-            face = tuple(points[i] for i in indices)
-            for p in face:
-                fans.setdefault(p, []).append(face)
-        cost, start, end = min((collapse_cost(fan,p,q,supports),p,q) for p,fan in fans.items()
-                               for q in {v for face in fan for v in face if v!=p})
-        if not math.isfinite(cost):
-            raise ValueError('No non-inverting edge contraction')
-        points = [end if v==start else v for v in points]
-        for key, indices in list(faces.items()):
-            if len({points[i] for i in indices}) < 3:
-                ue.GeometryScript_MeshEdits.delete_triangle_from_mesh(data, key)
-                del faces[key]
-    vectors = ue.GeometryScript_List.convert_array_to_vector_list([ue.Vector(*v) for v in points])
-    ue.GeometryScript_MeshEdits.set_all_mesh_vertex_positions(data, vectors)
-    ue.GeometryScript_MeshRepair.remove_unused_vertices(data)
-    ue.GeometryScript_MeshRepair.compact_mesh(data)
-    return query.get_mesh_bounding_box(data)
-
-
-def bake_lod(mesh, index, data):
-    # Use material IDs, not section indices: a reduced LOD may omit a section.
-    opts = ue.GeometryScriptCopyMeshToAssetOptions(emit_transaction=False, enable_recompute_tangents=True)
-    target = ue.GeometryScriptMeshWriteLOD(lod_index=index)
-    _, result = ue.GeometryScript_AssetUtils.copy_mesh_to_static_mesh(data, mesh, opts, target, False)
-    if result != ue.GeometryScriptOutcomePins.SUCCESS:
-        raise RuntimeError(f'{mesh.get_name()}: failed to write LOD{index}')
-    editor = ue.get_editor_subsystem(ue.StaticMeshEditorSubsystem)
-    settings = editor.get_lod_reduction_settings(mesh, index)
-    if settings.percent_triangles != 1. or settings.base_lod_model != index or settings.welding_threshold:
-        settings.base_lod_model = index
-        settings.percent_triangles = 1.
-        settings.welding_threshold = 0.
-        editor.set_lod_reduction_settings(mesh, index, settings)
-
-
-def verify_nanite(mesh, row, scratch, repair):
-    # UE exposes the Nanite fallback as render LOD0. Independently verify
-    # the unreduced source, then constrain fallback edges if necessary.
-    batch.check_bounds(row, axes(batch.read_lod(mesh, 0, scratch, source=True)))
-    def check_fallback():
-        batch.check_bounds(row, axes(batch.read_lod(mesh, 0, scratch)))
-        batch.check_bounds(row, axes(mesh.get_bounding_box()))
-    try:
-        check_fallback()
-    except ValueError:
-        if not repair:
-            raise
-        # Auto can discard the ends of rafters even with RelativeError=0.
-        # Retain full triangles only on actual failures; keep Nanite enabled.
-        editor = ue.get_editor_subsystem(ue.StaticMeshEditorSubsystem)
-        settings = editor.get_nanite_settings(mesh)
-        settings.set_editor_property('fallback_target', ue.NaniteFallbackTarget.PERCENT_TRIANGLES)
-        settings.set_editor_property('fallback_percent_triangles', 1.)
-        editor.set_nanite_settings(mesh, settings, apply_changes=True)
-        check_fallback()
-        batch.save(mesh)
-        ue.log(f"[SJ] Full Nanite fallback: {row['id']}")
-
-
-def tune_reduction(mesh, row, nanite, scratch, repair):
-    """Read built buffers, not the union across LODs reported by StaticMesh."""
-    full = mesh.get_num_triangles(0)
-    if nanite:
-        return verify_nanite(mesh, row, scratch, repair)
-    original = batch.read_lod(mesh, 0, scratch)
-    batch.check_bounds(row, axes(original))
-    if row['pivot'] == 'World':
-        return
-    changed = False
-    envelope = axes(original)
-    for index, cap in ((1, .5), (2, .2)):
-        reduced = batch.read_lod(mesh, index, scratch)
-        over_limit = mesh.get_num_triangles(index) > full*cap
-        try:
-            batch.check_bounds(row, axes(reduced))
-            combined = [(min(a,c), max(b,d)) for (a,b),(c,d) in zip(envelope, axes(reduced))]
-            batch.check_bounds(row, combined)
-            outside = False
-        except ValueError:
-            if not repair:
-                raise
-            outside = True
-        if repair and (outside or over_limit):
-            if over_limit:
-                reduced = reduce_small_mesh(scratch, int(full*cap))
-            pin_silhouette(scratch, reduced, original)
-            bake_lod(mesh, index, scratch)
-            actual = batch.read_lod(mesh, index, scratch)
-            batch.check_bounds(row, axes(actual))
-            changed = True
-        else:
-            envelope = combined
-        count = mesh.get_num_triangles(index)
-        if not 0 < count <= full*cap:
-            raise ValueError(f"{row['id']} LOD{index}: {count}/{full} exceeds {cap}")
-    batch.check_bounds(row, axes(mesh.get_bounding_box()))
-    if changed:
-        batch.save(mesh)
-        ue.log(f"[SJ] Constrained LODs: {row['id']}")
-
-
 def bind_meshes(meshes, instances=None):
     conflicts = []
     scratch = ue.DynamicMesh()
@@ -755,7 +651,7 @@ def bind_meshes(meshes, instances=None):
             batch.save(asset)
         targets = [p+'.'+p.rsplit('/',1)[-1] for p in targets]
         try:
-            tune_reduction(asset, row, nanite, scratch, instances is not None)
+            batch.tune_reduction(asset, row, nanite, scratch, instances is not None)
             batch.sj.validate_editor_readback(asset,row=row,materials=targets)
         except ValueError as exc:
             ue.log_warning(f'[SJ] BIND CONFLICT {exc}')
@@ -795,10 +691,15 @@ def local_sprites():
     color = graph._node(m,ue.MaterialExpressionParticleColor)
     plate = graph._tex_param(m,'SourcePlate',load(VFX+'T_VFX_MistWisp_D'),st.SAMPLERTYPE_COLOR,True)
     coord = graph._node(m,ue.MaterialExpressionTextureCoordinate)
-    uv = graph._shader_math(m,'Leaf quadrant','FLOAT2',{'UV':coord,'Leaf':scalar(m,'Leaf')},
+    leaf = scalar(m,'Leaf')
+    uv = graph._shader_math(m,'Leaf quadrant','FLOAT2',{'UV':coord,'Leaf':leaf},
                             'return lerp(UV,.5*UV,Leaf);',-100,0)
     connect(uv,'',plate,'UVs')
-    output(graph._mul(m,plate,'RGB',color,'RGB'),mp.MP_EMISSIVE_COLOR)
+    # Also tint surviving particles across a skip before the next spawn.
+    hue = graph._shader_math(m,'Seasonal flotsam','FLOAT3',{
+        'D':plate,'Leaf':leaf,'Season':graph._mpc_param(m,load(graph.MPC_PATH),'SeasonIndex')},
+        'return lerp(D,D.r*float3(.46,.62,.33),Leaf*saturate(abs(Season-2.)));',100,120)
+    output(graph._mul(m,hue,'',color,'RGB'),mp.MP_EMISSIVE_COLOR)
     output(graph._mul(m,plate,'A',color,'A'),mp.MP_OPACITY)
     finish(m)
     result = {}
@@ -965,13 +866,19 @@ def probe_rain(world, actors):
     lib = ue.NiagaraSimCacheFunctionLibrary
     failures = []
     controls = [(k,None) for k in ('BeaconFlame',*LOCAL,'Outside')]
+    winds = {kind+str(sign):(kind,sign) for kind in ('RainPrecipitation','SnowPrecipitation') for sign in (-1,1)}
     for label,grid in (*controls,('absent',None),('empty',([],[],[])),
-                       ('short',(boxes,cells[:-1],flat)),('cut',(boxes,cells,flat))):
+                       ('short',(boxes,cells[:-1],flat)),('cut',(boxes,cells,flat)),
+                       *((key,([],[],[])) for key in winds)):
         system_name = label if label in LOCAL or label=='BeaconFlame' else 'RainPrecipitation'
         if label=='Outside':
             system_name = 'Cooking'
+        if label in winds:
+            system_name, sign = winds[label]
         actor = preview_particles(world,actors,system_name,(0,0,1670),grid)
         comp = actor.niagara_component
+        if label in winds:
+            comp.set_variable_vec3('User.WindVector',ue.Vector(sign,0,0))
         if label=='Outside':
             comp.set_variable_vec3('User.SourceCenter',ue.Vector(50000,0,1670))
         for _ in range(30):
@@ -990,6 +897,16 @@ def probe_rain(world, actors):
             yield
         if cache.get_num_frames()!=1 or not comp.is_active():
             raise RuntimeError(f'Inactive Niagara probe: {label}')
+        if label in winds:
+            emitter = 'RainStreaks' if system_name=='RainPrecipitation' else 'Snowflakes'
+            velocity = cache.read_vector_attribute('Velocity',emitter,0)
+            vx = sum(v.x for v in velocity)/max(1,len(velocity))
+            vz = sum(v.z for v in velocity)/max(1,len(velocity))
+            ue.log(f'[SJ] W10 {label}: n={len(velocity)} mean velocity X/Z {vx:.1f}/{vz:.1f} cm/s')
+            if not (vx*sign>abs(vz)*.01746 and vz<0):
+                failures.append((emitter,label))
+            actors.destroy_actor(actor)
+            continue
         if system_name != 'RainPrecipitation':
             emitter = 'SJ_'+system_name if system_name in LOCAL else label
             points = cache.read_position_attribute('Position',emitter,True,0)
@@ -1007,7 +924,7 @@ def probe_rain(world, actors):
                 failures.append((emitter,label))
         actors.destroy_actor(actor)
     if failures:
-        raise ValueError(f'Failed shelter controls: {failures}')
+        raise ValueError(f'Failed Niagara controls: {failures}')
 
 
 def rig(world, actors):
@@ -1087,8 +1004,17 @@ def preview_scene(actors):
         water_comp = place(CITY+'Water/SM_Shuangjin'+name,(0,0,0))
         water_comp.set_editor_property('reverse_culling',True)
         water_comp.set_cast_shadow(False)
-    place(CITY+'Waterfront/SM_Port_FreightPier_01',(-19500,-16150,0))
-    place(CITY+'Props/SM_Vessel_Sampan_01',(-18500,-16800,0))
+    # Match a fitted berth in the contact field rather than offsetting the
+    # model relative to the texture for a convenient framing.
+    for r in batch.sj.read_table(batch.STAGE/'Placement_D1.json'):
+        if r['layer']=='Vessel' or r['variant'].startswith('SM_Port_FreightPier_'):
+            folder = 'Props/' if r['layer']=='Vessel' else 'Waterfront/'
+            obj = place(CITY+folder+r['variant'],r['locationCm'])
+            obj.get_owner().set_actor_rotation(ue.Rotator(yaw=r['yawDeg']),False)
+    place(CITY+'Ground/SM_Street_D1_Connections',(0,0,0))
+    for part in ('Ext','Int'):
+        place(CITY+'Landmarks/SM_Landmark_HarborShrine_'+part,(0,21000,430))
+    place(CITY+'Water/SM_LanternWard_Skyline',(-120000,0,0))
     tree = place('/Game/Environment/Assets/Foliage/SM_Tree_Deciduous_03',(-18300,-15900,150))
     tree.set_custom_primitive_data_float(1,1.)
     place(plane,(8000,-25000,100),(18,18,1),stone)
@@ -1102,8 +1028,15 @@ def preview_scene(actors):
 
 VIEWS = {
     'sill':((-12280,10140,438),(-12280,10500,242)), 'lamp':((-5000,-25480,248),(-5000,-24975,207)),
-    'water':((-18500,-17650,270),(-18500,-16600,112)), 'flames':((8000,-25750,320),(8000,-25050,222)),
+    'water':((-18400,-17500,181),(-17833,-17500,58)), 'flames':((8000,-25750,320),(8000,-25050,222)),
     'arcade':((11900,11020,575),(12000,12100,682)),
+    'tile':((11800,11360,1690),(12000,12260,1270)),
+    'shrine':((-750,19330,620),(-500,20600,637)),
+    # Look north from the clear water between berths 19 and 20. The
+    # opposite approach intersects the restored freight pier's deck.
+    'mooring':((-16850,-21050,181),(-17135,-21680,35)),
+    'shore':((-16985,-21590,172),(-16680,-21275,16)),
+    'estuary':((-20300,-17500,2850),(-48000,-17000,-4200)),
 }
 PASSES = ('lit','basecolor','worldnormal','roughness','subsurface')
 STATES = ('dry','rain','snow','night')
@@ -1124,8 +1057,9 @@ def render_swatches(reopened):
     ue.SystemLibrary.execute_console_command(world,'Editor.AsyncAssetCompilationFinishAll')
     effects = {
         'dry':[('Cooking',(8120,-25110,143))],
-        'rain':[('RainPrecipitation',(-12280,10500,1740)),('Drip',(12200,12054,738))],
-        'snow':[('SnowPrecipitation',(-12280,10500,1150))],
+        'rain':[('RainPrecipitation',(-12280,10500,1740)),('Drip',(12200,12054,738)),
+                ('Drain',(12200,12054,482)),('Splash',(12200,12054,410)),('Floaters',(-17000,-21600,14))],
+        'snow':[('SnowPrecipitation',(-12280,10500,1150)),('SnowPrecipitation',(12000,12500,1920))],
         'night':[('HearthFlame',(8120,-25110,134)),('BeaconFlame',(7930,-25000,164))],
     }
     library = getattr(ue,'MaterialLibrary',getattr(ue,'KismetMaterialLibrary',None))
@@ -1139,7 +1073,7 @@ def render_swatches(reopened):
         library.set_scalar_parameter_value(world,mpc,'UrbanLightWeight',values.get('UrbanLightWeight',0.))
         library.set_scalar_parameter_value(world,motion,'Runoff01',values.get('RainIntensity',0.))
         library.set_vector_parameter_value(world,motion,'Gust012',ue.LinearColor(.8,.6,.4,0.))
-        sun.set_intensity(1.35 if label=='night' else 5.)
+        sun.set_intensity(.56 if label=='night' else 5.)
         fill.set_intensity(.36 if label=='night' else 1.9)
         sun.set_light_color(ue.LinearColor(.53,.68,1.,1.) if label=='night' else ue.LinearColor(1.,.94,.84,1.))
         night = label=='night'
@@ -1165,7 +1099,7 @@ def render_swatches(reopened):
             for _ in range(24):
                 yield
             passes = list(PASSES)
-            if key in ('water','arcade') and label=='rain':
+            if key in ('water','arcade','mooring','estuary') and label=='rain':
                 passes += ['motion1','motion2','motion3']
             for channel in passes:
                 if channel.startswith('motion'):
@@ -1217,7 +1151,7 @@ def run_preview(frames):
 
 def stitch(previews):
     from PIL import Image, ImageDraw, ImageFont, ImageStat
-    folder = previews/'ARCH-008/RHI'
+    folder = previews/batch.AUDIT.name/'RHI'
     if not (folder/'tiles-ready').is_file():
         raise ValueError('Incomplete RHI tiles; inspect the editor log')
     font = ImageFont.truetype(str(ROOT/'Staging/UI/Fonts/MurimBody.ttf'),24)
@@ -1235,7 +1169,7 @@ def stitch(previews):
         out.save(batch.AUDIT/(label+'.jpg'),quality=96)
     for label in STATES:
         sheet(label,VIEWS,[label+'-'+p for p in PASSES])
-    sheet('motion',('water','arcade'),['rain-'+p for p in ('lit','motion1','motion2','motion3')])
+    sheet('motion',('water','arcade','mooring','estuary'),['rain-'+p for p in ('lit','motion1','motion2','motion3')])
     frame = previews/'UI/v020-ui-layout-fallback.png'
     marker = folder/'complete' if (folder/'complete').is_file() else folder/'tiles-ready'
     if frame.stat().st_mtime < marker.stat().st_mtime:
@@ -1282,6 +1216,10 @@ if __name__ == '__main__':
                 _, meshes = batch.manifest()
                 paths = {binding(r,s)[0] for _,_,r in meshes.values() for s in r['slots']}
                 bind_meshes(meshes,{p:load(p) for p in sorted(paths)})
+            batch.audit_dirty()
+            batch.protected_hashes()
+        elif '-SJWaterOnly' in args:
+            water(batch.sj.load_layout(),load(CLOCK))
             batch.audit_dirty()
             batch.protected_hashes()
         elif '-SJSurfacesOnly' in args:
