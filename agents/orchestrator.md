@@ -242,7 +242,7 @@ Once all Execution Plan implementation tickets merge into `vX.Y.Z-impl` and cand
 2. **Combined Remediation Wave (One Rebuild Cycle):**
    - If Stage 1 deterministic gates AND/OR the Visual Review pass report actionable findings, partition ALL findings by non-overlapping `Owns` and accountable role (`Implementer`, `Technical Artist`, `Character Artist`, `Designer`, or `Owner / Software Architect` for spec/waiver issues).
    - Never hand-edit files or self-waive blocking findings (`WAIVED: <XX-F-NNN>` in `docs/decisions.md` is owner-only).
-   - Dispatch all non-overlapping remediation tickets (`vX.Y.Z-impl-QG-<ROLE>` / `vX.Y.Z-impl-REM1-<ROLE>`) concurrently under Watchdog `v5.1`, audit (`audit.py audit`), stream-merge into `vX.Y.Z-impl`, and re-run **only** the previously failing deterministic gate(s) to confirm resolution (do not loop full gate sweeps—escalate unresolved/BLOCKED findings to Owner).
+   - Dispatch all non-overlapping remediation tickets (`vX.Y.Z-impl-QG-<ROLE>` / `vX.Y.Z-impl-REM1-<ROLE>` / mid-wave `REM0-*` fixes) concurrently under Watchdog `v5.1`—**always pass `--caused-by <CAUSING_TICKET_OR_STAGE_ID>`** (naming the root causing spec ticket such as `ARCH-007`, or the review/gate stage such as `STAGE1-GATES`, `REVIEW-DESIGN`, `REVIEW-ART`, `CODE-REVIEW`, so Agent Workflow Monitor attaches the remediation card directly under its originating node instead of an orphan column), audit (`audit.py audit`), stream-merge into `vX.Y.Z-impl`, and re-run **only** the previously failing deterministic gate(s) to confirm resolution (do not loop full gate sweeps—escalate unresolved/BLOCKED findings to Owner).
 
 #### Stage 2: Independent Single-Pass Code Review (`Code Reviewer`, `MAX_CODE_REVIEW_PASSES = 1`)
 
