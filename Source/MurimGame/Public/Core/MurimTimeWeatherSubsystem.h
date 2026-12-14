@@ -88,6 +88,11 @@ public:
 	const TArray<int32>& GetShelterCellOffsets() const { return ShelterGrid.GetCells(); }
 	const TArray<int32>& GetShelterBoxIndices() const { return ShelterGrid.GetIndices(); }
 	int32 GetRegisteredBerthCount() const { return CachedBerths.Num(); }
+	int32 GetBoundLocalVfxCount() const { return CachedLocalVfxComps.Num(); }
+	UNiagaraComponent* GetBoundLocalVfxComponent(int32 Index) const
+	{
+		return CachedLocalVfxComps.IsValidIndex(Index) ? CachedLocalVfxComps[Index].Comp.Get() : nullptr;
+	}
 #endif
 
 	const FMurimClockModel& GetClockModel() const { return ClockModel; }
@@ -158,6 +163,25 @@ private:
 		float LastUrbanWeight = -1.0f;
 	};
 
+	enum class ESJLocalVfxKind : uint8
+	{
+		Floaters = 0,
+		Chimney,
+		Cooking,
+		Incense,
+		Dust,
+		Drip,
+		Drain,
+		Splash
+	};
+
+	struct FLocalVfxEntry
+	{
+		TWeakObjectPtr<UNiagaraComponent> Comp;
+		ESJLocalVfxKind Kind = ESJLocalVfxKind::Floaters;
+		FVfxPushCache Cache;
+	};
+
 	void BuildShelterRoofBoxesArray();
 	void RefreshSnapshotsAndOutputs();
 	void ResetCachedSceneBindings(bool bResetDirtyCounter);
@@ -180,6 +204,8 @@ private:
 	void ApplyCachedVfxParams(UNiagaraComponent* Comp, FVfxPushCache& Cache, float SpawnRateScale, float SimSpeed,
 	                          const FVector& WindVec) const;
 	void UpdateFlameVfxSystems(float SimSpeed, const FVector& WindVec);
+	void UpdateLocalVfxSystems(float SimSpeed, const FVector& WindVec);
+	float ComputeLocalVfxSpawnRate(ESJLocalVfxKind Kind) const;
 	void DeactivateInactiveWeatherVfx() const;
 	AMurimGhostCamera* ResolveGhostCameraCached();
 	void HandleApplicationDeactivated();
@@ -246,6 +272,7 @@ private:
 	TWeakObjectPtr<UNiagaraComponent> CachedVfxComps[VfxSlotCount];
 	FVfxPushCache CachedVfxState[VfxSlotCount];
 	TArray<FFlameVfxEntry> CachedFlameVfxComps;
+	TArray<FLocalVfxEntry> CachedLocalVfxComps;
 	TArray<TWeakObjectPtr<AMurimInteriorShelterVolume>> CachedShelterVolumes;
 	TArray<TWeakObjectPtr<ULocalFogVolumeComponent>> CachedLocalFogVolumes;
 	TArray<FCachedLightEntry> CachedUrbanLights;
