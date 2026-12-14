@@ -595,6 +595,13 @@ _SJ021_FOLDER_TO_UE: Dict[str, str] = {
     "Vessels": "Props",
 }
 
+_SJ022_FOLDER_TO_UE: Dict[str, str] = {
+    "Kits": "Architecture",
+    "Streets": "Ground",
+    "Vessels": "Props",
+    "Connectives": "Connectives",
+}
+
 _SJ021_MESH_FAMILIES: Tuple[Tuple[str, str, int, int, Tuple[float, float, float], int, str], ...] = (
     ("ART-020", "Streets/SM_Street_D{d}_Connections", 6, 180000, (490.0, 560.0, 40.0), 6, "UBX"),
     ("ART-021", "Water/SM_Shuangjin{EstuaryWater,CanalNetwork}", 2, 320000, (13000.0, 13000.0, 0.0), 1, "none"),
@@ -641,12 +648,69 @@ _SJ021_MESH_FAMILIES: Tuple[Tuple[str, str, int, int, Tuple[float, float, float]
     ),
 )
 
+_SJ022_MESH_FAMILIES: Tuple[Tuple[str, str, int, int, Tuple[float, float, float], int, str], ...] = (
+    ("ART-020", "Streets/SM_Street_D{d}_Connections", 6, 210000, (490.0, 560.0, 40.0), 6, "UBX"),
+    ("ART-021", "Water/SM_Shuangjin{EstuaryWater,CanalNetwork}", 2, 320000, (13000.0, 13000.0, 0.0), 1, "none"),
+    ("ART-022", "Kits/SM_Kit_D{d}_{i}", 60, 165000, (28.0, 28.0, 24.0), 6, "UBX"),
+    (
+        "ART-023",
+        "Waterfront/SM_Port_{StoneArch:4,TimberBridge:3,FreightPier:4,Landing:4,Embankment:4,WaterStair:3,BoatShed:3}",
+        25,
+        95000,
+        (48.0, 32.0, 18.0),
+        6,
+        "UBX",
+    ),
+    ("ART-024", "Doors/SM_Door_{SingleHinged,DoubleHinged,SlidingLattice,CourtyardGate}_01", 4, 14000, (1.75, 0.18, 3.10), 3, "UBX"),
+    ("ART-024", "Doors/SM_Storefront_{ArcadeBay,FoldedShutter}_01", 2, 14000, (4.20, 0.90, 3.60), 3, "UBX"),
+    (
+        "ART-025",
+        "Landmarks/SM_Landmark_{BlackMarketDen,CanalWarehouse,PortGuildhall,CustomsHouse,GrandTeahouse,MartialHall,HarborShrine,SignalTower}_{Ext,Int}",
+        16,
+        360000,
+        (56.0, 56.0, 44.0),
+        6,
+        "UBX",
+    ),
+    ("ART-026", "Interiors/SM_Int_{Furniture:48,Decor:48}", 96, 20000, (5.0, 5.0, 4.0), 4, "UBX"),
+    (
+        "ART-027",
+        "Props/SM_Trade_{Stall:36,Goods:56,Freight:40,Fishing:26,Amenity:30,Sign:42,Domestic:28,Garden:30,Ritual:22}",
+        310,
+        28000,
+        (10.0, 10.0, 14.0),
+        4,
+        "UBX",
+    ),
+    ("ART-027", "Vessels/SM_Vessel_{Junk:4,Merchant:4,Fishing:4,Sampan:4,Utility:2}", 18, 68000, (30.0, 9.0, 24.0), 6, "UCX"),
+    ("ART-028", "Lighting/SM_Light_{StreetLantern:6,LanternGarland:4,InteriorLamp:6,HearthEmbers:4,SignalBeacon:4}", 24, 18000, (12.0, 4.0, 6.0), 4, "UBX"),
+    (
+        "ART-030",
+        "Details/SM_Trace_{Ceramic:32,Document:24,Textile:24,Personal:24,Meal:20,Medicine:20,Wear:32}",
+        176,
+        5500,
+        (3.0, 3.0, 2.0),
+        2,
+        "none",
+    ),
+    (
+        "ART-033",
+        "Connectives/SM_Conn_{Paifang:6,CourtyardWall:12,MarketArcade:8,OverheadSpan:12,MasonryRetain:10,CivicFocal:12}",
+        60,
+        110000,
+        (24.0, 16.0, 14.0),
+        6,
+        "UBX",
+    ),
+)
+
 _SJ021_DETAIL_FAMILIES: Tuple[str, ...] = ("Joinery", "Trade", "Household", "Textile", "Lettering", "Contact")
+_SJ022_CONNECTIVE_FAMILIES: Tuple[str, ...] = ("ConnectiveStone", "WeatheredPlaster", "BazaarCloth", "CurvedFlagstone")
 _CLOSED_INVENTORY_RE = re.compile(r"\*\*Closed inventory\s+`([A-Za-z0-9_-]+)`\*\*")
 
 
-def _expand_sj021_pattern(pattern: str) -> List[str]:
-    """Deterministically expand a single SJ021 folder/stem pattern into relative .fbx paths."""
+def _expand_sj021_pattern(pattern: str, kit_count: int = 8) -> List[str]:
+    """Deterministically expand a single SJ021/SJ022 folder/stem pattern into relative .fbx paths."""
     m = re.search(r"\{([^{}]+)\}", pattern)
     if not m:
         return [pattern]
@@ -656,7 +720,7 @@ def _expand_sj021_pattern(pattern: str) -> List[str]:
     if inner == "d":
         choices = [str(d) for d in range(1, 7)]
     elif inner == "i":
-        choices = [f"{i:02d}" for i in range(1, 9)]
+        choices = [f"{i:02d}" for i in range(1, kit_count + 1)]
     else:
         choices = []
         for token in inner.split(","):
@@ -670,22 +734,22 @@ def _expand_sj021_pattern(pattern: str) -> List[str]:
                 choices.append(tok)
     results: List[str] = []
     for ch in choices:
-        results.extend(_expand_sj021_pattern(f"{prefix}{ch}{suffix}"))
+        results.extend(_expand_sj021_pattern(f"{prefix}{ch}{suffix}", kit_count=kit_count))
     return results
 
 
-def _expand_sj021_contract(text: str, parent_spec_path: Optional[Path] = None) -> ParsedArtContract:
-    """Expand the closed SJ021 v0.2.1 art contract from pinned v0.2.0 parent + SJ021 recipes (877 rules)."""
+def _preserve_v020_parent_rules(recipe: str, parent_spec_path: Optional[Path] = None) -> Tuple[ParsedArtContract, List[ArtDeliverable]]:
+    """Load pinned v0.2.0 parent spec and return its 209 preserved deliverables."""
     if parent_spec_path is None:
         parent_spec_path = Path(__file__).resolve().parents[2] / "docs" / "specs" / "v0.2.0-technical-spec.md"
     if not parent_spec_path.is_file():
-        raise ValueError(f"SJ021 expansion failed: pinned parent spec missing at {parent_spec_path}")
+        raise ValueError(f"{recipe} expansion failed: pinned parent spec missing at {parent_spec_path}")
 
     parent_text = parent_spec_path.read_text(encoding="utf-8", errors="replace")
     parent_lines = parent_text.splitlines()
     parent_parsed = parse_art_contract(parent_text)
     if len(parent_parsed.deliverables) != 272:
-        raise ValueError(f"SJ021 parent spec expected 272 deliverables, got {len(parent_parsed.deliverables)}")
+        raise ValueError(f"{recipe} parent spec expected 272 deliverables, got {len(parent_parsed.deliverables)}")
 
     preserved: List[ArtDeliverable] = []
     for d in parent_parsed.deliverables:
@@ -716,16 +780,27 @@ def _expand_sj021_contract(text: str, parent_spec_path: Optional[Path] = None) -
             )
         )
     if len(preserved) != 209:
-        raise ValueError(f"SJ021 expected 209 preserved parent deliverables, got {len(preserved)}")
+        raise ValueError(f"{recipe} expected 209 preserved parent deliverables, got {len(preserved)}")
+    return parent_parsed, preserved
 
-    rebuilt_models: List[ArtDeliverable] = []
-    for art_id, pat, expected_count, max_tris, span_xyz, max_slots, coll in _SJ021_MESH_FAMILIES:
-        expanded = _expand_sj021_pattern(pat)
-        if len(expanded) != expected_count:
-            raise ValueError(f"SJ021 family {art_id} ({pat}) expected {expected_count} files, got {len(expanded)}")
+
+def _build_sj_mesh_deliverables(
+    recipe: str,
+    families: Tuple[Tuple[str, str, int, int, Tuple[float, float, float], int, str], ...],
+    folder_to_ue: Dict[str, str],
+    kit_count: int,
+    expected_count: int,
+    urban_street_uv: bool = False,
+) -> List[ArtDeliverable]:
+    """Expand SJ021/SJ022 mesh family definitions into ArtDeliverable rules."""
+    models: List[ArtDeliverable] = []
+    for art_id, pat, fam_count, max_tris, span_xyz, max_slots, coll in families:
+        expanded = _expand_sj021_pattern(pat, kit_count=kit_count)
+        if len(expanded) != fam_count:
+            raise ValueError(f"{recipe} family {art_id} ({pat}) expected {fam_count} files, got {len(expanded)}")
         for item in expanded:
             folder, stem = item.split("/", 1)
-            ue_folder = _SJ021_FOLDER_TO_UE.get(folder, folder)
+            ue_folder = folder_to_ue.get(folder, folder)
             rel_path = f"Staging/Meshes/Shuangjin/{folder}/{stem}.fbx"
             ue_dir = f"/Game/Environment/Shuangjin/{ue_folder}"
             is_water = art_id == "ART-021"
@@ -748,7 +823,8 @@ def _expand_sj021_contract(text: str, parent_spec_path: Optional[Path] = None) -
                 max_span_xyz_m=span_xyz,
                 max_triangles=max_tris,
             )
-            rebuilt_models.append(
+            uv_note = "; 256-1024 px/m" if (urban_street_uv and art_id == "ART-020") else ""
+            models.append(
                 ArtDeliverable(
                     art_id=art_id,
                     kind="model",
@@ -758,85 +834,70 @@ def _expand_sj021_contract(text: str, parent_spec_path: Optional[Path] = None) -
                     model_rule=m_rule,
                     ue_package_dir=ue_dir,
                     source_rule_text=(
-                        f"SJ021 {art_id} {rel_path} -> {ue_dir} "
-                        f"(tris<={max_tris}; span<={span_xyz[0]}x{span_xyz[1]}x{span_xyz[2]}m; slots<={max_slots}; collision={coll})"
+                        f"{recipe} {art_id} {rel_path} -> {ue_dir} "
+                        f"(tris<={max_tris}; span<={span_xyz[0]}x{span_xyz[1]}x{span_xyz[2]}m; "
+                        f"slots<={max_slots}; collision={coll}{uv_note})"
                     ),
                 )
             )
-    if len(rebuilt_models) != 649:
-        raise ValueError(f"SJ021 expected 649 rebuilt models, got {len(rebuilt_models)}")
+    if len(models) != expected_count:
+        raise ValueError(f"{recipe} expected {expected_count} models, got {len(models)}")
+    return models
 
-    detail_textures: List[ArtDeliverable] = []
-    detail_ue_dir = "/Game/Environment/Shuangjin/Detail"
-    for fam in _SJ021_DETAIL_FAMILIES:
+
+def _build_sj_pbr_triplet_deliverables(
+    recipe: str,
+    label: str,
+    families: Tuple[str, ...],
+    staging_subdir: str,
+    ue_dir: str,
+    art_id: str,
+) -> List[ArtDeliverable]:
+    """Expand 2048x2048 RGB8 _D/_N/_ORM texture triplets for SJ021 Detail and SJ022 Connectives."""
+    texs: List[ArtDeliverable] = []
+    comp_map = {
+        "D": (True, "Default"),
+        "N": (False, "Normalmap"),
+        "ORM": (False, "Masks"),
+    }
+    for fam in families:
         for suffix in ("D", "N", "ORM"):
+            srgb_flag, compression = comp_map[suffix]
             fname = f"T_SJ_{fam}_{suffix}.png"
-            rel_path = f"Staging/Textures/Shuangjin/Detail/{fname}"
-            if suffix == "D":
-                t_rule = TextureRule(
-                    width=2048,
-                    height=2048,
-                    channels="RGB",
-                    bit_depth=8,
-                    srgb=True,
-                    seamless_4way=False,
-                    import_settings={
-                        "srgb": True,
-                        "compression": "Default",
-                        "mip_gen": "Full",
-                        "lod_group": "World",
-                        "address_x": "Clamp",
-                        "address_y": "Clamp",
-                    },
-                )
-            elif suffix == "N":
-                t_rule = TextureRule(
-                    width=2048,
-                    height=2048,
-                    channels="RGB",
-                    bit_depth=8,
-                    srgb=False,
-                    seamless_4way=False,
-                    import_settings={
-                        "srgb": False,
-                        "compression": "Normalmap",
-                        "mip_gen": "Full",
-                        "lod_group": "World",
-                        "address_x": "Clamp",
-                        "address_y": "Clamp",
-                    },
-                )
-            else:
-                t_rule = TextureRule(
-                    width=2048,
-                    height=2048,
-                    channels="RGB",
-                    bit_depth=8,
-                    srgb=False,
-                    seamless_4way=False,
-                    import_settings={
-                        "srgb": False,
-                        "compression": "Masks",
-                        "mip_gen": "Full",
-                        "lod_group": "World",
-                        "address_x": "Clamp",
-                        "address_y": "Clamp",
-                    },
-                )
-            detail_textures.append(
+            rel_path = f"Staging/Textures/Shuangjin/{staging_subdir}/{fname}"
+            t_rule = TextureRule(
+                width=2048,
+                height=2048,
+                channels="RGB",
+                bit_depth=8,
+                srgb=srgb_flag,
+                seamless_4way=False,
+                import_settings={
+                    "srgb": srgb_flag,
+                    "compression": compression,
+                    "mip_gen": "Full",
+                    "lod_group": "World",
+                    "address_x": "Clamp",
+                    "address_y": "Clamp",
+                },
+            )
+            texs.append(
                 ArtDeliverable(
-                    art_id="ART-030",
+                    art_id=art_id,
                     kind="texture",
                     rel_path=rel_path,
                     filename=fname,
                     source_line=0,
                     texture_rule=t_rule,
-                    ue_package_dir=detail_ue_dir,
-                    source_rule_text=f"SJ021 Detail {rel_path} -> {detail_ue_dir} (2048x2048 RGB8 Clamp Full)",
+                    ue_package_dir=ue_dir,
+                    source_rule_text=f"{recipe} {label} {rel_path} -> {ue_dir} (2048x2048 RGB8 Clamp Full)",
                 )
             )
+    return texs
 
-    contact_map = ArtDeliverable(
+
+def _build_sj_contact_map_deliverable(recipe: str) -> ArtDeliverable:
+    return ArtDeliverable(
         art_id="ART-021",
         kind="texture",
         rel_path="Staging/Terrain/T_Shuangjin_ContactMap.png",
@@ -859,17 +920,26 @@ def _expand_sj021_contract(text: str, parent_spec_path: Optional[Path] = None) -
             },
         ),
         ue_package_dir="/Game/Environment/Shuangjin/Water",
-        source_rule_text="SJ021 ART-021 Staging/Terrain/T_Shuangjin_ContactMap.png -> /Game/Environment/Shuangjin/Water (2048x2048 RGBA8 linear VectorDisplacementmap NoMipmaps Clamp)",
+        source_rule_text=(
+            f"{recipe} ART-021 Staging/Terrain/T_Shuangjin_ContactMap.png -> "
+            "/Game/Environment/Shuangjin/Water (2048x2048 RGBA8 linear VectorDisplacementmap NoMipmaps Clamp)"
+        ),
     )
 
-    all_deliverables = [*preserved, *rebuilt_models, *detail_textures, contact_map]
+
+def _finalize_closed_sj_contract(
+    recipe: str,
+    expected_total: int,
+    parent_parsed: ParsedArtContract,
+    all_deliverables: List[ArtDeliverable],
+) -> ParsedArtContract:
     seen_paths: Set[str] = set()
     for d in all_deliverables:
         if d.rel_path in seen_paths:
-            raise ValueError(f"SJ021 duplicate deliverable path: {d.rel_path}")
+            raise ValueError(f"{recipe} duplicate deliverable path: {d.rel_path}")
         seen_paths.add(d.rel_path)
-    if len(all_deliverables) != 877:
-        raise ValueError(f"SJ021 expected 877 total deliverables, got {len(all_deliverables)}")
+    if len(all_deliverables) != expected_total:
+        raise ValueError(f"{recipe} expected {expected_total} total deliverables, got {len(all_deliverables)}")
 
     ue_dirs: Dict[str, str] = dict(parent_parsed.ue_dirs)
     for d in all_deliverables:
@@ -885,6 +955,81 @@ def _expand_sj021_contract(text: str, parent_spec_path: Optional[Path] = None) -
     )
 
 
+def _expand_sj021_contract(text: str, parent_spec_path: Optional[Path] = None) -> ParsedArtContract:
+    """Expand the closed SJ021 v0.2.1 art contract from pinned v0.2.0 parent + SJ021 recipes (877 rules)."""
+    parent_parsed, preserved = _preserve_v020_parent_rules("SJ021", parent_spec_path)
+    rebuilt_models = _build_sj_mesh_deliverables(
+        "SJ021", _SJ021_MESH_FAMILIES, _SJ021_FOLDER_TO_UE, kit_count=8, expected_count=649
+    )
+    detail_textures = _build_sj_pbr_triplet_deliverables(
+        "SJ021", "Detail", _SJ021_DETAIL_FAMILIES, "Detail", "/Game/Environment/Shuangjin/Detail", "ART-030"
+    )
+    contact_map = _build_sj_contact_map_deliverable("SJ021")
+    return _finalize_closed_sj_contract(
+        "SJ021", 877, parent_parsed, [*preserved, *rebuilt_models, *detail_textures, contact_map]
+    )
+
+
+def _expand_sj022_contract(text: str, parent_spec_path: Optional[Path] = None) -> ParsedArtContract:
+    """Expand the closed SJ022 v0.2.2 art contract from pinned v0.2.0 parent + SJ022 recipes (1,040 rules)."""
+    parent_parsed, preserved = _preserve_v020_parent_rules("SJ022", parent_spec_path)
+    city_models = _build_sj_mesh_deliverables(
+        "SJ022",
+        _SJ022_MESH_FAMILIES,
+        _SJ022_FOLDER_TO_UE,
+        kit_count=10,
+        expected_count=799,
+        urban_street_uv=True,
+    )
+    detail_textures = _build_sj_pbr_triplet_deliverables(
+        "SJ022", "Detail", _SJ021_DETAIL_FAMILIES, "Detail", "/Game/Environment/Shuangjin/Detail", "ART-030"
+    )
+    connective_textures = _build_sj_pbr_triplet_deliverables(
+        "SJ022",
+        "Connectives",
+        _SJ022_CONNECTIVE_FAMILIES,
+        "Connectives",
+        "/Game/Environment/Shuangjin/Connectives",
+        "ART-033",
+    )
+    contact_map = _build_sj_contact_map_deliverable("SJ022")
+    paving_exclude_mask = ArtDeliverable(
+        art_id="ART-020",
+        kind="texture",
+        rel_path="Staging/Terrain/T_Shuangjin_Mask_PavingExclude.png",
+        filename="T_Shuangjin_Mask_PavingExclude.png",
+        source_line=0,
+        texture_rule=TextureRule(
+            width=1009,
+            height=1009,
+            channels="Grayscale",
+            bit_depth=8,
+            srgb=False,
+            seamless_4way=False,
+            import_settings={
+                "srgb": False,
+                "compression": "Grayscale",
+                "mip_gen": "NoMipmaps",
+                "lod_group": "World",
+                "filter": "Nearest",
+                "address_x": "Clamp",
+                "address_y": "Clamp",
+            },
+        ),
+        ue_package_dir="/Game/Environment/Shuangjin/Ground",
+        source_rule_text=(
+            "SJ022 ART-020 Staging/Terrain/T_Shuangjin_Mask_PavingExclude.png -> "
+            "/Game/Environment/Shuangjin/Ground (1009x1009 Grayscale8 linear Grayscale NoMipmaps Nearest Clamp)"
+        ),
+    )
+    return _finalize_closed_sj_contract(
+        "SJ022",
+        1040,
+        parent_parsed,
+        [*preserved, *city_models, *detail_textures, *connective_textures, contact_map, paving_exclude_mask],
+    )
+
+
 def parse_art_contract(text: str) -> ParsedArtContract:
     """Parse art delivery contracts from a technical spec or standalone contract markdown."""
     closed_m = _CLOSED_INVENTORY_RE.search(text)
@@ -892,6 +1037,8 @@ def parse_art_contract(text: str) -> ParsedArtContract:
         recipe = closed_m.group(1)
         if recipe == "SJ021":
             return _expand_sj021_contract(text)
+        if recipe == "SJ022":
+            return _expand_sj022_contract(text)
         raise ValueError(f"Unknown closed inventory recipe: {recipe}")
 
     sections = parse_sections(text)
@@ -2518,7 +2665,7 @@ URBAN_WRAP_TEXEL_DENSITY_MAX_PXM = 1024.0
 WRAP_UV_ANISOTROPY_MAX = 2.2
 
 _URBAN_WRAP_PATH_RE = re.compile(
-    r"(?:Shuangjin/(?:Kits|Landmarks|Doors|Interiors|Waterfront|Props|Lighting)|256\s*[-–—]\s*1024\s*px/m)",
+    r"(?:Shuangjin/(?:Kits|Landmarks|Doors|Interiors|Waterfront|Props|Lighting|Connectives)|256\s*[-–—]\s*1024\s*px/m)",
     re.IGNORECASE,
 )
 
