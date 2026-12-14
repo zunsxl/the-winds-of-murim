@@ -64,6 +64,7 @@ namespace
 		FVector3f BoxOffset = FVector3f::ZeroVector;
 		FVector3f BaseVelocity = FVector3f(0.0f, 0.0f, -200.0f);
 		float WindScale = 200.0f;
+		float WindDrag = 0.0f;
 		float CurlStrength = 0.0f;
 		float CurlFrequency = 0.5f;
 		FLinearColor BaseColor = FLinearColor::White;
@@ -856,6 +857,41 @@ namespace
 		}
 	}
 
+	void ConfigureWindDrag(UNiagaraSystem* System, const FEmitterRecipe& Recipe, FNiagaraExternalEditContext& Context)
+	{
+		if (Recipe.WindDrag <= 0.0f)
+		{
+			return;
+		}
+		FNiagaraExt_ModuleTopology DragTopo;
+		const FName DragMod = EnsureModuleInStack(
+			System,
+			{Recipe.EmitterName, TEXT("ParticleUpdateScript"),
+			 TEXT("/Niagara/Modules/Update/Forces/Drag.Drag"), TEXT("Drag")},
+			Context, DragTopo);
+		if (!DragMod.IsNone())
+		{
+			FNiagaraExt_StackItemReference DragRef(System, Recipe.EmitterName, TEXT("ParticleUpdateScript"), DragMod);
+			SetTypedInput<FNiagaraFloat>(DragRef, DragTopo, {TEXT("Drag"), TEXT("Linear Drag")}, FNiagaraFloat(Recipe.WindDrag), Context);
+		}
+		if (!FMath::IsNearlyZero(Recipe.BaseVelocity.Z))
+		{
+			FNiagaraExt_ModuleTopology AccelTopo;
+			const FName AccelMod = EnsureModuleInStack(
+				System,
+				{Recipe.EmitterName, TEXT("ParticleUpdateScript"),
+				 TEXT("/Niagara/Modules/Update/Forces/AccelerationForce.AccelerationForce"), TEXT("AccelerationForce")},
+				Context, AccelTopo);
+			if (!AccelMod.IsNone())
+			{
+				FNiagaraExt_StackItemReference AccelRef(System, Recipe.EmitterName, TEXT("ParticleUpdateScript"), AccelMod);
+				// Counteract vertical drag so terminal fall speed stays locked to BaseVelocity.Z.
+				const FVector3f TerminalHoldAccel(0.0f, 0.0f, Recipe.WindDrag * Recipe.BaseVelocity.Z);
+				SetTypedInput<FVector3f>(AccelRef, AccelTopo, {TEXT("Acceleration")}, TerminalHoldAccel, Context);
+			}
+		}
+	}
+
 	void ConfigureUpdateForces(UNiagaraSystem* System, const FEmitterRecipe& Recipe, FNiagaraExternalEditContext& Context)
 	{
 		if (Recipe.WindScale > 0.0f)
@@ -871,6 +907,7 @@ namespace
 				FNiagaraExt_StackItemReference WindRef(System, Recipe.EmitterName, TEXT("ParticleUpdateScript"), WindMod);
 				BindVec3MultiplyUserParam(WindRef, WindInput, Recipe.WindScale, MurimNiagaraParams::WindVector, Context);
 			}
+			ConfigureWindDrag(System, Recipe, Context);
 		}
 
 		if (Recipe.CurlStrength > 0.0f)
@@ -1378,7 +1415,8 @@ namespace
 			R.BoxSize = FVector3f(5000.0f, 5000.0f, 500.0f);
 			R.BoxOffset = FVector3f(0.0f, 0.0f, -350.0f);
 			R.BaseVelocity = FVector3f(0.0f, 0.0f, -2100.0f);
-			R.WindScale = 620.0f;
+			R.WindScale = 860.0f;
+			R.WindDrag = 3.5f;
 			R.BaseColor = FLinearColor(1.45f, 1.58f, 1.72f, 0.88f);
 			R.Alignment = ENiagaraSpriteAlignment::VelocityAligned;
 			return R;
@@ -1413,6 +1451,7 @@ namespace
 		R.BoxSize = FVector3f(5000.0f, 5000.0f, 450.0f);
 		R.BaseVelocity = FVector3f(0.0f, 0.0f, -210.0f);
 		R.WindScale = 260.0f;
+		R.WindDrag = 1.5f;
 		R.CurlStrength = 85.0f;
 		R.CurlFrequency = 0.35f;
 		R.BaseColor = FLinearColor(1.38f, 1.44f, 1.52f, 0.96f);

@@ -680,7 +680,8 @@ void UMurimUserSettings::ApplyGraphicsToEngine()
 	Levels.ResolutionQuality = EffectiveScale;
 	Scalability::SetQualityLevels(Levels);
 
-	static constexpr int32 NanitePoolMiBByQuality[5] = {256, 426, 597, 768, 1024};
+	// Subtract UE 5.8's fixed +16 MiB Nanite root-page overhead so reported pool stays <= 256 (Low) / <= 768 (Epic).
+	static constexpr int32 NanitePoolMiBByQuality[5] = {240, 410, 581, 752, 1008};
 	SetTypedIntCVar(TEXT("r.Nanite.Streaming.StreamingPoolSize"), NanitePoolMiBByQuality[QualityLevel]);
 
 	SetTypedFloatCVar(TEXT("r.ScreenPercentage"), EffectiveScale);
