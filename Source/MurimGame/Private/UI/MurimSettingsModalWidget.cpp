@@ -1111,6 +1111,26 @@ FString UMurimSettingsModalWidget::GetVSyncStatusText() const
 	return VSyncStatusText ? VSyncStatusText->GetText().ToString() : TEXT("ON");
 }
 
+UWidget* UMurimSettingsModalWidget::GetWindowModeWidget() const
+{
+	return WindowModeCombo.Get();
+}
+
+UWidget* UMurimSettingsModalWidget::GetVSyncWidget() const
+{
+	return VSyncCheckbox.Get();
+}
+
+UWidget* UMurimSettingsModalWidget::GetInvertLookYWidget() const
+{
+	return InvertLookYCheckbox.Get();
+}
+
+UWidget* UMurimSettingsModalWidget::GetBaseFlightSpeedWidget() const
+{
+	return BaseFlightSpeedSlider.Get();
+}
+
 void UMurimSettingsModalWidget::HandleTabDisplayClicked() { SelectTab(EMurimSettingsTab::Display); }
 void UMurimSettingsModalWidget::HandleTabGraphicsClicked() { SelectTab(EMurimSettingsTab::Graphics); }
 void UMurimSettingsModalWidget::HandleTabCameraClicked() { SelectTab(EMurimSettingsTab::Camera); }
