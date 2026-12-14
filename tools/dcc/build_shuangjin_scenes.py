@@ -6,7 +6,7 @@ interior, kit, vessel or other concurrent Group 3 exports.
 """
 import argparse
 from collections import Counter
-from math import ceil
+from math import ceil, floor
 from pathlib import Path
 import sys
 
@@ -69,13 +69,13 @@ WORK = (
     ),
     # Lantern Street: kitchen, hanging linen, calligraphy, service and accounts.
     (
-        'DryKitchenLinen D23 D9 A1:M1,C8 G32',
+        'ServeNewTea S21 A10:G35,C9,M3 P8',
         'PourFirstWine R10 G33 P6 A20',
         'RefitInnBenches A13:T12,I7 D18 F4 /A19',
         'StackGuestSupplies F16 S17 G37 G39',
         'MendServingSlings N24 D22 A17:T13,I8',
         'SellBoundAlbums S20 G38 P7 A2:O15,I9',
-        'ServeNewTea S21 A10:G35,C9,M3 P8',
+        'DryKitchenLinen D23 D9 A1:M1,C8 G32',
         'CheckKitchenTallies F22 S6:O16,G41,M4 D13',
         'RackWineCloths D7 A14:G45,C10 D17 P9',
         'PrepareFestivalWine R7 D4 A5:G43,M5',
@@ -112,6 +112,35 @@ WORK = (
         'TieIncenseBundles N12 G6 R7 A9:I15,O24',
         'SellVotivePackets S19 A18:G7,H1 R2 G12',
     ),
+)
+
+
+# Preferred pitch (metres, yaw) and interrupted task pulled forward from
+# the work counter. The seed lot remains the supplier, not the sales pitch.
+PITCHES = (
+    ((-157,-147,-90,'F4 N2'),(-159,-128,-90,'F8 N6'),(-158,-214,-90,'F1 N8'),
+     (-159,-173,-90,'F12 N4'),(-159,-137,-90,'F16 N10'),(-151,-86,180,'F3 N18'),
+     (-136,-78,180,'F5 N2'),(-150,-107,-90,'F1 N20'),(-154,-18,-90,'N4 F12'),
+     (-149,36,-90,'N2 F7'),(-159,-230,-90,'F3 N6'),(-138,115,-90,'F8 N14')),
+    ((-62,-50,180,'S1 F4'),(-43,-50,180,'A2:G9,O3'),(-36,-50,180,'A6:G17,C2'),
+     (-29,-42,90,'S13 G35'),(-62,-77,0,'S9 F4'),(-44,-78,180,'S5 G17'),
+     (-14,-81,180,'S17 F6'),(12,-48,180,'G12 F5'),(-30,-12,90,'S21 G1'),
+     (-52,12,0,'G11 F3'),(-4,11,0,'G3 F16'),(17,12,0,'A10:G7,C8'),
+     (-34,59,180,'S13 F12'),(-63,61,180,'G18 F2'),(-43,86,0,'G5 F8'),(-4,87,0,'S9 F1')),
+    ((-12,-195,-90,'S3 F1'),(-26,-202,90,'S15 F4'),(-8,-206,180,'F4 G1'),
+     (-33,-190,0,'S3 F1'),(-54,-191,0,'S15 F1'),(2,-199,180,'S3 A2:G4,O6'),
+     (17,-195,0,'S15 A6:O9,G4'),(37,-205,-90,'S3 F1')),
+    ((74,-108,-90,'A6:C1,C2,M3 P2'),(75,-91,-90,'A2:M5,C1 A5'),(75,-73,-90,'A10:C3,M2 P5'),
+     (86,-106,0,'A6:C4,M4 P8'),(90,-42,90,'A6:C2,M6 P4'),(98,-48,180,'A14:C8,M1 P10'),
+     (103,-10,180,'A1 P2'),(86,12,0,'A2:C1,M2 P6'),(117,12,180,'A5 P8'),
+     (130,0,180,'A10:C2,M8 P4'),(89,8,-90,'A18:M6,C5 P6'),(124,69,180,'A1 P3')),
+    ((173,-119,180,'D3 P6'),(186,-118,0,'D7 D4'),(186,-100,0,'D11 P1'),
+     (198,-117,180,'D15 D1'),(168,-98,0,'D19 D13'),(173,-80,0,'A1:T4,I11'),
+     (170,-54,0,'D3 D1'),(208,-55,0,'D7 P10'),(172,-67,180,'D11 P15'),
+     (208,-65,180,'P1 D1'),(172,-27,0,'D15 P1'),(213,-27,0,'D19 D9'),
+     (165,4,180,'D23 D12'),(216,8,0,'D1 A5:T4,I2'),(168,40,180,'P9 D11'),(169,62,180,'P4 D19')),
+    ((-69,198,180,'R6 R3'),(-85,196,0,'R11 R10'),(-51,193,0,'R7 R2'),(-44,212,-90,'R4 R14'),
+     (-75,212,180,'R6 R11'),(-32,212,180,'R10 R8'),(-68,225,0,'R6 R3'),(-37,225,0,'R12 R14')),
 )
 
 
@@ -154,32 +183,36 @@ def tabletop(items, scene_id, models, catalog):
 def compose(key, recipe, catalog):
     """Lay out each independent task on the work apron, heads facing the viewer."""
     task,*tokens = recipe.split()
-    stations = []
-    for token in tokens:
+    def station(token):
         body,_,extras = token.lstrip('/').partition(':')
         name = variant(body)
         w,d,_ = catalog[name]['spanCm']
         across = token.startswith('/')
         if across:
             w,d = d,w
-        stations.append((name,w,d,90 if across else 0,[variant(s) for s in extras.split(',') if s]))
-    width = sum(s[1]+14 for s in stations)-14
-    cursor = -ceil(width/2)
+        return name,w,d,90 if across else 0,[variant(s) for s in extras.split(',') if s]
+    district,number = int(key[5]),int(key[-2:])
+    *_,front = PITCHES[district-1][number-1]
+    stations = list(map(station,tokens))
+    near = list(map(station,front.split()))
+    # High awnings belong behind the open counter, not over the viewing line.
+    if any(catalog[s[0]]['spanCm'][2]>200 for s in near):
+        stations,near = near,stations
+    widths = [sum(s[1]+14 for s in row)-14 for row in (stations,near)]
+    width = max(widths)+26
+    depth = 12
     items = []
-    depth = 0
-    for i,(name,w,d,yaw,extras) in enumerate(stations):
-        # Pull low goods toward the viewer, leaving working room behind them.
-        setback = 10 if not i else (61 if d<55 else 24 if d<84 else 9)
-        if yaw:
-            setback = 34
-        if key=='SCN_D5_03':  # narrow sewing porch opposite a reserved door swing
-            setback = 10
-        depth = max(depth, setback+2*ceil(d/2))
-        pose = (cursor+w//2,-setback-ceil(d/2),0,yaw)
-        append_item(items,key,name,pose)
-        if extras:
-            tabletop(items,key,extras,catalog)
-        cursor += w+14
+    for index,row in enumerate((stations,near)):
+        left = -width//2+12
+        cursor = left if (index+number)%2 else width//2-12-widths[index]
+        longest = max(s[2] for s in row)
+        for name,w,d,yaw,extras in row:
+            y = depth+ceil(d/2)+round((longest-d)*(.85 if index else .25))
+            append_item(items,key,name,(cursor+ceil(w/2),-y,0,yaw))
+            if extras:
+                tabletop(items,key,extras,catalog)
+            cursor += w+14
+        depth += longest+24
     return task,items,(width,depth)
 
 
@@ -195,52 +228,79 @@ def overlaps(a,b,margin=0):
 
 
 def reservations(layout):
-    occupied = [sj.footprint_bounds(lot) for lot in layout['Lots']]
+    occupied = [(x-70,y-70,u+70,v+70) for x,y,u,v in map(sj.footprint_bounds,layout['Lots'])]
     for door in layout['Doors']:
         # Conservative reserved approach and full swing, including adjacent lots.
         occupied.append(rect(door['locationCm'],456,450,door['yawDeg']))
+    routes = []
     for link in layout['Links']:
         if link['kind'] in ('air','roof'):
             continue
-        radius = link['widthCm']/2
+        radius = link['widthCm']/2+45
         for a,b in zip(link['pointsCm'],link['pointsCm'][1:]):
-            occupied.append((min(a[0],b[0])-radius,min(a[1],b[1])-radius,
-                             max(a[0],b[0])+radius,max(a[1],b[1])+radius))
-    return occupied
+            target = routes if link['kind'] in ('street','lane','planting_edge','drainage') else occupied
+            target.append((min(a[0],b[0])-radius,min(a[1],b[1])-radius,
+                           max(a[0],b[0])+radius,max(a[1],b[1])+radius))
+    return occupied,routes
 
 
-def place(seed, lot, size, occupied):
-    """Select a clear wall return, excluding the operable front and route strips."""
+def place(key, pitch, size, occupied, heights, bounds):
+    """Find the nearest level bench facing a clear 2m aisle. A viewpoint can
+    share a street, but a pad or its support must never occupy the route.
+    """
     width,depth = size
-    reach = max(abs(v) for point in lot['footprintCm'] for v in point)
-    # Seat pads in generate_shuangjin_terrain lie 2 cm under finished floors.
-    # Leave a 2m aisle beyond the task, with a separate 170 cm eye on approach.
-    # The tailor's south return runs downhill toward the cross canal;
-    # keep its drying and freight stations on the level north bench.
-    directions = (0,180,-90,90) if seed['id']=='SCN_D2_14' else (180,-90,90,0)
-    for yaw in directions:
-        if yaw==lot['yawDeg']:
+    x,y,yaw,_ = pitch
+    west,north,low,east,south,high = bounds
+    obstacles,routes = occupied
+    shifts = sorted(((i,j) for i in range(-25,26) for j in range(-25,26)),
+                    key=lambda p: p[0]**2+p[1]**2)
+    for i,j in shifts:
+        center = (100*x+i*50,100*y+j*50,0)
+        box = rect(center,width,depth,yaw)
+        a,b,c,d = box
+        if (a<west or b<north or c>east or d>south or any(overlaps(box,r,12) for r in routes)
+                or any(overlaps(box,r,12) for r in obstacles)):
             continue
-        for shift in (0,-75,75,-145,145):
-            anchor = sj.transform_cm((shift,-reach,-2),lot['centerCm'],yaw)
-            work = rect(sj.transform_cm((0,-depth/2,0),anchor,yaw),width,depth,yaw)
-            aisle = rect(sj.transform_cm((0,-depth-100,0),anchor,yaw),width,200,yaw)
-            if any(overlaps(area,b) for area in (work,aisle) for b in occupied):
-                continue
-            occupied.extend((work,aisle))
-            return anchor,yaw
-    raise ValueError(f"{seed['id']}: no unobstructed return")
+        patch = heights[504+floor(b/100):505+ceil(d/100),504+floor(a/100):505+ceil(c/100)]
+        top = ceil(float(patch.max()))+5
+        if top>high or patch.min()<max(45,low+15,top-27):
+            continue
+        anchor = sj.transform_cm((0,depth//2,top),center,yaw)
+        aisle = rect(sj.transform_cm((0,-depth-100,0),anchor,yaw),width,200,yaw)
+        if any(overlaps(aisle,r) for r in obstacles):
+            continue
+        obstacles.extend((box,aisle))
+        return anchor,yaw
+    raise ValueError(f'{key}: no clear street bench near {pitch}')
 
 
 def resolve(seed, context, occupied):
-    catalog,lots,links,districts = context
+    catalog,lots,links,districts,heights = context
     key = seed['id']
     district, number = districts[key],int(key[-2:])
     lot,link = lots[seed['lotId']],links[seed['linkId']]
     if districts[lot['id']]!=district or districts[link['id']]!=district or link['kind']!='street':
         raise ValueError(f'{key}: invalid approach')
     task,items,size = compose(key,WORK[district-1][number-1],catalog)
-    anchor,yaw = place(seed,lot,size,occupied)
+    bounds = catalog[f'SM_Street_D{district}_Connections']['boundsCm']
+    pitch = PITCHES[district-1][number-1]
+    width,depth = size
+    # Reserve a return at the right edge for a street-integral hanging bracket.
+    size = (width+100,depth)
+    anchor,yaw = place(key,pitch,size,occupied,heights,bounds)
+    for item in items:
+        item['offsetCm'][0] -= 50
+    rise = min(bounds[5]-28-anchor[2],320 if district==4 else 270)
+    if rise>=196:
+        append_item(items,key,f'SM_Light_StreetLantern_{1+number%4:02}',
+                    (size[0]//2-49,48-depth,rise,0))
+        items[-1]['layer'] = 'Fixture'
+        if district==4 and rise>=250:
+            sign = 'SM_Trade_Sign_06' if 'Wine' in task else 'SM_Trade_Sign_01'
+            append_item(items,key,sign,(size[0]//2-49,102-depth,rise-78,0))
+            items[-1]['layer'] = 'Fixture'
+    else:
+        rise = 0
     for item in items:
         world = sj.transform_cm(item['offsetCm'],anchor,yaw)
         item['offsetCm'] = list(map(round,sj.local_cm(world,seed['centerCm'],seed['yawDeg'])))
@@ -251,10 +311,11 @@ def resolve(seed, context, occupied):
     if a[1:]!=b[1:] or a[0]>=b[0]:
         raise ValueError('expected the frozen eastbound district spine')
     approach = [min(b[0],max(a[0],round(anchor[0]))),*a[1:]]
-    eye = sj.transform_cm((0,-size[1]-184,170),anchor,yaw)
-    focus = sj.transform_cm((0,-size[1]//2,62),anchor,yaw)
+    eye = sj.transform_cm((0,-size[1]-190,170),anchor,yaw)
+    eye[2] = round(float(heights[504+round(eye[1]/100),504+round(eye[0]/100)]))+175
+    focus = sj.transform_cm((0,-size[1]//2,88),anchor,yaw)
     return dict(seed,task=task,adjacentUse=lot['use'],district=district,items=items,
-                workAnchorCm=list(map(round,anchor)),workYawDeg=yaw,
+                workAnchorCm=list(map(round,anchor)),workYawDeg=yaw,apronCm=list(size),bracketCm=rise,
                 approachCm=approach,viewCm=list(map(round,eye)),targetCm=list(map(round,focus)))
 
 
@@ -262,22 +323,30 @@ def validate(rows, catalog):
     """Check contact planes and clear work surfaces before publishing any shard."""
     placed = set()
     for row in rows:
-        levels = {'Ground': -2}
+        ground = row['workAnchorCm'][2]-row['centerCm'][2]
+        levels = {'Ground': ground}
+        if not 6<=len(row['items'])<=14:
+            raise ValueError(f"{row['id']}: expected 6..14 items")
         occupied = []
         for item in row['items']:
             stock = catalog[item['variant']]
             w,d,h = stock['spanCm']
             x,y,z = item['offsetCm']
-            if item['id'] in placed or levels.get(item['supportId']) != z:
+            support = levels.get(item['supportId'])
+            if stock['pivot']=='Suspension':
+                support = ground + row['bracketCm'] - (78 if stock['category']=='Sign' else 0)
+            if item['id'] in placed or support != z:
                 raise ValueError(f"{item['id']}: detached or repeated item")
+            if stock['pivot']=='Suspension':
+                z -= h
             bounds = rect((x,y,z),w,d,item['yawDeg'])
             if any(lo < z+h and z < hi and overlaps(bounds,box) for lo,hi,box in occupied):
                 raise ValueError(f"{item['id']}: occupied work surface")
             occupied.append((z,z+h,bounds))
             levels[item['id']] = z+h
             placed.add(item['id'])
-    # Wall signs and fixtures attach to the built architecture during placement;
-    # do not hang them from imaginary ground supports in the outdoor recipes.
+    # Wall signs remain on the built architecture. Lamp arms are integral
+    # to the corresponding street, at the registered apron height.
     expected = {k for k in catalog if k.startswith('SM_Trade_') and catalog[k]['pivot']=='BottomCenter'}
     used = {i['variant'] for r in rows for i in r['items']}
     if not expected <= used:
@@ -285,40 +354,66 @@ def validate(rows, catalog):
 
 
 def shipment_preview(scene, catalog):
-    """True-scale 5B support checkpoint, excluding ARCH-005 incidentals."""
+    """True-scale district pitch with its actual apron, lamp and incidentals."""
     import bpy
     from math import radians
     from mathutils import Vector
     import build_shuangjin_doors_props as stock
+    import build_shuangjin_details as detail
+    import build_shuangjin_world_infra as infra
 
     stock.fbx.reset_scene_cm()
     view = bpy.context.scene
     stock.fbx.configure_cycles_oidn(view, samples=4, prefer_gpu=False)
     view.cycles.max_bounces = 2
+    view.cycles.denoising_use_gpu = False
     view.world = bpy.data.worlds.new('Quay')
     view.world.use_nodes = True
     view.world.node_tree.nodes.get('Background').inputs[0].default_value = (.57,.6,.66,1)
     stock.preview_stock()
+    pad = infra.PortMesh(catalog[f"SM_Street_D{scene['district']}_Connections"])
+    infra.apron(pad,scene)
+    for mat in pad.create(preview=True).data.materials:
+        infra.preview_material(mat)
     for item in scene['items']:
-        if item['variant'].startswith('SM_Trace_'):
-            continue
-        obj = stock.model(catalog[item['variant']],preview=True)
-        obj.location = item['offsetCm']
-        obj.rotation_euler.z = radians(item['yawDeg'])
-    bpy.ops.mesh.primitive_plane_add(size=4000,location=(0,0,-2))
+        row = catalog[item['variant']]
+        if row['artId']=='ART-030':
+            obj = detail.instance(detail.make(row).mesh())
+        else:
+            obj = stock.model(row,preview=True)
+        obj.location = sj.transform_cm(item['offsetCm'],scene['centerCm'],scene['yawDeg'])
+        obj.rotation_euler.z = radians(item['yawDeg']+scene['yawDeg'])
+    detail.shade()
+    x,y,z = scene['workAnchorCm']
+    bpy.ops.mesh.primitive_plane_add(size=4000,location=(x,y,z-12))
     bpy.ops.object.light_add(type='SUN', rotation=(.62,-.4,0))
     sun = bpy.context.object.data
     sun.energy, sun.angle = 2.6,.18
-    eye, target = (Vector(sj.local_cm(scene[k],scene['centerCm'],scene['yawDeg']))
-                   for k in ('viewCm','targetCm'))
+    eye,target = (Vector(scene[k]) for k in ('viewCm','targetCm'))
+    eye += Vector(sj.transform_cm((0,-190,0),(0,0,0),scene['workYawDeg']))
+    eye.z = z+175
+    target.z += 22
     bpy.ops.object.camera_add(location=eye)
     camera = view.camera = bpy.context.object
     camera.rotation_euler = (target-eye).to_track_quat('-Z','Y').to_euler()
     camera.data.angle = radians(75)
     camera.data.clip_end = 3000
     stock.PREVIEW.mkdir(parents=True,exist_ok=True)
-    view.render.filepath = str(stock.PREVIEW/'Shipment.png')
+    view.render.filepath = str(stock.PREVIEW/(scene['id']+'_'+scene['task']+'.png'))
     bpy.ops.render.render(write_still=True)
+
+
+def plans(layout, heights):
+    """Shared derivation for both street supports and placement recipes."""
+    lots,links = ({r['id']:r for r in layout[k]} for k in ('Lots','Links'))
+    context = sj.load_catalog(),lots,links,layout['DistrictById'],heights
+    occupied = reservations(layout)
+    rows = [resolve(s,context,occupied) for s in layout['Scenes']]
+    counts = Counter(r['district'] for r in rows)
+    if tuple(counts[i] for i in range(1,7))!=(12,16,8,12,16,8) or len({r['task'] for r in rows})!=72:
+        raise ValueError('scene coverage mismatch')
+    validate(rows,context[0])
+    return rows
 
 
 def main():
@@ -326,17 +421,20 @@ def main():
     parser.add_argument('--preview',action='store_true')
     argv = sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else sys.argv[1:]
     args = parser.parse_args([a for a in argv if a not in ('-NoProfile','-NonInteractive')])
-    layout = sj.load_layout()
-    lots,links = ({r['id']:r for r in layout[k]} for k in ('Lots','Links'))
-    context = sj.load_catalog(),lots,links,layout['DistrictById']
-    occupied = reservations(layout)
-    rows = [resolve(s,context,occupied) for s in layout['Scenes']]
-    counts = Counter(r['district'] for r in rows)
-    if tuple(counts[i] for i in range(1,7))!=(12,16,8,12,16,8) or len({r['task'] for r in rows})!=72:
-        raise ValueError('scene coverage mismatch')
-    validate(rows,context[0])
     if args.preview:
-        shipment_preview(rows[0],context[0])
+        from build_shuangjin_world_infra import terrain
+        heights = terrain()
+    else:
+        import numpy as np
+        from PIL import Image
+        with Image.open(sj.ROOT/'Staging/Terrain/T_Shuangjin_H16.png') as im:
+            heights = (np.asarray(im,dtype=np.float32)-32768)*(100/128)
+    rows = plans(sj.load_layout(),heights)
+    if args.preview:
+        catalog = sj.load_catalog()
+        for scene in rows:
+            if scene['id'].endswith('_01') or scene['id']=='SCN_D5_02':
+                shipment_preview(scene,catalog)
         return
     pages = sj.write_table(OUTPUT,rows)
     if sj.read_table(OUTPUT)!=rows:

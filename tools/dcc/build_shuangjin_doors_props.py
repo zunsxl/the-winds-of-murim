@@ -18,7 +18,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import common_fbx as fbx
 import shuangjin_common as sj
 
-PREVIEW = sj.ROOT / 'Saved/Previews/ARCH-012'
+PREVIEW = sj.ROOT / 'Saved/Previews/REM1-TA-WATERFRONT-SCENES'
 MESHES = sj.ROOT / 'Staging/Meshes/Shuangjin'
 OLD = ('Prop_D1_WharfCraneCargo', 'Prop_D2_MarketStallAwning', 'Prop_D3_CourtyardPlanter',
        'Prop_D4_ShopBannerSign', 'Prop_D5_LaneLaundryProp', 'Prop_D6_ShrineBrazierTablet',
@@ -230,7 +230,14 @@ def balance(m, x, z):
     m.box(WOOD, (x,0,z+2), (85,35,4))
     m.turn(BRASS,(x,7),[(z+4,8),(z+7,8),(z+10,3),(z+74,2),(z+76,3),(z+79,1)])
     m.line(BRASS, [(x,7,z+73),(x,0,z+73)], 2)
-    m.line(BRASS, [(x-36,0,z+67),(x+36,0,z+77)], 1.5)
+    m.line(BRASS, [(x-36,0,z+67),(x+36,0,z+77)], 1.85)
+    for j in range(-7,8):
+        u = j*4
+        m.line(IRON,[(x+u,0,z+72+u*5/36),(x+u+.45,0,z+72+(u+.45)*5/36)],1.99)
+    for u in (-34,0,34):
+        height = z+72+u*5/36
+        m.line(BRASS,[(x+u+3.1*a,0,height+3.1*b) for a,b in circle(16)+[(1,0)]],.65)
+    m.turn(BRASS,(x+34,0),[(z+21,14),(z+22,14.7),(z+23,14.4),(z+23,13.5)])
     m.line(IRON, [(x-34,0,z+67),(x-34,0,z+42)], .55)
     m.turn(BRASS, (x-34,0), [(z+25,8),(z+27,8),(z+40,5),(z+43,1)])
     for u,v in circle(3):
@@ -275,6 +282,11 @@ def drape(m, mat, start, size, folds):
         billow = w*.045*sin(tau*folds*u+1.5*v)*v
         return (x+w*(u-.5), y+billow, z-h*v+.028*h*v*sin(tau*u))
     m.grid(mat, (24,10), seam, lambda u,v: v**1.6)
+    for v in (.87,.93):
+        def hem(a,b):
+            x,y,z = seam(a,v+b*.025)
+            return x,y-.22,z
+        m.grid(CORD,(24,1),hem,lambda a,b: (v+b*.025)**1.6)
 
 
 def awning(m, size):
@@ -291,9 +303,26 @@ def awning(m, size):
             m.box(CORD, (x,y,top-16), (7.8,7.8,8))
         m.box(WOOD,(0,s*(d/2-8),h-(1-s)*pitch/2-4),(w-2,7,8))
     def canopy(u,v):
-        z = h-pitch*v-sin(pi*v)*(6+1.7*k+1.6*cos(tau*u*8))
-        return (w*(u-.5), (d-16)*(.5-v), z)
-    m.grid(CANVAS, (36,14), canopy, lambda u,v: .34*sin(pi*v)**2)
+        sag = sin(pi*v)*(5+1.4*k+2*sin(pi*u*6)**2)
+        return w*(u-.5), (d-16)*(.5-v), h-pitch*v-sag
+    for i in range(7):
+        rib = [canopy(i/6,j/12) for j in range(13)]
+        m.line(CANE,[(x,y,z-2) for x,y,z in rib],2.2,9)
+        for x,y,z in (rib[0],rib[-1]):
+            m.line(CORD,[(x,y-4,z-2),(x,y+4,z-2)],2.6)
+    m.grid(CANVAS, (36,24), canopy, lambda u,v: .34*(sin(pi*v)*sin(pi*u*6))**2)
+    # Broad contrasting edge tapes stitched into the fixed outer battens.
+    for u in (0,.95):
+        def tape(a,b):
+            x,y,z = canopy(u+.05*a,b)
+            return x,y,z+.24
+        m.grid(BLUE if k%2 else SEAM,(2,24),tape)
+    for side in SIDES:
+        x,y = side*(w/2-10),d/2-8
+        m.line(CANE,[(x,y,84),(x,-y,h-pitch-7)],3.25)
+        for z in (90,h-pitch-18):
+            for j in range(3):
+                m.turn(CORD,(x,y if z==90 else -y),[(z+j*2,5),(z+j*2+1.8,5)],10)
     m.block((0,0,h-pitch/2-6),(w,d-16,8))
     bays = 2+k%3
     for j in range(bays):
@@ -317,6 +346,13 @@ def stall(m):
     if shape != 2:
         awning(m, (w,d,h))
     trestle(m, (w-26,d*.68,bench), k)
+    if shape in (0,3):
+        for s in SIDES:
+            x = s*(w*.22)
+            m.box(WOOD,(x,0,24),(w*.39,d*.49,5))
+            for j in range(2):
+                bundle(m,(x,0,26.9+19*j),(w*.32,d*.42,18),(BLUE,PAPER,SACK)[(k+j+(s>0))%3])
+        m.block((0,0,44),(w*.81,d*.49,44))
     if shape==3:
         # Short booths are backed by a fitted sample shelf, not scaled awnings.
         for i in range(1+k%2):
@@ -454,6 +490,11 @@ def chest(m, k):
         m.box(TEA,(0,0,23),(89,51,34),3)
         m.turn(TEA,(-9,0),[(39,25),(43,21),(45,10)],28)
         m.line(BRASS,[(12,0,39),(18,0,44)],(10,8),16)
+        for i in range(54):
+            u,v = cos(i*2.4),sin(i*2.4)
+            r = 3+18*(i/54)**.5
+            z = 45.6-.2*max(0,r-10)
+            m.line(TEA,[(-9+r*u+t*v,r*v-t*u,z) for t in (-1.7,1.7)],.75,5)
         m.line(WOOD,[(16,0,43),(35,4,61)],2.3)
     else:
         for j in range(k):
@@ -481,8 +522,12 @@ def freight(m):
             for j in range(count):
                 for i in range(2+k//2):
                     dz = (h-10)/(2+k//2)
-                    bundle(m,((j+.5-count/2)*w/count,0,10.4+i*dz),
-                           (w/count-1,d-1,dz-.8),(SACK,BLUE,SEAM)[(i+j+k)%3])
+                    if i==1+k//2 and j==k%count:
+                        continue  # missing parcel, still bound for weighing
+                    bundle(m,((j+.5-count/2)*w/count,(-1)**(i+j)*2,10.4+i*dz),
+                           (w/count-1,d-5,dz-.8),(SACK,BLUE,SEAM)[(i+j+k)%3])
+            for s in SIDES:
+                m.box(WOOD,(s*w*.31,0,-2),(8,d+6,6))
         else:
             if shape==1 and k>=4:
                 strongbox(m,(w,d,h),k)
@@ -629,6 +674,13 @@ def amenity(m):
                 for j in range(k+1):
                     m.line(BRASS,[(s*65,-13+j*6,42),(s*65,-13+j*6,45)],1.9)
         else:
+            # Returned apron and shaped corbels frame the tea-service drawers.
+            for side in SIDES:
+                m.box(WOOD,(0,side*28,74),(87,5,6))
+                for end in SIDES:
+                    x = end*40
+                    m.line(PLANK,[(x,side*24,51),(x-end*5,side*24,66),
+                                  (x-end*17,side*24,76)],(3,5,4))
             for j in range(1+k):
                 x = (j-k/2)*76/(1+k)
                 m.box(WOOD,(x,-25,58),(73/(1+k),10,36))
@@ -665,6 +717,8 @@ def sign(m):
         m.line(CORD,[(s*w*.27,0,h-9),(0,0,h-1)],1.15)
         m.box(BRASS,(s*(w/2-3),0,h-10),(4,d,7))
     if m.row['fabric']:
+        for x in (-.34*w,0,.34*w):
+            m.box(CANE,(x,0,h-11),(5,d*.8,10))
         for t in SIDES:
             def curtain(u,v):
                 x = -t*w*.43*(2*u-1)
@@ -786,10 +840,14 @@ def garden(m):
         m.turn(STONE if k%2 else BRASS,(0,0),[(0,r*.6),(5,r*.67),(high-7,r*.9),(high-5,r),(high,r)],8+4*k)
         m.turn(IRON,(0,0),[(high-6,r),(high-4,r*1.03)],8+4*k)
     if shape in (1,3):
+        for side in SIDES:
+            m.box(STONE,(0,side*(d/2-3),high-8),(w-6,5,5))
+            for end in SIDES:
+                m.box(WOOD,(end*(w/2-8),side*(d/2-3),high*.64),(5,6,high*.68))
         m.box(TEA,(0,0,high),(w-10,d-11,2))
     else:
         m.turn(TEA,(0,0),[(high-.5,d*.39),(high+1,d*.36)])
-    count = (1,2,1,3)[shape]+k%2
+    count = (2,3,2,4)[shape]+k%2
     for j in range(count):
         x = w*.66*((j+.5)/count-.5)
         spray(m,(x,0,high), (h-high)*(1-.14*((k+j)%3)), d*(.37+.04*(k%3)))
@@ -862,8 +920,19 @@ def lantern(m):
     if k in (1,3):
         rim(m,DARK,(0,0,top-(top-bottom)*.22),(w*.94,d*.94,post*.84))
     if street:
+        # Horizontal cleat bears on the registration beam, with a paired
+        # knee, hanging bail and pierced ferrules instead of a point contact.
+        m.box(DARK,(0,0,h-1.8),(w*.88,7,3.6),.65)
         for s in SIDES:
-            m.line(PATINA,[(s*w*.29,0,top),(0,0,h-post*.4)],post*.51)
+            m.line(PATINA,[(s*w*.28,0,top),(0,0,h-3)],post*.51)
+            m.line(DARK,[(s*w*.34,0,h-2),(s*w*.22,0,h-6),(s*w*.08,0,h-6)],1.45)
+            m.box(PATINA,(s*w*.36,0,h-2),(3,7.3,4))
+            for t in SIDES:
+                m.box(DARK,(s*w*.45,t*d*.45,top-3),(post*1.45,post*1.45,7))
+                m.box(PATINA,(s*w*.45,t*d*.45,bottom+3),(post*1.22,post*1.22,6))
+        # Expose the luminous paper underside to a street-height observer.
+        m.grid(PARCHMENT,(1,1),lambda u,v: ((.5-u)*w*.75,(.5-v)*d*.75,bottom-post*.7))
+        m.turn(PATINA,(0,0),[(top,w*.25),(top+3,w*.19),(top+4,w*.1)])
     else:
         m.box(PATINA,(0,0,bottom*.21),(w*.98,d*.98,bottom*.41))
         m.turn(DARK,(0,0),[(top,w*.22),(h-1,w*.14),(h,w*.09)])
@@ -897,7 +966,18 @@ def fire(m):
             else:
                 m.line(DARK,[(-a,b,p),(a,b*.8,p)],r,12)
             m.line(COAL,[(s*w*.31,-b,z+1.8*r),(s*w*.32,-b,z+1.8*r)],r*1.04,12)
-    if beacon or k==3:
+    if beacon:
+        # The pier signal is viewed *through* from the berth. Replace the
+        # tall barred box with a low flared bronze brazier and open bail.
+        r = min(w,d)*.49
+        m.turn(PATINA,(0,0),[(z-4,r*.75),(z+21,r),(z+25,r),(z+25,r-4),(z,r*.72)],16)
+        for s in SIDES:
+            x = s*r*.87
+            m.line(DARK,[(x,0,z+12),(x*1.08,0,z+39),(x*.93,0,z+45),
+                         (x*.63,0,z+36)],4.2)
+        m.line(PATINA,[(r*.89*cos(i*pi/18),0,z+20+(h-z-24)*sin(i*pi/18))
+                       for i in range(19)],3.8,10)
+    elif k==3:
         cage(m, (w,d,h), z, k)
     m.block((0,0,z*.66),(w,d,z*1.32))
 
@@ -1020,6 +1100,7 @@ def previews(rows, family):
     scene = bpy.context.scene
     fbx.configure_cycles_oidn(scene, samples=2, prefer_gpu=False)
     scene.cycles.max_bounces = 2
+    scene.cycles.denoising_use_gpu = False
     scene.world = bpy.data.worlds.new('Haze')
     scene.world.use_nodes = True
     scene.world.node_tree.nodes.get('Background').inputs[0].default_value = (.74,.76,.8,1)
