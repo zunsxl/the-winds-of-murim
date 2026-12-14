@@ -757,25 +757,29 @@ class WatchdogDaemon:
                 self.log_alert(f"WARN_BAD_META file={path.name} quarantined={bad_path.name} err={exc}")
         return items
 
-    def _init_ticket_state(self, ticket_id: str, now: float) -> dict[str, Any]:
-        return self.ticket_state.setdefault(
-            ticket_id,
-            {
-                "last_progress_epoch": now,
-                "last_fs_epoch": now,
-                "last_output_epoch": now,
-                "prev_cpu_map": {},
-                "prev_log_size": 0,
-                "prev_fs_sig": (0.0, 0),
-                "prev_agy_io": None,
-                "prev_win_cpu": {},
-                "prev_win_pids": set(),
-                "stopped_streak": 0,
-                "bridge_track": {},
-                "bridge_rescues": 0,
-                "zero_fs_warned": False,
-            },
-        )
+    def _init_ticket_state(self, ticket_id: str, now: float, run_id: str = "") -> dict[str, Any]:
+        existing = self.ticket_state.get(ticket_id)
+        if existing is not None and (not run_id or existing.get("run_id") == run_id):
+            return existing
+        state: dict[str, Any] = {
+            "run_id": run_id,
+            "last_progress_epoch": now,
+            "last_fs_epoch": now,
+            "last_output_epoch": now,
+            "prev_cpu_map": {},
+            "prev_log_size": 0,
+            "prev_fs_sig": (0.0, 0),
+            "prev_agy_io": None,
+            "prev_win_cpu": {},
+            "prev_win_pids": set(),
+            "stopped_streak": 0,
+            "bridge_track": {},
+            "bridge_rescues": 0,
+            "zero_fs_warned": False,
+            "fs_probe_timed_out": False,
+        }
+        self.ticket_state[ticket_id] = state
+        return state
 
     def _split_harness_and_workers(
         self,
@@ -928,8 +932,17 @@ class WatchdogDaemon:
         wt = Path(ctx.meta["worktree"]) if ctx.meta.get("worktree") else None
         mirror = Path(ctx.meta["mirror_dir"]) if ctx.meta.get("mirror_dir") else None
         fs_mtime, fs_log_bytes, fs_timeout = walk_fs_signature(wt, mirror, skip_paths={self.wd_dir})
+        tstate["fs_probe_timed_out"] = bool(fs_timeout)
         if fs_timeout:
             self.log_alert(f"WARN_PROBE_TIMEOUT probe=fs_walk ticket={ticket_id}")
+            prev_mtime, prev_bytes = tstate["prev_fs_sig"]
+            if fs_mtime > prev_mtime and prev_mtime > 0.0:
+                tstate["prev_fs_sig"] = (fs_mtime, max(fs_log_bytes, prev_bytes))
+                tstate["last_fs_epoch"] = ctx.now
+                tstate["zero_fs_warned"] = False
+                return log_size, log_grew, True
+            if prev_mtime == 0.0 and fs_mtime > 0.0:
+                tstate["prev_fs_sig"] = (fs_mtime, fs_log_bytes)
             return log_size, log_grew, False
         fs_sig = (fs_mtime, fs_log_bytes)
         fs_changed = fs_sig != tstate["prev_fs_sig"] and tstate["prev_fs_sig"] != (0.0, 0)
@@ -967,9 +980,10 @@ class WatchdogDaemon:
         if (ctx.now - dispatch_epoch) > max_wall_sec:
             return "LIVELOCK_MAX_WALL"
         fs_idle = ctx.now - tstate["last_fs_epoch"]
-        if is_authoring and fs_idle >= 3 * stall_sec:
+        fs_probe_ok = not tstate.get("fs_probe_timed_out", False)
+        if is_authoring and fs_probe_ok and fs_idle >= 3 * stall_sec:
             return "LIVELOCK_NO_FS_PROGRESS"
-        if is_authoring and fs_idle >= 2 * stall_sec and not tstate["zero_fs_warned"]:
+        if is_authoring and fs_probe_ok and fs_idle >= 2 * stall_sec and not tstate["zero_fs_warned"]:
             tstate["zero_fs_warned"] = True
             self.log_alert(f"WARN_ZERO_FS_PROGRESS ticket={ctx.meta['ticket_id']} fs_idle_s={int(fs_idle)}")
         if (ctx.now - tstate["last_progress_epoch"]) >= stall_sec:
@@ -985,7 +999,7 @@ class WatchdogDaemon:
         root_pid = int(ctx.meta["pid"])
         pgid = int(ctx.meta.get("pgid", 0))
         run_id = str(ctx.meta.get("run_id", ""))
-        tstate = self._init_ticket_state(ticket_id, ctx.now)
+        tstate = self._init_ticket_state(ticket_id, ctx.now, run_id)
         tree = discover_ticket_tree(root_pid, pgid, run_id, ctx.all_procs)
         harness_pids, worker_procs = self._split_harness_and_workers(root_pid, tree)
 
