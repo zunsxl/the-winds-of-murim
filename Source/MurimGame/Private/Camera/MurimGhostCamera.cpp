@@ -872,4 +872,47 @@ void AMurimGhostCamera::SetAirLinksForTest(const TArray<FMurimAirLinkSpec>& InLi
 	BakedAirLinks = InLinks;
 	BakedAirLinks.Sort([](const FMurimAirLinkSpec& A, const FMurimAirLinkSpec& B) { return A.Id < B.Id; });
 }
+
+bool AMurimGhostCamera::StepPlaytestRouteTowards(const FVector& TargetPosCm, double SpeedCmPerSec, double DeltaSeconds,
+                                                 bool& OutHadBlockingHit)
+{
+	OutHadBlockingHit = false;
+	if (bTitleDriftMode)
+	{
+		return false;
+	}
+	bHomeRouteActive = false;
+	HomePathPointsCm.Reset();
+
+	const FMurimGhostCameraPose& CurPose = CameraModel.GetPose();
+	const FVector StartPosCm(CurPose.PositionCm.X, CurPose.PositionCm.Y, CurPose.PositionCm.Z);
+	const FVector Delta = TargetPosCm - StartPosCm;
+	const double Dist = Delta.Size();
+	if (Dist <= 1e-3)
+	{
+		return false;
+	}
+
+	const double SafeDt = FMath::Clamp(DeltaSeconds, 0.001, 0.1);
+	const double StepDist = FMath::Min(Dist, FMath::Max(1.0, SpeedCmPerSec) * SafeDt);
+	const FVector DesiredPosCm = StartPosCm + Delta.GetSafeNormal() * StepDist;
+
+	FVector ResolvedPosCm = DesiredPosCm;
+	ResolveSweepAndSlide(StartPosCm, DesiredPosCm, ResolvedPosCm);
+	OutHadBlockingHit = (FVector::Dist(ResolvedPosCm, DesiredPosCm) > 1.0);
+	LastSafePosCm = ResolvedPosCm;
+
+	const FRotator LookRot = Delta.Rotation();
+	const double TargetYawDeg = static_cast<double>(LookRot.Yaw);
+	const double TargetPitchDeg = FMath::Clamp(static_cast<double>(LookRot.Pitch), -85.0, 85.0);
+
+	CameraModel.CommitResolvedPose(FMurimVec3{ResolvedPosCm.X, ResolvedPosCm.Y, ResolvedPosCm.Z},
+	                               TargetYawDeg, TargetPitchDeg, false);
+	const FMurimGhostCameraPose& FinalPose = CameraModel.GetPose();
+	SetActorLocationAndRotation(
+	    FVector(FinalPose.PositionCm.X, FinalPose.PositionCm.Y, FinalPose.PositionCm.Z),
+	    FRotator(FinalPose.PitchDeg, FinalPose.YawDeg, 0.0));
+	RefreshDoorInteractTarget();
+	return FVector::DistSquared(StartPosCm, ResolvedPosCm) > 1e-4;
+}
 #endif

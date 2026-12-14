@@ -2394,4 +2394,97 @@ bool FMurimBerthFixtureT28Test::RunTest(const FString& Parameters)
 	Berth->Destroy();
 	return !HasAnyErrors();
 }
+
+// PT-21: follow_route yields ExecuteCurrentStep until multi-tick swept ghost camera traversal completes before record_end.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FMurimFollowRouteBeforeRecordEndPT21Test,
+	"MurimGame.Runtime.PT_21_FollowRouteAdvancesBeforeRecordEnd",
+	GMurimSystemTestFlags)
+
+bool FMurimFollowRouteBeforeRecordEndPT21Test::RunTest(const FString& Parameters)
+{
+	FMurimScopedTestWorld TestWorld(false, AMurimGameMode::StaticClass());
+	UWorld* World = TestWorld.World;
+	if (!World)
+	{
+		return false;
+	}
+	UGameInstance* GI = World->GetGameInstance();
+	UMurimPlaytestHookSubsystem* Hooks = GI ? GI->GetSubsystem<UMurimPlaytestHookSubsystem>() : nullptr;
+	AMurimGameMode* GM = World->GetAuthGameMode<AMurimGameMode>();
+	if (!TestNotNull(TEXT("PT-21 PlaytestHookSubsystem valid"), Hooks)
+	    || !TestNotNull(TEXT("PT-21 GameMode valid"), GM))
+	{
+		return false;
+	}
+	GM->StartNewSession();
+	AMurimGhostCamera* GhostCamera = GM->GetGhostCamera();
+	if (!TestNotNull(TEXT("PT-21 GhostCamera valid"), GhostCamera))
+	{
+		return false;
+	}
+	GhostCamera->SetCameraPoseForPlaytest(-17200.0, -1800.0, 390.0, 0.0, 0.0);
+	const FVector StartPos(-17200.0, -1800.0, 390.0);
+
+	const FString BaseDir = FPaths::ProjectSavedDir() / TEXT("Tests/FollowRoutePT21");
+	IFileManager::Get().MakeDirectory(*BaseDir, true);
+	const FString ScriptPath = BaseDir / TEXT("PT21_FollowRouteUnit.json");
+	const FString TraceOutName = TEXT("PT21_Unit_Trace.json");
+	const FString ClipOutName = TEXT("PT21_Unit_Clip.clip.json");
+	const FString OutDir = FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("PlaytestCaptures"));
+	const FString TraceFullPath = FPaths::Combine(OutDir, TraceOutName);
+	const FString ClipFullPath = FPaths::Combine(OutDir, ClipOutName);
+	IFileManager::Get().Delete(*TraceFullPath, false, true);
+	IFileManager::Get().Delete(*ClipFullPath, false, true);
+
+	const FString ScriptBody = TEXT(
+	    "{\"schemaVersion\":1,\"id\":\"PT-21-UNIT\",\"kind\":\"Assert\",\"steps\":["
+	    "{\"op\":\"record_begin\",\"clipStem\":\"PT21_Unit_Clip\",\"fps\":60,\"maxFrames\":300},"
+	    "{\"op\":\"follow_route\",\"routeId\":\"UNIT_Route_A\",\"stepSpeedCmPerSec\":600.0,"
+	    "\"waypointsCm\":[[-17000,-1800,390],[-16700,-1800,390]],\"output\":\"PT21_Unit_Trace.json\"},"
+	    "{\"op\":\"record_end\",\"output\":\"PT21_Unit_Clip.clip.json\"}]}");
+	FFileHelper::SaveStringToFile(ScriptBody, *ScriptPath);
+
+	TestTrue(TEXT("PT-21 Loaded follow_route unit script"), Hooks->LoadPlaytestScriptFromFile(ScriptPath));
+	constexpr float Dt = 1.0f / 60.0f;
+
+	// Tick 1 executes record_begin and initiates follow_route; record_end MUST NOT execute yet.
+	Hooks->Tick(Dt);
+	GhostCamera->StepCamera(Dt, FMurimGhostCameraInput{});
+	TestTrue(TEXT("PT-21 Script still active after initiating follow_route"), Hooks->IsScriptRunning());
+	TestFalse(TEXT("PT-21 record_end did NOT execute on same tick as follow_route"),
+	          FPaths::FileExists(ClipFullPath));
+
+	for (int32 Frame = 0; Frame < 180 && Hooks->IsScriptRunning(); ++Frame)
+	{
+		Hooks->Tick(Dt);
+		// Simulate PlayerController::PlayerTick running alongside follow_route to ensure no pose rollback.
+		GhostCamera->StepCamera(Dt, FMurimGhostCameraInput{});
+	}
+
+	const FMurimGhostCameraPose& EndPose = GhostCamera->GetPose();
+	const FVector EndPos(EndPose.PositionCm.X, EndPose.PositionCm.Y, EndPose.PositionCm.Z);
+	const double MovedCm = FVector::Dist(StartPos, EndPos);
+	TestFalse(TEXT("PT-21 Script completed cleanly after route"), Hooks->IsScriptRunning());
+	TestTrue(FString::Printf(TEXT("PT-21 Ghost camera advanced > 100 cm (got %.1f cm)"), MovedCm), MovedCm > 100.0);
+	TestTrue(TEXT("PT-21 Route trace JSON written"), FPaths::FileExists(TraceFullPath));
+	TestTrue(TEXT("PT-21 Clip JSON written by record_end after route"), FPaths::FileExists(ClipFullPath));
+
+	FString TraceText;
+	if (FFileHelper::LoadFileToString(TraceText, *TraceFullPath))
+	{
+		TestTrue(TEXT("PT-21 Trace JSON reports completed=true"), TraceText.Contains(TEXT("\"completed\": true")));
+	}
+	FString ClipText;
+	if (FFileHelper::LoadFileToString(ClipText, *ClipFullPath))
+	{
+		TestFalse(TEXT("PT-21 Clip JSON has non-zero frames"), ClipText.Contains(TEXT("\"frameCount\": 0")));
+	}
+
+	IFileManager::Get().Delete(*ScriptPath, false, true);
+	IFileManager::Get().Delete(*TraceFullPath, false, true);
+	IFileManager::Get().Delete(*ClipFullPath, false, true);
+	IFileManager::Get().DeleteDirectory(*FPaths::Combine(OutDir, TEXT("PT21_Unit_Clip_frames")), false, true);
+	return !HasAnyErrors();
+}
 #endif
