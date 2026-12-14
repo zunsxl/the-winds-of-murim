@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Deterministic Float32 4-Octave PBR Packer & UI Stager.
 
-Use --shuangjin for the SJ021 city-only build; legacy world builds also
+Use --shuangjin for the SJ022 city-only build; legacy world builds also
 stage current UI unless --skip-ui is supplied.
 
 Reads Designer-authored 2D sources under ``ArtSource/Concepts_2D/`` and
@@ -3049,14 +3049,54 @@ def _verify_vista(path, expected):
         raise ValueError(f'{path.name}: protected Vista differs from source derivation')
 
 
+# ART_README: horizontal trim bands wrap in U only. Row ranges include
+# the 16-pixel edge extensions; curved paving instead wraps on both axes.
+CITY_BANDS = {
+    'T_SJ_ConnectiveStone': (0, 512, 1024, 2048),
+    'T_SJ_WeatheredPlaster': (0, 256, 2048),
+    'T_SJ_BazaarCloth': (0, 1024, 2048),
+}
+
+
+def _band_maps(height, color, spec):
+    """Isolate height filtering and material-specific roughness statistics."""
+    normal = np.empty(color.shape, np.uint8)
+    orm = np.empty_like(normal)
+    pad = math.ceil(4 * max(NORMAL_PYRAMID_SIGMAS))
+    bounds = CITY_BANDS[spec.name]
+    for start, end in zip(bounds, bounds[1:]):
+        core = slice(start + 16, end - 16)
+        hf = np.pad(height[core], ((pad, pad), (0, 0)), mode='edge')
+        rgb = np.pad(color[core], ((pad, pad), (0, 0), (0, 0)), mode='edge')
+        n = height_to_directx_normal(hf, spec.normal_strength, True)
+        packed = derive_orm(hf, rgb, spec)
+        for target, data in ((normal, n), (orm, packed)):
+            target[start:end] = np.pad(data[pad:-pad], ((16, 16), (0, 0), (0, 0)), mode='edge')
+    return normal, orm
+
+
+def _check_city_color(name, albedo, wrap):
+    lum = albedo[..., :3].astype(np.float32) @ np.array([.2126, .7152, .0722], np.float32)
+    p05, p95 = np.percentile(lum, (5, 95))
+    if p05 < 32 or p95 > 238:
+        raise ValueError(f'{name}: sRGB luminance p05={p05:.2f}, p95={p95:.2f}')
+    # Comparing different materials above/below a trim join is not a lighting test.
+    if wrap:
+        top, bottom = np.split(lum, 2)
+        bias = abs(top.mean() - bottom.mean()) / lum.mean()
+        lap, edge, ac, mirror = _compute_tile_diagnostics(lum)
+        if bias > .08 or min(lap, edge) < .65 or ac > .42 or mirror > .45:
+            raise ValueError(f'{name}: {bias=:.3f} {lap=:.3f} {edge=:.3f} {ac=:.3f} {mirror=:.3f}')
+
+
 def _city_triplet(src, dst, rel):
     name = rel.name.removesuffix('_H.png')
     size = (1024, 1024) if rel.parent.name == 'Lighting' else (2048, 2048)
     displacement = rel.parent.name == 'Ground' or name in {
         'T_Arch_RoofClayTile', 'T_Arch_StoneAshlar', 'T_Arch_PaleShrineStone', 'T_Waterfront_CanalMasonry'}
     alpha = displacement or name in ('T_Arch_LatticeScreen', 'T_Props_StreetDressing')
-    trim = name == 'T_Arch_SongJoineryTrim'
-    wrap = displacement or name in {'T_Arch_TimberWeathered', 'T_Arch_TimberLacquered',
+    trim = name == 'T_Arch_SongJoineryTrim' or name in CITY_BANDS
+    wrap = displacement or name in {'T_SJ_CurvedFlagstone', 'T_Arch_TimberWeathered', 'T_Arch_TimberLacquered',
                                     'T_Arch_PlasterLimewash', 'T_Waterfront_WharfTimber', 'T_Interior_FurnitureWood'}
     polished = name in ('T_Interior_FurnitureWood', 'T_Arch_TimberLacquered', 'T_Interior_TextilesCeramics')
     spec = PbrMaterialSpec(name, str(rel.parent), str(rel.parent), size, 'RGBA' if alpha else 'RGB',
@@ -3066,22 +3106,25 @@ def _city_triplet(src, dst, rel):
     albedo = rel.with_name(name + '_D.png')
     d = _load_albedo_source(src / albedo, size, spec.albedo_mode)
     h = _load_albedo_source(src / rel, size, 'L')
+    _check_city_color(name, d, wrap)
     if displacement and not np.array_equal(h, d[..., 3]):
         raise ValueError(f'{name}: mismatched displacement alpha')
     # Replicate the clamped trim rows beyond the largest Gaussian and AO
     # footprints; sampling stays periodic along X only.
     hf = h.astype(np.float32) / 255
     color = d[..., :3].astype(np.float32) / 255
-    if trim:
+    if name == 'T_Arch_SongJoineryTrim':
         pad = math.ceil(4 * max(NORMAL_PYRAMID_SIGMAS))
         hf = np.pad(hf, ((pad, pad), (0, 0)), mode='edge')
         color = np.pad(color, ((pad, pad), (0, 0), (0, 0)), mode='edge')
-    if rel.parent.name == 'Detail':
+    if name in CITY_BANDS:
+        normal, orm = _band_maps(hf, color, spec)
+    elif rel.parent.name == 'Detail':
         normal, orm = _detail_maps(hf, color, spec)
     else:
         normal = height_to_directx_normal(hf, spec.normal_strength, spec.seamless)
         orm = derive_orm(hf, color, spec)
-    if trim:
+    if name == 'T_Arch_SongJoineryTrim':
         normal, orm = normal[pad:-pad], orm[pad:-pad]
     _city_metals(name, h, orm)
     _validate_normal_map(normal, name)
@@ -3106,8 +3149,11 @@ def pack_shuangjin(root, ui, workers):
     city = src / 'Shuangjin'
     pairs = sorted(p.relative_to(city) for p in city.glob('*/*_H.png'))
     details = {f'T_SJ_{family}_H.png' for family in ('Joinery', 'Trade', 'Household', 'Textile', 'Lettering', 'Contact')}
-    if len(pairs) != 31 or {p.name for p in pairs if p.parent.name == 'Detail'} != details:
-        raise ValueError('Expected 31 Shuangjin pairs including the six SJ021 detail families')
+    connectives = {f'{name}_H.png' for name in (*CITY_BANDS, 'T_SJ_CurvedFlagstone')}
+    if (len(pairs) != 35 or {p.name for p in pairs if p.parent.name == 'Detail'} != details
+            or {p.name for p in pairs if p.parent.name == 'Connectives'} != connectives
+            or [p.name for p in pairs if p.parent.name == 'Vista'] != ['T_LanternWard_Vista_H.png']):
+        raise ValueError('Expected 35 Shuangjin pairs including six details, four connectives and one vista')
     if ui:
         for rel, size in UI_PNG_SPECS:
             if rel.startswith(('HUD/', 'Panels/')):
@@ -3123,7 +3169,7 @@ def pack_shuangjin(root, ui, workers):
         jobs = [pool.submit(_city_triplet, city, dst, p) for p in pairs]
         for job in as_completed(jobs):
             print('[PBR]', job.result(), flush=True)
-    print('[DONE] Shuangjin: 31 triplets, 2 masks (Vista read-only), 1 flame flipbook; UI:', 'staged' if ui else 'skipped')
+    print('[DONE] Shuangjin: 35 triplets, 2 masks (Vista read-only), 1 flame flipbook; UI:', 'staged' if ui else 'skipped')
 
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
@@ -3175,7 +3221,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         action="store_true",
         help="Skip PBR specs whose SHA-256 input fingerprint is unchanged and outputs exist.",
     )
-    parser.add_argument('--shuangjin', action='store_true', help='Pack only SJ021 city maps and HUD/panels.')
+    parser.add_argument('--shuangjin', action='store_true', help='Pack only SJ022 city maps and HUD/panels.')
     args = parser.parse_args(argv)
     if args.shuangjin:
         if args.only_names or args.incremental or args.write_previews:
