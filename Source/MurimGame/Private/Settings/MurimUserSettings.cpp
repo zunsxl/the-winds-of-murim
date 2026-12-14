@@ -680,6 +680,9 @@ void UMurimUserSettings::ApplyGraphicsToEngine()
 	Levels.ResolutionQuality = EffectiveScale;
 	Scalability::SetQualityLevels(Levels);
 
+	static constexpr int32 NanitePoolMiBByQuality[5] = {256, 426, 597, 768, 1024};
+	SetTypedIntCVar(TEXT("r.Nanite.Streaming.StreamingPoolSize"), NanitePoolMiBByQuality[QualityLevel]);
+
 	SetTypedFloatCVar(TEXT("r.ScreenPercentage"), EffectiveScale);
 	SetTypedFloatCVar(TEXT("r.Tonemapper.Sharpen"), UpscalerSharpness);
 	SetTypedIntCVar(TEXT("r.AntiAliasingMethod"), 4);
