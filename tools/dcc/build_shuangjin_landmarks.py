@@ -8,6 +8,7 @@ import math
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from shuangjin_common import TOWER_RETURN_CM
 from build_shuangjin_kits import (DRY, LIME, PI, ROUGH_HALF, ROUGH_HEAD, STONE, TILE, WOOD,
     boards, bracket, flight, lattice, portal, post, rail, reveals, roof, run, wall)
 
@@ -365,32 +366,67 @@ def hall_inside(m, x, y, style):
 
 
 def tower_inside(m):
-    """Square winding ascent: four 202 cm landings per circuit, no centre pole.
+    """Wind to the west landing, then turn outside the deck's bearing area.
 
-    The shrine court stair arrives at LM_TowerStairs. Four circuits rise to
-    2000; the vertical pitch is 385 cm, including the final soffit.
+    Capping the old last circuit would leave only 80 cm over its last turn.
+    The new pitch is 424 cm; the highest covered landing has 358 cm clear.
     """
     m.box(STONE,0,0,-40,520,520,40,hit=True)
     rise = 460
-    for i in range(16):
-        delta = 96.25
+    for i in range(11):
+        delta = 106
         with m.at(z=rise,angle=(i+1)*PI/2):
             boards(m,-260,-58,-260,-58,0)
             with m.at(-58,-159):
-                flight(m,116,delta,202,(1,))
+                flight(m,116,delta,202,(1,),flush=True)
             if i%4 == 0:
                 m.box('key',-150,-59,-15,160,5,11)
         rise += delta
-    # Leave the last flight open below the central beacon foot.
-    with m.at(angle=PI/2):
-        boards(m,-260,-58,-260,-58,rise)
-        boards(m,-58,-14,-260,-58,rise)
-        boards(m,-47,47,-58,47,rise)
+    # North return: 8 + 6 + 8 risers, two full turns and a clear
+    # 202 x 202 arrival on the east side of the exposed stone platform.
+    north = -TOWER_RETURN_CM
+    turn = north+202
+    boards(m,-260,-58,-260,-58,rise)
+    with m.at(-159,-260,rise,-PI/2):
+        flight(m,-260-turn,136,202,(1,),flush=True)
+    boards(m,-260,-58,north,turn,rise+136)
+    with m.at(-58,north+101,rise+136):
+        flight(m,116,102,202,(1,),flush=True)
+    boards(m,58,260,north,turn,rise+238)
+    with m.at(159,turn,rise+238,PI/2):
+        flight(m,-260-turn,136,202,(1,),flush=True)
     for x in (-212,212):
         m.box(DRY,x,213,2359,13,13,41)
         m.box(LIME,x,213,2290,46,30,72)
         m.box(PAPER,x,197,2299,32,4,54)
         bracket(m,x,213,2394,2)
+
+
+def stair_return(m):
+    """Bracketed bay over the approach, open to the lookout at the top."""
+    north = -TOWER_RETURN_CM
+    center = (north-260)/2
+    for sign in (-1,1):
+        x = sign*277
+        # Knee braces carry the transverse landing girder back to the tower.
+        m.beam(WOOD,(x,-274,1220),(x,north+38,1580),30,32,hit=True)
+        m.box(WOOD,x,center,1576,34,-260-north,39,hit=True)
+        post(m,x,north+36,1615,775,13)
+        bracket(m,x,north+36,1576,3)
+        bracket(m,x,north+36,2390,2)
+        with m.at(x,center,1615,sign*PI/2):
+            wall(m,-260-north,775,2,1,sill=390)
+    # Closed soffit, fascia and cross ties below both turning platforms.
+    m.box(WOOD,0,center,1590,526,-260-north,16,hit=True)
+    m.box(WOOD,0,north-10,1590,552,20,156,hit=True)
+    for y in (north+36,center,-290):
+        m.box(WOOD,0,y,1556,586,30,34,hit=True)
+    m.box(WOOD,0,north+36,1733,582,33,13,hit=True)
+    m.box(WOOD,159,north+36,1746,202,33,102,hit=True)
+    with m.at(0,north-10,1746):
+        wall(m,552,644,3,2,sill=235)
+    with m.at(y=center):
+        roof(m,337,-center-192,2410,2590,.47,34)
 
 
 def tower_shell(m):
@@ -402,6 +438,10 @@ def tower_shell(m):
         height = 460 if not i else 385
         for side in range(4):
             with m.at(z=z,angle=side*PI/2):
+                if side==0 and i==4:
+                    # Both stair runs cross this face; neither lintel nor
+                    # the original skirt collision may seal the return.
+                    continue
                 if side==0 and i==1:
                     with m.at(-114,-272):
                         wall(m,310,height,2,i,True)
@@ -424,12 +464,19 @@ def tower_shell(m):
                     m.beam(TILE,(x,-275,height+15+flare),(x,-338,height-18+flare),23.2,11)
                     m.turned(TILE,x,-338,height-18+flare,[(7,-4),(7,5),(5,7)],10,True)
                 m.hull(-29 if cut else 0,-311,height-28,552 if cut else 610,61,48)
-    for side in range(4):
-        with m.at(z=2000,angle=side*PI/2):
-            rail(m,0,-276,0,534)
-            m.box(WOOD,0,-273,372,560,31,37,hit=True)
-            m.box('lotus',0,-291,374,95,6,31)
-            m.box(STONE,0,-282,-40,570,44,40,hit=True)
+    stair_return(m)
+    # Finished weather deck is one continuous bearing surface on the outer
+    # shell, not dry floorboards. Do not run a curb across the stair exit.
+    with m.at(z=m.row['sockets']['LM_BeaconDeck'][2]):
+        m.box(STONE,0,0,-16,520,520,16,hit=True)
+        rail(m,-105,-252,0,308,timber=WOOD)
+        for side in range(4):
+            with m.at(angle=side*PI/2):
+                if side:
+                    rail(m,0,-276,0,534,timber=WOOD)
+                    m.box(STONE,0,-282,-40,570,44,40,hit=True)
+                m.box(WOOD,0,-273,372,560,31,37,hit=True)
+                m.box('lotus',0,-291,374,95,6,31)
     with m.at(y=206):
         roof(m,337,131,2420,2640,.57,43)
 
@@ -473,6 +520,18 @@ def ascent(m):
         return (110,-105,175),(-146,491,156),19
     hand = HALLS[kind][1]
     return (-hand*176,-128,175),(hand*432,395,216),16
+
+
+def beacon_preview(layout, samples):
+    """Inspect the last climb and lookout with both registered meshes present."""
+    from build_shuangjin_kits import Joinery, render, sj
+    inside = Joinery(sj.load_catalog()['SM_Landmark_SignalTower_Int'])
+    landmark(inside,layout)
+    inside.bake()
+    render(inside,samples,prefix='BeaconDeck',poses=[
+        ((719,-90,2040),(709,380,2080),20), ((1700,-1090,2650),(560,180,1590),27),
+        ((60,1570,175),(560,300,1400),17), ((749,156,2175),(472,353,2005),16),
+        ((447,15,3060),(560,145,2000),28), ((2500,200,1300),(560,200,1300),-3100)])
 
 
 def junctions():

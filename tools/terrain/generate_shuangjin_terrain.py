@@ -142,22 +142,37 @@ def inland(x, y, noise, controls):
     return mix(z, np.maximum(2, shoulder + relief), outer) + 0.024 * noise(4)
 
 
-def seat_pads(z, x, y, city):
+def seat_pads(z, x, y, city, *, open_air=False):
     # The frozen v2 footprints are rectangles at cardinal yaws. Seat every
     # intersecting vertex cell. Blend approaching benches between neighbors;
     # a nearest-pad switch leaves a vertical lip halfway along a narrow lane.
     weighted, total = np.zeros_like(z), np.zeros_like(z)
+    feather = (4,14) if open_air else (10,22)
+    ceilings = []
     for lot in city['Lots']:
-        if lot['kind'] == 'OpenAir':
-            continue  # open works on supports, not fill
+        if (lot['kind'] == 'OpenAir') != open_air:
+            continue
         a,b,c,d = np.array(sj.footprint_bounds(lot))/100
         sl = np.s_[int(b+481):int(d+528), int(a+481):int(c+528)]
         dist = np.hypot(np.maximum(0,np.maximum(a-x[sl],x[sl]-c)),
                         np.maximum(0,np.maximum(b-y[sl],y[sl]-d)))
-        weight = (1-smooth(dist,10,22))*(7/np.maximum(0.01,dist-1.42))**3
-        weighted[sl] += weight*(lot['centerCm'][2]/100-0.02)
+        target = (lot['centerCm'][2]-2)/100
+        if open_air:
+            # Round the ceiling down to the H16 grid. Keep this second pass
+            # inside the 16 m gap to the nearest standing foundation.
+            target = math.floor(target*128)/128
+            cells = dist <= 1.42  # include the diagonal of every edge cell
+            ceilings.append((sl,cells,target))
+            # A piled shed straddling a bank needs a cut, never a causeway.
+            if np.any(z[sl][cells] <= 0):
+                target = np.minimum(z[sl],target)
+        weight = (1-smooth(dist,*feather))*(7/np.maximum(0.01,dist-1.42))**3
+        weighted[sl] += weight*target
         total[sl] += weight
     z[:] = (z+weighted)/(1+total)
+    # A higher neighbor's feather cannot lift a bearing cell above its cap.
+    for sl,cells,limit in ceilings:
+        np.minimum(z[sl],limit,out=z[sl],where=cells)
 
 
 def waterways(x, y, cfg, controls, noise):
@@ -384,7 +399,10 @@ def generate(cfg, controls, districts, city, seed=None):
                 blend = smooth(dist,1.42,7)
                 z[sl] = mix((pz-1)/100,z[sl],blend)
                 wet[sl] *= smooth(dist,1.42,2.3)
-    z = mix(original, mix(z,bed,wet),smooth(np.minimum.reduce([x+255,235-x,280-abs(y)]),0,4))
+    # Grade after the shore returns: WaterStair_01 overlaps a lower shed.
+    z = mix(z,bed,wet)
+    seat_pads(z, x, y, city, open_air=True)
+    z = mix(original,z,smooth(np.minimum.reduce([x+255,235-x,280-abs(y)]),0,4))
     heights = np.rint(cfg['u16ZeroElevation'] + z * cfg['u16UnitsPerMeter'])
     if not np.all((heights >= 0) & (heights <= 65535)):
         raise ValueError('Landscape outside UE uint16 elevation range')
