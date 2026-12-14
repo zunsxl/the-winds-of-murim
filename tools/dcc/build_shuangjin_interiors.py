@@ -1,4 +1,5 @@
-"""SJ021 ART-026. Blender -b --factory-startup --python this_file [-- --sheets].
+"""SJ022 ART-026. Blender -b -t 2 --factory-startup --python this_file.
+Use -- --sheets for object studies, -- --rooms [--group] for room studies.
 
 All item offsets are absolute cm in the space anchor frame, never relative to
 support. For assembly call furnished_rooms(space) for resolved items including
@@ -8,7 +9,7 @@ by spaceId, with the actual additions and substitutions, not random seeds.
 from collections import Counter, defaultdict
 from functools import lru_cache
 from hashlib import sha256
-from math import cos, sin, pi, radians
+from math import ceil, floor, cos, sin, pi, radians
 from pathlib import Path
 import sys
 
@@ -18,6 +19,7 @@ import build_shuangjin_details as fine
 from build_shuangjin_details import WOOD, JADE, BLUE, LINEN, BRASS, CLAY, IRON, INK, DISK, DISH, JAR
 
 ROOMS = sj.ROOT/'Staging/City/Rooms/Rooms.json'
+PREVIEW = sj.ROOT/'Saved/Previews/ARCH-005'
 SIGNS = (-1,1)
 TRIM = (BLUE,IRON,JADE,BRASS,BRASS,IRON,BLUE,BRASS)
 
@@ -35,6 +37,12 @@ def underframe(m, style, height, gauge):
             m.block((x,y+j*gauge*.5,height-12),(gauge*.48,1.4,2.2),11)
         m.block((i*(w/2-7),0,height*.27),(3.8,d-14,3.2))
         m.block((0,i*(d/2-7),height-14),(w-14,3.6,7))
+        # Proud bead under the apron; two stepped shoulders at the leg joints.
+        m.block((0,i*(d/2-5.3),height-14),(w-17,1.5,1.7),WOOD,.24)
+        for side in SIGNS:
+            for j in range(2):
+                m.block((side*(w/2-14+j*2),i*(d/2-7),height-17-j*3),
+                        (11-4*j,3.8,3.2),WOOD,.4)
         m.block((i*(w/2-7),0,height-14),(3.6,d-14,7))
     if style in (1,4,5,6):
         m.block((0,0,height*.27+3.2),(w-14,d-15,3.6))
@@ -58,8 +66,10 @@ def tea_pair(m):
             m.spin((x,0,72),(74,80,6),DISK,WOOD,48)
             m.spin((x,0,0),(52,52,72),[(.98,0),(1,.06),(.86,.1),(.38,.18),
                    (.31,.25),(.25,.76),(.46,.88),(.85,.94),(.88,1)],WOOD,32)
-            for z in (5,15,57,68):
-                m.hoop((x,0,z),(23 if z in (5,68) else 9,)*2,.85,BRASS)
+            for z,radius in ((4,25),(15,8),(57,8),(68,22)):
+                m.hoop((x,0,z),(radius,)*2,.85,BRASS)
+            m.spin((x,0,69),(65,71,4),DISK,WOOD,40)
+            m.hoop((x,0,74),(36.8,39.8),.42,BRASS)
         else:
             m.block((x,0,72),(74,76,6),WOOD,1)
             for i in SIGNS:
@@ -116,6 +126,8 @@ def seat(m,style):
         m.spin((0,0,0),m.size,[(.83,0),(.9,.035),(.9,.07),(.74,.105),(.52,.16),
                (.5,.21),(.58,.25),(.59,.3),(.55,.34),(.53,.71),(.68,.77),(.76,.82),(.76,.88)],WOOD,32)
         m.spin((0,0,h*.87),(w,d,h*.13),DISK,TRIM[style])
+        m.spin((0,0,h*.8),(w*.85,d*.85,h*.075),DISK,WOOD,32)
+        m.hoop((0,0,h*.83),(w*.425,d*.425),.72,BRASS)
         for j in range(6+style):
             a = j*2*pi/(6+style)
             m.cord([(w*r*cos(a),d*r*sin(a),h*z) for r,z in ((.38,.06),(.33,.43),(.37,.8))],1.8,11)
@@ -160,8 +172,23 @@ def platform(m,style):
 
 def shelf_load(m, style, x, z, step):
     if style in (1,2,7):
+        # Break the old repeated jar grid with stacked bowls, narrow-necked
+        # flasks and lidded caddies. Each piece sits on a turned foot ring.
+        course = round((z-12)/step) + (2 if x>0 else 0) + style
+        flask = [(.56,0),(.61,.06),(.85,.16),(1,.36),(.88,.62),(.37,.76),(.32,.94),(.46,1)]
         for j in range(3):
-            m.spin((x+15*(j-1),0,z),(14,14,step*(.56+.1*j)),JAR,[JADE,3,1][j],16)
+            u = x+16*(j-1)
+            y = -10+4*((j+course)%3)
+            glaze = (JADE,1,3,JADE,CLAY)[(course+j)%5]
+            if (j+course)%3 == 0:
+                for k in range(2+course%2):
+                    m.spin((u,y,z+3.2*k),(15,15,7),DISH,glaze,12)
+            elif (j+course)%3 == 1:
+                m.spin((u,y,z),(13,13,step*.72),flask,glaze,16)
+            else:
+                h = step*.44
+                m.spin((u,y,z),(15,15,h),JAR,glaze,12)
+                m.spin((u,y,z+h),(10,10,3),[(1,0),(.9,.4),(.21,.7),(.26,1)],9,12)
     elif style==6:
         for j in range(5):
             u = x+9*(j-2)
@@ -215,7 +242,40 @@ def cabinet(m,style):
     m.hulls.append(((0,0,0),m.size))
 
 
+def counter(m):
+    """5B: closed walnut server, recessed field panels on both long faces."""
+    w,d,h = m.size
+    m.block((0,0,0),(w-3,d-3,7),WOOD,.9)
+    m.block((0,0,7),(w-9,d-10,h-14))
+    for side in SIGNS:
+        x = side*(w/2-6)
+        m.block((x,0,7),(4,d-4,h-14))
+        y = side*(d/2-4)
+        for z in (7,h-15):
+            m.block((0,y,z),(w-7,5,7))
+            m.block((0,y+side*2.5,z+2),(w-8,1.1,2),WOOD,.35)
+        for i in range(4):
+            u = (i/3-.5)*(w-14)
+            m.block((u,y,13),(6,6,h-27))
+            for z in (16,h-19):
+                m.cord([(u,y,z),(u,y+side*3.2,z)],.88,11,12)
+        for i in range(3):
+            length = (w-14)/3-6
+            u = (i-1)*(length+6)
+            for j in (-1,0,1):
+                m.block((u+j*length/3,y,14),(length/3-.25,2.5,h-29),WOOD,.28)
+            for z in (14,h-17):
+                m.block((u,y+side,z),(length,2,2),WOOD,.4)
+        for j in SIGNS:
+            m.block((x,j*(d/2-3),3),(6,2.1,6),BRASS)
+    m.block((0,0,h-8),(w-2,d-2,3))
+    m.block((0,0,h-5),(w,d,5),WOOD,.9)
+    m.hulls.append(((0,0,0),m.size))
+
+
 def console(m,style):
+    if style == 4:
+        return counter(m)
     w,d,h = m.size
     underframe(m,style,h,5)
     n = 1+style%4
@@ -249,6 +309,7 @@ def folded_screen(m,style):
             m.block((s*16.5,0,0),(2.4,4,176))
             for z in (27,135):
                 m.block((s*16.5,-2,z),(2,.7,10),BRASS)
+                m.spin((s*17,0,z),(2.2,2.2,10),DISK,BRASS,12)
         for j in range(start,len(m.verts)):
             u,v,z = m.verts[j]
             m.verts[j] = (x+u,v+slope*u,z)
@@ -399,6 +460,24 @@ def ritual(m,number):
             m.cord([(x,0,24),(1.4*x,0,h-abs(x))],.32,9)
 
 
+def kettle(m):
+    """Iron tea stove and raised swing bail, with an openwork ember throat."""
+    m.block((0,0,0),(27,24,2),WOOD,.45)
+    m.spin((0,0,2),(22,22,9),[(.79,0),(.88,.1),(.72,.35),(.94,.89),(1,1)],IRON,32)
+    m.spin((0,0,11),(18,18,3),DISK,CLAY)
+    for i in range(8):
+        a = i*pi/4
+        m.block((9*cos(a),9*sin(a),10),(2,2,5),IRON)
+    m.spin((0,0,14),(25,25,15),[(.6,0),(.78,.06),(.96,.23),(1,.5),(.94,.74),(.73,.92),(.7,1)],BRASS,40)
+    m.spin((0,0,29),(18,18,4),[(1,0),(.96,.22),(.74,.49),(.23,.58),(.15,.8),(.26,1)],IRON,32)
+    m.cord([(-9,0,21),(-14,0,22),(-17,0,27),(-20,0,28)],2.1,BRASS,16)
+    for side in SIGNS:
+        m.hoop((side*10,0,27),(2.1,3),.65,IRON,True)
+        m.spin((side*7,-6,11),(2,2,3),DISK,3,12)
+    m.cord([(10.6*cos(i*pi/24),0,29+12*sin(i*pi/24)) for i in range(25)],.84,IRON,12)
+    m.cord([(10.6*cos(i*pi/24),0,29+12*sin(i*pi/24)) for i in range(9,16)],1.2,WOOD,12)
+
+
 def special_decor(m,number):
     w,d,h = m.size
     if number==1:
@@ -418,6 +497,8 @@ def special_decor(m,number):
             m.hoop((0,0,z+2),(w/2,d/2),.65,IRON if barrel else 11)
         if not barrel:
             m.cord([(-5,0,h),(-4,0,h+3),(4,0,h+3),(5,0,h)],1,WOOD)
+    elif number==13:
+        kettle(m)
     elif number==17:
         tea_service(m)
     elif number==22:
@@ -450,7 +531,7 @@ def special_decor(m,number):
 def decor(m,style,form):
     w,d,h = m.size
     number = 6*style+form+1
-    if number in (1,7,17,22,23,28,29,31,37,43,45,46):
+    if number in (1,7,13,17,22,23,28,29,31,37,43,45,46):
         special_decor(m,number)
     elif form==0:
         m.spin((0,0,0),(w,d,h*.88),JAR,1 if style%2 else 3,32,style*.016)
@@ -510,6 +591,25 @@ def make(row):
             for side in SIGNS:
                 m.block((side*(w/2-9),-d/2+.5,h-4),(5,1.6,3),11)
                 m.block((side*(w/2-9),-d/2-.2,h-3.6),(3,1,2),BRASS)
+    if row['category']=='Decor':
+        # Fit a low rebated display foot to the actual object, including
+        # handles and the support above. Keep the floor and Top socket fixed.
+        (left,right),(front,back),(bottom,_) = fine.bounds_of(m.verts)
+        cx,cy = (left+right)/2,(front+back)/2
+        w,d = right-left,back-front
+        if row['id']==model('D13'):
+            cx,w = 0,27
+        m.block((cx,cy,bottom-1.3),(w*.88,d*.91,1.4),WOOD,.25)
+        for side in SIGNS:
+            m.block((cx,cy+side*d*.44,bottom-1),(w*.81,.65,.56),BRASS,.10)
+    elif form in (2,3,5):
+        # Inset peg heads in the visible rails and split chest lids.
+        for a,b,_,_ in list(m.parts):
+            (x0,x1),(y0,y1),(z0,z1) = fine.bounds_of(m.verts[a:b])
+            if x1-x0>45 and 4<=z1-z0<=9 and y0<0 and y1-y0>3:
+                for x in (x0+5,x1-5):
+                    z = (z0+z1)/2
+                    m.cord([(x,y0+.3,z),(x,y0-.26,z)],.84,11,12)
     return m.finish()
 
 
@@ -527,7 +627,7 @@ PURPOSES = {
 }
 # In order: work surface, seating, daybed/chest, cupboard, console, screen.
 # Canonical compact bay: wall bench, rear return, service island, front counter.
-# issue() seats this bay on the solid side of the actual L-shaped stair cut.
+# fit_bay() seats these commissions against the v3 entry and stair reserves.
 PLANS = {
     'A': ((0,-250,-40,90),(1,-162,-50,-90),(2,-173,176,90),(5,-269,190,90)),
     'B': ((0,-211,250,0),(1,-180,152,180),(3,-266,-17,90),(4,-165,-36,90)),
@@ -789,24 +889,22 @@ def apply_task(preset, app):
         if obj['id']=='Work' and app['additional'][0]['supportId']!='Ground':
             obj = on_top(base[0],'Work',obj['variant'],(-36,13))
         result.append(obj)
-    # Mirror floor centers, never scale or lettering. Reapply the same local
-    # table setting on its new parent so even the unlike tea tops stay in order.
+    # Move a whole setting in its support's local frame, never mirror text
+    # or scale the furniture to make a narrow shophouse fit.
     result.extend(app['additional'])
     parents = {obj['id']:obj for obj in base}
-    bank,shift = app['bank'],app['shiftCm']
     resolved = []
     for obj in result:
-        x,y,z = obj['offsetCm']
-        yaw = obj['yawDeg']
-        if bank==1:
-            parent = parents.get(obj['supportId'])
-            if parent:
-                if parent['yawDeg']%180==0:
-                    x = 2*parent['offsetCm'][0]-x
-                else:
-                    y = 2*parent['offsetCm'][1]-y
-            yaw = -yaw
-        resolved.append(dict(obj,offsetCm=[bank*(shift-x),y,z],yawDeg=yaw))
+        parent = parents.get(obj['supportId'])
+        if parent is None:
+            x,y,yaw = app['berths'][obj['id']]
+            pos = [x,y,0]
+        else:
+            x,y,yaw = app['berths'][parent['id']]
+            local = sj.local_cm(obj['offsetCm'],parent['offsetCm'],parent['yawDeg'])
+            pos = [int(v) for v in sj.transform_cm(local,(x,y,0),yaw)]
+            yaw += obj['yawDeg']-parent['yawDeg']
+        resolved.append(dict(obj,offsetCm=pos,yawDeg=yaw))
     return resolved
 
 
@@ -825,10 +923,154 @@ def contact_mark(preset, table, choice):
     return item('Contact',stem('Wear',choice),(x,y,0),0,'Incidental')
 
 
-def issue(preset, space, lot, state):
+def exclusion_boxes(space, lot):
+    """Local keep-outs for v3 modular spaces. Fixtures live in the entry returns."""
+    _,front,_,w,back,_ = space['clearBoxCm']
+    opening = space['hasOpenFrontCounter']
+    yield (-100,front,0,100,back,340)
+    if opening:
+        yield (-120,front,0,120,front+100,340)
+    if space['stairLinkId']!='None':
+        # Leave the 2 m stair bank and its railing clear behind the front bay.
+        yield (w-210,front+200,0,w,back,340)
+    if space['floor']==1 and lot['apertureKind']=='OpenStorefront':
+        # UpperDoor_01: y=140, sliding lattice, including both travel pockets.
+        yield (-261,86,0,261,194,340)
+    if not space['floor'] and not opening:
+        yield (-w,front,0,w,front+180,340)
+
+
+def fit_bay(preset, space, lot, additions, catalog, seed):
+    """Resolve floor berths once at build time, against this lot's actual box.
+
+    Try the authored orientation and wall first, then adjacent free corners.
+    Tall storage hugs the perimeter; the seat favors its work table. Search
+    only floor articles: supported tasks move rigidly with each parent.
+    """
+    _,front,_,w,back,_ = space['clearBoxCm']
+    ground = [r for r in preset['items']+additions if r['supportId']=='Ground']
+    ground.sort(key=lambda r: (r['layer']!='Primary',r['id']=='F1'))
+    occupied = list(exclusion_boxes(space,lot))
+    berths = {}
+    remaining = 4000
+
+    def candidates(obj):
+        width,depth,height = catalog[obj['variant']]['spanCm']
+        x0,y0,_ = obj['offsetCm']
+        preferred = (x0-w+300, y0*back/300)
+        if obj['id']=='F1':
+            preferred = berths['F0'][:2]
+        choices = []
+        for turned in (False,True):
+            a,b = (depth/2,width/2) if turned else (width/2,depth/2)
+            xs = {ceil(-w+a+2),floor(w-a-2)}
+            ys = {ceil(front+b+2),floor(back-b-2)}
+            for x1,y1,_,x2,y2,_ in occupied:
+                xs.update((floor(x1-a-2),ceil(x2+a+2)))
+                ys.update((floor(y1-b-2),ceil(y2+b+2)))
+            for x in sorted(xs):
+                if abs(x)+a>w or abs(x)-a<100:
+                    continue
+                for y in sorted(ys):
+                    if y-b<front or y+b>back:
+                        continue
+                    box = (x-a,y-b,0,x+a,y+b,height)
+                    if any(overlaps(box,other) for other in occupied):
+                        continue
+                    yaw = (90 if x<0 else -90) if turned else (0 if y>=0 else 180)
+                    if obj['id']=='F1':
+                        yaw = (180+berths['F0'][2])%360
+                        if yaw%180!=90*turned:
+                            yaw = 90*turned
+                    cost = abs(x-preferred[0])+abs(y-preferred[1])
+                    if obj['yawDeg']%180!=90*turned:
+                        cost += 60
+                    if obj['id']=='F0':
+                        cost += abs(y%31-seed%31)
+                    choices.append((cost,(x,y,yaw),box))
+        return sorted(choices)
+
+    def place(index):
+        nonlocal remaining
+        if index==len(ground):
+            return True
+        obj = ground[index]
+        for _,pose,box in candidates(obj):
+            remaining -= 1
+            if remaining<0:
+                break
+            berths[obj['id']] = list(pose)
+            occupied.append(box)
+            if place(index+1):
+                return True
+            occupied.pop()
+        return False
+
+    if not place(0):
+        raise ValueError(f"{space['id']}: no clearance for {preset['id']}")
+    return berths
+
+
+def storefront(space, lot, catalog, seed):
+    """5B street view: a stocked server under the Serving socket on the
+    left, with a tea setting opposite. The open walk-in axis stays clear.
+    """
+    _,front,_,w,_,_ = space['clearBoxCm']
+    n = 'ABCD'.index(space['layout'])
+    serving = catalog[lot['storefrontFrame']]['sockets']['Serving'][0]
+    x = max(60-w,min(-180,int(serving)-20))
+    y = front+29+seed%9
+    server = primary(4,4,(x,y),0)
+    server['id'] = 'Counter'
+    shelf = primary((2,1,7,2)[n],3,(max(-w+69,x-12*n),front+165+seed%18),0)
+    shelf['id'] = 'Shelves'
+    # Right-hand kettle sits directly beside the entry, not behind the jamb.
+    result = [server, shelf,
+              on_top(server,'Kettle',model('D13'),(40,0),'Functional'),
+              on_top(server,'Tea',model('D17'),(-5,0),'Functional'),
+              on_top(server,'Cup',model(f'C{1+8*(seed%4)}'),(-44,-10)),
+              on_top(server,'Sample',model(f'M{1+4*(seed%5)}'),(-44,8))]
+    family = task_family(lot,space['purpose'])
+    if w>=320:
+        # The wider shops have room for a second, trade-specific return.
+        # Leave the bay between it and the shelf accessible from the aisle.
+        side = primary(4,4,(x-82,front+66),90)
+        side['id'] = 'Return'
+        service = {'Medicine':'votive', 'Personal':'robes', 'Meal':'hospitality',
+                   'Ceramic':'stores', 'Document':'scrolls'}[family]
+        result.append(side)
+        for i,(code,u,v) in enumerate(SERVICE[service]):
+            result.append(on_top(side,f'Wares{i}',model(code),(u,v),
+                                 'Functional' if code.startswith('D') else 'Incidental'))
+        table = primary(2,0,(w-60,front+95+n*5),-90)
+        result.append(table)
+        for i,delta in enumerate((-39,40)):
+            seat_obj = primary(1,1,(w-151,table['offsetCm'][1]+delta),90)
+            seat_obj['id'] = f'Stool{i}'
+            result.append(seat_obj)
+        for i,(code,u,v) in enumerate(SERVICE['tea']):
+            result.append(on_top(table,f'Dining{i}',model(code),(u,v),
+                                 'Functional' if code.startswith('D') else 'Incidental'))
+    else:
+        # In narrow party houses the long wall doubles as a tasting rail.
+        rail = primary(2,4,(w-24,front+80+n*9),-90)
+        result.extend((rail, primary(1,1,(w-84,front+136+n*7),90),
+                       on_top(rail,'Tray',model('D17'),(-25,0),'Functional'),
+                       on_top(rail,'Bowl',model('C2'),(25,1))))
+    # Tie the rear workbench to the actual trader, not the upper room's use.
+    surface = primary(0,0,(-w+44,front+291+n*12),90)
+    surface['id'] = 'WorkBench'
+    task = stem(family,1+seed%sj.OBJECTS[family][0])
+    tool = {'Medicine':'D28','Personal':'D2','Meal':'D8','Ceramic':'D14','Document':'D29'}[family]
+    result.extend((surface,on_top(surface,'Work',task,(-38,0)),
+                   on_top(surface,'TradeTools',model(tool),(36,0),'Functional'),
+                   on_top(surface,'Wear',model('W2'),(-38,-27))))
+    return result
+
+
+def issue(preset, space, lot, state, catalog):
     """Allocate actual visible combinations without retries on load or tint keys."""
     counts, signatures = state
-    layout = preset['layout']
     family = task_family(lot,space['purpose'])
     stamp = '|'.join(lot[k] for k in ('use','means','upkeep','detailId'))+'|'+space['detailId']
     seed = int.from_bytes(sha256(stamp.encode()).digest()[:4],'big')
@@ -837,9 +1079,10 @@ def issue(preset, space, lot, state):
     if lot['kind']=='Landmark':
         app['furniture'] = landmark(space)
         return app
-    # build_shuangjin_kits.shell rotates stair_plan for these four designs.
-    app['bank'] = 1 if int(lot['design'][-2:]) in (2,4,5,8) else -1
-    app['shiftCm'] = space['clearBoxCm'][3]-300
+    if space['hasOpenFrontCounter']:
+        app['hasOpenFrontCounter'] = True
+        app['furniture'] = storefront(space,lot,catalog,seed)
+        return app
     table = preset['items'][0]
     original = preset['items'][-1]['variant']
     first = not counts[preset['id']]
@@ -852,6 +1095,7 @@ def issue(preset, space, lot, state):
         app['additional'] = [contact_mark(preset,table,(seed+attempt)%32+1)]
         if app['useVariant']==preset['items'][-2]['variant']:
             continue
+        app['berths'] = fit_bay(preset,space,lot,app['additional'],catalog,seed)
         signature = tuple(r['variant'] for r in apply_task(preset,app))
         if signature not in signatures:
             signatures.add(signature)
@@ -872,7 +1116,7 @@ def overlaps(a,b):
     return all(max(a[i],b[i]) < min(a[i+3],b[i+3])-.001 for i in range(3))
 
 
-def validate(items,space,catalog):
+def validate(items,space,catalog,lot):
     seen = {}
     box = [v-space['anchorCm'][i%3] for i,v in enumerate(space['clearBoxCm'])]
     if not {'Primary','Functional','Incidental'} <= {o['layer'] for o in items}:
@@ -884,7 +1128,7 @@ def validate(items,space,catalog):
             raise ValueError(f'{key}: outside room or duplicate: {a}')
         if a[0]<100 and a[3]>-100:
             raise ValueError(f'{key}: occupies centre corridor: {a}')
-        if not space['layout'].startswith('LM_') and (min(abs(a[0]),abs(a[3]))<box[3]-176 or a[1]<box[1]+180):
+        if lot['kind']=='Modular' and any(overlaps(a,b) for b in exclusion_boxes(space,lot)):
             raise ValueError(f'{key}: stair or swing exclusion')
         for other,b in seen.items():
             if overlaps(a,b):
@@ -914,9 +1158,9 @@ def rooms():
         lot = lots[s['buildingId']]
         layout_id = s['layout'] if lot['kind']=='Modular' else 'ABCD'[s['floor']%4]
         preset = presets[s['purpose'],layout_id]
-        app = issue(preset,s,lot,(counts,signatures))
+        app = issue(preset,s,lot,(counts,signatures),catalog)
         items = apply_task(preset,app)
-        validate(items,s,catalog)
+        validate(items,s,catalog,lot)
         for obj in items:
             box = [v+s['anchorCm'][i%3] for i,v in enumerate(envelope(obj,catalog))]
             if any(overlaps(box,other) for other in occupied[lot['id']]):
@@ -924,6 +1168,10 @@ def rooms():
             occupied[lot['id']].append(box)
         placed.update(o['variant'] for o in items)
         preset['applications'].append(app)
+    fronts = {s['buildingId'] for s in layout['Spaces'] if s['hasOpenFrontCounter']}
+    if (len(occupied)!=340 or occupied.keys()!=lots.keys() or len(fronts)!=114
+            or fronts!={key for key,lot in lots.items() if lot['apertureKind']=='OpenStorefront'}):
+        raise ValueError('Expected 340 furnished buildings and 114 open commercial bays')
     required = {key for key,row in catalog.items() if row['artId'] in ('ART-026','ART-030')}
     if placed!=required or not all(counts[p['id']] for p in presets.values()):
         raise ValueError(f'Incomplete assignments: {sorted(required-placed)}')
@@ -944,7 +1192,7 @@ def verify_staging():
     """Project Python --verify: independent FBX bearings and adjacent support graphs."""
     sys.path.insert(0,str(sj.ROOT))
     import numpy as np
-    from tools.art.lint_art import inspect_fbx_extended, arrangement_signature, neighbor_pairs
+    from tools.art.lint_art import inspect_fbx_extended, arrangement_signature, neighbor_pairs, street_neighbors
     layout,catalog = sj.load_layout(),sj.load_catalog()
     if sorted(rooms(),key=lambda p:p['id'])!=sj.read_table(ROOMS):
         raise ValueError('stale room assignments')
@@ -1030,12 +1278,15 @@ def verify_staging():
                     if not (cross>=-.001).all(axis=1).any():
                         raise ValueError(f"{space['id']}: unsupported {obj['id']} at {p}")
                     probes += 1
-    pairs = neighbor_pairs(list(lots.values()))
-    for a,b in pairs:
+    pairs = set(neighbor_pairs(list(lots.values())))
+    pairs.update(tuple(sorted(p)) for p in street_neighbors(lots.values(),layout['Links']))
+    for a,b in sorted(pairs):
         if sorted(shapes[a])==sorted(shapes[b]):
             raise ValueError(f'{a}/{b}: duplicate neighboring arrangements')
     if feet:
         print(f'{shell_boxes.cache_info().currsize} shell designs, {feet} floor corners, zero hull intersections')
+    print(f"{len(shapes)} buildings, {len(layout['Spaces'])} rooms, "
+          f"{sum(s['hasOpenFrontCounter'] for s in layout['Spaces'])} open fronts")
     print(f'{bearing.cache_info().currsize} models, {total} items, {probes} FBX corner contacts, '
           f"{len(pairs)} neighbors, {len(layout['Doors'])} sweep envelopes: PASS")
 
@@ -1049,7 +1300,11 @@ def studies(presets):
             space = spaces[app['spaceId']]
             if upper and space['floor']!=1:
                 continue
-            name = space['layout'] if 'furniture' in app else p['id']
+            if space['hasOpenFrontCounter']:
+                kind = 'Wide' if space['clearBoxCm'][3]>=320 else 'Narrow'
+                name = 'Storefront_'+kind+'_'+p['layout']
+            else:
+                name = space['layout'] if 'furniture' in app else p['id']
             if name not in rows:
                 rows[name] = apply_task(p,app)
     selected = rows.keys() & set(sys.argv)
@@ -1057,17 +1312,52 @@ def studies(presets):
             if not selected or name in selected]
 
 
+def studio():
+    fine.PREVIEW = PREVIEW
+    scene = fine.studio()
+    scene.render.threads = 2
+    scene.render.use_persistent_data = True
+    return scene
+
+
+def object_sheets():
+    """The same five-ray inspection rig as ART-030, with a two-core limit."""
+    import bpy
+    rows = [r for r in sj.load_catalog().values() if r['artId']=='ART-026']
+    selected = [r for r in rows if r['id'] in sys.argv]
+    rows = selected or rows
+    scene = studio()
+    scene.camera.location.z = 600
+    scene.camera.data.type = 'ORTHO'
+    scene.camera.data.ortho_scale = 1024
+    for start in range(0,len(rows),4):
+        group = rows[start:start+4]
+        for index,row in enumerate(group):
+            fine.contact(scene,row,make(row).mesh(),index)
+        fine.shade()
+        fine.render(scene,group[0]['id']+'-'+group[-1]['id'][-2:])
+        for obj in list(scene.objects):
+            if obj.type in ('FONT','MESH'):
+                bpy.data.objects.remove(obj,do_unlink=True)
+
+
 def room_sheets(presets):
     """--rooms [names] for perspective; --rooms --group for A–D/landmark contacts."""
     import bpy
     from mathutils import Vector,Quaternion
-    scene = fine.studio()
-    scene.render.use_persistent_data = True
+    scene = studio()
     catalog = sj.load_catalog()
     meshes = {}
     rows = studies(presets)
     count = 4 if '--group' in sys.argv else 1
     cam = scene.camera
+    if count==1:
+        # A warm, soft practical over the serving surface in the dry studio.
+        lamp = bpy.data.lights.new('Serving light','AREA')
+        lamp.energy = 135000
+        lamp.size = 90
+        lamp.color = (1,.64,.31)
+        practical = fine.instance(lamp)
     if count==4:
         cam.location.z = 1100
         cam.data.type = 'ORTHO'
@@ -1098,7 +1388,15 @@ def room_sheets(presets):
                     bpy.context.object.data.materials.append(bpy.data.materials.get('FurnitureWoodWrapDry')
                                                             or bpy.data.materials.new('FurnitureWoodWrapDry'))
                 target = Vector(items[0]['offsetCm'])+Vector((0,0,80))
-                cam.location = target+Vector((side*260,-192,85))
+                practical.location = target+Vector((0,-15,162))
+                if name.startswith('Storefront_'):
+                    target += Vector((12,40,23))
+                    cam.location = Vector((-46,target.y-295,165))
+                    if '--aisle' in sys.argv:
+                        target.x = center.x
+                        cam.location = Vector((center.x+55,low.y-((high.x-low.x)*1.15),165))
+                else:
+                    cam.location = target+Vector((side*260,-192,85))
                 cam.rotation_euler = (target-cam.location).to_track_quat('-Z','Y').to_euler()
                 cam.data.lens = 33
             for o in items:
@@ -1113,7 +1411,7 @@ def room_sheets(presets):
                 obj.scale = (scale,)*3
         fine.shade()
         prefix = 'Group_' if count==4 else 'UpperDry_' if '--upper' in sys.argv else 'Room_'
-        fine.render(scene,prefix+group[0][0])
+        fine.render(scene,('Aisle_' if '--aisle' in sys.argv else prefix)+group[0][0])
         for obj in list(scene.objects):
             if obj.type in ('FONT','MESH'):
                 bpy.data.objects.remove(obj,do_unlink=True)
@@ -1123,15 +1421,18 @@ def main():
     if '--verify' in sys.argv:
         verify_staging()
         return
+    if '--sheets' in sys.argv:
+        object_sheets()
+        return
     presets = rooms()
     if '--rooms' in sys.argv:
         room_sheets(presets)
         return
-    if '--sheets' not in sys.argv:
-        pages = sj.write_table(ROOMS,presets)
-        if sj.read_table(ROOMS)!=sorted(presets,key=lambda p:p['id']):
-            raise ValueError('Room table readback differs')
-        print(f'{len(presets)} templates, {len(assignments())} unique tasks, {pages} pages')
+    pages = sj.write_table(ROOMS,presets)
+    assignments.cache_clear()
+    if sj.read_table(ROOMS)!=sorted(presets,key=lambda p:p['id']):
+        raise ValueError('Room table readback differs')
+    print(f'{len(presets)} templates, {len(assignments())} room applications, {pages} pages')
     if '--tables-only' not in sys.argv:
         fine.build_family('ART-026',make)
 
