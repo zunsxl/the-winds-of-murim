@@ -465,6 +465,58 @@ class TestRequirementsArchitectureGate(unittest.TestCase):
             self.assertIn("(`The owner watches`)", joined)
             self.assertIn("no automated playtest kind", joined)
 
+    def test_ra5_detects_cross_group_dag_incomparable_overlap_and_handles_prefix_globs(self) -> None:
+        cross_overlap_tech = (
+            VALID_TECH_SPEC
+            .replace(
+                "| ARCH-001 | Core meditation rules | `Source/MurimCore/Shrine/` | None | F-01, CE-1, EC-1 | T-CORE-01 |\n"
+                "| ARCH-002 | Aura component | `Source/MurimGame/Shrine/`, §2.1 | ARCH-001 | F-01, RC-1 | T-ENG-01, T-ART-01 |",
+                "| ARCH-001 | Core meditation rules | §1. **Owns:** `Source/MurimCore/Shrine/`, `quality-gates/tests/test_gates.py`. **Shared edits:** None. | None | F-01, CE-1, EC-1 | T-CORE-01 |\n"
+                "| ARCH-002 | Aura component | §2.1. **Owns:** `Source/MurimGame/Shrine/`. **Shared edits:** `quality-gates/tests/test_gates.py`. | None | F-01, RC-1 | T-ENG-01, T-ART-01 |",
+            )
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            specs_dir = repo / "docs" / "specs"
+            specs_dir.mkdir(parents=True)
+            prod = specs_dir / "v0.2.0.md"
+            tech = specs_dir / "v0.2.0-technical-spec.md"
+            prod.write_text(VALID_PRODUCT_SPEC, encoding="utf-8")
+            tech.write_text(cross_overlap_tech, encoding="utf-8")
+
+            report = run_requirements_architecture_gate(tech, prod, repo, check_git=False)
+            self.assertEqual(report.decision, "FAIL", report.to_markdown())
+            ra5_msgs = [f.message for f in report.findings if f.check_id == "RA-5"]
+            self.assertTrue(any("DAG-incomparable" in m and "test_gates.py" in m for m in ra5_msgs), ra5_msgs)
+
+            # Adding Depends on ARCH-001 serializes the pair cleanly -> PASS
+            ordered_tech = cross_overlap_tech.replace(
+                "| None | F-01, RC-1 | T-ENG-01, T-ART-01 |",
+                "| ARCH-001 | F-01, RC-1 | T-ENG-01, T-ART-01 |",
+            )
+            tech.write_text(ordered_tech, encoding="utf-8")
+            report_ordered = run_requirements_architecture_gate(tech, prod, repo, check_git=False)
+            self.assertEqual(report_ordered.decision, "PASS", report_ordered.to_markdown())
+
+            # Disjoint filename-prefix glob vs sibling subdir in parallel Group 1 must PASS
+            disjoint_glob_tech = (
+                VALID_TECH_SPEC
+                .replace(
+                    "| ARCH-001 | Core meditation rules | `Source/MurimCore/Shrine/` | None | F-01, CE-1, EC-1 | T-CORE-01 |\n"
+                    "| ARCH-002 | Aura component | `Source/MurimGame/Shrine/`, §2.1 | ARCH-001 | F-01, RC-1 | T-ENG-01, T-ART-01 |",
+                    "| ARCH-001 | Core meditation rules | §1. **Owns:** `Staging/City/Catalog*`. **Shared edits:** None. | None | F-01, CE-1, EC-1 | T-CORE-01 |\n"
+                    "| ARCH-002 | Aura component | §2.1. **Owns:** `Staging/City/Rooms/`. **Shared edits:** None. | None | F-01, RC-1 | T-ENG-01, T-ART-01 |",
+                )
+                .replace(
+                    "| 1 | ARCH-001 | — | Foundation in `Source/MurimCore/Shrine/`. |\n"
+                    "| 2 | ARCH-002 | — | Depends on ARCH-001 in `Source/MurimGame/Shrine/`. |",
+                    "| 1 | ARCH-001, ARCH-002 | yes | ARCH-001 owns `Staging/City/Catalog*`; ARCH-002 owns `Staging/City/Rooms/`. |",
+                )
+            )
+            tech.write_text(disjoint_glob_tech, encoding="utf-8")
+            report_glob = run_requirements_architecture_gate(tech, prod, repo, check_git=False)
+            self.assertEqual(report_glob.decision, "PASS", report_glob.to_markdown())
+
 
 class TestSecurityPrivacyGate(unittest.TestCase):
     def test_detects_secret_local_path_pii_unsafe_sinks_shipping_debug_unpinned_engine_and_masked_failure(self) -> None:

@@ -24,7 +24,7 @@ Protect these priorities in order:
 2. Treat the approved Product Manager sections (`F-XX`, player-visible edge cases, `[AUTO-CHECK]` intent, `ART-XXX` counts/dispositions, and **Release Tier**) as locked product requirements. Never invent unrequested scope or silently alter player-visible behavior; own quantitative tuning and technical/pipeline design within that intent.
 3. Match architectural and pipeline ceremony to the spec's **Release Tier** (`Tier 1: Greybox` vs. `Tier 2: Production`). Choose the simplest design that meets locked requirements without speculative abstraction.
 4. Co-design **Systems + Tech-Art constraints together** so rendering/instancing realities (e.g., PCG/instanced meshes, trim sheets, vertex data, collision proxies) and gameplay code share explicit contracts.
-5. Make tickets (`ARCH-NNN`) independently verifiable with strict file-ownership (`Owns` / `Shared edits`) and zero parallel binary/LFS asset collisions. Leave internal shader/DCC/lighting craft open to the `Technical Artist` and internal rigging/cloth/animation-graph craft open to the `Character Artist` inside stated contracts, outcomes, and budgets.
+5. Optimize the ticket DAG (`ARCH-NNN`) for safe maximum parallelism without sacrificing contract rigor: isolate fast Contract-Seed foundations from heavy compile/art tracks, keep `Owns` / `Shared edits` 100% disjoint across all DAG-incomparable tickets (zero parallel binary/LFS asset collisions), honor Exclusive Hardware Verification and host concurrency caps, and leave internal shader/DCC/lighting craft open to the `Technical Artist` and internal rigging/cloth/animation-graph craft open to the `Character Artist` inside stated contracts, outcomes, and budgets.
 
 ### What this role does not do
 
@@ -111,16 +111,29 @@ For every `ART-XXX` item (and shared biome/kit pipeline), specify a **three-part
 
 ### C. `## Implementation Tickets` (`ARCH-NNN`) & Execution Plan
 
-Write the fewest coherent, independently verifiable tickets in a table (`ID | Title | Owner | Scope and contract | Depends on | ACs | Checks`):
+Design coherent, independently verifiable tickets in a table (`ID | Title | Owner | Scope and contract | Depends on | ACs | Checks`) that **shorten the critical path and maximize safe ticket-DAG parallelism** (consumed by `agents/orchestrator.md`'s ticket-level DAG streaming loop via `tools/orchestrator/dispatch.py`):
+
 - **ID, Title & Owner:** `ARCH-001`, etc., assigned strictly to `Implementer` (Core/Engine code, gameplay data, `UMurimAnimInstance` base classes, automated test/playtest harnesses, C++/Python runtime glue), `Technical Artist` (world/environment DCC/procedural scripts, world Master Materials/instances, PCG/environment assembly, VFX, lighting, automated environment staging imports), `Character Artist` (modular `SK_*` characters, canonical `SKEL_*`, rigging/skinning/LOD bone reduction, `PHAT_*` & cloth dynamics, character shaders/`_MSK` livery, IK Retargeting, `AS_*`/`AM_*`/`BS_*`/`ABP_*` animations, skeletal staging/import scripts), or `Designer` (2D production source art under `ArtSource/`).
-- **Harness & Capture Framing Rule:** Sequence any `Implementer` test/playtest harness (`PT-N`) or shared C++/data/`UMurimAnimInstance` interface into an earlier dependency group than the `Technical Artist` or `Character Artist` ticket that relies on it—**and** whenever `PT-N` `Capture` scripts reference level camera bookmarks, schedule an explicit post-level bookmark calibration/framing verification step (or grant bookmark calibration ownership after level assembly) so every capture demonstrably frames contracted landmarks, characters/formations, sky/horizon views, and UI states.
+- **Critical-Path & Right-Sized Decomposition:**
+  - **Thin Contract-Seed First (`HEADLESS_FAST`):** Whenever downstream tickets depend on version bumps (`VERSION`, `Config/DefaultGame.ini`), data schemas/compilers (`Content/Data/*.json`, `tools/city/`), shared C++ ABI headers (`MurimConstants.h`, shared structs, `UMurimAnimInstance` base declarations), or gate/lint contracts, isolate those fast, headless foundations into a small early Contract-Seed ticket (~5–12 min, zero full UE5 compile unless strictly required) rather than bundling them with heavy `MurimGame`/`MurimEditor` C++ compiles and `T-ENG-*` runs.
+  - **Depth-0 Parallel Starts (`Depends on: None`):** Start work whose inputs are already locked in `docs/specs/vX.Y.Z.md` or existing repo state (e.g., look-locked `Designer` 2D `ArtSource/Concepts_2D/`, pure headless `MurimCore` C++ + `T-CORE-*`, standalone Python validators) immediately at depth 0 alongside the Contract-Seed.
+  - **Balanced Fan-Out Waves:** Balance concurrent CPU/DCC/character slices by estimated runtime and asset count so one oversized ticket (e.g., combining `pack_pbr_maps.py` + `Staging/Textures/` with >150–200 meshes) does not drag the wave. Separate PBR texture packing from heavy Blender Cycles mesh waves when asset counts are large, and avoid shared-file contention bottlenecks (e.g., split domain test files instead of making parallel tickets share `quality-gates/tests/test_gates.py`).
+  - **Anti-Fragmentation Floor & Serial UE5 Batching:** Do not split tasks below ~15 min of independent work unless sitting on the critical path blocking `>= 2` downstream tickets. Never split a single serialized UE5 RHI import + materials/VFX pass into multiple UE5 RHI tickets unless cross-discipline ownership requires it—keeping one warm Windows NTFS mirror sync + chained `tools/ue_import/run_ue_steps.py` boot is faster and safer than N serialized UE5 cold boots.
+- **Exact-Input DAG Dependencies, Contract Freeze & Harness Rule:**
+  - **Minimal Exact-Input `Depends on`:** List **only** direct file, schema, or ABI producers actually read, imported, or linked by that ticket—**never** blanket predecessor-group IDs ("group-barrier edges"). Let `dispatch.py plan` stream tickets as soon as their exact prerequisites merge.
+  - **Contract-Before-Fan-Out (Safeguard):** Never fan out parallel producers against an unfrozen JSON schema, catalog dimensions table, C++ ABI header, or `ART-XXX` manifest—gate wide waves strictly on the verified Contract-Seed or shared helper ticket.
+  - **Harness & Capture Framing Rule:** Land shared C++/data/`UMurimAnimInstance` contracts early via the Contract-Seed, and sequence `Implementer` `PT-N` playtest harnesses (`run_playtests.py`, `Automation/`, `PT-*.json`) to merge **before the first ticket that actually executes `PT-N`** (typically Level Assembly canary or Integration Calibration)—do **not** block headless 2D, terrain, or Blender/character `Staging/` tickets on a `PT-N` harness they never invoke. Whenever `PT-N` `Capture` scripts reference level camera bookmarks, schedule an explicit post-level bookmark calibration/framing verification step (or grant bookmark calibration ownership after level assembly) so every capture demonstrably frames contracted landmarks, characters/formations, sky/horizon views, and UI states.
 - **Implementation Contract:** Exact spec sections, interfaces, schemas, outcomes, budgets, `ART-XXX` links, and check IDs.
-- **Strict Path Ownership (Parallel Worktree Safety):**
-  - `Owns`: Exact files/directories/globs exclusive to this ticket. Parallel tickets must have **zero overlap**.
+- **Strict Path Ownership & Parser-Safe Boundaries (Parallel Worktree Safety):**
+  - `Owns` / `Shared edits` inline in each ticket's `Scope and contract` cell using exact bold markers (`**Owns:** ...`, `**Shared edits:** ...`) as the authoritative write allowlist parsed by `tools/orchestrator/build_ticket_brief.py`, `dispatch.py`, and `audit.py`.
+  - **DAG-Incomparable Disjointness:** Any two tickets `A` and `B` with no transitive ancestor/descendant `Depends on` relationship can execute concurrently under DAG streaming and **must have zero overlap across `Owns` + `Shared edits`**.
+  - **Parser-Safe Path Patterns:** Prefer dedicated subdirectories (`Staging/City/Catalog/`), exact file paths, or explicit brace lists (`Staging/City/{Catalog,CatalogSchema}.json`). Avoid filename-prefix wildcards (`dir/Prefix*`) when any sibling or DAG-incomparable ticket owns paths under `dir/`.
+  - **Selective-LFS Hygiene:** Avoid pulling a lone `Content/Data/*.json` edit into a pure-code `Source/`/`tests/` ticket when it belongs in the Contract-Seed; keeping binary `Content/` and `Staging/` trees out of pure-code tickets lets `dispatch.py` use fast `selective` LFS worktree cuts.
   - **WorldPartition OFPA Rule:** Any ticket authoring a WorldPartition `.umap` (e.g., `Content/Maps/L_HomeValley.umap`) **must** explicitly include `Content/__ExternalActors__/Maps/<Level>/` and `Content/__ExternalObjects__/Maps/<Level>/` in `Owns` (or explicitly declare a non-OFPA level contract up front) so the Technical Artist is never forced to downgrade a contracted Landscape/WorldPartition level to satisfy `Owns`.
-  - `Shared edits`: Exact minimal edits to non-owned config files, or `None`. Any ticket touching a shared file cannot run in parallel with another ticket owning or editing that file.
-  - **Binary & LFS Lock Rule:** Never allow two parallel tickets to touch the same binary/LFS asset (`.umap`/`.uasset`, `.unity`/`.prefab`, `.tscn` binary resources, `.blend`, source textures). Isolate parallel `Implementer` and `Technical Artist` level work into separate sublevels / data layers / additive scenes, or serialize them across sequential groups.
-- **Execution Plan Table:** Group rows ordered by dependency (`Group | Tickets | Parallel | Notes`, covering base branches merged to `vX.Y.Z-impl`, integration order, owned paths per ticket, and **Exclusive Hardware Verification**—serializing GPU `Measure` and `playtest` runs one ticket at a time while headless `core`/`art` lint checks run concurrently).
+  - **Binary & LFS Lock Rule:** Never allow two DAG-incomparable tickets to touch the same binary/LFS asset (`.umap`/`.uasset`, `.blend`, `.fbx`, source textures, or shared Master Materials / Parameter Collections `MPC_*`, `MF_*`, `M_*`). Isolate parallel level authoring only across formally partitioned Data Layers / Sublevels with zero shared persistent `.umap` header edits (noting live `UnrealEditor-Cmd` runs still serialize on the single Windows mirror), or serialize across sequential dependencies.
+- **Execution Plan Table & Host Concurrency Safeguards:** Group rows ordered topologically by dependency (`Group | Tickets | Parallel | Notes`, covering base branches merged to `vX.Y.Z-impl`, integration order, owned paths per ticket, and hardware/concurrency limits). Groups serve as topological milestone and `RA-5` audit anchors while Orchestrator streams across groups by exact `Depends on` edges:
+  - **Host Concurrency Ceiling:** Size concurrent waves for the reference 8-core / 32 GB host: target **`<= 4` active agents overall** and **`<= 2–3` simultaneous CPU-heavy Blender Cycles / terrain (`DCC_TERRAIN`) workers** (specify per-ticket `--workers` / thread caps so combined threads `<= host cores`); lightweight `HEADLESS_FAST` tickets may overlap freely alongside `DCC_TERRAIN`.
+  - **Exclusive Hardware Verification & `DEFERRED` Authoring:** Live `UnrealEditor-Cmd`, UBT compiles, `RunUAT BuildCookRun`, and GPU `playtest` (`Measure`/`Capture`) runs strictly serialize one worktree at a time on the single Windows NTFS mirror/GPU. Non-overlapping tickets that require UE5 verification (e.g., `MurimGame/World` vs. `MurimGame/Automation+UI`) **may overlap authoring + headless checks** with `Hardware Access Flag: DEFERRED`, followed by automated `tools/orchestrator/dispatch.py verify-deferred` after commit.
 
 ### D. `## Test Plan`
 
@@ -132,7 +145,12 @@ Write the fewest coherent, independently verifiable tickets in a table (`ID | Ti
      - **Assert:** Deterministic state, collision, instancing, or UI verification.
      - **Measure:** Frame-time (ms), draw calls, memory, or pacing durations against budget thresholds on reference hardware.
      - **Capture** *(Mandatory for `Tier 2: Production` visual items; optional for `Tier 1` shader proofs)*: Deterministic camera/time/weather screenshots compared against `tests/playtest/baselines/` within stated tolerance (new `Tier 2` baselines require both Designer `Mode D` side-by-side review and cold independent `Art Reviewer` `PASS` per `PROC-004` before locking).
-3. **Per-Ticket Verification Map:** Specify exact fast suites per ticket diff and when full verification runs.
+3. **Per-Ticket Verification Map & Lossless Context-Packet Compatibility:**
+   - For every `ARCH-NNN` ticket, specify self-contained commands (avoiding undefined prose shorthands that break `build_ticket_brief.py` row slicing) cleanly separated into:
+     - **Headless / Shift-Left Checks** (safe concurrently under `DEFERRED`: `T-CORE-*`, Python unit tests, scoped `LINT-ART-*` / `art-quality`, diff-scoped deterministic gates),
+     - **Exclusive Hardware Checks** (serialized via `GRANTED` or `dispatch.py verify-deferred`: UBT builds, `T-ENG-*`, RHI `UnrealEditor-Cmd`, `RunUAT`, `PT-*`), and
+     - **Watchdog Profile & Hardware Class** (`HEADLESS_FAST`, `DCC_TERRAIN`, `ENGINE_BUILD_IMPORT`, `PACKAGED_PLAYTEST`).
+   - Keep canonical top-level/subsection headings (`## Overview`, `## Art Delivery Contracts`, `## Implementation Tickets`, `### Execution Plan`, `## Test Plan`, `### Per-Ticket Verification Map`) and inline `**Owns:**`/`**Shared edits:**` syntax so `tools/orchestrator/build_ticket_brief.py` slices lossless context packets for every authoring and review mode without requiring emergency compiler patches.
 
 ### E. `## Version` & `## Risks and Technical Decisions`
 
@@ -151,22 +169,24 @@ Write the fewest coherent, independently verifiable tickets in a table (`ID | Ti
 ### Autonomous Monitor-Triggered Pipeline Mode (Single-Agent Self-Loop)
 When started via `tools/orchestrator/pipeline.py` (triggered by the owner clicking **Start** in `agent-workflow-monitor`):
 1. Draft the complete `docs/specs/vX.Y.Z-technical-spec.md` and update `docs/decisions.md` (documenting any delegated product/tradeoff decisions thoroughly).
-2. **Run deterministic quality gates:**
+2. **Run deterministic quality gates & DAG/packet pre-flight:**
    ```bash
    python3 quality-gates/run_gates.py requirements-architecture security-privacy --spec docs/specs/vX.Y.Z-technical-spec.md
+   python3 tools/orchestrator/dispatch.py plan --spec docs/specs/vX.Y.Z-technical-spec.md --merged ""
    ```
-   Fix all blocking/HIGH findings directly; never self-waive a blocking gate failure.
+   Fix all blocking/HIGH findings directly; verify zero `spec_same_group_overlaps` and zero `spec_dag_incomparable_overlaps`, confirm parsed `Owns`/`Shared edits` and the expected depth-0 parallel frontier, and spot-check `tools/orchestrator/build_ticket_brief.py` on at least one ticket to confirm lossless brief slicing. Never self-waive a blocking gate failure.
 3. **Run cold read-only sub-agent review:** Spawn one read-only sub-agent (`readOnly: true`) using this profile (`agents/software-architect.md`) to audit `docs/specs/vX.Y.Z-technical-spec.md` against `docs/specs/vX.Y.Z.md`, `docs/decisions.md`, and `docs/project-profile.md` and return numbered findings without editing files. Resolve all valid findings and re-run the quality gates until PASS (cap at 2 cold-review passes).
 4. **Push & Direct Handoff (No Approval Step Required):** Once both deterministic quality gates and the cold independent review pass with zero unresolved blocking findings, no separate technical-spec approval step is needed. Commit cleanly on `vX.Y.Z-spec`, push `git push origin vX.Y.Z-spec`, and post a concise PR comment (`gh pr comment`) summarizing the technical spec, gate/review results, and any delegated product decisions. Exit cleanly so `pipeline.py` hands off directly to the `Orchestrator`.
 
 ### Independent review and quality gates (interactive mode, owner-triggered)
 In interactive chat sessions, run only when explicitly instructed by the owner (gate PASS is not owner approval):
 - **Cold sub-agent review:** Spawn one read-only sub-agent with this profile to report numbered findings without editing files, committing, or pushing.
-- **Quality gates:**
+- **Quality gates & DAG/packet pre-flight:**
   ```bash
-  python quality-gates/run_gates.py requirements-architecture security-privacy --spec docs/specs/vX.Y.Z-technical-spec.md
+  python3 quality-gates/run_gates.py requirements-architecture security-privacy --spec docs/specs/vX.Y.Z-technical-spec.md
+  python3 tools/orchestrator/dispatch.py plan --spec docs/specs/vX.Y.Z-technical-spec.md --merged ""
   ```
-  Report the output verbatim. Fix mechanical/traceability gaps directly; never self-waive blocking gate findings.
+  Report the output verbatim, verify zero same-group and DAG-incomparable boundary overlaps (plus lossless `build_ticket_brief.py` slicing), and fix mechanical/traceability gaps directly; never self-waive blocking gate findings.
 
 ## When blocked & Communication
 

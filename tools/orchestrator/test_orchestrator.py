@@ -41,6 +41,15 @@ class TestCommonBoundaries(unittest.TestCase):
         self.assertTrue(orch_common.find_boundary_overlaps(["Content/Data/*.json"], ["Content/Data/WeatherConfig.json"]))
         self.assertFalse(orch_common.find_boundary_overlaps(["Content/Data/*.json"], ["Content/Data/*.csv"]))
         self.assertFalse(orch_common.find_boundary_overlaps(["Source/MurimCore/"], ["Staging/Terrain/"]))
+        # Disjoint filename-prefix globs and sibling directories must not false-overlap.
+        self.assertFalse(orch_common.find_boundary_overlaps(["Staging/City/Catalog*"], ["Staging/City/Rooms/"]))
+        self.assertFalse(orch_common.find_boundary_overlaps(["Content/Data/SJ_Buildings*.json"], ["Content/Data/SJ_Water*.json"]))
+        self.assertFalse(orch_common.find_boundary_overlaps(["Staging/Meshes/*_D.png"], ["Staging/Meshes/*_H.png"]))
+        self.assertFalse(orch_common.find_boundary_overlaps(["Staging/City/Cat"], ["Staging/City/Catalog*"]))
+        # True overlapping globs remain conservatively detected.
+        self.assertTrue(orch_common.find_boundary_overlaps(["Staging/City/Catalog*"], ["Staging/City/"]))
+        self.assertTrue(orch_common.find_boundary_overlaps(["Staging/City/Catalog*"], ["Staging/City/Catalog/sub.json"]))
+        self.assertTrue(orch_common.find_boundary_overlaps(["Staging/Meshes/*_D.png"], ["Staging/Meshes/Sub/"]))
 
     def test_role_route_defaults_match_pi_profiles(self) -> None:
         for role_key in ("designer", "technical-artist"):
@@ -106,7 +115,54 @@ class TestDispatchDagAndWait(unittest.TestCase):
         self.assertEqual(orch_dispatch.decide_lfs_mode("auto", "code-reviewer", "HEADLESS_FAST", ["Source/"]), "selective")
         self.assertEqual(orch_dispatch.decide_lfs_mode("auto", "art-reviewer", "READ_ONLY_REVIEW", []), "selective")
         self.assertEqual(orch_dispatch.decide_lfs_mode("auto", "implementer", "HEADLESS_FAST", ["Source/MurimCore/"]), "selective")
+        self.assertEqual(
+            orch_dispatch.decide_lfs_mode("auto", "implementer", "HEADLESS_FAST", ["Source/MurimCore/", "Content/Data/ShuangjinBounds.json"]),
+            "selective",
+        )
+        self.assertEqual(orch_dispatch.decide_lfs_mode("auto", "implementer", "HEADLESS_FAST", ["Content/Environment/Shuangjin/"]), "full")
         self.assertEqual(orch_dispatch.decide_lfs_mode("auto", "technical-artist", "ENGINE_BUILD_IMPORT", ["Content/Core/"]), "full")
+
+    def test_dag_incomparable_overlaps_detect_cross_group_conflicts(self) -> None:
+        t1 = btb.TicketSpec(
+            ticket_id="ARCH-001",
+            title="Seed",
+            owner="Implementer",
+            role_key="implementer",
+            scope_text="",
+            depends_on=[],
+            owns=["Content/Data/Shuangjin.json", "quality-gates/tests/test_gates.py"],
+            group="1",
+        )
+        t2 = btb.TicketSpec(
+            ticket_id="ARCH-002",
+            title="Designer",
+            owner="Designer",
+            role_key="designer",
+            scope_text="",
+            depends_on=[],
+            owns=["ArtSource/Concepts_2D/Shuangjin/"],
+            shared_edits=["quality-gates/tests/test_gates.py"],
+            group="2",
+        )
+        t3 = btb.TicketSpec(
+            ticket_id="ARCH-003",
+            title="Ordered consumer",
+            owner="Implementer",
+            role_key="implementer",
+            scope_text="",
+            depends_on=["ARCH-001"],
+            owns=["Source/MurimGame/Automation/"],
+            shared_edits=["quality-gates/tests/test_gates.py"],
+            group="3",
+        )
+        plan = orch_dispatch.compute_dag_plan([t1, t2, t3], set(), set(), {})
+        self.assertEqual(plan["spec_same_group_overlaps"], [])
+        pairs = [tuple(item["tickets"]) for item in plan["spec_dag_incomparable_overlaps"]]
+        # ARCH-001 & ARCH-002 (and ARCH-002 & ARCH-003) are cross-group & incomparable -> flagged;
+        # ARCH-001 & ARCH-003 are ordered via depends_on -> NOT flagged.
+        self.assertIn(("ARCH-001", "ARCH-002"), pairs)
+        self.assertIn(("ARCH-002", "ARCH-003"), pairs)
+        self.assertNotIn(("ARCH-001", "ARCH-003"), pairs)
 
     def test_wait_any_returns_on_first_exit_marker(self) -> None:
         with tempfile.TemporaryDirectory() as td:
@@ -376,6 +432,7 @@ class TestPipelineAndSpecModelOverrides(unittest.TestCase):
         )
         self.assertIn("DELEGATED PRODUCT / TRADEOFF AUTHORITY", prompt)
         self.assertIn("ARCHITECT-COLD-REVIEW", prompt)
+        self.assertIn("dispatch.py plan", prompt)
         self.assertIn("antigravity/gemini-4-neon", prompt)
         self.assertIn("#42", prompt)
 

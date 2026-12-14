@@ -137,6 +137,7 @@ def compute_dag_plan(
 ) -> dict[str, Any]:
     """Compute ready DAG frontier, conflict-free next wave, blocked tickets, and spec overlaps."""
     spec_overlaps = _find_same_group_overlaps(tickets)
+    dag_incomparable_overlaps = _find_dag_incomparable_overlaps(tickets)
     ready: list[dict[str, Any]] = []
     blocked: list[dict[str, Any]] = []
 
@@ -171,6 +172,7 @@ def compute_dag_plan(
         "active": sorted(active_ids),
         "active_hardware_busy": active_hw_busy,
         "spec_same_group_overlaps": spec_overlaps,
+        "spec_dag_incomparable_overlaps": dag_incomparable_overlaps,
         "ready": ready,
         "next_wave": next_wave,
         "blocked": blocked,
@@ -189,6 +191,48 @@ def _find_same_group_overlaps(tickets: Sequence[TicketSpec]) -> list[dict[str, A
                 hits = find_boundary_overlaps(left.owns + left.shared_edits, right.owns + right.shared_edits)
                 if hits:
                     issues.append({"group": group_name, "tickets": [left.ticket_id, right.ticket_id], "overlaps": hits})
+    return issues
+
+
+def _compute_transitive_ancestors(tickets: Sequence[TicketSpec]) -> dict[str, set[str]]:
+    by_id = {t.ticket_id: t for t in tickets}
+    memo: dict[str, set[str]] = {}
+
+    def _collect(tid: str, visiting: set[str]) -> set[str]:
+        if tid in memo:
+            return memo[tid]
+        anc: set[str] = set()
+        for dep in by_id[tid].depends_on:
+            if dep in by_id and dep not in visiting:
+                anc.add(dep)
+                anc.update(_collect(dep, visiting | {dep}))
+        memo[tid] = anc
+        return anc
+
+    for ticket in tickets:
+        _collect(ticket.ticket_id, {ticket.ticket_id})
+    return memo
+
+
+def _find_dag_incomparable_overlaps(tickets: Sequence[TicketSpec]) -> list[dict[str, Any]]:
+    """Detect boundary overlaps between any pair of tickets without a transitive Depends-on order."""
+    ancestors = _compute_transitive_ancestors(tickets)
+    issues: list[dict[str, Any]] = []
+    for idx, left in enumerate(tickets):
+        for right in tickets[idx + 1 :]:
+            if left.ticket_id in ancestors.get(right.ticket_id, set()):
+                continue
+            if right.ticket_id in ancestors.get(left.ticket_id, set()):
+                continue
+            hits = find_boundary_overlaps(left.owns + left.shared_edits, right.owns + right.shared_edits)
+            if hits:
+                issues.append(
+                    {
+                        "groups": [left.group, right.group],
+                        "tickets": [left.ticket_id, right.ticket_id],
+                        "overlaps": hits,
+                    }
+                )
     return issues
 
 
@@ -220,6 +264,16 @@ def _select_conflict_free_wave(ready: Sequence[dict[str, Any]], active_hw_busy: 
     return wave
 
 
+def _touches_binary_lfs_tree(pattern: str) -> bool:
+    """Return True for binary Content/Staging trees, excluding plain-text Content/Data/ configs."""
+    cleaned = pattern.strip().strip("`'\"").replace("\\", "/")
+    while cleaned.startswith("./"):
+        cleaned = cleaned[2:]
+    if cleaned == "Content/Data" or cleaned.startswith("Content/Data/"):
+        return False
+    return cleaned.startswith(("Content/", "Staging/"))
+
+
 def decide_lfs_mode(requested: str, role_key: str, profile_name: str, bounds: Sequence[str]) -> str:
     """Resolve auto LFS mode: selective for non-UE5/review/designer tickets, full for UE5/DCC."""
     if requested in ("full", "selective"):
@@ -228,7 +282,7 @@ def decide_lfs_mode(requested: str, role_key: str, profile_name: str, bounds: Se
         return "selective"
     if profile_name in ("ENGINE_BUILD_IMPORT", "PACKAGED_PLAYTEST", "DCC_TERRAIN"):
         return "full"
-    touches_content = any(p.startswith(("Content/", "Staging/")) for p in bounds)
+    touches_content = any(_touches_binary_lfs_tree(p) for p in bounds)
     return "full" if touches_content else "selective"
 
 
@@ -670,7 +724,7 @@ def cmd_plan(args: argparse.Namespace) -> int:
 
     plan = compute_dag_plan(tickets, merged_ids, active_ids, active_bounds, active_hw_busy=active_hw_busy)
     print(json.dumps(plan, indent=2))
-    return 1 if plan["spec_same_group_overlaps"] else 0
+    return 1 if (plan["spec_same_group_overlaps"] or plan["spec_dag_incomparable_overlaps"]) else 0
 
 
 def cmd_launch(args: argparse.Namespace) -> int:

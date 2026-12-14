@@ -644,17 +644,26 @@ def matches_boundary(rel_path: str, patterns: Sequence[str]) -> bool:
     return any(matches_single_pattern(rel_path, pat) for pat in expand_boundary_patterns(patterns))
 
 
-def _static_prefix(pattern: str) -> str:
-    """Extract the longest non-glob path prefix before wildcard characters."""
+def _literal_prefix_before_glob(pattern: str) -> str:
+    """Return exact literal text before the first wildcard, or a dir prefix for non-globs."""
     cut = len(pattern)
     for ch in ("*", "?", "["):
         idx = pattern.find(ch)
         if idx != -1 and idx < cut:
             cut = idx
-    prefix = pattern[:cut].rstrip("/")
-    if "/" in prefix and cut < len(pattern) and pattern[cut - 1] != "/":
-        prefix = prefix.rsplit("/", 1)[0]
-    return prefix
+    if cut < len(pattern):
+        return pattern[:cut]
+    return pattern.rstrip("/") + "/"
+
+
+def _literal_suffix_after_glob(pattern: str) -> str:
+    """Return exact literal text after the last wildcard when the pattern constrains endings."""
+    if not _pattern_has_glob(pattern) or pattern.endswith(("/", "/**", "/*")):
+        return ""
+    last_wild = max(pattern.rfind("*"), pattern.rfind("?"), pattern.rfind("]"))
+    if last_wild == -1 or last_wild + 1 >= len(pattern):
+        return ""
+    return pattern[last_wild + 1 :]
 
 
 def patterns_overlap(pat_a: str, pat_b: str) -> bool:
@@ -668,19 +677,20 @@ def patterns_overlap(pat_a: str, pat_b: str) -> bool:
     if matches_single_pattern(a.rstrip("/"), b) or matches_single_pattern(b.rstrip("/"), a):
         return True
     if _pattern_has_glob(a) or _pattern_has_glob(b):
-        pref_a = _static_prefix(a)
-        pref_b = _static_prefix(b)
-        if not pref_a or not pref_b:
-            return True
-        if pref_a == pref_b:
-            # Disjoint extensions in the same directory (e.g. *.json vs *.png) do not overlap.
+        lit_a = _literal_prefix_before_glob(a)
+        lit_b = _literal_prefix_before_glob(b)
+        if lit_a and lit_b and not (lit_a.startswith(lit_b) or lit_b.startswith(lit_a)):
+            return False
+        suf_a = _literal_suffix_after_glob(a)
+        suf_b = _literal_suffix_after_glob(b)
+        if suf_a and suf_b and not (suf_a.endswith(suf_b) or suf_b.endswith(suf_a)):
+            return False
+        if not a.endswith("/") and not b.endswith("/"):
             ext_a = Path(a).suffix.lower() if not _pattern_has_glob(Path(a).suffix) else ""
             ext_b = Path(b).suffix.lower() if not _pattern_has_glob(Path(b).suffix) else ""
             if ext_a and ext_b and ext_a != ext_b:
                 return False
-            return True
-        if pref_a.startswith(pref_b + "/") or pref_b.startswith(pref_a + "/"):
-            return True
+        return True
     return False
 
 
