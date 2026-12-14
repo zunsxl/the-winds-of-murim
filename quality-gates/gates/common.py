@@ -822,7 +822,11 @@ def iter_repo_files(repo: Path, paths: Optional[Sequence[str]] = None, exts: Opt
                 found.append(root)
         elif root.is_dir():
             for dirpath, dirnames, filenames in os.walk(root):
-                dirnames[:] = sorted(d for d in dirnames if d not in ignore_dirs)
+                cur_name = Path(dirpath).name
+                dirnames[:] = sorted(
+                    d for d in dirnames
+                    if d not in ignore_dirs and not (cur_name == ".pi" and d == "npm")
+                )
                 for fn in sorted(filenames):
                     fp = Path(dirpath) / fn
                     if exts is None or fp.suffix.lower() in exts:
