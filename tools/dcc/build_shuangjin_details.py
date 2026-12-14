@@ -9,7 +9,7 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import shuangjin_common as sj
 
-PREVIEW = sj.ROOT / 'Saved/Previews/ARCH-005'
+PREVIEW = sj.ROOT / 'Saved/Previews/REM1-TA-INTERIORS-ROOMS'
 WOOD = -1
 # Negative materials below -1 select the inherited TextilesCeramics sheet.
 LINEN, BLUE, JADE, CLAY, BRASS, IRON = range(-2, -8, -1)
@@ -227,6 +227,32 @@ def ceramic(m, kind, style):
         vessel(m,kind,style)
 
 
+def open_register(m, style, paper, seal):
+    """Sewn gutter, curled page blocks, interrupted columns or a river chart."""
+    w,d,h = m.size
+    m.block((0,0,0),(w,d,.16),24,.11)
+    for sign in (-1,1):
+        # Keep the writing on the flat part of the leaf between spine and curl.
+        x = sign*w*.24
+        m.block((x,0,.16),(w*.46,d-.6,.51),paper,.18)
+        for i in range(4):
+            m.block((sign*(w*.47+.18*i),0,.16+i*.12),(.32,d-.9,.33),paper,.06)
+        m.cord([(sign*.32,-11,.25),(sign*.32,11,.25)],.22,28)
+        if style==4:
+            for i in range(3):
+                m.cord([(x-6+j,i*3-3+2*sin(j*.48+sign),.73) for j in range(13)],.086,24)
+        else:
+            for i in range(5+style):
+                u = x+sign*(5.4-1.32*i)
+                for j in range(3+(i*3+style)%5):
+                    y = 8-j*1.7
+                    r = .32+.115*cos(j+i)
+                    m.loft([[(u-.16,y-r,z),(u+.16,y-r,z),(u+.16,y+r,z),(u-.16,y+r,z)]
+                            for z in (.67,.75)],24)
+    m.block((11,-7,.67),(4.7,4.7,.1),seal,.04)
+    m.cord([(0,-11,.51),(0,8,.51)],.28,20)
+
+
 def document(m, kind, style):
     w,d,h = m.size
     # Lettering stock is a printed label, not a tiled field. Select a clean
@@ -241,6 +267,8 @@ def document(m, kind, style):
             x = (i-style%3/2)*6
             m.cord([(x-1,0,4),(x+1,0,4)],4,24 if style<3 else 28,24)
         m.block((0,-3,7.7),(6,6,.12),label)
+    elif kind==2 and style!=5:
+        open_register(m,style,paper,label)
     elif kind==2:
         for i in range(style+1):
             m.block((i*.55,i*.3,i*.09),(w-2,d-1,.09),paper)
@@ -391,7 +419,17 @@ def wear(m, kind, style):
     w,d,h = m.size
     tile = ((0,1,2,3),(4,5,6,7),(8,9,10,11),(2,6,4,1),
             (3,0,7,11),(5,8,2,9),(1,3,6,4),(7,5,11,0))[style][kind]
-    if tile==0:
+    if (style,kind) in ((1,0),(3,2)):
+        # Tower turning mats & ribbed anti-slip nosings, never a collision step.
+        # Use the tread cell on the walked center, with a bound perimeter.
+        n = 5 if kind==0 else 3
+        m.block((0,0,0),(w,d,h*.55),4,.09)
+        for i in range(n):
+            y = (i-(n-1)*.5)*(d-2)/n
+            m.block((0,y,h*.55),(w-2,(d-2)/n-.32,h*.45),tile,.09)
+        for s in (-1,1):
+            m.block((s*(w/2-.45),0,h*.55),(.86,d,h*.45),5,.08)
+    elif tile==0:
         for i in range(1+style%3):
             m.hoop((i*11,cos(i)*4,h/2),(8+i,8+i),.33,0)
         for i in range(kind+1):
@@ -566,7 +604,8 @@ def build_family(art, builder):
     if extras:
         raise ValueError(f'Unexpected staging files: {sorted(extras)}')
     if '--sheets' in sys.argv:
-        sheets(rows,builder)
+        selected = [r for r in rows if r['id'] in sys.argv]
+        sheets(selected or rows,builder)
     else:
         export(rows,builder)
 
