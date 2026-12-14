@@ -167,16 +167,18 @@ class Exclusions:
             for j in range(math.floor(b/CELL), math.floor(d/CELL)+1):
                 yield i,j
 
-    def add(self, points, pad=0):
+    def add(self, points, pad=0, sightline=False):
         x,y = zip(*(p[:2] for p in points))
         box = min(x)-pad,min(y)-pad,max(x)+pad,max(y)+pad
         for cell in self.cells_for(*box):
-            self.cells[cell].append(box)
+            self.cells[cell].append((*box,sightline))
 
-    def occupied(self, x, y, radius):
-        for cell in self.cells_for(x-radius,y-radius,x+radius,y+radius):
-            for a,b,c,d in self.cells[cell]:
-                if a-radius <= x <= c+radius and b-radius <= y <= d+radius:
+    def occupied(self, x, y, radius, sight_pad=0):
+        reach = radius + sight_pad
+        for cell in self.cells_for(x-reach,y-reach,x+reach,y+reach):
+            for a,b,c,d,sightline in self.cells[cell]:
+                margin = reach if sightline else radius
+                if a-margin <= x <= c+margin and b-margin <= y <= d+margin:
                     return True
         return False
 
@@ -187,7 +189,8 @@ def reservations(layout, rows, catalog):
         if r['kind'] == 'planting_edge':
             continue
         for a,b in zip(r['pointsCm'],r['pointsCm'][1:]):
-            exclude.add((a,b), r['widthCm']/2 + 28)
+            exclude.add((a,b), r['widthCm']/2 + 28, sightline=r['kind'] in
+                        ('street','lane','alley','stair','promenade','gallery','bridge','landing'))
     for r in layout['Cover']:
         exclude.add((r['boxCm'][:2],r['boxCm'][3:5]), 28)
     for door in layout['Doors']:
@@ -196,7 +199,7 @@ def reservations(layout, rows, catalog):
     for r in layout['Berths']:
         exclude.add((r['centerCm'],r['shoreACm'],r['shoreBCm']), 70)
     for scene in sj.read_table(STAGE/'Scenes/Scenes.json'):
-        exclude.add((scene['viewCm'],scene['targetCm']), 100)
+        exclude.add((scene['viewCm'],scene['targetCm']), 100, sightline=True)
     for item in rows.values():
         stock = catalog[item['variant']]
         if stock['category'] == 'Street':
@@ -210,11 +213,33 @@ def reservations(layout, rows, catalog):
     return exclude
 
 
+def paving_mask():
+    """One landscape vertex of clearance around each of the five hard finishes."""
+    import numpy as np
+    from PIL import Image
+    from scipy.ndimage import maximum_filter
+    paved = np.zeros((1009,1009), dtype=bool)
+    for layer in LAYERS[:-1]:
+        with Image.open(TERRAIN/f'T_Shuangjin_Mask_{layer}.png') as mask:
+            require(mask.mode=='L' and mask.size==paved.shape, 'Invalid paving mask: '+layer)
+            paved |= np.asarray(mask)>96
+    return maximum_filter(paved, size=3)
+
+
 def planting(layout, rows, catalog, height):
     exclude = reservations(layout, rows, catalog)
     strips = [r['pointsCm'] for r in layout['Links'] if r['kind']=='planting_edge']
-    # Seat the 36 cm rush skirt in real shallows.
     import numpy as np
+    from scipy.ndimage import distance_transform_edt
+    paved = paving_mask()
+    # Both canal strips are hardscape throughout. Search the remaining estuary
+    # banks instead of forcing a willow into paving to keep its branch alive.
+    shore = distance_transform_edt(height>32768)
+    ys,xs = np.nonzero(~paved & (shore>0) & (shore<=22))
+    banks = [((int(i)-504)*100,(int(j)-504)*100) for i,j in zip(xs,ys)
+             if 250<i<738 and 225<j<783]
+    require(banks, 'No unpaved banks for willows')
+    # Seat the 36 cm rush skirt in real shallows.
     ys,xs = np.nonzero((height > 32768-75) & (height < 32768-10))
     shallows = [((int(i)-504)*100,(int(j)-504)*100) for i,j in zip(xs,ys)
                 if 250<i<738 and 225<j<783 and not exclude.occupied((int(i)-504)*100,(int(j)-504)*100,60)]
@@ -222,7 +247,13 @@ def planting(layout, rows, catalog, height):
     for key,(limit,metres,_) in sorted(PLANTS.items(),key=lambda pair:-pair[1][1]):
         rng = random.Random(f'{SEED}/{key}')
         water = key.startswith('Aquatic')
-        tall = key.startswith(('Tree','Bamboo','Rock'))
+        canopy = key.startswith(('Tree','Bamboo'))
+        tall = canopy or key.startswith('Rock')
+        # Reeds use the narrow low bank, not an upland planting bed. The
+        # district splats extend underwater; still exclude every paved mesh.
+        reed = key=='Groundcover_Reed_01'
+        # Loose ground stones and logs also break through the D4 paving.
+        needs_bed = canopy or (not reed and key.startswith(('Groundcover','Debris')))
         radius = metres * 100
         count = 0
         for attempt in range(limit*80):
@@ -237,7 +268,7 @@ def planting(layout, rows, catalog, height):
                 x = rng.randint(-17800,3400)
                 y = rng.choice((-6400,7200)) + rng.choice((-1,1))*rng.randint(380,990)
             elif 'Willow' in key:
-                y = rng.choice((-6400,7200)) + rng.choice((-1,1))*rng.randint(850,2200)
+                x,y = rng.choice(banks)
             elif key.startswith(('Tree_Pine','Rock')):
                 y = rng.randint(16100,27500)
             elif attempt%3 == 0:
@@ -247,7 +278,9 @@ def planting(layout, rows, catalog, height):
                 x = rng.randint(8550,23100)
             if not (-25500+radius < x < 23500-radius and abs(y)<28000-radius):
                 continue
-            if exclude.occupied(x,y,radius) or woody.occupied(x,y,radius*.55):
+            if needs_bed and paved[504+round(y/100),504+round(x/100)]:
+                continue
+            if exclude.occupied(x,y,radius,120 if canopy else 0) or woody.occupied(x,y,radius*.55):
                 continue
             z = grade(height,x,y)
             if 'Rush' in key:
@@ -257,7 +290,7 @@ def planting(layout, rows, catalog, height):
                     continue
                 z = 2.5
             else:
-                if z < 4 or ('Reed' in key and z>300):
+                if z < 4 or (reed and (z>300 or shore[504+round(y/100),504+round(x/100)]>5)):
                     continue
                 if max(abs(grade(height,x+u,y+v)-z) for u,v in ((30,0),(-30,0),(0,30),(0,-30))) > (12 if tall else 5):
                     continue
@@ -271,15 +304,22 @@ def planting(layout, rows, catalog, height):
 
 def plan_signature(folder, rows, catalog):
     maps = {p:file_hash(TERRAIN/p) for p in [HEIGHT, *(f'T_Shuangjin_Mask_{k}.png' for k in LAYERS)]}
-    maps.update({k:file_hash(ROOT/r['mesh']) for k,r in catalog.items() if r['category']=='Street'})
+    maps.update({k:file_hash(batch.import_source(r['mesh'])) for k,r in catalog.items() if r['category']=='Street'})
     return dict(schemaVersion=1, revision=sj.REVISION, inputs=digest([rows,catalog,maps]),
                 scenes=file_hash(STAGE/'Scenes/Scenes.json'),
                 height=maps[HEIGHT], sites=file_hash(folder/'Sites.json'),
                 placement=file_hash(folder/'Instances.json'))
 
 
+def imported_catalog():
+    # Replay ARCH-008 with its authenticated refitted bollards and authored
+    # socket order, not the pre-refit, JSON-key-sorted stock catalogue.
+    _, meshes = batch.manifest()
+    return {name:row for name,(_,_,row) in meshes.items()}
+
+
 def plan_sites(saved):
-    layout,catalog = sj.load_layout(),sj.load_catalog()
+    layout,catalog = sj.load_layout(),imported_catalog()
     rows = placements(layout,catalog)
     folder = saved/'SJ021'
     folder.mkdir(exist_ok=True, parents=True)
@@ -306,7 +346,7 @@ def plan_sites(saved):
 
 def read_plan(saved):
     folder = saved/'SJ021'
-    layout,catalog = sj.load_layout(),sj.load_catalog()
+    layout,catalog = sj.load_layout(),imported_catalog()
     rows = placements(layout,catalog)
     signature = sj.read_json(folder/'Plan.json')
     require(signature == plan_signature(folder,rows,catalog), 'Stale city plan or terrain; rerun --plan')
@@ -475,8 +515,17 @@ def dress(rows,catalog,meshes,components):
         comp = components.pop((owner,label))
         comp.set_static_mesh(meshes[name])
         comp.set_collision_profile_name('NoCollision' if collision=='none' else 'BlockAll')
-        if catalog[name]['counted']:
-            comp.set_cull_distances(*((3200,4800) if catalog[name]['artId']=='ART-030' else (10500,12000)))
+        stock = catalog[name]
+        if stock['counted']:
+            detail = stock['artId']=='ART-030'
+            if detail or stock['category'] in ('InteriorLamp','HearthEmbers') or (dry and max(stock['spanCm'])<140):
+                comp.set_cast_shadow(False)
+            if detail:
+                comp.set_cull_distances(2200,3000)
+            elif dry and stock['artId']=='ART-026':
+                comp.set_cull_distances(4000,5200)
+            else:
+                comp.set_cull_distances(10500,12000)
         cpd(comp,dry,owner+label)
         comp.set_num_custom_data_floats(3)
         transforms = [ue.Transform(location=ue.Vector(*r['locationCm']),rotation=ue.Rotator(yaw=r['yawDeg'])) for r in items]
@@ -708,7 +757,7 @@ def calibrate(snapshot):
     post, = [a for a in snapshot if isinstance(a,ue.PostProcessVolume)]
     post.modify()
     settings = post.get_editor_property('settings')
-    for k, v in dict(auto_exposure_min_brightness=-5., auto_exposure_max_brightness=3.1, auto_exposure_bias=.12,
+    for k, v in dict(auto_exposure_min_brightness=-.85, auto_exposure_max_brightness=3.1, auto_exposure_bias=.12,
                      auto_exposure_speed_up=20., auto_exposure_speed_down=20., color_grading_intensity=0.,
                      lumen_skylight_leaking=0.,local_exposure_shadow_contrast_scale=.31,
                      color_gamma_shadows=ue.Vector4(1.,1.,1.,1.15),
@@ -724,7 +773,7 @@ def effect(name, tag, pos, label=''):
     a = spawn(ue.NiagaraActor, 'NS_' + name + label, pos, folder='VFX', tags=[tag], permanent=True)
     nc = a.niagara_component
     nc.set_asset(load('/Game/VFX/NS_' + name))
-    props(nc, auto_activate=False, bounds_scale=8.)
+    props(nc, auto_activate=False, bounds_scale=2. if name in ('HearthFlame','BeaconFlame') else 8.)
 
 
 def weather():
@@ -774,7 +823,7 @@ def local_sources(layout, rows, catalog):
             actor = spawn(ue.NiagaraActor,f'{kind}_{key}_{index}',pos,folder='VFX/Sources',tags=[key,'SJ_'+kind])
             comp = actor.niagara_component
             # The runtime phase/condition cache controls activation.
-            props(comp,auto_activate=False)
+            props(comp,auto_activate=False,bounds_scale=2.)
             comp.set_asset(load(materials.MOTION+'NS_SJ_'+kind))
             comp.set_variable_vec3('User.SourceCenter',ue.Vector(*pos))
             comp.set_variable_vec3('User.SourceExtent',ue.Vector(*extent))
@@ -783,40 +832,74 @@ def local_sources(layout, rows, catalog):
     require({kind for _,kind in emitted}==set(materials.LOCAL),'Missing local source system')
 
 
-def light(key,pos,power,radius,*,shadow=False,low=False):
+# SJ021 frontage schedule: power, radius, hanging shop bays, outdoor work scenes.
+# Resolve owners to placed fixtures (including the ten D4 dining frontages),
+# never to lot centroids. Most wharf lanterns are on the western freight row.
+STREET_POOLS = {
+    1: (22.,560.,(1,5,9,13,17,21,25,29,30,31),()),
+    2: (25.,560.,(),(1,2,3,5,6,7,9,11,13,14,15,16)),
+    3: (18.,520.,(1,),(1,2,4,5,7,8)),
+    4: (44.,680.,(1,5,6,9,10,13,17,18,21,23,25,26,29,33),(1,2,3,4,5,6,7,8,9,11)),
+    5: (10.,440.,(3,39),(1,9,15)),
+    6: (16.,500.,(3,),(1,3,5,7)),
+}
+SHADOW_BAYS = {'BLD_D1_029','SCN_D2_01','SCN_D3_01','BLD_D4_001','BLD_D4_033','SCN_D4_05','SCN_D6_07'}
+# Ground-floor kitchens, dining rooms and workshops. Every live fire also
+# receives a fitted room pool; other ember fixtures retain their emissive mesh.
+HEARTH_BAYS = {1:(5,31),2:(6,38),3:(11,21),4:(25,26),5:(7,55),6:(3,14)}
+FEATURED_ROOMS = {'BLD_D1_017_Sp_01','BLD_D2_050_Sp_01','BLD_D3_001_Sp_01',
+                  'BLD_D4_027_Sp_01','BLD_D4_023_Sp_02','BLD_D4_024_Sp_02',
+                  'BLD_D4_028_Sp_02','BLD_D5_001_Sp_01'}
+
+
+def street_bays():
+    bays = {}
+    for d,(power,radius,shops,scenes) in STREET_POOLS.items():
+        bays.update({f'BLD_D{d}_{i:03}':(power,radius) for i in shops})
+        bays.update({f'SCN_D{d}_{i:02}':(power,radius) for i in scenes})
+    return bays
+
+
+def light(key,pos,power,radius,*,shadow=False,low=False,room=False):
     tag = 'MurimLowTierInteriorFill' if low else 'MurimUrbanLight'
     actor = spawn(ue.PointLight,key,pos,folder='Lighting',tags=[tag,key])
     comp = actor.light_component
     comp.set_mobility(ue.ComponentMobility.MOVABLE)
     comp.set_cast_shadows(shadow)
     comp.set_intensity(power)
-    comp.set_light_color(ue.LinearColor(1.,.79 if low else .62,.58 if low else .32,1.))
-    props(comp,attenuation_radius=radius,source_radius=12.,max_draw_distance=6000.,
-          indirect_lighting_intensity=1.55,max_distance_fade_range=1500.,volumetric_scattering_intensity=.16)
+    comp.set_light_color(ue.LinearColor(1.,.79 if low else .64,.58 if low else .30,1.))
+    distance,fade = (2400.,600.) if low else (2600.,600.) if room else (4200.,1000.)
+    props(comp,attenuation_radius=radius,source_radius=12.,max_draw_distance=distance,
+          indirect_lighting_intensity=1.45,max_distance_fade_range=fade,volumetric_scattering_intensity=.16)
     comp.set_visibility(False)
 
 
 def lighting(layout,rows,catalog):
-    entries = Counter()
+    bays = street_bays()
+    hearths = {f'BLD_D{d}_{i:03}' for d,indices in HEARTH_BAYS.items() for i in indices}
+    lots = {r['id']:r for r in layout['Lots']}
+    featured = set(FEATURED_ROOMS)
     watts = {1:20.,2:23.,3:17.,4:32.,5:12.,6:18.}
     for row in rows.values():
         stock = catalog[row['variant']]
         if stock['artId']!='ART-028':
             continue
         kind,key = stock['category'],row['id']
-        district = layout['DistrictById'][row['ownerId']]
+        owner = row['ownerId']
         x,y,z = row['locationCm']
-        if kind in ('HearthEmbers','SignalBeacon'):
-            flame = 'BeaconFlame' if kind=='SignalBeacon' else 'HearthFlame'
-            pos = (x,y,z+stock['spanCm'][2]*(.55 if kind=='SignalBeacon' else .9))
-            effect(flame,'Murim'+flame+'Vfx',pos,key)
-            if kind=='SignalBeacon':
-                light('Fire_'+key,pos,45.,850.,shadow=True)
-        if kind=='StreetLantern' and entries[district]==0 and district in (1,2,4):
-            light('Entry_'+key,(x,y,z-50),watts[district],620.,shadow=True)
-            entries[district] += 1
+        if kind=='StreetLantern' and owner in bays:
+            light('Entry_'+key,(x,y,z-45),*bays.pop(owner),shadow=owner in SHADOW_BAYS)
+        elif kind=='SignalBeacon':
+            tower = owner=='LM_HarborShrine'
+            pos = (x,y,z+stock['spanCm'][2]*.55)
+            effect('BeaconFlame','MurimBeaconFlameVfx',pos,key)
+            light('Fire_'+key,pos,55. if tower else 22.,950. if tower else 560.,shadow=tower)
+        elif kind=='HearthEmbers' and (owner in hearths or lots[owner]['kind']=='Landmark'):
+            hearths.discard(owner)
+            featured.add(row['spaceId'])
+            effect('HearthFlame','MurimHearthFlameVfx',(x,y,z+stock['spanCm'][2]*.9),key)
+    require(not bays and not hearths, f'Missing street/hearth fixtures: {bays}, {hearths}')
     # Local fills stay within the clear room box. No unshadowed light through a wall.
-    lots = {r['id']:r for r in layout['Lots']}
     fills = Counter()
     for room in layout['Spaces']:
         lot = lots[room['buildingId']]
@@ -825,13 +908,15 @@ def lighting(layout,rows,catalog):
             continue
         a,b,c,x,y,z = room['clearBoxCm']
         center = sj.transform_cm(((a+x)/2,(b+y)/2,(c+z)/2),lot['centerCm'],lot['yawDeg'])
-        radius = min(x-a,y-b,z-c)/2-2
-        if lot['kind']=='Landmark' or room['floor']==0 or d==4:
+        radius = min(x-a,y-b,z-c)/2-4
+        if lot['kind']=='Landmark' or room['id'] in featured:
+            featured.discard(room['id'])
             scale = .7+.3*variation(room['id'])[0]
-            light('Room_'+room['id'],center,watts[d]*scale,radius)
+            light('Room_'+room['id'],center,watts[d]*scale,radius,room=True)
         if fills[d]<4:
             light('Bounce_'+room['id'],center,18.,radius,low=True)
             fills[d] += 1
+    require(not featured, f'Missing rooms: {featured}')
     for link in layout['Links']:
         if link['kind']=='canal':
             x,y,z = link['pointsCm'][1]
@@ -1104,6 +1189,12 @@ def verify_saved(lock=False):
     count = sum(a.light_component.get_editor_property('cast_shadows') for a in lights)
     fills = sum('MurimLowTierInteriorFill' in a.tags for a in snapshot)
     require(0<count<=8 and 0<fills<=24,f'Urban shadow/fill count {count}/{fills}')
+    pools = Counter(str(a.tags[1]).split('_')[0] for a in lights)
+    flames = Counter(a.niagara_component.get_asset().get_name() for a in snapshot if isinstance(a,ue.NiagaraActor))
+    require(pools['Entry']==len(street_bays()) and pools['Fire']==flames['NS_BeaconFlame']==5
+            and 40<=pools['Room']<=55 and 10<=flames['NS_HearthFlame']<=14, 'Incomplete lighting schedule')
+    ue.log(f"[SJ9] Street/room/beacon pools {pools['Entry']}/{pools['Room']}/{pools['Fire']}; "
+           f"shadows/fills {count}/{fills}; live hearths {flames['NS_HearthFlame']}")
     volume, = [a for a in snapshot if isinstance(a,ue.PCGVolume)]
     # Compare directly, not via unstable .05 rounding ties.
     expected = sorted(('SM_'+key,x,y,z) for key,points in sites.items() for x,y,z,_ in points)
@@ -1154,7 +1245,10 @@ def preview_frames(out):
     signature = verify_saved()
     sky, = [a.light_component for a in actors() if isinstance(a,ue.SkyLight)]
     sun, = [a for a in actors() if shared.TAG_SUN_LIGHT in a.tags]
+    moon, = [a for a in actors() if shared.TAG_MOON_LIGHT in a.tags]
+    fog, = [a.component for a in actors() if shared.TAG_HEIGHT_FOG in a.tags]
     lights = [a.light_component for a in actors() if 'MurimUrbanLight' in a.tags]
+    flames = [a.niagara_component for a in actors() if 'MurimHearthFlameVfx' in a.tags or 'MurimBeaconFlameVfx' in a.tags]
     gbuffer = graph._build_gbuffer_pp_materials()
     grid = batch.make_grid()
     subsystem = ue.get_editor_subsystem(ue.EditorActorSubsystem)
@@ -1172,8 +1266,23 @@ def preview_frames(out):
     hashes = {}
     for phase in PHASES:
         night,rain,snow = (float(phase==p) for p in ('Night','Rain','Snow'))
-        sun.set_actor_rotation(ue.Rotator(pitch=-37.,yaw=-29.),False)
-        sun.light_component.set_intensity(.15 if night else 5. if rain or snow else 9.4)
+        # Drive both the sky dome MPC and the emitters: leaving the sun above
+        # the horizon feeds a daytime capture back into the night skylight.
+        sun.set_actor_rotation(ue.Rotator(pitch=30. if night else -37.,yaw=-29.),False)
+        moon.set_actor_rotation(ue.Rotator(pitch=-30. if night else 37.,yaw=151.),False)
+        sun.light_component.set_intensity(0. if night else 5. if rain or snow else 9.4)
+        moon.light_component.set_intensity(.56*night)
+        moon.light_component.set_light_color(ue.LinearColor(.76,.85,1.,1.))
+        sky.set_intensity(.14 if night else .92)
+        sky.set_light_color(ue.LinearColor(*((.34,.44,.66,1.) if night else (1.,1.,1.,1.))))
+        if night:
+            props(fog,fog_density=.0028,start_distance=18000.,fog_max_opacity=.36,
+                  fog_inscattering_luminance=ue.LinearColor(.085,.092,.110,1.))
+        props(settings,override_auto_exposure_min_brightness=True,auto_exposure_min_brightness=-.40 if night else -.65,
+              override_auto_exposure_max_brightness=True,auto_exposure_max_brightness=3.1 if night else 2.15,
+              override_indirect_lighting_intensity=True,indirect_lighting_intensity=.90 if night else 2.20,
+              override_film_toe=True,film_toe=.39 if night else .24)
+        props(cap,post_process_settings=settings)
         for light_component in lights:
             light_component.set_visibility(bool(night))
         season = int(rain+2*night+3*snow)
@@ -1183,10 +1292,18 @@ def preview_frames(out):
                              RainIntensity=rain,Wetness=rain,PuddleFill=rain,SnowIntensity=snow,
                              SnowCover=snow,FrostLevel=snow,SpringBlossomWeight=float(season==0)),
                              {'SunDirection':(*(-sun.get_actor_forward_vector()).to_tuple(),0.),
+                              'MoonDirection':(*(-moon.get_actor_forward_vector()).to_tuple(),0.),
                               'SeasonalFoliageTint':tint})
         # Not part of the legacy valley helper's scalar list.
         library = getattr(ue,'MaterialLibrary',getattr(ue,'KismetMaterialLibrary',None))
         library.set_scalar_parameter_value(world,mpc,'UrbanLightWeight',night)
+        # Editor worlds have no gameplay subsystem to activate the placed fires.
+        if night:
+            for comp in flames:
+                comp.set_variable_float('User.UrbanLightWeight',night)
+                comp.set_variable_float('User.SpawnRateScale',1.)
+                comp.set_variable_float('User.SimulationSpeed',1.)
+                comp.activate(True)
         sky.recapture_sky()
         for key,origin,target in views():
             loc = ue.Vector(*origin)
