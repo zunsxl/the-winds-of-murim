@@ -202,8 +202,35 @@ class Plan:
             self.add(self.layout['DistrictById'][key], key, owner, 'SM_Door_'+door['variant']+'_01',
                      mount, yaw, layer='Door', connectors=(door['from'], door['to']), hingeSign=door['hingeSign'])
 
+    def floor_fixture(self, space, variant, door, furnishings):
+        """Keep the front side bay clear of the ARCH-005 swing + camera envelope."""
+        from build_shuangjin_interiors import envelope, overlaps
+        lot = self.lots[space['buildingId']]
+        sill = sj.local_cm(door['locationCm'], lot['centerCm'], lot['yawDeg'])
+        x, y, z = sj.local_cm(sill, space['anchorCm'], space['yawDeg'])
+        if angle(door['yawDeg'] - lot['yawDeg'] - space['yawDeg']) % 180:
+            raise ValueError(f"{door['doorId']}: expected front-facing aperture")
+        rule = self.layout['DoorsIndex']['variants'][door['variant']]
+        half, slide = rule['clearWidthCm']/2, rule['slideDistanceCm']
+        reach = half*2 if door['variant'] == 'SingleHinged' else half
+        w = half + slide + 7 if slide else half + reach*.27 + 46
+        d = 52 if slide else reach + 46
+        swing = (x-w, y-d, z, x+w, y+d, z+320)
+        width, depth, _ = self.catalog[variant]['spanCm']
+        left = -238
+        if -220-depth/2 < y+d and -220+depth/2 > y-d:
+            left = min(left, math.floor(x-w-width/2-1))
+        offset = (left, -220, 0)
+        box = envelope(dict(variant=variant, offsetCm=offset, yawDeg=0), self.catalog)
+        room = [v-space['anchorCm'][i%3] for i,v in enumerate(space['clearBoxCm'])]
+        if (any(box[i]<room[i] or box[i+3]>room[i+3] for i in range(3)) or box[3]>-100
+                or overlaps(box, swing) or any(overlaps(box, envelope(obj, self.catalog)) for obj in furnishings)):
+            raise ValueError(f"{space['id']}: no clear fixture bay for {variant}")
+        return offset
+
     def dressing(self):
         from build_shuangjin_interiors import furnished_rooms
+        doors = {door['buildingId']: door for door in self.layout['Doors'] if door['doorId'].endswith('_01')}
         lights = {'InteriorLamp': 0, 'HearthEmbers': 0}
         for space in self.layout['Spaces']:
             key, owner = space['id'], space['buildingId']
@@ -212,7 +239,8 @@ class Plan:
             yaw = angle(lot['yawDeg'] + space['yawDeg'])
             dry = space['layout'] != 'LM_BeaconDeck'
             d = self.layout['DistrictById'][key]
-            for item in furnished_rooms(space):
+            furnishings = furnished_rooms(space)
+            for item in furnishings:
                 support = item['supportId']
                 if support != 'Ground':
                     support = key+'_'+support
@@ -230,7 +258,8 @@ class Plan:
                 family = 'HearthEmbers' if hearth else 'InteriorLamp'
                 variant = f'SM_Light_{family}_{1+lights[family]%4:02}'
                 lights[family] += 1
-                light = self.add(d, key+'_Light', owner, variant, center, yaw, (-238, -220, 0), layer='Fixture',
+                offset = self.floor_fixture(space, variant, doors[owner], furnishings)
+                light = self.add(d, key+'_Light', owner, variant, center, yaw, offset, layer='Fixture',
                                  space=key, dry=True, connectors=(space['detailId'],))
                 if space['purpose'] == 'Kitchen':
                     light['motionIds'].append('M11')
@@ -276,13 +305,24 @@ def resolve_plan():
 
 
 def owned(package):
-    name = package.rsplit('/', 1)[-1]
+    if not package.startswith('/Game/') or any(not part.isidentifier() for part in package[6:].split('/')):
+        return False
+    folder, name = package.rsplit('/', 1)
     if package.startswith(CITY):
-        return not any(k in name for k in PROTECTED)
-    if package.startswith('/Game/VFX/'):
+        return not any(k in name for k in PROTECTED) and not package.startswith(CITY+'Vista/')
+    if folder == '/Game/VFX':
         return name.startswith('NS_') or name == 'M_VFX_ShuangjinFlame'
-    return package.startswith('/Game/Core/') and (name in (DRY, 'MPC_SJMotion') or
-                                                  name in {'M_Murim'+k for k in MASTERS})
+    return folder == '/Game/Core' and (name in (DRY, 'MPC_SJMotion') or name in {'M_Murim'+k for k in MASTERS})
+
+
+def begin_editor_step():
+    # A failed import/reopen must not leave the previous run eligible for stitching.
+    for marker in ('complete', 'tiles-ready'):
+        (AUDIT/'RHI'/marker).unlink(missing_ok=True)
+    world = ue.get_editor_subsystem(ue.UnrealEditorSubsystem).get_editor_world()
+    if not world or world.get_path_name().split('.')[0] != '/Engine/Maps/Templates/Template_Default':
+        raise RuntimeError('SJ021 requires the disposable Template_Default world')
+    audit_dirty()
 
 
 def audit_dirty():
@@ -482,10 +522,29 @@ def profile(row):
     return 'MurimDoorLeaf' if row['id'].startswith('SM_Door_') else 'BlockAll'
 
 
-def check_mesh(mesh, item, nanite, row, hulls):
+def read_lod(mesh, index, scratch, *, source=False):
+    """Read a built buffer (or Nanite source) in cm, retaining asset material IDs."""
+    kind = ue.GeometryScriptLODType.SOURCE_MODEL if source else ue.GeometryScriptLODType.RENDER_DATA
+    request = ue.GeometryScriptMeshReadLOD(lod_type=kind, lod_index=index)
+    scratch.reset()
+    data, result = ue.GeometryScript_AssetUtils.copy_mesh_from_static_mesh_v2(
+        mesh, scratch, ue.GeometryScriptCopyMeshFromAssetOptions(), request, False)
+    if result != ue.GeometryScriptOutcomePins.SUCCESS:
+        raise RuntimeError(f'{mesh.get_name()}: cannot read render LOD{index}')
+    return ue.GeometryScript_MeshQueries.get_mesh_bounding_box(data)
+
+
+def check_mesh(mesh, item, nanite, row, hulls, *, before_binding=False):
     editor = ue.get_editor_subsystem(ue.StaticMeshEditorSubsystem)
     mesh.get_num_vertices(0)
-    box = mesh.get_bounding_box()
+    # UE's aggregate can already include a protruding auto-LOD at import.
+    # Validate LOD0 independently, then enforce the union again after binding.
+    if before_binding:
+        scratch = ue.DynamicMesh()
+        box = read_lod(mesh, 0, scratch, source=nanite)
+        scratch.reset()
+    else:
+        box = mesh.get_bounding_box()
     check_bounds(row, zip(box.min.to_tuple(), box.max.to_tuple()))
     name = mesh.get_name()
     slots = list(legacy.get_static_mesh_slot_names(mesh))
@@ -493,6 +552,9 @@ def check_mesh(mesh, item, nanite, row, hulls):
         raise ValueError(f'{name}: invalid material slots {slots}')
     if editor.get_nanite_settings(mesh).enabled != nanite:
         raise ValueError(f'{name}: Nanite mismatch')
+    body = mesh.get_editor_property('body_setup').get_editor_property('default_instance')
+    if str(body.get_editor_property('collision_profile_name')) != profile(row):
+        raise ValueError(f'{name}: expected collision profile {profile(row)}')
     if hulls:
         legacy._verify_collision(mesh, editor, [(k, legacy._envelope(p)) for k,p in hulls])
     elif editor.get_simple_collision_count(mesh) or editor.get_convex_collision_count(mesh):
@@ -549,7 +611,7 @@ def import_mesh(name, item, nanite, row):
         settings.set_editor_property('fallback_relative_error', 0.)
     editor.set_nanite_settings(mesh, settings, apply_changes=True)
     legacy._configure_collision_profile(mesh, profile(row))
-    check_mesh(mesh, item, nanite, row, hulls)
+    check_mesh(mesh, item, nanite, row, hulls, before_binding=True)
     save(mesh)
 
 
@@ -569,15 +631,39 @@ def resume_mesh(name, item, nanite, row):
         raise ValueError(f'Stale import intermediate: {name}')
     asset = ue.EditorAssetLibrary.load_asset(item.ue_package_dir+'/'+name)
     hulls,_ = geometry(row)
-    check_mesh(asset,item,nanite,row,hulls)
+    check_mesh(asset, item, nanite, row, hulls, before_binding=True)
     return True
 
 
-def main():
-    textures, meshes = manifest()
-    placed = {r['variant'] for d in range(1,7) for r in sj.read_table(STAGE/f'Placement_D{d}.json')}
+def check_placements(meshes):
+    layout = sj.load_layout()
+    districts = layout['DistrictById'] | {f'D{d}': d for d in range(1, 7)}
+    placed, seen = set(), set()
+    for district in range(1, 7):
+        rows = sj.read_table(STAGE/f'Placement_D{district}.json')
+        parents = {r['id']: r['supportId'] for r in rows}
+        if seen.intersection(parents):
+            raise ValueError(f'D{district}: duplicate instance ID across districts')
+        seen.update(parents)
+        for row in rows:
+            key = row['id']
+            if districts.get(row['ownerId']) != district:
+                raise ValueError(f'{key}: unknown or cross-district owner')
+            chain = set()
+            while key != 'Ground':
+                if key in chain or key not in parents:
+                    raise ValueError(f'{key}: cyclic or missing support')
+                chain.add(key)
+                key = parents[key]
+            placed.add(row['variant'])
     if placed != meshes.keys():
         raise ValueError('Resolve and lint the complete placement before import')
+
+
+def main():
+    begin_editor_step()
+    textures, meshes = manifest()
+    check_placements(meshes)
     resume = '-SJResumeImport' in ue.SystemLibrary.get_command_line()
     protected_hashes(start=not resume)
     ue.SystemLibrary.execute_console_command(None, 'Interchange.FeatureFlags.Import.FBX 0')

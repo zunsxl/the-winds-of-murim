@@ -1,7 +1,9 @@
 """ARCH-008. Real-RHI Template_Default after import_shuangjin_assets.py.
 
-Run again with -SJPreviewOnly for independent serialized readback. Run
-MurimTools.RenderUiPreviewSheet then --stitch <mirror>/Saved/Previews on WSL.
+Reopen on the template with -SJPreviewOnly for independent serialized readback.
+Then run MurimTools.RenderUiPreviewSheet and --stitch <mirror>/Saved/Previews on WSL.
+Only this fresh process can certify the swatches. -SJVfxOnly rebuilds the 18
+systems after native builder repairs; it also requires a separate readback.
 """
 from __future__ import annotations
 
@@ -163,7 +165,7 @@ def stats(m):
     if measured['ps'] <= 0 or measured['samplers'] < 0:
         raise RuntimeError(f'{name}: missing compiled SM6 permutation: {measured}')
     if measured['ps'] > limits[0] or measured['samplers'] > limits[1]:
-        ue.log_warning(f'[SJ] BUDGET CONFLICT {name} {measured} vs {limits}')
+        raise RuntimeError(f'[SJ] BUDGET CONFLICT {name} {measured} vs {limits}')
     return measured
 
 
@@ -340,6 +342,43 @@ def pbr_types():
     return (('D',st.SAMPLERTYPE_COLOR),('N',st.SAMPLERTYPE_NORMAL),('ORM',st.SAMPLERTYPE_MASKS))
 
 
+def weather_slab(m, fn, metal=None, basin=None):
+    """Parameter-blend dry, water and ice before Substrate closure packing.
+
+    UE 5.8's second specular lobe alone switches even a constant slab from
+    259 to 1058 SM6 instructions. Match the blended GGX alpha (roughness²)
+    instead. Keep the local MF's snow glints, shelter, film IOR and normals.
+    """
+    def channel(pin):
+        return graph._mask(m, fn, pin, r=True)
+    coat = channel('OutWaterCoatWeight')
+    inputs = {'Dry':channel('OutRoughness'), 'Film':channel('OutWaterCoatRoughness'),
+              'Coverage':coat, 'Glints':channel('OutSparkle')}
+    code = '''
+        float alpha = lerp(Dry*Dry, Film*Film, .72*Coverage);
+        alpha = lerp(alpha, .015*.015, .88*Glints);
+    '''
+    if basin is not None:
+        # Paved details use their own joint relief rather than duplicating
+        # the Landscape's two rain-normal fields. Dry coverage gates both.
+        inputs.update(Bed=basin, Fill=graph._mpc_param(m,load(graph.MPC_PATH),'PuddleFill'),
+                      Up=graph._node(m,ue.MaterialExpressionVertexNormalWS))
+        code += 'alpha=lerp(alpha,.015*.015,saturate(Bed*Fill*Coverage)*saturate(10.*Up.z-9.));'
+    rough = graph._shader_math(m,'Weather GGX alpha','FLOAT1',inputs,code+'return sqrt(saturate(alpha));',700,480)
+    f0 = graph._lerp(m,graph._const3(m,.04,.04,.04),'',graph._const3(m,.02,.02,.02),'',coat)
+    slab = graph._node(m,ue.MaterialExpressionSubstrateSlabBSDF)
+    if metal is None:
+        connect(fn,'OutBaseColor',slab,'Diffuse Albedo')
+    else:
+        diffuse = graph._mul(m,fn,'OutBaseColor',graph._one_minus(m,metal))
+        connect(diffuse,'',slab,'Diffuse Albedo')
+        f0 = graph._lerp(m,f0,'',fn,'OutBaseColor',metal)
+    connect(f0,'',slab,'F0')
+    connect(fn,'OutNormal',slab,'Normal')
+    connect(rough,'',slab,'Roughness')
+    return slab
+
+
 def build_landscape(mf):
     for suffix in ('Surface','Height'):
         load(CORE+'RVT_Shuangjin_'+suffix)
@@ -380,7 +419,7 @@ def build_landscape(mf):
                                'return Basin.r*smoothstep(.39,.54,H)*(1.-smoothstep(.57,.69,H))*.54;',100,560)
     fn = graph._call_weather_fn(m,mf,base,'',rough,'',normal,'',enable_puddles=True,puddle_mask_node=basin,
                                 snow_scale_node=graph._const(m,.48),wet_rough_min_node=graph._const(m,.43))
-    output(fn,mp.MP_FRONT_MATERIAL,'OutSubstrate')
+    output(weather_slab(m,fn),mp.MP_FRONT_MATERIAL)
     output(graph._mask(m,orm,'',r=True),mp.MP_AMBIENT_OCCLUSION)
     finish(m)
 
@@ -456,19 +495,11 @@ def urban_master(family, world, motion, mf, defaults):
         'H':graph._mask(m,albedo,'A',r=True),'Cavity':graph._mask(m,orm,'RGB',r=True)},
         'return float2(.78-.22*smoothstep(.39,.65,H),0.);' if roof else
         'return float2(.12+.47*(1.-smoothstep(.46,.72,H)),.54*(1.-Cavity)*smoothstep(.39,.54,H)*(1.-smoothstep(.57,.69,H)));',100,560)
-    fn = graph._call_weather_fn(m,mf,base,'',orm,'G',normal,'RGB',enable_puddles=wet,
+    fn = graph._call_weather_fn(m,mf,base,'',orm,'G',normal,'RGB',
         snow_scale_node=graph._mask(m,controls,'',r=True),wet_rough_min_node=graph._const(m,.46 if roof else .43),
-        bias_node=graph._const(m,.29 if roof else 0.),puddle_mask_node=graph._mask(m,controls,'',g=True))
-    metal = graph._mask(m,orm,'RGB',b=True)
-    diffuse = graph._mul(m,fn,'OutBaseColor',graph._one_minus(m,metal))
-    dielectric = graph._lerp(m,graph._const3(m,.04,.04,.04),'',graph._const3(m,.02,.02,.02),'',fn,'OutWaterCoatWeight')
-    f0 = graph._lerp(m,dielectric,'',fn,'OutBaseColor',metal)
-    slab = graph._node(m,ue.MaterialExpressionSubstrateSlabBSDF)
-    connect(diffuse,'',slab,'Diffuse Albedo')
-    connect(f0,'',slab,'F0')
-    for source,dest in (('OutNormal','Normal'),('OutRoughness','Roughness'),
-                        ('OutWaterCoatWeight','Second Roughness Weight'),('OutWaterCoatRoughness','Second Roughness')):
-        connect(fn,source,slab,dest)
+        bias_node=graph._const(m,.29 if roof else 0.))
+    basin = graph._mask(m,controls,'',g=True) if wet else None
+    slab = weather_slab(m,fn,graph._mask(m,orm,'RGB',b=True),basin)
     if family in ('WindowGlow','LanternEmissive'):
         connect(emission(m,world,motion,family,albedo),'',slab,'Emissive Color')
     if family in ('LanternEmissive','Fixture','StreetFabric'):
@@ -528,53 +559,192 @@ def urban_instances(meshes, world, motion, mf):
     return instances
 
 
-def tune_reduction(mesh,row,nanite):
-    """Keep post-binding QEM simplification inside the nominal envelope.
+def axes(box):
+    return tuple(zip(box.min.to_tuple(), box.max.to_tuple()))
 
-    UE folds coarse LOD bounds into the reported mesh bounds. Never clamp
-    bounds or rescale components to hide a protruding reduced vertex.
+
+def pin_silhouette(data, reduced, original):
+    """Pin QEM's outermost rings back to the six LOD0 support planes.
+
+    Attenuate inward, keeping the interior stationary and the mapping strictly
+    monotonic (no collapsed triangles). Coincident UV splits move together;
+    topology, vertex colours, sockets, collision and LOD0 are untouched.
     """
+    _, positions, gaps = ue.GeometryScript_MeshQueries.get_all_vertex_positions(data, False)
+    if gaps:
+        raise ValueError('Noncompact render buffer')
+    points = list(ue.GeometryScript_List.convert_vector_list_to_array(positions))
+    for axis, (lo, hi), (left, right) in zip('xyz', axes(reduced), axes(original)):
+        if hi <= lo or right <= left:
+            raise ValueError(f'Degenerate reduction on {axis}')
+        # Ease an overshoot back over at least twice the lost support depth.
+        band = min((hi-lo)*.5, max((hi-lo)*.08, 2*abs(lo-left), 2*abs(hi-right)))
+        for p in points:
+            v = getattr(p, axis)
+            if 2*max(left-lo, hi-right) >= hi-lo:
+                # Very thin relief with no stationary interior left. Interpolate
+                # between supports instead of folding the two bands over.
+                setattr(p, axis, left+(v-lo)*(right-left)/(hi-lo))
+            elif v < lo+band:
+                setattr(p, axis, v+(left-lo)*(1-(v-lo)/band))
+            elif v > hi-band:
+                setattr(p, axis, v+(right-hi)*(1-(hi-v)/band))
+    vectors = ue.GeometryScript_List.convert_array_to_vector_list(points)
+    ue.GeometryScript_MeshEdits.set_all_mesh_vertex_positions(data, vectors)
+
+
+def face_normal(face):
+    a, b, c = face
+    x,y,z = (u-v for u,v in zip(b,a))
+    i,j,k = (u-v for u,v in zip(c,a))
+    return y*k-z*j, z*i-x*k, x*j-y*i
+
+
+def collapse_cost(faces, start, end, supports):
+    """Prefer short edges at shallow angles. Never flip a surviving face."""
+    loss = 0.
+    for face in faces:
+        if end in face:
+            continue
+        old = face_normal(face)
+        new = face_normal([end if v==start else v for v in face])
+        dot = sum(a*b for a,b in zip(old,new))
+        if dot <= 0.:
+            return math.inf
+        loss += math.hypot(*old)-dot/math.hypot(*new)
+    # Penalize losing a silhouette plane, including the base of the support.
+    penalty = sum(a in bounds and a!=b for a,b,bounds in zip(start,end,supports))
+    return (1+8*penalty)*(math.dist(start,end)**2+loss)
+
+
+def reduce_small_mesh(data, limit):
+    """Finish the engine's 64-triangle minimum on tiny rigid props only.
+
+    Move coincident wedges together but never weld their UV/normal seams.
+    Collapse existing edges, not spatial neighbours across an opening.
+    """
+    query = ue.GeometryScript_MeshQueries
+    _, positions, gaps = query.get_all_vertex_positions(data, False)
+    if gaps or data.get_triangle_count() > 64:
+        raise ValueError('Expected compact small-mesh reduction')
+    points = [v.to_tuple() for v in ue.GeometryScript_List.convert_vector_list_to_array(positions)]
+    faces = {}
+    for i in range(data.get_triangle_count()):
+        ids, valid = query.get_triangle_indices(data, i)
+        if not valid:
+            raise ValueError('Missing render triangle')
+        faces[i] = (ids.x, ids.y, ids.z)
+    while len(faces) > limit:
+        supports = [(min(v),max(v)) for v in zip(*points)]
+        fans = {}
+        for indices in faces.values():
+            face = tuple(points[i] for i in indices)
+            for p in face:
+                fans.setdefault(p, []).append(face)
+        cost, start, end = min((collapse_cost(fan,p,q,supports),p,q) for p,fan in fans.items()
+                               for q in {v for face in fan for v in face if v!=p})
+        if not math.isfinite(cost):
+            raise ValueError('No non-inverting edge contraction')
+        points = [end if v==start else v for v in points]
+        for key, indices in list(faces.items()):
+            if len({points[i] for i in indices}) < 3:
+                ue.GeometryScript_MeshEdits.delete_triangle_from_mesh(data, key)
+                del faces[key]
+    vectors = ue.GeometryScript_List.convert_array_to_vector_list([ue.Vector(*v) for v in points])
+    ue.GeometryScript_MeshEdits.set_all_mesh_vertex_positions(data, vectors)
+    ue.GeometryScript_MeshRepair.remove_unused_vertices(data)
+    ue.GeometryScript_MeshRepair.compact_mesh(data)
+    return query.get_mesh_bounding_box(data)
+
+
+def bake_lod(mesh, index, data):
+    # Use material IDs, not section indices: a reduced LOD may omit a section.
+    opts = ue.GeometryScriptCopyMeshToAssetOptions(emit_transaction=False, enable_recompute_tangents=True)
+    target = ue.GeometryScriptMeshWriteLOD(lod_index=index)
+    _, result = ue.GeometryScript_AssetUtils.copy_mesh_to_static_mesh(data, mesh, opts, target, False)
+    if result != ue.GeometryScriptOutcomePins.SUCCESS:
+        raise RuntimeError(f'{mesh.get_name()}: failed to write LOD{index}')
     editor = ue.get_editor_subsystem(ue.StaticMeshEditorSubsystem)
-    def valid():
-        mesh.get_num_vertices(0)
-        box = mesh.get_bounding_box()
-        try:
-            batch.check_bounds(row,zip(box.min.to_tuple(),box.max.to_tuple()))
-        except ValueError:
-            return False
-        if nanite or row['pivot']=='World':
-            return True
-        full = mesh.get_num_triangles(0)
-        return all(0 < mesh.get_num_triangles(i) <= full*cap for i,cap in ((1,.5),(2,.2)))
-    if valid():
-        return
+    settings = editor.get_lod_reduction_settings(mesh, index)
+    if settings.percent_triangles != 1. or settings.base_lod_model != index or settings.welding_threshold:
+        settings.base_lod_model = index
+        settings.percent_triangles = 1.
+        settings.welding_threshold = 0.
+        editor.set_lod_reduction_settings(mesh, index, settings)
+
+
+def verify_nanite(mesh, row, scratch, repair):
+    # UE exposes the Nanite fallback as render LOD0. Independently verify
+    # the unreduced source, then constrain fallback edges if necessary.
+    batch.check_bounds(row, axes(batch.read_lod(mesh, 0, scratch, source=True)))
+    def check_fallback():
+        batch.check_bounds(row, axes(batch.read_lod(mesh, 0, scratch)))
+        batch.check_bounds(row, axes(mesh.get_bounding_box()))
+    try:
+        check_fallback()
+    except ValueError:
+        if not repair:
+            raise
+        # Auto can discard the ends of rafters even with RelativeError=0.
+        # Retain full triangles only on actual failures; keep Nanite enabled.
+        editor = ue.get_editor_subsystem(ue.StaticMeshEditorSubsystem)
+        settings = editor.get_nanite_settings(mesh)
+        settings.set_editor_property('fallback_target', ue.NaniteFallbackTarget.PERCENT_TRIANGLES)
+        settings.set_editor_property('fallback_percent_triangles', 1.)
+        editor.set_nanite_settings(mesh, settings, apply_changes=True)
+        check_fallback()
+        batch.save(mesh)
+        ue.log(f"[SJ] Full Nanite fallback: {row['id']}")
+
+
+def tune_reduction(mesh, row, nanite, scratch, repair):
+    """Read built buffers, not the union across LODs reported by StaticMesh."""
+    full = mesh.get_num_triangles(0)
     if nanite:
-        for factor in (2.,4.,8.,16.,.5,.125):
-            settings = editor.get_nanite_settings(mesh)
-            settings.set_editor_property('max_edge_length_factor',factor)
-            editor.set_nanite_settings(mesh,settings,apply_changes=True)
-            if valid():
-                break
-    elif row['pivot']!='World':
-        for hi,lo in ((.49,.20),(.48,.18),(.46,.16),(.45,.14),(.42,.12),(.4,.1)):
-            for idx,ratio in ((1,hi),(2,lo)):
-                settings = editor.get_lod_reduction_settings(mesh,idx)
-                settings.percent_triangles = ratio
-                settings.silhouette_importance = ue.MeshFeatureImportance.HIGHEST
-                settings.shading_importance = ue.MeshFeatureImportance.HIGH
-                editor.set_lod_reduction_settings(mesh,idx,settings)
-            if valid():
-                break
-    if not valid():
-        box = mesh.get_bounding_box()
-        tris = [mesh.get_num_triangles(i) for i in range(editor.get_lod_count(mesh))]
-        raise ValueError(f"{row['id']} reduced bounds {box.min.to_tuple()}..{box.max.to_tuple()}, tris {tris}")
-    batch.save(mesh)
+        return verify_nanite(mesh, row, scratch, repair)
+    original = batch.read_lod(mesh, 0, scratch)
+    batch.check_bounds(row, axes(original))
+    if row['pivot'] == 'World':
+        return
+    changed = False
+    envelope = axes(original)
+    for index, cap in ((1, .5), (2, .2)):
+        reduced = batch.read_lod(mesh, index, scratch)
+        over_limit = mesh.get_num_triangles(index) > full*cap
+        try:
+            batch.check_bounds(row, axes(reduced))
+            combined = [(min(a,c), max(b,d)) for (a,b),(c,d) in zip(envelope, axes(reduced))]
+            batch.check_bounds(row, combined)
+            outside = False
+        except ValueError:
+            if not repair:
+                raise
+            outside = True
+        if repair and (outside or over_limit):
+            if over_limit:
+                reduced = reduce_small_mesh(scratch, int(full*cap))
+            pin_silhouette(scratch, reduced, original)
+            bake_lod(mesh, index, scratch)
+            actual = batch.read_lod(mesh, index, scratch)
+            batch.check_bounds(row, axes(actual))
+            changed = True
+        else:
+            envelope = combined
+        count = mesh.get_num_triangles(index)
+        if not 0 < count <= full*cap:
+            raise ValueError(f"{row['id']} LOD{index}: {count}/{full} exceeds {cap}")
+    batch.check_bounds(row, axes(mesh.get_bounding_box()))
+    if changed:
+        batch.save(mesh)
+        ue.log(f"[SJ] Constrained LODs: {row['id']}")
 
 
 def bind_meshes(meshes, instances=None):
     conflicts = []
-    for name,(item,nanite,row) in sorted(meshes.items()):
+    scratch = ue.DynamicMesh()
+    for number, (name, (item,nanite,row)) in enumerate(sorted(meshes.items())):
+        if number and number % 32 == 0:
+            ue.SystemLibrary.collect_garbage()
         asset = load(item.ue_package_dir+'/'+name)
         slots = batch.legacy.get_static_mesh_slot_names(asset)
         targets = [binding(row,slot)[0] for slot in slots]
@@ -586,8 +756,7 @@ def bind_meshes(meshes, instances=None):
             batch.save(asset)
         targets = [p+'.'+p.rsplit('/',1)[-1] for p in targets]
         try:
-            if instances is not None:
-                tune_reduction(asset,row,nanite)
+            tune_reduction(asset, row, nanite, scratch, instances is not None)
             batch.sj.validate_editor_readback(asset,row=row,materials=targets)
         except ValueError as exc:
             ue.log_warning(f'[SJ] BIND CONFLICT {exc}')
@@ -599,6 +768,8 @@ def bind_meshes(meshes, instances=None):
     if conflicts:
         raise RuntimeError(f'Binding/readback failed for {len(conflicts)} meshes: {conflicts}')
     ue.log(f'[SJ] {len(meshes)} mesh bindings verified')
+    scratch.reset()
+    ue.SystemLibrary.collect_garbage()
 
 
 def system(path,kind,primary,cap,secondary=None):
@@ -723,6 +894,7 @@ def probe_berths(meshes):
 
 def readback():
     textures,meshes = batch.manifest()
+    batch.check_placements(meshes)
     for name,item in textures.items():
         tex = load(item.ue_package_dir+'/'+name)
         if batch.changed_texture(name):
@@ -735,6 +907,19 @@ def readback():
         stats(load(CORE+'M_Murim'+name))
     stats(load(WATER))
     stats(load(VFX+'M_VFX_ShuangjinFlame'))
+    stats(load(MOTION+'M_SJ_SourceSprite'))
+    # DEC-071 diagnostic only: report engine overhead without subtracting it
+    # from any contracted ceiling or substituting an unlit production pass.
+    for name, dual in (('Empty', False), ('DualRoughness', True)):
+        control = ue.new_object(ue.Material, name='M_PreviewSJ'+name)
+        graph._clear_material_expressions(control)
+        slab = graph._node(control, ue.MaterialExpressionSubstrateSlabBSDF)
+        if dual:
+            connect(graph._const(control,.26),'',slab,'Second Roughness')
+            connect(graph._const(control,.34),'',slab,'Second Roughness Weight')
+        output(slab,mp.MP_FRONT_MATERIAL)
+        mel.recompile_material(control)
+        graph._log_material_stats(control, name+' Substrate control')
     bind_meshes(meshes)
     probe_berths(meshes)
     batch.protected_hashes()
@@ -781,7 +966,9 @@ def preview_particles(world, actors, name, position, grid):
         lib.set_niagara_array_vector4(comp,'User.ShelterRoofBoxes',grid[0])
         lib.set_niagara_array_int32(comp,'User.ShelterCells',grid[1])
         lib.set_niagara_array_int32(comp,'User.ShelterIndices',grid[2])
-        comp.set_variable_vec3('User.WindVector',ue.Vector(95.,22.,0.))
+        # Runtime supplies direction times normalized gust, not cm/s. The
+        # Niagara recipe already multiplies by the emitter-specific speed.
+        comp.set_variable_vec3('User.WindVector',ue.Vector(.78,.18,0.))
     comp.activate(True)
     return actor
 
@@ -797,27 +984,48 @@ def probe_rain(world, actors):
     cells = list(range(4609))
     flat = [0]*4608
     lib = ue.NiagaraSimCacheFunctionLibrary
-    for label,grid in (('absent',None),('empty',([],[],[])),('short',(boxes,cells[:-1],flat)),
-                       ('cut',(boxes,cells,flat))):
-        actor = preview_particles(world,actors,'RainPrecipitation',(0,0,1670),grid)
+    failures = []
+    for label,grid in (('BeaconFlame',None),('Cooking',None),('absent',None),('empty',([],[],[])),
+                       ('short',(boxes,cells[:-1],flat)),('cut',(boxes,cells,flat))):
+        system_name = label if label in ('BeaconFlame','Cooking') else 'RainPrecipitation'
+        actor = preview_particles(world,actors,system_name,(0,0,1670),grid)
         comp = actor.niagara_component
+        for _ in range(30):
+            yield
+        comp.reinitialize_system()
+        comp.activate(True)
+        comp.set_paused(False)
         for _ in range(48):
             comp.advance_simulation(1,1./30.)
             yield
         cache = lib.create_niagara_sim_cache(world)
-        result = lib.capture_niagara_sim_cache_immediate(cache,ue.NiagaraSimCacheCreateParameters(),comp)
+        result = lib.capture_niagara_sim_cache_immediate(cache,ue.NiagaraSimCacheCreateParameters(),comp,True,1./30.)
         if not result:
             raise RuntimeError(f'Niagara sim cache capture failed: {label}')
         for _ in range(8):
             yield
+        if cache.get_num_frames()!=1 or not comp.is_active():
+            raise RuntimeError(f'Inactive Niagara probe: {label}')
+        if system_name != 'RainPrecipitation':
+            # Positive readback control without a kill module, then a contained
+            # plume. Neither may stand in for an outdoor CPU or GPU result.
+            emitter = 'SJ_Cooking' if label=='Cooking' else label
+            points = cache.read_position_attribute('Position',emitter,True,0)
+            ue.log(f'[SJ] T-ENG-16 {emitter}: live={len(points)}')
+            if not points or (label=='Cooking' and any(abs(p.x)>120 or abs(p.y)>120 or abs(p.z-1670)>220 for p in points)):
+                failures.append((emitter,label))
+            actors.destroy_actor(actor)
+            continue
         for emitter in ('RainStreaks','SplashRipples'):
             points = cache.read_position_attribute('Position',emitter,True,0)
             covered = sum(p.x<=0 for p in points)
             exposed = len(points)-covered
             ue.log(f'[SJ] T-ENG-13 {emitter} {label}: covered={covered} exposed={exposed}')
             if not exposed or (label=='cut') != (covered==0):
-                raise ValueError(f'{emitter} failed shelter control {label}')
+                failures.append((emitter,label))
         actors.destroy_actor(actor)
+    if failures:
+        raise ValueError(f'Failed shelter controls: {failures}')
 
 
 def rig(world, actors):
@@ -877,7 +1085,12 @@ def preview_scene(actors):
     place(CITY+'Lighting/SM_Light_StreetLantern_01',(-5110,-24985,275))
     place(CITY+'Lighting/SM_Light_InteriorLamp_01',(-4910,-24985,100))
     place(plane,(-18500,-16700,-160),(65,65,1),stone)
-    place(CITY+'Water/SM_ShuangjinEstuaryWater',(0,0,0))
+    # Match assemble_shuangjin's one-sided FBX sheet winding, not a two-sided
+    # material or a negative placement scale.
+    for name in ('EstuaryWater','CanalNetwork'):
+        water_comp = place(CITY+'Water/SM_Shuangjin'+name,(0,0,0))
+        water_comp.set_editor_property('reverse_culling',True)
+        water_comp.set_cast_shadow(False)
     place(CITY+'Waterfront/SM_Port_FreightPier_01',(-19500,-16150,0))
     place(CITY+'Props/SM_Vessel_Sampan_01',(-18500,-16800,0))
     tree = place('/Game/Environment/Assets/Foliage/SM_Tree_Deciduous_03',(-18300,-15900,150))
@@ -899,10 +1112,9 @@ PASSES = ('lit','basecolor','worldnormal','roughness','subsurface')
 STATES = ('dry','rain','snow','night')
 
 
-def render_swatches():
+def render_swatches(reopened):
     folder = batch.AUDIT/'RHI'
     folder.mkdir(parents=True,exist_ok=True)
-    (folder/'complete').unlink(missing_ok=True)
     editor = ue.get_editor_subsystem(ue.UnrealEditorSubsystem)
     world = editor.get_editor_world()
     actors = ue.get_editor_subsystem(ue.EditorActorSubsystem)
@@ -917,7 +1129,7 @@ def render_swatches():
         'dry':[('Cooking',(8120,-25110,143))],
         'rain':[('RainPrecipitation',(-12280,10500,1740)),('Drip',(12200,12054,738))],
         'snow':[('SnowPrecipitation',(-12280,10500,1150))],
-        'night':[('HearthFlame',(8120,-25110,134)),('BeaconFlame',(7930,-25000,300))],
+        'night':[('HearthFlame',(8120,-25110,134)),('BeaconFlame',(7930,-25000,164))],
     }
     library = getattr(ue,'MaterialLibrary',getattr(ue,'KismetMaterialLibrary',None))
     for label,values,tint in (
@@ -962,15 +1174,25 @@ def render_swatches():
                     cap.capture_scene()
                     yield
                 filename = f'{key}-{label}-{channel}.png'
+                tile = folder/filename
+                tile.unlink(missing_ok=True)
                 ue.RenderingLibrary.export_render_target(world,rt,str(folder),filename)
+                if not tile.is_file() or not tile.stat().st_size:
+                    raise RuntimeError(f'RHI export failed: {filename}')
                 graph._apply_pp_blendable(cap,None,post)
                 ue.log(f'[SJ] RHI capture {filename}')
         for actor in particles:
             actors.destroy_actor(actor)
+    # Keep failed runs inspectable, but never mark them complete. The stitch
+    # command also fails closed after exporting those diagnostic sheets.
+    (folder/'tiles-ready').write_text('RHI images exported',encoding='utf8')
     yield from probe_rain(world,actors)
     batch.audit_dirty()
     batch.protected_hashes()
-    (folder/'complete').write_text('RHI tiles complete',encoding='utf8')
+    if reopened:
+        (folder/'complete').write_text('RHI tiles complete',encoding='utf8')
+    else:
+        ue.log('[SJ] Reopen Template_Default with -SJPreviewOnly before stitching')
 
 
 def run_preview(frames):
@@ -994,8 +1216,8 @@ def run_preview(frames):
 def stitch(previews):
     from PIL import Image, ImageDraw, ImageFont, ImageStat
     folder = previews/'ARCH-008/RHI'
-    if not (folder/'complete').is_file():
-        raise ValueError('Incomplete RHI run; inspect the editor log')
+    if not (folder/'tiles-ready').is_file():
+        raise ValueError('Incomplete RHI tiles; inspect the editor log')
     font = ImageFont.truetype(str(ROOT/'Staging/UI/Fonts/MurimBody.ttf'),24)
     batch.AUDIT.mkdir(parents=True,exist_ok=True)
     def sheet(label,columns,rows):
@@ -1013,20 +1235,25 @@ def stitch(previews):
         sheet(label,VIEWS,[label+'-'+p for p in PASSES])
     sheet('motion',('water','arcade'),['rain-'+p for p in ('lit','motion1','motion2','motion3')])
     frame = previews/'UI/v020-ui-layout-fallback.png'
-    if frame.stat().st_mtime < (folder/'complete').stat().st_mtime:
+    marker = folder/'complete' if (folder/'complete').is_file() else folder/'tiles-ready'
+    if frame.stat().st_mtime < marker.stat().st_mtime:
         raise RuntimeError('Stale UI sheet; run MurimTools.RenderUiPreviewSheet')
     Image.open(frame).save(batch.AUDIT/'ui.png')
     def probe(tile,x,y):
         with Image.open(folder/(tile+'.png')) as image:
             return ImageStat.Stat(image.convert('RGB').crop((x-8,y-8,x+8,y+8))).median
-    front = probe('lamp-rain-worldnormal',480,202)
+    # Centre of the door's solid lower rail and the lantern's lit paper.
+    # At y=202 the sightlines hit a lattice opening and the bare floor.
+    front = probe('lamp-rain-worldnormal',480,318)
     inside = probe('sill-rain-roughness',260,430)[0]
     outside = probe('sill-rain-roughness',700,430)[0]
-    day = probe('sill-dry-lit',480,202)
-    night = probe('sill-night-lit',480,202)
+    day = probe('sill-dry-lit',480,80)
+    night = probe('sill-night-lit',480,80)
     print(f'[SJ] RHI samples: normal={front}, roughness inside/outside={inside}/{outside}, lamp={day} -> {night}')
     if front[1]>=128 or inside<=outside or night[0]<=day[0] or night[0]<=night[2]:
         raise ValueError('Invalid lattice normal, sill shelter or night emission')
+    if not (folder/'complete').is_file():
+        raise RuntimeError('Diagnostic sheets only: RHI probes incomplete; inspect the editor log')
 
 
 if __name__ == '__main__':
@@ -1036,17 +1263,35 @@ if __name__ == '__main__':
         stitch(Path(sys.argv[2]))
     else:
         args = ue.SystemLibrary.get_command_line()
+        batch.begin_editor_step()
         batch.protected_hashes()
+        reopened = False
         for shared in ('M_MurimFoliage','M_MurimLanternWardVista'):
             load(CORE+shared)
-        if '-SJPreviewOnly' in args:
+        if '-SJProbeOnly' in args:
+            world = ue.get_editor_subsystem(ue.UnrealEditorSubsystem).get_editor_world()
+            run_preview(probe_rain(world,ue.get_editor_subsystem(ue.EditorActorSubsystem)))
+        elif '-SJPreviewOnly' in args:
             readback()
+            reopened = True
+        elif '-SJVfxOnly' in args:
+            build_vfx(load(graph.MPC_PATH))
+            batch.audit_dirty()
+            batch.protected_hashes()
+        elif '-SJRebind' in args:
+            _, meshes = batch.manifest()
+            targets = {binding(row, slot)[0] for _,_,row in meshes.values() for slot in row['slots']}
+            bind_meshes(meshes, {path:load(path) for path in sorted(targets)})
+            batch.audit_dirty()
+            batch.protected_hashes()
         elif '-SJSurfacesOnly' in args:
             _,meshes = batch.manifest()
-            bindings = urban_instances(meshes,load(graph.MPC_PATH),load(CLOCK),load(WEATHER))
-            bind_meshes(meshes,bindings)
+            build_landscape(load(WEATHER))
+            bind_meshes(meshes,urban_instances(meshes,load(graph.MPC_PATH),load(CLOCK),load(WEATHER)))
             batch.protected_hashes()
+        elif '-SJSwatchesOnly' in args:
+            ue.log('[SJ] Diagnostic swatches only')
         else:
             build()
-        if '-SJBuildOnly' not in args:
-            run_preview(render_swatches())
+        if '-SJBuildOnly' not in args and '-SJProbeOnly' not in args:
+            run_preview(render_swatches(reopened))
