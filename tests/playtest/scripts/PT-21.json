@@ -19,6 +19,11 @@
   "routeIndex": "tests/playtest/routes/routes_index.json",
   "evidence": [
     "PT-21-D1-routeA.clip.json",
+    "PT-21-D2-routeA.clip.json",
+    "PT-21-D3-routeA.clip.json",
+    "PT-21-D4-routeA.clip.json",
+    "PT-21-D5-routeA.clip.json",
+    "PT-21-D6-routeA.clip.json",
     "PT-21-coverage.json"
   ],
   "steps": [
@@ -48,25 +53,25 @@
     },
     {
       "op": "wait_frames",
-      "frames": 120
+      "frames": 60
     },
     {
       "op": "set_camera_pose",
       "x": -15075.0,
-      "y": -27250.0,
+      "y": -26509.0,
       "z": 370.0,
       "yaw": 0.0,
       "pitch": -2.0
     },
     {
       "op": "wait_frames",
-      "frames": 10
+      "frames": 8
     },
     {
       "op": "record_begin",
       "clipStem": "PT-21-D1-routeA",
       "fps": 60,
-      "maxFrames": 1800
+      "maxFrames": 180
     },
     {
       "op": "follow_route",
@@ -74,57 +79,37 @@
       "waypointsCm": [
         [
           -15075,
-          -27250,
+          -26509,
           370
         ],
         [
           -13225,
-          -27250,
+          -26509,
           381
         ],
         [
           -11375,
-          -27250,
+          -26509,
           392
         ],
         [
           -9525,
-          -27250,
+          -26509,
           404
-        ],
-        [
-          -8600,
-          -27250,
-          404
-        ],
-        [
-          -8600,
-          -25617,
-          404
-        ],
-        [
-          -9525,
-          -25617,
-          404
-        ],
-        [
-          -11375,
-          -25617,
-          392
-        ],
-        [
-          -13225,
-          -25617,
-          381
         ],
         [
           -15075,
-          -25617,
+          -24726,
           370
+        ],
+        [
+          -13225,
+          -24726,
+          381
         ]
       ],
-      "stepSpeedCmPerSec": 900.0,
-      "maxFrames": 1800,
+      "stepSpeedCmPerSec": 1200.0,
+      "maxFrames": 180,
       "output": "PT-21-D1-routeA-trace.json"
     },
     {
@@ -132,24 +117,351 @@
       "output": "PT-21-D1-routeA.clip.json"
     },
     {
-      "op": "set_camera_pose",
-      "x": -15075.0,
-      "y": -27250.0,
-      "z": 355.0,
-      "yaw": 90.0,
-      "pitch": -4.0
-    },
-    {
-      "op": "wait_frames",
-      "frames": 4
-    },
-    {
       "op": "probe_subject",
       "subjectId": "BLD_D1_001",
       "x": -15075.0,
-      "y": -26860.0,
-      "z": 290.0,
-      "output": "PT-21-probe-01.json"
+      "y": -26509.0,
+      "z": 370.0
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -6662.0,
+      "y": -13179.0,
+      "z": 431.0,
+      "yaw": 0.0,
+      "pitch": -2.0
+    },
+    {
+      "op": "wait_frames",
+      "frames": 8
+    },
+    {
+      "op": "record_begin",
+      "clipStem": "PT-21-D2-routeA",
+      "fps": 60,
+      "maxFrames": 180
+    },
+    {
+      "op": "follow_route",
+      "routeId": "D2_Route_A",
+      "waypointsCm": [
+        [
+          -6662,
+          -13179,
+          431
+        ],
+        [
+          -3708,
+          -13179,
+          471
+        ],
+        [
+          -754,
+          -13179,
+          511
+        ],
+        [
+          2200,
+          -13179,
+          575
+        ],
+        [
+          5154,
+          -13179,
+          647
+        ],
+        [
+          -5185,
+          -11336,
+          451
+        ]
+      ],
+      "stepSpeedCmPerSec": 1200.0,
+      "maxFrames": 180,
+      "output": "PT-21-D2-routeA-trace.json"
+    },
+    {
+      "op": "record_end",
+      "output": "PT-21-D2-routeA.clip.json"
+    },
+    {
+      "op": "probe_subject",
+      "subjectId": "BLD_D2_001",
+      "x": -6662.0,
+      "y": -13179.0,
+      "z": 431.0
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -6310.0,
+      "y": -26359.0,
+      "z": 647.0,
+      "yaw": 0.0,
+      "pitch": -2.0
+    },
+    {
+      "op": "wait_frames",
+      "frames": 8
+    },
+    {
+      "op": "record_begin",
+      "clipStem": "PT-21-D3-routeA",
+      "fps": 60,
+      "maxFrames": 180
+    },
+    {
+      "op": "follow_route",
+      "routeId": "D3_Route_A",
+      "waypointsCm": [
+        [
+          -6310,
+          -26359,
+          647
+        ],
+        [
+          -4130,
+          -26359,
+          677
+        ],
+        [
+          -1950,
+          -26359,
+          712
+        ],
+        [
+          230,
+          -26359,
+          747
+        ],
+        [
+          2410,
+          -26359,
+          781
+        ],
+        [
+          4590,
+          -26359,
+          811
+        ]
+      ],
+      "stepSpeedCmPerSec": 1200.0,
+      "maxFrames": 180,
+      "output": "PT-21-D3-routeA-trace.json"
+    },
+    {
+      "op": "record_end",
+      "output": "PT-21-D3-routeA.clip.json"
+    },
+    {
+      "op": "probe_subject",
+      "subjectId": "BLD_D3_001",
+      "x": -6310.0,
+      "y": -26359.0,
+      "z": 647.0
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 8012.0,
+      "y": -13179.0,
+      "z": 826.0,
+      "yaw": 0.0,
+      "pitch": -2.0
+    },
+    {
+      "op": "wait_frames",
+      "frames": 8
+    },
+    {
+      "op": "record_begin",
+      "clipStem": "PT-21-D4-routeA",
+      "fps": 60,
+      "maxFrames": 180
+    },
+    {
+      "op": "follow_route",
+      "routeId": "D4_Route_A",
+      "waypointsCm": [
+        [
+          8012,
+          -13179,
+          826
+        ],
+        [
+          9837,
+          -13179,
+          873
+        ],
+        [
+          11662,
+          -13179,
+          1006
+        ],
+        [
+          13487,
+          -13179,
+          1136
+        ],
+        [
+          8012,
+          -11336,
+          837
+        ],
+        [
+          9837,
+          -11336,
+          884
+        ]
+      ],
+      "stepSpeedCmPerSec": 1200.0,
+      "maxFrames": 180,
+      "output": "PT-21-D4-routeA-trace.json"
+    },
+    {
+      "op": "record_end",
+      "output": "PT-21-D4-routeA.clip.json"
+    },
+    {
+      "op": "probe_subject",
+      "subjectId": "BLD_D4_001",
+      "x": 8012.0,
+      "y": -13179.0,
+      "z": 826.0
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 16208.0,
+      "y": -26428.0,
+      "z": 1475.0,
+      "yaw": 0.0,
+      "pitch": -2.0
+    },
+    {
+      "op": "wait_frames",
+      "frames": 8
+    },
+    {
+      "op": "record_begin",
+      "clipStem": "PT-21-D5-routeA",
+      "fps": 60,
+      "maxFrames": 180
+    },
+    {
+      "op": "follow_route",
+      "routeId": "D5_Route_A",
+      "waypointsCm": [
+        [
+          16208,
+          -26428,
+          1475
+        ],
+        [
+          19856,
+          -26428,
+          2167
+        ],
+        [
+          16208,
+          -24483,
+          1475
+        ],
+        [
+          19856,
+          -24483,
+          2167
+        ],
+        [
+          16208,
+          -22538,
+          1481
+        ],
+        [
+          19856,
+          -22538,
+          2167
+        ]
+      ],
+      "stepSpeedCmPerSec": 1200.0,
+      "maxFrames": 180,
+      "output": "PT-21-D5-routeA-trace.json"
+    },
+    {
+      "op": "record_end",
+      "output": "PT-21-D5-routeA.clip.json"
+    },
+    {
+      "op": "probe_subject",
+      "subjectId": "BLD_D5_001",
+      "x": 16208.0,
+      "y": -26428.0,
+      "z": 1475.0
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -11525.0,
+      "y": 17925.0,
+      "z": 2575.0,
+      "yaw": 0.0,
+      "pitch": -2.0
+    },
+    {
+      "op": "wait_frames",
+      "frames": 8
+    },
+    {
+      "op": "record_begin",
+      "clipStem": "PT-21-D6-routeA",
+      "fps": 60,
+      "maxFrames": 180
+    },
+    {
+      "op": "follow_route",
+      "routeId": "D6_Route_A",
+      "waypointsCm": [
+        [
+          -11525,
+          17925,
+          2575
+        ],
+        [
+          -8575,
+          17925,
+          2575
+        ],
+        [
+          -5625,
+          17925,
+          2575
+        ],
+        [
+          -2675,
+          17925,
+          2575
+        ],
+        [
+          275,
+          17925,
+          2499
+        ],
+        [
+          3225,
+          17925,
+          2383
+        ]
+      ],
+      "stepSpeedCmPerSec": 1200.0,
+      "maxFrames": 180,
+      "output": "PT-21-D6-routeA-trace.json"
+    },
+    {
+      "op": "record_end",
+      "output": "PT-21-D6-routeA.clip.json"
+    },
+    {
+      "op": "probe_subject",
+      "subjectId": "BLD_D6_001",
+      "x": -11525.0,
+      "y": 17925.0,
+      "z": 2575.0
     },
     {
       "op": "audit_coverage",

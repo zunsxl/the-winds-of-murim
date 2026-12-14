@@ -20,11 +20,41 @@
       "op": "start_session"
     },
     {
+      "op": "force_clock",
+      "year": 1,
+      "season": 0,
+      "day": 2,
+      "tickInDay": 19800,
+      "speed": 1,
+      "flag": true
+    },
+    {
+      "op": "force_weather",
+      "speed": 0,
+      "flag": true
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 6980.0,
+      "y": -11800.0,
+      "z": 910.0,
+      "yaw": 76.0,
+      "pitch": 2.5
+    },
+    {
+      "op": "wait_frames",
+      "frames": 20
+    },
+    {
       "op": "ui_set_graphics_preset",
       "target": "Low",
       "upscaler": "TSR",
       "renderScale": 100.0,
       "sharpness": 0.35
+    },
+    {
+      "op": "wait_frames",
+      "frames": 12
     },
     {
       "op": "assert_graphics_state",
@@ -34,11 +64,36 @@
       "sharpness": 0.35
     },
     {
+      "op": "probe_subject",
+      "subjectId": "D4_Day_Street_ROI",
+      "x": 7150.0,
+      "y": -11150.0,
+      "z": 940.0
+    },
+    {
       "op": "ui_set_graphics_preset",
       "target": "Medium",
       "upscaler": "TSR",
       "renderScale": 100.0,
       "sharpness": 0.35
+    },
+    {
+      "op": "wait_frames",
+      "frames": 12
+    },
+    {
+      "op": "assert_graphics_state",
+      "target": "Medium",
+      "upscaler": "TSR",
+      "renderScale": 100.0,
+      "sharpness": 0.35
+    },
+    {
+      "op": "probe_subject",
+      "subjectId": "D4_Day_Street_ROI",
+      "x": 7150.0,
+      "y": -11150.0,
+      "z": 940.0
     },
     {
       "op": "ui_set_graphics_preset",
@@ -48,6 +103,24 @@
       "sharpness": 0.35
     },
     {
+      "op": "wait_frames",
+      "frames": 12
+    },
+    {
+      "op": "assert_graphics_state",
+      "target": "High",
+      "upscaler": "TSR",
+      "renderScale": 100.0,
+      "sharpness": 0.35
+    },
+    {
+      "op": "probe_subject",
+      "subjectId": "D4_Day_Street_ROI",
+      "x": 7150.0,
+      "y": -11150.0,
+      "z": 940.0
+    },
+    {
       "op": "ui_set_graphics_preset",
       "target": "Epic",
       "upscaler": "TSR",
@@ -55,11 +128,47 @@
       "sharpness": 0.35
     },
     {
+      "op": "wait_frames",
+      "frames": 12
+    },
+    {
+      "op": "assert_graphics_state",
+      "target": "Epic",
+      "upscaler": "TSR",
+      "renderScale": 100.0,
+      "sharpness": 0.35
+    },
+    {
+      "op": "probe_subject",
+      "subjectId": "D4_Day_Street_ROI",
+      "x": 7150.0,
+      "y": -11150.0,
+      "z": 940.0
+    },
+    {
       "op": "ui_set_graphics_preset",
       "target": "Cinematic",
       "upscaler": "TSR",
       "renderScale": 100.0,
       "sharpness": 0.35
+    },
+    {
+      "op": "wait_frames",
+      "frames": 12
+    },
+    {
+      "op": "assert_graphics_state",
+      "target": "Cinematic",
+      "upscaler": "TSR",
+      "renderScale": 100.0,
+      "sharpness": 0.35
+    },
+    {
+      "op": "probe_subject",
+      "subjectId": "D4_Day_Street_ROI",
+      "x": 7150.0,
+      "y": -11150.0,
+      "z": 940.0
     },
     {
       "op": "ui_set_graphics_preset",

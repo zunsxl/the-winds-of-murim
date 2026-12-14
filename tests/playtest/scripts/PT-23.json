@@ -31,27 +31,364 @@
       "sharpness": 0.35
     },
     {
+      "op": "force_clock",
+      "year": 1,
+      "season": 0,
+      "day": 2,
+      "tickInDay": 19800,
+      "speed": 1,
+      "flag": true
+    },
+    {
+      "op": "force_weather",
+      "speed": 0,
+      "flag": true
+    },
+    {
       "op": "wait_frames",
-      "frames": 120
+      "frames": 60
     },
     {
       "op": "set_camera_pose",
-      "x": -15075.0,
-      "y": -27250.0,
-      "z": 355.0,
-      "yaw": 90.0,
-      "pitch": -8.0
+      "x": -15355.0,
+      "y": -27129.0,
+      "z": 365.0,
+      "yaw": 45.0,
+      "pitch": -12.0
     },
     {
       "op": "wait_frames",
-      "frames": 10
+      "frames": 6
     },
     {
       "op": "probe_subject",
       "subjectId": "SCN_D1_01",
       "x": -15075.0,
-      "y": -26860.0,
-      "z": 240.0
+      "y": -26849.0,
+      "z": 255.0
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -13505.0,
+      "y": -27129.0,
+      "z": 376.0,
+      "yaw": 45.0,
+      "pitch": -12.0
+    },
+    {
+      "op": "wait_frames",
+      "frames": 6
+    },
+    {
+      "op": "probe_subject",
+      "subjectId": "SCN_D1_02",
+      "x": -13225.0,
+      "y": -26849.0,
+      "z": 266.0
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -6942.0,
+      "y": -13799.0,
+      "z": 426.0,
+      "yaw": 45.0,
+      "pitch": -12.0
+    },
+    {
+      "op": "wait_frames",
+      "frames": 6
+    },
+    {
+      "op": "probe_subject",
+      "subjectId": "SCN_D2_01",
+      "x": -6662.0,
+      "y": -13519.0,
+      "z": 316.0
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -5465.0,
+      "y": -13799.0,
+      "z": 446.0,
+      "yaw": 45.0,
+      "pitch": -12.0
+    },
+    {
+      "op": "wait_frames",
+      "frames": 6
+    },
+    {
+      "op": "probe_subject",
+      "subjectId": "SCN_D2_02",
+      "x": -5185.0,
+      "y": -13519.0,
+      "z": 336.0
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -6590.0,
+      "y": -26979.0,
+      "z": 642.0,
+      "yaw": 45.0,
+      "pitch": -12.0
+    },
+    {
+      "op": "wait_frames",
+      "frames": 6
+    },
+    {
+      "op": "probe_subject",
+      "subjectId": "SCN_D3_01",
+      "x": -6310.0,
+      "y": -26699.0,
+      "z": 532.0
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -4410.0,
+      "y": -26979.0,
+      "z": 672.0,
+      "yaw": 45.0,
+      "pitch": -12.0
+    },
+    {
+      "op": "wait_frames",
+      "frames": 6
+    },
+    {
+      "op": "probe_subject",
+      "subjectId": "SCN_D3_02",
+      "x": -4130.0,
+      "y": -26699.0,
+      "z": 562.0
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 7732.0,
+      "y": -13799.0,
+      "z": 821.0,
+      "yaw": 45.0,
+      "pitch": -12.0
+    },
+    {
+      "op": "wait_frames",
+      "frames": 6
+    },
+    {
+      "op": "probe_subject",
+      "subjectId": "SCN_D4_01",
+      "x": 8012.0,
+      "y": -13519.0,
+      "z": 711.0
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 9557.0,
+      "y": -13799.0,
+      "z": 868.0,
+      "yaw": 45.0,
+      "pitch": -12.0
+    },
+    {
+      "op": "wait_frames",
+      "frames": 6
+    },
+    {
+      "op": "probe_subject",
+      "subjectId": "SCN_D4_02",
+      "x": 9837.0,
+      "y": -13519.0,
+      "z": 758.0
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 15928.0,
+      "y": -27048.0,
+      "z": 1470.0,
+      "yaw": 45.0,
+      "pitch": -12.0
+    },
+    {
+      "op": "wait_frames",
+      "frames": 6
+    },
+    {
+      "op": "probe_subject",
+      "subjectId": "SCN_D5_01",
+      "x": 16208.0,
+      "y": -26768.0,
+      "z": 1360.0
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 17144.0,
+      "y": -27048.0,
+      "z": 1470.0,
+      "yaw": 45.0,
+      "pitch": -12.0
+    },
+    {
+      "op": "wait_frames",
+      "frames": 6
+    },
+    {
+      "op": "probe_subject",
+      "subjectId": "SCN_D5_02",
+      "x": 17424.0,
+      "y": -26768.0,
+      "z": 1360.0
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -11805.0,
+      "y": 17305.0,
+      "z": 2570.0,
+      "yaw": 45.0,
+      "pitch": -12.0
+    },
+    {
+      "op": "wait_frames",
+      "frames": 6
+    },
+    {
+      "op": "probe_subject",
+      "subjectId": "SCN_D6_01",
+      "x": -11525.0,
+      "y": 17585.0,
+      "z": 2460.0
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -8855.0,
+      "y": 17305.0,
+      "z": 2570.0,
+      "yaw": 45.0,
+      "pitch": -12.0
+    },
+    {
+      "op": "wait_frames",
+      "frames": 6
+    },
+    {
+      "op": "probe_subject",
+      "subjectId": "SCN_D6_02",
+      "x": -8575.0,
+      "y": 17585.0,
+      "z": 2460.0
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -11800.0,
+      "y": 10710.0,
+      "z": 345.0,
+      "yaw": -115.0,
+      "pitch": -6.0
+    },
+    {
+      "op": "wait_frames",
+      "frames": 6
+    },
+    {
+      "op": "probe_subject",
+      "subjectId": "LM_BlackMarketDen",
+      "x": -11635.0,
+      "y": 10539.0,
+      "z": 220.0
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -2520.0,
+      "y": -10040.0,
+      "z": 430.0,
+      "yaw": 35.0,
+      "pitch": -6.0
+    },
+    {
+      "op": "wait_frames",
+      "frames": 6
+    },
+    {
+      "op": "probe_subject",
+      "subjectId": "LM_CanalWarehouse",
+      "x": -2414.0,
+      "y": -9606.0,
+      "z": 310.0
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 1800.0,
+      "y": -21510.0,
+      "z": 770.0,
+      "yaw": 90.0,
+      "pitch": -6.0
+    },
+    {
+      "op": "wait_frames",
+      "frames": 6
+    },
+    {
+      "op": "probe_subject",
+      "subjectId": "LM_PortGuildhall",
+      "x": 1527.0,
+      "y": -21165.0,
+      "z": 660.0
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 10520.0,
+      "y": -3160.0,
+      "z": 970.0,
+      "yaw": 42.0,
+      "pitch": -6.0
+    },
+    {
+      "op": "wait_frames",
+      "frames": 6
+    },
+    {
+      "op": "probe_subject",
+      "subjectId": "LM_GrandTeahouse",
+      "x": 10812.0,
+      "y": -2553.0,
+      "z": 860.0
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 16420.0,
+      "y": -26220.0,
+      "z": 1460.0,
+      "yaw": -155.0,
+      "pitch": -6.0
+    },
+    {
+      "op": "wait_frames",
+      "frames": 6
+    },
+    {
+      "op": "probe_subject",
+      "subjectId": "BLD_D5_001",
+      "x": 16031.0,
+      "y": -26382.0,
+      "z": 1360.0
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -5480.0,
+      "y": 22180.0,
+      "z": 2570.0,
+      "yaw": 4.0,
+      "pitch": -6.0
+    },
+    {
+      "op": "wait_frames",
+      "frames": 6
+    },
+    {
+      "op": "probe_subject",
+      "subjectId": "LM_HarborShrine",
+      "x": -4953.0,
+      "y": 22144.0,
+      "z": 2460.0
     },
     {
       "op": "audit_coverage",
