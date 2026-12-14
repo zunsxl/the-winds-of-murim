@@ -516,16 +516,51 @@ def atomic_write_json(path: Path, data: dict[str, Any]) -> None:
     atomic_write_text(path, json.dumps(data, indent=2, sort_keys=False) + "\n")
 
 
+_READONLY_GIT_SUBCOMMANDS = frozenset({
+    "status",
+    "diff",
+    "diff-index",
+    "diff-files",
+    "log",
+    "show",
+    "rev-parse",
+    "rev-list",
+    "merge-tree",
+    "ls-files",
+    "ls-tree",
+    "cat-file",
+    "describe",
+    "grep",
+})
+
+
 def run_git(repo_dir: Path, args: Sequence[str], timeout: int = 30) -> subprocess.CompletedProcess[str]:
-    """Run a non-interactive git command inside repo_dir with explicit timeout."""
+    """Run a non-interactive git command inside repo_dir with explicit timeout.
+
+    Read-only queries automatically disable git's optional index locks so background
+    status/diff probes cannot leave stale .git/index.lock files or collide with active merges.
+    """
+    git_args = list(args)
+    has_flag = "--no-optional-locks" in git_args
+    first_subcmd = next((a for a in git_args if not a.startswith("-")), "")
+    is_readonly = has_flag or first_subcmd in _READONLY_GIT_SUBCOMMANDS
+    cmd = ["git"]
+    env: dict[str, str] | None = None
+    if is_readonly:
+        env = dict(os.environ)
+        env["GIT_OPTIONAL_LOCKS"] = "0"
+        if not has_flag:
+            cmd.append("--no-optional-locks")
+    cmd.extend(["-C", str(repo_dir), *git_args])
     return subprocess.run(
-        ["git", "-C", str(repo_dir), *args],
+        cmd,
         stdin=subprocess.DEVNULL,
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
         text=True,
         timeout=timeout,
         check=False,
+        env=env,
     )
 
 

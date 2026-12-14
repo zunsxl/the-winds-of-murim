@@ -2460,6 +2460,28 @@ class TestAntiTruncationAndRecovery(unittest.TestCase):
             self.assertFalse(daemon._has_active_children(ctx_no_child))
             self.assertEqual(daemon._check_breach_reason(ctx_no_child, tstate, log_size=1024, has_active_children=False), "LIVELOCK_MAX_WALL")
 
+    def test_run_git_disables_optional_locks_for_readonly_subcommands(self) -> None:
+        captured: list[tuple[list[str], dict[str, str] | None]] = []
+
+        def fake_run(cmd, *args, **kwargs):
+            captured.append((list(cmd), kwargs.get("env")))
+            return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
+
+        with mock.patch.object(orch_common.subprocess, "run", side_effect=fake_run):
+            orch_common.run_git(Path("/tmp/repo"), ["status", "--short"], timeout=10)
+            orch_common.run_git(Path("/tmp/repo"), ["merge", "--no-ff", "feat"], timeout=60)
+
+        self.assertEqual(len(captured), 2)
+        status_cmd, status_env = captured[0]
+        self.assertEqual(status_cmd, ["git", "--no-optional-locks", "-C", "/tmp/repo", "status", "--short"])
+        self.assertIsNotNone(status_env)
+        assert status_env is not None
+        self.assertEqual(status_env.get("GIT_OPTIONAL_LOCKS"), "0")
+
+        merge_cmd, merge_env = captured[1]
+        self.assertEqual(merge_cmd, ["git", "-C", "/tmp/repo", "merge", "--no-ff", "feat"])
+        self.assertIsNone(merge_env)
+
 
 if __name__ == "__main__":
     unittest.main()
