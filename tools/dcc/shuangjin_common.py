@@ -27,7 +27,7 @@ REVISION = 20261214
 # Authenticate the frozen indices too: rehashing a changed page into a local
 # descriptor must not permit a second layout at the same revision.
 INDEX_SHA256 = {
-    'Buildings': '2755c5436990cd0cc6017265a1cbe5e005c084f81c05d23e418be96a6de3f5ae',
+    'Buildings': '8f4f6497f3db93cdd36763458d62acef1a40dd8128dfde486cccaf15de55ad06',
     'Doors': '12720214e834907d3d9049fd3e7eeae552a697edff165366ca12de0f9d36dd91',
     'Motion': '3f752e8fe2c72d58ebea87899bf173c35d3895c02635c6b2e89cc8bf95416b6d',
 }
