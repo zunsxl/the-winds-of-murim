@@ -254,9 +254,19 @@ def _validate_connectives_stalls_scenes_cover(
     placed_conn = {c["design"] for c in connectives}
     if expected_conn - placed_conn:
         errors.append(f"Missing ART-033 connective designs: {sorted(expected_conn - placed_conn)[:5]}")
+    if len(connectives) != len(expected_conn):
+        errors.append(f"Expected {len(expected_conn)} connectives, got {len(connectives)}")
+    seen_centers: Dict[Tuple[int, int, int], str] = {}
     for c in connectives:
         if c["subfamily"] in ("Paifang", "MarketArcade", "OverheadSpan") and c.get("headroomClearCm", 0) < 260:
             errors.append(f"Connective {c['id']} headroomClearCm={c.get('headroomClearCm')} < 260")
+        center_key = (int(c["centerCm"][0]), int(c["centerCm"][1]), int(c["centerCm"][2]))
+        if center_key in seen_centers:
+            errors.append(
+                f"Duplicate connective centerCm {list(center_key)} shared by {seen_centers[center_key]} and {c['design']}"
+            )
+        else:
+            seen_centers[center_key] = c["design"]
 
     if len(stalls) != 204:
         errors.append(f"Expected 204 stalls, got {len(stalls)}")

@@ -737,13 +737,19 @@ def _emit_berths(geo: geom.TerrainGeography, berths_by_d: Dict[int, List[Dict[st
     hull_by_cls = {c[0]: (c[3], c[4]) for c in sp.VESSEL_CLASS_QUOTAS}
     placed_polys: List[List[Tuple[float, float]]] = []
 
-    # Keep >= 50 cm clearance from the 4 D1 FreightPiers and 3 D1 BoatSheds.
+    # Keep >= 50 cm clearance from the 4 D1 FreightPiers, 3 D1 BoatSheds, Landings, and WaterStairs.
     for py in (-22500, -14200, -1600, 11800):
         cx = int(round(geo.coast_x_cm(py)))
         placed_polys.append([(cx - 2450.0, py - 310.0), (cx + 150.0, py - 310.0), (cx + 150.0, py + 310.0), (cx - 2450.0, py + 310.0)])
     for py in (-19500, -8000, 5400):
         cx = int(round(geo.coast_x_cm(py)))
         placed_polys.append([(cx - 380.0, py - 260.0), (cx + 300.0, py - 260.0), (cx + 300.0, py + 260.0), (cx - 380.0, py + 260.0)])
+    for d_num, y0, x_off, l_dx, _ in ((1, -18200, 100, -600, 180), (1, 3200, 100, -600, 180), (6, 20400, 120, -700, 200)):
+        cx = int(round(geo.coast_x_cm(y0)))
+        placed_polys.append([(cx + l_dx - 160.0, y0 - 260.0), (cx + x_off + 60.0, y0 - 260.0), (cx + x_off + 60.0, y0 + 260.0), (cx + l_dx - 160.0, y0 + 260.0)])
+    for d_num, y0, _ in ((1, -9800, 195), (6, 18200, 240)):
+        cx = int(round(geo.coast_x_cm(y0)))
+        placed_polys.append([(cx - 240.0, y0 - 200.0), (cx + 280.0, y0 - 200.0), (cx + 280.0, y0 + 200.0), (cx - 240.0, y0 + 200.0)])
 
     def _can_place(bx: int, by: int, yaw: int, cls_name: str, check_estuary: bool = False) -> Optional[List[Tuple[float, float]]]:
         lh, bh = hull_by_cls[cls_name]
@@ -778,7 +784,7 @@ def _emit_berths(geo: geom.TerrainGeography, berths_by_d: Dict[int, List[Dict[st
 
     # 2. Canal slots: 16 MainCanal Sampan + 8 NarrowResidentialCanal Utility + 8 BridgeCrossing (4 Sampan, 4 Utility).
     canal_specs = [
-        ("North", (0.15, 0.23, 0.39, 0.47, 0.63, 0.71, 0.85, 0.94), 450.0, 780.0, "MainCanal", "Sampan"),
+        ("North", (0.15, 0.23, 0.39, 0.47, 0.665, 0.71, 0.85, 0.94), 450.0, 780.0, "MainCanal", "Sampan"),
         ("South", (0.12, 0.20, 0.36, 0.44, 0.60, 0.68, 0.82, 0.90), 450.0, 780.0, "MainCanal", "Sampan"),
         ("Cross", (0.12, 0.24, 0.36, 0.52, 0.62, 0.72, 0.84, 0.93), 372.0, 660.0, "NarrowResidentialCanal", "Utility"),
     ]
@@ -796,7 +802,7 @@ def _emit_berths(geo: geom.TerrainGeography, berths_by_d: Dict[int, List[Dict[st
                 raise RuntimeError(f"Failed canal slot {cname} frac={frac}")
 
     for cname, frac, side, cls_name in (
-        ("North", 0.31, -1.0, "Sampan"), ("North", 0.55, 1.0, "Sampan"),
+        ("North", 0.35, -1.0, "Sampan"), ("North", 0.55, 1.0, "Sampan"),
         ("South", 0.28, 1.0, "Sampan"), ("South", 0.75, 1.0, "Sampan"),
         ("North", 0.79, -1.0, "Utility"), ("North", 0.90, 1.0, "Utility"),
         ("South", 0.52, -1.0, "Utility"), ("South", 0.96, -1.0, "Utility"),
@@ -821,6 +827,10 @@ def _emit_berths(geo: geom.TerrainGeography, berths_by_d: Dict[int, List[Dict[st
                 cx = int(round(geo.coast_x_cm(py)))
                 bx = cx - x_off
                 shore_x = cx + 140 if x_off < 1100 else cx - (x_off - 700)
+                if x_off < 1100 and (
+                    geo.is_in_canal(shore_x, py - 240, 100.0) or geo.is_in_canal(shore_x, py + 240, 100.0)
+                ):
+                    continue
                 z_anchor = 185 if x_off < 1100 else 160
                 if _add_slot(d_num, bx, py, 90, [shore_x, py - 240, z_anchor], [shore_x, py + 240, z_anchor], ws, cls_name, True):
                     placed += 1
@@ -861,6 +871,7 @@ def _emit_connectives(
 ) -> None:
     corrs_by_d = {d: [c for c in sp.STREET_CORRIDOR_SPECS if c["district"] == d] for d in range(1, 7)}
     hubs_by_d = {d: [h for h in sp.HUB_SPECS if h["district"] == d] for d in range(1, 7)}
+    arcade_fracs = (0.32, 0.36, 0.28, 0.32, 0.36, 0.28, 0.68, 0.72)
     seq = 0
     for sub, cnt in sp.ART033_SUBFAMILIES:
         for i in range(1, cnt + 1):
@@ -870,17 +881,33 @@ def _emit_connectives(
                 d_num = (1, 2, 2, 2, 4, 4, 1, 4)[i - 1]
             corr = corrs_by_d[d_num][(i - 1) % len(corrs_by_d[d_num])]
             hub = hubs_by_d[d_num][(i - 1) % len(hubs_by_d[d_num])]
-            frac = 0.2 + 0.6 * ((i % 4) / 3.0)
+            if sub == "Paifang":
+                frac = 0.12
+            elif sub == "MarketArcade":
+                frac = arcade_fracs[i - 1]
+            elif sub == "OverheadSpan":
+                frac = 0.48 if i <= 6 else 0.84
+            elif sub == "CourtyardWall":
+                frac = 0.22 if i <= 6 else 0.76
+            elif sub == "MasonryRetain":
+                frac = 0.40 if i <= 6 else 0.60
+            else:
+                frac = 0.50
             px, py, tx, ty = geom.sample_polyline_frac(corr["xy"], frac)
             cx, cy = int(round(px)), int(round(py))
             yaw = int(round(math.degrees(math.atan2(ty, tx)))) % 360
-            if sub in ("CourtyardWall", "MasonryRetain"):
+            if sub == "CourtyardWall":
                 nx, ny = -ty, tx
                 cx = int(round(px + nx * (corr["widthCm"] * 0.5 + 120.0)))
                 cy = int(round(py + ny * (corr["widthCm"] * 0.5 + 120.0)))
+            elif sub == "MasonryRetain":
+                nx, ny = ty, -tx
+                cx = int(round(px + nx * (corr["widthCm"] * 0.5 + 120.0)))
+                cy = int(round(py + ny * (corr["widthCm"] * 0.5 + 120.0)))
             elif sub == "CivicFocal":
-                cx = hub["center"][0] + ((i % 3) - 1) * 320
-                cy = hub["center"][1] + ((i % 2) * 240 - 120)
+                sign = -1 if i <= 6 else 1
+                cx = hub["center"][0] + sign * (280 + ((i - 1) % 3) * 180)
+                cy = hub["center"][1] + sign * (180 + ((i - 1) % 2) * 160)
             cz = geom.terrain_elevation_cm(cx, cy, d_num)
 
             headroom = 0
