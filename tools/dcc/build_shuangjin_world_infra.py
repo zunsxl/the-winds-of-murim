@@ -1,4 +1,4 @@
-"""SJ021 streets, canal, estuary and working quay. All dimensions in cm.
+"""SJ022 streets, canal, estuary and working quay. All dimensions in cm.
 
 Blender -b --factory-startup --python-exit-code 1 -P this.py [-- --render]
 Run build_shuangjin_vessels.py the same way, then project Python this.py --compose.
@@ -15,15 +15,15 @@ import shuangjin_common as sj
 
 ROOT = sj.ROOT
 PREVIEWS = ROOT / 'Saved/Previews/DCC'  # inherited foliage builder
-SHEETS = ROOT / 'Saved/Previews/REM1-TA-WATERFRONT-SCENES'
+SHEETS = ROOT / 'Saved/Previews/ARCH-007'
 VIEWS = ('eye', 'quarter', 'back', 'roof', 'inside', 'silhouette')
-WORLD = ('Streets', 'Waterfront')  # ART-021 sheets are not part of this remediation
+WORLD = ('Waterfront', 'Water', 'Streets')
 
 
 def compose():
     from PIL import Image, ImageDraw
     catalog = sj.load_catalog()
-    for folder in (*WORLD, 'Vessels'):
+    for folder in (*WORLD, 'Vessels', 'Connectives'):
         names = [k for k, r in catalog.items() if Path(r['mesh']).parent.name == folder]
         for start in range(0, len(names), 6):
             group = names[start:start+6]
@@ -53,7 +53,7 @@ import bpy
 import numpy as np
 from mathutils import Vector
 import common_fbx as fbx
-from common_fbx import stable_fbx_metadata  # shared with the foliage and kit pipelines
+from common_fbx import stable_fbx_metadata  # re-exported for legacy downstream builders
 
 WOOD = 'WharfTimberWrap'
 STONE = 'CanalMasonryWrap'
@@ -122,10 +122,10 @@ class PortMesh:
         self.uvs.extend(uv)
         self.indices.append(self.row['slots'].index(slot))
 
-    def loft(self, rings, mat, *, cap=None):
+    def loft(self, rings, mat, *, cap=None, top=None, top_uv=None):
         rows = [self.points(ring) for ring in rings]
         self.face(rows[0][::-1], cap or mat)
-        self.face(rows[-1], cap or mat)
+        self.face(rows[-1], top or cap or mat, top_uv)
         for a,b in zip(rows,rows[1:]):
             for j in range(len(a)):
                 self.face([a[j-1],a[j],b[j],b[j-1]],mat)
@@ -190,9 +190,10 @@ class PortMesh:
         uv = mesh.uv_layers.new(name='UVMap')
         uv.data.foreach_set('uv', np.array(self.uvs, dtype=np.float32).ravel())
         if self.wind:
-            weights = mesh.color_attributes.new(name='WindWeights', type='FLOAT_COLOR', domain='POINT')
-            for i,w in enumerate(weights.data):
-                w.color = self.wind.get(i,(0,0,0,1))
+            weights = mesh.color_attributes.new(name='WindWeights', type='FLOAT_COLOR', domain='CORNER')
+            mesh.color_attributes.active_color = weights
+            colors = [self.wind.get(loop.vertex_index,(0,0,0,1)) for loop in mesh.loops]
+            weights.data.foreach_set('color', np.asarray(colors,dtype=np.float32).ravel())
         if mesh.validate():
             raise ValueError(f'{self.name}: invalid geometry')
         mesh.update()
@@ -239,7 +240,7 @@ def water(m, heights):
         # Grade offshore cells to the preserved vista. Do not split the seam
         # where dry land covers the grid, or leave long fans across the berths.
         west, north, _, east, south, _ = m.row['boundsCm']
-        xs = [*np.linspace(west,-32000,39)[:-1],*range(-32000,seam*100+1,125)]
+        xs = [*np.linspace(west,-32000,25)[:-1],*range(-32000,seam*100+1,125)]
         ys = [*range(north,-30000,5000),*range(-30000,30000,100),*range(30000,south+1,5000)]
         prev = None
         for y in ys:
@@ -259,7 +260,10 @@ def newel(m,x,y,base,top,stone=False):
     mat = STONE if stone else WOOD
     size = 28 if stone else 19
     m.box(mat,(x,y,(base+top-12)/2),(size,size,top-base-12),1.7)
-    m.box(mat,(x,y,top-7),(size+6,size+6,14),2.8)
+    if stone:
+        m.tube(mat,[(x,y,top-h) for h in (18,12,5,0)],(13,17,17,13),16)
+    else:
+        m.box(mat,(x,y,top-7),(size+6,size+6,14),2.8)
     m.box(BRONZE if not stone else STONE,(x,y,top-20),(size+2,size+2,5),.8)
     m.box(mat,(x,y,base+9),(size+5,size+5,23),1)
 
@@ -291,6 +295,9 @@ def pile(m,x,y,top):
     m.tube(WOOD,[(x,y,-340),(x,y,top-9),(x,y,top)],(19,18,16),12,cap=PEG)
     for dz in (14,21,28):
         m.tube(BRONZE if dz==21 else WOOD,[(x,y,top-dz-4),(x,y,top-dz)],20,12)
+    # Caulked waterline hoops stand proud of the salt-stained shaft.
+    for z in (-12,12):
+        m.tube(BRONZE,[(x,y,z),(x,y,z+4)],19.6,14)
     m.block((x,y,(top-340)/2),(36,36,top+340))
 
 
@@ -305,7 +312,7 @@ def bridge(m):
     def level(x):
         return crown-220*max(0,abs(x-center)-flat)/(center-flat)
     if stone:
-        radius = center*(.65+.036*n)
+        radius = center*(.70+.032*n)
         def soffit(x):
             return (crown-85)*math.sqrt(max(0,1-((x-center)/radius)**2))
         arc = [center-radius*math.cos(math.pi*i/40) for i in range(41)]
@@ -335,7 +342,7 @@ def bridge(m):
                 pile(m,x,y,level(x)+38)
                 # Seat the knee in the *uphill* stringer, not the pile datum.
                 seat = x+math.copysign(185+25*n,center-x)
-                m.beam(WOOD,(x,y,97),(seat,y,level(seat)-29),20)
+                m.beam(WOOD,(x,y,164),(seat,y,level(seat)-29),20)
                 if y>0:
                     m.box(WOOD,(x,0,level(x)-66),(36,width,32),1.5,solid=True)
         for side in SIDES:
@@ -430,7 +437,7 @@ def timber_deck(m):
         newel(m,23,side*(width/2-23),start,start+120)
         m.block((23,side*(width/2-23),start+60),(22,22,120))
     m.eye = ((-90,65,start+175),(420,0,end+15))
-    m.inside = ((length+240,-250,110),(length-240,0,64))
+    m.inside = ((length+240,-250,175),(length-240,0,64))
 
 
 def masonry(m):
@@ -488,8 +495,10 @@ def masonry(m):
     # bridge/landing junctions. Keep the center and stair throats clear.
     for x in (46,length-46):
         y = 161 if n%2 else -161
-        newel(m,x,y,start,start+120,True)
-        m.box(WOOD,(x,y,start+48),(31,31,10),1,cap=BRONZE)
+        m.tube(STONE,[(x,y,start+z) for z in (0,9,14,30,89,101,114,120)],
+               (26,26,21,15,14,23,23,17),20)
+        for z in (37,43,49):
+            m.tube(WOOD,[(x,y,start+z),(x,y,start+z+5.7)],17,16,cap=BRONZE)
         m.block((x,y,start+60),(32,32,120))
     m.eye = ((-60,45,start+175),(540,0,start))
     m.inside = ((415,-540,175),(590,0,60))
@@ -529,6 +538,9 @@ def shed(m):
             m.beam(TILE,(0,a,roof(0,a)-5),(0,b,roof(0,b)-5),(680,12),solid=True)
         for i,x in enumerate(np.linspace(-334,334,45)):
             m.tube(TILE,[(x,y*.98,roof(x,y*.98)) for y in ys],5,8)
+            m.tube(TILE,[(x,side*y,roof(x,y)) for y in (247,259)],6,12)
+            for y in (106,212):
+                m.tube(TILE,[(x,side*t,roof(x,t)) for t in (y-3,y+3)],5.9,10)
             if i%2==0:
                 for a,b in zip(ys,ys[1:]):
                     m.beam(WOOD,(x,a,roof(x,a)-14),(x,b,roof(x,b)-14),11)
@@ -555,27 +567,41 @@ def grade(h,x,y):
     return float(h[504+round(y/100),504+round(x/100)])
 
 
+FLAG = 'CurvedFlagstoneClamp'
+SILL = (FLAG, (402.5/2048,798.5/2048,1646.5/2048,970.5/2048))
+
+
 def front_steps(m,lot,h):
-    """Local sill at the leading edge, aligned even for rotated return bays."""
+    """The long fifth-course stone runs crosswise, including oblique shopfronts."""
     x,y,z = m.row['sockets']['Sill_'+lot['id']]
     dx,dy = sj.transform_cm((0,-1,0),(0,0,0),lot['yawDeg'])[:2]
     def step(u,v,top,width,run,depth,mat,solid=False):
-        center = (x+u*dx-v*dy,y+u*dy+v*dx,top-depth/2)
-        size = (run,width,depth) if dx else (width,run,depth)
-        m.box(mat,center,size,1.2,solid=solid)
+        def point(along,cross,dz):
+            return (x+along*dx-cross*dy,y+along*dy+cross*dx,top+dz)
+        def ring(a,b,dz):
+            return [point(u+a*i,v+b*j,dz) for i,j in CORNERS]
+        a,b = run/2,width/2
+        if solid:
+            m.hulls.append(ring(a,b,-depth)+ring(a,b,0))
+        if mat==SILL:
+            l,t,r,f = SILL[1]
+            m.loft([ring(a,b,-depth),ring(a,b,-1),ring(a-1,b-1,0)],PAVE,top=FLAG,
+                   top_uv=[(l,1-t),(l,1-f),(r,1-f),(r,1-t)])
+        else:
+            m.loft([ring(a,b,-depth),ring(a,b,0)],mat)
     delta = z-grade(h,x+dx*182,y+dy*182)
     count = min(5,max(1,round(abs(delta)/16)))
     rise = max(-17,min(17,delta/count))
     for i in range(count+1):
-        run = 66 if i==0 else 34
-        u = 33 if not i else 49+i*34
+        run = 44 if i==0 else 34
+        u = 21 if not i else 26+i*34
         top = z-i*rise
-        step(u,0,top,266,run,31,PAVE,True)
+        step(u,0,top,266,run,31,SILL,True)
         for s in SIDES:
             step(u,s*141,top+4,18,run,40,STONE)
-    step(34,0,z+.35,110,38,1.25,cell('ContactClamp',1,1))
-    if not m.eye:
-        m.eye = ((x+340*dx-80*dy,y+340*dy+80*dx,z+175),(x,y,z))
+    step(60,-60,z-rise+.3,62,20,1,cell('ContactClamp',1,1))
+    if not m.inside:
+        m.inside = ((x+340*dx-80*dy,y+340*dy+80*dx,z+175),(x,y,z))
 
 
 def bollards(m,low):
@@ -589,107 +615,91 @@ def bollards(m,low):
         for dz in (-6,0,6):
             m.tube(cell('ContactClamp',3,1),[(x,y,z+dz-3),(x,y,z+dz+3)],18,12)
         m.tube(cell('ContactClamp',0,3),[(x,y,-29),(x,y,25)],18.3,12)
+        m.tube(STONE,[(x,y,z+t) for t in (10,15,23,27)],(16,21,20,15),16)
 
 
-def paving(m,links,lots,h):
-    left,north,bottom,right,south,top = m.row['boundsCm']
-    footprints = [sj.footprint_bounds(r) for r in lots]
-    for link in links:
-        if link['kind'] not in ('street','lane'):
-            continue
-        main = link['kind']=='street'
-        x0,y,_ = link['pointsCm'][0]
-        x1 = link['pointsCm'][1][0]
-        # The Twin-Ford link shadows the shipping lane. Carry the dry walk on
-        # its bank, never seal the marked channel with a through-slab.
-        if main and link['ownerId']=='D1':
-            y -= 1270
-        width = link['widthCm']
-        if not main:
-            y = max(north+width/2,y-120)
-        a0,b0 = max(left,x0-240),min(right,x1+240)
-        cuts = np.linspace(a0,b0,math.ceil((b0-a0)/150)+1)
-        previous = None
-        for i,(a,b) in enumerate(zip(cuts,cuts[1:])):
-            x = (a+b)/2
-            ground = grade(h,x,y)
-            if (ground<max(45,bottom+15) or ground>top-9 or
-                    any(a<r and b>l and y-width/2<s and y+width/2>t for l,t,r,s in footprints)):
-                previous = None
+def spline(points):
+    """Round each change of heading with a tangent quadratic, retaining endpoints."""
+    nodes = list(map(Vector,points))
+    path = [nodes[0]]
+    for a,b,c in zip(nodes,nodes[1:],nodes[2:]):
+        reach = min(920,(a-b).length*.33,(c-b).length*.33)
+        p,q = (b+(v-b).normalized()*reach for v in (a,c))
+        path.extend(p*(1-t)**2+b*(2*t*(1-t))+q*t*t for t in (i/12 for i in range(13)))
+    path.append(nodes[-1])
+    return path
+
+
+def stations(path):
+    xy = np.array(path)[:,:2]
+    distance = np.r_[0,np.cumsum(np.linalg.norm(np.diff(xy,axis=0),axis=1))]
+    # Four intervals per full atlas. Equal arc-length sampling keeps V
+    # continuous even on the interior of bends and avoids sliver UVs.
+    length = distance[-1]
+    cuts = np.linspace(0,length,4*max(1,round(length/420))+1)
+    xy = np.array([np.interp(cuts,distance,v) for v in xy.T]).T
+    forward = np.gradient(xy,axis=0)
+    forward /= np.linalg.norm(forward,axis=1)[:,None]
+    return xy,forward[:,::-1]*[1,-1],np.interp(cuts,distance,[p.z for p in path])
+
+
+def ribbon(m,link,h):
+    xy,normal,z = stations(spline(link['pointsCm']))
+    half = link['widthCm']/2
+    high = m.row['boundsCm'][5]
+    stepped = link['kind']=='stair_street'
+    for i,(x,y) in enumerate(xy):
+        z[i] = min(high-12,max(z[i],grade(h,x,y))+4)
+    if not m.eye or stepped:
+        k = len(xy)//3
+        m.eye = ((*xy[k],z[k]+175),(*xy[k+4],z[k+4]+10))
+    for j in range(len(xy)-1):
+        a,b = xy[j:j+2]
+        length = np.linalg.norm(b-a)
+        forward = (b-a)/length
+        heights = z[j:j+2].copy()
+        if stepped:
+            heights[:] = 14*math.floor(np.mean(heights)/14)+7
+        def point(t,u,dz=0):
+            return (*(xy[j+t]+normal[j+t]*u),heights[t]+dz)
+        # Top, bed, bevelled coping stones and exposed cheeks. U is across
+        # the lane, V is distance along the spline, not world X or Y.
+        cap = m.points([point(t,s*(half-24)) for t,s in ((0,-1),(0,1),(1,1),(1,-1))])
+        v = j%4
+        m.face(cap,FLAG,[(.004+.992*u,.004+.248*(v+t)) for u,t in ((0,0),(1,0),(1,1),(0,1))])
+        for s in SIDES:
+            lo,hi = sorted((s*(half-24),s*half))
+            m.loft([[point(t,u,dz) for u,dz in ((hi,-41),(lo,-41),(lo,1),(lo+2,3),(hi-2,3),(hi,1))]
+                    for t in (0,1)],STONE)
+        m.loft([[point(t,u,dz) for u,dz in ((half-24,-58),(24-half,-58),(24-half,-.6),(half-24,-.6))]
+                for t in (0,1)],PAVE)
+        # Oriented UBX under this arc interval. Overlap the adjacent
+        # interval slightly to keep a continuous support at miter joints.
+        dz = heights[1]-heights[0]
+        along = Vector((*forward,dz/length)).normalized()
+        across = Vector((-forward[1],forward[0],0))
+        up = along.cross(across).normalized()
+        center = Vector((*((a+b)/2),np.mean(heights)))
+        m.hulls.append([center+along*i*(math.hypot(length,dz)/2+2)+across*k*half+up*depth
+                        for depth in (-48,0) for i,k in CORNERS])
+
+
+def plaza(m,link,h,pits):
+    """Follow the finished grade. Leave canal water and planting beds exposed."""
+    x,y,z = link['centerCm']
+    w,d = link['halfCm']
+    nx,ny = math.ceil(w/190),math.ceil(d/190)
+    for i in range(nx):
+        for j in range(ny):
+            a,b = x-w+w*(2*i+1)/nx,y-d+d*(2*j+1)/ny
+            if any(l-w/nx<a<r+w/nx and t-d/ny<b<f+d/ny for l,t,r,f in pits):
                 continue
-            z = min(top-9,ground+5)
-            # Resolve steep terrace changes as short full-width stair flights.
-            # The subgrade follows the lower side so a landing never floats.
-            toe = min(grade(h,x,y+d*width/2) for d in SIDES)
-            depth = min(z-bottom,max(95,z-toe+22))
-            if previous is not None and abs(previous-z)>18:
-                steps = min(5,math.ceil(abs(previous-z)/17))
-                run = (b-a)/steps
-                for k in range(steps):
-                    tread = previous+(z-previous)*(k+1)/steps
-                    base = max(bottom,min(z,previous,toe)-36)
-                    m.box(PAVE,(a+(k+.5)*run,y,(tread+base)/2),
-                          (run,width,tread-base),solid=True)
-                previous = z
+            ground = grade(h,a,b)
+            if ground<=20:
                 continue
-            previous = z
-            m.block((x,y,z-depth/2),(b-a,width,depth))
-            m.box(STONE,(x,y,z-(depth+10)/2),(b-a,width,max(2,depth-10)))
-            # Broad stretchers and a gutter broken at transverse scuppers.
-            rows = 5 if main else 3
-            edge = y-width/2
-            channel = 40 if main else 0
-            course = (width-channel)/rows
-            for j in range(rows):
-                v = edge+channel+course*(j+.5)
-                m.box(PAVE,(x,v,z-6),(b-a-.45,course-.4,12),.85)
-            if main:
-                # Cut the gutter out of the paving instead of superimposing
-                # a raised wood lattice. Paired stone lips finish flush.
-                m.box(STONE,(x,edge+20,z-8),(b-a-.4,39,6),.6)
-                for v in (edge+6,edge+34):
-                    m.box(PAVE,(x,v,z-5),(b-a-.4,11.6,10),1.1)
-                if i%7 not in (0,1):
-                    m.box(STONE,(x,y+254,z-11),(b-a-.3,26,22),1,cap=MOSS if i%5==0 else STONE)
-                if not m.inside:
-                    m.inside = ((x-235,y-128,z+175),(x+200,y-135,z))
-
-
-def apron(m,scene):
-    """Dressed work apron and bracket. Ground supports in the recipe refer
-    to this street mesh, not to a flat-plane estimate at the supplier lot.
-    """
-    width,depth = scene['apronCm']
-    origin,yaw = scene['workAnchorCm'],scene['workYawDeg']
-    def point(x,y,z):
-        return sj.transform_cm((x,y,z),origin,yaw)
-    def slab(mat,x,y,z,w,d,h,solid=False):
-        m.box(mat,point(x,y,z),(d,w,h) if yaw%180 else (w,d,h),.85,solid=solid)
-    base = max(m.row['boundsCm'][2]-origin[2],-48)
-    slab(STONE,0,-depth/2,(base-10)/2,width,depth,-base-10,True)
-    m.block(point(0,-depth/2,-6),(depth,width,12) if yaw%180 else (width,depth,12))
-    count = math.ceil(width/118)
-    for j in range(count):
-        x = width*((j+.5)/count-.5)
-        for i in range(3):
-            slab(PAVE,x,-depth*(i+.5)/3,-6,width/count-.3,depth/3-.3,12)
-    rise = scene['bracketCm']
-    if not rise:
-        return
-    x,y = width//2-49,48-depth
-    # A through-tenoned outreach on a shoe, with the lamp's suspension
-    # touching the underside of the beam. Keep the working face open.
-    post = y+89
-    slab(STONE,x,post,12,45,45,24,True)
-    slab(WOOD,x,post,rise/2+18,16,16,rise-12,True)
-    slab(WOOD,x,y+41,rise+6,14,134,12,True)
-    slab(STONE,x,post,rise+19,21,21,14)
-    m.beam(WOOD,point(x,post,rise-64),point(x,y+40,rise+1),10)
-    for z in (36,rise-19,rise-11):
-        slab(WOOD,x,post,z,21,21,6)
-    if any(i['variant'].startswith('SM_Trade_Sign_') for i in scene['items']):
-        # Tea/wine pennant on a separate peg, behind the swinging box.
-        slab(WOOD,x,post-20,rise-74,9,54,8)
+            top = min(m.row['boundsCm'][5]-6,ground+3)
+            m.box(PAVE,(a,b,top-25),(2*w/nx,2*d/ny,50),solid=True)
+            m.box((FLAG,(.004,.004,.996,.996)),(a,b,top+.75),(2*w/nx-.35,2*d/ny-.35,1.6),.45)
 
 
 def revet(m,h,axis,a,b,face,back,*,water=False,cap=None):
@@ -743,7 +753,7 @@ def canal_returns(m,h,layout,district):
     cheek at the cross-canal mouths; cover the dry terminal headwalls too.
     """
     west,_,_,east,_,_ = m.row['boundsCm']
-    seam = -8350
+    seam = -8253 if district=='D1' else -7750
     for link in layout['Links']:
         if link['kind']!='canal':
             continue
@@ -793,134 +803,115 @@ def canal_returns(m,h,layout,district):
         m.inside = ((-1720,-3450,172),(-2310,-2890,208))
 
 
-def terrace_returns(m,h,district,lots,doors):
-    if district=='D5':
-        # Between the three keyed residential pads the escarpments are
-        # about 3.2 and 3.7m high. End the returns at the street stair and
-        # preserve each cross lane, including the sill approach from below.
-        for x in (17864,19080):
-            for a,b in ((-26680,-6340),(-5660,14350)):
-                cuts = np.linspace(a,b,math.ceil((b-a)/346)+1)
-                for u,v in zip(cuts,cuts[1:]):
-                    face,back = x,x+306
-                    crest = max(grade(h,back,y) for y in (u,(u+v)/2,v))+10
-                    for door in doors:
-                        dx,dy,dz = door['locationCm']
-                        if u-230<dy<v+230 and abs(dx-x)<480:
-                            if door['yawDeg']==90 and dx<x:
-                                face = max(face,dx+242)
-                            elif door['yawDeg']==-90 and dx>back:
-                                crest = dz-2
-                    if crest-grade(h,x,(u+v)/2)>58:
-                        revet(m,h,1,u,v,face,back,cap=crest)
-        m.inside = ((18400,-12400,1900),(19100,-11600,1930))
-    elif district=='D6':
-        # Split the tall north scarp into planted benches; the north edge
-        # of the street catalog and the first occupied lot are hard stops.
-        for a in range(-12800,22000,400):
-            for face,back in ((16310,16650),(16650,16860),(17100,17520)):
-                if any(a<r and a+400>l and back>t-25 and face<s for l,t,r,s in lots):
-                    continue
-                revet(m,h,0,a,a+400,face,back)
-        m.inside = ((-7250,15900,1600),(-6570,16800,1910))
-        # The shrine bluff is over 20 m tall where the cut reaches the
-        # estuary. Profile the first dry sample, stepping around both slips.
-        for y in range(16300,25100,200):
-            if 17900<=y<18500 or 20100<=y<20700:
-                continue
-            coast = []
-            for v in (y,y+100,y+200):
-                edge = next((x for x in range(-19600,-13800,100) if grade(h,x,v)>0),None)
-                if edge is not None:
-                    coast.append(edge)
-            if coast:
-                revet(m,h,1,y,y+200,min(coast)-102,max(coast)+240,water=True)
+def terrace_returns(m,h):
+    """Skin steep H16 cells with dressed vertical-course masonry in their own frame.
+
+    Include neighbours of inclines and the toe; don't project cobbles down a
+    cliff from overhead. Landscape backs the cladding and supplies collision.
+    """
+    left,north,low,right,south,high = m.row['boundsCm']
+    dy,dx = np.gradient(h)
+    steep = (np.hypot(dx,dy)>100*math.tan(math.radians(18))) & (h>0)
+    cells = steep[1:,1:]|steep[:-1,1:]|steep[1:,:-1]|steep[:-1,:-1]
+    yy,xx = np.nonzero(cells)
+    visible = ((xx-504)*100>=left)&((xx-503)*100<=right)&((yy-504)*100>=north)&((yy-503)*100<=south)
+    points = {}
+    for i,j in zip(xx[visible],yy[visible]):
+        corners = [(i,j),(i+1,j),(i+1,j+1),(i,j+1)]
+        if any(h[y,x]+2>high or h[y,x]<low for x,y in corners):
+            continue
+        for x,y in corners:
+            if (x,y) not in points:
+                points[x,y] = m.points([((x-504)*100,(y-504)*100,h[y,x]+2)])[0]
+        a,b,c,d = [points[p] for p in corners]
+        m.face([a,b,c],STONE)
+        m.face([a,c,d],STONE)
+
+
+def street_limits(m,links,lots):
+    """Finish the four outer turning edges with inhabited scale guard returns.
+
+    The frozen envelope includes one 240 cm pedestrian return beyond the
+    outermost plot, shoulder or tie-off pin on each edge (§SJ022 catalog).
+    """
+    candidates = [p for k,p in m.row['sockets'].items() if 'Bollard' in k]
+    for lot in lots:
+        a,b,c,d = sj.footprint_bounds(lot)
+        candidates.extend(((a,b,lot['centerCm'][2]),(c,d,lot['centerCm'][2])))
+    for link in links:
+        if link['kind'] in ('hub','street','quay','alley','stair_street'):
+            radius = 0 if link['kind']=='hub' else link['widthCm']/2
+            candidates.extend((x+s*radius,y+s*radius,z) for x,y,z in link['pointsCm'] for s in SIDES)
+    left,north,low,right,south,high = m.row['boundsCm']
+    for axis in (0,1):
+        for s in SIDES:
+            x,y,z = max(candidates,key=lambda p:s*p[axis])
+            def pos(u,v,height):
+                return (x+s*u,y+v,height) if axis==0 else (x+v,y+s*u,height)
+            def size(u,v,height):
+                return (u,v,height) if axis==0 else (v,u,height)
+            m.box(PAVE,pos(106,0,z-16),size(268,260,32),1.4,solid=True)
+            for v in (-98,98):
+                base = max(low,z-220)
+                m.box(STONE,pos(202,v,(base+z)/2),size(62,62,z-base),2,solid=True)
+                newel(m,*pos(209,v,z),z+96,True)
+            for dz in (30,76):
+                m.box(WOOD,pos(209,0,z+dz),size(14,206,14),1)
+            m.block(pos(209,0,z+45),size(23,222,90))
+    # At the highest landing the guard is 110 cm; footings descend 220 cm
+    # at the bottom of the district. Open-air docks use through-piles below.
+    x,y,z = max(candidates,key=lambda p:p[2])
+    m.box(STONE,(x,y,z-16),(177,57,32),1,solid=True)
+    for s in SIDES:
+        newel(m,x+66*s,y,z,high,True)
+        m.block((x+66*s,y,z+55),(33,33,110))
+    m.box(WOOD,(x,y,z+81),(132,18,12),1.3,solid=True)
+    x,y,z = min(candidates,key=lambda p:p[2])
+    m.box(STONE,(x,y,(low+z)/2),(107,107,z-low),1,solid=True)
 
 
 def street(m,layout,h):
     district = m.name.split('_')[2]
     links = [r for r in layout['Links'] if r['ownerId']==district]
     lots = [r for r in layout['Lots'] if r['districtId'].startswith(district+'_')]
-    left,north,low,right,south,top = m.row['boundsCm']
-    paving(m,links,lots,h)
+    pits = [r['treePitBoundsCm'] for r in layout['Connectives'] if r['treePitBoundsCm']]
+    for link in links:
+        if link['kind'] in ('street','quay','alley','stair_street'):
+            ribbon(m,link,h)
+        elif link['kind']=='hub':
+            plaza(m,link,h,pits)
     if district in ('D1','D2'):
         canal_returns(m,h,layout,district)
-    if district in ('D5','D6'):
-        terrace_returns(m,h,district,[sj.footprint_bounds(r) for r in lots],layout['Doors'])
-    if 'WorkAprons' not in layout:
-        from build_shuangjin_scenes import plans
-        layout['WorkAprons'] = plans(layout,h)
-    for scene in layout['WorkAprons']:
-        if scene['district']==int(district[1]):
-            apron(m,scene)
+    terrace_returns(m,h)
     for lot in lots:
         if lot['kind']!='OpenAir':
             front_steps(m,lot,h)
         else:
+            # Keep the slip open at water level; sockets are seated on
+            # underwater caissons, not an inland open-air apron.
             x,y,z = lot['centerCm']
-            m.box(STONE,(x,y,z-63),(610,455,126),2,solid=True)
-            # Timber bents under the open works on an uneven bank; open voids
-            # are deliberate. The landscape does not fill OpenAir lots.
             for side in SIDES:
-                v = y+side*193
-                for u in (x-268,x,x+268):
-                    toe = max(low,grade(h,u,v)-42)
-                    if toe<z-126:
-                        m.box(WOOD,(u,v,(z-115+toe)/2),(40,40,z-115-toe),2,solid=True)
-                        m.box(STONE,(u,v,toe+31),(62,62,62),2)
-                        if toe<z-280:
-                            m.beam(WOOD,(u,v,z-274),(u+(114 if u<=x else -114),v,z-116),20)
-            for i in range(14):
-                m.box(WOOD,(x-273+42*i,y,z+.2),(41.6,442,4),.6)
-            if district not in ('D1','D6'):
-                base = min(z-76,max(low,grade(h,x,y+338)-24))
-                m.box(PAVE,(x,y+338,(z+base)/2),(320,244,z-base),1,solid=True,cap=STEP)
-    bollards(m,low)
-    # Return walls at the head of the upper court; foundation toe on the
-    # lowest terrace reaches the keyed depth even on the steep inland grades.
-    high = max(lots,key=lambda r:r['centerCm'][2])
-    x,y,z = high['centerCm']
-    y = sj.footprint_bounds(high)[3]+55
-    m.box(STONE,(x,y,z-34),(451,63,120),2,solid=True)
-    for side in SIDES:
-        newel(m,x+side*201,y,z+8,top,True)
-        m.block((x+side*201,y,z+55),(29,29,110))
-    m.box(WOOD,(x,y,z+74),(412,14,14),1.5)
-    for i in range(-9,10):
-        m.box(WOOD,(x+i*20,y,z+45),(6,7,47))
-    if low>=0:
-        lowest = min(lots,key=lambda r:r['centerCm'][2])
-        x,y,z = lowest['centerCm']
-        x = sj.footprint_bounds(lowest)[0]-24
-        m.box(STONE,(x,y,(low+z)/2),(48,382,z-low),2,solid=True)
-    # Quay stairs, bridges and loading aprons need a real land-side return.
+                for u in np.linspace(-268,268,int(lot['design'][-2:])+2):
+                    a,b,_ = sj.transform_cm((u,193*side,0),(x,y,z),lot['yawDeg'])
+                    m.box(STONE,(a,b,z-110),(55,55,220),1.7,solid=True)
+    bollards(m,m.row['boundsCm'][2])
+    street_limits(m,links,lots)
     for link in links:
-        if link['kind'] in ('bridge','landing','stair'):
-            a,b = link['pointsCm']
-            for (x,y,z),other in ([(a,b),(b,a)] if link['kind']=='bridge' else [(a,b)]):
-                dx,dy = (int(np.sign(v-u)) if abs(v-u)>200 else 0 for u,v in zip((x,y),other))
-                width = link['widthCm']
-                m.box(PAVE,(x-dx*110,y-dy*110,z-46),(220,width,92) if dx else (width,220,92),1,solid=True)
-    # End returns: cap the outer finger, canal corners and turning courts.
-    if district=='D1':
-        y = next(r['pointsCm'][1][1] for r in links if r['design']=='SM_Port_FreightPier_03')
-        m.box(WOOD,(left+120,y,144),(240,510,32),1,solid=True)
-        for side in SIDES:
-            pile_top = 230
-            m.box(WOOD,(left+30,y+side*215,(low+pile_top)/2),(34,34,pile_top-low),2,solid=True)
-    pins = [v for k,v in m.row['sockets'].items() if 'Bollard' in k]
-    if pins:
-        for axis,limit,sign in ((0,left,-1),(0,right,1),(1,north,-1),(1,south,1)):
-            pin = max(pins,key=lambda p:sign*p[axis])
-            if abs(pin[axis]-limit)==240:
-                x,y,z = pin
-                m.box(WOOD,(x+(120*sign if not axis else 0),y+(120*sign if axis else 0),z-54),
-                      (176,240,26) if axis else (240,176,26),1,solid=True)
-                x,y = (x,y+203*sign) if axis else (x+203*sign,y)
-                m.box(WOOD,(x,y,(low+z-47)/2),(23,23,z-47-low),1,solid=True)
+        if link['kind'] not in ('bridge','landing','stair'):
+            continue
+        a,b = link['pointsCm']
+        for (x,y,z),other in ([(a,b),(b,a)] if link['kind']=='bridge' else [(a,b)]):
+            dx,dy = (int(np.sign(v-u)) if abs(v-u)>200 else 0 for u,v in zip((x,y),other))
+            width = link['widthCm']
+            m.box(PAVE,(x-dx*110,y-dy*110,z-46),(220,width,92) if dx else (width,220,92),1,solid=True)
 
 
 def build_world(m,layout,h):
+    if m.row['category']=='BoatShed':
+        sites = [r for r in layout['Lots'] if r['design']==m.name]
+        if not sites or any(r['kind']!='OpenAir' or r['districtId'][:2] not in ('D1','D2')
+                            or not -10<=r['centerCm'][2]<=35 for r in sites):
+            raise ValueError(f'{m.name}: not at D1/D2 water datum')
     if m.row['artId']=='ART-020':
         street(m,layout,h)
     elif m.row['artId']=='ART-021':
@@ -941,9 +932,19 @@ def preview_material(mat):
     textures = {WOOD:'Waterfront/T_Waterfront_WharfTimber',STONE:'Waterfront/T_Waterfront_CanalMasonry',
                 TILE:'Architecture/T_Arch_RoofClayTile',PAVE:'Architecture/T_Arch_StoneAshlar',
                 'VesselsCanvasClamp':'Props/T_Props_VesselsCanvas','JoineryClamp':'Detail/T_SJ_Joinery',
-                'ContactClamp':'Detail/T_SJ_Contact','TradeClamp':'Detail/T_SJ_Trade'}
+                'ContactClamp':'Detail/T_SJ_Contact','TradeClamp':'Detail/T_SJ_Trade',
+                'TimberWrap':'Architecture/T_Arch_TimberWeathered'}
+    for name in ('ConnectiveStone','CurvedFlagstone','WeatheredPlaster','BazaarCloth'):
+        textures[name+'Clamp'] = 'Connectives/T_SJ_'+name
     if slot in textures:
-        path = ROOT/'ArtSource/Concepts_2D/Shuangjin'/(textures[slot]+'_D.png')
+        key = textures[slot]+'_D.png'
+        # Partial-LFS workers can smudge just the new Designer albedos to
+        # Saved/Previews/ARCH-007/Source without changing the source tree.
+        paths = (ROOT/'ArtSource/Concepts_2D/Shuangjin'/key, SHEETS/'Source'/Path(key).name,
+                 ROOT/'Staging/Textures/Shuangjin'/key)
+        path = next((p for p in paths if p.is_file() and p.stat().st_size>256),None)
+        if not path:
+            raise FileNotFoundError(key)
     else:
         slot = slot.replace('Foliage_Willow','Leaf_Willow')
         path = ROOT/'Staging/Textures/Foliage'/f'T_{slot}_D.png'
@@ -965,7 +966,7 @@ def sheet_camera(scene,camera,views,radius):
     camera.rotation_euler = (math.pi,0,0)
     lens = camera.data
     lens.type = 'CUSTOM'
-    text = bpy.data.texts.new('SJ021_sheet.osl')
+    text = bpy.data.texts.new('SJ022_sheet.osl')
     text.write('''shader camera(output point position=0.0, output vector direction=0.0,
                                 output color throughput=1.0) {
         vector st = camera_shader_raster_position()*vector(2,3,0);
@@ -1067,7 +1068,7 @@ def render(obj, family, samples, asset=None):
 def run(builder,folders):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--only',nargs='+')
-    parser.add_argument('--with-water',action='store_true')
+    parser.add_argument('--with-water',action='store_true',help='Water is included by default')
     parser.add_argument('--render',action='store_true')
     parser.add_argument('--preview-only',action='store_true',help='reuse the CPU scene without writing FBX')
     parser.add_argument('--samples',type=int,default=2)
@@ -1086,13 +1087,13 @@ def run(builder,folders):
         asset = PortMesh(row)
         builder(asset,layout,heights)
         obj = asset.create(preview=args.preview_only)
-        budget = {'Street':180000,'Canal':320000,'Estuary':320000}.get(
-            row['category'],65000 if row['artId']=='ART-027' else 85000)
+        budget = {'ART-020':210000,'ART-021':320000,'ART-023':95000,
+                  'ART-027':68000,'ART-033':110000}[row['artId']]
         if len(obj.data.loop_triangles)>budget:
             raise ValueError(f'{name}: {len(obj.data.loop_triangles)} triangles exceeds {budget}')
         if not args.preview_only:
             fbx.export_shuangjin_fbx(row)
-        print(f'[SJ021] {name}: {len(obj.data.loop_triangles)} triangles, {len(asset.hulls)} hulls',flush=True)
+        print(f'[SJ022] {name}: {len(obj.data.loop_triangles)} triangles, {len(asset.hulls)} hulls',flush=True)
         count += 1
         if args.render or args.preview_only:
             render(obj,Path(row['mesh']).parent.name,args.samples,asset)
@@ -1103,10 +1104,8 @@ def run(builder,folders):
         if actual!=catalog.keys():
             raise ValueError(f'Unexpected inventory: {actual^catalog.keys()}')
     action = 'previewed' if args.preview_only else 'exported'
-    print(f'SJ021: {count} models {action}',flush=True)
+    print(f'SJ022: {count} models {action}',flush=True)
 
 
 if __name__=='__main__':
-    # Retain the original full rebuild option without rewriting sibling water
-    # meshes during an infrastructure-only bake.
-    run(build_world, (*WORLD,'Water') if '--with-water' in sys.argv else WORLD)
+    run(build_world, WORLD)
