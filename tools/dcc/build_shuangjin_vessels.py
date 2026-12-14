@@ -124,8 +124,10 @@ class Hull:
                 # The rail cap is inset to the catalog beam. A thinner wale
                 # and a contrasting caulk strip mark the loaded waterline.
                 f = (1,.38,.075)[j]
-                path = [(t*self.half*.988,s*self.breadth(t)*(.885+f*.076),self.rail(t)*f) for t in ts]
-                m.tube(PLANK if j==1 else WOOD,path,b*(.019,.009,.005)[j],9)
+                # Carry the wale just outside the planks rather than burying
+                # the seam in the flare. Keep it inside the maximum beam.
+                path = [(t*self.half*.988,s*self.breadth(t)*(.96,.94,.9)[j],self.rail(t)*f) for t in ts]
+                m.tube(WOOD if j==0 else BRAID,path,b*(.019,.014,.008)[j],9)
             for i in range(2,40,3 if self.large else 4):
                 t = ts[i]
                 w = self.breadth(t)
@@ -140,11 +142,13 @@ class Hull:
             c = self.length*((i+1)/count-.5)-.12
             w = self.breadth(max(abs(a),abs(c))/self.half if a>=0 else a/self.half)
             m.box(WOOD,((a+c)/2,0,self.deck-1),(c-a,1.65*w,4),.42)
+        self.shell_end = len(m.verts)
         for key in ('LineA','LineB'):
             x,_,z = m.row['sockets'][key]
             bollard(m,x,z,self.deck,b)
         for t in (-.82,.83):
-            m.box(PLANK,(self.half*t,0,self.rail(t)*.68),(b*.124,1.77*self.breadth(t),b*.035),1.2)
+            w = self.breadth(t+math.copysign(b*.062/self.half,t))
+            m.box(PLANK,(self.half*t,0,self.rail(t)*.68),(b*.124,1.74*w,b*.035),1.2)
         m.eye = ((self.half*.52,-b/2-364,175),(self.half*.17,0,self.deck+48))
         m.inside = ((self.half*.63,b*.18,self.deck+175),(-self.half*.15,0,self.deck+20))
 
@@ -181,15 +185,27 @@ def cabin(h,center,span,width,height,arched):
     def bow(x):
         for i in range(17):
             t = i/8-1
-            rise = height*(.34*(1-t*t) if arched else .18*(1-abs(t)))
+            rise = height*(.34*(1-t*t) if arched else .18*(1-abs(t))**1.5)
+            rise += (5+2*h.n)*(2*(x-center)/span)**4
             yield (x,width*t*.555,z+height+rise)
     for j in range(bays+1):
         x = center+span*(j/bays-.5)
         m.tube(WOOD,list(bow(x)),4,8)
+        for s in SIDES:
+            y = s*width/2
+            # Stepped knees and open clerestory, with the middle bay left open.
+            m.box(WOOD,(x,y,z+height-9),(15,10,7),1)
+            if j<bays and (j==0 or (not arched and j==bays-1)):
+                for i in range(1,6):
+                    m.box(BAMBOO,(x+span*i/(bays*6),y,z+height*.61),(3,4,height*.78))
+    for index in (0,4,8,12,16):
+        m.tube(WOOD if index in (0,16) else CORD,
+               [list(bow(center+span*(j/bays-.5)))[index] for j in range(bays+1)],2.7,7)
     for j in range(bays):
         a = center+span*(j/bays-.5)
         b = a+span/bays
-        m.loft([[(x,y,v+dz) for x,dz in ((a,0),(a,3),(b,3),(b,0))] for _,y,v in bow(a)],
+        m.loft([[(a,y,va),(a,y,va+3),(b,y,vb+3),(b,y,vb)]
+                for (_,y,va),(_,_,vb) in zip(bow(a),bow(b))],
                BAMBOO if arched else PLANK)
     m.block((center,0,z+height+height*.12),(span,width,height*.25))
 
@@ -205,48 +221,59 @@ def creel(h,x,y,r):
     m.tube(CORD,[(x,y,z+r*1.63),(x,y,z+r*1.73)],r*.56,12)
 
 
-def sail(h,x,head,width,offset):
-    """A single gathered bolt around an inclined yard, pinned at every tie.
+def sail(h,x,foot,width,offset,peak,bays):
+    """Reefed fore-and-aft lug. Packed lower battens fan into working panels.
 
-    Alternating folds share vertices along X, with independent seam stitches
-    and a rising clew. Only the loose gathers respond to material wind.
+    Each batten is its own stay; only the cloth between them can breathe.
+    Split the bolt at the sewn seams instead of stretching one atlas across it.
     """
     m = h.m
-    left = x-width*(.43+.025*h.n)
-    y = offset
-    ties = 5+h.n
-    radius = width*.026
-    def yard(t):
-        return left+width*t,y,head+width*(.12*t-.03)
-    m.tube(BAMBOO,[yard(-.04),yard(.04),yard(.96),yard(1.04)],(4,6,6,4),10)
-    rows = []
-    for i in range(ties*8+1):
-        t = i/(ties*8)
-        u,v,z = yard(t)
-        loose = abs(math.sin(math.pi*i/8)) if i%8 else 0
-        ring = []
-        for j in range(20):
-            a = math.tau*j/20
-            r = radius*(.79+.18*loose+.11*math.cos(5*a+3*t)+.042*math.sin(11*a+23*t))
-            ring.append((u,v+r*math.cos(a),z-4-radius*.43*loose+r*math.sin(a)*(1+.71*loose)))
-        ids = m.points(ring)
-        for j,k in enumerate(ids):
-            m.wind[k] = (loose*(.5-.5*math.sin(math.tau*j/20)),t,.92,.84)
-        rows.append(ids)
-        if i%8==0:
-            for dx in (-1.7,1.7):
-                m.tube(CORD,[(u+dx,v+radius*math.cos(a),z-4+radius*math.sin(a))
-                              for a in (math.tau*k/16 for k in range(17))],1.45,6)
-    m.face(rows[0][::-1],SAIL)
-    m.face(rows[-1],SAIL)
-    for i,(a,b) in enumerate(zip(rows,rows[1:])):
-        for j in range(20):
-            ids = [a[j-1],a[j],b[j],b[j-1]]
-            uv = [(.014+.472*u/(len(rows)-1),.013+.47*v/20) for u,v in ((i,j),(i,j+1),(i+1,j+1),(i+1,j))]
-            m.face(ids,SAIL,uv)
-    for t in (.06,.94):
-        line(m,(x,0,head+(h.top-head)*.71),yard(t),5)
-        line(m,yard(t),(x,0,h.deck+43),17,.95)
+    hand = math.copysign(1,offset)
+    radius = min(5,width*.009)
+    def spar(t,j):
+        fan = max(0,(j-2)/(bays-2))
+        rake = .07+.022*h.n
+        u = x+width*((t-.55)*(1-.19*fan)-.065*fan)
+        z = foot+j*radius*2.5+width*rake*(t-.5)
+        z += fan*(peak-foot-bays*radius*2.5)*(.72+.28*t)
+        return u,offset,z
+    for j in range(bays+1):
+        r = radius if j in (0,bays) else radius*.57
+        m.tube(BAMBOO,[spar(t,j) for t in (-.023,1.023)],r,10)
+        for t in (0,.28,.68,1):
+            m.tube(BRAID,[spar(t-.005,j),spar(t+.005,j)],r*1.23,8)
+        if j==bays:
+            break
+        rows = []
+        for k in range(7):
+            v = k/6
+            coords = []
+            for i in range(33):
+                t = i/32
+                a,_,b = spar(t,j)
+                c,_,d = spar(t,j+1)
+                sag = math.sin(math.pi*v)*(1+.14*math.cos(16*t+j))
+                fold = (1 if j%2 else -1)*radius*3.1 if j<2 else width*.019
+                coords.append((a+(c-a)*v,offset+hand*fold*sag,b+(d-b)*v-sag*radius*(3 if j<2 else .6)))
+            row = m.points(coords)
+            rows.append(row)
+            for i,p in enumerate(row):
+                m.wind[p] = (.55*math.sin(math.pi*v)*math.sin(math.pi*i/32),i/32,.92,.84)
+        back = [m.points((m.verts[p].x,m.verts[p].y+.24,m.verts[p].z) for p in row) for row in rows]
+        reverse = {p:q for front,rear in zip(rows,back) for p,q in zip(front,rear)}
+        m.wind.update({q:m.wind[p] for p,q in reverse.items()})
+        for k,(a,b) in enumerate(zip(rows,rows[1:])):
+            for i in range(32):
+                ids = [a[i],a[i+1],b[i+1],b[i]]
+                uv = [(.016+.47*(i%8+u)/8,.02+.45*(k+v)/6) for u,v in ((0,0),(1,0),(1,1),(0,1))]
+                m.face(ids,SAIL,uv)
+                m.face([reverse[p] for p in ids[::-1]],SAIL,uv[::-1])
+    for t in (0,1):
+        m.tube(CORD,[spar(t,j) for j in range(bays+1)],1.15,6)
+        line(m,(x,0,peak+width*.135),spar(t,bays),3)
+        line(m,spar(t,0),(x,0,foot-width*.12),6,.95)
+    for t in (.28,.68):
+        line(m,spar(t,0),spar(t,2),1,1.2)
 
 
 def mast(h,x,top,primary):
@@ -274,22 +301,33 @@ def mast(h,x,top,primary):
                 rung = [tuple(v+(u-v)*f for v,u in zip(foot,(x,0,top-32))) for foot in feet]
                 m.tube(CORD,rung,.9,5)
     if primary:
-        for key in ('LineA','LineB'):
-            line(m,(x,0,top-28),m.row['sockets'][key],14,1.45)
+        for sign in SIDES:
+            # Stays lead to inboard deck eyes. Reserve the outboard pair of
+            # bollards exclusively for the live LineA/LineB moorings.
+            u = sign*h.half*.55
+            y = sign*h.breadth(sign*.55)*.9
+            z = h.rail(sign*.55)
+            m.tube(WOOD,[(u,y,z-12),(u,y,z+16)],3.2,8)
+            line(m,(x,0,top-28),(u,y,z+13),14,1.45)
 
 
 def trading(h):
     m,n,b,l = h.m,h.n,h.beam,h.length
     junk = h.kind=='Junk'
     mast(h,0,h.top,True)
-    sail(h,0,h.top*(.47,.57,.42,.51)[n-1],l*(.52 if junk else .61),-b*.05)
-    if junk or n==4:
-        x = l*(.234 if n in (1,3) else -.239)
+    twin = junk or n==4
+    peak = (.77,.63,.81,.67)[n-1] if junk else (.61,.76,.56,.71)[n-1]
+    sail(h,0,h.top*(.36,.43,.34,.4)[n-1],l*(.45 if twin else .58),-b*.055,
+         h.top*peak,4+n%3)
+    if twin:
+        x = l*(.26 if n in (1,3) else -.19)
         alt = h.top*(.62 if n==1 else .72)
         mast(h,x,alt,False)
-        sail(h,x,alt*.58,l*.31,b*.047)
+        sail(h,x,alt*.48,l*.27,b*.052,alt*.76,4)
     if n in (1,3) or not junk and n==2:
         cabin(h,-l*.191,l*(.24 if n==1 else .17),b*.58,b*(.395 if junk else .35),n!=3)
+    if not junk and n==4:
+        cabin(h,l*.194,l*.21,b*.61,b*.32,True)
     if junk and n in (2,4):
         # Raised stern galleries, distinct from the merchant canopy.
         z = h.deck+b*.31
@@ -305,12 +343,12 @@ def trading(h):
             points = []
             for i in range(7):
                 t = t0+(t1-t0)*i/6
-                x,y,z = h.half*t,s*h.breadth(t)*.94,h.rail(t)
+                x,y,z = h.half*t,s*h.breadth(t)*.88,h.rail(t)
                 points.append((x,y,z+b*.14))
                 if i%2==0:
                     m.box(WOOD,(x,y,z+b*.065),(10,10,b*.18),1.3)
             m.tube(PLANK,points,5.4,8)
-    for j in range(1+n%3):
+    for j in range(1 if not junk and n==4 else 1+n%3):
         x = l*(.089+j*.073)
         for s in SIDES:
             cargo(h,x,s*b*.177,l*.064,b*.19,n+j+(s>0))
@@ -321,9 +359,12 @@ def working(h):
     m,n,b,l = h.m,h.n,h.beam,h.length
     if h.kind=='Fishing':
         mast(h,0,h.top,True)
-        x = l*(.23 if n%2 else -.23)
-        m.tube(BAMBOO,[(x,0,h.top*.55),(0,0,h.top*.62),(-x,0,h.top*.69)],4,10)
-        line(m,(x,0,h.top*.55),(0,0,h.top-10),6)
+        if n in (1,4):
+            sail(h,0,h.top*.5,l*.37,-b*.06,h.top*.79,4)
+        else:
+            x = l*(.23 if n%2 else -.23)
+            m.tube(BAMBOO,[(x,0,h.top*.55),(0,0,h.top*.62),(-x,0,h.top*.69)],4,10)
+            line(m,(x,0,h.top*.55),(0,0,h.top-10),6)
         if n in (1,2):
             cabin(h,-l*.18,l*.24,b*.61,b*.47,n==1)
         if n==3:
@@ -338,21 +379,22 @@ def working(h):
         m.tube(WOOD,[(0,0,h.deck),(0,0,root+5)],4.6,10)
         m.tube(BAMBOO,[(0,-18,root),(0,18,root)],3,8)
         utility = h.kind=='Utility'
-        station = -.49 if n%2 else .5
+        station = -.49 if n%2 and not utility else .5
         # Finely notched fork and a stowed quant, wholly inside the swept berth.
         x = station*h.half
         y = -.24*b
         m.box(WOOD,(x,y,(h.top+h.deck-8)/2),(8,8,h.top-h.deck-8),.8)
         for side in SIDES:
             m.box(WOOD,(x,y+side*5,h.top-6),(7,4,12),.7)
-        m.tube(BAMBOO,[(x,y,h.top-6),(0,0,root+2),(-x,-y,h.rail(-station)+1)],2.4,8)
+        tail = root-1 if utility or n==2 else h.rail(-station)+1
+        m.tube(BAMBOO,[(x,y,h.top-6),(0,0,root+2),(-x,-y,tail)],2.4,8)
         line(m,(x,y,h.top-11),(0,0,root),8,.85)
         if utility:
             cargo(h,-.164*l,.08*b,l*.23,b*.44,n)
             if n==2:
                 creel(h,l*.16,b*.12,b*.16)
         elif n==2:
-            cabin(h,-l*.18,l*.22,b*.58,b*.39,True)
+            cabin(h,-l*.18,l*.22,b*.58,b*.22,True)
         elif n==4:
             for i in range(2):
                 creel(h,-l*.17,(-1)**i*b*.16,b*.14)
@@ -379,6 +421,11 @@ def vessel(mesh,layout,heights):
         trading(hull)
     else:
         working(hull)
+    # Check the actual tapered sheer, not just the midship AABB. The hull
+    # shell itself defines that envelope; accessories must not increase it.
+    for p in mesh.verts[hull.shell_end:]:
+        if abs(p.x)>hull.half or abs(p.y)>=hull.breadth(p.x/hull.half):
+            raise ValueError(f'{mesh.name}: outboard rig or load {p}')
 
 
 if __name__=='__main__':
