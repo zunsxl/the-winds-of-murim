@@ -172,6 +172,7 @@ private:
 	bool DispatchEvidenceStep(const FMurimPlaytestStep& Step, AMurimGhostCamera* GhostCamera, UMurimTimeWeatherSubsystem* TW);
 	bool DispatchArtifactStep(const FMurimPlaytestStep& Step);
 	bool AdvanceContinuousRecordingAndRoute(float DeltaTime, AMurimGhostCamera* GhostCamera, UMurimTimeWeatherSubsystem* TW);
+	void FlushActiveRouteTraceArtifact(bool bCompleted) const;
 	bool HandleFollowRouteStep(const FMurimPlaytestStep& Step);
 	bool HandleProbeSubjectStep(const FMurimPlaytestStep& Step, const AMurimGhostCamera* GhostCamera, const UMurimTimeWeatherSubsystem* TW);
 	bool HandleRecordBeginStep(const FMurimPlaytestStep& Step);

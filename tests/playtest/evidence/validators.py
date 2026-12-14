@@ -711,3 +711,394 @@ def join_dual_tier_evidence(
     ledger_bytes = json.dumps(ledger, sort_keys=True).encode("utf-8")
     ledger["ledgerSha256"] = hashlib.sha256(ledger_bytes).hexdigest()
     return len(errors) == 0, errors, ledger
+
+
+DEFAULT_NEAR_PLANE_BLOCK_CM = 35.0
+
+
+def _load_shuangjin_bounds(data_dir: Path) -> Dict[str, float]:
+    bounds_path = data_dir / "ShuangjinBounds.json"
+    defaults = {
+        "playableMinXCm": -25500.0,
+        "playableMaxXCm": 23500.0,
+        "playableMinYCm": -28000.0,
+        "playableMaxYCm": 28000.0,
+        "waterSurfaceZCm": 0.0,
+        "minWaterClearanceCm": 95.0,
+        "skyCeilingZCm": 16000.0,
+    }
+    if not bounds_path.is_file():
+        return defaults
+    try:
+        raw = json.loads(bounds_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return defaults
+    for key in list(defaults.keys()):
+        val = raw.get(key)
+        if _is_finite_number(val):
+            defaults[key] = float(val)
+    return defaults
+
+
+def _load_calibrated_catalog_ids(data_dir: Path, routes_dir: Path) -> Dict[str, set]:
+    catalog: Dict[str, set] = {
+        "buildings": set(),
+        "doors": set(),
+        "scenes": set(),
+        "berths": set(),
+        "motion": set(),
+        "weather": set(),
+    }
+    for prefix, bucket in (
+        ("SJ_Lots_D*.json", "buildings"),
+        ("SJ_Doors_D*.json", "doors"),
+        ("SJ_Scenes_D*.json", "scenes"),
+        ("SJ_Berths_D*.json", "berths"),
+    ):
+        for path in sorted(data_dir.glob(prefix)):
+            try:
+                payload = json.loads(path.read_text(encoding="utf-8"))
+            except (OSError, json.JSONDecodeError):
+                continue
+            for row in payload.get("rows", []):
+                if isinstance(row, dict) and isinstance(row.get("id"), str) and row["id"].strip():
+                    catalog[bucket].add(row["id"].strip())
+
+    motion_path = routes_dir / "motion_trials.json"
+    if motion_path.is_file():
+        try:
+            mp = json.loads(motion_path.read_text(encoding="utf-8"))
+            for item in mp.get("motionSources", []):
+                if isinstance(item, str) and item.strip():
+                    catalog["motion"].add(item.strip())
+            for item in mp.get("weatherResponses", []):
+                if isinstance(item, str) and item.strip():
+                    catalog["weather"].add(item.strip())
+        except (OSError, json.JSONDecodeError):
+            pass
+
+    for path in sorted(routes_dir.glob("routes_D*.json")):
+        try:
+            rp = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            continue
+        for src_key, bucket in (
+            ("standingBuildingIds", "buildings"),
+            ("doorIds", "doors"),
+            ("sceneIds", "scenes"),
+            ("berthIds", "berths"),
+        ):
+            for item in rp.get(src_key, []):
+                if isinstance(item, str) and item.strip():
+                    catalog[bucket].add(item.strip())
+    return catalog
+
+
+def audit_camera_frame_pixels(
+    rgb_01: Sequence[Sequence[Sequence[float]]],
+    *,
+    label: str = "frame",
+    min_luma_std: float = 0.008,
+    max_dominant_bin_ratio: float = 0.92,
+) -> List[str]:
+    """Reject empty/blank or solid-wall blocked lenses from normalized RGB [0, 1] image arrays."""
+    errors: List[str] = []
+    lumas = _rec709_luma(rgb_01)
+    if not lumas:
+        return [f"EMPTY LENS ({label}): frame has zero pixels"]
+    n = len(lumas)
+    mean_luma = sum(lumas) / n
+    var = sum((v - mean_luma) ** 2 for v in lumas) / n
+    std_luma = math.sqrt(max(0.0, var))
+    if std_luma < min_luma_std:
+        errors.append(
+            f"BLOCKED/EMPTY LENS ({label}): luma std={std_luma:.5f} < {min_luma_std:.5f} (mean={mean_luma:.4f})"
+        )
+    bins: Dict[int, int] = {}
+    for v in lumas:
+        b = min(31, max(0, int(v * 31.999)))
+        bins[b] = bins.get(b, 0) + 1
+    dominant_ratio = max(bins.values()) / n
+    if dominant_ratio > max_dominant_bin_ratio:
+        errors.append(
+            f"BLOCKED LENS ({label}): uniform dominant luma ratio={dominant_ratio:.3f} > {max_dominant_bin_ratio:.3f}"
+        )
+    return errors
+
+
+def _validate_camera_pose_bounds(
+    key: str,
+    pos_cm: object,
+    bounds: Dict[str, float],
+) -> List[str]:
+    errors: List[str] = []
+    if not isinstance(pos_cm, (list, tuple)) or len(pos_cm) != 3 or not all(_is_finite_number(c) for c in pos_cm):
+        return [f"INVALID CAMERA POSE ({key}): expected finite [x, y, z] cm, got {pos_cm!r}"]
+    x, y, z = float(pos_cm[0]), float(pos_cm[1]), float(pos_cm[2])
+    if x < bounds["playableMinXCm"] or x > bounds["playableMaxXCm"]:
+        errors.append(
+            f"CAMERA OUT OF BOUNDS ({key}): x={x:.1f} outside [{bounds['playableMinXCm']:.1f}, {bounds['playableMaxXCm']:.1f}]"
+        )
+    if y < bounds["playableMinYCm"] or y > bounds["playableMaxYCm"]:
+        errors.append(
+            f"CAMERA OUT OF BOUNDS ({key}): y={y:.1f} outside [{bounds['playableMinYCm']:.1f}, {bounds['playableMaxYCm']:.1f}]"
+        )
+    min_z = bounds["waterSurfaceZCm"] + bounds["minWaterClearanceCm"]
+    if z < min_z or z > bounds["skyCeilingZCm"]:
+        errors.append(
+            f"CAMERA Z CLEARANCE/CEILING VIOLATION ({key}): z={z:.1f} outside [{min_z:.1f}, {bounds['skyCeilingZCm']:.1f}]"
+        )
+    return errors
+
+
+def _validate_lens_probe_metadata(key: str, meta_path: Path) -> Tuple[List[str], List[str]]:
+    """Inspect optional per-capture .meta.json for lens obstruction or empty visible subjects."""
+    errors: List[str] = []
+    extra_subjects: List[str] = []
+    if not meta_path.is_file():
+        return errors, extra_subjects
+    try:
+        meta = json.loads(meta_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        return [f"UNREADABLE LENS META ({key}): {exc}"], extra_subjects
+    if not isinstance(meta, dict):
+        return [f"INVALID LENS META ({key}): root is not an object"], extra_subjects
+    if meta.get("lensBlocked") is True:
+        errors.append(f"BLOCKED LENS ({key}): metadata reports lensBlocked=true")
+    near_hit = meta.get("nearPlaneHitDistanceCm")
+    if near_hit is not None:
+        if not _is_finite_number(near_hit) or float(near_hit) < DEFAULT_NEAR_PLANE_BLOCK_CM:
+            errors.append(
+                f"BLOCKED LENS ({key}): nearPlaneHitDistanceCm={near_hit} < {DEFAULT_NEAR_PLANE_BLOCK_CM:.1f} cm"
+            )
+    vis = meta.get("visibleSubjectIds")
+    if vis is not None:
+        if not isinstance(vis, list) or len(vis) == 0:
+            errors.append(f"EMPTY LENS ({key}): visibleSubjectIds is empty")
+        else:
+            for item in vis:
+                if isinstance(item, str) and item.strip():
+                    extra_subjects.append(item.strip())
+    return errors, extra_subjects
+
+
+def run_framing_audit(
+    *,
+    scripts_dir: Path,
+    routes_dir: Path,
+    data_dir: Path,
+    captures_dir: Optional[Path] = None,
+    spec_path: Optional[Path] = None,
+    script_filter: Optional[str] = None,
+) -> Tuple[bool, List[str], Dict[str, object]]:
+    """Enumerate all camera keys and route segments, reject empty/blocked lenses, and report calibrated subject IDs."""
+    errors: List[str] = []
+    bounds = _load_shuangjin_bounds(data_dir)
+    catalog = _load_calibrated_catalog_ids(data_dir, routes_dir)
+    all_known_subjects = (
+        catalog["buildings"]
+        | catalog["doors"]
+        | catalog["scenes"]
+        | catalog["berths"]
+        | catalog["motion"]
+        | catalog["weather"]
+    )
+
+    camera_keys: List[Dict[str, object]] = []
+    route_segments: List[Dict[str, object]] = []
+    calibrated_subjects: set = set()
+    seen_cam_keys: set = set()
+
+    def register_camera_key(
+        key: str,
+        source: str,
+        pos_cm: object,
+        subject_id: Optional[str] = None,
+        require_subject: bool = False,
+    ) -> None:
+        clean_key = key.strip() if isinstance(key, str) else ""
+        if not clean_key:
+            errors.append(f"EMPTY CAMERA KEY in {source}")
+            return
+        if clean_key in seen_cam_keys:
+            errors.append(f"DUPLICATE CAMERA KEY: {clean_key} (in {source})")
+        seen_cam_keys.add(clean_key)
+        errors.extend(_validate_camera_pose_bounds(clean_key, pos_cm, bounds))
+        clean_sub = subject_id.strip() if isinstance(subject_id, str) else ""
+        if require_subject and not clean_sub:
+            errors.append(f"EMPTY SUBJECT ID ({clean_key}): viewpoint requires a calibrated subjectId")
+        elif clean_sub:
+            calibrated_subjects.add(clean_sub)
+            if all_known_subjects and clean_sub not in all_known_subjects:
+                # Allow documented composite ROI/district/weather subject tokens (e.g. W01_EaveDrip, D4_Night_Street_ROI).
+                prefix = clean_sub.split("_", 1)[0]
+                if prefix not in catalog["weather"] and prefix not in catalog["motion"] and not clean_sub.startswith(("D1_", "D2_", "D3_", "D4_", "D5_", "D6_")):
+                    errors.append(f"UNCALIBRATED SUBJECT ID ({clean_key}): '{clean_sub}' not in Shuangjin catalog")
+
+        if captures_dir is not None:
+            meta_errs, extra_subs = _validate_lens_probe_metadata(clean_key, captures_dir / f"{clean_key}.meta.json")
+            errors.extend(meta_errs)
+            calibrated_subjects.update(extra_subs)
+
+        camera_keys.append(
+            {
+                "key": clean_key,
+                "source": source,
+                "posCm": pos_cm,
+                "subjectId": clean_sub or None,
+            }
+        )
+
+    # 1. Enumerate district routes, street viewpoints, and holdout viewpoints from routes_D*.json.
+    district_route_files = sorted(routes_dir.glob("routes_D*.json"))
+    if not district_route_files:
+        errors.append(f"MISSING ROUTE FILES under {routes_dir}")
+    for rfile in district_route_files:
+        try:
+            rdata = json.loads(rfile.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError) as exc:
+            errors.append(f"UNREADABLE ROUTE FILE ({rfile.name}): {exc}")
+            continue
+        for route in rdata.get("routes", []):
+            rid = str(route.get("routeId", "")).strip()
+            wps = route.get("waypointsCm", [])
+            min_len_m = float(route.get("minLengthM", 0.0) or 0.0)
+            if not rid:
+                errors.append(f"EMPTY ROUTE ID in {rfile.name}")
+                continue
+            if not isinstance(wps, list) or len(wps) < 2:
+                errors.append(f"DEGENERATE ROUTE ({rid}): requires >= 2 waypoints, got {len(wps) if isinstance(wps, list) else 0}")
+                continue
+            total_len_cm = 0.0
+            for idx, wp in enumerate(wps):
+                errors.extend(_validate_camera_pose_bounds(f"{rid}:wp[{idx}]", wp, bounds))
+                if idx > 0 and isinstance(wps[idx - 1], (list, tuple)) and isinstance(wp, (list, tuple)) and len(wp) == 3 and len(wps[idx - 1]) == 3:
+                    dx = float(wp[0]) - float(wps[idx - 1][0])
+                    dy = float(wp[1]) - float(wps[idx - 1][1])
+                    dz = float(wp[2]) - float(wps[idx - 1][2])
+                    seg_len = math.sqrt(dx * dx + dy * dy + dz * dz)
+                    if seg_len <= 1e-3:
+                        errors.append(f"ZERO-LENGTH ROUTE SEGMENT ({rid}:seg[{idx - 1}->{idx}])")
+                    total_len_cm += seg_len
+                    route_segments.append(
+                        {
+                            "routeId": rid,
+                            "segmentIndex": idx - 1,
+                            "startCm": wps[idx - 1],
+                            "endCm": wp,
+                            "lengthCm": round(seg_len, 2),
+                        }
+                    )
+            if total_len_cm < min_len_m * 100.0:
+                errors.append(
+                    f"SHORT ROUTE ({rid}): total length {total_len_cm / 100.0:.2f}m < minLengthM={min_len_m:.2f}m"
+                )
+
+        for vp_list_name in ("streetViewpoints", "holdoutViewpoints"):
+            for vp in rdata.get(vp_list_name, []):
+                if not isinstance(vp, dict):
+                    errors.append(f"INVALID VIEWPOINT in {rfile.name}:{vp_list_name}")
+                    continue
+                register_camera_key(
+                    str(vp.get("key", "")),
+                    f"{rfile.name}:{vp_list_name}",
+                    vp.get("posCm"),
+                    subject_id=str(vp.get("subjectId", "")),
+                    require_subject=True,
+                )
+
+    # 2. Enumerate water clip camera keys (water_clips.json).
+    water_clips_path = routes_dir / "water_clips.json"
+    if water_clips_path.is_file():
+        try:
+            wdata = json.loads(water_clips_path.read_text(encoding="utf-8"))
+            for clip in wdata.get("cityClips", []):
+                if isinstance(clip, dict):
+                    register_camera_key(
+                        str(clip.get("clipKey", "")),
+                        "water_clips.json:cityClips",
+                        clip.get("posCm"),
+                        subject_id=None,
+                        require_subject=False,
+                    )
+        except (OSError, json.JSONDecodeError) as exc:
+            errors.append(f"UNREADABLE WATER CLIPS ({water_clips_path.name}): {exc}")
+
+    # 3. Enumerate PT-15 benchmark window camera keys (pt15_windows.json).
+    pt15_path = routes_dir / "pt15_windows.json"
+    if pt15_path.is_file():
+        try:
+            p15 = json.loads(pt15_path.read_text(encoding="utf-8"))
+            for win in p15.get("windows", []):
+                if isinstance(win, dict):
+                    register_camera_key(
+                        f"PT-15:{win.get('name', '')}",
+                        "pt15_windows.json:windows",
+                        win.get("posCm"),
+                        subject_id=None,
+                        require_subject=False,
+                    )
+        except (OSError, json.JSONDecodeError) as exc:
+            errors.append(f"UNREADABLE PT-15 WINDOWS ({pt15_path.name}): {exc}")
+
+    # 4. Enumerate PT-*.json script capture/clip camera poses and declared subjectIds.
+    script_files = sorted(scripts_dir.glob("PT-*.json"))
+    if script_filter:
+        pat = re.compile(script_filter)
+        script_files = [p for p in script_files if pat.search(p.stem)]
+    for sp in script_files:
+        try:
+            sdata = json.loads(sp.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError) as exc:
+            errors.append(f"UNREADABLE PLAYTEST SCRIPT ({sp.name}): {exc}")
+            continue
+        last_pose: Optional[List[object]] = None
+        last_pose_subject: Optional[str] = None
+        for step in sdata.get("steps", []):
+            if not isinstance(step, dict):
+                continue
+            op = step.get("op")
+            if op == "set_camera_pose":
+                last_pose = [step.get("x"), step.get("y"), step.get("z")]
+                last_pose_subject = step.get("subjectId") if isinstance(step.get("subjectId"), str) else None
+            elif op in ("capture_screenshot", "record_clip") and last_pose is not None:
+                out_name = str(step.get("output") or step.get("clipStem") or "").strip()
+                cam_key = Path(out_name).stem if out_name else f"{sp.stem}:{op}"
+                sub = step.get("subjectId") if isinstance(step.get("subjectId"), str) else last_pose_subject
+                register_camera_key(
+                    cam_key,
+                    sp.name,
+                    last_pose,
+                    subject_id=sub,
+                    require_subject=False,
+                )
+            elif isinstance(step.get("subjectId"), str) and step["subjectId"].strip():
+                sub = step["subjectId"].strip()
+                calibrated_subjects.add(sub)
+                if all_known_subjects and sub not in all_known_subjects:
+                    prefix = sub.split("_", 1)[0]
+                    if prefix not in catalog["weather"] and prefix not in catalog["motion"] and not sub.startswith(("D1_", "D2_", "D3_", "D4_", "D5_", "D6_")):
+                        errors.append(f"UNCALIBRATED SUBJECT ID ({sp.name}): '{sub}' not in Shuangjin catalog")
+
+    if not camera_keys:
+        errors.append("EMPTY FRAMING AUDIT: zero camera keys enumerated")
+    if not route_segments:
+        errors.append("EMPTY FRAMING AUDIT: zero route segments traversed")
+    if not calibrated_subjects:
+        errors.append("EMPTY FRAMING AUDIT: zero calibrated subject IDs reported")
+
+    sorted_subjects = sorted(calibrated_subjects)
+    report: Dict[str, object] = {
+        "schemaVersion": 1,
+        "status": "PASS" if not errors else "FAIL",
+        "spec": str(spec_path.as_posix()) if spec_path else None,
+        "cameraKeyCount": len(camera_keys),
+        "routeSegmentCount": len(route_segments),
+        "calibratedSubjectCount": len(sorted_subjects),
+        "calibratedSubjectIds": sorted_subjects,
+        "cameraKeys": camera_keys,
+        "routeSegments": route_segments,
+        "errorCount": len(errors),
+        "errors": errors,
+    }
+    return len(errors) == 0, errors, report

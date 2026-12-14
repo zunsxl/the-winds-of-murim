@@ -15,6 +15,7 @@ class AExponentialHeightFog;
 class AMurimBerthActor;
 class AMurimGhostCamera;
 class AMurimInteriorShelterVolume;
+class APostProcessVolume;
 class ASkyLight;
 class ULightComponent;
 class ULocalFogVolumeComponent;
@@ -88,6 +89,11 @@ public:
 	const TArray<int32>& GetShelterCellOffsets() const { return ShelterGrid.GetCells(); }
 	const TArray<int32>& GetShelterBoxIndices() const { return ShelterGrid.GetIndices(); }
 	int32 GetRegisteredBerthCount() const { return CachedBerths.Num(); }
+	int32 GetBoundLocalVfxCount() const { return CachedLocalVfxComps.Num(); }
+	UNiagaraComponent* GetBoundLocalVfxComponent(int32 Index) const
+	{
+		return CachedLocalVfxComps.IsValidIndex(Index) ? CachedLocalVfxComps[Index].Comp.Get() : nullptr;
+	}
 #endif
 
 	const FMurimClockModel& GetClockModel() const { return ClockModel; }
@@ -158,6 +164,25 @@ private:
 		float LastUrbanWeight = -1.0f;
 	};
 
+	enum class ESJLocalVfxKind : uint8
+	{
+		Floaters = 0,
+		Chimney,
+		Cooking,
+		Incense,
+		Dust,
+		Drip,
+		Drain,
+		Splash
+	};
+
+	struct FLocalVfxEntry
+	{
+		TWeakObjectPtr<UNiagaraComponent> Comp;
+		ESJLocalVfxKind Kind = ESJLocalVfxKind::Floaters;
+		FVfxPushCache Cache;
+	};
+
 	void BuildShelterRoofBoxesArray();
 	void RefreshSnapshotsAndOutputs();
 	void ResetCachedSceneBindings(bool bResetDirtyCounter);
@@ -180,6 +205,8 @@ private:
 	void ApplyCachedVfxParams(UNiagaraComponent* Comp, FVfxPushCache& Cache, float SpawnRateScale, float SimSpeed,
 	                          const FVector& WindVec) const;
 	void UpdateFlameVfxSystems(float SimSpeed, const FVector& WindVec);
+	void UpdateLocalVfxSystems(float SimSpeed, const FVector& WindVec);
+	float ComputeLocalVfxSpawnRate(ESJLocalVfxKind Kind) const;
 	void DeactivateInactiveWeatherVfx() const;
 	AMurimGhostCamera* ResolveGhostCameraCached();
 	void HandleApplicationDeactivated();
@@ -240,12 +267,14 @@ private:
 	TWeakObjectPtr<ADirectionalLight> CachedSunLight;
 	TWeakObjectPtr<ADirectionalLight> CachedMoonLight;
 	TWeakObjectPtr<ASkyLight> CachedSkyLight;
+	TWeakObjectPtr<APostProcessVolume> CachedPostProcessVolume;
 	TWeakObjectPtr<AExponentialHeightFog> CachedHeightFog;
 	TWeakObjectPtr<AMurimGhostCamera> CachedGhostCamera;
 	TWeakObjectPtr<AActor> CachedCanopyShaftsActor;
 	TWeakObjectPtr<UNiagaraComponent> CachedVfxComps[VfxSlotCount];
 	FVfxPushCache CachedVfxState[VfxSlotCount];
 	TArray<FFlameVfxEntry> CachedFlameVfxComps;
+	TArray<FLocalVfxEntry> CachedLocalVfxComps;
 	TArray<TWeakObjectPtr<AMurimInteriorShelterVolume>> CachedShelterVolumes;
 	TArray<TWeakObjectPtr<ULocalFogVolumeComponent>> CachedLocalFogVolumes;
 	TArray<FCachedLightEntry> CachedUrbanLights;
@@ -258,6 +287,31 @@ private:
 	FMurimMpcParameterSnapshot CachedMpcSnapshot;
 	FMurimMpcParameterSnapshot LastPushedMpcSnapshot;
 	bool bHasPushedMpcSnapshot = false;
+	bool bHasPushedMotionConfigToMpc = false;
+	float LastPushedMotionPhaseSec = -1.0f;
+	float LastPushedMotionRunoff01 = -1.0f;
+	FLinearColor LastPushedMotionGust012 = FLinearColor(-1.0f, -1.0f, -1.0f, 0.0f);
+	bool bHasCheckedCameraShelter = false;
+	FVector LastCheckedCameraPosCm = FVector::ZeroVector;
+	bool bHasVfxTrackPose = false;
+	FVector LastVfxTrackCamLoc = FVector::ZeroVector;
+	double LastVfxTrackYawDeg = 0.0;
+	bool bHasAppliedUrbanLighting = false;
+	float LastAppliedUrbanLightWeight = -1.0f;
+	bool bLastAppliedLowTierBounce = false;
+	bool bHasAppliedFlameVfx = false;
+	float LastFlameSimSpeed = -1.0f;
+	float LastFlameUrbanWeight = -1.0f;
+	FVector LastFlameWindVec = FVector::ZeroVector;
+	bool bHasAppliedLocalVfx = false;
+	float LastLocalVfxSimSpeed = -1.0f;
+	float LastLocalVfxRain = -1.0f;
+	float LastLocalVfxRunoff = -1.0f;
+	float LastLocalVfxUrban = -1.0f;
+	float LastLocalVfxWind = -1.0f;
+	float LastLocalVfxSunlitMote = -1.0f;
+	bool bLastLocalVfxWinter = false;
+	FVector LastLocalVfxWindVec = FVector::ZeroVector;
 	bool bOutputsUpToDate = false;
 	FDelegateHandle FocusDeactivatedHandle;
 	FDelegateHandle SettingsChangedHandle;

@@ -1,6 +1,7 @@
 """T-TOOL-07: independently sample the staged Landscape, flow and dry-mask contracts."""
 import itertools
 import math
+import sys
 import tempfile
 from pathlib import Path
 import json
@@ -9,6 +10,9 @@ import unittest
 import numpy as np
 from PIL import Image
 from scipy.ndimage import label, map_coordinates
+
+if __name__ == '__main__':
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from tools.terrain import generate_shuangjin_terrain as terrain
 from tools.art import lint_art
@@ -42,8 +46,9 @@ class ShuangjinTerrain(unittest.TestCase):
         # The inland climb from timber through market and tea street to the two residential benches.
         profile = self.z[504, np.array([-200, -150, -55, 32, 109, 170, 212, 232, 380]) + 504]
         self.assertTrue((np.diff(profile) > 0).all(), profile)
-        lots = [lot for lot in self.city['Lots'] if lot['kind'] != 'OpenAir']
-        self.assertEqual(len(lots),240)
+        lots = self.city['Lots']
+        self.assertEqual(sum(lot['kind'] != 'OpenAir' for lot in lots),240)
+        self.assertEqual(sum(lot['kind'] == 'OpenAir' for lot in lots),12)
         for lot in lots:
             x,y,z = lot['centerCm']
             # Cardinal yaws: independently project the footprint, including the
@@ -53,7 +58,16 @@ class ShuangjinTerrain(unittest.TestCase):
             bounds = np.array(lot['footprintCm']) @ np.array([[c,s],[-s,c]])+[x,y]
             xs,ys = [slice(504+math.floor(min(v)/100),505+math.ceil(max(v)/100)) for v in bounds.T]
             with self.subTest(building=lot['id']):
-                np.testing.assert_allclose(self.z[ys,xs],z/100-0.02,atol=0.004)
+                if lot['kind'] == 'OpenAir':
+                    center = map_coordinates(self.z, [[504+y/100], [504+x/100]], order=1)[0]
+                    self.assertLessEqual(center*100, z-2)
+                    # Bound all vertices of every touched cell, including both
+                    # possible triangle diagonals at the sub-metre margins.
+                    self.assertLessEqual(self.z[ys,xs].max()*100, z-2)
+                    if lot['id'].startswith(('OA_D1_', 'OA_D6_')):
+                        self.assertLess(self.z[ys,xs].min(), -1.6)
+                else:
+                    np.testing.assert_allclose(self.z[ys,xs],z/100-0.02,atol=0.004)
         for link in self.city['Links']:
             if 'FreightPier' in link['design']:
                 x,y,_ = link['pointsCm'][-1]
@@ -240,6 +254,9 @@ class ShuangjinTerrain(unittest.TestCase):
             np.testing.assert_allclose(hi-lo,row['spanCm'])
             self.assertTrue((hi-lo<=np.array(d.model_rule.max_span_xyz_m)*100).all())
             self.assertLessEqual(len(row['slots']),d.model_rule.max_materials)
+            if row['category'] == 'Kit' or row['variant'].endswith('_Ext'):
+                self.assertIn('LatticeClamp', row['slots'])
+                self.assertIn('TimberWrapDry', row['slots'])
             for pt in row['sockets'].values():
                 self.assertTrue((lo<=pt).all() and (hi>=pt).all())
         with tempfile.TemporaryDirectory() as folder:

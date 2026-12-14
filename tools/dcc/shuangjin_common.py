@@ -35,6 +35,8 @@ PAGE_BYTES = 65536
 ID = re.compile(r'[A-Za-z0-9_]{1,64}')
 KINDS = ('Lots', 'Spaces', 'Links', 'Cover', 'Berths', 'Scenes', 'Doors')
 SEAM_X_CM = -14000
+# North stair return projects past the tower face but stays in the shrine lot.
+TOWER_RETURN_CM = 622
 
 
 def transform_cm(point, center, yaw_deg):
@@ -331,7 +333,9 @@ def _buildings(layout):
                     if sockets.setdefault(key, pos) != pos:
                         raise ValueError(f'{stem}: inconsistent {key}')
         rooms = [r for r in layout['Spaces'] if r['buildingId'] == lot['id']]
-        slots = 'TimberWrap PlasterWrap RoofTileWrap StoneWrap JoineryClamp TimberWrapDry'
+        # Exterior pegs and fretwork are carved timber; reserve a dedicated
+        # section for the transmission mask without merging dry and wet wood.
+        slots = 'TimberWrap PlasterWrap RoofTileWrap StoneWrap LatticeClamp TimberWrapDry'
         if lot['kind'] == 'Modular':
             peak = (940,990,1030,960,1010,1060,980,1040)[int(stem[-2:])-1]
             sockets.update({f"Floor_{r['floor']}":r['anchorCm'] for r in rooms})
@@ -354,10 +358,14 @@ def _buildings(layout):
                     anchors = {**{k:v for k,v in anchors.items() if k.startswith('LM_')},key:sockets[key]}
                 overhang = 75 if part == 'Ext' else -10
                 dx, dy = x+2*overhang, y+2*overhang
+                north = pos[1]-dy/2
+                if tower:
+                    north = pos[1]-TOWER_RETURN_CM-(75 if part == 'Ext' else 0)
+                    dy = pos[1]+dy/2-north
                 height = top + (240 if part == 'Ext' else 0)
                 mats = slots if part == 'Ext' else 'TimberWrapDry PlasterWrapDry StoneWrapDry HouseholdClampDry JoineryClampDry'
                 yield _row('Landmarks',25,name.split('_')[-1],f'{name}_{part}',(dx,dy,height+40),mats,
-                           low_z=-40,low_xy=(pos[0]-dx/2,pos[1]-dy/2),pivot='FinishedGround',sockets=anchors)
+                           low_z=-40,low_xy=(pos[0]-dx/2,north),pivot='FinishedGround',sockets=anchors)
     for variant, rule in layout['DoorsIndex']['variants'].items():
         paired = variant in ('DoubleHinged','CourtyardGate')
         w = rule['clearWidthCm']/(2 if paired else 1)

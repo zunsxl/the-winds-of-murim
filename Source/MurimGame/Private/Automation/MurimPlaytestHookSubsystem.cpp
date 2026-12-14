@@ -1489,7 +1489,7 @@ void UMurimPlaytestHookSubsystem::ExecuteCurrentStep()
 			return;
 		}
 		DispatchStep(Step);
-		if (RemainingWaitFrames > 0 || RemainingWaitSec > 0.0 || bWaitingForScreenshot)
+		if (RemainingWaitFrames > 0 || RemainingWaitSec > 0.0 || bWaitingForScreenshot || bRouteFollowingActive)
 		{
 			return;
 		}
@@ -3549,6 +3549,46 @@ bool UMurimPlaytestHookSubsystem::HandleAuditCoverageStep(const FMurimPlaytestSt
 	return true;
 }
 
+void UMurimPlaytestHookSubsystem::FlushActiveRouteTraceArtifact(bool bCompleted) const
+{
+	if (ActiveRouteOutputName.IsEmpty())
+	{
+		return;
+	}
+	const double FinalDispCm =
+	    (ActiveRouteTrace.Num() >= 2)
+	        ? FVector::Dist(ActiveRouteTrace[0].PositionCm, ActiveRouteTrace.Last().PositionCm)
+	        : 0.0;
+	TSharedRef<FJsonObject> Root = MakeShared<FJsonObject>();
+	Root->SetNumberField(TEXT("schemaVersion"), 1);
+	Root->SetStringField(TEXT("runId"), PlaytestRunId);
+	Root->SetStringField(TEXT("routeId"), ActiveRouteId);
+	Root->SetBoolField(TEXT("completed"), bCompleted);
+	Root->SetNumberField(TEXT("sampleCount"), ActiveRouteTrace.Num());
+	Root->SetNumberField(TEXT("finalDisplacementCm"), FinalDispCm);
+	TArray<TSharedPtr<FJsonValue>> SamplesArr;
+	SamplesArr.Reserve(ActiveRouteTrace.Num());
+	for (const FMurimRouteTraceSample& S : ActiveRouteTrace)
+	{
+		TSharedRef<FJsonObject> SObj = MakeShared<FJsonObject>();
+		SObj->SetNumberField(TEXT("frameIndex"), S.FrameIndex);
+		TArray<TSharedPtr<FJsonValue>> PosArr;
+		PosArr.Add(MakeShared<FJsonValueNumber>(S.PositionCm.X));
+		PosArr.Add(MakeShared<FJsonValueNumber>(S.PositionCm.Y));
+		PosArr.Add(MakeShared<FJsonValueNumber>(S.PositionCm.Z));
+		SObj->SetArrayField(TEXT("posCm"), PosArr);
+		SObj->SetNumberField(TEXT("yawDeg"), S.YawDeg);
+		SObj->SetNumberField(TEXT("pitchDeg"), S.PitchDeg);
+		SObj->SetBoolField(TEXT("blockingHit"), S.bHadBlockingHit);
+		SamplesArr.Add(MakeShared<FJsonValueObject>(SObj));
+	}
+	Root->SetArrayField(TEXT("samples"), SamplesArr);
+	FString OutJson;
+	const TSharedRef<TJsonWriter<>> Writer = TJsonWriterFactory<>::Create(&OutJson);
+	FJsonSerializer::Serialize(Root, Writer);
+	WriteSanitizedJsonArtifact(ActiveRouteOutputName, OutJson);
+}
+
 bool UMurimPlaytestHookSubsystem::AdvanceContinuousRecordingAndRoute(
     float DeltaTime, AMurimGhostCamera* GhostCamera, UMurimTimeWeatherSubsystem* TW)
 {
@@ -3567,7 +3607,7 @@ bool UMurimPlaytestHookSubsystem::AdvanceContinuousRecordingAndRoute(
 		{
 			CaptureSceneAndUiOffscreenToPng(FramePath, ExpectedCaptureWidth, ExpectedCaptureHeight);
 		}
-		else
+		else if (GEngine && GEngine->GameViewport && GEngine->GameViewport->Viewport)
 		{
 			RequestPlaytestScreenshot(FramePath);
 		}
@@ -3577,49 +3617,46 @@ bool UMurimPlaytestHookSubsystem::AdvanceContinuousRecordingAndRoute(
 	{
 		return false;
 	}
-	if (!GhostCamera || ActiveRouteWaypointIndex >= ActiveRouteWaypointsCm.Num()
-	    || ActiveRouteFrameCount >= ActiveRouteMaxFrames)
+	if (!GhostCamera || ActiveRouteFrameCount >= ActiveRouteMaxFrames)
 	{
 		bRouteFollowingActive = false;
-		if (!ActiveRouteOutputName.IsEmpty())
-		{
-			TSharedRef<FJsonObject> Root = MakeShared<FJsonObject>();
-			Root->SetNumberField(TEXT("schemaVersion"), 1);
-			Root->SetStringField(TEXT("runId"), PlaytestRunId);
-			Root->SetStringField(TEXT("routeId"), ActiveRouteId);
-			Root->SetNumberField(TEXT("sampleCount"), ActiveRouteTrace.Num());
-			FString OutJson;
-			const TSharedRef<TJsonWriter<>> Writer = TJsonWriterFactory<>::Create(&OutJson);
-			FJsonSerializer::Serialize(Root, Writer);
-			WriteSanitizedJsonArtifact(ActiveRouteOutputName, OutJson);
-		}
+		FlushActiveRouteTraceArtifact(false);
 		return false;
 	}
 
-	const FMurimGhostCameraPose& CurPose = GhostCamera->GetPose();
-	const FVector CurPos(CurPose.PositionCm.X, CurPose.PositionCm.Y, CurPose.PositionCm.Z);
-	const FVector TargetWp = ActiveRouteWaypointsCm[ActiveRouteWaypointIndex];
-	const FVector Delta = TargetWp - CurPos;
-	const double Dist = Delta.Size();
-	if (Dist <= 45.0)
+	while (ActiveRouteWaypointIndex < ActiveRouteWaypointsCm.Num())
 	{
+		const FMurimGhostCameraPose& Pose = GhostCamera->GetPose();
+		const FVector CurPos(Pose.PositionCm.X, Pose.PositionCm.Y, Pose.PositionCm.Z);
+		if (FVector::Dist(ActiveRouteWaypointsCm[ActiveRouteWaypointIndex], CurPos) > 45.0)
+		{
+			break;
+		}
 		++ActiveRouteWaypointIndex;
 	}
-	else
+
+	if (ActiveRouteWaypointIndex >= ActiveRouteWaypointsCm.Num())
 	{
-		const FRotator LookRot = Delta.Rotation();
-		const double SafeDt = FMath::Clamp(static_cast<double>(DeltaTime), 0.001, 0.1);
-		const double StepDist = FMath::Min(Dist, ActiveRouteSpeedCmPerSec * SafeDt);
-		const FVector NextPos = CurPos + Delta.GetSafeNormal() * StepDist;
-		FHitResult SweepHit;
-		const bool bMoved = GhostCamera->SetActorLocation(NextPos, true, &SweepHit);
-		FMurimRouteTraceSample Sample;
-		Sample.FrameIndex = ActiveRouteFrameCount;
-		Sample.PositionCm = GhostCamera->GetActorLocation();
-		Sample.YawDeg = LookRot.Yaw;
-		Sample.PitchDeg = FMath::Clamp(static_cast<double>(LookRot.Pitch), -85.0, 85.0);
-		Sample.bHadBlockingHit = (!bMoved || SweepHit.bBlockingHit);
-		ActiveRouteTrace.Add(Sample);
+		bRouteFollowingActive = false;
+		FlushActiveRouteTraceArtifact(true);
+		return false;
+	}
+
+	const FVector TargetWp = ActiveRouteWaypointsCm[ActiveRouteWaypointIndex];
+	bool bBlockingHit = false;
+	GhostCamera->StepPlaytestRouteTowards(TargetWp, ActiveRouteSpeedCmPerSec, static_cast<double>(DeltaTime), bBlockingHit);
+	const FMurimGhostCameraPose& PostPose = GhostCamera->GetPose();
+	FMurimRouteTraceSample Sample;
+	Sample.FrameIndex = ActiveRouteFrameCount;
+	Sample.PositionCm = FVector(PostPose.PositionCm.X, PostPose.PositionCm.Y, PostPose.PositionCm.Z);
+	Sample.YawDeg = PostPose.YawDeg;
+	Sample.PitchDeg = PostPose.PitchDeg;
+	Sample.bHadBlockingHit = bBlockingHit;
+	ActiveRouteTrace.Add(Sample);
+
+	if (FVector::Dist(TargetWp, Sample.PositionCm) <= 45.0)
+	{
+		++ActiveRouteWaypointIndex;
 	}
 	++ActiveRouteFrameCount;
 	return true;

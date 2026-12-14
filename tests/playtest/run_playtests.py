@@ -1804,7 +1804,40 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         action="store_true",
         help="Disable multi-script batching (-PlaytestBatch) and launch one UE5 process per PT script.",
     )
+    parser.add_argument(
+        "--framing-audit",
+        action="store_true",
+        help="Enumerate all camera keys and route segments, reject empty or blocked lenses, and report calibrated subject IDs.",
+    )
     args = parser.parse_args(argv)
+
+    if args.framing_audit:
+        from evidence.validators import run_framing_audit  # local package import
+
+        ok_frame, frame_errs, report = run_framing_audit(
+            scripts_dir=args.scripts_dir,
+            routes_dir=DEFAULT_ROUTES_DIR,
+            data_dir=REPO_ROOT / "Content" / "Data",
+            captures_dir=args.captures_dir,
+            spec_path=args.spec,
+            script_filter=args.filter,
+        )
+        args.captures_dir.mkdir(parents=True, exist_ok=True)
+        out_path = args.captures_dir / "framing-audit-report.json"
+        out_path.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+        if ok_frame:
+            subjects = report.get("calibratedSubjectIds", [])
+            sample_preview = ", ".join(subjects[:10]) if isinstance(subjects, list) else ""
+            print(
+                f"PASS: --framing-audit enumerated {report['cameraKeyCount']} camera keys, "
+                f"traversed {report['routeSegmentCount']} route segments, "
+                f"calibrated {report['calibratedSubjectCount']} subject IDs "
+                f"(sample: {sample_preview})."
+            )
+            return 0
+        for err in frame_errs:
+            print(f"[FAIL] {err}", file=sys.stderr)
+        return 1
 
     if args.join_evidence:
         ok_join, join_errs, _ = run_join_evidence_audit(

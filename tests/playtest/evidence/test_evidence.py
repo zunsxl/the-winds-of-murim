@@ -471,5 +471,73 @@ class TestEvidenceValidatorsT09(unittest.TestCase):
             self.assertTrue(out_mkv.is_file())
 
 
+    def test_t_tool_09_framing_audit_enumerates_and_rejects_blocked_or_empty_lenses(self) -> None:
+        import json
+        from evidence.validators import audit_camera_frame_pixels, run_framing_audit
+
+        repo_root = Path(__file__).resolve().parents[3]
+        scripts_dir = repo_root / "tests" / "playtest" / "scripts"
+        routes_dir = repo_root / "tests" / "playtest" / "routes"
+        data_dir = repo_root / "Content" / "Data"
+        spec_path = repo_root / "docs" / "specs" / "v0.2.1-technical-spec.md"
+
+        with tempfile.TemporaryDirectory() as td:
+            cap_dir = Path(td)
+            ok, errs, report = run_framing_audit(
+                scripts_dir=scripts_dir,
+                routes_dir=routes_dir,
+                data_dir=data_dir,
+                captures_dir=cap_dir,
+                spec_path=spec_path,
+            )
+            self.assertTrue(ok, f"Expected framing audit PASS on repo routes/scripts, got: {errs}")
+            self.assertGreater(report["cameraKeyCount"], 100)
+            self.assertGreater(report["routeSegmentCount"], 50)
+            self.assertGreater(report["calibratedSubjectCount"], 50)
+            self.assertIn("BLD_D1_001", report["calibratedSubjectIds"])
+
+            # Negative control 1: blocked lens metadata is rejected.
+            (cap_dir / "PT-21-D1-routeA-01.meta.json").write_text(
+                json.dumps({"lensBlocked": True, "nearPlaneHitDistanceCm": 8.0, "visibleSubjectIds": []}),
+                encoding="utf-8",
+            )
+            ok_blk, errs_blk, _ = run_framing_audit(
+                scripts_dir=scripts_dir,
+                routes_dir=routes_dir,
+                data_dir=data_dir,
+                captures_dir=cap_dir,
+                spec_path=spec_path,
+            )
+            self.assertFalse(ok_blk)
+            self.assertTrue(any("BLOCKED LENS" in e for e in errs_blk), errs_blk)
+            self.assertTrue(any("EMPTY LENS" in e for e in errs_blk), errs_blk)
+
+        # Negative control 2: flat/solid blocked pixel frame rejected; textured frame passes.
+        flat_frame = [[[0.12, 0.12, 0.12] for _ in range(16)] for _ in range(16)]
+        self.assertTrue(any("BLOCKED" in e for e in audit_camera_frame_pixels(flat_frame, label="wall")))
+        rich_frame = [
+            [[(x / 15.0), (y / 15.0), ((x + y) % 16) / 15.0] for x in range(16)]
+            for y in range(16)
+        ]
+        self.assertEqual(audit_camera_frame_pixels(rich_frame, label="street"), [])
+
+        # CLI --framing-audit smoke check.
+        import importlib.util
+        runner_path = repo_root / "tests" / "playtest" / "run_playtests.py"
+        spec = importlib.util.spec_from_file_location("run_playtests_mod", runner_path)
+        assert spec and spec.loader
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        with tempfile.TemporaryDirectory() as td:
+            rc = mod.main([
+                "--candidate",
+                "--spec", str(spec_path),
+                "--framing-audit",
+                "--captures-dir", td,
+            ])
+            self.assertEqual(rc, 0)
+            self.assertTrue((Path(td) / "framing-audit-report.json").is_file())
+
+
 if __name__ == "__main__":
     unittest.main()
