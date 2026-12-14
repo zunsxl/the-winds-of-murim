@@ -66,6 +66,16 @@ def field(m, w, h, mat, variant):
     for z in rails:
         m.box(mat,0,-1.91,z,w-28,3.82,16)
         m.box(RED if gate else mat,0,-4.25,z+3,w-26,1,10)
+    # Rebated field and mitred inner bead, mirrored on the dry face. The
+    # raised arris stays inside the hardware envelope even on the slider.
+    bottom, top = 17, rails[1]-1
+    for inset,depth in ((0,4.1),(3,4.65)):
+        width = w-30-inset*2
+        for hand in (-1,1):
+            m.box(mat,hand*(width/2-1),-depth,bottom+inset,2,1.3,top-bottom-2*inset)
+        for z in (bottom+inset,top-inset-2):
+            m.box(mat,0,-depth,z,width-4,1.3,2)
+    m.box(mat,0,-3.65,bottom+6,w-42,1.1,top-bottom-12)
     if sliding:
         # Square key transom, not an alpha card over a solid wall.
         n = 14
@@ -78,7 +88,10 @@ def field(m, w, h, mat, variant):
         return
     ring(m, latch*(w/2-24), h*.43, 7 if gate else 5.5)
     for z in (42,h-45):
-        m.box(IRON, -latch*(w/2-7),-4.4,z-17,11,.8,34,finishes={2:HINGE})
+        u = -latch*(w/2-7)
+        m.box(IRON,u,-4.4,z-17,11,.8,34,finishes={2:HINGE})
+        for offset in (-12,12):
+            m.turned(BRONZE,u,-4.8,z+offset,[(1.65,0),(1.26,.75),(.64,1)],12,True)
     if gate or variant == 'DoubleHinged':
         for z in rails:
             for i in range(5):
