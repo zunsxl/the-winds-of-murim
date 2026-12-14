@@ -149,6 +149,15 @@ public:
 #endif
 
 private:
+	// Cached offscreen render targets reused across frames (only allocated/used when !UE_BUILD_SHIPPING).
+	// Declared at the top of private: outside #if !UE_BUILD_SHIPPING so UHT reflection stays valid
+	// across all build targets and STRUCT_OFFSET remains < 256 bytes (before the 32 KiB perf accumulators).
+	UPROPERTY(Transient)
+	TObjectPtr<UTextureRenderTarget2D> CachedOffscreenSceneRT = nullptr;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTextureRenderTarget2D> CachedOffscreenUiRT = nullptr;
+
 #if !UE_BUILD_SHIPPING
 	void ParseCommandLineFlags();
 	void RegisterConsoleCommands();
@@ -359,12 +368,4 @@ private:
 	TArray<FMurimRecordedClipFrame> ContinuousRecordedFrames;
 	TArray<FMurimCoverageAuditEntry> RecordedCoverageEntries;
 #endif
-
-	// Cached offscreen render targets reused across frames (only allocated/used when !UE_BUILD_SHIPPING).
-	// Declared outside #if !UE_BUILD_SHIPPING so UHT reflection stays valid across all build targets.
-	UPROPERTY(Transient)
-	TObjectPtr<UTextureRenderTarget2D> CachedOffscreenSceneRT = nullptr;
-
-	UPROPERTY(Transient)
-	TObjectPtr<UTextureRenderTarget2D> CachedOffscreenUiRT = nullptr;
 };
