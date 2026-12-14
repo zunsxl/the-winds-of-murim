@@ -914,6 +914,7 @@ def _build_sj_contact_map_deliverable(recipe: str) -> ArtDeliverable:
                 "srgb": False,
                 "compression": "VectorDisplacementmap",
                 "mip_gen": "NoMipmaps",
+                "mipmaps": False,
                 "lod_group": "World",
                 "address_x": "Clamp",
                 "address_y": "Clamp",
@@ -1010,6 +1011,7 @@ def _expand_sj022_contract(text: str, parent_spec_path: Optional[Path] = None) -
                 "srgb": False,
                 "compression": "Grayscale",
                 "mip_gen": "NoMipmaps",
+                "mipmaps": False,
                 "lod_group": "World",
                 "filter": "Nearest",
                 "address_x": "Clamp",
@@ -2615,7 +2617,12 @@ def _check_ue_import(
     if d.kind == "texture" and d.texture_rule is not None and png is not None and png.valid:
         imp = d.texture_rule.import_settings
         group = str(imp.get("texture_group", "")).lower()
-        no_mips = imp.get("mipmaps") is False or group in UE_NO_MIP_GROUPS or imp.get("compression") == "UserInterface2D"
+        no_mips = (
+            imp.get("mipmaps") is False
+            or str(imp.get("mip_gen", "")).lower() == "nomipmaps"
+            or group in UE_NO_MIP_GROUPS
+            or imp.get("compression") == "UserInterface2D"
+        )
         if not no_mips and not (_is_pot(png.width) and _is_pot(png.height)):
             fails += 1
             report.add_finding(
