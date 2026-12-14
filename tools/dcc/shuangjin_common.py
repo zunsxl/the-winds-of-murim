@@ -27,7 +27,7 @@ REVISION = 20260402
 # Authenticate the frozen indices too: rehashing a changed page into a local
 # descriptor must not permit a second layout at the same revision.
 INDEX_SHA256 = {
-    'Buildings': 'c3e79bdee0fd1a023ae131400fffbfeb47d6570a3731094a8c87612cb2f33367',
+    'Buildings': '191928240f0d96873e663b4ddb80f82f21c8e9c651a396a46833fe1bac976bf9',
     'Doors': 'e86aa696d76b6fb34d056e41d38f96a942c32ccb2f87ce0a5785fc1d2dd2226c',
     'Motion': '3f752e8fe2c72d58ebea87899bf173c35d3895c02635c6b2e89cc8bf95416b6d',
 }
@@ -156,8 +156,27 @@ def _page(path, number):
     return path.with_name(f'{path.stem}_{number:03}.json')
 
 
+# Columnar wire format for the enriched placement tables. Store the common
+# field names once per shard; the last cell holds variant-specific fields.
+PLACEMENT_FIELDS = ('id', 'ownerId', 'spaceId', 'variant', 'layer', 'locationCm', 'offsetCm',
+                    'yawDeg', 'supportId', 'shelteredInterior', 'materialClass', 'motionIds',
+                    'sourceId', 'connectorIds')
+
+
 def _header(path):
-    return dict(schemaVersion=1, revision=REVISION, table=path.stem)
+    header = dict(schemaVersion=1, revision=REVISION, table=path.stem)
+    if re.fullmatch('Placement_D[1-6]', path.stem):
+        header['columns'] = [*PLACEMENT_FIELDS, 'extra']
+    return header
+
+
+def _unpack_placement(cells):
+    if not isinstance(cells, list) or len(cells) != len(PLACEMENT_FIELDS)+1:
+        raise ValueError('bad placement column count')
+    extra = cells[-1]
+    if not isinstance(extra, dict) or extra.keys() & set(PLACEMENT_FIELDS):
+        raise ValueError('ambiguous placement fields')
+    return dict(zip(PLACEMENT_FIELDS, cells[:-1], strict=True)) | extra
 
 
 def _safe_table_path(path):
@@ -181,6 +200,9 @@ def write_table(path, rows):
     for row in records:
         if not ID.fullmatch(row['id']):
             raise ValueError('invalid table ID')
+        if 'columns' in header:
+            extra = {k:v for k,v in row.items() if k not in PLACEMENT_FIELDS}
+            row = [*(row[k] for k in PLACEMENT_FIELDS), extra]
         length = len(_encode(row)) - 1  # no per-row LF inside the array
         if batch and (len(batch) == 256 or size + 1 + length > PAGE_BYTES):
             pages.append(batch)
@@ -228,7 +250,10 @@ def read_table(path):
                 or type(desc['page']) is not int or type(desc['count']) is not int
                 or not 1 <= len(page['rows']) == desc['count'] <= 256):
             raise ValueError(f'{path.name}: bad shard {i}')
-        rows.extend(page['rows'])
+        if 'columns' in header:
+            rows.extend(_unpack_placement(r) for r in page['rows'])
+        else:
+            rows.extend(page['rows'])
     ids = [row['id'] for row in rows]
     if (len(rows) != index['count'] or ids != sorted(set(ids)) or not all(ID.fullmatch(k) for k in ids)
             or set(path.parent.glob(f'{path.stem}_[0-9][0-9][0-9].json')) !=
@@ -488,17 +513,69 @@ def validate_editor_readback(asset, *, row=None, settings=None, materials=None):
 
 
 def load_catalog(root=ROOT):
-    rows = read_table(root / 'Staging/City/Catalog.json')
-    if rows != list(build_catalog(load_layout(root)).values()):
+    """Validate the authored stock. The import pass refits moved shore pins.
+
+    The hash-pinned pre-berth street stock is immutable, including its sockets:
+    lint it against its own FBXs, never against the fitted import geometry.
+    Only the pinned stock may need this transform; clean DCC rebuilds use
+    the new layout directly.
+    """
+    path = root / 'Staging/City/Catalog.json'
+    rows = read_table(path)
+    expected = build_catalog(load_layout(root))
+    if sha256(path.read_bytes()).hexdigest() == '36efec195efee3d9703a1f6392b6ee7e62ddbc88285d3973e32cfc4b942b3196':
+        moved = {f'BRTH_{i:03}_Bollard{s}' for i in (19,21,23,29,41,44,63,80,81) for s in 'AB'}
+        for row in rows:
+            if row['category'] == 'Street':
+                sockets = expected[row['id']]['sockets']
+                for key in moved.intersection(sockets):
+                    if sockets[key] == row['sockets'][key]:
+                        raise ValueError(f'{key}: missing shore refit')
+                    sockets[key] = row['sockets'][key]
+                    moved.remove(key)
+        if moved:
+            raise ValueError('incomplete shore refit')
+    if rows != list(expected.values()):
         raise ValueError('stale SJ021 catalog')
     return {row['id']:row for row in rows}
 
 
+REFIT = ROOT / 'Saved/ShuangjinRefit'
+
+
+def refit_streets():
+    """Blender -b --factory-startup -P shuangjin_common.py -- --refit-streets.
+
+    Rebuild the physical piles, rope turns, UBX and sockets together, never
+    just override the socket at import. Keep the source FBXs immutable.
+    """
+    import build_shuangjin_world_infra as infra
+    layout = load_layout()
+    stock = load_catalog()
+    infra.SHEETS = ROOT/'Saved/Previews/REM1-TA-IMPORT-MATS'
+    for name, row in build_catalog(layout).items():
+        if row == stock[name]:
+            continue
+        if row['category'] != 'Street':
+            raise ValueError(f'unexpected refit {name}')
+        infra.fbx.reset_scene_cm()
+        asset = infra.PortMesh(row)
+        infra.street(asset, layout, infra.terrain())
+        obj = asset.create()
+        infra.fbx.export_shuangjin_fbx(row, REFIT)
+        infra.render(obj, 'Streets', 3, asset)
+
+
 if __name__ == '__main__':
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--catalog', action='store_true', required=True)
-    parser.parse_args()
-    catalog = build_catalog(load_layout())
-    count = write_table(ROOT / 'Staging/City/Catalog.json', catalog.values())
-    load_catalog()
-    print(f'SJ021 revision {REVISION}: {len(catalog)} meshes, 530 counted variants, {count} catalog pages')
+    import sys
+    if '--' in sys.argv and '--refit-streets' in sys.argv[sys.argv.index('--')+1:]:
+        sys.path.insert(0, str(Path(__file__).parent))
+        refit_streets()
+    else:
+        parser = argparse.ArgumentParser(description=__doc__)
+        parser.add_argument('--catalog', action='store_true', required=True)
+        parser.parse_args()
+        catalog = build_catalog(load_layout())
+        count = write_table(ROOT / 'Staging/City/Catalog.json', catalog.values())
+        load_catalog()
+        print(f'SJ021 revision {REVISION}: {len(catalog)} meshes, 530 counted variants, {count} catalog pages')

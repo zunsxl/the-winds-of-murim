@@ -2,6 +2,12 @@
 
 The expanded contract is authoritative. Never run the valley batch, or infer the
 required asset set from the contents of an existing Content or Staging tree.
+
+REM1: after --resolve-plan, run Blender 5.2.5 on tools/dcc/shuangjin_common.py
+with -- --refit-streets. Run --lint-refits with project Python before UE.
+Saved/ShuangjinRefit/ is a disposable derived input on the build mirror;
+regenerate it there (or copy the verified subtree) before import/readback.
+Neither a bare mirror sync nor a re-export of the unchanged stock is a refit.
 """
 from __future__ import annotations
 
@@ -26,7 +32,13 @@ DRY = 'T_Shuangjin_Mask_InteriorDry'
 CONTACT = 'T_Shuangjin_ContactMap'
 STAGE = ROOT / 'Staging/City'
 MOTION = CITY + 'Motion/'
-AUDIT = ROOT / 'Saved/Previews/ARCH-008'
+AUDIT = ROOT / 'Saved/Previews/REM1-TA-IMPORT-MATS'
+# Blender 5.2.5, shuangjin_common.py --refit-streets. Pin both generated
+# intermediates so a stale mirror cannot provide a different set of piles.
+REFITS = {
+    'SM_Street_D1_Connections': 'e47c28c00509dca23b09eb6f8e269809d8d4436f58053a7c22dce27ea84c2980',
+    'SM_Street_D2_Connections': '5680de84881c82e85f29dc0b47cc017b853a07a459bd7d0db66af770abc04082',
+}
 PROTECTED = ('LanternWard', 'YunchuanDeltaHorizon', 'MI_Ground_Meadow')
 MASTERS = ('Architecture', 'CoastalBank', 'Fixture', 'InteriorProp', 'LanternEmissive', 'RoofTile',
            'ShuangjinLandscape', 'StreetFabric', 'WindowGlow')
@@ -35,7 +47,11 @@ MASTERS = ('Architecture', 'CoastalBank', 'Fixture', 'InteriorProp', 'LanternEmi
 def manifest():
     text = (ROOT / 'docs/specs/v0.2.1-technical-spec.md').read_text(encoding='utf-8')
     rules = parse_art_contract(text).deliverables
-    catalog = sj.load_catalog()
+    stock = sj.load_catalog()
+    catalog = sj.build_catalog(sj.load_layout())
+    for name, row in catalog.items():
+        if stock[name] != row and name not in REFITS:
+            raise ValueError(f'Unexpected socket changes: {name}')
     textures, meshes = {}, {}
     if len(rules) != 877 or len({r.rel_path for r in rules}) != 877:
         raise ValueError('Incomplete SJ021 expansion')
@@ -341,7 +357,9 @@ def owned(package):
     if package.startswith(CITY):
         return not any(k in name for k in PROTECTED) and not package.startswith(CITY+'Vista/')
     if folder == '/Game/VFX':
-        return name.startswith('NS_') or name == 'M_VFX_ShuangjinFlame'
+        return name in ('M_VFX_ShuangjinFlame', 'NS_BeaconFlame', 'NS_HearthFlame', 'NS_Fireflies',
+                        'NS_AutumnLeaves', 'NS_RainPrecipitation', 'NS_SnowPrecipitation', 'NS_ValleyMist',
+                        'NS_SpringBlossomPetals', 'NS_SunlitMotes', 'NS_WindGustStreaks')
     return folder == '/Game/Core' and (name in (DRY, 'MPC_SJMotion') or name in {'M_Murim'+k for k in MASTERS})
 
 
@@ -428,13 +446,42 @@ def texture_settings(item):
                 filter=ue.TextureFilter.TF_NEAREST if name == DRY else legacy._filter_enum(filtering))
 
 
+def import_source(relative):
+    name = Path(relative).stem
+    if name not in REFITS:
+        return ROOT/relative
+    if sha256((ROOT/relative).read_bytes()).hexdigest() == REFITS[name]:
+        return ROOT/relative  # A subsequent DCC ticket has published the refit.
+    path = sj.REFIT/relative
+    if not path.is_file() or sha256(path.read_bytes()).hexdigest() != REFITS[name]:
+        raise ValueError(f'{name}: rerun Blender shuangjin_common.py --refit-streets and lint the refit')
+    return path
+
+
+def lint_refits():
+    sys.path.insert(0, str(ROOT/'tools/art'))
+    import lint_art
+    _, meshes = manifest()
+    for name in REFITS:
+        item, _, row = meshes[name]
+        ext = lint_art.inspect_fbx_extended(import_source(item.rel_path))
+        issues = lint_art.check_catalog_mesh(ext, row, item.model_rule)
+        issues.extend(lint_art.check_apertures(ext, name, sj.load_layout()))
+        if issues:
+            raise ValueError(f'{name}: {issues}')
+        print(f'[SJ] {name}: LINT-ART refit OK ({len(ext.sockets_cm)} sockets)')
+
+
 def source_matches(name, item):
     """Compare the UE importer fingerprint without loading a mesh due for replacement."""
-    data = ue.EditorAssetLibrary.find_asset_data(item.ue_package_dir+'/'+name)
+    path = item.ue_package_dir+'/'+name
+    if not ue.EditorAssetLibrary.does_asset_exist(path):
+        return False  # interrupted between backup and replacement
+    data = ue.EditorAssetLibrary.find_asset_data(path)
     if not data.is_valid():
         return False
     info = json.loads(data.get_tag_value('AssetImportData') or '[]')
-    source = ROOT/item.rel_path
+    source = import_source(item.rel_path)
     if len(info)!=1 or Path(info[0]['RelativeFilename']).name != source.name:
         return False
     raw = source.read_bytes() if item.texture_rule else reflected_fbx(source)
@@ -494,7 +541,7 @@ def box_from_corners(points):
 
 
 def geometry(row):
-    raw = (ROOT/row['mesh']).read_bytes()
+    raw = import_source(row['mesh']).read_bytes()
     nodes = legacy._parse_fbx_nodes(raw, 27, len(raw), struct.unpack_from('<I', raw, 23)[0])
     hulls, sockets = [], {}
     prefix = 'SOCKET_'+row['id']+'_'
@@ -629,7 +676,7 @@ def configure_lods(editor, mesh, row):
 
 
 def import_mesh(name, item, nanite, row):
-    source = ROOT/item.rel_path
+    source = import_source(item.rel_path)
     hulls, sockets = geometry(row)
     path = f'{item.ue_package_dir}/{name}'
     if ue.EditorAssetLibrary.does_asset_exist(path) and not legacy._clear_stale_mesh_for_fresh_import(path):
@@ -664,7 +711,7 @@ def import_mesh(name, item, nanite, row):
 def resume_mesh(name, item, nanite, row):
     """Resume an interrupted run in the same disposable mirror, never across changed inputs."""
     package = ROOT/'Content'/item.ue_package_dir.removeprefix('/Game/')/(name+'.uasset')
-    source = ROOT/item.rel_path
+    source = import_source(item.rel_path)
     intermediate = ROOT/'Saved/ShuangjinImport'/source.name
     if not package.is_file() or not intermediate.is_file():
         return False
@@ -759,6 +806,186 @@ def check_placements(meshes):
         raise ValueError('Resolve and lint the complete placement before import')
 
 
+def axes(box):
+    return tuple(zip(box.min.to_tuple(), box.max.to_tuple()))
+
+
+def pin_silhouette(data, reduced, original):
+    """Pin QEM's outermost rings back to the six LOD0 support planes.
+
+    Attenuate inward, keeping the interior stationary and the mapping strictly
+    monotonic (no collapsed triangles). Coincident UV splits move together;
+    topology, vertex colours, sockets, collision and LOD0 are untouched.
+    """
+    _, positions, gaps = ue.GeometryScript_MeshQueries.get_all_vertex_positions(data, False)
+    if gaps:
+        raise ValueError('Noncompact render buffer')
+    points = list(ue.GeometryScript_List.convert_vector_list_to_array(positions))
+    for axis, (lo, hi), (left, right) in zip('xyz', axes(reduced), axes(original)):
+        if hi <= lo or right <= left:
+            raise ValueError(f'Degenerate reduction on {axis}')
+        # Ease an overshoot back over at least twice the lost support depth.
+        band = min((hi-lo)*.5, max((hi-lo)*.08, 2*abs(lo-left), 2*abs(hi-right)))
+        for p in points:
+            v = getattr(p, axis)
+            if 2*max(left-lo, hi-right) >= hi-lo:
+                # Very thin relief with no stationary interior left. Interpolate
+                # between supports instead of folding the two bands over.
+                setattr(p, axis, left+(v-lo)*(right-left)/(hi-lo))
+            elif v < lo+band:
+                setattr(p, axis, v+(left-lo)*(1-(v-lo)/band))
+            elif v > hi-band:
+                setattr(p, axis, v+(right-hi)*(1-(hi-v)/band))
+    vectors = ue.GeometryScript_List.convert_array_to_vector_list(points)
+    ue.GeometryScript_MeshEdits.set_all_mesh_vertex_positions(data, vectors)
+
+
+def face_normal(face):
+    a, b, c = face
+    x,y,z = (u-v for u,v in zip(b,a))
+    i,j,k = (u-v for u,v in zip(c,a))
+    return y*k-z*j, z*i-x*k, x*j-y*i
+
+
+def collapse_cost(faces, start, end, supports):
+    """Prefer short edges at shallow angles. Never flip a surviving face."""
+    loss = 0.
+    for face in faces:
+        if end in face:
+            continue
+        old = face_normal(face)
+        new = face_normal([end if v==start else v for v in face])
+        dot = sum(a*b for a,b in zip(old,new))
+        if dot <= 0.:
+            return math.inf
+        loss += math.hypot(*old)-dot/math.hypot(*new)
+    # Penalize losing a silhouette plane, including the base of the support.
+    penalty = sum(a in bounds and a!=b for a,b,bounds in zip(start,end,supports))
+    return (1+8*penalty)*(math.dist(start,end)**2+loss)
+
+
+def reduce_small_mesh(data, limit):
+    """Finish the engine's 64-triangle minimum on tiny rigid props only.
+
+    Move coincident wedges together but never weld their UV/normal seams.
+    Collapse existing edges, not spatial neighbours across an opening.
+    """
+    query = ue.GeometryScript_MeshQueries
+    _, positions, gaps = query.get_all_vertex_positions(data, False)
+    if gaps or data.get_triangle_count() > 64:
+        raise ValueError('Expected compact small-mesh reduction')
+    points = [v.to_tuple() for v in ue.GeometryScript_List.convert_vector_list_to_array(positions)]
+    faces = {}
+    for i in range(data.get_triangle_count()):
+        ids, valid = query.get_triangle_indices(data, i)
+        if not valid:
+            raise ValueError('Missing render triangle')
+        faces[i] = (ids.x, ids.y, ids.z)
+    while len(faces) > limit:
+        supports = [(min(v),max(v)) for v in zip(*points)]
+        fans = {}
+        for indices in faces.values():
+            face = tuple(points[i] for i in indices)
+            for p in face:
+                fans.setdefault(p, []).append(face)
+        cost, start, end = min((collapse_cost(fan,p,q,supports),p,q) for p,fan in fans.items()
+                               for q in {v for face in fan for v in face if v!=p})
+        if not math.isfinite(cost):
+            raise ValueError('No non-inverting edge contraction')
+        points = [end if v==start else v for v in points]
+        for key, indices in list(faces.items()):
+            if len({points[i] for i in indices}) < 3:
+                ue.GeometryScript_MeshEdits.delete_triangle_from_mesh(data, key)
+                del faces[key]
+    vectors = ue.GeometryScript_List.convert_array_to_vector_list([ue.Vector(*v) for v in points])
+    ue.GeometryScript_MeshEdits.set_all_mesh_vertex_positions(data, vectors)
+    ue.GeometryScript_MeshRepair.remove_unused_vertices(data)
+    ue.GeometryScript_MeshRepair.compact_mesh(data)
+    return query.get_mesh_bounding_box(data)
+
+
+def bake_lod(mesh, index, data):
+    # Use material IDs, not section indices: a reduced LOD may omit a section.
+    opts = ue.GeometryScriptCopyMeshToAssetOptions(emit_transaction=False, enable_recompute_tangents=True)
+    target = ue.GeometryScriptMeshWriteLOD(lod_index=index)
+    _, result = ue.GeometryScript_AssetUtils.copy_mesh_to_static_mesh(data, mesh, opts, target, False)
+    if result != ue.GeometryScriptOutcomePins.SUCCESS:
+        raise RuntimeError(f'{mesh.get_name()}: failed to write LOD{index}')
+    editor = ue.get_editor_subsystem(ue.StaticMeshEditorSubsystem)
+    settings = editor.get_lod_reduction_settings(mesh, index)
+    if settings.percent_triangles != 1. or settings.base_lod_model != index or settings.welding_threshold:
+        settings.base_lod_model = index
+        settings.percent_triangles = 1.
+        settings.welding_threshold = 0.
+        editor.set_lod_reduction_settings(mesh, index, settings)
+
+
+def verify_nanite(mesh, row, scratch, repair):
+    # UE exposes the Nanite fallback as render LOD0. Independently verify
+    # the unreduced source, then constrain fallback edges if necessary.
+    check_bounds(row, axes(read_lod(mesh, 0, scratch, source=True)))
+    def check_fallback():
+        check_bounds(row, axes(read_lod(mesh, 0, scratch)))
+        check_bounds(row, axes(mesh.get_bounding_box()))
+    try:
+        check_fallback()
+    except ValueError:
+        if not repair:
+            raise
+        # Auto can discard the ends of rafters even with RelativeError=0.
+        # Retain full triangles only on actual failures; keep Nanite enabled.
+        editor = ue.get_editor_subsystem(ue.StaticMeshEditorSubsystem)
+        settings = editor.get_nanite_settings(mesh)
+        settings.set_editor_property('fallback_target', ue.NaniteFallbackTarget.PERCENT_TRIANGLES)
+        settings.set_editor_property('fallback_percent_triangles', 1.)
+        editor.set_nanite_settings(mesh, settings, apply_changes=True)
+        check_fallback()
+        save(mesh)
+        ue.log(f"[SJ] Full Nanite fallback: {row['id']}")
+
+
+def tune_reduction(mesh, row, nanite, scratch, repair):
+    """Read built buffers, not the union across LODs reported by StaticMesh."""
+    full = mesh.get_num_triangles(0)
+    if nanite:
+        return verify_nanite(mesh, row, scratch, repair)
+    original = read_lod(mesh, 0, scratch)
+    check_bounds(row, axes(original))
+    if row['pivot'] == 'World':
+        return
+    changed = False
+    envelope = axes(original)
+    for index, cap in ((1, .5), (2, .2)):
+        reduced = read_lod(mesh, index, scratch)
+        over_limit = mesh.get_num_triangles(index) > full*cap
+        try:
+            check_bounds(row, axes(reduced))
+            combined = [(min(a,c), max(b,d)) for (a,b),(c,d) in zip(envelope, axes(reduced))]
+            check_bounds(row, combined)
+            outside = False
+        except ValueError:
+            if not repair:
+                raise
+            outside = True
+        if repair and (outside or over_limit):
+            if over_limit:
+                reduced = reduce_small_mesh(scratch, int(full*cap))
+            pin_silhouette(scratch, reduced, original)
+            bake_lod(mesh, index, scratch)
+            actual = read_lod(mesh, index, scratch)
+            check_bounds(row, axes(actual))
+            changed = True
+        else:
+            envelope = combined
+        count = mesh.get_num_triangles(index)
+        if not 0 < count <= full*cap:
+            raise ValueError(f"{row['id']} LOD{index}: {count}/{full} exceeds {cap}")
+    check_bounds(row, axes(mesh.get_bounding_box()))
+    if changed:
+        save(mesh)
+        ue.log(f"[SJ] Constrained LODs: {row['id']}")
+
+
 def main():
     begin_editor_step()
     textures, meshes = manifest()
@@ -786,5 +1013,7 @@ if __name__ == '__main__':
         main()
     elif sys.argv[1:] == ['--resolve-plan']:
         resolve_plan()
+    elif sys.argv[1:] == ['--lint-refits']:
+        lint_refits()
     else:
-        raise SystemExit('Use --resolve-plan outside Unreal Editor')
+        raise SystemExit('Use --resolve-plan or --lint-refits outside Unreal Editor')
