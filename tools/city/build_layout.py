@@ -872,32 +872,20 @@ def _generate_water_berth_slots(geo: TerrainGeography) -> List[Tuple[int, int, i
     # Canal halfWidth is 700 cm; place berths at +/- 480 cm from centerline (strictly in water,
     # leaving central >= 400 cm through-channel clear) and shore anchors at +/- 820 cm on dry bank.
     north_fracs = (0.18, 0.28, 0.42, 0.54, 0.68, 0.78, 0.88, 0.94)
-    for idx, frac in enumerate(north_fracs):
-        cx, cy, tx, ty = geo.sample_canal_point("North", frac)
-        nx, ny = -ty, tx
-        side = 1.0 if idx % 2 == 0 else -1.0
-        bx = int(round(cx + nx * side * 480.0))
-        by = int(round(cy + ny * side * 480.0))
-        d_num = 1 if bx < -8000 else 2
-        z_bank = terrain_elevation_cm(cx + nx * side * 820.0, cy + ny * side * 820.0, d_num)
-        sa = [int(round(cx + nx * side * 820.0 - tx * 220.0)), int(round(cy + ny * side * 820.0 - ty * 220.0)), z_bank]
-        sb = [int(round(cx + nx * side * 820.0 + tx * 220.0)), int(round(cy + ny * side * 820.0 + ty * 220.0)), z_bank]
-        yaw = int(round(math.degrees(math.atan2(ty, tx))))
-        slots.append((d_num, bx, by, yaw, sa, sb, "MainCanal"))
-
     south_fracs = (0.12, 0.22, 0.34, 0.48, 0.58, 0.68, 0.78, 0.88)
-    for idx, frac in enumerate(south_fracs):
-        cx, cy, tx, ty = geo.sample_canal_point("South", frac)
-        nx, ny = -ty, tx
-        side = 1.0 if idx % 2 == 0 else -1.0
-        bx = int(round(cx + nx * side * 480.0))
-        by = int(round(cy + ny * side * 480.0))
-        d_num = 1 if bx < -8000 else 2
-        z_bank = terrain_elevation_cm(cx + nx * side * 820.0, cy + ny * side * 820.0, d_num)
-        sa = [int(round(cx + nx * side * 820.0 - tx * 220.0)), int(round(cy + ny * side * 820.0 - ty * 220.0)), z_bank]
-        sb = [int(round(cx + nx * side * 820.0 + tx * 220.0)), int(round(cy + ny * side * 820.0 + ty * 220.0)), z_bank]
-        yaw = int(round(math.degrees(math.atan2(ty, tx))))
-        slots.append((d_num, bx, by, yaw, sa, sb, "MainCanal"))
+    for canal_name, fracs in (("North", north_fracs), ("South", south_fracs)):
+        for idx, frac in enumerate(fracs):
+            cx, cy, tx, ty = geo.sample_canal_point(canal_name, frac)
+            nx, ny = -ty, tx
+            side = 1.0 if idx % 2 == 0 else -1.0
+            bx = int(round(cx + nx * side * 480.0))
+            by = int(round(cy + ny * side * 480.0))
+            d_num = 1 if bx < -8000 else 2
+            z_bank = terrain_elevation_cm(cx + nx * side * 820.0, cy + ny * side * 820.0, d_num)
+            sa = [int(round(cx + nx * side * 820.0 - tx * 220.0)), int(round(cy + ny * side * 820.0 - ty * 220.0)), z_bank]
+            sb = [int(round(cx + nx * side * 820.0 + tx * 220.0)), int(round(cy + ny * side * 820.0 + ty * 220.0)), z_bank]
+            yaw = int(round(math.degrees(math.atan2(ty, tx))))
+            slots.append((d_num, bx, by, yaw, sa, sb, "MainCanal"))
 
     # 5. NarrowResidentialCanal berths (8 slots) along Cross canal (halfWidth 550 cm -> berth at +/- 410 cm, bank at +/- 680 cm)
     cross_fracs = (0.14, 0.26, 0.36, 0.52, 0.62, 0.72, 0.84, 0.92)

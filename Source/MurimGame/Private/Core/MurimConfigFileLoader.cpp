@@ -1010,7 +1010,8 @@ bool ParseAirLinkPoint3(const TSharedPtr<FJsonValue>& PtVal, FVector& OutPoint)
 	double V[3] = {};
 	for (int32 i = 0; i < 3; ++i)
 	{
-		if (!(*Coords)[i].IsValid() || !(*Coords)[i]->TryGetNumber(V[i]) || !FMath::IsFinite(V[i]))
+		if (!(*Coords)[i].IsValid() || (*Coords)[i]->Type != EJson::Number
+			|| !(*Coords)[i]->TryGetNumber(V[i]) || !FMath::IsFinite(V[i]))
 		{
 			return false;
 		}
@@ -1023,7 +1024,8 @@ bool ParseV2AirLinkRow(const FJsonObject& Row, FMurimAirLinkSpec& OutSpec)
 {
 	const TArray<TSharedPtr<FJsonValue>>* PtsArr = nullptr;
 	if (!Row.TryGetStringField(TEXT("id"), OutSpec.Id) || OutSpec.Id.IsEmpty()
-		|| !Row.TryGetArrayField(TEXT("pointsCm"), PtsArr) || PtsArr == nullptr || PtsArr->Num() < 2)
+		|| !Row.TryGetArrayField(TEXT("pointsCm"), PtsArr) || PtsArr == nullptr
+		|| PtsArr->Num() < 2 || PtsArr->Num() > 64)
 	{
 		return false;
 	}

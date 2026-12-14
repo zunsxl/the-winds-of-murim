@@ -337,12 +337,6 @@ void UMurimPlaytestHookSubsystem::Deinitialize()
 	BatchScriptIndex = 0;
 	bBatchModeActive = false;
 	AssertionLogLines.Reset();
-	bRouteFollowingActive = false;
-	ActiveRouteWaypointsCm.Reset();
-	ActiveRouteTrace.Reset();
-	bContinuousRecordingActive = false;
-	ContinuousRecordedFrames.Reset();
-	RecordedCoverageEntries.Reset();
 	DestroyCachedOffscreenCaptureActor();
 	if (IsValid(CachedOffscreenSceneRT))
 	{
@@ -1128,6 +1122,7 @@ bool UMurimPlaytestHookSubsystem::LoadPlaytestScriptFromFile(const FString& Rela
 	ActiveWindowStartRtSec = 0.0;
 	RecordedPerfWindows.Reset();
 	ResetRtCpuSampling(this);
+	bHasLastOffscreenCaptureState = false;
 	bScriptRunning = false;
 	bScriptPassed = true;
 	bCursorHiddenForCapture = false;
@@ -1370,7 +1365,11 @@ bool UMurimPlaytestHookSubsystem::AdvancePrecipitationSettleOrMotionPair()
 	PendingMotionPairSecondPath.Reset();
 	if (bOffscreenSceneFallbackForCapture)
 	{
-		CaptureSceneAndUiOffscreenToPng(SecondPath, ExpectedCaptureWidth, ExpectedCaptureHeight);
+		if (!CaptureSceneAndUiOffscreenToPng(SecondPath, ExpectedCaptureWidth, ExpectedCaptureHeight))
+		{
+			RecordAssertionResult(FPaths::GetCleanFilename(SecondPath), false,
+			                      TEXT("offscreen fallback motion-pair capture failed"));
+		}
 	}
 	else
 	{
@@ -1504,7 +1503,8 @@ void UMurimPlaytestHookSubsystem::ExecuteCurrentStep()
 			return;
 		}
 		DispatchStep(Step);
-		if (RemainingWaitFrames > 0 || RemainingWaitSec > 0.0 || bWaitingForScreenshot || bRouteFollowingActive)
+		if (RemainingWaitFrames > 0 || RemainingWaitSec > 0.0 || bWaitingForScreenshot || bMotionPairPendingWait
+		    || bMotionPairPendingSecondCapture || bRouteFollowingActive)
 		{
 			return;
 		}
@@ -2416,6 +2416,19 @@ void UMurimPlaytestHookSubsystem::ResetCaptureState()
 	PendingMotionPairSecondPath.Reset();
 	PendingScreenshotPath.Reset();
 	ScreenshotTimeoutFrames = 0;
+	bRouteFollowingActive = false;
+	ActiveRouteId.Reset();
+	ActiveRouteOutputName.Reset();
+	ActiveRouteWaypointsCm.Reset();
+	ActiveRouteWaypointIndex = 0;
+	ActiveRouteFrameCount = 0;
+	ActiveRouteTrace.Reset();
+	bContinuousRecordingActive = false;
+	ContinuousRecordStem.Reset();
+	ContinuousRecordDir.Reset();
+	ContinuousRecordFrameIndex = 0;
+	ContinuousRecordedFrames.Reset();
+	RecordedCoverageEntries.Reset();
 }
 
 void UMurimPlaytestHookSubsystem::ApplyCaptureCursorHidden(bool bHide)

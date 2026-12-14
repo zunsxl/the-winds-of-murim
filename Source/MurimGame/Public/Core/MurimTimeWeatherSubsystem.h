@@ -186,8 +186,11 @@ private:
 	void BuildShelterRoofBoxesArray();
 	void RefreshSnapshotsAndOutputs();
 	void ResetCachedSceneBindings(bool bResetDirtyCounter);
+	void RefreshShuangjinCityWorldFlag();
 	void BindWorldActor(AActor* Actor);
 	bool TryBindSceneEnvironmentActor(AActor* Actor);
+	bool TryBindLocalVfxActor(AActor* Actor);
+	static bool TryResolveLocalVfxKind(const FString& NameStr, ESJLocalVfxKind& OutKind);
 	void BindTaggedLightActor(AActor* Actor);
 	void PushShelterRoofBoxesToVfx(UNiagaraComponent* Comp) const;
 	void BuildMpcSnapshot();
@@ -226,6 +229,7 @@ private:
 	FVector4f ShelterBoundsMinMaxCm = FVector4f(-26400.0f, -28800.0f, 24800.0f, 28800.0f);
 	TArray<FVector4f> ShelterRoofBoxArray;
 	bool bLoadedBuildingsFromDisk = false;
+	bool bCachedIsShuangjinCityWorld = false;
 #if !UE_BUILD_SHIPPING
 	TOptional<bool> ForcedShuangjinCityMode;
 #endif
