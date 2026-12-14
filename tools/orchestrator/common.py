@@ -48,6 +48,7 @@ WATCHDOG_PROFILES: dict[str, WatchdogProfile] = {
     "PACKAGED_PLAYTEST": WatchdogProfile("PACKAGED_PLAYTEST", 900, 7200, "ue", 1, 0),
     "READ_ONLY_REVIEW": WatchdogProfile("READ_ONLY_REVIEW", 900, 2700, "none", 0, 1),
     "PIPELINE_STAGE": WatchdogProfile("PIPELINE_STAGE", 1200, 14400, "none", 0, 1),
+    "ORCHESTRATOR": WatchdogProfile("ORCHESTRATOR", 1200, 86400, "none", 0, 1),
 }
 
 ROLE_ROUTES: dict[str, RoleRoute] = {

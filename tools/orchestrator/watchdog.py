@@ -970,14 +970,40 @@ class WatchdogDaemon:
         progressed = win_scope != "none" and (cpu_delta >= WIN_CPU_DELTA_THRESHOLD or pidset_changed)
         return scope_workers, progressed
 
-    def _check_breach_reason(self, ctx: TicketEvalContext, tstate: dict[str, Any], log_size: int) -> str | None:
+    def _has_active_children(self, ctx: TicketEvalContext) -> bool:
+        ticket_id = str(ctx.meta.get("ticket_id", ""))
+        is_supervisor = bool(ctx.meta.get("is_supervisor")) or ticket_id == "ORCHESTRATOR"
+        if not is_supervisor:
+            return False
+        my_version = str(ctx.meta.get("version", ""))
+        for other in ctx.active_metas:
+            other_id = str(other.get("ticket_id", ""))
+            if not other_id or other_id == ticket_id:
+                continue
+            other_ver = str(other.get("version", ""))
+            if my_version and other_ver and other_ver != my_version:
+                continue
+            other_pid = int(other.get("pid", 0) or 0)
+            if other_pid > 0 and (other_pid in ctx.all_procs or pid_alive(other_pid)):
+                return True
+        return False
+
+    def _check_breach_reason(
+        self,
+        ctx: TicketEvalContext,
+        tstate: dict[str, Any],
+        log_size: int,
+        has_active_children: bool = False,
+    ) -> str | None:
         if log_size > MAX_LOG_BYTES_DEFAULT:
             return "LIVELOCK_LOG_FLOOD"
+        if has_active_children:
+            return None
         dispatch_epoch = float(ctx.meta.get("dispatch_epoch", ctx.now))
         stall_sec = int(ctx.meta.get("stall_sec", 600))
         max_wall_sec = int(ctx.meta.get("max_wall_sec", 3600))
         is_authoring = bool(ctx.meta.get("is_authoring", True))
-        if (ctx.now - dispatch_epoch) > max_wall_sec:
+        if max_wall_sec > 0 and (ctx.now - dispatch_epoch) > max_wall_sec:
             return "LIVELOCK_MAX_WALL"
         fs_idle = ctx.now - tstate["last_fs_epoch"]
         fs_probe_ok = not tstate.get("fs_probe_timed_out", False)
@@ -1014,7 +1040,8 @@ class WatchdogDaemon:
         scope_workers, win_progressed = self._track_windows_scope_progress(win_scope, ctx.win_grouped, tstate)
         allow_io = int(ctx.meta.get("allow_agy_io_no_desc", 0)) == 1
         io_progressed = self._compute_harness_io_progress(harness_pids, len(worker_procs), allow_io, tstate, ctx.now)
-        if delta_worker_cpu > 0 or log_grew or fs_changed or win_progressed or io_progressed:
+        has_active_children = self._has_active_children(ctx)
+        if delta_worker_cpu > 0 or log_grew or fs_changed or win_progressed or io_progressed or has_active_children:
             tstate["last_progress_epoch"] = ctx.now
 
         if self._rescue_hung_bridges(
@@ -1027,7 +1054,7 @@ class WatchdogDaemon:
 
         log_path = Path(ctx.meta["log_file"]) if ctx.meta.get("log_file") else None
         pattern_alerts = self._scan_log_tail(ticket_id, log_path, tstate, ctx.now) if log_path else []
-        breach = self._check_breach_reason(ctx, tstate, log_size)
+        breach = self._check_breach_reason(ctx, tstate, log_size, has_active_children=has_active_children)
         if breach:
             self._terminate_ticket(
                 TeardownRequest(breach, ctx.meta, ctx.meta_path, tstate, tree, ctx.win_grouped, ctx.active_metas)

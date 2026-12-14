@@ -711,7 +711,8 @@ def _run_stage_agent(
         env["ANTIGRAVITY_ACP_AUTO_APPROVE"] = "1"
         env["ANTIGRAVITY_ACP_MODE"] = "plan" if is_read_only else "auto"
 
-    prof = WATCHDOG_PROFILES["PIPELINE_STAGE"]
+    is_supervisor = stage_id == "ORCHESTRATOR"
+    prof = WATCHDOG_PROFILES["ORCHESTRATOR" if is_supervisor else "PIPELINE_STAGE"]
     with log_path.open("a", encoding="utf-8", buffering=1) as fh:
         proc = subprocess.Popen(
             cmd,
@@ -754,6 +755,7 @@ def _run_stage_agent(
                 "allow_agy_io_no_desc": prof.allow_agy_io_no_desc,
                 "attempt": 1,
                 "is_authoring": (not is_read_only and stage_id not in ("ORCHESTRATOR", "RELEASE-LOCK")),
+                "is_supervisor": is_supervisor,
             },
         )
         if state_cb is not None:

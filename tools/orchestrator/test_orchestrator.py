@@ -2408,6 +2408,58 @@ class TestAntiTruncationAndRecovery(unittest.TestCase):
             s2["fs_probe_timed_out"] = False
             self.assertEqual(daemon._check_breach_reason(ctx, s2, log_size=1024), "LIVELOCK_NO_FS_PROGRESS")
 
+    def test_orchestrator_supervisor_stays_awake_while_children_active(self) -> None:
+        self.assertIn("ORCHESTRATOR", orch_common.WATCHDOG_PROFILES)
+        self.assertGreaterEqual(orch_common.WATCHDOG_PROFILES["ORCHESTRATOR"].max_wall_sec, 86400)
+
+        with tempfile.TemporaryDirectory() as td:
+            repo = Path(td)
+            (repo / "Saved" / "Logs" / "orchestrator" / "active").mkdir(parents=True)
+            daemon = orch_wd.WatchdogDaemon(repo_root=repo, interval_sec=30)
+            tstate = daemon._init_ticket_state("ORCHESTRATOR", now=1000.0, run_id="orch-1")
+            tstate["last_progress_epoch"] = 1000.0
+
+            orch_meta = {
+                "ticket_id": "ORCHESTRATOR",
+                "version": "v0.2.2",
+                "pid": 100,
+                "dispatch_epoch": 1000.0,
+                "stall_sec": 1200,
+                "max_wall_sec": 14400,
+                "is_authoring": False,
+                "is_supervisor": True,
+            }
+            child_meta = {"ticket_id": "ARCH-008", "version": "v0.2.2", "pid": 200}
+            ctx_with_child = orch_wd.TicketEvalContext(
+                now=20000.0,  # past both stall_sec and max_wall_sec
+                meta=orch_meta,
+                meta_path=repo / "Saved" / "Logs" / "orchestrator" / "active" / "ORCHESTRATOR.json",
+                all_procs={100: {"state": "S"}, 200: {"state": "S"}},
+                win_grouped={},
+                win_probe_ok=True,
+                active_metas=[orch_meta, child_meta],
+            )
+            self.assertTrue(daemon._has_active_children(ctx_with_child))
+            self.assertIsNone(daemon._check_breach_reason(ctx_with_child, tstate, log_size=1024, has_active_children=True))
+            # Log flood still fires even with active children
+            self.assertEqual(
+                daemon._check_breach_reason(ctx_with_child, tstate, log_size=orch_wd.MAX_LOG_BYTES_DEFAULT + 1, has_active_children=True),
+                "LIVELOCK_LOG_FLOOD",
+            )
+
+            # With no active children in same version, normal breach rules apply
+            ctx_no_child = orch_wd.TicketEvalContext(
+                now=20000.0,
+                meta=orch_meta,
+                meta_path=repo / "Saved" / "Logs" / "orchestrator" / "active" / "ORCHESTRATOR.json",
+                all_procs={100: {"state": "S"}},
+                win_grouped={},
+                win_probe_ok=True,
+                active_metas=[orch_meta],
+            )
+            self.assertFalse(daemon._has_active_children(ctx_no_child))
+            self.assertEqual(daemon._check_breach_reason(ctx_no_child, tstate, log_size=1024, has_active_children=False), "LIVELOCK_MAX_WALL")
+
 
 if __name__ == "__main__":
     unittest.main()
