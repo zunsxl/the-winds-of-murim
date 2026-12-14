@@ -648,7 +648,7 @@ def create_convex_collision_from_points(
 
 @contextmanager
 def stable_fbx_metadata():
-    """Pin Blender FBX timestamp and salted object IDs for repeatable SJ021 exports."""
+    """Pin Blender FBX timestamp and salted object IDs for repeatable Shuangjin exports."""
     from io_scene_fbx import export_fbx_bin, fbx_utils
     header, allocate = export_fbx_bin.fbx_header_elements, fbx_utils._key_to_uuid
 
@@ -684,6 +684,19 @@ def export_shuangjin_fbx(row, root=_DCC_DIR.parents[1]):
     render = scene.objects[stem]
     if [m.name for m in render.data.materials] != row['slots']:
         raise ValueError(f'{stem}: slot order differs from catalog')
+    if row.get('fabric'):
+        # Validate before publishing: Blender's FBX writer exports active
+        # colours first. R=0 is the fixed edge, not a default white layer.
+        colors = render.data.color_attributes.active_color
+        if not colors or colors.name != 'WindWeights' or colors.domain != 'CORNER':
+            raise ValueError(f'{stem}: expected active per-corner WindWeights')
+        low, high = 1.0, 0.0
+        for entry in colors.data:
+            if not all(0 <= v <= 1 for v in entry.color):
+                raise ValueError(f'{stem}: invalid motion RGBA')
+            low, high = min(low,entry.color[0]), max(high,entry.color[0])
+        if low != 0 or high <= 0:
+            raise ValueError(f'{stem}: cloth needs anchored and free vertices')
     hulls = [obj for obj in scene.objects if obj.type == 'MESH' and obj != render]
     expected = {f"{row['collision']}_{stem}_{n+1:02}" for n in range(len(hulls))}
     if (row['collision'] == 'none') != (not hulls) or expected != {obj.name for obj in hulls}:

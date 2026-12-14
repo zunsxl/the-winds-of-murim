@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Staging & Asset Pipeline Linter (LINT-ART-01 through LINT-ART-12), SJ021 and earlier.
+"""Staging & Asset Pipeline Linter (LINT-ART-01 through LINT-ART-12), SJ022 and earlier.
 
 Usage:
   python tools/art/lint_art.py [--spec docs/specs/v0.2.0-technical-spec.md]
@@ -29,7 +29,7 @@ from scipy.ndimage import binary_closing, gaussian_filter, label, laplace
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 GATES_ROOT = REPO_ROOT / "quality-gates"
-for _p in (GATES_ROOT, REPO_ROOT / "tools", REPO_ROOT / "tools" / "art", REPO_ROOT / "tools" / "terrain"):
+for _p in (GATES_ROOT, REPO_ROOT / 'tools/city', REPO_ROOT / 'tools', REPO_ROOT / 'tools/art', REPO_ROOT / 'tools/terrain'):
     if str(_p) not in sys.path:
         sys.path.insert(0, str(_p))
 
@@ -39,6 +39,7 @@ from generate_home_valley import (  # noqa: E402
 )
 import generate_shuangjin_terrain as shuangjin  # noqa: E402
 import shuangjin_common as sj  # noqa: E402
+from shuangjin_v3_geom import project_to_polyline  # noqa: E402
 from pack_pbr_maps import compute_autocorr_and_mirror  # noqa: E402
 from terrain_spline import (  # noqa: E402
     DEFAULT_KS_MIN_M,
@@ -941,6 +942,8 @@ def validate_fbx_slot_uvs(
             continue
         td_med = weighted_median(td_pairs)
         low, high = get_wrap_texel_density_band(rel_path, spec_row_text)
+        if 'Shuangjin/Streets/' in rel_path:
+            low, high = 256, 1024  # LD1 arc-length street ribbons, not macro terrain
         if td_med < low or td_med > high:
             errs.append(
                 f"{rel_path}: Wrap slot {slot} world texel density {td_med:.1f} px/m outside "
@@ -1033,9 +1036,12 @@ def load_effective_contract(repo: Path, spec_path: Path) -> Tuple[List[ArtDelive
     effective_text = linked_baseline if (is_remediation and linked_baseline is not None) else spec_text
     contract = parse_art_contract(effective_text)
     deliverables = list(contract.deliverables)
-    if any(d.source_rule_text.startswith('SJ021 ') for d in deliverables):
-        if len(deliverables) != 877 or any(not d.source_rule_text for d in deliverables):
-            raise ValueError('Incomplete SJ021 recipe')
+    for recipe, count in (('SJ022',1040), ('SJ021',877)):
+        if not any(d.source_rule_text.startswith(recipe+' ') for d in deliverables):
+            continue
+        if len({d.rel_path for d in deliverables}) != count or len(deliverables) != count or any(
+                not d.source_rule_text for d in deliverables):
+            raise ValueError(f'Incomplete {recipe} recipe')
         # Generated rules use source_line=0. Retain the inherited row syntax
         # for collision, embed and cap parsing; never index the new document.
         effective_text = '\n'.join(d.source_rule_text for d in deliverables)
@@ -1537,22 +1543,26 @@ def _git_lines(repo, *args):
                                    text=True, timeout=90).splitlines()
 
 
-def check_source_ledger(repo, *, sj021=False):
+def check_source_ledger(repo, *, sj021=False, sj022=False):
     """Compare actual bytes after LFS checkout. Do not open paths supplied by a manifest."""
     errors = []
     manifest = shuangjin.read_json(repo / 'ArtSource/NanoBanana_Manifest.json')
     records = manifest['outputs']
     hashes = {row['path']: row['sha256'] for row in records}
     sources = {p.relative_to(repo).as_posix(): p for p in (repo / 'ArtSource/Concepts_2D').rglob('*.png')}
-    expected_count = 152 if sj021 else 140
-    if sj021:
+    expected_count = 160 if sj022 else 152 if sj021 else 140
+    if sj021 or sj022:
         expected = {p for p in _git_lines(repo,'ls-tree','-r','--name-only',shuangjin.BASELINE,
                                           '--','ArtSource/Concepts_2D') if p.endswith('.png')}
         expected.update(f'ArtSource/Concepts_2D/Shuangjin/Detail/T_SJ_{family}_{suffix}.png'
                         for family in ('Joinery','Trade','Household','Textile','Lettering','Contact')
                         for suffix in ('D','H'))
+        if sj022:
+            expected.update(f'ArtSource/Concepts_2D/Shuangjin/Connectives/T_SJ_{family}_{suffix}.png'
+                            for family in ('ConnectiveStone','WeatheredPlaster','BazaarCloth','CurvedFlagstone')
+                            for suffix in ('D','H'))
         if expected != sources.keys():
-            errors.append('SJ021: expected all 140 original paths and 12 specified detail sources')
+            errors.append(f'Expected the {expected_count} specified source paths')
     if (manifest['schemaVersion'] != 1 or len(records) != expected_count
             or len(hashes) != len(records) or hashes.keys() != sources.keys()):
         errors.append(f'NanoBanana_Manifest.json: expected one record per source PNG ({expected_count} total).')
@@ -1605,6 +1615,8 @@ def check_city_terrain(repo, *, dry=False):
         rgba = read('Mask_InteriorDry', (2048, 2048, 4))
         if not np.array_equal(rgba, shuangjin.shelter_texture(cfg,city['Cover'])):
             errors.append('InteriorDry: shelter cut, highest 16-bit roof elevation or AO mismatch.')
+        grid = np.meshgrid(np.arange(-504.,505), np.arange(-504.,505))
+        limits = np.full(shape, np.inf)
         for building in city['Lots']:
             if building['kind'] == 'OpenAir':
                 continue
@@ -1612,17 +1624,25 @@ def check_city_terrain(repo, *, dry=False):
             actual = (int(h16[504 + round(y / 100), 504 + round(x / 100)]) - 32768) * 100 / 128
             if abs(actual - z) > 2.5:
                 errors.append(f"{building['id']}: terrain is not seated at the floor.")
-            a,b,c,d = np.array(sj.footprint_bounds(building))/100
-            pad = h16[504+math.floor(b):505+math.ceil(d),504+math.floor(a):505+math.ceil(c)]
-            if not np.all(pad == round(32768+128*(z-2)/100)):
-                errors.append(f"{building['id']}: unseated footprint edge")
+            sl, _, hit = shuangjin.lot_field(*grid, building)
+            np.minimum(limits[sl], round(32768+128*(z-2)/100), out=limits[sl], where=hit)
+        pads = np.isfinite(limits)
+        if not np.array_equal(h16[pads], limits[pads]):
+            errors.append('Unseated rotated footprint or shared footing')
+        links = {r['id']:r for r in city['Links']}
+        for row in city['Connectives']:
+            if row['subfamily'] in ('OverheadSpan','Paifang','MarketArcade'):
+                link = links[row['linkId']]
+                minimum = 260 if link['widthCm'] < 500 else 320
+                if min(row['headroomClearCm'], link['headroomMinCm']) < minimum:
+                    errors.append(f"{row['id']}: insufficient street headroom")
         for room in city['Spaces']:
             a,b,floor,c,d,top = room['clearBoxCm']
             if min(c-a,d-b)<200 or top-floor<320:
                 errors.append(f"{room['id']}: clear box below minimum")
         for door in city['Doors']:
             rule = city['DoorsIndex']['variants'][door['variant']]
-            if rule['clearWidthCm']<160 or rule['clearHeightCm']<245:
+            if rule['clearWidthCm']<160 or rule['clearHeightCm']<250:
                 errors.append(f"{door['doorId']}: aperture below minimum")
         return errors
     total = np.zeros(shape, dtype=np.uint16)
@@ -1642,9 +1662,12 @@ def check_city_terrain(repo, *, dry=False):
         errors.append('Degenerate Shuangjin flow vectors or speed.')
     contact = read('ContactMap',(2048,2048,4))
     expected = shuangjin.generate(cfg,controls,districts,city)
-    for name, actual in [('H16',h16),('WaterFlowMap',flow),('ContactMap',contact)]:
+    paving = read('Mask_PavingExclude', shape)
+    if not np.array_equal(np.unique(paving), [0,255]):
+        errors.append('PavingExclude: expected binary exclusion and soil values')
+    for name, actual in [('H16',h16),('WaterFlowMap',flow),('ContactMap',contact),('Mask_PavingExclude',paving)]:
         if not np.array_equal(expected[name],actual):
-            errors.append(f'{name}: field differs from SJ021 controls, shore, piles or vessel footprints')
+            errors.append(f'{name}: field differs from SJ022 layout and controls')
     if not all(np.ptp(channel) for channel in contact.transpose(2,0,1)):
         errors.append('ContactMap: constant distance, shelter or edge field')
     for berth in city['Berths']:
@@ -1839,17 +1862,53 @@ def check_water_join(repo, models):
     return errors
 
 
+def passage_blocked(ext, center, width, height, *, along_x=False):
+    """Open swept rectangle at a local threshold, dimensions in cm."""
+    half = np.array([1, width/2, height/2] if along_x else [width/2, 1, height/2])
+    middle = np.asarray(center) + [0, 0, height/2]
+    for vertices, _ in ext.collision_hulls.values():
+        lo, hi = np.min(vertices,axis=0)*100, np.max(vertices,axis=0)*100
+        if np.all(lo < middle+half-0.001) and np.all(hi > middle-half+0.001):
+            return True
+    return False
+
+
+def check_connective(ext, row, layout):
+    if row['category'] not in ('Paifang','OverheadSpan','MarketArcade'):
+        return []
+    placement = next(r for r in layout['Connectives'] if r['design']==row['id'])
+    link = next(r for r in layout['Links'] if r['id']==placement['linkId'])
+    clear = max(placement['headroomClearCm'], link['headroomMinCm'], 260 if link['widthCm']<500 else 320)
+    if row['headroomClearCm'] < clear or passage_blocked(ext, (0,0,0), 200, clear, along_x=True):
+        return [f'Blocked ART-033 passage below {clear} cm']
+    vertices = np.asarray(ext.render_verts_m)*100
+    if np.any((abs(vertices[:,1]) < 100) & (vertices[:,2] > 5) & (vertices[:,2] < clear-0.001)):
+        return [f'Render intrusion in ART-033 passage below {clear} cm']
+    return []
+
+
 def check_apertures(ext, stem, layout):
     """Evaluate each mounted sill at its local position, not a substitute opening."""
     issues = []
     design = stem.removesuffix('_Ext').removesuffix('_Int')
+    if not stem.endswith('_Int'):
+        # Measure the stone footing, not an arbitrary low outlier or socket.
+        verts = np.asarray(ext.render_verts_m)
+        stone = ext.material_names.index('StoneWrap')
+        faces = np.asarray(ext.render_polys)[np.asarray(ext.poly_material_indices)==stone]
+        if not faces.size or verts[faces,2].min() > -0.24+1e-5 or verts[faces,2].max() < -1e-5:
+            issues.append('Missing 24 cm overlapping stone plinth')
     for lot in layout['Lots']:
         if lot['design']!=design:
             continue
+        if lot['apertureKind']=='OpenStorefront':
+            sill = [0, min(p[1] for p in lot['footprintCm']), 0]
+            if passage_blocked(ext, sill, 240, 280):
+                issues.append(f"{lot['id']}: blocked 240x280 cm storefront")
         for door in layout['Doors']:
             if door['buildingId']!=lot['id']:
                 continue
-            key = 'Door_'+door['doorId'].split('_')[-1]
+            key = door['doorId'].removeprefix(lot['id']+'_')
             if (stem.endswith('_Int') and key=='Door_01') or (stem.endswith('_Ext') and key!='Door_01'):
                 continue
             p = sj.local_cm(door['locationCm'],lot['centerCm'],lot['yawDeg'])
@@ -1857,12 +1916,8 @@ def check_apertures(ext, stem, layout):
             if socket is None or math.dist(socket,p)>1:
                 issues.append(f"{door['doorId']}: sill/socket mismatch")
                 continue
-            for verts,_ in ext.collision_hulls.values():
-                lo,hi = np.min(verts,axis=0)*100,np.max(verts,axis=0)*100
-                if (lo[0]<p[0]+80-0.001 and hi[0]>p[0]-80+0.001 and lo[1]<p[1]+1 and hi[1]>p[1]-1
-                        and lo[2]<p[2]+245-0.001 and hi[2]>p[2]+0.001):
-                    issues.append(f"{door['doorId']}: collision across 160x245 cm sill")
-                    break
+            if passage_blocked(ext, p, 160, 250):
+                issues.append(f"{door['doorId']}: collision across 160x250 cm sill")
     return issues
 
 
@@ -1894,8 +1949,9 @@ def check_port_connections(repo, models, layout):
         fp = repo / d.rel_path
         if d.art_id == 'ART-020' and fp.stem.startswith('SM_Street_'):
             district = int(fp.stem.split('_')[2][1:])
-            targets = {f"Sill_{r['buildingId']}": r['locationCm'] for r in layout['Doors']
-                       if r['doorId'].endswith('_01') and layout['DistrictById'][r['doorId']] == district}
+            targets = {f"Sill_{r['id']}": sj.transform_cm((0, min(p[1] for p in r['footprintCm']), 0),
+                                                         r['centerCm'], r['yawDeg'])
+                       for r in layout['Lots'] if r['kind']!='OpenAir' and layout['DistrictById'][r['id']]==district}
             errors.extend(connection_errors(inspect_fbx_extended(fp), fp.stem, targets, 1))
         elif d.art_id == 'ART-023' and 'BoatShed' not in d.filename:
             link = next(r for r in layout['Links'] if r['design'] == fp.stem)
@@ -1935,7 +1991,7 @@ def check_protected(repo, terrain_items):
     errors = [f'{p}: protected v0.2.0 asset changed' for p in changed]
     for d in terrain_items:
         name = Path(d.filename).stem.removeprefix('T_Shuangjin_')
-        if name=='ContactMap':
+        if name in ('ContactMap','Mask_PavingExclude'):
             continue
         with Image.open(repo/d.rel_path) as im:
             data = np.array(im)
@@ -2068,6 +2124,22 @@ def check_assignments(folder, catalog, layout):
     return errors
 
 
+def street_neighbors(lots, links):
+    """Match ARCH-001's v3 same-block check, not world-axis rays across districts."""
+    frontages = defaultdict(list)
+    for lot in lots:
+        frontages[lot['streetLinkId']].append(lot)
+    for link in links:
+        block = frontages.get(link['id'])
+        if not block:
+            continue
+        line = [p[:2] for p in link['pointsCm']]
+        block.sort(key=lambda lot: project_to_polyline(*lot['centerCm'][:2], line)[1])
+        for a, b in zip(block, block[1:]):
+            if abs((a['yawDeg']-b['yawDeg']+180)%360-180) < 20:
+                yield a['id'], b['id']
+
+
 def check_compositions(repo, catalog, models, full):
     folder = repo/'Staging/City'
     layout = sj.load_layout(repo)
@@ -2075,7 +2147,7 @@ def check_compositions(repo, catalog, models, full):
     groups = {Path(d.rel_path).parent.name for d in models}
     lots = {lot['id']:lot for lot in layout['Lots'] if lot['kind']=='Modular'}
     if 'Kits' in groups:
-        for a,b in neighbor_pairs(list(lots.values())):
+        for a,b in street_neighbors(lots.values(), layout['Links']):
             if lots[a]['design']==lots[b]['design']:
                 errors.append(f'{a}, {b}: same neighboring shell composition')
     if 'Interiors' in groups:
@@ -2095,7 +2167,7 @@ def check_compositions(repo, catalog, models, full):
     if 'Props' in groups:
         scenes = sj.read_table(folder/'Scenes/Scenes.json')
         source = {s['id']:s for s in layout['Scenes']}
-        if source.keys()!={r['id'] for r in scenes} or len(scenes)!=72:
+        if source.keys()!={r['id'] for r in scenes} or len(scenes)!=130:
             errors.append('Missing or extra outdoor scenes')
         seen = set()
         for scene in scenes:
@@ -2111,6 +2183,44 @@ def check_compositions(repo, catalog, models, full):
     return errors
 
 
+def check_closed_inventory(repo, deliverables, scoped, prefixes, require_imported):
+    """SJ022 checks scoped files against the recipe, never the reverse."""
+    errors = []
+    for item in scoped:
+        path = repo/item.rel_path
+        if item.kind == 'font':
+            if not path.is_dir() or not any(path.glob('*.ttf')):
+                errors.append(f'{item.rel_path}: missing font family')
+        elif path.is_symlink() or not path.is_file() or not path.stat().st_size:
+            errors.append(f'{item.rel_path}: missing or linked deliverable')
+    expected = {d.rel_path for d in deliverables}
+    # The protected Home Valley comparator is intentionally not an SJ022
+    # deliverable. Allow only its pinned filenames; ART-10 verifies identity.
+    retained = _git_lines(repo, 'ls-tree', '-r', '--name-only', shuangjin.BASELINE, '--',
+                          'Staging/Terrain',
+                          'Staging/Meshes/Terrain', 'Staging/Meshes/Water', 'Staging/Textures/Ground',
+                          'Staging/Textures/Water', 'Staging/UI/Fonts')
+    expected.update(p for p in retained if not p.startswith('Staging/Terrain/')
+                    or p.startswith('Staging/Terrain/T_HomeValley_') or p=='Staging/Terrain/T_Water_FlowMap.png')
+    for prefix in prefixes or {'Staging'}:
+        for path in (repo/prefix).rglob('*'):
+            rel = path.relative_to(repo).as_posix()
+            if rel.startswith('Staging/City/') and path.suffix=='.json':
+                continue  # paged recipes validated separately by read_table
+            if path.is_file() and rel not in expected:
+                errors.append(f'{rel}: unexpected staging file')
+    if require_imported:
+        packages = {ue_asset_path_for(d) for d in deliverables if d.kind!='font'}
+        for path in (repo/'Content/Environment/Shuangjin').rglob('*.uasset'):
+            # Materials and effects are engine-authored, not staged imports.
+            if path.stem.startswith(('M_', 'MI_', 'MF_', 'MPC_', 'NS_')):
+                continue
+            rel = path.relative_to(repo).as_posix()
+            if rel not in packages:
+                errors.append(f'{rel}: unexpected imported asset')
+    return errors
+
+
 def check_city_inventory(repo, catalog, models, full):
     errors, seen, shapes = [], {}, defaultdict(list)
     for d in models:
@@ -2119,7 +2229,7 @@ def check_city_inventory(repo, catalog, models, full):
             errors.append(f'{d.filename}: missing staged design')
             continue
         row = catalog[path.stem]
-        if not row['counted'] and row['category']!='Kit':
+        if not row['counted'] and row['category']!='Kit' and row['artId']!='ART-033':
             continue
         ext = inspect_fbx_extended(path)
         shape,motif,summary = geometry_signature(ext)
@@ -2134,7 +2244,7 @@ def check_city_inventory(repo, catalog, models, full):
     try:
         errors.extend(check_compositions(repo,catalog,models,full))
     except (KeyError,ValueError,TypeError,OSError) as exc:
-        errors.append(f'Invalid SJ021 arrangements: {exc}')
+        errors.append(f'Invalid SJ022 arrangements: {exc}')
     return errors
 
 
@@ -2149,13 +2259,14 @@ def run_lint(
     scoped, scope_prefixes = resolve_scoped_deliverables(deliverables, repo, paths)
     city_contract = any(d.filename == 'T_Shuangjin_H16.png' for d in deliverables)
     sj021 = any(d.filename == 'T_Shuangjin_ContactMap.png' for d in deliverables)
+    sj022 = any(d.filename == 'T_Shuangjin_Mask_PavingExclude.png' for d in deliverables)
     terrain_items = [d for d in scoped if d.rel_path.startswith('Staging/Terrain/T_Shuangjin_')]
     rebuilt = [d for d in scoped if d.model_rule and d.model_rule.max_span_xyz_m]
     terrain_only = sj021 and len(terrain_items)==len(scoped)
     catalog = sj.load_catalog(repo) if sj021 else {}
     if sj021 and {r['mesh'] for r in catalog.values()} != {
             d.rel_path for d in deliverables if d.model_rule and d.model_rule.max_span_xyz_m}:
-        raise ValueError('Catalog and SJ021 mesh rules disagree')
+        raise ValueError('Catalog and city mesh rules disagree')
     expected_collisions = parse_expected_collisions(effective_text)
     for d in rebuilt:
         stem = Path(d.filename).stem
@@ -2189,7 +2300,7 @@ def run_lint(
             errs.append("Missing ArtSource/ART_README.md provenance registry.")
         else:
             readme_txt = readme_path.read_text(encoding="utf-8", errors="replace")
-            required_ids = range(1,33 if sj021 else 30 if city_contract else 20)
+            required_ids = range(1,34 if sj022 else 33 if sj021 else 30 if city_contract else 20)
             if terrain_only:
                 required_ids = (10,20,21)
             for idx in required_ids:
@@ -2218,16 +2329,17 @@ def run_lint(
                     rel = path.relative_to(repo).as_posix()
                     if (rel.startswith(('Staging/Meshes/Shuangjin/','Staging/Textures/Shuangjin/',
                                         'Staging/Terrain/T_Shuangjin_')) and path.is_file() and rel not in allowed):
-                        errs.append(f'{rel}: uncontracted SJ021 output')
+                        errs.append(f'{rel}: uncontracted city output')
             if terrain_only:
                 # Terrain is procedural; it has no parallel Designer PNG inputs.
                 shuangjin.load_inputs(repo/'ArtSource/Terrain/Shuangjin.vars.json',root=repo)
-                refs = {hashlib.sha256(p.read_bytes()).digest() for p in (repo/'docs/references/v0.2.1').glob('*.png')}
+                boards = repo/'docs/references'/('v0.2.2' if sj022 else 'v0.2.1')
+                refs = {hashlib.sha256(p.read_bytes()).digest() for p in boards.glob('*.png')}
                 if not refs or any((repo/d.rel_path).is_file() and hashlib.sha256((repo/d.rel_path).read_bytes()).digest() in refs for d in scoped):
                     errs.append('Missing look-lock or copied reference PNG')
         if city_contract and not terrain_only:
             try:
-                errs.extend(check_source_ledger(repo,sj021=sj021))
+                errs.extend(check_source_ledger(repo,sj021=sj021,sj022=sj022))
             except (OSError, ValueError, TypeError, KeyError) as exc:
                 errs.append(f'Invalid provenance inputs: {exc}')
         font_deliverables = [d for d in scoped if d.kind == "font"]
@@ -2310,6 +2422,25 @@ def run_lint(
                     continue
                 rule = d.texture_rule
                 assert rule is not None
+                if max(info.width, info.height) > 8192:
+                    errs.append(f'{d.rel_path}: exceeds 8192 texture ceiling')
+                if sj022 and d.source_rule_text.startswith('SJ022 '):
+                    settings = rule.import_settings
+                    if d.filename.endswith('_D.png'):
+                        expected = ('Default', True)
+                    elif d.filename.endswith('_N.png'):
+                        expected = ('Normalmap', False)
+                    elif d.filename.endswith('_ORM.png'):
+                        expected = ('Masks', False)
+                    elif d.filename.endswith('PavingExclude.png'):
+                        expected = ('Grayscale', False)
+                        if any(settings.get(k)!=v for k,v in dict(mip_gen='NoMipmaps',filter='Nearest',
+                               lod_group='World',address_x='Clamp',address_y='Clamp').items()):
+                            errs.append(f'{d.rel_path}: invalid foliage exclusion sampling contract')
+                    else:
+                        expected = ('VectorDisplacementmap', False)
+                    if (settings.get('compression'),settings.get('srgb')) != expected:
+                        errs.append(f'{d.rel_path}: wrong compression class or sRGB setting')
                 if rule.width and rule.height and (info.width, info.height) != (rule.width, rule.height):
                     errs.append(f"{d.rel_path}: Expected {rule.width}x{rule.height}, got {info.width}x{info.height}.")
                 if rule.bit_depth and info.bit_depth != rule.bit_depth:
@@ -2506,7 +2637,7 @@ def run_lint(
     # ------------------------------------------------------------------
     model_items = [d for d in scoped if d.kind == "model"]
     # Stream FBXs: do not retain millions of corner tuples across 92 meshes.
-    city_models = [d for d in model_items if d.art_id in ('ART-022', 'ART-024', 'ART-025')]
+    city_models = [d for d in model_items if d.art_id in ('ART-022', 'ART-024', 'ART-025', 'ART-033')]
 
     # Shared terrain heightmap/slope/FFT cache for LINT-ART-05 & LINT-ART-10 (avoids 2x 2521x2521 PNG decode + FFT)
     check_terrain_any = not paths or any(d.rel_path.startswith('Staging/Terrain/') for d in scoped)
@@ -2571,8 +2702,9 @@ def run_lint(
                     if fbx.min_up_m is None or (-fbx.min_up_m) + 1e-3 < req_embed:
                         errs.append(f"{d.rel_path}: Mesh must extend >= {req_embed:.2f} m below origin (got {fbx.min_up_m}).")
                 elif d.model_rule.max_span_xyz_m:
-                    if ext.transformed_nodes or ext.material_names!=catalog[fp.stem]['slots']:
-                        errs.append(f'{d.rel_path}: model transforms or catalog slot order invalid')
+                    errs.extend(f'{d.rel_path}: {msg}' for msg in check_catalog_mesh(ext,catalog[fp.stem],d.model_rule))
+                    if fbx.triangle_count > d.model_rule.max_triangles:
+                        errs.append(f'{d.rel_path}: city triangle budget exceeded')
                 elif d.filename == 'SM_YunchuanDeltaHorizon.fbx':
                     western = [z for x, _, z in ext.render_verts_m if x < -504]
                     if not western or max(western) >= -8:
@@ -2807,7 +2939,7 @@ def run_lint(
                 t10_errs, t10_summary = check_clearing_slopes_and_gullies(repo, terrain_cache=terrain_cache)
             if sj021:
                 t10_errs.extend(check_protected(repo,terrain_items))
-                t10_summary += f'; protected baseline + {len(terrain_items)-sum(d.filename.endswith("ContactMap.png") for d in terrain_items)} perimeter checks'
+                t10_summary += f'; protected baseline + {len(terrain_items)-sum(d.filename.endswith(("ContactMap.png", "PavingExclude.png")) for d in terrain_items)} perimeter checks'
             results.append(
                 LintCheckResult(
                     "LINT-ART-10",
@@ -2836,7 +2968,11 @@ def run_lint(
                     errs.append(f'{d.art_id}: Missing staged FBX {d.rel_path}.')
                     continue
                 ext = inspect_fbx_extended(fp)
-                if d.art_id == 'ART-024':
+                if d.art_id == 'ART-033':
+                    issues = check_connective(ext, catalog[fp.stem], layout)
+                elif fp.stem.startswith('SM_Storefront_'):
+                    issues = ['Blocked 240x280 cm storefront'] if passage_blocked(ext, (0,0,0), 240, 280) else []
+                elif d.art_id == 'ART-024':
                     variant = fp.stem.split('_')[2]
                     issues = check_door_pivot(ext, variant, variants[variant])
                 else:
@@ -2849,18 +2985,20 @@ def run_lint(
         status = 'PASS' if check_city or city_models else 'SKIP'
         results.append(LintCheckResult('LINT-ART-11', 'Shuangjin H16, dry mask, clearances and door pivots',
                                        'FAIL' if errs else status,
-                                       f'{"240 standing + covered open works" if check_city else "No terrain"}, {len(city_models)} building/door FBXs; {len(errs)} error(s)', errs))
+                                       f'{"340 standing + 114 open fronts + covered works" if check_city else "No terrain"}, {len(city_models)} building/door FBXs; {len(errs)} error(s)', errs))
     if sj021 and should_run('LINT-ART-12',matchers):
         errs = check_city_inventory(repo,catalog,rebuilt,len(scoped)==len(deliverables)) if rebuilt else []
-        summary = (f'{len(rebuilt)} mesh contracts, {len(errs)} error(s)' if rebuilt else 'No rebuilt meshes in scope')
-        results.append(LintCheckResult('LINT-ART-12','SJ021 counts, support graph, neighbors and clones',
-                                       'FAIL' if errs else 'PASS' if rebuilt else 'SKIP',summary,errs))
+        if sj022:
+            errs.extend(check_closed_inventory(repo, deliverables, scoped, scope_prefixes, require_imported))
+        summary = f'{len(scoped)}/{len(deliverables)} rules in scope, {len(rebuilt)} meshes, {len(errs)} error(s)'
+        results.append(LintCheckResult('LINT-ART-12','Closed inventory, support graph, neighbors and clones',
+                                       'FAIL' if errs else 'PASS' if sj022 or rebuilt else 'SKIP',summary,errs))
     return results
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Staging & Asset Pipeline Linter (LINT-ART-01..12, SJ021).")
-    parser.add_argument("--spec", default="docs/specs/v0.2.1-technical-spec.md", help="Technical spec path")
+    parser = argparse.ArgumentParser(description="Staging & Asset Pipeline Linter (LINT-ART-01..12, SJ022).")
+    parser.add_argument("--spec", default="docs/specs/v0.2.2-technical-spec.md", help="Technical spec path")
     parser.add_argument("--repo", default=str(REPO_ROOT), help="Repository root")
     parser.add_argument("--paths", nargs="+", default=None, help="Optional scoped paths/directories")
     parser.add_argument("--filter", default=None, help="Optional regex or comma-separated filter on check IDs")

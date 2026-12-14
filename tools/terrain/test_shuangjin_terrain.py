@@ -32,7 +32,7 @@ class ShuangjinTerrain(unittest.TestCase):
 
     def test_repeatable_bake(self):
         rebuilt = terrain.generate(self.cfg, self.controls, self.districts, self.city)
-        self.assertEqual(len(rebuilt), 13)
+        self.assertEqual(len(rebuilt), 14)
         self.assertEqual(self.maps.keys(), rebuilt.keys())
         for name, pixels in rebuilt.items():
             with self.subTest(name=name):
@@ -47,16 +47,16 @@ class ShuangjinTerrain(unittest.TestCase):
         profile = self.z[504, np.array([-200, -150, -55, 32, 109, 170, 212, 232, 380]) + 504]
         self.assertTrue((np.diff(profile) > 0).all(), profile)
         lots = self.city['Lots']
-        self.assertEqual(sum(lot['kind'] != 'OpenAir' for lot in lots),240)
-        self.assertEqual(sum(lot['kind'] == 'OpenAir' for lot in lots),12)
+        self.assertEqual(sum(lot['kind'] != 'OpenAir' for lot in lots),340)
+        self.assertEqual(sum(lot['kind'] == 'OpenAir' for lot in lots),5)
+        limits = np.full_like(self.z, np.inf)
         for lot in lots:
             x,y,z = lot['centerCm']
-            # Cardinal yaws: independently project the footprint, including the
-            # fractional edge cells sampled by Landscape triangles.
+            # Independently project the footprint, including fractional edge cells.
             a = math.radians(lot['yawDeg'])
-            c,s = round(math.cos(a)),round(math.sin(a))
+            c,s = math.cos(a),math.sin(a)
             bounds = np.array(lot['footprintCm']) @ np.array([[c,s],[-s,c]])+[x,y]
-            xs,ys = [slice(504+math.floor(min(v)/100),505+math.ceil(max(v)/100)) for v in bounds.T]
+            xs,ys = [slice(503+math.ceil(min(v)/100-1e-8),506+math.floor(max(v)/100+1e-8)) for v in bounds.T]
             with self.subTest(building=lot['id']):
                 if lot['kind'] == 'OpenAir':
                     center = map_coordinates(self.z, [[504+y/100], [504+x/100]], order=1)[0]
@@ -64,18 +64,54 @@ class ShuangjinTerrain(unittest.TestCase):
                     # Bound all vertices of every touched cell, including both
                     # possible triangle diagonals at the sub-metre margins.
                     self.assertLessEqual(self.z[ys,xs].max()*100, z-2)
-                    if lot['id'].startswith(('OA_D1_', 'OA_D6_')):
-                        self.assertLess(self.z[ys,xs].min(), -1.6)
+                    self.assertIn(lot['districtId'][:2], ('D1', 'D2'))
+                    self.assertLess(self.z[ys,xs].min(), -1.6)
                 else:
-                    np.testing.assert_allclose(self.z[ys,xs],z/100-0.02,atol=0.004)
+                    # Rasterize intersecting cells with projections onto both local axes.
+                    yy, xx = np.mgrid[ys,xs]
+                    uv = np.stack((xx-504-x/100, yy-504-y/100), axis=-1) @ [[c,-s],[s,c]]
+                    hit = np.all(abs(uv) <= np.max(lot['footprintCm'],axis=0)/100 + abs(c)+abs(s)+1e-8,axis=2)
+                    np.minimum(limits[ys,xs],z/100-0.02,where=hit,out=limits[ys,xs])
+                    center = map_coordinates(self.z, [[504+y/100], [504+x/100]], order=1)[0]
+                    self.assertAlmostEqual(center, z/100-0.02, delta=0.004)
+        pads = np.isfinite(limits)
+        np.testing.assert_allclose(self.z[pads],limits[pads],atol=0.004)
         for link in self.city['Links']:
             if 'FreightPier' in link['design']:
                 x,y,_ = link['pointsCm'][-1]
                 self.assertTrue(-3.5 < self.z[504+round(y/100),504+round(x/100)] < -1.6)
 
+    def test_paving_exclusion(self):
+        mask = self.maps['Mask_PavingExclude']
+        self.assertEqual(mask.shape, self.z.shape)
+        self.assertEqual(mask.dtype, np.uint8)
+        np.testing.assert_array_equal(np.unique(mask), [0, 255])
+        self.assertFalse(mask[:, :200].any())
+        beds = np.zeros_like(mask, bool)
+        y,x = np.ogrid[-504:505,-504:505]
+        for row in self.city['Connectives']:
+            if row['treePitBoundsCm']:
+                a,b,c,d = row['treePitBoundsCm']
+                beds |= (x*100>=a)&(x*100<=c)&(y*100>=b)&(y*100<=d)
+        self.assertTrue(beds.any())
+        self.assertFalse(mask[beds].any())
+        for link in self.city['Links']:
+            if link['kind'] == 'hub':
+                cx,cy,_ = link['centerCm']
+                hx,hy = link['halfCm']
+                self.assertTrue(mask[(abs(x*100-cx)<=hx)&(abs(y*100-cy)<=hy)&~beds].all())
+            elif link['kind'] in ('street','alley','quay','stair_street','gallery'):
+                for p,q in itertools.pairwise(np.array(link['pointsCm'])[:,:2]):
+                    u,v = q-p
+                    normal = np.array([-v,u])/np.hypot(u,v)
+                    for offset in (-0.5,0,0.5):
+                        pts = np.linspace(p,q,300) + normal*link['widthCm']*offset
+                        i,j = np.rint(pts/100+504).astype(int).T
+                        self.assertTrue(((mask[j,i]==255)|beds[j,i]).all(),link['id'])
+
     def test_protected_perimeter(self):
         for name,pixels in self.maps.items():
-            if name == 'ContactMap':
+            if name in ('ContactMap', 'Mask_PavingExclude'):
                 continue
             n = len(pixels)
             if name == 'Mask_InteriorDry':
@@ -149,6 +185,17 @@ class ShuangjinTerrain(unittest.TestCase):
                 self.assertAlmostEqual(contact[v,i,0]/255,min(1,dist/2),delta=0.05)
         catalog = sj.load_catalog()
         self.assertEqual(len(self.city['Berths']),84)
+        routes = {name: canal['pointsM'] for name,canal in self.cfg['canals'].items()}
+        # In v3 two merchant moorings straddle the *estuary extension* of
+        # North. Prove a continuous 4 m fairway around them to the mouth,
+        # then follow the authored centreline throughout the actual canal.
+        origin, *rest = routes['North']
+        routes['North'] = [origin, [-191,-57.4], [-171,-57.4], [-171,-62], *rest]
+        for p,q in itertools.pairwise(np.asarray(routes['North'])):
+            tangent = (q-p)/np.linalg.norm(q-p)
+            for offset in range(-2,3):
+                pts = np.linspace(p,q,400) + offset*np.array([-tangent[1],tangent[0]])
+                self.assertLess(map_coordinates(self.z,(pts+504).T[::-1],order=1).max(),-1.6)
         for berth in self.city['Berths']:
             x,y,h = berth['centerCm']
             self.assertEqual(h,0)
@@ -165,17 +212,17 @@ class ShuangjinTerrain(unittest.TestCase):
             with self.subTest(berth=berth['id']):
                 depths = -map_coordinates(self.z,(xy/100+504).T[::-1],order=1)
                 self.assertGreater(depths.min(),-catalog[berth['design']]['boundsCm'][2]/100)
-                for canal in self.cfg['canals'].values():
-                    for p,q in itertools.pairwise(np.asarray(canal['pointsM'])*100):
+                for route in routes.values():
+                    for p,q in itertools.pairwise(np.asarray(route)*100):
                         u = (q-p)/np.linalg.norm(q-p)
                         proj = np.clip((xy-p)@u,0,np.linalg.norm(q-p))
                         self.assertGreaterEqual(np.linalg.norm(xy-p-proj[:,None]*u,axis=1).min(),200)
         # A known straight midships normal, far from anchors and other hulls.
         x,y,_ = next(b['centerCm'] for b in self.city['Berths'] if b['id']=='BRTH_001')
         for delta in (0.2,0.8,1.4,2.4):
-            col = int((x/100-2.08-delta+504)*2048/1008)
-            row = int((y/100+504)*2048/1008)
-            dist = x/100-2.08-((col+0.5)*1008/2048-504)
+            col = int((x/100+504)*2048/1008)
+            row = int((y/100-2.08-delta+504)*2048/1008)
+            dist = y/100-2.08-((row+0.5)*1008/2048-504)
             self.assertAlmostEqual(contact[row,col,1]/255,min(1,dist/2),delta=0.01)
 
     def test_flow_settings_and_seam(self):
@@ -198,8 +245,13 @@ class ShuangjinTerrain(unittest.TestCase):
         decoded = (dry[..., 1].astype(float) * 256 + dry[..., 2]) * 6000 / 65535
         covered = np.zeros(decoded.shape, dtype=bool)
         self.assertNotIn('roofFootprints',self.cfg)
-        self.assertEqual(len(self.city['Cover']),274)
-        self.assertEqual(len({r['ownerId'] for r in self.city['Cover']}),252)
+        self.assertEqual(len(self.city['Cover']),375)
+        owners = {r['ownerId'] for r in self.city['Cover']}
+        arcades = {r['id'] for r in self.city['Connectives'] if r['subfamily']=='MarketArcade'}
+        self.assertEqual(owners, {r['id'] for r in self.city['Lots']} | arcades)
+        self.assertEqual(len(arcades), 8)
+        self.assertEqual(sum(l['apertureKind']=='OpenStorefront' and l['id'] in owners
+                             for l in self.city['Lots']),114)
         highest = np.zeros_like(decoded)
         x,y = (np.arange(2048)+0.5)*25-26400,(np.arange(2048)+0.5)*28.125-28800
         for row in self.city['Cover']:
@@ -213,8 +265,17 @@ class ShuangjinTerrain(unittest.TestCase):
         np.testing.assert_array_equal(encoded,np.rint(highest*65535/6000))
         np.testing.assert_array_equal(dry[...,0],covered*255)
         self.assertFalse(decoded[~covered].any())
-        # Beacon is at local (+560,+340) with a 180 degree yaw, not lot centre.
-        self.assertFalse(covered[int((22160+28800)/28.125),int((-5760+26400)/25)])
+        # Rooms below the lookout may shelter lower floors but must never
+        # cover any texel at the deck elevation. Its centre is fully open.
+        deck, = (s for s in self.city['Spaces'] if s['layout']=='LM_BeaconDeck')
+        lot = next(l for l in self.city['Lots'] if l['id']==deck['buildingId'])
+        cx,cy,cz = sj.transform_cm(deck['anchorCm'],lot['centerCm'],lot['yawDeg'])
+        self.assertFalse(covered[int((cy+28800)/28.125),int((cx+26400)/25)])
+        self.assertLess(decoded[np.ix_(abs(y-cy)<=230,abs(x-cx)<=230)].max(),cz)
+        for row in self.city['Lots'] + self.city['Connectives']:
+            if row.get('apertureKind')=='OpenStorefront' or row['id'] in arcades:
+                cx,cy,cz = row['centerCm']
+                self.assertGreater(decoded[int((cy+28800)/28.125),int((cx+26400)/25)], cz, row['id'])
 
     def test_table_byte_and_record_limits(self):
         """SP-5: include page metadata, brackets, separators and LF in the limit."""
@@ -242,12 +303,12 @@ class ShuangjinTerrain(unittest.TestCase):
 
     def test_catalog_bounds_and_pages(self):
         catalog = sj.load_catalog()
-        items,_,_ = lint_art.load_effective_contract(terrain.ROOT,terrain.ROOT/'docs/specs/v0.2.1-technical-spec.md')
-        self.assertEqual(len(items),877)
+        items,_,_ = lint_art.load_effective_contract(terrain.ROOT,terrain.ROOT/'docs/specs/v0.2.2-technical-spec.md')
+        self.assertEqual(len(items),1040)
         models = {d.rel_path:d for d in items if d.model_rule and d.model_rule.max_span_xyz_m}
         self.assertEqual({r['mesh'] for r in catalog.values()},models.keys())
-        self.assertEqual(len(catalog),649)
-        self.assertEqual(sum(r['counted'] for r in catalog.values()),530)
+        self.assertEqual(len(catalog),799)
+        self.assertEqual(sum(r['counted'] for r in catalog.values()),606)
         for row in catalog.values():
             d = models[row['mesh']]
             lo,hi = np.reshape(row['boundsCm'],(2,3))
@@ -273,11 +334,11 @@ class ShuangjinTerrain(unittest.TestCase):
 class ShuangjinLint(unittest.TestCase):
     """Exercise LINT-ART-02..06 and LINT-ART-11 before downstream FBXs are available."""
 
-    def test_sj021_scope_and_catalog_negative_cases(self):
-        spec = terrain.ROOT/'docs/specs/v0.2.1-technical-spec.md'
+    def test_sj022_scope_and_catalog_negative_cases(self):
+        spec = terrain.ROOT/'docs/specs/v0.2.2-technical-spec.md'
         rules,_,_ = lint_art.load_effective_contract(terrain.ROOT,spec)
         scoped,_ = lint_art.resolve_scoped_deliverables(rules,terrain.ROOT,['Staging/Terrain'])
-        self.assertEqual(len(scoped),13)
+        self.assertEqual(len(scoped),14)
         for invalid in ('../Staging','Staging/Unknown','Staging/Meshes/../Terrain'):
             with self.assertRaises(ValueError):
                 lint_art.resolve_scoped_deliverables(rules,terrain.ROOT,[invalid])
@@ -295,6 +356,27 @@ class ShuangjinLint(unittest.TestCase):
         ext.render_verts_m = [lo,hi]
         sockets.pop(next(iter(sockets)))
         self.assertTrue(lint_art.check_catalog_mesh(ext,row,rule))
+
+    def test_sj022_passages(self):
+        layout = sj.load_layout()
+        catalog = sj.load_catalog()
+        openings = [r for r in layout['Connectives'] if r['subfamily'] in ('MarketArcade','Paifang','OverheadSpan')]
+        self.assertEqual(len(openings), 26)
+        for placement in openings:
+            row = catalog[placement['design']]
+            link = next(l for l in layout['Links'] if l['id']==placement['linkId'])
+            self.assertGreaterEqual(row['headroomClearCm'],link['headroomMinCm'])
+            self.assertEqual(row['fabric'], row['category']=='OverheadSpan')
+            height = row['headroomClearCm']/100
+            verts = list(itertools.product([-1,1],[-2,2],[height,height+0.1]))
+            ext = lint_art.FbxExtendedInfo(render_verts_m=verts, collision_hulls={'beam':(verts,[])})
+            self.assertFalse(lint_art.check_connective(ext, row, layout))
+            ext.collision_hulls['beam'] = ([(x,y,z-0.01) for x,y,z in verts], [])
+            self.assertTrue(lint_art.check_connective(ext, row, layout))
+        for width in (239,240):
+            verts = list(itertools.product([width/200, 1.7],[-0.1,0.1],[0,3]))
+            ext = lint_art.FbxExtendedInfo(collision_hulls={'post':(verts,[])})
+            self.assertEqual(lint_art.passage_blocked(ext, (0,0,0),240,280), width<240)
 
     def test_contact_and_ubx_geometry(self):
         triangles = np.array([[[0,0,0],[100,0,0],[0,100,0]]])
