@@ -1436,8 +1436,28 @@ def _fit_crop_preserve_aspect(rgb_img, crop_box: Tuple[int, int, int, int], max_
     return cropped
 
 
+def _read_widget_bounds_from_sidecar(png_path: Path) -> Dict[str, Tuple[int, int, int, int]]:
+    meta_path = _sidecar_path_for_png(png_path)
+    if not meta_path.is_file():
+        return {}
+    try:
+        meta = json.loads(meta_path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+        return {}
+    raw_bounds = meta.get("widgetBounds")
+    if not isinstance(raw_bounds, dict):
+        return {}
+    parsed: Dict[str, Tuple[int, int, int, int]] = {}
+    for key, val in raw_bounds.items():
+        if isinstance(val, list) and len(val) == 4 and all(isinstance(v, (int, float)) for v in val):
+            x0, y0, x1, y1 = (int(val[0]), int(val[1]), int(val[2]), int(val[3]))
+            if x1 > x0 + 2 and y1 > y0 + 2:
+                parsed[str(key)] = (x0, y0, x1, y1)
+    return parsed
+
+
 def _compose_pt13_sheets(captures_dir: Path) -> None:
-    """Assemble PT-13-states.png (5 un-squished interactive states x 6 controls) + PT-13-states.meta.json."""
+    """Assemble PT-13-states.png from measured Slate widget bounds and archive per-state originals."""
     try:
         from PIL import Image, ImageDraw  # type: ignore
     except ImportError:
@@ -1462,22 +1482,33 @@ def _compose_pt13_sheets(captures_dir: Path) -> None:
         for idx, state in enumerate(states):
             col_x = idx * col_w
             draw.text((col_x + 12, 12), f"STATE: {state.upper()}", fill=(235, 224, 198))
+            d_bounds = _read_widget_bounds_from_sidecar(disp_paths[idx])
+            c_bounds = _read_widget_bounds_from_sidecar(cam_paths[idx])
+            p_bounds = _read_widget_bounds_from_sidecar(pass_paths[idx]) if has_pass_slices else {}
             with Image.open(disp_paths[idx]) as im_d, Image.open(cam_paths[idx]) as im_c:
                 d_rgb = im_d.convert("RGB")
                 c_rgb = im_c.convert("RGB")
 
+                ptr_box = d_bounds.get("pointer", (928, 128, 1028, 208))
+                tab_box = d_bounds.get("tabButtons", (560, 344, 1360, 404))
+                disp_box = d_bounds.get("dropdownsCheckbox", (560, 412, 1360, 620))
+                cam_box = c_bounds.get("slidersCheckbox", (560, 412, 1360, 620))
+                act_box = d_bounds.get("actionButtons", (560, 740, 1360, 816))
+                ov_box = d_bounds.get("modalOverview", (530, 210, 1390, 870))
+
                 rows: List[Tuple[str, object, int, int]] = [
-                    ("POINTER", _fit_crop_preserve_aspect(d_rgb, (915, 125, 1025, 205), cell_w, 72), 40, 56),
-                    ("TAB BUTTONS", _fit_crop_preserve_aspect(d_rgb, (580, 330, 1020, 386), cell_w, 50), 138, 154),
-                    ("DROPDOWNS & CHECKBOX", _fit_crop_preserve_aspect(d_rgb, (920, 388, 1344, 548), cell_w, 136), 214, 230),
-                    ("SLIDERS & CHECKBOX", _fit_crop_preserve_aspect(c_rgb, (820, 388, 1344, 548), cell_w, 112), 376, 392),
+                    ("POINTER", _fit_crop_preserve_aspect(d_rgb, ptr_box, cell_w, 72), 40, 56),
+                    ("TAB BUTTONS", _fit_crop_preserve_aspect(d_rgb, tab_box, cell_w, 50), 138, 154),
+                    ("DROPDOWNS & CHECKBOX", _fit_crop_preserve_aspect(d_rgb, disp_box, cell_w, 136), 214, 230),
+                    ("SLIDERS & CHECKBOX", _fit_crop_preserve_aspect(c_rgb, cam_box, cell_w, 112), 376, 392),
                 ]
                 if has_pass_slices:
                     with Image.open(pass_paths[idx]) as im_p:
                         p_rgb = im_p.convert("RGB")
-                        rows.append(("PASS TIME PRESETS", _fit_crop_preserve_aspect(p_rgb, (665, 640, 1255, 748), cell_w, 72), 514, 530))
-                rows.append(("ACTION BUTTONS", _fit_crop_preserve_aspect(d_rgb, (990, 748, 1350, 824), cell_w, 76), 614, 630))
-                rows.append(("MODAL OVERVIEW", _fit_crop_preserve_aspect(d_rgb, (545, 235, 1375, 845), cell_w, 300), 720, 738))
+                        pass_box = p_bounds.get("passTimePresets", (640, 590, 1280, 740))
+                        rows.append(("PASS TIME PRESETS", _fit_crop_preserve_aspect(p_rgb, pass_box, cell_w, 72), 514, 530))
+                rows.append(("ACTION BUTTONS", _fit_crop_preserve_aspect(d_rgb, act_box, cell_w, 76), 614, 630))
+                rows.append(("MODAL OVERVIEW", _fit_crop_preserve_aspect(d_rgb, ov_box, cell_w, 300), 720, 738))
 
                 for label, crop_img, label_y, paste_y in rows:
                     draw.text((col_x + 12, label_y), label, fill=(196, 162, 103))
@@ -1487,11 +1518,17 @@ def _compose_pt13_sheets(captures_dir: Path) -> None:
         sheet_path = captures_dir / "PT-13-states.png"
         sheet.save(sheet_path)
 
-        # Emit PT-13-states.meta.json from constituent sidecars before cleanup
+        originals_dir = captures_dir / "PT-13-states-originals"
+        originals_dir.mkdir(parents=True, exist_ok=True)
+
+        # Archive individual per-state originals + sidecars and emit PT-13-states.meta.json
         constituents_meta: List[Dict[str, object]] = []
         base_meta: Optional[Dict[str, object]] = None
         for cpath in constituent_paths:
             cmeta_path = _sidecar_path_for_png(cpath)
+            shutil.copy2(cpath, originals_dir / cpath.name)
+            if cmeta_path.is_file():
+                shutil.copy2(cmeta_path, originals_dir / cmeta_path.name)
             if not cmeta_path.is_file():
                 continue
             try:
@@ -1502,10 +1539,12 @@ def _compose_pt13_sheets(captures_dir: Path) -> None:
                 base_meta = cmeta
             constituents_meta.append({
                 "filename": cpath.name,
+                "archivedPath": f"PT-13-states-originals/{cpath.name}",
                 "sha256": compute_sha256(cpath),
                 "width": cmeta.get("observedBackbufferWidth", 1920),
                 "height": cmeta.get("observedBackbufferHeight", 1080),
                 "graphicsQualityPreset": cmeta.get("graphicsQualityPreset", "Epic"),
+                "widgetBounds": cmeta.get("widgetBounds", {}),
             })
 
         if base_meta is not None and constituents_meta:
@@ -1526,6 +1565,7 @@ def _compose_pt13_sheets(captures_dir: Path) -> None:
                 "clock": base_meta.get("clock", {}),
                 "weather": base_meta.get("weather", {}),
                 "composed": True,
+                "originalsDir": "PT-13-states-originals",
                 "constituents": constituents_meta,
             }
             _sidecar_path_for_png(sheet_path).write_text(json.dumps(composed_meta, indent=2) + "\n", encoding="utf-8")
@@ -1534,6 +1574,65 @@ def _compose_pt13_sheets(captures_dir: Path) -> None:
         for target in (tmp, _sidecar_path_for_png(tmp)):
             if target.is_file():
                 target.unlink()
+
+
+def _encode_recorded_clips_for_script(
+    script_data: Dict[str, object],
+    captures_dir: Path,
+) -> Tuple[bool, List[str]]:
+    """Encode captured <stem>_frames/ PNG sequences into verified lossless FFV1/MKV clips."""
+    stems = _extract_record_clip_stems(script_data)
+    if not stems:
+        return True, []
+
+    from evidence.recorder import (  # local package import
+        EvidenceBlockedError,
+        encode_png_sequence_to_ffv1_mkv,
+        resolve_ffmpeg_bin,
+    )
+
+    ffmpeg_bin = resolve_ffmpeg_bin()
+    notes: List[str] = []
+    ok = True
+    for stem in stems:
+        frames_dir = captures_dir / f"{stem}_frames"
+        if not frames_dir.is_dir():
+            continue
+        clip_json_path = captures_dir / f"{stem}.clip.json"
+        clip_meta: Dict[str, object] = {}
+        if clip_json_path.is_file():
+            try:
+                loaded = json.loads(clip_json_path.read_text(encoding="utf-8"))
+                if isinstance(loaded, dict):
+                    clip_meta = loaded
+            except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+                clip_meta = {}
+        fps = int(clip_meta.get("fps", 60)) if isinstance(clip_meta.get("fps"), (int, float)) else 60
+        out_mkv = captures_dir / f"{stem}.mkv"
+        if ffmpeg_bin is None:
+            ok = False
+            notes.append(f"BLOCKED: ffmpeg/ffmpeg.exe not found for {stem}.mkv")
+            continue
+        try:
+            manifest = encode_png_sequence_to_ffv1_mkv(
+                frames_dir=frames_dir,
+                output_mkv=out_mkv,
+                fps=fps,
+                ffmpeg_bin=ffmpeg_bin,
+                cleanup_raw_after_verify=False,
+            )
+            clip_meta["codec"] = manifest["codec"]
+            clip_meta["container"] = manifest["container"]
+            clip_meta["mkvFile"] = manifest["mkvFile"]
+            clip_meta["mkvSha256"] = manifest["mkvSha256"]
+            clip_meta["verifiedFrames"] = manifest["frameCount"]
+            clip_meta["frames"] = manifest["frames"]
+            clip_json_path.write_text(json.dumps(clip_meta, indent=2) + "\n", encoding="utf-8")
+            notes.append(f"MKV OK {out_mkv.name} ({manifest['frameCount']} frames, sha256={str(manifest['mkvSha256'])[:12]})")
+        except (EvidenceBlockedError, ValueError) as exc:
+            ok = False
+            notes.append(f"MKV FAIL {stem}: {exc}")
+    return ok, notes
 
 
 ISOLATED_SCRIPT_IDS = frozenset({"PT-01", "PT-02", "PT-11", "PT-12", "PT-13", "PT-15"})
@@ -1725,6 +1824,8 @@ def run_single_playtest(
     if script_id == "PT-13":
         _compose_pt13_sheets(captures_dir)
 
+    mkv_ok, mkv_notes = _encode_recorded_clips_for_script(script_data, captures_dir)
+
     ok, notes = verify_evidence(
         script_data,
         captures_dir,
@@ -1733,7 +1834,8 @@ def run_single_playtest(
         strict_baseline=strict_baseline,
         manifest_entries=manifest_entries,
     )
-    return ok, "; ".join(notes) if notes else "PASS"
+    all_notes = [*mkv_notes, *notes]
+    return (ok and mkv_ok), "; ".join(all_notes) if all_notes else "PASS"
 
 
 def run_playtest_batch(

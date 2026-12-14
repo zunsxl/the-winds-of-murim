@@ -115,11 +115,22 @@ void UMurimCompassWidget::BuildRibbonInterior(USizeBox* RibbonSizer, UMurimUISty
 	TickClipOverlay->SetClipping(EWidgetClipping::ClipToBounds);
 	RibbonBorder->SetContent(TickClipOverlay);
 
-	CompassTrackOverlay = WidgetTree->ConstructWidget<UOverlay>(UOverlay::StaticClass(), TEXT("CompassTrackOverlay"));
-	if (UOverlaySlot* TrackSlot = TickClipOverlay->AddChildToOverlay(CompassTrackOverlay))
+	// Use an auto-sized CanvasPanel child so Slate allocates the full 5760 px compass strip
+	// instead of clamping CompassTrackOverlay to the 460 px clip viewport (which caused empty gaps at yaw 90-215 deg).
+	CompassTrackCanvas = WidgetTree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass(), TEXT("CompassTrackCanvas"));
+	CompassTrackCanvas->SetClipping(EWidgetClipping::ClipToBounds);
+	if (UOverlaySlot* CanvasSlot = TickClipOverlay->AddChildToOverlay(CompassTrackCanvas))
 	{
-		TrackSlot->SetHorizontalAlignment(HAlign_Center);
-		TrackSlot->SetVerticalAlignment(VAlign_Center);
+		CanvasSlot->SetHorizontalAlignment(HAlign_Fill);
+		CanvasSlot->SetVerticalAlignment(VAlign_Fill);
+	}
+
+	CompassTrackOverlay = WidgetTree->ConstructWidget<UOverlay>(UOverlay::StaticClass(), TEXT("CompassTrackOverlay"));
+	if (UCanvasPanelSlot* TrackSlot = CompassTrackCanvas->AddChildToCanvas(CompassTrackOverlay))
+	{
+		TrackSlot->SetAnchors(FAnchors(0.5f, 0.5f, 0.5f, 0.5f));
+		TrackSlot->SetAlignment(FVector2D(0.5f, 0.5f));
+		TrackSlot->SetAutoSize(true);
 	}
 
 	RibbonTicksStrip =

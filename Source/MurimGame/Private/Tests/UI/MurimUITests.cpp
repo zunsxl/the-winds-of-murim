@@ -448,6 +448,8 @@ bool FMurimCompassRibbonAndDistrictT08Test::RunTest(const FString& Parameters)
 
 	if (Compass->WidgetTree)
 	{
+		TestNotNull(TEXT("T-ENG-08 CompassTrackCanvas exists (auto-sized 360 deg strip host)"),
+		            Compass->WidgetTree->FindWidget(TEXT("CompassTrackCanvas")));
 		TestNotNull(TEXT("T-ENG-08 CompassTrackOverlay exists"), Compass->WidgetTree->FindWidget(TEXT("CompassTrackOverlay")));
 		TestNotNull(TEXT("T-ENG-08 CompassTicksStrip exists"), Compass->WidgetTree->FindWidget(TEXT("CompassTicksStrip")));
 		const UWidget* LabelsStrip = Compass->WidgetTree->FindWidget(TEXT("CompassCardinalLabelsStrip"));
@@ -462,13 +464,16 @@ bool FMurimCompassRibbonAndDistrictT08Test::RunTest(const FString& Parameters)
 
 #if !UE_BUILD_SHIPPING
 	// HeadingFromNorthDeg = WrapAngle360(Yaw + 90): -90->0 (N), 0->90 (E), +90->180 (S), 180->270 (W)
-	const double YawSamples[] = {-90.0, 0.0, 90.0, 180.0, 45.0, 315.0};
-	const double ExpHeadings[] = {0.0, 90.0, 180.0, 270.0, 135.0, 45.0};
-	for (int32 Idx = 0; Idx < 6; ++Idx)
+	// Also verify BF-02 problem yaws (93.2, 96.0, 175.0, 205.0) stay within symmetric [-720, +720] px translation band.
+	const double YawSamples[] = {-90.0, 0.0, 90.0, 180.0, 45.0, 315.0, 93.2, 96.0, 175.0, 205.0};
+	const double ExpHeadings[] = {0.0, 90.0, 180.0, 270.0, 135.0, 45.0, 183.2, 186.0, 265.0, 295.0};
+	for (int32 Idx = 0; Idx < 10; ++Idx)
 	{
 		Compass->UpdateFromCameraAndDistrict(static_cast<float>(YawSamples[Idx]), TEXT("Twin-Ford Wharves & Timber Docks"));
 		TestTrue(TEXT("T-ENG-08 HeadingFromNorthDeg matches Wrap360(Yaw + 90) within 0.2 deg"),
 		         FMath::IsNearlyEqual(Compass->GetHeadingFromNorthDeg(), static_cast<float>(ExpHeadings[Idx]), 0.2f));
+		TestTrue(TEXT("T-ENG-08 Compass strip translation stays within [-720, +720] px across 360 deg"),
+		         FMath::Abs(Compass->GetStripTranslationPx()) <= 720.5f);
 	}
 
 	// Cross through all 6 district centroids & confirm quiet subtitle updates

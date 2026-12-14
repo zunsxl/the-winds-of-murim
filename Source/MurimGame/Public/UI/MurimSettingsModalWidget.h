@@ -69,8 +69,16 @@ public:
 	FString GetVSyncStatusText() const;
 	USizeBox* GetDividerSizeBox() const { return DividerSizer; }
 	const FMurimInkButtonRefs& GetBackButtonRefs() const { return BackBtn; }
+	const FMurimInkButtonRefs& GetApplyButtonRefs() const { return ApplyBtn; }
 	const FMurimInkButtonRefs& GetTabDisplayButtonRefs() const { return TabDisplayBtn; }
 	const FMurimInkButtonRefs& GetTabGraphicsButtonRefs() const { return TabGraphicsBtn; }
+	const FMurimInkButtonRefs& GetTabCameraButtonRefs() const { return TabCameraBtn; }
+	const FMurimInkButtonRefs& GetTabControlsButtonRefs() const { return TabControlsBtn; }
+	UBorder* GetModalFrameBorder() const { return ModalFrameBorder; }
+	UWidget* GetWindowModeWidget() const { return WindowModeCombo; }
+	UWidget* GetVSyncWidget() const { return VSyncCheckbox; }
+	UWidget* GetInvertLookYWidget() const { return InvertLookYCheckbox; }
+	UWidget* GetBaseFlightSpeedWidget() const { return BaseFlightSpeedSlider; }
 
 #if !UE_BUILD_SHIPPING
 	void SetPlaytestControlPreviewState(EMurimControlType ControlType, EMurimControlState State);

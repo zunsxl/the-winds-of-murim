@@ -18,6 +18,7 @@
 #include "Engine/ExponentialHeightFog.h"
 #include "Engine/GameInstance.h"
 #include "Engine/PointLight.h"
+#include "Engine/PostProcessVolume.h"
 #include "Engine/SkyLight.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/StaticMeshSocket.h"
@@ -1096,6 +1097,12 @@ bool FMurimEightVfxAndConfigCompatT13Test::RunTest(const FString& Parameters)
 	TW->ResolveWorldBindings();
 	TestEqual(TEXT("T-ENG-13 Cached 5 tagged SJ_* local VFX components"), TW->GetBoundLocalVfxCount(), 5);
 
+	TW->ForceClockState(1, EMurimSeason::Spring, 2, 21600);
+	TW->ForceWeather(EMurimWeatherState::Clear, true);
+	TW->Tick(0.05f);
+	TestEqual(TEXT("T-ENG-13 Spring SJ_Floaters SpawnRateScale == 0 (BF-06)"),
+	          ReadVfxFloatParam(SJFloatersComp, MurimNiagaraParams::SpawnRateScale), 0.0f);
+
 	TW->ForceClockState(1, EMurimSeason::Summer, 2, 21600);
 	TW->ForceWeather(EMurimWeatherState::Rain, true);
 	TW->Tick(0.05f);
@@ -1174,6 +1181,10 @@ bool FMurimLightingShaftsLocalFogT14Test::RunTest(const FString& Parameters)
 
 	ASkyLight* SkyActor = World->SpawnActor<ASkyLight>(ASkyLight::StaticClass(), FVector::ZeroVector, FRotator::ZeroRotator, SpawnParams);
 	SkyActor->GetLightComponent()->SetMobility(EComponentMobility::Movable);
+
+	APostProcessVolume* PpvActor = World->SpawnActor<APostProcessVolume>(APostProcessVolume::StaticClass(), FVector::ZeroVector, FRotator::ZeroRotator, SpawnParams);
+	PpvActor->bUnbound = true;
+	PpvActor->bEnabled = true;
 
 	AExponentialHeightFog* FogActor = World->SpawnActor<AExponentialHeightFog>(AExponentialHeightFog::StaticClass(), FVector::ZeroVector, FRotator::ZeroRotator, SpawnParams);
 	FogActor->Tags.Add(MurimSceneTags::HeightFog);
@@ -1318,7 +1329,14 @@ bool FMurimLightingShaftsLocalFogT14Test::RunTest(const FString& Parameters)
 	TestEqual(TEXT("T-ENG-14 Night Sun BloomScale == 0.0"), SunComp->BloomScale, 0.0f);
 	TestTrue(TEXT("T-ENG-14 Night Sun CloudShadowStrength == 0.0"),
 	         FMath::IsNearlyEqual(SunComp->CloudShadowStrength, 0.0f, 1e-4f));
-	TestTrue(TEXT("T-ENG-14 Night MoonLight Intensity >= 1.4"), MoonComp->Intensity >= 1.4f);
+	TestTrue(TEXT("T-ENG-14 Night MoonLight Intensity in [0.45, 0.70] (BF-07)"),
+	         MoonComp->Intensity >= 0.45f && MoonComp->Intensity <= 0.70f);
+	TestTrue(TEXT("T-ENG-14 Night SkyLight Intensity in [0.10, 0.18] (BF-07)"),
+	         SkyComp->Intensity >= 0.10f && SkyComp->Intensity <= 0.18f);
+	TestTrue(TEXT("T-ENG-14 Night PPV AutoExposureMinBrightness overridden and >= -0.50 (BF-07)"),
+	         PpvActor->Settings.bOverride_AutoExposureMinBrightness
+	             && PpvActor->Settings.AutoExposureMinBrightness >= -0.50f
+	             && PpvActor->Settings.AutoExposureMinBrightness <= -0.30f);
 	TestTrue(TEXT("T-ENG-14 Night MoonLight SpecularScale >= 2.5"), MoonComp->SpecularScale >= 2.5f);
 	const double NightMoonZUp = -MoonActor->GetActorForwardVector().Z;
 	TestTrue(TEXT("T-ENG-14 Night MoonLight elevation in [25, 34] deg for water reflection"),
@@ -1328,6 +1346,8 @@ bool FMurimLightingShaftsLocalFogT14Test::RunTest(const FString& Parameters)
 
 	// 5b. Low (@0) interior ambient bounce (LowerHemisphereColor) & MurimLowTierInteriorFill activation (EC-15)
 	TestFalse(TEXT("T-ENG-14 Non-Low tier keeps LowTierIndirectBounce inactive"), TW->IsLowTierIndirectBounceActive());
+	TestTrue(TEXT("T-ENG-14 Non-Low tier sets SkyLight bLowerHemisphereIsBlack == true"),
+	         static_cast<bool>(SkyComp->bLowerHemisphereIsBlack));
 	TestTrue(TEXT("T-ENG-14 Non-Low tier keeps SkyLight LowerHemisphereColor black"),
 	         SkyComp->LowerHemisphereColor.Equals(FLinearColor::Black, 1e-3f));
 	TestFalse(TEXT("T-ENG-14 Non-Low tier hides MurimLowTierInteriorFill"), LowFillComp->IsVisible());
@@ -1337,6 +1357,8 @@ bool FMurimLightingShaftsLocalFogT14Test::RunTest(const FString& Parameters)
 		LowDG.GraphicsQualityPreset = EMurimGraphicsQualityPreset::Low;
 		Settings->ApplyDisplayAndGraphicsSettings(LowDG, TempIniPath);
 		TestTrue(TEXT("T-ENG-14 Low (@0) activates IsLowTierIndirectBounceActive"), TW->IsLowTierIndirectBounceActive());
+		TestFalse(TEXT("T-ENG-14 Low (@0) sets SkyLight bLowerHemisphereIsBlack == false so LowerHemisphereColor applies"),
+		          static_cast<bool>(SkyComp->bLowerHemisphereIsBlack));
 		TestTrue(TEXT("T-ENG-14 Low (@0) lifts SkyLight LowerHemisphereColor bounce (0.20, 0.18, 0.15)"),
 		         SkyComp->LowerHemisphereColor.Equals(FLinearColor(0.20f, 0.18f, 0.15f, 1.0f), 1e-3f));
 		TestTrue(TEXT("T-ENG-14 Low (@0) activates MurimLowTierInteriorFill"), LowFillComp->IsVisible());

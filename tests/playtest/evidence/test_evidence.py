@@ -592,6 +592,56 @@ class TestEvidenceValidatorsT09(unittest.TestCase):
             self.assertTrue((cap_dir / "PT-21-D1-routeA-trace.json").is_file())
             self.assertTrue((cap_dir / "PT-21-D1-routeA.clip.json").is_file())
 
+    def test_t_tool_09_pt13_compose_uses_measured_bounds_and_archives_originals(self) -> None:
+        """BF-02: _compose_pt13_sheets reads widgetBounds from sidecars and preserves per-state originals."""
+        import importlib.util
+        import json
+        try:
+            from PIL import Image  # type: ignore
+        except ImportError:
+            self.skipTest("Pillow (PIL) not installed in current Python interpreter")
+
+        run_playtests_path = Path(__file__).resolve().parents[1] / "run_playtests.py"
+        spec = importlib.util.spec_from_file_location("run_playtests_pt13", run_playtests_path)
+        assert spec and spec.loader
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+
+        with tempfile.TemporaryDirectory() as td:
+            cap_dir = Path(td)
+            states = ("idle", "hover", "pressed", "selected", "disabled")
+            for idx, st in enumerate(states):
+                for kind in ("disp", "cam", "pass"):
+                    png_p = cap_dir / f"_PT-13-st-{kind}-{st}.png"
+                    im = Image.new("RGB", (1920, 1080), (40 + idx * 30, 60 + idx * 20, 80))
+                    im.save(png_p)
+                    meta = {
+                        "schemaVersion": 1,
+                        "observedBackbufferWidth": 1920,
+                        "observedBackbufferHeight": 1080,
+                        "graphicsQualityPreset": "Epic",
+                        "widgetBounds": {
+                            "pointer": [920, 120, 1020, 200],
+                            "tabButtons": [560, 340, 1360, 400],
+                            "dropdownsCheckbox": [560, 420, 1360, 600],
+                            "slidersCheckbox": [560, 420, 1360, 600],
+                            "passTimePresets": [640, 580, 1280, 740],
+                            "actionButtons": [560, 740, 1360, 820],
+                            "modalOverview": [530, 210, 1390, 870],
+                        },
+                    }
+                    (cap_dir / f"_PT-13-st-{kind}-{st}.meta.json").write_text(json.dumps(meta), encoding="utf-8")
+
+            mod._compose_pt13_sheets(cap_dir)
+            self.assertTrue((cap_dir / "PT-13-states.png").is_file())
+            self.assertTrue((cap_dir / "PT-13-states.meta.json").is_file())
+            orig_dir = cap_dir / "PT-13-states-originals"
+            self.assertTrue(orig_dir.is_dir())
+            self.assertEqual(len(list(orig_dir.glob("_PT-13-st-*.png"))), 15)
+            composed_meta = json.loads((cap_dir / "PT-13-states.meta.json").read_text(encoding="utf-8"))
+            self.assertEqual(composed_meta.get("originalsDir"), "PT-13-states-originals")
+            self.assertEqual(len(composed_meta.get("constituents", [])), 15)
+
     def test_t_tool_09_security_and_validator_regressions(self) -> None:
         """SP-3/SP-5/NaN/doorId regressions in comparator and validators."""
         import json
