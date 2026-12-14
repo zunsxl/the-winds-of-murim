@@ -133,6 +133,7 @@ void AMurimBerthActor::EndPlay(const EEndPlayReason::Type EndPlayReason)
 			Sub->UnregisterBerthActor(this);
 		}
 	}
+	ScratchSegmentTransforms.Reset();
 	Super::EndPlay(EndPlayReason);
 }
 
@@ -339,8 +340,11 @@ void AMurimBerthActor::UpdateMooringLineVisual(
 
 	const double InvCount = 1.0 / static_cast<double>(MooringSegmentCount);
 	const double RopeScaleXY = MooringRopeRadiusCm / BasicCylinderRadiusCm;
-	TArray<FTransform> SegmentTransforms;
-	SegmentTransforms.Reserve(MooringSegmentCount);
+	ScratchSegmentTransforms.Reset();
+	if (ScratchSegmentTransforms.Max() < MooringSegmentCount)
+	{
+		ScratchSegmentTransforms.Reserve(MooringSegmentCount);
+	}
 	FVector P0 = EvalPoint(0.0);
 	for (int32 Seg = 0; Seg < MooringSegmentCount; ++Seg)
 	{
@@ -351,11 +355,11 @@ void AMurimBerthActor::UpdateMooringLineVisual(
 		const FQuat Rot = FRotationMatrix::MakeFromZ(Dir).ToQuat();
 		const FVector Mid = 0.5 * (P0 + P1);
 		const FVector Scale(RopeScaleXY, RopeScaleXY, SegLen / (2.0 * BasicCylinderHalfHeightCm));
-		SegmentTransforms.Emplace(Rot, Mid, Scale);
+		ScratchSegmentTransforms.Emplace(Rot, Mid, Scale);
 		P0 = P1;
 	}
 	LineMesh->BatchUpdateInstancesTransforms(
-		0, SegmentTransforms, /*bWorldSpace=*/true, /*bMarkRenderStateDirty=*/true, /*bTeleport=*/true);
+		0, ScratchSegmentTransforms, /*bWorldSpace=*/true, /*bMarkRenderStateDirty=*/true, /*bTeleport=*/true);
 }
 
 void AMurimBerthActor::UpdateWaterDisturbanceVisual(double PhaseSec)

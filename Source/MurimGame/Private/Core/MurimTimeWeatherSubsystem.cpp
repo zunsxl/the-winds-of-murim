@@ -641,6 +641,7 @@ bool UMurimTimeWeatherSubsystem::ShouldCreateSubsystem(UObject* Outer) const
 void UMurimTimeWeatherSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
 	Super::Initialize(Collection);
+	RefreshShuangjinCityWorldFlag();
 
 	UMurimConfigFileLoader::LoadClockConfig(ClockConfig);
 	UMurimConfigFileLoader::LoadWeatherConfig(WeatherConfig);
@@ -780,6 +781,9 @@ void UMurimTimeWeatherSubsystem::Deinitialize()
 
 	CachedMpcInstance = nullptr;
 	CachedMpcAsset = nullptr;
+	CachedSJMotionMpcInstance = nullptr;
+	CachedSJMotionMpcAsset = nullptr;
+	bCachedIsShuangjinCityWorld = false;
 	bHasPushedMpcSnapshot = false;
 	bOutputsUpToDate = false;
 	CachedSunLight.Reset();
@@ -814,6 +818,7 @@ void UMurimTimeWeatherSubsystem::ResolveWorldBindings()
 	{
 		return;
 	}
+	RefreshShuangjinCityWorldFlag();
 
 	if (CachedMpcAsset)
 	{
@@ -967,73 +972,83 @@ void UMurimTimeWeatherSubsystem::BindWorldActor(AActor* Actor)
 		}
 	}
 
-	// Cache placed Shuangjin local motion/water VFX (NS_SJ_{Floaters,Chimney,Cooking,Incense,Dust,Drip,Drain,Splash})
-	// by tag or Niagara asset name so Tick drives them with zero per-frame actor searches.
-	if (UNiagaraComponent* Comp = Actor->FindComponentByClass<UNiagaraComponent>())
-	{
-		auto ResolveLocalKindFromString = [](const FString& NameStr, ESJLocalVfxKind& OutKind) -> bool
-		{
-			struct FKindMatch
-			{
-				const TCHAR* Token;
-				ESJLocalVfxKind Kind;
-			};
-			static constexpr FKindMatch Table[] = {
-				{TEXT("SJ_Floaters"), ESJLocalVfxKind::Floaters},
-				{TEXT("SJFloaters"), ESJLocalVfxKind::Floaters},
-				{TEXT("SJ_Chimney"), ESJLocalVfxKind::Chimney},
-				{TEXT("SJChimney"), ESJLocalVfxKind::Chimney},
-				{TEXT("SJ_Cooking"), ESJLocalVfxKind::Cooking},
-				{TEXT("SJCooking"), ESJLocalVfxKind::Cooking},
-				{TEXT("SJ_Incense"), ESJLocalVfxKind::Incense},
-				{TEXT("SJIncense"), ESJLocalVfxKind::Incense},
-				{TEXT("SJ_Dust"), ESJLocalVfxKind::Dust},
-				{TEXT("SJDust"), ESJLocalVfxKind::Dust},
-				{TEXT("SJ_Drip"), ESJLocalVfxKind::Drip},
-				{TEXT("SJDrip"), ESJLocalVfxKind::Drip},
-				{TEXT("SJ_Drain"), ESJLocalVfxKind::Drain},
-				{TEXT("SJDrain"), ESJLocalVfxKind::Drain},
-				{TEXT("SJ_Splash"), ESJLocalVfxKind::Splash},
-				{TEXT("SJSplash"), ESJLocalVfxKind::Splash},
-			};
-			for (const FKindMatch& Entry : Table)
-			{
-				if (NameStr.Contains(Entry.Token, ESearchCase::IgnoreCase))
-				{
-					OutKind = Entry.Kind;
-					return true;
-				}
-			}
-			return false;
-		};
+	TryBindLocalVfxActor(Actor);
+}
 
-		ESJLocalVfxKind MatchedKind = ESJLocalVfxKind::Floaters;
-		bool bMatched = false;
-		for (const FName& Tag : Actor->Tags)
+bool UMurimTimeWeatherSubsystem::TryResolveLocalVfxKind(const FString& NameStr, ESJLocalVfxKind& OutKind)
+{
+	struct FKindMatch
+	{
+		const TCHAR* Token;
+		ESJLocalVfxKind Kind;
+	};
+	static constexpr FKindMatch Table[] = {
+		{TEXT("SJ_Floaters"), ESJLocalVfxKind::Floaters},
+		{TEXT("SJFloaters"), ESJLocalVfxKind::Floaters},
+		{TEXT("SJ_Chimney"), ESJLocalVfxKind::Chimney},
+		{TEXT("SJChimney"), ESJLocalVfxKind::Chimney},
+		{TEXT("SJ_Cooking"), ESJLocalVfxKind::Cooking},
+		{TEXT("SJCooking"), ESJLocalVfxKind::Cooking},
+		{TEXT("SJ_Incense"), ESJLocalVfxKind::Incense},
+		{TEXT("SJIncense"), ESJLocalVfxKind::Incense},
+		{TEXT("SJ_Dust"), ESJLocalVfxKind::Dust},
+		{TEXT("SJDust"), ESJLocalVfxKind::Dust},
+		{TEXT("SJ_Drip"), ESJLocalVfxKind::Drip},
+		{TEXT("SJDrip"), ESJLocalVfxKind::Drip},
+		{TEXT("SJ_Drain"), ESJLocalVfxKind::Drain},
+		{TEXT("SJDrain"), ESJLocalVfxKind::Drain},
+		{TEXT("SJ_Splash"), ESJLocalVfxKind::Splash},
+		{TEXT("SJSplash"), ESJLocalVfxKind::Splash},
+	};
+	for (const FKindMatch& Entry : Table)
+	{
+		if (NameStr.Contains(Entry.Token, ESearchCase::IgnoreCase))
 		{
-			if (ResolveLocalKindFromString(Tag.ToString(), MatchedKind))
-			{
-				bMatched = true;
-				break;
-			}
-		}
-		if (!bMatched && Comp->GetAsset())
-		{
-			bMatched = ResolveLocalKindFromString(Comp->GetAsset()->GetName(), MatchedKind);
-		}
-		if (bMatched)
-		{
-			const bool bAlreadyAdded = CachedLocalVfxComps.ContainsByPredicate(
-			    [Comp](const FLocalVfxEntry& Entry) { return Entry.Comp.Get() == Comp; });
-			if (!bAlreadyAdded)
-			{
-				FLocalVfxEntry Entry;
-				Entry.Comp = Comp;
-				Entry.Kind = MatchedKind;
-				CachedLocalVfxComps.Add(Entry);
-			}
+			OutKind = Entry.Kind;
+			return true;
 		}
 	}
+	return false;
+}
+
+bool UMurimTimeWeatherSubsystem::TryBindLocalVfxActor(AActor* Actor)
+{
+	// Cache placed Shuangjin local motion/water VFX (NS_SJ_{Floaters,Chimney,Cooking,Incense,Dust,Drip,Drain,Splash})
+	// by tag or Niagara asset name so Tick drives them with zero per-frame actor searches.
+	UNiagaraComponent* Comp = Actor->FindComponentByClass<UNiagaraComponent>();
+	if (!Comp)
+	{
+		return false;
+	}
+
+	ESJLocalVfxKind MatchedKind = ESJLocalVfxKind::Floaters;
+	bool bMatched = false;
+	for (const FName& Tag : Actor->Tags)
+	{
+		if (TryResolveLocalVfxKind(Tag.ToString(), MatchedKind))
+		{
+			bMatched = true;
+			break;
+		}
+	}
+	if (!bMatched && Comp->GetAsset())
+	{
+		bMatched = TryResolveLocalVfxKind(Comp->GetAsset()->GetName(), MatchedKind);
+	}
+	if (!bMatched)
+	{
+		return false;
+	}
+	const bool bAlreadyAdded = CachedLocalVfxComps.ContainsByPredicate(
+	    [Comp](const FLocalVfxEntry& Entry) { return Entry.Comp.Get() == Comp; });
+	if (!bAlreadyAdded)
+	{
+		FLocalVfxEntry Entry;
+		Entry.Comp = Comp;
+		Entry.Kind = MatchedKind;
+		CachedLocalVfxComps.Add(Entry);
+	}
+	return true;
 }
 
 void UMurimTimeWeatherSubsystem::PushShelterRoofBoxesToVfx(UNiagaraComponent* Comp) const
@@ -1497,6 +1512,15 @@ void UMurimTimeWeatherSubsystem::UnregisterBerthActor(AMurimBerthActor* Berth)
 	}
 }
 
+void UMurimTimeWeatherSubsystem::RefreshShuangjinCityWorldFlag()
+{
+	bCachedIsShuangjinCityWorld = false;
+	if (const UWorld* World = GetWorld())
+	{
+		bCachedIsShuangjinCityWorld = World->GetMapName().Contains(TEXT("L_Shuangjin"), ESearchCase::IgnoreCase);
+	}
+}
+
 bool UMurimTimeWeatherSubsystem::IsShuangjinCityWorld() const
 {
 #if !UE_BUILD_SHIPPING
@@ -1505,15 +1529,7 @@ bool UMurimTimeWeatherSubsystem::IsShuangjinCityWorld() const
 		return ForcedShuangjinCityMode.GetValue();
 	}
 #endif
-	if (const UWorld* World = GetWorld())
-	{
-		const FString MapName = World->GetMapName();
-		if (MapName.Contains(TEXT("L_Shuangjin"), ESearchCase::IgnoreCase))
-		{
-			return true;
-		}
-	}
-	return false;
+	return bCachedIsShuangjinCityWorld;
 }
 
 #if !UE_BUILD_SHIPPING

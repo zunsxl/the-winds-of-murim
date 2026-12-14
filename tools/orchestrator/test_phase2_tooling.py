@@ -179,16 +179,18 @@ class TestPlaytestBatchPartitioning(unittest.TestCase):
         cap_ids = {str(d.get("id")) for _, d in cap_batch}
         other_ids = {str(d.get("id")) for _, d in other_batch}
         self.assertTrue({"PT-01", "PT-02", "PT-03", "PT-11", "PT-12", "PT-13", "PT-15", "PT-18"}.issubset(iso_ids))
-        self.assertIn("PT-05", cap_ids)
-        self.assertIn("PT-08", cap_ids)
-        self.assertIn("PT-17", cap_ids)
-        self.assertIn("PT-19", cap_ids)
-        self.assertIn("PT-04", other_ids)
-        self.assertIn("PT-14", other_ids)
-        self.assertIn("PT-20", other_ids)
+        # §2.5: fixed-60 Hz continuous clip scripts must run isolated rather than inside 30 Hz still-capture batches.
+        self.assertTrue(run_playtests.FIXED_60HZ_CLIP_SCRIPT_IDS.issubset(iso_ids))
+        self.assertTrue({"PT-05", "PT-08", "PT-17", "PT-19", "PT-22", "PT-23", "PT-24", "PT-27", "PT-28"}.issubset(cap_ids))
+        self.assertTrue({"PT-04", "PT-14", "PT-20", "PT-29"}.issubset(other_ids))
         self.assertEqual(len(isolated) + len(cap_batch) + len(other_batch), len(parsed))
-        # Total launches (isolated + 2 batch runs) must be dramatically lower than 1-per-script
-        self.assertLessEqual(len(isolated) + 2, 10)
+        # Non-60Hz isolated scripts remain tightly bounded (<= 8) and batching collapses >= 18 scripts into 2 runs,
+        # cutting total process launches by at least 50% compared to 1-per-script execution.
+        non_60hz_isolated = iso_ids - run_playtests.FIXED_60HZ_CLIP_SCRIPT_IDS
+        self.assertLessEqual(len(non_60hz_isolated), 8)
+        self.assertGreaterEqual(len(cap_batch) + len(other_batch), 18)
+        total_launches = len(isolated) + (1 if cap_batch else 0) + (1 if other_batch else 0)
+        self.assertLessEqual(total_launches, len(parsed) // 2)
 
     def test_batch_fallback_on_nonzero_process_exit(self) -> None:
         with tempfile.TemporaryDirectory() as td:

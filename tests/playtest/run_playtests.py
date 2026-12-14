@@ -1596,6 +1596,25 @@ def _collect_script_outputs(script_data: Dict[str, object]) -> List[str]:
     return copy_candidates
 
 
+def _remove_stale_artifacts(
+    dirs: Sequence[Optional[Path]],
+    files: Sequence[str],
+    output_dirs: Sequence[str],
+) -> None:
+    """Delete stale file and directory outputs before launching a playtest run."""
+    active_dirs = [d for d in dirs if d is not None]
+    for item in files:
+        for d in active_dirs:
+            stale = d / item
+            if stale.is_file():
+                stale.unlink()
+    for dir_name in output_dirs:
+        for d in active_dirs:
+            stale_dir = d / dir_name
+            if stale_dir.is_dir():
+                shutil.rmtree(stale_dir)
+
+
 def _copy_packaged_script_artifacts(
     packaged_captures_dir: Path,
     captures_dir: Path,
@@ -1671,18 +1690,7 @@ def run_single_playtest(
     packaged_captures_dir = _resolve_packaged_captures_dir(exe_path)
     copy_candidates = _collect_script_outputs(script_data)
     output_dirs = _collect_script_output_dirs(script_data)
-    for item in copy_candidates:
-        for d in (captures_dir, packaged_captures_dir):
-            if d is not None:
-                stale = d / item
-                if stale.is_file():
-                    stale.unlink()
-    for dir_name in output_dirs:
-        for d in (captures_dir, packaged_captures_dir):
-            if d is not None:
-                stale_dir = d / dir_name
-                if stale_dir.is_dir():
-                    shutil.rmtree(stale_dir)
+    _remove_stale_artifacts((captures_dir, packaged_captures_dir), copy_candidates, output_dirs)
 
     cmd = [
         str(exe_path),
@@ -1742,14 +1750,13 @@ def run_playtest_batch(
     """Run multiple compatible 1080p scripts in one UE5 process with automatic per-script fallback."""
     packaged_captures_dir = _resolve_packaged_captures_dir(exe_path)
     all_outputs: List[str] = []
+    all_output_dirs: List[str] = []
     for _, data in batch_items:
         all_outputs.extend(_collect_script_outputs(data))
-    for item in dict.fromkeys(all_outputs):
-        for d in (captures_dir, packaged_captures_dir):
-            if d is not None:
-                stale = d / item
-                if stale.is_file():
-                    stale.unlink()
+        all_output_dirs.extend(_collect_script_output_dirs(data))
+    dedup_outputs = list(dict.fromkeys(all_outputs))
+    dedup_output_dirs = list(dict.fromkeys(all_output_dirs))
+    _remove_stale_artifacts((captures_dir, packaged_captures_dir), dedup_outputs, dedup_output_dirs)
 
     manifest_dir = REPO_ROOT / "Saved" / "Playtest"
     manifest_dir.mkdir(parents=True, exist_ok=True)
@@ -1788,10 +1795,7 @@ def run_playtest_batch(
     )
 
     if proc.returncode == 0 and packaged_captures_dir is not None and packaged_captures_dir.resolve() != captures_dir.resolve():
-        for item in dict.fromkeys(all_outputs):
-            src = packaged_captures_dir / item
-            if src.is_file():
-                shutil.copy2(src, captures_dir / item)
+        _copy_packaged_script_artifacts(packaged_captures_dir, captures_dir, dedup_outputs, dedup_output_dirs)
 
     results: Dict[str, Tuple[bool, str]] = {}
     for sp, data in batch_items:

@@ -172,4 +172,5 @@ private:
 	bool bHasLastPhase = false;
 	float LastVerticalSpeedCmPerSec = 0.0f;
 	float LastWaterDisturbanceIntensity = 0.25f;
+	TArray<FTransform> ScratchSegmentTransforms;
 };
