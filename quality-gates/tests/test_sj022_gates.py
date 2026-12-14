@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import hashlib
 import json
+import struct
 import sys
 import tempfile
 import unittest
+import zlib
 from pathlib import Path
 from typing import Any, Dict
 
@@ -21,9 +23,33 @@ for p in (str(GATES_ROOT), str(CITY_ROOT)):
 import build_layout  # type: ignore  # noqa: E402
 import shuangjin_v3_geom as geom  # type: ignore  # noqa: E402
 import shuangjin_v3_specs as sp  # type: ignore  # noqa: E402
-from gates.art_quality_gate import parse_art_contract  # noqa: E402
+from gates.art_quality_gate import (  # noqa: E402
+    ArtDeliverable,
+    TextureRule,
+    _check_ue_import,
+    inspect_png,
+    parse_art_contract,
+    run_art_quality_gate,
+)
+from gates.common import GateReport  # noqa: E402
 from gates.correctness_maintainability_gate import run_correctness_maintainability_gate  # noqa: E402
 from gates.security_privacy_gate import run_security_privacy_gate  # noqa: E402
+
+
+def _make_grayscale8_png(width: int, height: int) -> bytes:
+    """Build a valid 8-bit grayscale linear PNG for deterministic AQ tests."""
+    def chunk(ctype: bytes, payload: bytes) -> bytes:
+        crc = zlib.crc32(ctype + payload) & 0xFFFFFFFF
+        return struct.pack(">I", len(payload)) + ctype + payload + struct.pack(">I", crc)
+
+    ihdr = struct.pack(">IIBBBBB", width, height, 8, 0, 0, 0, 0)
+    raw = (b"\x00" + (b"\x80" * width)) * height
+    return b"".join([
+        b"\x89PNG\r\n\x1a\n",
+        chunk(b"IHDR", ihdr),
+        chunk(b"IDAT", zlib.compress(raw, level=1)),
+        chunk(b"IEND", b""),
+    ])
 
 
 class TestSj022Gates(unittest.TestCase):
@@ -71,7 +97,12 @@ class TestSj022Gates(unittest.TestCase):
         self.assertEqual(paving_mask.texture_rule.height, 1009)
         self.assertEqual(paving_mask.texture_rule.channels, "Grayscale")
         self.assertEqual(paving_mask.texture_rule.import_settings.get("mip_gen"), "NoMipmaps")
+        self.assertIs(paving_mask.texture_rule.import_settings.get("mipmaps"), False)
         self.assertEqual(paving_mask.texture_rule.import_settings.get("filter"), "Nearest")
+
+        contact_map = by_path["Staging/Terrain/T_Shuangjin_ContactMap.png"]
+        self.assertEqual(contact_map.texture_rule.import_settings.get("mip_gen"), "NoMipmaps")
+        self.assertIs(contact_map.texture_rule.import_settings.get("mipmaps"), False)
 
         with self.assertRaises(ValueError):
             parse_art_contract("**Closed inventory `UNKNOWN_RECIPE`**")
@@ -197,6 +228,69 @@ class TestSj022Gates(unittest.TestCase):
             outputs_bad160.append({"path": extra_rel, "sha256": hashlib.sha256(b"extra").hexdigest()})
             manifest_path.write_text(json.dumps({"schemaVersion": 1, "outputs": outputs_bad160}), encoding="utf-8")
             self.assertTrue(any("Connectives source pair" in e for e in build_layout.check_source_ledger(tmp_root)))
+
+    def test_t_tool_04_aq7_paving_exclude_mask_1009_passes(self) -> None:
+        """T-TOOL-04 (AQ-F-013): Verify 1009x1009 T_Shuangjin_Mask_PavingExclude.png passes AQ-7 with 0 findings."""
+        spec_path = REPO_ROOT / "docs" / "specs" / "v0.2.2-technical-spec.md"
+        rel_mask = "Staging/Terrain/T_Shuangjin_Mask_PavingExclude.png"
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_root = Path(tmp)
+            mask_path = tmp_root / rel_mask
+            mask_path.parent.mkdir(parents=True, exist_ok=True)
+            mask_path.write_bytes(_make_grayscale8_png(1009, 1009))
+
+            report = run_art_quality_gate(spec_path, tmp_root, paths=[rel_mask])
+            self.assertEqual(report.decision, "PASS")
+            self.assertEqual(report.exit_code, 0)
+            self.assertEqual(report.findings, [])
+            aq7_checks = [c for c in report.checks if c.check_id == "AQ-7"]
+            self.assertEqual(len(aq7_checks), 1)
+            self.assertEqual(aq7_checks[0].status, "PASS")
+
+            # Also verify AQ-7 honors mip_gen="NoMipmaps" even without explicit mipmaps=False.
+            png_info = inspect_png(mask_path)
+            self.assertTrue(png_info.valid)
+            deliverable_nomip = ArtDeliverable(
+                art_id="ART-020",
+                kind="texture",
+                rel_path=rel_mask,
+                filename="T_Shuangjin_Mask_PavingExclude.png",
+                source_line=0,
+                texture_rule=TextureRule(
+                    width=1009,
+                    height=1009,
+                    channels="Grayscale",
+                    bit_depth=8,
+                    srgb=False,
+                    seamless_4way=False,
+                    import_settings={"mip_gen": "NoMipmaps"},
+                ),
+            )
+            rep_nomip = GateReport(gate="Art Quality", target=str(spec_path), _finding_prefix="AQ")
+            self.assertEqual(_check_ue_import(rep_nomip, deliverable_nomip, mask_path, tmp_root, False, png_info), 0)
+            self.assertEqual(rep_nomip.findings, [])
+
+            # Negative check: mipmapped 1009x1009 texture must still fail AQ-7.
+            deliverable_mip = ArtDeliverable(
+                art_id="ART-020",
+                kind="texture",
+                rel_path=rel_mask,
+                filename="T_Shuangjin_Mask_PavingExclude.png",
+                source_line=0,
+                texture_rule=TextureRule(
+                    width=1009,
+                    height=1009,
+                    channels="Grayscale",
+                    bit_depth=8,
+                    srgb=False,
+                    seamless_4way=False,
+                    import_settings={"mip_gen": "Full"},
+                ),
+            )
+            rep_mip = GateReport(gate="Art Quality", target=str(spec_path), _finding_prefix="AQ")
+            self.assertEqual(_check_ue_import(rep_mip, deliverable_mip, mask_path, tmp_root, False, png_info), 1)
+            self.assertEqual(len(rep_mip.findings), 1)
+            self.assertEqual(rep_mip.findings[0].check_id, "AQ-7")
 
 
 if __name__ == "__main__":
