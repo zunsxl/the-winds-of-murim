@@ -75,10 +75,10 @@ public:
 	const FMurimInkButtonRefs& GetTabCameraButtonRefs() const { return TabCameraBtn; }
 	const FMurimInkButtonRefs& GetTabControlsButtonRefs() const { return TabControlsBtn; }
 	UBorder* GetModalFrameBorder() const { return ModalFrameBorder; }
-	UWidget* GetWindowModeWidget() const { return WindowModeCombo; }
-	UWidget* GetVSyncWidget() const { return VSyncCheckbox; }
-	UWidget* GetInvertLookYWidget() const { return InvertLookYCheckbox; }
-	UWidget* GetBaseFlightSpeedWidget() const { return BaseFlightSpeedSlider; }
+	UWidget* GetWindowModeWidget() const;
+	UWidget* GetVSyncWidget() const;
+	UWidget* GetInvertLookYWidget() const;
+	UWidget* GetBaseFlightSpeedWidget() const;
 
 #if !UE_BUILD_SHIPPING
 	void SetPlaytestControlPreviewState(EMurimControlType ControlType, EMurimControlState State);
