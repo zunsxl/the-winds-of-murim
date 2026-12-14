@@ -30,6 +30,7 @@ if str(SCRIPT_DIR) not in sys.path:
 from common import (  # noqa: E402
     atomic_write_json,
     atomic_write_text,
+    detect_output_truncation,
     find_repo_root,
     orchestrator_runtime_dir,
     pid_alive,
@@ -78,7 +79,7 @@ UE_WORKER_NAMES = {
 }
 UE_WORKER_PREFIXES = ("thewindsofmurim",)
 DCC_WORKER_NAMES = {"blender", "gaea.swarm", "gaea"}
-CRASH_DIALOG_NAMES = {"crashreportclient", "crashreportclienteditor", "werfault", "dwwin"}
+CRASH_DIALOG_NAMES = {"crashreportclient", "crashreportclienteditor", "werfault", "werfaultsecure", "dwwin"}
 BRIDGE_NAMES = {"powershell.exe", "pwsh.exe", "cmd.exe"}
 FS_SKIP_DIRS = {".git", "DerivedDataCache", "__pycache__", ".venv"}
 MIRROR_SUBDIRS = (
@@ -93,8 +94,24 @@ MIRROR_SUBDIRS = (
 )
 
 FATAL_PATTERNS: list[tuple[str, re.Pattern[str], int]] = [
-    ("QUOTA_429", re.compile(r"\b429\b|RESOURCE_EXHAUSTED|quota exceeded", re.I), 300),
-    ("AUTH_FAILURE", re.compile(r"\b401\b|\b403\b|UNAUTHENTICATED|invalid api key|auth(entication)? fail", re.I), 0),
+    (
+        "QUOTA_429",
+        re.compile(
+            r"(?:HTTP[/\s]+|status[=:\s]+|error[=:\s]+|code[=:\s]+|rate[- ]?limit[^\n]{0,24})429\b"
+            r"|RESOURCE_EXHAUSTED|quota exceeded",
+            re.I,
+        ),
+        300,
+    ),
+    (
+        "AUTH_FAILURE",
+        re.compile(
+            r"(?:HTTP[/\s]+|status[=:\s]+|error[=:\s]+|code[=:\s]+)(?:401|403)\b"
+            r"|UNAUTHENTICATED|invalid api key|auth(?:entication)? fail",
+            re.I,
+        ),
+        0,
+    ),
     ("ACP_ENV_BLOCKER", re.compile(r"Official agy CLI not found|not signed in|pi-profile:\s*unknown profile|ACP\s+(disconnect|auth|session)", re.I), 0),
     ("ENOSPC", re.compile(r"ENOSPC|No space left on device", re.I), 0),
     ("OOM", re.compile(r"Out of memory|std::bad_alloc|MemoryError", re.I), 0),
@@ -112,6 +129,7 @@ class TicketEvalContext:
     all_procs: dict[int, dict[str, Any]]
     win_grouped: dict[str, list[dict[str, Any]]]
     active_metas: list[dict[str, Any]]
+    win_probe_ok: bool = True
 
 
 @dataclass
@@ -195,17 +213,33 @@ def _inspect_path_stat(path: Path, max_mtime: float, log_bytes: int) -> tuple[fl
     return new_mtime, new_bytes
 
 
-def _walk_bounded_dir(root_dir: Path, deadline: float, max_depth: int | None) -> tuple[float, int, bool]:
+def _walk_bounded_dir(
+    root_dir: Path,
+    deadline: float,
+    max_depth: int | None,
+    skip_paths: set[Path] | None = None,
+) -> tuple[float, int, bool]:
     max_mtime = 0.0
     log_bytes = 0
     base_depth = len(root_dir.parts)
     for root, dirs, files in os.walk(root_dir, followlinks=False):
         if time.monotonic() > deadline:
             return max_mtime, log_bytes, True
-        dirs[:] = [d for d in dirs if d not in FS_SKIP_DIRS]
-        if max_depth is not None and (len(Path(root).parts) - base_depth) >= max_depth:
-            dirs[:] = []
         root_p = Path(root)
+        kept_dirs: list[str] = []
+        for d in dirs:
+            if d in FS_SKIP_DIRS:
+                continue
+            if skip_paths:
+                try:
+                    if (root_p / d).resolve() in skip_paths:
+                        continue
+                except OSError:
+                    pass
+            kept_dirs.append(d)
+        dirs[:] = kept_dirs
+        if max_depth is not None and (len(root_p.parts) - base_depth) >= max_depth:
+            dirs[:] = []
         for fname in files:
             max_mtime, log_bytes = _inspect_path_stat(root_p / fname, max_mtime, log_bytes)
     return max_mtime, log_bytes, False
@@ -215,18 +249,29 @@ def walk_fs_signature(
     worktree: Path | None,
     mirror_dir: Path | None,
     timeout_sec: float = FS_WALK_TIMEOUT_SEC,
+    skip_paths: set[Path] | None = None,
 ) -> tuple[float, int, bool]:
     """Return (max_mtime, total_log_bytes, timed_out) across worktree, gitdir, and mirror."""
     deadline = time.monotonic() + timeout_sec
     max_mtime = 0.0
     log_bytes = 0
-
+    eff_skip: set[Path] = set()
+    if skip_paths:
+        for sp in skip_paths:
+            try:
+                eff_skip.add(sp.resolve())
+            except OSError:
+                pass
     if worktree and worktree.exists():
+        try:
+            eff_skip.add((worktree / "Saved" / "Logs" / "orchestrator").resolve())
+        except OSError:
+            pass
         gitdir = resolve_gitdir(worktree)
         if gitdir and gitdir.exists():
             for rel in ("HEAD", "index", "logs/HEAD", "COMMIT_EDITMSG"):
                 max_mtime, log_bytes = _inspect_path_stat(gitdir / rel, max_mtime, log_bytes)
-        wt_mtime, wt_bytes, timed_out = _walk_bounded_dir(worktree, deadline, None)
+        wt_mtime, wt_bytes, timed_out = _walk_bounded_dir(worktree, deadline, None, skip_paths=eff_skip)
         max_mtime = max(max_mtime, wt_mtime)
         log_bytes += wt_bytes
         if timed_out:
@@ -237,7 +282,7 @@ def walk_fs_signature(
             sub_path = mirror_dir / sub
             if not sub_path.exists():
                 continue
-            sub_mtime, sub_bytes, timed_out = _walk_bounded_dir(sub_path, deadline, 5)
+            sub_mtime, sub_bytes, timed_out = _walk_bounded_dir(sub_path, deadline, 5, skip_paths=eff_skip)
             max_mtime = max(max_mtime, sub_mtime)
             log_bytes += sub_bytes
             if timed_out:
@@ -329,6 +374,8 @@ def _signal_pgid_safe(pgid: int, sig: int) -> None:
     if pgid <= 0:
         return
     try:
+        if pgid == os.getpgid(0):
+            return
         os.killpg(pgid, sig)
     except OSError:
         return
@@ -594,7 +641,7 @@ class WatchdogDaemon:
         pattern = "|".join(re.escape(t) for t in tokens).replace("'", "''")
         ps_cmd = (
             "$ErrorActionPreference='SilentlyContinue';"
-            f"$hits = Get-CimInstance Win32_Process | Where-Object {{ $_.CommandLine -match '{pattern}' }};"
+            f"$hits = @(Get-CimInstance Win32_Process | Where-Object {{ $_.ProcessId -ne $PID -and $_.CommandLine -match '{pattern}' }});"
             "foreach($h in $hits){ Stop-Process -Id $h.ProcessId -Force };"
             "Write-Output $hits.Count"
         )
@@ -615,6 +662,7 @@ class WatchdogDaemon:
 
     def _terminate_ticket(self, req: TeardownRequest) -> None:
         ticket_id = str(req.meta.get("ticket_id", "UNKNOWN"))
+        run_id = str(req.meta.get("run_id") or ticket_id)
         self._dump_pre_kill_diagnostics(req)
         pgid = int(req.meta.get("pgid", 0))
         pids_sorted = sorted(req.tree.keys(), reverse=True)
@@ -634,6 +682,41 @@ class WatchdogDaemon:
         if int(req.meta.get("kill_win_on_stall", 0)) == 1 and win_scope != "none":
             self._teardown_windows_workers(req.meta, win_scope, req.active_metas)
         self._check_post_kill_git_locks(ticket_id, req.meta)
+
+        # Record clean exit footer + atomic .exit.json marker so dispatch.py wait & monitor capture exact stall reason
+        done_utc = utc_now_iso()
+        log_file = str(req.meta.get("log_file") or "")
+        log_p = Path(log_file) if log_file else None
+        if log_p and log_p.is_file():
+            try:
+                tail = ""
+                sz = log_p.stat().st_size
+                with log_p.open("rb") as rf:
+                    rf.seek(max(0, sz - 4096))
+                    tail = rf.read(4096).decode("utf-8", errors="replace")
+                if "=== ORCHESTRATOR CHILD EXIT " not in tail:
+                    with log_p.open("a", encoding="utf-8") as af:
+                        af.write(f"\n=== WATCHDOG TEARDOWN reason={req.reason} utc={done_utc} ===\n")
+                        af.write(f"=== ORCHESTRATOR CHILD EXIT code=-15 utc={done_utc} ===\n")
+            except OSError:
+                pass
+        trunc = bool(log_p and detect_output_truncation(log_p))
+        reason_norm = str(req.reason or "watchdog_terminated").strip().lower()
+        exit_marker = self.active_dir / f"{ticket_id}.exit.json"
+        existing_em = self._read_exit_marker(ticket_id)
+        if not (existing_em and existing_em.get("run_id") and existing_em.get("run_id") != run_id):
+            atomic_write_json(
+                exit_marker,
+                {
+                    "run_id": run_id,
+                    "exit_code": -15,
+                    "completed_utc": done_utc,
+                    "log_file": log_file,
+                    "output_truncated": trunc,
+                    "termination_reason": reason_norm,
+                    "exit_reason": "output_token_limit" if trunc else reason_norm,
+                },
+            )
         self._unregister_ticket(ticket_id, req.meta_path)
 
     def _check_post_kill_git_locks(self, ticket_id: str, meta: dict[str, Any]) -> None:
@@ -751,23 +834,29 @@ class WatchdogDaemon:
         ticket_id: str,
         worker_procs: dict[int, dict[str, Any]],
         tstate: dict[str, Any],
-        context_flags: tuple[float, bool, bool, int],
+        context_flags: tuple[float, bool, bool, int, bool],
     ) -> bool:
-        now, log_grew, fs_changed, scope_worker_count = context_flags
-        bridge_track: dict[int, dict[str, Any]] = tstate["bridge_track"]
-        active_pids: set[int] = set()
+        now, log_grew, fs_changed, scope_worker_count, win_probe_ok = context_flags
+        if not win_probe_ok:
+            return False
+        bridge_track: dict[tuple[int, int], dict[str, Any]] = tstate["bridge_track"]
+        active_keys: set[tuple[int, int]] = set()
         for pid, st in worker_procs.items():
             if st["comm"].lower() not in BRIDGE_NAMES:
                 continue
-            active_pids.add(pid)
+            bkey = (pid, int(st.get("starttime", 0)))
+            active_keys.add(bkey)
             cur_cpu = st["utime"] + st["stime"]
-            binfo = bridge_track.setdefault(pid, {"first_seen": now, "prev_cpu": cur_cpu, "flat_ticks": 0})
+            binfo = bridge_track.setdefault(bkey, {"flat_since": now, "prev_cpu": cur_cpu, "flat_ticks": 0})
             if (cur_cpu - binfo["prev_cpu"]) <= 5 and not log_grew and not fs_changed and scope_worker_count == 0:
+                if binfo["flat_ticks"] == 0:
+                    binfo["flat_since"] = now
                 binfo["flat_ticks"] += 1
             else:
                 binfo["flat_ticks"] = 0
+                binfo["flat_since"] = now
             binfo["prev_cpu"] = cur_cpu
-            if (now - binfo["first_seen"]) >= self.hung_bridge_sec and binfo["flat_ticks"] >= 2:
+            if (now - binfo["flat_since"]) >= self.hung_bridge_sec and binfo["flat_ticks"] >= 2:
                 tstate["bridge_rescues"] += 1
                 if tstate["bridge_rescues"] > MAX_BRIDGE_RESCUES:
                     return True
@@ -779,8 +868,8 @@ class WatchdogDaemon:
                 time.sleep(2.0)
                 if pid_alive(pid):
                     _signal_pid_safe(pid, signal.SIGKILL)
-                bridge_track.pop(pid, None)
-        for stale in [bp for bp in bridge_track if bp not in active_pids]:
+                bridge_track.pop(bkey, None)
+        for stale in [bk for bk in bridge_track if bk not in active_keys]:
             bridge_track.pop(stale, None)
         return False
 
@@ -838,14 +927,16 @@ class WatchdogDaemon:
 
         wt = Path(ctx.meta["worktree"]) if ctx.meta.get("worktree") else None
         mirror = Path(ctx.meta["mirror_dir"]) if ctx.meta.get("mirror_dir") else None
-        fs_mtime, fs_log_bytes, fs_timeout = walk_fs_signature(wt, mirror)
+        fs_mtime, fs_log_bytes, fs_timeout = walk_fs_signature(wt, mirror, skip_paths={self.wd_dir})
         if fs_timeout:
             self.log_alert(f"WARN_PROBE_TIMEOUT probe=fs_walk ticket={ticket_id}")
+            return log_size, log_grew, False
         fs_sig = (fs_mtime, fs_log_bytes)
         fs_changed = fs_sig != tstate["prev_fs_sig"] and tstate["prev_fs_sig"] != (0.0, 0)
         tstate["prev_fs_sig"] = fs_sig
         if fs_changed:
             tstate["last_fs_epoch"] = ctx.now
+            tstate["zero_fs_warned"] = False
         return log_size, log_grew, fs_changed
 
     def _track_windows_scope_progress(
@@ -912,7 +1003,9 @@ class WatchdogDaemon:
         if delta_worker_cpu > 0 or log_grew or fs_changed or win_progressed or io_progressed:
             tstate["last_progress_epoch"] = ctx.now
 
-        if self._rescue_hung_bridges(ticket_id, worker_procs, tstate, (ctx.now, log_grew, fs_changed, len(scope_workers))):
+        if self._rescue_hung_bridges(
+            ticket_id, worker_procs, tstate, (ctx.now, log_grew, fs_changed, len(scope_workers), ctx.win_probe_ok)
+        ):
             self._terminate_ticket(
                 TeardownRequest("STALL_HUNG_BRIDGE_CAP", ctx.meta, ctx.meta_path, tstate, tree, ctx.win_grouped, ctx.active_metas)
             )
@@ -930,6 +1023,9 @@ class WatchdogDaemon:
         return {
             "pid": root_pid,
             "pgid": pgid,
+            "run_id": run_id,
+            "version": str(ctx.meta.get("version") or ""),
+            "branch": str(ctx.meta.get("branch") or ""),
             "profile": ctx.meta.get("profile", "UNKNOWN"),
             "state": root_stat["state"],
             "harness_count": len(harness_pids),
@@ -975,13 +1071,15 @@ class WatchdogDaemon:
 
         all_procs = scan_all_procs()
         win_grouped, win_timeout, win_err = query_windows_workers()
+        win_probe_ok = not win_timeout and not win_err
         if win_timeout:
             self.log_alert(f"WARN_PROBE_TIMEOUT probe=powershell_workers err={win_err}")
-        self._handle_crash_dialogs(win_grouped["crash"])
+        if win_probe_ok:
+            self._handle_crash_dialogs(win_grouped["crash"])
 
         tickets_telemetry: dict[str, Any] = {}
         for meta_path, meta in active_entries:
-            ctx = TicketEvalContext(meta_path, meta, now, all_procs, win_grouped, active_metas)
+            ctx = TicketEvalContext(meta_path, meta, now, all_procs, win_grouped, active_metas, win_probe_ok=win_probe_ok)
             telemetry = self._evaluate_ticket(ctx)
             if telemetry is not None:
                 tickets_telemetry[str(meta["ticket_id"])] = telemetry
@@ -1083,6 +1181,11 @@ def check_watchdog_health(repo_root: Path, min_version: str = "5.1.0") -> tuple[
     pid = int(parts[0])
     if not pid_alive(pid):
         return False, f"watchdog pid {pid} is not alive", status
+    if len(parts) >= 2 and parts[1].isdigit():
+        expected_start = int(parts[1])
+        st_now = read_proc_stat(pid)
+        if expected_start > 0 and st_now and int(st_now.get("starttime", 0)) != expected_start:
+            return False, f"watchdog pid {pid} was reused", status
     if status.get("state") != "RUNNING":
         return False, f"watchdog state is {status.get('state')}", status
     ver = str(status.get("version", "0.0.0"))
@@ -1124,7 +1227,7 @@ def ensure_watchdog_running(repo_root: Path, interval_sec: int, hung_bridge_sec:
             start_new_session=True,
             close_fds=True,
         )
-    deadline = time.monotonic() + 8.0
+    deadline = time.monotonic() + 18.0
     while time.monotonic() < deadline:
         ok, msg, _ = check_watchdog_health(repo_root)
         if ok:
@@ -1149,6 +1252,12 @@ def stop_watchdog(repo_root: Path) -> int:
     if not pid_alive(pid):
         print(f"WATCHDOG_STOPPED: pid {pid} already exited")
         return 0
+    if len(parts) >= 2 and parts[1].isdigit():
+        expected_start = int(parts[1])
+        st_now = read_proc_stat(pid)
+        if expected_start > 0 and st_now and int(st_now.get("starttime", 0)) != expected_start:
+            print(f"WATCHDOG_STOPPED: pid {pid} reused by unrelated process")
+            return 0
     _signal_pid_safe(pid, signal.SIGTERM)
     deadline = time.monotonic() + 5.0
     while time.monotonic() < deadline and pid_alive(pid):

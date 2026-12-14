@@ -273,6 +273,7 @@ def load_run_overrides(repo_root: Path, version: str) -> dict[str, dict[str, str
     except (OSError, json.JSONDecodeError):
         return {}
     roles_raw = data.get("roles", data) if isinstance(data, dict) else {}
+    sources_raw = data.get("sources") if isinstance(data, dict) and isinstance(data.get("sources"), dict) else {}
     if not isinstance(roles_raw, dict):
         return {}
     result: dict[str, dict[str, str]] = {}
@@ -282,10 +283,15 @@ def load_run_overrides(repo_root: Path, version: str) -> dict[str, dict[str, str
         rk = ROLE_ALIASES.get(str(k).strip().lower())
         if not rk:
             continue
+        src = str(sources_raw.get(k) or sources_raw.get(rk) or "custom").strip().lower()
+        if src == "default":
+            continue
         clean: dict[str, str] = {}
         for field in ("provider", "model", "thinking"):
             val = str(v.get(field) or "").strip()
             if val:
+                if field == "thinking" and val.lower() not in VALID_THINKING_LEVELS:
+                    continue
                 clean[field] = val.lower() if field == "thinking" else val
         if clean:
             result[rk] = clean
@@ -313,11 +319,16 @@ def auto_start_config_path() -> Path:
 
 
 def load_stage_auto_start() -> dict[str, bool]:
-    """Load persisted per-stage Auto-Start flags for PRODUCT-MANAGER, SOFTWARE-ARCHITECT, ORCHESTRATOR."""
+    """Load persisted per-stage Auto-Start flags matching Agent Workflow Monitor."""
     defaults = {
         "PRODUCT-MANAGER": False,
         "SOFTWARE-ARCHITECT": False,
         "ORCHESTRATOR": False,
+        "STAGE1-GATES": False,
+        "REVIEW-DESIGN": False,
+        "REVIEW-ART": False,
+        "CODE-REVIEW": False,
+        "RELEASE-LOCK": False,
     }
     path = auto_start_config_path()
     if not path.is_file():
@@ -333,6 +344,38 @@ def load_stage_auto_start() -> dict[str, bool]:
         if key in raw:
             defaults[key] = bool(raw[key])
     return defaults
+
+
+EPHEMERAL_PI_ENV_KEYS: tuple[str, ...] = (
+    "PI_CODING_AGENT_DIR",
+    "PI_PROFILE",
+    "PI_PROFILE_NAME",
+    "PI_PROFILE_INSTANCE",
+    "PI_PROFILE_INSTANCE_DIR",
+    "PI_PROVIDER",
+    "PI_MODEL",
+    "PI_THINKING",
+    "PI_REASONING_LEVEL",
+    "ANTIGRAVITY_ACP_DANGEROUSLY_SKIP_PERMISSIONS",
+    "ANTIGRAVITY_ACP_AUTO_APPROVE",
+    "ANTIGRAVITY_ACP_MODE",
+)
+
+
+def clean_pi_child_env(base_env: dict[str, str] | None = None) -> dict[str, str]:
+    """Return a clean environment for child pi-profile runs without leaked ephemeral instance/ACP state."""
+    env = dict(os.environ if base_env is None else base_env)
+    for k in list(env.keys()):
+        if k in EPHEMERAL_PI_ENV_KEYS or k.startswith("PI_SESSION_"):
+            env.pop(k, None)
+    raw_path = env.get("PATH", "")
+    if raw_path:
+        parts = [
+            p for p in raw_path.split(os.pathsep)
+            if ".pi-profile-switch/instances/" not in p.replace("\\", "/")
+        ]
+        env["PATH"] = os.pathsep.join(parts)
+    return env
 
 
 def load_user_default_models() -> dict[str, dict[str, str]]:
@@ -710,7 +753,9 @@ def find_boundary_overlaps(
 
 
 OUTPUT_TRUNCATED_RE = re.compile(
-    r"Response was truncated:.*output token limit|reached its output token limit",
+    r"Response was truncated:.*output token limit|reached its output token limit"
+    r"|stopReason[=:\s\"']+length\b|finish_reason[=:\s\"']+length\b"
+    r"|\bMAX_TOKENS\b|\bmax_output_tokens\b",
     re.I,
 )
 WIP_COMMIT_RE = re.compile(r"^WIP(?:\s*[:\-(\[]|\b)", re.I)
@@ -724,15 +769,15 @@ FORBIDDEN_COMMIT_PREFIXES: tuple[str, ...] = (
 )
 
 
-def detect_output_truncation(log_path: Path, max_window: int = 8192) -> bool:
+def detect_output_truncation(log_path: Path, max_window: int = 32768) -> bool:
     """Return True if the child log head or tail contains an output-token truncation banner."""
     if not log_path.is_file():
         return False
     try:
         size = log_path.stat().st_size
         with log_path.open("rb") as fh:
-            head = fh.read(max_window).decode("utf-8", errors="replace")
-            if size > max_window:
+            head = fh.read(8192).decode("utf-8", errors="replace")
+            if size > 8192:
                 fh.seek(max(0, size - max_window))
                 tail = fh.read(max_window).decode("utf-8", errors="replace")
             else:
