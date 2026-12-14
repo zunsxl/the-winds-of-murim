@@ -839,8 +839,8 @@ def _generate_water_berth_slots(geo: TerrainGeography) -> List[Tuple[int, int, i
 
     # 2. ShelteredHarbor berths (24 slots) along D1 western quay face, strictly west of coastXYm
     harbor_ys = (
-        -26000, -24200, -22000, -20200, -18400, -16600, -14800, -12400, -10400, -8600,
-        -4200, -2600, -1000, 600, 2200, 3800, 5200, 9400, 11000, 12600, 14000,
+        -26000, -24200, -21600, -20200, -19040, -16600, -15150, -12400, -10400, -8600,
+        -4200, -2600, -800, 600, 2200, 3800, 5200, 9400, 11000, 12600, 14000,
     )
     for py in harbor_ys:
         cx = int(round(geo.coast_x_cm(py)))
@@ -856,7 +856,7 @@ def _generate_water_berth_slots(geo: TerrainGeography) -> List[Tuple[int, int, i
         slots.append((6, bx, py, 90, [shore_x, py - 320, 190], [shore_x, py + 320, 190], "ShelteredHarbor"))
 
     # 3. ShallowShore berths (12 slots) along D1 & D6 stepped waterfront landings
-    shallow_d1_ys = (-23000, -17500, -11500, -1800, 1400, 4600, 10200, 13400)
+    shallow_d1_ys = (-23300, -17500, -11500, -2400, 1400, 4600, 10200, 13400)
     for py in shallow_d1_ys:
         cx = int(round(geo.coast_x_cm(py)))
         bx = cx - 1150
@@ -872,7 +872,7 @@ def _generate_water_berth_slots(geo: TerrainGeography) -> List[Tuple[int, int, i
     # Canal halfWidth is 700 cm; place berths at +/- 480 cm from centerline (strictly in water,
     # leaving central >= 400 cm through-channel clear) and shore anchors at +/- 820 cm on dry bank.
     north_fracs = (0.18, 0.28, 0.42, 0.54, 0.68, 0.78, 0.88, 0.94)
-    south_fracs = (0.12, 0.22, 0.34, 0.48, 0.58, 0.68, 0.78, 0.88)
+    south_fracs = (0.12, 0.22, 0.38, 0.48, 0.58, 0.68, 0.78, 0.88)
     for canal_name, fracs in (("North", north_fracs), ("South", south_fracs)):
         for idx, frac in enumerate(fracs):
             cx, cy, tx, ty = geo.sample_canal_point(canal_name, frac)
@@ -906,8 +906,8 @@ def _generate_water_berth_slots(geo: TerrainGeography) -> List[Tuple[int, int, i
         ("North", 0.35, -1.0),
         ("North", 0.60, 1.0),
         ("North", 0.83, -1.0),
-        ("Cross", 0.42, 1.0),
-        ("Cross", 0.76, -1.0),
+        ("Cross", 0.40, 1.0),
+        ("Cross", 0.82, -1.0),
         ("South", 0.30, 1.0),
         ("South", 0.52, -1.0),
         ("South", 0.74, 1.0),

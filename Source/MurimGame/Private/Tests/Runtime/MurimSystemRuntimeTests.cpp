@@ -243,8 +243,8 @@ bool FMurimTimeWeatherMpcT02Test::RunTest(const FString& Parameters)
 		TestFalse(TEXT("T-ENG-02 Night Sun invisible"), SunComp->IsVisible());
 		TestFalse(TEXT("T-ENG-02 Night Sun AtmosphereSunLight disabled"), static_cast<bool>(SunComp->bAtmosphereSunLight));
 		TestFalse(TEXT("T-ENG-02 Night Moon AtmosphereSunLight always disabled"), static_cast<bool>(MoonComp->bAtmosphereSunLight));
-		TestTrue(TEXT("T-ENG-02 Night Moon intensity in [1.35, 1.55]"), MoonComp->Intensity >= 1.35f && MoonComp->Intensity <= 1.55f);
-		TestTrue(TEXT("T-ENG-02 Night Sky fill intensity in [0.18, 0.28]"), SkyComp->Intensity >= 0.18f && SkyComp->Intensity <= 0.28f);
+		TestTrue(TEXT("T-ENG-02 Night Moon intensity in [0.45, 0.70] (BF-07)"), MoonComp->Intensity >= 0.45f && MoonComp->Intensity <= 0.70f);
+		TestTrue(TEXT("T-ENG-02 Night Sky fill intensity in [0.10, 0.20] (BF-07)"), SkyComp->Intensity >= 0.10f && SkyComp->Intensity <= 0.20f);
 		TestTrue(TEXT("T-ENG-02 Night Sky cool indigo tint (B > R)"), SkyComp->GetLightColor().B > SkyComp->GetLightColor().R);
 		TestTrue(TEXT("T-ENG-02 Night Fog dark indigo-navy (B > R, R <= 0.10)"), FogComp->FogInscatteringLuminance.B > FogComp->FogInscatteringLuminance.R && FogComp->FogInscatteringLuminance.R <= 0.10f);
 	}
