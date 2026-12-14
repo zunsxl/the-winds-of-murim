@@ -1,0 +1,64 @@
+{
+  "schemaVersion": 1,
+  "dataRevision": 20260402,
+  "seed": 108021,
+  "standingBuildingCount": 240,
+  "sceneCount": 72,
+  "berthCount": 84,
+  "pages": [
+    {
+      "file": "routes_D1.json",
+      "kind": "DistrictRoutes",
+      "bytes": 7757,
+      "sha256": "68f408c83b8f9a0251d927b6465cb8d4620698d067180ecfeb1e09de20555052"
+    },
+    {
+      "file": "routes_D2.json",
+      "kind": "DistrictRoutes",
+      "bytes": 8147,
+      "sha256": "57e449072e3d0c0c3923da119c8b3adae2c242f879cc80c7f8feef3aa9be1e58"
+    },
+    {
+      "file": "routes_D3.json",
+      "kind": "DistrictRoutes",
+      "bytes": 6672,
+      "sha256": "34b07e1016156ac5e00b340432daebebb6f581687d3cd08c89a8e16dc8fa985b"
+    },
+    {
+      "file": "routes_D4.json",
+      "kind": "DistrictRoutes",
+      "bytes": 7084,
+      "sha256": "ea42ffb7dd1cb9cbc17ad5541812a311a781f7675f296c041497cfd5811f4dfe"
+    },
+    {
+      "file": "routes_D5.json",
+      "kind": "DistrictRoutes",
+      "bytes": 8892,
+      "sha256": "e0b95228dadfadc194b09eceb3d6996b7cb37e97bab09a59679c7ea290ddca9f"
+    },
+    {
+      "file": "routes_D6.json",
+      "kind": "DistrictRoutes",
+      "bytes": 5736,
+      "sha256": "06d50f91c05dcf2b6fae7da85303a1328120cc3984670a3d2baea8126cc06777"
+    },
+    {
+      "file": "water_clips.json",
+      "kind": "WaterClips",
+      "bytes": 12317,
+      "sha256": "c5f246321ab16e99daeeac89c64aebbbef8458e05adc689679887b73c4d7d8f3"
+    },
+    {
+      "file": "motion_trials.json",
+      "kind": "MotionAndWeatherTrials",
+      "bytes": 551,
+      "sha256": "0393349dc0be325c0ab03f287ddb415fd929a667e0f8fbc5ad46e10975360924"
+    },
+    {
+      "file": "pt15_windows.json",
+      "kind": "PerfWindows",
+      "bytes": 1631,
+      "sha256": "1de469207668611c0497975087f975a379380908ec804cf336b450155aa8f7e7"
+    }
+  ]
+}

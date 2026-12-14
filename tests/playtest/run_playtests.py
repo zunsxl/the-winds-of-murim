@@ -19,8 +19,77 @@ from typing import Dict, List, Optional, Sequence, Tuple
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_SCRIPTS_DIR = REPO_ROOT / "tests" / "playtest" / "scripts"
+DEFAULT_ROUTES_DIR = REPO_ROOT / "tests" / "playtest" / "routes"
 DEFAULT_CAPTURES_DIR = REPO_ROOT / "Saved" / "PlaytestCaptures"
-DEFAULT_BASELINES_DIR = REPO_ROOT / "tests" / "playtest" / "baselines" / "v0.2.0"
+HISTORICAL_V020_BASELINES_DIR = REPO_ROOT / "tests" / "playtest" / "baselines" / "v0.2.0"
+DEFAULT_BASELINES_DIR = REPO_ROOT / "tests" / "playtest" / "baselines" / "v0.2.1"
+
+LOW_HOST_SCRIPT_IDS = frozenset({"PT-03", "PT-15", "PT-29"})
+FIXED_60HZ_CLIP_SCRIPT_IDS = frozenset({"PT-21", "PT-25", "PT-26"})
+
+KNOWN_PLAYTEST_OPS = frozenset({
+    "start_session",
+    "return_to_title",
+    "open_pause_menu",
+    "close_pause_menu",
+    "open_settings_modal",
+    "toggle_hud",
+    "quit_app",
+    "force_clock",
+    "force_weather",
+    "advance_ticks",
+    "pass_time",
+    "toggle_pause",
+    "set_camera_pose",
+    "home_reset",
+    "ui_set_graphics_preset",
+    "set_camera_settings",
+    "set_resolution",
+    "ui_scroll_controls_end",
+    "scroll_controls_end",
+    "set_cursor_hidden",
+    "inject_key",
+    "inject_look",
+    "inject_wheel",
+    "interact_door",
+    "return_home",
+    "simulate_focus",
+    "assert_state",
+    "assert_ui",
+    "assert_vfx_states",
+    "assert_graphics_state",
+    "ui_show_cursor_preview",
+    "ui_set_control_preview_state",
+    "ui_open_settings",
+    "ui_open_pass_time",
+    "ui_select_pass_time",
+    "ui_select_settings_tab",
+    "ui_set_base_flight_speed",
+    "ui_set_invert_look_y",
+    "ui_set_resolution",
+    "ui_set_sensitivity",
+    "ui_set_window_mode",
+    "ui_click",
+    "ui_close_settings",
+    "wait_frames",
+    "wait_seconds",
+    "perf_window_begin",
+    "begin_perf_window",
+    "perf_window_end",
+    "end_perf_window",
+    "capture_ui_offscreen",
+    "ui_capture_offscreen",
+    "capture_screenshot",
+    "capture_motion_pair",
+    "sample_telemetry",
+    # v0.2.1 evidence protocol opcodes (§2.5)
+    "follow_route",
+    "probe_subject",
+    "record_begin",
+    "record_end",
+    "sample_contact",
+    "audit_coverage",
+})
 
 BASELINE_RMSE_LIMIT = 0.025
 PT18_ACTIVE_MIN_RMSE = 0.0080
@@ -113,6 +182,11 @@ EXPECTED_CAPTURE_PNGS: Tuple[str, ...] = (
     "PT-18-resumed-t1.png",
     "PT-19-rain-threshold-dry.png",
     "PT-19-snow-threshold-dry.png",
+)
+
+# 48 historical standard views matching tests/playtest/baselines/v0.2.0/MANIFEST.json (excluding 6 PT-18 diagnostic frames)
+HISTORICAL_V020_STANDARD_VIEWS: Tuple[str, ...] = tuple(
+    name for name in EXPECTED_CAPTURE_PNGS if not name.startswith("PT-18-")
 )
 
 EXPECTED_PNG_DIMENSIONS: Dict[str, Tuple[int, int]] = {
@@ -256,10 +330,101 @@ def validate_script_schema(script_path: Path) -> Tuple[bool, Dict[str, object], 
     if not isinstance(data.get("evidence"), list) or not data["evidence"]:
         return False, {}, f"{script_path.name}: missing non-empty evidence list"
 
+    for idx, step in enumerate(data["steps"]):
+        if not isinstance(step, dict) or not isinstance(step.get("op"), str):
+            return False, {}, f"{script_path.name}: step {idx} missing string op"
+        if step["op"] not in KNOWN_PLAYTEST_OPS:
+            return False, {}, f"{script_path.name}: unknown op '{step['op']}' at step {idx}"
+
+    route_idx = data.get("routeIndex")
+    if route_idx is not None:
+        if not isinstance(route_idx, str) or ".." in Path(route_idx).parts:
+            return False, {}, f"{script_path.name}: invalid routeIndex '{route_idx}'"
+        rpath = (REPO_ROOT / route_idx).resolve()
+        if not rpath.is_relative_to(REPO_ROOT.resolve()) or not rpath.is_file():
+            return False, {}, f"{script_path.name}: missing or escaping routeIndex '{route_idx}'"
+        if rpath.stat().st_size > MAX_JSON_BYTES:
+            return False, {}, f"{script_path.name}: routeIndex exceeds 64 KiB"
+
     roi_errors = validate_pt18_roi_schema(data)
     if roi_errors:
         return False, {}, f"{script_path.name}: {'; '.join(roi_errors)}"
     return True, data, "ok"
+
+
+def _compute_script_timeout_sec(script_data: Dict[str, object]) -> int:
+    """Compute bounded job-specific timeout from script duration/frames instead of a fixed 300s cap."""
+    steps = script_data.get("steps", [])
+    est = 120.0
+    if isinstance(steps, list):
+        for st in steps:
+            if not isinstance(st, dict):
+                continue
+            dur = st.get("durationSec")
+            if isinstance(dur, (int, float)) and not isinstance(dur, bool):
+                est += float(dur) * 2.5
+            max_f = st.get("maxFrames")
+            if isinstance(max_f, int) and not isinstance(max_f, bool):
+                est += float(max_f) * 0.5
+            est += 2.0
+    return int(max(180.0, min(3600.0, est)))
+
+
+def filter_scripts_for_tier_host(
+    parsed_scripts: Sequence[Tuple[Path, Dict[str, object]]],
+    tier_host: Optional[str],
+) -> List[Tuple[Path, Dict[str, object]]]:
+    """Filter discovered scripts for --tier-host epic|low execution."""
+    if not tier_host or tier_host.lower() == "epic":
+        return list(parsed_scripts)
+    if tier_host.lower() == "low":
+        return [
+            (sp, data)
+            for sp, data in parsed_scripts
+            if str(data.get("id") or sp.stem) in LOW_HOST_SCRIPT_IDS
+        ]
+    raise ValueError(f"Unsupported --tier-host value: {tier_host!r}")
+
+
+def run_join_evidence_audit(
+    captures_dir: Path,
+    epic_report_path: Optional[Path] = None,
+    low_report_path: Optional[Path] = None,
+    comparator_dir: Optional[Path] = None,
+) -> Tuple[bool, List[str], Dict[str, object]]:
+    """Run offline --join-evidence dual-tier + coverage + comparator audit."""
+    from evidence.validators import join_dual_tier_evidence  # local package import
+
+    def _load_opt_json(p: Path) -> Optional[Dict[str, object]]:
+        if not p.is_file():
+            return None
+        try:
+            return json.loads(p.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            return None
+
+    epic_rep = _load_opt_json(epic_report_path or (captures_dir / "PT-15-epic-report.json"))
+    low_rep = _load_opt_json(low_report_path or (captures_dir / "PT-15-low-report.json"))
+    comp_root = comparator_dir or (captures_dir / "comparator_v016")
+    comp_manifest = _load_opt_json(comp_root / "comparator_manifest.json")
+
+    cov_ledger_in = _load_opt_json(captures_dir / "coverage_records.json") or {}
+    expected_keys = cov_ledger_in.get("expectedKeys", []) if isinstance(cov_ledger_in, dict) else []
+    records = cov_ledger_in.get("records", []) if isinstance(cov_ledger_in, dict) else []
+
+    ok, errs, ledger = join_dual_tier_evidence(
+        epic_rep,
+        low_rep,
+        expected_keys if isinstance(expected_keys, list) else [],
+        records if isinstance(records, list) else [],
+        comparator_manifest=comp_manifest,
+        comparator_dir=comp_root,
+        require_comparator_files=True,
+    )
+    captures_dir.mkdir(parents=True, exist_ok=True)
+    out_path = captures_dir / "coverage.json"
+    out_path.write_text(json.dumps(ledger, indent=2) + "\n", encoding="utf-8")
+    return ok, errs, ledger
 
 
 def audit_artifact_privacy(artifact_path: Path) -> List[str]:
@@ -1271,8 +1436,28 @@ def _fit_crop_preserve_aspect(rgb_img, crop_box: Tuple[int, int, int, int], max_
     return cropped
 
 
+def _read_widget_bounds_from_sidecar(png_path: Path) -> Dict[str, Tuple[int, int, int, int]]:
+    meta_path = _sidecar_path_for_png(png_path)
+    if not meta_path.is_file():
+        return {}
+    try:
+        meta = json.loads(meta_path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+        return {}
+    raw_bounds = meta.get("widgetBounds")
+    if not isinstance(raw_bounds, dict):
+        return {}
+    parsed: Dict[str, Tuple[int, int, int, int]] = {}
+    for key, val in raw_bounds.items():
+        if isinstance(val, list) and len(val) == 4 and all(isinstance(v, (int, float)) for v in val):
+            x0, y0, x1, y1 = (int(val[0]), int(val[1]), int(val[2]), int(val[3]))
+            if x1 > x0 + 2 and y1 > y0 + 2:
+                parsed[str(key)] = (x0, y0, x1, y1)
+    return parsed
+
+
 def _compose_pt13_sheets(captures_dir: Path) -> None:
-    """Assemble PT-13-states.png (5 un-squished interactive states x 6 controls) + PT-13-states.meta.json."""
+    """Assemble PT-13-states.png from measured Slate widget bounds and archive per-state originals."""
     try:
         from PIL import Image, ImageDraw  # type: ignore
     except ImportError:
@@ -1297,22 +1482,33 @@ def _compose_pt13_sheets(captures_dir: Path) -> None:
         for idx, state in enumerate(states):
             col_x = idx * col_w
             draw.text((col_x + 12, 12), f"STATE: {state.upper()}", fill=(235, 224, 198))
+            d_bounds = _read_widget_bounds_from_sidecar(disp_paths[idx])
+            c_bounds = _read_widget_bounds_from_sidecar(cam_paths[idx])
+            p_bounds = _read_widget_bounds_from_sidecar(pass_paths[idx]) if has_pass_slices else {}
             with Image.open(disp_paths[idx]) as im_d, Image.open(cam_paths[idx]) as im_c:
                 d_rgb = im_d.convert("RGB")
                 c_rgb = im_c.convert("RGB")
 
+                ptr_box = d_bounds.get("pointer", (928, 128, 1028, 208))
+                tab_box = d_bounds.get("tabButtons", (560, 344, 1360, 404))
+                disp_box = d_bounds.get("dropdownsCheckbox", (560, 412, 1360, 620))
+                cam_box = c_bounds.get("slidersCheckbox", (560, 412, 1360, 620))
+                act_box = d_bounds.get("actionButtons", (560, 740, 1360, 816))
+                ov_box = d_bounds.get("modalOverview", (530, 210, 1390, 870))
+
                 rows: List[Tuple[str, object, int, int]] = [
-                    ("POINTER", _fit_crop_preserve_aspect(d_rgb, (915, 125, 1025, 205), cell_w, 72), 40, 56),
-                    ("TAB BUTTONS", _fit_crop_preserve_aspect(d_rgb, (580, 330, 1020, 386), cell_w, 50), 138, 154),
-                    ("DROPDOWNS & CHECKBOX", _fit_crop_preserve_aspect(d_rgb, (920, 388, 1344, 548), cell_w, 136), 214, 230),
-                    ("SLIDERS & CHECKBOX", _fit_crop_preserve_aspect(c_rgb, (820, 388, 1344, 548), cell_w, 112), 376, 392),
+                    ("POINTER", _fit_crop_preserve_aspect(d_rgb, ptr_box, cell_w, 72), 40, 56),
+                    ("TAB BUTTONS", _fit_crop_preserve_aspect(d_rgb, tab_box, cell_w, 50), 138, 154),
+                    ("DROPDOWNS & CHECKBOX", _fit_crop_preserve_aspect(d_rgb, disp_box, cell_w, 136), 214, 230),
+                    ("SLIDERS & CHECKBOX", _fit_crop_preserve_aspect(c_rgb, cam_box, cell_w, 112), 376, 392),
                 ]
                 if has_pass_slices:
                     with Image.open(pass_paths[idx]) as im_p:
                         p_rgb = im_p.convert("RGB")
-                        rows.append(("PASS TIME PRESETS", _fit_crop_preserve_aspect(p_rgb, (665, 640, 1255, 748), cell_w, 72), 514, 530))
-                rows.append(("ACTION BUTTONS", _fit_crop_preserve_aspect(d_rgb, (990, 748, 1350, 824), cell_w, 76), 614, 630))
-                rows.append(("MODAL OVERVIEW", _fit_crop_preserve_aspect(d_rgb, (545, 235, 1375, 845), cell_w, 300), 720, 738))
+                        pass_box = p_bounds.get("passTimePresets", (640, 590, 1280, 740))
+                        rows.append(("PASS TIME PRESETS", _fit_crop_preserve_aspect(p_rgb, pass_box, cell_w, 72), 514, 530))
+                rows.append(("ACTION BUTTONS", _fit_crop_preserve_aspect(d_rgb, act_box, cell_w, 76), 614, 630))
+                rows.append(("MODAL OVERVIEW", _fit_crop_preserve_aspect(d_rgb, ov_box, cell_w, 300), 720, 738))
 
                 for label, crop_img, label_y, paste_y in rows:
                     draw.text((col_x + 12, label_y), label, fill=(196, 162, 103))
@@ -1322,11 +1518,17 @@ def _compose_pt13_sheets(captures_dir: Path) -> None:
         sheet_path = captures_dir / "PT-13-states.png"
         sheet.save(sheet_path)
 
-        # Emit PT-13-states.meta.json from constituent sidecars before cleanup
+        originals_dir = captures_dir / "PT-13-states-originals"
+        originals_dir.mkdir(parents=True, exist_ok=True)
+
+        # Archive individual per-state originals + sidecars and emit PT-13-states.meta.json
         constituents_meta: List[Dict[str, object]] = []
         base_meta: Optional[Dict[str, object]] = None
         for cpath in constituent_paths:
             cmeta_path = _sidecar_path_for_png(cpath)
+            shutil.copy2(cpath, originals_dir / cpath.name)
+            if cmeta_path.is_file():
+                shutil.copy2(cmeta_path, originals_dir / cmeta_path.name)
             if not cmeta_path.is_file():
                 continue
             try:
@@ -1337,10 +1539,12 @@ def _compose_pt13_sheets(captures_dir: Path) -> None:
                 base_meta = cmeta
             constituents_meta.append({
                 "filename": cpath.name,
+                "archivedPath": f"PT-13-states-originals/{cpath.name}",
                 "sha256": compute_sha256(cpath),
                 "width": cmeta.get("observedBackbufferWidth", 1920),
                 "height": cmeta.get("observedBackbufferHeight", 1080),
                 "graphicsQualityPreset": cmeta.get("graphicsQualityPreset", "Epic"),
+                "widgetBounds": cmeta.get("widgetBounds", {}),
             })
 
         if base_meta is not None and constituents_meta:
@@ -1361,6 +1565,7 @@ def _compose_pt13_sheets(captures_dir: Path) -> None:
                 "clock": base_meta.get("clock", {}),
                 "weather": base_meta.get("weather", {}),
                 "composed": True,
+                "originalsDir": "PT-13-states-originals",
                 "constituents": constituents_meta,
             }
             _sidecar_path_for_png(sheet_path).write_text(json.dumps(composed_meta, indent=2) + "\n", encoding="utf-8")
@@ -1371,25 +1576,125 @@ def _compose_pt13_sheets(captures_dir: Path) -> None:
                 target.unlink()
 
 
+def _encode_recorded_clips_for_script(
+    script_data: Dict[str, object],
+    captures_dir: Path,
+) -> Tuple[bool, List[str]]:
+    """Encode captured <stem>_frames/ PNG sequences into verified lossless FFV1/MKV clips."""
+    stems = _extract_record_clip_stems(script_data)
+    if not stems:
+        return True, []
+
+    from evidence.recorder import (  # local package import
+        EvidenceBlockedError,
+        encode_png_sequence_to_ffv1_mkv,
+        resolve_ffmpeg_bin,
+    )
+
+    ffmpeg_bin = resolve_ffmpeg_bin()
+    notes: List[str] = []
+    ok = True
+    for stem in stems:
+        frames_dir = captures_dir / f"{stem}_frames"
+        if not frames_dir.is_dir():
+            continue
+        clip_json_path = captures_dir / f"{stem}.clip.json"
+        clip_meta: Dict[str, object] = {}
+        if clip_json_path.is_file():
+            try:
+                loaded = json.loads(clip_json_path.read_text(encoding="utf-8"))
+                if isinstance(loaded, dict):
+                    clip_meta = loaded
+            except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+                clip_meta = {}
+        fps = int(clip_meta.get("fps", 60)) if isinstance(clip_meta.get("fps"), (int, float)) else 60
+        out_mkv = captures_dir / f"{stem}.mkv"
+        if ffmpeg_bin is None:
+            ok = False
+            notes.append(f"BLOCKED: ffmpeg/ffmpeg.exe not found for {stem}.mkv")
+            continue
+        manifest = None
+        last_exc: Optional[Exception] = None
+        for attempt in range(3):
+            try:
+                manifest = encode_png_sequence_to_ffv1_mkv(
+                    frames_dir=frames_dir,
+                    output_mkv=out_mkv,
+                    fps=fps,
+                    ffmpeg_bin=ffmpeg_bin,
+                    cleanup_raw_after_verify=False,
+                )
+                break
+            except (EvidenceBlockedError, ValueError) as exc:
+                last_exc = exc
+                if "UtilAcceptVsock" in str(exc) and attempt < 2:
+                    time.sleep(2.0)
+                    continue
+                break
+        if manifest is not None:
+            clip_meta["codec"] = manifest["codec"]
+            clip_meta["container"] = manifest["container"]
+            clip_meta["mkvFile"] = manifest["mkvFile"]
+            clip_meta["mkvSha256"] = manifest["mkvSha256"]
+            clip_meta["verifiedFrames"] = manifest["frameCount"]
+            clip_meta["frames"] = manifest["frames"]
+            clip_json_path.write_text(json.dumps(clip_meta, indent=2) + "\n", encoding="utf-8")
+            notes.append(f"MKV OK {out_mkv.name} ({manifest['frameCount']} frames, sha256={str(manifest['mkvSha256'])[:12]})")
+        else:
+            ok = False
+            notes.append(f"MKV FAIL {stem}: {last_exc}")
+    return ok, notes
+
+
 ISOLATED_SCRIPT_IDS = frozenset({"PT-01", "PT-02", "PT-11", "PT-12", "PT-13", "PT-15"})
 ISOLATED_STEP_OPS = frozenset(
     {"set_resolution", "set_graphics_preset", "set_display_settings", "corrupt_settings_ini", "reload_settings"}
 )
 
 
+def _extract_record_clip_stems(script_data: Dict[str, object]) -> List[str]:
+    stems: List[str] = []
+    for step in (script_data.get("steps", []) if isinstance(script_data.get("steps"), list) else []):
+        if not isinstance(step, dict) or step.get("op") != "record_begin":
+            continue
+        raw_stem = str(step.get("clipStem") or step.get("output") or step.get("target") or "").strip()
+        if not raw_stem:
+            continue
+        stem = Path(raw_stem).stem
+        if stem and stem not in stems:
+            stems.append(stem)
+    return stems
+
+
+def _collect_script_output_dirs(script_data: Dict[str, object]) -> List[str]:
+    return [f"{stem}_frames" for stem in _extract_record_clip_stems(script_data)]
+
+
 def _collect_script_outputs(script_data: Dict[str, object]) -> List[str]:
     evidence_items = script_data.get("evidence", []) if isinstance(script_data.get("evidence"), list) else []
     step_outputs: List[str] = []
     for step in (script_data.get("steps", []) if isinstance(script_data.get("steps"), list) else []):
-        if not isinstance(step, dict) or not step.get("output"):
+        if not isinstance(step, dict):
             continue
-        if step.get("op") in {"capture_screenshot", "capture_ui_offscreen", "ui_capture_offscreen"}:
+        op = step.get("op")
+        if op in {
+            "capture_screenshot",
+            "capture_ui_offscreen",
+            "ui_capture_offscreen",
+            "follow_route",
+            "record_end",
+            "probe_subject",
+            "sample_contact",
+            "audit_coverage",
+        } and step.get("output"):
             step_outputs.append(str(step["output"]))
-        elif step.get("op") == "capture_motion_pair":
+        elif op == "capture_motion_pair" and step.get("output"):
             base = Path(str(step["output"])).name
             if base.lower().endswith(".png"):
                 base = base[:-4]
             step_outputs.extend([f"{base}-t0.png", f"{base}-t1.png"])
+    for stem in _extract_record_clip_stems(script_data):
+        step_outputs.extend([f"{stem}.clip.json", f"{stem}.mkv"])
     if str(script_data.get("id", "")) == "PT-13":
         for state in ("idle", "hover", "pressed", "selected", "disabled"):
             step_outputs.append(f"_PT-13-st-pass-{state}.png")
@@ -1399,6 +1704,48 @@ def _collect_script_outputs(script_data: Dict[str, object]) -> List[str]:
         if item.lower().endswith(".png"):
             copy_candidates.append(str(Path(item).with_suffix(".meta.json")))
     return copy_candidates
+
+
+def _remove_stale_artifacts(
+    dirs: Sequence[Optional[Path]],
+    files: Sequence[str],
+    output_dirs: Sequence[str],
+) -> None:
+    """Delete stale file and directory outputs before launching a playtest run."""
+    active_dirs = [d for d in dirs if d is not None]
+    for item in files:
+        for d in active_dirs:
+            stale = d / item
+            if stale.is_file():
+                stale.unlink()
+    for dir_name in output_dirs:
+        for d in active_dirs:
+            stale_dir = d / dir_name
+            if stale_dir.is_dir():
+                shutil.rmtree(stale_dir)
+
+
+def _copy_packaged_script_artifacts(
+    packaged_captures_dir: Path,
+    captures_dir: Path,
+    copy_candidates: Sequence[str],
+    output_dirs: Sequence[str],
+) -> None:
+    """Copy file and directory outputs (including continuous _frames sequences) from packaged captures dir."""
+    captures_dir.mkdir(parents=True, exist_ok=True)
+    for item in copy_candidates:
+        src = packaged_captures_dir / item
+        if src.is_file():
+            dst = captures_dir / item
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(src, dst)
+    for dir_name in output_dirs:
+        src_dir = packaged_captures_dir / dir_name
+        if src_dir.is_dir():
+            dst_dir = captures_dir / dir_name
+            if dst_dir.exists():
+                shutil.rmtree(dst_dir)
+            shutil.copytree(src_dir, dst_dir)
 
 
 def partition_scripts_for_batching(
@@ -1424,7 +1771,7 @@ def partition_scripts_for_batching(
         steps = data.get("steps", []) if isinstance(data.get("steps"), list) else []
         mutates_env = any(isinstance(st, dict) and str(st.get("op", "")) in ISOLATED_STEP_OPS for st in steps)
         is_capture = str(data.get("kind", "")) == "Capture"
-        if sid in ISOLATED_SCRIPT_IDS or mutates_env:
+        if sid in ISOLATED_SCRIPT_IDS or sid in FIXED_60HZ_CLIP_SCRIPT_IDS or mutates_env:
             isolated.append((sp, data))
         elif is_capture and res_tuple in {(2560, 1440), (1920, 1080)}:
             capture_batch.append((sp, data))
@@ -1452,12 +1799,8 @@ def run_single_playtest(
     script_arg = _to_exe_script_arg(exe_path, script_path)
     packaged_captures_dir = _resolve_packaged_captures_dir(exe_path)
     copy_candidates = _collect_script_outputs(script_data)
-    for item in copy_candidates:
-        for d in (captures_dir, packaged_captures_dir):
-            if d is not None:
-                stale = d / item
-                if stale.is_file():
-                    stale.unlink()
+    output_dirs = _collect_script_output_dirs(script_data)
+    _remove_stale_artifacts((captures_dir, packaged_captures_dir), copy_candidates, output_dirs)
 
     cmd = [
         str(exe_path),
@@ -1470,7 +1813,9 @@ def run_single_playtest(
         "-nosound",
         "-unattended",
     ]
-    if str(script_data.get("kind", "")) == "Capture":
+    if script_id in FIXED_60HZ_CLIP_SCRIPT_IDS:
+        cmd.extend(["-usefixedtimestep", "-fps=60", "-Deterministic"])
+    elif str(script_data.get("kind", "")) == "Capture":
         cmd.extend(["-usefixedtimestep", "-fps=30", "-Deterministic"])
     run_cwd = exe_path.parent if str(exe_path).lower().endswith(".exe") else REPO_ROOT
     proc = subprocess.run(
@@ -1479,19 +1824,18 @@ def run_single_playtest(
         stdin=subprocess.DEVNULL,
         capture_output=True,
         text=True,
-        timeout=300,
+        timeout=_compute_script_timeout_sec(script_data),
     )
     if proc.returncode != 0:
         return False, f"Process exited with code {proc.returncode}"
 
     if packaged_captures_dir is not None and packaged_captures_dir.resolve() != captures_dir.resolve():
-        for item in copy_candidates:
-            src = packaged_captures_dir / item
-            if src.is_file():
-                shutil.copy2(src, captures_dir / item)
+        _copy_packaged_script_artifacts(packaged_captures_dir, captures_dir, copy_candidates, output_dirs)
 
     if script_id == "PT-13":
         _compose_pt13_sheets(captures_dir)
+
+    mkv_ok, mkv_notes = _encode_recorded_clips_for_script(script_data, captures_dir)
 
     ok, notes = verify_evidence(
         script_data,
@@ -1501,7 +1845,8 @@ def run_single_playtest(
         strict_baseline=strict_baseline,
         manifest_entries=manifest_entries,
     )
-    return ok, "; ".join(notes) if notes else "PASS"
+    all_notes = [*mkv_notes, *notes]
+    return (ok and mkv_ok), "; ".join(all_notes) if all_notes else "PASS"
 
 
 def run_playtest_batch(
@@ -1518,14 +1863,13 @@ def run_playtest_batch(
     """Run multiple compatible 1080p scripts in one UE5 process with automatic per-script fallback."""
     packaged_captures_dir = _resolve_packaged_captures_dir(exe_path)
     all_outputs: List[str] = []
+    all_output_dirs: List[str] = []
     for _, data in batch_items:
         all_outputs.extend(_collect_script_outputs(data))
-    for item in dict.fromkeys(all_outputs):
-        for d in (captures_dir, packaged_captures_dir):
-            if d is not None:
-                stale = d / item
-                if stale.is_file():
-                    stale.unlink()
+        all_output_dirs.extend(_collect_script_output_dirs(data))
+    dedup_outputs = list(dict.fromkeys(all_outputs))
+    dedup_output_dirs = list(dict.fromkeys(all_output_dirs))
+    _remove_stale_artifacts((captures_dir, packaged_captures_dir), dedup_outputs, dedup_output_dirs)
 
     manifest_dir = REPO_ROOT / "Saved" / "Playtest"
     manifest_dir.mkdir(parents=True, exist_ok=True)
@@ -1564,10 +1908,7 @@ def run_playtest_batch(
     )
 
     if proc.returncode == 0 and packaged_captures_dir is not None and packaged_captures_dir.resolve() != captures_dir.resolve():
-        for item in dict.fromkeys(all_outputs):
-            src = packaged_captures_dir / item
-            if src.is_file():
-                shutil.copy2(src, captures_dir / item)
+        _copy_packaged_script_artifacts(packaged_captures_dir, captures_dir, dedup_outputs, dedup_output_dirs)
 
     results: Dict[str, Tuple[bool, str]] = {}
     for sp, data in batch_items:
@@ -1598,14 +1939,28 @@ def run_playtest_batch(
 
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
-    parser = argparse.ArgumentParser(description="Run The Winds of Murim v0.2.0 PT-01..PT-20 playtests.")
+    parser = argparse.ArgumentParser(description="Run The Winds of Murim v0.2.1 PT-01..PT-29 playtests.")
     parser.add_argument("--filter", default=None, help="Regex filter for playtest IDs (e.g. 'PT-03|PT-08')")
     parser.add_argument("--exe", default=None, help="Path to packaged Win64 Test/Development executable")
     parser.add_argument("--scripts-dir", type=Path, default=DEFAULT_SCRIPTS_DIR)
     parser.add_argument("--captures-dir", type=Path, default=DEFAULT_CAPTURES_DIR)
     parser.add_argument("--baselines-dir", type=Path, default=DEFAULT_BASELINES_DIR)
-    parser.add_argument("--spec", type=Path, default=None, help="Optional technical spec path (e.g. docs/specs/v0.2.0-technical-spec.md)")
+    parser.add_argument("--spec", type=Path, default=None, help="Optional technical spec path (e.g. docs/specs/v0.2.1-technical-spec.md)")
     parser.add_argument("--validate-only", action="store_true", help="Validate PT-* JSON scripts without running UE5")
+    parser.add_argument(
+        "--tier-host",
+        choices=("epic", "low"),
+        default=None,
+        help="Target reference host role: 'epic' (full suite + Epic PT-15) or 'low' (Low PT-15 + Low parity).",
+    )
+    parser.add_argument(
+        "--join-evidence",
+        action="store_true",
+        help="Run offline obligatory combined audit joining Epic host, Low host, comparator, and coverage ledger.",
+    )
+    parser.add_argument("--epic-report", type=Path, default=None, help="Optional path to Epic PT-15 report JSON for --join-evidence.")
+    parser.add_argument("--low-report", type=Path, default=None, help="Optional path to Low PT-15 report JSON for --join-evidence.")
+    parser.add_argument("--comparator-dir", type=Path, default=None, help="Optional path to v0.1.6 Home Valley comparator bundle.")
     parser.add_argument(
         "--capture-only",
         "--candidate",
@@ -1623,7 +1978,54 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         action="store_true",
         help="Disable multi-script batching (-PlaytestBatch) and launch one UE5 process per PT script.",
     )
+    parser.add_argument(
+        "--framing-audit",
+        action="store_true",
+        help="Enumerate all camera keys and route segments, reject empty or blocked lenses, and report calibrated subject IDs.",
+    )
     args = parser.parse_args(argv)
+
+    if args.framing_audit:
+        from evidence.validators import run_framing_audit  # local package import
+
+        ok_frame, frame_errs, report = run_framing_audit(
+            scripts_dir=args.scripts_dir,
+            routes_dir=DEFAULT_ROUTES_DIR,
+            data_dir=REPO_ROOT / "Content" / "Data",
+            captures_dir=args.captures_dir,
+            spec_path=args.spec,
+            script_filter=args.filter,
+        )
+        args.captures_dir.mkdir(parents=True, exist_ok=True)
+        out_path = args.captures_dir / "framing-audit-report.json"
+        out_path.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+        if ok_frame:
+            subjects = report.get("calibratedSubjectIds", [])
+            sample_preview = ", ".join(subjects[:10]) if isinstance(subjects, list) else ""
+            print(
+                f"PASS: --framing-audit enumerated {report['cameraKeyCount']} camera keys, "
+                f"traversed {report['routeSegmentCount']} route segments, "
+                f"calibrated {report['calibratedSubjectCount']} subject IDs "
+                f"(sample: {sample_preview})."
+            )
+            return 0
+        for err in frame_errs:
+            print(f"[FAIL] {err}", file=sys.stderr)
+        return 1
+
+    if args.join_evidence:
+        ok_join, join_errs, _ = run_join_evidence_audit(
+            args.captures_dir,
+            epic_report_path=args.epic_report,
+            low_report_path=args.low_report,
+            comparator_dir=args.comparator_dir,
+        )
+        if ok_join:
+            print("PASS: --join-evidence dual-tier, coverage, and comparator audit succeeded.")
+            return 0
+        for err in join_errs:
+            print(f"[FAIL] {err}", file=sys.stderr)
+        return 1
 
     try:
         scripts = discover_scripts(args.scripts_dir, args.filter)
@@ -1641,6 +2043,11 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             print(f"FAIL {sp.name}: {msg}", file=sys.stderr)
             return 1
         parsed_scripts.append((sp, data))
+
+    parsed_scripts = filter_scripts_for_tier_host(parsed_scripts, args.tier_host)
+    if not parsed_scripts:
+        print(f"ERROR: No playtest scripts matched --tier-host={args.tier_host}", file=sys.stderr)
+        return 2
 
     if args.validate_only:
         print(f"PASS: Validated {len(parsed_scripts)} playtest script(s).")
@@ -1748,8 +2155,14 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         if not ok:
             failures += 1
 
-    if args.filter is None:
-        missing_pngs = [name for name in EXPECTED_CAPTURE_PNGS if not (args.captures_dir / name).is_file()]
+    if args.filter is None and args.tier_host != "low":
+        expected_pngs = sorted({
+            str(item)
+            for _, data in parsed_scripts
+            for item in (data.get("evidence") or [])
+            if isinstance(item, str) and item.lower().endswith(".png")
+        })
+        missing_pngs = [name for name in expected_pngs if not (args.captures_dir / name).is_file()]
         if missing_pngs:
             print(f"[FAIL] Missing expected capture PNG(s): {', '.join(missing_pngs)}", file=sys.stderr)
             failures += 1
@@ -1758,7 +2171,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                 disp_dir = args.captures_dir.relative_to(REPO_ROOT).as_posix()
             except ValueError:
                 disp_dir = args.captures_dir.name
-            print(f"[SUMMARY] Generated all {len(EXPECTED_CAPTURE_PNGS)}/{len(EXPECTED_CAPTURE_PNGS)} expected capture PNGs in {disp_dir}.")
+            print(f"[SUMMARY] Generated all {len(expected_pngs)}/{len(expected_pngs)} expected capture PNGs in {disp_dir}.")
 
     return 0 if failures == 0 else 1
 

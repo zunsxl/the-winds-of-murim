@@ -11,10 +11,11 @@ class UCameraComponent;
 class USphereComponent;
 
 /**
- * Runtime bounded 6-DOF ghost inspection camera driven by FMurimGhostCameraModel (v0.2.0 DEC-097, F-03).
- * Uses 28 cm sphere sweep-and-slide collision against world geometry & closed doors (EC-4),
- * two-step wall-occluded ECC_MurimInteractable trace for working doors (AC-007),
- * and deterministic Title drift mode (AC-001).
+ * Runtime bounded 6-DOF ghost inspection camera driven by FMurimGhostCameraModel (v0.2.1 §2.3, F-03).
+ * Uses 28 cm sphere sweep-and-slide collision (<= 900 cm chunks, <= 3 slides, post-resolve penetration
+ * and bounds recheck), baked air-link Home return routing with line-of-sight pruning and arclength
+ * interpolation, two-step wall-occluded ECC_MurimInteractable trace for working doors, and
+ * deterministic Title drift mode.
  */
 UCLASS()
 class MURIMGAME_API AMurimGhostCamera : public AActor
@@ -45,15 +46,29 @@ public:
 	const FMurimGhostCameraPose& GetPose() const { return bTitleDriftMode ? TitleDriftPose : CameraModel.GetPose(); }
 	const FMurimDoorTargetInfo& GetDoorTargetInfo() const { return ActiveDoorTarget; }
 	AMurimDoorActor* GetTargetDoorActor() const { return ActiveDoorActor.Get(); }
+	const TArray<FVector>& GetPlannedHomePathCm() const { return HomePathPointsCm; }
 
 #if !UE_BUILD_SHIPPING
 	void SetCameraPoseForPlaytest(double XCm, double YCm, double ZCm, double YawDeg, double PitchDeg);
+	void SetAirLinksForTest(const TArray<FMurimAirLinkSpec>& InLinks);
+	bool StepPlaytestRouteTowards(const FVector& TargetPosCm, double SpeedCmPerSec, double DeltaSeconds,
+	                              bool& OutHadBlockingHit);
 #endif
 
 private:
 	void ApplyTitleDriftPose();
 	void StepTitleDrift(float DeltaSeconds);
+	void LoadBakedAirLinks();
+	bool IsSegmentClear(const FVector& StartCm, const FVector& EndCm) const;
+	bool IsPointValidAndUnblocked(const FVector& PointCm) const;
+	FVector ClampPointToBounds(const FVector& PointCm) const;
+	void ResolveSweepChunk(const FVector& StartPosCm, const FVector& DesiredPosCm, FVector& OutResolvedCm) const;
 	void ResolveSweepAndSlide(const FVector& StartPosCm, const FVector& DesiredPosCm, FVector& OutResolvedCm) const;
+	void PlanHomeRoute(const FVector& StartPosCm, const FVector& HomePosCm);
+	bool BuildAirLinkChain(const FVector& StartPosCm, const FVector& HomePosCm, TArray<FVector>& OutChain) const;
+	void PrunePathByLineOfSight(const TArray<FVector>& InChain, TArray<FVector>& OutPruned) const;
+	FVector SampleHomePathAtArcLength(double ArcDistCm) const;
+	void StepHomeRoute(float DeltaSeconds, const FMurimGhostCameraInput& Input);
 	void RefreshDoorInteractTarget();
 
 	UPROPERTY(VisibleAnywhere, Category = "Murim|Camera")
@@ -69,6 +84,17 @@ private:
 	FMurimDoorTargetInfo ActiveDoorTarget;
 	TWeakObjectPtr<AMurimDoorActor> ActiveDoorActor;
 
+	TArray<FMurimAirLinkSpec> BakedAirLinks;
+	TArray<FVector> HomePathPointsCm;
+	TArray<double> HomePathCumDistCm;
+	double HomeTotalLengthCm = 0.0;
+	double HomeElapsedSec = 0.0;
+	double HomeLastArcDistCm = 0.0;
+	double HomeStartYawDeg = 0.0;
+	double HomeStartPitchDeg = 0.0;
+	bool bHomeRouteActive = false;
+
+	FVector LastSafePosCm = FVector(-17200.0, -1800.0, 390.0);
 	bool bTitleDriftMode = true;
 	double TitleElapsedSec = 0.0;
 };

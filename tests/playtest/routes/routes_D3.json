@@ -1,0 +1,399 @@
+{
+  "schemaVersion": 1,
+  "dataRevision": 20260402,
+  "seed": 108021,
+  "district": 3,
+  "standingBuildingIds": [
+    "BLD_D3_001",
+    "BLD_D3_002",
+    "BLD_D3_003",
+    "BLD_D3_004",
+    "BLD_D3_005",
+    "BLD_D3_006",
+    "BLD_D3_007",
+    "BLD_D3_008",
+    "BLD_D3_009",
+    "BLD_D3_010",
+    "BLD_D3_011",
+    "BLD_D3_012",
+    "BLD_D3_013",
+    "BLD_D3_014",
+    "BLD_D3_015",
+    "BLD_D3_016",
+    "BLD_D3_017",
+    "BLD_D3_018",
+    "BLD_D3_019",
+    "BLD_D3_020",
+    "BLD_D3_021",
+    "BLD_D3_022",
+    "BLD_D3_023",
+    "BLD_D3_024",
+    "BLD_D3_025",
+    "BLD_D3_026",
+    "LM_CustomsHouse",
+    "LM_PortGuildhall"
+  ],
+  "doorIds": [
+    "BLD_D3_001_Door_01",
+    "BLD_D3_002_Door_01",
+    "BLD_D3_003_Door_01",
+    "BLD_D3_004_Door_01",
+    "BLD_D3_005_Door_01",
+    "BLD_D3_006_Door_01",
+    "BLD_D3_007_Door_01",
+    "BLD_D3_008_Door_01",
+    "BLD_D3_009_Door_01",
+    "BLD_D3_010_Door_01",
+    "BLD_D3_011_Door_01",
+    "BLD_D3_012_Door_01",
+    "BLD_D3_013_Door_01",
+    "BLD_D3_014_Door_01",
+    "BLD_D3_015_Door_01",
+    "BLD_D3_016_Door_01",
+    "BLD_D3_017_Door_01",
+    "BLD_D3_018_Door_01",
+    "BLD_D3_019_Door_01",
+    "BLD_D3_020_Door_01",
+    "BLD_D3_021_Door_01",
+    "BLD_D3_022_Door_01",
+    "BLD_D3_023_Door_01",
+    "BLD_D3_024_Door_01",
+    "BLD_D3_025_Door_01",
+    "BLD_D3_026_Door_01",
+    "LM_CustomsHouse_Door_01",
+    "LM_CustomsHouse_Door_02",
+    "LM_PortGuildhall_Door_01",
+    "LM_PortGuildhall_Door_02"
+  ],
+  "sceneIds": [
+    "SCN_D3_01",
+    "SCN_D3_02",
+    "SCN_D3_03",
+    "SCN_D3_04",
+    "SCN_D3_05",
+    "SCN_D3_06",
+    "SCN_D3_07",
+    "SCN_D3_08"
+  ],
+  "berthIds": [],
+  "routes": [
+    {
+      "routeId": "D3_Route_A",
+      "minDurationSec": 45.0,
+      "minLengthM": 100.0,
+      "waypointsCm": [
+        [
+          -6310,
+          -26359,
+          647
+        ],
+        [
+          -4130,
+          -26359,
+          677
+        ],
+        [
+          -1950,
+          -26359,
+          712
+        ],
+        [
+          230,
+          -26359,
+          747
+        ],
+        [
+          2410,
+          -26359,
+          781
+        ],
+        [
+          4590,
+          -26359,
+          811
+        ],
+        [
+          6770,
+          -26359,
+          842
+        ],
+        [
+          8950,
+          -26359,
+          873
+        ],
+        [
+          11130,
+          -26359,
+          903
+        ],
+        [
+          13310,
+          -26359,
+          934
+        ],
+        [
+          -6310,
+          -24276,
+          647
+        ],
+        [
+          -4130,
+          -24276,
+          677
+        ]
+      ]
+    },
+    {
+      "routeId": "D3_Route_B",
+      "minDurationSec": 45.0,
+      "minLengthM": 100.0,
+      "waypointsCm": [
+        [
+          2410,
+          -24276,
+          781
+        ],
+        [
+          4590,
+          -24276,
+          811
+        ],
+        [
+          6770,
+          -24276,
+          842
+        ],
+        [
+          8950,
+          -24276,
+          873
+        ],
+        [
+          11130,
+          -24276,
+          903
+        ],
+        [
+          13310,
+          -24276,
+          934
+        ],
+        [
+          -6310,
+          -22193,
+          647
+        ],
+        [
+          -4130,
+          -22193,
+          677
+        ],
+        [
+          -1950,
+          -22193,
+          712
+        ],
+        [
+          4590,
+          -22193,
+          811
+        ],
+        [
+          6770,
+          -22193,
+          842
+        ],
+        [
+          8950,
+          -22193,
+          873
+        ]
+      ]
+    }
+  ],
+  "streetViewpoints": [
+    {
+      "key": "PT-21-D3-routeA-01",
+      "subjectId": "BLD_D3_001",
+      "posCm": [
+        -6310,
+        -26359,
+        647
+      ],
+      "yawDeg": 0
+    },
+    {
+      "key": "PT-21-D3-routeA-02",
+      "subjectId": "BLD_D3_002",
+      "posCm": [
+        -4130,
+        -26359,
+        677
+      ],
+      "yawDeg": 90
+    },
+    {
+      "key": "PT-21-D3-routeA-03",
+      "subjectId": "BLD_D3_003",
+      "posCm": [
+        -1950,
+        -26359,
+        712
+      ],
+      "yawDeg": 180
+    },
+    {
+      "key": "PT-21-D3-routeA-04",
+      "subjectId": "BLD_D3_004",
+      "posCm": [
+        230,
+        -26359,
+        747
+      ],
+      "yawDeg": -90
+    },
+    {
+      "key": "PT-21-D3-routeA-05",
+      "subjectId": "BLD_D3_005",
+      "posCm": [
+        2410,
+        -26359,
+        781
+      ],
+      "yawDeg": 0
+    },
+    {
+      "key": "PT-21-D3-routeA-06",
+      "subjectId": "BLD_D3_006",
+      "posCm": [
+        4590,
+        -26359,
+        811
+      ],
+      "yawDeg": 90
+    },
+    {
+      "key": "PT-21-D3-routeB-01",
+      "subjectId": "BLD_D3_015",
+      "posCm": [
+        2410,
+        -24276,
+        781
+      ],
+      "yawDeg": 90
+    },
+    {
+      "key": "PT-21-D3-routeB-02",
+      "subjectId": "BLD_D3_016",
+      "posCm": [
+        4590,
+        -24276,
+        811
+      ],
+      "yawDeg": 180
+    },
+    {
+      "key": "PT-21-D3-routeB-03",
+      "subjectId": "BLD_D3_017",
+      "posCm": [
+        6770,
+        -24276,
+        842
+      ],
+      "yawDeg": -90
+    },
+    {
+      "key": "PT-21-D3-routeB-04",
+      "subjectId": "BLD_D3_018",
+      "posCm": [
+        8950,
+        -24276,
+        873
+      ],
+      "yawDeg": 0
+    },
+    {
+      "key": "PT-21-D3-routeB-05",
+      "subjectId": "BLD_D3_019",
+      "posCm": [
+        11130,
+        -24276,
+        903
+      ],
+      "yawDeg": 90
+    },
+    {
+      "key": "PT-21-D3-routeB-06",
+      "subjectId": "BLD_D3_020",
+      "posCm": [
+        13310,
+        -24276,
+        934
+      ],
+      "yawDeg": 180
+    }
+  ],
+  "holdoutViewpoints": [
+    {
+      "key": "PT-21-D3-holdout-01",
+      "subjectId": "BLD_D3_026",
+      "posCm": [
+        8950,
+        -22193,
+        873
+      ],
+      "yawDeg": 90
+    },
+    {
+      "key": "PT-21-D3-holdout-02",
+      "subjectId": "BLD_D3_015",
+      "posCm": [
+        2410,
+        -24276,
+        781
+      ],
+      "yawDeg": 90
+    },
+    {
+      "key": "PT-21-D3-holdout-03",
+      "subjectId": "BLD_D3_018",
+      "posCm": [
+        8950,
+        -24276,
+        873
+      ],
+      "yawDeg": 0
+    },
+    {
+      "key": "PT-21-D3-holdout-04",
+      "subjectId": "BLD_D3_012",
+      "posCm": [
+        -4130,
+        -24276,
+        677
+      ],
+      "yawDeg": 180
+    },
+    {
+      "key": "PT-21-D3-holdout-05",
+      "subjectId": "BLD_D3_016",
+      "posCm": [
+        4590,
+        -24276,
+        811
+      ],
+      "yawDeg": 180
+    },
+    {
+      "key": "PT-21-D3-holdout-06",
+      "subjectId": "BLD_D3_008",
+      "posCm": [
+        8950,
+        -26359,
+        873
+      ],
+      "yawDeg": -90
+    }
+  ]
+}

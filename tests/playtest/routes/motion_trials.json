@@ -1,0 +1,44 @@
+{
+  "schemaVersion": 1,
+  "dataRevision": 20260402,
+  "activeSec": 4.0,
+  "pausedSec": 2.0,
+  "resumedSec": 4.0,
+  "motionSources": [
+    "M01",
+    "M02",
+    "M03",
+    "M04",
+    "M05",
+    "M06",
+    "M07",
+    "M08",
+    "M09",
+    "M10",
+    "M11",
+    "M12",
+    "M13",
+    "M14"
+  ],
+  "pauseTriggers": [
+    "T",
+    "Esc",
+    "Settings",
+    "FocusLoss"
+  ],
+  "trialCount": 56,
+  "weatherResponses": [
+    "W01",
+    "W02",
+    "W03",
+    "W04",
+    "W05",
+    "W06",
+    "W07",
+    "W08",
+    "W09",
+    "W10",
+    "W11",
+    "W12"
+  ]
+}

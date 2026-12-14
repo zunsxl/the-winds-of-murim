@@ -7,6 +7,7 @@
 #include "World/MurimDoorRegistrySubsystem.h"
 #include "Camera/MurimPlayerController.h"
 #include "Camera/PlayerCameraManager.h"
+#include "Components/Border.h"
 #include "Components/SceneCaptureComponent2D.h"
 #include "Components/ScrollBox.h"
 #include "Core/MurimConfigFileLoader.h"
@@ -27,6 +28,7 @@
 #include "HAL/FileManager.h"
 #include "HAL/PlatformTime.h"
 #include "ImageUtils.h"
+#include "Kismet/KismetRenderingLibrary.h"
 #include "Materials/MaterialInterface.h"
 #include "Misc/CommandLine.h"
 #include "Misc/CoreDelegates.h"
@@ -54,6 +56,7 @@
 #include "UI/MurimHudBarWidget.h"
 #include "UI/MurimPassTimeModalWidget.h"
 #include "UI/MurimPauseMenuWidget.h"
+#include "UI/MurimReticlePromptWidget.h"
 #include "UI/MurimSettingsModalWidget.h"
 #include "UI/MurimTitleScreenWidget.h"
 #include "UI/MurimUISubsystem.h"
@@ -128,6 +131,8 @@ struct FPlaytestExtraState
 	int32 SavedDay = 1;
 	int32 SavedTickInDay = 14400;
 	bool bExplicitCursorOverride = false;
+	bool bHasExplicitCursorPos = false;
+	FVector2D ExplicitCursorPosPx = FVector2D(945.0, 140.0);
 	bool bInControlStatePreview = false;
 	bool bEnforcedInitialEpicPreset = false;
 
@@ -166,18 +171,196 @@ void EnforceEpicCapturePreset(FPlaytestExtraState& Extra, bool bIsSignOffCapture
 	}
 }
 
-FVector2D ComputeModalCursorPreviewPosition(EMurimGameSessionState State, int32 TargetW, int32 TargetH)
+bool TryParseControlStateSuffix(const FString& Suffix, EMurimControlState& OutState)
+{
+	if (Suffix.Equals(TEXT("idle"), ESearchCase::IgnoreCase)) { OutState = EMurimControlState::Idle; return true; }
+	if (Suffix.Equals(TEXT("hover"), ESearchCase::IgnoreCase)) { OutState = EMurimControlState::Hover; return true; }
+	if (Suffix.Equals(TEXT("pressed"), ESearchCase::IgnoreCase)) { OutState = EMurimControlState::Pressed; return true; }
+	if (Suffix.Equals(TEXT("selected"), ESearchCase::IgnoreCase)) { OutState = EMurimControlState::Selected; return true; }
+	if (Suffix.Equals(TEXT("disabled"), ESearchCase::IgnoreCase)) { OutState = EMurimControlState::Disabled; return true; }
+	return false;
+}
+
+bool TryMeasureWidgetRectInRoot(
+    const UUserWidget* RootWidget, const UWidget* TargetWidget, int32 TargetW, int32 TargetH, FIntRect& OutRect)
+{
+	if (!RootWidget || !TargetWidget || TargetW <= 0 || TargetH <= 0)
+	{
+		return false;
+	}
+	const FGeometry RootGeo = RootWidget->GetCachedGeometry();
+	const FGeometry ChildGeo = TargetWidget->GetCachedGeometry();
+	const FVector2D RootSize = RootGeo.GetAbsoluteSize();
+	const FVector2D ChildSize = ChildGeo.GetAbsoluteSize();
+	if (RootSize.X <= 1.0f || RootSize.Y <= 1.0f || ChildSize.X <= 1.0f || ChildSize.Y <= 1.0f)
+	{
+		return false;
+	}
+	const FVector2D RootPos = RootGeo.GetAbsolutePosition();
+	const FVector2D ChildPos = ChildGeo.GetAbsolutePosition();
+	const double ScaleX = static_cast<double>(TargetW) / static_cast<double>(RootSize.X);
+	const double ScaleY = static_cast<double>(TargetH) / static_cast<double>(RootSize.Y);
+	const int32 X0 = FMath::Clamp(FMath::FloorToInt((ChildPos.X - RootPos.X) * ScaleX), 0, TargetW - 1);
+	const int32 Y0 = FMath::Clamp(FMath::FloorToInt((ChildPos.Y - RootPos.Y) * ScaleY), 0, TargetH - 1);
+	const int32 X1 = FMath::Clamp(FMath::CeilToInt((ChildPos.X - RootPos.X + ChildSize.X) * ScaleX), X0 + 1, TargetW);
+	const int32 Y1 = FMath::Clamp(FMath::CeilToInt((ChildPos.Y - RootPos.Y + ChildSize.Y) * ScaleY), Y0 + 1, TargetH);
+	OutRect = FIntRect(X0, Y0, X1, Y1);
+	return true;
+}
+
+bool TryMeasureUnionRect(
+    const UUserWidget* RootWidget, const TArray<const UWidget*>& Widgets, int32 TargetW, int32 TargetH, int32 PadPx,
+    FIntRect& OutRect)
+{
+	bool bAny = false;
+	FIntRect Acc(TargetW, TargetH, 0, 0);
+	for (const UWidget* W : Widgets)
+	{
+		FIntRect R;
+		if (TryMeasureWidgetRectInRoot(RootWidget, W, TargetW, TargetH, R))
+		{
+			Acc.Min.X = FMath::Min(Acc.Min.X, R.Min.X);
+			Acc.Min.Y = FMath::Min(Acc.Min.Y, R.Min.Y);
+			Acc.Max.X = FMath::Max(Acc.Max.X, R.Max.X);
+			Acc.Max.Y = FMath::Max(Acc.Max.Y, R.Max.Y);
+			bAny = true;
+		}
+	}
+	if (!bAny)
+	{
+		return false;
+	}
+	OutRect = FIntRect(
+	    FMath::Clamp(Acc.Min.X - PadPx, 0, TargetW - 1),
+	    FMath::Clamp(Acc.Min.Y - PadPx, 0, TargetH - 1),
+	    FMath::Clamp(Acc.Max.X + PadPx, 1, TargetW),
+	    FMath::Clamp(Acc.Max.Y + PadPx, 1, TargetH));
+	return OutRect.Width() > 2 && OutRect.Height() > 2;
+}
+
+TArray<TSharedPtr<FJsonValue>> MakeRectJsonArray(const FIntRect& R)
+{
+	TArray<TSharedPtr<FJsonValue>> Arr;
+	Arr.Add(MakeShared<FJsonValueNumber>(R.Min.X));
+	Arr.Add(MakeShared<FJsonValueNumber>(R.Min.Y));
+	Arr.Add(MakeShared<FJsonValueNumber>(R.Max.X));
+	Arr.Add(MakeShared<FJsonValueNumber>(R.Max.Y));
+	return Arr;
+}
+
+TSharedPtr<FJsonObject> BuildPt13WidgetBoundsObject(
+    const UWorld* World, const FPlaytestExtraState& Extra, const FString& CleanName, int32 TargetW, int32 TargetH)
+{
+	const UMurimUISubsystem* UI = World ? World->GetSubsystem<UMurimUISubsystem>() : nullptr;
+	if (!UI)
+	{
+		return nullptr;
+	}
+	TSharedRef<FJsonObject> Bounds = MakeShared<FJsonObject>();
+	if (Extra.bExplicitCursorOverride && Extra.bHasExplicitCursorPos)
+	{
+		const int32 CX = FMath::RoundToInt(Extra.ExplicitCursorPosPx.X);
+		const int32 CY = FMath::RoundToInt(Extra.ExplicitCursorPosPx.Y);
+		const FIntRect PtrRect(
+		    FMath::Clamp(CX - 16, 0, TargetW - 1), FMath::Clamp(CY - 12, 0, TargetH - 1),
+		    FMath::Clamp(CX + 84, 1, TargetW), FMath::Clamp(CY + 68, 1, TargetH));
+		Bounds->SetArrayField(TEXT("pointer"), MakeRectJsonArray(PtrRect));
+	}
+	if (CleanName.StartsWith(TEXT("_PT-13-st-pass-")))
+	{
+		if (const UMurimPassTimeModalWidget* Pass = UI->GetPassTimeModalWidget())
+		{
+			FIntRect R;
+			const TArray<const UWidget*> PresetWidgets = {
+			    Pass->GetPresetButtonRefs(EMurimPassTimePreset::NextDawn).OuterFrame,
+			    Pass->GetPresetButtonRefs(EMurimPassTimePreset::NextDay).OuterFrame,
+			    Pass->GetPresetButtonRefs(EMurimPassTimePreset::NextDusk).OuterFrame,
+			    Pass->GetPresetButtonRefs(EMurimPassTimePreset::NextNight).OuterFrame,
+			    Pass->GetPresetButtonRefs(EMurimPassTimePreset::PlusOneDay).OuterFrame,
+			    Pass->GetPresetButtonRefs(EMurimPassTimePreset::NextSeason).OuterFrame,
+			};
+			if (TryMeasureUnionRect(Pass, PresetWidgets, TargetW, TargetH, 8, R))
+			{
+				Bounds->SetArrayField(TEXT("passTimePresets"), MakeRectJsonArray(R));
+			}
+			const TArray<const UWidget*> ActionWidgets = {
+			    Pass->GetCancelButtonRefs().OuterFrame, Pass->GetConfirmButtonRefs().OuterFrame};
+			if (TryMeasureUnionRect(Pass, ActionWidgets, TargetW, TargetH, 8, R))
+			{
+				Bounds->SetArrayField(TEXT("actionButtons"), MakeRectJsonArray(R));
+			}
+			if (TryMeasureWidgetRectInRoot(Pass, Pass->GetModalFrameBorder(), TargetW, TargetH, R))
+			{
+				Bounds->SetArrayField(TEXT("modalOverview"), MakeRectJsonArray(R));
+			}
+		}
+		return Bounds;
+	}
+	if (const UMurimSettingsModalWidget* Settings = UI->GetSettingsModalWidget())
+	{
+		FIntRect R;
+		const TArray<const UWidget*> TabWidgets = {
+		    Settings->GetTabDisplayButtonRefs().OuterFrame, Settings->GetTabGraphicsButtonRefs().OuterFrame,
+		    Settings->GetTabCameraButtonRefs().OuterFrame, Settings->GetTabControlsButtonRefs().OuterFrame};
+		if (TryMeasureUnionRect(Settings, TabWidgets, TargetW, TargetH, 6, R))
+		{
+			Bounds->SetArrayField(TEXT("tabButtons"), MakeRectJsonArray(R));
+		}
+		const TArray<const UWidget*> DispWidgets = {
+		    Settings->GetWindowModeWidget(), Settings->GetVSyncWidget()};
+		if (TryMeasureUnionRect(Settings, DispWidgets, TargetW, TargetH, 16, R))
+		{
+			Bounds->SetArrayField(TEXT("dropdownsCheckbox"), MakeRectJsonArray(R));
+		}
+		const TArray<const UWidget*> CamWidgets = {
+		    Settings->GetInvertLookYWidget(), Settings->GetBaseFlightSpeedWidget()};
+		if (TryMeasureUnionRect(Settings, CamWidgets, TargetW, TargetH, 16, R))
+		{
+			Bounds->SetArrayField(TEXT("slidersCheckbox"), MakeRectJsonArray(R));
+		}
+		const TArray<const UWidget*> ActionWidgets = {
+		    Settings->GetBackButtonRefs().OuterFrame, Settings->GetApplyButtonRefs().OuterFrame};
+		if (TryMeasureUnionRect(Settings, ActionWidgets, TargetW, TargetH, 8, R))
+		{
+			Bounds->SetArrayField(TEXT("actionButtons"), MakeRectJsonArray(R));
+		}
+		if (TryMeasureWidgetRectInRoot(Settings, Settings->GetModalFrameBorder(), TargetW, TargetH, R))
+		{
+			Bounds->SetArrayField(TEXT("modalOverview"), MakeRectJsonArray(R));
+		}
+	}
+	return Bounds;
+}
+
+FVector2D ComputeModalCursorPreviewPosition(
+    UWorld* World, EMurimGameSessionState State, int32 TargetW, int32 TargetH)
 {
 	const float W = static_cast<float>(FMath::Max(1280, TargetW));
 	const float H = static_cast<float>(FMath::Max(720, TargetH));
+	if (State == EMurimGameSessionState::PassTimeModal)
+	{
+		if (const UMurimUISubsystem* UI = World ? World->GetSubsystem<UMurimUISubsystem>() : nullptr)
+		{
+			if (const UMurimPassTimeModalWidget* Pass = UI->GetPassTimeModalWidget())
+			{
+				FIntRect ConfirmRect;
+				if (TryMeasureWidgetRectInRoot(
+				        Pass, Pass->GetConfirmButtonRefs().OuterFrame, TargetW, TargetH, ConfirmRect))
+				{
+					return FVector2D(
+					    static_cast<float>(ConfirmRect.Min.X) + static_cast<float>(ConfirmRect.Width()) * 0.62f,
+					    static_cast<float>(ConfirmRect.Min.Y) + static_cast<float>(ConfirmRect.Height()) * 0.52f);
+				}
+			}
+		}
+		return FVector2D(W * 0.50f + 150.0f, H * 0.50f + 262.0f);
+	}
 	switch (State)
 	{
 		case EMurimGameSessionState::TitleScreen:
 			return FVector2D(W * 0.05f + 280.0f, H * 0.50f + 34.0f);
 		case EMurimGameSessionState::PauseMenu:
 			return FVector2D(W * 0.50f + 100.0f, H * 0.50f - 12.0f);
-		case EMurimGameSessionState::PassTimeModal:
-			return FVector2D(W * 0.50f + 150.0f, H * 0.50f + 195.0f);
 		case EMurimGameSessionState::SettingsModal:
 		default:
 			return FVector2D(W * 0.50f + 180.0f, H * 0.50f - 145.0f);
@@ -209,7 +392,7 @@ bool EnsureModalCursorPreviewState(
 		return false;
 	}
 	const bool bWasVisible = UI->IsCursorPreviewVisible();
-	const FVector2D Pos = ComputeModalCursorPreviewPosition(SessionState, TargetW, TargetH);
+	const FVector2D Pos = ComputeModalCursorPreviewPosition(World, SessionState, TargetW, TargetH);
 	FMurimPlaytestStep ShowStep;
 	ShowStep.Op = TEXT("ui_show_cursor_preview");
 	ShowStep.CursorState = TEXT("Default");
@@ -336,6 +519,17 @@ void UMurimPlaytestHookSubsystem::Deinitialize()
 	BatchScriptIndex = 0;
 	bBatchModeActive = false;
 	AssertionLogLines.Reset();
+	DestroyCachedOffscreenCaptureActor();
+	if (IsValid(CachedOffscreenSceneRT))
+	{
+		CachedOffscreenSceneRT->ReleaseResource();
+	}
+	CachedOffscreenSceneRT = nullptr;
+	if (IsValid(CachedOffscreenUiRT))
+	{
+		CachedOffscreenUiRT->ReleaseResource();
+	}
+	CachedOffscreenUiRT = nullptr;
 #endif
 	Super::Deinitialize();
 }
@@ -694,6 +888,32 @@ bool ParseStepObject(const FJsonObject& Obj, FMurimPlaytestStep& OutStep)
 	Obj.TryGetStringField(TEXT("controlType"), OutStep.ControlType);
 	Obj.TryGetStringField(TEXT("state"), OutStep.StateName);
 	Obj.TryGetStringField(TEXT("cursor"), OutStep.CursorState);
+	Obj.TryGetStringField(TEXT("routeId"), OutStep.RouteId);
+	Obj.TryGetStringField(TEXT("subjectId"), OutStep.SubjectId);
+	Obj.TryGetStringField(TEXT("clipStem"), OutStep.ClipStem);
+	Obj.TryGetNumberField(TEXT("fps"), OutStep.RecordFps);
+	Obj.TryGetNumberField(TEXT("maxFrames"), OutStep.MaxFrames);
+	Obj.TryGetNumberField(TEXT("stepSpeedCmPerSec"), OutStep.StepSpeedCmPerSec);
+	const TArray<TSharedPtr<FJsonValue>>* WaypointsArr = nullptr;
+	if (Obj.TryGetArrayField(TEXT("waypointsCm"), WaypointsArr) && WaypointsArr)
+	{
+		const int32 BoundedCount = FMath::Min(WaypointsArr->Num(), 256);
+		OutStep.WaypointsCm.Reserve(BoundedCount);
+		for (int32 Idx = 0; Idx < BoundedCount; ++Idx)
+		{
+			const TArray<TSharedPtr<FJsonValue>>* Pt = nullptr;
+			if ((*WaypointsArr)[Idx].IsValid() && (*WaypointsArr)[Idx]->TryGetArray(Pt) && Pt && Pt->Num() == 3)
+			{
+				double Px = 0.0, Py = 0.0, Pz = 0.0;
+				if ((*Pt)[0].IsValid() && (*Pt)[1].IsValid() && (*Pt)[2].IsValid()
+				    && (*Pt)[0]->TryGetNumber(Px) && (*Pt)[1]->TryGetNumber(Py) && (*Pt)[2]->TryGetNumber(Pz)
+				    && FMath::IsFinite(Px) && FMath::IsFinite(Py) && FMath::IsFinite(Pz))
+				{
+					OutStep.WaypointsCm.Add(FVector(Px, Py, Pz));
+				}
+			}
+		}
+	}
 	if (OutStep.Target.IsEmpty())
 	{
 		Obj.TryGetStringField(TEXT("window"), OutStep.Target);
@@ -839,6 +1059,12 @@ void UMurimPlaytestHookSubsystem::ParseCommandLineFlags()
 				TW->SetForcedSeed(ForcedSeed);
 			}
 		}
+	}
+
+	FString RunIdArg;
+	if (FParse::Value(CmdLine, TEXT("PlaytestRunId="), RunIdArg) && !RunIdArg.IsEmpty())
+	{
+		PlaytestRunId = FPaths::GetCleanFilename(RunIdArg);
 	}
 
 	FString BatchArg;
@@ -1078,6 +1304,7 @@ bool UMurimPlaytestHookSubsystem::LoadPlaytestScriptFromFile(const FString& Rela
 	ActiveWindowStartRtSec = 0.0;
 	RecordedPerfWindows.Reset();
 	ResetRtCpuSampling(this);
+	bHasLastOffscreenCaptureState = false;
 	bScriptRunning = false;
 	bScriptPassed = true;
 	bCursorHiddenForCapture = false;
@@ -1176,6 +1403,7 @@ bool UMurimPlaytestHookSubsystem::HasNextBatchScript() const
 
 void UMurimPlaytestHookSubsystem::ResetSessionForNextBatchScript()
 {
+	bHasLastOffscreenCaptureState = false;
 	if (AMurimGameMode* GM = ResolveGameMode())
 	{
 		GM->ReturnToTitle();
@@ -1319,7 +1547,11 @@ bool UMurimPlaytestHookSubsystem::AdvancePrecipitationSettleOrMotionPair()
 	PendingMotionPairSecondPath.Reset();
 	if (bOffscreenSceneFallbackForCapture)
 	{
-		CaptureSceneAndUiOffscreenToPng(SecondPath, ExpectedCaptureWidth, ExpectedCaptureHeight);
+		if (!CaptureSceneAndUiOffscreenToPng(SecondPath, ExpectedCaptureWidth, ExpectedCaptureHeight))
+		{
+			RecordAssertionResult(FPaths::GetCleanFilename(SecondPath), false,
+			                      TEXT("offscreen fallback motion-pair capture failed"));
+		}
 	}
 	else
 	{
@@ -1368,6 +1600,10 @@ void UMurimPlaytestHookSubsystem::AdvanceScript(float DeltaTime)
 		return;
 	}
 	if (AdvancePrecipitationSettleOrMotionPair())
+	{
+		return;
+	}
+	if (AdvanceContinuousRecordingAndRoute(DeltaTime, ResolveGhostCamera(), ResolveTimeWeather()))
 	{
 		return;
 	}
@@ -1449,7 +1685,8 @@ void UMurimPlaytestHookSubsystem::ExecuteCurrentStep()
 			return;
 		}
 		DispatchStep(Step);
-		if (RemainingWaitFrames > 0 || RemainingWaitSec > 0.0 || bWaitingForScreenshot)
+		if (RemainingWaitFrames > 0 || RemainingWaitSec > 0.0 || bWaitingForScreenshot || bMotionPairPendingWait
+		    || bMotionPairPendingSecondCapture || bRouteFollowingActive)
 		{
 			return;
 		}
@@ -1496,6 +1733,12 @@ bool UMurimPlaytestHookSubsystem::DispatchStep(const FMurimPlaytestStep& Step)
 		return true;
 	}
 	UpdateCursorPreviewTracking(Step.Op);
+	if (Step.Op == TEXT("ui_show_cursor_preview"))
+	{
+		FPlaytestExtraState& Extra = GetExtraState(this);
+		Extra.ExplicitCursorPosPx = FVector2D(Step.X > 0.0 ? Step.X : 640.0, Step.Y > 0.0 ? Step.Y : 360.0);
+		Extra.bHasExplicitCursorPos = true;
+	}
 	if (UiHookHandler.IsBound() && UiHookHandler.Execute(Step))
 	{
 		return true;
@@ -1509,6 +1752,10 @@ bool UMurimPlaytestHookSubsystem::DispatchStep(const FMurimPlaytestStep& Step)
 		return true;
 	}
 	if (DispatchAssertStep(Step, GM, GhostCamera, TW))
+	{
+		return true;
+	}
+	if (DispatchEvidenceStep(Step, GhostCamera, TW))
 	{
 		return true;
 	}
@@ -2011,21 +2258,18 @@ FString FormatPt15PerfCsv(const UMurimPlaytestHookSubsystem::FMurimPerfSummary& 
 	    Perf.TotalReportedAssetResidencyMiB);
 }
 bool RenderUserWidgetToBitmap(
-    UUserWidget* Widget, int32 TargetW, int32 TargetH, const FLinearColor& ClearCol, TArray<FColor>& OutBitmap)
+    UWorld* World, UTextureRenderTarget2D* RT, UUserWidget* Widget, int32 TargetW, int32 TargetH,
+    const FLinearColor& ClearCol, TArray<FColor>& OutBitmap)
 {
-	if (!Widget || TargetW <= 0 || TargetH <= 0)
+	if (!World || !RT || !Widget || TargetW <= 0 || TargetH <= 0)
 	{
 		return false;
 	}
-	UTextureRenderTarget2D* RT = NewObject<UTextureRenderTarget2D>(GetTransientPackage());
-	RT->RenderTargetFormat = RTF_RGBA8;
-	RT->ClearColor = ClearCol;
-	RT->InitAutoFormat(TargetW, TargetH);
-	RT->UpdateResourceImmediate(true);
+	UKismetRenderingLibrary::ClearRenderTarget2D(World, RT, ClearCol);
 
 	TSharedRef<SWidget> SlateRoot = Widget->TakeWidget();
 	SlateRoot->SlatePrepass(1.0f);
-	FWidgetRenderer Renderer(true, true);
+	FWidgetRenderer Renderer(true, false);
 	Renderer.DrawWidget(RT, SlateRoot, 1.0f, FVector2D(TargetW, TargetH), 0.0f);
 	FlushRenderingCommands();
 
@@ -2059,13 +2303,13 @@ void BlendUiLayerOntoScene(TArray<FColor>& ScenePixels, const TArray<FColor>& Ui
 }
 
 void CompositeModalCursorOffscreen(
-    UWorld* World, const AMurimGameMode* GM, const FPlaytestExtraState& Extra,
+    UWorld* World, UTextureRenderTarget2D* CursorRT, const AMurimGameMode* GM, const FPlaytestExtraState& Extra,
     const FIntPoint& TargetSize, TArray<FColor>& InOutBitmap)
 {
 	const int32 TargetW = TargetSize.X;
 	const int32 TargetH = TargetSize.Y;
 	UMurimUISubsystem* UI = World ? World->GetSubsystem<UMurimUISubsystem>() : nullptr;
-	if (!UI || !GM || GM->GetSessionState() == EMurimGameSessionState::LiveCity)
+	if (!UI || !CursorRT || !GM || GM->GetSessionState() == EMurimGameSessionState::LiveCity)
 	{
 		return;
 	}
@@ -2082,12 +2326,10 @@ void CompositeModalCursorOffscreen(
 	TempCursor->EnsureWidgetTreeBuilt();
 	TempCursor->SetCursorState(EMurimCursorVisualState::Default);
 
-	const FVector2D CursorPos = ComputeModalCursorPreviewPosition(GM->GetSessionState(), TargetW, TargetH);
-	UTextureRenderTarget2D* CursorRT = NewObject<UTextureRenderTarget2D>(GetTransientPackage());
-	CursorRT->RenderTargetFormat = RTF_RGBA8;
-	CursorRT->ClearColor = FLinearColor(0.0f, 0.0f, 0.0f, 0.0f);
-	CursorRT->InitAutoFormat(TargetW, TargetH);
-	CursorRT->UpdateResourceImmediate(true);
+	const FVector2D CursorPos = (Extra.bExplicitCursorOverride && Extra.bHasExplicitCursorPos)
+	                                ? Extra.ExplicitCursorPosPx
+	                                : ComputeModalCursorPreviewPosition(World, GM->GetSessionState(), TargetW, TargetH);
+	UKismetRenderingLibrary::ClearRenderTarget2D(World, CursorRT, FLinearColor(0.0f, 0.0f, 0.0f, 0.0f));
 
 	TSharedRef<SWidget> CursorOverlay =
 	    SNew(SOverlay)
@@ -2099,7 +2341,7 @@ void CompositeModalCursorOffscreen(
 		    TempCursor->TakeWidget()
 	    ];
 	CursorOverlay->SlatePrepass(1.0f);
-	FWidgetRenderer Renderer(true, true);
+	FWidgetRenderer Renderer(true, false);
 	Renderer.DrawWidget(CursorRT, CursorOverlay, 1.0f, FVector2D(TargetW, TargetH), 0.0f);
 	FlushRenderingCommands();
 
@@ -2127,13 +2369,24 @@ void UMurimPlaytestHookSubsystem::TryCaptureCompanionPassTimeState(const FString
 		return;
 	}
 	const FString StateSuffix = CleanName.Mid(14, CleanName.Len() - 18); // idle/hover/pressed/selected/disabled
+	EMurimControlState PreviewState = EMurimControlState::Idle;
+	TryParseControlStateSuffix(StateSuffix, PreviewState);
+
+	const ESlateVisibility PrevVis = PassTime->GetVisibility();
+	PassTime->SetVisibility(ESlateVisibility::Visible);
 	PassTime->RefreshFromTimeWeather();
+	PassTime->SetPlaytestControlPreviewState(EMurimControlType::PassTimePreset, PreviewState);
+	PassTime->SetPlaytestControlPreviewState(EMurimControlType::ActionButton, PreviewState);
+
 	const FString PassPath = FPaths::Combine(
 	    FPaths::GetPath(OutPath), FString::Printf(TEXT("_PT-13-st-pass-%s.png"), *StateSuffix));
+	UTextureRenderTarget2D* UiRT = EnsureCachedOffscreenUiRT(ExpectedCaptureWidth, ExpectedCaptureHeight);
 	TArray<FColor> PassBitmap;
-	if (!RenderUserWidgetToBitmap(
-	        PassTime, ExpectedCaptureWidth, ExpectedCaptureHeight,
-	        FLinearColor(0.06f, 0.055f, 0.05f, 1.0f), PassBitmap))
+	const bool bRendered = RenderUserWidgetToBitmap(
+	    World, UiRT, PassTime, ExpectedCaptureWidth, ExpectedCaptureHeight,
+	    FLinearColor(0.06f, 0.055f, 0.05f, 1.0f), PassBitmap);
+	PassTime->SetVisibility(PrevVis);
+	if (!bRendered)
 	{
 		return;
 	}
@@ -2219,7 +2472,10 @@ bool UMurimPlaytestHookSubsystem::DispatchArtifactStep(const FMurimPlaytestStep&
 	{
 		const int32 TargetW = Step.Width > 0 ? Step.Width : 3440;
 		const int32 TargetH = Step.Height > 0 ? Step.Height : 1440;
-		if (!CaptureUiWidgetOffscreenToPng(OutPath, TargetW, TargetH))
+		// Prefer live 3D scene + UI composite so ultrawide Settings captures show the live city behind the modal (BF-02).
+		const bool bOk = CaptureSceneAndUiOffscreenToPng(OutPath, TargetW, TargetH)
+		                 || CaptureUiWidgetOffscreenToPng(OutPath, TargetW, TargetH);
+		if (!bOk)
 		{
 			RecordAssertionResult(SafeName, false, TEXT("capture_ui_offscreen failed"));
 		}
@@ -2363,6 +2619,19 @@ void UMurimPlaytestHookSubsystem::ResetCaptureState()
 	PendingMotionPairSecondPath.Reset();
 	PendingScreenshotPath.Reset();
 	ScreenshotTimeoutFrames = 0;
+	bRouteFollowingActive = false;
+	ActiveRouteId.Reset();
+	ActiveRouteOutputName.Reset();
+	ActiveRouteWaypointsCm.Reset();
+	ActiveRouteWaypointIndex = 0;
+	ActiveRouteFrameCount = 0;
+	ActiveRouteTrace.Reset();
+	bContinuousRecordingActive = false;
+	ContinuousRecordStem.Reset();
+	ContinuousRecordDir.Reset();
+	ContinuousRecordFrameIndex = 0;
+	ContinuousRecordedFrames.Reset();
+	RecordedCoverageEntries.Reset();
 }
 
 void UMurimPlaytestHookSubsystem::ApplyCaptureCursorHidden(bool bHide)
@@ -2923,6 +3192,56 @@ void UMurimPlaytestHookSubsystem::EndPerfWindow()
 	ActivePerfWindowName.Reset();
 }
 
+UTextureRenderTarget2D* UMurimPlaytestHookSubsystem::EnsureCachedOffscreenSceneRT(int32 TargetW, int32 TargetH)
+{
+	if (TargetW <= 0 || TargetH <= 0)
+	{
+		return nullptr;
+	}
+	if (!IsValid(CachedOffscreenSceneRT)
+	    || CachedOffscreenSceneRT->SizeX != TargetW
+	    || CachedOffscreenSceneRT->SizeY != TargetH)
+	{
+		if (IsValid(CachedOffscreenSceneRT))
+		{
+			CachedOffscreenSceneRT->ReleaseResource();
+			CachedOffscreenSceneRT = nullptr;
+		}
+		UTextureRenderTarget2D* SceneRT = NewObject<UTextureRenderTarget2D>(this);
+		SceneRT->RenderTargetFormat = RTF_RGBA8;
+		SceneRT->ClearColor = FLinearColor::Black;
+		SceneRT->InitAutoFormat(TargetW, TargetH);
+		SceneRT->UpdateResourceImmediate(true);
+		CachedOffscreenSceneRT = SceneRT;
+	}
+	return CachedOffscreenSceneRT.Get();
+}
+
+UTextureRenderTarget2D* UMurimPlaytestHookSubsystem::EnsureCachedOffscreenUiRT(int32 TargetW, int32 TargetH)
+{
+	if (TargetW <= 0 || TargetH <= 0)
+	{
+		return nullptr;
+	}
+	if (!IsValid(CachedOffscreenUiRT)
+	    || CachedOffscreenUiRT->SizeX != TargetW
+	    || CachedOffscreenUiRT->SizeY != TargetH)
+	{
+		if (IsValid(CachedOffscreenUiRT))
+		{
+			CachedOffscreenUiRT->ReleaseResource();
+			CachedOffscreenUiRT = nullptr;
+		}
+		UTextureRenderTarget2D* UiRT = NewObject<UTextureRenderTarget2D>(this);
+		UiRT->RenderTargetFormat = RTF_RGBA8;
+		UiRT->ClearColor = FLinearColor(0.0f, 0.0f, 0.0f, 0.0f);
+		UiRT->InitAutoFormat(TargetW, TargetH);
+		UiRT->UpdateResourceImmediate(true);
+		CachedOffscreenUiRT = UiRT;
+	}
+	return CachedOffscreenUiRT.Get();
+}
+
 bool UMurimPlaytestHookSubsystem::CaptureUiWidgetOffscreenToPng(const FString& OutPath, int32 TargetW, int32 TargetH)
 {
 	if (TargetW <= 0 || TargetH <= 0 || OutPath.IsEmpty())
@@ -2937,8 +3256,9 @@ bool UMurimPlaytestHookSubsystem::CaptureUiWidgetOffscreenToPng(const FString& O
 		return false;
 	}
 
+	UTextureRenderTarget2D* UiRT = EnsureCachedOffscreenUiRT(TargetW, TargetH);
 	TArray<FColor> Bitmap;
-	if (!RenderUserWidgetToBitmap(Modal, TargetW, TargetH, FLinearColor(0.06f, 0.055f, 0.05f, 1.0f), Bitmap))
+	if (!RenderUserWidgetToBitmap(World, UiRT, Modal, TargetW, TargetH, FLinearColor(0.06f, 0.055f, 0.05f, 1.0f), Bitmap))
 	{
 		return false;
 	}
@@ -2946,7 +3266,7 @@ bool UMurimPlaytestHookSubsystem::CaptureUiWidgetOffscreenToPng(const FString& O
 	{
 		Px.A = 255;
 	}
-	CompositeModalCursorOffscreen(World, ResolveGameMode(), GetExtraState(this), FIntPoint(TargetW, TargetH), Bitmap);
+	CompositeModalCursorOffscreen(World, UiRT, ResolveGameMode(), GetExtraState(this), FIntPoint(TargetW, TargetH), Bitmap);
 
 	const FString OutDir = FPaths::GetPath(OutPath);
 	if (!OutDir.IsEmpty())
@@ -2964,49 +3284,11 @@ bool UMurimPlaytestHookSubsystem::CaptureUiWidgetOffscreenToPng(const FString& O
 
 namespace
 {
-bool RenderSceneViewOffscreen(
-    UWorld* World, const FMinimalViewInfo& CamView, int32 TargetW, int32 TargetH, TArray<FColor>& OutBitmap)
-{
-	UTextureRenderTarget2D* SceneRT = NewObject<UTextureRenderTarget2D>(GetTransientPackage());
-	SceneRT->RenderTargetFormat = RTF_RGBA8;
-	SceneRT->ClearColor = FLinearColor::Black;
-	SceneRT->InitAutoFormat(TargetW, TargetH);
-	SceneRT->UpdateResourceImmediate(true);
-
-	AActor* CaptureActor = World->SpawnActor<AActor>(AActor::StaticClass(), CamView.Location, CamView.Rotation);
-	if (!CaptureActor)
-	{
-		return false;
-	}
-	USceneCaptureComponent2D* CapComp = NewObject<USceneCaptureComponent2D>(CaptureActor);
-	CapComp->RegisterComponent();
-	CapComp->SetWorldLocationAndRotation(CamView.Location, CamView.Rotation);
-	CapComp->FOVAngle = CamView.FOV;
-	CapComp->TextureTarget = SceneRT;
-	CapComp->CaptureSource = ESceneCaptureSource::SCS_FinalColorLDR;
-	CapComp->bCaptureEveryFrame = false;
-	CapComp->bCaptureOnMovement = false;
-	CapComp->CaptureScene();
-	FlushRenderingCommands();
-
-	FTextureRenderTargetResource* SceneRes = SceneRT->GameThread_GetRenderTargetResource();
-	const bool bOk = SceneRes && SceneRes->ReadPixels(OutBitmap) && OutBitmap.Num() == TargetW * TargetH;
-	CaptureActor->Destroy();
-	if (!bOk)
-	{
-		return false;
-	}
-	for (FColor& Px : OutBitmap)
-	{
-		Px.A = 255;
-	}
-	return true;
-}
-
-void CompositeVisibleUiWidgets(UWorld* World, int32 TargetW, int32 TargetH, TArray<FColor>& InOutSceneBitmap)
+void CompositeVisibleUiWidgets(
+    UWorld* World, UTextureRenderTarget2D* UiRT, int32 TargetW, int32 TargetH, TArray<FColor>& InOutSceneBitmap)
 {
 	UMurimUISubsystem* UI = World ? World->GetSubsystem<UMurimUISubsystem>() : nullptr;
-	if (!UI)
+	if (!UI || !UiRT)
 	{
 		return;
 	}
@@ -3014,6 +3296,7 @@ void CompositeVisibleUiWidgets(UWorld* World, int32 TargetW, int32 TargetH, TArr
 	    UI->GetTitleScreenWidget(),
 	    UI->GetHudBarWidget(),
 	    UI->GetCompassWidget(),
+	    UI->GetReticlePromptWidget(),
 	    UI->GetPauseMenuWidget(),
 	    UI->GetPassTimeModalWidget(),
 	    UI->GetSettingsModalWidget(),
@@ -3025,15 +3308,11 @@ void CompositeVisibleUiWidgets(UWorld* World, int32 TargetW, int32 TargetH, TArr
 		{
 			continue;
 		}
-		UTextureRenderTarget2D* UiRT = NewObject<UTextureRenderTarget2D>(GetTransientPackage());
-		UiRT->RenderTargetFormat = RTF_RGBA8;
-		UiRT->ClearColor = FLinearColor(0.0f, 0.0f, 0.0f, 0.0f);
-		UiRT->InitAutoFormat(TargetW, TargetH);
-		UiRT->UpdateResourceImmediate(true);
+		UKismetRenderingLibrary::ClearRenderTarget2D(World, UiRT, FLinearColor(0.0f, 0.0f, 0.0f, 0.0f));
 
 		TSharedRef<SWidget> SlateRoot = Widget->TakeWidget();
 		SlateRoot->SlatePrepass(1.0f);
-		FWidgetRenderer Renderer(true, true);
+		FWidgetRenderer Renderer(true, false);
 		Renderer.DrawWidget(UiRT, SlateRoot, 1.0f, FVector2D(TargetW, TargetH), 0.0f);
 		FlushRenderingCommands();
 
@@ -3125,7 +3404,160 @@ double ComputeP95FromRingSamples(const double* Samples, int32 StoredCount, int32
 }
 } // namespace
 
-bool UMurimPlaytestHookSubsystem::CaptureSceneAndUiOffscreenToPng(const FString& OutPath, int32 TargetW, int32 TargetH)
+void UMurimPlaytestHookSubsystem::DestroyCachedOffscreenCaptureActor()
+{
+	if (IsValid(CachedOffscreenCaptureComp))
+	{
+		CachedOffscreenCaptureComp->TextureTarget = nullptr;
+		CachedOffscreenCaptureComp->UnregisterComponent();
+	}
+	CachedOffscreenCaptureComp = nullptr;
+	if (IsValid(CachedOffscreenCaptureActor))
+	{
+		CachedOffscreenCaptureActor->Destroy();
+	}
+	CachedOffscreenCaptureActor = nullptr;
+	bHasLastOffscreenCaptureState = false;
+}
+
+USceneCaptureComponent2D* UMurimPlaytestHookSubsystem::EnsureCachedOffscreenCaptureComponent(
+    UWorld* World, UTextureRenderTarget2D* SceneRT)
+{
+	if (!World || !SceneRT)
+	{
+		return nullptr;
+	}
+	if (!IsValid(CachedOffscreenCaptureActor)
+	    || !IsValid(CachedOffscreenCaptureComp)
+	    || CachedOffscreenCaptureActor->GetWorld() != World)
+	{
+		DestroyCachedOffscreenCaptureActor();
+		FActorSpawnParameters SpawnParams;
+		SpawnParams.ObjectFlags |= RF_Transient;
+		SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		AActor* CaptureActor = World->SpawnActor<AActor>(
+		    AActor::StaticClass(), FVector::ZeroVector, FRotator::ZeroRotator, SpawnParams);
+		if (!CaptureActor)
+		{
+			return nullptr;
+		}
+		USceneCaptureComponent2D* CapComp = NewObject<USceneCaptureComponent2D>(
+		    CaptureActor, TEXT("PlaytestOffscreenCapture"));
+		if (!CapComp)
+		{
+			CaptureActor->Destroy();
+			return nullptr;
+		}
+		CapComp->SetFlags(RF_Transient);
+		CaptureActor->SetRootComponent(CapComp);
+		CapComp->bAlwaysPersistRenderingState = true;
+		CapComp->bCaptureEveryFrame = false;
+		CapComp->bCaptureOnMovement = false;
+		CapComp->PostProcessBlendWeight = 1.0f;
+		CapComp->CaptureSource = ESceneCaptureSource::SCS_FinalColorLDR;
+		CapComp->RegisterComponent();
+		CachedOffscreenCaptureActor = CaptureActor;
+		CachedOffscreenCaptureComp = CapComp;
+		bHasLastOffscreenCaptureState = false;
+	}
+	CachedOffscreenCaptureComp->TextureTarget = SceneRT;
+	return CachedOffscreenCaptureComp.Get();
+}
+
+bool UMurimPlaytestHookSubsystem::RenderSceneViewOffscreen(
+    UWorld* World, UTextureRenderTarget2D* SceneRT, const FMinimalViewInfo& CamView, int32 TargetW, int32 TargetH,
+    TArray<FColor>& OutBitmap)
+{
+	USceneCaptureComponent2D* CapComp = EnsureCachedOffscreenCaptureComponent(World, SceneRT);
+	if (!CapComp)
+	{
+		return false;
+	}
+
+	const IConsoleVariable* LumenGiVar =
+	    IConsoleManager::Get().FindConsoleVariable(TEXT("r.Lumen.DiffuseIndirect.Allow"));
+	const IConsoleVariable* LumenReflVar =
+	    IConsoleManager::Get().FindConsoleVariable(TEXT("r.Lumen.Reflections.Allow"));
+	const bool bLumenGiAllowed = !LumenGiVar || LumenGiVar->GetInt() > 0;
+	const bool bLumenReflAllowed = !LumenReflVar || LumenReflVar->GetInt() > 0;
+
+	CapComp->bAlwaysPersistRenderingState = true;
+	CapComp->SetWorldLocationAndRotation(CamView.Location, CamView.Rotation);
+	CapComp->FOVAngle = CamView.FOV;
+	CapComp->CaptureSource = ESceneCaptureSource::SCS_FinalColorLDR;
+	CapComp->PostProcessBlendWeight = 1.0f;
+
+	CapComp->ShowFlags.EnableAdvancedFeatures();
+	CapComp->ShowFlags.SetPostProcessing(true);
+	CapComp->ShowFlags.SetPostProcessMaterial(true);
+	CapComp->ShowFlags.SetSkyLighting(true);
+	CapComp->ShowFlags.SetGlobalIllumination(true);
+	CapComp->ShowFlags.SetVolumetricFog(true);
+	CapComp->ShowFlags.SetLumenGlobalIllumination(bLumenGiAllowed);
+	CapComp->ShowFlags.SetLumenReflections(bLumenReflAllowed);
+	if (const int32 SingleLayerWaterIdx = FEngineShowFlags::FindIndexByName(TEXT("SingleLayerWater"));
+	    SingleLayerWaterIdx != INDEX_NONE)
+	{
+		CapComp->ShowFlags.SetSingleFlag(SingleLayerWaterIdx, true);
+	}
+
+	CapComp->PostProcessSettings.bOverride_DynamicGlobalIlluminationMethod = true;
+	CapComp->PostProcessSettings.DynamicGlobalIlluminationMethod = bLumenGiAllowed
+	    ? EDynamicGlobalIlluminationMethod::Lumen
+	    : EDynamicGlobalIlluminationMethod::None;
+	CapComp->PostProcessSettings.bOverride_ReflectionMethod = true;
+	CapComp->PostProcessSettings.ReflectionMethod = bLumenReflAllowed
+	    ? EReflectionMethod::Lumen
+	    : EReflectionMethod::None;
+
+	const UMurimTimeWeatherSubsystem* TW = ResolveTimeWeather();
+	const int32 CurTickInDay = TW ? TW->GetTickInDay() : -1;
+	const int32 CurWeather = TW ? static_cast<int32>(TW->GetDisplayWeather()) : -1;
+
+	const bool bPoseOrLightingChanged = !bHasLastOffscreenCaptureState
+	    || FVector::DistSquared(LastOffscreenCaptureLoc, CamView.Location) > (50.0 * 50.0)
+	    || !LastOffscreenCaptureRot.Equals(CamView.Rotation, 2.0f)
+	    || bLastOffscreenLumenGi != bLumenGiAllowed
+	    || bLastOffscreenLumenRefl != bLumenReflAllowed
+	    || LastOffscreenTickInDay != CurTickInDay
+	    || LastOffscreenWeather != CurWeather;
+
+	// Warm up Lumen ScreenProbeGather/RadianceCache and AutoExposure when camera teleports or
+	// lighting/preset changes; keep continuous 60Hz clip recording at 1 capture per frame.
+	const bool bAllowWarmup = !bContinuousRecordingActive || ContinuousRecordFrameIndex <= 1;
+	const int32 WarmupCaptures = (bPoseOrLightingChanged && bAllowWarmup) ? (bLumenGiAllowed ? 12 : 2) : 0;
+	for (int32 WarmupIdx = 0; WarmupIdx < WarmupCaptures; ++WarmupIdx)
+	{
+		CapComp->CaptureScene();
+		FlushRenderingCommands();
+	}
+
+	CapComp->CaptureScene();
+	FlushRenderingCommands();
+
+	bHasLastOffscreenCaptureState = true;
+	LastOffscreenCaptureLoc = CamView.Location;
+	LastOffscreenCaptureRot = CamView.Rotation;
+	bLastOffscreenLumenGi = bLumenGiAllowed;
+	bLastOffscreenLumenRefl = bLumenReflAllowed;
+	LastOffscreenTickInDay = CurTickInDay;
+	LastOffscreenWeather = CurWeather;
+
+	FTextureRenderTargetResource* SceneRes = SceneRT->GameThread_GetRenderTargetResource();
+	const bool bOk = SceneRes && SceneRes->ReadPixels(OutBitmap) && OutBitmap.Num() == TargetW * TargetH;
+	if (!bOk)
+	{
+		return false;
+	}
+	for (FColor& Px : OutBitmap)
+	{
+		Px.A = 255;
+	}
+	return true;
+}
+
+bool UMurimPlaytestHookSubsystem::CaptureSceneAndUiOffscreenToPng(
+    const FString& OutPath, int32 TargetW, int32 TargetH, bool bWriteSidecar)
 {
 	UWorld* World = GetWorld();
 	AMurimPlayerController* PC = ResolvePlayerController();
@@ -3138,18 +3570,20 @@ bool UMurimPlaytestHookSubsystem::CaptureSceneAndUiOffscreenToPng(const FString&
 	PC->PlayerCameraManager->GetCameraViewPoint(CamView.Location, CamView.Rotation);
 	CamView.FOV = PC->PlayerCameraManager->GetFOVAngle();
 
+	UTextureRenderTarget2D* SceneRT = EnsureCachedOffscreenSceneRT(TargetW, TargetH);
+	UTextureRenderTarget2D* UiRT = EnsureCachedOffscreenUiRT(TargetW, TargetH);
 	TArray<FColor> SceneBitmap;
-	if (!RenderSceneViewOffscreen(World, CamView, TargetW, TargetH, SceneBitmap))
+	if (!RenderSceneViewOffscreen(World, SceneRT, CamView, TargetW, TargetH, SceneBitmap))
 	{
 		return false;
 	}
-	CompositeVisibleUiWidgets(World, TargetW, TargetH, SceneBitmap);
-	CompositeModalCursorOffscreen(World, ResolveGameMode(), GetExtraState(this), FIntPoint(TargetW, TargetH), SceneBitmap);
+	CompositeVisibleUiWidgets(World, UiRT, TargetW, TargetH, SceneBitmap);
+	CompositeModalCursorOffscreen(World, UiRT, ResolveGameMode(), GetExtraState(this), FIntPoint(TargetW, TargetH), SceneBitmap);
 	if (!SaveRgbaBitmapAsPng(OutPath, TargetW, TargetH, SceneBitmap))
 	{
 		return false;
 	}
-	return WriteCaptureMetaSidecar(OutPath, TargetW, TargetH, false);
+	return bWriteSidecar ? WriteCaptureMetaSidecar(OutPath, TargetW, TargetH, false) : true;
 }
 
 bool UMurimPlaytestHookSubsystem::WriteCaptureMetaSidecar(
@@ -3198,6 +3632,16 @@ bool UMurimPlaytestHookSubsystem::WriteCaptureMetaSidecar(
 	BuildMetaClockAndWeatherObjects(ResolveTimeWeather(), ClockObj, WeatherObj);
 	Root->SetObjectField(TEXT("clock"), ClockObj);
 	Root->SetObjectField(TEXT("weather"), WeatherObj);
+
+	const FString CleanPngName = FPaths::GetCleanFilename(PngPath);
+	if (CleanPngName.StartsWith(TEXT("_PT-13-st-")))
+	{
+		if (TSharedPtr<FJsonObject> BoundsObj =
+		        BuildPt13WidgetBoundsObject(GetWorld(), GetExtraState(this), CleanPngName, ExpectedW, ExpectedH))
+		{
+			Root->SetObjectField(TEXT("widgetBounds"), BoundsObj);
+		}
+	}
 
 	FString MetaJson;
 	const TSharedRef<TJsonWriter<>> Writer = TJsonWriterFactory<>::Create(&MetaJson);
@@ -3262,6 +3706,412 @@ UMurimPlaytestHookSubsystem::FMurimPerfSummary UMurimPlaytestHookSubsystem::Buil
 UMurimPlaytestHookSubsystem::FMurimPerfSummary UMurimPlaytestHookSubsystem::BuildPerfSummary() const
 {
 	return BuildPerfSummaryFromAccum(PerfAccum);
+}
+
+bool UMurimPlaytestHookSubsystem::DispatchEvidenceStep(
+    const FMurimPlaytestStep& Step, AMurimGhostCamera* GhostCamera, UMurimTimeWeatherSubsystem* TW)
+{
+	if (Step.Op == TEXT("follow_route"))
+	{
+		return HandleFollowRouteStep(Step);
+	}
+	if (Step.Op == TEXT("probe_subject"))
+	{
+		return HandleProbeSubjectStep(Step, GhostCamera, TW);
+	}
+	if (Step.Op == TEXT("record_begin"))
+	{
+		return HandleRecordBeginStep(Step);
+	}
+	if (Step.Op == TEXT("record_end"))
+	{
+		return HandleRecordEndStep(Step, TW);
+	}
+	if (Step.Op == TEXT("sample_contact"))
+	{
+		return HandleSampleContactStep(Step, TW);
+	}
+	if (Step.Op == TEXT("audit_coverage"))
+	{
+		return HandleAuditCoverageStep(Step, TW);
+	}
+	return false;
+}
+
+bool UMurimPlaytestHookSubsystem::HandleFollowRouteStep(const FMurimPlaytestStep& Step)
+{
+	ActiveRouteWaypointsCm = Step.WaypointsCm;
+	ActiveRouteId = Step.RouteId.IsEmpty() ? Step.Target : Step.RouteId;
+	ActiveRouteOutputName = Step.OutputName;
+	ActiveRouteWaypointIndex = 0;
+	ActiveRouteFrameCount = 0;
+	ActiveRouteMaxFrames = FMath::Clamp(Step.MaxFrames > 0 ? Step.MaxFrames : 3600, 1, 14400);
+	ActiveRouteSpeedCmPerSec = FMath::Clamp(Step.StepSpeedCmPerSec > 0.0 ? Step.StepSpeedCmPerSec : 600.0, 150.0, 1800.0);
+	ActiveRouteTrace.Reset();
+	if (ActiveRouteWaypointsCm.IsEmpty())
+	{
+		RecordAssertionResult(ActiveRouteId, false, TEXT("follow_route has zero waypoints"));
+		return true;
+	}
+	bRouteFollowingActive = true;
+	return true;
+}
+
+bool UMurimPlaytestHookSubsystem::HandleProbeSubjectStep(
+    const FMurimPlaytestStep& Step, const AMurimGhostCamera* GhostCamera, const UMurimTimeWeatherSubsystem* TW)
+{
+	const FString Subject = Step.SubjectId.IsEmpty() ? Step.Target : Step.SubjectId;
+	const FVector TargetPt(Step.X, Step.Y, Step.Z);
+	FVector EyePt = TargetPt + FVector(-200.0, 0.0, 170.0);
+	if (GhostCamera)
+	{
+		const FMurimVec3& Pos = GhostCamera->GetPose().PositionCm;
+		EyePt = FVector(Pos.X, Pos.Y, Pos.Z);
+	}
+	static const FVector AnchorOffsets[4] = {
+	    FVector(0.0, 0.0, 0.0),
+	    FVector(0.0, 0.0, 80.0),
+	    FVector(35.0, 0.0, 40.0),
+	    FVector(-35.0, 0.0, 40.0),
+	};
+	int32 ClearAnchors = 0;
+	if (const UWorld* World = GetWorld())
+	{
+		FCollisionQueryParams Params(SCENE_QUERY_STAT(MurimProbeSubject), true);
+		if (GhostCamera) { Params.AddIgnoredActor(GhostCamera); }
+		for (const FVector& Offset : AnchorOffsets)
+		{
+			FHitResult Hit;
+			const FVector Anchor = TargetPt + Offset;
+			const bool bBlocked = World->LineTraceSingleByChannel(Hit, EyePt, Anchor, ECC_Visibility, Params);
+			if (!bBlocked || FVector::Dist(Hit.ImpactPoint, Anchor) <= 35.0)
+			{
+				++ClearAnchors;
+			}
+		}
+	}
+	else
+	{
+		ClearAnchors = 4;
+	}
+	FMurimCoverageAuditEntry Entry;
+	Entry.Key = Step.OutputName.IsEmpty() ? Subject : FPaths::GetBaseFilename(Step.OutputName);
+	Entry.SubjectId = Subject;
+	Entry.District = TW ? TW->GetCurrentDistrictDisplayName() : TEXT("Unknown");
+	Entry.VisibleAnchorFraction = static_cast<double>(ClearAnchors) / 4.0;
+	Entry.DistanceCm = FVector::Dist(EyePt, TargetPt);
+	Entry.bObstructed = (ClearAnchors < 3);
+	RecordedCoverageEntries.Add(Entry);
+	if (!Step.OutputName.IsEmpty())
+	{
+		FIntPoint Vp(ExpectedCaptureWidth, ExpectedCaptureHeight);
+		FIntPoint Bb(ExpectedCaptureWidth, ExpectedCaptureHeight);
+		double ScreenPct = 100.0;
+		QueryCurrentRenderDimensions(Vp, Bb, ScreenPct);
+		const UMurimUserSettings* Settings = UMurimUserSettings::Get();
+		const FString PresetStr = Settings ? GraphicsPresetToString(Settings->GetGraphicsQualityPreset()) : TEXT("High");
+		TSharedRef<FJsonObject> Obj = MakeShared<FJsonObject>();
+		Obj->SetNumberField(TEXT("schemaVersion"), 1);
+		Obj->SetStringField(TEXT("runId"), PlaytestRunId);
+		Obj->SetStringField(TEXT("subjectId"), Entry.SubjectId);
+		Obj->SetStringField(TEXT("ownerId"), Entry.SubjectId);
+		Obj->SetStringField(TEXT("district"), Entry.District);
+		Obj->SetStringField(TEXT("qualityPreset"), PresetStr);
+		Obj->SetNumberField(TEXT("viewportWidth"), Vp.X);
+		Obj->SetNumberField(TEXT("viewportHeight"), Vp.Y);
+		Obj->SetNumberField(TEXT("backbufferWidth"), Bb.X);
+		Obj->SetNumberField(TEXT("backbufferHeight"), Bb.Y);
+		Obj->SetObjectField(TEXT("pose"), BuildMetaCameraPoseObject(GhostCamera, ResolvePlayerController()));
+		TSharedRef<FJsonObject> ClockObj = MakeShared<FJsonObject>();
+		TSharedRef<FJsonObject> WeatherObj = MakeShared<FJsonObject>();
+		BuildMetaClockAndWeatherObjects(TW, ClockObj, WeatherObj);
+		Obj->SetObjectField(TEXT("clock"), ClockObj);
+		Obj->SetObjectField(TEXT("weather"), WeatherObj);
+		Obj->SetNumberField(TEXT("visibleAnchorFraction"), Entry.VisibleAnchorFraction);
+		Obj->SetNumberField(TEXT("distanceCm"), Entry.DistanceCm);
+		Obj->SetBoolField(TEXT("obstructed"), Entry.bObstructed);
+		FString OutJson;
+		const TSharedRef<TJsonWriter<>> Writer = TJsonWriterFactory<>::Create(&OutJson);
+		FJsonSerializer::Serialize(Obj, Writer);
+		WriteSanitizedJsonArtifact(Step.OutputName, OutJson);
+	}
+	return true;
+}
+
+bool UMurimPlaytestHookSubsystem::HandleRecordBeginStep(const FMurimPlaytestStep& Step)
+{
+	const FString RawStem = !Step.ClipStem.IsEmpty() ? Step.ClipStem : (!Step.OutputName.IsEmpty() ? Step.OutputName : Step.Target);
+	ContinuousRecordStem = FPaths::GetBaseFilename(FPaths::GetCleanFilename(RawStem));
+	if (ContinuousRecordStem.IsEmpty())
+	{
+		ContinuousRecordStem = TEXT("clip_unnamed");
+	}
+	ContinuousRecordFps = FMath::Clamp(Step.RecordFps > 0 ? Step.RecordFps : 60, 15, 120);
+	ContinuousRecordMaxFrames = FMath::Clamp(Step.MaxFrames > 0 ? Step.MaxFrames : 1800, 1, 7200);
+	ContinuousRecordFrameIndex = 0;
+	ContinuousRecordedFrames.Reset();
+	ContinuousRecordDir = FPaths::Combine(
+	    FPaths::ProjectSavedDir(), PlaytestOutDirRel, ContinuousRecordStem + TEXT("_frames"));
+	IFileManager::Get().MakeDirectory(*ContinuousRecordDir, true);
+	bContinuousRecordingActive = true;
+	return true;
+}
+
+bool UMurimPlaytestHookSubsystem::HandleRecordEndStep(const FMurimPlaytestStep& Step, const UMurimTimeWeatherSubsystem* TW)
+{
+	bContinuousRecordingActive = false;
+	const FString OutName = Step.OutputName.IsEmpty()
+	                            ? (ContinuousRecordStem + TEXT(".clip.json"))
+	                            : FPaths::GetCleanFilename(Step.OutputName);
+	TSharedRef<FJsonObject> Root = MakeShared<FJsonObject>();
+	Root->SetNumberField(TEXT("schemaVersion"), 1);
+	Root->SetStringField(TEXT("runId"), PlaytestRunId);
+	Root->SetStringField(TEXT("clipStem"), ContinuousRecordStem);
+	Root->SetNumberField(TEXT("fps"), ContinuousRecordFps);
+	Root->SetNumberField(TEXT("frameCount"), ContinuousRecordedFrames.Num());
+	if (TW)
+	{
+		Root->SetStringField(TEXT("district"), TW->GetCurrentDistrictDisplayName());
+		Root->SetNumberField(TEXT("endTickInDay"), TW->GetTickInDay());
+		TSharedRef<FJsonObject> ClockObj = MakeShared<FJsonObject>();
+		TSharedRef<FJsonObject> WeatherObj = MakeShared<FJsonObject>();
+		BuildMetaClockAndWeatherObjects(TW, ClockObj, WeatherObj);
+		Root->SetObjectField(TEXT("clock"), ClockObj);
+		Root->SetObjectField(TEXT("weather"), WeatherObj);
+	}
+	FIntPoint Vp(ExpectedCaptureWidth, ExpectedCaptureHeight);
+	FIntPoint Bb(ExpectedCaptureWidth, ExpectedCaptureHeight);
+	double ScreenPct = 100.0;
+	QueryCurrentRenderDimensions(Vp, Bb, ScreenPct);
+	const UMurimUserSettings* Settings = UMurimUserSettings::Get();
+	Root->SetStringField(TEXT("qualityPreset"), Settings ? GraphicsPresetToString(Settings->GetGraphicsQualityPreset()) : TEXT("High"));
+	Root->SetNumberField(TEXT("viewportWidth"), Vp.X);
+	Root->SetNumberField(TEXT("viewportHeight"), Vp.Y);
+	Root->SetNumberField(TEXT("backbufferWidth"), Bb.X);
+	Root->SetNumberField(TEXT("backbufferHeight"), Bb.Y);
+	Root->SetObjectField(TEXT("pose"), BuildMetaCameraPoseObject(ResolveGhostCamera(), ResolvePlayerController()));
+	TArray<TSharedPtr<FJsonValue>> FrameArr;
+	FrameArr.Reserve(ContinuousRecordedFrames.Num());
+	for (const FMurimRecordedClipFrame& Fr : ContinuousRecordedFrames)
+	{
+		TSharedRef<FJsonObject> FObj = MakeShared<FJsonObject>();
+		FObj->SetNumberField(TEXT("frameIndex"), Fr.FrameIndex);
+		FObj->SetNumberField(TEXT("ptsSec"), Fr.PtsSec);
+		FObj->SetNumberField(TEXT("tickInDay"), Fr.TickInDay);
+		FObj->SetBoolField(TEXT("paused"), Fr.bPaused);
+		FrameArr.Add(MakeShared<FJsonValueObject>(FObj));
+	}
+	Root->SetArrayField(TEXT("frames"), FrameArr);
+	FString OutJson;
+	const TSharedRef<TJsonWriter<>> Writer = TJsonWriterFactory<>::Create(&OutJson);
+	FJsonSerializer::Serialize(Root, Writer);
+	WriteSanitizedJsonArtifact(OutName, OutJson);
+	return true;
+}
+
+bool UMurimPlaytestHookSubsystem::HandleSampleContactStep(const FMurimPlaytestStep& Step, const UMurimTimeWeatherSubsystem* TW)
+{
+	const FVector ProbePt(Step.X, Step.Y, Step.Z);
+	bool bHit = false;
+	FVector ImpactPt = ProbePt;
+	FVector ImpactNormal = FVector::UpVector;
+	if (const UWorld* World = GetWorld())
+	{
+		FHitResult Hit;
+		const FVector Start = ProbePt + FVector(0.0, 0.0, 200.0);
+		const FVector End = ProbePt - FVector(0.0, 0.0, 400.0);
+		bHit = World->LineTraceSingleByChannel(Hit, Start, End, ECC_Visibility);
+		if (bHit)
+		{
+			ImpactPt = Hit.ImpactPoint;
+			ImpactNormal = Hit.ImpactNormal;
+		}
+	}
+	if (!Step.OutputName.IsEmpty())
+	{
+		TSharedRef<FJsonObject> Root = MakeShared<FJsonObject>();
+		Root->SetNumberField(TEXT("schemaVersion"), 1);
+		Root->SetStringField(TEXT("runId"), PlaytestRunId);
+		Root->SetStringField(TEXT("subjectId"), Step.SubjectId.IsEmpty() ? Step.Target : Step.SubjectId);
+		Root->SetBoolField(TEXT("hasContact"), bHit);
+		Root->SetNumberField(TEXT("probeZCm"), ProbePt.Z);
+		Root->SetNumberField(TEXT("contactZCm"), ImpactPt.Z);
+		Root->SetNumberField(TEXT("verticalDeltaCm"), FMath::Abs(ImpactPt.Z - ProbePt.Z));
+		Root->SetNumberField(TEXT("normalZ"), ImpactNormal.Z);
+		if (TW)
+		{
+			Root->SetNumberField(TEXT("tickInDay"), TW->GetTickInDay());
+		}
+		FString OutJson;
+		const TSharedRef<TJsonWriter<>> Writer = TJsonWriterFactory<>::Create(&OutJson);
+		FJsonSerializer::Serialize(Root, Writer);
+		WriteSanitizedJsonArtifact(Step.OutputName, OutJson);
+	}
+	return true;
+}
+
+bool UMurimPlaytestHookSubsystem::HandleAuditCoverageStep(const FMurimPlaytestStep& Step, const UMurimTimeWeatherSubsystem* TW)
+{
+	const FString OutName = Step.OutputName.IsEmpty() ? TEXT("coverage.json") : FPaths::GetCleanFilename(Step.OutputName);
+	TSharedRef<FJsonObject> Root = MakeShared<FJsonObject>();
+	Root->SetNumberField(TEXT("schemaVersion"), 1);
+	Root->SetStringField(TEXT("runId"), PlaytestRunId);
+	Root->SetStringField(TEXT("checkId"), ScriptCheckId);
+	Root->SetNumberField(TEXT("entryCount"), RecordedCoverageEntries.Num());
+	if (TW)
+	{
+		Root->SetStringField(TEXT("district"), TW->GetCurrentDistrictDisplayName());
+		TSharedRef<FJsonObject> ClockObj = MakeShared<FJsonObject>();
+		TSharedRef<FJsonObject> WeatherObj = MakeShared<FJsonObject>();
+		BuildMetaClockAndWeatherObjects(TW, ClockObj, WeatherObj);
+		Root->SetObjectField(TEXT("clock"), ClockObj);
+		Root->SetObjectField(TEXT("weather"), WeatherObj);
+	}
+	FIntPoint Vp(ExpectedCaptureWidth, ExpectedCaptureHeight);
+	FIntPoint Bb(ExpectedCaptureWidth, ExpectedCaptureHeight);
+	double ScreenPct = 100.0;
+	QueryCurrentRenderDimensions(Vp, Bb, ScreenPct);
+	const UMurimUserSettings* Settings = UMurimUserSettings::Get();
+	const FString PresetStr = Settings ? GraphicsPresetToString(Settings->GetGraphicsQualityPreset()) : TEXT("High");
+	Root->SetStringField(TEXT("qualityPreset"), PresetStr);
+	Root->SetNumberField(TEXT("viewportWidth"), Vp.X);
+	Root->SetNumberField(TEXT("viewportHeight"), Vp.Y);
+	Root->SetNumberField(TEXT("backbufferWidth"), Bb.X);
+	Root->SetNumberField(TEXT("backbufferHeight"), Bb.Y);
+	TArray<TSharedPtr<FJsonValue>> Arr;
+	Arr.Reserve(RecordedCoverageEntries.Num());
+	for (const FMurimCoverageAuditEntry& E : RecordedCoverageEntries)
+	{
+		TSharedRef<FJsonObject> Obj = MakeShared<FJsonObject>();
+		Obj->SetStringField(TEXT("key"), E.Key);
+		Obj->SetStringField(TEXT("subjectId"), E.SubjectId);
+		Obj->SetStringField(TEXT("ownerId"), E.SubjectId);
+		Obj->SetStringField(TEXT("district"), E.District);
+		Obj->SetStringField(TEXT("qualityPreset"), PresetStr);
+		Obj->SetNumberField(TEXT("visibleAnchorFraction"), E.VisibleAnchorFraction);
+		Obj->SetNumberField(TEXT("distanceCm"), E.DistanceCm);
+		Obj->SetBoolField(TEXT("obstructed"), E.bObstructed);
+		Arr.Add(MakeShared<FJsonValueObject>(Obj));
+	}
+	Root->SetArrayField(TEXT("records"), Arr);
+	FString OutJson;
+	const TSharedRef<TJsonWriter<>> Writer = TJsonWriterFactory<>::Create(&OutJson);
+	FJsonSerializer::Serialize(Root, Writer);
+	WriteSanitizedJsonArtifact(OutName, OutJson);
+	return true;
+}
+
+void UMurimPlaytestHookSubsystem::FlushActiveRouteTraceArtifact(bool bCompleted) const
+{
+	if (ActiveRouteOutputName.IsEmpty())
+	{
+		return;
+	}
+	const double FinalDispCm =
+	    (ActiveRouteTrace.Num() >= 2)
+	        ? FVector::Dist(ActiveRouteTrace[0].PositionCm, ActiveRouteTrace.Last().PositionCm)
+	        : 0.0;
+	TSharedRef<FJsonObject> Root = MakeShared<FJsonObject>();
+	Root->SetNumberField(TEXT("schemaVersion"), 1);
+	Root->SetStringField(TEXT("runId"), PlaytestRunId);
+	Root->SetStringField(TEXT("routeId"), ActiveRouteId);
+	Root->SetBoolField(TEXT("completed"), bCompleted);
+	Root->SetNumberField(TEXT("sampleCount"), ActiveRouteTrace.Num());
+	Root->SetNumberField(TEXT("finalDisplacementCm"), FinalDispCm);
+	TArray<TSharedPtr<FJsonValue>> SamplesArr;
+	SamplesArr.Reserve(ActiveRouteTrace.Num());
+	for (const FMurimRouteTraceSample& S : ActiveRouteTrace)
+	{
+		TSharedRef<FJsonObject> SObj = MakeShared<FJsonObject>();
+		SObj->SetNumberField(TEXT("frameIndex"), S.FrameIndex);
+		TArray<TSharedPtr<FJsonValue>> PosArr;
+		PosArr.Add(MakeShared<FJsonValueNumber>(S.PositionCm.X));
+		PosArr.Add(MakeShared<FJsonValueNumber>(S.PositionCm.Y));
+		PosArr.Add(MakeShared<FJsonValueNumber>(S.PositionCm.Z));
+		SObj->SetArrayField(TEXT("posCm"), PosArr);
+		SObj->SetNumberField(TEXT("yawDeg"), S.YawDeg);
+		SObj->SetNumberField(TEXT("pitchDeg"), S.PitchDeg);
+		SObj->SetBoolField(TEXT("blockingHit"), S.bHadBlockingHit);
+		SamplesArr.Add(MakeShared<FJsonValueObject>(SObj));
+	}
+	Root->SetArrayField(TEXT("samples"), SamplesArr);
+	FString OutJson;
+	const TSharedRef<TJsonWriter<>> Writer = TJsonWriterFactory<>::Create(&OutJson);
+	FJsonSerializer::Serialize(Root, Writer);
+	WriteSanitizedJsonArtifact(ActiveRouteOutputName, OutJson);
+}
+
+bool UMurimPlaytestHookSubsystem::AdvanceContinuousRecordingAndRoute(
+    float DeltaTime, AMurimGhostCamera* GhostCamera, UMurimTimeWeatherSubsystem* TW)
+{
+	if (bContinuousRecordingActive && ContinuousRecordFrameIndex < ContinuousRecordMaxFrames)
+	{
+		const FString FramePath = FPaths::Combine(
+		    ContinuousRecordDir, FString::Printf(TEXT("frame_%06d.png"), ContinuousRecordFrameIndex));
+		FMurimRecordedClipFrame Fr;
+		Fr.FrameIndex = ContinuousRecordFrameIndex;
+		Fr.PtsSec = static_cast<double>(ContinuousRecordFrameIndex) / static_cast<double>(ContinuousRecordFps);
+		Fr.TickInDay = TW ? TW->GetTickInDay() : 0;
+		Fr.bPaused = TW ? TW->IsPaused() : false;
+		ContinuousRecordedFrames.Add(Fr);
+		++ContinuousRecordFrameIndex;
+		if (bOffscreenSceneFallbackForCapture)
+		{
+			CaptureSceneAndUiOffscreenToPng(FramePath, ExpectedCaptureWidth, ExpectedCaptureHeight, false);
+		}
+		else if (GEngine && GEngine->GameViewport && GEngine->GameViewport->Viewport)
+		{
+			RequestPlaytestScreenshot(FramePath);
+		}
+	}
+
+	if (!bRouteFollowingActive)
+	{
+		return false;
+	}
+	if (!GhostCamera || ActiveRouteFrameCount >= ActiveRouteMaxFrames)
+	{
+		bRouteFollowingActive = false;
+		FlushActiveRouteTraceArtifact(false);
+		return false;
+	}
+
+	while (ActiveRouteWaypointIndex < ActiveRouteWaypointsCm.Num())
+	{
+		const FMurimGhostCameraPose& Pose = GhostCamera->GetPose();
+		const FVector CurPos(Pose.PositionCm.X, Pose.PositionCm.Y, Pose.PositionCm.Z);
+		if (FVector::Dist(ActiveRouteWaypointsCm[ActiveRouteWaypointIndex], CurPos) > 45.0)
+		{
+			break;
+		}
+		++ActiveRouteWaypointIndex;
+	}
+
+	if (ActiveRouteWaypointIndex >= ActiveRouteWaypointsCm.Num())
+	{
+		bRouteFollowingActive = false;
+		FlushActiveRouteTraceArtifact(true);
+		return false;
+	}
+
+	const FVector TargetWp = ActiveRouteWaypointsCm[ActiveRouteWaypointIndex];
+	bool bBlockingHit = false;
+	GhostCamera->StepPlaytestRouteTowards(TargetWp, ActiveRouteSpeedCmPerSec, static_cast<double>(DeltaTime), bBlockingHit);
+	const FMurimGhostCameraPose& PostPose = GhostCamera->GetPose();
+	FMurimRouteTraceSample Sample;
+	Sample.FrameIndex = ActiveRouteFrameCount;
+	Sample.PositionCm = FVector(PostPose.PositionCm.X, PostPose.PositionCm.Y, PostPose.PositionCm.Z);
+	Sample.YawDeg = PostPose.YawDeg;
+	Sample.PitchDeg = PostPose.PitchDeg;
+	Sample.bHadBlockingHit = bBlockingHit;
+	ActiveRouteTrace.Add(Sample);
+
+	if (FVector::Dist(TargetWp, Sample.PositionCm) <= 45.0)
+	{
+		++ActiveRouteWaypointIndex;
+	}
+	++ActiveRouteFrameCount;
+	return true;
 }
 
 bool UMurimPlaytestHookSubsystem::WriteSanitizedJsonArtifact(const FString& Filename, const FString& JsonContent) const

@@ -4,14 +4,18 @@
 #include "CoreMinimal.h"
 #include "MurimClockModel.h"
 #include "MurimDistrictModel.h"
+#include "MurimMotionModel.h"
+#include "MurimShelterGrid.h"
 #include "MurimWeatherSeasonModel.h"
 #include "Subsystems/WorldSubsystem.h"
 #include "MurimTimeWeatherSubsystem.generated.h"
 
 class ADirectionalLight;
 class AExponentialHeightFog;
+class AMurimBerthActor;
 class AMurimGhostCamera;
 class AMurimInteriorShelterVolume;
+class APostProcessVolume;
 class ASkyLight;
 class ULightComponent;
 class ULocalFogVolumeComponent;
@@ -59,18 +63,37 @@ public:
 	void RegisterShelterVolume(AMurimInteriorShelterVolume* Volume);
 	void UnregisterShelterVolume(AMurimInteriorShelterVolume* Volume);
 
+	/** Registers/unregisters moored berths so Tick updates all berths in one cached batch. */
+	void RegisterBerthActor(AMurimBerthActor* Berth);
+	void UnregisterBerthActor(AMurimBerthActor* Berth);
+
+	bool IsShuangjinCityWorld() const;
+	const FMurimMotionModel& GetMotionModel() const { return MotionModel; }
+	const FMurimMotionSnapshot& GetMotionSnapshot() const { return MotionModel.GetSnapshot(); }
+	const FMurimShelterGrid& GetShelterGrid() const { return ShelterGrid; }
+
 #if !UE_BUILD_SHIPPING
 	void SetForcedSeed(uint64 InForcedSeed);
 	void ClearForcedSeed();
 	void AdvanceTimeTicks(uint64 TicksToAdvance);
 	void ForceClockState(int32 Year, EMurimSeason Season, int32 DayOfSeason, int32 TickInDay);
 	void ForceWeather(EMurimWeatherState TargetState, bool bImmediate);
+	void SetForceShuangjinCityModeForTest(TOptional<bool> bForceCityMode);
+	bool RebuildShelterGridFromShelters(const TArray<FMurimBuildingShelterSpec>& InShelters);
 	UNiagaraComponent* GetBoundVfxComponent(FName SceneTag) const;
 	AActor* GetBoundCanopyShaftsActor() const { return CachedCanopyShaftsActor.Get(); }
 	uint64 GetLocalFogDirtyUpdateCount() const { return LocalFogDirtyUpdateCount; }
 	int32 GetShadowCastingUrbanLightCount() const { return ActiveShadowCastingUrbanLights; }
 	int32 GetBoundLowTierFillCount() const { return CachedLowTierFillLights.Num(); }
 	const TArray<FVector4f>& GetShelterRoofBoxesFloat4() const { return ShelterRoofBoxArray; }
+	const TArray<int32>& GetShelterCellOffsets() const { return ShelterGrid.GetCells(); }
+	const TArray<int32>& GetShelterBoxIndices() const { return ShelterGrid.GetIndices(); }
+	int32 GetRegisteredBerthCount() const { return CachedBerths.Num(); }
+	int32 GetBoundLocalVfxCount() const { return CachedLocalVfxComps.Num(); }
+	UNiagaraComponent* GetBoundLocalVfxComponent(int32 Index) const
+	{
+		return CachedLocalVfxComps.IsValidIndex(Index) ? CachedLocalVfxComps[Index].Comp.Get() : nullptr;
+	}
 #endif
 
 	const FMurimClockModel& GetClockModel() const { return ClockModel; }
@@ -91,6 +114,15 @@ public:
 	bool IsTitleScreenMode() const { return bTitleScreenMode; }
 	bool IsCameraSheltered() const { return LastCameraShelterAlpha > 0.25f; }
 	bool IsLowTierIndirectBounceActive() const;
+	/** §2.4: Shuangjin requires a validated complete 4609-entry grid before activation. */
+	bool CanActivateCityShelterGrid() const
+	{
+		return ShelterGrid.IsValidCompleteGrid() && !ShelterRoofBoxArray.IsEmpty();
+	}
+
+#if !UE_BUILD_SHIPPING
+	bool ReloadShelterDataFromPathForTest(const FString& OverrideFullPath);
+#endif
 
 	FOnMurimTimeWeatherChanged& OnTimeWeatherChanged() { return TimeWeatherChangedDelegate; }
 
@@ -132,15 +164,39 @@ private:
 		float LastUrbanWeight = -1.0f;
 	};
 
+	enum class ESJLocalVfxKind : uint8
+	{
+		Floaters = 0,
+		Chimney,
+		Cooking,
+		Incense,
+		Dust,
+		Drip,
+		Drain,
+		Splash
+	};
+
+	struct FLocalVfxEntry
+	{
+		TWeakObjectPtr<UNiagaraComponent> Comp;
+		ESJLocalVfxKind Kind = ESJLocalVfxKind::Floaters;
+		FVfxPushCache Cache;
+	};
+
 	void BuildShelterRoofBoxesArray();
 	void RefreshSnapshotsAndOutputs();
 	void ResetCachedSceneBindings(bool bResetDirtyCounter);
+	void RefreshShuangjinCityWorldFlag();
 	void BindWorldActor(AActor* Actor);
 	bool TryBindSceneEnvironmentActor(AActor* Actor);
+	bool TryBindLocalVfxActor(AActor* Actor);
+	static bool TryResolveLocalVfxKind(const FString& NameStr, ESJLocalVfxKind& OutKind);
 	void BindTaggedLightActor(AActor* Actor);
 	void PushShelterRoofBoxesToVfx(UNiagaraComponent* Comp) const;
 	void BuildMpcSnapshot();
 	void PushSnapshotToMpc();
+	void PushMotionSnapshotToMpc();
+	void StepRegisteredBerths(bool bForceAll = false);
 	void UpdateLightingAndVfx();
 	void UpdateUrbanAndLowTierLighting(float UrbanLightWeight);
 	void UpdateCameraShelterAndDistrict();
@@ -152,6 +208,8 @@ private:
 	void ApplyCachedVfxParams(UNiagaraComponent* Comp, FVfxPushCache& Cache, float SpawnRateScale, float SimSpeed,
 	                          const FVector& WindVec) const;
 	void UpdateFlameVfxSystems(float SimSpeed, const FVector& WindVec);
+	void UpdateLocalVfxSystems(float SimSpeed, const FVector& WindVec);
+	float ComputeLocalVfxSpawnRate(ESJLocalVfxKind Kind) const;
 	void DeactivateInactiveWeatherVfx() const;
 	AMurimGhostCamera* ResolveGhostCameraCached();
 	void HandleApplicationDeactivated();
@@ -160,13 +218,21 @@ private:
 	FMurimWeatherConfig WeatherConfig;
 	FMurimDistrictsConfig DistrictsConfig;
 	FMurimShuangjinBoundsConfig BoundsConfig;
+	FMurimMotionConfig MotionConfig;
 	FMurimClockModel ClockModel;
 	FMurimWeatherSeasonModel WeatherModel;
 	FMurimDistrictModel DistrictModel;
+	FMurimMotionModel MotionModel;
+	FMurimShelterGrid ShelterGrid;
 
 	TArray<FMurimBuildingShelterSpec> BuildingShelters;
 	FVector4f ShelterBoundsMinMaxCm = FVector4f(-26400.0f, -28800.0f, 24800.0f, 28800.0f);
 	TArray<FVector4f> ShelterRoofBoxArray;
+	bool bLoadedBuildingsFromDisk = false;
+	bool bCachedIsShuangjinCityWorld = false;
+#if !UE_BUILD_SHIPPING
+	TOptional<bool> ForcedShuangjinCityMode;
+#endif
 
 	uint64 ActiveWorldSeed = 20260101ULL;
 	bool bHasForcedSeed = false;
@@ -184,6 +250,14 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<UMaterialParameterCollectionInstance> CachedMpcInstance = nullptr;
 
+	UPROPERTY(Transient)
+	TObjectPtr<UMaterialParameterCollection> CachedSJMotionMpcAsset = nullptr;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UMaterialParameterCollectionInstance> CachedSJMotionMpcInstance = nullptr;
+
+	TArray<TWeakObjectPtr<AMurimBerthActor>> CachedBerths;
+
 	struct FLocalFogCacheState
 	{
 		bool bValid = false;
@@ -197,12 +271,14 @@ private:
 	TWeakObjectPtr<ADirectionalLight> CachedSunLight;
 	TWeakObjectPtr<ADirectionalLight> CachedMoonLight;
 	TWeakObjectPtr<ASkyLight> CachedSkyLight;
+	TWeakObjectPtr<APostProcessVolume> CachedPostProcessVolume;
 	TWeakObjectPtr<AExponentialHeightFog> CachedHeightFog;
 	TWeakObjectPtr<AMurimGhostCamera> CachedGhostCamera;
 	TWeakObjectPtr<AActor> CachedCanopyShaftsActor;
 	TWeakObjectPtr<UNiagaraComponent> CachedVfxComps[VfxSlotCount];
 	FVfxPushCache CachedVfxState[VfxSlotCount];
 	TArray<FFlameVfxEntry> CachedFlameVfxComps;
+	TArray<FLocalVfxEntry> CachedLocalVfxComps;
 	TArray<TWeakObjectPtr<AMurimInteriorShelterVolume>> CachedShelterVolumes;
 	TArray<TWeakObjectPtr<ULocalFogVolumeComponent>> CachedLocalFogVolumes;
 	TArray<FCachedLightEntry> CachedUrbanLights;
@@ -215,6 +291,32 @@ private:
 	FMurimMpcParameterSnapshot CachedMpcSnapshot;
 	FMurimMpcParameterSnapshot LastPushedMpcSnapshot;
 	bool bHasPushedMpcSnapshot = false;
+	bool bHasPushedMotionConfigToMpc = false;
+	float LastPushedMotionPhaseSec = -1.0f;
+	float LastPushedMotionRunoff01 = -1.0f;
+	FLinearColor LastPushedMotionGust012 = FLinearColor(-1.0f, -1.0f, -1.0f, 0.0f);
+	bool bHasCheckedCameraShelter = false;
+	FVector LastCheckedCameraPosCm = FVector::ZeroVector;
+	bool bHasVfxTrackPose = false;
+	FVector LastVfxTrackCamLoc = FVector::ZeroVector;
+	double LastVfxTrackYawDeg = 0.0;
+	bool bHasAppliedUrbanLighting = false;
+	float LastAppliedUrbanLightWeight = -1.0f;
+	bool bLastAppliedLowTierBounce = false;
+	bool bHasAppliedFlameVfx = false;
+	float LastFlameSimSpeed = -1.0f;
+	float LastFlameUrbanWeight = -1.0f;
+	FVector LastFlameWindVec = FVector::ZeroVector;
+	bool bHasAppliedLocalVfx = false;
+	float LastLocalVfxSimSpeed = -1.0f;
+	float LastLocalVfxRain = -1.0f;
+	float LastLocalVfxRunoff = -1.0f;
+	float LastLocalVfxUrban = -1.0f;
+	float LastLocalVfxWind = -1.0f;
+	float LastLocalVfxSunlitMote = -1.0f;
+	EMurimSeason LastLocalVfxSeason = EMurimSeason::Spring;
+	FVector LastLocalVfxWindVec = FVector::ZeroVector;
+	uint32 BerthStepCounter = 0;
 	bool bOutputsUpToDate = false;
 	FDelegateHandle FocusDeactivatedHandle;
 	FDelegateHandle SettingsChangedHandle;

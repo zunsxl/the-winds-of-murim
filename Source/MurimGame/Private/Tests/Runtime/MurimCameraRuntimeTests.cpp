@@ -137,6 +137,21 @@ bool FMurimGhostCameraCollisionT01Test::RunTest(const FString& Parameters)
 	TestTrue(TEXT("T-ENG-01 Sky ceiling clamps Z <= 16000 cm"),
 	         GhostCam->GetPose().PositionCm.Z <= 16000.0 && GhostCam->GetPose().PositionCm.Z >= 15999.5);
 
+	// §2.3 Post-resolve penetration & bounds recheck: tight corner wedge with boosted long frames.
+	SpawnWallBlocker(World, FVector(500.0, 230.0, 400.0), FVector(400.0, 30.0, 400.0));
+	GhostCam->SetCameraPoseForPlaytest(150.0, 150.0, 300.0, 45.0, 0.0);
+	FMurimGhostCameraInput CornerInput;
+	CornerInput.ForwardAxis = 1;
+	CornerInput.bShiftHeld = true;
+	CornerInput.SavedBaseFlightSpeedCmPerSec = 1800.0;
+	for (int32 Step = 0; Step < 15; ++Step)
+	{
+		GhostCam->StepCamera(0.10f, CornerInput);
+	}
+	const FMurimGhostCameraPose& CornerPose = GhostCam->GetPose();
+	TestTrue(TEXT("T-ENG-01 Penetration recheck keeps camera outside corner walls (X <= 175, Y <= 175)"),
+	         CornerPose.PositionCm.X <= 175.0 && CornerPose.PositionCm.Y <= 175.0);
+
 	return !HasAnyErrors();
 }
 
@@ -203,14 +218,100 @@ bool FMurimGhostCameraControlsT03Test::RunTest(const FString& Parameters)
 	TestTrue(TEXT("T-ENG-03 Wheel up scales session speed (~1036.8 cm/s) without altering BaseFlightSpeed"),
 	         FMath::IsNearlyEqual(GhostCam->GetPose().ActiveSessionSpeedCmPerSec, 600.0 * 1.2 * 1.2 * 1.2, 2.0));
 
-	// Move away, trigger Home, then verify manual look cancels Home immediately
+	// Move away, trigger Home, then verify manual look cancels Home immediately with zero snap
 	GhostCam->SetCameraPoseForPlaytest(2000.0, 2000.0, 1200.0, 45.0, -10.0);
 	PC->TriggerReturnHome();
 	PC->PlayerTick(0.05f);
 	TestTrue(TEXT("T-ENG-03 Home transition started"), GhostCam->GetPose().bInHomeTransition);
+	const FMurimVec3 PreCancelPos = GhostCam->GetPose().PositionCm;
 	PC->InjectSyntheticMouseLook(FVector2D(15.0f, 0.0f));
 	PC->PlayerTick(0.05f);
 	TestFalse(TEXT("T-ENG-03 Manual input cancels Home transition immediately"), GhostCam->GetPose().bInHomeTransition);
+	const FMurimVec3 PostCancelPos = GhostCam->GetPose().PositionCm;
+	TestTrue(TEXT("T-ENG-03 Manual look cancel preserves resolved position with zero snap"),
+	         FVector::Dist(FVector(PreCancelPos.X, PreCancelPos.Y, PreCancelPos.Z),
+	                       FVector(PostCancelPos.X, PostCancelPos.Y, PostCancelPos.Z)) < 5.0);
+
+	// Verify manual flight cancel parity from resolved pose with zero snap
+	GhostCam->SetCameraPoseForPlaytest(2000.0, 2000.0, 1200.0, 45.0, -10.0);
+	PC->TriggerReturnHome();
+	PC->PlayerTick(0.05f);
+	TestTrue(TEXT("T-ENG-03 Home transition started (flight cancel check)"), GhostCam->GetPose().bInHomeTransition);
+	const FMurimVec3 PreFlightCancelPos = GhostCam->GetPose().PositionCm;
+	PC->InjectSyntheticKeyAxis(1, 0, 0, false, false);
+	PC->PlayerTick(0.05f);
+	TestFalse(TEXT("T-ENG-03 Manual flight input cancels Home transition immediately"),
+	          GhostCam->GetPose().bInHomeTransition);
+	const FMurimVec3 PostFlightCancelPos = GhostCam->GetPose().PositionCm;
+	TestTrue(TEXT("T-ENG-03 Manual flight cancel preserves resolved position with zero snap"),
+	         FVector::Dist(FVector(PreFlightCancelPos.X, PreFlightCancelPos.Y, PreFlightCancelPos.Z),
+	                       FVector(PostFlightCancelPos.X, PostFlightCancelPos.Y, PostFlightCancelPos.Z)) < 60.0);
+	PC->ClearHeldInputs();
+
+	// §2.3 Occluded Home routing via baked air links: closed-door room, upper floor, and below bridge.
+	// Build a solid wall blocking direct line from (4000, 0, Z) to Home (-17200, -1800, 390).
+	SpawnWallBlocker(World, FVector(3400.0, 0.0, 1000.0), FVector(40.0, 1200.0, 1200.0));
+	// Bridge deck overhead at (4000, -2500, 560) blocking straight-up flight, plus west bridge
+	// abutment/pier at (3400, -2500, 300) blocking direct -X line to Home so the camera must exit
+	// laterally under the span and climb via LNK_Air_BridgeExit.
+	SpawnWallBlocker(World, FVector(4000.0, -2500.0, 560.0), FVector(600.0, 600.0, 40.0));
+	SpawnWallBlocker(World, FVector(3400.0, -2500.0, 300.0), FVector(40.0, 600.0, 300.0));
+
+	TArray<FMurimAirLinkSpec> TestLinks;
+	{
+		FMurimAirLinkSpec RoomExit;
+		RoomExit.Id = TEXT("LNK_Air_RoomExit");
+		RoomExit.FromNode = TEXT("ROOM_Aperture");
+		RoomExit.ToNode = TEXT("AIR_Overhead");
+		RoomExit.PointsCm = {FVector(4000.0, 1400.0, 400.0), FVector(4000.0, 1400.0, 6500.0)};
+		TestLinks.Add(RoomExit);
+
+		FMurimAirLinkSpec BridgeExit;
+		BridgeExit.Id = TEXT("LNK_Air_BridgeExit");
+		BridgeExit.FromNode = TEXT("BRIDGE_Under");
+		BridgeExit.ToNode = TEXT("AIR_Overhead");
+		BridgeExit.PointsCm = {FVector(4800.0, -2500.0, 320.0), FVector(4800.0, -2500.0, 6500.0)};
+		TestLinks.Add(BridgeExit);
+
+		FMurimAirLinkSpec Overhead;
+		Overhead.Id = TEXT("LNK_Air_OverheadHome");
+		Overhead.FromNode = TEXT("AIR_Overhead");
+		Overhead.ToNode = TEXT("AIR_Home");
+		Overhead.PointsCm = {
+			FVector(4000.0, 1400.0, 6500.0),
+			FVector(-17200.0, -1800.0, 6500.0),
+			FVector(-17200.0, -1800.0, 390.0),
+		};
+		TestLinks.Add(Overhead);
+	}
+	GhostCam->SetAirLinksForTest(TestLinks);
+
+	const double PreservedSpeed = GhostCam->GetPose().ActiveSessionSpeedCmPerSec;
+	const FVector OccludedStarts[3] = {
+		FVector(4000.0, 0.0, 320.0),      // Closed-door room (wall blocks direct -X to Home)
+		FVector(4000.0, 0.0, 900.0),      // Upper floor behind wall
+		FVector(4000.0, -2500.0, 320.0),  // Below bridge deck (overhead deck blocks straight up)
+	};
+	for (int32 CaseIdx = 0; CaseIdx < 3; ++CaseIdx)
+	{
+		GhostCam->SetCameraPoseForPlaytest(OccludedStarts[CaseIdx].X, OccludedStarts[CaseIdx].Y,
+		                                   OccludedStarts[CaseIdx].Z, 120.0, -15.0);
+		GhostCam->RequestHomeTransition();
+		TestTrue(FString::Printf(TEXT("T-ENG-03 Case %d planned multi-segment air-link route"), CaseIdx),
+		         GhostCam->GetPlannedHomePathCm().Num() >= 3);
+		for (int32 Step = 0; Step < 18; ++Step)
+		{
+			GhostCam->StepCamera(0.05f, FMurimGhostCameraInput{});
+		}
+		const FMurimGhostCameraPose& EndPose = GhostCam->GetPose();
+		TestFalse(FString::Printf(TEXT("T-ENG-03 Case %d Home route finished within 0.90s"), CaseIdx),
+		          EndPose.bInHomeTransition);
+		TestTrue(FString::Printf(TEXT("T-ENG-03 Case %d reached Home position cleanly"), CaseIdx),
+		         FVector::Dist(FVector(EndPose.PositionCm.X, EndPose.PositionCm.Y, EndPose.PositionCm.Z),
+		                       FVector(-17200.0, -1800.0, 390.0)) < 15.0);
+		TestTrue(FString::Printf(TEXT("T-ENG-03 Case %d preserved session flight speed"), CaseIdx),
+		         FMath::IsNearlyEqual(EndPose.ActiveSessionSpeedCmPerSec, PreservedSpeed, 0.5));
+	}
 
 	return !HasAnyErrors();
 }

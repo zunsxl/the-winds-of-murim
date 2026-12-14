@@ -6,12 +6,15 @@
 #include "Tickable.h"
 #include "MurimPlaytestHookSubsystem.generated.h"
 
+class AActor;
 class AMurimGhostCamera;
 class AMurimGameMode;
 class AMurimPlayerController;
 class FJsonObject;
 class IConsoleObject;
 class UMurimTimeWeatherSubsystem;
+class USceneCaptureComponent2D;
+class UTextureRenderTarget2D;
 
 #if !UE_BUILD_SHIPPING
 struct FMurimPlaytestStep
@@ -67,6 +70,13 @@ struct FMurimPlaytestStep
 	FString ControlType;
 	FString StateName;
 	FString CursorState;
+	FString RouteId;
+	FString SubjectId;
+	FString ClipStem;
+	int32 RecordFps = 60;
+	int32 MaxFrames = 1800;
+	double StepSpeedCmPerSec = 600.0;
+	TArray<FVector> WaypointsCm;
 };
 
 DECLARE_DELEGATE_RetVal_OneParam(bool, FMurimPlaytestUiHook, const FMurimPlaytestStep&);
@@ -141,6 +151,21 @@ public:
 #endif
 
 private:
+	// Cached offscreen render targets reused across frames (only allocated/used when !UE_BUILD_SHIPPING).
+	// Declared at the top of private: outside #if !UE_BUILD_SHIPPING so UHT reflection stays valid
+	// across all build targets and STRUCT_OFFSET remains < 256 bytes (before the 32 KiB perf accumulators).
+	UPROPERTY(Transient)
+	TObjectPtr<UTextureRenderTarget2D> CachedOffscreenSceneRT = nullptr;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTextureRenderTarget2D> CachedOffscreenUiRT = nullptr;
+
+	UPROPERTY(Transient)
+	TObjectPtr<AActor> CachedOffscreenCaptureActor = nullptr;
+
+	UPROPERTY(Transient)
+	TObjectPtr<USceneCaptureComponent2D> CachedOffscreenCaptureComp = nullptr;
+
 #if !UE_BUILD_SHIPPING
 	void ParseCommandLineFlags();
 	void RegisterConsoleCommands();
@@ -162,7 +187,16 @@ private:
 	bool DispatchControllerInputStep(const FMurimPlaytestStep& Step, AMurimPlayerController* PC);
 	bool DispatchAssertStep(const FMurimPlaytestStep& Step, AMurimGameMode* GM, AMurimGhostCamera* GhostCamera, UMurimTimeWeatherSubsystem* TW);
 	bool DispatchVfxAssertStep(const FMurimPlaytestStep& Step, const UMurimTimeWeatherSubsystem* TW);
+	bool DispatchEvidenceStep(const FMurimPlaytestStep& Step, AMurimGhostCamera* GhostCamera, UMurimTimeWeatherSubsystem* TW);
 	bool DispatchArtifactStep(const FMurimPlaytestStep& Step);
+	bool AdvanceContinuousRecordingAndRoute(float DeltaTime, AMurimGhostCamera* GhostCamera, UMurimTimeWeatherSubsystem* TW);
+	void FlushActiveRouteTraceArtifact(bool bCompleted) const;
+	bool HandleFollowRouteStep(const FMurimPlaytestStep& Step);
+	bool HandleProbeSubjectStep(const FMurimPlaytestStep& Step, const AMurimGhostCamera* GhostCamera, const UMurimTimeWeatherSubsystem* TW);
+	bool HandleRecordBeginStep(const FMurimPlaytestStep& Step);
+	bool HandleRecordEndStep(const FMurimPlaytestStep& Step, const UMurimTimeWeatherSubsystem* TW);
+	bool HandleSampleContactStep(const FMurimPlaytestStep& Step, const UMurimTimeWeatherSubsystem* TW);
+	bool HandleAuditCoverageStep(const FMurimPlaytestStep& Step, const UMurimTimeWeatherSubsystem* TW);
 	void TryCaptureCompanionPassTimeState(const FString& OutPath);
 	bool TriggerCaptureToPath(const FString& OutPath, const FString& FailureTag);
 	bool HandleCaptureMotionPair(const FMurimPlaytestStep& Step, const FString& OutDir, const FString& SafeName);
@@ -203,6 +237,7 @@ private:
 	bool bCaptureDeterminismInitialized = false;
 	uint64 ForcedSeed = 20260101ULL;
 	FString PlaytestOutDirRel = TEXT("PlaytestCaptures");
+	FString PlaytestRunId = TEXT("local_run");
 	FString ScriptCheckId;
 
 	int32 ExpectedCaptureWidth = 1920;
@@ -212,6 +247,13 @@ private:
 	FIntPoint LastObservedViewportSize = FIntPoint::ZeroValue;
 	FIntPoint LastObservedBackbufferSize = FIntPoint::ZeroValue;
 	bool bOffscreenSceneFallbackForCapture = false;
+	bool bHasLastOffscreenCaptureState = false;
+	FVector LastOffscreenCaptureLoc = FVector::ZeroVector;
+	FRotator LastOffscreenCaptureRot = FRotator::ZeroRotator;
+	bool bLastOffscreenLumenGi = false;
+	bool bLastOffscreenLumenRefl = false;
+	int32 LastOffscreenTickInDay = -1;
+	int32 LastOffscreenWeather = -1;
 
 	bool bScriptRunning = false;
 	bool bScriptPassed = true;
@@ -260,7 +302,15 @@ private:
 	void EndPerfWindow();
 	void QueryCurrentRenderDimensions(FIntPoint& OutViewport, FIntPoint& OutBackbuffer, double& OutScreenPct) const;
 	bool EnsureCaptureResolutionSettled();
-	bool CaptureSceneAndUiOffscreenToPng(const FString& OutPath, int32 TargetW, int32 TargetH);
+	UTextureRenderTarget2D* EnsureCachedOffscreenSceneRT(int32 TargetW, int32 TargetH);
+	UTextureRenderTarget2D* EnsureCachedOffscreenUiRT(int32 TargetW, int32 TargetH);
+	USceneCaptureComponent2D* EnsureCachedOffscreenCaptureComponent(UWorld* World, UTextureRenderTarget2D* SceneRT);
+	void DestroyCachedOffscreenCaptureActor();
+	bool RenderSceneViewOffscreen(
+	    UWorld* World, UTextureRenderTarget2D* SceneRT, const FMinimalViewInfo& CamView, int32 TargetW, int32 TargetH,
+	    TArray<FColor>& OutBitmap);
+	bool CaptureSceneAndUiOffscreenToPng(
+	    const FString& OutPath, int32 TargetW, int32 TargetH, bool bWriteSidecar = true);
 	bool CaptureUiWidgetOffscreenToPng(const FString& OutPath, int32 TargetW, int32 TargetH);
 	bool WriteCaptureMetaSidecar(const FString& PngPath, int32 ExpectedW, int32 ExpectedH, bool bOffscreenUiOnly) const;
 
@@ -294,5 +344,49 @@ private:
 	TArray<FString> AssertionLogLines;
 	TArray<IConsoleObject*> ConsoleCommands;
 	FMurimPlaytestUiHook UiHookHandler;
+
+	// v0.2.1 continuous recording, route traversal, and coverage audit state (non-Shipping only)
+	struct FMurimRouteTraceSample
+	{
+		int32 FrameIndex = 0;
+		FVector PositionCm = FVector::ZeroVector;
+		double YawDeg = 0.0;
+		double PitchDeg = 0.0;
+		bool bHadBlockingHit = false;
+	};
+	struct FMurimCoverageAuditEntry
+	{
+		FString Key;
+		FString SubjectId;
+		FString District;
+		double VisibleAnchorFraction = 0.0;
+		double DistanceCm = 0.0;
+		bool bObstructed = false;
+	};
+	struct FMurimRecordedClipFrame
+	{
+		int32 FrameIndex = 0;
+		double PtsSec = 0.0;
+		int32 TickInDay = 0;
+		bool bPaused = false;
+	};
+	bool bRouteFollowingActive = false;
+	FString ActiveRouteId;
+	FString ActiveRouteOutputName;
+	TArray<FVector> ActiveRouteWaypointsCm;
+	int32 ActiveRouteWaypointIndex = 0;
+	int32 ActiveRouteFrameCount = 0;
+	int32 ActiveRouteMaxFrames = 3600;
+	double ActiveRouteSpeedCmPerSec = 600.0;
+	TArray<FMurimRouteTraceSample> ActiveRouteTrace;
+
+	bool bContinuousRecordingActive = false;
+	FString ContinuousRecordStem;
+	FString ContinuousRecordDir;
+	int32 ContinuousRecordFps = 60;
+	int32 ContinuousRecordFrameIndex = 0;
+	int32 ContinuousRecordMaxFrames = 1800;
+	TArray<FMurimRecordedClipFrame> ContinuousRecordedFrames;
+	TArray<FMurimCoverageAuditEntry> RecordedCoverageEntries;
 #endif
 };

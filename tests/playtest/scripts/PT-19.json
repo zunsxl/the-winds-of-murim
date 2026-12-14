@@ -36,22 +36,28 @@
     },
     {
       "op": "set_camera_pose",
-      "x": 9370.0,
+      "x": 9940.0,
       "y": -2800.0,
-      "z": 945.0,
-      "yaw": 0.0,
-      "pitch": -2.0
+      "z": 965.0,
+      "yaw": 180.0,
+      "pitch": -5.0
     },
     {
       "op": "wait_frames",
-      "frames": 8
+      "frames": 12
     },
     {
       "op": "interact_door"
     },
     {
       "op": "wait_seconds",
-      "durationSec": 0.7
+      "durationSec": 0.75
+    },
+    {
+      "op": "assert_state",
+      "target": "door_open",
+      "output": "LM_GrandTeahouse_Door_01",
+      "flag": true
     },
     {
       "op": "force_clock",
@@ -76,15 +82,21 @@
     },
     {
       "op": "set_camera_pose",
-      "x": 9950.0,
-      "y": -2800.0,
-      "z": 975.0,
+      "x": 10020.0,
+      "y": -2740.0,
+      "z": 965.0,
       "yaw": 172.0,
-      "pitch": -6.0
+      "pitch": -8.0
     },
     {
       "op": "wait_frames",
       "frames": 30
+    },
+    {
+      "op": "assert_state",
+      "target": "door_open",
+      "output": "LM_GrandTeahouse_Door_01",
+      "flag": true
     },
     {
       "op": "capture_screenshot",
@@ -113,15 +125,21 @@
     },
     {
       "op": "set_camera_pose",
-      "x": 9950.0,
-      "y": -2800.0,
-      "z": 975.0,
+      "x": 10020.0,
+      "y": -2740.0,
+      "z": 965.0,
       "yaw": 172.0,
-      "pitch": -6.0
+      "pitch": -8.0
     },
     {
       "op": "wait_frames",
       "frames": 30
+    },
+    {
+      "op": "assert_state",
+      "target": "door_open",
+      "output": "LM_GrandTeahouse_Door_01",
+      "flag": true
     },
     {
       "op": "capture_screenshot",
@@ -131,7 +149,7 @@
       "op": "set_camera_pose",
       "x": 10800.0,
       "y": -2800.0,
-      "z": 950.0,
+      "z": 965.0,
       "yaw": 0.0,
       "pitch": 0.0
     },

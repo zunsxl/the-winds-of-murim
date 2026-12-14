@@ -255,6 +255,19 @@ void FMurimGhostCameraModel::CommitResolvedPosition(const FMurimVec3& WorldResol
 	Pose.PositionCm = ClampToWorldBounds(WorldResolvedPosCm);
 }
 
+void FMurimGhostCameraModel::CommitResolvedPose(const FMurimVec3& WorldResolvedPosCm, double YawDeg, double PitchDeg,
+                                                bool bStillInHomeTransition)
+{
+	Pose.PositionCm = ClampToWorldBounds(WorldResolvedPosCm);
+	Pose.YawDeg = MurimCoreMath::WrapAngle360(YawDeg);
+	Pose.PitchDeg = MurimCoreMath::Clamp(PitchDeg, CamConfig.MinPitchDeg, CamConfig.MaxPitchDeg);
+	Pose.bInHomeTransition = bStillInHomeTransition;
+	if (!bStillInHomeTransition)
+	{
+		TransitionElapsedSec = 0.0;
+	}
+}
+
 void FMurimGhostCameraModel::EvaluateTitleDrift(double ElapsedTitleSec, FMurimVec3& OutPosCm, double& OutYawDeg,
                                                 double& OutPitchDeg) const
 {

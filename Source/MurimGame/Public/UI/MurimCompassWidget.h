@@ -8,6 +8,7 @@
 
 class AMurimGhostCamera;
 class UBorder;
+class UCanvasPanel;
 class UHorizontalBox;
 class UImage;
 class UOverlay;
@@ -48,6 +49,9 @@ private:
 
 	UPROPERTY()
 	TObjectPtr<UOverlay> TickClipOverlay = nullptr;
+
+	UPROPERTY()
+	TObjectPtr<UCanvasPanel> CompassTrackCanvas = nullptr;
 
 	UPROPERTY()
 	TObjectPtr<UOverlay> CompassTrackOverlay = nullptr;

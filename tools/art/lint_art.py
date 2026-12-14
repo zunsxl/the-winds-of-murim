@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Staging & Asset Pipeline Linter (LINT-ART-01 through LINT-ART-11) for The Winds of Murim (v0.2.0 ARCH-003).
+"""Staging & Asset Pipeline Linter (LINT-ART-01 through LINT-ART-12), SJ021 and earlier.
 
 Usage:
   python tools/art/lint_art.py [--spec docs/specs/v0.2.0-technical-spec.md]
@@ -11,11 +11,13 @@ Usage:
 from __future__ import annotations
 
 import argparse
+from collections import defaultdict
 import hashlib
 import json
 import math
 import re
 import struct
+import subprocess
 import sys
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -36,6 +38,7 @@ from generate_home_valley import (  # noqa: E402
     pad_metrics, sample_fluvial_channel_field,
 )
 import generate_shuangjin_terrain as shuangjin  # noqa: E402
+import shuangjin_common as sj  # noqa: E402
 from pack_pbr_maps import compute_autocorr_and_mirror  # noqa: E402
 from terrain_spline import (  # noqa: E402
     DEFAULT_KS_MIN_M,
@@ -60,6 +63,7 @@ from gates.art_quality_gate import (  # noqa: E402
     inspect_font,
     inspect_png,
     parse_art_contract,
+    run_art_quality_gate,
     triangle_uv_anisotropy,
     ue_asset_path_for,
     weighted_median,
@@ -178,6 +182,7 @@ class FbxExtendedInfo:
     unit_scale_factor: float = 1.0
     front_axis: Optional[int] = None
     transformed_nodes: List[str] = field(default_factory=list)
+    sockets_cm: Dict[str, tuple] = field(default_factory=dict)
     uv_layer_count: int = 0
     uv_layers_bounds: List[Tuple[float, float, float, float]] = field(default_factory=list)
     uv0_per_corner: List[Tuple[float, float]] = field(default_factory=list)
@@ -224,11 +229,20 @@ def inspect_fbx_extended(path: Path) -> FbxExtendedInfo:
             continue
         for obj in node.children:
             if obj.name == 'Model':
+                name = str(obj.props[1]).split('\x00',1)[0]
+                socket = name.startswith('SOCKET_') and obj.props[2] == 'Null'
+                if socket:
+                    if name in ext.sockets_cm:
+                        raise ValueError(f'{name}: duplicate socket')
+                    ext.sockets_cm[name] = (0,0,0)
                 for props in obj.children:
                     if props.name != 'Properties70':
                         continue
                     for p in props.children:
                         if p.name != 'P' or len(p.props) < 7:
+                            continue
+                        if socket and p.props[0] == 'Lcl Translation':
+                            ext.sockets_cm[name] = tuple(p.props[4:7])
                             continue
                         if p.props[0] in ('Lcl Translation', 'Lcl Rotation', 'Lcl Scaling', 'GeometricTranslation',
                                          'GeometricRotation', 'GeometricScaling', 'RotationPivot', 'ScalingPivot'):
@@ -811,6 +825,10 @@ def classify_fbx_material_slots(
         # master but is mapped to quadrants of the Clamp debris atlas.
         if "SM_Rock_" in rel_path or "SM_StreamRibbon_" in rel_path:
             modes[idx] = "Wrap"
+        elif 'Shuangjin/' in rel_path and mname.endswith(('Wrap','WrapDry')):
+            modes[idx] = 'Wrap'
+        elif 'Shuangjin/' in rel_path and mname.endswith(('Clamp','ClampDry')):
+            modes[idx] = 'Clamp'
         elif CLAMP_MATERIAL_NAME_RE.search(mname):
             modes[idx] = "Clamp"
         elif 'Shuangjin/' in rel_path and re.search(r'lattice|hardware|ceramics|carvedrelief|centerpiece|streetdressing|vesselscanvas|lanternfixtures|glow', mname, re.I):
@@ -972,8 +990,10 @@ def resolve_scoped_deliverables(
         full_p = p if p.is_absolute() else (repo / p)
         try:
             rel = full_p.resolve().relative_to(repo_res).as_posix().rstrip("/")
-        except ValueError:
-            rel = p_str.replace("\\", "/").rstrip("/")
+        except ValueError as exc:
+            raise ValueError('scope escapes repository') from exc
+        if '..' in p.parts or rel == '.' or full_p.is_symlink():
+            raise ValueError('invalid staging scope')
         prefixes.add(rel)
 
     scoped = [
@@ -986,6 +1006,10 @@ def resolve_scoped_deliverables(
             for pref in prefixes
         )
     ]
+    for prefix in prefixes:
+        if not any(d.rel_path == prefix or d.rel_path.startswith(prefix+'/') or
+                   (d.kind=='font' and prefix.startswith(d.rel_path+'/')) for d in scoped):
+            raise ValueError(f'No contracted files in {prefix}')
     return scoped, prefixes
 
 
@@ -1009,6 +1033,12 @@ def load_effective_contract(repo: Path, spec_path: Path) -> Tuple[List[ArtDelive
     effective_text = linked_baseline if (is_remediation and linked_baseline is not None) else spec_text
     contract = parse_art_contract(effective_text)
     deliverables = list(contract.deliverables)
+    if any(d.source_rule_text.startswith('SJ021 ') for d in deliverables):
+        if len(deliverables) != 877 or any(not d.source_rule_text for d in deliverables):
+            raise ValueError('Incomplete SJ021 recipe')
+        # Generated rules use source_line=0. Retain the inherited row syntax
+        # for collision, embed and cap parsing; never index the new document.
+        effective_text = '\n'.join(d.source_rule_text for d in deliverables)
     return deliverables, effective_text, linked_baseline
 
 
@@ -1502,24 +1532,40 @@ def check_rock_polar_uv_pinching(rel_path: str, ext: FbxExtendedInfo) -> Optiona
     return None
 
 
-def check_source_ledger(repo):
+def _git_lines(repo, *args):
+    return subprocess.check_output(['git', *args], cwd=repo, stdin=subprocess.DEVNULL,
+                                   text=True, timeout=90).splitlines()
+
+
+def check_source_ledger(repo, *, sj021=False):
     """Compare actual bytes after LFS checkout. Do not open paths supplied by a manifest."""
     errors = []
     manifest = shuangjin.read_json(repo / 'ArtSource/NanoBanana_Manifest.json')
     records = manifest['outputs']
     hashes = {row['path']: row['sha256'] for row in records}
     sources = {p.relative_to(repo).as_posix(): p for p in (repo / 'ArtSource/Concepts_2D').rglob('*.png')}
-    if manifest['schemaVersion'] != 1 or len(records) != 140 or len(hashes) != len(records) or hashes.keys() != sources.keys():
-        errors.append('NanoBanana_Manifest.json: expected one record per source PNG (140 total).')
+    expected_count = 152 if sj021 else 140
+    if sj021:
+        expected = {p for p in _git_lines(repo,'ls-tree','-r','--name-only',shuangjin.BASELINE,
+                                          '--','ArtSource/Concepts_2D') if p.endswith('.png')}
+        expected.update(f'ArtSource/Concepts_2D/Shuangjin/Detail/T_SJ_{family}_{suffix}.png'
+                        for family in ('Joinery','Trade','Household','Textile','Lettering','Contact')
+                        for suffix in ('D','H'))
+        if expected != sources.keys():
+            errors.append('SJ021: expected all 140 original paths and 12 specified detail sources')
+    if (manifest['schemaVersion'] != 1 or len(records) != expected_count
+            or len(hashes) != len(records) or hashes.keys() != sources.keys()):
+        errors.append(f'NanoBanana_Manifest.json: expected one record per source PNG ({expected_count} total).')
     for rel, path in sources.items():
-        if hashlib.sha256(path.read_bytes()).hexdigest() != hashes.get(rel):
+        if (path.is_symlink() or not path.resolve().is_relative_to(repo.resolve()) or path.stat().st_size < 150
+                or hashlib.sha256(path.read_bytes()).hexdigest() != hashes.get(rel)):
             errors.append(f'{rel}: source SHA-256 mismatch.')
     # Size is only a prefilter; compare byte hashes even for renamed board copies.
     refs = {}
     for p in (repo / 'docs/references').rglob('*'):
         if p.suffix.lower() in ('.jpg', '.jpeg', '.webp', '.png') and p.is_file():
             refs.setdefault(p.stat().st_size, []).append(p)
-    for tree in ('Staging', 'Content'):
+    for tree in ('ArtSource/Concepts_2D', 'Staging', 'Content'):
         for path in (repo / tree).rglob('*'):
             if path.is_file() and path.stat().st_size in refs:
                 digest = hashlib.sha256(path.read_bytes()).digest()
@@ -1531,7 +1577,7 @@ def check_source_ledger(repo):
 def check_city_terrain(repo, *, dry=False):
     """LINT-ART-05/11. Validate the staged pixels, not just the source recipe."""
     errors = []
-    cfg, _, districts, city = shuangjin.load_inputs(repo / 'ArtSource/Terrain/Shuangjin.vars.json', root=repo)
+    cfg, controls, districts, city = shuangjin.load_inputs(repo / 'ArtSource/Terrain/Shuangjin.vars.json', root=repo)
 
     def read(name, shape, dtype=np.uint8):
         path = repo / f'Staging/Terrain/T_Shuangjin_{name}.png'
@@ -1557,16 +1603,27 @@ def check_city_terrain(repo, *, dry=False):
                 break
     if dry:
         rgba = read('Mask_InteriorDry', (2048, 2048, 4))
-        if not np.array_equal(rgba, shuangjin.shelter_texture(cfg)):
-            errors.append('InteriorDry: shelter footprint, 16-bit elevation or AO mismatch against 45 roof boxes.')
-        for building in city['buildings']:
+        if not np.array_equal(rgba, shuangjin.shelter_texture(cfg,city['Cover'])):
+            errors.append('InteriorDry: shelter cut, highest 16-bit roof elevation or AO mismatch.')
+        for building in city['Lots']:
+            if building['kind'] == 'OpenAir':
+                continue
             x, y, z = building['centerCm']
             actual = (int(h16[504 + round(y / 100), 504 + round(x / 100)]) - 32768) * 100 / 128
             if abs(actual - z) > 2.5:
                 errors.append(f"{building['id']}: terrain is not seated at the floor.")
-            if not (building['doorwayClearWidthCm'] >= 160 and building['corridorClearWidthCm'] >= 200
-                    and building['ceilingClearHeightCm'] >= 320):
-                errors.append(f"{building['id']}: manifest clearance violation.")
+            a,b,c,d = np.array(sj.footprint_bounds(building))/100
+            pad = h16[504+math.floor(b):505+math.ceil(d),504+math.floor(a):505+math.ceil(c)]
+            if not np.all(pad == round(32768+128*(z-2)/100)):
+                errors.append(f"{building['id']}: unseated footprint edge")
+        for room in city['Spaces']:
+            a,b,floor,c,d,top = room['clearBoxCm']
+            if min(c-a,d-b)<200 or top-floor<320:
+                errors.append(f"{room['id']}: clear box below minimum")
+        for door in city['Doors']:
+            rule = city['DoorsIndex']['variants'][door['variant']]
+            if rule['clearWidthCm']<160 or rule['clearHeightCm']<245:
+                errors.append(f"{door['doorId']}: aperture below minimum")
         return errors
     total = np.zeros(shape, dtype=np.uint16)
     for layer, district in zip(shuangjin.LAYERS, districts, strict=True):
@@ -1583,6 +1640,18 @@ def check_city_terrain(repo, *, dry=False):
     flow = read('WaterFlowMap', (1024, 1024, 3))
     if not all(np.ptp(channel) for channel in flow.transpose(2, 0, 1)):
         errors.append('Degenerate Shuangjin flow vectors or speed.')
+    contact = read('ContactMap',(2048,2048,4))
+    expected = shuangjin.generate(cfg,controls,districts,city)
+    for name, actual in [('H16',h16),('WaterFlowMap',flow),('ContactMap',contact)]:
+        if not np.array_equal(expected[name],actual):
+            errors.append(f'{name}: field differs from SJ021 controls, shore, piles or vessel footprints')
+    if not all(np.ptp(channel) for channel in contact.transpose(2,0,1)):
+        errors.append('ContactMap: constant distance, shelter or edge field')
+    for berth in city['Berths']:
+        x,y,_ = berth['centerCm']
+        u,v = (np.array([x,y])+50400)*2048//100800
+        if contact[v,u,1] or not contact[v,u,3] or h16[504+round(y/100),504+round(x/100)]>=32768:
+            errors.append(f"{berth['id']}: missing contact or dry berth")
     return errors
 
 
@@ -1678,6 +1747,397 @@ def check_building_clearance(ext, stem):
     return errors
 
 
+def check_catalog_mesh(ext, row, rule):
+    """Use render vertices only, in authored XYZ. No compensation for a bad pivot."""
+    verts = np.asarray(ext.render_verts_m, dtype=float)*100
+    if verts.ndim != 2 or verts.shape[1] != 3 or not len(verts) or not np.isfinite(verts).all():
+        return ['Missing or non-finite render bounds']
+    errors = []
+    span = np.ptp(verts,axis=0)
+    nominal = np.asarray(row['spanCm'])
+    tol = np.maximum(1,nominal*0.01)
+    if np.any(span > np.asarray(rule.max_span_xyz_m)*100+0.01):
+        errors.append(f'Span ceiling exceeded: {span} cm')
+    if np.any(abs(span-nominal)>tol):
+        errors.append(f'Catalog span {nominal} cm, measured {span} cm')
+    bounds = np.stack((verts.min(axis=0),verts.max(axis=0)))
+    if ext.transformed_nodes or np.any(abs(bounds-np.reshape(row['boundsCm'],(2,3)))>tol):
+        errors.append(f"Catalog pivot/bounds mismatch ({row['pivot']})")
+    if row['artId']=='ART-021' and np.max(abs(verts[:,2]))>0.01:
+        errors.append('Water not at datum')
+    if ext.material_names != row['slots']:
+        errors.append(f"Expected ordered slots {row['slots']}, got {ext.material_names}")
+    expected = {f"SOCKET_{row['variant']}_{k}":v for k,v in row['sockets'].items()}
+    if expected.keys()!=ext.sockets_cm.keys() or any(not np.isfinite(ext.sockets_cm[k]).all() or
+            math.dist(ext.sockets_cm[k],v)>1 for k,v in expected.items()):
+        errors.append('Missing, unexpected or displaced catalog socket')
+    if row['collision']=='UBX':
+        for key,(points,_) in ext.collision_hulls.items():
+            # A true oriented box has eight combinations of three orthogonal
+            # edges at a corner, not merely a convex hull named UBX.
+            if not is_oriented_box(points):
+                errors.append(f'{key}: not an oriented box')
+    return errors
+
+
+def is_oriented_box(points):
+    from itertools import combinations, product
+    if len(points)!=8 or not np.isfinite(points).all():
+        return False
+    p = np.asarray(points)-points[0]
+    for edges in combinations(p[1:],3):
+        e = np.array(edges)
+        lengths = np.linalg.norm(e,axis=1)
+        if min(lengths)<=1e-6:
+            continue
+        unit = e/lengths[:,None]
+        if not np.allclose(unit@unit.T,np.eye(3),atol=1e-4):
+            continue
+        corners = np.array(list(product((0,1),repeat=3)))@e
+        if np.max(np.min(np.linalg.norm(corners[:,None]-p,axis=2),axis=1))<1e-4:
+            return True
+    return False
+
+
+def check_water_join(repo, models):
+    """Compare actual boundary edges, including subdivisions, on each submerged reach."""
+    sheets = [d for d in models if d.art_id=='ART-021']
+    if len(sheets)!=2:
+        return []
+    x = sj.SEAM_X_CM/100
+    with Image.open(repo/'Staging/Terrain/T_Shuangjin_H16.png') as image:
+        column = np.asarray(image)[:,504+int(x)]
+    wet = {i-504 for i in range(404,604) if min(column[i:i+2])<=32768}
+    errors = []
+    seams = []
+    for d in sheets:
+        ext = inspect_fbx_extended(repo/d.rel_path)
+        verts = np.asarray(ext.render_verts_m)
+        if not ext.render_polys or any(len(f)!=3 for f in ext.render_polys):
+            return [f'{d.filename}: missing triangular sheet']
+        faces = verts[np.asarray(ext.render_polys)]
+        normals = np.cross(faces[:,1]-faces[:,0],faces[:,2]-faces[:,0])
+        if np.any(normals[:,2]<=0) or abs(verts[:,2]).max()>0.0001:
+            errors.append(f'{d.filename}: invalid water winding or datum')
+        intervals = []
+        for tri in faces[(abs(faces[:,:,0]-x)<0.01).sum(axis=1)==2]:
+            a,b = sorted(tri[abs(tri[:,0]-x)<0.01,1])
+            if any(i<b and i+1>a for i in wet):
+                intervals.append((a,b))
+        intervals.sort()
+        for i in wet:
+            end = i
+            for a,b in intervals:
+                if a<=end+0.01:
+                    end = max(end,b)
+            if end < i+0.99:
+                errors.append(f'{d.filename}: open seam near {x},{i}')
+                break
+        seams.append(intervals)
+    if len(seams[0])!=len(seams[1]) or not np.allclose(*seams,rtol=0,atol=0.01):
+        errors.append('Unmatched water boundary vertices at estuary/canal join')
+    return errors
+
+
+def check_apertures(ext, stem, layout):
+    """Evaluate each mounted sill at its local position, not a substitute opening."""
+    issues = []
+    design = stem.removesuffix('_Ext').removesuffix('_Int')
+    for lot in layout['Lots']:
+        if lot['design']!=design:
+            continue
+        for door in layout['Doors']:
+            if door['buildingId']!=lot['id']:
+                continue
+            key = 'Door_'+door['doorId'].split('_')[-1]
+            if (stem.endswith('_Int') and key=='Door_01') or (stem.endswith('_Ext') and key!='Door_01'):
+                continue
+            p = sj.local_cm(door['locationCm'],lot['centerCm'],lot['yawDeg'])
+            socket = ext.sockets_cm.get(f'SOCKET_{stem}_{key}')
+            if socket is None or math.dist(socket,p)>1:
+                issues.append(f"{door['doorId']}: sill/socket mismatch")
+                continue
+            for verts,_ in ext.collision_hulls.values():
+                lo,hi = np.min(verts,axis=0)*100,np.max(verts,axis=0)*100
+                if (lo[0]<p[0]+80-0.001 and hi[0]>p[0]-80+0.001 and lo[1]<p[1]+1 and hi[1]>p[1]-1
+                        and lo[2]<p[2]+245-0.001 and hi[2]>p[2]+0.001):
+                    issues.append(f"{door['doorId']}: collision across 160x245 cm sill")
+                    break
+    return issues
+
+
+def connection_errors(ext, stem, targets, tolerance):
+    """A socket alone is not a walkable join: probe render and collision surfaces."""
+    if not ext.collision_hulls or not ext.render_polys or any(len(f)!=3 for f in ext.render_polys):
+        return [f'{stem}: missing deck or collision']
+    render = np.asarray(ext.render_verts_m)[np.asarray(ext.render_polys)] * 100
+    # Fan triangulation is exact for convex hull faces, including quad box sides.
+    collision = np.asarray([[verts[face[0]], verts[b], verts[c]]
+                            for verts, faces in ext.collision_hulls.values() for face in faces
+                            for b, c in zip(face[1:], face[2:])]) * 100
+    if not len(collision):
+        return [f'{stem}: missing collision faces']
+    errors = []
+    for key, target in targets.items():
+        socket = ext.sockets_cm.get(f'SOCKET_{stem}_{key}')
+        if socket is None or not math.dist(socket, target) <= 1:
+            errors.append(f'{stem}: displaced {key}')
+        for name, triangles in (('render', render), ('collision', collision)):
+            if not touches_surface(triangles, target, tolerance):
+                errors.append(f'{stem}: no {name} contact at {key}')
+    return errors
+
+
+def check_port_connections(repo, models, layout):
+    errors = []
+    for d in models:
+        fp = repo / d.rel_path
+        if d.art_id == 'ART-020' and fp.stem.startswith('SM_Street_'):
+            district = int(fp.stem.split('_')[2][1:])
+            targets = {f"Sill_{r['buildingId']}": r['locationCm'] for r in layout['Doors']
+                       if r['doorId'].endswith('_01') and layout['DistrictById'][r['doorId']] == district}
+            errors.extend(connection_errors(inspect_fbx_extended(fp), fp.stem, targets, 1))
+        elif d.art_id == 'ART-023' and 'BoatShed' not in d.filename:
+            link = next(r for r in layout['Links'] if r['design'] == fp.stem)
+            a, b = link['pointsCm']
+            length = math.dist(a[:2], b[:2])
+            repeats = math.ceil(length / 4800)
+            targets = {'Approach': (0, 0, a[2]), 'Exit': (length / repeats, 0, b[2])}
+            errors.extend(connection_errors(inspect_fbx_extended(fp), fp.stem, targets, 2))
+    return errors
+
+
+def touches_surface(triangles, target, tolerance):
+    t = triangles-target
+    t = t[(t.min(axis=1)<=tolerance).all(axis=1)&(t.max(axis=1)>=-tolerance).all(axis=1)]
+    if not len(t):
+        return False
+    e = np.roll(t,-1,axis=1)-t
+    fractions = np.clip(-(t*e).sum(axis=2)/np.maximum((e*e).sum(axis=2),1e-12),0,1)
+    if (np.linalg.norm(t+fractions[:,:,None]*e,axis=2)<=tolerance).any():
+        return True
+    normal = np.cross(e[:,0],e[:,1])
+    size = np.linalg.norm(normal,axis=1)
+    inside = (np.sum(np.cross(t,e)*normal[:,None],axis=2)>=0).all(axis=1)
+    return bool(np.any(inside & (size>1e-8) & (abs((normal*t[:,0]).sum(axis=1))<=tolerance*size)))
+
+
+def check_protected(repo, terrain_items):
+    protected = ['ArtSource/Terrain/HomeValley*','Content/*HomeValley*',
+                 'ArtSource/Concepts_2D/Environment/', 'Staging/Textures/Ground/', 'Staging/Textures/Water/',
+                 'Staging/Meshes/Water/', 'Staging/Meshes/Terrain/', 'ArtSource/Terrain/Shuangjin.terrain',
+                 'Content/Environment/Assets/','Staging/Terrain/T_HomeValley*',
+                 'Staging/Terrain/T_Water_FlowMap.png','Staging/Meshes/Shuangjin/Terrain/',
+                 'Staging/Meshes/Shuangjin/Vista/','Staging/Textures/Shuangjin/Vista/',
+                 'ArtSource/Concepts_2D/Shuangjin/Vista/', 'Content/Environment/Shuangjin/Vista/',
+                 'Content/*SM_YunchuanDeltaHorizon*','Content/*SM_LanternWard_Skyline*']
+    changed = _git_lines(repo,'diff','--name-only',shuangjin.BASELINE,'--',*protected)
+    errors = [f'{p}: protected v0.2.0 asset changed' for p in changed]
+    for d in terrain_items:
+        name = Path(d.filename).stem.removeprefix('T_Shuangjin_')
+        if name=='ContactMap':
+            continue
+        with Image.open(repo/d.rel_path) as im:
+            data = np.array(im)
+        baseline = shuangjin.baseline_map(name,repo)
+        outside = shuangjin.outside(name,len(baseline))
+        if data.shape!=baseline.shape or not np.array_equal(data[outside],baseline[outside]):
+            errors.append(f'{name}: changes on or beyond playable perimeter')
+    return errors
+
+
+def geometry_signature(ext):
+    """Triangle invariants after whitening remove translation, rotation and scale.
+
+    Keep a separate motif digest so a UV-only edit cannot launder a clone.
+    Corner and triangle ordering, object labels, material tints are immaterial.
+    """
+    vertices = np.asarray(ext.render_verts_m,dtype=float)
+    faces = np.asarray(ext.render_polys,dtype=int)
+    if not len(vertices) or not len(faces) or faces.shape[1]!=3 or not np.isfinite(vertices).all():
+        raise ValueError('missing finite triangular mesh')
+    v = vertices[faces].reshape(-1,3)
+    v -= v.mean(axis=0)
+    values, axes = np.linalg.eigh(v.T@v/len(v))
+    v = (v@axes)/np.sqrt(np.maximum(values,1e-10))
+    triangles = v.reshape(-1,3,3)
+    radial = np.linalg.norm(triangles,axis=2)
+    lengths = np.linalg.norm(triangles-np.roll(triangles,1,axis=1),axis=2)
+    shape = np.column_stack((np.sort(radial,axis=1),np.sort(lengths,axis=1)))
+    def digest(a):
+        quantized = np.rint(a*1000).astype('<i8')
+        return hashlib.sha256(quantized[np.lexsort(quantized.T)].tobytes()).digest()
+    uv = np.asarray(ext.uv0_per_corner,dtype=float).reshape(-1,2)
+    if len(uv)!=len(v) or not np.isfinite(uv).all():
+        raise ValueError('invalid UV motif')
+    return digest(shape),digest(uv-uv.mean(axis=0)),np.percentile(shape,[10,25,50,75,90],axis=0)
+
+
+def arrangement_signature(items, catalog):
+    """Canonical support graph + distances, ignoring world frame, tint and IDs."""
+    if not items:
+        raise ValueError('empty arrangement')
+    lookup = {item['id']:item for item in items}
+    if len(lookup)!=len(items) or 'Ground' in lookup:
+        raise ValueError('duplicate or reserved support ID')
+    labels, positions = [], []
+    for item in items:
+        current, chain, seen = item, [], set()
+        while True:
+            key = current['id']
+            if key in seen:
+                raise ValueError('cyclic support graph')
+            seen.add(key)
+            chain.append((catalog[current['variant']]['category'],current.get('layer','')))
+            parent = current['supportId']
+            if parent=='Ground':
+                break
+            current = lookup[parent]
+        labels.append(tuple(chain))
+        positions.append(item['offsetCm'] if 'offsetCm' in item else item['locationCm'])
+    xyz = np.asarray(positions,dtype=float)
+    if xyz.shape!=(len(items),3) or not np.isfinite(xyz).all():
+        raise ValueError('invalid arrangement positions')
+    ds = np.linalg.norm(xyz[:,None]-xyz,axis=2)
+    ds = np.rint(ds/max(1,ds.max())*20).astype(int)
+    return tuple(sorted((label,tuple(sorted(zip(labels,dists)))) for label,dists in zip(labels,ds)))
+
+
+def neighbor_pairs(lots):
+    """Nearest consecutive / facing frontages, common courts and touching lots."""
+    result = set()
+    boxes = {l['id']:sj.footprint_bounds(l) for l in lots}
+    for lot in lots:
+        key = lot['id']
+        x,y,u,v = boxes[key]
+        nearest = {}
+        for other in lots:
+            oid = other['id']
+            if oid==key:
+                continue
+            a,b,c,d = boxes[oid]
+            gap_x, gap_y = max(a-u,x-c),max(b-v,y-d)
+            if (gap_x<=0 and gap_y<=0) or (lot.get('courtId') and lot['courtId']==other.get('courtId')):
+                result.add(tuple(sorted((key,oid))))
+            if gap_x>0 and gap_y>0:
+                continue
+            direction = (a>=u,c<=x,b>=v,d<=y)
+            candidate = (max(gap_x,gap_y),oid)
+            nearest[direction] = min(candidate,nearest.get(direction,candidate))
+        result.update(tuple(sorted((key,oid))) for _,oid in nearest.values())
+    return sorted(result)
+
+
+def check_assignments(folder, catalog, layout):
+    errors, placed, rooms = [], set(), defaultdict(list)
+    seen, owners = set(), {}
+    for district in range(1,7):
+        for r in sj.read_table(folder/f'Placement_D{district}.json'):
+            key, variant = r['id'],r['variant']
+            if key in seen or variant not in catalog:
+                raise ValueError(f'{key}: duplicate placement or unknown variant')
+            seen.add(key)
+            owners[key] = r
+            placed.add(variant)
+            if r.get('spaceId') and catalog[variant]['counted']:
+                rooms[r['spaceId']].append(r)
+    if placed != set(catalog):
+        errors.append(f'Catalog/placement mismatch: {len(set(catalog)-placed)} unplaced designs')
+    for key,item in owners.items():
+        chain = {key}
+        while item['supportId']!='Ground':
+            parent = item['supportId']
+            if parent in chain or parent not in owners:
+                raise ValueError(f'{key}: cyclic or missing support')
+            chain.add(parent)
+            item = owners[parent]
+    signatures = defaultdict(list)
+    for space in layout['Spaces']:
+        items = rooms[space['id']]
+        if not {'Primary','Functional','Incidental'} <= {r['layer'] for r in items}:
+            errors.append(f"{space['id']}: incomplete dressing")
+            continue
+        # A structural floor below a primary furnishing is its ground plane.
+        local = {r['id'] for r in items}
+        rows = [dict(r,supportId=r['supportId'] if r['supportId'] in local else 'Ground') for r in items]
+        signatures[space['buildingId']].append((space['floor'],arrangement_signature(rows,catalog)))
+    lots = [l for l in layout['Lots'] if l['kind']!='OpenAir']
+    for a,b in neighbor_pairs(lots):
+        if sorted(signatures[a])==sorted(signatures[b]):
+            errors.append(f'{a}, {b}: duplicate neighboring room arrangement')
+    return errors
+
+
+def check_compositions(repo, catalog, models, full):
+    folder = repo/'Staging/City'
+    layout = sj.load_layout(repo)
+    errors = []
+    groups = {Path(d.rel_path).parent.name for d in models}
+    lots = {lot['id']:lot for lot in layout['Lots'] if lot['kind']=='Modular'}
+    if 'Kits' in groups:
+        for a,b in neighbor_pairs(list(lots.values())):
+            if lots[a]['design']==lots[b]['design']:
+                errors.append(f'{a}, {b}: same neighboring shell composition')
+    if 'Interiors' in groups:
+        presets = sj.read_table(folder/'Rooms/Rooms.json')
+        expected = {(s['purpose'],s['layout']) for s in layout['Spaces'] if s['buildingId'] in lots}
+        if len(presets)!=64 or {(p['purpose'],p['layout']) for p in presets}!=expected:
+            errors.append('Preset assignments differ from all 64 modular room layouts')
+        seen = set()
+        for preset in presets:
+            items = preset['items']
+            if not {'Primary','Functional','Incidental'} <= {i['layer'] for i in items}:
+                errors.append(f"{preset['id']}: missing dressing layer")
+            sig = (preset['purpose'],arrangement_signature(items,catalog))
+            if sig in seen:
+                errors.append(f"{preset['id']}: cloned layout")
+            seen.add(sig)
+    if 'Props' in groups:
+        scenes = sj.read_table(folder/'Scenes/Scenes.json')
+        source = {s['id']:s for s in layout['Scenes']}
+        if source.keys()!={r['id'] for r in scenes} or len(scenes)!=72:
+            errors.append('Missing or extra outdoor scenes')
+        seen = set()
+        for scene in scenes:
+            seed = source[scene['id']]
+            if any(scene[key]!=seed[key] for key in ('lotId','linkId')) or not 3<=len(scene['items'])<=24:
+                errors.append(f"{scene['id']}: scene detached from its approach")
+            sig = arrangement_signature(scene['items'],catalog)
+            if sig in seen:
+                errors.append(f"{scene['id']}: cloned scene")
+            seen.add(sig)
+    if full:
+        errors.extend(check_assignments(folder,catalog,layout))
+    return errors
+
+
+def check_city_inventory(repo, catalog, models, full):
+    errors, seen, shapes = [], {}, defaultdict(list)
+    for d in models:
+        path = repo/d.rel_path
+        if not path.is_file():
+            errors.append(f'{d.filename}: missing staged design')
+            continue
+        row = catalog[path.stem]
+        if not row['counted'] and row['category']!='Kit':
+            continue
+        ext = inspect_fbx_extended(path)
+        shape,motif,summary = geometry_signature(ext)
+        if shape in seen:
+            other,uv = seen[shape]
+            errors.append(f'{other}, {path.stem}: geometry clone (same UV motif: {uv==motif})')
+        seen[shape] = path.stem,motif
+        for other,previous in shapes[(row['category'],len(ext.render_polys))]:
+            if np.allclose(summary,previous,rtol=0.002,atol=0.001):
+                errors.append(f'{other}, {path.stem}: near-match; inspect side by side')
+        shapes[(row['category'],len(ext.render_polys))].append((path.stem,summary))
+    try:
+        errors.extend(check_compositions(repo,catalog,models,full))
+    except (KeyError,ValueError,TypeError,OSError) as exc:
+        errors.append(f'Invalid SJ021 arrangements: {exc}')
+    return errors
+
+
 def run_lint(
     repo: Path,
     spec_path: Path,
@@ -1688,7 +2148,20 @@ def run_lint(
     deliverables, effective_text, linked_baseline = load_effective_contract(repo, spec_path)
     scoped, scope_prefixes = resolve_scoped_deliverables(deliverables, repo, paths)
     city_contract = any(d.filename == 'T_Shuangjin_H16.png' for d in deliverables)
+    sj021 = any(d.filename == 'T_Shuangjin_ContactMap.png' for d in deliverables)
+    terrain_items = [d for d in scoped if d.rel_path.startswith('Staging/Terrain/T_Shuangjin_')]
+    rebuilt = [d for d in scoped if d.model_rule and d.model_rule.max_span_xyz_m]
+    terrain_only = sj021 and len(terrain_items)==len(scoped)
+    catalog = sj.load_catalog(repo) if sj021 else {}
+    if sj021 and {r['mesh'] for r in catalog.values()} != {
+            d.rel_path for d in deliverables if d.model_rule and d.model_rule.max_span_xyz_m}:
+        raise ValueError('Catalog and SJ021 mesh rules disagree')
     expected_collisions = parse_expected_collisions(effective_text)
+    for d in rebuilt:
+        stem = Path(d.filename).stem
+        collision = catalog[stem]['collision']
+        if collision != 'none':
+            expected_collisions[d.rel_path] = [f'{collision}_{stem}_01..NN']
     expected_embeds = parse_expected_rock_embeds(linked_baseline) if linked_baseline else {}
     if city_contract:
         # ART-017 is a verbatim v0.1.6 reuse. Its new rows omit the legacy
@@ -1716,7 +2189,10 @@ def run_lint(
             errs.append("Missing ArtSource/ART_README.md provenance registry.")
         else:
             readme_txt = readme_path.read_text(encoding="utf-8", errors="replace")
-            for idx in range(1, 30 if city_contract else 20):
+            required_ids = range(1,33 if sj021 else 30 if city_contract else 20)
+            if terrain_only:
+                required_ids = (10,20,21)
+            for idx in required_ids:
                 aid = f"ART-{idx:03d}"
                 if not re.search(rf'\b{aid}\b', readme_txt):
                     errs.append(f"ArtSource/ART_README.md missing entry for {aid}.")
@@ -1727,9 +2203,31 @@ def run_lint(
             if stock_re.search(readme_txt):
                 errs.append("ArtSource/ART_README.md contains forbidden watermark/stock-agency text.")
 
-        if city_contract:
+        if sj021:
+            for d in scoped:
+                path = repo/d.rel_path
+                if path.is_symlink() or not path.resolve().is_relative_to(repo.resolve()):
+                    raise ValueError(f'{d.rel_path}: unsafe staging path')
+                if path.is_file():
+                    with path.open('rb') as handle:
+                        if handle.read(64).startswith(b'version https://git-lfs.github.com/spec/v1'):
+                            errs.append(f'{d.rel_path}: unhydrated LFS pointer')
+            allowed = {d.rel_path for d in deliverables}
+            for prefix in scope_prefixes or {'Staging/Meshes/Shuangjin','Staging/Textures/Shuangjin','Staging/Terrain'}:
+                for path in (repo/prefix).rglob('*'):
+                    rel = path.relative_to(repo).as_posix()
+                    if (rel.startswith(('Staging/Meshes/Shuangjin/','Staging/Textures/Shuangjin/',
+                                        'Staging/Terrain/T_Shuangjin_')) and path.is_file() and rel not in allowed):
+                        errs.append(f'{rel}: uncontracted SJ021 output')
+            if terrain_only:
+                # Terrain is procedural; it has no parallel Designer PNG inputs.
+                shuangjin.load_inputs(repo/'ArtSource/Terrain/Shuangjin.vars.json',root=repo)
+                refs = {hashlib.sha256(p.read_bytes()).digest() for p in (repo/'docs/references/v0.2.1').glob('*.png')}
+                if not refs or any((repo/d.rel_path).is_file() and hashlib.sha256((repo/d.rel_path).read_bytes()).digest() in refs for d in scoped):
+                    errs.append('Missing look-lock or copied reference PNG')
+        if city_contract and not terrain_only:
             try:
-                errs.extend(check_source_ledger(repo))
+                errs.extend(check_source_ledger(repo,sj021=sj021))
             except (OSError, ValueError, TypeError, KeyError) as exc:
                 errs.append(f'Invalid provenance inputs: {exc}')
         font_deliverables = [d for d in scoped if d.kind == "font"]
@@ -1774,7 +2272,7 @@ def run_lint(
                 check_id="LINT-ART-01",
                 title="Provenance, license & static font completeness",
                 status="PASS" if not errs else "FAIL",
-                summary=f"ART_README ({'ART-003..ART-029' if city_contract else 'ART-001..ART-019'}); {fonts_checked} staged font(s) checked; {len(errs)} error(s)",
+                summary=f"ART_README; {len(scoped)} scoped contracts; {fonts_checked} staged font(s) checked; {len(errs)} error(s)",
                 errors=errs,
             )
         )
@@ -1827,7 +2325,8 @@ def run_lint(
                     alpha_err = _check_height_alpha(d, fp)
                     if alpha_err:
                         errs.append(alpha_err)
-                no_mips = rule.import_settings.get("mipmaps") is False or rule.import_settings.get("compression") == "UserInterface2D"
+                no_mips = (rule.import_settings.get('mipmaps') is False or rule.import_settings.get('mip_gen')=='NoMipmaps'
+                           or rule.import_settings.get('compression')=='UserInterface2D')
                 if not no_mips:
                     is_pot = (info.width & (info.width - 1) == 0) and (info.height & (info.height - 1) == 0)
                     if not is_pot or max(info.width, info.height) > 4096:
@@ -1884,6 +2383,15 @@ def run_lint(
                                 errs.append(
                                     f"{d.rel_path}: Botanical cutout _ORM.B missing leaf-lamina transmission metadata (all zero)."
                                 )
+                        elif sj021 and d.filename == 'T_SJ_Joinery_ORM.png':
+                            # ARCH-005 supplies the mapped bronze mask with its packer.
+                            from pack_pbr_maps import _city_metals
+                            src = repo/'ArtSource/Concepts_2D/Shuangjin/Detail/T_SJ_Joinery_H.png'
+                            with Image.open(src) as im:
+                                mapped = np.zeros_like(arr)
+                                _city_metals('T_SJ_Joinery',np.array(im),mapped)
+                            if not mapped[...,2].any() or not np.array_equal(mapped[...,2],arr[...,2]):
+                                errs.append(f'{d.rel_path}: bronze mask differs from mapped fittings')
                         elif d.filename not in METAL_SHEETS:
                             if int(arr[:, :, 2].max()) != 0:
                                 errs.append(
@@ -1933,8 +2441,9 @@ def run_lint(
     # ------------------------------------------------------------------
     if should_run("LINT-ART-04", matchers):
         seamless_items = [d for d in tex_items if d.texture_rule and (d.texture_rule.seamless_4way or d.texture_rule.seamless_lr)]
-        check_atlas_fill = not paths or any("Texture" in p or "Foliage" in p or "Concepts_2D" in p for p in paths)
-        if not seamless_items and not check_atlas_fill:
+        check_atlas_fill = not paths or any('/Foliage/' in d.rel_path for d in scoped)
+        detail_items = [d for d in tex_items if '/Shuangjin/Detail/' in d.rel_path]
+        if not seamless_items and not check_atlas_fill and not detail_items:
             results.append(
                 LintCheckResult(
                     "LINT-ART-04",
@@ -1959,6 +2468,21 @@ def run_lint(
                     is_normal_map=d.filename.endswith("_N.png"),
                 )
                 errs.extend(s_errs)
+            for d in detail_items:
+                if not (repo/d.rel_path).is_file():
+                    errs.append(f'{d.rel_path}: missing detail atlas')
+                    continue
+                with Image.open(repo/d.rel_path) as im:
+                    if im.size!=(2048,2048) or im.mode!='RGB':
+                        errs.append(f'{d.rel_path}: expected 4x4 RGB detail atlas')
+                        continue
+                    rgb = np.asarray(im)
+                    for axis in (0,1):
+                        strips = np.swapaxes(rgb,axis,0)
+                        for edge in range(0,2048,512):
+                            for gutter in (strips[edge:edge+16],strips[edge+496:edge+512]):
+                                if not gutter.any():
+                                    errs.append(f'{d.rel_path}: unfilled atlas gutter at {edge}')
             fill_note = ""
             if check_atlas_fill:
                 f_errs, fill_note = check_foliage_atlas_fill(repo)
@@ -1985,7 +2509,7 @@ def run_lint(
     city_models = [d for d in model_items if d.art_id in ('ART-022', 'ART-024', 'ART-025')]
 
     # Shared terrain heightmap/slope/FFT cache for LINT-ART-05 & LINT-ART-10 (avoids 2x 2521x2521 PNG decode + FFT)
-    check_terrain_any = not paths or any("Terrain" in p for p in paths)
+    check_terrain_any = not paths or any(d.rel_path.startswith('Staging/Terrain/') for d in scoped)
     terrain_cache: Optional[_TerrainLintCache] = None
     if check_terrain_any and (should_run("LINT-ART-05", matchers) or should_run("LINT-ART-10", matchers)):
         terrain_cache, _, _ = _load_terrain_lint_cache(repo)
@@ -2046,6 +2570,9 @@ def run_lint(
                 if req_embed is not None:
                     if fbx.min_up_m is None or (-fbx.min_up_m) + 1e-3 < req_embed:
                         errs.append(f"{d.rel_path}: Mesh must extend >= {req_embed:.2f} m below origin (got {fbx.min_up_m}).")
+                elif d.model_rule.max_span_xyz_m:
+                    if ext.transformed_nodes or ext.material_names!=catalog[fp.stem]['slots']:
+                        errs.append(f'{d.rel_path}: model transforms or catalog slot order invalid')
                 elif d.filename == 'SM_YunchuanDeltaHorizon.fbx':
                     western = [z for x, _, z in ext.render_verts_m if x < -504]
                     if not western or max(western) >= -8:
@@ -2082,6 +2609,8 @@ def run_lint(
                 rule = d.model_rule
                 assert rule is not None
 
+                if rule.max_span_xyz_m:
+                    errs.extend(f'{d.rel_path}: {msg}' for msg in check_catalog_mesh(ext,catalog[fp.stem],rule))
                 if rule.max_triangles is not None and fbx.triangle_count > rule.max_triangles:
                     errs.append(f"{d.rel_path}: {fbx.triangle_count} tris exceeds max {rule.max_triangles}.")
                 if rule.height_m is not None and fbx.max_up_m is not None:
@@ -2097,7 +2626,7 @@ def run_lint(
                     validate_fbx_slot_uvs(
                         ext,
                         d.rel_path,
-                        spec_row_text=spec_model_rows.get(d.rel_path, ""),
+                        spec_row_text=d.source_rule_text or spec_model_rows.get(d.rel_path, ""),
                         allow_wrap_uv0=bool(getattr(rule, "allow_wrap_uv0", False)),
                     )
                 )
@@ -2124,10 +2653,24 @@ def run_lint(
     # ------------------------------------------------------------------
     foliage_items = [d for d in model_items if is_botanical_mesh(d.rel_path)]
     if should_run("LINT-ART-07", matchers):
-        if not foliage_items:
+        if not foliage_items and not rebuilt:
             results.append(LintCheckResult("LINT-ART-07", "WindWeights vertex color attribute on botanical meshes", "SKIP", "No botanical FBXs in scope"))
         else:
             errs = []
+            for d in rebuilt:
+                fp = repo/d.rel_path
+                if not fp.is_file():
+                    errs.append(f'{d.rel_path}: missing FBX')
+                    continue
+                ext = inspect_fbx_extended(fp)
+                n = len(ext.render_poly_indices)
+                if ext.uv_layer_count>1 and (len(ext.uv1_per_corner)!=n or not np.isfinite(ext.uv1_per_corner).all()):
+                    errs.append(f'{d.rel_path}: invalid UV1')
+                if catalog[fp.stem].get('fabric') or 'WindWeights' in ext.color_layers:
+                    colors = np.asarray(ext.color_layers.get('WindWeights',[]))
+                    if (not n or colors.shape!=(n,4) or not np.isfinite(colors).all() or colors.min()<0
+                            or colors.max()>1 or colors[:,0].min()!=0 or colors[:,0].max()<=0):
+                        errs.append(f'{d.rel_path}: missing or invalid fabric anchor/free-end channels')
             for d in foliage_items:
                 if not (repo / d.rel_path).is_file():
                     errs.append(f"{d.rel_path}: Missing botanical FBX.")
@@ -2163,7 +2706,7 @@ def run_lint(
                     "LINT-ART-07",
                     "WindWeights and UV1 wind-pivot/AO on botanical meshes",
                     "PASS" if not errs else "FAIL",
-                    f"Checked {len(foliage_items)} botanical FBX(s); {len(errs)} error(s)",
+                    f"Checked {len(foliage_items)} botanical and {len(rebuilt)} city FBX(s); {len(errs)} error(s)",
                     errs,
                 )
             )
@@ -2183,6 +2726,10 @@ def run_lint(
             )
         else:
             errs = []
+            if sj021:
+                aq = run_art_quality_gate(spec_path,repo,paths=paths,require_imported=True)
+                if aq.exit_code:
+                    errs.append(f'AQ --require-imported: {aq.decision} ({len(aq.findings)} findings)')
             for d in scoped:
                 if d.kind == "font":
                     fdir = repo / d.rel_path
@@ -2197,6 +2744,10 @@ def run_lint(
                 uasset = repo / uasset_rel
                 if not uasset.is_file() or uasset.stat().st_size == 0:
                     errs.append(f"{d.art_id}: Missing imported Unreal asset {uasset_rel} for {d.rel_path}.")
+                elif sj021:
+                    with uasset.open('rb') as asset:
+                        if asset.read(4)!=b'\xc1\x83\x2a\x9e':
+                            errs.append(f'{uasset_rel}: invalid package header or LFS pointer')
             results.append(
                 LintCheckResult(
                     "LINT-ART-08",
@@ -2240,7 +2791,7 @@ def run_lint(
     # LINT-ART-10: Aggregate and per-pad flatness/setbacks, relief, SI, PCHIP Z and pool confluence.
     # ------------------------------------------------------------------
     if should_run("LINT-ART-10", matchers):
-        check_terrain_10 = not paths or any("Terrain" in p for p in paths)
+        check_terrain_10 = check_terrain_any or sj021
         if not check_terrain_10:
             results.append(
                 LintCheckResult(
@@ -2251,7 +2802,12 @@ def run_lint(
                 )
             )
         else:
-            t10_errs, t10_summary = check_clearing_slopes_and_gullies(repo, terrain_cache=terrain_cache)
+            t10_errs, t10_summary = [], ''
+            if check_terrain_any:
+                t10_errs, t10_summary = check_clearing_slopes_and_gullies(repo, terrain_cache=terrain_cache)
+            if sj021:
+                t10_errs.extend(check_protected(repo,terrain_items))
+                t10_summary += f'; protected baseline + {len(terrain_items)-sum(d.filename.endswith("ContactMap.png") for d in terrain_items)} perimeter checks'
             results.append(
                 LintCheckResult(
                     "LINT-ART-10",
@@ -2264,10 +2820,14 @@ def run_lint(
 
     if city_contract and should_run('LINT-ART-11', matchers):
         errs = []
-        check_city = check_terrain_any or any('Shuangjin' in p for p in scope_prefixes)
+        check_city = check_terrain_any or bool(rebuilt) or any('Shuangjin' in p for p in scope_prefixes)
         try:
             if check_city:
                 errs.extend(check_city_terrain(repo, dry=True))
+            if rebuilt:
+                layout = sj.load_layout(repo)
+                errs.extend(check_water_join(repo,rebuilt))
+                errs.extend(check_port_connections(repo,rebuilt,layout))
             if city_models:
                 variants = shuangjin.read_json(repo / 'Content/Data/ShuangjinDoors.json')['variants']
             for d in city_models:
@@ -2281,21 +2841,28 @@ def run_lint(
                     issues = check_door_pivot(ext, variant, variants[variant])
                 else:
                     issues = check_building_clearance(ext, fp.stem)
+                    if sj021:
+                        issues.extend(check_apertures(ext,fp.stem,layout))
                 errs.extend(f'{fp.name}: {issue}' for issue in issues)
         except (OSError, ValueError, TypeError, KeyError, IndexError) as exc:
             errs.append(f'Invalid Shuangjin inputs: {exc}')
         status = 'PASS' if check_city or city_models else 'SKIP'
         results.append(LintCheckResult('LINT-ART-11', 'Shuangjin H16, dry mask, clearances and door pivots',
                                        'FAIL' if errs else status,
-                                       f'{45 if check_city else 0} roofs, {len(city_models)} FBX contracts; {len(errs)} error(s)', errs))
+                                       f'{"240 standing + covered open works" if check_city else "No terrain"}, {len(city_models)} building/door FBXs; {len(errs)} error(s)', errs))
+    if sj021 and should_run('LINT-ART-12',matchers):
+        errs = check_city_inventory(repo,catalog,rebuilt,len(scoped)==len(deliverables)) if rebuilt else []
+        summary = (f'{len(rebuilt)} mesh contracts, {len(errs)} error(s)' if rebuilt else 'No rebuilt meshes in scope')
+        results.append(LintCheckResult('LINT-ART-12','SJ021 counts, support graph, neighbors and clones',
+                                       'FAIL' if errs else 'PASS' if rebuilt else 'SKIP',summary,errs))
     return results
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Staging & Asset Pipeline Linter (LINT-ART-01..11, v0.2.0).")
-    parser.add_argument("--spec", default="docs/specs/v0.2.0-technical-spec.md", help="Technical spec path")
+    parser = argparse.ArgumentParser(description="Staging & Asset Pipeline Linter (LINT-ART-01..12, SJ021).")
+    parser.add_argument("--spec", default="docs/specs/v0.2.1-technical-spec.md", help="Technical spec path")
     parser.add_argument("--repo", default=str(REPO_ROOT), help="Repository root")
-    parser.add_argument("--paths", nargs="*", default=None, help="Optional scoped paths/directories")
+    parser.add_argument("--paths", nargs="+", default=None, help="Optional scoped paths/directories")
     parser.add_argument("--filter", default=None, help="Optional regex or comma-separated filter on check IDs")
     parser.add_argument("--require-imported", action="store_true", help="Enforce LINT-ART-08 Content/ .uasset checks")
     parser.add_argument("--format", choices=("text", "json"), default="text")
@@ -2307,13 +2874,13 @@ def main() -> int:
         print(f"ERROR: Spec file not found: {spec_path}", file=sys.stderr)
         return 2
 
-    results = run_lint(
-        repo=repo,
-        spec_path=spec_path,
-        paths=args.paths,
-        filter_expr=args.filter,
-        require_imported=args.require_imported,
-    )
+    try:
+        results = run_lint(repo, spec_path, args.paths, args.filter, args.require_imported)
+        if not results or not any(r.status!='SKIP' for r in results):
+            raise ValueError('No applicable checks for selected scope/filter')
+    except (ValueError, KeyError, TypeError, IndexError, OSError, subprocess.SubprocessError, re.error) as exc:
+        print(f'ERROR: Invalid staging inputs: {exc}', file=sys.stderr)
+        return 2
 
     any_fail = any(r.status == "FAIL" for r in results)
     if args.format == "json":

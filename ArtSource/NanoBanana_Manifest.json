@@ -1,5 +1,15 @@
 {
   "schemaVersion": 1,
+  "provenance": {
+    "inventory": "ArtSource/ART_README.md",
+    "inherited": "Unmarked records retain their original v0.1.6 or v0.2.0 provenance. Manifest membership does not imply remote generation.",
+    "SJ021": {
+      "author": "The Winds of Murim / Designer, ARCH-003",
+      "rights": "Project Original; commercial use and repository redistribution with The Winds of Murim",
+      "plates": "Google AI Studio gemini-nano-banana-3 via tools/art/generate_nano_banana.py, seven text-only 2K generations; no reference images or remote seeds supplied",
+      "finish": "Local Python, Pillow, NumPy and SciPy. D: edited plate and original surface work. H: local registered relief, not model output. Joinery also uses project furniture grain; HardwareTrim revises the existing pair."
+    }
+  },
   "outputs": [
     {
       "path": "ArtSource/Concepts_2D/Environment/Aquatic/T_Aquatic_Flora_D.png",
@@ -222,12 +232,74 @@
       "sha256": "2bcfab6a2f49c3e4757a76d7056003b6ab0d37b5032b5b0ee161699d5094e421"
     },
     {
+      "path": "ArtSource/Concepts_2D/Shuangjin/Detail/T_SJ_Contact_D.png",
+      "sha256": "969c9ec5c74fb4c6ea71249ca4a29a1ea2788a5d02f2e106dc203cb96c92e7fa",
+      "provenance": "SJ021"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/Shuangjin/Detail/T_SJ_Contact_H.png",
+      "sha256": "6b905e256f788ff857abe9d821d58bfbc81375b0080069a6d1acec80fb39d630",
+      "provenance": "SJ021"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/Shuangjin/Detail/T_SJ_Household_D.png",
+      "sha256": "b00df825d39312e458536efed44799bf165eeb951e4b07998a619072031308aa",
+      "provenance": "SJ021"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/Shuangjin/Detail/T_SJ_Household_H.png",
+      "sha256": "092f9f59ee7b299a51035dc66fb01fe108a449aced0aae22981eb241e38d6006",
+      "provenance": "SJ021"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/Shuangjin/Detail/T_SJ_Joinery_D.png",
+      "sha256": "a4e64372fd376caae465c4732994292f3d4df17179864f1da3394bd5287c38e2",
+      "provenance": "SJ021"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/Shuangjin/Detail/T_SJ_Joinery_H.png",
+      "sha256": "d472a4e54baa5fd600163f3b9afa73d334020f0122bc89960589b917e88aab7c",
+      "provenance": "SJ021"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/Shuangjin/Detail/T_SJ_Lettering_D.png",
+      "sha256": "d2c9f586150b6578289809521cb8268c40eaade95e5f447b0eac0349ee25e846",
+      "provenance": "SJ021"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/Shuangjin/Detail/T_SJ_Lettering_H.png",
+      "sha256": "ba59216cf968944a4ba7dab57e9fbffc460cd1437f80161f1933935dc0fc27e6",
+      "provenance": "SJ021"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/Shuangjin/Detail/T_SJ_Textile_D.png",
+      "sha256": "037c3c111ecd4c04093d28d4ca6e772adbe6f7bb953dfd488d74cea3dad56e41",
+      "provenance": "SJ021"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/Shuangjin/Detail/T_SJ_Textile_H.png",
+      "sha256": "e24da74ef79246bae94a97cc3fec566d8700e7e35bf8b812fe3d31396437dffd",
+      "provenance": "SJ021"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/Shuangjin/Detail/T_SJ_Trade_D.png",
+      "sha256": "9d273560cc41f40549ff2b08b2b65bded622274f55a5decc31efea7ea4491766",
+      "provenance": "SJ021"
+    },
+    {
+      "path": "ArtSource/Concepts_2D/Shuangjin/Detail/T_SJ_Trade_H.png",
+      "sha256": "1147522843485d8febe4d7e6327b90c8a23bae8e1fbd8e6e41fdc8aa5ad41ea9",
+      "provenance": "SJ021"
+    },
+    {
       "path": "ArtSource/Concepts_2D/Shuangjin/Doors/T_Door_HardwareTrim_D.png",
-      "sha256": "8f509adecc9d3109228d6416f746b2876a3d02f9f0a2e5c7424bea1ab63720cf"
+      "sha256": "e503b05370281c566ce5172b6c9377ac326a7b3325929553e123104e1e5cdb6e",
+      "provenance": "SJ021"
     },
     {
       "path": "ArtSource/Concepts_2D/Shuangjin/Doors/T_Door_HardwareTrim_H.png",
-      "sha256": "bc0a634d2a44351e438de7eb6a46ff0c1d8376ea1ebc419635d362bbc5c37da4"
+      "sha256": "e627c097eee0f138b29918afb010a15669152dca6fd331b4d7c0538bcff62aa5",
+      "provenance": "SJ021"
     },
     {
       "path": "ArtSource/Concepts_2D/Shuangjin/Ground/T_ShuangjinGround_CanalFlagstone_D.png",

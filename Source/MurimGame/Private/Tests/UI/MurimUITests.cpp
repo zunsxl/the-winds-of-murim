@@ -183,10 +183,14 @@ void CollectInteractiveBoundsRecursive(
 	}
 	const FName TypeName = Widget->GetType();
 	if (TypeName == TEXT("SButton") || TypeName == TEXT("SCheckBox") ||
-	    TypeName == TEXT("SSlider") || TypeName == TEXT("SComboButton"))
+	    TypeName == TEXT("SSlider") || TypeName == TEXT("SComboButton") ||
+	    TypeName == TEXT("STextBlock"))
 	{
 		OutControls.Emplace(TypeName, Geo.GetLayoutBoundingRect());
-		return;
+		if (TypeName != TEXT("STextBlock"))
+		{
+			return;
+		}
 	}
 	FArrangedChildren Arranged(EVisibility::All);
 	Widget->ArrangeChildren(Geo, Arranged);
@@ -225,8 +229,16 @@ void VerifyWidgetTreeFitsViewport(
 		Test.TestTrue(TEXT("T-ENG-18 Control rect within viewport"),
 		              R.Left >= ViewportRect.Left - 2.0f && R.Top >= ViewportRect.Top - 2.0f &&
 		              R.Right <= ViewportRect.Right + 2.0f && R.Bottom <= ViewportRect.Bottom + 2.0f);
+		if (ControlRects[i].Key == TEXT("STextBlock"))
+		{
+			continue;
+		}
 		for (int32 j = i + 1; j < ControlRects.Num(); ++j)
 		{
+			if (ControlRects[j].Key == TEXT("STextBlock"))
+			{
+				continue;
+			}
 			const FSlateRect& Other = ControlRects[j].Value;
 			const FSlateRect Shrunk(R.Left + 1.0f, R.Top + 1.0f, R.Right - 1.0f, R.Bottom - 1.0f);
 			const bool bDisjoint = (Shrunk.Right <= Other.Left + 0.5f) || (Other.Right <= Shrunk.Left + 0.5f) ||
@@ -436,6 +448,8 @@ bool FMurimCompassRibbonAndDistrictT08Test::RunTest(const FString& Parameters)
 
 	if (Compass->WidgetTree)
 	{
+		TestNotNull(TEXT("T-ENG-08 CompassTrackCanvas exists (auto-sized 360 deg strip host)"),
+		            Compass->WidgetTree->FindWidget(TEXT("CompassTrackCanvas")));
 		TestNotNull(TEXT("T-ENG-08 CompassTrackOverlay exists"), Compass->WidgetTree->FindWidget(TEXT("CompassTrackOverlay")));
 		TestNotNull(TEXT("T-ENG-08 CompassTicksStrip exists"), Compass->WidgetTree->FindWidget(TEXT("CompassTicksStrip")));
 		const UWidget* LabelsStrip = Compass->WidgetTree->FindWidget(TEXT("CompassCardinalLabelsStrip"));
@@ -450,13 +464,16 @@ bool FMurimCompassRibbonAndDistrictT08Test::RunTest(const FString& Parameters)
 
 #if !UE_BUILD_SHIPPING
 	// HeadingFromNorthDeg = WrapAngle360(Yaw + 90): -90->0 (N), 0->90 (E), +90->180 (S), 180->270 (W)
-	const double YawSamples[] = {-90.0, 0.0, 90.0, 180.0, 45.0, 315.0};
-	const double ExpHeadings[] = {0.0, 90.0, 180.0, 270.0, 135.0, 45.0};
-	for (int32 Idx = 0; Idx < 6; ++Idx)
+	// Also verify BF-02 problem yaws (93.2, 96.0, 175.0, 205.0) stay within symmetric [-720, +720] px translation band.
+	const double YawSamples[] = {-90.0, 0.0, 90.0, 180.0, 45.0, 315.0, 93.2, 96.0, 175.0, 205.0};
+	const double ExpHeadings[] = {0.0, 90.0, 180.0, 270.0, 135.0, 45.0, 183.2, 186.0, 265.0, 295.0};
+	for (int32 Idx = 0; Idx < 10; ++Idx)
 	{
 		Compass->UpdateFromCameraAndDistrict(static_cast<float>(YawSamples[Idx]), TEXT("Twin-Ford Wharves & Timber Docks"));
 		TestTrue(TEXT("T-ENG-08 HeadingFromNorthDeg matches Wrap360(Yaw + 90) within 0.2 deg"),
 		         FMath::IsNearlyEqual(Compass->GetHeadingFromNorthDeg(), static_cast<float>(ExpHeadings[Idx]), 0.2f));
+		TestTrue(TEXT("T-ENG-08 Compass strip translation stays within [-720, +720] px across 360 deg"),
+		         FMath::Abs(Compass->GetStripTranslationPx()) <= 720.5f);
 	}
 
 	// Cross through all 6 district centroids & confirm quiet subtitle updates
@@ -530,6 +547,14 @@ bool FMurimF10PreservedAcrossModalsT09Test::RunTest(const FString& Parameters)
 	TestFalse(TEXT("T-ENG-09 bHudHidden false after restore"), Setup.GM->IsHudHidden());
 	TestTrue(TEXT("T-ENG-09 HUD restored"), Setup.UI->IsHudActuallyVisible());
 
+	// F10 hidden state resets cleanly on ReturnToTitle -> StartNewSession (AC-001 / T-ENG-09)
+	Setup.GM->ToggleHudVisibility();
+	TestTrue(TEXT("T-ENG-09 bHudHidden true before restart"), Setup.GM->IsHudHidden());
+	Setup.GM->ReturnToTitle();
+	Setup.GM->StartNewSession();
+	TestFalse(TEXT("T-ENG-09 bHudHidden reset to false on Start"), Setup.GM->IsHudHidden());
+	TestTrue(TEXT("T-ENG-09 HUD visible after Start"), Setup.UI->IsHudActuallyVisible());
+
 	return !HasAnyErrors();
 }
 
@@ -586,6 +611,32 @@ bool FMurimModalInputIsolationT10Test::RunTest(const FString& Parameters)
 
 	Setup.GM->OpenSettingsModal(EMurimModalCaller::PauseMenu);
 	VerifyInputsBlockedInCurrentModal(TEXT("T-ENG-10 Movement blocked in SettingsModal"));
+
+	// Esc from Settings returns to PauseMenu, then Esc resumes LiveCity
+	Setup.GM->HandleEscapePressed();
+	TestEqual(TEXT("T-ENG-10 Esc returns Settings -> PauseMenu"),
+	          static_cast<uint8>(Setup.GM->GetSessionState()),
+	          static_cast<uint8>(EMurimGameSessionState::PauseMenu));
+	Setup.GM->HandleEscapePressed();
+	TestEqual(TEXT("T-ENG-10 Esc resumes LiveCity"),
+	          static_cast<uint8>(Setup.GM->GetSessionState()),
+	          static_cast<uint8>(EMurimGameSessionState::LiveCity));
+
+	// Live focus loss clears held input, pauses world clock, blocks world input, and does NOT auto-resume on focus return
+	Setup.PC->InjectSyntheticKeyAxis(1, 0, 0, true, false);
+	Setup.PC->SimulateApplicationFocusChanged(false);
+	TestFalse(TEXT("T-ENG-10 Window focus cleared on focus loss"), Setup.PC->IsWindowFocused());
+	TestTrue(TEXT("T-ENG-10 Live focus loss pauses clock"), Setup.TW->IsPaused());
+	VerifyInputsBlockedInCurrentModal(TEXT("T-ENG-10 Movement blocked after focus loss"));
+	Setup.PC->SimulateApplicationFocusChanged(true);
+	TestTrue(TEXT("T-ENG-10 Focus return does not auto-resume"), Setup.TW->IsPaused());
+
+	// Focus loss on TitleScreen never stacks PauseMenu
+	Setup.GM->ReturnToTitle();
+	Setup.PC->SimulateApplicationFocusChanged(false);
+	TestEqual(TEXT("T-ENG-10 Title focus loss stays on TitleScreen"),
+	          static_cast<uint8>(Setup.GM->GetSessionState()),
+	          static_cast<uint8>(EMurimGameSessionState::TitleScreen));
 
 	return !HasAnyErrors();
 }

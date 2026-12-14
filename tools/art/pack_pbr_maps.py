@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Deterministic Float32 4-Octave PBR Packer & UI Stager.
 
-Use --shuangjin for the v0.2.0 city-only build; legacy world builds also
+Use --shuangjin for the SJ021 city-only build; legacy world builds also
 stage current UI unless --skip-ui is supplied.
 
 Reads Designer-authored 2D sources under ``ArtSource/Concepts_2D/`` and
@@ -2996,7 +2996,9 @@ def _remove_retired_ui(dst):
 # luminance: the hardware atlas includes lacquer and timber behind the pulls.
 def _city_metals(name, height, orm):
     metal = orm[..., 2]
-    if name == 'T_Door_HardwareTrim':
+    if name == 'T_SJ_Joinery':
+        metal[512:1024] = 225  # Complete second row, including fitting gutters.
+    elif name == 'T_Door_HardwareTrim':
         # Raised bronze plates, iron bosses and the two solid stock swatches.
         y, x = np.ogrid[:2048, :2048]
         plates = (x < 1024) & (abs(x % 512 - 256) <= 126) & (y >= 118) & (y < 1940)
@@ -3025,6 +3027,28 @@ def _city_metals(name, height, orm):
     rough[metal > 0] = np.rint(rough[metal > 0] * .65)
 
 
+def _detail_maps(height, color, spec):
+    """Derive each island independently. Re-extend the filtered 480 px core."""
+    normal = np.empty(color.shape, np.uint8)
+    orm = np.empty_like(normal)
+    for y in range(0, 2048, 512):
+        for x in range(0, 2048, 512):
+            cell = np.s_[y:y+512, x:x+512]
+            n = height_to_directx_normal(height[cell], spec.normal_strength, False)
+            packed = derive_orm(height[cell], color[cell], spec)
+            if spec.name == 'T_SJ_Household' and not y and x < 1536:
+                # Glaze retains cavity breakup but has a much smoother finish than wicker.
+                packed[..., 1] = np.rint(packed[..., 1] * .48)
+            for target, data in ((normal, n), (orm, packed)):
+                target[cell] = np.pad(data[16:-16, 16:-16], ((16, 16), (16, 16), (0, 0)), mode='edge')
+    return normal, orm
+
+
+def _verify_vista(path, expected):
+    if not np.array_equal(_load_albedo_source(path, expected.shape[:2], 'RGB'), expected):
+        raise ValueError(f'{path.name}: protected Vista differs from source derivation')
+
+
 def _city_triplet(src, dst, rel):
     name = rel.name.removesuffix('_H.png')
     size = (1024, 1024) if rel.parent.name == 'Lighting' else (2048, 2048)
@@ -3041,7 +3065,7 @@ def _city_triplet(src, dst, rel):
                            rough_max=.69 if polished else .93)
     albedo = rel.with_name(name + '_D.png')
     d = _load_albedo_source(src / albedo, size, spec.albedo_mode)
-    h = _load_height_u8(src / rel, size)
+    h = _load_albedo_source(src / rel, size, 'L')
     if displacement and not np.array_equal(h, d[..., 3]):
         raise ValueError(f'{name}: mismatched displacement alpha')
     # Replicate the clamped trim rows beyond the largest Gaussian and AO
@@ -3052,8 +3076,11 @@ def _city_triplet(src, dst, rel):
         pad = math.ceil(4 * max(NORMAL_PYRAMID_SIGMAS))
         hf = np.pad(hf, ((pad, pad), (0, 0)), mode='edge')
         color = np.pad(color, ((pad, pad), (0, 0), (0, 0)), mode='edge')
-    normal = height_to_directx_normal(hf, spec.normal_strength, spec.seamless)
-    orm = derive_orm(hf, color, spec)
+    if rel.parent.name == 'Detail':
+        normal, orm = _detail_maps(hf, color, spec)
+    else:
+        normal = height_to_directx_normal(hf, spec.normal_strength, spec.seamless)
+        orm = derive_orm(hf, color, spec)
     if trim:
         normal, orm = normal[pad:-pad], orm[pad:-pad]
     _city_metals(name, h, orm)
@@ -3062,6 +3089,10 @@ def _city_triplet(src, dst, rel):
         for arr in (d, normal, orm):
             (_validate_seamless_lr if trim else _validate_seamless)(arr, name)
     folder = dst / rel.parent
+    if rel.parent.name == 'Vista':
+        for suffix, data in (('D', d), ('N', normal), ('ORM', orm)):
+            _verify_vista(folder / f'{name}_{suffix}.png', data)
+        return name + ' (read-only)'
     folder.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(src / albedo, dst / albedo)
     _save_png(normal, folder / (name + '_N.png'), 'RGB')
@@ -3074,22 +3105,25 @@ def pack_shuangjin(root, ui, workers):
     dst = staging / 'Textures/Shuangjin'
     city = src / 'Shuangjin'
     pairs = sorted(p.relative_to(city) for p in city.glob('*/*_H.png'))
-    if len(pairs) != 25:
-        raise ValueError(f'Expected 25 Shuangjin height pairs, found {len(pairs)}')
+    details = {f'T_SJ_{family}_H.png' for family in ('Joinery', 'Trade', 'Household', 'Textile', 'Lettering', 'Contact')}
+    if len(pairs) != 31 or {p.name for p in pairs if p.parent.name == 'Detail'} != details:
+        raise ValueError('Expected 31 Shuangjin pairs including the six SJ021 detail families')
     if ui:
         for rel, size in UI_PNG_SPECS:
             if rel.startswith(('HUD/', 'Panels/')):
                 _validate_and_copy_png(_ui_source(src, rel), staging / 'UI' / rel, size, 'RGBA')
         _remove_retired_ui(staging / 'UI')
-    for mask in ('Vista/T_LanternWard_Glow_MSK.png', 'Lighting/T_Light_LanternEmissive_MSK.png'):
-        _validate_and_copy_png(city / mask, dst / mask, (1024, 1024), 'RGB')
+    glow = 'Vista/T_LanternWard_Glow_MSK.png'
+    _verify_vista(dst / glow, _load_albedo_source(city / glow, (1024, 1024), 'RGB'))
+    mask = 'Lighting/T_Light_LanternEmissive_MSK.png'
+    _validate_and_copy_png(city / mask, dst / mask, (1024, 1024), 'RGB')
     flame = 'T_VFX_FlameFlipbook_D.png'
     _validate_and_copy_png(src / 'VFX' / flame, dst / 'Lighting' / flame, (512, 512), 'RGBA')
     with ThreadPoolExecutor(max_workers=workers) as pool:
         jobs = [pool.submit(_city_triplet, city, dst, p) for p in pairs]
         for job in as_completed(jobs):
             print('[PBR]', job.result(), flush=True)
-    print('[DONE] Shuangjin: 25 triplets, 2 masks, 1 flame flipbook; UI:', 'staged' if ui else 'skipped')
+    print('[DONE] Shuangjin: 31 triplets, 2 masks (Vista read-only), 1 flame flipbook; UI:', 'staged' if ui else 'skipped')
 
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
@@ -3141,7 +3175,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         action="store_true",
         help="Skip PBR specs whose SHA-256 input fingerprint is unchanged and outputs exist.",
     )
-    parser.add_argument('--shuangjin', action='store_true', help='Pack only v0.2.0 city maps and HUD/panels.')
+    parser.add_argument('--shuangjin', action='store_true', help='Pack only SJ021 city maps and HUD/panels.')
     args = parser.parse_args(argv)
     if args.shuangjin:
         if args.only_names or args.incremental or args.write_previews:

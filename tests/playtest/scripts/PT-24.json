@@ -1,0 +1,287 @@
+{
+  "schemaVersion": 1,
+  "id": "PT-24",
+  "kind": "Capture",
+  "releaseChecks": [
+    "AC-011",
+    "AC-012",
+    "ART-023",
+    "ART-027",
+    "ART-031"
+  ],
+  "resolution": [
+    2560,
+    1440
+  ],
+  "routeIndex": "tests/playtest/routes/routes_index.json",
+  "evidence": [
+    "PT-24-berth-contact.json",
+    "PT-24-waterfront-coverage.json"
+  ],
+  "steps": [
+    {
+      "op": "start_session"
+    },
+    {
+      "op": "ui_set_graphics_preset",
+      "target": "Epic",
+      "upscaler": "TSR",
+      "renderScale": 100.0,
+      "sharpness": 0.35
+    },
+    {
+      "op": "force_clock",
+      "year": 1,
+      "season": 0,
+      "day": 2,
+      "tickInDay": 19800,
+      "speed": 1,
+      "flag": false
+    },
+    {
+      "op": "force_weather",
+      "speed": 0,
+      "flag": true
+    },
+    {
+      "op": "wait_frames",
+      "frames": 60
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -19339.0,
+      "y": -25550.0,
+      "z": 280.0,
+      "yaw": 45.0,
+      "pitch": -18.0
+    },
+    {
+      "op": "wait_frames",
+      "frames": 6
+    },
+    {
+      "op": "sample_contact",
+      "subjectId": "BRTH_001",
+      "x": -18989.0,
+      "y": -25200.0,
+      "z": 0.0,
+      "output": "PT-24-berth-contact.json"
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -17850.0,
+      "y": 9850.0,
+      "z": 280.0,
+      "yaw": 45.0,
+      "pitch": -18.0
+    },
+    {
+      "op": "wait_frames",
+      "frames": 6
+    },
+    {
+      "op": "sample_contact",
+      "subjectId": "BRTH_011",
+      "x": -17500.0,
+      "y": 10200.0,
+      "z": 0.0
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -17589.0,
+      "y": -10750.0,
+      "z": 280.0,
+      "yaw": 45.0,
+      "pitch": -18.0
+    },
+    {
+      "op": "wait_frames",
+      "frames": 6
+    },
+    {
+      "op": "sample_contact",
+      "subjectId": "BRTH_025",
+      "x": -17239.0,
+      "y": -10400.0,
+      "z": 0.0
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -16010.0,
+      "y": 10650.0,
+      "z": 280.0,
+      "yaw": 45.0,
+      "pitch": -18.0
+    },
+    {
+      "op": "wait_frames",
+      "frames": 6
+    },
+    {
+      "op": "sample_contact",
+      "subjectId": "BRTH_035",
+      "x": -15660.0,
+      "y": 11000.0,
+      "z": 0.0
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -16000.0,
+      "y": 13050.0,
+      "z": 280.0,
+      "yaw": 45.0,
+      "pitch": -18.0
+    },
+    {
+      "op": "wait_frames",
+      "frames": 6
+    },
+    {
+      "op": "sample_contact",
+      "subjectId": "BRTH_048",
+      "x": -15650.0,
+      "y": 13400.0,
+      "z": 0.0
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -7373.0,
+      "y": -7230.0,
+      "z": 280.0,
+      "yaw": 45.0,
+      "pitch": -18.0
+    },
+    {
+      "op": "wait_frames",
+      "frames": 6
+    },
+    {
+      "op": "sample_contact",
+      "subjectId": "BRTH_056",
+      "x": -7023.0,
+      "y": -6880.0,
+      "z": 0.0
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -586.0,
+      "y": 6370.0,
+      "z": 280.0,
+      "yaw": 45.0,
+      "pitch": -18.0
+    },
+    {
+      "op": "wait_frames",
+      "frames": 6
+    },
+    {
+      "op": "sample_contact",
+      "subjectId": "BRTH_061",
+      "x": -236.0,
+      "y": 6720.0,
+      "z": 0.0
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -1640.0,
+      "y": -3213.0,
+      "z": 280.0,
+      "yaw": 45.0,
+      "pitch": -18.0
+    },
+    {
+      "op": "wait_frames",
+      "frames": 6
+    },
+    {
+      "op": "sample_contact",
+      "subjectId": "BRTH_070",
+      "x": -1290.0,
+      "y": -2863.0,
+      "z": 0.0
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -2497.0,
+      "y": 4681.0,
+      "z": 280.0,
+      "yaw": 45.0,
+      "pitch": -18.0
+    },
+    {
+      "op": "wait_frames",
+      "frames": 6
+    },
+    {
+      "op": "sample_contact",
+      "subjectId": "BRTH_075",
+      "x": -2147.0,
+      "y": 5031.0,
+      "z": 0.0
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -17848.0,
+      "y": 17250.0,
+      "z": 280.0,
+      "yaw": 45.0,
+      "pitch": -18.0
+    },
+    {
+      "op": "wait_frames",
+      "frames": 6
+    },
+    {
+      "op": "sample_contact",
+      "subjectId": "BRTH_013",
+      "x": -17498.0,
+      "y": 17600.0,
+      "z": 0.0
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -19558.0,
+      "y": 24250.0,
+      "z": 280.0,
+      "yaw": 45.0,
+      "pitch": -18.0
+    },
+    {
+      "op": "wait_frames",
+      "frames": 6
+    },
+    {
+      "op": "sample_contact",
+      "subjectId": "BRTH_016",
+      "x": -19208.0,
+      "y": 24600.0,
+      "z": 0.0
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -18819.0,
+      "y": 23050.0,
+      "z": 280.0,
+      "yaw": 45.0,
+      "pitch": -18.0
+    },
+    {
+      "op": "wait_frames",
+      "frames": 6
+    },
+    {
+      "op": "sample_contact",
+      "subjectId": "BRTH_040",
+      "x": -18469.0,
+      "y": 23400.0,
+      "z": 0.0
+    },
+    {
+      "op": "audit_coverage",
+      "output": "PT-24-waterfront-coverage.json"
+    },
+    {
+      "op": "quit_app"
+    }
+  ]
+}

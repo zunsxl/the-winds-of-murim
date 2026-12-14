@@ -2,23 +2,32 @@
 """Bake ART-010/020/021 from Shuangjin.terrain's controls and the committed city.
 
 Rows increase south (+Y), columns east (+X). Landscape weights sample vertices;
-the two independent shader textures sample texel centres. Run with --sync-footprints
-only when updating the checked-in mirror after a building manifest change.
+shader textures sample texel centres. Cover, berth, and connection data come
+only from the authenticated SJ021 district pages. No builder or editor required.
 """
 from __future__ import annotations
 
 import argparse
 import json
+import hashlib
+import math
+import subprocess
+import sys
 from pathlib import Path
 
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
-from scipy.ndimage import gaussian_filter, map_coordinates, zoom
+from scipy.ndimage import gaussian_filter, map_coordinates, zoom, distance_transform_edt
+from scipy.spatial import cKDTree
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / 'tools/dcc'))
+import shuangjin_common as sj
+
+BASELINE = '94cc98eafc04651ae144ae71672fabe337cbfab0'
 CONFIG = ROOT / 'ArtSource/Terrain/Shuangjin.vars.json'
 OUTPUT = ROOT / 'Staging/Terrain'
-PREVIEW = ROOT / 'Saved/Previews/Terrain/ART-020-shuangjin-landmass.png'
+PREVIEW = ROOT / 'Saved/Previews/ARCH-004/ART-020-shuangjin-landmass.png'
 LAYERS = ('WharfTimber', 'CanalFlagstone', 'CivicPlinth', 'TeahouseStone', 'TerraceAlley', 'ShrineHeadland')
 SHELTER_SIZE = 2048
 ROOF_RANGE_CM = 6000
@@ -28,14 +37,14 @@ def read_json(path):
     return json.loads(path.read_text(encoding='utf-8'))
 
 
-def load_inputs(config=CONFIG, *, sync=False, root=ROOT):
+def load_inputs(config=CONFIG, *, root=ROOT):
     data = root / 'Content/Data'
     cfg = read_json(config)
     graph = read_json(config.with_name('Shuangjin.terrain'))['Assets']['$values'][0]
     controls = graph['Automation']['Variables']
     bounds = read_json(data / 'ShuangjinBounds.json')
     districts = read_json(data / 'ShuangjinDistricts.json')['districts']
-    city = read_json(data / 'ShuangjinBuildings.json')
+    city = sj.load_layout(root)
     for key in ('landscapeResolution', 'vertexSpacingCm', 'landscapeHalfExtentCm', 'landscapeZScale', 'waterSurfaceZCm'):
         if cfg[key] != bounds[key]:
             raise ValueError(f'{key} differs from ShuangjinBounds.json')
@@ -48,45 +57,31 @@ def load_inputs(config=CONFIG, *, sync=False, root=ROOT):
             or cfg['u16ZeroElevation'] != 32768 or cfg['u16UnitsPerMeter'] != 128
             or tuple(cfg['groundLayers']) != LAYERS or set(cfg['canals']) != {'North', 'South', 'Cross'}):
         raise ValueError('Shuangjin graph, vertex grid, shelter bounds or channels violate the ART-010/020/021 contract')
-    roofs = [{'id': b['id'], 'districtId': b['districtId'], 'shelterBox': b['shelterBox']} for b in city['buildings']]
-    if (len(roofs) != 45 or len({b['id'] for b in roofs}) != 45 or len(districts) != 6
-            or {b['districtId'] for b in roofs} != {d['id'] for d in districts}):
-        raise ValueError('Expected 45 unique roofs across all six districts')
-    if sync:
-        # Keep each rectangle on one line so coordinate changes are easy to review.
-        header = ',\n'.join(f'  "{key}": {json.dumps(value)}' for key, value in cfg.items() if key != 'roofFootprints')
-        rows = ',\n'.join('    ' + json.dumps(b) for b in roofs)
-        config.write_text('{\n' + header + ',\n  "roofFootprints": [\n' + rows + '\n  ]\n}\n', encoding='utf-8')
-        cfg = read_json(config)
-    if roofs != cfg['roofFootprints']:
-        raise ValueError('Roof mirror differs from ShuangjinBuildings.json; review the manifest before --sync-footprints')
+    canals = {r['id'].removeprefix('LNK_Canal_'): {
+        'halfWidthM': r['widthCm']/200, 'pointsM': [[x/100,y/100] for x,y,_ in r['pointsCm']]}
+        for r in city['Links'] if r['kind'] == 'canal'}
+    if ('roofFootprints' in cfg or canals != cfg['canals'] or len(districts) != 6
+            or {b['districtId'] for b in city['Lots']} != {d['id'] for d in districts}):
+        raise ValueError('Stale city geography or duplicated cover authoring')
     return cfg, controls, sorted(districts, key=lambda d: d['index']), city
 
 
-def shelter_texture(cfg):
-    """Cover every nearest-sampled point in each closed Niagara box, including its max edge."""
-    rgba = np.zeros((SHELTER_SIZE, SHELTER_SIZE, 4), dtype=np.uint8)
-    rgba[..., 3] = 255
+def shelter_texture(cfg, cover):
+    """Closed world cuts at texel centres. Resolve stacked returns before computing AO."""
+    roof = np.zeros((SHELTER_SIZE, SHELTER_SIZE), dtype=np.uint16)
     x0, y0, x1, y1 = cfg['shelterBoundsCm']
     dx, dy = (x1 - x0) / SHELTER_SIZE, (y1 - y0) / SHELTER_SIZE
-    for building in cfg['roofFootprints']:
-        box = building['shelterBox']
-        left, right = (int(np.floor((box[k] - x0) / dx)) for k in ('minXCm', 'maxXCm'))
-        top, bottom = (int(np.floor((box[k] - y0) / dy)) for k in ('minYCm', 'maxYCm'))
-        roof = box['roofZCm']
-        if not (0 <= left < right < SHELTER_SIZE and 0 <= top < bottom < SHELTER_SIZE
-                and 0 <= box['floorZCm'] < roof <= ROOF_RANGE_CM):
-            raise ValueError(f"Invalid shelter box: {building['id']}")
-        tile = rgba[top:bottom + 1, left:right + 1]
-        if tile[..., 0].any():
-            raise ValueError(f"Overlapping roofs cannot share an elevation texel: {building['id']}")
-        hi, lo = divmod(round(roof * 65535 / ROOF_RANGE_CM), 256)
-        tile[..., :3] = (255, hi, lo)
-        # Ambient visibility falls away from the light at the eaves over the first 4 m.
-        row, col = np.ogrid[:tile.shape[0], :tile.shape[1]]
-        inset = np.minimum(np.minimum(row, bottom - top - row) * dy, np.minimum(col, right - left - col) * dx)
-        tile[..., 3] = np.rint(228 - 84 * smooth(inset, 0, 400))
-    return rgba
+    x, y = (np.arange(SHELTER_SIZE)+0.5)*dx+x0, (np.arange(SHELTER_SIZE)+0.5)*dy+y0
+    for row in cover:
+        a,b,floor,c,d,top = row['boxCm']
+        if not (x0 <= a < c <= x1 and y0 <= b < d <= y1 and 0 <= floor < top <= ROOF_RANGE_CM):
+            raise ValueError(f"Invalid cover: {row['id']}")
+        tile = roof[y.searchsorted(b):y.searchsorted(d,'right'), x.searchsorted(a):x.searchsorted(c,'right')]
+        np.maximum(tile, top, out=tile)
+    encoded = np.rint(roof.astype(float)*65535/ROOF_RANGE_CM).astype(np.uint16)
+    inset = distance_transform_edt(roof > 0, sampling=(dy,dx))
+    ambient = np.where(roof > 0, np.rint(228-84*smooth(inset,0,400)), 255)
+    return np.dstack(((roof > 0)*255, encoded >> 8, encoded & 255, ambient)).astype(np.uint8)
 
 
 def smooth(v, low, high):
@@ -147,20 +142,37 @@ def inland(x, y, noise, controls):
     return mix(z, np.maximum(2, shoulder + relief), outer) + 0.024 * noise(4)
 
 
-def seat_pads(z, x, y, city):
-    # The gentle apron around each freestanding arch must not lift an adjacent floor.
-    for b in city['openAirStructures'] + city['buildings']:
-        if b['kind'] in ('Pier', 'BoatShed'):
-            continue  # carried on piles, not fill
-        cx, cy, cz = np.array(b['centerCm']) / 100
-        box = b.get('shelterBox')
-        rx = (box['maxXCm'] - box['minXCm']) / 200 if box else 3
-        ry = (box['maxYCm'] - box['minYCm']) / 200 if box else 3
-        col, row = round(cx) + z.shape[1] // 2, round(cy) + z.shape[0] // 2
-        margin = int(max(rx, ry)) + 14
-        sl = np.s_[row - margin:row + margin + 1, col - margin:col + margin + 1]
-        distance = np.maximum(abs(x[sl] - cx) - rx, abs(y[sl] - cy) - ry)
-        z[sl] = mix(cz - 0.02, z[sl], smooth(distance, 2, 12))
+def seat_pads(z, x, y, city, *, open_air=False):
+    # The frozen v2 footprints are rectangles at cardinal yaws. Seat every
+    # intersecting vertex cell. Blend approaching benches between neighbors;
+    # a nearest-pad switch leaves a vertical lip halfway along a narrow lane.
+    weighted, total = np.zeros_like(z), np.zeros_like(z)
+    feather = (4,14) if open_air else (10,22)
+    ceilings = []
+    for lot in city['Lots']:
+        if (lot['kind'] == 'OpenAir') != open_air:
+            continue
+        a,b,c,d = np.array(sj.footprint_bounds(lot))/100
+        sl = np.s_[int(b+481):int(d+528), int(a+481):int(c+528)]
+        dist = np.hypot(np.maximum(0,np.maximum(a-x[sl],x[sl]-c)),
+                        np.maximum(0,np.maximum(b-y[sl],y[sl]-d)))
+        target = (lot['centerCm'][2]-2)/100
+        if open_air:
+            # Round the ceiling down to the H16 grid. Keep this second pass
+            # inside the 16 m gap to the nearest standing foundation.
+            target = math.floor(target*128)/128
+            cells = dist <= 1.42  # include the diagonal of every edge cell
+            ceilings.append((sl,cells,target))
+            # A piled shed straddling a bank needs a cut, never a causeway.
+            if np.any(z[sl][cells] <= 0):
+                target = np.minimum(z[sl],target)
+        weight = (1-smooth(dist,*feather))*(7/np.maximum(0.01,dist-1.42))**3
+        weighted[sl] += weight*target
+        total[sl] += weight
+    z[:] = (z+weighted)/(1+total)
+    # A higher neighbor's feather cannot lift a bearing cell above its cap.
+    for sl,cells,limit in ceilings:
+        np.minimum(z[sl],limit,out=z[sl],where=cells)
 
 
 def waterways(x, y, cfg, controls, noise):
@@ -215,6 +227,155 @@ def flow_texture(vx, vy):
     return byte(np.dstack((0.5 + 0.5 * u / norm, 0.5 + 0.5 * v / norm, speed)))
 
 
+def baseline_map(name, root=ROOT):
+    """Read the immutable LFS object locally, never smudge/download into a worktree."""
+    def git(*args):
+        return subprocess.check_output(['git', *args], cwd=root, timeout=20, text=True,
+                                       stdin=subprocess.DEVNULL).splitlines()
+    rel = f'Staging/Terrain/T_Shuangjin_{name}.png'
+    digest = git('show', f'{BASELINE}:{rel}')[1].removeprefix('oid sha256:')
+    if len(digest) != 64 or not all(c in '0123456789abcdef' for c in digest):
+        raise ValueError('invalid baseline object')
+    media = next(line.split('=',1)[1] for line in git('lfs','env') if line.startswith('LocalMediaDir='))
+    path = Path(media) / digest[:2] / digest[2:4] / digest
+    if not path.is_file() or hashlib.sha256(path.read_bytes()).hexdigest() != digest:
+        raise ValueError(f'Missing or corrupt v0.2.0 LFS object: {rel}')
+    with Image.open(path) as im:
+        return np.array(im)
+
+
+def outside(name, size):
+    if size == 1009:
+        x = y = np.arange(size)-504
+    elif name == 'Mask_InteriorDry':
+        x,y = (np.arange(size)+0.5)*512/size-264, (np.arange(size)+0.5)*576/size-288
+    else:
+        x = y = (np.arange(size)+0.5)*1008/size-504
+    return (x[None,:] <= -255) | (x[None,:] >= 235) | (abs(y[:,None]) >= 280)
+
+
+def near_field(x, y, center, radius):
+    cx, cy = center[:2]
+    return np.s_[y.searchsorted(cy-radius):y.searchsorted(cy+radius,'right'),
+                 x.searchsorted(cx-radius):x.searchsorted(cx+radius,'right')]
+
+
+def port_fields(x, y, cfg, city, wet, vx, vy):
+    """Blend water settings and tangent directions in metres before normalization."""
+    speeds = np.asarray(city['Motion']['speedCmSec'])/100
+    shore = x - np.interp(y, *np.transpose(cfg['coastXYm'])[::-1])
+    # Keep the outside estuary, including its rough headlands, exactly as shipped.
+    # Inside the port the quay follows the same authored line as the shore anchors.
+    harbor = smooth(shore,-19,-7)
+    edge = np.minimum.reduce([x+255,235-x,280-abs(y)])
+    influence = smooth(edge,0,12)
+    quay = 1-smooth(shore,-1.2,1.2)
+    weight = smooth(-shore, -1, 6)
+    tx, ty = -0.11*weight, weight
+    speed = mix(speeds[0],speeds[1],harbor)
+    for name, canal in cfg['canals'].items():
+        width = canal['halfWidthM']
+        strongest = np.zeros_like(x)
+        cx, cy = np.zeros_like(x), np.zeros_like(y)
+        points = np.asarray(canal['pointsM'])
+        for a,b in zip(points,points[1:]):
+            delta = b-a
+            length = np.linalg.norm(delta)
+            dx,dy = delta/length
+            t = np.clip((x-a[0])*dx+(y-a[1])*dy,0,length)
+            r = np.hypot(x-a[0]-t*dx,y-a[1]-t*dy)
+            quay = np.maximum(quay, 1-smooth(r,width-0.7,width+0.7))
+            blend = (1-smooth(r,width-3,width+1))*smooth(shore,-23,-10)
+            stronger = blend > strongest
+            cx[stronger],cy[stronger] = dx,dy
+            np.maximum(strongest,blend,out=strongest)
+        tx += cx*strongest
+        ty += cy*strongest
+        speed = mix(speed,speeds[3 if name=='Cross' else 2],strongest)
+    axis = x[0]
+    for link in city['Links']:
+        if link['kind'] not in ('bridge','stair','landing'):
+            continue
+        a,b = np.asarray(link['pointsCm'])/100
+        center = (a+b)/2 if link['kind']=='bridge' else b
+        sl = near_field(axis,axis,center,8)
+        dist = np.hypot(x[sl]-center[0],y[sl]-center[1])
+        if link['kind'] != 'landing':
+            target = speeds[4 if link['kind']=='bridge' else 5]
+            speed[sl] = mix(speed[sl],target,1-smooth(dist,2.5,7))
+    # Feather velocities as vectors, not angles. Preserve the historical
+    # outer reach and never reduce depth in the navigation rectangle.
+    u,v = (gaussian_filter(c*quay,1.1) for c in (tx,ty))
+    norm = np.maximum(1e-6,np.hypot(u,v))
+    speed *= smooth(quay,0,0.9)
+    return (mix(wet,quay,influence),mix(vx,u*speed/norm,influence),mix(vy,v*speed/norm,influence),
+            influence,harbor)
+
+
+def contact_texture(heights, city, shelter):
+    """Measure shore distance to interpolated H16 zero crossings, not the mask grid.
+
+    Hull waterlines are oriented ellipses and pilings are 18 cm radius. Only
+    near-field windows are evaluated per object; no full grid per vessel.
+    """
+    n = 2048
+    axis = (np.arange(n)+0.5)*1008/n-504
+    z = heights.astype(np.float32)-32768
+    # Densify the actual bed in a narrow shoreline strip for sub-texel distances.
+    rough = distance_transform_edt(z>0)+distance_transform_edt(z<=0)
+    row,col = np.where(rough[:-1,:-1] <= 2)
+    samples = []
+    for t in np.arange(20)/20:
+        for data,flip in ((z,False),(z.T,True)):
+            j,i = (col,row) if flip else (row,col)
+            a = mix(data[j,i],data[j+1,i],t)
+            b = mix(data[j,i+1],data[j+1,i+1],t)
+            hit = (a<=0) != (b<=0)
+            pts = np.column_stack((i[hit]+a[hit]/(a[hit]-b[hit]),j[hit]+t))-504
+            samples.append(pts[:,::-1] if flip else pts)
+    shore = np.full((n,n),2,dtype=np.float32)
+    grid = np.rint(axis+504).astype(int)
+    v,u = np.where(rough[np.ix_(grid,grid)] <= 4)
+    tree = cKDTree(np.vstack(samples))
+    shore[v,u] = np.minimum(2, tree.query(np.column_stack((axis[u],axis[v])))[0])
+    obstacle = np.full_like(shore,2)
+    catalog = sj.build_catalog(city)
+
+    def stamp(point, yaw, length, width):
+        center = np.asarray(point)/100
+        sl = near_field(axis,axis,center,max(length,width)+2)
+        dx,dy = axis[sl[1]][None,:]-center[0],axis[sl[0]][:,None]-center[1]
+        a = math.radians(yaw)
+        p = np.abs(dx*math.cos(a)+dy*math.sin(a))
+        q = np.abs(dy*math.cos(a)-dx*math.sin(a))
+        # Closest point on an ellipse: monotone Lagrange multiplier outside;
+        # return zero inside the obstacle footprint.
+        lo,hi = np.zeros_like(p),np.full_like(p,2*(length+width)**2+20)
+        for _ in range(18):
+            k = (lo+hi)/2
+            far = (p*length/(k+length**2))**2+(q*width/(k+width**2))**2 > 1
+            lo,hi = np.where(far,k,lo),np.where(far,hi,k)
+        dist = np.hypot(p*lo/(lo+length**2),q*lo/(lo+width**2))
+        np.minimum(obstacle[sl],dist,out=obstacle[sl])
+
+    for berth in city['Berths']:
+        length,width,_ = catalog[berth['design']]['spanCm']
+        stamp(berth['centerCm'],berth['yawDeg'],length/200,width/200)
+        for key in ('shoreACm','shoreBCm'):
+            stamp(berth[key],0,0.18,0.18)
+    for link in city['Links']:
+        if not link['design'].startswith('SM_Port_'):
+            continue
+        a,b = link['pointsCm']
+        yaw = math.degrees(math.atan2(b[1]-a[1],b[0]-a[0]))
+        for key,point in catalog[link['design']]['sockets'].items():
+            if key.startswith('Pile_'):
+                stamp(sj.transform_cm(point,a,yaw),0,0.18,0.18)
+    chop = map_coordinates(shelter, np.meshgrid(axis+504,axis+504,indexing='ij'),order=1)
+    edge = np.maximum(1-smooth(shore,0,1.1),1-smooth(obstacle,0.3,2))
+    return byte(np.dstack((shore/2,obstacle/2,np.maximum(chop*0.74,edge),edge)))
+
+
 def generate(cfg, controls, districts, city, seed=None):
     n = cfg['landscapeResolution']
     rng = np.random.default_rng(cfg['seed'] if seed is None else seed)
@@ -225,9 +386,23 @@ def generate(cfg, controls, districts, city, seed=None):
         return zoom(rng.standard_normal((dim, dim), dtype=np.float32), n / dim, order=3)
 
     z = inland(x, y, noise, controls)
-    seat_pads(z, x, y, city)
     bed, wet, vx, vy = waterways(x, y, cfg, controls, noise)
-    z = mix(z, bed, wet)
+    original = mix(z,bed,wet)
+    wet,vx,vy,influence,harbor = port_fields(x,y,cfg,city,wet,vx,vy)
+    seat_pads(z, x, y, city)
+    # Shore returns descend to the landing even where the shrine bench is high.
+    for link in city['Links']:
+        if link['kind'] in ('landing','bridge','stair'):
+            for px,py,pz in link['pointsCm'][:2 if link['kind']=='bridge' else 1]:
+                sl = near_field(x[0],y[:,0],(px/100,py/100),9)
+                dist = np.hypot(x[sl]-px/100,y[sl]-py/100)
+                blend = smooth(dist,1.42,7)
+                z[sl] = mix((pz-1)/100,z[sl],blend)
+                wet[sl] *= smooth(dist,1.42,2.3)
+    # Grade after the shore returns: WaterStair_01 overlaps a lower shed.
+    z = mix(z,bed,wet)
+    seat_pads(z, x, y, city, open_air=True)
+    z = mix(original,z,smooth(np.minimum.reduce([x+255,235-x,280-abs(y)]),0,4))
     heights = np.rint(cfg['u16ZeroElevation'] + z * cfg['u16UnitsPerMeter'])
     if not np.all((heights >= 0) & (heights <= 65535)):
         raise ValueError('Landscape outside UE uint16 elevation range')
@@ -235,14 +410,23 @@ def generate(cfg, controls, districts, city, seed=None):
     slope = np.hypot(*np.gradient(z))
     hollow = gaussian_filter(z, 2.8) - z
     flat = 1 - smooth(slope, 0.02, 0.115)
-    masks.update(H16=heights.astype(np.uint16), WaterFlowMap=flow_texture(vx, vy),
-                 Mask_Flow=byte(np.hypot(vx, vy)), Mask_Cavity=byte(0.24 + hollow * 3),
-                 Mask_Puddle=byte(flat * (z > 0) * smooth(hollow * 12 + noise(2) * 0.38, 0.12, 0.83)),
-                 Mask_InteriorDry=shelter_texture(cfg))
+    flow = flow_texture(vx,vy)
+    axis = (np.arange(1024)+0.5)*1008/1024
+    dry = map_coordinates(heights,np.meshgrid(axis,axis,indexing='ij'),order=1) >= 32768
+    flow[dry & ~outside('WaterFlowMap',1024)] = (128,128,0)
+    masks.update(H16=heights.astype(np.uint16), WaterFlowMap=flow,
+                 Mask_Flow=byte(np.hypot(vx,vy)), Mask_Cavity=byte(0.24+hollow*3),
+                 Mask_Puddle=byte(flat*(heights>32768)*smooth(hollow*12+noise(2)*0.38,0.12,0.83)),
+                 Mask_InteriorDry=shelter_texture(cfg,city['Cover']),
+                 ContactMap=contact_texture(heights,city,harbor))
+    # Cavity and puddle filters have support beyond the former eastern pads.
+    # Restore the original boundary conditions, never read last run's outputs.
+    for name in ('Mask_Cavity','Mask_Puddle'):
+        masks[name] = np.rint(mix(baseline_map(name).astype(float),masks[name],influence)).astype(np.uint8)
     return masks
 
 
-def preview(maps, cfg, path):
+def preview(maps, city, path):
     z = (maps['H16'].astype(float) - 32768) / 128
     dy, dx = np.gradient(z)
     light = (1 + 0.75 * dx + 0.52 * dy) / np.sqrt(1 + dx**2 + dy**2)
@@ -263,7 +447,7 @@ def preview(maps, cfg, path):
     panels = [('01   /   Elevation   +   shaded relief     ·     1008 m', relief),
               ('02   /   Wharf   Market   Civic   Tea   Lanes   Shrine', districts[crop]),
               ('03   /   Estuary   +   canal velocity     ·     RG tangent   B speed', maps['WaterFlowMap']),
-              (f"04   /   {len(cfg['roofFootprints'])} roofs     ·     512 x 576 m shelter bounds", overlay)]
+              ('04   /   Highest cover     ·     512 x 576 m shelter bounds', overlay)]
     for index, (title, image) in enumerate(panels):
         x, y = 1024 * (index % 2), 1024 * (index // 2)
         draw.text((x + 32, y + 15), title, font=font, fill='#f0e2bc')
@@ -272,6 +456,33 @@ def preview(maps, cfg, path):
         sheet.paste(image.resize((960, 960), Image.Resampling.LANCZOS), (x + 32, y + 54))
     path.parent.mkdir(parents=True, exist_ok=True)
     sheet.save(path)
+    # Same projection for bed depth, flow seam, contact SDF and sill cuts.
+    sheet = Image.new('RGB',(1800,1300),'#142c2a')
+    draw = ImageDraw.Draw(sheet)
+    water = maps['ContactMap']
+    for i,(title,image) in enumerate([
+            ('Bed depth 0-4 m / water sheet join',byte(-z/4)),
+            ('Shore / obstruction / shelter',water[:,:,:3]),
+            ('Edge + eddy sources',water[:,:,3]),
+            ('Velocity / crossings',maps['WaterFlowMap']),
+            ('Dry cuts / roof high + low',roof[:,:,:3]),
+            ('Visibility under cover',roof[:,:,3])]):
+        ox,oy = 600*(i%3),650*(i//3)
+        panel = Image.fromarray(image).convert('RGB')
+        if i < 4:
+            n = len(image)
+            box = tuple(round((p+504)*n/1008) for p in (-215,-115,55,155))
+            panel = panel.crop(box)
+        sheet.paste(panel.resize((590,590)),(ox,oy+47))
+        draw.text((ox+8,oy+9),title,font=font,fill='#f0e2bc')
+        if i==0:
+            col = round((sj.SEAM_X_CM/100+215)*590/270)
+            draw.line((col,47,col,636),fill='#e59756')
+            for berth in city['Berths']:
+                x,y,_ = berth['centerCm']
+                if -11500 < y < 15500:
+                    draw.circle(((x/100+215)*590/270,47+(y/100+115)*590/270),3,outline='#39bfb5')
+    sheet.save(path.with_name('ART-021-contacts.png'))
 
 
 def main():
@@ -279,14 +490,23 @@ def main():
     parser.add_argument('--config', type=Path, default=CONFIG)
     parser.add_argument('--seed', type=int)
     parser.add_argument('--output', type=Path, default=OUTPUT)
-    parser.add_argument('--sync-footprints', action='store_true')
     args = parser.parse_args()
-    inputs = load_inputs(args.config, sync=args.sync_footprints)
+    inputs = load_inputs(args.config)
+    if args.output.resolve() == OUTPUT.resolve() and args.seed not in (None, inputs[0]['seed']):
+        parser.error('Use a separate --output directory for non-production seeds')
     maps = generate(*inputs, seed=args.seed)
     args.output.mkdir(parents=True, exist_ok=True)
+    if args.output.is_symlink() or any((args.output/f'T_Shuangjin_{name}.png').is_symlink() for name in maps):
+        parser.error('Refusing linked terrain output')
+    if args.output.resolve() == OUTPUT.resolve():
+        for name, arr in maps.items():
+            if name != 'ContactMap':
+                collar = outside(name,len(arr))
+                if not np.array_equal(arr[collar],baseline_map(name)[collar]):
+                    raise ValueError(f'{name}: protected perimeter changed; no maps written')
     for name, arr in maps.items():
         Image.fromarray(arr).save(args.output / f'T_Shuangjin_{name}.png')
-    preview(maps, inputs[0], PREVIEW)
+    preview(maps, inputs[3], PREVIEW)
     print(f'Baked {len(maps)} Shuangjin maps; {PREVIEW.relative_to(ROOT)}')
 
 

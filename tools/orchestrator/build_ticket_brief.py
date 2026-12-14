@@ -401,29 +401,87 @@ def _select_art_sections(sections: Sequence[MarkdownSection], art_ids: Sequence[
     return selected
 
 
+TABLE_ID_PREFIXES = {"T-CORE", "T-TOOL", "T-ENG", "LINT-ART", "PT", "F", "AC", "CE", "EC", "ART"}
+_MD_TABLE_SEP_RE = re.compile(r"^\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)*\|?$")
+
+
+def _has_markdown_table(section_body: str) -> bool:
+    lines = section_body.splitlines()
+    for idx in range(len(lines) - 1):
+        if lines[idx].strip().startswith("|") and _MD_TABLE_SEP_RE.match(lines[idx + 1].strip()):
+            return True
+    return False
+
+
+def _select_all_art_contract_sections(sections: Sequence[MarkdownSection]) -> list[str]:
+    in_art = False
+    selected: list[str] = []
+    for sec in sections:
+        if sec.level == 2:
+            in_art = sec.title.strip().lower() == "art delivery contracts"
+            if in_art and sec.body.strip() != f"## {sec.title}":
+                selected.append(sec.body)
+            continue
+        if in_art:
+            selected.append(sec.body)
+    return selected
+
+
+def _select_test_plan_prose_sections(sections: Sequence[MarkdownSection]) -> list[str]:
+    in_test = False
+    prose: list[str] = []
+    for sec in sections:
+        if sec.level == 2:
+            in_test = sec.title.strip().lower() == "test plan"
+            continue
+        if not in_test:
+            continue
+        title_l = sec.title.lower()
+        if "acceptance-criterion" in title_l or "per-ticket verification map" in title_l:
+            continue
+        if not _has_markdown_table(sec.body):
+            prose.append(sec.body)
+    return prose
+
+
 def _filter_table_lines_by_ids(section_body: str, wanted_ids: set[str]) -> str:
     if not wanted_ids:
         return ""
     lines = section_body.splitlines()
-    out: list[str] = []
-    header_buf: list[str] = []
-    matched_rows = 0
-    for line in lines:
+    headings: list[str] = []
+    table_outputs: list[list[str]] = []
+    idx = 0
+    while idx < len(lines):
+        line = lines[idx]
         if line.startswith("#"):
-            out.append(line)
+            headings.append(line)
+            idx += 1
             continue
-        if line.strip().startswith("|"):
-            if len(header_buf) < 2:
-                header_buf.append(line)
-                continue
-            row_ids = set(expand_prefixed_ids(line, {"T-CORE", "T-TOOL", "T-ENG", "LINT-ART", "PT", "F", "ART"}))
-            if row_ids & wanted_ids:
-                if header_buf:
-                    out.extend(header_buf)
-                    header_buf = []
-                out.append(line)
-                matched_rows += 1
-    return "\n".join(out) if matched_rows > 0 else ""
+        if line.strip().startswith("|") and idx + 1 < len(lines) and _MD_TABLE_SEP_RE.match(lines[idx + 1].strip()):
+            header_line = line
+            sep_line = lines[idx + 1]
+            idx += 2
+            matched_table_rows: list[str] = []
+            while idx < len(lines) and lines[idx].strip().startswith("|"):
+                row_line = lines[idx]
+                cells = split_md_row(row_line)
+                first_cell = cells[0] if cells else ""
+                row_ids = set(expand_prefixed_ids(first_cell, TABLE_ID_PREFIXES))
+                if row_ids & wanted_ids:
+                    matched_table_rows.append(row_line)
+                idx += 1
+            if matched_table_rows:
+                table_outputs.append([header_line, sep_line, *matched_table_rows])
+            continue
+        idx += 1
+    if not table_outputs:
+        return ""
+    out: list[str] = list(headings)
+    for t_idx, tbl in enumerate(table_outputs):
+        if t_idx > 0 or out:
+            out.append("")
+        out.extend(tbl)
+    return "\n".join(out)
 
 
 def _select_test_plan_slice(sections: Sequence[MarkdownSection], ticket: TicketSpec) -> list[str]:
@@ -444,6 +502,9 @@ def _select_test_plan_slice(sections: Sequence[MarkdownSection], ticket: TicketS
             if filtered:
                 out.append(filtered)
             continue
+        if not _has_markdown_table(sec.body):
+            out.append(sec.body)
+            continue
         filtered = _filter_table_lines_by_ids(sec.body, wanted_checks)
         if filtered:
             out.append(filtered)
@@ -453,33 +514,40 @@ def _select_test_plan_slice(sections: Sequence[MarkdownSection], ticket: TicketS
 def _filter_verification_row(section_body: str, ticket_id: str) -> str:
     lines = section_body.splitlines()
     out: list[str] = []
-    header_buf: list[str] = []
     matched = False
-    for line in lines:
-        if line.startswith("#"):
-            out.append(line)
-        elif line.strip().startswith("|"):
-            if len(header_buf) < 2:
-                header_buf.append(line)
-            elif ticket_id in line:
-                if header_buf:
-                    out.extend(header_buf)
-                    header_buf = []
-                out.append(line)
-                matched = True
+    idx = 0
+    while idx < len(lines):
+        line = lines[idx]
+        if line.strip().startswith("|") and idx + 1 < len(lines) and _MD_TABLE_SEP_RE.match(lines[idx + 1].strip()):
+            header_line = line
+            sep_line = lines[idx + 1]
+            idx += 2
+            matched_rows: list[str] = []
+            while idx < len(lines) and lines[idx].strip().startswith("|"):
+                row_line = lines[idx]
+                cells = split_md_row(row_line)
+                first_cell = cells[0] if cells else ""
+                if ticket_id in TICKET_ID_RE.findall(first_cell):
+                    matched_rows.append(row_line)
+                    matched = True
+                idx += 1
+            if matched_rows:
+                out.extend([header_line, sep_line, *matched_rows])
+            continue
+        out.append(line)
+        idx += 1
     return "\n".join(out) if matched else ""
 
 
 def slice_product_spec(product_spec_path: Path | None, wanted_ids: set[str]) -> str:
-    """Extract header/Release Tier plus matching F-XX and ART-XXX lines from docs/specs/vX.Y.Z.md."""
+    """Extract header/Release Tier plus matching F/CE/EC/AC/ART table rows from docs/specs/vX.Y.Z.md."""
     if product_spec_path is None or not product_spec_path.is_file():
         return ""
     text = product_spec_path.read_text(encoding="utf-8", errors="replace")
     preamble, sections = parse_markdown_sections(text)
     chunks = [preamble.strip()] if preamble.strip() else []
     for sec in sections:
-        title_l = sec.title.lower()
-        if "art" in title_l or "feature" in title_l or "release" in title_l:
+        if _has_markdown_table(sec.body):
             filtered = _filter_table_lines_by_ids(sec.body, wanted_ids)
             if filtered:
                 chunks.append(filtered)
@@ -592,16 +660,25 @@ def build_review_brief_markdown(
         )
     parts.extend(["", "## Technical Spec Header", preamble.strip(), "", "## Applicable Decisions", decisions_slice.strip()])
 
+    art_secs = _select_all_art_contract_sections(sections)
+    test_prose = _select_test_plan_prose_sections(sections)
     if mode == "code-review":
         overview = _select_overview_sections(sections, [])
-        coupling = [s.body for s in sections if "coupling" in s.title.lower() or "shared pipeline" in s.title.lower()]
-        parts.extend(["", "## Overview & Contracts", *overview, *coupling])
+        parts.extend(["", "## Overview & Contracts", *overview])
+        if art_secs:
+            parts.extend(["", "## Art Delivery Contracts", *art_secs])
+        if test_prose:
+            parts.extend(["", "## Test Plan Protocols", *test_prose])
     else:
-        art_secs = [s.body for s in sections if s.level == 3 and s.title.startswith("ART-")]
         pt_secs = [s.body for s in sections if "automated playtests" in s.title.lower()]
         if product_spec_path and product_spec_path.is_file():
             parts.extend(["", "## Product Spec", product_spec_path.read_text(encoding="utf-8", errors="replace").strip()])
-        parts.extend(["", "## Art Delivery Contracts", *art_secs, "", "## Automated Playtest Capture Scenarios", *pt_secs])
+        if art_secs:
+            parts.extend(["", "## Art Delivery Contracts", *art_secs])
+        if test_prose:
+            parts.extend(["", "## Test Plan Protocols", *test_prose])
+        if pt_secs:
+            parts.extend(["", "## Automated Playtest Capture Scenarios", *pt_secs])
     return "\n".join(parts).strip() + "\n"
 
 

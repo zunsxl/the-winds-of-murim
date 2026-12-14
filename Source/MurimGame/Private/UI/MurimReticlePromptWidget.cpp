@@ -179,6 +179,10 @@ void UMurimReticlePromptWidget::SyncFromWorld()
 	{
 		SetDoorTargetInfo(GhostCamera->GetDoorTargetInfo());
 	}
+	else if (!bVisualStateInitialized)
+	{
+		RefreshVisualState();
+	}
 }
 
 void UMurimReticlePromptWidget::RefreshVisualState()
@@ -188,18 +192,20 @@ void UMurimReticlePromptWidget::RefreshVisualState()
 	const bool bTarget = CurrentTargetInfo.bHasTarget;
 	const FString& TexPath = bTarget ? Theme.ReticleTargetPath : Theme.ReticleIdlePath;
 	const bool bHasTex = Helper->ResolveTexture(TexPath) != nullptr;
+	const FLinearColor IdleTint = FLinearColor(
+	    Theme.BronzeGoldHighlight.R, Theme.BronzeGoldHighlight.G, Theme.BronzeGoldHighlight.B, 0.92f);
 
 	if (ReticleImage)
 	{
 		ReticleImage->SetBrush(Helper->MakeImageBrush(
-		    TexPath, FVector2D(32.0, 32.0), bTarget ? Theme.BronzeGoldHighlight : Theme.WarmIvoryText));
+		    TexPath, FVector2D(32.0, 32.0), bTarget ? Theme.BronzeGoldHighlight : IdleTint));
 		ReticleImage->SetVisibility(bHasTex ? ESlateVisibility::SelfHitTestInvisible : ESlateVisibility::Collapsed);
 	}
 	if (ReticleFallbackSymbol)
 	{
-		ReticleFallbackSymbol->SetText(FText::FromString(bTarget ? TEXT("[\u25C6]") : TEXT("+")));
+		ReticleFallbackSymbol->SetText(FText::FromString(bTarget ? TEXT("[\u25C6]") : TEXT("\u25C7")));
 		ReticleFallbackSymbol->SetColorAndOpacity(
-		    FSlateColor(bTarget ? Theme.BronzeGoldHighlight : FLinearColor(Theme.WarmIvoryText.R, Theme.WarmIvoryText.G, Theme.WarmIvoryText.B, 0.78f)));
+		    FSlateColor(bTarget ? Theme.BronzeGoldHighlight : IdleTint));
 		ReticleFallbackSymbol->SetVisibility(
 		    bHasTex ? ESlateVisibility::Collapsed : ESlateVisibility::SelfHitTestInvisible);
 	}

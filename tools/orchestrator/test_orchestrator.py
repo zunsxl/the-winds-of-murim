@@ -95,6 +95,123 @@ class TestTicketBriefSlicer(unittest.TestCase):
         self.assertIn("COLD INDEPENDENCE", brief)
         self.assertIn("visual-review.md", brief)
 
+    def test_t_tool_10_table_filter_adjacent_final_and_boundaries(self) -> None:
+        """T-TOOL-10: consume table headers once, never buffer data as headers, preserve boundaries & exact IDs."""
+        sample = (
+            "### Sample Checks\n\n"
+            "| ID | Desc |\n"
+            "|---|---|\n"
+            "| PT-01 | first |\n"
+            "| PT-02 | adjacent second |\n"
+            "| PT-03 | adjacent third |\n"
+            "| PT-10 | non-matching prefix trap |\n"
+            "| PT-29 | final row |\n\n"
+            "Between tables prose.\n\n"
+            "| ID | Other |\n"
+            "|---|---|\n"
+            "| AC-001 | mentions PT-01 |\n"
+            "| AC-002 | final second table |\n"
+        )
+        filtered = btb._filter_table_lines_by_ids(sample, {"PT-01", "PT-02", "PT-03", "PT-29", "AC-002"})
+        self.assertIn("| PT-01 | first |", filtered)
+        self.assertIn("| PT-02 | adjacent second |", filtered)
+        self.assertIn("| PT-03 | adjacent third |", filtered)
+        self.assertIn("| PT-29 | final row |", filtered)
+        self.assertNotIn("| PT-10 |", filtered)
+        self.assertNotIn("| AC-001 |", filtered)
+        self.assertIn("| AC-002 | final second table |", filtered)
+        self.assertEqual(filtered.count("| ID | Desc |"), 1)
+        self.assertEqual(filtered.count("| ID | Other |"), 1)
+
+    def test_t_tool_10_v021_all_tickets_and_review_modes(self) -> None:
+        """T-TOOL-10: compile all 12 v0.2.1 tickets and 3 review modes losslessly against raw source sections."""
+        tech_spec = REPO_ROOT / "docs" / "specs" / "v0.2.1-technical-spec.md"
+        prod_spec = REPO_ROOT / "docs" / "specs" / "v0.2.1.md"
+        tech_text = tech_spec.read_text(encoding="utf-8")
+        prod_text = prod_spec.read_text(encoding="utf-8")
+
+        _, tech_sections = btb.parse_markdown_sections(tech_text)
+        _, prod_sections = btb.parse_markdown_sections(prod_text)
+
+        # Extract canonical source sections directly from raw markdown (never slicer output as oracle).
+        packaged_proto = next(s.body for s in tech_sections if s.title.strip() == "Packaged evidence protocol")
+        route_proto = next(s.body for s in tech_sections if s.title.strip() == "Route, water and performance protocols")
+        vmap_body = next(s.body for s in tech_sections if s.title.strip() == "Per-ticket verification map")
+        art_part1 = next(s.body for s in tech_sections if "Part 1" in s.title and "ART-003" in s.title)
+        art_part23 = next(s.body for s in tech_sections if "Parts 2 and 3" in s.title and "ART-003" in s.title)
+        pt_table_body = next(s.body for s in tech_sections if s.title.strip() == "Automated playtests")
+
+        vmap_lines = vmap_body.splitlines()
+        vmap_legend = next(ln for ln in vmap_lines if ln.startswith("Use project Python,"))
+        exact_engine_seq = next(ln for ln in vmap_lines if ln.startswith("**Exact engine sequence.**"))
+        full_verif = next(ln for ln in vmap_lines if ln.startswith("**Full verification.**"))
+
+        # Map source check ID -> exact raw line from tech spec Test Plan tables.
+        source_check_rows: dict[str, str] = {}
+        for sec in tech_sections:
+            if sec.title.strip() in ("Headless and engine checks", "Tool and staging checks", "Automated playtests"):
+                for ln in sec.body.splitlines():
+                    if ln.strip().startswith("|") and not btb._MD_TABLE_SEP_RE.match(ln.strip()):
+                        first = btb.split_md_row(ln)[0]
+                        for cid in btb.expand_prefixed_ids(first, {"T-CORE", "T-TOOL", "T-ENG", "LINT-ART", "PT"}):
+                            source_check_rows[cid] = ln
+
+        # Map source product ID -> exact raw line from product spec tables.
+        source_prod_rows: dict[str, str] = {}
+        for sec in prod_sections:
+            for ln in sec.body.splitlines():
+                if ln.strip().startswith("|") and not btb._MD_TABLE_SEP_RE.match(ln.strip()):
+                    first = btb.split_md_row(ln)[0]
+                    for pid in btb.expand_prefixed_ids(first, {"F", "CE", "EC", "AC", "ART"}):
+                        source_prod_rows[pid] = ln
+
+        tickets = btb.parse_technical_spec_tickets(tech_spec)
+        self.assertEqual(len(tickets), 12)
+
+        for ticket in tickets:
+            brief = btb.build_ticket_brief_markdown(REPO_ROOT, tech_spec, ticket.ticket_id, prod_spec, "v0.2.1")
+            # Both Test Plan prose protocols verbatim.
+            self.assertIn(packaged_proto, brief, f"{ticket.ticket_id} missing Packaged evidence protocol")
+            self.assertIn(route_proto, brief, f"{ticket.ticket_id} missing Route/water/perf protocol")
+            # Verification legend, own row, exact engine sequence and full verification.
+            self.assertIn(vmap_legend, brief, f"{ticket.ticket_id} missing verification legend")
+            self.assertIn(exact_engine_seq, brief, f"{ticket.ticket_id} missing exact engine sequence")
+            self.assertIn(full_verif, brief, f"{ticket.ticket_id} missing full verification")
+            own_vmap_row = next(
+                ln for ln in vmap_lines
+                if ln.strip().startswith("|") and ticket.ticket_id in btb.TICKET_ID_RE.findall(btb.split_md_row(ln)[0])
+            )
+            self.assertIn(own_vmap_row, brief, f"{ticket.ticket_id} missing own verification row")
+            # Every assigned check row present verbatim.
+            for cid in ticket.checks:
+                self.assertIn(cid, source_check_rows, f"Source check {cid} not found in tech spec")
+                self.assertIn(source_check_rows[cid], brief, f"{ticket.ticket_id} missing check row {cid}")
+            # Every linked product F/CE/EC/AC/ART row present verbatim.
+            for pid in sorted(set(ticket.acs) | set(ticket.art_ids)):
+                self.assertIn(pid, source_prod_rows, f"Source product row {pid} not found in product spec")
+                self.assertIn(source_prod_rows[pid], brief, f"{ticket.ticket_id} missing product row {pid}")
+
+        # All 3 review modes.
+        all_pt_rows = [
+            ln for ln in pt_table_body.splitlines()
+            if ln.strip().startswith("|") and btb.expand_prefixed_ids(btb.split_md_row(ln)[0], {"PT"})
+        ]
+        self.assertEqual(len(all_pt_rows), 29)
+
+        for mode in ("code-review", "visual-review", "art-review"):
+            brief = btb.build_review_brief_markdown(REPO_ROOT, tech_spec, mode, prod_spec, "v0.2.1")
+            self.assertIn(art_part1, brief, f"{mode} missing full Art Delivery Contracts Part 1")
+            self.assertIn(art_part23, brief, f"{mode} missing full Art Delivery Contracts Parts 2 and 3")
+            self.assertIn(packaged_proto, brief, f"{mode} missing Packaged evidence protocol")
+            self.assertIn(route_proto, brief, f"{mode} missing Route/water/perf protocol")
+            if mode in ("visual-review", "art-review"):
+                for pt_row in all_pt_rows:
+                    self.assertIn(pt_row, brief, f"{mode} missing PT row: {pt_row[:40]}")
+            if mode == "art-review":
+                self.assertIn("COLD INDEPENDENCE", brief)
+                self.assertNotIn("Overall Verdict:", brief)
+                self.assertNotIn("District Verdict:", brief)
+
 
 class TestDispatchDagAndWait(unittest.TestCase):
     def test_dag_unlocks_arch004_while_arch001_active(self) -> None:

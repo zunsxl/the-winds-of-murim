@@ -1,6 +1,6 @@
 # ArtSource Inventory, Provenance & Pipeline Manifest — *The Winds of Murim*
 
-> **Current:** [`v0.2.0` Shuangjin](../docs/specs/v0.2.0-technical-spec.md) — `ARCH-002` source inventory and atlas coordinates below (`DEC-108`).
+> **Current:** [`v0.2.1` Shuangjin Proper](../docs/specs/v0.2.1-technical-spec.md) — `ARCH-003` details and hardware (`DEC-117`), extending the [`v0.2.0` inventory](../docs/specs/v0.2.0-technical-spec.md) (`DEC-108`).
 >
 > **Previous:** [`v0.1.6` Phase E](../docs/specs/v0.1.6-technical-spec.md) (`ARCH-002` — font notices and source pins, `DEC-079`–`DEC-083`) · [`v0.1.5` Phase D](../docs/specs/v0.1.5-technical-spec.md) (`DEC-073`–`DEC-078`)
 >
@@ -10,6 +10,46 @@
 >
 > **Visual Direction:** [docs/art-direction.md](../docs/art-direction.md) (*Radiant Celestial Courts*, `DEC-029`), `DEC-055` Environmental Look Lock (`A, A, B, A`), and `DEC-064` Song-Dynasty Xuan-Paper & Calligraphic Serif UI Upgrade (extending `DEC-042` Family 4 Dark Lacquer-Ink Slate)  
 > **Sourcing Compliance:** `ART-RULE-001`–`ART-RULE-004` (`docs/decisions.md`) — 100% original project-authored assets or verified commercial-licensed open fonts (`SIL OFL 1.1`). Zero external game extractions, zero copied/traced IP, zero watermarks, zero shipping files from `docs/references/`.
+
+---
+
+## Shuangjin Proper — `v0.2.1`
+
+### SJ021 procedural sources and catalog
+
+**Project Original · commercial use and repository redistribution with The Winds of Murim** (`ART-RULE-003`). The Implementer’s `tools/city/build_layout.py` supplies the city layout in `Content/Data/`. The Technical Artist’s `tools/dcc/shuangjin_common.py --catalog` combines it with project design rules to generate `Staging/City/Catalog.json` and its five pages: 649 mesh definitions, including 530 counted variants. These are specifications, not proof of export. No third-party art or reference-board pixels are inputs.
+
+| Family | Source and derivation |
+|---|---|
+| `ART-020` / `ART-021` | Technical Artist: `tools/terrain/generate_shuangjin_terrain.py` uses `ArtSource/Terrain/Shuangjin.terrain`, `Shuangjin.vars.json` (seed `108020`) and the city layout to bake height, masks and water flow under `Staging/Terrain/`. `T_Shuangjin_ContactMap.png` derives shore distance from H16 and obstacle distance from catalog hull spans, pile sockets and berth anchors; B/A encode chop shelter and edge strength. It is not the Designer’s Contact wear atlas. |
+| `ART-030` | The catalog defines 176 `SM_Trace_*` incidental objects and wear traces for Technical Artist Blender authoring (`ARCH-005`). It assigns the Designer’s Lettering atlas to documents, Textile to cloth, Trade to meals, Contact to wear and Household to the remaining objects. |
+| `ART-031` | Implementer and Technical Artist: `Content/Data/ShuangjinMotion.json` supplies timing and wave parameters for 14 coordinated environmental motions using project assemblies, materials and effects, not additional models. |
+| `ART-032` | Technical Artist: `tools/dcc/build_shuangjin_scenes.py` combines original work sequences with district scene records and catalog supports to generate 72 outdoor activity recipes in `Staging/City/Scenes/Scenes.json` and its pages. Placements reuse `ART-027` and `ART-030` variants. |
+
+### Designer source plates (`ARCH-003`)
+
+**Project Original · Designer · commercial use and repository redistribution with The Winds of Murim** (`ART-RULE-003`). This applies to all six Detail families and the HardwareTrim revision. Seven original text-only 2K plates (one per family, including metal stock) came from Google AI Studio `gemini-nano-banana-3` through `tools/art/generate_nano_banana.py`, no seed or image input supplied. The nine `DEC-117` boards were used for inspection only. No stock art, game extractions, external glyph files or board pixels were used.
+
+Local finishing used Python 3, Pillow 13.0.0, NumPy 2.5.5 and SciPy 1.18.1. Work included material-specific de-lighting, isolating underglaze pigment, building the bronze socket and diagonal inlay, aligning the embroidered border, and drawing the parcel ties. Joinery also uses grain from the project's `T_Interior_FurnitureWood_D`. Heights were built locally from registered material masks, geometric profiles and filtered surface detail: e.g. shallow ink on paper, thread above a patch, a hollow grip, and wear **below** the tread. No remote height generation. The final PNGs, not intermediate plates or previews, are authoritative.
+
+[NanoBanana_Manifest.json](NanoBanana_Manifest.json) pins all **152 PNGs**: 138 byte-identical, two revised, twelve added. SHA-256 over the sorted records (`sha256`, two spaces, repository-relative path, LF; hydrated bytes): `95582b1c7904b92098bb8538e038a98b01127d2c99443e05891a2b490c0550ee`. The 140-file count and digest below describe the previous release. Fonts, UI, VFX and Vista are unchanged.
+
+### Detail atlas handoff
+
+`ArtSource/Concepts_2D/Shuangjin/Detail/T_SJ_<family>_{D,H}.png` → `Staging/Textures/Shuangjin/Detail/T_SJ_<family>_{D,N,ORM}.png` (`ARCH-005`). Each source pair is 2048², sRGB RGB8 base color and linear grayscale8 relief (white higher). Clamp. Each table column lists one image row **left to right**, top row first. For zero-based cell `(column,row)`, sample texel centers from `(512 × index + 16.5) / 2048` through `(512 × index + 495.5) / 2048` on each axis. Both maps extend their own edge pixels 16 px on all sides. Filter within each island before mip packing. Split larger surfaces at panel joins, skipping both gutters: Textile row 4 columns 1–2 form a continuous 960×480 lotus-and-key border; Lettering row 2 columns 3–4 pair as 客棧. Do not mirror lettering.
+
+| Family / downstream use | Row 1 | Row 2 | Row 3 | Row 4 |
+|---|---|---|---|---|
+| Joinery · ART-022/024/025/026/028 | end grain, pegged tenon, butterfly, scarf | wave plate, patinated stock, flush grip, lotus plate | lacquer, lozenge, key, lattice | cloud, lotus, pine, wave corner |
+| Trade · ART-027/030/032 | loose tea, pressed tea, green tea, buds | rice, adzuki, mung, spices | wrapper, tied parcel, split bamboo, sack | chest, indigo bundle, straw braid, sail seam |
+| Household · ART-025/026/027/030/032 | celadon flower, glaze, blue sprig, clay | book paper, folded paper, ruled ledger, binding | wicker, bamboo slips, case, end grain | sesame bread, rice, scallion, cutting board |
+| Textile · ART-025/026/027/030 | linen patch, blue patch, whipstitch, darn | indigo, flax, sage, madder | sprig, lattice, cloud, flower | border left, border right, striped cloth, quilt |
+| Lettering · ART-022/027/032 | 茶 酒 米 布 · paper | 藥 香 客 棧 · flax | 舟 行 南 北 · indigo | 山 水 春 福 · painted timber |
+| Contact · ART-020/022/023/024/025/026/027/028/030/032 | cup rings, ink, cuts, grains | tread, sill, drag, rope | step, moss joint, lime loss, soot | piling, hull, algae, leaf joint |
+
+**Only Joinery row 2 is bronze** in these six sets (full fitting cells, pixel rows 512–1023 including dilation). All other new regions are dielectric, including ochre lettering and embroidery. For `2B` use the socket centered in row 2 column 3, roughly the central half-width of the cell, on both faces of flush sliding grips; keep the track clear. The inherited `Doors/T_Door_HardwareTrim_{D,H}` retains its four-column layout. The old hinge height broke up under the packing contour; the repaired plate and pull now have continuous raised profiles, the six iron bosses have independent rounded heights, and metal color no longer supplies the fixed highlights. Keep the inherited metal regions below.
+
+`ARCH-006`: combine Joinery with the inherited Architecture, Doors and Landmarks pairs. `ARCH-005`: register Household and Textile to the repair, meal and document supports, not an entire room. `ARCH-007`: keep Ground and Waterfront tiling; place Contact at actual thresholds, joints, haul paths and waterlines, not as tiled dirt or baked wetness. `ARCH-012`: carry the same Trade tea grade from chest to scale and ledger; combine the existing Lighting paper/mask with Joinery fittings and local soot. These are source dependencies, not additional counted objects or approval of downstream renders.
 
 ---
 
