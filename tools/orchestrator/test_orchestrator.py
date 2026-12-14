@@ -1515,6 +1515,65 @@ class TestAntiTruncationAndRecovery(unittest.TestCase):
             self.assertFalse(oob_info["committed"])
             self.assertIn("out_of_bounds:unowned.txt", oob_info["violations"])
 
+    def test_pm_auto_handoff_to_sa_when_pr_has_only_technical_spec(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            repo = Path(td) / "tech-debt-repo"
+            specs_dir = repo / "docs" / "specs"
+            specs_dir.mkdir(parents=True)
+            # Only technical-spec exists (no v0.9.1.md product spec) -> technical-debt PR
+            (specs_dir / "v0.9.1-technical-spec.md").write_text(
+                "# Technical Spec v0.9.1\n\n## Implementation Tickets\n",
+                encoding="utf-8",
+            )
+            called_stages: list[str] = []
+
+            def fake_run_stage_agent(**kwargs):
+                called_stages.append(str(kwargs["stage_id"]))
+                log_p = repo / "Saved" / "Logs" / "orchestrator" / "v0.9.1" / f"{kwargs['stage_id']}.log"
+                log_p.parent.mkdir(parents=True, exist_ok=True)
+                log_p.write_text("ok\n", encoding="utf-8")
+                return 0, log_p
+
+            with (
+                mock.patch.object(orch_pipeline, "find_repo_root", return_value=repo),
+                mock.patch.object(orch_pipeline, "_ensure_watchdog"),
+                mock.patch.object(orch_pipeline, "_prepare_spec_worktree", return_value=(repo, "abc123")),
+                mock.patch.object(orch_pipeline, "_cleanup_spec_worktree"),
+                mock.patch.object(orch_pipeline, "_run_stage_agent", side_effect=fake_run_stage_agent),
+                mock.patch.object(orch_pipeline, "verify_architect_handoff", return_value=(True, "ok")),
+                mock.patch.object(orch_pipeline, "_sync_spec_worktree_to_pr", return_value=(True, "pushed")),
+                mock.patch.object(
+                    orch_pipeline,
+                    "load_stage_auto_start",
+                    return_value={"SOFTWARE-ARCHITECT": False, "ORCHESTRATOR": False},
+                ),
+            ):
+                rc = orch_pipeline.main(
+                    [
+                        "run",
+                        "--repo-root",
+                        str(repo),
+                        "--version",
+                        "v0.9.1",
+                        "--branch",
+                        "v0.9.1-spec",
+                        "--pr",
+                        "42",
+                    ]
+                )
+
+            self.assertEqual(rc, 0)
+            # PM-COLD-REVIEW and PRODUCT-MANAGER must NOT run; SA runs immediately even with SA auto-start False
+            self.assertNotIn("PM-COLD-REVIEW", called_stages)
+            self.assertNotIn("PRODUCT-MANAGER", called_stages)
+            self.assertIn("SOFTWARE-ARCHITECT", called_stages)
+
+            state = json.loads(orch_pipeline.pipeline_state_path(repo, "v0.9.1").read_text(encoding="utf-8"))
+            self.assertEqual(state["stages"]["PRODUCT-MANAGER"]["status"], "completed")
+            self.assertTrue(state["stages"]["PRODUCT-MANAGER"].get("skipped_tech_debt"))
+            self.assertEqual(state["stages"]["PM-COLD-REVIEW"]["status"], "skipped")
+            self.assertEqual(state["stages"]["SOFTWARE-ARCHITECT"]["status"], "completed")
+
 
 if __name__ == "__main__":
     unittest.main()
