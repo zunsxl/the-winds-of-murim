@@ -51,6 +51,8 @@ public:
 #if !UE_BUILD_SHIPPING
 	void SetCameraPoseForPlaytest(double XCm, double YCm, double ZCm, double YawDeg, double PitchDeg);
 	void SetAirLinksForTest(const TArray<FMurimAirLinkSpec>& InLinks);
+	bool StepPlaytestRouteTowards(const FVector& TargetPosCm, double SpeedCmPerSec, double DeltaSeconds,
+	                              bool& OutHadBlockingHit);
 #endif
 
 private:

@@ -162,7 +162,7 @@ void AMurimPlayerController::CreateProgrammaticInputAssets()
 	IaPassTime = MakeAction(this, TEXT("IA_PassTime"), EInputActionValueType::Boolean, RegisteredActions);
 	IaToggleHud = MakeAction(this, TEXT("IA_ToggleHud"), EInputActionValueType::Boolean, RegisteredActions);
 	IaSystemMenu = MakeAction(this, TEXT("IA_SystemMenu"), EInputActionValueType::Boolean, RegisteredActions);
-	IaModalConsume = MakeAction(this, TEXT("IA_ModalConsume"), EInputActionValueType::Boolean, RegisteredActions);
+	IaModalConsume = MakeAction(this, TEXT("IA_ModalConsume"), EInputActionValueType::Axis2D, RegisteredActions);
 
 	BuildLiveCityMappings();
 	BuildModalUiMappings();
