@@ -538,6 +538,107 @@ class TestEvidenceValidatorsT09(unittest.TestCase):
             self.assertEqual(rc, 0)
             self.assertTrue((Path(td) / "framing-audit-report.json").is_file())
 
+    def test_t_tool_09_60hz_clip_isolation_and_artifact_copy(self) -> None:
+        """PT-21/PT-25/PT-26 must run isolated at 60 Hz and copy _frames dirs + clip/trace/coverage outputs."""
+        import importlib.util
+
+        repo_root = Path(__file__).resolve().parents[3]
+        runner_path = repo_root / "tests" / "playtest" / "run_playtests.py"
+        spec = importlib.util.spec_from_file_location("run_playtests_iso_mod", runner_path)
+        assert spec and spec.loader
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+
+        parsed = [
+            (Path("PT-21.json"), {"id": "PT-21", "kind": "Capture", "resolution": [2560, 1440], "steps": []}),
+            (Path("PT-25.json"), {"id": "PT-25", "kind": "Capture", "resolution": [2560, 1440], "steps": []}),
+            (Path("PT-26.json"), {"id": "PT-26", "kind": "Capture", "resolution": [1920, 1080], "steps": []}),
+            (Path("PT-04.json"), {"id": "PT-04", "kind": "Capture", "resolution": [2560, 1440], "steps": []}),
+        ]
+        isolated, capture_batch, other_batch = mod.partition_scripts_for_batching(parsed)
+        iso_ids = {d["id"] for _, d in isolated}
+        cap_ids = {d["id"] for _, d in capture_batch}
+        self.assertEqual(iso_ids, {"PT-21", "PT-25", "PT-26"})
+        self.assertEqual(cap_ids, {"PT-04"})
+        self.assertEqual(other_batch, [])
+
+        pt21_data = {
+            "id": "PT-21",
+            "evidence": ["PT-21-D1-routeA.clip.json", "PT-21-coverage.json"],
+            "steps": [
+                {"op": "record_begin", "clipStem": "PT-21-D1-routeA", "fps": 60},
+                {"op": "follow_route", "output": "PT-21-D1-routeA-trace.json"},
+                {"op": "record_end", "output": "PT-21-D1-routeA.clip.json"},
+                {"op": "probe_subject", "output": "PT-21-probe-01.json"},
+                {"op": "audit_coverage", "output": "PT-21-coverage.json"},
+            ],
+        }
+        outputs = mod._collect_script_outputs(pt21_data)
+        out_dirs = mod._collect_script_output_dirs(pt21_data)
+        self.assertIn("PT-21-D1-routeA-trace.json", outputs)
+        self.assertIn("PT-21-probe-01.json", outputs)
+        self.assertIn("PT-21-D1-routeA.mkv", outputs)
+        self.assertEqual(out_dirs, ["PT-21-D1-routeA_frames"])
+
+        with tempfile.TemporaryDirectory() as td:
+            pkg_dir = Path(td) / "pkg"
+            cap_dir = Path(td) / "cap"
+            (pkg_dir / "PT-21-D1-routeA_frames").mkdir(parents=True)
+            (pkg_dir / "PT-21-D1-routeA_frames" / "frame_000000.png").write_bytes(b"png")
+            (pkg_dir / "PT-21-D1-routeA-trace.json").write_text("{}", encoding="utf-8")
+            (pkg_dir / "PT-21-D1-routeA.clip.json").write_text("{}", encoding="utf-8")
+            mod._copy_packaged_script_artifacts(pkg_dir, cap_dir, outputs, out_dirs)
+            self.assertTrue((cap_dir / "PT-21-D1-routeA_frames" / "frame_000000.png").is_file())
+            self.assertTrue((cap_dir / "PT-21-D1-routeA-trace.json").is_file())
+            self.assertTrue((cap_dir / "PT-21-D1-routeA.clip.json").is_file())
+
+    def test_t_tool_09_security_and_validator_regressions(self) -> None:
+        """SP-3/SP-5/NaN/doorId regressions in comparator and validators."""
+        import json
+        from tests.playtest.evidence.validators import _load_calibrated_catalog_ids
+
+        # SP-5: boolean schemaVersion rejected in comparator manifest.
+        with tempfile.TemporaryDirectory() as td:
+            bundle_dir = Path(td)
+            manifest = _make_good_comparator_manifest()
+            manifest["schemaVersion"] = True
+            errs_bool = validate_comparator_bundle(bundle_dir, manifest, require_files_on_disk=False)
+            self.assertTrue(any("schemaVersion" in e for e in errs_bool), errs_bool)
+
+            # SP-3: mkvFile traversal escaping bundle_dir rejected.
+            manifest2 = _make_good_comparator_manifest()
+            manifest2["clips"][0]["mkvFile"] = "../escaped.mkv"
+            errs_trav = validate_comparator_bundle(bundle_dir, manifest2, require_files_on_disk=True)
+            self.assertTrue(any("escaping" in e.lower() or "escapes" in e.lower() for e in errs_trav), errs_trav)
+
+        # NaN/inf bypass rejected in validate_subtle_source_motion.
+        nan_metrics = {
+            "sourceId": "M01",
+            "activeDisplacementPx": float("nan"),
+            "activeRoiRmse": 0.01,
+            "resumedDisplacementPx": 4.0,
+            "resumedRoiRmse": 0.01,
+            "pausedDisplacementPx": float("nan"),
+            "pausedRoiRmse": float("inf"),
+            "simulationFrozenDuringPause": True,
+        }
+        errs_nan = validate_subtle_source_motion(nan_metrics)
+        self.assertTrue(any("non-finite" in e for e in errs_nan), errs_nan)
+
+        # doorId fallback loaded from SJ_Doors_D*.json.
+        with tempfile.TemporaryDirectory() as td:
+            data_dir = Path(td) / "Data"
+            routes_dir = Path(td) / "Routes"
+            data_dir.mkdir()
+            routes_dir.mkdir()
+            (data_dir / "SJ_Doors_D1_01.json").write_text(
+                json.dumps({"rows": [{"doorId": "BLD_D1_001_Door_01"}, {"id": "BLD_D1_002_Door_01"}]}),
+                encoding="utf-8",
+            )
+            catalog = _load_calibrated_catalog_ids(data_dir, routes_dir)
+            self.assertIn("BLD_D1_001_Door_01", catalog["doors"])
+            self.assertIn("BLD_D1_002_Door_01", catalog["doors"])
+
 
 if __name__ == "__main__":
     unittest.main()

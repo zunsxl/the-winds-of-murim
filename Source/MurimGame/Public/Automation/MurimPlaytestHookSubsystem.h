@@ -12,6 +12,7 @@ class AMurimPlayerController;
 class FJsonObject;
 class IConsoleObject;
 class UMurimTimeWeatherSubsystem;
+class UTextureRenderTarget2D;
 
 #if !UE_BUILD_SHIPPING
 struct FMurimPlaytestStep
@@ -277,6 +278,8 @@ private:
 	void EndPerfWindow();
 	void QueryCurrentRenderDimensions(FIntPoint& OutViewport, FIntPoint& OutBackbuffer, double& OutScreenPct) const;
 	bool EnsureCaptureResolutionSettled();
+	UTextureRenderTarget2D* EnsureCachedOffscreenSceneRT(int32 TargetW, int32 TargetH);
+	UTextureRenderTarget2D* EnsureCachedOffscreenUiRT(int32 TargetW, int32 TargetH);
 	bool CaptureSceneAndUiOffscreenToPng(const FString& OutPath, int32 TargetW, int32 TargetH);
 	bool CaptureUiWidgetOffscreenToPng(const FString& OutPath, int32 TargetW, int32 TargetH);
 	bool WriteCaptureMetaSidecar(const FString& PngPath, int32 ExpectedW, int32 ExpectedH, bool bOffscreenUiOnly) const;
@@ -356,4 +359,12 @@ private:
 	TArray<FMurimRecordedClipFrame> ContinuousRecordedFrames;
 	TArray<FMurimCoverageAuditEntry> RecordedCoverageEntries;
 #endif
+
+	// Cached offscreen render targets reused across frames (only allocated/used when !UE_BUILD_SHIPPING).
+	// Declared outside #if !UE_BUILD_SHIPPING so UHT reflection stays valid across all build targets.
+	UPROPERTY(Transient)
+	TObjectPtr<UTextureRenderTarget2D> CachedOffscreenSceneRT = nullptr;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTextureRenderTarget2D> CachedOffscreenUiRT = nullptr;
 };

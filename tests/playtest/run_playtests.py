@@ -341,7 +341,7 @@ def validate_script_schema(script_path: Path) -> Tuple[bool, Dict[str, object], 
         if not isinstance(route_idx, str) or ".." in Path(route_idx).parts:
             return False, {}, f"{script_path.name}: invalid routeIndex '{route_idx}'"
         rpath = (REPO_ROOT / route_idx).resolve()
-        if not str(rpath).startswith(str(REPO_ROOT.resolve())) or not rpath.is_file():
+        if not rpath.is_relative_to(REPO_ROOT.resolve()) or not rpath.is_file():
             return False, {}, f"{script_path.name}: missing or escaping routeIndex '{route_idx}'"
         if rpath.stat().st_size > MAX_JSON_BYTES:
             return False, {}, f"{script_path.name}: routeIndex exceeds 64 KiB"
@@ -1542,19 +1542,49 @@ ISOLATED_STEP_OPS = frozenset(
 )
 
 
+def _extract_record_clip_stems(script_data: Dict[str, object]) -> List[str]:
+    stems: List[str] = []
+    for step in (script_data.get("steps", []) if isinstance(script_data.get("steps"), list) else []):
+        if not isinstance(step, dict) or step.get("op") != "record_begin":
+            continue
+        raw_stem = str(step.get("clipStem") or step.get("output") or step.get("target") or "").strip()
+        if not raw_stem:
+            continue
+        stem = Path(raw_stem).stem
+        if stem and stem not in stems:
+            stems.append(stem)
+    return stems
+
+
+def _collect_script_output_dirs(script_data: Dict[str, object]) -> List[str]:
+    return [f"{stem}_frames" for stem in _extract_record_clip_stems(script_data)]
+
+
 def _collect_script_outputs(script_data: Dict[str, object]) -> List[str]:
     evidence_items = script_data.get("evidence", []) if isinstance(script_data.get("evidence"), list) else []
     step_outputs: List[str] = []
     for step in (script_data.get("steps", []) if isinstance(script_data.get("steps"), list) else []):
-        if not isinstance(step, dict) or not step.get("output"):
+        if not isinstance(step, dict):
             continue
-        if step.get("op") in {"capture_screenshot", "capture_ui_offscreen", "ui_capture_offscreen"}:
+        op = step.get("op")
+        if op in {
+            "capture_screenshot",
+            "capture_ui_offscreen",
+            "ui_capture_offscreen",
+            "follow_route",
+            "record_end",
+            "probe_subject",
+            "sample_contact",
+            "audit_coverage",
+        } and step.get("output"):
             step_outputs.append(str(step["output"]))
-        elif step.get("op") == "capture_motion_pair":
+        elif op == "capture_motion_pair" and step.get("output"):
             base = Path(str(step["output"])).name
             if base.lower().endswith(".png"):
                 base = base[:-4]
             step_outputs.extend([f"{base}-t0.png", f"{base}-t1.png"])
+    for stem in _extract_record_clip_stems(script_data):
+        step_outputs.extend([f"{stem}.clip.json", f"{stem}.mkv"])
     if str(script_data.get("id", "")) == "PT-13":
         for state in ("idle", "hover", "pressed", "selected", "disabled"):
             step_outputs.append(f"_PT-13-st-pass-{state}.png")
@@ -1564,6 +1594,29 @@ def _collect_script_outputs(script_data: Dict[str, object]) -> List[str]:
         if item.lower().endswith(".png"):
             copy_candidates.append(str(Path(item).with_suffix(".meta.json")))
     return copy_candidates
+
+
+def _copy_packaged_script_artifacts(
+    packaged_captures_dir: Path,
+    captures_dir: Path,
+    copy_candidates: Sequence[str],
+    output_dirs: Sequence[str],
+) -> None:
+    """Copy file and directory outputs (including continuous _frames sequences) from packaged captures dir."""
+    captures_dir.mkdir(parents=True, exist_ok=True)
+    for item in copy_candidates:
+        src = packaged_captures_dir / item
+        if src.is_file():
+            dst = captures_dir / item
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(src, dst)
+    for dir_name in output_dirs:
+        src_dir = packaged_captures_dir / dir_name
+        if src_dir.is_dir():
+            dst_dir = captures_dir / dir_name
+            if dst_dir.exists():
+                shutil.rmtree(dst_dir)
+            shutil.copytree(src_dir, dst_dir)
 
 
 def partition_scripts_for_batching(
@@ -1589,7 +1642,7 @@ def partition_scripts_for_batching(
         steps = data.get("steps", []) if isinstance(data.get("steps"), list) else []
         mutates_env = any(isinstance(st, dict) and str(st.get("op", "")) in ISOLATED_STEP_OPS for st in steps)
         is_capture = str(data.get("kind", "")) == "Capture"
-        if sid in ISOLATED_SCRIPT_IDS or mutates_env:
+        if sid in ISOLATED_SCRIPT_IDS or sid in FIXED_60HZ_CLIP_SCRIPT_IDS or mutates_env:
             isolated.append((sp, data))
         elif is_capture and res_tuple in {(2560, 1440), (1920, 1080)}:
             capture_batch.append((sp, data))
@@ -1617,12 +1670,19 @@ def run_single_playtest(
     script_arg = _to_exe_script_arg(exe_path, script_path)
     packaged_captures_dir = _resolve_packaged_captures_dir(exe_path)
     copy_candidates = _collect_script_outputs(script_data)
+    output_dirs = _collect_script_output_dirs(script_data)
     for item in copy_candidates:
         for d in (captures_dir, packaged_captures_dir):
             if d is not None:
                 stale = d / item
                 if stale.is_file():
                     stale.unlink()
+    for dir_name in output_dirs:
+        for d in (captures_dir, packaged_captures_dir):
+            if d is not None:
+                stale_dir = d / dir_name
+                if stale_dir.is_dir():
+                    shutil.rmtree(stale_dir)
 
     cmd = [
         str(exe_path),
@@ -1652,10 +1712,7 @@ def run_single_playtest(
         return False, f"Process exited with code {proc.returncode}"
 
     if packaged_captures_dir is not None and packaged_captures_dir.resolve() != captures_dir.resolve():
-        for item in copy_candidates:
-            src = packaged_captures_dir / item
-            if src.is_file():
-                shutil.copy2(src, captures_dir / item)
+        _copy_packaged_script_artifacts(packaged_captures_dir, captures_dir, copy_candidates, output_dirs)
 
     if script_id == "PT-13":
         _compose_pt13_sheets(captures_dir)
