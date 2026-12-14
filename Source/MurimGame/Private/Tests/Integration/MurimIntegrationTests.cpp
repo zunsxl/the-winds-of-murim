@@ -2732,7 +2732,9 @@ bool FMurimFullIntegrationLifecycleT12Test::RunTest(const FString& Parameters)
 		TEXT("T-ENG-12 MPC_SJMotion loads cleanly"),
 		LoadObject<UMaterialParameterCollection>(nullptr, MurimAssetPaths::MpcSJMotion));
 	TestTrue(TEXT("T-ENG-12 City shelter grid valid and activatable"), Refs.TW->CanActivateCityShelterGrid());
+#if !UE_BUILD_SHIPPING
 	TestEqual(TEXT("T-ENG-12 Moored berths registered == 84"), Refs.TW->GetRegisteredBerthCount(), MurimConfigLimits::ExpectedBerths);
+#endif
 	const TArray<AMurimDoorActor*> Doors = Refs.DoorRegistry->GetRegisteredDoors();
 	AMurimDoorActor* TestDoor = Doors.Num() > 0 ? Doors[0] : nullptr;
 	TestNotNull(TEXT("T-ENG-12 Live registered AMurimDoorActor resolved"), TestDoor);

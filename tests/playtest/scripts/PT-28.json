@@ -46,11 +46,23 @@
       "frames": 120
     },
     {
+      "op": "set_camera_pose",
+      "x": 6980.0,
+      "y": -11800.0,
+      "z": 910.0,
+      "yaw": 76.0,
+      "pitch": 2.5
+    },
+    {
+      "op": "wait_frames",
+      "frames": 10
+    },
+    {
       "op": "probe_subject",
       "subjectId": "D4_Night_Street_ROI",
-      "x": 9600.0,
-      "y": -2900.0,
-      "z": 400.0
+      "x": 7150.0,
+      "y": -11150.0,
+      "z": 940.0
     },
     {
       "op": "audit_coverage",
