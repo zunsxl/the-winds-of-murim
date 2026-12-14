@@ -35,11 +35,23 @@
       "frames": 120
     },
     {
+      "op": "set_camera_pose",
+      "x": -15075.0,
+      "y": -27250.0,
+      "z": 355.0,
+      "yaw": 90.0,
+      "pitch": -8.0
+    },
+    {
+      "op": "wait_frames",
+      "frames": 10
+    },
+    {
       "op": "probe_subject",
       "subjectId": "SCN_D1_01",
       "x": -15075.0,
-      "y": -26509.0,
-      "z": 370.0
+      "y": -26860.0,
+      "z": 240.0
     },
     {
       "op": "audit_coverage",
