@@ -67,6 +67,13 @@ public:
 	void RegisterBerthActor(AMurimBerthActor* Berth);
 	void UnregisterBerthActor(AMurimBerthActor* Berth);
 
+	/** Uploads User.SourceLocations + User.SourceExtents to a GPU multi-source SJ_* component (called once on begin play/init, never in Tick). */
+	void UploadBatchedLocalVfxSites(UNiagaraComponent* Comp, const TArray<FVector>& LocationsCm,
+	                                const TArray<FVector>& ExtentsCm);
+
+	int32 GetBatchedLocalVfxComponentCount() const { return CachedLocalVfxComps.Num(); }
+	int32 GetTotalBatchedLocalVfxSiteCount() const;
+
 	bool IsShuangjinCityWorld() const;
 	const FMurimMotionModel& GetMotionModel() const { return MotionModel; }
 	const FMurimMotionSnapshot& GetMotionSnapshot() const { return MotionModel.GetSnapshot(); }
@@ -90,6 +97,7 @@ public:
 	const TArray<int32>& GetShelterBoxIndices() const { return ShelterGrid.GetIndices(); }
 	int32 GetRegisteredBerthCount() const { return CachedBerths.Num(); }
 	int32 GetBoundLocalVfxCount() const { return CachedLocalVfxComps.Num(); }
+	uint64 GetLocalVfxArrayUploadCount() const { return LocalVfxArrayUploadCount; }
 	UNiagaraComponent* GetBoundLocalVfxComponent(int32 Index) const
 	{
 		return CachedLocalVfxComps.IsValidIndex(Index) ? CachedLocalVfxComps[Index].Comp.Get() : nullptr;
@@ -287,6 +295,7 @@ private:
 
 	FLocalFogCacheState CachedLocalFogState;
 	uint64 LocalFogDirtyUpdateCount = 0;
+	uint64 LocalVfxArrayUploadCount = 0;
 
 	FMurimMpcParameterSnapshot CachedMpcSnapshot;
 	FMurimMpcParameterSnapshot LastPushedMpcSnapshot;

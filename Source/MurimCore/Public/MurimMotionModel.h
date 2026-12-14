@@ -24,7 +24,7 @@ struct MURIMCORE_API FMurimMotionSnapshot
 };
 
 /**
- * Pure deterministic v0.2.1 Shuangjin motion model (T-CORE-18, §2.4).
+ * Pure deterministic v0.2.2 Shuangjin motion model (16 categories, T-CORE-18, §2.4).
  * Drives periodic phase, 0/3/6-tick gust lag buffer, runoff decay, bounded
  * two-wave surface/hull heave, clamped pitch/roll, and mooring line sag.
  */
@@ -33,6 +33,7 @@ class MURIMCORE_API FMurimMotionModel
 public:
 	static constexpr int32 CycleTicks = 2400; // 120 s * 20 Hz
 	static constexpr int32 GustHistoryLen = 7; // lags 0..6 ticks
+	static constexpr int32 MotionCategoryCount = 16;
 	static constexpr double MaxBerthTiltDeg = 1.5;
 
 	FMurimMotionModel();

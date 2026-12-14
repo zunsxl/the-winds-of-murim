@@ -1,4 +1,4 @@
-"""T-TOOL-09: Unit tests for v0.2.1 packaged evidence recorder, comparator driver, and validators.
+"""T-TOOL-09: Unit tests for v0.2.2 packaged evidence recorder, comparator driver, and validators.
 
 Verifies every required negative control and known-good control:
 - missing subject, extra/unreferenced subject, double-counted placement
@@ -479,7 +479,7 @@ class TestEvidenceValidatorsT09(unittest.TestCase):
         scripts_dir = repo_root / "tests" / "playtest" / "scripts"
         routes_dir = repo_root / "tests" / "playtest" / "routes"
         data_dir = repo_root / "Content" / "Data"
-        spec_path = repo_root / "docs" / "specs" / "v0.2.1-technical-spec.md"
+        spec_path = repo_root / "docs" / "specs" / "v0.2.2-technical-spec.md"
 
         with tempfile.TemporaryDirectory() as td:
             cap_dir = Path(td)
@@ -688,6 +688,62 @@ class TestEvidenceValidatorsT09(unittest.TestCase):
             catalog = _load_calibrated_catalog_ids(data_dir, routes_dir)
             self.assertIn("BLD_D1_001_Door_01", catalog["doors"])
             self.assertIn("BLD_D1_002_Door_01", catalog["doors"])
+
+    def test_t_tool_09_pt30_parity_manifest_validation(self) -> None:
+        """PT-30 Look-Lock 8-board side-by-side contact index builder and validator."""
+        import importlib.util
+        import json
+        from evidence.validators import PT30_PARITY_BOARDS, validate_pt30_parity_manifest
+
+        repo_root = Path(__file__).resolve().parents[3]
+        ref_dir = repo_root / "docs" / "references" / "v0.2.2"
+        runner_path = repo_root / "tests" / "playtest" / "run_playtests.py"
+        spec = importlib.util.spec_from_file_location("run_playtests_pt30_mod", runner_path)
+        assert spec and spec.loader
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+
+        with tempfile.TemporaryDirectory() as td:
+            cap_dir = Path(td)
+            for cap_file, ref_file, board_id in PT30_PARITY_BOARDS:
+                (cap_dir / cap_file).write_bytes(b"png-stub")
+                meta = {
+                    "schemaVersion": 1,
+                    "checkId": "PT-30",
+                    "parityBoard": board_id,
+                    "boardFile": ref_file,
+                    "expectedWidth": 2560,
+                    "expectedHeight": 1440,
+                    "observedBackbufferWidth": 2560,
+                    "observedBackbufferHeight": 1440,
+                    "lensBlocked": False,
+                }
+                (cap_dir / Path(cap_file).with_suffix(".meta.json").name).write_text(
+                    json.dumps(meta),
+                    encoding="utf-8",
+                )
+            mod._build_pt30_parity_index(cap_dir, references_dir=ref_dir)
+            self.assertTrue((cap_dir / "PT-30-parity-index.json").is_file())
+            self.assertTrue((cap_dir / "PT-30-parity-index.html").is_file())
+            self.assertEqual(
+                validate_pt30_parity_manifest(cap_dir, references_dir=ref_dir, require_images=True),
+                [],
+            )
+            from evidence.validators import _load_calibrated_catalog_ids
+            live_catalog = _load_calibrated_catalog_ids(repo_root / "Content" / "Data", repo_root / "tests" / "playtest" / "routes")
+            self.assertIn("M15", live_catalog["motion"])
+            self.assertIn("M16", live_catalog["motion"])
+            self.assertEqual(len(live_catalog["motion"]), 16)
+
+            # Negative control: mismatched parityBoard and blocked lens rejected.
+            bad_meta_p = cap_dir / Path(PT30_PARITY_BOARDS[0][0]).with_suffix(".meta.json").name
+            bad_meta = json.loads(bad_meta_p.read_text(encoding="utf-8"))
+            bad_meta["parityBoard"] = "2A"
+            bad_meta["lensBlocked"] = True
+            bad_meta_p.write_text(json.dumps(bad_meta), encoding="utf-8")
+            errs = validate_pt30_parity_manifest(cap_dir, references_dir=ref_dir, require_images=True)
+            self.assertTrue(any("parityBoard MISMATCH" in e for e in errs), errs)
+            self.assertTrue(any("BLOCKED LENS" in e for e in errs), errs)
 
 
 if __name__ == "__main__":

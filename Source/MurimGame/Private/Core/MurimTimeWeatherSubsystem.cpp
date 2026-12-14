@@ -314,7 +314,7 @@ FFogTargetParams ComputeFogParams(const FTimePhaseWeights& W, const FMurimMpcPar
 	const FLinearColor DayFogCol(0.69f, 0.79f, 0.89f, 1.0f);
 	const FLinearColor DawnFogCol(0.86f, 0.72f, 0.62f, 1.0f);
 	const FLinearColor DuskFogCol(0.82f, 0.64f, 0.54f, 1.0f);
-	const FLinearColor NightFogCol(0.085f, 0.092f, 0.110f, 1.0f);
+	const FLinearColor NightFogCol(0.035f, 0.048f, 0.075f, 1.0f);
 
 	FFogTargetParams ClearFog;
 	ClearFog.Density = 0.0044f * W.Day + 0.0040f * W.Twilight + 0.0028f * W.Night;
@@ -423,8 +423,8 @@ void DriveCelestialLights(ADirectionalLight* SunLight, ADirectionalLight* MoonLi
 
 	const float MoonWeatherScale = FMath::Lerp(1.0f, 0.50f, WB.EffectiveLightAlpha);
 	FDirLightDriveParams MoonParams;
-	MoonParams.Color = FLinearColor(0.76f, 0.85f, 1.00f, 1.0f);
-	MoonParams.Intensity = 0.56f * W.Night * MoonWeatherScale;
+	MoonParams.Color = FLinearColor(0.48f, 0.62f, 0.92f, 1.0f);
+	MoonParams.Intensity = 0.28f * W.Night * MoonWeatherScale;
 	MoonParams.SpecularScale = 3.00f;
 	MoonParams.VolumetricScatteringIntensity = 0.0f;
 	MoonParams.MinUpZ = (W.Night > 0.001f) ? 0.44f : -1.0f;
@@ -442,7 +442,7 @@ void DriveSkyLight(ASkyLight* SkyLightActor, const FTimePhaseWeights& W, const F
 	{
 		return;
 	}
-	const float ClearSkyInt = 0.92f * W.Day + 1.25f * W.Dawn + 1.15f * W.Dusk + 0.14f * W.Night;
+	const float ClearSkyInt = 0.92f * W.Day + 1.25f * W.Dawn + 1.15f * W.Dusk + 0.045f * W.Night;
 	const FLinearColor ClearSkyCol =
 	    FLinearColor(0.72f, 0.82f, 0.96f, 1.0f) * W.Day + FLinearColor(0.62f, 0.74f, 0.96f, 1.0f) * W.Dawn +
 	    FLinearColor(0.56f, 0.68f, 0.94f, 1.0f) * W.Dusk + FLinearColor(0.34f, 0.44f, 0.66f, 1.0f) * W.Night;
@@ -452,7 +452,7 @@ void DriveSkyLight(ASkyLight* SkyLightActor, const FTimePhaseWeights& W, const F
 	                                    FLinearColor(0.74f, 0.82f, 0.91f, 1.0f) * WB.RainBlend +
 	                                    FLinearColor(0.86f, 0.91f, 0.98f, 1.0f) * WB.SnowBlend;
 
-	const float OvercastSkyInt = FMath::Lerp(DayOvercastInt, 0.12f, W.Night);
+	const float OvercastSkyInt = FMath::Lerp(DayOvercastInt, 0.055f, W.Night);
 	const FLinearColor OvercastSkyCol =
 	    FMath::Lerp(DayOvercastCol, FLinearColor(0.28f, 0.36f, 0.54f, 1.0f), W.Night);
 
@@ -480,7 +480,7 @@ void DriveSkyLight(ASkyLight* SkyLightActor, const FTimePhaseWeights& W, const F
 	{
 		SkyComp->SetLowerHemisphereColor(TargetLowerHemi);
 	}
-	const float ClearIndirect = 2.20f * W.Day + 1.85f * W.Twilight + 0.90f * W.Night;
+	const float ClearIndirect = 2.20f * W.Day + 1.85f * W.Twilight + 0.32f * W.Night;
 	const float TargetIndirect = FMath::Lerp(ClearIndirect, 1.75f, WB.EffectiveLightAlpha);
 	if (!FMath::IsNearlyEqual(SkyComp->IndirectLightingIntensity, TargetIndirect, 0.005f))
 	{
@@ -498,8 +498,9 @@ void DrivePostProcessVolume(APostProcessVolume* PostProcessActor, const FTimePha
 	FPostProcessSettings& Settings = PostProcessActor->Settings;
 	const float TargetSkyLeaking =
 	    FMath::Lerp(0.08f * W.Day + 0.04f * W.Twilight, 0.03f * W.Day, WB.EffectiveLightAlpha);
-	const float TargetMinEV100 = -0.65f * W.Day - 0.85f * W.Twilight - 0.40f * W.Night;
+	const float TargetMinEV100 = -0.65f * W.Day - 0.85f * W.Twilight + 0.35f * W.Night;
 	const float TargetMaxEV100 = FMath::Lerp(2.15f, 3.10f, W.Night);
+	const float TargetAutoExposureBias = -0.35f * W.Night;
 	const float TargetFilmToe = FMath::Lerp(0.24f, 0.39f, W.Night);
 
 	if (!Settings.bOverride_LumenSkylightLeaking
@@ -519,6 +520,12 @@ void DrivePostProcessVolume(APostProcessVolume* PostProcessActor, const FTimePha
 	{
 		Settings.bOverride_AutoExposureMaxBrightness = true;
 		Settings.AutoExposureMaxBrightness = TargetMaxEV100;
+	}
+	if (!Settings.bOverride_AutoExposureBias
+	    || !FMath::IsNearlyEqual(Settings.AutoExposureBias, TargetAutoExposureBias, 1e-3f))
+	{
+		Settings.bOverride_AutoExposureBias = true;
+		Settings.AutoExposureBias = TargetAutoExposureBias;
 	}
 	if (!Settings.bOverride_FilmToe || !FMath::IsNearlyEqual(Settings.FilmToe, TargetFilmToe, 1e-3f))
 	{
@@ -776,6 +783,7 @@ void UMurimTimeWeatherSubsystem::ResetCachedSceneBindings(bool bResetDirtyCounte
 	if (bResetDirtyCounter)
 	{
 		LocalFogDirtyUpdateCount = 0;
+		LocalVfxArrayUploadCount = 0;
 	}
 }
 
@@ -1077,6 +1085,36 @@ void UMurimTimeWeatherSubsystem::PushShelterRoofBoxesToVfx(UNiagaraComponent* Co
 	    Comp, MurimNiagaraParams::ShelterCells, ShelterGrid.GetCells());
 	UNiagaraDataInterfaceArrayFunctionLibrary::SetNiagaraArrayInt32(
 	    Comp, MurimNiagaraParams::ShelterIndices, ShelterGrid.GetIndices());
+}
+
+void UMurimTimeWeatherSubsystem::UploadBatchedLocalVfxSites(UNiagaraComponent* Comp,
+                                                            const TArray<FVector>& LocationsCm,
+                                                            const TArray<FVector>& ExtentsCm)
+{
+	if (!Comp || LocationsCm.IsEmpty() || LocationsCm.Num() != ExtentsCm.Num())
+	{
+		return;
+	}
+	UNiagaraDataInterfaceArrayFunctionLibrary::SetNiagaraArrayPosition(
+	    Comp, MurimNiagaraParams::SourceLocations, LocationsCm);
+	UNiagaraDataInterfaceArrayFunctionLibrary::SetNiagaraArrayVector(
+	    Comp, MurimNiagaraParams::SourceExtents, ExtentsCm);
+	++LocalVfxArrayUploadCount;
+}
+
+int32 UMurimTimeWeatherSubsystem::GetTotalBatchedLocalVfxSiteCount() const
+{
+	int32 Total = 0;
+	for (const FLocalVfxEntry& Entry : CachedLocalVfxComps)
+	{
+		if (UNiagaraComponent* Comp = Entry.Comp.Get())
+		{
+			const int32 Count = UNiagaraDataInterfaceArrayFunctionLibrary::GetNiagaraArrayPosition(
+			    Comp, MurimNiagaraParams::SourceLocations).Num();
+			Total += FMath::Max(Count, 1);
+		}
+	}
+	return Total;
 }
 
 void UMurimTimeWeatherSubsystem::Tick(float DeltaTime)

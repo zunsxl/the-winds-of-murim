@@ -13,9 +13,14 @@ namespace MurimConfigLimits
 	inline constexpr double MaxVfxVisualSpeed = 2.5;
 	inline constexpr int32 MaxShadowCastingUrbanLights = 32;
 	inline constexpr int32 MaxLowTierInteriorFillLights = 24;
-	inline constexpr int32 ExpectedStandingBuildings = 240;
+	inline constexpr int32 ExpectedStandingBuildings = 340;
+	inline constexpr int32 ExpectedOpenStorefronts = 114;
+	inline constexpr int32 ExpectedConnectives = 60;
+	inline constexpr int32 ExpectedStalls = 204;
 	inline constexpr int32 ExpectedBerths = 84;
-	inline constexpr int32 ExpectedScenes = 72;
+	inline constexpr int32 ExpectedScenes = 130;
+	inline constexpr int32 ExpectedMotionCategories = 16;
+	inline constexpr int32 MaxBatchedDistrictLocalVfx = 48;
 	inline constexpr int32 MaxCoverBoxes = 4096;
 	inline constexpr int32 ShelterGridCols = 64;
 	inline constexpr int32 ShelterGridRows = 72;
@@ -128,6 +133,8 @@ namespace MurimNiagaraParams
 	inline const FName ShelterIndices(TEXT("User.ShelterIndices"));
 	inline const FName SourceCenter(TEXT("User.SourceCenter"));
 	inline const FName SourceExtent(TEXT("User.SourceExtent"));
+	inline const FName SourceLocations(TEXT("User.SourceLocations"));
+	inline const FName SourceExtents(TEXT("User.SourceExtents"));
 	inline const FName UrbanLightWeight(TEXT("User.UrbanLightWeight"));
 }
 

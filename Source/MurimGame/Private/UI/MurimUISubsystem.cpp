@@ -491,7 +491,7 @@ bool UMurimUISubsystem::HandlePlaytestCursorPreview(const FMurimPlaytestStep& St
 			CursorPreviewWidget->SetCursorState(PreviewCursorState);
 			CursorPreviewWidget->SetVisibility(ESlateVisibility::HitTestInvisible);
 			const FVector2D PosPx(Step.X > 0.0 ? Step.X : 640.0, Step.Y > 0.0 ? Step.Y : 360.0);
-			CursorPreviewWidget->SetPositionInViewport(PosPx, false);
+			CursorPreviewWidget->SetPositionInViewport(PosPx, true);
 		}
 	}
 	return true;

@@ -217,3 +217,28 @@ struct MURIMGAME_API FMurimMpcParameterSnapshot
 	UPROPERTY(BlueprintReadOnly, Category = "Murim|WorldState")
 	FLinearColor ShelterBoundsMinMax = FLinearColor(-26400.0f, -28800.0f, 24800.0f, 28800.0f);
 };
+
+/** Architectural connective entry loaded from v3 SJ_Connectives_*.json (ART-033, §2.1). */
+struct MURIMGAME_API FMurimConnectiveSpec
+{
+	FString Id;
+	EMurimDistrictId District = EMurimDistrictId::D1_TwinFordWharves;
+	FString Design;
+	FString Subfamily;
+	FVector LocationCm = FVector::ZeroVector;
+	float YawDeg = 0.0f;
+	int32 HeadroomClearCm = 0;
+};
+
+/** Market stall / dining cluster entry loaded from v3 SJ_Stalls_*.json (ART-032, §2.1). */
+struct MURIMGAME_API FMurimStallSpec
+{
+	FString Id;
+	EMurimDistrictId District = EMurimDistrictId::D1_TwinFordWharves;
+	FString HubId;
+	FString Design;
+	FVector LocationCm = FVector::ZeroVector;
+	float YawDeg = 0.0f;
+	bool bSteamSource = false;
+	int32 WalkLaneClearCm = 200;
+};

@@ -56,6 +56,18 @@ public:
 		FMurimMotionConfig& OutConfig,
 		const FString& OverrideFullPath = FString());
 
+	static bool LoadShuangjinOpenStorefrontBuildingIds(
+		TSet<FString>& OutBuildingIds,
+		const FString& OverrideFullPath = FString());
+
+	static bool LoadShuangjinConnectivesConfig(
+		TArray<FMurimConnectiveSpec>& OutConnectives,
+		const FString& OverrideFullPath = FString());
+
+	static bool LoadShuangjinStallsConfig(
+		TArray<FMurimStallSpec>& OutStalls,
+		const FString& OverrideFullPath = FString());
+
 	static bool LoadClockConfig(
 		FMurimClockConfig& OutConfig,
 		const FString& OverrideFullPath = FString());

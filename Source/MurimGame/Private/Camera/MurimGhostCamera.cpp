@@ -784,9 +784,16 @@ void AMurimGhostCamera::RefreshDoorInteractTarget()
 	}
 
 	AMurimDoorActor* HitDoor = Cast<AMurimDoorActor>(DoorHit.GetActor());
-	if (!HitDoor)
+	if (!HitDoor || HitDoor->ActorHasTag(TEXT("OpenStorefront")))
 	{
 		return;
+	}
+	if (const UMurimDoorRegistrySubsystem* Registry = World->GetSubsystem<UMurimDoorRegistrySubsystem>())
+	{
+		if (Registry->IsOpenStorefrontAperture(HitDoor))
+		{
+			return;
+		}
 	}
 
 	FCollisionQueryParams VisParams(SCENE_QUERY_STAT(MurimDoorOcclusionTrace), false);

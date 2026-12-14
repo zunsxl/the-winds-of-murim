@@ -460,6 +460,23 @@ bool FMurimCompassRibbonAndDistrictT08Test::RunTest(const FString& Parameters)
 		TestNotNull(TEXT("T-ENG-08 CompassDistrictSubtitleFrame lacquer backing exists"), DistFrame);
 		TestTrue(TEXT("T-ENG-08 CompassDistrictSubtitleFrame encloses CompassDistrictLabel"),
 		         DistFrame && DistFrame->GetContent() == Compass->WidgetTree->FindWidget(TEXT("CompassDistrictLabel")));
+		if (const UWidget* TrackOverlay = Compass->WidgetTree->FindWidget(TEXT("CompassTrackOverlay")))
+		{
+			TSharedRef<SWidget> TrackSlate = const_cast<UWidget*>(TrackOverlay)->TakeWidget();
+			TrackSlate->SlatePrepass(1.0f);
+			TestTrue(TEXT("T-ENG-08 Compass track desired width spans full 5760 px strip (zero left gap)"),
+			         TrackSlate->GetDesiredSize().X >= 5759.0f);
+		}
+	}
+
+	if (UMurimReticlePromptWidget* Reticle = Setup.UI->GetReticlePromptWidget())
+	{
+		TestTrue(TEXT("T-ENG-08 Live HUD shows persistent ART-029 idle reticle"),
+		         Reticle->GetVisibility() != ESlateVisibility::Collapsed);
+		TestNotNull(TEXT("T-ENG-08 ReticleContrastHalo exists for day/night readability"),
+		            Reticle->WidgetTree ? Reticle->WidgetTree->FindWidget(TEXT("ReticleContrastHalo")) : nullptr);
+		TestEqual(TEXT("T-ENG-08 Idle reticle uses ReticleIdlePath"),
+		          Reticle->GetReticleTexturePath(), Setup.UI->GetStyleHelper()->GetTheme().ReticleIdlePath);
 	}
 
 #if !UE_BUILD_SHIPPING
@@ -735,7 +752,9 @@ bool FMurimSettingsPassTimeAndStatesT11Test::RunTest(const FString& Parameters)
 	TestEqual(TEXT("T-ENG-11 NextDusk jumped to 32400"), Setup.TW->GetTickInDay(), 32400);
 	TestTrue(TEXT("T-ENG-11 Jumped forward past initial tick"), Setup.TW->GetTickInDay() > StartTick);
 
-	// 3. Reticle Idle vs Targeted state
+	// 3. Reticle Idle vs Targeted state & PassTime multi-preset preview states
+	PassTime->SetPlaytestControlPreviewState(EMurimControlType::PassTimePreset, EMurimControlState::Hover);
+	PassTime->SetPlaytestControlPreviewState(EMurimControlType::PassTimePreset, EMurimControlState::Idle);
 	FMurimDoorTargetInfo TargetInfo;
 	TargetInfo.bHasTarget = true;
 	TargetInfo.DoorId = TEXT("Door_Test");
