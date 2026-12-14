@@ -1613,14 +1613,25 @@ def _encode_recorded_clips_for_script(
             ok = False
             notes.append(f"BLOCKED: ffmpeg/ffmpeg.exe not found for {stem}.mkv")
             continue
-        try:
-            manifest = encode_png_sequence_to_ffv1_mkv(
-                frames_dir=frames_dir,
-                output_mkv=out_mkv,
-                fps=fps,
-                ffmpeg_bin=ffmpeg_bin,
-                cleanup_raw_after_verify=False,
-            )
+        manifest = None
+        last_exc: Optional[Exception] = None
+        for attempt in range(3):
+            try:
+                manifest = encode_png_sequence_to_ffv1_mkv(
+                    frames_dir=frames_dir,
+                    output_mkv=out_mkv,
+                    fps=fps,
+                    ffmpeg_bin=ffmpeg_bin,
+                    cleanup_raw_after_verify=False,
+                )
+                break
+            except (EvidenceBlockedError, ValueError) as exc:
+                last_exc = exc
+                if "UtilAcceptVsock" in str(exc) and attempt < 2:
+                    time.sleep(2.0)
+                    continue
+                break
+        if manifest is not None:
             clip_meta["codec"] = manifest["codec"]
             clip_meta["container"] = manifest["container"]
             clip_meta["mkvFile"] = manifest["mkvFile"]
@@ -1629,9 +1640,9 @@ def _encode_recorded_clips_for_script(
             clip_meta["frames"] = manifest["frames"]
             clip_json_path.write_text(json.dumps(clip_meta, indent=2) + "\n", encoding="utf-8")
             notes.append(f"MKV OK {out_mkv.name} ({manifest['frameCount']} frames, sha256={str(manifest['mkvSha256'])[:12]})")
-        except (EvidenceBlockedError, ValueError) as exc:
+        else:
             ok = False
-            notes.append(f"MKV FAIL {stem}: {exc}")
+            notes.append(f"MKV FAIL {stem}: {last_exc}")
     return ok, notes
 
 

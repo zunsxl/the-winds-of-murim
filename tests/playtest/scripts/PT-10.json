@@ -43,11 +43,11 @@
     },
     {
       "op": "set_camera_pose",
-      "x": -3600.0,
-      "y": -5200.0,
-      "z": 680.0,
-      "yaw": 38.0,
-      "pitch": -6.0
+      "x": -1350.0,
+      "y": 2600.0,
+      "z": 620.0,
+      "yaw": 96.0,
+      "pitch": 2.0
     },
     {
       "op": "force_clock",
@@ -87,7 +87,7 @@
     },
     {
       "op": "wait_frames",
-      "frames": 20
+      "frames": 24
     },
     {
       "op": "capture_screenshot",
@@ -109,7 +109,7 @@
     },
     {
       "op": "wait_frames",
-      "frames": 20
+      "frames": 24
     },
     {
       "op": "capture_screenshot",

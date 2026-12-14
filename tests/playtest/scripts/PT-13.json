@@ -79,11 +79,11 @@
     },
     {
       "op": "set_camera_pose",
-      "x": -17000.0,
-      "y": -15000.0,
-      "z": 540.0,
-      "yaw": 80.0,
-      "pitch": -11.0
+      "x": 7080.0,
+      "y": -11480.0,
+      "z": 920.0,
+      "yaw": 68.0,
+      "pitch": -6.0
     },
     {
       "op": "force_clock",
@@ -413,6 +413,84 @@
     {
       "op": "capture_screenshot",
       "output": "_PT-13-st-cam-disabled.png"
+    },
+    {
+      "op": "ui_close_settings"
+    },
+    {
+      "op": "close_pause_menu"
+    },
+    {
+      "op": "ui_open_pass_time"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 8
+    },
+    {
+      "op": "ui_set_control_preview_state",
+      "controlType": "all",
+      "state": "Idle"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 6
+    },
+    {
+      "op": "capture_screenshot",
+      "output": "_PT-13-st-pass-idle.png"
+    },
+    {
+      "op": "ui_set_control_preview_state",
+      "controlType": "all",
+      "state": "Hover"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 6
+    },
+    {
+      "op": "capture_screenshot",
+      "output": "_PT-13-st-pass-hover.png"
+    },
+    {
+      "op": "ui_set_control_preview_state",
+      "controlType": "all",
+      "state": "Pressed"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 6
+    },
+    {
+      "op": "capture_screenshot",
+      "output": "_PT-13-st-pass-pressed.png"
+    },
+    {
+      "op": "ui_set_control_preview_state",
+      "controlType": "all",
+      "state": "Selected"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 6
+    },
+    {
+      "op": "capture_screenshot",
+      "output": "_PT-13-st-pass-selected.png"
+    },
+    {
+      "op": "ui_set_control_preview_state",
+      "controlType": "all",
+      "state": "Disabled"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 6
+    },
+    {
+      "op": "capture_screenshot",
+      "output": "_PT-13-st-pass-disabled.png"
     },
     {
       "op": "quit_app"
