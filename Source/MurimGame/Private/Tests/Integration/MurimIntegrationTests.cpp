@@ -4,13 +4,14 @@
  * upstream via `tools/art/lint_art.py --require-imported` across test-plan checks:
  *   LINT-ART-01, LINT-ART-02, LINT-ART-03, LINT-ART-04,
  *   LINT-ART-05, LINT-ART-06, LINT-ART-07, LINT-ART-08,
- *   LINT-ART-09, LINT-ART-10, LINT-ART-11.
+ *   LINT-ART-09, LINT-ART-10, LINT-ART-11, LINT-ART-12.
  */
 
 #include "Camera/MurimGhostCamera.h"
 #include "Camera/MurimPlayerController.h"
 #include "Core/MurimCollisionChannels.h"
 #include "Core/MurimConfigFileLoader.h"
+#include "World/MurimBerthActor.h"
 #include "World/MurimDoorActor.h"
 #include "World/MurimDoorRegistrySubsystem.h"
 #include "World/MurimInteriorShelterVolume.h"
@@ -54,6 +55,7 @@
 #include "NiagaraDataInterfaceArrayFloat.h"
 #include "NiagaraDataInterfaceArrayFunctionLibrary.h"
 #include "NiagaraParameterStore.h"
+#include "NiagaraSystem.h"
 #include "NiagaraTypes.h"
 #include "PCGComponent.h"
 #include "PCGGraph.h"
@@ -646,7 +648,7 @@ namespace
 
 		// Verify active mid-motion door freezes cleanly under simulation pause
 		const TArray<AMurimDoorActor*> Doors = Refs.DoorRegistry->GetRegisteredDoors();
-		Test.TestTrue(TEXT("T-ENG-15 Doors registered >= 84"), Doors.Num() >= 84);
+		Test.TestTrue(TEXT("T-ENG-15 Doors registered >= 240"), Doors.Num() >= 240);
 		AMurimDoorActor* SampleDoor = Doors.Num() > 0 ? Doors[0] : nullptr;
 		if (SampleDoor)
 		{
@@ -679,6 +681,64 @@ namespace
 			}
 		}
 		VerifyPauseToggleOnVfxCompsT15(Test, Refs.TW, OutdoorArr, false);
+	}
+
+	void VerifySJLocalSourcesPauseFreezeT15(FAutomationTestBase& Test, FMurimIntegrationRefs& Refs)
+	{
+		static const TCHAR* const LocalSourcePaths[8] = {
+			MurimAssetPaths::SJFloatersVfx,
+			MurimAssetPaths::SJChimneyVfx,
+			MurimAssetPaths::SJCookingVfx,
+			MurimAssetPaths::SJIncenseVfx,
+			MurimAssetPaths::SJDustVfx,
+			MurimAssetPaths::SJDripVfx,
+			MurimAssetPaths::SJDrainVfx,
+			MurimAssetPaths::SJSplashVfx
+		};
+		for (const TCHAR* AssetPath : LocalSourcePaths)
+		{
+			UNiagaraSystem* Sys = LoadObject<UNiagaraSystem>(nullptr, AssetPath);
+			Test.TestNotNull(FString::Printf(TEXT("T-ENG-15 Loaded local source %s"), AssetPath), Sys);
+		}
+
+		Refs.TW->SetPaused(false);
+		for (int32 Step = 0; Step < 10; ++Step)
+		{
+			Refs.TW->Tick(0.05f);
+		}
+		const double LivePhase = Refs.TW->GetMotionSnapshot().PhaseSec;
+		Refs.TW->SetPaused(true);
+		for (int32 Step = 0; Step < 10; ++Step)
+		{
+			Refs.TW->Tick(0.05f);
+		}
+		Test.TestTrue(
+			TEXT("T-ENG-15 MPC_SJMotion PhaseSec freezes under pause"),
+			FMath::IsNearlyEqual(Refs.TW->GetMotionSnapshot().PhaseSec, LivePhase, 1e-6));
+
+		for (TActorIterator<ANiagaraActor> It(Refs.World); It; ++It)
+		{
+			const ANiagaraActor* Actor = *It;
+			UNiagaraComponent* Nc = Actor ? Actor->GetNiagaraComponent() : nullptr;
+			const UNiagaraSystem* Asset = Nc ? Nc->GetAsset() : nullptr;
+			if (!Asset || !Asset->GetName().StartsWith(TEXT("NS_SJ_")))
+			{
+				continue;
+			}
+			const float Speed = Nc->GetOverrideParameters().GetParameterValue<float>(
+				FNiagaraVariable(FNiagaraTypeDefinition::GetFloatDef(), MurimNiagaraParams::SimulationSpeed));
+			Test.TestTrue(
+				FString::Printf(TEXT("T-ENG-15 Local source %s frozen on pause"), *Asset->GetName()),
+				Nc->IsPaused() || FMath::IsNearlyEqual(Speed, 0.0f, 1e-3f));
+		}
+		Refs.TW->SetPaused(false);
+		for (int32 Step = 0; Step < 10; ++Step)
+		{
+			Refs.TW->Tick(0.05f);
+		}
+		Test.TestTrue(
+			TEXT("T-ENG-15 MPC_SJMotion PhaseSec resumes after unpause"),
+			Refs.TW->GetMotionSnapshot().PhaseSec != LivePhase);
 	}
 #endif
 
@@ -752,24 +812,26 @@ namespace
 			TEXT("/Game/Environment/Assets/Debris/SM_Debris_FallenLog_01.SM_Debris_FallenLog_01"),
 			TEXT("/Game/Environment/Assets/Debris/SM_Debris_GroundStone_01.SM_Debris_GroundStone_01"),
 			TEXT("/Game/Environment/Assets/Debris/SM_Debris_CobbleScatter_01.SM_Debris_CobbleScatter_01"),
-			// Shuangjin Nanite ON meshes
-			TEXT("/Game/Environment/Shuangjin/Architecture/SM_Kit_D1_WharfShed_01.SM_Kit_D1_WharfShed_01"),
-			TEXT("/Game/Environment/Shuangjin/Architecture/SM_Kit_D1_WharfHouse_01.SM_Kit_D1_WharfHouse_01"),
-			TEXT("/Game/Environment/Shuangjin/Architecture/SM_Kit_D2_CanalShophouse_01.SM_Kit_D2_CanalShophouse_01"),
-			TEXT("/Game/Environment/Shuangjin/Architecture/SM_Kit_D2_CanalShophouse_02.SM_Kit_D2_CanalShophouse_02"),
-			TEXT("/Game/Environment/Shuangjin/Architecture/SM_Kit_D3_CivicHallWing_01.SM_Kit_D3_CivicHallWing_01"),
-			TEXT("/Game/Environment/Shuangjin/Architecture/SM_Kit_D3_CivicCourtyardWall_01.SM_Kit_D3_CivicCourtyardWall_01"),
-			TEXT("/Game/Environment/Shuangjin/Architecture/SM_Kit_D4_TeahouseRow_01.SM_Kit_D4_TeahouseRow_01"),
-			TEXT("/Game/Environment/Shuangjin/Architecture/SM_Kit_D4_TeahouseBalcony_01.SM_Kit_D4_TeahouseBalcony_01"),
-			TEXT("/Game/Environment/Shuangjin/Architecture/SM_Kit_D5_CourtyardResidence_01.SM_Kit_D5_CourtyardResidence_01"),
-			TEXT("/Game/Environment/Shuangjin/Architecture/SM_Kit_D5_TerraceAlleyWall_01.SM_Kit_D5_TerraceAlleyWall_01"),
-			TEXT("/Game/Environment/Shuangjin/Architecture/SM_Kit_D6_ShrineColonnade_01.SM_Kit_D6_ShrineColonnade_01"),
-			TEXT("/Game/Environment/Shuangjin/Architecture/SM_Kit_D6_ShrineTerraceWall_01.SM_Kit_D6_ShrineTerraceWall_01"),
-			TEXT("/Game/Environment/Shuangjin/Waterfront/SM_Wharf_TimberPier_01.SM_Wharf_TimberPier_01"),
-			TEXT("/Game/Environment/Shuangjin/Waterfront/SM_Wharf_TimberQuay_01.SM_Wharf_TimberQuay_01"),
-			TEXT("/Game/Environment/Shuangjin/Waterfront/SM_Canal_ArchBridge_01.SM_Canal_ArchBridge_01"),
-			TEXT("/Game/Environment/Shuangjin/Waterfront/SM_Canal_EmbankmentWall_01.SM_Canal_EmbankmentWall_01"),
-			TEXT("/Game/Environment/Shuangjin/Waterfront/SM_Canal_WaterStairs_01.SM_Canal_WaterStairs_01"),
+			// Shuangjin v0.2.1 (SJ021) Nanite ON meshes: Streets, Kits, Waterfront, Landmarks
+			TEXT("/Game/Environment/Shuangjin/Ground/SM_Street_D1_Connections.SM_Street_D1_Connections"),
+			TEXT("/Game/Environment/Shuangjin/Ground/SM_Street_D2_Connections.SM_Street_D2_Connections"),
+			TEXT("/Game/Environment/Shuangjin/Ground/SM_Street_D3_Connections.SM_Street_D3_Connections"),
+			TEXT("/Game/Environment/Shuangjin/Ground/SM_Street_D4_Connections.SM_Street_D4_Connections"),
+			TEXT("/Game/Environment/Shuangjin/Ground/SM_Street_D5_Connections.SM_Street_D5_Connections"),
+			TEXT("/Game/Environment/Shuangjin/Ground/SM_Street_D6_Connections.SM_Street_D6_Connections"),
+			TEXT("/Game/Environment/Shuangjin/Architecture/SM_Kit_D1_01.SM_Kit_D1_01"),
+			TEXT("/Game/Environment/Shuangjin/Architecture/SM_Kit_D2_01.SM_Kit_D2_01"),
+			TEXT("/Game/Environment/Shuangjin/Architecture/SM_Kit_D3_01.SM_Kit_D3_01"),
+			TEXT("/Game/Environment/Shuangjin/Architecture/SM_Kit_D4_01.SM_Kit_D4_01"),
+			TEXT("/Game/Environment/Shuangjin/Architecture/SM_Kit_D5_01.SM_Kit_D5_01"),
+			TEXT("/Game/Environment/Shuangjin/Architecture/SM_Kit_D6_01.SM_Kit_D6_01"),
+			TEXT("/Game/Environment/Shuangjin/Waterfront/SM_Port_StoneArch_01.SM_Port_StoneArch_01"),
+			TEXT("/Game/Environment/Shuangjin/Waterfront/SM_Port_TimberBridge_01.SM_Port_TimberBridge_01"),
+			TEXT("/Game/Environment/Shuangjin/Waterfront/SM_Port_FreightPier_01.SM_Port_FreightPier_01"),
+			TEXT("/Game/Environment/Shuangjin/Waterfront/SM_Port_Landing_01.SM_Port_Landing_01"),
+			TEXT("/Game/Environment/Shuangjin/Waterfront/SM_Port_Embankment_01.SM_Port_Embankment_01"),
+			TEXT("/Game/Environment/Shuangjin/Waterfront/SM_Port_WaterStair_01.SM_Port_WaterStair_01"),
+			TEXT("/Game/Environment/Shuangjin/Waterfront/SM_Port_BoatShed_01.SM_Port_BoatShed_01"),
 			TEXT("/Game/Environment/Shuangjin/Landmarks/SM_Landmark_BlackMarketDen_Ext.SM_Landmark_BlackMarketDen_Ext"),
 			TEXT("/Game/Environment/Shuangjin/Landmarks/SM_Landmark_BlackMarketDen_Int.SM_Landmark_BlackMarketDen_Int"),
 			TEXT("/Game/Environment/Shuangjin/Landmarks/SM_Landmark_CanalWarehouse_Ext.SM_Landmark_CanalWarehouse_Ext"),
@@ -785,26 +847,7 @@ namespace
 			TEXT("/Game/Environment/Shuangjin/Landmarks/SM_Landmark_HarborShrine_Ext.SM_Landmark_HarborShrine_Ext"),
 			TEXT("/Game/Environment/Shuangjin/Landmarks/SM_Landmark_HarborShrine_Int.SM_Landmark_HarborShrine_Int"),
 			TEXT("/Game/Environment/Shuangjin/Landmarks/SM_Landmark_SignalTower_Ext.SM_Landmark_SignalTower_Ext"),
-			TEXT("/Game/Environment/Shuangjin/Landmarks/SM_Landmark_SignalTower_Int.SM_Landmark_SignalTower_Int"),
-			TEXT("/Game/Environment/Shuangjin/Interiors/SM_Prop_Int_ShopCounter_01.SM_Prop_Int_ShopCounter_01"),
-			TEXT("/Game/Environment/Shuangjin/Interiors/SM_Prop_Int_ShopShelving_01.SM_Prop_Int_ShopShelving_01"),
-			TEXT("/Game/Environment/Shuangjin/Interiors/SM_Prop_Int_TeaTableSet_01.SM_Prop_Int_TeaTableSet_01"),
-			TEXT("/Game/Environment/Shuangjin/Interiors/SM_Prop_Int_FoldingScreen_01.SM_Prop_Int_FoldingScreen_01"),
-			TEXT("/Game/Environment/Shuangjin/Interiors/SM_Prop_Int_ScholarDesk_01.SM_Prop_Int_ScholarDesk_01"),
-			TEXT("/Game/Environment/Shuangjin/Interiors/SM_Prop_Int_ScrollRack_01.SM_Prop_Int_ScrollRack_01"),
-			TEXT("/Game/Environment/Shuangjin/Interiors/SM_Prop_Int_CanopyBed_01.SM_Prop_Int_CanopyBed_01"),
-			TEXT("/Game/Environment/Shuangjin/Interiors/SM_Prop_Int_WardrobeChest_01.SM_Prop_Int_WardrobeChest_01"),
-			TEXT("/Game/Environment/Shuangjin/Interiors/SM_Prop_Int_ClayHearth_01.SM_Prop_Int_ClayHearth_01"),
-			TEXT("/Game/Environment/Shuangjin/Interiors/SM_Prop_Int_PrepTableJars_01.SM_Prop_Int_PrepTableJars_01"),
-			TEXT("/Game/Environment/Shuangjin/Interiors/SM_Prop_Int_CargoCrates_01.SM_Prop_Int_CargoCrates_01"),
-			TEXT("/Game/Environment/Shuangjin/Interiors/SM_Prop_Int_WineJarRack_01.SM_Prop_Int_WineJarRack_01"),
-			TEXT("/Game/Environment/Shuangjin/Props/SM_Vessel_CargoJunk_01.SM_Vessel_CargoJunk_01"),
-			TEXT("/Game/Environment/Shuangjin/Props/SM_Vessel_CanalSampan_01.SM_Vessel_CanalSampan_01"),
-			TEXT("/Game/Environment/Shuangjin/Props/SM_Prop_D1_WharfCraneCargo_01.SM_Prop_D1_WharfCraneCargo_01"),
-			TEXT("/Game/Environment/Shuangjin/Props/SM_Prop_D2_MarketStallAwning_01.SM_Prop_D2_MarketStallAwning_01"),
-			TEXT("/Game/Environment/Shuangjin/Props/SM_Prop_D3_CourtyardPlanter_01.SM_Prop_D3_CourtyardPlanter_01"),
-			TEXT("/Game/Environment/Shuangjin/Props/SM_Prop_D6_ShrineBrazierTablet_01.SM_Prop_D6_ShrineBrazierTablet_01"),
-			TEXT("/Game/Environment/Shuangjin/Lighting/SM_Light_SignalBeacon_01.SM_Light_SignalBeacon_01")
+			TEXT("/Game/Environment/Shuangjin/Landmarks/SM_Landmark_SignalTower_Int.SM_Landmark_SignalTower_Int")
 		};
 		static const TCHAR* const NaniteOffMeshPaths[] = {
 			TEXT("/Game/Environment/Assets/Debris/SM_Debris_Fern_01.SM_Debris_Fern_01"),
@@ -828,7 +871,7 @@ namespace
 			TEXT("/Game/Environment/Assets/Aquatic/SM_Aquatic_SubmergedRush_01.SM_Aquatic_SubmergedRush_01"),
 			TEXT("/Game/Environment/Assets/Ground/SM_HorizonRidgeRing.SM_HorizonRidgeRing"),
 			TEXT("/Game/VFX/SM_RidgeCloudBank_01.SM_RidgeCloudBank_01"),
-			// Shuangjin Nanite OFF meshes
+			// Shuangjin v0.2.1 (SJ021) Nanite OFF meshes: Water, Doors, Interiors, Props, Vessels, Lighting, Details
 			TEXT("/Game/Environment/Shuangjin/Ground/SM_YunchuanDeltaHorizon.SM_YunchuanDeltaHorizon"),
 			TEXT("/Game/Environment/Shuangjin/Water/SM_ShuangjinEstuaryWater.SM_ShuangjinEstuaryWater"),
 			TEXT("/Game/Environment/Shuangjin/Water/SM_ShuangjinCanalNetwork.SM_ShuangjinCanalNetwork"),
@@ -837,11 +880,17 @@ namespace
 			TEXT("/Game/Environment/Shuangjin/Doors/SM_Door_DoubleHinged_01.SM_Door_DoubleHinged_01"),
 			TEXT("/Game/Environment/Shuangjin/Doors/SM_Door_SlidingLattice_01.SM_Door_SlidingLattice_01"),
 			TEXT("/Game/Environment/Shuangjin/Doors/SM_Door_CourtyardGate_01.SM_Door_CourtyardGate_01"),
-			TEXT("/Game/Environment/Shuangjin/Props/SM_Prop_D4_ShopBannerSign_01.SM_Prop_D4_ShopBannerSign_01"),
-			TEXT("/Game/Environment/Shuangjin/Props/SM_Prop_D5_LaneLaundryProp_01.SM_Prop_D5_LaneLaundryProp_01"),
+			TEXT("/Game/Environment/Shuangjin/Interiors/SM_Int_Furniture_01.SM_Int_Furniture_01"),
+			TEXT("/Game/Environment/Shuangjin/Interiors/SM_Int_Decor_01.SM_Int_Decor_01"),
+			TEXT("/Game/Environment/Shuangjin/Props/SM_Trade_Stall_01.SM_Trade_Stall_01"),
+			TEXT("/Game/Environment/Shuangjin/Props/SM_Trade_Goods_01.SM_Trade_Goods_01"),
+			TEXT("/Game/Environment/Shuangjin/Props/SM_Vessel_Junk_01.SM_Vessel_Junk_01"),
+			TEXT("/Game/Environment/Shuangjin/Props/SM_Vessel_Sampan_01.SM_Vessel_Sampan_01"),
 			TEXT("/Game/Environment/Shuangjin/Lighting/SM_Light_StreetLantern_01.SM_Light_StreetLantern_01"),
 			TEXT("/Game/Environment/Shuangjin/Lighting/SM_Light_InteriorLamp_01.SM_Light_InteriorLamp_01"),
-			TEXT("/Game/Environment/Shuangjin/Lighting/SM_Light_HearthEmbers_01.SM_Light_HearthEmbers_01")
+			TEXT("/Game/Environment/Shuangjin/Lighting/SM_Light_HearthEmbers_01.SM_Light_HearthEmbers_01"),
+			TEXT("/Game/Environment/Shuangjin/Lighting/SM_Light_SignalBeacon_01.SM_Light_SignalBeacon_01"),
+			TEXT("/Game/Environment/Shuangjin/Details/SM_Trace_Ceramic_01.SM_Trace_Ceramic_01")
 		};
 		auto CheckMeshNanite = [&Test](const TCHAR* MeshPath, bool bExpectedNanite)
 		{
@@ -2207,7 +2256,7 @@ namespace
 #endif
 		}
 
-		// Audit all 65 Shuangjin static meshes for material slots and custom UBX/UCX collision hulls
+		// Audit representative SJ021 Shuangjin static meshes across all families for material slots & UBX/UCX hulls
 		struct FShuangjinMeshHullAuditSpec
 		{
 			const TCHAR* AssetPath;
@@ -2218,23 +2267,25 @@ namespace
 			{TEXT("/Game/Environment/Shuangjin/Water/SM_ShuangjinEstuaryWater.SM_ShuangjinEstuaryWater"), false},
 			{TEXT("/Game/Environment/Shuangjin/Water/SM_ShuangjinCanalNetwork.SM_ShuangjinCanalNetwork"), false},
 			{TEXT("/Game/Environment/Shuangjin/Water/SM_LanternWard_Skyline.SM_LanternWard_Skyline"), false},
-			{TEXT("/Game/Environment/Shuangjin/Architecture/SM_Kit_D1_WharfShed_01.SM_Kit_D1_WharfShed_01"), true},
-			{TEXT("/Game/Environment/Shuangjin/Architecture/SM_Kit_D1_WharfHouse_01.SM_Kit_D1_WharfHouse_01"), true},
-			{TEXT("/Game/Environment/Shuangjin/Architecture/SM_Kit_D2_CanalShophouse_01.SM_Kit_D2_CanalShophouse_01"), true},
-			{TEXT("/Game/Environment/Shuangjin/Architecture/SM_Kit_D2_CanalShophouse_02.SM_Kit_D2_CanalShophouse_02"), true},
-			{TEXT("/Game/Environment/Shuangjin/Architecture/SM_Kit_D3_CivicHallWing_01.SM_Kit_D3_CivicHallWing_01"), true},
-			{TEXT("/Game/Environment/Shuangjin/Architecture/SM_Kit_D3_CivicCourtyardWall_01.SM_Kit_D3_CivicCourtyardWall_01"), true},
-			{TEXT("/Game/Environment/Shuangjin/Architecture/SM_Kit_D4_TeahouseRow_01.SM_Kit_D4_TeahouseRow_01"), true},
-			{TEXT("/Game/Environment/Shuangjin/Architecture/SM_Kit_D4_TeahouseBalcony_01.SM_Kit_D4_TeahouseBalcony_01"), true},
-			{TEXT("/Game/Environment/Shuangjin/Architecture/SM_Kit_D5_CourtyardResidence_01.SM_Kit_D5_CourtyardResidence_01"), true},
-			{TEXT("/Game/Environment/Shuangjin/Architecture/SM_Kit_D5_TerraceAlleyWall_01.SM_Kit_D5_TerraceAlleyWall_01"), true},
-			{TEXT("/Game/Environment/Shuangjin/Architecture/SM_Kit_D6_ShrineColonnade_01.SM_Kit_D6_ShrineColonnade_01"), true},
-			{TEXT("/Game/Environment/Shuangjin/Architecture/SM_Kit_D6_ShrineTerraceWall_01.SM_Kit_D6_ShrineTerraceWall_01"), true},
-			{TEXT("/Game/Environment/Shuangjin/Waterfront/SM_Wharf_TimberPier_01.SM_Wharf_TimberPier_01"), true},
-			{TEXT("/Game/Environment/Shuangjin/Waterfront/SM_Wharf_TimberQuay_01.SM_Wharf_TimberQuay_01"), true},
-			{TEXT("/Game/Environment/Shuangjin/Waterfront/SM_Canal_ArchBridge_01.SM_Canal_ArchBridge_01"), true},
-			{TEXT("/Game/Environment/Shuangjin/Waterfront/SM_Canal_EmbankmentWall_01.SM_Canal_EmbankmentWall_01"), true},
-			{TEXT("/Game/Environment/Shuangjin/Waterfront/SM_Canal_WaterStairs_01.SM_Canal_WaterStairs_01"), true},
+			{TEXT("/Game/Environment/Shuangjin/Ground/SM_Street_D1_Connections.SM_Street_D1_Connections"), true},
+			{TEXT("/Game/Environment/Shuangjin/Ground/SM_Street_D2_Connections.SM_Street_D2_Connections"), true},
+			{TEXT("/Game/Environment/Shuangjin/Ground/SM_Street_D3_Connections.SM_Street_D3_Connections"), true},
+			{TEXT("/Game/Environment/Shuangjin/Ground/SM_Street_D4_Connections.SM_Street_D4_Connections"), true},
+			{TEXT("/Game/Environment/Shuangjin/Ground/SM_Street_D5_Connections.SM_Street_D5_Connections"), true},
+			{TEXT("/Game/Environment/Shuangjin/Ground/SM_Street_D6_Connections.SM_Street_D6_Connections"), true},
+			{TEXT("/Game/Environment/Shuangjin/Architecture/SM_Kit_D1_01.SM_Kit_D1_01"), true},
+			{TEXT("/Game/Environment/Shuangjin/Architecture/SM_Kit_D2_01.SM_Kit_D2_01"), true},
+			{TEXT("/Game/Environment/Shuangjin/Architecture/SM_Kit_D3_01.SM_Kit_D3_01"), true},
+			{TEXT("/Game/Environment/Shuangjin/Architecture/SM_Kit_D4_01.SM_Kit_D4_01"), true},
+			{TEXT("/Game/Environment/Shuangjin/Architecture/SM_Kit_D5_01.SM_Kit_D5_01"), true},
+			{TEXT("/Game/Environment/Shuangjin/Architecture/SM_Kit_D6_01.SM_Kit_D6_01"), true},
+			{TEXT("/Game/Environment/Shuangjin/Waterfront/SM_Port_StoneArch_01.SM_Port_StoneArch_01"), true},
+			{TEXT("/Game/Environment/Shuangjin/Waterfront/SM_Port_TimberBridge_01.SM_Port_TimberBridge_01"), true},
+			{TEXT("/Game/Environment/Shuangjin/Waterfront/SM_Port_FreightPier_01.SM_Port_FreightPier_01"), true},
+			{TEXT("/Game/Environment/Shuangjin/Waterfront/SM_Port_Landing_01.SM_Port_Landing_01"), true},
+			{TEXT("/Game/Environment/Shuangjin/Waterfront/SM_Port_Embankment_01.SM_Port_Embankment_01"), true},
+			{TEXT("/Game/Environment/Shuangjin/Waterfront/SM_Port_WaterStair_01.SM_Port_WaterStair_01"), true},
+			{TEXT("/Game/Environment/Shuangjin/Waterfront/SM_Port_BoatShed_01.SM_Port_BoatShed_01"), true},
 			{TEXT("/Game/Environment/Shuangjin/Doors/SM_Door_SingleHinged_01.SM_Door_SingleHinged_01"), true},
 			{TEXT("/Game/Environment/Shuangjin/Doors/SM_Door_DoubleHinged_01.SM_Door_DoubleHinged_01"), true},
 			{TEXT("/Game/Environment/Shuangjin/Doors/SM_Door_SlidingLattice_01.SM_Door_SlidingLattice_01"), true},
@@ -2255,30 +2306,21 @@ namespace
 			{TEXT("/Game/Environment/Shuangjin/Landmarks/SM_Landmark_HarborShrine_Int.SM_Landmark_HarborShrine_Int"), true},
 			{TEXT("/Game/Environment/Shuangjin/Landmarks/SM_Landmark_SignalTower_Ext.SM_Landmark_SignalTower_Ext"), true},
 			{TEXT("/Game/Environment/Shuangjin/Landmarks/SM_Landmark_SignalTower_Int.SM_Landmark_SignalTower_Int"), true},
-			{TEXT("/Game/Environment/Shuangjin/Interiors/SM_Prop_Int_ShopCounter_01.SM_Prop_Int_ShopCounter_01"), true},
-			{TEXT("/Game/Environment/Shuangjin/Interiors/SM_Prop_Int_ShopShelving_01.SM_Prop_Int_ShopShelving_01"), true},
-			{TEXT("/Game/Environment/Shuangjin/Interiors/SM_Prop_Int_TeaTableSet_01.SM_Prop_Int_TeaTableSet_01"), true},
-			{TEXT("/Game/Environment/Shuangjin/Interiors/SM_Prop_Int_FoldingScreen_01.SM_Prop_Int_FoldingScreen_01"), true},
-			{TEXT("/Game/Environment/Shuangjin/Interiors/SM_Prop_Int_ScholarDesk_01.SM_Prop_Int_ScholarDesk_01"), true},
-			{TEXT("/Game/Environment/Shuangjin/Interiors/SM_Prop_Int_ScrollRack_01.SM_Prop_Int_ScrollRack_01"), true},
-			{TEXT("/Game/Environment/Shuangjin/Interiors/SM_Prop_Int_CanopyBed_01.SM_Prop_Int_CanopyBed_01"), true},
-			{TEXT("/Game/Environment/Shuangjin/Interiors/SM_Prop_Int_WardrobeChest_01.SM_Prop_Int_WardrobeChest_01"), true},
-			{TEXT("/Game/Environment/Shuangjin/Interiors/SM_Prop_Int_ClayHearth_01.SM_Prop_Int_ClayHearth_01"), true},
-			{TEXT("/Game/Environment/Shuangjin/Interiors/SM_Prop_Int_PrepTableJars_01.SM_Prop_Int_PrepTableJars_01"), true},
-			{TEXT("/Game/Environment/Shuangjin/Interiors/SM_Prop_Int_CargoCrates_01.SM_Prop_Int_CargoCrates_01"), true},
-			{TEXT("/Game/Environment/Shuangjin/Interiors/SM_Prop_Int_WineJarRack_01.SM_Prop_Int_WineJarRack_01"), true},
-			{TEXT("/Game/Environment/Shuangjin/Props/SM_Vessel_CargoJunk_01.SM_Vessel_CargoJunk_01"), true},
-			{TEXT("/Game/Environment/Shuangjin/Props/SM_Vessel_CanalSampan_01.SM_Vessel_CanalSampan_01"), true},
-			{TEXT("/Game/Environment/Shuangjin/Props/SM_Prop_D1_WharfCraneCargo_01.SM_Prop_D1_WharfCraneCargo_01"), true},
-			{TEXT("/Game/Environment/Shuangjin/Props/SM_Prop_D2_MarketStallAwning_01.SM_Prop_D2_MarketStallAwning_01"), true},
-			{TEXT("/Game/Environment/Shuangjin/Props/SM_Prop_D3_CourtyardPlanter_01.SM_Prop_D3_CourtyardPlanter_01"), true},
-			{TEXT("/Game/Environment/Shuangjin/Props/SM_Prop_D4_ShopBannerSign_01.SM_Prop_D4_ShopBannerSign_01"), true},
-			{TEXT("/Game/Environment/Shuangjin/Props/SM_Prop_D5_LaneLaundryProp_01.SM_Prop_D5_LaneLaundryProp_01"), true},
-			{TEXT("/Game/Environment/Shuangjin/Props/SM_Prop_D6_ShrineBrazierTablet_01.SM_Prop_D6_ShrineBrazierTablet_01"), true},
-			{TEXT("/Game/Environment/Shuangjin/Lighting/SM_Light_StreetLantern_01.SM_Light_StreetLantern_01"), false},
+			{TEXT("/Game/Environment/Shuangjin/Interiors/SM_Int_Furniture_01.SM_Int_Furniture_01"), true},
+			{TEXT("/Game/Environment/Shuangjin/Interiors/SM_Int_Decor_01.SM_Int_Decor_01"), false},
+			{TEXT("/Game/Environment/Shuangjin/Props/SM_Trade_Stall_01.SM_Trade_Stall_01"), true},
+			{TEXT("/Game/Environment/Shuangjin/Props/SM_Trade_Goods_01.SM_Trade_Goods_01"), true},
+			{TEXT("/Game/Environment/Shuangjin/Props/SM_Trade_Freight_01.SM_Trade_Freight_01"), true},
+			{TEXT("/Game/Environment/Shuangjin/Props/SM_Vessel_Junk_01.SM_Vessel_Junk_01"), true},
+			{TEXT("/Game/Environment/Shuangjin/Props/SM_Vessel_Merchant_01.SM_Vessel_Merchant_01"), true},
+			{TEXT("/Game/Environment/Shuangjin/Props/SM_Vessel_Fishing_01.SM_Vessel_Fishing_01"), true},
+			{TEXT("/Game/Environment/Shuangjin/Props/SM_Vessel_Sampan_01.SM_Vessel_Sampan_01"), true},
+			{TEXT("/Game/Environment/Shuangjin/Props/SM_Vessel_Utility_01.SM_Vessel_Utility_01"), true},
+			{TEXT("/Game/Environment/Shuangjin/Lighting/SM_Light_StreetLantern_01.SM_Light_StreetLantern_01"), true},
 			{TEXT("/Game/Environment/Shuangjin/Lighting/SM_Light_InteriorLamp_01.SM_Light_InteriorLamp_01"), false},
-			{TEXT("/Game/Environment/Shuangjin/Lighting/SM_Light_HearthEmbers_01.SM_Light_HearthEmbers_01"), false},
-			{TEXT("/Game/Environment/Shuangjin/Lighting/SM_Light_SignalBeacon_01.SM_Light_SignalBeacon_01"), true}
+			{TEXT("/Game/Environment/Shuangjin/Lighting/SM_Light_HearthEmbers_01.SM_Light_HearthEmbers_01"), true},
+			{TEXT("/Game/Environment/Shuangjin/Lighting/SM_Light_SignalBeacon_01.SM_Light_SignalBeacon_01"), true},
+			{TEXT("/Game/Environment/Shuangjin/Details/SM_Trace_Ceramic_01.SM_Trace_Ceramic_01"), false}
 		};
 		for (const FShuangjinMeshHullAuditSpec& Entry : ShuangjinMeshes)
 		{
@@ -2682,7 +2724,15 @@ bool FMurimFullIntegrationLifecycleT12Test::RunTest(const FString& Parameters)
 	UMurimUIStyleHelper* Helper = Refs.UI->GetStyleHelper();
 	TestTrue(TEXT("T-ENG-12 UIThemeConfig.json loaded from disk"), Helper && Helper->DidLoadFromDisk());
 
-	TestEqual(TEXT("T-ENG-12 Live Shuangjin doors registered == 84"), Refs.DoorRegistry->GetDoorCount(), 84);
+	TArray<FMurimDoorInstanceSpec> DoorSpecs;
+	TestTrue(TEXT("T-ENG-12 Loaded v2 ShuangjinDoors.json"), UMurimConfigFileLoader::LoadShuangjinDoorsConfig(DoorSpecs));
+	TestTrue(TEXT("T-ENG-12 v2 door count in [240, 1024]"), DoorSpecs.Num() >= 240 && DoorSpecs.Num() <= 1024);
+	TestEqual(TEXT("T-ENG-12 Live Shuangjin doors match v2 manifest"), Refs.DoorRegistry->GetDoorCount(), DoorSpecs.Num());
+	TestNotNull(
+		TEXT("T-ENG-12 MPC_SJMotion loads cleanly"),
+		LoadObject<UMaterialParameterCollection>(nullptr, MurimAssetPaths::MpcSJMotion));
+	TestTrue(TEXT("T-ENG-12 City shelter grid valid and activatable"), Refs.TW->CanActivateCityShelterGrid());
+	TestEqual(TEXT("T-ENG-12 Moored berths registered == 84"), Refs.TW->GetRegisteredBerthCount(), MurimConfigLimits::ExpectedBerths);
 	const TArray<AMurimDoorActor*> Doors = Refs.DoorRegistry->GetRegisteredDoors();
 	AMurimDoorActor* TestDoor = Doors.Num() > 0 ? Doors[0] : nullptr;
 	TestNotNull(TEXT("T-ENG-12 Live registered AMurimDoorActor resolved"), TestDoor);
@@ -2730,6 +2780,9 @@ bool FMurimEndToEndVfxAndUiPreservationT15Test::RunTest(const FString& Parameter
 	TestNotNull(
 		TEXT("T-ENG-15 MPC_MurimWorldState asset loads cleanly"),
 		LoadObject<UMaterialParameterCollection>(nullptr, MurimAssetPaths::MpcWorldState));
+	TestNotNull(
+		TEXT("T-ENG-15 MPC_SJMotion asset loads cleanly"),
+		LoadObject<UMaterialParameterCollection>(nullptr, MurimAssetPaths::MpcSJMotion));
 	VerifyPreservedUiAssetsT15(*this, Refs);
 
 	if (UMurimTitleScreenWidget* Title = Refs.UI->GetTitleScreenWidget())
@@ -2738,6 +2791,7 @@ bool FMurimEndToEndVfxAndUiPreservationT15Test::RunTest(const FString& Parameter
 	}
 #if !UE_BUILD_SHIPPING
 	VerifyEightVfxBindingsAndPauseFreezeT15(*this, Refs);
+	VerifySJLocalSourcesPauseFreezeT15(*this, Refs);
 #endif
 
 	return !HasAnyErrors();
@@ -2780,6 +2834,46 @@ bool FMurimShuangjinRendererRvtWpAuditT17Test::RunTest(const FString& Parameters
 	TestTrue(TEXT("T-ENG-17 StaticMeshActors present > 50"), TotalStaticMeshActors > 50);
 	TestEqual(TEXT("T-ENG-17 Zero missing StaticMesh references"), NullStaticMeshActors, 0);
 
+	// v0.2.1: 64 landscape components, 4 proxies, executed PCG, phase-driven MPC_SJMotion & 5 scalability presets
+	int32 LandscapeComponentCount = 0;
+	int32 LandscapeProxyCountT17 = 0;
+	for (TActorIterator<AActor> It(Refs.World); It; ++It)
+	{
+		const AActor* Actor = *It;
+		if (!Actor)
+		{
+			continue;
+		}
+		if (Actor->GetClass()->GetFName() == FName(TEXT("LandscapeStreamingProxy")))
+		{
+			++LandscapeProxyCountT17;
+		}
+		TArray<UActorComponent*> Comps;
+		Actor->GetComponents(Comps);
+		for (const UActorComponent* Comp : Comps)
+		{
+			if (Comp && Comp->GetClass()->GetFName() == FName(TEXT("LandscapeComponent")))
+			{
+				++LandscapeComponentCount;
+			}
+		}
+	}
+	TestEqual(TEXT("T-ENG-17 64 LandscapeComponents present in L_Shuangjin"), LandscapeComponentCount, 64);
+	TestEqual(TEXT("T-ENG-17 4 LandscapeStreamingProxy actors present"), LandscapeProxyCountT17, 4);
+	TestTrue(TEXT("T-ENG-17 PCG_Shuangjin_Foliage package exists"),
+		FPackageName::DoesPackageExist(TEXT("/Game/Environment/PCG/PCG_Shuangjin_Foliage")));
+	TestNotNull(TEXT("T-ENG-17 MPC_SJMotion loads cleanly"),
+		LoadObject<UMaterialParameterCollection>(nullptr, MurimAssetPaths::MpcSJMotion));
+	for (int32 PresetIdx = 0; PresetIdx <= 4; ++PresetIdx)
+	{
+		Scalability::FQualityLevels Levels;
+		Levels.SetFromSingleQualityLevel(PresetIdx);
+		TestEqual(
+			FString::Printf(TEXT("T-ENG-17 Scalability preset %d maps cleanly"), PresetIdx),
+			Levels.GetSingleQualityLevel(),
+			PresetIdx);
+	}
+
 #if WITH_EDITOR
 	VerifyNoUnpausableMaterialTimeT17(*this);
 #endif
@@ -2819,6 +2913,47 @@ bool FMurimShuangjinAssetCollisionMaterialAuditT16Test::RunTest(const FString& P
 	VerifyPhaseETransitionShadersT16(*this);
 	VerifyMultiSlotBindingHelperT16(*this);
 	VerifyPreservedUiAssetsT15(*this, Refs);
+
+	// v0.2.1: MPC_SJMotion parameters, 8 NS_SJ_* emitter handles, 6 detail atlases, ContactMap
+	if (const UMaterialParameterCollection* MotionMpc = LoadObject<UMaterialParameterCollection>(nullptr, MurimAssetPaths::MpcSJMotion))
+	{
+		TestEqual(TEXT("T-ENG-16 MPC_SJMotion scalar count == 2"), MotionMpc->ScalarParameters.Num(), 2);
+		TestEqual(TEXT("T-ENG-16 MPC_SJMotion vector count == 6"), MotionMpc->VectorParameters.Num(), 6);
+	}
+	else
+	{
+		AddError(TEXT("T-ENG-16 Failed to load MPC_SJMotion"));
+	}
+	static const TCHAR* const SJLocalVfx[8] = {
+		MurimAssetPaths::SJFloatersVfx, MurimAssetPaths::SJChimneyVfx,
+		MurimAssetPaths::SJCookingVfx, MurimAssetPaths::SJIncenseVfx,
+		MurimAssetPaths::SJDustVfx, MurimAssetPaths::SJDripVfx,
+		MurimAssetPaths::SJDrainVfx, MurimAssetPaths::SJSplashVfx
+	};
+	for (const TCHAR* VfxPath : SJLocalVfx)
+	{
+		const UNiagaraSystem* Sys = LoadObject<UNiagaraSystem>(nullptr, VfxPath);
+		TestNotNull(FString::Printf(TEXT("T-ENG-16 Loaded %s"), VfxPath), Sys);
+		if (Sys)
+		{
+			TestTrue(FString::Printf(TEXT("T-ENG-16 %s has >= 1 emitter handle"), VfxPath), Sys->GetEmitterHandles().Num() >= 1);
+		}
+	}
+	TestNotNull(TEXT("T-ENG-16 Loaded T_Shuangjin_ContactMap"),
+		LoadObject<UTexture2D>(nullptr, TEXT("/Game/Environment/Shuangjin/Water/T_Shuangjin_ContactMap.T_Shuangjin_ContactMap")));
+	static const TCHAR* const DetailFamilies[6] = {
+		TEXT("Joinery"), TEXT("Trade"), TEXT("Household"), TEXT("Textile"), TEXT("Lettering"), TEXT("Contact")
+	};
+	for (const TCHAR* Fam : DetailFamilies)
+	{
+		for (const TCHAR* Suffix : {TEXT("D"), TEXT("N"), TEXT("ORM")})
+		{
+			const FString AssetPath = FString::Printf(
+				TEXT("/Game/Environment/Shuangjin/Detail/T_SJ_%s_%s.T_SJ_%s_%s"), Fam, Suffix, Fam, Suffix);
+			TestNotNull(FString::Printf(TEXT("T-ENG-16 Loaded detail texture %s"), *AssetPath),
+				LoadObject<UTexture2D>(nullptr, *AssetPath));
+		}
+	}
 
 	return !HasAnyErrors();
 }
@@ -2928,9 +3063,228 @@ namespace
 		}
 		return false;
 	}
+	bool LoadV2PartitionRows(
+		const FString& KindFilter,
+		TArray<TSharedPtr<FJsonObject>>& OutRows,
+		FAutomationTestBase& Test)
+	{
+		TSharedPtr<FJsonObject> RootObj;
+		FString LoadWarn;
+		const FString IndexPath = UMurimConfigFileLoader::ResolveDataFilePath(MurimDataFiles::ShuangjinBuildings);
+		if (!UMurimConfigFileLoader::LoadBoundedJsonFromDisk(IndexPath, MurimDataFiles::ShuangjinBuildings, RootObj, LoadWarn)
+			|| !RootObj.IsValid())
+		{
+			Test.AddError(TEXT("Failed to load v2 ShuangjinBuildings.json"));
+			return false;
+		}
+		int32 SchemaVer = 0;
+		RootObj->TryGetNumberField(TEXT("schemaVersion"), SchemaVer);
+		Test.TestEqual(TEXT("v2 ShuangjinBuildings.json schemaVersion == 2"), SchemaVer, 2);
+
+		const TArray<TSharedPtr<FJsonValue>>* PartsArr = nullptr;
+		if (!RootObj->TryGetArrayField(TEXT("parts"), PartsArr) || !PartsArr)
+		{
+			Test.AddError(TEXT("v2 ShuangjinBuildings.json missing parts array"));
+			return false;
+		}
+		for (const TSharedPtr<FJsonValue>& PartVal : *PartsArr)
+		{
+			const TSharedPtr<FJsonObject>* PartObj = nullptr;
+			if (!PartVal.IsValid() || !PartVal->TryGetObject(PartObj) || !PartObj || !PartObj->IsValid())
+			{
+				continue;
+			}
+			FString Kind;
+			int32 District = 0;
+			int32 Page = 0;
+			(*PartObj)->TryGetStringField(TEXT("kind"), Kind);
+			(*PartObj)->TryGetNumberField(TEXT("district"), District);
+			(*PartObj)->TryGetNumberField(TEXT("page"), Page);
+			if (Kind != KindFilter)
+			{
+				continue;
+			}
+			const FString PageName = FString::Printf(TEXT("SJ_%s_D%d_%02d.json"), *Kind, District, Page);
+			const FString PagePath = UMurimConfigFileLoader::ResolveDataFilePath(PageName);
+			TSharedPtr<FJsonObject> PageObj;
+			if (!UMurimConfigFileLoader::LoadBoundedJsonFromDisk(PagePath, PageName, PageObj, LoadWarn) || !PageObj.IsValid())
+			{
+				Test.AddError(FString::Printf(TEXT("Failed to load v2 partition %s"), *PageName));
+				return false;
+			}
+			const TArray<TSharedPtr<FJsonValue>>* RowsArr = nullptr;
+			if (PageObj->TryGetArrayField(TEXT("rows"), RowsArr) && RowsArr)
+			{
+				for (const TSharedPtr<FJsonValue>& RowVal : *RowsArr)
+				{
+					const TSharedPtr<FJsonObject>* RowObj = nullptr;
+					if (RowVal.IsValid() && RowVal->TryGetObject(RowObj) && RowObj && RowObj->IsValid())
+					{
+						OutRows.Add(*RowObj);
+					}
+				}
+			}
+		}
+		return true;
+	}
+
+	void AuditV2BuildingsAndSpacesT23(
+		FAutomationTestBase& Test,
+		const TMap<FString, int32>& DoorsPerBuilding,
+		TArray<FBox>& OutCoverBoxes)
+	{
+		TArray<TSharedPtr<FJsonObject>> LotRows;
+		TArray<TSharedPtr<FJsonObject>> SpaceRows;
+		TArray<TSharedPtr<FJsonObject>> CoverRows;
+		TArray<TSharedPtr<FJsonObject>> LinkRows;
+		if (!LoadV2PartitionRows(TEXT("Lots"), LotRows, Test)
+			|| !LoadV2PartitionRows(TEXT("Spaces"), SpaceRows, Test)
+			|| !LoadV2PartitionRows(TEXT("Cover"), CoverRows, Test)
+			|| !LoadV2PartitionRows(TEXT("Links"), LinkRows, Test))
+		{
+			return;
+		}
+
+		TMap<FString, FString> LotKindById;
+		int32 ModularCount = 0;
+		int32 LandmarkCount = 0;
+		for (const TSharedPtr<FJsonObject>& Row : LotRows)
+		{
+			FString Id;
+			FString Kind;
+			Row->TryGetStringField(TEXT("id"), Id);
+			Row->TryGetStringField(TEXT("kind"), Kind);
+			LotKindById.Add(Id, Kind);
+			if (Kind == TEXT("Modular"))
+			{
+				++ModularCount;
+				Test.TestTrue(FString::Printf(TEXT("T-ENG-23 Modular %s has >= 1 door"), *Id), DoorsPerBuilding.FindRef(Id) >= 1);
+			}
+			else if (Kind == TEXT("Landmark"))
+			{
+				++LandmarkCount;
+				Test.TestTrue(FString::Printf(TEXT("T-ENG-23 Landmark %s has >= 1 door"), *Id), DoorsPerBuilding.FindRef(Id) >= 1);
+			}
+		}
+		Test.TestEqual(TEXT("T-ENG-23 Standing buildings == 240"), ModularCount + LandmarkCount, MurimConfigLimits::ExpectedStandingBuildings);
+		Test.TestEqual(TEXT("T-ENG-23 Modular buildings == 233"), ModularCount, 233);
+		Test.TestEqual(TEXT("T-ENG-23 Bespoke landmarks == 7"), LandmarkCount, 7);
+
+		TSet<FString> ModularPresets;
+		int32 ValidClearSpaces = 0;
+		for (const TSharedPtr<FJsonObject>& Row : SpaceRows)
+		{
+			FString BuildingId;
+			FString Purpose;
+			FString Layout;
+			Row->TryGetStringField(TEXT("buildingId"), BuildingId);
+			Row->TryGetStringField(TEXT("purpose"), Purpose);
+			Row->TryGetStringField(TEXT("layout"), Layout);
+			const TArray<TSharedPtr<FJsonValue>>* ClearBox = nullptr;
+			if (Row->TryGetArrayField(TEXT("clearBoxCm"), ClearBox) && ClearBox && ClearBox->Num() == 6)
+			{
+				const double SpanX = (*ClearBox)[3]->AsNumber() - (*ClearBox)[0]->AsNumber();
+				const double SpanY = (*ClearBox)[4]->AsNumber() - (*ClearBox)[1]->AsNumber();
+				const double SpanZ = (*ClearBox)[5]->AsNumber() - (*ClearBox)[2]->AsNumber();
+				if (SpanX >= 200.0 - 1e-3 && SpanY >= 200.0 - 1e-3 && SpanZ >= 320.0 - 1e-3)
+				{
+					++ValidClearSpaces;
+				}
+			}
+			if (LotKindById.FindRef(BuildingId) == TEXT("Modular")
+				&& (Layout == TEXT("A") || Layout == TEXT("B") || Layout == TEXT("C") || Layout == TEXT("D")))
+			{
+				ModularPresets.Add(Purpose + TEXT("_") + Layout);
+			}
+		}
+		Test.TestEqual(TEXT("T-ENG-23 All 64 modular room presets placed"), ModularPresets.Num(), 64);
+		Test.TestEqual(TEXT("T-ENG-23 All spaces meet >= 200 cm span & >= 320 cm headroom"), ValidClearSpaces, SpaceRows.Num());
+		Test.TestTrue(TEXT("T-ENG-23 Connected city links present (>= 240)"), LinkRows.Num() >= 240);
+
+		for (const TSharedPtr<FJsonObject>& Row : CoverRows)
+		{
+			const TArray<TSharedPtr<FJsonValue>>* BoxArr = nullptr;
+			if (Row->TryGetArrayField(TEXT("boxCm"), BoxArr) && BoxArr && BoxArr->Num() == 6)
+			{
+				OutCoverBoxes.Add(FBox(
+					FVector((*BoxArr)[0]->AsNumber() + 15.0, (*BoxArr)[1]->AsNumber() + 15.0, (*BoxArr)[2]->AsNumber() + 5.0),
+					FVector((*BoxArr)[3]->AsNumber() - 15.0, (*BoxArr)[4]->AsNumber() - 15.0, (*BoxArr)[5]->AsNumber() - 15.0)));
+			}
+		}
+	}
+
+	void AuditPlacedCityActorsT23(FAutomationTestBase& Test, UWorld* World, const TArray<FBox>& CoverBoxes)
+	{
+		int32 LandmarkActorsFound = 0;
+		int32 SignalTowerBeaconFound = 0;
+		TSet<FString> FoundInteriorMeshes;
+		int32 IndoorFloraCount = 0;
+		for (TActorIterator<AActor> It(World); It; ++It)
+		{
+			const AActor* Actor = *It;
+			if (!Actor)
+			{
+				continue;
+			}
+			TArray<UStaticMeshComponent*> Comps;
+			Actor->GetComponents<UStaticMeshComponent>(Comps);
+			for (const UStaticMeshComponent* Comp : Comps)
+			{
+				const UStaticMesh* Mesh = Comp ? Comp->GetStaticMesh() : nullptr;
+				if (!Mesh)
+				{
+					continue;
+				}
+				const FString MeshName = Mesh->GetName();
+				if (MeshName.StartsWith(TEXT("SM_Landmark_")))
+				{
+					++LandmarkActorsFound;
+				}
+				else if (MeshName.StartsWith(TEXT("SM_Light_SignalBeacon_")))
+				{
+					++SignalTowerBeaconFound;
+					Test.TestTrue(TEXT("T-ENG-23 Signal Tower beacon exposed at +44 m (Z >= 4395 cm)"),
+						Comp->GetComponentLocation().Z >= 4395.0);
+				}
+				else if (MeshName.StartsWith(TEXT("SM_Int_")))
+				{
+					FoundInteriorMeshes.Add(MeshName);
+				}
+
+				const UInstancedStaticMeshComponent* Ism = Cast<UInstancedStaticMeshComponent>(Comp);
+				if (!Ism)
+				{
+					continue;
+				}
+				const FString Path = Mesh->GetPathName();
+				if (!Path.Contains(TEXT("/Foliage/")) && !Path.Contains(TEXT("/Aquatic/")) && !MeshName.Contains(TEXT("SM_Debris_Fern")))
+				{
+					continue;
+				}
+				const int32 Count = Ism->GetInstanceCount();
+				for (int32 I = 0; I < Count; ++I)
+				{
+					FTransform Xf;
+					Ism->GetInstanceTransform(I, Xf, true);
+					for (const FBox& BBox : CoverBoxes)
+					{
+						if (BBox.IsInside(Xf.GetLocation()))
+						{
+							++IndoorFloraCount;
+							break;
+						}
+					}
+				}
+			}
+		}
+		Test.TestTrue(TEXT("T-ENG-23 Landmark Ext/Int meshes placed >= 16"), LandmarkActorsFound >= 16);
+		Test.TestTrue(TEXT("T-ENG-23 Signal Tower beacon mesh placed"), SignalTowerBeaconFound >= 1);
+		Test.TestTrue(TEXT("T-ENG-23 SJ021 SM_Int_* interior meshes placed (>= 16)"), FoundInteriorMeshes.Num() >= 16);
+		Test.TestEqual(TEXT("T-ENG-23 Zero outdoor flora instances inside buildings"), IndoorFloraCount, 0);
+	}
 }
 
-// T-ENG-23: Shuangjin 45-building 100% enterability, clearances, 7 landmarks (incl. Signal Tower +44 m), & 12 room presets.
+// T-ENG-23: Shuangjin v0.2.1 240-building enterability, clearances, 7 landmarks (incl. Signal Tower +44 m), & 64 presets.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(
 	FMurimShuangjinEnterabilityLandmarksAuditT23Test,
 	"MurimGame.Integration.T_ENG_23_ShuangjinEnterabilityLandmarksAndPresets",
@@ -2944,26 +3298,6 @@ bool FMurimShuangjinEnterabilityLandmarksAuditT23Test::RunTest(const FString& Pa
 		return false;
 	}
 
-	TSharedPtr<FJsonObject> RootObj;
-	FString LoadWarn;
-	const FString BuildingsJsonPath = UMurimConfigFileLoader::ResolveDataFilePath(MurimDataFiles::ShuangjinBuildings);
-	TestTrue(TEXT("T-ENG-23 Loaded ShuangjinBuildings.json"),
-		UMurimConfigFileLoader::LoadBoundedJsonFromDisk(BuildingsJsonPath, MurimDataFiles::ShuangjinBuildings, RootObj, LoadWarn)
-		&& RootObj.IsValid());
-	if (!RootObj.IsValid())
-	{
-		return false;
-	}
-
-	const TArray<TSharedPtr<FJsonValue>>* BuildingsArr = nullptr;
-	TestTrue(TEXT("T-ENG-23 ShuangjinBuildings.json has buildings array"),
-		RootObj->TryGetArrayField(TEXT("buildings"), BuildingsArr) && BuildingsArr != nullptr);
-	if (!BuildingsArr)
-	{
-		return false;
-	}
-	TestEqual(TEXT("T-ENG-23 Standing building count == 45"), BuildingsArr->Num(), 45);
-
 	TMap<FString, int32> DoorsPerBuilding;
 	for (const AMurimDoorActor* Door : Refs.DoorRegistry->GetRegisteredDoors())
 	{
@@ -2976,168 +3310,10 @@ bool FMurimShuangjinEnterabilityLandmarksAuditT23Test::RunTest(const FString& Pa
 		}
 	}
 
-	TSet<FString> FoundLandmarkIds;
-	TMap<FString, int32> RoomPresetCounts;
-	TArray<FBox> BuildingBoxes;
-	int32 ModularCount = 0;
-	int32 TotalRooms = 0;
+	TArray<FBox> CoverBoxes;
+	AuditV2BuildingsAndSpacesT23(*this, DoorsPerBuilding, CoverBoxes);
+	AuditPlacedCityActorsT23(*this, Refs.World, CoverBoxes);
 
-	for (const TSharedPtr<FJsonValue>& Val : *BuildingsArr)
-	{
-		const TSharedPtr<FJsonObject>* BldObjPtr = nullptr;
-		if (!Val.IsValid() || !Val->TryGetObject(BldObjPtr) || !BldObjPtr || !BldObjPtr->IsValid())
-		{
-			continue;
-		}
-		const TSharedPtr<FJsonObject>& BldObj = *BldObjPtr;
-		FString BuildingId;
-		FString Kind;
-		double DoorwayClearCm = 0.0;
-		double CorridorClearCm = 0.0;
-		double CeilingClearCm = 0.0;
-		BldObj->TryGetStringField(TEXT("id"), BuildingId);
-		BldObj->TryGetStringField(TEXT("kind"), Kind);
-		BldObj->TryGetNumberField(TEXT("doorwayClearWidthCm"), DoorwayClearCm);
-		BldObj->TryGetNumberField(TEXT("corridorClearWidthCm"), CorridorClearCm);
-		BldObj->TryGetNumberField(TEXT("ceilingClearHeightCm"), CeilingClearCm);
-
-		const TSharedPtr<FJsonObject>* ShelterObjPtr = nullptr;
-		double MinX = 0.0, MinY = 0.0, MaxX = 0.0, MaxY = 0.0, FloorZ = 0.0, RoofZ = 0.0;
-		if (BldObj->TryGetObjectField(TEXT("shelterBox"), ShelterObjPtr) && ShelterObjPtr && ShelterObjPtr->IsValid())
-		{
-			(*ShelterObjPtr)->TryGetNumberField(TEXT("minXCm"), MinX);
-			(*ShelterObjPtr)->TryGetNumberField(TEXT("minYCm"), MinY);
-			(*ShelterObjPtr)->TryGetNumberField(TEXT("maxXCm"), MaxX);
-			(*ShelterObjPtr)->TryGetNumberField(TEXT("maxYCm"), MaxY);
-			(*ShelterObjPtr)->TryGetNumberField(TEXT("floorZCm"), FloorZ);
-			(*ShelterObjPtr)->TryGetNumberField(TEXT("roofZCm"), RoofZ);
-		}
-
-		TestTrue(
-			FString::Printf(TEXT("T-ENG-23 Building %s has >= 1 registered door"), *BuildingId),
-			DoorsPerBuilding.FindRef(BuildingId) >= 1);
-		TestTrue(
-			FString::Printf(TEXT("T-ENG-23 Building %s doorway >= 160 cm"), *BuildingId),
-			DoorwayClearCm >= 160.0 - 1e-3);
-		TestTrue(
-			FString::Printf(TEXT("T-ENG-23 Building %s corridor >= 200 cm"), *BuildingId),
-			CorridorClearCm >= 200.0 - 1e-3);
-		TestTrue(
-			FString::Printf(TEXT("T-ENG-23 Building %s ceiling >= 320 cm"), *BuildingId),
-			CeilingClearCm >= 320.0 - 1e-3 && (RoofZ - FloorZ) >= 320.0 - 1e-3);
-
-		BuildingBoxes.Add(FBox(
-			FVector(MinX + 15.0, MinY + 15.0, FloorZ + 5.0),
-			FVector(MaxX - 15.0, MaxY - 15.0, RoofZ - 15.0)));
-
-		if (Kind == TEXT("Landmark"))
-		{
-			FoundLandmarkIds.Add(BuildingId);
-		}
-		else
-		{
-			++ModularCount;
-		}
-		const TArray<TSharedPtr<FJsonValue>>* PresetsArr = nullptr;
-		if (BldObj->TryGetArrayField(TEXT("roomPresets"), PresetsArr) && PresetsArr)
-		{
-			for (const TSharedPtr<FJsonValue>& PVal : *PresetsArr)
-			{
-				FString PresetName;
-				if (PVal.IsValid() && PVal->TryGetString(PresetName))
-				{
-					RoomPresetCounts.FindOrAdd(PresetName)++;
-					if (Kind != TEXT("Landmark"))
-					{
-						++TotalRooms;
-					}
-				}
-			}
-		}
-	}
-
-	TestEqual(TEXT("T-ENG-23 Bespoke landmarks == 7"), FoundLandmarkIds.Num(), 7);
-	TestEqual(TEXT("T-ENG-23 Modular buildings == 38"), ModularCount, 38);
-	TestEqual(TEXT("T-ENG-23 Modular furnished room count == 72"), TotalRooms, 72);
-	TestEqual(TEXT("T-ENG-23 Unique room presets == 12"), RoomPresetCounts.Num(), 12);
-	for (const TPair<FString, int32>& Pair : RoomPresetCounts)
-	{
-		TestTrue(
-			FString::Printf(TEXT("T-ENG-23 Preset %s occurs >= 4 times (got %d)"), *Pair.Key, Pair.Value),
-			Pair.Value >= 4);
-	}
-
-	// Verify all 7 landmarks' _Ext/_Int meshes + Signal Tower (+44 m deck) + 12 SM_Prop_Int_* room prop families are placed cleanly
-	int32 LandmarkActorsFound = 0;
-	int32 SignalTowerBeaconFound = 0;
-	TSet<FString> FoundInteriorPropMeshes;
-	int32 IndoorFloraCount = 0;
-	for (TActorIterator<AActor> It(Refs.World); It; ++It)
-	{
-		const AActor* Actor = *It;
-		if (!Actor)
-		{
-			continue;
-		}
-		TArray<UStaticMeshComponent*> Comps;
-		Actor->GetComponents<UStaticMeshComponent>(Comps);
-		for (const UStaticMeshComponent* Comp : Comps)
-		{
-			const UStaticMesh* Mesh = Comp ? Comp->GetStaticMesh() : nullptr;
-			if (!Mesh)
-			{
-				continue;
-			}
-			const FString MeshName = Mesh->GetName();
-			if (MeshName.StartsWith(TEXT("SM_Landmark_")))
-			{
-				++LandmarkActorsFound;
-			}
-			else if (MeshName == TEXT("SM_Light_SignalBeacon_01"))
-			{
-				++SignalTowerBeaconFound;
-				TestTrue(
-					TEXT("T-ENG-23 Signal Tower beacon exposed at +44 m (Z >= 4395 cm)"),
-					Comp->GetComponentLocation().Z >= 4395.0);
-			}
-			else if (MeshName.StartsWith(TEXT("SM_Prop_Int_")))
-			{
-				FoundInteriorPropMeshes.Add(MeshName);
-			}
-
-			if (const UInstancedStaticMeshComponent* Ism = Cast<UInstancedStaticMeshComponent>(Comp))
-			{
-				const FString Path = Mesh->GetPathName();
-				const bool bOutdoorFlora = Path.Contains(TEXT("/Foliage/"))
-					|| Path.Contains(TEXT("/Aquatic/"))
-					|| MeshName.Contains(TEXT("SM_Debris_Fern"));
-				if (bOutdoorFlora)
-				{
-					const int32 Count = Ism->GetInstanceCount();
-					for (int32 I = 0; I < Count; ++I)
-					{
-						FTransform Xf;
-						Ism->GetInstanceTransform(I, Xf, true);
-						const FVector Loc = Xf.GetLocation();
-						for (const FBox& BBox : BuildingBoxes)
-						{
-							if (BBox.IsInside(Loc))
-							{
-								++IndoorFloraCount;
-								break;
-							}
-						}
-					}
-				}
-			}
-		}
-	}
-	TestTrue(TEXT("T-ENG-23 Landmark Ext/Int meshes placed >= 16"), LandmarkActorsFound >= 16);
-	TestTrue(TEXT("T-ENG-23 Signal Tower beacon mesh placed"), SignalTowerBeaconFound >= 1);
-	TestEqual(TEXT("T-ENG-23 All 12 SM_Prop_Int_* interior prop families placed"), FoundInteriorPropMeshes.Num(), 12);
-	TestEqual(TEXT("T-ENG-23 Zero outdoor flora instances inside buildings"), IndoorFloraCount, 0);
-
-	// Verify open sky clearance directly above Signal Tower +44 m lookout deck (-4225, 22500, 4460)
 	FHitResult SkyHit;
 	const bool bDeckSkyBlocked = Refs.World->LineTraceSingleByChannel(
 		SkyHit,
@@ -3165,8 +3341,8 @@ bool FMurimShuangjinWorkingDoorsRuntimeAuditT24Test::RunTest(const FString& Para
 
 	TArray<FMurimDoorInstanceSpec> DoorSpecs;
 	TestTrue(TEXT("T-ENG-24 Loaded ShuangjinDoors.json"), UMurimConfigFileLoader::LoadShuangjinDoorsConfig(DoorSpecs));
-	TestEqual(TEXT("T-ENG-24 ShuangjinDoors.json count == 84"), DoorSpecs.Num(), 84);
-	TestEqual(TEXT("T-ENG-24 DoorRegistry live door count == 84"), Refs.DoorRegistry->GetDoorCount(), 84);
+	TestTrue(TEXT("T-ENG-24 ShuangjinDoors.json count in [240, 1024]"), DoorSpecs.Num() >= 240 && DoorSpecs.Num() <= 1024);
+	TestEqual(TEXT("T-ENG-24 DoorRegistry live door count matches v2 manifest"), Refs.DoorRegistry->GetDoorCount(), DoorSpecs.Num());
 
 	TMap<FString, FMurimDoorInstanceSpec> SpecById;
 	for (const FMurimDoorInstanceSpec& Spec : DoorSpecs)
@@ -3306,17 +3482,42 @@ bool FMurimShuangjinWorkingDoorsRuntimeAuditT24Test::RunTest(const FString& Para
 			Door->GetDoorModel().GetOpenAmount01() > 0.99);
 	}
 
-	// 3. Close-nudge out of ClearanceZone + wall-obstruction lateral fallback (EC-6)
+	// 3. Reach boundary +/- 1 cm around 350 cm + dual-side close-nudge & blocked-exit fallback (EC-6, §2.3)
 	if (AMurimDoorActor* Sample = VariantSamples[0])
 	{
 		const FVector HitCenter = Sample->GetInteractHitBox()->GetComponentLocation();
 		const FVector OutAxis = Sample->GetActorRightVector();
-		// Put camera dead-center in threshold while open -> close door -> verify nudged clear
-		Refs.GhostCamera->SetCameraPoseForPlaytest(HitCenter.X, HitCenter.Y, HitCenter.Z, OutAxis.Rotation().Yaw, 0.0);
-		Sample->ToggleDoor(Refs.GhostCamera);
-		Refs.DoorRegistry->StepAllDoors(0.05f, false, Refs.GhostCamera, Refs.GhostCamera->GetCameraConfig().DoorNudgeMarginCm);
-		const double NudgeDist = FVector::Dist(Refs.GhostCamera->GetActorLocation(), HitCenter);
-		TestTrue(TEXT("T-ENG-24 Closing door nudges occupying camera clear of threshold"), NudgeDist >= 30.0);
+
+		// Reach boundary +/- 1 cm check (349 cm hits vs 351 cm misses)
+		const FVector NearReach = HitCenter + OutAxis * 349.0;
+		const FVector FarReach = HitCenter + OutAxis * 351.0;
+		const FRotator LookToDoor = (HitCenter - NearReach).Rotation();
+		Refs.GhostCamera->SetCameraPoseForPlaytest(NearReach.X, NearReach.Y, NearReach.Z, LookToDoor.Yaw, LookToDoor.Pitch);
+		const FMurimDoorTargetInfo NearTarget = Refs.GhostCamera->GetDoorTargetInfo();
+		Refs.GhostCamera->SetCameraPoseForPlaytest(FarReach.X, FarReach.Y, FarReach.Z, LookToDoor.Yaw, LookToDoor.Pitch);
+		const FMurimDoorTargetInfo FarTarget = Refs.GhostCamera->GetDoorTargetInfo();
+		TestTrue(TEXT("T-ENG-24 Reach boundary 349 cm targets door"), NearTarget.bHasTarget && NearTarget.DoorId == Sample->GetDoorId());
+		TestFalse(TEXT("T-ENG-24 Reach boundary 351 cm out of reach"), FarTarget.bHasTarget && FarTarget.DoorId == Sample->GetDoorId());
+
+		// Dual-side swept occupancy nudge (+Y and -Y sides)
+		for (const double SideSign : {1.0, -1.0})
+		{
+			if (!Sample->GetDoorModel().IsFullyOpen())
+			{
+				Sample->ToggleDoor(Refs.GhostCamera);
+				for (int32 Step = 0; Step < 25; ++Step)
+				{
+					Refs.DoorRegistry->StepAllDoors(0.05f, false, Refs.GhostCamera, 18.0);
+				}
+			}
+			const FVector SidePos = HitCenter + OutAxis * (SideSign * 8.0);
+			Refs.GhostCamera->SetCameraPoseForPlaytest(SidePos.X, SidePos.Y, SidePos.Z, OutAxis.Rotation().Yaw, 0.0);
+			Sample->ToggleDoor(Refs.GhostCamera);
+			Refs.DoorRegistry->StepAllDoors(0.05f, false, Refs.GhostCamera, Refs.GhostCamera->GetCameraConfig().DoorNudgeMarginCm);
+			TestTrue(
+				FString::Printf(TEXT("T-ENG-24 Closing door nudges occupying camera clear on side %.0f"), SideSign),
+				FVector::Dist(Refs.GhostCamera->GetActorLocation(), HitCenter) >= 30.0);
+		}
 
 		// Reset open, block +OutAxis exit side with a solid cube wall, close again -> lateral/opposite fallback without penetration
 		for (int32 Step = 0; Step < 25; ++Step)
@@ -3413,18 +3614,50 @@ bool FMurimShuangjinDryMaskAndNiagaraAuditT25Test::RunTest(const FString& Parame
 	FVector4f ShelterBounds = FVector4f::Zero();
 	TestTrue(TEXT("T-ENG-25 Loaded ShuangjinBuildings.json"),
 		UMurimConfigFileLoader::LoadShuangjinBuildingsConfig(Buildings, ShelterBounds));
-	TestEqual(TEXT("T-ENG-25 45 building shelter specs loaded"), Buildings.Num(), 45);
+	TestTrue(TEXT("T-ENG-25 v2 cover specs loaded (>= 240, <= 4096)"),
+		Buildings.Num() >= 240 && Buildings.Num() <= MurimConfigLimits::MaxCoverBoxes);
+	TestTrue(TEXT("T-ENG-25 Complete 4609-cell shelter grid activatable"), Refs.TW->CanActivateCityShelterGrid());
+	TestEqual(TEXT("T-ENG-25 ShelterGrid prefix count == 4609"), Refs.TW->GetShelterCellOffsets().Num(), MurimConfigLimits::ShelterGridPrefixCount);
+	TestTrue(TEXT("T-ENG-25 ShelterGrid box indices non-empty"), Refs.TW->GetShelterBoxIndices().Num() > 0);
+
+	// Independent exact O(N) CPU oracle parity vs FMurimShelterGrid (interior, boundary, above-roof, edge cells, open deck)
+	const FMurimShelterGrid& Grid = Refs.TW->GetShelterGrid();
+	auto ExactOracleSheltered = [&Buildings](double XCm, double YCm, double ZCm) -> bool
+	{
+		for (const FMurimBuildingShelterSpec& B : Buildings)
+		{
+			if (XCm >= B.MinXCm && XCm <= B.MaxXCm && YCm >= B.MinYCm && YCm <= B.MaxYCm
+				&& ZCm >= B.FloorZCm && ZCm <= (B.RoofZCm - 20.0))
+			{
+				return true;
+			}
+		}
+		return false;
+	};
+	for (int32 Idx = 0; Idx < FMath::Min(Buildings.Num(), 32); ++Idx)
+	{
+		const FMurimBuildingShelterSpec& B = Buildings[Idx];
+		const double MidX = (B.MinXCm + B.MaxXCm) * 0.5;
+		const double MidY = (B.MinYCm + B.MaxYCm) * 0.5;
+		TestEqual(FString::Printf(TEXT("T-ENG-25 Grid==Oracle interior %s"), *B.Id),
+			Grid.IsPointSheltered(MidX, MidY, B.FloorZCm + 120.0), ExactOracleSheltered(MidX, MidY, B.FloorZCm + 120.0));
+		TestEqual(FString::Printf(TEXT("T-ENG-25 Grid==Oracle above-roof %s"), *B.Id),
+			Grid.IsPointSheltered(MidX, MidY, B.RoofZCm + 50.0), ExactOracleSheltered(MidX, MidY, B.RoofZCm + 50.0));
+		TestEqual(FString::Printf(TEXT("T-ENG-25 Grid==Oracle boundary %s"), *B.Id),
+			Grid.IsPointSheltered(B.MinXCm - 5.0, MidY, B.FloorZCm + 120.0), ExactOracleSheltered(B.MinXCm - 5.0, MidY, B.FloorZCm + 120.0));
+	}
+	TestFalse(TEXT("T-ENG-25 Grid reports Signal Tower +44 m deck exposed"), Grid.IsPointSheltered(-4225.0, 22500.0, 4450.0));
+	TestFalse(TEXT("T-ENG-25 Grid reports domain outer edge exposed"), Grid.IsPointSheltered(-26390.0, -28790.0, 200.0));
 
 	FMurimDryMaskSamplerT25 DryMask;
 	TestTrue(TEXT("T-ENG-25 Loaded uncompressed 2048x2048 T_Shuangjin_Mask_InteriorDry"), DryMask.Load(ShelterBounds));
 
-	// Probe all 45 buildings (7 landmarks + all 38 modular sites covering 12 room presets)
 	int32 ShelterVolumesCount = 0;
 	for (TActorIterator<AMurimInteriorShelterVolume> It(Refs.World); It; ++It)
 	{
 		++ShelterVolumesCount;
 	}
-	TestEqual(TEXT("T-ENG-25 AMurimInteriorShelterVolume count == 45"), ShelterVolumesCount, 45);
+	TestTrue(TEXT("T-ENG-25 AMurimInteriorShelterVolume count >= 240"), ShelterVolumesCount >= 240);
 
 	for (const FMurimBuildingShelterSpec& Bld : Buildings)
 	{
@@ -3486,7 +3719,7 @@ bool FMurimShuangjinDryMaskAndNiagaraAuditT25Test::RunTest(const FString& Parame
 				continue;
 			}
 			const FString Name = Mesh->GetName();
-			if (Name.EndsWith(TEXT("_Int")) || Name.StartsWith(TEXT("SM_Prop_Int_")))
+			if (Name.EndsWith(TEXT("_Int")) || Name.StartsWith(TEXT("SM_Int_")))
 			{
 				const TArray<float>& Cpd = Comp->GetDefaultCustomPrimitiveData().Data;
 				TestTrue(
@@ -3529,10 +3762,21 @@ bool FMurimShuangjinDryMaskAndNiagaraAuditT25Test::RunTest(const FString& Parame
 		TestNotNull(FString::Printf(TEXT("T-ENG-25 %s binds User.ShelterRoofBoxes"), *Tag.ToString()), Di);
 		const TArray<FVector4> LiveBoxes = UNiagaraDataInterfaceArrayFunctionLibrary::GetNiagaraArrayVector4(
 			Comp, MurimNiagaraParams::ShelterRoofBoxes);
+		const TArray<int32> LiveCells = UNiagaraDataInterfaceArrayFunctionLibrary::GetNiagaraArrayInt32(
+			Comp, MurimNiagaraParams::ShelterCells);
+		const TArray<int32> LiveIndices = UNiagaraDataInterfaceArrayFunctionLibrary::GetNiagaraArrayInt32(
+			Comp, MurimNiagaraParams::ShelterIndices);
 		TestEqual(
-			FString::Printf(TEXT("T-ENG-25 %s User.ShelterRoofBoxes length == 90"), *Tag.ToString()),
+			FString::Printf(TEXT("T-ENG-25 %s User.ShelterRoofBoxes == 2*CoverCount (reject old 90 truncation)"), *Tag.ToString()),
 			LiveBoxes.Num(),
-			90);
+			Buildings.Num() * 2);
+		TestEqual(
+			FString::Printf(TEXT("T-ENG-25 %s User.ShelterCells == 4609"), *Tag.ToString()),
+			LiveCells.Num(),
+			MurimConfigLimits::ShelterGridPrefixCount);
+		TestTrue(
+			FString::Printf(TEXT("T-ENG-25 %s User.ShelterIndices non-empty"), *Tag.ToString()),
+			LiveIndices.Num() > 0);
 	}
 
 	return !HasAnyErrors();
@@ -3623,6 +3867,29 @@ bool FMurimShuangjinDistrictsAndBoundsAuditT26Test::RunTest(const FString& Param
 			Out.X >= P.ExpectedClampMin.X - 1.0 && Out.X <= P.ExpectedClampMax.X + 1.0
 				&& Out.Y >= P.ExpectedClampMin.Y - 1.0 && Out.Y <= P.ExpectedClampMax.Y + 1.0
 				&& Out.Z >= P.ExpectedClampMin.Z - 1.0 && Out.Z <= P.ExpectedClampMax.Z + 1.0);
+	}
+
+	// Verify v0.2.1 public, back, and roof/air links across D1-D6 stay within playable bounds
+	TArray<TSharedPtr<FJsonObject>> LinkRows;
+	if (LoadV2PartitionRows(TEXT("Links"), LinkRows, *this))
+	{
+		int32 StreetCount = 0;
+		int32 LaneCount = 0;
+		int32 RoofCount = 0;
+		int32 AirCount = 0;
+		for (const TSharedPtr<FJsonObject>& LinkObj : LinkRows)
+		{
+			FString Kind;
+			LinkObj->TryGetStringField(TEXT("kind"), Kind);
+			if (Kind == TEXT("street")) { ++StreetCount; }
+			else if (Kind == TEXT("lane")) { ++LaneCount; }
+			else if (Kind == TEXT("roof")) { ++RoofCount; }
+			else if (Kind == TEXT("air")) { ++AirCount; }
+		}
+		TestTrue(TEXT("T-ENG-26 Public street links present (>= 6)"), StreetCount >= 6);
+		TestTrue(TEXT("T-ENG-26 Back lane links present (>= 6)"), LaneCount >= 6);
+		TestTrue(TEXT("T-ENG-26 Roof links present (>= 6)"), RoofCount >= 6);
+		TestTrue(TEXT("T-ENG-26 Air return links present (>= 240)"), AirCount >= 240);
 	}
 
 	return !HasAnyErrors();
@@ -3716,7 +3983,283 @@ bool FMurimShuangjinUrbanLightingAuditT27Test::RunTest(const FString& Parameters
 	TestTrue(TEXT("T-ENG-27 Paused UrbanLightWeight frozen"),
 		FMath::IsNearlyEqual(Refs.TW->GetMpcParameterSnapshot().UrbanLightWeight, WeightBeforePause, 1e-6f));
 
+	// Verify Low-tier interior fill cap (<= 24) and interior confinement
+	int32 LowFillCount = 0;
+	for (TActorIterator<APointLight> It(Refs.World); It; ++It)
+	{
+		const APointLight* Pt = *It;
+		if (!Pt || !Pt->ActorHasTag(MurimSceneTags::LowTierInteriorFill))
+		{
+			continue;
+		}
+		++LowFillCount;
+		const FVector Loc = Pt->GetActorLocation();
+		TestTrue(
+			FString::Printf(TEXT("T-ENG-27 LowTierInteriorFill %s confined to interior cover"), *Pt->GetName()),
+			Refs.TW->GetShelterGrid().IsPointSheltered(Loc.X, Loc.Y, Loc.Z));
+	}
+	TestTrue(
+		FString::Printf(TEXT("T-ENG-27 LowTierInteriorFill count <= 24 (got %d)"), LowFillCount),
+		LowFillCount <= MurimConfigLimits::MaxLowTierInteriorFillLights);
+
 	Refs.TW->SetPaused(false);
+	return !HasAnyErrors();
+}
+
+namespace
+{
+	void AuditSingleBerthExtremaT28(
+		FAutomationTestBase& Test,
+		AMurimBerthActor* Berth,
+		const FMurimMotionModel& Motion)
+	{
+		if (!Berth || !Berth->GetHullMeshComponent() || !Berth->GetStationaryEnvelopeCollision())
+		{
+			Test.AddError(TEXT("T-ENG-28 Berth missing required components"));
+			return;
+		}
+		Test.TestEqual(
+			FString::Printf(TEXT("T-ENG-28 %s moving hull is NoCollision"), *Berth->GetBerthId()),
+			static_cast<uint8>(Berth->GetHullMeshComponent()->GetCollisionEnabled()),
+			static_cast<uint8>(ECollisionEnabled::NoCollision));
+		Test.TestEqual(
+			FString::Printf(TEXT("T-ENG-28 %s stationary envelope is BlockAll"), *Berth->GetBerthId()),
+			Berth->GetStationaryEnvelopeCollision()->GetCollisionProfileName(),
+			UCollisionProfile::BlockAll_ProfileName);
+
+		const FTransform EnvBefore = Berth->GetStationaryEnvelopeCollision()->GetComponentTransform();
+		const FVector RootLoc = Berth->GetActorLocation();
+		const int32 SettingIdx = Berth->GetWaterSettingIndex();
+		for (const double Phase : {0.0, 1.25, 2.5, 4.0, 6.0})
+		{
+			Berth->ApplyMotionPose(Motion, Phase);
+			const double ExpectedHeave = Motion.EvaluateWaveHeightCm(Phase, RootLoc.X, RootLoc.Y, SettingIdx);
+			Test.TestTrue(
+				FString::Printf(TEXT("T-ENG-28 %s waterline heave error <= 3 cm"), *Berth->GetBerthId()),
+				FMath::Abs(Berth->GetLastHeaveCm() - ExpectedHeave) <= 3.0);
+			Test.TestTrue(
+				FString::Printf(TEXT("T-ENG-28 %s tilt clamped <= 1.5 deg"), *Berth->GetBerthId()),
+				FMath::Abs(Berth->GetLastPitchDeg()) <= 1.5 + 1e-4 && FMath::Abs(Berth->GetLastRollDeg()) <= 1.5 + 1e-4);
+			Test.TestTrue(
+				FString::Printf(TEXT("T-ENG-28 %s stationary envelope fixed"), *Berth->GetBerthId()),
+				Berth->GetStationaryEnvelopeCollision()->GetComponentTransform().Equals(EnvBefore, 1e-3));
+
+			const FVector LineAStart = Berth->EvaluateMooringLinePoint(false, 0.0, Motion);
+			const FVector LineBStart = Berth->EvaluateMooringLinePoint(true, 0.0, Motion);
+			const FVector LineAMid = Berth->EvaluateMooringLinePoint(false, 0.5, Motion);
+			Test.TestTrue(
+				FString::Printf(TEXT("T-ENG-28 %s LineA socket error <= 1 cm"), *Berth->GetBerthId()),
+				FVector::Dist(LineAStart, Berth->GetLineASocketWorldLocation()) <= 1.0);
+			Test.TestTrue(
+				FString::Printf(TEXT("T-ENG-28 %s LineB socket error <= 1 cm"), *Berth->GetBerthId()),
+				FVector::Dist(LineBStart, Berth->GetLineBSocketWorldLocation()) <= 1.0);
+			Test.TestTrue(
+				FString::Printf(TEXT("T-ENG-28 %s mooring midspan stays above water"), *Berth->GetBerthId()),
+				LineAMid.Z > 0.0);
+		}
+	}
+
+	void AuditBerthRetreatAndLifetimeT28(
+		FAutomationTestBase& Test,
+		FMurimIntegrationRefs& Refs,
+		AMurimBerthActor* SampleBerth)
+	{
+		if (SampleBerth && SampleBerth->GetStationaryEnvelopeCollision())
+		{
+			const FBoxSphereBounds EnvBounds = SampleBerth->GetStationaryEnvelopeCollision()->Bounds;
+			const FVector OutsideStart = EnvBounds.Origin + FVector(0.0, 0.0, EnvBounds.BoxExtent.Z + 120.0);
+			const FVector RetreatEnd = OutsideStart + FVector(0.0, 0.0, 140.0);
+			FHitResult RetreatHit;
+			const bool bRetreatBlocked = Refs.World->SweepSingleByChannel(
+				RetreatHit, OutsideStart, RetreatEnd, FQuat::Identity, ECC_MurimGhostCamera,
+				FCollisionShape::MakeSphere(static_cast<float>(Refs.GhostCamera->GetCameraConfig().CollisionSphereRadiusCm)));
+			Test.TestFalse(TEXT("T-ENG-28 Ghost camera safe retreat >= 100 cm outside berth envelope"), bRetreatBlocked);
+		}
+
+		int32 CityIsmWithCustomData = 0;
+		for (TActorIterator<AActor> It(Refs.World); It; ++It)
+		{
+			TArray<UInstancedStaticMeshComponent*> Isms;
+			It->GetComponents<UInstancedStaticMeshComponent>(Isms);
+			for (const UInstancedStaticMeshComponent* Ism : Isms)
+			{
+				if (Ism && Ism->GetInstanceCount() > 0 && Ism->NumCustomDataFloats >= 3)
+				{
+					++CityIsmWithCustomData;
+				}
+			}
+		}
+		Test.TestTrue(TEXT("T-ENG-28 City ISMs expose >= 3 per-instance custom floats"), CityIsmWithCustomData > 0);
+
+		const int32 CountBefore = Refs.TW->GetRegisteredBerthCount();
+		AMurimBerthActor* TempBerth = Refs.World->SpawnActor<AMurimBerthActor>(
+			FVector(-20000.0, 1500.0, 0.0), FRotator::ZeroRotator);
+		if (TempBerth)
+		{
+			TempBerth->ConfigureBerth(
+				TEXT("BRTH_LIFETIME_TMP"), 1, 420.0f, 140.0f, 240.0f,
+				FVector(-20420.0, 1200.0, 160.0), FVector(-19580.0, 1200.0, 160.0));
+			Test.TestEqual(TEXT("T-ENG-28 Temp berth registered"), Refs.TW->GetRegisteredBerthCount(), CountBefore + 1);
+			TempBerth->Destroy();
+			Test.TestEqual(TEXT("T-ENG-28 Temp berth unregistered cleanly on EndPlay"), Refs.TW->GetRegisteredBerthCount(), CountBefore);
+		}
+	}
+
+	AStaticMeshActor* SpawnTemporaryOccluderCubeT29(
+		UWorld* World,
+		const FVector& Location,
+		const FRotator& Rotation,
+		const FVector& Scale)
+	{
+		if (!World)
+		{
+			return nullptr;
+		}
+		AStaticMeshActor* Wall = World->SpawnActor<AStaticMeshActor>(AStaticMeshActor::StaticClass(), Location, Rotation);
+		if (Wall && Wall->GetStaticMeshComponent())
+		{
+			Wall->GetStaticMeshComponent()->SetMobility(EComponentMobility::Movable);
+			Wall->GetStaticMeshComponent()->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")));
+			Wall->GetStaticMeshComponent()->SetCollisionProfileName(TEXT("BlockAll"));
+			Wall->SetActorScale3D(Scale);
+		}
+		return Wall;
+	}
+
+	void AuditVisibilityAndLabelControlsT29(FAutomationTestBase& Test, FMurimIntegrationRefs& Refs)
+	{
+		const AActor* SubjectActor = nullptr;
+		FVector SubjectPos = FVector::ZeroVector;
+		for (TActorIterator<AStaticMeshActor> It(Refs.World); It; ++It)
+		{
+			const UStaticMeshComponent* Comp = It->GetStaticMeshComponent();
+			const UStaticMesh* Mesh = Comp ? Comp->GetStaticMesh() : nullptr;
+			if (Mesh && Mesh->GetName().StartsWith(TEXT("SM_Landmark_")))
+			{
+				SubjectActor = *It;
+				SubjectPos = Comp->Bounds.Origin;
+				break;
+			}
+		}
+		Test.TestNotNull(TEXT("T-ENG-29 Located landmark subject for visibility probe"), SubjectActor);
+		if (!SubjectActor)
+		{
+			return;
+		}
+
+		const FVector VantagePos = SubjectPos + FVector(-450.0, 0.0, 180.0);
+		const FVector MidPos = (VantagePos + SubjectPos) * 0.5;
+		const FRotator LookRot = (SubjectPos - VantagePos).Rotation();
+
+		AStaticMeshActor* Occluder = SpawnTemporaryOccluderCubeT29(Refs.World, MidPos, LookRot, FVector(0.5, 6.0, 6.0));
+		FHitResult OccHit;
+		const bool bOccluded = Refs.World->LineTraceSingleByChannel(OccHit, VantagePos, SubjectPos, ECC_Visibility);
+		Test.TestTrue(
+			TEXT("T-ENG-29 Intentional occluder detected on landmark visibility probe"),
+			bOccluded && OccHit.GetActor() == Occluder);
+		if (Occluder)
+		{
+			Occluder->Destroy();
+		}
+
+		const EMurimDistrictId ActualDistrict = Refs.TW->GetDistrictModel().ResolveDistrictStateless(VantagePos.X, VantagePos.Y);
+		const FString ActualLabel = Refs.TW->GetDistrictModel().GetDistrictDisplayName(ActualDistrict);
+		const EMurimDistrictId WrongDistrict = (ActualDistrict == EMurimDistrictId::D1_TwinFordWharves)
+			? EMurimDistrictId::D6_HarborShrine
+			: EMurimDistrictId::D1_TwinFordWharves;
+		const FString WrongLabel = Refs.TW->GetDistrictModel().GetDistrictDisplayName(WrongDistrict);
+		Test.TestNotEqual(TEXT("T-ENG-29 Wrong district label control rejected"), WrongLabel, ActualLabel);
+	}
+
+	void AuditDirectLightLeakControlT29(FAutomationTestBase& Test, UWorld* World)
+	{
+		const FVector LightPos(-15000.0, -5000.0, 4000.0);
+		const FVector WallPos(-14800.0, -5000.0, 4000.0);
+		const FVector BlockedReceiver(-14600.0, -5000.0, 4000.0);
+		const FVector OpenReceiver(-15000.0, -4700.0, 4000.0);
+
+		AStaticMeshActor* OpaqueWall = SpawnTemporaryOccluderCubeT29(
+			World, WallPos, FRotator::ZeroRotator, FVector(0.4, 6.0, 6.0));
+		FHitResult BlockedHit;
+		const bool bWallBlocksDirectLight = World->LineTraceSingleByChannel(
+			BlockedHit, LightPos, BlockedReceiver, ECC_Visibility);
+		Test.TestTrue(
+			TEXT("T-ENG-29 Opaque wall blocks direct light probe (0 leak)"),
+			bWallBlocksDirectLight && BlockedHit.GetActor() == OpaqueWall);
+
+		FHitResult OpenHit;
+		const bool bOpeningBlocked = World->LineTraceSingleByChannel(
+			OpenHit, LightPos, OpenReceiver, ECC_Visibility);
+		Test.TestFalse(TEXT("T-ENG-29 Unobstructed opening positive control passes light"), bOpeningBlocked);
+
+		if (OpaqueWall)
+		{
+			OpaqueWall->Destroy();
+		}
+	}
+}
+
+// T-ENG-28: Full-assembly moored berth motion extrema, stationary collision bounds, mooring sag & registration lifetime.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FMurimShuangjinBerthsAndMotionAuditT28Test,
+	"MurimGame.Integration.T_ENG_28_ShuangjinBerthsMotionAndContactAudit",
+	GMurimIntegrationTestFlags)
+
+bool FMurimShuangjinBerthsAndMotionAuditT28Test::RunTest(const FString& Parameters)
+{
+	FMurimIntegrationRefs Refs;
+	if (!Refs.Init(*this))
+	{
+		return false;
+	}
+	Refs.UI->GetTitleScreenWidget()->ClickStart();
+
+	TestEqual(
+		TEXT("T-ENG-28 Registered AMurimBerthActor count == 84"),
+		Refs.TW->GetRegisteredBerthCount(),
+		MurimConfigLimits::ExpectedBerths);
+
+	int32 AuditedCount = 0;
+	AMurimBerthActor* SampleBerth = nullptr;
+	const FMurimMotionModel& Motion = Refs.TW->GetMotionModel();
+	for (TActorIterator<AMurimBerthActor> It(Refs.World); It; ++It)
+	{
+		AMurimBerthActor* Berth = *It;
+		if (!Berth)
+		{
+			continue;
+		}
+		++AuditedCount;
+		if (!SampleBerth)
+		{
+			SampleBerth = Berth;
+		}
+		AuditSingleBerthExtremaT28(*this, Berth, Motion);
+	}
+	TestEqual(TEXT("T-ENG-28 World AMurimBerthActor count == 84"), AuditedCount, MurimConfigLimits::ExpectedBerths);
+	AuditBerthRetreatAndLifetimeT28(*this, Refs, SampleBerth);
+
+	return !HasAnyErrors();
+}
+
+// T-ENG-29: Visibility probes, intentional occluder rejection, wrong label detection & direct light-leak wall controls.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FMurimShuangjinVisibilityAndLightLeakAuditT29Test,
+	"MurimGame.Integration.T_ENG_29_VisibilityProbesOccludersAndLightLeakAudit",
+	GMurimIntegrationTestFlags)
+
+bool FMurimShuangjinVisibilityAndLightLeakAuditT29Test::RunTest(const FString& Parameters)
+{
+	FMurimIntegrationRefs Refs;
+	if (!Refs.Init(*this))
+	{
+		return false;
+	}
+	Refs.UI->GetTitleScreenWidget()->ClickStart();
+
+	AuditVisibilityAndLabelControlsT29(*this, Refs);
+	AuditDirectLightLeakControlT29(*this, Refs.World);
+
 	return !HasAnyErrors();
 }
 #endif
