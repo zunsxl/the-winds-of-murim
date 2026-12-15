@@ -387,7 +387,7 @@ def _compute_script_timeout_sec(script_data: Dict[str, object]) -> int:
             if isinstance(max_f, int) and not isinstance(max_f, bool):
                 est += float(max_f) * 0.5
             est += 2.0
-    return int(max(180.0, min(3600.0, est)))
+    return int(max(180.0, min(14400.0, est)))
 
 
 def filter_scripts_for_tier_host(

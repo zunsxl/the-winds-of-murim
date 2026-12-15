@@ -62,9 +62,9 @@
     {
       "op": "probe_subject",
       "subjectId": "W01_ClearBaseline",
-      "x": -16880.0,
-      "y": -1140.0,
-      "z": 343.0
+      "x": -17323.3,
+      "y": 485.5,
+      "z": 312.1
     },
     {
       "op": "force_weather",
@@ -86,16 +86,16 @@
     {
       "op": "probe_subject",
       "subjectId": "W02_MistAtmosphere",
-      "x": -8800.0,
+      "x": -7262.3,
       "y": -6300.0,
-      "z": 120.0
+      "z": -215.6
     },
     {
       "op": "probe_subject",
       "subjectId": "W03_MistCanalSurface",
-      "x": -8800.0,
+      "x": -7262.3,
       "y": -6300.0,
-      "z": 120.0
+      "z": -215.6
     },
     {
       "op": "force_weather",
@@ -112,32 +112,32 @@
     },
     {
       "op": "set_camera_pose",
-      "x": 1100.0,
-      "y": 8030.0,
-      "z": 549.0,
-      "yaw": -174.931,
-      "pitch": -5.916
+      "x": -540.0,
+      "y": 7735.0,
+      "z": 496.0,
+      "yaw": -175.5121,
+      "pitch": -1.9254
     },
     {
       "op": "probe_subject",
       "subjectId": "W04_RainEaveDrip",
-      "x": -140.0,
-      "y": 7920.0,
-      "z": 420.0
+      "x": -1237.5,
+      "y": 7680.3,
+      "z": 472.5
     },
     {
       "op": "probe_subject",
       "subjectId": "W05_RainPuddles",
-      "x": -140.0,
-      "y": 7920.0,
-      "z": 420.0
+      "x": -1237.5,
+      "y": 7680.3,
+      "z": 472.5
     },
     {
       "op": "probe_subject",
       "subjectId": "W06_RainWaterRipples",
-      "x": -140.0,
-      "y": 7920.0,
-      "z": 420.0
+      "x": -1237.5,
+      "y": 7680.3,
+      "z": 472.5
     },
     {
       "op": "set_camera_pose",
@@ -157,18 +157,34 @@
       "flag": true
     },
     {
+      "op": "set_camera_pose",
+      "x": 10660.0,
+      "y": -2492.0,
+      "z": 968,
+      "yaw": -27.5797,
+      "pitch": 8.2325
+    },
+    {
       "op": "probe_subject",
       "subjectId": "W07_ShelteredDryInterior",
-      "x": 10600.0,
-      "y": -2800.0,
-      "z": 860.0
+      "x": 11242.0,
+      "y": -2796.0,
+      "z": 1063
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 270.0,
+      "y": 9537.6,
+      "z": 518.0,
+      "yaw": -77.5994,
+      "pitch": -13.9826
     },
     {
       "op": "probe_subject",
       "subjectId": "W08_ExposedRainThreshold",
-      "x": 9600.0,
-      "y": -2800.0,
-      "z": 820.0
+      "x": 403.8,
+      "y": 8929.2,
+      "z": 362.9
     },
     {
       "op": "force_clock",
@@ -194,32 +210,40 @@
     },
     {
       "op": "set_camera_pose",
-      "x": 7920.0,
-      "y": -6010.0,
-      "z": 860.0,
-      "yaw": -37.789,
-      "pitch": 12.902
+      "x": 7790.0,
+      "y": -5730.0,
+      "z": 870.0,
+      "yaw": -46.0649,
+      "pitch": 9.8991
     },
     {
       "op": "probe_subject",
       "subjectId": "W09_SnowRoofAccumulation",
-      "x": 9300.0,
-      "y": -7080.0,
-      "z": 1260.0
+      "x": 8980.1,
+      "y": -6965.2,
+      "z": 1169.3
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -5260.0,
+      "y": -530.0,
+      "z": 1250.0,
+      "yaw": 18.2876,
+      "pitch": -13.3469
     },
     {
       "op": "probe_subject",
       "subjectId": "W10_WindDrivenSnow",
-      "x": 9300.0,
-      "y": -7080.0,
-      "z": 1260.0
+      "x": -3154.9,
+      "y": 165.7,
+      "z": 724.0
     },
     {
       "op": "probe_subject",
       "subjectId": "W11_SnowGroundCover",
-      "x": 9300.0,
-      "y": -7080.0,
-      "z": 1260.0
+      "x": -3154.9,
+      "y": 165.7,
+      "z": 724.0
     },
     {
       "op": "set_camera_pose",
@@ -239,11 +263,19 @@
       "flag": true
     },
     {
+      "op": "set_camera_pose",
+      "x": 10660.0,
+      "y": -2492.0,
+      "z": 968,
+      "yaw": -27.5797,
+      "pitch": 8.2325
+    },
+    {
       "op": "probe_subject",
       "subjectId": "W12_SnowDryInterior",
-      "x": 10600.0,
-      "y": -2800.0,
-      "z": 860.0
+      "x": 11242.0,
+      "y": -2796.0,
+      "z": 1063
     },
     {
       "op": "force_weather",

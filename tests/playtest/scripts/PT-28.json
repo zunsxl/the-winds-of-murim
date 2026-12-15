@@ -64,9 +64,9 @@
     {
       "op": "probe_subject",
       "subjectId": "D1_Dawn_Street_ROI",
-      "x": -16550.0,
-      "y": -2350.0,
-      "z": 366.0
+      "x": -17323.3,
+      "y": 485.5,
+      "z": 312.1
     },
     {
       "op": "set_camera_pose",
@@ -83,9 +83,9 @@
     {
       "op": "probe_subject",
       "subjectId": "D2_Dawn_Street_ROI",
-      "x": -4930.0,
-      "y": 160.0,
-      "z": 450.0
+      "x": -3120.0,
+      "y": -104.5,
+      "z": 294.0
     },
     {
       "op": "set_camera_pose",
@@ -103,16 +103,16 @@
       "op": "probe_subject",
       "subjectId": "D3_Dawn_Street_ROI",
       "x": -4200.0,
-      "y": -17900.0,
-      "z": 670.0
+      "y": -19544.0,
+      "z": 612.6
     },
     {
       "op": "set_camera_pose",
-      "x": 7880.0,
-      "y": -470.0,
-      "z": 900.0,
-      "yaw": -98.569,
-      "pitch": 0.388
+      "x": 7745.0,
+      "y": -1160.0,
+      "z": 891.0,
+      "yaw": 85.1517,
+      "pitch": 1.4524
     },
     {
       "op": "wait_frames",
@@ -121,9 +121,9 @@
     {
       "op": "probe_subject",
       "subjectId": "D4_Dawn_Street_ROI",
-      "x": 7880.0,
-      "y": -470.0,
-      "z": 900.0
+      "x": 7804.1,
+      "y": -462.7,
+      "z": 908.7
     },
     {
       "op": "set_camera_pose",
@@ -140,9 +140,9 @@
     {
       "op": "probe_subject",
       "subjectId": "D5_Dawn_Street_ROI",
-      "x": 18110.0,
-      "y": -17290.0,
-      "z": 1850.0
+      "x": 18739.7,
+      "y": -17453.4,
+      "z": 1816.0
     },
     {
       "op": "set_camera_pose",
@@ -159,9 +159,9 @@
     {
       "op": "probe_subject",
       "subjectId": "D6_Dawn_Street_ROI",
-      "x": -4630.0,
-      "y": 25500.0,
-      "z": 2780.0
+      "x": -4889.3,
+      "y": 24480.2,
+      "z": 3060.0
     },
     {
       "op": "force_clock",
@@ -191,9 +191,9 @@
     {
       "op": "probe_subject",
       "subjectId": "D1_Day_Street_ROI",
-      "x": -16550.0,
-      "y": -2350.0,
-      "z": 366.0
+      "x": -17323.3,
+      "y": 485.5,
+      "z": 312.1
     },
     {
       "op": "set_camera_pose",
@@ -210,9 +210,9 @@
     {
       "op": "probe_subject",
       "subjectId": "D2_Day_Street_ROI",
-      "x": -4930.0,
-      "y": 160.0,
-      "z": 450.0
+      "x": -3120.0,
+      "y": -104.5,
+      "z": 294.0
     },
     {
       "op": "set_camera_pose",
@@ -230,16 +230,16 @@
       "op": "probe_subject",
       "subjectId": "D3_Day_Street_ROI",
       "x": -4200.0,
-      "y": -17900.0,
-      "z": 670.0
+      "y": -19544.0,
+      "z": 612.6
     },
     {
       "op": "set_camera_pose",
-      "x": 7880.0,
-      "y": -470.0,
-      "z": 900.0,
-      "yaw": -98.569,
-      "pitch": 0.388
+      "x": 7745.0,
+      "y": -1160.0,
+      "z": 891.0,
+      "yaw": 85.1517,
+      "pitch": 1.4524
     },
     {
       "op": "wait_frames",
@@ -248,9 +248,9 @@
     {
       "op": "probe_subject",
       "subjectId": "D4_Day_Street_ROI",
-      "x": 7880.0,
-      "y": -470.0,
-      "z": 900.0
+      "x": 7804.1,
+      "y": -462.7,
+      "z": 908.7
     },
     {
       "op": "set_camera_pose",
@@ -267,9 +267,9 @@
     {
       "op": "probe_subject",
       "subjectId": "D5_Day_Street_ROI",
-      "x": 18110.0,
-      "y": -17290.0,
-      "z": 1850.0
+      "x": 18739.7,
+      "y": -17453.4,
+      "z": 1816.0
     },
     {
       "op": "set_camera_pose",
@@ -286,16 +286,16 @@
     {
       "op": "probe_subject",
       "subjectId": "D6_Day_Street_ROI",
-      "x": -4630.0,
-      "y": 25500.0,
-      "z": 2780.0
+      "x": -4889.3,
+      "y": 24480.2,
+      "z": 3060.0
     },
     {
       "op": "force_clock",
       "year": 1,
       "season": 0,
       "day": 2,
-      "tickInDay": 34200,
+      "tickInDay": 33300,
       "speed": 1,
       "flag": true
     },
@@ -318,9 +318,9 @@
     {
       "op": "probe_subject",
       "subjectId": "D1_Dusk_Street_ROI",
-      "x": -16550.0,
-      "y": -2350.0,
-      "z": 366.0
+      "x": -17323.3,
+      "y": 485.5,
+      "z": 312.1
     },
     {
       "op": "set_camera_pose",
@@ -337,9 +337,9 @@
     {
       "op": "probe_subject",
       "subjectId": "D2_Dusk_Street_ROI",
-      "x": -4930.0,
-      "y": 160.0,
-      "z": 450.0
+      "x": -3120.0,
+      "y": -104.5,
+      "z": 294.0
     },
     {
       "op": "set_camera_pose",
@@ -357,16 +357,16 @@
       "op": "probe_subject",
       "subjectId": "D3_Dusk_Street_ROI",
       "x": -4200.0,
-      "y": -17900.0,
-      "z": 670.0
+      "y": -19544.0,
+      "z": 612.6
     },
     {
       "op": "set_camera_pose",
-      "x": 7880.0,
-      "y": -470.0,
-      "z": 900.0,
-      "yaw": -98.569,
-      "pitch": 0.388
+      "x": 7745.0,
+      "y": -1160.0,
+      "z": 891.0,
+      "yaw": 85.1517,
+      "pitch": 1.4524
     },
     {
       "op": "wait_frames",
@@ -375,9 +375,9 @@
     {
       "op": "probe_subject",
       "subjectId": "D4_Dusk_Street_ROI",
-      "x": 7880.0,
-      "y": -470.0,
-      "z": 900.0
+      "x": 7804.1,
+      "y": -462.7,
+      "z": 908.7
     },
     {
       "op": "set_camera_pose",
@@ -394,9 +394,9 @@
     {
       "op": "probe_subject",
       "subjectId": "D5_Dusk_Street_ROI",
-      "x": 18110.0,
-      "y": -17290.0,
-      "z": 1850.0
+      "x": 18739.7,
+      "y": -17453.4,
+      "z": 1816.0
     },
     {
       "op": "set_camera_pose",
@@ -413,9 +413,9 @@
     {
       "op": "probe_subject",
       "subjectId": "D6_Dusk_Street_ROI",
-      "x": -4630.0,
-      "y": 25500.0,
-      "z": 2780.0
+      "x": -4889.3,
+      "y": 24480.2,
+      "z": 3060.0
     },
     {
       "op": "force_clock",
@@ -445,9 +445,9 @@
     {
       "op": "probe_subject",
       "subjectId": "D1_Night_Street_ROI",
-      "x": -16550.0,
-      "y": -2350.0,
-      "z": 366.0
+      "x": -17323.3,
+      "y": 485.5,
+      "z": 312.1
     },
     {
       "op": "set_camera_pose",
@@ -464,9 +464,9 @@
     {
       "op": "probe_subject",
       "subjectId": "D2_Night_Street_ROI",
-      "x": -4930.0,
-      "y": 160.0,
-      "z": 450.0
+      "x": -3120.0,
+      "y": -104.5,
+      "z": 294.0
     },
     {
       "op": "set_camera_pose",
@@ -484,16 +484,16 @@
       "op": "probe_subject",
       "subjectId": "D3_Night_Street_ROI",
       "x": -4200.0,
-      "y": -17900.0,
-      "z": 670.0
+      "y": -19544.0,
+      "z": 612.6
     },
     {
       "op": "set_camera_pose",
-      "x": 7880.0,
-      "y": -470.0,
-      "z": 900.0,
-      "yaw": -98.569,
-      "pitch": 0.388
+      "x": 7745.0,
+      "y": -1160.0,
+      "z": 891.0,
+      "yaw": 85.1517,
+      "pitch": 1.4524
     },
     {
       "op": "wait_frames",
@@ -502,9 +502,9 @@
     {
       "op": "probe_subject",
       "subjectId": "D4_Night_Street_ROI",
-      "x": 7880.0,
-      "y": -470.0,
-      "z": 900.0
+      "x": 7804.1,
+      "y": -462.7,
+      "z": 908.7
     },
     {
       "op": "set_camera_pose",
@@ -521,9 +521,9 @@
     {
       "op": "probe_subject",
       "subjectId": "D5_Night_Street_ROI",
-      "x": 18110.0,
-      "y": -17290.0,
-      "z": 1850.0
+      "x": 18739.7,
+      "y": -17453.4,
+      "z": 1816.0
     },
     {
       "op": "set_camera_pose",
@@ -540,9 +540,9 @@
     {
       "op": "probe_subject",
       "subjectId": "D6_Night_Street_ROI",
-      "x": -4630.0,
-      "y": 25500.0,
-      "z": 2780.0
+      "x": -4889.3,
+      "y": 24480.2,
+      "z": 3060.0
     },
     {
       "op": "audit_coverage",
