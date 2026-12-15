@@ -59,31 +59,41 @@
     },
     {
       "op": "wait_frames",
-      "frames": 15
+      "frames": 8
     },
     {
       "op": "record_begin",
       "clipStem": "PT-26-M01-Esc",
       "fps": 60,
-      "maxFrames": 240
+      "maxFrames": 720
     },
     {
       "op": "wait_frames",
-      "frames": 15
+      "frames": 240
     },
     {
       "op": "open_pause_menu"
     },
     {
+      "op": "assert_state",
+      "target": "paused",
+      "flag": true
+    },
+    {
       "op": "wait_frames",
-      "frames": 10
+      "frames": 120
     },
     {
       "op": "close_pause_menu"
     },
     {
+      "op": "assert_state",
+      "target": "paused",
+      "flag": false
+    },
+    {
       "op": "wait_frames",
-      "frames": 15
+      "frames": 240
     },
     {
       "op": "record_end",
@@ -91,40 +101,50 @@
     },
     {
       "op": "set_camera_pose",
-      "x": 9005.3,
-      "y": -20576.7,
-      "z": 863.7,
-      "yaw": 45.0,
-      "pitch": 12.0
+      "x": -1750.0,
+      "y": 7050.0,
+      "z": 540.0,
+      "yaw": -26.9566,
+      "pitch": 8.3167
     },
     {
       "op": "wait_frames",
-      "frames": 15
+      "frames": 8
     },
     {
       "op": "record_begin",
       "clipStem": "PT-26-M02-PassTime",
       "fps": 60,
-      "maxFrames": 240
+      "maxFrames": 720
     },
     {
       "op": "wait_frames",
-      "frames": 15
+      "frames": 240
     },
     {
       "op": "ui_open_pass_time"
     },
     {
+      "op": "assert_state",
+      "target": "paused",
+      "flag": true
+    },
+    {
       "op": "wait_frames",
-      "frames": 10
+      "frames": 120
     },
     {
       "op": "ui_click",
       "target": "pass_time_cancel"
     },
     {
+      "op": "assert_state",
+      "target": "paused",
+      "flag": false
+    },
+    {
       "op": "wait_frames",
-      "frames": 15
+      "frames": 240
     },
     {
       "op": "record_end",
@@ -132,35 +152,44 @@
     },
     {
       "op": "set_camera_pose",
-      "x": 7880.0,
-      "y": -470.0,
-      "z": 900.0,
-      "yaw": -98.569,
-      "pitch": 0.388
+      "x": 7740.0,
+      "y": 320.0,
+      "z": 913.0,
+      "yaw": -90.2581,
+      "pitch": 1.0322
     },
     {
       "op": "wait_frames",
-      "frames": 15
+      "frames": 8
     },
     {
       "op": "record_begin",
       "clipStem": "PT-26-M03-Settings",
       "fps": 60,
-      "maxFrames": 240
+      "maxFrames": 720
     },
     {
       "op": "wait_frames",
-      "frames": 15
+      "frames": 240
     },
     {
       "op": "open_pause_menu"
     },
     {
-      "op": "open_settings_modal"
+      "op": "wait_frames",
+      "frames": 2
+    },
+    {
+      "op": "ui_open_settings"
+    },
+    {
+      "op": "assert_state",
+      "target": "paused",
+      "flag": true
     },
     {
       "op": "wait_frames",
-      "frames": 10
+      "frames": 118
     },
     {
       "op": "ui_close_settings"
@@ -169,8 +198,13 @@
       "op": "close_pause_menu"
     },
     {
+      "op": "assert_state",
+      "target": "paused",
+      "flag": false
+    },
+    {
       "op": "wait_frames",
-      "frames": 15
+      "frames": 240
     },
     {
       "op": "record_end",
@@ -186,17 +220,17 @@
     },
     {
       "op": "wait_frames",
-      "frames": 15
+      "frames": 8
     },
     {
       "op": "record_begin",
       "clipStem": "PT-26-M04-FocusLoss",
       "fps": 60,
-      "maxFrames": 240
+      "maxFrames": 720
     },
     {
       "op": "wait_frames",
-      "frames": 15
+      "frames": 240
     },
     {
       "op": "simulate_focus",
@@ -204,19 +238,276 @@
     },
     {
       "op": "wait_frames",
-      "frames": 10
+      "frames": 2
+    },
+    {
+      "op": "assert_state",
+      "target": "paused",
+      "flag": true
+    },
+    {
+      "op": "wait_frames",
+      "frames": 118
     },
     {
       "op": "simulate_focus",
       "flag": true
     },
     {
+      "op": "close_pause_menu"
+    },
+    {
+      "op": "assert_state",
+      "target": "paused",
+      "flag": false
+    },
+    {
       "op": "wait_frames",
-      "frames": 15
+      "frames": 240
     },
     {
       "op": "record_end",
       "output": "PT-26-M04-FocusLoss.clip.json"
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -16550.0,
+      "y": -2350.0,
+      "z": 366.0,
+      "yaw": 105.255,
+      "pitch": -1.051
+    },
+    {
+      "op": "probe_subject",
+      "subjectId": "M01",
+      "x": -17323.3,
+      "y": 485.5,
+      "z": 312.1
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -9500.0,
+      "y": -6300.0,
+      "z": 260.0,
+      "yaw": 0.0,
+      "pitch": -12.0
+    },
+    {
+      "op": "probe_subject",
+      "subjectId": "M02",
+      "x": -7262.3,
+      "y": -6300.0,
+      "z": -215.6
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -540.0,
+      "y": 7735.0,
+      "z": 496.0,
+      "yaw": -175.5121,
+      "pitch": -1.9254
+    },
+    {
+      "op": "probe_subject",
+      "subjectId": "M03",
+      "x": -1237.5,
+      "y": 7680.3,
+      "z": 472.5
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 7745.0,
+      "y": -1160.0,
+      "z": 891.0,
+      "yaw": 85.1517,
+      "pitch": 1.4524
+    },
+    {
+      "op": "probe_subject",
+      "subjectId": "M04",
+      "x": 7804.1,
+      "y": -462.7,
+      "z": 908.7
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -16550.0,
+      "y": -2350.0,
+      "z": 366.0,
+      "yaw": 105.255,
+      "pitch": -1.051
+    },
+    {
+      "op": "probe_subject",
+      "subjectId": "M05",
+      "x": -17323.3,
+      "y": 485.5,
+      "z": 312.1
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -4930.0,
+      "y": 160.0,
+      "z": 450.0,
+      "yaw": -8.315,
+      "pitch": -4.873
+    },
+    {
+      "op": "probe_subject",
+      "subjectId": "M06",
+      "x": -3120.0,
+      "y": -104.5,
+      "z": 294.0
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -4200.0,
+      "y": -17900.0,
+      "z": 670.0,
+      "yaw": -90.0,
+      "pitch": -2.0
+    },
+    {
+      "op": "probe_subject",
+      "subjectId": "M07",
+      "x": -4200.0,
+      "y": -19544.0,
+      "z": 612.6
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 18110.0,
+      "y": -17290.0,
+      "z": 1850.0,
+      "yaw": -14.545,
+      "pitch": -2.995
+    },
+    {
+      "op": "probe_subject",
+      "subjectId": "M08",
+      "x": 18739.7,
+      "y": -17453.4,
+      "z": 1816.0
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -4630.0,
+      "y": 25500.0,
+      "z": 2780.0,
+      "yaw": -104.265,
+      "pitch": 14.902
+    },
+    {
+      "op": "probe_subject",
+      "subjectId": "M09",
+      "x": -4889.3,
+      "y": 24480.2,
+      "z": 3060.0
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 270.0,
+      "y": 9537.6,
+      "z": 518.0,
+      "yaw": -77.5994,
+      "pitch": -13.9826
+    },
+    {
+      "op": "probe_subject",
+      "subjectId": "M10",
+      "x": 403.8,
+      "y": 8929.2,
+      "z": 362.9
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 7790.0,
+      "y": -5730.0,
+      "z": 870.0,
+      "yaw": -46.0649,
+      "pitch": 9.8991
+    },
+    {
+      "op": "probe_subject",
+      "subjectId": "M11",
+      "x": 8980.1,
+      "y": -6965.2,
+      "z": 1169.3
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -5260.0,
+      "y": -530.0,
+      "z": 1250.0,
+      "yaw": 18.2876,
+      "pitch": -13.3469
+    },
+    {
+      "op": "probe_subject",
+      "subjectId": "M12",
+      "x": -3154.9,
+      "y": 165.7,
+      "z": 724.0
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 269.978739,
+      "y": 9537.638134,
+      "z": 518.0,
+      "yaw": -77.5994,
+      "pitch": -13.9826
+    },
+    {
+      "op": "probe_subject",
+      "subjectId": "M13",
+      "x": 373.468102,
+      "y": 9066.963138,
+      "z": 398.0
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 10660.0,
+      "y": -2492.0,
+      "z": 968.0,
+      "yaw": -27.5797,
+      "pitch": 8.2325
+    },
+    {
+      "op": "probe_subject",
+      "subjectId": "M14",
+      "x": 11242.0,
+      "y": -2796.0,
+      "z": 1063.0
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -1750.0,
+      "y": 7050.0,
+      "z": 540.0,
+      "yaw": -26.9566,
+      "pitch": 8.3167
+    },
+    {
+      "op": "probe_subject",
+      "subjectId": "M15",
+      "x": 0.0,
+      "y": 6160.0,
+      "z": 827.0
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -9559.533785,
+      "y": 643.158177,
+      "z": 390.0,
+      "yaw": -80.117,
+      "pitch": -16.447
+    },
+    {
+      "op": "probe_subject",
+      "subjectId": "M16",
+      "x": -9497.904746,
+      "y": 289.418355,
+      "z": 284.0
     },
     {
       "op": "audit_coverage",

@@ -5,16 +5,16 @@
     {
       "clipKey": "PT-25-open_estuary-day-stationary",
       "waterSetting": "open_estuary",
-      "targetSpeedCmPerSec": 110.0,
+      "targetSpeedCmPerSec": 65.0,
       "moving": false,
       "condition": "day",
       "tickInDay": 21600,
       "weather": 0,
       "durationSec": 12.0,
       "posCm": [
-        -19800,
-        -9000,
-        260
+        -19800.0,
+        -9000.0,
+        260.0
       ],
       "yawDeg": 90.0,
       "pitchDeg": -14.0
@@ -22,16 +22,16 @@
     {
       "clipKey": "PT-25-open_estuary-night-stationary",
       "waterSetting": "open_estuary",
-      "targetSpeedCmPerSec": 110.0,
+      "targetSpeedCmPerSec": 65.0,
       "moving": false,
       "condition": "night",
       "tickInDay": 41400,
       "weather": 0,
       "durationSec": 12.0,
       "posCm": [
-        -19800,
-        -9000,
-        260
+        -19800.0,
+        -9000.0,
+        260.0
       ],
       "yawDeg": 90.0,
       "pitchDeg": -14.0
@@ -39,16 +39,16 @@
     {
       "clipKey": "PT-25-open_estuary-rain-stationary",
       "waterSetting": "open_estuary",
-      "targetSpeedCmPerSec": 110.0,
+      "targetSpeedCmPerSec": 65.0,
       "moving": false,
       "condition": "rain",
       "tickInDay": 21600,
       "weather": 2,
       "durationSec": 12.0,
       "posCm": [
-        -19800,
-        -9000,
-        260
+        -19800.0,
+        -9000.0,
+        260.0
       ],
       "yawDeg": 90.0,
       "pitchDeg": -14.0
@@ -56,169 +56,241 @@
     {
       "clipKey": "PT-25-open_estuary-day-moving",
       "waterSetting": "open_estuary",
-      "targetSpeedCmPerSec": 110.0,
+      "targetSpeedCmPerSec": 65.0,
       "moving": true,
       "condition": "day",
       "tickInDay": 21600,
       "weather": 0,
       "durationSec": 12.0,
       "posCm": [
-        -19800,
-        -9000,
-        260
+        -19800.0,
+        -9000.0,
+        260.0
       ],
       "yawDeg": 90.0,
-      "pitchDeg": -14.0
+      "pitchDeg": -14.0,
+      "waypointsCm": [
+        [
+          -19800.0,
+          -9000.0,
+          260.0
+        ],
+        [
+          -19800.0,
+          -7000.0,
+          260.0
+        ]
+      ]
     },
     {
       "clipKey": "PT-25-open_estuary-night-moving",
       "waterSetting": "open_estuary",
-      "targetSpeedCmPerSec": 110.0,
+      "targetSpeedCmPerSec": 65.0,
       "moving": true,
       "condition": "night",
       "tickInDay": 41400,
       "weather": 0,
       "durationSec": 12.0,
       "posCm": [
-        -19800,
-        -9000,
-        260
+        -19800.0,
+        -9000.0,
+        260.0
       ],
       "yawDeg": 90.0,
-      "pitchDeg": -14.0
+      "pitchDeg": -14.0,
+      "waypointsCm": [
+        [
+          -19800.0,
+          -9000.0,
+          260.0
+        ],
+        [
+          -19800.0,
+          -7000.0,
+          260.0
+        ]
+      ]
     },
     {
       "clipKey": "PT-25-open_estuary-rain-moving",
       "waterSetting": "open_estuary",
-      "targetSpeedCmPerSec": 110.0,
+      "targetSpeedCmPerSec": 65.0,
       "moving": true,
       "condition": "rain",
       "tickInDay": 21600,
       "weather": 2,
       "durationSec": 12.0,
       "posCm": [
-        -19800,
-        -9000,
-        260
+        -19800.0,
+        -9000.0,
+        260.0
       ],
       "yawDeg": 90.0,
-      "pitchDeg": -14.0
+      "pitchDeg": -14.0,
+      "waypointsCm": [
+        [
+          -19800.0,
+          -9000.0,
+          260.0
+        ],
+        [
+          -19800.0,
+          -7000.0,
+          260.0
+        ]
+      ]
     },
     {
       "clipKey": "PT-25-sheltered_harbor-day-stationary",
       "waterSetting": "sheltered_harbor",
-      "targetSpeedCmPerSec": 110.0,
+      "targetSpeedCmPerSec": 28.0,
       "moving": false,
       "condition": "day",
       "tickInDay": 21600,
       "weather": 0,
       "durationSec": 12.0,
       "posCm": [
-        -16800,
-        -10000,
-        240
+        -17250.0,
+        -20000.0,
+        280.0
       ],
-      "yawDeg": 90.0,
-      "pitchDeg": -14.0
+      "yawDeg": -145.0,
+      "pitchDeg": -12.0
     },
     {
       "clipKey": "PT-25-sheltered_harbor-night-stationary",
       "waterSetting": "sheltered_harbor",
-      "targetSpeedCmPerSec": 110.0,
+      "targetSpeedCmPerSec": 28.0,
       "moving": false,
       "condition": "night",
       "tickInDay": 41400,
       "weather": 0,
       "durationSec": 12.0,
       "posCm": [
-        -16800,
-        -10000,
-        240
+        -17250.0,
+        -20000.0,
+        280.0
       ],
-      "yawDeg": 90.0,
-      "pitchDeg": -14.0
+      "yawDeg": -145.0,
+      "pitchDeg": -12.0
     },
     {
       "clipKey": "PT-25-sheltered_harbor-rain-stationary",
       "waterSetting": "sheltered_harbor",
-      "targetSpeedCmPerSec": 110.0,
+      "targetSpeedCmPerSec": 28.0,
       "moving": false,
       "condition": "rain",
       "tickInDay": 21600,
       "weather": 2,
       "durationSec": 12.0,
       "posCm": [
-        -16800,
-        -10000,
-        240
+        -17250.0,
+        -20000.0,
+        280.0
       ],
-      "yawDeg": 90.0,
-      "pitchDeg": -14.0
+      "yawDeg": -145.0,
+      "pitchDeg": -12.0
     },
     {
       "clipKey": "PT-25-sheltered_harbor-day-moving",
       "waterSetting": "sheltered_harbor",
-      "targetSpeedCmPerSec": 110.0,
+      "targetSpeedCmPerSec": 28.0,
       "moving": true,
       "condition": "day",
       "tickInDay": 21600,
       "weather": 0,
       "durationSec": 12.0,
       "posCm": [
-        -16800,
-        -10000,
-        240
+        -17250.0,
+        -20000.0,
+        280.0
       ],
-      "yawDeg": 90.0,
-      "pitchDeg": -14.0
+      "yawDeg": -145.0,
+      "pitchDeg": -12.0,
+      "waypointsCm": [
+        [
+          -17250.0,
+          -19500.0,
+          280.0
+        ],
+        [
+          -17250.0,
+          -21500.0,
+          280.0
+        ]
+      ]
     },
     {
       "clipKey": "PT-25-sheltered_harbor-night-moving",
       "waterSetting": "sheltered_harbor",
-      "targetSpeedCmPerSec": 110.0,
+      "targetSpeedCmPerSec": 28.0,
       "moving": true,
       "condition": "night",
       "tickInDay": 41400,
       "weather": 0,
       "durationSec": 12.0,
       "posCm": [
-        -16800,
-        -10000,
-        240
+        -17250.0,
+        -20000.0,
+        280.0
       ],
-      "yawDeg": 90.0,
-      "pitchDeg": -14.0
+      "yawDeg": -145.0,
+      "pitchDeg": -12.0,
+      "waypointsCm": [
+        [
+          -17250.0,
+          -19500.0,
+          280.0
+        ],
+        [
+          -17250.0,
+          -21500.0,
+          280.0
+        ]
+      ]
     },
     {
       "clipKey": "PT-25-sheltered_harbor-rain-moving",
       "waterSetting": "sheltered_harbor",
-      "targetSpeedCmPerSec": 110.0,
+      "targetSpeedCmPerSec": 28.0,
       "moving": true,
       "condition": "rain",
       "tickInDay": 21600,
       "weather": 2,
       "durationSec": 12.0,
       "posCm": [
-        -16800,
-        -10000,
-        240
+        -17250.0,
+        -20000.0,
+        280.0
       ],
-      "yawDeg": 90.0,
-      "pitchDeg": -14.0
+      "yawDeg": -145.0,
+      "pitchDeg": -12.0,
+      "waypointsCm": [
+        [
+          -17250.0,
+          -19500.0,
+          280.0
+        ],
+        [
+          -17250.0,
+          -21500.0,
+          280.0
+        ]
+      ]
     },
     {
       "clipKey": "PT-25-main_canal-day-stationary",
       "waterSetting": "main_canal",
-      "targetSpeedCmPerSec": 110.0,
+      "targetSpeedCmPerSec": 45.0,
       "moving": false,
       "condition": "day",
       "tickInDay": 21600,
       "weather": 0,
       "durationSec": 12.0,
       "posCm": [
-        -9500,
-        -6300,
-        240
+        -9500.0,
+        -6300.0,
+        240.0
       ],
       "yawDeg": 0.0,
       "pitchDeg": -14.0
@@ -226,16 +298,16 @@
     {
       "clipKey": "PT-25-main_canal-night-stationary",
       "waterSetting": "main_canal",
-      "targetSpeedCmPerSec": 110.0,
+      "targetSpeedCmPerSec": 45.0,
       "moving": false,
       "condition": "night",
       "tickInDay": 41400,
       "weather": 0,
       "durationSec": 12.0,
       "posCm": [
-        -9500,
-        -6300,
-        240
+        -9500.0,
+        -6300.0,
+        240.0
       ],
       "yawDeg": 0.0,
       "pitchDeg": -14.0
@@ -243,16 +315,16 @@
     {
       "clipKey": "PT-25-main_canal-rain-stationary",
       "waterSetting": "main_canal",
-      "targetSpeedCmPerSec": 110.0,
+      "targetSpeedCmPerSec": 45.0,
       "moving": false,
       "condition": "rain",
       "tickInDay": 21600,
       "weather": 2,
       "durationSec": 12.0,
       "posCm": [
-        -9500,
-        -6300,
-        240
+        -9500.0,
+        -6300.0,
+        240.0
       ],
       "yawDeg": 0.0,
       "pitchDeg": -14.0
@@ -260,67 +332,103 @@
     {
       "clipKey": "PT-25-main_canal-day-moving",
       "waterSetting": "main_canal",
-      "targetSpeedCmPerSec": 110.0,
+      "targetSpeedCmPerSec": 45.0,
       "moving": true,
       "condition": "day",
       "tickInDay": 21600,
       "weather": 0,
       "durationSec": 12.0,
       "posCm": [
-        -9500,
-        -6300,
-        240
+        -9500.0,
+        -6300.0,
+        240.0
       ],
       "yawDeg": 0.0,
-      "pitchDeg": -14.0
+      "pitchDeg": -14.0,
+      "waypointsCm": [
+        [
+          -9500.0,
+          -6300.0,
+          240.0
+        ],
+        [
+          -7500.0,
+          -6300.0,
+          240.0
+        ]
+      ]
     },
     {
       "clipKey": "PT-25-main_canal-night-moving",
       "waterSetting": "main_canal",
-      "targetSpeedCmPerSec": 110.0,
+      "targetSpeedCmPerSec": 45.0,
       "moving": true,
       "condition": "night",
       "tickInDay": 41400,
       "weather": 0,
       "durationSec": 12.0,
       "posCm": [
-        -9500,
-        -6300,
-        240
+        -9500.0,
+        -6300.0,
+        240.0
       ],
       "yawDeg": 0.0,
-      "pitchDeg": -14.0
+      "pitchDeg": -14.0,
+      "waypointsCm": [
+        [
+          -9500.0,
+          -6300.0,
+          240.0
+        ],
+        [
+          -7500.0,
+          -6300.0,
+          240.0
+        ]
+      ]
     },
     {
       "clipKey": "PT-25-main_canal-rain-moving",
       "waterSetting": "main_canal",
-      "targetSpeedCmPerSec": 110.0,
+      "targetSpeedCmPerSec": 45.0,
       "moving": true,
       "condition": "rain",
       "tickInDay": 21600,
       "weather": 2,
       "durationSec": 12.0,
       "posCm": [
-        -9500,
-        -6300,
-        240
+        -9500.0,
+        -6300.0,
+        240.0
       ],
       "yawDeg": 0.0,
-      "pitchDeg": -14.0
+      "pitchDeg": -14.0,
+      "waypointsCm": [
+        [
+          -9500.0,
+          -6300.0,
+          240.0
+        ],
+        [
+          -7500.0,
+          -6300.0,
+          240.0
+        ]
+      ]
     },
     {
       "clipKey": "PT-25-narrow_residential_canal-day-stationary",
       "waterSetting": "narrow_residential_canal",
-      "targetSpeedCmPerSec": 110.0,
+      "targetSpeedCmPerSec": 18.0,
       "moving": false,
       "condition": "day",
       "tickInDay": 21600,
       "weather": 0,
       "durationSec": 12.0,
       "posCm": [
-        -1700,
-        -1800,
-        240
+        -1700.0,
+        -1800.0,
+        240.0
       ],
       "yawDeg": 90.0,
       "pitchDeg": -14.0
@@ -328,16 +436,16 @@
     {
       "clipKey": "PT-25-narrow_residential_canal-night-stationary",
       "waterSetting": "narrow_residential_canal",
-      "targetSpeedCmPerSec": 110.0,
+      "targetSpeedCmPerSec": 18.0,
       "moving": false,
       "condition": "night",
       "tickInDay": 41400,
       "weather": 0,
       "durationSec": 12.0,
       "posCm": [
-        -1700,
-        -1800,
-        240
+        -1700.0,
+        -1800.0,
+        240.0
       ],
       "yawDeg": 90.0,
       "pitchDeg": -14.0
@@ -345,16 +453,16 @@
     {
       "clipKey": "PT-25-narrow_residential_canal-rain-stationary",
       "waterSetting": "narrow_residential_canal",
-      "targetSpeedCmPerSec": 110.0,
+      "targetSpeedCmPerSec": 18.0,
       "moving": false,
       "condition": "rain",
       "tickInDay": 21600,
       "weather": 2,
       "durationSec": 12.0,
       "posCm": [
-        -1700,
-        -1800,
-        240
+        -1700.0,
+        -1800.0,
+        240.0
       ],
       "yawDeg": 90.0,
       "pitchDeg": -14.0
@@ -362,257 +470,380 @@
     {
       "clipKey": "PT-25-narrow_residential_canal-day-moving",
       "waterSetting": "narrow_residential_canal",
-      "targetSpeedCmPerSec": 110.0,
+      "targetSpeedCmPerSec": 18.0,
       "moving": true,
       "condition": "day",
       "tickInDay": 21600,
       "weather": 0,
       "durationSec": 12.0,
       "posCm": [
-        -1700,
-        -1800,
-        240
+        -1700.0,
+        -1800.0,
+        240.0
       ],
       "yawDeg": 90.0,
-      "pitchDeg": -14.0
+      "pitchDeg": -14.0,
+      "waypointsCm": [
+        [
+          -1700.0,
+          -2600.0,
+          240.0
+        ],
+        [
+          -1700.0,
+          -600.0,
+          240.0
+        ]
+      ]
     },
     {
       "clipKey": "PT-25-narrow_residential_canal-night-moving",
       "waterSetting": "narrow_residential_canal",
-      "targetSpeedCmPerSec": 110.0,
+      "targetSpeedCmPerSec": 18.0,
       "moving": true,
       "condition": "night",
       "tickInDay": 41400,
       "weather": 0,
       "durationSec": 12.0,
       "posCm": [
-        -1700,
-        -1800,
-        240
+        -1700.0,
+        -1800.0,
+        240.0
       ],
       "yawDeg": 90.0,
-      "pitchDeg": -14.0
+      "pitchDeg": -14.0,
+      "waypointsCm": [
+        [
+          -1700.0,
+          -2600.0,
+          240.0
+        ],
+        [
+          -1700.0,
+          -600.0,
+          240.0
+        ]
+      ]
     },
     {
       "clipKey": "PT-25-narrow_residential_canal-rain-moving",
       "waterSetting": "narrow_residential_canal",
-      "targetSpeedCmPerSec": 110.0,
+      "targetSpeedCmPerSec": 18.0,
       "moving": true,
       "condition": "rain",
       "tickInDay": 21600,
       "weather": 2,
       "durationSec": 12.0,
       "posCm": [
-        -1700,
-        -1800,
-        240
+        -1700.0,
+        -1800.0,
+        240.0
       ],
       "yawDeg": 90.0,
-      "pitchDeg": -14.0
+      "pitchDeg": -14.0,
+      "waypointsCm": [
+        [
+          -1700.0,
+          -2600.0,
+          240.0
+        ],
+        [
+          -1700.0,
+          -600.0,
+          240.0
+        ]
+      ]
     },
     {
-      "clipKey": "PT-25-bridge_crossing-day-stationary",
-      "waterSetting": "bridge_crossing",
-      "targetSpeedCmPerSec": 110.0,
+      "clipKey": "PT-25-crossings-day-stationary",
+      "waterSetting": "crossings",
+      "targetSpeedCmPerSec": 35.0,
       "moving": false,
       "condition": "day",
       "tickInDay": 21600,
       "weather": 0,
       "durationSec": 12.0,
       "posCm": [
-        -3800,
-        -6400,
-        220
+        -3800.0,
+        -6400.0,
+        220.0
       ],
       "yawDeg": 180.0,
       "pitchDeg": -12.0
     },
     {
-      "clipKey": "PT-25-bridge_crossing-night-stationary",
-      "waterSetting": "bridge_crossing",
-      "targetSpeedCmPerSec": 110.0,
+      "clipKey": "PT-25-crossings-night-stationary",
+      "waterSetting": "crossings",
+      "targetSpeedCmPerSec": 35.0,
       "moving": false,
       "condition": "night",
       "tickInDay": 41400,
       "weather": 0,
       "durationSec": 12.0,
       "posCm": [
-        -3800,
-        -6400,
-        220
+        -3800.0,
+        -6400.0,
+        220.0
       ],
       "yawDeg": 180.0,
       "pitchDeg": -12.0
     },
     {
-      "clipKey": "PT-25-bridge_crossing-rain-stationary",
-      "waterSetting": "bridge_crossing",
-      "targetSpeedCmPerSec": 110.0,
+      "clipKey": "PT-25-crossings-rain-stationary",
+      "waterSetting": "crossings",
+      "targetSpeedCmPerSec": 35.0,
       "moving": false,
       "condition": "rain",
       "tickInDay": 21600,
       "weather": 2,
       "durationSec": 12.0,
       "posCm": [
-        -3800,
-        -6400,
-        220
+        -3800.0,
+        -6400.0,
+        220.0
       ],
       "yawDeg": 180.0,
       "pitchDeg": -12.0
     },
     {
-      "clipKey": "PT-25-bridge_crossing-day-moving",
-      "waterSetting": "bridge_crossing",
-      "targetSpeedCmPerSec": 110.0,
+      "clipKey": "PT-25-crossings-day-moving",
+      "waterSetting": "crossings",
+      "targetSpeedCmPerSec": 35.0,
       "moving": true,
       "condition": "day",
       "tickInDay": 21600,
       "weather": 0,
       "durationSec": 12.0,
       "posCm": [
-        -3800,
-        -6400,
-        220
+        -3800.0,
+        -6400.0,
+        220.0
       ],
       "yawDeg": 180.0,
-      "pitchDeg": -12.0
+      "pitchDeg": -12.0,
+      "waypointsCm": [
+        [
+          -3400.0,
+          -6400.0,
+          220.0
+        ],
+        [
+          -4800.0,
+          -6400.0,
+          220.0
+        ],
+        [
+          -5600.0,
+          -6400.0,
+          220.0
+        ]
+      ]
     },
     {
-      "clipKey": "PT-25-bridge_crossing-night-moving",
-      "waterSetting": "bridge_crossing",
-      "targetSpeedCmPerSec": 110.0,
+      "clipKey": "PT-25-crossings-night-moving",
+      "waterSetting": "crossings",
+      "targetSpeedCmPerSec": 35.0,
       "moving": true,
       "condition": "night",
       "tickInDay": 41400,
       "weather": 0,
       "durationSec": 12.0,
       "posCm": [
-        -3800,
-        -6400,
-        220
+        -3800.0,
+        -6400.0,
+        220.0
       ],
       "yawDeg": 180.0,
-      "pitchDeg": -12.0
+      "pitchDeg": -12.0,
+      "waypointsCm": [
+        [
+          -3400.0,
+          -6400.0,
+          220.0
+        ],
+        [
+          -4800.0,
+          -6400.0,
+          220.0
+        ],
+        [
+          -5600.0,
+          -6400.0,
+          220.0
+        ]
+      ]
     },
     {
-      "clipKey": "PT-25-bridge_crossing-rain-moving",
-      "waterSetting": "bridge_crossing",
-      "targetSpeedCmPerSec": 110.0,
+      "clipKey": "PT-25-crossings-rain-moving",
+      "waterSetting": "crossings",
+      "targetSpeedCmPerSec": 35.0,
       "moving": true,
       "condition": "rain",
       "tickInDay": 21600,
       "weather": 2,
       "durationSec": 12.0,
       "posCm": [
-        -3800,
-        -6400,
-        220
+        -3800.0,
+        -6400.0,
+        220.0
       ],
       "yawDeg": 180.0,
-      "pitchDeg": -12.0
+      "pitchDeg": -12.0,
+      "waypointsCm": [
+        [
+          -3400.0,
+          -6400.0,
+          220.0
+        ],
+        [
+          -4800.0,
+          -6400.0,
+          220.0
+        ],
+        [
+          -5600.0,
+          -6400.0,
+          220.0
+        ]
+      ]
     },
     {
-      "clipKey": "PT-25-shallow_shore-day-stationary",
-      "waterSetting": "shallow_shore",
-      "targetSpeedCmPerSec": 110.0,
+      "clipKey": "PT-25-steps-day-stationary",
+      "waterSetting": "steps",
+      "targetSpeedCmPerSec": 12.0,
       "moving": false,
       "condition": "day",
       "tickInDay": 21600,
       "weather": 0,
       "durationSec": 12.0,
       "posCm": [
-        -15800,
-        7400,
-        220
+        -17450.0,
+        -9800.0,
+        240.0
       ],
       "yawDeg": 0.0,
       "pitchDeg": -14.0
     },
     {
-      "clipKey": "PT-25-shallow_shore-night-stationary",
-      "waterSetting": "shallow_shore",
-      "targetSpeedCmPerSec": 110.0,
+      "clipKey": "PT-25-steps-night-stationary",
+      "waterSetting": "steps",
+      "targetSpeedCmPerSec": 12.0,
       "moving": false,
       "condition": "night",
       "tickInDay": 41400,
       "weather": 0,
       "durationSec": 12.0,
       "posCm": [
-        -15800,
-        7400,
-        220
+        -17450.0,
+        -9800.0,
+        240.0
       ],
       "yawDeg": 0.0,
       "pitchDeg": -14.0
     },
     {
-      "clipKey": "PT-25-shallow_shore-rain-stationary",
-      "waterSetting": "shallow_shore",
-      "targetSpeedCmPerSec": 110.0,
+      "clipKey": "PT-25-steps-rain-stationary",
+      "waterSetting": "steps",
+      "targetSpeedCmPerSec": 12.0,
       "moving": false,
       "condition": "rain",
       "tickInDay": 21600,
       "weather": 2,
       "durationSec": 12.0,
       "posCm": [
-        -15800,
-        7400,
-        220
+        -17450.0,
+        -9800.0,
+        240.0
       ],
       "yawDeg": 0.0,
       "pitchDeg": -14.0
     },
     {
-      "clipKey": "PT-25-shallow_shore-day-moving",
-      "waterSetting": "shallow_shore",
-      "targetSpeedCmPerSec": 110.0,
+      "clipKey": "PT-25-steps-day-moving",
+      "waterSetting": "steps",
+      "targetSpeedCmPerSec": 12.0,
       "moving": true,
       "condition": "day",
       "tickInDay": 21600,
       "weather": 0,
       "durationSec": 12.0,
       "posCm": [
-        -15800,
-        7400,
-        220
+        -17450.0,
+        -9800.0,
+        240.0
       ],
       "yawDeg": 0.0,
-      "pitchDeg": -14.0
+      "pitchDeg": -14.0,
+      "waypointsCm": [
+        [
+          -17450.0,
+          -10800.0,
+          240.0
+        ],
+        [
+          -17450.0,
+          -8800.0,
+          240.0
+        ]
+      ]
     },
     {
-      "clipKey": "PT-25-shallow_shore-night-moving",
-      "waterSetting": "shallow_shore",
-      "targetSpeedCmPerSec": 110.0,
+      "clipKey": "PT-25-steps-night-moving",
+      "waterSetting": "steps",
+      "targetSpeedCmPerSec": 12.0,
       "moving": true,
       "condition": "night",
       "tickInDay": 41400,
       "weather": 0,
       "durationSec": 12.0,
       "posCm": [
-        -15800,
-        7400,
-        220
+        -17450.0,
+        -9800.0,
+        240.0
       ],
       "yawDeg": 0.0,
-      "pitchDeg": -14.0
+      "pitchDeg": -14.0,
+      "waypointsCm": [
+        [
+          -17450.0,
+          -10800.0,
+          240.0
+        ],
+        [
+          -17450.0,
+          -8800.0,
+          240.0
+        ]
+      ]
     },
     {
-      "clipKey": "PT-25-shallow_shore-rain-moving",
-      "waterSetting": "shallow_shore",
-      "targetSpeedCmPerSec": 110.0,
+      "clipKey": "PT-25-steps-rain-moving",
+      "waterSetting": "steps",
+      "targetSpeedCmPerSec": 12.0,
       "moving": true,
       "condition": "rain",
       "tickInDay": 21600,
       "weather": 2,
       "durationSec": 12.0,
       "posCm": [
-        -15800,
-        7400,
-        220
+        -17450.0,
+        -9800.0,
+        240.0
       ],
       "yawDeg": 0.0,
-      "pitchDeg": -14.0
+      "pitchDeg": -14.0,
+      "waypointsCm": [
+        [
+          -17450.0,
+          -10800.0,
+          240.0
+        ],
+        [
+          -17450.0,
+          -8800.0,
+          240.0
+        ]
+      ]
     }
   ],
   "comparatorClips": [

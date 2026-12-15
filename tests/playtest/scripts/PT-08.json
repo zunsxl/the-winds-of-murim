@@ -75,7 +75,7 @@
       "year": 1,
       "season": 0,
       "day": 1,
-      "tickInDay": 19800,
+      "tickInDay": 21600,
       "speed": 1,
       "flag": true
     },
@@ -106,7 +106,7 @@
       "year": 1,
       "season": 0,
       "day": 1,
-      "tickInDay": 34200,
+      "tickInDay": 33300,
       "speed": 1,
       "flag": true
     },
@@ -125,8 +125,8 @@
     {
       "op": "assert_state",
       "target": "urban_light_weight",
-      "minValue": 0.99,
-      "maxValue": 1.01
+      "minValue": 0.4,
+      "maxValue": 0.6
     },
     {
       "op": "assert_state",
@@ -147,11 +147,11 @@
     },
     {
       "op": "set_camera_pose",
-      "x": 7880.0,
-      "y": -470.0,
-      "z": 900.0,
-      "yaw": -98.569,
-      "pitch": 0.388
+      "x": 7745.0,
+      "y": -1160.0,
+      "z": 891.0,
+      "yaw": 85.1517,
+      "pitch": 1.4524
     },
     {
       "op": "wait_frames",
@@ -163,11 +163,11 @@
     },
     {
       "op": "set_camera_pose",
-      "x": -5590.0,
-      "y": 22310.0,
-      "z": 4570.0,
-      "yaw": -138.8,
-      "pitch": -10.0
+      "x": -5160.0,
+      "y": 22195.0,
+      "z": 4715.0,
+      "yaw": -170.1342,
+      "pitch": -20.0066
     },
     {
       "op": "wait_frames",
@@ -179,11 +179,11 @@
     },
     {
       "op": "set_camera_pose",
-      "x": 10480.0,
-      "y": -2420.0,
-      "z": 955.0,
-      "yaw": 90.0,
-      "pitch": -5.0
+      "x": -9559.533785,
+      "y": 643.158177,
+      "z": 390.0,
+      "yaw": -80.117,
+      "pitch": -16.447
     },
     {
       "op": "wait_frames",

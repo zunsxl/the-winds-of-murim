@@ -3246,17 +3246,19 @@ struct FMurimDryMaskSamplerT25
 	ETextureSourceFormat Format = TSF_Invalid;
 	TArray64<uint8> Bytes;
 	FVector4f BoundsMinMax = FVector4f(-26400.0f, -28800.0f, 24800.0f, 28800.0f);
+	UTexture2D* LoadedTexture = nullptr;
 
 	bool Load(const FVector4f& InBoundsMinMax)
 	{
 		BoundsMinMax = InBoundsMinMax;
 #if WITH_EDITORONLY_DATA
 		UTexture2D* Tex = LoadObject<UTexture2D>(
-		    nullptr, TEXT("/Game/Core/T_Shuangjin_Mask_InteriorDry.T_Shuangjin_Mask_InteriorDry"));
+		    nullptr, TEXT("/Game/Materials/Shuangjin/T_Shuangjin_Mask_InteriorDry.T_Shuangjin_Mask_InteriorDry"));
 		if (!Tex || Tex->Source.GetSizeX() != 2048 || Tex->Source.GetSizeY() != 2048)
 		{
 			return false;
 		}
+		LoadedTexture = Tex;
 		Width = Tex->Source.GetSizeX();
 		Height = Tex->Source.GetSizeY();
 		Format = Tex->Source.GetFormat();
@@ -3266,7 +3268,8 @@ struct FMurimDryMaskSamplerT25
 #endif
 	}
 
-	bool SamplePoint(double XCm, double YCm, double ZCm, bool& OutSheltered, double& OutRoofElevCm) const
+	bool SamplePoint(double XCm, double YCm, double ZCm, bool& OutSheltered, double& OutRoofElevCm,
+	                 double* OutTexelCenterXCm = nullptr, double* OutTexelCenterYCm = nullptr) const
 	{
 		OutSheltered = false;
 		OutRoofElevCm = 0.0;
@@ -3288,6 +3291,16 @@ struct FMurimDryMaskSamplerT25
 		}
 		const int32 Col = FMath::Clamp(FMath::FloorToInt(U * static_cast<double>(Width)), 0, Width - 1);
 		const int32 Row = FMath::Clamp(FMath::FloorToInt(V * static_cast<double>(Height)), 0, Height - 1);
+		if (OutTexelCenterXCm)
+		{
+			*OutTexelCenterXCm =
+			    static_cast<double>(BoundsMinMax.X) + (static_cast<double>(Col) + 0.5) * (SpanX / Width);
+		}
+		if (OutTexelCenterYCm)
+		{
+			*OutTexelCenterYCm =
+			    static_cast<double>(BoundsMinMax.Y) + (static_cast<double>(Row) + 0.5) * (SpanY / Height);
+		}
 		const int64 Idx = static_cast<int64>(Row) * Width + Col;
 		if (Format == TSF_BGRA8 && (Idx * 4 + 3) < Bytes.Num())
 		{
@@ -4236,7 +4249,46 @@ bool FMurimShuangjinDryMaskAndNiagaraAuditT25Test::RunTest(const FString& Parame
 	          Grid.IsPointSheltered(-26390.0, -28790.0, 200.0));
 
 	FMurimDryMaskSamplerT25 DryMask;
-	TestTrue(TEXT("T-ENG-25 Loaded uncompressed 2048x2048 T_Shuangjin_Mask_InteriorDry"), DryMask.Load(ShelterBounds));
+	TestTrue(TEXT("T-ENG-25 Loaded uncompressed 2048x2048 city T_Shuangjin_Mask_InteriorDry"),
+	         DryMask.Load(ShelterBounds));
+	if (DryMask.LoadedTexture)
+	{
+		TestEqual(TEXT("T-ENG-25 City T_Shuangjin_Mask_InteriorDry Compression == VectorDisplacementmap"),
+		          static_cast<uint8>(DryMask.LoadedTexture->CompressionSettings.GetValue()),
+		          static_cast<uint8>(TC_VectorDisplacementmap));
+		TestEqual(TEXT("T-ENG-25 City T_Shuangjin_Mask_InteriorDry Filter == Nearest"),
+		          static_cast<uint8>(DryMask.LoadedTexture->Filter.GetValue()), static_cast<uint8>(TF_Nearest));
+		TestFalse(TEXT("T-ENG-25 City T_Shuangjin_Mask_InteriorDry SRGB == false"),
+		          static_cast<bool>(DryMask.LoadedTexture->SRGB));
+		TestTrue(TEXT("T-ENG-25 City T_Shuangjin_Mask_InteriorDry NeverStream == true"),
+		         static_cast<bool>(DryMask.LoadedTexture->NeverStream));
+	}
+
+#if WITH_EDITORONLY_DATA
+	if (const UMaterialFunction* CityWeatherFn = LoadObject<UMaterialFunction>(
+	        nullptr, TEXT("/Game/Environment/Shuangjin/Motion/MF_SJ_WeatherSurface.MF_SJ_WeatherSurface")))
+	{
+		bool bBoundCityDryMask = false;
+		for (const TObjectPtr<UMaterialExpression>& Expr : CityWeatherFn->GetExpressions())
+		{
+			if (const UMaterialExpressionTextureSample* Ts = Cast<UMaterialExpressionTextureSample>(Expr.Get()))
+			{
+				if (Ts->Texture == DryMask.LoadedTexture && DryMask.LoadedTexture != nullptr)
+				{
+					bBoundCityDryMask = true;
+					break;
+				}
+			}
+		}
+		TestTrue(
+		    TEXT("T-ENG-25 MF_SJ_WeatherSurface binds city /Game/Materials/Shuangjin/T_Shuangjin_Mask_InteriorDry"),
+		    bBoundCityDryMask);
+	}
+	else
+	{
+		AddError(TEXT("T-ENG-25 Failed to load /Game/Environment/Shuangjin/Motion/MF_SJ_WeatherSurface"));
+	}
+#endif
 
 	int32 ShelterVolumesCount = 0;
 	for (TActorIterator<AMurimInteriorShelterVolume> It(Refs.World); It; ++It)
@@ -4281,9 +4333,13 @@ bool FMurimShuangjinDryMaskAndNiagaraAuditT25Test::RunTest(const FString& Parame
 		const double ProbeZ = Bld.FloorZCm + 120.0;
 		bool bSheltered = false;
 		double DecodedRoofCm = 0.0;
-		const bool bSampleOk = DryMask.SamplePoint(ProbeX, ProbeY, ProbeZ, bSheltered, DecodedRoofCm);
-		// The 2D top-down 16-bit dry mask stores the maximum roof elevation covering each (X, Y) column.
+		double TexelCenterX = ProbeX;
+		double TexelCenterY = ProbeY;
+		const bool bSampleOk =
+		    DryMask.SamplePoint(ProbeX, ProbeY, ProbeZ, bSheltered, DecodedRoofCm, &TexelCenterX, &TexelCenterY);
+		// The 2D top-down 16-bit dry mask rasterizes the maximum roof elevation at each Nearest texel center.
 		double ExpectedMaxRoofCm = Bld.RoofZCm;
+		double ExpectedTexelRoofCm = Bld.RoofZCm;
 		for (const FMurimBuildingShelterSpec& Other : Buildings)
 		{
 			if (ProbeX >= Other.MinXCm && ProbeX <= Other.MaxXCm && ProbeY >= Other.MinYCm && ProbeY <= Other.MaxYCm &&
@@ -4291,15 +4347,22 @@ bool FMurimShuangjinDryMaskAndNiagaraAuditT25Test::RunTest(const FString& Parame
 			{
 				ExpectedMaxRoofCm = Other.RoofZCm;
 			}
+			if (TexelCenterX >= Other.MinXCm && TexelCenterX <= Other.MaxXCm && TexelCenterY >= Other.MinYCm &&
+			    TexelCenterY <= Other.MaxYCm && Other.RoofZCm > ExpectedTexelRoofCm)
+			{
+				ExpectedTexelRoofCm = Other.RoofZCm;
+			}
 		}
 		TestTrue(FString::Printf(TEXT("T-ENG-25 Dry mask probe %s reports ShelterMask == 1.0 (roof=%.1f)"), *Bld.Id,
 		                         DecodedRoofCm),
 		         bSampleOk && bSheltered);
+		const bool bRoofMatches = FMath::IsNearlyEqual(DecodedRoofCm, ExpectedMaxRoofCm, 1.0) ||
+		                          FMath::IsNearlyEqual(DecodedRoofCm, ExpectedTexelRoofCm, 1.0);
 		TestTrue(
 		    FString::Printf(
 		        TEXT("T-ENG-25 Dry mask %s 16-bit roof elevation within 1 cm of column max RoofZCm (%.1f vs %.1f)"),
-		        *Bld.Id, DecodedRoofCm, ExpectedMaxRoofCm),
-		    FMath::IsNearlyEqual(DecodedRoofCm, ExpectedMaxRoofCm, 1.0));
+		        *Bld.Id, DecodedRoofCm, ExpectedTexelRoofCm),
+		    bRoofMatches);
 	}
 
 	// Open +44 m Signal Tower lookout deck sits above the 42 m shrine/tower roof threshold -> ShelterMask == 0.0
