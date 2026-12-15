@@ -45,12 +45,15 @@
 #include "NiagaraParameterStore.h"
 #include "NiagaraRibbonRendererProperties.h"
 #include "NiagaraScript.h"
+#include "NiagaraSimCache.h"
+#include "NiagaraSimCacheFunctionLibrary.h"
 #include "NiagaraSpriteRendererProperties.h"
 #include "NiagaraSystem.h"
 #include "NiagaraSystemInstance.h"
 #include "NiagaraSystemInstanceController.h"
 #include "NiagaraTypes.h"
 #include "Misc/App.h"
+#include "RHI.h"
 #include "Settings/MurimUserSettings.h"
 #include "Camera/MurimPlayerController.h"
 #include "Core/MurimGameMode.h"
@@ -67,6 +70,57 @@ namespace
 		| EAutomationTestFlags::ClientContext
 		| EAutomationTestFlags::CommandletContext
 		| EAutomationTestFlags::ProductFilter;
+
+	bool IsRealRhiActive()
+	{
+		return FApp::CanEverRender() && GDynamicRHI != nullptr
+		    && GDynamicRHI->GetInterfaceType() != ERHIInterfaceType::Null;
+	}
+
+	int32 ReadSimulatedNiagaraParticleCount(
+		UWorld* World,
+		UNiagaraComponent* Comp,
+		const TCHAR* OptionalEmitterSubstr = nullptr,
+		bool* bOutCaptureSucceeded = nullptr)
+	{
+		if (bOutCaptureSucceeded)
+		{
+			*bOutCaptureSucceeded = false;
+		}
+		if (!World || !Comp)
+		{
+			return 0;
+		}
+		UNiagaraSimCache* SimCache = UNiagaraSimCacheFunctionLibrary::CreateNiagaraSimCache(World);
+		if (!SimCache)
+		{
+			return 0;
+		}
+		FNiagaraSimCacheCreateParameters CacheParams;
+		CacheParams.AttributeCaptureMode = ENiagaraSimCacheAttributeCaptureMode::All;
+		CacheParams.bAllowDataInterfaceCaching = false;
+		UNiagaraSimCache* OutCache = nullptr;
+		const bool bOk = UNiagaraSimCacheFunctionLibrary::CaptureNiagaraSimCacheImmediate(
+			SimCache, CacheParams, Comp, OutCache, /*bAdvanceSimulation=*/true, 0.05f);
+		if (bOutCaptureSucceeded)
+		{
+			*bOutCaptureSucceeded = bOk && OutCache != nullptr && OutCache->GetNumFrames() > 0;
+		}
+		if (!bOk || !OutCache || OutCache->GetNumFrames() <= 0)
+		{
+			return 0;
+		}
+		int32 TotalLive = 0;
+		for (int32 EmIdx = 0; EmIdx < OutCache->GetNumEmitters(); ++EmIdx)
+		{
+			const FString EmName = OutCache->GetEmitterName(EmIdx).ToString();
+			if (!OptionalEmitterSubstr || OptionalEmitterSubstr[0] == TEXT('\0') || EmName.Contains(OptionalEmitterSubstr))
+			{
+				TotalLive += OutCache->GetEmitterNumInstances(EmIdx, 0);
+			}
+		}
+		return TotalLive;
+	}
 }
 
 // T-ENG-02: UMurimTimeWeatherSubsystem MPC parameter snapshot matches MurimCore within 1e-4 and freezes when paused.
@@ -876,11 +930,30 @@ bool FMurimEightVfxAndConfigCompatT13Test::RunTest(const FString& Parameters)
 					const UNiagaraScript* SpawnScript = EData->SpawnScriptProps.Script;
 					const UNiagaraScript* UpdateScript = EData->UpdateScriptProps.Script;
 					const UNiagaraScript* GpuScript = EData->GetGPUComputeScript();
+					auto HasShelterDIs = [](const UNiagaraScript* Script) -> bool
+					{
+						bool bCells = false, bIndices = false, bBoxes = false;
+						for (const FNiagaraScriptDataInterfaceCompileInfo& DI : Script->GetVMExecutableData().DataInterfaceInfo)
+						{
+							const FString N = DI.Name.ToString();
+							bCells |= N.Contains(TEXT("ShelterCells"));
+							bIndices |= N.Contains(TEXT("ShelterIndices"));
+							bBoxes |= N.Contains(TEXT("ShelterRoofBoxes"));
+						}
+						return bCells && bIndices && bBoxes;
+					};
+					TestTrue(FString::Printf(TEXT("T-ENG-13 %s::%s uses GPUComputeSim with FixedBounds"),
+					                         Kind, *Handle.GetName().ToString()),
+					         EData->SimTarget == ENiagaraSimTarget::GPUComputeSim
+					             && EData->CalculateBoundsMode == ENiagaraEmitterCalculateBoundMode::Fixed);
 					if (EData->SimTarget == ENiagaraSimTarget::GPUComputeSim && GpuScript)
 					{
 						TestTrue(FString::Printf(TEXT("T-ENG-13 %s::%s GPU script compiled without error"),
 						                         Kind, *Handle.GetName().ToString()),
 						         GpuScript->GetLastCompileStatus() != ENiagaraScriptCompileStatus::NCS_Error);
+						TestTrue(FString::Printf(TEXT("T-ENG-13 %s::%s GPU script executes shelter grid DIs"),
+						                         Kind, *Handle.GetName().ToString()),
+						         HasShelterDIs(GpuScript));
 					}
 					else if (SpawnScript && UpdateScript)
 					{
@@ -888,18 +961,6 @@ bool FMurimEightVfxAndConfigCompatT13Test::RunTest(const FString& Parameters)
 						                         Kind, *Handle.GetName().ToString()),
 						         SpawnScript->GetLastCompileStatus() != ENiagaraScriptCompileStatus::NCS_Error &&
 						         UpdateScript->GetLastCompileStatus() != ENiagaraScriptCompileStatus::NCS_Error);
-						auto HasShelterDIs = [](const UNiagaraScript* Script) -> bool
-						{
-							bool bCells = false, bIndices = false, bBoxes = false;
-							for (const FNiagaraScriptDataInterfaceCompileInfo& DI : Script->GetVMExecutableData().DataInterfaceInfo)
-							{
-								const FString N = DI.Name.ToString();
-								bCells |= N.Contains(TEXT("ShelterCells"));
-								bIndices |= N.Contains(TEXT("ShelterIndices"));
-								bBoxes |= N.Contains(TEXT("ShelterRoofBoxes"));
-							}
-							return bCells && bIndices && bBoxes;
-						};
 						TestTrue(FString::Printf(TEXT("T-ENG-13 %s::%s SpawnScript executes shelter grid DIs"),
 						                         Kind, *Handle.GetName().ToString()),
 						         HasShelterDIs(SpawnScript));
@@ -909,9 +970,9 @@ bool FMurimEightVfxAndConfigCompatT13Test::RunTest(const FString& Parameters)
 					}
 				}
 
-				if (FApp::CanEverRender())
+				if (IsRealRhiActive())
 				{
-					auto CountLiveParticles = [&](bool bCovered) -> int32
+					auto CountLiveParticles = [&](bool bCovered, bool& bOutCaptured) -> int32
 					{
 						AActor* ProbeHost = World->SpawnActor<AActor>(FVector::ZeroVector, FRotator::ZeroRotator);
 						USceneComponent* ProbeRoot = NewObject<USceneComponent>(ProbeHost);
@@ -937,26 +998,19 @@ bool FMurimEightVfxAndConfigCompatT13Test::RunTest(const FString& Parameters)
 						}
 						ProbeComp->Activate(true);
 						ProbeComp->AdvanceSimulation(30, 0.05f);
-						int32 TotalLive = 0;
-						if (FNiagaraSystemInstanceControllerPtr Ctrl = ProbeComp->GetSystemInstanceController())
-						{
-							if (FNiagaraSystemInstance* Inst = Ctrl->GetSystemInstance_Unsafe())
-							{
-								for (const FNiagaraEmitterInstanceRef& Em : Inst->GetEmitters())
-								{
-									if (const FNiagaraDataBuffer* Buf = Em->GetParticleData().GetCurrentData())
-									{
-										TotalLive += static_cast<int32>(Buf->GetNumInstances());
-									}
-								}
-							}
-						}
+						const int32 TotalLive = ReadSimulatedNiagaraParticleCount(World, ProbeComp, nullptr, &bOutCaptured);
 						ProbeHost->Destroy();
 						return TotalLive;
 					};
 
-					const int32 ExposedLive = CountLiveParticles(/*bCovered=*/false);
-					const int32 CoveredLive = CountLiveParticles(/*bCovered=*/true);
+					bool bExposedCaptured = false;
+					bool bCoveredCaptured = false;
+					const int32 ExposedLive = CountLiveParticles(/*bCovered=*/false, bExposedCaptured);
+					const int32 CoveredLive = CountLiveParticles(/*bCovered=*/true, bCoveredCaptured);
+					TestTrue(FString::Printf(TEXT("T-ENG-13 Real-RHI %s exposed GPU sim-cache capture succeeded"), Kind),
+					         bExposedCaptured);
+					TestTrue(FString::Printf(TEXT("T-ENG-13 Real-RHI %s covered GPU sim-cache capture succeeded"), Kind),
+					         bCoveredCaptured);
 					TestTrue(FString::Printf(TEXT("T-ENG-13 Real-RHI %s exposed spawns live particles (%d > 0)"), Kind, ExposedLive),
 					         ExposedLive > 0);
 					TestEqual(FString::Printf(TEXT("T-ENG-13 Real-RHI %s covered by shelter kills particles"), Kind),
@@ -1566,26 +1620,25 @@ bool VerifyWindRibbonSystemT16(FAutomationTestBase& Test, UWorld* World)
 	}
 	bool bHasRibbonRenderer = false;
 	bool bLeaderSuppressed = false;
-	bool bEventLinked = false;
-	FGuid LeaderId;
-	for (const FNiagaraEmitterHandle& Handle : Sys->GetEmitterHandles())
-	{
-		if (Handle.GetName().ToString().Contains(TEXT("Leaders")))
-		{
-			LeaderId = Handle.GetId();
-			break;
-		}
-	}
+	bool bReaderLinked = false;
+	bool bAllGpuSim = !Sys->GetEmitterHandles().IsEmpty();
 	for (const FNiagaraEmitterHandle& Handle : Sys->GetEmitterHandles())
 	{
 		const FVersionedNiagaraEmitterData* Data = Handle.GetEmitterData();
 		if (!Data)
 		{
+			bAllGpuSim = false;
 			continue;
 		}
+		const UNiagaraScript* GpuScript = Data->GetGPUComputeScript();
+		bAllGpuSim &= (Data->SimTarget == ENiagaraSimTarget::GPUComputeSim)
+		           && (Data->CalculateBoundsMode == ENiagaraEmitterCalculateBoundMode::Fixed)
+		           && (Data->AllocationMode == EParticleAllocationMode::ManualEstimate)
+		           && GpuScript
+		           && (GpuScript->GetLastCompileStatus() != ENiagaraScriptCompileStatus::NCS_Error);
 		if (Handle.GetName().ToString().Contains(TEXT("Leaders")))
 		{
-			bLeaderSuppressed = !Data->UpdateScriptProps.EventGenerators.IsEmpty();
+			bLeaderSuppressed = Data->bRequiresPersistentIDs;
 			for (const UNiagaraRendererProperties* R : Data->GetRenderers())
 			{
 				bLeaderSuppressed &= !(R && R->GetIsEnabled());
@@ -1597,26 +1650,33 @@ bool VerifyWindRibbonSystemT16(FAutomationTestBase& Test, UWorld* World)
 			{
 				bHasRibbonRenderer |= (Cast<UNiagaraRibbonRendererProperties>(Props) != nullptr && Props->GetIsEnabled());
 			}
-			for (const FNiagaraEventScriptProperties& Evt : Data->GetEventHandlers())
+			if (GpuScript)
 			{
-				bEventLinked |= (LeaderId.IsValid() && Evt.SourceEmitterID == LeaderId && IsScriptCompiledOkT16(Evt.Script.Get()));
+				for (const FNiagaraScriptDataInterfaceCompileInfo& DI : GpuScript->GetVMExecutableData().DataInterfaceInfo)
+				{
+					bReaderLinked |= DI.Name.ToString().Contains(TEXT("LeaderReader"));
+				}
 			}
 			Test.TestTrue(TEXT("T-ENG-16 WindGustStreaks PreAllocationCount <= 220"), Data->PreAllocationCount <= 220);
 		}
 	}
 	Test.TestTrue(TEXT("T-ENG-16 WindGustStreaks uses active UNiagaraRibbonRendererProperties"), bHasRibbonRenderer);
-	Test.TestTrue(TEXT("T-ENG-16 WindGustLeaders renderer suppressed with LocationEvent generator"), bLeaderSuppressed);
-	Test.TestTrue(TEXT("T-ENG-16 WindGustStreaks event handler linked and compiled"), bEventLinked);
-	if (FApp::CanEverRender())
+	Test.TestTrue(TEXT("T-ENG-16 WindGustLeaders renderer suppressed with persistent IDs"), bLeaderSuppressed);
+	Test.TestTrue(TEXT("T-ENG-16 WindGustStreaks GPUComputeSim + ParticleRead linked and compiled"), bAllGpuSim && bReaderLinked);
+	if (IsRealRhiActive())
 	{
 		UNiagaraComponent* Comp = SpawnSoloNiagaraT16(World, Sys, 2.0f, 30);
-		const FNiagaraDataSet* TrailData = FindEmitterDataSetT16(Comp, TEXT("WindGustStreaks"));
-		const FNiagaraDataBuffer* Buffer = TrailData ? TrailData->GetCurrentData() : nullptr;
-		const int32 TrailCount = Buffer ? static_cast<int32>(Buffer->GetNumInstances()) : 0;
-		Test.TestTrue(TEXT("T-ENG-16 WindGustStreaks simulates ribbon segments > 0 and <= 220"),
+		bool bCaptured = false;
+		const int32 TrailCount = ReadSimulatedNiagaraParticleCount(World, Comp, TEXT("WindGustStreaks"), &bCaptured);
+		Test.TestTrue(TEXT("T-ENG-16 WindGustStreaks GPU sim-cache capture succeeded"), bCaptured);
+		Test.TestTrue(FString::Printf(TEXT("T-ENG-16 WindGustStreaks simulates ribbon segments > 0 and <= 220 (%d)"), TrailCount),
 		              TrailCount > 0 && TrailCount <= 220);
+		if (Comp && Comp->GetOwner())
+		{
+			Comp->GetOwner()->Destroy();
+		}
 	}
-	return bHasRibbonRenderer && bLeaderSuppressed && bEventLinked;
+	return bHasRibbonRenderer && bLeaderSuppressed && bAllGpuSim && bReaderLinked;
 }
 
 bool VerifyRainSplashHeadroomT16(FAutomationTestBase& Test, UWorld* World)
@@ -2609,7 +2669,7 @@ bool FMurimV3RuntimeAndGpuVfxT30Test::RunTest(const FString& Parameters)
 			};
 			const TCHAR* GpuKinds[] = {
 			    TEXT("Mist"), TEXT("RainWithRipples"), TEXT("Snow"), TEXT("AutumnLeaves2x2SubUV"),
-			    TEXT("BlossomPetals2x2SubUV"), TEXT("SunlitMotes"), TEXT("Fireflies"),
+			    TEXT("BlossomPetals2x2SubUV"), TEXT("SunlitMotes"), TEXT("Fireflies"), TEXT("WindGustStreaks"),
 			    TEXT("SJ_Floaters"), TEXT("SJ_Chimney"), TEXT("SJ_Cooking"), TEXT("SJ_Incense"),
 			    TEXT("SJ_Dust"), TEXT("SJ_Drip"), TEXT("SJ_Drain"), TEXT("SJ_Splash")
 			};
@@ -2621,9 +2681,13 @@ bool FMurimV3RuntimeAndGpuVfxT30Test::RunTest(const FString& Parameters)
 				TestNotNull(FString::Printf(TEXT("T-ENG-30 In-memory %s built"), Kind), P.ReturnValue);
 				if (P.ReturnValue && P.ReturnValue->GetEmitterHandles().Num() > 0)
 				{
-					const FVersionedNiagaraEmitterData* EData = P.ReturnValue->GetEmitterHandles()[0].GetEmitterData();
-					TestTrue(FString::Printf(TEXT("T-ENG-30 %s Emitter[0] is GPUComputeSim"), Kind),
-					         EData && EData->SimTarget == ENiagaraSimTarget::GPUComputeSim);
+					for (int32 EmIdx = 0; EmIdx < P.ReturnValue->GetEmitterHandles().Num(); ++EmIdx)
+					{
+						const FVersionedNiagaraEmitterData* EData = P.ReturnValue->GetEmitterHandles()[EmIdx].GetEmitterData();
+						TestTrue(FString::Printf(TEXT("T-ENG-30 %s Emitter[%d] is GPUComputeSim with FixedBounds"), Kind, EmIdx),
+						         EData && EData->SimTarget == ENiagaraSimTarget::GPUComputeSim
+						             && EData->CalculateBoundsMode == ENiagaraEmitterCalculateBoundMode::Fixed);
+					}
 					if (FString(Kind).Equals(TEXT("SJ_Floaters")))
 					{
 						FloaterSys = P.ReturnValue;
@@ -2703,7 +2767,7 @@ bool FMurimSavedGpuVfxAuditT30Test::RunTest(const FString& Parameters)
 	const TCHAR* OutdoorAssets[] = {
 	    MurimAssetPaths::ValleyMistVfx, MurimAssetPaths::RainVfx, MurimAssetPaths::SnowVfx,
 	    MurimAssetPaths::AutumnLeavesVfx, MurimAssetPaths::BlossomPetalsVfx,
-	    MurimAssetPaths::SunlitMotesVfx, MurimAssetPaths::FirefliesVfx
+	    MurimAssetPaths::SunlitMotesVfx, MurimAssetPaths::FirefliesVfx, MurimAssetPaths::WindGustVfx
 	};
 	for (const TCHAR* Path : OutdoorAssets)
 	{
@@ -2711,9 +2775,12 @@ bool FMurimSavedGpuVfxAuditT30Test::RunTest(const FString& Parameters)
 		TestNotNull(FString::Printf(TEXT("T-ENG-30 Saved outdoor asset %s loads"), Path), Sys);
 		if (Sys && Sys->GetEmitterHandles().Num() > 0)
 		{
-			const FVersionedNiagaraEmitterData* Data = Sys->GetEmitterHandles()[0].GetEmitterData();
-			TestTrue(FString::Printf(TEXT("T-ENG-30 Saved outdoor %s is GPUComputeSim"), Path),
-			         Data && Data->SimTarget == ENiagaraSimTarget::GPUComputeSim);
+			for (int32 EmIdx = 0; EmIdx < Sys->GetEmitterHandles().Num(); ++EmIdx)
+			{
+				const FVersionedNiagaraEmitterData* Data = Sys->GetEmitterHandles()[EmIdx].GetEmitterData();
+				TestTrue(FString::Printf(TEXT("T-ENG-30 Saved outdoor %s Emitter[%d] is GPUComputeSim"), Path, EmIdx),
+				         Data && Data->SimTarget == ENiagaraSimTarget::GPUComputeSim);
+			}
 		}
 	}
 	const TCHAR* SJAssets[] = {

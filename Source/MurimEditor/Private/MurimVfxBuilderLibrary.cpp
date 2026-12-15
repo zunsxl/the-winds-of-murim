@@ -8,6 +8,7 @@
 #include "Misc/PackageName.h"
 #include "NiagaraDataInterfaceArrayFloat.h"
 #include "NiagaraDataInterfaceArrayInt.h"
+#include "NiagaraDataInterfaceParticleRead.h"
 #include "NiagaraEditorSettings.h"
 #include "NiagaraEmitter.h"
 #include "NiagaraEmitterHandle.h"
@@ -594,6 +595,7 @@ namespace
 			Ribbon->TessellationMode = ENiagaraRibbonTessellationMode::Automatic;
 			Ribbon->UV0Settings.DistributionMode = ENiagaraRibbonUVDistributionMode::ScaledUsingRibbonSegmentLength;
 			Ribbon->bCastShadows = false;
+			Ribbon->bLinkOrderUseUniqueID = false;
 			Ribbon->SetIsEnabled(true);
 		}
 	}
@@ -637,7 +639,7 @@ namespace
 			{
 				return;
 			}
-			Data->SimTarget = (Recipe.bUseGpuSim && !Recipe.bUseRibbonRenderer)
+			Data->SimTarget = Recipe.bUseGpuSim
 			                      ? ENiagaraSimTarget::GPUComputeSim
 			                      : ENiagaraSimTarget::CPUSim;
 			Data->bLocalSpace = false;
@@ -830,6 +832,28 @@ namespace
 			LandRef, LandTopo, {TEXT("Height Offset")}, FNiagaraFloat(Recipe.LandscapeHeightOffset), *ContextPtr);
 	}
 
+	void ConfigureEmitterSpawnRate(
+		UNiagaraSystem* System,
+		FName EmitterName,
+		float SpawnRate,
+		FNiagaraExternalEditContext& Context)
+	{
+		FNiagaraExt_ModuleTopology SpawnRateTopo;
+		const FName SpawnRateMod = EnsureModuleInStack(
+			System,
+			{EmitterName, TEXT("EmitterUpdateScript"), TEXT("/Niagara/Modules/Emitter/SpawnRate.SpawnRate"), TEXT("SpawnRate")},
+			Context, SpawnRateTopo);
+		if (!SpawnRateMod.IsNone())
+		{
+			FNiagaraExt_StackItemReference ModRef(System, EmitterName, TEXT("EmitterUpdateScript"), SpawnRateMod);
+			FName SpawnInput;
+			if (FindEditableInputName(SpawnRateTopo, {TEXT("SpawnRate")}, SpawnInput))
+			{
+				BindFloatMultiplyUserParam(ModRef, SpawnInput, SpawnRate, MurimNiagaraParams::SpawnRateScale, Context);
+			}
+		}
+	}
+
 	void ConfigureSpawnModules(
 		UNiagaraSystem* System,
 		const FEmitterRecipe& Recipe,
@@ -838,20 +862,7 @@ namespace
 	{
 		if (bHasSpawnRate)
 		{
-			FNiagaraExt_ModuleTopology SpawnRateTopo;
-			const FName SpawnRateMod = EnsureModuleInStack(
-				System,
-				{Recipe.EmitterName, TEXT("EmitterUpdateScript"), TEXT("/Niagara/Modules/Emitter/SpawnRate.SpawnRate"), TEXT("SpawnRate")},
-				*ContextPtr, SpawnRateTopo);
-			if (!SpawnRateMod.IsNone())
-			{
-				FNiagaraExt_StackItemReference ModRef(System, Recipe.EmitterName, TEXT("EmitterUpdateScript"), SpawnRateMod);
-				FName SpawnInput;
-				if (FindEditableInputName(SpawnRateTopo, {TEXT("SpawnRate")}, SpawnInput))
-				{
-					BindFloatMultiplyUserParam(ModRef, SpawnInput, Recipe.SpawnRate, MurimNiagaraParams::SpawnRateScale, *ContextPtr);
-				}
-			}
+			ConfigureEmitterSpawnRate(System, Recipe.EmitterName, Recipe.SpawnRate, *ContextPtr);
 		}
 
 		ConfigureInitializeParticle(System, Recipe, ContextPtr);
@@ -1663,7 +1674,7 @@ namespace
 		R.CurlStrength = 12.0f;
 		R.CurlFrequency = 0.08f;
 		R.BaseColor = FLinearColor(0.84f, 0.90f, 0.95f, 0.0f);
-		R.bUseGpuSim = false;
+		R.bUseGpuSim = true;
 		return R;
 	}
 
@@ -1674,7 +1685,7 @@ namespace
 		R.MaxParticles = FMath::Clamp(MaxParticles, 16, 220);
 		R.LifetimeMin = 0.90f;
 		R.LifetimeMax = 1.15f;
-		R.SpawnRate = 0.0f;
+		R.SpawnRate = FMath::Min(95.0f, static_cast<float>(R.MaxParticles) * 0.45f);
 		R.BaseVelocity = FVector3f(760.0f, 440.0f, 0.0f);
 		R.WindScale = 520.0f;
 		R.CurlStrength = 12.0f;
@@ -1682,7 +1693,7 @@ namespace
 		R.RibbonWidth = 18.0f;
 		R.BaseColor = FLinearColor(0.84f, 0.90f, 0.95f, 0.14f);
 		R.bUseRibbonRenderer = true;
-		R.bUseGpuSim = false;
+		R.bUseGpuSim = true;
 		return R;
 	}
 
@@ -1807,60 +1818,79 @@ namespace
 		ConfigureWindRibbonAlphaTaper(System, EmitterName, ContextPtr);
 	}
 
-	void LinkRibbonEventHandler(
-		UNiagaraSystem* System,
-		FName LeaderEmitterName,
-		FName TrailEmitterName)
+	UNiagaraScript* CreateAttachToWindLeaderModule(UNiagaraSystem* System)
 	{
-		FGuid LeaderHandleId;
-		FName LeaderEventName = TEXT("LocationEvent");
-		for (const FNiagaraEmitterHandle& Handle : System->GetEmitterHandles())
+		const FString AttachHlsl = TEXT(
+			"int NumLeaders;\n"
+			"LeaderReader.GetNumParticles(NumLeaders);\n"
+			"int SafeCount = max(NumLeaders, 1);\n"
+			"int PickIdx = (NumLeaders > 0) ? (abs(TotalSpawned + ExecIdx) % SafeCount) : 0;\n"
+			"bool bValidPos;\n"
+			"float3 LeaderPos;\n"
+			"LeaderReader.GetPositionByIndex<Attribute=\"Position\">(PickIdx, bValidPos, LeaderPos);\n"
+			"bool bValidID;\n"
+			"NiagaraID LeaderID;\n"
+			"LeaderReader.GetIDByIndex<Attribute=\"ID\">(PickIdx, bValidID, LeaderID);\n"
+			"bool bOk = (NumLeaders > 0) && bValidPos && bValidID;\n"
+			"OutPosition = bOk ? LeaderPos : ParticlePos;\n"
+			"OutRibbonID.Index = bOk ? LeaderID.Index : -1;\n"
+			"OutRibbonID.AcquireTag = bOk ? LeaderID.AcquireTag : 0;\n"
+			"OutRibbonLinkOrder = EngineTime;\n");
+
+		const TArray<FCustomHlslPinSpec> Inputs = {
+			{TEXT("Particles.Position"), TEXT("ParticlePos"), FNiagaraTypeDefinition::GetPositionDef()},
+			{TEXT("Engine.Time"), TEXT("EngineTime"), FNiagaraTypeDefinition::GetFloatDef()},
+			{TEXT("Engine.ExecIndex"), TEXT("ExecIdx"), FNiagaraTypeDefinition::GetIntDef()},
+			{TEXT("Engine.Emitter.TotalSpawnedParticles"), TEXT("TotalSpawned"), FNiagaraTypeDefinition::GetIntDef()},
+			{TEXT("Module.LeaderReader"), TEXT("LeaderReader"), FNiagaraTypeDefinition(UNiagaraDataInterfaceParticleRead::StaticClass())},
+		};
+		const TArray<FCustomHlslPinSpec> Outputs = {
+			{TEXT("Particles.Position"), TEXT("OutPosition"), FNiagaraTypeDefinition::GetPositionDef()},
+			{TEXT("Particles.RibbonID"), TEXT("OutRibbonID"), FNiagaraTypeDefinition::GetIDDef()},
+			{TEXT("Particles.RibbonLinkOrder"), TEXT("OutRibbonLinkOrder"), FNiagaraTypeDefinition::GetFloatDef()},
+		};
+		return CreateScratchPadHlslModule(System, FName(TEXT("MurimAttachToWindLeader")), AttachHlsl, Inputs, Outputs);
+	}
+
+	UNiagaraScript* CreateWindTrailValidateUpdateModule(UNiagaraSystem* System)
+	{
+		const FString ValidateHlsl = TEXT("OutAlive = InAlive && (InRibbonID.Index >= 0);\n");
+		const TArray<FCustomHlslPinSpec> Inputs = {
+			{TEXT("DataInstance.Alive"), TEXT("InAlive"), FNiagaraTypeDefinition::GetBoolDef()},
+			{TEXT("Particles.RibbonID"), TEXT("InRibbonID"), FNiagaraTypeDefinition::GetIDDef()},
+		};
+		const TArray<FCustomHlslPinSpec> Outputs = {
+			{TEXT("DataInstance.Alive"), TEXT("OutAlive"), FNiagaraTypeDefinition::GetBoolDef()},
+		};
+		return CreateScratchPadHlslModule(System, FName(TEXT("MurimWindTrailValidateUpdate")), ValidateHlsl, Inputs, Outputs);
+	}
+
+	void ConfigureWindLeaderReaderBinding(
+		UNiagaraSystem* System,
+		FName TrailEmitterName,
+		FName AttachModName,
+		FName LeaderEmitterName,
+		FNiagaraExternalEditContext& Context)
+	{
+		if (AttachModName.IsNone())
 		{
-			if (Handle.GetName() != LeaderEmitterName)
-			{
-				continue;
-			}
-			LeaderHandleId = Handle.GetId();
-			const FVersionedNiagaraEmitterData* LData = Handle.GetEmitterData();
-			if (LData && !LData->UpdateScriptProps.EventGenerators.IsEmpty())
-			{
-				LeaderEventName = LData->UpdateScriptProps.EventGenerators[0].ID;
-			}
-			break;
-		}
-		if (!LeaderHandleId.IsValid())
-		{
-			UE_LOG(LogMurimVfxBuilder, Warning, TEXT("Ribbon leader emitter '%s' not found; skipping event handler link."),
-			       *LeaderEmitterName.ToString());
 			return;
 		}
-		for (const FNiagaraEmitterHandle& Handle : System->GetEmitterHandles())
+		FNiagaraExt_StackItemReference ModRef(System, TrailEmitterName, TEXT("ParticleSpawnScript"), AttachModName);
+		FNiagaraExt_ModuleTopology ModTopo;
+		UNiagaraExternalEditUtilities::GetModuleTopology(ModRef, ModTopo, Context);
+		FName ReaderInputName;
+		if (!FindEditableInputName(ModTopo, {TEXT("LeaderReader"), TEXT("Module.LeaderReader")}, ReaderInputName))
 		{
-			if (Handle.GetName() != TrailEmitterName)
-			{
-				continue;
-			}
-			FVersionedNiagaraEmitterData* TData = Handle.GetEmitterData();
-			if (!TData)
-			{
-				continue;
-			}
-			for (const FNiagaraEventScriptProperties& Evt : TData->GetEventHandlers())
-			{
-				FNiagaraEventScriptProperties* MutableEvt =
-					Evt.Script ? TData->GetEventHandlerByIdUnsafe(Evt.Script->GetUsageId()) : nullptr;
-				if (!MutableEvt)
-				{
-					continue;
-				}
-				MutableEvt->SourceEmitterID = LeaderHandleId;
-				MutableEvt->SourceEventName = LeaderEventName;
-				MutableEvt->ExecutionMode = EScriptExecutionMode::SpawnedParticles;
-				MutableEvt->SpawnNumber = 1;
-				MutableEvt->MaxEventsPerFrame = 64;
-				MutableEvt->UpdateAttributeInitialValues = true;
-			}
+			UE_LOG(LogMurimVfxBuilder, Warning, TEXT("LeaderReader input missing on %s::%s."), *TrailEmitterName.ToString(), *AttachModName.ToString());
+			return;
 		}
+		FNiagaraExt_StackItemReference InputRef = ModRef;
+		InputRef.InputNameStack.Add(ReaderInputName);
+		FNiagaraExt_StackInputValue ReaderVal;
+		ReaderVal.InitializeAs<FNiagaraExt_StackInputData_DataInterface>().PropertyValues =
+			FString::Printf(TEXT("{\"EmitterBinding\":{\"BindingMode\":\"Other\",\"EmitterName\":\"%s\"}}"), *LeaderEmitterName.ToString());
+		UNiagaraExternalEditUtilities::SetStackInputData(InputRef, ReaderVal, Context);
 	}
 
 	void BuildWindGustRibbonSystem(
@@ -1881,39 +1911,32 @@ namespace
 		ConfigureSpawnModules(System, LeaderRecipe, ContextPtr, true);
 		ConfigureUpdateModules(System, LeaderRecipe, ContextPtr);
 		AttachModuleToSpawnAndUpdate(System, LeaderRecipe.EmitterName, SpawnShelterModule, UpdateShelterModule, *ContextPtr);
-
-		FNiagaraExt_ModuleTopology GenEvtTopo;
-		const FName GenEvtMod = EnsureModuleInStack(
-			System,
-			{LeaderRecipe.EmitterName, TEXT("ParticleUpdateScript"),
-			 TEXT("/Niagara/Modules/Events/GenerateLocationEvent.GenerateLocationEvent"), TEXT("GenerateLocationEvent")},
-			*ContextPtr, GenEvtTopo);
-		if (!GenEvtMod.IsNone())
-		{
-			FNiagaraExt_StackItemReference GenRef(
-				System, LeaderRecipe.EmitterName, TEXT("ParticleUpdateScript"), GenEvtMod);
-			SetInputEnumByName(GenRef, TEXT("Event Type"), TEXT("Send Rate"), *ContextPtr);
-			RebuildEditContextAfterSwitch(System, ContextPtr, GenRef, GenEvtTopo);
-			SetTypedInput<FNiagaraFloat>(GenRef, GenEvtTopo, {TEXT("Event Send Rate")}, FNiagaraFloat(22.0f), *ContextPtr);
-		}
 		ConfigureEmitterPropertiesAndRenderer(System, LeaderRecipe, nullptr, true);
 
-		UNiagaraEmitter* RibbonTemplate =
-			LoadTemplateEmitter(TEXT("/Niagara/DefaultAssets/Templates/Emitters/LocationBasedRibbon.LocationBasedRibbon"));
-		if (!RibbonTemplate)
-		{
-			UE_LOG(LogMurimVfxBuilder, Warning,
-			       TEXT("LocationBasedRibbon template unavailable; falling back to MinimalTemplate for WindGustStreaks."));
-		}
 		const FEmitterRecipe TrailRecipe = MakeWindGustStreaksRecipe(MaxParticles);
 		FNiagaraExt_EmitterTopology TrailTopo;
-		UNiagaraExternalEditUtilities::AddEmitter(
-			RibbonTemplate ? RibbonTemplate : MinimalTemplate, TrailRecipe.EmitterName, TrailTopo, *ContextPtr);
+		UNiagaraExternalEditUtilities::AddEmitter(MinimalTemplate, TrailRecipe.EmitterName, TrailTopo, *ContextPtr);
 		ConfigureInfiniteEmitterLooping(System, TrailRecipe.EmitterName, ContextPtr);
+		ConfigureEmitterSpawnRate(System, TrailRecipe.EmitterName, TrailRecipe.SpawnRate, *ContextPtr);
+
 		ConfigureInitializeParticle(System, TrailRecipe, ContextPtr);
+		UNiagaraScript* AttachLeaderModule = CreateAttachToWindLeaderModule(System);
+		UNiagaraScript* ValidateTrailModule = CreateWindTrailValidateUpdateModule(System);
+		if (AttachLeaderModule)
+		{
+			FNiagaraExt_ModuleTopology AttachTopo;
+			FNiagaraExt_StackItemReference SpawnRef(System, TrailRecipe.EmitterName, TEXT("ParticleSpawnScript"));
+			UNiagaraExternalEditUtilities::AddModule(SpawnRef, AttachLeaderModule, AttachTopo, *ContextPtr);
+			ConfigureWindLeaderReaderBinding(System, TrailRecipe.EmitterName, AttachTopo.ModuleName, LeaderRecipe.EmitterName, *ContextPtr);
+		}
 		ConfigureWindRibbonTaper(System, TrailRecipe.EmitterName, ContextPtr);
 		AttachModuleToSpawnAndUpdate(System, TrailRecipe.EmitterName, SpawnShelterModule, UpdateShelterModule, *ContextPtr);
-		LinkRibbonEventHandler(System, LeaderRecipe.EmitterName, TrailRecipe.EmitterName);
+		if (ValidateTrailModule)
+		{
+			FNiagaraExt_ModuleTopology ValTopo;
+			FNiagaraExt_StackItemReference UpdateRef(System, TrailRecipe.EmitterName, TEXT("ParticleUpdateScript"));
+			UNiagaraExternalEditUtilities::AddModule(UpdateRef, ValidateTrailModule, ValTopo, *ContextPtr);
+		}
 		ConfigureEmitterPropertiesAndRenderer(System, TrailRecipe, Material, false);
 	}
 
