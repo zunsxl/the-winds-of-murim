@@ -312,14 +312,23 @@ def _is_v020_or_newer(version_label: str) -> bool:
     return tuple(nums) >= (0, 2, 0)
 
 
-def slice_decisions(decisions_path: Path, version_label: str, cited_decs: set[str]) -> str:
-    """Extract active standing rules, art rules, current version decisions, and cited DEC-* bullets."""
+def slice_decisions(
+    decisions_path: Path,
+    version_label: str,
+    cited_decs: set[str],
+    *,
+    include_art_rules: bool = True,
+    include_pivot_full: bool = False,
+) -> str:
+    """Extract active standing rules, current version decisions, optional art rules, and cited DEC-* bullets."""
     if not decisions_path.is_file():
         return ""
     text = decisions_path.read_text(encoding="utf-8", errors="replace")
     _, sections = parse_markdown_sections(text)
-    keep_titles = {"standing rules", "art sourcing rules", f"{version_label.lower()} decisions"}
-    if _is_v020_or_newer(version_label):
+    keep_titles = {"standing rules", f"{version_label.lower()} decisions"}
+    if include_art_rules:
+        keep_titles.add("art sourcing rules")
+    if include_pivot_full and _is_v020_or_newer(version_label):
         keep_titles.add("open-world pivot decisions (`v0.2.0+`)")
 
     kept_blocks: list[str] = []
@@ -342,15 +351,29 @@ def slice_decisions(decisions_path: Path, version_label: str, cited_decs: set[st
     return "\n\n".join(kept_blocks)
 
 
-def _expand_section_number_ranges(scope_text: str) -> set[str]:
-    """Expand Overview subsection ranges like '§2.1–§2.3' or '§2.1–2.4' into {'2.1', '2.2', '2.3'}."""
-    nums: set[str] = set()
-    for match in re.finditer(r"§(\d+)\.(\d+)(?:\]\([^)]*\))?\s*[–\-]\s*(?:\[)?§?(?:\d+\.)?(\d+)", scope_text):
+def _expand_section_number_ranges(scope_text: str) -> tuple[set[str], set[str]]:
+    """Expand plain & linked Overview section references ('§2.1–2.4', '§§1–3', '§2.4') into (minor_nums, major_nums)."""
+    minor_nums: set[str] = set()
+    major_nums: set[str] = set()
+    # Minor ranges: §2.1–2.4 or §§2.1–§2.5
+    for match in re.finditer(r"§{1,2}(\d+)\.(\d+)(?:\]\([^)]*\))?\s*[–\-]\s*(?:\[)?§?(?:\d+\.)?(\d+)", scope_text):
         major, start_m, end_m = int(match.group(1)), int(match.group(2)), int(match.group(3))
         if end_m >= start_m and (end_m - start_m) <= 20:
             for minor in range(start_m, end_m + 1):
-                nums.add(f"{major}.{minor}")
-    return nums
+                minor_nums.add(f"{major}.{minor}")
+    # Major ranges: §§1–3 or §2–3 (not immediately followed by a decimal)
+    for match in re.finditer(r"§{1,2}(\d+)(?!\.\d)(?:\]\([^)]*\))?\s*[–\-]\s*(?:\[)?§?(\d+)(?!\.\d)", scope_text):
+        start_maj, end_maj = int(match.group(1)), int(match.group(2))
+        if end_maj >= start_maj and (end_maj - start_maj) <= 15:
+            for maj in range(start_maj, end_maj + 1):
+                major_nums.add(str(maj))
+    # Single minor refs: §2.4
+    for match in re.finditer(r"§{1,2}(\d+\.\d+)\b", scope_text):
+        minor_nums.add(match.group(1))
+    # Single major refs: §1, §3 (not followed by .digit)
+    for match in re.finditer(r"§{1,2}(\d+)(?!\.\d)\b", scope_text):
+        major_nums.add(match.group(1))
+    return minor_nums, major_nums
 
 
 def _select_overview_sections(
@@ -366,18 +389,26 @@ def _select_overview_sections(
             continue
         if in_overview:
             overview_secs.append(sec)
-    if not anchors:
+
+    minor_nums, major_nums = _expand_section_number_ranges(scope_text)
+    if not anchors and not minor_nums and not major_nums:
         return [s.body for s in overview_secs]
 
     anchor_set = {re.sub(r"-+", "-", a.lower()) for a in anchors}
-    extra_nums = _expand_section_number_ranges(scope_text)
     matched: list[str] = []
     for sec in overview_secs:
-        sec_num = re.match(r"^(\d+\.\d+)\b", sec.title.strip())
+        title_s = sec.title.strip()
+        sec_minor = re.match(r"^(\d+\.\d+)\b", title_s)
+        sec_major = re.match(r"^(\d+)\b", title_s)
+        minor_hit = sec_minor is not None and (
+            sec_minor.group(1) in minor_nums or sec_minor.group(1).split(".")[0] in major_nums
+        )
+        major_hit = sec_major is not None and sec_major.group(1) in major_nums
         if (
             sec.slug in anchor_set
             or any(a in sec.slug for a in anchor_set)
-            or (sec_num is not None and sec_num.group(1) in extra_nums)
+            or minor_hit
+            or major_hit
         ):
             matched.append(sec.body)
     return matched if matched else [s.body for s in overview_secs]
@@ -395,9 +426,21 @@ def _select_art_sections(sections: Sequence[MarkdownSection], art_ids: Sequence[
             continue
         sec_arts = set(expand_prefixed_ids(sec.title, {"ART"}))
         if not sec_arts:
-            selected.append(sec.body)
+            if not wanted:
+                continue
+            if _has_markdown_table(sec.body):
+                filtered = _filter_table_lines_by_ids(sec.body, wanted)
+                if filtered:
+                    selected.append(filtered)
+            else:
+                selected.append(sec.body)
         elif sec_arts & wanted:
-            selected.append(sec.body)
+            # Consolidated multi-ART tables (e.g. ART-003–ART-033): keep only rows matching this ticket's ART IDs.
+            if _has_markdown_table(sec.body) and len(sec_arts) > len(sec_arts & wanted):
+                filtered = _filter_table_lines_by_ids(sec.body, wanted)
+                selected.append(filtered if filtered else sec.body)
+            else:
+                selected.append(sec.body)
     return selected
 
 
@@ -599,7 +642,12 @@ def build_ticket_brief_markdown(
     tech_text = tech_spec_path.read_text(encoding="utf-8", errors="replace")
     preamble, sections = parse_markdown_sections(tech_text)
     version_sec = next((s.body for s in sections if s.level == 2 and s.title.strip().lower() == "version"), "")
-    decisions_slice = slice_decisions(repo_root / "docs" / "decisions.md", version, set(ticket.dec_ids))
+    decisions_slice = slice_decisions(
+        repo_root / "docs" / "decisions.md",
+        version,
+        set(ticket.dec_ids),
+        include_art_rules=bool(ticket.art_ids),
+    )
     overview_blocks = _select_overview_sections(sections, ticket.overview_anchors, ticket.scope_text)
     art_blocks = _select_art_sections(sections, ticket.art_ids)
     test_blocks = _select_test_plan_slice(sections, ticket)
@@ -639,8 +687,24 @@ def build_review_brief_markdown(
     mode: str,
     product_spec_path: Path | None = None,
     version_label: str | None = None,
+    *,
+    ticket_id: str = "",
+    owns: Sequence[str] = (),
+    extra_instructions: str = "",
+    caused_by: str = "",
 ) -> str:
-    """Compile a focused lossless context packet for code-review, visual-review, or cold art-review."""
+    """Compile a focused lossless context packet for code-review, visual-review, cold art-review, or remediation."""
+    if mode in ("remediation", "qg-fix"):
+        return build_remediation_brief_markdown(
+            repo_root,
+            tech_spec_path,
+            ticket_id or "REMEDIATION",
+            owns=owns,
+            extra_instructions=extra_instructions,
+            caused_by=caused_by,
+            product_spec_path=product_spec_path,
+            version_label=version_label,
+        )
     version = detect_version_label(tech_spec_path, version_label)
     tech_text = tech_spec_path.read_text(encoding="utf-8", errors="replace")
     preamble, sections = parse_markdown_sections(tech_text)
@@ -679,6 +743,90 @@ def build_review_brief_markdown(
             parts.extend(["", "## Test Plan Protocols", *test_prose])
         if pt_secs:
             parts.extend(["", "## Automated Playtest Capture Scenarios", *pt_secs])
+    return "\n".join(parts).strip() + "\n"
+
+
+def build_remediation_brief_markdown(
+    repo_root: Path,
+    tech_spec_path: Path,
+    ticket_id: str,
+    *,
+    owns: Sequence[str] = (),
+    extra_instructions: str = "",
+    caused_by: str = "",
+    product_spec_path: Path | None = None,
+    version_label: str | None = None,
+) -> str:
+    """Compile a tightly scoped context packet for REM*/QG-FIX remediation tickets instead of dumping a full review blob."""
+    version = detect_version_label(tech_spec_path, version_label)
+    tech_text = tech_spec_path.read_text(encoding="utf-8", errors="replace")
+    preamble, sections = parse_markdown_sections(tech_text)
+    scope_blob = " ".join([ticket_id, caused_by, *owns, extra_instructions])
+
+    cited_arts = sorted(set(expand_prefixed_ids(scope_blob, {"ART"})))
+    cited_checks = sorted(set(expand_prefixed_ids(scope_blob, {"T-CORE", "T-TOOL", "T-ENG", "LINT-ART", "PT"})))
+    cited_acs = sorted(set(expand_prefixed_ids(scope_blob, {"F", "CE", "EC", "AC"})))
+    cited_decs = set(DEC_ID_RE.findall(preamble)) | set(DEC_ID_RE.findall(scope_blob))
+
+    decisions_slice = slice_decisions(
+        repo_root / "docs" / "decisions.md",
+        version,
+        cited_decs,
+        include_art_rules=bool(cited_arts),
+    )
+    parts = [
+        f"# Compiled Remediation Context Packet — {ticket_id} ({version})",
+        "",
+        f"> Scoped verbatim packet generated by `tools/orchestrator/build_ticket_brief.py` (mode=`remediation`).",
+        f"> Consult `{tech_spec_path.relative_to(repo_root).as_posix()}` or `docs/decisions.md` on demand only if a cross-section check is needed.",
+        "",
+        "## Remediation Scope",
+        f"- **Ticket ID:** `{ticket_id}`",
+        f"- **Caused By:** `{caused_by or 'N/A'}`",
+        f"- **Owns:** {', '.join(f'`{p}`' for p in owns) if owns else 'See dispatch instructions'}",
+        f"- **Referenced ART IDs:** {', '.join(cited_arts) if cited_arts else 'None'}",
+        f"- **Referenced Checks:** {', '.join(cited_checks) if cited_checks else 'None'}",
+        "",
+        "## Technical Spec Header",
+        preamble.strip(),
+        "",
+        "## Applicable Decisions",
+        decisions_slice.strip(),
+    ]
+
+    minor_nums, major_nums = _expand_section_number_ranges(scope_blob)
+    if minor_nums or major_nums:
+        ov_blocks = _select_overview_sections(sections, [], scope_blob)
+        if ov_blocks:
+            parts.extend(["", "## Referenced Technical Overview Sections", *ov_blocks])
+
+    if cited_arts:
+        art_blocks = _select_art_sections(sections, cited_arts)
+        if art_blocks:
+            parts.extend(["", "## Linked Art Delivery Contracts", *art_blocks])
+
+    if cited_checks:
+        check_set = set(cited_checks)
+        check_blocks: list[str] = []
+        in_test = False
+        for sec in sections:
+            if sec.level == 2:
+                in_test = sec.title.strip().lower() == "test plan"
+                continue
+            if not in_test:
+                continue
+            if _has_markdown_table(sec.body):
+                filtered = _filter_table_lines_by_ids(sec.body, check_set)
+                if filtered:
+                    check_blocks.append(filtered)
+        if check_blocks:
+            parts.extend(["", "## Referenced Test Plan Checks", *check_blocks])
+
+    if cited_arts or cited_acs:
+        prod_slice = slice_product_spec(product_spec_path, set(cited_arts) | set(cited_acs))
+        if prod_slice.strip():
+            parts.extend(["", "## Referenced Product Spec Rows", prod_slice.strip()])
+
     return "\n".join(parts).strip() + "\n"
 
 

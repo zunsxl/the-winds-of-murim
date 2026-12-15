@@ -751,13 +751,18 @@ class TestPipelineAndSpecModelOverrides(unittest.TestCase):
             self.assertEqual(a3[a3.index("--thinking") + 1], "medium")
             self.assertNotIn("--tools", a3)
 
-            # Assert execution #4 (ORCHESTRATOR on google-ai-ultra/gemini-2.5-pro/low, subagent excluded)
+            # Assert execution #4 (ORCHESTRATOR on google-ai-ultra/gemini-2.5-pro/low, subagent + openwiki excluded)
             a4 = execs[3]["argv"]
             self.assertEqual(a4[0], "orchestrator")
             self.assertEqual(a4[a4.index("--provider") + 1], "google-ai-ultra")
             self.assertEqual(a4[a4.index("--model") + 1], "gemini-2.5-pro")
             self.assertEqual(a4[a4.index("--thinking") + 1], "low")
-            self.assertEqual(a4[a4.index("--exclude-tools") + 1], "subagent")
+            excl = set(a4[a4.index("--exclude-tools") + 1].split(","))
+            self.assertIn("subagent", excl)
+            self.assertIn("openwiki_*", excl)
+            self.assertIn("--mode", a4)
+            self.assertEqual(a4[a4.index("--mode") + 1], "json")
+            self.assertIn("--no-skills", a4)
 
             # 4. Verify dispatch.py resolves and builds exact pi-profile commands for every ticket & review role
             loaded_after = orch_common.load_run_overrides(root, "v0.9.0")
@@ -943,9 +948,13 @@ class TestPipelineAndSpecModelOverrides(unittest.TestCase):
             self.assertEqual(pm_cold_call["role_key"], "pm-cold-review")
             self.assertTrue(orch_common.ROLE_ROUTES["pm-cold-review"].read_only)
             self.assertFalse(pm_cold_call["allow_subagent"])
+            self.assertIn("never write", str(pm_cold_call["prompt_text"]).lower())
+            self.assertIn("triage and review", str(pm_cold_call["prompt_text"]).lower())
             self.assertEqual(pm_call["role_key"], "product-manager")
             self.assertFalse(pm_call["allow_subagent"])
             self.assertIn("Add missing river dock edge case", str(pm_call["prompt_text"]))
+            self.assertIn("triage & review cold review findings", str(pm_call["prompt_text"]).lower())
+            self.assertIn("only the findings that you agree are valid", str(pm_call["prompt_text"]).lower())
             self.assertIn("quality-gates/run_gates.py product-spec art-inventory", str(pm_call["prompt_text"]))
             self.assertIn("do not spawn remediation tasks", str(pm_call["prompt_text"]).lower())
 
@@ -954,13 +963,358 @@ class TestPipelineAndSpecModelOverrides(unittest.TestCase):
             self.assertEqual(arch_cold_call["role_key"], "architect-cold-review")
             self.assertTrue(orch_common.ROLE_ROUTES["architect-cold-review"].read_only)
             self.assertFalse(arch_cold_call["allow_subagent"])
+            self.assertIn("never write", str(arch_cold_call["prompt_text"]).lower())
+            self.assertIn("triage and review", str(arch_cold_call["prompt_text"]).lower())
             self.assertEqual(arch_triage_call["role_key"], "software-architect")
             self.assertFalse(arch_triage_call["allow_subagent"])
             self.assertIn("Clarify ARCH-002 file ownership boundary", str(arch_triage_call["prompt_text"]))
-            self.assertIn("triage & implement findings", str(arch_triage_call["prompt_text"]).lower())
+            self.assertIn("triage & review cold review findings", str(arch_triage_call["prompt_text"]).lower())
+            self.assertIn("only the findings that you agree are valid", str(arch_triage_call["prompt_text"]).lower())
             mock_pm_gate.assert_called_once_with(repo, "v0.9.5")
             # PR sync must run after PM updates, after SA draft, and after SA cold-review triage/gates
             self.assertEqual(mock_sync_pr.call_count, 3)
+
+    def test_pm_cold_review_read_only_guard_reverts_writes_and_fails(self) -> None:
+        """If PM-COLD-REVIEW ever mutates the worktree, the pipeline reverts all writes, fails, and never runs parent PM."""
+        with tempfile.TemporaryDirectory() as td:
+            repo = Path(td)
+            subprocess.run(["git", "-C", str(repo), "init", "-q"], check=True)
+            subprocess.run(["git", "-C", str(repo), "config", "user.name", "Test"], check=True)
+            subprocess.run(["git", "-C", str(repo), "config", "user.email", "test@example.com"], check=True)
+            (repo / "docs" / "specs").mkdir(parents=True)
+            (repo / "agents").mkdir(parents=True)
+            original_spec = "# v0.9.6 Product Spec\n\nOriginal untouched content.\n"
+            (repo / "docs" / "specs" / "v0.9.6.md").write_text(original_spec, encoding="utf-8")
+            (repo / "agents" / "product-manager.md").write_text("# PM\n", encoding="utf-8")
+            subprocess.run(["git", "-C", str(repo), "add", "."], check=True)
+            subprocess.run(["git", "-C", str(repo), "commit", "-q", "-m", "init"], check=True)
+            base_sha = subprocess.run(
+                ["git", "-C", str(repo), "rev-parse", "HEAD"],
+                capture_output=True,
+                text=True,
+                check=True,
+            ).stdout.strip()
+
+            ver_dir = repo / "Saved" / "Logs" / "orchestrator" / "v0.9.6"
+            ver_dir.mkdir(parents=True)
+            called_stages: list[str] = []
+
+            def rogue_cold_review(**kwargs):
+                sid = kwargs["stage_id"]
+                called_stages.append(sid)
+                log_p = ver_dir / f"{sid}-1.log"
+                log_p.write_text("rogue edit\n", encoding="utf-8")
+                # Rogue cold reviewer tries to edit the product spec and create a new file
+                (repo / "docs" / "specs" / "v0.9.6.md").write_text("# CORRUPTED BY COLD REVIEWER\n", encoding="utf-8")
+                (repo / "docs" / "specs" / "stray-note.md").write_text("stray\n", encoding="utf-8")
+                return 0, log_p
+
+            args = orch_pipeline.argparse.Namespace(
+                repo_root=repo,
+                version="v0.9.6",
+                branch="v0.9.6-spec",
+                pr=25,
+                head_sha="",
+                overrides_json=None,
+                skip_pm=False,
+                resume_pm=False,
+                skip_architect=False,
+                resume_architect=False,
+                resume_orchestrator=False,
+                dry_run=False,
+            )
+
+            with (
+                mock.patch.object(orch_pipeline, "find_repo_root", return_value=repo),
+                mock.patch.object(orch_pipeline, "_read_spec_text_from_ref", return_value=original_spec),
+                mock.patch.object(orch_pipeline, "_ensure_watchdog"),
+                mock.patch.object(orch_pipeline, "_prepare_spec_worktree", return_value=(repo, base_sha)),
+                mock.patch.object(orch_pipeline, "_cleanup_spec_worktree"),
+                mock.patch.object(orch_pipeline, "_run_stage_agent", side_effect=rogue_cold_review),
+                mock.patch.object(
+                    orch_pipeline,
+                    "load_stage_auto_start",
+                    return_value={"PRODUCT-MANAGER": True, "SOFTWARE-ARCHITECT": False, "ORCHESTRATOR": False},
+                ),
+            ):
+                rc = orch_pipeline.cmd_run(args)
+
+            self.assertEqual(rc, 1)
+            self.assertEqual(called_stages, ["PM-COLD-REVIEW"])
+            # Unauthorized writes must be completely reverted
+            self.assertEqual((repo / "docs" / "specs" / "v0.9.6.md").read_text(encoding="utf-8"), original_spec)
+            self.assertFalse((repo / "docs" / "specs" / "stray-note.md").exists())
+            pstate = json.loads((ver_dir / "pipeline-state.json").read_text(encoding="utf-8"))
+            self.assertEqual(pstate["stages"]["PM-COLD-REVIEW"]["status"], "failed")
+            self.assertEqual(pstate["stages"]["PRODUCT-MANAGER"]["status"], "failed")
+            self.assertIn("Read-only violation", pstate["error"])
+
+    def test_pm_cold_review_read_only_guard_passes_when_worktree_unchanged(self) -> None:
+        """A strictly read-only PM-COLD-REVIEW passes the worktree guard and sends findings to parent PM for triage."""
+        with tempfile.TemporaryDirectory() as td:
+            repo = Path(td)
+            subprocess.run(["git", "-C", str(repo), "init", "-q"], check=True)
+            subprocess.run(["git", "-C", str(repo), "config", "user.name", "Test"], check=True)
+            subprocess.run(["git", "-C", str(repo), "config", "user.email", "test@example.com"], check=True)
+            (repo / "docs" / "specs").mkdir(parents=True)
+            (repo / "agents").mkdir(parents=True)
+            original_spec = "# v0.9.7 Product Spec\n\nInitial draft.\n"
+            (repo / "docs" / "specs" / "v0.9.7.md").write_text(original_spec, encoding="utf-8")
+            (repo / "agents" / "product-manager.md").write_text("# PM\n", encoding="utf-8")
+            subprocess.run(["git", "-C", str(repo), "add", "."], check=True)
+            subprocess.run(["git", "-C", str(repo), "commit", "-q", "-m", "init"], check=True)
+            base_sha = subprocess.run(
+                ["git", "-C", str(repo), "rev-parse", "HEAD"],
+                capture_output=True,
+                text=True,
+                check=True,
+            ).stdout.strip()
+
+            ver_dir = repo / "Saved" / "Logs" / "orchestrator" / "v0.9.7"
+            ver_dir.mkdir(parents=True)
+            called: list[dict[str, object]] = []
+
+            def clean_stage_agent(**kwargs):
+                sid = kwargs["stage_id"]
+                called.append(dict(kwargs))
+                log_p = ver_dir / f"{sid}-{len(called)}.log"
+                if sid == "PM-COLD-REVIEW":
+                    log_p.write_text(
+                        "=== ORCHESTRATOR CHILD DISPATCH ===\n"
+                        "===================================\n"
+                        "1. [HIGH] Fix missing AC-004.\n"
+                        "2. [LOW] Nitpick title wording.\n"
+                        "[PM-STEP] COLD-REVIEW: pass=1 status=FINDINGS findings=2 summary=1 HIGH, 1 LOW\n"
+                        "=== ORCHESTRATOR CHILD EXIT code=0 utc=2026-12-14T18:00:00Z ===\n",
+                        encoding="utf-8",
+                    )
+                else:
+                    log_p.write_text(
+                        "=== ORCHESTRATOR CHILD DISPATCH ===\n"
+                        "===================================\n"
+                        "[PM-STEP] COLD-REVIEW: pass=1 status=TRIAGED findings=2 accepted=1 rejected=1 summary=Fixed AC-004; rejected title nitpick\n"
+                        "[PM-STEP] GATES: PS=PASS AI=PASS findings=0\n"
+                        "[PM-STEP] PUSHED: pushed=yes\n"
+                        "=== ORCHESTRATOR CHILD EXIT code=0 utc=2026-12-14T18:02:00Z ===\n",
+                        encoding="utf-8",
+                    )
+                return 0, log_p
+
+            args = orch_pipeline.argparse.Namespace(
+                repo_root=repo,
+                version="v0.9.7",
+                branch="v0.9.7-spec",
+                pr=26,
+                head_sha="",
+                overrides_json=None,
+                skip_pm=False,
+                resume_pm=False,
+                skip_architect=False,
+                resume_architect=False,
+                resume_orchestrator=False,
+                dry_run=False,
+            )
+
+            with (
+                mock.patch.object(orch_pipeline, "find_repo_root", return_value=repo),
+                mock.patch.object(orch_pipeline, "_read_spec_text_from_ref", return_value=original_spec),
+                mock.patch.object(orch_pipeline, "_ensure_watchdog"),
+                mock.patch.object(orch_pipeline, "_prepare_spec_worktree", return_value=(repo, base_sha)),
+                mock.patch.object(orch_pipeline, "_cleanup_spec_worktree"),
+                mock.patch.object(orch_pipeline, "_run_stage_agent", side_effect=clean_stage_agent),
+                mock.patch.object(orch_pipeline, "verify_pm_handoff", return_value=(True, "quality gates PASS")),
+                mock.patch.object(orch_pipeline, "_sync_spec_worktree_to_pr", return_value=(True, "Synced")),
+                mock.patch.object(
+                    orch_pipeline,
+                    "load_stage_auto_start",
+                    return_value={"PRODUCT-MANAGER": True, "SOFTWARE-ARCHITECT": False, "ORCHESTRATOR": False},
+                ),
+            ):
+                rc = orch_pipeline.cmd_run(args)
+
+            self.assertEqual(rc, 0)
+            self.assertEqual([c["stage_id"] for c in called], ["PM-COLD-REVIEW", "PRODUCT-MANAGER"])
+            pm_prompt = str(called[1]["prompt_text"])
+            self.assertIn("Fix missing AC-004", pm_prompt)
+            self.assertIn("Nitpick title wording", pm_prompt)
+            self.assertIn("accepted=<A> rejected=<R>", pm_prompt)
+
+    def test_architect_cold_review_read_only_guard_reverts_writes_and_fails(self) -> None:
+        """If ARCHITECT-COLD-REVIEW ever mutates the worktree, the pipeline reverts all writes, fails, and never runs parent SA triage."""
+        with tempfile.TemporaryDirectory() as td:
+            repo = Path(td)
+            subprocess.run(["git", "-C", str(repo), "init", "-q"], check=True)
+            subprocess.run(["git", "-C", str(repo), "config", "user.name", "Test"], check=True)
+            subprocess.run(["git", "-C", str(repo), "config", "user.email", "test@example.com"], check=True)
+            (repo / "docs" / "specs").mkdir(parents=True)
+            (repo / "agents").mkdir(parents=True)
+            prod_spec = "# v0.9.8 Product Spec\n"
+            original_tech = "# v0.9.8 Technical Spec\n\n## Implementation Tickets\nOriginal untouched draft.\n"
+            (repo / "docs" / "specs" / "v0.9.8.md").write_text(prod_spec, encoding="utf-8")
+            (repo / "docs" / "specs" / "v0.9.8-technical-spec.md").write_text(original_tech, encoding="utf-8")
+            (repo / "agents" / "software-architect.md").write_text("# Architect\n", encoding="utf-8")
+            subprocess.run(["git", "-C", str(repo), "add", "."], check=True)
+            subprocess.run(["git", "-C", str(repo), "commit", "-q", "-m", "init"], check=True)
+            base_sha = subprocess.run(
+                ["git", "-C", str(repo), "rev-parse", "HEAD"],
+                capture_output=True,
+                text=True,
+                check=True,
+            ).stdout.strip()
+
+            ver_dir = repo / "Saved" / "Logs" / "orchestrator" / "v0.9.8"
+            ver_dir.mkdir(parents=True)
+            called_stages: list[str] = []
+
+            def stage_agent(**kwargs):
+                sid = kwargs["stage_id"]
+                called_stages.append(sid)
+                log_p = ver_dir / f"{sid}-{len(called_stages)}.log"
+                log_p.write_text("run\n", encoding="utf-8")
+                if sid == "ARCHITECT-COLD-REVIEW":
+                    # Rogue cold reviewer tries to edit the technical spec and create a stray file
+                    (repo / "docs" / "specs" / "v0.9.8-technical-spec.md").write_text(
+                        "# CORRUPTED BY ARCHITECT COLD REVIEWER\n", encoding="utf-8"
+                    )
+                    (repo / "docs" / "specs" / "stray-arch-note.md").write_text("stray\n", encoding="utf-8")
+                return 0, log_p
+
+            args = orch_pipeline.argparse.Namespace(
+                repo_root=repo,
+                version="v0.9.8",
+                branch="v0.9.8-spec",
+                pr=27,
+                head_sha="",
+                overrides_json=None,
+                skip_pm=True,
+                resume_pm=False,
+                skip_architect=False,
+                resume_architect=False,
+                resume_orchestrator=False,
+                dry_run=False,
+            )
+
+            with (
+                mock.patch.object(orch_pipeline, "find_repo_root", return_value=repo),
+                mock.patch.object(orch_pipeline, "_read_spec_text_from_ref", return_value=prod_spec),
+                mock.patch.object(orch_pipeline, "_ensure_watchdog"),
+                mock.patch.object(orch_pipeline, "_prepare_spec_worktree", return_value=(repo, base_sha)),
+                mock.patch.object(orch_pipeline, "_cleanup_spec_worktree"),
+                mock.patch.object(orch_pipeline, "_run_stage_agent", side_effect=stage_agent),
+                mock.patch.object(orch_pipeline, "_sync_spec_worktree_to_pr", return_value=(True, "Synced")),
+                mock.patch.object(
+                    orch_pipeline,
+                    "load_stage_auto_start",
+                    return_value={"PRODUCT-MANAGER": False, "SOFTWARE-ARCHITECT": True, "ORCHESTRATOR": False},
+                ),
+            ):
+                rc = orch_pipeline.cmd_run(args)
+
+            self.assertEqual(rc, 1)
+            # Draft ran, then ARCHITECT-COLD-REVIEW violated read-only -> parent SA triage MUST NOT run
+            self.assertEqual(called_stages, ["SOFTWARE-ARCHITECT", "ARCHITECT-COLD-REVIEW"])
+            self.assertEqual(
+                (repo / "docs" / "specs" / "v0.9.8-technical-spec.md").read_text(encoding="utf-8"),
+                original_tech,
+            )
+            self.assertFalse((repo / "docs" / "specs" / "stray-arch-note.md").exists())
+            pstate = json.loads((ver_dir / "pipeline-state.json").read_text(encoding="utf-8"))
+            self.assertEqual(pstate["stages"]["ARCHITECT-COLD-REVIEW"]["status"], "failed")
+            self.assertEqual(pstate["stages"]["SOFTWARE-ARCHITECT"]["status"], "failed")
+            self.assertIn("Read-only violation", pstate["error"])
+
+    def test_architect_cold_review_read_only_guard_passes_when_worktree_unchanged(self) -> None:
+        """A strictly read-only ARCHITECT-COLD-REVIEW passes the worktree guard and sends findings to parent SA for triage."""
+        with tempfile.TemporaryDirectory() as td:
+            repo = Path(td)
+            subprocess.run(["git", "-C", str(repo), "init", "-q"], check=True)
+            subprocess.run(["git", "-C", str(repo), "config", "user.name", "Test"], check=True)
+            subprocess.run(["git", "-C", str(repo), "config", "user.email", "test@example.com"], check=True)
+            (repo / "docs" / "specs").mkdir(parents=True)
+            (repo / "agents").mkdir(parents=True)
+            prod_spec = "# v0.9.9 Product Spec\n"
+            original_tech = "# v0.9.9 Technical Spec\n\n## Implementation Tickets\nInitial draft.\n"
+            (repo / "docs" / "specs" / "v0.9.9.md").write_text(prod_spec, encoding="utf-8")
+            (repo / "docs" / "specs" / "v0.9.9-technical-spec.md").write_text(original_tech, encoding="utf-8")
+            (repo / "agents" / "software-architect.md").write_text("# Architect\n", encoding="utf-8")
+            subprocess.run(["git", "-C", str(repo), "add", "."], check=True)
+            subprocess.run(["git", "-C", str(repo), "commit", "-q", "-m", "init"], check=True)
+            base_sha = subprocess.run(
+                ["git", "-C", str(repo), "rev-parse", "HEAD"],
+                capture_output=True,
+                text=True,
+                check=True,
+            ).stdout.strip()
+
+            ver_dir = repo / "Saved" / "Logs" / "orchestrator" / "v0.9.9"
+            ver_dir.mkdir(parents=True)
+            called: list[dict[str, object]] = []
+
+            def clean_stage_agent(**kwargs):
+                sid = kwargs["stage_id"]
+                called.append(dict(kwargs))
+                log_p = ver_dir / f"{sid}-{len(called)}.log"
+                if sid == "ARCHITECT-COLD-REVIEW":
+                    log_p.write_text(
+                        "=== ORCHESTRATOR CHILD DISPATCH ===\n"
+                        "===================================\n"
+                        "1. [HIGH] Fix ARCH-003 Owns overlap with ARCH-004.\n"
+                        "2. [LOW] Rename helper module.\n"
+                        "[ARCHITECT-STEP] COLD-REVIEW: pass=1 status=FINDINGS findings=2 summary=1 HIGH, 1 LOW\n"
+                        "=== ORCHESTRATOR CHILD EXIT code=0 utc=2026-12-14T19:00:00Z ===\n",
+                        encoding="utf-8",
+                    )
+                else:
+                    log_p.write_text(
+                        "=== ORCHESTRATOR CHILD DISPATCH ===\n"
+                        "===================================\n"
+                        "[ARCHITECT-STEP] COLD-REVIEW: pass=1 status=TRIAGED findings=2 accepted=1 rejected=1 summary=Fixed ARCH-003 overlap; rejected rename nitpick\n"
+                        "[ARCHITECT-STEP] GATES: RA=PASS SP=PASS findings=0\n"
+                        "[ARCHITECT-STEP] PUSHED: pushed=yes delegated_decisions=0\n"
+                        "=== ORCHESTRATOR CHILD EXIT code=0 utc=2026-12-14T19:02:00Z ===\n",
+                        encoding="utf-8",
+                    )
+                return 0, log_p
+
+            args = orch_pipeline.argparse.Namespace(
+                repo_root=repo,
+                version="v0.9.9",
+                branch="v0.9.9-spec",
+                pr=28,
+                head_sha="",
+                overrides_json=None,
+                skip_pm=True,
+                resume_pm=False,
+                skip_architect=False,
+                resume_architect=False,
+                resume_orchestrator=False,
+                dry_run=False,
+            )
+
+            with (
+                mock.patch.object(orch_pipeline, "find_repo_root", return_value=repo),
+                mock.patch.object(orch_pipeline, "_read_spec_text_from_ref", return_value=prod_spec),
+                mock.patch.object(orch_pipeline, "_ensure_watchdog"),
+                mock.patch.object(orch_pipeline, "_prepare_spec_worktree", return_value=(repo, base_sha)),
+                mock.patch.object(orch_pipeline, "_cleanup_spec_worktree"),
+                mock.patch.object(orch_pipeline, "_run_stage_agent", side_effect=clean_stage_agent),
+                mock.patch.object(orch_pipeline, "verify_architect_handoff", return_value=(True, "quality gates PASS")),
+                mock.patch.object(orch_pipeline, "_sync_spec_worktree_to_pr", return_value=(True, "Synced")),
+                mock.patch.object(
+                    orch_pipeline,
+                    "load_stage_auto_start",
+                    return_value={"PRODUCT-MANAGER": False, "SOFTWARE-ARCHITECT": True, "ORCHESTRATOR": False},
+                ),
+            ):
+                rc = orch_pipeline.cmd_run(args)
+
+            self.assertEqual(rc, 0)
+            self.assertEqual([c["stage_id"] for c in called], ["SOFTWARE-ARCHITECT", "ARCHITECT-COLD-REVIEW", "SOFTWARE-ARCHITECT"])
+            triage_prompt = str(called[2]["prompt_text"])
+            self.assertIn("Fix ARCH-003 Owns overlap", triage_prompt)
+            self.assertIn("Rename helper module", triage_prompt)
+            self.assertIn("accepted=<A> rejected=<R>", triage_prompt)
+            self.assertIn("only the findings that you agree are valid", triage_prompt.lower())
 
     def test_stage_stop_product_manager_also_stops_active_cold_review(self) -> None:
         """Stopping PRODUCT-MANAGER cleanly stops an in-flight PM-COLD-REVIEW too."""
@@ -2188,6 +2542,139 @@ class TestAntiTruncationAndRecovery(unittest.TestCase):
             meta = json.loads(meta_path.read_text(encoding="utf-8"))
             self.assertEqual(meta["caused_by"], "ARCH-007")
             self.assertEqual(meta["attached_to"], "ARCH-007")
+            self.assertTrue(meta["usage_file"].endswith(f"{ctx.run_id}.usage.json"))
+
+    def test_usage_stream_captures_tokens_and_promotes_silent_executor_errors(self) -> None:
+        import usage_stream
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            log_ok = root / "ok.log"
+            usage_ok = root / "ok.usage.json"
+            fake_json_py = (
+                "import json; "
+                "print(json.dumps({'type':'turn_start'})); "
+                "print(json.dumps({'type':'tool_execution_start','toolName':'bash','args':{'command':'echo hi'}})); "
+                "print(json.dumps({'type':'message_end','message':{'role':'assistant','provider':'antigravity','model':'gemini-4-hydrogen',"
+                "'stopReason':'stop','content':[{'type':'text','text':'### Completion Report\\n- Status: PASS'}],"
+                "'usage':{'input':1200,'output':300,'cacheRead':4800,'cacheWrite':0,'totalTokens':6300,'cost':{'total':0.015}}}}));"
+            )
+            res = usage_stream.run_streaming_agent(
+                [sys.executable, "-c", fake_json_py],
+                cwd=root,
+                env=dict(os.environ),
+                log_path=log_ok,
+                usage_path=usage_ok,
+                ticket_id="ARCH-001",
+                run_id="ARCH-001-r1",
+                provider="antigravity",
+                model="gemini-4-hydrogen",
+                thinking="high",
+            )
+            self.assertEqual(res["exit_code"], 0)
+            u = json.loads(usage_ok.read_text(encoding="utf-8"))
+            self.assertEqual(u["total_tokens"], 6300)
+            self.assertEqual(u["cache_read"], 4800)
+            self.assertEqual(u["tool_calls"], 1)
+            self.assertFalse(u["wasted"])
+            self.assertIn("### Completion Report", log_ok.read_text(encoding="utf-8"))
+
+            # Silent rc=0 mediaresolve budget error must be promoted to exit_code=1 + media_budget_exceeded
+            log_err = root / "err.log"
+            usage_err = root / "err.usage.json"
+            fake_err_py = "print('⚠ agent executor error: resolving message[129] media: mediaresolve: request inline media budget exceeded')"
+            res_err = usage_stream.run_streaming_agent(
+                [sys.executable, "-c", fake_err_py],
+                cwd=root,
+                env=dict(os.environ),
+                log_path=log_err,
+                usage_path=usage_err,
+                ticket_id="REVIEW-ART",
+                run_id="REVIEW-ART-r1",
+                provider="antigravity",
+                model="gemini-4-neon",
+                thinking="high",
+            )
+            self.assertEqual(res_err["exit_code"], 1)
+            self.assertEqual(res_err["exit_reason"], "media_budget_exceeded")
+            self.assertTrue(json.loads(usage_err.read_text(encoding="utf-8"))["wasted"])
+
+    def test_watchdog_soft_wall_extension_usage_heartbeat_and_skip_dirs(self) -> None:
+        self.assertTrue({".pi", "node_modules", "Binaries", "Intermediate"}.issubset(orch_wd.FS_SKIP_DIRS))
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp) / "repo"
+            (repo / "Saved" / "Logs" / "orchestrator" / "active").mkdir(parents=True)
+            daemon = orch_wd.WatchdogDaemon(repo, interval_sec=30)
+            meta = {
+                "ticket_id": "ARCH-010",
+                "version": "v0.2.2",
+                "run_id": "ARCH-010-r1",
+                "pid": 100,
+                "dispatch_epoch": 1000.0,
+                "stall_sec": 900,
+                "max_wall_sec": 7200,
+                "is_authoring": True,
+            }
+            ctx = orch_wd.TicketEvalContext(
+                now=8250.0,  # 7250s elapsed (> 7200s max_wall_sec)
+                meta=meta,
+                meta_path=repo / "Saved" / "Logs" / "orchestrator" / "active" / "ARCH-010.json",
+                all_procs={100: {"state": "S"}},
+                win_grouped={},
+                win_probe_ok=True,
+                active_metas=[meta],
+            )
+            tstate = daemon._init_ticket_state("ARCH-010", 8200.0, "ARCH-010-r1")
+            # Active progress extends wall cap instead of killing mid-work
+            self.assertIsNone(daemon._check_breach_reason(ctx, tstate, log_size=1024, active_progress=True))
+            self.assertGreaterEqual(tstate["effective_max_wall_sec"], 7200 + orch_wd.WALL_EXTENSION_STEP_SEC)
+            # Without active progress past effective cap, hard LIVELOCK_MAX_WALL fires
+            ctx_hard = orch_wd.TicketEvalContext(
+                now=17000.0,
+                meta=meta,
+                meta_path=ctx.meta_path,
+                all_procs={100: {"state": "S"}},
+                win_grouped={},
+                win_probe_ok=True,
+                active_metas=[meta],
+            )
+            self.assertEqual(daemon._check_breach_reason(ctx_hard, tstate, log_size=1024, active_progress=True), "LIVELOCK_MAX_WALL")
+
+    def test_brief_plain_section_scoping_art_row_filtering_and_remediation_brief(self) -> None:
+        minor, major = btb._expand_section_number_ranges("Organic layout §§2.1–2.4 and §§1–3")
+        self.assertEqual(minor, {"2.1", "2.2", "2.3", "2.4"})
+        self.assertEqual(major, {"1", "2", "3"})
+
+        spec = REPO_ROOT / "docs" / "specs" / "v0.2.1-technical-spec.md"
+        prod = REPO_ROOT / "docs" / "specs" / "v0.2.1.md"
+        full_cr = btb.build_review_brief_markdown(REPO_ROOT, spec, "code-review", prod, "v0.2.1")
+        scoped_rem = btb.build_remediation_brief_markdown(
+            REPO_ROOT,
+            spec,
+            "REM1-IMP-VERIFY",
+            owns=["tests/playtest/v0.2.1-playtest-report.md"],
+            extra_instructions="Re-run PT-15 and update report.",
+            caused_by="CODE-REVIEW",
+            product_spec_path=prod,
+            version_label="v0.2.1",
+        )
+        self.assertLess(len(scoped_rem.encode("utf-8")), len(full_cr.encode("utf-8")) * 0.5)
+        self.assertIn("REM1-IMP-VERIFY", scoped_rem)
+        self.assertIn("PT-15", scoped_rem)
+
+    def test_deterministic_wave_controller_dry_run(self) -> None:
+        spec = REPO_ROOT / "docs" / "specs" / "v0.1.6-technical-spec.md"
+        rc, msg = orch_pipeline.run_deterministic_wave_controller(
+            repo_root=REPO_ROOT,
+            version="v0.1.6",
+            spec_path=spec,
+            prod_spec_path=None,
+            impl_branch="HEAD",
+            effective_roles={},
+            dry_run=True,
+        )
+        self.assertEqual(rc, 0)
+        self.assertIn("Dry-run wave plan", msg)
 
 
 if __name__ == "__main__":
