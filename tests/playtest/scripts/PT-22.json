@@ -54,9 +54,9 @@
     {
       "op": "set_camera_pose",
       "x": -11800.0,
-      "y": 11460.0,
-      "z": 340.0,
-      "yaw": -90.0,
+      "y": 11030.0,
+      "z": 335.0,
+      "yaw": 90.0,
       "pitch": -4.0
     },
     {
@@ -66,8 +66,8 @@
     {
       "op": "probe_subject",
       "subjectId": "LM_BlackMarketDen_Door_01",
-      "x": -11800.0,
-      "y": 11250.0,
+      "x": -11800,
+      "y": 11250,
       "z": 260.0
     },
     {
@@ -111,8 +111,8 @@
     {
       "op": "probe_subject",
       "subjectId": "LM_CanalWarehouse_Door_01",
-      "x": -2200.0,
-      "y": -10700.0,
+      "x": -2200,
+      "y": -10700,
       "z": 340.0
     },
     {
@@ -156,8 +156,8 @@
     {
       "op": "probe_subject",
       "subjectId": "LM_CustomsHouse_Door_01",
-      "x": -4200.0,
-      "y": -19550.0,
+      "x": -4200,
+      "y": -19550,
       "z": 560.0
     },
     {
@@ -201,8 +201,8 @@
     {
       "op": "probe_subject",
       "subjectId": "LM_PortGuildhall_Door_01",
-      "x": 1800.0,
-      "y": -22300.0,
+      "x": 1800,
+      "y": -22300,
       "z": 680.0
     },
     {
@@ -246,8 +246,8 @@
     {
       "op": "probe_subject",
       "subjectId": "LM_GrandTeahouse_Door_01",
-      "x": 9750.0,
-      "y": -2800.0,
+      "x": 9750,
+      "y": -2800,
       "z": 880.0
     },
     {
@@ -291,8 +291,8 @@
     {
       "op": "probe_subject",
       "subjectId": "LM_MartialHall_Door_01",
-      "x": 10050.0,
-      "y": 9200.0,
+      "x": 10050,
+      "y": 9200,
       "z": 1030.0
     },
     {
@@ -336,8 +336,8 @@
     {
       "op": "probe_subject",
       "subjectId": "LM_HarborShrine_Door_01",
-      "x": -5200.0,
-      "y": 23500.0,
+      "x": -5200,
+      "y": 23500,
       "z": 2480.0
     },
     {
@@ -368,11 +368,11 @@
     },
     {
       "op": "set_camera_pose",
-      "x": 16420.0,
-      "y": -26220.0,
-      "z": 1460.0,
-      "yaw": -155.0,
-      "pitch": -8.0
+      "x": 16463.0,
+      "y": -25836,
+      "z": 1475.0,
+      "yaw": 0.0,
+      "pitch": -4.0
     },
     {
       "op": "wait_frames",
@@ -381,9 +381,9 @@
     {
       "op": "probe_subject",
       "subjectId": "BLD_D5_001",
-      "x": 16031.0,
-      "y": -26382.0,
-      "z": 1350.0
+      "x": 16863,
+      "y": -25836,
+      "z": 1400.0
     },
     {
       "op": "audit_coverage",
