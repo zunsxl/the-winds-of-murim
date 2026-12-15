@@ -3,6 +3,7 @@
 #include "Components/SphereComponent.h"
 #include "Core/MurimCollisionChannels.h"
 #include "Core/MurimConfigFileLoader.h"
+#include "Core/MurimConstants.h"
 #include "Engine/HitResult.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
@@ -780,7 +781,7 @@ void AMurimGhostCamera::RefreshDoorInteractTarget()
 	}
 
 	AMurimDoorActor* HitDoor = Cast<AMurimDoorActor>(DoorHit.GetActor());
-	if (!HitDoor || HitDoor->ActorHasTag(TEXT("OpenStorefront")))
+	if (!HitDoor || HitDoor->ActorHasTag(MurimSceneTags::OpenStorefront))
 	{
 		return;
 	}

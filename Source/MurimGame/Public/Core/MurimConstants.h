@@ -159,6 +159,7 @@ inline const FName UrbanLight(TEXT("MurimUrbanLight"));
 inline const FName LowTierInteriorFill(TEXT("MurimLowTierInteriorFill"));
 inline const FName Berth(TEXT("MurimBerth"));
 inline const FName DoorLeaf(TEXT("MurimDoorLeaf"));
+inline const FName OpenStorefront(TEXT("OpenStorefront"));
 } // namespace MurimSceneTags
 
 namespace MurimInputConstants

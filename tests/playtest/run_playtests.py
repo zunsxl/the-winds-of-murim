@@ -18,6 +18,11 @@ from pathlib import Path
 from typing import Dict, List, Optional, Sequence, Tuple
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
+_PLAYTEST_DIR = str(Path(__file__).resolve().parent)
+if _PLAYTEST_DIR not in sys.path:
+    sys.path.insert(0, _PLAYTEST_DIR)
+from evidence.validators import DEFAULT_NEAR_PLANE_BLOCK_CM, PT30_PARITY_BOARDS  # noqa: E402
+
 DEFAULT_SCRIPTS_DIR = REPO_ROOT / "tests" / "playtest" / "scripts"
 DEFAULT_ROUTES_DIR = REPO_ROOT / "tests" / "playtest" / "routes"
 DEFAULT_CAPTURES_DIR = REPO_ROOT / "Saved" / "PlaytestCaptures"
@@ -128,17 +133,6 @@ MAX_JSON_BYTES = 65536
 _SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
 
 # 54 v0.2.0 Capture PNG filenames enumerated in docs/specs/v0.2.0-technical-spec.md Test Plan
-PT30_PARITY_BOARDS: Tuple[Tuple[str, str, str], ...] = (
-    ("PT-30-parity-1B-forked-corner.png", "ART-020-B.png", "1B"),
-    ("PT-30-parity-2A-freight-edge.png", "ART-021-A.png", "2A"),
-    ("PT-30-parity-3A-round-openings.png", "ART-033-A.png", "3A"),
-    ("PT-30-parity-4B-canvas-islands.png", "ART-027-B.png", "4B"),
-    ("PT-30-parity-5B-side-counter.png", "ART-024-B.png", "5B"),
-    ("PT-30-parity-6A-direct-reveal.png", "ART-025-A.png", "6A"),
-    ("PT-30-parity-7A-crossing-garlands.png", "ART-008-A.png", "7A"),
-    ("PT-30-parity-8A-eave-rain.png", "ART-009-A.png", "8A"),
-)
-
 EXPECTED_CAPTURE_PNGS: Tuple[str, ...] = (
     "PT-01-title.png",
     "PT-03-d1-wharves.png",
@@ -587,8 +581,8 @@ def verify_capture_meta_sidecar(
     if meta.get("lensBlocked") is True:
         return False, f"{meta_path.name}: lensBlocked=true"
     near_hit = meta.get("nearPlaneHitDistanceCm")
-    if near_hit is not None and (not _is_finite_number(near_hit) or float(near_hit) < 35.0):
-        return False, f"{meta_path.name}: nearPlaneHitDistanceCm={near_hit!r} < 35.0"
+    if near_hit is not None and (not _is_finite_number(near_hit) or float(near_hit) < DEFAULT_NEAR_PLANE_BLOCK_CM):
+        return False, f"{meta_path.name}: nearPlaneHitDistanceCm={near_hit!r} < {DEFAULT_NEAR_PLANE_BLOCK_CM:.1f}"
 
     preset = meta.get("graphicsQualityPreset")
     if art_name in LOW_TIER_CAPTURE_PNGS:

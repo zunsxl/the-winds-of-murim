@@ -909,6 +909,45 @@ bool ParseV2CoverRow(const FJsonObject& RowObj, FMurimBuildingShelterSpec& OutSp
 	OutSpec.RoofZCm = static_cast<float>(V[5]);
 	return true;
 }
+
+bool LoadPartitionableRoot(const TCHAR* Filename, const FString& OverrideFullPath, FString& OutFullPath,
+                           TSharedPtr<FJsonObject>& OutObj, int32& OutSchemaVersion)
+{
+	OutFullPath = OverrideFullPath.IsEmpty() ? UMurimConfigFileLoader::ResolveDataFilePath(Filename) : OverrideFullPath;
+	const FString DisplayName = Filename;
+	FString LoadWarn;
+	if (!UMurimConfigFileLoader::LoadBoundedJsonFromDisk(OutFullPath, DisplayName, OutObj, LoadWarn) ||
+	    !OutObj.IsValid())
+	{
+		LogConfigFallback(DisplayName, LoadWarn);
+		return false;
+	}
+	OutSchemaVersion = 0;
+	if (!ReadJsonInt32(*OutObj, TEXT("schemaVersion"), OutSchemaVersion) ||
+	    (OutSchemaVersion != 1 && OutSchemaVersion != 2 && OutSchemaVersion != 3))
+	{
+		LogConfigFallback(DisplayName, TEXT("invalid or unsupported schemaVersion"));
+		return false;
+	}
+	return true;
+}
+
+bool LoadShuangjinKindRows(const FString& OverrideFullPath, int32 MinSchemaVersion, const FString& TargetKind,
+                           TArray<TSharedPtr<FJsonObject>>& OutRows)
+{
+	const FString FullPath = OverrideFullPath.IsEmpty()
+	                             ? UMurimConfigFileLoader::ResolveDataFilePath(MurimDataFiles::ShuangjinBuildings)
+	                             : OverrideFullPath;
+	TSharedPtr<FJsonObject> Obj;
+	FString LoadWarn;
+	int32 SchemaVersion = 0;
+	return UMurimConfigFileLoader::LoadBoundedJsonFromDisk(FullPath, MurimDataFiles::ShuangjinBuildings, Obj,
+	                                                       LoadWarn) &&
+	       Obj.IsValid() && ReadJsonInt32(*Obj, TEXT("schemaVersion"), SchemaVersion) &&
+	       SchemaVersion >= MinSchemaVersion && SchemaVersion <= 3 &&
+	       LoadV2PartitionPages(FullPath, MurimDataFiles::ShuangjinBuildings, *Obj, SchemaVersion, false, TargetKind,
+	                            OutRows);
+}
 } // namespace
 
 bool UMurimConfigFileLoader::LoadShuangjinBuildingsConfig(TArray<FMurimBuildingShelterSpec>& OutBuildings,
@@ -918,22 +957,12 @@ bool UMurimConfigFileLoader::LoadShuangjinBuildingsConfig(TArray<FMurimBuildingS
 	OutBuildings.Reset();
 	OutShelterBoundsMinMaxCm = FVector4f(-26400.0f, -28800.0f, 24800.0f, 28800.0f);
 
-	const FString FullPath =
-	    OverrideFullPath.IsEmpty() ? ResolveDataFilePath(MurimDataFiles::ShuangjinBuildings) : OverrideFullPath;
 	const FString DisplayName = MurimDataFiles::ShuangjinBuildings;
+	FString FullPath;
 	TSharedPtr<FJsonObject> Obj;
-	FString LoadWarn;
-	if (!LoadBoundedJsonFromDisk(FullPath, DisplayName, Obj, LoadWarn) || !Obj.IsValid())
-	{
-		LogConfigFallback(DisplayName, LoadWarn);
-		return false;
-	}
-
 	int32 SchemaVersion = 0;
-	if (!ReadJsonInt32(*Obj, TEXT("schemaVersion"), SchemaVersion) ||
-	    (SchemaVersion != 1 && SchemaVersion != 2 && SchemaVersion != 3))
+	if (!LoadPartitionableRoot(MurimDataFiles::ShuangjinBuildings, OverrideFullPath, FullPath, Obj, SchemaVersion))
 	{
-		LogConfigFallback(DisplayName, TEXT("invalid or unsupported schemaVersion"));
 		return false;
 	}
 
@@ -1049,16 +1078,8 @@ bool UMurimConfigFileLoader::LoadShuangjinAirLinks(TArray<FMurimAirLinkSpec>& Ou
 {
 	OutAirLinks.Reset();
 
-	const FString FullPath =
-	    OverrideFullPath.IsEmpty() ? ResolveDataFilePath(MurimDataFiles::ShuangjinBuildings) : OverrideFullPath;
-	TSharedPtr<FJsonObject> Obj;
-	FString LoadWarn;
-	int32 SchemaVersion = 0;
 	TArray<TSharedPtr<FJsonObject>> LinkRows;
-	if (!LoadBoundedJsonFromDisk(FullPath, MurimDataFiles::ShuangjinBuildings, Obj, LoadWarn) || !Obj.IsValid() ||
-	    !ReadJsonInt32(*Obj, TEXT("schemaVersion"), SchemaVersion) || (SchemaVersion != 2 && SchemaVersion != 3) ||
-	    !LoadV2PartitionPages(FullPath, MurimDataFiles::ShuangjinBuildings, *Obj, SchemaVersion, false, TEXT("Links"),
-	                          LinkRows))
+	if (!LoadShuangjinKindRows(OverrideFullPath, 2, TEXT("Links"), LinkRows))
 	{
 		return false;
 	}
@@ -1090,22 +1111,12 @@ bool UMurimConfigFileLoader::LoadShuangjinDoorsConfig(TArray<FMurimDoorInstanceS
 {
 	OutDoors.Reset();
 
-	const FString FullPath =
-	    OverrideFullPath.IsEmpty() ? ResolveDataFilePath(MurimDataFiles::ShuangjinDoors) : OverrideFullPath;
 	const FString DisplayName = MurimDataFiles::ShuangjinDoors;
+	FString FullPath;
 	TSharedPtr<FJsonObject> Obj;
-	FString LoadWarn;
-	if (!LoadBoundedJsonFromDisk(FullPath, DisplayName, Obj, LoadWarn) || !Obj.IsValid())
-	{
-		LogConfigFallback(DisplayName, LoadWarn);
-		return false;
-	}
-
 	int32 SchemaVersion = 0;
-	if (!ReadJsonInt32(*Obj, TEXT("schemaVersion"), SchemaVersion) ||
-	    (SchemaVersion != 1 && SchemaVersion != 2 && SchemaVersion != 3))
+	if (!LoadPartitionableRoot(MurimDataFiles::ShuangjinDoors, OverrideFullPath, FullPath, Obj, SchemaVersion))
 	{
-		LogConfigFallback(DisplayName, TEXT("invalid or unsupported schemaVersion"));
 		return false;
 	}
 
@@ -1227,39 +1238,14 @@ bool UMurimConfigFileLoader::LoadShuangjinMotionConfig(FMurimMotionConfig& OutCo
 
 namespace
 {
-bool LoadShuangjinKindRows(const FString& OverrideFullPath, int32 MinSchemaVersion, const FString& TargetKind,
-                           TArray<TSharedPtr<FJsonObject>>& OutRows)
-{
-	const FString FullPath = OverrideFullPath.IsEmpty()
-	                             ? UMurimConfigFileLoader::ResolveDataFilePath(MurimDataFiles::ShuangjinBuildings)
-	                             : OverrideFullPath;
-	TSharedPtr<FJsonObject> Obj;
-	FString LoadWarn;
-	int32 SchemaVersion = 0;
-	return UMurimConfigFileLoader::LoadBoundedJsonFromDisk(FullPath, MurimDataFiles::ShuangjinBuildings, Obj,
-	                                                       LoadWarn) &&
-	       Obj.IsValid() && ReadJsonInt32(*Obj, TEXT("schemaVersion"), SchemaVersion) &&
-	       SchemaVersion >= MinSchemaVersion && SchemaVersion <= 3 &&
-	       LoadV2PartitionPages(FullPath, MurimDataFiles::ShuangjinBuildings, *Obj, SchemaVersion, false, TargetKind,
-	                            OutRows);
-}
-
 bool ParseNamedJsonPoint3(const FJsonObject& Row, const TCHAR* Key, FVector& OutPt)
 {
-	const TArray<TSharedPtr<FJsonValue>>* Arr = nullptr;
-	if (!Row.TryGetArrayField(Key, Arr) || Arr == nullptr || Arr->Num() != 3)
+	FMurimVec3 Vec;
+	if (!ReadJsonVec3(Row, Key, Vec))
 	{
 		return false;
 	}
-	double V[3] = {};
-	for (int32 i = 0; i < 3; ++i)
-	{
-		if (!(*Arr)[i].IsValid() || !(*Arr)[i]->TryGetNumber(V[i]) || !FMath::IsFinite(V[i]))
-		{
-			return false;
-		}
-	}
-	OutPt = FVector(V[0], V[1], V[2]);
+	OutPt = FVector(Vec.X, Vec.Y, Vec.Z);
 	return true;
 }
 } // namespace

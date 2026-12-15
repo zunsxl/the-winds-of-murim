@@ -2795,9 +2795,16 @@ void UMurimPlaytestHookSubsystem::HandleScreenshotCaptured(int32 InWidth, int32 
 	bScreenshotCallbackCompleted = true;
 	const bool bWriteSidecar = bPendingScreenshotWriteSidecar;
 	bPendingScreenshotWriteSidecar = true;
+	FPlaytestExtraState& Extra = GetExtraState(this);
+	auto ResetParityMeta = [&Extra]()
+	{
+		Extra.ActiveParityBoard.Reset();
+		Extra.ActiveParityBoardFile.Reset();
+	};
 
 	if (InWidth <= 0 || InHeight <= 0 || InBitmap.Num() == 0 || PendingScreenshotPath.IsEmpty())
 	{
+		ResetParityMeta();
 		return;
 	}
 
@@ -2815,6 +2822,7 @@ void UMurimPlaytestHookSubsystem::HandleScreenshotCaptured(int32 InWidth, int32 
 			                      FString::Printf(TEXT("screenshot size mismatch %dx%d != %dx%d"), InWidth, InHeight,
 			                                      ExpectedCaptureWidth, ExpectedCaptureHeight));
 		}
+		ResetParityMeta();
 		return;
 	}
 
@@ -2833,9 +2841,7 @@ void UMurimPlaytestHookSubsystem::HandleScreenshotCaptured(int32 InWidth, int32 
 			WriteCaptureMetaSidecar(PendingScreenshotPath, ExpectedCaptureWidth, ExpectedCaptureHeight, false);
 		}
 	}
-	FPlaytestExtraState& Extra = GetExtraState(this);
-	Extra.ActiveParityBoard.Reset();
-	Extra.ActiveParityBoardFile.Reset();
+	ResetParityMeta();
 }
 
 void UMurimPlaytestHookSubsystem::UnbindScreenshotDelegate()
@@ -2871,6 +2877,9 @@ void UMurimPlaytestHookSubsystem::ResetCaptureState()
 	ContinuousRecordFrameIndex = 0;
 	ContinuousRecordedFrames.Reset();
 	RecordedCoverageEntries.Reset();
+	FPlaytestExtraState& Extra = GetExtraState(this);
+	Extra.ActiveParityBoard.Reset();
+	Extra.ActiveParityBoardFile.Reset();
 }
 
 void UMurimPlaytestHookSubsystem::ApplyCaptureCursorHidden(bool bHide)
@@ -4207,6 +4216,32 @@ bool UMurimPlaytestHookSubsystem::HandleRecordBeginStep(const FMurimPlaytestStep
 	return true;
 }
 
+FString UMurimPlaytestHookSubsystem::AppendArtifactContextMetadata(FJsonObject& Root,
+                                                                   const UMurimTimeWeatherSubsystem* TW) const
+{
+	if (TW)
+	{
+		Root.SetStringField(TEXT("district"), TW->GetCurrentDistrictDisplayName());
+		TSharedRef<FJsonObject> ClockObj = MakeShared<FJsonObject>();
+		TSharedRef<FJsonObject> WeatherObj = MakeShared<FJsonObject>();
+		BuildMetaClockAndWeatherObjects(TW, ClockObj, WeatherObj);
+		Root.SetObjectField(TEXT("clock"), ClockObj);
+		Root.SetObjectField(TEXT("weather"), WeatherObj);
+	}
+	FIntPoint Vp(ExpectedCaptureWidth, ExpectedCaptureHeight);
+	FIntPoint Bb(ExpectedCaptureWidth, ExpectedCaptureHeight);
+	double ScreenPct = 100.0;
+	QueryCurrentRenderDimensions(Vp, Bb, ScreenPct);
+	const UMurimUserSettings* Settings = UMurimUserSettings::Get();
+	const FString PresetStr = Settings ? GraphicsPresetToString(Settings->GetGraphicsQualityPreset()) : TEXT("High");
+	Root.SetStringField(TEXT("qualityPreset"), PresetStr);
+	Root.SetNumberField(TEXT("viewportWidth"), Vp.X);
+	Root.SetNumberField(TEXT("viewportHeight"), Vp.Y);
+	Root.SetNumberField(TEXT("backbufferWidth"), Bb.X);
+	Root.SetNumberField(TEXT("backbufferHeight"), Bb.Y);
+	return PresetStr;
+}
+
 bool UMurimPlaytestHookSubsystem::HandleRecordEndStep(const FMurimPlaytestStep& Step,
                                                       const UMurimTimeWeatherSubsystem* TW)
 {
@@ -4221,25 +4256,9 @@ bool UMurimPlaytestHookSubsystem::HandleRecordEndStep(const FMurimPlaytestStep& 
 	Root->SetNumberField(TEXT("frameCount"), ContinuousRecordedFrames.Num());
 	if (TW)
 	{
-		Root->SetStringField(TEXT("district"), TW->GetCurrentDistrictDisplayName());
 		Root->SetNumberField(TEXT("endTickInDay"), TW->GetTickInDay());
-		TSharedRef<FJsonObject> ClockObj = MakeShared<FJsonObject>();
-		TSharedRef<FJsonObject> WeatherObj = MakeShared<FJsonObject>();
-		BuildMetaClockAndWeatherObjects(TW, ClockObj, WeatherObj);
-		Root->SetObjectField(TEXT("clock"), ClockObj);
-		Root->SetObjectField(TEXT("weather"), WeatherObj);
 	}
-	FIntPoint Vp(ExpectedCaptureWidth, ExpectedCaptureHeight);
-	FIntPoint Bb(ExpectedCaptureWidth, ExpectedCaptureHeight);
-	double ScreenPct = 100.0;
-	QueryCurrentRenderDimensions(Vp, Bb, ScreenPct);
-	const UMurimUserSettings* Settings = UMurimUserSettings::Get();
-	Root->SetStringField(TEXT("qualityPreset"),
-	                     Settings ? GraphicsPresetToString(Settings->GetGraphicsQualityPreset()) : TEXT("High"));
-	Root->SetNumberField(TEXT("viewportWidth"), Vp.X);
-	Root->SetNumberField(TEXT("viewportHeight"), Vp.Y);
-	Root->SetNumberField(TEXT("backbufferWidth"), Bb.X);
-	Root->SetNumberField(TEXT("backbufferHeight"), Bb.Y);
+	AppendArtifactContextMetadata(*Root, TW);
 	Root->SetObjectField(TEXT("pose"), BuildMetaCameraPoseObject(ResolveGhostCamera(), ResolvePlayerController()));
 	TArray<TSharedPtr<FJsonValue>> FrameArr;
 	FrameArr.Reserve(ContinuousRecordedFrames.Num());
@@ -4358,26 +4377,7 @@ bool UMurimPlaytestHookSubsystem::HandleAuditCoverageStep(const FMurimPlaytestSt
 	Root->SetStringField(TEXT("runId"), PlaytestRunId);
 	Root->SetStringField(TEXT("checkId"), ScriptCheckId);
 	Root->SetNumberField(TEXT("entryCount"), RecordedCoverageEntries.Num());
-	if (TW)
-	{
-		Root->SetStringField(TEXT("district"), TW->GetCurrentDistrictDisplayName());
-		TSharedRef<FJsonObject> ClockObj = MakeShared<FJsonObject>();
-		TSharedRef<FJsonObject> WeatherObj = MakeShared<FJsonObject>();
-		BuildMetaClockAndWeatherObjects(TW, ClockObj, WeatherObj);
-		Root->SetObjectField(TEXT("clock"), ClockObj);
-		Root->SetObjectField(TEXT("weather"), WeatherObj);
-	}
-	FIntPoint Vp(ExpectedCaptureWidth, ExpectedCaptureHeight);
-	FIntPoint Bb(ExpectedCaptureWidth, ExpectedCaptureHeight);
-	double ScreenPct = 100.0;
-	QueryCurrentRenderDimensions(Vp, Bb, ScreenPct);
-	const UMurimUserSettings* Settings = UMurimUserSettings::Get();
-	const FString PresetStr = Settings ? GraphicsPresetToString(Settings->GetGraphicsQualityPreset()) : TEXT("High");
-	Root->SetStringField(TEXT("qualityPreset"), PresetStr);
-	Root->SetNumberField(TEXT("viewportWidth"), Vp.X);
-	Root->SetNumberField(TEXT("viewportHeight"), Vp.Y);
-	Root->SetNumberField(TEXT("backbufferWidth"), Bb.X);
-	Root->SetNumberField(TEXT("backbufferHeight"), Bb.Y);
+	const FString PresetStr = AppendArtifactContextMetadata(*Root, TW);
 	TArray<TSharedPtr<FJsonValue>> Arr;
 	Arr.Reserve(RecordedCoverageEntries.Num());
 	for (const FMurimCoverageAuditEntry& E : RecordedCoverageEntries)

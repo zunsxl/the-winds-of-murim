@@ -21,11 +21,13 @@ void UMurimDoorRegistrySubsystem::EnsureOpenStorefrontsLoaded() const
 	UMurimConfigFileLoader::LoadShuangjinOpenStorefrontBuildingIds(OpenStorefrontBuildingIds);
 }
 
+#if !UE_BUILD_SHIPPING
 void UMurimDoorRegistrySubsystem::SetOpenStorefrontBuildingIdsForTest(const TSet<FString>& InBuildingIds)
 {
 	OpenStorefrontBuildingIds = InBuildingIds;
 	bOpenStorefrontsLoaded = true;
 }
+#endif
 
 bool UMurimDoorRegistrySubsystem::IsOpenStorefrontId(const FString& BuildingOrDoorId) const
 {
@@ -52,7 +54,7 @@ bool UMurimDoorRegistrySubsystem::IsOpenStorefrontAperture(const AMurimDoorActor
 	{
 		return false;
 	}
-	if (Door->ActorHasTag(TEXT("OpenStorefront")))
+	if (Door->ActorHasTag(MurimSceneTags::OpenStorefront))
 	{
 		return true;
 	}
