@@ -31,6 +31,7 @@
 #include "Misc/FileHelper.h"
 #include "Misc/PackageName.h"
 #include "Misc/Paths.h"
+#include "MurimCityV3Validator.h"
 #include "MurimClockModel.h"
 #include "MurimWeatherSeasonModel.h"
 #include "NiagaraComponent.h"
@@ -1967,14 +1968,21 @@ bool FMurimV2DataPartitionsT06Test::RunTest(const FString& Parameters)
 	TestTrue(TEXT("T-ENG-06 Real v3 OpenStorefront IDs load >= 110 (114)"),
 	         UMurimConfigFileLoader::LoadShuangjinOpenStorefrontBuildingIds(RealOpenStorefronts)
 	             && RealOpenStorefronts.Num() >= 110);
+	int32 UpperDoorsOnOpenStorefronts = 0;
 	for (const FMurimDoorInstanceSpec& D : RealDoors)
 	{
-		if (RealOpenStorefronts.Contains(D.BuildingId))
+		const FMurimV3DoorRecord V3Door{D.DoorId, D.BuildingId, D.FromSpace, D.ToSpace};
+		if (MurimCityV3Validator::IsDoorTargetingOpenStorefrontPrimaryBay(V3Door, RealOpenStorefronts))
 		{
-			AddError(FString::Printf(TEXT("T-ENG-06 Working door %s targets OpenStorefront building %s"),
-			                         *D.DoorId, *D.BuildingId));
+			AddError(FString::Printf(TEXT("T-ENG-06 Working door %s targets OpenStorefront primary bay %s (from=%s to=%s)"),
+			                         *D.DoorId, *D.BuildingId, *D.FromSpace, *D.ToSpace));
+		}
+		else if (RealOpenStorefronts.Contains(D.BuildingId))
+		{
+			++UpperDoorsOnOpenStorefronts;
 		}
 	}
+	TestTrue(TEXT("T-ENG-06 OpenStorefront upper-floor/backroom working doors permitted"), UpperDoorsOnOpenStorefronts > 0);
 
 	TArray<FMurimConnectiveSpec> RealConnectives;
 	TestTrue(TEXT("T-ENG-06 Real v3 Connectives == 60"),
@@ -2536,6 +2544,17 @@ bool FMurimV3RuntimeAndGpuVfxT30Test::RunTest(const FString& Parameters)
 	TestEqual(TEXT("T-ENG-30 UMurimDoorRegistrySubsystem rejects actors tagged OpenStorefront"),
 	          DoorReg->GetDoorCount(), 0);
 
+	AMurimDoorActor* ValidUpperSfDoor = World->SpawnActor<AMurimDoorActor>();
+	FMurimDoorInstanceSpec UpperSfSpec;
+	UpperSfSpec.DoorId = SampleOpenSfId + TEXT("_UpperDoor_01");
+	UpperSfSpec.BuildingId = SampleOpenSfId;
+	UpperSfSpec.FromSpace = SampleOpenSfId + TEXT("_Sp_01");
+	UpperSfSpec.ToSpace = SampleOpenSfId + TEXT("_Sp_02");
+	UpperSfSpec.LocationCm = FVector(1250.0, 0.0, 580.0);
+	ValidUpperSfDoor->InitializeFromSpec(UpperSfSpec);
+	DoorReg->RegisterDoor(ValidUpperSfDoor);
+	TestEqual(TEXT("T-ENG-30 OpenStorefront upper-floor working door registers cleanly"), DoorReg->GetDoorCount(), 1);
+
 	AMurimDoorActor* ValidDoor = World->SpawnActor<AMurimDoorActor>();
 	FMurimDoorInstanceSpec OkSpec;
 	OkSpec.DoorId = TEXT("LM_BlackMarketDen_Door_01");
@@ -2543,9 +2562,10 @@ bool FMurimV3RuntimeAndGpuVfxT30Test::RunTest(const FString& Parameters)
 	OkSpec.LocationCm = FVector(1500.0, 0.0, 200.0);
 	ValidDoor->InitializeFromSpec(OkSpec);
 	DoorReg->RegisterDoor(ValidDoor);
-	TestEqual(TEXT("T-ENG-30 Valid working door registers cleanly"), DoorReg->GetDoorCount(), 1);
+	TestEqual(TEXT("T-ENG-30 Valid working door registers cleanly"), DoorReg->GetDoorCount(), 2);
 	RejectedSfDoor->Destroy();
 	TaggedSfDoor->Destroy();
+	ValidUpperSfDoor->Destroy();
 	ValidDoor->Destroy();
 
 	// 2. 7A Night lighting + EV100 Bias + Spring/Winter floater hard-zero curves + batched <= 48 multi-site zero-churn upload.
@@ -2553,6 +2573,8 @@ bool FMurimV3RuntimeAndGpuVfxT30Test::RunTest(const FString& Parameters)
 	MoonActor->Tags.Add(MurimSceneTags::MoonLight);
 	ASkyLight* SkyActor = World->SpawnActor<ASkyLight>();
 	APostProcessVolume* PpvActor = World->SpawnActor<APostProcessVolume>();
+	PpvActor->bUnbound = true;
+	PpvActor->bEnabled = true;
 	TW->ResolveWorldBindings();
 	TW->ForceClockState(1, EMurimSeason::Spring, 1, 41400); // 23:00 Night
 	TW->ForceWeather(EMurimWeatherState::Clear, true);

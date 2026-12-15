@@ -56,7 +56,22 @@ bool UMurimDoorRegistrySubsystem::IsOpenStorefrontAperture(const AMurimDoorActor
 	{
 		return true;
 	}
-	return IsOpenStorefrontId(Door->GetBuildingId()) || IsOpenStorefrontId(Door->GetDoorId());
+	const FString& DoorId = Door->GetDoorId();
+	const FString& BuildingId = Door->GetBuildingId();
+	const bool bIsOpenStorefrontBuilding = IsOpenStorefrontId(BuildingId) || IsOpenStorefrontId(DoorId);
+	if (!bIsOpenStorefrontBuilding)
+	{
+		return false;
+	}
+	// DEC-123 / v0.2.2 §2.1: OpenStorefront buildings still have valid working [E] upper-floor/backroom doors;
+	// strictly exclude only the ground-floor primary storefront bay aperture.
+	if (DoorId.Contains(TEXT("_UpperDoor_"), ESearchCase::IgnoreCase)
+	    || DoorId.Contains(TEXT("_BackDoor_"), ESearchCase::IgnoreCase)
+	    || DoorId.Contains(TEXT("_InteriorDoor_"), ESearchCase::IgnoreCase))
+	{
+		return false;
+	}
+	return true;
 }
 
 void UMurimDoorRegistrySubsystem::RegisterDoor(AMurimDoorActor* Door)

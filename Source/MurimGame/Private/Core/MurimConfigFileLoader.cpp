@@ -611,6 +611,8 @@ bool ParseDoorInstanceItem(const TSharedPtr<FJsonValue>& Val, const FString& Dis
 
 	OutSpec.LocationCm = FVector(LocCm.X, LocCm.Y, LocCm.Z);
 	OutSpec.YawDeg = static_cast<float>(YawDeg);
+	DoorObj.TryGetStringField(TEXT("from"), OutSpec.FromSpace);
+	DoorObj.TryGetStringField(TEXT("to"), OutSpec.ToSpace);
 	OutSpec.ClearOpeningCm = Defaults.Variants[static_cast<int32>(OutSpec.Variant)].ClearWidthCm;
 	ReadOptionalJsonDouble(DoorObj, TEXT("clearOpeningCm"), OutSpec.ClearOpeningCm);
 	ReadOptionalJsonInt32(DoorObj, TEXT("hingeSign"), OutSpec.HingeSign);

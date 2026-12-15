@@ -753,8 +753,10 @@ bool FMurimSettingsPassTimeAndStatesT11Test::RunTest(const FString& Parameters)
 	TestTrue(TEXT("T-ENG-11 Jumped forward past initial tick"), Setup.TW->GetTickInDay() > StartTick);
 
 	// 3. Reticle Idle vs Targeted state & PassTime multi-preset preview states
+#if !UE_BUILD_SHIPPING
 	PassTime->SetPlaytestControlPreviewState(EMurimControlType::PassTimePreset, EMurimControlState::Hover);
 	PassTime->SetPlaytestControlPreviewState(EMurimControlType::PassTimePreset, EMurimControlState::Idle);
+#endif
 	FMurimDoorTargetInfo TargetInfo;
 	TargetInfo.bHasTarget = true;
 	TargetInfo.DoorId = TEXT("Door_Test");

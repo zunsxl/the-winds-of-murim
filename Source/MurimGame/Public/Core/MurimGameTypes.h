@@ -99,6 +99,8 @@ struct MURIMGAME_API FMurimDoorInstanceSpec
 {
 	FString DoorId;
 	FString BuildingId;
+	FString FromSpace;
+	FString ToSpace;
 	EMurimDistrictId District = EMurimDistrictId::D1_TwinFordWharves;
 	EMurimDoorVariant Variant = EMurimDoorVariant::SingleHinged;
 	FVector LocationCm = FVector::ZeroVector;
