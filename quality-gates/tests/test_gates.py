@@ -2862,7 +2862,7 @@ Source files go under `Staging/`.
                 self.assertFalse(bad_ok)
                 self.assertTrue(any("Unsafe" in e for e in bad_errs), bad_errs)
 
-        # Verify the real repository ArtSource/NanoBanana_Manifest.json ("outputs" schema: 79 historical + 73 Shuangjin/VFX = 152 entries)
+        # Verify the real repository ArtSource/NanoBanana_Manifest.json ("outputs" schema: 79 historical + 81 Shuangjin/VFX = 160 entries; v0.2.2 ARCH-002 adds 4 Connectives pairs = 8 PNGs)
         repo_root = ROOT.parent
         real_manifest = repo_root / "ArtSource" / "NanoBanana_Manifest.json"
         self.assertTrue(real_manifest.is_file(), f"Missing manifest: {real_manifest}")
@@ -2879,8 +2879,8 @@ Source files go under `Staging/`.
         ]
         historical_count = len(outputs) - len(shuangjin_vfx_outputs)
         self.assertGreaterEqual(historical_count, 79)
-        self.assertEqual(len(shuangjin_vfx_outputs), 73)
-        self.assertEqual(len(outputs), 152)
+        self.assertEqual(len(shuangjin_vfx_outputs), 81)
+        self.assertEqual(len(outputs), 160)
         real_ok, real_errs = generate_nano_banana.verify_nano_banana_manifest(real_manifest, repo_root=repo_root)
         self.assertTrue(real_ok, real_errs)
 
