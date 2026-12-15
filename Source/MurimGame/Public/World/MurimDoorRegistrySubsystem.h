@@ -26,7 +26,9 @@ public:
 
 	bool IsOpenStorefrontId(const FString& BuildingOrDoorId) const;
 	bool IsOpenStorefrontAperture(const AMurimDoorActor* Door) const;
+#if !UE_BUILD_SHIPPING
 	void SetOpenStorefrontBuildingIdsForTest(const TSet<FString>& InBuildingIds);
+#endif
 
 	void StepAllDoors(float DeltaSeconds, bool bPaused, AMurimGhostCamera* ActiveCamera = nullptr,
 	                  double DoorNudgeMarginCm = 18.0);

@@ -2686,7 +2686,14 @@ Source files go under `Staging/`.
         import numpy as np  # type: ignore
         from PIL import Image  # type: ignore
 
-        def write_meta(png_path: Path, check_id: str, w: int, h: int, extra_path: str = "") -> None:
+        def write_meta(
+            png_path: Path,
+            check_id: str,
+            w: int,
+            h: int,
+            extra_path: str = "",
+            lens_blocked: Optional[bool] = False,
+        ) -> None:
             meta = {
                 "schemaVersion": 1,
                 "checkId": check_id,
@@ -2704,6 +2711,8 @@ Source files go under `Staging/`.
                 "clock": {"year": 1, "season": 0, "day": 1, "tickInDay": 750, "paused": False},
                 "weather": {"state": "Clear", "blendAlpha": 1.0, "rain": 0.0, "snow": 0.0, "mist": 0.0},
             }
+            if lens_blocked is not None:
+                meta["lensBlocked"] = lens_blocked
             if extra_path:
                 meta["note"] = extra_path
             png_path.with_suffix(".meta.json").write_text(json.dumps(meta), encoding="utf-8")
@@ -2772,6 +2781,17 @@ Source files go under `Staging/`.
             ok_pii, pii_notes = run_playtests.verify_evidence(script, cap_dir, base_dir, candidate_mode=True)
             self.assertFalse(ok_pii)
             self.assertTrue(any("PRIVACY LEAK" in n for n in pii_notes), pii_notes)
+
+            # Sidecar missing or blocked lensBlocked fails closed
+            write_meta(good_png, "PT-01", 1920, 1080, lens_blocked=None)
+            ok_missing_lens, missing_lens_notes = run_playtests.verify_evidence(script, cap_dir, base_dir, candidate_mode=True)
+            self.assertFalse(ok_missing_lens)
+            self.assertTrue(any("missing lensBlocked" in n for n in missing_lens_notes), missing_lens_notes)
+
+            write_meta(good_png, "PT-01", 1920, 1080, lens_blocked=True)
+            ok_blocked_lens, blocked_lens_notes = run_playtests.verify_evidence(script, cap_dir, base_dir, candidate_mode=True)
+            self.assertFalse(ok_blocked_lens)
+            self.assertTrue(any("lensBlocked=true" in n for n in blocked_lens_notes), blocked_lens_notes)
 
             # 2. PT-18 regional ROIs + phase correlation direction check (synthetic 200x200 motion pairs)
             h, w = 200, 200

@@ -232,6 +232,7 @@ private:
 	bool HandleRecordEndStep(const FMurimPlaytestStep& Step, const UMurimTimeWeatherSubsystem* TW);
 	bool HandleSampleContactStep(const FMurimPlaytestStep& Step, const UMurimTimeWeatherSubsystem* TW);
 	bool HandleAuditCoverageStep(const FMurimPlaytestStep& Step, const UMurimTimeWeatherSubsystem* TW);
+	FString AppendArtifactContextMetadata(FJsonObject& Root, const UMurimTimeWeatherSubsystem* TW) const;
 	void TryCaptureCompanionPassTimeState(const FString& OutPath);
 	bool TriggerCaptureToPath(const FString& OutPath, const FString& FailureTag);
 	bool HandleCaptureMotionPair(const FMurimPlaytestStep& Step, const FString& OutDir, const FString& SafeName);
