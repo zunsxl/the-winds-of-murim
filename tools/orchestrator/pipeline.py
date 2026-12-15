@@ -60,6 +60,7 @@ from common import (  # noqa: E402
     utc_now_iso,
 )
 import dispatch as orch_dispatch  # noqa: E402
+from run_history import check_review_chain, dispatch_header, dispatch_logs, record_attempt, reserve_dispatch  # noqa: E402
 
 STATUS_APPROVED_RE = re.compile(r"^\s*\*{0,2}Status\s*:?\*{0,2}\s*:?\s*Approved\b", re.IGNORECASE | re.MULTILINE)
 
@@ -403,12 +404,45 @@ def build_orchestrator_prompt(
             f"1. Fetch `origin/{branch}`, initialize/resume `{version}-impl` from `origin/{branch}`, ensure `python3 tools/orchestrator/watchdog.py ensure` is healthy, and execute the full ticket-DAG streaming loop via `tools/orchestrator/{{dispatch,audit}}.py`.",
             "2. Run Stage 1 deterministic quality gates + single-pass Designer Mode D & Cold Art Reviewer (if Tier 2), single-pass Code Reviewer, and final verification sweep.",
             "3. Once every ticket, gate, review, and test suite passes, execute Stage 3 automatically (push `vX.Y.Z-impl` & PR -> merge `vX.Y.Z-spec` & `vX.Y.Z-impl` into `main` -> Win64 Shipping build & GitHub Release -> local worktree/branch/artifact cleanup).",
-            "4. Emit the structured Integration Completion Report and exit cleanly.",
+            "4. Emit the structured Integration Completion Report. Always finish with exactly one unformatted line:",
+            'ORCHESTRATOR_RESULT: {"status":"blocked","owner_action":"Describe the next required action","outstanding_ids":["ARCH-001","STAGE1-GATES"]}',
+            'Replace the example with actual outstanding IDs and owner action for any halt, deferral, or incomplete work. Only after successful Stage 3 use: ORCHESTRATOR_RESULT: {"status":"completed","owner_action":"","outstanding_ids":[]}',
         ]
     )
     if instructions:
         return f"## Role Profile Instructions (orchestrator)\n\n{instructions}\n\n---\n\n{body}"
     return body
+
+
+def _orchestrator_outcome(rc: int, log_path: Path) -> dict[str, Any]:
+    """Process success is necessary but not sufficient for workflow completion."""
+    if rc:
+        return {"status": "failed", "error": f"Orchestrator exited with code {rc}."}
+    body = _extract_agent_output_body(log_path)
+    last = body.splitlines()[-1] if body else ""
+    prefix = "ORCHESTRATOR_RESULT:"
+    if last.startswith(prefix):
+        try:
+            result = json.loads(last[len(prefix):])
+        except json.JSONDecodeError:
+            result = None
+        if isinstance(result, dict):
+            action, ids = result.get("owner_action"), result.get("outstanding_ids")
+            if result.get("status") == "completed" and action == "" and ids == []:
+                return {"status": "completed", "owner_action": "", "outstanding_ids": []}
+            if (result.get("status") == "blocked" and isinstance(action, str) and action.strip()
+                    and isinstance(ids, list) and all(isinstance(i, str) and i.strip() for i in ids)):
+                return {"status": "blocked", "owner_action": action.strip(), "outstanding_ids": ids}
+    # Legacy/incomplete output cannot certify completion. Retain explicit handoff details if present.
+    action_match = re.search(r"(?im)^\W*owner action[^:\n]*:\s*([^\n]+)", body)
+    outstanding = [line for line in body.splitlines() if re.search(r"\b(outstanding|blocked|pending|halted)\b", line, re.I)]
+    ids = re.findall(r"\b[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)+\b", " ".join(outstanding))
+    return {
+        "status": "blocked",
+        "owner_action": action_match.group(1).strip() if action_match else "Inspect the orchestrator log and confirm outstanding work before resuming.",
+        "outstanding_ids": list(dict.fromkeys(ids)),
+        "error": "Missing or invalid final ORCHESTRATOR_RESULT.",
+    }
 
 
 def build_release_lock_prompt(
@@ -587,9 +621,7 @@ def _run_stage_agent(
     """Run one headless pi-profile stage registered with watchdog and logged in standard format."""
     role = ROLE_ROUTES[role_key]
     wd_dir = orchestrator_runtime_dir(repo_root)
-    ts = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")
-    run_id = f"{stage_id}-{ts}-{secrets.token_hex(2)}"
-    log_path = wd_dir / version / f"{stage_id}-{ts}.log"
+    attempt, run_id, log_path = reserve_dispatch(wd_dir / version, stage_id)
     prompts_dir = wd_dir / version / "prompts"
     prompts_dir.mkdir(parents=True, exist_ok=True)
     prompt_file = prompts_dir / f"{run_id}.prompt.txt"
@@ -623,6 +655,7 @@ def _run_stage_agent(
             "=== ORCHESTRATOR CHILD DISPATCH ===",
             f"Ticket ID:    {stage_id}",
             f"Run ID:       {run_id}",
+            f"Attempt:      {attempt}",
             f"Role Profile: {role.agent_doc} ({role.profile_name})",
             f"Runtime:      pi-profile (provider={provider}, model={model}, thinking={thinking})",
             f"Worktree:     {cwd}",
@@ -691,7 +724,7 @@ def _run_stage_agent(
                 "win_worker_scope": prof.win_worker_scope,
                 "kill_win_on_stall": prof.kill_win_on_stall,
                 "allow_agy_io_no_desc": prof.allow_agy_io_no_desc,
-                "attempt": 1,
+                "attempt": attempt,
                 "is_authoring": (not is_read_only and stage_id not in ("ORCHESTRATOR", "RELEASE-LOCK")),
                 "is_supervisor": is_supervisor,
             },
@@ -727,6 +760,8 @@ def _run_stage_agent(
                 "log_file": str(log_path),
                 "output_truncated": trunc,
                 "exit_reason": "output_token_limit" if (trunc and rc != 0) else "",
+                "attempt": attempt,
+                **(_orchestrator_outcome(rc, log_path) if is_supervisor else {}),
             },
         )
         meta_path.unlink(missing_ok=True)
@@ -1485,7 +1520,7 @@ def cmd_run(args: argparse.Namespace) -> int:
             )
             save_state()
 
-        rc, _ = _run_stage_agent(
+        rc, orch_log = _run_stage_agent(
             repo_root=repo_root,
             version=version,
             stage_id="ORCHESTRATOR",
@@ -1500,17 +1535,13 @@ def cmd_run(args: argparse.Namespace) -> int:
             allow_subagent=False,
             state_cb=_on_orch_start,
         )
-        state["stages"]["ORCHESTRATOR"]["exit_code"] = rc
-        if rc == 0:
-            state["stages"]["ORCHESTRATOR"]["status"] = "completed"
-            state["status"] = "completed"
-        else:
-            state["stages"]["ORCHESTRATOR"]["status"] = "failed"
-            state["status"] = "failed"
-            state["error"] = f"Orchestrator exited with code {rc}."
-        state["completed_utc"] = utc_now_iso()
+        outcome = _orchestrator_outcome(rc, orch_log)
+        state["stages"]["ORCHESTRATOR"].update(exit_code=rc, **outcome)
+        state.update(outcome)
+        blocked = outcome["status"] == "blocked"
+        state["completed_utc"] = None if blocked else utc_now_iso()
         save_state()
-        return rc
+        return 3 if blocked else rc
     except Exception as exc:
         state["stages"]["ORCHESTRATOR"]["status"] = "failed"
         state["status"] = "failed"
@@ -1835,22 +1866,15 @@ def _find_worktree_for_branch(repo_root: Path, branch_name: str) -> Path | None:
 
 
 def _latest_ticket_run_info(repo_root: Path, version: str, ticket_id: str) -> tuple[int, str]:
-    """Return (prior_run_count, prior_base_sha) from existing dispatch logs for `ticket_id`."""
-    ver_dir = orchestrator_runtime_dir(repo_root) / version
-    if not ver_dir.is_dir():
-        return 0, ""
-    logs = sorted(ver_dir.glob(f"{ticket_id}-*.log"), key=lambda p: p.stat().st_mtime)
+    """Return prior attempt and base for this ticket, never a similarly named remediation."""
+    logs = dispatch_logs(orchestrator_runtime_dir(repo_root) / version, ticket_id)
     if not logs:
         return 0, ""
-    base_sha = ""
-    try:
-        head = logs[-1].read_text(encoding="utf-8", errors="replace")[:4096]
-        m = re.search(r"^Base SHA:\s*([0-9a-fA-F]{7,40})\b", head, re.M)
-        if m:
-            base_sha = m.group(1).strip()
-    except OSError:
-        pass
-    return len(logs), base_sha
+    header = dispatch_header(logs[-1])
+    base = header.get("Base SHA", "")
+    attempt = header.get("Attempt", "")
+    prior = max(len(logs), int(attempt) if attempt.isdecimal() else 0)
+    return prior, base if re.fullmatch(r"[0-9a-fA-F]{7,40}", base) else ""
 
 
 def cmd_stage_start(args: argparse.Namespace) -> int:
@@ -2077,6 +2101,21 @@ def cmd_stage_start(args: argparse.Namespace) -> int:
         )
         return cmd_run(run_args)
 
+    integration = ""
+    if not args.dry_run and stage_id in {"STAGE1-GATES", "REVIEW-DESIGN", "REVIEW-ART", "CODE-REVIEW", "RELEASE-LOCK"}:
+        integration = run_git(repo_root, ["rev-parse", "--verify", f"refs/heads/{version}-impl"]).stdout.strip()
+        expected = os.environ.get("WORKFLOW_INTEGRATION_SHA", integration)
+        if not integration or integration != expected:
+            print("ERROR: Missing or changed implementation head; refresh this handoff.", file=sys.stderr)
+            return 2
+        if stage_id in {"CODE-REVIEW", "RELEASE-LOCK"}:
+            try:
+                check_review_chain(orchestrator_runtime_dir(repo_root) / version, integration,
+                                   release=stage_id == "RELEASE-LOCK")
+            except (ValueError, OSError) as exc:
+                print(f"ERROR: Review prerequisites: {exc}", file=sys.stderr)
+                return 2
+
     if stage_id == "RELEASE-LOCK":
         spec_text = _read_spec_text_from_ref(repo_root, branch, version)
         ui_ov = load_run_overrides(repo_root, version)
@@ -2103,9 +2142,7 @@ def cmd_stage_start(args: argparse.Namespace) -> int:
             )
             return 0
         _ensure_watchdog(repo_root)
-        base_sha = run_git(repo_root, ["rev-parse", "--verify", f"{version}-impl"], timeout=10).stdout.strip()
-        if not base_sha:
-            base_sha = run_git(repo_root, ["rev-parse", "HEAD"], timeout=10).stdout.strip()
+        base_sha = integration
         sp = pipeline_state_path(repo_root, version)
         state = _safe_read_json(sp) if sp.is_file() else {}
         if not isinstance(state, dict):
@@ -2179,24 +2216,26 @@ def cmd_stage_start(args: argparse.Namespace) -> int:
         if args.dry_run:
             print(json.dumps({"dry_run": True, "stage": stage_id, "cwd": str(run_cwd), "cmd": gate_cmd, "spec": str(tech_spec)}))
             return 0
-        ts = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")
-        run_id = f"STAGE1-GATES-{ts}-{secrets.token_hex(2)}"
+        if run_git(run_cwd, ["rev-parse", "HEAD"]).stdout.strip() != integration:
+            print("ERROR: Gate checkout does not match the current integration.", file=sys.stderr)
+            return 2
         wd_dir = orchestrator_runtime_dir(repo_root)
+        attempt, run_id, log_path = reserve_dispatch(wd_dir / version, stage_id)
         active_dir = wd_dir / "active"
         active_dir.mkdir(parents=True, exist_ok=True)
         meta_path = active_dir / "STAGE1-GATES.json"
         exit_marker = active_dir / "STAGE1-GATES.exit.json"
         exit_marker.unlink(missing_ok=True)
-        log_path = wd_dir / version / f"STAGE1-GATES-{ts}.log"
-        log_path.parent.mkdir(parents=True, exist_ok=True)
         header = (
             f"=== ORCHESTRATOR CHILD DISPATCH ===\n"
             f"Ticket ID:    STAGE1-GATES\n"
             f"Run ID:       {run_id}\n"
+            f"Attempt:      {attempt}\n"
             f"Role Profile: agents/orchestrator.md (orchestrator)\n"
             f"Runtime:      {Path(gate_cmd[0]).name}\n"
             f"Worktree:     {run_cwd}\n"
             f"Branch:       {version}-impl\n"
+            f"Base SHA:     {integration}\n"
             f"Dispatch UTC: {utc_now_iso()}\n"
             f"Command:      {' '.join(shlex.quote(c) for c in gate_cmd)}\n"
             f"===================================\n\n"
@@ -2218,6 +2257,7 @@ def cmd_stage_start(args: argparse.Namespace) -> int:
                 meta_path,
                 {
                     "ticket_id": "STAGE1-GATES",
+                    "attempt": attempt,
                     "version": version,
                     "run_id": run_id,
                     "pid": proc.pid,
@@ -2270,7 +2310,10 @@ def cmd_stage_start(args: argparse.Namespace) -> int:
 
     prior_runs, prior_base_sha = _latest_ticket_run_info(repo_root, version, ticket_id)
     attempt_num = (prior_runs + 1) if mode == "resume" else 1
-    base_sha = prior_base_sha if (mode == "resume" and prior_base_sha) else ""
+    if integration and mode == "resume" and prior_base_sha and prior_base_sha != integration:
+        print("ERROR: Cannot resume a review on a superseded implementation. Start a fresh review.", file=sys.stderr)
+        return 2
+    base_sha = integration or (prior_base_sha if (mode == "resume" and prior_base_sha) else "")
     if not base_sha:
         base_sha = run_git(repo_root, ["rev-parse", "--verify", f"{version}-impl"], timeout=10).stdout.strip()
     if not base_sha:
@@ -2375,8 +2418,29 @@ def cmd_stage_reset(args: argparse.Namespace) -> int:
     removed_files: list[str] = []
     removed_worktrees: list[str] = []
 
-    # 1. Stop any running processes for this stage (and nested cold review) — runner_pid FIRST!
+    # Persist a tombstone before retiring any evidence. Interrupted resets remain visible.
+    reset_id = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S-") + secrets.token_hex(4)
+    archive = ver_dir / "resets" / reset_id
+    manifest = archive / "reset.json"
     sp = pipeline_state_path(repo_root, version)
+    prior = _safe_read_json(sp) or {}
+    stages_before = prior.get("stages", {}) if isinstance(prior, dict) else {}
+    tombstone = {
+        "reset_id": reset_id, "version": version, "stage": stage_id, "started_utc": utc_now_iso(),
+        "status": "in_progress", "ids": ids_to_clear,
+        "prior_stages": {sid: stages_before[sid] for sid in ids_to_clear if sid in stages_before},
+        "last_attempts": {sid: record_attempt(ver_dir, sid) for sid in ids_to_clear},
+        "runs": [{"log": path.name, **dispatch_header(path)} for sid in ids_to_clear for path in dispatch_logs(ver_dir, sid)],
+    }
+    atomic_write_json(manifest, tombstone)
+
+    def retire(path: Path, relative: str) -> None:
+        dest = archive / relative
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        path.replace(dest)
+        removed_files.append(relative)
+
+    # 1. Stop any running processes for this stage (and nested cold review) — runner_pid FIRST!
     if sp.is_file():
         state = _safe_read_json(sp) or {}
         stages = state.get("stages") if isinstance(state, dict) else {}
@@ -2391,13 +2455,15 @@ def cmd_stage_reset(args: argparse.Namespace) -> int:
                 st_obj = stages.get(sid)
                 if isinstance(st_obj, dict):
                     mutated_state = True
-                    if st_obj.get("pgid") or st_obj.get("pid"):
+                    if st_obj.get("status") == "running" and (st_obj.get("pgid") or st_obj.get("pid")):
                         _terminate_pgid(st_obj.get("pgid"), st_obj.get("pid"))
                     st_obj["status"] = "pending"
                     st_obj["pid"] = None
                     st_obj["pgid"] = None
                     st_obj["log_file"] = ""
                     st_obj["exit_code"] = None
+                    for key in ("owner_action", "outstanding_ids", "error", "completed_utc"):
+                        st_obj.pop(key, None)
                     if "handoff_note" in st_obj:
                         st_obj["handoff_note"] = ""
                     if "run_id" in st_obj:
@@ -2411,8 +2477,12 @@ def cmd_stage_reset(args: argparse.Namespace) -> int:
                     sp.unlink(missing_ok=True)
                     removed_files.append(sp.name)
                 else:
-                    if state.get("status") in ("failed", "stopped") or stage_was_active_phase:
-                        state["status"] = "completed"
+                    if stage_id == "ORCHESTRATOR":
+                        state.pop("owner_action", None)
+                        state.pop("outstanding_ids", None)
+                    if stage_id == "ORCHESTRATOR" or state.get("status") in ("failed", "stopped") or stage_was_active_phase:
+                        state["status"] = "pending"
+                        state["completed_utc"] = None
                         state["error"] = ""
                     state["updated_utc"] = utc_now_iso()
                     atomic_write_json(sp, state)
@@ -2426,35 +2496,25 @@ def cmd_stage_reset(args: argparse.Namespace) -> int:
                 if not isinstance(meta, dict) or _meta_matches_version(meta, version):
                     if isinstance(meta, dict):
                         _terminate_pgid(meta.get("pgid"), meta.get("pid"))
-                    mf.unlink(missing_ok=True)
-                    removed_files.append(f"active/{mf.name}")
+                    if mf.exists():
+                        retire(mf, f"active/{mf.name}")
             ef = wd_active / f"{sid}.exit.json"
             if ef.is_file():
                 emeta = _safe_read_json(ef)
                 if not isinstance(emeta, dict) or _meta_matches_version(emeta, version):
-                    ef.unlink(missing_ok=True)
-                    removed_files.append(f"active/{ef.name}")
+                    retire(ef, f"active/{ef.name}")
 
-    # 3. Delete stage logs, prompts, and briefs under Saved/Logs/orchestrator/<version>/
-    if ver_dir.is_dir():
-        for sid in ids_to_clear:
-            for pat in (f"{sid}-*.log", f"{sid}.log", f"stage-action-{sid}.log"):
-                for f in ver_dir.glob(pat):
-                    if f.is_file():
-                        f.unlink(missing_ok=True)
-                        removed_files.append(f.name)
-            prompts_dir = ver_dir / "prompts"
-            if prompts_dir.is_dir():
-                for f in prompts_dir.glob(f"{sid}-*"):
-                    if f.is_file():
-                        f.unlink(missing_ok=True)
-                        removed_files.append(f"prompts/{f.name}")
-            briefs_dir = ver_dir / "briefs"
-            if briefs_dir.is_dir():
-                for f in briefs_dir.glob(f"{sid}.*"):
-                    if f.is_file():
-                        f.unlink(missing_ok=True)
-                        removed_files.append(f"briefs/{f.name}")
+    # 3. Move evidence out of the live namespace, preserving sibling remediation runs.
+    for sid in ids_to_clear:
+        logs = dispatch_logs(ver_dir, sid) + [ver_dir / f"{sid}.log", ver_dir / f"stage-action-{sid}.log"]
+        for path in logs:
+            if path.is_file():
+                retire(path, path.name)
+        artifact = re.compile(rf"{re.escape(sid)}(?:-\d+(?:-\d{{6}})?(?:-[0-9a-f]+)?)?\..+")
+        for folder in ("prompts", "briefs"):
+            for path in (ver_dir / folder).glob("*"):
+                if artifact.fullmatch(path.name) and path.is_file():
+                    retire(path, f"{folder}/{path.name}")
 
     # 4. Remove isolated stage/ticket worktrees (never deletes main, <version>-spec, <version>-impl, or sibling versions)
     if stage_id in ("PRODUCT-MANAGER", "SOFTWARE-ARCHITECT"):
@@ -2502,10 +2562,13 @@ def cmd_stage_reset(args: argparse.Namespace) -> int:
             if bname not in protected:
                 run_git(repo_root, ["branch", "-D", bname], timeout=15)
 
+    tombstone.update(status="reset", completed_utc=utc_now_iso(), removed_files=removed_files, removed_worktrees=removed_worktrees)
+    atomic_write_json(manifest, tombstone)
     print(
         json.dumps(
             {
                 "reset": True,
+                "reset_manifest": str(manifest),
                 "version": version,
                 "stage": stage_id,
                 "removed_files": removed_files,

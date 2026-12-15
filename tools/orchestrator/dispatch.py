@@ -12,6 +12,7 @@ Subcommands:
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import secrets
@@ -59,6 +60,7 @@ from common import (  # noqa: E402
     run_git,
     utc_now_iso,
 )
+from run_history import reserve_dispatch  # noqa: E402
 from watchdog import check_watchdog_health  # noqa: E402
 
 BINARY_TREE_PREFIXES: tuple[str, ...] = ("Content/", "Staging/", "ArtSource/", "docs/references/")
@@ -106,6 +108,13 @@ class LaunchContext:
     prod_spec_rel: str
     extra_instructions: str
     caused_by: str = ""
+    downstream_owner: str = ""
+    brief_sha256: str = ""
+    resume: bool | None = None
+
+    @property
+    def is_resume(self) -> bool:
+        return self.attempt > 1 if self.resume is None else self.resume
 
 
 def _load_active_metas(repo_root: Path) -> list[dict[str, Any]]:
@@ -308,7 +317,7 @@ def decide_lfs_mode(requested: str, role_key: str, profile_name: str, bounds: Se
 def create_isolated_worktree(ctx: LaunchContext) -> None:
     """Create (or reuse on resume attempt > 1) an isolated Git worktree with optional selective LFS materialization."""
     if ctx.worktree.exists():
-        if ctx.attempt > 1 and ctx.worktree.is_dir() and (ctx.worktree / ".git").exists():
+        if ctx.is_resume and ctx.worktree.is_dir() and (ctx.worktree / ".git").exists():
             gitdir = resolve_gitdir(ctx.worktree)
             if gitdir:
                 for lock_f in gitdir.glob("*.lock"):
@@ -322,7 +331,7 @@ def create_isolated_worktree(ctx: LaunchContext) -> None:
     if ctx.lfs_mode == "selective":
         env["GIT_LFS_SKIP_SMUDGE"] = "1"
     branch_exists = run_git(ctx.repo_root, ["rev-parse", "--verify", f"refs/heads/{ctx.branch}"], timeout=10).returncode == 0
-    if branch_exists and ctx.attempt > 1:
+    if branch_exists and ctx.is_resume:
         wt_cmd = ["git", "-C", str(ctx.repo_root), "worktree", "add", str(ctx.worktree), ctx.branch]
     else:
         wt_cmd = ["git", "-C", str(ctx.repo_root), "worktree", "add", "-b", ctx.branch, str(ctx.worktree), ctx.base_sha]
@@ -385,11 +394,7 @@ def build_child_prompt(ctx: LaunchContext) -> str:
         if instructions:
             sections.append(f"## Role Profile Instructions ({ctx.role.profile_name})\n\n{instructions}")
 
-    brief_rel = (
-        ctx.brief_path.relative_to(ctx.repo_root).as_posix()
-        if ctx.brief_path and ctx.brief_path.is_relative_to(ctx.repo_root)
-        else (str(ctx.brief_path) if ctx.brief_path else "NONE")
-    )
+    brief = str(ctx.brief_path.resolve()) if ctx.brief_path else "NONE"
     owns_str = ", ".join(ctx.owns) if ctx.owns else "NONE (read-only)"
     shared_str = ", ".join(ctx.shared_edits) if ctx.shared_edits else "None"
     mode_label = {
@@ -410,7 +415,8 @@ def build_child_prompt(ctx: LaunchContext) -> str:
             f"- Ticket ID: {ctx.ticket_id}",
             f"- Product Spec Path: {ctx.prod_spec_rel or 'N/A'}",
             f"- Technical Spec Path: {ctx.tech_spec_rel}",
-            f"- Compiled Ticket Context Packet: {brief_rel}",
+            f"- Compiled Ticket Context Packet: {brief}",
+            f"- Packet SHA256: {ctx.brief_sha256 or 'N/A'}",
             f"- Base Commit SHA: {ctx.base_sha}",
             f"- Worktree Branch: {ctx.branch}",
             "",
@@ -425,7 +431,7 @@ def build_child_prompt(ctx: LaunchContext) -> str:
             f"- Shift-Left Quality Gates (Run Before Final Commit):\n  {ctx.gate_cmd or 'NONE — read-only review'}",
             "",
             "EXECUTION & COMPLETION RULES:",
-            f"1. Read {ctx.role.agent_doc} and the Compiled Ticket Context Packet ({brief_rel}) in full before making any edits; consult full spec/decision files on demand only if a cross-section check is needed.",
+            f"1. Read {ctx.role.agent_doc} and the Compiled Ticket Context Packet ({brief}) in full before making any edits; consult full spec/decision files on demand only if a cross-section check is needed.",
             f"2. Work strictly inside this worktree on branch {ctx.branch}; verify `git diff --name-only {ctx.base_sha}..HEAD` stays 100% inside Owns + Shared edits before committing locally.",
             "3. Never invent/retune gameplay balance or budgets, weaken tests/linters/thresholds, or self-approve unbaselined Capture baselines.",
             "4. Return your role profile's exact structured Completion Report (or Review Output Format) with verbatim command outputs and PASS/FAIL counts.",
@@ -434,7 +440,7 @@ def build_child_prompt(ctx: LaunchContext) -> str:
             "7. STOP immediately after committing locally and outputting your report. Do NOT merge into vX.Y.Z-impl or main, do NOT push, do NOT open/write PRs, and do NOT spawn sub-agents.",
         ]
     )
-    if ctx.attempt > 1:
+    if ctx.is_resume:
         payload += (
             f"\n\nRESUME ATTEMPT {ctx.attempt} PROTOCOL:\n"
             f"- Inspect `git log --oneline {ctx.base_sha}..HEAD` and `git status --short` first so you preserve valid prior work (including any `WIP:` checkpoint commits) instead of redoing finished artifacts.\n"
@@ -481,6 +487,10 @@ def _write_log_header(ctx: LaunchContext, cmd_display: str) -> None:
     ]
     if ctx.caused_by:
         header_lines.append(f"Caused By:    {ctx.caused_by}")
+    if ctx.downstream_owner:
+        header_lines.append(f"Downstream Owner: {ctx.downstream_owner}")
+    if ctx.brief_sha256:
+        header_lines.append(f"Packet SHA256: {ctx.brief_sha256}")
     header_lines.extend(
         [
             f"Role Profile: {ctx.role.agent_doc} ({ctx.role.profile_name})",
@@ -525,7 +535,7 @@ def _spawn_detached_child(ctx: LaunchContext, prompt_text: str) -> tuple[int, in
 
     wrapper_code = "\n".join(
         [
-            "import json, os, re, subprocess, sys",
+            "import hashlib, json, os, re, subprocess, sys",
             "from datetime import datetime, timezone",
             "from pathlib import Path",
             "prompt = Path(sys.argv[1]).read_text(encoding='utf-8')",
@@ -533,9 +543,21 @@ def _spawn_detached_child(ctx: LaunchContext, prompt_text: str) -> tuple[int, in
             "exit_p = Path(sys.argv[3])",
             "meta_p = Path(sys.argv[4])",
             "run_id = sys.argv[5]",
-            "cmd = [prompt if a == '__PROMPT_PLACEHOLDER__' else a for a in sys.argv[6:]]",
+            "packet, expected, attempt = sys.argv[6:9]",
+            "cmd = [prompt if a == '__PROMPT_PLACEHOLDER__' else a for a in sys.argv[9:]]",
+            "received = ''",
             "with log_p.open('a', encoding='utf-8', buffering=1) as fh:",
-            "    rc = subprocess.call(cmd, stdin=subprocess.DEVNULL, stdout=fh, stderr=subprocess.STDOUT)",
+            "    if packet:",
+            "        try:",
+            "            received = hashlib.sha256(Path(packet).read_bytes()).hexdigest()",
+            "        except OSError as exc:",
+            "            print(f'Packet read failed: {exc}', file=fh)",
+            "        print(f'Packet receipt SHA256: {received or None}', file=fh)",
+            "    if received != expected:",
+            "        print('Packet digest mismatch; refusing to start agent.', file=fh)",
+            "        rc = 2",
+            "    else:",
+            "        rc = subprocess.call(cmd, stdin=subprocess.DEVNULL, stdout=fh, stderr=subprocess.STDOUT)",
             "    done = datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')",
             "    fh.write(f'\\n=== ORCHESTRATOR CHILD EXIT code={rc} utc={done} ===\\n')",
             "    fh.flush()",
@@ -548,6 +570,7 @@ def _spawn_detached_child(ctx: LaunchContext, prompt_text: str) -> tuple[int, in
             "        tail = rf.read(32768).decode('utf-8', errors='replace')",
             "trunc = bool(re.search(r\"Response was truncated:.*output token limit|reached its output token limit|stopReason[=:\\s\\\"']+length\\b|finish_reason[=:\\s\\\"']+length\\b|\\bMAX_TOKENS\\b|\\bmax_output_tokens\\b\", head + '\\n' + tail, re.I))",
             "reason = 'output_token_limit' if (trunc and rc != 0) else ''",
+            "if received != expected: reason = 'packet_mismatch'",
             "owned_by_other = False",
             "if meta_p.is_file():",
             "    try:",
@@ -558,7 +581,9 @@ def _spawn_detached_child(ctx: LaunchContext, prompt_text: str) -> tuple[int, in
             "        pass",
             "if not owned_by_other:",
             "    tmp = exit_p.with_suffix('.tmp.' + str(os.getpid()))",
-            "    tmp.write_text(json.dumps({'run_id': run_id, 'exit_code': rc, 'completed_utc': done, 'log_file': str(log_p), 'output_truncated': trunc, 'exit_reason': reason}, indent=2) + '\\n', encoding='utf-8')",
+            "    marker = dict(run_id=run_id, attempt=int(attempt), brief_sha256=received, exit_code=rc, completed_utc=done,",
+            "                  log_file=str(log_p), output_truncated=trunc, exit_reason=reason)",
+            "    tmp.write_text(json.dumps(marker, indent=2) + '\\n', encoding='utf-8')",
             "    os.replace(tmp, exit_p)",
             "    try:",
             "        if meta_p.is_file():",
@@ -571,7 +596,8 @@ def _spawn_detached_child(ctx: LaunchContext, prompt_text: str) -> tuple[int, in
         ]
     )
     proc = subprocess.Popen(
-        [sys.executable, "-u", "-c", wrapper_code, str(prompt_file), str(ctx.log_path), str(exit_marker), str(meta_file), ctx.run_id, *cmd_template],
+        [sys.executable, "-u", "-c", wrapper_code, str(prompt_file), str(ctx.log_path), str(exit_marker),
+         str(meta_file), ctx.run_id, str(ctx.brief_path or ""), ctx.brief_sha256, str(ctx.attempt), *cmd_template],
         cwd=str(ctx.worktree),
         stdin=subprocess.DEVNULL,
         stdout=subprocess.DEVNULL,
@@ -605,6 +631,8 @@ def _register_with_watchdog(ctx: LaunchContext, pid: int, pgid: int, start_ticks
         "shared_edits": ctx.shared_edits,
         "log_file": str(ctx.log_path),
         "brief_file": str(ctx.brief_path) if ctx.brief_path else "",
+        "brief_sha256": ctx.brief_sha256,
+        "downstream_owner": ctx.downstream_owner,
         "mirror_dir": ctx.mirror_dir,
         "dispatch_epoch": time.time(),
         "stall_sec": prof.stall_sec,
@@ -616,6 +644,7 @@ def _register_with_watchdog(ctx: LaunchContext, pid: int, pgid: int, start_ticks
         "is_authoring": not ctx.role.read_only,
     }
     if ctx.caused_by:
+        meta["parent_id"] = ctx.caused_by
         meta["caused_by"] = ctx.caused_by
         meta["attached_to"] = ctx.caused_by
     meta_path = orchestrator_runtime_dir(ctx.repo_root) / "active" / f"{ctx.ticket_id}.json"
@@ -691,7 +720,7 @@ def _resolve_launch_context(args: argparse.Namespace, repo_root: Path) -> Launch
     gate_cmd = args.gate_cmd if args.gate_cmd is not None else _default_shift_left_gate(role, base_sha, tech_spec, repo_root)
     verify_cmd = args.verify_cmd or (ticket_spec.verification_cmd if ticket_spec else "")
 
-    brief_path = None if args.no_brief else _materialize_brief(repo_root, tech_spec, prod_spec, args, version)
+    brief_path = None if args.no_brief else resolve_default_brief_path(repo_root, version, args.ticket)
     tech_rel = tech_spec.relative_to(repo_root).as_posix() if tech_spec.is_relative_to(repo_root) else str(tech_spec)
     prod_rel = prod_spec.relative_to(repo_root).as_posix() if (prod_spec and prod_spec.is_relative_to(repo_root)) else ""
 
@@ -725,6 +754,8 @@ def _resolve_launch_context(args: argparse.Namespace, repo_root: Path) -> Launch
         prod_spec_rel=prod_rel,
         extra_instructions=args.extra_instructions or "",
         caused_by=(getattr(args, "caused_by", "") or "").strip(),
+        downstream_owner=(getattr(args, "downstream_owner", "") or "").strip(),
+        resume=args.attempt > 1,
     )
 
 
@@ -763,21 +794,37 @@ def _default_shift_left_gate(role: RoleRoute, base_sha: str, tech_spec: Path, re
     )
 
 
-def _materialize_brief(
-    repo_root: Path,
-    tech_spec: Path,
-    prod_spec: Path | None,
-    args: argparse.Namespace,
-    version: str,
-) -> Path:
+def _materialize_brief(ctx: LaunchContext, args: argparse.Namespace) -> None:
+    if ctx.brief_path is None:
+        return
+    repo_root, version = ctx.repo_root, ctx.version
+    tech_spec = repo_root / args.spec
+    prod_spec = repo_root / args.product_spec if args.product_spec else None
     if args.mode == "ticket" and args.ticket.startswith("ARCH-"):
         md = build_ticket_brief_markdown(repo_root, tech_spec, args.ticket, prod_spec, version)
     else:
         review_mode = args.mode if args.mode in ("code-review", "visual-review", "art-review") else "code-review"
         md = build_review_brief_markdown(repo_root, tech_spec, review_mode, prod_spec, version)
-    out = resolve_default_brief_path(repo_root, version, args.ticket)
-    atomic_write_text(out, md)
-    return out
+    if not md.strip():
+        raise RuntimeError(f"Empty context packet for {ctx.ticket_id}")
+    # Pin the worker's copy; a retry or dry-run must not change a running worker's packet.
+    canonical = ctx.brief_path
+    ctx.brief_path = resolve_default_brief_path(repo_root, version, ctx.run_id).resolve()
+    ctx.brief_sha256 = hashlib.sha256(md.encode("utf-8")).hexdigest()
+    atomic_write_text(ctx.brief_path, md)
+    if not args.dry_run:
+        _preflight_brief(ctx)
+        atomic_write_text(canonical, md)
+
+
+def _preflight_brief(ctx: LaunchContext) -> None:
+    """Confirm the exact prompt path and bytes from the same cwd as the detached child."""
+    probe = subprocess.run(
+        [sys.executable, "-I", "-c", "import hashlib, pathlib, sys; print(hashlib.sha256(pathlib.Path(sys.argv[1]).read_bytes()).hexdigest())", str(ctx.brief_path)],
+        cwd=str(ctx.worktree), stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=10, check=False,
+    )
+    if probe.returncode or probe.stdout.strip() != ctx.brief_sha256:
+        raise RuntimeError(f"Unreadable or mismatched context packet from {ctx.worktree}: {ctx.brief_path}")
 
 
 def cmd_plan(args: argparse.Namespace) -> int:
@@ -809,7 +856,18 @@ def cmd_plan(args: argparse.Namespace) -> int:
 def cmd_launch(args: argparse.Namespace) -> int:
     repo_root = find_repo_root(args.repo_root)
     ctx = _resolve_launch_context(args, repo_root)
-    prompt = build_child_prompt(ctx)
+    if not args.dry_run:
+        _preflight_launch_guards(ctx)
+        create_isolated_worktree(ctx)
+        ctx.attempt, ctx.run_id, ctx.log_path = reserve_dispatch(ctx.log_path.parent, ctx.ticket_id, ctx.attempt)
+    try:
+        _materialize_brief(ctx, args)
+        prompt = build_child_prompt(ctx)
+    except Exception:
+        # A reservation is not a dispatched run. Don't leave an empty, apparently live log.
+        if not args.dry_run:
+            ctx.log_path.unlink(missing_ok=True)
+        raise
     if args.dry_run:
         summary = {
             "dry_run": True,
@@ -829,8 +887,6 @@ def cmd_launch(args: argparse.Namespace) -> int:
         print(json.dumps(summary, indent=2))
         return 0
 
-    _preflight_launch_guards(ctx)
-    create_isolated_worktree(ctx)
     pid, pgid, start_ticks = _spawn_detached_child(ctx, prompt)
     meta_path = _register_with_watchdog(ctx, pid, pgid, start_ticks)
     print(
@@ -838,6 +894,9 @@ def cmd_launch(args: argparse.Namespace) -> int:
             {
                 "dispatched": True,
                 "ticket_id": ctx.ticket_id,
+                "attempt": ctx.attempt,
+                "brief_sha256": ctx.brief_sha256,
+                "downstream_owner": ctx.downstream_owner,
                 "run_id": ctx.run_id,
                 "pid": pid,
                 "pgid": pgid,
@@ -1023,10 +1082,12 @@ def _add_launch_parser(sub: argparse._SubParsersAction[argparse.ArgumentParser])
     p.add_argument(
         "--caused-by",
         "--attached-to",
+        "--parent-id",
         dest="caused_by",
         default="",
         help="Optional causing spec ticket ID or pipeline stage ID (e.g. ARCH-007, STAGE1-GATES, REVIEW-ART) for remediation dispatches",
     )
+    p.add_argument("--downstream-owner", default="", help="Separate downstream consumer of the remediation, not its parent")
     p.add_argument("--extra-instructions", default="")
     p.add_argument("--no-brief", action="store_true")
     p.add_argument("--dry-run", action="store_true")
