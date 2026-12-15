@@ -27,10 +27,10 @@
     },
     {
       "op": "set_camera_pose",
-      "x": -11800.0,
-      "y": 11460.0,
-      "z": 340.0,
-      "yaw": -90.0,
+      "x": -2200.0,
+      "y": -10920.0,
+      "z": 415.0,
+      "yaw": 90.0,
       "pitch": -4.0
     },
     {
@@ -47,7 +47,7 @@
     {
       "op": "assert_state",
       "target": "door_open",
-      "output": "LM_BlackMarketDen_Door_01",
+      "output": "LM_CanalWarehouse_Door_01",
       "flag": true
     },
     {
@@ -160,7 +160,7 @@
     {
       "op": "assert_state",
       "target": "door_open",
-      "output": "LM_BlackMarketDen_Door_01",
+      "output": "LM_CanalWarehouse_Door_01",
       "flag": true
     },
     {
