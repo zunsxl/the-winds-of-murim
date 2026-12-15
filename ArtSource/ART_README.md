@@ -1,6 +1,8 @@
 # ArtSource Inventory, Provenance & Pipeline Manifest — *The Winds of Murim*
 
-> **Current:** [`v0.2.1` Shuangjin Proper](../docs/specs/v0.2.1-technical-spec.md) — `ARCH-003` details and hardware (`DEC-117`), extending the [`v0.2.0` inventory](../docs/specs/v0.2.0-technical-spec.md) (`DEC-108`).
+> **Current:** [`v0.2.2` Shuangjin Proper](../docs/specs/v0.2.2-technical-spec.md) — `ARCH-002` connective surfaces and architectural wear (`DEC-125`).
+>
+> **Earlier:** [`v0.2.1` Shuangjin Proper](../docs/specs/v0.2.1-technical-spec.md) — `ARCH-003` details and hardware (`DEC-117`), extending the [`v0.2.0` inventory](../docs/specs/v0.2.0-technical-spec.md) (`DEC-108`).
 >
 > **Previous:** [`v0.1.6` Phase E](../docs/specs/v0.1.6-technical-spec.md) (`ARCH-002` — font notices and source pins, `DEC-079`–`DEC-083`) · [`v0.1.5` Phase D](../docs/specs/v0.1.5-technical-spec.md) (`DEC-073`–`DEC-078`)
 >
@@ -12,6 +14,27 @@
 > **Sourcing Compliance:** `ART-RULE-001`–`ART-RULE-004` (`docs/decisions.md`) — 100% original project-authored assets or verified commercial-licensed open fonts (`SIL OFL 1.1`). Zero external game extractions, zero copied/traced IP, zero watermarks, zero shipping files from `docs/references/`.
 
 ---
+
+## Shuangjin Proper — `v0.2.2` (`ARCH-002`)
+
+**Project Original · Designer · commercial use and repository redistribution with The Winds of Murim** (`ART-RULE-003`). Covers all six pairs below. Five generated 1024² material plates survived the interrupted `ARCH-002` run: stone, plaster, cloth, flagstone and wood. The recovered JPEGs have no generator or model identifier. Their input hashes are recorded separately under `SJ022.plateSha256` in [NanoBanana_Manifest.json](NanoBanana_Manifest.json). The eight locked boards were visual references only. No external game assets or board pixels were used.
+
+The Designer finished the plates at 2048² with Python, Pillow, NumPy and SciPy (local variation seed `108022`). Base colors are dry and de-lit; registered relief uses local material masks, bevels, wear and grain, not a grayscale copy of the color map. The manifest pins **160 PNGs** under `ArtSource/Concepts_2D/`: 148 unchanged, four revised, eight added. SHA-256 of all records sorted by path (hydrated file digest, two spaces, repository-relative path, LF): `679f672b9eaafb98ce2fc7220193e439534f43444d8804ac053d68dcdaa0e463`. Earlier totals below describe their respective releases. Vista, UI, VFX, fonts and licenses are unchanged.
+
+### Source and UV handoff to `ARCH-005`–`ARCH-008`
+
+Paths below are relative to `ArtSource/Concepts_2D/Shuangjin/`, with `_{D,H}.png` suffixes. New pairs are sRGB RGB8 and linear grayscale8 (white higher), no alpha. All are dielectric. For horizontal trim sheets, repeat along U only; clamp V inside each band. Row ranges below are inclusive, top first, **excluding** 16 px of extended edge on each side in V. Sample texel centers `(row + 0.5) / 2048` and filter bands separately. Use identical UVs on both maps.
+
+| Source | Use and sampling |
+|---|---|
+| `Connectives/T_SJ_ConnectiveStone` | `ART-033`, `ART-025`, `ART-023` · `3A`, `6A`, `2A`. Pale limestone scroll **16–495**, plain dressed stone for piers and moon gates **528–1007**, three courses of jointed retaining ashlar **1040–2031**. |
+| `Connectives/T_SJ_WeatheredPlaster` | `ART-033`, `ART-022` · `1B`, `3A`. Grey coping from the project roof pair **16–239**; mineral limewash **272–2031**. Keep the chipped, damp socle at ground level. |
+| `Connectives/T_SJ_BazaarCloth` | `ART-027`, `ART-032`, `ART-033` · `4B`, `2A`, `LD2`. Plain flax with turned hem **16–1007** for work canopies; indigo with a narrow woven wave border **1040–2031** for formal shops. Put the hem or border at the hanging edge. |
+| `Connectives/T_SJ_CurvedFlagstone` | `ART-020`, `ART-023`, `ART-033` · `1B`, `7A`, `8A`, `LD1`. Wrap both axes; V follows street arc length, U crosses the path. Nine staggered, worn courses. For a crosswise sill, the long fifth-course slab has a clear face at `x=402–1646, y=798–970`. Reflections and rain are not painted in. |
+| `Architecture/T_Arch_TimberWeathered` | `ART-022`, `ART-024`, `ART-026` · `1B`, `5B`, `8A`. Added longitudinal checks and rubbed grain to the original timber, retaining vertical grain and two-axis wrap. RGB8 + grayscale8. |
+| `Architecture/T_Arch_RoofClayTile` | `ART-022`, `ART-025`, `ART-033` · `1B`, `3A`, `8A`. Revised the original tile lips, chips and mineral wear. Two-axis wrap; preserved RGBA8 with `_D.A` identical to `_H`. |
+
+`ART-028` (`7A`) retains the existing lantern fixture and mask sources. Lighting, wet response and downstream packing are not part of this source delivery.
 
 ## Shuangjin Proper — `v0.2.1`
 

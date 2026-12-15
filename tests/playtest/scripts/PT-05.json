@@ -53,10 +53,10 @@
     },
     {
       "op": "set_camera_pose",
-      "x": -11800.0,
-      "y": 11460.0,
-      "z": 340.0,
-      "yaw": -90.0,
+      "x": -2200.0,
+      "y": -11015.0,
+      "z": 415.0,
+      "yaw": 90.0,
       "pitch": -4.0
     },
     {
@@ -71,7 +71,7 @@
     {
       "op": "assert_state",
       "target": "door_open",
-      "output": "LM_BlackMarketDen_Door_01",
+      "output": "LM_CanalWarehouse_Door_01",
       "flag": false
     },
     {
@@ -88,15 +88,15 @@
     {
       "op": "assert_state",
       "target": "door_open",
-      "output": "LM_BlackMarketDen_Door_01",
+      "output": "LM_CanalWarehouse_Door_01",
       "flag": true
     },
     {
       "op": "set_camera_pose",
-      "x": -11800.0,
-      "y": 11380.0,
-      "z": 340.0,
-      "yaw": -90.0,
+      "x": -2200.0,
+      "y": -10860.0,
+      "z": 415.0,
+      "yaw": 90.0,
       "pitch": -4.0
     },
     {
@@ -109,10 +109,10 @@
     },
     {
       "op": "set_camera_pose",
-      "x": -11800.0,
-      "y": 11460.0,
-      "z": 340.0,
-      "yaw": -90.0,
+      "x": -2200.0,
+      "y": -11015.0,
+      "z": 415.0,
+      "yaw": 90.0,
       "pitch": -4.0
     },
     {
@@ -132,15 +132,15 @@
     {
       "op": "assert_state",
       "target": "door_open",
-      "output": "LM_BlackMarketDen_Door_01",
+      "output": "LM_CanalWarehouse_Door_01",
       "flag": true
     },
     {
       "op": "set_camera_pose",
-      "x": -11800.0,
-      "y": 11050.0,
-      "z": 340.0,
-      "yaw": 90.0,
+      "x": -2200.0,
+      "y": -10480.0,
+      "z": 415.0,
+      "yaw": -90.0,
       "pitch": 0.0
     },
     {
@@ -153,7 +153,7 @@
     {
       "op": "assert_state",
       "target": "door_open",
-      "output": "LM_BlackMarketDen_Door_01",
+      "output": "LM_CanalWarehouse_Door_01",
       "flag": false
     },
     {

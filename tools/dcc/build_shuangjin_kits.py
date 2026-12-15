@@ -1,4 +1,4 @@
-"""ART-022 • SJ021 timber courts and common bench. All dimensions in cm.
+"""ART-022 • SJ022 timber courts and common bench. All dimensions in cm.
 
 Blender -b --factory-startup --python-exit-code 1 -P build_shuangjin_<family>.py
 Append -- --preview to render CPU Cycles tiles; --only STEM selects one design.
@@ -16,9 +16,9 @@ sys.path.insert(0, str(HERE))
 import shuangjin_common as sj
 
 ROOT = HERE.parents[1]
-TICKET = 'REM1-TA-KITS-LANDMARKS'
+TICKET = 'ARCH-006'
 PREVIEW = ROOT / 'Saved/Previews' / TICKET
-SOURCE = ROOT / 'ArtSource/Concepts_2D/Shuangjin'
+SOURCE = ROOT / 'Staging/Textures/Shuangjin'
 PI = math.pi
 WOOD, LIME, TILE, STONE, DRY = 'TimberWrap', 'PlasterWrap', 'RoofTileWrap', 'StoneWrap', 'TimberWrapDry'
 FLOOR = 0
@@ -63,7 +63,7 @@ def reveals(door, rule):
 
 def door_packers(row, door, rows, doors, variants):
     """ARCH-009: instantiate these unit-basis return members at door yaw (world cm)."""
-    if row['kind'] == 'Modular':
+    if row['kind'] == 'Modular' and door['from'].startswith('PUB_'):
         for x, y, z, w, d, h, mat in reveals(door, variants[door['variant']]):
             yield sj.transform_cm((x, y, z+h/2), door['locationCm'], door['yawDeg']), (w, d, h), mat
 
@@ -263,6 +263,17 @@ def rail(m, x, y, z, length, pattern=0, timber=DRY):
     m.hull(x, y, z, length+8, 9, 105)
 
 
+def stair_beam(m,mat,y,run,rise,z,width,height,start=0):
+    # Bound each pitched section locally. A single AABB on a long stringer
+    # spans both landings, falsely obstructing the doorway below the high end.
+    n = 20 if m.row['category']=='Kit' else 1
+    def point(i):
+        x = start+(run-start)*i/n
+        return x,y,z+rise*x/run
+    for i in range(n):
+        m.beam(mat,point(i),point(i+1),width,height,hit=True)
+
+
 def flight(m, run, rise, width=204, guards=(-1,1), *, flush=False, stone=False):
     """Local +X stair, open soffit, rails outside the clear walking rectangle."""
     n = math.ceil(rise/(19.5 if rise<120 else 18))
@@ -281,19 +292,18 @@ def flight(m, run, rise, width=204, guards=(-1,1), *, flush=False, stone=False):
     # On tight returns keep the sloped UBX's entire end section within
     # the run. Its 10 cm half-depth projects along X by 10 sin(pitch).
     inset = 10*rise/math.hypot(run,rise) if flush else 0
-    start_z = inset*rise/run-8
     for side in (-1,1):
         y = side*(width/2-6)
         if stone:
             m.beam(STONE, (0,y,0), (run,y,rise), 12, 16)
         else:
-            m.beam(DRY, (inset,y,start_z), (run,y,rise-8), 12, 20, hit=True)
+            stair_beam(m,DRY,y,run,rise,-8,12,20,inset)
         if side not in guards:
             continue
         y = side*(width/2+5)
         for ht in (0, 94):
             finish = 'lacquer' if m.row['category']=='GrandTeahouse' and ht else material
-            m.beam(finish, (0,y,ht), (run,y,rise+ht), 8, 9, hit=True)
+            stair_beam(m,finish,y,run,rise,ht,8,9)
         for i in range(n+1):
             m.box(material, i*d, y, i*h, 5, 5, 97)
         for x, z in ((0,0), (run,rise)):
@@ -353,15 +363,18 @@ def shutter(m, x, sill, height, width, hand, angle):
 def wall(m, width, height, bays, style, air=False, sill=94, *, shutters=False):
     """Continuous rebated sole and head; -Y outside, +Y room lining.
 
-    The 20 cm downstand is *inside* each wall footprint, rather than a
+    The 26 cm downstand is *inside* each wall footprint, rather than a
     surface strip along the visible seam. Both ends are closed by a return.
     """
     head = height-71
     step = width/bays
-    base = STONE if sill>80 else WOOD
-    m.box(base,0,0,-20,width,16,45,hit=True)
-    m.box(DRY,0,8,-8,width,5,26)
-    m.box(WOOD,0,0,18,width,19,6)
+    base = STONE if m.frame[2] == 0 or sill>80 else WOOD
+    # Keep the structural sole embedded in the plinth. The lining laps both
+    # the floorboards and the limewash, including the ends of mitred returns.
+    m.box(base,0,0,-32,width,19,57,hit=True)
+    m.box(DRY,0,10,-24,width+2,9,47)
+    m.box(DRY,0,14,16,width+2,5,5)
+    m.box(WOOD,0,0,21,width,20,6)
     m.box(LIME,0,0,23,width,12,sill-21,hit=True)
     m.box(LIME,0,0,head-1,width,12,height-head+1,hit=True)
     m.box(WOOD,0,0,height-17,width,21,17)
@@ -381,6 +394,10 @@ def wall(m, width, height, bays, style, air=False, sill=94, *, shutters=False):
         m.box(WOOD,x,0,sill-9,step-4,26,10,hit=True)
         m.box(WOOD,x,0,head-2,step-6,23,14,hit=True)
         m.box(WOOD,x,-11,head+10,step-13,6,5)
+        # Deep exterior hood and splayed cheeks return to the inset paper.
+        m.box(WOOD,x,-12,head,opening+18,22,8)
+        for hand in (-1,1):
+            m.box(WOOD,x+hand*(opening/2+5),-10,sill,8,21,head-sill)
         if air and i == bays//2:
             for sign in (-1,1):
                 m.box('scarf',x+sign*(opening/2+6),-11,sill+16,9,2,24)
@@ -411,8 +428,24 @@ def portal(m, half, head, height, slide=False):
     m.box('key', 0, -21.5, head+3, half*2+24, 2, 8)
     if slide:
         m.box(DRY, 0, 0, head, 518, 11, 7)
+    # One unbroken sleeper under the two finish pieces. No proud collision
+    # at the door sweep or exposed orange strip under a sliding track.
+    m.box(DRY, 0, 0, -32, 2*half+24, 42, 30)
     for side, mat in ((-1, WOOD), (1, DRY)):
         m.box(mat, 0, side*9, -5, 2*half, 18, 5)
+
+
+def barrel(m, p, q, radius=7):
+    """Convex half-cylinder on the fall line, flared lap at the lower end."""
+    from mathutils import Vector
+    a, b = Vector(p), Vector(q)
+    axis = (b-a).normalized()
+    across = Vector((0,0,1)).cross(axis).normalized()
+    up = axis.cross(across)
+    ring = [across*math.cos(i*PI/5)+up*math.sin(i*PI/5) for i in range(6)]
+    pts = [tuple(center+v*r) for center,r in ((a,radius*.88),(b,radius)) for v in ring]
+    sides = [(i,(i+1)%6,(i+1)%6+6,i+6) for i in range(6)]
+    m.solid(TILE,pts,sides+[tuple(reversed(range(6))),tuple(range(6,12))])
 
 
 def roof(m, x, y, eave, peak, hip=.43, lift=45):
@@ -454,17 +487,21 @@ def roof(m, x, y, eave, peak, hip=.43, lift=45):
                     continue
                 t = a+(b-a)*(start-inner)/(outer-inner)
                 p, q = surface(t,side,distance/start), surface(b,side,distance/outer)
-                m.beam(TILE,p,q,6,9)
+                barrel(m,p,q)
                 if k%2 == 0:
                     m.beam(DRY, (*p[:2],p[2]-17), (*q[:2],q[2]-17), 7, 10)
-            # UBX strips follow pitch; broad centre and lifted corner lanes.
-            for u in (-2/3, 0, 2/3):
+            # Narrow transverse bays resolve the high curl on short cross
+            # roofs. Unlike tread-sized blocks they follow the continuous
+            # pitch on both sides of each change of slope.
+            lanes = math.ceil(length/58) if m.row.get('typology') in ('CourtyardLU','CornerHillside') else 3
+            for lane in range(lanes):
+                u = (2*lane+1)/lanes-1
                 p, q = surface(a, side, u), surface(b, side, u)
                 axis = side%2
                 reach = abs(surface(b, side, 1)[axis])
                 p = list(p)
                 p[axis] = q[axis]
-                m.beam(None, (*p[:2],p[2]-6), (*q[:2],q[2]-6), 2*reach/3+1, 14)
+                m.beam(None, (*p[:2],p[2]-6), (*q[:2],q[2]-6), 2*reach/lanes+1, 14)
         eave_trim(m, surface, side, n)
     for i in range(16):
         p, q = surface(0, 0, i/8-1), surface(0, 0, (i+1)/8-1)
@@ -504,17 +541,18 @@ def skin(m, rings):
     m.solid(TILE, pts+[(u,v,z-12) for u,v,z in pts], faces, charts=charts)
 
 
-def gable(m, h, peak, style, district):
-    """Through ridge, plastered gable and barge boards on paired swept pitches."""
-    span = h+47
-    eave = 750 + (style%3)*14
+def gable(m, x, y, peak, style, district):
+    """Matouqiang firebreaks. Keep every coping inside the shared lot line."""
+    span = y+47
+    h = x-19
+    eave = 754 + (style%3)*14
     lift = (26,41,18,32,16,24)[district-1]
     rise = peak-36-eave
     steps = 9
     for sign in (-1,1):
         with m.at(angle=0 if sign>0 else PI):
             def edge(t,u):
-                return span*u,-span*t,eave+rise*(1-t)**1.46+lift*t*abs(u)**6
+                return h*u,-span*t,eave+rise*(1-t)**1.46+lift*t*abs(u)**6
             for i in range(steps):
                 a,b = i/steps,(i+1)/steps
                 # Independent solid strips share their boundaries exactly.
@@ -524,33 +562,29 @@ def gable(m, h, peak, style, district):
                     uv = [(x*384/204800,y*420/204800) for x,y,z in top]
                     m.solid(TILE,[(x,y,z-12) for x,y,z in top]+top,
                             charts={0:uv[::-1],1:uv})
-                n = round(span/12)
+                n = round(h/12)
                 for k in range(n+1):
                     u = 2*k/n-1
                     p,q = edge(a,u),edge(b,u)
-                    m.beam(TILE,p,q,12 if k in (0,n) else 6,10)
+                    barrel(m,p,q)
                     if not k%2:
                         m.beam(WOOD,(*p[:2],p[2]-17),(*q[:2],q[2]-17),9,13)
                 p,q = edge(a,0),edge(b,0)
-                m.beam(None,(*p[:2],p[2]-6),(*q[:2],q[2]-6),2*span,15)
+                m.beam(None,(*p[:2],p[2]-6),(*q[:2],q[2]-6),2*h,15)
                 for end in (-1,1):
-                    x = end*(h-9)
-                    low = 735
-                    # Terminate the lime infill under the verge, not in free air.
-                    y0,y1 = -span*b,-span*a
-                    z0,z1 = edge(b,x/span)[2]-8,edge(a,x/span)[2]-8
-                    pts = corners(x,(y0+y1)/2,low,19,y1-y0,1)
-                    m.solid(LIME,pts[:4]+[(u,v,z) for (u,v,_),z in zip(pts[4:],(z0,z0,z1,z1))])
-                    m.beam(WOOD,(x,y0,z0-10),(x,y1,z1-10),28,18)
-                    if i in (2,5):
-                        m.box(WOOD,x,y1,low,26,13,z1-low)
+                    if i%3:
+                        continue
+                    center = end*(x-15)
+                    z = peak-15-(i//3)*(31+style)
+                    length = span/3
+                    v = -span*a-length/2
+                    m.box(LIME,center,v,716,23,length,z-716,hit=True)
+                    m.box(STONE,center,v,z-16,26,length,8)
+                    m.box(TILE,center,v,z-8,30,length+7,10)
+                    m.box(TILE,center,v-length/2,z-8,28,13,21)
+                    m.box(WOOD,center,v,737,28,length,15)
             eave_trim(m,lambda t,side,u:edge(t,u),0,n)
-            m.box(WOOD,h-9,0,730,26,26,peak-766)
-            m.box(WOOD,h-7,0,742,32,2*span,14)
-            with m.at(h+47,0,peak-30,PI/2):
-                m.turned(TILE,0,0,0,[(13,-4),(14,4),(9,8)],12,True)
-            m.turned(TILE,h+30,0,peak-42,[(13,0),(16,20),(9,36),(4,42)],12)
-    m.box(TILE,0,0,peak-44,2*span,34,24,hit=True)
+    m.box(TILE,0,0,peak-44,2*h,34,24,hit=True)
 
 
 def eave_trim(m, surface, side, n):
@@ -558,132 +592,151 @@ def eave_trim(m, surface, side, n):
         p, q = surface(1, side, 2*i/n-1), surface(1, side, 2*(i+1)/n-1)
         m.beam(WOOD, (*p[:2],p[2]-15), (*q[:2],q[2]-15), 9, 14)
         with m.at(*p, angle=side*PI/2):
-            m.turned(TILE, 0, 0, 0, [(8,-7),(8,4),(7,6),(4,7)], 10, True)
+            m.turned(TILE, 0, 0, 0, [(8,-7),(8,4),(7,6),(4,7),(2,8)], 10, True)
             m.box('end', 0, -4, -19, 7, 3, 8)
 
 
-def apron(m, half, style, district):
-    """Recessed shopfront. A clear sliding track runs behind the outer columns."""
-    setback = (60, 88, 49, 76, 55, 95, 68, 82)[style]
-    # The fixture zone on the smallest lots starts behind the first 80 cm.
-    setback = min(setback,half-281)
-    with m.at(0, -half):
+def apron(m, half, depth, style, district):
+    """A 3.2 m mortise accepts either a working leaf or an open bay."""
+    setback = (60, 74, 49, 63, 55, 95, 68, 82, 78, 53)[style]
+    with m.at(0, -depth):
         portal(m, ROUGH_HALF, ROUGH_HEAD, 344, True)
         for sign in (-1,1):
             length = half-176
             x = sign*(176+length/2)
             recess = setback if sign<0 else setback+8*(style%3)
             with m.at(x, recess):
-                wall(m, length, 344, 1+(length>215), district+style, sill=72+8*(style%4))
+                serving = sign>0 and style in (1,4,5,6)
+                wall(m,length,344,1+(length>215 and style!=4),district+style,
+                     air=serving,sill=102 if serving else 72+8*(style%4))
+                if serving:
+                    m.box(WOOD,0,-18,94,length-5,49,8,hit=True)
+                    for i in range(9):
+                        m.box(DRY,0,-12,257+i*3,length-31,4,2.7)
+                    with m.at(-length/2+14,-12,254,PI/2):
+                        m.turned(DRY,0,0,0,[(7,0),(7,length-28)],12,True)
             # The 100-degree gate arc reaches past X=165 at the deep bays.
             m.box(DRY, sign*175, (recess+8)/2, -13, 10, recess-5, 358, hit=True)
             edge = sign*(half-11)
             m.box(WOOD, edge, (recess+7)/2, -17, 18, recess+22, 362, hit=True)
             m.box(WOOD,x,(recess-36)/2,321,length,14+recess+36,16)
             # Leave the slide track flush and stop stone at the wood rebate.
-            m.box(STONE,x,recess/2,-9,length,recess,9,hit=True)
-            boards(m,x-length/2,x+length/2,recess,half,0,5)
-        spread = 194+(style%3)*14
-        for x in (-half+17, -spread, spread, half-17):
-            post(m, x, -34, -4, 339, 11+district*.42)
-            bracket(m, x, -34, 333, 1)
+            m.box(STONE,x,recess/2,-34,length,recess,34,hit=True)
+            m.box(DRY,x,recess+9,-26,length+3,10,42)
+            # Behind the 165 cm slider pocket, not across its path.
+            m.box(DRY,sign*178,recess/2+7,-28,12,recess-6,44)
+            boards(m,x-length/2,x+length/2,recess,depth,0,5)
+        spread = min(218,half-77)
+        for x in (-half+27, -spread, spread, half-27):
+            post(m, x, -32, -4, 339, 11+district*.42)
+            bracket(m, x, -32, 333, 1)
             for hand in (-1,1):
                 if 177 < abs(x+hand*48) < half:
                     m.beam(WOOD,(x,-34,283),(x+hand*48,-34,326),14,14)
                     m.box('curl',x+hand*23,-41,309,23,2,12)
         m.box(WOOD, 0, -34, 326, 2*half, 22, 18, hit=True)
         m.box('key', 0, -46, 329, 2*spread, 3, 9)
-        m.box(STONE, 0, -26, -30, 2*half+20, 52, 21, hit=True)
+        m.box(STONE, 0, -26, -36, 2*half, 52, 27)
         for i in range(-4,5):
             m.box(STONE, i*half/4.5, -35, -9, half/4.5-.5, 34, 9)
         for sign in (-1,1):
             m.box(STONE, sign*(half+ROUGH_HALF)/2, -9, -9, half-ROUGH_HALF, 18, 9)
-        m.hull(0, -26, -9, 2*half, 52, 9)
+        m.hull(0, -26, -36, 2*half, 52, 36)
 
 
-def stair_plan(m, h, style):
-    """Wrap two flights around the central bay, with a full square turn landing."""
-    outer = h-26
-    width = 204+2*(style%3)
-    inner = outer-width
-    start = -outer+204+(style%2)*6
-    run = inner-start
-    # The bearing wall is outside the flight; guard only the open edge.
-    with m.at(start, (inner+outer)/2):
-        flight(m, run, 180, width, (-1,))
-    boards(m, inner, outer, inner, outer, 180)
-    with m.at((inner+outer)/2, inner, 180, -PI/2):
-        flight(m, run, 180, width, (-1,))
-    # Keep the full L void, not a solid second-storey cap above the stair.
-    boards(m, -h+10, inner, -h+8, inner, 360)
-    boards(m, -h+10, start, inner, h-10, 360)
-    boards(m, inner, h-10, -h+8, start, 360)
-    rail(m, (start+inner)/2, inner-7, 360, run, style)
-    with m.at(inner-7, (start+inner)/2, 360, PI/2):
-        rail(m, 0, 0, 0, run, style)
-    with m.at(start-6, (inner+h-10)/2, 360, PI/2):
-        rail(m, 0, 0, 0, h-10-inner)
-    for x, y in ((inner+12,inner+12),(outer-10,inner+13)):
-        post(m, x, y, 0, 165, 8, DRY)
+def stair_plan(m, x, y, style):
+    """Stack open stairs along the west spine. The deep party houses climb
+    towards their street galleries; wider houses land in the rear office.
+    """
+    narrow = m.row['typology']=='PartyShophouse'
+    outer = -x+26
+    inner = outer+204
+    # Keep the newel behind the complete inward courtyard-gate arc on the
+    # three-storey inn. The rear landing remains at its original station.
+    setback = 36 if style==6 else 0
+    run = 380 if narrow else 2*y-320-setback
+    start = 104 if narrow else -y+(188 if style==9 else 128)+setback
+    direction = -1 if narrow else 1
+    end = start+direction*run
+    lo,hi = sorted((start,end))
+    with m.at(outer+102,start,0,direction*PI/2):
+        flight(m,run,360,204,(-direction,),flush=True)
+    if style in (7,8,9):
+        # The flanking gallery spans the west flight. The other wing stops
+        # short in the L plan; the third variant turns up onto a raised loggia.
+        back = -y+court_depth(style)
+        right = 165 if style==8 else x
+        boards(m,inner,-129,-y,back,360)
+        boards(m,inner,x,back,y,360)
+        if right<x:
+            boards(m,right,x,-y,back,360)
+    else:
+        boards(m,inner,x,-y,y,360)
+    boards(m,-x,inner,-y,lo,360)
+    boards(m,-x,inner,hi,y,360)
+    with m.at(inner+7,lo,360,PI/2):
+        length = -lo if narrow else run
+        rail(m,length/2,0,0,length,style)
+    if not narrow:
+        rail(m,outer+102,start-6,360,204)
 
 
-def gallery(m, h, style, district):
-    # A different sequence of full, asymmetrical and paired projecting galleries.
-    left, right = ((-1,1),(-1,.4),(-.55,.55),(-.36,1),(-1,.66),(-.73,1),(-1,1),(-.6,.78))[style]
-    x0, x1 = left*(h-12), right*(h-12)
-    over = 42+style%3*3
-    boards(m, -h, h, -h-over, -h+8, 360)
-    # Recess the central saloon opening into the upper floor. Return walls
-    # flank the bay, leaving the stair's front landing entirely intact.
-    recess = (85,102,65,90,94,78,109,75)[style]
-    with m.at(0,-h,360):
-        for sign in (-1,1):
-            width = h-112
-            # Alternate projecting enclosed oriels with flat shutter bays.
-            jetty = (style+district+(sign>0))%4 in (0,1)
-            depth = -24 if jetty else 10
-            with m.at(sign*(102+width/2),depth):
-                wall(m,width,360,1+(width>265),district+style,sill=78+style%3*10,
-                     shutters=not jetty)
-            if jetty:
-                for end in (109,h-17):
-                    m.box(WOOD,sign*end,-6,-6,16,51,366,hit=True)
-                m.box(WOOD,sign*(102+width/2),-19,340,width,61,24)
-            else:
-                m.box(WOOD,sign*(102+width/2),-10,306,width,47,10)
-            m.box(WOOD,sign*97,recess/2,-8,13,recess+7,368,hit=True)
-            post(m,sign*96,recess,0,353,9)
-        with m.at(0,recess):
-            portal(m,86,274,360)
-        m.box(WOOD,0,10,294,218,21,39,hit=True)
-        for x in (x0,x1):
-            # The end newels die into the jetty on enclosed saloon wings.
-            if (style+district+(x>0))%4 in (0,1):
-                continue
-            post(m,x,-over+12,0,354,9)
-            bracket(m,x,-over+12,350,1)
-            m.box(WOOD,x,0,697-360,23,over*2+22,18)
-    x0 = -98 if (style+district)%4 in (0,1) else x0
-    x1 = 98 if (style+district+1)%4 in (0,1) else x1
-    rail(m, (x0+x1)/2, -h-over+6, 360, x1-x0, district)
-    for x in (x0,x1):
-        with m.at(x,-h-over/2,360,PI/2):
-            rail(m, 0, 0, 0, over)
-    for i in range(1, 10):
-        m.box(WOOD, h*(i/5-1), -h-12, 333, 10, 2*over-14, 11)
-    # Small projecting tile skirts protect the exposed joist ends.
-    for i in range(2*round(h/23)):
-        n = 2*round(h/23)
-        x = 2*h*((i+.5)/n-.5)
-        m.beam(TILE, (x,-h-over+14,352), (x,-h-50,343), 2*h/n, 7)
-        m.turned(TILE, x,-h-49,344, [(6,-5),(6,4),(4,6)], 10, True)
+def upper_room(m, x):
+    """A single sliding screen in its own timber pocket (no lot packers)."""
+    with m.at(0,140,360):
+        portal(m,87.5,251,340,True)
+        right = x-13
+        for side in (-1,1):
+            m.box(DRY,(103+right)/2,side*16,0,right-103,13,251,hit=True)
+            m.box(WOOD,(103+right)/2,side*24,84,right-103,6,9)
+        m.box(LIME,(103+right)/2,0,251,right-103,24,89,hit=True)
+        left = -x+241 if x>300 else -x+12
+        if left < -104:
+            m.box(DRY,(left-103)/2,0,0,-103-left,16,340,hit=True)
 
 
-def return_canopy(m, h, district, style):
+def gallery(m, x, y, style, district):
+    """A walk-out gallery with tiled apron and flanking shuttered bays."""
+    recess = (0,0,12,8,56,81,73,31,29,44)[style]
+    full = style in (6,9)
+    boards(m,-x,x,-y-44,-y,0)
+    with m.at(0,-y):
+        for hand in (-1,1):
+            width = x-126
+            with m.at(hand*(116+width/2),recess):
+                wall(m,width,360,1+(width>237),district+style,sill=77,shutters=True)
+            m.box(WOOD,hand*(x-12),recess/2,0,16,recess+16,353,hit=True)
+            for u in (hand*119,hand*(x-25)):
+                post(m,u,-28,0,351,10)
+                bracket(m,u,-26,354,1)
+        with m.at(y=recess):
+            portal(m,100,287,360)
+        rail(m,0,-38,0,2*x-25,district,WOOD)
+        for hand in (-1,1):
+            with m.at(hand*(x-12),-17,0,PI/2):
+                rail(m,0,0,0,54,district,WOOD)
+        m.box(WOOD,0,-25,330,2*x-6,29,22,hit=True)
+        skirt(m,x-10,district,full)
+
+
+def skirt(m,half,district,full):
+    n = round(half/11)
+    for i in range(n):
+        x = 2*half*((i+.5)/n-.5)
+        rise = (16 if full else 8)*abs(x/half)**5
+        a,b = (x,2,-2+rise),(x,-47,-23+rise)
+        m.beam(TILE,a,b,2*half/n+.2,7)
+        barrel(m,a,b)
+        m.turned(TILE,x,-47,-22+rise,[(7,-5),(7,4),(5,7)],10,True)
+        if i%2==district%2:
+            m.beam(WOOD,(x,0,-17),(x,-42,-35+rise),8,11)
+
+
+def return_canopy(m, h, district, style, depth):
     """Return galleries vary by trade: cargo braces, fret bands and stone cheeks."""
-    width = h*(1.28,1.93,1.14,1.55,1.82,1.4,1.17,1.76)[style]
+    width = h*(1.28,1.93,1.14,1.55,1.82,1.4,1.91,1.76,1.36,1.81)[style]
     pos = (h-width/2-12)*(-1 if style%2 else 1)
-    with m.at(pos, -h):
+    with m.at(pos, -depth):
         n = round(width/23)
         for i in range(n):
             x = width*((i+.5)/n-.5)
@@ -703,51 +756,136 @@ def return_canopy(m, h, district, style):
                   x,-36,330,17,3,16)
 
 
-def shell(m, layout):
-    stem = m.stem
-    district, style = int(stem[8]), int(stem[-2:])-1
-    h = -m.row['sockets']['Door_01'][1]
-    peak = m.row['boundsCm'][5]
-    apron(m, h, style, district)
-    m.box(STONE, 0, 0, -30, h*2+12, h*2, 25, hit=True)
-    boards(m,-h,h,0,h,0,5)
-    boards(m,-176,176,-h+18,0,0,5)
-    for sign in (-1,1):
-        m.box(DRY,sign*(ROUGH_HALF+8),-h+9,-5,16,18,5)
-    # Ground and upper frames, including real open shutters for closed-door Home.
+def facades(m,x,y,level,style,district):
+    party = m.row['typology']=='PartyShophouse'
     for side in range(4):
+        half,depth = (y,x) if side%2 else (x,y)
         with m.at(angle=side*PI/2):
+            if side==0 and not level:
+                m.box(WOOD,0,-y+12,344,2*x,20,16,hit=True)
+            if side and not level and (side==2 or (not party and district in (1,3,4))):
+                return_canopy(m,half,district,style,depth)
+            if party and side%2:
+                # No windows, rafters or proud courses into the neighbouring lot.
+                m.box(LIME,0,-depth+9,-12,2*half,18,377,hit=True)
+                m.box(STONE,0,-depth+10,-26,2*half,20,69,hit=True)
+                m.box(WOOD,0,-depth+10,334,2*half,20,26)
+                continue
+            if level and style in (7,9) and side==1:
+                half -= court_depth(style)/2
+                shift = court_depth(style)/2
+            else:
+                shift = 0
             if side:
-                if side == 2 or side == (1+style%3) or district in (3,4,6):
-                    return_canopy(m, h, district, style)
-                with m.at(0,-h+10):
-                    wall(m, 2*h-20, 344, 3+(style+side+district)%2, district+style+side, side==2, shutters=True)
-            m.box(WOOD, 0,-h+9,344,2*h,20,16,hit=True)
-            if side:
-                with m.at(0,-h+10,360):
-                    bays = 3+(side+style)%2
-                    wall(m,2*h-20,360,bays,style+side,side==2,78+style%3*10,shutters=True)
-            for x in (-h+12, 0, h-12):
-                bracket(m, x, -h+9, 724, 1+int(district in (3,4,6)))
-            m.box(WOOD, 0, -h+11, 714, 2*h, 22, 22)
-            m.box(WOOD, 0, -h+8, 732, 2*h, 18, 30)
-            for i in range(-3,4):
-                m.box(('end','scarf','key','lacquer','pine','curl')[district-1], i*h/3.4,-h-1,719,24,4,13)
-            m.box(WOOD, h-11, -h+11, 0, 21, 21, 720, hit=True)
-    with m.at(angle=PI/2 if style in (1,3,4,7) else 0):
-        stair_plan(m, h, style)
-    gallery(m, h, style, district)
-    m.box(DRY, 0, 0, 716, h*2, h*2, 24, hit=True)
+                bays = max(2,round(half/(78+5*((district+style+side)%5))))
+                with m.at(shift,-depth+10):
+                    wall(m,half*2-18,360,bays,district+level+style+side,side==2,shutters=True)
+                if level and style==6 and side%2:
+                    with m.at(y=-depth):
+                        boards(m,-half,half,-44,0,0)
+                        rail(m,0,-36,0,2*half-23,district,WOOD)
+                        skirt(m,half-11,district,True)
+            elif level and style>=7:
+                continue
+            with m.at(shift,-depth+12):
+                m.box(WOOD,0,0,342,half*2,22,28,hit=True)
+                m.box(WOOD,0,0,368,half*2,19,20)
+                for i in (-1,0,1):
+                    u = i*(half-49)
+                    bracket(m,u,0,368,1+int(district in (3,4,6)))
+                    m.box(('end','scarf','key','lacquer','pine','curl')[district-1],u,-13,345,26,4,15)
+
+
+def court_depth(style):
+    return {7:296,8:342,9:238}[style]
+
+
+def court(m,x,y,style,district,peak):
+    """Turn a tiled rear bar onto a second ridge, or two for the inner U."""
+    depth = court_depth(style)
+    back = -y+depth
+    with m.at(0,depth/2):
+        m.box(DRY,0,0,710,2*x,2*y-depth,29,hit=True)
+        roof(m,x+47,y-depth/2+47,751,peak,.42,36+district*2)
+    wings = [(-x,-129)]
+    if style==8:
+        wings.append((165,x))
+    for a,b in wings:
+        mid = (a+b)/2
+        with m.at(mid,-y+11,360):
+            wall(m,b-a,360,2,district,shutters=True)
+        with m.at(mid,-y+depth/2):
+            m.box(DRY,0,0,710,b-a,depth,30,hit=True)
+            with m.at(angle=PI/2):
+                roof(m,depth/2+47,(b-a)/2+47,745,peak-42,.29,28)
+        edge = b if mid<0 else a
+        with m.at(edge,-y+depth/2,360,PI/2 if mid<0 else -PI/2):
+            wall(m,depth,360,2,district,True)
+        with m.at(mid,-y,360):
+            skirt(m,(b-a)/2-12,district,False)
+    right = 165 if style==8 else x
+    half = (right+129)/2
+    mid = right-half
+    with m.at(mid,back,360):
+        rail(m,0,5,0,2*half-8,district,WOOD)
+        m.box(WOOD,0,3,-19,2*half+6,33,17,hit=True)
+        for u in (-half+16,half-16):
+            post(m,u,9,-360,341,13)
+            bracket(m,u,9,-25,2)
+            post(m,u,9,0,355)
+            bracket(m,u,9,359,2)
+        m.box(WOOD,0,7,334,2*half,31,34,hit=True)
+        if style!=9:
+            skirt(m,half-9,district,False)
+    with m.at(0,-y+32):
+        roof(m,194,79,358,467,.26,27)
+    if style==9:
+        # Raised stone east loggia with a three-step approach from the hall.
+        for i in range(3):
+            m.box(STONE,x-140,-y+192+i*29,0,204,29,54-18*i,hit=True)
+        m.box(STONE,x-118,-y+140,0,160,76,54,hit=True)
+
+
+def shell(m, layout):
+    district, style = int(m.stem[8]), int(m.stem[-2:])-1
+    row = m.row
+    x = row['boundsCm'][3] - (0 if row['typology']=='PartyShophouse' else 55)
+    y = -row['sockets']['Door_01'][1]
+    peak = row['boundsCm'][5]
+    floors = sum(k.startswith('Floor_') for k in row['sockets'])
+    top = floors*360
+    apron(m,x,y,style,district)
+    m.box(STONE,0,0,-105,2*x,2*y,100,hit=True)
+    # Continuous sill pan behind the board joints, including the narrow
+    # strip at y=-depth+18 between the threshold and the first full board.
+    m.box(DRY,0,0,-27,2*x-9,2*y-9,25)
+    for side in (-1,1):
+        m.box(STONE,side*(x-12),0,-42,23,2*y-2,54)
+    m.box(STONE,0,y-12,-42,2*x-2,23,54)
+    boards(m,-x,x,0,y,0,5)
+    boards(m,-176,176,-y+18,0,0,5)
+    for sign in (-1,1):
+        m.box(DRY,sign*(ROUGH_HALF+8),-y+9,-5,16,18,5)
+    for level in range(floors):
+        with m.at(z=level*360):
+            if level < floors-1:
+                stair_plan(m,x,y,style)
+            if level and style<7:
+                gallery(m,x,y,style,district)
+            facades(m,x,y,level,style,district)
+    if 'UpperDoor_01' in row['sockets']:
+        upper_room(m,x)
+    if style>=7:
+        court(m,x,y,style,district,peak)
+        return
+    m.box(DRY,0,0,top-10,2*x,2*y,30,hit=True)
     for i in range(-2,3):
-        m.box(DRY, h*i/2.65, 0, 700, 15, h*2, 16)
-    # Eave depth from the catalog includes the proud round drip ends.
-    form = (style+district-1)%8
-    with m.at(angle=PI/2 if form in (1,3,4,6) else 0):
-        if form in (1,4,5):
-            gable(m,h,peak,style,district)
-        else:
-            hip = (.33,.63,.52,.78,.53,.23,.36,.69)[form]
-            roof(m,h+47,h+47,750+8*(form%3),peak,hip,24+district*3+form*2)
+        m.box(DRY,x*i/2.65,0,top-23,15,2*y,13)
+    if row['typology']=='PartyShophouse':
+        gable(m,x,y,peak,style,district)
+    else:
+        hip = (.28,.65,.52,.78,.23,.44,.57)[style]
+        roof(m,x+47,y+47,top+28,peak,hip,35+district*3+style*2)
 
 
 TEXTURES = {'TimberWrap':'Architecture/T_Arch_TimberWeathered', 'PlasterWrap':'Architecture/T_Arch_PlasterLimewash',
@@ -765,7 +903,7 @@ def render(m, samples, *, poses=None, prefix=None):
     scene = bpy.context.scene
     configure_cycles_oidn(scene, samples, 512, 512, prefer_gpu=False)
     scene.render.threads_mode = 'FIXED'
-    scene.render.threads = 6
+    scene.render.threads = 2
     scene.cycles.max_bounces = 2
     scene.cycles.denoising_use_gpu = False
     scene.render.film_transparent = True
@@ -778,15 +916,15 @@ def render(m, samples, *, poses=None, prefix=None):
         if not mat.users or mat.name.removesuffix('Dry') not in TEXTURES:
             continue
         path = TEXTURES[mat.name.removesuffix('Dry')]
-        if mat.use_nodes and mat.node_tree.nodes.get('Image Texture'):
-            continue
+        if mat.name.startswith('StoneWrap') and m.row['category']=='HarborShrine':
+            path = 'Architecture/T_Arch_PaleShrineStone'
         mat.use_nodes = True
         tree = mat.node_tree
-        tex = tree.nodes.new('ShaderNodeTexImage')
+        tex = tree.nodes.get('Image Texture') or tree.nodes.new('ShaderNodeTexImage')
         tex.image = bpy.data.images.load(str(SOURCE / (path+'_D.png')), check_existing=True)
         tex.image.alpha_mode = 'CHANNEL_PACKED'
-        if not tex.image.packed_file:
-            tex.image.pack()
+        if not tex.image.size[0]:
+            raise ValueError(f'Unhydrated {path}')
         shader = tree.nodes.get('Principled BSDF')
         tree.links.new(tex.outputs['Color'],shader.inputs['Base Color'])
         shader.inputs['Roughness'].default_value = .65
@@ -816,7 +954,7 @@ def render(m, samples, *, poses=None, prefix=None):
             camera.data.ortho_scale = -lens
         light.hide_render = not poses and i not in (0,3)
         light.location = Vector(eye)+Vector((35,0,68))
-        if i==0 and not poses and not m.dry and not m.stem.startswith('SM_Door'):
+        if i==0 and not poses and not m.dry and m.row['artId']!='ART-024':
             light.location = Vector(target)+Vector((60,78,58))
         scene.render.filepath = str(PREVIEW / 'tiles' / f'{prefix or m.stem}-{i}.png')
         bpy.ops.render.render(write_still=True)
@@ -826,10 +964,17 @@ def views(m):
     x0, y0, _, x1, y1, top = m.row['boundsCm']
     x, y, z = (x0+x1)/2, (y0+y1)/2, top*.48
     scale = max(m.row['spanCm'])
-    door = m.stem.startswith('SM_Door')
+    door = m.row['artId']=='ART-024'
     eye, focus = (x+110,y0-490,175), (x,y0,190)
+    if m.row['artId']=='ART-022' and top>600:
+        eye, focus = (x+174,y0-595,175), (x,y0,top*.39)
     inside = ((-52,y0+121,175),(70,y1*.56,228),16)
-    if door:
+    if m.row.get('typology')=='PartyShophouse':
+        inside = ((105,y1-104,172),(-164,0,210),16)
+    if m.stem.startswith('SM_Storefront'):
+        eye, focus = (x,y0-480,175), (x,y,z)
+        inside = ((x1-155,230,172),(x1-40,0,260),25)
+    elif door:
         eye, focus = (x,y0-410,175), (x,y,z)
         inside = ((x1-28,-110,160),(x1-12,0,119),32)
     elif m.dry:
@@ -868,7 +1013,7 @@ def sheets(selection=None):
                 tile = tile.resize((256,256), Image.Resampling.LANCZOS)
                 sheet.paste(tile, (offset*256,603), tile)
         draw = ImageDraw.Draw(sheet)
-        draw.text((14,536), stem+'   /   street + ascent   /   SJ021', fill='#282119', font_size=26)
+        draw.text((14,536), stem+'   /   street + ascent   /   SJ022', fill='#282119', font_size=26)
         draw.text((14,891), 'three-quarter                rear / soffit                  roof                              return',
                   fill='#282119', font_size=21)
         sheet.save(PREVIEW / (stem+'.png'))
@@ -883,8 +1028,14 @@ def sheets(selection=None):
 def preview_front(m, layout, catalog):
     """Inspect the open assembly for the first real lot using each design."""
     from build_shuangjin_doors import leaf
-    lot = next(r for r in layout['Lots'] if r['design']==m.stem)
-    door = next(r for r in layout['Doors'] if r['buildingId']==lot['id'])
+    lot = max((r for r in layout['Lots'] if r['design']==m.stem),key=lambda r:bool(r['storefrontFrame']))
+    if lot['storefrontFrame']:
+        panel = Joinery(catalog[lot['storefrontFrame']])
+        with panel.at(*m.row['sockets']['Storefront']):
+            leaf(panel,layout)
+        panel.bake()
+        return
+    door = next(r for r in layout['Doors'] if r['buildingId']==lot['id'] and r['from'].startswith('PUB_'))
     rule = layout['DoorsIndex']['variants'][door['variant']]
     panel = Joinery(catalog[f"SM_Door_{door['variant']}_01"])
     x,y,z = m.row['sockets']['Door_01']

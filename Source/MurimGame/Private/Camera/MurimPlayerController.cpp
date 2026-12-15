@@ -80,8 +80,8 @@ void AMurimPlayerController::BeginPlay()
 	if (UMurimUserSettings* Settings = UMurimUserSettings::Get())
 	{
 		LastAppliedBaseFlightSpeedCmPerSec = Settings->GetBaseFlightSpeedCmPerSec();
-		SettingsChangedHandle = Settings->OnSettingsChanged().AddUObject(
-		    this, &AMurimPlayerController::HandleUserSettingsChanged);
+		SettingsChangedHandle =
+		    Settings->OnSettingsChanged().AddUObject(this, &AMurimPlayerController::HandleUserSettingsChanged);
 	}
 
 	if (UWorld* World = GetWorld())
@@ -199,21 +199,9 @@ void AMurimPlayerController::BuildModalUiMappings()
 	ModalUiMappingContext->MapKey(IaPassTime, EKeys::T);
 
 	static const FKey ConsumedKeys[] = {
-	    EKeys::W,
-	    EKeys::A,
-	    EKeys::S,
-	    EKeys::D,
-	    EKeys::SpaceBar,
-	    EKeys::C,
-	    EKeys::LeftShift,
-	    EKeys::RightShift,
-	    EKeys::LeftAlt,
-	    EKeys::RightAlt,
-	    EKeys::Mouse2D,
-	    EKeys::MouseWheelAxis,
-	    EKeys::E,
-	    EKeys::Home,
-	    EKeys::F10,
+	    EKeys::W,         EKeys::A,          EKeys::S,       EKeys::D,        EKeys::SpaceBar, EKeys::C,
+	    EKeys::LeftShift, EKeys::RightShift, EKeys::LeftAlt, EKeys::RightAlt, EKeys::Mouse2D,  EKeys::MouseWheelAxis,
+	    EKeys::E,         EKeys::Home,       EKeys::F10,
 	};
 	for (const FKey& Key : ConsumedKeys)
 	{
@@ -231,15 +219,18 @@ void AMurimPlayerController::BindEnhancedInputActions()
 
 	EnhancedComp->BindAction(IaMovePlanar, ETriggerEvent::Triggered, this, &AMurimPlayerController::OnActionMovePlanar);
 	EnhancedComp->BindAction(IaMovePlanar, ETriggerEvent::Completed, this, &AMurimPlayerController::OnActionMovePlanar);
-	EnhancedComp->BindAction(IaMoveVertical, ETriggerEvent::Triggered, this, &AMurimPlayerController::OnActionMoveVertical);
-	EnhancedComp->BindAction(IaMoveVertical, ETriggerEvent::Completed, this, &AMurimPlayerController::OnActionMoveVertical);
+	EnhancedComp->BindAction(IaMoveVertical, ETriggerEvent::Triggered, this,
+	                         &AMurimPlayerController::OnActionMoveVertical);
+	EnhancedComp->BindAction(IaMoveVertical, ETriggerEvent::Completed, this,
+	                         &AMurimPlayerController::OnActionMoveVertical);
 	EnhancedComp->BindAction(IaCameraLook, ETriggerEvent::Triggered, this, &AMurimPlayerController::OnActionCameraLook);
 	EnhancedComp->BindAction(IaSprintShift, ETriggerEvent::Triggered, this, &AMurimPlayerController::OnActionShift);
 	EnhancedComp->BindAction(IaSprintShift, ETriggerEvent::Completed, this, &AMurimPlayerController::OnActionShift);
 	EnhancedComp->BindAction(IaPrecisionAlt, ETriggerEvent::Triggered, this, &AMurimPlayerController::OnActionAlt);
 	EnhancedComp->BindAction(IaPrecisionAlt, ETriggerEvent::Completed, this, &AMurimPlayerController::OnActionAlt);
 	EnhancedComp->BindAction(IaWheelSpeed, ETriggerEvent::Triggered, this, &AMurimPlayerController::OnActionWheelSpeed);
-	EnhancedComp->BindAction(IaInteractDoor, ETriggerEvent::Started, this, &AMurimPlayerController::OnActionInteractDoor);
+	EnhancedComp->BindAction(IaInteractDoor, ETriggerEvent::Started, this,
+	                         &AMurimPlayerController::OnActionInteractDoor);
 	EnhancedComp->BindAction(IaReturnHome, ETriggerEvent::Started, this, &AMurimPlayerController::OnActionReturnHome);
 	EnhancedComp->BindAction(IaPassTime, ETriggerEvent::Started, this, &AMurimPlayerController::OnActionPassTime);
 	EnhancedComp->BindAction(IaToggleHud, ETriggerEvent::Started, this, &AMurimPlayerController::OnActionToggleHud);
@@ -462,7 +453,12 @@ void AMurimPlayerController::HandleApplicationActivationChanged(bool bIsFocused)
 		ClearHeldInputs();
 		if (UWorld* World = GetWorld())
 		{
-			if (UMurimTimeWeatherSubsystem* TimeWeather = World->GetSubsystem<UMurimTimeWeatherSubsystem>())
+			if (AMurimGameMode* GM = World->GetAuthGameMode<AMurimGameMode>();
+			    GM && GM->GetSessionState() == EMurimGameSessionState::LiveCity)
+			{
+				GM->OpenPauseMenu();
+			}
+			else if (UMurimTimeWeatherSubsystem* TimeWeather = World->GetSubsystem<UMurimTimeWeatherSubsystem>())
 			{
 				TimeWeather->HandleApplicationFocusLost();
 			}

@@ -1,0 +1,245 @@
+{
+  "schemaVersion": 1,
+  "id": "PT-30",
+  "kind": "Capture",
+  "releaseChecks": [
+    "AC-025",
+    "AC-026",
+    "ART-008",
+    "ART-009",
+    "ART-020",
+    "ART-021",
+    "ART-024",
+    "ART-025",
+    "ART-027",
+    "ART-033"
+  ],
+  "resolution": [
+    2560,
+    1440
+  ],
+  "routeIndex": "tests/playtest/routes/routes_index.json",
+  "evidence": [
+    "PT-30-parity-1B-forked-corner.png",
+    "PT-30-parity-2A-freight-edge.png",
+    "PT-30-parity-3A-round-openings.png",
+    "PT-30-parity-4B-canvas-islands.png",
+    "PT-30-parity-5B-side-counter.png",
+    "PT-30-parity-6A-direct-reveal.png",
+    "PT-30-parity-7A-crossing-garlands.png",
+    "PT-30-parity-8A-eave-rain.png",
+    "PT-30-parity-index.json"
+  ],
+  "steps": [
+    {
+      "op": "start_session"
+    },
+    {
+      "op": "ui_set_graphics_preset",
+      "target": "Epic",
+      "upscaler": "TSR",
+      "renderScale": 100.0,
+      "sharpness": 0.35
+    },
+    {
+      "op": "force_weather",
+      "speed": 0,
+      "flag": true
+    },
+    {
+      "op": "force_clock",
+      "year": 1,
+      "season": 0,
+      "day": 2,
+      "tickInDay": 19800,
+      "speed": 1,
+      "flag": true
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 7790.0,
+      "y": -5730.0,
+      "z": 870.0,
+      "yaw": -46.0649,
+      "pitch": 9.8991,
+      "subjectId": "D4_Day_Street_ROI"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 30
+    },
+    {
+      "op": "capture_parity_board",
+      "parityBoard": "1B",
+      "boardFile": "ART-020-B.png",
+      "subjectId": "D4_Day_Street_ROI",
+      "output": "PT-30-parity-1B-forked-corner.png"
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -19100.0,
+      "y": -1570.0,
+      "z": 340.0,
+      "yaw": 32.9362,
+      "pitch": -1.2751,
+      "subjectId": "D1_Day_Wharf_ROI"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 24
+    },
+    {
+      "op": "capture_parity_board",
+      "parityBoard": "2A",
+      "boardFile": "ART-021-A.png",
+      "subjectId": "D1_Day_Wharf_ROI",
+      "output": "PT-30-parity-2A-freight-edge.png"
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 18840.0,
+      "y": -17270.0,
+      "z": 1845.0,
+      "yaw": -53.7283,
+      "pitch": 1.6612,
+      "subjectId": "D5_Day_Courtyard_ROI"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 24
+    },
+    {
+      "op": "capture_parity_board",
+      "parityBoard": "3A",
+      "boardFile": "ART-033-A.png",
+      "subjectId": "D5_Day_Courtyard_ROI",
+      "output": "PT-30-parity-3A-round-openings.png"
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -5190.0,
+      "y": 121.0,
+      "z": 444.0,
+      "yaw": 0.2761,
+      "pitch": -0.046,
+      "subjectId": "D2_Day_Bazaar_ROI"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 24
+    },
+    {
+      "op": "capture_parity_board",
+      "parityBoard": "4B",
+      "boardFile": "ART-027-B.png",
+      "subjectId": "D2_Day_Bazaar_ROI",
+      "output": "PT-30-parity-4B-canvas-islands.png"
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 473.0,
+      "y": 8873.0,
+      "z": 524.0,
+      "yaw": 107.8262,
+      "pitch": -3.4184,
+      "subjectId": "D2_Day_Shopfront_ROI"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 24
+    },
+    {
+      "op": "capture_parity_board",
+      "parityBoard": "5B",
+      "boardFile": "ART-024-B.png",
+      "subjectId": "D2_Day_Shopfront_ROI",
+      "output": "PT-30-parity-5B-side-counter.png"
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -4700.0,
+      "y": 26360.0,
+      "z": 2580.0,
+      "yaw": -100.9738,
+      "pitch": 12.1248,
+      "subjectId": "D6_Day_Shrine_ROI"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 24
+    },
+    {
+      "op": "capture_parity_board",
+      "parityBoard": "6A",
+      "boardFile": "ART-025-A.png",
+      "subjectId": "D6_Day_Shrine_ROI",
+      "output": "PT-30-parity-6A-direct-reveal.png"
+    },
+    {
+      "op": "force_clock",
+      "year": 1,
+      "season": 0,
+      "day": 1,
+      "tickInDay": 41400,
+      "speed": 1,
+      "flag": true
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 7740.0,
+      "y": 320.0,
+      "z": 913.0,
+      "yaw": -90.2581,
+      "pitch": 1.0322,
+      "subjectId": "D4_Night_Street_ROI"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 30
+    },
+    {
+      "op": "capture_parity_board",
+      "parityBoard": "7A",
+      "boardFile": "ART-008-A.png",
+      "subjectId": "D4_Night_Street_ROI",
+      "output": "PT-30-parity-7A-crossing-garlands.png"
+    },
+    {
+      "op": "force_clock",
+      "year": 1,
+      "season": 0,
+      "day": 2,
+      "tickInDay": 21600,
+      "speed": 1,
+      "flag": true
+    },
+    {
+      "op": "force_weather",
+      "speed": 2,
+      "flag": true
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 947.0,
+      "y": 7850.0,
+      "z": 509.0,
+      "yaw": 178.3045,
+      "pitch": -1.7512,
+      "subjectId": "D2_Rain_Quay_ROI"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 40
+    },
+    {
+      "op": "capture_parity_board",
+      "parityBoard": "8A",
+      "boardFile": "ART-009-A.png",
+      "subjectId": "D2_Rain_Quay_ROI",
+      "output": "PT-30-parity-8A-eave-rain.png"
+    },
+    {
+      "op": "quit_app"
+    }
+  ]
+}

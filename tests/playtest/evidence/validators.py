@@ -1,7 +1,7 @@
-"""Deterministic v0.2.1 evidence validators (metadata, coverage, motion, contrast, light-leak, PT-15, join).
+"""Deterministic v0.2.2 evidence validators (metadata, coverage, motion, contrast, light-leak, PT-15, PT-30, join).
 
-Implements the normative packaged evidence protocol from docs/specs/v0.2.1-technical-spec.md
-§§2.4, 2.5, 3 and Test Plan (T-TOOL-09, PT-15, PT-18, PT-21..PT-29).
+Implements the normative packaged evidence protocol from docs/specs/v0.2.2-technical-spec.md
+§§2.4, 2.5, 3 and Test Plan (T-TOOL-09, PT-15, PT-18, PT-21..PT-30).
 """
 
 from __future__ import annotations
@@ -391,7 +391,7 @@ def validate_water_motion_clip(
 
 
 def validate_subtle_source_motion(source_metrics: Dict[str, object]) -> List[str]:
-    """Validate M01-M14 localized active/paused/resumed source motion (PT-26 & PT-18)."""
+    """Validate M01-M16 localized active/paused/resumed source motion (PT-26 & PT-18)."""
     errors: List[str] = []
     sid = str(source_metrics.get("sourceId", "unknown"))
 
@@ -1086,7 +1086,7 @@ def run_framing_audit(
             if op == "set_camera_pose":
                 last_pose = [step.get("x"), step.get("y"), step.get("z")]
                 last_pose_subject = step.get("subjectId") if isinstance(step.get("subjectId"), str) else None
-            elif op in ("capture_screenshot", "record_clip") and last_pose is not None:
+            elif op in ("capture_screenshot", "capture_parity_board", "record_clip") and last_pose is not None:
                 out_name = str(step.get("output") or step.get("clipStem") or "").strip()
                 cam_key = Path(out_name).stem if out_name else f"{sp.stem}:{op}"
                 sub = step.get("subjectId") if isinstance(step.get("subjectId"), str) else last_pose_subject
@@ -1127,3 +1127,97 @@ def run_framing_audit(
         "errors": errors,
     }
     return len(errors) == 0, errors, report
+
+
+PT30_PARITY_BOARDS: Tuple[Tuple[str, str, str], ...] = (
+    ("PT-30-parity-1B-forked-corner.png", "ART-020-B.png", "1B"),
+    ("PT-30-parity-2A-freight-edge.png", "ART-021-A.png", "2A"),
+    ("PT-30-parity-3A-round-openings.png", "ART-033-A.png", "3A"),
+    ("PT-30-parity-4B-canvas-islands.png", "ART-027-B.png", "4B"),
+    ("PT-30-parity-5B-side-counter.png", "ART-024-B.png", "5B"),
+    ("PT-30-parity-6A-direct-reveal.png", "ART-025-A.png", "6A"),
+    ("PT-30-parity-7A-crossing-garlands.png", "ART-008-A.png", "7A"),
+    ("PT-30-parity-8A-eave-rain.png", "ART-009-A.png", "8A"),
+)
+
+
+def validate_pt30_parity_manifest(
+    captures_dir: Path,
+    references_dir: Optional[Path] = None,
+    require_images: bool = True,
+) -> List[str]:
+    """Validate all 8 PT-30 Epic 2560x1440 Look-Lock parity captures, sidecars, and paired references."""
+    errors: List[str] = []
+    index_path = captures_dir / "PT-30-parity-index.json"
+    if not index_path.is_file():
+        return ["PT-30 MISSING PARITY INDEX: PT-30-parity-index.json"]
+    try:
+        index_data = json.loads(index_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        return [f"PT-30 INVALID PARITY INDEX: {exc}"]
+
+    if not isinstance(index_data, dict) or index_data.get("checkId") != "PT-30":
+        return ["PT-30 INVALID PARITY INDEX: checkId must be PT-30"]
+    if _scan_pii_in_obj(index_data):
+        errors.append("PT-30 PRIVACY LEAK in PT-30-parity-index.json")
+
+    pairs = index_data.get("pairs")
+    if not isinstance(pairs, list) or len(pairs) != len(PT30_PARITY_BOARDS):
+        return errors + [
+            f"PT-30 PARITY COUNT MISMATCH: expected {len(PT30_PARITY_BOARDS)}, got {len(pairs) if isinstance(pairs, list) else 0}"
+        ]
+
+    pairs_by_file: Dict[str, Dict[str, object]] = {}
+    for entry in pairs:
+        if isinstance(entry, dict) and isinstance(entry.get("captureFile"), str):
+            pairs_by_file[entry["captureFile"]] = entry
+
+    for cap_file, ref_file, board_id in PT30_PARITY_BOARDS:
+        entry = pairs_by_file.get(cap_file)
+        if entry is None:
+            errors.append(f"PT-30 MISSING INDEX ENTRY: {cap_file}")
+            continue
+        if entry.get("boardId") != board_id:
+            errors.append(f"PT-30 BOARD ID MISMATCH ({cap_file}): expected {board_id}, got {entry.get('boardId')!r}")
+        if entry.get("referenceBoardFile") != ref_file:
+            errors.append(f"PT-30 REFERENCE MISMATCH ({cap_file}): expected {ref_file}, got {entry.get('referenceBoardFile')!r}")
+        if references_dir is not None and not (references_dir / ref_file).is_file():
+            errors.append(f"PT-30 MISSING REFERENCE BOARD ON DISK: {ref_file}")
+
+        meta_path = captures_dir / Path(cap_file).with_suffix(".meta.json").name
+        if not meta_path.is_file():
+            errors.append(f"PT-30 MISSING SIDECAR: {meta_path.name}")
+            continue
+        try:
+            meta = json.loads(meta_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError) as exc:
+            errors.append(f"PT-30 INVALID SIDECAR ({meta_path.name}): {exc}")
+            continue
+        if _scan_pii_in_obj(meta):
+            errors.append(f"PT-30 PRIVACY LEAK in {meta_path.name}")
+        if meta.get("parityBoard") != board_id:
+            errors.append(f"PT-30 SIDECAR parityBoard MISMATCH ({meta_path.name}): expected {board_id}, got {meta.get('parityBoard')!r}")
+        if not isinstance(meta.get("lensBlocked"), bool):
+            errors.append(f"PT-30 MISSING LENS PROBE FIELD (lensBlocked): {meta_path.name}")
+        elif meta.get("lensBlocked") is True:
+            errors.append(f"PT-30 BLOCKED LENS: {cap_file}")
+        near_hit = meta.get("nearPlaneHitDistanceCm")
+        if near_hit is not None and (not _is_finite_number(near_hit) or float(near_hit) < DEFAULT_NEAR_PLANE_BLOCK_CM):
+            errors.append(
+                f"PT-30 BLOCKED LENS ({cap_file}): nearPlaneHitDistanceCm={near_hit} < {DEFAULT_NEAR_PLANE_BLOCK_CM:.1f} cm"
+            )
+        if meta.get("expectedWidth") != 2560 or meta.get("expectedHeight") != 1440:
+            errors.append(
+                f"PT-30 INVALID EXPECTED DIMENSIONS ({cap_file}): "
+                f"{meta.get('expectedWidth')}x{meta.get('expectedHeight')} != 2560x1440"
+            )
+        obs_w = meta.get("observedBackbufferWidth")
+        obs_h = meta.get("observedBackbufferHeight")
+        if obs_w is not None and obs_h is not None and (obs_w != 2560 or obs_h != 1440):
+            errors.append(f"PT-30 INVALID BACKBUFFER ({cap_file}): {obs_w}x{obs_h} != 2560x1440")
+
+        if require_images and not (captures_dir / cap_file).is_file():
+            errors.append(f"PT-30 MISSING CAPTURE IMAGE: {cap_file}")
+
+    return errors
+

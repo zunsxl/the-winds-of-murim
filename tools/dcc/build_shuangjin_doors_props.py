@@ -1,12 +1,12 @@
-"""ARCH-012 • SJ021 trade objects and practical lights ONLY. Blender 5.2, cm.
+"""ARCH-008 • SJ022 trade objects and practical lights ONLY. Blender 5.2, cm.
 
 Run with -b --factory-startup --python-exit-code 1 -P this_file. Append
 -- --preview for grouped CPU Cycles sheets instead of export. No sibling
-outputs are used; preview reads the Designer's original albedos. Single-node
+outputs are used; preview reads the staged Designer albedos. Single-node
 FBX: generate distance LODs at import, not as extra counted render meshes.
 """
 import argparse
-from math import cos, pi, sin, tau
+from math import cos, cosh, pi, sin, tau
 from pathlib import Path
 import sys
 
@@ -18,11 +18,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import common_fbx as fbx
 import shuangjin_common as sj
 
-PREVIEW = sj.ROOT / 'Saved/Previews/REM1-TA-WATERFRONT-SCENES'
+PREVIEW = sj.ROOT / 'Saved/Previews/ARCH-008'
 MESHES = sj.ROOT / 'Staging/Meshes/Shuangjin'
-OLD = ('Prop_D1_WharfCraneCargo', 'Prop_D2_MarketStallAwning', 'Prop_D3_CourtyardPlanter',
-       'Prop_D4_ShopBannerSign', 'Prop_D5_LaneLaundryProp', 'Prop_D6_ShrineBrazierTablet',
-       'Vessel_CanalSampan', 'Vessel_CargoJunk')
 SIDES = (-1, 1)
 
 
@@ -76,6 +73,7 @@ class Craft:
         self.series, self.shape = divmod(self.number, len(sj.OBJECTS[row['category']][1]))
         self.vertices, self.faces, self.mats, self.uvs = [], [], [], []
         self.weights, self.blocks = {}, []
+        self.cloth = {}
 
     def points(self, coords):
         start = len(self.vertices)
@@ -127,7 +125,7 @@ class Craft:
     def block(self, center, size):
         self.blocks.append((center, size))
 
-    def grid(self, mat, cuts, surface, weight=None):
+    def grid(self, mat, cuts, surface, weight=None, cloth=None):
         a, b, c, d = mat[1]
         nx, ny = cuts
         rows = []
@@ -140,6 +138,8 @@ class Craft:
         for j in range(ny):
             for i in range(nx):
                 corners = [(i,j),(i,j+1),(i+1,j+1),(i+1,j)]
+                if cloth:
+                    self.cloth[len(self.faces)] = [cloth(x/nx, y/ny) for x,y in corners]
                 self.face(mat, [rows[y][x] for x,y in corners],
                           [(a+(c-a)*x/nx, 1-b-(d-b)*y/ny) for x,y in corners])
 
@@ -165,6 +165,16 @@ class Craft:
         values = [p for face, mat, explicit in zip(self.faces, self.mats, self.uvs)
                   for p in (explicit or mapping([final[i] for i in face], mat[1]))]
         uv.data.foreach_set('uv', np.asarray(values, dtype=np.float32).ravel())
+        if self.cloth:
+            # StreetDressingClamp uses UV1.x > 0 for the SJ022 LD2 overlay.
+            # Keep UV0 valid for the shared stock, with zero UV1 elsewhere.
+            overlay = mesh.uv_layers.new(name='BazaarCloth', do_init=False)
+            trim = [p for i,f in enumerate(self.faces) for p in self.cloth.get(i, [(0,0)]*len(f))]
+            overlay.data.foreach_set('uv', np.asarray(trim, dtype=np.float32).ravel())
+            if preview:
+                mesh.materials.append(bpy.data.materials['BazaarClothClamp'])
+                for index in self.cloth:
+                    mesh.polygons[index].material_index = len(mesh.materials)-1
         if row['fabric'] or self.weights:
             layer = mesh.color_attributes.new(name='WindWeights', type='FLOAT_COLOR', domain='CORNER')
             colors = [self.wind(i) for face in self.faces for i in face]
@@ -275,13 +285,22 @@ def trestle(m, size, style):
             m.line(WOOD,[(s*(w/2-12),0,15),(s*.22*w,0,h-5)],4)
 
 
-def drape(m, mat, start, size, folds):
+def cloth_uv(formal, width, height, hem=True):
+    # Designer trim bands: flax 16..1007, indigo 1040..2031, top first.
+    end = (2031.5 if formal else 1007.5) - (0 if hem else 174)
+    density = min(5.0, (end - (1040.5 if formal else 16.5))/height, 2000/width)
+    return lambda u,v: (.5+(u-.5)*width*density/2048, 1-(end-(1-v)*height*density)/2048)
+
+
+def drape(m, mat, start, size, folds, cloth=None):
     x,y,z = start
     w,h = size
     def seam(u, v):
         billow = w*.045*sin(tau*folds*u+1.5*v)*v
         return (x+w*(u-.5), y+billow, z-h*v+.028*h*v*sin(tau*u))
-    m.grid(mat, (24,10), seam, lambda u,v: v**1.6)
+    m.grid(mat, (24,10), seam, lambda u,v: v**1.6, cloth)
+    if cloth:
+        return
     for v in (.87,.93):
         def hem(a,b):
             x,y,z = seam(a,v+b*.025)
@@ -310,13 +329,9 @@ def awning(m, size):
         m.line(CANE,[(x,y,z-2) for x,y,z in rib],2.2,9)
         for x,y,z in (rib[0],rib[-1]):
             m.line(CORD,[(x,y-4,z-2),(x,y+4,z-2)],2.6)
-    m.grid(CANVAS, (36,24), canopy, lambda u,v: .34*(sin(pi*v)*sin(pi*u*6))**2)
-    # Broad contrasting edge tapes stitched into the fixed outer battens.
-    for u in (0,.95):
-        def tape(a,b):
-            x,y,z = canopy(u+.05*a,b)
-            return x,y,z+.24
-        m.grid(BLUE if k%2 else SEAM,(2,24),tape)
+    formal = m.shape == 3 and k in (1, 3, 5, 7)
+    m.grid(CANVAS, (36,24), canopy, lambda u,v: .34*(sin(pi*v)*sin(pi*u*6))**2,
+           cloth_uv(formal, w, d-16, hem=False))
     for side in SIDES:
         x,y = side*(w/2-10),d/2-8
         m.line(CANE,[(x,y,84),(x,-y,h-pitch-7)],3.25)
@@ -326,13 +341,125 @@ def awning(m, size):
     m.block((0,0,h-pitch/2-6),(w,d-16,8))
     bays = 2+k%3
     for j in range(bays):
-        drape(m, (BLUE, LINEN, CANVAS)[(k+j)%3], ((j-(bays-1)/2)*w/bays,-d/2+8,h-pitch),
-              (w/bays-1,16+4*(k%2)), 3)
+        width, drop = w/bays-1, 28+6*(k%2)
+        drape(m, CANVAS, ((j-(bays-1)/2)*w/bays,-d/2+8,h-pitch),
+              (width,drop), 3, cloth_uv(formal,width,drop))
+
+
+def undercarriage(m, length, width, radius, single=False):
+    """Hooped rims with open spoke bays, axle, shafts and parking legs."""
+    axle = -.24*length if single else 0
+    track = width/2+8
+    half_axle = width*.38 if single else track+6
+    m.line(IRON, [(axle,-half_axle,radius),(axle,half_axle,radius)], 2.6, 12)
+    for side in SIDES:
+        y = side*width*.32
+        m.line(WOOD,[(-length*.47,y,radius+4),(length*.44,y,radius+4),
+                     (length*.78,y,radius*1.52)],3.1)
+        if single:
+            # Raised barrow bed clears the central tyre. Seat it on two
+            # fork timbers instead of floating it above the shafts.
+            m.box(WOOD,(0,y,31),(length*.87,6,10))
+        leg = radius+5
+        m.box(WOOD,(length*.4,y,leg/2),(6,6,leg))
+        m.block((length*.4,y,leg/2),(6,6,leg))
+    for y in ([0] if single else [-track,track]):
+        if single:
+            m.line(WOOD, [(axle,-width*.35,radius),(axle,width*.35,radius)],4)
+        # Sweep the rectangular rim around Y, not a capped cylinder.
+        ring = circle(32)
+        for mat,r,t in ((WOOD,radius-2.25,2.7),(IRON,radius-.45,.9)):
+            sections = [m.points((axle+a*(r+dr),y+dy,radius+b*(r+dr))
+                                 for dr,dy in ((-t/2,-3),(t/2,-3),(t/2,3),(-t/2,3)))
+                        for a,b in ring]
+            for i,section in enumerate(sections):
+                prev = sections[i-1]
+                for j in range(4):
+                    m.face(mat,[prev[j-1],prev[j],section[j],section[j-1]])
+        for u,v in circle(10+2*(m.series%4)):
+            m.line(WOOD,[(axle,y,radius),(axle+u*(radius-2),y,radius+v*(radius-2))],(1.7,1.05),6)
+        m.line(PLANK,[(axle,y-5,radius),(axle,y+5,radius)],5.2,12)
+        m.block((axle,y,radius),(radius*2,8,radius*2))
+
+
+def basket(m, x, y, base, r, kind):
+    """Open split-cane stock with bound lip, seed mound and irregular top crop."""
+    # Coiled foot bears on the deck. Alternate shallow flared trays, deep
+    # straight grain measures and checked-in tea hampers along the counter.
+    foot, shoulder, aspect, heap = ((.61,.85,.66,.24),(.78,.96,1.08,.46),
+                                    (.69,1.05,.90,.19),(.84,.89,.73,.59))[kind%4]
+    h = r*aspect
+    m.turn(STRAW,(x,y),[(base,r*foot),(base+1.6,r*(foot+.03))],16)
+    m.turn(WICKER,(x,y),[(base+1,foot*r),(base+h*.72,shoulder*r),
+                          (base+h,r),(base+h,.93*r),(base+2,(foot-.04)*r)],16)
+    for i in range(4):
+        z = h*(.1+.3*i)
+        a = r*(foot+(shoulder-foot)*z/(h*.72) if i<3 else 1.)
+        m.turn(STRAW,(x,y),[(base+z-.7,a+.55),(base+z+.65,a+.8),(base+z+.7,a-.8),(base+z-.7,a-1)],16)
+    crop = (RED, BEAN, SPICE, RICE, GREEN, BUD)[kind%6]
+    m.turn(crop,(x,y),[(base+h*.65,.76*r),(base+h,.93*r),(base+h+heap*r,.18*r)],16)
+    pieces = (17,23,12,21)[kind%4]
+    for i in range(pieces):
+        a = 2.4*i+kind
+        d = ((i+.5)/pieces)**.5
+        px,py = x+.81*r*d*cos(a), y+.81*r*d*sin(a)
+        z = base+h+r*heap*(1.-d)
+        b = r*(.13+.026*cos(i*13))
+        crown = b*(1.7 if kind%4==2 else .82)
+        m.turn(crop,(px,py),[(z-b,.52*b),(z,b),(z+crown*.82,.68*b),(z+crown,.25*b)],6)
+
+
+def hawker(m):
+    # Stall 01+4n: the v3 steamSource cohort. Keep the pot centered over
+    # the axle; a clear column at the front lets the steam escape the eave.
+    k = m.series
+    undercarriage(m,156,94,37)
+    m.box(WOOD,(0,0,47),(156,94,10))
+    for side in SIDES:
+        for j in range(10):
+            m.box(PLANK,((j-4.5)*15,side*45,65),(14.6,4,32))
+        m.box(WOOD,(side*76,0,65),(6,90,32))
+    m.box(WOOD,(0,0,84),(166,102,8))
+    m.block((0,0,65),(166,102,46))
+    m.turn(IRON,(0,-25),[(87,16),(91,18),(97,18),(100,22),(104,24),(105,22),(99,17)],28)
+    m.turn(SPICE,(0,-25),[(99,17),(101,19)])
+    for side in SIDES:
+        m.line(IRON,[(side*21,-25,101),(side*28,-25,105)],1.9)
+    for i in range(2+k%4):
+        z = 88+10*i
+        m.turn(WICKER,(-49,6),[(z,18),(z+9,18),(z+10,17)],20)
+        m.turn(CORD,(-49,6),[(z+6,18.6),(z+8,18.6)],20)
+    # The split-cane feet sit flat on the same 88 cm plane as the steamers.
+    basket(m,47,-20,88,19,k)
+    basket(m,46,23,88,18,k+1)
+    pitch = 29+3*k
+    def hood(u,v):
+        return (206*(u-.5),86-102*v,265-pitch*v-(6+2*cos(8*pi*u))*sin(pi*v))
+    # The rafters follow the slack fabric from below, never through it.
+    rail = hood(.5,56/102)[2]-4
+    m.box(WOOD,(0,30,rail),(184,6,7))
+    for side in SIDES:
+        u = .5+side*66/206
+        m.box(WOOD,(side*66,30,(86+rail)/2),(6,6,rail-86))
+        m.block((side*66,30,(86+rail)/2),(6,6,rail-86))
+        m.line(CANE,[(side*66,30,192),(side*66,-9,262-pitch)],3)
+        m.line(WOOD,[(side*66,y,z-3) for _,y,z in (hood(u,i/14) for i in range(15))],3)
+    m.box(WOOD,(0,-16,262-pitch),(201,6,6))
+    m.box(WOOD,(0,86,262),(201,6,6))
+    m.grid(CANVAS,(32,14),hood,lambda u,v:.28*sin(pi*v)*sin(3*pi*u)**2,cloth_uv(False,206,110,False))
+    for j in range(3):
+        drape(m,CANVAS,((j-1)*68,-16,265-pitch),(67,26+2*(k%3)),4,cloth_uv(False,67,26))
+    for j in range(4):
+        _,y,z = hood(.5,(j+.5)/4)
+        m.block((0,y,z-3),(203,26,9+pitch/4))
 
 
 def stall(m):
     k, shape = m.series, m.shape
     w,d,h = sj.OBJECTS['Stall'][1][shape]
+    if shape == 0:
+        hawker(m)
+        return
     if shape == 1:  # flat counters; different cupboards and suspended drawer pulls
         trestle(m,(w,d,h),k)
         count = k+1
@@ -343,16 +470,30 @@ def stall(m):
                           (x+4,-d/2-2,h-23),(x+4,-d/2+2,h-23)],1)
         return
     bench = 59 if shape == 2 else 81
-    if shape != 2:
+    if shape == 3:
         awning(m, (w,d,h))
     trestle(m, (w-26,d*.68,bench), k)
-    if shape in (0,3):
+    if shape == 3:
         for s in SIDES:
             x = s*(w*.22)
             m.box(WOOD,(x,0,24),(w*.39,d*.49,5))
             for j in range(2):
                 bundle(m,(x,0,26.9+19*j),(w*.32,d*.42,18),(BLUE,PAPER,SACK)[(k+j+(s>0))%3])
         m.block((0,0,44),(w*.81,d*.49,44))
+    if shape==3 and k in (0,2,5):
+        # Pilgrim market: tiers of tied wooden wishes behind incense pots.
+        for level in range(3):
+            z = 122+level*27
+            m.box(WOOD,(0,52,z),(151,4,4))
+            for j in range(7+k%3):
+                x = (j-(6+k%3)/2)*14
+                m.line(CORD,[(x,52,z),(x,49,z-7)],.6)
+                m.box(CANE,(x,49,z-14),(9,2,17))
+        for x in (-42,42):
+            m.turn(WICKER,(x,-8),[(bench,9),(bench+20,11)])
+            for j in range(11):
+                m.line(RED,[(x+j-5,-8,bench+18),(x+1.8*(j-5),-8,bench+45+sin(j)*3)],.62,6)
+        return
     if shape==3:
         # Short booths are backed by a fitted sample shelf, not scaled awnings.
         for i in range(1+k%2):
@@ -366,16 +507,19 @@ def stall(m):
         if k:
             ledger(m,(-22,-14,bench+4),.54)
         return
-    tiers = 2+k%3 if shape==2 else 1+k%2
+    tiers = 2+k%2 if shape==2 else 1+k%2
     for j in range(tiers):
-        y = d*.52*((j+.5)/tiers-.5)
-        z = bench+j*(55/(tiers-1) if tiers>1 else 0)
+        y = d*.63*((j+.5)/tiers-.5)
+        z = bench+j*((46 if shape==2 else 24)/(tiers-1) if tiers>1 else 0)
         if j:
-            m.box(PLANK,(0,y,(z+bench)/2),(w-36,.5*d/tiers,z-bench))
-        n = (2+(k+j)%3) if shape!=2 else 2+(j+k)%2
+            m.box(PLANK,(0,y,(z+bench)/2),(w-36,.61*d/tiers,z-bench))
+        n = (2+(k+j)%3) if shape!=2 else 3+(j+k)%2
         for i in range(n):
             x = (i-(n-1)/2)*(w-36)/n
-            tray(m,(x,y,z), min((w-40)/n*.46,d*.26/tiers), cell((k+i+2*j)%8))
+            basket(m,x,y,z,min((w-40)/n*.46,d*.31/tiers),k+i+2*j)
+    if shape == 2:
+        for p in range(1+k//3):
+            m.box(WOOD,((p-k//6)*22,d*.31,bench+20),(4,4,42))
     m.block((0,0,bench+(z-bench+12)/2),(w-35,d*.5,z-bench+12))
 
 
@@ -413,9 +557,44 @@ def bundle(m, pos, size, mat):
     m.box(STRAW,(x,y,z+.54*h),(w+.7,d+.6,1.1))
 
 
+def dried_wares(m):
+    # Portable racks (BottomCenter catalog pivot); the free tied ends carry
+    # motion 16 while the top rail and both feet stay fixed.
+    w,d,h = m.row['spanCm']
+    for side in SIDES:
+        x = side*(w/2-2)
+        m.box(WOOD,(x,0,h/2),(2,2,h))
+        m.box(PLANK,(x,0,1),(4,d,2))
+    m.line(CORD,[(-w/2,0,h-1),(w/2,0,h-1)],1.1)
+    count = 3+(m.number-48)%5
+    for j in range(count):
+        x = (j-(count-1)/2)*(w-6)/count
+        size = min((w-7)/count*.45,h*.18)
+        start = len(m.vertices)
+        m.line(STRAW,[(x,0,h-1),(x,0,h*.66)],.54)
+        for i in range(3+j%3):
+            a = 2.4*i
+            z = h*(.77-.087*i)
+            m.line((RED,BUD,RICE)[(m.number+j)%3],[(x,0,z),(x+.48*size*cos(a),size*sin(a),z-.17*h),
+                    (x+.68*size*cos(a),size*sin(a),z-.26*h)],(.34,.48*size,.23),7)
+        for index in range(start,len(m.vertices)):
+            m.weights[index] = max(0.,(h-1-m.vertices[index].z)/h)
+
+
 def goods(m):
     k, shape = m.series, m.shape
-    if shape==2:
+    if m.number>=48:
+        dried_wares(m)
+    elif k>=5 and shape in (0,1,4):
+        m.turn(WOOD,(0,0),[(0,10),(1,11.5),(2,11)],16)
+        basket(m,0,0,2,16,k+shape)
+        for i in range(k-4):
+            # Split cane stays follow the taper of the basket wall.
+            h = 16*(.8+.15*((k+shape)%3))
+            for side in SIDES:
+                u,v = circle(12)[i+1]
+                m.line(CORD,[(side*u*11,-v*11,1),(side*u*16,-v*16,h+2)],.54,6)
+    elif shape==2:
         jar(m,(0,0),0,17,k)
         if k>=4:
             for s in SIDES:
@@ -509,6 +688,16 @@ def chest(m, k):
 
 def freight(m):
     k, shape = m.series, m.shape
+    if shape==3 and k>=7:
+        single = k==8
+        undercarriage(m,93,57,19 if single else 24,single)
+        deck = 39 if single else 29
+        m.box(WOOD,(0,0,deck),(98,58,6))
+        rim(m,PLANK,(0,0,deck+7),(98,58,10))
+        for j in range(k-5):
+            bundle(m,((j-(k-6)/2)*86/(k-5),0,deck+3.4),(84/(k-5),44,26+j*3),SACK)
+        m.block((0,0,deck+15),(98,58,36))
+        return
     if shape==0 and k<4:
         chest(m,k)
         return
@@ -711,7 +900,15 @@ def sign(m):
     # Double-faced, not mirrored. Paper, flax, indigo and painted wood.
     glyphs = ((0,1,2,3,4,5), (6,7,8,9,10,11), (8,9,10,11,0,1),
               (12,13,14,15,4,2), (3,5,0,1,2,4))[shape]
-    glyph = cell(glyphs[k],3)
+    glyph = cell(glyphs[k%len(glyphs)],3)
+    if k>=6:
+        # Paired bronze pendants and split bamboo end weights.
+        for side in SIDES:
+            x = side*(w*.5-4)
+            m.line(CORD,[(x,0,h-10),(x,0,h*.44)],.84)
+            for j in range(k-5):
+                z = h*.44+4*j
+                m.turn(BRASS,(x,0),[(z,1.4),(z+2,2.6),(z+3.5,1.5)],8)
     m.box(WOOD,(0,0,h-10),(w,d*.64,6))
     for s in SIDES:
         m.line(CORD,[(s*w*.27,0,h-9),(0,0,h-1)],1.15)
@@ -732,7 +929,9 @@ def sign(m):
         a = min(w-14,h-21)
         for t in SIDES:
             # Keep 客棧 together, even on the reverse.
-            marks = (6,7) if shape==1 and k==0 else (3,9) if shape==1 and k==1 else (glyphs[k],)
+            marks = (glyphs[k%len(glyphs)],)
+            if shape==1:
+                marks = ((6,7),(3,9),(8,9),(10,11),(0,9),(1,9),(2,9),(4,9),(5,9))[k]
             for j,mark in enumerate(marks):
                 center = ((len(marks)-1)/2-j)*a*1.04
                 m.grid(cell(mark,3),(1,1),lambda u,v: (t*(center+(.5-u)*a),t*d*.28,(h-12)/2+(.5-v)*a))
@@ -775,6 +974,12 @@ def domestic(m):
             if k>=3:
                 m.box(CANE,(0,9,z),(72,20,4))
         bundle(m,(0,-7,43.4),(53,26,12),SEAM)
+        if k>=6:
+            # Sewing station: pegged thread spindles on the high shelf.
+            for i in range(6):
+                x = (i-2.5)*11
+                m.turn(WOOD,(x,9),[(102,3),(104,3),(105,1),(116,1)],10)
+                m.turn(BLUE if i%2 else CORD,(x,9),[(104,2),(111+i%3,2)],10)
         m.block((0,20,72),(80,7,62))
     else:
         basin(m,k,shape)
@@ -896,10 +1101,60 @@ def censer(m,k,shape):
     m.block((0,0,29),(1.62*r,1.62*r,58))
 
 
+def silk_lamp(m, x, top, height, radius, ribs):
+    """A curved oiled-paper jacket divided into four non-mirrored panels."""
+    bottom = top-height
+    profile = ((0,.47),(.055,.79),(.16,.95),(.33,1),(.67,1),(.84,.95),(.945,.79),(1,.47))
+    for j in range(4):
+        def paper(u,v):
+            t,r = profile[round(v*(len(profile)-1))]
+            a = (j+u)*pi/2
+            return x+radius*r*cos(a),radius*r*sin(a),top-t*height
+        m.grid(PARCHMENT,(5,len(profile)-1),paper)
+    for a,b in circle(ribs):
+        m.line(DARK,[(x+radius*r*a,radius*r*b,top-t*height) for t,r in profile],.48,5)
+    for z in (top,bottom):
+        m.turn(PATINA,(x,0),[(z-1,.46*radius),(z,.55*radius),(z+1,.48*radius)],12)
+    m.turn(DARK,(x,0),[(bottom-5,radius*.26),(bottom-1,radius*.34)],10)
+    for i in range(3):
+        m.line(PATINA,[(x+i-1,0,bottom-4),(x+2*(i-1),0,bottom-10)],(.72,.48),5)
+
+
+def garland(m):
+    w,d,h = m.row['spanCm']
+    n = 7+m.shape
+    length = (43,45,49,51)[m.shape]
+    drop = h-length-18
+    def cable(u):
+        # Centreline samples and pendant hangers share the same catenary.
+        sag = drop*(cosh(1.1)-cosh(2.2*(u-.5)))/(cosh(1.1)-1)
+        return ((w-2)*(u-.5),0,-1-sag)
+    m.line(DARK,[cable(j/(4*n)) for j in range(4*n+1)],1,8)
+    for j in range(n):
+        u = (j+.5)/n
+        x,_,z = cable(u)
+        factor = 1 if j%2==n//2%2 else .96
+        r = (d/2-.48)*factor
+        start = len(m.vertices)
+        m.line(PATINA,[(x,0,z),(x,0,z-8)],.95,6)
+        silk_lamp(m,x,z-7,length,r,4 if n>9 else 8)
+        for index in range(start,len(m.vertices)):
+            m.weights[index] = min(1,max(0,(z-m.vertices[index].z)/(length+17)))
+        m.block((x,0,z-7-length/2),(r*1.9,r*1.9,length))
+
+
 def lantern(m):
     k = m.shape
     street = m.row['category']=='StreetLantern'
     w,d,h = m.row['spanCm']
+    if m.series:
+        length = h-(18 if street else 16)
+        silk_lamp(m,0,h-6,length,min(w,d)/2,8+4*k)
+        m.turn(PATINA,(0,0),[(h-7,3),(h-2,2),(h,4)])
+        if not street:
+            m.turn(DARK,(0,0),[(0,w*.43),(3,w*.4),(11,3)])
+        m.block((0,0,h/2),(w*.95,d*.95,h))
+        return
     bottom = (.09,.15,.07,.19)[k]*h
     top = h*(.83 if street else .94)
     post = .049*min(w,d)
@@ -975,8 +1230,13 @@ def fire(m):
             x = s*r*.87
             m.line(DARK,[(x,0,z+12),(x*1.08,0,z+39),(x*.93,0,z+45),
                          (x*.63,0,z+36)],4.2)
-        m.line(PATINA,[(r*.89*cos(i*pi/18),0,z+20+(h-z-24)*sin(i*pi/18))
-                       for i in range(19)],3.8,10)
+        # Tapered open bronze bail with a pierced crown and chased collars.
+        m.line(PATINA,[(r*.89*cos(i*pi/24),0,z+20+(h-z-35)*sin(i*pi/24))
+                       for i in range(25)],tuple(2.1+1.3*cos(i*pi/24)**2 for i in range(25)),10)
+        m.line(PATINA,[(7*cos(i*pi/12),0,h-8+7*sin(i*pi/12)) for i in range(25)],1.2,8)
+        for side in SIDES:
+            for level in (29,37):
+                m.turn(PATINA,(side*r*.89,0),[(z+level,6),(z+level+3,5)],12)
     elif k==3:
         cage(m, (w,d,h), z, k)
     m.block((0,0,z*.66),(w,d,z*1.32))
@@ -1001,7 +1261,7 @@ def cage(m, size, z, k):
 
 BUILDERS = dict(Stall=stall, Goods=goods, Freight=freight, Fishing=fishing, Amenity=amenity,
                 Sign=sign, Domestic=domestic, Garden=garden, Ritual=ritual, StreetLantern=lantern,
-                InteriorLamp=lantern, HearthEmbers=fire, SignalBeacon=fire)
+                InteriorLamp=lantern, LanternGarland=garland, HearthEmbers=fire, SignalBeacon=fire)
 
 
 def model(row, preview=False):
@@ -1015,8 +1275,6 @@ def export(rows):
         path = MESHES / folder
         if path.resolve() != path or any(p.is_symlink() for p in path.glob('*')):
             raise ValueError('linked output directory or mesh')
-    for name in OLD:
-        (MESHES / 'Props' / f'SM_{name}_01.fbx').unlink(missing_ok=True)
     expected = {sj.ROOT / row['mesh'] for row in rows}
     existing = {p for folder in ('Props','Lighting') for p in (MESHES/folder).rglob('*.fbx')}
     if existing-expected:
@@ -1031,16 +1289,16 @@ def export(rows):
             mesh = part.data
             bpy.data.objects.remove(part, do_unlink=True)
             bpy.data.meshes.remove(mesh)
-    print(f'SJ021: {len(expected)} FBXs (242 trade + 16 lighting), {sum(triangles)} triangles, max {max(triangles)}',flush=True)
+    print(f'SJ022: {len(expected)} FBXs (310 trade + 24 lighting), {sum(triangles)} triangles, max {max(triangles)}',flush=True)
 
 
-SOURCES = dict(TimberWrap='Architecture/T_Arch_TimberWeathered', TradeClamp='Detail/T_SJ_Trade',
+SOURCES = dict(BazaarClothClamp='Connectives/T_SJ_BazaarCloth', TimberWrap='Architecture/T_Arch_TimberWeathered', TradeClamp='Detail/T_SJ_Trade',
                StreetDressingClamp='Props/T_Props_StreetDressing', LetteringClamp='Detail/T_SJ_Lettering',
                LanternFixturesClamp='Lighting/T_Light_LanternFixtures', LanternEmissiveClamp='Lighting/T_Light_LanternFixtures')
 
 
 def preview_stock():
-    root = sj.ROOT/'ArtSource/Concepts_2D/Shuangjin'
+    root = sj.ROOT/'Staging/Textures/Shuangjin'
     for name, source in SOURCES.items():
         mat = bpy.data.materials.new(name)
         mat.use_nodes = True
@@ -1050,6 +1308,10 @@ def preview_stock():
         tex.image = bpy.data.images.load(str(root/(source+'_D.png')),check_existing=True)
         links = tree.links
         links.new(tex.outputs[0],bsdf.inputs['Base Color'])
+        if name=='BazaarClothClamp':
+            uv = tree.nodes.new('ShaderNodeUVMap')
+            uv.uv_map = 'BazaarCloth'
+            links.new(uv.outputs[0],tex.inputs['Vector'])
         if name=='StreetDressingClamp':
             links.new(tex.outputs['Alpha'],bsdf.inputs['Alpha'])
         if name=='LanternEmissiveClamp':
@@ -1070,7 +1332,8 @@ def array_views(obj, index, row, ink):
     # Orthographic contact rig. Transform each subject into camera space to
     # render a whole 1024 sheet at once. First direction is from a 170cm eye.
     h = row['spanCm'][2]
-    eye = 170 - (265-h/2 if row['pivot']=='Suspension' else h/2)
+    mount = 340+h if row['category']=='LanternGarland' else 265
+    eye = 170 - (mount-h/2 if row['pivot']=='Suspension' else h/2)
     directions = [(0,-320,eye),(.71,-1,.55),(-.52,1,-.37),(1,.12,.6),(0,-1,0)]
     for j, direction in enumerate(directions):
         copy = obj.copy()
@@ -1081,7 +1344,8 @@ def array_views(obj, index, row, ink):
                 slot.material = ink
         rot = Vector(direction).to_track_quat('Z','Y').inverted()
         box = np.asarray([rot @ Vector(c) for c in obj.bound_box])
-        s = 46/max(np.ptp(box,axis=0)[:2])
+        width,height = np.ptp(box,axis=0)[:2]
+        s = min(83/width,46/height)
         copy.scale = (s,)*3
         copy.rotation_euler = rot.to_euler()
         copy.location = np.array([(j-2)*90,224-50*index,0])-s*box.mean(axis=0)
@@ -1126,18 +1390,74 @@ def previews(rows, family):
             for obj in list(scene.objects):
                 if obj.type in ('MESH','FONT'):
                     bpy.data.objects.remove(obj, do_unlink=True)
-    print('ARCH-012 Cycles OIDN: eye / three-quarter / back underside / raised side / silhouette')
+    print('ARCH-008 Cycles OIDN: eye / three-quarter / back underside / raised side / silhouette')
+
+
+def market_study(rows, night):
+    """1:1 eye-level inspection of canopy, counter, cart and light spacing.
+
+    Studio arrangement only; does not feed the city placement plan.
+    """
+    stock = {r['id']:r for r in rows}
+    fbx.reset_scene_cm()
+    scene = bpy.context.scene
+    fbx.configure_cycles_oidn(scene,samples=5,prefer_gpu=False)
+    scene.cycles.max_bounces = 3
+    scene.cycles.denoising_use_gpu = False
+    scene.world = bpy.data.worlds.new('Quay')
+    scene.world.use_nodes = True
+    sky = (.025,.044,.089,1) if night else (.42,.49,.61,1)
+    scene.world.node_tree.nodes.get('Background').inputs[0].default_value = sky
+    preview_stock()
+    def place(category,number,pos,yaw=0):
+        prefix = 'Light' if category in ('LanternGarland','StreetLantern') else 'Trade'
+        obj = model(stock[f'SM_{prefix}_{category}_{number:02}'],True)
+        obj.location = pos
+        obj.rotation_euler.z = yaw
+    bpy.ops.mesh.primitive_plane_add(size=3000)
+    bpy.context.object.data.materials.append(bpy.data.materials['TimberWrap'])
+    for v in bpy.context.object.data.uv_layers.active.data:
+        v.uv *= 9
+    place('Stall',9,(-164,8,0),-.46)
+    place('Stall',8,(65,0,0))
+    place('Stall',6,(245,0,0))
+    for i in range(6):
+        place('Goods',(35,37,31,43,41,47)[i],(i*49-14,-108+9*cos(i),0))
+    for i in range(3):
+        place('Goods',49+i,(184+52*i,0,96))
+    place('Freight',36,(-336,-75,0))
+    place('Fishing',17,(-300,64,0))
+    if night:
+        place('LanternGarland',3,(0,0,466))
+        for i in range(3):
+            bpy.ops.object.light_add(type='POINT',location=(240*(i-1),-80,306))
+            bulb = bpy.context.object.data
+            bulb.energy,bulb.color,bulb.shadow_soft_size = 420000,(1,.49,.19),54
+    else:
+        bpy.ops.object.light_add(type='SUN',rotation=(.72,-.55,-.21))
+        bpy.context.object.data.energy = 2.9
+    bpy.ops.object.camera_add(location=(-64,-548,170))
+    camera = scene.camera = bpy.context.object
+    camera.rotation_euler = (Vector((0,0,202 if night else 112))-camera.location).to_track_quat('-Z','Y').to_euler()
+    camera.data.angle,camera.data.clip_end = 1.29,3000
+    PREVIEW.mkdir(parents=True,exist_ok=True)
+    scene.render.filepath = str(PREVIEW/('Market7A.png' if night else 'Market4B.png'))
+    bpy.ops.render.render(write_still=True)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--preview', action='store_true')
+    parser.add_argument('--study', action='store_true')
     parser.add_argument('--family', nargs='+', choices=BUILDERS)
     args = parser.parse_args([a for a in fbx.parse_script_args() if a not in ('-NoProfile','-NonInteractive')])
     rows = [v for v in sj.load_catalog().values() if v['id'].startswith(('SM_Trade_', 'SM_Light_'))]
-    if len(rows)!=258:
-        raise ValueError('incomplete SJ021 stock')
-    if args.preview:
+    if len(rows)!=334:
+        raise ValueError('incomplete SJ022 stock')
+    if args.study:
+        for night in (False, True):
+            market_study(rows,night)
+    elif args.preview:
         previews(rows,args.family)
     else:
         export(rows)

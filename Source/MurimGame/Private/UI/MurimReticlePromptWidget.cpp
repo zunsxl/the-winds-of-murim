@@ -24,8 +24,8 @@ void BuildReticleOverlaySection(UWidgetTree* WidgetTree, UMurimUIStyleHelper* He
                                 TObjectPtr<UImage>& OutReticleImage, TObjectPtr<UTextBlock>& OutFallbackSymbol)
 {
 	USizeBox* ReticleSizer = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("ReticleSizer"));
-	ReticleSizer->SetWidthOverride(36.0f);
-	ReticleSizer->SetHeightOverride(36.0f);
+	ReticleSizer->SetWidthOverride(40.0f);
+	ReticleSizer->SetHeightOverride(40.0f);
 	if (UVerticalBoxSlot* RetSlot = CenterStack->AddChildToVerticalBox(ReticleSizer))
 	{
 		RetSlot->SetHorizontalAlignment(HAlign_Center);
@@ -33,6 +33,23 @@ void BuildReticleOverlaySection(UWidgetTree* WidgetTree, UMurimUIStyleHelper* He
 
 	UOverlay* ReticleOverlay = WidgetTree->ConstructWidget<UOverlay>(UOverlay::StaticClass(), TEXT("ReticleOverlay"));
 	ReticleSizer->AddChild(ReticleOverlay);
+
+	// Subtle translucent sumi-ink halo ring guarantees ART-029 idle reticle readability on both snow and night water.
+	UBorder* ContrastHalo = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("ReticleContrastHalo"));
+	USizeBox* HaloSizer = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("ReticleHaloSizer"));
+	HaloSizer->SetWidthOverride(28.0f);
+	HaloSizer->SetHeightOverride(28.0f);
+	FSlateBrush HaloBrush;
+	HaloBrush.DrawAs = ESlateBrushDrawType::RoundedBox;
+	HaloBrush.TintColor = FSlateColor(FLinearColor(0.04f, 0.035f, 0.03f, 0.42f));
+	HaloBrush.OutlineSettings = FSlateBrushOutlineSettings(14.0f, FLinearColor(0.90f, 0.80f, 0.58f, 0.72f), 1.25f);
+	ContrastHalo->SetBrush(HaloBrush);
+	HaloSizer->AddChild(ContrastHalo);
+	if (UOverlaySlot* HaloSlot = ReticleOverlay->AddChildToOverlay(HaloSizer))
+	{
+		HaloSlot->SetHorizontalAlignment(HAlign_Center);
+		HaloSlot->SetVerticalAlignment(VAlign_Center);
+	}
 
 	OutReticleImage = WidgetTree->ConstructWidget<UImage>(UImage::StaticClass(), TEXT("ReticleImage"));
 	if (UOverlaySlot* ImgSlot = ReticleOverlay->AddChildToOverlay(OutReticleImage))
@@ -52,7 +69,7 @@ void BuildReticleOverlaySection(UWidgetTree* WidgetTree, UMurimUIStyleHelper* He
 } // namespace
 
 UMurimReticlePromptWidget::UMurimReticlePromptWidget(const FObjectInitializer& ObjectInitializer)
-	: Super(ObjectInitializer)
+    : Super(ObjectInitializer)
 {
 	SetVisibility(ESlateVisibility::SelfHitTestInvisible);
 }
@@ -86,7 +103,8 @@ void UMurimReticlePromptWidget::BuildWidgetTree()
 		PromptSlot->SetPadding(FMargin(0.0f, 10.0f, 0.0f, 0.0f));
 	}
 
-	UHorizontalBox* PromptRow = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("PromptRow"));
+	UHorizontalBox* PromptRow =
+	    WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("PromptRow"));
 	PromptFrameBorder->SetContent(PromptRow);
 
 	KeycapBadgeBorder = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("PromptKeycapBadge"));
@@ -104,8 +122,8 @@ void UMurimReticlePromptWidget::BuildWidgetTree()
 		BadgeBoxSlot->SetVerticalAlignment(VAlign_Center);
 	}
 
-	PromptVerbText = Helper->ConstructStyledText(
-	    WidgetTree, TEXT("PromptVerbText"), TEXT("Open Door"), Theme.BodyHudPt, false);
+	PromptVerbText =
+	    Helper->ConstructStyledText(WidgetTree, TEXT("PromptVerbText"), TEXT("Open Door"), Theme.BodyHudPt, false);
 	if (UHorizontalBoxSlot* VerbSlot = PromptRow->AddChildToHorizontalBox(PromptVerbText))
 	{
 		VerbSlot->SetVerticalAlignment(VAlign_Center);
@@ -123,8 +141,8 @@ void UMurimReticlePromptWidget::ApplyThemeStyles()
 	}
 	if (KeycapBadgeBorder)
 	{
-		KeycapBadgeBorder->SetBrush(Helper->MakeNineSliceBrush(
-		    Theme.KeycapBadgePath, Theme.KeycapBadgeMargin, Theme.PressedInk, Theme.BronzeGoldHighlight, 1.5f));
+		KeycapBadgeBorder->SetBrush(Helper->MakeNineSliceBrush(Theme.KeycapBadgePath, Theme.KeycapBadgeMargin,
+		                                                       Theme.PressedInk, Theme.BronzeGoldHighlight, 1.5f));
 	}
 	if (PromptVerbText)
 	{
@@ -192,26 +210,26 @@ void UMurimReticlePromptWidget::RefreshVisualState()
 	const bool bTarget = CurrentTargetInfo.bHasTarget;
 	const FString& TexPath = bTarget ? Theme.ReticleTargetPath : Theme.ReticleIdlePath;
 	const bool bHasTex = Helper->ResolveTexture(TexPath) != nullptr;
-	const FLinearColor IdleTint = FLinearColor(
-	    Theme.BronzeGoldHighlight.R, Theme.BronzeGoldHighlight.G, Theme.BronzeGoldHighlight.B, 0.92f);
+	const FLinearColor IdleTint =
+	    FLinearColor(Theme.BrightIvoryHighlight.R, Theme.BrightIvoryHighlight.G, Theme.BrightIvoryHighlight.B, 1.0f);
 
 	if (ReticleImage)
 	{
-		ReticleImage->SetBrush(Helper->MakeImageBrush(
-		    TexPath, FVector2D(32.0, 32.0), bTarget ? Theme.BronzeGoldHighlight : IdleTint));
+		ReticleImage->SetBrush(
+		    Helper->MakeImageBrush(TexPath, FVector2D(36.0, 36.0), bTarget ? Theme.BronzeGoldHighlight : IdleTint));
 		ReticleImage->SetVisibility(bHasTex ? ESlateVisibility::SelfHitTestInvisible : ESlateVisibility::Collapsed);
 	}
 	if (ReticleFallbackSymbol)
 	{
 		ReticleFallbackSymbol->SetText(FText::FromString(bTarget ? TEXT("[\u25C6]") : TEXT("\u25C7")));
-		ReticleFallbackSymbol->SetColorAndOpacity(
-		    FSlateColor(bTarget ? Theme.BronzeGoldHighlight : IdleTint));
-		ReticleFallbackSymbol->SetVisibility(
-		    bHasTex ? ESlateVisibility::Collapsed : ESlateVisibility::SelfHitTestInvisible);
+		ReticleFallbackSymbol->SetColorAndOpacity(FSlateColor(bTarget ? Theme.BronzeGoldHighlight : IdleTint));
+		ReticleFallbackSymbol->SetVisibility(bHasTex ? ESlateVisibility::Collapsed
+		                                             : ESlateVisibility::SelfHitTestInvisible);
 	}
 	if (PromptFrameBorder)
 	{
-		PromptFrameBorder->SetVisibility(bTarget ? ESlateVisibility::SelfHitTestInvisible : ESlateVisibility::Collapsed);
+		PromptFrameBorder->SetVisibility(bTarget ? ESlateVisibility::SelfHitTestInvisible
+		                                         : ESlateVisibility::Collapsed);
 	}
 	if (PromptVerbText)
 	{

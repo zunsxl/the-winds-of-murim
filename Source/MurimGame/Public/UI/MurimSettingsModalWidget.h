@@ -30,11 +30,17 @@ class MURIMGAME_API UMurimSettingsModalWidget : public UMurimBaseWidget
 public:
 	UMurimSettingsModalWidget(const FObjectInitializer& ObjectInitializer);
 
-	void SetConfigIniOverride(const FString& InIniPath) { ConfigIniOverride = InIniPath; }
+	void SetConfigIniOverride(const FString& InIniPath)
+	{
+		ConfigIniOverride = InIniPath;
+	}
 	void RefreshFromSettings();
 
 	void SelectTab(EMurimSettingsTab Tab);
-	EMurimSettingsTab GetActiveTab() const { return ActiveTab; }
+	EMurimSettingsTab GetActiveTab() const
+	{
+		return ActiveTab;
+	}
 
 	void SetPendingWindowMode(EMurimWindowModeOption Mode);
 	void SetPendingResolution(int32 Width, int32 Height);
@@ -60,25 +66,55 @@ public:
 	bool IsApplyButtonEnabled() const;
 	bool IsResolutionDropdownEnabled() const;
 	bool IsRenderScaleSliderEnabled() const;
-	int32 GetControlsReferenceRowCount() const { return ControlsRowCount; }
+	int32 GetControlsReferenceRowCount() const
+	{
+		return ControlsRowCount;
+	}
 	FString GetSensitivityReadoutText() const;
 	FString GetBaseFlightSpeedReadoutText() const;
 	FString GetInvertLookYStatusText() const;
 	FString GetRenderScaleReadoutText() const;
 	FString GetSharpnessReadoutText() const;
 	FString GetVSyncStatusText() const;
-	USizeBox* GetDividerSizeBox() const { return DividerSizer; }
-	const FMurimInkButtonRefs& GetBackButtonRefs() const { return BackBtn; }
-	const FMurimInkButtonRefs& GetApplyButtonRefs() const { return ApplyBtn; }
-	const FMurimInkButtonRefs& GetTabDisplayButtonRefs() const { return TabDisplayBtn; }
-	const FMurimInkButtonRefs& GetTabGraphicsButtonRefs() const { return TabGraphicsBtn; }
-	const FMurimInkButtonRefs& GetTabCameraButtonRefs() const { return TabCameraBtn; }
-	const FMurimInkButtonRefs& GetTabControlsButtonRefs() const { return TabControlsBtn; }
-	UBorder* GetModalFrameBorder() const { return ModalFrameBorder; }
+	USizeBox* GetDividerSizeBox() const
+	{
+		return DividerSizer;
+	}
+	const FMurimInkButtonRefs& GetBackButtonRefs() const
+	{
+		return BackBtn;
+	}
+	const FMurimInkButtonRefs& GetApplyButtonRefs() const
+	{
+		return ApplyBtn;
+	}
+	const FMurimInkButtonRefs& GetTabDisplayButtonRefs() const
+	{
+		return TabDisplayBtn;
+	}
+	const FMurimInkButtonRefs& GetTabGraphicsButtonRefs() const
+	{
+		return TabGraphicsBtn;
+	}
+	const FMurimInkButtonRefs& GetTabCameraButtonRefs() const
+	{
+		return TabCameraBtn;
+	}
+	const FMurimInkButtonRefs& GetTabControlsButtonRefs() const
+	{
+		return TabControlsBtn;
+	}
+	UBorder* GetModalFrameBorder() const
+	{
+		return ModalFrameBorder;
+	}
 	UWidget* GetWindowModeWidget() const;
 	UWidget* GetVSyncWidget() const;
+	UWidget* GetVSyncStatusWidget() const;
 	UWidget* GetInvertLookYWidget() const;
+	UWidget* GetInvertLookYStatusWidget() const;
 	UWidget* GetBaseFlightSpeedWidget() const;
+	UWidget* GetBaseFlightSpeedValueWidget() const;
 
 #if !UE_BUILD_SHIPPING
 	void SetPlaytestControlPreviewState(EMurimControlType ControlType, EMurimControlState State);
@@ -100,17 +136,10 @@ private:
 	void BindTabAndFooterDelegates();
 	void BindDisplayAndGraphicsDelegates();
 	void BindCameraDelegates();
-	void ApplyCameraSliderSetting(
-		float FMurimCameraUserSettings::*FieldPtr,
-		float NewValue,
-		const FVector2D& Range,
-		USlider* Slider,
-		UTextBlock* ValueText);
-	void ConfigureComboBoxStyle(
-		UComboBoxString* Combo,
-		UMurimUIStyleHelper* Helper,
-		const FComboBoxStyle& ComboStyle,
-		const FTableRowStyle& RowStyle);
+	void ApplyCameraSliderSetting(float FMurimCameraUserSettings::* FieldPtr, float NewValue, const FVector2D& Range,
+	                              USlider* Slider, UTextBlock* ValueText);
+	void ConfigureComboBoxStyle(UComboBoxString* Combo, UMurimUIStyleHelper* Helper, const FComboBoxStyle& ComboStyle,
+	                            const FTableRowStyle& RowStyle);
 	void PopulateResolutionOptions();
 	void PopulateUpscalerOptions();
 	void UpdateDisplayControlStates();

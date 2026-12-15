@@ -337,7 +337,9 @@ run_art_suite() {
   echo ""
   echo "--- [art] Art Staging Lint & Art Quality Gate ---"
   local effective_spec="${SPEC_PATH}"
-  if [[ -z "${effective_spec}" && -f "${REPO_ROOT}/docs/specs/v0.2.1-technical-spec.md" ]]; then
+  if [[ -z "${effective_spec}" && -f "${REPO_ROOT}/docs/specs/v0.2.2-technical-spec.md" ]]; then
+    effective_spec="docs/specs/v0.2.2-technical-spec.md"
+  elif [[ -z "${effective_spec}" && -f "${REPO_ROOT}/docs/specs/v0.2.1-technical-spec.md" ]]; then
     effective_spec="docs/specs/v0.2.1-technical-spec.md"
   elif [[ -z "${effective_spec}" && -f "${REPO_ROOT}/docs/specs/v0.2.0-technical-spec.md" ]]; then
     effective_spec="docs/specs/v0.2.0-technical-spec.md"

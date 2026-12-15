@@ -49,11 +49,11 @@
     },
     {
       "op": "set_camera_pose",
-      "x": -17500.0,
-      "y": -12000.0,
-      "z": 550.0,
-      "yaw": -105.0,
-      "pitch": -8.0
+      "x": -16550.0,
+      "y": -2350.0,
+      "z": 366.0,
+      "yaw": 105.255,
+      "pitch": -1.051
     },
     {
       "op": "force_clock",
@@ -79,11 +79,11 @@
     },
     {
       "op": "set_camera_pose",
-      "x": 7080.0,
-      "y": -11480.0,
-      "z": 920.0,
-      "yaw": 68.0,
-      "pitch": -6.0
+      "x": 7880.0,
+      "y": -470.0,
+      "z": 900.0,
+      "yaw": -98.569,
+      "pitch": 0.388
     },
     {
       "op": "force_clock",
@@ -104,11 +104,11 @@
     },
     {
       "op": "set_camera_pose",
-      "x": -17500.0,
-      "y": -12000.0,
-      "z": 550.0,
-      "yaw": -105.0,
-      "pitch": -8.0
+      "x": -16550.0,
+      "y": -2350.0,
+      "z": 366.0,
+      "yaw": 105.255,
+      "pitch": -1.051
     },
     {
       "op": "force_clock",
@@ -179,11 +179,34 @@
       "tab": "Controls"
     },
     {
+      "op": "assert_ui",
+      "target": "settings_tab",
+      "tab": "Controls"
+    },
+    {
       "op": "ui_scroll_controls_end"
     },
     {
       "op": "wait_frames",
       "frames": 8
+    },
+    {
+      "op": "set_resolution",
+      "width": 3440,
+      "height": 1440
+    },
+    {
+      "op": "wait_frames",
+      "frames": 15
+    },
+    {
+      "op": "set_resolution",
+      "width": 3440,
+      "height": 1440
+    },
+    {
+      "op": "wait_frames",
+      "frames": 15
     },
     {
       "op": "capture_ui_offscreen",
@@ -193,6 +216,11 @@
     },
     {
       "op": "ui_select_settings_tab",
+      "tab": "Camera"
+    },
+    {
+      "op": "assert_ui",
+      "target": "settings_tab",
       "tab": "Camera"
     },
     {
@@ -213,6 +241,11 @@
       "tab": "Display"
     },
     {
+      "op": "assert_ui",
+      "target": "settings_tab",
+      "tab": "Display"
+    },
+    {
       "op": "set_resolution",
       "width": 1280,
       "height": 720
@@ -230,6 +263,11 @@
       "tab": "Graphics"
     },
     {
+      "op": "assert_ui",
+      "target": "settings_tab",
+      "tab": "Graphics"
+    },
+    {
       "op": "wait_frames",
       "frames": 12
     },
@@ -239,6 +277,11 @@
     },
     {
       "op": "ui_select_settings_tab",
+      "tab": "Display"
+    },
+    {
+      "op": "assert_ui",
+      "target": "settings_tab",
       "tab": "Display"
     },
     {
@@ -295,7 +338,7 @@
     },
     {
       "op": "ui_show_cursor_preview",
-      "cursor": "Hide",
+      "cursor": "Default",
       "x": 945.0,
       "y": 140.0
     },
@@ -314,7 +357,7 @@
     },
     {
       "op": "ui_show_cursor_preview",
-      "cursor": "Hide",
+      "cursor": "Default",
       "x": 945.0,
       "y": 140.0
     },
@@ -333,7 +376,7 @@
     },
     {
       "op": "ui_show_cursor_preview",
-      "cursor": "Hide",
+      "cursor": "Default",
       "x": 945.0,
       "y": 140.0
     },

@@ -3,6 +3,7 @@
 #include "Components/SphereComponent.h"
 #include "Core/MurimCollisionChannels.h"
 #include "Core/MurimConfigFileLoader.h"
+#include "Core/MurimConstants.h"
 #include "Engine/HitResult.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
@@ -52,8 +53,8 @@ int32 SelectNextDijkstraNode(const TArray<FAirGraphNode>& Nodes, const TArray<do
 			continue;
 		}
 		const bool bShorter = (Best == INDEX_NONE) || (Dist[i] + 1e-3 < Dist[Best]);
-		const bool bTieWin = (Best != INDEX_NONE) && (FMath::Abs(Dist[i] - Dist[Best]) <= 1e-3)
-			&& (Nodes[i].TieId < Nodes[Best].TieId);
+		const bool bTieWin =
+		    (Best != INDEX_NONE) && (FMath::Abs(Dist[i] - Dist[Best]) <= 1e-3) && (Nodes[i].TieId < Nodes[Best].TieId);
 		if (bShorter || bTieWin)
 		{
 			Best = i;
@@ -62,8 +63,8 @@ int32 SelectNextDijkstraNode(const TArray<FAirGraphNode>& Nodes, const TArray<do
 	return Best;
 }
 
-bool ReconstructAirPath(const TArray<FAirGraphNode>& Nodes, const TArray<int32>& Parent,
-                        int32 StartIdx, int32 GoalIdx, TArray<FVector>& OutChain)
+bool ReconstructAirPath(const TArray<FAirGraphNode>& Nodes, const TArray<int32>& Parent, int32 StartIdx, int32 GoalIdx,
+                        TArray<FVector>& OutChain)
 {
 	if (Parent[GoalIdx] == INDEX_NONE && GoalIdx != StartIdx)
 	{
@@ -109,9 +110,9 @@ bool RunShortestPathDijkstra(const TArray<FAirGraphNode>& Nodes, int32 StartIdx,
 				continue;
 			}
 			const double CandDist = Dist[Best] + FVector::Dist(Nodes[Best].PosCm, Nodes[Next].PosCm);
-			const bool bBetter = (CandDist + 1e-3 < Dist[Next])
-				|| (FMath::Abs(CandDist - Dist[Next]) <= 1e-3 && Parent[Next] != INDEX_NONE
-				    && Nodes[Best].TieId < Nodes[Parent[Next]].TieId);
+			const bool bBetter = (CandDist + 1e-3 < Dist[Next]) ||
+			                     (FMath::Abs(CandDist - Dist[Next]) <= 1e-3 && Parent[Next] != INDEX_NONE &&
+			                      Nodes[Best].TieId < Nodes[Parent[Next]].TieId);
 			if (bBetter)
 			{
 				Dist[Next] = CandDist;
@@ -123,8 +124,7 @@ bool RunShortestPathDijkstra(const TArray<FAirGraphNode>& Nodes, int32 StartIdx,
 	return ReconstructAirPath(Nodes, Parent, StartIdx, GoalIdx, OutChain);
 }
 
-void ConnectLogicalAirJunctions(TArray<FAirGraphNode>& Nodes,
-                                const TMap<FString, TArray<int32>>& LogicalNodeBuckets,
+void ConnectLogicalAirJunctions(TArray<FAirGraphNode>& Nodes, const TMap<FString, TArray<int32>>& LogicalNodeBuckets,
                                 TFunctionRef<bool(const FVector&, const FVector&)> IsClearFn)
 {
 	for (const TPair<FString, TArray<int32>>& Pair : LogicalNodeBuckets)
@@ -149,8 +149,8 @@ void ConnectLogicalAirJunctions(TArray<FAirGraphNode>& Nodes,
 			{
 				continue;
 			}
-			if (FVector::DistSquared(Nodes[HubIdx].PosCm, Nodes[Idx].PosCm) <= 1.0
-				|| IsClearFn(Nodes[HubIdx].PosCm, Nodes[Idx].PosCm))
+			if (FVector::DistSquared(Nodes[HubIdx].PosCm, Nodes[Idx].PosCm) <= 1.0 ||
+			    IsClearFn(Nodes[HubIdx].PosCm, Nodes[Idx].PosCm))
 			{
 				AddUndirectedEdge(Nodes, HubIdx, Idx);
 			}
@@ -158,8 +158,7 @@ void ConnectLogicalAirJunctions(TArray<FAirGraphNode>& Nodes,
 	}
 }
 
-void ConnectEndpointToNearestNodes(TArray<FAirGraphNode>& Nodes, int32 EndpointIdx,
-                                   const FVector& EndpointPosCm,
+void ConnectEndpointToNearestNodes(TArray<FAirGraphNode>& Nodes, int32 EndpointIdx, const FVector& EndpointPosCm,
                                    TFunctionRef<bool(const FVector&, const FVector&)> IsClearFn)
 {
 	TArray<int32> Candidates;
@@ -168,16 +167,17 @@ void ConnectEndpointToNearestNodes(TArray<FAirGraphNode>& Nodes, int32 EndpointI
 	{
 		Candidates.Add(i);
 	}
-	Candidates.Sort([&](int32 A, int32 B)
-	{
-		const double DA = FVector::DistSquared(EndpointPosCm, Nodes[A].PosCm);
-		const double DB = FVector::DistSquared(EndpointPosCm, Nodes[B].PosCm);
-		if (FMath::Abs(DA - DB) > 1.0)
-		{
-			return DA < DB;
-		}
-		return Nodes[A].TieId < Nodes[B].TieId;
-	});
+	Candidates.Sort(
+	    [&](int32 A, int32 B)
+	    {
+		    const double DA = FVector::DistSquared(EndpointPosCm, Nodes[A].PosCm);
+		    const double DB = FVector::DistSquared(EndpointPosCm, Nodes[B].PosCm);
+		    if (FMath::Abs(DA - DB) > 1.0)
+		    {
+			    return DA < DB;
+		    }
+		    return Nodes[A].TieId < Nodes[B].TieId;
+	    });
 
 	int32 Connections = 0;
 	for (int32 Idx : Candidates)
@@ -282,8 +282,7 @@ void AMurimGhostCamera::ApplyTitleDriftPose()
 	TitleDriftPose.YawDeg = DriftYaw;
 	TitleDriftPose.PitchDeg = DriftPitch;
 	TitleDriftPose.bInHomeTransition = false;
-	SetActorLocationAndRotation(FVector(DriftPos.X, DriftPos.Y, DriftPos.Z),
-	                            FRotator(DriftPitch, DriftYaw, 0.0));
+	SetActorLocationAndRotation(FVector(DriftPos.X, DriftPos.Y, DriftPos.Z), FRotator(DriftPitch, DriftYaw, 0.0));
 }
 
 void AMurimGhostCamera::SetTitleDriftMode(bool bEnable, double InitialElapsedSec)
@@ -357,10 +356,9 @@ void AMurimGhostCamera::RequestHomeTransition()
 FVector AMurimGhostCamera::ClampPointToBounds(const FVector& PointCm) const
 {
 	const FMurimShuangjinBoundsConfig& B = CameraModel.GetBoundsConfig();
-	return FVector(
-	    FMath::Clamp(static_cast<double>(PointCm.X), B.PlayableMinXCm, B.PlayableMaxXCm),
-	    FMath::Clamp(static_cast<double>(PointCm.Y), B.PlayableMinYCm, B.PlayableMaxYCm),
-	    FMath::Clamp(static_cast<double>(PointCm.Z), B.MinWaterClearanceCm, B.SkyCeilingZCm));
+	return FVector(FMath::Clamp(static_cast<double>(PointCm.X), B.PlayableMinXCm, B.PlayableMaxXCm),
+	               FMath::Clamp(static_cast<double>(PointCm.Y), B.PlayableMinYCm, B.PlayableMaxYCm),
+	               FMath::Clamp(static_cast<double>(PointCm.Z), B.MinWaterClearanceCm, B.SkyCeilingZCm));
 }
 
 bool AMurimGhostCamera::IsPointValidAndUnblocked(const FVector& PointCm) const
@@ -370,9 +368,9 @@ bool AMurimGhostCamera::IsPointValidAndUnblocked(const FVector& PointCm) const
 		return false;
 	}
 	const FMurimShuangjinBoundsConfig& B = CameraModel.GetBoundsConfig();
-	if (PointCm.X < B.PlayableMinXCm - 0.1 || PointCm.X > B.PlayableMaxXCm + 0.1
-		|| PointCm.Y < B.PlayableMinYCm - 0.1 || PointCm.Y > B.PlayableMaxYCm + 0.1
-		|| PointCm.Z < B.MinWaterClearanceCm - 0.1 || PointCm.Z > B.SkyCeilingZCm + 0.1)
+	if (PointCm.X < B.PlayableMinXCm - 0.1 || PointCm.X > B.PlayableMaxXCm + 0.1 ||
+	    PointCm.Y < B.PlayableMinYCm - 0.1 || PointCm.Y > B.PlayableMaxYCm + 0.1 ||
+	    PointCm.Z < B.MinWaterClearanceCm - 0.1 || PointCm.Z > B.SkyCeilingZCm + 0.1)
 	{
 		return false;
 	}
@@ -381,7 +379,8 @@ bool AMurimGhostCamera::IsPointValidAndUnblocked(const FVector& PointCm) const
 	{
 		return true;
 	}
-	const float RadiusCm = FMath::Max(1.0f, static_cast<float>(CameraModel.GetCameraConfig().CollisionSphereRadiusCm) - 0.5f);
+	const float RadiusCm =
+	    FMath::Max(1.0f, static_cast<float>(CameraModel.GetCameraConfig().CollisionSphereRadiusCm) - 0.5f);
 	const FCollisionShape Sphere = FCollisionShape::MakeSphere(RadiusCm);
 	FCollisionQueryParams Params(SCENE_QUERY_STAT(MurimGhostCameraOverlapCheck), false);
 	Params.AddIgnoredActor(this);
@@ -596,9 +595,8 @@ void AMurimGhostCamera::StepHomeRoute(float DeltaSeconds, const FMurimGhostCamer
 
 	const double YawDelta = MurimCoreMath::ShortestAngleDeltaDeg(HomeStartYawDeg, CamCfg.HomeYawDeg);
 	const double NewYaw = MurimCoreMath::WrapAngle360(HomeStartYawDeg + YawDelta * Alpha);
-	const double NewPitch = FMath::Clamp(
-	    MurimCoreMath::Lerp(HomeStartPitchDeg, CamCfg.HomePitchDeg, Alpha),
-	    CamCfg.MinPitchDeg, CamCfg.MaxPitchDeg);
+	const double NewPitch = FMath::Clamp(MurimCoreMath::Lerp(HomeStartPitchDeg, CamCfg.HomePitchDeg, Alpha),
+	                                     CamCfg.MinPitchDeg, CamCfg.MaxPitchDeg);
 
 	const bool bStillActive = RawT < 1.0;
 	bHomeRouteActive = bStillActive;
@@ -608,12 +606,11 @@ void AMurimGhostCamera::StepHomeRoute(float DeltaSeconds, const FMurimGhostCamer
 	}
 
 	LastSafePosCm = ResolvedPos;
-	CameraModel.CommitResolvedPose(FMurimVec3{ResolvedPos.X, ResolvedPos.Y, ResolvedPos.Z},
-	                               NewYaw, NewPitch, bStillActive);
+	CameraModel.CommitResolvedPose(FMurimVec3{ResolvedPos.X, ResolvedPos.Y, ResolvedPos.Z}, NewYaw, NewPitch,
+	                               bStillActive);
 	const FMurimGhostCameraPose& FinalPose = CameraModel.GetPose();
-	SetActorLocationAndRotation(
-	    FVector(FinalPose.PositionCm.X, FinalPose.PositionCm.Y, FinalPose.PositionCm.Z),
-	    FRotator(FinalPose.PitchDeg, FinalPose.YawDeg, 0.0));
+	SetActorLocationAndRotation(FVector(FinalPose.PositionCm.X, FinalPose.PositionCm.Y, FinalPose.PositionCm.Z),
+	                            FRotator(FinalPose.PitchDeg, FinalPose.YawDeg, 0.0));
 	RefreshDoorInteractTarget();
 }
 
@@ -652,9 +649,8 @@ void AMurimGhostCamera::StepCamera(float DeltaSeconds, const FMurimGhostCameraIn
 
 	CameraModel.CommitResolvedPosition(FMurimVec3{ResolvedPosCm.X, ResolvedPosCm.Y, ResolvedPosCm.Z});
 	const FMurimGhostCameraPose& FinalPose = CameraModel.GetPose();
-	SetActorLocationAndRotation(
-	    FVector(FinalPose.PositionCm.X, FinalPose.PositionCm.Y, FinalPose.PositionCm.Z),
-	    FRotator(FinalPose.PitchDeg, FinalPose.YawDeg, 0.0));
+	SetActorLocationAndRotation(FVector(FinalPose.PositionCm.X, FinalPose.PositionCm.Y, FinalPose.PositionCm.Z),
+	                            FRotator(FinalPose.PitchDeg, FinalPose.YawDeg, 0.0));
 
 	if (Input.bPaused)
 	{
@@ -669,7 +665,8 @@ void AMurimGhostCamera::StepCamera(float DeltaSeconds, const FMurimGhostCameraIn
 
 void AMurimGhostCamera::StepTitleDrift(float DeltaSeconds)
 {
-	const double ClampedDt = FMath::Clamp(static_cast<double>(DeltaSeconds), 0.0, CameraModel.GetCameraConfig().MaxFrameDtSec);
+	const double ClampedDt =
+	    FMath::Clamp(static_cast<double>(DeltaSeconds), 0.0, CameraModel.GetCameraConfig().MaxFrameDtSec);
 	TitleElapsedSec += ClampedDt;
 	ApplyTitleDriftPose();
 }
@@ -740,8 +737,8 @@ void AMurimGhostCamera::ResolveSweepAndSlide(const FVector& StartPosCm, const FV
 	FVector CurPos = StartPosCm;
 	for (int32 c = 1; c <= Chunks; ++c)
 	{
-		const FVector StepGoal = FMath::Lerp(StartPosCm, ClampedDesired,
-		                                     static_cast<double>(c) / static_cast<double>(Chunks));
+		const FVector StepGoal =
+		    FMath::Lerp(StartPosCm, ClampedDesired, static_cast<double>(c) / static_cast<double>(Chunks));
 		FVector ChunkResolved = CurPos;
 		ResolveSweepChunk(CurPos, StepGoal, ChunkResolved);
 		ChunkResolved = ClampPointToBounds(ChunkResolved);
@@ -784,9 +781,16 @@ void AMurimGhostCamera::RefreshDoorInteractTarget()
 	}
 
 	AMurimDoorActor* HitDoor = Cast<AMurimDoorActor>(DoorHit.GetActor());
-	if (!HitDoor)
+	if (!HitDoor || HitDoor->ActorHasTag(MurimSceneTags::OpenStorefront))
 	{
 		return;
+	}
+	if (const UMurimDoorRegistrySubsystem* Registry = World->GetSubsystem<UMurimDoorRegistrySubsystem>())
+	{
+		if (Registry->IsOpenStorefrontAperture(HitDoor))
+		{
+			return;
+		}
 	}
 
 	FCollisionQueryParams VisParams(SCENE_QUERY_STAT(MurimDoorOcclusionTrace), false);
@@ -906,12 +910,11 @@ bool AMurimGhostCamera::StepPlaytestRouteTowards(const FVector& TargetPosCm, dou
 	const double TargetYawDeg = static_cast<double>(LookRot.Yaw);
 	const double TargetPitchDeg = FMath::Clamp(static_cast<double>(LookRot.Pitch), -85.0, 85.0);
 
-	CameraModel.CommitResolvedPose(FMurimVec3{ResolvedPosCm.X, ResolvedPosCm.Y, ResolvedPosCm.Z},
-	                               TargetYawDeg, TargetPitchDeg, false);
+	CameraModel.CommitResolvedPose(FMurimVec3{ResolvedPosCm.X, ResolvedPosCm.Y, ResolvedPosCm.Z}, TargetYawDeg,
+	                               TargetPitchDeg, false);
 	const FMurimGhostCameraPose& FinalPose = CameraModel.GetPose();
-	SetActorLocationAndRotation(
-	    FVector(FinalPose.PositionCm.X, FinalPose.PositionCm.Y, FinalPose.PositionCm.Z),
-	    FRotator(FinalPose.PitchDeg, FinalPose.YawDeg, 0.0));
+	SetActorLocationAndRotation(FVector(FinalPose.PositionCm.X, FinalPose.PositionCm.Y, FinalPose.PositionCm.Z),
+	                            FRotator(FinalPose.PitchDeg, FinalPose.YawDeg, 0.0));
 	RefreshDoorInteractTarget();
 	return FVector::DistSquared(StartPosCm, ResolvedPosCm) > 1e-4;
 }

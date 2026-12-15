@@ -73,6 +73,8 @@ struct FMurimPlaytestStep
 	FString RouteId;
 	FString SubjectId;
 	FString ClipStem;
+	FString ParityBoard;
+	FString ParityBoardFile;
 	int32 RecordFps = 60;
 	int32 MaxFrames = 1800;
 	double StepSpeedCmPerSec = 600.0;
@@ -99,7 +101,14 @@ public:
 	virtual void Tick(float DeltaTime) override;
 	virtual TStatId GetStatId() const override;
 	virtual bool IsTickable() const override;
-	virtual bool IsTickableInEditor() const override { return false; }
+	virtual bool IsTickableWhenPaused() const override
+	{
+		return true;
+	}
+	virtual bool IsTickableInEditor() const override
+	{
+		return false;
+	}
 
 	static bool AreDevHooksEnabledInBuild();
 
@@ -138,13 +147,34 @@ public:
 		double TotalReportedAssetResidencyMiB = 0.0;
 	};
 
-	bool HasForcedSeed() const { return bHasForcedSeed; }
-	uint64 GetForcedSeed() const { return ForcedSeed; }
-	bool IsScriptRunning() const { return bScriptRunning; }
-	bool DidScriptPass() const { return bScriptPassed; }
-	int32 GetStepCount() const { return Steps.Num(); }
-	int32 GetRemainingBatchCount() const { return FMath::Max(0, BatchScriptQueue.Num() - BatchScriptIndex); }
-	bool DidAllBatchScriptsPass() const { return bAllBatchScriptsPassed; }
+	bool HasForcedSeed() const
+	{
+		return bHasForcedSeed;
+	}
+	uint64 GetForcedSeed() const
+	{
+		return ForcedSeed;
+	}
+	bool IsScriptRunning() const
+	{
+		return bScriptRunning;
+	}
+	bool DidScriptPass() const
+	{
+		return bScriptPassed;
+	}
+	int32 GetStepCount() const
+	{
+		return Steps.Num();
+	}
+	int32 GetRemainingBatchCount() const
+	{
+		return FMath::Max(0, BatchScriptQueue.Num() - BatchScriptIndex);
+	}
+	bool DidAllBatchScriptsPass() const
+	{
+		return bAllBatchScriptsPassed;
+	}
 
 	FString BuildSanitizedTelemetryJson(const FString& CheckId) const;
 	bool WriteSanitizedJsonArtifact(const FString& Filename, const FString& JsonContent) const;
@@ -185,24 +215,30 @@ private:
 	bool DispatchInputStep(const FMurimPlaytestStep& Step, AMurimPlayerController* PC);
 	bool DispatchGlobalSettingsInputStep(const FMurimPlaytestStep& Step);
 	bool DispatchControllerInputStep(const FMurimPlaytestStep& Step, AMurimPlayerController* PC);
-	bool DispatchAssertStep(const FMurimPlaytestStep& Step, AMurimGameMode* GM, AMurimGhostCamera* GhostCamera, UMurimTimeWeatherSubsystem* TW);
+	bool DispatchAssertStep(const FMurimPlaytestStep& Step, AMurimGameMode* GM, AMurimGhostCamera* GhostCamera,
+	                        UMurimTimeWeatherSubsystem* TW);
 	bool DispatchVfxAssertStep(const FMurimPlaytestStep& Step, const UMurimTimeWeatherSubsystem* TW);
-	bool DispatchEvidenceStep(const FMurimPlaytestStep& Step, AMurimGhostCamera* GhostCamera, UMurimTimeWeatherSubsystem* TW);
+	bool DispatchEvidenceStep(const FMurimPlaytestStep& Step, AMurimGhostCamera* GhostCamera,
+	                          UMurimTimeWeatherSubsystem* TW);
 	bool DispatchArtifactStep(const FMurimPlaytestStep& Step);
-	bool AdvanceContinuousRecordingAndRoute(float DeltaTime, AMurimGhostCamera* GhostCamera, UMurimTimeWeatherSubsystem* TW);
+	bool AdvanceContinuousRecordingAndRoute(float DeltaTime, AMurimGhostCamera* GhostCamera,
+	                                        UMurimTimeWeatherSubsystem* TW);
+	bool CaptureContinuousRecordingFrame(const UMurimTimeWeatherSubsystem* TW);
 	void FlushActiveRouteTraceArtifact(bool bCompleted) const;
 	bool HandleFollowRouteStep(const FMurimPlaytestStep& Step);
-	bool HandleProbeSubjectStep(const FMurimPlaytestStep& Step, const AMurimGhostCamera* GhostCamera, const UMurimTimeWeatherSubsystem* TW);
+	bool HandleProbeSubjectStep(const FMurimPlaytestStep& Step, const AMurimGhostCamera* GhostCamera,
+	                            const UMurimTimeWeatherSubsystem* TW);
 	bool HandleRecordBeginStep(const FMurimPlaytestStep& Step);
 	bool HandleRecordEndStep(const FMurimPlaytestStep& Step, const UMurimTimeWeatherSubsystem* TW);
 	bool HandleSampleContactStep(const FMurimPlaytestStep& Step, const UMurimTimeWeatherSubsystem* TW);
 	bool HandleAuditCoverageStep(const FMurimPlaytestStep& Step, const UMurimTimeWeatherSubsystem* TW);
+	FString AppendArtifactContextMetadata(FJsonObject& Root, const UMurimTimeWeatherSubsystem* TW) const;
 	void TryCaptureCompanionPassTimeState(const FString& OutPath);
 	bool TriggerCaptureToPath(const FString& OutPath, const FString& FailureTag);
 	bool HandleCaptureMotionPair(const FMurimPlaytestStep& Step, const FString& OutDir, const FString& SafeName);
 	void HandleSampleTelemetry(const FMurimPlaytestStep& Step);
 	bool UpdateScreenshotWait();
-	bool RequestPlaytestScreenshot(const FString& OutPath);
+	bool RequestPlaytestScreenshot(const FString& OutPath, bool bWaitAfterCapture = true, bool bWriteSidecar = true);
 	void HandleScreenshotCaptured(int32 InWidth, int32 InHeight, const TArray<FColor>& InBitmap);
 	void UnbindScreenshotDelegate();
 	void ResetCaptureState();
@@ -296,7 +332,8 @@ private:
 		double ResidencyOverlapExcludedMiB = 0.0;
 	};
 	FMurimResidencySnapshot QueryEngineResidencySnapshot(double PeakNonStreamingMiB, double PeakRtMiB) const;
-	FMurimPerfSummary BuildPerfSummaryFromAccum(const FMurimPerfAccum& InAccum, int32 OverrideRtFrames = -1, double OverrideRtSec = -1.0) const;
+	FMurimPerfSummary BuildPerfSummaryFromAccum(const FMurimPerfAccum& InAccum, int32 OverrideRtFrames = -1,
+	                                            double OverrideRtSec = -1.0) const;
 	FMurimPerfSummary BuildPerfSummary() const;
 	void BeginPerfWindow(const FString& WindowName);
 	void EndPerfWindow();
@@ -306,11 +343,10 @@ private:
 	UTextureRenderTarget2D* EnsureCachedOffscreenUiRT(int32 TargetW, int32 TargetH);
 	USceneCaptureComponent2D* EnsureCachedOffscreenCaptureComponent(UWorld* World, UTextureRenderTarget2D* SceneRT);
 	void DestroyCachedOffscreenCaptureActor();
-	bool RenderSceneViewOffscreen(
-	    UWorld* World, UTextureRenderTarget2D* SceneRT, const FMinimalViewInfo& CamView, int32 TargetW, int32 TargetH,
-	    TArray<FColor>& OutBitmap);
-	bool CaptureSceneAndUiOffscreenToPng(
-	    const FString& OutPath, int32 TargetW, int32 TargetH, bool bWriteSidecar = true);
+	bool RenderSceneViewOffscreen(UWorld* World, UTextureRenderTarget2D* SceneRT, const FMinimalViewInfo& CamView,
+	                              int32 TargetW, int32 TargetH, TArray<FColor>& OutBitmap);
+	bool CaptureSceneAndUiOffscreenToPng(const FString& OutPath, int32 TargetW, int32 TargetH,
+	                                     bool bWriteSidecar = true);
 	bool CaptureUiWidgetOffscreenToPng(const FString& OutPath, int32 TargetW, int32 TargetH);
 	bool WriteCaptureMetaSidecar(const FString& PngPath, int32 ExpectedW, int32 ExpectedH, bool bOffscreenUiOnly) const;
 
@@ -325,6 +361,7 @@ private:
 
 	bool bWaitingForScreenshot = false;
 	bool bScreenshotCallbackCompleted = false;
+	bool bPendingScreenshotWriteSidecar = true;
 	bool bMotionPairPendingWait = false;
 	bool bMotionPairPendingSecondCapture = false;
 	double PendingMotionPairDurationSec = 1.2;

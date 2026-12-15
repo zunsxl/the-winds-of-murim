@@ -1,0 +1,302 @@
+"""Deterministic unit tests for v0.2.2 SJ022 art contract, SP-5/RC-5 config bounds, and v3 layout invariants (T-TOOL-04, T-TOOL-08)."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import struct
+import sys
+import tempfile
+import unittest
+import zlib
+from pathlib import Path
+from typing import Any, Dict
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+GATES_ROOT = REPO_ROOT / "quality-gates"
+CITY_ROOT = REPO_ROOT / "tools" / "city"
+
+for p in (str(GATES_ROOT), str(CITY_ROOT)):
+    if p not in sys.path:
+        sys.path.insert(0, p)
+
+import build_layout  # type: ignore  # noqa: E402
+import shuangjin_v3_geom as geom  # type: ignore  # noqa: E402
+import shuangjin_v3_specs as sp  # type: ignore  # noqa: E402
+from gates.art_quality_gate import (  # noqa: E402
+    ArtDeliverable,
+    TextureRule,
+    _check_ue_import,
+    inspect_png,
+    parse_art_contract,
+    run_art_quality_gate,
+)
+from gates.common import GateReport  # noqa: E402
+from gates.correctness_maintainability_gate import run_correctness_maintainability_gate  # noqa: E402
+from gates.security_privacy_gate import run_security_privacy_gate  # noqa: E402
+
+
+def _make_grayscale8_png(width: int, height: int) -> bytes:
+    """Build a valid 8-bit grayscale linear PNG for deterministic AQ tests."""
+    def chunk(ctype: bytes, payload: bytes) -> bytes:
+        crc = zlib.crc32(ctype + payload) & 0xFFFFFFFF
+        return struct.pack(">I", len(payload)) + ctype + payload + struct.pack(">I", crc)
+
+    ihdr = struct.pack(">IIBBBBB", width, height, 8, 0, 0, 0, 0)
+    raw = (b"\x00" + (b"\x80" * width)) * height
+    return b"".join([
+        b"\x89PNG\r\n\x1a\n",
+        chunk(b"IHDR", ihdr),
+        chunk(b"IDAT", zlib.compress(raw, level=1)),
+        chunk(b"IEND", b""),
+    ])
+
+
+class TestSj022Gates(unittest.TestCase):
+    """T-TOOL-04 & T-TOOL-08: v0.2.2 SJ022 contract, SP-5/RC-5 config bounds, and v3 layout invariants."""
+
+    def test_t_tool_04_sj022_contract_expansion_and_backward_compat(self) -> None:
+        """T-TOOL-04: Verify 1,040-rule SJ022 expansion while preserving v0.2.0 (272) and SJ021 (877)."""
+        v020 = parse_art_contract((REPO_ROOT / "docs" / "specs" / "v0.2.0-technical-spec.md").read_text(encoding="utf-8"))
+        self.assertEqual(len(v020.deliverables), 272)
+
+        v021 = parse_art_contract((REPO_ROOT / "docs" / "specs" / "v0.2.1-technical-spec.md").read_text(encoding="utf-8"))
+        self.assertEqual(len(v021.deliverables), 877)
+
+        v022 = parse_art_contract((REPO_ROOT / "docs" / "specs" / "v0.2.2-technical-spec.md").read_text(encoding="utf-8"))
+        self.assertEqual(len(v022.deliverables), 1040)
+        self.assertEqual(len({d.rel_path for d in v022.deliverables}), 1040)
+        self.assertTrue(all(d.source_rule_text for d in v022.deliverables))
+
+        by_path = {d.rel_path: d for d in v022.deliverables}
+        shuangjin_fbxs = [
+            d for d in v022.deliverables
+            if d.kind == "model" and d.rel_path.startswith("Staging/Meshes/Shuangjin/")
+        ]
+        self.assertEqual(len(shuangjin_fbxs), 801)  # 799 city + 2 retained Terrain/Vista
+
+        conn_models = [d for d in v022.deliverables if d.art_id == "ART-033" and d.kind == "model"]
+        self.assertEqual(len(conn_models), 60)
+        self.assertTrue(all(d.ue_package_dir == "/Game/Environment/Shuangjin/Connectives" for d in conn_models))
+
+        conn_texs = [d for d in v022.deliverables if d.art_id == "ART-033" and d.kind == "texture"]
+        self.assertEqual(len(conn_texs), 12)
+        for texture in conn_texs:
+            settings = texture.texture_rule.import_settings
+            self.assertEqual(settings["address_x"], "Wrap", texture.filename)
+            expected_y = "Wrap" if "CurvedFlagstone" in texture.filename else "Clamp"
+            self.assertEqual(settings["address_y"], expected_y, texture.filename)
+
+        kit_models = [d for d in v022.deliverables if d.art_id == "ART-022" and d.kind == "model"]
+        self.assertEqual(len(kit_models), 60)
+        self.assertTrue(all(d.ue_package_dir == "/Game/Environment/Shuangjin/Architecture" for d in kit_models))
+
+        door_models = [d for d in v022.deliverables if d.art_id == "ART-024" and d.kind == "model"]
+        self.assertEqual(len(door_models), 6)
+        self.assertEqual(by_path["Staging/Meshes/Shuangjin/Doors/SM_Storefront_ArcadeBay_01.fbx"].model_rule.max_span_xyz_m, (4.20, 0.90, 3.60))
+        self.assertEqual(by_path["Staging/Meshes/Shuangjin/Doors/SM_Door_SingleHinged_01.fbx"].model_rule.max_span_xyz_m, (1.75, 0.18, 3.10))
+
+        paving_mask = by_path["Staging/Terrain/T_Shuangjin_Mask_PavingExclude.png"]
+        self.assertEqual(paving_mask.ue_package_dir, "/Game/Environment/Shuangjin/Ground")
+        self.assertEqual(paving_mask.texture_rule.width, 1009)
+        self.assertEqual(paving_mask.texture_rule.height, 1009)
+        self.assertEqual(paving_mask.texture_rule.channels, "Grayscale")
+        self.assertEqual(paving_mask.texture_rule.import_settings.get("mip_gen"), "NoMipmaps")
+        self.assertIs(paving_mask.texture_rule.import_settings.get("mipmaps"), False)
+        self.assertEqual(paving_mask.texture_rule.import_settings.get("filter"), "Nearest")
+
+        contact_map = by_path["Staging/Terrain/T_Shuangjin_ContactMap.png"]
+        self.assertEqual(contact_map.texture_rule.import_settings.get("mip_gen"), "NoMipmaps")
+        self.assertIs(contact_map.texture_rule.import_settings.get("mipmaps"), False)
+
+        with self.assertRaises(ValueError):
+            parse_art_contract("**Closed inventory `UNKNOWN_RECIPE`**")
+
+    def test_t_tool_04_sp5_rc5_oversized_ordinary_config_rejection(self) -> None:
+        """T-TOOL-04: Verify SP-5 and RC-5 reject ordinary Content/Data/*.json exceeding 64 KiB."""
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_root = Path(tmp)
+            data_dir = tmp_root / "Content" / "Data"
+            data_dir.mkdir(parents=True, exist_ok=True)
+            big_payload = json.dumps({"schemaVersion": 1, "padding": "x" * 66000})
+            big_cfg = data_dir / "ClockConfig.json"
+            big_cfg.write_text(big_payload, encoding="utf-8")
+            self.assertGreater(big_cfg.stat().st_size, 65536)
+
+            rc_rep = run_correctness_maintainability_gate(tmp_root, paths=["Content/Data/ClockConfig.json"])
+            rc5 = [c for c in rc_rep.checks if c.check_id == "RC-5"]
+            self.assertEqual(len(rc5), 1)
+            self.assertEqual(rc5[0].status, "FAIL")
+
+            sp_rep = run_security_privacy_gate(tmp_root, paths=["Content/Data/ClockConfig.json"])
+            sp5 = [c for c in sp_rep.checks if c.check_id == "SP-5"]
+            self.assertEqual(len(sp5), 1)
+            self.assertEqual(sp5[0].status, "FAIL")
+
+    def test_t_tool_08_v3_layout_invariants_and_determinism(self) -> None:
+        """T-TOOL-08: Verify deterministic v3 compilation, Content/Data parity, and mutation detection."""
+        files_a = build_layout.generate_layout_files(REPO_ROOT)
+        files_b = build_layout.generate_layout_files(REPO_ROOT)
+        self.assertEqual(files_a, files_b)
+
+        errs = build_layout.validate_layout_files(files_a, REPO_ROOT)
+        self.assertEqual(errs, [])
+
+        data_dir = REPO_ROOT / "Content" / "Data"
+        for fname, raw in files_a.items():
+            self.assertLessEqual(len(raw), 65536, fname)
+            disk_file = data_dir / fname
+            self.assertTrue(disk_file.is_file(), f"Missing checked-in file: {fname}")
+            self.assertEqual(disk_file.read_bytes(), raw, f"Out-of-sync file: {fname}")
+
+        b_root = json.loads(files_a["ShuangjinBuildings.json"].decode("utf-8"))
+        d_root = json.loads(files_a["ShuangjinDoors.json"].decode("utf-8"))
+        self.assertEqual(b_root["schemaVersion"], 3)
+        self.assertEqual(d_root["schemaVersion"], 3)
+        self.assertEqual(b_root["standingBuildingCount"], 340)
+        self.assertEqual(b_root["openStorefrontCount"], 114)
+        self.assertEqual(b_root["stallCount"], 204)
+        self.assertEqual(b_root["sceneCount"], 130)
+        self.assertEqual(b_root["hubCount"], 16)
+        self.assertEqual(b_root["berthCount"], 84)
+
+        # Mutation check 1: SHA-256 tamper must fail validation.
+        tampered = dict(files_a)
+        tampered["SJ_Lots_D1_01.json"] = tampered["SJ_Lots_D1_01.json"].replace(b"BLD_D1_001", b"BLD_D1_999", 1)
+        self.assertTrue(any("SHA-256 mismatch" in e for e in build_layout.validate_layout_files(tampered, REPO_ROOT)))
+
+        # Mutation check 2: Door targeting an OpenStorefront primary bay must fail validation.
+        lots_d1 = json.loads(files_a["SJ_Lots_D1_01.json"].decode("utf-8"))
+        sf_lot = next(r for r in lots_d1["rows"] if r.get("apertureKind") == "OpenStorefront")
+        doors_d1_raw = json.loads(files_a["SJ_Doors_D1_01.json"].decode("utf-8"))
+        doors_d1_raw["rows"].append({
+            "doorId": f"{sf_lot['id']}_BadDoor",
+            "buildingId": sf_lot["id"],
+            "from": "PUB_D1_Junction_01",
+            "to": f"{sf_lot['id']}_Sp_01",
+            "variant": "SingleHinged",
+            "locationCm": sf_lot["centerCm"],
+            "yawDeg": 0,
+            "hingeSign": 1,
+            "initialState": "Closed",
+        })
+        bad_door_bytes = geom.serialize_json(doors_d1_raw)
+        mutated_d = dict(files_a)
+        mutated_d["SJ_Doors_D1_01.json"] = bad_door_bytes
+        d_root_mut: Dict[str, Any] = json.loads(files_a["ShuangjinDoors.json"].decode("utf-8"))
+        for desc in d_root_mut["parts"]:
+            if desc["district"] == 1 and desc["page"] == 1:
+                desc["count"] = len(doors_d1_raw["rows"])
+                desc["sha256"] = hashlib.sha256(bad_door_bytes).hexdigest()
+        mutated_d["ShuangjinDoors.json"] = geom.serialize_json(d_root_mut)
+        self.assertTrue(any("OpenStorefront primary bay" in e for e in build_layout.validate_layout_files(mutated_d, REPO_ROOT)))
+
+    def test_t_tool_08_source_ledger_152_and_160(self) -> None:
+        """T-TOOL-08: Verify check_source_ledger accepts 152 (pre-ARCH-002) and 160 (post-ARCH-002 with Connectives pairs)."""
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_root = Path(tmp)
+            outputs = []
+            for idx in range(152):
+                rel = f"ArtSource/Concepts_2D/Shuangjin/Detail/T_Dummy_{idx:03d}.png"
+                fp = tmp_root / rel
+                fp.parent.mkdir(parents=True, exist_ok=True)
+                data = f"png-bytes-{idx}".encode("utf-8")
+                fp.write_bytes(data)
+                outputs.append({"path": rel, "sha256": hashlib.sha256(data).hexdigest()})
+
+            manifest_path = tmp_root / "ArtSource" / "NanoBanana_Manifest.json"
+            manifest_path.write_text(json.dumps({"schemaVersion": 1, "outputs": outputs}), encoding="utf-8")
+            self.assertEqual(build_layout.check_source_ledger(tmp_root), [])
+
+            # Add 4 Connectives pairs (8 files -> 160 total).
+            outputs_160 = list(outputs)
+            for fam in geom.CONNECTIVE_SOURCE_PAIRS:
+                for suffix in ("D", "H"):
+                    rel = f"ArtSource/Concepts_2D/Shuangjin/Connectives/T_SJ_{fam}_{suffix}.png"
+                    fp = tmp_root / rel
+                    fp.parent.mkdir(parents=True, exist_ok=True)
+                    data = f"conn-{fam}-{suffix}".encode("utf-8")
+                    fp.write_bytes(data)
+                    outputs_160.append({"path": rel, "sha256": hashlib.sha256(data).hexdigest()})
+            manifest_path.write_text(json.dumps({"schemaVersion": 1, "outputs": outputs_160}), encoding="utf-8")
+            self.assertEqual(build_layout.check_source_ledger(tmp_root), [])
+
+            # Invalid count (155) must fail.
+            manifest_path.write_text(json.dumps({"schemaVersion": 1, "outputs": outputs_160[:155]}), encoding="utf-8")
+            self.assertTrue(any("152" in e and "160" in e for e in build_layout.check_source_ledger(tmp_root)))
+
+            # 160 entries missing a required Connectives pair must fail.
+            outputs_bad160 = list(outputs_160[:-1])
+            extra_rel = "ArtSource/Concepts_2D/Shuangjin/Detail/T_Extra.png"
+            extra_fp = tmp_root / extra_rel
+            extra_fp.write_bytes(b"extra")
+            outputs_bad160.append({"path": extra_rel, "sha256": hashlib.sha256(b"extra").hexdigest()})
+            manifest_path.write_text(json.dumps({"schemaVersion": 1, "outputs": outputs_bad160}), encoding="utf-8")
+            self.assertTrue(any("Connectives source pair" in e for e in build_layout.check_source_ledger(tmp_root)))
+
+    def test_t_tool_04_aq7_paving_exclude_mask_1009_passes(self) -> None:
+        """T-TOOL-04 (AQ-F-013): Verify 1009x1009 T_Shuangjin_Mask_PavingExclude.png passes AQ-7 with 0 findings."""
+        spec_path = REPO_ROOT / "docs" / "specs" / "v0.2.2-technical-spec.md"
+        rel_mask = "Staging/Terrain/T_Shuangjin_Mask_PavingExclude.png"
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_root = Path(tmp)
+            mask_path = tmp_root / rel_mask
+            mask_path.parent.mkdir(parents=True, exist_ok=True)
+            mask_path.write_bytes(_make_grayscale8_png(1009, 1009))
+
+            report = run_art_quality_gate(spec_path, tmp_root, paths=[rel_mask])
+            self.assertEqual(report.decision, "PASS")
+            self.assertEqual(report.exit_code, 0)
+            self.assertEqual(report.findings, [])
+            aq7_checks = [c for c in report.checks if c.check_id == "AQ-7"]
+            self.assertEqual(len(aq7_checks), 1)
+            self.assertEqual(aq7_checks[0].status, "PASS")
+
+            # Also verify AQ-7 honors mip_gen="NoMipmaps" even without explicit mipmaps=False.
+            png_info = inspect_png(mask_path)
+            self.assertTrue(png_info.valid)
+            deliverable_nomip = ArtDeliverable(
+                art_id="ART-020",
+                kind="texture",
+                rel_path=rel_mask,
+                filename="T_Shuangjin_Mask_PavingExclude.png",
+                source_line=0,
+                texture_rule=TextureRule(
+                    width=1009,
+                    height=1009,
+                    channels="Grayscale",
+                    bit_depth=8,
+                    srgb=False,
+                    seamless_4way=False,
+                    import_settings={"mip_gen": "NoMipmaps"},
+                ),
+            )
+            rep_nomip = GateReport(gate="Art Quality", target=str(spec_path), _finding_prefix="AQ")
+            self.assertEqual(_check_ue_import(rep_nomip, deliverable_nomip, mask_path, tmp_root, False, png_info), 0)
+            self.assertEqual(rep_nomip.findings, [])
+
+            # Negative check: mipmapped 1009x1009 texture must still fail AQ-7.
+            deliverable_mip = ArtDeliverable(
+                art_id="ART-020",
+                kind="texture",
+                rel_path=rel_mask,
+                filename="T_Shuangjin_Mask_PavingExclude.png",
+                source_line=0,
+                texture_rule=TextureRule(
+                    width=1009,
+                    height=1009,
+                    channels="Grayscale",
+                    bit_depth=8,
+                    srgb=False,
+                    seamless_4way=False,
+                    import_settings={"mip_gen": "Full"},
+                ),
+            )
+            rep_mip = GateReport(gate="Art Quality", target=str(spec_path), _finding_prefix="AQ")
+            self.assertEqual(_check_ue_import(rep_mip, deliverable_mip, mask_path, tmp_root, False, png_info), 1)
+            self.assertEqual(len(rep_mip.findings), 1)
+            self.assertEqual(rep_mip.findings[0].check_id, "AQ-7")
+
+
+if __name__ == "__main__":
+    unittest.main()

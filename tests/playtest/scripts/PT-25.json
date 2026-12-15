@@ -2,218 +2,217 @@
   "schemaVersion": 1,
   "id": "PT-25",
   "kind": "Capture",
-  "releaseChecks": [
-    "AC-013",
-    "AC-014",
-    "ART-009",
-    "ART-021",
-    "ART-031"
-  ],
-  "resolution": [
-    2560,
-    1440
-  ],
+  "releaseChecks": ["AC-013", "AC-014", "ART-009", "ART-021", "ART-031"],
+  "resolution": [2560, 1440],
   "routeIndex": "tests/playtest/routes/water_clips.json",
-  "evidence": [
-    "PT-25-open_estuary-day-stationary.clip.json",
-    "PT-25-sheltered_harbor-day-stationary.clip.json",
-    "PT-25-main_canal-day-stationary.clip.json",
-    "PT-25-narrow_residential_canal-day-stationary.clip.json",
-    "PT-25-crossings-day-stationary.clip.json",
-    "PT-25-steps-day-stationary.clip.json",
-    "PT-25-water-coverage.json"
-  ],
+  "evidence": ["PT-25-crossings-day-stationary.clip.json", "PT-25-crossings-day-moving.clip.json", "PT-25-main_canal-day-stationary.clip.json", "PT-25-main_canal-day-moving.clip.json", "PT-25-narrow_residential_canal-day-stationary.clip.json", "PT-25-narrow_residential_canal-day-moving.clip.json", "PT-25-open_estuary-day-stationary.clip.json", "PT-25-open_estuary-day-moving.clip.json", "PT-25-sheltered_harbor-day-stationary.clip.json", "PT-25-sheltered_harbor-day-moving.clip.json", "PT-25-steps-day-stationary.clip.json", "PT-25-steps-day-moving.clip.json", "PT-25-crossings-night-stationary.clip.json", "PT-25-crossings-night-moving.clip.json", "PT-25-main_canal-night-stationary.clip.json", "PT-25-main_canal-night-moving.clip.json", "PT-25-narrow_residential_canal-night-stationary.clip.json", "PT-25-narrow_residential_canal-night-moving.clip.json", "PT-25-open_estuary-night-stationary.clip.json", "PT-25-open_estuary-night-moving.clip.json", "PT-25-sheltered_harbor-night-stationary.clip.json", "PT-25-sheltered_harbor-night-moving.clip.json", "PT-25-steps-night-stationary.clip.json", "PT-25-steps-night-moving.clip.json", "PT-25-crossings-rain-stationary.clip.json", "PT-25-crossings-rain-moving.clip.json", "PT-25-main_canal-rain-stationary.clip.json", "PT-25-main_canal-rain-moving.clip.json", "PT-25-narrow_residential_canal-rain-stationary.clip.json", "PT-25-narrow_residential_canal-rain-moving.clip.json", "PT-25-open_estuary-rain-stationary.clip.json", "PT-25-open_estuary-rain-moving.clip.json", "PT-25-sheltered_harbor-rain-stationary.clip.json", "PT-25-sheltered_harbor-rain-moving.clip.json", "PT-25-steps-rain-stationary.clip.json", "PT-25-steps-rain-moving.clip.json", "PT-25-water-coverage.json"],
   "steps": [
-    {
-      "op": "start_session"
-    },
-    {
-      "op": "ui_set_graphics_preset",
-      "target": "Epic",
-      "upscaler": "TSR",
-      "renderScale": 100.0,
-      "sharpness": 0.35
-    },
-    {
-      "op": "force_clock",
-      "year": 1,
-      "season": 0,
-      "day": 3,
-      "tickInDay": 21600,
-      "speed": 1,
-      "flag": false
-    },
-    {
-      "op": "force_weather",
-      "speed": 0,
-      "flag": true
-    },
-    {
-      "op": "wait_frames",
-      "frames": 60
-    },
-    {
-      "op": "set_camera_pose",
-      "x": -19000.0,
-      "y": -9000.0,
-      "z": 320.0,
-      "yaw": 20.0,
-      "pitch": -14.0
-    },
-    {
-      "op": "wait_frames",
-      "frames": 24
-    },
-    {
-      "op": "record_begin",
-      "clipStem": "PT-25-open_estuary-day-stationary",
-      "fps": 60,
-      "maxFrames": 180
-    },
-    {
-      "op": "wait_frames",
-      "frames": 30
-    },
-    {
-      "op": "record_end",
-      "output": "PT-25-open_estuary-day-stationary.clip.json"
-    },
-    {
-      "op": "set_camera_pose",
-      "x": -15200.0,
-      "y": -2400.0,
-      "z": 290.0,
-      "yaw": 20.0,
-      "pitch": -14.0
-    },
-    {
-      "op": "wait_frames",
-      "frames": 24
-    },
-    {
-      "op": "record_begin",
-      "clipStem": "PT-25-sheltered_harbor-day-stationary",
-      "fps": 60,
-      "maxFrames": 180
-    },
-    {
-      "op": "wait_frames",
-      "frames": 30
-    },
-    {
-      "op": "record_end",
-      "output": "PT-25-sheltered_harbor-day-stationary.clip.json"
-    },
-    {
-      "op": "set_camera_pose",
-      "x": -4200.0,
-      "y": -1600.0,
-      "z": 260.0,
-      "yaw": 20.0,
-      "pitch": -14.0
-    },
-    {
-      "op": "wait_frames",
-      "frames": 24
-    },
-    {
-      "op": "record_begin",
-      "clipStem": "PT-25-main_canal-day-stationary",
-      "fps": 60,
-      "maxFrames": 180
-    },
-    {
-      "op": "wait_frames",
-      "frames": 30
-    },
-    {
-      "op": "record_end",
-      "output": "PT-25-main_canal-day-stationary.clip.json"
-    },
-    {
-      "op": "set_camera_pose",
-      "x": 4800.0,
-      "y": 5200.0,
-      "z": 240.0,
-      "yaw": 20.0,
-      "pitch": -14.0
-    },
-    {
-      "op": "wait_frames",
-      "frames": 24
-    },
-    {
-      "op": "record_begin",
-      "clipStem": "PT-25-narrow_residential_canal-day-stationary",
-      "fps": 60,
-      "maxFrames": 180
-    },
-    {
-      "op": "wait_frames",
-      "frames": 30
-    },
-    {
-      "op": "record_end",
-      "output": "PT-25-narrow_residential_canal-day-stationary.clip.json"
-    },
-    {
-      "op": "set_camera_pose",
-      "x": -1200.0,
-      "y": 2400.0,
-      "z": 310.0,
-      "yaw": 20.0,
-      "pitch": -14.0
-    },
-    {
-      "op": "wait_frames",
-      "frames": 24
-    },
-    {
-      "op": "record_begin",
-      "clipStem": "PT-25-crossings-day-stationary",
-      "fps": 60,
-      "maxFrames": 180
-    },
-    {
-      "op": "wait_frames",
-      "frames": 30
-    },
-    {
-      "op": "record_end",
-      "output": "PT-25-crossings-day-stationary.clip.json"
-    },
-    {
-      "op": "set_camera_pose",
-      "x": -6800.0,
-      "y": -3400.0,
-      "z": 210.0,
-      "yaw": 20.0,
-      "pitch": -14.0
-    },
-    {
-      "op": "wait_frames",
-      "frames": 24
-    },
-    {
-      "op": "record_begin",
-      "clipStem": "PT-25-steps-day-stationary",
-      "fps": 60,
-      "maxFrames": 180
-    },
-    {
-      "op": "wait_frames",
-      "frames": 30
-    },
-    {
-      "op": "record_end",
-      "output": "PT-25-steps-day-stationary.clip.json"
-    },
-    {
-      "op": "audit_coverage",
-      "output": "PT-25-water-coverage.json"
-    },
-    {
-      "op": "quit_app"
-    }
+    {"op": "start_session"},
+    {"op": "ui_set_graphics_preset", "target": "Epic", "upscaler": "TSR", "renderScale": 100.0, "sharpness": 0.35},
+    {"op": "force_clock", "year": 1, "season": 0, "day": 3, "tickInDay": 21600, "speed": 1, "flag": false},
+    {"op": "force_weather", "speed": 0, "flag": true},
+    {"op": "wait_frames", "frames": 30},
+    {"op": "set_camera_pose", "x": -3800.0, "y": -6400.0, "z": 220.0, "yaw": 180.0, "pitch": -12.0},
+    {"op": "wait_frames", "frames": 6},
+    {"op": "record_begin", "clipStem": "PT-25-crossings-day-stationary", "fps": 60, "maxFrames": 750},
+    {"op": "wait_frames", "frames": 720},
+    {"op": "record_end", "output": "PT-25-crossings-day-stationary.clip.json"},
+    {"op": "set_camera_pose", "x": -3800.0, "y": -6400.0, "z": 220.0, "yaw": 180.0, "pitch": -12.0},
+    {"op": "wait_frames", "frames": 6},
+    {"op": "record_begin", "clipStem": "PT-25-crossings-day-moving", "fps": 60, "maxFrames": 900},
+    {"op": "follow_route", "routeId": "crossings_day", "waypointsCm": [[-3400.0, -6400.0, 220.0], [-4800.0, -6400.0, 220.0], [-5600.0, -6400.0, 220.0]], "stepSpeedCmPerSec": 150.0, "maxFrames": 900, "output": "PT-25-crossings-day-moving-trace.json"},
+    {"op": "record_end", "output": "PT-25-crossings-day-moving.clip.json"},
+    {"op": "set_camera_pose", "x": -9500.0, "y": -6300.0, "z": 240.0, "yaw": 0.0, "pitch": -14.0},
+    {"op": "wait_frames", "frames": 6},
+    {"op": "record_begin", "clipStem": "PT-25-main_canal-day-stationary", "fps": 60, "maxFrames": 750},
+    {"op": "wait_frames", "frames": 720},
+    {"op": "record_end", "output": "PT-25-main_canal-day-stationary.clip.json"},
+    {"op": "set_camera_pose", "x": -9500.0, "y": -6300.0, "z": 240.0, "yaw": 0.0, "pitch": -14.0},
+    {"op": "wait_frames", "frames": 6},
+    {"op": "record_begin", "clipStem": "PT-25-main_canal-day-moving", "fps": 60, "maxFrames": 900},
+    {"op": "follow_route", "routeId": "main_canal_day", "waypointsCm": [[-9500.0, -6300.0, 240.0], [-7500.0, -6300.0, 240.0]], "stepSpeedCmPerSec": 150.0, "maxFrames": 900, "output": "PT-25-main_canal-day-moving-trace.json"},
+    {"op": "record_end", "output": "PT-25-main_canal-day-moving.clip.json"},
+    {"op": "set_camera_pose", "x": -1700.0, "y": -1800.0, "z": 240.0, "yaw": 90.0, "pitch": -14.0},
+    {"op": "wait_frames", "frames": 6},
+    {"op": "record_begin", "clipStem": "PT-25-narrow_residential_canal-day-stationary", "fps": 60, "maxFrames": 750},
+    {"op": "wait_frames", "frames": 720},
+    {"op": "record_end", "output": "PT-25-narrow_residential_canal-day-stationary.clip.json"},
+    {"op": "set_camera_pose", "x": -1700.0, "y": -1800.0, "z": 240.0, "yaw": 90.0, "pitch": -14.0},
+    {"op": "wait_frames", "frames": 6},
+    {"op": "record_begin", "clipStem": "PT-25-narrow_residential_canal-day-moving", "fps": 60, "maxFrames": 900},
+    {"op": "follow_route", "routeId": "narrow_residential_canal_day", "waypointsCm": [[-1700.0, -2600.0, 240.0], [-1700.0, -600.0, 240.0]], "stepSpeedCmPerSec": 150.0, "maxFrames": 900, "output": "PT-25-narrow_residential_canal-day-moving-trace.json"},
+    {"op": "record_end", "output": "PT-25-narrow_residential_canal-day-moving.clip.json"},
+    {"op": "set_camera_pose", "x": -19800.0, "y": -9000.0, "z": 260.0, "yaw": 90.0, "pitch": -14.0},
+    {"op": "wait_frames", "frames": 6},
+    {"op": "record_begin", "clipStem": "PT-25-open_estuary-day-stationary", "fps": 60, "maxFrames": 750},
+    {"op": "wait_frames", "frames": 720},
+    {"op": "record_end", "output": "PT-25-open_estuary-day-stationary.clip.json"},
+    {"op": "set_camera_pose", "x": -19800.0, "y": -9000.0, "z": 260.0, "yaw": 90.0, "pitch": -14.0},
+    {"op": "wait_frames", "frames": 6},
+    {"op": "record_begin", "clipStem": "PT-25-open_estuary-day-moving", "fps": 60, "maxFrames": 900},
+    {"op": "follow_route", "routeId": "open_estuary_day", "waypointsCm": [[-19800.0, -9000.0, 260.0], [-19800.0, -7000.0, 260.0]], "stepSpeedCmPerSec": 150.0, "maxFrames": 900, "output": "PT-25-open_estuary-day-moving-trace.json"},
+    {"op": "record_end", "output": "PT-25-open_estuary-day-moving.clip.json"},
+    {"op": "set_camera_pose", "x": -17250.0, "y": -20000.0, "z": 280.0, "yaw": -145.0, "pitch": -12.0},
+    {"op": "wait_frames", "frames": 6},
+    {"op": "record_begin", "clipStem": "PT-25-sheltered_harbor-day-stationary", "fps": 60, "maxFrames": 750},
+    {"op": "wait_frames", "frames": 720},
+    {"op": "record_end", "output": "PT-25-sheltered_harbor-day-stationary.clip.json"},
+    {"op": "set_camera_pose", "x": -17250.0, "y": -20000.0, "z": 280.0, "yaw": -145.0, "pitch": -12.0},
+    {"op": "wait_frames", "frames": 6},
+    {"op": "record_begin", "clipStem": "PT-25-sheltered_harbor-day-moving", "fps": 60, "maxFrames": 900},
+    {"op": "follow_route", "routeId": "sheltered_harbor_day", "waypointsCm": [[-17250.0, -19500.0, 280.0], [-17250.0, -21500.0, 280.0]], "stepSpeedCmPerSec": 150.0, "maxFrames": 900, "output": "PT-25-sheltered_harbor-day-moving-trace.json"},
+    {"op": "record_end", "output": "PT-25-sheltered_harbor-day-moving.clip.json"},
+    {"op": "set_camera_pose", "x": -17450.0, "y": -9800.0, "z": 240.0, "yaw": 0.0, "pitch": -14.0},
+    {"op": "wait_frames", "frames": 6},
+    {"op": "record_begin", "clipStem": "PT-25-steps-day-stationary", "fps": 60, "maxFrames": 750},
+    {"op": "wait_frames", "frames": 720},
+    {"op": "record_end", "output": "PT-25-steps-day-stationary.clip.json"},
+    {"op": "set_camera_pose", "x": -17450.0, "y": -9800.0, "z": 240.0, "yaw": 0.0, "pitch": -14.0},
+    {"op": "wait_frames", "frames": 6},
+    {"op": "record_begin", "clipStem": "PT-25-steps-day-moving", "fps": 60, "maxFrames": 900},
+    {"op": "follow_route", "routeId": "steps_day", "waypointsCm": [[-17450.0, -10800.0, 240.0], [-17450.0, -8800.0, 240.0]], "stepSpeedCmPerSec": 150.0, "maxFrames": 900, "output": "PT-25-steps-day-moving-trace.json"},
+    {"op": "record_end", "output": "PT-25-steps-day-moving.clip.json"},
+    {"op": "force_clock", "year": 1, "season": 0, "day": 3, "tickInDay": 41400, "speed": 1, "flag": false},
+    {"op": "force_weather", "speed": 0, "flag": true},
+    {"op": "wait_frames", "frames": 30},
+    {"op": "set_camera_pose", "x": -3800.0, "y": -6400.0, "z": 220.0, "yaw": 180.0, "pitch": -12.0},
+    {"op": "wait_frames", "frames": 6},
+    {"op": "record_begin", "clipStem": "PT-25-crossings-night-stationary", "fps": 60, "maxFrames": 750},
+    {"op": "wait_frames", "frames": 720},
+    {"op": "record_end", "output": "PT-25-crossings-night-stationary.clip.json"},
+    {"op": "set_camera_pose", "x": -3800.0, "y": -6400.0, "z": 220.0, "yaw": 180.0, "pitch": -12.0},
+    {"op": "wait_frames", "frames": 6},
+    {"op": "record_begin", "clipStem": "PT-25-crossings-night-moving", "fps": 60, "maxFrames": 900},
+    {"op": "follow_route", "routeId": "crossings_night", "waypointsCm": [[-3400.0, -6400.0, 220.0], [-4800.0, -6400.0, 220.0], [-5600.0, -6400.0, 220.0]], "stepSpeedCmPerSec": 150.0, "maxFrames": 900, "output": "PT-25-crossings-night-moving-trace.json"},
+    {"op": "record_end", "output": "PT-25-crossings-night-moving.clip.json"},
+    {"op": "set_camera_pose", "x": -9500.0, "y": -6300.0, "z": 240.0, "yaw": 0.0, "pitch": -14.0},
+    {"op": "wait_frames", "frames": 6},
+    {"op": "record_begin", "clipStem": "PT-25-main_canal-night-stationary", "fps": 60, "maxFrames": 750},
+    {"op": "wait_frames", "frames": 720},
+    {"op": "record_end", "output": "PT-25-main_canal-night-stationary.clip.json"},
+    {"op": "set_camera_pose", "x": -9500.0, "y": -6300.0, "z": 240.0, "yaw": 0.0, "pitch": -14.0},
+    {"op": "wait_frames", "frames": 6},
+    {"op": "record_begin", "clipStem": "PT-25-main_canal-night-moving", "fps": 60, "maxFrames": 900},
+    {"op": "follow_route", "routeId": "main_canal_night", "waypointsCm": [[-9500.0, -6300.0, 240.0], [-7500.0, -6300.0, 240.0]], "stepSpeedCmPerSec": 150.0, "maxFrames": 900, "output": "PT-25-main_canal-night-moving-trace.json"},
+    {"op": "record_end", "output": "PT-25-main_canal-night-moving.clip.json"},
+    {"op": "set_camera_pose", "x": -1700.0, "y": -1800.0, "z": 240.0, "yaw": 90.0, "pitch": -14.0},
+    {"op": "wait_frames", "frames": 6},
+    {"op": "record_begin", "clipStem": "PT-25-narrow_residential_canal-night-stationary", "fps": 60, "maxFrames": 750},
+    {"op": "wait_frames", "frames": 720},
+    {"op": "record_end", "output": "PT-25-narrow_residential_canal-night-stationary.clip.json"},
+    {"op": "set_camera_pose", "x": -1700.0, "y": -1800.0, "z": 240.0, "yaw": 90.0, "pitch": -14.0},
+    {"op": "wait_frames", "frames": 6},
+    {"op": "record_begin", "clipStem": "PT-25-narrow_residential_canal-night-moving", "fps": 60, "maxFrames": 900},
+    {"op": "follow_route", "routeId": "narrow_residential_canal_night", "waypointsCm": [[-1700.0, -2600.0, 240.0], [-1700.0, -600.0, 240.0]], "stepSpeedCmPerSec": 150.0, "maxFrames": 900, "output": "PT-25-narrow_residential_canal-night-moving-trace.json"},
+    {"op": "record_end", "output": "PT-25-narrow_residential_canal-night-moving.clip.json"},
+    {"op": "set_camera_pose", "x": -19800.0, "y": -9000.0, "z": 260.0, "yaw": 90.0, "pitch": -14.0},
+    {"op": "wait_frames", "frames": 6},
+    {"op": "record_begin", "clipStem": "PT-25-open_estuary-night-stationary", "fps": 60, "maxFrames": 750},
+    {"op": "wait_frames", "frames": 720},
+    {"op": "record_end", "output": "PT-25-open_estuary-night-stationary.clip.json"},
+    {"op": "set_camera_pose", "x": -19800.0, "y": -9000.0, "z": 260.0, "yaw": 90.0, "pitch": -14.0},
+    {"op": "wait_frames", "frames": 6},
+    {"op": "record_begin", "clipStem": "PT-25-open_estuary-night-moving", "fps": 60, "maxFrames": 900},
+    {"op": "follow_route", "routeId": "open_estuary_night", "waypointsCm": [[-19800.0, -9000.0, 260.0], [-19800.0, -7000.0, 260.0]], "stepSpeedCmPerSec": 150.0, "maxFrames": 900, "output": "PT-25-open_estuary-night-moving-trace.json"},
+    {"op": "record_end", "output": "PT-25-open_estuary-night-moving.clip.json"},
+    {"op": "set_camera_pose", "x": -17250.0, "y": -20000.0, "z": 280.0, "yaw": -145.0, "pitch": -12.0},
+    {"op": "wait_frames", "frames": 6},
+    {"op": "record_begin", "clipStem": "PT-25-sheltered_harbor-night-stationary", "fps": 60, "maxFrames": 750},
+    {"op": "wait_frames", "frames": 720},
+    {"op": "record_end", "output": "PT-25-sheltered_harbor-night-stationary.clip.json"},
+    {"op": "set_camera_pose", "x": -17250.0, "y": -20000.0, "z": 280.0, "yaw": -145.0, "pitch": -12.0},
+    {"op": "wait_frames", "frames": 6},
+    {"op": "record_begin", "clipStem": "PT-25-sheltered_harbor-night-moving", "fps": 60, "maxFrames": 900},
+    {"op": "follow_route", "routeId": "sheltered_harbor_night", "waypointsCm": [[-17250.0, -19500.0, 280.0], [-17250.0, -21500.0, 280.0]], "stepSpeedCmPerSec": 150.0, "maxFrames": 900, "output": "PT-25-sheltered_harbor-night-moving-trace.json"},
+    {"op": "record_end", "output": "PT-25-sheltered_harbor-night-moving.clip.json"},
+    {"op": "set_camera_pose", "x": -17450.0, "y": -9800.0, "z": 240.0, "yaw": 0.0, "pitch": -14.0},
+    {"op": "wait_frames", "frames": 6},
+    {"op": "record_begin", "clipStem": "PT-25-steps-night-stationary", "fps": 60, "maxFrames": 750},
+    {"op": "wait_frames", "frames": 720},
+    {"op": "record_end", "output": "PT-25-steps-night-stationary.clip.json"},
+    {"op": "set_camera_pose", "x": -17450.0, "y": -9800.0, "z": 240.0, "yaw": 0.0, "pitch": -14.0},
+    {"op": "wait_frames", "frames": 6},
+    {"op": "record_begin", "clipStem": "PT-25-steps-night-moving", "fps": 60, "maxFrames": 900},
+    {"op": "follow_route", "routeId": "steps_night", "waypointsCm": [[-17450.0, -10800.0, 240.0], [-17450.0, -8800.0, 240.0]], "stepSpeedCmPerSec": 150.0, "maxFrames": 900, "output": "PT-25-steps-night-moving-trace.json"},
+    {"op": "record_end", "output": "PT-25-steps-night-moving.clip.json"},
+    {"op": "force_clock", "year": 1, "season": 0, "day": 3, "tickInDay": 21600, "speed": 1, "flag": false},
+    {"op": "force_weather", "speed": 2, "flag": true},
+    {"op": "wait_frames", "frames": 30},
+    {"op": "set_camera_pose", "x": -3800.0, "y": -6400.0, "z": 220.0, "yaw": 180.0, "pitch": -12.0},
+    {"op": "wait_frames", "frames": 6},
+    {"op": "record_begin", "clipStem": "PT-25-crossings-rain-stationary", "fps": 60, "maxFrames": 750},
+    {"op": "wait_frames", "frames": 720},
+    {"op": "record_end", "output": "PT-25-crossings-rain-stationary.clip.json"},
+    {"op": "set_camera_pose", "x": -3800.0, "y": -6400.0, "z": 220.0, "yaw": 180.0, "pitch": -12.0},
+    {"op": "wait_frames", "frames": 6},
+    {"op": "record_begin", "clipStem": "PT-25-crossings-rain-moving", "fps": 60, "maxFrames": 900},
+    {"op": "follow_route", "routeId": "crossings_rain", "waypointsCm": [[-3400.0, -6400.0, 220.0], [-4800.0, -6400.0, 220.0], [-5600.0, -6400.0, 220.0]], "stepSpeedCmPerSec": 150.0, "maxFrames": 900, "output": "PT-25-crossings-rain-moving-trace.json"},
+    {"op": "record_end", "output": "PT-25-crossings-rain-moving.clip.json"},
+    {"op": "set_camera_pose", "x": -9500.0, "y": -6300.0, "z": 240.0, "yaw": 0.0, "pitch": -14.0},
+    {"op": "wait_frames", "frames": 6},
+    {"op": "record_begin", "clipStem": "PT-25-main_canal-rain-stationary", "fps": 60, "maxFrames": 750},
+    {"op": "wait_frames", "frames": 720},
+    {"op": "record_end", "output": "PT-25-main_canal-rain-stationary.clip.json"},
+    {"op": "set_camera_pose", "x": -9500.0, "y": -6300.0, "z": 240.0, "yaw": 0.0, "pitch": -14.0},
+    {"op": "wait_frames", "frames": 6},
+    {"op": "record_begin", "clipStem": "PT-25-main_canal-rain-moving", "fps": 60, "maxFrames": 900},
+    {"op": "follow_route", "routeId": "main_canal_rain", "waypointsCm": [[-9500.0, -6300.0, 240.0], [-7500.0, -6300.0, 240.0]], "stepSpeedCmPerSec": 150.0, "maxFrames": 900, "output": "PT-25-main_canal-rain-moving-trace.json"},
+    {"op": "record_end", "output": "PT-25-main_canal-rain-moving.clip.json"},
+    {"op": "set_camera_pose", "x": -1700.0, "y": -1800.0, "z": 240.0, "yaw": 90.0, "pitch": -14.0},
+    {"op": "wait_frames", "frames": 6},
+    {"op": "record_begin", "clipStem": "PT-25-narrow_residential_canal-rain-stationary", "fps": 60, "maxFrames": 750},
+    {"op": "wait_frames", "frames": 720},
+    {"op": "record_end", "output": "PT-25-narrow_residential_canal-rain-stationary.clip.json"},
+    {"op": "set_camera_pose", "x": -1700.0, "y": -1800.0, "z": 240.0, "yaw": 90.0, "pitch": -14.0},
+    {"op": "wait_frames", "frames": 6},
+    {"op": "record_begin", "clipStem": "PT-25-narrow_residential_canal-rain-moving", "fps": 60, "maxFrames": 900},
+    {"op": "follow_route", "routeId": "narrow_residential_canal_rain", "waypointsCm": [[-1700.0, -2600.0, 240.0], [-1700.0, -600.0, 240.0]], "stepSpeedCmPerSec": 150.0, "maxFrames": 900, "output": "PT-25-narrow_residential_canal-rain-moving-trace.json"},
+    {"op": "record_end", "output": "PT-25-narrow_residential_canal-rain-moving.clip.json"},
+    {"op": "set_camera_pose", "x": -19800.0, "y": -9000.0, "z": 260.0, "yaw": 90.0, "pitch": -14.0},
+    {"op": "wait_frames", "frames": 6},
+    {"op": "record_begin", "clipStem": "PT-25-open_estuary-rain-stationary", "fps": 60, "maxFrames": 750},
+    {"op": "wait_frames", "frames": 720},
+    {"op": "record_end", "output": "PT-25-open_estuary-rain-stationary.clip.json"},
+    {"op": "set_camera_pose", "x": -19800.0, "y": -9000.0, "z": 260.0, "yaw": 90.0, "pitch": -14.0},
+    {"op": "wait_frames", "frames": 6},
+    {"op": "record_begin", "clipStem": "PT-25-open_estuary-rain-moving", "fps": 60, "maxFrames": 900},
+    {"op": "follow_route", "routeId": "open_estuary_rain", "waypointsCm": [[-19800.0, -9000.0, 260.0], [-19800.0, -7000.0, 260.0]], "stepSpeedCmPerSec": 150.0, "maxFrames": 900, "output": "PT-25-open_estuary-rain-moving-trace.json"},
+    {"op": "record_end", "output": "PT-25-open_estuary-rain-moving.clip.json"},
+    {"op": "set_camera_pose", "x": -17250.0, "y": -20000.0, "z": 280.0, "yaw": -145.0, "pitch": -12.0},
+    {"op": "wait_frames", "frames": 6},
+    {"op": "record_begin", "clipStem": "PT-25-sheltered_harbor-rain-stationary", "fps": 60, "maxFrames": 750},
+    {"op": "wait_frames", "frames": 720},
+    {"op": "record_end", "output": "PT-25-sheltered_harbor-rain-stationary.clip.json"},
+    {"op": "set_camera_pose", "x": -17250.0, "y": -20000.0, "z": 280.0, "yaw": -145.0, "pitch": -12.0},
+    {"op": "wait_frames", "frames": 6},
+    {"op": "record_begin", "clipStem": "PT-25-sheltered_harbor-rain-moving", "fps": 60, "maxFrames": 900},
+    {"op": "follow_route", "routeId": "sheltered_harbor_rain", "waypointsCm": [[-17250.0, -19500.0, 280.0], [-17250.0, -21500.0, 280.0]], "stepSpeedCmPerSec": 150.0, "maxFrames": 900, "output": "PT-25-sheltered_harbor-rain-moving-trace.json"},
+    {"op": "record_end", "output": "PT-25-sheltered_harbor-rain-moving.clip.json"},
+    {"op": "set_camera_pose", "x": -17450.0, "y": -9800.0, "z": 240.0, "yaw": 0.0, "pitch": -14.0},
+    {"op": "wait_frames", "frames": 6},
+    {"op": "record_begin", "clipStem": "PT-25-steps-rain-stationary", "fps": 60, "maxFrames": 750},
+    {"op": "wait_frames", "frames": 720},
+    {"op": "record_end", "output": "PT-25-steps-rain-stationary.clip.json"},
+    {"op": "set_camera_pose", "x": -17450.0, "y": -9800.0, "z": 240.0, "yaw": 0.0, "pitch": -14.0},
+    {"op": "wait_frames", "frames": 6},
+    {"op": "record_begin", "clipStem": "PT-25-steps-rain-moving", "fps": 60, "maxFrames": 900},
+    {"op": "follow_route", "routeId": "steps_rain", "waypointsCm": [[-17450.0, -10800.0, 240.0], [-17450.0, -8800.0, 240.0]], "stepSpeedCmPerSec": 150.0, "maxFrames": 900, "output": "PT-25-steps-rain-moving-trace.json"},
+    {"op": "record_end", "output": "PT-25-steps-rain-moving.clip.json"},
+    {"op": "force_clock", "year": 1, "season": 0, "day": 3, "tickInDay": 21600, "speed": 1, "flag": false},
+    {"op": "force_weather", "speed": 0, "flag": true},
+    {"op": "set_camera_pose", "x": -19800.0, "y": -9000.0, "z": 260.0, "yaw": 90.0, "pitch": -14.0},
+    {"op": "probe_subject", "subjectId": "D1_open_estuary", "x": -19800.0, "y": -8200.0, "z": 60.0},
+    {"op": "set_camera_pose", "x": -17250.0, "y": -20000.0, "z": 280.0, "yaw": -145.0, "pitch": -12.0},
+    {"op": "probe_subject", "subjectId": "D1_sheltered_harbor", "x": -17900.0, "y": -20450.0, "z": 110.0},
+    {"op": "set_camera_pose", "x": -9500.0, "y": -6300.0, "z": 240.0, "yaw": 0.0, "pitch": -14.0},
+    {"op": "probe_subject", "subjectId": "D2_main_canal", "x": -7262.3, "y": -6300.0, "z": -215.6},
+    {"op": "set_camera_pose", "x": -1700.0, "y": -1800.0, "z": 240.0, "yaw": 90.0, "pitch": -14.0},
+    {"op": "probe_subject", "subjectId": "D2_narrow_residential_canal", "x": -1700.0, "y": -1000.0, "z": 40.0},
+    {"op": "set_camera_pose", "x": -3800.0, "y": -6400.0, "z": 220.0, "yaw": 180.0, "pitch": -12.0},
+    {"op": "probe_subject", "subjectId": "D2_crossings", "x": -4600.0, "y": -6400.0, "z": 50.0},
+    {"op": "set_camera_pose", "x": -17450.0, "y": -9800.0, "z": 240.0, "yaw": 0.0, "pitch": -14.0},
+    {"op": "probe_subject", "subjectId": "D1_steps", "x": -16772.0, "y": -9800.0, "z": 71.0},
+    {"op": "audit_coverage", "output": "PT-25-water-coverage.json"},
+    {"op": "quit_app"}
   ]
 }

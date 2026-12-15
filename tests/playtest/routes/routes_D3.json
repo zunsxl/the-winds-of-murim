@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "dataRevision": 20260402,
-  "seed": 108021,
+  "dataRevision": 20261214,
+  "seed": 108022,
   "district": 3,
   "standingBuildingIds": [
     "BLD_D3_001",
@@ -30,16 +30,26 @@
     "BLD_D3_024",
     "BLD_D3_025",
     "BLD_D3_026",
+    "BLD_D3_027",
+    "BLD_D3_028",
+    "BLD_D3_029",
+    "BLD_D3_030",
+    "BLD_D3_031",
+    "BLD_D3_032",
+    "BLD_D3_033",
+    "BLD_D3_034",
+    "BLD_D3_035",
+    "BLD_D3_036",
     "LM_CustomsHouse",
     "LM_PortGuildhall"
   ],
   "doorIds": [
     "BLD_D3_001_Door_01",
-    "BLD_D3_002_Door_01",
-    "BLD_D3_003_Door_01",
+    "BLD_D3_002_UpperDoor_01",
+    "BLD_D3_003_UpperDoor_01",
     "BLD_D3_004_Door_01",
-    "BLD_D3_005_Door_01",
-    "BLD_D3_006_Door_01",
+    "BLD_D3_005_UpperDoor_01",
+    "BLD_D3_006_UpperDoor_01",
     "BLD_D3_007_Door_01",
     "BLD_D3_008_Door_01",
     "BLD_D3_009_Door_01",
@@ -60,6 +70,16 @@
     "BLD_D3_024_Door_01",
     "BLD_D3_025_Door_01",
     "BLD_D3_026_Door_01",
+    "BLD_D3_027_Door_01",
+    "BLD_D3_028_Door_01",
+    "BLD_D3_029_Door_01",
+    "BLD_D3_030_Door_01",
+    "BLD_D3_031_Door_01",
+    "BLD_D3_032_Door_01",
+    "BLD_D3_033_Door_01",
+    "BLD_D3_034_Door_01",
+    "BLD_D3_035_Door_01",
+    "BLD_D3_036_Door_01",
     "LM_CustomsHouse_Door_01",
     "LM_CustomsHouse_Door_02",
     "LM_PortGuildhall_Door_01",
@@ -73,7 +93,13 @@
     "SCN_D3_05",
     "SCN_D3_06",
     "SCN_D3_07",
-    "SCN_D3_08"
+    "SCN_D3_08",
+    "SCN_D3_09",
+    "SCN_D3_10",
+    "SCN_D3_11",
+    "SCN_D3_12",
+    "SCN_D3_13",
+    "SCN_D3_14"
   ],
   "berthIds": [],
   "routes": [
@@ -83,64 +109,29 @@
       "minLengthM": 100.0,
       "waypointsCm": [
         [
-          -6310,
-          -26359,
-          647
+          -7100.0,
+          -16800.0,
+          638.4
         ],
         [
-          -4130,
-          -26359,
-          677
+          -2200.0,
+          -16300.0,
+          705.0
         ],
         [
-          -1950,
-          -26359,
-          712
+          3200.0,
+          -17100.0,
+          789.0
         ],
         [
-          230,
-          -26359,
-          747
+          8600.0,
+          -16500.0,
+          866.5
         ],
         [
-          2410,
-          -26359,
-          781
-        ],
-        [
-          4590,
-          -26359,
-          811
-        ],
-        [
-          6770,
-          -26359,
-          842
-        ],
-        [
-          8950,
-          -26359,
-          873
-        ],
-        [
-          11130,
-          -26359,
-          903
-        ],
-        [
-          13310,
-          -26359,
-          934
-        ],
-        [
-          -6310,
-          -24276,
-          647
-        ],
-        [
-          -4130,
-          -24276,
-          677
+          13800.0,
+          -16900.0,
+          942.0
         ]
       ]
     },
@@ -150,64 +141,29 @@
       "minLengthM": 100.0,
       "waypointsCm": [
         [
-          2410,
-          -24276,
-          781
+          -7100.0,
+          -25200.0,
+          637.6
         ],
         [
-          4590,
-          -24276,
-          811
+          -1800.0,
+          -24600.0,
+          711.0
         ],
         [
-          6770,
-          -24276,
-          842
+          3400.0,
+          -25400.0,
+          792.0
         ],
         [
-          8950,
-          -24276,
-          873
+          8800.0,
+          -24700.0,
+          868.9
         ],
         [
-          11130,
-          -24276,
-          903
-        ],
-        [
-          13310,
-          -24276,
-          934
-        ],
-        [
-          -6310,
-          -22193,
-          647
-        ],
-        [
-          -4130,
-          -22193,
-          677
-        ],
-        [
-          -1950,
-          -22193,
-          712
-        ],
-        [
-          4590,
-          -22193,
-          811
-        ],
-        [
-          6770,
-          -22193,
-          842
-        ],
-        [
-          8950,
-          -22193,
-          873
+          13800.0,
+          -25100.0,
+          942.0
         ]
       ]
     }
@@ -215,185 +171,293 @@
   "streetViewpoints": [
     {
       "key": "PT-21-D3-routeA-01",
-      "subjectId": "BLD_D3_001",
+      "subjectId": "BLD_D3_007",
       "posCm": [
-        -6310,
-        -26359,
-        647
+        -5370.6,
+        -16623.5,
+        659.1
       ],
-      "yawDeg": 0
+      "yawDeg": 0.0,
+      "pitchDeg": -2.0,
+      "targetCm": [
+        -1962.8,
+        -16623.5,
+        540.1
+      ]
     },
     {
       "key": "PT-21-D3-routeA-02",
-      "subjectId": "BLD_D3_002",
+      "subjectId": "BLD_D3_011",
       "posCm": [
-        -4130,
-        -26359,
-        677
+        -1915.8,
+        -16342.1,
+        709.4
       ],
-      "yawDeg": 90
+      "yawDeg": 345.0,
+      "pitchDeg": -2.0,
+      "targetCm": [
+        866.6,
+        -17087.6,
+        608.8
+      ]
     },
     {
       "key": "PT-21-D3-routeA-03",
-      "subjectId": "BLD_D3_003",
+      "subjectId": "BLD_D3_013",
       "posCm": [
-        -1950,
-        -26359,
-        712
+        1636.8,
+        -16868.4,
+        764.7
       ],
-      "yawDeg": 180
+      "yawDeg": 345.0,
+      "pitchDeg": -2.0,
+      "targetCm": [
+        4917.0,
+        -17747.3,
+        646.1
+      ]
     },
     {
       "key": "PT-21-D3-routeA-04",
-      "subjectId": "BLD_D3_004",
+      "subjectId": "BLD_D3_015",
       "posCm": [
-        230,
-        -26359,
-        747
+        5047.4,
+        -16894.7,
+        816.1
       ],
-      "yawDeg": -90
+      "yawDeg": 0.0,
+      "pitchDeg": -2.0,
+      "targetCm": [
+        8464.1,
+        -16894.7,
+        696.8
+      ]
     },
     {
       "key": "PT-21-D3-routeA-05",
-      "subjectId": "BLD_D3_005",
+      "subjectId": "BLD_D3_016",
       "posCm": [
-        2410,
-        -26359,
-        781
+        8600.0,
+        -16500.0,
+        866.5
       ],
-      "yawDeg": 0
+      "yawDeg": 0.0,
+      "pitchDeg": -2.0,
+      "targetCm": [
+        12035.2,
+        -16500.0,
+        746.6
+      ]
     },
     {
       "key": "PT-21-D3-routeA-06",
-      "subjectId": "BLD_D3_006",
+      "subjectId": "BLD_D3_017",
       "posCm": [
-        4590,
-        -26359,
-        811
+        12066.7,
+        -16766.7,
+        916.3
       ],
-      "yawDeg": 90
+      "yawDeg": 0.0,
+      "pitchDeg": -8.0,
+      "targetCm": [
+        13155.1,
+        -16766.7,
+        763.4
+      ]
     },
     {
       "key": "PT-21-D3-routeB-01",
-      "subjectId": "BLD_D3_015",
+      "subjectId": "BLD_D3_024",
       "posCm": [
-        2410,
-        -24276,
-        781
+        -5381.1,
+        -25005.4,
+        659.0
       ],
-      "yawDeg": 90
+      "yawDeg": 0.0,
+      "pitchDeg": -8.0,
+      "targetCm": [
+        -4290.0,
+        -25005.4,
+        505.6
+      ]
     },
     {
       "key": "PT-21-D3-routeB-02",
-      "subjectId": "BLD_D3_016",
+      "subjectId": "BLD_D3_029",
       "posCm": [
-        4590,
-        -24276,
-        811
+        -1800.0,
+        -24600.0,
+        711.0
       ],
-      "yawDeg": 180
+      "yawDeg": 345.0,
+      "pitchDeg": -8.0,
+      "targetCm": [
+        -759.5,
+        -24878.8,
+        559.6
+      ]
     },
     {
       "key": "PT-21-D3-routeB-03",
-      "subjectId": "BLD_D3_017",
+      "subjectId": "BLD_D3_032",
       "posCm": [
-        6770,
-        -24276,
-        842
+        1713.5,
+        -25140.5,
+        765.7
       ],
-      "yawDeg": -90
+      "yawDeg": 345.0,
+      "pitchDeg": -2.0,
+      "targetCm": [
+        4971.0,
+        -26013.4,
+        648.0
+      ]
     },
     {
       "key": "PT-21-D3-routeB-04",
-      "subjectId": "BLD_D3_018",
+      "subjectId": "BLD_D3_034",
       "posCm": [
-        8950,
-        -24276,
-        873
+        4963.2,
+        -25197.4,
+        816.2
       ],
-      "yawDeg": 0
+      "yawDeg": 0.0,
+      "pitchDeg": -2.0,
+      "targetCm": [
+        8448.9,
+        -25197.4,
+        694.5
+      ]
     },
     {
       "key": "PT-21-D3-routeB-05",
-      "subjectId": "BLD_D3_019",
+      "subjectId": "BLD_D3_035",
       "posCm": [
-        11130,
-        -24276,
-        903
+        8515.8,
+        -24736.8,
+        864.0
       ],
-      "yawDeg": 90
+      "yawDeg": 0.0,
+      "pitchDeg": -2.0,
+      "targetCm": [
+        11931.2,
+        -24736.8,
+        744.7
+      ]
     },
     {
       "key": "PT-21-D3-routeB-06",
-      "subjectId": "BLD_D3_020",
+      "subjectId": "BLD_D3_036",
       "posCm": [
-        13310,
-        -24276,
-        934
+        12085.7,
+        -24962.9,
+        916.3
       ],
-      "yawDeg": 180
+      "yawDeg": 0.0,
+      "pitchDeg": -8.0,
+      "targetCm": [
+        13172.9,
+        -24962.9,
+        763.5
+      ]
     }
   ],
   "holdoutViewpoints": [
     {
       "key": "PT-21-D3-holdout-01",
-      "subjectId": "BLD_D3_026",
+      "subjectId": "BLD_D3_014",
       "posCm": [
-        8950,
-        -22193,
-        873
+        8073.0,
+        -17416.0,
+        850.6
       ],
-      "yawDeg": 90
+      "yawDeg": 150.0,
+      "pitchDeg": -8.0,
+      "targetCm": [
+        6981.9,
+        -16786.0,
+        673.5
+      ]
     },
     {
       "key": "PT-21-D3-holdout-02",
-      "subjectId": "BLD_D3_015",
+      "subjectId": "BLD_D3_030",
       "posCm": [
-        2410,
-        -24276,
-        781
+        4982.0,
+        -24528.0,
+        806.2
       ],
-      "yawDeg": 90
+      "yawDeg": 195.0,
+      "pitchDeg": -2.0,
+      "targetCm": [
+        1536.3,
+        -25451.3,
+        681.6
+      ]
     },
     {
       "key": "PT-21-D3-holdout-03",
-      "subjectId": "BLD_D3_018",
+      "subjectId": "BLD_D3_014",
       "posCm": [
-        8950,
-        -24276,
-        873
+        9519.0,
+        -15713.0,
+        1715.2
       ],
-      "yawDeg": 0
+      "yawDeg": 180.0,
+      "pitchDeg": -8.0,
+      "targetCm": [
+        7620.7,
+        -15713.0,
+        1448.4
+      ]
     },
     {
       "key": "PT-21-D3-holdout-04",
-      "subjectId": "BLD_D3_012",
+      "subjectId": "BLD_D3_025",
       "posCm": [
-        -4130,
-        -24276,
-        677
+        -3736.0,
+        -24224.0,
+        672.9
       ],
-      "yawDeg": 180
+      "yawDeg": 165.0,
+      "pitchDeg": -2.0,
+      "targetCm": [
+        -4092.0,
+        -24128.6,
+        660.0
+      ]
     },
     {
       "key": "PT-21-D3-holdout-05",
-      "subjectId": "BLD_D3_016",
+      "subjectId": "LM_CustomsHouse",
       "posCm": [
-        4590,
-        -24276,
-        811
+        -3550.0,
+        -20500.0,
+        1467.3
       ],
-      "yawDeg": 180
+      "yawDeg": 180.0,
+      "pitchDeg": -8.0,
+      "targetCm": [
+        -4711.3,
+        -20500.0,
+        1304.1
+      ]
     },
     {
       "key": "PT-21-D3-holdout-06",
-      "subjectId": "BLD_D3_008",
+      "subjectId": "BLD_D3_014",
       "posCm": [
-        8950,
-        -26359,
-        873
+        8397.0,
+        -15860.0,
+        1640.4
       ],
-      "yawDeg": -90
+      "yawDeg": 180.0,
+      "pitchDeg": -8.0,
+      "targetCm": [
+        7173.4,
+        -15860.0,
+        1468.4
+      ]
     }
   ]
 }

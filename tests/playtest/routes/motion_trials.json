@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "dataRevision": 20260402,
+  "dataRevision": 20261214,
   "activeSec": 4.0,
   "pausedSec": 2.0,
   "resumedSec": 4.0,
@@ -18,7 +18,9 @@
     "M11",
     "M12",
     "M13",
-    "M14"
+    "M14",
+    "M15",
+    "M16"
   ],
   "pauseTriggers": [
     "T",
@@ -26,7 +28,7 @@
     "Settings",
     "FocusLoss"
   ],
-  "trialCount": 56,
+  "trialCount": 64,
   "weatherResponses": [
     "W01",
     "W02",

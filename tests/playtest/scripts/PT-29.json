@@ -35,11 +35,11 @@
     },
     {
       "op": "set_camera_pose",
-      "x": 6980.0,
-      "y": -11800.0,
-      "z": 910.0,
-      "yaw": 76.0,
-      "pitch": 2.5
+      "x": 7790.0,
+      "y": -5730.0,
+      "z": 870.0,
+      "yaw": -46.0649,
+      "pitch": 9.8991
     },
     {
       "op": "wait_frames",
@@ -66,9 +66,9 @@
     {
       "op": "probe_subject",
       "subjectId": "D4_Day_Street_ROI",
-      "x": 7150.0,
-      "y": -11150.0,
-      "z": 940.0
+      "x": 8980.1,
+      "y": -6965.2,
+      "z": 1169.3
     },
     {
       "op": "ui_set_graphics_preset",
@@ -91,9 +91,9 @@
     {
       "op": "probe_subject",
       "subjectId": "D4_Day_Street_ROI",
-      "x": 7150.0,
-      "y": -11150.0,
-      "z": 940.0
+      "x": 8980.1,
+      "y": -6965.2,
+      "z": 1169.3
     },
     {
       "op": "ui_set_graphics_preset",
@@ -116,9 +116,9 @@
     {
       "op": "probe_subject",
       "subjectId": "D4_Day_Street_ROI",
-      "x": 7150.0,
-      "y": -11150.0,
-      "z": 940.0
+      "x": 8980.1,
+      "y": -6965.2,
+      "z": 1169.3
     },
     {
       "op": "ui_set_graphics_preset",
@@ -141,9 +141,9 @@
     {
       "op": "probe_subject",
       "subjectId": "D4_Day_Street_ROI",
-      "x": 7150.0,
-      "y": -11150.0,
-      "z": 940.0
+      "x": 8980.1,
+      "y": -6965.2,
+      "z": 1169.3
     },
     {
       "op": "ui_set_graphics_preset",
@@ -166,9 +166,9 @@
     {
       "op": "probe_subject",
       "subjectId": "D4_Day_Street_ROI",
-      "x": 7150.0,
-      "y": -11150.0,
-      "z": 940.0
+      "x": 8980.1,
+      "y": -6965.2,
+      "z": 1169.3
     },
     {
       "op": "ui_set_graphics_preset",

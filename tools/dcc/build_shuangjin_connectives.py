@@ -1,0 +1,559 @@
+"""SJ022 ART-033. X along the street; Y across it. Dimensions in cm.
+
+Blender -b -t 2 --factory-startup --python-exit-code 1 -P this.py
+Use -- --preview-only for the CPU contact-sheet pass.
+"""
+import math
+from pathlib import Path
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import shuangjin_common as sj
+from build_shuangjin_world_infra import SIDES, TILE, cell, run, section
+
+WOOD = 'TimberWrap'
+STONE = 'ConnectiveStoneClamp'
+PLASTER = 'WeatheredPlasterClamp'
+CLOTH = 'BazaarClothClamp'
+PLAIN = (STONE, (.01, .259, .99, .491))
+SCROLL = (STONE, (.01, .009, .99, .241))
+BED = (STONE, (.01, .509, .99, .99))
+LIME = (PLASTER, (.01, .134, .99, .991))
+COPING = (PLASTER, (.01, .009, .99, .115))
+FLAG = ('CurvedFlagstoneClamp', (.197, .39, .803, .473))
+BRASS = cell('JoineryClamp', 3, 1)
+
+
+def series(start, end, count):
+    return [start+(end-start)*j/count for j in range(count+1)]
+
+
+def column(m,x,y,r,height,stone=False):
+    for z,a,b in ((0,1.55,1.55),(10,1.5,1.31),(20,1.25,1.25),(33,1.45,1.45)):
+        m.box(PLAIN if z!=20 else SCROLL,(x,y,z+6),(2*r*a,2*r*b,12),1.7)
+    if stone:
+        m.box(PLAIN,(x,y,(height+39)/2),(2*r,2*r,height-39),1.7)
+    else:
+        m.tube(WOOD,[(x,y,z) for z in (40,46,55,height-24,height)],
+               [r*1.18,r*1.2,r,r*.89,r],20)
+    m.block((x,y,21),(r*3,r*3,42))
+    m.block((x,y,height/2),(r*2,r*2,height))
+
+
+def bracket(m,x,y,z,scale=1):
+    """Crosswise bearing arms, alternating saddles and projecting lower knees."""
+    for level in range(3):
+        arm = (43+level*28)*scale
+        base = z+level*16*scale
+        for a,b in ((arm,15*scale),(15*scale,arm)):
+            m.box(WOOD,(x,y,base+6*scale),(a,b,12*scale),1.3)
+            for side in SIDES:
+                m.box(WOOD,(x+side*(a-b if a>b else 0)*.44,y+side*(b-a if b>a else 0)*.44,
+                            base+14*scale),(17*scale,17*scale,9*scale),1)
+
+
+def roof(m,width,depth,eave,peak,*,offset=0,across=False,hip=0):
+    """Paired concave tile beds with kicked corners and individually seated drip rolls."""
+    half = width/2
+    rise = peak-eave-26
+    def point(u,v,dz=0):
+        x = u*half*(1-hip*(1-abs(v)))
+        y = v*depth/2
+        z = eave+rise*(1-abs(v))**1.65+(12+rise*.26*abs(v))*u**6+dz
+        return (-y,x+offset,z) if across else (x,y,z)
+    for side in SIDES:
+        vs = series(0,side,6)
+        for v,w in zip(vs,vs[1:]):
+            a,b = sorted((v,w))
+            m.loft([[point(u,t,dz) for t,dz in ((a,-8),(b,-8),(b,0),(a,0))]
+                    for u in series(-1,1,20)], TILE)
+        for j,u in enumerate(series(-.978,.978,math.ceil(width/15))):
+            m.tube(TILE,[point(u,v*.979) for v in vs],4.2,10)
+            m.tube(TILE,[point(u,v) for v in (side*.94,side*.985)],5.1,12)
+            if not j%2:
+                m.tube(WOOD,[point(u,v*.975,-13) for v in vs],6.5,8)
+        m.tube(WOOD,[point(u,side*.91,-13) for u in series(-.99,.99,24)],7,8)
+        m.tube(TILE,[point(side*.973,v,3) for v in series(-.97,.97,24)],6,10)
+    m.tube(TILE,[point(u,0,-3) for u in series(-.98,.98,32)],8,12)
+    for side in SIDES:
+        m.tube(TILE,[point(side*u,0,dz) for u,dz in ((.84,0),(.93,3),(.97,8),(.98,15))],
+               (9,9,6,3),10)
+    # True oriented boxes, never a wedge spanning the walkable void.
+    for a,b in zip(series(-1,1,8),series(-1,1,8)[1:]):
+        m.beam(WOOD,point(0,a,-11),point(0,b,-11),(width*.78,9),solid=True)
+
+
+def paifang(m):
+    d,w,h = m.row['spanCm']
+    n = m.variant
+    clear = m.row['headroomClearCm']
+    pale = n in (3,6)
+    mat = PLAIN if pale else WOOD
+    inner,outer = w/2-161,w/2-42
+    for side in SIDES:
+        for y,r in ((inner,22),(outer,16)):
+            y *= side
+            top = h-(36 if pale else 170)-(78 if abs(y)==outer else 0)
+            column(m,0,y,r,top,pale)
+            for z in (clear+30,top-26):
+                m.box(SCROLL,(0,y,z),(2*r+8,2*r+8,20),1.3)
+            # Drum-shaped stone buttresses on a stepped runner.
+            m.box(PLAIN,(0,y,10),(d if pale else d*.74,2*r+12,20),2.4,solid=True)
+            for s in SIDES:
+                x = s*r*2.15
+                m.box(PLAIN,(x,y,47),(2*r+3,2*r,58),3,solid=True)
+                m.beam(PLAIN,(x,y,65),(0,y,137),2*r-3)
+                m.tube(SCROLL,[(x,y+q*(r+3),70) for q in SIDES],r*1.12,24)
+            if pale:
+                m.box(PLAIN,(0,y,top+10),(r*2.6,r*2.6,21),2)
+    for s in (-1,0,1):
+        y = s*(inner+outer)/2
+        span = outer-inner if s else inner*2
+        base = clear+(29 if s else 52+5*n)
+        top = h-(123 if s else 0)
+        lintel = top-(70 if pale else 173)
+        for z in (base+18,lintel-12):
+            m.box(mat,(0,y,z),(42,span+74,27),2)
+        m.box(mat,(0,y,(base+lintel)/2),(20,span,lintel-base),1.5,solid=True)
+        for j in range(3):
+            size = min(125,span*.23)*(1-j*.22)
+            for end in SIDES:
+                m.box(mat,(0,y+end*(span-size)/2,base-5-j*9),(24,size,10),1)
+        for face in SIDES:
+            for z in (base+18,lintel-12):
+                m.box(SCROLL,(face*22,y,z),(4,span+56,22),.6)
+            if not s:
+                for end in SIDES:
+                    m.box(SCROLL,(face*12,end*span*.35,(base+lintel)/2),(6,span*.23,41),1)
+                m.box(PLAIN,(face*13,0,(base+lintel)/2),(9,span*.38,56),1.3)
+        if not pale:
+            for u in series(-span*.4,span*.4,1 if s else 3+n%3):
+                bracket(m,0,y+u,lintel,.86)
+            roof(m,span+(84 if s else 130),d*(.72 if s else 1),lintel+59,top,
+                 across=True,offset=y,hip=.14)
+        elif s:
+            m.box(PLAIN,(0,y,lintel+8),(47,span+84,18),2)
+        else:
+            # Seat the tablet into the lintel. The processional gate has
+            # projecting cloud scrolls and a recessed central inscription bed.
+            m.box(PLAIN,(0,0,h-38),(38,span*.65,76),2)
+            m.box(SCROLL,(0,0,h-7),(47,span*.71,14),2)
+            for face in SIDES:
+                for z in (base+53,lintel-53):
+                    m.box(PLAIN,(face*14,0,z),(12,span-32,10),1.2)
+                for k in series(-span*.38,span*.38,6 if n==6 else 4):
+                    for end in SIDES:
+                        path = [(face*16,k+end*(22+r*math.cos(t)),base+89+r*math.sin(t))
+                                for t in series(0,math.tau*1.45,26) for r in (21-1.92*t,)]
+                        m.tube(SCROLL,path,3.6,7)
+                for end in SIDES:
+                    m.box(PLAIN,(face*14,end*span*.205,(base+lintel)/2),(17,8,91),1)
+    m.eye = ((-820,45,175),(0,0,h*.43))
+    m.inside = ((-205,0,175),(0,45,clear+125))
+
+
+def courtyard(m):
+    w,d,h = m.row['spanCm']
+    n = m.variant
+    moon = n in (3,5,9,11,12)
+    door = n in (1,4,6,8)
+    half = 157 if moon else 111 if door else 0
+    depth = d*.53
+    def crest(x):
+        t = 2*x/w
+        return h-29-(28+3*(n%5))*math.sin(t*math.pi*.86)**2
+    def dressed(a,b,base):
+        # Register continuous limewash across segments, including its damp toe.
+        ids = m.loft([section(x,0,depth,z,crest(x)) for x,z in ((a,base[0]),(b,base[1]))],LIME)
+        for p in (ids[0],ids[1]):
+            for idx in p:
+                uv[idx] = (.5+.978*m.verts[idx].x/w,.009+.854*m.verts[idx].z/(h-29))
+    uv = {}
+    xs = series(-w/2,w/2,60)
+    if half:
+        xs = sorted({x for x in xs if abs(x)>half}|set(series(-half,half,32)))
+    for a,b in zip(xs,xs[1:]):
+        if abs((a+b)/2)>half or not half:
+            dressed(a,b,[0,0])
+        elif moon:
+            # Continuous circular intrados, truncated just above paving level.
+            delta = [math.sqrt(max(0,half**2-x*x)) for x in (a,b)]
+            dressed(a,b,[158+r for r in delta])
+            m.loft([section(x,0,depth,0,158-r) for x,r in zip((a,b),delta)],LIME)
+        else:
+            dressed(a,b,[275,275])
+    cursor = 0
+    for ids in m.faces:
+        if ids[0] in uv:
+            m.uvs[cursor:cursor+len(ids)] = [uv[i] for i in ids]
+        cursor += len(ids)
+    for s in SIDES:
+        span = w/2-half
+        x = s*(half+span/2)
+        m.block((x,0,(h-56)/2),(span,depth,h-56))
+        m.box(BED,(x,0,20),(span,depth+9,40),1.8)
+        m.box(PLAIN,(x,0,42),(span,depth+11,6),1)
+        if door:
+            m.box(WOOD,(s*half,0,142),(21,depth+15,284),1,solid=True)
+            m.box(PLAIN,(s*half,0,22),(32,depth+22,44),2)
+        elif not moon:
+            # Recessed yingbi with a patterned inset and a projecting brow.
+            m.box(PLAIN,(0,s*depth/2,171),(w*.72,9,167),2)
+            for z in (96,246):
+                m.box(SCROLL,(0,s*(depth/2+6),z),(w*.71,9,19),1)
+            for end in SIDES:
+                m.box(PLAIN,(end*w*.345,s*(depth/2+6),172),(12,10,156),1)
+            m.tube(SCROLL,[(0,s*y,171) for y in (depth/2+4,depth/2+10)],48+2*n,32)
+    if moon:
+        for i in range(36):
+            ends = [(i+j)*math.tau/36 for j in (.009,.991)]
+            m.loft([[(r*math.cos(t),y,158+r*math.sin(t))
+                     for t,r in ((ends[0],142),(ends[1],142),(ends[1],158),(ends[0],158))]
+                    for y in (-depth/2-7,depth/2+7)],PLAIN)
+        for s in SIDES:
+            for j in range(5):
+                x = 142*math.sqrt(1-((j+1)/6)**2)
+                for direction in SIDES:
+                    m.block((s*(x+half)/2,0,158+direction*(j+.5)*24),(half-x,depth+12,24))
+        m.block((0,0,314),(2*half,depth,28))
+        m.block((0,0,8),(2*half,depth,16))
+        m.box(SCROLL,(0,0,326),(93,depth+7,18),2)
+    elif door:
+        m.box(WOOD,(0,0,279),(276,depth+18,26),2,solid=True)
+        m.box(SCROLL,(0,0,303),(158,depth+8,18),1)
+    # Wave wall cap. Stacked verge rolls overhanging both faces.
+    for s in SIDES:
+        m.loft([section(x,s*d*.2,d*.4,crest(x)-3,crest(x)+6) for x in xs],COPING)
+        m.tube(TILE,[(x,s*d*.36,crest(x)) for x in xs],4,8)
+        for x in series(-w/2+7,w/2-7,round(w/15)):
+            m.tube(TILE,[(x,s*d*v,crest(x)+19*(1-2*v)**2+4) for v in (0,.2,.36,.46)],6,10)
+            m.tube(TILE,[(x,s*y,crest(x)+4) for y in (.41*d,.5*d)],6.8,12)
+    m.tube(TILE,[(x,0,crest(x)+21) for x in xs],8,12)
+    m.eye = ((-w*.25,-w*.83,175),(0,0,162))
+    m.inside = ((-87,d+114,175),(10,0,232))
+
+
+def arcade(m):
+    w,d,h = m.row['spanCm']
+    n = m.variant
+    bays = 2+(n-1)%4
+    eave = 427 if n<=4 else 439
+    for s in SIDES:
+        y = s*(181+6*(n%3))
+        for x in series(-338,338,bays):
+            column(m,x,y,14,eave-49)
+            bracket(m,x,y,eave-54,.84)
+            if s==1:
+                m.box(WOOD,(x,0,eave-44),(22,437,19),1.3)
+                for sign in SIDES:
+                    m.beam(WOOD,(x,0,h-43),(x,sign*152,eave-28),12)
+        for z in (eave-55,eave-19):
+            m.box(WOOD,(0,y,z),(785,17,18),1.5)
+        for x in series(-335,335,bays*9):
+            m.box(WOOD,(x,y,eave-38),(5,7,29),.65)
+        if n%2 or s==1:
+            m.box(BED,(0,y,8),(732,53,16),1.4,solid=True)
+        if n>4:
+            for x in (-234,234):
+                m.box(WOOD,(x,y,56),(202,43,10),1.4,solid=True)
+                for end in SIDES:
+                    m.box(PLAIN,(x+end*68,y,32),(16,36,50),1)
+    # Quarter-sawn veranda: closed bed, longitudinal boards and a dark
+    # perpendicular edge rail. The four-centimetre crown stays below sill
+    # clearance; the service bay is outside the full two-metre walk lane.
+    m.box(WOOD,(0,0,1),(730,366,2))
+    for j in range(17):
+        m.box(WOOD,(0,(j-8)*20,3),(727,19.7,2),.32)
+    for side in SIDES:
+        m.box(WOOD,(side*368,0,2),(9,368,4),.48)
+    if n==4:
+        for x in (-253.5,84.5,253.5):
+            m.box(WOOD,(x,-163,45),(126,43,82),1.,solid=True)
+            m.box(WOOD,(x,-163,90),(135,52,8),1.2)
+            for i in range(-3,4):
+                m.box(WOOD,(x+17*i,-141,46),(16,4,66),.65)
+            for i in range(-2,3):
+                m.tube(PLAIN,[(x+i*21,-155,94+z) for z in (0,3,8,9)],(4,5,8,8),12)
+    roof(m,w,d,eave,h,hip=.34 if n>4 else .06)
+    m.eye = ((-710,-167,175),(40,0,228))
+    m.inside = ((-316,0,175),(172,114,352))
+
+
+def cloth(m,fn,phase,formal,*,horizontal=False):
+    """A doubled, pleated panel. t=1 is always the turned hem in atlas space."""
+    rows = []
+    for j,t in enumerate(series(0,1,12)):
+        row = m.points(fn(s,t) for s in series(0,1,20))
+        for i,p in enumerate(row):
+            weight = (math.sin(math.pi*t) if 0<j<12 else 0) if horizontal else t
+            m.wind[p] = (weight,phase,.72,.86+.14*t)
+        rows.append(row)
+    offset = (.23,0,0) if not horizontal else (0,0,.23)
+    back = {}
+    for row in rows:
+        for p in row:
+            q = m.points([tuple(x+y for x,y in zip(m.verts[p],offset))])[0]
+            back[p] = q
+            m.wind[q] = m.wind[p]
+    def uv(i,j):
+        return (.014+.972*i/20,1-((1040.5 if formal else 16.5)+991*j/12)/2048)
+    for j,(a,b) in enumerate(zip(rows,rows[1:])):
+        for i in range(20):
+            ids = [a[i],a[i+1],b[i+1],b[i]]
+            coords = [uv(i,j),uv(i+1,j),uv(i+1,j+1),uv(i,j+1)]
+            m.face(ids,CLOTH,coords)
+            m.face([back[k] for k in reversed(ids)],CLOTH,coords[::-1])
+    hem = rows[0]+[r[-1] for r in rows[1:]]+rows[-1][-2::-1]+[r[0] for r in rows[-2::-1]]
+    for a,b in zip(hem,hem[1:]):
+        m.face([b,a,back[a],back[b]],(CLOTH,(.02,.42,.98,.49)))
+
+
+def overhead(m):
+    d,w,h = m.row['spanCm']
+    n = m.variant
+    clear = m.row['headroomClearCm']
+    for sign in SIDES:
+        y = sign*(w/2-14)
+        m.box(WOOD,(0,y,h/2),(16,19,h),1.3,solid=True)
+        m.box(WOOD,(0,y,17),(29,27,34),1.6,solid=True)
+        m.box(WOOD,(0,y,h-6),(d,28,12),1,solid=True)
+        for direction in SIDES:
+            m.beam(WOOD,(0,y,h-62),(direction*(d/2-14),y,h-9),8)
+    def line(x,y):
+        return (x,y,h-7-24*(1-(y/(w/2-12))**2))
+    def rope(x):
+        m.tube(WOOD,[line(x,y) for y in series(-w/2+12,w/2-12,36)],1.85,8)
+    if n in (1,2,3,4,6,8):
+        for x in SIDES:
+            rope(x*d*.43)
+        count = {1:2,2:3,3:2,4:3,6:1,8:2}[n]
+        for j in range(count):
+            def canvas(s,t):
+                x,y = (t-.5)*d*.86,(w-62)*((j+.026+.948*s)/count-.5)
+                # Staggered flax islands let strips of sun reach the stalls.
+                # Both seams stay on the cables; wind acts only between them.
+                fold = math.sin(math.pi*t)*(28+9*((j+n)%2)+6*math.sin(s*19+n))
+                return x,y,line(x,y)[2]-fold
+            cloth(m,canvas,(n+j)/17,n in (4,6),horizontal=True)
+        m.block((0,0,h-43),(d*.86,w-60,68))
+    else:
+        laundry = n in (5,11,12)
+        rig = n in (7,10)
+        for row,x in enumerate((-d*.38,d*.38) if n%2 else (0,)):
+            rope(x)
+            count = 5+n%3 if laundry else 8+n%5
+            for j in range(count):
+                size = (w-73)/count
+                length = (h-clear-42)*(.61+.38*math.sin(3*j+n)**2)
+                y = (j+.5-count/2)*size
+                if rig:
+                    z = line(x,y)[2]
+                    m.tube(WOOD,[(x,y,z),(x,y,z-16)],2,6)
+                    m.tube(WOOD,[(x,y+6*math.sin(t),z-21+6*math.cos(t))
+                                 for t in series(0,math.tau,16)],1.6,6)
+                if rig and j%3:
+                    continue
+                def pennant(s,t):
+                    width = size*(.85 if laundry else .78-.74*t)
+                    v = y+(s-.5)*width
+                    u = x+t*(5*math.sin(s*18+j)+9*math.sin(j+n))
+                    return u,v,line(x,v)[2]-length*t
+                cloth(m,pennant,((j+row*3+n)%16)/16,(j+n)%3==1)
+            m.block((x,0,h-24),(5,w-30,38))
+    m.eye = ((-475,37,175),(0,0,h*.69))
+    m.inside = ((-165,45,175),(0,0,h-25))
+
+
+def masonry(m):
+    w,d,h = m.row['spanCm']
+    n = m.variant
+    if n in (7,8,9):
+        # Raised, inset soil covers the paving at every curb (including the
+        # three hub returns). The open centre is bridged by neither coping
+        # nor a collision lid. Keep the root flare above the soil surface.
+        m.box('SoilWrap',(0,0,(h-13)/2),(242,242,h-13))
+        for s in SIDES:
+            for axis in range(2):
+                count = n-4+axis
+                for j in range(count):
+                    step = (240 if axis else 280)/count
+                    t = step*(j+.5-count/2)
+                    x,y = (130*s,t) if axis else (t,130*s)
+                    for z,dz,depth,mat in ((0,h-10,16,BED),(h-10,10,20,PLAIN)):
+                        a,b = (depth,step-.35) if axis else (step-.35,depth)
+                        m.box(mat,(x,y,z+dz/2),(a,b,dz),1.2,solid=True)
+    elif n in sj.STAIR_LEVELS:
+        # The substrate laps the landscape on both ends. Never terminate a
+        # flight in midair at a nominal height unrelated to its upper street.
+        bottom = m.row['boundsCm'][2]
+        run = w/len(sj.STAIR_LEVELS[n])
+        for j,z in enumerate(sj.STAIR_LEVELS[n]):
+            x = run*(j+.5)-w/2
+            m.box(BED,(x,0,(bottom+z-10)/2),(run,d-26,z-10-bottom))
+            m.block((x,0,(bottom+z)/2),(run,d-26,z-bottom))
+            cuts = series(13-d/2,d/2-13,2+n%3)
+            for a,b in zip(cuts,cuts[1:]):
+                m.box(FLAG,(x,(a+b)/2,z-6),(run,b-a-.25,12),1.1)
+            for s in SIDES:
+                m.box(PLAIN,(x,s*(d/2-7),(bottom+z+10)/2),(run,14,z+10-bottom),1.2,solid=True)
+        m.eye = ((-w/2-315,28,175),(0,0,max(sj.STAIR_LEVELS[n])*.65))
+    else:
+        # Battered retaining courses above a recessed low-side runnel.
+        m.block((0,d*.20,h/2),(w,d*.6,h))
+        count = math.ceil(h/40)
+        for j in range(count):
+            dz = (h-17)/count
+            depth = d*(.69-.11*j/count)
+            edges = [-w/2,*range(96+42*(j%2)-int(w/2),int(w/2)-23,139),w/2]
+            for a,b in zip(edges,edges[1:]):
+                m.box(PLAIN,((a+b)/2,d/2-depth/2,dz*(j+.5)),(b-a-.3,depth,dz-.32),1.4)
+        m.box(SCROLL,(0,d*.16,h-9),(w,d*.68,18),1.8)
+        m.box(BED,(0,-d*.32,5),(w,.36*d,10),1,solid=True)
+        for t in (.46,.25):
+            m.box(PLAIN,(0,-d*t,12),(w,d*.08,21),1,solid=True)
+        for x in series(-w/2+29,w/2-29,13+3*n):
+            m.box(FLAG,(x,-d*.35,21),(10,d*.24,7),1)
+    m.eye = m.eye or ((-.31*w,-d/2-315,175),(0,0,h*.53))
+    m.inside = ((.44*w,d/2+265,175),(0,0,h*.4))
+
+
+def drum(m,x,y,base,r,height,mat=PLAIN):
+    profile = ((0,.93),(.06,1),(.13,1),(.19,.86),(.31,.74),(.47,.73),
+               (.63,.84),(.71,.95),(.83,.95),(.92,1),(1,.94))
+    m.tube(mat,[(x,y,base+t*height) for t,_ in profile],[r*f for _,f in profile],24)
+    m.tube(SCROLL,[(x,y,base+t*height) for t in (.71,.84)],r*.97,24)
+    m.block((x,y,base+height/2),(1.6*r,1.6*r,height))
+
+
+def lion(m,w,d,h):
+    """Seated gate guardian: curled mane, ridged brows, whisker pads and pearl."""
+    def ovoid(x,y,z,a,b,c,mat=PLAIN):
+        rings = [[(x+a*math.cos(t)*math.cos(u),y+b*math.cos(t)*math.sin(u),z+c*math.sin(t))
+                  for u in series(0,math.tau,14)[:-1]] for t in series(-1.49,1.49,10)]
+        m.loft(rings,mat)
+    m.box(PLAIN,(0,0,13),(w,d,26),3,solid=True)
+    m.box(SCROLL,(0,0,19),(w-3,d-3,11),1)
+    m.block((0,0,h*.47),(w*.68,d*.72,h*.85))
+    face = -min(d*.18,d/2-43)
+    ovoid(0,d*.09,h*.43,w*.35,d*.31,h*.31)
+    ovoid(0,face,h*.73,w*.39,d*.23,h*.21)
+    ovoid(0,face-25,h*.68,23,14,10)
+    ovoid(0,face-34,h*.726,9,8,5,BRASS)
+    # Curl the tail round one haunch and carry the mane down onto the
+    # shoulder rather than leaving the back of the carving featureless.
+    hand = 1 if m.variant==4 else -1
+    m.tube(PLAIN,[(hand*x,d*.34+y,z) for x,y,z in
+                  ((0,-9,43),(12,0,52),(27,2,62),(26,1,75),(17,3,79),(12,6,70),(17,7,65))],
+           (7,7,6,6,6,5,4),10)
+    for j in range(9):
+        t = j*math.pi/8
+        ovoid(w*.32*math.cos(t),face+17+22*math.sin(t),h*.72,10,12,17)
+    for j in range(17):
+        t = math.tau*j/17
+        x,z = w*.38*math.cos(t),h*(.73+.212*math.sin(t))
+        ovoid(x,face+4,z,9,14,h*.058)
+        m.tube(SCROLL,[(x+r*math.cos(u),face-10,z+r*math.sin(u))
+                       for u in series(0,8,18) for r in (1+.65*u,)],1.6,6)
+    for s in SIDES:
+        ovoid(s*23,19,51,19,26,28)
+        ovoid(s*28,face,64,10,14,37)
+        ovoid(s*28,face-8,35,12,19,10)
+        ovoid(s*12,face-29,h*.698,12,10,8)
+        ovoid(s*14,face-27,h*.78,6,5,5,BRASS)
+        ovoid(s*23,face,h*.87,8,9,12,SCROLL)
+        for j in range(3):
+            m.tube(PLAIN,[(s*x,face-y,h*.68-4*j+dz) for x,y,dz in
+                          ((9,35,0),(22,32,2),(28,25,7),(31,20,13))],2.2,7)
+        m.tube(PLAIN,[(s*x,face-28,h*.78+z) for x,z in ((4,3),(16,11),(28,9))],4.6,10)
+        for k in range(3):
+            ovoid(s*(22+6*k),face-22,31,3.3,8,5)
+    ovoid(0,face-12,40,15,15,15,SCROLL)
+
+
+def civic(m):
+    w,d,h = m.row['spanCm']
+    n = m.variant
+    if n in (1,8):
+        # Open well with staggered radial joints and a timber windlass.
+        for course in range(3):
+            for i in range(12):
+                a,b = [(i+course*.5+t)*math.pi/6 for t in (.006,.994)]
+                m.loft([[(r*math.cos(t),r*math.sin(t),z) for r,t in
+                         ((50,a),(77,a),(77,b),(50,b))] for z in (course*24,course*24+23.8)],
+                       SCROLL if course==2 else PLAIN)
+                if not course:
+                    mid = (a+b)/2
+                    m.block((64*math.cos(mid),64*math.sin(mid),36),(27,27,72))
+        for s in SIDES:
+            m.box(WOOD,(s*(w/2-9),0,h*.5),(18,23,h),1.3,solid=True)
+            m.box(PLAIN,(0,s*(d/2-9),6),(104,18,12),1.7,solid=True)
+        m.tube(WOOD,[(s*w/2,0,h-25) for s in SIDES],7,14)
+        for i in range(-6,7):
+            m.tube(WOOD,[(i*4,0,h-25),(i*4+3.8,0,h-25)],12,12)
+        m.tube(WOOD,[(0,-11,h-25),(0,-11,5)],1.5,7)
+        if n==1:
+            m.beam(WOOD,(0,0,h-10),(0,-d*.4,h-48),(w-6,10))
+            m.beam(WOOD,(0,0,h-10),(0,d*.4,h-48),(w-6,10))
+            m.tube(WOOD,[(x,0,h-7) for x in (-w/2,w/2)],7,12)
+        else:
+            m.tube(BRASS,[(w/2-9,0,h-25),(w/2-9,42,h-25)],4,10)
+    elif n in (2,9):
+        for s in SIDES:
+            column(m,s*w*.36,0,13,h-28)
+            reach = d/2-1.8
+            m.beam(WOOD,(0,0,h-4),(0,s*reach,h-24),(w,8),solid=True)
+        m.box(WOOD,(0,0,h*.54),(w*.8,13,h*.61),2,solid=True)
+        for i in range(4+n%2):
+            x = w*.135*(i-1.5-.5*(n%2))
+            z = h*.54+10*math.sin(i*5)
+            m.box(PLAIN,(x,-8,z),(w*.115,3,78+i*4),1)
+            for j in range(6):
+                m.box(WOOD,(x,-10,z+24-j*8),(10+6*math.sin(j+i),1,2))
+            m.box(BRASS,(x,-10,z+32),(4,2,4))
+    elif n in (3,10):
+        m.box(PLAIN,(0,0,18),(w,d,36),3,solid=True)
+        m.box(SCROLL,(0,6,62),(w*.86,d*.71,55),2,solid=True)
+        m.box(WOOD,(0,d*.28,129),(w*.75,10,96),1,solid=True)
+        for s in SIDES:
+            m.tube(WOOD,[(s*w*.33,-d*.25,z) for z in (82,169)],6,12)
+            drum(m,s*23,-d*.14,89,8,24,BRASS)
+            m.beam(PLAIN,(0,0,h-7),(s*(w/2-4),0,164),(d,13),solid=True)
+        m.box(SCROLL,(0,0,128),(32,13,82),2)
+        m.tube(PLAIN,[(0,s*d*.48,h-8) for s in SIDES],8,12)
+        if n==10:
+            for s in SIDES:
+                m.box(WOOD,(s*w*.33,0,94),(8,d*.55,10),1.2)
+                for j in range(7):
+                    m.box(WOOD,(s*w*.33,j*8-24,128),(3,3,73),.6)
+        drum(m,0,-d*.19,89,12,18,BRASS)
+    elif n in (4,11):
+        lion(m,w,d,h)
+    elif n==6:
+        drum(m,0,0,0,w/2,57)
+        m.box(WOOD,(0,0,91),(26,26,92),2,solid=True)
+        m.tube(BRASS,[(-29,0,118),(29,0,118)],6,10)
+    elif n==7:
+        for x in (-83,83):
+            drum(m,x,0,0,39,h-14)
+        m.box(PLAIN,(0,0,h-8),(w,d,16),2.4,solid=True)
+        m.box(SCROLL,(0,0,h-17),(w-8,d-5,11),1.5)
+    else:
+        drum(m,0,0,0,w/2,h-12)
+        m.tube(PLAIN,[(0,0,h-12),(0,0,h)],w/2,24,cap=SCROLL)
+        if n==12:
+            for j in range(9):
+                t = (j-4)*9
+                m.box(WOOD,(t,0,h),(1,84,.45))
+                m.box(WOOD,(0,t,h),(84,1,.45))
+    m.eye = ((w*.41,-d/2-265,175),(0,0,h*.54))
+    m.inside = ((-135,162,175),(0,0,h*.58))
+
+
+def build(m,layout,heights):
+    builders = {'Paifang':paifang,'MarketArcade':arcade,'CourtyardWall':courtyard,
+                'OverheadSpan':overhead,'MasonryRetain':masonry,'CivicFocal':civic}
+    builders[m.row['category']](m)
+
+
+if __name__=='__main__':
+    run(build,('Connectives',))

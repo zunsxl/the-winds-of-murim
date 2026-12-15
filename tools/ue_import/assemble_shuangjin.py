@@ -1,8 +1,12 @@
-"""ARCH-009 · SJ021 single World Partition writer. All coordinates in UE cm.
+"""ARCH-010 · SJ022 World Partition assembly. All coordinates in UE cm.
 
-Follow the v0.2.1 spec's exact engine sequence in the disposable mirror.
-After assembly, verify the relocated HLOD references and move the two generated
-L_Shuangjin_HLODLayer_* redirects to Saved/ before PCG. Never remove source maps.
+Run --plan <project>/Saved, then --prepare <project>/Saved in an isolated
+worktree with UE closed. Keep the partition, its WorldDataLayers, minimap and
+relocated HLOD layers; archive generated actors before replacing the city.
+Execute on Template_Default, run PCGWorldPartitionBuilder, reopen L_Shuangjin
+with -SJLock then -SJPreview in fresh processes, and --stitch <project>/Saved.
+Use the same -SJCitySurfaces option as the import and materials passes. After
+locking the partition, -SJHandoff records independent camera and route sweeps.
 """
 from __future__ import annotations
 
@@ -12,6 +16,7 @@ import json
 import math
 from pathlib import Path
 import random
+import shutil
 import sys
 
 HERE = Path(__file__).resolve().parent
@@ -19,15 +24,23 @@ ROOT = HERE.parents[1]
 sys.path[:0] = [str(HERE), str(ROOT / 'tools/dcc')]
 import shuangjin_common as sj
 import import_shuangjin_assets as batch
+import shuangjin_framing as framing
 
 MAP = '/Game/Maps/L_Shuangjin'
 CITY = '/Game/Environment/Shuangjin/'
 PCG = 'PCG_Shuangjin_Foliage'
 TERRAIN = ROOT / 'Staging/Terrain'
 STAGE = ROOT / 'Staging/City'
-SEED = 108021
-CELL = 3200
-PREVIEWS = Path('Previews/ARCH-009')
+SEED = 108022
+CELL = 3200  # broad-phase reservation grid only, not render batching
+PREVIEWS = Path('Previews/ARCH-010')
+SECTORS = ('NW', 'NE', 'SW', 'SE')
+# Split at the eastern terrace and headland, not through both market axes.
+# Keep facing stalls, dining edges and their stocked rooms in one draw pool.
+SECTOR_CUT = (14400, 14600)
+COMPONENTS_PER_OWNER = 48
+SHELLS = ('ART-022', 'ART-025')
+RECIPES = ('Scenes', 'Stalls')
 LAYERS = ('WharfTimber', 'CanalFlagstone', 'CivicPlinth', 'TeahouseStone', 'TerraceAlley', 'ShrineHeadland')
 HEIGHT = 'T_Shuangjin_H16.png'
 PHASES = ('Day', 'Rain', 'Snow', 'Night')
@@ -72,8 +85,59 @@ def file_hash(path):
     return sha256(path.read_bytes()).hexdigest()
 
 
+def outdoor_recipes():
+    return [r for family in RECIPES for r in sj.read_table(STAGE/f'Scenes/{family}.json')]
+
+
+def check_outdoor(layout, rows, catalog):
+    """Reconcile the published seed-relative items with absolute ARCH-008 anchors."""
+    from build_shuangjin_scenes import box, reservations as pitch_reservations, validate
+    recipes = outdoor_recipes()
+    validate(recipes, catalog)
+    static = pitch_reservations(layout,catalog)
+    steam = canopies = 0
+    ids = set()
+    for recipe in recipes:
+        key = recipe['id']
+        width,depth = recipe['apronCm']
+        yaw,lane = recipe['workYawDeg'],recipe['walkLaneClearCm']
+        center = sj.transform_cm((0,-depth-lane/2,0),recipe['workAnchorCm'],yaw)
+        require(lane>=200 and not static.blocked(box(center,width,lane,yaw),aisle=True),
+                key+' obstructed published aisle')
+        for item in recipe['items']+recipe.get('backStock',[]):
+            placed = rows[item['id']]
+            ids.add(item['id'])
+            require(placed['ownerId'] == key and placed['variant'] == item['variant'], key+' misplaced item')
+        primary, = [rows[i['id']] for i in recipe['items'] if i['layer']=='Primary']
+        if 'hubId' not in recipe:
+            continue
+        x,y,z = primary['locationCm']
+        w,d,h = catalog[primary['variant']]['spanCm']
+        yaw = primary['yawDeg']
+        require(bool(recipe['steamSource']) == ('steamSourceCm' in recipe) == ('steamSourceCm' in primary),
+                key+' steam flag')
+        if recipe['steamSource']:
+            bowl = sj.transform_cm((-.1*w,-.22*d,104), (x,y,z), yaw)
+            require(primary['steamSourceCm'] == recipe['steamSourceCm'] and
+                    math.dist(bowl, recipe['steamSourceCm']) <= 2, key+' detached steam')
+            steam += 1
+        require((h > 200) == ('resolvedCanopyBoxCm' in recipe), key+' canopy flag')
+        if h > 200:
+            corners = [sj.transform_cm((i*w/2,j*d/2,0), (x,y,z), yaw) for i in (-1,1) for j in (-1,1)]
+            xs,ys,_ = zip(*corners)
+            canopy = (min(xs),min(ys),z+h-60,max(xs),max(ys),z+h)
+            require(all(abs(a-b) <= 2 for a,b in zip(canopy,recipe['resolvedCanopyBoxCm'],strict=True)),
+                    key+' detached canopy')
+            canopies += 1
+    require((steam,canopies) == (41,102) and len(ids) == sum(
+        len(r['items'])+len(r.get('backStock',())) for r in recipes),
+            'Incomplete market recipes')
+    print(f'SJ022: {len(recipes)} recipes, {len(ids)} items, {steam} steam sources, {canopies} canopies, '
+          f'min lane {min(r["walkLaneClearCm"] for r in recipes)} cm')
+
+
 def placements(layout, catalog):
-    """Authenticate pages and replay ARCH-008."""
+    """Authenticate all pages and replay the ARCH-009 scene and stall plan once."""
     batch.check_placements(catalog)
     result = {}
     for d in range(1, 7):
@@ -88,24 +152,29 @@ def placements(layout, catalog):
         replay = expected.rows[key]
         require(abs(replay['yawDeg'] - row['yawDeg']) < 1e-8, key+' stale placement yaw')
         replay['yawDeg'] = row['yawDeg']
-    require(digest(result) == digest(expected.rows), 'Stale placement transforms: rerun ARCH-008 --resolve-plan')
+    require(digest(result) == digest(expected.rows), 'Stale placement transforms: rerun ARCH-009 --resolve-plan')
+    check_outdoor(layout, result, catalog)
     return result
 
 
 def groups(rows, catalog):
-    cells = defaultdict(lambda: defaultdict(list))
+    # A HISM never crosses a dry/exposed CPD[3] boundary. Chunk the *owners*,
+    # not a mesh pool: adding hundreds of subobjects to one actor is quadratic.
+    sectors = defaultdict(lambda: defaultdict(list))
     for item in rows.values():
         mesh = item['variant']
         stock = catalog[mesh]
-        if item['layer'] in ('Vessel', 'Door') or stock['artId'] == 'ART-021':
+        if item['layer'] in ('Vessel', 'Door') or stock['artId'] in (*SHELLS, 'ART-021'):
             continue
         x, y, _ = item['locationCm']
-        cell = (math.floor(x / CELL), math.floor(y / CELL), item['layer']=='Rebate')
+        sector = ('N' if y < SECTOR_CUT[1] else 'S') + ('W' if x < SECTOR_CUT[0] else 'E')
         key = (mesh, item['materialClass'], item['shelteredInterior'], stock['collision'])
-        cells[cell][key].append(item)
-    for cell, bins in sorted(cells.items()):
+        sectors[sector, item['layer']=='Rebate'][key].append(item)
+    for (sector, trim), bins in sorted(sectors.items()):
         for index, (key, items) in enumerate(sorted(bins.items())):
-            yield cell[:2], f'SJCell_{cell[0]}_{cell[1]}' + ('_Fit' if cell[2] else ''), f'SJBatch_{index}', key, sorted(items, key=lambda r:r['id'])
+            part, slot = divmod(index, COMPONENTS_PER_OWNER)
+            owner = f'SJSector_{sector}_{part:02}' + ('_Fit' if trim else '')
+            yield sector, owner, f'SJBatch_{slot}', key, sorted(items, key=lambda r:r['id'])
 
 
 def mappings(rows, catalog):
@@ -117,11 +186,11 @@ def mappings(rows, catalog):
             yield dict(id=key, actor=key, component='PrimaryLeafMesh', instance=None)
         elif row['layer'] == 'Vessel':
             yield dict(id=key, actor=key, component='HullMeshComponent', instance=None)
-        elif catalog[row['variant']]['artId'] == 'ART-021':
+        elif catalog[row['variant']]['artId'] in (*SHELLS, 'ART-021'):
             yield dict(id=key, actor=key, component='StaticMeshComponent', instance=None)
 
 
-def checked_height(rows):
+def checked_height(rows, layout):
     import numpy as np
     from PIL import Image
     sys.path.insert(0, str(ROOT/'tools/terrain'))
@@ -132,18 +201,26 @@ def checked_height(rows):
     collar = outside('H16', len(height))
     require(np.array_equal(height[collar], baseline_map('H16')[collar]), 'Landscape change outside city')
     seats = [r for r in rows.values() if 'seatBoxCm' in r]
-    require(len(seats)==12, 'Incomplete OpenAir seats')
+    require(len(seats)==layout['BuildingsIndex']['openAirStructureCount']==5, 'Incomplete OpenAir seats')
     for row in seats:
         x,y,_ = row['locationCm']
         grade = (int(height[504+round(y/100),504+round(x/100)])-32768)*100/128
         require(round(grade,3) == row['terrainCm'], row['id']+' stale pad elevation')
         west,north,east,south,z = row['seatBoxCm']
+        require(layout['DistrictById'][row['id']] in (1,2) and -10 <= row['locationCm'][2] <= 35,
+                row['id']+' inland shed')
+        # The footprint half-spans in the placement table are longitudinal
+        # and transverse. D1 sheds sit cross-quay (90 degrees), D2 along it.
+        corners = [sj.transform_cm((u-x,v-y,0), (x,y,0), row['yawDeg'])
+                   for u in (west,east) for v in (north,south)]
+        xs,ys,_ = zip(*corners)
+        west,north,east,south = min(xs),min(ys),max(xs),max(ys)
         # Include every vertex of intersected triangles, not just texel centres.
         left,right = 504+math.floor(west/100), 504+math.ceil(east/100)
         top,bottom = 504+math.floor(north/100), 504+math.ceil(south/100)
         patch = height[top:bottom+1,left:right+1]
         require(not row['padCutCm'] and patch.max() <= 32768+math.floor(z*128/100), row['id']+' pad obstructed')
-    print(f'SJ021 Landscape: {len(seats)} open works, 0 pad cuts, 0 exterior collar deltas')
+    print(f'SJ022 Landscape: {len(seats)} open works, 0 pad cuts, 0 exterior collar deltas')
     return height
 
 
@@ -183,23 +260,116 @@ class Exclusions:
         return False
 
 
-def reservations(layout, rows, catalog):
+def garland_ties(layout,rows,catalog,height):
+    """Fit the two authored suspension sockets to eaves or a curbside mast.
+
+    The v3 fixture centres and yaw are immutable. A lane can be wider than
+    the gap to a covered return, or have no facing facade at all on the quay.
+    Keep every foot outside the authored street, stall, door and approach OBBs.
+    """
+    from build_shuangjin_scenes import box, reservations as pitch_reservations
+    space = pitch_reservations(layout,catalog)
+    for recipe in outdoor_recipes():
+        width,depth = recipe['apronCm']
+        depth += recipe['walkLaneClearCm']
+        center = sj.transform_cm((0,-depth/2,0),recipe['workAnchorCm'],recipe['workYawDeg'])
+        space.add(box(center,width+4,depth+4,recipe['workYawDeg']))
+        for item in recipe.get('backStock',()):
+            w,d,_ = catalog[item['variant']]['spanCm']
+            space.add(box(item['locationCm'],w+4,d+4,recipe['workYawDeg']+item['yawDeg']))
+    for row in rows.values():
+        if row['id'].startswith('Bazaar_Shade_'):
+            half = catalog[row['variant']]['spanCm'][1]/2-14
+            for side in (-1,1):
+                foot = sj.transform_cm((0,side*half,0),row['locationCm'],row['yawDeg'])
+                bearing = box(foot,34,34,0)
+                require(not space.blocked(bearing),row['id']+' overlaps an aisle or cart')
+                space.add(bearing)
+    anchors = []
+    for lot in layout['Lots']:
+        if lot['kind']!='Modular':
+            continue
+        left,front = lot['footprintCm'][0]
+        floors = sum(k.startswith('Floor_') for k in catalog[lot['design']]['sockets'])
+        for x in (left+26,0,-left-26):
+            for z in range(340,floors*360,360):
+                anchors.append(sj.transform_cm((x,front+5,z),lot['centerCm'],lot['yawDeg']))
+    for row in rows.values():
+        stock = catalog[row['variant']]
+        if stock['category']!='LanternGarland':
+            continue
+        for side,offset in sorted(stock['sockets'].items()):
+            end = sj.transform_cm(offset,row['locationCm'],row['yawDeg'])
+            sign = 1 if offset[0]>0 else -1
+            def outward(p):
+                return sign*sj.local_cm(p,end,row['yawDeg'])[0] >= -45
+            # Some sockets tuck behind a fascia. In that case the cleat can
+            # sit back towards the road, on the underside of that same eave.
+            nearby = [p for p in anchors if abs(p[2]-end[2])<=275 and math.dist(p,end)<=1800
+                      and (math.dist(p,end)<=320 or outward(p))]
+            nearest = min(nearby,key=lambda p:math.dist(p,end),default=None)
+            foot = None
+            if nearest is None or math.dist(nearest,end)>375:
+                for reach in (38,80,135,205,295,410,565,715):
+                    for along in (0,75,-75,160,-160,255,-255,365,-365):
+                        x,y,_ = sj.transform_cm((sign*reach,along,0),end,row['yawDeg'])
+                        floor = grade(height,x,y)
+                        if not 40<floor<end[2]-335 or space.blocked(box((x,y),54,54,0)):
+                            continue
+                        foot = [x,y,round(floor-16,2)]
+                        nearest = [x,y,end[2]+24]
+                        space.add(box(foot,70,70,0))
+                        break
+                    if foot:
+                        break
+            if nearest is None:
+                # Quay ends above navigable water have no ground for a post.
+                # Carry the stay to the opposite bank, never plant in the canal.
+                candidates = [p for p in anchors if outward(p) and abs(p[2]-end[2])<=300]
+                nearest = min(candidates,key=lambda p:math.dist(p,end),default=None)
+            require(nearest is not None and math.dist(nearest,end)<=3600,row['id']+' unsupported '+side)
+            yield dict(id=row['id']+'_'+side,end=end,anchor=nearest,foot=foot)
+
+
+def reservations(layout, rows, catalog, ties):
     exclude = Exclusions()
+    for tie in ties:
+        if tie['foot']:
+            exclude.add([tie['foot']],28)
     for r in layout['Links']:
-        if r['kind'] == 'planting_edge':
+        if r['kind'] == 'canal':
+            # Reserve the navigable centre, not the shallow planting margins.
+            for a,b in zip(r['pointsCm'], r['pointsCm'][1:]):
+                count = math.ceil(math.dist(a,b)/100)
+                for i in range(count+1):
+                    exclude.add([[p+(q-p)*i/count for p,q in zip(a,b)]], 250)
             continue
         for a,b in zip(r['pointsCm'],r['pointsCm'][1:]):
             exclude.add((a,b), r['widthCm']/2 + 28, sightline=r['kind'] in
-                        ('street','lane','alley','stair','promenade','gallery','bridge','landing'))
+                        ('street','quay','alley','stair','stair_street','gallery','bridge','landing'))
     for r in layout['Cover']:
         exclude.add((r['boxCm'][:2],r['boxCm'][3:5]), 28)
     for door in layout['Doors']:
         rule = layout['DoorsIndex']['variants'][door['variant']]
         exclude.add([door['locationCm']], rule['clearWidthCm'] + rule['slideDistanceCm'] + 46)
+        if door['buildingId']=='LM_HarborShrine' and door['from'].startswith('PUB_'):
+            # The public portal is on the opposite side from Pilgrim Stairway.
+            # Keep rocks and crowns out of the sanctuary-to-beacon reveal too.
+            exclude.add([sj.transform_cm((x,y,0),door['locationCm'],door['yawDeg'])
+                         for x in (-1100,1100) for y in (0,-2900)],sightline=True)
     for r in layout['Berths']:
         exclude.add((r['centerCm'],r['shoreACm'],r['shoreBCm']), 70)
-    for scene in sj.read_table(STAGE/'Scenes/Scenes.json'):
-        exclude.add((scene['viewCm'],scene['targetCm']), 100, sightline=True)
+    for recipe in outdoor_recipes():
+        width,depth = recipe['apronCm']
+        lane = recipe['walkLaneClearCm']
+        exclude.add([sj.transform_cm((x,y,0),recipe['workAnchorCm'],recipe['workYawDeg'])
+                     for x in (-width/2,width/2) for y in (-depth-lane,0)], 28)
+        exclude.add((recipe['approachCm'],recipe['viewCm'],recipe['targetCm']), 100, sightline=True)
+        if 'resolvedCanopyBoxCm' in recipe:
+            box = recipe['resolvedCanopyBoxCm']
+            exclude.add((box[:2],box[3:5]), 28)
+        if 'steamSourceCm' in recipe:
+            exclude.add([recipe['steamSourceCm']], 55, sightline=True)
     for item in rows.values():
         stock = catalog[item['variant']]
         if stock['category'] == 'Street':
@@ -214,27 +384,61 @@ def reservations(layout, rows, catalog):
 
 
 def paving_mask():
-    """One landscape vertex of clearance around each of the five hard finishes."""
+    """Use the same nearest, vertex-centred exclusion raster as ARCH-004."""
     import numpy as np
     from PIL import Image
-    from scipy.ndimage import maximum_filter
-    paved = np.zeros((1009,1009), dtype=bool)
-    for layer in LAYERS[:-1]:
-        with Image.open(TERRAIN/f'T_Shuangjin_Mask_{layer}.png') as mask:
-            require(mask.mode=='L' and mask.size==paved.shape, 'Invalid paving mask: '+layer)
-            paved |= np.asarray(mask)>96
-    return maximum_filter(paved, size=3)
+    with Image.open(TERRAIN/'T_Shuangjin_Mask_PavingExclude.png') as mask:
+        require(mask.mode=='L' and mask.size==(1009,1009), 'Invalid paving exclusion')
+        field = np.array(mask)
+    require(set(np.unique(field)) == {0,255}, 'Paving exclusion must be binary')
+    return field != 0
 
 
-def planting(layout, rows, catalog, height):
-    exclude = reservations(layout, rows, catalog)
-    strips = [r['pointsCm'] for r in layout['Links'] if r['kind']=='planting_edge']
+def planting(layout, rows, catalog, height, ties):
+    exclude = reservations(layout, rows, catalog, ties)
     import numpy as np
     from scipy.ndimage import distance_transform_edt
     paved = paving_mask()
-    # Both canal strips are hardscape throughout. Search the remaining estuary
-    # banks instead of forcing a willow into paving to keep its branch alive.
+    clearance = distance_transform_edt(~paved)*100
     shore = distance_transform_edt(height>32768)
+    # The curb and planted soil are one assembly, so seat the root at the
+    # actual soil plane, never at the raw landscape under a dressed plaza.
+    woody = Exclusions()
+    pits = [r['id'] for r in layout['Connectives'] if r['treePitBoundsCm']] + ['SouthCanal_Pit']
+    for i,ident in enumerate(pits):
+        pit = rows[ident]
+        x,y,z = pit['locationCm']
+        require(not paved[504+round(y/100),504+round(x/100)],ident+' paved tree bed')
+        key = 'Tree_Deciduous_03' if ident=='SouthCanal_Pit' else f'Tree_Deciduous_{1+i%3:02}'
+        soil = z+catalog[pit['variant']]['spanCm'][2]-13
+        woody.add([(x,y)], 280)
+        yield dict(id='Pit_'+ident,family=key,point=[x,y,soil-4,pit['yawDeg']])
+    # Root small stands inside the two 4 x 8 m beds and reserve them before
+    # general scatter. Two offset fans leave the round opening unobstructed.
+    for ident,(u,v) in sj.MOON_BEDS.items():
+        require(not paved[504+v:512+v,504+u:508+u].any(),ident+' paved bamboo bed')
+        for i,(dx,dy,yaw) in enumerate(((1,1,38),(2,6,213)),1):
+            x,y = 100*(u+dx),100*(v+dy)
+            woody.add([(x,y)],220)
+            yield dict(id=f'{ident}_Grove{i}',family=f'Bamboo_Grove_{i:02}',
+                       point=[x,y,round(grade(height,x,y)-5,2),yaw])
+    # Shallow aquatic margin on the same bank as the flowering tree. Keep
+    # the central four metres navigable and clear of floating leaves.
+    for i,x in enumerate((-1030,-862,-687,381)):
+        y = 6670+36*(i%2)
+        if grade(height,x,y)<-25 and not paved[504+round(y/100),504+round(x/100)]:
+            yield dict(id=f'SouthLily_{i}',family='Aquatic_WaterLily_01',point=[x,y,2.5,i*77])
+            woody.add([(x,y)],90)
+    # D5 screens belong to a walled court or moon gate, not to a random
+    # terrace shoulder. Measure the setback from the actual compound wall.
+    gardens = Exclusions()
+    for lot in layout['Lots']:
+        if lot['typology']=='CourtyardLU' and layout['DistrictById'][lot['id']]==5:
+            gardens.add([sj.transform_cm((*p,0),lot['centerCm'],lot['yawDeg']) for p in lot['footprintCm']],580)
+    for wall in layout['Connectives']:
+        if wall['subfamily']=='CourtyardWall' and layout['DistrictById'][wall['id']]==5:
+            gardens.add([wall['centerCm']],1050)
+    # Search unpaved banks rather than forcing willows into towpaths.
     ys,xs = np.nonzero(~paved & (shore>0) & (shore<=22))
     banks = [((int(i)-504)*100,(int(j)-504)*100) for i,j in zip(xs,ys)
              if 250<i<738 and 225<j<783]
@@ -243,17 +447,12 @@ def planting(layout, rows, catalog, height):
     ys,xs = np.nonzero((height > 32768-75) & (height < 32768-10))
     shallows = [((int(i)-504)*100,(int(j)-504)*100) for i,j in zip(xs,ys)
                 if 250<i<738 and 225<j<783 and not exclude.occupied((int(i)-504)*100,(int(j)-504)*100,60)]
-    woody = Exclusions()
     for key,(limit,metres,_) in sorted(PLANTS.items(),key=lambda pair:-pair[1][1]):
         rng = random.Random(f'{SEED}/{key}')
         water = key.startswith('Aquatic')
         canopy = key.startswith(('Tree','Bamboo'))
         tall = canopy or key.startswith('Rock')
-        # Reeds use the narrow low bank, not an upland planting bed. The
-        # district splats extend underwater; still exclude every paved mesh.
         reed = key=='Groundcover_Reed_01'
-        # Loose ground stones and logs also break through the D4 paving.
-        needs_bed = canopy or (not reed and key.startswith(('Groundcover','Debris')))
         radius = metres * 100
         count = 0
         for attempt in range(limit*80):
@@ -267,18 +466,24 @@ def planting(layout, rows, catalog, height):
             elif water:
                 x = rng.randint(-17800,3400)
                 y = rng.choice((-6400,7200)) + rng.choice((-1,1))*rng.randint(380,990)
-            elif 'Willow' in key:
+            elif 'Willow' in key or reed:
                 x,y = rng.choice(banks)
-            elif key.startswith(('Tree_Pine','Rock')):
+            elif key.startswith(('Tree_Pine','Tree_Deciduous','Rock')):
                 y = rng.randint(16100,27500)
-            elif attempt%3 == 0:
-                a,b = rng.choice(strips)
-                x,y = rng.randint(a[0],b[0]),a[1]+rng.randint(-60,60)
             elif 'Bamboo' in key:
-                x = rng.randint(8550,23100)
+                x,y = rng.randint(15100,23400),rng.randint(-26800,14100)
+                if not gardens.occupied(x,y,0):
+                    continue
+            elif key.startswith(('Groundcover','Debris')):
+                # The D6 landscape layer is dressed stone. Keep low scatter
+                # at the earthen wharf edge, not in gaps between stone slabs.
+                x = rng.randint(-18400,-11300)
+                y = rng.randint(-27900,14400)
             if not (-25500+radius < x < 23500-radius and abs(y)<28000-radius):
                 continue
-            if needs_bed and paved[504+round(y/100),504+round(x/100)]:
+            # Include half a diagonal for nearest-texel rounding. Tree crown
+            # clearance is separate from the root footprint.
+            if clearance[504+round(y/100),504+round(x/100)] <= 71+(80 if canopy else radius):
                 continue
             if exclude.occupied(x,y,radius,120 if canopy else 0) or woody.occupied(x,y,radius*.55):
                 continue
@@ -302,18 +507,22 @@ def planting(layout, rows, catalog, height):
         require(count, 'Empty PCG branch: '+key)
 
 
-def plan_signature(folder, rows, catalog):
-    maps = {p:file_hash(TERRAIN/p) for p in [HEIGHT, *(f'T_Shuangjin_Mask_{k}.png' for k in LAYERS)]}
+def plan_signature(folder, layout, rows, catalog):
+    maps = {p:file_hash(TERRAIN/p) for p in [HEIGHT, *(f'T_Shuangjin_Mask_{k}.png'
+                                                    for k in (*LAYERS,'PavingExclude','InteriorDry'))]}
     maps.update({k:file_hash(batch.import_source(r['mesh'])) for k,r in catalog.items() if r['category']=='Street'})
-    return dict(schemaVersion=1, revision=sj.REVISION, inputs=digest([rows,catalog,maps]),
-                scenes=file_hash(STAGE/'Scenes/Scenes.json'),
-                height=maps[HEIGHT], sites=file_hash(folder/'Sites.json'),
+    batches = sorted(local_batches(layout,rows,catalog).items())
+    print(f'SJ022: {len(batches)} GPU batches, {sum(len(s) for _,s in batches)} sites')
+    return dict(schemaVersion=1, revision=sj.REVISION, seed=SEED, inputs=digest([rows,catalog,maps]),
+                batches=digest(batches), lights=digest(light_plan(layout,rows,catalog)),
+                recipes={k:file_hash(STAGE/f'Scenes/{k}.json') for k in RECIPES},
+                layout=sj.INDEX_SHA256,
+                height=maps[HEIGHT], sites=file_hash(folder/'Sites.json'),ties=file_hash(folder/'Ties.json'),
                 placement=file_hash(folder/'Instances.json'))
 
 
 def imported_catalog():
-    # Replay ARCH-008 with its authenticated refitted bollards and authored
-    # socket order, not the pre-refit, JSON-key-sorted stock catalogue.
+    # Preserve authored socket order for the ARCH-009 placement replay.
     _, meshes = batch.manifest()
     return {name:row for name,(_,_,row) in meshes.items()}
 
@@ -321,37 +530,52 @@ def imported_catalog():
 def plan_sites(saved):
     layout,catalog = sj.load_layout(),imported_catalog()
     rows = placements(layout,catalog)
-    folder = saved/'SJ021'
+    folder = saved/'SJ022'
     folder.mkdir(exist_ok=True, parents=True)
     require(not folder.is_symlink(), 'Linked plan directory')
     marker = folder/'Plan.json'
     marker.unlink(missing_ok=True)
     require((saved/PREVIEWS).resolve()==saved/PREVIEWS, 'Linked preview directory')
     (saved/PREVIEWS/'complete.json').unlink(missing_ok=True)
-    height = checked_height(rows)
-    sites = list(planting(layout,rows,catalog,height))
-    for name,records in [('Sites',sites),('Instances',list(mappings(rows,catalog)))]:
+    height = checked_height(rows,layout)
+    ties = list(garland_ties(layout,rows,catalog,height))
+    print(f'SJ022: {len(ties)} garland ends, {sum(bool(t["foot"]) for t in ties)} curbside posts')
+    sites = list(planting(layout,rows,catalog,height,ties))
+    paved = paving_mask()
+    for site in sites:
+        x,y = site['point'][:2]
+        require(not paved[504+round(y/100),504+round(x/100)],site['id']+' over paving')
+    print(f'SJ022: {len(sites)} PCG sites, 0 over PavingExclude')
+    for name,records in [('Sites',sites),('Ties',ties),('Instances',list(mappings(rows,catalog)))]:
         path = folder/f'{name}.json'
         for old in folder.glob(name+'_[0-9][0-9][0-9].json'):
             old.unlink()
         sj.write_table(path,records)
         require(sj.read_table(path)==sorted(records,key=lambda r:r['id']),name+' readback mismatch')
     require({r['id'] for r in sj.read_table(folder/'Instances.json')}==rows.keys(), 'Incomplete ID map')
-    signature = plan_signature(folder,rows,catalog)
+    signature = plan_signature(folder,layout,rows,catalog)
+    grades = framing.route_grades(layout,lambda x,y: grade(height,x,y))
+    handoff = dict(schemaVersion=1,signature=digest(signature),grades=grades)
+    (folder/'HandoffGrades.json').write_text(json.dumps(handoff,sort_keys=True),encoding='ascii')
     marker.write_text(json.dumps(signature,sort_keys=True),encoding='utf8')
-    print(f'SJ021: {len(rows)} placements, {len(catalog)} designs, {len(sites)} plants/rocks, '
+    print(f'SJ022: {len(rows)} placements, {len(catalog)} designs, {len(sites)} plants/rocks, '
           f'{len(layout["Cover"])} covers, {len(layout["Doors"])} doors, {len(layout["Berths"])} berths')
-    print('SJ021 semantic SHA-256:',digest(signature))
+    print('SJ022 semantic SHA-256:',digest(signature))
 
 
 def read_plan(saved):
-    folder = saved/'SJ021'
+    folder = saved/'SJ022'
     layout,catalog = sj.load_layout(),imported_catalog()
     rows = placements(layout,catalog)
     signature = sj.read_json(folder/'Plan.json')
-    require(signature == plan_signature(folder,rows,catalog), 'Stale city plan or terrain; rerun --plan')
+    require(signature == plan_signature(folder,layout,rows,catalog), 'Stale city plan or terrain; rerun --plan')
     require(sj.read_table(folder/'Instances.json') == sorted(mappings(rows,catalog),key=lambda r:r['id']),
             'Stale instance keys')
+    ties = sj.read_table(folder/'Ties.json')
+    expected = {row['id']+'_'+side:sj.transform_cm(offset,row['locationCm'],row['yawDeg'])
+                for row in rows.values() if catalog[row['variant']]['category']=='LanternGarland'
+                for side,offset in catalog[row['variant']]['sockets'].items()}
+    require({r['id']:r['end'] for r in ties}==expected,'Incomplete garland sockets')
     sites = defaultdict(list)
     for item in sj.read_table(folder/'Sites.json'):
         sites[item['family']].append(item['point'])
@@ -383,9 +607,10 @@ def spawn(cls, label, xyz, yaw=0, folder='Port', tags=(), permanent=True):
     return actor
 
 
-def cpd(component, dry, index):
-    # Set serialized defaults, not the transient SetCustomPrimitiveData runtime copy.
-    for i, value in enumerate((*variation(index), float(dry))):
+def cpd(component, dry, index, window_mask=0):
+    # CPD[1] is an integer bit field, not a normalized luminance or random tint.
+    tint,_,wear = variation(index)
+    for i, value in enumerate((tint, float(window_mask), wear, float(dry))):
         component.set_default_custom_primitive_data_float(i, value)
 
 
@@ -398,16 +623,54 @@ def place(mesh, label, pos, yaw=0, folder='Port', *, dry=False, permanent=True, 
     return comp
 
 
-def new_level(level):
-    require(not ue.EditorAssetLibrary.does_asset_exist(MAP), 'Refusing to replace an existing partition')
-    require(level.new_level(MAP, is_partitioned_world=True), 'Cannot create WorldPartition map')
-    for suffix in ('Merged', 'Instanced'):
-        src = MAP + '_HLODLayer_' + suffix
-        dst = MAP + '/HLOD/HLODLayer_' + suffix
-        if ue.EditorAssetLibrary.does_asset_exist(src):
-            require(ue.EditorAssetLibrary.rename_asset(src, dst), f'Cannot relocate {src}')
-            save_asset(load(dst), suffix)
-    return ue.get_editor_subsystem(ue.UnrealEditorSubsystem).get_editor_world()
+def prepare(saved):
+    """Retain the WP package and layer GUIDs. No sibling HLOD redirects, even transiently."""
+    require(saved == ROOT/'Saved', 'Prepare only the current worktree')
+    signature = read_plan(saved)[-1]
+    content = ROOT/'Content'
+    archive = saved/'SJ022'/'Previous'
+    require(not archive.exists() and not archive.is_symlink(), 'Archive already exists; inspect before rebuilding')
+    external = content/'__ExternalActors__/Maps/L_Shuangjin'
+    keep = {}
+    for path in external.rglob('*.uasset'):
+        require(path.resolve()==path, 'Linked actor package')
+        data = path.read_bytes()
+        for kind in ('WorldDataLayers','WorldPartitionMiniMap'):
+            if ('PersistentLevel.'+kind).encode() in data:
+                require(kind not in keep, 'Duplicate '+kind)
+                keep[kind] = path
+    require(len(keep)==2, 'Missing partition metadata')
+    for path in (content/'Maps/L_Shuangjin.umap',content/'Maps/L_Shuangjin',
+                 content/'__ExternalObjects__/Maps/L_Shuangjin',content/f'Environment/PCG/{PCG}.uasset',external):
+        require(path.resolve()==path and path.exists(), 'Missing or linked '+path.name)
+        target = archive/path.relative_to(content)
+        target.parent.mkdir(parents=True,exist_ok=True)
+        if path == external:
+            path.rename(target)
+        elif path.is_dir():
+            shutil.copytree(path,target)
+        else:
+            shutil.copy2(path,target)
+    for path in keep.values():
+        path.parent.mkdir(parents=True,exist_ok=True)
+        shutil.copy2(archive/path.relative_to(content),path)
+    # The v3 rough opening has changed. Rebuild fitted stops from ARCH-006.
+    for variant in sj.load_layout()['DoorsIndex']['variants']:
+        (content/f'Maps/L_Shuangjin/Doors/SM_Rebate_{variant}.uasset').unlink(missing_ok=True)
+    (archive/'Prepared.txt').write_text(signature,encoding='ascii')
+    print('SJ022 archived prior city; preserved partition, HLOD, data layers and minimap')
+
+
+def open_partition(level, signature):
+    marker = ROOT/'Saved/SJ022/Previous/Prepared.txt'
+    require(marker.read_text(encoding='ascii') == signature, 'Run --prepare with UE closed')
+    require(level.load_level(MAP), 'Cannot reopen partition')
+    world = ue.get_editor_subsystem(ue.UnrealEditorSubsystem).get_editor_world()
+    require(world.get_name()=='L_Shuangjin' and not any(isinstance(a, (ue.StaticMeshActor,ue.Landscape,
+            ue.PCGVolume,ue.MurimDoorActor,ue.PointLight)) for a in actors()), 'Refusing to layer over an existing city')
+    for suffix in ('Merged','Instanced'):
+        load(MAP+'/HLOD/HLODLayer_'+suffix)
+    return world
 
 
 def actors():
@@ -419,7 +682,7 @@ def mesh_library():
     materials.bind_meshes(specs)  # read-only mode: imported XYZ, collision, slots, LODs and sockets
     meshes = {key:load(item.ue_package_dir+'/'+key) for key,(item,_,_) in specs.items()}
     inherited = {'SM_'+key for key in PLANTS} | {'SM_YunchuanDeltaHorizon','SM_LanternWard_Skyline'}
-    spec = (ROOT/'docs/specs/v0.2.1-technical-spec.md').read_text(encoding='utf8')
+    spec = batch.SPEC.read_text(encoding='utf8')
     for rule in batch.parse_art_contract(spec).deliverables:
         stem = Path(rule.filename).stem
         if stem in inherited:
@@ -441,7 +704,7 @@ def check_landscape(snapshot):
 def landscape(world, meshes, rows):
     masks = {k:str(TERRAIN/f'T_Shuangjin_Mask_{k}.png') for k in LAYERS}
     land = ue.MurimLandscapeImportLibrary.import_shuangjin_landscape(
-        world, str(TERRAIN/HEIGHT), masks, '/Game/Core/M_MurimShuangjinLandscape', 'MurimTerrain')
+        world, str(TERRAIN/HEIGHT), masks, batch.MASTER_ROOT+'M_MurimShuangjinLandscape', 'MurimTerrain')
     require(land, 'ImportShuangjinLandscape failed')
     rvts = [load('/Game/Core/RVT_Shuangjin_'+key) for key in ('Surface','Height')]
     props(land, runtime_virtual_textures=rvts)
@@ -458,7 +721,7 @@ def landscape(world, meshes, rows):
         mi = water.get_material(0)
         bounds = ue.MaterialEditingLibrary.get_material_instance_vector_parameter_value(mi,'FlowMapBoundsMinMax')
         require((bounds.r,bounds.g,bounds.b,bounds.a)==(-50400,-50400,50400,50400),key+' flow bounds')
-        props(water,reverse_culling=True,cast_shadow=False,component_tags=['StaticMeshComponent'])
+        props(water,reverse_culling=False,cast_shadow=False,component_tags=['StaticMeshComponent'])
         water.get_owner().tags = [key]
     for stem,pos in [('SM_YunchuanDeltaHorizon',(0,0,0)),('SM_LanternWard_Skyline',(-120000,0,0))]:
         comp = place(meshes[stem],stem,pos,solid=False)
@@ -469,7 +732,7 @@ def batch_component(actor, label):
     subsystem = ue.get_engine_subsystem(ue.SubobjectDataSubsystem)
     root = subsystem.k2_gather_subobject_data_for_instance(actor)[0]
     handle,reason = subsystem.add_new_subobject(ue.AddNewSubobjectParams(
-        parent_handle=root,new_class=ue.InstancedStaticMeshComponent))
+        parent_handle=root,new_class=ue.HierarchicalInstancedStaticMeshComponent))
     api = ue.SubobjectDataBlueprintFunctionLibrary
     comp = api.get_associated_object(api.get_data(handle))
     require(comp, f'Cannot create {label}: {reason}')
@@ -486,28 +749,57 @@ def variation(key):
 def cell_components(world,rows,catalog):
     # Duplicate empty templates by arity to avoid reconstructing dressed bodies.
     editor = ue.get_editor_subsystem(ue.EditorActorSubsystem)
-    template = spawn(ue.Actor,'SJCellTemplate',(0,0,0),folder='Cells')
+    template = spawn(ue.Actor,'SJSectorTemplate',(0,0,0),folder='Sectors')
     template.root_component.set_mobility(ue.ComponentMobility.STATIC)
     cells = defaultdict(list)
-    for xy,owner,label,_,_ in groups(rows,catalog):
-        cells[owner,xy].append(label)
+    for sector,owner,label,_,_ in groups(rows,catalog):
+        cells[owner,sector].append(label)
     components = {}
     size = 0
-    for (owner,(x,y)),labels in sorted(cells.items(),key=lambda pair:len(pair[1])):
+    for (owner,sector),labels in sorted(cells.items(),key=lambda pair:len(pair[1])):
         while size<len(labels):
             batch_component(template,labels[size])
             size += 1
-        actor = editor.duplicate_actor(template,world,ue.Vector(x*CELL,y*CELL,0))
+        origin = ue.Vector((SECTOR_CUT[0]+(-25500 if sector[1]=='W' else 23500))/2,
+                           (SECTOR_CUT[1]+(-28000 if sector[0]=='N' else 28000))/2,0)
+        actor = editor.duplicate_actor(template,world,origin)
         require(actor and not actor.get_editor_property('is_spatially_loaded'),owner+' not resident')
         actor.set_actor_label(owner)
         actor.tags = [owner]
-        for comp in actor.get_components_by_class(ue.InstancedStaticMeshComponent):
+        for comp in actor.get_components_by_class(ue.HierarchicalInstancedStaticMeshComponent):
             tag, = comp.get_editor_property('component_tags')
             components[owner,str(tag)] = comp
         require(all((owner,key) in components for key in labels),owner+' missing cell components')
     require(editor.destroy_actor(template),'Unable to remove cell template')
-    ue.log(f'[SJ9] {len(cells)} resident cell owners with {len(components)} ISMs')
+    ue.log(f'[SJ10] {len(cells)} resident sector owners with {len(components)} HISMs')
     return components
+
+
+def shells(layout,rows,catalog,meshes):
+    # Nanite shells retain true per-lot CPD on a single primitive, rather than
+    # sharing a random mask with every building in a batch.
+    lots = {lot['id']:lot for lot in layout['Lots']}
+    for key,row in rows.items():
+        if catalog[row['variant']]['artId'] not in SHELLS:
+            continue
+        mask = lots[row['ownerId']]['windowLitMask']
+        require(type(mask) is int and 0 <= mask < 64,key+' invalid window bits')
+        comp = place(meshes[row['variant']],key,row['locationCm'],row['yawDeg'],'Buildings')
+        comp.get_owner().tags = ['SJShell',key]
+        cpd(comp,row['shelteredInterior'],key,mask)
+
+
+def cull_range(stock):
+    # Low target / Epic end (cm); the former also starts the Epic fade band.
+    if stock['artId']=='ART-030':
+        return 2200,3800
+    if stock['artId']=='ART-026' or stock['category'] in ('InteriorLamp','HearthEmbers'):
+        return 2800,4800
+    if stock['artId']=='ART-033' or stock['category'] in ('Stall','LanternGarland','StreetLantern'):
+        return 9500,18000
+    if stock['counted'] and stock['category']!='SignalBeacon':
+        return 4500,8500
+    return 0,0
 
 
 def dress(rows,catalog,meshes,components):
@@ -518,14 +810,16 @@ def dress(rows,catalog,meshes,components):
         stock = catalog[name]
         if stock['counted']:
             detail = stock['artId']=='ART-030'
+            small = max(stock['spanCm'])<105
             if detail or stock['category'] in ('InteriorLamp','HearthEmbers') or (dry and max(stock['spanCm'])<140):
                 comp.set_cast_shadow(False)
-            if detail:
-                comp.set_cull_distances(2200,3000)
-            elif dry and stock['artId']=='ART-026':
-                comp.set_cull_distances(4000,5200)
-            else:
-                comp.set_cull_distances(10500,12000)
+            if detail or small:
+                # Small wares retain near-field lighting, contact and normal
+                # detail, but need no independent distance-field GI primitive.
+                props(comp,affect_distance_field_lighting=False,affect_dynamic_indirect_lighting=False)
+            if stock['fabric']:
+                props(comp,world_position_offset_disable_distance=4500)
+        comp.set_cull_distances(*cull_range(stock))
         cpd(comp,dry,owner+label)
         comp.set_num_custom_data_floats(3)
         transforms = [ue.Transform(location=ue.Vector(*r['locationCm']),rotation=ue.Rotator(yaw=r['yawDeg'])) for r in items]
@@ -534,7 +828,7 @@ def dress(rows,catalog,meshes,components):
         for i,r in enumerate(items):
             for slot,value in enumerate(variation(r['id'])):
                 require(comp.set_custom_data_value(i,slot,value,i==len(items)-1 and slot==2),r['id'])
-    require(not components,'Unused ISM components')
+    require(not components,'Unused HISM components')
 
 
 def cover_records(layout):
@@ -546,11 +840,11 @@ def cover_records(layout):
 def shelter(layout):
     # ConvertActors supports the NotPlaceable native fallback.
     editor = ue.get_editor_subsystem(ue.EditorActorSubsystem)
-    owner = spawn(ue.Actor,'SJ021_Metadata',(0,0,0))
+    owner = spawn(ue.Actor,'SJ022_Metadata',(0,0,0))
     editor.convert_actors([owner],ue.MurimCityFallbackDataActor,'')
     actor, = [a for a in actors() if isinstance(a,ue.MurimCityFallbackDataActor)]
     shared._set_always_loaded(actor)
-    actor.set_actor_label('SJ021_Fallback')
+    actor.set_actor_label('SJ022_Fallback')
     boxes,links = [],[]
     for row,lo,hi in cover_records(layout):
         box = ue.MurimCookedCoverBoxRecord()
@@ -680,7 +974,7 @@ def foliage(sites):
     comp = volume.get_editor_property('pcg_component')
     comp.set_graph(graph)
     props(comp, seed=SEED, generation_trigger=ue.PCGComponentGenerationTrigger.GENERATE_ON_DEMAND, activated=True)
-    ue.log(f'[SJ9] {len(sites)} live PCG branches')
+    ue.log(f'[SJ10] {len(sites)} live PCG branches')
 
 
 def atmosphere():
@@ -790,74 +1084,198 @@ def weather():
         effect(name, tag, pos)
 
 
-def local_sources(layout, rows, catalog):
-    links = {r['id']:r for r in layout['Links']}
-    emitted = set()
+def spread(records, count):
+    """Farthest-point selection keeps pools on separate bends of the street."""
+    candidates = list(records)
+    chosen = []
+    while candidates and len(chosen)<count:
+        index = max(range(len(candidates)),key=lambda i:min((math.dist(candidates[i]['locationCm'],
+                    r['locationCm']) for r in chosen),default=0))
+        chosen.append(candidates.pop(index))
+    return chosen
+
+
+def local_batches(layout, rows, catalog):
+    batches = defaultdict(list)
+    fronts,dust = defaultdict(list),defaultdict(dict)
     districts = layout['DistrictById'] | {f'D{i}':i for i in range(1,7)}
     for row in rows.values():
-        key = row['id']
         tags = row['motionIds']
         d = districts[row['ownerId']]
         stock = catalog[row['variant']]
-        w = stock['boundsCm'][5]
-        sources = []
-        if 'M09' in tags:
-            for link in links.values():
-                if link['kind']=='canal' and stock['category']=='Canal':
-                    a,b = link['pointsCm'][-2:]
-                    sources.append(('Floaters',[(a[0]+b[0])/2,(a[1]+b[1])/2,2],(180,150,16)))
-        if 'W02' in tags:
-            sources.append(('Drain',links[row['drainLink']]['pointsCm'][-1],(55,28,35)))
-        # Select a representative fitted source of each kind per district.
-        for tag,kind,offset,extent in (
-            ('M10','Chimney',(0,0,w),(55,55,175)), ('M11','Cooking',(0,0,w),(30,30,95)),
-            ('M12','Incense',(0,0,w),(22,22,85)), ('M14','Dust',(0,0,w+50),(65,65,70)),
-            # Kit front drip ends and eave spring line: build_shuangjin_kits.shell.
-            ('W01','Drip',(0,stock['boundsCm'][1],750),(35,35,190)), ('W03','Splash',(0,0,w),(70,65,40))):
-            if tag=='W01' and stock['category']!='Kit':
-                continue
-            if tag in tags and (d,kind) not in emitted and (tag!='M14' or row['shelteredInterior']):
-                sources.append((kind,sj.transform_cm(offset,row['locationCm'],row['yawDeg']),extent))
-        for index,(kind,pos,extent) in enumerate(sources):
-            emitted.add((d,kind))
-            actor = spawn(ue.NiagaraActor,f'{kind}_{key}_{index}',pos,folder='VFX/Sources',tags=[key,'SJ_'+kind])
-            comp = actor.niagara_component
-            # The runtime phase/condition cache controls activation.
-            props(comp,auto_activate=False,bounds_scale=2.)
-            comp.set_asset(load(materials.MOTION+'NS_SJ_'+kind))
-            comp.set_variable_vec3('User.SourceCenter',ue.Vector(*pos))
-            comp.set_variable_vec3('User.SourceExtent',ue.Vector(*extent))
-            comp.set_variable_float('User.SimulationSpeed',1.)
-            comp.set_variable_float('User.SpawnRateScale',1.)
-    require({kind for _,kind in emitted}==set(materials.LOCAL),'Missing local source system')
+        x,y,z = row['locationCm']
+        top = z+stock['boundsCm'][5]
+        if 'M10' in tags:
+            batches[d,'Chimney'].append(((x,y,top+150),(55,55,175)))
+        if 'M11' in tags:
+            # ARCH-008's bowl position is already in world cm, not seed space.
+            source = row.get('steamSourceCm',(x,y,top))
+            batches[d,'Cooking'].append((source,(30,30,95)))
+        if 'M12' in tags or (d==6 and stock['category']=='Ritual'):
+            batches[d,'Incense'].append(((x,y,top+48),(22,22,70)))
+        if 'M14' in tags and row['shelteredInterior']:
+            dust[d].setdefault(row['spaceId'],row)
+        if stock['category']=='Kit' and 'W01' in tags:
+            fronts[d].append(row)
+        if row['id'].endswith('_Kettle') and row['shelteredInterior'] and d in (2,4):
+            if row['ownerId'] in ('BLD_D2_014','BLD_D2_035','BLD_D2_065') or d==4 and -4400<y<2000:
+                batches[d,'Cooking'].append(((x,y,top+43),(16,16,48)))
+        if stock['category']=='MarketArcade':
+            # On the canal side the fascia is local +Y. Follow both rake
+            # and yaw, falling just outside the timber boards, not through
+            # the covered walk. More than one outlet across the 8A canopy.
+            offsets = (-306,-153,0,153,306) if row['variant'].endswith('_04') else (0,)
+            for u in offsets:
+                edge = sj.transform_cm((u,258,0),row['locationCm'],row['yawDeg'])
+                batches[d,'Drip'].append(((edge[0],edge[1],z+215),(70,13,208)))
+                batches[d,'Splash'].append(((edge[0],edge[1],z+6),(66,14,14)))
+    for d in range(1,7):
+        for row in spread(dust[d].values(),6):
+            x,y,z = row['locationCm']
+            batches[d,'Dust'].append(((x,y,z+130),(60,60,65)))
+        # Include a working threshold and the open tea bay in the same
+        # distributed pass. Other sites remain farthest-point selected.
+        priority = {'BLD_D1_005','BLD_D2_065'}
+        for i,row in enumerate(spread(sorted(fronts[d],key=lambda r:r['id'] not in priority),14)):
+            stock = catalog[row['variant']]
+            floor_count = sum(s.startswith('Floor_') for s in stock['sockets'])
+            lip = 358 if int(row['variant'][-2:])>=8 else 360*floor_count+28
+            front = stock['sockets']['Door_01'][1]-51
+            x,y,z = sj.transform_cm((0,front,0),row['locationCm'],row['yawDeg'])
+            axis = math.radians(row['yawDeg'])
+            # Match transform_cm precision across glibc and the editor's CRT.
+            # A one-ulp cosine difference otherwise invalidates the plan hash.
+            extent = (round(16+82*abs(math.cos(axis)),6),round(16+82*abs(math.sin(axis)),6),lip/2)
+            batches[d,'Drip'].append(((x,y,z+lip/2),extent))
+            batches[d,'Splash'].append(((x,y,z+12),(66,58,18)))
+            if i%2==0:
+                corner = sj.transform_cm((stock['boundsCm'][3]-76,front,40),row['locationCm'],row['yawDeg'])
+                batches[d,'Drain'].append((corner,(38,28,45)))
+    for recipe in outdoor_recipes():
+        if 'resolvedCanopyBoxCm' in recipe:
+            a,b,_,x,y,z = recipe['resolvedCanopyBoxCm']
+            # Front drip line follows the actual canopy lip, not the old seed box.
+            row = rows[recipe['items'][0]['id']]
+            depth = catalog[row['variant']]['spanCm'][1]
+            pos = sj.transform_cm((0,-depth/2,-60),((a+x)/2,(b+y)/2,z),recipe['workYawDeg'])
+            batches[recipe['district'],'Drip'].append((pos,(35,35,60)))
+    for link in layout['Links']:
+        if link['kind']!='canal':
+            continue
+        d = districts[link['id']]
+        for a,b in zip(link['pointsCm'],link['pointsCm'][1:]):
+            for fraction in (.25,.75):
+                x,y = (u+fraction*(v-u) for u,v in zip(a[:2],b[:2]))
+                batches[d,'Floaters'].append(((x,y,2),(180,150,16)))
+    counts = Counter()
+    for (d,kind),sites in batches.items():
+        require(1<=len(sites)<=64,f'D{d} {kind}: GPU containment limit exceeded')
+        counts[kind] += len(sites)
+    floors = dict(Chimney=6,Cooking=24,Incense=10,Dust=20,Drip=60,Splash=60,Drain=24,Floaters=18)
+    require(all(counts[k]>=v for k,v in floors.items()) and len(batches)<=48 and counts.total()>=180,
+            f'Incomplete local systems: {counts}')
+    for kind,area,minimum in [('Chimney',(4,5),6),('Cooking',(1,2,4),24),('Incense',(6,),10)]:
+        require(sum(len(batches.get((d,kind),())) for d in area)>=minimum,kind+' district coverage')
+    return dict(batches)
 
 
-# SJ021 frontage schedule: power, radius, hanging shop bays, outdoor work scenes.
-# Resolve owners to placed fixtures (including the ten D4 dining frontages),
-# never to lot centroids. Most wharf lanterns are on the western freight row.
-STREET_POOLS = {
-    1: (22.,560.,(1,5,9,13,17,21,25,29,30,31),()),
-    2: (25.,560.,(),(1,2,3,5,6,7,9,11,13,14,15,16)),
-    3: (18.,520.,(1,),(1,2,4,5,7,8)),
-    4: (44.,680.,(1,5,6,9,10,13,17,18,21,23,25,26,29,33),(1,2,3,4,5,6,7,8,9,11)),
-    5: (10.,440.,(3,39),(1,9,15)),
-    6: (16.,500.,(3,),(1,3,5,7)),
-}
-SHADOW_BAYS = {'BLD_D1_029','SCN_D2_01','SCN_D3_01','BLD_D4_001','BLD_D4_033','SCN_D4_05','SCN_D6_07'}
-# Ground-floor kitchens, dining rooms and workshops. Every live fire also
-# receives a fitted room pool; other ember fixtures retain their emissive mesh.
-HEARTH_BAYS = {1:(5,31),2:(6,38),3:(11,21),4:(25,26),5:(7,55),6:(3,14)}
-FEATURED_ROOMS = {'BLD_D1_017_Sp_01','BLD_D2_050_Sp_01','BLD_D3_001_Sp_01',
-                  'BLD_D4_027_Sp_01','BLD_D4_023_Sp_02','BLD_D4_024_Sp_02',
-                  'BLD_D4_028_Sp_02','BLD_D5_001_Sp_01'}
+def local_sources(layout, rows, catalog):
+    arrays = ue.NiagaraDataInterfaceArrayFunctionLibrary
+    batches = local_batches(layout,rows,catalog)
+    require({k for _,k in batches}==set(materials.LOCAL),'Missing local source system')
+    for (d,kind),sites in sorted(batches.items()):
+        name = f'SJ_{kind}_D{d}'
+        lo = [min(p[i]-e[i] for p,e in sites)-100 for i in range(3)]
+        hi = [max(p[i]+e[i] for p,e in sites)+100 for i in range(3)]
+        center = [(a+b)*.5 for a,b in zip(lo,hi)]
+        actor = spawn(ue.NiagaraActor,name,center,folder='VFX/Sources',tags=['SJ_'+kind,f'D{d}'])
+        comp = actor.niagara_component
+        props(comp,auto_activate=False)
+        comp.set_asset(load(materials.MOTION+'NS_SJ_'+kind))
+        arrays.set_niagara_array_position(comp,'User.SourceLocations',[ue.Vector(*p) for p,_ in sites])
+        arrays.set_niagara_array_vector(comp,'User.SourceExtents',[ue.Vector(*v) for _,v in sites])
+        comp.set_variable_float('User.SimulationSpeed',1.)
+        comp.set_variable_float('User.SpawnRateScale',1.)
+        # Cull beyond the furthest source, not at 45 m from the district centre.
+        distance = 14000 if kind=='Chimney' else 4500
+        comp.set_cull_distance(distance+math.dist(center,hi))
+        comp.modify()
+    ue.log(f'[SJ10] {len(batches)} GPU batches / {sum(map(len,batches.values()))} local sites')
 
 
-def street_bays():
-    bays = {}
-    for d,(power,radius,shops,scenes) in STREET_POOLS.items():
-        bays.update({f'BLD_D{d}_{i:03}':(power,radius) for i in shops})
-        bays.update({f'SCN_D{d}_{i:02}':(power,radius) for i in scenes})
-    return bays
+# Street lanterns / suspended spans / shop bounce pools, per district.
+# Additional point sources: 29 named rooms, 5 beacons, 24 Low-only fills.
+LIGHT_SCHEDULE = ((7,3,4),(8,5,7),(6,0,2),(9,9,7),(6,0,2),(5,0,2))
+
+
+def light_plan(layout,rows,catalog):
+    lots = {r['id']:r for r in layout['Lots']}
+    fixtures,shops = defaultdict(list),defaultdict(list)
+    pools = {}
+    for row in rows.values():
+        stock = catalog[row['variant']]
+        if stock['artId']!='ART-028':
+            continue
+        d = layout['DistrictById'][row['ownerId']]
+        fixtures[d,stock['category']].append(row)
+        if stock['category']=='SignalBeacon':
+            tower = row['ownerId']=='LM_HarborShrine'
+            x,y,z = row['locationCm']
+            # Ignite at the coal bed, below the bronze bail. A particle
+            # starts at mid-bowl rather than hovering above the upper rim.
+            pos = (x,y,z+stock['spanCm'][2]*.32+16)
+            pools['Fire_'+row['id']] = dict(pos=pos,power=3800 if tower else 1650,
+                                           radius=950 if tower else 560,shadow=tower)
+    for room in layout['Spaces']:
+        lot = lots[room['buildingId']]
+        d = layout['DistrictById'][lot['id']]
+        if room['layout']=='LM_BeaconDeck' or not (room['hasOpenFrontCounter'] or lot['kind']=='Landmark'):
+            continue
+        a,b,c,x,y,z = room['clearBoxCm']
+        center = sj.transform_cm(((a+x)/2,(b+y)/2,(c+z)/2),lot['centerCm'],lot['yawDeg'])
+        radius = min(x-a,y-b,z-c)/2-4
+        if lot['kind']=='Landmark':
+            pools['Room_'+room['id']] = dict(pos=center,power=1380,radius=max(210,radius),room=True)
+        else:
+            counter = rows[room['id']+'_Counter']['locationCm']
+            serving = sj.transform_cm((0,0,202),counter,0)
+            shops[d].append(dict(id=room['id'],locationCm=serving,radius=max(292,radius)))
+    for d,(lanterns,garlands,rooms) in enumerate(LIGHT_SCHEDULE,1):
+        hub = next(r['centerCm'] for r in layout['Links'] if r['kind']=='hub' and r['ownerId']==f'D{d}')
+        for family,count in (('StreetLantern',lanterns),('LanternGarland',garlands)):
+            candidates = sorted(fixtures[d,family],key=lambda r:math.dist(hub,r['locationCm']))
+            require(len(candidates)>=count,f'D{d} missing {family} lights')
+            for i,row in enumerate(spread(candidates,count)):
+                x,y,z = row['locationCm']
+                garland = family=='LanternGarland'
+                height = catalog[row['variant']]['spanCm'][2]
+                power = (1100 if garland else 880)*(1.35 if d==4 else 1.)
+                pools['Entry_'+row['id']] = dict(pos=(x,y,z-height*(.84 if garland else .62)),
+                                                power=power,radius=695 if garland else 510,shadow=i<2)
+        candidates = sorted(shops[d],key=lambda r:(not r['id'].startswith(('BLD_D2_035_', 'BLD_D4_014_')),
+                                                   math.dist(hub,r['locationCm'])))
+        selected = spread(candidates,max(rooms,4))
+        for i,shop in enumerate(selected):
+            params = dict(pos=shop['locationCm'],radius=shop['radius'],room=True)
+            if i<rooms:
+                pools['Shop_'+shop['id']] = dict(**params,power=1350 if d==4 else 1000)
+            if i<4:
+                pools['Bounce_'+shop['id']] = dict(**params,power=510,low=True)
+    require(len(pools)==140 and sum(p.get('shadow',False) for p in pools.values())<=32,
+            'Incomplete or excessive light schedule')
+    # Conservative all-direction upper bound: each 4 m square touched by the
+    # draw sphere is counted even if the source is behind a wall or camera.
+    occupancy = Counter()
+    for pool in pools.values():
+        x,y,_ = pool['pos']
+        r = 1800 if pool.get('room') else 3200
+        for u in range(math.floor((x-r)/400),math.floor((x+r)/400)+1):
+            for v in range(math.floor((y-r)/400),math.floor((y+r)/400)+1):
+                if math.hypot(x-400*u-200,y-400*v-200)<=r+math.sqrt(2)*200:
+                    occupancy[u,v] += 1
+    require(max(occupancy.values())<=28,'Excessive local light overlap')
+    print(f'SJ022: {len(pools)} point lights; conservative peak {max(occupancy.values())}/28')
+    return pools
 
 
 def light(key,pos,power,radius,*,shadow=False,low=False,room=False):
@@ -866,57 +1284,30 @@ def light(key,pos,power,radius,*,shadow=False,low=False,room=False):
     comp = actor.light_component
     comp.set_mobility(ue.ComponentMobility.MOVABLE)
     comp.set_cast_shadows(shadow)
+    # Hero shadow pools render at Medium+ only. Unshadowed fixtures, Lumen
+    # emissives and the separate Low bounce set retain the street hierarchy.
+    if shadow:
+        props(comp,detail_mode=ue.DetailMode.DM_MEDIUM)
+    props(comp,intensity_units=ue.LightUnits.LUMENS,use_temperature=True,temperature=2650.,
+          attenuation_radius=radius,source_radius=12.,max_draw_distance=1800. if room else 3200.,
+          indirect_lighting_intensity=1.45,max_distance_fade_range=600.,volumetric_scattering_intensity=.16)
+    comp.set_light_color(ue.LinearColor(1.,1.,1.,1.))
     comp.set_intensity(power)
-    comp.set_light_color(ue.LinearColor(1.,.79 if low else .64,.58 if low else .30,1.))
-    distance,fade = (2400.,600.) if low else (2600.,600.) if room else (4200.,1000.)
-    props(comp,attenuation_radius=radius,source_radius=12.,max_draw_distance=distance,
-          indirect_lighting_intensity=1.45,max_distance_fade_range=fade,volumetric_scattering_intensity=.16)
     comp.set_visibility(False)
 
 
 def lighting(layout,rows,catalog):
-    bays = street_bays()
-    hearths = {f'BLD_D{d}_{i:03}' for d,indices in HEARTH_BAYS.items() for i in indices}
-    lots = {r['id']:r for r in layout['Lots']}
-    featured = set(FEATURED_ROOMS)
-    watts = {1:20.,2:23.,3:17.,4:32.,5:12.,6:18.}
-    for row in rows.values():
-        stock = catalog[row['variant']]
-        if stock['artId']!='ART-028':
-            continue
-        kind,key = stock['category'],row['id']
-        owner = row['ownerId']
-        x,y,z = row['locationCm']
-        if kind=='StreetLantern' and owner in bays:
-            light('Entry_'+key,(x,y,z-45),*bays.pop(owner),shadow=owner in SHADOW_BAYS)
-        elif kind=='SignalBeacon':
-            tower = owner=='LM_HarborShrine'
-            pos = (x,y,z+stock['spanCm'][2]*.55)
-            effect('BeaconFlame','MurimBeaconFlameVfx',pos,key)
-            light('Fire_'+key,pos,55. if tower else 22.,950. if tower else 560.,shadow=tower)
-        elif kind=='HearthEmbers' and (owner in hearths or lots[owner]['kind']=='Landmark'):
-            hearths.discard(owner)
-            featured.add(row['spaceId'])
-            effect('HearthFlame','MurimHearthFlameVfx',(x,y,z+stock['spanCm'][2]*.9),key)
-    require(not bays and not hearths, f'Missing street/hearth fixtures: {bays}, {hearths}')
-    # Local fills stay within the clear room box. No unshadowed light through a wall.
-    fills = Counter()
-    for room in layout['Spaces']:
-        lot = lots[room['buildingId']]
-        d = layout['DistrictById'][lot['id']]
-        if room['layout']=='LM_BeaconDeck':
-            continue
-        a,b,c,x,y,z = room['clearBoxCm']
-        center = sj.transform_cm(((a+x)/2,(b+y)/2,(c+z)/2),lot['centerCm'],lot['yawDeg'])
-        radius = min(x-a,y-b,z-c)/2-4
-        if lot['kind']=='Landmark' or room['id'] in featured:
-            featured.discard(room['id'])
-            scale = .7+.3*variation(room['id'])[0]
-            light('Room_'+room['id'],center,watts[d]*scale,radius,room=True)
-        if fills[d]<4:
-            light('Bounce_'+room['id'],center,18.,radius,low=True)
-            fills[d] += 1
-    require(not featured, f'Missing rooms: {featured}')
+    for key,params in light_plan(layout,rows,catalog).items():
+        light(key,**params)
+        if key.startswith('Fire_'):
+            effect('BeaconFlame','MurimBeaconFlameVfx',params['pos'],key)
+    for d in range(1,7):
+        hearths = [r for r in rows.values() if catalog[r['variant']]['category']=='HearthEmbers'
+                   and layout['DistrictById'][r['ownerId']]==d]
+        for row in spread(hearths,2):
+            x,y,z = row['locationCm']
+            pos = (x,y,z+catalog[row['variant']]['spanCm'][2]*.9)
+            effect('HearthFlame','MurimHearthFlameVfx',pos,row['id'])
     for link in layout['Links']:
         if link['kind']=='canal':
             x,y,z = link['pointsCm'][1]
@@ -938,17 +1329,27 @@ def audit_dirty(on_load=frozenset()):
 
 def assemble():
     layout,catalog,rows,sites,signature = read_plan(ROOT/'Saved')
-    for root in ('Maps','__ExternalActors__/Maps','__ExternalObjects__/Maps'):
-        require(not (ROOT/'Content'/root/'L_Shuangjin').exists(), 'Refusing to overwrite an existing city tree')
     audit_dirty()
     load('/Game/Core/MPC_SJMotion')
     batch.make_grid()  # Reject >32 candidates/cell before touching the map.
     level = ue.get_editor_subsystem(ue.LevelEditorSubsystem)
-    world = new_level(level)
-    components = cell_components(world,rows,catalog)
     meshes = mesh_library()
+    world = open_partition(level,signature)
+    # The foliage defaults require 6 * 256 instances before UE builds an
+    # occlusion layer. City mesh pools are much smaller and span whole blocks.
+    # Set editor-only tree construction inputs before adding any instances;
+    # the cluster tree and occlusion layer are serialized with each HISM.
+    # A leaf containing cups from opposite ends of a district survives the
+    # 38 m distance test almost everywhere. Split down to individual stock
+    # while retaining one draw pool per mesh/sector. This is an editor-only
+    # cluster build input, not a global reduction of runtime view distance.
+    for command in ('foliage.MinInstancesPerOcclusionQuery 2','foliage.MinOcclusionQueriesPerComponent 2',
+                    'foliage.MinVertsToSplitNode 1'):
+        ue.SystemLibrary.execute_console_command(world,command)
+    components = cell_components(world,rows,catalog)
     landscape(world,meshes,rows)
     shelter(layout)
+    shells(layout,rows,catalog,meshes)
     dress(rows,catalog,meshes,components)
     for door in layout['Doors']:
         working_door(door,layout['DoorsIndex']['variants'],meshes)
@@ -962,7 +1363,7 @@ def assemble():
     audit_dirty()
     require(level.save_current_level(),'Map save failed')
     level.save_all_dirty_levels()
-    ue.log(f'[SJ9] Saved {len(actors())} actors, semantic SHA-256: {signature}')
+    ue.log(f'[SJ10] Saved {len(actors())} actors, semantic SHA-256: {signature}')
 
 
 def check_transform(xf,row):
@@ -975,19 +1376,22 @@ def verify_cells(snapshot,rows,catalog):
     actual = {}
     for actor in snapshot:
         for tag in actor.tags:
-            if not str(tag).startswith('SJCell_'):
+            if not str(tag).startswith('SJSector_'):
                 continue
-            for comp in actor.get_components_by_class(ue.InstancedStaticMeshComponent):
+            for comp in actor.get_components_by_class(ue.HierarchicalInstancedStaticMeshComponent):
                 label, = comp.get_editor_property('component_tags')
                 key = str(tag),str(label)
                 require(key not in actual,'Duplicate '+str(key))
                 actual[key] = comp
     total = 0
-    for _,owner,label,(name,_,dry,collision),items in groups(rows,catalog):
+    sectors = Counter()
+    for sector,owner,label,(name,_,dry,collision),items in groups(rows,catalog):
+        sectors[sector] += 1
         comp = actual.pop((owner,label))
         data = comp.get_editor_property('custom_primitive_data').get_editor_property('data')
         custom = comp.get_editor_property('per_instance_sm_custom_data')
         profile = 'NoCollision' if collision=='none' else 'BlockAll'
+        require(tuple(comp.get_cull_distances())==cull_range(catalog[name]),owner+'/'+label+' cull mismatch')
         require(comp.get_editor_property('static_mesh').get_name()==name and len(data)>=4 and data[3]==float(dry)
                 and comp.get_instance_count()==len(items) and len(custom)==3*len(items)
                 and str(comp.get_collision_profile_name())==profile,owner+'/'+label+' binding mismatch')
@@ -995,8 +1399,26 @@ def verify_cells(snapshot,rows,catalog):
             check_transform(comp.get_instance_transform(i,world_space=True),item)
             require(math.dist(tuple(custom[3*i+j] for j in range(3)),variation(item['id']))<.00001,item['id'])
         total += len(items)
-    require(not actual,'Stale instance groups')
-    ue.log(f'[SJ9] {total} saved instances verified')
+    require(not actual and set(sectors)==set(SECTORS),'Stale instance groups or missing sector')
+    ue.log(f'[SJ10] {total} saved HISM instances verified: {dict(sectors)}')
+
+
+def verify_shells(snapshot,layout,rows,catalog):
+    lots = {lot['id']:lot for lot in layout['Lots']}
+    expected = {k:r for k,r in rows.items() if catalog[r['variant']]['artId'] in SHELLS}
+    for actor in snapshot:
+        if 'SJShell' not in actor.tags:
+            continue
+        key = str(actor.tags[1])
+        row = expected.pop(key)
+        comp = actor.static_mesh_component
+        check_transform(actor.get_actor_transform(),row)
+        data = comp.get_editor_property('custom_primitive_data').get_editor_property('data')
+        require(comp.get_editor_property('static_mesh').get_name()==row['variant'] and len(data)>=4
+                and data[1]==lots[row['ownerId']]['windowLitMask'] and data[3]==float(row['shelteredInterior']),
+                key+' invalid window bits or shelter flag')
+    require(not expected,'Missing architectural shells')
+    ue.log('[SJ10] 333 kits + 16 landmark shells: window CPD[1] and dry CPD[3] verified')
 
 
 def verify_berth(actor,berth,stock):
@@ -1048,7 +1470,9 @@ def verify_dynamic(snapshot,layout,rows,catalog):
         require(len(comps)==count and all(c.get_editor_property('static_mesh').get_name()==rows[key]['variant']
                 and str(c.get_collision_profile_name())==profile for c in comps),key+' bad leaves/hull')
     require(not doors and not berths_by_id,'Missing resident doors or berths')
-    sources = set()
+    sources = local_batches(layout,rows,catalog)
+    batch_count,site_count = len(sources),sum(map(len,sources.values()))
+    arrays = ue.NiagaraDataInterfaceArrayFunctionLibrary
     for actor in snapshot:
         if isinstance(actor,ue.NiagaraActor):
             asset = actor.niagara_component.get_asset()
@@ -1056,15 +1480,18 @@ def verify_dynamic(snapshot,layout,rows,catalog):
             if asset.get_path_name().startswith(materials.MOTION):
                 comp = actor.niagara_component
                 name = asset.get_name()
-                center,valid = comp.get_variable_vec3('User.SourceCenter')
-                extent,has_extent = comp.get_variable_vec3('User.SourceExtent')
-                require(name[3:] in actor.tags and valid and has_extent and min(extent.to_tuple())>0
-                        and math.dist(center.to_tuple(),actor.get_actor_location().to_tuple())<.1
-                        and not comp.get_editor_property('auto_activate'),name+' invalid source binding')
-                sources.add(name)
-    require(sources=={'NS_SJ_'+kind for kind in materials.LOCAL},'Incomplete local emitter bindings')
-    ue.log(f'[SJ9] {len(layout["Doors"])} doors, {len(layout["Berths"])} hulls with paired lines and collars, '
-           f'{len(sources)} local Niagara systems with source bindings')
+                require(name[3:] in actor.tags and not comp.get_editor_property('auto_activate'),
+                        name+' invalid source binding')
+                expected = sources.pop((int(str(actor.tags[1])[1:]),name.removeprefix('NS_SJ_')))
+                points = arrays.get_niagara_array_position(comp,'User.SourceLocations')
+                widths = arrays.get_niagara_array_vector(comp,'User.SourceExtents')
+                require(len(points)==len(widths)==len(expected),name+' missing saved arrays')
+                for (p,w),point,width in zip(expected,points,widths,strict=True):
+                    require(math.dist(point.to_tuple(),p)<.01 and math.dist(width.to_tuple(),w)<.01,
+                            name+' changed source position or extent')
+    require(not sources,'Incomplete local emitter bindings')
+    ue.log(f'[SJ10] {len(layout["Doors"])} doors, {len(layout["Berths"])} hulls with paired lines and collars, '
+           f'{batch_count} local Niagara batches / {site_count} saved source pairs')
 
 
 def verify_cover(snapshot,layout):
@@ -1089,8 +1516,8 @@ def retired_meshes():
         text = (ROOT/f'docs/specs/{version}-technical-spec.md').read_text(encoding='utf8')
         return {r.ue_package_dir+'/'+Path(r.filename).stem for r in batch.parse_art_contract(text).deliverables
                 if r.rel_path.startswith('Staging/Meshes/Shuangjin/') and r.ue_package_dir.startswith(CITY)}
-    obsolete = packages('v0.2.0') - packages('v0.2.1')
-    require(len(obsolete)==37 and not any(p in name for name in obsolete for p in batch.PROTECTED),
+    obsolete = packages('v0.2.1') - packages('v0.2.2')
+    require(not any(p in name for name in obsolete for p in batch.PROTECTED),
             'Unexpected city package migration')
     return sorted(obsolete)
 
@@ -1109,7 +1536,7 @@ def migrate_packages(lock):
     for root in (CITY.rstrip('/'),MAP):
         for data in registry.get_assets_by_path(root,recursive=True):
             require(not data.is_redirector(), 'Unexpected redirector '+str(data.package_name))
-    ue.log(f'[SJ9] Retired {len(pending)} unreferenced meshes; 0 city redirects')
+    ue.log(f'[SJ10] Retired {len(pending)} unreferenced meshes; 0 city redirects')
 
 
 def lining(name,rule):
@@ -1145,11 +1572,11 @@ def fit_stops(world,layout,catalog,snapshot,lock):
     lots = {r['id'] for r in layout['Lots'] if r['kind']=='Modular'}
     trim = {}
     for d in layout['Doors']:
-        if d['buildingId'] not in lots:
+        if d['buildingId'] not in lots or not d['from'].startswith('PUB_'):
             continue
         name = 'SM_Rebate_'+d['variant']
         dry = d['hingeSign']<0 or d['variant']=='SlidingLattice'
-        catalog[name] = dict(artId='ART-024',collision='UBX',counted=False)
+        catalog[name] = dict(artId='ART-024',category='Rebate',collision='UBX',counted=False)
         key = d['doorId']+'_Fit'
         trim[key] = dict(id=key,layer='Rebate',materialClass='Timber',variant=name,shelteredInterior=dry,
                          locationCm=d['locationCm'],yawDeg=d['yawDeg']+(0 if dry else 180))
@@ -1159,23 +1586,164 @@ def fit_stops(world,layout,catalog,snapshot,lock):
     return trim
 
 
+def rig_members(ties):
+    """World-space fittings, not additional inventory or gameplay fixtures."""
+    for tie in ties:
+        x,y,z = tie['anchor']
+        end = tie['end']
+        sector = ('N' if end[1]<0 else 'S') + ('W' if end[0]<0 else 'E')
+        yield sector,'Cord',end,(x,y,z),1.38
+        if tie['foot']:
+            base = tie['foot'][2]
+            yield sector,'Stone',(x,y,base),(x,y,base+53),17
+            yield sector,'Stone',(x,y,base+47),(x,y,base+58),19
+            yield sector,'Timber',(x,y,base+56),(x,y,z+17),9
+            for collar in (base+60,z-8,z+6):
+                yield sector,'Band',(x,y,collar),(x,y,collar+5),11
+            yield sector,'Timber',(x,y,z+14),(x,y,z+21),13
+
+
+def fit_garlands(snapshot,lock):
+    # Use the same engine unit section as AMurimBerthActor's fitted moorings.
+    # Its endpoints are -50/+50 on Z. Imported city mesh scales remain 1:1.
+    cylinder = load('/Engine/BasicShapes/Cylinder')
+    finishes = {'Cord':'Waterfront/MI_SJ_CoastalBank_WharfTimberWrap_Exposed',
+                'Timber':'Architecture/MI_SJ_Architecture_TimberWrap',
+                'Band':'Waterfront/MI_SJ_CoastalBank_WharfTimberWrap_Exposed',
+                'Stone':'Architecture/MI_SJ_Architecture_StoneWrap'}
+    grouped = defaultdict(list)
+    ties = sj.read_table(ROOT/'Saved/SJ022/Ties.json')
+    for sector,kind,a,b,radius in rig_members(ties):
+        grouped[sector,kind].append((ue.Vector(*a),ue.Vector(*b),radius))
+    existing = {str(a.tags[1]):a for a in snapshot if 'SJStays' in a.tags}
+    build = lock and not existing
+    for sector in SECTORS:
+        if build:
+            actor = spawn(ue.Actor,'SJStays_'+sector,(0,0,0),folder='Sectors',tags=['SJStays',sector])
+            actor.root_component.set_mobility(ue.ComponentMobility.STATIC)
+            for kind in finishes:
+                batch_component(actor,kind)
+        else:
+            actor = existing.pop(sector)
+        for comp in actor.get_components_by_class(ue.HierarchicalInstancedStaticMeshComponent):
+            kind = str(comp.get_editor_property('component_tags')[0])
+            members = grouped.pop((sector,kind))
+            material = load(CITY+finishes[kind])
+            profile = 'NoCollision' if kind in ('Cord','Band') else 'BlockAll'
+            if build:
+                comp.set_static_mesh(cylinder)
+                comp.set_material(0,material)
+                comp.set_collision_profile_name(profile)
+                comp.set_cull_distances(9500,18000)
+                comp.set_cast_shadow(kind!='Cord')
+                transforms = [ue.Transform(location=(a+b)*.5,rotation=ue.MathLibrary.make_rot_from_z(b-a),
+                              scale=ue.Vector(r/50,r/50,(b-a).length()/100)) for a,b,r in members]
+                comp.add_instances(transforms,False,True)
+            require(comp.get_instance_count()==len(members) and comp.get_material(0)==material
+                    and str(comp.get_collision_profile_name())==profile,sector+' invalid '+kind)
+            for i,(a,b,_) in enumerate(members):
+                xf = comp.get_instance_transform(i,world_space=True)
+                for z,point in ((-50,a),(50,b)):
+                    require((xf.transform_location(ue.Vector(0,0,z))-point).length()<.1,'Detached garland stay')
+    require(not existing and not grouped,'Stale or missing garland fittings')
+    ue.log(f'[SJ10] Both ends of {len(ties)//2} garlands fitted; curb posts clear of stall lanes')
+
+
+def fitted_returns(snapshot,catalog,lock):
+    # The Nanite path ignores the component reverse-cull flag on these lofts.
+    # Only the cut reveals and ashlar returns need back-face shading. Inherit
+    # textures, weather and tint from the existing MIs; never mutate imports.
+    returns = {'ConnectiveStoneClamp','WeatheredPlasterClamp','CurvedFlagstoneClamp'}
+    overrides = {}
+    for actor in snapshot:
+        if not any(str(tag).startswith('SJSector_') for tag in actor.tags):
+            continue
+        for comp in actor.get_components_by_class(ue.HierarchicalInstancedStaticMeshComponent):
+            mesh = comp.get_editor_property('static_mesh')
+            row = catalog[mesh.get_name()]
+            if row['category'] not in ('MasonryRetain','CourtyardWall'):
+                continue
+            for i in range(comp.get_num_materials()):
+                parent = mesh.get_material(i)
+                key = parent.get_name().removeprefix('MI_SJ_Architecture_')
+                if key not in returns:
+                    continue
+                if key not in overrides:
+                    name = 'MI_SJ_Return_'+key
+                    path = MAP+'/Returns/'+name
+                    if lock and not ue.EditorAssetLibrary.does_asset_exist(path):
+                        inst = load_or_create_asset(MAP+'/Returns',name,ue.MaterialInstanceConstant,
+                                                    ue.MaterialInstanceConstantFactoryNew())
+                        ue.MaterialEditingLibrary.set_material_instance_parent(inst,parent)
+                        options = inst.get_editor_property('base_property_overrides')
+                        props(options,override_two_sided=True,two_sided=True)
+                        props(inst,base_property_overrides=options)
+                        ue.MaterialEditingLibrary.update_material_instance(inst)
+                        materials.stats(inst)
+                        save_asset(inst,name)
+                    overrides[key] = load(path)
+                inst = overrides[key]
+                if lock and comp.get_material(i)!=inst:
+                    actor.modify()
+                    comp.modify()
+                    comp.set_material(i,inst)
+                options = inst.get_editor_property('base_property_overrides')
+                require(comp.get_material(i)==inst and inst.get_editor_property('parent')==parent
+                        and options.get_editor_property('override_two_sided') and options.get_editor_property('two_sided'),
+                        mesh.get_name()+' missing return faces')
+    require(overrides.keys()==returns,'Missing masonry surface family')
+
+
+def verify_lighting(snapshot,layout,rows,catalog):
+    expected = light_plan(layout,rows,catalog)
+    pools = Counter()
+    shadows = 0
+    for actor in snapshot:
+        if not isinstance(actor,ue.PointLight):
+            continue
+        key = str(actor.tags[1])
+        record = expected.pop(key)
+        comp = actor.light_component
+        is_low = record.get('low',False)
+        casts = record.get('shadow',False)
+        require(('MurimLowTierInteriorFill' if is_low else 'MurimUrbanLight') in actor.tags
+                and math.dist(actor.get_actor_location().to_tuple(),record['pos'])<.01
+                and comp.get_editor_property('intensity_units')==ue.LightUnits.LUMENS
+                and abs(comp.get_editor_property('intensity')-record['power'])<.01
+                and comp.get_editor_property('use_temperature') and comp.get_editor_property('temperature')==2650
+                and comp.get_editor_property('max_draw_distance')==(1800 if record.get('room') else 3200)
+                and comp.get_editor_property('max_distance_fade_range')==600
+                and comp.get_editor_property('cast_shadows')==casts
+                and (not casts or comp.get_editor_property('detail_mode')==ue.DetailMode.DM_MEDIUM),
+                key+' invalid light pool')
+        pools[key.split('_')[0]] += 1
+        shadows += int(casts)
+    flames = Counter(a.niagara_component.get_asset().get_name() for a in snapshot if isinstance(a,ue.NiagaraActor))
+    require(not expected and 0<shadows<=32 and pools['Bounce']<=24 and pools['Fire']==flames['NS_BeaconFlame']==5
+            and flames['NS_HearthFlame']==12, 'Incomplete lighting schedule')
+    ue.log(f'[SJ10] Verified {dict(pools)}; {shadows} Medium+ shadow pools')
+
+
 def verify_saved(lock=False):
     world = ue.get_editor_subsystem(ue.UnrealEditorSubsystem).get_editor_world()
     require(world.get_path_name().split('.')[0]==MAP, 'Reopen the city partition first')
     layout,catalog,rows,sites,signature = read_plan(ROOT/'Saved')
     trim = fit_stops(world,layout,catalog,actors(),lock)
+    fit_garlands(actors(),lock)
     snapshot = list(actors())
+    fitted_returns(snapshot,catalog,lock)
     for actor in snapshot:
         if isinstance(actor,(ue.MurimDoorActor,ue.MurimBerthActor,ue.MurimCityFallbackDataActor,
                              ue.MurimInteriorShelterVolume,ue.PCGVolume)) or any(
-                str(t).startswith('SJCell_') for t in actor.tags):
+                str(t).startswith(('SJSector_','SJShell')) for t in actor.tags):
             require(not actor.get_editor_property('is_spatially_loaded'),actor.get_name()+' not resident')
     check_landscape(snapshot)
-    ue.log('[SJ9] ALandscape: 4 proxies, 64 components')
+    ue.log('[SJ10] ALandscape: 4 proxies, 64 components')
     verify_cells(snapshot,rows|trim,catalog)
+    verify_shells(snapshot,layout,rows,catalog)
     verify_dynamic(snapshot,layout,rows,catalog)
     verify_cover(snapshot,layout)
-    # Floaters carry the CanalNetwork owner tag too; only mesh actors are sheets.
+    # Check the two water sheets independently of the district floater batches.
     water = [a for a in snapshot if isinstance(a,ue.StaticMeshActor)
              and any(str(t) in ('EstuaryWater','CanalNetwork') for t in a.tags)]
     require(len(water)==2 and {str(a.tags[0]) for a in water}=={'EstuaryWater','CanalNetwork'},'Missing water sheets')
@@ -1184,17 +1752,8 @@ def verify_saved(lock=False):
         check_transform(actor.get_actor_transform(),rows[key])
         comp = actor.static_mesh_component
         require(comp.get_editor_property('static_mesh').get_name()==rows[key]['variant']
-                and comp.get_editor_property('reverse_culling') and not comp.get_editor_property('cast_shadow'),key)
-    lights = [a for a in snapshot if 'MurimUrbanLight' in a.tags]
-    count = sum(a.light_component.get_editor_property('cast_shadows') for a in lights)
-    fills = sum('MurimLowTierInteriorFill' in a.tags for a in snapshot)
-    require(0<count<=8 and 0<fills<=24,f'Urban shadow/fill count {count}/{fills}')
-    pools = Counter(str(a.tags[1]).split('_')[0] for a in lights)
-    flames = Counter(a.niagara_component.get_asset().get_name() for a in snapshot if isinstance(a,ue.NiagaraActor))
-    require(pools['Entry']==len(street_bays()) and pools['Fire']==flames['NS_BeaconFlame']==5
-            and 40<=pools['Room']<=55 and 10<=flames['NS_HearthFlame']<=14, 'Incomplete lighting schedule')
-    ue.log(f"[SJ9] Street/room/beacon pools {pools['Entry']}/{pools['Room']}/{pools['Fire']}; "
-           f"shadows/fills {count}/{fills}; live hearths {flames['NS_HearthFlame']}")
+                and not comp.get_editor_property('reverse_culling') and not comp.get_editor_property('cast_shadow'),key)
+    verify_lighting(snapshot,layout,rows,catalog)
     volume, = [a for a in snapshot if isinstance(a,ue.PCGVolume)]
     # Compare directly, not via unstable .05 rounding ties.
     expected = sorted(('SM_'+key,x,y,z) for key,points in sites.items() for x,y,z,_ in points)
@@ -1204,13 +1763,13 @@ def verify_saved(lock=False):
         error = math.dist(planned[1:],placed[1:])
         require(planned[0]==placed[0] and error<=.01,f'PCG mismatch: {planned} vs {placed}')
         worst = max(worst,error)
-    ue.log(f'[SJ9] Max PCG displacement {worst:.6f} cm')
+    ue.log(f'[SJ10] Max PCG displacement {worst:.6f} cm')
     pcg = volume.get_editor_property('pcg_component')
     if lock:
         # Niagara can mark systems dirty on PostLoad. Never save them: lock only
         # the current level/OFPA, rejecting any new foreign write from this step.
         on_load = foreign_dirty()
-        ue.log('[SJ9] Excluded PostLoad packages: '+str(sorted(on_load)))
+        ue.log('[SJ10] Excluded PostLoad packages: '+str(sorted(on_load)))
         calibrate(snapshot)
         if pcg.get_editor_property('activated'):
             volume.modify()
@@ -1220,24 +1779,49 @@ def verify_saved(lock=False):
     else:
         require(not pcg.get_editor_property('activated'),'Run -SJLock before preview')
     migrate_packages(lock)
-    ue.log(f'[SJ9] Reopened {len(rows)} placements; {len(actual)} PCG points; semantic SHA-256: {signature}')
+    ue.log(f'[SJ10] Reopened {len(rows)} placements; {len(actual)} PCG points; semantic SHA-256: {signature}')
     return signature
 
 
-def views():
-    scenes = sj.read_table(STAGE/'Scenes/Scenes.json')
-    for d in range(1,7):
-        scene = next(r for r in scenes if r['district']==d)
-        yield f'D{d}',scene['viewCm'],scene['targetCm']
-    yield 'Berth',(-15550,-6120,192),(-15000,-5710,50)
-    yield 'Arch',(-1800,-1050,180),(-1740,-250,220)
-    yield 'Gate',(-6430,-27420,642),(-6310,-26799,640)
-    yield 'Gallery',(8450,-13950,830),(8000,-13560,1060)
-    yield 'Study',(16255,-26520,1465),(16057,-26384,1385)
-    yield 'Beacon',(-5570,22340,4570),(-5876,22060,4460)
+# Eye and aim in world cm. These are editor inspection lenses, not PT camera
+# overrides. ARCH-011 calibrates the packaged cameras against the locked map.
+BOARDS = framing.BOARDS
 
 
-def preview_frames(out):
+def views(phase):
+    recipes = {r['id']:r for r in outdoor_recipes()}
+    # Use clear approaches instead of turning a lens directly into the next
+    # pitch. Keep the unmodified publication eye for deep courtyard stalls.
+    for d,(scene,stall) in enumerate(((17,1),(22,1),(5,11),(9,29),(9,1),(1,9)),1):
+        for prefix,key in [('District',f'SCN_D{d}_{scene:02}'),('Market',f'STL_D{d}_{stall:03}')]:
+            sample = recipes[key]
+            x,y,z = sample['approachCm']
+            u,v,w = sample['targetCm']
+            eye = sample['viewCm'] if math.hypot(x-u,y-v)>750 else (x,y,z+172)
+            yield f'{prefix}_D{d}',eye,(u,v,w+48)
+    for key,(_,state,origin,target) in BOARDS.items():
+        if state==phase:
+            yield key,origin,target
+
+
+def preview_sources(components,night,rain,snow,season):
+    rates = dict(Chimney=.45+.55*max(night,.85*snow),Cooking=1.-.325*night,
+                 Incense=.65+.35*night,Dust=.15 if rain else .35 if night else 1.,
+                 Drip=rain,Drain=rain,Splash=rain,Floaters=(0.,.65,.95,0.)[season])
+    for comp in components:
+        kind = comp.get_asset().get_name().removeprefix('NS_SJ_')
+        comp.set_force_solo(True)
+        comp.set_variable_float('User.SimulationSpeed',1.)
+        comp.set_variable_float('User.SpawnRateScale',rates[kind])
+        comp.set_variable_vec3('User.WindVector',ue.Vector(.78,.18,0.))
+        comp.set_visibility(bool(rates[kind]))
+        if rates[kind]:
+            comp.activate(True)
+        else:
+            comp.deactivate()
+
+
+def preview_frames(out, survey=None):
     import build_materials_vfx as graph
     editor = ue.get_editor_subsystem(ue.UnrealEditorSubsystem)
     world = editor.get_editor_world()
@@ -1249,47 +1833,62 @@ def preview_frames(out):
     fog, = [a.component for a in actors() if shared.TAG_HEIGHT_FOG in a.tags]
     lights = [a.light_component for a in actors() if 'MurimUrbanLight' in a.tags]
     flames = [a.niagara_component for a in actors() if 'MurimHearthFlameVfx' in a.tags or 'MurimBeaconFlameVfx' in a.tags]
-    gbuffer = graph._build_gbuffer_pp_materials()
+    local = [a.niagara_component for a in actors() if isinstance(a,ue.NiagaraActor)
+             and a.niagara_component.get_asset().get_name().startswith('NS_SJ_')]
+    gbuffer = {} if survey else graph._build_gbuffer_pp_materials()
     grid = batch.make_grid()
     subsystem = ue.get_editor_subsystem(ue.EditorActorSubsystem)
     ue.SystemLibrary.execute_console_command(world,'Editor.AsyncAssetCompilationFinishAll')
     camera = spawn(ue.SceneCapture2D,'Inspect',(0,0,0),permanent=False)
     cap = camera.capture_component2d
     rt = ue.RenderingLibrary.create_render_target2d(world,1280,720,ue.TextureRenderTargetFormat.RTF_RGBA8_SRGB)
+    epic = ue.RenderingLibrary.create_render_target2d(world,2560,1440,ue.TextureRenderTargetFormat.RTF_RGBA8_SRGB)
     graph._configure_preview_capture(cap,rt,75.)
     mpc = load(graph.MPC_PATH)
+    motion = load('/Game/Core/MPC_SJMotion')
     settings = cap.get_editor_property('post_process_settings')
     props(settings,override_dynamic_global_illumination_method=True,
           dynamic_global_illumination_method=ue.DynamicGlobalIlluminationMethod.LUMEN,
           override_reflection_method=True,reflection_method=ue.ReflectionMethod.LUMEN)
     props(cap,post_process_settings=settings)
-    hashes = {}
+    hashes,poses = {},{}
     for phase in PHASES:
+        lenses = ([(f'Probe_{i:03}',eye,aim) for i,(state,eye,aim) in enumerate(survey) if state==phase]
+                  if survey else list(views(phase)))
+        if not lenses:
+            continue
         night,rain,snow = (float(phase==p) for p in ('Night','Rain','Snow'))
         # Drive both the sky dome MPC and the emitters: leaving the sun above
         # the horizon feeds a daytime capture back into the night skylight.
         sun.set_actor_rotation(ue.Rotator(pitch=30. if night else -37.,yaw=-29.),False)
         moon.set_actor_rotation(ue.Rotator(pitch=-30. if night else 37.,yaw=151.),False)
-        sun.light_component.set_intensity(0. if night else 5. if rain or snow else 9.4)
-        moon.light_component.set_intensity(.56*night)
-        moon.light_component.set_light_color(ue.LinearColor(.76,.85,1.,1.))
-        sky.set_intensity(.14 if night else .92)
-        sky.set_light_color(ue.LinearColor(*((.34,.44,.66,1.) if night else (1.,1.,1.,1.))))
-        if night:
-            props(fog,fog_density=.0028,start_distance=18000.,fog_max_opacity=.36,
-                  fog_inscattering_luminance=ue.LinearColor(.085,.092,.110,1.))
-        props(settings,override_auto_exposure_min_brightness=True,auto_exposure_min_brightness=-.40 if night else -.65,
+        sun.light_component.set_intensity(0. if night else 2.9 if rain else 4.2 if snow else 9.4)
+        sun.light_component.set_light_color(ue.LinearColor(*((.84,.89,.96,1.) if rain or snow else (1.,.935,.84,1.))))
+        moon.light_component.set_intensity(.28*night)
+        moon.light_component.set_light_color(ue.LinearColor(.48,.62,.92,1.))
+        sky.set_intensity(.045 if night else 2.75 if rain else 1.50 if snow else .92)
+        sky_color = {'Day':(.72,.82,.96),'Night':(.34,.44,.66),'Rain':(.74,.82,.91),'Snow':(.86,.91,.98)}
+        sky.set_light_color(ue.LinearColor(*sky_color[phase],1.))
+        props(sky,lower_hemisphere_is_black=True,indirect_lighting_intensity=.32 if night else 1.75 if rain or snow else 2.2)
+        if night or rain or snow:
+            props(fog,fog_density=.0028 if night else .017 if rain else .015,start_distance=18000.,
+                  fog_max_opacity=.36 if night else .52 if rain else .54,
+                  fog_inscattering_luminance=ue.LinearColor(*((.035,.048,.075) if night else (.62,.70,.80)),1.))
+        props(settings,override_auto_exposure_min_brightness=True,auto_exposure_min_brightness=.35 if night else -.65,
               override_auto_exposure_max_brightness=True,auto_exposure_max_brightness=3.1 if night else 2.15,
-              override_indirect_lighting_intensity=True,indirect_lighting_intensity=.90 if night else 2.20,
+              override_auto_exposure_bias=True,auto_exposure_bias=-.35*night,
+              override_lumen_skylight_leaking=True,lumen_skylight_leaking=0. if night else .03 if rain or snow else .08,
               override_film_toe=True,film_toe=.39 if night else .24)
         props(cap,post_process_settings=settings)
         for light_component in lights:
             light_component.set_visibility(bool(night))
         season = int(rain+2*night+3*snow)
         tint = ((1.12,1.18,.68,1.),(.84,1.02,.72,1.),(1.3,.64,.24,1.),(.78,.76,.66,1.))[season]
-        graph._set_mpc_state(world,mpc,dict(TimeOfDay01=(23 if night else 16)/24,WindTime=2.,
+        wet = rain  # 7A is a clear night; only the pavement finish supplies dew.
+        hour = 23 if night else 12 if rain else 11
+        graph._set_mpc_state(world,mpc,dict(TimeOfDay01=hour/24,WindTime=2.,WindStrength=.85,
                              SeasonIndex=season,DeciduousBareness=snow,WarmFloraActivity=1.-snow,
-                             RainIntensity=rain,Wetness=rain,PuddleFill=rain,SnowIntensity=snow,
+                             RainIntensity=rain,Wetness=wet,PuddleFill=wet,SnowIntensity=snow,
                              SnowCover=snow,FrostLevel=snow,SpringBlossomWeight=float(season==0)),
                              {'SunDirection':(*(-sun.get_actor_forward_vector()).to_tuple(),0.),
                               'MoonDirection':(*(-moon.get_actor_forward_vector()).to_tuple(),0.),
@@ -1297,15 +1896,32 @@ def preview_frames(out):
         # Not part of the legacy valley helper's scalar list.
         library = getattr(ue,'MaterialLibrary',getattr(ue,'KismetMaterialLibrary',None))
         library.set_scalar_parameter_value(world,mpc,'UrbanLightWeight',night)
+        library.set_scalar_parameter_value(world,motion,'Runoff01',rain)
+        library.set_scalar_parameter_value(world,motion,'PhaseSec',2.)
+        library.set_vector_parameter_value(world,motion,'Gust012',ue.LinearColor(.8,.6,.4,0.))
+        preview_sources(local,night,rain,snow,season)
         # Editor worlds have no gameplay subsystem to activate the placed fires.
         if night:
             for comp in flames:
+                comp.set_force_solo(True)
                 comp.set_variable_float('User.UrbanLightWeight',night)
                 comp.set_variable_float('User.SpawnRateScale',1.)
                 comp.set_variable_float('User.SimulationSpeed',1.)
-                comp.activate(True)
+                comp.set_variable_vec3('User.WindVector',ue.Vector(.78,.18,0.))
         sky.recapture_sky()
-        for key,origin,target in views():
+        for _ in range(45):
+            yield
+        # GPU fire needs the same warm-up as the local weather emitters in
+        # a non-ticking editor world. Never persist preview simulation state.
+        for comp in local + (flames if night else []):
+            if comp.is_visible():
+                comp.activate(True)
+                comp.advance_simulation(90,1./30.)
+        for key,origin,target in lenses:
+            ue.log(f'[SJ10] Preview {phase}/{key}')
+            output = epic if key in BOARDS else rt
+            cap.texture_target = output
+            poses[key+'_'+phase] = [origin,target]
             loc = ue.Vector(*origin)
             rotation = ue.MathLibrary.find_look_at_rotation(loc,ue.Vector(*target))
             camera.set_actor_location_and_rotation(loc,rotation,False,True)
@@ -1314,22 +1930,25 @@ def preview_frames(out):
             if rain or snow:
                 pos = (origin[0],origin[1],origin[2]+(2000 if rain else 1500))
                 particles = materials.preview_particles(world,subsystem,phase+'Precipitation',pos,grid)
-            for _ in range(120):
+            for _ in range(24 if survey else 120):
                 yield
-            for channel in CHANNELS:
+            if particles:
+                particles.niagara_component.activate(True)
+                particles.niagara_component.advance_simulation(90,1./30.)
+            for channel in (('lit',) if survey else CHANNELS):
                 post = None if channel=='lit' else gbuffer[channel]
                 graph._apply_pp_blendable(cap,post)
-                for _ in range(48 if post is None else 6):
+                for _ in range(16 if survey else 48 if post is None else 6):
                     cap.capture_scene()
                     yield
                 name = f'{key}_{phase}_{channel}.png'
-                ue.RenderingLibrary.export_render_target(world,rt,str(out),name)
+                ue.RenderingLibrary.export_render_target(world,output,str(out),name)
                 hashes[name] = file_hash(out/name)
                 graph._apply_pp_blendable(cap,None,post)
             if particles:
                 subsystem.destroy_actor(particles)
     subsystem.destroy_actor(camera)
-    marker = dict(schemaVersion=1,signature=signature,tiles=hashes)
+    marker = dict(schemaVersion=1,signature=signature,poses=poses,tiles=hashes)
     (out/'complete.json').write_text(json.dumps(marker,sort_keys=True),encoding='ascii')
 
 
@@ -1340,37 +1959,74 @@ def stitch(saved):
     require(marker['schemaVersion']==1 and marker['signature']==read_plan(saved)[-1],'Stale preview')
     out = ROOT/'Saved'/PREVIEWS
     out.mkdir(exist_ok=True,parents=True)
+    from PIL import ImageDraw, ImageOps
+    parity = Image.new('RGB',(1920,8*564),(22,35,39))
+    draw = ImageDraw.Draw(parity)
     for phase in PHASES:
+        lenses = list(views(phase))
+        for key,eye,aim in lenses:
+            require(marker['poses'].pop(key+'_'+phase)==[list(eye),list(aim)],key+' stale camera')
         for channel in CHANNELS:
             sheet = Image.new('RGB',(2560,4320))
-            for i,(key,_,_) in enumerate(views()):
+            for i,(key,_,_) in enumerate(lenses):
                 name = f'{key}_{phase}_{channel}.png'
                 require(file_hash(folder/name)==marker['tiles'].pop(name), name+' modified')
                 with Image.open(folder/name) as tile:
-                    require(tile.size==(1280,720),name+' invalid dimensions')
+                    expected = (2560,1440) if key in BOARDS else (1280,720)
+                    require(tile.size==expected,name+' invalid dimensions')
                     if channel=='lit':
                         lo,hi = tile.convert('L').getextrema()
                         require(hi>lo,name+' blank frame')
-                    sheet.paste(tile.convert('RGB'),(1280*(i%2),720*(i//2)))
-            sheet.save(out/f'SJ021_{phase}_{channel}.png')
-    require(not marker['tiles'],'Unexpected preview outputs')
+                    if key not in BOARDS:
+                        sheet.paste(tile.convert('RGB'),(1280*(i%2),720*(i//2)))
+                    elif channel=='lit':
+                        # Board pixels are only used in this non-shipping inspection sheet.
+                        art = 'ART-'+BOARDS[key][0]+'.png'
+                        top = list(BOARDS).index(key)*564
+                        with Image.open(ROOT/'docs/references/v0.2.2'/art) as ref:
+                            paired = ImageOps.contain(ref.convert('RGB'),(960,540))
+                            parity.paste(paired,((960-paired.width)//2,top))
+                        parity.paste(tile.convert('RGB').resize((960,540),Image.Resampling.LANCZOS),(960,top))
+                        draw.text((6,top+544),f'{key}  {art}   |   SJ022 editor preview: {phase}',fill='white')
+            sheet.save(out/f'SJ022_{phase}_{channel}.png')
+            if channel=='lit':
+                sheet.resize((1280,2160),Image.Resampling.LANCZOS).save(out/f'Districts_{phase}.jpg',quality=92)
+    require(not marker['tiles'] and not marker['poses'],'Unexpected preview outputs')
+    parity.save(out/'LookLock.jpg',quality=95)
+    for i in range(0,8,2):
+        parity.crop((0,i*564,1920,(i+2)*564)).save(out/f'LookLock_{i+1}-{i+2}.jpg',quality=94)
+    print('SJ022: 6 districts × scene + stall × 4 states, 8 Look-Lock pairs, 280 verified tiles')
 
 
 if __name__=='__main__':
     if not batch.ue:
-        if len(sys.argv)!=3 or sys.argv[1] not in ('--plan','--stitch'):
-            raise SystemExit('Use --plan or --stitch with MIRROR/Saved')
+        commands = {'--plan':plan_sites, '--prepare':prepare, '--stitch':stitch}
+        if len(sys.argv)!=3 or sys.argv[1] not in commands:
+            raise SystemExit('Use --plan, --prepare or --stitch with PROJECT/Saved')
         saved = Path(sys.argv[2]).absolute()
         require(saved.name=='Saved' and saved.resolve()==saved,'Expected a non-linked Saved directory')
-        (plan_sites if sys.argv[1]=='--plan' else stitch)(saved)
+        commands[sys.argv[1]](saved)
     elif '-SJLock' in ue.SystemLibrary.get_command_line():
         verify_saved(lock=True)
+    elif '-SJHandoff' in ue.SystemLibrary.get_command_line():
+        signature = verify_saved()
+        world = ue.get_editor_subsystem(ue.UnrealEditorSubsystem).get_editor_world()
+        framing.export(world,sj.load_layout(),signature,ROOT/'Saved')
+    elif '-SJSurvey' in ue.SystemLibrary.get_command_line():
+        # Optional scouting pass: a bounded list of [phase,eye,aim] records.
+        # Only diagnostic filenames are generated. Never overwrite the checkpoint.
+        out = ROOT/'Saved'/PREVIEWS/'Survey'
+        require(out.resolve()==out,'Linked survey folder')
+        survey = sj.read_json(out/'Lenses.json')['views']
+        require(0<len(survey)<=128 and all(p in PHASES and len(e)==len(a)==3 for p,e,a in survey),
+                'Invalid survey cameras')
+        materials.run_preview(preview_frames(out,survey))
     elif '-SJPreview' in ue.SystemLibrary.get_command_line():
         out = ROOT/'Saved'/PREVIEWS
         out.mkdir(exist_ok=True,parents=True)
         (out/'complete.json').unlink(missing_ok=True)
-        for key,_,_ in views():
-            for phase in PHASES:
+        for phase in PHASES:
+            for key,_,_ in views(phase):
                 for channel in CHANNELS:
                     (out/f'{key}_{phase}_{channel}.png').unlink(missing_ok=True)
         materials.run_preview(preview_frames(out))

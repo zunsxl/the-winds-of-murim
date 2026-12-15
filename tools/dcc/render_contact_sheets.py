@@ -283,6 +283,7 @@ def _run_wrapper() -> int:
             blender_bin,
             "--background",
             "--factory-startup",
+            "-t", "2",
             "--python-exit-code",
             "1",
             "--python",
@@ -1001,7 +1002,23 @@ def _run_blender() -> int:
             nt.links.new(pos.outputs['Position'], split.inputs[0])
             nt.links.new(split.outputs['Z'], scale.inputs[0])
             nt.links.new(scale.outputs[0], ramp.inputs[0])
-            nt.links.new(ramp.outputs[0], bsdf.inputs['Base Color'])
+            color = ramp.outputs[0]
+            if vars_cfg.get('layoutRevision') == 20261214:
+                # SJ022: pale flagstone over the actual exclusion raster, not
+                # a projected approximation of the old rectangular districts.
+                mask = nt.nodes.new('ShaderNodeTexImage')
+                mask.image = bpy.data.images.load(str(repo / 'Staging/Terrain/T_Shuangjin_Mask_PavingExclude.png'))
+                mask.image.colorspace_settings.name = 'Non-Color'
+                if tuple(mask.image.size) != (res_h, res_h):
+                    raise ValueError('Paving mask and landscape grids disagree')
+                mask.interpolation = 'Closest'
+                mask.extension = 'EXTEND'
+                paving = nt.nodes.new('ShaderNodeMixRGB')
+                paving.inputs[2].default_value = (0.55, 0.52, 0.46, 1)
+                nt.links.new(mask.outputs['Color'], paving.inputs[0])
+                nt.links.new(color, paving.inputs[1])
+                color = paving.outputs[0]
+            nt.links.new(color, bsdf.inputs['Base Color'])
         else:
             bsdf.inputs["Base Color"].default_value = color_rgba
         t_obj.data.materials.append(t_mat)

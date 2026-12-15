@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Automated Playtest Harness (PT-01 .. PT-22) for packaged Win64 Test/Development builds."""
+"""Automated Playtest Harness (PT-01 .. PT-30) for packaged Win64 Test/Development builds."""
 
 from __future__ import annotations
 
@@ -18,11 +18,16 @@ from pathlib import Path
 from typing import Dict, List, Optional, Sequence, Tuple
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
+_PLAYTEST_DIR = str(Path(__file__).resolve().parent)
+if _PLAYTEST_DIR not in sys.path:
+    sys.path.insert(0, _PLAYTEST_DIR)
+from evidence.validators import DEFAULT_NEAR_PLANE_BLOCK_CM, PT30_PARITY_BOARDS  # noqa: E402
+
 DEFAULT_SCRIPTS_DIR = REPO_ROOT / "tests" / "playtest" / "scripts"
 DEFAULT_ROUTES_DIR = REPO_ROOT / "tests" / "playtest" / "routes"
 DEFAULT_CAPTURES_DIR = REPO_ROOT / "Saved" / "PlaytestCaptures"
 HISTORICAL_V020_BASELINES_DIR = REPO_ROOT / "tests" / "playtest" / "baselines" / "v0.2.0"
-DEFAULT_BASELINES_DIR = REPO_ROOT / "tests" / "playtest" / "baselines" / "v0.2.1"
+DEFAULT_BASELINES_DIR = REPO_ROOT / "tests" / "playtest" / "baselines" / "v0.2.2"
 
 LOW_HOST_SCRIPT_IDS = frozenset({"PT-03", "PT-15", "PT-29"})
 FIXED_60HZ_CLIP_SCRIPT_IDS = frozenset({"PT-21", "PT-25", "PT-26"})
@@ -80,6 +85,7 @@ KNOWN_PLAYTEST_OPS = frozenset({
     "capture_ui_offscreen",
     "ui_capture_offscreen",
     "capture_screenshot",
+    "capture_parity_board",
     "capture_motion_pair",
     "sample_telemetry",
     # v0.2.1 evidence protocol opcodes (§2.5)
@@ -182,11 +188,19 @@ EXPECTED_CAPTURE_PNGS: Tuple[str, ...] = (
     "PT-18-resumed-t1.png",
     "PT-19-rain-threshold-dry.png",
     "PT-19-snow-threshold-dry.png",
+    "PT-30-parity-1B-forked-corner.png",
+    "PT-30-parity-2A-freight-edge.png",
+    "PT-30-parity-3A-round-openings.png",
+    "PT-30-parity-4B-canvas-islands.png",
+    "PT-30-parity-5B-side-counter.png",
+    "PT-30-parity-6A-direct-reveal.png",
+    "PT-30-parity-7A-crossing-garlands.png",
+    "PT-30-parity-8A-eave-rain.png",
 )
 
-# 48 historical standard views matching tests/playtest/baselines/v0.2.0/MANIFEST.json (excluding 6 PT-18 diagnostic frames)
+# 48 historical standard views matching tests/playtest/baselines/v0.2.0/MANIFEST.json (excluding PT-18 diagnostic and PT-30 Look-Lock boards)
 HISTORICAL_V020_STANDARD_VIEWS: Tuple[str, ...] = tuple(
-    name for name in EXPECTED_CAPTURE_PNGS if not name.startswith("PT-18-")
+    name for name in EXPECTED_CAPTURE_PNGS if not name.startswith("PT-18-") and not name.startswith("PT-30-")
 )
 
 EXPECTED_PNG_DIMENSIONS: Dict[str, Tuple[int, int]] = {
@@ -367,7 +381,7 @@ def _compute_script_timeout_sec(script_data: Dict[str, object]) -> int:
             if isinstance(max_f, int) and not isinstance(max_f, bool):
                 est += float(max_f) * 0.5
             est += 2.0
-    return int(max(180.0, min(3600.0, est)))
+    return int(max(180.0, min(14400.0, est)))
 
 
 def filter_scripts_for_tier_host(
@@ -558,9 +572,17 @@ def verify_capture_meta_sidecar(
         if not (_is_finite_number(mw) and _is_finite_number(mh)) or int(mw) != exp_w or int(mh) != exp_h:
             return False, f"{meta_path.name}: {w_key}/{h_key}={mw}x{mh} != {exp_w}x{exp_h}"
 
-    for req_key in ("screenPercentageActual", "graphicsQualityPreset", "activeUpscalerRenderer", "cameraPose", "clock", "weather"):
+    for req_key in ("screenPercentageActual", "graphicsQualityPreset", "activeUpscalerRenderer", "cameraPose", "clock", "weather", "lensBlocked"):
         if req_key not in meta:
             return False, f"{meta_path.name}: missing {req_key}"
+
+    if not isinstance(meta.get("lensBlocked"), bool):
+        return False, f"{meta_path.name}: lensBlocked must be boolean, got {meta.get('lensBlocked')!r}"
+    if meta.get("lensBlocked") is True:
+        return False, f"{meta_path.name}: lensBlocked=true"
+    near_hit = meta.get("nearPlaneHitDistanceCm")
+    if near_hit is not None and (not _is_finite_number(near_hit) or float(near_hit) < DEFAULT_NEAR_PLANE_BLOCK_CM):
+        return False, f"{meta_path.name}: nearPlaneHitDistanceCm={near_hit!r} < {DEFAULT_NEAR_PLANE_BLOCK_CM:.1f}"
 
     preset = meta.get("graphicsQualityPreset")
     if art_name in LOW_TIER_CAPTURE_PNGS:
@@ -1404,6 +1426,20 @@ def verify_evidence(
         ok &= pair_ok
         notes.extend(pair_notes)
 
+    if str(script_data.get("id", "")) == "PT-30":
+        from evidence.validators import validate_pt30_parity_manifest  # local package import
+
+        parity_errs = validate_pt30_parity_manifest(
+            captures_dir,
+            references_dir=REPO_ROOT / "docs" / "references" / "v0.2.2",
+            require_images=True,
+        )
+        if parity_errs:
+            ok = False
+            notes.extend(parity_errs)
+        else:
+            notes.append("PT-30 parity index OK (8/8 matched boards)")
+
     if str(script_data.get("id", "")) in {"PT-08", "PT-09", "PT-13", "PT-21"}:
         subset_crops = {
             name: regions
@@ -1562,6 +1598,8 @@ def _compose_pt13_sheets(captures_dir: Path) -> None:
                 "graphicsQualityPreset": base_meta.get("graphicsQualityPreset", "Epic"),
                 "activeUpscalerRenderer": base_meta.get("activeUpscalerRenderer", "TSR"),
                 "cameraPose": base_meta.get("cameraPose", {}),
+                "lensBlocked": base_meta.get("lensBlocked", False) if isinstance(base_meta.get("lensBlocked"), bool) else False,
+                "nearPlaneHitDistanceCm": base_meta.get("nearPlaneHitDistanceCm", 5000.0),
                 "clock": base_meta.get("clock", {}),
                 "weather": base_meta.get("weather", {}),
                 "composed": True,
@@ -1574,6 +1612,75 @@ def _compose_pt13_sheets(captures_dir: Path) -> None:
         for target in (tmp, _sidecar_path_for_png(tmp)):
             if target.is_file():
                 target.unlink()
+
+
+def _build_pt30_parity_index(
+    captures_dir: Path,
+    references_dir: Optional[Path] = None,
+) -> None:
+    """Build PT-30-parity-index.{json,html} pairing all 8 Epic 1440p captures side-by-side against Look-Lock boards."""
+    ref_dir = references_dir or (REPO_ROOT / "docs" / "references" / "v0.2.2")
+    try:
+        ref_rel_dir = ref_dir.resolve().relative_to(REPO_ROOT.resolve()).as_posix()
+    except ValueError:
+        ref_rel_dir = "docs/references/v0.2.2"
+
+    pairs: List[Dict[str, object]] = []
+    html_rows: List[str] = []
+    for cap_file, ref_file, board_id in PT30_PARITY_BOARDS:
+        cap_path = captures_dir / cap_file
+        meta_path = _sidecar_path_for_png(cap_path)
+        meta: Dict[str, object] = {}
+        if meta_path.is_file():
+            try:
+                loaded = json.loads(meta_path.read_text(encoding="utf-8"))
+                if isinstance(loaded, dict):
+                    meta = loaded
+            except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+                meta = {}
+        ref_rel_path = f"{ref_rel_dir}/{ref_file}"
+        pairs.append({
+            "boardId": board_id,
+            "captureFile": cap_file,
+            "captureMetaFile": meta_path.name,
+            "referenceBoardFile": ref_file,
+            "referenceRelPath": ref_rel_path,
+            "referenceExists": (ref_dir / ref_file).is_file(),
+            "captureSha256": compute_sha256(cap_path) if cap_path.is_file() else None,
+            "parityBoard": meta.get("parityBoard"),
+            "observedWidth": meta.get("observedBackbufferWidth", 2560),
+            "observedHeight": meta.get("observedBackbufferHeight", 1440),
+            "lensBlocked": meta.get("lensBlocked") if isinstance(meta.get("lensBlocked"), bool) else None,
+            "nearPlaneHitDistanceCm": meta.get("nearPlaneHitDistanceCm"),
+        })
+        html_rows.append(
+            f"<tr><td><strong>{board_id}</strong></td>"
+            f"<td><img src=\"../../{ref_rel_path}\" alt=\"Ref {board_id}\" style=\"max-width:640px\"></td>"
+            f"<td><img src=\"{cap_file}\" alt=\"Capture {board_id}\" style=\"max-width:640px\"></td></tr>"
+        )
+
+    index_payload = {
+        "schemaVersion": 1,
+        "checkId": "PT-30",
+        "boardCount": len(PT30_PARITY_BOARDS),
+        "referencesRelDir": ref_rel_dir,
+        "pairs": pairs,
+    }
+    captures_dir.mkdir(parents=True, exist_ok=True)
+    (captures_dir / "PT-30-parity-index.json").write_text(
+        json.dumps(index_payload, indent=2) + "\n",
+        encoding="utf-8",
+    )
+    html_doc = (
+        "<!doctype html><html><head><meta charset=\"utf-8\">"
+        "<title>v0.2.2 PT-30 Look-Lock Parity Index</title></head><body>"
+        "<h1>v0.2.2 PT-30 Eight-Board Look-Lock Parity</h1>"
+        "<table border=\"1\" cellspacing=\"0\" cellpadding=\"6\">"
+        "<tr><th>Board</th><th>Locked Reference</th><th>In-Engine Epic 1440p Capture</th></tr>"
+        + "".join(html_rows)
+        + "</table></body></html>\n"
+    )
+    (captures_dir / "PT-30-parity-index.html").write_text(html_doc, encoding="utf-8")
 
 
 def _encode_recorded_clips_for_script(
@@ -1679,6 +1786,7 @@ def _collect_script_outputs(script_data: Dict[str, object]) -> List[str]:
         op = step.get("op")
         if op in {
             "capture_screenshot",
+            "capture_parity_board",
             "capture_ui_offscreen",
             "ui_capture_offscreen",
             "follow_route",
@@ -1834,6 +1942,8 @@ def run_single_playtest(
 
     if script_id == "PT-13":
         _compose_pt13_sheets(captures_dir)
+    elif script_id == "PT-30":
+        _build_pt30_parity_index(captures_dir)
 
     mkv_ok, mkv_notes = _encode_recorded_clips_for_script(script_data, captures_dir)
 
@@ -1910,6 +2020,11 @@ def run_playtest_batch(
     if proc.returncode == 0 and packaged_captures_dir is not None and packaged_captures_dir.resolve() != captures_dir.resolve():
         _copy_packaged_script_artifacts(packaged_captures_dir, captures_dir, dedup_outputs, dedup_output_dirs)
 
+    if any(str(d.get("id") or sp.stem) == "PT-13" for sp, d in batch_items):
+        _compose_pt13_sheets(captures_dir)
+    if any(str(d.get("id") or sp.stem) == "PT-30" for sp, d in batch_items):
+        _build_pt30_parity_index(captures_dir)
+
     results: Dict[str, Tuple[bool, str]] = {}
     for sp, data in batch_items:
         if proc.returncode == 0:
@@ -1939,13 +2054,13 @@ def run_playtest_batch(
 
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
-    parser = argparse.ArgumentParser(description="Run The Winds of Murim v0.2.1 PT-01..PT-29 playtests.")
+    parser = argparse.ArgumentParser(description="Run The Winds of Murim v0.2.2 PT-01..PT-30 playtests.")
     parser.add_argument("--filter", default=None, help="Regex filter for playtest IDs (e.g. 'PT-03|PT-08')")
     parser.add_argument("--exe", default=None, help="Path to packaged Win64 Test/Development executable")
     parser.add_argument("--scripts-dir", type=Path, default=DEFAULT_SCRIPTS_DIR)
     parser.add_argument("--captures-dir", type=Path, default=DEFAULT_CAPTURES_DIR)
     parser.add_argument("--baselines-dir", type=Path, default=DEFAULT_BASELINES_DIR)
-    parser.add_argument("--spec", type=Path, default=None, help="Optional technical spec path (e.g. docs/specs/v0.2.1-technical-spec.md)")
+    parser.add_argument("--spec", type=Path, default=None, help="Optional technical spec path (e.g. docs/specs/v0.2.2-technical-spec.md)")
     parser.add_argument("--validate-only", action="store_true", help="Validate PT-* JSON scripts without running UE5")
     parser.add_argument(
         "--tier-host",

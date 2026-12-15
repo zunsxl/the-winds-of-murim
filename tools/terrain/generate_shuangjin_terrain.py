@@ -3,7 +3,7 @@
 
 Rows increase south (+Y), columns east (+X). Landscape weights sample vertices;
 shader textures sample texel centres. Cover, berth, and connection data come
-only from the authenticated SJ021 district pages. No builder or editor required.
+only from the authenticated SJ022 district pages. No builder or editor required.
 """
 from __future__ import annotations
 
@@ -51,6 +51,7 @@ def load_inputs(config=CONFIG, *, root=ROOT):
     shelter = [bounds['shelterBounds' + k + 'Cm'] for k in ('MinX', 'MinY', 'MaxX', 'MaxY')]
     if (cfg['shelterBoundsCm'] != shelter or shelter != [-26400, -28800, 24800, 28800]
             or cfg['schemaVersion'] != 1 or cfg['seed'] != controls['Seed']
+            or cfg['layoutRevision'] != sj.REVISION or cfg['layoutSeed'] != 108022
             or cfg['landscapeResolution'] != controls['Resolution'] or controls['Resolution'] != 1009
             or cfg['vertexSpacingCm'] != 100 or cfg['landscapeHalfExtentCm'] != 50400
             or cfg['landscapeZScale'] != 100 or cfg['waterSurfaceZCm'] != 0
@@ -142,37 +143,116 @@ def inland(x, y, noise, controls):
     return mix(z, np.maximum(2, shoulder + relief), outer) + 0.024 * noise(4)
 
 
+def lot_field(x, y, lot):
+    """Distance from the rotated foundation, not its world AABB."""
+    cx, cy, _ = np.asarray(lot['centerCm']) / 100
+    hx, hy = np.max(np.abs(lot['footprintCm']), axis=0) / 100
+    sl = near_field(x[0], y[:, 0], (cx, cy), math.hypot(hx, hy) + 22)
+    dx, dy = x[sl] - cx, y[sl] - cy
+    yaw = math.radians(lot['yawDeg'])
+    c, s = math.cos(yaw), math.sin(yaw)
+    u, v = abs(c*dx + s*dy) - hx, abs(c*dy - s*dx) - hy
+    # SAT against a 1 m radius square: include both possible triangle diagonals.
+    pad = abs(c) + abs(s) + 1e-8
+    touches = ((u <= pad) & (v <= pad) & (abs(dx) <= 1 + hx*abs(c) + hy*abs(s) + 1e-8)
+               & (abs(dy) <= 1 + hx*abs(s) + hy*abs(c) + 1e-8))
+    return sl, np.hypot(u.clip(0), v.clip(0)), touches
+
+
 def seat_pads(z, x, y, city, *, open_air=False):
-    # The frozen v2 footprints are rectangles at cardinal yaws. Seat every
-    # intersecting vertex cell. Blend approaching benches between neighbors;
-    # a nearest-pad switch leaves a vertical lip halfway along a narrow lane.
     weighted, total = np.zeros_like(z), np.zeros_like(z)
-    feather = (4,14) if open_air else (10,22)
-    ceilings = []
+    ceiling = np.full_like(z, np.inf)
     for lot in city['Lots']:
         if (lot['kind'] == 'OpenAir') != open_air:
             continue
-        a,b,c,d = np.array(sj.footprint_bounds(lot))/100
-        sl = np.s_[int(b+481):int(d+528), int(a+481):int(c+528)]
-        dist = np.hypot(np.maximum(0,np.maximum(a-x[sl],x[sl]-c)),
-                        np.maximum(0,np.maximum(b-y[sl],y[sl]-d)))
+        sl, dist, cells = lot_field(x, y, lot)
+        # The lower party-wall footing wins on shared vertices. Never fill a
+        # channel to seat a shed: cut its water-level return into the bank.
         target = (lot['centerCm'][2]-2)/100
         if open_air:
-            # Round the ceiling down to the H16 grid. Keep this second pass
-            # inside the 16 m gap to the nearest standing foundation.
-            target = math.floor(target*128)/128
-            cells = dist <= 1.42  # include the diagonal of every edge cell
-            ceilings.append((sl,cells,target))
-            # A piled shed straddling a bank needs a cut, never a causeway.
-            if np.any(z[sl][cells] <= 0):
-                target = np.minimum(z[sl],target)
-        weight = (1-smooth(dist,*feather))*(7/np.maximum(0.01,dist-1.42))**3
+            target = np.minimum(z[sl], math.floor(target*128)/128)
+        np.minimum(ceiling[sl], target, out=ceiling[sl], where=cells)
+        weight = (1-smooth(dist, 4, 10 if open_air else 22))*(6/np.maximum(0.1, dist))**3
         weighted[sl] += weight*target
         total[sl] += weight
-    z[:] = (z+weighted)/(1+total)
-    # A higher neighbor's feather cannot lift a bearing cell above its cap.
-    for sl,cells,limit in ceilings:
-        np.minimum(z[sl],limit,out=z[sl],where=cells)
+    z[:] = np.where(np.isfinite(ceiling), ceiling, (z+weighted)/(1+total))
+    return ceiling
+
+
+STREETS = {'street', 'alley', 'quay', 'stair_street'}
+
+
+def paving_fields(x, y, city):
+    """Sweep each graded ribbon and cap its earthwork just below dressed stone."""
+    paved = np.zeros(x.shape, bool)
+    banks = np.zeros_like(paved)
+    grade = np.full_like(x, np.inf)
+    for link in city['Links']:
+        kind = link['kind']
+        if kind == 'air':
+            continue
+        if kind == 'hub':
+            cx, cy, h = np.asarray(link['centerCm']) / 100
+            hx, hy = np.asarray(link['halfCm']) / 100
+            area = (abs(x-cx) <= hx+0.5) & (abs(y-cy) <= hy+0.5)
+            paved |= area
+            grade[area] = np.minimum(grade[area], h)
+            continue
+        points = np.asarray(link['pointsCm']) / 100
+        radius = link['widthCm']/200 + math.sqrt(0.5)
+        for a, b in zip(points, points[1:]):
+            dx, dy, dz = b-a
+            sl = near_field(x[0], y[:, 0], (a+b)/2, math.hypot(dx, dy)/2 + radius)
+            u, v = x[sl]-a[0], y[sl]-a[1]
+            t = np.clip((u*dx + v*dy)/(dx*dx + dy*dy), 0, 1)
+            distance = np.hypot(u-t*dx, v-t*dy)
+            if kind == 'canal':
+                # Both dressed towpaths follow the entire bent reach. Subtract
+                # the water only after unioning all segments at the junctions.
+                banks[sl] |= distance <= radius + 2
+                continue
+            inside = distance <= radius
+            paved[sl] |= inside
+            if kind in STREETS:
+                np.minimum(grade[sl], a[2]+t*dz, out=grade[sl], where=inside)
+    for lot in city['Lots']:
+        if lot['kind'] != 'OpenAir':
+            sl, dist, _ = lot_field(x, y, lot)
+            # Include the courtyard, crosswise sill and side passages.
+            paved[sl] |= dist <= 2
+    for row in city['Stalls'] + city['Scenes'] + city['Connectives']:
+        paved[near_field(x[0], y[:, 0], np.asarray(row['centerCm'])/100, 2.5)] = True
+    # The turned miters, masonry returns and finished flagstone apron extend
+    # beyond the centreline sweep. Keep the natural headland and rockeries
+    # available, but dilate the developed D6 edges by a full two metres.
+    headland = (y >= 156) & (y <= 280) & (x >= -255) & (x <= 235)
+    paved |= headland & (distance_transform_edt(~paved) <= 2.)
+    for row in city['Connectives']:
+        if row['id'] in sj.MOON_BEDS:
+            u, v = sj.MOON_BEDS[row['id']]
+            bed = (x >= u) & (x < u+4) & (y >= v) & (y < v+8)
+            if bed.sum() != 32 or np.any((paved | banks)[bed]):
+                raise ValueError(f"{row['id']}: planting bed intersects dressed paving")
+            # Grade a narrow planted shelf behind the reveal, not the alley.
+            grade[bed] = row['centerCm'][2]/100 + .09
+        if row['treePitBoundsCm']:
+            a, b, c, d = np.asarray(row['treePitBoundsCm'])/100
+            pit = (x >= a) & (x <= c) & (y >= b) & (y <= d)
+            paved[pit] = banks[pit] = False
+    bx, by = np.asarray(sj.CANAL_BED_CM) / 100
+    pad = (abs(x-bx) <= 2) & (abs(y-by) <= 2)
+    if paved[pad].any():
+        raise ValueError('Canal tree pit conflicts with street or plaza')
+    grade[pad] = 3.48
+    return paved, banks, grade
+
+
+def grade_routes(z, grade):
+    # Feather toward the nearest paved section, keeping exact profile under
+    # the ribbon. Earthwork never supplies the visible stair tread itself.
+    dist, indices = distance_transform_edt(~np.isfinite(grade), return_indices=True)
+    target = grade[tuple(indices)] - 0.05
+    z[:] = mix(target, z, smooth(dist, 0, 10))
 
 
 def waterways(x, y, cfg, controls, noise):
@@ -368,11 +448,25 @@ def contact_texture(heights, city, shelter):
             continue
         a,b = link['pointsCm']
         yaw = math.degrees(math.atan2(b[1]-a[1],b[0]-a[0]))
+        if link['kind'] in ('gallery', 'stair'):
+            # Signed projection along the complete repeat run: masonry faces
+            # and stair toes interrupt the water even between pile sockets.
+            start, end = np.asarray([a[:2], b[:2]]) / 100
+            length = np.linalg.norm(end-start)
+            ux, uy = (end-start)/length
+            sl = near_field(axis, axis, (start+end)/2, length/2+6)
+            dx = axis[sl[1]][None,:]-start[0]
+            dy = axis[sl[0]][:,None]-start[1]
+            along = abs(dx*ux + dy*uy - length/2)-length/2
+            across = abs(dy*ux - dx*uy)-catalog[link['design']]['spanCm'][1]/200
+            dist = np.hypot(along.clip(0), across.clip(0))
+            np.minimum(obstacle[sl], dist, out=obstacle[sl])
         for key,point in catalog[link['design']]['sockets'].items():
             if key.startswith('Pile_'):
                 stamp(sj.transform_cm(point,a,yaw),0,0.18,0.18)
     chop = map_coordinates(shelter, np.meshgrid(axis+504,axis+504,indexing='ij'),order=1)
-    edge = np.maximum(1-smooth(shore,0,1.1),1-smooth(obstacle,0.3,2))
+    # Keep a tight wavelet core while retaining the full 2 m distance fields.
+    edge = np.maximum(1-smooth(shore,0,0.85),1-smooth(obstacle,0.3,1.55))
     return byte(np.dstack((shore/2,obstacle/2,np.maximum(chop*0.74,edge),edge)))
 
 
@@ -389,7 +483,9 @@ def generate(cfg, controls, districts, city, seed=None):
     bed, wet, vx, vy = waterways(x, y, cfg, controls, noise)
     original = mix(z,bed,wet)
     wet,vx,vy,influence,harbor = port_fields(x,y,cfg,city,wet,vx,vy)
-    seat_pads(z, x, y, city)
+    paving, banks, grade = paving_fields(x, y, city)
+    grade_routes(z, grade)
+    foundations = seat_pads(z, x, y, city)
     # Shore returns descend to the landing even where the shrine bench is high.
     for link in city['Links']:
         if link['kind'] in ('landing','bridge','stair'):
@@ -403,6 +499,9 @@ def generate(cfg, controls, districts, city, seed=None):
     z = mix(z,bed,wet)
     seat_pads(z, x, y, city, open_air=True)
     z = mix(original,z,smooth(np.minimum.reduce([x+255,235-x,280-abs(y)]),0,4))
+    # The outermost terrace is one vertex from the protected collar. Do not
+    # let collar interpolation or adjacent boat-shed cuts bury a sill.
+    np.copyto(z, foundations, where=np.isfinite(foundations))
     heights = np.rint(cfg['u16ZeroElevation'] + z * cfg['u16UnitsPerMeter'])
     if not np.all((heights >= 0) & (heights <= 65535)):
         raise ValueError('Landscape outside UE uint16 elevation range')
@@ -415,6 +514,7 @@ def generate(cfg, controls, districts, city, seed=None):
     dry = map_coordinates(heights,np.meshgrid(axis,axis,indexing='ij'),order=1) >= 32768
     flow[dry & ~outside('WaterFlowMap',1024)] = (128,128,0)
     masks.update(H16=heights.astype(np.uint16), WaterFlowMap=flow,
+                 Mask_PavingExclude=byte(paving | (banks & (heights > 32768))),
                  Mask_Flow=byte(np.hypot(vx,vy)), Mask_Cavity=byte(0.24+hollow*3),
                  Mask_Puddle=byte(flat*(heights>32768)*smooth(hollow*12+noise(2)*0.38,0.12,0.83)),
                  Mask_InteriorDry=shelter_texture(cfg,city['Cover']),
@@ -456,6 +556,29 @@ def preview(maps, city, path):
         sheet.paste(image.resize((960, 960), Image.Resampling.LANCZOS), (x + 32, y + 54))
     path.parent.mkdir(parents=True, exist_ok=True)
     sheet.save(path)
+    # Downstream masonry coverage targets, not a claim of mesh placement.
+    city_area = ~outside('H16', len(z))
+    steep = (np.hypot(dx, dy) > math.tan(math.radians(18))) & city_area & (z > 0)
+    banks = steep & (distance_transform_edt(z > 0) <= 3)
+    slope = relief.copy()*0.66
+    slope[steep] = (253, 161, 77)
+    slope[banks] = (74, 212, 216)
+    paving = relief.copy()*0.66
+    paving[maps['Mask_PavingExclude'] > 0] = (248, 214, 150)
+    for r in city['Connectives']:
+        if r['treePitBoundsCm']:
+            px,py,_ = np.rint(np.asarray(r['centerCm'])/100).astype(int)+504
+            paving[py-1:py+2,px-1:px+2] = (58, 231, 125)
+    draw.rectangle((0, 0, 2047, 2047), fill='#142c2a')
+    for i,(title,pixels) in enumerate([
+            ('Paving exclusion / green pit markers', paving),
+            ('>18 deg cladding required / bank cyan / inland amber', slope)]):
+        draw.text((1024*i+32, 12), title, font=font, fill='#f0e2bc')
+        sheet.paste(Image.fromarray(pixels[crop].astype('uint8')).resize((960,960),Image.Resampling.NEAREST),
+                    (1024*i+32,54))
+    sheet.crop((0,0,2048,1024)).save(path.with_name('ART-020-paving-cladding.png'))
+    print(f'Paving excluded: {np.count_nonzero(maps["Mask_PavingExclude"])} vertices; '
+          f'cladding targets >18 deg: {banks.sum()} bank, {(steep & ~banks).sum()} inland')
     # Same projection for bed depth, flow seam, contact SDF and sill cuts.
     sheet = Image.new('RGB',(1800,1300),'#142c2a')
     draw = ImageDraw.Draw(sheet)
@@ -500,7 +623,7 @@ def main():
         parser.error('Refusing linked terrain output')
     if args.output.resolve() == OUTPUT.resolve():
         for name, arr in maps.items():
-            if name != 'ContactMap':
+            if name not in ('ContactMap', 'Mask_PavingExclude'):
                 collar = outside(name,len(arr))
                 if not np.array_equal(arr[collar],baseline_map(name)[collar]):
                     raise ValueError(f'{name}: protected perimeter changed; no maps written')

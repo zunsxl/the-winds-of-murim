@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "dataRevision": 20260402,
+  "dataRevision": 20261214,
   "cityClips": [
     {
       "clipKey": "PT-25-open_estuary-day-stationary",
@@ -12,10 +12,12 @@
       "weather": 0,
       "durationSec": 12.0,
       "posCm": [
-        -19000,
-        -9000,
-        320
-      ]
+        -19800.0,
+        -9000.0,
+        260.0
+      ],
+      "yawDeg": 90.0,
+      "pitchDeg": -14.0
     },
     {
       "clipKey": "PT-25-open_estuary-night-stationary",
@@ -27,10 +29,12 @@
       "weather": 0,
       "durationSec": 12.0,
       "posCm": [
-        -19000,
-        -9000,
-        320
-      ]
+        -19800.0,
+        -9000.0,
+        260.0
+      ],
+      "yawDeg": 90.0,
+      "pitchDeg": -14.0
     },
     {
       "clipKey": "PT-25-open_estuary-rain-stationary",
@@ -42,10 +46,12 @@
       "weather": 2,
       "durationSec": 12.0,
       "posCm": [
-        -19000,
-        -9000,
-        320
-      ]
+        -19800.0,
+        -9000.0,
+        260.0
+      ],
+      "yawDeg": 90.0,
+      "pitchDeg": -14.0
     },
     {
       "clipKey": "PT-25-open_estuary-day-moving",
@@ -57,9 +63,23 @@
       "weather": 0,
       "durationSec": 12.0,
       "posCm": [
-        -19000,
-        -9000,
-        320
+        -19800.0,
+        -9000.0,
+        260.0
+      ],
+      "yawDeg": 90.0,
+      "pitchDeg": -14.0,
+      "waypointsCm": [
+        [
+          -19800.0,
+          -9000.0,
+          260.0
+        ],
+        [
+          -19800.0,
+          -7000.0,
+          260.0
+        ]
       ]
     },
     {
@@ -72,9 +92,23 @@
       "weather": 0,
       "durationSec": 12.0,
       "posCm": [
-        -19000,
-        -9000,
-        320
+        -19800.0,
+        -9000.0,
+        260.0
+      ],
+      "yawDeg": 90.0,
+      "pitchDeg": -14.0,
+      "waypointsCm": [
+        [
+          -19800.0,
+          -9000.0,
+          260.0
+        ],
+        [
+          -19800.0,
+          -7000.0,
+          260.0
+        ]
       ]
     },
     {
@@ -87,9 +121,23 @@
       "weather": 2,
       "durationSec": 12.0,
       "posCm": [
-        -19000,
-        -9000,
-        320
+        -19800.0,
+        -9000.0,
+        260.0
+      ],
+      "yawDeg": 90.0,
+      "pitchDeg": -14.0,
+      "waypointsCm": [
+        [
+          -19800.0,
+          -9000.0,
+          260.0
+        ],
+        [
+          -19800.0,
+          -7000.0,
+          260.0
+        ]
       ]
     },
     {
@@ -102,10 +150,12 @@
       "weather": 0,
       "durationSec": 12.0,
       "posCm": [
-        -15200,
-        -2400,
-        290
-      ]
+        -17250.0,
+        -20000.0,
+        280.0
+      ],
+      "yawDeg": -145.0,
+      "pitchDeg": -12.0
     },
     {
       "clipKey": "PT-25-sheltered_harbor-night-stationary",
@@ -117,10 +167,12 @@
       "weather": 0,
       "durationSec": 12.0,
       "posCm": [
-        -15200,
-        -2400,
-        290
-      ]
+        -17250.0,
+        -20000.0,
+        280.0
+      ],
+      "yawDeg": -145.0,
+      "pitchDeg": -12.0
     },
     {
       "clipKey": "PT-25-sheltered_harbor-rain-stationary",
@@ -132,10 +184,12 @@
       "weather": 2,
       "durationSec": 12.0,
       "posCm": [
-        -15200,
-        -2400,
-        290
-      ]
+        -17250.0,
+        -20000.0,
+        280.0
+      ],
+      "yawDeg": -145.0,
+      "pitchDeg": -12.0
     },
     {
       "clipKey": "PT-25-sheltered_harbor-day-moving",
@@ -147,9 +201,23 @@
       "weather": 0,
       "durationSec": 12.0,
       "posCm": [
-        -15200,
-        -2400,
-        290
+        -17250.0,
+        -20000.0,
+        280.0
+      ],
+      "yawDeg": -145.0,
+      "pitchDeg": -12.0,
+      "waypointsCm": [
+        [
+          -17250.0,
+          -19500.0,
+          280.0
+        ],
+        [
+          -17250.0,
+          -21500.0,
+          280.0
+        ]
       ]
     },
     {
@@ -162,9 +230,23 @@
       "weather": 0,
       "durationSec": 12.0,
       "posCm": [
-        -15200,
-        -2400,
-        290
+        -17250.0,
+        -20000.0,
+        280.0
+      ],
+      "yawDeg": -145.0,
+      "pitchDeg": -12.0,
+      "waypointsCm": [
+        [
+          -17250.0,
+          -19500.0,
+          280.0
+        ],
+        [
+          -17250.0,
+          -21500.0,
+          280.0
+        ]
       ]
     },
     {
@@ -177,9 +259,23 @@
       "weather": 2,
       "durationSec": 12.0,
       "posCm": [
-        -15200,
-        -2400,
-        290
+        -17250.0,
+        -20000.0,
+        280.0
+      ],
+      "yawDeg": -145.0,
+      "pitchDeg": -12.0,
+      "waypointsCm": [
+        [
+          -17250.0,
+          -19500.0,
+          280.0
+        ],
+        [
+          -17250.0,
+          -21500.0,
+          280.0
+        ]
       ]
     },
     {
@@ -192,10 +288,12 @@
       "weather": 0,
       "durationSec": 12.0,
       "posCm": [
-        -4200,
-        -1600,
-        260
-      ]
+        -9500.0,
+        -6300.0,
+        240.0
+      ],
+      "yawDeg": 0.0,
+      "pitchDeg": -14.0
     },
     {
       "clipKey": "PT-25-main_canal-night-stationary",
@@ -207,10 +305,12 @@
       "weather": 0,
       "durationSec": 12.0,
       "posCm": [
-        -4200,
-        -1600,
-        260
-      ]
+        -9500.0,
+        -6300.0,
+        240.0
+      ],
+      "yawDeg": 0.0,
+      "pitchDeg": -14.0
     },
     {
       "clipKey": "PT-25-main_canal-rain-stationary",
@@ -222,10 +322,12 @@
       "weather": 2,
       "durationSec": 12.0,
       "posCm": [
-        -4200,
-        -1600,
-        260
-      ]
+        -9500.0,
+        -6300.0,
+        240.0
+      ],
+      "yawDeg": 0.0,
+      "pitchDeg": -14.0
     },
     {
       "clipKey": "PT-25-main_canal-day-moving",
@@ -237,9 +339,23 @@
       "weather": 0,
       "durationSec": 12.0,
       "posCm": [
-        -4200,
-        -1600,
-        260
+        -9500.0,
+        -6300.0,
+        240.0
+      ],
+      "yawDeg": 0.0,
+      "pitchDeg": -14.0,
+      "waypointsCm": [
+        [
+          -9500.0,
+          -6300.0,
+          240.0
+        ],
+        [
+          -7500.0,
+          -6300.0,
+          240.0
+        ]
       ]
     },
     {
@@ -252,9 +368,23 @@
       "weather": 0,
       "durationSec": 12.0,
       "posCm": [
-        -4200,
-        -1600,
-        260
+        -9500.0,
+        -6300.0,
+        240.0
+      ],
+      "yawDeg": 0.0,
+      "pitchDeg": -14.0,
+      "waypointsCm": [
+        [
+          -9500.0,
+          -6300.0,
+          240.0
+        ],
+        [
+          -7500.0,
+          -6300.0,
+          240.0
+        ]
       ]
     },
     {
@@ -267,9 +397,23 @@
       "weather": 2,
       "durationSec": 12.0,
       "posCm": [
-        -4200,
-        -1600,
-        260
+        -9500.0,
+        -6300.0,
+        240.0
+      ],
+      "yawDeg": 0.0,
+      "pitchDeg": -14.0,
+      "waypointsCm": [
+        [
+          -9500.0,
+          -6300.0,
+          240.0
+        ],
+        [
+          -7500.0,
+          -6300.0,
+          240.0
+        ]
       ]
     },
     {
@@ -282,10 +426,12 @@
       "weather": 0,
       "durationSec": 12.0,
       "posCm": [
-        4800,
-        5200,
-        240
-      ]
+        -1700.0,
+        -1800.0,
+        240.0
+      ],
+      "yawDeg": 90.0,
+      "pitchDeg": -14.0
     },
     {
       "clipKey": "PT-25-narrow_residential_canal-night-stationary",
@@ -297,10 +443,12 @@
       "weather": 0,
       "durationSec": 12.0,
       "posCm": [
-        4800,
-        5200,
-        240
-      ]
+        -1700.0,
+        -1800.0,
+        240.0
+      ],
+      "yawDeg": 90.0,
+      "pitchDeg": -14.0
     },
     {
       "clipKey": "PT-25-narrow_residential_canal-rain-stationary",
@@ -312,10 +460,12 @@
       "weather": 2,
       "durationSec": 12.0,
       "posCm": [
-        4800,
-        5200,
-        240
-      ]
+        -1700.0,
+        -1800.0,
+        240.0
+      ],
+      "yawDeg": 90.0,
+      "pitchDeg": -14.0
     },
     {
       "clipKey": "PT-25-narrow_residential_canal-day-moving",
@@ -327,9 +477,23 @@
       "weather": 0,
       "durationSec": 12.0,
       "posCm": [
-        4800,
-        5200,
-        240
+        -1700.0,
+        -1800.0,
+        240.0
+      ],
+      "yawDeg": 90.0,
+      "pitchDeg": -14.0,
+      "waypointsCm": [
+        [
+          -1700.0,
+          -2600.0,
+          240.0
+        ],
+        [
+          -1700.0,
+          -600.0,
+          240.0
+        ]
       ]
     },
     {
@@ -342,9 +506,23 @@
       "weather": 0,
       "durationSec": 12.0,
       "posCm": [
-        4800,
-        5200,
-        240
+        -1700.0,
+        -1800.0,
+        240.0
+      ],
+      "yawDeg": 90.0,
+      "pitchDeg": -14.0,
+      "waypointsCm": [
+        [
+          -1700.0,
+          -2600.0,
+          240.0
+        ],
+        [
+          -1700.0,
+          -600.0,
+          240.0
+        ]
       ]
     },
     {
@@ -357,9 +535,23 @@
       "weather": 2,
       "durationSec": 12.0,
       "posCm": [
-        4800,
-        5200,
-        240
+        -1700.0,
+        -1800.0,
+        240.0
+      ],
+      "yawDeg": 90.0,
+      "pitchDeg": -14.0,
+      "waypointsCm": [
+        [
+          -1700.0,
+          -2600.0,
+          240.0
+        ],
+        [
+          -1700.0,
+          -600.0,
+          240.0
+        ]
       ]
     },
     {
@@ -372,10 +564,12 @@
       "weather": 0,
       "durationSec": 12.0,
       "posCm": [
-        -1200,
-        2400,
-        310
-      ]
+        -3800.0,
+        -6400.0,
+        220.0
+      ],
+      "yawDeg": 180.0,
+      "pitchDeg": -12.0
     },
     {
       "clipKey": "PT-25-crossings-night-stationary",
@@ -387,10 +581,12 @@
       "weather": 0,
       "durationSec": 12.0,
       "posCm": [
-        -1200,
-        2400,
-        310
-      ]
+        -3800.0,
+        -6400.0,
+        220.0
+      ],
+      "yawDeg": 180.0,
+      "pitchDeg": -12.0
     },
     {
       "clipKey": "PT-25-crossings-rain-stationary",
@@ -402,10 +598,12 @@
       "weather": 2,
       "durationSec": 12.0,
       "posCm": [
-        -1200,
-        2400,
-        310
-      ]
+        -3800.0,
+        -6400.0,
+        220.0
+      ],
+      "yawDeg": 180.0,
+      "pitchDeg": -12.0
     },
     {
       "clipKey": "PT-25-crossings-day-moving",
@@ -417,9 +615,28 @@
       "weather": 0,
       "durationSec": 12.0,
       "posCm": [
-        -1200,
-        2400,
-        310
+        -3800.0,
+        -6400.0,
+        220.0
+      ],
+      "yawDeg": 180.0,
+      "pitchDeg": -12.0,
+      "waypointsCm": [
+        [
+          -3400.0,
+          -6400.0,
+          220.0
+        ],
+        [
+          -4800.0,
+          -6400.0,
+          220.0
+        ],
+        [
+          -5600.0,
+          -6400.0,
+          220.0
+        ]
       ]
     },
     {
@@ -432,9 +649,28 @@
       "weather": 0,
       "durationSec": 12.0,
       "posCm": [
-        -1200,
-        2400,
-        310
+        -3800.0,
+        -6400.0,
+        220.0
+      ],
+      "yawDeg": 180.0,
+      "pitchDeg": -12.0,
+      "waypointsCm": [
+        [
+          -3400.0,
+          -6400.0,
+          220.0
+        ],
+        [
+          -4800.0,
+          -6400.0,
+          220.0
+        ],
+        [
+          -5600.0,
+          -6400.0,
+          220.0
+        ]
       ]
     },
     {
@@ -447,9 +683,28 @@
       "weather": 2,
       "durationSec": 12.0,
       "posCm": [
-        -1200,
-        2400,
-        310
+        -3800.0,
+        -6400.0,
+        220.0
+      ],
+      "yawDeg": 180.0,
+      "pitchDeg": -12.0,
+      "waypointsCm": [
+        [
+          -3400.0,
+          -6400.0,
+          220.0
+        ],
+        [
+          -4800.0,
+          -6400.0,
+          220.0
+        ],
+        [
+          -5600.0,
+          -6400.0,
+          220.0
+        ]
       ]
     },
     {
@@ -462,10 +717,12 @@
       "weather": 0,
       "durationSec": 12.0,
       "posCm": [
-        -6800,
-        -3400,
-        210
-      ]
+        -17450.0,
+        -9800.0,
+        240.0
+      ],
+      "yawDeg": 0.0,
+      "pitchDeg": -14.0
     },
     {
       "clipKey": "PT-25-steps-night-stationary",
@@ -477,10 +734,12 @@
       "weather": 0,
       "durationSec": 12.0,
       "posCm": [
-        -6800,
-        -3400,
-        210
-      ]
+        -17450.0,
+        -9800.0,
+        240.0
+      ],
+      "yawDeg": 0.0,
+      "pitchDeg": -14.0
     },
     {
       "clipKey": "PT-25-steps-rain-stationary",
@@ -492,10 +751,12 @@
       "weather": 2,
       "durationSec": 12.0,
       "posCm": [
-        -6800,
-        -3400,
-        210
-      ]
+        -17450.0,
+        -9800.0,
+        240.0
+      ],
+      "yawDeg": 0.0,
+      "pitchDeg": -14.0
     },
     {
       "clipKey": "PT-25-steps-day-moving",
@@ -507,9 +768,23 @@
       "weather": 0,
       "durationSec": 12.0,
       "posCm": [
-        -6800,
-        -3400,
-        210
+        -17450.0,
+        -9800.0,
+        240.0
+      ],
+      "yawDeg": 0.0,
+      "pitchDeg": -14.0,
+      "waypointsCm": [
+        [
+          -17450.0,
+          -10800.0,
+          240.0
+        ],
+        [
+          -17450.0,
+          -8800.0,
+          240.0
+        ]
       ]
     },
     {
@@ -522,9 +797,23 @@
       "weather": 0,
       "durationSec": 12.0,
       "posCm": [
-        -6800,
-        -3400,
-        210
+        -17450.0,
+        -9800.0,
+        240.0
+      ],
+      "yawDeg": 0.0,
+      "pitchDeg": -14.0,
+      "waypointsCm": [
+        [
+          -17450.0,
+          -10800.0,
+          240.0
+        ],
+        [
+          -17450.0,
+          -8800.0,
+          240.0
+        ]
       ]
     },
     {
@@ -537,14 +826,26 @@
       "weather": 2,
       "durationSec": 12.0,
       "posCm": [
-        -6800,
-        -3400,
-        210
+        -17450.0,
+        -9800.0,
+        240.0
+      ],
+      "yawDeg": 0.0,
+      "pitchDeg": -14.0,
+      "waypointsCm": [
+        [
+          -17450.0,
+          -10800.0,
+          240.0
+        ],
+        [
+          -17450.0,
+          -8800.0,
+          240.0
+        ]
       ]
     }
   ],
-  "comparatorRelease": "v0.1.6",
-  "comparatorCommitSha": "a653138faa52984916df42b5128ab331d474b512",
   "comparatorClips": [
     "HV-water-confluence-day-stationary",
     "HV-water-confluence-day-moving",

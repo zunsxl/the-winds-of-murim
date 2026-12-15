@@ -1,6 +1,11 @@
 {
   "schemaVersion": 1,
   "seed": 108020,
+  "layoutRevision": 20261214,
+  "layoutSeed": 108022,
+  "pavingConvention": "Landscape vertices, 255 excludes foliage, 0 soil, tree pits and natural margins",
+  "dryConvention": "RGBA8: coverage, 16-bit roof high and low bytes (0..6000 cm), ambient visibility",
+  "contactConvention": "RGBA8: shore and obstacle distances (0..2 m), chop shelter, edge strength",
   "landscapeResolution": 1009,
   "landscapeHalfExtentCm": 50400,
   "vertexSpacingCm": 100,

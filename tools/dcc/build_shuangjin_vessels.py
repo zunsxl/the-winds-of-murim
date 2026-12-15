@@ -8,7 +8,9 @@ from pathlib import Path
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from build_shuangjin_world_infra import SIDES, WOOD, cell, run
+from mathutils import Matrix, Vector
+from mathutils.bvhtree import BVHTree
+from build_shuangjin_world_infra import PortMesh, SIDES, WOOD, cell, port, run, sj
 
 CANVAS = 'VesselsCanvasClamp'
 SAIL = (CANVAS, (.012,.512,.488,.988))
@@ -46,9 +48,10 @@ def bollard(m,x,z,deck,b):
     m.tube(WOOD,[(x,0,deck-2),(x,0,z+radius),(x,0,z+1.8*radius)],
            (radius*1.25,radius,radius*.86),12)
     m.tube(WOOD,[(x,-radius*2,z-radius*1.6),(x,radius*2,z-radius*1.6)],radius*.36,9)
-    for i in (-1,0,1):
-        h = z+i*.41*radius
-        m.tube(BRAID,[(x,0,h-radius*.19),(x,0,h+radius*.19)],1.19*radius,12)
+    # Three continuous turns centred on the catalog's LineA/B pin.
+    turns = [(x+1.1*radius*math.cos(t),1.1*radius*math.sin(t),z+radius*(i-24)/38)
+             for i in range(49) for t in (i*math.pi/8,)]
+    m.tube(BRAID,turns,.205*radius,7)
     m.block((x,0,(z+deck)/2),(radius*2,radius*2,z-deck+radius*2))
 
 
@@ -135,6 +138,13 @@ class Hull:
             x = self.half*s
             w = self.breadth(s)
             m.box(WOOD,(x-s*b*.025,0,self.rail(s)*.66),(b*.05,w*1.74,self.rail(s)*.68),1.2)
+        # Rib battens on both transoms and standing strakes at the waterline.
+        for side in SIDES:
+            w = self.breadth(side)
+            for j in (-1,0,1):
+                x = side*(self.half-2.5)
+                m.beam(WOOD,(x,j*w*.41,-self.draft*.22),
+                       (x,j*w*.72,self.rail(side)),(4, min(w*.25,9)))
         # Individual deck boards fitted to the flaring frame; no through gaps.
         count = 2*round(self.length/46)
         for i in range(count):
@@ -258,7 +268,8 @@ def sail(h,x,foot,width,offset,peak,bays):
             row = m.points(coords)
             rows.append(row)
             for i,p in enumerate(row):
-                m.wind[p] = (.55*math.sin(math.pi*v)*math.sin(math.pi*i/32),i/32,.92,.84)
+                weight = .55*math.sin(math.pi*v)*math.sin(math.pi*i/32) if 0<k<6 and 0<i<32 else 0
+                m.wind[p] = (weight,h.n/5,.92,.84)
         back = [m.points((m.verts[p].x,m.verts[p].y+.24,m.verts[p].z) for p in row) for row in rows]
         reverse = {p:q for front,rear in zip(rows,back) for p,q in zip(front,rear)}
         m.wind.update({q:m.wind[p] for p,q in reverse.items()})
@@ -311,14 +322,38 @@ def mast(h,x,top,primary):
             line(m,(x,0,top-28),(u,y,z+13),14,1.45)
 
 
+def windlass(h):
+    """Deck-mounted hauling drum with bored cheeks, rope and radial handles (2A)."""
+    m,b = h.m,h.beam
+    x,z = h.length*.297,h.deck+b*.192
+    for side in SIDES:
+        y = side*b*.095
+        m.box(WOOD,(x,y,h.deck+5),(.135*b,15,10),1.5)
+        m.box(WOOD,(x,y,(z+h.deck)/2),(.068*b,12,z-h.deck+18),1.4,solid=True)
+        for d in SIDES:
+            m.beam(WOOD,(x+d*b*.06,y,h.deck+6),(x,y,z-9),7)
+    m.tube(WOOD,[(x,-b*.17,z),(x,b*.17,z)],.021*b,12)
+    for i in range(-5,6):
+        m.tube(CORD,[(x,i*4-1.9,z),(x,i*4+1.9,z)],b*.035,12)
+    for i in range(4):
+        dx,dz = b*.081*math.cos(i*math.pi/4),b*.081*math.sin(i*math.pi/4)
+        m.tube(WOOD,[(x-dx,b*.136,z-dz),(x+dx,b*.136,z+dz)],2.3,8)
+
+
 def trading(h):
     m,n,b,l = h.m,h.n,h.beam,h.length
     junk = h.kind=='Junk'
     mast(h,0,h.top,True)
-    twin = junk or n==4
+    twin = (junk and n!=1) or n==4
+    if n==1:
+        windlass(h)
     peak = (.77,.63,.81,.67)[n-1] if junk else (.61,.76,.56,.71)[n-1]
-    sail(h,0,h.top*(.36,.43,.34,.4)[n-1],l*(.45 if twin else .58),-b*.055,
-         h.top*peak,4+n%3)
+    if junk and n==1:
+        # Dockside rig: leave the freight edge visible below a tightly reefed lug.
+        sail(h,0,h.top*.34,l*.56,-b*.055,h.top*.42,4)
+    else:
+        sail(h,0,h.top*(.36,.43,.34,.4)[n-1],l*(.45 if twin else .58),-b*.055,
+             h.top*peak,4+n%3)
     if twin:
         x = l*(.26 if n in (1,3) else -.19)
         alt = h.top*(.62 if n==1 else .72)
@@ -339,7 +374,8 @@ def trading(h):
                 m.box(WOOD,(x+l*(j-2)*.055,y,(z+h.deck)/2+26),(12,12,z-h.deck+52),1)
             m.box(WOOD,(x,y,z+48),(l*.24,11,12),1)
     for s in SIDES:
-        for t0,t1 in ((-.87,-.42),(.43,.84)):
+        # Gaps at ±.70 for live moorings; never thread a line through a rail.
+        for t0,t1 in ((-.63,-.34),(.34,.63)):
             points = []
             for i in range(7):
                 t = t0+(t1-t0)*i/6
@@ -428,5 +464,66 @@ def vessel(mesh,layout,heights):
             raise ValueError(f'{mesh.name}: outboard rig or load {p}')
 
 
+def berth_audit():
+    """Optional --audit-berths: inspect the frozen placement separately from FBX export.
+
+    Keep the full rig in the clearance volume. A separating axis between the
+    boat and every port triangle proves clearance, even for passes under an
+    arch. Distinguish unresolved close passes from actual mesh intersections.
+    """
+    import numpy as np
+    layout,catalog = sj.load_layout(),sj.load_catalog()
+    obstacles = []
+    for r in layout['Links']:
+        if not r['design'].startswith('SM_Port_'):
+            continue
+        a,b = map(Vector,r['pointsCm'])
+        delta = b-a
+        count = catalog[r['design']]['repeats']
+        for j in range(count):
+            obstacles.append((r['design'],a+delta*(j/count),math.atan2(delta.y,delta.x)))
+    obstacles.extend((r['design'],Vector(r['centerCm']),math.radians(r['yawDeg']))
+                     for r in layout['Lots'] if r['kind']=='OpenAir')
+    meshes = {}
+    failures = []
+    for berth in layout['Berths']:
+        boat = catalog[berth['design']]
+        center = Vector(berth['centerCm'])
+        inv = Matrix.Rotation(-math.radians(berth['yawDeg']),3,'Z')
+        lo,hi = np.reshape(boat['boundsCm'],(2,3))
+        for name,pos,yaw in obstacles:
+            row = catalog[name]
+            mid = pos+Matrix.Rotation(yaw,3,'Z') @ Vector((row['boundsCm'][3]-row['spanCm'][0]/2,0,0))
+            if (mid-center).length > (math.hypot(*row['spanCm'][:2])+math.hypot(*boat['spanCm'][:2]))/2+45:
+                continue
+            if name not in meshes:
+                mesh = PortMesh(row)
+                port(mesh)
+                meshes[name] = mesh
+            mesh = meshes[name]
+            rot = inv @ Matrix.Rotation(yaw,3,'Z')
+            offset = inv @ (pos-center)
+            verts = np.array(mesh.verts) @ np.array(rot).T+np.array(offset)
+            polygons = [face for face in mesh.faces if all(
+                min(verts[k,i] for k in face)<hi[i]+45 and max(verts[k,i] for k in face)>lo[i]-45
+                for i in range(3))]
+            if not polygons:
+                continue
+            craft = PortMesh(boat)
+            vessel(craft,layout,None)
+            hull = BVHTree.FromPolygons(craft.verts,craft.faces)
+            bank = BVHTree.FromPolygons(verts.tolist(),polygons)
+            state = 'intersection' if hull.overlap(bank) else 'inside 45 cm safety envelope; review required'
+            failures.append((berth['id'],boat['id'],name,state))
+    for issue in failures:
+        print(' | '.join(issue),flush=True)
+    print(f"Berths: {len(layout['Berths'])}; unresolved: {len({r[0] for r in failures})}",flush=True)
+    if failures:
+        raise ValueError('ART-027: revise frozen berth/link placement before assembly')
+
+
 if __name__=='__main__':
-    run(vessel,('Vessels',))
+    if '--audit-berths' in sys.argv:
+        berth_audit()
+    else:
+        run(vessel,('Vessels',))

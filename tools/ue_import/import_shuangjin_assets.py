@@ -1,16 +1,17 @@
-"""SJ021: resolve district shards with project Python, lint, then import on Template_Default.
+"""SJ022: resolve district shards with project Python, lint, then import on Template_Default.
 
 The expanded contract is authoritative. Never run the valley batch, or infer the
 required asset set from the contents of an existing Content or Staging tree.
 
-REM1: after --resolve-plan, run Blender 5.2.5 on tools/dcc/shuangjin_common.py
-with -- --refit-streets. Run --lint-refits with project Python before UE.
-Saved/ShuangjinRefit/ is a disposable derived input on the build mirror;
-regenerate it there (or copy the verified subtree) before import/readback.
-Neither a bare mirror sync nor a re-export of the unchanged stock is a refit.
+Use -SJDeltaImport for unchanged stock or -SJResumeImport after an interruption.
+Use -SJCitySurfaces on all editor steps for isolated city rebuilds without Core
+ownership. The isolated shader family and dry map live in /Game/Materials/Shuangjin;
+the canonical /Game/Core dry texture must be refreshed separately by its owner.
+All geometry including the waterfront comes directly from the linted v3 staging tree.
 """
 from __future__ import annotations
 
+from dataclasses import replace
 import gc
 import itertools
 import json
@@ -32,53 +33,64 @@ DRY = 'T_Shuangjin_Mask_InteriorDry'
 CONTACT = 'T_Shuangjin_ContactMap'
 STAGE = ROOT / 'Staging/City'
 MOTION = CITY + 'Motion/'
-AUDIT = ROOT / 'Saved/Previews/REM1-TA-IMPORT-MATS'
-# Blender 5.2.5, shuangjin_common.py --refit-streets. Pin both generated
-# intermediates so a stale mirror cannot provide a different set of piles.
-REFITS = {
-    'SM_Street_D1_Connections': 'e47c28c00509dca23b09eb6f8e269809d8d4436f58053a7c22dce27ea84c2980',
-    'SM_Street_D2_Connections': '5680de84881c82e85f29dc0b47cc017b853a07a459bd7d0db66af770abc04082',
-}
+# REM1 owns the city but not /Game/Core. Opt in consistently at import,
+# graph build, assembly and preview; leave shared project ABI assets intact.
+CITY_SURFACES = bool(ue and '-SJCitySurfaces' in ue.SystemLibrary.get_command_line())
+MASTER_ROOT = '/Game/Materials/Shuangjin/' if CITY_SURFACES else '/Game/Core/'
+DRY_PATH = MASTER_ROOT + DRY
+FACING_REVISION = 'OutwardV1'
+AUDIT = ROOT / 'Saved/Previews/ARCH-009'
+SPEC = ROOT / 'docs/specs/v0.2.2-technical-spec.md'
 PROTECTED = ('LanternWard', 'YunchuanDeltaHorizon', 'MI_Ground_Meadow')
 MASTERS = ('Architecture', 'CoastalBank', 'Fixture', 'InteriorProp', 'LanternEmissive', 'RoofTile',
            'ShuangjinLandscape', 'StreetFabric', 'WindowGlow')
 
 
 def manifest():
-    text = (ROOT / 'docs/specs/v0.2.1-technical-spec.md').read_text(encoding='utf-8')
+    text = SPEC.read_text(encoding='utf-8')
     rules = parse_art_contract(text).deliverables
     stock = sj.load_catalog()
     catalog = sj.build_catalog(sj.load_layout())
-    for name, row in catalog.items():
-        if stock[name] != row and name not in REFITS:
-            raise ValueError(f'Unexpected socket changes: {name}')
+    if stock != catalog:
+        raise ValueError('Stale SJ022 catalog or socket changes')
     textures, meshes = {}, {}
-    if len(rules) != 877 or len({r.rel_path for r in rules}) != 877:
-        raise ValueError('Incomplete SJ021 expansion')
+    if len(rules) != 1040 or len({r.rel_path for r in rules}) != 1040:
+        raise ValueError('Incomplete SJ022 expansion')
     for item in rules:
+        if item.font_rule:
+            fonts = sorted(p.stem for p in (ROOT/item.rel_path).iterdir() if p.suffix in item.font_rule.allowed_exts)
+            if fonts != ['MurimBody', 'MurimDisplay']:
+                raise ValueError(f'Unexpected font set: {fonts}')
+            continue
+        with (ROOT/item.rel_path).open('rb') as stream:
+            prefix = stream.read(42)
+            if not prefix or prefix.startswith(b'version https://git-lfs'):
+                raise ValueError(f'Empty or unhydrated input: {item.rel_path}')
         stem = Path(item.filename).stem
         if not (item.ue_package_dir.startswith(CITY) or stem == DRY) or any(k in stem for k in PROTECTED):
             continue
         if stem in textures or stem in meshes:
             raise ValueError(f'Duplicate city output {stem}')
         if item.texture_rule:
+            if stem == DRY and CITY_SURFACES:
+                # Companion shelter map for the isolated city master set.
+                # The shared /Game/Core mask still requires a Core-owned sync.
+                item = replace(item, ue_package_dir=MASTER_ROOT.rstrip('/'))
             textures[stem] = item
         else:
             row = catalog[stem]
             if row['mesh'] != item.rel_path or not item.model_rule.max_span_xyz_m:
                 raise ValueError(f'Unexpected mesh rule: {stem}')
-            nanite = row['artId'] in ('ART-020', 'ART-022', 'ART-023', 'ART-025')
+            nanite = (row['artId'] in ('ART-020', 'ART-022', 'ART-023', 'ART-025', 'ART-033')
+                      and row['category'] != 'OverheadSpan')
             meshes[stem] = (item, nanite, row)
-    if len(textures) != 105 or meshes.keys() != catalog.keys():
+    if len(textures) != 118 or len(meshes) != 799 or meshes.keys() != catalog.keys():
         raise ValueError(f'Incomplete city: {len(textures)} textures, {len(meshes)} meshes')
     return textures, meshes
 
 
 def changed_texture(name):
-    # SJ021 delta against the approved staging baseline. No UI, shared FX or vista.
-    return (name.startswith(('T_SJ_', 'T_Door_HardwareTrim_')) or name in (
-        DRY, CONTACT, 'T_Shuangjin_H16', 'T_Shuangjin_WaterFlowMap', 'T_Shuangjin_Mask_Cavity',
-        'T_Shuangjin_Mask_Flow', 'T_Shuangjin_Mask_Puddle'))
+    return name.startswith(('T_SJ_', 'T_Arch_TimberWeathered_', 'T_Arch_RoofClayTile_', 'T_Shuangjin_'))
 
 
 def angle(yaw):
@@ -90,7 +102,9 @@ def motion_tags(row):
     if row.get('fabric'):
         if category in ('Junk', 'Merchant'):
             return ['M06', 'M07', 'M08']
-        return [{'Sign': 'M01', 'Domestic': 'M02', 'Stall': 'M03'}[category], 'W09']
+        motion = {'Sign': 'M01', 'Domestic': 'M02', 'Stall': 'M03', 'LanternGarland': 'M04',
+                  'OverheadSpan': 'M15', 'Goods': 'M16'}[category]
+        return [motion, 'W09'] + (['W07'] if category in ('OverheadSpan', 'Stall') else [])
     if row['pivot'] == 'Waterline':
         return ['M06', 'M07']
     if category in ('Estuary', 'Canal'):
@@ -134,10 +148,29 @@ class Plan:
     def infrastructure(self):
         for d in self.districts:
             links = [r for r in self.layout['Links'] if r['ownerId'] == f'D{d}']
-            sources = {r['kind']: r['id'] for r in links if r['kind'] in ('planting_edge', 'drainage')}
             self.add(d, f'Street_D{d}', f'D{d}', f'SM_Street_D{d}_Connections', (0, 0, 0), 0,
-                     connectors=[r['id'] for r in links], vegetationLink=sources['planting_edge'],
-                     drainLink=sources['drainage'])
+                     connectors=[r['id'] for r in links])
+        for part in self.layout['Connectives']:
+            key = part['id']
+            d = self.layout['DistrictById'][key]
+            self.add(d, key, key, part['design'], part['centerCm'], part['yawDeg'],
+                     support=f'Street_D{d}', connectors=(part['linkId'],), layer='Connective')
+        # Additional unlit flax leaves share the original seam supports.
+        # Both feet sit on the same measured course, clear of the cart lane.
+        for index,(x,z) in enumerate(((-4510,287),(-3450,288)),1):
+            self.add(2,f'Bazaar_Shade_{index}','D2','SM_Conn_OverheadSpan_02',
+                     (x,140,z),180,layer='Connective',support='Street_D2',
+                     connectors=('LNK_D2_BazaarCenterLane',))
+        gate = self.rows['CONN_D6_006']
+        self.add(6,'Shrine_OfferingSteps','D6','SM_Conn_MasonryRetain_06',gate['locationCm'],
+                 gate['yawDeg'],(538,0,0),layer='Connective',support='Street_D6',
+                 connectors=('LNK_D6_ShrineProcession',))
+        # Reuse the D2 curb on the planted shelf opposite the arcade. Its
+        # bearing is the exact H16 quantization of the 3.48 m bed minus 5 cm.
+        self.add(2, 'SouthCanal_Pit', 'D2', 'SM_Conn_MasonryRetain_08',
+                 (*sj.CANAL_BED_CM, round(3.43*128)*100/128), 0, layer='Connective',
+                 support='Street_D2', connectors=('LNK_Canal_South',))
+        self.garlands()
         for d, name in enumerate(('EstuaryWater', 'CanalNetwork'), 1):
             self.add(d, name, f'D{d}', 'SM_Shuangjin' + name, (0, 0, 0), 0, connectors=('WaterSeam',))
         for link in self.layout['Links']:
@@ -164,6 +197,27 @@ class Plan:
                      connectors=(key+'_BollardA', key+'_BollardB', 'LineA', 'LineB', 'RigRoot'),
                      loadId=berth['loadId'], waterSetting=berth['waterSetting'])
 
+    def garlands(self):
+        # The suspension axis is local X; run across the lane, not down it.
+        for link in self.layout['Links']:
+            if link['kind'] not in ('street', 'alley', 'quay'):
+                continue
+            d = self.layout['DistrictById'][link['id']]
+            if d not in (1, 2, 4):
+                continue
+            spans = [r for r in self.catalog.values() if r['category']=='LanternGarland'
+                     and r['spanCm'][0] >= link['widthCm']]
+            for i, (a,b) in enumerate(itertools.pairwise(link['pointsCm'])):
+                yaw = math.degrees(math.atan2(b[1]-a[1], b[0]-a[0])) + 90
+                count = max(1, round(math.dist(a,b)/(870 if d==4 else 2300)))
+                for j in range(count):
+                    span = spans[(i+j)%len(spans)]
+                    center = [round(p+(q-p)*(j+.5)/count) for p,q in zip(a,b)]
+                    center[2] += max(480, link['headroomMinCm']+span['spanCm'][2]+40)
+                    key = f"{link['id']}_Arc_{i}_{j}"
+                    self.add(d, key, link['id'], span['id'], center, yaw, layer='Fixture',
+                             connectors=('Left','Right',link['id']))
+
     def buildings(self, grade):
         from build_shuangjin_kits import door_mount
         signs = [k for k, v in self.catalog.items() if v['category'] == 'Sign']
@@ -189,19 +243,22 @@ class Plan:
                                  connectors=self.catalog[variant]['sockets'])
                 continue
             shell = self.add(d, key, key, design, xyz, yaw, connectors=self.catalog[design]['sockets'])
+            if lot['storefrontFrame']:
+                self.add(d, key+'_Front', key, lot['storefrontFrame'], xyz, yaw,
+                         self.catalog[design]['sockets']['Storefront'], support=key,
+                         layer='Storefront', connectors=('Storefront','Sill'))
             if any(s['buildingId'] == key and s['purpose'] == 'Kitchen' and s['floor'] == 0
                    for s in self.layout['Spaces']):
                 shell['motionIds'].append('M10')
             # The registration beam underside is z=326, y=-half-26. Fit the
             # hanging stock between posts, never across the clear doorway.
             half = -lot['footprintCm'][0][1]
-            style = int(design[-2:]) - 1
-            inner = 186 + 14*(style % 3)
-            gap = half - 17 - inner
+            inner = 210 if lot['storefrontFrame'] else 165
+            gap = lot['footprintCm'][1][0] - 17 - inner
             bay = inner + gap/2
             number = int(key[-3:])
             if d != 5 or number % 3 == 0:
-                self.add(d, key+'_Lantern', key, f'SM_Light_StreetLantern_{1+number%4:02}', xyz, yaw,
+                self.add(d, key+'_Lantern', key, f'SM_Light_StreetLantern_{1+number%6:02}', xyz, yaw,
                          (bay, -half-26, 326), support=key, layer='Fixture')
             if d in (1, 2, 3, 4):
                 variant = next((s for s in signs if self.catalog[s]['spanCm'][0]+32 <= gap), None)
@@ -218,33 +275,32 @@ class Plan:
 
     def floor_fixture(self, space, variant, door, furnishings):
         """Keep the front side bay clear of the ARCH-005 swing + camera envelope."""
-        from build_shuangjin_interiors import envelope, overlaps
+        from build_shuangjin_interiors import envelope, overlaps, exclusion_boxes
         lot = self.lots[space['buildingId']]
-        sill = sj.local_cm(door['locationCm'], lot['centerCm'], lot['yawDeg'])
-        x, y, z = sj.local_cm(sill, space['anchorCm'], space['yawDeg'])
-        if angle(door['yawDeg'] - lot['yawDeg'] - space['yawDeg']) % 180:
-            raise ValueError(f"{door['doorId']}: expected front-facing aperture")
-        rule = self.layout['DoorsIndex']['variants'][door['variant']]
-        half, slide = rule['clearWidthCm']/2, rule['slideDistanceCm']
-        reach = half*2 if door['variant'] == 'SingleHinged' else half
-        w = half + slide + 7 if slide else half + reach*.27 + 46
-        d = 52 if slide else reach + 46
-        swing = (x-w, y-d, z, x+w, y+d, z+320)
+        left, front, _, right, back, _ = [v-space['anchorCm'][i%3] for i,v in enumerate(space['clearBoxCm'])]
+        blocked = [envelope(obj, self.catalog) for obj in furnishings]
+        blocked.append((-120, front, 0, 120, back, 340))
+        blocked.extend(exclusion_boxes(space, lot))
+        if door:
+            rule = self.layout['DoorsIndex']['variants'][door['variant']]
+            half, slide = rule['clearWidthCm']/2, rule['slideDistanceCm']
+            reach = half*2 if door['variant'] == 'SingleHinged' else half
+            w = half + slide + 7 if slide else half + reach*.27 + 46
+            y = lot['footprintCm'][0][1]
+            blocked.append((-w, y, 0, w, y+(52 if slide else reach+46), 320))
         width, depth, _ = self.catalog[variant]['spanCm']
-        left = -238
-        if -220-depth/2 < y+d and -220+depth/2 > y-d:
-            left = min(left, math.floor(x-w-width/2-1))
-        offset = (left, -220, 0)
-        box = envelope(dict(variant=variant, offsetCm=offset, yawDeg=0), self.catalog)
-        room = [v-space['anchorCm'][i%3] for i,v in enumerate(space['clearBoxCm'])]
-        if (any(box[i]<room[i] or box[i+3]>room[i+3] for i in range(3)) or box[3]>-100
-                or overlaps(box, swing) or any(overlaps(box, envelope(obj, self.catalog)) for obj in furnishings)):
-            raise ValueError(f"{space['id']}: no clear fixture bay for {variant}")
-        return offset
+        for y in range(math.ceil(front+depth/2)+4, math.floor(back-depth/2), 10):
+            for x in range(math.ceil(left+width/2)+4, -120, 10):
+                for side in (x,-x):
+                    offset = (side, y, 0)
+                    box = envelope(dict(variant=variant, offsetCm=offset, yawDeg=0), self.catalog)
+                    if not any(overlaps(box, other) for other in blocked):
+                        return offset
+        return None
 
     def dressing(self):
         from build_shuangjin_interiors import furnished_rooms
-        doors = {door['buildingId']: door for door in self.layout['Doors'] if door['doorId'].endswith('_01')}
+        doors = {door['buildingId']: door for door in self.layout['Doors'] if door['doorId'].endswith('_Door_01')}
         lights = {'InteriorLamp': 0, 'HearthEmbers': 0}
         for space in self.layout['Spaces']:
             key, owner = space['id'], space['buildingId']
@@ -260,9 +316,21 @@ class Plan:
                     support = key+'_'+support
                 obj = self.add(d, key+'_'+item['id'], owner, item['variant'], center, yaw, item['offsetCm'],
                                item['yawDeg'], support, item['layer'], key, dry, (space['detailId'],))
+                if space['hasOpenFrontCounter'] and item['id']=='Shelves':
+                    lamp = f"SM_Light_InteriorLamp_{1+int(owner[-3:])%6:02}"
+                    self.add(d,key+'_ShelfLamp',owner,lamp,obj['locationCm'],obj['yawDeg'],
+                             (37,0,self.catalog[item['variant']]['spanCm'][2]),
+                             support=obj['id'],layer='Fixture',space=key,dry=True)
                 if dry and item['id'] == 'Tools' and space['purpose'] in ('AncestralHall','ShrineChamber'):
                     obj['motionIds'].append('M12')
                     obj['sourceId'] = obj['id']
+            if space['layout']=='LM_Atrium':
+                # Hang paired parchment drums from the three transverse beams
+                # above the double-height reveal, not across the stair flight.
+                for index,v in enumerate((80,346,630)):
+                    for side in (-1,1):
+                        self.add(d,f'{key}_Stage_{index}_{side+1}',owner,'SM_Light_StreetLantern_05',
+                                 center,yaw,(side*296,v,703),layer='Fixture',space=key,dry=True)
             if not dry:
                 self.add(d, key+'_Signal', owner, 'SM_Light_SignalBeacon_03', center, yaw,
                          (116, 100, 0), layer='Fixture', space=key)
@@ -270,25 +338,45 @@ class Plan:
                 # In the recessed front side bay. Keep the central 200 cm clear.
                 hearth = space['purpose'] in ('Kitchen', 'Dining', 'Workshop', 'TeaParlor')
                 family = 'HearthEmbers' if hearth else 'InteriorLamp'
-                variant = f'SM_Light_{family}_{1+lights[family]%4:02}'
+                count = 4 if hearth else 6
+                for i in range(count):
+                    variant = f'SM_Light_{family}_{1+(lights[family]+i)%count:02}'
+                    offset = self.floor_fixture(space, variant, doors.get(owner), furnishings)
+                    if offset:
+                        break
+                else:
+                    raise ValueError(f'{key}: no clear fixture bay for {family}')
                 lights[family] += 1
-                offset = self.floor_fixture(space, variant, doors[owner], furnishings)
                 light = self.add(d, key+'_Light', owner, variant, center, yaw, offset, layer='Fixture',
                                  space=key, dry=True, connectors=(space['detailId'],))
                 if space['purpose'] == 'Kitchen':
                     light['motionIds'].append('M11')
-        scenes = sj.read_table(STAGE / 'Scenes/Scenes.json')
-        seeds = {s['id']:s for s in self.layout['Scenes']}
-        if len(scenes) != 72 or {r['id'] for r in scenes} != seeds.keys():
-            raise ValueError('Incomplete outdoor scenes')
+                    light['sourceId'] = light['id']
+        self.outdoor('Scenes', 130)
+        self.outdoor('Stalls', 204)
+
+    def outdoor(self, family, expected):
+        scenes = sj.read_table(STAGE / f'Scenes/{family}.json')
+        seeds = {s['id']:s for s in self.layout[family]}
+        if len(scenes) != expected or {r['id'] for r in scenes} != seeds.keys():
+            raise ValueError(f'Incomplete outdoor {family}')
         for scene in scenes:
             key = scene['id']
             if any(scene[k] != v for k, v in seeds[key].items() if k != 'items'):
                 raise ValueError(f'{key}: stale scene anchor')
+            anchor = scene['lotId'] if family=='Scenes' else scene['hubId']
+            for item in scene.get('backStock',()):
+                self.add(scene['district'],item['id'],key,item['variant'],item['locationCm'],
+                         scene['workYawDeg'],local_yaw=item['yawDeg'],support=item['supportId'],
+                         layer=item['layer'],connectors=(anchor,scene['linkId']))
             for item in scene['items']:
-                self.add(scene['district'], item['id'], key, item['variant'], scene['centerCm'], scene['yawDeg'],
-                         item['offsetCm'], item['yawDeg'], item['supportId'], item['layer'],
-                         connectors=(scene['lotId'], scene['linkId']))
+                placed = self.add(scene['district'], item['id'], key, item['variant'], scene['centerCm'],
+                                  scene['yawDeg'], item['offsetCm'], item['yawDeg'], item['supportId'],
+                                  item['layer'], connectors=(anchor, scene['linkId']))
+                if scene.get('steamSource') and item['layer']=='Primary':
+                    placed['steamSourceCm'] = scene['steamSourceCm']
+                    placed['motionIds'].append('M11')
+                    placed['sourceId'] = placed['id']
 
 
 def check_seats(plan):
@@ -331,14 +419,14 @@ def resolve_plan():
     plan.dressing()
     check_seats(plan)
     windows = [row for _,_,row in meshes.values() if row['category']=='Kit' or row['id'].endswith('_Ext')]
-    if len(windows)!=56 or any(row['slots'].count('LatticeClamp')!=1 for row in windows):
+    if len(windows)!=68 or any(row['slots'].count('LatticeClamp')!=1 for row in windows):
         raise ValueError('Missing or ambiguous window slot')
-    print(f'[SJ] LatticeClamp catalog slots={len(windows)}/56')
+    print(f'[SJ] LatticeClamp catalog slots={len(windows)}/68')
     missing = meshes.keys() - {r['variant'] for r in plan.rows.values()}
     if missing:
         raise ValueError(f'Unplaced: {sorted(missing)}')
     tags = {tag for r in plan.rows.values() for tag in r['motionIds'] if r['sourceId']}
-    expected = {f'{k}{i:02}' for k,n in (('M',14),('W',12)) for i in range(1,n+1)}
+    expected = {f'{k}{i:02}' for k,n in (('M',16),('W',12)) for i in range(1,n+1)}
     if tags != expected:
         raise ValueError(f'Unresolved motion and weather register: {tags ^ expected}')
     for d, records in plan.districts.items():
@@ -347,7 +435,7 @@ def resolve_plan():
         if sj.read_table(path) != sorted(records, key=lambda r:r['id']):
             raise ValueError(f'D{d} readback mismatch')
         print(f'[SJ] D{d}: {len(records)} placements / {count} pages')
-    print(f'[SJ] 877 rules, {len(meshes)} designs, {sum(map(changed_texture, textures))} changed textures, {len(plan.rows)} placements')
+    print(f'[SJ] 1040 rules, {len(meshes)} designs, {sum(map(changed_texture, textures))} changed textures, {len(plan.rows)} placements')
 
 
 def owned(package):
@@ -360,16 +448,19 @@ def owned(package):
         return name in ('M_VFX_ShuangjinFlame', 'NS_BeaconFlame', 'NS_HearthFlame', 'NS_Fireflies',
                         'NS_AutumnLeaves', 'NS_RainPrecipitation', 'NS_SnowPrecipitation', 'NS_ValleyMist',
                         'NS_SpringBlossomPetals', 'NS_SunlitMotes', 'NS_WindGustStreaks')
-    return folder == '/Game/Core' and (name in (DRY, 'MPC_SJMotion') or name in {'M_Murim'+k for k in MASTERS})
+    if package == DRY_PATH or (folder+'/' == MASTER_ROOT and name in {'M_Murim'+k for k in MASTERS}):
+        return True
+    return not CITY_SURFACES and package == '/Game/Core/MPC_SJMotion'
 
 
-def begin_editor_step():
+def begin_editor_step(*, invalidate=True):
     # A failed import/reopen must not leave the previous run eligible for stitching.
-    for marker in ('complete', 'tiles-ready'):
-        (AUDIT/'RHI'/marker).unlink(missing_ok=True)
+    if invalidate:
+        for marker in ('complete', 'tiles-ready'):
+            (AUDIT/'RHI'/marker).unlink(missing_ok=True)
     world = ue.get_editor_subsystem(ue.UnrealEditorSubsystem).get_editor_world()
     if not world or world.get_path_name().split('.')[0] != '/Engine/Maps/Templates/Template_Default':
-        raise RuntimeError('SJ021 requires the disposable Template_Default world')
+        raise RuntimeError('SJ022 requires the disposable Template_Default world')
     audit_dirty()
 
 
@@ -432,7 +523,10 @@ def result(task, cls):
 
 def texture_settings(item):
     name = Path(item.filename).stem
-    s = item.texture_rule.import_settings
+    s = dict(item.texture_rule.import_settings)
+    if item.ue_package_dir == CITY+'Connectives':
+        # Designer's trim contract: tile lengthwise, never across band boundaries.
+        s.update(address_x='Wrap', address_y='Wrap' if name.startswith('T_SJ_CurvedFlagstone_') else 'Clamp')
     vector = name in (DRY, CONTACT)
     compression = (ue.TextureCompressionSettings.TC_VECTOR_DISPLACEMENTMAP if vector
                    else legacy._compression_enum(s['compression']))
@@ -443,33 +537,11 @@ def texture_settings(item):
                 mip_gen_settings=legacy._mip_enum(mip), address_x=legacy._address_enum(s['address_x']),
                 address_y=legacy._address_enum(s['address_y']), compression_no_alpha=False,
                 never_stream=not mip,
-                filter=ue.TextureFilter.TF_NEAREST if name == DRY else legacy._filter_enum(filtering))
+                filter=ue.TextureFilter.TF_NEAREST if name == DRY or filtering == 'Nearest' else legacy._filter_enum(filtering))
 
 
 def import_source(relative):
-    name = Path(relative).stem
-    if name not in REFITS:
-        return ROOT/relative
-    if sha256((ROOT/relative).read_bytes()).hexdigest() == REFITS[name]:
-        return ROOT/relative  # A subsequent DCC ticket has published the refit.
-    path = sj.REFIT/relative
-    if not path.is_file() or sha256(path.read_bytes()).hexdigest() != REFITS[name]:
-        raise ValueError(f'{name}: rerun Blender shuangjin_common.py --refit-streets and lint the refit')
-    return path
-
-
-def lint_refits():
-    sys.path.insert(0, str(ROOT/'tools/art'))
-    import lint_art
-    _, meshes = manifest()
-    for name in REFITS:
-        item, _, row = meshes[name]
-        ext = lint_art.inspect_fbx_extended(import_source(item.rel_path))
-        issues = lint_art.check_catalog_mesh(ext, row, item.model_rule)
-        issues.extend(lint_art.check_apertures(ext, name, sj.load_layout()))
-        if issues:
-            raise ValueError(f'{name}: {issues}')
-        print(f'[SJ] {name}: LINT-ART refit OK ({len(ext.sockets_cm)} sockets)')
+    return ROOT/relative
 
 
 def source_matches(name, item):
@@ -484,6 +556,8 @@ def source_matches(name, item):
     source = import_source(item.rel_path)
     if len(info)!=1 or Path(info[0]['RelativeFilename']).name != source.name:
         return False
+    if not item.texture_rule and FACING_REVISION not in Path(info[0]['RelativeFilename']).parts:
+        return False  # identical coordinate bytes can still have the old inward winding
     raw = source.read_bytes() if item.texture_rule else reflected_fbx(source)
     # UE records FileMD5 (not a security or provenance check).
     return md5(raw, usedforsecurity=False).hexdigest() == info[0]['FileMD5'].lower()
@@ -494,14 +568,26 @@ def import_textures(textures, delta):
              if changed_texture(name) and not (delta and source_matches(name, item))}
     if tasks:
         ue.AssetToolsHelpers.get_asset_tools().import_asset_tasks(list(tasks.values()))
-    for name, task in tasks.items():
-        tex = result(task, ue.Texture2D)
-        settings = texture_settings(textures[name])
+    configured = 0
+    for name,item in textures.items():
+        if not changed_texture(name):
+            continue
+        # AssetImportData hashes cover pixels, not sampler or residency policy.
+        tex = (result(tasks[name], ue.Texture2D) if name in tasks else
+               ue.EditorAssetLibrary.load_asset(item.ue_package_dir+'/'+name))
+        settings = texture_settings(item)
+        dirty = name in tasks
         for key, value in settings.items():
-            tex.set_editor_property(key, value)
+            if tex.get_editor_property(key) != value:
+                tex.set_editor_property(key, value)
+                dirty = True
         sj.validate_editor_readback(tex, settings=settings)
-        save(tex)
-    ue.log(f'[SJ] Imported {len(tasks)} changed textures')
+        if dirty:
+            save(tex)
+            configured += 1
+        if item.ue_package_dir == CITY+'Connectives':
+            ue.log(f"[SJ] {name}: {settings['address_x']} U, {settings['address_y']} V")
+    ue.log(f'[SJ] Imported {len(tasks)} changed textures; configured {configured}')
 
 
 def reflected_fbx(source):
@@ -516,7 +602,7 @@ def reflected_fbx(source):
 
 
 def city_fbx(source):
-    target = ROOT / 'Saved/ShuangjinImport' / source.name
+    target = ROOT / 'Saved/ShuangjinImport' / FACING_REVISION / source.name
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_bytes(reflected_fbx(source))
     return target
@@ -533,10 +619,19 @@ def box_from_corners(points):
         if min(sizes) <= 0 or any(abs(sum(x*y for x,y in zip(a,b))) > .0005 * math.hypot(*a) * math.hypot(*b)
                                   for a,b in itertools.combinations(axes,2)):
             continue
-        corners = [tuple(o+a*i+b*j+c*k for o,a,b,c in zip(origin,*axes))
-                   for i,j,k in itertools.product((0,1),repeat=3)]
-        if all(min(math.dist(p,c) for c in corners) < .002 for p in points):
-            return tuple(sum(a)/8 for a in zip(*points)), axes, sizes
+        # World-pivot streets reach 28000 cm; FBX float32 rounds each
+        # corner independently. Fit all four parallel edges symmetrically
+        # rather than adding the errors of three edges at the far corner.
+        center = tuple(sum(a)/8 for a in zip(*points))
+        signs = [tuple(1 if sum((x-y)*v for x,y,v in zip(p,center,axis))>0 else -1
+                       for axis in axes) for p in points]
+        if len(set(signs))!=8:
+            continue
+        fitted = [tuple(sum(s[i]*x for s,x in zip(signs,coord))/4 for coord in zip(*points))
+                  for i in range(3)]
+        corners = [tuple(o+(a*i+b*j+c*k)/2 for o,a,b,c in zip(center,*fitted)) for i,j,k in signs]
+        if all(math.dist(p,c) < .002 for p,c in zip(points,corners)):
+            return center, fitted, [math.hypot(*v) for v in fitted]
     raise ValueError(f'Non-rectangular UBX: {points}')
 
 
@@ -675,6 +770,62 @@ def configure_lods(editor, mesh, row):
     editor.set_lods(mesh, opts)
 
 
+def restore_unused_slots(mesh, row):
+    """FBX drops empty kit slots. Restore the shared ABI, never a lost face binding."""
+    present = set(legacy.get_static_mesh_slot_names(mesh))
+    missing = set(row['slots']) - present
+    if not missing:
+        return
+    raw = (ROOT/row['mesh']).read_bytes()
+    nodes = legacy._parse_fbx_nodes(raw, 27, len(raw), struct.unpack_from('<I',raw,23)[0])
+    objects = next(n for n in nodes if n.name=='Objects').children
+    names = [obj.props[1].split('\0')[0] for obj in objects if obj.name=='Material']
+    used = {names[i] for obj in objects if obj.name=='Geometry' for layer in obj.children
+            if layer.name=='LayerElementMaterial' for n in layer.children if n.name=='Materials' for i in n.props[0]}
+    if not used or not used <= present or set(names)!=set(row['slots']):
+        raise ValueError(f"{row['id']}: FBX {names} uses {used}, imported {present}")
+    slots = list(mesh.get_editor_property('static_materials'))
+    for name in sorted(missing):
+        slot = ue.StaticMaterial()
+        slot.set_editor_property('material_slot_name',name)
+        slots.append(slot)
+    mesh.set_editor_property('static_materials',slots)
+
+
+def orient_city_mesh(mesh, row):
+    """Correct the parity of the identity-template Y reflection before LODs.
+
+    With ConvertScene disabled the classic SDK preserves the authored XYZ,
+    but UE recomputes inward normals from the mirrored triangle order. Flip
+    the source once (not the component or collision), carrying corner UVs,
+    vertex colours and material IDs with it. Nanite and fallback agree.
+    """
+    data = ue.DynamicMesh()
+    read_lod(mesh, 0, data, source=True)
+    before = data.get_triangle_count()
+    ue.GeometryScript_Normals.flip_normals(data)
+    bake_lod(mesh, 0, data)
+    check_bounds(row, axes(read_lod(mesh, 0, data, source=True)))
+    if data.get_triangle_count() != before or not before:
+        raise ValueError(f"{row['id']}: orientation changed triangle count")
+    check_facing(data, row)
+    data.reset()
+
+
+def check_facing(data, row):
+    queries = ue.GeometryScript_MeshQueries
+    if row['artId']=='ART-021':
+        normal, valid = queries.get_triangle_face_normal(data, 0)
+        if not valid or normal.z < .999:
+            raise ValueError(f"{row['id']}: water faces below the datum")
+    elif row['artId']!='ART-020':
+        # Street aprons include open slope-cladding sheets; signed enclosed
+        # volume has no meaning for those. The other meshes are solid stock.
+        _, volume = queries.get_mesh_volume_area(data)
+        if not math.isfinite(volume) or volume <= 0:
+            raise ValueError(f"{row['id']}: inward mesh volume {volume}")
+
+
 def import_mesh(name, item, nanite, row):
     source = import_source(item.rel_path)
     hulls, sockets = geometry(row)
@@ -690,6 +841,8 @@ def import_mesh(name, item, nanite, row):
     task.options = opts
     ue.AssetToolsHelpers.get_asset_tools().import_asset_tasks([task])
     mesh = result(task, ue.StaticMesh)
+    restore_unused_slots(mesh,row)
+    orient_city_mesh(mesh,row)
     editor = ue.get_editor_subsystem(ue.StaticMeshEditorSubsystem)
     if row['collision'] == 'UBX':
         import_boxes(mesh, hulls)
@@ -712,7 +865,7 @@ def resume_mesh(name, item, nanite, row):
     """Resume an interrupted run in the same disposable mirror, never across changed inputs."""
     package = ROOT/'Content'/item.ue_package_dir.removeprefix('/Game/')/(name+'.uasset')
     source = import_source(item.rel_path)
-    intermediate = ROOT/'Saved/ShuangjinImport'/source.name
+    intermediate = ROOT/'Saved/ShuangjinImport'/FACING_REVISION/source.name
     if not package.is_file() or not intermediate.is_file():
         return False
     start = (AUDIT/'protected.json').stat().st_mtime_ns
@@ -744,10 +897,50 @@ def check_imports(textures, meshes):
     ue.log(f'[SJ] Import sources verified: {len(meshes)} meshes, {sum(map(changed_texture,textures))} textures')
 
 
+def check_stall_uvs(meshes):
+    """Inspect built render buffers, not source maps or the lightmap channel count."""
+    query = ue.GeometryScript_MeshQueries
+    scratch = ue.DynamicMesh()
+    totals = [0, 0]
+    for name,(item,_,row) in meshes.items():
+        if row['category'] != 'Stall' or not row['fabric']:
+            continue
+        mesh = ue.EditorAssetLibrary.load_asset(item.ue_package_dir+'/'+name)
+        section = list(legacy.get_static_mesh_slot_names(mesh)).index('StreetDressingClamp')
+        mi = mesh.get_material(section)
+        if ue.MaterialEditingLibrary.get_material_instance_scalar_parameter_value(mi,'UseBazaarCloth') != 1.:
+            raise ValueError(f'{name}: no LD2 overlay')
+        formal = int(name[-2:]) in (8,16,24,32)
+        for lod in range(3):
+            read_lod(mesh, lod, scratch)
+            covered = stock = 0
+            for tri in range(scratch.get_triangle_count()):
+                a,b,c,valid = query.get_triangle_u_vs(scratch,1,tri)
+                if not valid:
+                    raise ValueError(f'{name} LOD{lod}: missing UV1')
+                if max(a.x,b.x,c.x) <= 0:
+                    stock += 1
+                    continue
+                if not all(v.x>0 and (v.y>.5)==formal for v in (a,b,c)):
+                    raise ValueError(f'{name} LOD{lod}: crossed LD2 trim boundary')
+                u,v,w,valid = query.get_triangle_u_vs(scratch,0,tri)
+                if not valid or all(p.x==0 and p.y==0 for p in (u,v,w)):
+                    raise ValueError(f'{name} LOD{lod}: missing UV0')
+                covered += 1
+            if not covered or not stock:
+                raise ValueError(f'{name} LOD{lod}: lost stock or canopy faces')
+            ue.log(f'[SJ] LD2 {name} LOD{lod} formal={formal} canopy={covered} stock={stock}')
+        totals[formal] += 1
+    scratch.reset()
+    if totals != [14,4]:
+        raise ValueError(f'Incomplete LD2 coverage: {totals}')
+
+
 def check_windows(meshes):
     path = CITY+'Architecture/MI_SJ_WindowGlow_LatticeClamp'
     mi = ue.EditorAssetLibrary.load_asset(path)
-    if not mi or mi.get_editor_property('parent') != ue.EditorAssetLibrary.load_asset('/Game/Core/M_MurimWindowGlow'):
+    master = ue.EditorAssetLibrary.load_asset(MASTER_ROOT+'M_MurimWindowGlow')
+    if not isinstance(master,ue.Material) or not mi or mi.get_editor_property('parent') != master:
         raise ValueError('Missing window glow master or instance')
     count = 0
     for name,(item,_,row) in meshes.items():
@@ -757,9 +950,9 @@ def check_windows(meshes):
             if slots.count('LatticeClamp')!=1 or mesh.get_material(slots.index('LatticeClamp'))!=mi:
                 raise ValueError(f'{name}: incorrect window binding')
             count += 1
-    if count!=56:
+    if count!=68:
         raise ValueError('Incomplete window bindings')
-    ue.log(f'[SJ] LatticeClamp -> MI_SJ_WindowGlow_LatticeClamp: {count}/56')
+    ue.log(f'[SJ] LatticeClamp -> MI_SJ_WindowGlow_LatticeClamp: {count}/68')
 
 
 def make_grid():
@@ -924,6 +1117,7 @@ def verify_nanite(mesh, row, scratch, repair):
     # UE exposes the Nanite fallback as render LOD0. Independently verify
     # the unreduced source, then constrain fallback edges if necessary.
     check_bounds(row, axes(read_lod(mesh, 0, scratch, source=True)))
+    check_facing(scratch,row)
     def check_fallback():
         check_bounds(row, axes(read_lod(mesh, 0, scratch)))
         check_bounds(row, axes(mesh.get_bounding_box()))
@@ -951,6 +1145,7 @@ def tune_reduction(mesh, row, nanite, scratch, repair):
         return verify_nanite(mesh, row, scratch, repair)
     original = read_lod(mesh, 0, scratch)
     check_bounds(row, axes(original))
+    check_facing(scratch,row)
     if row['pivot'] == 'World':
         return
     changed = False
@@ -1004,6 +1199,7 @@ def main():
         if not resume or not resume_mesh(name, *spec):
             import_mesh(name, *spec)
             count += 1
+    audit_dirty()
     protected_hashes()
     ue.log(f'[SJ] Batch import complete: {count} meshes imported, {len(meshes)-count} retained')
 
@@ -1013,7 +1209,5 @@ if __name__ == '__main__':
         main()
     elif sys.argv[1:] == ['--resolve-plan']:
         resolve_plan()
-    elif sys.argv[1:] == ['--lint-refits']:
-        lint_refits()
     else:
-        raise SystemExit('Use --resolve-plan or --lint-refits outside Unreal Editor')
+        raise SystemExit('Use --resolve-plan outside Unreal Editor')

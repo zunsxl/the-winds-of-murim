@@ -847,36 +847,47 @@ def _run_stage_agent(
     return rc, log_path
 
 
+def _run_handoff_quality_gates(
+    worktree: Path,
+    gates: tuple[str, ...],
+    spec_rel: str,
+    failure_label: str,
+) -> tuple[bool, str]:
+    gate_script = worktree / "quality-gates" / "run_gates.py"
+    if not gate_script.is_file():
+        return True, ""
+    py_bin = worktree / ".venv" / "bin" / "python"
+    exe = str(py_bin) if py_bin.is_file() else sys.executable
+    proc = subprocess.run(
+        [exe, str(gate_script), *gates, "--spec", spec_rel],
+        cwd=str(worktree),
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+        timeout=120,
+        check=False,
+    )
+    if proc.returncode != 0:
+        tail = "\n".join(proc.stdout.splitlines()[-25:])
+        return False, f"{failure_label} (rc={proc.returncode}):\n{tail}"
+    return True, ""
+
+
 def verify_pm_handoff(worktree: Path, version: str) -> tuple[bool, str]:
     """Deterministic post-PM sanity gate before handing off to Software Architect."""
     prod_spec = worktree / "docs" / "specs" / f"{version}.md"
     if not prod_spec.is_file():
         return False, f"Missing product spec: {prod_spec.name}"
 
-    gate_script = worktree / "quality-gates" / "run_gates.py"
-    if gate_script.is_file():
-        py_bin = worktree / ".venv" / "bin" / "python"
-        exe = str(py_bin) if py_bin.is_file() else sys.executable
-        proc = subprocess.run(
-            [
-                exe,
-                str(gate_script),
-                "product-spec",
-                "art-inventory",
-                "--spec",
-                f"docs/specs/{version}.md",
-            ],
-            cwd=str(worktree),
-            stdin=subprocess.DEVNULL,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT,
-            text=True,
-            timeout=120,
-            check=False,
-        )
-        if proc.returncode != 0:
-            tail = "\n".join(proc.stdout.splitlines()[-25:])
-            return False, f"Product Manager quality gates failed (rc={proc.returncode}):\n{tail}"
+    ok, err = _run_handoff_quality_gates(
+        worktree,
+        ("product-spec", "art-inventory"),
+        f"docs/specs/{version}.md",
+        "Product Manager quality gates failed",
+    )
+    if not ok:
+        return False, err
     return True, "Product spec verified (quality gates PASS) — handing off to Software Architect."
 
 
@@ -889,30 +900,14 @@ def verify_architect_handoff(worktree: Path, version: str) -> tuple[bool, str]:
     if "## Implementation Tickets" not in text:
         return False, f"{tech_spec.name} is missing `## Implementation Tickets`."
 
-    gate_script = worktree / "quality-gates" / "run_gates.py"
-    if gate_script.is_file():
-        py_bin = worktree / ".venv" / "bin" / "python"
-        exe = str(py_bin) if py_bin.is_file() else sys.executable
-        proc = subprocess.run(
-            [
-                exe,
-                str(gate_script),
-                "requirements-architecture",
-                "security-privacy",
-                "--spec",
-                f"docs/specs/{version}-technical-spec.md",
-            ],
-            cwd=str(worktree),
-            stdin=subprocess.DEVNULL,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT,
-            text=True,
-            timeout=120,
-            check=False,
-        )
-        if proc.returncode != 0:
-            tail = "\n".join(proc.stdout.splitlines()[-25:])
-            return False, f"Deterministic handoff gates failed (rc={proc.returncode}):\n{tail}"
+    ok, err = _run_handoff_quality_gates(
+        worktree,
+        ("requirements-architecture", "security-privacy"),
+        f"docs/specs/{version}-technical-spec.md",
+        "Deterministic handoff gates failed",
+    )
+    if not ok:
+        return False, err
     return True, "Technical spec verified (quality gates PASS) — handing off to Orchestrator."
 
 
@@ -1759,27 +1754,8 @@ def cmd_stop(args: argparse.Namespace) -> int:
                 continue
             if not _meta_matches_version(meta, version):
                 continue
-            _terminate_pgid(meta.get("pgid"), meta.get("pid"))
             stopped_any = True
-            tid = str(meta.get("ticket_id") or meta_file.stem)
-            log_file = str(meta.get("log_file") or "")
-            if log_file and Path(log_file).is_file():
-                try:
-                    with Path(log_file).open("a", encoding="utf-8") as fh:
-                        fh.write(f"\n=== ORCHESTRATOR CHILD EXIT code=-15 utc={done_utc} ===\n")
-                except OSError:
-                    pass
-            atomic_write_json(
-                wd_active / f"{tid}.exit.json",
-                {
-                    "run_id": str(meta.get("run_id") or tid),
-                    "exit_code": -15,
-                    "completed_utc": done_utc,
-                    "log_file": log_file,
-                    "stopped_by_user": True,
-                },
-            )
-            meta_file.unlink(missing_ok=True)
+            tid = _finalize_stopped_worker_meta(wd_active, meta_file, meta, meta_file.stem, done_utc)
             stopped_workers.append(tid)
 
     if not sp.is_file() and not stopped_workers:
@@ -1788,6 +1764,37 @@ def cmd_stop(args: argparse.Namespace) -> int:
 
     print(json.dumps({"stopped": stopped_any or bool(stopped_workers), "version": version, "stopped_workers": stopped_workers}))
     return 0
+
+
+def _finalize_stopped_worker_meta(
+    wd_active: Path,
+    meta_file: Path,
+    meta: dict[str, Any],
+    fallback_tid: str,
+    done_utc: str,
+) -> str:
+    """Terminate an active worker metadata entry, append exit marker safely, and write .exit.json."""
+    _terminate_pgid(meta.get("pgid"), meta.get("pid"))
+    tid = str(meta.get("ticket_id") or fallback_tid)
+    log_file = str(meta.get("log_file") or "")
+    if log_file and Path(log_file).is_file():
+        try:
+            with Path(log_file).open("a", encoding="utf-8") as fh:
+                fh.write(f"\n=== ORCHESTRATOR CHILD EXIT code=-15 utc={done_utc} ===\n")
+        except OSError:
+            pass
+    atomic_write_json(
+        wd_active / f"{tid}.exit.json",
+        {
+            "run_id": str(meta.get("run_id") or tid),
+            "exit_code": -15,
+            "completed_utc": done_utc,
+            "log_file": log_file,
+            "stopped_by_user": True,
+        },
+    )
+    meta_file.unlink(missing_ok=True)
+    return tid
 
 
 def cmd_status(args: argparse.Namespace) -> int:
@@ -1905,25 +1912,8 @@ def cmd_stage_stop(args: argparse.Namespace) -> int:
                 meta = json.loads(meta_file.read_text(encoding="utf-8"))
             except (OSError, json.JSONDecodeError):
                 meta = {}
-            _terminate_pgid(meta.get("pgid"), meta.get("pid"))
             stopped = True
-            tid = str(meta.get("ticket_id") or sid)
-            log_file = str(meta.get("log_file") or "")
-            done_utc = utc_now_iso()
-            if log_file and Path(log_file).is_file():
-                with Path(log_file).open("a", encoding="utf-8") as fh:
-                    fh.write(f"\n=== ORCHESTRATOR CHILD EXIT code=-15 utc={done_utc} ===\n")
-            atomic_write_json(
-                wd_active / f"{tid}.exit.json",
-                {
-                    "run_id": str(meta.get("run_id") or tid),
-                    "exit_code": -15,
-                    "completed_utc": done_utc,
-                    "log_file": log_file,
-                    "stopped_by_user": True,
-                },
-            )
-            meta_file.unlink(missing_ok=True)
+            _finalize_stopped_worker_meta(wd_active, meta_file, meta, sid, utc_now_iso())
 
     print(json.dumps({"stopped": stopped, "version": version, "stage": stage_id}))
     return 0
