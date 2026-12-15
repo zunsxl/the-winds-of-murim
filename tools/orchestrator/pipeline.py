@@ -60,7 +60,9 @@ from common import (  # noqa: E402
     utc_now_iso,
 )
 import dispatch as orch_dispatch  # noqa: E402
+from build_ticket_brief import parse_technical_spec_tickets  # noqa: E402
 from run_history import check_review_chain, dispatch_header, dispatch_logs, record_attempt, reserve_dispatch  # noqa: E402
+from usage_stream import run_streaming_agent  # noqa: E402
 
 STATUS_APPROVED_RE = re.compile(r"^\s*\*{0,2}Status\s*:?\*{0,2}\s*:?\s*Approved\b", re.IGNORECASE | re.MULTILINE)
 
@@ -694,6 +696,8 @@ def _run_stage_agent(
         role.profile_name,
         "--",
         "-p",
+        "--mode",
+        "json",
         "--provider",
         provider,
         "--model",
@@ -701,12 +705,15 @@ def _run_stage_agent(
         "--thinking",
         thinking,
         "--no-session",
+        "--no-skills",
+        "--no-prompt-templates",
+        "--no-themes",
         "--approve",
     ]
     if role.read_only:
         cmd.extend(["--tools", "read,grep,find,ls"])
     elif not allow_subagent:
-        cmd.extend(["--exclude-tools", "subagent"])
+        cmd.extend(["--exclude-tools", "subagent,openwiki_*"])
     cmd.extend(["--", prompt_text])
 
     cmd_display = " ".join(
@@ -731,6 +738,8 @@ def _run_stage_agent(
     )
     atomic_write_text(log_path, header)
 
+    usage_path = wd_dir / version / "usage" / f"{run_id}.usage.json"
+    usage_path.parent.mkdir(parents=True, exist_ok=True)
     exit_marker = wd_dir / "active" / f"{stage_id}.exit.json"
     exit_marker.unlink(missing_ok=True)
     meta_path = wd_dir / "active" / f"{stage_id}.json"
@@ -746,20 +755,11 @@ def _run_stage_agent(
 
     is_supervisor = stage_id == "ORCHESTRATOR"
     prof = WATCHDOG_PROFILES["ORCHESTRATOR" if is_supervisor else "PIPELINE_STAGE"]
-    with log_path.open("a", encoding="utf-8", buffering=1) as fh:
-        proc = subprocess.Popen(
-            cmd,
-            cwd=str(cwd),
-            stdin=subprocess.DEVNULL,
-            stdout=fh,
-            stderr=subprocess.STDOUT,
-            env=env,
-            start_new_session=True,
-        )
+
+    def _on_spawn(proc: subprocess.Popen[bytes]) -> None:
         st = read_proc_stat(proc.pid)
         pgid = st["pgid"] if st else proc.pid
         start_ticks = st["starttime"] if st else 0
-
         atomic_write_json(
             meta_path,
             {
@@ -778,6 +778,7 @@ def _run_stage_agent(
                 "owns": [],
                 "shared_edits": [],
                 "log_file": str(log_path),
+                "usage_file": str(usage_path),
                 "brief_file": "",
                 "mirror_dir": "",
                 "dispatch_epoch": time.time(),
@@ -794,10 +795,22 @@ def _run_stage_agent(
         if state_cb is not None:
             state_cb(proc.pid, pgid, str(log_path), run_id)
 
-        rc = proc.wait()
-        done = utc_now_iso()
-        fh.write(f"\n=== ORCHESTRATOR CHILD EXIT code={rc} utc={done} ===\n")
-        fh.flush()
+    stream_res = run_streaming_agent(
+        cmd,
+        cwd=cwd,
+        env=env,
+        log_path=log_path,
+        usage_path=usage_path,
+        ticket_id=stage_id,
+        run_id=run_id,
+        provider=provider,
+        model=model,
+        thinking=thinking,
+        on_spawn=_on_spawn,
+        popen_fn=subprocess.Popen,
+    )
+    rc = int(stream_res["exit_code"])
+    done = str(stream_res["completed_utc"])
 
     # Only clear active/<stage_id>.json and record exit marker if no newer live run replaced it
     owned_by_other_live = False
@@ -812,7 +825,10 @@ def _run_stage_agent(
             pass
 
     if not owned_by_other_live:
-        trunc = detect_output_truncation(log_path)
+        trunc = bool(stream_res.get("output_truncated")) or detect_output_truncation(log_path)
+        exit_reason = str(stream_res.get("exit_reason") or "")
+        if not exit_reason and trunc and rc != 0:
+            exit_reason = "output_token_limit"
         atomic_write_json(
             exit_marker,
             {
@@ -820,8 +836,9 @@ def _run_stage_agent(
                 "exit_code": rc,
                 "completed_utc": done,
                 "log_file": str(log_path),
+                "usage_file": str(usage_path),
                 "output_truncated": trunc,
-                "exit_reason": "output_token_limit" if (trunc and rc != 0) else "",
+                "exit_reason": exit_reason,
                 "attempt": attempt,
                 **(_orchestrator_outcome(rc, log_path) if is_supervisor else {}),
             },
@@ -1605,6 +1622,25 @@ def cmd_run(args: argparse.Namespace) -> int:
                 {"pid": pid, "pgid": pgid, "log_file": log_f, "run_id": run_id}
             )
             save_state()
+
+        if bool(getattr(args, "wave_controller", False)):
+            state["phase"] = "orchestrator"
+            state["stages"]["ORCHESTRATOR"]["status"] = "running"
+            save_state()
+            wave_rc, wave_summary = run_deterministic_wave_controller(
+                repo_root=repo_root,
+                version=version,
+                spec_path=repo_root / "docs" / "specs" / f"{version}-technical-spec.md",
+                prod_spec_path=repo_root / "docs" / "specs" / f"{version}.md",
+                impl_branch=f"{version}-impl",
+                effective_roles=effective_roles,
+                dry_run=bool(args.dry_run),
+            )
+            state["stages"]["ORCHESTRATOR"].update(exit_code=wave_rc, status="completed" if wave_rc == 0 else "failed", handoff_note=wave_summary)
+            state["status"] = "completed" if wave_rc == 0 else "failed"
+            state["completed_utc"] = utc_now_iso()
+            save_state()
+            return wave_rc
 
         rc, orch_log = _run_stage_agent(
             repo_root=repo_root,
@@ -2687,6 +2723,197 @@ def cmd_stage_reset(args: argparse.Namespace) -> int:
     return 0
 
 
+def _discover_merged_tickets(repo_root: Path, impl_branch: str) -> set[str]:
+    """Infer already-merged ARCH-NNN tickets on impl_branch from git merge commits."""
+    merged: set[str] = set()
+    res = run_git(repo_root, ["log", "--merges", "--first-parent", "-n", "200", "--format=%s", impl_branch], timeout=15)
+    if res.returncode == 0:
+        for line in res.stdout.splitlines():
+            for tid in re.findall(r"\bARCH-\d{3}\b", line):
+                merged.add(tid)
+    return merged
+
+
+def run_deterministic_wave_controller(
+    repo_root: Path,
+    version: str,
+    spec_path: Path,
+    prod_spec_path: Path | None,
+    impl_branch: str,
+    effective_roles: dict[str, dict[str, Any]],
+    *,
+    max_retries: int = 2,
+    dry_run: bool = False,
+) -> tuple[int, str]:
+    """Zero-token deterministic Python DAG wave controller (Antigravity ToS Section 6 compliant).
+
+    Handles DAG planning, conflict-free wave dispatch, waiting, deterministic audit.py checks,
+    and clean `--no-ff` merges without keeping a 16h polling LLM session alive. Invokes bounded
+    unmodified `pi-profile orchestrator` triage turns only on failures or merge conflicts.
+    """
+    if not spec_path.is_file():
+        return 1, f"Technical spec not found: {spec_path}"
+    tickets = parse_technical_spec_tickets(spec_path)
+    if not tickets:
+        return 1, f"No ARCH-NNN tickets parsed from {spec_path}"
+    ticket_map = {t.ticket_id: t for t in tickets}
+    all_ids = set(ticket_map)
+    merged_ids = _discover_merged_tickets(repo_root, impl_branch) & all_ids
+    attempts: dict[str, int] = {tid: 0 for tid in all_ids}
+
+    if dry_run:
+        plan = orch_dispatch.compute_dag_plan(
+            tickets,
+            merged_ids=merged_ids,
+            active_ids=set(),
+            active_boundaries={},
+            active_hw_busy=False,
+        )
+        ready_ids = [r["ticket_id"] for r in plan.get("ready") or []]
+        return 0, f"Dry-run wave plan: {len(merged_ids)}/{len(all_ids)} merged, next wave={ready_ids}"
+
+    ensure_watchdog(repo_root)
+    wd_dir = orchestrator_runtime_dir(repo_root)
+    active_dir = wd_dir / "active"
+    spec_rel = spec_path.relative_to(repo_root).as_posix() if spec_path.is_relative_to(repo_root) else str(spec_path)
+    prod_rel = (
+        prod_spec_path.relative_to(repo_root).as_posix()
+        if prod_spec_path and prod_spec_path.is_file() and prod_spec_path.is_relative_to(repo_root)
+        else ""
+    )
+
+    while merged_ids != all_ids:
+        active_metas = orch_dispatch._load_active_metas(repo_root)
+        active_ids = {str(m["ticket_id"]) for m in active_metas if str(m.get("ticket_id")) in all_ids}
+        active_bounds = {
+            str(m["ticket_id"]): list(m.get("owns", [])) + list(m.get("shared_edits", []))
+            for m in active_metas
+        }
+        active_hw_busy = any(
+            m.get("hardware_flag") == "GRANTED" or m.get("win_worker_scope") == "ue" for m in active_metas
+        )
+        plan = orch_dispatch.compute_dag_plan(
+            tickets,
+            merged_ids=merged_ids,
+            active_ids=active_ids,
+            active_boundaries=active_bounds,
+            active_hw_busy=active_hw_busy,
+        )
+        ready_items = list(plan.get("ready") or [])
+        launched_any = False
+        for item in ready_items:
+            tid = str(item["ticket_id"])
+            attempts[tid] = attempts.get(tid, 0) + 1
+            if attempts[tid] > (max_retries + 1):
+                return 1, f"Ticket {tid} exceeded max retries ({max_retries}). Halting wave controller for owner triage."
+            launch_cmd = [
+                sys.executable,
+                str(SCRIPT_DIR / "dispatch.py"),
+                "launch",
+                "--repo-root", str(repo_root),
+                "--spec", spec_rel,
+                "--version", version,
+                "--ticket", tid,
+                "--base-branch", impl_branch,
+                "--attempt", str(attempts[tid]),
+                "--hardware", str(item.get("hardware_flag") or "DEFERRED"),
+            ]
+            if prod_rel:
+                launch_cmd.extend(["--product-spec", prod_rel])
+            res = subprocess.run(launch_cmd, cwd=str(repo_root), stdin=subprocess.DEVNULL, capture_output=True, text=True, check=False)
+            if res.returncode != 0:
+                return 1, f"Failed to launch {tid}: {(res.stderr or res.stdout).strip()[:300]}"
+            launched_any = True
+
+        if not active_ids and not launched_any:
+            remaining = sorted(all_ids - merged_ids)
+            return 1, f"Wave controller stalled with unmerged tickets and no ready frontier: {remaining}"
+
+        # Deterministic zero-token wait for first active ticket to finish
+        wait_cmd = [
+            sys.executable,
+            str(SCRIPT_DIR / "dispatch.py"),
+            "wait",
+            "--repo-root", str(repo_root),
+            "--any",
+            "--timeout", "7200",
+        ]
+        subprocess.run(wait_cmd, cwd=str(repo_root), stdin=subprocess.DEVNULL, check=False)
+
+        # Process newly completed exit markers
+        for ef in sorted(active_dir.glob("ARCH-*.exit.json")) if active_dir.is_dir() else []:
+            tid = ef.name.removesuffix(".exit.json")
+            if tid not in all_ids or tid in merged_ids:
+                continue
+            em = _safe_read_json(ef) or {}
+            rc = em.get("exit_code")
+            wt_path = (repo_root.parent / f"twom-{tid}").resolve()
+            br_name = f"{version}-impl-{tid}"
+            if rc == 0 and wt_path.is_dir():
+                audit_cmd = [
+                    sys.executable,
+                    str(SCRIPT_DIR / "audit.py"),
+                    "audit",
+                    "--repo-root", str(repo_root),
+                    "--spec", spec_rel,
+                    "--ticket", tid,
+                    "--worktree", str(wt_path),
+                    "--log", str(em.get("log_file") or ""),
+                ]
+                ares = subprocess.run(audit_cmd, cwd=str(repo_root), stdin=subprocess.DEVNULL, capture_output=True, text=True, check=False)
+                if ares.returncode == 0:
+                    mres = run_git(repo_root, ["merge", "--no-ff", br_name, "-m", f"Merge {tid} ({br_name}) into {impl_branch}"], timeout=60)
+                    if mres.returncode == 0:
+                        run_git(repo_root, ["worktree", "remove", "--force", str(wt_path)], timeout=60)
+                        merged_ids.add(tid)
+                        ef.unlink(missing_ok=True)
+                        continue
+                    run_git(repo_root, ["merge", "--abort"], timeout=15)
+                    return 1, f"Merge conflict integrating {tid} ({br_name}) into {impl_branch}; escalate to bounded Orchestrator/Remediator triage."
+
+            # Failure or audit rejection: checkpoint valid WIP and allow next loop iteration to retry
+            if wt_path.is_dir():
+                subprocess.run(
+                    [
+                        sys.executable,
+                        str(SCRIPT_DIR / "dispatch.py"),
+                        "checkpoint-wip",
+                        "--repo-root", str(repo_root),
+                        "--worktree", str(wt_path),
+                        "--ticket", tid,
+                        "--spec", spec_rel,
+                    ],
+                    cwd=str(repo_root),
+                    stdin=subprocess.DEVNULL,
+                    capture_output=True,
+                    check=False,
+                )
+            ef.unlink(missing_ok=True)
+
+    return 0, f"Deterministic wave controller merged all {len(merged_ids)}/{len(all_ids)} tickets cleanly into {impl_branch}."
+
+
+def cmd_run_waves(args: argparse.Namespace) -> int:
+    repo_root = find_repo_root(args.repo_root)
+    version = args.version.strip()
+    spec_path = args.spec if args.spec and args.spec.is_absolute() else (repo_root / (args.spec or f"docs/specs/{version}-technical-spec.md"))
+    prod_path = repo_root / f"docs/specs/{version}.md"
+    impl_branch = args.branch or f"{version}-impl"
+    effective_roles = resolve_effective_roles(repo_root, version, None)
+    rc, msg = run_deterministic_wave_controller(
+        repo_root=repo_root,
+        version=version,
+        spec_path=spec_path,
+        prod_spec_path=prod_path if prod_path.is_file() else None,
+        impl_branch=impl_branch,
+        effective_roles=effective_roles,
+        max_retries=int(args.max_retries),
+        dry_run=bool(args.dry_run),
+    )
+    print(json.dumps({"ok": rc == 0, "version": version, "branch": impl_branch, "summary": msg}))
+    return rc
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Autonomous PR -> Software Architect -> Orchestrator Pipeline CLI")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -2703,7 +2930,16 @@ def main(argv: list[str] | None = None) -> int:
     pr.add_argument("--skip-architect", action="store_true", help="Jump directly to Orchestrator handoff")
     pr.add_argument("--resume-architect", action="store_true", help="Preserve existing spec worktree and resume Software Architect")
     pr.add_argument("--resume-orchestrator", action="store_true", help="Resume Orchestrator from existing vX.Y.Z-impl progress")
+    pr.add_argument("--wave-controller", action="store_true", help="Execute ticket waves via deterministic zero-token Python wave controller instead of long-lived LLM polling")
     pr.add_argument("--dry-run", action="store_true")
+
+    prw = sub.add_parser("run-waves", help="Run deterministic zero-token Python DAG wave controller for ARCH-NNN tickets")
+    prw.add_argument("--repo-root", type=Path, default=None)
+    prw.add_argument("--version", required=True)
+    prw.add_argument("--spec", type=Path, default=None)
+    prw.add_argument("--branch", default=None)
+    prw.add_argument("--max-retries", type=int, default=2)
+    prw.add_argument("--dry-run", action="store_true")
 
     ps = sub.add_parser("status", help="Inspect pipeline-state.json for a version")
     ps.add_argument("--repo-root", type=Path, default=None)
@@ -2739,6 +2975,8 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     if args.command == "run":
         return cmd_run(args)
+    if args.command == "run-waves":
+        return cmd_run_waves(args)
     if args.command == "stop":
         return cmd_stop(args)
     if args.command == "stage-stop":

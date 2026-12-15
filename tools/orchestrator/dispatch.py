@@ -32,6 +32,7 @@ if str(SCRIPT_DIR) not in sys.path:
 
 from build_ticket_brief import (  # noqa: E402
     TicketSpec,
+    build_remediation_brief_markdown,
     build_review_brief_markdown,
     build_ticket_brief_markdown,
     detect_version_label,
@@ -391,7 +392,9 @@ def _load_pi_profile_instructions(repo_root: Path, profile_name: str) -> str:
 def build_child_prompt(ctx: LaunchContext) -> str:
     """Assemble the standardized child dispatch prompt with context-packet and shift-left rules."""
     sections: list[str] = []
-    if ctx.runtime == "pi-profile":
+    # Only duplicate .pi/profiles/<role>.json instructions into user prompt for Antigravity ACP
+    # (which does not forward APPEND_SYSTEM.md). Non-Antigravity providers already receive it via system prompt.
+    if ctx.runtime == "pi-profile" and ctx.provider == "antigravity":
         instructions = _load_pi_profile_instructions(ctx.repo_root, ctx.role.profile_name)
         if instructions:
             sections.append(f"## Role Profile Instructions ({ctx.role.profile_name})\n\n{instructions}")
@@ -402,10 +405,25 @@ def build_child_prompt(ctx: LaunchContext) -> str:
     mode_label = {
         "ticket": "N/A",
         "qg-fix": "Deterministic Quality-Gate Remediation",
+        "remediation": "Scoped Remediation",
         "code-review": "Single-Pass Post-Gate Code Review",
         "visual-review": "Mode D: Visual Review",
         "art-review": "PROC-004 Read-Only Review",
     }.get(ctx.mode, ctx.mode)
+
+    rules = [
+        f"1. Read {ctx.role.agent_doc} and the Compiled Ticket Context Packet ({brief}) in full before making any edits (AGENTS.md is already loaded automatically—do not re-read it); consult full spec/decision files on demand only if a cross-section check is needed.",
+        f"2. Work strictly inside this worktree on branch {ctx.branch}; verify `git diff --name-only {ctx.base_sha}..HEAD` stays 100% inside Owns + Shared edits before committing locally.",
+        "3. Never invent/retune gameplay balance or budgets, weaken tests/linters/thresholds, or self-approve unbaselined Capture baselines.",
+        "4. Return your role profile's exact structured Completion Report (or Review Output Format) with verbatim command outputs and PASS/FAIL counts.",
+        "5. ANTI-STALL EXECUTION HYGIENE: Pass `-NoProfile -NonInteractive` and `< /dev/null` on every `powershell.exe`, `cmd.exe`, `UnrealEditor-Cmd.exe`, `RunUAT.bat`, or `blender.exe` call; never run `Get-PSDrive` or interactive prompts; bound all wait/poll loops; leave zero background processes running on exit.",
+        f"6. ANTI-TRUNCATION OUTPUT BUDGETING: Never emit a huge file (>12 KB) or multi-hundred-line log dump in a single response/tool call. Build large edits incrementally across bounded turns, save verbose inventories and verbatim verification logs under gitignored `Saved/Previews/{ctx.ticket_id}/`, and keep your final Completion Report compact (<=6 KB) with concise PASS/FAIL counts and log paths so you never hit the model's output token limit (`stopReason=length`).",
+        "7. STOP immediately after committing locally and outputting your report. Do NOT merge into vX.Y.Z-impl or main, do NOT push, do NOT open/write PRs, and do NOT spawn sub-agents.",
+    ]
+    if ctx.mode in ("art-review", "visual-review"):
+        rules.append(
+            "8. INLINE MEDIA BUDGET HYGIENE: Never read >8 high-resolution PNGs in a single turn or accumulate >20 MiB of raw images in context (avoids `mediaresolve: request inline media budget exceeded`). Prefer contact sheets or batched passes of <=6–8 images with concise per-batch notes."
+        )
 
     payload = "\n".join(
         [
@@ -433,13 +451,7 @@ def build_child_prompt(ctx: LaunchContext) -> str:
             f"- Shift-Left Quality Gates (Run Before Final Commit):\n  {ctx.gate_cmd or 'NONE — read-only review'}",
             "",
             "EXECUTION & COMPLETION RULES:",
-            f"1. Read {ctx.role.agent_doc} and the Compiled Ticket Context Packet ({brief}) in full before making any edits; consult full spec/decision files on demand only if a cross-section check is needed.",
-            f"2. Work strictly inside this worktree on branch {ctx.branch}; verify `git diff --name-only {ctx.base_sha}..HEAD` stays 100% inside Owns + Shared edits before committing locally.",
-            "3. Never invent/retune gameplay balance or budgets, weaken tests/linters/thresholds, or self-approve unbaselined Capture baselines.",
-            "4. Return your role profile's exact structured Completion Report (or Review Output Format) with verbatim command outputs and PASS/FAIL counts.",
-            "5. ANTI-STALL EXECUTION HYGIENE: Pass `-NoProfile -NonInteractive` and `< /dev/null` on every `powershell.exe`, `cmd.exe`, `UnrealEditor-Cmd.exe`, `RunUAT.bat`, or `blender.exe` call; never run `Get-PSDrive` or interactive prompts; bound all wait/poll loops; leave zero background processes running on exit.",
-            f"6. ANTI-TRUNCATION OUTPUT BUDGETING: Never emit a huge file (>12 KB) or multi-hundred-line log dump in a single response/tool call. Build large edits incrementally across bounded turns, save verbose inventories and verbatim verification logs under gitignored `Saved/Previews/{ctx.ticket_id}/`, and keep your final Completion Report compact (<=6 KB) with concise PASS/FAIL counts and log paths so you never hit the model's output token limit (`stopReason=length`).",
-            "7. STOP immediately after committing locally and outputting your report. Do NOT merge into vX.Y.Z-impl or main, do NOT push, do NOT open/write PRs, and do NOT spawn sub-agents.",
+            *rules,
         ]
     )
     if ctx.is_resume:
@@ -463,6 +475,8 @@ def build_dispatch_command(ctx: LaunchContext, prompt_file: Path) -> list[str]:
         ctx.role.profile_name,
         "--",
         "-p",
+        "--mode",
+        "json",
         "--provider",
         ctx.provider,
         "--model",
@@ -470,12 +484,15 @@ def build_dispatch_command(ctx: LaunchContext, prompt_file: Path) -> list[str]:
         "--thinking",
         ctx.thinking,
         "--no-session",
+        "--no-skills",
+        "--no-prompt-templates",
+        "--no-themes",
         "--approve",
     ]
     if ctx.role.read_only:
         base.extend(["--tools", "read,grep,find,ls"])
     else:
-        base.extend(["--exclude-tools", "subagent"])
+        base.extend(["--exclude-tools", "subagent,openwiki_*"])
     base.extend(["--", "__PROMPT_PLACEHOLDER__"])
     return base
 
@@ -509,13 +526,20 @@ def _write_log_header(ctx: LaunchContext, cmd_display: str) -> None:
     atomic_write_text(ctx.log_path, "\n".join(header_lines))
 
 
+def _usage_json_path(ctx: LaunchContext) -> Path:
+    return orchestrator_runtime_dir(ctx.repo_root) / ctx.version / "usage" / f"{ctx.run_id}.usage.json"
+
+
 def _spawn_detached_child(ctx: LaunchContext, prompt_text: str) -> tuple[int, int, int]:
-    """Launch the child via an atomic exit-marker wrapper and return (pid, pgid, starttime)."""
+    """Launch the child via streaming usage_stream.py runner (atomic exit marker + live token telemetry)."""
     wd_dir = orchestrator_runtime_dir(ctx.repo_root)
     prompts_dir = wd_dir / ctx.version / "prompts"
     prompts_dir.mkdir(parents=True, exist_ok=True)
     prompt_file = prompts_dir / f"{ctx.run_id}.prompt.txt"
     atomic_write_text(prompt_file, prompt_text)
+
+    usage_path = _usage_json_path(ctx)
+    usage_path.parent.mkdir(parents=True, exist_ok=True)
 
     cmd_template = build_dispatch_command(ctx, prompt_file)
     cmd_display = " ".join(shlex.quote(tok) for tok in cmd_template)
@@ -535,71 +559,27 @@ def _spawn_detached_child(ctx: LaunchContext, prompt_text: str) -> tuple[int, in
         env["ANTIGRAVITY_ACP_AUTO_APPROVE"] = "1"
         env["ANTIGRAVITY_ACP_MODE"] = "plan" if ctx.role.read_only else "auto"
 
-    wrapper_code = "\n".join(
-        [
-            "import hashlib, json, os, re, subprocess, sys",
-            "from datetime import datetime, timezone",
-            "from pathlib import Path",
-            "prompt = Path(sys.argv[1]).read_text(encoding='utf-8')",
-            "log_p = Path(sys.argv[2])",
-            "exit_p = Path(sys.argv[3])",
-            "meta_p = Path(sys.argv[4])",
-            "run_id = sys.argv[5]",
-            "packet, expected, attempt = sys.argv[6:9]",
-            "cmd = [prompt if a == '__PROMPT_PLACEHOLDER__' else a for a in sys.argv[9:]]",
-            "received = ''",
-            "with log_p.open('a', encoding='utf-8', buffering=1) as fh:",
-            "    if packet:",
-            "        try:",
-            "            received = hashlib.sha256(Path(packet).read_bytes()).hexdigest()",
-            "        except OSError as exc:",
-            "            print(f'Packet read failed: {exc}', file=fh)",
-            "        print(f'Packet receipt SHA256: {received or None}', file=fh)",
-            "    if received != expected:",
-            "        print('Packet digest mismatch; refusing to start agent.', file=fh)",
-            "        rc = 2",
-            "    else:",
-            "        rc = subprocess.call(cmd, stdin=subprocess.DEVNULL, stdout=fh, stderr=subprocess.STDOUT)",
-            "    done = datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')",
-            "    fh.write(f'\\n=== ORCHESTRATOR CHILD EXIT code={rc} utc={done} ===\\n')",
-            "    fh.flush()",
-            "head = tail = ''",
-            "if log_p.is_file():",
-            "    sz = log_p.stat().st_size",
-            "    with log_p.open('rb') as rf:",
-            "        head = rf.read(8192).decode('utf-8', errors='replace')",
-            "        rf.seek(max(0, sz - 32768))",
-            "        tail = rf.read(32768).decode('utf-8', errors='replace')",
-            "trunc = bool(re.search(r\"Response was truncated:.*output token limit|reached its output token limit|stopReason[=:\\s\\\"']+length\\b|finish_reason[=:\\s\\\"']+length\\b|\\bMAX_TOKENS\\b|\\bmax_output_tokens\\b\", head + '\\n' + tail, re.I))",
-            "reason = 'output_token_limit' if (trunc and rc != 0) else ''",
-            "if received != expected: reason = 'packet_mismatch'",
-            "owned_by_other = False",
-            "if meta_p.is_file():",
-            "    try:",
-            "        cur_m = json.loads(meta_p.read_text(encoding='utf-8'))",
-            "        if isinstance(cur_m, dict) and cur_m.get('run_id') and cur_m.get('run_id') != run_id:",
-            "            owned_by_other = True",
-            "    except Exception:",
-            "        pass",
-            "if not owned_by_other:",
-            "    tmp = exit_p.with_suffix('.tmp.' + str(os.getpid()))",
-            "    marker = dict(run_id=run_id, attempt=int(attempt), brief_sha256=received, exit_code=rc, completed_utc=done,",
-            "                  log_file=str(log_p), output_truncated=trunc, exit_reason=reason)",
-            "    tmp.write_text(json.dumps(marker, indent=2) + '\\n', encoding='utf-8')",
-            "    os.replace(tmp, exit_p)",
-            "    try:",
-            "        if meta_p.is_file():",
-            "            cur_m2 = json.loads(meta_p.read_text(encoding='utf-8'))",
-            "            if isinstance(cur_m2, dict) and cur_m2.get('run_id') == run_id:",
-            "                meta_p.unlink(missing_ok=True)",
-            "    except Exception:",
-            "        pass",
-            "sys.exit(rc)",
-        ]
-    )
+    runner_script = SCRIPT_DIR / "usage_stream.py"
     proc = subprocess.Popen(
-        [sys.executable, "-u", "-c", wrapper_code, str(prompt_file), str(ctx.log_path), str(exit_marker),
-         str(meta_file), ctx.run_id, str(ctx.brief_path or ""), ctx.brief_sha256, str(ctx.attempt), *cmd_template],
+        [
+            sys.executable,
+            "-u",
+            str(runner_script),
+            str(prompt_file),
+            str(ctx.log_path),
+            str(exit_marker),
+            str(meta_file),
+            str(usage_path),
+            ctx.ticket_id,
+            ctx.run_id,
+            str(ctx.brief_path or ""),
+            ctx.brief_sha256,
+            str(ctx.attempt),
+            ctx.provider,
+            ctx.model,
+            ctx.thinking,
+            *cmd_template,
+        ],
         cwd=str(ctx.worktree),
         stdin=subprocess.DEVNULL,
         stdout=subprocess.DEVNULL,
@@ -632,6 +612,7 @@ def _register_with_watchdog(ctx: LaunchContext, pid: int, pgid: int, start_ticks
         "owns": ctx.owns,
         "shared_edits": ctx.shared_edits,
         "log_file": str(ctx.log_path),
+        "usage_file": str(_usage_json_path(ctx)),
         "brief_file": str(ctx.brief_path) if ctx.brief_path else "",
         "brief_sha256": ctx.brief_sha256,
         "downstream_owner": ctx.downstream_owner,
@@ -804,9 +785,20 @@ def _materialize_brief(ctx: LaunchContext, args: argparse.Namespace) -> None:
     prod_spec = repo_root / args.product_spec if args.product_spec else None
     if args.mode == "ticket" and args.ticket.startswith("ARCH-"):
         md = build_ticket_brief_markdown(repo_root, tech_spec, args.ticket, prod_spec, version)
+    elif args.mode in ("code-review", "visual-review", "art-review"):
+        md = build_review_brief_markdown(repo_root, tech_spec, args.mode, prod_spec, version)
     else:
-        review_mode = args.mode if args.mode in ("code-review", "visual-review", "art-review") else "code-review"
-        md = build_review_brief_markdown(repo_root, tech_spec, review_mode, prod_spec, version)
+        md = build_review_brief_markdown(
+            repo_root,
+            tech_spec,
+            "remediation",
+            prod_spec,
+            version,
+            ticket_id=ctx.ticket_id,
+            owns=ctx.owns + ctx.shared_edits,
+            extra_instructions=ctx.extra_instructions,
+            caused_by=ctx.caused_by,
+        )
     if not md.strip():
         raise RuntimeError(f"Empty context packet for {ctx.ticket_id}")
     # Pin the worker's copy; a retry or dry-run must not change a running worker's packet.

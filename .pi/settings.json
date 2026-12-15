@@ -15,15 +15,11 @@
     "opencode-go/deepseek-v4.1-flash"
   ],
   "compaction": {
-    "enabled": false
+    "enabled": true
   },
   "lastChangelogVersion": "1.10.0",
   "packages": [
-    "./packages/antigravity-permissions",
-    "npm:pi-antigravity",
-    "npm:pi-sub-agent",
-    "npm:openwiki",
-    "npm:pi-compact-display"
+    "./packages/antigravity-permissions"
   ],
   "extensionChangelogVersions": {
     "{\"source\":\"npm:pi-sub-agent\",\"scope\":\"user\"}": "0.2.0"

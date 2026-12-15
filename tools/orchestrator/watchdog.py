@@ -83,7 +83,20 @@ UE_WORKER_PREFIXES = ("thewindsofmurim",)
 DCC_WORKER_NAMES = {"blender", "gaea.swarm", "gaea"}
 CRASH_DIALOG_NAMES = {"crashreportclient", "crashreportclienteditor", "werfault", "werfaultsecure", "dwwin"}
 BRIDGE_NAMES = {"powershell.exe", "pwsh.exe", "cmd.exe"}
-FS_SKIP_DIRS = {".git", "DerivedDataCache", "__pycache__", ".venv"}
+FS_SKIP_DIRS = {
+    ".git",
+    ".pi",
+    "node_modules",
+    "DerivedDataCache",
+    "__pycache__",
+    ".venv",
+    "Binaries",
+    "Intermediate",
+    "ArtSource",
+    "StagedBuilds",
+}
+WALL_EXTENSION_STEP_SEC = 1800
+WALL_EXTENSION_MAX_MULT = 2.0
 MIRROR_SUBDIRS = (
     "Saved/Logs",
     "Saved/PlaytestCaptures",
@@ -118,6 +131,8 @@ FATAL_PATTERNS: list[tuple[str, re.Pattern[str], int]] = [
     ("ENOSPC", re.compile(r"ENOSPC|No space left on device", re.I), 0),
     ("OOM", re.compile(r"Out of memory|std::bad_alloc|MemoryError", re.I), 0),
     ("GIT_INDEX_LOCK", re.compile(r"\.git/index\.lock|Unable to create '.*index\.lock'", re.I), 0),
+    ("EXECUTOR_ERROR", re.compile(r"agent executor error|Output retries exhausted", re.I), 0),
+    ("MEDIA_BUDGET_EXCEEDED", re.compile(r"mediaresolve:.*inline media budget exceeded|request media exceeds limit", re.I), 0),
 ]
 
 
@@ -962,6 +977,16 @@ class WatchdogDaemon:
             except OSError:
                 log_size = 0
         log_grew = log_size > tstate["prev_log_size"]
+        usage_path = Path(ctx.meta["usage_file"]) if ctx.meta.get("usage_file") else None
+        if usage_path and usage_path.exists():
+            try:
+                u_mtime = usage_path.stat().st_mtime
+                prev_u = float(tstate.get("prev_usage_mtime", 0.0))
+                if u_mtime > prev_u and prev_u > 0.0:
+                    log_grew = True
+                tstate["prev_usage_mtime"] = max(prev_u, u_mtime)
+            except OSError:
+                pass
         if log_grew:
             tstate["last_output_epoch"] = ctx.now
         tstate["prev_log_size"] = log_size
@@ -1046,6 +1071,7 @@ class WatchdogDaemon:
         tstate: dict[str, Any],
         log_size: int,
         has_active_children: bool = False,
+        active_progress: bool = False,
     ) -> str | None:
         if log_size > MAX_LOG_BYTES_DEFAULT:
             return "LIVELOCK_LOG_FLOOD"
@@ -1055,8 +1081,20 @@ class WatchdogDaemon:
         stall_sec = int(ctx.meta.get("stall_sec", 600))
         max_wall_sec = int(ctx.meta.get("max_wall_sec", 3600))
         is_authoring = bool(ctx.meta.get("is_authoring", True))
-        if max_wall_sec > 0 and (ctx.now - dispatch_epoch) > max_wall_sec:
-            return "LIVELOCK_MAX_WALL"
+        if max_wall_sec > 0:
+            elapsed = ctx.now - dispatch_epoch
+            effective_wall = float(tstate.get("effective_max_wall_sec", max_wall_sec))
+            hard_wall = max_wall_sec * WALL_EXTENSION_MAX_MULT
+            if elapsed > effective_wall:
+                if active_progress and elapsed <= hard_wall and effective_wall < hard_wall:
+                    new_wall = min(hard_wall, max(elapsed, effective_wall) + WALL_EXTENSION_STEP_SEC)
+                    tstate["effective_max_wall_sec"] = new_wall
+                    self.log_alert(
+                        f"WARN_WALL_EXTENDED ticket={ctx.meta['ticket_id']} "
+                        f"elapsed_s={int(elapsed)} new_max_wall_s={int(new_wall)}"
+                    )
+                else:
+                    return "LIVELOCK_MAX_WALL"
         fs_idle = ctx.now - tstate["last_fs_epoch"]
         fs_probe_ok = not tstate.get("fs_probe_timed_out", False)
         if is_authoring and fs_probe_ok and fs_idle >= 3 * stall_sec:
@@ -1090,7 +1128,9 @@ class WatchdogDaemon:
         log_size, log_grew, fs_changed = self._track_log_and_fs(ctx, tstate)
         win_scope = str(ctx.meta.get("win_worker_scope", "none"))
         scope_workers, win_progressed = self._track_windows_scope_progress(win_scope, ctx.win_grouped, tstate)
-        allow_io = int(ctx.meta.get("allow_agy_io_no_desc", 0)) == 1
+        elapsed_now = ctx.now - float(ctx.meta.get("dispatch_epoch", ctx.now))
+        stall_sec_now = int(ctx.meta.get("stall_sec", 600))
+        allow_io = int(ctx.meta.get("allow_agy_io_no_desc", 0)) == 1 or elapsed_now < stall_sec_now
         io_progressed = self._compute_harness_io_progress(harness_pids, len(worker_procs), allow_io, tstate, ctx.now)
         has_active_children = self._has_active_children(ctx)
         if delta_worker_cpu > 0 or log_grew or fs_changed or win_progressed or io_progressed or has_active_children:
@@ -1106,7 +1146,13 @@ class WatchdogDaemon:
 
         log_path = Path(ctx.meta["log_file"]) if ctx.meta.get("log_file") else None
         pattern_alerts = self._scan_log_tail(ticket_id, log_path, tstate, ctx.now) if log_path else []
-        breach = self._check_breach_reason(ctx, tstate, log_size, has_active_children=has_active_children)
+        active_progress = (
+            (ctx.now - tstate["last_progress_epoch"]) < 120.0
+            and (delta_worker_cpu > 0 or len(scope_workers) > 0 or (ctx.now - tstate["last_fs_epoch"]) < 180.0 or log_grew)
+        )
+        breach = self._check_breach_reason(
+            ctx, tstate, log_size, has_active_children=has_active_children, active_progress=active_progress
+        )
         if breach:
             self._terminate_ticket(
                 TeardownRequest(breach, ctx.meta, ctx.meta_path, tstate, tree, ctx.win_grouped, ctx.active_metas)

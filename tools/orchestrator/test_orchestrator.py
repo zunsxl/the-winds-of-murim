@@ -751,13 +751,18 @@ class TestPipelineAndSpecModelOverrides(unittest.TestCase):
             self.assertEqual(a3[a3.index("--thinking") + 1], "medium")
             self.assertNotIn("--tools", a3)
 
-            # Assert execution #4 (ORCHESTRATOR on google-ai-ultra/gemini-2.5-pro/low, subagent excluded)
+            # Assert execution #4 (ORCHESTRATOR on google-ai-ultra/gemini-2.5-pro/low, subagent + openwiki excluded)
             a4 = execs[3]["argv"]
             self.assertEqual(a4[0], "orchestrator")
             self.assertEqual(a4[a4.index("--provider") + 1], "google-ai-ultra")
             self.assertEqual(a4[a4.index("--model") + 1], "gemini-2.5-pro")
             self.assertEqual(a4[a4.index("--thinking") + 1], "low")
-            self.assertEqual(a4[a4.index("--exclude-tools") + 1], "subagent")
+            excl = set(a4[a4.index("--exclude-tools") + 1].split(","))
+            self.assertIn("subagent", excl)
+            self.assertIn("openwiki_*", excl)
+            self.assertIn("--mode", a4)
+            self.assertEqual(a4[a4.index("--mode") + 1], "json")
+            self.assertIn("--no-skills", a4)
 
             # 4. Verify dispatch.py resolves and builds exact pi-profile commands for every ticket & review role
             loaded_after = orch_common.load_run_overrides(root, "v0.9.0")
@@ -2537,6 +2542,139 @@ class TestAntiTruncationAndRecovery(unittest.TestCase):
             meta = json.loads(meta_path.read_text(encoding="utf-8"))
             self.assertEqual(meta["caused_by"], "ARCH-007")
             self.assertEqual(meta["attached_to"], "ARCH-007")
+            self.assertTrue(meta["usage_file"].endswith(f"{ctx.run_id}.usage.json"))
+
+    def test_usage_stream_captures_tokens_and_promotes_silent_executor_errors(self) -> None:
+        import usage_stream
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            log_ok = root / "ok.log"
+            usage_ok = root / "ok.usage.json"
+            fake_json_py = (
+                "import json; "
+                "print(json.dumps({'type':'turn_start'})); "
+                "print(json.dumps({'type':'tool_execution_start','toolName':'bash','args':{'command':'echo hi'}})); "
+                "print(json.dumps({'type':'message_end','message':{'role':'assistant','provider':'antigravity','model':'gemini-4-hydrogen',"
+                "'stopReason':'stop','content':[{'type':'text','text':'### Completion Report\\n- Status: PASS'}],"
+                "'usage':{'input':1200,'output':300,'cacheRead':4800,'cacheWrite':0,'totalTokens':6300,'cost':{'total':0.015}}}}));"
+            )
+            res = usage_stream.run_streaming_agent(
+                [sys.executable, "-c", fake_json_py],
+                cwd=root,
+                env=dict(os.environ),
+                log_path=log_ok,
+                usage_path=usage_ok,
+                ticket_id="ARCH-001",
+                run_id="ARCH-001-r1",
+                provider="antigravity",
+                model="gemini-4-hydrogen",
+                thinking="high",
+            )
+            self.assertEqual(res["exit_code"], 0)
+            u = json.loads(usage_ok.read_text(encoding="utf-8"))
+            self.assertEqual(u["total_tokens"], 6300)
+            self.assertEqual(u["cache_read"], 4800)
+            self.assertEqual(u["tool_calls"], 1)
+            self.assertFalse(u["wasted"])
+            self.assertIn("### Completion Report", log_ok.read_text(encoding="utf-8"))
+
+            # Silent rc=0 mediaresolve budget error must be promoted to exit_code=1 + media_budget_exceeded
+            log_err = root / "err.log"
+            usage_err = root / "err.usage.json"
+            fake_err_py = "print('⚠ agent executor error: resolving message[129] media: mediaresolve: request inline media budget exceeded')"
+            res_err = usage_stream.run_streaming_agent(
+                [sys.executable, "-c", fake_err_py],
+                cwd=root,
+                env=dict(os.environ),
+                log_path=log_err,
+                usage_path=usage_err,
+                ticket_id="REVIEW-ART",
+                run_id="REVIEW-ART-r1",
+                provider="antigravity",
+                model="gemini-4-neon",
+                thinking="high",
+            )
+            self.assertEqual(res_err["exit_code"], 1)
+            self.assertEqual(res_err["exit_reason"], "media_budget_exceeded")
+            self.assertTrue(json.loads(usage_err.read_text(encoding="utf-8"))["wasted"])
+
+    def test_watchdog_soft_wall_extension_usage_heartbeat_and_skip_dirs(self) -> None:
+        self.assertTrue({".pi", "node_modules", "Binaries", "Intermediate"}.issubset(orch_wd.FS_SKIP_DIRS))
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp) / "repo"
+            (repo / "Saved" / "Logs" / "orchestrator" / "active").mkdir(parents=True)
+            daemon = orch_wd.WatchdogDaemon(repo, interval_sec=30)
+            meta = {
+                "ticket_id": "ARCH-010",
+                "version": "v0.2.2",
+                "run_id": "ARCH-010-r1",
+                "pid": 100,
+                "dispatch_epoch": 1000.0,
+                "stall_sec": 900,
+                "max_wall_sec": 7200,
+                "is_authoring": True,
+            }
+            ctx = orch_wd.TicketEvalContext(
+                now=8250.0,  # 7250s elapsed (> 7200s max_wall_sec)
+                meta=meta,
+                meta_path=repo / "Saved" / "Logs" / "orchestrator" / "active" / "ARCH-010.json",
+                all_procs={100: {"state": "S"}},
+                win_grouped={},
+                win_probe_ok=True,
+                active_metas=[meta],
+            )
+            tstate = daemon._init_ticket_state("ARCH-010", 8200.0, "ARCH-010-r1")
+            # Active progress extends wall cap instead of killing mid-work
+            self.assertIsNone(daemon._check_breach_reason(ctx, tstate, log_size=1024, active_progress=True))
+            self.assertGreaterEqual(tstate["effective_max_wall_sec"], 7200 + orch_wd.WALL_EXTENSION_STEP_SEC)
+            # Without active progress past effective cap, hard LIVELOCK_MAX_WALL fires
+            ctx_hard = orch_wd.TicketEvalContext(
+                now=17000.0,
+                meta=meta,
+                meta_path=ctx.meta_path,
+                all_procs={100: {"state": "S"}},
+                win_grouped={},
+                win_probe_ok=True,
+                active_metas=[meta],
+            )
+            self.assertEqual(daemon._check_breach_reason(ctx_hard, tstate, log_size=1024, active_progress=True), "LIVELOCK_MAX_WALL")
+
+    def test_brief_plain_section_scoping_art_row_filtering_and_remediation_brief(self) -> None:
+        minor, major = btb._expand_section_number_ranges("Organic layout §§2.1–2.4 and §§1–3")
+        self.assertEqual(minor, {"2.1", "2.2", "2.3", "2.4"})
+        self.assertEqual(major, {"1", "2", "3"})
+
+        spec = REPO_ROOT / "docs" / "specs" / "v0.2.1-technical-spec.md"
+        prod = REPO_ROOT / "docs" / "specs" / "v0.2.1.md"
+        full_cr = btb.build_review_brief_markdown(REPO_ROOT, spec, "code-review", prod, "v0.2.1")
+        scoped_rem = btb.build_remediation_brief_markdown(
+            REPO_ROOT,
+            spec,
+            "REM1-IMP-VERIFY",
+            owns=["tests/playtest/v0.2.1-playtest-report.md"],
+            extra_instructions="Re-run PT-15 and update report.",
+            caused_by="CODE-REVIEW",
+            product_spec_path=prod,
+            version_label="v0.2.1",
+        )
+        self.assertLess(len(scoped_rem.encode("utf-8")), len(full_cr.encode("utf-8")) * 0.5)
+        self.assertIn("REM1-IMP-VERIFY", scoped_rem)
+        self.assertIn("PT-15", scoped_rem)
+
+    def test_deterministic_wave_controller_dry_run(self) -> None:
+        spec = REPO_ROOT / "docs" / "specs" / "v0.1.6-technical-spec.md"
+        rc, msg = orch_pipeline.run_deterministic_wave_controller(
+            repo_root=REPO_ROOT,
+            version="v0.1.6",
+            spec_path=spec,
+            prod_spec_path=None,
+            impl_branch="HEAD",
+            effective_roles={},
+            dry_run=True,
+        )
+        self.assertEqual(rc, 0)
+        self.assertIn("Dry-run wave plan", msg)
 
 
 if __name__ == "__main__":
