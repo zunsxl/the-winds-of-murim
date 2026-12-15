@@ -79,7 +79,7 @@ def check_review_chain(directory: Path, sha: str, *, release: bool) -> None:
         text = log.read_text(encoding="utf-8", errors="replace").replace("*", "").replace("`", "")
         if not re.search(r"=== ORCHESTRATOR CHILD EXIT code=0 utc=\S+ ===\s*\Z", text):
             raise ValueError(f"Incomplete or failed {stage}")
-        verdicts = re.findall(r"(?im)^\s*(?:(?:overall|verdict|decision)\s*:\s*)?"
+        verdicts = re.findall(r"(?im)^\s*(?:[-+]\s+)?(?:(?:overall|verdict|decision)\s*:\s*)?"
                               r"(PASS|FAIL|BLOCKED|APPROVED|CHANGES APPLIED|REJECTED)\b", text.upper())
         allowed = {"APPROVED", "CHANGES APPLIED"} if stage == "CODE-REVIEW" else {"PASS"}
         if not verdicts or verdicts[-1] not in allowed or {"FAIL", "BLOCKED", "REJECTED"}.intersection(verdicts):
