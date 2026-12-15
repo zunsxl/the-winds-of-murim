@@ -886,7 +886,7 @@ class TestPipelineAndSpecModelOverrides(unittest.TestCase):
                     log_p.write_text(
                         "=== ORCHESTRATOR CHILD DISPATCH ===\n"
                         "===================================\n"
-                        "OK\n"
+                        'ORCHESTRATOR_RESULT: {"status":"completed","owner_action":"","outstanding_ids":[]}\n'
                         "=== ORCHESTRATOR CHILD EXIT code=0 utc=2026-12-13T18:01:00Z ===\n",
                         encoding="utf-8",
                     )
@@ -2088,6 +2088,7 @@ class TestAntiTruncationAndRecovery(unittest.TestCase):
             self.assertTrue(found_spec.is_file())
 
             # 2. STAGE1-GATES executes run_gates.py with all 4 Stage 1 gates and writes active/STAGE1-GATES.exit.json
+            subprocess.run(["git", "-C", str(repo), "branch", "v0.9.5-impl", "HEAD"], check=True)
             rc_s1 = orch_pipeline.main(
                 ["stage-start", "--repo-root", str(repo), "--version", "v0.9.5", "--stage", "STAGE1-GATES", "--mode", "start"]
             )

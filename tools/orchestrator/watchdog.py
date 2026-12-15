@@ -18,6 +18,7 @@ import signal
 import subprocess
 import sys
 import time
+from collections.abc import Iterator
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
@@ -53,7 +54,8 @@ MAX_BRIDGE_RESCUES = 3
 DISK_CHECK_INTERVAL_SEC = 300
 MIN_DISK_FREE_GB = 5.0
 PS_PROBE_TIMEOUT_SEC = 15
-FS_WALK_TIMEOUT_SEC = 20
+FS_WALK_TIMEOUT_SEC = 6
+FS_WALK_MAX_ENTRIES = 12000
 TASKKILL_TIMEOUT_SEC = 30
 AGY_IO_DELTA_THRESHOLD = 64 * 1024
 WIN_CPU_DELTA_THRESHOLD = 0.5
@@ -130,6 +132,7 @@ class TicketEvalContext:
     win_grouped: dict[str, list[dict[str, Any]]]
     active_metas: list[dict[str, Any]]
     win_probe_ok: bool = True
+    fs_deadline: float | None = None
 
 
 @dataclass
@@ -213,36 +216,61 @@ def _inspect_path_stat(path: Path, max_mtime: float, log_bytes: int) -> tuple[fl
     return new_mtime, new_bytes
 
 
+def _scan_roots(worktree: Path, bounds: list[str]) -> set[Path]:
+    """Use only literal prefixes of ownership globs; traversal never follows symlinks."""
+    roots = set()
+    for bound in bounds:
+        prefix = worktree
+        for part in Path(bound.replace("\\", "/")).parts:
+            if part == ".." or Path(part).is_absolute():
+                return {worktree}
+            if any(c in part for c in "*?[{"):
+                break
+            prefix /= part
+        roots.add(prefix)
+    return roots
+
+
 def _walk_bounded_dir(
     root_dir: Path,
     deadline: float,
     max_depth: int | None,
     skip_paths: set[Path] | None = None,
+    *,
+    budget: Iterator[int] | None = None,
+    roots: set[Path] | None = None,
 ) -> tuple[float, int, bool]:
     max_mtime = 0.0
     log_bytes = 0
-    base_depth = len(root_dir.parts)
-    for root, dirs, files in os.walk(root_dir, followlinks=False):
-        if time.monotonic() > deadline:
+    remaining = budget if budget is not None else iter(range(FS_WALK_MAX_ENTRIES))
+    pending = [(root_dir, 0)]
+    while pending:
+        root, depth = pending.pop()
+        if time.monotonic() >= deadline:
             return max_mtime, log_bytes, True
-        root_p = Path(root)
-        kept_dirs: list[str] = []
-        for d in dirs:
-            if d in FS_SKIP_DIRS:
-                continue
-            if skip_paths:
-                try:
-                    if (root_p / d).resolve() in skip_paths:
+        try:
+            # os.walk materializes a whole flat directory before yielding to our deadline check.
+            with os.scandir(root) as entries:
+                for entry in entries:
+                    if time.monotonic() >= deadline or next(remaining, None) is None:
+                        return max_mtime, log_bytes, True
+                    if entry.name in FS_SKIP_DIRS or entry.is_symlink():
                         continue
-                except OSError:
-                    pass
-            kept_dirs.append(d)
-        dirs[:] = kept_dirs
-        if max_depth is not None and (len(root_p.parts) - base_depth) >= max_depth:
-            dirs[:] = []
-        for fname in files:
-            max_mtime, log_bytes = _inspect_path_stat(root_p / fname, max_mtime, log_bytes)
-    return max_mtime, log_bytes, False
+                    if entry.is_dir(follow_symlinks=False):
+                        if max_depth is None or depth < max_depth:
+                            child = root / entry.name
+                            if skip_paths and child in skip_paths:
+                                continue
+                            if not roots or any(child.is_relative_to(p) or p.is_relative_to(child) for p in roots):
+                                pending.append((child, depth + 1))
+                    else:
+                        st = entry.stat(follow_symlinks=False)
+                        max_mtime = max(max_mtime, st.st_mtime)
+                        if entry.name.lower().endswith(".log"):
+                            log_bytes += st.st_size
+        except OSError:
+            return max_mtime, log_bytes, True
+    return max_mtime, log_bytes, time.monotonic() >= deadline
 
 
 def walk_fs_signature(
@@ -250,45 +278,52 @@ def walk_fs_signature(
     mirror_dir: Path | None,
     timeout_sec: float = FS_WALK_TIMEOUT_SEC,
     skip_paths: set[Path] | None = None,
+    bounds: list[str] | None = None,
 ) -> tuple[float, int, bool]:
-    """Return (max_mtime, total_log_bytes, timed_out) across worktree, gitdir, and mirror."""
+    """Return (max_mtime, total_log_bytes, incomplete) across worktree, gitdir, and mirror."""
+    if timeout_sec <= 0:
+        return 0.0, 0, True
     deadline = time.monotonic() + timeout_sec
     max_mtime = 0.0
     log_bytes = 0
-    eff_skip: set[Path] = set()
-    if skip_paths:
-        for sp in skip_paths:
-            try:
-                eff_skip.add(sp.resolve())
-            except OSError:
-                pass
-    if worktree and worktree.exists():
-        try:
-            eff_skip.add((worktree / "Saved" / "Logs" / "orchestrator").resolve())
-        except OSError:
-            pass
+    budget = iter(range(FS_WALK_MAX_ENTRIES))
+    eff_skip = set(skip_paths or ())
+    if worktree:
+        if not worktree.is_dir():
+            return 0.0, 0, True
+        eff_skip.add(worktree / "Saved" / "Logs" / "orchestrator")
         gitdir = resolve_gitdir(worktree)
         if gitdir and gitdir.exists():
             for rel in ("HEAD", "index", "logs/HEAD", "COMMIT_EDITMSG"):
+                if time.monotonic() >= deadline:
+                    return max_mtime, log_bytes, True
                 max_mtime, log_bytes = _inspect_path_stat(gitdir / rel, max_mtime, log_bytes)
-        wt_mtime, wt_bytes, timed_out = _walk_bounded_dir(worktree, deadline, None, skip_paths=eff_skip)
+        roots = _scan_roots(worktree, bounds) if bounds else None
+        wt_mtime, wt_bytes, timed_out = _walk_bounded_dir(
+            worktree, deadline, None, skip_paths=eff_skip, budget=budget, roots=roots,
+        )
         max_mtime = max(max_mtime, wt_mtime)
         log_bytes += wt_bytes
         if timed_out:
             return max_mtime, log_bytes, True
 
-    if mirror_dir and mirror_dir.exists():
+    if mirror_dir:
+        if not mirror_dir.is_dir():
+            return max_mtime, log_bytes, True
+        eff_skip.add(mirror_dir / "Saved" / "Logs" / "orchestrator")
         for sub in MIRROR_SUBDIRS:
+            if time.monotonic() >= deadline:
+                return max_mtime, log_bytes, True
             sub_path = mirror_dir / sub
             if not sub_path.exists():
                 continue
-            sub_mtime, sub_bytes, timed_out = _walk_bounded_dir(sub_path, deadline, 5, skip_paths=eff_skip)
+            sub_mtime, sub_bytes, timed_out = _walk_bounded_dir(sub_path, deadline, 5, skip_paths=eff_skip, budget=budget)
             max_mtime = max(max_mtime, sub_mtime)
             log_bytes += sub_bytes
             if timed_out:
                 return max_mtime, log_bytes, True
 
-    return max_mtime, log_bytes, False
+    return max_mtime, log_bytes, time.monotonic() >= deadline
 
 
 def _as_dict_list(val: Any) -> list[dict[str, Any]]:
@@ -777,6 +812,8 @@ class WatchdogDaemon:
             "bridge_rescues": 0,
             "zero_fs_warned": False,
             "fs_probe_timed_out": False,
+            "last_fs_probe_success_epoch": None,
+            "fs_probe_failures": 0,
         }
         self.ticket_state[ticket_id] = state
         return state
@@ -931,19 +968,34 @@ class WatchdogDaemon:
 
         wt = Path(ctx.meta["worktree"]) if ctx.meta.get("worktree") else None
         mirror = Path(ctx.meta["mirror_dir"]) if ctx.meta.get("mirror_dir") else None
-        fs_mtime, fs_log_bytes, fs_timeout = walk_fs_signature(wt, mirror, skip_paths={self.wd_dir})
-        tstate["fs_probe_timed_out"] = bool(fs_timeout)
+        timeout = FS_WALK_TIMEOUT_SEC if ctx.fs_deadline is None else max(0.0, ctx.fs_deadline - time.monotonic())
+        bounds = list(ctx.meta.get("owns") or []) + list(ctx.meta.get("shared_edits") or [])
+        if bounds or ctx.meta.get("is_supervisor"):
+            bounds.extend(["Saved/Logs", "Saved/Previews", "Saved/Automation", "Saved/PlaytestCaptures"])
+        fs_mtime, fs_log_bytes, fs_timeout = walk_fs_signature(
+            wt, mirror, timeout_sec=timeout, skip_paths={self.wd_dir}, bounds=bounds,
+        )
+        was_degraded = tstate["fs_probe_timed_out"]
+        tstate["fs_probe_timed_out"] = fs_timeout
         if fs_timeout:
-            self.log_alert(f"WARN_PROBE_TIMEOUT probe=fs_walk ticket={ticket_id}")
-            prev_mtime, prev_bytes = tstate["prev_fs_sig"]
-            if fs_mtime > prev_mtime and prev_mtime > 0.0:
-                tstate["prev_fs_sig"] = (fs_mtime, max(fs_log_bytes, prev_bytes))
+            tstate["fs_probe_failures"] += 1
+            if not was_degraded:
+                self.log_alert(f"WARN_PROBE_TIMEOUT probe=fs_walk ticket={ticket_id} run_id={tstate['run_id']}")
+            # Partial byte totals are not comparable. Newer observed files still prove progress.
+            previous = tstate.get("partial_mtime", tstate["prev_fs_sig"][0])
+            tstate["partial_mtime"] = max(previous, fs_mtime)
+            changed = fs_mtime > previous > 0.0
+            if changed:
                 tstate["last_fs_epoch"] = ctx.now
                 tstate["zero_fs_warned"] = False
-                return log_size, log_grew, True
-            if prev_mtime == 0.0 and fs_mtime > 0.0:
-                tstate["prev_fs_sig"] = (fs_mtime, fs_log_bytes)
-            return log_size, log_grew, False
+            return log_size, log_grew, changed
+        if was_degraded:
+            # The blind interval cannot establish inactivity; restart the FS-only timer.
+            tstate["last_fs_epoch"] = ctx.now
+            tstate["zero_fs_warned"] = False
+            tstate.pop("partial_mtime", None)
+        tstate["last_fs_probe_success_epoch"] = ctx.now
+        tstate["fs_probe_failures"] = 0
         fs_sig = (fs_mtime, fs_log_bytes)
         fs_changed = fs_sig != tstate["prev_fs_sig"] and tstate["prev_fs_sig"] != (0.0, 0)
         tstate["prev_fs_sig"] = fs_sig
@@ -1074,6 +1126,10 @@ class WatchdogDaemon:
             "elapsed_sec": int(ctx.now - float(ctx.meta.get("dispatch_epoch", ctx.now))),
             "idle_sec": int(ctx.now - tstate["last_progress_epoch"]),
             "fs_idle_sec": int(ctx.now - tstate["last_fs_epoch"]),
+            "fs_probe_ok": not tstate["fs_probe_timed_out"],
+            "fs_probe_timed_out": tstate["fs_probe_timed_out"],
+            "last_fs_probe_success_epoch": tstate["last_fs_probe_success_epoch"],
+            "fs_probe_failures": tstate["fs_probe_failures"],
             "log_bytes": log_size,
             "delta_worker_cpu": delta_worker_cpu,
             "win_scope_workers": len(scope_workers),
@@ -1119,8 +1175,13 @@ class WatchdogDaemon:
             self._handle_crash_dialogs(win_grouped["crash"])
 
         tickets_telemetry: dict[str, Any] = {}
-        for meta_path, meta in active_entries:
-            ctx = TicketEvalContext(meta_path, meta, now, all_procs, win_grouped, active_metas, win_probe_ok=win_probe_ok)
+        # One shared FS budget per tick, not one full timeout per worker. Reserve time for telemetry.
+        deadline = min(tick_start + self.interval_sec * 0.8, time.monotonic() + FS_WALK_TIMEOUT_SEC)
+        for index, (meta_path, meta) in enumerate(active_entries):
+            start = time.monotonic()
+            share = max(0.0, deadline - start) / (len(active_entries) - index)
+            ctx = TicketEvalContext(meta_path, meta, now, all_procs, win_grouped, active_metas,
+                                    win_probe_ok=win_probe_ok, fs_deadline=start + share)
             telemetry = self._evaluate_ticket(ctx)
             if telemetry is not None:
                 tickets_telemetry[str(meta["ticket_id"])] = telemetry
@@ -1129,6 +1190,14 @@ class WatchdogDaemon:
         self._track_orphan_windows_workers(len(tickets_telemetry), all_headless_win)
 
         tick_ms = int((time.monotonic() - tick_start) * 1000)
+        fs_degraded = [ticket for ticket, data in tickets_telemetry.items() if not data["fs_probe_ok"]]
+        reasons = []
+        if fs_degraded:
+            reasons.append("fs_walk")
+        if not win_probe_ok:
+            reasons.append("powershell_workers")
+        if tick_ms > self.interval_sec * 1000:
+            reasons.append("tick_overrun")
         status = {
             "version": VERSION,
             "state": "RUNNING",
@@ -1142,7 +1211,12 @@ class WatchdogDaemon:
             "win_workers": len(all_headless_win),
             "win_names": sorted({w["name"] for w in all_headless_win}),
             "crash_dialogs": [w["name"] for w in win_grouped["crash"]],
-            "win_probe_ok": not win_timeout and not win_err,
+            "win_probe_ok": win_probe_ok,
+            "fs_probe_ok": not fs_degraded,
+            "fs_probe_degraded_count": len(fs_degraded),
+            "fs_probe_degraded_tickets": fs_degraded,
+            "degraded": bool(reasons),
+            "degraded_reasons": reasons,
             "alerts_count": self.alerts_count,
             "tickets": tickets_telemetry,
         }
@@ -1150,7 +1224,7 @@ class WatchdogDaemon:
         self.log_health(
             f"TICK seq={self.heartbeat_seq} active={len(tickets_telemetry)} "
             f"win_workers={len(all_headless_win)} crash={len(win_grouped['crash'])} "
-            f"tick_ms={tick_ms} win_probe_ok={status['win_probe_ok']}"
+            f"tick_ms={tick_ms} win_probe_ok={win_probe_ok} degraded={bool(reasons)} fs_degraded={len(fs_degraded)}"
         )
         return status
 
@@ -1236,7 +1310,8 @@ def check_watchdog_health(repo_root: Path, min_version: str = "5.1.0") -> tuple[
     interval = max(1, int(status.get("interval_sec", DEFAULT_INTERVAL_SEC)))
     if updated is None or (time.time() - updated) > (2 * interval + 5):
         return False, f"watchdog heartbeat stale (updated_utc={status.get('updated_utc')})", status
-    return True, f"healthy v{ver} pid={pid} active={status.get('active_count', 0)}", status
+    health = "degraded" if status.get("degraded") else "healthy"
+    return True, f"{health} v{ver} pid={pid} active={status.get('active_count', 0)}", status
 
 
 def ensure_watchdog_running(repo_root: Path, interval_sec: int, hung_bridge_sec: int) -> int:
