@@ -31,14 +31,13 @@ FString FormatClockDateTime(const FMurimClockModel& Clock)
 	const int32 TotalMinutes = FMath::FloorToInt(Clock.GetNormalizedTimeOfDay() * 1440.0 + 1e-4) % 1440;
 	const int32 Hour24 = TotalMinutes / 60;
 	const int32 Minute = TotalMinutes % 60;
-	return FString::Printf(
-	    TEXT("Year %d \u00B7 %s \u00B7 Day %d  \u2014  %02d:%02d (%s)"),
-	    Clock.GetYear(), SeasonNames[SIdx], Clock.GetDayOfSeason(), Hour24, Minute, DayPhaseLabel(Clock.GetDayPhase()));
+	return FString::Printf(TEXT("Year %d \u00B7 %s \u00B7 Day %d  \u2014  %02d:%02d (%s)"), Clock.GetYear(),
+	                       SeasonNames[SIdx], Clock.GetDayOfSeason(), Hour24, Minute,
+	                       DayPhaseLabel(Clock.GetDayPhase()));
 }
 
-USizeBox* BuildPassTimeDialBlock(
-    UWidgetTree* Tree, UMurimUIStyleHelper* Helper, const FMurimUIThemeConfig& Theme,
-    TObjectPtr<UImage>& OutDialImage)
+USizeBox* BuildPassTimeDialBlock(UWidgetTree* Tree, UMurimUIStyleHelper* Helper, const FMurimUIThemeConfig& Theme,
+                                 TObjectPtr<UImage>& OutDialImage)
 {
 	USizeBox* DialSizer = Tree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("PassTimeDialSizer"));
 	DialSizer->SetWidthOverride(176.0f);
@@ -68,26 +67,26 @@ USizeBox* BuildPassTimeDialBlock(
 } // namespace
 
 UMurimPassTimeModalWidget::UMurimPassTimeModalWidget(const FObjectInitializer& ObjectInitializer)
-	: Super(ObjectInitializer)
+    : Super(ObjectInitializer)
 {
 	bConsumesModalPointer = true;
 	SetVisibility(ESlateVisibility::Visible);
 }
 
 void UMurimPassTimeModalWidget::BuildHeaderAndStatusSection(UVerticalBox* Stack, UMurimUIStyleHelper* Helper,
-                                                              const FMurimUIThemeConfig& Theme)
+                                                            const FMurimUIThemeConfig& Theme)
 {
-	HeaderText = Helper->ConstructStyledText(
-	    WidgetTree, TEXT("PassTimeHeader"), Theme.PassTimeTitleLabel.ToUpper(), Theme.DisplayModalHeaderPt, true);
+	HeaderText = Helper->ConstructStyledText(WidgetTree, TEXT("PassTimeHeader"), Theme.PassTimeTitleLabel.ToUpper(),
+	                                         Theme.DisplayModalHeaderPt, true);
 	if (UVerticalBoxSlot* HeadSlot = Stack->AddChildToVerticalBox(HeaderText))
 	{
 		HeadSlot->SetHorizontalAlignment(HAlign_Center);
 		HeadSlot->SetPadding(FMargin(0.0f, 0.0f, 0.0f, 4.0f));
 	}
 
-	CurrentTimeText = Helper->ConstructStyledText(
-	    WidgetTree, TEXT("PassTimeCurrentText"), TEXT("Year 1 \u00B7 Spring \u00B7 Day 1  \u2014  08:00 (Day)"),
-	    Theme.BodyHudPt);
+	CurrentTimeText =
+	    Helper->ConstructStyledText(WidgetTree, TEXT("PassTimeCurrentText"),
+		                            TEXT("Year 1 \u00B7 Spring \u00B7 Day 1  \u2014  08:00 (Day)"), Theme.BodyHudPt);
 	CurrentTimeText->SetJustification(ETextJustify::Center);
 	if (UVerticalBoxSlot* CurSlot = Stack->AddChildToVerticalBox(CurrentTimeText))
 	{
@@ -96,8 +95,8 @@ void UMurimPassTimeModalWidget::BuildHeaderAndStatusSection(UVerticalBox* Stack,
 	}
 
 	PreviewTargetText = Helper->ConstructStyledText(
-	    WidgetTree, TEXT("PassTimePreviewText"), TEXT("Advances to: Year 1 \u00B7 Spring \u00B7 Day 2  \u2014  05:00 (Dawn)"),
-	    Theme.BodySmallPt);
+	    WidgetTree, TEXT("PassTimePreviewText"),
+	    TEXT("Advances to: Year 1 \u00B7 Spring \u00B7 Day 2  \u2014  05:00 (Dawn)"), Theme.BodySmallPt);
 	PreviewTargetText->SetJustification(ETextJustify::Center);
 	PreviewTargetText->SetColorAndOpacity(FSlateColor(Theme.BronzeGoldHighlight));
 	if (UVerticalBoxSlot* PrevSlot = Stack->AddChildToVerticalBox(PreviewTargetText))
@@ -162,7 +161,7 @@ void UMurimPassTimeModalWidget::BuildCustomHoursSection(UVerticalBox* Stack, UMu
 }
 
 void UMurimPassTimeModalWidget::BuildPresetsAndFooterSection(UVerticalBox* Stack, UMurimUIStyleHelper* Helper,
-                                                               int32 BodyPt)
+                                                             int32 BodyPt)
 {
 	NextDawnBtn = Helper->ConstructInkButton(WidgetTree, TEXT("PassNextDawnBtn"), TEXT("Next Dawn"), BodyPt);
 	NextDayBtn = Helper->ConstructInkButton(WidgetTree, TEXT("PassNextDayBtn"), TEXT("Next Day"), BodyPt);
@@ -178,7 +177,8 @@ void UMurimPassTimeModalWidget::BuildPresetsAndFooterSection(UVerticalBox* Stack
 	static const TCHAR* RowNames[2] = {TEXT("PresetRow1"), TEXT("PresetRow2")};
 	for (int32 RowIdx = 0; RowIdx < 2; ++RowIdx)
 	{
-		UHorizontalBox* Row = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), RowNames[RowIdx]);
+		UHorizontalBox* Row =
+		    WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), RowNames[RowIdx]);
 		for (int32 ColIdx = 0; ColIdx < 3; ++ColIdx)
 		{
 			if (UHorizontalBoxSlot* BtnSlot = Row->AddChildToHorizontalBox(Rows[RowIdx][ColIdx]->OuterFrame))
@@ -216,17 +216,50 @@ void UMurimPassTimeModalWidget::BuildPresetsAndFooterSection(UVerticalBox* Stack
 
 void UMurimPassTimeModalWidget::BindButtonHandlers()
 {
-	if (HoursMinusBtn.Button) { HoursMinusBtn.Button->OnClicked.AddUniqueDynamic(this, &UMurimPassTimeModalWidget::HandleDecreaseHours); }
-	if (HoursPlusBtn.Button) { HoursPlusBtn.Button->OnClicked.AddUniqueDynamic(this, &UMurimPassTimeModalWidget::HandleIncreaseHours); }
-	if (UseCustomHoursBtn.Button) { UseCustomHoursBtn.Button->OnClicked.AddUniqueDynamic(this, &UMurimPassTimeModalWidget::HandleSelectCustomHours); }
-	if (NextDawnBtn.Button) { NextDawnBtn.Button->OnClicked.AddUniqueDynamic(this, &UMurimPassTimeModalWidget::HandleNextDawn); }
-	if (NextDayBtn.Button) { NextDayBtn.Button->OnClicked.AddUniqueDynamic(this, &UMurimPassTimeModalWidget::HandleNextDay); }
-	if (NextDuskBtn.Button) { NextDuskBtn.Button->OnClicked.AddUniqueDynamic(this, &UMurimPassTimeModalWidget::HandleNextDusk); }
-	if (NextNightBtn.Button) { NextNightBtn.Button->OnClicked.AddUniqueDynamic(this, &UMurimPassTimeModalWidget::HandleNextNight); }
-	if (PlusOneDayBtn.Button) { PlusOneDayBtn.Button->OnClicked.AddUniqueDynamic(this, &UMurimPassTimeModalWidget::HandlePlusOneDay); }
-	if (NextSeasonBtn.Button) { NextSeasonBtn.Button->OnClicked.AddUniqueDynamic(this, &UMurimPassTimeModalWidget::HandleNextSeason); }
-	if (ConfirmBtn.Button) { ConfirmBtn.Button->OnClicked.AddUniqueDynamic(this, &UMurimPassTimeModalWidget::ClickConfirm); }
-	if (CancelBtn.Button) { CancelBtn.Button->OnClicked.AddUniqueDynamic(this, &UMurimPassTimeModalWidget::ClickCancel); }
+	if (HoursMinusBtn.Button)
+	{
+		HoursMinusBtn.Button->OnClicked.AddUniqueDynamic(this, &UMurimPassTimeModalWidget::HandleDecreaseHours);
+	}
+	if (HoursPlusBtn.Button)
+	{
+		HoursPlusBtn.Button->OnClicked.AddUniqueDynamic(this, &UMurimPassTimeModalWidget::HandleIncreaseHours);
+	}
+	if (UseCustomHoursBtn.Button)
+	{
+		UseCustomHoursBtn.Button->OnClicked.AddUniqueDynamic(this, &UMurimPassTimeModalWidget::HandleSelectCustomHours);
+	}
+	if (NextDawnBtn.Button)
+	{
+		NextDawnBtn.Button->OnClicked.AddUniqueDynamic(this, &UMurimPassTimeModalWidget::HandleNextDawn);
+	}
+	if (NextDayBtn.Button)
+	{
+		NextDayBtn.Button->OnClicked.AddUniqueDynamic(this, &UMurimPassTimeModalWidget::HandleNextDay);
+	}
+	if (NextDuskBtn.Button)
+	{
+		NextDuskBtn.Button->OnClicked.AddUniqueDynamic(this, &UMurimPassTimeModalWidget::HandleNextDusk);
+	}
+	if (NextNightBtn.Button)
+	{
+		NextNightBtn.Button->OnClicked.AddUniqueDynamic(this, &UMurimPassTimeModalWidget::HandleNextNight);
+	}
+	if (PlusOneDayBtn.Button)
+	{
+		PlusOneDayBtn.Button->OnClicked.AddUniqueDynamic(this, &UMurimPassTimeModalWidget::HandlePlusOneDay);
+	}
+	if (NextSeasonBtn.Button)
+	{
+		NextSeasonBtn.Button->OnClicked.AddUniqueDynamic(this, &UMurimPassTimeModalWidget::HandleNextSeason);
+	}
+	if (ConfirmBtn.Button)
+	{
+		ConfirmBtn.Button->OnClicked.AddUniqueDynamic(this, &UMurimPassTimeModalWidget::ClickConfirm);
+	}
+	if (CancelBtn.Button)
+	{
+		CancelBtn.Button->OnClicked.AddUniqueDynamic(this, &UMurimPassTimeModalWidget::ClickCancel);
+	}
 }
 
 void UMurimPassTimeModalWidget::BuildWidgetTree()
@@ -274,32 +307,33 @@ void UMurimPassTimeModalWidget::ApplyThemeStyles()
 	{
 		FSlateBrush DimBrush;
 		DimBrush.DrawAs = ESlateBrushDrawType::Box;
-		DimBrush.TintColor = FSlateColor(FLinearColor(Theme.PressedInk.R, Theme.PressedInk.G, Theme.PressedInk.B, 0.65f));
+		DimBrush.TintColor =
+		    FSlateColor(FLinearColor(Theme.PressedInk.R, Theme.PressedInk.G, Theme.PressedInk.B, 0.65f));
 		DimBackdrop->SetBrush(DimBrush);
 	}
 	if (ModalFrameBorder)
 	{
-		ModalFrameBorder->SetBrush(Helper->MakeNineSliceBrush(
-		    Theme.ModalFramePath, Theme.ModalFrameMargin, Theme.PanelSlate, Theme.BronzeGold, 2.0f));
+		ModalFrameBorder->SetBrush(Helper->MakeNineSliceBrush(Theme.ModalFramePath, Theme.ModalFrameMargin,
+		                                                      Theme.PanelSlate, Theme.BronzeGold, 2.0f));
 	}
 	if (PassTimeDialImage)
 	{
 		PassTimeDialImage->SetDesiredSizeOverride(FVector2D(176.0f, 176.0f));
 		if (Helper->ResolveTexture(Theme.PassTimeDialPath))
 		{
-			PassTimeDialImage->SetBrush(Helper->MakeImageBrush(
-			    Theme.PassTimeDialPath, FVector2D(176.0, 176.0), FLinearColor::White));
+			PassTimeDialImage->SetBrush(
+			    Helper->MakeImageBrush(Theme.PassTimeDialPath, FVector2D(176.0, 176.0), FLinearColor::White));
 		}
 		else
 		{
-			PassTimeDialImage->SetBrush(Helper->MakeNineSliceBrush(
-			    Theme.PassTimeDialPath, FMargin(0.125f), Theme.HoverSlate, Theme.BronzeGold, 1.5f));
+			PassTimeDialImage->SetBrush(Helper->MakeNineSliceBrush(Theme.PassTimeDialPath, FMargin(0.125f),
+			                                                       Theme.HoverSlate, Theme.BronzeGold, 1.5f));
 		}
 	}
 	if (DividerImage)
 	{
-		DividerImage->SetBrush(Helper->MakeImageBrush(
-		    Theme.DividerLinePath, FVector2D(540.0, 18.0), FLinearColor::White));
+		DividerImage->SetBrush(
+		    Helper->MakeImageBrush(Theme.DividerLinePath, FVector2D(540.0, 18.0), FLinearColor::White));
 	}
 	Helper->ApplyInkButtonVisualState(HoursMinusBtn, EMurimControlState::Idle, false);
 	Helper->ApplyInkButtonVisualState(HoursPlusBtn, EMurimControlState::Idle, false);
@@ -336,8 +370,8 @@ void UMurimPassTimeModalWidget::RefreshFromTimeWeather()
 {
 	if (CustomHoursValueText)
 	{
-		CustomHoursValueText->SetText(FText::FromString(FString::Printf(TEXT("+%d %s"),
-		    SelectedCustomHours, (SelectedCustomHours == 1) ? TEXT("Hour") : TEXT("Hours"))));
+		CustomHoursValueText->SetText(FText::FromString(FString::Printf(
+		    TEXT("+%d %s"), SelectedCustomHours, (SelectedCustomHours == 1) ? TEXT("Hour") : TEXT("Hours"))));
 	}
 	if (const UWorld* World = GetWorld())
 	{
@@ -378,7 +412,8 @@ void UMurimPassTimeModalWidget::RefreshSelectionStyles()
 	for (const FPresetMap& Entry : Map)
 	{
 		Helper->ApplyInkButtonVisualState(
-		    *Entry.Btn, (SelectedPreset == Entry.Preset) ? EMurimControlState::Selected : EMurimControlState::Idle, false);
+		    *Entry.Btn, (SelectedPreset == Entry.Preset) ? EMurimControlState::Selected : EMurimControlState::Idle,
+		    false);
 	}
 }
 
@@ -397,7 +432,8 @@ void UMurimPassTimeModalWidget::UpdatePreviewText()
 	FMurimClockModel PreviewClock = TW->GetClockModel();
 	const uint64 DeltaTicks = PreviewClock.ComputePassTimeDeltaTicks(SelectedPreset, SelectedCustomHours);
 	PreviewClock.AdvanceByTicks(DeltaTicks);
-	PreviewTargetText->SetText(FText::FromString(FString::Printf(TEXT("Advances to: %s"), *FormatClockDateTime(PreviewClock))));
+	PreviewTargetText->SetText(
+	    FText::FromString(FString::Printf(TEXT("Advances to: %s"), *FormatClockDateTime(PreviewClock))));
 }
 
 void UMurimPassTimeModalWidget::SelectPreset(EMurimPassTimePreset Preset)
@@ -441,15 +477,42 @@ void UMurimPassTimeModalWidget::ClickCancel()
 	}
 }
 
-void UMurimPassTimeModalWidget::HandleDecreaseHours() { IncrementCustomHours(-1); }
-void UMurimPassTimeModalWidget::HandleIncreaseHours() { IncrementCustomHours(+1); }
-void UMurimPassTimeModalWidget::HandleSelectCustomHours() { SelectPreset(EMurimPassTimePreset::CustomHours); }
-void UMurimPassTimeModalWidget::HandleNextDawn() { SelectPreset(EMurimPassTimePreset::NextDawn); }
-void UMurimPassTimeModalWidget::HandleNextDay() { SelectPreset(EMurimPassTimePreset::NextDay); }
-void UMurimPassTimeModalWidget::HandleNextDusk() { SelectPreset(EMurimPassTimePreset::NextDusk); }
-void UMurimPassTimeModalWidget::HandleNextNight() { SelectPreset(EMurimPassTimePreset::NextNight); }
-void UMurimPassTimeModalWidget::HandlePlusOneDay() { SelectPreset(EMurimPassTimePreset::PlusOneDay); }
-void UMurimPassTimeModalWidget::HandleNextSeason() { SelectPreset(EMurimPassTimePreset::NextSeason); }
+void UMurimPassTimeModalWidget::HandleDecreaseHours()
+{
+	IncrementCustomHours(-1);
+}
+void UMurimPassTimeModalWidget::HandleIncreaseHours()
+{
+	IncrementCustomHours(+1);
+}
+void UMurimPassTimeModalWidget::HandleSelectCustomHours()
+{
+	SelectPreset(EMurimPassTimePreset::CustomHours);
+}
+void UMurimPassTimeModalWidget::HandleNextDawn()
+{
+	SelectPreset(EMurimPassTimePreset::NextDawn);
+}
+void UMurimPassTimeModalWidget::HandleNextDay()
+{
+	SelectPreset(EMurimPassTimePreset::NextDay);
+}
+void UMurimPassTimeModalWidget::HandleNextDusk()
+{
+	SelectPreset(EMurimPassTimePreset::NextDusk);
+}
+void UMurimPassTimeModalWidget::HandleNextNight()
+{
+	SelectPreset(EMurimPassTimePreset::NextNight);
+}
+void UMurimPassTimeModalWidget::HandlePlusOneDay()
+{
+	SelectPreset(EMurimPassTimePreset::PlusOneDay);
+}
+void UMurimPassTimeModalWidget::HandleNextSeason()
+{
+	SelectPreset(EMurimPassTimePreset::NextSeason);
+}
 
 FString UMurimPassTimeModalWidget::GetCurrentReadoutText() const
 {

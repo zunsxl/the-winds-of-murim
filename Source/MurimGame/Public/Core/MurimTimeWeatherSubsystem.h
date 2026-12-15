@@ -43,6 +43,10 @@ public:
 	virtual void OnWorldBeginPlay(UWorld& InWorld) override;
 	virtual void Tick(float DeltaTime) override;
 	virtual TStatId GetStatId() const override;
+	virtual bool IsTickableWhenPaused() const override
+	{
+		return true;
+	}
 
 	void EnterTitleScreen();
 	void StartNewSession(uint64 WorldSeedOverride = 0);
@@ -67,17 +71,30 @@ public:
 	void RegisterBerthActor(AMurimBerthActor* Berth);
 	void UnregisterBerthActor(AMurimBerthActor* Berth);
 
-	/** Uploads User.SourceLocations + User.SourceExtents to a GPU multi-source SJ_* component (called once on begin play/init, never in Tick). */
+	/** Uploads User.SourceLocations + User.SourceExtents to a GPU multi-source SJ_* component (called once on begin
+	 * play/init, never in Tick). */
 	void UploadBatchedLocalVfxSites(UNiagaraComponent* Comp, const TArray<FVector>& LocationsCm,
 	                                const TArray<FVector>& ExtentsCm);
 
-	int32 GetBatchedLocalVfxComponentCount() const { return CachedLocalVfxComps.Num(); }
+	int32 GetBatchedLocalVfxComponentCount() const
+	{
+		return CachedLocalVfxComps.Num();
+	}
 	int32 GetTotalBatchedLocalVfxSiteCount() const;
 
 	bool IsShuangjinCityWorld() const;
-	const FMurimMotionModel& GetMotionModel() const { return MotionModel; }
-	const FMurimMotionSnapshot& GetMotionSnapshot() const { return MotionModel.GetSnapshot(); }
-	const FMurimShelterGrid& GetShelterGrid() const { return ShelterGrid; }
+	const FMurimMotionModel& GetMotionModel() const
+	{
+		return MotionModel;
+	}
+	const FMurimMotionSnapshot& GetMotionSnapshot() const
+	{
+		return MotionModel.GetSnapshot();
+	}
+	const FMurimShelterGrid& GetShelterGrid() const
+	{
+		return ShelterGrid;
+	}
 
 #if !UE_BUILD_SHIPPING
 	void SetForcedSeed(uint64 InForcedSeed);
@@ -88,39 +105,117 @@ public:
 	void SetForceShuangjinCityModeForTest(TOptional<bool> bForceCityMode);
 	bool RebuildShelterGridFromShelters(const TArray<FMurimBuildingShelterSpec>& InShelters);
 	UNiagaraComponent* GetBoundVfxComponent(FName SceneTag) const;
-	AActor* GetBoundCanopyShaftsActor() const { return CachedCanopyShaftsActor.Get(); }
-	uint64 GetLocalFogDirtyUpdateCount() const { return LocalFogDirtyUpdateCount; }
-	int32 GetShadowCastingUrbanLightCount() const { return ActiveShadowCastingUrbanLights; }
-	int32 GetBoundLowTierFillCount() const { return CachedLowTierFillLights.Num(); }
-	const TArray<FVector4f>& GetShelterRoofBoxesFloat4() const { return ShelterRoofBoxArray; }
-	const TArray<int32>& GetShelterCellOffsets() const { return ShelterGrid.GetCells(); }
-	const TArray<int32>& GetShelterBoxIndices() const { return ShelterGrid.GetIndices(); }
-	int32 GetRegisteredBerthCount() const { return CachedBerths.Num(); }
-	int32 GetBoundLocalVfxCount() const { return CachedLocalVfxComps.Num(); }
-	uint64 GetLocalVfxArrayUploadCount() const { return LocalVfxArrayUploadCount; }
+	AActor* GetBoundCanopyShaftsActor() const
+	{
+		return CachedCanopyShaftsActor.Get();
+	}
+	uint64 GetLocalFogDirtyUpdateCount() const
+	{
+		return LocalFogDirtyUpdateCount;
+	}
+	int32 GetShadowCastingUrbanLightCount() const
+	{
+		return ActiveShadowCastingUrbanLights;
+	}
+	int32 GetBoundLowTierFillCount() const
+	{
+		return CachedLowTierFillLights.Num();
+	}
+	const TArray<FVector4f>& GetShelterRoofBoxesFloat4() const
+	{
+		return ShelterRoofBoxArray;
+	}
+	const TArray<int32>& GetShelterCellOffsets() const
+	{
+		return ShelterGrid.GetCells();
+	}
+	const TArray<int32>& GetShelterBoxIndices() const
+	{
+		return ShelterGrid.GetIndices();
+	}
+	int32 GetRegisteredBerthCount() const
+	{
+		return CachedBerths.Num();
+	}
+	int32 GetBoundLocalVfxCount() const
+	{
+		return CachedLocalVfxComps.Num();
+	}
+	uint64 GetLocalVfxArrayUploadCount() const
+	{
+		return LocalVfxArrayUploadCount;
+	}
 	UNiagaraComponent* GetBoundLocalVfxComponent(int32 Index) const
 	{
 		return CachedLocalVfxComps.IsValidIndex(Index) ? CachedLocalVfxComps[Index].Comp.Get() : nullptr;
 	}
 #endif
 
-	const FMurimClockModel& GetClockModel() const { return ClockModel; }
-	const FMurimWeatherSeasonModel& GetWeatherModel() const { return WeatherModel; }
-	const FMurimDistrictModel& GetDistrictModel() const { return DistrictModel; }
-	const FMurimWorldEnvironmentSnapshot& GetEnvironmentSnapshot() const { return WeatherModel.GetSnapshot(); }
-	const FMurimMpcParameterSnapshot& GetMpcParameterSnapshot() const { return CachedMpcSnapshot; }
+	const FMurimClockModel& GetClockModel() const
+	{
+		return ClockModel;
+	}
+	const FMurimWeatherSeasonModel& GetWeatherModel() const
+	{
+		return WeatherModel;
+	}
+	const FMurimDistrictModel& GetDistrictModel() const
+	{
+		return DistrictModel;
+	}
+	const FMurimWorldEnvironmentSnapshot& GetEnvironmentSnapshot() const
+	{
+		return WeatherModel.GetSnapshot();
+	}
+	const FMurimMpcParameterSnapshot& GetMpcParameterSnapshot() const
+	{
+		return CachedMpcSnapshot;
+	}
 
-	int32 GetYear() const { return ClockModel.GetYear(); }
-	EMurimSeason GetSeason() const { return ClockModel.GetSeason(); }
-	int32 GetDayOfSeason() const { return ClockModel.GetDayOfSeason(); }
-	int32 GetTickInDay() const { return ClockModel.GetTickInDay(); }
-	EMurimDayPhase GetDayPhase() const { return ClockModel.GetDayPhase(); }
-	EMurimWeatherState GetDisplayWeather() const { return WeatherModel.GetDisplayWeather(); }
-	EMurimDistrictId GetCurrentDistrict() const { return ActiveDistrict; }
-	FString GetCurrentDistrictDisplayName() const { return DistrictModel.GetDistrictDisplayName(ActiveDistrict); }
-	bool IsPaused() const { return ClockModel.IsPaused(); }
-	bool IsTitleScreenMode() const { return bTitleScreenMode; }
-	bool IsCameraSheltered() const { return LastCameraShelterAlpha > 0.25f; }
+	int32 GetYear() const
+	{
+		return ClockModel.GetYear();
+	}
+	EMurimSeason GetSeason() const
+	{
+		return ClockModel.GetSeason();
+	}
+	int32 GetDayOfSeason() const
+	{
+		return ClockModel.GetDayOfSeason();
+	}
+	int32 GetTickInDay() const
+	{
+		return ClockModel.GetTickInDay();
+	}
+	EMurimDayPhase GetDayPhase() const
+	{
+		return ClockModel.GetDayPhase();
+	}
+	EMurimWeatherState GetDisplayWeather() const
+	{
+		return WeatherModel.GetDisplayWeather();
+	}
+	EMurimDistrictId GetCurrentDistrict() const
+	{
+		return ActiveDistrict;
+	}
+	FString GetCurrentDistrictDisplayName() const
+	{
+		return DistrictModel.GetDistrictDisplayName(ActiveDistrict);
+	}
+	bool IsPaused() const
+	{
+		return ClockModel.IsPaused();
+	}
+	bool IsTitleScreenMode() const
+	{
+		return bTitleScreenMode;
+	}
+	bool IsCameraSheltered() const
+	{
+		return LastCameraShelterAlpha > 0.25f;
+	}
 	bool IsLowTierIndirectBounceActive() const;
 	/** §2.4: Shuangjin requires a validated complete 4609-entry grid before activation. */
 	bool CanActivateCityShelterGrid() const
@@ -132,7 +227,10 @@ public:
 	bool ReloadShelterDataFromPathForTest(const FString& OverrideFullPath);
 #endif
 
-	FOnMurimTimeWeatherChanged& OnTimeWeatherChanged() { return TimeWeatherChangedDelegate; }
+	FOnMurimTimeWeatherChanged& OnTimeWeatherChanged()
+	{
+		return TimeWeatherChangedDelegate;
+	}
 
 private:
 	enum class EVfxSlot : uint8
@@ -221,6 +319,7 @@ private:
 	void DeactivateInactiveWeatherVfx() const;
 	AMurimGhostCamera* ResolveGhostCameraCached();
 	void HandleApplicationDeactivated();
+	void SyncWorldPauseState() const;
 
 	FMurimClockConfig ClockConfig;
 	FMurimWeatherConfig WeatherConfig;

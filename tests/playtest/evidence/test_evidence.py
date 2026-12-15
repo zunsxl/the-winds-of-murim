@@ -735,7 +735,7 @@ class TestEvidenceValidatorsT09(unittest.TestCase):
             self.assertIn("M16", live_catalog["motion"])
             self.assertEqual(len(live_catalog["motion"]), 16)
 
-            # Negative control: mismatched parityBoard and blocked lens rejected.
+            # Negative control: mismatched parityBoard, blocked lens, and missing lensBlocked rejected.
             bad_meta_p = cap_dir / Path(PT30_PARITY_BOARDS[0][0]).with_suffix(".meta.json").name
             bad_meta = json.loads(bad_meta_p.read_text(encoding="utf-8"))
             bad_meta["parityBoard"] = "2A"
@@ -744,6 +744,14 @@ class TestEvidenceValidatorsT09(unittest.TestCase):
             errs = validate_pt30_parity_manifest(cap_dir, references_dir=ref_dir, require_images=True)
             self.assertTrue(any("parityBoard MISMATCH" in e for e in errs), errs)
             self.assertTrue(any("BLOCKED LENS" in e for e in errs), errs)
+
+            bad_meta.pop("lensBlocked", None)
+            bad_meta_p.write_text(json.dumps(bad_meta), encoding="utf-8")
+            mod._build_pt30_parity_index(cap_dir, references_dir=ref_dir)
+            idx_data = json.loads((cap_dir / "PT-30-parity-index.json").read_text(encoding="utf-8"))
+            self.assertIsNone(idx_data["pairs"][0]["lensBlocked"])
+            errs_missing = validate_pt30_parity_manifest(cap_dir, references_dir=ref_dir, require_images=True)
+            self.assertTrue(any("MISSING LENS PROBE FIELD" in e for e in errs_missing), errs_missing)
 
 
 if __name__ == "__main__":

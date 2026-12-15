@@ -34,7 +34,10 @@ public:
 
 	AMurimDoorActor* FindDoorById(const FString& DoorId) const;
 	TArray<AMurimDoorActor*> GetRegisteredDoors() const;
-	int32 GetDoorCount() const { return RegisteredDoors.Num(); }
+	int32 GetDoorCount() const
+	{
+		return RegisteredDoors.Num();
+	}
 
 private:
 	void EnsureOpenStorefrontsLoaded() const;

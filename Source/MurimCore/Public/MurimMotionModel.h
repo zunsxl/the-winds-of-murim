@@ -31,7 +31,7 @@ struct MURIMCORE_API FMurimMotionSnapshot
 class MURIMCORE_API FMurimMotionModel
 {
 public:
-	static constexpr int32 CycleTicks = 2400; // 120 s * 20 Hz
+	static constexpr int32 CycleTicks = 2400;  // 120 s * 20 Hz
 	static constexpr int32 GustHistoryLen = 7; // lags 0..6 ticks
 	static constexpr int32 MotionCategoryCount = 16;
 	static constexpr double MaxBerthTiltDeg = 1.5;
@@ -42,37 +42,25 @@ public:
 	void Configure(const FMurimMotionConfig& InConfig);
 	void Reset();
 
-	void StepLive(
-		int64 TotalTicks,
-		double SubTickAlpha,
-		double LiveDeltaSec,
-		double CurrentRainIntensity,
-		double CurrentWindGust,
-		bool bRainAllowedInSeason,
-		bool bPaused);
+	void StepLive(int64 TotalTicks, double SubTickAlpha, double LiveDeltaSec, double CurrentRainIntensity,
+	              double CurrentWindGust, bool bRainAllowedInSeason, bool bPaused);
 
-	void OnPassTimeSkip(
-		int64 DestTotalTicks,
-		double DestRainIntensity,
-		double DestWindGust,
-		bool bRainAllowedInSeason);
+	void OnPassTimeSkip(int64 DestTotalTicks, double DestRainIntensity, double DestWindGust, bool bRainAllowedInSeason);
 
-	const FMurimMotionConfig& GetConfig() const { return Config; }
-	const FMurimMotionSnapshot& GetSnapshot() const { return Snapshot; }
+	const FMurimMotionConfig& GetConfig() const
+	{
+		return Config;
+	}
+	const FMurimMotionSnapshot& GetSnapshot() const
+	{
+		return Snapshot;
+	}
 
 	double EvaluateWaveHeightCm(double PhaseSec, double WorldXCm, double WorldYCm, int32 SettingIndex) const;
 
-	void EvaluateBerthPose(
-		double PhaseSec,
-		double RootXCm,
-		double RootYCm,
-		double YawDeg,
-		double HalfLengthCm,
-		double HalfBeamCm,
-		int32 SettingIndex,
-		double& OutHeaveCm,
-		double& OutPitchDeg,
-		double& OutRollDeg) const;
+	void EvaluateBerthPose(double PhaseSec, double RootXCm, double RootYCm, double YawDeg, double HalfLengthCm,
+	                       double HalfBeamCm, int32 SettingIndex, double& OutHeaveCm, double& OutPitchDeg,
+	                       double& OutRollDeg) const;
 
 	double EvaluateMooringSagCm(double S01) const;
 

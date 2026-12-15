@@ -68,8 +68,8 @@ struct FMurimUiTestRig
 		}
 		FActorSpawnParameters SpawnParams;
 		SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-		PC = World->SpawnActor<AMurimPlayerController>(
-		    AMurimPlayerController::StaticClass(), FVector::ZeroVector, FRotator::ZeroRotator, SpawnParams);
+		PC = World->SpawnActor<AMurimPlayerController>(AMurimPlayerController::StaticClass(), FVector::ZeroVector,
+		                                               FRotator::ZeroRotator, SpawnParams);
 		World->InitializeActorsForPlay(FURL());
 		World->BeginPlay();
 
@@ -89,14 +89,14 @@ void VerifyScalabilityAndCvarsT18(FAutomationTestBase& Test, const FString& Temp
 {
 	UMurimUserSettings* Settings = UMurimUserSettings::Get();
 	Test.TestNotNull(TEXT("T-ENG-18 UMurimUserSettings valid"), Settings);
-	if (!Settings) { return; }
+	if (!Settings)
+	{
+		return;
+	}
 
 	const EMurimGraphicsQualityPreset Presets[] = {
-	    EMurimGraphicsQualityPreset::Low,
-	    EMurimGraphicsQualityPreset::Medium,
-	    EMurimGraphicsQualityPreset::High,
-	    EMurimGraphicsQualityPreset::Epic,
-	    EMurimGraphicsQualityPreset::Cinematic};
+	    EMurimGraphicsQualityPreset::Low, EMurimGraphicsQualityPreset::Medium, EMurimGraphicsQualityPreset::High,
+	    EMurimGraphicsQualityPreset::Epic, EMurimGraphicsQualityPreset::Cinematic};
 	for (const EMurimGraphicsQualityPreset Preset : Presets)
 	{
 		FMurimDisplayGraphicsSettings DG = Settings->GetDisplayGraphicsSettings();
@@ -115,8 +115,10 @@ void VerifyScalabilityAndCvarsT18(FAutomationTestBase& Test, const FString& Temp
 	Test.TestNotNull(TEXT("T-ENG-18 r.Tonemapper.Sharpen CVar exists"), SharpenCvar);
 	if (ScreenPctCvar && SharpenCvar)
 	{
-		Test.TestTrue(TEXT("T-ENG-18 r.ScreenPercentage == 75"), FMath::IsNearlyEqual(ScreenPctCvar->GetFloat(), 75.0f, 0.5f));
-		Test.TestTrue(TEXT("T-ENG-18 r.Tonemapper.Sharpen == 0.60"), FMath::IsNearlyEqual(SharpenCvar->GetFloat(), 0.60f, 0.02f));
+		Test.TestTrue(TEXT("T-ENG-18 r.ScreenPercentage == 75"),
+		              FMath::IsNearlyEqual(ScreenPctCvar->GetFloat(), 75.0f, 0.5f));
+		Test.TestTrue(TEXT("T-ENG-18 r.Tonemapper.Sharpen == 0.60"),
+		              FMath::IsNearlyEqual(SharpenCvar->GetFloat(), 0.60f, 0.02f));
 	}
 	Test.TestFalse(TEXT("T-ENG-18 Render scale disabled for DLAA"),
 	               UMurimUserSettings::IsRenderScaleSliderEnabled(EMurimUpscalerMode::DLAA));
@@ -124,21 +126,24 @@ void VerifyScalabilityAndCvarsT18(FAutomationTestBase& Test, const FString& Temp
 	              UMurimUserSettings::IsUpscalerModeSupported(EMurimUpscalerMode::TSR));
 }
 
-void VerifyDropdownAndContrastT18(
-    FAutomationTestBase& Test, UMurimSettingsModalWidget* Modal, const UMurimUIStyleHelper* Helper)
+void VerifyDropdownAndContrastT18(FAutomationTestBase& Test, UMurimSettingsModalWidget* Modal,
+                                  const UMurimUIStyleHelper* Helper)
 {
-	if (!Modal || !Modal->WidgetTree || !Helper) { return; }
+	if (!Modal || !Modal->WidgetTree || !Helper)
+	{
+		return;
+	}
 	const FMurimUIThemeConfig& Theme = Helper->GetTheme();
-	const TCHAR* ComboNames[] = {
-	    TEXT("WindowModeCombo"),
-	    TEXT("ResolutionCombo"),
-	    TEXT("QualityPresetCombo"),
-	    TEXT("UpscalerModeCombo")};
+	const TCHAR* ComboNames[] = {TEXT("WindowModeCombo"), TEXT("ResolutionCombo"), TEXT("QualityPresetCombo"),
+	                             TEXT("UpscalerModeCombo")};
 	for (const TCHAR* Name : ComboNames)
 	{
 		const UComboBoxString* Combo = Cast<UComboBoxString>(Modal->WidgetTree->FindWidget(Name));
 		Test.TestNotNull(TEXT("T-ENG-18 ComboBox widget exists"), Combo);
-		if (!Combo) { continue; }
+		if (!Combo)
+		{
+			continue;
+		}
 		const FLinearColor FgColor = Combo->GetForegroundColor().GetSpecifiedColor();
 		Test.TestFalse(TEXT("T-ENG-18 ComboBox foreground is not black"), FgColor.Equals(FLinearColor::Black, 0.05f));
 		Test.TestTrue(TEXT("T-ENG-18 ComboBox foreground is warm ivory"), FgColor.Equals(Theme.WarmIvoryText, 1e-3f));
@@ -149,11 +154,8 @@ void VerifyDropdownAndContrastT18(
 	{
 		const float Alpha = FMath::Clamp(Bg.A, 0.0f, 1.0f);
 		const FLinearColor Snow(0.90f, 0.90f, 0.90f, 1.0f);
-		const FLinearColor EffectiveBg(
-		    Bg.R * Alpha + Snow.R * (1.0f - Alpha),
-		    Bg.G * Alpha + Snow.G * (1.0f - Alpha),
-		    Bg.B * Alpha + Snow.B * (1.0f - Alpha),
-		    1.0f);
+		const FLinearColor EffectiveBg(Bg.R * Alpha + Snow.R * (1.0f - Alpha), Bg.G * Alpha + Snow.G * (1.0f - Alpha),
+		                               Bg.B * Alpha + Snow.B * (1.0f - Alpha), 1.0f);
 		const float LumFg = 0.2126f * Fg.R + 0.7152f * Fg.G + 0.0722f * Fg.B;
 		const float LumBg = 0.2126f * EffectiveBg.R + 0.7152f * EffectiveBg.G + 0.0722f * EffectiveBg.B;
 		return (FMath::Max(LumFg, LumBg) + 0.05f) / (FMath::Min(LumFg, LumBg) + 0.05f);
@@ -163,28 +165,29 @@ void VerifyDropdownAndContrastT18(
 	Test.TestTrue(TEXT("T-ENG-18 Disabled button contrast >= 4.5:1 over Winter snow"),
 	              ComputeContrastOverSnow(DisSpec.TextColor, DisSpec.BackgroundColor) >= 4.5f);
 	const float LumFg = 0.2126f * DisSpec.TextColor.R + 0.7152f * DisSpec.TextColor.G + 0.0722f * DisSpec.TextColor.B;
-	const float LumBg = 0.2126f * DisSpec.BackgroundColor.R + 0.7152f * DisSpec.BackgroundColor.G + 0.0722f * DisSpec.BackgroundColor.B;
+	const float LumBg =
+	    0.2126f * DisSpec.BackgroundColor.R + 0.7152f * DisSpec.BackgroundColor.G + 0.0722f * DisSpec.BackgroundColor.B;
 	const float DisabledButtonContrast = (FMath::Max(LumFg, LumBg) + 0.05f) / (FMath::Min(LumFg, LumBg) + 0.05f);
-	Test.TestTrue(TEXT("T-ENG-18 Disabled Apply text contrast >= 4.5:1 over #1E1C1A card"), DisabledButtonContrast >= 4.5f);
+	Test.TestTrue(TEXT("T-ENG-18 Disabled Apply text contrast >= 4.5:1 over #1E1C1A card"),
+	              DisabledButtonContrast >= 4.5f);
 	if (const UWidget* ApplyWidget = Modal->WidgetTree->FindWidget(TEXT("DisplayApplyBtn")))
 	{
-		Test.TestEqual(TEXT("T-ENG-18 Disabled Apply button uses HitTestInvisible without Slate DisabledEffect dimming"),
-		               static_cast<uint8>(ApplyWidget->GetVisibility()),
-		               static_cast<uint8>(ESlateVisibility::HitTestInvisible));
+		Test.TestEqual(
+		    TEXT("T-ENG-18 Disabled Apply button uses HitTestInvisible without Slate DisabledEffect dimming"),
+		    static_cast<uint8>(ApplyWidget->GetVisibility()), static_cast<uint8>(ESlateVisibility::HitTestInvisible));
 	}
 }
 
-void CollectInteractiveBoundsRecursive(
-    const TSharedRef<SWidget>& Widget, const FGeometry& Geo, TArray<TPair<FName, FSlateRect>>& OutControls)
+void CollectInteractiveBoundsRecursive(const TSharedRef<SWidget>& Widget, const FGeometry& Geo,
+                                       TArray<TPair<FName, FSlateRect>>& OutControls)
 {
 	if (Widget->GetVisibility() == EVisibility::Collapsed || Widget->GetVisibility() == EVisibility::Hidden)
 	{
 		return;
 	}
 	const FName TypeName = Widget->GetType();
-	if (TypeName == TEXT("SButton") || TypeName == TEXT("SCheckBox") ||
-	    TypeName == TEXT("SSlider") || TypeName == TEXT("SComboButton") ||
-	    TypeName == TEXT("STextBlock"))
+	if (TypeName == TEXT("SButton") || TypeName == TEXT("SCheckBox") || TypeName == TEXT("SSlider") ||
+	    TypeName == TEXT("SComboButton") || TypeName == TEXT("STextBlock"))
 	{
 		OutControls.Emplace(TypeName, Geo.GetLayoutBoundingRect());
 		if (TypeName != TEXT("STextBlock"))
@@ -201,11 +204,13 @@ void CollectInteractiveBoundsRecursive(
 	}
 }
 
-void VerifyWidgetTreeFitsViewport(
-    FAutomationTestBase& Test, UUserWidget* Widget, const FIntPoint& Vp, float DpiScale,
-    UTextureRenderTarget2D* RT, FWidgetRenderer& Renderer, bool bCheckControlsDisjoint)
+void VerifyWidgetTreeFitsViewport(FAutomationTestBase& Test, UUserWidget* Widget, const FIntPoint& Vp, float DpiScale,
+                                  UTextureRenderTarget2D* RT, FWidgetRenderer& Renderer, bool bCheckControlsDisjoint)
 {
-	if (!Widget) { return; }
+	if (!Widget)
+	{
+		return;
+	}
 	const FVector2D LocalVpSize = FVector2D(Vp) / DpiScale;
 	const FGeometry RootGeo = FGeometry::MakeRoot(LocalVpSize, FSlateLayoutTransform(DpiScale));
 	const FSlateRect ViewportRect(0.0f, 0.0f, static_cast<float>(Vp.X), static_cast<float>(Vp.Y));
@@ -218,7 +223,10 @@ void VerifyWidgetTreeFitsViewport(
 	Test.TestTrue(TEXT("T-ENG-18 Desired width fits scaled viewport"), Desired.X <= LocalVpSize.X + 1.0f);
 	Test.TestTrue(TEXT("T-ENG-18 Desired height fits scaled viewport"), Desired.Y <= LocalVpSize.Y + 1.0f);
 
-	if (!bCheckControlsDisjoint) { return; }
+	if (!bCheckControlsDisjoint)
+	{
+		return;
+	}
 
 	TArray<TPair<FName, FSlateRect>> ControlRects;
 	CollectInteractiveBoundsRecursive(SlateRoot, RootGeo, ControlRects);
@@ -228,7 +236,7 @@ void VerifyWidgetTreeFitsViewport(
 		Test.TestTrue(TEXT("T-ENG-18 Control rect has positive area"), R.GetSize().X > 2.0f && R.GetSize().Y > 2.0f);
 		Test.TestTrue(TEXT("T-ENG-18 Control rect within viewport"),
 		              R.Left >= ViewportRect.Left - 2.0f && R.Top >= ViewportRect.Top - 2.0f &&
-		              R.Right <= ViewportRect.Right + 2.0f && R.Bottom <= ViewportRect.Bottom + 2.0f);
+		                  R.Right <= ViewportRect.Right + 2.0f && R.Bottom <= ViewportRect.Bottom + 2.0f);
 		if (ControlRects[i].Key == TEXT("STextBlock"))
 		{
 			continue;
@@ -255,14 +263,15 @@ void VerifyMultiAspectBoundsT18(FAutomationTestBase& Test, FMurimUiTestRig& Setu
 	UMurimHudBarWidget* HudBar = Setup.UI->GetHudBarWidget();
 	UMurimCompassWidget* Compass = Setup.UI->GetCompassWidget();
 	UMurimReticlePromptWidget* Reticle = Setup.UI->GetReticlePromptWidget();
-	if (!Modal || !PassTime || !HudBar || !Compass || !Reticle) { return; }
+	if (!Modal || !PassTime || !HudBar || !Compass || !Reticle)
+	{
+		return;
+	}
 
-	const FIntPoint Viewports[] = {
-	    FIntPoint(1280, 720), FIntPoint(1920, 1080), FIntPoint(1920, 1200),
-	    FIntPoint(2560, 1440), FIntPoint(3440, 1440)};
-	const EMurimSettingsTab Tabs[] = {
-	    EMurimSettingsTab::Display, EMurimSettingsTab::Graphics,
-	    EMurimSettingsTab::Camera, EMurimSettingsTab::ControlsReference};
+	const FIntPoint Viewports[] = {FIntPoint(1280, 720), FIntPoint(1920, 1080), FIntPoint(1920, 1200),
+	                               FIntPoint(2560, 1440), FIntPoint(3440, 1440)};
+	const EMurimSettingsTab Tabs[] = {EMurimSettingsTab::Display, EMurimSettingsTab::Graphics,
+	                                  EMurimSettingsTab::Camera, EMurimSettingsTab::ControlsReference};
 	const UUserInterfaceSettings* UiSettings = GetDefault<UUserInterfaceSettings>();
 
 	for (const FIntPoint& Vp : Viewports)
@@ -290,7 +299,10 @@ void VerifyMultiAspectBoundsT18(FAutomationTestBase& Test, FMurimUiTestRig& Setu
 bool CaptureWidgetToBitmap(UUserWidget* Widget, int32 W, int32 H, TArray<FColor>& OutBitmap,
                            FLinearColor ClearCol = FLinearColor(0.07f, 0.068f, 0.065f, 1.0f))
 {
-	if (!Widget || W <= 0 || H <= 0) { return false; }
+	if (!Widget || W <= 0 || H <= 0)
+	{
+		return false;
+	}
 	UTextureRenderTarget2D* RT = NewObject<UTextureRenderTarget2D>(GetTransientPackage());
 	RT->RenderTargetFormat = RTF_RGBA8;
 	RT->ClearColor = ClearCol;
@@ -303,7 +315,10 @@ bool CaptureWidgetToBitmap(UUserWidget* Widget, int32 W, int32 H, TArray<FColor>
 	delete Renderer;
 
 	FTextureRenderTargetResource* Res = RT->GameThread_GetRenderTargetResource();
-	if (!Res || !Res->ReadPixels(OutBitmap)) { return false; }
+	if (!Res || !Res->ReadPixels(OutBitmap))
+	{
+		return false;
+	}
 	return OutBitmap.Num() == W * H;
 }
 
@@ -313,8 +328,15 @@ void AlphaCompositeOver(const TArray<FColor>& TopLayer, TArray<FColor>& BottomLa
 	for (int32 Idx = 0; Idx < Count; ++Idx)
 	{
 		const FColor& Src = TopLayer[Idx];
-		if (Src.A == 0) { continue; }
-		if (Src.A == 255) { BottomLayer[Idx] = Src; continue; }
+		if (Src.A == 0)
+		{
+			continue;
+		}
+		if (Src.A == 255)
+		{
+			BottomLayer[Idx] = Src;
+			continue;
+		}
 		FColor& Dst = BottomLayer[Idx];
 		const float A = static_cast<float>(Src.A) / 255.0f;
 		const float InvA = 1.0f - A;
@@ -337,12 +359,18 @@ void BlitTile(const FPixelCanvas& Src, FPixelCanvas Dst, const FIntPoint& Origin
 	for (int32 Y = 0; Y < TileSize.Y; ++Y)
 	{
 		const int32 DstY = Origin.Y + Y;
-		if (DstY < 0 || DstY >= Dst.Height) { continue; }
+		if (DstY < 0 || DstY >= Dst.Height)
+		{
+			continue;
+		}
 		const int32 SrcY = FMath::Clamp((Y * Src.Height) / TileSize.Y, 0, Src.Height - 1);
 		for (int32 X = 0; X < TileSize.X; ++X)
 		{
 			const int32 DstX = Origin.X + X;
-			if (DstX < 0 || DstX >= Dst.Width) { continue; }
+			if (DstX < 0 || DstX >= Dst.Width)
+			{
+				continue;
+			}
 			const int32 SrcX = FMath::Clamp((X * Src.Width) / TileSize.X, 0, Src.Width - 1);
 			FColor Px = Src.Pixels[SrcY * Src.Width + SrcX];
 			Px.A = 255;
@@ -353,20 +381,22 @@ void BlitTile(const FPixelCanvas& Src, FPixelCanvas Dst, const FIntPoint& Origin
 } // namespace
 
 // T-ENG-07: Lean HUD exploration badge bindings (Year/Season/Day, phase dial, weather; ZERO clock/menu buttons).
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(
-	FMurimHudBarBindingT07Test,
-	"MurimGame.UI.T_ENG_07_HudBarLeanExplorationBadge",
-	GMurimUiTestFlags)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHudBarBindingT07Test, "MurimGame.UI.T_ENG_07_HudBarLeanExplorationBadge",
+                                 GMurimUiTestFlags)
 
 bool FMurimHudBarBindingT07Test::RunTest(const FString& Parameters)
 {
 	const FString ThemePath = UMurimConfigFileLoader::ResolveDataFilePath(MurimDataFiles::UiThemeConfig);
 	const int64 ThemeBytes = IFileManager::Get().FileSize(*ThemePath);
-	TestTrue(TEXT("T-ENG-07 UIThemeConfig.json exists and <= 64 KiB"), ThemeBytes > 0 && ThemeBytes <= MurimConfigLimits::MaxJsonFileBytes);
+	TestTrue(TEXT("T-ENG-07 UIThemeConfig.json exists and <= 64 KiB"),
+	         ThemeBytes > 0 && ThemeBytes <= MurimConfigLimits::MaxJsonFileBytes);
 
 	FMurimUiTestRig Setup;
 	TestTrue(TEXT("T-ENG-07 Test world and UI subsystem initialized"), Setup.Init());
-	if (!Setup.UI) { return false; }
+	if (!Setup.UI)
+	{
+		return false;
+	}
 
 	UMurimUIStyleHelper* Helper = Setup.UI->GetStyleHelper();
 	TestNotNull(TEXT("T-ENG-07 StyleHelper valid"), Helper);
@@ -381,14 +411,19 @@ bool FMurimHudBarBindingT07Test::RunTest(const FString& Parameters)
 	Setup.GM->StartNewSession();
 	UMurimHudBarWidget* Hud = Setup.UI->GetHudBarWidget();
 	TestNotNull(TEXT("T-ENG-07 HudBarWidget exists"), Hud);
-	if (!Hud) { return false; }
+	if (!Hud)
+	{
+		return false;
+	}
 
-	TestEqual(TEXT("T-ENG-07 Initial calendar text"), Hud->GetCalendarText(), FString(TEXT("Year 1 \u00B7 Spring \u00B7 Day 1")));
+	TestEqual(TEXT("T-ENG-07 Initial calendar text"), Hud->GetCalendarText(),
+	          FString(TEXT("Year 1 \u00B7 Spring \u00B7 Day 1")));
 	TestEqual(TEXT("T-ENG-07 Initial phase Day"), Hud->GetDayPhaseText(), FString(TEXT("Day")));
 	TestEqual(TEXT("T-ENG-07 Initial weather Clear"), Hud->GetWeatherText(), FString(TEXT("Clear")));
 	TestTrue(TEXT("T-ENG-07 Initial dial angle == 120.0 deg (14400/43200 = 08:00)"),
 	         FMath::IsNearlyEqual(Hud->GetSunMoonDialAngleDeg(), 120.0f, 0.5f));
-	TestFalse(TEXT("T-ENG-07 Retired speed/pause/menu buttons removed from HudBarWidget"), Hud->HasAnyInteractiveButtons());
+	TestFalse(TEXT("T-ENG-07 Retired speed/pause/menu buttons removed from HudBarWidget"),
+	          Hud->HasAnyInteractiveButtons());
 	TestFalse(TEXT("T-ENG-07 Duplicate SeasonLabelText removed"), Hud->HasDuplicateSeasonLabelWidget());
 	TestTrue(TEXT("T-ENG-07 Dial sized for two-row badge (>= 60x60 px)"),
 	         Hud->GetDialSizePx().X >= 60.0 && Hud->GetDialSizePx().Y >= 60.0);
@@ -410,7 +445,8 @@ bool FMurimHudBarBindingT07Test::RunTest(const FString& Parameters)
 	}
 
 #if !UE_BUILD_SHIPPING
-	const EMurimSeason Seasons[] = {EMurimSeason::Spring, EMurimSeason::Summer, EMurimSeason::Autumn, EMurimSeason::Winter};
+	const EMurimSeason Seasons[] = {EMurimSeason::Spring, EMurimSeason::Summer, EMurimSeason::Autumn,
+	                                EMurimSeason::Winter};
 	const TCHAR* SeasonNames[] = {TEXT("Spring"), TEXT("Summer"), TEXT("Autumn"), TEXT("Winter")};
 	const int32 PhaseTicks[] = {10800, 21600, 34200, 39600};
 	const TCHAR* PhaseNames[] = {TEXT("Dawn"), TEXT("Day"), TEXT("Dusk"), TEXT("Night")};
@@ -430,28 +466,34 @@ bool FMurimHudBarBindingT07Test::RunTest(const FString& Parameters)
 }
 
 // T-ENG-08: Horizontal Compass Ribbon heading tracking (Yaw=-90->N) + quiet 6-district subtitle updates.
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(
-	FMurimCompassRibbonAndDistrictT08Test,
-	"MurimGame.UI.T_ENG_08_CompassRibbonAndDistricts",
-	GMurimUiTestFlags)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimCompassRibbonAndDistrictT08Test,
+                                 "MurimGame.UI.T_ENG_08_CompassRibbonAndDistricts", GMurimUiTestFlags)
 
 bool FMurimCompassRibbonAndDistrictT08Test::RunTest(const FString& Parameters)
 {
 	FMurimUiTestRig Setup;
 	TestTrue(TEXT("T-ENG-08 Test rig initialized"), Setup.Init());
-	if (!Setup.UI || !Setup.GhostCamera) { return false; }
+	if (!Setup.UI || !Setup.GhostCamera)
+	{
+		return false;
+	}
 
 	Setup.GM->StartNewSession();
 	UMurimCompassWidget* Compass = Setup.UI->GetCompassWidget();
 	TestNotNull(TEXT("T-ENG-08 CompassWidget exists"), Compass);
-	if (!Compass) { return false; }
+	if (!Compass)
+	{
+		return false;
+	}
 
 	if (Compass->WidgetTree)
 	{
 		TestNotNull(TEXT("T-ENG-08 CompassTrackCanvas exists (auto-sized 360 deg strip host)"),
 		            Compass->WidgetTree->FindWidget(TEXT("CompassTrackCanvas")));
-		TestNotNull(TEXT("T-ENG-08 CompassTrackOverlay exists"), Compass->WidgetTree->FindWidget(TEXT("CompassTrackOverlay")));
-		TestNotNull(TEXT("T-ENG-08 CompassTicksStrip exists"), Compass->WidgetTree->FindWidget(TEXT("CompassTicksStrip")));
+		TestNotNull(TEXT("T-ENG-08 CompassTrackOverlay exists"),
+		            Compass->WidgetTree->FindWidget(TEXT("CompassTrackOverlay")));
+		TestNotNull(TEXT("T-ENG-08 CompassTicksStrip exists"),
+		            Compass->WidgetTree->FindWidget(TEXT("CompassTicksStrip")));
 		const UWidget* LabelsStrip = Compass->WidgetTree->FindWidget(TEXT("CompassCardinalLabelsStrip"));
 		TestNotNull(TEXT("T-ENG-08 CompassCardinalLabelsStrip always present"), LabelsStrip);
 		TestTrue(TEXT("T-ENG-08 CompassCardinalLabelsStrip visible"),
@@ -475,8 +517,8 @@ bool FMurimCompassRibbonAndDistrictT08Test::RunTest(const FString& Parameters)
 		         Reticle->GetVisibility() != ESlateVisibility::Collapsed);
 		TestNotNull(TEXT("T-ENG-08 ReticleContrastHalo exists for day/night readability"),
 		            Reticle->WidgetTree ? Reticle->WidgetTree->FindWidget(TEXT("ReticleContrastHalo")) : nullptr);
-		TestEqual(TEXT("T-ENG-08 Idle reticle uses ReticleIdlePath"),
-		          Reticle->GetReticleTexturePath(), Setup.UI->GetStyleHelper()->GetTheme().ReticleIdlePath);
+		TestEqual(TEXT("T-ENG-08 Idle reticle uses ReticleIdlePath"), Reticle->GetReticleTexturePath(),
+		          Setup.UI->GetStyleHelper()->GetTheme().ReticleIdlePath);
 	}
 
 #if !UE_BUILD_SHIPPING
@@ -486,7 +528,8 @@ bool FMurimCompassRibbonAndDistrictT08Test::RunTest(const FString& Parameters)
 	const double ExpHeadings[] = {0.0, 90.0, 180.0, 270.0, 135.0, 45.0, 183.2, 186.0, 265.0, 295.0};
 	for (int32 Idx = 0; Idx < 10; ++Idx)
 	{
-		Compass->UpdateFromCameraAndDistrict(static_cast<float>(YawSamples[Idx]), TEXT("Twin-Ford Wharves & Timber Docks"));
+		Compass->UpdateFromCameraAndDistrict(static_cast<float>(YawSamples[Idx]),
+		                                     TEXT("Twin-Ford Wharves & Timber Docks"));
 		TestTrue(TEXT("T-ENG-08 HeadingFromNorthDeg matches Wrap360(Yaw + 90) within 0.2 deg"),
 		         FMath::IsNearlyEqual(Compass->GetHeadingFromNorthDeg(), static_cast<float>(ExpHeadings[Idx]), 0.2f));
 		TestTrue(TEXT("T-ENG-08 Compass strip translation stays within [-720, +720] px across 360 deg"),
@@ -494,28 +537,20 @@ bool FMurimCompassRibbonAndDistrictT08Test::RunTest(const FString& Parameters)
 	}
 
 	// Cross through all 6 district centroids & confirm quiet subtitle updates
-	const FVector DistrictCentroids[6] = {
-	    FVector(-16750.0, -6000.0, 350.0),
-	    FVector(-750.0, 750.0, 450.0),
-	    FVector(3500.0, -21250.0, 600.0),
-	    FVector(10750.0, 750.0, 950.0),
-	    FVector(19250.0, -6000.0, 1500.0),
-	    FVector(-1000.0, 22000.0, 2000.0)};
-	const TCHAR* ExpectedNames[6] = {
-	    TEXT("Twin-Ford Wharves & Timber Docks"),
-	    TEXT("Canal Market & Arch Bridges"),
-	    TEXT("Guild & Maritime Customs Quarter"),
-	    TEXT("Lantern & Grand Teahouse Street"),
-	    TEXT("Terraced Residential Lanes"),
-	    TEXT("Harbor Shrine & Signal Tower")};
+	const FVector DistrictCentroids[6] = {FVector(-16750.0, -6000.0, 350.0), FVector(-750.0, 750.0, 450.0),
+	                                      FVector(3500.0, -21250.0, 600.0),  FVector(10750.0, 750.0, 950.0),
+	                                      FVector(19250.0, -6000.0, 1500.0), FVector(-1000.0, 22000.0, 2000.0)};
+	const TCHAR* ExpectedNames[6] = {TEXT("Twin-Ford Wharves & Timber Docks"), TEXT("Canal Market & Arch Bridges"),
+	                                 TEXT("Guild & Maritime Customs Quarter"), TEXT("Lantern & Grand Teahouse Street"),
+	                                 TEXT("Terraced Residential Lanes"),       TEXT("Harbor Shrine & Signal Tower")};
 	for (int32 Idx = 0; Idx < 6; ++Idx)
 	{
-		Setup.GhostCamera->SetCameraPoseForPlaytest(
-		    DistrictCentroids[Idx].X, DistrictCentroids[Idx].Y, DistrictCentroids[Idx].Z, -90.0, 0.0);
+		Setup.GhostCamera->SetCameraPoseForPlaytest(DistrictCentroids[Idx].X, DistrictCentroids[Idx].Y,
+		                                            DistrictCentroids[Idx].Z, -90.0, 0.0);
 		Setup.TW->Tick(0.05f);
 		Compass->SyncFromWorld();
-		TestEqual(TEXT("T-ENG-08 District subtitle matches centroid district"),
-		          Compass->GetDistrictDisplayName(), FString(ExpectedNames[Idx]));
+		TestEqual(TEXT("T-ENG-08 District subtitle matches centroid district"), Compass->GetDistrictDisplayName(),
+		          FString(ExpectedNames[Idx]));
 	}
 #endif
 
@@ -523,16 +558,17 @@ bool FMurimCompassRibbonAndDistrictT08Test::RunTest(const FString& Parameters)
 }
 
 // T-ENG-09: F10 hides HUD, [E] door / [T] PassTime / [Esc] Menu remain functional while HUD hidden, F10 restores.
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(
-	FMurimF10PreservedAcrossModalsT09Test,
-	"MurimGame.UI.T_ENG_09_F10HudTogglePreservedAcrossModals",
-	GMurimUiTestFlags)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimF10PreservedAcrossModalsT09Test,
+                                 "MurimGame.UI.T_ENG_09_F10HudTogglePreservedAcrossModals", GMurimUiTestFlags)
 
 bool FMurimF10PreservedAcrossModalsT09Test::RunTest(const FString& Parameters)
 {
 	FMurimUiTestRig Setup;
 	TestTrue(TEXT("T-ENG-09 Test rig initialized"), Setup.Init());
-	if (!Setup.UI) { return false; }
+	if (!Setup.UI)
+	{
+		return false;
+	}
 
 	Setup.GM->StartNewSession();
 	TestTrue(TEXT("T-ENG-09 HUD visible after Start"), Setup.UI->IsHudActuallyVisible());
@@ -553,8 +589,7 @@ bool FMurimF10PreservedAcrossModalsT09Test::RunTest(const FString& Parameters)
 
 	// [Esc] PauseMenu opens & closes -> HUD stays hidden
 	Setup.GM->HandleEscapePressed();
-	TestEqual(TEXT("T-ENG-09 PauseMenu visible"),
-	          static_cast<uint8>(Setup.UI->GetPauseMenuWidget()->GetVisibility()),
+	TestEqual(TEXT("T-ENG-09 PauseMenu visible"), static_cast<uint8>(Setup.UI->GetPauseMenuWidget()->GetVisibility()),
 	          static_cast<uint8>(ESlateVisibility::Visible));
 	Setup.GM->HandleEscapePressed();
 	TestFalse(TEXT("T-ENG-09 HUD stays hidden after PauseMenu close"), Setup.UI->IsHudActuallyVisible());
@@ -576,16 +611,17 @@ bool FMurimF10PreservedAcrossModalsT09Test::RunTest(const FString& Parameters)
 }
 
 // T-ENG-10: IMC_ModalUI isolates live city camera, door, and HUD inputs behind Title/PassTime/Pause/Settings overlays.
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(
-	FMurimModalInputIsolationT10Test,
-	"MurimGame.UI.T_ENG_10_ModalInputIsolation",
-	GMurimUiTestFlags)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimModalInputIsolationT10Test, "MurimGame.UI.T_ENG_10_ModalInputIsolation",
+                                 GMurimUiTestFlags)
 
 bool FMurimModalInputIsolationT10Test::RunTest(const FString& Parameters)
 {
 	FMurimUiTestRig Setup;
 	TestTrue(TEXT("T-ENG-10 Test rig initialized"), Setup.Init());
-	if (!Setup.UI) { return false; }
+	if (!Setup.UI)
+	{
+		return false;
+	}
 
 	TestFalse(TEXT("T-ENG-10 LiveCity input disabled on TitleScreen"), Setup.PC->IsLiveCityInputEnabled());
 	Setup.GM->ToggleHudVisibility();
@@ -604,9 +640,8 @@ bool FMurimModalInputIsolationT10Test::RunTest(const FString& Parameters)
 		Setup.PC->TriggerInteractDoor();
 		Setup.PC->PlayerTick(0.05f);
 		const FMurimGhostCameraPose After = Setup.GhostCamera->GetPose();
-		TestTrue(Tag, FVector::Dist(
-		    FVector(Before.PositionCm.X, Before.PositionCm.Y, Before.PositionCm.Z),
-		    FVector(After.PositionCm.X, After.PositionCm.Y, After.PositionCm.Z)) < 1e-3);
+		TestTrue(Tag, FVector::Dist(FVector(Before.PositionCm.X, Before.PositionCm.Y, Before.PositionCm.Z),
+		                            FVector(After.PositionCm.X, After.PositionCm.Y, After.PositionCm.Z)) < 1e-3);
 		TestEqual(Tag, Before.YawDeg, After.YawDeg);
 		TestEqual(Tag, Before.ActiveSessionSpeedCmPerSec, After.ActiveSessionSpeedCmPerSec);
 	};
@@ -615,14 +650,12 @@ bool FMurimModalInputIsolationT10Test::RunTest(const FString& Parameters)
 	TestFalse(TEXT("T-ENG-10 LiveCity disabled in PassTimeModal"), Setup.PC->IsLiveCityInputEnabled());
 	VerifyInputsBlockedInCurrentModal(TEXT("T-ENG-10 Movement/Look/Wheel blocked in PassTimeModal"));
 	Setup.GM->HandlePassTimeTogglePressed(); // T cancels PassTimeModal
-	TestEqual(TEXT("T-ENG-10 [T] returns PassTimeModal -> LiveCity"),
-	          static_cast<uint8>(Setup.GM->GetSessionState()),
+	TestEqual(TEXT("T-ENG-10 [T] returns PassTimeModal -> LiveCity"), static_cast<uint8>(Setup.GM->GetSessionState()),
 	          static_cast<uint8>(EMurimGameSessionState::LiveCity));
 
 	Setup.GM->OpenPauseMenu();
 	Setup.GM->HandlePassTimeTogglePressed(); // T ignored when PauseMenu open (only closes PassTimeModal)
-	TestEqual(TEXT("T-ENG-10 [T] ignored in PauseMenu"),
-	          static_cast<uint8>(Setup.GM->GetSessionState()),
+	TestEqual(TEXT("T-ENG-10 [T] ignored in PauseMenu"), static_cast<uint8>(Setup.GM->GetSessionState()),
 	          static_cast<uint8>(EMurimGameSessionState::PauseMenu));
 	VerifyInputsBlockedInCurrentModal(TEXT("T-ENG-10 Movement blocked in PauseMenu"));
 
@@ -631,15 +664,14 @@ bool FMurimModalInputIsolationT10Test::RunTest(const FString& Parameters)
 
 	// Esc from Settings returns to PauseMenu, then Esc resumes LiveCity
 	Setup.GM->HandleEscapePressed();
-	TestEqual(TEXT("T-ENG-10 Esc returns Settings -> PauseMenu"),
-	          static_cast<uint8>(Setup.GM->GetSessionState()),
+	TestEqual(TEXT("T-ENG-10 Esc returns Settings -> PauseMenu"), static_cast<uint8>(Setup.GM->GetSessionState()),
 	          static_cast<uint8>(EMurimGameSessionState::PauseMenu));
 	Setup.GM->HandleEscapePressed();
-	TestEqual(TEXT("T-ENG-10 Esc resumes LiveCity"),
-	          static_cast<uint8>(Setup.GM->GetSessionState()),
+	TestEqual(TEXT("T-ENG-10 Esc resumes LiveCity"), static_cast<uint8>(Setup.GM->GetSessionState()),
 	          static_cast<uint8>(EMurimGameSessionState::LiveCity));
 
-	// Live focus loss clears held input, pauses world clock, blocks world input, and does NOT auto-resume on focus return
+	// Live focus loss clears held input, pauses world clock, blocks world input, and does NOT auto-resume on focus
+	// return
 	Setup.PC->InjectSyntheticKeyAxis(1, 0, 0, true, false);
 	Setup.PC->SimulateApplicationFocusChanged(false);
 	TestFalse(TEXT("T-ENG-10 Window focus cleared on focus loss"), Setup.PC->IsWindowFocused());
@@ -651,18 +683,16 @@ bool FMurimModalInputIsolationT10Test::RunTest(const FString& Parameters)
 	// Focus loss on TitleScreen never stacks PauseMenu
 	Setup.GM->ReturnToTitle();
 	Setup.PC->SimulateApplicationFocusChanged(false);
-	TestEqual(TEXT("T-ENG-10 Title focus loss stays on TitleScreen"),
-	          static_cast<uint8>(Setup.GM->GetSessionState()),
+	TestEqual(TEXT("T-ENG-10 Title focus loss stays on TitleScreen"), static_cast<uint8>(Setup.GM->GetSessionState()),
 	          static_cast<uint8>(EMurimGameSessionState::TitleScreen));
 
 	return !HasAnyErrors();
 }
 
-// T-ENG-11: Settings modal (4 tabs, 5 presets, 3 Camera prefs, Controls Ref, Esc back), Pass Time modal, Reticle, and 5 ART-014 states.
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(
-	FMurimSettingsPassTimeAndStatesT11Test,
-	"MurimGame.UI.T_ENG_11_SettingsPassTimeAndStates",
-	GMurimUiTestFlags)
+// T-ENG-11: Settings modal (4 tabs, 5 presets, 3 Camera prefs, Controls Ref, Esc back), Pass Time modal, Reticle, and 5
+// ART-014 states.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimSettingsPassTimeAndStatesT11Test,
+                                 "MurimGame.UI.T_ENG_11_SettingsPassTimeAndStates", GMurimUiTestFlags)
 
 bool FMurimSettingsPassTimeAndStatesT11Test::RunTest(const FString& Parameters)
 {
@@ -675,7 +705,10 @@ bool FMurimSettingsPassTimeAndStatesT11Test::RunTest(const FString& Parameters)
 
 	FMurimUiTestRig Setup;
 	TestTrue(TEXT("T-ENG-11 Test rig initialized"), Setup.Init());
-	if (!Setup.UI) { return false; }
+	if (!Setup.UI)
+	{
+		return false;
+	}
 
 	UMurimSettingsModalWidget* Modal = Setup.UI->GetSettingsModalWidget();
 	UMurimPassTimeModalWidget* PassTime = Setup.UI->GetPassTimeModalWidget();
@@ -683,7 +716,10 @@ bool FMurimSettingsPassTimeAndStatesT11Test::RunTest(const FString& Parameters)
 	TestNotNull(TEXT("T-ENG-11 SettingsModalWidget exists"), Modal);
 	TestNotNull(TEXT("T-ENG-11 PassTimeModalWidget exists"), PassTime);
 	TestNotNull(TEXT("T-ENG-11 ReticlePromptWidget exists"), Reticle);
-	if (!Modal || !PassTime || !Reticle) { return false; }
+	if (!Modal || !PassTime || !Reticle)
+	{
+		return false;
+	}
 	Modal->SetConfigIniOverride(TempIni);
 
 	// 1. Settings rules
@@ -696,8 +732,7 @@ bool FMurimSettingsPassTimeAndStatesT11Test::RunTest(const FString& Parameters)
 	Modal->SelectTab(EMurimSettingsTab::Graphics);
 	Modal->SetPendingGraphicsPreset(EMurimGraphicsQualityPreset::Low);
 	Modal->ClickApplyDisplay();
-	TestEqual(TEXT("T-ENG-11 Applied Low preset"),
-	          static_cast<uint8>(Settings->GetGraphicsQualityPreset()),
+	TestEqual(TEXT("T-ENG-11 Applied Low preset"), static_cast<uint8>(Settings->GetGraphicsQualityPreset()),
 	          static_cast<uint8>(EMurimGraphicsQualityPreset::Low));
 
 	Modal->SelectTab(EMurimSettingsTab::Camera);
@@ -714,8 +749,7 @@ bool FMurimSettingsPassTimeAndStatesT11Test::RunTest(const FString& Parameters)
 	TestEqual(TEXT("T-ENG-11 Controls Reference has 12 rows"), Modal->GetControlsReferenceRowCount(), 12);
 
 	Setup.GM->HandleEscapePressed();
-	TestEqual(TEXT("T-ENG-11 Esc returns Settings -> TitleScreen"),
-	          static_cast<uint8>(Setup.GM->GetSessionState()),
+	TestEqual(TEXT("T-ENG-11 Esc returns Settings -> TitleScreen"), static_cast<uint8>(Setup.GM->GetSessionState()),
 	          static_cast<uint8>(EMurimGameSessionState::TitleScreen));
 
 	// 2. Pass Time Modal + 0.50s ink fade + ART-029 8C centered broad phase ring
@@ -723,7 +757,8 @@ bool FMurimSettingsPassTimeAndStatesT11Test::RunTest(const FString& Parameters)
 	const int32 StartTick = Setup.TW->GetTickInDay();
 	Setup.GM->OpenPassTimeModal();
 	if (const USizeBox* PassDialSizer =
-	        PassTime->WidgetTree ? Cast<USizeBox>(PassTime->WidgetTree->FindWidget(TEXT("PassTimeDialSizer"))) : nullptr)
+	        PassTime->WidgetTree ? Cast<USizeBox>(PassTime->WidgetTree->FindWidget(TEXT("PassTimeDialSizer")))
+	                             : nullptr)
 	{
 		TestTrue(TEXT("T-ENG-11 ART-029 8C broad PassTimeDial >= 160 px"),
 		         PassDialSizer->GetWidthOverride() >= 160.0f && PassDialSizer->GetHeightOverride() >= 160.0f);
@@ -736,10 +771,11 @@ bool FMurimSettingsPassTimeAndStatesT11Test::RunTest(const FString& Parameters)
 		AddError(TEXT("T-ENG-11 Missing PassTimeDialSizer in PassTimeModalWidget"));
 	}
 	if (const UTextBlock* DialPhaseTxt =
-	        PassTime->WidgetTree ? Cast<UTextBlock>(PassTime->WidgetTree->FindWidget(TEXT("PassTimeDialPhaseLabel"))) : nullptr)
+	        PassTime->WidgetTree ? Cast<UTextBlock>(PassTime->WidgetTree->FindWidget(TEXT("PassTimeDialPhaseLabel")))
+	                             : nullptr)
 	{
-		TestEqual(TEXT("T-ENG-11 PassTimeDialPhaseLabel shows Day at 08:00"),
-		          DialPhaseTxt->GetText().ToString(), FString(TEXT("Day")));
+		TestEqual(TEXT("T-ENG-11 PassTimeDialPhaseLabel shows Day at 08:00"), DialPhaseTxt->GetText().ToString(),
+		          FString(TEXT("Day")));
 	}
 	PassTime->SelectCustomHours(26); // Clamps cleanly to 24
 	TestEqual(TEXT("T-ENG-11 Custom hours clamp <= 24"), PassTime->GetSelectedCustomHours(), 24);
@@ -763,7 +799,8 @@ bool FMurimSettingsPassTimeAndStatesT11Test::RunTest(const FString& Parameters)
 	TargetInfo.PromptVerb = TEXT("Open Door");
 	Reticle->SetDoorTargetInfo(TargetInfo);
 	TestEqual(TEXT("T-ENG-11 Targeted reticle prompt text"), Reticle->GetPromptText(), FString(TEXT("[E] Open Door")));
-	TestEqual(TEXT("T-ENG-11 Targeted reticle path"), Reticle->GetReticleTexturePath(), Setup.UI->GetStyleHelper()->GetTheme().ReticleTargetPath);
+	TestEqual(TEXT("T-ENG-11 Targeted reticle path"), Reticle->GetReticleTexturePath(),
+	          Setup.UI->GetStyleHelper()->GetTheme().ReticleTargetPath);
 
 	// Restore defaults
 	Settings->ApplyDisplayAndGraphicsSettings(FMurimDisplayGraphicsSettings{}, TempIni);
@@ -773,10 +810,8 @@ bool FMurimSettingsPassTimeAndStatesT11Test::RunTest(const FString& Parameters)
 }
 
 // T-ENG-18: Multi-aspect Slate arranged layout (1280x720..3440x1440) + 5-tier scalability + contrast check.
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(
-	FMurimGraphicsAndUiAspectsT18Test,
-	"MurimGame.UI.T_ENG_18_MultiAspectLayoutAndScalability",
-	GMurimUiTestFlags)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimGraphicsAndUiAspectsT18Test,
+                                 "MurimGame.UI.T_ENG_18_MultiAspectLayoutAndScalability", GMurimUiTestFlags)
 
 bool FMurimGraphicsAndUiAspectsT18Test::RunTest(const FString& Parameters)
 {
@@ -785,7 +820,10 @@ bool FMurimGraphicsAndUiAspectsT18Test::RunTest(const FString& Parameters)
 
 	FMurimUiTestRig Setup;
 	TestTrue(TEXT("T-ENG-18 Test rig initialized"), Setup.Init());
-	if (!Setup.UI || !Setup.GM || !Setup.PC || !Setup.GhostCamera) { return false; }
+	if (!Setup.UI || !Setup.GM || !Setup.PC || !Setup.GhostCamera)
+	{
+		return false;
+	}
 
 	VerifyScalabilityAndCvarsT18(*this, TempIni);
 	VerifyDropdownAndContrastT18(*this, Setup.UI->GetSettingsModalWidget(), Setup.UI->GetStyleHelper());
@@ -797,11 +835,10 @@ bool FMurimGraphicsAndUiAspectsT18Test::RunTest(const FString& Parameters)
 }
 
 #if !UE_BUILD_SHIPPING
-// Renders Tier 2 UI fallback layout sheet across 1280x720, 2560x1440, and 3440x1440 to Saved/Previews/UI/v020-ui-layout-fallback.png.
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(
-	FMurimRenderUiPreviewSheetTest,
-	"MurimTools.RenderUiPreviewSheet",
-	GMurimUiTestFlags | EAutomationTestFlags::NonNullRHI)
+// Renders Tier 2 UI fallback layout sheet across 1280x720, 2560x1440, and 3440x1440 to
+// Saved/Previews/UI/v020-ui-layout-fallback.png.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimRenderUiPreviewSheetTest, "MurimTools.RenderUiPreviewSheet",
+                                 GMurimUiTestFlags | EAutomationTestFlags::NonNullRHI)
 
 bool FMurimRenderUiPreviewSheetTest::RunTest(const FString& Parameters)
 {
@@ -811,7 +848,10 @@ bool FMurimRenderUiPreviewSheetTest::RunTest(const FString& Parameters)
 		return true;
 	}
 	FMurimUiTestRig Setup;
-	if (!Setup.Init() || !Setup.UI || !Setup.GM) { return false; }
+	if (!Setup.Init() || !Setup.UI || !Setup.GM)
+	{
+		return false;
+	}
 
 	UMurimTitleScreenWidget* Title = Setup.UI->GetTitleScreenWidget();
 	UMurimHudBarWidget* HudBar = Setup.UI->GetHudBarWidget();
@@ -819,7 +859,10 @@ bool FMurimRenderUiPreviewSheetTest::RunTest(const FString& Parameters)
 	UMurimReticlePromptWidget* Reticle = Setup.UI->GetReticlePromptWidget();
 	UMurimPassTimeModalWidget* PassTime = Setup.UI->GetPassTimeModalWidget();
 	UMurimSettingsModalWidget* Settings = Setup.UI->GetSettingsModalWidget();
-	if (!Title || !HudBar || !Compass || !Reticle || !PassTime || !Settings) { return false; }
+	if (!Title || !HudBar || !Compass || !Reticle || !PassTime || !Settings)
+	{
+		return false;
+	}
 
 	const int32 SheetW = 2400;
 	const int32 SheetH = 1520;
@@ -830,10 +873,14 @@ bool FMurimRenderUiPreviewSheetTest::RunTest(const FString& Parameters)
 	// Tile 1 (Top-Left, 1280x720): Title Screen + Start/Settings/Quit
 	Setup.GM->ReturnToTitle();
 	TArray<FColor> Tile1;
-	if (!CaptureWidgetToBitmap(Title, 1280, 720, Tile1)) { return false; }
+	if (!CaptureWidgetToBitmap(Title, 1280, 720, Tile1))
+	{
+		return false;
+	}
 	BlitTile(FPixelCanvas{Tile1, 1280, 720}, DstCanvas, FIntPoint(24, 24), FIntPoint(1164, 654));
 
-	// Tile 2 (Top-Right, 2560x1440): Lean Exploration HUD + Horizontal Compass Ribbon + District + Targeted [E] Door Reticle
+	// Tile 2 (Top-Right, 2560x1440): Lean Exploration HUD + Horizontal Compass Ribbon + District + Targeted [E] Door
+	// Reticle
 	Setup.GM->StartNewSession();
 	Compass->UpdateFromCameraAndDistrict(-90.0f, TEXT("Twin-Ford Wharves & Timber Docks"));
 	FMurimDoorTargetInfo DoorInfo;
@@ -843,9 +890,18 @@ bool FMurimRenderUiPreviewSheetTest::RunTest(const FString& Parameters)
 	Reticle->SetDoorTargetInfo(DoorInfo);
 
 	TArray<FColor> HudBmp, CompBmp, RetBmp;
-	if (!CaptureWidgetToBitmap(HudBar, 2560, 1440, HudBmp, FLinearColor(0.08f, 0.10f, 0.13f, 1.0f))) { return false; }
-	if (!CaptureWidgetToBitmap(Compass, 2560, 1440, CompBmp, FLinearColor(0, 0, 0, 0))) { return false; }
-	if (!CaptureWidgetToBitmap(Reticle, 2560, 1440, RetBmp, FLinearColor(0, 0, 0, 0))) { return false; }
+	if (!CaptureWidgetToBitmap(HudBar, 2560, 1440, HudBmp, FLinearColor(0.08f, 0.10f, 0.13f, 1.0f)))
+	{
+		return false;
+	}
+	if (!CaptureWidgetToBitmap(Compass, 2560, 1440, CompBmp, FLinearColor(0, 0, 0, 0)))
+	{
+		return false;
+	}
+	if (!CaptureWidgetToBitmap(Reticle, 2560, 1440, RetBmp, FLinearColor(0, 0, 0, 0)))
+	{
+		return false;
+	}
 	AlphaCompositeOver(CompBmp, HudBmp);
 	AlphaCompositeOver(RetBmp, HudBmp);
 	BlitTile(FPixelCanvas{HudBmp, 2560, 1440}, DstCanvas, FIntPoint(1212, 24), FIntPoint(1164, 654));
@@ -854,14 +910,20 @@ bool FMurimRenderUiPreviewSheetTest::RunTest(const FString& Parameters)
 	Setup.GM->OpenPassTimeModal();
 	PassTime->SelectPreset(EMurimPassTimePreset::NextDusk);
 	TArray<FColor> Tile3;
-	if (!CaptureWidgetToBitmap(PassTime, 1280, 720, Tile3)) { return false; }
+	if (!CaptureWidgetToBitmap(PassTime, 1280, 720, Tile3))
+	{
+		return false;
+	}
 	BlitTile(FPixelCanvas{Tile3, 1280, 720}, DstCanvas, FIntPoint(24, 702), FIntPoint(1164, 654));
 
 	// Tile 4 (Bottom-Right, 3440x1440): 21:9 Ultrawide Settings -> Camera (3 controls + 5-tier Graphics)
 	Setup.GM->OpenSettingsModal(EMurimModalCaller::TitleScreen);
 	Settings->SelectTab(EMurimSettingsTab::Camera);
 	TArray<FColor> Tile4;
-	if (!CaptureWidgetToBitmap(Settings, 3440, 1440, Tile4)) { return false; }
+	if (!CaptureWidgetToBitmap(Settings, 3440, 1440, Tile4))
+	{
+		return false;
+	}
 	BlitTile(FPixelCanvas{Tile4, 3440, 1440}, DstCanvas, FIntPoint(1212, 702), FIntPoint(1164, 488));
 
 	const FString OutPath = FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("Previews/UI/v020-ui-layout-fallback.png"));

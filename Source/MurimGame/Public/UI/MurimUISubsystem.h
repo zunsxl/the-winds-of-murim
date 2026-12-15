@@ -38,23 +38,60 @@ public:
 	virtual void OnWorldBeginPlay(UWorld& InWorld) override;
 	virtual void Tick(float DeltaTime) override;
 	virtual TStatId GetStatId() const override;
+	virtual bool IsTickableWhenPaused() const override
+	{
+		return true;
+	}
 
 	/** Idempotent setup helper safe for headless automation tests and live worlds. */
 	void EnsureUiInitialized();
 
-	UMurimUIStyleHelper* GetStyleHelper() const { return StyleHelper; }
-	UMurimTitleScreenWidget* GetTitleScreenWidget() const { return TitleScreenWidget; }
-	UMurimHudBarWidget* GetHudBarWidget() const { return HudBarWidget; }
-	UMurimCompassWidget* GetCompassWidget() const { return CompassWidget; }
-	UMurimReticlePromptWidget* GetReticlePromptWidget() const { return ReticlePromptWidget; }
-	UMurimPauseMenuWidget* GetPauseMenuWidget() const { return PauseMenuWidget; }
-	UMurimPassTimeModalWidget* GetPassTimeModalWidget() const { return PassTimeModalWidget; }
-	UMurimSettingsModalWidget* GetSettingsModalWidget() const { return SettingsModalWidget; }
-	UMurimCursorWidget* GetCursorWidget() const { return CursorWidget; }
+	UMurimUIStyleHelper* GetStyleHelper() const
+	{
+		return StyleHelper;
+	}
+	UMurimTitleScreenWidget* GetTitleScreenWidget() const
+	{
+		return TitleScreenWidget;
+	}
+	UMurimHudBarWidget* GetHudBarWidget() const
+	{
+		return HudBarWidget;
+	}
+	UMurimCompassWidget* GetCompassWidget() const
+	{
+		return CompassWidget;
+	}
+	UMurimReticlePromptWidget* GetReticlePromptWidget() const
+	{
+		return ReticlePromptWidget;
+	}
+	UMurimPauseMenuWidget* GetPauseMenuWidget() const
+	{
+		return PauseMenuWidget;
+	}
+	UMurimPassTimeModalWidget* GetPassTimeModalWidget() const
+	{
+		return PassTimeModalWidget;
+	}
+	UMurimSettingsModalWidget* GetSettingsModalWidget() const
+	{
+		return SettingsModalWidget;
+	}
+	UMurimCursorWidget* GetCursorWidget() const
+	{
+		return CursorWidget;
+	}
 
 	bool IsHudActuallyVisible() const;
-	bool IsPassTimeFadeActive() const { return FadePhase != EInkFadePhase::Idle; }
-	float GetCurrentInkFadeAlpha() const { return InkFadeAlpha; }
+	bool IsPassTimeFadeActive() const
+	{
+		return FadePhase != EInkFadePhase::Idle;
+	}
+	float GetCurrentInkFadeAlpha() const
+	{
+		return InkFadeAlpha;
+	}
 
 #if !UE_BUILD_SHIPPING
 	bool HandlePlaytestUiStep(const FMurimPlaytestStep& Step);
@@ -66,9 +103,18 @@ public:
 	bool HandlePlaytestUiClick(const FString& Target);
 	bool HandlePlaytestAssertUi(const FMurimPlaytestStep& Step) const;
 	EMurimControlState GetPreviewedControlState(EMurimControlType ControlType) const;
-	EMurimCursorVisualState GetPreviewedCursorState() const { return PreviewCursorState; }
-	bool IsCursorPreviewVisible() const { return bCursorPreviewVisible; }
-	UMurimCursorWidget* GetCursorPreviewWidget() const { return CursorPreviewWidget; }
+	EMurimCursorVisualState GetPreviewedCursorState() const
+	{
+		return PreviewCursorState;
+	}
+	bool IsCursorPreviewVisible() const
+	{
+		return bCursorPreviewVisible;
+	}
+	UMurimCursorWidget* GetCursorPreviewWidget() const
+	{
+		return CursorPreviewWidget;
+	}
 #endif
 
 private:
@@ -139,13 +185,9 @@ private:
 	EMurimPassTimePreset PendingFadePreset = EMurimPassTimePreset::NextDawn;
 	int32 PendingFadeCustomHours = 1;
 
-	EMurimControlState PreviewedControlStates[6] = {
-	    EMurimControlState::Idle,
-	    EMurimControlState::Idle,
-	    EMurimControlState::Idle,
-	    EMurimControlState::Idle,
-	    EMurimControlState::Idle,
-	    EMurimControlState::Idle};
+	EMurimControlState PreviewedControlStates[6] = {EMurimControlState::Idle, EMurimControlState::Idle,
+	                                                EMurimControlState::Idle, EMurimControlState::Idle,
+	                                                EMurimControlState::Idle, EMurimControlState::Idle};
 	EMurimCursorVisualState PreviewCursorState = EMurimCursorVisualState::Default;
 	bool bCursorPreviewVisible = false;
 };

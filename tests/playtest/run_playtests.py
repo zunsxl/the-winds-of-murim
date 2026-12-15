@@ -578,9 +578,17 @@ def verify_capture_meta_sidecar(
         if not (_is_finite_number(mw) and _is_finite_number(mh)) or int(mw) != exp_w or int(mh) != exp_h:
             return False, f"{meta_path.name}: {w_key}/{h_key}={mw}x{mh} != {exp_w}x{exp_h}"
 
-    for req_key in ("screenPercentageActual", "graphicsQualityPreset", "activeUpscalerRenderer", "cameraPose", "clock", "weather"):
+    for req_key in ("screenPercentageActual", "graphicsQualityPreset", "activeUpscalerRenderer", "cameraPose", "clock", "weather", "lensBlocked"):
         if req_key not in meta:
             return False, f"{meta_path.name}: missing {req_key}"
+
+    if not isinstance(meta.get("lensBlocked"), bool):
+        return False, f"{meta_path.name}: lensBlocked must be boolean, got {meta.get('lensBlocked')!r}"
+    if meta.get("lensBlocked") is True:
+        return False, f"{meta_path.name}: lensBlocked=true"
+    near_hit = meta.get("nearPlaneHitDistanceCm")
+    if near_hit is not None and (not _is_finite_number(near_hit) or float(near_hit) < 35.0):
+        return False, f"{meta_path.name}: nearPlaneHitDistanceCm={near_hit!r} < 35.0"
 
     preset = meta.get("graphicsQualityPreset")
     if art_name in LOW_TIER_CAPTURE_PNGS:
@@ -1596,6 +1604,8 @@ def _compose_pt13_sheets(captures_dir: Path) -> None:
                 "graphicsQualityPreset": base_meta.get("graphicsQualityPreset", "Epic"),
                 "activeUpscalerRenderer": base_meta.get("activeUpscalerRenderer", "TSR"),
                 "cameraPose": base_meta.get("cameraPose", {}),
+                "lensBlocked": base_meta.get("lensBlocked", False) if isinstance(base_meta.get("lensBlocked"), bool) else False,
+                "nearPlaneHitDistanceCm": base_meta.get("nearPlaneHitDistanceCm", 5000.0),
                 "clock": base_meta.get("clock", {}),
                 "weather": base_meta.get("weather", {}),
                 "composed": True,
@@ -1646,7 +1656,8 @@ def _build_pt30_parity_index(
             "parityBoard": meta.get("parityBoard"),
             "observedWidth": meta.get("observedBackbufferWidth", 2560),
             "observedHeight": meta.get("observedBackbufferHeight", 1440),
-            "lensBlocked": bool(meta.get("lensBlocked", False)),
+            "lensBlocked": meta.get("lensBlocked") if isinstance(meta.get("lensBlocked"), bool) else None,
+            "nearPlaneHitDistanceCm": meta.get("nearPlaneHitDistanceCm"),
         })
         html_rows.append(
             f"<tr><td><strong>{board_id}</strong></td>"
