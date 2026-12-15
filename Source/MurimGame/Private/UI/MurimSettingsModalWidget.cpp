@@ -611,7 +611,7 @@ void UMurimSettingsModalWidget::ApplyThemeStyles()
 	{
 		FSlateBrush DimBrush;
 		DimBrush.DrawAs = ESlateBrushDrawType::Box;
-		DimBrush.TintColor = FSlateColor(FLinearColor(Theme.PressedInk.R, Theme.PressedInk.G, Theme.PressedInk.B, 0.65f));
+		DimBrush.TintColor = FSlateColor(FLinearColor(Theme.PressedInk.R, Theme.PressedInk.G, Theme.PressedInk.B, 0.50f));
 		DimBackdrop->SetBrush(DimBrush);
 	}
 	if (ModalFrameBorder)

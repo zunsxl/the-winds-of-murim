@@ -134,6 +134,7 @@ bool FMurimMotionT18Test::RunTest(const FString& Parameters)
 	}
 	FMurimShelterGrid DenseGrid;
 	TestFalse(TEXT("T-CORE-18 >32 candidates in a cell rejected"), DenseGrid.Build(DenseBoxes, BuildErr));
+	TestEqual(TEXT("T-CORE-18 16 motion categories configured"), FMurimMotionModel::MotionCategoryCount, 16);
 
 	return true;
 }

@@ -19,8 +19,14 @@ class MURIMGAME_API UMurimDoorRegistrySubsystem : public UWorldSubsystem
 	GENERATED_BODY()
 
 public:
+	virtual void Initialize(FSubsystemCollectionBase& Collection) override;
+
 	void RegisterDoor(AMurimDoorActor* Door);
 	void UnregisterDoor(AMurimDoorActor* Door);
+
+	bool IsOpenStorefrontId(const FString& BuildingOrDoorId) const;
+	bool IsOpenStorefrontAperture(const AMurimDoorActor* Door) const;
+	void SetOpenStorefrontBuildingIdsForTest(const TSet<FString>& InBuildingIds);
 
 	void StepAllDoors(float DeltaSeconds, bool bPaused, AMurimGhostCamera* ActiveCamera = nullptr,
 	                  double DoorNudgeMarginCm = 18.0);
@@ -31,6 +37,11 @@ public:
 	int32 GetDoorCount() const { return RegisteredDoors.Num(); }
 
 private:
+	void EnsureOpenStorefrontsLoaded() const;
+
 	UPROPERTY(Transient)
 	TArray<TWeakObjectPtr<AMurimDoorActor>> RegisteredDoors;
+
+	mutable TSet<FString> OpenStorefrontBuildingIds;
+	mutable bool bOpenStorefrontsLoaded = false;
 };

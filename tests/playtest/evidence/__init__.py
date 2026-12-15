@@ -1,4 +1,4 @@
-"""v0.2.1 Packaged Playtest Evidence Subsystem (recorder, comparator, validators)."""
+"""v0.2.2 Packaged Playtest Evidence Subsystem (recorder, comparator, validators)."""
 
 from .comparator import (
     EXPECTED_COMPARATOR_CLIP_KEYS,
@@ -18,12 +18,14 @@ from .validators import (
     DEFAULT_MOTION_SPEED_TARGETS_CM_S,
     PT15_REQUIRED_WINDOWS,
     PT15_TIER_LIMITS,
+    PT30_PARITY_BOARDS,
     audit_camera_frame_pixels,
     join_dual_tier_evidence,
     run_framing_audit,
     validate_contrast_and_glare,
     validate_coverage_ledger,
     validate_pt15_tier_report,
+    validate_pt30_parity_manifest,
     validate_record_metadata,
     validate_subtle_source_motion,
     validate_wall_light_leak,
@@ -37,6 +39,7 @@ __all__ = [
     "HOME_VALLEY_V016_COMMIT",
     "PT15_REQUIRED_WINDOWS",
     "PT15_TIER_LIMITS",
+    "PT30_PARITY_BOARDS",
     "audit_camera_frame_pixels",
     "build_legacy_v016_script",
     "encode_png_sequence_to_ffv1_mkv",
@@ -48,6 +51,7 @@ __all__ = [
     "validate_coverage_ledger",
     "validate_frame_index_sequence",
     "validate_pt15_tier_report",
+    "validate_pt30_parity_manifest",
     "validate_record_metadata",
     "validate_subtle_source_motion",
     "validate_wall_light_leak",

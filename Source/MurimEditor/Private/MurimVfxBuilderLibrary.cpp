@@ -79,6 +79,7 @@ namespace
 		float LandscapeHeightOffset = 4.0f;
 		bool bExpandSize = false;
 		bool bUseRibbonRenderer = false;
+		bool bUseGpuSim = true;
 		float RibbonWidth = 22.0f;
 		int32 MaxParticles = 1000;
 	};
@@ -238,6 +239,27 @@ namespace
 				Cast<UNiagaraDataInterfaceArrayInt32>(System->GetExposedParameters().GetDataInterface(ShelterIndicesVar)))
 		{
 			IndicesDI->IntData.Reset();
+		}
+
+		// GPU multi-source site positions & extents for district-batched SJ_* emitters (<= 48 batches, 180+ sites).
+		const FNiagaraVariable SourceLocationsVar(
+			FNiagaraTypeDefinition(UNiagaraDataInterfaceArrayPosition::StaticClass()),
+			MurimNiagaraParams::SourceLocations);
+		System->GetExposedParameters().AddParameter(SourceLocationsVar, true, true);
+		if (UNiagaraDataInterfaceArrayPosition* LocDI =
+				Cast<UNiagaraDataInterfaceArrayPosition>(System->GetExposedParameters().GetDataInterface(SourceLocationsVar)))
+		{
+			LocDI->PositionData.Reset();
+		}
+
+		const FNiagaraVariable SourceExtentsVar(
+			FNiagaraTypeDefinition(UNiagaraDataInterfaceArrayFloat3::StaticClass()),
+			MurimNiagaraParams::SourceExtents);
+		System->GetExposedParameters().AddParameter(SourceExtentsVar, true, true);
+		if (UNiagaraDataInterfaceArrayFloat3* ExtDI =
+				Cast<UNiagaraDataInterfaceArrayFloat3>(System->GetExposedParameters().GetDataInterface(SourceExtentsVar)))
+		{
+			ExtDI->InternalFloatData.Reset();
 		}
 	}
 
@@ -615,14 +637,17 @@ namespace
 			{
 				return;
 			}
-			Data->SimTarget = Recipe.bSnapToLandscape ? ENiagaraSimTarget::GPUComputeSim : ENiagaraSimTarget::CPUSim;
+			Data->SimTarget = (Recipe.bUseGpuSim && !Recipe.bUseRibbonRenderer)
+			                      ? ENiagaraSimTarget::GPUComputeSim
+			                      : ENiagaraSimTarget::CPUSim;
 			Data->bLocalSpace = false;
 			Data->bDeterminism = true;
 			Data->RandomSeed = 20260101;
 			Data->CalculateBoundsMode = ENiagaraEmitterCalculateBoundMode::Fixed;
-			const double HalfX = FMath::Max(6000.0, static_cast<double>(Recipe.BoxSize.X) * 0.65 + 2000.0);
-			const double HalfY = FMath::Max(6000.0, static_cast<double>(Recipe.BoxSize.Y) * 0.65 + 2000.0);
-			const double HalfZ = FMath::Max(4000.0, static_cast<double>(Recipe.BoxSize.Z) * 0.65 + 2000.0);
+			const bool bIsSJBatch = Recipe.EmitterName.ToString().StartsWith(TEXT("SJ_"));
+			const double HalfX = bIsSJBatch ? 26000.0 : FMath::Max(6000.0, static_cast<double>(Recipe.BoxSize.X) * 0.65 + 2000.0);
+			const double HalfY = bIsSJBatch ? 26000.0 : FMath::Max(6000.0, static_cast<double>(Recipe.BoxSize.Y) * 0.65 + 2000.0);
+			const double HalfZ = bIsSJBatch ? 6000.0 : FMath::Max(4000.0, static_cast<double>(Recipe.BoxSize.Z) * 0.65 + 2000.0);
 			Data->FixedBounds = FBox(FVector(-HalfX, -HalfY, -HalfZ), FVector(HalfX, HalfY, HalfZ));
 			// GPUComputeSim uses ManualEstimate so GetNumParticles() fence latency or dt spikes never trip
 			// FixedCount's MaxInstanceCount clamp ("has exceeded the maximum particle count"), while still
@@ -1302,35 +1327,114 @@ namespace
 		return CreateScratchPadHlslModule(System, ModName, ShelterHlsl, Inputs, Outputs);
 	}
 
-	UNiagaraScript* CreateSourceContainmentModule(UNiagaraSystem* System, bool bIsSpawnStage)
+	UNiagaraScript* CreateSourceContainmentSpawnModule(UNiagaraSystem* System, const FVector3f& BoxHalf)
 	{
-		const FString AliveGate = bIsSpawnStage ? TEXT("true") : TEXT("InAlive");
-		const FString ContainHlsl = FString::Printf(
+		const float SafeHalfX = FMath::Max(BoxHalf.X, 1.0f);
+		const float SafeHalfY = FMath::Max(BoxHalf.Y, 1.0f);
+		const float SafeHalfZ = FMath::Max(BoxHalf.Z, 1.0f);
+		const FString SpawnHlsl = FString::Printf(
 			TEXT(
-				"bool bHasBounds = (SourceExtent.x > 1.0) && (SourceExtent.y > 1.0) && (SourceExtent.z > 1.0);\n"
-				"float3 Delta = abs(ParticlePos - SourceCenter);\n"
-				"bool bOutside = (Delta.x > SourceExtent.x) || (Delta.y > SourceExtent.y) || (Delta.z > SourceExtent.z);\n"
-				"OutAlive = (%s) && !(bHasBounds && bOutside);\n"
+				"int NumLocs;\n"
+				"SourceLocations.Length(NumLocs);\n"
+				"int NumExts;\n"
+				"SourceExtents.Length(NumExts);\n"
+				"int NumSources = min(NumLocs, NumExts);\n"
+				"bool bMulti = (NumSources > 0);\n"
+				"float3 Rel = ParticlePos - OwnerPos;\n"
+				"float3 SafeHalf = float3(%.4f, %.4f, %.4f);\n"
+				"float3 NormOff = clamp(Rel / SafeHalf, float3(-1.0, -1.0, -1.0), float3(1.0, 1.0, 1.0));\n"
+				"float Hash01 = frac(abs(sin(dot(Rel, float3(12.9898, 78.233, 37.719))) * 43758.5453));\n"
+				"int SafeSources = max(NumSources, 1);\n"
+				"int RawIdx = (int)floor(Hash01 * (float)SafeSources);\n"
+				"int SafeIdx = bMulti ? min(max(RawIdx, 0), NumSources - 1) : 0;\n"
+				"float3 PickedLoc;\n"
+				"float3 PickedExt;\n"
+				"SourceLocations.Get(SafeIdx, PickedLoc);\n"
+				"SourceExtents.Get(SafeIdx, PickedExt);\n"
+				"bool bMultiValid = (PickedExt.x > 1.0) && (PickedExt.y > 1.0) && (PickedExt.z > 1.0);\n"
+				"float3 MultiPos = PickedLoc + NormOff * PickedExt;\n"
+				"OutPosition = bMulti ? MultiPos : ParticlePos;\n"
+				"bool bHasSingle = (SourceExtent.x > 1.0) && (SourceExtent.y > 1.0) && (SourceExtent.z > 1.0);\n"
+				"float3 SingleDelta = abs(ParticlePos - SourceCenter);\n"
+				"bool bOutsideSingle = (SingleDelta.x > SourceExtent.x) || (SingleDelta.y > SourceExtent.y) || (SingleDelta.z > SourceExtent.z);\n"
+				"bool bSingleOk = !(bHasSingle && bOutsideSingle);\n"
+				"OutAlive = bMulti ? bMultiValid : bSingleOk;\n"
 				"OutVelocity = (SimulationSpeed <= 0.0001) ? float3(0.0, 0.0, 0.0) : ParticleVel;\n"),
-			*AliveGate);
+			SafeHalfX, SafeHalfY, SafeHalfZ);
 
-		TArray<FCustomHlslPinSpec> Inputs = {
+		const TArray<FCustomHlslPinSpec> Inputs = {
+			{TEXT("Particles.Position"), TEXT("ParticlePos"), FNiagaraTypeDefinition::GetPositionDef()},
+			{TEXT("Particles.Velocity"), TEXT("ParticleVel"), FNiagaraTypeDefinition::GetVec3Def()},
+			{TEXT("Engine.Owner.Position"), TEXT("OwnerPos"), FNiagaraTypeDefinition::GetPositionDef()},
+			{MurimNiagaraParams::SourceCenter, TEXT("SourceCenter"), FNiagaraTypeDefinition::GetVec3Def()},
+			{MurimNiagaraParams::SourceExtent, TEXT("SourceExtent"), FNiagaraTypeDefinition::GetVec3Def()},
+			{MurimNiagaraParams::SourceLocations, TEXT("SourceLocations"), FNiagaraTypeDefinition(UNiagaraDataInterfaceArrayPosition::StaticClass())},
+			{MurimNiagaraParams::SourceExtents, TEXT("SourceExtents"), FNiagaraTypeDefinition(UNiagaraDataInterfaceArrayFloat3::StaticClass())},
+			{MurimNiagaraParams::SimulationSpeed, TEXT("SimulationSpeed"), FNiagaraTypeDefinition::GetFloatDef()},
+		};
+		const TArray<FCustomHlslPinSpec> Outputs = {
+			{TEXT("DataInstance.Alive"), TEXT("OutAlive"), FNiagaraTypeDefinition::GetBoolDef()},
+			{TEXT("Particles.Velocity"), TEXT("OutVelocity"), FNiagaraTypeDefinition::GetVec3Def()},
+			{TEXT("Particles.Position"), TEXT("OutPosition"), FNiagaraTypeDefinition::GetPositionDef()},
+		};
+		return CreateScratchPadHlslModule(System, FName(TEXT("MurimSourceContainmentSpawn")), SpawnHlsl, Inputs, Outputs);
+	}
+
+	UNiagaraScript* CreateSourceContainmentUpdateModule(UNiagaraSystem* System)
+	{
+		const FString UpdateHlsl = TEXT(
+			"int NumLocs;\n"
+			"SourceLocations.Length(NumLocs);\n"
+			"int NumExts;\n"
+			"SourceExtents.Length(NumExts);\n"
+			"int NumSources = min(NumLocs, NumExts);\n"
+			"bool bMulti = (NumSources > 0);\n"
+			"int MaxCheck = min(NumSources, 64);\n"
+			"int LastIdx = max(NumSources - 1, 0);\n"
+			"bool bInAnyMulti = false;\n"
+			"[unroll]\n"
+			"for (int K = 0; K < 64; ++K)\n"
+			"{\n"
+			"    bool bSlotValid = bMulti && (K < MaxCheck);\n"
+			"    int SafeK = bSlotValid ? min(K, LastIdx) : 0;\n"
+			"    float3 CandLoc;\n"
+			"    float3 CandExt;\n"
+			"    SourceLocations.Get(SafeK, CandLoc);\n"
+			"    SourceExtents.Get(SafeK, CandExt);\n"
+			"    bool bHasSiteExt = (CandExt.x > 1.0) && (CandExt.y > 1.0) && (CandExt.z > 1.0);\n"
+			"    float3 D = abs(ParticlePos - CandLoc);\n"
+			"    bool bInsideCand = bSlotValid && bHasSiteExt && (D.x <= CandExt.x) && (D.y <= CandExt.y) && (D.z <= CandExt.z);\n"
+			"    bInAnyMulti = bInAnyMulti || bInsideCand;\n"
+			"}\n"
+			"bool bHasBounds = (SourceExtent.x > 1.0) && (SourceExtent.y > 1.0) && (SourceExtent.z > 1.0);\n"
+			"float3 Delta = abs(ParticlePos - SourceCenter);\n"
+			"bool bOutside = (Delta.x > SourceExtent.x) || (Delta.y > SourceExtent.y) || (Delta.z > SourceExtent.z);\n"
+			"bool bSingleOk = !(bHasBounds && bOutside);\n"
+			"OutAlive = InAlive && (bMulti ? bInAnyMulti : bSingleOk);\n"
+			"OutVelocity = (SimulationSpeed <= 0.0001) ? float3(0.0, 0.0, 0.0) : ParticleVel;\n");
+
+		const TArray<FCustomHlslPinSpec> Inputs = {
 			{TEXT("Particles.Position"), TEXT("ParticlePos"), FNiagaraTypeDefinition::GetPositionDef()},
 			{TEXT("Particles.Velocity"), TEXT("ParticleVel"), FNiagaraTypeDefinition::GetVec3Def()},
 			{MurimNiagaraParams::SourceCenter, TEXT("SourceCenter"), FNiagaraTypeDefinition::GetVec3Def()},
 			{MurimNiagaraParams::SourceExtent, TEXT("SourceExtent"), FNiagaraTypeDefinition::GetVec3Def()},
+			{MurimNiagaraParams::SourceLocations, TEXT("SourceLocations"), FNiagaraTypeDefinition(UNiagaraDataInterfaceArrayPosition::StaticClass())},
+			{MurimNiagaraParams::SourceExtents, TEXT("SourceExtents"), FNiagaraTypeDefinition(UNiagaraDataInterfaceArrayFloat3::StaticClass())},
 			{MurimNiagaraParams::SimulationSpeed, TEXT("SimulationSpeed"), FNiagaraTypeDefinition::GetFloatDef()},
+			{TEXT("DataInstance.Alive"), TEXT("InAlive"), FNiagaraTypeDefinition::GetBoolDef()},
 		};
-		if (!bIsSpawnStage)
-		{
-			Inputs.Add({TEXT("DataInstance.Alive"), TEXT("InAlive"), FNiagaraTypeDefinition::GetBoolDef()});
-		}
 		const TArray<FCustomHlslPinSpec> Outputs = {
 			{TEXT("DataInstance.Alive"), TEXT("OutAlive"), FNiagaraTypeDefinition::GetBoolDef()},
 			{TEXT("Particles.Velocity"), TEXT("OutVelocity"), FNiagaraTypeDefinition::GetVec3Def()},
 		};
-		const FName ModName = bIsSpawnStage ? FName(TEXT("MurimSourceContainmentSpawn")) : FName(TEXT("MurimSourceContainmentUpdate"));
-		return CreateScratchPadHlslModule(System, ModName, ContainHlsl, Inputs, Outputs);
+		return CreateScratchPadHlslModule(System, FName(TEXT("MurimSourceContainmentUpdate")), UpdateHlsl, Inputs, Outputs);
+	}
+
+	UNiagaraScript* CreateSourceContainmentModule(UNiagaraSystem* System, bool bIsSpawnStage, const FVector3f& BoxHalf)
+	{
+		return bIsSpawnStage
+		    ? CreateSourceContainmentSpawnModule(System, BoxHalf)
+		    : CreateSourceContainmentUpdateModule(System);
 	}
 
 	void AttachModuleToSpawnAndUpdate(
@@ -1559,6 +1663,7 @@ namespace
 		R.CurlStrength = 12.0f;
 		R.CurlFrequency = 0.08f;
 		R.BaseColor = FLinearColor(0.84f, 0.90f, 0.95f, 0.0f);
+		R.bUseGpuSim = false;
 		return R;
 	}
 
@@ -1577,6 +1682,7 @@ namespace
 		R.RibbonWidth = 18.0f;
 		R.BaseColor = FLinearColor(0.84f, 0.90f, 0.95f, 0.14f);
 		R.bUseRibbonRenderer = true;
+		R.bUseGpuSim = false;
 		return R;
 	}
 
@@ -2100,8 +2206,9 @@ UNiagaraSystem* UMurimVfxBuilderLibrary::BuildWeatherNiagaraSystem(
 		}
 		else if (IsShuangjinLocalKind(Kind))
 		{
-			SpawnPostModule = CreateSourceContainmentModule(System, /*bIsSpawnStage=*/true);
-			UpdatePostModule = CreateSourceContainmentModule(System, /*bIsSpawnStage=*/false);
+			const FEmitterRecipe SjRecipe = MakeWeatherRecipe(Kind, ClampedMax, false);
+			SpawnPostModule = CreateSourceContainmentModule(System, /*bIsSpawnStage=*/true, SjRecipe.BoxSize * 0.5f);
+			UpdatePostModule = CreateSourceContainmentModule(System, /*bIsSpawnStage=*/false, SjRecipe.BoxSize * 0.5f);
 		}
 
 		if (Kind == EMurimWeatherVfxKind::RainWithRipples)

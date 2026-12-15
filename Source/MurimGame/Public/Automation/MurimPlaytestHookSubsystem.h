@@ -73,6 +73,8 @@ struct FMurimPlaytestStep
 	FString RouteId;
 	FString SubjectId;
 	FString ClipStem;
+	FString ParityBoard;
+	FString ParityBoardFile;
 	int32 RecordFps = 60;
 	int32 MaxFrames = 1800;
 	double StepSpeedCmPerSec = 600.0;

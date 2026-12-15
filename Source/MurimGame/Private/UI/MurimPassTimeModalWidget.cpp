@@ -494,6 +494,11 @@ void UMurimPassTimeModalWidget::SetPlaytestControlPreviewState(EMurimControlType
 	if (ControlType == EMurimControlType::PassTimePreset)
 	{
 		Helper->ApplyInkButtonVisualState(NextDawnBtn, State, false, true);
+		Helper->ApplyInkButtonVisualState(NextDayBtn, State, false, true);
+		Helper->ApplyInkButtonVisualState(NextDuskBtn, State, false, true);
+		Helper->ApplyInkButtonVisualState(NextNightBtn, State, false, true);
+		Helper->ApplyInkButtonVisualState(PlusOneDayBtn, State, false, true);
+		Helper->ApplyInkButtonVisualState(NextSeasonBtn, State, false, true);
 	}
 	else if (ControlType == EMurimControlType::ActionButton)
 	{

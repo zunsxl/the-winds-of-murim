@@ -1,9 +1,14 @@
 {
   "schemaVersion": 1,
   "dataRevision": 20260402,
-  "seed": 108021,
-  "standingBuildingCount": 240,
-  "sceneCount": 72,
+  "seed": 108022,
+  "standingBuildingCount": 340,
+  "openStorefrontCount": 114,
+  "connectiveCount": 60,
+  "stallCount": 204,
+  "sceneCount": 130,
+  "variantCount": 606,
+  "motionCategoryCount": 16,
   "berthCount": 84,
   "pages": [
     {
@@ -51,8 +56,8 @@
     {
       "file": "motion_trials.json",
       "kind": "MotionAndWeatherTrials",
-      "bytes": 551,
-      "sha256": "0393349dc0be325c0ab03f287ddb415fd929a667e0f8fbc5ad46e10975360924"
+      "bytes": 573,
+      "sha256": "10faf09c993a47d18ef988eb056d948e7bf69509959f744bdf1a0d5c623a5c43"
     },
     {
       "file": "pt15_windows.json",

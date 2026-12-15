@@ -24,8 +24,8 @@ void BuildReticleOverlaySection(UWidgetTree* WidgetTree, UMurimUIStyleHelper* He
                                 TObjectPtr<UImage>& OutReticleImage, TObjectPtr<UTextBlock>& OutFallbackSymbol)
 {
 	USizeBox* ReticleSizer = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("ReticleSizer"));
-	ReticleSizer->SetWidthOverride(36.0f);
-	ReticleSizer->SetHeightOverride(36.0f);
+	ReticleSizer->SetWidthOverride(40.0f);
+	ReticleSizer->SetHeightOverride(40.0f);
 	if (UVerticalBoxSlot* RetSlot = CenterStack->AddChildToVerticalBox(ReticleSizer))
 	{
 		RetSlot->SetHorizontalAlignment(HAlign_Center);
@@ -33,6 +33,23 @@ void BuildReticleOverlaySection(UWidgetTree* WidgetTree, UMurimUIStyleHelper* He
 
 	UOverlay* ReticleOverlay = WidgetTree->ConstructWidget<UOverlay>(UOverlay::StaticClass(), TEXT("ReticleOverlay"));
 	ReticleSizer->AddChild(ReticleOverlay);
+
+	// Subtle translucent sumi-ink halo ring guarantees ART-029 idle reticle readability on both snow and night water.
+	UBorder* ContrastHalo = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("ReticleContrastHalo"));
+	USizeBox* HaloSizer = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("ReticleHaloSizer"));
+	HaloSizer->SetWidthOverride(28.0f);
+	HaloSizer->SetHeightOverride(28.0f);
+	FSlateBrush HaloBrush;
+	HaloBrush.DrawAs = ESlateBrushDrawType::RoundedBox;
+	HaloBrush.TintColor = FSlateColor(FLinearColor(0.04f, 0.035f, 0.03f, 0.42f));
+	HaloBrush.OutlineSettings = FSlateBrushOutlineSettings(14.0f, FLinearColor(0.90f, 0.80f, 0.58f, 0.72f), 1.25f);
+	ContrastHalo->SetBrush(HaloBrush);
+	HaloSizer->AddChild(ContrastHalo);
+	if (UOverlaySlot* HaloSlot = ReticleOverlay->AddChildToOverlay(HaloSizer))
+	{
+		HaloSlot->SetHorizontalAlignment(HAlign_Center);
+		HaloSlot->SetVerticalAlignment(VAlign_Center);
+	}
 
 	OutReticleImage = WidgetTree->ConstructWidget<UImage>(UImage::StaticClass(), TEXT("ReticleImage"));
 	if (UOverlaySlot* ImgSlot = ReticleOverlay->AddChildToOverlay(OutReticleImage))
@@ -193,12 +210,12 @@ void UMurimReticlePromptWidget::RefreshVisualState()
 	const FString& TexPath = bTarget ? Theme.ReticleTargetPath : Theme.ReticleIdlePath;
 	const bool bHasTex = Helper->ResolveTexture(TexPath) != nullptr;
 	const FLinearColor IdleTint = FLinearColor(
-	    Theme.BronzeGoldHighlight.R, Theme.BronzeGoldHighlight.G, Theme.BronzeGoldHighlight.B, 0.92f);
+	    Theme.BrightIvoryHighlight.R, Theme.BrightIvoryHighlight.G, Theme.BrightIvoryHighlight.B, 1.0f);
 
 	if (ReticleImage)
 	{
 		ReticleImage->SetBrush(Helper->MakeImageBrush(
-		    TexPath, FVector2D(32.0, 32.0), bTarget ? Theme.BronzeGoldHighlight : IdleTint));
+		    TexPath, FVector2D(36.0, 36.0), bTarget ? Theme.BronzeGoldHighlight : IdleTint));
 		ReticleImage->SetVisibility(bHasTex ? ESlateVisibility::SelfHitTestInvisible : ESlateVisibility::Collapsed);
 	}
 	if (ReticleFallbackSymbol)

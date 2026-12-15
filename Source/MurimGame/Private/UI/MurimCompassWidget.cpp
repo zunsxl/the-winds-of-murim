@@ -32,9 +32,14 @@ void PopulateCompassTicksTiles(UWidgetTree* WidgetTree, UHorizontalBox* TicksStr
 	OutTiles.Reset();
 	for (int32 TileIdx = 0; TileIdx < CompassTileCount; ++TileIdx)
 	{
+		USizeBox* TileSizer = WidgetTree->ConstructWidget<USizeBox>(
+		    USizeBox::StaticClass(), FName(*FString::Printf(TEXT("CompassTicksSizer_%d"), TileIdx)));
+		TileSizer->SetWidthOverride(CompassTileWidthPx);
+		TileSizer->SetHeightOverride(28.0f);
 		UImage* TileImg = WidgetTree->ConstructWidget<UImage>(
 		    UImage::StaticClass(), FName(*FString::Printf(TEXT("CompassTicksTile_%d"), TileIdx)));
-		if (UHorizontalBoxSlot* TileSlot = TicksStrip->AddChildToHorizontalBox(TileImg))
+		TileSizer->AddChild(TileImg);
+		if (UHorizontalBoxSlot* TileSlot = TicksStrip->AddChildToHorizontalBox(TileSizer))
 		{
 			TileSlot->SetVerticalAlignment(VAlign_Center);
 		}

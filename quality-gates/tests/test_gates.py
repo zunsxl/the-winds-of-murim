@@ -2373,9 +2373,9 @@ Source files go under `Staging/`.
         )
 
         repo_root = ROOT.parent
-        self.assertEqual((repo_root / "VERSION").read_text(encoding="utf-8").strip(), "0.2.1")
+        self.assertEqual((repo_root / "VERSION").read_text(encoding="utf-8").strip(), "0.2.2")
         ini_text = (repo_root / "Config" / "DefaultGame.ini").read_text(encoding="utf-8")
-        self.assertIn("ProjectVersion=0.2.1", ini_text)
+        self.assertIn("ProjectVersion=0.2.2", ini_text)
         self.assertIn('DirectoriesToAlwaysStageAsNonUFS=(Path="../Build/Notices")', ini_text)
         self.assertIn('+MapsToCook=(FilePath="/Game/Maps/L_Shuangjin")', ini_text)
 
@@ -2415,15 +2415,16 @@ Source files go under `Staging/`.
         self.assertNotIn("T_UI_CompassBase.png", textures)
         self.assertNotIn("T_UI_Icon_Clock_Pause.png", textures)
 
-        # Verify playtest harness alignment for v0.2.1 baselines, historical 48-view manifest, dual-tier PT-15 budgets & tier-host routing
+        # Verify playtest harness alignment for v0.2.2 baselines, historical 48-view manifest, dual-tier PT-15 budgets & tier-host routing
         playtest_dir = repo_root / "tests" / "playtest"
         if str(playtest_dir) not in sys.path:
             sys.path.insert(0, str(playtest_dir))
         import run_playtests  # type: ignore
 
-        self.assertEqual(run_playtests.DEFAULT_BASELINES_DIR.name, "v0.2.1")
+        self.assertEqual(run_playtests.DEFAULT_BASELINES_DIR.name, "v0.2.2")
         self.assertEqual(len(run_playtests.HISTORICAL_V020_STANDARD_VIEWS), 48)
-        self.assertEqual(len(run_playtests.EXPECTED_CAPTURE_PNGS), 54)
+        self.assertEqual(len(run_playtests.EXPECTED_CAPTURE_PNGS), 62)
+        self.assertEqual(len(run_playtests.PT30_PARITY_BOARDS), 8)
         self.assertEqual(run_playtests.expected_dimensions_for_png("PT-01-title.png"), (2560, 1440))
         self.assertEqual(run_playtests.expected_dimensions_for_png("PT-03-low-d1-wharves.png"), (1920, 1080))
         self.assertEqual(run_playtests.expected_dimensions_for_png("PT-13-settings-720p.png"), (1280, 720))
@@ -2433,10 +2434,10 @@ Source files go under `Staging/`.
         self.assertEqual(run_playtests.PERF_BUDGETS_BY_TIER["low"]["peak_draw_calls"], 900)
         self.assertEqual(run_playtests.PERF_BUDGETS_BY_TIER["low"]["asset_vram_mib"], 1536.0)
 
-        # Verify all PT-01..PT-29 scripts validate and --tier-host low filters cleanly
+        # Verify all PT-01..PT-30 scripts validate and --tier-host low filters cleanly
         scripts_dir = repo_root / "tests" / "playtest" / "scripts"
         discovered = run_playtests.discover_scripts(scripts_dir, None)
-        self.assertEqual(len(discovered), 29)
+        self.assertEqual(len(discovered), 30)
         parsed = []
         for sp in discovered:
             ok_s, s_data, s_msg = run_playtests.validate_script_schema(sp)
