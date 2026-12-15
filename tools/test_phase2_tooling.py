@@ -2,7 +2,7 @@
 """Unit tests for Phase 2 build/tooling acceleration helpers.
 
 Covers:
-- tools/orchestrator/sync_win_mirror.sh (push preserving warm caches, scoped pull, path traversal rejection)
+- tools/sync_win_mirror.sh (push preserving warm caches, scoped pull, path traversal rejection)
 - tools/dcc/build_all_meshes.py (job list, --only filter, SHA-256 fingerprint, parallel workers & --incremental)
 - tools/ue_import/run_ue_steps.py (step alias resolution, --diff-base env scoping, in-Unreal chaining)
 - tests/playtest/run_playtests.py (safe batch partitioning of PT-01..PT-22 & auto single-script fallback)
@@ -20,7 +20,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-REPO_ROOT = Path(__file__).resolve().parents[2]
+REPO_ROOT = Path(__file__).resolve().parents[1]
 
 
 def _load_module(name: str, rel_path: str):
@@ -43,7 +43,7 @@ run_playtests = _load_module("phase2_run_playtests", "tests/playtest/run_playtes
 
 class TestSyncWinMirror(unittest.TestCase):
     def test_push_preserves_warm_caches_and_pull_is_scoped(self) -> None:
-        sync_sh = REPO_ROOT / "tools" / "orchestrator" / "sync_win_mirror.sh"
+        sync_sh = REPO_ROOT / "tools" / "sync_win_mirror.sh"
         with tempfile.TemporaryDirectory() as td:
             base = Path(td)
             wt = base / "wt"

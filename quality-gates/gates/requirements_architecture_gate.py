@@ -122,7 +122,7 @@ def _looks_like_repo_path(token: str) -> bool:
     cleaned = token.strip()
     if not cleaned or " " in cleaned or cleaned.lower() in ("none", "n/a"):
         return False
-    if cleaned in ("VERSION", "AGENTS.md", "TheWindsOfMurim.uproject", ".clang-format", ".gitignore"):
+    if cleaned in ("VERSION", "project-profile.json", "TheWindsOfMurim.uproject", ".clang-format", ".gitignore"):
         return True
     return "/" in cleaned or "." in cleaned
 

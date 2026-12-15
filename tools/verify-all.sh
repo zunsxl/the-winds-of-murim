@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # SHA-stamped focused and full verification wrapper for The Winds of Murim.
-# See docs/project-profile.md Section 5 and quality-gates/README.md.
+# See project-profile.json and quality-gates/README.md.
 
 set -euo pipefail
 
@@ -178,8 +178,8 @@ run_ue_automation_tests() {
   if [[ "${UE_EDITOR_CMD:-}" == *.exe ]] && command -v wslpath >/dev/null 2>&1; then
     local win_ue_cmd
     win_ue_cmd="$(wslpath -w "${UE_EDITOR_CMD}")"
-    if [[ "${USE_MIRROR}" == "1" && -n "${TWOM_WIN_MIRROR_DIR:-}" && -x "${REPO_ROOT}/tools/orchestrator/sync_win_mirror.sh" ]]; then
-      bash "${REPO_ROOT}/tools/orchestrator/sync_win_mirror.sh" push --worktree "${REPO_ROOT}" --mirror "${TWOM_WIN_MIRROR_DIR}"
+    if [[ "${USE_MIRROR}" == "1" && -n "${TWOM_WIN_MIRROR_DIR:-}" && -x "${REPO_ROOT}/tools/sync_win_mirror.sh" ]]; then
+      bash "${REPO_ROOT}/tools/sync_win_mirror.sh" push --worktree "${REPO_ROOT}" --mirror "${TWOM_WIN_MIRROR_DIR}"
       local mirror_win="${TWOM_WIN_MIRROR_DIR//\//\\}"
       local wslenv_vars="MURIM_UE_CMD:MURIM_TEST_FILTER:MURIM_UPROJECT"
       if [[ -n "${ddc_win}" ]]; then
@@ -252,12 +252,6 @@ run_gates_suite() {
     echo ""
     echo "--- [gates] Release Notice Gate Unit Tests (T-TOOL-06) ---"
     "${PYTHON_BIN}" -m unittest "${REPO_ROOT}/tools/art/verify_release_notices.py" -v
-  fi
-
-  if [[ -f "${REPO_ROOT}/tools/orchestrator/test_orchestrator.py" ]]; then
-    echo ""
-    echo "--- [gates] Orchestrator Toolkit Unit Tests ---"
-    "${PYTHON_BIN}" -m unittest discover -s "${REPO_ROOT}/tools/orchestrator" -v
   fi
 
   if [[ -d "${REPO_ROOT}/tests/playtest/evidence" ]]; then

@@ -7,7 +7,7 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-DEFAULT_REPO_ROOT="$(cd "${SCRIPT_DIR}/../.." && pwd)"
+DEFAULT_REPO_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
 
 load_env_local() {
   local wt_dir="$1"
@@ -27,9 +27,9 @@ load_env_local() {
 usage() {
   cat <<'EOF'
 Usage:
-  bash tools/orchestrator/sync_win_mirror.sh push --worktree <dir> [--mirror <win-or-posix-dir>]
-  bash tools/orchestrator/sync_win_mirror.sh pull --worktree <dir> --paths <rel1,rel2,...> [--mirror <win-or-posix-dir>]
-  bash tools/orchestrator/sync_win_mirror.sh status [--worktree <dir>] [--mirror <win-or-posix-dir>]
+  bash tools/sync_win_mirror.sh push --worktree <dir> [--mirror <win-or-posix-dir>]
+  bash tools/sync_win_mirror.sh pull --worktree <dir> --paths <rel1,rel2,...> [--mirror <win-or-posix-dir>]
+  bash tools/sync_win_mirror.sh status [--worktree <dir>] [--mirror <win-or-posix-dir>]
 
 Environment (.env.local):
   TWOM_WIN_MIRROR_DIR   Persistent Windows NTFS mirror path (e.g., C:/twom-build/mirror)
