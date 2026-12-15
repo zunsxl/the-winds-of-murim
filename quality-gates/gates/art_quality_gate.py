@@ -861,6 +861,10 @@ def _build_sj_pbr_triplet_deliverables(
         "ORM": (False, "Masks"),
     }
     for fam in families:
+        # ART_README: repeat trim horizontally, never sample the adjacent
+        # vertical band. Only the continuous flagstone field wraps both axes.
+        x_mode = "Wrap" if staging_subdir == "Connectives" else "Clamp"
+        y_mode = "Wrap" if fam == "CurvedFlagstone" and staging_subdir == "Connectives" else "Clamp"
         for suffix in ("D", "N", "ORM"):
             srgb_flag, compression = comp_map[suffix]
             fname = f"T_SJ_{fam}_{suffix}.png"
@@ -877,8 +881,8 @@ def _build_sj_pbr_triplet_deliverables(
                     "compression": compression,
                     "mip_gen": "Full",
                     "lod_group": "World",
-                    "address_x": "Clamp",
-                    "address_y": "Clamp",
+                    "address_x": x_mode,
+                    "address_y": y_mode,
                 },
             )
             texs.append(
@@ -890,7 +894,7 @@ def _build_sj_pbr_triplet_deliverables(
                     source_line=0,
                     texture_rule=t_rule,
                     ue_package_dir=ue_dir,
-                    source_rule_text=f"{recipe} {label} {rel_path} -> {ue_dir} (2048x2048 RGB8 Clamp Full)",
+                    source_rule_text=f"{recipe} {label} {rel_path} -> {ue_dir} (2048x2048 RGB8 address X {x_mode} / Y {y_mode} Full)",
                 )
             )
     return texs

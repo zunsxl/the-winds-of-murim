@@ -81,6 +81,11 @@ class TestSj022Gates(unittest.TestCase):
 
         conn_texs = [d for d in v022.deliverables if d.art_id == "ART-033" and d.kind == "texture"]
         self.assertEqual(len(conn_texs), 12)
+        for texture in conn_texs:
+            settings = texture.texture_rule.import_settings
+            self.assertEqual(settings["address_x"], "Wrap", texture.filename)
+            expected_y = "Wrap" if "CurvedFlagstone" in texture.filename else "Clamp"
+            self.assertEqual(settings["address_y"], expected_y, texture.filename)
 
         kit_models = [d for d in v022.deliverables if d.art_id == "ART-022" and d.kind == "model"]
         self.assertEqual(len(kit_models), 60)

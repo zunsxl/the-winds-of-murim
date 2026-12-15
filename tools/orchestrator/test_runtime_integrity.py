@@ -48,7 +48,8 @@ class RuntimeIntegrity(unittest.TestCase):
         for stage in ("STAGE1-GATES", "DESIGN-REVIEW-v0.2.2", "ART-REVIEW-v0.2.2", "CODE-REVIEW-v0.2.2"):
             _, _, log = run_history.reserve_dispatch(self.ver, stage)
             verdict = "APPROVED" if stage.startswith("CODE") else "PASS"
-            log.write_text(f"Base SHA: {sha}\nVerdict: {verdict}\n=== ORCHESTRATOR CHILD EXIT code=0 utc=2026-12-15T01:00:00Z ===\n")
+            decision = "- **Decision:** **PASS** (exit code `0`)" if stage == "STAGE1-GATES" else f"Verdict: {verdict}"
+            log.write_text(f"Base SHA: {sha}\n{decision}\n=== ORCHESTRATOR CHILD EXIT code=0 utc=2026-12-15T01:00:00Z ===\n")
         check()
         with self.assertRaises(ValueError):
             run_history.check_review_chain(self.ver, "b" * 40, release=True)

@@ -342,7 +342,9 @@ def create_isolated_worktree(ctx: LaunchContext) -> None:
         stderr=subprocess.PIPE,
         text=True,
         env=env,
-        timeout=300,
+        # A full checkout hydrates UE LFS assets on mounted Windows drives.
+        # Killing git mid-smudge leaves a registered but incomplete worktree.
+        timeout=1800 if ctx.lfs_mode == "full" else 300,
         check=False,
     )
     if res.returncode != 0:
