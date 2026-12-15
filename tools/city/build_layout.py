@@ -79,6 +79,71 @@ def _nearest_district_corridor(cx: float, cy: float, d_num: int) -> str:
     return best_id
 
 
+def _all_street_corridors() -> List[Dict[str, Any]]:
+    """Return sp.STREET_CORRIDOR_SPECS with hero fork/stair refinements + additive bazaar/shrine links."""
+    corrs: List[Dict[str, Any]] = []
+    for c in sp.STREET_CORRIDOR_SPECS:
+        item = dict(c)
+        if item["id"] == "LNK_D4_TeahouseCrossSouth":
+            # 1B: Real navigable uphill stair-street fork connecting cleanly into LanternStreetWest.
+            item["kind"] = "stair_street"
+            item["widthCm"] = 480
+            item["gradePct"] = 6.5
+            item["xy"] = [(8240, -6750), (9150, -6500), (10800, -6200), (12800, -6700)]
+        corrs.append(item)
+    corrs.append(
+        {
+            "id": "LNK_D2_BazaarCenterLane",
+            "district": 2,
+            "kind": "alley",
+            "widthCm": 400,
+            "headroomMinCm": 280,
+            "gradePct": 0.5,
+            "xy": [(-5200, 140), (-3800, 140), (-2400, 140)],
+            "sides": (-1, 1),
+        }
+    )
+    corrs.append(
+        {
+            "id": "LNK_D6_ShrineProcession",
+            "district": 6,
+            "kind": "stair_street",
+            "widthCm": 540,
+            "headroomMinCm": 340,
+            "gradePct": 8.0,
+            "xy": [(-4550, 25850), (-4900, 24650), (-5200, 23520)],
+            "sides": (-1, 1),
+        }
+    )
+    return corrs
+
+
+def _all_hub_specs() -> List[Dict[str, Any]]:
+    """Return sp.HUB_SPECS with aligned canal/customs/shrine hub extents."""
+    overrides: Dict[str, Dict[str, Any]] = {
+        "HUB_D2_02": {"center": (-600, -4900), "half": (5200, 1100)},
+        "HUB_D2_04": {"center": (-600, 8800), "half": (5200, 1100)},
+        "HUB_D3_01": {"center": (-4200, -18200), "half": (1800, 1100)},
+        "HUB_D6_02": {"center": (-4950, 24500), "half": (1100, 1000), "link": "LNK_D6_ShrineProcession"},
+    }
+    out: List[Dict[str, Any]] = []
+    for h in sp.HUB_SPECS:
+        item = dict(h)
+        if item["id"] in overrides:
+            item.update(overrides[item["id"]])
+        out.append(item)
+    return out
+
+
+def _point_in_box_2d(px: float, py: float, box: Sequence[float]) -> bool:
+    return box[0] <= px <= box[2] and box[1] <= py <= box[3]
+
+
+def _poly_overlaps_box(poly: Sequence[Tuple[float, float]], box: Sequence[float]) -> bool:
+    box_poly = [(box[0], box[1]), (box[2], box[1]), (box[2], box[3]), (box[0], box[3])]
+    return geom.obb_overlap_sat(poly, box_poly)
+
+
 def _lot_slot_valid(
     geo: geom.TerrainGeography,
     center: Sequence[int],
@@ -86,15 +151,21 @@ def _lot_slot_valid(
     fp: Sequence[Sequence[int]],
     occupied_polys: Sequence[List[Tuple[float, float]]],
     pad_cm: float = 10.0,
+    corridors: Optional[Sequence[Dict[str, Any]]] = None,
+    no_build_boxes: Sequence[Sequence[float]] = (),
 ) -> bool:
+    active_corrs = corridors if corridors is not None else _all_street_corridors()
     for sx, sy in geom.world_footprint_sample_points(center, yaw_deg, fp):
         if not geo.is_dry_land(sx, sy, sp.COAST_LAND_MARGIN_CM, sp.CANAL_LAND_MARGIN_CM):
             return False
-        for corr in sp.STREET_CORRIDOR_SPECS:
+        for corr in active_corrs:
             d, _, _, _ = geom.project_to_polyline(float(sx), float(sy), corr["xy"])
             if d < corr["widthCm"] * 0.5 - 2.0:
                 return False
     cand_poly = geom.world_footprint_corners(center, yaw_deg, fp, pad_cm=pad_cm)
+    for nb in no_build_boxes:
+        if _poly_overlaps_box(cand_poly, nb):
+            return False
     for occ in occupied_polys:
         if geom.obb_overlap_sat(cand_poly, occ):
             return False
@@ -242,17 +313,49 @@ def _try_place_on_corridor(
     preferred_side: int,
     design_candidates: Sequence[int],
     occupied_polys: List[List[Tuple[float, float]]],
+    all_corridors: Sequence[Dict[str, Any]],
+    no_build_boxes: Sequence[Sequence[float]],
 ) -> Optional[Tuple[int, int, int, int, int, List[List[int]], int]]:
     sides = [preferred_side] + [sd for sd in corr["sides"] if sd != preferred_side]
+    setbacks = (195, 235, 280) if (
+        corr["id"] in ("LNK_D2_NorthCanalNorthBank", "LNK_D2_SouthCanalNorthBank", "LNK_D2_CrossCanalEast")
+        or (corr["id"] == "LNK_D4_LanternStreetWest" and 8000.0 <= s_cm <= 16500.0)
+    ) else (38, 75, 120)
     for sd in sides:
         for d_idx in design_candidates:
             hx, hy = sp.TYPOLOGY_BY_DESIGN_INDEX[d_idx]["half"]
             fp = [[-hx, -hy], [hx, -hy], [hx, hy], [-hx, hy]]
-            for setback in (45, 95, 145):
+            for setback in setbacks:
                 cx, cy, cz, yaw = _sample_corridor_slot(corr, s_cm, sd, hx, hy, setback_cm=setback)
-                if _lot_slot_valid(geo, (cx, cy, cz), yaw, fp, occupied_polys, pad_cm=10.0):
+                if _lot_slot_valid(
+                    geo, (cx, cy, cz), yaw, fp, occupied_polys, pad_cm=10.0,
+                    corridors=all_corridors, no_build_boxes=no_build_boxes,
+                ):
                     return cx, cy, cz, yaw, d_idx, fp, sd
     return None
+
+
+def _district_no_build_boxes(d_num: int) -> List[Tuple[int, int, int, int]]:
+    """Reserve plazas, bamboo gardens, and look-lock sightlines from modular lot placement."""
+    if d_num == 1:
+        # 2A: Keep Twin-Ford Arrival Fish & Cargo Market quay apron open for stalls/pallets/nets.
+        return [(-16800, -3500, -15850, 400)]
+    if d_num == 2:
+        # 4B: Keep Grand Canal Bazaar double-sided lane open inside HUB_D2_01.
+        return [(-5200, -500, -2400, 780)]
+    if d_num == 3:
+        # D3: Keep Customs Weighing Yard & Guild Forecourt open in front of landmarks.
+        return [(-5400, -19350, -3000, -17100), (600, -24800, 3800, -22500)]
+    if d_num == 4:
+        # 1B: Keep forked junction throat clear around (8250, -6800) without blocking BLD_D4_036 at (9180, -7450).
+        return [(7750, -7800, 8600, -6350)]
+    if d_num == 5:
+        # 3A: Keep unpaved bamboo courtyard gardens open behind CONN_D5_011 & CONN_D5_017.
+        return [(19480, -18350, 20950, -16750), (19550, 3700, 21000, 5200)]
+    if d_num == 6:
+        # 6A: Keep Harbor Shrine processional stair & paifang axis completely unobstructed.
+        return [(-5800, 23500, -4100, 26000)]
+    return []
 
 
 def _emit_modular_district(
@@ -267,118 +370,225 @@ def _emit_modular_district(
     doors_by_d: Dict[int, List[Dict[str, Any]]],
 ) -> Tuple[int, List[Dict[str, Any]]]:
     d_num, d_id, target = d_info["num"], d_info["id"], d_info["modular"]
+    all_corridors = _all_street_corridors()
     corrs = [c for c in sp.STREET_CORRIDOR_SPECS if c["district"] == d_num]
+    corr_by_id = {c["id"]: c for c in all_corridors if c["district"] == d_num}
     corr_lens = {c["id"]: geom.polyline_length(c["xy"]) for c in corrs}
+    no_build = _district_no_build_boxes(d_num)
     means_tiers = ("Modest", "Working", "Prosperous", "Merchant")
     upkeep_tiers = ("Weathered", "LivedIn", "Maintained", "Refurbished")
-    party_gap = 25 if d_num in (1, 2, 4) else 55
+    party_gap = 22 if d_num in (1, 2, 4) else 45
 
     placed_specs: List[Dict[str, Any]] = []
-    last_design_side: Dict[Tuple[str, int], int] = {}
     used_designs: set[int] = set()
     slot_seq = 0
 
+    def _record_lot(
+        corr: Dict[str, Any], s_cm: float, sd: int, cx: int, cy: int, cz: int, yaw: int,
+        d_idx: int, fp: List[List[int]], *, force_sf: Optional[bool] = None,
+        force_frame: Optional[str] = None, force_purpose: Optional[str] = None,
+    ) -> None:
+        nonlocal slot_seq
+        slot_seq += 1
+        used_designs.add(d_idx)
+        occupied_polys.append(geom.world_footprint_corners((cx, cy, cz), yaw, fp, pad_cm=10.0))
+        placed_specs.append(
+            {
+                "corr": corr, "s": s_cm, "side": sd, "cx": cx, "cy": cy, "cz": cz,
+                "yaw": yaw, "d_idx": d_idx, "fp": fp,
+                "force_sf": force_sf, "force_frame": force_frame, "force_purpose": force_purpose,
+            }
+        )
+
+    def _try_hero(
+        corr_id: str, cx: int, cy: int, yaw: int, d_idx: int, sd: int, **kwargs: Any
+    ) -> None:
+        corr = corr_by_id[corr_id]
+        hx, hy = sp.TYPOLOGY_BY_DESIGN_INDEX[d_idx]["half"]
+        fp = [[-hx, -hy], [hx, -hy], [hx, hy], [-hx, hy]]
+        cz = geom.terrain_elevation_cm(cx, cy, d_num)
+        if _lot_slot_valid(geo, (cx, cy, cz), yaw, fp, occupied_polys, pad_cm=10.0, corridors=all_corridors, no_build_boxes=no_build):
+            _, s_cm, _, _ = geom.project_to_polyline(float(cx), float(cy), corr["xy"])
+            _record_lot(corr, s_cm, sd, cx, cy, cz, yaw, d_idx, fp, **kwargs)
+
+    # Pre-seed hero look-lock anchors.
+    if d_num == 2:
+        # 5B: Keep open-front FoldedShutter shop at BLD_D2_018 pose.
+        _try_hero("LNK_D2_BazaarWestLoop", -6307, 3861, 102, 4, 1, force_sf=True, force_frame="SM_Storefront_FoldedShutter_01", force_purpose="TeaParlor")
+    elif d_num == 4:
+        # 1B: Corner 3-story inn right in the navigable fork between LanternStreetWest and uphill stair TeahouseCrossSouth.
+        _try_hero("LNK_D4_TeahouseCrossSouth", 9180, -7450, 155, 7, -1, force_sf=True, force_frame="SM_Storefront_FoldedShutter_01", force_purpose="Dining")
+    elif d_num == 5:
+        # 3A: CourtyardLU houses framing the two bamboo garden courts behind CONN_D5_011 & CONN_D5_017.
+        _try_hero("LNK_D5_MidTerraceHutong", 21450, -17550, 88, 8, -1)
+        _try_hero("LNK_D5_MidTerraceHutong", 20250, -16150, 358, 9, -1)
+        _try_hero("LNK_D5_MidTerraceHutong", 21480, 4450, 88, 8, -1)
+
     def _next_design_order(corr_id: str, sd: int, s_cm: float, allow_repeat: bool = False) -> List[int]:
         missing = [i for i in range(1, 11) if i not in used_designs]
-        neighbors = [
-            sp_item for sp_item in placed_specs
-            if sp_item["corr"]["id"] == corr_id and sp_item["side"] == sd
-        ]
+        same_corr = [sp_item for sp_item in placed_specs if sp_item["corr"]["id"] == corr_id]
         avoid: set[int] = set()
-        left_nb = max((sp_item for sp_item in neighbors if sp_item["s"] < s_cm), key=lambda x: x["s"], default=None)
-        right_nb = min((sp_item for sp_item in neighbors if sp_item["s"] > s_cm), key=lambda x: x["s"], default=None)
-        if left_nb is not None:
-            avoid.add(left_nb["d_idx"])
-        if right_nb is not None:
-            avoid.add(right_nb["d_idx"])
+        for subset in (
+            [sp_item for sp_item in same_corr if sp_item["side"] == sd],
+            same_corr,
+        ):
+            left_nb = max((sp_item for sp_item in subset if sp_item["s"] < s_cm), key=lambda x: x["s"], default=None)
+            right_nb = min((sp_item for sp_item in subset if sp_item["s"] > s_cm), key=lambda x: x["s"], default=None)
+            if left_nb is not None:
+                avoid.add(left_nb["d_idx"])
+            if right_nb is not None:
+                avoid.add(right_nb["d_idx"])
         base = [(slot_seq + k) % 10 + 1 for k in range(10)]
         ordered = missing + [x for x in base if x not in missing]
         filtered = [x for x in ordered if x not in avoid]
         return filtered + ([x for x in ordered if x in avoid] if allow_repeat else [])
 
-    # Phase 1: Anchor every corridor at <= 2200 cm spacing so max unbuilt gap <= 3500 cm.
+    # Per-corridor caps ensure balanced growth across all corridors (and keeps BLD_D4_036 exact ID in D4).
+    corr_caps: Dict[str, int] = {}
+    if d_num == 4:
+        corr_caps = {"LNK_D4_LanternStreetWest": 35, "LNK_D4_TeahouseCrossSouth": 3, "LNK_D4_TeahouseRidgeLane": 14}
+    else:
+        total_len = sum(corr_lens.values())
+        for c in corrs:
+            share = max(2, round(target * corr_lens[c["id"]] / total_len))
+            corr_caps[c["id"]] = share
+
+    def _corr_count(cid: str) -> int:
+        return sum(1 for ps in placed_specs if ps["corr"]["id"] == cid)
+
+    # Phase 1: Anchor every corridor at <= 2100 cm spacing so max unbuilt gap <= 3500 cm.
     anchors: List[Tuple[Dict[str, Any], float, int, int]] = []
     for corr in corrs:
         clen = corr_lens[corr["id"]]
-        n_anchors = max(2, math.ceil(clen / 2200.0))
-        step = (clen - 1200.0) / max(1, n_anchors - 1) if n_anchors > 1 else 0.0
+        n_anchors = max(2, math.ceil(clen / 2100.0))
+        step = (clen - 1100.0) / max(1, n_anchors - 1) if n_anchors > 1 else 0.0
         for ai in range(n_anchors):
             if len(placed_specs) >= target:
                 break
-            s_cm = 600.0 + ai * step
+            s_cm = 550.0 + ai * step
+            if corr["id"] == "LNK_D4_TeahouseCrossSouth" and s_cm < 1800.0:
+                continue
             pref_side = corr["sides"][ai % len(corr["sides"])]
             cands = _next_design_order(corr["id"], pref_side, s_cm)
-            hit = _try_place_on_corridor(geo, corr, s_cm, pref_side, cands, occupied_polys)
+            hit = _try_place_on_corridor(geo, corr, s_cm, pref_side, cands, occupied_polys, all_corridors, no_build)
             if hit is None:
                 continue
             cx, cy, cz, yaw, d_idx, fp, used_sd = hit
-            slot_seq += 1
-            used_designs.add(d_idx)
-            occupied_polys.append(geom.world_footprint_corners((cx, cy, cz), yaw, fp, pad_cm=10.0))
-            spec = {"corr": corr, "s": s_cm, "side": used_sd, "cx": cx, "cy": cy, "cz": cz, "yaw": yaw, "d_idx": d_idx, "fp": fp}
-            placed_specs.append(spec)
+            _record_lot(corr, s_cm, used_sd, cx, cy, cz, yaw, d_idx, fp)
             anchors.append((corr, s_cm, used_sd, sp.TYPOLOGY_BY_DESIGN_INDEX[d_idx]["half"][0]))
 
-    # Phase 2: Grow continuous party-wall shophouse clusters adjacent to anchors.
-    for corr, s_anchor, sd, hx_a in anchors:
-        if len(placed_specs) >= target:
-            break
-        for direction in (1, -1):
+    # Phase 2: Round-robin party-wall shophouse cluster growth across all district corridors.
+    anchors_by_corr: Dict[str, List[Tuple[Dict[str, Any], float, int, int]]] = {c["id"]: [] for c in corrs}
+    for anc in anchors:
+        anchors_by_corr[anc[0]["id"]].append(anc)
+    max_anc_len = max((len(v) for v in anchors_by_corr.values()), default=0)
+    for round_pass in range(2):
+        for ai in range(max_anc_len):
+            for corr in corrs:
+                cid = corr["id"]
+                if ai >= len(anchors_by_corr[cid]) or len(placed_specs) >= target:
+                    continue
+                if _corr_count(cid) >= corr_caps[cid]:
+                    continue
+                _, s_anchor, sd, hx_a = anchors_by_corr[cid][ai]
+                for direction in (1, -1):
+                    if len(placed_specs) >= target or _corr_count(cid) >= corr_caps[cid]:
+                        break
+                    s_approx = s_anchor + direction * (hx_a + 320)
+                    cands = _next_design_order(cid, sd, s_approx, allow_repeat=(round_pass == 1))
+                    for d_idx in cands:
+                        hx_b, hy_b = sp.TYPOLOGY_BY_DESIGN_INDEX[d_idx]["half"]
+                        s_cand = s_anchor + direction * (hx_a + hx_b + party_gap)
+                        if not (400.0 <= s_cand <= corr_lens[cid] - 400.0):
+                            continue
+                        if cid == "LNK_D4_TeahouseCrossSouth" and s_cand < 1800.0:
+                            continue
+                        if corr["id"] in ("LNK_D2_NorthCanalNorthBank", "LNK_D2_SouthCanalNorthBank", "LNK_D2_CrossCanalEast") or (
+                            corr["id"] == "LNK_D4_LanternStreetWest" and 8000.0 <= s_cand <= 16500.0
+                        ):
+                            sb_cm = 195
+                        else:
+                            sb_cm = 38
+                        cx, cy, cz, yaw = _sample_corridor_slot(corr, s_cand, sd, hx_b, hy_b, setback_cm=sb_cm)
+                        fp = [[-hx_b, -hy_b], [hx_b, -hy_b], [hx_b, hy_b], [-hx_b, hy_b]]
+                        if _lot_slot_valid(geo, (cx, cy, cz), yaw, fp, occupied_polys, pad_cm=10.0, corridors=all_corridors, no_build_boxes=no_build):
+                            _record_lot(corr, s_cand, sd, cx, cy, cz, yaw, d_idx, fp)
+                            break
+
+    # Phase 3: Interleaved fine corridor sweep until exact district modular quota is reached.
+    sweep_round = 0
+    while len(placed_specs) < target and sweep_round < 10:
+        step_cm = 420.0 if sweep_round == 0 else 220.0
+        ignore_caps = sweep_round >= 4
+        max_steps = max(int(corr_lens[c["id"]] / step_cm) + 1 for c in corrs)
+        for step_i in range(max_steps):
             if len(placed_specs) >= target:
                 break
-            s_approx = s_anchor + direction * (hx_a + 320)
-            cands = _next_design_order(corr["id"], sd, s_approx)
-            for d_idx in cands:
-                hx_b, hy_b = sp.TYPOLOGY_BY_DESIGN_INDEX[d_idx]["half"]
-                s_cand = s_anchor + direction * (hx_a + hx_b + party_gap)
-                if not (450.0 <= s_cand <= corr_lens[corr["id"]] - 450.0):
+            for corr in corrs:
+                cid = corr["id"]
+                if not ignore_caps and _corr_count(cid) >= corr_caps[cid]:
                     continue
-                cx, cy, cz, yaw = _sample_corridor_slot(corr, s_cand, sd, hx_b, hy_b)
-                fp = [[-hx_b, -hy_b], [hx_b, -hy_b], [hx_b, hy_b], [-hx_b, hy_b]]
-                if _lot_slot_valid(geo, (cx, cy, cz), yaw, fp, occupied_polys, pad_cm=10.0):
-                    slot_seq += 1
-                    used_designs.add(d_idx)
-                    occupied_polys.append(geom.world_footprint_corners((cx, cy, cz), yaw, fp, pad_cm=10.0))
-                    placed_specs.append({"corr": corr, "s": s_cand, "side": sd, "cx": cx, "cy": cy, "cz": cz, "yaw": yaw, "d_idx": d_idx, "fp": fp})
-                    break
-
-    # Phase 3: Fine corridor sweep until exact district modular quota is reached.
-    sweep_round = 0
-    while len(placed_specs) < target and sweep_round < 6:
-        step_cm = 420.0 if sweep_round == 0 else 220.0
-        for corr in corrs:
-            clen = corr_lens[corr["id"]]
-            s_cm = 450.0 + sweep_round * 110.0
-            while s_cm <= clen - 450.0 and len(placed_specs) < target:
+                s_cm = 420.0 + sweep_round * 95.0 + step_i * step_cm
+                if s_cm > corr_lens[cid] - 420.0:
+                    continue
+                if cid == "LNK_D4_TeahouseCrossSouth" and s_cm < 1800.0:
+                    continue
                 for sd in corr["sides"]:
                     if len(placed_specs) >= target:
                         break
-                    cands = _next_design_order(corr["id"], sd, s_cm, allow_repeat=(sweep_round >= 4))
-                    hit = _try_place_on_corridor(geo, corr, s_cm, sd, cands, occupied_polys)
+                    if not ignore_caps and _corr_count(cid) >= corr_caps[cid]:
+                        break
+                    cands = _next_design_order(cid, sd, s_cm, allow_repeat=(sweep_round >= 3))
+                    hit = _try_place_on_corridor(geo, corr, s_cm, sd, cands, occupied_polys, all_corridors, no_build)
                     if hit is not None:
                         cx, cy, cz, yaw, d_idx, fp, used_sd = hit
-                        slot_seq += 1
-                        used_designs.add(d_idx)
-                        occupied_polys.append(geom.world_footprint_corners((cx, cy, cz), yaw, fp, pad_cm=10.0))
-                        placed_specs.append({"corr": corr, "s": s_cm, "side": used_sd, "cx": cx, "cy": cy, "cz": cz, "yaw": yaw, "d_idx": d_idx, "fp": fp})
-                s_cm += step_cm
+                        _record_lot(corr, s_cm, used_sd, cx, cy, cz, yaw, d_idx, fp)
         sweep_round += 1
 
     if len(placed_specs) != target:
         raise RuntimeError(f"District D{d_num} placed {len(placed_specs)}/{target} modular buildings")
 
-    # Select exact openStorefronts quota, preferring commercial typologies & street frontage.
+    # Select exact openStorefronts quota while preserving exact 1-floor OpenStorefront counts (339 total working doors).
     placed_specs.sort(key=lambda sp_item: (sp_item["corr"]["id"], sp_item["s"], sp_item["side"]))
     sf_quota = d_info["openStorefronts"]
-    sf_order = sorted(
-        range(len(placed_specs)),
-        key=lambda idx: (
-            0 if placed_specs[idx]["d_idx"] in (3, 4, 5, 6, 7) else 1,
-            0 if placed_specs[idx]["corr"]["kind"] in ("quay", "street") else 1,
-            idx,
-        ),
-    )
-    sf_indices = set(sf_order[:sf_quota])
+    one_floor_sf_target = {1: 0, 2: 5, 3: 0, 4: 3, 5: 0, 6: 0}[d_num]
+
+    def _sf_priority(idx: int) -> Tuple[int, int, int, int]:
+        ps = placed_specs[idx]
+        corr_id = ps["corr"]["id"]
+        hero_prio = 0
+        if ps.get("force_sf"):
+            hero_prio = -2
+        elif d_num == 1 and corr_id == "LNK_D1_WharfQuayCenter":
+            hero_prio = -1
+        elif d_num == 4 and corr_id == "LNK_D4_LanternStreetWest" and -5800 <= ps["cy"] <= 3800:
+            hero_prio = -1
+        elif d_num == 2 and corr_id in ("LNK_D2_BazaarWestLoop", "LNK_D2_NorthCanalNorthBank", "LNK_D2_SouthCanalNorthBank"):
+            hero_prio = -1
+        elif d_num == 6 and corr_id == "LNK_D6_PilgrimStairway":
+            hero_prio = -1
+        type_prio = 0 if ps["d_idx"] in (3, 4, 5, 6, 7) else 1
+        kind_prio = 0 if ps["corr"]["kind"] in ("quay", "street") else 1
+        return (hero_prio, type_prio, kind_prio, idx)
+
+    forced_sf = [i for i, ps in enumerate(placed_specs) if ps.get("force_sf")]
+    one_floor_cands = [i for i, ps in enumerate(placed_specs) if ps["d_idx"] in (1, 2) and i not in forced_sf]
+    multi_floor_cands = [i for i, ps in enumerate(placed_specs) if ps["d_idx"] >= 3 and i not in forced_sf]
+    one_floor_cands.sort(key=_sf_priority)
+    multi_floor_cands.sort(key=_sf_priority)
+
+    sf_indices: set[int] = set(forced_sf)
+    for i in one_floor_cands[:one_floor_sf_target]:
+        sf_indices.add(i)
+    for i in multi_floor_cands:
+        if len(sf_indices) >= sf_quota:
+            break
+        sf_indices.add(i)
+    if len(sf_indices) < sf_quota:
+        for i in one_floor_cands[one_floor_sf_target:]:
+            if len(sf_indices) >= sf_quota:
+                break
+            sf_indices.add(i)
 
     district_lots: List[Dict[str, Any]] = []
     mod_rooms = 0
@@ -393,6 +603,7 @@ def _emit_modular_district(
         is_sf = idx in sf_indices
         use_list = d_info["commercialUses"] if is_sf else d_info["uses"]
         use_name = use_list[(idx + geom.digest_int(bid, 3)) % len(use_list)]
+        frame_name = ps.get("force_frame") or (sp.STOREFRONT_FRAMES[idx % 2] if is_sf else None)
         lot = {
             "id": bid,
             "kind": "Modular",
@@ -403,7 +614,7 @@ def _emit_modular_district(
             "yawDeg": yaw,
             "footprintCm": ps["fp"],
             "apertureKind": "OpenStorefront" if is_sf else "WorkingDoor",
-            "storefrontFrame": sp.STOREFRONT_FRAMES[idx % 2] if is_sf else None,
+            "storefrontFrame": frame_name if is_sf else None,
             "streetLinkId": ps["corr"]["id"],
             "use": use_name,
             "means": means_tiers[geom.digest_int(bid + ":m", len(means_tiers))],
@@ -428,6 +639,11 @@ def _emit_modular_district(
         for fl in range(floors):
             sp_id = f"{bid}_Sp_{fl + 1:02d}"
             p_i = (p0_idx + fl * (1 + (b_idx % 5))) % len(sp.ROOM_PURPOSES)
+            purpose_name = sp.ROOM_PURPOSES[p_i]
+            if fl == 0 and ps.get("force_purpose"):
+                purpose_name = ps["force_purpose"]
+            elif fl == 0 and is_sf and d_num == 4 and ps["corr"]["id"] == "LNK_D4_LanternStreetWest":
+                purpose_name = ("Kitchen", "Dining", "TeaParlor")[b_idx % 3]
             l_i = (l0_idx + fl) % 4
             z0 = fl * 360
             spaces_by_d[d_num].append(
@@ -435,7 +651,7 @@ def _emit_modular_district(
                     "id": sp_id,
                     "buildingId": bid,
                     "floor": fl,
-                    "purpose": sp.ROOM_PURPOSES[p_i],
+                    "purpose": purpose_name,
                     "layout": sp.LAYOUT_LETTERS[l_i],
                     "anchorCm": [0, 0, z0],
                     "yawDeg": 0,
@@ -514,7 +730,7 @@ def _emit_waterfront_hubs_and_boatsheds(
     cover_by_d: Dict[int, List[Dict[str, Any]]],
     links_by_d: Dict[int, List[Dict[str, Any]]],
 ) -> None:
-    for corr in sp.STREET_CORRIDOR_SPECS:
+    for corr in _all_street_corridors():
         d_num = corr["district"]
         pts = [[px, py, geom.terrain_elevation_cm(px, py, d_num)] for px, py in corr["xy"]]
         links_by_d[d_num].append(
@@ -533,7 +749,7 @@ def _emit_waterfront_hubs_and_boatsheds(
             }
         )
 
-    for hub in sp.HUB_SPECS:
+    for hub in _all_hub_specs():
         d_num = hub["district"]
         cx, cy = hub["center"]
         hx, hy = hub["half"]
@@ -865,124 +1081,381 @@ def _emit_berths(geo: geom.TerrainGeography, berths_by_d: Dict[int, List[Dict[st
         )
 
 
+def _connective_specs() -> List[Tuple[str, int, int, str, float, Optional[Tuple[int, int, int]], float, int]]:
+    """Explicit 60-entry ART-033 placement table: (subfamily, var_idx, d_num, link_id, frac, abs_xy_yaw, side_offset_cm, headroom_cm)."""
+    return [
+        # Paifang (6) — straddling primary hero avenues & shrine processional axis
+        ("Paifang", 1, 1, "LNK_D1_WharfQuayCenter", 0.44, None, 0.0, 420),           # CONN_D1_001 (2A arrival wharf axis)
+        ("Paifang", 2, 2, "LNK_D2_NorthCanalNorthBank", 0.14, None, 0.0, 420),       # CONN_D2_002
+        ("Paifang", 3, 3, "LNK_D3_CustomsAvenue", 0.14, None, 0.0, 420),             # CONN_D3_003 (Customs approach)
+        ("Paifang", 4, 4, "LNK_D4_LanternStreetWest", 0.12, None, 0.0, 420),         # CONN_D4_004
+        ("Paifang", 5, 5, "LNK_D5_LowerHutong", 0.30, None, 0.0, 420),               # CONN_D5_005
+        ("Paifang", 6, 6, "LNK_D6_ShrineProcession", 0.58, (-4930, 24480, 256), 0.0, 420),  # CONN_D6_006 (6A pale shrine paifang)
+        # CourtyardWall (12) — moon gates & walled compounds; clear of 1B fork
+        ("CourtyardWall", 1, 1, "LNK_D1_InlandMarketLane", 0.35, None, 130.0, 300),
+        ("CourtyardWall", 2, 2, "LNK_D2_NorthMarketAlley", 0.25, None, 130.0, 300),
+        ("CourtyardWall", 3, 3, "LNK_D3_CustomsAvenue", 0.24, None, 150.0, 300),
+        ("CourtyardWall", 4, 4, "LNK_D4_TeahouseRidgeLane", 0.72, None, 140.0, 300),  # Moved out of 1B left fork
+        ("CourtyardWall", 5, 5, "LNK_D5_MidTerraceHutong", 0.22, (19280, -17550, 267), 0.0, 300),  # CONN_D5_011 (3A moon gate -> bamboo court)
+        ("CourtyardWall", 6, 6, "LNK_D6_WestHeadlandTerrace", 0.30, None, 130.0, 300),
+        ("CourtyardWall", 7, 1, "LNK_D1_WharfQuaySouth", 0.65, None, 130.0, 300),
+        ("CourtyardWall", 8, 2, "LNK_D2_SouthMarketAlley", 0.75, None, 130.0, 300),
+        ("CourtyardWall", 9, 3, "LNK_D3_GuildhallPromenade", 0.44, None, 150.0, 300),
+        ("CourtyardWall", 10, 4, "LNK_D4_TeahouseRidgeLane", 0.34, None, 140.0, 300),
+        ("CourtyardWall", 11, 5, "LNK_D5_MidTerraceHutong", 0.68, (19420, 4450, 267), 0.0, 300),    # Second D5 moon gate -> bamboo court
+        ("CourtyardWall", 12, 6, "LNK_D6_EastRidgeVillage", 0.74, None, 130.0, 300),
+        # MarketArcade (8) — sheltered wharf/canal/teahouse bazaar arcades (incl. 8A rain quay)
+        ("MarketArcade", 1, 1, "LNK_D1_WharfQuayCenter", 0.22, (-16050, -2800, 82), 0.0, 360),
+        ("MarketArcade", 2, 2, "LNK_D2_NorthCanalNorthBank", 0.38, (-2400, -5420, 1), 0.0, 360),
+        ("MarketArcade", 3, 2, "LNK_D2_BazaarWestLoop", 0.28, (-5820, -1180, 99), 0.0, 360),
+        ("MarketArcade", 4, 2, "LNK_D2_SouthCanalNorthBank", 0.56, (180, 8260, 174), 0.0, 360),   # 8A covered quay arcade beside wet canal
+        ("MarketArcade", 5, 4, "LNK_D4_TeahouseRidgeLane", 0.36, None, 0.0, 360),
+        ("MarketArcade", 6, 4, "LNK_D4_TeahouseRidgeLane", 0.62, None, 0.0, 360),   # Moved off 1B stair throat
+        ("MarketArcade", 7, 1, "LNK_D1_WharfQuaySouth", 0.54, None, 0.0, 360),
+        ("MarketArcade", 8, 4, "LNK_D4_LanternStreetWest", 0.78, None, 0.0, 360),
+        # OverheadSpan (12) — staggered bazaar awnings (4B), alley laundry (3A), bunting (7A)
+        ("OverheadSpan", 1, 1, "LNK_D1_WharfQuayCenter", 0.62, None, 0.0, 350),
+        ("OverheadSpan", 2, 2, "LNK_D2_BazaarCenterLane", 0.34, (-4250, 140, 0), 0.0, 295),       # 4B staggered overhead canvas
+        ("OverheadSpan", 3, 3, "LNK_D3_CustomsAvenue", 0.64, None, 0.0, 350),
+        ("OverheadSpan", 4, 4, "LNK_D4_LanternStreetWest", 0.42, None, 0.0, 350),                 # 7A lantern street bunting
+        ("OverheadSpan", 5, 5, "LNK_D5_MidTerraceHutong", 0.21, (18945, -17980, 94), 0.0, 285),  # 3A hanging alley laundry
+        ("OverheadSpan", 6, 6, "LNK_D6_WestHeadlandTerrace", 0.48, None, 0.0, 350),
+        ("OverheadSpan", 7, 1, "LNK_D1_WharfQuaySouth", 0.68, None, 0.0, 350),
+        ("OverheadSpan", 8, 2, "LNK_D2_BazaarCenterLane", 0.68, (-3250, 140, 0), 0.0, 295),       # 4B staggered overhead canvas/bunting
+        ("OverheadSpan", 9, 3, "LNK_D3_EasternCivicLane", 0.50, None, 0.0, 295),
+        ("OverheadSpan", 10, 4, "LNK_D4_LanternStreetWest", 0.82, None, 0.0, 350),
+        ("OverheadSpan", 11, 5, "LNK_D5_LowerHutong", 0.42, None, 0.0, 285),
+        ("OverheadSpan", 12, 6, "LNK_D6_EastRidgeVillage", 0.62, None, 0.0, 285),
+        # MasonryRetain (10) — stair flights (3,5,6,10), tree pits (7,8,9), retaining walls (1,2,4)
+        ("MasonryRetain", 1, 1, "LNK_D1_InlandMarketLane", 0.45, None, -120.0, 0),
+        ("MasonryRetain", 2, 2, "LNK_D2_BazaarEastAvenue", 0.45, None, -120.0, 0),
+        ("MasonryRetain", 3, 3, "LNK_D3_CustomsAvenue", 0.14, (-4200, -19180, 90), 0.0, 0),      # D3 formal raised Customs stair approach
+        ("MasonryRetain", 4, 4, "LNK_D4_TeahouseRidgeLane", 0.45, None, -120.0, 0),
+        ("MasonryRetain", 5, 5, "LNK_D5_MidTerraceHutong", 0.25, (18620, -16900, 94), 0.0, 0),   # 3A stepped laundry lane masonry stair
+        ("MasonryRetain", 6, 6, "LNK_D6_PilgrimStairway", 0.46, None, -110.0, 0),
+        ("MasonryRetain", 7, 1, "LNK_D1_WharfQuaySouth", 0.58, (-13650, -14800, 83), 0.0, 0),    # Tree pit 07
+        ("MasonryRetain", 8, 2, "LNK_D2_NorthMarketAlley", 0.56, (545, 12355, 351), 0.0, 0),     # Tree pit 08
+        ("MasonryRetain", 9, 3, "LNK_D3_GuildhallPromenade", 0.52, (3580, -24100, 0), 0.0, 0),   # Tree pit 09
+        ("MasonryRetain", 10, 4, "LNK_D4_TeahouseCrossSouth", 0.34, (9650, -6380, 12), 0.0, 0),  # 1B uphill fork stair flight
+        # CivicFocal (12) — wells (1,8), notice boards (2,9), shrines (3,10), lions (4,11), drums/braziers (5,6,7,12)
+        ("CivicFocal", 1, 1, "LNK_D1_WharfQuayCenter", 0.30, (-14350, -2100, 82), 0.0, 0),
+        ("CivicFocal", 2, 2, "LNK_D2_BazaarWestLoop", 0.46, (-5380, -680, 99), 0.0, 0),
+        ("CivicFocal", 3, 3, "LNK_D3_GuildhallPromenade", 0.42, (1050, -23650, 0), 0.0, 0),
+        ("CivicFocal", 4, 4, "LNK_D4_LanternStreetWest", 0.80, (9750, 8850, 180), 0.0, 0),       # CONN_D4_052 stone lion moved to MartialHall forecourt (off 7A!)
+        ("CivicFocal", 5, 5, "LNK_D5_MidTerraceHutong", 0.68, (18950, 1200, 94), 0.0, 0),
+        ("CivicFocal", 6, 6, "LNK_D6_ShrineProcession", 0.80, (-5550, 23780, 180), 0.0, 0),
+        ("CivicFocal", 7, 1, "LNK_D1_WharfQuayNorth", 0.55, (-13250, 11850, 83), 0.0, 0),
+        ("CivicFocal", 8, 2, "LNK_D2_NorthCanalNorthBank", 0.60, (740, -5240, 1), 0.0, 0),
+        ("CivicFocal", 9, 3, "LNK_D3_CustomsAvenue", 0.14, (-4860, -18700, 90), 0.0, 0),          # Jianghu notice board in Customs Weighing Yard
+        ("CivicFocal", 10, 4, "LNK_D4_TeahouseCrossSouth", 0.60, (9400, -3900, 270), 0.0, 0),    # CONN_D4_058 moved off 7A lane to Teahouse plaza edge
+        ("CivicFocal", 11, 5, "LNK_D5_LowerHutong", 0.39, (17020, -10680, 94), 0.0, 0),
+        ("CivicFocal", 12, 6, "LNK_D6_ShrineProcession", 0.80, (-4500, 23780, 180), 0.0, 0),
+    ]
+
+
 def _emit_connectives(
     connectives_by_d: Dict[int, List[Dict[str, Any]]],
     cover_by_d: Dict[int, List[Dict[str, Any]]],
+    occupied_polys: List[List[Tuple[float, float]]],
 ) -> None:
-    corrs_by_d = {d: [c for c in sp.STREET_CORRIDOR_SPECS if c["district"] == d] for d in range(1, 7)}
-    hubs_by_d = {d: [h for h in sp.HUB_SPECS if h["district"] == d] for d in range(1, 7)}
-    arcade_fracs = (0.32, 0.36, 0.28, 0.32, 0.36, 0.28, 0.68, 0.72)
-    seq = 0
-    for sub, cnt in sp.ART033_SUBFAMILIES:
-        for i in range(1, cnt + 1):
-            seq += 1
-            d_num = ((i - 1) % 6) + 1
-            if sub == "MarketArcade":
-                d_num = (1, 2, 2, 2, 4, 4, 1, 4)[i - 1]
-            corr = corrs_by_d[d_num][(i - 1) % len(corrs_by_d[d_num])]
-            hub = hubs_by_d[d_num][(i - 1) % len(hubs_by_d[d_num])]
-            if sub == "Paifang":
-                frac = 0.12
-            elif sub == "MarketArcade":
-                frac = arcade_fracs[i - 1]
-            elif sub == "OverheadSpan":
-                frac = 0.48 if i <= 6 else 0.84
-            elif sub == "CourtyardWall":
-                frac = 0.22 if i <= 6 else 0.76
-            elif sub == "MasonryRetain":
-                frac = 0.40 if i <= 6 else 0.60
-            else:
-                frac = 0.50
+    corr_by_id = {c["id"]: c for c in _all_street_corridors()}
+    specs = _connective_specs()
+    used_centers: set[Tuple[int, int, int]] = set()
+    for seq, (sub, var_i, d_num, link_id, frac, abs_xy_yaw, side_off, headroom) in enumerate(specs, start=1):
+        corr = corr_by_id[link_id]
+        if abs_xy_yaw is not None:
+            cx, cy, yaw = abs_xy_yaw
+        else:
             px, py, tx, ty = geom.sample_polyline_frac(corr["xy"], frac)
-            cx, cy = int(round(px)), int(round(py))
             yaw = int(round(math.degrees(math.atan2(ty, tx)))) % 360
-            if sub == "CourtyardWall":
+            if side_off != 0.0:
                 nx, ny = -ty, tx
-                cx = int(round(px + nx * (corr["widthCm"] * 0.5 + 120.0)))
-                cy = int(round(py + ny * (corr["widthCm"] * 0.5 + 120.0)))
-            elif sub == "MasonryRetain":
-                nx, ny = ty, -tx
-                cx = int(round(px + nx * (corr["widthCm"] * 0.5 + 120.0)))
-                cy = int(round(py + ny * (corr["widthCm"] * 0.5 + 120.0)))
-            elif sub == "CivicFocal":
-                sign = -1 if i <= 6 else 1
-                cx = hub["center"][0] + sign * (280 + ((i - 1) % 3) * 180)
-                cy = hub["center"][1] + sign * (180 + ((i - 1) % 2) * 160)
+                sign = 1.0 if side_off > 0 else -1.0
+                off = corr["widthCm"] * 0.5 + abs(side_off)
+                cx = int(round(px + nx * sign * off))
+                cy = int(round(py + ny * sign * off))
+            else:
+                cx, cy = int(round(px)), int(round(py))
+        cz = geom.terrain_elevation_cm(cx, cy, d_num)
+        while (cx, cy, cz) in used_centers:
+            cx += 30
             cz = geom.terrain_elevation_cm(cx, cy, d_num)
+        used_centers.add((cx, cy, cz))
 
-            headroom = 0
-            if sub == "Paifang":
-                headroom = 420
+        if sub == "OverheadSpan":
+            headroom = max(headroom, corr["headroomMinCm"] + 15)
+        tree_bounds = [cx - 120, cy - 120, cx + 120, cy + 120] if (sub == "MasonryRetain" and var_i in (7, 8, 9)) else None
+        cid = f"CONN_D{d_num}_{seq:03d}"
+        connectives_by_d[d_num].append(
+            {
+                "id": cid,
+                "districtId": sp.DISTRICTS[d_num - 1]["id"],
+                "design": f"SM_Conn_{sub}_{var_i:02d}",
+                "subfamily": sub,
+                "linkId": corr["id"],
+                "centerCm": [cx, cy, cz],
+                "yawDeg": yaw % 360,
+                "headroomClearCm": headroom,
+                "treePitBoundsCm": tree_bounds,
+            }
+        )
+        # Reserve solid non-straddling connectives so modular lots & stalls never intersect them.
+        if sub in ("CourtyardWall", "CivicFocal", "MasonryRetain", "MarketArcade"):
+            if sub == "CivicFocal":
+                half_x, half_y = 140, 140
             elif sub == "MarketArcade":
-                headroom = 360
-            elif sub == "OverheadSpan":
-                headroom = 340 if corr["widthCm"] >= 500 else 285
-            elif sub == "CourtyardWall":
-                headroom = 300
-
-            tree_bounds = [cx - 120, cy - 120, cx + 120, cy + 120] if (sub == "MasonryRetain" and i in (7, 8, 9)) else None
-            cid = f"CONN_D{d_num}_{seq:03d}"
-            connectives_by_d[d_num].append(
+                half_x, half_y = 430, 270
+            elif sub == "MasonryRetain":
+                half_x, half_y = (140, 140) if tree_bounds else (240, 100)
+            else:
+                half_x, half_y = 240, 90
+            fp = [[-half_x, -half_y], [half_x, -half_y], [half_x, half_y], [-half_x, half_y]]
+            occupied_polys.append(geom.world_footprint_corners((cx, cy, cz), yaw, fp, pad_cm=20.0))
+        if sub == "MarketArcade":
+            cover_by_d[d_num].append(
                 {
-                    "id": cid,
-                    "districtId": sp.DISTRICTS[d_num - 1]["id"],
-                    "design": f"SM_Conn_{sub}_{i:02d}",
-                    "subfamily": sub,
-                    "linkId": corr["id"],
-                    "centerCm": [cx, cy, cz],
-                    "yawDeg": yaw,
-                    "headroomClearCm": headroom,
-                    "treePitBoundsCm": tree_bounds,
+                    "id": f"COV_{cid}",
+                    "ownerId": cid,
+                    "boxCm": geom.world_box_from_local((cx, cy, cz), yaw, 420, 260, 0, min(380, 5900 - cz)),
+                    "kind": "Arcade",
                 }
             )
-            if sub == "MarketArcade":
-                cover_by_d[d_num].append(
-                    {
-                        "id": f"COV_{cid}",
-                        "ownerId": cid,
-                        "boxCm": geom.world_box_from_local((cx, cy, cz), yaw, 420, 260, 0, min(380, 5900 - cz)),
-                        "kind": "Arcade",
-                    }
-                )
+
+
+def _stall_slot_valid(
+    geo: geom.TerrainGeography,
+    d_num: int,
+    cx: int,
+    cy: int,
+    yaw: int,
+    corridors: Sequence[Dict[str, Any]],
+    occupied_polys: Sequence[List[Tuple[float, float]]],
+) -> bool:
+    fp = [[-135, -95], [135, -95], [135, 95], [-135, 95]]
+    zs: List[int] = []
+    for sx, sy in geom.world_footprint_sample_points((cx, cy, 0), yaw, fp):
+        if not geo.is_dry_land(sx, sy, 650.0, 550.0):
+            return False
+        cname, cdist, chw = geo.nearest_canal_info(sx, sy)
+        min_canal = chw + (250.0 if cname == "Cross" else 250.0)
+        if cdist < min_canal:
+            return False
+        for corr in corridors:
+            d, _, _, _ = geom.project_to_polyline(float(sx), float(sy), corr["xy"])
+            if d < corr["widthCm"] * 0.5 + 15.0:
+                return False
+        zs.append(geom.terrain_elevation_cm(sx, sy, d_num))
+    if max(zs) - min(zs) > 22:
+        return False
+    cand_poly = geom.world_footprint_corners((cx, cy, 0), yaw, fp, pad_cm=20.0)
+    for occ in occupied_polys:
+        if geom.obb_overlap_sat(cand_poly, occ):
+            return False
+    return True
+
+
+def _build_hub_stall_candidates(
+    geo: geom.TerrainGeography,
+    hub: Dict[str, Any],
+    corr_by_id: Dict[str, Dict[str, Any]],
+    all_corridors: Sequence[Dict[str, Any]],
+) -> List[Tuple[int, int, int]]:
+    hid = hub["id"]
+    d_num = hub["district"]
+    hcx, hcy = hub["center"]
+    hhx, hhy = hub["half"]
+    cands: List[Tuple[int, int, int]] = []
+
+    if hid == "HUB_D1_01":
+        # 2A: Curving fish-market & cargo stalls hugging the Twin-Ford arrival quay edge (facing East into quay).
+        for py in range(-3400, 350, 310):
+            coast = int(round(geo.coast_x_cm(py)))
+            cands.append((coast + 880, py, 90))
+        corr = corr_by_id[hub["link"]]
+        clen = geom.polyline_length(corr["xy"])
+        for s_cm in range(500, int(clen) - 400, 320):
+            px, py, tx, ty = geom.sample_polyline_at(corr["xy"], float(s_cm))
+            nx, ny = -ty, tx
+            k = int(round(math.degrees(math.atan2(ty, tx)))) % 360
+            for sd in (-1, 1):
+                off = corr["widthCm"] * 0.5 + 135.0
+                cands.append((int(round(px + nx * sd * off)), int(round(py + ny * sd * off)), (k if sd == 1 else k + 180) % 360))
+    elif hid == "HUB_D2_01":
+        # 4B: Continuous double-sided bazaar stalls flanking BOTH sides of LNK_D2_BazaarCenterLane + plaza rows.
+        for x in range(-5000, -2450, 310):
+            cands.append((x, -210, 180))
+            cands.append((x, 490, 0))
+        for x in range(-4900, -2450, 320):
+            cands.append((x, 1180, 180))
+            cands.append((x, 1880, 0))
+        for x in range(-4900, -2450, 320):
+            cands.append((x, -1100, 180))
+            cands.append((x, -1650, 0))
+    elif hid in ("HUB_D2_02", "HUB_D2_04"):
+        # Continuous canal-bank market edge along BOTH curbs of NorthCanalNorthBank & SouthCanalNorthBank.
+        corr = corr_by_id[hub["link"]]
+        clen = geom.polyline_length(corr["xy"])
+        for s_cm in range(450, int(clen) - 350, 290):
+            px, py, tx, ty = geom.sample_polyline_at(corr["xy"], float(s_cm))
+            nx, ny = -ty, tx
+            k = int(round(math.degrees(math.atan2(ty, tx)))) % 360
+            for sd in (-1, 1):
+                for gap in (100.0, 130.0):
+                    off = corr["widthCm"] * 0.5 + gap
+                    cands.append((int(round(px + nx * sd * off)), int(round(py + ny * sd * off)), (k if sd == 1 else k + 180) % 360))
+    elif hid == "HUB_D3_01":
+        # D3 Customs Weighing Yard: flanking both sides of the central Customs approach.
+        for py in range(-19050, -17150, 320):
+            cands.append((-4980, py, 90))
+            cands.append((-3420, py, 270))
+            cands.append((-5420, py, 90))
+            cands.append((-2980, py, 270))
+    elif hid == "HUB_D3_02":
+        # D3 Guildhall Forecourt: flanking both sides of the Guildhall promenade plaza.
+        for px in range(1100, 4100, 340):
+            cands.append((px, -23400, 180))
+            cands.append((px, -24250, 0))
+    elif hid == "HUB_D4_01":
+        # 7A: Double-sided Lantern Dining & Night-Market Strip strictly in y in [-4200, +2000], clear of 1B junction.
+        corr = corr_by_id[hub["link"]]
+        for s_cm in range(9200, 15800, 310):
+            px, py, tx, ty = geom.sample_polyline_at(corr["xy"], float(s_cm))
+            nx, ny = -ty, tx
+            k = int(round(math.degrees(math.atan2(ty, tx)))) % 360
+            for sd in (-1, 1):
+                off = corr["widthCm"] * 0.5 + 115.0
+                cands.append((int(round(px + nx * sd * off)), int(round(py + ny * sd * off)), (k if sd == 1 else k + 180) % 360))
+    elif hid == "HUB_D6_02":
+        # 6A: Votive & incense stalls flanking BOTH sides of the Harbor Shrine processional stair & paifang.
+        corr = corr_by_id[hub["link"]]
+        clen = geom.polyline_length(corr["xy"])
+        for s_cm in range(250, int(clen) - 180, 310):
+            px, py, tx, ty = geom.sample_polyline_at(corr["xy"], float(s_cm))
+            nx, ny = -ty, tx
+            k = int(round(math.degrees(math.atan2(ty, tx)))) % 360
+            for sd in (-1, 1):
+                off = corr["widthCm"] * 0.5 + 135.0
+                cands.append((int(round(px + nx * sd * off)), int(round(py + ny * sd * off)), (k if sd == 1 else k + 180) % 360))
+    else:
+        # Curb-aligned double-sided stalls along the hub's serving street + clean hub rows.
+        corr = corr_by_id[hub["link"]]
+        _, s_hub, _, _ = geom.project_to_polyline(float(hcx), float(hcy), corr["xy"])
+        clen = geom.polyline_length(corr["xy"])
+        s_lo = max(350.0, s_hub - max(hhx, hhy) - 1800.0)
+        s_hi = min(clen - 350.0, s_hub + max(hhx, hhy) + 1800.0)
+        s_cur = s_lo
+        while s_cur <= s_hi:
+            px, py, tx, ty = geom.sample_polyline_at(corr["xy"], s_cur)
+            nx, ny = -ty, tx
+            k = int(round(math.degrees(math.atan2(ty, tx)))) % 360
+            for sd in (-1, 1):
+                off = corr["widthCm"] * 0.5 + 135.0
+                cands.append((int(round(px + nx * sd * off)), int(round(py + ny * sd * off)), (k if sd == 1 else k + 180) % 360))
+            s_cur += 320.0
+        for row_y in range(hcy - hhy + 220, hcy + hhy - 200, 340):
+            for row_x in range(hcx - hhx + 220, hcx + hhx - 200, 340):
+                cands.append((row_x, row_y, 90 if ((row_y // 340) % 2 == 0) else 270))
+
+    # Fallback curb sweep along the hub's link if extra slots are needed.
+    corr = corr_by_id[hub["link"]]
+    clen = geom.polyline_length(corr["xy"])
+    for s_cm in range(350, int(clen) - 300, 300):
+        px, py, tx, ty = geom.sample_polyline_at(corr["xy"], float(s_cm))
+        nx, ny = -ty, tx
+        k = int(round(math.degrees(math.atan2(ty, tx)))) % 360
+        for sd in (-1, 1):
+            for gap in (135.0, 360.0):
+                off = corr["widthCm"] * 0.5 + gap
+                cands.append((int(round(px + nx * sd * off)), int(round(py + ny * sd * off)), (k if sd == 1 else k + 180) % 360))
+    return cands
 
 
 def _emit_stalls_and_scenes(
+    geo: geom.TerrainGeography,
+    occupied_polys: List[List[Tuple[float, float]]],
     lots_by_d: Dict[int, List[Dict[str, Any]]],
     stalls_by_d: Dict[int, List[Dict[str, Any]]],
     scenes_by_d: Dict[int, List[Dict[str, Any]]],
 ) -> None:
-    corrs_by_d = {d: [c for c in sp.STREET_CORRIDOR_SPECS if c["district"] == d] for d in range(1, 7)}
+    all_corridors = _all_street_corridors()
+    corr_by_id = {c["id"]: c for c in all_corridors}
+    hubs_all = _all_hub_specs()
+    stall_occ = list(occupied_polys)
+
     for d_info in sp.DISTRICTS:
         d_num, d_id = d_info["num"], d_info["id"]
-        hubs = [h for h in sp.HUB_SPECS if h["district"] == d_num]
+        hubs = [h for h in hubs_all if h["district"] == d_num]
+        cand_pools = {h["id"]: _build_hub_stall_candidates(geo, h, corr_by_id, all_corridors) for h in hubs}
+        cand_idx = {h["id"]: 0 for h in hubs}
+
         for st_i in range(d_info["stalls"]):
             hub = hubs[st_i % len(hubs)]
-            row_i = st_i // len(hubs)
-            col_sign = 1 if (row_i % 2 == 0) else -1
-            cx = hub["center"][0] + ((row_i // 2) % 5 - 2) * 380
-            cy = hub["center"][1] + col_sign * (180 + (row_i % 3) * 260)
+            hid = hub["id"]
+            pool = cand_pools[hid]
+            chosen: Optional[Tuple[int, int, int]] = None
+            while cand_idx[hid] < len(pool):
+                cx, cy, yaw = pool[cand_idx[hid]]
+                cand_idx[hid] += 1
+                if _stall_slot_valid(geo, d_num, cx, cy, yaw, all_corridors, stall_occ):
+                    chosen = (cx, cy, yaw)
+                    break
+            if chosen is None:
+                # Search remaining district corridors for a guaranteed dry flat curb slot.
+                for d_corr in (c for c in all_corridors if c["district"] == d_num):
+                    clen = geom.polyline_length(d_corr["xy"])
+                    for s_cm in range(350, int(clen) - 300, 280):
+                        px, py, tx, ty = geom.sample_polyline_at(d_corr["xy"], float(s_cm))
+                        nx, ny = -ty, tx
+                        k = int(round(math.degrees(math.atan2(ty, tx)))) % 360
+                        for sd in (-1, 1):
+                            off = d_corr["widthCm"] * 0.5 + 115.0
+                            fx, fy = int(round(px + nx * sd * off)), int(round(py + ny * sd * off))
+                            fyaw = (k if sd == 1 else k + 180) % 360
+                            if _stall_slot_valid(geo, d_num, fx, fy, fyaw, all_corridors, stall_occ):
+                                chosen = (fx, fy, fyaw)
+                                break
+                        if chosen is not None:
+                            break
+                    if chosen is not None:
+                        break
+            if chosen is None:
+                raise RuntimeError(f"Failed to place dry flat stall STL_D{d_num}_{st_i + 1:03d}")
+            cx, cy, yaw = chosen
+            stall_occ.append(geom.world_footprint_corners((cx, cy, 0), yaw, [[-135, -95], [135, -95], [135, 95], [-135, 95]], pad_cm=20.0))
             cz = geom.terrain_elevation_cm(cx, cy, d_num)
             is_steam = (d_num in (1, 2, 4)) and (st_i % 4 == 0)
             stalls_by_d[d_num].append(
                 {
                     "id": f"STL_D{d_num}_{st_i + 1:03d}",
                     "districtId": d_id,
-                    "hubId": hub["id"],
+                    "hubId": hid,
                     "linkId": hub["link"],
                     "design": f"SM_Trade_Stall_{(st_i % 36) + 1:02d}",
                     "centerCm": [cx, cy, cz],
-                    "yawDeg": (st_i * 23 + d_num * 17) % 360,
+                    "yawDeg": yaw % 360,
                     "canopyBoxCm": [cx - 140, cy - 120, cz + 210, cx + 140, cy + 120, cz + 290],
                     "steamSource": is_steam,
                     "walkLaneClearCm": 220 + (st_i % 4) * 25,
                 }
             )
 
+        # Prioritize hero corridor & OpenStorefront lots for outdoor activity scenes.
         mod_lots = [l for l in lots_by_d[d_num] if l["kind"] == "Modular"]
+        mod_lots.sort(
+            key=lambda l: (
+                0 if l["apertureKind"] == "OpenStorefront" else 1,
+                0 if l["streetLinkId"] in (
+                    "LNK_D1_WharfQuayCenter", "LNK_D2_BazaarWestLoop", "LNK_D2_NorthCanalNorthBank",
+                    "LNK_D2_SouthCanalNorthBank", "LNK_D3_CustomsAvenue", "LNK_D4_LanternStreetWest",
+                    "LNK_D5_MidTerraceHutong", "LNK_D6_PilgrimStairway",
+                ) else 1,
+                l["id"],
+            )
+        )
         for sc_i in range(1, d_info["scenes"] + 1):
             host_lot = mod_lots[(sc_i - 1) % len(mod_lots)]
             hcx, hcy, hcz = host_lot["centerCm"]
-            corr = corrs_by_d[d_num][(sc_i - 1) % len(corrs_by_d[d_num])]
+            hy = max(abs(pt[1]) for pt in host_lot["footprintCm"])
             sc_id = f"SCN_D{d_num}_{sc_i:02d}"
             items = [
                 {
@@ -993,12 +1466,12 @@ def _emit_stalls_and_scenes(
                 }
                 for it_i in range(4)
             ]
-            front_pt = geom.local_to_world((hcx, hcy, hcz), host_lot["yawDeg"], (0, -320, 0))
+            front_pt = geom.local_to_world((hcx, hcy, hcz), host_lot["yawDeg"], (0, -(hy + 120), 0))
             scenes_by_d[d_num].append(
                 {
                     "id": sc_id,
                     "lotId": host_lot["id"],
-                    "linkId": host_lot.get("streetLinkId") or corr["id"],
+                    "linkId": host_lot["streetLinkId"],
                     "centerCm": front_pt,
                     "yawDeg": host_lot["yawDeg"],
                     "activity": sp.SCENE_ACTIVITIES[(d_num * 3 + sc_i) % len(sp.SCENE_ACTIVITIES)],
@@ -1022,6 +1495,7 @@ def generate_layout_files(repo_root: Optional[Path] = None) -> Dict[str, bytes]:
 
     occupied_polys: List[List[Tuple[float, float]]] = []
     _emit_landmarks(geo, occupied_polys, lots_by_d, spaces_by_d, cover_by_d, links_by_d, doors_by_d)
+    _emit_connectives(connectives_by_d, cover_by_d, occupied_polys)
 
     preset_cursor = [0]
     modular_room_count = 0
@@ -1034,8 +1508,7 @@ def generate_layout_files(repo_root: Optional[Path] = None) -> Dict[str, bytes]:
 
     _emit_waterfront_hubs_and_boatsheds(geo, lots_by_d, cover_by_d, links_by_d)
     _emit_berths(geo, berths_by_d)
-    _emit_connectives(connectives_by_d, cover_by_d)
-    _emit_stalls_and_scenes(lots_by_d, stalls_by_d, scenes_by_d)
+    _emit_stalls_and_scenes(geo, occupied_polys, lots_by_d, stalls_by_d, scenes_by_d)
 
     all_files: Dict[str, bytes] = {}
     building_parts: List[Dict[str, Any]] = []
