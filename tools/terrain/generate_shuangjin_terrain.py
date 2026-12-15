@@ -470,7 +470,8 @@ def contact_texture(heights, city, shelter):
     return byte(np.dstack((shore/2,obstacle/2,np.maximum(chop*0.74,edge),edge)))
 
 
-def generate(cfg, controls, districts, city, seed=None):
+def _build_natural_base(cfg, controls, seed=None):
+    """Build natural base terrain, waterways, flow, and pre-relief snapshot."""
     n = cfg['landscapeResolution']
     rng = np.random.default_rng(cfg['seed'] if seed is None else seed)
     x, y = np.meshgrid(np.arange(n, dtype=np.float32) - n // 2, np.arange(n, dtype=np.float32) - n // 2)
@@ -481,27 +482,79 @@ def generate(cfg, controls, districts, city, seed=None):
 
     z = inland(x, y, noise, controls)
     bed, wet, vx, vy = waterways(x, y, cfg, controls, noise)
-    original = mix(z,bed,wet)
-    wet,vx,vy,influence,harbor = port_fields(x,y,cfg,city,wet,vx,vy)
+    original = mix(z, bed, wet)
+    return x, y, noise, z, bed, wet, vx, vy, original
+
+
+def _is_real_numeric_2d(arr):
+    return arr.ndim == 2 and (np.issubdtype(arr.dtype, np.integer) or np.issubdtype(arr.dtype, np.floating))
+
+
+def _apply_local_relief(base, delta_m=None, weight=None, allowed_mask=None):
+    """Apply an optional in-memory signed elevation delta within an explicit permission mask."""
+    if delta_m is None and weight is None:
+        return base
+    if delta_m is None or weight is None:
+        raise ValueError('Local relief requires both delta_m and weight')
+    if allowed_mask is None:
+        raise ValueError('Local relief requires an explicit allowed_mask')
+
+    base_arr = np.asarray(base)
+    delta_arr = np.asarray(delta_m)
+    weight_arr = np.asarray(weight)
+    mask_arr = np.asarray(allowed_mask)
+
+    if base_arr.ndim != 2 or not np.issubdtype(base_arr.dtype, np.floating):
+        raise ValueError('base must be a 2-D floating array')
+    if not _is_real_numeric_2d(delta_arr) or not _is_real_numeric_2d(weight_arr):
+        raise ValueError('delta_m and weight must be 2-D real numeric arrays')
+    if mask_arr.ndim != 2 or mask_arr.dtype != np.bool_:
+        raise ValueError('allowed_mask must be a 2-D boolean array')
+    if not (delta_arr.shape == base_arr.shape == weight_arr.shape == mask_arr.shape):
+        raise ValueError('Local relief inputs must have matching 2-D shapes')
+    if not (np.all(np.isfinite(base_arr)) and np.all(np.isfinite(delta_arr)) and np.all(np.isfinite(weight_arr))):
+        raise ValueError('Local relief inputs must be finite')
+    if not np.all((weight_arr >= 0) & (weight_arr <= 1)):
+        raise ValueError('Local relief weights must lie in [0, 1]')
+
+    result = np.array(base_arr, copy=True)
+    active = mask_arr & (weight_arr > 0)
+    if np.any(active):
+        with np.errstate(over='ignore'):
+            result[active] = base_arr[active] + delta_arr[active] * weight_arr[active]
+        if not np.all(np.isfinite(result)):
+            raise ValueError('Local relief composition produced non-finite elevation')
+    return result
+
+
+def _integrate_city_terrain(z, *, original, x, y, cfg, city, bed, wet, vx, vy):
+    """Enforce port, route, foundation, landing, water, and perimeter city constraints."""
+    z = np.array(z, copy=True)
+    wet, vx, vy, influence, harbor = port_fields(x, y, cfg, city, wet, vx, vy)
     paving, banks, grade = paving_fields(x, y, city)
     grade_routes(z, grade)
     foundations = seat_pads(z, x, y, city)
     # Shore returns descend to the landing even where the shrine bench is high.
     for link in city['Links']:
-        if link['kind'] in ('landing','bridge','stair'):
-            for px,py,pz in link['pointsCm'][:2 if link['kind']=='bridge' else 1]:
-                sl = near_field(x[0],y[:,0],(px/100,py/100),9)
-                dist = np.hypot(x[sl]-px/100,y[sl]-py/100)
-                blend = smooth(dist,1.42,7)
-                z[sl] = mix((pz-1)/100,z[sl],blend)
-                wet[sl] *= smooth(dist,1.42,2.3)
+        if link['kind'] in ('landing', 'bridge', 'stair'):
+            for px, py, pz in link['pointsCm'][:2 if link['kind'] == 'bridge' else 1]:
+                sl = near_field(x[0], y[:, 0], (px / 100, py / 100), 9)
+                dist = np.hypot(x[sl] - px / 100, y[sl] - py / 100)
+                blend = smooth(dist, 1.42, 7)
+                z[sl] = mix((pz - 1) / 100, z[sl], blend)
+                wet[sl] *= smooth(dist, 1.42, 2.3)
     # Grade after the shore returns: WaterStair_01 overlaps a lower shed.
-    z = mix(z,bed,wet)
+    z = mix(z, bed, wet)
     seat_pads(z, x, y, city, open_air=True)
-    z = mix(original,z,smooth(np.minimum.reduce([x+255,235-x,280-abs(y)]),0,4))
+    z = mix(original, z, smooth(np.minimum.reduce([x + 255, 235 - x, 280 - abs(y)]), 0, 4))
     # The outermost terrace is one vertex from the protected collar. Do not
     # let collar interpolation or adjacent boat-shed cuts bury a sill.
     np.copyto(z, foundations, where=np.isfinite(foundations))
+    return z, vx, vy, influence, harbor, paving, banks
+
+
+def _derive_terrain_outputs(*, x, y, z, vx, vy, influence, harbor, paving, banks, cfg, districts, city, noise):
+    """Quantize H16 and derive all 14 terrain, flow, shelter, and contact maps."""
     heights = np.rint(cfg['u16ZeroElevation'] + z * cfg['u16UnitsPerMeter'])
     if not np.all((heights >= 0) & (heights <= 65535)):
         raise ValueError('Landscape outside UE uint16 elevation range')
@@ -509,21 +562,38 @@ def generate(cfg, controls, districts, city, seed=None):
     slope = np.hypot(*np.gradient(z))
     hollow = gaussian_filter(z, 2.8) - z
     flat = 1 - smooth(slope, 0.02, 0.115)
-    flow = flow_texture(vx,vy)
-    axis = (np.arange(1024)+0.5)*1008/1024
-    dry = map_coordinates(heights,np.meshgrid(axis,axis,indexing='ij'),order=1) >= 32768
-    flow[dry & ~outside('WaterFlowMap',1024)] = (128,128,0)
-    masks.update(H16=heights.astype(np.uint16), WaterFlowMap=flow,
-                 Mask_PavingExclude=byte(paving | (banks & (heights > 32768))),
-                 Mask_Flow=byte(np.hypot(vx,vy)), Mask_Cavity=byte(0.24+hollow*3),
-                 Mask_Puddle=byte(flat*(heights>32768)*smooth(hollow*12+noise(2)*0.38,0.12,0.83)),
-                 Mask_InteriorDry=shelter_texture(cfg,city['Cover']),
-                 ContactMap=contact_texture(heights,city,harbor))
+    flow = flow_texture(vx, vy)
+    axis = (np.arange(1024) + 0.5) * 1008 / 1024
+    dry = map_coordinates(heights, np.meshgrid(axis, axis, indexing='ij'), order=1) >= 32768
+    flow[dry & ~outside('WaterFlowMap', 1024)] = (128, 128, 0)
+    masks.update(
+        H16=heights.astype(np.uint16),
+        WaterFlowMap=flow,
+        Mask_PavingExclude=byte(paving | (banks & (heights > 32768))),
+        Mask_Flow=byte(np.hypot(vx, vy)),
+        Mask_Cavity=byte(0.24 + hollow * 3),
+        Mask_Puddle=byte(flat * (heights > 32768) * smooth(hollow * 12 + noise(2) * 0.38, 0.12, 0.83)),
+        Mask_InteriorDry=shelter_texture(cfg, city['Cover']),
+        ContactMap=contact_texture(heights, city, harbor),
+    )
     # Cavity and puddle filters have support beyond the former eastern pads.
     # Restore the original boundary conditions, never read last run's outputs.
-    for name in ('Mask_Cavity','Mask_Puddle'):
-        masks[name] = np.rint(mix(baseline_map(name).astype(float),masks[name],influence)).astype(np.uint8)
+    for name in ('Mask_Cavity', 'Mask_Puddle'):
+        masks[name] = np.rint(mix(baseline_map(name).astype(float), masks[name], influence)).astype(np.uint8)
     return masks
+
+
+def generate(cfg, controls, districts, city, seed=None):
+    """Generate all 14 Shuangjin terrain and water maps across four sequential stages."""
+    x, y, noise, z, bed, wet, vx, vy, original = _build_natural_base(cfg, controls, seed=seed)
+    z = _apply_local_relief(z)
+    z, vx, vy, influence, harbor, paving, banks = _integrate_city_terrain(
+        z, original=original, x=x, y=y, cfg=cfg, city=city, bed=bed, wet=wet, vx=vx, vy=vy
+    )
+    return _derive_terrain_outputs(
+        x=x, y=y, z=z, vx=vx, vy=vy, influence=influence, harbor=harbor, paving=paving, banks=banks,
+        cfg=cfg, districts=districts, city=city, noise=noise,
+    )
 
 
 def preview(maps, city, path):
