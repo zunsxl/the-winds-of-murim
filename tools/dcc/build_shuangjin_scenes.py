@@ -113,9 +113,9 @@ WORK = (
         'RackWineCloths D7 A14:G45,C10 D17 P9',
         'PrepareFestivalWine R7 D4 A5:G43,M5',
         'RepairStageFrames N23 D2 S10:T16,I10',
-        'UnpackInnMeals S24 G44 A18:M6,C11 F8',
+        'UnpackInnMeals S28 A18',
         'ServeSoup A21 A22:C23,M12,C13 P2',
-        'PlateScallions S18:M13,G29,M18 D21 A9:C19',
+        'PlateScallions S18',
         'AirGuestBedding D27 A1:T22,T12 P9',
         'BottleRiceWine G21 S14:G9,C17,G15 A24',
         'ServeLateSupper A25 A26:M20,C28 G3 D5',
@@ -170,6 +170,54 @@ WORK = (
 )
 
 
+# Offsets from the centre of each support, with the customer at -Y. Keep the
+# place settings together when a pitch turns relative to its supplier.
+PLACE_SETTINGS = {
+    # A tied order beside the open account book.
+    ('STL_D4_016', 'A2'): (('G8', 14, 3, 0), ('O3', -33, -6, 86)),
+    # The inn has opened one of the tied parcels from the awning shelves.
+    ('SCN_D4_12', 'A18'): (
+        ('M6', 21, -15, -8), ('C11', -25, -15, -6),
+        ('G7', -25, 15, 3), ('M12', 21, 15, -6),
+    ),
+    # One bowl cleared, the other still full. Leave the tied cloth at the
+    # vacant end of the bench and the handles within reach of the diners.
+    ('STL_D4_022', 'S22'): (
+        ('C22', 43, -28, -12), ('M2', -44, -18, 9), ('C29', -26, 10, 7),
+        ('M7', -11, -11, -8), ('C2', 46, -2, 0), ('C9', 21, -10, 0),
+        ('C1', -70, -11, 0), ('C4', 17, 17, 32),
+    ),
+    ('STL_D4_022', 'A21'): (('T4', 50, 1, -6),),
+    # A drying rack and fresh ingredients behind the two finished servings.
+    # The last empty plate has come off the bench to the front of the pass.
+    ('SCN_D4_14', 'S18'): (
+        ('M13', -15, -19, -7), ('G29', -16, 15, 6), ('M18', 38, -18, 11),
+        ('C19', -61, -23, 5), ('G51', -61, 19, 0), ('G41', 30, 16, -9),
+        ('C6', 70, -9, 79),
+    ),
+}
+
+# Side stock sits on its own flagstone course. Local X side (-1/+1) or
+# behind the pitch (0), gap in cm. Keep a porter's space at the cart handles.
+DINING_RETURNS = {
+    'SCN_D4_12': ('F8 G44', -1, 32),
+    # The tub and waiting seat share the next course. Enter the serving
+    # bay through the opening between the counter and the seat.
+    'SCN_D4_14': ('D21 A9', -1, 80),
+    'STL_D4_019': ('P3 G3', 0, 8),
+    'STL_D4_022': ('P2', 0, 5),
+    'STL_D4_025': ('A2:C2,M3,G5', 1, 60),
+}
+
+# Keep the v3 stall design, steam flag and serving street at these pitches.
+LANTERN_STALLS = {
+    'STL_D4_016': 'Produce S16 A2',
+    'STL_D4_019': 'Produce S19 A1:G37,G31,G41',
+    'STL_D4_022': 'StreetDining S22 A21',
+    'STL_D4_025': 'Hawker S25',
+}
+
+
 def variant(token):
     letter, number = token[0], int(token[1:])
     prefix, category = ('Trade',TRADE[letter]) if letter in TRADE else ('Trace',TRACE[letter])
@@ -177,6 +225,8 @@ def variant(token):
 
 
 def stall_task(seed, district):
+    if seed['id'] in LANTERN_STALLS:
+        return LANTERN_STALLS[seed['id']]
     n = int(seed['id'][-3:])-1
     design = int(seed['design'][-2:])
     main = f'S{design}'
@@ -199,10 +249,10 @@ def compose(key, recipe, catalog):
     """Pack stations along the curb. Hold each support at actual top Z."""
     task,*tokens = recipe.split()
     items = []
-    def add(name,x,y,z,support='Ground'):
+    def add(name,x,y,z,support='Ground',turn=0):
         layer = 'Incidental' if name.startswith('SM_Trace_') else 'Functional' if items else 'Primary'
         items.append(dict(id=f'{key}_Item_{len(items)}', variant=name, offsetCm=[x,y,z],
-                          yawDeg=0, supportId=support, layer=layer))
+                          yawDeg=turn, supportId=support, layer=layer))
     width = depth = 0
     for index,token in enumerate(tokens):
         name,_,goods = token.partition(':')
@@ -215,12 +265,25 @@ def compose(key, recipe, catalog):
         add(model,x,-y,0)
         depth = max(depth,y+ceil(d/2)+5)
         width = max(width,x+ceil(w/2)+5)
-        if not goods:
+        setting = PLACE_SETTINGS.get((key,name))
+        if not goods and not setting:
             continue
         if not (name.startswith('S') and int(name[1:])%4==2 or
                 name.startswith('A') and int(name[1:])%4 in (1,2)):
             raise ValueError(f'{key}: not a work surface')
         support = items[-1]['id']
+        if setting:
+            if goods:
+                raise ValueError(f'{key}: duplicate stock on {name}')
+            for stock,dx,dy,turn in setting:
+                good = variant(stock)
+                a,b,_ = catalog[good]['spanCm']
+                c,s = abs(cos(radians(turn))),abs(sin(radians(turn)))
+                # Keep the entire rotated base inside the bevel after rounding.
+                if 2*abs(dx)+a*c+b*s>w-8 or 2*abs(dy)+a*s+b*c>d-8:
+                    raise ValueError(f'{key}: {stock} overhangs {name}')
+                add(good,x+dx,-y+dy,h,support,turn)
+            continue
         extras = [variant(s) for s in goods.split(',')]
         spans = [catalog[g]['spanCm'] for g in extras]
         used = sum(s[0] for s in spans)+5*(len(spans)-1)
@@ -312,6 +375,10 @@ def pitches(seed,link,hub,size):
     """Walk the serving spline on both curbs. Also try rows inside plazas
     (the hub polygon need not be centered on its feeder spline)."""
     x,y,_ = seed['centerCm']
+    if seed['id']=='SCN_D4_12':
+        # Retain the delivery on the tea-parlour side of Lantern Street.
+        # Rank the legal curb pitches from its existing unloading point.
+        x,y = 8165,-899
     path = [pt[:2] for pt in link['pointsCm']]
     _,station,tx,ty = geo.project_to_polyline(x,y,path)
     length = geo.polyline_length(path)
@@ -352,7 +419,7 @@ def grade(heights,x,y):
     return float(heights[504+round(y/100),504+round(x/100)])
 
 
-def apron_height(heights,hub,x,y):
+def slab_top(heights,hub,x,y):
     """Sample the centre of the actual dressed slab, as in world_infra.plaza."""
     if hub:
         a,b,_ = hub['centerCm']
@@ -363,11 +430,16 @@ def apron_height(heights,hub,x,y):
             v = b-d+sy*(floor((y-b+d)/sy)+.5)
             z = grade(heights,u,v)
             if z>20:
-                return round(z+4.5)
-    return round(grade(heights,x,y))
+                return z+4.5
+    return None
 
 
-def fit(seed,link,hub,size,space,heights):
+def apron_height(heights,hub,x,y):
+    top = slab_top(heights,hub,x,y)
+    return round(grade(heights,x,y) if top is None else top)
+
+
+def fit(seed,link,hub,size,space,heights,paving=None):
     width,depth = size
     lane = seed.get('walkLaneClearCm',200)
     for _,x,y,yaw in pitches(seed,link,hub,size):
@@ -383,11 +455,24 @@ def fit(seed,link,hub,size,space,heights):
                   for u in (-width/2,0,width/2) for v in (-depth/2-lane,-depth/2,0,depth/2)]
         if min(levels)<45 or max(levels)-min(levels)>42:
             continue
+        if paving:
+            # Require a single paving height under the level work area.
+            # Stall 25's shafts can overhang a step. Only its wheels and
+            # parking legs bear weight (rounded out from the S25 mesh).
+            us,vs = (-width/2,0,width/2),(-depth/2,0,depth/2)
+            if seed['id']=='STL_D4_025':
+                us,vs = (-12,0,61),(-80,0,49)
+            tops = {slab_top(heights,paving,*sj.transform_cm((u,v,0),center,yaw)[:2])
+                    for u in us for v in vs}
+            if None in tops or len(tops)!=1:
+                continue
+            center[2], = tops
+        else:
+            center[2] = apron_height(heights,hub,x,y)
         space.add(solid)
         space.add(walk,aisle=True)
-        center[2] = apron_height(heights,hub,x,y)
         anchor = sj.transform_cm((0,depth/2,0),center,yaw)
-        return list(map(round,anchor)),yaw%360,lane
+        return [round(anchor[0]),round(anchor[1]),anchor[2]],yaw%360,lane
     raise ValueError(f"{seed['id']}: no clear pitch along {link['id']} for {size}")
 
 
@@ -410,7 +495,11 @@ def resolve(seed,context,space):
             raise ValueError(f'{key}: detached supplier')
         recipe = WORK[district-1][int(key[-2:])-1]
     task,items,size = compose(key,recipe,catalog)
-    anchor,yaw,lane = fit(seed,link,hub,size,space,heights)
+    # Keep the supplier and street approach while seating the tables and
+    # linen racks on the same raised paving as the dining stalls.
+    dining = key in LANTERN_STALLS or key in ('SCN_D4_12','SCN_D4_14','SCN_D4_15')
+    paving = links['HUB_D4_01'] if dining else None
+    anchor,yaw,lane = fit(seed,link,hub,size,space,heights,paving)
     width,depth = size
     def point(offset):
         return list(map(round,sj.transform_cm(offset,anchor,yaw)))
@@ -440,8 +529,8 @@ def resolve(seed,context,space):
     for item in items:
         world = sj.transform_cm(item['offsetCm'],anchor,yaw)
         local = sj.local_cm(world,seed['centerCm'],seed['yawDeg'])
-        item['offsetCm'] = list(map(round,local))
-        item['yawDeg'] = (yaw-seed['yawDeg']+180)%360-180
+        item['offsetCm'] = [round(local[0]),round(local[1]),local[2]]
+        item['yawDeg'] = (yaw+item['yawDeg']-seed['yawDeg']+180)%360-180
     return out
 
 
@@ -484,32 +573,46 @@ def validate(rows,catalog):
         raise ValueError(f'Unassigned freestanding trades: {sorted(expected-used)}')
 
 
-def back_stock(stalls,links,space,catalog,heights):
+def back_stock(rows,links,space,catalog,heights):
     """Extend existing pitches into free shop-side space, never the public lane.
 
     Fit actual counter, seat and stock envelopes to the resolved backing strip.
     Work at the individual slab datum: using a single cart Z for a whole row
     left baskets floating at the boundary between two courses.
     """
-    for stall in stalls:
-        number = int(stall['id'][-3:])
-        district = stall['district']
-        hub = links[stall['hubId']]
-        yaw = stall['workYawDeg']
-        width,depth = stall['apronCm']
-        # One merchant's return, not another active stall or a new variant.
-        settings = {1:('F3','N1','F1'), 2:('G31','G37','G41'), 3:('F2','A2:O3,O4'),
-                    4:('A2:C2,M3,C4','A1'), 5:('P1','D1'), 6:('A2:O3,G4','R1')}
-        options = settings[district]
-        recipe = 'BackStock '+options[number%len(options)]
-        if district==2 and number%3==0:
-            recipe = 'BackStock A2:G31,G37'
-        if district==6:
-            recipe = 'BackStock '+options[(number//2)%len(options)]
-        _,items,(w,d) = compose(stall['id']+'_Stock',recipe,catalog)
-        for u,v in ((0,d/2+5),(-width/3,d/2+5),(width/3,d/2+5),
-                    ((w+width)/2+5,-depth/2),(-(w+width)/2-5,-depth/2)):
-            x,y,_ = sj.transform_cm((u,v,0),stall['workAnchorCm'],yaw)
+    for row in rows:
+        key = row['id']
+        yaw = row['workYawDeg']
+        width,depth = row['apronCm']
+        dining = DINING_RETURNS.get(key)
+        if key=='STL_D4_016':
+            # Leave the back of the packing counter open to its attendant.
+            continue
+        if dining:
+            stock,side,gap = dining
+            hub = links['HUB_D4_01']
+        elif 'hubId' in row:
+            number = int(key[-3:])
+            district = row['district']
+            hub = links[row['hubId']]
+            settings = {1:('F3','N1','F1'), 2:('G31','G37','G41'), 3:('F2','A2:O3,O4'),
+                        4:('A2:C2,M3,C4','A1'), 5:('P1','D1'), 6:('A2:O3,G4','R1')}
+            options = settings[district]
+            stock = options[number%len(options)]
+            if district==2 and number%3==0:
+                stock = 'A2:G31,G37'
+            if district==6:
+                stock = options[(number//2)%len(options)]
+        else:
+            continue
+        _,items,(w,d) = compose(key+'_Stock','BackStock '+stock,catalog)
+        if dining:
+            positions = [(side*((width+w)/2+gap),-depth/2)] if side else [(width/4,d/2+gap)]
+        else:
+            positions = [(0,d/2+5),(-width/3,d/2+5),(width/3,d/2+5),
+                         ((w+width)/2+5,-depth/2),(-(w+width)/2-5,-depth/2)]
+        for u,v in positions:
+            x,y,_ = sj.transform_cm((u,v,0),row['workAnchorCm'],yaw)
             x,y = round(x),round(y)
             envelope = box((x,y),w+3,d+3,yaw)
             if space.blocked(envelope):
@@ -519,13 +622,27 @@ def back_stock(stalls,links,space,catalog,heights):
             z = apron_height(heights,hub,x,y)
             if z<45 or max(abs(h-z) for h in levels)>3:
                 continue
+            if dining:
+                z = slab_top(heights,hub,x,y)
+                if z is None or any(slab_top(heights,hub,a,b)!=z for a,b,_ in points):
+                    continue
+                if side:
+                    lane = row['walkLaneClearCm']
+                    front = sj.transform_cm((0,-(d+lane)/2,0),(x,y,z),yaw)
+                    walk = box(front,w,lane,yaw)
+                    if space.blocked(walk,aisle=True):
+                        continue
+                    space.add(walk,aisle=True)
             space.add(envelope)
             origin = sj.transform_cm((0,d/2,0),(x,y,z),yaw)
             for item in items:
                 item['layer'] = 'Functional' if item['layer']=='Primary' else item['layer']
                 item['locationCm'] = sj.transform_cm(item.pop('offsetCm'),origin,yaw)
-            stall['backStock'] = items
+            row['backStock'] = items
             break
+        else:
+            if dining:
+                raise ValueError(f'{key}: dining return lacks level paving or a clear approach')
 
 
 def plans(layout,heights):
@@ -542,7 +659,7 @@ def plans(layout,heights):
     if len({s['hubId'] for s in stalls})!=16 or len({s['task'] for s in scenes})!=130:
         raise ValueError('hub or scene coverage mismatch')
     validate(stalls+scenes,catalog)
-    back_stock(stalls,links,space,catalog,heights)
+    back_stock(stalls+scenes,links,space,catalog,heights)
     return scenes+stalls
 
 
