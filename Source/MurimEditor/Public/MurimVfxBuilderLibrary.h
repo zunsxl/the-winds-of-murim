@@ -23,10 +23,7 @@ class MURIMEDITOR_API UMurimVfxBuilderLibrary : public UBlueprintFunctionLibrary
 
 public:
 	UFUNCTION(BlueprintCallable, Category = "Murim|Editor|VFX")
-	static UNiagaraSystem* BuildWeatherNiagaraSystem(
-		const FString& PackagePath,
-		const FString& SystemKind,
-		UMaterialInterface* PrimaryMaterial,
-		UMaterialInterface* SecondaryMaterial,
-		int32 MaxParticles);
+	static UNiagaraSystem* BuildWeatherNiagaraSystem(const FString& PackagePath, const FString& SystemKind,
+	                                                 UMaterialInterface* PrimaryMaterial,
+	                                                 UMaterialInterface* SecondaryMaterial, int32 MaxParticles);
 };

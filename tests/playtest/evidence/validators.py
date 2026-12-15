@@ -1197,8 +1197,15 @@ def validate_pt30_parity_manifest(
             errors.append(f"PT-30 PRIVACY LEAK in {meta_path.name}")
         if meta.get("parityBoard") != board_id:
             errors.append(f"PT-30 SIDECAR parityBoard MISMATCH ({meta_path.name}): expected {board_id}, got {meta.get('parityBoard')!r}")
-        if meta.get("lensBlocked") is True:
+        if not isinstance(meta.get("lensBlocked"), bool):
+            errors.append(f"PT-30 MISSING LENS PROBE FIELD (lensBlocked): {meta_path.name}")
+        elif meta.get("lensBlocked") is True:
             errors.append(f"PT-30 BLOCKED LENS: {cap_file}")
+        near_hit = meta.get("nearPlaneHitDistanceCm")
+        if near_hit is not None and (not _is_finite_number(near_hit) or float(near_hit) < DEFAULT_NEAR_PLANE_BLOCK_CM):
+            errors.append(
+                f"PT-30 BLOCKED LENS ({cap_file}): nearPlaneHitDistanceCm={near_hit} < {DEFAULT_NEAR_PLANE_BLOCK_CM:.1f} cm"
+            )
         if meta.get("expectedWidth") != 2560 or meta.get("expectedHeight") != 1440:
             errors.append(
                 f"PT-30 INVALID EXPECTED DIMENSIONS ({cap_file}): "

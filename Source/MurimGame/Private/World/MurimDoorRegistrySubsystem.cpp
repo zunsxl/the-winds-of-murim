@@ -65,9 +65,9 @@ bool UMurimDoorRegistrySubsystem::IsOpenStorefrontAperture(const AMurimDoorActor
 	}
 	// DEC-123 / v0.2.2 §2.1: OpenStorefront buildings still have valid working [E] upper-floor/backroom doors;
 	// strictly exclude only the ground-floor primary storefront bay aperture.
-	if (DoorId.Contains(TEXT("_UpperDoor_"), ESearchCase::IgnoreCase)
-	    || DoorId.Contains(TEXT("_BackDoor_"), ESearchCase::IgnoreCase)
-	    || DoorId.Contains(TEXT("_InteriorDoor_"), ESearchCase::IgnoreCase))
+	if (DoorId.Contains(TEXT("_UpperDoor_"), ESearchCase::IgnoreCase) ||
+	    DoorId.Contains(TEXT("_BackDoor_"), ESearchCase::IgnoreCase) ||
+	    DoorId.Contains(TEXT("_InteriorDoor_"), ESearchCase::IgnoreCase))
 	{
 		return false;
 	}
@@ -103,8 +103,8 @@ void UMurimDoorRegistrySubsystem::RegisterDoor(AMurimDoorActor* Door)
 
 void UMurimDoorRegistrySubsystem::UnregisterDoor(AMurimDoorActor* Door)
 {
-	RegisteredDoors.RemoveAll(
-	    [Door](const TWeakObjectPtr<AMurimDoorActor>& Ptr) { return !Ptr.IsValid() || Ptr.Get() == Door; });
+	RegisteredDoors.RemoveAll([Door](const TWeakObjectPtr<AMurimDoorActor>& Ptr)
+	                          { return !Ptr.IsValid() || Ptr.Get() == Door; });
 }
 
 void UMurimDoorRegistrySubsystem::StepAllDoors(float DeltaSeconds, bool bPaused, AMurimGhostCamera* ActiveCamera,

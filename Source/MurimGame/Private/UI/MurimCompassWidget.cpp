@@ -27,7 +27,8 @@ constexpr float CompassViewportWidthPx = 460.0f;
 constexpr float CompassTileWidthPx = 360.0f * CompassPixelsPerDeg; // 1440 px per 360 deg cycle
 constexpr int32 CompassTileCount = 4; // 5760 px total; center (2880 px) aligns directly to North (0 deg)
 
-void PopulateCompassTicksTiles(UWidgetTree* WidgetTree, UHorizontalBox* TicksStrip, TArray<TObjectPtr<UImage>>& OutTiles)
+void PopulateCompassTicksTiles(UWidgetTree* WidgetTree, UHorizontalBox* TicksStrip,
+                               TArray<TObjectPtr<UImage>>& OutTiles)
 {
 	OutTiles.Reset();
 	for (int32 TileIdx = 0; TileIdx < CompassTileCount; ++TileIdx)
@@ -61,8 +62,8 @@ void AddSpacerCell(UWidgetTree* WidgetTree, UHorizontalBox* Strip, FName CellNam
 void PopulateCardinalLabelsStrip(UWidgetTree* WidgetTree, UMurimUIStyleHelper* Helper, const FMurimUIThemeConfig& Theme,
                                  UHorizontalBox* Strip)
 {
-	static const TCHAR* StepLabels[8] = {
-	    TEXT("N"), TEXT("NE"), TEXT("E"), TEXT("SE"), TEXT("S"), TEXT("SW"), TEXT("W"), TEXT("NW")};
+	static const TCHAR* StepLabels[8] = {TEXT("N"), TEXT("NE"), TEXT("E"), TEXT("SE"),
+	                                     TEXT("S"), TEXT("SW"), TEXT("W"), TEXT("NW")};
 	const float StepWidthPx = 45.0f * CompassPixelsPerDeg; // 180 px
 	// Align cell centers to multiples of 180 px (x = 180, 360, ..., 2880=N, ..., 5580) matching T_UI_CompassTicks gaps.
 	AddSpacerCell(WidgetTree, Strip, TEXT("CompassLabelSpacerLeft"), StepWidthPx * 0.5f);
@@ -77,13 +78,12 @@ void PopulateCardinalLabelsStrip(UWidgetTree* WidgetTree, UMurimUIStyleHelper* H
 
 		const bool bIsNorth = (Step == 0);
 		const bool bIsCardinal = (Step % 2 == 0);
-		const int32 FontPt = bIsNorth ? Theme.BodyHudPt : (bIsCardinal ? FMath::Max(13, Theme.BodyHudPt - 1) : Theme.BodySmallPt);
+		const int32 FontPt =
+		    bIsNorth ? Theme.BodyHudPt : (bIsCardinal ? FMath::Max(13, Theme.BodyHudPt - 1) : Theme.BodySmallPt);
 		UTextBlock* TickTxt = Helper->ConstructStyledText(
-		    WidgetTree, FName(*FString::Printf(TEXT("CompassTickTxt_%d"), Idx)),
-		    StepLabels[Step], FontPt, bIsNorth);
-		const FLinearColor TickColor = bIsNorth
-		    ? Theme.CinnabarBrightRim
-		    : (bIsCardinal ? Theme.BrightIvoryHighlight : Theme.BronzeGoldHighlight);
+		    WidgetTree, FName(*FString::Printf(TEXT("CompassTickTxt_%d"), Idx)), StepLabels[Step], FontPt, bIsNorth);
+		const FLinearColor TickColor =
+		    bIsNorth ? Theme.CinnabarBrightRim : (bIsCardinal ? Theme.BrightIvoryHighlight : Theme.BronzeGoldHighlight);
 		TickTxt->SetColorAndOpacity(FSlateColor(TickColor));
 		TickTxt->SetShadowOffset(FVector2D(1.0f, 1.0f));
 		TickTxt->SetShadowColorAndOpacity(FLinearColor(0.0f, 0.0f, 0.0f, 0.90f));
@@ -109,7 +109,7 @@ UMurimCompassWidget::UMurimCompassWidget(const FObjectInitializer& ObjectInitial
 }
 
 void UMurimCompassWidget::BuildRibbonInterior(USizeBox* RibbonSizer, UMurimUIStyleHelper* Helper,
-                                                const FMurimUIThemeConfig& Theme)
+                                              const FMurimUIThemeConfig& Theme)
 {
 	RibbonBorder = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("CompassRibbonFrame"));
 	RibbonBorder->SetPadding(FMargin(12.0f, 6.0f));
@@ -122,7 +122,8 @@ void UMurimCompassWidget::BuildRibbonInterior(USizeBox* RibbonSizer, UMurimUISty
 
 	// Use an auto-sized CanvasPanel child so Slate allocates the full 5760 px compass strip
 	// instead of clamping CompassTrackOverlay to the 460 px clip viewport (which caused empty gaps at yaw 90-215 deg).
-	CompassTrackCanvas = WidgetTree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass(), TEXT("CompassTrackCanvas"));
+	CompassTrackCanvas =
+	    WidgetTree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass(), TEXT("CompassTrackCanvas"));
 	CompassTrackCanvas->SetClipping(EWidgetClipping::ClipToBounds);
 	if (UOverlaySlot* CanvasSlot = TickClipOverlay->AddChildToOverlay(CompassTrackCanvas))
 	{
@@ -196,8 +197,8 @@ void UMurimCompassWidget::BuildWidgetTree()
 	DistrictSubtitleBorder->SetPadding(FMargin(14.0f, 3.0f));
 	DistrictSubtitleBorder->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
 
-	DistrictLabelText = Helper->ConstructStyledText(
-	    WidgetTree, TEXT("CompassDistrictLabel"), CachedDistrictName, Theme.BodySmallPt, false);
+	DistrictLabelText = Helper->ConstructStyledText(WidgetTree, TEXT("CompassDistrictLabel"), CachedDistrictName,
+	                                                Theme.BodySmallPt, false);
 	DistrictLabelText->SetJustification(ETextJustify::Center);
 	DistrictLabelText->SetColorAndOpacity(FSlateColor(Theme.BronzeGoldHighlight));
 	DistrictSubtitleBorder->SetContent(DistrictLabelText);
@@ -215,16 +216,16 @@ void UMurimCompassWidget::ApplyThemeStyles()
 	const FMurimUIThemeConfig& Theme = Helper->GetTheme();
 	if (RibbonBorder)
 	{
-		RibbonBorder->SetBrush(Helper->MakeNineSliceBrush(
-		    Theme.CompassRibbonFramePath, FMargin(0.08f, 0.24f), Theme.PanelSlate, Theme.BronzeGold, 1.5f));
+		RibbonBorder->SetBrush(Helper->MakeNineSliceBrush(Theme.CompassRibbonFramePath, FMargin(0.08f, 0.24f),
+		                                                  Theme.PanelSlate, Theme.BronzeGold, 1.5f));
 	}
 	const bool bHasTicksTex = Helper->ResolveTexture(Theme.CompassTicksPath) != nullptr;
 	for (UImage* TileImg : RibbonTickTiles)
 	{
 		if (TileImg)
 		{
-			TileImg->SetBrush(Helper->MakeImageBrush(
-			    Theme.CompassTicksPath, FVector2D(CompassTileWidthPx, 28.0), FLinearColor::White));
+			TileImg->SetBrush(Helper->MakeImageBrush(Theme.CompassTicksPath, FVector2D(CompassTileWidthPx, 28.0),
+			                                         FLinearColor::White));
 		}
 	}
 	if (RibbonTicksStrip)
@@ -238,8 +239,8 @@ void UMurimCompassWidget::ApplyThemeStyles()
 	}
 	if (CenterMarkImage)
 	{
-		CenterMarkImage->SetBrush(Helper->MakeImageBrush(
-		    Theme.CompassCenterMarkPath, FVector2D(14.0, 14.0), Theme.CinnabarBrightRim));
+		CenterMarkImage->SetBrush(
+		    Helper->MakeImageBrush(Theme.CompassCenterMarkPath, FVector2D(14.0, 14.0), Theme.CinnabarBrightRim));
 	}
 	if (DistrictSubtitleBorder)
 	{
@@ -287,8 +288,7 @@ void UMurimCompassWidget::SetGhostCamera(AMurimGhostCamera* InGhostCamera)
 
 void UMurimCompassWidget::UpdateFromCameraAndDistrict(float CameraYawDeg, const FString& InDistrictName)
 {
-	const float NextHeading =
-	    static_cast<float>(MurimCoreMath::WrapAngle360(static_cast<double>(CameraYawDeg) + 90.0));
+	const float NextHeading = static_cast<float>(MurimCoreMath::WrapAngle360(static_cast<double>(CameraYawDeg) + 90.0));
 	// Map [0, 360) around center repeat band (center cell = S in middle repeat, N centered via signed [-180, 180])
 	float SignedHeading = NextHeading;
 	if (SignedHeading > 180.0f)

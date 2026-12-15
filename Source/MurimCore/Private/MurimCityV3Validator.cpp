@@ -24,9 +24,7 @@ double ComputeMaxCorridorGapCm(double TotalLengthCm, const TArray<TPair<double, 
 	}
 	TArray<TPair<double, double>> Spans = RawSpans;
 	Spans.Sort([](const TPair<double, double>& A, const TPair<double, double>& B)
-	{
-		return A.Key != B.Key ? A.Key < B.Key : A.Value < B.Value;
-	});
+	           { return A.Key != B.Key ? A.Key < B.Key : A.Value < B.Value; });
 
 	double CurStart = Spans[0].Key;
 	double CurEnd = Spans[0].Value;
@@ -58,10 +56,8 @@ struct FLotStatsAccum
 	TMap<FString, TArray<TPair<double, double>>> SpansByCorridor;
 };
 
-void ValidateV3SummaryCounts(
-    const FMurimV3DatasetSummary& Summary,
-    int32 LotCount,
-    FMurimConfigValidationResult& OutResult)
+void ValidateV3SummaryCounts(const FMurimV3DatasetSummary& Summary, int32 LotCount,
+                             FMurimConfigValidationResult& OutResult)
 {
 	if (Summary.SchemaVersion != FMurimCityV3CountsConfig::SchemaVersion)
 	{
@@ -122,9 +118,8 @@ void CollectLotStatsAndSpans(const TArray<FMurimV3LotRecord>& StandingLots, FLot
 				++OutStats.NonAxisYawCount;
 			}
 		}
-		const bool bValidSpan = !Lot.StreetCorridorId.IsEmpty()
-		                     && MurimCoreMath::IsFiniteDouble(Lot.CorridorProjCm)
-		                     && MurimCoreMath::IsFiniteDouble(Lot.HalfLengthCm);
+		const bool bValidSpan = !Lot.StreetCorridorId.IsEmpty() && MurimCoreMath::IsFiniteDouble(Lot.CorridorProjCm) &&
+		                        MurimCoreMath::IsFiniteDouble(Lot.HalfLengthCm);
 		if (bValidSpan)
 		{
 			const double Hx = FMath::Max(100.0, Lot.HalfLengthCm);
@@ -134,23 +129,23 @@ void CollectLotStatsAndSpans(const TArray<FMurimV3LotRecord>& StandingLots, FLot
 	}
 }
 
-void ValidateLotDistrictsAndYaw(
-    const FMurimV3DatasetSummary& Summary,
-    const FLotStatsAccum& Stats,
-    FMurimConfigValidationResult& OutResult)
+void ValidateLotDistrictsAndYaw(const FMurimV3DatasetSummary& Summary, const FLotStatsAccum& Stats,
+                                FMurimConfigValidationResult& OutResult)
 {
 	for (int32 DIdx = 0; DIdx < FMurimCityV3CountsConfig::DistrictCount; ++DIdx)
 	{
 		const int32 ExpectedD = FMurimCityV3CountsConfig::ExpectedStandingByDistrict[DIdx];
 		if (Summary.StandingByDistrict[DIdx] != ExpectedD || Stats.DistrictCounts[DIdx] != ExpectedD)
 		{
-			AppendError(OutResult, FString::Printf(TEXT("D%d count mismatch: sum=%d computed=%d exp=%d"),
-			                                       DIdx + 1, Summary.StandingByDistrict[DIdx], Stats.DistrictCounts[DIdx], ExpectedD));
+			AppendError(OutResult,
+			            FString::Printf(TEXT("D%d count mismatch: sum=%d computed=%d exp=%d"), DIdx + 1,
+			                            Summary.StandingByDistrict[DIdx], Stats.DistrictCounts[DIdx], ExpectedD));
 		}
 	}
 	if (Stats.OpenStorefrontIds.Num() < FMurimCityV3CountsConfig::MinOpenStorefronts)
 	{
-		AppendError(OutResult, FString::Printf(TEXT("Lot OpenStorefront count %d < 110"), Stats.OpenStorefrontIds.Num()));
+		AppendError(OutResult,
+		            FString::Printf(TEXT("Lot OpenStorefront count %d < 110"), Stats.OpenStorefrontIds.Num()));
 	}
 	if (Stats.ModularCount > 0 && Stats.NonAxisYawCount < static_cast<int32>(Stats.ModularCount * 0.9))
 	{
@@ -159,25 +154,23 @@ void ValidateLotDistrictsAndYaw(
 	}
 }
 
-void ValidateWorkingDoorsAgainstStorefronts(
-    const TArray<FMurimV3DoorRecord>& WorkingDoors,
-    const TSet<FString>& OpenStorefrontIds,
-    FMurimConfigValidationResult& OutResult)
+void ValidateWorkingDoorsAgainstStorefronts(const TArray<FMurimV3DoorRecord>& WorkingDoors,
+                                            const TSet<FString>& OpenStorefrontIds,
+                                            FMurimConfigValidationResult& OutResult)
 {
 	for (const FMurimV3DoorRecord& Door : WorkingDoors)
 	{
 		if (MurimCityV3Validator::IsDoorTargetingOpenStorefrontPrimaryBay(Door, OpenStorefrontIds))
 		{
-			AppendError(OutResult, FString::Printf(TEXT("Working door %s targets OpenStorefront %s"),
-			                                       *Door.DoorId, *Door.BuildingId));
+			AppendError(OutResult, FString::Printf(TEXT("Working door %s targets OpenStorefront %s"), *Door.DoorId,
+			                                       *Door.BuildingId));
 		}
 	}
 }
 
-void ValidateCorridorGapBounds(
-    const TArray<FMurimV3CorridorSpanRecord>& Corridors,
-    const TMap<FString, TArray<TPair<double, double>>>& SpansByCorridor,
-    FMurimConfigValidationResult& OutResult)
+void ValidateCorridorGapBounds(const TArray<FMurimV3CorridorSpanRecord>& Corridors,
+                               const TMap<FString, TArray<TPair<double, double>>>& SpansByCorridor,
+                               FMurimConfigValidationResult& OutResult)
 {
 	for (const FMurimV3CorridorSpanRecord& Corr : Corridors)
 	{
@@ -196,23 +189,21 @@ void ValidateCorridorGapBounds(
 		Clamped.Reserve(Raw->Num());
 		for (const TPair<double, double>& S : *Raw)
 		{
-			Clamped.Add(TPair<double, double>(
-			    FMath::Clamp(S.Key, 0.0, Corr.TotalLengthCm),
-			    FMath::Clamp(S.Value, 0.0, Corr.TotalLengthCm)));
+			Clamped.Add(TPair<double, double>(FMath::Clamp(S.Key, 0.0, Corr.TotalLengthCm),
+			                                  FMath::Clamp(S.Value, 0.0, Corr.TotalLengthCm)));
 		}
 		const double MaxGap = ComputeMaxCorridorGapCm(Corr.TotalLengthCm, Clamped);
 		if (MaxGap > FMurimCityV3CountsConfig::MaxCorridorGapCm)
 		{
-			AppendError(OutResult, FString::Printf(TEXT("Corridor %s max gap %.1f cm > 3500 cm"),
-			                                       *Corr.CorridorId, MaxGap));
+			AppendError(OutResult,
+			            FString::Printf(TEXT("Corridor %s max gap %.1f cm > 3500 cm"), *Corr.CorridorId, MaxGap));
 		}
 	}
 }
 } // namespace
 
-bool MurimCityV3Validator::IsDoorTargetingOpenStorefrontPrimaryBay(
-    const FMurimV3DoorRecord& Door,
-    const TSet<FString>& OpenStorefrontBuildingIds)
+bool MurimCityV3Validator::IsDoorTargetingOpenStorefrontPrimaryBay(const FMurimV3DoorRecord& Door,
+                                                                   const TSet<FString>& OpenStorefrontBuildingIds)
 {
 	if (!OpenStorefrontBuildingIds.Contains(Door.BuildingId))
 	{
@@ -221,11 +212,10 @@ bool MurimCityV3Validator::IsDoorTargetingOpenStorefrontPrimaryBay(
 	return Door.FromSpace.StartsWith(TEXT("PUB_")) || Door.ToSpace.EndsWith(TEXT("_Sp_01"));
 }
 
-FMurimConfigValidationResult MurimCityV3Validator::ValidateDataset(
-    const FMurimV3DatasetSummary& Summary,
-    const TArray<FMurimV3LotRecord>& StandingLots,
-    const TArray<FMurimV3DoorRecord>& WorkingDoors,
-    const TArray<FMurimV3CorridorSpanRecord>& Corridors)
+FMurimConfigValidationResult MurimCityV3Validator::ValidateDataset(const FMurimV3DatasetSummary& Summary,
+                                                                   const TArray<FMurimV3LotRecord>& StandingLots,
+                                                                   const TArray<FMurimV3DoorRecord>& WorkingDoors,
+                                                                   const TArray<FMurimV3CorridorSpanRecord>& Corridors)
 {
 	FMurimConfigValidationResult Result;
 	ValidateV3SummaryCounts(Summary, StandingLots.Num(), Result);

@@ -21,58 +21,39 @@ class MURIMGAME_API UMurimConfigFileLoader : public UObject
 public:
 	static FString ResolveDataFilePath(const FString& RelativeFilename);
 
-	static bool LoadBoundedJsonFromDisk(
-		const FString& FullPath,
-		const FString& SafeDisplayName,
-		TSharedPtr<FJsonObject>& OutObject,
-		FString& OutWarning);
+	static bool LoadBoundedJsonFromDisk(const FString& FullPath, const FString& SafeDisplayName,
+	                                    TSharedPtr<FJsonObject>& OutObject, FString& OutWarning);
 
-	static bool LoadShuangjinBoundsConfig(
-		FMurimShuangjinBoundsConfig& OutConfig,
-		const FString& OverrideFullPath = FString());
+	static bool LoadShuangjinBoundsConfig(FMurimShuangjinBoundsConfig& OutConfig,
+	                                      const FString& OverrideFullPath = FString());
 
-	static bool LoadGhostCameraConfig(
-		FMurimGhostCameraConfig& OutConfig,
-		const FString& OverrideFullPath = FString());
+	static bool LoadGhostCameraConfig(FMurimGhostCameraConfig& OutConfig, const FString& OverrideFullPath = FString());
 
-	static bool LoadShuangjinDistrictsConfig(
-		FMurimDistrictsConfig& OutConfig,
-		const FString& OverrideFullPath = FString());
+	static bool LoadShuangjinDistrictsConfig(FMurimDistrictsConfig& OutConfig,
+	                                         const FString& OverrideFullPath = FString());
 
-	static bool LoadShuangjinBuildingsConfig(
-		TArray<FMurimBuildingShelterSpec>& OutBuildings,
-		FVector4f& OutShelterBoundsMinMaxCm,
-		const FString& OverrideFullPath = FString());
+	static bool LoadShuangjinBuildingsConfig(TArray<FMurimBuildingShelterSpec>& OutBuildings,
+	                                         FVector4f& OutShelterBoundsMinMaxCm,
+	                                         const FString& OverrideFullPath = FString());
 
-	static bool LoadShuangjinAirLinks(
-		TArray<FMurimAirLinkSpec>& OutAirLinks,
-		const FString& OverrideFullPath = FString());
+	static bool LoadShuangjinAirLinks(TArray<FMurimAirLinkSpec>& OutAirLinks,
+	                                  const FString& OverrideFullPath = FString());
 
-	static bool LoadShuangjinDoorsConfig(
-		TArray<FMurimDoorInstanceSpec>& OutDoors,
-		const FString& OverrideFullPath = FString());
+	static bool LoadShuangjinDoorsConfig(TArray<FMurimDoorInstanceSpec>& OutDoors,
+	                                     const FString& OverrideFullPath = FString());
 
-	static bool LoadShuangjinMotionConfig(
-		FMurimMotionConfig& OutConfig,
-		const FString& OverrideFullPath = FString());
+	static bool LoadShuangjinMotionConfig(FMurimMotionConfig& OutConfig, const FString& OverrideFullPath = FString());
 
-	static bool LoadShuangjinOpenStorefrontBuildingIds(
-		TSet<FString>& OutBuildingIds,
-		const FString& OverrideFullPath = FString());
+	static bool LoadShuangjinOpenStorefrontBuildingIds(TSet<FString>& OutBuildingIds,
+	                                                   const FString& OverrideFullPath = FString());
 
-	static bool LoadShuangjinConnectivesConfig(
-		TArray<FMurimConnectiveSpec>& OutConnectives,
-		const FString& OverrideFullPath = FString());
+	static bool LoadShuangjinConnectivesConfig(TArray<FMurimConnectiveSpec>& OutConnectives,
+	                                           const FString& OverrideFullPath = FString());
 
-	static bool LoadShuangjinStallsConfig(
-		TArray<FMurimStallSpec>& OutStalls,
-		const FString& OverrideFullPath = FString());
+	static bool LoadShuangjinStallsConfig(TArray<FMurimStallSpec>& OutStalls,
+	                                      const FString& OverrideFullPath = FString());
 
-	static bool LoadClockConfig(
-		FMurimClockConfig& OutConfig,
-		const FString& OverrideFullPath = FString());
+	static bool LoadClockConfig(FMurimClockConfig& OutConfig, const FString& OverrideFullPath = FString());
 
-	static bool LoadWeatherConfig(
-		FMurimWeatherConfig& OutConfig,
-		const FString& OverrideFullPath = FString());
+	static bool LoadWeatherConfig(FMurimWeatherConfig& OutConfig, const FString& OverrideFullPath = FString());
 };

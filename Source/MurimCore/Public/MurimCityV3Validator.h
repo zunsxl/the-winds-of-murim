@@ -67,13 +67,11 @@ struct MURIMCORE_API FMurimV3DatasetSummary
  */
 namespace MurimCityV3Validator
 {
-	MURIMCORE_API bool IsDoorTargetingOpenStorefrontPrimaryBay(
-	    const FMurimV3DoorRecord& Door,
-	    const TSet<FString>& OpenStorefrontBuildingIds);
+MURIMCORE_API bool IsDoorTargetingOpenStorefrontPrimaryBay(const FMurimV3DoorRecord& Door,
+                                                           const TSet<FString>& OpenStorefrontBuildingIds);
 
-	MURIMCORE_API FMurimConfigValidationResult ValidateDataset(
-	    const FMurimV3DatasetSummary& Summary,
-	    const TArray<FMurimV3LotRecord>& StandingLots,
-	    const TArray<FMurimV3DoorRecord>& WorkingDoors,
-	    const TArray<FMurimV3CorridorSpanRecord>& Corridors);
-}
+MURIMCORE_API FMurimConfigValidationResult ValidateDataset(const FMurimV3DatasetSummary& Summary,
+                                                           const TArray<FMurimV3LotRecord>& StandingLots,
+                                                           const TArray<FMurimV3DoorRecord>& WorkingDoors,
+                                                           const TArray<FMurimV3CorridorSpanRecord>& Corridors);
+} // namespace MurimCityV3Validator

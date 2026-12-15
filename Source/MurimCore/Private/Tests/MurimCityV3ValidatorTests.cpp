@@ -7,11 +7,8 @@ constexpr EAutomationTestFlags GMurimV3CoreTestFlags =
     EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext |
     EAutomationTestFlags::CommandletContext | EAutomationTestFlags::ProductFilter;
 
-void BuildValidV3Fixture(
-    FMurimV3DatasetSummary& OutSummary,
-    TArray<FMurimV3LotRecord>& OutLots,
-    TArray<FMurimV3DoorRecord>& OutDoors,
-    TArray<FMurimV3CorridorSpanRecord>& OutCorridors)
+void BuildValidV3Fixture(FMurimV3DatasetSummary& OutSummary, TArray<FMurimV3LotRecord>& OutLots,
+                         TArray<FMurimV3DoorRecord>& OutDoors, TArray<FMurimV3CorridorSpanRecord>& OutCorridors)
 {
 	OutSummary = FMurimV3DatasetSummary{};
 	OutSummary.SchemaVersion = 3;
