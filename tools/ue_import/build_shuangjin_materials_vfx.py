@@ -1,6 +1,7 @@
-"""ARCH-008. Real-RHI Template_Default after import_shuangjin_assets.py.
+"""ARCH-009. Real-RHI Template_Default after import_shuangjin_assets.py.
 
 Reopen on the template with -SJPreviewOnly for independent serialized readback.
+Run -SJMovieOnly -EnablePlugins=MovieRenderPipeline on the same template for MRQ.
 Then run MurimTools.RenderUiPreviewSheet and --stitch <mirror>/Saved/Previews on WSL.
 Only this fresh process can certify the swatches. -SJVfxOnly rebuilds the 18
 systems after native builder repairs; it also requires a separate readback.
@@ -37,6 +38,8 @@ LAYERS = {'WharfTimber':'WharfDirt', 'CanalFlagstone':'CanalFlagstone', 'CivicPl
 # FBX slot -> exact registered plate. Do not infer a material from slot order:
 # FBX SDK can sort slots by first face, in particular on the turned vessels.
 PLATES = {
+    **{name+'Clamp':'Connectives/SJ_'+name for name in
+       ('ConnectiveStone','WeatheredPlaster','CurvedFlagstone','BazaarCloth')},
     'TimberWrap':'Architecture/Arch_TimberWeathered', 'PlasterWrap':'Architecture/Arch_PlasterLimewash',
     'StoneWrap':'Architecture/Arch_StoneAshlar', 'RoofTileWrap':'Architecture/Arch_RoofClayTile',
     'LimestoneWrap':'Architecture/Arch_PaleShrineStone',
@@ -141,6 +144,16 @@ def weather_function():
         raise RuntimeError('Missing explicit exposure override')
     if not {'bIsInteriorDry','ShelteredInterior'} <= params.keys():
         raise RuntimeError('Missing split dry cut')
+    # Reuse the decoded roof height + CPD cut, including the exterior roof
+    # override. Do not test a second, differently filtered dry texture.
+    nodes = graph._iter_asset_expressions(mf)
+    if not any(isinstance(n,ue.MaterialExpressionFunctionOutput) and
+               str(n.get_editor_property('output_name'))=='OutExposure' for n in nodes):
+        exposure, = [n for n in nodes if isinstance(n,ue.MaterialExpressionCustom)
+                     and 'max(Weather, Tile' in n.get_editor_property('code')]
+        pin = graph._node(mf,ue.MaterialExpressionFunctionOutput,2120,850,is_func=True)
+        pin.set_editor_property('output_name','OutExposure')
+        connect(exposure,'',pin,'')
     mel.update_material_function(mf)
     batch.save(mf)
     return mf
@@ -266,6 +279,49 @@ def advect(m,nodes,common):
         connect(uv,'',sample,'UVs')
 
 
+def macro_swell(m, kernels, pos, phase):
+    """Three overlapping hex supports per octave; offsets never enter mip derivatives."""
+    code = '''
+        float2 sum = 0.;
+        float2 uv = P.xy / 33670.;
+        float2 turn = float2(.7944146,.6073758); // 37.4 degrees
+        [unroll] for (int octave=0; octave<2; ++octave) {
+            float2 axis = octave == 0 ? float2(1,0) : turn;
+            float2 side = float2(-axis.y,axis.x);
+            float2 q = float2(dot(uv,axis),dot(uv,side)) * (octave == 0 ? 1. : 1.7321);
+            // Split an equilateral lattice at the short diagonal. Vertex
+            // neighbourhoods form hexagons. Squared weights give zero slope
+            // to a retiring neighbour, even at a cell boundary.
+            float2 h = float2(q.x-q.y*.57735027,q.y*1.15470054)*1.618034;
+            float2 cell = floor(h), f = frac(h);
+            float flip = step(1.,f.x+f.y);
+            float3 weights = float3(abs(1.-f.x-f.y),abs(f-flip));
+            weights *= weights;
+            weights *= rsqrt(dot(weights,weights));
+            float2 slope = 0.;
+            float2 dx=ddx(q), dy=ddy(q);
+            float2 advected=q+float2(1.,-1.)*(T/120.);
+            [unroll] for (int i=0; i<3; ++i) {
+                float2 site=cell+(i==0 ? flip.xx : i==1 ? float2(1.-flip,flip) : float2(flip,1.-flip));
+                float2 jitter=frac(float2(dot(site,float2(.75487767,.56984029)),
+                                          dot(site,float2(-.61803399,.41421356)))+octave*.38196601);
+                jitter=frac((jitter+19.19)*jitter.yx*23.17);
+                float2 n=Texture2DSampleGrad(Swell,SwellSampler,advected+jitter,dx,dy).rg*2.-1.;
+                slope+=weights[i]*n;
+            }
+            sum+=(axis*slope.x+side*slope.y)*(octave == 0 ? .82 : .57);
+        }
+        return sum;
+    '''
+    label = 'Stochastic hex macro swell'
+    if label in kernels:
+        kernels[label].set_editor_property('code',code)
+        return kernels[label]
+    texture = graph._tex_obj_param(m,'SwellNormal',load('/Game/Environment/Assets/Water/T_Water_Flow_N'),
+                                   st.SAMPLERTYPE_NORMAL)
+    return graph._shader_math(m,label,'FLOAT2',dict(P=pos,T=phase,Swell=texture),code,500,450)
+
+
 def water(layout, motion):
     m = local_copy(CORE+'M_MurimWater', WATER)
     nodes = graph._iter_asset_expressions(m)
@@ -320,7 +376,7 @@ def water(layout, motion):
         float2 waves=trains.x*float2(.028,.01)+trains.y*float2(-.009,.019)+trains.z*float2(.014,-.008);
         float lace=Macro.z;
         float phase=sin(dot(p,float2(.041,.026))+q.y*.005)+.72*sin(dot(p,float2(.009,-.061))+3.*lace);
-        float wave=C.g*19.-b+phase*1.7+3.*lace;
+        float wave=C.g*27.-b+phase*1.7+3.*lace;
         float2 grad=float2(ddx(C.g),ddy(C.g));
         float2 along=float2(dot(ddx(p),f),dot(ddy(p),f));
         float lee=saturate(.45+.55*dot(normalize(grad+.00001),normalize(along+.00001)));
@@ -330,7 +386,7 @@ def water(layout, motion):
         float wash=sin(34.*C.r-a+phase);
         float crest=sin(wave+sin(dot(p,s)*.055+a));
         float2 eddy=s*crest+f*cos(wave*.5+phase);
-        float2 contact=(nearPin*(.055+.15*lee)+.06*collar)*eddy+.135*lap*wash*f;
+        float2 contact=(nearPin*(.065+.18*lee)+.095*collar)*eddy+.155*lap*wash*f;
         float foam=saturate((.53*collar+.47*nearPin*lee)*smoothstep(-.37,.79,crest+.36*phase)
                             +lap*.43*smoothstep(.36,.94,wash))*(.12+.88*lace);
         float ice=max(Frost,Snow)*(1.-smoothstep(.065,.18,C.r+.054*phase+.13*N.x-.11*lace))*(.68+.32*lace);
@@ -343,21 +399,16 @@ def water(layout, motion):
         float2 d=frac(grid)-.5+.32*(h.xy-.5);
         float t=frac(1.25*T+h.z);
         float ring=length(d)-.30*t;
-        float impact=Rain*4.*t*(1.-t)*(1.-smoothstep(.007,.038,abs(ring)))*(1.-smoothstep(1700.,5600.,range));
+        float impact=(Rain>.01 ? Rain : 0.)*4.*t*(1.-t)*(1.-smoothstep(.007,.038,abs(ring)))*(1.-smoothstep(1700.,5600.,range));
         float2 slope=Macro.xy*.19+fine*(N.xy+(1.-.42*C.b)*waves+contact+.26*impact*normalize(d+.00001));
         return float4(slope*(1.-.78*ice),fine*foam+.26*impact,ice);
     '''
+    macro = macro_swell(m,kernels,pos,phase)
     if 'Estuary slopes' in kernels:
         waves = kernels['Estuary slopes']
         waves.set_editor_property('code',code)
     else:
         world = load(graph.MPC_PATH)
-        uv = graph._shader_math(m,'Broad swell','FLOAT2',{'P':pos,'T':phase},'''
-            float2 p=P.xy*.0000297;
-            return p+sin(p.yx*4.7+sin(p*2.9))*.09+float2(1.,-1.)*T/120.;
-        ''',500,450)
-        macro = graph._tex_sample(m,load('/Game/Environment/Assets/Water/T_Water_Flow_N'),st.SAMPLERTYPE_NORMAL)
-        connect(uv,'',macro,'UVs')
         params = dict(common,N=normal,Macro=macro,CameraWS=graph._node(m,ue.MaterialExpressionCameraPositionWS),
                       Rain=graph._mpc_param(m,world,'RainIntensity'),Snow=graph._mpc_param(m,world,'SnowCover'),
                       Frost=graph._mpc_param(m,world,'FrostLevel'))
@@ -380,7 +431,16 @@ def water(layout, motion):
         for key in ('Pier divergence and step lap','Leeward aeration'):
             if key in kernels:
                 mel.delete_material_expression(m,kernels[key])
-    if 'Contact lace' not in kernels:
+    if 'Contact lace' in kernels:
+        packed = mel.get_inputs_for_material_expression(m,waves)[5]
+        connect(macro,'',packed,'A')
+        if 'Broad swell' in kernels:
+            old_uv = kernels['Broad swell']
+            for node in nodes:
+                if isinstance(node,ue.MaterialExpressionTextureSample) and old_uv in mel.get_inputs_for_material_expression(m,node):
+                    mel.delete_material_expression(m,node)
+            mel.delete_material_expression(m,old_uv)
+    else:
         # Use a separately advected alpha to break up the smooth distance
         # isolines, without adding another sampler state.
         coord = graph._shader_math(m,'Contact lace','FLOAT2',common,'''
@@ -389,8 +449,7 @@ def water(layout, motion):
         ''',300,850)
         lace = graph._tex_sample(m,load('/Game/Environment/Assets/Water/T_Water_BoulderFoam_D'),st.SAMPLERTYPE_COLOR)
         connect(coord,'',lace,'UVs')
-        swell = mel.get_inputs_for_material_expression(m,waves)[5]
-        connect(graph._append(m,graph._mask(m,swell,'',r=True,g=True),'',lace,'A'),'',waves,'Macro')
+        connect(graph._append(m,macro,'',lace,'A'),'',waves,'Macro')
     finish(m)
     for kind in ('Estuary','Canal'):
         mi = instance(CITY+'Water/MI_Water_Shuangjin'+kind,m,{
@@ -411,7 +470,7 @@ def pbr_types():
     return (('D',st.SAMPLERTYPE_COLOR),('N',st.SAMPLERTYPE_NORMAL),('ORM',st.SAMPLERTYPE_MASKS))
 
 
-def weather_slab(m, fn, metal=None, basin=None):
+def weather_slab(m, fn, metal=None, basin=None, snow=False):
     """Parameter-blend dry, water and ice before Substrate closure packing.
 
     UE 5.8's second specular lobe alone switches even a constant slab from
@@ -433,15 +492,29 @@ def weather_slab(m, fn, metal=None, basin=None):
         inputs.update(Bed=basin, Fill=graph._mpc_param(m,load(graph.MPC_PATH),'PuddleFill'),
                       Up=graph._node(m,ue.MaterialExpressionVertexNormalWS))
         code += 'alpha=lerp(alpha,.015*.015,saturate(Bed*Fill*Coverage)*saturate(10.*Up.z-9.));'
+    base, pin = fn, 'OutBaseColor'
+    if snow:
+        # The stitched awning grids are wound from the underside. VertexNormalWS
+        # is unflipped on a backface even though its lit world normal faces up.
+        face = (graph._node(m,ue.MaterialExpressionTwoSidedSign) if m.get_editor_property('two_sided')
+                else graph._const(m,1.))
+        cover = graph._shader_math(m,'W07 exposed clay and canvas','FLOAT1',{
+            'Up':graph._node(m,ue.MaterialExpressionVertexNormalWS), 'Exposure':channel('OutExposure'),
+            'Facing':face,'Snow':graph._mpc_param(m,load(graph.MPC_PATH),'SnowCover')},
+            'return Snow*saturate((Facing*Up.z-.35)/.35)*Exposure;',460,640)
+        base = graph._lerp(m,fn,pin,graph._const3(m,.86,.89,.94),'',cover)
+        pin = ''
+        inputs.update(Cover=cover)
+        code += 'alpha=lerp(alpha,.28*.28,Cover);'
     rough = graph._shader_math(m,'Weather GGX alpha','FLOAT1',inputs,code+'return sqrt(saturate(alpha));',700,480)
     f0 = graph._lerp(m,graph._const3(m,.04,.04,.04),'',graph._const3(m,.02,.02,.02),'',coat)
     slab = graph._node(m,ue.MaterialExpressionSubstrateSlabBSDF)
     if metal is None:
-        connect(fn,'OutBaseColor',slab,'Diffuse Albedo')
+        connect(base,pin,slab,'Diffuse Albedo')
     else:
-        diffuse = graph._mul(m,fn,'OutBaseColor',graph._one_minus(m,metal))
+        diffuse = graph._mul(m,base,pin,graph._one_minus(m,metal))
         connect(diffuse,'',slab,'Diffuse Albedo')
-        f0 = graph._lerp(m,f0,'',fn,'OutBaseColor',metal)
+        f0 = graph._lerp(m,f0,'',base,pin,metal)
     connect(f0,'',slab,'F0')
     connect(fn,'OutNormal',slab,'Normal')
     connect(rough,'',slab,'Roughness')
@@ -498,20 +571,19 @@ def sway(m, world, motion, fabric):
               'T':graph._mpc_param(m,motion,'PhaseSec'), 'Gust':graph._mpc_param(m,motion,'Gust012'),
               'Wind':graph._mpc_param(m,world,'WindStrength'), 'Direction':graph._mpc_param(m,world,'WindDirection'),
               'Wet':graph._mpc_param(m,world,'Wetness'), 'Indoor':scalar(m,'ShelteredInterior',3),
-              'Turns':variation(m,'PhaseTurns',2)}
+              'Turns':variation(m,'PhaseTurns',2), 'Weights':graph._node(m,ue.MaterialExpressionVertexColor)}
     if fabric:
-        inputs['Weights'] = graph._node(m,ue.MaterialExpressionVertexColor)
         code = '''
         float freeEnd=Weights.r*(1.-.45*Wet*Weights.b);
-        float phase=6.2831853*(T*43./120.+Turns+Weights.g*.1);
+        float phase=6.2831853*(T*43./120.+Turns+Weights.g);
         float offset=freeEnd*(Wind+Gust.x)*3.8*(sin(phase)+.22*sin(phase*3.+P.z*.03));
         '''
     else:
         inputs['Pivot'] = graph._node(m,ue.MaterialExpressionActorPositionWS)
         inputs['Swing'] = scalar(m,'LanternSwing')
         code = '''
-        float freeEnd=saturate((Pivot.z-P.z)/90.);
-        float offset=Swing*freeEnd*(Wind+Gust.y)*3.5*sin(6.2831853*(T*31./120.+Turns));
+        float freeEnd=Swing>1.5 ? Weights.r*(1.-.45*Wet*Weights.b) : saturate((Pivot.z-P.z)/90.);
+        float offset=saturate(Swing)*freeEnd*(Wind+Gust.y)*3.5*sin(6.2831853*(T*31./120.+Turns+Weights.g));
         '''
     code += 'return float3(Direction.xy*offset*(1.-saturate(Indoor)),0.);'
     output(graph._shader_math(m,'Weighted suspension','FLOAT3',inputs,code,600,800),mp.MP_WORLD_POSITION_OFFSET)
@@ -520,16 +592,42 @@ def sway(m, world, motion, fabric):
 def emission(m, world, motion, family, albedo):
     if family == 'WindowGlow':
         mask = graph._mask(m,albedo,'A',r=True)
-        tint = (.52,.218,.058,1.)
+        # CPD[1] carries the raw six-bit lot mask. Split by floor and
+        # frontage half in object space, not by a moving screen-space hash.
+        local = graph._node(m,ue.MaterialExpressionTransformPosition)
+        local.set_editor_property('transform_source_type',ue.MaterialPositionTransformSource.TRANSFORMPOSSOURCE_WORLD)
+        local.set_editor_property('transform_type',ue.MaterialPositionTransformSource.TRANSFORMPOSSOURCE_LOCAL)
+        connect(graph._node(m,ue.MaterialExpressionWorldPosition),'',local,'')
+        mask = graph._shader_math(m,'Lit window mask','FLOAT1',{
+            'Paper':mask,'Bits':variation(m,'WindowLitMask',1),'Pos':local},'''
+            uint bit=(uint)clamp(floor(Pos.z/360.),0.,2.)*2u+uint(Pos.x>0.);
+            return Paper*float((uint(round(Bits))>>bit)&1u);
+        ''',600,180)
+        tint = (13.,5.45,1.45,1.)
     else:
         texture = load(CITY+'Lighting/T_Light_LanternEmissive_MSK')
         mask = graph._mask(m,graph._tex_sample(m,texture,st.SAMPLERTYPE_MASKS,clamp=True),'',r=True)
-        tint = (3.65,1.39,.32,1.)
+        tint = (38.,15.,3.9,1.)
     return graph._shader_math(m,'Paper transmission','FLOAT3',{
         'Amber':graph._vector_param(m,'BaseWarmAmber',tint),'Weight':graph._mpc_param(m,world,'UrbanLightWeight'),
         'MaskValue':mask,'T':graph._mpc_param(m,motion,'PhaseSec'),'Turns':variation(m,'PhaseTurns',2)},
-        'return Amber.rgb*MaskValue*Weight*' + ('(.24+.76*Turns);' if family=='WindowGlow' else
+        'return Amber.rgb*MaskValue*Weight*' + ('(.75+.25*Turns);' if family=='WindowGlow' else
         '(.94+.06*sin(6.2831853*(T*46./120.+Turns)));'),900,200)
+
+
+def cloth_overlay(m, maps):
+    # Only the 18 stall assemblies carry BazaarCloth UV1. Unrelated fabric
+    # without a second channel must not accidentally sample UV0 as UV1.
+    uv = graph._node(m,ue.MaterialExpressionTextureCoordinate)
+    uv.set_editor_property('coordinate_index',1)
+    use = graph._shader_math(m,'LD2 trim sentinel','FLOAT1',{'Trim':uv,'Enabled':scalar(m,'UseBazaarCloth')},
+                             'return Trim.x>0. ? Enabled : 0.;',-550,50)
+    for index,(suffix,sampler) in enumerate(pbr_types()):
+        cloth = graph._tex_sample(m,load(CITY+'Connectives/T_SJ_BazaarCloth_'+suffix),sampler)
+        cloth.set_editor_property('sampler_source',ue.SamplerSourceMode.SSM_FROM_TEXTURE_ASSET)
+        connect(uv,'',cloth,'UVs')
+        maps[index] = graph._lerp(m,maps[index],'RGB',cloth,'RGB',use)
+    return use
 
 
 def urban_master(family, world, motion, mf, defaults):
@@ -539,8 +637,16 @@ def urban_master(family, world, motion, mf, defaults):
         n = graph._tex_param(m,suffix,defaults[suffix],sampler)
         n.set_editor_property('sampler_source',ue.SamplerSourceMode.SSM_FROM_TEXTURE_ASSET)
         maps.append(n)
+    fabric = family=='StreetFabric'
+    raw = maps[0]
+    alpha = graph._mask(m,raw,'A',r=True)
+    if fabric:
+        m.set_editor_property('two_sided',True)
+        alpha = graph._lerp(m,alpha,'',graph._const(m,1.),'',cloth_overlay(m,maps))
     albedo, normal, orm = maps
-    inputs = {'ColorIn':albedo,'Variation':variation(m,'Variation',0),'Wear':variation(m,'Wear',1),
+    ao = graph._mask(m,orm,'',r=True)
+    roughness = graph._mask(m,orm,'',g=True)
+    inputs = {'ColorIn':albedo,'Variation':variation(m,'Variation',0),'Wear':variation(m,'Wear',2),
               'P':graph._node(m,ue.MaterialExpressionWorldPosition),'Capillary':scalar(m,'Capillary'),
               'Runoff':graph._mpc_param(m,motion,'Runoff01')}
     code = '''
@@ -560,28 +666,27 @@ def urban_master(family, world, motion, mf, defaults):
     base = graph._shader_math(m,'Salt line and finish','FLOAT3',inputs,code+'return timber;',100,-300)
     roof = family == 'RoofTile'
     wet = family in ('Architecture','CoastalBank')
-    # RoofClayTile alpha p10/50/90 = .376/.478/.584. The MF ADDS bias
-    # to normal.z before its slope test. Accumulate in the beds, leave
-    # crests exposed, and keep dry/CPD cuts upstream of the snow mask.
+    # W07 owns the exposed-cover slope test; do not double-build the
+    # inherited soft snow colour on those surfaces.
     controls = graph._shader_math(m,'Tile beds and worn edges','FLOAT2',{
-        'H':graph._mask(m,albedo,'A',r=True),'Cavity':graph._mask(m,orm,'RGB',r=True)},
-        'return float2(1.12-.83*smoothstep(.495,.62,H),0.);' if roof else
+        'H':alpha,'Cavity':ao},
+        'return float2(0.,0.);' if roof or fabric else
         'return float2(.12+.47*(1.-smoothstep(.46,.72,H)),.54*(1.-Cavity)*smoothstep(.39,.54,H)*(1.-smoothstep(.57,.69,H)));',100,560)
-    fn = graph._call_weather_fn(m,mf,base,'',orm,'G',normal,'RGB',
-        snow_scale_node=graph._mask(m,controls,'',r=True),wet_rough_min_node=graph._const(m,.46 if roof else .43),
-        bias_node=graph._const(m,.36 if roof else 0.))
+    fn = graph._call_weather_fn(m,mf,base,'',roughness,'',normal,'',
+        snow_scale_node=graph._mask(m,controls,'',r=True),wet_rough_min_node=graph._const(m,.46 if roof else .43))
     basin = graph._mask(m,controls,'',g=True) if wet else None
-    slab = weather_slab(m,fn,graph._mask(m,orm,'RGB',b=True),basin)
+    slab = weather_slab(m,fn,graph._mask(m,orm,'',b=True),basin,roof or fabric)
     if family in ('WindowGlow','LanternEmissive'):
         connect(emission(m,world,motion,family,albedo),'',slab,'Emissive Color')
     if family in ('LanternEmissive','Fixture','StreetFabric'):
         sway(m,world,motion,family=='StreetFabric')
     if family == 'StreetFabric':
         m.set_editor_property('blend_mode',ue.BlendMode.BLEND_MASKED)
-        m.set_editor_property('two_sided',True)
-        output(albedo,mp.MP_OPACITY_MASK,'A')
+        output(alpha,mp.MP_OPACITY_MASK)
     output(slab,mp.MP_FRONT_MATERIAL)
-    output(orm,mp.MP_AMBIENT_OCCLUSION,'R')
+    if fabric:
+        ao = graph._mul(m,ao,'',graph._node(m,ue.MaterialExpressionVertexColor),'A')
+    output(ao,mp.MP_AMBIENT_OCCLUSION)
     return finish(m)
 
 
@@ -598,21 +703,37 @@ def binding(row, slot):
     family = {'RoofTileWrap':'RoofTile','LatticeClamp':'WindowGlow','WharfTimberWrap':'CoastalBank',
               'CanalMasonryWrap':'CoastalBank','LanternFixturesClamp':'Fixture',
               'LanternEmissiveClamp':'LanternEmissive'}.get(key,'InteriorProp' if dry else 'Architecture')
-    swing = row['category']=='StreetLantern'
-    if row.get('fabric') and key in ('StreetDressingClamp','VesselsCanvasClamp'):
+    swing = {'StreetLantern':1, 'LanternGarland':2}.get(row['category'],0)
+    if row.get('fabric') and key in ('StreetDressingClamp','VesselsCanvasClamp','BazaarClothClamp'):
         family = 'StreetFabric'
     exposed = (family=='RoofTile' or row['pivot']=='Waterline' or row['artId']=='ART-024' and not dry or
                row['id'].endswith('SignalTower_Int'))
     if exposed:
         dry = False
     suffix = '_Exposed' if exposed else '_Dry' if dry else ''
+    overlay = family=='StreetFabric' and row['category']=='Stall'
+    if overlay:
+        suffix += '_LD2'
     if swing:
-        suffix += '_Swing'
+        suffix += '_Swing' if swing==1 else '_Garland'
+    shop_light = family=='LanternEmissive' and row['category']=='InteriorLamp'
+    if shop_light:
+        suffix += '_Shop'
     name = 'MI_SJ_'+family+'_'+key+suffix
     values = {'bIsInteriorDry':float(dry),'ForceExposed':float(exposed), 'Capillary':float(family=='CoastalBank')}
+    if family=='StreetFabric':
+        values['UseBazaarCloth'] = float(overlay)
     if family in ('Fixture','LanternEmissive'):
         values['LanternSwing'] = float(swing)
     return CITY+folder+'/'+name, family, CITY+folder+'/T_'+plate, values
+
+
+def audit_atlases(meshes):
+    counted = [r for _,_,r in meshes.values() if r['counted']]
+    paths = {binding(r,slot)[0] for r in counted for slot in r['slots']}
+    if len(counted)!=606 or len(paths)>24:
+        raise ValueError(f'Prop atlas budget: {len(counted)} objects, {len(paths)} instances')
+    return len(paths)
 
 
 def urban_instances(meshes, world, motion, mf):
@@ -628,13 +749,16 @@ def urban_instances(meshes, world, motion, mf):
         maps = {k:load(plate+'_'+k) for k,_ in pbr_types()}
         if family not in masters:
             masters[family] = urban_master(family,world,motion,mf,maps)
-        instances[path] = instance(path,masters[family],maps,values)
+        # Linear luminance before mask: shop papers ~12, street papers ~19 cd/m².
+        colors = {'BaseWarmAmber':ue.LinearColor(23.,9.,2.25,1.)} if path.endswith('_Shop') else None
+        instances[path] = instance(path,masters[family],maps,values,colors)
     if set(masters) != set(batch.MASTERS)-{'ShuangjinLandscape'}:
         raise RuntimeError('Incomplete city master coverage')
     return instances
 
 
 def bind_meshes(meshes, instances=None):
+    ue.log(f'[SJ] shared atlases={audit_atlases(meshes)}/24 for 606 variants')
     conflicts = []
     scratch = ue.DynamicMesh()
     for number, (name, (item,nanite,row)) in enumerate(sorted(meshes.items())):
@@ -819,6 +943,7 @@ def readback():
         mel.recompile_material(control)
         graph._log_material_stats(control, name+' Substrate control')
     bind_meshes(meshes)
+    batch.check_stall_uvs(meshes)
     probe_berths(meshes)
     batch.protected_hashes()
     batch.audit_dirty()
@@ -838,9 +963,11 @@ def preview_particles(world, actors, name, position, grid):
     comp.set_variable_float('User.SimulationSpeed',1.)
     comp.set_variable_float('User.UrbanLightWeight',float(name.endswith('Flame')))
     if local:
-        comp.set_variable_vec3('User.SourceCenter',ue.Vector(*position))
         radius = 450 if name=='Floaters' else 120
-        comp.set_variable_vec3('User.SourceExtent',ue.Vector(radius,radius,220))
+        lib = ue.NiagaraDataInterfaceArrayFunctionLibrary
+        sites = [ue.Vector(*position),ue.Vector(position[0]+3*radius,position[1],position[2])]
+        lib.set_niagara_array_position(comp,'User.SourceLocations',sites)
+        lib.set_niagara_array_vector(comp,'User.SourceExtents',[ue.Vector(radius,radius,220)]*len(sites))
     if name in OUTDOOR and grid is not None:
         lib = ue.NiagaraDataInterfaceArrayFunctionLibrary
         lib.set_niagara_array_vector4(comp,'User.ShelterRoofBoxes',grid[0])
@@ -866,11 +993,16 @@ def probe_rain(world, actors):
     lib = ue.NiagaraSimCacheFunctionLibrary
     failures = []
     controls = [(k,None) for k in ('BeaconFlame',*LOCAL,'Outside')]
+    # Independent GPU sim-cache evidence for all four T-ENG-13 recipes.
+    # GetParticleData().GetCurrentData() alone reads the CPU-side dataset.
+    airborne = {'SnowPrecipitation':'Snowflakes', 'AutumnLeaves':'AutumnLeaves',
+                'SpringBlossomPetals':'BlossomPetals'}
+    controls.extend((name,(boxes,cells,flat)) for name in airborne)
     winds = {kind+str(sign):(kind,sign) for kind in ('RainPrecipitation','SnowPrecipitation') for sign in (-1,1)}
     for label,grid in (*controls,('absent',None),('empty',([],[],[])),
                        ('short',(boxes,cells[:-1],flat)),('cut',(boxes,cells,flat)),
                        *((key,([],[],[])) for key in winds)):
-        system_name = label if label in LOCAL or label=='BeaconFlame' else 'RainPrecipitation'
+        system_name = label if label in LOCAL or label in airborne or label=='BeaconFlame' else 'RainPrecipitation'
         if label=='Outside':
             system_name = 'Cooking'
         if label in winds:
@@ -880,7 +1012,12 @@ def probe_rain(world, actors):
         if label in winds:
             comp.set_variable_vec3('User.WindVector',ue.Vector(sign,0,0))
         if label=='Outside':
+            # Exercise the bounded legacy fallback with no multi-source data.
+            arrays = ue.NiagaraDataInterfaceArrayFunctionLibrary
+            arrays.set_niagara_array_position(comp,'User.SourceLocations',[])
+            arrays.set_niagara_array_vector(comp,'User.SourceExtents',[])
             comp.set_variable_vec3('User.SourceCenter',ue.Vector(50000,0,1670))
+            comp.set_variable_vec3('User.SourceExtent',ue.Vector(120,120,220))
         for _ in range(30):
             yield
         comp.reinitialize_system()
@@ -907,12 +1044,27 @@ def probe_rain(world, actors):
                 failures.append((emitter,label))
             actors.destroy_actor(actor)
             continue
+        if label in airborne:
+            points = cache.read_position_attribute('Position',airborne[label],True,0)
+            covered = sum(p.x<=0 for p in points)
+            ue.log(f'[SJ] T-ENG-13 {label} cut: covered={covered} exposed={len(points)-covered}')
+            if not points or covered:
+                failures.append((label,covered,len(points)))
+            actors.destroy_actor(actor)
+            continue
         if system_name != 'RainPrecipitation':
             emitter = 'SJ_'+system_name if system_name in LOCAL else label
             points = cache.read_position_attribute('Position',emitter,True,0)
             ue.log(f'[SJ] T-ENG-16 {emitter} {label}: live={len(points)}')
-            if (not points)!=(label=='Outside') or (label=='Cooking' and any(abs(p.x)>120 or abs(p.y)>120 or abs(p.z-1670)>220 for p in points)):
+            if (not points)!=(label=='Outside'):
                 failures.append((emitter,label))
+            if label in LOCAL:
+                r = 450 if label=='Floaters' else 120
+                counts = [sum(abs(p.x-x)<=r and abs(p.y)<=r and abs(p.z-1670)<=220 for p in points)
+                          for x in (0,3*r)]
+                ue.log(f'[SJ] {label} two-site GPU readback: {counts}')
+                if not all(counts) or sum(counts)!=len(points):
+                    failures.append((emitter,counts))
             actors.destroy_actor(actor)
             continue
         for emitter in ('RainStreaks','SplashRipples'):
@@ -1021,25 +1173,36 @@ def preview_scene(actors):
     place(CITY+'Lighting/SM_Light_HearthEmbers_01',(8120,-25110,100)).set_custom_primitive_data_float(3,1.)
     place(CITY+'Lighting/SM_Light_SignalBeacon_01',(7930,-25000,100))
     place(plane,(12000,11600,399),(18,9,1),stone)
-    place(CITY+'Architecture/SM_Kit_D4_01',(12000,12500,400)).set_custom_primitive_data_float(2,.72)
+    shop = place(CITY+'Architecture/SM_Kit_D4_05',(12000,12500,400))
+    shop.set_custom_primitive_data_float(1,27.)
+    shop.set_custom_primitive_data_float(2,.72)
+    place(CITY+'Doors/SM_Storefront_ArcadeBay_01',(12000,12150,400))
+    place(CITY+'Lighting/SM_Light_LanternGarland_03',(12000,11920,899))
+    place(plane,(5000,-22000,99),(18,18,1),CITY+'Connectives/MI_SJ_Architecture_CurvedFlagstoneClamp')
+    place(CITY+'Props/SM_Trade_Stall_01',(4800,-22000,100))
+    place(CITY+'Props/SM_Trade_Stall_08',(5200,-22000,100))
+    place(CITY+'Props/SM_Trade_Goods_49',(5000,-22000,100))
+    place(CITY+'Connectives/SM_Conn_OverheadSpan_01',(5000,-21600,100))
     place(CITY+'Props/SM_Trade_Sign_01',(11700,12054,726))
     place(CITY+'Lighting/SM_Light_StreetLantern_01',(12300,12054,726))
 
 
 VIEWS = {
     'sill':((-12280,10140,438),(-12280,10500,242)), 'lamp':((-5000,-25480,248),(-5000,-24975,207)),
-    'water':((-18400,-17500,181),(-17833,-17500,58)), 'flames':((8000,-25750,320),(8000,-25050,222)),
+    'water':((-18650,-16790,154),(-18200,-17350,24)), 'flames':((8000,-25750,320),(8000,-25050,222)),
     'arcade':((11900,11020,575),(12000,12100,682)),
-    'tile':((11800,11360,1690),(12000,12260,1270)),
+    'tile':((11800,11360,1690),(12000,12260,1220)),
+    'canvas':((4980,-22990,625),(5000,-21950,305)),
+    'garland':((11850,11040,795),(11990,12020,830)),
     'shrine':((-750,19330,620),(-500,20600,637)),
-    # Look north from the clear water between berths 19 and 20. The
-    # opposite approach intersects the restored freight pier's deck.
-    'mooring':((-16850,-21050,181),(-17135,-21680,35)),
-    'shore':((-16985,-21590,172),(-16680,-21275,16)),
+    # Look towards BRTH_002 from the open side of FreightPier_01.
+    'mooring':((-17690,-20960,181),(-18452,-21720,75)),
+    'shore':((-17400,-21200,181),(-16800,-21550,16)),
     'estuary':((-20300,-17500,2850),(-48000,-17000,-4200)),
 }
 PASSES = ('lit','basecolor','worldnormal','roughness','subsurface')
 STATES = ('dry','rain','snow','night')
+MOTION_VIEWS = ('water','arcade','mooring','estuary','canvas','garland')
 
 
 def render_swatches(reopened):
@@ -1067,15 +1230,16 @@ def render_swatches(reopened):
         ('dry',dict(SpringBlossomWeight=1.),(1.06,1.14,.72,1.)),
         ('rain',dict(SeasonIndex=1.,RainIntensity=1.,Wetness=1.,PuddleFill=.72),(.84,1.02,.72,1.)),
         ('snow',dict(SeasonIndex=3.,SnowCover=1.,FrostLevel=1.,SnowIntensity=1.,DeciduousBareness=1.),(.78,.76,.66,1.)),
-        ('night',dict(SeasonIndex=2.,UrbanLightWeight=1.),(1.3,.64,.24,1.)),
+        ('night',dict(SeasonIndex=2.,UrbanLightWeight=1.,Wetness=.82),(1.3,.64,.24,1.)),
     ):
         graph._set_mpc_state(world,mpc,dict(WindTime=2.,WindStrength=.85,**values),{'SeasonalFoliageTint':tint})
         library.set_scalar_parameter_value(world,mpc,'UrbanLightWeight',values.get('UrbanLightWeight',0.))
         library.set_scalar_parameter_value(world,motion,'Runoff01',values.get('RainIntensity',0.))
         library.set_vector_parameter_value(world,motion,'Gust012',ue.LinearColor(.8,.6,.4,0.))
-        sun.set_intensity(.56 if label=='night' else 5.)
-        fill.set_intensity(.36 if label=='night' else 1.9)
-        sun.set_light_color(ue.LinearColor(.53,.68,1.,1.) if label=='night' else ue.LinearColor(1.,.94,.84,1.))
+        sun.set_intensity(.28 if label=='night' else 5.)
+        sky.set_intensity(.045 if label=='night' else 1.)
+        fill.set_intensity(.32 if label=='night' else 1.9)
+        sun.set_light_color(ue.LinearColor(.48,.62,.92,1.) if label=='night' else ue.LinearColor(1.,.94,.84,1.))
         night = label=='night'
         for i,light in enumerate(lights):
             light.set_intensity((36.,14.,12.,10.)[i] if night else (54.,18.,20.,14.)[i])
@@ -1099,7 +1263,7 @@ def render_swatches(reopened):
             for _ in range(24):
                 yield
             passes = list(PASSES)
-            if key in ('water','arcade','mooring','estuary') and label=='rain':
+            if key in MOTION_VIEWS and label=='rain':
                 passes += ['motion1','motion2','motion3']
             for channel in passes:
                 if channel.startswith('motion'):
@@ -1129,6 +1293,95 @@ def render_swatches(reopened):
         (folder/'complete').write_text('RHI tiles complete',encoding='utf8')
     else:
         ue.log('[SJ] Reopen Template_Default with -SJPreviewOnly before stitching')
+
+
+def movie_swatches():
+    """Render a second pass through MRQ/PIE. No map or sequence is saved."""
+    editor = ue.get_editor_subsystem(ue.UnrealEditorSubsystem)
+    world = editor.get_editor_world()
+    actors = ue.get_editor_subsystem(ue.EditorActorSubsystem)
+    capture,sun,fill,sky,_,lights = rig(world,actors)
+    exposure = capture.capture_component2d.get_editor_property('post_process_settings')
+    preview_scene(actors)
+    post = []
+    for name in ('BaseColor','WorldNormal','Roughness','SubsurfaceColor'):
+        entry = ue.MoviePipelinePostProcessPass()
+        entry.set_editor_property('enabled',True)
+        entry.set_editor_property('name',name)
+        entry.set_editor_property('material',load('/Engine/BufferVisualization/'+name))
+        post.append(entry)
+    seq = ue.AssetToolsHelpers.get_asset_tools().create_asset('LS_SJSwatch',MOTION.rstrip('/'),
+                                                             ue.LevelSequence,ue.LevelSequenceFactoryNew())
+    seq.set_playback_start(0)
+    seq.set_playback_end(len(VIEWS))
+    cuts = seq.add_track(ue.MovieSceneCameraCutTrack)
+    for i,(key,(origin,target)) in enumerate(VIEWS.items()):
+        loc = ue.Vector(*origin)
+        rotation = ue.MathLibrary.find_look_at_rotation(loc,ue.Vector(*target))
+        camera = actors.spawn_actor_from_class(ue.CameraActor,loc,rotation)
+        camera.camera_component.set_field_of_view(49.)
+        camera.camera_component.set_editor_property('post_process_settings',exposure)
+        camera.camera_component.set_editor_property('post_process_blend_weight',1.)
+        camera.set_actor_label(key)
+        binding = seq.add_possessable(camera)
+        cut = cuts.add_section()
+        cut.set_range(i,i+1)
+        cut.set_camera_binding_id(seq.get_binding_id(binding))
+    subsystem = ue.get_editor_subsystem(ue.MoviePipelineQueueSubsystem)
+    queue = subsystem.get_queue()
+    if queue.get_jobs():
+        raise RuntimeError('MRQ requires an empty disposable queue')
+    for label,values in [('dry',{}),('rain',dict(SeasonIndex=1.,RainIntensity=1.,Wetness=1.,PuddleFill=.72)),
+                         ('snow',dict(SeasonIndex=3.,SnowCover=1.,FrostLevel=1.)),
+                         ('night',dict(SeasonIndex=2.,UrbanLightWeight=1.,Wetness=.82))]:
+        night = label=='night'
+        sun.set_intensity(.28 if night else 5.)
+        sun.set_light_color(ue.LinearColor(.48,.62,.92,1.) if night else ue.LinearColor(1.,.94,.84,1.))
+        fill.set_intensity(.32 if night else 1.9)
+        sky.set_intensity(.045 if night else 1.)
+        for lamp in lights:
+            lamp.set_intensity(20.)
+            lamp.set_light_color(ue.LinearColor(1.,.61,.3,1.) if night else ue.LinearColor(1.,.88,.74,1.))
+        job = queue.allocate_new_job(ue.MoviePipelineExecutorJob)
+        job.map = ue.SoftObjectPath(world.get_path_name())
+        job.sequence = ue.SoftObjectPath(seq.get_path_name())
+        config = job.get_configuration()
+        output_dir = batch.AUDIT/'MRQ'/label
+        output_dir.mkdir(parents=True,exist_ok=True)
+        for path in output_dir.glob('SJ_*.png'):
+            path.unlink()
+        settings = config.find_or_add_setting_by_class(ue.MoviePipelineOutputSetting)
+        settings.output_directory = ue.DirectoryPath(str(output_dir))
+        settings.output_resolution = ue.IntPoint(960,540)
+        settings.file_name_format = 'SJ_{render_pass}_{frame_number}'
+        settings.override_existing_output = True
+        config.find_or_add_setting_by_class(ue.MoviePipelineImageSequenceOutput_PNG)
+        deferred = config.find_or_add_setting_by_class(ue.MoviePipelineDeferredPassBase)
+        deferred.set_editor_property('additional_post_process_materials',post)
+        aa = config.find_or_add_setting_by_class(ue.MoviePipelineAntiAliasingSetting)
+        aa.set_editor_property('engine_warm_up_count',12)
+        aa.set_editor_property('render_warm_up_count',8)
+        mpc = load(graph.MPC_PATH)
+        executor = subsystem.render_queue_with_executor(ue.MoviePipelinePIEExecutor)
+        for _ in range(12000):
+            yield
+            pie = editor.get_game_world()
+            if pie:
+                graph._set_mpc_state(pie,mpc,values)
+                library = getattr(ue,'MaterialLibrary',getattr(ue,'KismetMaterialLibrary',None))
+                library.set_scalar_parameter_value(pie,mpc,'UrbanLightWeight',float(night))
+            if not subsystem.is_rendering():
+                break
+        else:
+            executor.cancel_all_jobs()
+            raise RuntimeError(f'MRQ timed out: {label}')
+        queue.delete_job(job)
+        count = len(list(output_dir.glob('SJ_*.png')))
+        ue.log(f'[SJ] MovieRenderPipeline {label}: {count} frames')
+        if count != len(VIEWS)*len(PASSES):
+            raise RuntimeError(f'Incomplete MovieRenderPipeline outputs: {label}')
+    batch.audit_dirty()
+    batch.protected_hashes()
 
 
 def run_preview(frames):
@@ -1169,7 +1422,18 @@ def stitch(previews):
         out.save(batch.AUDIT/(label+'.jpg'),quality=96)
     for label in STATES:
         sheet(label,VIEWS,[label+'-'+p for p in PASSES])
-    sheet('motion',('water','arcade','mooring','estuary'),['rain-'+p for p in ('lit','motion1','motion2','motion3')])
+        # MRQ writes unused alpha=0 in visualization passes. Drop it before
+        # resizing so the preview doesn't premultiply valid GBuffer RGB to black.
+        movie = Image.new('RGB',(480*len(VIEWS),270*len(PASSES)))
+        for col,key in enumerate(VIEWS):
+            for row,channel in enumerate(('', 'BaseColor','WorldNormal','Roughness','SubsurfaceColor')):
+                path = folder.parent/'MRQ'/label/f'SJ_FinalImage{channel}_{col:04}.png'
+                with Image.open(path) as tile:
+                    if tile.size != (960,540):
+                        raise ValueError(f'Invalid MRQ frame: {label}/{key}/{channel}')
+                    movie.paste(tile.convert('RGB').resize((480,270)),(480*col,270*row))
+        movie.save(batch.AUDIT/f'MRQ-{label}.jpg',quality=96)
+    sheet('motion',MOTION_VIEWS,['rain-'+p for p in ('lit','motion1','motion2','motion3')])
     frame = previews/'UI/v020-ui-layout-fallback.png'
     marker = folder/'complete' if (folder/'complete').is_file() else folder/'tiles-ready'
     if frame.stat().st_mtime < marker.stat().st_mtime:
@@ -1178,6 +1442,14 @@ def stitch(previews):
     def probe(tile,x,y):
         with Image.open(folder/(tile+'.png')) as image:
             return ImageStat.Stat(image.convert('RGB').crop((x-8,y-8,x+8,y+8))).median
+    # The three horizontal patches are formal indigo, working flax and clay.
+    # Compare decoded linear GBuffer albedo, independent of scene exposure.
+    for key,x,y in (('canvas',265,284),('canvas',675,238),('tile',480,240)):
+        dry = probe(key+'-dry-basecolor',x,y)
+        snow = probe(key+'-snow-basecolor',x,y)
+        print(f'[SJ] W07 {key}@{x},{y}: {dry} -> {snow}')
+        if min(snow)<=max(dry) or any(abs((v/255.)**2.2-target)>.04 for v,target in zip(snow,(.86,.89,.94))):
+            raise ValueError(f'Missing exposed snow on {key} at {x},{y}')
     # Sample the solid lower rail and lit paper, not the aperture.
     front = probe('lamp-rain-worldnormal',480,318)
     inside = probe('sill-rain-roughness',260,430)[0]
@@ -1198,12 +1470,14 @@ if __name__ == '__main__':
         stitch(Path(sys.argv[2]))
     else:
         args = ue.SystemLibrary.get_command_line()
-        batch.begin_editor_step()
+        batch.begin_editor_step(invalidate='-SJMovieOnly' not in args)
         batch.protected_hashes()
         reopened = False
         for shared in ('M_MurimFoliage','M_MurimLanternWardVista'):
             load(CORE+shared)
-        if '-SJProbeOnly' in args:
+        if '-SJMovieOnly' in args:
+            run_preview(movie_swatches())
+        elif '-SJProbeOnly' in args:
             world = ue.get_editor_subsystem(ue.UnrealEditorSubsystem).get_editor_world()
             run_preview(probe_rain(world,ue.get_editor_subsystem(ue.EditorActorSubsystem)))
         elif '-SJPreviewOnly' in args:
@@ -1222,6 +1496,11 @@ if __name__ == '__main__':
             water(batch.sj.load_layout(),load(CLOCK))
             batch.audit_dirty()
             batch.protected_hashes()
+        elif '-SJFabricOnly' in args:
+            maps = {k:load(CITY+'Props/T_Props_StreetDressing_'+k) for k,_ in pbr_types()}
+            urban_master('StreetFabric',load(graph.MPC_PATH),load(CLOCK),load(WEATHER),maps)
+            batch.audit_dirty()
+            batch.protected_hashes()
         elif '-SJSurfacesOnly' in args:
             _,meshes = batch.manifest()
             build_landscape(load(WEATHER))
@@ -1231,5 +1510,5 @@ if __name__ == '__main__':
             ue.log('[SJ] Diagnostic swatches only')
         else:
             build()
-        if '-SJBuildOnly' not in args and '-SJProbeOnly' not in args:
+        if not any(flag in args for flag in ('-SJBuildOnly','-SJProbeOnly','-SJMovieOnly')):
             run_preview(render_swatches(reopened))
