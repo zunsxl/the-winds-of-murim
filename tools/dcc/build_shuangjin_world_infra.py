@@ -455,7 +455,10 @@ def masonry(m):
             m.block((x,0,(z-340)/2),(run,width-48,z+340))
             joint = (-1)**i*(18+6*n)
             for a,b in ((-126,joint),(joint,126)):
-                m.box(STONE,(x,(a+b)/2,z-11),(run,b-a-.3,22),1.5)
+                # Split, bevel and undercut the nosing. The projecting lip
+                # catches a broken highlight above the damp riser at eye level.
+                m.box(STONE,(x,(a+b)/2,z-12),(run,b-a-.45,22),1.2)
+                m.box(STONE,(x+.8,(a+b)/2,z-2.7),(run+1.35,b-a-.55,5.4),.85)
             for side in SIDES:
                 rise = 13 if n!=2 or side==1 else (start-z)*.65+16
                 m.box(STONE,(x,side*136,(z+rise-354)/2),(run,20,z+rise+326))
@@ -571,6 +574,11 @@ FLAG = 'CurvedFlagstoneClamp'
 SILL = (FLAG, (402.5/2048,798.5/2048,1646.5/2048,970.5/2048))
 
 
+def course_uv(u,v):
+    # Eight texels of filter margin inside the clamped stone chart.
+    return .004+.992*u, .996-.992*v
+
+
 def front_steps(m,lot,h):
     """The long fifth-course stone runs crosswise, including oblique shopfronts."""
     x,y,z = m.row['sockets']['Sill_'+lot['id']]
@@ -616,6 +624,10 @@ def bollards(m,low):
             m.tube(cell('ContactClamp',3,1),[(x,y,z+dz-3),(x,y,z+dz+3)],18,12)
         m.tube(cell('ContactClamp',0,3),[(x,y,-29),(x,y,25)],18.3,12)
         m.tube(STONE,[(x,y,z+t) for t in (10,15,23,27)],(16,21,20,15),16)
+        # Lead the mooring eye around the stone neck rather than ending the
+        # visible line against a smooth cylinder above the knot.
+        m.tube(cell('ContactClamp',3,1),[(x+18.8*math.cos(a),y+18.8*math.sin(a),z+1.3*a-4)
+               for a in np.linspace(0,math.tau,17)],2.7,5)
 
 
 def spline(points):
@@ -648,8 +660,13 @@ def ribbon(m,link,h):
     half = link['widthCm']/2
     high = m.row['boundsCm'][5]
     stepped = link['kind']=='stair_street'
+    # A single shared cross section per arc station. No internal end caps:
+    # the former short closed boxes revealed a high transverse rib at every
+    # join, especially on canal walks and at Nanite cluster transitions.
     for i,(x,y) in enumerate(xy):
-        z[i] = min(high-12,max(z[i],grade(h,x,y))+4)
+        z[i] = min(high-12,max(z[i],grade(h,x,y)+1)+3)
+    distances = np.r_[0.,np.cumsum(np.linalg.norm(np.diff(xy,axis=0),axis=1))]
+    previous = None
     if not m.eye or stepped:
         k = len(xy)//3
         m.eye = ((*xy[k],z[k]+175),(*xy[k+4],z[k+4]+10))
@@ -662,17 +679,36 @@ def ribbon(m,link,h):
             heights[:] = 14*math.floor(np.mean(heights)/14)+7
         def point(t,u,dz=0):
             return (*(xy[j+t]+normal[j+t]*u),heights[t]+dz)
-        # Top, bed, bevelled coping stones and exposed cheeks. U is across
-        # the lane, V is distance along the spline, not world X or Y.
-        cap = m.points([point(t,s*(half-24)) for t,s in ((0,-1),(0,1),(1,1),(1,-1))])
-        v = j%4
-        m.face(cap,FLAG,[(.004+.992*u,.004+.248*(v+t)) for u,t in ((0,0),(1,0),(1,1),(0,1))])
-        for s in SIDES:
-            lo,hi = sorted((s*(half-24),s*half))
-            m.loft([[point(t,u,dz) for u,dz in ((hi,-41),(lo,-41),(lo,1),(lo+2,3),(hi-2,3),(hi,1))]
-                    for t in (0,1)],STONE)
-        m.loft([[point(t,u,dz) for u,dz in ((half-24,-58),(24-half,-58),(24-half,-.6),(half-24,-.6))]
-                for t in (0,1)],PAVE)
+        # LD1: continuous courses along the actual arc. Narrow longitudinal
+        # channels separate the bevelled kerbs from the moving footway.
+        edge = half-24
+        profile = ((half,-58),(half,0),(half-2,2),(edge+2,2),(edge,0),
+                   (-edge,0),(2-edge,2),(2-half,2),(-half,0),(-half,-58))
+        def section_at(t):
+            return m.points(point(t,u,dz) for u,dz in reversed(profile))
+        start = previous if previous is not None else section_at(0)
+        if previous is None:
+            m.face(start[::-1],STONE)
+        elif abs(m.verts[start[4]].z-heights[0])>.01:
+            # Only a genuine step gets a crosswise riser. The UBX seat and
+            # the level tread share its datum even when descending.
+            start = section_at(0)
+            for k in range(2,9):
+                m.face([previous[k-1],previous[k],start[k],start[k-1]],STONE)
+        end = section_at(1)
+        for k in range(len(profile)):
+            ids = [start[k-1],start[k],end[k],end[k-1]]
+            if k==5:
+                # Keep UVs in the clamped FBX chart. The wrap boundary is
+                # exactly at a course edge, never at an arbitrary miter.
+                base = j - j%4
+                v0,v1 = (distances[j:j+2]-distances[base])/(distances[base+4]-distances[base])
+                m.face(ids,FLAG,[course_uv(u,v) for u,v in ((0,v0),(1,v0),(1,v1),(0,v1))])
+            else:
+                m.face(ids,STONE if k else PAVE)
+        previous = end
+        if j==len(xy)-2:
+            m.face(end,STONE)
         # Oriented UBX under this arc interval. Overlap the adjacent
         # interval slightly to keep a continuous support at miter joints.
         dz = heights[1]-heights[0]
@@ -698,8 +734,12 @@ def plaza(m,link,h,pits):
             if ground<=20:
                 continue
             top = min(m.row['boundsCm'][5]-6,ground+3)
-            m.box(PAVE,(a,b,top-25),(2*w/nx,2*d/ny,50),solid=True)
-            m.box((FLAG,(.004,.004,.996,.996)),(a,b,top+.75),(2*w/nx-.35,2*d/ny-.35,1.6),.45)
+            # One load-bearing slab, not a loose raised surface wafer.
+            # Carry the flagstone course across the complete hub apron.
+            corners = [(a+sx*w/nx,b+sy*d/ny) for sx,sy in CORNERS]
+            m.loft([[(u,v,top+dz) for u,v in corners] for dz in (-49,1.5)],PAVE,
+                   top=FLAG,top_uv=[course_uv((sx+1)*.5,(sy+1)*.5) for sx,sy in CORNERS])
+            m.block((a,b,top-23.75),(2*w/nx,2*d/ny,50.5))
 
 
 def revet(m,h,axis,a,b,face,back,*,water=False,cap=None):
@@ -933,7 +973,7 @@ def preview_material(mat):
                 TILE:'Architecture/T_Arch_RoofClayTile',PAVE:'Architecture/T_Arch_StoneAshlar',
                 'VesselsCanvasClamp':'Props/T_Props_VesselsCanvas','JoineryClamp':'Detail/T_SJ_Joinery',
                 'ContactClamp':'Detail/T_SJ_Contact','TradeClamp':'Detail/T_SJ_Trade',
-                'TimberWrap':'Architecture/T_Arch_TimberWeathered'}
+                'TimberWrap':'Architecture/T_Arch_TimberWeathered','SoilWrap':'Ground/T_ShuangjinGround_WharfDirt'}
     for name in ('ConnectiveStone','CurvedFlagstone','WeatheredPlaster','BazaarCloth'):
         textures[name+'Clamp'] = 'Connectives/T_SJ_'+name
     if slot in textures:

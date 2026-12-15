@@ -8,6 +8,7 @@ from pathlib import Path
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import shuangjin_common as sj
 from build_shuangjin_world_infra import SIDES, TILE, cell, run, section
 
 WOOD = 'TimberWrap'
@@ -257,6 +258,22 @@ def arcade(m):
                 m.box(WOOD,(x,y,56),(202,43,10),1.4,solid=True)
                 for end in SIDES:
                     m.box(PLAIN,(x+end*68,y,32),(16,36,50),1)
+    # Quarter-sawn veranda: closed bed, longitudinal boards and a dark
+    # perpendicular edge rail. The four-centimetre crown stays below sill
+    # clearance; the service bay is outside the full two-metre walk lane.
+    m.box(WOOD,(0,0,1),(730,366,2))
+    for j in range(17):
+        m.box(WOOD,(0,(j-8)*20,3),(727,19.7,2),.32)
+    for side in SIDES:
+        m.box(WOOD,(side*368,0,2),(9,368,4),.48)
+    if n==4:
+        for x in (-253.5,84.5,253.5):
+            m.box(WOOD,(x,-163,45),(126,43,82),1.,solid=True)
+            m.box(WOOD,(x,-163,90),(135,52,8),1.2)
+            for i in range(-3,4):
+                m.box(WOOD,(x+17*i,-141,46),(16,4,66),.65)
+            for i in range(-2,3):
+                m.tube(PLAIN,[(x+i*21,-155,94+z) for z in (0,3,8,9)],(4,5,8,8),12)
     roof(m,w,d,eave,h,hip=.34 if n>4 else .06)
     m.eye = ((-710,-167,175),(40,0,228))
     m.inside = ((-316,0,175),(172,114,352))
@@ -306,14 +323,16 @@ def overhead(m):
         return (x,y,h-7-24*(1-(y/(w/2-12))**2))
     def rope(x):
         m.tube(WOOD,[line(x,y) for y in series(-w/2+12,w/2-12,36)],1.85,8)
-    if n in (1,2,3,4,6):
+    if n in (1,2,3,4,6,8):
         for x in SIDES:
             rope(x*d*.43)
-        count = (0,2,3,2,3,0,1)[n]
+        count = {1:2,2:3,3:2,4:3,6:1,8:2}[n]
         for j in range(count):
             def canvas(s,t):
-                x,y = (t-.5)*d*.86,(w-62)*((j+.01+.98*s)/count-.5)
-                fold = math.sin(math.pi*t)*(37+6*math.sin(s*19+n))
+                x,y = (t-.5)*d*.86,(w-62)*((j+.026+.948*s)/count-.5)
+                # Staggered flax islands let strips of sun reach the stalls.
+                # Both seams stay on the cables; wind acts only between them.
+                fold = math.sin(math.pi*t)*(28+9*((j+n)%2)+6*math.sin(s*19+n))
                 return x,y,line(x,y)[2]-fold
             cloth(m,canvas,(n+j)/17,n in (4,6),horizontal=True)
         m.block((0,0,h-43),(d*.86,w-60,68))
@@ -349,7 +368,10 @@ def masonry(m):
     w,d,h = m.row['spanCm']
     n = m.variant
     if n in (7,8,9):
-        # Leave the entire 240 cm planting bed open down to soil.
+        # Raised, inset soil covers the paving at every curb (including the
+        # three hub returns). The open centre is bridged by neither coping
+        # nor a collision lid. Keep the root flare above the soil surface.
+        m.box('SoilWrap',(0,0,(h-13)/2),(242,242,h-13))
         for s in SIDES:
             for axis in range(2):
                 count = n-4+axis
@@ -360,19 +382,21 @@ def masonry(m):
                     for z,dz,depth,mat in ((0,h-10,16,BED),(h-10,10,20,PLAIN)):
                         a,b = (depth,step-.35) if axis else (step-.35,depth)
                         m.box(mat,(x,y,z+dz/2),(a,b,dz),1.2,solid=True)
-    elif n in (3,5,6,10):
-        steps = math.ceil(h/17)
-        run = w/steps
-        for j in range(steps):
-            x,z = run*(j+.5)-w/2,(h-10)*(j+1)/steps
-            m.box(BED,(x,0,(z-10)/2),(run,d-26,z-10))
-            m.block((x,0,z/2),(run,d-26,z))
+    elif n in sj.STAIR_LEVELS:
+        # The substrate laps the landscape on both ends. Never terminate a
+        # flight in midair at a nominal height unrelated to its upper street.
+        bottom = m.row['boundsCm'][2]
+        run = w/len(sj.STAIR_LEVELS[n])
+        for j,z in enumerate(sj.STAIR_LEVELS[n]):
+            x = run*(j+.5)-w/2
+            m.box(BED,(x,0,(bottom+z-10)/2),(run,d-26,z-10-bottom))
+            m.block((x,0,(bottom+z)/2),(run,d-26,z-bottom))
             cuts = series(13-d/2,d/2-13,2+n%3)
             for a,b in zip(cuts,cuts[1:]):
                 m.box(FLAG,(x,(a+b)/2,z-6),(run,b-a-.25,12),1.1)
             for s in SIDES:
-                m.box(PLAIN,(x,s*(d/2-7),(z+10)/2),(run,14,z+10),1.2,solid=True)
-        m.eye = ((-w/2-315,28,175),(0,0,h*.57))
+                m.box(PLAIN,(x,s*(d/2-7),(bottom+z+10)/2),(run,14,z+10-bottom),1.2,solid=True)
+        m.eye = ((-w/2-315,28,175),(0,0,max(sj.STAIR_LEVELS[n])*.65))
     else:
         # Battered retaining courses above a recessed low-side runnel.
         m.block((0,d*.20,h/2),(w,d*.6,h))

@@ -6,7 +6,7 @@ outputs are used; preview reads the staged Designer albedos. Single-node
 FBX: generate distance LODs at import, not as extra counted render meshes.
 """
 import argparse
-from math import cos, pi, sin, tau
+from math import cos, cosh, pi, sin, tau
 from pathlib import Path
 import sys
 
@@ -384,21 +384,29 @@ def undercarriage(m, length, width, radius, single=False):
 
 def basket(m, x, y, base, r, kind):
     """Open split-cane stock with bound lip, seed mound and irregular top crop."""
-    h = r*(.8+.15*(kind%3))
-    m.turn(WICKER,(x,y),[(base,.7*r),(base+h,r),(base+h,.93*r),(base+2,.65*r)],16)
+    # Coiled foot bears on the deck. Alternate shallow flared trays, deep
+    # straight grain measures and checked-in tea hampers along the counter.
+    foot, shoulder, aspect, heap = ((.61,.85,.66,.24),(.78,.96,1.08,.46),
+                                    (.69,1.05,.90,.19),(.84,.89,.73,.59))[kind%4]
+    h = r*aspect
+    m.turn(STRAW,(x,y),[(base,r*foot),(base+1.6,r*(foot+.03))],16)
+    m.turn(WICKER,(x,y),[(base+1,foot*r),(base+h*.72,shoulder*r),
+                          (base+h,r),(base+h,.93*r),(base+2,(foot-.04)*r)],16)
     for i in range(4):
         z = h*(.1+.3*i)
-        a = .7*r+.3*r*z/h
+        a = r*(foot+(shoulder-foot)*z/(h*.72) if i<3 else 1.)
         m.turn(STRAW,(x,y),[(base+z-.7,a+.55),(base+z+.65,a+.8),(base+z+.7,a-.8),(base+z-.7,a-1)],16)
     crop = (RED, BEAN, SPICE, RICE, GREEN, BUD)[kind%6]
-    m.turn(crop,(x,y),[(base+h*.65,.78*r),(base+h,.93*r),(base+h+.34*r,.26*r)],16)
-    for i in range(23):
+    m.turn(crop,(x,y),[(base+h*.65,.76*r),(base+h,.93*r),(base+h+heap*r,.18*r)],16)
+    pieces = (17,23,12,21)[kind%4]
+    for i in range(pieces):
         a = 2.4*i+kind
-        d = ((i+.5)/23)**.5
-        px,py = x+.84*r*d*cos(a), y+.84*r*d*sin(a)
-        z = base+h+r*(.37-.39*d)
-        b = r*(.12+.036*cos(i*13))
-        m.turn(crop,(px,py),[(z-b,.52*b),(z,b),(z+b*.84,.68*b),(z+b,.25*b)],6)
+        d = ((i+.5)/pieces)**.5
+        px,py = x+.81*r*d*cos(a), y+.81*r*d*sin(a)
+        z = base+h+r*heap*(1.-d)
+        b = r*(.13+.026*cos(i*13))
+        crown = b*(1.7 if kind%4==2 else .82)
+        m.turn(crop,(px,py),[(z-b,.52*b),(z,b),(z+crown*.82,.68*b),(z+crown,.25*b)],6)
 
 
 def hawker(m):
@@ -411,7 +419,7 @@ def hawker(m):
         for j in range(10):
             m.box(PLANK,((j-4.5)*15,side*45,65),(14.6,4,32))
         m.box(WOOD,(side*76,0,65),(6,90,32))
-    m.box(WOOD,(0,0,84),(166,102,7))
+    m.box(WOOD,(0,0,84),(166,102,8))
     m.block((0,0,65),(166,102,46))
     m.turn(IRON,(0,-25),[(87,16),(91,18),(97,18),(100,22),(104,24),(105,22),(99,17)],28)
     m.turn(SPICE,(0,-25),[(99,17),(101,19)])
@@ -421,8 +429,9 @@ def hawker(m):
         z = 88+10*i
         m.turn(WICKER,(-49,6),[(z,18),(z+9,18),(z+10,17)],20)
         m.turn(CORD,(-49,6),[(z+6,18.6),(z+8,18.6)],20)
-    basket(m,47,-18,88,19,k)
-    basket(m,46,24,88,18,k+1)
+    # The split-cane feet sit flat on the same 88 cm plane as the steamers.
+    basket(m,47,-20,88,19,k)
+    basket(m,46,23,88,18,k+1)
     pitch = 29+3*k
     def hood(u,v):
         return (206*(u-.5),86-102*v,265-pitch*v-(6+2*cos(8*pi*u))*sin(pi*v))
@@ -1114,15 +1123,18 @@ def silk_lamp(m, x, top, height, radius, ribs):
 def garland(m):
     w,d,h = m.row['spanCm']
     n = 7+m.shape
-    drop = h*.32
+    length = (43,45,49,51)[m.shape]
+    drop = h-length-18
     def cable(u):
-        return ((w-2)*(u-.5),0,-1-4*drop*u*(1-u))
+        # Centreline samples and pendant hangers share the same catenary.
+        sag = drop*(cosh(1.1)-cosh(2.2*(u-.5)))/(cosh(1.1)-1)
+        return ((w-2)*(u-.5),0,-1-sag)
     m.line(DARK,[cable(j/(4*n)) for j in range(4*n+1)],1,8)
     for j in range(n):
         u = (j+.5)/n
         x,_,z = cable(u)
-        factor = 1 if j%2==n//2%2 else 1-.055*m.shape
-        length,r = (h-drop-18)*factor,(d/2-.5)*factor
+        factor = 1 if j%2==n//2%2 else .96
+        r = (d/2-.48)*factor
         start = len(m.vertices)
         m.line(PATINA,[(x,0,z),(x,0,z-8)],.95,6)
         silk_lamp(m,x,z-7,length,r,4 if n>9 else 8)
@@ -1218,8 +1230,13 @@ def fire(m):
             x = s*r*.87
             m.line(DARK,[(x,0,z+12),(x*1.08,0,z+39),(x*.93,0,z+45),
                          (x*.63,0,z+36)],4.2)
-        m.line(PATINA,[(r*.89*cos(i*pi/18),0,z+20+(h-z-24)*sin(i*pi/18))
-                       for i in range(19)],3.8,10)
+        # Tapered open bronze bail with a pierced crown and chased collars.
+        m.line(PATINA,[(r*.89*cos(i*pi/24),0,z+20+(h-z-35)*sin(i*pi/24))
+                       for i in range(25)],tuple(2.1+1.3*cos(i*pi/24)**2 for i in range(25)),10)
+        m.line(PATINA,[(7*cos(i*pi/12),0,h-8+7*sin(i*pi/12)) for i in range(25)],1.2,8)
+        for side in SIDES:
+            for level in (29,37):
+                m.turn(PATINA,(side*r*.89,0),[(z+level,6),(z+level+3,5)],12)
     elif k==3:
         cage(m, (w,d,h), z, k)
     m.block((0,0,z*.66),(w,d,z*1.32))

@@ -291,7 +291,20 @@ def reservations(layout,catalog):
                       link['kind'] in STREETS)
     for r in layout['Connectives']:
         w,d,_ = catalog[r['design']]['spanCm']
-        space.add(box(r['centerCm'],w,d,r['yawDeg']))
+        if r['subfamily']=='OverheadSpan':
+            # The tie beams are overhead, not opaque barricades across an
+            # otherwise clear curb. Reserve both actual 29 x 27 cm post feet.
+            for side in (-1,1):
+                foot = sj.transform_cm((0,side*(d/2-14),0),r['centerCm'],r['yawDeg'])
+                space.add(box(foot,48,46,r['yawDeg']))
+        else:
+            space.add(box(r['centerCm'],w,d,r['yawDeg']))
+    gate = next(r for r in layout['Connectives'] if r['id']=='CONN_D6_006')
+    landing = sj.transform_cm((538,0,0),gate['centerCm'],gate['yawDeg'])
+    space.add(box(landing,780,312,gate['yawDeg']),aisle=True)
+    space.add(box(sj.CANAL_BED_CM,320,320,0))
+    for u,v in sj.MOON_BEDS.values():
+        space.add(box((100*u+150,100*v+350),420,820,0))
     return space
 
 
@@ -303,8 +316,14 @@ def pitches(seed,link,hub,size):
     _,station,tx,ty = geo.project_to_polyline(x,y,path)
     length = geo.polyline_length(path)
     depth = size[1]
+    # First choice is the authored inward-facing row, not the tangent of
+    # its feeder (perpendicular to the 4B market and many shrine stalls).
     options = []
     if hub:
+        for advance in (0, 14, -14, 32, -32):
+            for setback in (0, 24, 52, 88, 125):
+                u,v,_ = sj.transform_cm((advance,setback,0),seed['centerCm'],seed['yawDeg'])
+                options.append((hypot(advance,setback)-180,round(u),round(v),seed['yawDeg']))
         a,b,_ = hub['centerCm']
         w,d = hub['halfCm']
         # Parallel display rows share a continuous aisle, never the stalls.
@@ -315,14 +334,13 @@ def pitches(seed,link,hub,size):
                 angle = yaw if j*tx-i*ty>=0 else yaw+180
                 for turn,cost in ((0,0),(180,180),(90,320),(-90,320)):
                     options.append((hypot(x-u,y-v)+cost,u,v,angle+turn))
-    for i in range(ceil(length/65)+1):
-        t = min(length,i*65)
-        if abs(t-station)>6500:
-            continue
+    spacing = 65 if hub else 35
+    for i in range(ceil(length/spacing)+1):
+        t = min(length,i*spacing)
         a,b,tx,ty = geo.sample_polyline_at(path,t)
         k = round(degrees(atan2(ty,tx)))
         for side in (-1,1):
-            for gap in (12,85,180,320):
+            for gap in (12,45,85,130,180,240,320,420,540):
                 offset = side*(link['widthCm']/2+depth/2+gap)
                 u,v = round(a-ty*offset),round(b+tx*offset)
                 penalty = gap+(650 if hub else 0)
@@ -332,6 +350,21 @@ def pitches(seed,link,hub,size):
 
 def grade(heights,x,y):
     return float(heights[504+round(y/100),504+round(x/100)])
+
+
+def apron_height(heights,hub,x,y):
+    """Sample the centre of the actual dressed slab, as in world_infra.plaza."""
+    if hub:
+        a,b,_ = hub['centerCm']
+        w,d = hub['halfCm']
+        if abs(x-a)<w and abs(y-b)<d:
+            sx,sy = 2*w/ceil(w/190),2*d/ceil(d/190)
+            u = a-w+sx*(floor((x-a+w)/sx)+.5)
+            v = b-d+sy*(floor((y-b+d)/sy)+.5)
+            z = grade(heights,u,v)
+            if z>20:
+                return round(z+4.5)
+    return round(grade(heights,x,y))
 
 
 def fit(seed,link,hub,size,space,heights):
@@ -352,7 +385,7 @@ def fit(seed,link,hub,size,space,heights):
             continue
         space.add(solid)
         space.add(walk,aisle=True)
-        center[2] = round(grade(heights,x,y))
+        center[2] = apron_height(heights,hub,x,y)
         anchor = sj.transform_cm((0,depth/2,0),center,yaw)
         return list(map(round,anchor)),yaw%360,lane
     raise ValueError(f"{seed['id']}: no clear pitch along {link['id']} for {size}")
@@ -451,6 +484,50 @@ def validate(rows,catalog):
         raise ValueError(f'Unassigned freestanding trades: {sorted(expected-used)}')
 
 
+def back_stock(stalls,links,space,catalog,heights):
+    """Extend existing pitches into free shop-side space, never the public lane.
+
+    Fit actual counter, seat and stock envelopes to the resolved backing strip.
+    Work at the individual slab datum: using a single cart Z for a whole row
+    left baskets floating at the boundary between two courses.
+    """
+    for stall in stalls:
+        number = int(stall['id'][-3:])
+        district = stall['district']
+        hub = links[stall['hubId']]
+        yaw = stall['workYawDeg']
+        width,depth = stall['apronCm']
+        # One merchant's return, not another active stall or a new variant.
+        settings = {1:('F3','N1','F1'), 2:('G31','G37','G41'), 3:('F2','A2:O3,O4'),
+                    4:('A2:C2,M3,C4','A1'), 5:('P1','D1'), 6:('A2:O3,G4','R1')}
+        options = settings[district]
+        recipe = 'BackStock '+options[number%len(options)]
+        if district==2 and number%3==0:
+            recipe = 'BackStock A2:G31,G37'
+        if district==6:
+            recipe = 'BackStock '+options[(number//2)%len(options)]
+        _,items,(w,d) = compose(stall['id']+'_Stock',recipe,catalog)
+        for u,v in ((0,d/2+5),(-width/3,d/2+5),(width/3,d/2+5),
+                    ((w+width)/2+5,-depth/2),(-(w+width)/2-5,-depth/2)):
+            x,y,_ = sj.transform_cm((u,v,0),stall['workAnchorCm'],yaw)
+            x,y = round(x),round(y)
+            envelope = box((x,y),w+3,d+3,yaw)
+            if space.blocked(envelope):
+                continue
+            points = [sj.transform_cm((i*w/2,j*d/2,0),(x,y,0),yaw) for i in (-1,1) for j in (-1,1)]
+            levels = [apron_height(heights,hub,a,b) for a,b,_ in points]
+            z = apron_height(heights,hub,x,y)
+            if z<45 or max(abs(h-z) for h in levels)>3:
+                continue
+            space.add(envelope)
+            origin = sj.transform_cm((0,d/2,0),(x,y,z),yaw)
+            for item in items:
+                item['layer'] = 'Functional' if item['layer']=='Primary' else item['layer']
+                item['locationCm'] = sj.transform_cm(item.pop('offsetCm'),origin,yaw)
+            stall['backStock'] = items
+            break
+
+
 def plans(layout,heights):
     catalog = sj.load_catalog()
     lots,links = ({r['id']:r for r in layout[k]} for k in ('Lots','Links'))
@@ -465,6 +542,7 @@ def plans(layout,heights):
     if len({s['hubId'] for s in stalls})!=16 or len({s['task'] for s in scenes})!=130:
         raise ValueError('hub or scene coverage mismatch')
     validate(stalls+scenes,catalog)
+    back_stock(stalls,links,space,catalog,heights)
     return scenes+stalls
 
 

@@ -27,8 +27,9 @@ REVISION = 20261214
 # Authenticate the frozen indices too: rehashing a changed page into a local
 # descriptor must not permit a second layout at the same revision.
 INDEX_SHA256 = {
-    'Buildings': '8f4f6497f3db93cdd36763458d62acef1a40dd8128dfde486cccaf15de55ad06',
-    'Doors': '12720214e834907d3d9049fd3e7eeae552a697edff165366ca12de0f9d36dd91',
+    # REM1-IMP-LAYOUT: the approved fork, market lanes and terrace courts.
+    'Buildings': '5f167e0eb403426a73a56cd5b493255aa871cf57f83d86e2d9d3ae030df987dd',
+    'Doors': 'a431cfa18e54bb8e0077629b84c8a012b544f5f7b6b9a24424b80e39354d6b85',
     'Motion': '3f752e8fe2c72d58ebea87899bf173c35d3895c02635c6b2e89cc8bf95416b6d',
 }
 PAGE_BYTES = 65536
@@ -37,6 +38,20 @@ KINDS = ('Lots', 'Spaces', 'Links', 'Cover', 'Berths', 'Scenes', 'Connectives', 
 SEAM_X_CM = -14000
 # North stair return projects past the tower face but stays in the shrine lot.
 TOWER_RETURN_CM = 622
+# West of the South Canal bend, clear of the arcade, towpath and through-channel.
+# This is a second placement of the D2 curb, not another connective design.
+CANAL_BED_CM = (0, 6100)
+# Four by eight 1 m cells inside each reserved garden, east of the round opening.
+MOON_BEDS = {'CONN_D5_011': (198, -179), 'CONN_D5_017': (200, 41)}
+# Tread elevations above each v3 connective socket. Level plazas have a
+# walk-through raised dais with a return flight. The D4 fork actually climbs
+# from 692 to 807 cm, so the last step meets the upper flagstone course.
+STAIR_LEVELS = {
+    3: (-8, 7, 22, 37, 52, 52, 52, 52, 37, 22, 7, -8),
+    5: (-9, 6, 21, 36, 51, 66, 81, 81, 81, 81, 66, 51, 36, 21, 9),
+    6: (12, 26, 40, 54, 68, 82, 96, 110, 110, 110, 110, 96, 82, 68, 54, 40, 26, 12),
+    10: (-12, -12, -12, 2, 2, 16, 16, 30, 30, 44, 44, 58, 58, 72, 72, 86, 86, 86),
+}
 
 
 def transform_cm(point, center, yaw_deg):
@@ -280,8 +295,9 @@ OBJECTS = {
     'Domestic': (28, [(62,62,55),(88,56,104),(130,55,160),(50,45,48)]),
     'Garden': (30, [(46,46,92),(92,58,145),(64,64,160),(128,80,94)]),
     'Ritual': (22, [(64,64,126),(95,55,96),(45,45,88),(80,80,110)]),
-    'LanternGarland': (4, [(520,42,86),(640,54,112),(760,62,128),(880,58,138)]),
-    'StreetLantern': (6, [(48,48,84),(58,58,70),(40,40,92),(65,54,76)]),
+    # Garland Z is the complete catenary drop, not the paper lantern height.
+    'LanternGarland': (4, [(520,38,96),(640,41,114),(760,44,128),(880,48,138)]),
+    'StreetLantern': (6, [(40,40,63),(46,46,59),(37,37,65),(49,44,62)]),
     'InteriorLamp': (6, [(28,28,42),(40,28,36),(34,34,52),(26,26,46)]),
     'HearthEmbers': (4, [(74,58,34),(89,72,45),(52,52,55),(95,65,36)]),
     'SignalBeacon': (4, [(170,170,220),(180,180,196),(142,142,260),(165,165,284)]),
@@ -440,6 +456,7 @@ def _connectives(layout):
             # Build to the stricter of the two, never lower a street ceiling.
             clear = max(clear, links[r['linkId']]['headroomMinCm'])
         sockets = {'Foot':[0,0,0]}
+        low_z = 0
         slots = 'ConnectiveStoneClamp WeatheredPlasterClamp RoofTileWrap TimberWrap'
         if category == 'Paifang':
             span = (235+i*15,lane+420,740+35*i)
@@ -453,7 +470,10 @@ def _connectives(layout):
             span = (450+30*i,96+5*i,352+6*i)
         elif category == 'MasonryRetain':
             span = (280,280,45+i) if r['treePitBoundsCm'] else (480+50*i,180+22*i,165+35*i)
-            slots = 'ConnectiveStoneClamp CurvedFlagstoneClamp'
+            if i in STAIR_LEVELS:
+                low_z = -48
+                span = (*span[:2],max(STAIR_LEVELS[i])+10-low_z)
+            slots = 'ConnectiveStoneClamp CurvedFlagstoneClamp' + (' SoilWrap' if r['treePitBoundsCm'] else '')
         else:
             span = [(192,192,223),(246,92,285),(135,140,205),(100,145,165),
                     (108,108,85),(62,62,137),(273,125,102),(175,175,129),
@@ -461,7 +481,7 @@ def _connectives(layout):
             slots = 'ConnectiveStoneClamp TimberWrap JoineryClamp'
         if clear:
             sockets['Clearance'] = [0,0,clear]
-        yield _row('Connectives',33,category,stem,span,slots,sockets=sockets,
+        yield _row('Connectives',33,category,stem,span,slots,sockets=sockets,low_z=low_z,
                    headroomClearCm=clear,fabric=category=='OverheadSpan')
 
 

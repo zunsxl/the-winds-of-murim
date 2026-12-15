@@ -4,10 +4,14 @@ The expanded contract is authoritative. Never run the valley batch, or infer the
 required asset set from the contents of an existing Content or Staging tree.
 
 Use -SJDeltaImport for unchanged stock or -SJResumeImport after an interruption.
+Use -SJCitySurfaces on all editor steps for isolated city rebuilds without Core
+ownership. The isolated shader family and dry map live in /Game/Materials/Shuangjin;
+the canonical /Game/Core dry texture must be refreshed separately by its owner.
 All geometry including the waterfront comes directly from the linted v3 staging tree.
 """
 from __future__ import annotations
 
+from dataclasses import replace
 import gc
 import itertools
 import json
@@ -29,6 +33,12 @@ DRY = 'T_Shuangjin_Mask_InteriorDry'
 CONTACT = 'T_Shuangjin_ContactMap'
 STAGE = ROOT / 'Staging/City'
 MOTION = CITY + 'Motion/'
+# REM1 owns the city but not /Game/Core. Opt in consistently at import,
+# graph build, assembly and preview; leave shared project ABI assets intact.
+CITY_SURFACES = bool(ue and '-SJCitySurfaces' in ue.SystemLibrary.get_command_line())
+MASTER_ROOT = '/Game/Materials/Shuangjin/' if CITY_SURFACES else '/Game/Core/'
+DRY_PATH = MASTER_ROOT + DRY
+FACING_REVISION = 'OutwardV1'
 AUDIT = ROOT / 'Saved/Previews/ARCH-009'
 SPEC = ROOT / 'docs/specs/v0.2.2-technical-spec.md'
 PROTECTED = ('LanternWard', 'YunchuanDeltaHorizon', 'MI_Ground_Meadow')
@@ -62,6 +72,10 @@ def manifest():
         if stem in textures or stem in meshes:
             raise ValueError(f'Duplicate city output {stem}')
         if item.texture_rule:
+            if stem == DRY and CITY_SURFACES:
+                # Companion shelter map for the isolated city master set.
+                # The shared /Game/Core mask still requires a Core-owned sync.
+                item = replace(item, ue_package_dir=MASTER_ROOT.rstrip('/'))
             textures[stem] = item
         else:
             row = catalog[stem]
@@ -141,6 +155,21 @@ class Plan:
             d = self.layout['DistrictById'][key]
             self.add(d, key, key, part['design'], part['centerCm'], part['yawDeg'],
                      support=f'Street_D{d}', connectors=(part['linkId'],), layer='Connective')
+        # Additional unlit flax leaves share the original seam supports.
+        # Both feet sit on the same measured course, clear of the cart lane.
+        for index,(x,z) in enumerate(((-4510,287),(-3450,288)),1):
+            self.add(2,f'Bazaar_Shade_{index}','D2','SM_Conn_OverheadSpan_02',
+                     (x,140,z),180,layer='Connective',support='Street_D2',
+                     connectors=('LNK_D2_BazaarCenterLane',))
+        gate = self.rows['CONN_D6_006']
+        self.add(6,'Shrine_OfferingSteps','D6','SM_Conn_MasonryRetain_06',gate['locationCm'],
+                 gate['yawDeg'],(538,0,0),layer='Connective',support='Street_D6',
+                 connectors=('LNK_D6_ShrineProcession',))
+        # Reuse the D2 curb on the planted shelf opposite the arcade. Its
+        # bearing is the exact H16 quantization of the 3.48 m bed minus 5 cm.
+        self.add(2, 'SouthCanal_Pit', 'D2', 'SM_Conn_MasonryRetain_08',
+                 (*sj.CANAL_BED_CM, round(3.43*128)*100/128), 0, layer='Connective',
+                 support='Street_D2', connectors=('LNK_Canal_South',))
         self.garlands()
         for d, name in enumerate(('EstuaryWater', 'CanalNetwork'), 1):
             self.add(d, name, f'D{d}', 'SM_Shuangjin' + name, (0, 0, 0), 0, connectors=('WaterSeam',))
@@ -246,13 +275,12 @@ class Plan:
 
     def floor_fixture(self, space, variant, door, furnishings):
         """Keep the front side bay clear of the ARCH-005 swing + camera envelope."""
-        from build_shuangjin_interiors import envelope, overlaps
+        from build_shuangjin_interiors import envelope, overlaps, exclusion_boxes
         lot = self.lots[space['buildingId']]
         left, front, _, right, back, _ = [v-space['anchorCm'][i%3] for i,v in enumerate(space['clearBoxCm'])]
         blocked = [envelope(obj, self.catalog) for obj in furnishings]
         blocked.append((-120, front, 0, 120, back, 340))
-        if space['stairLinkId'] != 'None':
-            blocked.append((right-210, front+200, 0, right, back, 340))
+        blocked.extend(exclusion_boxes(space, lot))
         if door:
             rule = self.layout['DoorsIndex']['variants'][door['variant']]
             half, slide = rule['clearWidthCm']/2, rule['slideDistanceCm']
@@ -288,9 +316,21 @@ class Plan:
                     support = key+'_'+support
                 obj = self.add(d, key+'_'+item['id'], owner, item['variant'], center, yaw, item['offsetCm'],
                                item['yawDeg'], support, item['layer'], key, dry, (space['detailId'],))
+                if space['hasOpenFrontCounter'] and item['id']=='Shelves':
+                    lamp = f"SM_Light_InteriorLamp_{1+int(owner[-3:])%6:02}"
+                    self.add(d,key+'_ShelfLamp',owner,lamp,obj['locationCm'],obj['yawDeg'],
+                             (37,0,self.catalog[item['variant']]['spanCm'][2]),
+                             support=obj['id'],layer='Fixture',space=key,dry=True)
                 if dry and item['id'] == 'Tools' and space['purpose'] in ('AncestralHall','ShrineChamber'):
                     obj['motionIds'].append('M12')
                     obj['sourceId'] = obj['id']
+            if space['layout']=='LM_Atrium':
+                # Hang paired parchment drums from the three transverse beams
+                # above the double-height reveal, not across the stair flight.
+                for index,v in enumerate((80,346,630)):
+                    for side in (-1,1):
+                        self.add(d,f'{key}_Stage_{index}_{side+1}',owner,'SM_Light_StreetLantern_05',
+                                 center,yaw,(side*296,v,703),layer='Fixture',space=key,dry=True)
             if not dry:
                 self.add(d, key+'_Signal', owner, 'SM_Light_SignalBeacon_03', center, yaw,
                          (116, 100, 0), layer='Fixture', space=key)
@@ -325,6 +365,10 @@ class Plan:
             if any(scene[k] != v for k, v in seeds[key].items() if k != 'items'):
                 raise ValueError(f'{key}: stale scene anchor')
             anchor = scene['lotId'] if family=='Scenes' else scene['hubId']
+            for item in scene.get('backStock',()):
+                self.add(scene['district'],item['id'],key,item['variant'],item['locationCm'],
+                         scene['workYawDeg'],local_yaw=item['yawDeg'],support=item['supportId'],
+                         layer=item['layer'],connectors=(anchor,scene['linkId']))
             for item in scene['items']:
                 placed = self.add(scene['district'], item['id'], key, item['variant'], scene['centerCm'],
                                   scene['yawDeg'], item['offsetCm'], item['yawDeg'], item['supportId'],
@@ -404,7 +448,9 @@ def owned(package):
         return name in ('M_VFX_ShuangjinFlame', 'NS_BeaconFlame', 'NS_HearthFlame', 'NS_Fireflies',
                         'NS_AutumnLeaves', 'NS_RainPrecipitation', 'NS_SnowPrecipitation', 'NS_ValleyMist',
                         'NS_SpringBlossomPetals', 'NS_SunlitMotes', 'NS_WindGustStreaks')
-    return folder == '/Game/Core' and (name in (DRY, 'MPC_SJMotion') or name in {'M_Murim'+k for k in MASTERS})
+    if package == DRY_PATH or (folder+'/' == MASTER_ROOT and name in {'M_Murim'+k for k in MASTERS}):
+        return True
+    return not CITY_SURFACES and package == '/Game/Core/MPC_SJMotion'
 
 
 def begin_editor_step(*, invalidate=True):
@@ -510,6 +556,8 @@ def source_matches(name, item):
     source = import_source(item.rel_path)
     if len(info)!=1 or Path(info[0]['RelativeFilename']).name != source.name:
         return False
+    if not item.texture_rule and FACING_REVISION not in Path(info[0]['RelativeFilename']).parts:
+        return False  # identical coordinate bytes can still have the old inward winding
     raw = source.read_bytes() if item.texture_rule else reflected_fbx(source)
     # UE records FileMD5 (not a security or provenance check).
     return md5(raw, usedforsecurity=False).hexdigest() == info[0]['FileMD5'].lower()
@@ -554,7 +602,7 @@ def reflected_fbx(source):
 
 
 def city_fbx(source):
-    target = ROOT / 'Saved/ShuangjinImport' / source.name
+    target = ROOT / 'Saved/ShuangjinImport' / FACING_REVISION / source.name
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_bytes(reflected_fbx(source))
     return target
@@ -744,6 +792,40 @@ def restore_unused_slots(mesh, row):
     mesh.set_editor_property('static_materials',slots)
 
 
+def orient_city_mesh(mesh, row):
+    """Correct the parity of the identity-template Y reflection before LODs.
+
+    With ConvertScene disabled the classic SDK preserves the authored XYZ,
+    but UE recomputes inward normals from the mirrored triangle order. Flip
+    the source once (not the component or collision), carrying corner UVs,
+    vertex colours and material IDs with it. Nanite and fallback agree.
+    """
+    data = ue.DynamicMesh()
+    read_lod(mesh, 0, data, source=True)
+    before = data.get_triangle_count()
+    ue.GeometryScript_Normals.flip_normals(data)
+    bake_lod(mesh, 0, data)
+    check_bounds(row, axes(read_lod(mesh, 0, data, source=True)))
+    if data.get_triangle_count() != before or not before:
+        raise ValueError(f"{row['id']}: orientation changed triangle count")
+    check_facing(data, row)
+    data.reset()
+
+
+def check_facing(data, row):
+    queries = ue.GeometryScript_MeshQueries
+    if row['artId']=='ART-021':
+        normal, valid = queries.get_triangle_face_normal(data, 0)
+        if not valid or normal.z < .999:
+            raise ValueError(f"{row['id']}: water faces below the datum")
+    elif row['artId']!='ART-020':
+        # Street aprons include open slope-cladding sheets; signed enclosed
+        # volume has no meaning for those. The other meshes are solid stock.
+        _, volume = queries.get_mesh_volume_area(data)
+        if not math.isfinite(volume) or volume <= 0:
+            raise ValueError(f"{row['id']}: inward mesh volume {volume}")
+
+
 def import_mesh(name, item, nanite, row):
     source = import_source(item.rel_path)
     hulls, sockets = geometry(row)
@@ -760,6 +842,7 @@ def import_mesh(name, item, nanite, row):
     ue.AssetToolsHelpers.get_asset_tools().import_asset_tasks([task])
     mesh = result(task, ue.StaticMesh)
     restore_unused_slots(mesh,row)
+    orient_city_mesh(mesh,row)
     editor = ue.get_editor_subsystem(ue.StaticMeshEditorSubsystem)
     if row['collision'] == 'UBX':
         import_boxes(mesh, hulls)
@@ -782,7 +865,7 @@ def resume_mesh(name, item, nanite, row):
     """Resume an interrupted run in the same disposable mirror, never across changed inputs."""
     package = ROOT/'Content'/item.ue_package_dir.removeprefix('/Game/')/(name+'.uasset')
     source = import_source(item.rel_path)
-    intermediate = ROOT/'Saved/ShuangjinImport'/source.name
+    intermediate = ROOT/'Saved/ShuangjinImport'/FACING_REVISION/source.name
     if not package.is_file() or not intermediate.is_file():
         return False
     start = (AUDIT/'protected.json').stat().st_mtime_ns
@@ -856,7 +939,8 @@ def check_stall_uvs(meshes):
 def check_windows(meshes):
     path = CITY+'Architecture/MI_SJ_WindowGlow_LatticeClamp'
     mi = ue.EditorAssetLibrary.load_asset(path)
-    if not mi or mi.get_editor_property('parent') != ue.EditorAssetLibrary.load_asset('/Game/Core/M_MurimWindowGlow'):
+    master = ue.EditorAssetLibrary.load_asset(MASTER_ROOT+'M_MurimWindowGlow')
+    if not isinstance(master,ue.Material) or not mi or mi.get_editor_property('parent') != master:
         raise ValueError('Missing window glow master or instance')
     count = 0
     for name,(item,_,row) in meshes.items():
@@ -1033,6 +1117,7 @@ def verify_nanite(mesh, row, scratch, repair):
     # UE exposes the Nanite fallback as render LOD0. Independently verify
     # the unreduced source, then constrain fallback edges if necessary.
     check_bounds(row, axes(read_lod(mesh, 0, scratch, source=True)))
+    check_facing(scratch,row)
     def check_fallback():
         check_bounds(row, axes(read_lod(mesh, 0, scratch)))
         check_bounds(row, axes(mesh.get_bounding_box()))
@@ -1060,6 +1145,7 @@ def tune_reduction(mesh, row, nanite, scratch, repair):
         return verify_nanite(mesh, row, scratch, repair)
     original = read_lod(mesh, 0, scratch)
     check_bounds(row, axes(original))
+    check_facing(scratch,row)
     if row['pivot'] == 'World':
         return
     changed = False

@@ -369,9 +369,12 @@ def wall(m, width, height, bays, style, air=False, sill=94, *, shutters=False):
     head = height-71
     step = width/bays
     base = STONE if m.frame[2] == 0 or sill>80 else WOOD
-    m.box(base,0,0,-26,width,19,51,hit=True)
-    m.box(DRY,0,8,-8,width,5,26)
-    m.box(WOOD,0,0,18,width,19,6)
+    # Keep the structural sole embedded in the plinth. The lining laps both
+    # the floorboards and the limewash, including the ends of mitred returns.
+    m.box(base,0,0,-32,width,19,57,hit=True)
+    m.box(DRY,0,10,-24,width+2,9,47)
+    m.box(DRY,0,14,16,width+2,5,5)
+    m.box(WOOD,0,0,21,width,20,6)
     m.box(LIME,0,0,23,width,12,sill-21,hit=True)
     m.box(LIME,0,0,head-1,width,12,height-head+1,hit=True)
     m.box(WOOD,0,0,height-17,width,21,17)
@@ -425,6 +428,9 @@ def portal(m, half, head, height, slide=False):
     m.box('key', 0, -21.5, head+3, half*2+24, 2, 8)
     if slide:
         m.box(DRY, 0, 0, head, 518, 11, 7)
+    # One unbroken sleeper under the two finish pieces. No proud collision
+    # at the door sweep or exposed orange strip under a sliding track.
+    m.box(DRY, 0, 0, -32, 2*half+24, 42, 30)
     for side, mat in ((-1, WOOD), (1, DRY)):
         m.box(mat, 0, side*9, -5, 2*half, 18, 5)
 
@@ -615,7 +621,10 @@ def apron(m, half, depth, style, district):
             m.box(WOOD, edge, (recess+7)/2, -17, 18, recess+22, 362, hit=True)
             m.box(WOOD,x,(recess-36)/2,321,length,14+recess+36,16)
             # Leave the slide track flush and stop stone at the wood rebate.
-            m.box(STONE,x,recess/2,-9,length,recess,9,hit=True)
+            m.box(STONE,x,recess/2,-34,length,recess,34,hit=True)
+            m.box(DRY,x,recess+9,-26,length+3,10,42)
+            # Behind the 165 cm slider pocket, not across its path.
+            m.box(DRY,sign*178,recess/2+7,-28,12,recess-6,44)
             boards(m,x-length/2,x+length/2,recess,depth,0,5)
         spread = min(218,half-77)
         for x in (-half+27, -spread, spread, half-27):
@@ -642,8 +651,11 @@ def stair_plan(m, x, y, style):
     narrow = m.row['typology']=='PartyShophouse'
     outer = -x+26
     inner = outer+204
-    run = 380 if narrow else 2*y-320
-    start = 104 if narrow else -y+(188 if style==9 else 128)
+    # Keep the newel behind the complete inward courtyard-gate arc on the
+    # three-storey inn. The rear landing remains at its original station.
+    setback = 36 if style==6 else 0
+    run = 380 if narrow else 2*y-320-setback
+    start = 104 if narrow else -y+(188 if style==9 else 128)+setback
     direction = -1 if narrow else 1
     end = start+direction*run
     lo,hi = sorted((start,end))
@@ -844,6 +856,12 @@ def shell(m, layout):
     top = floors*360
     apron(m,x,y,style,district)
     m.box(STONE,0,0,-105,2*x,2*y,100,hit=True)
+    # Continuous sill pan behind the board joints, including the narrow
+    # strip at y=-depth+18 between the threshold and the first full board.
+    m.box(DRY,0,0,-27,2*x-9,2*y-9,25)
+    for side in (-1,1):
+        m.box(STONE,side*(x-12),0,-42,23,2*y-2,54)
+    m.box(STONE,0,y-12,-42,2*x-2,23,54)
     boards(m,-x,x,0,y,0,5)
     boards(m,-176,176,-y+18,0,0,5)
     for sign in (-1,1):
@@ -867,7 +885,7 @@ def shell(m, layout):
         gable(m,x,y,peak,style,district)
     else:
         hip = (.28,.65,.52,.78,.23,.44,.57)[style]
-        roof(m,x+47,y+47,top+28,peak,hip,24+district*3+style*2)
+        roof(m,x+47,y+47,top+28,peak,hip,35+district*3+style*2)
 
 
 TEXTURES = {'TimberWrap':'Architecture/T_Arch_TimberWeathered', 'PlasterWrap':'Architecture/T_Arch_PlasterLimewash',
