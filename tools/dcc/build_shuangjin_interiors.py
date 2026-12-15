@@ -833,7 +833,7 @@ LANDMARKS = {
                        ('D25',-145,82,0),('D30',-151,-144,0),('D31',-185,76,0)],
     'PrivateRoom': [('F19',-162,-34,90,'chart'),('F20',-147,101,0),('F24',189,15,-90),('D30',135,46,0)],
     'ProcessionalApproach': [('F47',-205,53,90,'votive'),('F47',205,78,-90,'sutra')],
-    'OfferingCourt': [('F43',-299,143,90,'prayer'),('F48',-360,145,90),('F47',222,-143,-90,'sutra'),
+    'OfferingCourt': [('F43',-299,143,90,'prayer'),('F48',-360,145,90),('F47',202,-143,-90,'sutra'),
                       ('T3',-178,104,90),('T7',-178,202,90)],
     'Sanctuary': [('F43',-247,16,0,'tribute'),('F47',-261,-149,0,'votive'),
                   ('T19',-236,-60,0),('T23',-135,15,90),('F48',-257,-206,0)],
@@ -930,12 +930,37 @@ def exclusion_boxes(space, lot):
     yield (-100,front,0,100,back,340)
     if opening:
         yield (-120,front,0,120,front+100,340)
+    # The kit rises along *negative* X. These are the actual outside edges
+    # of the west flight and its rail, not a mirrored nominal room plan.
+    style = int(lot['design'][-2:])-1
+    half,depth = lot['footprintCm'][2]
     if space['stairLinkId']!='None':
-        # Leave the 2 m stair bank and its railing clear behind the front bay.
-        yield (w-210,front+200,0,w,back,340)
-    if space['floor']==1 and lot['apertureKind']=='OpenStorefront':
-        # UpperDoor_01: y=140, sliding lattice, including both travel pockets.
-        yield (-261,86,0,261,194,340)
+        narrow = lot['typology']=='PartyShophouse'
+        start = -286 if narrow else -depth+{6:164,9:188}.get(style,128)-10
+        end = 114 if narrow else depth-(122 if style==9 else 182)
+        yield (-half,start,0,-half+247,end,340)
+    if not space['floor']:
+        # The working screen is recessed by up to 1 m; stock cannot share
+        # the stone return even if the nominal clear box extends through it.
+        setback = (60,74,49,63,55,95,68,82,78,53)[style]
+        yield (-w,front,0,w,-depth+setback+8*(style%3)+23,340)
+        if style==9:
+            yield (half-245,-depth,0,half,277-depth,340)
+        if style>=7:
+            cut = -depth+{7:296,8:342,9:238}[style]
+            for u in (-113,149 if style==8 else half-16):
+                yield (u-20,cut-12,0,u+20,cut+30,340)
+    elif style>=7:
+        cut = -depth+{7:296,8:342,9:238}[style]
+        yield (-141,front,0,177 if style==8 else w,cut+20,340)
+    else:
+        recess = (0,0,12,8,56,81,73)[style]
+        yield (-w,front,0,w,-depth+recess+20,340)
+    if space['floor']==1:
+        # A shared kit retains its upper partition at private lots too.
+        # UpperDoor_01: both travel pockets and the fixed flanking walls
+        # continue past the leaf all the way to the shell.
+        yield (-w,86,0,w,194,340)
     if not space['floor'] and not opening:
         yield (-w,front,0,w,front+180,340)
 
@@ -957,14 +982,14 @@ def fit_bay(preset, space, lot, additions, catalog, seed):
     def candidates(obj):
         width,depth,height = catalog[obj['variant']]['spanCm']
         x0,y0,_ = obj['offsetCm']
-        preferred = (x0-w+300, y0*back/300)
-        if obj['id']=='F1':
+        preferred = (x0,y0) if space['hasOpenFrontCounter'] else (w-300-x0, y0*back/300)
+        if obj['id']=='F1' and 'F0' in berths:
             preferred = berths['F0'][:2]
         choices = []
         for turned in (False,True):
             a,b = (depth/2,width/2) if turned else (width/2,depth/2)
-            xs = {ceil(-w+a+2),floor(w-a-2)}
-            ys = {ceil(front+b+2),floor(back-b-2)}
+            xs = {ceil(-w+a+2),floor(w-a-2),round(preferred[0])}
+            ys = {ceil(front+b+2),floor(back-b-2),round(preferred[1])}
             for x1,y1,_,x2,y2,_ in occupied:
                 xs.update((floor(x1-a-2),ceil(x2+a+2)))
                 ys.update((floor(y1-b-2),ceil(y2+b+2)))
@@ -978,7 +1003,7 @@ def fit_bay(preset, space, lot, additions, catalog, seed):
                     if any(overlaps(box,other) for other in occupied):
                         continue
                     yaw = (90 if x<0 else -90) if turned else (0 if y>=0 else 180)
-                    if obj['id']=='F1':
+                    if obj['id']=='F1' and 'F0' in berths:
                         yaw = (180+berths['F0'][2])%360
                         if yaw%180!=90*turned:
                             yaw = 90*turned
@@ -987,6 +1012,10 @@ def fit_bay(preset, space, lot, additions, catalog, seed):
                         cost += 60
                     if obj['id']=='F0':
                         cost += abs(y%31-seed%31)
+                    if obj['id'] in ('Counter','Shelves'):
+                        if not turned:
+                            yaw = 0  # shelf openings and serving side face the street
+                        cost += 4*(y-front) + (600 if x<0 else 0)
                     choices.append((cost,(x,y,yaw),box))
         return sorted(choices)
 
@@ -1065,7 +1094,20 @@ def storefront(space, lot, catalog, seed):
     result.extend((surface,on_top(surface,'Work',task,(-38,0)),
                    on_top(surface,'TradeTools',model(tool),(36,0),'Functional'),
                    on_top(surface,'Wear',model('W2'),(-38,-27))))
-    return result
+    # Seat the entire setting against the real west-side flight and recessed
+    # screen. Preserve every child in its parent's local frame, including
+    # the serving kettle which drives the cooking source in assembly.
+    plan = {'items':result, 'id':space['id']}
+    berths = fit_bay(plan,space,lot,[],catalog,seed)
+    parents = {obj['id']:obj for obj in result}
+    fitted = []
+    for obj in result:
+        parent = parents.get(obj['supportId'],obj)
+        px,py,yaw = berths[parent['id']]
+        local = sj.local_cm(obj['offsetCm'],parent['offsetCm'],parent['yawDeg'])
+        pos = sj.transform_cm(local,(px,py,0),yaw)
+        fitted.append(dict(obj,offsetCm=list(map(round,pos)),yawDeg=yaw+obj['yawDeg']-parent['yawDeg']))
+    return fitted
 
 
 def issue(preset, space, lot, state, catalog):

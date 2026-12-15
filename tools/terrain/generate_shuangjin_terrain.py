@@ -222,11 +222,28 @@ def paving_fields(x, y, city):
             paved[sl] |= dist <= 2
     for row in city['Stalls'] + city['Scenes'] + city['Connectives']:
         paved[near_field(x[0], y[:, 0], np.asarray(row['centerCm'])/100, 2.5)] = True
+    # The turned miters, masonry returns and finished flagstone apron extend
+    # beyond the centreline sweep. Keep the natural headland and rockeries
+    # available, but dilate the developed D6 edges by a full two metres.
+    headland = (y >= 156) & (y <= 280) & (x >= -255) & (x <= 235)
+    paved |= headland & (distance_transform_edt(~paved) <= 2.)
     for row in city['Connectives']:
+        if row['id'] in sj.MOON_BEDS:
+            u, v = sj.MOON_BEDS[row['id']]
+            bed = (x >= u) & (x < u+4) & (y >= v) & (y < v+8)
+            if bed.sum() != 32 or np.any((paved | banks)[bed]):
+                raise ValueError(f"{row['id']}: planting bed intersects dressed paving")
+            # Grade a narrow planted shelf behind the reveal, not the alley.
+            grade[bed] = row['centerCm'][2]/100 + .09
         if row['treePitBoundsCm']:
             a, b, c, d = np.asarray(row['treePitBoundsCm'])/100
             pit = (x >= a) & (x <= c) & (y >= b) & (y <= d)
             paved[pit] = banks[pit] = False
+    bx, by = np.asarray(sj.CANAL_BED_CM) / 100
+    pad = (abs(x-bx) <= 2) & (abs(y-by) <= 2)
+    if paved[pad].any():
+        raise ValueError('Canal tree pit conflicts with street or plaza')
+    grade[pad] = 3.48
     return paved, banks, grade
 
 

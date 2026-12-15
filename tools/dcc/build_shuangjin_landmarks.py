@@ -96,10 +96,20 @@ def perimeter(m, x, y, peak, style):
                 m.beam(WOOD,(a,0,354),(a,118,346),16,13)
             m.box(TILE,0,73,350,y-200,138,12,hit=True)
     # Key the shell 26 cm into the finish bed on every exposed edge.
-    m.box(STONE,0,0,-40,x*2,y*2,13,hit=True)
+    m.box(STONE,0,0,-40,x*2,y*2,26,hit=True)
     for sign in (-1,1):
-        m.box(STONE,sign*(x-8),0,-40,25,y*2,38,hit=True)
-        m.box(STONE,0,sign*(y-9),-40,x*2,22,34,hit=True)
+        m.box(STONE,sign*(x-9),0,-40,29,y*2,48,hit=True)
+        m.box(STONE,0,sign*(y-9),-40,x*2,26,39,hit=True)
+        # Raised returns stop short of the fixed door sweep. The continuous
+        # subsill below them overlaps both the interior bed and the gate.
+        m.box(STONE,sign*(x+179)/2,-y+11,-35,x-179,31,47)
+    if shrine:
+        # Pale tide-stone terraces rise beside the processional threshold.
+        # The central door and the paifang share a fixed level approach.
+        for side in (-1,1):
+            for j in range(5):
+                m.box(STONE,side*793,-y-66+14*j,0,625-25*j,17,13*(j+1))
+            stone_frieze(m,side*786,-y-16,68,519,41)
 
 
 def hall_shell(m, x, y, peak, style):
@@ -373,9 +383,9 @@ def stage(m):
     for sign in (-1,1):
         post(m,sign*258,314,39,443,15,DRY)
         bracket(m,sign*258,314,468,3)
-        drape(m,sign*188,345,39,110,426,7,sign)
-        m.box('vine',sign*212,344,176,49,24,15)
-        m.hull(sign*188,345,39,110,18,426)
+        drape(m,sign*210,345,39,72,426,6,sign)
+        m.box('vine',sign*226,344,176,37,24,15)
+        m.hull(sign*210,345,39,72,18,426)
         m.box(DRY,sign*258,457,451,17,295,17)
         m.box('lacquer',sign*258,300,76,7,4,313)
         for j in range(4):
@@ -386,11 +396,14 @@ def stage(m):
     m.box('vine',0,308,390,552,7,12)
     for i in range(-4,5):
         lattice(m,i*61,414,61,52,1,300)
-    drape(m,0,595,39,514,417,21)
-    m.hull(0,595,39,514,16,417)
+    # A low pierced balustrade and a pair of side screens leave the rear
+    # gallery visible through the proscenium, even from the front landing.
+    rail(m,0,590,39,518,4)
     m.box(DRY,0,594,453,539,23,17)
     for i in (-1,1):
-        m.box('vine',i*174,585,41,14,6,417)
+        lattice(m,i*191,128,128,306,1,597)
+        m.box('vine',i*121,585,41,14,6,417)
+        m.box(DRY,i*249,590,39,14,18,414,hit=True)
     for j in range(3):
         m.box(DRY,0,184+j*29,0,227,29,(j+1)*10,hit=True)
 
@@ -403,6 +416,10 @@ def customs(m):
         m.box(DRY,sign*323,-59,97,280,71,9)
         for i in range(-2,3):
             m.box(PAPER,sign*323+i*39,-59,106,30,39,2+i%2)
+            # Tied declarations with projecting seals and turned ink cups.
+            m.box(BAMBOO,sign*323+i*39,-59,108+i%2,5,39,1)
+            m.turned('lacquer',sign*323+i*39,-77,109+i%2,[(4,0),(4,2)],10)
+        m.turned('stock',sign*435,-59,106,[(9,0),(12,7),(11,10),(8,10)],16)
     # The scale stands in an open well, visible across the declaration desk.
     with m.at(-465,348):
         for s in (-1,1):
@@ -475,6 +492,11 @@ def warehouse(m):
             m.box(BAMBOO,x,0,119,5,5,458)
         m.box(DRY,0,0,107,145,103,12,hit=True)
         m.box(BAMBOO,0,0,119,73,81,81,hit=True)
+        for side in (-1,1):
+            m.box(DRY,side*22,0,119,6,85,85)
+            m.beam(BAMBOO,(side*65,-40,117),(side*39,0,254),4,4)
+            m.beam(BAMBOO,(side*65,40,117),(side*39,0,254),4,4)
+        m.box(PAPER,0,-42,137,21,3,32)
         m.hull(0,0,119,83,8,470)
 
 
@@ -511,6 +533,10 @@ def alcoves(m):
         for j in (-1,0,1):
             m.box('key',s*455+j*49,192,12,44,6,50)
             m.box(BAMBOO,s*455+j*48,236,87,41,47,11+7*(j%2))
+            for k in range(3):
+                m.turned('stock',s*455+j*48+(k-1)*11,229,98+7*(j%2),
+                         [(4,0),(5,6),(3,9),(3,14)],9)
+            m.box('lacquer',s*455+j*48,211,90,7,3,6)
 
 
 def sanctuary(m):
@@ -531,6 +557,10 @@ def sanctuary(m):
             bracket(m,hand*202,804,447,3)
             m.turned('stock',hand*171,644,56,[(25,0),(26,8),(10,27),(9,69),(30,82),(32,89)])
             m.turned('lotus',hand*171,644,145,[(31,0),(35,7),(32,12)])
+        # Incense urn between the two turned votive stands, on the upper tread.
+        m.turned('stock',0,687,137,[(19,0),(17,7),(29,17),(31,32),(25,38),(29,42)])
+        for i in range(-4,5):
+            m.beam('lacquer',(i*3,687,175),(i*5,687,219+6*(i%3)),1.4,1.4)
         m.box(STONE,0,801,56,372,41,369,hit=True)
         stone_frieze(m,0,771,335,367,74)
         m.turned(STONE,0,786,234,[(93,0),(100,13),(93,24),(88,27)],48,True)
@@ -584,8 +614,8 @@ def hall_inside(m, x, y, style):
     x, y = x-10,y-10
     m.box(STONE,0,0,-29,2*x,2*y,14,hit=True)
     # Embed continuous thresholds into the bed; span both door pockets.
-    m.box(STONE,0,-200,-15,177,38,10,hit=True)
-    m.box(STONE,0,-y+4,-15,321,8,10,hit=True)
+    m.box(STONE,0,-200,-39,201,43,34,hit=True)
+    m.box(STONE,0,-y+8,-39,344,16,34,hit=True)
     for s in (-1,1):
         m.box(STONE,s*(x-14),0,-40,28,2*y,11)
         m.box(STONE,s*(x+160)/2,-y+4,-15,x-160,8,15)
@@ -638,6 +668,13 @@ def hall_inside(m, x, y, style):
     elif kind=='PortGuildhall':
         dais(m,0,644,pitch,302,motif)
         dais(m,0,678,0,245,motif)
+        for side in (-1,1):
+            with m.at(side*338,628,0,-side*.44):
+                lattice(m,0,51,182,208,2)
+                m.box(DRY,0,0,29,193,21,23,hit=True)
+                for x0 in (-89,89):
+                    post(m,x0,0,0,276,8,DRY)
+                m.box('key',0,0,258,196,24,17)
         for s in (-1,1):
             for v in (194,649):
                 post(m,s*491,v,0,pitch-16,19,'lacquer')
@@ -796,6 +833,16 @@ def tower_shell(m):
                         wall(m,542,height,3,i,True)
                 else:
                     m.box(WOOD,0,-272,340,552,18,120,hit=True)
+                # Battered ashlar piers and recessed stone aprons distinguish
+                # the signal tower from the plaster galleries of the inn.
+                if side or i in (2,3):
+                    for direction in (-1,1):
+                        for course in range(8):
+                            depth = 44 - i*5 - course*.6
+                            m.box(STONE,direction*237,-284,course*height/8,
+                                  68+(course%2)*13,depth,height/8-1.2)
+                    m.box(STONE,0,-284,1,533,27,84)
+                    m.box(STONE,0,-292,84,546,29,9)
                 if not side:
                     continue
                 # The bottom west verge returns short at the court stair.

@@ -1,0 +1,259 @@
+"""Editor-only Shuangjin inspection and camera handoff. No playtest inputs are written.
+
+Run assemble_shuangjin.py -SJHandoff on a locked partition. Distances in cm.
+The editor sweep is a preflight, not a replacement for the packaged lens audit.
+"""
+from __future__ import annotations
+
+import json
+import math
+from pathlib import Path
+
+import shuangjin_common as sj
+
+# Standing on the approach (not inside a closed portal). The exterior 5B is
+# deliberately independent of the tea service composition inside PT-17.
+BOARDS = {
+    '1B': ('020-B','Day',(7790,-5730,870),(9110,-7100,1202)),
+    '2A': ('021-A','Day',(-19100,-1570,340),(-16800,-80,279)),
+    '3A': ('033-A','Day',(18840,-17270,1845),(19350,-17965,1870)),
+    '4B': ('027-B','Day',(-5190,121,444),(-2700,133,442)),
+    '5B': ('024-B','Day',(473,8873,524),(309,9383,492)),
+    '6A': ('025-A','Day',(-4700,26360,2580),(-5400,22750,3370)),
+    '7A': ('008-A','Night',(7740,320,913),(7730,-1900,953)),
+    '8A': ('009-A','Rain',(947,7850,509),(-1080,7910,447)),
+}
+
+# Local eye/target in the finished floor frame. Keep the central lane open
+# and look into the room rather than back at the inner sliding leaf.
+HALLS = {
+    'lm-blackmarket':('LM_BlackMarketDen',(-48,-116,167),(428,294,108)),
+    'lm-warehouse':('LM_CanalWarehouse',(18,-121,180),(475,359,310)),
+    'lm-customs':('LM_CustomsHouse',(-90,113,170),(-483,307,162)),
+    'lm-guildhall':('LM_PortGuildhall',(36,-95,174),(-34,620,144)),
+    'lm-teahouse':('LM_GrandTeahouse',(-308,-140,168),(-4,442,263)),
+    'lm-martial':('LM_MartialHall',(12,125,176),(651,612,149)),
+    'lm-shrine':('LM_HarborShrine',(-59,-94,171),(-218,650,178)),
+    'mod-shop-tea':('BLD_D4_014',(0,-264,162),(156,29,110)),
+    'mod-study-bed':('BLD_D1_002',(-62,15,171),(334,82,98)),
+    'mod-kitchen-loft':('BLD_D1_005',(-119,67,169),(329,-43,92)),
+}
+
+
+def views(layout):
+    lots = {lot['id']:lot for lot in layout['Lots']}
+    def local(key,eye,target):
+        lot = lots[key]
+        return tuple(sj.transform_cm(point,lot['centerCm'],lot['yawDeg']) for point in (eye,target))
+    for name,(_,phase,eye,aim) in BOARDS.items():
+        yield name,phase,eye,aim
+    for name,(key,eye,aim) in HALLS.items():
+        yield 'PT-17-'+name,'Day',*local(key,eye,aim)
+    yield 'PT-06-lantern-ward-vista','Day',(-17550,-3420,1550),(-119000,0,1320)
+    yield 'PT-06-rooftop-skyline','Day',(14050,-4610,2890),(-9300,880,920)
+    yield 'PT-06-signal-tower-lookout','Day',*local('LM_HarborShrine',(744,516,2178),(8700,4600,1540))
+    yield 'PT-08-night-lantern-street','Night',(7745,-1160,891),(7935,1080,948)
+    yield 'PT-08-night-interior-hearth','Night',*local('BLD_D1_005',(-12,-150,161),(347,-157,55))
+    yield 'PT-08-night-harbor-beacon','Night',(-5160,22195,4715),(-5850,22075,4460)
+    yield 'PT-09-snow','Snow',(-5260,-530,1250),(-3275,126,754)
+    yield 'PT-09-rain','Rain',(-540,7735,496),(-2260,7600,438)
+    # Complement the complete crown and stone curb with a water-level view
+    # of the lily bed below the parapet; repeat both through the four seasons.
+    yield 'PT-10-tree-pit','Day',(-1750,7050,540),(0,6160,827)
+    yield 'PT-10-canal-margin','Day',(-1560,7170,301),(-290,6370,333)
+    # A no-interaction bay and reverse, plus the working teahouse approach.
+    for phase in ('Rain','Snow'):
+        for label,eye,aim in [('dry',(-40,-56,164),(47,-530,44)),
+                              ('reverse',(62,-763,174),(-22,-154,126))]:
+            yield f'PT-19-{phase.lower()}-threshold-{label}',phase,*local('BLD_D2_065',eye,aim)
+        yield f'PT-19-{phase.lower()}-arcade',phase,(24,8210,523),(-623,7743,380)
+    yield 'PT-19-working-approach','Rain',*local('LM_GrandTeahouse',(0,-730,168),(0,-1220,92))
+    yield 'PT-19-working-reverse','Rain',*local('LM_GrandTeahouse',(0,-1382,173),(0,-804,94))
+
+
+def pose(eye, aim):
+    x,y,z = (b-a for a,b in zip(eye,aim,strict=True))
+    return dict(op='set_camera_pose', x=eye[0],y=eye[1],z=eye[2],
+                yaw=round(math.degrees(math.atan2(y,x)),4),
+                pitch=round(math.degrees(math.atan2(z,math.hypot(x,y))),4))
+
+
+def trace(world, start, end, radius=0):
+    import unreal as ue
+    args = (world,ue.Vector(*start),ue.Vector(*end))
+    options = ('MurimGhostCamera',False,[],ue.DrawDebugTrace.NONE,True)
+    if radius:
+        hit = ue.SystemLibrary.sphere_trace_single_by_profile(*args,radius,*options)
+    else:
+        hit = ue.SystemLibrary.line_trace_single_by_profile(*args,*options)
+    if hit is None:
+        return None
+    # UE exposes FHitResult's native break function on the Python struct.
+    result = hit.to_tuple()
+    if not result[0]:
+        return None
+    actor = result[9]
+    component = result[10]
+    mesh = component.get_editor_property('static_mesh') if isinstance(component,ue.StaticMeshComponent) else None
+    return dict(distanceCm=round(result[3],2),actor=actor.get_actor_label() if actor else '',
+                mesh=mesh.get_name() if mesh else '')
+
+
+def preflight(world, eye, aim):
+    vector = [(b-a)/math.dist(eye,aim) for a,b in zip(eye,aim)]
+    def along(distance):
+        return [a+distance*v for a,v in zip(eye,vector)]
+    sphere = trace(world,eye,along(.1),28.)
+    line = trace(world,along(30),along(300))
+    return dict(sphere28=sphere,forward300=line,clear=sphere is None and line is None)
+
+
+def board_schedule():
+    """Pair each prescribed output with its own camera, not with a step index."""
+    plan = sj.read_json(sj.ROOT/'tests/playtest/scripts/PT-30.json')
+    schedule = {}
+    camera = None
+    for step in plan['steps']:
+        if step['op']=='set_camera_pose':
+            camera = step
+        elif step['op']=='capture_parity_board':
+            board = step['boardFile']
+            if board in schedule or not camera or camera['subjectId']!=step['subjectId']:
+                raise ValueError('Ambiguous parity camera: '+board)
+            schedule[board] = (camera,step['output'])
+            camera = None
+    if set(schedule)!={f'ART-{art}.png' for art,_,_,_ in BOARDS.values()}:
+        raise ValueError('Incomplete PT-30 board schedule')
+    return schedule
+
+
+def camera_handoff(world, layout, signature):
+    records = {}
+    schedule = board_schedule()
+    for key,state,eye,aim in views(layout):
+        camera = pose(eye,aim)
+        record = dict(state=state,editorEyeCm=eye,aimCm=aim,pose=camera,
+                      editorYawPitchDeg=[camera['yaw'],camera['pitch']],
+                      editorTrace=preflight(world,eye,aim))
+        if key in BOARDS:
+            board = 'ART-'+BOARDS[key][0]+'.png'
+            original,output = schedule[board]
+            camera['subjectId'] = original['subjectId']
+            record.update(boardFile=board,tile=f'{key}_{state}_lit.png',output=output,
+                          preCalibrationPose=original,hour={'Day':11,'Night':23,'Rain':12}[state],
+                          weather='Rain' if state=='Rain' else 'Clear')
+        if key.startswith('PT-17-'):
+            record['buildingId'] = HALLS[key[6:]][0]
+        records[key] = record
+    clear = sum(r['editorTrace']['clear'] for r in records.values())
+    print(f'SJ handoff: {clear}/{len(records)} clear at 28 cm and forward 30–300 cm')
+    if clear!=len(records):
+        blocked = {k:v['editorTrace'] for k,v in records.items() if not v['editorTrace']['clear']}
+        raise RuntimeError(f'Blocked camera handoff: {blocked}')
+    return dict(schemaVersion=1,signature=signature,views=records,
+                note='Editor inspection only. Recheck final framing, lens and movement in the packaged build. '
+                     'Repeat PT-10 in all four seasons. PT-19 working approach requires opening '
+                     'LM_GrandTeahouse_Door_01 before the crossing.')
+
+
+ROUTES = {
+    1: ('WharfQuayCenter','InlandMarketLane'),
+    2: ('SouthCanalNorthBank','NorthCanalSouthBank'),
+    3: ('CustomsAvenue','GuildhallPromenade'),
+    4: ('LanternStreetWest','TeahouseRidgeLane'),
+    5: ('MidTerraceHutong','UpperRidgeHutong'),
+    6: ('EastRidgeVillage','WestHeadlandTerrace'),
+}
+
+
+def route_samples(link):
+    points = list(link['pointsCm'])
+    if link['id']=='LNK_D6_WestHeadlandTerrace':
+        # Turn into the votive market and join the processional centreline.
+        points += [[-6600,25350,2400],[-5350,26200,2400],[-4550,25850,2400],
+                   [-4900,24650,2400],[-5180,23720,2400]]
+    for i,(a,b) in enumerate(zip(points,points[1:])):
+        steps = math.ceil(math.dist(a,b)/145)
+        yaw = math.atan2(b[1]-a[1],b[0]-a[0])
+        for j in range(0 if i==0 else 1,steps+1):
+            yield tuple(p+(q-p)*j/steps for p,q in zip(a,b)),yaw
+
+
+def route_grades(layout, grade):
+    """The D5 dressed runs follow the higher of the spline and H16 bench.
+
+    Persist the same elevation envelope used for the visible street, not a
+    straight line through the earthwork between two distant link endpoints.
+    """
+    links = {r['id']:r for r in layout['Links']}
+    return {key:[round(max(z,grade(x,y)),2) for (x,y,z),_ in route_samples(links[key])]
+            for district,names in ROUTES.items() for key in (f'LNK_D{district}_{name}' for name in names)}
+
+
+def clear_path(world, link, grades):
+    """Bounded lateral search around each graded spline; never jump a blocked segment."""
+    best = []
+    paths = []
+    for ((x,y,_),yaw),z in zip(route_samples(link),grades,strict=True):
+        candidates = []
+        for lateral in (0,48,-48,96,-96,144,-144,192,-192):
+            if abs(lateral)+32>link['widthCm']/2:
+                continue
+            for lift in (0,32):
+                pos = (round(x-lateral*math.sin(yaw),2),round(y+lateral*math.cos(yaw),2),round(z+172+lift,2))
+                penalty = abs(lateral)*.04 + lift*.09
+                if not paths:
+                    if trace(world,pos,(pos[0],pos[1],pos[2]+.1),32.) is None:
+                        candidates.append((penalty,[pos]))
+                    continue
+                for cost,chain in sorted(paths,key=lambda p:p[0]+math.dist(p[1][-1],pos)):
+                    previous = chain[-1]
+                    if math.dist(previous,pos)>215 or trace(world,previous,pos,32.) is not None:
+                        continue
+                    candidates.append((cost+math.dist(previous,pos)+penalty,chain+[pos]))
+                    break
+        paths = sorted(candidates)[:6]
+        if paths and len(paths[0][1])>len(best):
+            best = paths[0][1]
+    return best
+
+
+def route_handoff(world,layout,signature,grades):
+    links = {r['id']:r for r in layout['Links']}
+    routes = []
+    for district,names in ROUTES.items():
+        for letter,name in zip('AB',names,strict=True):
+            key = f'PT-21-D{district}-route{letter}'
+            link = links[f'LNK_D{district}_{name}']
+            points = clear_path(world,link,grades[link['id']])
+            if len(points)<2:
+                raise RuntimeError(key+' has no clear segment')
+            distance = sum(math.dist(a,b) for a,b in zip(points,points[1:]))
+            if distance<10000:
+                raise RuntimeError(f'{key}: only {distance/100:.2f} m of continuous swept path')
+            duration = max(46.,distance/235.)
+            print(f'SJ handoff: {key}: {len(points)} points, {distance/100:.2f} m')
+            routes.append(dict(route=key,linkId=link['id'],pointsCm=points,
+                               startPose=pose(points[0],points[1]),distanceM=round(distance/100,3),
+                               suggestedDurationSec=round(duration,3),editorSweepRadiusCm=32,
+                               meetsDistance=distance>=10000,completed=False))
+    return dict(schemaVersion=1,signature=signature,routes=routes,
+                note='Editor-cleared piecewise linear centre paths, not recorded takes. No packaged completion '
+                     'is asserted. Recheck smoothed corners, route variation and speed in the final build.')
+
+
+def export(world, layout, signature, saved: Path):
+    out = saved/'Previews/REM1-TA-WORLD-VISUALS'
+    out.mkdir(exist_ok=True,parents=True)
+    if out.resolve()!=out:
+        raise ValueError('Linked preview directory')
+    source = sj.read_json(saved/'SJ022/HandoffGrades.json')
+    if source['signature']!=signature:
+        raise ValueError('Stale approach elevations: run --plan')
+    # Do not publish one half of a handoff if the other failed preflight.
+    cameras = camera_handoff(world,layout,signature)
+    routes = route_handoff(world,layout,signature,source['grades'])
+    for kind,data in (('camera',cameras),('route',routes)):
+        path = out/f'ARCH-011-{kind}-handoff.json'
+        payload = json.dumps(data,indent=2,allow_nan=False)+'\n'
+        path.write_text(payload,encoding='utf8',newline='\n')

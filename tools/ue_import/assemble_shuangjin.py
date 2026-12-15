@@ -5,6 +5,8 @@ worktree with UE closed. Keep the partition, its WorldDataLayers, minimap and
 relocated HLOD layers; archive generated actors before replacing the city.
 Execute on Template_Default, run PCGWorldPartitionBuilder, reopen L_Shuangjin
 with -SJLock then -SJPreview in fresh processes, and --stitch <project>/Saved.
+Use the same -SJCitySurfaces option as the import and materials passes. After
+locking the partition, -SJHandoff records independent camera and route sweeps.
 """
 from __future__ import annotations
 
@@ -22,6 +24,7 @@ ROOT = HERE.parents[1]
 sys.path[:0] = [str(HERE), str(ROOT / 'tools/dcc')]
 import shuangjin_common as sj
 import import_shuangjin_assets as batch
+import shuangjin_framing as framing
 
 MAP = '/Game/Maps/L_Shuangjin'
 CITY = '/Game/Environment/Shuangjin/'
@@ -32,7 +35,10 @@ SEED = 108022
 CELL = 3200  # broad-phase reservation grid only, not render batching
 PREVIEWS = Path('Previews/ARCH-010')
 SECTORS = ('NW', 'NE', 'SW', 'SE')
-COMPONENTS_PER_OWNER = 32
+# Split at the eastern terrace and headland, not through both market axes.
+# Keep facing stalls, dining edges and their stocked rooms in one draw pool.
+SECTOR_CUT = (14400, 14600)
+COMPONENTS_PER_OWNER = 48
 SHELLS = ('ART-022', 'ART-025')
 RECIPES = ('Scenes', 'Stalls')
 LAYERS = ('WharfTimber', 'CanalFlagstone', 'CivicPlinth', 'TeahouseStone', 'TerraceAlley', 'ShrineHeadland')
@@ -98,7 +104,7 @@ def check_outdoor(layout, rows, catalog):
         center = sj.transform_cm((0,-depth-lane/2,0),recipe['workAnchorCm'],yaw)
         require(lane>=200 and not static.blocked(box(center,width,lane,yaw),aisle=True),
                 key+' obstructed published aisle')
-        for item in recipe['items']:
+        for item in recipe['items']+recipe.get('backStock',[]):
             placed = rows[item['id']]
             ids.add(item['id'])
             require(placed['ownerId'] == key and placed['variant'] == item['variant'], key+' misplaced item')
@@ -123,7 +129,8 @@ def check_outdoor(layout, rows, catalog):
             require(all(abs(a-b) <= 2 for a,b in zip(canopy,recipe['resolvedCanopyBoxCm'],strict=True)),
                     key+' detached canopy')
             canopies += 1
-    require((steam,canopies) == (41,102) and len(ids) == sum(len(r['items']) for r in recipes),
+    require((steam,canopies) == (41,102) and len(ids) == sum(
+        len(r['items'])+len(r.get('backStock',())) for r in recipes),
             'Incomplete market recipes')
     print(f'SJ022: {len(recipes)} recipes, {len(ids)} items, {steam} steam sources, {canopies} canopies, '
           f'min lane {min(r["walkLaneClearCm"] for r in recipes)} cm')
@@ -160,7 +167,7 @@ def groups(rows, catalog):
         if item['layer'] in ('Vessel', 'Door') or stock['artId'] in (*SHELLS, 'ART-021'):
             continue
         x, y, _ = item['locationCm']
-        sector = ('N' if y < 0 else 'S') + ('W' if x < 0 else 'E')
+        sector = ('N' if y < SECTOR_CUT[1] else 'S') + ('W' if x < SECTOR_CUT[0] else 'E')
         key = (mesh, item['materialClass'], item['shelteredInterior'], stock['collision'])
         sectors[sector, item['layer']=='Rebate'][key].append(item)
     for (sector, trim), bins in sorted(sectors.items()):
@@ -267,6 +274,17 @@ def garland_ties(layout,rows,catalog,height):
         depth += recipe['walkLaneClearCm']
         center = sj.transform_cm((0,-depth/2,0),recipe['workAnchorCm'],recipe['workYawDeg'])
         space.add(box(center,width+4,depth+4,recipe['workYawDeg']))
+        for item in recipe.get('backStock',()):
+            w,d,_ = catalog[item['variant']]['spanCm']
+            space.add(box(item['locationCm'],w+4,d+4,recipe['workYawDeg']+item['yawDeg']))
+    for row in rows.values():
+        if row['id'].startswith('Bazaar_Shade_'):
+            half = catalog[row['variant']]['spanCm'][1]/2-14
+            for side in (-1,1):
+                foot = sj.transform_cm((0,side*half,0),row['locationCm'],row['yawDeg'])
+                bearing = box(foot,34,34,0)
+                require(not space.blocked(bearing),row['id']+' overlaps an aisle or cart')
+                space.add(bearing)
     anchors = []
     for lot in layout['Lots']:
         if lot['kind']!='Modular':
@@ -383,16 +401,34 @@ def planting(layout, rows, catalog, height, ties):
     paved = paving_mask()
     clearance = distance_transform_edt(~paved)*100
     shore = distance_transform_edt(height>32768)
-    # The three authored curbs have a clear 240 cm opening. Their masonry
-    # and the underlying plaza deliberately reserve them from general scatter.
+    # The curb and planted soil are one assembly, so seat the root at the
+    # actual soil plane, never at the raw landscape under a dressed plaza.
     woody = Exclusions()
-    pits = [r for r in layout['Connectives'] if r['treePitBoundsCm']]
-    for i,pit in enumerate(pits):
-        x,y,_ = pit['centerCm']
-        require(not paved[504+round(y/100),504+round(x/100)],pit['id']+' paved tree bed')
-        key = f'Tree_Deciduous_{1+i%3:02}'
+    pits = [r['id'] for r in layout['Connectives'] if r['treePitBoundsCm']] + ['SouthCanal_Pit']
+    for i,ident in enumerate(pits):
+        pit = rows[ident]
+        x,y,z = pit['locationCm']
+        require(not paved[504+round(y/100),504+round(x/100)],ident+' paved tree bed')
+        key = 'Tree_Deciduous_03' if ident=='SouthCanal_Pit' else f'Tree_Deciduous_{1+i%3:02}'
+        soil = z+catalog[pit['variant']]['spanCm'][2]-13
         woody.add([(x,y)], 280)
-        yield dict(id='Pit_'+pit['id'],family=key,point=[x,y,round(grade(height,x,y)-4,2),pit['yawDeg']])
+        yield dict(id='Pit_'+ident,family=key,point=[x,y,soil-4,pit['yawDeg']])
+    # Root small stands inside the two 4 x 8 m beds and reserve them before
+    # general scatter. Two offset fans leave the round opening unobstructed.
+    for ident,(u,v) in sj.MOON_BEDS.items():
+        require(not paved[504+v:512+v,504+u:508+u].any(),ident+' paved bamboo bed')
+        for i,(dx,dy,yaw) in enumerate(((1,1,38),(2,6,213)),1):
+            x,y = 100*(u+dx),100*(v+dy)
+            woody.add([(x,y)],220)
+            yield dict(id=f'{ident}_Grove{i}',family=f'Bamboo_Grove_{i:02}',
+                       point=[x,y,round(grade(height,x,y)-5,2),yaw])
+    # Shallow aquatic margin on the same bank as the flowering tree. Keep
+    # the central four metres navigable and clear of floating leaves.
+    for i,x in enumerate((-1030,-862,-687,381)):
+        y = 6670+36*(i%2)
+        if grade(height,x,y)<-25 and not paved[504+round(y/100),504+round(x/100)]:
+            yield dict(id=f'SouthLily_{i}',family='Aquatic_WaterLily_01',point=[x,y,2.5,i*77])
+            woody.add([(x,y)],90)
     # D5 screens belong to a walled court or moon gate, not to a random
     # terrace shoulder. Measure the setback from the actual compound wall.
     gardens = Exclusions()
@@ -432,19 +468,17 @@ def planting(layout, rows, catalog, height, ties):
                 y = rng.choice((-6400,7200)) + rng.choice((-1,1))*rng.randint(380,990)
             elif 'Willow' in key or reed:
                 x,y = rng.choice(banks)
-            elif key.startswith(('Tree_Pine','Rock')):
+            elif key.startswith(('Tree_Pine','Tree_Deciduous','Rock')):
                 y = rng.randint(16100,27500)
             elif 'Bamboo' in key:
                 x,y = rng.randint(15100,23400),rng.randint(-26800,14100)
                 if not gardens.occupied(x,y,0):
                     continue
-            elif key.startswith(('Groundcover','Debris','Tree_Deciduous')):
-                # Keep scatter off the cobble/slate district splats as well as
-                # mesh paving: plant only the earthen quay and headland margins.
-                if attempt%2:
-                    x = rng.randint(-18400,-14200)
-                else:
-                    y = rng.randint(15900,27700)
+            elif key.startswith(('Groundcover','Debris')):
+                # The D6 landscape layer is dressed stone. Keep low scatter
+                # at the earthen wharf edge, not in gaps between stone slabs.
+                x = rng.randint(-18400,-11300)
+                y = rng.randint(-27900,14400)
             if not (-25500+radius < x < 23500-radius and abs(y)<28000-radius):
                 continue
             # Include half a diagonal for nearest-texel rounding. Tree crown
@@ -520,6 +554,9 @@ def plan_sites(saved):
         require(sj.read_table(path)==sorted(records,key=lambda r:r['id']),name+' readback mismatch')
     require({r['id'] for r in sj.read_table(folder/'Instances.json')}==rows.keys(), 'Incomplete ID map')
     signature = plan_signature(folder,layout,rows,catalog)
+    grades = framing.route_grades(layout,lambda x,y: grade(height,x,y))
+    handoff = dict(schemaVersion=1,signature=digest(signature),grades=grades)
+    (folder/'HandoffGrades.json').write_text(json.dumps(handoff,sort_keys=True),encoding='ascii')
     marker.write_text(json.dumps(signature,sort_keys=True),encoding='utf8')
     print(f'SJ022: {len(rows)} placements, {len(catalog)} designs, {len(sites)} plants/rocks, '
           f'{len(layout["Cover"])} covers, {len(layout["Doors"])} doors, {len(layout["Berths"])} berths')
@@ -667,7 +704,7 @@ def check_landscape(snapshot):
 def landscape(world, meshes, rows):
     masks = {k:str(TERRAIN/f'T_Shuangjin_Mask_{k}.png') for k in LAYERS}
     land = ue.MurimLandscapeImportLibrary.import_shuangjin_landscape(
-        world, str(TERRAIN/HEIGHT), masks, '/Game/Core/M_MurimShuangjinLandscape', 'MurimTerrain')
+        world, str(TERRAIN/HEIGHT), masks, batch.MASTER_ROOT+'M_MurimShuangjinLandscape', 'MurimTerrain')
     require(land, 'ImportShuangjinLandscape failed')
     rvts = [load('/Game/Core/RVT_Shuangjin_'+key) for key in ('Surface','Height')]
     props(land, runtime_virtual_textures=rvts)
@@ -684,7 +721,7 @@ def landscape(world, meshes, rows):
         mi = water.get_material(0)
         bounds = ue.MaterialEditingLibrary.get_material_instance_vector_parameter_value(mi,'FlowMapBoundsMinMax')
         require((bounds.r,bounds.g,bounds.b,bounds.a)==(-50400,-50400,50400,50400),key+' flow bounds')
-        props(water,reverse_culling=True,cast_shadow=False,component_tags=['StaticMeshComponent'])
+        props(water,reverse_culling=False,cast_shadow=False,component_tags=['StaticMeshComponent'])
         water.get_owner().tags = [key]
     for stem,pos in [('SM_YunchuanDeltaHorizon',(0,0,0)),('SM_LanternWard_Skyline',(-120000,0,0))]:
         comp = place(meshes[stem],stem,pos,solid=False)
@@ -723,7 +760,8 @@ def cell_components(world,rows,catalog):
         while size<len(labels):
             batch_component(template,labels[size])
             size += 1
-        origin = ue.Vector(-12750 if sector[1]=='W' else 11750,-14000 if sector[0]=='N' else 14000,0)
+        origin = ue.Vector((SECTOR_CUT[0]+(-25500 if sector[1]=='W' else 23500))/2,
+                           (SECTOR_CUT[1]+(-28000 if sector[0]=='N' else 28000))/2,0)
         actor = editor.duplicate_actor(template,world,origin)
         require(actor and not actor.get_editor_property('is_spatially_loaded'),owner+' not resident')
         actor.set_actor_label(owner)
@@ -772,8 +810,15 @@ def dress(rows,catalog,meshes,components):
         stock = catalog[name]
         if stock['counted']:
             detail = stock['artId']=='ART-030'
+            small = max(stock['spanCm'])<105
             if detail or stock['category'] in ('InteriorLamp','HearthEmbers') or (dry and max(stock['spanCm'])<140):
                 comp.set_cast_shadow(False)
+            if detail or small:
+                # Small wares retain near-field lighting, contact and normal
+                # detail, but need no independent distance-field GI primitive.
+                props(comp,affect_distance_field_lighting=False,affect_dynamic_indirect_lighting=False)
+            if stock['fabric']:
+                props(comp,world_position_offset_disable_distance=4500)
         comp.set_cull_distances(*cull_range(stock))
         cpd(comp,dry,owner+label)
         comp.set_num_custom_data_floats(3)
@@ -1072,17 +1117,36 @@ def local_batches(layout, rows, catalog):
             dust[d].setdefault(row['spaceId'],row)
         if stock['category']=='Kit' and 'W01' in tags:
             fronts[d].append(row)
+        if row['id'].endswith('_Kettle') and row['shelteredInterior'] and d in (2,4):
+            if row['ownerId'] in ('BLD_D2_014','BLD_D2_035','BLD_D2_065') or d==4 and -4400<y<2000:
+                batches[d,'Cooking'].append(((x,y,top+43),(16,16,48)))
+        if stock['category']=='MarketArcade':
+            # On the canal side the fascia is local +Y. Follow both rake
+            # and yaw, falling just outside the timber boards, not through
+            # the covered walk. More than one outlet across the 8A canopy.
+            offsets = (-306,-153,0,153,306) if row['variant'].endswith('_04') else (0,)
+            for u in offsets:
+                edge = sj.transform_cm((u,258,0),row['locationCm'],row['yawDeg'])
+                batches[d,'Drip'].append(((edge[0],edge[1],z+215),(70,13,208)))
+                batches[d,'Splash'].append(((edge[0],edge[1],z+6),(66,14,14)))
     for d in range(1,7):
         for row in spread(dust[d].values(),6):
             x,y,z = row['locationCm']
             batches[d,'Dust'].append(((x,y,z+130),(60,60,65)))
-        for i,row in enumerate(spread(fronts[d],14)):
+        # Include a working threshold and the open tea bay in the same
+        # distributed pass. Other sites remain farthest-point selected.
+        priority = {'BLD_D1_005','BLD_D2_065'}
+        for i,row in enumerate(spread(sorted(fronts[d],key=lambda r:r['id'] not in priority),14)):
             stock = catalog[row['variant']]
             floor_count = sum(s.startswith('Floor_') for s in stock['sockets'])
             lip = 358 if int(row['variant'][-2:])>=8 else 360*floor_count+28
             front = stock['sockets']['Door_01'][1]-51
             x,y,z = sj.transform_cm((0,front,0),row['locationCm'],row['yawDeg'])
-            batches[d,'Drip'].append(((x,y,z+lip/2),(34,34,lip/2)))
+            axis = math.radians(row['yawDeg'])
+            # Match transform_cm precision across glibc and the editor's CRT.
+            # A one-ulp cosine difference otherwise invalidates the plan hash.
+            extent = (round(16+82*abs(math.cos(axis)),6),round(16+82*abs(math.sin(axis)),6),lip/2)
+            batches[d,'Drip'].append(((x,y,z+lip/2),extent))
             batches[d,'Splash'].append(((x,y,z+12),(66,58,18)))
             if i%2==0:
                 corner = sj.transform_cm((stock['boundsCm'][3]-76,front,40),row['locationCm'],row['yawDeg'])
@@ -1157,7 +1221,9 @@ def light_plan(layout,rows,catalog):
         if stock['category']=='SignalBeacon':
             tower = row['ownerId']=='LM_HarborShrine'
             x,y,z = row['locationCm']
-            pos = (x,y,z+stock['spanCm'][2]*.55)
+            # Ignite at the coal bed, below the bronze bail. A particle
+            # starts at mid-bowl rather than hovering above the upper rim.
+            pos = (x,y,z+stock['spanCm'][2]*.32+16)
             pools['Fire_'+row['id']] = dict(pos=pos,power=3800 if tower else 1650,
                                            radius=950 if tower else 560,shadow=tower)
     for room in layout['Spaces']:
@@ -1169,9 +1235,11 @@ def light_plan(layout,rows,catalog):
         center = sj.transform_cm(((a+x)/2,(b+y)/2,(c+z)/2),lot['centerCm'],lot['yawDeg'])
         radius = min(x-a,y-b,z-c)/2-4
         if lot['kind']=='Landmark':
-            pools['Room_'+room['id']] = dict(pos=center,power=1240,radius=radius,room=True)
+            pools['Room_'+room['id']] = dict(pos=center,power=1380,radius=max(210,radius),room=True)
         else:
-            shops[d].append(dict(id=room['id'],locationCm=center,radius=radius))
+            counter = rows[room['id']+'_Counter']['locationCm']
+            serving = sj.transform_cm((0,0,202),counter,0)
+            shops[d].append(dict(id=room['id'],locationCm=serving,radius=max(292,radius)))
     for d,(lanterns,garlands,rooms) in enumerate(LIGHT_SCHEDULE,1):
         hub = next(r['centerCm'] for r in layout['Links'] if r['kind']=='hub' and r['ownerId']==f'D{d}')
         for family,count in (('StreetLantern',lanterns),('LanternGarland',garlands)):
@@ -1181,10 +1249,11 @@ def light_plan(layout,rows,catalog):
                 x,y,z = row['locationCm']
                 garland = family=='LanternGarland'
                 height = catalog[row['variant']]['spanCm'][2]
-                power = (1750 if garland else 1380)*(1.35 if d==4 else 1.)
+                power = (1100 if garland else 880)*(1.35 if d==4 else 1.)
                 pools['Entry_'+row['id']] = dict(pos=(x,y,z-height*(.84 if garland else .62)),
                                                 power=power,radius=695 if garland else 510,shadow=i<2)
-        candidates = sorted(shops[d],key=lambda r:math.dist(hub,r['locationCm']))
+        candidates = sorted(shops[d],key=lambda r:(not r['id'].startswith(('BLD_D2_035_', 'BLD_D4_014_')),
+                                                   math.dist(hub,r['locationCm'])))
         selected = spread(candidates,max(rooms,4))
         for i,shop in enumerate(selected):
             params = dict(pos=shop['locationCm'],radius=shop['radius'],room=True)
@@ -1270,7 +1339,12 @@ def assemble():
     # occlusion layer. City mesh pools are much smaller and span whole blocks.
     # Set editor-only tree construction inputs before adding any instances;
     # the cluster tree and occlusion layer are serialized with each HISM.
-    for command in ('foliage.MinInstancesPerOcclusionQuery 2','foliage.MinOcclusionQueriesPerComponent 2'):
+    # A leaf containing cups from opposite ends of a district survives the
+    # 38 m distance test almost everywhere. Split down to individual stock
+    # while retaining one draw pool per mesh/sector. This is an editor-only
+    # cluster build input, not a global reduction of runtime view distance.
+    for command in ('foliage.MinInstancesPerOcclusionQuery 2','foliage.MinOcclusionQueriesPerComponent 2',
+                    'foliage.MinVertsToSplitNode 1'):
         ue.SystemLibrary.execute_console_command(world,command)
     components = cell_components(world,rows,catalog)
     landscape(world,meshes,rows)
@@ -1538,7 +1612,8 @@ def fit_garlands(snapshot,lock):
                 'Band':'Waterfront/MI_SJ_CoastalBank_WharfTimberWrap_Exposed',
                 'Stone':'Architecture/MI_SJ_Architecture_StoneWrap'}
     grouped = defaultdict(list)
-    for sector,kind,a,b,radius in rig_members(sj.read_table(ROOT/'Saved/SJ022/Ties.json')):
+    ties = sj.read_table(ROOT/'Saved/SJ022/Ties.json')
+    for sector,kind,a,b,radius in rig_members(ties):
         grouped[sector,kind].append((ue.Vector(*a),ue.Vector(*b),radius))
     existing = {str(a.tags[1]):a for a in snapshot if 'SJStays' in a.tags}
     build = lock and not existing
@@ -1571,7 +1646,7 @@ def fit_garlands(snapshot,lock):
                 for z,point in ((-50,a),(50,b)):
                     require((xf.transform_location(ue.Vector(0,0,z))-point).length()<.1,'Detached garland stay')
     require(not existing and not grouped,'Stale or missing garland fittings')
-    ue.log('[SJ10] Both ends of 135 garlands fitted; curb posts clear of stall lanes')
+    ue.log(f'[SJ10] Both ends of {len(ties)//2} garlands fitted; curb posts clear of stall lanes')
 
 
 def fitted_returns(snapshot,catalog,lock):
@@ -1677,7 +1752,7 @@ def verify_saved(lock=False):
         check_transform(actor.get_actor_transform(),rows[key])
         comp = actor.static_mesh_component
         require(comp.get_editor_property('static_mesh').get_name()==rows[key]['variant']
-                and comp.get_editor_property('reverse_culling') and not comp.get_editor_property('cast_shadow'),key)
+                and not comp.get_editor_property('reverse_culling') and not comp.get_editor_property('cast_shadow'),key)
     verify_lighting(snapshot,layout,rows,catalog)
     volume, = [a for a in snapshot if isinstance(a,ue.PCGVolume)]
     # Compare directly, not via unstable .05 rounding ties.
@@ -1710,16 +1785,7 @@ def verify_saved(lock=False):
 
 # Eye and aim in world cm. These are editor inspection lenses, not PT camera
 # overrides. ARCH-011 calibrates the packaged cameras against the locked map.
-BOARDS = {
-    '1B': ('020-B','Day',(7920,-6010,860),(9300,-7080,1260)),
-    '2A': ('021-A','Day',(-16550,-2350,366),(-16880,-1140,343)),
-    '3A': ('033-A','Day',(18110,-17290,1850),(18665,-17434,1820)),
-    '4B': ('027-B','Day',(-4930,160,450),(-4280,65,394)),
-    '5B': ('024-B','Day',(-5776,4125,414),(-6026,3757,390)),
-    '6A': ('025-A','Day',(-4630,25500,2780),(-5380,22550,3590)),
-    '7A': ('008-A','Night',(7880,-470,900),(7660,-1930,910)),
-    '8A': ('009-A','Rain',(1100,8030,549),(-140,7920,420)),
-}
+BOARDS = framing.BOARDS
 
 
 def views(phase):
@@ -1818,8 +1884,9 @@ def preview_frames(out, survey=None):
             light_component.set_visibility(bool(night))
         season = int(rain+2*night+3*snow)
         tint = ((1.12,1.18,.68,1.),(.84,1.02,.72,1.),(1.3,.64,.24,1.),(.78,.76,.66,1.))[season]
-        wet = max(rain,.82*night)
-        graph._set_mpc_state(world,mpc,dict(TimeOfDay01=(23 if night else 11)/24,WindTime=2.,WindStrength=.85,
+        wet = rain  # 7A is a clear night; only the pavement finish supplies dew.
+        hour = 23 if night else 12 if rain else 11
+        graph._set_mpc_state(world,mpc,dict(TimeOfDay01=hour/24,WindTime=2.,WindStrength=.85,
                              SeasonIndex=season,DeciduousBareness=snow,WarmFloraActivity=1.-snow,
                              RainIntensity=rain,Wetness=wet,PuddleFill=wet,SnowIntensity=snow,
                              SnowCover=snow,FrostLevel=snow,SpringBlossomWeight=float(season==0)),
@@ -1836,14 +1903,17 @@ def preview_frames(out, survey=None):
         # Editor worlds have no gameplay subsystem to activate the placed fires.
         if night:
             for comp in flames:
+                comp.set_force_solo(True)
                 comp.set_variable_float('User.UrbanLightWeight',night)
                 comp.set_variable_float('User.SpawnRateScale',1.)
                 comp.set_variable_float('User.SimulationSpeed',1.)
-                comp.activate(True)
+                comp.set_variable_vec3('User.WindVector',ue.Vector(.78,.18,0.))
         sky.recapture_sky()
         for _ in range(45):
             yield
-        for comp in local:
+        # GPU fire needs the same warm-up as the local weather emitters in
+        # a non-ticking editor world. Never persist preview simulation state.
+        for comp in local + (flames if night else []):
             if comp.is_visible():
                 comp.activate(True)
                 comp.advance_simulation(90,1./30.)
@@ -1938,6 +2008,10 @@ if __name__=='__main__':
         commands[sys.argv[1]](saved)
     elif '-SJLock' in ue.SystemLibrary.get_command_line():
         verify_saved(lock=True)
+    elif '-SJHandoff' in ue.SystemLibrary.get_command_line():
+        signature = verify_saved()
+        world = ue.get_editor_subsystem(ue.UnrealEditorSubsystem).get_editor_world()
+        framing.export(world,sj.load_layout(),signature,ROOT/'Saved')
     elif '-SJSurvey' in ue.SystemLibrary.get_command_line():
         # Optional scouting pass: a bounded list of [phase,eye,aim] records.
         # Only diagnostic filenames are generated. Never overwrite the checkpoint.
