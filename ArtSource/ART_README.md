@@ -42,6 +42,12 @@ Paths below are relative to `ArtSource/Concepts_2D/Shuangjin/`, with `_{D,H}.png
 
 The `ART-032` arrangements in `tools/dcc/build_shuangjin_scenes.py` reuse project `ART-027` carts, counters, chests, hampers and wares with `ART-030` meal and ceramic details. `tools/ue_import/import_shuangjin_assets.py` seats the paired shades on the bazaar stones. Both spans sample the existing `T_Arch_TimberWeathered` and the plain work-flax half of `T_SJ_BazaarCloth` (`LD2`). The reference for the layout and light was the owner's 4B selection under `DEC-125`. All reference pixels remain separate from the game assets. The pass introduced no bitmap sources or third-party content.
 
+### Twin-Ford Wharves, tea inspection arcade · 2026-12-16
+
+**Project Original · Codex environment art pass · commercial use and repository redistribution with The Winds of Murim** (`ART-RULE-003`). Headless Blender 5.2.5 LTS rebuilt the registered `ART-033` arcade from project geometry. Run `tools/dcc/build_shuangjin_connectives.py` with `--only SM_Conn_MarketArcade_01` after regenerating the catalog with `tools/dcc/shuangjin_common.py --catalog`. The builder beds six stone shoes on the D1 quay, turns timber columns and models jointed knees, lattice transoms, reed blinds, a shop marker, coiled hemp, a receiving rack and a two-height packing counter. The rolled hems, work cloth and loose end of cord are modeled in place. The original tiled roof, pivot and sockets remain. The centimetre export `Staging/Meshes/Shuangjin/Connectives/SM_Conn_MarketArcade_01.fbx` has 33 UBX boxes.
+
+`Plan.wharf_goods` in `tools/ue_import/import_shuangjin_assets.py` places existing `ART-027` trade stock and `ART-030` personal details at `CONN_D1_019` and the `ART-032` inbound tea check `SCN_D1_01`. The plan seats the inspection row on the finished stone course. The existing `T_SJ_Trade` and `T_Props_StreetDressing` atlases supply cane, timber, fittings, bindings, linen and the bordered tea motif. The first four slots still use `T_SJ_ConnectiveStone`, `T_SJ_WeatheredPlaster`, `T_Arch_RoofClayTile` and `T_Arch_TimberWeathered`. The local composition follows the freight edge in 2A and the sightlines in 4B and 5B under `DEC-125`. No reference pixels, third-party material or new bitmap sources were used in the game assets.
+
 ## Shuangjin Proper — `v0.2.1`
 
 ### SJ021 procedural sources and catalog

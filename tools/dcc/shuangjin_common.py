@@ -462,6 +462,9 @@ def _connectives(layout):
             span = (235+i*15,lane+420,740+35*i)
         elif category == 'MarketArcade':
             span = (840,520,490+i*7)
+            if i==1:
+                # Rigid reed screens, copper fittings and fibre lashings.
+                slots += ' TradeClamp StreetDressingClamp'
         elif category == 'OverheadSpan':
             span = (180+35*(i%5),lane+160,clear+96+5*i)
             slots = 'TimberWrap BazaarClothClamp'

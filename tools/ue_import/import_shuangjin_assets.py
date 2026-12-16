@@ -359,6 +359,40 @@ class Plan:
                     light['sourceId'] = light['id']
         self.outdoor('Scenes', 130)
         self.outdoor('Stalls', 204)
+        self.wharf_goods()
+
+    def wharf_goods(self):
+        """Receive the tea under the D1 arcade and carry one order to inspection."""
+        arcade = self.rows['CONN_D1_019']
+        checked = self.rows['SCN_D1_01_Item_5']
+        if (arcade['variant'] != 'SM_Conn_MarketArcade_01' or
+                checked['variant'] != 'SM_Trade_Freight_02'):
+            raise ValueError('Twin-Ford tea bays need their original supports')
+
+        def place(name, variant, xyz, turn=0, support=arcade):
+            layer = 'Incidental' if variant.startswith('Trace_') else 'Functional'
+            return self.add(1, 'WharfTea_'+name, support['ownerId'], 'SM_'+variant,
+                            support['locationCm'], support['yawDeg'], xyz, turn,
+                            support['id'], layer, connectors=support['connectorIds'])
+
+        # Local centimetres on the chest rest, wrapping mat, desk and shelf
+        # in build_shuangjin_connectives.quay_tables and packing_apron.
+        place('Chest', 'Trade_Freight_09', (-243,-183,58))
+        place('Wrapped', 'Trade_Goods_13', (-136,-158,93.45), -4)
+        place('Cord', 'Trace_Personal_07', (-125,-202,93.45))
+        place('Slip', 'Trace_Document_03', (-74,-158,93), 9)
+        place('Sample', 'Trade_Goods_05', (-83,-204,93), -5)
+        place('Cup', 'Trace_Ceramic_01', (-50,-193,93), -7)
+        place('Linen', 'Trace_Textile_05', (-98,-182,37), 4)
+
+        # Use each crate's own top socket and bearing for the upper load.
+        place('Hamper', 'Trade_Freight_19', (72,181,36), -2)
+        place('Parcels', 'Trade_Freight_04', (175,179,36))
+        crate = place('Crate', 'Trade_Freight_02', (272,178,36), 90)
+        top = self.catalog[crate['variant']]['sockets']['Top']
+        place('Cover', 'Trace_Textile_22', top, -4, crate)
+        # Keep the checked tray on the exposed side of the shelter cut.
+        place('Checked', 'Trade_Goods_14', (top[0]-5,top[1]-6,top[2]), -2, checked)
 
     def outdoor(self, family, expected):
         scenes = sj.read_table(STAGE / f'Scenes/{family}.json')
@@ -375,8 +409,18 @@ class Plan:
                          scene['workYawDeg'],local_yaw=item['yawDeg'],support=item['supportId'],
                          layer=item['layer'],connectors=(anchor,scene['linkId']))
             for item in scene['items']:
+                offset = item['offsetCm']
+                if key == 'SCN_D1_01':
+                    # Seat the whole stack on the finished 192 cm course.
+                    # Keep offsets relative to the published scene seed.
+                    x,y,z = offset
+                    if item['id'] == 'SCN_D1_01_Item_5':
+                        # Bring the end crate flush with the ledger desk,
+                        # leaving the full aisle and its 5 cm margin.
+                        y -= 20
+                    offset = (x,y,z+192-scene['workAnchorCm'][2])
                 placed = self.add(scene['district'], item['id'], key, item['variant'], scene['centerCm'],
-                                  scene['yawDeg'], item['offsetCm'], item['yawDeg'], item['supportId'],
+                                  scene['yawDeg'], offset, item['yawDeg'], item['supportId'],
                                   item['layer'], connectors=(anchor, scene['linkId']))
                 if scene.get('steamSource') and item['layer']=='Primary':
                     placed['steamSourceCm'] = scene['steamSourceCm']

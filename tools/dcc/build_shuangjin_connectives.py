@@ -233,6 +233,331 @@ def courtyard(m):
     m.inside = ((-87,d+114,175),(10,0,232))
 
 
+# Twin-Ford, CONN_D1_019. The quay turns past this roof. Leave the flags
+# continuous through the middle and put the raised work on opposite edges.
+CANE = cell('TradeClamp', 2, 2)
+OAK = cell('TradeClamp', 0, 3)
+HAWSER = cell('StreetDressingClamp', 2, 2)
+FERRULE = cell('StreetDressingClamp', 2, 3)
+STRAP = cell('StreetDressingClamp', 3, 3)
+
+
+def quay_rail(m, center, size, bevel=.65):
+    """Turn the timber grain along the member's long axis."""
+    start = len(m.uvs)
+    m.box(WOOD, center, size, bevel)
+    if size[0] > max(size[1:]):
+        m.uvs[start:] = [(-v,u) for u,v in m.uvs[start:]]
+
+
+def wharf_column(m,x,y,head):
+    # The bed keys into the three courses at +3.0, +3.78 and +4.56 cm.
+    m.box(PLAIN,(x,y,6),(52,52,12),1.5,solid=True)
+    m.box(BED,(x,y,14),(47,47,6),1.1)
+    m.box(SCROLL,(x,y,24),(40,40,15),1.8)
+    m.box(PLAIN,(x,y,34),(44,44,7),1.2)
+    m.block((x,y,24.75),(44,44,25.5))
+    m.tube(WOOD,[(x,y,z) for z in (37,43,56,head-24,head)],
+           [17,17,14,12.5,14],20)
+    m.block((x,y,(head+37)/2),(29,29,head-37))
+    for z,r in ((41,17.4),(53,15.2)):
+        m.tube(STRAP,[(x,y,z-1.6),(x,y,z+1.6)],r,20)
+    # Two curved ears carry the longitudinal beam. Keep them in the
+    # post planes so the whole centre aisle has the published clearance.
+    for hand in SIDES:
+        if x*hand>0:
+            continue
+        ribs = []
+        for t in series(0,1,8):
+            z = head-69+56*t
+            cheek = section(x+hand*(10+69*t),y,12,z-10-24*(1-t)**3,z+3)
+            ribs.append(cheek if hand>0 else cheek[::-1])
+        m.loft(ribs,WOOD)
+        m.tube(FERRULE,[(x+hand*66,y+v,head-28) for v in (-7,7)],2,10)
+
+
+def quay_tables(m):
+    # Receiving skids on the water side. The short bearers run across
+    # the deck so a wet load sits clear of the paving.
+    for x in (52,159,286):
+        m.box(PLAIN,(x,180,8),(24,94,16),1.5)
+        m.box(WOOD,(x,180,23),(18,96,14),1)
+    for i in range(5):
+        quay_rail(m,(169,140+20*i,33),(278,19.6,6))
+    m.block((169,180,18),(278,100,36))
+
+    # The road side has a lowered chest rest beside the wrapping desk.
+    # The two work heights and lower shelf are used by Plan.wharf_goods.
+    for x in (-292,-194,-153,-47):
+        m.box(PLAIN,(x,-180,9),(22,94,18),1.6)
+        top = 52 if x < -170 else 87
+        for y in (-213,-147):
+            m.box(WOOD,(x,y,(18+top)/2),(12,12,top-18),1)
+            m.box(STRAP,(x,y,22),(13,13,4),.48)
+        m.box(WOOD,(x,-180,top-4),(12,78,8),.8)
+    for x,w,z in ((-243,130,58),(-101,150,93)):
+        for j in range(4):
+            quay_rail(m,(x,-216+24*j,z-3),(w,23.9,6))
+        for y in (-214,-146):
+            quay_rail(m,(x,y,z-11),(w-15,7,10))
+        m.block((x,-180,z/2),(w,94,z))
+    quay_rail(m,(-100,-180,34),(99,75,6))
+    quay_rail(m,(-100,-180,59),(99,74,4))
+    for j in range(3):
+        x = -131+j*31
+        m.box(OAK,(x,-180,69),(30,74,16),.8)
+        for y in (-217,-143):
+            m.tube(FERRULE,[(x,y+t,69) for t in (-2.5,2.5)],2.3,10)
+    for x in (-243,-100):
+        for y in (-229,-131):
+            for side in SIDES:
+                if (x,y,side)==(-100,-229,-1):
+                    continue  # The apron covers this flush fastening.
+                m.tube(FERRULE,[(x+side*48,y+t,55 if x==-243 else 90)
+                                for t in (-1.5,1.5)],1.4,10)
+
+
+def quay_panel(m,material,grid):
+    """Join the two faces along the perimeter. Keep the weave continuous."""
+    front,back,uv = [],[],{}
+    for row in grid:
+        a = m.points(p for p,_,_ in row)
+        b = m.points(q for _,q,_ in row)
+        for u,v,(_,_,st) in zip(a,b,row):
+            uv[u] = uv[v] = st
+        front.append(a)
+        back.append(b)
+    for surface in (front,back):
+        for a,b in zip(surface,surface[1:]):
+            for j in range(len(a)-1):
+                ids = [a[j],a[j+1],b[j+1],b[j]]
+                if surface is back:
+                    ids.reverse()
+                m.face(ids,material,[uv[k] for k in ids])
+
+    def border(rows):
+        return (rows[0]+[r[-1] for r in rows[1:]]+rows[-1][-2::-1]
+                +[r[0] for r in rows[-2::-1]])
+
+    a,b = border(front),border(back)
+    for j in range(len(a)-1):
+        m.face([a[j+1],a[j],b[j],b[j+1]],material)
+
+
+def quay_blind(m,x,side,drop):
+    """Four woven reed mats, stitched across the roller at the seams."""
+    y = side*187
+    quay_rail(m,(x,y,346),(316,15,15),1)
+    for hand in SIDES:
+        u = x+hand*123
+        m.box(WOOD,(u,y,324),(8,9,45),.6)
+        m.beam(WOOD,(u,y,343),(u,side*237,drop),6)
+        m.beam(WOOD,(u,y,307),(u,side*227,drop+11),5)
+        for v,z in ((187,308),(235,drop+3)):
+            m.tube(FERRULE,[(u-5,side*v,z),(u+5,side*v,z)],2.1,8)
+
+    def edge(t):
+        return side*(194+43*t+3*math.sin(math.pi*t)),341-(341-drop)*t
+
+    # The stitch lines cover the panel edges. Use a shallow ridge at each
+    # course of reeds and run the UVs all the way from header to hem.
+    for k in range(4):
+        grid = []
+        for j,t in enumerate(series(0,1,32)):
+            v,z = edge(t)
+            row = []
+            for i in (0,1):
+                u = x+side*((k+i)*70-140)
+                face = (u,v+side*(1.1+.55*(j%2)),z)
+                back = (u,v-side*1.4,z)
+                row.append((face,back,(.516+.218*i,.489-.228*t)))
+            grid.append(row)
+        quay_panel(m,CANE,grid)
+    m.tube(WOOD,[(x+hand*149,side*237,drop) for hand in SIDES],10,20)
+    for hand in SIDES:
+        m.tube(FERRULE,[(x+hand*t,side*237,drop) for t in (140,143,146)],(11,11,10),18)
+    for j in range(14):
+        t = j*math.tau/14
+        v,z = side*(237+9.9*math.cos(t)),drop+9.9*math.sin(t)
+        m.tube(OAK,[(x+offset,v,z) for offset in (-140,-70,0,70,140)],2.2,7)
+    for u in (x-136,x-70,x,x+70,x+136):
+        m.tube(HAWSER,[(u,v+side*2.1,z) for v,z in map(edge,series(0,1,10))],.82,6)
+        for off in (-1.3,1.3):
+            turns = [(u+off,237*side+12*math.cos(t),drop+12*math.sin(t))
+                     for t in series(0,math.tau,18)[:-1]]
+            rope_turn(m,turns,(1,0,0),1.25,6)
+    m.block((x,side*218,(drop+338)/2),(286,62,338-drop+20))
+
+
+def tea_tablet(m):
+    """A rigid shop marker, pinned to the inner face of the blind rail."""
+    x,y,z = -61,-174,205
+    m.box(WOOD,(x,y,z),(57,6,105),1,solid=True)
+    for hand in SIDES:
+        # The existing indigo tea pictogram has its own fine border.
+        pts = m.points((x+a*hand*24,y-hand*3.1,z+b*48)
+                       for a,b in ((-1,-1),(1,-1),(1,1),(-1,1)))
+        m.face(pts,'StreetDressingClamp',[(.006,.529),(.244,.529),(.244,.993),(.006,.993)])
+        m.box(OAK,(x+hand*25.8,y,z),(3.5,8,104),.55)
+        quay_rail(m,(x,y,z+hand*49.6),(61,9,4),.6)
+        u = x+hand*18
+        m.box(WOOD,(u,y,298),(4,4,90),.4)
+        m.box(WOOD,(u,-181,343),(6,18,8),.65)
+        for v in (257,339):
+            m.tube(FERRULE,[(u,y+d,v) for d in (-5,5)],1.75,9)
+        m.box(STRAP,(u,y,261),(5,5,7),.3)
+
+
+def rope_turn(m,path,axis,radius,sides=8):
+    """Closed hemp turn with continuous grain along the lay and no end caps."""
+    from mathutils import Vector
+    points = list(map(Vector,path))
+    rings = []
+    for i,p in enumerate(points):
+        t = (points[(i+1)%len(points)]-points[i-1]).normalized()
+        v = t.cross(Vector(axis)).normalized()
+        u = v.cross(t)
+        rings.append(m.points(p+radius*(u*math.cos(a)+v*math.sin(a))
+                              for a in series(0,math.tau,sides)[:-1]))
+    start = .519
+    for i,b in enumerate(rings):
+        a = rings[i-1]
+        length = .0036*(points[i]-points[i-1]).length
+        if start+length>.733:
+            start = .519
+        for j in range(sides):
+            k = (j+1)%sides
+            v = .435-.0036*radius*math.tau*j/sides
+            w = v-.0036*radius*math.tau/sides
+            m.face([a[j],a[k],b[k],b[j]],HAWSER,
+                   [(start,v),(start,w),(start+length,w),(start+length,v)])
+        start += length
+
+
+def wharf_line(m,x,side,z,loops):
+    """Hemp stowed on a headed cleat. Bind one side of the hank."""
+    y = 187*side
+    m.tube(WOOD,[(x,y+side*v,z) for v in (11,18,22,22+5*loops,25+5*loops)],
+           (5,5,3.8,3.8,6),12)
+    m.tube(FERRULE,[(x,y+side*v,z) for v in (22+5*loops,25+5*loops)],6.2,12)
+    for j in range(loops):
+        path = [(x+(18+.4*j-3*math.cos(a))*math.sin(a),
+                 y+side*(20+4.5*j+.7*math.sin(a)),
+                 z+5.95-(37+j*1.4)*(1-math.cos(a)))
+                for a in series(0,math.tau,40)[:-1]]
+        rope_turn(m,path,(0,1,0),2.25)
+    for k in range(4):
+        v = 20.7+2.25*(loops-1)
+        length = 2.25*(loops-1)
+        path = [(x+18.5+3.2*math.cos(a),y+side*(v+end+3.2*math.sin(a)),
+                 z-29-1.9*k)
+                for start,end in ((0,length),(math.pi,-length))
+                for a in series(start,start+math.pi,10)]
+        rope_turn(m,path,(0,0,1),.94,6)
+
+
+def skid_rail(m):
+    """Keep the load off the passage. Fold the rain cover over the back rail."""
+    for x in (109,304):
+        m.box(WOOD,(x,130,72),(6,8,88),.8)
+        m.box(STRAP,(x,130,41),(7,9,5),.5)
+        m.tube(FERRULE,[(x,y,113) for y in (125,135)],1.4,10)
+    quay_rail(m,(206,130,113),(210,6,6),.95)
+    m.block((206,130,76),(210,8,80))
+    for x in (118,295):
+        for dx in (-1.7,0,1.7):
+            turns = [(x+dx,130+4.2*math.sin(a),113+4.2*math.cos(a))
+                     for a in series(0,math.tau,16)[:-1]]
+            rope_turn(m,turns,(1,0,0),.86,6)
+
+    # The short side clears the crate. The loose side gathers towards
+    # the end of the skid and exposes the boarded stack from the water.
+    cloth = cell('TradeClamp',3,3)
+    grid = []
+    path = [(134,104,math.pi),(133.55,113,math.pi)]
+    for center,start in ((132,math.pi),(128,math.pi/2)):
+        for angle in series(start,start-math.pi/2,4):
+            path.append((center-1.55*math.cos(angle),115+1.55*math.sin(angle),angle))
+    path.extend((126.45-t*2.8,115-50*t,0) for t in series(0,1,14)[1:])
+    length = 0
+    for i,(y,z,angle) in enumerate(path):
+        if i:
+            length += math.dist(path[i-1][:2],(y,z))
+        t = max(0,(113-z)/48) if y<130 else 0
+        row = []
+        for s in series(0,1,28):
+            u = 285-63*s+t*3.6*math.sin(4*s+1)
+            v = y-t*(2.2*math.sin(17*s)+1.25*math.sin(32*s))
+            h = z+t*(9*s+2.1*math.sin(8*s)+.95*math.sin(19*s))
+            back = (u,v+.55*math.cos(angle),h-.55*math.sin(angle))
+            row.append(((u,v,h),back,(.972-.196*s,.238-.00285*length)))
+        grid.append(row)
+    quay_panel(m,cloth,grid)
+    m.tube(cloth,[p for p,_,_ in grid[-1]],.82,8)
+
+
+def packing_apron(m):
+    """Fold the linen over the eased desk lip. Keep the parcel bed level."""
+    linen = ('StreetDressingClamp',(.267,.034,.482,.46))
+    path = [(-138,93.45,0),(-186,93.45,0)]
+    for angle in series(0,math.pi/2,5):
+        path.append((-227.4-1.05*math.sin(angle),92.4+1.05*math.cos(angle),angle))
+    path.extend((y,z,math.pi/2) for y,z in
+                ((-228.7,89),(-229.3,86),(-230,80),(-231.5,72),(-233,65),(-233.4,58)))
+    grid = []
+    length = 0
+    for i,(y,z,angle) in enumerate(path):
+        if i:
+            length += math.dist(path[i-1][:2],(y,z))
+        t = max(0,(86-z)/28)
+        row = []
+        for a in series(0,1,24):
+            u = -104-59*a+t*1.4*math.sin(a*7)
+            v = y+t*(math.sin(a*23)+.7*math.sin(a*15))
+            h = z+t*(math.sin(a*17)+a*2)
+            back = (u,v+.45*math.sin(angle),h-.45*math.cos(angle))
+            row.append(((u,v,h),back,(.475-.20*a,.966-.00335*length)))
+        grid.append(row)
+    quay_panel(m,linen,grid)
+    m.tube(linen,[p for p,_,_ in grid[-1]],.66,8)
+    # The loose end meets the wound core of Trace_Personal_07.
+    m.tube(HAWSER,[(-130.50,-202,98.15),(-132,-202,98.15),(-134,-201,96.6),
+                   (-137,-197,94.25),(-142,-191,93.9),(-146,-188,93.9),
+                   (-146,-184,93.9),(-142,-182,93.9),(-135,-183,93.9),
+                   (-131,-180,93.9),(-132,-175,93.9),(-136,-173,93.9)],.45,8)
+
+
+def wharf_bays(m):
+    quay_tables(m)
+    skid_rail(m)
+    quay_blind(m,-169,-1,261)
+    quay_blind(m,169,1,282)
+    tea_tablet(m)
+    wharf_line(m,-338,-1,206,3)
+    wharf_line(m,338,1,182,4)
+    packing_apron(m)
+    # Narrow splined transoms mark the two unobstructed side entrances.
+    for side in SIDES:
+        x,y = -side*169,side*187
+        quay_rail(m,(x,y,334),(314,12,8),1)
+        for j in range(-6,7):
+            m.box(WOOD,(x+22*j,y,351),(4,6,27))
+        for j in range(-3,4):
+            u = x+44*j
+            for hand in SIDES:
+                m.beam(OAK,(u,y+side*4,361),(u+hand*16,y+side*4,351),3)
+                m.beam(OAK,(u,y+side*4,341),(u+hand*16,y+side*4,351),3)
+        # Plaster panels and housed timbers close the gable above the tie.
+        u = side*342
+        m.box(LIME,(u,0,410),(9,269,34),1)
+        for v in (-126,-76,-31,31,76,126):
+            m.box(WOOD,(u,v,411),(13,7,38),.6)
+        m.box(WOOD,(u,0,428),(15,276,8),.8)
+        m.box(WOOD,(u,0,439),(17,14,26),.8)
+        for hand in SIDES:
+            m.beam(WOOD,(u,0,448),(u,hand*113,429),(8,7))
+
+
 def arcade(m):
     w,d,h = m.row['spanCm']
     n = m.variant
@@ -241,7 +566,10 @@ def arcade(m):
     for s in SIDES:
         y = s*(181+6*(n%3))
         for x in series(-338,338,bays):
-            column(m,x,y,14,eave-49)
+            if n==1:
+                wharf_column(m,x,y,eave-49)
+            else:
+                column(m,x,y,14,eave-49)
             bracket(m,x,y,eave-54,.84)
             if s==1:
                 m.box(WOOD,(x,0,eave-44),(22,437,19),1.3)
@@ -251,21 +579,24 @@ def arcade(m):
             m.box(WOOD,(0,y,z),(785,17,18),1.5)
         for x in series(-335,335,bays*9):
             m.box(WOOD,(x,y,eave-38),(5,7,29),.65)
-        if n%2 or s==1:
+        if n!=1 and (n%2 or s==1):
             m.box(BED,(0,y,8),(732,53,16),1.4,solid=True)
         if n>4:
             for x in (-234,234):
                 m.box(WOOD,(x,y,56),(202,43,10),1.4,solid=True)
                 for end in SIDES:
                     m.box(PLAIN,(x+end*68,y,32),(16,36,50),1)
-    # Quarter-sawn veranda: closed bed, longitudinal boards and a dark
-    # perpendicular edge rail. The four-centimetre crown stays below sill
-    # clearance; the service bay is outside the full two-metre walk lane.
-    m.box(WOOD,(0,0,1),(730,366,2))
-    for j in range(17):
-        m.box(WOOD,(0,(j-8)*20,3),(727,19.7,2),.32)
-    for side in SIDES:
-        m.box(WOOD,(side*368,0,2),(9,368,4),.48)
+    if n==1:
+        wharf_bays(m)
+    else:
+        # Quarter-sawn veranda: closed bed, longitudinal boards and a dark
+        # perpendicular edge rail. The four-centimetre crown stays below sill
+        # clearance; the service bay is outside the full two-metre walk lane.
+        m.box(WOOD,(0,0,1),(730,366,2))
+        for j in range(17):
+            m.box(WOOD,(0,(j-8)*20,3),(727,19.7,2),.32)
+        for side in SIDES:
+            m.box(WOOD,(side*368,0,2),(9,368,4),.48)
     if n==4:
         for x in (-253.5,84.5,253.5):
             m.box(WOOD,(x,-163,45),(126,43,82),1.,solid=True)
