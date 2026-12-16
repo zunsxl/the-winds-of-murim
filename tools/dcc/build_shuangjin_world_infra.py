@@ -1340,9 +1340,51 @@ def canal_shelter_bed(m):
             m.block((u,247,-1),(82,22,7))
 
 
-def work_bed(m,recipe,finish):
+def work_sections(recipes,catalog):
+    """Build a single course under adjacent feet on the same rise.
+
+    Use the compiled item offsets, including seed rounding. The extra
+    2.5 cm bears the bottom bevel and stays inside the packing margin.
+    """
+    from itertools import groupby
+    from shuangjin_street_levels import COURSES
+    seen = set()
+    for recipe in recipes:
+        for stock in (False,True):
+            key = recipe['id']+('_Stock' if stock else '')
+            if key not in COURSES:
+                continue
+            frame = recipe['workAnchorCm']
+            yaw = recipe['workYawDeg']
+            objects = recipe['backStock'] if stock else recipe['items']
+            feet = []
+            for item in objects:
+                if item['supportId']!='Ground':
+                    continue
+                if stock:
+                    pos,turn = item['locationCm'],item['yawDeg']
+                else:
+                    pos = sj.transform_cm(item['offsetCm'],recipe['centerCm'],recipe['yawDeg'])
+                    turn = item['yawDeg']+recipe['yawDeg']-yaw
+                if turn%90:
+                    raise ValueError(f'{key}: remeasure the angled return')
+                x,y,_ = sj.local_cm(pos,frame,yaw)
+                w,d,_ = catalog[item['variant']]['spanCm']
+                if turn%180:
+                    w,d = d,w
+                feet.append((pos[2],x-w/2-2.5,x+w/2+2.5,y-d/2-2.5,y+d/2+2.5))
+            for level,items in groupby(feet,key=lambda f:f[0]):
+                _,left,right,front,back = zip(*items)
+                rect = (min(left),max(right),min(front),max(back))
+                yield recipe,(frame[0],frame[1],level),rect
+                seen.add(key)
+    if seen!=COURSES.keys():
+        raise ValueError(f'Unbuilt working surfaces: {sorted(COURSES.keys()-seen)}')
+
+
+def work_bed(m,recipe,finish,anchor=None,rect=None):
     """Carry the work above stepped flags without extending into its aisle."""
-    anchor,yaw = recipe['workAnchorCm'],recipe['workYawDeg']
+    anchor,yaw = anchor or recipe['workAnchorCm'],recipe['workYawDeg']
     def section(x0,x1,y0,y1):
         length,depth = x1-x0,y1-y0
         def ring(l,r,t,b,z,inset=0):
@@ -1370,6 +1412,9 @@ def work_bed(m,recipe,finish):
                     uv = [course_uv(.5+u*(r-l)/380,.5+v*(b-t)/380) for u,v in CORNERS]
                     m.loft(rings,STONE,top=FLAG,top_uv=uv)
 
+    if rect is not None:
+        section(*rect)
+        return
     w,d = recipe['apronCm']
     if recipe['id']=='SCN_D2_04':
         # Drop back with the cutting table. Stop short of the high flag
@@ -1685,12 +1730,14 @@ def run(builder,folders):
             # placements. No dependency on stale, previously exported pages.
             if beds is None:
                 from build_shuangjin_scenes import plans, WORK_BEDS
-                beds = [(r,WORK_BEDS[r['id']][1]) for r in plans(layout,heights) if r['id'] in WORK_BEDS]
+                recipes = plans(layout,heights)
+                beds = [(r,WORK_BEDS[r['id']][1]) for r in recipes if r['id'] in WORK_BEDS]
                 if len(beds)!=len(WORK_BEDS):
                     raise ValueError('Unresolved work bed')
-            for recipe,finish in beds:
+                beds.extend((r,'stone',a,rect) for r,a,rect in work_sections(recipes,sj.load_catalog()))
+            for recipe,*surface in beds:
                 if name==f"SM_Street_D{recipe['district']}_Connections":
-                    work_bed(asset,recipe,finish)
+                    work_bed(asset,recipe,*surface)
         obj = asset.create(preview=args.preview_only)
         budget = {'ART-020':210000,'ART-021':320000,'ART-023':95000,
                   'ART-027':68000,'ART-033':110000}[row['artId']]

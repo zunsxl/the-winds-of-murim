@@ -1,0 +1,198 @@
+"""Staged Shuangjin contact and walkway checks. All distances are centimetres.
+
+Run with project Python from the repository root. Read the actual FBXs and
+placement pages so a stale export cannot pass by matching its own recipe.
+"""
+from functools import lru_cache
+import math
+from pathlib import Path
+import sys
+import unittest
+
+import numpy as np
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT/'tools/art'))
+from test_shuangjin_floors import inspect_fbx_extended, sj, triangles
+from build_shuangjin_scenes import terrain
+
+
+def world(vertices, pose):
+    angle = math.radians(pose['yawDeg'])
+    c, s = math.cos(angle), math.sin(angle)
+    return np.asarray(vertices) @ np.array([[c,s,0],[-s,c,0],[0,0,1]]) + pose['locationCm']
+
+
+def landscape(heightmap, points):
+    """Both diagonals of an H16 quad can occur under a foot at a tile seam."""
+    grid = points[:,:2]/100 + 504
+    i, j = np.floor(grid).astype(int).T
+    u, v = (grid - np.floor(grid)).T
+    a, b = heightmap[j,i], heightmap[j,i+1]
+    c, d = heightmap[j+1,i+1], heightmap[j+1,i]
+    plane = a + (b-a)*u + (d-a)*v
+    twist = a - b + c - d
+    return np.array([plane + twist*np.minimum(u,v), plane + twist*np.maximum(0,u+v-1)])
+
+
+def surface(faces, points, reach):
+    """Highest upward triangle within reach of each point on its own Z line.
+
+    Work in short strips across the street. Do the exact triangle tests in
+    NumPy only for faces sharing a column with at least one sample point.
+    """
+    a, b, c = faces.transpose(1,0,2)
+    normal = np.cross(b-a,c-a)
+    use = normal[:,2] > 1e-7
+    faces = faces[use]
+    lo, hi = faces.min(axis=1), faces.max(axis=1)
+    result = np.full(len(points), -np.inf)
+    columns = np.floor(points[:,:2]/250).astype(int)
+    for x in np.unique(columns[:,0]):
+        strip = np.flatnonzero(columns[:,0]==x)
+        span = np.flatnonzero((lo[:,0] <= (x+1)*250) & (hi[:,0] >= x*250))
+        for y in np.unique(columns[strip,1]):
+            hit = strip[columns[strip,1]==y]
+            near = span[(lo[span,1] <= (y+1)*250) & (hi[span,1] >= y*250)]
+            if not len(near):
+                continue
+            p, q, r = faces[near].transpose(1,0,2)
+            u, v = q-p, r-p
+            den = u[:,0]*v[:,1] - u[:,1]*v[:,0]
+            dx = points[hit,0,None] - p[:,0]
+            dy = points[hit,1,None] - p[:,1]
+            i = (dx*v[:,1] - dy*v[:,0])/den
+            j = (dy*u[:,0] - dx*u[:,1])/den
+            z = p[:,2] + i*u[:,2] + j*v[:,2]
+            inside = (i>=-1e-6) & (j>=-1e-6) & (i+j<=1.000001)
+            inside &= abs(z - points[hit,2,None]) <= reach
+            result[hit] = np.where(inside,z,-np.inf).max(axis=1)
+    return result
+
+
+@lru_cache(maxsize=64)
+def mesh(model):
+    return inspect_fbx_extended(ROOT/catalog()[model]['mesh'])
+
+
+@lru_cache(maxsize=1)
+def catalog():
+    return sj.load_catalog()
+
+
+def feet(row):
+    """Return the contact rim, including the shallow bottom bevel."""
+    verts = np.asarray(mesh(row['variant']).render_verts_m)*100
+    return world(np.unique(verts[verts[:,2]<verts[:,2].min()+.15],axis=0),row)
+
+
+def placements(district):
+    return {row['id']:row for row in sj.read_table(ROOT/f'Staging/City/Placement_D{district}.json')}
+
+
+class TestShuangjinSites(unittest.TestCase):
+    def test_surface(self):
+        # Ignore a wall, a downward face, and a ceiling above the search.
+        face = np.array([[0.,0.,0.],[50.,0.,0.],[0.,50.,10.]])
+        wall = np.array([[0.,0.,0.],[0.,0.,60.],[0.,50.,30.]])
+        faces = np.array([face, wall, face[::-1]+[0,0,2], face+[0,0,180]])
+        probes = np.array([[0.,0.,1.],[0.,25.,5.],[25.,25.,2.],[43.,43.,0.]])
+        np.testing.assert_allclose(surface(faces,probes,5), [0.,5.,5.,-np.inf])
+
+    def test_pitch_contacts(self):
+        heights = terrain()
+        measured = set()
+        for d in range(1,7):
+            rows = placements(d)
+            pavement = rows[f'Street_D{d}']
+            objects = [r for key,r in rows.items()
+                       if key.startswith(('SCN_','STL_')) and r['supportId']=='Ground']
+            rims = [feet(r) for r in objects]
+            limits = np.cumsum([0]+list(map(len,rims)))
+            points = np.vstack(rims)
+            land = landscape(heights,points)
+            for kind,faces in triangles(mesh(pavement['variant'])):
+                z = surface(world(faces,pavement),points,150)
+                error = np.max(abs(points[:,2] - np.maximum(z,land)),axis=0)
+                for obj,a,b in zip(objects,limits[:-1],limits[1:],strict=True):
+                    with self.subTest(item=obj['id'],surface=kind):
+                        self.assertLessEqual(float(error[a:b].max()),1.)
+                    measured.add(obj['ownerId'])
+        expected = {row['id'] for family in ('Stalls','Scenes') for row in sj.load_layout()[family]}
+        self.assertEqual(expected,measured)
+
+    def test_walking_surfaces(self):
+        """Track the arcade, fork and the full return up to the tailor's step."""
+        heights = terrain()
+        # Anchor, local start and end, half width, elevation band, max rise.
+        # The moon gate frames the D5 flight. The flight itself is in the street.
+        routes = (
+            (2,'CONN_D2_022',(-370,0),(370,0),100,(-30,50),14),
+            (4,'CONN_D4_048',(-480,0),(480,0),185,(-50,160),14),
+            (5,'CONN_D5_011',(0,-161),(0,368),100,(-10,165),16),
+            (5,'CONN_D5_011',(0,368),(-870,368),100,(10,460),16),
+            (5,'CONN_D5_011',(-870,368),(-870,784),100,(295,460),16),
+            (5,'CONN_D5_011',(-870,784),(-986,784),60,(295,460),16),
+        )
+        for d,key,start,end,width,(lo,hi),step in routes:
+            with self.subTest(route=key,segment=start):
+                rows = placements(d)
+                anchor = rows[key]
+                # A probe every 2 cm along parallel lines at most 10 cm apart.
+                cross = np.linspace(-width,width,1+math.ceil(width/5))
+                along = np.linspace(start,end,1+math.ceil(math.dist(start,end)/2))
+                perp = np.equal(start,end).astype(float)
+                xy = (along + cross[:,None,None]*perp).reshape(-1,2)
+                points = world(np.c_[xy,np.full(len(xy),(lo+hi)/2)],anchor)
+                span = (hi-lo)/2
+                floors = {k:landscape(heights,points).max(axis=0) for k in ('visible','collision')}
+                for item in ([f'Street_D{d}',key] if d!=5 else [f'Street_D{d}']):
+                    row = rows[item]
+                    for kind,faces in triangles(mesh(row['variant'])):
+                        z = surface(world(faces,row),points,span)
+                        floors[kind] = np.maximum(floors[kind],z)
+                for kind,z in floors.items():
+                    self.assertLessEqual(float(abs(z-points[:,2]).max()),span,kind)
+                    rise = np.diff(z.reshape(len(cross),-1),axis=1)
+                    # The stone nosing has a bevel up to 2 cm across. Keep
+                    # the collision risers at their actual design height.
+                    tolerance = 2. if kind=='visible' else .1
+                    self.assertLessEqual(float(abs(rise).max()),step+tolerance,kind)
+
+    def test_supported_details(self):
+        prefixes = ('WharfTea_', 'PierCargo_', 'QuayTea_', 'SilkBay_', 'BLD_D2_065_Sp_01_',
+                    'CustomsScale_', 'LanternFork_', 'NightMarket_', 'TailorLane_', 'TideGate_',
+                    'Pilgrim_', 'CONN_D5_031')
+        seen = set()
+        for d in range(1,7):
+            rows = placements(d)
+            by_support = {}
+            for key,row in rows.items():
+                support = row['supportId']
+                if support=='Ground' or not key.startswith(prefixes):
+                    continue
+                hanging = row['variant'].startswith('SM_Light_StreetLantern_')
+                by_support.setdefault((support,hanging),[]).append(row)
+                seen.update(p for p in prefixes if key.startswith(p))
+            for (support,hanging),items in by_support.items():
+                parent = rows[support]
+                _,faces = next(triangles(mesh(parent['variant'])))
+                faces = world(faces,parent)
+                if hanging:
+                    # The top rim bears against the underside of a beam.
+                    # Reflect both meshes, keeping the face winding outward.
+                    faces = faces[:,::-1]*[1,1,-1]
+                for item in items:
+                    with self.subTest(item=item['id'],support=support):
+                        if hanging:
+                            v = world(np.array(mesh(item['variant']).render_verts_m)*100,item)
+                            points = v[v[:,2]>v[:,2].max()-.15]*[1,1,-1]
+                        else:
+                            points = feet(item)
+                        z = surface(faces,points,5)
+                        self.assertLessEqual(float(abs(points[:,2]-z).max()),1.)
+        self.assertEqual(set(prefixes),seen)
+
+
+if __name__=='__main__':
+    unittest.main(verbosity=2)

@@ -14,6 +14,7 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'city'))
 import shuangjin_common as sj
+import shuangjin_street_levels as street
 import shuangjin_v3_geom as geo
 
 OUTPUT = sj.ROOT/'Staging/City/Scenes'
@@ -379,6 +380,14 @@ def compose(key, recipe, catalog):
         for j,(good,(a,b,_)) in enumerate(zip(extras,spans,strict=True)):
             add(good,cursor+a//2,-y+(-1)**j*min(10,(d-b-4)//2),h,support)
             cursor += a+5
+    if key in ('STL_D4_032','STL_D5_008'):
+        # The outer parcel used to straddle a retaining edge (57 cm up
+        # on Lantern Street, 40 cm down at the hillside pitch). Turn it
+        # back alongside the first tray, within the original reservation.
+        _,tray,parcel = items
+        if parcel['variant']!='SM_Trade_Goods_08':
+            raise ValueError(f'{key}: expected the short parcel')
+        parcel['offsetCm'][:2] = [tray['offsetCm'][0],-91]
     if key=='STL_D2_053':
         # A return under a lower cloth roof opens out to the quay. Leave
         # the gap between the back of the cart and the booth for loading.
@@ -492,6 +501,13 @@ def pitches(seed,link,hub,size):
     if seed['id'] in BAZAAR_PITCHES:
         _,x,y,yaw = BAZAAR_PITCHES[seed['id']][0]
         return [(0,x,y,yaw)]
+    # Face the high end of the covered produce stand towards the canal.
+    # Keep the eastern pitch and its basket where the two used to meet.
+    # Both must still pass the same solid, lane and grade checks in fit().
+    if seed['id']=='STL_D2_036':
+        return [(0,-632,8081,161)]
+    if seed['id']=='STL_D2_052':
+        return [(0,4240,8260,175)]
     x,y,_ = seed['centerCm']
     if seed['id']=='SCN_D4_12':
         # Retain the delivery on the tea-parlour side of Lantern Street.
@@ -630,6 +646,12 @@ WORK_BEDS = {
 }
 
 
+def pitch_levels(key,items,datum):
+    roots = [obj['id'] for obj in items if obj['supportId']=='Ground']
+    heights = street.levels(key,len(roots),datum)
+    return dict(zip(roots,heights,strict=True))
+
+
 def resolve(seed,context,space):
     catalog,lots,links,districts,heights = context
     key = seed['id']
@@ -658,6 +680,14 @@ def resolve(seed,context,space):
     anchor,yaw,lane = fit(seed,link,hub,size,space,heights,paving)
     if key in WORK_BEDS:
         anchor[2] = WORK_BEDS[key][0]
+    # The primary carries the viewpoint, canopy and steam source. The
+    # packed trays can stand one tread up or down from that work surface.
+    bearings = pitch_levels(key,items,anchor[2])
+    anchor[2] = bearings[items[0]['id']]
+    for item in items:
+        if item['supportId']!='Ground':
+            bearings[item['id']] = bearings[item['supportId']]
+        item['offsetCm'][2] += bearings[item['id']]-anchor[2]
     width,depth = size
     def point(offset):
         return list(map(round,sj.transform_cm(offset,anchor,yaw)))
@@ -715,12 +745,21 @@ def validate(rows,catalog):
             raise ValueError(f'{key}: overlapping pitch or blocked aisle')
         occupied.add(solid)
         occupied.add(walk,aisle=True)
-        levels = {'Ground':origin[2]-row['centerCm'][2]}
+        # Every ground item must land at its own surveyed level. Verify
+        # the primary separately, then follow the actual support graph.
+        bearings = pitch_levels(key,row['items'],origin[2])
+        if bearings[row['items'][0]['id']]!=origin[2]:
+            raise ValueError(f'{key}: displaced work anchor')
+        levels = {}
         local = []
         for item in row['items']:
             w,d,h = catalog[item['variant']]['spanCm']
             x,y,z = item['offsetCm']
-            if item['id'] in levels or levels.get(item['supportId'])!=z:
+            if item['supportId']=='Ground':
+                expected_z = bearings[item['id']]-row['centerCm'][2]
+            else:
+                expected_z = levels.get(item['supportId'])
+            if item['id'] in levels or expected_z!=z:
                 raise ValueError(f"{item['id']}: detached or repeated item")
             rect = box((x,y),w,d,item['yawDeg'])
             if any(lo<z+h and z<hi and overlaps(rect,other) for lo,hi,other in local):
@@ -809,6 +848,7 @@ def back_stock(rows,links,space,catalog,heights):
                 z = 2426
             elif key=='STL_D4_002':
                 z = row['workAnchorCm'][2]
+            z, = street.levels(key+'_Stock',1,z)
             origin = sj.transform_cm((0,d/2,0),(x,y,z),yaw)
             for item in items:
                 item['layer'] = 'Functional' if item['layer']=='Primary' else item['layer']
@@ -854,6 +894,20 @@ def plans(layout,heights):
         raise ValueError('hub or scene coverage mismatch')
     validate(stalls+scenes,catalog)
     back_stock([r for r in stalls if r['id'] not in BAZAAR_PITCHES]+scenes,links,space,catalog,heights)
+    # A backing strip can disappear if a neighbouring pitch moves. Reject
+    # any orphaned survey, including ones seated directly on the flags.
+    selected = set(street.DIRECT) | set(street.COURSES)
+    found = {r['id'] for r in scenes+stalls}
+    for row in scenes+stalls:
+        key = row['id']+'_Stock'
+        if key in selected and row.get('backStock'):
+            found.add(key)
+            bearings = pitch_levels(key,row['backStock'],None)
+            for item in row['backStock']:
+                if item['id'] in bearings and item['locationCm'][2]!=bearings[item['id']]:
+                    raise ValueError(f'{key}: detached stock')
+    if selected-found or street.DIRECT.keys() & street.COURSES.keys():
+        raise ValueError('Unresolved or duplicate pitch survey')
     return scenes+stalls
 
 
