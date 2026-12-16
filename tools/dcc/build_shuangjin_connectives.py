@@ -279,16 +279,19 @@ def arcade(m):
     m.inside = ((-316,0,175),(172,114,352))
 
 
-def cloth(m,fn,phase,formal,*,horizontal=False):
+def cloth(m,fn,phase,formal,*,horizontal=False,along_x=False,rolled=False):
     """A doubled, pleated panel. t=1 is always the turned hem in atlas space."""
     rows = []
     for j,t in enumerate(series(0,1,12)):
         row = m.points(fn(s,t) for s in series(0,1,20))
         for i,p in enumerate(row):
-            weight = (math.sin(math.pi*t) if 0<j<12 else 0) if horizontal else t
+            weight = (math.sin(math.pi*t) if 0<j<12 else 0) if horizontal or rolled else t
+            if rolled:
+                # Small movement between the tie tapes, none at either rod.
+                weight *= .22*math.sin(math.pi*i/20)**2
             m.wind[p] = (weight,phase,.72,.86+.14*t)
         rows.append(row)
-    offset = (.23,0,0) if not horizontal else (0,0,.23)
+    offset = (0,0,.23) if horizontal else (0,-.23,0) if along_x else (.23,0,0)
     back = {}
     for row in rows:
         for p in row:
@@ -308,10 +311,150 @@ def cloth(m,fn,phase,formal,*,horizontal=False):
         m.face([b,a,back[a],back[b]],(CLOTH,(.02,.42,.98,.49)))
 
 
+def bazaar_trestle(m, y, d, h, cable):
+    """Foot shoe, housed knee braces and pinned ends of a demountable shade."""
+    # Keep the three original collision boxes. The timber tapers in from
+    # the foot of the post and the tenon passes up through the head block.
+    m.block((0,y,h/2),(16,19,h))
+    m.block((0,y,17),(29,27,34))
+    m.block((0,y,h-6),(d,28,12))
+    def ring(z,a,b,r):
+        return [(x,y+v,z) for x,v in ((r-a,-b),(a-r,-b),(a,r-b),(a,b-r),
+                                      (a-r,b),(r-a,b),(-a,b-r),(-a,r-b))]
+    def grain(start,run=1,rise=0):
+        # TimberWrap fibres run up V. Turn the header and the long cheek of
+        # each knee into their working directions at the stock texel density.
+        length = math.hypot(run,rise)
+        c,s = run/length,rise/length
+        m.uvs[start:] = [(s*u-c*v,c*u+s*v) for u,v in m.uvs[start:]]
+    m.loft([ring(z,a,b,1.8) for z,a,b in (
+        (0,14,13),(3,14.5,13.5),(7,14.5,13.5),(9,13,12),
+        (25,11,11),(27,13,13),(31,13,13),(34,10,10))],WOOD)
+    m.loft([ring(z,a,b,1.2) for z,a,b in (
+        (33,8,9.5),(57,8,9.5),(h-90,7,8.5),(h-12,7,8.5))],WOOD)
+    header = len(m.uvs)
+    m.box(WOOD,(0,y,h-20),(47,24,16),1.4)
+    m.box(WOOD,(0,y,h-6),(d,28,12),1.2)
+    grain(header)
+    m.box(WOOD,(0,y,h-80),(21,22,13),1.3)
+    flax = (CLOTH,(.08,.14,.91,.41))
+    for side in SIDES:
+        # Taper the underside of the knee, keeping the upper edge straight.
+        # Sections run along X. Reverse the ring on the opposite shoulder.
+        ribs = []
+        for t in (0,.14,.32,.54,.76,.9,1):
+            z = h-69+60*t
+            depth = 12+14*(2*t-1)**2
+            rib = section(side*(6+(cable-15)*t),y,11,z-depth,z)
+            ribs.append(rib if side==1 else rib[::-1])
+        knee = len(m.uvs)
+        m.loft(ribs,WOOD)
+        grain(knee,side*(cable-15),60)
+        end = side*(cable-13)
+        foot = len(m.uvs)
+        m.box(WOOD,(end,y,h-15),(31,17,8),1.2)
+        grain(foot)
+        for x,z in ((side*13,h-20),(end,h-6)):
+            m.tube(WOOD,[(x,y+v,z) for v in (-14,-11,11,13)],(1.6,2.5,2.5,1.6),8)
+        # Wrap the rope around a recessed cleat on the inboard face.
+        x = side*cable
+        inner = y-math.copysign(14,y)
+        m.tube(WOOD,[(x,inner-math.copysign(v,y),h-8) for v in (-2,5,6,8)],
+               (2.6,2.6,3.6,3),10)
+        for v in (1.3,3.8):
+            m.tube(flax,[(x+3.6*math.cos(a),inner-math.copysign(v,y),h-8+3.6*math.sin(a))
+                         for a in series(0,math.tau,12)],1.35,6)
+    # One hank of spare line on the aisle face, within the shoe's width.
+    if y<0:
+        m.tube(WOOD,[(0,y+v,163) for v in (8,16,17,18)],(2,2,3.3,3),10)
+        for j in range(3):
+            m.tube(flax,[((7+j-2*math.cos(a))*math.sin(a),y+11+1.95*j,
+                          142+(24-j)*math.cos(a)) for a in series(0,math.tau,24)],1.12,6)
+        for z in (151,153,155):
+            m.tube(flax,[(7.4*math.cos(a),y+13+3.7*math.sin(a),z)
+                         for a in series(0,math.tau,14)],1.05,6)
+
+
+def bazaar_sun_drop(m,side,cable,h):
+    """Split flax blinds under the side rail, clear of the four-metre aisle."""
+    reach = cable-20
+    y,z = side*244,h-41
+    for x in (-reach,reach):
+        m.beam(WOOD,(x,y+side*18,h-9),(x,y,z-3),5)
+    m.tube(WOOD,[(x,y,z) for x in (-reach-7,reach+7)],2.9,10)
+    # One half pulled up lets the morning light onto the counter.
+    drops = (54,29) if side<0 else (36,63)
+    if m.variant==8:
+        drops = (61,69) if side<0 else (33,42)
+    for j,drop in enumerate(drops):
+        start = -reach+4 if j==0 else 3
+        width = reach-7
+        rolled = drop<=36
+        def shade(s,t):
+            x = start+width*s
+            ripple = math.sin(17*s+j)+.45*math.sin(29*s)
+            if rolled:
+                return x,y-side*(6*t+math.sin(t*math.pi)*(3+ripple)),z-1-t*drop
+            return x,y-side*t*(6+3*ripple),z-1-t*(drop+5*math.sin(math.pi*s)+2*ripple)
+        cloth(m,shade,(m.variant+2*j+side)/16,False,along_x=True,rolled=rolled)
+        if rolled:
+            flax = (CLOTH,(.04,.09,.91,.44))
+            ry,rz = y-side*6,z-drop-4
+            m.tube(WOOD,[(start+u,ry,rz) for u in (-3,width+3)],2.4,9)
+            m.tube(flax,[(start+u,ry,rz) for u in (0,4,width/2,width-4,width)],
+                   (4.3,5,5.5,5,4.3),12)
+            for x in (start+10,start+width-10):
+                m.tube(WOOD,[(x,y+side*3,z),(x,ry+side*5,rz),(x,ry+side*4,rz-4),
+                             (x,ry,rz-5.3),(x,ry-side*4,rz-4),(x,ry-side*5,rz),
+                             (x,y-side*3,z),(x,y,z+3),(x,y+side*3,z)],1.05,6)
+
+
+def bazaar_shade(m,d,w,h):
+    """Plain LD2 work flax. Cut each width separately and lace it to two stays."""
+    cable = d*.43
+    for side in SIDES:
+        bazaar_trestle(m,side*(w/2-14),d,h,cable)
+        bazaar_sun_drop(m,side,cable,h)
+    def level(y):
+        return h-8-20*(1-(y/(w/2-18))**2)
+    flax = (CLOTH,(.08,.14,.91,.41))
+    for side in SIDES:
+        m.tube(flax,[(side*cable,y,level(y)) for y in series(18-w/2,w/2-18,36)],1.6,8)
+    # Cut endpoints at the two stays, then belly depth. The broader east
+    # bay leaves one diagonal slot of light above the weighing benches.
+    panels = ((-241,-96,-230,-68,24),(-74,73,-47,104,39),(94,233,126,243,19))
+    if m.variant==8:
+        panels = ((-238,16,-242,-34,42),(41,245,-6,227,28))
+    for j,(a,b,c,dest,belly) in enumerate(panels):
+        def canvas(s,t):
+            tension = math.sin(math.pi*t)
+            y = (a+s*(b-a))*(1-t)+(c+s*(dest-c))*t
+            y += 8*(1-2*s)*tension
+            pleat = 3.2*math.cos(13*s+j)+1.7*math.sin(30*s+3*t)
+            sag = belly+pleat-8*(2*s-1)**2
+            return (2*t-1)*(cable-6),y,level(y)-2-tension*sag
+        cloth(m,canvas,(m.variant+j)/17,False,horizontal=True)
+        for edge,side in enumerate(SIDES):
+            # The lath, eyelets and cable stay fixed. Both cloth skins
+            # have zero wind weight at these two stitched edges.
+            m.tube(WOOD,[canvas(s,edge) for s in series(0,1,20)],1.25,7)
+            for s in (.015,.5,.985):
+                x,y,z = canvas(s,edge)
+                u = side*cable
+                m.tube(flax,[(x,y-1.3,z-1),(u,y-1.3,z+.6),(u+side*1.9,y,z+2),
+                             (u,y+1.3,z+3.5),(x,y+1.3,z+1)],1,6)
+    m.block((0,0,h-43),(d*.86,w-60,68))
+
+
 def overhead(m):
     d,w,h = m.row['spanCm']
     n = m.variant
     clear = m.row['headroomClearCm']
+    if n in (2,8):
+        bazaar_shade(m,d,w,h)
+        m.eye = ((-475,37,175),(0,0,h*.69))
+        m.inside = ((-165,45,175),(0,0,h-25))
+        return
     for sign in SIDES:
         y = sign*(w/2-14)
         m.box(WOOD,(0,y,h/2),(16,19,h),1.3,solid=True)
@@ -323,10 +466,10 @@ def overhead(m):
         return (x,y,h-7-24*(1-(y/(w/2-12))**2))
     def rope(x):
         m.tube(WOOD,[line(x,y) for y in series(-w/2+12,w/2-12,36)],1.85,8)
-    if n in (1,2,3,4,6,8):
+    if n in (1,3,4,6):
         for x in SIDES:
             rope(x*d*.43)
-        count = {1:2,2:3,3:2,4:3,6:1,8:2}[n]
+        count = {1:2,3:2,4:3,6:1}[n]
         for j in range(count):
             def canvas(s,t):
                 x,y = (t-.5)*d*.86,(w-62)*((j+.026+.948*s)/count-.5)

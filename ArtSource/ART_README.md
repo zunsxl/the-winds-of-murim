@@ -36,6 +36,12 @@ Paths below are relative to `ArtSource/Concepts_2D/Shuangjin/`, with `_{D,H}.png
 
 `ART-028` (`7A`) retains the existing lantern fixture and mask sources. Lighting, wet response and downstream packing are not part of this source delivery.
 
+### Grand Canal Bazaar, western shade pairs · 2026-12-16
+
+**Project Original · Codex environment art pass · commercial use and repository redistribution with The Winds of Murim** (`ART-RULE-003`). The two registered `ART-033` flax spans were rebuilt from project geometry in headless Blender 5.2 LTS with `tools/dcc/build_shuangjin_connectives.py`. The builder sweeps the tapered shoes and housed braces, aligns the timber grain, laces staggered panels to fixed stays and binds the raised blinds. It exports centimetre FBXs to `Staging/Meshes/Shuangjin/Connectives/SM_Conn_OverheadSpan_{02,08}.fbx` with the original pivots, sockets, seven UBX boxes per span, slot order and anchored wind channels. The rebuild selection is `--only SM_Conn_OverheadSpan_02 SM_Conn_OverheadSpan_08`.
+
+The `ART-032` arrangements in `tools/dcc/build_shuangjin_scenes.py` reuse project `ART-027` carts, counters, chests, hampers and wares with `ART-030` meal and ceramic details. `tools/ue_import/import_shuangjin_assets.py` seats the paired shades on the bazaar stones. Both spans sample the existing `T_Arch_TimberWeathered` and the plain work-flax half of `T_SJ_BazaarCloth` (`LD2`). The reference for the layout and light was the owner's 4B selection under `DEC-125`. All reference pixels remain separate from the game assets. The pass introduced no bitmap sources or third-party content.
+
 ## Shuangjin Proper — `v0.2.1`
 
 ### SJ021 procedural sources and catalog

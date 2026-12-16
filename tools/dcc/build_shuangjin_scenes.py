@@ -173,6 +173,23 @@ WORK = (
 # Offsets from the centre of each support, with the customer at -Y. Keep the
 # place settings together when a pitch turns relative to its supplier.
 PLACE_SETTINGS = {
+    # Two sizes of drying frame behind the fresh crop. Leave the baskets
+    # near the buyer and the handled storage jar on the merchant's side.
+    ('STL_D2_013_Stock', 'S22'): (
+        ('G51', -62, 18, -3), ('G50', -2, 17, 0), ('G39', 62, 18, 6),
+        ('G31', -61, -23, 4), ('G41', -16, -21, -7),
+        ('G37', 27, -23, 0), ('G35', 68, -22, 4),
+    ),
+    # Opposite the balance, a parcel lies open beside the last hot serving.
+    ('STL_D2_021_Stock', 'S6'): (
+        ('G32', -48, 17, 3), ('G51', 14, 18, 0), ('C4', 60, 17, 12),
+        ('G47', -60, -23, -8), ('M4', -21, -22, 5), ('M2', 22, -18, -9),
+        ('C22', 60, -17, 58), ('C1', 76, 0, 0),
+    ),
+    ('STL_D2_045_Stock', 'S2'): (
+        ('G45', -60, 15, 5), ('G56', 3, 17, 0), ('G41', 63, 15, -4),
+        ('G43', -50, -23, 1), ('G37', 4, -24, -4), ('M12', 54, -21, 9),
+    ),
     # A tied order beside the open account book.
     ('STL_D4_016', 'A2'): (('G8', 14, 3, 0), ('O3', -33, -6, 86)),
     # The inn has opened one of the tied parcels from the awning shelves.
@@ -217,6 +234,40 @@ LANTERN_STALLS = {
     'STL_D4_025': 'Hawker S25',
 }
 
+# Registered span, offset along the link, companion X, lower flagstone Z.
+# Pull the eastern header back from the fixed crossing lanterns at -3100.
+BAZAAR_SHADES = (('CONN_D2_028', 0, -4510, 285.75),
+                 ('CONN_D2_034', -25, -3577, 288.09375))
+
+# Cart apron and its independent display strip (recipe, centre X/Y, yaw).
+# Alternate street-side cooking with counters backed by a cart serving the
+# outer aisle. Keep the cross-lane open between the two pairs of trestles.
+BAZAAR_PITCHES = {
+    'STL_D2_001': (('S1', -5085, -430, 0), ('F19 S7 G39', -5065, -135, 180)),
+    # Face the supply bench out to West Loop, clear of its lantern mast.
+    'STL_D2_005': (('S5', -5054, 493, 0), ('A1:G44,G45', -5200, 675, 270)),
+    'STL_D2_009': (('S9 G39', -4737, -186, 169), ('S10:G51,G45,G50 S7', -4740, -442, 0)),
+    'STL_D2_013': (('S13', -4740, 678, 180), ('S22 S19', -4740, 465, 0)),
+    'STL_D2_017': (('S17', -4402, -444, 7), ('F1 S15', -4380, -171, 180)),
+    'STL_D2_021': (('S21', -4380, 679, 180), ('S6', -4380, 461, 0)),
+    'STL_D2_025': (('S25 F27', -4031, -200, 180), ('S27 A2:G43,G47', -4050, -412, 0)),
+    'STL_D2_029': (('S29', -4045, 493, 0), ('S11 A2:G51,G47 F23', -4021, 691, 180)),
+    'STL_D2_033': (('S33', -3731, -377, 0), ('S19 A2:G4,M4', -3732, -137, 180)),
+    'STL_D2_037': (('S1', -3710, 677, 180), ('S10:G32,G39,G41', -3738, 465, 0)),
+    'STL_D2_041': (('S5', -3426, -194, 180), ('S7 G39', -3420, -394, 0)),
+    'STL_D2_045': (('S9', -3426, 677, 184), ('S2 G45', -3426, 456, 0)),
+}
+
+# Refills within reach on the split-cane lower shelves. Heights are the
+# measured upper faces in the finished FBXs, after the catalog fit. Keep
+# the rear open for loading and leave the drawer pulls above the baskets.
+BAZAAR_SHELVES = {
+    'STL_D2_001_Stock': ('S7', 24.719496, (('G1', -24, -6, 0), ('G37', 23, -8, 3))),
+    'STL_D2_013_Stock': ('S19', 23.767926, (('G31', -24, -9, 2), ('G7', 23, -5, -6))),
+    'STL_D2_021_Stock': ('S6', 21, (('G44', -37, -10, 0), ('G35', 16, -18, 0), ('G41', 54, -12, 6))),
+    'STL_D2_033_Stock': ('S19', 23.767926, (('G43', 16, -7, -5),)),
+}
+
 
 def variant(token):
     letter, number = token[0], int(token[1:])
@@ -225,6 +276,8 @@ def variant(token):
 
 
 def stall_task(seed, district):
+    if seed['id'] in BAZAAR_PITCHES:
+        return 'Hawker '+BAZAAR_PITCHES[seed['id']][0][0]
     if seed['id'] in LANTERN_STALLS:
         return LANTERN_STALLS[seed['id']]
     n = int(seed['id'][-3:])-1
@@ -293,6 +346,20 @@ def compose(key, recipe, catalog):
         for j,(good,(a,b,_)) in enumerate(zip(extras,spans,strict=True)):
             add(good,cursor+a//2,-y+(-1)**j*min(10,(d-b-4)//2),h,support)
             cursor += a+5
+    if key=='STL_D2_017_Stock':
+        # Set the scooped tea chest behind the open account and balance.
+        # Stand to the right of the chest to reach both without leaning
+        # across the pan. The whole L fits between the two trestle feet.
+        width,depth = 204,168
+        chest,balance = items
+        chest['offsetCm'][:2] = [60,-40]
+        balance['offsetCm'][:2] = [131,-125]
+    if key in BAZAAR_SHELVES:
+        rack,z,goods = BAZAAR_SHELVES[key]
+        parent, = (r for r in items if r['variant']==variant(rack))
+        x,y,_ = parent['offsetCm']
+        for stock,dx,dy,turn in goods:
+            add(variant(stock),x+dx,y+dy,z,parent['id'],turn)
     for item in items:
         item['offsetCm'][0] -= width//2
     return task,items,(width,depth)
@@ -336,6 +403,7 @@ class Reservations:
 
 def reservations(layout,catalog):
     space = Reservations()
+    shade_offsets = {key:dx for key,dx,_,_ in BAZAAR_SHADES if dx}
     for lot in layout['Lots']:
         x,y = lot['footprintCm'][0]
         center,yaw = lot['centerCm'],lot['yawDeg']
@@ -360,6 +428,11 @@ def reservations(layout,catalog):
             for side in (-1,1):
                 foot = sj.transform_cm((0,side*(d/2-14),0),r['centerCm'],r['yawDeg'])
                 space.add(box(foot,48,46,r['yawDeg']))
+                # Keep the seed foot and protect the fitted one when the
+                # assembly chooses a mast for the crossing lanterns.
+                if r['id'] in shade_offsets:
+                    seat = sj.transform_cm((shade_offsets[r['id']],0,0),foot,r['yawDeg'])
+                    space.add(box(seat,48,46,r['yawDeg']))
         else:
             space.add(box(r['centerCm'],w,d,r['yawDeg']))
     gate = next(r for r in layout['Connectives'] if r['id']=='CONN_D6_006')
@@ -374,6 +447,9 @@ def reservations(layout,catalog):
 def pitches(seed,link,hub,size):
     """Walk the serving spline on both curbs. Also try rows inside plazas
     (the hub polygon need not be centered on its feeder spline)."""
+    if seed['id'] in BAZAAR_PITCHES:
+        _,x,y,yaw = BAZAAR_PITCHES[seed['id']][0]
+        return [(0,x,y,yaw)]
     x,y,_ = seed['centerCm']
     if seed['id']=='SCN_D4_12':
         # Retain the delivery on the tea-parlour side of Lantern Street.
@@ -499,6 +575,8 @@ def resolve(seed,context,space):
     # linen racks on the same raised paving as the dining stalls.
     dining = key in LANTERN_STALLS or key in ('SCN_D4_12','SCN_D4_14','SCN_D4_15')
     paving = links['HUB_D4_01'] if dining else None
+    if key in BAZAAR_PITCHES:
+        paving = hub
     anchor,yaw,lane = fit(seed,link,hub,size,space,heights,paving)
     width,depth = size
     def point(offset):
@@ -585,10 +663,15 @@ def back_stock(rows,links,space,catalog,heights):
         yaw = row['workYawDeg']
         width,depth = row['apronCm']
         dining = DINING_RETURNS.get(key)
+        bazaar = BAZAAR_PITCHES.get(key)
         if key=='STL_D4_016':
             # Leave the back of the packing counter open to its attendant.
             continue
-        if dining:
+        side = 0
+        if bazaar:
+            stock,x,y,yaw = bazaar[1]
+            hub = links[row['hubId']]
+        elif dining:
             stock,side,gap = dining
             hub = links['HUB_D4_01']
         elif 'hubId' in row:
@@ -606,13 +689,16 @@ def back_stock(rows,links,space,catalog,heights):
         else:
             continue
         _,items,(w,d) = compose(key+'_Stock','BackStock '+stock,catalog)
-        if dining:
-            positions = [(side*((width+w)/2+gap),-depth/2)] if side else [(width/4,d/2+gap)]
+        if bazaar:
+            positions = [(x,y,0)]
         else:
-            positions = [(0,d/2+5),(-width/3,d/2+5),(width/3,d/2+5),
-                         ((w+width)/2+5,-depth/2),(-(w+width)/2-5,-depth/2)]
-        for u,v in positions:
-            x,y,_ = sj.transform_cm((u,v,0),row['workAnchorCm'],yaw)
+            if dining:
+                offsets = [(side*((width+w)/2+gap),-depth/2)] if side else [(width/4,d/2+gap)]
+            else:
+                offsets = [(0,d/2+5),(-width/3,d/2+5),(width/3,d/2+5),
+                           ((w+width)/2+5,-depth/2),(-(w+width)/2-5,-depth/2)]
+            positions = [sj.transform_cm((u,v,0),row['workAnchorCm'],yaw) for u,v in offsets]
+        for x,y,_ in positions:
             x,y = round(x),round(y)
             envelope = box((x,y),w+3,d+3,yaw)
             if space.blocked(envelope):
@@ -622,13 +708,13 @@ def back_stock(rows,links,space,catalog,heights):
             z = apron_height(heights,hub,x,y)
             if z<45 or max(abs(h-z) for h in levels)>3:
                 continue
-            if dining:
+            if dining or bazaar:
                 z = slab_top(heights,hub,x,y)
                 if z is None or any(slab_top(heights,hub,a,b)!=z for a,b,_ in points):
                     continue
-                if side:
+                if bazaar or side:
                     lane = row['walkLaneClearCm']
-                    front = sj.transform_cm((0,-(d+lane)/2,0),(x,y,z),yaw)
+                    front = sj.transform_cm((0,-(d+lane)/2-(2 if bazaar else 0),0),(x,y,z),yaw)
                     walk = box(front,w,lane,yaw)
                     if space.blocked(walk,aisle=True):
                         continue
@@ -638,9 +724,13 @@ def back_stock(rows,links,space,catalog,heights):
             for item in items:
                 item['layer'] = 'Functional' if item['layer']=='Primary' else item['layer']
                 item['locationCm'] = sj.transform_cm(item.pop('offsetCm'),origin,yaw)
+                if bazaar:
+                    item['yawDeg'] = (item['yawDeg']+yaw-row['workYawDeg']+180)%360-180
             row['backStock'] = items
             break
         else:
+            if bazaar:
+                raise ValueError(f'{key}: display lacks level paving or a clear approach')
             if dining:
                 raise ValueError(f'{key}: dining return lacks level paving or a clear approach')
 
@@ -650,7 +740,22 @@ def plans(layout,heights):
     lots,links = ({r['id']:r for r in layout[k]} for k in ('Lots','Links'))
     context = catalog,lots,links,layout['DistrictById'],heights
     space = reservations(layout,catalog)
-    stalls = [resolve(s,context,space) for s in layout['Stalls']]
+    # The assembly also checks these extra feet against all published
+    # pitches. Reserve them here before choosing any work area.
+    half = catalog['SM_Conn_OverheadSpan_02']['spanCm'][1]/2-14
+    for key,_,x,_ in BAZAAR_SHADES:
+        part = next(r for r in layout['Connectives'] if r['id']==key)
+        v = part['centerCm'][1]
+        for y in (v-half,v+half):
+            space.add(box((x,y),48,46,0))
+    stalls = []
+    for seed in layout['Stalls']:
+        stall = resolve(seed,context,space)
+        # The second row belongs to the cart. Reserve it before fitting
+        # the next pitch so the eastern crossing keeps its existing aisle.
+        if stall['id'] in BAZAAR_PITCHES:
+            back_stock([stall],links,space,catalog,heights)
+        stalls.append(stall)
     scenes = [resolve(s,context,space) for s in layout['Scenes']]
     for rows,expected in ((stalls,(36,84,16,42,14,12)),(scenes,(24,32,14,24,24,12))):
         counts = Counter(r['district'] for r in rows)
@@ -659,7 +764,7 @@ def plans(layout,heights):
     if len({s['hubId'] for s in stalls})!=16 or len({s['task'] for s in scenes})!=130:
         raise ValueError('hub or scene coverage mismatch')
     validate(stalls+scenes,catalog)
-    back_stock(stalls+scenes,links,space,catalog,heights)
+    back_stock([r for r in stalls if r['id'] not in BAZAAR_PITCHES]+scenes,links,space,catalog,heights)
     return scenes+stalls
 
 
