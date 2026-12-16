@@ -12,6 +12,7 @@ from __future__ import annotations
 import itertools
 import math
 import sys
+from collections import Counter
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -686,6 +687,47 @@ def cloth_overlay(m, maps):
     return use
 
 
+# Keep all three source slots and their LOD0 bindings. On the two shared
+# instances below, rigid LOD1/2 triangles can select the same textures with
+# a flat corner tag. This saves two draw submissions per complete section set.
+PROP_SECTIONS = {
+    'Architecture':('TradeClamp','TimberWrap','StreetDressingClamp'),
+    'InteriorProp':('HouseholdClampDry','FurnitureWoodWrapDry','TextilesCeramicsClampDry'),
+}
+PROP_SWITCH = 'UsePropSections'
+
+
+def section_maps(m, family, maps):
+    if not batch.CITY_SURFACES or family not in PROP_SECTIONS:
+        return maps
+    attr = graph._node(m,ue.MaterialExpressionVertexColor)
+    opacity = graph._mask(m,attr,'A',r=True)
+    # Black, red and green label whole faces. White (no color buffer) and
+    # painted wind weights on other users of the instance select the base.
+    codes = graph._shader_math(m,'Rigid prop section','FLOAT2',{'V':attr,'Coverage':opacity},
+        'return step(.999, Coverage) * step(.999, V.rg - V.gr - V.bb);',-600,0)
+    wood = graph._mask(m,codes,'',r=True)
+    trim = graph._mask(m,codes,'',g=True)
+    merged = []
+    for (suffix,kind),base in zip(pbr_types(),maps,strict=True):
+        sources = []
+        for slot in PROP_SECTIONS[family][1:]:
+            folder,plate = PLATES[slot.removesuffix('Dry')].split('/')
+            tex = load(CITY+folder+'/T_'+plate+'_'+suffix)
+            node = graph._tex_sample(m,tex,kind)
+            node.set_editor_property('sampler_source',ue.SamplerSourceMode.SSM_FROM_TEXTURE_ASSET)
+            sources.append(node)
+        first = graph._lerp(m,base,'RGB',sources[0],'RGB',wood)
+        second = graph._lerp(m,first,'',sources[1],'RGB',trim)
+        sw = graph._node(m,ue.MaterialExpressionStaticSwitchParameter)
+        sw.set_editor_property('parameter_name',PROP_SWITCH)
+        sw.set_editor_property('default_value',False)
+        connect(second,'',sw,'True')
+        connect(base,'RGB',sw,'False')
+        merged.append(sw)
+    return merged
+
+
 def urban_master(family, world, motion, mf, defaults):
     m = material(batch.MASTER_ROOT+'M_Murim'+family)
     maps = []
@@ -699,7 +741,7 @@ def urban_master(family, world, motion, mf, defaults):
     if fabric:
         m.set_editor_property('two_sided',True)
         alpha = graph._lerp(m,alpha,'',graph._const(m,1.),'',cloth_overlay(m,maps))
-    albedo, normal, orm = maps
+    albedo, normal, orm = section_maps(m,family,maps)
     ao = graph._mask(m,orm,'',r=True)
     roughness = graph._mask(m,orm,'',g=True)
     inputs = {'ColorIn':albedo,'Variation':variation(m,'Variation',0),'Wear':variation(m,'Wear',2),
@@ -823,8 +865,135 @@ def urban_instances(meshes, world, motion, mf):
     return instances
 
 
+# UE's LOD rebuild welds different half-precision UVs at coincident
+# positions on these cloth seams. Keep their original render buffers.
+PROP_UV_SEAMS = frozenset({
+    'SM_Trade_Domestic_15','SM_Trade_Domestic_23',
+    'SM_Trade_Sign_03','SM_Trade_Sign_18','SM_Trade_Sign_38',
+})
+
+
+def prop_section_slots(row, family):
+    # Fabric uses its own wind, alpha and roughness. Only the timber
+    # and fittings are rigid. Lettering always keeps a separate draw.
+    return PROP_SECTIONS[family][:2] if row.get('fabric') else PROP_SECTIONS[family]
+
+
+def prop_section_family(row):
+    if row['category']=='Garden' or row['id'] in PROP_UV_SEAMS:
+        return None
+    if row['artId']=='ART-026':
+        family = 'InteriorProp'
+    elif row['artId']=='ART-027' and row['id'].startswith('SM_Trade_'):
+        family = 'Architecture'
+    else:
+        return None
+    expected = set(PROP_SECTIONS[family])
+    if row['category']=='Sign':
+        expected.add('LetteringClamp')
+    if set(row['slots'])!=expected or len(row['slots'])!=len(expected):
+        return None
+    # A shared pass must never cross an exposure, wetness or shader boundary.
+    bindings = [binding(row,s) for s in prop_section_slots(row,family)]
+    if any(f!=family or values!=bindings[0][3] for _,f,_,values in bindings):
+        raise ValueError(f"{row['id']}: incompatible material sections")
+    return family
+
+
+def enable_prop_sections(meshes, repair):
+    """Upgrade only city-local materials. Reopening is strictly read-only."""
+    targets = {}
+    for _,_,row in meshes.values():
+        family = prop_section_family(row)
+        if family:
+            path = binding(row,PROP_SECTIONS[family][0])[0]
+            if targets.setdefault(family,path)!=path:
+                raise ValueError(f'{family}: conflicting shared prop instances')
+    for family,path in targets.items():
+        master = load(batch.MASTER_ROOT+'M_Murim'+family)
+        mi = load(path)
+        if mi.get_editor_property('parent')!=master:
+            raise ValueError(f'{path}: wrong prop master')
+        if PROP_SWITCH not in {str(n) for n in mel.get_static_switch_parameter_names(master)}:
+            if not repair:
+                raise ValueError(f'{path}: run sj-rebind before assembly')
+            defaults = {k:mel.get_material_default_texture_parameter_value(master,k) for k,_ in pbr_types()}
+            urban_master(family,load(graph.MPC_PATH),load(CLOCK),load(WEATHER),defaults)
+        if not mel.get_material_instance_static_switch_parameter_value(mi,PROP_SWITCH):
+            if not repair:
+                raise ValueError(f'{path}: section selection disabled')
+            graph._set_static_switch(mi,PROP_SWITCH,True)
+            mel.update_material_instance(mi)
+            if not mel.get_material_instance_static_switch_parameter_value(mi,PROP_SWITCH):
+                raise ValueError(f'{path}: failed to enable section selection')
+            stats(mi)
+            batch.save(mi)
+
+
+def section_ids(data):
+    _,ids,valid = ue.GeometryScript_Materials.get_all_triangle_material_i_ds(data)
+    if not valid:
+        raise ValueError('Missing material IDs')
+    return list(ue.GeometryScript_List.convert_index_list_to_array(ids))
+
+
+def pack_prop_lods(mesh, row, slots, data, repair):
+    family = prop_section_family(row)
+    if not family:
+        return 0
+    label = row['id']
+    order = [slots.index(s) for s in prop_section_slots(row,family)]
+    colors = ((0.,0.,0.,1.),(1.,0.,0.,1.),(0.,1.,0.,1.))[:len(order)]
+    queries = ue.GeometryScript_MeshQueries
+    packed,changed = 0,False
+    for lod in (1,2):
+        batch.read_lod(mesh,lod,data)
+        ids = section_ids(data)
+        original = Counter(ids)
+        # A reduction can already have dropped a source section. Leave
+        # incomplete sets alone instead of shifting their material IDs.
+        writing = set(order)<=original.keys()
+        if writing:
+            if not repair or (queries.get_has_vertex_colors(data) and not row.get('fabric')):
+                raise ValueError(f'{label} LOD{lod}: unexpected source sections or paint')
+            for slot,rgba in zip(order,colors,strict=True):
+                _,faces = ue.GeometryScript_MeshSelection.select_mesh_elements_by_material_id(data,slot)
+                ue.GeometryScript_VertexColors.set_mesh_selection_vertex_color(
+                    data,faces,ue.LinearColor(*rgba),ue.GeometryScriptColorFlags(),True)
+                if slot!=order[0]:
+                    ue.GeometryScript_Materials.remap_material_i_ds(data,slot,order[0])
+            batch.bake_lod(mesh,lod,data)
+            batch.read_lod(mesh,lod,data)
+            ids = section_ids(data)
+            changed = True
+        elif len(original)==2 and len(order)==len(slots)==3 and not queries.get_has_vertex_colors(data):
+            continue
+        if (order[0] not in ids or set(order[1:]).intersection(ids)
+                or not queries.get_has_vertex_colors(data)):
+            raise ValueError(f'{label} LOD{lod}: lost prop faces or palette')
+        decoded = Counter()
+        for i,slot in enumerate(ids):
+            if slot!=order[0]:
+                decoded[slot] += 1
+                continue
+            _,a,b,c,valid = queries.get_triangle_vertex_colors(data,i)
+            tag = (a.r,a.g,a.b,a.a)
+            if not valid or a!=b or a!=c or tag not in colors:
+                raise ValueError(f'{label} LOD{lod} face {i}: invalid or interpolated material ID')
+            decoded[order[colors.index(tag)]] += 1
+        if set(decoded)!=set(range(len(slots))) or (writing and original!=decoded):
+            raise ValueError(f'{label} LOD{lod}: material distribution changed')
+        packed += 1
+    if changed:
+        batch.save(mesh)
+    return packed
+
+
 def bind_meshes(meshes, instances=None):
     ue.log(f'[SJ] shared atlases={audit_atlases(meshes)}/24 for 606 variants')
+    packed = 0
+    if batch.CITY_SURFACES:
+        enable_prop_sections(meshes,instances is not None)
     conflicts = []
     scratch = ue.DynamicMesh()
     for number, (name, (item,nanite,row)) in enumerate(sorted(meshes.items())):
@@ -842,6 +1011,8 @@ def bind_meshes(meshes, instances=None):
         targets = [p+'.'+p.rsplit('/',1)[-1] for p in targets]
         try:
             batch.tune_reduction(asset, row, nanite, scratch, instances is not None)
+            if batch.CITY_SURFACES and not nanite:
+                packed += pack_prop_lods(asset,row,slots,scratch,instances is not None)
             batch.sj.validate_editor_readback(asset,row=row,materials=targets)
         except ValueError as exc:
             ue.log_warning(f'[SJ] BIND CONFLICT {exc}')
@@ -853,6 +1024,7 @@ def bind_meshes(meshes, instances=None):
     if conflicts:
         raise RuntimeError(f'Binding/readback failed for {len(conflicts)} meshes: {conflicts}')
     batch.check_windows(meshes)
+    ue.log(f'[SJ] {packed} prop LODs with shared rigid sections verified')
     ue.log(f'[SJ] {len(meshes)} mesh bindings verified')
     scratch.reset()
     ue.SystemLibrary.collect_garbage()

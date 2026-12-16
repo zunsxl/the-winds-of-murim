@@ -16,6 +16,7 @@ sys.path[:0] = [str(ROOT/'tools/art'),str(ROOT/'tools/ue_import')]
 from test_shuangjin_floors import inspect_fbx_extended, sj, triangles
 from build_shuangjin_scenes import terrain
 from assemble_shuangjin import light_plan
+import build_shuangjin_materials_vfx as materials
 
 
 def world(vertices, pose):
@@ -92,6 +93,35 @@ def placements(district):
 
 
 class TestShuangjinSites(unittest.TestCase):
+    def test_rigid_prop_sections(self):
+        targets = {f:set() for f in materials.PROP_SECTIONS}
+        for row in catalog().values():
+            family = materials.prop_section_family(row)
+            if row['id'] in materials.PROP_UV_SEAMS or row['category']=='Garden' or row['artId'] not in ('ART-026','ART-027'):
+                self.assertIsNone(family,row['id'])
+            if not family:
+                continue
+            slots = materials.prop_section_slots(row,family)
+            separate = set()
+            if row.get('fabric'):
+                separate.add('StreetDressingClamp')
+                self.assertEqual(materials.binding(row,'StreetDressingClamp')[1],'StreetFabric')
+            if row['category']=='Sign':
+                separate.add('LetteringClamp')
+            self.assertEqual(set(row['slots'])-set(slots),separate)
+            maps = [materials.binding(row,s) for s in slots]
+            self.assertEqual(len({m[2] for m in maps}),len(slots))
+            self.assertTrue(all(m[1]==family and m[3]==maps[0][3] for m in maps))
+            targets[family].add(maps[0][0])
+        self.assertTrue(all(len(paths)==1 for paths in targets.values()))
+        self.assertEqual(materials.audit_atlases({k:(None,None,v) for k,v in catalog().items()}),19)
+        # A fabric-bearing prop must only share its rigid sections.
+        plain = catalog()['SM_Trade_Goods_31']
+        self.assertEqual(materials.prop_section_family(plain),'Architecture')
+        self.assertEqual(materials.prop_section_slots(dict(plain,fabric=True),'Architecture'),
+                         ('TradeClamp','TimberWrap'))
+        self.assertIsNone(materials.prop_section_family(dict(plain,slots=plain['slots'][:2])))
+
     def test_lantern_street_pools(self):
         # The 1.35x street boost applies equally to spans and single lamps.
         # Check the plan after selection, including the pools at shop doors.
