@@ -12,9 +12,10 @@ import unittest
 import numpy as np
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT/'tools/art'))
+sys.path[:0] = [str(ROOT/'tools/art'),str(ROOT/'tools/ue_import')]
 from test_shuangjin_floors import inspect_fbx_extended, sj, triangles
 from build_shuangjin_scenes import terrain
+from assemble_shuangjin import light_plan
 
 
 def world(vertices, pose):
@@ -91,6 +92,36 @@ def placements(district):
 
 
 class TestShuangjinSites(unittest.TestCase):
+    def test_lantern_street_pools(self):
+        # The 1.35x street boost applies equally to spans and single lamps.
+        # Check the plan after selection, including the pools at shop doors.
+        layout = sj.load_layout()
+        rows = {key:r for d in range(1,7) for key,r in placements(d).items()}
+        pools = light_plan(layout,rows,catalog())
+        self.assertLessEqual(len(pools),140)
+        self.assertLessEqual(sum(p.get('shadow',False) for p in pools.values()),32)
+        self.assertLessEqual(sum(p.get('low',False) for p in pools.values()),24)
+        powers = {}
+        for name,pool in pools.items():
+            if not name.startswith('Entry_'):
+                continue
+            row = rows[name.removeprefix('Entry_')]
+            d = layout['DistrictById'][row['ownerId']]
+            family = catalog()[row['variant']]['category']
+            self.assertIn(family,('StreetLantern','LanternGarland'))
+            powers.setdefault((family,d==4),[]).append(pool['power'])
+        for family in ('StreetLantern','LanternGarland'):
+            other = powers[family,False]
+            street = powers[family,True]
+            self.assertTrue(other and street)
+            self.assertAlmostEqual(sum(street)/len(street),1.35*sum(other)/len(other))
+        # The bench holds a folded wrap. Both serving surfaces across the
+        # street should catch direct light while the resting place stays shaded.
+        for bracket,prop,lit in (('013','Wrap',False),('014','Pot',True),('015','Tray',True)):
+            pool = pools[f'Entry_BLD_D4_{bracket}_Lantern']
+            target = rows['NightMarket_'+prop]['locationCm']
+            self.assertEqual(math.dist(pool['pos'],target)<pool['radius'],lit,prop)
+
     def test_surface(self):
         # Ignore a wall, a downward face, and a ceiling above the search.
         face = np.array([[0.,0.,0.],[50.,0.,0.],[0.,50.,10.]])

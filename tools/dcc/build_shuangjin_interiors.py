@@ -1075,8 +1075,10 @@ def silk_counter():
     # for the tailor's pins and half-folded order. Keep the west stair free.
     counter = furnish('Counter',4,4,184,-275)
     furnish('Shelves',5,3,177,-222)
-    lay(counter,'Kettle','D13',38,0)
-    lay(counter,'Bolt','T2',-14,0)
+    # Serve from the aisle end. From the towpath the outer post otherwise
+    # hides the kettle, leaving steam rising from behind a timber upright.
+    lay(counter,'Kettle','D13',-39,0)
+    lay(counter,'Bolt','T2',17,0)
     side = furnish('Return',4,4,-262,-275,180)
     lay(side,'Tea','D17',22,0)
     lay(side,'Cup','C17',-32,8)
@@ -1090,7 +1092,7 @@ def silk_counter():
         furnish('Stool'+str(j),1,1,158,167+delta,90)
     for j,(code,x,y) in enumerate(SERVICE['tea']):
         lay(guests,'Dining'+str(j),code,x,y)
-    rear = furnish('WorkBench',0,0,-273,250)
+    rear = furnish('WorkBench',0,0,-194,250)
     lay(rear,'TradeTools','D2',36,0)
     lay(rear,'Work','P15',-38,0)
     lay(rear,'Wear','W2',-38,-27)

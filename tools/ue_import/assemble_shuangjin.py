@@ -1264,12 +1264,12 @@ def light_plan(layout,rows,catalog):
                 x,y,z = row['locationCm']
                 garland = family=='LanternGarland'
                 height = catalog[row['variant']]['spanCm'][2]
-                power = (1100 if garland else 880)*(1.35 if d==4 else 1.)
+                # Keep the rest bench in the west arcade out of direct glare.
+                # The two opposite service counters need the wider pool.
                 radius = 695 if garland else 510
-                if garland and d==4:
-                    # Leave a cool band between the crossing spans and
-                    # let the lower pools on the counters carry the light.
-                    power,radius = 1080,590
+                if row['id']=='BLD_D4_013_Lantern':
+                    radius = 235
+                power = (1100 if garland else 880)*(1.35 if d==4 else 1.)
                 pools['Entry_'+row['id']] = dict(pos=(x,y,z-height*(.84 if garland else .62)),
                                                 power=power,radius=radius,shadow=i<2)
         candidates = sorted(shops[d],key=lambda r:(not r['id'].startswith(('BLD_D2_035_', 'BLD_D4_014_')),
@@ -1733,6 +1733,7 @@ def verify_lighting(snapshot,layout,rows,catalog):
                 and math.dist(actor.get_actor_location().to_tuple(),record['pos'])<.01
                 and comp.get_editor_property('intensity_units')==ue.LightUnits.LUMENS
                 and abs(comp.get_editor_property('intensity')-record['power'])<.01
+                and abs(comp.get_editor_property('attenuation_radius')-record['radius'])<.01
                 and comp.get_editor_property('use_temperature') and comp.get_editor_property('temperature')==2650
                 and comp.get_editor_property('max_draw_distance')==(1800 if record.get('room') else 3200)
                 and comp.get_editor_property('max_distance_fade_range')==600
