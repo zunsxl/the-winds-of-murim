@@ -598,6 +598,9 @@ def course_uv(u,v):
     return .004+.992*u, .996-.992*v
 
 
+RAISED_SILLS = {'BLD_D1_027','BLD_D2_064','BLD_D2_065'}
+
+
 def front_steps(m,lot,h):
     """The long fifth-course stone runs crosswise, including oblique shopfronts."""
     x,y,z = m.row['sockets']['Sill_'+lot['id']]
@@ -616,6 +619,14 @@ def front_steps(m,lot,h):
                    top_uv=[(l,1-t),(l,1-f),(r,1-f),(r,1-t)])
         else:
             m.loft([ring(a,b,-depth),ring(a,b,0)],mat)
+    if lot['id'] in RAISED_SILLS:
+        # Two shallow rises from boards to quay. Bridge the doorway rebate
+        # with a buried seat. The bevel stops at the inside of the jambs.
+        step(-11,0,z-1,266,18,26,PAVE,True)
+        step(20,0,z+3.5,266,48,31,SILL,True)
+        for s in SIDES:
+            step(20,s*141,z+7.5,18,48,40,STONE)
+        return
     delta = z-grade(h,x+dx*182,y+dy*182)
     count = min(5,max(1,round(abs(delta)/16)))
     rise = max(-17,min(17,delta/count))
@@ -674,6 +685,16 @@ def stations(path):
     return xy,forward[:,::-1]*[1,-1],np.interp(cuts,distance,[p.z for p in path])
 
 
+# At these three inside bends the curved shoulder passes through the
+# downhill corner of a house. Side in the station frame, corner XY, cut cm.
+KERB_RETURNS = {
+    'LNK_D1_CenterMarketLane': (-1,-10115,-1232,40),
+    'LNK_D2_BazaarEastAvenue': (-1,3029,-117,59),
+    'LNK_D3_GuildhallPromenade': (1,-1652,-24966,63),
+    'LNK_D6_EastRidgeVillage': (1,4312,20302,96),
+}
+
+
 def ribbon(m,link,h):
     xy,normal,z = stations(spline(link['pointsCm']))
     half = link['widthCm']/2
@@ -685,6 +706,13 @@ def ribbon(m,link,h):
     for i,(x,y) in enumerate(xy):
         z[i] = min(high-12,max(z[i],grade(h,x,y)+1)+3)
     distances = np.r_[0.,np.cumsum(np.linalg.norm(np.diff(xy,axis=0),axis=1))]
+    inset = np.zeros_like(distances)
+    side = 0
+    if link['id'] in KERB_RETURNS:
+        side,x,y,cut = KERB_RETURNS[link['id']]
+        nearest = np.linalg.norm(xy-(x,y),axis=1).argmin()
+        run = abs(distances-distances[nearest])
+        inset = cut*np.clip((810-run)/570,0,1)
     previous = None
     if not m.eye or stepped:
         k = len(xy)//3
@@ -704,6 +732,8 @@ def ribbon(m,link,h):
         if stepped:
             heights[:] = 14*math.floor(np.mean(heights)/14)+7
         def point(t,u,dz=0):
+            if side*u>0:
+                u -= side*inset[j+t]
             return (*(xy[j+t]+normal[j+t]*u),heights[t]+dz)
         # LD1: continuous courses along the actual arc. Narrow longitudinal
         # channels separate the bevelled kerbs from the moving footway.
@@ -742,7 +772,11 @@ def ribbon(m,link,h):
         across = Vector((-forward[1],forward[0],0))
         up = along.cross(across).normalized()
         center = Vector((*((a+b)/2),np.mean(heights)))
-        m.hulls.append([center+along*i*(math.hypot(length,dz)/2+2)+across*k*half+up*depth
+        # The UBX across vector points opposite to the profile normal.
+        # Fit the taper at mid-span and leave the opposite kerb fixed.
+        shift = (inset[j]+inset[j+1])/4
+        center += across*(side*shift)
+        m.hulls.append([center+along*i*(math.hypot(length,dz)/2+2)+across*k*(half-shift)+up*depth
                         for depth in (-48,0) for i,k in CORNERS])
 
 
@@ -836,7 +870,51 @@ def bazaar_landing(m,edge,apron):
     course(-2730,quay,-70,b,z,True,2)
 
 
-def plaza(m,link,h,pits):
+def hub_flags(a,b,w,d,top,lots):
+    """Return the uncovered rectangles of one paving chart in [0,1] UVs.
+
+    The outer 18 cm of each house is occupied by its baseboard. Trace the
+    cut within that band in short steps so each partial flag and its UBX
+    have the same outline. Keep the exposed front edge behind the sill.
+    """
+    nx,ny = math.ceil(w/10),math.ceil(d/10)
+    covered = None
+    for lot in lots:
+        x,y,z = lot['centerCm']
+        u,v = lot['footprintCm'][0]
+        reach = math.hypot(u,v)+55
+        if top<z-3 or abs(x-a)>reach+w/2 or abs(y-b)>reach+d/2:
+            continue
+        if covered is None:
+            dx = (np.arange(nx)+.5)*w/nx-w/2
+            dy = (np.arange(ny)[:,None]+.5)*d/ny-d/2
+            covered = np.zeros((ny,nx),dtype=bool)
+        angle = math.radians(lot['yawDeg'])
+        c,s = math.cos(angle),math.sin(angle)
+        across = np.abs(c*(dx+a-x)+s*(dy+b-y))
+        into = c*(dy+b-y)-s*(dx+a-x)
+        covered |= (across<abs(u)-9)&(into<abs(v)-9)&(into>-abs(v)-8)
+        if lot['id'] in RAISED_SILLS:
+            covered |= (across<139)&(into>-abs(v)-38)&(into<-abs(v))
+    if covered is None or not covered.any():
+        yield 0,0,1,1
+        return
+
+    # Fuse equal runs down the chart. No miniature colliders in the room.
+    active = {}
+    for j in range(ny+1):
+        spans = set()
+        if j<ny:
+            edges = np.flatnonzero(np.diff(np.r_[True,covered[j],True]))
+            spans = set(zip(edges[::2],edges[1::2]))
+        for pair in list(active):
+            if pair not in spans:
+                yield pair[0]/nx,active.pop(pair)/ny,pair[1]/nx,j/ny
+        for pair in sorted(spans):
+            active.setdefault(pair,j)
+
+
+def plaza(m,link,h,pits,lots):
     """Follow the finished grade. Leave canal water and planting beds exposed."""
     x,y,z = link['centerCm']
     w,d = link['halfCm']
@@ -855,12 +933,15 @@ def plaza(m,link,h,pits):
             if ground<=20:
                 continue
             top = min(m.row['boundsCm'][5]-6,ground+3)
-            # One load-bearing slab, not a loose raised surface wafer.
-            # Carry the flagstone course across the complete hub apron.
-            corners = [(a+sx*w/nx,b+sy*d/ny) for sx,sy in CORNERS]
-            m.loft([[(u,v,top+dz) for u,v in corners] for dz in (-49,1.5)],PAVE,
-                   top=FLAG,top_uv=[course_uv((sx+1)*.5,(sy+1)*.5) for sx,sy in CORNERS])
-            m.block((a,b,top-23.75),(2*w/nx,2*d/ny,50.5))
+            # Clip the load-bearing slab and its top chart together.
+            sw,sd = 2*w/nx,2*d/ny
+            for l,t,r,f in hub_flags(a,b,sw,sd,top+1.5,lots):
+                uv = [(l,t),(r,t),(r,f),(l,f)]
+                corners = [(a+sw*(u-.5),b+sd*(v-.5)) for u,v in uv]
+                m.loft([[(u,v,top+dz) for u,v in corners] for dz in (-49,1.5)],PAVE,
+                       top=FLAG,top_uv=[course_uv(u,v) for u,v in uv])
+                m.block((a+sw*(l+r-1)/2,b+sd*(t+f-1)/2,top-23.75),
+                        (sw*(r-l),sd*(f-t),50.5))
 
 
 def revet(m,h,axis,a,b,face,back,*,water=False,cap=None,market=False):
@@ -999,7 +1080,7 @@ def canal_returns(m,h,layout,district):
         m.inside = ((-1720,-3450,172),(-2310,-2890,208))
 
 
-def terrace_returns(m,h):
+def terrace_returns(m,h,lots):
     """Skin steep H16 cells with dressed vertical-course masonry in their own frame.
 
     Include neighbours of inclines and the toe; don't project cobbles down a
@@ -1011,6 +1092,18 @@ def terrace_returns(m,h):
     cells = steep[1:,1:]|steep[:-1,1:]|steep[1:,:-1]|steep[:-1,:-1]
     yy,xx = np.nonzero(cells)
     visible = ((xx-504)*100>=left)&((xx-503)*100<=right)&((yy-504)*100>=north)&((yy-503)*100<=south)
+    # Fade the facing into a level foundation. The two-centimetre relief
+    # on an exposed cliff exceeds the floor allowance on some terraces.
+    relief = np.full(h.shape,2.)
+    for lot in lots:
+        if lot['kind']!='Modular':
+            continue
+        z = lot['centerCm'][2]
+        a,b,c,d = sj.footprint_bounds(lot)
+        area = np.s_[504+math.floor(b/100):505+math.ceil(d/100),
+                     504+math.floor(a/100):505+math.ceil(c/100)]
+        delta = z-h[area]
+        relief[area] = np.where((delta>=1)&(delta<3),.7,relief[area])
     points = {}
     for i,j in zip(xx[visible],yy[visible]):
         corners = [(i,j),(i+1,j),(i+1,j+1),(i,j+1)]
@@ -1018,7 +1111,7 @@ def terrace_returns(m,h):
             continue
         for x,y in corners:
             if (x,y) not in points:
-                points[x,y] = m.points([((x-504)*100,(y-504)*100,h[y,x]+2)])[0]
+                points[x,y] = m.points([((x-504)*100,(y-504)*100,h[y,x]+relief[y,x])])[0]
         a,b,c,d = [points[p] for p in corners]
         m.face([a,b,c],STONE)
         m.face([a,c,d],STONE)
@@ -1057,6 +1150,12 @@ def street_limits(m,links,lots):
     # At the highest landing the guard is 110 cm; footings descend 220 cm
     # at the bottom of the district. Open-air docks use through-piles below.
     x,y,z = max(candidates,key=lambda p:p[2])
+    # The padded bounds at these bends clip the corner of the adjacent
+    # room. Bed the posts on the edge of the actual top landing instead.
+    if m.name=='SM_Street_D3_Connections':
+        x,y = 13685,-17202  # Customs Avenue, past the broker's office
+    if m.name=='SM_Street_D4_Connections':
+        x,y = 13435,14382   # Teahouse Ridge, past the music salon
     m.box(STONE,(x,y,z-16),(177,57,32),1,solid=True)
     for s in SIDES:
         newel(m,x+66*s,y,z,high,True)
@@ -1075,10 +1174,10 @@ def street(m,layout,h):
         if link['kind'] in ('street','quay','alley','stair_street'):
             ribbon(m,link,h)
         elif link['kind']=='hub':
-            plaza(m,link,h,pits)
+            plaza(m,link,h,pits,[lot for lot in lots if lot['kind']=='Modular'])
     if district in ('D1','D2'):
         canal_returns(m,h,layout,district)
-    terrace_returns(m,h)
+    terrace_returns(m,h,layout['Lots'])
     for lot in lots:
         if lot['kind']!='OpenAir':
             front_steps(m,lot,h)
