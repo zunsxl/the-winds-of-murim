@@ -2034,7 +2034,11 @@ if __name__=='__main__':
     elif '-SJHandoff' in ue.SystemLibrary.get_command_line():
         signature = verify_saved()
         world = ue.get_editor_subsystem(ue.UnrealEditorSubsystem).get_editor_world()
-        framing.export(world,sj.load_layout(),signature,ROOT/'Saved')
+        def handoff():
+            yield from framing.wait_for_collision(world)
+            framing.export(world,sj.load_layout(),signature,ROOT/'Saved')
+            ue.log(f'[SJ10] Handoff complete: {signature}')
+        materials.run_preview(handoff())
     elif '-SJSurvey' in ue.SystemLibrary.get_command_line():
         # Optional scouting pass: a bounded list of [phase,eye,aim] records.
         # Only diagnostic filenames are generated. Never overwrite the checkpoint.

@@ -5,7 +5,6 @@ import io
 import json
 import sys
 import tempfile
-import types
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -38,6 +37,8 @@ class CitySteps(unittest.TestCase):
                 expected = "/Game/Maps/L_Shuangjin" if city else "/Engine/Maps/Templates/Template_Default"
                 self.assertEqual(plan["map"], expected)
                 self.assertIn("-SJCitySurfaces", plan["editor_flags"])
+                self.assertEqual("-NoAssetRegistryCacheRead" in plan["editor_flags"],
+                                 action in {"sj-assemble", "sj-lock", "sj-handoff"})
                 if flag:
                     self.assertIn(flag, plan["editor_flags"])
                 self.assertEqual("-SJBuildOnly" in plan["editor_flags"],
@@ -47,13 +48,63 @@ class CitySteps(unittest.TestCase):
         with mock.patch.dict("os.environ", {"UE_EDITOR_CMD": sys.executable, "TWOM_USE_WIN_MIRROR": "0"}), \
                 mock.patch.object(runner, "_load_env_local", return_value={}), \
                 mock.patch.object(runner, "_to_win_path", side_effect=lambda path: path), \
-                mock.patch.object(runner.subprocess, "run", return_value=types.SimpleNamespace(returncode=4)) as run:
+                mock.patch.object(runner.subprocess, "Popen") as run:
+            child = run.return_value.__enter__.return_value
+            child.stdout = io.BytesIO()
+            child.wait.return_value = 4
             self.assertEqual(runner.main(["--steps", "sj-lock"]), 4)
             cmd = run.call_args.args[0]
             self.assertIn("-SJLock", cmd)
             self.assertIn("-SJCitySurfaces", cmd)
             self.assertIn("/Game/Maps/L_Shuangjin", cmd)
             self.assertIn(f"-ExecutePythonScript={ROOT / 'tools/ue_import/assemble_shuangjin.py'}", cmd)
+
+    def test_zero_exit_requires_completion_without_python_errors(self):
+        for step, marker in (
+            ("sj-import", "[SJ] Batch import complete: 18 meshes imported"),
+            ("sj-rebind", "[SJ] 799 mesh bindings verified"),
+            ("sj-build", "[SJ] Build complete"),
+            ("sj-readback", "[SJ] Serialized readback complete"),
+            ("sj-swatches", "[SJ] Preview complete"),
+            ("sj-assemble", "[SJ10] Saved 1432 actors"),
+            ("sj-lock", "[SJ10] Reopened 12059 placements"),
+            ("sj-preview", "[SJ] Preview complete"),
+            ("sj-survey", "[SJ] Preview complete"),
+            ("sj-handoff", "[SJ10] Handoff complete: signature"),
+        ):
+            flags = runner._city_launch(ROOT, step, runner.resolve_step_scripts(ROOT, step))
+            success = f"LogPython: {marker}\n"
+            for message, expected in (
+                (success, 0),
+                ("LogPython: started\nLogExit: Exiting.\n", 1),
+                (success + "LogPython: Error: KeyError\n", 1),
+                ("LogPython: Error: Traceback\n" + success, 1),
+            ):
+                with self.subTest(step=step, message=message), \
+                        mock.patch.object(runner.subprocess, "Popen") as popen, \
+                        contextlib.redirect_stdout(io.StringIO()) as out, \
+                        contextlib.redirect_stderr(io.StringIO()):
+                    child = popen.return_value.__enter__.return_value
+                    child.stdout = io.BytesIO(message.encode())
+                    child.wait.return_value = 0
+                    self.assertEqual(runner._run_editor(["editor"], {}, flags), expected)
+                    self.assertEqual(out.getvalue(), message)
+
+    def test_handoff_waits_for_instanced_collision(self):
+        with mock.patch.object(sys, "path", [str(ROOT / "tools/dcc"), *sys.path]):
+            import shuangjin_framing as framing
+
+        good = [dict(mesh=mesh, distanceCm=100.) for _, mesh in framing.GROUND_PROBES]
+        self.assertEqual(len(good), 6)
+        # The first frame misses the pier over water and hits landscape
+        # through a street. A transient valid frame must also be rejected.
+        cold = [None, dict(mesh="", distanceCm=116.), *good[2:]]
+        stale = [dict(mesh=good[0]["mesh"], distanceCm=87.), *good[1:]]
+        with mock.patch.object(framing, "trace", side_effect=cold+good+stale+good+good):
+            self.assertEqual(len(list(framing.wait_for_collision(None, 5))), 4)
+        with mock.patch.object(framing, "trace", return_value=None), \
+                self.assertRaisesRegex(RuntimeError, "SM_Port_FreightPier_03"):
+            list(framing.wait_for_collision(None, 3))
 
     def test_explicit_path_and_isolation(self):
         steps = "tools/ue_import/import_shuangjin_assets.py"

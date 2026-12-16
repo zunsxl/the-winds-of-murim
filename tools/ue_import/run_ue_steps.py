@@ -45,11 +45,13 @@ CITY_STEPS = {
     "sj-build": (_MATERIALS, _TEMPLATE, ("-SJBuildOnly",)),
     "sj-readback": (_MATERIALS, _TEMPLATE, ("-SJPreviewOnly", "-SJBuildOnly")),
     "sj-swatches": (_MATERIALS, _TEMPLATE, ("-SJPreviewOnly",)),
-    "sj-assemble": (_ASSEMBLE, _TEMPLATE, ()),
-    "sj-lock": (_ASSEMBLE, _CITY, ("-SJLock",)),
+    # --prepare moves the old OFPA packages outside the editor. A warm
+    # discovery cache can still list those GUIDs and omit new sector actors.
+    "sj-assemble": (_ASSEMBLE, _TEMPLATE, ("-NoAssetRegistryCacheRead",)),
+    "sj-lock": (_ASSEMBLE, _CITY, ("-SJLock", "-NoAssetRegistryCacheRead")),
     "sj-preview": (_ASSEMBLE, _CITY, ("-SJPreview",)),
     "sj-survey": (_ASSEMBLE, _CITY, ("-SJSurvey",)),
-    "sj-handoff": (_ASSEMBLE, _CITY, ("-SJHandoff",)),
+    "sj-handoff": (_ASSEMBLE, _CITY, ("-SJHandoff", "-NoAssetRegistryCacheRead")),
 }
 STEP_ALIASES.update({name: step[0] for name, step in CITY_STEPS.items()})
 
@@ -248,6 +250,53 @@ def _prepare_ue_run_env(
     return run_env
 
 
+def _city_completion(flags: Tuple[str, ...]) -> bytes:
+    """Require the last diagnostic from the requested action, including render callbacks."""
+    if "-SJDeltaImport" in flags:
+        return b"[SJ] Batch import complete:"
+    if "-SJBuildOnly" in flags:
+        if "-SJRebind" in flags:
+            return b"mesh bindings verified"
+        if "-SJPreviewOnly" in flags:
+            return b"[SJ] Serialized readback complete"
+        return b"[SJ] Build complete"
+    if any(flag in flags for flag in ("-SJSurvey", "-SJPreview", "-SJPreviewOnly")):
+        return b"[SJ] Preview complete"
+    if "-SJHandoff" in flags:
+        return b"[SJ10] Handoff complete"
+    if "-SJLock" in flags:
+        return b"[SJ10] Reopened "
+    return b"[SJ10] Saved "
+
+
+def _run_editor(cmd: List[str], env: Dict[str, str], city: Tuple[str, ...], cwd: str | None = None) -> int:
+    if not city:
+        return subprocess.run(cmd, cwd=cwd, stdin=subprocess.DEVNULL, env=env, check=False).returncode
+    # UE can exit with code 0 after a Python exception. Preserve the live log
+    # while checking the actual child output, never a prior editor log on disk.
+    marker = _city_completion(city)
+    complete = failed = False
+    with subprocess.Popen(cmd, cwd=cwd, env=env, stdin=subprocess.DEVNULL,
+                          stdout=subprocess.PIPE, stderr=subprocess.STDOUT) as editor:
+        assert editor.stdout is not None
+        for line in editor.stdout:
+            if hasattr(sys.stdout, "buffer"):
+                sys.stdout.buffer.write(line)
+                sys.stdout.buffer.flush()
+            else:
+                sys.stdout.write(line.decode("utf-8", errors="replace"))
+            complete |= b"LogPython:" in line and marker in line
+            failed |= b"LogPython: Error:" in line or b"Fatal error:" in line
+        rc = editor.wait()
+    if rc:
+        return rc
+    if failed or not complete:
+        reason = "editor script error" if failed else "missing " + marker.decode()
+        print(f"[UE-STEPS] Shuangjin failed ({reason}). See the editor output above.", file=sys.stderr)
+        return 1
+    return 0
+
+
 def _invoke_ue_process(
     ue_cmd: str,
     project_root_win: str,
@@ -272,16 +321,11 @@ def _invoke_ue_process(
             f'-unattended -nop4 -nosplash -nosound{rhi_tok} -stdout -FullStdOutLogOutput '
             '& set RC=!ERRORLEVEL! & popd & exit /b !RC!"'
         )
-        return subprocess.run(
-            ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", ps_cmd],
-            stdin=subprocess.DEVNULL,
-            env=run_env,
-            check=False,
-        ).returncode
+        return _run_editor(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", ps_cmd], run_env, city)
     uproject = f"{project_root_win}\\TheWindsOfMurim.uproject" if is_win_exe else str(repo_root / "TheWindsOfMurim.uproject")
     cmd = _build_ue_launch_command(ue_cmd, uproject, exec_arg, nullrhi, city)
-    print(f"[UE-STEPS] Executing: {' '.join(shlex.quote(c) for c in cmd)}")
-    return subprocess.run(cmd, cwd=str(repo_root), stdin=subprocess.DEVNULL, env=run_env, check=False).returncode
+    print(f"[UE-STEPS] Executing: {' '.join(shlex.quote(c) for c in cmd)}", flush=True)
+    return _run_editor(cmd, run_env, city, cwd=str(repo_root))
 
 
 def _run_launcher(args: argparse.Namespace) -> int:
