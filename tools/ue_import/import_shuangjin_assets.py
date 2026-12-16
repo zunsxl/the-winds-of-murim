@@ -364,6 +364,8 @@ class Plan:
         self.tailor_lane()
         self.customs_goods()
         self.shrine_approach()
+        self.lantern_fork()
+        self.night_tables()
 
     def site_items(self, district, prefix, frame, variant, bed=None):
         """Dress an authored support in its local frame. A ledge can be
@@ -382,6 +384,45 @@ class Plan:
                             ref['locationCm'], ref['yawDeg'], xyz, turn,
                             base, layer, connectors=ref['connectorIds'])
         return place
+
+    def night_tables(self):
+        """Street-edge tea service, with the covered tables out of the lane."""
+        anchor = 'CONN_D4_030'
+        hang = self.site_items(4,'NightMarket',anchor,'Conn_OverheadSpan_04')
+        for label,y in (('Kitchen',-269),('Shop',269)):
+            hang(label+'Paper','Light_StreetLantern_02',(-83,y,287))
+            hang(label+'Silk','Light_StreetLantern_05',(83,y,287))
+
+        place = self.site_items(4,'NightMarket',anchor,'Conn_OverheadSpan_04','Street_D4')
+        # In the span frame these stands sit on three different flag courses.
+        table = place('Tea','Trade_Amenity_06',(-118,-397,4.8125),180)
+        place('Seat','Trade_Amenity_01',(-116,-321,4.8125),180)
+        place('Pot','Trace_Ceramic_04',(26,9,88),21,table)
+        place('Cup','Trace_Ceramic_01',(19,-15,88),3,table)
+        place('Guest','Trace_Ceramic_09',(39,-10,88),-7,table)
+        place('Buns','Trace_Meal_04',(-17,1,88),-6,table)
+        place('Pair','Trace_Ceramic_06',(-18,-20,88),-3,table)
+        bench = place('Rest','Trade_Amenity_09',(394,368,3.25))
+        place('Wrap','Trace_Textile_08',(45,0,50),-8,bench)
+        side = place('Pickup','Trade_Amenity_10',(936,-301,9.5),180)
+        place('Tray','Trace_Meal_06',(-28,12,88),4,side)
+        place('Bowl','Trace_Ceramic_02',(-27,-14,88),7,side)
+        place('ToGo','Trade_Goods_07',(18,11,88),-3,side)
+        place('Dish','Trace_Meal_03',(10,-18,88),-2,side)
+        place('Slip','Trace_Document_04',(34,-19,88),13,side)
+
+    def lantern_fork(self):
+        place = self.site_items(4,'LanternFork','CONN_D4_048','Conn_MasonryRetain_10','Street_D4')
+        place('Screen','Conn_CourtyardWall_02',(324,-551,73),180)
+        place('West','Light_StreetLantern_03',(-389,-323,271),90)
+        place('East','Light_StreetLantern_03',(-462,312,271),90)
+        place('Shrub','Trade_Garden_02',(-236,-313,28),180)
+        place('Fern','Trade_Garden_13',(-154,-315,28),9)
+        place('Reeds','Trade_Garden_11',(-34,-314,53),-24)
+        place('Pot','Trade_Garden_19',(-363,274,22),17)
+        place('Bowl','Trade_Garden_09',(-289,277,22),-21)
+        place('Box','Trade_Garden_16',(160,-349,82),177)
+        place('Spray','Trade_Garden_15',(437,-390,102),3)
 
     def shrine_approach(self):
         from build_shuangjin_scenes import SHRINE_GALLERIES

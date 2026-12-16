@@ -1353,6 +1353,9 @@ def work_bed(m,recipe,finish):
         section(56,w/2,-74,-13)
     else:
         section(-w/2,w/2,-d,0)
+    if recipe['id']=='STL_D4_002':
+        # Return the stones beneath the tea service at the back of the stall.
+        section(-56,56,0,82)
     if recipe['id']=='STL_D6_002':
         votive, = recipe['backStock']
         if votive['variant']!='SM_Trade_Ritual_01':
@@ -1360,6 +1363,45 @@ def work_bed(m,recipe,finish):
         with m.frame(votive['locationCm'],yaw):
             m.box(STONE,(0,0,-28),(71,71,50),1.4,solid=True)
             m.box(PAVE,(0,0,-3),(73,73,6),.85,solid=True)
+
+
+def lantern_fork(m):
+    """Keep each cheek of the D4 turn level with its own tread."""
+    # The line of the lower lane bends out from beneath the flight.
+    # Cover the unfinished riser ends on the downhill side.
+    for a,b,z in zip(sj.FORK_EDGES,sj.FORK_EDGES[1:],sj.STAIR_LEVELS[10]):
+        x = (a+b)/2
+        for s in SIDES:
+            if s>0 and a>=300:
+                continue  # return into the upper shop's apron
+            outside = 265 if s<0 else 221
+            w = outside-200
+            y = s*(200+w/2)
+            m.box(STONE,(x,y,(z-63)/2),(b-a,w,z+63),1.4,solid=True)
+            m.box(PAVE,(x,y,z+7),(b-a,w+2,14),1.1,solid=True)
+    # A tiled screen closes the far side. Its base steps back to the
+    # lower, planted landing without crossing the main ascent.
+    def plinth(a,b,c,d,top):
+        centre = ((a+b)/2,(c+d)/2)
+        m.block((*centre,(top-64)/2),(b-a,d-c,top+64))
+        m.box(STONE,(*centre,(top-71)/2),(b-a,d-c,top+57),1.5)
+        m.box(PAVE,(*centre,top-4),(b-a+2,d-c+2,8),1.2)
+    plinth(52,596,-624,-474,73)
+    plinth(52,300,-474,-268,82)
+    plinth(300,557,-474,-268,102)
+    plinth(-330,-110,-366,-268,28)
+    plinth(-110,52,-366,-268,53)
+    plinth(-438,-243,223,323,22)
+    # Street lamps use a solid stone base, a mortised arm and a clear
+    # strap seat. Both brackets stay outside the walkable stair.
+    for s,x,y,z in ((-1,-389,-232,-12),(1,-462,221,-12)):
+        m.box(STONE,(x,y,z+9),(49,47,75),1.8,solid=True)
+        m.box(PAVE,(x,y,z+47),(54,51,10),1.2)
+        m.box(WOOD,(x,y,z+180),(16,16,270),1.1,solid=True)
+        m.box(WOOD,(x,y,z+313),(23,23,11),1)
+        m.box(WOOD,(x,y+s*48,z+295),(12,128,13),.9)
+        m.beam(WOOD,(x,y,z+239),(x,y+s*56,z+293),9)
+        m.box(WOOD,(x,y+s*91,z+286),(12,51,6),.7)
 
 
 def shrine_galleries(m):
@@ -1389,6 +1431,10 @@ def street(m,layout,h):
     if district in ('D1','D2'):
         canal_returns(m,h,layout,district)
     terrace_returns(m,h,layout['Lots'])
+    if district=='D4':
+        turn = next(r for r in layout['Connectives'] if r['id']=='CONN_D4_048')
+        with m.frame(turn['centerCm'],turn['yawDeg']):
+            lantern_fork(m)
     if district=='D6':
         gate = next(r for r in layout['Connectives'] if r['id']=='CONN_D6_006')
         with m.frame(gate['centerCm'],gate['yawDeg']):

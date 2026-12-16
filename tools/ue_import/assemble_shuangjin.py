@@ -1084,10 +1084,14 @@ def weather():
         effect(name, tag, pos)
 
 
-def spread(records, count):
-    """Farthest-point selection keeps pools on separate bends of the street."""
+def spread(records, count, *, anchors=()):
+    """Fill in the most distant bends after placing any required pools."""
     candidates = list(records)
     chosen = []
+    for key in anchors:
+        index = next((i for i,r in enumerate(candidates) if r['id']==key),None)
+        require(index is not None and len(chosen)<count, f'Invalid light anchor {key}')
+        chosen.append(candidates.pop(index))
     while candidates and len(chosen)<count:
         index = max(range(len(candidates)),key=lambda i:min((math.dist(candidates[i]['locationCm'],
                     r['locationCm']) for r in chosen),default=0))
@@ -1207,6 +1211,16 @@ def local_sources(layout, rows, catalog):
 # Additional point sources: 29 named rooms, 5 beacons, 24 Low-only fills.
 LIGHT_SCHEDULE = ((7,3,4),(8,5,7),(6,0,2),(9,9,7),(6,0,2),(5,0,2))
 
+# Keep an entrance pool for the worker or vendor as well as the hanging
+# lights. The first two of each set cast shadows at Medium and above. The
+# shrine brackets share a level pair of unshadowed pools on both tiers.
+ENTRY_ANCHORS = {
+    1: ('BLD_D1_028_Lantern','BLD_D1_027_Lantern'),
+    2: ('BLD_D2_013_Lantern','BLD_D2_065_Lantern','BLD_D2_064_Lantern'),
+    4: ('BLD_D4_014_Lantern','BLD_D4_013_Lantern','BLD_D4_015_Lantern','LanternFork_West'),
+    6: ('BLD_D6_013_Lantern','BLD_D6_011_Lantern','TideGate_EntryWest','TideGate_EntryEast'),
+}
+
 
 def light_plan(layout,rows,catalog):
     lots = {r['id']:r for r in layout['Lots']}
@@ -1245,13 +1259,19 @@ def light_plan(layout,rows,catalog):
         for family,count in (('StreetLantern',lanterns),('LanternGarland',garlands)):
             candidates = sorted(fixtures[d,family],key=lambda r:math.dist(hub,r['locationCm']))
             require(len(candidates)>=count,f'D{d} missing {family} lights')
-            for i,row in enumerate(spread(candidates,count)):
+            anchors = ENTRY_ANCHORS.get(d,()) if family=='StreetLantern' else ()
+            for i,row in enumerate(spread(candidates,count,anchors=anchors)):
                 x,y,z = row['locationCm']
                 garland = family=='LanternGarland'
                 height = catalog[row['variant']]['spanCm'][2]
                 power = (1100 if garland else 880)*(1.35 if d==4 else 1.)
+                radius = 695 if garland else 510
+                if garland and d==4:
+                    # Leave a cool band between the crossing spans and
+                    # let the lower pools on the counters carry the light.
+                    power,radius = 1080,590
                 pools['Entry_'+row['id']] = dict(pos=(x,y,z-height*(.84 if garland else .62)),
-                                                power=power,radius=695 if garland else 510,shadow=i<2)
+                                                power=power,radius=radius,shadow=i<2)
         candidates = sorted(shops[d],key=lambda r:(not r['id'].startswith(('BLD_D2_035_', 'BLD_D4_014_')),
                                                    math.dist(hub,r['locationCm'])))
         selected = spread(candidates,max(rooms,4))

@@ -44,13 +44,15 @@ CANAL_BED_CM = (0, 6100)
 # Four by eight 1 m cells inside each reserved garden, east of the round opening.
 MOON_BEDS = {'CONN_D5_011': (198, -179), 'CONN_D5_017': (200, 41)}
 # Tread elevations above each v3 connective socket. Level plazas have a
-# walk-through raised dais with a return flight. The D4 fork actually climbs
-# from 692 to 807 cm, so the last step meets the upper flagstone course.
+# walk-through raised dais with a return flight. On D4 the uphill flank
+# rises faster than the centre line. Shorten the middle runs to clear it.
+FORK_EDGES = (-490,-330,-220,-110,-15,52,126,200,300,490)
+FORK_CURB = 4
 STAIR_LEVELS = {
     3: (-8, 7, 22, 37, 52, 52, 52, 52, 37, 22, 7, -8),
     5: (-9, 6, 21, 36, 51, 66, 81, 81, 81, 81, 66, 51, 36, 21, 9),
     6: (12, 26, 40, 54, 68, 82, 96, 110, 110, 110, 110, 96, 82, 68, 54, 40, 26, 12),
-    10: (-12, -12, -12, 2, 2, 16, 16, 30, 30, 44, 44, 58, 58, 72, 72, 86, 86, 86),
+    10: (-12, 2, 16, 30, 44, 57, 70, 82, 92),
 }
 
 
@@ -475,7 +477,8 @@ def _connectives(layout):
             span = (280,280,45+i) if r['treePitBoundsCm'] else (480+50*i,180+22*i,165+35*i)
             if i in STAIR_LEVELS:
                 low_z = -48
-                span = (*span[:2],max(STAIR_LEVELS[i])+10-low_z)
+                curb = FORK_CURB if i==10 else 10
+                span = (*span[:2],max(STAIR_LEVELS[i])+curb-low_z)
             slots = 'ConnectiveStoneClamp CurvedFlagstoneClamp' + (' SoilWrap' if r['treePitBoundsCm'] else '')
         else:
             span = [(192,192,223),(246,92,285),(135,140,205),(100,145,165),

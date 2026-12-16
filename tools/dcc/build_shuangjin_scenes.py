@@ -623,7 +623,7 @@ WORK_BEDS = {
     'SCN_D2_04': (278,'boards'), 'SCN_D2_25': (356,'stone'), 'SCN_D2_26': (366,'stone'),
     'SCN_D2_32': (427,'boards'),
     'STL_D3_001': (498,'stone'), 'STL_D3_005': (497,'stone'),
-    'SCN_D4_13': (729,'boards'),
+    'SCN_D4_13': (729,'boards'), 'STL_D4_002': (698,'stone'),
     'SCN_D5_03': (1312,'boards'), 'SCN_D5_07': (1646,'stone'),
     'SCN_D5_08': (1674,'stone'), 'SCN_D5_15': (1680,'stone'),
     'STL_D6_002': (2415,'stone'), 'STL_D6_004': (2410,'stone'),
@@ -807,6 +807,8 @@ def back_stock(rows,links,space,catalog,heights):
             # sloped tile edge. Its separate foot block is cut in work_bed.
             if key=='STL_D6_002':
                 z = 2426
+            elif key=='STL_D4_002':
+                z = row['workAnchorCm'][2]
             origin = sj.transform_cm((0,d/2,0),(x,y,z),yaw)
             for item in items:
                 item['layer'] = 'Functional' if item['layer']=='Primary' else item['layer']

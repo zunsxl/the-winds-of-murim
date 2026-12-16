@@ -929,6 +929,17 @@ def overhead(m):
         m.box(WOOD,(0,y,h-6),(d,28,12),1,solid=True)
         for direction in SIDES:
             m.beam(WOOD,(0,y,h-62),(direction*(d/2-14),y,h-9),8)
+        if n==4:
+            # A low tier of shop lamps inside the edge of the suncloth.
+            # Turn the crosspieces with the lane to take the full end caps.
+            m.box(WOOD,(0,y,315),(22,28,27),1.3)
+            m.box(WOOD,(0,sign*315,323),(13,148,13),1.2)
+            m.beam(WOOD,(0,y,268),(0,sign*310,321),9)
+            m.box(WOOD,(0,sign*269,316),(208,12,12),1)
+            for s in SIDES:
+                m.beam(WOOD,(0,sign*269,326),(s*76,sign*269,316),6)
+                m.tube(WOOD,[(s*83,sign*269,z) for z in (311,298,291)],2.4)
+                m.box(WOOD,(s*83,sign*269,290),(48,10,6),.7)
     def line(x,y):
         return (x,y,h-7-24*(1-(y/(w/2-12))**2))
     def rope(x):
@@ -999,13 +1010,23 @@ def masonry(m):
         run = w/len(sj.STAIR_LEVELS[n])
         for j,z in enumerate(sj.STAIR_LEVELS[n]):
             x = run*(j+.5)-w/2
+            curb = 10
+            if n==10:
+                left,right = sj.FORK_EDGES[j:j+2]
+                x,run,curb = (left+right)/2,right-left,sj.FORK_CURB
             m.box(BED,(x,0,(bottom+z-10)/2),(run,d-26,z-10-bottom))
             m.block((x,0,(bottom+z)/2),(run,d-26,z-bottom))
             cuts = series(13-d/2,d/2-13,2+n%3)
+            if n==10:
+                # Break the joints across long treads. Recess the bed a
+                # little below the arris so the hill never shows between.
+                cuts[1] -= 22 if j%2 else -24
+                cuts[2] -= 26 if j%2 else -18
+                m.box(PLAIN,(x,0,z-7),(run,d-26,11))
             for a,b in zip(cuts,cuts[1:]):
                 m.box(FLAG,(x,(a+b)/2,z-6),(run,b-a-.25,12),1.1)
             for s in SIDES:
-                m.box(PLAIN,(x,s*(d/2-7),(bottom+z+10)/2),(run,14,z+10-bottom),1.2,solid=True)
+                m.box(PLAIN,(x,s*(d/2-7),(bottom+z+curb)/2),(run,14,z+curb-bottom),1.2,solid=True)
         m.eye = ((-w/2-315,28,175),(0,0,max(sj.STAIR_LEVELS[n])*.65))
     else:
         # Battered retaining courses above a recessed low-side runnel.
