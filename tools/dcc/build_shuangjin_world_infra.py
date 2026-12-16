@@ -111,6 +111,10 @@ class PortMesh:
             dv = max(p[v] for p in pts)-min(p[v] for p in pts)
             if slot == WOOD and du > dv:
                 u,v = v,u
+            elif slot == STONE and rect and dv > du:
+                # Align the long axis of the dressed stone with its atlas
+                # face, including returns and the underside of a lip.
+                u,v,du,dv = v,u,dv,du
             if rect:
                 a,b,c,d = rect
                 x,y = min(p[u] for p in pts),min(p[v] for p in pts)
@@ -306,6 +310,7 @@ def bridge(m):
     start = m.row['sockets']['Approach'][2]
     center = length/2
     stone = m.row['category']=='StoneArch'
+    market = m.name=='SM_Port_StoneArch_03'
     n = m.variant
     crown = start+220
     flat = 100+22*n
@@ -320,8 +325,18 @@ def bridge(m):
         m.loft([section(x,0,width-38,soffit(x),level(x)-13) for x in nodes],STONE)
         for a,b in zip(nodes,nodes[1:]):
             bottom = min(soffit(a),soffit(b))
-            top = max(level(a),level(b))-12
-            m.block(((a+b)/2,0,(top+bottom)/2),(b-a,width-38,top-bottom))
+            if market:
+                # A single box under the long abutment came up through
+                # four treads. Keep the soffit and the entire water opening.
+                # Each shorter box overlaps the 28 cm stair bed, below its
+                # walking surface even at the low end of the interval.
+                cuts = np.linspace(a,b,1+max(1,math.ceil(abs(level(b)-level(a))/12)))
+                for l,r in zip(cuts,cuts[1:]):
+                    top = min(level(l),level(r))-13
+                    m.block(((l+r)/2,0,(top+bottom)/2),(r-l,width-38,top-bottom))
+            else:
+                top = max(level(a),level(b))-12
+                m.block(((a+b)/2,0,(top+bottom)/2),(b-a,width-38,top-bottom))
         for side in SIDES:
             x = center+side*(center+radius)/2
             m.box(STONE,(x,0,-164),(center-radius,width,352),3,solid=True)
@@ -371,7 +386,11 @@ def bridge(m):
         x = (i+.5)*run if i<count else length-(j+.5)*run if i>count else center
         z = start+j*220/count
         span = run if j<count else 2*flat
-        m.box(STONE if stone else WOOD,(x,0,z-14),(span,width-48,28),1,solid=True)
+        if market:
+            m.block((x,0,z-14),(span,width-48,28))
+            market_flags(m,x,0,z,span,width-48,False,i,bridge=True)
+        else:
+            m.box(STONE if stone else WOOD,(x,0,z-14),(span,width-48,28),1,solid=True)
     m.eye = ((-155,-75,start+175),(470,25,level(470)+40))
     m.inside = ((center,-480,162),(center+130,100,280))
 
@@ -670,7 +689,14 @@ def ribbon(m,link,h):
     if not m.eye or stepped:
         k = len(xy)//3
         m.eye = ((*xy[k],z[k]+175),(*xy[k+4],z[k+4]+10))
-    for j in range(len(xy)-1):
+    end_station = len(xy)-1
+    if link['id']=='LNK_D2_BazaarCenterLane':
+        # The last nine metres are the stepped approach. Keep the original
+        # arc-length UV stations west of the crosswise stone at the fork.
+        end_station, = np.flatnonzero(np.isclose(xy[:,0], BAZAAR_SILL_X))
+        if abs(z[end_station]-BAZAAR_STEPS[0][3]) > .1:
+            raise ValueError("Bazaar stair foot no longer meets the centre lane")
+    for j in range(end_station):
         a,b = xy[j:j+2]
         length = np.linalg.norm(b-a)
         forward = (b-a)/length
@@ -707,7 +733,7 @@ def ribbon(m,link,h):
             else:
                 m.face(ids,STONE if k else PAVE)
         previous = end
-        if j==len(xy)-2:
+        if j==end_station-1:
             m.face(end,STONE)
         # Oriented UBX under this arc interval. Overlap the adjacent
         # interval slightly to keep a continuous support at miter joints.
@@ -720,13 +746,108 @@ def ribbon(m,link,h):
                         for depth in (-48,0) for i,k in CORNERS])
 
 
+# Grand Canal Bazaar, west bank of the middle arch. Each course wraps
+# from the market stair onto both quay walks. The landing clears the
+# dressed shoulder of the abutment and meets the first 362 cm bridge tread.
+# West nosing X, north and south returns Y, finished height, all in cm.
+BAZAAR_SILL_X = -3300
+BAZAAR_WALL_X = -2496  # common back of the stepped coping and end of the flags
+BAZAAR_STEPS = (
+    (-3120, -970, 400, 295+19*500/1400+3),  # Centre lane grade at the sill, plus its surface allowance.
+    (-3075, -855, 340, 320),
+    (-3008, -780, 280, 335),
+    (-2940, -708, 220, 350),
+    (-2872, -630, 160, 365),
+)
+
+
+# Individual stone faces in the registered 2048 plates, in image pixels.
+# Avoid cutting a second mortar seam through the middle of a dressed slab.
+MARKET_FLAGS = ((550,331,925,461), (437,1489,793,1648), (1035,321,1597,464),
+                (988,1503,1630,1640), (157,1276,534,1390))
+ARCH_FLAGS = ((85,386,927,549), (1029,378,1548,556), (595,629,1268,786),
+              (665,862,1182,1014), (1278,856,1887,1011), (70,609,534,793))
+
+
+def market_flags(m,x,y,z,w,d,along_x,index,*,bridge=False):
+    """Bond each course across the run, turning the local UV axes with it."""
+    length,run = (w,d) if along_x else (d,w)
+    count = max(1,round(length/120))
+    rows = max(1,round(run/36))
+    half = run/(2*rows)
+    plate = ARCH_FLAGS if bridge else MARKET_FLAGS
+    for row in range(rows):
+        # Half-joint stagger, leaving a substantial stone at each corner.
+        stagger = (.21 if (row+index)%2 else -.21)/count
+        breaks = [0,*[i/count+stagger for i in range(1,count)],1]
+        for j,(a,b) in enumerate(zip(breaks,breaks[1:])):
+            span = (b-a)*length
+            u,v = (a+b-1)*length/2,(2*row+1-rows)*half
+            def ring(inset,dz):
+                du,dv = span/2-inset,half-inset
+                return [(x+u+i*du,y+v+k*dv,z+dz) if along_x else
+                        (x-v-k*dv,y+u+i*du,z+dz) for i,k in CORNERS]
+            # Recessed heel and eased arris. Meet at a common shoulder so
+            # the joints stay closed even on the high side of the bank.
+            wear = 1.65 if abs(u)<110 else 1.05
+            rings = [ring(.48,-28 if bridge else -18),ring(.48,-10),
+                     ring(0,-1.6),ring(.36,-.86),ring(wear,0)]
+            choice = (3*row+2*index+j)%len(plate)
+            l,t,r,f = (pixel/2048 for pixel in plate[choice])
+            if not bridge and ((row+index+j)%3==0 or r-l<span*.00145):
+                l,t,r,f = SILL[1]
+            scale = min(.00255,(r-l)/span,(f-t)/(half*2))
+            du,dv = scale*span/2,scale*half
+            center = l+du+(r-l-2*du)*((2*row+index+3*j)%7)/6
+            uv = [(center+i*du,1-(t+f)/2+k*dv) for i,k in CORNERS]
+            edge = (STONE,(l,t,r,f)) if bridge else STONE
+            m.loft(rings,edge,top=STONE if bridge else FLAG,top_uv=uv)
+
+
+def bazaar_landing(m,edge,apron):
+    """Bond the market stair into the stone quay, with no ramp under the treads."""
+    def course(left,right,north,south,top,along_x,course_id):
+        # One uninterrupted collider per level run. Carry each flag on a
+        # continuous bed running down through the existing embankment.
+        x,y = (left+right)/2,(north+south)/2
+        w,d = right-left,south-north
+        m.block((x,y,top-50),(w,d,100))
+        m.box(STONE,(x,y,top-59),(w,d,82))
+        market_flags(m,x,y,top,w,d,along_x,course_id)
+
+    west,north,_,foot = BAZAAR_STEPS[0]
+    quay = BAZAAR_WALL_X
+    course(BAZAAR_SILL_X,west,-60,340,foot,False,0)
+    # Return the lowest step around the fixed lantern mast. The bank
+    # starts rising about 60 cm west of the old joint at this point.
+    course(-3196,west,-620,-60,foot,False,1)
+    course(west,edge,apron,north,289,True,1)
+    for i,((x,a,b,z),(next_x,c,d,_)) in enumerate(zip(BAZAAR_STEPS,BAZAAR_STEPS[1:])):
+        course(x,next_x,a,b,z,False,i)
+        course(next_x,quay,a,c,z,True,i)
+        course(next_x,quay,d,b,z,True,i+1)
+
+    # Turn the paving on the level landing. The last course lies across
+    # the mouth of the arch. Leave the full width for two-way traffic.
+    x,a,b,z = BAZAAR_STEPS[-1]
+    course(x,-2730,a,b,z,False,0)
+    course(-2730,quay,a,-534,z,True,1)
+    course(-2730,quay,-534,-70,z,False,3)
+    course(-2730,quay,-70,b,z,True,2)
+
+
 def plaza(m,link,h,pits):
     """Follow the finished grade. Leave canal water and planting beds exposed."""
     x,y,z = link['centerCm']
     w,d = link['halfCm']
     nx,ny = math.ceil(w/190),math.ceil(d/190)
+    market = link['id']=='HUB_D2_01'
+    if market:
+        bazaar_landing(m,x+w,y-d+4*d/ny)
     for i in range(nx):
         for j in range(ny):
+            if market and i>=nx-2 and 2<=j<6:
+                continue  # Replaced by the middle arch approach and its returns.
             a,b = x-w+w*(2*i+1)/nx,y-d+d*(2*j+1)/ny
             if any(l-w/nx<a<r+w/nx and t-d/ny<b<f+d/ny for l,t,r,f in pits):
                 continue
@@ -742,7 +863,7 @@ def plaza(m,link,h,pits):
             m.block((a,b,top-23.75),(2*w/nx,2*d/ny,50.5))
 
 
-def revet(m,h,axis,a,b,face,back,*,water=False,cap=None):
+def revet(m,h,axis,a,b,face,back,*,water=False,cap=None,market=False):
     """Run a bedded ashlar wall along X or Y, from the exposed face back
     into the uphill bench. A continuous core carries projecting courses and
     the coping; stepped returns overlap the substrate, not the travel lane.
@@ -767,24 +888,45 @@ def revet(m,h,axis,a,b,face,back,*,water=False,cap=None):
     depth = abs(back-face)
     def stone(start,end,v,z,w,d,solid=False,mat=STONE):
         m.box(mat,xyz((start+end)/2,v,z),xyz(end-start,w,d),solid=solid)
-    stone(a,b,(face+back)/2,(toe+crest-12)/2,depth,crest-toe-12)
+    # On a stepped return the end face is visible. Seat the 16 cm cap
+    # directly on the core so their exposed ends do not overlap.
+    bed = crest-(16 if market and cap is not None else 12)
+    stone(a,b,(face+back)/2,(toe+bed)/2,depth,bed-toe)
     m.block(xyz(u,(face+back)/2,(toe+crest)/2),xyz(b-a,depth,crest-toe))
     # Horizontal string courses break long cliff heights; each receives
     # its own vertical UV projection rather than landscape XY stretching.
     visible = crest-max(toe,-45) if water else crest-toe
-    courses = max(1,round((visible-16)/45))
-    dz = (visible-16)/courses
+    if market and cap is not None:
+        # Run the bonds level beneath the raking edge of the stair.
+        # Read the seven bed joints of CanalMasonryWrap from the water
+        # up. Match their world projection and avoid thin top courses.
+        joints = ((1-row/2048)/.0024 for row in (1952,1750,1515,1248,1067,822,591))
+        levels = [crest-visible,*(z for z in joints if z<=bed-18),bed]
+        bands = [(i,(lo+hi)/2,hi-lo) for i,(lo,hi) in enumerate(zip(levels,levels[1:]))]
+    else:
+        courses = max(1,round((visible-16)/45))
+        dz = (visible-16)/courses
+        bands = [(i,crest-16-(i+.5)*dz,dz) for i in range(courses)]
     count = max(1,round((b-a)/144))
-    for i in range(courses):
-        z = crest-16-(i+.5)*dz
+    for i,z,dz in bands:
         ends = [a,*[a+(b-a)*(j+.22*(-1)**i)/count for j in range(1,count)],b]
         for j,(l,r) in enumerate(zip(ends,ends[1:])):
             lip = 2.5+(i+j)%3*.55
             stone(l+.32,r-.32,face-sign*lip*.4,z,lip*1.2,dz-.72)
-    for i in range(count):
-        x = a+(b-a)*(i+.5)/count
-        stone(x-(b-a)/count/2+.25,x+(b-a)/count/2-.25,
-              (face+back)/2-3*sign,crest-8,depth+6,16,mat=PAVE)
+    if market:
+        # Turn the market flags down both water approaches. Only the pale
+        # coping projects over the bank. Keep the joints shallow and the
+        # walking surface closed all the way to the stone at the water.
+        lip = face-42
+        market_flags(m,(back+lip)/2,u,crest,lip-back,b-a,True,round(u/40))
+        for i in range(count):
+            y = a+(b-a)*(i+.5)/count
+            m.box(PAVE,(lip+24,y,crest-8),(48,(b-a)/count,16),1.1)
+    else:
+        for i in range(count):
+            x = a+(b-a)*(i+.5)/count
+            stone(x-(b-a)/count/2+.25,x+(b-a)/count/2-.25,
+                  (face+back)/2-3*sign,crest-8,depth+6,16,mat=PAVE)
     stone(a,b,face,crest-17,9,4)
 
 
@@ -826,7 +968,21 @@ def canal_returns(m,h,layout,district):
                 for a,b in zip(cuts,cuts[1:]):
                     c = np.interp((a+b)/2,*zip(*coords))
                     face,back = (c+side*d for d in widths)
-                    revet(m,h,axis,a,b,face,back,water=True)
+                    if cross and side<0 and b>BAZAAR_STEPS[0][1] and a<BAZAAR_STEPS[0][2]:
+                        # Retain the original canal face. Split the coping
+                        # at the risers so its back never cuts across a step.
+                        joints = sorted(v for _,lo,hi,_ in BAZAAR_STEPS
+                                        for v in (lo,hi) if a+.01<v<b-.01)
+                        for lo_y,hi_y in zip([a,*joints],[*joints,b]):
+                            mid = (lo_y+hi_y)/2
+                            cap = next((z for _,lo,hi,z in reversed(BAZAAR_STEPS) if lo<mid<hi),None)
+                            heel = BAZAAR_WALL_X if cap is not None else back
+                            revet(m,h,axis,lo_y,hi_y,face,heel,water=True,cap=cap,market=True)
+                    else:
+                        # Bed the adjacent caps along the two booth approaches
+                        # without moving the canal face, retaining wall or UBX.
+                        market = cross and side<0 and -1390<(a+b)/2<1390
+                        revet(m,h,axis,a,b,face,back,water=True,market=market)
         if district=='D2' and not cross:
             x,y = coords[-1]
             for j in range(12):

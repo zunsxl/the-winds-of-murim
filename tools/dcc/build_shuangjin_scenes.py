@@ -190,6 +190,19 @@ PLACE_SETTINGS = {
         ('G45', -60, 15, 5), ('G56', 3, 17, 0), ('G41', 63, 15, -4),
         ('G43', -50, -23, 1), ('G37', 4, -24, -4), ('M12', 54, -21, 9),
     ),
+    # Middle arch, north side. The order at the end of the drying rack
+    # is still open. Keep the scoop and the bowls on the customer side.
+    ('STL_D2_049_Stock', 'S18'): (
+        ('G51', -61, 19, 0), ('G32', 0, 18, 0), ('G33', 61, 18, -7),
+        ('G43', -59, -23, -4), ('C2', -14, -21, 0),
+        ('C6', 8, -23, 74), ('M16', 41, -22, 6), ('C1', 74, -22, 0),
+    ),
+    # Opposite the steps the clerk left the brush across the account.
+    # Keep the tied stock behind the register and one parcel within reach.
+    ('STL_D2_053_Stock', 'S30'): (
+        ('G39', -62, 18, 0), ('G8', -1, 19, 0), ('G47', 61, 18, -6),
+        ('G4', -51, -20, 4), ('T8', 8, -22, 0), ('M8', 61, -22, -5),
+    ),
     # A tied order beside the open account book.
     ('STL_D4_016', 'A2'): (('G8', 14, 3, 0), ('O3', -33, -6, 86)),
     # The inn has opened one of the tied parcels from the awning shelves.
@@ -256,16 +269,22 @@ BAZAAR_PITCHES = {
     'STL_D2_037': (('S1', -3710, 677, 180), ('S10:G32,G39,G41', -3738, 465, 0)),
     'STL_D2_041': (('S5', -3426, -194, 180), ('S7 G39', -3420, -394, 0)),
     'STL_D2_045': (('S9', -3426, 677, 184), ('S2 G45', -3426, 456, 0)),
+    # Leave the middle arch landing and both returns entirely clear.
+    'STL_D2_049': (('S13 S36', -3295, -1113, 263), ('S18 S31', -3258, -628, 270)),
+    'STL_D2_053': (('S17 S32', -2907, 899, 0), ('S30', -3163, 548, 23)),
 }
 
 # Refills within reach on the split-cane lower shelves. Heights are the
 # measured upper faces in the finished FBXs, after the catalog fit. Keep
 # the rear open for loading and leave the drawer pulls above the baskets.
 BAZAAR_SHELVES = {
-    'STL_D2_001_Stock': ('S7', 24.719496, (('G1', -24, -6, 0), ('G37', 23, -8, 3))),
-    'STL_D2_013_Stock': ('S19', 23.767926, (('G31', -24, -9, 2), ('G7', 23, -5, -6))),
-    'STL_D2_021_Stock': ('S6', 21, (('G44', -37, -10, 0), ('G35', 16, -18, 0), ('G41', 54, -12, 6))),
-    'STL_D2_033_Stock': ('S19', 23.767926, (('G43', 16, -7, -5),)),
+    ('STL_D2_001_Stock', 'S7'): (24.719496, (('G1', -24, -6, 0), ('G37', 23, -8, 3))),
+    ('STL_D2_013_Stock', 'S19'): (23.767926, (('G31', -24, -9, 2), ('G7', 23, -5, -6))),
+    ('STL_D2_021_Stock', 'S6'): (21, (('G44', -37, -10, 0), ('G35', 16, -18, 0), ('G41', 54, -12, 6))),
+    ('STL_D2_033_Stock', 'S19'): (23.767926, (('G43', 16, -7, -5),)),
+    ('STL_D2_049_Stock', 'S18'): (21, (('G44', -27, -6, 0), ('G35', 37, -11, 4))),
+    ('STL_D2_049_Stock', 'S31'): (24.719496, (('G31', -25, -9, 0), ('G37', 23, -6, 4))),
+    ('STL_D2_053_Stock', 'S30'): (21, (('G2', -31, -9, 0), ('G7', 34, -12, 0))),
 }
 
 
@@ -313,6 +332,9 @@ def compose(key, recipe, catalog):
         w,d,h = catalog[model]['spanCm']
         # A dining bench faces its table rather than extending the counter.
         bench = task=='StreetDining' and index==1
+        if key=='STL_D2_049' and index==1:
+            # A porter can lift the shafts between the cart and the booth.
+            width += 88
         x = items[0]['offsetCm'][0] if bench else width+ceil(w/2)+5
         y = depth+ceil(d/2)+8 if bench else ceil(d/2)+6+index%3*6
         add(model,x,-y,0)
@@ -346,6 +368,14 @@ def compose(key, recipe, catalog):
         for j,(good,(a,b,_)) in enumerate(zip(extras,spans,strict=True)):
             add(good,cursor+a//2,-y+(-1)**j*min(10,(d-b-4)//2),h,support)
             cursor += a+5
+    if key=='STL_D2_053':
+        # A return under a lower cloth roof opens out to the quay. Leave
+        # the gap between the back of the cart and the booth for loading.
+        cart,booth = items
+        width,depth = 254,608
+        cart['offsetCm'][:2] = [127,86-depth]
+        booth['offsetCm'][:2] = [106,-110]
+        booth['yawDeg'] = 104
     if key=='STL_D2_017_Stock':
         # Set the scooped tea chest behind the open account and balance.
         # Stand to the right of the chest to reach both without leaning
@@ -354,8 +384,9 @@ def compose(key, recipe, catalog):
         chest,balance = items
         chest['offsetCm'][:2] = [60,-40]
         balance['offsetCm'][:2] = [131,-125]
-    if key in BAZAAR_SHELVES:
-        rack,z,goods = BAZAAR_SHELVES[key]
+    for (pitch,rack),(z,goods) in BAZAAR_SHELVES.items():
+        if key!=pitch:
+            continue
         parent, = (r for r in items if r['variant']==variant(rack))
         x,y,_ = parent['offsetCm']
         for stock,dx,dy,turn in goods:
@@ -502,6 +533,12 @@ def slab_top(heights,hub,x,y):
         w,d = hub['halfCm']
         if abs(x-a)<w and abs(y-b)<d:
             sx,sy = 2*w/ceil(w/190),2*d/ceil(d/190)
+            if hub['id']=='HUB_D2_01':
+                # world_infra.bazaar_landing replaces the last two columns
+                # and returns around the lantern. No level pitch on a stair.
+                if (x>=-3120 and b-4*sy<=y<b or x>=-3196 and -620<=y<-60 or
+                        x>=-3300 and -60<=y<340):
+                    return None
             u = a-w+sx*(floor((x-a+w)/sx)+.5)
             v = b-d+sy*(floor((y-b+d)/sy)+.5)
             z = grade(heights,u,v)
@@ -545,6 +582,14 @@ def fit(seed,link,hub,size,space,heights,paving=None):
             center[2], = tops
         else:
             center[2] = apron_height(heights,hub,x,y)
+        if seed['id']=='STL_D2_053':
+            # Reserve the quay approach beyond the side of the apron as
+            # well as the customer lane in front of the steaming cart.
+            side = sj.transform_cm((width/2+lane/2,depth/2-75,0),center,yaw)
+            outer = box(side,lane,268,yaw)
+            if space.blocked(outer,aisle=True):
+                continue
+            space.add(outer,aisle=True)
         space.add(solid)
         space.add(walk,aisle=True)
         anchor = sj.transform_cm((0,depth/2,0),center,yaw)
@@ -595,6 +640,9 @@ def resolve(seed,context,space):
             raise ValueError(f'{key}: changed stall design')
         x,y,z = items[0]['offsetCm']
         w,d,h = catalog[seed['design']]['spanCm']
+        if key in ('STL_D2_049','STL_D2_053'):
+            # Aim at the cart within the paired stands.
+            out['targetCm'] = point((x,y,85))
         if seed['steamSource']:
             # Hooded cart: bowl over axle; compensate for the projecting shafts.
             out['steamSourceCm'] = point((x-.10*w,y-.22*d,104))
