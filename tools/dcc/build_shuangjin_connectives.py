@@ -152,12 +152,56 @@ def paifang(m):
     m.inside = ((-205,0,175),(0,45,clear+125))
 
 
+def tailor_gate(m,depth):
+    """D5 upper court. Seat the circular reveal on the turn to the tailor."""
+    # A full ring would bury its foot in the uphill pad. Cut the two
+    # springers on the threshold and wrap the lime return on both faces.
+    center,inner,outer = 158,174,188
+    start = math.asin((30-center)/inner)
+    angles = series(start,math.pi-start,43)
+    for i,(a,b) in enumerate(zip(angles,angles[1:])):
+        joint = .0017
+        def stone(r0,r1,y0,y1,mat):
+            m.loft([[(r*math.cos(t),y,center+r*math.sin(t)) for t,r in
+                     ((a+joint,r0),(b-joint,r0),(b-joint,r1),(a+joint,r1))]
+                    for y in (y0,y1)],mat)
+        stone(inner,outer+.35,-depth/2-6,depth/2+6,PLAIN)
+        for side in SIDES:
+            y = side*(depth/2+6)
+            stone(inner+2,outer+1,y-1.7,y+1.7,SCROLL if i==21 else PLAIN)
+            stone(outer-2,outer+2,y-2.2,y+2.2,BED)
+
+    # A 236 cm opening at foot level grows towards the spring line.
+    # Box the reveals in courses, leaving the centre open up to 332 cm.
+    stops = (22,30,48,68,90,116,139,158,181,207,231,255,277,292,309,317,325,332)
+    m.block((0,0,11),(2*outer,depth,22))
+    m.block((0,0,341),(156,depth,18))
+    for s in SIDES:
+        for lo,hi in zip(stops,stops[1:]):
+            t = max(abs(lo-center),abs(hi-center))
+            x = math.sqrt(max(0,inner**2-t*t))
+            if hi==332:
+                x = 47
+            m.block((s*(x+outer)/2,0,(lo+hi)/2),(outer-x,depth+13,hi-lo))
+        # Tapered pier shoes, a carved inset tablet and drip cap.
+        x = s*242
+        m.box(BED,(x,0,36),(108,depth+14,72),1.6)
+        m.box(PLAIN,(x,0,73),(109,depth+18,8),1.4)
+        for side in SIDES:
+            y = side*(depth/2+3)
+            m.box(PLAIN,(x,y,190),(39,7,110),1.3)
+            m.box(SCROLL,(x,y+side*4,190),(28,4,94),.8)
+            m.box(COPING,(x,y,247),(46,13,6),1)
+            for h in (156,224):
+                m.tube(TILE,[(x,y+side*j,h) for j in (4,9,11)],(6,5,3),12)
+
+
 def courtyard(m):
     w,d,h = m.row['spanCm']
     n = m.variant
     moon = n in (3,5,9,11,12)
     door = n in (1,4,6,8)
-    half = 157 if moon else 111 if door else 0
+    half = 188 if n==5 else 157 if moon else 111 if door else 0
     depth = d*.53
     def crest(x):
         t = 2*x/w
@@ -179,20 +223,30 @@ def courtyard(m):
             # Continuous circular intrados, truncated just above paving level.
             delta = [math.sqrt(max(0,half**2-x*x)) for x in (a,b)]
             dressed(a,b,[158+r for r in delta])
-            m.loft([section(x,0,depth,0,158-r) for x,r in zip((a,b),delta)],LIME)
+            floor = 22 if n==5 else 0
+            m.loft([section(x,0,depth,0,max(floor,158-r)) for x,r in zip((a,b),delta)],LIME)
         else:
             dressed(a,b,[275,275])
     cursor = 0
     for ids in m.faces:
         if ids[0] in uv:
-            m.uvs[cursor:cursor+len(ids)] = [uv[i] for i in ids]
+            # Continue the wash onto the exposed returns. Projecting an
+            # end cap from the street collapses its width to one texel.
+            x = m.verts[ids[0]].x
+            if n==5 and abs(x)==w/2 and all(m.verts[i].x==x for i in ids):
+                inner = 1 if x<0 else -1
+                m.uvs[cursor:cursor+len(ids)] = [
+                    (uv[i][0]+inner*(m.verts[i].y+depth/2)/w,uv[i][1]) for i in ids]
+            else:
+                m.uvs[cursor:cursor+len(ids)] = [uv[i] for i in ids]
         cursor += len(ids)
     for s in SIDES:
         span = w/2-half
         x = s*(half+span/2)
         m.block((x,0,(h-56)/2),(span,depth,h-56))
-        m.box(BED,(x,0,20),(span,depth+9,40),1.8)
-        m.box(PLAIN,(x,0,42),(span,depth+11,6),1)
+        if n!=5:
+            m.box(BED,(x,0,20),(span,depth+9,40),1.8)
+            m.box(PLAIN,(x,0,42),(span,depth+11,6),1)
         if door:
             m.box(WOOD,(s*half,0,142),(21,depth+15,284),1,solid=True)
             m.box(PLAIN,(s*half,0,22),(32,depth+22,44),2)
@@ -204,7 +258,9 @@ def courtyard(m):
             for end in SIDES:
                 m.box(PLAIN,(end*w*.345,s*(depth/2+6),172),(12,10,156),1)
             m.tube(SCROLL,[(0,s*y,171) for y in (depth/2+4,depth/2+10)],48+2*n,32)
-    if moon:
+    if n==5:
+        tailor_gate(m,depth)
+    elif moon:
         for i in range(36):
             ends = [(i+j)*math.tau/36 for j in (.009,.991)]
             m.loft([[(r*math.cos(t),y,158+r*math.sin(t))
@@ -944,6 +1000,73 @@ def lion(m,w,d,h):
     ovoid(0,face-12,40,15,15,15,SCROLL)
 
 
+def customs_balance(m,w,d,h):
+    """Two-sided weighing desk. Receipts face the avenue, tariffs the yard."""
+    # A continuous shoe disappears slightly into the sloping flags.
+    m.box(PLAIN,(0,0,6),(206,70,12),2.2,solid=True)
+    for s in SIDES:
+        column(m,s*89,3,10,211)
+        m.box(WOOD,(s*89,2,210),(24,40,16),1)
+        m.beam(WOOD,(s*89,0,183),(s*61,0,209),(9,9))
+        m.beam(WOOD,(0,0,h-4),(0,s*(d/2-1.8),h-24),(w,8),solid=True)
+        # Individual verge boards on the little timber hood.
+        for j in range(11):
+            x = 20*(j-5)
+            m.beam(WOOD,(x,0,h-1),(x,s*37,h-20),(19.6,2))
+    m.box(WOOD,(0,1,212),(205,29,13),1.3,solid=True)
+    m.box(SCROLL,(0,-14,212),(141,3,9),.45)
+    m.box(WOOD,(0,24,121),(176,9,166),1,solid=True)
+    for z in (95,196):
+        m.box(WOOD,(0,30,z),(180,10,7),.8)
+    for i in range(5):
+        x = 31*(i-2)
+        z = 146+4*math.sin(i*5)
+        m.box(PLAIN,(x,30,z),(26,4,75+2*i),.8)
+        for j in range(6):
+            m.box(WOOD,(x,32,z+20-j*8),(10+6*math.sin(j+i),1,1.5))
+        m.box(BRASS,(x,33,z+31),(4,2,4))
+    # Low slatted case with a recessed goods shelf and dovetailed drawers.
+    for s in SIDES:
+        m.box(WOOD,(s*72,-6,47),(9,59,72),1)
+        m.box(WOOD,(s*33,-10,68),(65,51,19),1.3)
+        m.box(BRASS,(s*33,-36,69),(9,2,7),.7)
+        m.tube(BRASS,[(s*33,y,69) for y in (-36,-39)],2.3,12)
+        for i in range(4):
+            m.box(WOOD,(s*(9+i*16.5),-13,20),(16,41,16),1)
+    m.box(WOOD,(0,-6,30),(152,59,6),1)
+    m.box(WOOD,(0,-10,82),(161,60,8),1.2)
+    m.block((0,-5,49),(159,67,74))
+    # A single suspended beam pitches very slightly to the sample side.
+    def axis(x):
+        return (x,-13,181-x*.05)
+    m.tube(BRASS,[(0,-13,z) for z in (178,190,202,208)],(3,2,1.6,4),12)
+    m.beam(WOOD,axis(-59),axis(59),(6,6))
+    m.tube(BRASS,[(0,y,181) for y in (-6,-17,-21)],(8,7,4),20)
+    m.beam(BRASS,(0,-19,181),(-1.4,-19,153),(1.4,1.4))
+    for s in SIDES:
+        for j in range(1,10):
+            x,y,z = axis(s*(5+j*5))
+            m.box(BRASS,(x,y-3,z),(1,.8,3 if j%2 else 5))
+        x,y,z = axis(s*54)
+        m.tube(BRASS,[axis(x+i) for i in (-4,4)],4.6,12)
+        z -= 72
+        # Dished pan, rolled edge and three individually seated stays.
+        # Keep the same winding on the return to preserve the hollow.
+        profile = ((0,11),(1,14),(6,21),(7,21.5),(8,20.7),(7.4,19.5),(2,12))
+        m.loft([[(x+r*math.cos(t),y+r*math.sin(t),z+u)
+                 for t in series(0,math.tau,32)[:-1]] for u,r in profile],BRASS)
+        for j in range(3):
+            a = (j/3+.25)*math.tau
+            u,v = math.cos(a),math.sin(a)
+            m.tube(BRASS,[(x+u*r,y+v*r,z+t) for r,t in
+                          ((20.3,7),(3,65),(1.8,70))],.64,7)
+    # Standard weights at the left. Each has a handle set into the crown.
+    for x,y,r in ((-60,-14,4.6),(-50,-17,3.3),(-52,-8,3.7)):
+        z = 111+54*.05
+        m.tube(BRASS,[(x,y,z+t*r) for t in (0,.3,1.3,1.6,1.8,2.3)],
+               [r*t for t in (1,1,.8,.45,.34,.54)],12)
+
+
 def civic(m):
     w,d,h = m.row['spanCm']
     n = m.variant
@@ -971,7 +1094,9 @@ def civic(m):
             m.tube(WOOD,[(x,0,h-7) for x in (-w/2,w/2)],7,12)
         else:
             m.tube(BRASS,[(w/2-9,0,h-25),(w/2-9,42,h-25)],4,10)
-    elif n in (2,9):
+    elif n==9:
+        customs_balance(m,w,d,h)
+    elif n==2:
         for s in SIDES:
             column(m,s*w*.36,0,13,h-28)
             reach = d/2-1.8

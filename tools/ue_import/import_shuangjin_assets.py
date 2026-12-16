@@ -360,20 +360,56 @@ class Plan:
         self.outdoor('Scenes', 130)
         self.outdoor('Stalls', 204)
         self.wharf_goods()
+        self.tailor_lane()
+        self.customs_goods()
+
+    def site_items(self, district, prefix, frame, variant, bed=None):
+        """Dress an authored support in its local frame. A ledge can be
+        part of the street below a gate. Stacked pieces use their parent."""
+        anchor = self.rows[frame]
+        if anchor['variant']!='SM_'+variant:
+            raise ValueError(f'{prefix} needs the original {frame} support')
+
+        def place(name, model, xyz, turn=0, support=None):
+            ref = support or anchor
+            base = bed if bed and support is None else ref['id']
+            layer = ('Incidental' if model.startswith('Trace_') else
+                     'Fixture' if model.startswith('Light_') else 'Functional')
+            return self.add(district, prefix+'_'+name, ref['ownerId'], 'SM_'+model,
+                            ref['locationCm'], ref['yawDeg'], xyz, turn,
+                            base, layer, connectors=ref['connectorIds'])
+        return place
+
+    def customs_goods(self):
+        place = self.site_items(3,'CustomsScale','CONN_D3_057','Conn_CivicFocal_09')
+        # Pan floor follows the right arm of customs_balance in the DCC.
+        place('Sample','Trace_Ceramic_04',(54,-13,111-54*.05),-15)
+        place('Book','Trace_Document_03',(-6,-17,86),8)
+        place('Stamp','Trace_Document_04',(26,-23,86),-8)
+        place('Tickets','Trace_Document_01',(-51,-19,86),-2)
+        place('Lot','Trade_Goods_01',(-39,-14,33),6)
+        place('Record','Trace_Document_07',(25,-16,33),-8)
+
+    def tailor_lane(self):
+        # Pots on the two gate ledges, then linen laid out opposite the
+        # lintel. The bench bay is beyond the path and door swing.
+        place = self.site_items(5,'TailorLane','CONN_D5_011','Conn_CourtyardWall_05','Street_D5')
+        place('Fern','Trade_Garden_09',(184,-96,26),-9)
+        place('Pot','Trade_Garden_11',(251,-93,26),18)
+        place('Leaf','Trade_Garden_17',(163,288,100),24)
+        place('Bed','Trade_Garden_22',(164,392,100),-90)
+        place('Wash','Trade_Domestic_01',(-703,564,377.5),-11)
+        bench = place('Bench','Trade_Amenity_05',(-697,692,377.5),-90)
+        place('Fold','Trace_Textile_08',(-35,0,50),-4,bench)
+        place('Thread','Trade_Domestic_04',(-704,811,377.5),15)
+        place('Spray','Trade_Garden_15',(-701,892,377.5),22)
 
     def wharf_goods(self):
         """Receive the tea under the D1 arcade and carry one order to inspection."""
-        arcade = self.rows['CONN_D1_019']
         checked = self.rows['SCN_D1_01_Item_5']
-        if (arcade['variant'] != 'SM_Conn_MarketArcade_01' or
-                checked['variant'] != 'SM_Trade_Freight_02'):
+        if checked['variant'] != 'SM_Trade_Freight_02':
             raise ValueError('Twin-Ford tea bays need their original supports')
-
-        def place(name, variant, xyz, turn=0, support=arcade):
-            layer = 'Incidental' if variant.startswith('Trace_') else 'Functional'
-            return self.add(1, 'WharfTea_'+name, support['ownerId'], 'SM_'+variant,
-                            support['locationCm'], support['yawDeg'], xyz, turn,
-                            support['id'], layer, connectors=support['connectorIds'])
+        place = self.site_items(1,'WharfTea','CONN_D1_019','Conn_MarketArcade_01')
 
         # Local centimetres on the chest rest, wrapping mat, desk and shelf
         # in build_shuangjin_connectives.quay_tables and packing_apron.

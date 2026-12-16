@@ -944,7 +944,123 @@ def sign(m):
     m.block((0,0,h/2),(w*.93,d*.6,h))
 
 
+def patch_frame(m):
+    """A drying length with a stitched repair and a shorter dyed sample."""
+    indigo = (1,(.261,.758,.489,.839))
+    for x in (-58,58):
+        m.box(WOOD,(x,0,80),(6,7,160))
+        m.box(PLANK,(x,0,5),(13,55,10))
+        m.block((x,0,80),(7,8,160))
+        m.block((x,0,5),(13,55,10))
+        for s in SIDES:
+            m.line(WOOD,[(x,s*22,7),(x,s*2,42)],2.7)
+        for z in (37,40,43,145,148,151,154):
+            m.turn(CORD,(x,0),[(z-1.3,4.4),(z,4.9),(z+1.3,4.5)],12)
+    m.line(CANE,[(-65,0,150),(65,0,150)],3.4,16)
+    m.block((0,0,150),(128,8,7))
+    m.line(WOOD,[(-58,0,26),(58,0,26)],2.8)
+    m.block((0,0,26),(116,6,6))
+    for x in (-63,63):
+        m.line(BRASS,[(x-1,0,150),(x+1,0,150)],3.9,14)
+
+    def length(left,width,drop,mat,folds,patch):
+        def face(u,v):
+            fold = sin(tau*folds*u+v*1.4)+.3*sin(13*u+v*5)
+            return (left+width*u+v*(.7-1.4*u),-3.7-4*sin(v*pi)+2.35*v*fold,
+                    150-v*(drop+3.7*sin(pi*u)+1.6*sin(10*u)))
+        def panel(stock,l,t,r,b,depth,nx,ny):
+            def xy(a,beta):
+                return l+(r-l)*a,t+(b-t)*beta
+            def pt(a,beta):
+                x,y,z = face(*xy(a,beta))
+                return x,y-depth,z
+            m.grid(stock,(nx,ny),pt,lambda a,beta: xy(a,beta)[1]**1.6)
+
+        panel(mat,0,0,1,1,0,36,24)
+        # Loop the cloth over the pole. Both hanging faces share a pinned
+        # crown, with no floating gap between the linen and its fastenings.
+        def loop(u,v):
+            return left+width*u,3.7*cos(pi*v),150+3.7*sin(pi*v)
+        m.grid(mat,(18,10),loop,lambda u,v:0.)
+        m.grid(mat,(18,4),lambda u,v:(left+width*(1-u),3.7+.55*v,150-18*v),
+               lambda u,v:v*.06)
+        for u in (.11,.88):
+            x = left+width*u
+            m.box(WOOD,(x,0,151),(2.7,9.8,9),.6)
+            m.box(CORD,(x,0,152),(3.1,10.1,1.5),.22)
+        # Keep the working hems plain. Stitching follows the same surface
+        # and wind weights as the cloth beneath, even at the free corners.
+        for u in (0,.978):
+            panel(SACK,u,0,u+.022,1,.2,1,24)
+        panel(SACK,0,.98,1,1,.24,36,1)
+        if patch:
+            panel(SEAM,.486,.515,.883,.807,.49,18,10)
+            for i in range(10):
+                u = .503+i*.036
+                for v in (.528,.788):
+                    panel(indigo,u,v,u+.021,v+.006,.89,1,1)
+                v = .552+i*.023
+                for u in (.501,.861):
+                    panel(indigo,u,v,u+.009,v+.014,.89,1,1)
+
+    length(-51,65,110,LINEN,4,True)
+    length(18,33,81,indigo,2,False)
+
+
+def dye_rack(m):
+    """Unwind the blue bolt over the cutting lip beside two tied remnants."""
+    blue = (1,(.261,.758,.489,.839))
+    trestle(m,(86,55,43),1)
+    for s in SIDES:
+        x = s*38
+        m.box(WOOD,(x,15,73),(6,8,62))
+        m.block((x,15,73),(6,8,62))
+        m.line(WOOD,[(x,-13,42),(x,14,68)],2.6)
+        m.box(BRASS,(x,15,96),(6.7,8.5,4),.45)
+    m.box(PLANK,(0,18,101),(87,11,5))
+    m.block((0,18,101),(87,11,5))
+    m.line(CANE,[(-44,14,84),(44,14,84)],2.6,12)
+    m.line(blue,[(-33,14,84),(3,14,84)],9.3,32)
+    m.block((-15,14,84),(36,18,18))
+    for x in (-34,4):
+        m.line(PLANK,[(x-1,14,84),(x+1,14,84)],10.3,24)
+    for x,mat in ((11,CORD),(20,LINEN),(29,blue)):
+        m.line(mat,[(x-3.5,14,84),(x+3.5,14,84)],6.2,16)
+        for s in SIDES:
+            m.line(CANE,[(x+s*3.6,14,84),(x+s*4.2,14,84)],7,16)
+
+    # A tangent over the roller, the run to the worktop, a soft return
+    # over its front edge and an uneven last handspan hanging free.
+    profile = [(14+9.8*cos(a),84+9.8*sin(a)) for a in np.linspace(pi/2,2.79,10)]
+    profile[0] = (14,93.1)  # tack the leading edge into the bolt
+    profile += [(4,82),(-1,68),(-9,52),(-13,46),(-16,44.4),(-21,44.1),
+                (-26,44.1),(-28.4,43),(-29.2,40),(-29.7,32),(-30,23)]
+    def point(u,v):
+        i = round(v*(len(profile)-1))
+        y,z = profile[i]
+        waviness = sin(4*pi*u+2*v)
+        free = max(0,(i-len(profile)+4)/3)
+        return (-32+34*u,y-.7*waviness*free,z+.26*waviness+free*(1.4*cos(5*u)-1))
+    m.grid(blue,(22,len(profile)-1),point)
+    for u in (.02,.95):
+        def trim(a,b):
+            x,y,z = point(u+.032*a,b)
+            return x,y-.16,z+.19
+        m.grid(LINEN,(1,len(profile)-1),trim)
+    for x,y,h,r,mat in ((13,-9,30,7,LINEN),(28,-4,24,6.7,blue)):
+        m.turn(mat,(x,y),[(43,r-.7),(44,r),(42+h,r),(43+h,r-.5),(43+h,2),(40+h,2)],22)
+        m.turn(CANE,(x,y),[(40+h,1.9),(44+h,1.9),(44+h,1.1),(40+h,1.1)],12)
+        for i in (-1,1):
+            z = 43+h*.46+i
+            m.turn(CORD,(x,y),[(z-.65,r+.1),(z,r+.45),(z+.65,r+.1)],20)
+        m.block((x,y,43+h/2),(2*r,2*r,h))
+
+
 def domestic(m):
+    if m.number==2:
+        return patch_frame(m)
+    if m.number==5:
+        return dye_rack(m)
     k, shape = m.series, m.shape
     if shape==2:
         for s in SIDES:

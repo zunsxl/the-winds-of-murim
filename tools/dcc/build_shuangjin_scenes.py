@@ -27,7 +27,7 @@ TRACE = dict(C='Ceramic', O='Document', M='Meal', T='Textile', I='Personal', H='
 WORK = (
     ( # D1: inbound tea through fish landing and shipwrights' repairs
         'CheckInboundTea S3 F1 A2:G4,O1 F2',
-        'DrySailPatches D3 A1:T1,I2 N4 N3',
+        'DrySailPatches D3 A1 N4 N3',
         'BlessFirstCargo R2 F3 A5:G1,C1',
         'SortSparStock N7 F6 A5:I1,O2 N8',
         'UnloadCuringTubs F7 N2 A4 G3 F4',
@@ -55,7 +55,7 @@ WORK = (
         'FitSpiceDrawers S6:G8,G11,O5 F16 A7',
         'OpenStarAnise S7 F5 G12 N18',
         'BindGrainHampers S27 N13 F19 G17',
-        'CutIndigoBolts S8 D6 A17:T5,I6',
+        'CutIndigoBolts S8 D6 A17',
         'TeaBesideFolio S10:G4,C3,O6 P1 G9',
         'WeighTeaOnAccount S15 F1 A14:O7,G1 F18',
         'DryBookCloth D11 A5:T8,O8 P2 F20',
@@ -173,6 +173,17 @@ WORK = (
 # Offsets from the centre of each support, with the customer at -Y. Keep the
 # place settings together when a pitch turns relative to its supplier.
 PLACE_SETTINGS = {
+    # The sailmaker leaves the patch at the drying end, a sewing roll
+    # open at the near edge, a thread dish and a standing spool behind.
+    ('SCN_D1_02', 'A1'): (
+        ('T1', -34, 1, 3), ('I18', 9, -9, -6), ('I4', 13, 9, 4),
+        ('I7', 51, 8, 0), ('I2', 46, -9, 2),
+    ),
+    # Two folded dye samples, with the working thread left between them.
+    ('SCN_D2_04', 'A17'): (
+        ('T5', -40, 0, -6), ('I7', -5, 8, 0), ('I11', 14, 8, 0),
+        ('I14', 6, -11, 5), ('T8', 49, -2, 0),
+    ),
     # Two sizes of drying frame behind the fresh crop. Leave the baskets
     # near the buyer and the handled storage jar on the merchant's side.
     ('STL_D2_013_Stock', 'S22'): (
@@ -597,6 +608,21 @@ def fit(seed,link,hub,size,space,heights,paving=None):
     raise ValueError(f"{seed['id']}: no clear pitch along {link['id']} for {size}")
 
 
+# Finished work surfaces measured across each pitch, in world cm. The
+# street builder cuts these beds to the same reserved apron and heading.
+# Keep stacks, canopy footprints and cooking sources on the same datum.
+WORK_BEDS = {
+    'SCN_D1_02': (203,'boards'), 'SCN_D1_23': (203,'boards'),
+    'SCN_D2_04': (278,'boards'), 'SCN_D2_25': (356,'stone'), 'SCN_D2_26': (366,'stone'),
+    'SCN_D2_32': (427,'boards'),
+    'STL_D3_001': (498,'stone'), 'STL_D3_005': (497,'stone'),
+    'SCN_D4_13': (729,'boards'),
+    'SCN_D5_03': (1312,'boards'), 'SCN_D5_07': (1646,'stone'),
+    'SCN_D5_08': (1674,'stone'), 'SCN_D5_15': (1680,'stone'),
+    'STL_D6_002': (2415,'stone'), 'STL_D6_004': (2410,'stone'),
+}
+
+
 def resolve(seed,context,space):
     catalog,lots,links,districts,heights = context
     key = seed['id']
@@ -623,6 +649,8 @@ def resolve(seed,context,space):
     if key in BAZAAR_PITCHES:
         paving = hub
     anchor,yaw,lane = fit(seed,link,hub,size,space,heights,paving)
+    if key in WORK_BEDS:
+        anchor[2] = WORK_BEDS[key][0]
     width,depth = size
     def point(offset):
         return list(map(round,sj.transform_cm(offset,anchor,yaw)))

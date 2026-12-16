@@ -5,6 +5,7 @@ Run build_shuangjin_vessels.py the same way, then project Python this.py --compo
 Only the frozen layout, catalog, terrain and Designer sources are inputs.
 """
 import argparse
+from contextlib import contextmanager
 import math
 from pathlib import Path
 import sys
@@ -99,6 +100,25 @@ class PortMesh:
         first = len(self.verts)
         self.verts.extend(map(Vector, coords))
         return list(range(first, len(self.verts)))
+
+    @contextmanager
+    def frame(self,origin,yaw):
+        """Lay out stone, grain and simple collision together in a site frame."""
+        first,solid = len(self.verts),len(self.hulls)
+        yield
+        def transform(v):
+            return Vector(sj.transform_cm(v,origin,yaw))
+        self.verts[first:] = [transform(v) for v in self.verts[first:]]
+        for box in self.hulls[solid:]:
+            # Mesh coordinates are floats. At 200 m independently rounding
+            # the eight corners can skew a narrow rail or post. Round each
+            # edge once on the representable grid, then reuse it opposite.
+            points = np.array([sj.transform_cm(p,origin,yaw) for p in box])
+            grid = np.spacing(abs(points).max(axis=0).astype(np.float32)).astype(float)
+            edges = np.rint((points[[1,3,4]]-points[0])/grid)
+            foot = np.rint(points.mean(axis=0)/grid-edges.sum(axis=0)*.5)
+            a,b,c = edges
+            box[:] = [(foot+p)*grid for p in (0,a,a+b,b,c,c+a,c+a+b,c+b)]
 
     def face(self, ids, material, uv=None):
         slot, rect = material if isinstance(material, tuple) else (material, None)
@@ -620,10 +640,11 @@ def front_steps(m,lot,h):
         else:
             m.loft([ring(a,b,-depth),ring(a,b,0)],mat)
     if lot['id'] in RAISED_SILLS:
-        # Two shallow rises from boards to quay. Bridge the doorway rebate
-        # with a buried seat. The bevel stops at the inside of the jambs.
-        step(-11,0,z-1,266,18,26,PAVE,True)
-        step(20,0,z+3.5,266,48,31,SILL,True)
+        # Keep the socket at the join between plank and threshold. A
+        # shallow rebated lip meets the boards, with the rise outside.
+        step(-11.5,0,z-.65,266,14,26,PAVE,True)
+        step(0,0,z+.45,266,9,31,STONE,True)
+        step(24.25,0,z+3.5,266,39.5,31,SILL,True)
         for s in SIDES:
             step(20,s*141,z+7.5,18,48,40,STONE)
         return
@@ -634,6 +655,10 @@ def front_steps(m,lot,h):
         run = 44 if i==0 else 34
         u = 21 if not i else 26+i*34
         top = z-i*rise
+        if lot['kind']=='Modular' and i==0:
+            # The kit's outer board and three toe stones already fill the
+            # first 52 cm at z. Seat this cross-stone just proud of both.
+            top += .55
         step(u,0,top,266,run,31,SILL,True)
         for s in SIDES:
             step(u,s*141,top+4,18,run,40,STONE)
@@ -1165,6 +1190,132 @@ def street_limits(m,links,lots):
     m.box(STONE,(x,y,(low+z)/2),(107,107,z-low),1,solid=True)
 
 
+def terrace_course(m,x0,x1,y0,y1,top,index,*,along_x=True,depth=78):
+    """One walkable course with a single bed and a staggered dressed face."""
+    w,d = x1-x0,y1-y0
+    x,y = (x0+x1)/2,(y0+y1)/2
+    # Overlap neighbours by less than a millimetre. A ray down a riser
+    # must still hit the course after the two boxes are rounded for FBX.
+    m.block((x,y,top-depth/2),(w+.06,d+.06,depth))
+    # Bed the bevel right up to its shoulder, including where two steps
+    # share an edge viewed from downhill.
+    m.box(STONE,(x,y,top-(depth+1.8)/2),(w,d,depth-1.8))
+    market_flags(m,x,y,top,w,d,along_x,index)
+
+
+def tailor_steps(m):
+    """From the mid-terrace moon gate to the upper tailor's front door.
+
+    Local Y enters the opening. Turn towards -X before the bamboo bed.
+    The last course is half a centimetre below the shop's rebated sill.
+    """
+    # Bridge the ditch beside the hutong and bed the two piers separately
+    # on the sidelong slope. Keep each walkable arris across the route.
+    terrace_course(m,-151,151,-162,-54,25.5,0)
+    terrace_course(m,-189,189,-54,54,30,1)
+    for side,top in ((-1,58),(1,12)):
+        x = 246*side
+        m.box(STONE,(x,0,top-42),(114,103,84),1.1,solid=True)
+        m.box(PAVE,(x,0,top-.6),(119,111,5),1.3)
+    # Two pots flanking the down-slope pier on a single ledge.
+    m.box(STONE,(225,-93,-12),(146,82,68),1.4,solid=True)
+    m.box(PAVE,(225,-93,22.5),(148,84,7),.95,solid=True)
+    for i in range(5):
+        y = 54+i*42
+        top = 42+i*12
+        terrace_course(m,-122,122,y,y+42,top,i)
+        for s in SIDES:
+            m.box(STONE,(s*131,y+21,top-21),(18,42,56),1,solid=True)
+
+    terrace_course(m,-122,122,264,478,90,1,along_x=False)
+    # Keep the lower flight open to the view through the round door.
+    # A stone seat guards the far edge of the turn, before the bamboo.
+    m.box(STONE,(112,376,74),(20,221,116),1.6,solid=True)
+    m.box(STONE,(164,358,49),(84,222,94),2,solid=True)
+    m.box(PAVE,(164,358,96),(85,224,8),1,solid=True)
+    m.box(STONE,(0,478,85),(242,17,96),1.4,solid=True)
+    m.box(PAVE,(0,478,134),(246,18,7),1.2,solid=True)
+    for i in range(18):
+        x = -122-i*35
+        top = 106+i*16
+        terrace_course(m,x-35,x,264,478,top,i,along_x=False,depth=140)
+        for y in (255,487):
+            m.box(STONE,(x-17.5,y,top-51),(35,18,116),.9,solid=True)
+    # Cap the rising cheeks with a timber handrail on dressed stone shoes.
+    for y in (255,487):
+        def post(j):
+            return (-122-35*j,y,98+16*j)
+        for j in (0,3,6,9,12,15,18):
+            x,_,z = post(j)
+            m.box(PAVE,(x,y,z+7),(22,22,24),1.1,solid=True)
+            m.box(WOOD,(x,y,z+47),(11,11,75),.7,solid=True)
+            m.box(WOOD,(x,y,z+84),(15,15,8),.85)
+        for dh in (36,76):
+            m.beam(WOOD,(-122,y,98+dh),(-752,y,386+dh),
+                   (8,9) if dh==76 else (8,7),solid=True)
+    # Return along the house wall, clear of the outward door and its stop.
+    terrace_course(m,-992,-752,254,478,377.5,2,along_x=False,depth=112)
+    terrace_course(m,-992,-752,478,1010,377.5,1,depth=112)
+    # A narrow bench bay opposite the shutter, tucked behind the last
+    # newel. The walk stays 240 cm wide beside the laundry.
+    m.block((-704,726,319.5),(96,444,116))
+    m.box(STONE,(-704,726,310.5),(96,444,98))
+    cuts = (504,609,778,850,948)
+    for a,b in zip(cuts,cuts[1:]):
+        m.box(PAVE,(-704,(a+b)/2,368.5),(96,b-a,18),.9)
+    m.box(STONE,(-647,726,355),(18,446,90),1.2,solid=True)
+    m.box(PAVE,(-647,726,402),(23,452,8),1.4,solid=True)
+
+
+def line_shoes(m,half):
+    """Stone sockets under the two exposed timber feet of a clothesline."""
+    for side in SIDES:
+        y = half*side
+        m.box(STONE,(0,y,-24),(43,42,44),1.3,solid=True)
+        m.box(PAVE,(0,y,-4),(47,46,8),1,solid=True)
+
+
+def work_bed(m,recipe,finish):
+    """Carry the work above stepped flags without extending into its aisle."""
+    anchor,yaw = recipe['workAnchorCm'],recipe['workYawDeg']
+    def section(x0,x1,y0,y1):
+        length,depth = x1-x0,y1-y0
+        def ring(l,r,t,b,z,inset=0):
+            return [sj.transform_cm((x,y,z),anchor,yaw) for x,y in
+                    ((l+inset,t+inset),(r-inset,t+inset),(r-inset,b-inset),(l+inset,b-inset))]
+        # A single oriented collision box carries all the cut courses.
+        def full(z):
+            return ring(x0,x1,y0,y1,z)
+        m.hulls.append(full(-48)+full(0))
+        wood = finish=='boards'
+        m.loft([full(-48),full(-5)],WOOD if wood else STONE)
+        nx = math.ceil(length/(288 if wood else 92))
+        ny = math.ceil(depth/(19 if wood else 52))
+        for j in range(ny):
+            for i in range(nx):
+                l,r = (x0+length*k/nx for k in (i,i+1))
+                t,b = (y0+depth*k/ny for k in (j,j+1))
+                rings = [ring(l,r,t,b,z,cut) for z,cut in ((-5,0),(-.45,0),(0,.35))]
+                if wood:
+                    # Run the timber grain parallel to the length of the bench.
+                    uv = [(.23*j+v*(b-t)/280,.37*i+.13*j+u*(r-l)/280)
+                          for u,v in ((0,0),(1,0),(1,1),(0,1))]
+                    m.loft(rings,WOOD,top_uv=uv)
+                else:
+                    uv = [course_uv(.5+u*(r-l)/380,.5+v*(b-t)/380) for u,v in CORNERS]
+                    m.loft(rings,STONE,top=FLAG,top_uv=uv)
+
+    w,d = recipe['apronCm']
+    if recipe['id']=='SCN_D2_04':
+        # Drop back with the cutting table. Stop short of the high flag
+        # behind its first leg, leaving room for the dyer to turn.
+        section(-w/2,-41,-d,0)
+        section(-41,56,-74,0)
+        section(56,w/2,-74,-13)
+    else:
+        section(-w/2,w/2,-d,0)
+
+
 def street(m,layout,h):
     district = m.name.split('_')[2]
     links = [r for r in layout['Links'] if r['ownerId']==district]
@@ -1178,6 +1329,13 @@ def street(m,layout,h):
     if district in ('D1','D2'):
         canal_returns(m,h,layout,district)
     terrace_returns(m,h,layout['Lots'])
+    if district=='D5':
+        gate = next(r for r in layout['Connectives'] if r['id']=='CONN_D5_011')
+        with m.frame(gate['centerCm'],gate['yawDeg']):
+            tailor_steps(m)
+        line = next(r for r in layout['Connectives'] if r['id']=='CONN_D5_031')
+        with m.frame(line['centerCm'],line['yawDeg']):
+            line_shoes(m,266)
     for lot in lots:
         if lot['kind']!='OpenAir':
             front_steps(m,lot,h)
@@ -1374,6 +1532,7 @@ def run(builder,folders):
         raise ValueError('Unknown or unowned model')
     heights = terrain() if 'Streets' in folders else None
     count = 0
+    beds = None
     for name,row in catalog.items():
         if args.only and name not in args.only:
             continue
@@ -1381,6 +1540,17 @@ def run(builder,folders):
             fbx.reset_scene_cm()
         asset = PortMesh(row)
         builder(asset,layout,heights)
+        if row['artId']=='ART-020':
+            # Compile once per export from the same sources as the scene
+            # placements. No dependency on stale, previously exported pages.
+            if beds is None:
+                from build_shuangjin_scenes import plans, WORK_BEDS
+                beds = [(r,WORK_BEDS[r['id']][1]) for r in plans(layout,heights) if r['id'] in WORK_BEDS]
+                if len(beds)!=len(WORK_BEDS):
+                    raise ValueError('Unresolved work bed')
+            for recipe,finish in beds:
+                if name==f"SM_Street_D{recipe['district']}_Connections":
+                    work_bed(asset,recipe,finish)
         obj = asset.create(preview=args.preview_only)
         budget = {'ART-020':210000,'ART-021':320000,'ART-023':95000,
                   'ART-027':68000,'ART-033':110000}[row['artId']]
