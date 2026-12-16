@@ -1,11 +1,14 @@
-"""T-TOOL-07: independently sample the staged Landscape, flow and dry-mask contracts."""
+"""T-TOOL-07, T-TOOL-11, T-TOOL-12: Shuangjin terrain stages, relief, lint, and parity contracts."""
+import copy
+import inspect
 import itertools
+import json
 import math
 import sys
 import tempfile
 from pathlib import Path
-import json
 import unittest
+from unittest import mock
 
 import numpy as np
 from PIL import Image
@@ -330,6 +333,147 @@ class ShuangjinTerrain(unittest.TestCase):
             with self.assertRaises(ValueError):
                 sj.read_table(path)
 
+    def test_stage1_natural_base_grid_seed_and_snapshot_isolation(self):
+        """T-TOOL-11: Stage 1 1009^2 float32 grid, seed separation (108020 vs 108022), and snapshot isolation."""
+        cfg_before = copy.deepcopy(self.cfg)
+        controls_before = copy.deepcopy(self.controls)
+        x, y, noise, z, bed, wet, vx, vy, original = terrain._build_natural_base(self.cfg, self.controls)
+        self.assertEqual(self.cfg, cfg_before)
+        self.assertEqual(self.controls, controls_before)
+        self.assertTrue(callable(noise))
+        for grid in (x, y):
+            self.assertEqual(grid.shape, (1009, 1009))
+            self.assertEqual(grid.dtype, np.float32)
+        self.assertEqual((float(x[0, 0]), float(x[0, -1]), float(y[0, 0]), float(y[-1, 0])), (-504.0, 504.0, -504.0, 504.0))
+        self.assertTrue(np.all(np.diff(x[0]) == 1.0) and np.all(np.diff(y[:, 0]) == 1.0))
+        for field in (z, bed, wet, vx, vy, original):
+            self.assertEqual(field.shape, (1009, 1009))
+            self.assertEqual(field.dtype, np.float64)
+
+        explicit_default = terrain._build_natural_base(self.cfg, self.controls, seed=108020)
+        for arr_a, arr_b in zip((x, y, z, bed, wet, vx, vy, original),
+                                (*explicit_default[:2], *explicit_default[3:]), strict=True):
+            np.testing.assert_array_equal(arr_a, arr_b, strict=True)
+
+        alt_x, alt_y, _, alt_z, _, _, _, _, alt_original = terrain._build_natural_base(
+            self.cfg, self.controls, seed=108022
+        )
+        self.assertEqual(self.cfg, cfg_before)
+        np.testing.assert_array_equal(x, alt_x, strict=True)
+        np.testing.assert_array_equal(y, alt_y, strict=True)
+        self.assertFalse(np.array_equal(z, alt_z))
+        self.assertFalse(np.array_equal(original, alt_original))
+
+        original_snapshot = original.copy()
+        self.assertFalse(np.shares_memory(original, z))
+        self.assertFalse(np.shares_memory(original, bed))
+        self.assertFalse(np.shares_memory(original, wet))
+        z[:] += 25.0
+        bed[:] -= 10.0
+        wet[:] = 1.0
+        np.testing.assert_array_equal(original, original_snapshot, strict=True)
+
+    def test_stage3_caller_non_mutation_and_city_over_relief_precedence(self):
+        """T-TOOL-11: Stage 3 preserves caller arrays, restores outer collar, and enforces standing ceilings."""
+        x, y, _, z, bed, wet, vx, vy, original = terrain._build_natural_base(self.cfg, self.controls)
+        snapshots = [arr.copy() for arr in (z, original, x, y, bed, wet, vx, vy)]
+        cfg_before = copy.deepcopy(self.cfg)
+        city_before = copy.deepcopy(self.city)
+
+        baseline_out = terrain._integrate_city_terrain(
+            z, original=original, x=x, y=y, cfg=self.cfg, city=self.city, bed=bed, wet=wet, vx=vx, vy=vy
+        )
+        z_base = baseline_out[0]
+        self.assertIsNot(z_base, z)
+        self.assertFalse(np.shares_memory(z_base, z))
+        for actual, expected in zip((z, original, x, y, bed, wet, vx, vy), snapshots, strict=True):
+            np.testing.assert_array_equal(actual, expected, strict=True)
+        self.assertEqual(self.cfg, cfg_before)
+        self.assertEqual(self.city, city_before)
+
+        # Compute independent standing-building foundation cells and expected ceilings.
+        standing_ceilings = np.full(z.shape, np.inf, dtype=np.float64)
+        for lot in self.city['Lots']:
+            if lot['kind'] == 'OpenAir':
+                continue
+            sl, _, cells = terrain.lot_field(x, y, lot)
+            np.minimum(standing_ceilings[sl], (lot['centerCm'][2] - 2) / 100, out=standing_ceilings[sl], where=cells)
+        standing_mask = np.isfinite(standing_ceilings)
+        collar = terrain.outside('H16', 1009)
+        allow_all = np.ones(z.shape, dtype=bool)
+        ones = np.ones(z.shape, dtype=np.float64)
+
+        for signed_delta in (5.0, -5.0):
+            with self.subTest(delta_m=signed_delta):
+                perturbed = terrain._apply_local_relief(z, np.full(z.shape, signed_delta), ones, allow_all)
+                self.assertFalse(np.array_equal(perturbed[collar], original[collar]))
+                self.assertFalse(np.array_equal(perturbed[standing_mask], standing_ceilings[standing_mask]))
+                z_perturbed_out = terrain._integrate_city_terrain(
+                    perturbed, original=original, x=x, y=y, cfg=self.cfg, city=self.city,
+                    bed=bed, wet=wet, vx=vx, vy=vy,
+                )[0]
+                np.testing.assert_array_equal(z_perturbed_out[collar], original[collar], strict=True)
+                np.testing.assert_array_equal(z_perturbed_out[collar], z_base[collar], strict=True)
+                np.testing.assert_array_equal(
+                    z_perturbed_out[standing_mask], standing_ceilings[standing_mask], strict=True
+                )
+
+    def test_fresh_input_repeat_whole_map_parity(self):
+        """T-TOOL-11: two fresh load_inputs() -> generate() runs match across all 14 maps with 0 diff."""
+        first = terrain.generate(*terrain.load_inputs())
+        second = terrain.generate(*terrain.load_inputs())
+        self.assertEqual(len(first), 14)
+        self.assertEqual(set(first.keys()), set(self.maps.keys()))
+        self.assertIn('ContactMap', first)
+        self.assertIn('Mask_PavingExclude', first)
+        for name in sorted(self.maps.keys()):
+            with self.subTest(name=name):
+                self.assertEqual(np.count_nonzero(first[name] != second[name]), 0)
+                np.testing.assert_array_equal(first[name], second[name], strict=True)
+                np.testing.assert_array_equal(first[name], self.maps[name], strict=True)
+
+    def test_layers_and_cross_module_symbol_contract(self):
+        """T-TOOL-11: LAYERS constant and all lint_art.py / assemble_shuangjin.py symbols stay compatible."""
+        expected_layers = (
+            'WharfTimber', 'CanalFlagstone', 'CivicPlinth', 'TeahouseStone', 'TerraceAlley', 'ShrineHeadland'
+        )
+        self.assertEqual(terrain.LAYERS, expected_layers)
+        self.assertEqual(len(terrain.LAYERS), 6)
+
+        required_symbols = (
+            'generate', 'load_inputs', 'baseline_map', 'outside', 'lot_field', 'shelter_texture', 'read_json',
+            'LAYERS', 'BASELINE', 'ROOT', 'OUTPUT', 'CONFIG', 'PREVIEW', 'sj', 'SHELTER_SIZE', 'ROOF_RANGE_CM',
+        )
+        for sym in required_symbols:
+            self.assertTrue(hasattr(terrain, sym), f'Missing symbol {sym} on terrain module')
+
+        expected_params = {
+            'generate': ['cfg', 'controls', 'districts', 'city', 'seed'],
+            'load_inputs': ['config', 'root'],
+            'baseline_map': ['name', 'root'],
+            'outside': ['name', 'size'],
+            'lot_field': ['x', 'y', 'lot'],
+            'shelter_texture': ['cfg', 'cover'],
+            'read_json': ['path'],
+        }
+        for fn_name, params in expected_params.items():
+            sig = inspect.signature(getattr(terrain, fn_name))
+            self.assertEqual(list(sig.parameters.keys()), params, fn_name)
+
+        # Verify lint_art.py's imported module alias exposes the identical API and constants.
+        for sym in ('read_json', 'BASELINE', 'load_inputs', 'shelter_texture', 'lot_field',
+                    'LAYERS', 'generate', 'baseline_map', 'outside'):
+            self.assertTrue(hasattr(lint_art.shuangjin, sym), f'Missing symbol {sym} on lint_art.shuangjin')
+        self.assertEqual(lint_art.shuangjin.LAYERS, expected_layers)
+        self.assertEqual(lint_art.shuangjin.BASELINE, terrain.BASELINE)
+
+        # Verify assemble_shuangjin.py-consumed baseline_map and outside predicates.
+        h16_base = terrain.baseline_map('H16')
+        self.assertEqual((h16_base.shape, h16_base.dtype), ((1009, 1009), np.uint16))
+        self.assertEqual(terrain.outside('H16', 1009).shape, (1009, 1009))
+        self.assertEqual(terrain.outside('Mask_InteriorDry', 2048).shape, (2048, 2048))
+        self.assertEqual(terrain.outside('WaterFlowMap', 1024).shape, (1024, 1024))
+
 
 class ShuangjinLint(unittest.TestCase):
     """Exercise LINT-ART-02..06 and LINT-ART-11 before downstream FBXs are available."""
@@ -508,6 +652,172 @@ class ShuangjinLint(unittest.TestCase):
         self.assertFalse(probe(1.6, 3.2))
         self.assertTrue(probe(1.59, 3.2))
         self.assertTrue(probe(1.6, 3.19))
+
+
+class ShuangjinLocalReliefStage(unittest.TestCase):
+    """T-TOOL-12: pure synthetic in-memory tests for Stage 2 _apply_local_relief (independent of PNGs)."""
+
+    def test_inactive_identity_zero_copy_arithmetic_dtype_and_prng(self):
+        """Inactive local relief returns base directly without copy, arithmetic, dtype cast, or PRNG draws."""
+        mask_false = np.zeros((4, 5), dtype=bool)
+        mask_mixed = np.array([[True, False, True, False, True]] * 4, dtype=bool)
+        rng_state = np.random.get_state()[1]
+        with mock.patch.object(np.random, 'default_rng', side_effect=AssertionError('PRNG must not be called')):
+            for dtype in (np.float64, np.float32):
+                base = np.full((4, 5), -0.0, dtype=dtype)
+                base[0, 0] = 3.25
+                base[2, 3] = -1.5
+                for mask in (None, mask_false, mask_mixed):
+                    with self.subTest(dtype=dtype.__name__, has_mask=mask is not None):
+                        result = terrain._apply_local_relief(base, allowed_mask=mask)
+                        self.assertIs(result, base)
+                        self.assertEqual(result.dtype, dtype)
+                        self.assertTrue(np.signbit(result[1, 1]))
+        np.testing.assert_array_equal(np.random.get_state()[1], rng_state)
+
+    def test_active_signed_deltas_feathering_zero_weight_and_denied_cells(self):
+        """Signed deltas apply only where allowed & weight > 0; zero-weight and denied cells keep exact bits."""
+        for dtype in (np.float64, np.float32):
+            with self.subTest(dtype=dtype.__name__):
+                base = np.array(
+                    [
+                        [-0.0, 2.0, -0.0, 5.5],
+                        [1.25, -3.5, 4.0, -0.0],
+                        [0.0, 10.0, -2.0, 7.5],
+                    ],
+                    dtype=dtype,
+                )
+                delta = np.array(
+                    [
+                        [4.0, 1.5, -2.25, 3.0],
+                        [-1.0, 2.0, 6.0, 9.0],
+                        [0.5, -4.0, 1.25, -0.5],
+                    ],
+                    dtype=dtype,
+                )
+                weight = np.array(
+                    [
+                        [0.0, 1.0, 0.5, 0.25],
+                        [0.75, 0.5, 0.0, 1.0],
+                        [1.0, 0.25, 1.0, 0.0],
+                    ],
+                    dtype=dtype,
+                )
+                allowed = np.array(
+                    [
+                        [True, True, False, True],
+                        [True, True, True, False],
+                        [False, True, True, False],
+                    ],
+                    dtype=bool,
+                )
+
+                with mock.patch.object(np.random, 'default_rng', side_effect=AssertionError('PRNG must not be called')):
+                    result = terrain._apply_local_relief(base, delta, weight, allowed)
+
+                self.assertIsNot(result, base)
+                self.assertEqual(result.dtype, dtype)
+                active = allowed & (weight > 0)
+                expected_active = base[active] + delta[active] * weight[active]
+                np.testing.assert_array_equal(result[active], expected_active.astype(dtype), strict=True)
+                # Denied and zero-weight cells retain exact input bits (including -0.0 sign bits).
+                np.testing.assert_array_equal(result[~active], base[~active], strict=True)
+                self.assertTrue(np.signbit(result[0, 0]))  # allowed, zero weight
+                self.assertTrue(np.signbit(result[0, 2]))  # denied, non-zero weight
+                self.assertTrue(np.signbit(result[1, 3]))  # denied, weight 1.0
+
+        # Integer delta/weight arrays are accepted as real numeric 2-D inputs while preserving float base dtype.
+        base_f32 = np.ones((2, 2), dtype=np.float32) * 3.0
+        int_result = terrain._apply_local_relief(
+            base_f32,
+            np.array([[2, -1], [4, 5]], dtype=np.int32),
+            np.array([[1, 0], [1, 1]], dtype=np.int64),
+            np.array([[True, True], [False, True]], dtype=bool),
+        )
+        self.assertEqual(int_result.dtype, np.float32)
+        np.testing.assert_array_equal(int_result, np.array([[5.0, 3.0], [3.0, 8.0]], dtype=np.float32), strict=True)
+
+    def test_validation_rejects_invalid_inputs_and_overflow(self):
+        """Partial patch, missing mask, bad rank/shape/dtype, non-finite, out-of-range weight, and overflow fail."""
+        base = np.zeros((3, 4), dtype=np.float64)
+        delta = np.ones((3, 4), dtype=np.float64)
+        weight = np.full((3, 4), 0.5, dtype=np.float64)
+        mask = np.ones((3, 4), dtype=bool)
+
+        bad_nan = np.zeros((3, 4), dtype=np.float64)
+        bad_nan[2, 3] = np.nan
+        bad_inf = np.zeros((3, 4), dtype=np.float64)
+        bad_inf[0, 0] = np.inf
+        bad_ninf = np.zeros((3, 4), dtype=np.float64)
+        bad_ninf[1, 2] = -np.inf
+        weight_neg = np.full((3, 4), 0.5, dtype=np.float64)
+        weight_neg[0, 1] = -0.01
+        weight_gt1 = np.full((3, 4), 0.5, dtype=np.float64)
+        weight_gt1[2, 0] = 1.01
+
+        overflow_base = np.full((2, 2), np.finfo(np.float32).max, dtype=np.float32)
+        overflow_delta = np.full((2, 2), np.finfo(np.float32).max, dtype=np.float32)
+        overflow_weight = np.ones((2, 2), dtype=np.float32)
+        overflow_mask = np.array([[True, False], [False, False]], dtype=bool)
+
+        cases = [
+            ('partial_delta_only', (base, delta, None, mask)),
+            ('partial_delta_only_no_mask', (base, delta, None, None)),
+            ('partial_weight_only', (base, None, weight, mask)),
+            ('partial_weight_only_no_mask', (base, None, weight, None)),
+            ('missing_allowed_mask', (base, delta, weight, None)),
+            ('base_1d', (np.zeros(12, dtype=np.float64), delta, weight, mask)),
+            ('base_3d', (np.zeros((1, 3, 4), dtype=np.float64), delta, weight, mask)),
+            ('base_int_dtype', (np.zeros((3, 4), dtype=np.int32), delta, weight, mask)),
+            ('base_bool_dtype', (np.zeros((3, 4), dtype=bool), delta, weight, mask)),
+            ('delta_1d', (base, np.ones(12, dtype=np.float64), weight, mask)),
+            ('delta_3d', (base, np.ones((3, 4, 1), dtype=np.float64), weight, mask)),
+            ('delta_shape_mismatch', (base, np.ones((3, 5), dtype=np.float64), weight, mask)),
+            ('weight_shape_mismatch', (base, delta, np.ones((4, 3), dtype=np.float64), mask)),
+            ('mask_shape_mismatch', (base, delta, weight, np.ones((2, 4), dtype=bool))),
+            ('delta_bool_dtype', (base, np.ones((3, 4), dtype=bool), weight, mask)),
+            ('weight_bool_dtype', (base, delta, np.ones((3, 4), dtype=bool), mask)),
+            ('delta_complex_dtype', (base, np.ones((3, 4), dtype=np.complex128), weight, mask)),
+            ('weight_string_dtype', (base, delta, np.full((3, 4), '0.5'), mask)),
+            ('delta_object_dtype', (base, np.full((3, 4), 1.0, dtype=object), weight, mask)),
+            ('mask_uint8_dtype', (base, delta, weight, np.ones((3, 4), dtype=np.uint8))),
+            ('mask_float_dtype', (base, delta, weight, np.ones((3, 4), dtype=np.float64))),
+            ('mask_1d', (base, delta, weight, np.ones(12, dtype=bool))),
+            ('base_nan', (bad_nan, delta, weight, mask)),
+            ('base_inf', (bad_inf, delta, weight, mask)),
+            ('delta_nan', (base, bad_nan, weight, mask)),
+            ('delta_ninf', (base, bad_ninf, weight, mask)),
+            ('weight_nan', (base, delta, bad_nan, mask)),
+            ('weight_inf', (base, delta, bad_inf, mask)),
+            ('weight_negative', (base, delta, weight_neg, mask)),
+            ('weight_above_one', (base, delta, weight_gt1, mask)),
+            ('overflow_pos_float32', (overflow_base, overflow_delta, overflow_weight, overflow_mask)),
+            ('overflow_neg_float32', (-overflow_base, -overflow_delta, overflow_weight, overflow_mask)),
+        ]
+        for label_name, args in cases:
+            with self.subTest(case=label_name):
+                with self.assertRaises(ValueError):
+                    terrain._apply_local_relief(*args)
+
+    def test_input_non_mutation_repeatability_and_baseline_recovery(self):
+        """Inputs remain untouched (even read-only), active calls repeat exactly, and removal recovers base."""
+        base = np.array([[1.0, -2.5, 4.0], [0.5, 3.25, -1.75]], dtype=np.float64)
+        delta = np.array([[0.75, -1.25, 2.0], [-0.5, 1.5, 0.25]], dtype=np.float64)
+        weight = np.array([[0.25, 0.5, 1.0], [0.0, 0.8, 0.4]], dtype=np.float64)
+        mask = np.array([[True, True, False], [True, True, True]], dtype=bool)
+        snapshots = [arr.copy() for arr in (base, delta, weight, mask)]
+        for arr in (base, delta, weight, mask):
+            arr.flags.writeable = False
+
+        first = terrain._apply_local_relief(base, delta, weight, mask)
+        second = terrain._apply_local_relief(base, delta, weight, mask)
+        np.testing.assert_array_equal(first, second, strict=True)
+        for arr, expected in zip((base, delta, weight, mask), snapshots, strict=True):
+            np.testing.assert_array_equal(arr, expected, strict=True)
+
+        recovered = terrain._apply_local_relief(base)
+        self.assertIs(recovered, base)
+        np.testing.assert_array_equal(recovered, snapshots[0], strict=True)
 
 
 if __name__ == '__main__':
