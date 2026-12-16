@@ -749,11 +749,12 @@ def stations(path):
     return xy,forward[:,::-1]*[1,-1],np.interp(cuts,distance,[p.z for p in path])
 
 
-# At these three inside bends the curved shoulder passes through the
-# downhill corner of a house. Side in the station frame, corner XY, cut cm.
+# Bring the edge of the ribbon back at the downhill corners and at the
+# colonnade. Side in the station frame, nearest XY and amount to cut in cm.
 KERB_RETURNS = {
     'LNK_D1_CenterMarketLane': (-1,-10115,-1232,40),
     'LNK_D2_BazaarEastAvenue': (-1,3029,-117,59),
+    'LNK_D2_SouthCanalNorthBank': (1,-160,8430,35),
     'LNK_D3_GuildhallPromenade': (1,-1652,-24966,63),
     'LNK_D6_EastRidgeVillage': (1,4312,20302,96),
 }
@@ -1314,6 +1315,31 @@ def line_shoes(m,half):
         m.box(PAVE,(0,y,-4),(47,46,8),1,solid=True)
 
 
+def canal_shelter_bed(m):
+    """Support the D2 colonnade between the high road and the towpath."""
+    # Mortared heel beneath the floorboards and their 4 cm wearing surface.
+    # Carry collision with the street, as only the boards span the walk.
+    m.box(STONE,(0,24,-19),(744,272,38))
+    m.block((0,24,2),(744,272,4))
+    for side in SIDES:
+        # End grain above a dressed step, including the west end where the
+        # plaza drops almost 9 cm below the arcade's nominal foot socket.
+        m.box(PAVE,(side*386,24,-19),(28,272,38),.7,solid=True)
+    # Bed the wet edge independently. Leave a continuous shallow gullet
+    # below the roof-drip line with flush bridges out to the quay.
+    m.box(STONE,(0,-167,-20),(744,110,40),solid=True)
+    m.box(STONE,(0,189,-20),(744,58,40),solid=True)
+    m.box(STONE,(0,243,-20),(744,50,36),solid=True)
+    for j in range(-4,5):
+        u = j*82
+        for y,w in ((227,18),(263,10)):
+            m.box(PAVE,(u,y,-2),(81.9,w,9),.7,solid=True)
+        if j in (-4,0,4):
+            for i in range(-4,5):
+                m.box(STONE,(u+9*i,247,-1),(6,22,7),.4)
+            m.block((u,247,-1),(82,22,7))
+
+
 def work_bed(m,recipe,finish):
     """Carry the work above stepped flags without extending into its aisle."""
     anchor,yaw = recipe['workAnchorCm'],recipe['workYawDeg']
@@ -1431,6 +1457,10 @@ def street(m,layout,h):
     if district in ('D1','D2'):
         canal_returns(m,h,layout,district)
     terrace_returns(m,h,layout['Lots'])
+    if district=='D2':
+        canopy = next(r for r in layout['Connectives'] if r['id']=='CONN_D2_022')
+        with m.frame(canopy['centerCm'],canopy['yawDeg']):
+            canal_shelter_bed(m)
     if district=='D4':
         turn = next(r for r in layout['Connectives'] if r['id']=='CONN_D4_048')
         with m.frame(turn['centerCm'],turn['yawDeg']):

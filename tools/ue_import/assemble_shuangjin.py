@@ -1216,7 +1216,7 @@ LIGHT_SCHEDULE = ((7,3,4),(8,5,7),(6,0,2),(9,9,7),(6,0,2),(5,0,2))
 # shrine brackets share a level pair of unshadowed pools on both tiers.
 ENTRY_ANCHORS = {
     1: ('BLD_D1_028_Lantern','BLD_D1_027_Lantern'),
-    2: ('BLD_D2_013_Lantern','BLD_D2_065_Lantern','BLD_D2_064_Lantern'),
+    2: ('BLD_D2_013_Lantern','BLD_D2_065_Lantern','BLD_D2_064_Lantern','QuayTea_East'),
     4: ('BLD_D4_014_Lantern','BLD_D4_013_Lantern','BLD_D4_015_Lantern','LanternFork_West'),
     6: ('BLD_D6_013_Lantern','BLD_D6_011_Lantern','TideGate_EntryWest','TideGate_EntryEast'),
 }
@@ -1274,7 +1274,10 @@ def light_plan(layout,rows,catalog):
                                                 power=power,radius=radius,shadow=i<2)
         candidates = sorted(shops[d],key=lambda r:(not r['id'].startswith(('BLD_D2_035_', 'BLD_D4_014_')),
                                                    math.dist(hub,r['locationCm'])))
-        selected = spread(candidates,max(rooms,4))
+        # Keep the shelf lamp's fill on the silk counter opposite the
+        # sheltered quay. Retain the two hub counters selected above.
+        fixed = ('BLD_D2_035_Sp_01','BLD_D2_065_Sp_01') if d==2 else ()
+        selected = spread(candidates,max(rooms,4),anchors=fixed)
         for i,shop in enumerate(selected):
             params = dict(pos=shop['locationCm'],radius=shop['radius'],room=True)
             if i<rooms:

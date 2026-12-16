@@ -694,16 +694,109 @@ def wharf_bays(m):
             m.beam(WOOD,(u,0,448),(u,hand*113,429),(8,7))
 
 
+def waterside_blind(m,x,drop):
+    """Cant the split-wood shade out over the drip course, clear of the path."""
+    m.box(WOOD,(x,189,349),(212,17,14),1.1)
+    for side in SIDES:
+        u = x+side*74
+        m.box(WOOD,(u,190,326),(8,7,38),.5)
+        m.beam(WOOD,(u,194,346),(u,236,drop),6)
+        m.beam(WOOD,(u,191,303),(u,227,drop+12),5)
+        m.tube(WOOD,[(u-6,235,drop),(u+6,235,drop)],3,10)
+    # Hem rail, cords, and individual laths. Stagger the hems between bays.
+    steps = math.ceil((344-drop)/5)
+    for j in range(steps):
+        t = (j+.5)/steps
+        m.box(WOOD,(x,201+38*t,344-(344-drop)*t),(196,2.4,(344-drop)/steps-.45))
+    for j in (-3,-1,1,3):
+        u = x+25*j
+        m.beam(WOOD,(u,203,345),(u,241,drop),1.4)
+        m.beam(WOOD,(u,199,345),(u,237,drop),1.4)
+    m.tube(WOOD,[(x-101,239,drop),(x+101,239,drop)],4,12)
+
+
+def tea_veranda(m):
+    # The road edge and the low quay have independent foundations. Start
+    # the column bases on the two caps; the walk has 369.5 cm to the tie.
+    for y,depth,rise in ((-167,110,22),(189,58,16)):
+        m.box(BED,(0,y,(rise-6)/2),(744,depth,rise-6),solid=True)
+        for j in range(-4,5):
+            span = 744/9
+            m.box(PLAIN,(span*j,y,rise-3),(span-.09,depth,6),.5)
+        m.block((0,y,rise-3),(744,depth,6))
+    m.box(WOOD,(0,24,.9),(744,272,1.8))
+    for j in range(16):
+        # Stagger the scarf joints so the grain changes across the walk.
+        seam = (-151,42,192,-61)[j%4]
+        for a,b in ((-361,seam),(seam,361)):
+            m.box(WOOD,((a+b)/2,24+(j-7.5)*17,2.9),(b-a-.12,16.85,2.2),.28)
+    for side in SIDES:
+        m.box(WOOD,(side*366.5,24,2.9),(11,272,2.2),.38)
+
+    # Half-closed service hatch, returns and drawers. The third span
+    # remains a side entrance from the upper street.
+    bay = 676/3
+    for x in (-bay,0):
+        m.box(WOOD,(x,-167,58),(184,72,72),1.1,solid=True)
+        m.box(WOOD,(x,-167,98),(192,82,8),1.4,solid=True)
+        for side in SIDES:
+            y = -167+side*37
+            m.box(WOOD,(x,y,30),(184,6,10),.7)
+            for u in (-86,-29,29,86):
+                m.box(WOOD,(x+u,y,62),(6,5,64),.7)
+            for u in (-57,0,57):
+                m.box(WOOD,(x+u,y,77),(47,4,19),.65)
+                m.tube(WOOD,[(x+u,y,77),(x+u,y+side*6,77)],[2,3.5],10)
+                for j in (-1,0,1):
+                    m.box(WOOD,(x+u+j*16,y,50),(15,3,29),.35)
+        for u in (-68,68):
+            m.box(WOOD,(x+u,-196,220),(5,8,236),.55)
+        m.box(WOOD,(x,-196,333),(148,12,13),.9)
+        m.box(WOOD,(x,-196,302),(144,10,7),.8)
+        for j in range(-5,6):
+            u = x+11.7*j
+            for hand in SIDES:
+                m.beam(WOOD,(u,-195,305),(u+hand*5.85,-195,316),2)
+                m.beam(WOOD,(u,-195,327),(u+hand*5.85,-195,316),2)
+
+    # Seat with a view through the middle bay. Both end bays keep their
+    # view of the water. A narrow rail and an arched leg brace frame it.
+    for side in SIDES:
+        u = 71*side
+        m.box(WOOD,(u,187,32),(14,42,32),.95)
+        m.beam(WOOD,(u,187,25),(u-side*29,187,48),8)
+        m.box(WOOD,(u,208,64),(9,7,96),.85)
+    m.box(WOOD,(0,184,51),(182,53,8),1.)
+    m.box(WOOD,(0,208,103),(165,8,13),1.)
+    m.box(WOOD,(0,208,75),(152,7,6),.65)
+    for j in range(-5,6):
+        m.box(WOOD,(j*12,208,87),(5,5,19))
+    m.block((0,184,35.5),(182,53,39))
+    m.block((0,208,82),(165,8,56))
+    for side in SIDES:
+        waterside_blind(m,side*bay,273+side*20)
+        x = side*bay
+        # The two hanging lamps clip to their own projecting timber rails.
+        m.box(WOOD,(x,158,338),(73,18,12),.8)
+        for u in (x-30,x+30):
+            m.box(WOOD,(u,179,350),(8,62,12),.7)
+            m.beam(WOOD,(u,184,312),(u,158,336),6)
+
+
 def arcade(m):
     w,d,h = m.row['spanCm']
     n = m.variant
-    bays = 2+(n-1)%4
+    bays = 3 if n==4 else 2+(n-1)%4
     eave = 427 if n<=4 else 439
     for s in SIDES:
         y = s*(181+6*(n%3))
         for x in series(-338,338,bays):
             if n==1:
                 wharf_column(m,x,y,eave-49)
+            elif n==4:
+                rise = 16 if s>0 else 22
+                with m.frame((0,0,rise),0):
+                    column(m,x,y,14,eave-49-rise)
             else:
                 column(m,x,y,14,eave-49)
             bracket(m,x,y,eave-54,.84)
@@ -715,7 +808,7 @@ def arcade(m):
             m.box(WOOD,(0,y,z),(785,17,18),1.5)
         for x in series(-335,335,bays*9):
             m.box(WOOD,(x,y,eave-38),(5,7,29),.65)
-        if n!=1 and (n%2 or s==1):
+        if n not in (1,4) and (n%2 or s==1):
             m.box(BED,(0,y,8),(732,53,16),1.4,solid=True)
         if n>4:
             for x in (-234,234):
@@ -724,6 +817,8 @@ def arcade(m):
                     m.box(PLAIN,(x+end*68,y,32),(16,36,50),1)
     if n==1:
         wharf_bays(m)
+    elif n==4:
+        tea_veranda(m)
     else:
         # Quarter-sawn veranda: closed bed, longitudinal boards and a dark
         # perpendicular edge rail. The four-centimetre crown stays below sill
@@ -733,14 +828,6 @@ def arcade(m):
             m.box(WOOD,(0,(j-8)*20,3),(727,19.7,2),.32)
         for side in SIDES:
             m.box(WOOD,(side*368,0,2),(9,368,4),.48)
-    if n==4:
-        for x in (-253.5,84.5,253.5):
-            m.box(WOOD,(x,-163,45),(126,43,82),1.,solid=True)
-            m.box(WOOD,(x,-163,90),(135,52,8),1.2)
-            for i in range(-3,4):
-                m.box(WOOD,(x+17*i,-141,46),(16,4,66),.65)
-            for i in range(-2,3):
-                m.tube(PLAIN,[(x+i*21,-155,94+z) for z in (0,3,8,9)],(4,5,8,8),12)
     roof(m,w,d,eave,h,hip=.34 if n>4 else .06)
     m.eye = ((-710,-167,175),(40,0,228))
     m.inside = ((-316,0,175),(172,114,352))

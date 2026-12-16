@@ -366,8 +366,9 @@ class Plan:
         self.shrine_approach()
         self.lantern_fork()
         self.night_tables()
+        self.veranda()
 
-    def site_items(self, district, prefix, frame, variant, bed=None):
+    def site_items(self, district, prefix, frame, variant, bed=None, *, dry=False):
         """Dress an authored support in its local frame. A ledge can be
         part of the street below a gate. Stacked pieces use their parent."""
         anchor = self.rows[frame]
@@ -382,8 +383,29 @@ class Plan:
                      'Fixture' if model.startswith('Light_') else 'Functional')
             return self.add(district, prefix+'_'+name, ref['ownerId'], 'SM_'+model,
                             ref['locationCm'], ref['yawDeg'], xyz, turn,
-                            base, layer, connectors=ref['connectorIds'])
+                            base, layer, dry=dry, connectors=ref['connectorIds'])
         return place
+
+    def veranda(self):
+        """The canalside waiting bench and covered tea hatch at the silk shop."""
+        shop = self.site_items(2,'SilkBay','BLD_D2_065_Front','Storefront_ArcadeBay_01',dry=True)
+        shop('Counter','Light_StreetLantern_05',(133,17,311))
+        shop('Stair','Light_StreetLantern_05',(-133,17,311))
+        serve = self.site_items(2,'QuayTea','CONN_D2_022','Conn_MarketArcade_04',dry=True)
+        bay = 676/3
+        serve('East','Light_StreetLantern_01',(-bay,158,332))
+        serve('West','Light_StreetLantern_05',(bay,158,332))
+        serve('Shawl','Trace_Textile_10',(42,180,55),-4)
+        serve('Jar','Trade_Goods_09',(-bay-42,-180,102),-12)
+        serve('Tray','Trade_Goods_04',(-bay+13,-179,102),6)
+        serve('Pot','Trace_Ceramic_04',(-bay-11,-142,102),23)
+        serve('Saucer','Trace_Ceramic_02',(-bay+34,-141,102),-6)
+        serve('Cup','Trace_Ceramic_09',(-bay+15,-145,102),10)
+        serve('Basket','Trade_Goods_31',(39,-174,102),-3)
+        serve('Pancakes','Trace_Meal_08',(-44,-148,102),13)
+        serve('Bowl','Trace_Meal_06',(0,-183,102),-5)
+        serve('Cloth','Trace_Textile_12',(-40,-186,102),2)
+        serve('Pair','Trace_Ceramic_06',(6,-145,102),5)
 
     def night_tables(self):
         """Street-edge tea service, with the covered tables out of the lane."""
