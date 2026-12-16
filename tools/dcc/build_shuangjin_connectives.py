@@ -9,7 +9,7 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import shuangjin_common as sj
-from build_shuangjin_world_infra import SIDES, TILE, cell, run, section
+from build_shuangjin_world_infra import SIDES, TILE, PortMesh, cell, run, section
 
 WOOD = 'TimberWrap'
 STONE = 'ConnectiveStoneClamp'
@@ -963,12 +963,253 @@ def bazaar_sun_drop(m,side,cable,h):
                              (x,y-side*3,z),(x,y,z+3),(x,y+side*3,z)],1.05,6)
 
 
+# Plain fields of the LD2 cloth atlas. The dye stops short of the formal border.
+SACK = 'Undyed flax'
+INDIGO = 'Indigo flax'
+
+
+class MarketStock(PortMesh):
+    """Chart the cloth and cane in the rack frame, including the twisted splints."""
+
+    def face(self,ids,material,uv=None):
+        pts = [self.verts[i] for i in ids]
+        normal = (pts[1]-pts[0]).cross(pts[2]-pts[0])
+        axis = max(range(3),key=lambda i:abs(normal[i]))
+        if len(ids)==4:
+            # A warped strip can turn edge-on to the projection of its first
+            # triangle. Split only those quads, choosing the flatter diagonal.
+            normals = [(pts[j-1]-pts[j-2]).cross(pts[j]-pts[j-1]).normalized()
+                       for j in range(4)]
+            sign = math.copysign(1,normal[axis])
+            if any(sign*n[axis]<.5 for n in normals):
+                if normals[0].dot(normals[2]) < normals[1].dot(normals[3]):
+                    ids = ids[1:]+ids[:1]
+                self.face(ids[:3],material)
+                self.face([ids[0],ids[2],ids[3]],material)
+                return
+        if material in (SACK,INDIGO):
+            # Keep adjacent cuts on one bolt. Use the plain field of each
+            # dye, with V running up the sides and across the folded caps.
+            u,v = ((1,2),(0,2),(0,1))[axis]
+            start = .74 if material==SACK else .31
+            def bolt(p):
+                q = p.x,abs(p.y)-237,p.z-200
+                return .5+q[u]*.0025,start+q[v]*.0025
+            uv = [bolt(p) for p in pts]
+            material = CLOTH
+        elif material==WOOD:
+            u,v = ((1,2),(0,2),(0,1))[axis]
+            def extent(i):
+                return max(p[i] for p in pts)-min(p[i] for p in pts)
+            if extent(u)>extent(v):
+                u,v = v,u
+            uv = [(p[u]*.0024,p[v]*.0024) for p in pts]
+        super().face(ids,material,uv)
+
+    def binding(self,mat,path,radius,sides=7,*,vertical=False):
+        """Join the ends of a loop around the pole, without overlapping caps."""
+        from mathutils import Vector
+        pts = [Vector(p) for p in path]
+        rings = []
+        for j,p in enumerate(pts):
+            axis = (pts[(j+1)%len(pts)]-pts[j-1]).normalized()
+            u = axis.cross(Vector((0,0,1) if vertical else (1,0,0))).normalized()
+            v = axis.cross(u)
+            rings.append(self.points(p+radius*(u*math.cos(t)+v*math.sin(t))
+                                     for t in series(0,math.tau,sides)[:-1]))
+        for j,b in enumerate(rings):
+            a = rings[j-1]
+            for i in range(sides):
+                self.face([a[i-1],a[i],b[i],b[i-1]],mat)
+
+    def mount(self,shade):
+        start = len(shade.verts)
+        shade.verts.extend(self.verts)
+        shade.faces.extend([start+i for i in face] for face in self.faces)
+        shade.indices.extend(self.indices)
+        shade.uvs.extend(self.uvs)
+
+
+def sample_bag(m,x,y,z,r,blue):
+    """Gather the mouth back into the bag. z is the height of the drawstring."""
+    # The neck and turned lip have separate folds from the loaded body.
+    profile = ((.58,-2.55),(.87,-2.44),(.99,-2.17),(1.,-1.66),(.91,-1.08),
+               (.66,-.58),(.31,-.14),(.29,.1),(.57,.46),(.5,.49),(.19,.14))
+    rings = []
+    for j,(width,height) in enumerate(profile):
+        ring = []
+        for i in range(24):
+            t = i*math.tau/24
+            fold = math.sin(7*t+.19*min(j,8))
+            pleat = .064*fold+.04*math.cos(4*t-.3)
+            a = r*(width+(0 if j in (0,10) else pleat))
+            lift = .09*fold+.06*math.cos(3*t) if j in (8,9) else 0
+            ring.append((x+a*math.cos(t),y+.84*a*math.sin(t),z+r*(height+lift)))
+        rings.append(ring)
+    m.loft(rings,INDIGO if blue else SACK)
+    tie = SACK if blue else INDIGO
+    m.tube(tie,[(x,y,z+r*t) for t in (-.18,-.11,.01,.09)],
+           tuple(r*v for v in (.4,.44,.42,.37)),16)
+    # Short uneven tails, with a tally slip caught under one end.
+    m.tube(tie,[(x,y,z),(x+r*.4,y-3,z-2),(x+r*.77,y-6,z-r*.82)],.95,6)
+    m.tube(tie,[(x,y,z),(x-r*.39,y-3,z-1),(x-r*.58,y-6,z-r*.39)],.95,6)
+    m.beam(SACK,(x-r*.49,y-5,z-r*.2),(x-r*.86,y-8,z-r*.92),(3.9,1))
+
+
+def winnowing_tray(m,x,y,z,r,turn,angle):
+    """Two lapped hoops around an open split-cane weave. z is the centre."""
+    def point(u,v,w):
+        return (x+math.cos(turn)*u+math.sin(turn)*w,
+                y+math.sin(turn)*u-math.cos(turn)*w,z+v)
+
+    def rim(mat,section):
+        # Each annulus closes on itself, without coincident end caps.
+        rows = [m.points(point(a*math.cos(t),a*math.sin(t),b) for a,b in section)
+                for t in series(0,math.tau,32)[:-1]]
+        for k,row in enumerate(rows):
+            prev = rows[k-1]
+            for j in range(len(row)):
+                m.face([prev[j-1],row[j-1],row[j],prev[j]],mat)
+
+    rim(WOOD,((r-3,-4),(r-1,-4),(r,3.5),(r-2,3.5)))
+    for w in (-3,3):
+        rim(SACK,((r-1.8,w-1),(r+.6,w-1),(r+.6,w+1),(r-1.8,w+1)))
+    for t in series(0,math.tau,8)[:-1]:
+        m.tube(WOOD,[point(a*math.sin(t),a*math.cos(t),b)
+                     for a,b in ((r-3,-2),(r-3,-5),(r+1,-5),(r+2,0),
+                                 (r+1,5),(r-3,5),(r-3,2))],1.05,6)
+
+    # The two sets of strips alternately rise over their neighbours.
+    # Cut both edges of each strip to the inside of the curved rim.
+    pitch = (r-2)/8
+    for direction in (0,1):
+        phi = angle+direction*math.pi/2
+        c,s = math.cos(phi),math.sin(phi)
+        for j in range(-7,8):
+            rows = []
+            across = j*pitch
+            half = math.sqrt((r-1.7)**2-across**2)
+            n = math.floor(half/pitch-.24)
+            for k in range(-n-1,n+2):
+                ring = []
+                for a,b in ((-.29,-.22),(.29,-.22),(.29,.22),(-.29,.22)):
+                    v = across+a*pitch
+                    u = k*pitch
+                    if abs(k)>n:
+                        u = math.copysign(math.sqrt((r-1.7)**2-v*v),k)
+                    w = -.8+.62*(-1)**(j+k+direction)+b
+                    ring.append(point(c*u-s*v,s*u+c*v,w))
+                rows.append(ring)
+            m.loft(rows,WOOD if (j+direction)%3==0 else SACK)
+
+
+def tea_measure(m,x,y,grip,r,angle):
+    """Hollow wooden scoop, hung by the pinned end of its handle."""
+    z = grip-r-39
+    def point(u,v,d):
+        return (x+u*math.cos(angle)+d*math.sin(angle),
+                y-u*math.sin(angle)+d*math.cos(angle),z+v)
+    # Open toward the lane (+Y). Reverse the section winding for that axis.
+    profile = ((.55,-9),(.73,-8),(.97,1),(1,6),(.89,6),(.83,1),(.59,-5))
+    m.loft([[point(a*r*math.cos(t),-a*r*math.sin(t),d)
+             for t in series(0,math.tau,24)[:-1]] for a,d in profile],WOOD)
+    m.tube(WOOD,[point(0,h,-5) for h in (r*.52,r+4,r+29,r+37,r+41)],
+           (4,3.7,2.6,4.2,3),10)
+    for h in (r+5,r+8,r+32):
+        m.tube(SACK,[point(0,h+j,-5) for j in (-1.3,1.3)],4.3,10)
+    m.tube(INDIGO,[point(0,r+38,d) for d in (-9,3)],2.6,9)
+
+
+def weighing_beam(m,y,top):
+    """The last parcel is still in the slung pan, opposite a sliding weight."""
+    def height(x):
+        return top-43-.055*(x-21)
+    m.binding(SACK,[(21,y-5,top),(21,y-3,top+5),(21,y+3,top+5),
+                 (21,y+5,top),(21,y+4,height(21)),(21,y,height(21)-5),
+                 (21,y-4,height(21))],1.32,7)
+    m.tube(WOOD,[(u,y,height(u)) for u in (-94,-90,21,72,77)],(3,3.4,4,4,3),12)
+    for x in range(-88,17,6):
+        length = 1.8 if (x+88)%24==0 else .9
+        m.tube(SACK,[(u,y,height(u)) for u in (x,x+length)],4.1,9)
+    # Collar around the load end. The sling passes through this binding.
+    for x in (62,65,68):
+        m.binding(SACK,[(x,y+4.6*math.cos(t),height(x)+4.6*math.sin(t))
+                     for t in series(0,math.tau,12)[:-1]],1.32,6)
+    # Pinned weight with an indigo loop.
+    x = -60
+    z = height(x)
+    m.binding(INDIGO,[(x,y-5,z-31),(x,y-5,z),(x,y,z+6),(x,y+5,z),
+                   (x,y+5,z-31),(x,y,z-36)],1.35,7)
+    m.tube(WOOD,[(x,y,z-d) for d in (29,33,38,58,60)],(5,5,10,13,11),12)
+    m.tube(SACK,[(x,y,z-d) for d in (40,42)],11,12)
+    # A shallow pan with the cord seated at three points on the rim.
+    x = 65
+    base = height(x)-88
+    profile = ((14,0),(17,1),(24,10),(24,12),(22,12),(15,3))
+    m.loft([[(x+r*math.cos(t),y+r*math.sin(t),base+h)
+             for t in series(0,math.tau,28)[:-1]] for r,h in profile],WOOD,top=SACK)
+    for h,r in ((4,19.5),(10,24)):
+        m.binding(SACK,[(x+r*math.cos(t),y+r*math.sin(t),base+h)
+                        for t in series(0,math.tau,28)[:-1]],.91,6,vertical=True)
+    for j in range(3):
+        t = math.tau*j/3+.36
+        m.tube(SACK,[(x+rad*math.cos(t),y+rad*math.sin(t),base+h)
+                     for rad,h in ((23,10),(23,15),(2,80),(2,89))],1.05,7)
+    # Seat the flat base one millimetre into the lining.
+    sample_bag(m,x,y,base+3+2.55*10-.1,10,True)
+
+
+def market_samples(shade,side,depth):
+    """Keep all rigid display pieces outside the through lane, below moving cloth."""
+    # Local X follows the stall. Opposite placements turn the same rack
+    # through 180 degrees. Only the taller bridge-end bay takes the scale.
+    m = MarketStock(shade.row)
+    east = m.variant==8
+    top = 267 if east else 251
+    y = side*237
+    end = depth/2-14
+    m.box(WOOD,(0,side*250,top-6),(15,44,13),1.1)
+    m.beam(WOOD,(0,side*263,top-46),(0,y,top-8),9)
+    m.tube(WOOD,[(x,y,top) for x in (-end,-end+4,0,end-4,end)],(4,5,4.6,4.4,3.8),12)
+    for hand in SIDES:
+        m.beam(WOOD,(0,side*264,top+27),(hand*(end-10),y,top),5.3)
+        for x in (hand*9,hand*(end-9)):
+            m.binding(SACK,[(x,y+5.5*math.cos(t),top+5.5*math.sin(t))
+                         for t in series(0,math.tau,14)[:-1]],1.16,6)
+
+    def loop(x,drop):
+        m.binding(SACK,[(x,y-5,top-drop),(x,y-5,top),(x,y-3,top+5),
+                     (x,y+2,top+5),(x,y+5,top),(x,y+5,top-drop),
+                     (x,y,top-drop-5)],1.12,7)
+        return top-drop-3
+
+    if side<0 and east:
+        winnowing_tray(m,-69,y,loop(-69,35)-38,38,-.18,.43)
+        tea_measure(m,40,y,loop(40,27),19,-.34)
+        tea_measure(m,93,y,loop(93,52),14,.24)
+    elif side<0:
+        winnowing_tray(m,-63,y,loop(-63,23)-32,32,-.29,.13)
+        winnowing_tray(m,60,y,loop(60,38)-39,39,.26,.74)
+    elif east:
+        weighing_beam(m,y,top)
+    else:
+        bags = ((-83,13,35,False),(-45,11,69,True),(32,15,51,False),(79,16,24,True))
+        for x,r,drop,blue in bags:
+            sample_bag(m,x,y,loop(x,drop),r,blue)
+        # Leave one sling empty above the counter. Turn the bight sideways.
+        m.binding(SACK,[(-21,y-5,top),(-21,y-3,top+5),(-21,y+3,top+5),
+                     (-21,y+5,top),(-16,y+2,top-39),(-16,y+3,top-47),
+                     (-21,y,top-51),(-26,y-3,top-47),(-26,y-2,top-39)],1.1,7)
+    m.mount(shade)
+
+
 def bazaar_shade(m,d,w,h):
     """Plain LD2 work flax. Cut each width separately and lace it to two stays."""
     cable = d*.43
     for side in SIDES:
         bazaar_trestle(m,side*(w/2-14),d,h,cable)
         bazaar_sun_drop(m,side,cable,h)
+        market_samples(m,side,d)
     def level(y):
         return h-8-20*(1-(y/(w/2-18))**2)
     flax = (CLOTH,(.08,.14,.91,.41))
