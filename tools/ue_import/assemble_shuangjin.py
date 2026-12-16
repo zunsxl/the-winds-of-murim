@@ -1084,10 +1084,14 @@ def weather():
         effect(name, tag, pos)
 
 
-def spread(records, count):
-    """Farthest-point selection keeps pools on separate bends of the street."""
+def spread(records, count, *, anchors=()):
+    """Fill in the most distant bends after placing any required pools."""
     candidates = list(records)
     chosen = []
+    for key in anchors:
+        index = next((i for i,r in enumerate(candidates) if r['id']==key),None)
+        require(index is not None and len(chosen)<count, f'Invalid light anchor {key}')
+        chosen.append(candidates.pop(index))
     while candidates and len(chosen)<count:
         index = max(range(len(candidates)),key=lambda i:min((math.dist(candidates[i]['locationCm'],
                     r['locationCm']) for r in chosen),default=0))
@@ -1207,6 +1211,16 @@ def local_sources(layout, rows, catalog):
 # Additional point sources: 29 named rooms, 5 beacons, 24 Low-only fills.
 LIGHT_SCHEDULE = ((7,3,4),(8,5,7),(6,0,2),(9,9,7),(6,0,2),(5,0,2))
 
+# Keep an entrance pool for the worker or vendor as well as the hanging
+# lights. The first two of each set cast shadows at Medium and above. The
+# shrine brackets share a level pair of unshadowed pools on both tiers.
+ENTRY_ANCHORS = {
+    1: ('BLD_D1_028_Lantern','BLD_D1_027_Lantern'),
+    2: ('BLD_D2_013_Lantern','BLD_D2_065_Lantern','BLD_D2_064_Lantern','QuayTea_East'),
+    4: ('BLD_D4_014_Lantern','BLD_D4_013_Lantern','BLD_D4_015_Lantern','LanternFork_West'),
+    6: ('BLD_D6_013_Lantern','BLD_D6_011_Lantern','TideGate_EntryWest','TideGate_EntryEast'),
+}
+
 
 def light_plan(layout,rows,catalog):
     lots = {r['id']:r for r in layout['Lots']}
@@ -1245,16 +1259,25 @@ def light_plan(layout,rows,catalog):
         for family,count in (('StreetLantern',lanterns),('LanternGarland',garlands)):
             candidates = sorted(fixtures[d,family],key=lambda r:math.dist(hub,r['locationCm']))
             require(len(candidates)>=count,f'D{d} missing {family} lights')
-            for i,row in enumerate(spread(candidates,count)):
+            anchors = ENTRY_ANCHORS.get(d,()) if family=='StreetLantern' else ()
+            for i,row in enumerate(spread(candidates,count,anchors=anchors)):
                 x,y,z = row['locationCm']
                 garland = family=='LanternGarland'
                 height = catalog[row['variant']]['spanCm'][2]
+                # Keep the rest bench in the west arcade out of direct glare.
+                # The two opposite service counters need the wider pool.
+                radius = 695 if garland else 510
+                if row['id']=='BLD_D4_013_Lantern':
+                    radius = 235
                 power = (1100 if garland else 880)*(1.35 if d==4 else 1.)
                 pools['Entry_'+row['id']] = dict(pos=(x,y,z-height*(.84 if garland else .62)),
-                                                power=power,radius=695 if garland else 510,shadow=i<2)
+                                                power=power,radius=radius,shadow=i<2)
         candidates = sorted(shops[d],key=lambda r:(not r['id'].startswith(('BLD_D2_035_', 'BLD_D4_014_')),
                                                    math.dist(hub,r['locationCm'])))
-        selected = spread(candidates,max(rooms,4))
+        # Keep the shelf lamp's fill on the silk counter opposite the
+        # sheltered quay. Retain the two hub counters selected above.
+        fixed = ('BLD_D2_035_Sp_01','BLD_D2_065_Sp_01') if d==2 else ()
+        selected = spread(candidates,max(rooms,4),anchors=fixed)
         for i,shop in enumerate(selected):
             params = dict(pos=shop['locationCm'],radius=shop['radius'],room=True)
             if i<rooms:
@@ -1710,6 +1733,7 @@ def verify_lighting(snapshot,layout,rows,catalog):
                 and math.dist(actor.get_actor_location().to_tuple(),record['pos'])<.01
                 and comp.get_editor_property('intensity_units')==ue.LightUnits.LUMENS
                 and abs(comp.get_editor_property('intensity')-record['power'])<.01
+                and abs(comp.get_editor_property('attenuation_radius')-record['radius'])<.01
                 and comp.get_editor_property('use_temperature') and comp.get_editor_property('temperature')==2650
                 and comp.get_editor_property('max_draw_distance')==(1800 if record.get('room') else 3200)
                 and comp.get_editor_property('max_distance_fade_range')==600
@@ -2011,7 +2035,11 @@ if __name__=='__main__':
     elif '-SJHandoff' in ue.SystemLibrary.get_command_line():
         signature = verify_saved()
         world = ue.get_editor_subsystem(ue.UnrealEditorSubsystem).get_editor_world()
-        framing.export(world,sj.load_layout(),signature,ROOT/'Saved')
+        def handoff():
+            yield from framing.wait_for_collision(world)
+            framing.export(world,sj.load_layout(),signature,ROOT/'Saved')
+            ue.log(f'[SJ10] Handoff complete: {signature}')
+        materials.run_preview(handoff())
     elif '-SJSurvey' in ue.SystemLibrary.get_command_line():
         # Optional scouting pass: a bounded list of [phase,eye,aim] records.
         # Only diagnostic filenames are generated. Never overwrite the checkpoint.

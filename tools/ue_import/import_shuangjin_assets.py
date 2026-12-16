@@ -359,6 +359,189 @@ class Plan:
                     light['sourceId'] = light['id']
         self.outdoor('Scenes', 130)
         self.outdoor('Stalls', 204)
+        self.wharf_goods()
+        self.pier_cargo()
+        self.tailor_lane()
+        self.customs_goods()
+        self.shrine_approach()
+        self.lantern_fork()
+        self.night_tables()
+        self.veranda()
+
+    def site_items(self, district, prefix, frame, variant, bed=None, *, dry=False):
+        """Dress an authored support in its local frame. A ledge can be
+        part of the street below a gate. Stacked pieces use their parent."""
+        anchor = self.rows[frame]
+        if anchor['variant']!='SM_'+variant:
+            raise ValueError(f'{prefix} needs the original {frame} support')
+
+        def place(name, model, xyz, turn=0, support=None):
+            ref = support or anchor
+            base = bed if bed and support is None else ref['id']
+            layer = ('Connective' if model.startswith('Conn_') else
+                     'Incidental' if model.startswith('Trace_') else
+                     'Fixture' if model.startswith('Light_') else 'Functional')
+            return self.add(district, prefix+'_'+name, ref['ownerId'], 'SM_'+model,
+                            ref['locationCm'], ref['yawDeg'], xyz, turn,
+                            base, layer, dry=dry, connectors=ref['connectorIds'])
+        return place
+
+    def veranda(self):
+        """The canalside waiting bench and covered tea hatch at the silk shop."""
+        shop = self.site_items(2,'SilkBay','BLD_D2_065_Front','Storefront_ArcadeBay_01',dry=True)
+        shop('Counter','Light_StreetLantern_05',(133,17,311))
+        shop('Stair','Light_StreetLantern_05',(-133,17,311))
+        serve = self.site_items(2,'QuayTea','CONN_D2_022','Conn_MarketArcade_04',dry=True)
+        bay = 676/3
+        serve('East','Light_StreetLantern_01',(-bay,158,332))
+        serve('West','Light_StreetLantern_05',(bay,158,332))
+        serve('Shawl','Trace_Textile_10',(42,180,55),-4)
+        serve('Jar','Trade_Goods_09',(-bay-42,-180,102),-12)
+        serve('Tray','Trade_Goods_04',(-bay+13,-179,102),6)
+        serve('Pot','Trace_Ceramic_04',(-bay-11,-142,102),23)
+        serve('Saucer','Trace_Ceramic_02',(-bay+34,-141,102),-6)
+        serve('Cup','Trace_Ceramic_09',(-bay+15,-145,102),10)
+        serve('Basket','Trade_Goods_31',(39,-174,102),-3)
+        serve('Pancakes','Trace_Meal_08',(-44,-148,102),13)
+        serve('Bowl','Trace_Meal_06',(0,-183,102),-5)
+        serve('Cloth','Trace_Textile_12',(-40,-186,102),2)
+        serve('Pair','Trace_Ceramic_06',(6,-145,102),5)
+
+    def night_tables(self):
+        """Street-edge tea service, with the covered tables out of the lane."""
+        anchor = 'CONN_D4_030'
+        hang = self.site_items(4,'NightMarket',anchor,'Conn_OverheadSpan_04')
+        for label,y in (('Kitchen',-269),('Shop',269)):
+            hang(label+'Paper','Light_StreetLantern_02',(-83,y,287))
+            hang(label+'Silk','Light_StreetLantern_05',(83,y,287))
+
+        place = self.site_items(4,'NightMarket',anchor,'Conn_OverheadSpan_04','Street_D4')
+        # In the span frame these stands sit on three different flag courses.
+        table = place('Tea','Trade_Amenity_06',(-118,-397,4.8125),180)
+        place('Seat','Trade_Amenity_01',(-116,-321,4.8125),180)
+        place('Pot','Trace_Ceramic_04',(26,9,88),21,table)
+        place('Cup','Trace_Ceramic_01',(19,-15,88),3,table)
+        place('Guest','Trace_Ceramic_09',(39,-10,88),-7,table)
+        place('Buns','Trace_Meal_04',(-17,1,88),-6,table)
+        place('Pair','Trace_Ceramic_06',(-18,-20,88),-3,table)
+        bench = place('Rest','Trade_Amenity_09',(394,368,3.25))
+        place('Wrap','Trace_Textile_08',(45,0,50),-8,bench)
+        side = place('Pickup','Trade_Amenity_10',(936,-301,9.5),180)
+        place('Tray','Trace_Meal_06',(-28,12,88),4,side)
+        place('Bowl','Trace_Ceramic_02',(-27,-14,88),7,side)
+        place('ToGo','Trade_Goods_07',(18,11,88),-3,side)
+        place('Dish','Trace_Meal_03',(10,-18,88),-2,side)
+        place('Slip','Trace_Document_04',(34,-19,88),13,side)
+
+    def lantern_fork(self):
+        place = self.site_items(4,'LanternFork','CONN_D4_048','Conn_MasonryRetain_10','Street_D4')
+        place('Screen','Conn_CourtyardWall_02',(324,-551,73),180)
+        place('West','Light_StreetLantern_03',(-389,-323,271),90)
+        place('East','Light_StreetLantern_03',(-462,312,271),90)
+        place('Shrub','Trade_Garden_02',(-236,-313,28),180)
+        place('Fern','Trade_Garden_13',(-154,-315,28),9)
+        place('Reeds','Trade_Garden_11',(-34,-314,53),-24)
+        place('Pot','Trade_Garden_19',(-363,274,22),17)
+        place('Bowl','Trade_Garden_09',(-289,277,22),-21)
+        place('Box','Trade_Garden_16',(160,-349,82),177)
+        place('Spray','Trade_Garden_15',(437,-390,102),3)
+
+    def shrine_approach(self):
+        from build_shuangjin_scenes import SHRINE_GALLERIES
+        hang = self.site_items(6,'TideGate','CONN_D6_006','Conn_Paifang_06')
+        for label,x in (('Entry',-103),('Return',103)):
+            for end,y in (('West',-319),('East',319)):
+                hang(label+end,'Light_StreetLantern_04',(x,y,354))
+        set_out = self.site_items(6,'Pilgrim','CONN_D6_006','Conn_Paifang_06','Street_D6')
+        for bank,x,side,index,z in SHRINE_GALLERIES:
+            turn = 180 if side<0 else 0
+            porch = set_out(bank,'Conn_MarketArcade_'+index,(x,side*790,z),turn)
+            set_out(bank+'Wall','Conn_CourtyardWall_07',(x,side*1057,z),turn)
+            across = 181+6*(int(index)%3)
+            for i,u in enumerate(((-231,0,231) if side<0 else (-248,-94,94,248)),1):
+                hang(bank+str(i),'Light_StreetLantern_01',(u,-across,375),0,porch)
+            # A quiet writing bay in the west gallery and a place to lay
+            # trays beside the censer in the east. Leave the opposite ends
+            # of both benches free, and every central floorboard clear.
+            if side<0:
+                set_out('Papers','Trace_Document_07',(-264,across,61),-4,porch)
+                set_out('Roll','Trace_Document_02',(-210,across+7,61),6,porch)
+                set_out('Seal','Trace_Document_08',(-205,across-10,61),2,porch)
+                set_out('Shoots','Trade_Garden_05',(267,-across,61),6,porch)
+                set_out('Fold','Trace_Textile_06',(192,-across,61),0,porch)
+            else:
+                set_out('Ash','Trade_Ritual_07',(-276,across,61),-10,porch)
+                set_out('Gift','Trade_Goods_12',(-216,across,61),0,porch)
+                set_out('Dish','Trace_Ceramic_03',(221,across,61),4,porch)
+                set_out('Wrap','Trade_Goods_01',(268,across,61),0,porch)
+                set_out('Leaf','Trade_Garden_01',(-247,-across,61),21,porch)
+
+    def customs_goods(self):
+        place = self.site_items(3,'CustomsScale','CONN_D3_057','Conn_CivicFocal_09')
+        # Pan floor follows the right arm of customs_balance in the DCC.
+        place('Sample','Trace_Ceramic_04',(54,-13,111-54*.05),-15)
+        place('Book','Trace_Document_03',(-6,-17,86),8)
+        place('Stamp','Trace_Document_04',(26,-23,86),-8)
+        place('Tickets','Trace_Document_01',(-51,-19,86),-2)
+        place('Lot','Trade_Goods_01',(-39,-14,33),6)
+        place('Record','Trace_Document_07',(25,-16,33),-8)
+
+    def tailor_lane(self):
+        # Pots on the two gate ledges, then linen laid out opposite the
+        # lintel. The bench bay is beyond the path and door swing.
+        place = self.site_items(5,'TailorLane','CONN_D5_011','Conn_CourtyardWall_05','Street_D5')
+        place('Fern','Trade_Garden_09',(184,-96,26),-9)
+        place('Pot','Trade_Garden_11',(251,-93,26),18)
+        place('Leaf','Trade_Garden_17',(163,288,100),24)
+        place('Bed','Trade_Garden_22',(164,392,100),-90)
+        place('Wash','Trade_Domestic_01',(-703,564,377.5),-11)
+        bench = place('Bench','Trade_Amenity_05',(-697,692,377.5),-90)
+        place('Fold','Trace_Textile_08',(-35,0,50),-4,bench)
+        place('Thread','Trade_Domestic_04',(-704,811,377.5),15)
+        place('Spray','Trade_Garden_15',(-701,892,377.5),22)
+
+    def pier_cargo(self):
+        load = self.site_items(1,'PierCargo','LNK_Port_FreightPier_03_01','Port_FreightPier_03')
+        # Carry the first pair towards the inspection arcade. The skids
+        # past the shallow break are 20 cm lower, beside the two junks.
+        load('Handcart','Trade_Freight_32',(397,-179,180),-3)
+        load('Sled','Trade_Freight_04',(676,177,193),-4)
+        load('Hamper','Trade_Freight_09',(814,177,193),2)
+        crate = load('Crate','Trade_Freight_02',(1463,179,173),90)
+        load('Canvas','Trace_Textile_22',self.catalog[crate['variant']]['sockets']['Top'],0,crate)
+        load('Drum','Trade_Freight_11',(1559,177,173),13)
+        load('Bundles','Trade_Freight_08',(1780,-178,173),176)
+        chest = load('Chest','Trade_Freight_06',(1918,-177,173),177)
+        top = self.catalog[chest['variant']]['sockets']['Top']
+        load('Parcel','Trade_Goods_13',(top[0]-11,top[1],top[2]),-4,chest)
+        load('Copy','Trace_Document_04',(top[0]+23,top[1]-8,top[2]),7,chest)
+        load('Cask','Trade_Freight_07',(2049,-179,173),-12)
+
+    def wharf_goods(self):
+        """Receive the tea under the D1 arcade and carry one order to inspection."""
+        checked = self.rows['SCN_D1_01_Item_5']
+        if checked['variant'] != 'SM_Trade_Freight_02':
+            raise ValueError('Twin-Ford tea bays need their original supports')
+        place = self.site_items(1,'WharfTea','CONN_D1_019','Conn_MarketArcade_01')
+
+        # Local centimetres on the chest rest, wrapping mat, desk and shelf
+        # in build_shuangjin_connectives.quay_tables and packing_apron.
+        place('Chest', 'Trade_Freight_09', (-243,-183,58))
+        place('Wrapped', 'Trade_Goods_13', (-136,-158,93.45), -4)
+        place('Cord', 'Trace_Personal_07', (-125,-202,93.45))
+        place('Slip', 'Trace_Document_03', (-74,-158,93), 9)
+        place('Sample', 'Trade_Goods_05', (-83,-204,93), -5)
+        place('Cup', 'Trace_Ceramic_01', (-50,-193,93), -7)
+        place('Linen', 'Trace_Textile_05', (-98,-182,37), 4)
+
+        # Use each crate's own top socket and bearing for the upper load.
+        place('Hamper', 'Trade_Freight_19', (72,181,36), -2)
+        place('Parcels', 'Trade_Freight_04', (175,179,36))
+        crate = place('Crate', 'Trade_Freight_02', (272,178,36), 90)
+        top = self.catalog[crate['variant']]['sockets']['Top']
+        place('Cover', 'Trace_Textile_22', top, -4, crate)
+        # Keep the checked tray on the exposed side of the shelter cut.
+        place('Checked', 'Trade_Goods_14', (top[0]-5,top[1]-6,top[2]), -2, checked)
 
     def outdoor(self, family, expected):
         scenes = sj.read_table(STAGE / f'Scenes/{family}.json')
@@ -375,8 +558,18 @@ class Plan:
                          scene['workYawDeg'],local_yaw=item['yawDeg'],support=item['supportId'],
                          layer=item['layer'],connectors=(anchor,scene['linkId']))
             for item in scene['items']:
+                offset = item['offsetCm']
+                if key == 'SCN_D1_01':
+                    # Seat the whole stack on the finished 192 cm course.
+                    # Keep offsets relative to the published scene seed.
+                    x,y,z = offset
+                    if item['id'] == 'SCN_D1_01_Item_5':
+                        # Bring the end crate flush with the ledger desk,
+                        # leaving the full aisle and its 5 cm margin.
+                        y -= 20
+                    offset = (x,y,z+192-scene['workAnchorCm'][2])
                 placed = self.add(scene['district'], item['id'], key, item['variant'], scene['centerCm'],
-                                  scene['yawDeg'], item['offsetCm'], item['yawDeg'], item['supportId'],
+                                  scene['yawDeg'], offset, item['yawDeg'], item['supportId'],
                                   item['layer'], connectors=(anchor, scene['linkId']))
                 if scene.get('steamSource') and item['layer']=='Primary':
                     placed['steamSourceCm'] = scene['steamSourceCm']

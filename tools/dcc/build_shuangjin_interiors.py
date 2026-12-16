@@ -206,11 +206,28 @@ def shelf_load(m, style, x, z, step):
                 m.block((x+s*14,0,base),(3,36,24),9)
             m.block((x,-18,base+16),(7,2,7),BRASS)
     elif style==5:
-        for j in range(4):
-            u = x+11*(j-1.5)
-            m.cord([(u,-18,z+5.5),(u,15,z+5.5)],5.5,(BLUE,LINEN,7,JADE)[j],16)
-            m.cord([(u,-19,z+5.5),(u,-18,z+5.5)],2,9)
-        fine.fold(m,(x,0,z+11),(44,33,14),BLUE,2)
+        # Six cubbies. Keep the bolt ends visible under the near folds,
+        # with the undyed stock and the tied order on separate shelves.
+        rack = 2*(round((z-12)/step)-1)+int(x>0)
+        if rack in (1,4):
+            for j in range(2):
+                textile = (LINEN,BLUE) if rack==1 else (7,LINEN)
+                fine.fold(m,(x+j*2,-j*4,z+11*j-.35),(46-j*6,32,12),textile[j],3+j+rack)
+            if rack==4:
+                for side in SIGNS:
+                    u = x+13*side
+                    m.cord([(u,-16,z),(u,-17,z+10),(u,-21,z+12),
+                            (u,-21,z+21),(u,-16,z+23),(u,10,z+23),(u,13,z+19)],.82,9)
+        else:
+            count = (4,0,3,4,0,3)[rack]
+            r = 22/count
+            for j in range(count):
+                u = x+2*r*(j-(count-1)/2)
+                lip = -18+(j*3+rack)%5
+                tile = (BLUE,LINEN,7,JADE,4,BLUE)[(j+rack)%6]
+                m.cord([(u,lip,z+r),(u,17,z+r)],r,tile,16)
+                m.cord([(u,lip-1.8,z+r),(u,lip,z+r)],r*.35,9)
+            fine.fold(m,(x,-1,z+2*r-.4),(44,33,12),(BLUE,7,LINEN)[rack%3],rack)
     elif style==3:
         for j in range(3):
             m.block((x+j%2,0,z+j*5),(42,31,5),4)
@@ -1040,10 +1057,54 @@ def fit_bay(preset, space, lot, additions, catalog, seed):
     return berths
 
 
+def silk_counter():
+    """Front bolts, cutting bench and customer table at the canal-side Archive."""
+    items = []
+
+    def furnish(name,style,form,x,y,yaw=0):
+        obj = primary(style,form,(x,y),yaw)
+        obj['id'] = name
+        items.append(obj)
+        return obj
+
+    def lay(parent,name,code,x,y):
+        layer = 'Functional' if code.startswith('D') else 'Incidental'
+        items.append(on_top(parent,name,model(code),(x,y),layer))
+
+    # The rolls and kettle face the street. Turn in along the east wall
+    # for the tailor's pins and half-folded order. Keep the west stair free.
+    counter = furnish('Counter',4,4,184,-275)
+    furnish('Shelves',5,3,177,-222)
+    # Serve from the aisle end. From the towpath the outer post otherwise
+    # hides the kettle, leaving steam rising from behind a timber upright.
+    lay(counter,'Kettle','D13',-39,0)
+    lay(counter,'Bolt','T2',17,0)
+    side = furnish('Return',4,4,-262,-275,180)
+    lay(side,'Tea','D17',22,0)
+    lay(side,'Cup','C17',-32,8)
+    lay(side,'Order','B4',-28,-9)
+    cut = furnish('Cutting',0,0,153,-108,-90)
+    for j,(code,x,y) in enumerate(SERVICE['sewing']):
+        lay(cut,'Cut'+str(j),code,x,y)
+
+    guests = furnish('F0',2,0,265,167,-90)
+    for j,delta in enumerate((-40,40)):
+        furnish('Stool'+str(j),1,1,158,167+delta,90)
+    for j,(code,x,y) in enumerate(SERVICE['tea']):
+        lay(guests,'Dining'+str(j),code,x,y)
+    rear = furnish('WorkBench',0,0,-194,250)
+    lay(rear,'TradeTools','D2',36,0)
+    lay(rear,'Work','P15',-38,0)
+    lay(rear,'Wear','W2',-38,-27)
+    return items
+
+
 def storefront(space, lot, catalog, seed):
     """5B street view: a stocked server under the Serving socket on the
     left, with a tea setting opposite. The open walk-in axis stays clear.
     """
+    if lot['id']=='BLD_D2_065':
+        return silk_counter()
     _,front,_,w,_,_ = space['clearBoxCm']
     n = 'ABCD'.index(space['layout'])
     serving = catalog[lot['storefrontFrame']]['sockets']['Serving'][0]

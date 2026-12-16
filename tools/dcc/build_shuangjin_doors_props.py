@@ -143,6 +143,30 @@ class Craft:
                 self.face(mat, [rows[y][x] for x,y in corners],
                           [(a+(c-a)*x/nx, 1-b-(d-b)*y/ny) for x,y in corners])
 
+    def shell(self, mat, width_cuts, distances, surface):
+        """Closed cloth with the long atlas axis following the roll's arc length."""
+        a,b,c,d = mat[1]
+        front,back = [],[]
+        across = np.linspace(0,1,width_cuts+1)
+        for side,rows in ((1,front),(-1,back)):
+            for j in range(len(distances)):
+                rows.append(self.points(surface(u,j,side) for u in across))
+            for j in range(len(rows)-1):
+                for i in range(width_cuts):
+                    corners = [(i,j),(i,j+1),(i+1,j+1),(i+1,j)]
+                    if side<0:
+                        corners.reverse()
+                    self.face(mat,[rows[y][x] for x,y in corners],
+                              [(a+(c-a)*distances[y],1-b-(d-b)*across[x]) for x,y in corners])
+
+        def rim(rows):
+            return (rows[0]+[r[-1] for r in rows[1:]]+rows[-1][-2::-1]
+                    +[r[0] for r in rows[-2::-1]])
+
+        a,b = rim(front),rim(back)
+        for i in range(len(a)-1):
+            self.face(mat,[a[i],a[i+1],b[i+1],b[i]])
+
     def build(self, preview=False):
         # Fit the entire assembly, not individual parts. Derive wrap UVs in
         # final centimetres, and carry the same transform to collision.
@@ -944,7 +968,159 @@ def sign(m):
     m.block((0,0,h/2),(w*.93,d*.6,h))
 
 
+# Opaque cloth above the tea emblem on StreetDressingClamp. TradeClamp's
+# similar blue swatch is rigid and one-sided, even on a moving prop.
+INDIGO = (2,(.04,.031,.211,.185))
+HEM = (2,(.573,.035,.931,.416))
+
+
+def sewn_sheet(m, surface, mat, patch):
+    """Cut hems, patch and running stitches into a single wind-weighted grid."""
+    # Ten stitches on each side. The narrow intervals either side of the
+    # alternating dashes set the thread width on the perpendicular edges.
+    stitch = np.r_[0,.035,np.linspace(.055,.945,20),.965,1]
+    if patch:
+        left = np.r_[0,np.linspace(.022,.486,16,endpoint=False)]
+        top = np.linspace(0,.515,12,endpoint=False)
+        us = np.r_[left,.486+.397*stitch,np.linspace(.883,.978,5)[1:],1]
+        vs = np.r_[top,.515+.292*stitch,np.linspace(.807,.98,5)[1:],1]
+    else:
+        us = np.r_[0,np.linspace(.022,.978,23),1]
+        vs = np.r_[np.linspace(0,.98,20),1]
+    rows = []
+    for j,v in enumerate(vs):
+        row = m.points(surface(u,v) for u in us)
+        rows.append(row)
+        for i,index in enumerate(row):
+            m.weights[index] = v**1.6
+            # Ease the thicker fabric back into the sheet at its perimeter.
+            if (patch and 0<i-len(left)<len(stitch)-1 and 0<j-len(top)<len(stitch)-1):
+                m.vertices[index].y -= .25
+            if j and (i in (0,len(us)-1) or j==len(vs)-1):
+                m.vertices[index].y -= .16
+
+    def stock(i,j):
+        if j==len(vs)-2 or i in (0,len(us)-2):
+            return HEM
+        if not patch:
+            return mat
+        x,y = i-len(left),j-len(top)
+        if not (0<=x<len(stitch)-1 and 0<=y<len(stitch)-1):
+            return mat
+        for along,across in ((x,y),(y,x)):
+            if across in (1,len(stitch)-3) and along in range(2,len(stitch)-3,2):
+                return INDIGO
+        return HEM
+
+    for j in range(len(vs)-1):
+        for i in range(len(us)-1):
+            cloth = stock(i,j)
+            a,b,c,d = cloth[1]
+            corners = [(i,j),(i,j+1),(i+1,j+1),(i+1,j)]
+            m.face(cloth,[rows[y][x] for x,y in corners],
+                   [(a+(c-a)*us[x],1-b-(d-b)*vs[y]) for x,y in corners])
+
+
+def patch_frame(m):
+    """A drying length with a stitched repair and a shorter dyed sample."""
+    for x in (-58,58):
+        m.box(WOOD,(x,0,80),(6,7,160))
+        m.box(PLANK,(x,0,5),(13,55,10))
+        m.block((x,0,80),(7,8,160))
+        m.block((x,0,5),(13,55,10))
+        for s in SIDES:
+            m.line(WOOD,[(x,s*22,7),(x,s*2,42)],2.7)
+        for z in (37,40,43,145,148,151,154):
+            m.turn(CORD,(x,0),[(z-1.3,4.4),(z,4.9),(z+1.3,4.5)],12)
+    m.line(CANE,[(-65,0,150),(65,0,150)],3.4,16)
+    m.block((0,0,150),(128,8,7))
+    m.line(WOOD,[(-58,0,26),(58,0,26)],2.8)
+    m.block((0,0,26),(116,6,6))
+    for x in (-63,63):
+        m.line(BRASS,[(x-1,0,150),(x+1,0,150)],3.9,14)
+
+    def length(left,width,drop,mat,folds,patch):
+        def face(u,v):
+            fold = sin(tau*folds*u+v*1.4)+.3*sin(13*u+v*5)
+            return (left+width*u+v*(.7-1.4*u),-3.7-4*sin(v*pi)+2.35*v*fold,
+                    150-v*(drop+3.7*sin(pi*u)+1.6*sin(10*u)))
+        sewn_sheet(m,face,mat,patch)
+        # Loop the cloth over the pole. Both hanging faces share a pinned
+        # crown, with no floating gap between the linen and its fastenings.
+        def loop(u,v):
+            return left+width*u,3.7*cos(pi*v),150+3.7*sin(pi*v)
+        m.grid(mat,(18,10),loop,lambda u,v:0.)
+        m.grid(mat,(18,4),lambda u,v:(left+width*(1-u),3.7+.55*v,150-18*v),
+               lambda u,v:v*.06)
+        for u in (.11,.88):
+            x = left+width*u
+            m.box(WOOD,(x,0,151),(2.7,9.8,9),.6)
+            m.box(CORD,(x,0,152),(3.1,10.1,1.5),.22)
+
+    length(-51,65,110,LINEN,4,True)
+    length(18,33,81,INDIGO,2,False)
+
+
+def dye_rack(m):
+    """Unwind the blue bolt over the cutting lip beside two tied remnants."""
+    blue = (1,(.261,.758,.489,.839))
+    trestle(m,(86,55,43),1)
+    for s in SIDES:
+        x = s*38
+        m.box(WOOD,(x,15,73),(6,8,62))
+        m.block((x,15,73),(6,8,62))
+        m.line(WOOD,[(x,-13,42),(x,14,68)],2.6)
+        m.box(BRASS,(x,15,96),(6.7,8.5,4),.45)
+    m.box(PLANK,(0,18,101),(87,11,5))
+    m.block((0,18,101),(87,11,5))
+    m.line(CANE,[(-44,14,84),(44,14,84)],2.6,12)
+    m.line(blue,[(-33,14,84),(3,14,84)],9.3,32)
+    m.block((-15,14,84),(36,18,18))
+    for x in (-34,4):
+        m.line(PLANK,[(x-1,14,84),(x+1,14,84)],10.3,24)
+    for x,mat in ((11,CORD),(20,LINEN),(29,blue)):
+        m.line(mat,[(x-3.5,14,84),(x+3.5,14,84)],6.2,16)
+        for s in SIDES:
+            m.line(CANE,[(x+s*3.6,14,84),(x+s*4.2,14,84)],7,16)
+
+    # A tangent over the roller, the run to the worktop, a soft return
+    # over its front edge and an uneven last handspan hanging free.
+    profile = [(14+9.8*cos(a),84+9.8*sin(a)) for a in np.linspace(pi/2,2.79,10)]
+    profile[0] = (14,93.1)  # tack the leading edge into the bolt
+    profile += [(4,82),(-1,68),(-9,52),(-13,46),(-16,44.4),(-21,44.1),
+                (-26,44.1),(-28.4,43),(-29.2,40),(-29.7,32),(-30,23)]
+    # Follow the local normal around both bends. A fixed offset would
+    # collapse the two faces where the bolt changes from vertical to flat.
+    distances = np.r_[0,np.cumsum(np.linalg.norm(np.diff(profile,axis=0),axis=1))]
+    distances /= distances[-1]
+    tangents = [Vector(t).normalized() for t in np.gradient(profile,axis=0)]
+    def point(u,i,depth):
+        y,z = profile[i]
+        tangent = tangents[i]
+        y += depth*tangent.y
+        z -= depth*tangent.x
+        waviness = sin(4*pi*u+2*i/(len(profile)-1))
+        free = max(0,(i-len(profile)+4)/3)
+        return (-32+34*u,y-.7*waviness*free,z+.26*waviness+free*(1.4*cos(5*u)-1))
+    m.shell(blue,22,distances,lambda u,i,side: point(u,i,.12*(side-1)))
+    # Fold the heavier selvedges around both sides of the indigo.
+    selvedge = (2,(.265,.21,.483,.213))
+    for u in (.02,.95):
+        m.shell(selvedge,1,distances,lambda a,i,side: point(u+.032*a,i,.28*side-.12))
+    for x,y,h,r,mat in ((13,-9,30,7,LINEN),(28,-4,24,6.7,blue)):
+        m.turn(mat,(x,y),[(43,r-.7),(44,r),(42+h,r),(43+h,r-.5),(43+h,2),(40+h,2)],22)
+        m.turn(CANE,(x,y),[(40+h,1.9),(44+h,1.9),(44+h,1.1),(40+h,1.1)],12)
+        for i in (-1,1):
+            z = 43+h*.46+i
+            m.turn(CORD,(x,y),[(z-.65,r+.1),(z,r+.45),(z+.65,r+.1)],20)
+        m.block((x,y,43+h/2),(2*r,2*r,h))
+
+
 def domestic(m):
+    if m.number==2:
+        return patch_frame(m)
+    if m.number==5:
+        return dye_rack(m)
     k, shape = m.series, m.shape
     if shape==2:
         for s in SIDES:
@@ -1061,8 +1237,62 @@ def garden(m):
         m.block((0,0,high+27),(9,9,55))
 
 
+def votive_stand(m):
+    """Roofed paper and wish-tablet stand, with a recessed writing shelf."""
+    tablets = m.series==1
+    m.box(STONE,(0,0,7),(64,64,14),2.3)
+    m.box(STONE,(0,1,16),(58,48,7),1.4)
+    m.box(WOOD,(0,6,36),(47,26,38),1.4)
+    for s in SIDES:
+        m.box(PLANK,(s*11,-7,36),(21,2,28),.5)
+        m.line(BRASS,[(s*4,y,39) for y in (-7,-10,-11)],(2,2,1.5))
+        m.box(WOOD,(s*24,5,64),(5,9,93),.7)
+        m.box(BRASS,(s*24,5,23),(6,10,8),.5)
+        m.line(WOOD,[(s*23,4,38),(s*23,-21,54)],2,8)
+        m.box(WOOD,(s*24,2,106),(8,37,10),.8)
+        m.box(WOOD,(s*24,0,114),(7,9,10),.65)
+    m.box(WOOD,(0,15,81),(45,4,56),1)
+    m.box(PLANK,(0,0,56),(59,50,6),.9)
+    for level in range(2):
+        z = 102-22*level
+        m.line(BRASS,[(-26,0,z),(26,0,z)],1.25,10)
+        for j in range(5):
+            if (j==3 and level==1) or (not tablets and level==0 and not j):
+                continue
+            x = (j-2)*8.3
+            y = -2.6+sin(j*53+level)
+            bottom = z-19+sin(j*17-level)
+            m.line(CORD,[(x,1,z-8),(x,0,z+1),(x,y,z-4)],.48,6)
+            stock = (CANE if (j+level)%3 else PLANK) if tablets else PAPER
+            m.box(stock,(x,y,(bottom+z-4)/2),(6.8,1.1,z-4-bottom),.36)
+            m.box(RED,(x,y-.66,bottom+2),(3.4,.7,2.5),.2)
+            m.box(CORD,(x,y-.5,z-5),(1.5,1.6,2),.45)
+            if tablets:
+                m.line(BRASS,[(x,y,t) for t in (bottom-3,bottom+.4)],.65)
+    for j in range(3):
+        m.box(PAPER if j%2==0 else SEAM,(-9+j*.8,-14,59.6+1.1*j),(19,12,1.2),.3)
+    m.turn(BRASS,(15,-14),[(59,5),(60,6),(63,7),(63,6),(61,5)],16)
+    m.turn(RED,(15,-14),[(61,4.9),(62,5.5)],16)
+    # Project the two slopes over the votive slips. Raised ribs break the
+    # sun along each verge, with a red binding at the ends of the ridge.
+    for s in SIDES:
+        for j in range(8):
+            x = (j-3.5)*8
+            m.loft(WOOD,[[(x+u,y,h+v) for u,v in
+                          ((-4*s,0),(4*s,0),(4*s,-3),(-4*s,-3))]
+                         for y,h in ((0,122),(s*15,114),(s*27,110))])
+            m.line(PLANK,[(x,0,122),(x,s*15,114),(x,s*27,110)],1.35)
+        m.line(RED,[(s*25,0,122),(s*30,0,122)],4.1,12)
+    m.line(WOOD,[(-32,0,122),(32,0,122)],3.7,12)
+    m.block((0,0,9),(62,62,18))
+    m.block((0,4,62),(52,28,102))
+    m.block((0,0,56),(58,50,6))
+
+
 def ritual(m):
     k, shape = m.series, m.shape
+    if shape==0 and k in (0,1):
+        return votive_stand(m)
     if shape==1:
         trestle(m,(95,55,55),k)
         for i in range(2+k):

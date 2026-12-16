@@ -99,6 +99,36 @@ def trace(world, start, end, radius=0):
                 mesh=mesh.get_name() if mesh else '')
 
 
+# One known blocking surface per district. The initial editor tick can hit
+# bare landscape through every instanced street, even after transforms and
+# mesh profiles have been read back. Probe the middle of each tread or deck.
+GROUND_PROBES = (
+    ((-18098,-1600,160), 'SM_Port_FreightPier_03'),
+    ((180,8260,354), 'SM_Street_D2_Connections'),
+    ((-4200,-18402,499), 'SM_Street_D3_Connections'),
+    ((9650,-6380,766), 'SM_Conn_MasonryRetain_10'),
+    ((19671,-17118,1920), 'SM_Street_D5_Connections'),
+    ((-4853,24917,2401), 'SM_Street_D6_Connections'),
+)
+
+
+def wait_for_collision(world, max_frames=600):
+    """Yield to the editor until two successive ticks see the installed streets."""
+    stable = 0
+    for frame in range(max_frames):
+        missing = {}
+        for (x,y,z),mesh in GROUND_PROBES:
+            hit = trace(world,(x,y,z+100),(x,y,z-60))
+            if not hit or hit['mesh']!=mesh or abs(hit['distanceCm']-100)>1:
+                missing[mesh] = hit
+        stable = 0 if missing else stable+1
+        if stable==2:
+            print(f'SJ handoff: collision ready in all six districts after {frame} ticks')
+            return
+        yield
+    raise RuntimeError(f'Unstable street collision after {max_frames} ticks. Last misses: {missing}')
+
+
 def preflight(world, eye, aim):
     vector = [(b-a)/math.dist(eye,aim) for a,b in zip(eye,aim)]
     def along(distance):

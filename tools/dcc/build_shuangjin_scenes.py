@@ -14,6 +14,7 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'city'))
 import shuangjin_common as sj
+import shuangjin_street_levels as street
 import shuangjin_v3_geom as geo
 
 OUTPUT = sj.ROOT/'Staging/City/Scenes'
@@ -27,7 +28,7 @@ TRACE = dict(C='Ceramic', O='Document', M='Meal', T='Textile', I='Personal', H='
 WORK = (
     ( # D1: inbound tea through fish landing and shipwrights' repairs
         'CheckInboundTea S3 F1 A2:G4,O1 F2',
-        'DrySailPatches D3 A1:T1,I2 N4 N3',
+        'DrySailPatches D3 A1 N4 N3',
         'BlessFirstCargo R2 F3 A5:G1,C1',
         'SortSparStock N7 F6 A5:I1,O2 N8',
         'UnloadCuringTubs F7 N2 A4 G3 F4',
@@ -55,7 +56,7 @@ WORK = (
         'FitSpiceDrawers S6:G8,G11,O5 F16 A7',
         'OpenStarAnise S7 F5 G12 N18',
         'BindGrainHampers S27 N13 F19 G17',
-        'CutIndigoBolts S8 D6 A17:T5,I6',
+        'CutIndigoBolts S8 D6 A17',
         'TeaBesideFolio S10:G4,C3,O6 P1 G9',
         'WeighTeaOnAccount S15 F1 A14:O7,G1 F18',
         'DryBookCloth D11 A5:T8,O8 P2 F20',
@@ -173,6 +174,17 @@ WORK = (
 # Offsets from the centre of each support, with the customer at -Y. Keep the
 # place settings together when a pitch turns relative to its supplier.
 PLACE_SETTINGS = {
+    # The sailmaker leaves the patch at the drying end, a sewing roll
+    # open at the near edge, a thread dish and a standing spool behind.
+    ('SCN_D1_02', 'A1'): (
+        ('T1', -34, 1, 3), ('I18', 9, -9, -6), ('I4', 13, 9, 4),
+        ('I7', 51, 8, 0), ('I2', 46, -9, 2),
+    ),
+    # Two folded dye samples, with the working thread left between them.
+    ('SCN_D2_04', 'A17'): (
+        ('T5', -40, 0, -6), ('I7', -5, 8, 0), ('I11', 14, 8, 0),
+        ('I14', 6, -11, 5), ('T8', 49, -2, 0),
+    ),
     # Two sizes of drying frame behind the fresh crop. Leave the baskets
     # near the buyer and the handled storage jar on the merchant's side.
     ('STL_D2_013_Stock', 'S22'): (
@@ -189,6 +201,19 @@ PLACE_SETTINGS = {
     ('STL_D2_045_Stock', 'S2'): (
         ('G45', -60, 15, 5), ('G56', 3, 17, 0), ('G41', 63, 15, -4),
         ('G43', -50, -23, 1), ('G37', 4, -24, -4), ('M12', 54, -21, 9),
+    ),
+    # Middle arch, north side. The order at the end of the drying rack
+    # is still open. Keep the scoop and the bowls on the customer side.
+    ('STL_D2_049_Stock', 'S18'): (
+        ('G51', -61, 19, 0), ('G32', 0, 18, 0), ('G33', 61, 18, -7),
+        ('G43', -59, -23, -4), ('C2', -14, -21, 0),
+        ('C6', 8, -23, 74), ('M16', 41, -22, 6), ('C1', 74, -22, 0),
+    ),
+    # Opposite the steps the clerk left the brush across the account.
+    # Keep the tied stock behind the register and one parcel within reach.
+    ('STL_D2_053_Stock', 'S30'): (
+        ('G39', -62, 18, 0), ('G8', -1, 19, 0), ('G47', 61, 18, -6),
+        ('G4', -51, -20, 4), ('T8', 8, -22, 0), ('M8', 61, -22, -5),
     ),
     # A tied order beside the open account book.
     ('STL_D4_016', 'A2'): (('G8', 14, 3, 0), ('O3', -33, -6, 86)),
@@ -256,16 +281,22 @@ BAZAAR_PITCHES = {
     'STL_D2_037': (('S1', -3710, 677, 180), ('S10:G32,G39,G41', -3738, 465, 0)),
     'STL_D2_041': (('S5', -3426, -194, 180), ('S7 G39', -3420, -394, 0)),
     'STL_D2_045': (('S9', -3426, 677, 184), ('S2 G45', -3426, 456, 0)),
+    # Leave the middle arch landing and both returns entirely clear.
+    'STL_D2_049': (('S13 S36', -3295, -1113, 263), ('S18 S31', -3258, -628, 270)),
+    'STL_D2_053': (('S17 S32', -2907, 899, 0), ('S30', -3163, 548, 23)),
 }
 
 # Refills within reach on the split-cane lower shelves. Heights are the
 # measured upper faces in the finished FBXs, after the catalog fit. Keep
 # the rear open for loading and leave the drawer pulls above the baskets.
 BAZAAR_SHELVES = {
-    'STL_D2_001_Stock': ('S7', 24.719496, (('G1', -24, -6, 0), ('G37', 23, -8, 3))),
-    'STL_D2_013_Stock': ('S19', 23.767926, (('G31', -24, -9, 2), ('G7', 23, -5, -6))),
-    'STL_D2_021_Stock': ('S6', 21, (('G44', -37, -10, 0), ('G35', 16, -18, 0), ('G41', 54, -12, 6))),
-    'STL_D2_033_Stock': ('S19', 23.767926, (('G43', 16, -7, -5),)),
+    ('STL_D2_001_Stock', 'S7'): (24.719496, (('G1', -24, -6, 0), ('G37', 23, -8, 3))),
+    ('STL_D2_013_Stock', 'S19'): (23.767926, (('G31', -24, -9, 2), ('G7', 23, -5, -6))),
+    ('STL_D2_021_Stock', 'S6'): (21, (('G44', -37, -10, 0), ('G35', 16, -18, 0), ('G41', 54, -12, 6))),
+    ('STL_D2_033_Stock', 'S19'): (23.767926, (('G43', 16, -7, -5),)),
+    ('STL_D2_049_Stock', 'S18'): (21, (('G44', -27, -6, 0), ('G35', 37, -11, 4))),
+    ('STL_D2_049_Stock', 'S31'): (24.719496, (('G31', -25, -9, 0), ('G37', 23, -6, 4))),
+    ('STL_D2_053_Stock', 'S30'): (21, (('G2', -31, -9, 0), ('G7', 34, -12, 0))),
 }
 
 
@@ -313,6 +344,9 @@ def compose(key, recipe, catalog):
         w,d,h = catalog[model]['spanCm']
         # A dining bench faces its table rather than extending the counter.
         bench = task=='StreetDining' and index==1
+        if key=='STL_D2_049' and index==1:
+            # A porter can lift the shafts between the cart and the booth.
+            width += 88
         x = items[0]['offsetCm'][0] if bench else width+ceil(w/2)+5
         y = depth+ceil(d/2)+8 if bench else ceil(d/2)+6+index%3*6
         add(model,x,-y,0)
@@ -346,6 +380,22 @@ def compose(key, recipe, catalog):
         for j,(good,(a,b,_)) in enumerate(zip(extras,spans,strict=True)):
             add(good,cursor+a//2,-y+(-1)**j*min(10,(d-b-4)//2),h,support)
             cursor += a+5
+    if key in ('STL_D4_032','STL_D5_008'):
+        # The outer parcel used to straddle a retaining edge (57 cm up
+        # on Lantern Street, 40 cm down at the hillside pitch). Turn it
+        # back alongside the first tray, within the original reservation.
+        _,tray,parcel = items
+        if parcel['variant']!='SM_Trade_Goods_08':
+            raise ValueError(f'{key}: expected the short parcel')
+        parcel['offsetCm'][:2] = [tray['offsetCm'][0],-91]
+    if key=='STL_D2_053':
+        # A return under a lower cloth roof opens out to the quay. Leave
+        # the gap between the back of the cart and the booth for loading.
+        cart,booth = items
+        width,depth = 254,608
+        cart['offsetCm'][:2] = [127,86-depth]
+        booth['offsetCm'][:2] = [106,-110]
+        booth['yawDeg'] = 104
     if key=='STL_D2_017_Stock':
         # Set the scooped tea chest behind the open account and balance.
         # Stand to the right of the chest to reach both without leaning
@@ -354,8 +404,9 @@ def compose(key, recipe, catalog):
         chest,balance = items
         chest['offsetCm'][:2] = [60,-40]
         balance['offsetCm'][:2] = [131,-125]
-    if key in BAZAAR_SHELVES:
-        rack,z,goods = BAZAAR_SHELVES[key]
+    for (pitch,rack),(z,goods) in BAZAAR_SHELVES.items():
+        if key!=pitch:
+            continue
         parent, = (r for r in items if r['variant']==variant(rack))
         x,y,_ = parent['offsetCm']
         for stock,dx,dy,turn in goods:
@@ -450,6 +501,13 @@ def pitches(seed,link,hub,size):
     if seed['id'] in BAZAAR_PITCHES:
         _,x,y,yaw = BAZAAR_PITCHES[seed['id']][0]
         return [(0,x,y,yaw)]
+    # Face the high end of the covered produce stand towards the canal.
+    # Keep the eastern pitch and its basket where the two used to meet.
+    # Both must still pass the same solid, lane and grade checks in fit().
+    if seed['id']=='STL_D2_036':
+        return [(0,-632,8081,161)]
+    if seed['id']=='STL_D2_052':
+        return [(0,4240,8260,175)]
     x,y,_ = seed['centerCm']
     if seed['id']=='SCN_D4_12':
         # Retain the delivery on the tea-parlour side of Lantern Street.
@@ -502,6 +560,12 @@ def slab_top(heights,hub,x,y):
         w,d = hub['halfCm']
         if abs(x-a)<w and abs(y-b)<d:
             sx,sy = 2*w/ceil(w/190),2*d/ceil(d/190)
+            if hub['id']=='HUB_D2_01':
+                # world_infra.bazaar_landing replaces the last two columns
+                # and returns around the lantern. No level pitch on a stair.
+                if (x>=-3120 and b-4*sy<=y<b or x>=-3196 and -620<=y<-60 or
+                        x>=-3300 and -60<=y<340):
+                    return None
             u = a-w+sx*(floor((x-a+w)/sx)+.5)
             v = b-d+sy*(floor((y-b+d)/sy)+.5)
             z = grade(heights,u,v)
@@ -545,11 +609,47 @@ def fit(seed,link,hub,size,space,heights,paving=None):
             center[2], = tops
         else:
             center[2] = apron_height(heights,hub,x,y)
+        if seed['id']=='STL_D2_053':
+            # Reserve the quay approach beyond the side of the apron as
+            # well as the customer lane in front of the steaming cart.
+            side = sj.transform_cm((width/2+lane/2,depth/2-75,0),center,yaw)
+            outer = box(side,lane,268,yaw)
+            if space.blocked(outer,aisle=True):
+                continue
+            space.add(outer,aisle=True)
         space.add(solid)
         space.add(walk,aisle=True)
         anchor = sj.transform_cm((0,depth/2,0),center,yaw)
         return [round(anchor[0]),round(anchor[1]),anchor[2]],yaw%360,lane
     raise ValueError(f"{seed['id']}: no clear pitch along {link['id']} for {size}")
+
+
+# Finished work surfaces measured across each pitch, in world cm. The
+# street builder cuts these beds to the same reserved apron and heading.
+# Keep stacks, canopy footprints and cooking sources on the same datum.
+# Longitudinal centre, bank, covered gallery, and grade on either side of
+# the procession. Coordinates relative to the processional arch, in cm.
+SHRINE_GALLERIES = (
+    ('West',-538,-1,'06',12),
+    ('East',-611,1,'07',17),
+)
+
+WORK_BEDS = {
+    'SCN_D1_02': (203,'boards'), 'SCN_D1_23': (203,'boards'),
+    'SCN_D2_04': (278,'boards'), 'SCN_D2_25': (356,'stone'), 'SCN_D2_26': (366,'stone'),
+    'SCN_D2_32': (427,'boards'),
+    'STL_D3_001': (498,'stone'), 'STL_D3_005': (497,'stone'),
+    'SCN_D4_13': (729,'boards'), 'STL_D4_002': (698,'stone'),
+    'SCN_D5_03': (1312,'boards'), 'SCN_D5_07': (1646,'stone'),
+    'SCN_D5_08': (1674,'stone'), 'SCN_D5_15': (1680,'stone'),
+    'STL_D6_002': (2415,'stone'), 'STL_D6_004': (2410,'stone'),
+}
+
+
+def pitch_levels(key,items,datum):
+    roots = [obj['id'] for obj in items if obj['supportId']=='Ground']
+    heights = street.levels(key,len(roots),datum)
+    return dict(zip(roots,heights,strict=True))
 
 
 def resolve(seed,context,space):
@@ -578,6 +678,16 @@ def resolve(seed,context,space):
     if key in BAZAAR_PITCHES:
         paving = hub
     anchor,yaw,lane = fit(seed,link,hub,size,space,heights,paving)
+    if key in WORK_BEDS:
+        anchor[2] = WORK_BEDS[key][0]
+    # The primary carries the viewpoint, canopy and steam source. The
+    # packed trays can stand one tread up or down from that work surface.
+    bearings = pitch_levels(key,items,anchor[2])
+    anchor[2] = bearings[items[0]['id']]
+    for item in items:
+        if item['supportId']!='Ground':
+            bearings[item['id']] = bearings[item['supportId']]
+        item['offsetCm'][2] += bearings[item['id']]-anchor[2]
     width,depth = size
     def point(offset):
         return list(map(round,sj.transform_cm(offset,anchor,yaw)))
@@ -595,6 +705,9 @@ def resolve(seed,context,space):
             raise ValueError(f'{key}: changed stall design')
         x,y,z = items[0]['offsetCm']
         w,d,h = catalog[seed['design']]['spanCm']
+        if key in ('STL_D2_049','STL_D2_053'):
+            # Aim at the cart within the paired stands.
+            out['targetCm'] = point((x,y,85))
         if seed['steamSource']:
             # Hooded cart: bowl over axle; compensate for the projecting shafts.
             out['steamSourceCm'] = point((x-.10*w,y-.22*d,104))
@@ -632,12 +745,21 @@ def validate(rows,catalog):
             raise ValueError(f'{key}: overlapping pitch or blocked aisle')
         occupied.add(solid)
         occupied.add(walk,aisle=True)
-        levels = {'Ground':origin[2]-row['centerCm'][2]}
+        # Every ground item must land at its own surveyed level. Verify
+        # the primary separately, then follow the actual support graph.
+        bearings = pitch_levels(key,row['items'],origin[2])
+        if bearings[row['items'][0]['id']]!=origin[2]:
+            raise ValueError(f'{key}: displaced work anchor')
+        levels = {}
         local = []
         for item in row['items']:
             w,d,h = catalog[item['variant']]['spanCm']
             x,y,z = item['offsetCm']
-            if item['id'] in levels or levels.get(item['supportId'])!=z:
+            if item['supportId']=='Ground':
+                expected_z = bearings[item['id']]-row['centerCm'][2]
+            else:
+                expected_z = levels.get(item['supportId'])
+            if item['id'] in levels or expected_z!=z:
                 raise ValueError(f"{item['id']}: detached or repeated item")
             rect = box((x,y),w,d,item['yawDeg'])
             if any(lo<z+h and z<hi and overlaps(rect,other) for lo,hi,other in local):
@@ -720,6 +842,13 @@ def back_stock(rows,links,space,catalog,heights):
                         continue
                     space.add(walk,aisle=True)
             space.add(envelope)
+            # The western votive stand behind this counter lands on a
+            # sloped tile edge. Its separate foot block is cut in work_bed.
+            if key=='STL_D6_002':
+                z = 2426
+            elif key=='STL_D4_002':
+                z = row['workAnchorCm'][2]
+            z, = street.levels(key+'_Stock',1,z)
             origin = sj.transform_cm((0,d/2,0),(x,y,z),yaw)
             for item in items:
                 item['layer'] = 'Functional' if item['layer']=='Primary' else item['layer']
@@ -765,6 +894,20 @@ def plans(layout,heights):
         raise ValueError('hub or scene coverage mismatch')
     validate(stalls+scenes,catalog)
     back_stock([r for r in stalls if r['id'] not in BAZAAR_PITCHES]+scenes,links,space,catalog,heights)
+    # A backing strip can disappear if a neighbouring pitch moves. Reject
+    # any orphaned survey, including ones seated directly on the flags.
+    selected = set(street.DIRECT) | set(street.COURSES)
+    found = {r['id'] for r in scenes+stalls}
+    for row in scenes+stalls:
+        key = row['id']+'_Stock'
+        if key in selected and row.get('backStock'):
+            found.add(key)
+            bearings = pitch_levels(key,row['backStock'],None)
+            for item in row['backStock']:
+                if item['id'] in bearings and item['locationCm'][2]!=bearings[item['id']]:
+                    raise ValueError(f'{key}: detached stock')
+    if selected-found or street.DIRECT.keys() & street.COURSES.keys():
+        raise ValueError('Unresolved or duplicate pitch survey')
     return scenes+stalls
 
 
