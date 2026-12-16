@@ -143,6 +143,30 @@ class Craft:
                 self.face(mat, [rows[y][x] for x,y in corners],
                           [(a+(c-a)*x/nx, 1-b-(d-b)*y/ny) for x,y in corners])
 
+    def shell(self, mat, width_cuts, distances, surface):
+        """Closed cloth with the long atlas axis following the roll's arc length."""
+        a,b,c,d = mat[1]
+        front,back = [],[]
+        across = np.linspace(0,1,width_cuts+1)
+        for side,rows in ((1,front),(-1,back)):
+            for j in range(len(distances)):
+                rows.append(self.points(surface(u,j,side) for u in across))
+            for j in range(len(rows)-1):
+                for i in range(width_cuts):
+                    corners = [(i,j),(i,j+1),(i+1,j+1),(i+1,j)]
+                    if side<0:
+                        corners.reverse()
+                    self.face(mat,[rows[y][x] for x,y in corners],
+                              [(a+(c-a)*distances[y],1-b-(d-b)*across[x]) for x,y in corners])
+
+        def rim(rows):
+            return (rows[0]+[r[-1] for r in rows[1:]]+rows[-1][-2::-1]
+                    +[r[0] for r in rows[-2::-1]])
+
+        a,b = rim(front),rim(back)
+        for i in range(len(a)-1):
+            self.face(mat,[a[i],a[i+1],b[i+1],b[i]])
+
     def build(self, preview=False):
         # Fit the entire assembly, not individual parts. Derive wrap UVs in
         # final centimetres, and carry the same transform to collision.
@@ -944,9 +968,61 @@ def sign(m):
     m.block((0,0,h/2),(w*.93,d*.6,h))
 
 
+# Opaque cloth above the tea emblem on StreetDressingClamp. TradeClamp's
+# similar blue swatch is rigid and one-sided, even on a moving prop.
+INDIGO = (2,(.04,.031,.211,.185))
+HEM = (2,(.573,.035,.931,.416))
+
+
+def sewn_sheet(m, surface, mat, patch):
+    """Cut hems, patch and running stitches into a single wind-weighted grid."""
+    # Ten stitches on each side. The narrow intervals either side of the
+    # alternating dashes set the thread width on the perpendicular edges.
+    stitch = np.r_[0,.035,np.linspace(.055,.945,20),.965,1]
+    if patch:
+        left = np.r_[0,np.linspace(.022,.486,16,endpoint=False)]
+        top = np.linspace(0,.515,12,endpoint=False)
+        us = np.r_[left,.486+.397*stitch,np.linspace(.883,.978,5)[1:],1]
+        vs = np.r_[top,.515+.292*stitch,np.linspace(.807,.98,5)[1:],1]
+    else:
+        us = np.r_[0,np.linspace(.022,.978,23),1]
+        vs = np.r_[np.linspace(0,.98,20),1]
+    rows = []
+    for j,v in enumerate(vs):
+        row = m.points(surface(u,v) for u in us)
+        rows.append(row)
+        for i,index in enumerate(row):
+            m.weights[index] = v**1.6
+            # Ease the thicker fabric back into the sheet at its perimeter.
+            if (patch and 0<i-len(left)<len(stitch)-1 and 0<j-len(top)<len(stitch)-1):
+                m.vertices[index].y -= .25
+            if j and (i in (0,len(us)-1) or j==len(vs)-1):
+                m.vertices[index].y -= .16
+
+    def stock(i,j):
+        if j==len(vs)-2 or i in (0,len(us)-2):
+            return HEM
+        if not patch:
+            return mat
+        x,y = i-len(left),j-len(top)
+        if not (0<=x<len(stitch)-1 and 0<=y<len(stitch)-1):
+            return mat
+        for along,across in ((x,y),(y,x)):
+            if across in (1,len(stitch)-3) and along in range(2,len(stitch)-3,2):
+                return INDIGO
+        return HEM
+
+    for j in range(len(vs)-1):
+        for i in range(len(us)-1):
+            cloth = stock(i,j)
+            a,b,c,d = cloth[1]
+            corners = [(i,j),(i,j+1),(i+1,j+1),(i+1,j)]
+            m.face(cloth,[rows[y][x] for x,y in corners],
+                   [(a+(c-a)*us[x],1-b-(d-b)*vs[y]) for x,y in corners])
+
+
 def patch_frame(m):
     """A drying length with a stitched repair and a shorter dyed sample."""
-    indigo = (1,(.261,.758,.489,.839))
     for x in (-58,58):
         m.box(WOOD,(x,0,80),(6,7,160))
         m.box(PLANK,(x,0,5),(13,55,10))
@@ -968,15 +1044,7 @@ def patch_frame(m):
             fold = sin(tau*folds*u+v*1.4)+.3*sin(13*u+v*5)
             return (left+width*u+v*(.7-1.4*u),-3.7-4*sin(v*pi)+2.35*v*fold,
                     150-v*(drop+3.7*sin(pi*u)+1.6*sin(10*u)))
-        def panel(stock,l,t,r,b,depth,nx,ny):
-            def xy(a,beta):
-                return l+(r-l)*a,t+(b-t)*beta
-            def pt(a,beta):
-                x,y,z = face(*xy(a,beta))
-                return x,y-depth,z
-            m.grid(stock,(nx,ny),pt,lambda a,beta: xy(a,beta)[1]**1.6)
-
-        panel(mat,0,0,1,1,0,36,24)
+        sewn_sheet(m,face,mat,patch)
         # Loop the cloth over the pole. Both hanging faces share a pinned
         # crown, with no floating gap between the linen and its fastenings.
         def loop(u,v):
@@ -988,23 +1056,9 @@ def patch_frame(m):
             x = left+width*u
             m.box(WOOD,(x,0,151),(2.7,9.8,9),.6)
             m.box(CORD,(x,0,152),(3.1,10.1,1.5),.22)
-        # Keep the working hems plain. Stitching follows the same surface
-        # and wind weights as the cloth beneath, even at the free corners.
-        for u in (0,.978):
-            panel(SACK,u,0,u+.022,1,.2,1,24)
-        panel(SACK,0,.98,1,1,.24,36,1)
-        if patch:
-            panel(SEAM,.486,.515,.883,.807,.49,18,10)
-            for i in range(10):
-                u = .503+i*.036
-                for v in (.528,.788):
-                    panel(indigo,u,v,u+.021,v+.006,.89,1,1)
-                v = .552+i*.023
-                for u in (.501,.861):
-                    panel(indigo,u,v,u+.009,v+.014,.89,1,1)
 
     length(-51,65,110,LINEN,4,True)
-    length(18,33,81,indigo,2,False)
+    length(18,33,81,INDIGO,2,False)
 
 
 def dye_rack(m):
@@ -1035,18 +1089,24 @@ def dye_rack(m):
     profile[0] = (14,93.1)  # tack the leading edge into the bolt
     profile += [(4,82),(-1,68),(-9,52),(-13,46),(-16,44.4),(-21,44.1),
                 (-26,44.1),(-28.4,43),(-29.2,40),(-29.7,32),(-30,23)]
-    def point(u,v):
-        i = round(v*(len(profile)-1))
+    # Follow the local normal around both bends. A fixed offset would
+    # collapse the two faces where the bolt changes from vertical to flat.
+    distances = np.r_[0,np.cumsum(np.linalg.norm(np.diff(profile,axis=0),axis=1))]
+    distances /= distances[-1]
+    tangents = [Vector(t).normalized() for t in np.gradient(profile,axis=0)]
+    def point(u,i,depth):
         y,z = profile[i]
-        waviness = sin(4*pi*u+2*v)
+        tangent = tangents[i]
+        y += depth*tangent.y
+        z -= depth*tangent.x
+        waviness = sin(4*pi*u+2*i/(len(profile)-1))
         free = max(0,(i-len(profile)+4)/3)
         return (-32+34*u,y-.7*waviness*free,z+.26*waviness+free*(1.4*cos(5*u)-1))
-    m.grid(blue,(22,len(profile)-1),point)
+    m.shell(blue,22,distances,lambda u,i,side: point(u,i,.12*(side-1)))
+    # Fold the heavier selvedges around both sides of the indigo.
+    selvedge = (2,(.265,.21,.483,.213))
     for u in (.02,.95):
-        def trim(a,b):
-            x,y,z = point(u+.032*a,b)
-            return x,y-.16,z+.19
-        m.grid(LINEN,(1,len(profile)-1),trim)
+        m.shell(selvedge,1,distances,lambda a,i,side: point(u+.032*a,i,.28*side-.12))
     for x,y,h,r,mat in ((13,-9,30,7,LINEN),(28,-4,24,6.7,blue)):
         m.turn(mat,(x,y),[(43,r-.7),(44,r),(42+h,r),(43+h,r-.5),(43+h,2),(40+h,2)],22)
         m.turn(CANE,(x,y),[(40+h,1.9),(44+h,1.9),(44+h,1.1),(40+h,1.1)],12)

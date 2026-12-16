@@ -3,6 +3,7 @@
 Run with project Python from the repository root. Read the actual FBXs and
 placement pages so a stale export cannot pass by matching its own recipe.
 """
+from collections import Counter
 from functools import lru_cache
 import math
 from pathlib import Path
@@ -10,6 +11,8 @@ import sys
 import unittest
 
 import numpy as np
+from scipy.sparse import coo_matrix
+from scipy.sparse.csgraph import connected_components
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT/'tools/art'),str(ROOT/'tools/ue_import')]
@@ -92,7 +95,91 @@ def placements(district):
     return {row['id']:row for row in sj.read_table(ROOT/f'Staging/City/Placement_D{district}.json')}
 
 
+def mesh_parts(fbx):
+    """Index connected triangles by shared FBX vertices, including UV seams."""
+    faces = np.asarray(fbx.render_polys)
+    edges = faces.ravel(),np.roll(faces,-1,axis=1).ravel()
+    graph = coo_matrix((np.ones(faces.size),edges))
+    _,labels = connected_components(graph,directed=False)
+    groups = labels[faces[:,0]]
+    for label in np.unique(groups):
+        yield np.flatnonzero(groups==label)
+
+
+def closed_shell(faces):
+    """Each edge must occur once in each direction on an oriented solid."""
+    edges = Counter(edge for a,b,c in faces for edge in ((a,b),(b,c),(c,a)))
+    return all(count==1 and edges[b,a]==1 for (a,b),count in edges.items())
+
+
 class TestShuangjinSites(unittest.TestCase):
+    def test_patch_frame_fabric(self):
+        name = 'SM_Trade_Domestic_03'
+        fbx = mesh(name)
+        families = [materials.binding(catalog()[name],s)[1] for s in fbx.material_names]
+        fabric = np.asarray(families)[fbx.poly_material_indices]=='StreetFabric'
+        weights = np.asarray(fbx.color_layers['WindWeights']).reshape(-1,3,4)
+        self.assertTrue(np.all(weights[~fabric,:,0]==0), 'Rigid material on a moving face')
+        # Each hanging length must be one sheet, with no independent patches,
+        # hems or stitches that could move differently after triangulation.
+        faces = np.asarray(fbx.render_polys)
+        xyz = np.asarray(fbx.render_verts_m)*100
+        self.assertTrue(closed_shell(faces[~fabric]), 'Open cloth on a one-sided material')
+        panels = []
+        for part in mesh_parts(fbx):
+            ids = faces[part]
+            points = xyz[ids]
+            if points[:,:,2].min()>=120 or closed_shell(ids):
+                continue
+            self.assertTrue(fabric[part].all())
+            self.assertGreaterEqual(points[:,:,2].max(),149)
+            self.assertTrue(np.all(weights[part,:,0][points[:,:,2]>149]==0))
+            self.assertEqual(weights[part,:,0].max(),1.)
+            # All four channels must agree at every material/UV seam.
+            _,first,inverse = np.unique(ids.ravel(),return_index=True,return_inverse=True)
+            rgba = weights[part].reshape(-1,4)
+            np.testing.assert_array_equal(rgba,rgba[first][inverse])
+            center = points[:,:,0].mean()
+            if center<0:
+                # Ten two-triangle indigo dashes on each side of the patch.
+                uv = np.asarray(fbx.uv0_per_corner).reshape(-1,3,2)[part]
+                self.assertEqual(np.count_nonzero(uv[:,:,0].max(axis=1)<.25),80)
+            panels.append(center)
+        self.assertEqual(len(panels),2)
+        self.assertLess(min(panels),0)
+        self.assertGreater(max(panels),0)
+
+    def test_dye_rack_closed_cloth(self):
+        name = 'SM_Trade_Domestic_06'
+        fbx = mesh(name)
+        faces = np.asarray(fbx.render_polys)
+        xyz = np.asarray(fbx.render_verts_m)*100
+        cloth = Counter()
+        for part in mesh_parts(fbx):
+            self.assertTrue(closed_shell(faces[part]),f'Open rack at triangle {part[0]}')
+            points = xyz[faces[part]]
+            if points[:,:,2].min()>25 or points[:,:,2].max()<90 or points[:,:,1].min()>-25:
+                continue
+            a,b,c = points.transpose(1,0,2)
+            self.assertGreater(np.sum(a*np.cross(b,c))/6,0, 'Inside-out drape')
+            cloth[fbx.material_names[fbx.poly_material_indices[part[0]]]] += 1
+        self.assertEqual(cloth,{'TradeClamp':1,'StreetDressingClamp':2})
+
+    def test_unpacked_prop_colors(self):
+        # The shared material's untagged path must cover every LOD0 corner,
+        # including wind paint, after Unreal quantizes RGBA to eight bits.
+        bases = {slots[0] for slots in materials.PROP_SECTIONS.values()}
+        painted = set()
+        for row in catalog().values():
+            if not bases.intersection(row['slots']):
+                continue
+            fbx = inspect_fbx_extended(ROOT/row['mesh'])
+            for colors in fbx.color_layers.values():
+                r,g,b,a = np.rint(255*np.asarray(colors)).T
+                self.assertFalse(np.any((a==255) & (abs(r-g)-b==255)),row['id'])
+                painted.update(bases.intersection(row['slots']))
+        self.assertIn('TradeClamp',painted)
+
     def test_rigid_prop_sections(self):
         targets = {f:set() for f in materials.PROP_SECTIONS}
         for row in catalog().values():

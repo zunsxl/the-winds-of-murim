@@ -697,6 +697,22 @@ PROP_SECTIONS = {
 PROP_SWITCH = 'UsePropSections'
 
 
+def section_sample_code(suffix):
+    # LOD0 and unpacked draws have no tags. Keep the extra texture reads
+    # inside the branches, with gradients evaluated before lanes diverge.
+    decode = 'UnpackNormalMap(value)' if suffix=='N' else 'value'
+    return '''
+        float2 dx = ddx(UV) * View.MaterialTextureDerivativeMultiply;
+        float2 dy = ddy(UV) * View.MaterialTextureDerivativeMultiply;
+        [branch] if (!any(Tags)) return Base.rgb;
+        float4 value;
+        [branch] if (Tags.x > .5)
+            value = Texture2DSampleGrad(Wood, WoodSampler, UV, dx, dy);
+        else
+            value = Texture2DSampleGrad(Trim, TrimSampler, UV, dx, dy);
+        return ''' + decode + '.rgb;'
+
+
 def section_maps(m, family, maps):
     if not batch.CITY_SURFACES or family not in PROP_SECTIONS:
         return maps
@@ -706,23 +722,22 @@ def section_maps(m, family, maps):
     # painted wind weights on other users of the instance select the base.
     codes = graph._shader_math(m,'Rigid prop section','FLOAT2',{'V':attr,'Coverage':opacity},
         'return step(.999, Coverage) * step(.999, V.rg - V.gr - V.bb);',-600,0)
-    wood = graph._mask(m,codes,'',r=True)
-    trim = graph._mask(m,codes,'',g=True)
+    uv = graph._node(m,ue.MaterialExpressionTextureCoordinate)
     merged = []
     for (suffix,kind),base in zip(pbr_types(),maps,strict=True):
-        sources = []
-        for slot in PROP_SECTIONS[family][1:]:
+        inputs = {'Base':base,'UV':uv,'Tags':codes}
+        for label,slot in zip(('Wood','Trim'),PROP_SECTIONS[family][1:],strict=True):
             folder,plate = PLATES[slot.removesuffix('Dry')].split('/')
             tex = load(CITY+folder+'/T_'+plate+'_'+suffix)
-            node = graph._tex_sample(m,tex,kind)
-            node.set_editor_property('sampler_source',ue.SamplerSourceMode.SSM_FROM_TEXTURE_ASSET)
-            sources.append(node)
-        first = graph._lerp(m,base,'RGB',sources[0],'RGB',wood)
-        second = graph._lerp(m,first,'',sources[1],'RGB',trim)
+            node = graph._node(m,ue.MaterialExpressionTextureObject)
+            node.set_editor_property('texture',tex)
+            node.set_editor_property('sampler_type',kind)
+            inputs[label] = node
+        selected = graph._shader_math(m,'Tagged prop '+suffix,'FLOAT3',inputs,section_sample_code(suffix),-300,0)
         sw = graph._node(m,ue.MaterialExpressionStaticSwitchParameter)
         sw.set_editor_property('parameter_name',PROP_SWITCH)
         sw.set_editor_property('default_value',False)
-        connect(second,'',sw,'True')
+        connect(selected,'',sw,'True')
         connect(base,'RGB',sw,'False')
         merged.append(sw)
     return merged
@@ -914,19 +929,27 @@ def enable_prop_sections(meshes, repair):
         mi = load(path)
         if mi.get_editor_property('parent')!=master:
             raise ValueError(f'{path}: wrong prop master')
-        if PROP_SWITCH not in {str(n) for n in mel.get_static_switch_parameter_names(master)}:
+        # Migrate existing switches that still sample every atlas before lerping.
+        kernels = {n.get_editor_property('description'):n.get_editor_property('code')
+                   for n in graph._iter_asset_expressions(master) if isinstance(n,ue.MaterialExpressionCustom)}
+        if (PROP_SWITCH not in {str(n) for n in mel.get_static_switch_parameter_names(master)} or
+                any(kernels.get('Tagged prop '+k)!=section_sample_code(k) for k,_ in pbr_types())):
             if not repair:
                 raise ValueError(f'{path}: run sj-rebind before assembly')
             defaults = {k:mel.get_material_default_texture_parameter_value(master,k) for k,_ in pbr_types()}
             urban_master(family,load(graph.MPC_PATH),load(CLOCK),load(WEATHER),defaults)
-        if not mel.get_material_instance_static_switch_parameter_value(mi,PROP_SWITCH):
+        enable = not mel.get_material_instance_static_switch_parameter_value(mi,PROP_SWITCH)
+        if enable:
             if not repair:
                 raise ValueError(f'{path}: section selection disabled')
             graph._set_static_switch(mi,PROP_SWITCH,True)
             mel.update_material_instance(mi)
             if not mel.get_material_instance_static_switch_parameter_value(mi,PROP_SWITCH):
                 raise ValueError(f'{path}: failed to enable section selection')
-            stats(mi)
+        # The default master permutation compiles out the tagged samples.
+        # Check the actual packed shader on upgrade and serialized readback.
+        stats(mi)
+        if enable:
             batch.save(mi)
 
 
