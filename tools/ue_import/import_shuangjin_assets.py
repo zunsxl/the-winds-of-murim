@@ -150,14 +150,19 @@ class Plan:
             links = [r for r in self.layout['Links'] if r['ownerId'] == f'D{d}']
             self.add(d, f'Street_D{d}', f'D{d}', f'SM_Street_D{d}_Connections', (0, 0, 0), 0,
                      connectors=[r['id'] for r in links])
+        # D2 hub flags are level by course. Seat each pair of trestles at
+        # the lower of its two actual street-mesh bearings (cm, H16 grid).
+        from build_shuangjin_scenes import BAZAAR_SHADES
+        shade_beds = {key:(dx,z) for key,dx,_,z in BAZAAR_SHADES}
         for part in self.layout['Connectives']:
             key = part['id']
             d = self.layout['DistrictById'][key]
-            self.add(d, key, key, part['design'], part['centerCm'], part['yawDeg'],
+            center = part['centerCm']
+            dx,z = shade_beds.get(key,(0,center[2]))
+            self.add(d, key, key, part['design'], center, part['yawDeg'], (dx,0,z-center[2]),
                      support=f'Street_D{d}', connectors=(part['linkId'],), layer='Connective')
-        # Additional unlit flax leaves share the original seam supports.
-        # Both feet sit on the same measured course, clear of the cart lane.
-        for index,(x,z) in enumerate(((-4510,287),(-3450,288)),1):
+        # Leave daylight between the eastern headers (125 + 142.5 cm).
+        for index,(_,_,x,z) in enumerate(BAZAAR_SHADES,1):
             self.add(2,f'Bazaar_Shade_{index}','D2','SM_Conn_OverheadSpan_02',
                      (x,140,z),180,layer='Connective',support='Street_D2',
                      connectors=('LNK_D2_BazaarCenterLane',))
