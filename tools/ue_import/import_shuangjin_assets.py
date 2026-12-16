@@ -360,8 +360,10 @@ class Plan:
         self.outdoor('Scenes', 130)
         self.outdoor('Stalls', 204)
         self.wharf_goods()
+        self.pier_cargo()
         self.tailor_lane()
         self.customs_goods()
+        self.shrine_approach()
 
     def site_items(self, district, prefix, frame, variant, bed=None):
         """Dress an authored support in its local frame. A ledge can be
@@ -373,12 +375,43 @@ class Plan:
         def place(name, model, xyz, turn=0, support=None):
             ref = support or anchor
             base = bed if bed and support is None else ref['id']
-            layer = ('Incidental' if model.startswith('Trace_') else
+            layer = ('Connective' if model.startswith('Conn_') else
+                     'Incidental' if model.startswith('Trace_') else
                      'Fixture' if model.startswith('Light_') else 'Functional')
             return self.add(district, prefix+'_'+name, ref['ownerId'], 'SM_'+model,
                             ref['locationCm'], ref['yawDeg'], xyz, turn,
                             base, layer, connectors=ref['connectorIds'])
         return place
+
+    def shrine_approach(self):
+        from build_shuangjin_scenes import SHRINE_GALLERIES
+        hang = self.site_items(6,'TideGate','CONN_D6_006','Conn_Paifang_06')
+        for label,x in (('Entry',-103),('Return',103)):
+            for end,y in (('West',-319),('East',319)):
+                hang(label+end,'Light_StreetLantern_04',(x,y,354))
+        set_out = self.site_items(6,'Pilgrim','CONN_D6_006','Conn_Paifang_06','Street_D6')
+        for bank,x,side,index,z in SHRINE_GALLERIES:
+            turn = 180 if side<0 else 0
+            porch = set_out(bank,'Conn_MarketArcade_'+index,(x,side*790,z),turn)
+            set_out(bank+'Wall','Conn_CourtyardWall_07',(x,side*1057,z),turn)
+            across = 181+6*(int(index)%3)
+            for i,u in enumerate(((-231,0,231) if side<0 else (-248,-94,94,248)),1):
+                hang(bank+str(i),'Light_StreetLantern_01',(u,-across,375),0,porch)
+            # A quiet writing bay in the west gallery and a place to lay
+            # trays beside the censer in the east. Leave the opposite ends
+            # of both benches free, and every central floorboard clear.
+            if side<0:
+                set_out('Papers','Trace_Document_07',(-264,across,61),-4,porch)
+                set_out('Roll','Trace_Document_02',(-210,across+7,61),6,porch)
+                set_out('Seal','Trace_Document_08',(-205,across-10,61),2,porch)
+                set_out('Shoots','Trade_Garden_05',(267,-across,61),6,porch)
+                set_out('Fold','Trace_Textile_06',(192,-across,61),0,porch)
+            else:
+                set_out('Ash','Trade_Ritual_07',(-276,across,61),-10,porch)
+                set_out('Gift','Trade_Goods_12',(-216,across,61),0,porch)
+                set_out('Dish','Trace_Ceramic_03',(221,across,61),4,porch)
+                set_out('Wrap','Trade_Goods_01',(268,across,61),0,porch)
+                set_out('Leaf','Trade_Garden_01',(-247,-across,61),21,porch)
 
     def customs_goods(self):
         place = self.site_items(3,'CustomsScale','CONN_D3_057','Conn_CivicFocal_09')
@@ -403,6 +436,23 @@ class Plan:
         place('Fold','Trace_Textile_08',(-35,0,50),-4,bench)
         place('Thread','Trade_Domestic_04',(-704,811,377.5),15)
         place('Spray','Trade_Garden_15',(-701,892,377.5),22)
+
+    def pier_cargo(self):
+        load = self.site_items(1,'PierCargo','LNK_Port_FreightPier_03_01','Port_FreightPier_03')
+        # Carry the first pair towards the inspection arcade. The skids
+        # past the shallow break are 20 cm lower, beside the two junks.
+        load('Handcart','Trade_Freight_32',(397,-179,180),-3)
+        load('Sled','Trade_Freight_04',(676,177,193),-4)
+        load('Hamper','Trade_Freight_09',(814,177,193),2)
+        crate = load('Crate','Trade_Freight_02',(1463,179,173),90)
+        load('Canvas','Trace_Textile_22',self.catalog[crate['variant']]['sockets']['Top'],0,crate)
+        load('Drum','Trade_Freight_11',(1559,177,173),13)
+        load('Bundles','Trade_Freight_08',(1780,-178,173),176)
+        chest = load('Chest','Trade_Freight_06',(1918,-177,173),177)
+        top = self.catalog[chest['variant']]['sockets']['Top']
+        load('Parcel','Trade_Goods_13',(top[0]-11,top[1],top[2]),-4,chest)
+        load('Copy','Trace_Document_04',(top[0]+23,top[1]-8,top[2]),7,chest)
+        load('Cask','Trade_Freight_07',(2049,-179,173),-12)
 
     def wharf_goods(self):
         """Receive the tea under the D1 arcade and carry one order to inspection."""

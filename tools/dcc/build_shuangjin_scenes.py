@@ -611,6 +611,13 @@ def fit(seed,link,hub,size,space,heights,paving=None):
 # Finished work surfaces measured across each pitch, in world cm. The
 # street builder cuts these beds to the same reserved apron and heading.
 # Keep stacks, canopy footprints and cooking sources on the same datum.
+# Longitudinal centre, bank, covered gallery, and grade on either side of
+# the procession. Coordinates relative to the processional arch, in cm.
+SHRINE_GALLERIES = (
+    ('West',-538,-1,'06',12),
+    ('East',-611,1,'07',17),
+)
+
 WORK_BEDS = {
     'SCN_D1_02': (203,'boards'), 'SCN_D1_23': (203,'boards'),
     'SCN_D2_04': (278,'boards'), 'SCN_D2_25': (356,'stone'), 'SCN_D2_26': (366,'stone'),
@@ -796,6 +803,10 @@ def back_stock(rows,links,space,catalog,heights):
                         continue
                     space.add(walk,aisle=True)
             space.add(envelope)
+            # The western votive stand behind this counter lands on a
+            # sloped tile edge. Its separate foot block is cut in work_bed.
+            if key=='STL_D6_002':
+                z = 2426
             origin = sj.transform_cm((0,d/2,0),(x,y,z),yaw)
             for item in items:
                 item['layer'] = 'Functional' if item['layer']=='Primary' else item['layer']

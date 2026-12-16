@@ -83,6 +83,81 @@ def roof(m,width,depth,eave,peak,*,offset=0,across=False,hip=0):
         m.beam(WOOD,point(0,a,-11),point(0,b,-11),(width*.78,9),solid=True)
 
 
+def shrine_lintel(m,inner,outer):
+    """A pale, pierced tide gate. The tower rises through the upper lights."""
+    def bar(y,z,span,high,thick):
+        m.box(PLAIN,(0,y,z),(thick,span,high),1.7,solid=True)
+        for s in SIDES:
+            m.box(SCROLL,(s*thick/2,y,z),(5,span-12,high-8),.7)
+
+    def opening(lo,hi,y,w):
+        # Pierced diamonds seated into the shoulders, front and back open.
+        z = (lo+hi)/2
+        for s in SIDES:
+            for t in SIDES:
+                m.beam(PLAIN,(0,y+s*(w/2-4),z),(0,y,(lo if t<0 else hi)),(13,10))
+        for tip in (lo,hi):
+            m.box(SCROLL,(0,y,tip),(18,24,22),1.6)
+
+    bar(0,609,2*inner+85,36,51)
+    bar(0,872,2*inner+91,34,59)
+    # Stepped cloud knees, with a clear central sight line from the market.
+    for s in SIDES:
+        y = s*(inner+outer)/2
+        span = outer-inner
+        bar(y,479,span+70,31,44)
+        bar(y,788,span+76,32,48)
+        for a,b in ((494,632),(632,772)):
+            opening(a,b,y,span-20)
+        bar(y,632,span,20,32)
+        for j,length in enumerate((142,109,74,37)):
+            m.box(PLAIN,(0,s*(inner-length/2),583-j*15),(37,length,17),1.7)
+        for u in (inner,outer):
+            z = 935 if u==inner else 857
+            m.tube(PLAIN,[(0,s*u,z+i) for i in (-1,5,10,14,15)],
+                   (16,14,11,6,3),16)
+        # Short timber lamp arms on the inner piers. The lanterns hang
+        # outside the processional span, in front of the stone drums.
+        for face in SIDES:
+            x = face*103
+            m.box(WOOD,(face*57,s*inner,375),(120,13,13),1.3)
+            m.beam(WOOD,(face*19,s*inner,320),(face*73,s*inner,372),10)
+            m.box(SCROLL,(face*24,s*inner,371),(12,30,30),1.2)
+            m.tube(WOOD,[(x,s*inner,z) for z in (369,362,358)],(3,2,3),10)
+            m.box(WOOD,(x,s*inner,357),(48,11,6),.65)
+    # A carved tide frieze below the tracery. Turn every other curl back
+    # to the next wave so the relief continues across the centre seam.
+    m.box(PLAIN,(0,0,670),(26,inner*2,87),1.8,solid=True)
+    bar(0,719,inner*2,19,42)
+    for face in SIDES:
+        for y in series(-246,246,6):
+            for s in SIDES:
+                path = [(face*16,y+s*(20+r*math.cos(t)),669+r*math.sin(t))
+                        for t in series(0,math.tau*1.46,24) for r in (19-1.78*t,)]
+                m.tube(SCROLL,path,3.8,8)
+        m.box(SCROLL,(face*14,0,641),(6,inner*2-32,16),.7)
+    # Flank a raised lotus roundel with three open lights to either side.
+    m.box(PLAIN,(0,0,793),(29,202,140),1.8,solid=True)
+    for s in SIDES:
+        for j in range(4):
+            y = s*(102+j*68)
+            m.box(PLAIN,(0,y,792),(23,12,136),1.2,solid=True)
+            if j<3:
+                opening(726,856,y+s*34,68)
+        m.tube(SCROLL,[(s*x,0,793) for x in (14,19,22)],(65,63,59),40)
+        m.tube(PLAIN,[(s*x,0,793) for x in (21,24,31)],(20,18,13),20)
+        for i in range(12):
+            a = i*math.tau/12
+            # Low-relief stone petals with a raised spine.
+            def pt(x,r,b):
+                return (s*x,r*math.cos(a)-b*math.sin(a),793+r*math.sin(a)+b*math.cos(a))
+            m.loft([[pt(x,r,b) for r,b in ((17,0),(39,-s*w),(58,0),(39,s*w))]
+                    for x,w in ((21,9),(25,7),(28,1.5))],PLAIN)
+    m.box(PLAIN,(0,0,903),(49,438,33),1.8,solid=True)
+    bar(0,929,479,25,66)
+    m.box(PLAIN,(0,0,945),(76,492,10),1.2)
+
+
 def paifang(m):
     d,w,h = m.row['spanCm']
     n = m.variant
@@ -106,6 +181,11 @@ def paifang(m):
                 m.tube(SCROLL,[(x,y+q*(r+3),70) for q in SIDES],r*1.12,24)
             if pale:
                 m.box(PLAIN,(0,y,top+10),(r*2.6,r*2.6,21),2)
+    if n==6:
+        shrine_lintel(m,inner,outer)
+        m.eye = ((-1080,51,175),(0,0,472))
+        m.inside = ((-270,20,175),(0,45,clear+125))
+        return
     for s in (-1,0,1):
         y = s*(inner+outer)/2
         span = outer-inner if s else inner*2
@@ -141,7 +221,7 @@ def paifang(m):
             for face in SIDES:
                 for z in (base+53,lintel-53):
                     m.box(PLAIN,(face*14,0,z),(12,span-32,10),1.2)
-                for k in series(-span*.38,span*.38,6 if n==6 else 4):
+                for k in series(-span*.38,span*.38,4):
                     for end in SIDES:
                         path = [(face*16,k+end*(22+r*math.cos(t)),base+89+r*math.sin(t))
                                 for t in series(0,math.tau*1.45,26) for r in (21-1.92*t,)]

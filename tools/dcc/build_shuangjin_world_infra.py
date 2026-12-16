@@ -415,6 +415,43 @@ def bridge(m):
     m.inside = ((center,-480,162),(center+130,100,280))
 
 
+def freight_skids(m,level):
+    """Drying slats between the piles. Keep both line leads and the ship
+    transfers open, with at least 240 cm free along the centre of the pier."""
+    for x,y,w in ((747,177,290),(1516,179,216),(1848,-177,281),(2049,-179,90)):
+        z = level(x)
+        if level(x-w/2)!=z or level(x+w/2)!=z:
+            raise ValueError('Load crosses pier step')
+        # Cross-bearers, a closed top and a paired bronze staple at each
+        # end. The deck's transverse grain turns with the skids.
+        m.block((x,y,z+6.5),(w,106,13))
+        for u in (-w*.4,0,w*.4):
+            m.box(WOOD,(x+u,y,z+4),(10,105,8),.7)
+        for i in range(5):
+            v = y+(i-2)*21.2
+            m.box(WOOD,(x,v,z+10.5),(w,21.2,5),.34)
+            for s in SIDES:
+                m.tube(BRONZE,[(x+s*w*.4,v,z+t) for t in (12.7,13.18)],1.2,8)
+        for s in SIDES:
+            u = x+s*(w/2-6)
+            m.tube(BRONZE,[(u,y+j,z+t) for j,t in
+                           ((-6,8.5),(-6,5),(-5,4),(5,4),(6,5),(6,8.5))],1,8)
+    # Hawsers laid flat at each free end. Taper the last turn onto the
+    # deck and keep every bight short of the rubbing sill.
+    for x,y,turns,phase in ((840,-193,5,.1),(1615,-180,6,1.3),(1819,188,4,2)):
+        path = []
+        z = level(x)+2.5
+        for a in np.linspace(0,turns*math.tau,turns*24+1):
+            r = 8+5.2*a/math.tau
+            t = a+phase
+            path.append((x+1.14*r*math.cos(t),y+r*math.sin(t),z+.13*math.sin(t*5)))
+        m.tube(WOOD,path,2.54,8)
+        for end in (0,-1):
+            i = 1 if not end else -2
+            a,b = Vector(path[end]),Vector(path[i])
+            m.tube(BRONZE,[a,a.lerp(b,.72)],2.7,8)
+
+
 def timber_deck(m):
     length,width,_ = m.row['spanCm']
     start,end = (m.row['sockets'][k][2] for k in ('Approach','Exit'))
@@ -446,6 +483,8 @@ def timber_deck(m):
                 stations.append(x)
                 m.box(WOOD,(x,0,level(x)-67),(31,width,22),1)
     if freight:
+        if n==3:
+            freight_skids(m,level)
         for side in SIDES:
             y = side*(width/2-35)
             for a,b in zip(stations,stations[1:]):
@@ -1314,6 +1353,27 @@ def work_bed(m,recipe,finish):
         section(56,w/2,-74,-13)
     else:
         section(-w/2,w/2,-d,0)
+    if recipe['id']=='STL_D6_002':
+        votive, = recipe['backStock']
+        if votive['variant']!='SM_Trade_Ritual_01':
+            raise ValueError('Shrine votive support changed')
+        with m.frame(votive['locationCm'],yaw):
+            m.box(STONE,(0,0,-28),(71,71,50),1.4,solid=True)
+            m.box(PAVE,(0,0,-3),(73,73,6),.85,solid=True)
+
+
+def shrine_galleries(m):
+    """Keep the stone plinths behind the offerings and out of the procession."""
+    from build_shuangjin_scenes import SHRINE_GALLERIES
+    for _,x,side,_,z in SHRINE_GALLERIES:
+        y = side*832
+        m.box(STONE,(x,y,z-48),(768,542,76),1.4,solid=True)
+        # The veranda boards cover the centre. Dress the exposed strip
+        # under the lamp line and the return behind the wave wall.
+        m.block((x,y,z-5),(768,542,10))
+        for j in range(8):
+            m.box(PAVE,(x+(j-3.5)*96,side*587,z-5),(96,52,10),1.2)
+            m.box(PAVE,(x+(j-3.5)*96,side*858,z-5),(96,490,10),.7)
 
 
 def street(m,layout,h):
@@ -1329,6 +1389,10 @@ def street(m,layout,h):
     if district in ('D1','D2'):
         canal_returns(m,h,layout,district)
     terrace_returns(m,h,layout['Lots'])
+    if district=='D6':
+        gate = next(r for r in layout['Connectives'] if r['id']=='CONN_D6_006')
+        with m.frame(gate['centerCm'],gate['yawDeg']):
+            shrine_galleries(m)
     if district=='D5':
         gate = next(r for r in layout['Connectives'] if r['id']=='CONN_D5_011')
         with m.frame(gate['centerCm'],gate['yawDeg']):

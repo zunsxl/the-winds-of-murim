@@ -1177,8 +1177,62 @@ def garden(m):
         m.block((0,0,high+27),(9,9,55))
 
 
+def votive_stand(m):
+    """Roofed paper and wish-tablet stand, with a recessed writing shelf."""
+    tablets = m.series==1
+    m.box(STONE,(0,0,7),(64,64,14),2.3)
+    m.box(STONE,(0,1,16),(58,48,7),1.4)
+    m.box(WOOD,(0,6,36),(47,26,38),1.4)
+    for s in SIDES:
+        m.box(PLANK,(s*11,-7,36),(21,2,28),.5)
+        m.line(BRASS,[(s*4,y,39) for y in (-7,-10,-11)],(2,2,1.5))
+        m.box(WOOD,(s*24,5,64),(5,9,93),.7)
+        m.box(BRASS,(s*24,5,23),(6,10,8),.5)
+        m.line(WOOD,[(s*23,4,38),(s*23,-21,54)],2,8)
+        m.box(WOOD,(s*24,2,106),(8,37,10),.8)
+        m.box(WOOD,(s*24,0,114),(7,9,10),.65)
+    m.box(WOOD,(0,15,81),(45,4,56),1)
+    m.box(PLANK,(0,0,56),(59,50,6),.9)
+    for level in range(2):
+        z = 102-22*level
+        m.line(BRASS,[(-26,0,z),(26,0,z)],1.25,10)
+        for j in range(5):
+            if (j==3 and level==1) or (not tablets and level==0 and not j):
+                continue
+            x = (j-2)*8.3
+            y = -2.6+sin(j*53+level)
+            bottom = z-19+sin(j*17-level)
+            m.line(CORD,[(x,1,z-8),(x,0,z+1),(x,y,z-4)],.48,6)
+            stock = (CANE if (j+level)%3 else PLANK) if tablets else PAPER
+            m.box(stock,(x,y,(bottom+z-4)/2),(6.8,1.1,z-4-bottom),.36)
+            m.box(RED,(x,y-.66,bottom+2),(3.4,.7,2.5),.2)
+            m.box(CORD,(x,y-.5,z-5),(1.5,1.6,2),.45)
+            if tablets:
+                m.line(BRASS,[(x,y,t) for t in (bottom-3,bottom+.4)],.65)
+    for j in range(3):
+        m.box(PAPER if j%2==0 else SEAM,(-9+j*.8,-14,59.6+1.1*j),(19,12,1.2),.3)
+    m.turn(BRASS,(15,-14),[(59,5),(60,6),(63,7),(63,6),(61,5)],16)
+    m.turn(RED,(15,-14),[(61,4.9),(62,5.5)],16)
+    # Project the two slopes over the votive slips. Raised ribs break the
+    # sun along each verge, with a red binding at the ends of the ridge.
+    for s in SIDES:
+        for j in range(8):
+            x = (j-3.5)*8
+            m.loft(WOOD,[[(x+u,y,h+v) for u,v in
+                          ((-4*s,0),(4*s,0),(4*s,-3),(-4*s,-3))]
+                         for y,h in ((0,122),(s*15,114),(s*27,110))])
+            m.line(PLANK,[(x,0,122),(x,s*15,114),(x,s*27,110)],1.35)
+        m.line(RED,[(s*25,0,122),(s*30,0,122)],4.1,12)
+    m.line(WOOD,[(-32,0,122),(32,0,122)],3.7,12)
+    m.block((0,0,9),(62,62,18))
+    m.block((0,4,62),(52,28,102))
+    m.block((0,0,56),(58,50,6))
+
+
 def ritual(m):
     k, shape = m.series, m.shape
+    if shape==0 and k in (0,1):
+        return votive_stand(m)
     if shape==1:
         trestle(m,(95,55,55),k)
         for i in range(2+k):
