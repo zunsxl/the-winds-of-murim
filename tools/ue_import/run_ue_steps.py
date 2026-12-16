@@ -7,6 +7,8 @@ inside ONE UnrealEditor-Cmd boot to avoid repeated 30-90s engine cold-starts and
 Also supports:
 - --diff-base <sha>: auto-scopes import_all_assets.py via MURIM_ONLY_MESHES / MURIM_ONLY_TEXTURES
 - --use-mirror / --pull-paths: syncs through TWOM_WIN_MIRROR_DIR warm NTFS mirror & shared TWOM_UE_DDC_DIR
+- --steps sj-import, sj-rebind, sj-readback, sj-assemble, sj-lock, sj-preview, sj-survey or sj-handoff
+  (one city action per launch). Run the offline resolve/plan/prepare and PCG steps separately.
 """
 
 from __future__ import annotations
@@ -15,12 +17,13 @@ import argparse
 import importlib.util
 import json
 import os
+import runpy
 import shlex
 import shutil
 import subprocess
 import sys
 import time
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 from typing import Dict, List, Sequence, Tuple
 
 STEP_ALIASES: Dict[str, str] = {
@@ -28,6 +31,43 @@ STEP_ALIASES: Dict[str, str] = {
     "materials": "tools/ue_import/build_materials_vfx.py",
     "assemble": "tools/ue_import/assemble_home_valley.py",
 }
+
+# The city scripts read the editor command line and require different startup
+# maps. Use fresh processes for readback, locking and render callbacks.
+_IMPORT = "tools/ue_import/import_shuangjin_assets.py"
+_MATERIALS = "tools/ue_import/build_shuangjin_materials_vfx.py"
+_ASSEMBLE = "tools/ue_import/assemble_shuangjin.py"
+_TEMPLATE = "/Engine/Maps/Templates/Template_Default"
+_CITY = "/Game/Maps/L_Shuangjin"
+CITY_STEPS = {
+    "sj-import": (_IMPORT, _TEMPLATE, ("-SJDeltaImport",)),
+    "sj-rebind": (_MATERIALS, _TEMPLATE, ("-SJRebind", "-SJBuildOnly")),
+    "sj-build": (_MATERIALS, _TEMPLATE, ("-SJBuildOnly",)),
+    "sj-readback": (_MATERIALS, _TEMPLATE, ("-SJPreviewOnly", "-SJBuildOnly")),
+    "sj-swatches": (_MATERIALS, _TEMPLATE, ("-SJPreviewOnly",)),
+    "sj-assemble": (_ASSEMBLE, _TEMPLATE, ()),
+    "sj-lock": (_ASSEMBLE, _CITY, ("-SJLock",)),
+    "sj-preview": (_ASSEMBLE, _CITY, ("-SJPreview",)),
+    "sj-survey": (_ASSEMBLE, _CITY, ("-SJSurvey",)),
+    "sj-handoff": (_ASSEMBLE, _CITY, ("-SJHandoff",)),
+}
+STEP_ALIASES.update({name: step[0] for name, step in CITY_STEPS.items()})
+
+
+def _city_launch(repo_root: Path, steps_csv: str, scripts: Sequence[Path]) -> Tuple[str, ...]:
+    """Resolve explicit paths as well as aliases without changing the valley defaults."""
+    defaults = {_IMPORT: "sj-import", _MATERIALS: "sj-rebind", _ASSEMBLE: "sj-assemble"}
+    keys = [t.strip().lower() for t in steps_csv.split(",") if t.strip()]
+    for key, script in zip(keys, scripts):
+        if not script.is_relative_to(repo_root):
+            continue
+        default = defaults.get(script.relative_to(repo_root).as_posix())
+        if default:
+            if len(scripts) != 1:
+                raise ValueError("Shuangjin needs a separate editor launch for each city step")
+            _, world, flags = CITY_STEPS.get(key, CITY_STEPS[default])
+            return (world, "-SJCitySurfaces", "-RenderOffscreen", *flags)
+    return ()
 
 
 def _is_inside_unreal() -> bool:
@@ -120,6 +160,13 @@ def _run_inside_unreal(repo_root: Path, steps_csv: str) -> int:
     import unreal  # type: ignore
 
     scripts = resolve_step_scripts(repo_root, steps_csv)
+    city = _city_launch(repo_root, steps_csv, scripts)
+    if city:
+        args = unreal.SystemLibrary.get_command_line().split()
+        missing = [flag for flag in city if flag.startswith("-SJ") and flag not in args]
+        if missing:
+            unreal.log_error(f"[UE-STEPS] Missing Shuangjin editor flags: {missing}")
+            return 1
     t_total = time.monotonic()
     for idx, script_path in enumerate(scripts, start=1):
         label = script_path.relative_to(repo_root).as_posix() if script_path.is_relative_to(repo_root) else script_path.name
@@ -136,13 +183,18 @@ def _run_inside_unreal(repo_root: Path, steps_csv: str) -> int:
         prev_argv = sys.argv
         try:
             sys.argv = [str(script_path)]
-            spec.loader.exec_module(module)
-            main_fn = getattr(module, "main", None)
-            if callable(main_fn):
-                rc = main_fn()
-                if isinstance(rc, int) and rc != 0:
-                    unreal.log_error(f"[UE-STEPS] Step {label} returned exit code {rc}")
-                    return rc
+            if city:
+                # Material and assembly scripts dispatch in their __main__ guards.
+                # Executing their module body by import alone silently skips them.
+                runpy.run_path(str(script_path), run_name="__main__")
+            else:
+                spec.loader.exec_module(module)
+                main_fn = getattr(module, "main", None)
+                if callable(main_fn):
+                    rc = main_fn()
+                    if isinstance(rc, int) and rc != 0:
+                        unreal.log_error(f"[UE-STEPS] Step {label} returned exit code {rc}")
+                        return rc
         except SystemExit as exc:
             code = exc.code if isinstance(exc.code, int) else (0 if exc.code is None else 1)
             if code != 0:
@@ -160,10 +212,12 @@ def _build_ue_launch_command(
     uproject: str,
     script_arg: str,
     nullrhi: bool,
+    city: Tuple[str, ...] = (),
 ) -> List[str]:
     cmd = [
         ue_cmd,
         uproject,
+        *city,
         f"-ExecutePythonScript={script_arg}",
         "-unattended",
         "-nop4",
@@ -200,6 +254,7 @@ def _invoke_ue_process(
     exec_arg: str,
     run_env: Dict[str, str],
     opts: Tuple[Path, bool],
+    city: Tuple[str, ...] = (),
 ) -> int:
     repo_root, nullrhi = opts
     is_win_exe = ue_cmd.lower().endswith(".exe")
@@ -210,9 +265,10 @@ def _invoke_ue_process(
         existing = run_env.get("WSLENV", "")
         run_env["WSLENV"] = ":".join([x for x in [existing, "MURIM_WIN_REPO", "MURIM_UE_CMD", "MURIM_PY_ARG"] if x])
         rhi_tok = " -nullrhi" if nullrhi else ""
+        city_args = " ".join(city)
         ps_cmd = (
             'cmd.exe /v:on /c "pushd ""%MURIM_WIN_REPO%"" && ""%MURIM_UE_CMD%"" '
-            f'!CD!\\TheWindsOfMurim.uproject ""-ExecutePythonScript=%MURIM_PY_ARG%"" '
+            f'!CD!\\TheWindsOfMurim.uproject {city_args} ""-ExecutePythonScript=%MURIM_PY_ARG%"" '
             f'-unattended -nop4 -nosplash -nosound{rhi_tok} -stdout -FullStdOutLogOutput '
             '& set RC=!ERRORLEVEL! & popd & exit /b !RC!"'
         )
@@ -223,7 +279,7 @@ def _invoke_ue_process(
             check=False,
         ).returncode
     uproject = f"{project_root_win}\\TheWindsOfMurim.uproject" if is_win_exe else str(repo_root / "TheWindsOfMurim.uproject")
-    cmd = _build_ue_launch_command(ue_cmd, uproject, exec_arg, nullrhi)
+    cmd = _build_ue_launch_command(ue_cmd, uproject, exec_arg, nullrhi, city)
     print(f"[UE-STEPS] Executing: {' '.join(shlex.quote(c) for c in cmd)}")
     return subprocess.run(cmd, cwd=str(repo_root), stdin=subprocess.DEVNULL, env=run_env, check=False).returncode
 
@@ -231,6 +287,9 @@ def _invoke_ue_process(
 def _run_launcher(args: argparse.Namespace) -> int:
     repo_root = args.repo_root.resolve() if args.repo_root else Path(__file__).resolve().parents[2]
     scripts = resolve_step_scripts(repo_root, args.steps)
+    city = _city_launch(repo_root, args.steps, scripts)
+    if city and args.nullrhi:
+        raise ValueError("Shuangjin editor steps require an active RHI")
     env_local = _load_env_local(repo_root)
     ue_cmd = os.environ.get("UE_EDITOR_CMD") or env_local.get("UE_EDITOR_CMD", "")
     mirror_dir = os.environ.get("TWOM_WIN_MIRROR_DIR") or env_local.get("TWOM_WIN_MIRROR_DIR", "")
@@ -248,6 +307,7 @@ def _run_launcher(args: argparse.Namespace) -> int:
                 {
                     "dry_run": True,
                     "steps": rel_steps.split(","),
+                    **({"map": city[0], "editor_flags": city[1:]} if city else {}),
                     "use_mirror": use_mirror and bool(mirror_dir),
                     "mirror_dir": mirror_dir if use_mirror else "",
                     "ddc_dir": ddc_dir,
@@ -276,8 +336,14 @@ def _run_launcher(args: argparse.Namespace) -> int:
         project_root_win = _to_win_path(str(repo_root))
 
     run_env = _prepare_ue_run_env(step_env, ddc_dir, ue_cmd.lower().endswith(".exe"))
-    exec_arg = f"tools/ue_import/run_ue_steps.py --in-unreal --steps {rel_steps}"
-    rc = _invoke_ue_process(ue_cmd, project_root_win, exec_arg, run_env, (repo_root, bool(args.nullrhi)))
+    # Enter the city script directly so Unreal owns its lifetime, including
+    # asynchronous survey and preview callbacks.
+    if city:
+        path_type = PureWindowsPath if ue_cmd.lower().endswith(".exe") else Path
+        exec_arg = str(path_type(project_root_win) / rel_steps)
+    else:
+        exec_arg = f"tools/ue_import/run_ue_steps.py --in-unreal --steps {rel_steps}"
+    rc = _invoke_ue_process(ue_cmd, project_root_win, exec_arg, run_env, (repo_root, bool(args.nullrhi)), city)
     if rc != 0:
         return rc
     if use_mirror and mirror_dir and args.pull_paths:
