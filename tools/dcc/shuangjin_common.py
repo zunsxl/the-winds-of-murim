@@ -28,7 +28,7 @@ REVISION = 20261214
 # descriptor must not permit a second layout at the same revision.
 INDEX_SHA256 = {
     # REM1-IMP-LAYOUT: the approved fork, market lanes and terrace courts.
-    'Buildings': '5f167e0eb403426a73a56cd5b493255aa871cf57f83d86e2d9d3ae030df987dd',
+    'Buildings': '164ae6cdc57154cf894267be103ebb120988a9511def0daf3b46027077715fc1',
     'Doors': 'a431cfa18e54bb8e0077629b84c8a012b544f5f7b6b9a24424b80e39354d6b85',
     'Motion': '3f752e8fe2c72d58ebea87899bf173c35d3895c02635c6b2e89cc8bf95416b6d',
 }
@@ -43,6 +43,31 @@ TOWER_RETURN_CM = 622
 CANAL_BED_CM = (0, 6100)
 # Four by eight 1 m cells inside each reserved garden, east of the round opening.
 MOON_BEDS = {'CONN_D5_011': (198, -179), 'CONN_D5_017': (200, 41)}
+# Primary hips of the seven simple roof plans. The same proportions
+# locate the finials that support two short spans above the D4 eaves.
+KIT_HIPS = (.28,.65,.52,.78,.23,.44,.57)
+LANTERN_RIDGES = {
+    'LNK_D4_LanternStreetWest_Arc_4_3': ('Left','BLD_D4_034',-1),
+    'LNK_D4_TeahouseRidgeLane_Arc_2_3': ('Right','BLD_D4_046',1),
+}
+
+# The close west row shares these kits with the fork. On a 21 cm
+# party line the roof crocks can project 8 cm on each side. Front and
+# rear drip tiles still stand 55 cm off their walls. The three-storey
+# roof of 07 stands clear above its lower neighbours on both sides.
+LANTERN_SIDES = tuple(f'SM_Kit_D4_{n:02d}' for n in (1,2,3,5,6,7,8,9,10))
+
+# West stairs at the Lantern Street fork. Local Y of first riser and
+# upper landing, shared by the kit and the furnished-room reservations.
+LANTERN_STAIRS = {
+    'SM_Kit_D4_05': (-164,216),
+    'SM_Kit_D4_06': (-153,227),
+    'SM_Kit_D4_07': (-136,244),
+    'SM_Kit_D4_08': (-141,245),
+    'SM_Kit_D4_09': (-142,248),
+    'SM_Kit_D4_10': (-122,258),
+}
+
 # Tread elevations above each v3 connective socket. Level plazas have a
 # walk-through raised dais with a return flight. On D4 the uphill flank
 # rises faster than the centre line. Shorten the middle runs to clear it.
@@ -366,6 +391,22 @@ def _objects():
                            collision='none' if art == 30 else 'UBX')
 
 
+LANTERN_CLEAT_Z = 315
+
+
+def lantern_mounts(half):
+    """Bay axis and sign setback, shared by the model and its fixtures."""
+    if half<=330:
+        return (half-20+181)/2, -19
+    return (half-27+218)/2, -10
+
+
+def kit_side_reach(stem,typology):
+    if typology=='PartyShophouse':
+        return 0
+    return 8 if stem in LANTERN_SIDES and stem!='SM_Kit_D4_07' else 55
+
+
 def _buildings(layout):
     grouped = defaultdict(list)
     for lot in layout['Lots']:
@@ -401,9 +442,14 @@ def _buildings(layout):
                 sockets['Storefront'] = sockets['Door_01']
             # Stop gable returns at party walls. Allow stepped footings where
             # adjacent lots of unequal elevation share a Landscape vertex.
-            extra = 0 if lot['typology']=='PartyShophouse' else 110
-            yield _row('Kits',22,'Kit',stem,(width+extra,depth+110,peak+105),slots,
-                       low_z=-105,pivot='FinishedGround',sockets=sockets,typology=lot['typology'])
+            extra = 2*kit_side_reach(stem,lot['typology'])
+            # The short court drains behind its rear hip, with a tight
+            # back wall in the slot under the Martial Hall. Keep the
+            # storefront and every finished floor at the lot origin.
+            rear = 8 if stem=='SM_Kit_D4_10' else 55
+            yield _row('Kits',22,'Kit',stem,(width+extra,depth+55+rear,peak+105),slots,
+                       low_xy=(-(width+extra)/2,-depth/2-55),low_z=-105,
+                       pivot='FinishedGround',sockets=sockets,typology=lot['typology'])
             continue
         names = [stem]
         if stem.endswith('HarborShrine'):
@@ -550,7 +596,8 @@ def _streets(layout):
                    for r in lots if r['kind'] != 'OpenAir'}
         anchors.update(bollards)
         yield _row('Streets',20,'Street',f'SM_Street_{district}_Connections',span,
-                   'StoneWrap WharfTimberWrap CanalMasonryWrap ContactClamp CurvedFlagstoneClamp',low_xy=(left,north),
+                   'StoneWrap WharfTimberWrap CanalMasonryWrap ContactClamp CurvedFlagstoneClamp'
+                   + (' RoofTileWrap' if d==4 else ''),low_xy=(left,north),
                    low_z=bottom,pivot='World',sockets=anchors)
 
 

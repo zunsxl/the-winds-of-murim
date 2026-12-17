@@ -260,6 +260,41 @@ class Exclusions:
         return False
 
 
+def lantern_cleat(lot,kit,end):
+    """Fit a D4 stay to real timber on the upper storey or to a hip finial."""
+    origin,yaw = lot['centerCm'],lot['yawDeg']
+    x,_,z = sj.local_cm(end,origin,yaw)
+    half,front = lot['footprintCm'][1]
+    n = int(lot['design'][-2:])
+    if n in (1,2):
+        # The single-storey eave is below the last lantern. Come
+        # down onto the neck of the finial, clear of the tiles.
+        neck = half*(1-sj.KIT_HIPS[n-1])
+        target = (math.copysign(neck,x),-5,kit['boundsCm'][5]-7)
+    else:
+        height = min(640,z+28)
+        if n<8:
+            # Four outer round columns of the walk-out gallery.
+            u = min((119,half-25),key=lambda a:abs(a-abs(x)))
+            target = (math.copysign(u,x),front-28,height)
+        elif n!=9 and x>0:
+            # On an L plan the eastern post stands back from the
+            # street by the full depth of the court.
+            depth = 296 if n==8 else 238
+            target = (half-16,front+depth+9,height)
+        else:
+            # Short, two-light wall on the leading face of the wing.
+            left,right = (165,half) if n==9 and x>0 else (-half,-129)
+            u = min((left+6,(left+right)/2,right-6),key=lambda a:abs(a-x))
+            target = (u,front+8,height)
+    hook = sj.transform_cm(target,origin,yaw)
+    if n in (1,2):
+        return hook
+    # End just inside the timber, at the face toward the street.
+    reach = math.dist(end,hook)
+    return [p+(q-p)*6/max(12,reach) for p,q in zip(hook,end)]
+
+
 def garland_ties(layout,rows,catalog,height):
     """Fit the two authored suspension sockets to eaves or a curbside mast.
 
@@ -286,6 +321,7 @@ def garland_ties(layout,rows,catalog,height):
                 require(not space.blocked(bearing),row['id']+' overlaps an aisle or cart')
                 space.add(bearing)
     anchors = []
+    mounts = {}
     for lot in layout['Lots']:
         if lot['kind']!='Modular':
             continue
@@ -293,7 +329,10 @@ def garland_ties(layout,rows,catalog,height):
         floors = sum(k.startswith('Floor_') for k in catalog[lot['design']]['sockets'])
         for x in (left+26,0,-left-26):
             for z in range(340,floors*360,360):
-                anchors.append(sj.transform_cm((x,front+5,z),lot['centerCm'],lot['yawDeg']))
+                p = sj.transform_cm((x,front+5,z),lot['centerCm'],lot['yawDeg'])
+                anchors.append(p)
+                if lot['design'].startswith('SM_Kit_D4_'):
+                    mounts[tuple(p)] = lot
     for row in rows.values():
         stock = catalog[row['variant']]
         if stock['category']!='LanternGarland':
@@ -308,6 +347,18 @@ def garland_ties(layout,rows,catalog,height):
             nearby = [p for p in anchors if abs(p[2]-end[2])<=275 and math.dist(p,end)<=1800
                       and (math.dist(p,end)<=320 or outward(p))]
             nearest = min(nearby,key=lambda p:math.dist(p,end),default=None)
+            # These two strings end above the roof. Reaching down to the
+            # entrance beam would take the stay right through the tiles.
+            # Lash it around the neck of the nearer ridge finial instead.
+            tie = sj.LANTERN_RIDGES.get(row['id'])
+            if tie and side==tie[0]:
+                _,owner,hand = tie
+                post = rows[owner]
+                kit = catalog[post['variant']]
+                hip = sj.KIT_HIPS[int(post['variant'][-2:])-1]
+                half = kit['boundsCm'][3]-sj.kit_side_reach(post['variant'],kit['typology'])
+                neck = (hand*half*(1-hip),-5,kit['boundsCm'][5]-7)
+                nearest = sj.transform_cm(neck,post['locationCm'],post['yawDeg'])
             foot = None
             if nearest is None or math.dist(nearest,end)>375:
                 for reach in (38,80,135,205,295,410,565,715):
@@ -327,6 +378,10 @@ def garland_ties(layout,rows,catalog,height):
                 # Carry the stay to the opposite bank, never plant in the canal.
                 candidates = [p for p in anchors if outward(p) and abs(p[2]-end[2])<=300]
                 nearest = min(candidates,key=lambda p:math.dist(p,end),default=None)
+            if not foot and nearest and row['id'].startswith('LNK_D4_'):
+                lot = mounts.get(tuple(nearest))
+                if lot:
+                    nearest = lantern_cleat(lot,catalog[lot['design']],end)
             require(nearest is not None and math.dist(nearest,end)<=3600,row['id']+' unsupported '+side)
             yield dict(id=row['id']+'_'+side,end=end,anchor=nearest,foot=foot)
 
@@ -1217,7 +1272,8 @@ LIGHT_SCHEDULE = ((7,3,4),(8,5,7),(6,0,2),(9,9,7),(6,0,2),(5,0,2))
 ENTRY_ANCHORS = {
     1: ('BLD_D1_028_Lantern','BLD_D1_027_Lantern'),
     2: ('BLD_D2_013_Lantern','BLD_D2_065_Lantern','BLD_D2_064_Lantern','QuayTea_East'),
-    4: ('BLD_D4_014_Lantern','BLD_D4_013_Lantern','BLD_D4_015_Lantern','LanternFork_West'),
+    4: ('BLD_D4_014_Lantern','BLD_D4_013_Lantern','BLD_D4_015_Lantern','LanternFork_West',
+        'BLD_D4_001_Lantern'),
     6: ('BLD_D6_013_Lantern','BLD_D6_011_Lantern','TideGate_EntryWest','TideGate_EntryEast'),
 }
 
@@ -1253,13 +1309,25 @@ def light_plan(layout,rows,catalog):
         else:
             counter = rows[room['id']+'_Counter']['locationCm']
             serving = sj.transform_cm((0,0,202),counter,0)
-            shops[d].append(dict(id=room['id'],locationCm=serving,radius=max(292,radius)))
+            # Space the D4 pools by the street entrances so moving a serving
+            # table deeper into a bay cannot switch off the west sweet shop.
+            # The light itself stays over the counter.
+            station = serving
+            if d==4:
+                sill = catalog[lot['design']]['sockets']['Door_01']
+                station = sj.transform_cm(sill,lot['centerCm'],lot['yawDeg'])
+            shops[d].append(dict(id=room['id'],locationCm=station,serving=serving,radius=max(292,radius)))
     for d,(lanterns,garlands,rooms) in enumerate(LIGHT_SCHEDULE,1):
         hub = next(r['centerCm'] for r in layout['Links'] if r['kind']=='hub' and r['ownerId']==f'D{d}')
         for family,count in (('StreetLantern',lanterns),('LanternGarland',garlands)):
             candidates = sorted(fixtures[d,family],key=lambda r:math.dist(hub,r['locationCm']))
             require(len(candidates)>=count,f'D{d} missing {family} lights')
             anchors = ENTRY_ANCHORS.get(d,()) if family=='StreetLantern' else ()
+            if d==4 and family=='LanternGarland':
+                # Keep the shadow pair and both existing pools along
+                # the southern approach when moving the cords off roofs.
+                anchors = ('LNK_D4_LanternStreetWest_Arc_2_0','LNK_D4_TeahouseRidgeLane_Arc_3_10',
+                           'LNK_D4_TeahouseRidgeLane_Arc_1_2','LNK_D4_LanternStreetWest_Arc_0_4')
             for i,row in enumerate(spread(candidates,count,anchors=anchors)):
                 x,y,z = row['locationCm']
                 garland = family=='LanternGarland'
@@ -1279,7 +1347,7 @@ def light_plan(layout,rows,catalog):
         fixed = ('BLD_D2_035_Sp_01','BLD_D2_065_Sp_01') if d==2 else ()
         selected = spread(candidates,max(rooms,4),anchors=fixed)
         for i,shop in enumerate(selected):
-            params = dict(pos=shop['locationCm'],radius=shop['radius'],room=True)
+            params = dict(pos=shop['serving'],radius=shop['radius'],room=True)
             if i<rooms:
                 pools['Shop_'+shop['id']] = dict(**params,power=1350 if d==4 else 1000)
             if i<4:

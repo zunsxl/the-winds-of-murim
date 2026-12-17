@@ -629,8 +629,10 @@ def fit(seed,link,hub,size,space,heights,paving=None):
 # Keep stacks, canopy footprints and cooking sources on the same datum.
 # Longitudinal centre, bank, covered gallery, and grade on either side of
 # the procession. Coordinates relative to the processional arch, in cm.
+# Both beds need the boarded deck and 61 cm benches of MarketArcade_07.
+# MarketArcade_06 now carries the open shop crossing on Ridge Lane.
 SHRINE_GALLERIES = (
-    ('West',-538,-1,'06',12),
+    ('West',-538,-1,'07',12),
     ('East',-611,1,'07',17),
 )
 

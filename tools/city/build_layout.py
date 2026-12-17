@@ -1088,7 +1088,9 @@ def _connective_specs() -> List[Tuple[str, int, int, str, float, Optional[Tuple[
         ("Paifang", 1, 1, "LNK_D1_WharfQuayCenter", 0.44, None, 0.0, 420),           # CONN_D1_001 (2A arrival wharf axis)
         ("Paifang", 2, 2, "LNK_D2_NorthCanalNorthBank", 0.14, None, 0.0, 420),       # CONN_D2_002
         ("Paifang", 3, 3, "LNK_D3_CustomsAvenue", 0.14, None, 0.0, 420),             # CONN_D3_003 (Customs approach)
-        ("Paifang", 4, 4, "LNK_D4_LanternStreetWest", 0.12, None, 0.0, 420),         # CONN_D4_004
+        # Face into the break between the staggered walls at 002 and 003.
+        # The former gate seat put the foot drums inside both 005 and 006.
+        ("Paifang", 4, 4, "LNK_D4_LanternStreetWest", 0.0567, (7939, -11634, 93), 0.0, 420),
         ("Paifang", 5, 5, "LNK_D5_LowerHutong", 0.30, None, 0.0, 420),               # CONN_D5_005
         ("Paifang", 6, 6, "LNK_D6_ShrineProcession", 0.58, (-4930, 24480, 256), 0.0, 420),  # CONN_D6_006 (6A pale shrine paifang)
         # CourtyardWall (12) — moon gates & walled compounds; clear of 1B fork
@@ -1123,7 +1125,8 @@ def _connective_specs() -> List[Tuple[str, int, int, str, float, Optional[Tuple[
         ("OverheadSpan", 7, 1, "LNK_D1_WharfQuaySouth", 0.68, None, 0.0, 350),
         ("OverheadSpan", 8, 2, "LNK_D2_BazaarCenterLane", 0.68, (-3250, 140, 0), 0.0, 295),       # 4B staggered overhead canvas/bunting
         ("OverheadSpan", 9, 3, "LNK_D3_EasternCivicLane", 0.50, None, 0.0, 295),
-        ("OverheadSpan", 10, 4, "LNK_D4_LanternStreetWest", 0.82, None, 0.0, 350),
+        # Seat the west upright between the returns of 029 and 030.
+        ("OverheadSpan", 10, 4, "LNK_D4_LanternStreetWest", 0.8211, None, 0.0, 350),
         ("OverheadSpan", 11, 5, "LNK_D5_LowerHutong", 0.42, None, 0.0, 285),
         ("OverheadSpan", 12, 6, "LNK_D6_EastRidgeVillage", 0.62, None, 0.0, 285),
         # MasonryRetain (10) — stair flights (3,5,6,10), tree pits (7,8,9), retaining walls (1,2,4)

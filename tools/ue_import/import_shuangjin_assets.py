@@ -120,6 +120,29 @@ def motion_tags(row):
     return []
 
 
+# Surveyed light runs over the two stepped shopping streets. Keep the
+# named strings and their rhythm, with shorter drops between opposing
+# galleries. Values are stock span in cm, transverse adjustment along
+# the cord, and advance along the street. Step clear of the three
+# covered arcades and bring the first span back from the gate crown.
+D4_STRINGS = {
+    'LNK_D4_LanternStreetWest': {
+        (0,1):(640,86,-82), (0,2):(760,-144,0),
+        (2,6):(640,85,0), (3,1):(760,-106,-100),
+        (3,2):(640,-84,0), (3,4):(760,144,-366),
+        (3,5):(640,-82,0), (4,1):(760,-148,0),
+    },
+    'LNK_D4_TeahouseRidgeLane': {
+        (0,0):(640,105,0), (0,2):(760,-144,0), (0,5):(760,156,0),
+        (1,1):(880,0,173), (1,3):(760,149,0),
+        (1,4):(640,-38,-190), (1,5):(640,-110,0),
+        (2,1):(640,-105,0), (2,5):(640,80,0), (2,6):(880,0,250),
+        (3,1):(760,0,145), (3,3):(640,105,0),
+        (3,5):(760,-136,0), (3,8):(880,0,180),
+    },
+}
+
+
 class Plan:
     def __init__(self, layout, catalog):
         self.layout = layout
@@ -217,9 +240,17 @@ class Plan:
                 count = max(1, round(math.dist(a,b)/(870 if d==4 else 2300)))
                 for j in range(count):
                     span = spans[(i+j)%len(spans)]
-                    center = [round(p+(q-p)*(j+.5)/count) for p,q in zip(a,b)]
-                    center[2] += max(480, link['headroomMinCm']+span['spanCm'][2]+40)
                     key = f"{link['id']}_Arc_{i}_{j}"
+                    # Carry these two spans along the street toward the
+                    # ridge ends, outside the air links at 034 and 046.
+                    shift = .17 if key in sj.LANTERN_RIDGES else 0
+                    center = [round(p+(q-p)*(j+.5+shift)/count) for p,q in zip(a,b)]
+                    station = D4_STRINGS.get(link['id'],{}).get((i,j))
+                    if station:
+                        length,lateral,advance = station
+                        span = next(s for s in spans if s['spanCm'][0]==length)
+                        center = sj.transform_cm((lateral,-advance,0),center,yaw)
+                    center[2] += max(480, link['headroomMinCm']+span['spanCm'][2]+40)
                     self.add(d, key, link['id'], span['id'], center, yaw, layer='Fixture',
                              connectors=('Left','Right',link['id']))
 
@@ -261,14 +292,28 @@ class Plan:
             inner = 210 if lot['storefrontFrame'] else 165
             gap = lot['footprintCm'][1][0] - 17 - inner
             bay = inner + gap/2
+            # The D4 side bays have a separate pair of hanging
+            # cleats. Seat the loop 6 mm into the timber.
+            fitted = design in sj.LANTERN_SIDES
+            top,back = 326,-26
+            lamp_y = -58 if design=='SM_Kit_D4_03' else -26
+            if fitted:
+                width = lot['footprintCm'][1][0]
+                bay,back = sj.lantern_mounts(width)
+                top = sj.LANTERN_CLEAT_Z+.6
             number = int(key[-3:])
             if d != 5 or number % 3 == 0:
                 self.add(d, key+'_Lantern', key, f'SM_Light_StreetLantern_{1+number%6:02}', xyz, yaw,
-                         (bay, -half-26, 326), support=key, layer='Fixture')
+                         (bay, -half+lamp_y, top), support=key, layer='Fixture')
             if d in (1, 2, 3, 4):
                 variant = next((s for s in signs if self.catalog[s]['spanCm'][0]+32 <= gap), None)
                 if variant:
-                    self.add(d, key+'_Sign', key, variant, xyz, yaw, (-bay, -half-26, 326),
+                    if fitted:
+                        # Stand outside the sliding panel at 027. Leave
+                        # space for the return jamb at both ends of 10.
+                        edge = width-(37 if width<=330 else 24)
+                        bay = min(bay,edge-self.catalog[variant]['spanCm'][0]/2)
+                    self.add(d, key+'_Sign', key, variant, xyz, yaw, (-bay, -half+back, top),
                              support=key, layer='Fixture')
                     signs.remove(variant)
                     signs.append(variant)
@@ -278,7 +323,7 @@ class Plan:
             self.add(self.layout['DistrictById'][key], key, owner, 'SM_Door_'+door['variant']+'_01',
                      mount, yaw, layer='Door', connectors=(door['from'], door['to']), hingeSign=door['hingeSign'])
 
-    def floor_fixture(self, space, variant, door, furnishings):
+    def floor_fixture(self, space, variant, door, furnishings, fixture_yaw=0):
         """Keep the front side bay clear of the ARCH-005 swing + camera envelope."""
         from build_shuangjin_interiors import envelope, overlaps, exclusion_boxes
         lot = self.lots[space['buildingId']]
@@ -286,6 +331,17 @@ class Plan:
         blocked = [envelope(obj, self.catalog) for obj in furnishings]
         blocked.append((-120, front, 0, 120, back, 340))
         blocked.extend(exclusion_boxes(space, lot))
+        if lot['design']=='SM_Kit_D4_03':
+            # Leave both faces of the serving counter accessible.
+            # The hearth turns lengthwise at the end of the tasting rail.
+            low = 52 if space['hasOpenFrontCounter'] else 112
+            blocked.append((left,front,0,right,low,340))
+            # The east edge of the clear flight and aisle is at x=146.5.
+            blocked.append((left,low,0,150,back,340))
+        if lot['design']=='SM_Kit_D4_10' and variant.startswith('SM_Light_HearthEmbers_'):
+            # Seat the hearth beside the return under the high end.
+            # Keep the whole depth of the working aisle behind the counter.
+            blocked.append((100,front,0,right,back,340))
         if door:
             rule = self.layout['DoorsIndex']['variants'][door['variant']]
             half, slide = rule['clearWidthCm']/2, rule['slideDistanceCm']
@@ -294,11 +350,13 @@ class Plan:
             y = lot['footprintCm'][0][1]
             blocked.append((-w, y, 0, w, y+(52 if slide else reach+46), 320))
         width, depth, _ = self.catalog[variant]['spanCm']
+        if fixture_yaw%180:
+            width,depth = depth,width
         for y in range(math.ceil(front+depth/2)+4, math.floor(back-depth/2), 10):
             for x in range(math.ceil(left+width/2)+4, -120, 10):
                 for side in (x,-x):
                     offset = (side, y, 0)
-                    box = envelope(dict(variant=variant, offsetCm=offset, yawDeg=0), self.catalog)
+                    box = envelope(dict(variant=variant, offsetCm=offset, yawDeg=fixture_yaw), self.catalog)
                     if not any(overlaps(box, other) for other in blocked):
                         return offset
         return None
@@ -344,15 +402,16 @@ class Plan:
                 hearth = space['purpose'] in ('Kitchen', 'Dining', 'Workshop', 'TeaParlor')
                 family = 'HearthEmbers' if hearth else 'InteriorLamp'
                 count = 4 if hearth else 6
+                turn = -90 if lot['design']=='SM_Kit_D4_03' and space['hasOpenFrontCounter'] else 0
                 for i in range(count):
                     variant = f'SM_Light_{family}_{1+(lights[family]+i)%count:02}'
-                    offset = self.floor_fixture(space, variant, doors.get(owner), furnishings)
+                    offset = self.floor_fixture(space, variant, doors.get(owner), furnishings, turn)
                     if offset:
                         break
                 else:
                     raise ValueError(f'{key}: no clear fixture bay for {family}')
                 lights[family] += 1
-                light = self.add(d, key+'_Light', owner, variant, center, yaw, offset, layer='Fixture',
+                light = self.add(d, key+'_Light', owner, variant, center, yaw, offset, turn, layer='Fixture',
                                  space=key, dry=True, connectors=(space['detailId'],))
                 if space['purpose'] == 'Kitchen':
                     light['motionIds'].append('M11')
@@ -446,6 +505,29 @@ class Plan:
         place('Box','Trade_Garden_16',(160,-349,82),177)
         place('Spray','Trade_Garden_15',(437,-390,102),3)
 
+        # Finished lanterns on the public sample rails and the maker's
+        # drying pegs. Suspension sockets are at the top of the fixture.
+        place('BackWall','Conn_CourtyardWall_10',(590,-1383,148))
+        place('WindWall','Conn_CourtyardWall_07',(148,-970,148),90)
+        for label,x,y,head,style in (
+            ('PairWest',705,-338,395,5),('PairEast',1045,-338,395,6),
+            ('Small',685,-440,355,2),('Long',1065,-440,355,3),
+            ('HungA',368,-1248,384,6),('HungB',468,-1248,384,5),
+            ('HungC',674,-1248,384,6),('HungD',774,-1248,384,5),
+            ('Pattern',1127,-896,372,4)):
+            place(label,f'Light_StreetLantern_{style:02}',(x,y,head))
+        place('Bindings','Trace_Textile_04',(436,-924,232),-6)
+        place('Order','Trace_Document_03',(551,-911,232),8)
+        place('Thread','Trade_Domestic_26',(1102,-971,148),-90)
+        place('Splints','Trade_Domestic_16',(1115,-1067,148),-64)
+        place('Silk','Trade_Domestic_03',(1092,-776,148),-90)
+        place('Leaves','Trade_Garden_26',(1052,-1296,148),9)
+        place('Soak','Trade_Domestic_09',(268,-732,148),-12)
+        place('Roll','Trace_Document_02',(607,-957,232),-12)
+        place('Spool','Trace_Personal_03',(639,-951,232),13)
+        place('Bobbins','Trace_Personal_16',(336,-895,232),-7)
+
+
     def shrine_approach(self):
         from build_shuangjin_scenes import SHRINE_GALLERIES
         hang = self.site_items(6,'TideGate','CONN_D6_006','Conn_Paifang_06')
@@ -458,7 +540,10 @@ class Plan:
             porch = set_out(bank,'Conn_MarketArcade_'+index,(x,side*790,z),turn)
             set_out(bank+'Wall','Conn_CourtyardWall_07',(x,side*1057,z),turn)
             across = 181+6*(int(index)%3)
-            for i,u in enumerate(((-231,0,231) if side<0 else (-248,-94,94,248)),1):
+            # Keep the three west lamps between posts. Leave the bay
+            # beside the folded cloth open on the four-bay porch.
+            lamps = (-248,-94,248) if side<0 else (-248,-94,94,248)
+            for i,u in enumerate(lamps,1):
                 hang(bank+str(i),'Light_StreetLantern_01',(u,-across,375),0,porch)
             # A quiet writing bay in the west gallery and a place to lay
             # trays beside the censer in the east. Leave the opposite ends
@@ -467,8 +552,9 @@ class Plan:
                 set_out('Papers','Trace_Document_07',(-264,across,61),-4,porch)
                 set_out('Roll','Trace_Document_02',(-210,across+7,61),6,porch)
                 set_out('Seal','Trace_Document_08',(-205,across-10,61),2,porch)
-                set_out('Shoots','Trade_Garden_05',(267,-across,61),6,porch)
-                set_out('Fold','Trace_Textile_06',(192,-across,61),0,porch)
+                # Keep the folded cloth and planter between the 169 and 338 cm posts.
+                set_out('Shoots','Trade_Garden_05',(287,-across,61),6,porch)
+                set_out('Fold','Trace_Textile_06',(223,-across,61),0,porch)
             else:
                 set_out('Ash','Trade_Ritual_07',(-276,across,61),-10,porch)
                 set_out('Gift','Trade_Goods_12',(-216,across,61),0,porch)
@@ -1316,9 +1402,14 @@ def verify_nanite(mesh, row, scratch, repair):
     # the unreduced source, then constrain fallback edges if necessary.
     check_bounds(row, axes(read_lod(mesh, 0, scratch, source=True)))
     check_facing(scratch,row)
+    source_triangles = scratch.get_triangle_count()
     def check_fallback():
         check_bounds(row, axes(read_lod(mesh, 0, scratch)))
         check_bounds(row, axes(mesh.get_bounding_box()))
+        # Auto drops the west shrine screen while preserving the district
+        # bounds and its blocking boxes. Keep the fitted D6 street intact.
+        if row['id']=='SM_Street_D6_Connections' and scratch.get_triangle_count()!=source_triangles:
+            raise ValueError(f"{row['id']}: reduced shrine screen fallback")
     try:
         check_fallback()
     except ValueError:
