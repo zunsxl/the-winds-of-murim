@@ -464,11 +464,25 @@ def run_correctness_maintainability_gate(
     if not run_tests:
         report.add_check("RC-9", "Focused test execution", "SKIP", "Not requested (pass --run-tests to execute)")
     else:
+        import shutil
+        import sys
+
         verify_script = repo / "tools" / "verify-all.sh"
         uprojects = sorted(repo.glob("*.uproject"))
         editor_cmd = os.environ.get("UE_EDITOR_CMD", "")
+        qg_tests_dir = repo / "quality-gates" / "tests"
         if suite and verify_script.is_file():
-            cmd = ["bash", str(verify_script), "--suite", suite]
+            bash_bin = "bash"
+            if os.name == "nt":
+                for cand in (
+                    r"C:\Program Files\Git\bin\bash.exe",
+                    r"C:\Program Files\Git\usr\bin\bash.exe",
+                    shutil.which("bash") or "",
+                ):
+                    if cand and Path(cand).is_file() and "system32" not in cand.lower():
+                        bash_bin = cand
+                        break
+            cmd = [bash_bin, str(verify_script), "--suite", suite]
             if test_filter:
                 cmd.extend(["--filter", test_filter])
         elif editor_cmd and uprojects:
@@ -484,10 +498,14 @@ def run_correctness_maintainability_gate(
                 "-nosplash",
                 "-stdout",
             ]
+        elif qg_tests_dir.is_dir():
+            cmd = [sys.executable, "-m", "unittest", "discover", "-s", str(qg_tests_dir)]
+            if test_filter:
+                cmd.extend(["-k", test_filter])
         else:
             report.add_blocked(
-                "No test runner for `--run-tests`: need `tools/verify-all.sh` with `--suite`, or `UE_EDITOR_CMD` "
-                "(path to UnrealEditor-Cmd) and a `*.uproject` at the repo root."
+                "No test runner for `--run-tests`: need `tools/verify-all.sh` with `--suite`, `UE_EDITOR_CMD` "
+                "(path to UnrealEditor-Cmd) and a `*.uproject`, or `quality-gates/tests/`."
             )
             report.add_check("RC-9", "Focused test execution", "BLOCKED", "Test runner not found")
             report.apply_waivers(waivers)

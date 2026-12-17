@@ -193,7 +193,9 @@ def collect_gate_tech_debt(
             "top_files": [],
         }
 
-    reports = payload.get("reports") if isinstance(payload, dict) else None
+    reports = payload.get("gates") if isinstance(payload, dict) else None
+    if not isinstance(reports, list) and isinstance(payload, dict):
+        reports = payload.get("reports")
     if not isinstance(reports, list):
         reports = [payload] if isinstance(payload, dict) else []
 

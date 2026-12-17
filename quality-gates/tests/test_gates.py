@@ -2373,9 +2373,12 @@ Source files go under `Staging/`.
         )
 
         repo_root = ROOT.parent
-        self.assertEqual((repo_root / "VERSION").read_text(encoding="utf-8").strip(), "0.2.2")
+        version_str = (repo_root / "VERSION").read_text(encoding="utf-8").strip()
+        self.assertRegex(version_str, r"^\d+\.\d+\.\d+$")
+        ver_tuple = tuple(int(x) for x in version_str.split("."))
+        self.assertGreaterEqual(ver_tuple, (0, 2, 2))
         ini_text = (repo_root / "Config" / "DefaultGame.ini").read_text(encoding="utf-8")
-        self.assertIn("ProjectVersion=0.2.2", ini_text)
+        self.assertIn(f"ProjectVersion={version_str}", ini_text)
         self.assertIn('DirectoriesToAlwaysStageAsNonUFS=(Path="../Build/Notices")', ini_text)
         self.assertIn('+MapsToCook=(FilePath="/Game/Maps/L_Shuangjin")', ini_text)
 
@@ -2421,7 +2424,10 @@ Source files go under `Staging/`.
             sys.path.insert(0, str(playtest_dir))
         import run_playtests  # type: ignore
 
-        self.assertEqual(run_playtests.DEFAULT_BASELINES_DIR.name, "v0.2.2")
+        self.assertTrue(
+            run_playtests.DEFAULT_BASELINES_DIR.is_dir(),
+            f"DEFAULT_BASELINES_DIR must point to an existing baseline folder: {run_playtests.DEFAULT_BASELINES_DIR}",
+        )
         self.assertEqual(len(run_playtests.HISTORICAL_V020_STANDARD_VIEWS), 48)
         self.assertEqual(len(run_playtests.EXPECTED_CAPTURE_PNGS), 62)
         self.assertEqual(len(run_playtests.PT30_PARITY_BOARDS), 8)

@@ -53,6 +53,8 @@ CANDIDATE_MODE=0
 STRICT_BASELINE=0
 TIER_HOST=""
 JOIN_EVIDENCE=0
+SMOKE_MODE=0
+LOCAL_PERF_AUDIT=0
 UE_PLAYTEST_CONFIG="${UE_PLAYTEST_CONFIG:-Development}"
 
 usage() {
@@ -77,9 +79,11 @@ Options:
   --no-batch        Disable batch playtest execution in run_playtests.py
   --candidate       Forward --candidate to run_playtests.py (allow unbaselined new captures)
   --strict-baseline Forward --strict-baseline to run_playtests.py
-  --tier-host <h>   Forward --tier-host <epic|low> to run_playtests.py
-  --join-evidence   Forward --join-evidence to run_playtests.py
-  -h, --help        Show this help
+  --tier-host <h>     Forward --tier-host <epic|low> to run_playtests.py
+  --join-evidence     Forward --join-evidence to run_playtests.py
+  --smoke             Forward --smoke fast playtest tier (PT-15 + PT-30 + diff-scoped routes)
+  --local-perf-audit  Forward --local-perf-audit single-host perf verification
+  -h, --help          Show this help
 EOF
 }
 
@@ -127,6 +131,14 @@ while [[ $# -gt 0 ]]; do
       ;;
     --join-evidence)
       JOIN_EVIDENCE=1
+      shift
+      ;;
+    --smoke)
+      SMOKE_MODE=1
+      shift
+      ;;
+    --local-perf-audit)
+      LOCAL_PERF_AUDIT=1
       shift
       ;;
     -h|--help)
@@ -293,21 +305,32 @@ run_core_suite() {
   if [[ -n "${SPEC_PATH}" ]]; then
     gate_args+=(--spec "${SPEC_PATH}")
   fi
-  "${PYTHON_BIN}" quality-gates/run_gates.py code-quality correctness-maintainability "${gate_args[@]}"
+  "${PYTHON_BIN}" quality-gates/run_gates.py code-quality correctness-maintainability --run-tests "${gate_args[@]}"
 
-  if [[ -f "${REPO_ROOT}/TheWindsOfMurim.uproject" && -n "${UE_EDITOR_CMD:-}" && -x "${UE_EDITOR_CMD}" ]]; then
-    local test_filter="${FILTER:-MurimCore}"
-    echo ""
-    echo "--- [core] UE Automation Tests (${test_filter}) ---"
-    run_ue_automation_tests "${test_filter}"
-  elif [[ -d "${REPO_ROOT}/tests/core" && -x "${REPO_ROOT}/tests/core/run_core_tests.sh" ]]; then
+  # Prefer headless native MurimCore C++ test runner (avoids multi-minute UE5 boot) when present.
+  if [[ -d "${REPO_ROOT}/tests/core" && -x "${REPO_ROOT}/tests/core/run_core_tests.sh" ]]; then
     local core_args=()
     if [[ -n "${FILTER}" ]]; then
       core_args=(--filter "${FILTER}")
     fi
+    echo ""
+    echo "--- [core] Native Headless MurimCore C++ Tests ---"
     bash "${REPO_ROOT}/tests/core/run_core_tests.sh" "${core_args[@]}"
+  elif [[ -x "${REPO_ROOT}/Binaries/Win64/MurimCoreTests.exe" ]]; then
+    echo ""
+    echo "--- [core] Native Headless MurimCoreTests.exe ---"
+    "${REPO_ROOT}/Binaries/Win64/MurimCoreTests.exe" ${FILTER:+--filter="${FILTER}"}
+  elif [[ -x "${REPO_ROOT}/Binaries/Linux/MurimCoreTests" ]]; then
+    echo ""
+    echo "--- [core] Native Headless MurimCoreTests ---"
+    "${REPO_ROOT}/Binaries/Linux/MurimCoreTests" ${FILTER:+--filter="${FILTER}"}
+  elif [[ -f "${REPO_ROOT}/TheWindsOfMurim.uproject" && -n "${UE_EDITOR_CMD:-}" && -x "${UE_EDITOR_CMD}" ]]; then
+    local test_filter="${FILTER:-MurimCore}"
+    echo ""
+    echo "--- [core] UE Automation Tests (${test_filter}) [fallback: no native MurimCoreTests binary] ---"
+    run_ue_automation_tests "${test_filter}"
   else
-    echo "BLOCKED: Core test executable not configured (missing TheWindsOfMurim.uproject or UE_EDITOR_CMD in .env.local)." >&2
+    echo "BLOCKED: Core test executable not configured (missing native MurimCoreTests runner or UE_EDITOR_CMD in .env.local)." >&2
     return 2
   fi
 }
@@ -394,6 +417,15 @@ run_playtest_suite() {
     fi
     if (( JOIN_EVIDENCE == 1 )); then
       playtest_args+=(--join-evidence)
+    fi
+    if (( SMOKE_MODE == 1 )); then
+      playtest_args+=(--smoke)
+      if [[ -n "${BASE_REF}" ]]; then
+        playtest_args+=(--diff-base "${BASE_REF}")
+      fi
+    fi
+    if (( LOCAL_PERF_AUDIT == 1 )); then
+      playtest_args+=(--local-perf-audit)
     fi
     "${PYTHON_BIN}" "${REPO_ROOT}/tests/playtest/run_playtests.py" "${playtest_args[@]}"
   else

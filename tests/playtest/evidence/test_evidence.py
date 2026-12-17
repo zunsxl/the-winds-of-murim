@@ -753,6 +753,72 @@ class TestEvidenceValidatorsT09(unittest.TestCase):
             errs_missing = validate_pt30_parity_manifest(cap_dir, references_dir=ref_dir, require_images=True)
             self.assertTrue(any("MISSING LENS PROBE FIELD" in e for e in errs_missing), errs_missing)
 
+    def test_smoke_mode_local_perf_audit_and_fast_video_codec(self) -> None:
+        """Verify --smoke excludes 21h 60Hz clip scripts, --local-perf-audit works standalone, and fast H.264/HEVC codec wiring."""
+        import importlib.util
+        import json
+        from unittest import mock
+        from evidence.recorder import encode_png_sequence_to_video
+
+        repo_root = Path(__file__).resolve().parents[3]
+        runner_path = repo_root / "tests" / "playtest" / "run_playtests.py"
+        spec = importlib.util.spec_from_file_location("run_playtests_smoke_mod", runner_path)
+        assert spec and spec.loader
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+
+        # 1. time module imported & DEFAULT_BASELINES_DIR exists
+        self.assertTrue(hasattr(mod, "time"))
+        self.assertTrue(mod.DEFAULT_BASELINES_DIR.is_dir())
+
+        # 2. --smoke selects PT-15 + PT-30 only (excludes 21h PT-21/PT-25/PT-26) and validates cleanly
+        discovered = mod.discover_scripts(repo_root / "tests" / "playtest" / "scripts", None)
+        parsed = []
+        for sp in discovered:
+            ok_s, data, _ = mod.validate_script_schema(sp)
+            self.assertTrue(ok_s)
+            parsed.append((sp, data))
+        smoke_selected = mod.select_smoke_scripts(parsed)
+        smoke_ids = {sp.stem for sp, _ in smoke_selected}
+        self.assertEqual(smoke_ids, {"PT-15", "PT-30"})
+        for heavy in ("PT-21", "PT-25", "PT-26"):
+            self.assertNotIn(heavy, smoke_ids)
+        self.assertEqual(mod.main(["--smoke", "--validate-only"]), 0)
+
+        # 3. --local-perf-audit passes clean single-workstation report and rejects over-budget report
+        with tempfile.TemporaryDirectory() as td:
+            cap_dir = Path(td)
+            good_rep = {
+                "checkId": "PT-15",
+                "tier": "Epic",
+                "validFrameSampleCount": 120,
+                "validGpuSampleCount": 120,
+                "p95FrameMs": 14.2,
+                "meanGpuMs": 11.8,
+                "peakDrawCalls": 1100,
+                "assetVramMiB": 2500.0,
+            }
+            (cap_dir / "PT-15-epic-report.json").write_text(json.dumps(good_rep), encoding="utf-8")
+            self.assertEqual(mod.main(["--captures-dir", str(cap_dir), "--local-perf-audit"]), 0)
+            bad_rep = dict(good_rep, p95FrameMs=22.5)
+            (cap_dir / "PT-15-epic-report.json").write_text(json.dumps(bad_rep), encoding="utf-8")
+            self.assertEqual(mod.main(["--captures-dir", str(cap_dir), "--local-perf-audit"]), 1)
+
+            # 4. Unsupported clip codec fails closed; h264 uses libx264 fast preset
+            frames_dir = cap_dir / "clip_frames"
+            frames_dir.mkdir()
+            (frames_dir / "frame_000000.png").write_bytes(b"\x89PNG\r\n\x1a\n" + b"\x00" * 32)
+            with self.assertRaises(ValueError):
+                encode_png_sequence_to_video(frames_dir, cap_dir / "out.mp4", codec="bogus", ffmpeg_bin=Path("ffmpeg"))
+            out_mp4 = cap_dir / "out.mp4"
+            def fake_run(cmd, **kwargs):
+                out_mp4.write_bytes(b"mp4-stub")
+                return mock.Mock(returncode=0, stdout="", stderr="")
+            with mock.patch("evidence.recorder.subprocess.run", side_effect=fake_run) as mrun:
+                man = encode_png_sequence_to_video(frames_dir, out_mp4, codec="h264", ffmpeg_bin=Path("ffmpeg"))
+            self.assertEqual(man["codec"], "h264")
+            self.assertIn("libx264", mrun.call_args.args[0])
+
 
 if __name__ == "__main__":
     unittest.main()

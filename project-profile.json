@@ -47,11 +47,33 @@
   },
   "build": {
     "project_file_glob": "*.uproject",
+    "python_venv": ".venv",
     "verify_script": "tools/verify-all.sh",
     "quality_gates_script": "quality-gates/run_gates.py",
+    "quality_gates_command": [
+      "quality-gates/run_gates.py",
+      "code-quality",
+      "correctness-maintainability",
+      "security-privacy",
+      "--run-tests"
+    ],
+    "art_lint_script": "tools/art/lint_art.py",
     "perf_profile_script": "tools/perf/run_perf_profile.py",
     "engine_import_script": "tools/ue_import/run_ue_steps.py",
     "playtest_script": "tests/playtest/run_playtests.py",
+    "smoke_playtest_command": [
+      "tests/playtest/run_playtests.py",
+      "--smoke",
+      "--candidate"
+    ],
+    "pre_merge_verify_command": [
+      "bash",
+      "tools/verify-all.sh",
+      "--suite",
+      "gates"
+    ],
+    "strict_baseline": true,
+    "allow_no_gates": false,
     "mirror_sync_script": "tools/sync_win_mirror.sh",
     "mirror_dir_env_key": "TWOM_WIN_MIRROR_DIR",
     "mirror_enable_env_key": "TWOM_USE_WIN_MIRROR",
@@ -99,19 +121,13 @@
   },
   "agents": {
     "enabled_roles": [
-      "product-manager",
-      "software-architect",
-      "orchestrator",
-      "overseer",
-      "designer",
+      "planner",
       "implementer",
       "technical-artist",
-      "character-artist",
-      "art-reviewer",
       "code-reviewer",
-      "art-auditor",
-      "performance-auditor"
+      "art-reviewer"
     ],
+    "trusted_authors": ["zunsxl"],
     "art_pipeline_enabled": true,
     "character_pipeline_enabled": true
   },

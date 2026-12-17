@@ -733,6 +733,59 @@ def join_dual_tier_evidence(
     return len(errors) == 0, errors, ledger
 
 
+def validate_local_workstation_perf_evidence(
+    report: Optional[Dict[str, object]],
+    *,
+    tier: str = "epic",
+) -> Tuple[bool, List[str], Dict[str, object]]:
+    """Single-host local workstation PT-15 budget & telemetry gate decoupled from two-host release join."""
+    tier_norm = str(tier or "epic").strip().lower()
+    if tier_norm not in ("epic", "low"):
+        return False, [f"Unsupported local perf tier: {tier!r} (expected 'epic' or 'low')."], {
+            "schemaVersion": 1,
+            "mode": "local_workstation",
+            "tier": tier_norm,
+            "status": "FAIL",
+        }
+    if not isinstance(report, dict) or not report:
+        return False, [f"MISSING LOCAL WORKSTATION {tier_norm.upper()} PT-15 REPORT"], {
+            "schemaVersion": 1,
+            "mode": "local_workstation",
+            "tier": tier_norm,
+            "status": "FAIL",
+        }
+
+    errors: List[str] = []
+    # Enforce core telemetry validity & locked tier budgets without requiring a second remote legacy GPU host or v0.1.6 comparator.
+    for req_int in ("validFrameSampleCount", "validGpuSampleCount"):
+        val = report.get(req_int)
+        if not isinstance(val, (int, float)) or isinstance(val, bool) or val <= 0:
+            errors.append(f"LOCAL PERF ({tier_norm}): invalid {req_int}={val!r}")
+    budgets = (
+        {"p95FrameMs": 16.6, "meanGpuMs": 15.0, "peakDrawCalls": 1400.0, "assetVramMiB": 3584.0}
+        if tier_norm == "epic"
+        else {"p95FrameMs": 16.6, "meanGpuMs": 15.0, "peakDrawCalls": 900.0, "assetVramMiB": 1536.0}
+    )
+    for key, limit in budgets.items():
+        val = report.get(key)
+        if not _is_finite_number(val):
+            errors.append(f"LOCAL PERF ({tier_norm}): missing/non-finite metric {key}")
+        elif float(val) > limit:
+            errors.append(f"LOCAL PERF ({tier_norm}): {key}={float(val):.2f} exceeds budget {limit:.2f}")
+
+    summary: Dict[str, object] = {
+        "schemaVersion": 1,
+        "mode": "local_workstation",
+        "tier": tier_norm,
+        "status": "PASS" if not errors else "FAIL",
+        "budgets": budgets,
+        "observed": {k: report.get(k) for k in budgets},
+        "errorCount": len(errors),
+        "errors": errors,
+    }
+    return len(errors) == 0, errors, summary
+
+
 DEFAULT_NEAR_PLANE_BLOCK_CM = 35.0
 
 

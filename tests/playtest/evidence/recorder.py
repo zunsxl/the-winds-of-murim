@@ -289,6 +289,118 @@ def _discover_png_frames(frames_dir: Path) -> Tuple[List[Tuple[int, Path]], List
     return indexed, errors
 
 
+def encode_png_sequence_to_video(
+    frames_dir: Path,
+    output_path: Path,
+    *,
+    codec: str = "h264",
+    fps: int = DEFAULT_CLIP_FPS,
+    ffmpeg_bin: Optional[Path] = None,
+    min_free_bytes: Optional[int] = None,
+    cleanup_raw_after_verify: bool = False,
+    timeout_sec: Optional[int] = None,
+) -> Dict[str, object]:
+    """Encode frame_000000.png..frame_NNNNNN.png into H.264/HEVC (fast PR/smoke) or FFV1 (nightly lossless)."""
+    codec_norm = str(codec or "h264").strip().lower()
+    if codec_norm == "ffv1":
+        return encode_png_sequence_to_ffv1_mkv(
+            frames_dir=frames_dir,
+            output_mkv=output_path,
+            fps=fps,
+            ffmpeg_bin=ffmpeg_bin,
+            min_free_bytes=min_free_bytes,
+            cleanup_raw_after_verify=cleanup_raw_after_verify,
+            timeout_sec=timeout_sec,
+        )
+    if codec_norm not in ("h264", "hevc"):
+        raise ValueError(f"Unsupported clip codec {codec!r}; expected one of: h264, hevc, ffv1.")
+
+    resolved_ffmpeg = ffmpeg_bin or resolve_ffmpeg_bin()
+    if resolved_ffmpeg is None:
+        raise EvidenceBlockedError(
+            "BLOCKED: local ffmpeg/ffmpeg.exe not found on PATH or FFMPEG_BIN (.env.local)."
+        )
+
+    indexed_frames, disc_errors = _discover_png_frames(frames_dir)
+    if disc_errors:
+        raise ValueError("; ".join(disc_errors))
+
+    total_raw_bytes = sum(p.stat().st_size for _, p in indexed_frames)
+    req_bytes = min_free_bytes if min_free_bytes is not None else max(total_raw_bytes // 2, 16 * 1024 * 1024)
+    ok_disk, disk_msg = preflight_storage_bytes(output_path.parent, req_bytes)
+    if not ok_disk:
+        raise EvidenceBlockedError(disk_msg)
+
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    input_pattern = _to_tool_path(resolved_ffmpeg, frames_dir / "frame_%06d.png")
+    out_arg = _to_tool_path(resolved_ffmpeg, output_path)
+    vcodec = "libx264" if codec_norm == "h264" else "libx265"
+    eff_timeout = timeout_sec if timeout_sec is not None else max(300, len(indexed_frames) // 2)
+    cmd = [
+        str(resolved_ffmpeg),
+        "-y",
+        "-hide_banner",
+        "-loglevel",
+        "error",
+        "-framerate",
+        str(fps),
+        "-start_number",
+        "0",
+        "-i",
+        input_pattern,
+        "-c:v",
+        vcodec,
+        "-preset",
+        "veryfast",
+        "-crf",
+        "18",
+        "-pix_fmt",
+        "yuv420p",
+        "-an",
+        "-r",
+        str(fps),
+        "-map_metadata",
+        "-1",
+        out_arg,
+    ]
+    proc = subprocess.run(
+        cmd,
+        stdin=subprocess.DEVNULL,
+        capture_output=True,
+        text=True,
+        timeout=eff_timeout,
+    )
+    if proc.returncode != 0 or not output_path.is_file():
+        raise EvidenceBlockedError(
+            f"BLOCKED: ffmpeg {codec_norm} encode failed (rc={proc.returncode}): {proc.stderr.strip()}"
+        )
+
+    container = output_path.suffix.lstrip(".").lower() or "mp4"
+    manifest: Dict[str, object] = {
+        "schemaVersion": 1,
+        "codec": codec_norm,
+        "container": container,
+        "fps": fps,
+        "frameCount": len(indexed_frames),
+        "mkvFile": output_path.name,
+        "videoFile": output_path.name,
+        "mkvSha256": sha256_file(output_path),
+        "videoSha256": sha256_file(output_path),
+        "frames": [
+            {
+                "frameIndex": idx,
+                "ptsSec": round(idx / float(fps), 6),
+                "file": frame_path.name,
+            }
+            for idx, frame_path in indexed_frames
+        ],
+    }
+    if cleanup_raw_after_verify:
+        for _, frame_path in indexed_frames:
+            frame_path.unlink(missing_ok=True)
+    return manifest
+
+
 def encode_png_sequence_to_ffv1_mkv(
     frames_dir: Path,
     output_mkv: Path,
@@ -296,6 +408,7 @@ def encode_png_sequence_to_ffv1_mkv(
     ffmpeg_bin: Optional[Path] = None,
     min_free_bytes: Optional[int] = None,
     cleanup_raw_after_verify: bool = False,
+    timeout_sec: Optional[int] = None,
 ) -> Dict[str, object]:
     """Encode frame_000000.png..frame_NNNNNN.png into lossless FFV1/MKV and verify roundtrip hashes."""
     resolved_ffmpeg = ffmpeg_bin or resolve_ffmpeg_bin()
@@ -355,12 +468,13 @@ def encode_png_sequence_to_ffv1_mkv(
         "-1",
         out_mkv_arg,
     ]
+    eff_timeout = timeout_sec if timeout_sec is not None else max(300, len(source_records))
     proc = subprocess.run(
         cmd,
         stdin=subprocess.DEVNULL,
         capture_output=True,
         text=True,
-        timeout=300,
+        timeout=eff_timeout,
     )
     if proc.returncode != 0 or not output_mkv.is_file():
         raise EvidenceBlockedError(
@@ -436,12 +550,13 @@ def verify_video_integrity(
             "0",
             out_pattern,
         ]
+        decode_timeout = max(300, len(frames_meta))
         proc = subprocess.run(
             cmd,
             stdin=subprocess.DEVNULL,
             capture_output=True,
             text=True,
-            timeout=300,
+            timeout=decode_timeout,
         )
         if proc.returncode != 0:
             return [f"FFMPEG DECODE FAILED (rc={proc.returncode}): {proc.stderr.strip()}"]

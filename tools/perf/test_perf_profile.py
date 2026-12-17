@@ -100,6 +100,36 @@ class TestPerfProfile(unittest.TestCase):
             rc = rpp.main(["--compare", str(b), str(a), "--fail-on-regression"])
             self.assertEqual(rc, 1)
 
+    def test_collect_quality_gate_debt_reads_gates_key(self) -> None:
+        from unittest import mock
+
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            (repo / "quality-gates").mkdir()
+            (repo / "quality-gates" / "run_gates.py").write_text("# stub\n", encoding="utf-8")
+            fake_payload = {
+                "gates": [
+                    {
+                        "gate": "code-quality",
+                        "decision": "PASS",
+                        "counts": {"MEDIUM": 2, "LOW": 1},
+                        "findings": [
+                            {"severity": "MEDIUM", "location": "Source/A.cpp:12", "check_id": "CQ-1", "waived": False},
+                            {"severity": "MEDIUM", "location": "Source/A.cpp:44", "check_id": "CQ-1", "waived": False},
+                            {"severity": "LOW", "location": "Source/B.cpp:9", "check_id": "CQ-2", "waived": False},
+                        ],
+                    }
+                ]
+            }
+            fake_proc = mock.Mock(returncode=0, stdout=json.dumps(fake_payload), stderr="")
+            with mock.patch.object(rpp.subprocess, "run", return_value=fake_proc):
+                debt = rpp.collect_quality_gate_debt(repo, sys.executable, "", "HEAD", None)
+            self.assertTrue(debt["available"])
+            self.assertEqual(debt["total_medium"], 2)
+            self.assertEqual(debt["total_low"], 1)
+            self.assertEqual(debt["gates"]["code-quality"]["decision"], "PASS")
+            self.assertEqual(debt["top_files"][0]["path"], "Source/A.cpp")
+
 
 if __name__ == "__main__":
     unittest.main()

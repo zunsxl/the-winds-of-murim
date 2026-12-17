@@ -37,12 +37,74 @@ class CitySteps(unittest.TestCase):
                 expected = "/Game/Maps/L_Shuangjin" if city else "/Engine/Maps/Templates/Template_Default"
                 self.assertEqual(plan["map"], expected)
                 self.assertIn("-SJCitySurfaces", plan["editor_flags"])
-                self.assertEqual("-NoAssetRegistryCacheRead" in plan["editor_flags"],
-                                 action in {"sj-assemble", "sj-lock", "sj-handoff"})
+                # Default incremental runs keep warm Asset Registry cache (no -NoAssetRegistryCacheRead)
+                self.assertNotIn("-NoAssetRegistryCacheRead", plan["editor_flags"])
+                self.assertEqual(plan["sync_script"], "tools/sync_win_mirror.sh")
                 if flag:
                     self.assertIn(flag, plan["editor_flags"])
                 self.assertEqual("-SJBuildOnly" in plan["editor_flags"],
                                  action in {"sj-rebind", "sj-build", "sj-readback"})
+
+        # Explicit --cold-asset-registry re-enables -NoAssetRegistryCacheRead on assemble/lock/handoff
+        for action in ("sj-assemble", "sj-lock", "sj-handoff", "sj-preview"):
+            with self.subTest(cold=action), contextlib.redirect_stdout(io.StringIO()) as out:
+                self.assertEqual(runner.main(["--steps", action, "--cold-asset-registry", "--dry-run"]), 0)
+                plan = json.loads(out.getvalue())
+                self.assertEqual(
+                    "-NoAssetRegistryCacheRead" in plan["editor_flags"],
+                    action in {"sj-assemble", "sj-lock", "sj-handoff"},
+                )
+
+    def test_warm_single_session_city_chaining(self):
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(
+                runner.main(["--steps", "sj-import,sj-rebind,sj-assemble,sj-preview", "--dry-run"]),
+                0,
+            )
+            plan = json.loads(out.getvalue())
+            self.assertTrue(plan["chained_city"])
+            self.assertEqual(plan["map"], "/Engine/Maps/Templates/Template_Default")
+            self.assertEqual(
+                plan["steps"],
+                [
+                    "tools/ue_import/import_shuangjin_assets.py",
+                    "tools/ue_import/build_shuangjin_materials_vfx.py",
+                    "tools/ue_import/assemble_shuangjin.py",
+                    "tools/ue_import/assemble_shuangjin.py",
+                ],
+            )
+            for f in ("-SJCitySurfaces", "-SJDeltaImport", "-SJRebind", "-SJBuildOnly", "-SJPreview"):
+                self.assertIn(f, plan["editor_flags"])
+            self.assertNotIn("-NoAssetRegistryCacheRead", plan["editor_flags"])
+
+        # Verify _run_inside_unreal isolates per-step -SJ* flags and loads L_Shuangjin on map transition
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            ue_dir = root / "tools/ue_import"
+            ue_dir.mkdir(parents=True)
+            seen = []
+            for fname in ("import_shuangjin_assets.py", "build_shuangjin_materials_vfx.py", "assemble_shuangjin.py"):
+                (ue_dir / fname).write_text(
+                    "import unreal\nif __name__ == '__main__':\n"
+                    f"    unreal.record({fname!r}, unreal.SystemLibrary.get_command_line())\n",
+                    encoding="utf8",
+                )
+            fake = mock.Mock()
+            fake.SystemLibrary.get_command_line.return_value = (
+                "-SJCitySurfaces -RenderOffscreen -SJDeltaImport -SJRebind -SJBuildOnly -SJPreview"
+            )
+            level_sub = mock.Mock()
+            level_sub.load_level.return_value = True
+            fake.get_editor_subsystem.return_value = level_sub
+            fake.record.side_effect = lambda name, cmd: seen.append((name, cmd))
+            with mock.patch.dict(sys.modules, {"unreal": fake}):
+                rc = runner._run_inside_unreal(root, "sj-import,sj-rebind,sj-assemble,sj-preview")
+            self.assertEqual(rc, 0)
+            self.assertEqual(len(seen), 4)
+            # Step 3 (sj-assemble) must NOT see -SJPreview from step 4!
+            self.assertNotIn("-SJPreview", seen[2][1])
+            self.assertIn("-SJPreview", seen[3][1])
+            level_sub.load_level.assert_called_once_with("/Game/Maps/L_Shuangjin")
 
     def test_city_launch_uses_absolute_entry_point_and_propagates_failure(self):
         with mock.patch.dict("os.environ", {"UE_EDITOR_CMD": sys.executable, "TWOM_USE_WIN_MIRROR": "0"}), \

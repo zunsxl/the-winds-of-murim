@@ -41,6 +41,8 @@ to_win_path() {
   local raw="$1"
   if [[ "${raw}" =~ ^[A-Za-z]:[/\\] ]]; then
     printf '%s\n' "${raw//\//\\}"
+  elif command -v cygpath >/dev/null 2>&1; then
+    cygpath -w "${raw}"
   elif command -v wslpath >/dev/null 2>&1; then
     wslpath -w "${raw}"
   else
@@ -50,8 +52,14 @@ to_win_path() {
 
 to_posix_path() {
   local raw="$1"
-  if [[ "${raw}" =~ ^[A-Za-z]:[/\\] ]] && command -v wslpath >/dev/null 2>&1; then
-    wslpath -u "${raw}"
+  if [[ "${raw}" =~ ^[A-Za-z]:[/\\] ]]; then
+    if command -v cygpath >/dev/null 2>&1; then
+      cygpath -u "${raw}"
+    elif command -v wslpath >/dev/null 2>&1; then
+      wslpath -u "${raw}"
+    else
+      printf '%s\n' "${raw}"
+    fi
   else
     printf '%s\n' "${raw}"
   fi
@@ -63,7 +71,7 @@ run_robocopy_checked() {
   shift 2
   local rc=0
   # robocopy returns 0..7 for success (bitmask of copied/extra/mismatched files) and >=8 on real failure.
-  robocopy.exe "${src_win}" "${dst_win}" "$@" < /dev/null || rc=$?
+  MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL='*' robocopy.exe "${src_win}" "${dst_win}" "$@" < /dev/null || rc=$?
   if (( rc >= 8 )); then
     echo "ERROR: robocopy.exe failed with exit code ${rc} (${src_win} -> ${dst_win})" >&2
     return "${rc}"

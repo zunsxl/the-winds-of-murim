@@ -13,6 +13,7 @@ import shutil
 import struct
 import subprocess
 import sys
+import time
 import zlib
 from pathlib import Path
 from typing import Dict, List, Optional, Sequence, Tuple
@@ -27,9 +28,27 @@ DEFAULT_SCRIPTS_DIR = REPO_ROOT / "tests" / "playtest" / "scripts"
 DEFAULT_ROUTES_DIR = REPO_ROOT / "tests" / "playtest" / "routes"
 DEFAULT_CAPTURES_DIR = REPO_ROOT / "Saved" / "PlaytestCaptures"
 HISTORICAL_V020_BASELINES_DIR = REPO_ROOT / "tests" / "playtest" / "baselines" / "v0.2.0"
-DEFAULT_BASELINES_DIR = REPO_ROOT / "tests" / "playtest" / "baselines" / "v0.2.2"
+
+
+def _resolve_default_baselines_dir() -> Path:
+    base_root = REPO_ROOT / "tests" / "playtest" / "baselines"
+    preferred = base_root / "v0.2.2"
+    if preferred.is_dir():
+        return preferred
+    if base_root.is_dir():
+        cands = sorted(
+            (p for p in base_root.iterdir() if p.is_dir() and re.match(r"^v\d+\.\d+\.\d+$", p.name)),
+            key=lambda p: tuple(int(x) for x in p.name[1:].split(".")),
+        )
+        if cands:
+            return cands[-1]
+    return HISTORICAL_V020_BASELINES_DIR
+
+
+DEFAULT_BASELINES_DIR = _resolve_default_baselines_dir()
 
 LOW_HOST_SCRIPT_IDS = frozenset({"PT-03", "PT-15", "PT-29"})
+SMOKE_SCRIPT_IDS = frozenset({"PT-15", "PT-30"})
 FIXED_60HZ_CLIP_SCRIPT_IDS = frozenset({"PT-21", "PT-25", "PT-26"})
 
 KNOWN_PLAYTEST_OPS = frozenset({
@@ -398,6 +417,81 @@ def filter_scripts_for_tier_host(
             if str(data.get("id") or sp.stem) in LOW_HOST_SCRIPT_IDS
         ]
     raise ValueError(f"Unsupported --tier-host value: {tier_host!r}")
+
+
+def select_smoke_scripts(
+    parsed_scripts: Sequence[Tuple[Path, Dict[str, object]]],
+    *,
+    diff_base: Optional[str] = None,
+    repo_root: Path = REPO_ROOT,
+    include_heavy_clips: bool = False,
+) -> List[Tuple[Path, Dict[str, object]]]:
+    """Select fast PR/local smoke playtests: PT-15 + PT-30 + diff-scoped route/script hits (excluding 21h 60Hz clip scripts)."""
+    selected_ids: set[str] = set(SMOKE_SCRIPT_IDS)
+    changed_paths: List[str] = []
+    if diff_base:
+        try:
+            proc = subprocess.run(
+                ["git", "-C", str(repo_root), "diff", "--name-only", f"{diff_base}..HEAD"],
+                stdin=subprocess.DEVNULL,
+                capture_output=True,
+                text=True,
+                timeout=20,
+                check=False,
+            )
+            if proc.returncode == 0:
+                changed_paths = [ln.strip().replace("\\", "/") for ln in proc.stdout.splitlines() if ln.strip()]
+        except Exception:
+            changed_paths = []
+
+    if changed_paths:
+        changed_routes = {Path(p).stem.lower() for p in changed_paths if "tests/playtest/routes/" in p}
+        for sp, data in parsed_scripts:
+            sid = str(data.get("id") or sp.stem)
+            if any(p.endswith(f"/{sp.name}") or p == sp.name for p in changed_paths):
+                selected_ids.add(sid)
+                continue
+            blob = json.dumps(data).lower()
+            if any(rname in blob for rname in changed_routes):
+                selected_ids.add(sid)
+
+    out: List[Tuple[Path, Dict[str, object]]] = []
+    for sp, data in parsed_scripts:
+        sid = str(data.get("id") or sp.stem)
+        if not include_heavy_clips and sid in FIXED_60HZ_CLIP_SCRIPT_IDS:
+            continue
+        if sid in selected_ids:
+            out.append((sp, data))
+    return out
+
+
+def run_local_perf_audit(
+    captures_dir: Path,
+    *,
+    report_path: Optional[Path] = None,
+    tier: str = "epic",
+) -> Tuple[bool, List[str], Dict[str, object]]:
+    """Run decoupled single-workstation PT-15 performance budget audit (no second remote host required)."""
+    from evidence.validators import validate_local_workstation_perf_evidence  # local package import
+
+    tier_norm = str(tier or "epic").strip().lower()
+    cand_path = report_path or (captures_dir / f"PT-15-{tier_norm}-report.json")
+    if not cand_path.is_file() and (captures_dir / "PT-15-report.json").is_file():
+        cand_path = captures_dir / "PT-15-report.json"
+    rep: Optional[Dict[str, object]] = None
+    if cand_path.is_file():
+        try:
+            loaded = json.loads(cand_path.read_text(encoding="utf-8"))
+            if isinstance(loaded, dict):
+                rep = loaded
+        except (OSError, json.JSONDecodeError):
+            rep = None
+
+    ok, errs, summary = validate_local_workstation_perf_evidence(rep, tier=tier_norm)
+    captures_dir.mkdir(parents=True, exist_ok=True)
+    out_path = captures_dir / f"local-perf-audit-{tier_norm}.json"
+    out_path.write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
+    return ok, errs, summary
 
 
 def run_join_evidence_audit(
@@ -1686,21 +1780,27 @@ def _build_pt30_parity_index(
 def _encode_recorded_clips_for_script(
     script_data: Dict[str, object],
     captures_dir: Path,
+    *,
+    clip_codec: str = "h264",
 ) -> Tuple[bool, List[str]]:
-    """Encode captured <stem>_frames/ PNG sequences into verified lossless FFV1/MKV clips."""
+    """Encode captured <stem>_frames/ PNG sequences into verified H.264/HEVC (PR/smoke) or lossless FFV1/MKV (nightly)."""
     stems = _extract_record_clip_stems(script_data)
     if not stems:
         return True, []
+    codec_norm = str(clip_codec or "h264").strip().lower()
+    if codec_norm == "none":
+        return True, [f"CLIP SKIP {stem} (clip_codec=none)" for stem in stems]
 
     from evidence.recorder import (  # local package import
         EvidenceBlockedError,
-        encode_png_sequence_to_ffv1_mkv,
+        encode_png_sequence_to_video,
         resolve_ffmpeg_bin,
     )
 
     ffmpeg_bin = resolve_ffmpeg_bin()
     notes: List[str] = []
     ok = True
+    ext = ".mkv" if codec_norm == "ffv1" else ".mp4"
     for stem in stems:
         frames_dir = captures_dir / f"{stem}_frames"
         if not frames_dir.is_dir():
@@ -1715,18 +1815,19 @@ def _encode_recorded_clips_for_script(
             except (OSError, UnicodeDecodeError, json.JSONDecodeError):
                 clip_meta = {}
         fps = int(clip_meta.get("fps", 60)) if isinstance(clip_meta.get("fps"), (int, float)) else 60
-        out_mkv = captures_dir / f"{stem}.mkv"
+        out_vid = captures_dir / f"{stem}{ext}"
         if ffmpeg_bin is None:
             ok = False
-            notes.append(f"BLOCKED: ffmpeg/ffmpeg.exe not found for {stem}.mkv")
+            notes.append(f"BLOCKED: ffmpeg/ffmpeg.exe not found for {out_vid.name}")
             continue
         manifest = None
         last_exc: Optional[Exception] = None
         for attempt in range(3):
             try:
-                manifest = encode_png_sequence_to_ffv1_mkv(
+                manifest = encode_png_sequence_to_video(
                     frames_dir=frames_dir,
-                    output_mkv=out_mkv,
+                    output_path=out_vid,
+                    codec=codec_norm,
                     fps=fps,
                     ffmpeg_bin=ffmpeg_bin,
                     cleanup_raw_after_verify=False,
@@ -1746,10 +1847,13 @@ def _encode_recorded_clips_for_script(
             clip_meta["verifiedFrames"] = manifest["frameCount"]
             clip_meta["frames"] = manifest["frames"]
             clip_json_path.write_text(json.dumps(clip_meta, indent=2) + "\n", encoding="utf-8")
-            notes.append(f"MKV OK {out_mkv.name} ({manifest['frameCount']} frames, sha256={str(manifest['mkvSha256'])[:12]})")
+            notes.append(
+                f"CLIP OK {out_vid.name} ({manifest['codec']}, {manifest['frameCount']} frames, "
+                f"sha256={str(manifest['mkvSha256'])[:12]})"
+            )
         else:
             ok = False
-            notes.append(f"MKV FAIL {stem}: {last_exc}")
+            notes.append(f"CLIP FAIL {stem}: {last_exc}")
     return ok, notes
 
 
@@ -1899,6 +2003,7 @@ def run_single_playtest(
     candidate_mode: bool = False,
     strict_baseline: bool = False,
     manifest_entries: Optional[Dict[str, Dict[str, object]]] = None,
+    clip_codec: str = "h264",
 ) -> Tuple[bool, str]:
     res = script_data.get("resolution", [1920, 1080])
     res_x = int(res[0]) if isinstance(res, list) and len(res) == 2 else 1920
@@ -1945,7 +2050,7 @@ def run_single_playtest(
     elif script_id == "PT-30":
         _build_pt30_parity_index(captures_dir)
 
-    mkv_ok, mkv_notes = _encode_recorded_clips_for_script(script_data, captures_dir)
+    mkv_ok, mkv_notes = _encode_recorded_clips_for_script(script_data, captures_dir, clip_codec=clip_codec)
 
     ok, notes = verify_evidence(
         script_data,
@@ -1969,6 +2074,7 @@ def run_playtest_batch(
     candidate_mode: bool = False,
     strict_baseline: bool = False,
     manifest_entries: Optional[Dict[str, Dict[str, object]]] = None,
+    clip_codec: str = "h264",
 ) -> Dict[str, Tuple[bool, str]]:
     """Run multiple compatible 1080p scripts in one UE5 process with automatic per-script fallback."""
     packaged_captures_dir = _resolve_packaged_captures_dir(exe_path)
@@ -2049,6 +2155,7 @@ def run_playtest_batch(
             candidate_mode=candidate_mode,
             strict_baseline=strict_baseline,
             manifest_entries=manifest_entries,
+            clip_codec=clip_codec,
         )
     return results
 
@@ -2098,7 +2205,53 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         action="store_true",
         help="Enumerate all camera keys and route segments, reject empty or blocked lenses, and report calibrated subject IDs.",
     )
+    parser.add_argument(
+        "--smoke",
+        action="store_true",
+        help="Fast PR/local smoke mode (<5m): single-tier PT-15 + PT-30 8 Look-Lock boards + diff-scoped route captures (excludes 21h 60Hz clip scripts).",
+    )
+    parser.add_argument(
+        "--diff-base",
+        default=None,
+        help="Optional git base ref used with --smoke to pull in diff-scoped playtest/route scripts.",
+    )
+    parser.add_argument(
+        "--include-heavy-clips",
+        action="store_true",
+        help="Include heavy 60Hz continuous clip scripts (PT-21/PT-25/PT-26) when running --smoke.",
+    )
+    parser.add_argument(
+        "--clip-codec",
+        choices=("h264", "hevc", "ffv1", "none"),
+        default=None,
+        help="Video clip codec for record_begin scripts (default: h264 for fast PR/smoke; ffv1 with --nightly-clips).",
+    )
+    parser.add_argument(
+        "--nightly-clips",
+        action="store_true",
+        help="Use lossless FFV1/MKV roundtrip clip encoding (nightly certification mode).",
+    )
+    parser.add_argument(
+        "--local-perf-audit",
+        action="store_true",
+        help="Validate single-host local workstation PT-15 performance telemetry without requiring a second legacy GPU host.",
+    )
     args = parser.parse_args(argv)
+
+    if args.local_perf_audit:
+        local_tier = args.tier_host or "epic"
+        local_rep = args.low_report if local_tier == "low" else args.epic_report
+        ok_local, local_errs, _ = run_local_perf_audit(
+            args.captures_dir,
+            report_path=local_rep,
+            tier=local_tier,
+        )
+        if ok_local:
+            print(f"PASS: --local-perf-audit ({local_tier}) workstation telemetry met locked budgets.")
+            return 0
+        for err in local_errs:
+            print(f"[FAIL] {err}", file=sys.stderr)
+        return 1
 
     if args.framing_audit:
         from evidence.validators import run_framing_audit  # local package import
@@ -2160,12 +2313,21 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         parsed_scripts.append((sp, data))
 
     parsed_scripts = filter_scripts_for_tier_host(parsed_scripts, args.tier_host)
+    if args.smoke:
+        parsed_scripts = select_smoke_scripts(
+            parsed_scripts,
+            diff_base=args.diff_base,
+            include_heavy_clips=bool(args.include_heavy_clips),
+        )
     if not parsed_scripts:
-        print(f"ERROR: No playtest scripts matched --tier-host={args.tier_host}", file=sys.stderr)
+        print(f"ERROR: No playtest scripts matched filter/smoke/tier-host criteria.", file=sys.stderr)
         return 2
 
+    effective_clip_codec = args.clip_codec or ("ffv1" if args.nightly_clips else "h264")
+
     if args.validate_only:
-        print(f"PASS: Validated {len(parsed_scripts)} playtest script(s).")
+        mode_note = f" (--smoke, codec={effective_clip_codec})" if args.smoke else ""
+        print(f"PASS: Validated {len(parsed_scripts)} playtest script(s){mode_note}.")
         return 0
 
     exe_path = find_packaged_exe(args.exe)
@@ -2195,6 +2357,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                 candidate_mode=candidate_mode,
                 strict_baseline=strict_baseline,
                 manifest_entries=manifest_entries,
+                clip_codec=effective_clip_codec,
             )
     else:
         isolated, capture_batch, other_batch = partition_scripts_for_batching(parsed_scripts)
@@ -2208,6 +2371,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                 candidate_mode=candidate_mode,
                 strict_baseline=strict_baseline,
                 manifest_entries=manifest_entries,
+                clip_codec=effective_clip_codec,
             )
         if len(capture_batch) > 1:
             results_map.update(
@@ -2221,6 +2385,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                     candidate_mode=candidate_mode,
                     strict_baseline=strict_baseline,
                     manifest_entries=manifest_entries,
+                    clip_codec=effective_clip_codec,
                 )
             )
         else:
@@ -2234,6 +2399,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                     candidate_mode=candidate_mode,
                     strict_baseline=strict_baseline,
                     manifest_entries=manifest_entries,
+                    clip_codec=effective_clip_codec,
                 )
         if len(other_batch) > 1:
             results_map.update(
@@ -2247,6 +2413,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                     candidate_mode=candidate_mode,
                     strict_baseline=strict_baseline,
                     manifest_entries=manifest_entries,
+                    clip_codec=effective_clip_codec,
                 )
             )
         else:
@@ -2260,6 +2427,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                     candidate_mode=candidate_mode,
                     strict_baseline=strict_baseline,
                     manifest_entries=manifest_entries,
+                    clip_codec=effective_clip_codec,
                 )
 
     failures = 0

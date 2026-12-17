@@ -44,6 +44,7 @@ run_playtests = _load_module("phase2_run_playtests", "tests/playtest/run_playtes
 class TestSyncWinMirror(unittest.TestCase):
     def test_push_preserves_warm_caches_and_pull_is_scoped(self) -> None:
         sync_sh = REPO_ROOT / "tools" / "sync_win_mirror.sh"
+        bash_bin = run_ue_steps._resolve_bash_bin()
         with tempfile.TemporaryDirectory() as td:
             base = Path(td)
             wt = base / "wt"
@@ -56,7 +57,7 @@ class TestSyncWinMirror(unittest.TestCase):
             (mirror / "DerivedDataCache" / "warm.ddc").write_text("cached-ddc", encoding="utf-8")
 
             push = subprocess.run(
-                ["bash", str(sync_sh), "push", "--worktree", str(wt), "--mirror", str(mirror)],
+                [bash_bin, str(sync_sh), "push", "--worktree", str(wt), "--mirror", str(mirror)],
                 stdin=subprocess.DEVNULL,
                 capture_output=True,
                 text=True,
@@ -74,7 +75,7 @@ class TestSyncWinMirror(unittest.TestCase):
             (mirror / "Content" / "Other" / "Unowned.uasset").write_text("unowned", encoding="utf-8")
 
             pull = subprocess.run(
-                ["bash", str(sync_sh), "pull", "--worktree", str(wt), "--mirror", str(mirror), "--paths", "Content/Core"],
+                [bash_bin, str(sync_sh), "pull", "--worktree", str(wt), "--mirror", str(mirror), "--paths", "Content/Core"],
                 stdin=subprocess.DEVNULL,
                 capture_output=True,
                 text=True,
@@ -86,7 +87,7 @@ class TestSyncWinMirror(unittest.TestCase):
 
             # Path traversal rejected
             bad = subprocess.run(
-                ["bash", str(sync_sh), "pull", "--worktree", str(wt), "--mirror", str(mirror), "--paths", "../escape"],
+                [bash_bin, str(sync_sh), "pull", "--worktree", str(wt), "--mirror", str(mirror), "--paths", "../escape"],
                 stdin=subprocess.DEVNULL,
                 capture_output=True,
                 text=True,
@@ -95,7 +96,7 @@ class TestSyncWinMirror(unittest.TestCase):
             self.assertEqual(bad.returncode, 2)
 
             status = subprocess.run(
-                ["bash", str(sync_sh), "status", "--worktree", str(wt), "--mirror", str(mirror)],
+                [bash_bin, str(sync_sh), "status", "--worktree", str(wt), "--mirror", str(mirror)],
                 stdin=subprocess.DEVNULL,
                 capture_output=True,
                 text=True,
