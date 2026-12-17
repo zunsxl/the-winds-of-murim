@@ -2336,8 +2336,9 @@ def shrine_galleries(m):
         with m.frame((x-reach,side*654,z),0 if side<0 else 180):
             pilgrim_screen(m,half,4+side)
         # A short return faces the arrival rather than the wall opposite.
-        # Stay clear of the corner stone, the ash pot and the first plant.
-        offset,front,corner = (369,621,45) if side<0 else (112,627,39)
+        # Centre the west shoe on the 18 cm strip between the arcade sill
+        # (366 cm from centre) and the plinth edge (384 cm).
+        offset,front,corner = (375,621,45) if side<0 else (112,627,39)
         with m.frame((x-offset,side*front,z),90):
             pilgrim_screen(m,corner,10+side,end=True,sill=side>0)
 

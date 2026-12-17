@@ -307,6 +307,30 @@ class TestShuangjinSites(unittest.TestCase):
                     tolerance = 2. if kind=='visible' else .1
                     self.assertLessEqual(float(abs(rise).max()),step+tolerance,kind)
 
+    def test_west_gallery_screen_foot(self):
+        rows = placements(6)
+        porch = rows['Pilgrim_West']
+        street = rows[porch['supportId']]
+        inverse = dict(yawDeg=-porch['yawDeg'],locationCm=(0,0,0))
+
+        def corner_x(faces, bottom, top):
+            # In porch coordinates y=-210 cuts the sill and the street-side
+            # shoe just beyond the last column. Their sides are axis-aligned.
+            lo,hi = faces.min(axis=1),faces.max(axis=1)
+            hit = ((lo<(400,-210,top)) & (hi>(350,-210,bottom))).all(axis=1)
+            self.assertTrue(hit.any(), 'Missing west gallery corner')
+            return faces[hit,:,0]
+
+        for (kind,bed),(_,arcade) in zip(triangles(mesh(street['variant'])),
+                                         triangles(mesh(porch['variant'])),strict=True):
+            with self.subTest(surface=kind):
+                local = world(world(bed,street)-porch['locationCm'],inverse)
+                # Above grade, both the shoe and its collar must clear the
+                # 16 cm sill. Below grade, the plinth must cover the foot.
+                foot = corner_x(local,.1,16)
+                self.assertGreater(foot.min(),corner_x(arcade,.1,16).max())
+                self.assertLess(foot.max(),corner_x(local,-6,-4).max())
+
     def test_supported_details(self):
         prefixes = ('WharfTea_', 'PierCargo_', 'QuayTea_', 'SilkBay_', 'BLD_D2_065_Sp_01_',
                     'CustomsScale_', 'LanternFork_', 'NightMarket_', 'TailorLane_', 'TideGate_',

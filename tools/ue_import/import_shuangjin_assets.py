@@ -1402,9 +1402,14 @@ def verify_nanite(mesh, row, scratch, repair):
     # the unreduced source, then constrain fallback edges if necessary.
     check_bounds(row, axes(read_lod(mesh, 0, scratch, source=True)))
     check_facing(scratch,row)
+    source_triangles = scratch.get_triangle_count()
     def check_fallback():
         check_bounds(row, axes(read_lod(mesh, 0, scratch)))
         check_bounds(row, axes(mesh.get_bounding_box()))
+        # Auto drops the west shrine screen while preserving the district
+        # bounds and its blocking boxes. Keep the fitted D6 street intact.
+        if row['id']=='SM_Street_D6_Connections' and scratch.get_triangle_count()!=source_triangles:
+            raise ValueError(f"{row['id']}: reduced shrine screen fallback")
     try:
         check_fallback()
     except ValueError:
