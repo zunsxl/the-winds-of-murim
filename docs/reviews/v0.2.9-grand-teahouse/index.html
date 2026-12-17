@@ -1,0 +1,2255 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Winds of Murim · Grand Teahouse (LM_GrandTeahouse) Interactive Review</title>
+<style>
+:root {
+  --ink-0: #11100e;
+  --ink-1: #1a1815;
+  --ink-2: #24211d;
+  --ink-3: #332e28;
+  --paper: #ede5d2;
+  --paper-dim: #b7ad98;
+  --cinnabar: #c24b33;
+  --gold: #d2a659;
+  --celadon: #7ea38e;
+  --indigo: #4b6c8c;
+  --pass: #6ba878;
+  --warn: #d8a24a;
+  --fail: #d65545;
+  --radius: 8px;
+  --font-sans: "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-serif: Georgia, "Times New Roman", serif;
+  --font-mono: Consolas, "Courier New", monospace;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; background: var(--ink-0); color: var(--paper); font-family: var(--font-sans); min-height: 100vh; }
+header {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 14px 22px; background: linear-gradient(180deg, #1f1c18, #151310);
+  border-bottom: 1px solid var(--ink-3);
+}
+.brand { display: flex; align-items: center; gap: 12px; }
+.seal {
+  width: 34px; height: 34px; border-radius: 5px; background: var(--cinnabar); color: #fff6ea;
+  display: grid; place-items: center; font-family: var(--font-serif); font-weight: 700; font-size: 16px;
+  box-shadow: inset 0 0 0 2px rgba(255,240,220,0.28);
+}
+.brand h1 { margin: 0; font-family: var(--font-serif); font-size: 18px; letter-spacing: 0.4px; }
+.brand .sub { font-size: 12px; color: var(--paper-dim); }
+.status-pill {
+  padding: 5px 11px; border-radius: 999px; font-size: 11px; font-weight: 700; letter-spacing: 0.6px;
+  background: rgba(210,166,89,0.16); color: var(--gold); border: 1px solid rgba(210,166,89,0.45);
+}
+nav.tabs {
+  display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 22px; background: var(--ink-1);
+  border-bottom: 1px solid var(--ink-3);
+}
+nav.tabs button {
+  background: transparent; color: var(--paper-dim); border: 1px solid transparent; border-radius: 6px;
+  padding: 8px 14px; font-size: 13px; font-weight: 600; cursor: pointer; transition: 0.15s;
+}
+nav.tabs button:hover { color: var(--paper); background: var(--ink-2); }
+nav.tabs button.active {
+  color: var(--paper); background: var(--ink-2); border-color: var(--gold);
+  box-shadow: 0 2px 0 var(--cinnabar) inset;
+}
+main { max-width: 1520px; margin: 0 auto; padding: 18px 22px 44px; }
+.panel { display: none; }
+.panel.active { display: block; }
+.toolbar {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+  margin-bottom: 12px; padding: 10px 14px; background: var(--ink-1); border: 1px solid var(--ink-3); border-radius: var(--radius);
+}
+.btn-group { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.btn {
+  background: var(--ink-2); color: var(--paper); border: 1px solid var(--ink-3); border-radius: 5px;
+  padding: 6px 11px; font-size: 12px; cursor: pointer; font-weight: 600;
+}
+.btn:hover { border-color: var(--gold); }
+.btn.active { background: var(--cinnabar); border-color: var(--cinnabar); color: #fff; }
+.kbd {
+  font-family: var(--font-mono); font-size: 11px; padding: 1px 5px; border-radius: 3px;
+  background: var(--ink-0); border: 1px solid var(--ink-3); color: var(--gold);
+}
+/* Split-Screen Curtain Viewer */
+.stage-wrap {
+  position: relative; width: 100%; aspect-ratio: 16/9; background: #0a0908; border: 1px solid var(--ink-3);
+  border-radius: var(--radius); overflow: hidden; user-select: none; cursor: ew-resize;
+}
+.stage-wrap.panning { cursor: grab; }
+.zoom-layer {
+  position: absolute; inset: 0; transform-origin: center center; transition: transform 0.06s ease-out;
+}
+.zoom-layer img {
+  position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; pointer-events: none;
+}
+.before-clip {
+  position: absolute; inset: 0; overflow: hidden;
+}
+.diff-overlay {
+  position: absolute; inset: 0; opacity: 0; pointer-events: none; transition: opacity 0.15s;
+}
+.diff-overlay.show { opacity: 1; }
+.curtain-line {
+  position: absolute; top: 0; bottom: 0; width: 2px; background: var(--gold);
+  box-shadow: 0 0 10px rgba(0,0,0,0.9); pointer-events: none; z-index: 5;
+}
+.curtain-handle {
+  position: absolute; top: 50%; transform: translate(-50%, -50%);
+  width: 36px; height: 36px; border-radius: 50%; background: var(--cinnabar); color: #fff;
+  border: 2px solid var(--paper); display: grid; place-items: center; font-weight: 700; font-size: 13px;
+  box-shadow: 0 3px 14px rgba(0,0,0,0.7); pointer-events: none; z-index: 6;
+}
+.corner-tag {
+  position: absolute; top: 12px; padding: 5px 10px; border-radius: 4px; font-size: 11px; font-weight: 700;
+  letter-spacing: 0.5px; background: rgba(17,16,14,0.82); border: 1px solid var(--ink-3); z-index: 7; pointer-events: none;
+}
+.tag-left { left: 12px; color: var(--paper-dim); }
+.tag-right { right: 12px; color: var(--gold); border-color: rgba(210,166,89,0.5); }
+.cam-meta {
+  margin-top: 12px; padding: 12px 16px; background: var(--ink-1); border: 1px solid var(--ink-3);
+  border-radius: var(--radius); display: grid; grid-template-columns: 1fr auto; gap: 10px;
+}
+.cam-meta h2 { margin: 0 0 4px; font-size: 16px; font-family: var(--font-serif); color: var(--paper); }
+.cam-meta .coords { font-family: var(--font-mono); font-size: 12px; color: var(--gold); }
+.cam-meta p { margin: 6px 0 0; font-size: 13px; color: var(--paper-dim); line-height: 1.5; }
+.thumb-strip {
+  display: grid; grid-template-columns: repeat(7, minmax(120px, 1fr)); gap: 8px; margin-top: 12px; overflow-x: auto;
+}
+.thumb {
+  background: var(--ink-1); border: 2px solid var(--ink-3); border-radius: 6px; overflow: hidden;
+  cursor: pointer; transition: 0.15s;
+}
+.thumb:hover { border-color: var(--paper-dim); }
+.thumb.active { border-color: var(--cinnabar); }
+.thumb img { width: 100%; aspect-ratio: 16/9; object-fit: cover; display: block; }
+.thumb .cap { padding: 5px 7px; font-size: 11px; display: flex; justify-content: space-between; align-items: center; }
+.thumb .cap b { color: var(--paper); }
+.thumb .cap span { color: var(--gold); font-size: 10px; }
+/* Cycle Scrubber */
+.cycle-img-box {
+  position: relative; width: 100%; aspect-ratio: 16/9; background: #0a0908; border: 1px solid var(--ink-3);
+  border-radius: var(--radius); overflow: hidden;
+}
+.cycle-img-box img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.scrubber-bar {
+  display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; margin-top: 12px;
+}
+.stage-card {
+  padding: 10px; background: var(--ink-1); border: 2px solid var(--ink-3); border-radius: 6px;
+  cursor: pointer; transition: 0.15s;
+}
+.stage-card.active { border-color: var(--gold); background: var(--ink-2); }
+.stage-card .top { display: flex; justify-content: space-between; align-items: center; font-size: 12px; font-weight: 700; }
+.badge {
+  font-size: 10px; padding: 2px 6px; border-radius: 4px; font-weight: 700; letter-spacing: 0.4px;
+}
+.badge.pass { background: rgba(107,168,120,0.2); color: var(--pass); border: 1px solid rgba(107,168,120,0.45); }
+.badge.warn { background: rgba(216,162,74,0.2); color: var(--warn); border: 1px solid rgba(216,162,74,0.45); }
+.badge.fail { background: rgba(214,85,69,0.22); color: var(--fail); border: 1px solid rgba(214,85,69,0.5); }
+.stage-detail {
+  margin-top: 12px; padding: 14px 16px; background: var(--ink-1); border: 1px solid var(--ink-3);
+  border-radius: var(--radius); font-size: 13px; line-height: 1.55; color: var(--paper-dim);
+}
+/* Turntable */
+.orbit-box {
+  position: relative; width: 100%; max-width: 1120px; margin: 0 auto; aspect-ratio: 16/9;
+  background: #0a0908; border: 1px solid var(--ink-3); border-radius: var(--radius); overflow: hidden;
+  cursor: grab; user-select: none;
+}
+.orbit-box:active { cursor: grabbing; }
+.orbit-box img { width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
+/* 2D Top-Down Plan */
+.map-grid { display: grid; grid-template-columns: 1.45fr 1fr; gap: 16px; align-items: start; }
+@media (max-width: 980px) { .map-grid { grid-template-columns: 1fr; } }
+.svg-wrap {
+  background: #141210; border: 1px solid var(--ink-3); border-radius: var(--radius); padding: 10px;
+}
+svg#planSvg { width: 100%; height: auto; display: block; }
+.map-inspector {
+  background: var(--ink-1); border: 1px solid var(--ink-3); border-radius: var(--radius); padding: 14px;
+}
+.legend { display: flex; flex-wrap: wrap; gap: 10px; font-size: 12px; margin-bottom: 10px; color: var(--paper-dim); }
+.dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; vertical-align: middle; }
+/* Audit Dashboard */
+.kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; margin-bottom: 16px; }
+.kpi {
+  background: var(--ink-1); border: 1px solid var(--ink-3); border-radius: var(--radius); padding: 12px 14px;
+}
+.kpi .lbl { font-size: 11px; color: var(--paper-dim); text-transform: uppercase; letter-spacing: 0.6px; }
+.kpi .val { font-size: 21px; font-weight: 700; color: var(--gold); margin: 4px 0; font-family: var(--font-mono); }
+.kpi .delta { font-size: 12px; color: var(--pass); }
+.gate-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 8px; margin-bottom: 16px; }
+.gate-card {
+  background: var(--ink-1); border: 1px solid var(--ink-3); border-radius: 6px; padding: 10px 12px;
+  display: flex; justify-content: space-between; align-items: flex-start; gap: 10px;
+}
+.gate-card .gname { font-family: var(--font-mono); font-size: 12px; color: var(--paper); }
+.gate-card .gdet { font-size: 11px; color: var(--paper-dim); margin-top: 3px; }
+table.audit { width: 100%; border-collapse: collapse; font-size: 12px; background: var(--ink-1); border: 1px solid var(--ink-3); }
+table.audit th, table.audit td { padding: 7px 10px; border-bottom: 1px solid var(--ink-3); text-align: left; }
+table.audit th { background: var(--ink-2); color: var(--gold); font-size: 11px; text-transform: uppercase; }
+table.audit td.mono { font-family: var(--font-mono); font-size: 11px; }
+input.search {
+  background: var(--ink-0); color: var(--paper); border: 1px solid var(--ink-3); border-radius: 5px;
+  padding: 6px 10px; font-size: 12px; width: 280px;
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <div class="seal">茶</div>
+    <div>
+      <h1>Grand Teahouse (<code>LM_GrandTeahouse</code>) · Interactive Change Viewer</h1>
+      <div class="sub">The Winds of Murim · Shuangjin Proper D4 · Run <code id="hdrRun"></code></div>
+    </div>
+  </div>
+  <div class="status-pill" id="hdrStatus"></div>
+</header>
+
+<nav class="tabs" id="tabNav">
+  <button class="active" data-tab="split">1. Before / After Split</button>
+  <button data-tab="cycles">2. Cycle Progression (0 → 4 → Final)</button>
+  <button data-tab="orbit">3. 360° Hero Turntable</button>
+  <button data-tab="plan">4. 2D Landmark Plan &amp; Cameras</button>
+  <button data-tab="audit">5. Verification &amp; Audit Dashboard</button>
+</nav>
+
+<main>
+  <!-- TAB 1: SPLIT SCREEN -->
+  <section class="panel active" id="panel-split">
+    <div class="toolbar">
+      <div class="btn-group">
+        <button class="btn" id="btnPrevCam">← Prev</button>
+        <button class="btn" id="btnNextCam">Next →</button>
+        <span style="font-size:12px;color:var(--paper-dim);margin-left:6px;">
+          Hold <span class="kbd">Space</span> peek Baseline ·
+          <span class="kbd">1</span>/<span class="kbd">2</span>/<span class="kbd">4</span> Zoom ·
+          <span class="kbd">D</span> Diff Heatmap
+        </span>
+      </div>
+      <div class="btn-group">
+        <button class="btn active" data-zoom="1">1×</button>
+        <button class="btn" data-zoom="2">2×</button>
+        <button class="btn" data-zoom="4">4×</button>
+        <button class="btn" id="btnDiff">Diff Heatmap (D)</button>
+        <input type="range" id="wipeSlider" min="0" max="100" value="50" style="width:130px;accent-color:var(--cinnabar);">
+      </div>
+    </div>
+
+    <div class="stage-wrap" id="splitStage">
+      <div class="zoom-layer" id="zoomLayer">
+        <img id="imgAfter" alt="Final render">
+        <div class="before-clip" id="beforeClip">
+          <img id="imgBefore" alt="Baseline render">
+        </div>
+        <img class="diff-overlay" id="imgDiff" alt="Amplified pixel diff heatmap">
+      </div>
+      <div class="curtain-line" id="curtainLine"></div>
+      <div class="curtain-handle" id="curtainHandle">⇄</div>
+      <div class="corner-tag tag-left" id="tagLeft">BASELINE (v0.2.8)</div>
+      <div class="corner-tag tag-right" id="tagRight">FINAL (v0.2.9 · 1600×900)</div>
+    </div>
+
+    <div class="cam-meta">
+      <div>
+        <h2 id="camTitle"></h2>
+        <div class="coords" id="camCoords"></div>
+        <p id="camCritique"></p>
+      </div>
+      <div style="text-align:right;">
+        <div class="badge pass" id="camVerdict">PASS</div>
+        <div style="font-size:11px;color:var(--paper-dim);margin-top:8px;" id="camDiffStat"></div>
+      </div>
+    </div>
+
+    <div class="thumb-strip" id="thumbStrip"></div>
+  </section>
+
+  <!-- TAB 2: CYCLE PROGRESSION -->
+  <section class="panel" id="panel-cycles">
+    <div class="toolbar">
+      <div class="btn-group" id="cycleCamBtns"></div>
+      <div class="btn-group">
+        <label style="font-size:12px;color:var(--paper-dim);">Stage:</label>
+        <input type="range" id="cycleSlider" min="0" max="5" value="5" style="width:180px;accent-color:var(--gold);">
+        <span id="cycleStageLabel" style="font-size:12px;font-weight:700;color:var(--gold);min-width:110px;"></span>
+      </div>
+    </div>
+    <div class="cycle-img-box">
+      <img id="cycleImg" alt="Cycle render">
+      <div class="corner-tag tag-left" id="cycleTag"></div>
+      <div class="corner-tag tag-right" id="cycleTriTag"></div>
+    </div>
+    <div class="scrubber-bar" id="stageCards"></div>
+    <div class="stage-detail" id="stageDetail"></div>
+  </section>
+
+  <!-- TAB 3: 360 TURNTABLE -->
+  <section class="panel" id="panel-orbit">
+    <div class="toolbar">
+      <div class="btn-group">
+        <button class="btn" id="btnOrbitPrev">← Step</button>
+        <button class="btn" id="btnOrbitNext">Step →</button>
+        <button class="btn" id="btnOrbitSpin">Auto-Spin</button>
+      </div>
+      <div class="btn-group">
+        <span style="font-size:12px;color:var(--paper-dim);">Drag image or scrub:</span>
+        <input type="range" id="orbitSlider" min="0" max="11" value="0" style="width:180px;accent-color:var(--cinnabar);">
+        <span id="orbitReadout" style="font-family:var(--font-mono);font-size:12px;color:var(--gold);min-width:85px;">0° (1/12)</span>
+      </div>
+    </div>
+    <div class="orbit-box" id="orbitBox">
+      <img id="orbitImg" alt="360 hero turntable frame">
+      <div class="corner-tag tag-left">360° HERO ATRIUM &amp; STAGE ORBIT · 12 CYCLES FRAMES</div>
+      <div class="corner-tag tag-right" id="orbitAngleTag">0°</div>
+    </div>
+  </section>
+
+  <!-- TAB 4: 2D TOP-DOWN PLAN -->
+  <section class="panel" id="panel-plan">
+    <div class="toolbar">
+      <div class="legend" style="margin:0;">
+        <span><span class="dot" style="background:#54c278;"></span>Added</span>
+        <span><span class="dot" style="background:#e0a542;"></span>Updated</span>
+        <span><span class="dot" style="background:#d95448;"></span>Removed</span>
+        <span><span class="dot" style="background:#4fa3e0;"></span>Rebuilt Mesh</span>
+        <span><span class="dot" style="background:#7d776c;"></span>Retained</span>
+        <span><span class="dot" style="background:var(--cinnabar);"></span>Clickable Camera Cone</span>
+      </div>
+      <div style="font-size:12px;color:var(--paper-dim);">Click any camera cone to open it in Split-Screen · Hover/click markers for exact cm support</div>
+    </div>
+    <div class="map-grid">
+      <div class="svg-wrap">
+        <svg id="planSvg" viewBox="0 0 920 680"></svg>
+      </div>
+      <div class="map-inspector">
+        <h3 style="margin:0 0 8px;font-family:var(--font-serif);color:var(--gold);">Selection Inspector</h3>
+        <div id="mapDetail" style="font-size:13px;color:var(--paper-dim);line-height:1.6;">
+          Hover or click any placement marker or camera frustum on the Grand Teahouse floor plan.<br><br>
+          <b>Footprint:</b> 2500 × 2100 cm centered at <code>(10800, -2800, 800)</code>, yaw <code>270°</code> (West-facing <code>Door_01</code> at X=9750).<br>
+          <b>Levels:</b> Z=800 (Atrium / ClothStage / Kitchen), Z=1180 (DiningGalleries), Z=1540 (Guestrooms).
+        </div>
+        <hr style="border:0;border-top:1px solid var(--ink-3);margin:14px 0;">
+        <h4 style="margin:0 0 8px;font-size:12px;text-transform:uppercase;color:var(--paper-dim);">Quick Camera Jump</h4>
+        <div class="btn-group" id="planCamJumps"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 5: VERIFICATION & AUDIT -->
+  <section class="panel" id="panel-audit">
+    <div class="kpi-grid" id="kpiGrid"></div>
+    <h3 style="font-family:var(--font-serif);color:var(--gold);margin:16px 0 8px;">Offline Verification &amp; Gate Suite</h3>
+    <div class="gate-list" id="gateList"></div>
+    <div class="toolbar" style="margin-top:16px;">
+      <div>
+        <b style="font-family:var(--font-serif);color:var(--gold);">Modified Production Files (<code>hashes.tsv</code>)</b>
+        <span style="font-size:12px;color:var(--paper-dim);margin-left:8px;" id="hashCount"></span>
+      </div>
+      <input class="search" id="hashFilter" type="text" placeholder="Filter path, status, or Git/LFS...">
+    </div>
+    <div style="overflow-x:auto;">
+      <table class="audit">
+        <thead>
+          <tr><th>Path</th><th>Status</th><th>Storage</th><th>Base Bytes</th><th>Retained Bytes</th><th>Retained SHA-256 (prefix)</th></tr>
+        </thead>
+        <tbody id="hashBody"></tbody>
+      </table>
+    </div>
+    <div class="stage-detail" style="margin-top:16px;">
+      <b style="color:var(--gold);">Handoff &amp; Next Target:</b> <span id="handoffNext"></span>
+    </div>
+  </section>
+</main>
+
+<script id="viewer-data" type="application/json">{
+  "runId": "20261217T181226Z-8124b801",
+  "prTitle": "[PERSISTENT] Rebuild the Shuangjin Grand Teahouse double-height atrium, stage and entrance",
+  "status": "COMPLETE \u2014 UE5 PENDING",
+  "clock": {
+    "startUtc": "2026-12-17T18:12:26Z",
+    "freezeUtc": "2026-12-17T19:42:26Z",
+    "hardStopUtc": "2026-12-17T20:12:26Z",
+    "budgetMin": 120,
+    "cyclesCompleted": 4
+  },
+  "cameras": [
+    {
+      "id": "ExtWest",
+      "title": "West Arrival Facade & Balconies",
+      "board": "1B / 5B",
+      "loc": [
+        8920.0,
+        -2360.0,
+        1020.0
+      ],
+      "yaw": -20.0,
+      "pitch": 14.0,
+      "hfov": 78.0,
+      "mood": "Day 11:00 Clear",
+      "critique": "Flat 3rd-floor wall with blank dark window hole replaced by overhanging Floor 3 carved balcony, intermediate upturned Song barrel-tile eave canopy, glazed fanlight lattice windows with folded shutters, framed signboard plaque over Door_01, and flanking bracketed lantern cages.",
+      "verdict": "PASS",
+      "diffStats": {
+        "meanAbsDiff": 14.63,
+        "pctChanged": 27.6
+      }
+    },
+    {
+      "id": "ThresholdOut",
+      "title": "Door_01 Threshold Looking Out (PT-19)",
+      "board": "PT-19 / 8A",
+      "loc": [
+        10070.0,
+        -2800.0,
+        968.0
+      ],
+      "yaw": 180.0,
+      "pitch": -8.8164,
+      "hfov": 75.0,
+      "mood": "Day 11:00 Clear",
+      "critique": "Eliminated undercut dark baseboard gaps flanking Door_01 with continuous >=24 cm dressed ashlar stone plinths & moulded timber skirt seated flush on stone flags; full 211-angle door sweep and open-doorway dry-to-street PT-19 sightline preserved.",
+      "verdict": "PASS",
+      "diffStats": {
+        "meanAbsDiff": 5.3,
+        "pctChanged": 21.0
+      }
+    },
+    {
+      "id": "AtriumReveal",
+      "title": "Double-Height Atrium, Stage & Grand Stair (PT-17)",
+      "board": "3B / PT-17",
+      "loc": [
+        10660.0,
+        -2492.0,
+        968.0
+      ],
+      "yaw": -27.5797,
+      "pitch": 8.2325,
+      "hfov": 75.0,
+      "mood": "Day 11:00 Clear",
+      "critique": "Soaring double-height coffered timber ceiling, indigo-backed Song key-fret valance frieze, parted brocade curtains, continuous geometric waist-railings, interrupted storytelling stage (lectern, lamp, stool, hospitality console), glazed rear fanlights, and wide 220.5 cm dark-timber grand staircase.",
+      "verdict": "PASS",
+      "diffStats": {
+        "meanAbsDiff": 36.83,
+        "pctChanged": 79.9
+      }
+    },
+    {
+      "id": "AtriumReverse",
+      "title": "Reverse View From Stage Across Atrium & Galleries",
+      "board": "3B Reverse",
+      "loc": [
+        11220.0,
+        -2760.0,
+        1005.0
+      ],
+      "yaw": 175.0,
+      "pitch": 4.0,
+      "hfov": 75.0,
+      "mood": "Day 11:00 Clear",
+      "critique": "Bare wood header above Door_02 replaced by framed Song lattice transom screen, fluted pilasters, dado trim, and paired bracketed warm wall lanterns; corbelled gallery rim joists frame upper DiningGalleries cleanly.",
+      "verdict": "PASS",
+      "diffStats": {
+        "meanAbsDiff": 24.25,
+        "pctChanged": 66.3
+      }
+    },
+    {
+      "id": "UpperGallery",
+      "title": "Upper DiningGalleries Looking Across Void & Stage",
+      "board": "3B Gallery",
+      "loc": [
+        10670.0,
+        -2450.0,
+        1345.0
+      ],
+      "yaw": -30.0,
+      "pitch": -15.0,
+      "hfov": 75.0,
+      "mood": "Day 11:00 Clear",
+      "critique": "Closed raw-sky rear window cutout with glazed fanlight lattices; replaced bare stage roof slab with coffered cornice and stepped timber crown cap (zero z-fighting); cohesive dark-timber mortised gallery balustrades with turned finials.",
+      "verdict": "PASS",
+      "diffStats": {
+        "meanAbsDiff": 36.86,
+        "pctChanged": 78.1
+      }
+    },
+    {
+      "id": "CraftDetail",
+      "title": "Eye-Level Tea Service, Joinery & Stage Detail (2-3 m)",
+      "board": "4C / 5B",
+      "loc": [
+        10695.0,
+        -2420.0,
+        940.0
+      ],
+      "yaw": -46.0,
+      "pitch": -16.0,
+      "hfov": 62.0,
+      "mood": "Day 11:00 Clear",
+      "critique": "Half-poured celadon tea service, pastries, and generously spaced seating frame beveled stage steps, carved geometric fretwork waist-railings, stage lectern/stool, and ascending grand staircase; F18 folding screen relocated after Cycle 3 rejection.",
+      "verdict": "PASS",
+      "diffStats": {
+        "meanAbsDiff": 33.16,
+        "pctChanged": 75.1
+      }
+    },
+    {
+      "id": "NightAtrium",
+      "title": "23:00 Nocturnal Warm-Lantern Atrium (PT-17)",
+      "board": "7A / 3B Night",
+      "loc": [
+        10660.0,
+        -2492.0,
+        968.0
+      ],
+      "yaw": -27.5797,
+      "pitch": 8.2325,
+      "hfov": 75.0,
+      "mood": "Night 23:00 Clear",
+      "critique": "Warm golden-amber lantern pools model the indigo stage curtains, carved key-fret valance, and dark-timber staircase against deep cool moonlit indigo night visible through the rear glazed fanlight lattices.",
+      "verdict": "PASS",
+      "diffStats": {
+        "meanAbsDiff": 26.98,
+        "pctChanged": 71.8
+      }
+    }
+  ],
+  "stages": [
+    {
+      "id": "baseline",
+      "label": "Baseline",
+      "dir": "images/baseline",
+      "verdict": "BASELINE",
+      "summary": "Initial v0.2.8 state: 194 cm narrow salmon-rail stairs, flat ceiling slab, blocky cubbyhole proscenium, awkward stage rail stubs, blank 3rd-floor west wall hole, Door_01 undercut baseboard shadow gaps, 3.50 cm Guestrooms_Bay1 drop.",
+      "extTris": 193688,
+      "intTris": 44208
+    },
+    {
+      "id": "cycle1",
+      "label": "Cycle 1",
+      "dir": "images/cycles/cycle1",
+      "verdict": "NEEDS WORK",
+      "summary": "Foundation pass: widened both grand flights to 220.5 cm dark timber (17.27/17.14 cm rise), deep coffered atrium ceiling girders/joists, corbelled gallery rim, tight-jointed boards (0 failing placements), sealed >=24 cm baseboard plinths (0 gaps). Deferred stage & west facade to Cycle 2.",
+      "extTris": 193688,
+      "intTris": 51664
+    },
+    {
+      "id": "cycle2",
+      "label": "Cycle 2",
+      "dir": "images/cycles/cycle2",
+      "verdict": "NEEDS WORK",
+      "summary": "Architectural craft: Floor 3 west overhanging balcony + upturned curved Song barrel-tile eave canopy + glazed fanlights + Door_01 signboard & lantern cages; full indigo-backed key-fret stage valance, continuous waist-railings & Door_02 lattice transom. Caught corner z-fighting in UpperGallery & F18 plinth contact.",
+      "extTris": 208844,
+      "intTris": 58696
+    },
+    {
+      "id": "cycle3",
+      "label": "Cycle 3",
+      "dir": "images/cycles/cycle3",
+      "verdict": "REJECTED (CraftDetail)",
+      "summary": "Fixed all stage canopy & fretwork z-fighting (half-lap depths), composed interrupted storytelling stage (F5/F17/F14/D1) & Atrium hospitality (0.25 cm max support error). Rejected because moved F18 screen occluded CraftDetail camera; top-right knee-brace seam flagged.",
+      "extTris": 208844,
+      "intTris": 58720
+    },
+    {
+      "id": "cycle4",
+      "label": "Cycle 4",
+      "dir": "images/cycles/cycle4",
+      "verdict": "PASS (7/7)",
+      "summary": "Relocated F18 folding screen behind tea parlor (+ D1 stair lantern), inset knee-braces cleanly, calibrated 23:00 nocturnal lantern pool contrast. Verified 7/7 cameras PASS and 0 probe faults; promoted to Staging/.",
+      "extTris": 208844,
+      "intTris": 58720
+    },
+    {
+      "id": "final",
+      "label": "Final (1600\u00d7900)",
+      "dir": "images/final",
+      "verdict": "OFFLINE VERIFIED",
+      "summary": "High-resolution 1600\u00d7900 @ 20-sample OIDN Cycles plates from promoted Staging/ FBXs + final Bay5/Bay6 +16 cm stage-step clearance fix. Byte-identical repeat exports, all offline gates/tests PASS, zero Astra v0.2.8 drift. UE5 PENDING.",
+      "extTris": 208844,
+      "intTris": 58720
+    }
+  ],
+  "turntableFrames": [
+    "images/turntable/orbit_00.jpg",
+    "images/turntable/orbit_01.jpg",
+    "images/turntable/orbit_02.jpg",
+    "images/turntable/orbit_03.jpg",
+    "images/turntable/orbit_04.jpg",
+    "images/turntable/orbit_05.jpg",
+    "images/turntable/orbit_06.jpg",
+    "images/turntable/orbit_07.jpg",
+    "images/turntable/orbit_08.jpg",
+    "images/turntable/orbit_09.jpg",
+    "images/turntable/orbit_10.jpg",
+    "images/turntable/orbit_11.jpg"
+  ],
+  "baselineProbe": {
+    "extTris": 193688,
+    "intTris": 44208,
+    "extUbx": 946,
+    "intUbx": 223,
+    "maxSupportErr": 3.5,
+    "failingPlacements": 1,
+    "f1Width": 194,
+    "f1Rise": 17.27,
+    "f1Head": 344.0,
+    "f2Width": 194,
+    "f2Rise": 18.0,
+    "f2Head": 326.0,
+    "perimeterGaps": 62,
+    "neighborCrossings": 0,
+    "intInBounds": false
+  },
+  "finalProbe": {
+    "extTris": 208844,
+    "intTris": 58720,
+    "extUbx": 951,
+    "intUbx": 257,
+    "maxSupportErr": 0.25,
+    "failingPlacements": 0,
+    "f1Width": 220.5,
+    "f1Rise": 17.27,
+    "f1Head": 344.0,
+    "f2Width": 220.5,
+    "f2Rise": 17.14,
+    "f2Head": 326.9,
+    "perimeterGaps": 0,
+    "neighborCrossings": 0,
+    "intInBounds": true,
+    "door01": {
+      "variant": "DoubleHinged",
+      "locationCm": [
+        9750,
+        -2800,
+        800
+      ],
+      "anglesTested": 211,
+      "clashAngles": 0,
+      "status": "PASS"
+    },
+    "door02": {
+      "variant": "SlidingLattice",
+      "locationCm": [
+        10600,
+        -2800,
+        800
+      ],
+      "anglesTested": 211,
+      "clashAngles": 0,
+      "status": "PASS"
+    },
+    "thresholdWest": {
+      "maxStepCm": 0.0,
+      "missingCols": 0,
+      "minH16MarginCm": 4.5
+    }
+  },
+  "gates": [
+    {
+      "name": "build_layout.py --check",
+      "status": "PASS",
+      "detail": "54 files, 340 standing, 114 openStorefronts, 60 connectives, 204 stalls, 130 scenes, 84 berths"
+    },
+    {
+      "name": "build_layout.py --check-sources",
+      "status": "PASS",
+      "detail": "SOURCES_OK"
+    },
+    {
+      "name": "build_shuangjin_interiors.py --verify --shells",
+      "status": "PASS",
+      "detail": "67 shell designs, 660 rooms, 0 hull intersections, 0 shell clashes"
+    },
+    {
+      "name": "unittest floors + sites (incl. GrandTeahouse)",
+      "status": "PASS",
+      "detail": "13/13 tests OK (includes new test_grand_teahouse_atrium_and_stairs)"
+    },
+    {
+      "name": "run_gates.py art-quality (AQ-1..AQ-8)",
+      "status": "PASS",
+      "detail": "1040 deliverables, 828 FBXs, 211 PNGs, 0 findings"
+    },
+    {
+      "name": "lint_art.py (v0.2.2 technical spec)",
+      "status": "PASS",
+      "detail": "11/11 offline checks PASS; LINT-ART-08 expected SKIP until UE5 import"
+    },
+    {
+      "name": "Byte-identical repeat FBX export",
+      "status": "PASS",
+      "detail": "Ext SHA 5980bbb7... & Int SHA 4986ba6e... identical across repeat runs"
+    },
+    {
+      "name": "Astra v0.2.8 D4 & cross-district zero-drift",
+      "status": "PASS",
+      "detail": "0 bytes changed on SM_Kit_D4_*, Street_D4, MarketArcade_06/08, D1-D3/D5-D6"
+    }
+  ],
+  "hashes": [
+    {
+      "path": "ArtSource/ART_README.md",
+      "status": "MODIFIED",
+      "storage": "Git",
+      "baseBytes": 90285,
+      "retainedBytes": 93469,
+      "baseSHA256": "114aa27b1f6235d9c01786ab37ace6ada8de2a7bf67b3afe7e13e92864425748",
+      "retainedSHA256": "ce12c988782d52fe3f740b9d09b124be4d864f5d92c3692a6adab8eea0eab71f"
+    },
+    {
+      "path": "ArtSource/Shuangjin/CITY_PROGRESS.md",
+      "status": "MODIFIED",
+      "storage": "Git",
+      "baseBytes": 43848,
+      "retainedBytes": 52207,
+      "baseSHA256": "77d74f6bfd737a9ef56e05d7f9302f1a469532679154f73856c5855cd01b120f",
+      "retainedSHA256": "d64770bff634e2fc0ce77f88b2beacbd3b0618955a64393bd5b46473fb36520d"
+    },
+    {
+      "path": "Staging/City/Placement_D4.json",
+      "status": "MODIFIED",
+      "storage": "Git",
+      "baseBytes": 1159,
+      "retainedBytes": 1159,
+      "baseSHA256": "7c0b6d7c37538afebaf7c442cbaf588103d872a918c01e3b99d5d6ab5cf70f37",
+      "retainedSHA256": "a62bd04527a93335bb9a7024bae70a1e728b2b770d139a2b384cc32351a7146a"
+    },
+    {
+      "path": "Staging/City/Placement_D4_007.json",
+      "status": "MODIFIED",
+      "storage": "Git",
+      "baseBytes": 59805,
+      "retainedBytes": 59696,
+      "baseSHA256": "662f560f112cf937eaab04f2098bf3a9822aee845071ba8e6d20f9ade233450b",
+      "retainedSHA256": "6136d30a79ff672a77742cec0e77bda7277be1894b251c63fc5728b04961760e"
+    },
+    {
+      "path": "Staging/City/Placement_D4_008.json",
+      "status": "MODIFIED",
+      "storage": "Git",
+      "baseBytes": 56147,
+      "retainedBytes": 56386,
+      "baseSHA256": "2d65264b85a3e9d89f092a63cdb34bc6ada71670cdaa07773bf648ff6d5098bf",
+      "retainedSHA256": "894edaf41ee23f995364de053c5afe4652e9d335945317f9f902db7e4a6c831a"
+    },
+    {
+      "path": "Staging/City/Placement_D4_009.json",
+      "status": "MODIFIED",
+      "storage": "Git",
+      "baseBytes": 46229,
+      "retainedBytes": 46821,
+      "baseSHA256": "c412d61a8051398ae7be5bceb6a8d7a91b82d4c1984d7e33592791ab7a758cea",
+      "retainedSHA256": "bb376e201084e37a66808153c8395ab67a79084a4c78bca0b354d66fa1ea21f0"
+    },
+    {
+      "path": "Staging/City/Rooms/Rooms.json",
+      "status": "MODIFIED",
+      "storage": "Git",
+      "baseBytes": 1146,
+      "retainedBytes": 1146,
+      "baseSHA256": "45f28eaaa5535510dd5762a73fc4eb4025339b910f77999c0083573086b2a6af",
+      "retainedSHA256": "68f0cd745928d3e0dede1cf0a60514b0795cb91c6ebf0a4e92e4b976a057b2fb"
+    },
+    {
+      "path": "Staging/City/Rooms/Rooms_003.json",
+      "status": "MODIFIED",
+      "storage": "Git",
+      "baseBytes": 61001,
+      "retainedBytes": 61244,
+      "baseSHA256": "5f0156685c8e9c16ff545307f9f3ce6861ee4b9b8b662732dbca0f8c49df4810",
+      "retainedSHA256": "b38a91b41ef7b2c37ed2759b0b6a1287b7f23c60d9a6c2fc0b2a5f73a06c86c0"
+    },
+    {
+      "path": "Staging/City/Rooms/Rooms_009.json",
+      "status": "MODIFIED",
+      "storage": "Git",
+      "baseBytes": 57149,
+      "retainedBytes": 57267,
+      "baseSHA256": "406c75f884eadf5f147161e851d0eddc69f06bae617be042ca2a95a0f1f5d76f",
+      "retainedSHA256": "cef45134cd8bb2ac70dec60485c93de75c191bf161ba7d67fed15c0cc2c2f529"
+    },
+    {
+      "path": "Staging/Meshes/Shuangjin/Landmarks/SM_Landmark_GrandTeahouse_Ext.fbx",
+      "status": "MODIFIED",
+      "storage": "LFS",
+      "baseBytes": 6542572,
+      "retainedBytes": 6905164,
+      "baseSHA256": "1060ce10e22bd291a8a057cbb0fa57a64be1a34563409dcd616825f43ed749b6",
+      "retainedSHA256": "5980bbb79bd66d128a03748b06e114df0c09ab3ee5f28adbbbf227a6bd261174"
+    },
+    {
+      "path": "Staging/Meshes/Shuangjin/Landmarks/SM_Landmark_GrandTeahouse_Int.fbx",
+      "status": "MODIFIED",
+      "storage": "LFS",
+      "baseBytes": 1332924,
+      "retainedBytes": 1724476,
+      "baseSHA256": "75be4e89c30d2ba795a01cfa6e461469f5bc61be72ba803654e39297fbc837a0",
+      "retainedSHA256": "4986ba6e95c82316c40f830eeef19b4e35299cb5053e30687845001ce780574c"
+    },
+    {
+      "path": "tools/art/test_shuangjin_sites.py",
+      "status": "MODIFIED",
+      "storage": "Git",
+      "baseBytes": 18208,
+      "retainedBytes": 22698,
+      "baseSHA256": "3cda69858896f7bd5b641fea6a8aa7bca00344d1b571510efdb0f02252e8cc05",
+      "retainedSHA256": "b09b284e1509e94fad2fbf837bafecfc1d3e4b1f5432c5fa6ee4cd5f8a1bbffa"
+    },
+    {
+      "path": "tools/dcc/build_shuangjin_interiors.py",
+      "status": "MODIFIED",
+      "storage": "Git",
+      "baseBytes": 79501,
+      "retainedBytes": 79590,
+      "baseSHA256": "99a5ab700333f79d3fbd474b79dd0f1455b8f3c9c8a5ea70653b9138266dab15",
+      "retainedSHA256": "98bde853842e6838899703c5410f3a6010de50b1ed9304799239d57324b46dda"
+    },
+    {
+      "path": "tools/dcc/build_shuangjin_landmarks.py",
+      "status": "MODIFIED",
+      "storage": "Git",
+      "baseBytes": 54941,
+      "retainedBytes": 77260,
+      "baseSHA256": "54abcc7d149831f6e40c9f04b6769c24425cd5b56af3d81c710e153e7ba7b6c8",
+      "retainedSHA256": "d0b5379a32684dba0fb96201a59def73e7102dfb98ae9503657dddccce7ef29d"
+    }
+  ],
+  "markers": [
+    {
+      "id": "SM_Landmark_GrandTeahouse_Ext",
+      "variant": "SM_Landmark_GrandTeahouse_Ext",
+      "kind": "rebuilt",
+      "loc": [
+        10800.0,
+        -2800.0,
+        800.0
+      ],
+      "yaw": 270,
+      "support": "Ground",
+      "errorCm": 0.0,
+      "note": "Rebuilt West Floor 3 balcony, upturned Song eave canopy, Door_01 plaque & lantern cages (208,844 tris, 951 UBX)"
+    },
+    {
+      "id": "SM_Landmark_GrandTeahouse_Int",
+      "variant": "SM_Landmark_GrandTeahouse_Int",
+      "kind": "rebuilt",
+      "loc": [
+        11060.0,
+        -2800.0,
+        800.0
+      ],
+      "yaw": 270,
+      "support": "Ground",
+      "errorCm": 0.0,
+      "note": "Rebuilt coffered atrium ceiling, 220.5 cm dark-timber grand stairs, indigo fretwork stage, Door_02 transom, sealed baseboards (58,720 tris, 257 UBX)"
+    },
+    {
+      "id": "LM_GrandTeahouse_Sp_Atrium_Bay0",
+      "variant": "SM_Int_Furniture_13",
+      "kind": "updated",
+      "loc": [
+        10822.0,
+        -2555.0,
+        800.0
+      ],
+      "yaw": 0,
+      "support": "Floor",
+      "errorCm": 0.0,
+      "note": "UPDATED \u00b7 support=Floor \u00b7 err=0.0 cm"
+    },
+    {
+      "id": "LM_GrandTeahouse_Sp_Atrium_Bay1",
+      "variant": "SM_Int_Furniture_14",
+      "kind": "updated",
+      "loc": [
+        10776.0,
+        -2656.0,
+        800.0
+      ],
+      "yaw": -180,
+      "support": "Floor",
+      "errorCm": 0.0,
+      "note": "UPDATED \u00b7 support=Floor \u00b7 err=0.0 cm"
+    },
+    {
+      "id": "LM_GrandTeahouse_Sp_Atrium_Bay2",
+      "variant": "SM_Int_Furniture_14",
+      "kind": "updated",
+      "loc": [
+        10870.0,
+        -2656.0,
+        800.0
+      ],
+      "yaw": -180,
+      "support": "Floor",
+      "errorCm": 0.0,
+      "note": "UPDATED \u00b7 support=Floor \u00b7 err=0.0 cm"
+    },
+    {
+      "id": "LM_GrandTeahouse_Sp_Atrium_Bay3",
+      "variant": "SM_Int_Furniture_18",
+      "kind": "updated",
+      "loc": [
+        10968.0,
+        -2438.0,
+        800.0
+      ],
+      "yaw": 0,
+      "support": "Floor",
+      "errorCm": 0.0,
+      "note": "UPDATED \u00b7 support=Floor \u00b7 err=0.0 cm"
+    },
+    {
+      "id": "LM_GrandTeahouse_Sp_Atrium_Bay4",
+      "variant": "SM_Int_Furniture_37",
+      "kind": "updated",
+      "loc": [
+        10898.0,
+        -3048.0,
+        800.0
+      ],
+      "yaw": -180,
+      "support": "Floor",
+      "errorCm": 0.0,
+      "note": "UPDATED \u00b7 support=Floor \u00b7 err=0.0 cm"
+    },
+    {
+      "id": "LM_GrandTeahouse_Sp_Atrium_Bay5",
+      "variant": "SM_Int_Furniture_08",
+      "kind": "updated",
+      "loc": [
+        10854.0,
+        -2964.0,
+        800.0
+      ],
+      "yaw": 0,
+      "support": "Floor",
+      "errorCm": 0.0,
+      "note": "UPDATED \u00b7 support=Floor \u00b7 err=0.0 cm"
+    },
+    {
+      "id": "LM_GrandTeahouse_Sp_Atrium_Bay6",
+      "variant": "SM_Int_Furniture_08",
+      "kind": "updated",
+      "loc": [
+        10936.0,
+        -2964.0,
+        800.0
+      ],
+      "yaw": 0,
+      "support": "Floor",
+      "errorCm": 0.0,
+      "note": "UPDATED \u00b7 support=Floor \u00b7 err=0.0 cm"
+    },
+    {
+      "id": "LM_GrandTeahouse_Sp_Atrium_Bay7",
+      "variant": "SM_Int_Decor_01",
+      "kind": "added",
+      "loc": [
+        10985.0,
+        -3142.0,
+        800.0
+      ],
+      "yaw": -90,
+      "support": "Floor",
+      "errorCm": 0.238,
+      "note": "ADDED \u00b7 support=Floor \u00b7 err=0.238 cm"
+    },
+    {
+      "id": "LM_GrandTeahouse_Sp_Atrium_Set0_0",
+      "variant": "SM_Int_Decor_17",
+      "kind": "updated",
+      "loc": [
+        10860.0,
+        -2543.0,
+        878.0
+      ],
+      "yaw": 0,
+      "support": "Furniture",
+      "errorCm": 0.226,
+      "note": "UPDATED \u00b7 support=Furniture \u00b7 err=0.226 cm"
+    },
+    {
+      "id": "LM_GrandTeahouse_Sp_Atrium_Set0_1",
+      "variant": "SM_Trace_Ceramic_01",
+      "kind": "updated",
+      "loc": [
+        10855.0,
+        -2576.0,
+        878.0
+      ],
+      "yaw": 0,
+      "support": "Furniture",
+      "errorCm": 0.25,
+      "note": "UPDATED \u00b7 support=Furniture \u00b7 err=0.25 cm"
+    },
+    {
+      "id": "LM_GrandTeahouse_Sp_Atrium_Set0_2",
+      "variant": "SM_Trace_Meal_06",
+      "kind": "updated",
+      "loc": [
+        10784.0,
+        -2555.0,
+        878.0
+      ],
+      "yaw": 0,
+      "support": "Furniture",
+      "errorCm": 0.236,
+      "note": "UPDATED \u00b7 support=Furniture \u00b7 err=0.236 cm"
+    },
+    {
+      "id": "LM_GrandTeahouse_Sp_Atrium_Set0_3",
+      "variant": "SM_Trace_Ceramic_09",
+      "kind": "updated",
+      "loc": [
+        10784.0,
+        -2532.0,
+        878.0
+      ],
+      "yaw": 0,
+      "support": "Furniture",
+      "errorCm": 0.249,
+      "note": "UPDATED \u00b7 support=Furniture \u00b7 err=0.249 cm"
+    },
+    {
+      "id": "LM_GrandTeahouse_Sp_Atrium_Set0_4",
+      "variant": "SM_Trace_Ceramic_06",
+      "kind": "updated",
+      "loc": [
+        10784.0,
+        -2576.0,
+        878.0
+      ],
+      "yaw": 0,
+      "support": "Furniture",
+      "errorCm": 0.072,
+      "note": "UPDATED \u00b7 support=Furniture \u00b7 err=0.072 cm"
+    },
+    {
+      "id": "LM_GrandTeahouse_Sp_Atrium_Set4_0",
+      "variant": "SM_Int_Decor_11",
+      "kind": "updated",
+      "loc": [
+        10865.0,
+        -3061.0,
+        878.0
+      ],
+      "yaw": -180,
+      "support": "Furniture",
+      "errorCm": 0.234,
+      "note": "UPDATED \u00b7 support=Furniture \u00b7 err=0.234 cm"
+    },
+    {
+      "id": "LM_GrandTeahouse_Sp_Atrium_Set4_1",
+      "variant": "SM_Trace_Meal_10",
+      "kind": "updated",
+      "loc": [
+        10932.0,
+        -3039.0,
+        878.0
+      ],
+      "yaw": -180,
+      "support": "Furniture",
+      "errorCm": 0.236,
+      "note": "UPDATED \u00b7 support=Furniture \u00b7 err=0.236 cm"
+    },
+    {
+      "id": "LM_GrandTeahouse_Sp_Atrium_Set4_2",
+      "variant": "SM_Trace_Ceramic_15",
+      "kind": "updated",
+      "loc": [
+        10932.0,
+        -3068.0,
+        878.0
+      ],
+      "yaw": -180,
+      "support": "Furniture",
+      "errorCm": 0.081,
+      "note": "UPDATED \u00b7 support=Furniture \u00b7 err=0.081 cm"
+    },
+    {
+      "id": "LM_GrandTeahouse_Sp_Atrium_Set4_3",
+      "variant": "SM_Trace_Ceramic_22",
+      "kind": "updated",
+      "loc": [
+        10859.0,
+        -3027.0,
+        878.0
+      ],
+      "yaw": -180,
+      "support": "Furniture",
+      "errorCm": 0.0,
+      "note": "UPDATED \u00b7 support=Furniture \u00b7 err=0.0 cm"
+    },
+    {
+      "id": "LM_GrandTeahouse_Sp_Atrium_Stage_0_0",
+      "variant": "SM_Light_StreetLantern_05",
+      "kind": "retained",
+      "loc": [
+        10880.0,
+        -2504.0,
+        1503
+      ],
+      "yaw": -90,
+      "support": "CeilingBeam",
+      "errorCm": 0.0,
+      "note": "RETAINED \u00b7 support=CeilingBeam \u00b7 err=0.0 cm"
+    },
+    {
+      "id": "LM_GrandTeahouse_Sp_Atrium_Stage_0_2",
+      "variant": "SM_Light_StreetLantern_05",
+      "kind": "retained",
+      "loc": [
+        10880.0,
+        -3096.0,
+        1503
+      ],
+      "yaw": -90,
+      "support": "CeilingBeam",
+      "errorCm": 0.0,
+      "note": "RETAINED \u00b7 support=CeilingBeam \u00b7 err=0.0 cm"
+    },
+    {
+      "id": "LM_GrandTeahouse_Sp_Atrium_Stage_1_0",
+      "variant": "SM_Light_StreetLantern_05",
+      "kind": "retained",
+      "loc": [
+        11146.0,
+        -2504.0,
+        1503
+      ],
+      "yaw": -90,
+      "support": "CeilingBeam",
+      "errorCm": 0.0,
+      "note": "RETAINED \u00b7 support=CeilingBeam \u00b7 err=0.0 cm"
+    },
+    {
+      "id": "LM_GrandTeahouse_Sp_Atrium_Stage_1_2",
+      "variant": "SM_Light_StreetLantern_05",
+      "kind": "retained",
+      "loc": [
+        11146.0,
+        -3096.0,
+        1503
+      ],
+      "yaw": -90,
+      "support": "CeilingBeam",
+      "errorCm": 0.0,
+      "note": "RETAINED \u00b7 support=CeilingBeam \u00b7 err=0.0 cm"
+    },
+    {
+      "id": "LM_GrandTeahouse_Sp_Atrium_Stage_2_0",
+      "variant": "SM_Light_StreetLantern_05",
+      "kind": "retained",
+      "loc": [
+        11430.0,
+        -2504.0,
+        1503
+      ],
+      "yaw": -90,
+      "support": "CeilingBeam",
+      "errorCm": 0.0,
+      "note": "RETAINED \u00b7 support=CeilingBeam \u00b7 err=0.0 cm"
+    },
+    {
+      "id": "LM_GrandTeahouse_Sp_Atrium_Stage_2_2",
+      "variant": "SM_Light_StreetLantern_05",
+      "kind": "retained",
+      "loc": [
+        11430.0,
+        -3096.0,
+        1503
+      ],
+      "yaw": -90,
+      "support": "CeilingBeam",
+      "errorCm": 0.0,
+      "note": "RETAINED \u00b7 support=CeilingBeam \u00b7 err=0.0 cm"
+    },
+    {
+      "id": "LM_GrandTeahouse_Sp_ClothStage_Bay0",
+      "variant": "SM_Int_Furniture_17",
+      "kind": "updated",
+      "loc": [
+        11292.0,
+        -2632.0,
+        839.0
+      ],
+      "yaw": 0,
+      "support": "Floor",
+      "errorCm": 0.0,
+      "note": "UPDATED \u00b7 support=Floor \u00b7 err=0.0 cm"
+    },
+    {
+      "id": "LM_GrandTeahouse_Sp_ClothStage_Bay1",
+      "variant": "SM_Int_Furniture_05",
+      "kind": "updated",
+      "loc": [
+        11276.0,
+        -2948.0,
+        839.0
+      ],
+      "yaw": -180,
+      "support": "Floor",
+      "errorCm": 0.0,
+      "note": "UPDATED \u00b7 support=Floor \u00b7 err=0.0 cm"
+    },
+    {
+      "id": "LM_GrandTeahouse_Sp_ClothStage_Bay2",
+      "variant": "SM_Int_Furniture_14",
+      "kind": "added",
+      "loc": [
+        11188.0,
+        -2952.0,
+        839.0
+      ],
+      "yaw": -90,
+      "support": "Floor",
+      "errorCm": 0.0,
+      "note": "ADDED \u00b7 support=Floor \u00b7 err=0.0 cm"
+    },
+    {
+      "id": "LM_GrandTeahouse_Sp_ClothStage_Bay3",
+      "variant": "SM_Int_Decor_01",
+      "kind": "added",
+      "loc": [
+        11198.0,
+        -2646.0,
+        839.0
+      ],
+      "yaw": -90,
+      "support": "Floor",
+      "errorCm": 0.238,
+      "note": "ADDED \u00b7 support=Floor \u00b7 err=0.238 cm"
+    },
+    {
+      "id": "LM_GrandTeahouse_Sp_ClothStage_Set0_0",
+      "variant": "SM_Int_Decor_17",
+      "kind": "updated",
+      "loc": [
+        11266.0,
+        -2632.0,
+        935.0
+      ],
+      "yaw": 0,
+      "support": "Furniture",
+      "errorCm": 0.226,
+      "note": "UPDATED \u00b7 support=Furniture \u00b7 err=0.226 cm"
+    },
+    {
+      "id": "LM_GrandTeahouse_Sp_ClothStage_Set0_1",
+      "variant": "SM_Trace_Ceramic_01",
+      "kind": "updated",
+      "loc": [
+        11312.0,
+        -2640.0,
+        935.0
+      ],
+      "yaw": 0,
+      "support": "Furniture",
+      "errorCm": 0.25,
+      "note": "UPDATED \u00b7 support=Furniture \u00b7 err=0.25 cm"
+    },
+    {
+      "id": "LM_GrandTeahouse_Sp_ClothStage_Set0_2",
+      "variant": "SM_Trace_Ceramic_09",
+      "kind": "updated",
+      "loc": [
+        11334.0,
+        -2625.0,
+        935.0
+      ],
+      "yaw": 0,
+      "support": "Furniture",
+      "errorCm": 0.249,
+      "note": "UPDATED \u00b7 support=Furniture \u00b7 err=0.249 cm"
+    },
+    {
+      "id": "LM_GrandTeahouse_Sp_ClothStage_Set0_3",
+      "variant": "SM_Trace_Meal_07",
+      "kind": "updated",
+      "loc": [
+        11313.0,
+        -2623.0,
+        935.0
+      ],
+      "yaw": 0,
+      "support": "Furniture",
+      "errorCm": 0.177,
+      "note": "UPDATED \u00b7 support=Furniture \u00b7 err=0.177 cm"
+    },
+    {
+      "id": "LM_GrandTeahouse_Sp_ClothStage_Set1_0",
+      "variant": "SM_Int_Decor_01",
+      "kind": "updated",
+      "loc": [
+        11310.0,
+        -2949.0,
+        935.0
+      ],
+      "yaw": -180,
+      "support": "Furniture",
+      "errorCm": 0.238,
+      "note": "UPDATED \u00b7 support=Furniture \u00b7 err=0.238 cm"
+    },
+    {
+      "id": "LM_GrandTeahouse_Sp_ClothStage_Set1_1",
+      "variant": "SM_Trace_Document_03",
+      "kind": "updated",
+      "loc": [
+        11270.0,
+        -2947.0,
+        935.0
+      ],
+      "yaw": -180,
+      "support": "Furniture",
+      "errorCm": 0.188,
+      "note": "UPDATED \u00b7 support=Furniture \u00b7 err=0.188 cm"
+    },
+    {
+      "id": "LM_GrandTeahouse_Sp_ClothStage_Set1_2",
+      "variant": "SM_Trace_Ceramic_01",
+      "kind": "updated",
+      "loc": [
+        11237.0,
+        -2955.0,
+        935.0
+      ],
+      "yaw": -180,
+      "support": "Furniture",
+      "errorCm": 0.25,
+      "note": "UPDATED \u00b7 support=Furniture \u00b7 err=0.25 cm"
+    },
+    {
+      "id": "LM_GrandTeahouse_Sp_ClothStage_Set1_3",
+      "variant": "SM_Trace_Medicine_05",
+      "kind": "updated",
+      "loc": [
+        11235.0,
+        -2940.0,
+        935.0
+      ],
+      "yaw": -180,
+      "support": "Furniture",
+      "errorCm": 0.0,
+      "note": "UPDATED \u00b7 support=Furniture \u00b7 err=0.0 cm"
+    },
+    {
+      "id": "LM_GrandTeahouse_Sp_DiningGalleries_Bay0",
+      "variant": "SM_Int_Furniture_13",
+      "kind": "updated",
+      "loc": [
+        10666.0,
+        -2536.0,
+        1180.0
+      ],
+      "yaw": -90,
+      "support": "Floor",
+      "errorCm": 0.0,
+      "note": "UPDATED \u00b7 support=Floor \u00b7 err=0.0 cm"
+    },
+    {
+      "id": "LM_GrandTeahouse_Sp_DiningGalleries_Bay1",
+      "variant": "SM_Int_Furniture_14",
+      "kind": "updated",
+      "loc": [
+        10672.0,
+        -2416.0,
+        1180.0
+      ],
+      "yaw": 90,
+      "support": "Floor",
+      "errorCm": 0.0,
+      "note": "UPDATED \u00b7 support=Floor \u00b7 err=0.0 cm"
+    },
+    {
+      "id": "LM_GrandTeahouse_Sp_DiningGalleries_Bay2",
+      "variant": "SM_Int_Furniture_14",
+      "kind": "updated",
+      "loc": [
+        10663.0,
+        -2655.0,
+        1180.0
+      ],
+      "yaw": 90,
+      "support": "Floor",
+      "errorCm": 0.0,
+      "note": "UPDATED \u00b7 support=Floor \u00b7 err=0.0 cm"
+    },
+    {
+      "id": "LM_GrandTeahouse_Sp_DiningGalleries_Bay3",
+      "variant": "SM_Int_Furniture_37",
+      "kind": "updated",
+      "loc": [
+        10669.0,
+        -3064.0,
+        1180.0
+      ],
+      "yaw": -90,
+      "support": "Floor",
+      "errorCm": 0.0,
+      "note": "UPDATED \u00b7 support=Floor \u00b7 err=0.0 cm"
+    },
+    {
+      "id": "LM_GrandTeahouse_Sp_DiningGalleries_Bay4",
+      "variant": "SM_Int_Furniture_08",
+      "kind": "updated",
+      "loc": [
+        10676.0,
+        -2945.0,
+        1180.0
+      ],
+      "yaw": 90,
+      "support": "Floor",
+      "errorCm": 0.0,
+      "note": "UPDATED \u00b7 support=Floor \u00b7 err=0.0 cm"
+    },
+    {
+      "id": "LM_GrandTeahouse_Sp_DiningGalleries_Bay5",
+      "variant": "SM_Int_Furniture_08",
+      "kind": "updated",
+      "loc": [
+        10664.0,
+        -3184.0,
+        1180.0
+      ],
+      "yaw": 90,
+      "support": "Floor",
+      "errorCm": 0.0,
+      "note": "UPDATED \u00b7 support=Floor \u00b7 err=0.0 cm"
+    },
+    {
+      "id": "LM_GrandTeahouse_Sp_DiningGalleries_Set0_0",
+      "variant": "SM_Int_Decor_17",
+      "kind": "updated",
+      "loc": [
+        10678.0,
+        -2574.0,
+        1258.0
+      ],
+      "yaw": -90,
+      "support": "Furniture",
+      "errorCm": 0.226,
+      "note": "UPDATED \u00b7 support=Furniture \u00b7 err=0.226 cm"
+    },
+    {
+      "id": "LM_GrandTeahouse_Sp_DiningGalleries_Set0_1",
+      "variant": "SM_Trace_Ceramic_01",
+      "kind": "updated",
+      "loc": [
+        10645.0,
+        -2569.0,
+        1258.0
+      ],
+      "yaw": -90,
+      "support": "Furniture",
+      "errorCm": 0.25,
+      "note": "UPDATED \u00b7 support=Furniture \u00b7 err=0.25 cm"
+    },
+    {
+      "id": "LM_GrandTeahouse_Sp_DiningGalleries_Set0_2",
+      "variant": "SM_Trace_Meal_06",
+      "kind": "updated",
+      "loc": [
+        10666.0,
+        -2498.0,
+        1258.0
+      ],
+      "yaw": -90,
+      "support": "Furniture",
+      "errorCm": 0.236,
+      "note": "UPDATED \u00b7 support=Furniture \u00b7 err=0.236 cm"
+    },
+    {
+      "id": "LM_GrandTeahouse_Sp_DiningGalleries_Set0_3",
+      "variant": "SM_Trace_Ceramic_09",
+      "kind": "updated",
+      "loc": [
+        10689.0,
+        -2498.0,
+        1258.0
+      ],
+      "yaw": -90,
+      "support": "Furniture",
+      "errorCm": 0.249,
+      "note": "UPDATED \u00b7 support=Furniture \u00b7 err=0.249 cm"
+    },
+    {
+      "id": "LM_GrandTeahouse_Sp_DiningGalleries_Set0_4",
+      "variant": "SM_Trace_Ceramic_06",
+      "kind": "updated",
+      "loc": [
+        10645.0,
+        -2498.0,
+        1258.0
+      ],
+      "yaw": -90,
+      "support": "Furniture",
+      "errorCm": 0.072,
+      "note": "UPDATED \u00b7 support=Furniture \u00b7 err=0.072 cm"
+    },
+    {
+      "id": "LM_GrandTeahouse_Sp_DiningGalleries_Set3_0",
+      "variant": "SM_Int_Decor_11",
+      "kind": "updated",
+      "loc": [
+        10682.0,
+        -3097.0,
+        1258.0
+      ],
+      "yaw": -90,
+      "support": "Furniture",
+      "errorCm": 0.234,
+      "note": "UPDATED \u00b7 support=Furniture \u00b7 err=0.234 cm"
+    },
+    {
+      "id": "LM_GrandTeahouse_Sp_DiningGalleries_Set3_1",
+      "variant": "SM_Trace_Meal_10",
+      "kind": "updated",
+      "loc": [
+        10660.0,
+        -3030.0,
+        1258.0
+      ],
+      "yaw": -90,
+      "support": "Furniture",
+      "errorCm": 0.236,
+      "note": "UPDATED \u00b7 support=Furniture \u00b7 err=0.236 cm"
+    },
+    {
+      "id": "LM_GrandTeahouse_Sp_DiningGalleries_Set3_2",
+      "variant": "SM_Trace_Ceramic_15",
+      "kind": "updated",
+      "loc": [
+        10689.0,
+        -3030.0,
+        1258.0
+      ],
+      "yaw": -90,
+      "support": "Furniture",
+      "errorCm": 0.081,
+      "note": "UPDATED \u00b7 support=Furniture \u00b7 err=0.081 cm"
+    },
+    {
+      "id": "LM_GrandTeahouse_Sp_DiningGalleries_Set3_3",
+      "variant": "SM_Trace_Ceramic_22",
+      "kind": "updated",
+      "loc": [
+        10648.0,
+        -3103.0,
+        1258.0
+      ],
+      "yaw": -90,
+      "support": "Furniture",
+      "errorCm": 0.0,
+      "note": "UPDATED \u00b7 support=Furniture \u00b7 err=0.0 cm"
+    },
+    {
+      "id": "LM_GrandTeahouse_Sp_Guestrooms_Bay0",
+      "variant": "SM_Int_Furniture_03",
+      "kind": "retained",
+      "loc": [
+        10938.0,
+        -2481.0,
+        1540.0
+      ],
+      "yaw": 0,
+      "support": "Floor",
+      "errorCm": 0.0,
+      "note": "RETAINED \u00b7 support=Floor \u00b7 err=0.0 cm"
+    },
+    {
+      "id": "LM_GrandTeahouse_Sp_Guestrooms_Bay1",
+      "variant": "SM_Int_Furniture_06",
+      "kind": "retained",
+      "loc": [
+        10756.0,
+        -2522.0,
+        1540.0
+      ],
+      "yaw": -90,
+      "support": "Floor",
+      "errorCm": 0.0,
+      "note": "RETAINED \u00b7 support=Floor \u00b7 err=0.0 cm"
+    },
+    {
+      "id": "LM_GrandTeahouse_Sp_Guestrooms_Bay2",
+      "variant": "SM_Int_Furniture_01",
+      "kind": "retained",
+      "loc": [
+        10917.0,
+        -3047.0,
+        1540.0
+      ],
+      "yaw": -180,
+      "support": "Floor",
+      "errorCm": 0.0,
+      "note": "RETAINED \u00b7 support=Floor \u00b7 err=0.0 cm"
+    },
+    {
+      "id": "LM_GrandTeahouse_Sp_Guestrooms_Bay3",
+      "variant": "SM_Int_Furniture_02",
+      "kind": "retained",
+      "loc": [
+        10910.0,
+        -2956.0,
+        1540.0
+      ],
+      "yaw": 0,
+      "support": "Floor",
+      "errorCm": 0.0,
+      "note": "RETAINED \u00b7 support=Floor \u00b7 err=0.0 cm"
+    },
+    {
+      "id": "LM_GrandTeahouse_Sp_Guestrooms_Bay4",
+      "variant": "SM_Int_Furniture_04",
+      "kind": "retained",
+      "loc": [
+        11082.0,
+        -3074.0,
+        1540.0
+      ],
+      "yaw": -90,
+      "support": "Floor",
+      "errorCm": 0.0,
+      "note": "RETAINED \u00b7 support=Floor \u00b7 err=0.0 cm"
+    },
+    {
+      "id": "LM_GrandTeahouse_Sp_Guestrooms_Bay5",
+      "variant": "SM_Int_Decor_02",
+      "kind": "retained",
+      "loc": [
+        11003.0,
+        -2625.0,
+        1540.0
+      ],
+      "yaw": -90,
+      "support": "Floor",
+      "errorCm": 0.218,
+      "note": "RETAINED \u00b7 support=Floor \u00b7 err=0.218 cm"
+    },
+    {
+      "id": "LM_GrandTeahouse_Sp_Guestrooms_Set2_0",
+      "variant": "SM_Int_Decor_01",
+      "kind": "retained",
+      "loc": [
+        10967.0,
+        -3067.0,
+        1618.0
+      ],
+      "yaw": -180,
+      "support": "Furniture",
+      "errorCm": 0.238,
+      "note": "RETAINED \u00b7 support=Furniture \u00b7 err=0.238 cm"
+    },
+    {
+      "id": "LM_GrandTeahouse_Sp_Guestrooms_Set2_1",
+      "variant": "SM_Trace_Document_04",
+      "kind": "retained",
+      "loc": [
+        10894.0,
+        -3040.0,
+        1618.0
+      ],
+      "yaw": -180,
+      "support": "Furniture",
+      "errorCm": 0.239,
+      "note": "RETAINED \u00b7 support=Furniture \u00b7 err=0.239 cm"
+    },
+    {
+      "id": "LM_GrandTeahouse_Sp_Guestrooms_Set2_2",
+      "variant": "SM_Trace_Personal_02",
+      "kind": "retained",
+      "loc": [
+        10942.0,
+        -3026.0,
+        1618.0
+      ],
+      "yaw": -180,
+      "support": "Furniture",
+      "errorCm": 0.0,
+      "note": "RETAINED \u00b7 support=Furniture \u00b7 err=0.0 cm"
+    },
+    {
+      "id": "LM_GrandTeahouse_Sp_Guestrooms_Set2_3",
+      "variant": "SM_Trace_Ceramic_09",
+      "kind": "retained",
+      "loc": [
+        10869.0,
+        -3060.0,
+        1618.0
+      ],
+      "yaw": -180,
+      "support": "Furniture",
+      "errorCm": 0.249,
+      "note": "RETAINED \u00b7 support=Furniture \u00b7 err=0.249 cm"
+    },
+    {
+      "id": "LM_GrandTeahouse_Sp_Guestrooms_Set2_4",
+      "variant": "SM_Trace_Textile_04",
+      "kind": "retained",
+      "loc": [
+        10914.0,
+        -3067.0,
+        1618.0
+      ],
+      "yaw": -180,
+      "support": "Furniture",
+      "errorCm": 0.25,
+      "note": "RETAINED \u00b7 support=Furniture \u00b7 err=0.25 cm"
+    },
+    {
+      "id": "LM_GrandTeahouse_Sp_Kitchen_Bay0",
+      "variant": "SM_Int_Furniture_07",
+      "kind": "retained",
+      "loc": [
+        10418.0,
+        -2059.0,
+        800.0
+      ],
+      "yaw": 0,
+      "support": "Floor",
+      "errorCm": 0.0,
+      "note": "RETAINED \u00b7 support=Floor \u00b7 err=0.0 cm"
+    },
+    {
+      "id": "LM_GrandTeahouse_Sp_Kitchen_Bay1",
+      "variant": "SM_Int_Furniture_10",
+      "kind": "retained",
+      "loc": [
+        10412.0,
+        -2372.0,
+        800.0
+      ],
+      "yaw": -180,
+      "support": "Floor",
+      "errorCm": 0.0,
+      "note": "RETAINED \u00b7 support=Floor \u00b7 err=0.0 cm"
+    },
+    {
+      "id": "LM_GrandTeahouse_Sp_Kitchen_Bay2",
+      "variant": "SM_Int_Decor_31",
+      "kind": "retained",
+      "loc": [
+        10522.0,
+        -2348.0,
+        800.0
+      ],
+      "yaw": -90,
+      "support": "Floor",
+      "errorCm": 0.234,
+      "note": "RETAINED \u00b7 support=Floor \u00b7 err=0.234 cm"
+    },
+    {
+      "id": "LM_GrandTeahouse_Sp_Kitchen_Bay3",
+      "variant": "SM_Int_Decor_37",
+      "kind": "retained",
+      "loc": [
+        10514.0,
+        -2390.0,
+        800.0
+      ],
+      "yaw": -90,
+      "support": "Floor",
+      "errorCm": 0.234,
+      "note": "RETAINED \u00b7 support=Floor \u00b7 err=0.234 cm"
+    },
+    {
+      "id": "LM_GrandTeahouse_Sp_Kitchen_Set0_0",
+      "variant": "SM_Int_Decor_07",
+      "kind": "retained",
+      "loc": [
+        10369.0,
+        -2043.0,
+        878.0
+      ],
+      "yaw": 0,
+      "support": "Furniture",
+      "errorCm": 0.215,
+      "note": "RETAINED \u00b7 support=Furniture \u00b7 err=0.215 cm"
+    },
+    {
+      "id": "LM_GrandTeahouse_Sp_Kitchen_Set0_1",
+      "variant": "SM_Int_Decor_08",
+      "kind": "retained",
+      "loc": [
+        10432.0,
+        -2041.0,
+        878.0
+      ],
+      "yaw": 0,
+      "support": "Furniture",
+      "errorCm": 0.218,
+      "note": "RETAINED \u00b7 support=Furniture \u00b7 err=0.218 cm"
+    },
+    {
+      "id": "LM_GrandTeahouse_Sp_Kitchen_Set0_2",
+      "variant": "SM_Trace_Meal_02",
+      "kind": "retained",
+      "loc": [
+        10404.0,
+        -2080.0,
+        878.0
+      ],
+      "yaw": 0,
+      "support": "Furniture",
+      "errorCm": 0.236,
+      "note": "RETAINED \u00b7 support=Furniture \u00b7 err=0.236 cm"
+    },
+    {
+      "id": "LM_GrandTeahouse_Sp_Kitchen_Set0_3",
+      "variant": "SM_Trace_Ceramic_02",
+      "kind": "retained",
+      "loc": [
+        10464.0,
+        -2077.0,
+        878.0
+      ],
+      "yaw": 0,
+      "support": "Furniture",
+      "errorCm": 0.0,
+      "note": "RETAINED \u00b7 support=Furniture \u00b7 err=0.0 cm"
+    },
+    {
+      "id": "LM_GrandTeahouse_Sp_Kitchen_Set0_4",
+      "variant": "SM_Trace_Ceramic_06",
+      "kind": "retained",
+      "loc": [
+        10368.0,
+        -2079.0,
+        878.0
+      ],
+      "yaw": 0,
+      "support": "Furniture",
+      "errorCm": 0.072,
+      "note": "RETAINED \u00b7 support=Furniture \u00b7 err=0.072 cm"
+    }
+  ],
+  "nextHandoff": "Phase 2 follow-up on LM_GrandTeahouse Kitchen & Guestrooms interior craft, west forecourt (CONN_D4_058 / STL_D4_029..041), and east ridge connectives (CONN_D4_016 / 023) after serialized UE5 sj-import -> sj-assemble -> PT-17/PT-19/PT-30 capture sign-off."
+}</script>
+<script>
+(function() {
+  "use strict";
+  var DATA = JSON.parse(document.getElementById("viewer-data").textContent);
+
+  document.getElementById("hdrRun").textContent = DATA.runId;
+  document.getElementById("hdrStatus").textContent = DATA.status;
+
+  // --- Tabs ---
+  var activeTab = "split";
+  var tabButtons = Array.prototype.slice.call(document.querySelectorAll("#tabNav button"));
+  function setTab(name) {
+    activeTab = name;
+    tabButtons.forEach(function(b) { b.classList.toggle("active", b.dataset.tab === name); });
+    document.querySelectorAll("main .panel").forEach(function(p) {
+      p.classList.toggle("active", p.id === "panel-" + name);
+    });
+  }
+  tabButtons.forEach(function(b) {
+    b.addEventListener("click", function() { setTab(b.dataset.tab); });
+  });
+
+  // --- Tab 1: Split-Screen Curtain Viewer ---
+  var camIdx = 2; // Start on AtriumReveal hero!
+  var wipePct = 50;
+  var zoom = 1;
+  var panX = 0, panY = 0;
+  var showDiff = false;
+  var peeking = false;
+
+  var splitStage = document.getElementById("splitStage");
+  var zoomLayer = document.getElementById("zoomLayer");
+  var imgBefore = document.getElementById("imgBefore");
+  var imgAfter = document.getElementById("imgAfter");
+  var imgDiff = document.getElementById("imgDiff");
+  var beforeClip = document.getElementById("beforeClip");
+  var curtainLine = document.getElementById("curtainLine");
+  var curtainHandle = document.getElementById("curtainHandle");
+  var wipeSlider = document.getElementById("wipeSlider");
+  var btnDiff = document.getElementById("btnDiff");
+
+  function applyWipe() {
+    var pct = peeking ? 100 : wipePct;
+    beforeClip.style.clipPath = "inset(0 " + (100 - pct) + "% 0 0)";
+    curtainLine.style.left = pct + "%";
+    curtainHandle.style.left = pct + "%";
+    curtainLine.style.display = showDiff ? "none" : "block";
+    curtainHandle.style.display = showDiff ? "none" : "grid";
+    wipeSlider.value = String(Math.round(wipePct));
+    document.getElementById("tagLeft").textContent = showDiff ? "PIXEL DIFF HEATMAP (4.5×)" : (peeking ? "PEEKING BASELINE (SPACE)" : "BASELINE (v0.2.8)");
+  }
+
+  function applyZoom() {
+    zoomLayer.style.transform = "translate(" + panX + "px," + panY + "px) scale(" + zoom + ")";
+    splitStage.classList.toggle("panning", zoom > 1);
+    document.querySelectorAll("[data-zoom]").forEach(function(b) {
+      b.classList.toggle("active", Number(b.dataset.zoom) === zoom);
+    });
+  }
+
+  function loadCamera(idx) {
+    camIdx = (idx + DATA.cameras.length) % DATA.cameras.length;
+    var c = DATA.cameras[camIdx];
+    imgBefore.src = "images/baseline/" + c.id + ".jpg";
+    imgAfter.src = "images/final/" + c.id + ".jpg";
+    imgDiff.src = "images/diffs/" + c.id + ".jpg";
+    document.getElementById("camTitle").textContent = c.id + " · " + c.title + " [" + c.board + "]";
+    document.getElementById("camCoords").textContent =
+      "XYZ (" + c.loc.join(", ") + ") cm · yaw " + c.yaw + "° · pitch " + c.pitch + "° · HFOV " + c.hfov + "° · " + c.mood;
+    document.getElementById("camCritique").textContent = c.critique;
+    document.getElementById("camVerdict").textContent = c.verdict;
+    document.getElementById("camDiffStat").textContent =
+      "Pixels changed: " + c.diffStats.pctChanged + "% · Mean ΔRGB: " + c.diffStats.meanAbsDiff;
+    document.querySelectorAll(".thumb").forEach(function(el, i) {
+      el.classList.toggle("active", i === camIdx);
+    });
+    applyWipe();
+  }
+
+  // Build thumbnail strip
+  var thumbStrip = document.getElementById("thumbStrip");
+  DATA.cameras.forEach(function(c, i) {
+    var d = document.createElement("div");
+    d.className = "thumb";
+    d.innerHTML = '<img src="images/final/' + c.id + '.jpg" alt="' + c.id + '"><div class="cap"><b>' + c.id + '</b><span>' + c.board + '</span></div>';
+    d.addEventListener("click", function() { loadCamera(i); });
+    thumbStrip.appendChild(d);
+  });
+
+  document.getElementById("btnPrevCam").addEventListener("click", function() { loadCamera(camIdx - 1); });
+  document.getElementById("btnNextCam").addEventListener("click", function() { loadCamera(camIdx + 1); });
+  wipeSlider.addEventListener("input", function() { wipePct = Number(wipeSlider.value); applyWipe(); });
+  document.querySelectorAll("[data-zoom]").forEach(function(b) {
+    b.addEventListener("click", function() {
+      zoom = Number(b.dataset.zoom);
+      if (zoom === 1) { panX = 0; panY = 0; }
+      applyZoom();
+    });
+  });
+  function toggleDiff() {
+    showDiff = !showDiff;
+    imgDiff.classList.toggle("show", showDiff);
+    btnDiff.classList.toggle("active", showDiff);
+    applyWipe();
+  }
+  btnDiff.addEventListener("click", toggleDiff);
+
+  var draggingWipe = false, draggingPan = false, lastX = 0, lastY = 0;
+  splitStage.addEventListener("pointerdown", function(e) {
+    splitStage.setPointerCapture(e.pointerId);
+    if (zoom > 1 && e.shiftKey || (zoom > 1 && e.button === 1)) {
+      draggingPan = true; lastX = e.clientX; lastY = e.clientY;
+    } else if (zoom > 1) {
+      draggingPan = true; lastX = e.clientX; lastY = e.clientY;
+    } else {
+      draggingWipe = true;
+      var r = splitStage.getBoundingClientRect();
+      wipePct = Math.max(0, Math.min(100, ((e.clientX - r.left) / r.width) * 100));
+      applyWipe();
+    }
+  });
+  splitStage.addEventListener("pointermove", function(e) {
+    if (draggingWipe) {
+      var r = splitStage.getBoundingClientRect();
+      wipePct = Math.max(0, Math.min(100, ((e.clientX - r.left) / r.width) * 100));
+      applyWipe();
+    } else if (draggingPan) {
+      panX += e.clientX - lastX;
+      panY += e.clientY - lastY;
+      lastX = e.clientX; lastY = e.clientY;
+      applyZoom();
+    }
+  });
+  splitStage.addEventListener("pointerup", function() { draggingWipe = false; draggingPan = false; });
+
+  // --- Tab 2: Cycle Progression Scrubber ---
+  var cycleCamIdx = 2;
+  var stageIdx = 5;
+  var cycleCamBtns = document.getElementById("cycleCamBtns");
+  var stageCards = document.getElementById("stageCards");
+  var cycleSlider = document.getElementById("cycleSlider");
+
+  function renderCycle() {
+    var cam = DATA.cameras[cycleCamIdx];
+    var st = DATA.stages[stageIdx];
+    document.getElementById("cycleImg").src = st.dir + "/" + cam.id + ".jpg";
+    document.getElementById("cycleTag").textContent = st.label.toUpperCase() + " · " + cam.id + " (" + cam.board + ")";
+    document.getElementById("cycleTriTag").textContent = "Ext " + st.extTris.toLocaleString() + " tris · Int " + st.intTris.toLocaleString() + " tris";
+    document.getElementById("cycleStageLabel").textContent = st.label + " (" + st.verdict + ")";
+    document.getElementById("stageDetail").innerHTML =
+      '<b style="color:var(--gold);">' + st.label + ' — ' + st.verdict + ':</b> ' + st.summary;
+    cycleSlider.value = String(stageIdx);
+    Array.prototype.slice.call(cycleCamBtns.children).forEach(function(b, i) { b.classList.toggle("active", i === cycleCamIdx); });
+    Array.prototype.slice.call(stageCards.children).forEach(function(c, i) { c.classList.toggle("active", i === stageIdx); });
+  }
+
+  DATA.cameras.forEach(function(c, i) {
+    var b = document.createElement("button");
+    b.className = "btn";
+    b.textContent = c.id;
+    b.addEventListener("click", function() { cycleCamIdx = i; renderCycle(); });
+    cycleCamBtns.appendChild(b);
+  });
+  DATA.stages.forEach(function(st, i) {
+    var div = document.createElement("div");
+    div.className = "stage-card";
+    var cls = st.verdict.indexOf("PASS") >= 0 || st.verdict.indexOf("VERIFIED") >= 0 ? "pass" : (st.verdict.indexOf("REJECT") >= 0 ? "fail" : "warn");
+    div.innerHTML = '<div class="top"><span>' + st.label + '</span><span class="badge ' + cls + '">' + st.verdict.split(" ")[0] + '</span></div>' +
+      '<div style="font-size:11px;color:var(--paper-dim);margin-top:4px;">Int ' + st.intTris.toLocaleString() + ' tris</div>';
+    div.addEventListener("click", function() { stageIdx = i; renderCycle(); });
+    stageCards.appendChild(div);
+  });
+  cycleSlider.addEventListener("input", function() { stageIdx = Number(cycleSlider.value); renderCycle(); });
+
+  // --- Tab 3: 360 Turntable ---
+  var orbitIdx = 0;
+  var orbitTimer = null;
+  var orbitImg = document.getElementById("orbitImg");
+  var orbitSlider = document.getElementById("orbitSlider");
+  var orbitBox = document.getElementById("orbitBox");
+  // Preload turntable images
+  DATA.turntableFrames.forEach(function(src) { var im = new Image(); im.src = src; });
+  function renderOrbit() {
+    var n = DATA.turntableFrames.length;
+    orbitIdx = (orbitIdx % n + n) % n;
+    orbitImg.src = DATA.turntableFrames[orbitIdx];
+    orbitSlider.value = String(orbitIdx);
+    var deg = Math.round(orbitIdx * (360 / n));
+    document.getElementById("orbitReadout").textContent = deg + "° (" + (orbitIdx + 1) + "/" + n + ")";
+    document.getElementById("orbitAngleTag").textContent = deg + "°";
+  }
+  document.getElementById("btnOrbitPrev").addEventListener("click", function() { orbitIdx--; renderOrbit(); });
+  document.getElementById("btnOrbitNext").addEventListener("click", function() { orbitIdx++; renderOrbit(); });
+  orbitSlider.addEventListener("input", function() { orbitIdx = Number(orbitSlider.value); renderOrbit(); });
+  var btnSpin = document.getElementById("btnOrbitSpin");
+  btnSpin.addEventListener("click", function() {
+    if (orbitTimer) {
+      clearInterval(orbitTimer); orbitTimer = null; btnSpin.classList.remove("active"); btnSpin.textContent = "Auto-Spin";
+    } else {
+      btnSpin.classList.add("active"); btnSpin.textContent = "Stop Spin";
+      orbitTimer = setInterval(function() { orbitIdx++; renderOrbit(); }, 320);
+    }
+  });
+  var orbitDrag = false, orbitStartX = 0, orbitStartIdx = 0;
+  orbitBox.addEventListener("pointerdown", function(e) {
+    orbitBox.setPointerCapture(e.pointerId);
+    orbitDrag = true; orbitStartX = e.clientX; orbitStartIdx = orbitIdx;
+  });
+  orbitBox.addEventListener("pointermove", function(e) {
+    if (!orbitDrag) return;
+    var step = Math.round((e.clientX - orbitStartX) / 28);
+    orbitIdx = orbitStartIdx + step;
+    renderOrbit();
+  });
+  orbitBox.addEventListener("pointerup", function() { orbitDrag = false; });
+
+  // --- Tab 4: Interactive 2D Landmark Plan (SVG) ---
+  // World coordinates -> SVG: X in [8800, 12000] -> [40, 880], Y in [-4200, -1400] -> [640, 40] (North up = +Y up)
+  function wx(x) { return 40 + ((x - 8800) / 3200) * 840; }
+  function wy(y) { return 640 - ((y - (-4200)) / 2800) * 600; }
+  function svgEl(tag, attrs, text) {
+    var el = document.createElementNS("http://www.w3.org/2000/svg", tag);
+    Object.keys(attrs || {}).forEach(function(k) { el.setAttribute(k, String(attrs[k])); });
+    if (text) el.textContent = text;
+    return el;
+  }
+
+  function buildPlan() {
+    var svg = document.getElementById("planSvg");
+    svg.innerHTML = "";
+    // Grid lines
+    for (var gx = 9000; gx <= 11800; gx += 400) {
+      svg.appendChild(svgEl("line", {x1: wx(gx), y1: 30, x2: wx(gx), y2: 650, stroke: "#23201c", "stroke-width": 1}));
+      svg.appendChild(svgEl("text", {x: wx(gx), y: 668, fill: "#6f675a", "font-size": 10, "text-anchor": "middle"}, "X=" + gx));
+    }
+    for (var gy = -4000; gy <= -1600; gy += 400) {
+      svg.appendChild(svgEl("line", {x1: 30, y1: wy(gy), x2: 890, y2: wy(gy), stroke: "#23201c", "stroke-width": 1}));
+      svg.appendChild(svgEl("text", {x: 8, y: wy(gy) + 3, fill: "#6f675a", "font-size": 10}, gy));
+    }
+    // Landmark outer footprint: local X in [-1250,1250], Y in [-1050,1050] -> world X in [9750, 11850], Y in [-4050, -1550]
+    svg.appendChild(svgEl("rect", {
+      x: wx(9750), y: wy(-1550), width: wx(11850) - wx(9750), height: wy(-4050) - wy(-1550),
+      fill: "rgba(210,166,89,0.06)", stroke: "#d2a659", "stroke-width": 2
+    }));
+    // Inner hall boundary (local Y = -200 -> world X = 10600)
+    svg.appendChild(svgEl("line", {x1: wx(10600), y1: wy(-1550), x2: wx(10600), y2: wy(-4050), stroke: "#8a7a60", "stroke-dasharray": "5 4", "stroke-width": 1.5}));
+
+    // Named spaces (world rects from local clearBoxCm)
+    var rooms = [
+      {name: "Forecourt", x0: 9750, x1: 10600, y0: -4000, y1: -1600, fill: "rgba(120,120,115,0.10)"},
+      {name: "Kitchen (L0)", x0: 10280, x1: 10680, y0: -2440, y1: -2000, fill: "rgba(186,124,78,0.16)"},
+      {name: "Atrium Void (L0-L1)", x0: 10600, x1: 11450, y0: -3200, y1: -2400, fill: "rgba(126,163,142,0.14)"},
+      {name: "ClothStage (Z+39)", x0: 11050, x1: 11400, y0: -3095, y1: -2505, fill: "rgba(75,108,140,0.28)"},
+      {name: "DiningGalleries (L1)", x0: 10600, x1: 10850, y0: -3220, y1: -2380, fill: "rgba(210,166,89,0.15)"},
+      {name: "Grand Stair F1 (220.5cm)", x0: 10838, x1: 11608, y0: -3520, y1: -3280, fill: "rgba(194,75,51,0.22)"},
+      {name: "Upper Stair F2 (220.5cm)", x0: 10838, x1: 11608, y0: -2320, y1: -2080, fill: "rgba(194,75,51,0.16)"},
+      {name: "Guestrooms (L2)", x0: 10630, x1: 11130, y0: -3200, y1: -2400, fill: "rgba(150,130,180,0.08)"},
+    ];
+    rooms.forEach(function(rm) {
+      svg.appendChild(svgEl("rect", {
+        x: wx(rm.x0), y: wy(rm.y1), width: wx(rm.x1) - wx(rm.x0), height: wy(rm.y0) - wy(rm.y1),
+        fill: rm.fill, stroke: "#4a4338", "stroke-width": 1
+      }));
+      svg.appendChild(svgEl("text", {
+        x: wx((rm.x0 + rm.x1) / 2), y: wy((rm.y0 + rm.y1) / 2), fill: "#d5cbb8",
+        "font-size": 10.5, "font-weight": 600, "text-anchor": "middle"
+      }, rm.name));
+    });
+
+    // Doors
+    [[9750, -2800, "Door_01"], [10600, -2800, "Door_02"]].forEach(function(dr) {
+      svg.appendChild(svgEl("rect", {x: wx(dr[0]) - 5, y: wy(dr[1]) - 14, width: 10, height: 28, fill: "#d2a659", rx: 2}));
+      svg.appendChild(svgEl("text", {x: wx(dr[0]), y: wy(dr[1]) - 18, fill: "#f2dfb8", "font-size": 10, "text-anchor": "middle"}, dr[2]));
+    });
+
+    // Markers
+    var colorMap = {added: "#54c278", updated: "#e0a542", removed: "#d95448", rebuilt: "#4fa3e0", retained: "#7d776c"};
+    var detailBox = document.getElementById("mapDetail");
+    DATA.markers.forEach(function(m) {
+      var cx = wx(m.loc[0]), cy = wy(m.loc[1]);
+      var r = m.kind === "rebuilt" ? 7 : (m.kind === "added" || m.kind === "updated" ? 5 : 3.5);
+      var c = svgEl("circle", {
+        cx: cx, cy: cy, r: r, fill: colorMap[m.kind] || "#999", stroke: "#11100e", "stroke-width": 1.2, cursor: "pointer"
+      });
+      function show() {
+        detailBox.innerHTML =
+          '<b style="color:' + (colorMap[m.kind] || "#fff") + ';">' + m.id + '</b><br>' +
+          '<b>Status:</b> ' + m.kind.toUpperCase() + '<br>' +
+          '<b>Variant:</b> <code>' + m.variant + '</code><br>' +
+          '<b>Pose:</b> <code>(' + m.loc.join(", ") + ')</code> · yaw <code>' + m.yaw + '°</code><br>' +
+          '<b>Support:</b> ' + m.support + ' · <b>Measured Error:</b> <code>' + m.errorCm + ' cm</code><br>' +
+          '<span style="color:var(--paper-dim);">' + (m.note || "") + '</span>';
+      }
+      c.addEventListener("mouseenter", show);
+      c.addEventListener("click", show);
+      svg.appendChild(c);
+    });
+
+    // Camera Frustum Cones (clickable!)
+    var jumpWrap = document.getElementById("planCamJumps");
+    jumpWrap.innerHTML = "";
+    DATA.cameras.forEach(function(cam, idx) {
+      var cx = wx(cam.loc[0]), cy = wy(cam.loc[1]);
+      var rad = cam.yaw * Math.PI / 180;
+      var half = (cam.hfov * 0.42) * Math.PI / 180;
+      var len = 58;
+      var x1 = cx + Math.cos(rad - half) * len, y1 = cy - Math.sin(rad - half) * len;
+      var x2 = cx + Math.cos(rad + half) * len, y2 = cy - Math.sin(rad + half) * len;
+      var g = svgEl("g", {cursor: "pointer"});
+      g.appendChild(svgEl("polygon", {
+        points: cx + "," + cy + " " + x1 + "," + y1 + " " + x2 + "," + y2,
+        fill: "rgba(194,75,51,0.25)", stroke: "#c24b33", "stroke-width": 1.4
+      }));
+      g.appendChild(svgEl("circle", {cx: cx, cy: cy, r: 5.5, fill: "#c24b33", stroke: "#ede5d2", "stroke-width": 1.5}));
+      g.appendChild(svgEl("text", {x: cx + 8, y: cy - 6, fill: "#ffdcc4", "font-size": 10.5, "font-weight": 700}, cam.id));
+      g.addEventListener("click", function() {
+        loadCamera(idx);
+        setTab("split");
+      });
+      g.addEventListener("mouseenter", function() {
+        detailBox.innerHTML =
+          '<b style="color:var(--cinnabar);">Camera: ' + cam.id + ' (' + cam.board + ')</b><br>' +
+          '<b>Pose:</b> <code>(' + cam.loc.join(", ") + ')</code><br>' +
+          '<b>Angles:</b> yaw <code>' + cam.yaw + '°</code> · pitch <code>' + cam.pitch + '°</code> · HFOV <code>' + cam.hfov + '°</code><br>' +
+          '<p style="margin-top:6px;">' + cam.critique + '</p>' +
+          '<b style="color:var(--gold);">Click cone to inspect in Split-Screen Viewer →</b>';
+      });
+      svg.appendChild(g);
+
+      var jb = document.createElement("button");
+      jb.className = "btn";
+      jb.textContent = cam.id;
+      jb.addEventListener("click", function() { loadCamera(idx); setTab("split"); });
+      jumpWrap.appendChild(jb);
+    });
+  }
+
+  // --- Tab 5: Verification & Audit Dashboard ---
+  function buildAudit() {
+    var bp = DATA.baselineProbe, fp = DATA.finalProbe;
+    var kpis = [
+      {lbl: "Max Interior Support Error", val: fp.maxSupportErr + " cm", delta: "Baseline " + bp.maxSupportErr + " cm → 0 failing (<= 1.0 cm)"},
+      {lbl: "Grand Stair Clear Width", val: fp.f1Width + " cm", delta: "Baseline " + bp.f1Width + " cm → +26.5 cm (>= 204 cm)"},
+      {lbl: "Max Stair Rise (F1 / F2)", val: fp.f1Rise + " / " + fp.f2Rise + " cm", delta: "Baseline 17.27 / 18.00 cm (<= 18.0 cm)"},
+      {lbl: "Min Stair Headroom", val: fp.f1Head + " / " + fp.f2Head + " cm", delta: "Both flights >= 320 cm requirement"},
+      {lbl: "Baseboard Light-Leak Gaps", val: String(fp.perimeterGaps), delta: "Baseline " + bp.perimeterGaps + " gaps → 0 (>= 24 cm sealed skirt)"},
+      {lbl: "Door Sweep (211 angles)", val: "0 / 0 clashes", delta: "Door_01 & Door_02 PASS full-arc sweep"},
+      {lbl: "Neighbor BVH Crossings", val: String(fp.neighborCrossings), delta: "All 8 nearby D4 kits clear (>= 274.9 cm)"},
+      {lbl: "Ext / Int Geometry", val: (fp.extTris/1000).toFixed(1) + "k / " + (fp.intTris/1000).toFixed(1) + "k", delta: "Ext +" + (fp.extTris-bp.extTris).toLocaleString() + " · Int +" + (fp.intTris-bp.intTris).toLocaleString() + " tris"},
+      {lbl: "Catalog Bounds Fit", val: fp.intInBounds ? "EXACT PASS" : "OVER", delta: "Fixed Baseline Int ±1241 → exact ±1240 cm"},
+      {lbl: "Clock & Cycles", val: DATA.clock.cyclesCompleted + " Cycles", delta: "Finished inside 120m budget (Scope Freeze 19:42Z)"},
+    ];
+    var grid = document.getElementById("kpiGrid");
+    kpis.forEach(function(k) {
+      var d = document.createElement("div");
+      d.className = "kpi";
+      d.innerHTML = '<div class="lbl">' + k.lbl + '</div><div class="val">' + k.val + '</div><div class="delta">' + k.delta + '</div>';
+      grid.appendChild(d);
+    });
+
+    var gl = document.getElementById("gateList");
+    DATA.gates.forEach(function(g) {
+      var d = document.createElement("div");
+      d.className = "gate-card";
+      d.innerHTML = '<div><div class="gname">' + g.name + '</div><div class="gdet">' + g.detail + '</div></div>' +
+        '<span class="badge pass">' + g.status + '</span>';
+      gl.appendChild(d);
+    });
+
+    var hashBody = document.getElementById("hashBody");
+    var hashFilter = document.getElementById("hashFilter");
+    function renderHashes() {
+      var q = hashFilter.value.trim().toLowerCase();
+      var filtered = DATA.hashes.filter(function(r) {
+        return !q || r.path.toLowerCase().indexOf(q) >= 0 || r.storage.toLowerCase().indexOf(q) >= 0 || r.status.toLowerCase().indexOf(q) >= 0;
+      });
+      document.getElementById("hashCount").textContent = filtered.length + " / " + DATA.hashes.length + " files";
+      hashBody.innerHTML = filtered.map(function(r) {
+        return '<tr><td class="mono">' + r.path + '</td><td><span class="badge warn">' + r.status + '</span></td>' +
+          '<td>' + r.storage + '</td><td class="mono">' + r.baseBytes.toLocaleString() + '</td>' +
+          '<td class="mono">' + r.retainedBytes.toLocaleString() + '</td><td class="mono">' + r.retainedSHA256.slice(0, 16) + '…</td></tr>';
+      }).join("");
+    }
+    hashFilter.addEventListener("input", renderHashes);
+    renderHashes();
+    document.getElementById("handoffNext").textContent = DATA.nextHandoff;
+  }
+
+  // --- Global Keyboard Shortcuts ---
+  window.addEventListener("keydown", function(e) {
+    if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")) return;
+    if (activeTab === "split") {
+      if (e.key === "ArrowLeft") { e.preventDefault(); loadCamera(camIdx - 1); }
+      else if (e.key === "ArrowRight") { e.preventDefault(); loadCamera(camIdx + 1); }
+      else if (e.key === " ") { e.preventDefault(); peeking = true; applyWipe(); }
+      else if (e.key === "1") { zoom = 1; panX = 0; panY = 0; applyZoom(); }
+      else if (e.key === "2") { zoom = 2; applyZoom(); }
+      else if (e.key === "4") { zoom = 4; applyZoom(); }
+      else if (e.key === "d" || e.key === "D") { toggleDiff(); }
+    } else if (activeTab === "orbit") {
+      if (e.key === "ArrowLeft") { e.preventDefault(); orbitIdx--; renderOrbit(); }
+      else if (e.key === "ArrowRight") { e.preventDefault(); orbitIdx++; renderOrbit(); }
+    } else if (activeTab === "cycles") {
+      if (e.key === "ArrowLeft") { e.preventDefault(); stageIdx = Math.max(0, stageIdx - 1); renderCycle(); }
+      else if (e.key === "ArrowRight") { e.preventDefault(); stageIdx = Math.min(DATA.stages.length - 1, stageIdx + 1); renderCycle(); }
+    }
+  });
+  window.addEventListener("keyup", function(e) {
+    if (e.key === " " && peeking) { peeking = false; applyWipe(); }
+  });
+
+  loadCamera(2);
+  renderCycle();
+  renderOrbit();
+  buildPlan();
+  buildAudit();
+})();
+</script>
+</body>
+</html>

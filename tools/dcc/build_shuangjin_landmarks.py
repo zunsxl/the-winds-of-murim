@@ -88,6 +88,23 @@ def perimeter(m, x, y, peak, style):
         if not (shrine or civic):
             m.box(STONE,0,-36,-40,320,72,35,hit=True)
             m.box(STONE,0,-45,-5,320,54,5)
+            if m.row['category'] == 'GrandTeahouse':
+                # Grand Teahouse west entrance portal craft (1B / 5B):
+                # Formal carved signboard plaque under gatehouse eave + flanking bracketed lantern arms + stone shoes
+                m.box(WOOD, 0, -48, 286, 258, 12, 54)
+                m.box(WOOD, 0, -54, 336, 272, 16, 8)
+                m.box(WOOD, 0, -54, 282, 272, 16, 8)
+                m.box('key', 0, -55, 294, 232, 3, 38)
+                for s in (-1, 1):
+                    # Carved side brackets supporting signboard & stone drum shoes at gate jambs
+                    m.box(WOOD, s*132, -48, 286, 10, 18, 56)
+                    m.box(STONE, s*178, -28, -40, 42, 46, 56)
+                    # Bracketed timber lantern hanger arms flanking Door_01 (strictly inside Y >= -1125)
+                    m.box(WOOD, s*207, -46, 294, 10, 34, 10)
+                    m.beam(WOOD, (s*207, -34, 262), (s*207, -58, 294), 7, 7)
+                    m.box(WOOD, s*207, -58, 260, 22, 22, 34)
+                    m.box(WOOD, s*207, -58, 294, 26, 26, 4)
+                    m.box(WOOD, s*207, -58, 256, 25, 25, 4)
         else:
             m.box(STONE,0,-6,-40,320,12,35,hit=True)
         with m.at(y=112 if shrine else 92):
@@ -130,10 +147,15 @@ def hall_shell(m, x, y, peak, style):
     levels = [0,pitch] + ([740] if m.row['category']=='GrandTeahouse' else [])
     if shrine:
         levels = [0]
+    tea = m.row['category'] == 'GrandTeahouse'
     for i, z in enumerate(levels):
         height = (levels+[zmax])[i+1]-z
         with m.at(mid,y-8,z,PI):
-            wall(m, half*2,height,round(half/112),i+2,True,shutters=True)
+            if tea:
+                # Close blank sky-hole behind stage on east wall with refined fanlight lattice
+                wall(m, half*2,height,round(half/112),i+2,False,shutters=True,fanlight=True)
+            else:
+                wall(m, half*2,height,round(half/112),i+2,True,shutters=True)
         for sign, xx in ((-1,left+8),(1,right-8)):
             begin = 79 if shrine and sign>0 else -200
             if begin>0:
@@ -150,25 +172,89 @@ def hall_shell(m, x, y, peak, style):
                     for sign in (-1,1):
                         width = half-154
                         with m.at(sign*(154+width/2)):
-                            wall(m,width,height,round(width/210),3)
+                            wall(m,width,height,round(width/210),3,fanlight=tea)
                         post(m,sign*144,0,0,height,12)
                     m.box(WOOD,0,0,height-56,314,23,56,hit=True)
                     m.box(DRY,0,-.5,-16,320,5,16,hit=True)
                 else:
-                    wall(m,half*2,height,round(half/104),3,True)
+                    if tea:
+                        # Floor 3 west facade: warm glazed fanlight lattice with folded shutters (no gaping black hole!)
+                        wall(m,half*2,height,round(half/112),3,False,shutters=True,fanlight=True)
+                    else:
+                        wall(m,half*2,height,round(half/104),3,True)
         if z and i==1:
             for j in (-5,-3,-1,1,3,5):
                 u = mid+half*j*.17
                 post(m,u,-300,0,z-14,13)
                 bracket(m,u,-300,z-17,2)
             boards(m,left,right,-326,-203,z)
-            rail(m,mid,-317,z,half*2-20)
+            if tea:
+                teahouse_rail(m,mid,-317,z,half*2-20,WOOD)
+            else:
+                rail(m,mid,-317,z,half*2-20)
+        if tea and z and i==2:
+            # Grand Teahouse Floor 3 overhanging west balcony + upturned intermediate Song barrel-tile eave canopy (1B!)
+            # Floor 2 veranda columns carrying Floor 3 balcony & intermediate eave
+            for j in (-5,-3,-1,1,3,5):
+                u = mid + half*j*0.17
+                post(m, u, -300, pitch, z - pitch - 14, 12, WOOD)
+                bracket(m, u, -300, z - 16, 2)
+                # Knee braces from veranda posts up to balcony fascia
+                m.beam(WOOD, (u, -300, z - 68), (u, -245, z - 18), 9, 10)
+            # Floor 3 cantilevered balcony deck & corbelled fascia joists
+            boards(m, left + 12, right - 12, -322, -203, z)
+            m.box(WOOD, mid, -322, z - 22, half*2 - 20, 18, 22)
+            for u in range(int(left + 48), int(right - 47), 76):
+                m.box(WOOD, u, -310, z - 28, 10, 44, 10)
+            teahouse_rail(m, mid, -314, z, half*2 - 36, WOOD)
+            # Intermediate upturned curved Song barrel-tile eave skirt projecting west from Floor 2/3 transition
+            # Slopes gently outward from y=-200, z=736 down to y=-368, z=692 with upturned corners!
+            eave_span = half - 14
+            n_ribs = 44
+            for k in range(n_ribs + 1):
+                t = k / n_ribs
+                ux = mid + (2*t - 1) * eave_span
+                # Subtle corner upturn at outer 18% of span (Song flying eaves!)
+                edge_f = max(0.0, (abs(2*t - 1) - 0.78) / 0.22)
+                lift_z = 26.0 * (edge_f ** 2)
+                p_back = (ux, -202, z - 4)
+                p_front = (ux, -366, z - 48 + lift_z)
+                if k < n_ribs:
+                    # Curved clay tile deck segment
+                    t2 = (k + 1) / n_ribs
+                    ux2 = mid + (2*t2 - 1) * eave_span
+                    edge_f2 = max(0.0, (abs(2*t2 - 1) - 0.78) / 0.22)
+                    lift_z2 = 26.0 * (edge_f2 ** 2)
+                    p_b2 = (ux2, -202, z - 4)
+                    p_f2 = (ux2, -366, z - 48 + lift_z2)
+                    pts = [
+                        (p_back[0], p_back[1], p_back[2]-6), (p_b2[0], p_b2[1], p_b2[2]-6),
+                        (p_f2[0], p_f2[1], p_f2[2]-6), (p_front[0], p_front[1], p_front[2]-6),
+                        p_back, p_b2, p_f2, p_front,
+                    ]
+                    m.solid(TILE, pts)
+                # Individual Song barrel-tile rib + drip roll
+                barrel(m, p_back, p_front, 5.2)
+                # Exposed eave rafter tail directly beneath every 2nd rib
+                if k % 2 == 0:
+                    m.beam(WOOD, (ux, -204, z - 12), (ux, -356, z - 55 + lift_z), 7, 9)
+            # Decorative hanging eave corner lanterns on Floor 3 balcony
+            for s in (-1, 1):
+                lx = mid + s * (eave_span - 24)
+                m.box(WOOD, lx, -342, z - 44, 5, 5, 22)
+                m.box(WOOD, lx, -342, z - 74, 24, 24, 32)
+                m.box(WOOD, lx, -342, z - 42, 30, 30, 5)
     for s in (-1,1):
-        for j in range(-3,4):
-            u = mid+half*j*.31
+        count_b = range(-5, 6) if (tea and s < 0) else range(-3, 4)
+        for j in count_b:
+            u = mid+half*j*(0.17 if (tea and s < 0) else 0.31)
             v = y-10 if s>0 else -205
             bracket(m,u,v,zmax+6,3)
             m.box(motif,u,v+s*13,zmax-20,37,5,15)
+    if tea:
+        # Dense exposed rafter tails along the main west roof eave cornice (1B craft!)
+        for u in range(int(left + 32), int(right - 31), 52):
+            m.beam(WOOD, (u, -205, zmax + 22), (u, -278, zmax + 4), 7, 9)
     m.box(DRY,mid,(y-200)/2,zmax,half*2,y+200,22,hit=True)
     with m.at(mid,(y-200)/2):
         roof(m,half+67,(y+200)/2+67,zmax+31,peak,hip,47)
@@ -206,11 +292,34 @@ def stone_frieze(m,x,y,z,width,height):
 def interior_gate(m, x, pitch, motif):
     """The slider stows to the left in a lined pocket, not a double grille."""
     shrine = m.row['category']=='HarborShrine'
+    tea = m.row['category']=='GrandTeahouse'
+    if tea:
+        # Keep interior gate trim strictly inside catalog X bounds [-1240, 1240]
+        x -= 2
     with m.at(0,-200):
         portal(m,87.5,251,pitch-16,True)
         if shrine:
             # Cover the track sleeper up to the flush walking face.
             m.hull(0,0,-32,175,36,32)
+        if tea:
+            # Grand Teahouse inner portal craft (AtriumReverse):
+            # Carved architrave cornice, framed Song lattice transom above Door_02 & wainscot trim
+            m.box(DRY, 0, 26, 250, 206, 12, 12)
+            m.box(DRY, 0, 26, 342, 206, 12, 12)
+            lattice(m, 0, 262, 168, 78, 1, y=24)
+            for s in (-1, 1):
+                # Fluted pilasters & moulded wainscot dado molding on flanking plaster bays
+                m.box(DRY, s*98, 25, 0, 14, 12, pitch-16)
+                m.box(DRY, s*184, 29, 0, 162, 10, 22)
+                m.box(DRY, s*184, 30, 88, 162, 10, 10)
+                m.box(DRY, s*184, 30, 250, 162, 10, 10)
+                m.box(DRY, s*184, 30, 344, 162, 10, 12)
+                # Bracketed decorative wall-lamp corbels flanking Door_02
+                m.box(DRY, s*118, 38, 224, 10, 28, 10)
+                m.beam(DRY, (s*118, 26, 198), (s*118, 48, 224), 7, 7)
+                m.box(PAPER, s*118, 48, 198, 18, 18, 24)
+                m.box(DRY, s*118, 48, 222, 22, 22, 4)
+                m.box(DRY, s*118, 48, 194, 22, 22, 4)
         right = 114 if shrine else x
         for s in (-1,1):
             end = right if s>0 else x
@@ -230,6 +339,169 @@ def interior_gate(m, x, pitch, motif):
         m.box(DRY,(right-x)/2,0,pitch-16,x+right,51,16,hit=True)
 
 
+def teahouse_boards(m, x0, x1, y0, y1, z, thick=16):
+    """Tight-jointed Grand Teahouse floorboards with 0.4 cm chamfer grooves (zero 3.5 cm leg drops)."""
+    w, d = x1 - x0, y1 - y0
+    x, y = (x0 + x1) / 2, (y0 + y1) / 2
+    n = max(1, round(w / 24))
+    # Continuous flush subfloor at z - 0.4 so no furniture leg ever drops > 0.4 cm
+    m.box(DRY, x, y, z - thick, w, d, thick - 0.4, hit=False)
+    for i in range(n):
+        m.box(DRY, x0 + w * (i + 0.5) / n, y, z - 0.4, w / n - 0.16, d, 0.4)
+    m.hull(x, y, z - thick, w, d, thick)
+
+
+def teahouse_post(m, x, y, z, h, radius=14, timber=DRY, shoe=True):
+    """Refined Song column with chamfered octagonal stone drum shoe, shaft & bracketed capital."""
+    r = radius
+    if shoe:
+        # Beveled square masonry plinth + octagonal carved drum shoe (LD1)
+        m.box(STONE, x, y, z - 2, 3.1 * r, 3.1 * r, 10)
+        m.turned(STONE, x, y, z + 8, [
+            (1.48 * r, 0), (1.52 * r, 5), (1.42 * r, 11), (1.18 * r, 17), (1.06 * r, 22)
+        ], 12)
+        shaft_z = z + 28
+    else:
+        # Upper-story column rests on a moulded timber pedestal collar
+        m.box(timber, x, y, z, 2.3 * r, 2.3 * r, 8)
+        shaft_z = z + 8
+    shaft_h = max(40, h - (shaft_z - z) - 22)
+    m.turned(timber, x, y, shaft_z, [
+        (r * 1.02, 0), (r * 1.04, 8), (r, shaft_h * 0.45), (r * 0.93, shaft_h)
+    ], 16)
+    # Moulded timber collar + bearing block capital
+    cap_z = z + h - 22
+    m.box(timber, x, y, cap_z, 2.4 * r, 2.4 * r, 8)
+    m.box(timber, x, y, cap_z + 8, 2.85 * r, 2.85 * r, 14)
+    m.hull(x, y, z, r * 2.2, r * 2.2, h)
+
+
+def teahouse_rail(m, x, y, z, length, timber=DRY, accent=False):
+    """Cohesive dark-timber Song balustrade (ART-025-B 3B): mortised pickets, fret frieze, turned finials."""
+    depth = 10
+    count = max(1, round(length / 155))
+    # Main newel / intermediate posts with chamfered lotus finials
+    for i in range(count + 1):
+        u = x + length * (i / count - 0.5)
+        m.box(timber, u, y, z, 11, 11, 106)
+        m.box(timber, u, y, z + 106, 13.5, 13.5, 4)
+        m.turned(timber, u, y, z + 110, [(5.5, 0), (6.2, 3), (4.8, 7), (2.2, 11)], 8)
+    # Moulded sill rail, mid rail, top rail (dark timber, NOT salmon-orange!)
+    m.box(timber, x, y, z, length, 9, 9)
+    m.box(timber, x, y, z + 14, length, 6.5, 6)
+    m.box(timber, x, y, z + 76, length, 6.5, 6)
+    m.box(timber, x, y, z + 96, length, 10, 7)
+    m.box(timber, x, y, z + 103, length, 12, 3.5)
+    # Dense vertical balusters + upper geometric fret frieze
+    n = max(2, round(length / 13.5))
+    for i in range(n):
+        u = x + length * ((i + 0.5) / n - 0.5)
+        m.box(timber, u, y, z + 20, 3.6, 4.2, 56)
+        if i % 2 == 0:
+            m.box(timber, u, y, z + 82, 3.8, 4.2, 14)
+        elif accent and i % 4 == 1:
+            # Subtle restrained carved medallion in upper frieze
+            m.box('diamond', u, y - 2.6, z + 84, 7.5, 2.0, 9.5)
+    m.hull(x, y, z, length + 10, depth, 106)
+
+
+def teahouse_grand_stair(m, run, rise, width=224):
+    """Grand Teahouse staircase (ART-025-B 3B): >= 216 cm clear width, <= 18 cm rise,
+    housed stringers with UV-aligned grain, chamfered newels, dense dark-timber balusters.
+    """
+    n = max(21, math.ceil(rise / 17.5))
+    d, h = run / n, rise / n
+    if width < 216 or d < 24 or h > 18.0:
+        raise ValueError(f'GrandTeahouse stair invalid: width={width}, d={d:.2f}, h={h:.2f}')
+    half_w = width / 2.0
+    # Treads with solid risers & subtle beveled nosing (stair_cap)
+    for i in range(n):
+        x, z = (i + 0.5) * d, i * h
+        # Riser backing + solid step body
+        m.box(DRY, x + 0.5, 0, z - 6, d - 1.0, width - 2, h + 2.5)
+        stair_cap(m, DRY, i * d - 1.5, d + 1.5, z + h, -half_w, half_w, 4.0, 0.6)
+        m.hull(x, 0, z, d, width, h)
+    # Recessed boarded soffit under the flight for clean underside from below
+    length = math.hypot(run, rise)
+    soffit_drop = 15.0
+    m.beam(DRY, (6, 0, -soffit_drop), (run - 4, 0, rise - soffit_drop), width - 16, 8)
+    # Heavy outer & inner housed stringers (UV grain runs along beam!) + dark-timber balustrades
+    # Keep inner handrail faces at +/-(half_w + 4) so clear width = width + 8 >= 224 cm!
+    rail_y_off = half_w + 6.0
+    for side in (-1, 1):
+        sy = side * (half_w + 1.0)
+        # Main sloped structural stringer (subdivided UBX hulls so under-stair stays open!)
+        segs = 6
+        for k in range(segs):
+            t0, t1 = k / segs, (k + 1) / segs
+            p0 = (run * t0, sy, rise * t0 - 10)
+            p1 = (run * t1, sy, rise * t1 - 10)
+            m.beam(DRY, p0, p1, 10, 26, hit=True)
+        # Moulded outer trim rail along stringer
+        ry = side * rail_y_off
+        m.beam(DRY, (0, ry, 14), (run, ry, rise + 14), 6.5, 7)
+        m.beam(DRY, (0, ry, 76), (run, ry, rise + 76), 6.5, 6)
+        # Sculpted dark-timber handrail (m.beam keeps grain along handrail!)
+        m.beam(DRY, (-4, ry, 97), (run + 4, ry, rise + 97), 9.5, 8, hit=True)
+        m.beam(DRY, (-4, ry, 102.5), (run + 4, ry, rise + 102.5), 11.5, 3.5)
+        # Dense mortised balusters (2 per tread!)
+        for i in range(n * 2):
+            bx = (i + 0.5) * (d * 0.5)
+            bz = bx * rise / run
+            m.box(DRY, bx, ry, bz + 12, 3.8, 4.4, 84)
+        # Heavy chamfered newel posts at foot, mid-span, and head
+        for frac in (0.0, 0.5, 1.0):
+            nx = run * frac
+            nz = rise * frac
+            m.box(DRY, nx, ry, nz - 4, 13, 13, 114, hit=True)
+            m.box(DRY, nx, ry, nz + 110, 15.5, 15.5, 4.5)
+            m.turned(DRY, nx, ry, nz + 114.5, [(6.5, 0), (7.2, 4), (5.5, 9), (2.5, 14)], 8)
+
+
+def teahouse_atrium_ceiling_and_rim(m, x, y, pitch, void, edge, far):
+    """Deep Song timber ceiling coffers/joists at Z=740 and corbelled gallery rim at Z=380."""
+    # 1. Moulded gallery rim fascia + exposed corbelled joists along Z=380 atrium opening
+    # West gallery edge (y = -62, x in [-void, void])
+    m.box(DRY, 0, -63, pitch - 22, 2 * void + 24, 24, 22)
+    m.box(DRY, 0, -51, pitch - 14, 2 * void + 16, 6, 6)
+    for u in range(-360, 361, 72):
+        m.box(DRY, u, -62, pitch - 30, 10, 36, 12)
+    # East rear gallery edge (y = edge = 654, x in [-void, void])
+    m.box(DRY, 0, edge + 2, pitch - 22, 2 * void + 24, 24, 22)
+    for u in range(-360, 361, 72):
+        m.box(DRY, u, edge + 2, pitch - 30, 10, 36, 12)
+    # North & South gallery side edges (x = +/-void, y in [-62, edge])
+    rim_len = edge + 62
+    rim_mid = (edge - 62) / 2.0
+    for s in (-1, 1):
+        m.box(DRY, s * (void + 4), rim_mid, pitch - 24, 24, rim_len + 16, 24)
+        m.box(DRY, s * (void - 8), rim_mid, pitch - 14, 6, rim_len, 6)
+        # Corbelled cantilever joist tails projecting slightly into atrium rim
+        for v in range(-40, int(edge) + 1, 78):
+            m.box(DRY, s * (void + 2), v, pitch - 32, 34, 11, 12)
+        # Diagonal housed knee braces from atrium columns up to gallery rim beams (inset cleanly: zero coplanar face overlap!)
+        for v in (-60, 60, 628):
+            for dv in (-1, 1):
+                if (v == -60 and dv < 0) or (v == 628 and dv > 0):
+                    continue
+                m.beam(DRY, (s * (void + 19), v + dv * 13, pitch - 90),
+                       (s * (void + 19), v + dv * 74, pitch - 27), 9.5, 10.5)
+                # Upper gallery level knee braces (Z=380 -> Z=740)
+                m.beam(DRY, (s * (void + 19), v + dv * 13, 740 - 94),
+                       (s * (void + 19), v + dv * 74, 740 - 29), 9.5, 10.5)
+    # 2. Exposed double-height ceiling timber girders & transverse joists below Z=740
+    # Longitudinal main tie girders (N-S across atrium void at y = -45, 180, 415, 645)
+    for v in (-45, 180, 415, 645):
+        m.beam(DRY, (-far + 8, v, 740 - 28), (far - 8, v, 740 - 28), 24, 30)
+        m.box(DRY, 0, v, 740 - 44, 2 * (far - 12), 18, 6)
+    # Transverse girders (E-W at x = -void-12, 0, void+12)
+    for u in (-void - 10, -195, 0, 195, void + 10):
+        m.beam(DRY, (u, -190, 740 - 22), (u, edge + 20, 740 - 22), 16, 20)
+    # Secondary coffer rafters across the double-height ceiling
+    for v in range(-140, 680, 68):
+        m.beam(DRY, (-void - 10, v, 740 - 12), (void + 10, v, 740 - 12), 10, 12)
+
+
 def gallery(m, x, y, pitch, hand):
     """U gallery. Visible stair to the rear bridge, inner void facing the stage."""
     kind = m.row['category']
@@ -240,21 +512,22 @@ def gallery(m, x, y, pitch, hand):
     start = 38
     end = y-232
     tea = kind=='GrandTeahouse'
-    stair = 589 if tea else x-158
-    void = {'BlackMarketDen':255,'GrandTeahouse':387,'MartialHall':525,
+    stair = 602 if tea else x-158
+    void = {'BlackMarketDen':255,'GrandTeahouse':396,'MartialHall':525,
             'CanalWarehouse':295,'PortGuildhall':318,'CustomsHouse':220}[kind]
     # Rear access is above the bridge for the den and the customs offices;
     # the warehouse loft and council dais also cross the central line.
     edge = {'BlackMarketDen':38,'GrandTeahouse':654,'MartialHall':28,
             'CanalWarehouse':-22,'PortGuildhall':-14,'CustomsHouse':-25}[kind]
-    far = stair-125
+    far = stair-134 if tea else stair-125
+    deck = teahouse_boards if tea else boards
     if tea:
-        boards(m,-x,-void,-198,start,pitch)
-        boards(m,void,x,-198,start,pitch)
-        boards(m,-void,void,-198,-62,pitch)
+        deck(m,-x,-void,-198,start,pitch)
+        deck(m,void,x,-198,start,pitch)
+        deck(m,-void,void,-198,-62,pitch)
     else:
-        boards(m,-x,x,-198,start,pitch)
-    boards(m,-x,x,end,y,pitch)
+        deck(m,-x,x,-198,start,pitch)
+    deck(m,-x,x,end,y,pitch)
     for s in (-1,1):
         a,b = sorted((s*void, s*(far if s==hand else x)))
         well = (kind=='CanalWarehouse' and s>0) or (kind=='CustomsHouse' and s<0)
@@ -262,55 +535,72 @@ def gallery(m, x, y, pitch, hand):
             # Open the hauling and weighing wells to the timber trusses.
             gap = 702 if kind=='CanalWarehouse' else 731
             stop = end-90
-            boards(m,a,b,stop,end,pitch)
+            deck(m,a,b,stop,end,pitch)
             lo,hi = sorted((s*gap,s*x))
-            boards(m,lo,hi,start,stop,pitch)
+            deck(m,lo,hi,start,stop,pitch)
             for side in (void-6,gap+6):
                 with m.at(s*side,(start+stop)/2,pitch,PI/2):
                     rail(m,0,0,0,stop-start)
             for v in (start-6,stop+6):
                 rail(m,s*(gap+void)/2,v,pitch,gap-void)
         else:
-            boards(m,a,b,start,end,pitch)
+            deck(m,a,b,start,end,pitch)
         if edge>start:
             lip = -62 if tea else start
             with m.at(s*(void+6),(edge+lip)/2,pitch,PI/2):
-                rail(m,0,0,0,edge-lip,4 if tea else 1)
-            m.box(DRY,s*(void+5),(edge+lip)/2,pitch-36,18,edge-lip,21)
-        for v in (start+22,end-22):
-            post(m,s*(void+19),v,0,pitch-16,12,DRY)
-            if pitch>360:
-                bracket(m,s*(void+19),v,pitch-15,1)
+                if tea:
+                    teahouse_rail(m,0,0,0,edge-lip,DRY,accent=True)
+                else:
+                    rail(m,0,0,0,edge-lip,1)
+            if not tea:
+                m.box(DRY,s*(void+5),(edge+lip)/2,pitch-36,18,edge-lip,21)
         if tea:
-            for v in (start+22,edge-25):
-                post(m,s*(void+19),v,pitch,344,12,DRY)
+            # Keep mid-span (y=320) 100% open between ClothStage and Grand Staircase (ART-025-B 3B!)
+            for v in (-60, 60, 628):
+                teahouse_post(m, s*(void+19), v, 0, pitch-16, 14, DRY, shoe=True)
+                bracket(m, s*(void+19), v, pitch-15, 2)
+                teahouse_post(m, s*(void+19), v, pitch, 740-pitch-16, 13, DRY, shoe=False)
+                bracket(m, s*(void+19), v, 740-18, 2)
+        else:
+            for v in (start+22,end-22):
+                post(m,s*(void+19),v,0,pitch-16,12,DRY)
+                if pitch>360:
+                    bracket(m,s*(void+19),v,pitch-15,1)
     if edge>start:
-        rail(m,0,-68 if tea else start-6,pitch,2*void,4 if tea else 1)
-        rail(m,0,edge+6,pitch,2*void,4 if tea else 1)
-    boards(m,-void,void,max(start,edge),end,pitch)
-    with m.at(hand*stair,start,0,PI/2):
-        flight(m,end-start,pitch,220)
-    with m.at(hand*(far-8),(start+end)/2,pitch,PI/2):
-        rail(m,0,0,0,end-start)
-    if kind=='GrandTeahouse':
+        if tea:
+            teahouse_rail(m,0,-68,pitch,2*void,DRY,accent=True)
+            teahouse_rail(m,0,edge+6,pitch,2*void,DRY,accent=True)
+        else:
+            rail(m,0,start-6,pitch,2*void,1)
+            rail(m,0,edge+6,pitch,2*void,1)
+    deck(m,-void,void,max(start,edge),end,pitch)
+    if tea:
+        with m.at(hand*stair,start,0,PI/2):
+            teahouse_grand_stair(m,end-start,pitch,224)
+        with m.at(hand*(far-8),(start+end)/2,pitch,PI/2):
+            teahouse_rail(m,0,0,0,end-start,DRY)
         # The second ascent is opposite the first; keep the atrium open to 7.2 m.
         with m.at(-stair,start,pitch,PI/2):
-            flight(m,end-start,740-pitch,220)
-        boards(m,stair+125,x,start,end,pitch)
-        boards(m,-x,x,-198,start,740)
-        boards(m,-x,x,end,y,740)
-        boards(m,-far,x,start,end,740)
-        boards(m,-x,-stair-125,start,end,740)
-        for u in (-far+8,-stair-132):
+            teahouse_grand_stair(m,end-start,740-pitch,224)
+        deck(m,stair+134,x,start,end,pitch)
+        deck(m,-x,x,-198,start,740)
+        deck(m,-x,x,end,y,740)
+        deck(m,-far,x,start,end,740)
+        deck(m,-x,-stair-134,start,end,740)
+        for u in (-far+8,-stair-140):
             with m.at(u,(start+end)/2,740,PI/2):
-                rail(m,0,0,0,end-start,4)
+                teahouse_rail(m,0,0,0,end-start,DRY)
         for u in (-874,874):
             with m.at(u,372,740,PI/2):
                 wall(m,580,340,3,1,True)
-        for v in (80,346,630):
-            m.box(DRY,0,v,703,2*far,24,21)
-        with m.at(stair+132,(start+end)/2,pitch,PI/2):
-            rail(m,0,0,0,end-start,4)
+        teahouse_atrium_ceiling_and_rim(m, x, y, pitch, void, edge, far)
+        with m.at(stair+140,(start+end)/2,pitch,PI/2):
+            teahouse_rail(m,0,0,0,end-start,DRY)
+    else:
+        with m.at(hand*stair,start,0,PI/2):
+            flight(m,end-start,pitch,220)
+        with m.at(hand*(far-8),(start+end)/2,pitch,PI/2):
+            rail(m,0,0,0,end-start)
 
 
 def dais(m, x, y, z, half, motif):
@@ -385,36 +675,121 @@ def drape(m,x,y,z,width,height,folds,hand=0):
                 m.beam('vine',edge[0],edge[1],3,6)
 
 
+def teahouse_stage_fret_rail(m, x, y, z, length):
+    """Low carved Song geometric fretwork waist-railing for ClothStage (ART-025-B 3B)."""
+    h_rail = 54
+    # Moulded base plinth + dark timber bottom/top rails
+    m.box(DRY, x, y, z, length + 8, 12, 8)
+    m.box(DRY, x, y, z + 10, length, 7, 5)
+    m.box(DRY, x, y, z + h_rail - 5, length + 6, 11, 6, hit=True)
+    m.box(DRY, x, y, z + h_rail + 1, length + 10, 13, 3.5)
+    # Corner & intermediate chamfered posts with lotus finials
+    n_bays = max(1, round(length / 56))
+    for i in range(n_bays + 1):
+        u = x + length * (i / n_bays - 0.5)
+        m.box(DRY, u, y, z, 9.5, 9.5, h_rail + 5)
+        m.turned(DRY, u, y, z + h_rail + 5, [(4.8, 0), (5.2, 2.5), (3.8, 5.5), (1.8, 8.5)], 8)
+    # Geometric ice-ray / key-fret inner muntins per bay (half-lap depths 4.8 vs 3.4 cm: zero coplanar z-fighting!)
+    bay_w = length / n_bays
+    for i in range(n_bays):
+        cx = x + length * ((i + 0.5) / n_bays - 0.5)
+        iw = bay_w - 14
+        # Inner rectangular key-fret frame + cross bars
+        m.box(DRY, cx, y, z + 21, iw, 3.4, 3.6)
+        m.box(DRY, cx, y, z + 41, iw, 3.4, 3.6)
+        for s in (-1, 1):
+            m.box(DRY, cx + s * (iw * 0.32), y, z + 14, 3.6, 4.8, 36)
+        m.box(DRY, cx, y, z + 21, 3.6, 4.8, 24)
+        m.box(DRY, cx, y, z + 31, iw * 0.64, 3.4, 3.6)
+
+
 def stage(m):
-    """Pleated architectural valance, paired tied wings and carved proscenium."""
+    """Handcrafted Song performance stage (ART-025-B 3B): indigo-backed carved fretwork valance,
+    coffered canopy roof, continuous geometric waist-railings, parted indigo silk wings & clean rear vista.
+    """
+    # 1. Stepped dark-timber stage platform (top deck exactly at Z=39 for ClothStage placements!)
     for i in range(3):
-        m.box(DRY,0,437,13*i,588-15*i,365-22*i,13,hit=True)
-    for sign in (-1,1):
-        post(m,sign*258,314,39,443,15,DRY)
-        bracket(m,sign*258,314,468,3)
-        drape(m,sign*210,345,39,72,426,6,sign)
-        m.box('vine',sign*226,344,176,37,24,15)
-        m.hull(sign*210,345,39,72,18,426)
-        m.box(DRY,sign*258,457,451,17,295,17)
-        m.box('lacquer',sign*258,300,76,7,4,313)
-        for j in range(4):
-            m.box(DRY,sign*(177+24*j),278,39,5,7,38)
-        m.box(DRY,sign*213,278,73,82,9,6)
-    m.box(DRY,0,314,465,598,53,20,hit=True)
-    drape(m,0,324,366,550,103,29)
-    m.box('vine',0,308,390,552,7,12)
-    for i in range(-4,5):
-        lattice(m,i*61,414,61,52,1,300)
-    # A low pierced balustrade and a pair of side screens leave the rear
-    # gallery visible through the proscenium, even from the front landing.
-    rail(m,0,590,39,518,4)
-    m.box(DRY,0,594,453,539,23,17)
-    for i in (-1,1):
-        lattice(m,i*191,128,128,306,1,597)
-        m.box('vine',i*121,585,41,14,6,417)
-        m.box(DRY,i*249,590,39,14,18,414,hit=True)
+        m.box(DRY, 0, 437, 13 * i, 594 - 16 * i, 370 - 22 * i, 13, hit=True)
+    # Wide welcoming central entry steps (240 cm wide, Z=0->39 in 3 gentle 13 cm rises, bevels facing -Y atrium)
     for j in range(3):
-        m.box(DRY,0,184+j*29,0,227,29,(j+1)*10,hit=True)
+        top_z = (j + 1) * 13
+        m.box(DRY, 0, 186 + j * 30, 0, 240, 30, top_z - 3.5, hit=True)
+        with m.at(0, 171 + j * 30, 0, PI / 2):
+            stair_cap(m, DRY, 0, 30, top_z, -120, 120, 3.5, 0.5)
+
+    # 2. Continuous carved fretwork waist-railings on front wings & side flanks (ZERO crude stubs!)
+    for sign in (-1, 1):
+        # Front left & right waist-railings flanking the 240 cm central stairs
+        teahouse_stage_fret_rail(m, sign * 204, 276, 39, 152)
+        # Side waist-railings running from front corner back to rear rail
+        with m.at(sign * 276, 433, 39, PI / 2):
+            teahouse_stage_fret_rail(m, 0, 0, 0, 306)
+
+    # 3. Sturdy proscenium columns (octagonal stone shoes, subtle cinnabar inlay, 3-tier dougong)
+    for sign in (-1, 1):
+        teahouse_post(m, sign * 260, 314, 39, 443, 15, DRY, shoe=True)
+        bracket(m, sign * 260, 314, 468, 3)
+        # Parted deep-indigo silk wing curtains gathered cleanly to the outer posts (zero sightline block!)
+        drape(m, sign * 212, 346, 39, 76, 424, 7, sign)
+        m.box('vine', sign * 228, 344, 176, 36, 22, 14)
+        m.hull(sign * 212, 346, 39, 76, 18, 424)
+        # Subtle restrained cinnabar lacquer inlay strip on outer front face
+        m.box('lacquer', sign * 260, 298, 92, 6, 3.5, 290)
+        # Side canopy tie-beams back to rear stage posts
+        m.beam(DRY, (sign * 260, 314, 462), (sign * 260, 594, 462), 18, 22)
+        # Carved cloud-spandrel corner braces inside proscenium arch
+        m.beam(DRY, (sign * 246, 314, 386), (sign * 190, 314, 426), 10, 12)
+
+    # 4. Indigo-backed carved Song fretwork valance frieze & pleated indigo drape (replaces blocky cubbyholes!)
+    # Lower & upper stepped moulded architraves
+    m.box(DRY, 0, 314, 412, 560, 28, 12, hit=True)
+    m.box(DRY, 0, 314, 468, 608, 48, 18, hit=True)
+    m.box(DRY, 0, 308, 484, 624, 58, 9)
+    # Deep indigo brocade backing panel behind the delicate fretwork valance
+    m.box(CLOTH, 0, 319, 422, 524, 5, 48)
+    # Delicate 5-bay Song key-fret lattice valance frieze in front of indigo silk (half-lap depths: zero z-fighting!)
+    for i in range(-2, 3):
+        bx = i * 102
+        m.box(DRY, bx - 51, 310, 422, 9, 14, 48)
+        # Horizontal rails (depth 3.6) vs vertical muntins (depth 5.4)
+        m.box(DRY, bx, 309, 434, 94, 3.6, 4.2)
+        m.box(DRY, bx, 309, 456, 94, 3.6, 4.2)
+        for u_off in (-30, 0, 30):
+            m.box(DRY, bx + u_off, 309, 422, 4.2, 5.4, 48)
+        m.box(DRY, bx, 309, 445, 62, 3.6, 4.2)
+    m.box(DRY, 255, 310, 422, 9, 14, 48)
+    # Pleated scalloped indigo silk valance drape + braided bronze-gold hem
+    drape(m, 0, 326, 366, 540, 62, 30)
+    m.box('vine', 0, 314, 416, 546, 6, 8)
+
+    # 5. Coffered & framed stage canopy roof (clean handcrafted joinery, zero coplanar overlaps!)
+    m.box(DRY, 0, 594, 468, 564, 34, 18)
+    m.box(DRY, 0, 598, 484, 584, 44, 9)
+    for sign in (-1, 1):
+        # Side fascia & cornice stop strictly between front (y=337) & rear (y=576) cornices -> ZERO coplanar overlap!
+        m.box(DRY, sign * 268, 456.5, 470, 32, 236, 16)
+        m.box(DRY, sign * 274, 456.5, 484, 42, 238, 9)
+    # Recessed timber coffer beams + dark-timber deck + decorative stepped ridge frame on top (seen from UpperGallery!)
+    for u in (-160, 0, 160):
+        m.beam(DRY, (u, 338, 474), (u, 576, 474), 14, 16)
+    for v in (392, 456, 520):
+        m.beam(DRY, (-252, v, 474), (252, v, 474), 14, 16)
+    m.box(DRY, 0, 456.5, 480, 512, 238, 5)
+    # Subtle stepped central timber crown cap & cross-ribs on top of the canopy deck
+    m.box(DRY, 0, 456.5, 485, 440, 180, 6)
+    m.box(DRY, 0, 456.5, 491, 360, 112, 5)
+    for u in (-165, -55, 55, 165):
+        m.box(DRY, u, 456.5, 485, 8, 226, 7.5)
+
+    # 6. Rear stage balustrade & clean dark-timber screen frames (zero salmon rail, zero stretched UV!)
+    teahouse_rail(m, 0, 590, 39, 520, DRY, accent=True)
+    for i in (-1, 1):
+        teahouse_post(m, i * 252, 590, 39, 430, 12, DRY, shoe=False)
+        m.box(DRY, i * 124, 590, 39, 12, 14, 430, hit=True)
+        # Delicate framed lattice wing screens flanking central rear vista
+        lattice(m, i * 188, 142, 114, 294, 1, 594)
+        # Clean parted rear indigo accent drapes behind the side lattice wings
+        drape(m, i * 188, 574, 44, 94, 410, 5, i)
 
 
 def customs(m):
@@ -666,6 +1041,23 @@ def hall_inside(m, x, y, style):
     if kind == 'HarborShrine':
         for a,b,c,d in ((-x,300,-182,y),(820,x,-182,y),(300,820,-182,80),(300,820,600,y)):
             m.box(STONE,(a+b)/2,(c+d)/2,-15,b-a,d-c,15,hit=True)
+    elif kind == 'GrandTeahouse':
+        # Tight-jointed floorboards + continuous >=24 cm sealed baseboard skirts on all perimeter walls
+        teahouse_boards(m,-x+4,x-4,-182,y-4,0,15)
+        for s in (-1,1):
+            # Side walls (X = +/-1230, Y = -1036..1036): stone plinth from -38 to +26 + dark timber baseboard
+            m.box(STONE,s*(x-12),0,-38,20,2*y-12,64)
+            m.box(DRY,s*(x-20),0,24,6,2*y-20,10)
+        # Rear east wall (Y = 1028): continuous stone plinth & baseboard
+        m.box(STONE,0,y-12,-38,2*x-12,20,64)
+        m.box(DRY,0,y-20,24,2*x-20,6,10)
+        # Front west court wall flanking Door_01 (|X| > 164): sealed stone plinth & sill
+        for s in (-1,1):
+            seg_w = x - 166
+            m.box(STONE,s*(166 + seg_w/2),-y+12,-38,seg_w,22,64)
+            m.box(DRY,s*(166 + seg_w/2),-y+21,24,seg_w-4,6,10)
+        # Crosswise dressed stone threshold bed spanning Door_01 & Door_02 with zero gap (strictly inside y >= -1040)
+        m.box(STONE,0,-y+14,-39,340,28,39,hit=True)
     else:
         boards(m,-x,x,-182,y,0,15)
     interior_gate(m,x,pitch,motif)
@@ -679,7 +1071,7 @@ def hall_inside(m, x, y, style):
         m.box(DRY,s*(x-20),20,top-18,27,372,18,hit=True)
     if kind=='GrandTeahouse':
         stage(m)
-        # The west tea bar and upstairs booths face the central procession.
+        # Keep the upstairs dining booths cleanly recessed inside X <= 1236 (within catalog bounds!)
         for floor in (380,740):
             for v in (155,437,719):
                 m.box(DRY,1040,v,floor,57,116,43,hit=True)
@@ -688,11 +1080,24 @@ def hall_inside(m, x, y, style):
                 m.box(DRY,936,v,floor+77,89,108,8)
                 for offset in (-26,26):
                     m.turned(PAPER,936,v+offset,floor+85,[(7,0),(10,9),(9,11)])
+        # North-west tea bar / reception counter with recessed ledger & tea-canister shelves (5B / 3B)
         m.box(DRY,-767,-53,0,351,72,94,hit=True)
         m.box('key',-767,-90,63,337,4,19)
         m.box(DRY,-767,-53,94,369,85,9)
-        for j in range(8):
-            m.turned('lotus',-915+j*42,-56,103,[(8,0),(13,9),(14,14)])
+        # Tea canisters + open guest ledger stack on the reception bar
+        for j in range(5):
+            m.turned('lotus',-905+j*44,-56,103,[(8,0),(13,9),(14,14),(10,18)])
+        for k in range(3):
+            m.box(PAPER,-685+k*36,-54,103,30,38,4+k%2)
+        m.box(PAPER,-640,-68,103,42,28,2)
+        # Recessed apothecary/tea-jar shelving flush against north outer wall behind the tea bar (corridor stays >= 240 cm open!)
+        with m.at(-1192, -53, 0, PI / 2):
+            m.box(DRY, 0, 0, 0, 260, 34, 236, hit=True)
+            for sz in (66, 122, 176, 230):
+                m.box(DRY, 0, -4, sz, 254, 40, 7)
+            for j in range(5):
+                m.turned('lotus', -96 + j * 48, -8, 129, [(9, 0), (14, 11), (11, 22)])
+                m.turned('stock', -92 + j * 48, -8, 183, [(8, 0), (12, 10), (9, 18)])
     elif kind=='CanalWarehouse':
         warehouse(m)
     elif kind=='CustomsHouse':

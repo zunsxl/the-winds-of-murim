@@ -365,6 +365,89 @@ class TestShuangjinSites(unittest.TestCase):
                         self.assertLessEqual(float(abs(points[:,2]-z).max()),1.)
         self.assertEqual(set(prefixes),seen)
 
+    def test_grand_teahouse_atrium_and_stairs(self):
+        """Lock Grand Teahouse bounds, stair clear width/rise/headroom, baseboard skirt & contact."""
+        ext_fbx = mesh('SM_Landmark_GrandTeahouse_Ext')
+        int_fbx = mesh('SM_Landmark_GrandTeahouse_Int')
+        ext_v = np.asarray(ext_fbx.render_verts_m)*100
+        int_v = np.asarray(int_fbx.render_verts_m)*100
+        for fbx_v, row in ((ext_v, catalog()['SM_Landmark_GrandTeahouse_Ext']),
+                           (int_v, catalog()['SM_Landmark_GrandTeahouse_Int'])):
+            b = row['boundsCm']
+            for axis in range(3):
+                self.assertGreaterEqual(float(fbx_v[:,axis].min()), b[axis]-0.5)
+                self.assertLessEqual(float(fbx_v[:,axis].max()), b[axis+3]+0.5)
+        # Baseboard skirt overlap >= 24 cm below finished ground
+        self.assertLessEqual(float(ext_v[:,2].min()), -24.0)
+        self.assertLessEqual(float(int_v[:,2].min()), -24.0)
+        # Stair rise <= 18 cm, headroom >= 320 cm, clear width >= 204 cm on both flights
+        int_tris = int_v[np.asarray(int_fbx.render_polys, dtype=np.int64)]
+        ext_tris = ext_v[np.asarray(ext_fbx.render_polys, dtype=np.int64)]
+        both_loc = np.concatenate([int_tris, ext_tris], axis=0)
+        a, b, c = both_loc.transpose(1,0,2)
+        down_faces = both_loc[np.cross(b-a, c-a)[:,2] < -1e-7]
+        for x_center, z0, z1 in ((602.0, 0.0, 380.0), (-602.0, 380.0, 740.0)):
+            ys = np.arange(38.0, 808.1, 2.0)
+            pts = np.column_stack([np.full_like(ys, x_center), ys, np.linspace(z0, z1, len(ys))])
+            zs = surface(both_loc, pts, 40.0)
+            fin = zs[np.isfinite(zs)]
+            rises = np.diff(fin)
+            pos_rises = rises[rises > 2.0]
+            self.assertGreaterEqual(len(pos_rises), 18)
+            self.assertLessEqual(float(pos_rises.max()), 18.0)
+            # Clear width at mid-flight y = 423 cm between z_mid + 35..125 cm
+            ym = 423.0
+            zm = float(zs[len(zs)//2])
+            ym_tris = both_loc[(both_loc[:,:,1].min(axis=1)<=ym+2.0) & (both_loc[:,:,1].max(axis=1)>=ym-2.0)]
+            left_w, right_w = 160.0, 160.0
+            for tri in ym_tris:
+                pts_y = []
+                for ai, bi in ((0,1),(1,2),(2,0)):
+                    pa, pb = tri[ai], tri[bi]
+                    if (pa[1]-ym)*(pb[1]-ym) <= 0 and abs(pb[1]-pa[1]) > 1e-6:
+                        pts_y.append(pa + ((ym-pa[1])/(pb[1]-pa[1]))*(pb-pa))
+                if not pts_y:
+                    continue
+                pts_y = np.asarray(pts_y)
+                if pts_y[:,2].max() >= zm+35.0 and pts_y[:,2].min() <= zm+125.0:
+                    xlo, xhi = float(pts_y[:,0].min()), float(pts_y[:,0].max())
+                    if xhi <= x_center:
+                        left_w = min(left_w, x_center-xhi)
+                    elif xlo >= x_center:
+                        right_w = min(right_w, xlo-x_center)
+                    else:
+                        left_w = right_w = 0.0
+            self.assertGreaterEqual(left_w + right_w, 204.0)
+        # Double-height atrium void ceiling >= 690 cm at (0, 150)
+        lo_d, hi_d = down_faces.min(axis=1), down_faces.max(axis=1)
+        cand = down_faces[(lo_d[:,0]<=0)&(hi_d[:,0]>=0)&(lo_d[:,1]<=150)&(hi_d[:,1]>=150)&(hi_d[:,2]>50)]
+        self.assertTrue(len(cand) > 0)
+        min_ceil = 9999.0
+        for p, q, r in cand:
+            u, v = q-p, r-p
+            den = u[0]*v[1]-u[1]*v[0]
+            if abs(den) < 1e-8: continue
+            bi = (-p[0]*v[1]-(150-p[1])*v[0])/den
+            bj = ((150-p[1])*u[0]+p[0]*u[1])/den
+            if bi >= -1e-5 and bj >= -1e-5 and bi+bj <= 1.00001:
+                zh = p[2]+bi*u[2]+bj*v[2]
+                if zh > 50.0:
+                    min_ceil = min(min_ceil, float(zh))
+        self.assertGreaterEqual(min_ceil, 690.0)
+        # Every floor-supported Grand Teahouse placement within <= 1.0 cm of floor/stage
+        d4 = placements(4)
+        lm_pose = {'locationCm':[10800.0,-2800.0,800.0],'yawDeg':270.0}
+        lm_world = world(both_loc, lm_pose)
+        checked = 0
+        for key, row in d4.items():
+            if not key.startswith('LM_GrandTeahouse_Sp_') or '_Stage_' in key or row['supportId'] != 'Ground':
+                continue
+            pts = feet(row)
+            z = surface(lm_world, pts, 10.0)
+            self.assertLessEqual(float(abs(pts[:,2]-z).max()), 1.0, key)
+            checked += 1
+        self.assertGreaterEqual(checked, 24)
+
 
 if __name__=='__main__':
     unittest.main(verbosity=2)

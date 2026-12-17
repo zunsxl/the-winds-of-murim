@@ -805,12 +805,14 @@ SERVICE = {
 # gallery voids, posts, built-in scales, lifting chain and dais stay exposed.
 # Entries are (model, x, y, yaw[, service]). Axis-aligned dimensions are fixed.
 LANDMARKS = {
-    'Atrium': [('F13',-247,12,90,'tea'),('F14',-159,-26,-90),('F14',-159,52,-90),
-               ('F18',-404,-43,90),('F37',252,98,-90,'supper'),('F8',159,60,90),('F8',159,141,90)],
-    'ClothStage': [('F17',-188,48,90,'hospitality'),('F5',184,45,-90,'lamp')],
+    'Atrium': [('F13',-245,22,90,'tea'),('F14',-144,-24,-90),('F14',-144,70,-90),
+               ('F18',-362,168,90),('F37',248,98,-90,'supper'),('F8',164,54,90),('F8',164,136,90),
+               ('D1',342,185,0)],
+    'ClothStage': [('F17',-168,72,90,'hospitality'),('F5',148,56,-90,'lamp'),
+                   ('F14',152,-32,0),('D1',-154,-22,0)],
     # Seat both ends of each table on the narrow strip inside the atrium rail.
-    'DiningGalleries': [('F13',-260,26,0,'tea'),('F14',-380,32,180),('F14',-141,23,180),
-                        ('F37',260,29,0,'supper'),('F8',141,36,180),('F8',380,24,180)],
+    'DiningGalleries': [('F13',-264,26,0,'tea'),('F14',-384,32,180),('F14',-145,23,180),
+                        ('F37',264,29,0,'supper'),('F8',145,36,180),('F8',384,24,180)],
     'Kitchen': [('F7',-161,-62,90,'prep'),('F10',152,-68,-90),('D31',128,42,0),('D37',170,34,0)],
     'Guestrooms': [('F3',-319,58,90),('F6',-278,-124,0),('F1',247,37,-90,'guest'),
                    ('F2',156,30,90),('F4',274,202,0),('D2',-175,123,0)],
