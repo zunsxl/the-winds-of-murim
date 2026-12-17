@@ -540,7 +540,10 @@ class Plan:
             porch = set_out(bank,'Conn_MarketArcade_'+index,(x,side*790,z),turn)
             set_out(bank+'Wall','Conn_CourtyardWall_07',(x,side*1057,z),turn)
             across = 181+6*(int(index)%3)
-            for i,u in enumerate(((-231,0,231) if side<0 else (-248,-94,94,248)),1):
+            # Keep the three west lamps between posts. Leave the bay
+            # beside the folded cloth open on the four-bay porch.
+            lamps = (-248,-94,248) if side<0 else (-248,-94,94,248)
+            for i,u in enumerate(lamps,1):
                 hang(bank+str(i),'Light_StreetLantern_01',(u,-across,375),0,porch)
             # A quiet writing bay in the west gallery and a place to lay
             # trays beside the censer in the east. Leave the opposite ends
@@ -549,8 +552,9 @@ class Plan:
                 set_out('Papers','Trace_Document_07',(-264,across,61),-4,porch)
                 set_out('Roll','Trace_Document_02',(-210,across+7,61),6,porch)
                 set_out('Seal','Trace_Document_08',(-205,across-10,61),2,porch)
-                set_out('Shoots','Trade_Garden_05',(267,-across,61),6,porch)
-                set_out('Fold','Trace_Textile_06',(192,-across,61),0,porch)
+                # Keep the folded cloth and planter between the 169 and 338 cm posts.
+                set_out('Shoots','Trade_Garden_05',(287,-across,61),6,porch)
+                set_out('Fold','Trace_Textile_06',(223,-across,61),0,porch)
             else:
                 set_out('Ash','Trade_Ritual_07',(-276,across,61),-10,porch)
                 set_out('Gift','Trade_Goods_12',(-216,across,61),0,porch)

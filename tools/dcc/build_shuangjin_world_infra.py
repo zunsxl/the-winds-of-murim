@@ -1718,13 +1718,15 @@ def lamp_gate(m):
             for s in SIDES:
                 m.box(CANE,(x+s*(span/2-8),-385,z+6),(13,18,8),.6)
                 m.box(WOOD,(x,-385+s*(span/2-8),z+7),(19,14,7),.6)
-        # Cross pins, pegged knees and hanging bars. The longer lamp
-        # registers on the street arm. The square one faces into the yard.
-        for side,reach,offset,z in ((1,47,60,395),(-1,55,40,355)):
+        # Keep the pins on the lamp axes. The yard lamps have wide cleats
+        # with two ferrules, so carry the timber 24 cm beyond those pins.
+        for side,reach,offset,z,overhang in ((1,47,60,395,9),(-1,55,40,355,24)):
             y = -385+side*reach
-            m.box(WOOD,(x,-385+side*reach*.5,z+5),(12,reach+14,10),.7)
+            # Recess the through tenon 1 cm from both faces of the bar.
+            m.box(WOOD,(x,-385+side*reach*.5,z+5),(12,reach+14,8),.7)
             m.beam(OIL,(x,-385,z-38),(x,y,z+4),8)
-            m.box(WOOD,(x+hand*offset/2,y,z+5),(offset+18,11,10),.7)
+            heel,tip = x-hand*9,x+hand*(offset+overhang)
+            m.box(WOOD,((heel+tip)/2,y,z+5),(abs(tip-heel),11,10),.7)
             m.beam(WOOD,(x,y,z+8),(x+hand*offset*.73,y,z+26),6)
             m.beam(OIL,(x+hand*offset*.73,y,z+26),(x,-385,z+26),6)
             m.tube(CANE,[(x+hand*offset,y-6,z+5),(x+hand*offset,y+6,z+5)],2.4,10)
@@ -1823,9 +1825,10 @@ def frame_bench(m):
     # clear for the maker to tie off the next set of splints.
     lamp_hoop(m,607,-917,233.1,20,1.1,CANE)
     m.box(OIL,(607,-938,234),(3,6,4),.3)
-    # The binding left by the loose hoop is threaded through the stop.
+    # Thread the binding through the stop and lift it over the flange
+    # onto the winding of the spool at (639,-951).
     m.tube(OIL,[(607,-941,234),(611,-945,232.6),(620,-944,232.6),
-                (627,-939,232.6),(636,-943,232.6),(640,-946,236)],.54,6)
+                (627,-939,232.6),(635,-943,236),(640,-946.75,239.5)],.54,6)
     for x in (394,402,410):
         m.tube(CANE,[(x,-966,232.9),(x+1,-913,232.9)],.9,7)
         m.tube(OIL,[(x+1,-913,232.9),(x+1,-904,232.9)],(.97,.27),7)
@@ -1870,7 +1873,8 @@ def drying_rails(m):
     for y in (-1384,-1125,-874,-650):
         lamp_standard(m,1188,y,148,382,19)
         m.box(WOOD,(1188,y,387),(29,29,11),1)
-    for z in (167,245,354,379):
+    # Centre the 12 cm cantilever in the 14 cm top rail.
+    for z in (167,245,354,378):
         m.box(WOOD,(1188,-1017,z),(13,762,14),.85)
     for i in range(24):
         y = -1351+29*i
@@ -1878,8 +1882,10 @@ def drying_rails(m):
         if i%2:
             m.box(CANE,(1188,y,299),(4,5,98))
     m.block((1188,-1017,267),(14,734,236))
-    m.box(WOOD,(1156,-896,378),(91,14,12),.75)
-    m.beam(WOOD,(1188,-896,331),(1148,-896,374),9)
+    # Cover the full pattern cleat at x=1127. House the knee in the
+    # nearest upright and the rail, clear of the outer ferrule.
+    m.box(WOOD,(1151.5,-896,378),(100,14,12),.75)
+    m.beam(WOOD,(1188,-874,331),(1158,-896,376),9)
     for x in (170,1036):
         lamp_standard(m,x,-1384,148,379,24)
     for left,right in ((170,220),(960,1190)):
@@ -2322,7 +2328,7 @@ def shrine_galleries(m):
     # stand behind the two existing counters, out of the middle passage.
     for _,x,side,_,z in SHRINE_GALLERIES:
         # Match the four-centimetre crown and perpendicular end rails
-        # of the existing MarketArcade_06/07 deck. Leave the plinth intact.
+        # of the MarketArcade_07 deck. Leave the plinth intact.
         m.block((x,side*790,z-1),(727,340,10))
         for hand in SIDES:
             m.block((x+hand*368,side*790,z-1),(9,368,10))

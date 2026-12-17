@@ -148,3 +148,9 @@ The following 1,143 room placements use `BLD_D4_NNN_Sp_SS_suffix`. Each NNN/SS p
 The generated assembly changes 81 anchors, keeping all 264 stay IDs. The same 140 lights remain, 17 at corrected positions. See `anchor-changes.csv` and `light-positions.csv` in the local evidence. Recompute both from the retained placements and assembly code in a fresh checkout.
 
 </details>
+
+### 17 December 2026 · PR #32 art review follow-up · UE5 PENDING
+
+- At `CONN_D4_048`, the gate arms and drying rail now cover both ferrules of each wide lantern cleat. The diagonal brace joins the adjacent post clear of the lamp. The binding cord rises over the spool flange to the winding. Rebuild `SM_Street_D4_Connections` with `build_shuangjin_world_infra.py`. The D4 placements and collision hulls are unchanged.
+- The D4 shop conversion of `SM_Conn_MarketArcade_06` removed the deck and benches used by `Pilgrim_West` at `CONN_D6_006`. Both shrine galleries now use the boarded `_07`. Keep `build_shuangjin_scenes.py` and `import_shuangjin_assets.py` with `Staging/City/Placement_D6.json` and `Placement_D6_003.json`. The west porch, its five bench items and `TideGate_West1` through `West3` account for all nine changed records. The D6 street mesh is unchanged.
+- Offline FBX checks passed for all 31 `LanternFork_` placements and all 25 `Pilgrim_` and `TideGate_` placements. The west gallery retains a clear 2.45 m aisle. Local comparisons are under `Saved/Previews/PR32-ArtRemediation1/`. Refresh the assembly plan after import and inspect the two courts in engine.
