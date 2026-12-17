@@ -678,6 +678,13 @@ def front_steps(m,lot,h):
                    top_uv=[(l,1-t),(l,1-f),(r,1-f),(r,1-t)])
         else:
             m.loft([ring(a,b,-depth),ring(a,b,0)],mat)
+    if lot['id']=='LM_HarborShrine':
+        # Take the forecourt all the way to the pivot. Bed the outer
+        # 18 cm of timber into a stone return, inset at the jambs and
+        # 5 mm below the finish to keep the door sweep and grain clear.
+        step(9,0,z-.5,316,18,30.5,PAVE,True)
+        step(40,0,z,320,44,31,SILL,True)
+        return
     if lot['id'] in RAISED_SILLS:
         # Keep the socket at the join between plank and threshold. A
         # shallow rebated lip meets the boards, with the rise outside.
@@ -796,6 +803,14 @@ def ribbon(m,link,h):
         heights = z[j:j+2].copy()
         if stepped:
             heights[:] = 14*math.floor(np.mean(heights)/14)+7
+        if link['id']=='LNK_D6_ShrineProcession' and j>=end_station-3:
+            # The last skew course runs under the level timber sill.
+            # Ease down beneath the plaza, leaving a flat bed under both
+            # door leaves. Use the same two heights for the collision.
+            bed = m.row['sockets']['Sill_LM_HarborShrine'][2]-1
+            heights[1] = bed
+            if j>=end_station-2:
+                heights[0] = bed
         def point(t,u,dz=0):
             if side*u>0:
                 u -= side*inset[j+t]
@@ -979,6 +994,28 @@ def hub_flags(a,b,w,d,top,lots):
             active.setdefault(pair,j)
 
 
+def forecourt_flags(m,link,a,b,w,d,top,lots):
+    """Continue each flag's pattern across the rebate for the shrine doors."""
+    shrine = link['id']=='HUB_D6_02'
+    if shrine:
+        x,y,z = m.row['sockets']['Sill_LM_HarborShrine']
+        left,right = ((x+u-a)/w+.5 for u in (-160,160))
+        # The wood projects 18 cm and the single dressed flag adds 44.
+        lip,end = ((y+v-b)/d+.5 for v in (62,124))
+    for l,t,r,f in hub_flags(a,b,w,d,top+1.5,lots):
+        if not shrine or end<=t or left>=r or right<=l:
+            yield l,t,r,f,top
+            continue
+        if end<f:
+            yield l,end,r,f,top
+        if l<left:
+            yield l,t,left,min(end,f),top
+        if right<r:
+            yield right,t,r,min(end,f),top
+        if lip<f:
+            yield max(left,l),max(lip,t),min(right,r),min(end,f),z-1.5
+
+
 def plaza(m,link,h,pits,lots):
     """Follow the finished grade. Leave canal water and planting beds exposed."""
     x,y,z = link['centerCm']
@@ -1000,12 +1037,12 @@ def plaza(m,link,h,pits,lots):
             top = min(m.row['boundsCm'][5]-6,ground+3)
             # Clip the load-bearing slab and its top chart together.
             sw,sd = 2*w/nx,2*d/ny
-            for l,t,r,f in hub_flags(a,b,sw,sd,top+1.5,lots):
+            for l,t,r,f,bed in forecourt_flags(m,link,a,b,sw,sd,top,lots):
                 uv = [(l,t),(r,t),(r,f),(l,f)]
                 corners = [(a+sw*(u-.5),b+sd*(v-.5)) for u,v in uv]
-                m.loft([[(u,v,top+dz) for u,v in corners] for dz in (-49,1.5)],PAVE,
+                m.loft([[(u,v,bed+dz) for u,v in corners] for dz in (-49,1.5)],PAVE,
                        top=FLAG,top_uv=[course_uv(u,v) for u,v in uv])
-                m.block((a+sw*(l+r-1)/2,b+sd*(t+f-1)/2,top-23.75),
+                m.block((a+sw*(l+r-1)/2,b+sd*(t+f-1)/2,bed-23.75),
                         (sw*(r-l),sd*(f-t),50.5))
 
 
@@ -1475,6 +1512,81 @@ def lantern_fork(m):
         m.box(WOOD,(x,y+s*91,z+286),(12,51,6),.7)
 
 
+def pilgrim_board(m, x, z, index):
+    """A fresh cedar blank, tied to one of the gallery pegs."""
+    cord = cell('ContactClamp', 3, 1)
+    m.tube(WOOD, [(x,y,z) for y in (3,12,14)], (1.1,1.1,1.6), 8)
+    if index==0:
+        m.tube(cord, [(x,12,z),(x+1,13,z-6),(x-2,12,z-14),(x-1,11,z-24)], .82, 6)
+        return
+    first = len(m.verts)
+    a = 7.65+.3*(index%3)
+    length = 27+index%5
+    top = z-8-index%3
+    for side in SIDES:
+        m.beam(cord, (x,11.5,z), (x+side*3,12,top-4), 1.4)
+    def ring(y, inset):
+        w = a-inset
+        r = 1.3
+        return [(x+dx,y,top-dz) for dx,dz in (
+            (r-w,length-inset),(-w,length-r-inset),(-w,5+inset),(4-w,inset),
+            (w-4,inset),(w,5+inset),(w,length-r-inset),(w-r,length-inset))]
+    # Chart the marked and clear portions of the wood stock along the grain.
+    col = (2,2,1,2,3,1,2)[index%7]
+    wood = cell('ContactClamp', col, 0)
+    face = ring(12,.7)
+    u = col*.25+.125+.03*((index*3+1)%4-1.5)
+    v = .875+.032*(index%5-2)
+    scale = (.0035+.00017*(index%4))*(-1 if index%2 else 1)
+    uv = [(u+scale*(h-top+length/2),v+scale*(s-x)) for s,_,h in face]
+    m.loft([ring(8,0),ring(11.3,0),face], WOOD, top=wood, top_uv=uv)
+    m.tube(cord, [(x,11.6,top-4),(x,13.2,top-4)], 1.35, 8)
+    angle = math.radians((2.1,-1.6,0,1,-2.2,1.8,-.8)[index%7])
+    c,s = math.cos(angle),math.sin(angle)
+    for p in m.verts[first:]:
+        dx,dz = p.x-x,p.z-z
+        p.x,p.z = x+c*dx-s*dz,z+s*dx+c*dz
+
+
+def pilgrim_screen(m, half, seed, *, end=False, sill=False):
+    """A freestanding screen bolted through the veranda to its stone bed."""
+    head = 265 if end else 275
+    shoe = 17 if end else 23
+    depth = 16 if end else 19
+    for hand in SIDES:
+        x = hand*half
+        # The east corner straddles the existing 16 cm arcade sill.
+        # Bed the first foot on that stone and shorten its upright.
+        lift = 16 if sill and hand<0 else 0
+        block = 17 if lift else 18
+        m.box(PAVE, (x,0,17+lift-block/2), (shoe,shoe,block), 1.4)
+        m.box(WOOD, (x,0,18+lift), (16,16,7), .8)
+        m.box(WOOD, (x,0,(head+22+lift)/2), (13,14,head-13-lift), 1.1)
+        m.box(WOOD, (x,0,head-19), (19,18,10), 1)
+        m.beam(WOOD, (x,0,head-43), (x-hand*37,0,head-6), 7)
+        m.block((x,0,(head+lift)/2), (17,depth,head-lift))
+    m.box(WOOD, (0,0,head-7), (2*half+19,17,14), 1.3)
+    m.box(WOOD, (0,0,head+1), (2*half+28,23,6), .9)
+    m.box(WOOD, (0,0,head+6), (2*half+18,17,5), .8)
+    for z in (26,74):
+        m.box(WOOD, (0,0,z), (2*half,12,10), .85)
+    for i in range(-2,3):
+        m.box(WOOD, (i*half*.33,0,50), (5,6,42), .6)
+    # Turn the small stays behind the stock, retaining a view to the courtyard.
+    for hand in SIDES:
+        m.beam(WOOD, (hand*(half-3),-3,74), (hand*(half-27),-3,101), 6)
+    m.block((0,0,(head+20)/2), (2*half,depth,head-20))
+    count = 3 if end else 7 if half>65 else 5
+    for row in range(3):
+        z = head-28-row*48
+        m.box(WOOD, (0,0,z), (2*half,10,8), .8)
+        for j in range(count):
+            a = (j+2*row+seed)%count
+            code = 0 if a==0 and row==1 else 1+(j*3+5*row+seed)%17
+            pilgrim_board(m,(j-count//2)*21,z,code)
+    m.box(WOOD, (0,0,z-48), (2*half,10,8), .8)
+
+
 def shrine_galleries(m):
     """Keep the stone plinths behind the offerings and out of the procession."""
     from build_shuangjin_scenes import SHRINE_GALLERIES
@@ -1487,6 +1599,23 @@ def shrine_galleries(m):
         for j in range(8):
             m.box(PAVE,(x+(j-3.5)*96,side*587,z-5),(96,52,10),1.2)
             m.box(PAVE,(x+(j-3.5)*96,side*858,z-5),(96,490,10),.7)
+
+    # Return to the same dressed beds after the last paver. The displays
+    # stand behind the two existing counters, out of the middle passage.
+    for _,x,side,_,z in SHRINE_GALLERIES:
+        # Match the four-centimetre crown and perpendicular end rails
+        # of the existing MarketArcade_06/07 deck. Leave the plinth intact.
+        m.block((x,side*790,z-1),(727,340,10))
+        for hand in SIDES:
+            m.block((x+hand*368,side*790,z-1),(9,368,10))
+        reach,half = (225,82) if side<0 else (254,61)
+        with m.frame((x-reach,side*654,z),0 if side<0 else 180):
+            pilgrim_screen(m,half,4+side)
+        # A short return faces the arrival rather than the wall opposite.
+        # Stay clear of the corner stone, the ash pot and the first plant.
+        offset,front,corner = (369,621,45) if side<0 else (112,627,39)
+        with m.frame((x-offset,side*front,z),90):
+            pilgrim_screen(m,corner,10+side,end=True,sill=side>0)
 
 
 def street(m,layout,h):

@@ -9,7 +9,7 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import shuangjin_common as sj
-from build_shuangjin_world_infra import SIDES, TILE, cell, run, section
+from build_shuangjin_world_infra import SIDES, TILE, PortMesh, cell, run, section
 
 WOOD = 'TimberWrap'
 STONE = 'ConnectiveStoneClamp'
@@ -28,10 +28,42 @@ def series(start, end, count):
     return [start+(end-start)*j/count for j in range(count+1)]
 
 
+def shrine_post(m, x, y, radius, height):
+    """Five bedded stones. Chart the long face along the dressed atlas band."""
+    m.box(PLAIN, (x,y,(height+39)/2), (2*radius-3,2*radius-3,height-40))
+    levels = series(39,height,5)
+    for k,(base,head) in enumerate(zip(levels, levels[1:])):
+        rings = []
+        for z,cut in ((base+.14,.56),(base+.70,0),(head-.70,0),(head-.14,.56)):
+            r = radius-cut
+            s = r-1.7+cut*.5
+            rings.append(m.points((x+a,y+b,z) for a,b in (
+                (-s,-r),(s,-r),(r,-s),(r,s),(s,r),(-s,r),(-r,s),(-r,-s))))
+        m.face(rings[0][::-1], PLAIN)
+        m.face(rings[-1], PLAIN)
+        for layer,(low,high) in enumerate(zip(rings,rings[1:])):
+            for i in range(8):
+                ids = [low[i-1],low[i],high[i],high[i-1]]
+                uv = None
+                if layer==1:
+                    # A long uncut shaft would stretch the 0.23-wide strip
+                    # over eight metres. V runs back along each tangent.
+                    u = .35+.075*((k+3*i+int(y>0)+radius//3)%5)
+                    v = .592+.033*((2*k+i+radius//4)%3)
+                    dx = (m.verts[ids[1]]-m.verts[ids[0]]).length*.0016
+                    dz = (head-base-1.4)*.0016
+                    if (k+int(y>0)+radius//4)%2:
+                        dz,dx = -dz,-dx
+                    uv = [(u-dz,v+dx),(u-dz,v-dx),(u+dz,v-dx),(u+dz,v+dx)]
+                m.face(ids, PLAIN, uv)
+
+
 def column(m,x,y,r,height,stone=False):
     for z,a,b in ((0,1.55,1.55),(10,1.5,1.31),(20,1.25,1.25),(33,1.45,1.45)):
         m.box(PLAIN if z!=20 else SCROLL,(x,y,z+6),(2*r*a,2*r*b,12),1.7)
-    if stone:
+    if stone and m.name=='SM_Conn_Paifang_06':
+        shrine_post(m,x,y,r,height)
+    elif stone:
         m.box(PLAIN,(x,y,(height+39)/2),(2*r,2*r,height-39),1.7)
     else:
         m.tube(WOOD,[(x,y,z) for z in (40,46,55,height-24,height)],
@@ -83,12 +115,151 @@ def roof(m,width,depth,eave,peak,*,offset=0,across=False,hip=0):
         m.beam(WOOD,point(0,a,-11),point(0,b,-11),(width*.78,9),solid=True)
 
 
+def wish_tablet(m, y, rail, index, empty):
+    """Cord, pin and shoulder cut. Tilt the hanging part from its peg."""
+    top = rail-6-index%3
+    m.tube(WOOD, [(8,y,rail),(15,y,rail),(16,y,rail)], (1,1,1.5), 8)
+    if empty:
+        # One tie stays on its peg while the tablet is on the writing shelf.
+        m.tube(WOOD, [(14,y,rail),(14,y-2,top-3),(12,y-1,top-15)], .58, 6)
+        return
+    first = len(m.verts)
+    half = 5.2+index%2*.35
+    height = 19+index%4
+    for s in SIDES:
+        m.beam(WOOD, (14,y,rail), (15,y+s*1.8,top-2.5), 1)
+    def outline(x, inset):
+        a = half-inset
+        return [(x,y+u,top-z) for u,z in ((-a,height-inset),(a,height-inset),
+                (a,3+inset),(a-2,inset),(2-a,inset),(-a,3+inset))]
+    face = WOOD if index%3==0 else LIME
+    m.loft([outline(12,0),outline(14.3,0),outline(14.8,.5)], WOOD, top=face)
+    m.tube(WOOD, [(14.4,y,top-3),(15.6,y,top-3)], 1, 8)
+    mark = LIME if face==WOOD else WOOD
+    # Press a sprig or lotus near the foot, leaving the writing field clear.
+    # The tapered leaves are solid, not floating two-sided cut-outs.
+    def leaf(a, b, width):
+        dy,dz = b[0]-a[0],b[1]-a[1]
+        r = width/math.hypot(dy,dz)
+        def shape(x):
+            return [(x,y+a[0]+t*dy-u*dz*r,top-height+a[1]+t*dz+u*dy*r)
+                    for t,u in ((0,0),(.42,-1),(.78,-.64),(1,0),(.58,1),(.28,.7))]
+        m.loft([shape(14.6),shape(15.03)], mark)
+    if index in (1,3,8,10):
+        hand = -1 if index<5 else 1
+        end = 1.7*hand
+        m.beam(mark, (14.81,y-end,top-height+2.8), (14.81,y+end*.4,top-height+8.4), .46)
+        leaf((-.7*hand,4.8),(2.9*hand,6.8),.53)
+        leaf((-.13*hand,6.3),(-2.8*hand,9),.46)
+        leaf((.35*hand,7.4),(2.1*hand,10.5),.44)
+    elif index in (2,5,6,12):
+        for s in SIDES:
+            leaf((0,3.2),(s*2.98,5.8),.65)
+        leaf((0,3.2),(0,7.5),.81)
+    angle = math.radians((1.9,-1.4,0,.6,-2.1,1)[index%6])
+    c,s = math.cos(angle),math.sin(angle)
+    for v in m.verts[first:]:
+        a,b = v.y-y,v.z-rail
+        v.y,v.z = y+c*a-s*b,rail+s*a+c*b
+
+
+def tablet_shelf(m, writing):
+    """A shallow counter on housed brackets. Faces +X towards the visitor."""
+    for s in SIDES:
+        m.beam(WOOD, (11,s*29,62), (39,s*29,94), 7)
+        m.box(WOOD, (27,s*29,93), (41,7,7), .7)
+    m.box(WOOD, (27,0,99), (43,76,6), .8, solid=True)
+    m.box(WOOD, (29,0,103), (31,60,2), .35)
+    for y in (-28,28):
+        m.box(WOOD, (29,y,105), (31,2,3), .3)
+    if writing:
+        # One tablet has been set down at an angle next to the brush pot.
+        with m.frame((31,-7,104),-13):
+            m.box(WOOD, (0,0,1.3), (21,11,2.6), .4, cap=LIME)
+            m.tube(WOOD, [(8,0,2),(8,0,3.4)], 1.1, 8)
+            m.tube(WOOD, [(8,0,3),(12,-3,2),(13,-7,.6),(11,-10,.6)], .53, 6)
+        m.tube(WOOD, [(31,16,z) for z in (104,107,117,120)], (6,5,5.6,6), 12)
+        for j in range(-2,3):
+            m.beam(WOOD, (31+j,16,119), (30+j*2.8,16+j,138-abs(j)*3), 1.4)
+    else:
+        for i in range(3):
+            with m.frame((27,-10,104+i*2.7), i*6-5):
+                m.box(WOOD, (0,0,1.35), (21,11,2.7), .42, cap=LIME)
+        m.box(WOOD, (27,-10,113), (2,14,2), .3)
+        for y in (-16,-4):
+            m.box(WOOD, (27,y,108.5), (2,1,8.5))
+        m.tube(PLAIN, [(35,14,z) for z in (104,105,108,110)], (5,5,8,8), 12)
+
+
+def tide_register(m, side, inner, outer):
+    """A roofed tablet rail between the two gate piers, beyond the full opening."""
+    center = (inner+22+outer-16)/2
+    with m.frame((0,side*center,0),0):
+        # Bridge the 69 cm gap between the runners. Fit the last arris
+        # to their bevels, giving the visitor a continuous writing step.
+        half = (outer-22-inner-28)/2
+        run = m.row['spanCm'][0]/2
+        rings = []
+        for z,cut,lip in ((0,2.4,0),(2.4,0,0),(17.6,0,0),(20,2.4,2.4)):
+            rings.append([(i*(run-cut),j*(half+lip),z)
+                          for i,j in ((-1,-1),(1,-1),(1,1),(-1,1))])
+        m.loft(rings, PLAIN)
+        m.block((0,0,10), (run*2,half*2,20))
+        m.box(PLAIN, (0,0,38.5), (35,84,39), 1.6, solid=True)
+        m.box(SCROLL, (0,0,64), (39,79,12), 1.1, solid=True)
+        m.box(WOOD, (0,0,84), (26,79,30), 1.4, solid=True)
+        for s in SIDES:
+            m.box(WOOD, (0,s*35,164), (22,10,190), 1)
+            m.box(WOOD, (0,s*35,238), (31,12,7), 1)
+            m.box(WOOD, (0,s*35,248), (98,10,9), 1)
+            for face in SIDES:
+                m.beam(WOOD, (face*8,s*35,211), (face*43,s*35,245), 6)
+        # Four edge rails meet the uprights. The centre stays open behind the slips.
+        m.block((0,0,178), (20,79,159))
+        for row, z in enumerate((151,182,213,244)):
+            m.box(WOOD, (0,0,z), (18,70,5), .7)
+            for face in SIDES:
+                with m.frame((0,0,0),180 if face<0 else 0):
+                    for j in range(4):
+                        code = (row*7+j*3+side+2*face)%13
+                        empty = (row==1 and j==2 and face==side) or (row==3 and j==0 and side<0)
+                        wish_tablet(m, (j-1.5)*14, z, code, empty)
+        for face in SIDES:
+            with m.frame((0,0,0),180 if face<0 else 0):
+                tablet_shelf(m, face==side)
+        m.box(WOOD, (0,0,258), (26,83,12), 1.2)
+        for y in (-31,31):
+            m.box(WOOD, (0,y,273), (11,11,29), .8)
+        m.box(WOOD, (0,0,287), (12,86,10), 1.1)
+        for face in SIDES:
+            # Short rafters and a tiled hood sit below the existing lamp brackets.
+            m.box(WOOD, (face*43,0,255), (12,86,8), .7)
+            for y in (-33,0,33):
+                m.beam(WOOD, (0,y,286), (face*55,y,251), 7)
+            for i in range(6):
+                y = (i-2.5)*15
+                m.beam(TILE, (0,y,292), (face*57,y,256), (15.2,6))
+                m.tube(TILE, [(face*2,y,295),(face*58,y,260)], 3.6, 9)
+                m.tube(TILE, [(face*54,y,258),(face*60,y,258)], 4.2, 10)
+        m.tube(TILE, [(0,y,z) for y,z in ((-48,302),(-42,298),(42,298),(48,302))],
+               (5,6,6,5), 12)
+
+
 def shrine_lintel(m,inner,outer):
     """A pale, pierced tide gate. The tower rises through the upper lights."""
+    def course(mat, center, size, bevel, solid=False):
+        # Build along U, then lay the stone across the opening. In the
+        # unturned chart its soffit takes the short edge of the atlas.
+        thick,span,high = size
+        if solid:
+            m.block(center,size)
+        with m.frame(center,90):
+            m.box(mat,(0,0,0),(span,thick,high),bevel)
+
     def bar(y,z,span,high,thick):
-        m.box(PLAIN,(0,y,z),(thick,span,high),1.7,solid=True)
+        course(PLAIN,(0,y,z),(thick,span,high),1.7,solid=True)
         for s in SIDES:
-            m.box(SCROLL,(s*thick/2,y,z),(5,span-12,high-8),.7)
+            course(SCROLL,(s*thick/2,y,z),(5,span-12,high-8),.7)
 
     def opening(lo,hi,y,w):
         # Pierced diamonds seated into the shoulders, front and back open.
@@ -111,7 +282,7 @@ def shrine_lintel(m,inner,outer):
             opening(a,b,y,span-20)
         bar(y,632,span,20,32)
         for j,length in enumerate((142,109,74,37)):
-            m.box(PLAIN,(0,s*(inner-length/2),583-j*15),(37,length,17),1.7)
+            course(PLAIN,(0,s*(inner-length/2),583-j*15),(37,length,17),1.7)
         for u in (inner,outer):
             z = 935 if u==inner else 857
             m.tube(PLAIN,[(0,s*u,z+i) for i in (-1,5,10,14,15)],
@@ -127,7 +298,7 @@ def shrine_lintel(m,inner,outer):
             m.box(WOOD,(x,s*inner,357),(48,11,6),.65)
     # A carved tide frieze below the tracery. Turn every other curl back
     # to the next wave so the relief continues across the centre seam.
-    m.box(PLAIN,(0,0,670),(26,inner*2,87),1.8,solid=True)
+    course(PLAIN,(0,0,670),(26,inner*2,87),1.8,solid=True)
     bar(0,719,inner*2,19,42)
     for face in SIDES:
         for y in series(-246,246,6):
@@ -135,9 +306,9 @@ def shrine_lintel(m,inner,outer):
                 path = [(face*16,y+s*(20+r*math.cos(t)),669+r*math.sin(t))
                         for t in series(0,math.tau*1.46,24) for r in (19-1.78*t,)]
                 m.tube(SCROLL,path,3.8,8)
-        m.box(SCROLL,(face*14,0,641),(6,inner*2-32,16),.7)
+        course(SCROLL,(face*14,0,641),(6,inner*2-32,16),.7)
     # Flank a raised lotus roundel with three open lights to either side.
-    m.box(PLAIN,(0,0,793),(29,202,140),1.8,solid=True)
+    course(PLAIN,(0,0,793),(29,202,140),1.8,solid=True)
     for s in SIDES:
         for j in range(4):
             y = s*(102+j*68)
@@ -151,11 +322,26 @@ def shrine_lintel(m,inner,outer):
             # Low-relief stone petals with a raised spine.
             def pt(x,r,b):
                 return (s*x,r*math.cos(a)-b*math.sin(a),793+r*math.sin(a)+b*math.cos(a))
-            m.loft([[pt(x,r,b) for r,b in ((17,0),(39,-s*w),(58,0),(39,s*w))]
-                    for x,w in ((21,9),(25,7),(28,1.5))],PLAIN)
-    m.box(PLAIN,(0,0,903),(49,438,33),1.8,solid=True)
+            # The end points turn straight out of the stone. Projecting
+            # a whole twisted quad onto YZ would collapse its tip edge.
+            # Run U radially and V along each of the four rising ribs.
+            rows, chart = [], {}
+            for x,w in ((21,9),(25,7),(28,1.5)):
+                rib = ((17,0),(39,-s*w),(58,0),(39,s*w))
+                row = m.points(pt(x,r,b) for r,b in rib)
+                rows.append(row)
+                for j,(r,b) in zip(row,rib):
+                    rise = math.hypot(x-21,9-abs(b)) if b else x-21
+                    chart[j] = (.5+.0036*(r-39), .605+.0036*rise)
+            m.face(rows[0][::-1], PLAIN)
+            m.face(rows[-1], PLAIN)
+            for lo,hi in zip(rows,rows[1:]):
+                for j in range(4):
+                    ids = [lo[j-1],lo[j],hi[j],hi[j-1]]
+                    m.face(ids, PLAIN, [chart[k] for k in ids])
+    course(PLAIN,(0,0,903),(49,438,33),1.8,solid=True)
     bar(0,929,479,25,66)
-    m.box(PLAIN,(0,0,945),(76,492,10),1.2)
+    course(PLAIN,(0,0,945),(76,492,10),1.2)
 
 
 def paifang(m):
@@ -183,6 +369,8 @@ def paifang(m):
                 m.box(PLAIN,(0,y,top+10),(r*2.6,r*2.6,21),2)
     if n==6:
         shrine_lintel(m,inner,outer)
+        for side in SIDES:
+            tide_register(m,side,inner,outer)
         m.eye = ((-1080,51,175),(0,0,472))
         m.inside = ((-270,20,175),(0,45,clear+125))
         return
@@ -963,12 +1151,253 @@ def bazaar_sun_drop(m,side,cable,h):
                              (x,y-side*3,z),(x,y,z+3),(x,y+side*3,z)],1.05,6)
 
 
+# Plain fields of the LD2 cloth atlas. The dye stops short of the formal border.
+SACK = 'Undyed flax'
+INDIGO = 'Indigo flax'
+
+
+class MarketStock(PortMesh):
+    """Chart the cloth and cane in the rack frame, including the twisted splints."""
+
+    def face(self,ids,material,uv=None):
+        pts = [self.verts[i] for i in ids]
+        normal = (pts[1]-pts[0]).cross(pts[2]-pts[0])
+        axis = max(range(3),key=lambda i:abs(normal[i]))
+        if len(ids)==4:
+            # A warped strip can turn edge-on to the projection of its first
+            # triangle. Split only those quads, choosing the flatter diagonal.
+            normals = [(pts[j-1]-pts[j-2]).cross(pts[j]-pts[j-1]).normalized()
+                       for j in range(4)]
+            sign = math.copysign(1,normal[axis])
+            if any(sign*n[axis]<.5 for n in normals):
+                if normals[0].dot(normals[2]) < normals[1].dot(normals[3]):
+                    ids = ids[1:]+ids[:1]
+                self.face(ids[:3],material)
+                self.face([ids[0],ids[2],ids[3]],material)
+                return
+        if material in (SACK,INDIGO):
+            # Keep adjacent cuts on one bolt. Use the plain field of each
+            # dye, with V running up the sides and across the folded caps.
+            u,v = ((1,2),(0,2),(0,1))[axis]
+            start = .74 if material==SACK else .31
+            def bolt(p):
+                q = p.x,abs(p.y)-237,p.z-200
+                return .5+q[u]*.0025,start+q[v]*.0025
+            uv = [bolt(p) for p in pts]
+            material = CLOTH
+        elif material==WOOD:
+            u,v = ((1,2),(0,2),(0,1))[axis]
+            def extent(i):
+                return max(p[i] for p in pts)-min(p[i] for p in pts)
+            if extent(u)>extent(v):
+                u,v = v,u
+            uv = [(p[u]*.0024,p[v]*.0024) for p in pts]
+        super().face(ids,material,uv)
+
+    def binding(self,mat,path,radius,sides=7,*,vertical=False):
+        """Join the ends of a loop around the pole, without overlapping caps."""
+        from mathutils import Vector
+        pts = [Vector(p) for p in path]
+        rings = []
+        for j,p in enumerate(pts):
+            axis = (pts[(j+1)%len(pts)]-pts[j-1]).normalized()
+            u = axis.cross(Vector((0,0,1) if vertical else (1,0,0))).normalized()
+            v = axis.cross(u)
+            rings.append(self.points(p+radius*(u*math.cos(t)+v*math.sin(t))
+                                     for t in series(0,math.tau,sides)[:-1]))
+        for j,b in enumerate(rings):
+            a = rings[j-1]
+            for i in range(sides):
+                self.face([a[i-1],a[i],b[i],b[i-1]],mat)
+
+    def mount(self,shade):
+        start = len(shade.verts)
+        shade.verts.extend(self.verts)
+        shade.faces.extend([start+i for i in face] for face in self.faces)
+        shade.indices.extend(self.indices)
+        shade.uvs.extend(self.uvs)
+
+
+def sample_bag(m,x,y,z,r,blue):
+    """Gather the mouth back into the bag. z is the height of the drawstring."""
+    # The neck and turned lip have separate folds from the loaded body.
+    profile = ((.58,-2.55),(.87,-2.44),(.99,-2.17),(1.,-1.66),(.91,-1.08),
+               (.66,-.58),(.31,-.14),(.29,.1),(.57,.46),(.5,.49),(.19,.14))
+    rings = []
+    for j,(width,height) in enumerate(profile):
+        ring = []
+        for i in range(24):
+            t = i*math.tau/24
+            fold = math.sin(7*t+.19*min(j,8))
+            pleat = .064*fold+.04*math.cos(4*t-.3)
+            a = r*(width+(0 if j in (0,10) else pleat))
+            lift = .09*fold+.06*math.cos(3*t) if j in (8,9) else 0
+            ring.append((x+a*math.cos(t),y+.84*a*math.sin(t),z+r*(height+lift)))
+        rings.append(ring)
+    m.loft(rings,INDIGO if blue else SACK)
+    tie = SACK if blue else INDIGO
+    m.tube(tie,[(x,y,z+r*t) for t in (-.18,-.11,.01,.09)],
+           tuple(r*v for v in (.4,.44,.42,.37)),16)
+    # Short uneven tails, with a tally slip caught under one end.
+    m.tube(tie,[(x,y,z),(x+r*.4,y-3,z-2),(x+r*.77,y-6,z-r*.82)],.95,6)
+    m.tube(tie,[(x,y,z),(x-r*.39,y-3,z-1),(x-r*.58,y-6,z-r*.39)],.95,6)
+    m.beam(SACK,(x-r*.49,y-5,z-r*.2),(x-r*.86,y-8,z-r*.92),(3.9,1))
+
+
+def winnowing_tray(m,x,y,z,r,turn,angle):
+    """Two lapped hoops around an open split-cane weave. z is the centre."""
+    def point(u,v,w):
+        return (x+math.cos(turn)*u+math.sin(turn)*w,
+                y+math.sin(turn)*u-math.cos(turn)*w,z+v)
+
+    def rim(mat,section):
+        # Each annulus closes on itself, without coincident end caps.
+        rows = [m.points(point(a*math.cos(t),a*math.sin(t),b) for a,b in section)
+                for t in series(0,math.tau,32)[:-1]]
+        for k,row in enumerate(rows):
+            prev = rows[k-1]
+            for j in range(len(row)):
+                m.face([prev[j-1],row[j-1],row[j],prev[j]],mat)
+
+    rim(WOOD,((r-3,-4),(r-1,-4),(r,3.5),(r-2,3.5)))
+    for w in (-3,3):
+        rim(SACK,((r-1.8,w-1),(r+.6,w-1),(r+.6,w+1),(r-1.8,w+1)))
+    for t in series(0,math.tau,8)[:-1]:
+        m.tube(WOOD,[point(a*math.sin(t),a*math.cos(t),b)
+                     for a,b in ((r-3,-2),(r-3,-5),(r+1,-5),(r+2,0),
+                                 (r+1,5),(r-3,5),(r-3,2))],1.05,6)
+
+    # The two sets of strips alternately rise over their neighbours.
+    # Cut both edges of each strip to the inside of the curved rim.
+    pitch = (r-2)/8
+    for direction in (0,1):
+        phi = angle+direction*math.pi/2
+        c,s = math.cos(phi),math.sin(phi)
+        for j in range(-7,8):
+            rows = []
+            across = j*pitch
+            half = math.sqrt((r-1.7)**2-across**2)
+            n = math.floor(half/pitch-.24)
+            for k in range(-n-1,n+2):
+                ring = []
+                for a,b in ((-.29,-.22),(.29,-.22),(.29,.22),(-.29,.22)):
+                    v = across+a*pitch
+                    u = k*pitch
+                    if abs(k)>n:
+                        u = math.copysign(math.sqrt((r-1.7)**2-v*v),k)
+                    w = -.8+.62*(-1)**(j+k+direction)+b
+                    ring.append(point(c*u-s*v,s*u+c*v,w))
+                rows.append(ring)
+            m.loft(rows,WOOD if (j+direction)%3==0 else SACK)
+
+
+def tea_measure(m,x,y,grip,r,angle):
+    """Hollow wooden scoop, hung by the pinned end of its handle."""
+    z = grip-r-39
+    def point(u,v,d):
+        return (x+u*math.cos(angle)+d*math.sin(angle),
+                y-u*math.sin(angle)+d*math.cos(angle),z+v)
+    # Open toward the lane (+Y). Reverse the section winding for that axis.
+    profile = ((.55,-9),(.73,-8),(.97,1),(1,6),(.89,6),(.83,1),(.59,-5))
+    m.loft([[point(a*r*math.cos(t),-a*r*math.sin(t),d)
+             for t in series(0,math.tau,24)[:-1]] for a,d in profile],WOOD)
+    m.tube(WOOD,[point(0,h,-5) for h in (r*.52,r+4,r+29,r+37,r+41)],
+           (4,3.7,2.6,4.2,3),10)
+    for h in (r+5,r+8,r+32):
+        m.tube(SACK,[point(0,h+j,-5) for j in (-1.3,1.3)],4.3,10)
+    m.tube(INDIGO,[point(0,r+38,d) for d in (-9,3)],2.6,9)
+
+
+def weighing_beam(m,y,top):
+    """The last parcel is still in the slung pan, opposite a sliding weight."""
+    def height(x):
+        return top-43-.055*(x-21)
+    m.binding(SACK,[(21,y-5,top),(21,y-3,top+5),(21,y+3,top+5),
+                 (21,y+5,top),(21,y+4,height(21)),(21,y,height(21)-5),
+                 (21,y-4,height(21))],1.32,7)
+    m.tube(WOOD,[(u,y,height(u)) for u in (-94,-90,21,72,77)],(3,3.4,4,4,3),12)
+    for x in range(-88,17,6):
+        length = 1.8 if (x+88)%24==0 else .9
+        m.tube(SACK,[(u,y,height(u)) for u in (x,x+length)],4.1,9)
+    # Collar around the load end. The sling passes through this binding.
+    for x in (62,65,68):
+        m.binding(SACK,[(x,y+4.6*math.cos(t),height(x)+4.6*math.sin(t))
+                     for t in series(0,math.tau,12)[:-1]],1.32,6)
+    # Pinned weight with an indigo loop.
+    x = -60
+    z = height(x)
+    m.binding(INDIGO,[(x,y-5,z-31),(x,y-5,z),(x,y,z+6),(x,y+5,z),
+                   (x,y+5,z-31),(x,y,z-36)],1.35,7)
+    m.tube(WOOD,[(x,y,z-d) for d in (29,33,38,58,60)],(5,5,10,13,11),12)
+    m.tube(SACK,[(x,y,z-d) for d in (40,42)],11,12)
+    # A shallow pan with the cord seated at three points on the rim.
+    x = 65
+    base = height(x)-88
+    profile = ((14,0),(17,1),(24,10),(24,12),(22,12),(15,3))
+    m.loft([[(x+r*math.cos(t),y+r*math.sin(t),base+h)
+             for t in series(0,math.tau,28)[:-1]] for r,h in profile],WOOD,top=SACK)
+    for h,r in ((4,19.5),(10,24)):
+        m.binding(SACK,[(x+r*math.cos(t),y+r*math.sin(t),base+h)
+                        for t in series(0,math.tau,28)[:-1]],.91,6,vertical=True)
+    for j in range(3):
+        t = math.tau*j/3+.36
+        m.tube(SACK,[(x+rad*math.cos(t),y+rad*math.sin(t),base+h)
+                     for rad,h in ((23,10),(23,15),(2,80),(2,89))],1.05,7)
+    # Seat the flat base one millimetre into the lining.
+    sample_bag(m,x,y,base+3+2.55*10-.1,10,True)
+
+
+def market_samples(shade,side,depth):
+    """Keep all rigid display pieces outside the through lane, below moving cloth."""
+    # Local X follows the stall. Opposite placements turn the same rack
+    # through 180 degrees. Only the taller bridge-end bay takes the scale.
+    m = MarketStock(shade.row)
+    east = m.variant==8
+    top = 267 if east else 251
+    y = side*237
+    end = depth/2-14
+    m.box(WOOD,(0,side*250,top-6),(15,44,13),1.1)
+    m.beam(WOOD,(0,side*263,top-46),(0,y,top-8),9)
+    m.tube(WOOD,[(x,y,top) for x in (-end,-end+4,0,end-4,end)],(4,5,4.6,4.4,3.8),12)
+    for hand in SIDES:
+        m.beam(WOOD,(0,side*264,top+27),(hand*(end-10),y,top),5.3)
+        for x in (hand*9,hand*(end-9)):
+            m.binding(SACK,[(x,y+5.5*math.cos(t),top+5.5*math.sin(t))
+                         for t in series(0,math.tau,14)[:-1]],1.16,6)
+
+    def loop(x,drop):
+        m.binding(SACK,[(x,y-5,top-drop),(x,y-5,top),(x,y-3,top+5),
+                     (x,y+2,top+5),(x,y+5,top),(x,y+5,top-drop),
+                     (x,y,top-drop-5)],1.12,7)
+        return top-drop-3
+
+    if side<0 and east:
+        winnowing_tray(m,-69,y,loop(-69,35)-38,38,-.18,.43)
+        tea_measure(m,40,y,loop(40,27),19,-.34)
+        tea_measure(m,93,y,loop(93,52),14,.24)
+    elif side<0:
+        winnowing_tray(m,-63,y,loop(-63,23)-32,32,-.29,.13)
+        winnowing_tray(m,60,y,loop(60,38)-39,39,.26,.74)
+    elif east:
+        weighing_beam(m,y,top)
+    else:
+        bags = ((-83,13,35,False),(-45,11,69,True),(32,15,51,False),(79,16,24,True))
+        for x,r,drop,blue in bags:
+            sample_bag(m,x,y,loop(x,drop),r,blue)
+        # Leave one sling empty above the counter. Turn the bight sideways.
+        m.binding(SACK,[(-21,y-5,top),(-21,y-3,top+5),(-21,y+3,top+5),
+                     (-21,y+5,top),(-16,y+2,top-39),(-16,y+3,top-47),
+                     (-21,y,top-51),(-26,y-3,top-47),(-26,y-2,top-39)],1.1,7)
+    m.mount(shade)
+
+
 def bazaar_shade(m,d,w,h):
     """Plain LD2 work flax. Cut each width separately and lace it to two stays."""
     cable = d*.43
     for side in SIDES:
         bazaar_trestle(m,side*(w/2-14),d,h,cable)
         bazaar_sun_drop(m,side,cable,h)
+        market_samples(m,side,d)
     def level(y):
         return h-8-20*(1-(y/(w/2-18))**2)
     flax = (CLOTH,(.08,.14,.91,.41))
@@ -1072,6 +1501,59 @@ def overhead(m):
     m.inside = ((-165,45,175),(0,0,h-25))
 
 
+def shrine_course(m, x, run, d, bottom, z, j):
+    """Bond the two D6 stair flights. Keep the square heel under every arris."""
+    corners = ((-1,-1),(1,-1),(1,1),(-1,1))
+
+    def slab(y, width, bed, level, finish, uv=None):
+        rings = [[(x+i*(run/2-cut), y+k*(width/2-cut), h) for i,k in corners]
+                 for h,cut in ((bed,0), (level-1,0), (level,1))]
+        m.loft(rings, PLAIN, top=finish, top_uv=uv)
+
+    # The original full-width UBX sections meet the same dressed datum.
+    half = d/2-14
+    m.block((x,0,(bottom+z)/2), (run,d-26,z-bottom))
+    m.box(BED, (x,0,(bottom+z-8)/2), (run,2*half,z-8-bottom))
+    joint = (-29,19,-18,28,-24,12)[j%6]
+    m.box(BED, (x,joint,z-4.5), (run,.36,7))
+    for side,(a,b) in enumerate(((-half,joint-.18),(joint+.18,half))):
+        # Turn the long grain of the unbroken flag chart across the flight.
+        # Keep each sample inside the single stone, clear of printed joints.
+        u = .37+.26*((5*j+3*side)%11)/10
+        uv = [(u+k*((b-a)/2-1)*.00185, .5685-i*(run/2-1)*.00185)
+              for i,k in corners]
+        slab((a+b)/2, b-a, z-8, z, FLAG, uv)
+    for s in SIDES:
+        y = s*(d/2-7)
+        m.block((x,y,(bottom+z+10)/2), (run,14,z+10-bottom))
+        m.box(BED, (x,s*(d/2-8.5),(bottom+z-3)/2), (run,11,z-3-bottom))
+        if 7 <= j <= 10:
+            # Pair the tide-scroll coping stones only on the level landing.
+            uv = [(.015+.485*((j-7)%2+(i+1)/2), .862+s*k*.069) for i,k in corners]
+            slab(y, 14, z-3, z+10, SCROLL, uv)
+        else:
+            slab(y, 14, z-3, z+10, PLAIN)
+
+
+def shrine_facing(m, w, d):
+    """Lay the outer veneer in level, bonded courses beneath the edge caps."""
+    heights = sj.STAIR_LEVELS[6]
+    run = w/len(heights)
+    low = -5
+    for i,level in enumerate(sorted(set(heights))):
+        top = level-3
+        extent = w/2-run*heights.index(level)
+        n = max(2, round(2*extent/69))
+        cuts = series(-extent, extent, n)
+        if i%2 and n>2:
+            cuts = [-extent, *series(-extent+29,extent-31,n-1), extent]
+        for a,b in zip(cuts,cuts[1:]):
+            for sign in SIDES:
+                m.box(PLAIN, ((a+b)/2, sign*(d/2-2), (top+low)/2),
+                      (b-a-.34, 3.6, top-low-.24), .55)
+        low = top
+
+
 def masonry(m):
     w,d,h = m.row['spanCm']
     n = m.variant
@@ -1094,9 +1576,14 @@ def masonry(m):
         # The substrate laps the landscape on both ends. Never terminate a
         # flight in midair at a nominal height unrelated to its upper street.
         bottom = m.row['boundsCm'][2]
+        if n == 6:
+            shrine_facing(m, w, d)
         run = w/len(sj.STAIR_LEVELS[n])
         for j,z in enumerate(sj.STAIR_LEVELS[n]):
             x = run*(j+.5)-w/2
+            if n == 6:
+                shrine_course(m, x, run, d, bottom, z, j)
+                continue
             curb = 10
             if n==10:
                 left,right = sj.FORK_EDGES[j:j+2]

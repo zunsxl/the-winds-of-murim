@@ -852,8 +852,10 @@ LANDMARKS = {
     'ProcessionalApproach': [('F47',-205,53,90,'votive'),('F47',205,78,-90,'sutra')],
     'OfferingCourt': [('F43',-299,143,90,'prayer'),('F48',-360,145,90),('F47',202,-143,-90,'sutra'),
                       ('T3',-178,104,90),('T7',-178,202,90)],
+    # Set the rolled mat beside the second textile, clear of the turn onto
+    # the altar steps. Its full 16 cm profile matters even without collision.
     'Sanctuary': [('F43',-247,16,0,'tribute'),('F47',-261,-149,0,'votive'),
-                  ('T19',-236,-60,0),('T23',-135,15,90),('F48',-257,-206,0)],
+                  ('T19',-236,-60,0),('T23',-155,-115,90),('F48',-257,-206,0)],
     'BeaconDeck': [('F41',-167,-61,90,'watch'),('F47',-168,89,90,'votive')],
 }
 

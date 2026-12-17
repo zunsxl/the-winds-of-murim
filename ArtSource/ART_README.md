@@ -42,6 +42,24 @@ Paths below are relative to `ArtSource/Concepts_2D/Shuangjin/`, with `_{D,H}.png
 
 The `ART-032` arrangements in `tools/dcc/build_shuangjin_scenes.py` reuse project `ART-027` carts, counters, chests, hampers and wares with `ART-030` meal and ceramic details. `tools/ue_import/import_shuangjin_assets.py` seats the paired shades on the bazaar stones. Both spans sample the existing `T_Arch_TimberWeathered` and the plain work-flax half of `T_SJ_BazaarCloth` (`LD2`). The reference for the layout and light was the owner's 4B selection under `DEC-125`. All reference pixels remain separate from the game assets. The pass introduced no bitmap sources or third-party content.
 
+### Harbor Shrine, the offering walk and beacon watch · 2026-12-16
+
+**Project Original · Codex environment art · commercial use and redistribution with The Winds of Murim** (`ART-RULE-003`). This v0.2.7 pass builds on the project's v0.2.6 signal tower study. Original joinery, writing desks and offerings pick up the lotus in the gate. The rebuilt watch stair and tower screens lead to the existing worktable and bronze beacon on the upper deck. The shrine approach uses existing Shuangjin stone, wood, metal, paper and cloth finishes. The crosswise sill keeps its own stone chart and the forecourt flags retain their course coordinates. `ART-025-A` view 6A informed the composition only. No third-party geometry, new textures or reference pixels were imported.
+
+Rebuild the seven registered FBXs in Blender 5.2.5 from `tools/dcc/` with `--only` and the stems below. All output paths are under `Staging/Meshes/Shuangjin/`.
+
+- `ART-020` · `build_shuangjin_world_infra.py` → `Streets/SM_Street_D6_Connections` for offerings in the two galleries and fitted stonework under the shrine doors.
+- `ART-033` · `build_shuangjin_connectives.py` → `Connectives/SM_Conn_Paifang_06` and `Connectives/SM_Conn_MasonryRetain_06` for the writing bays, gate carving and both uses of the shared stair.
+- `ART-025` · `build_shuangjin_landmarks.py` → `Landmarks/SM_Landmark_HarborShrine_Ext`, `Landmarks/SM_Landmark_HarborShrine_Int`, `Landmarks/SM_Landmark_SignalTower_Ext` and `Landmarks/SM_Landmark_SignalTower_Int`.
+
+`tools/dcc/build_shuangjin_interiors.py` moves the existing rolled mat `LM_HarborShrine_Sp_Sanctuary_Bay3` beside its companion to clear the turn at the altar. Rebuilding the room register and placement plan updates `Staging/City/Rooms/Rooms.json`, `Rooms/Rooms_008.json`, `Placement_D6.json` and `Placement_D6_003.json`. The door variants, lot boundaries, terrain and catalog IDs are unchanged.
+
+### Grand Canal Bazaar, weighing tea under the west shades · 2026-12-16
+
+**Project Original · Codex environment art · commercial use and redistribution with The Winds of Murim** (`ART-RULE-003`). The v0.2.7 local pass develops the project's v0.2.6 hanging-stock study. The two recovered trial exports were reproduced in Blender 5.2.5 for comparison. The retained source in `tools/dcc/build_shuangjin_connectives.py` builds new open wickerwork, closed cord loops and gathered sample bags. The bridge-end rack has two hollow measures and a marked weighing beam with a sliding weight, three-point sling and lined pan. The tray bands and alternating cane strips use the existing `TimberWrap` and plain fields of `BazaarClothClamp`. All attachments are rigid. The original blind and shade wind weights remain on the animated fabric.
+
+Rebuild the two registered `ART-033` meshes with `--only SM_Conn_OverheadSpan_02 SM_Conn_OverheadSpan_08` into `Staging/Meshes/Shuangjin/Connectives/`. The existing `Bazaar_Shade_1`, `CONN_D2_028`, `Bazaar_Shade_2` and `CONN_D2_034` instances serve the `ART-027` and `ART-032` market. No new asset IDs, textures, third-party artwork, placement pages or changes to collision. `ART-027-B` informed the composition only.
+
 ### Grand Canal Bazaar, middle arch landing · 2026-12-16
 
 **Project Original · Codex environment art pass · commercial use and repository redistribution with The Winds of Murim** (`ART-RULE-003`). This entry was reconstructed from the source and output records of `20261216T041116Z-b4f2f718`. In headless Blender, `tools/dcc/build_shuangjin_world_infra.py` forms the D2 approach, pitched steps, crosswise stone treads, quay returns, cap courses and bridge bearings. Rebuild `ART-020` and `ART-023` with `--only SM_Street_D2_Connections SM_Port_StoneArch_03`. The registered outputs are `Staging/Meshes/Shuangjin/Streets/SM_Street_D2_Connections.fbx` and `Staging/Meshes/Shuangjin/Waterfront/SM_Port_StoneArch_03.fbx`. These use the existing stone, masonry, wharf timber, joinery and contact surfaces.
