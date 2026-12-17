@@ -227,12 +227,10 @@ def hall_shell(m, x, y, peak, style):
                     lift_z2 = 26.0 * (edge_f2 ** 2)
                     p_b2 = (ux2, -202, z - 4)
                     p_f2 = (ux2, -366, z - 48 + lift_z2)
-                    pts = [
-                        (p_back[0], p_back[1], p_back[2]-6), (p_b2[0], p_b2[1], p_b2[2]-6),
-                        (p_f2[0], p_f2[1], p_f2[2]-6), (p_front[0], p_front[1], p_front[2]-6),
-                        p_back, p_b2, p_f2, p_front,
-                    ]
-                    m.solid(TILE, pts)
+                    # Joinery.solid winds the upper ring counterclockwise from +Z.
+                    # Start at the street edge (negative Y) and advance along +X.
+                    top = [p_front, p_f2, p_b2, p_back]
+                    m.solid(TILE, [(u, v, h - 6) for u, v, h in top] + top)
                 # Individual Song barrel-tile rib + drip roll
                 barrel(m, p_back, p_front, 5.2)
                 # Exposed eave rafter tail directly beneath every 2nd rib
@@ -479,21 +477,23 @@ def teahouse_atrium_ceiling_and_rim(m, x, y, pitch, void, edge, far):
         # Corbelled cantilever joist tails projecting slightly into atrium rim
         for v in range(-40, int(edge) + 1, 78):
             m.box(DRY, s * (void + 2), v, pitch - 32, 34, 11, 12)
-        # Diagonal housed knee braces from atrium columns up to gallery rim beams (inset cleanly: zero coplanar face overlap!)
+        # House each knee brace in its post and the 16 cm deck above it.
         for v in (-60, 60, 628):
             for dv in (-1, 1):
                 if (v == -60 and dv < 0) or (v == 628 and dv > 0):
                     continue
-                m.beam(DRY, (s * (void + 19), v + dv * 13, pitch - 90),
-                       (s * (void + 19), v + dv * 74, pitch - 27), 9.5, 10.5)
-                # Upper gallery level knee braces (Z=380 -> Z=740)
-                m.beam(DRY, (s * (void + 19), v + dv * 13, 740 - 94),
-                       (s * (void + 19), v + dv * 74, 740 - 29), 9.5, 10.5)
+                # The facing braces in the 120 cm bay must stop short of
+                # the centerline or their coplanar sides cross in the reveal.
+                reach = 54 if v * dv == -60 else 74
+                for level, drop in ((pitch, 90), (740, 94)):
+                    m.beam(DRY, (s * (void + 19), v + dv * 11, level - drop),
+                           (s * (void + 19), v + dv * reach, level - 13), 9.5, 10.5)
     # 2. Exposed double-height ceiling timber girders & transverse joists below Z=740
-    # Longitudinal main tie girders (N-S across atrium void at y = -45, 180, 415, 645)
-    for v in (-45, 180, 415, 645):
-        m.beam(DRY, (-far + 8, v, 740 - 28), (far - 8, v, 740 - 28), 24, 30)
-        m.box(DRY, 0, v, 740 - 44, 2 * (far - 12), 18, 6)
+    # The three inner beams carry the paired LM_Atrium lanterns placed by
+    # import_shuangjin_assets.py. Their suspension rims meet the trim at Z=703.
+    for v in (-45, 80, 346, 630):
+        m.beam(DRY, (-far + 8, v, 715), (far - 8, v, 715), 24, 22)
+        m.box(DRY, 0, v, 703, 2 * (far - 12), 18, 6)
     # Transverse girders (E-W at x = -void-12, 0, void+12)
     for u in (-void - 10, -195, 0, 195, void + 10):
         m.beam(DRY, (u, -190, 740 - 22), (u, edge + 20, 740 - 22), 16, 20)
@@ -707,15 +707,20 @@ def stage(m):
     """Handcrafted Song performance stage (ART-025-B 3B): indigo-backed carved fretwork valance,
     coffered canopy roof, continuous geometric waist-railings, parted indigo silk wings & clean rear vista.
     """
-    # 1. Stepped dark-timber stage platform (top deck exactly at Z=39 for ClothStage placements!)
+    # Three inset platform courses. The stairs meet the front of the upper course.
+    deck_depth = 326
     for i in range(3):
-        m.box(DRY, 0, 437, 13 * i, 594 - 16 * i, 370 - 22 * i, 13, hit=True)
-    # Wide welcoming central entry steps (240 cm wide, Z=0->39 in 3 gentle 13 cm rises, bevels facing -Y atrium)
+        m.box(DRY, 0, 437, 13 * i, 594 - 16 * i, deck_depth + 22 * (2 - i), 13, hit=True)
+    deck_front = 437 - deck_depth / 2
     for j in range(3):
         top_z = (j + 1) * 13
-        m.box(DRY, 0, 186 + j * 30, 0, 240, 30, top_z - 3.5, hit=True)
-        with m.at(0, 171 + j * 30, 0, PI / 2):
-            stair_cap(m, DRY, 0, 30, top_z, -120, 120, 3.5, 0.5)
+        front = 171 + j * 30
+        depth = 30 if j < 2 else deck_front - front
+        m.box(DRY, 0, front + depth / 2, 0, 240, depth, top_z - 3.5)
+        with m.at(0, front, 0, PI / 2):
+            stair_cap(m, DRY, 0, depth, top_z, -120, 120, 3.5, 0.5)
+        # Include the dressed cap in the walking surface.
+        m.hull(0, front + depth / 2, 0, 240, depth, top_z)
 
     # 2. Continuous carved fretwork waist-railings on front wings & side flanks (ZERO crude stubs!)
     for sign in (-1, 1):

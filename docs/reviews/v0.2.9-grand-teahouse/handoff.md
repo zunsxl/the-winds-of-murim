@@ -1,10 +1,16 @@
-# COMPLETE — UE5 PENDING
+# Grand Teahouse · Offline checks passed · Review and UE5 acceptance pending
 
 **Proposed PR title:** `[PERSISTENT] Rebuild the Shuangjin Grand Teahouse double-height atrium, stage and entrance`
 
 - **Run ID:** `20261217T181226Z-8124b801` (Base `8124b801`, Project `0.2.7`)
-- **Interactive Change Viewer (100% Offline):** `Saved/Previews/20261217T181226Z-8124b801/viewer/index.html`
+- [Open the interactive viewer offline](index.html) · [Production hashes](hashes.tsv) · [UE5 handoff](monitor.md)
 - **Clock Summary:** `START_UTC = 2026-12-17T18:12:26Z` · `FREEZE_UTC = 2026-12-17T19:42:26Z` · `HARD_STOP_UTC = 2026-12-17T20:12:26Z` · 4 full visual critique-and-refinement cycles completed prior to Scope Freeze; finalized cleanly inside the 2-hour budget.
+
+## Remediation pass 1
+
+The exported meshes now have 44 outward-facing eave panels, full-height collision on all three stage steps and a flush joint between the top step and the deck. Six lanterns meet the beam trim at 703 cm. Four pairs of gallery knee braces now meet the decks without crossing in the short bays. The final plates and orbit were rendered again from these exports. The baseline and four intermediate cycles retain the original captures. The Cycles rig omits both moving door leaves for sightline checks. UE5 traversal, lighting and performance acceptance remain open.
+
+The pipeline's Art Reviewer and Code Review stages stopped at authentication before issuing verdicts. The checks below were run independently. The camera badges describe the original local art review.
 
 ## Discipline Summary
 
@@ -12,8 +18,8 @@
 |---|---|---|
 | Phase 2/3 Foundation | Double-height `Atrium` ceiling coffers, `Flight 1`/`Flight 2` grand stairs (`220.5 cm` clear width, `17.27/17.14 cm` max rise, `344.0/326.9 cm` headroom), continuous `>= 24 cm` ashlar baseboard skirts (`0` perimeter gaps), exact catalog bounds fit | **OFFLINE VERIFIED** |
 | Phase 2 Architectural Craft | West Floor 3 overhanging carved balcony, intermediate upturned Song barrel-tile eave canopy, glazed fanlights with shutters, `Door_01` signboard plaque & lantern cages, indigo-backed Song key-fret stage valance, coffered stage canopy crown, continuous geometric waist-railings, `Door_02` framed lattice transom & wall lanterns | **OFFLINE VERIFIED** |
-| Phase 5 Interrupted Hospitality | Reposed `Atrium` (half-poured celadon tea service, pastries, generous seating, relocated ink screen, stair lamp), `ClothStage` (lectern, lamp, performer stool, hospitality console), and overlooking `DiningGalleries` (+3 added, 25 updated, 0 removed; max support error `0.25 cm`) | **OFFLINE VERIFIED** |
-| Protection & Determinism | Byte-identical repeat FBX exports (`Ext` `5980bbb7…`, `Int` `4986ba6e…`); 0 byte drift across all Astra `v0.2.8` D4 assets (`SM_Kit_D4_*`, `Street_D4`, `MarketArcade_06/08`, `LanternFork_*`, `STL_D4_002..026`) and all other landmarks/districts | **PASS** |
+| Phase 5 Interrupted Hospitality | Reposed `Atrium` (half-poured celadon tea service, pastries, generous seating, relocated ink screen, stair lamp), `ClothStage` (lectern, lamp, performer stool, hospitality console), and overlooking `DiningGalleries` (3 added, 41 moved, 0 removed; max support error `0.25 cm`) | **OFFLINE VERIFIED** |
+| Protection & Determinism | Byte-identical repeat FBX exports (`Ext` `a68215ad…`, `Int` `3e0fd9e2…`); 0 byte drift across all Astra `v0.2.8` D4 assets (`SM_Kit_D4_*`, `Street_D4`, `MarketArcade_06/08`, `LanternFork_*`, `STL_D4_002..026`) and all other landmarks/districts | **PASS** |
 | Engine / Visual Acceptance | UE5 import, rebind, assembly, Nanite fallback check, `PT-17`, `PT-19` rain/snow dry cut, `PT-15` Epic/Low timing, and `AC-026` Epic 2560×1440 `PT-30` review | **UE5 PENDING** |
 
 ## Offline Verification Summary
@@ -21,11 +27,17 @@
 - `build_layout.py --check`: **PASS** (`54` files, `340` standing, `114` openStorefronts, `60` connectives, `204` stalls, `130` scenes, `84` berths)
 - `build_layout.py --check-sources`: **PASS** (`SOURCES_OK`)
 - `build_shuangjin_interiors.py --verify --shells`: **PASS** (`67` shell designs, `15,488` floor corners, `0` hull intersections, `340` buildings, `660` rooms, `8,198` items, `339` sweep envelopes)
-- `unittest tools/art/test_shuangjin_floors.py tools/art/test_shuangjin_sites.py`: **PASS** (`13/13` OK, including new `test_grand_teahouse_atrium_and_stairs`)
+- `unittest tools/art/test_shuangjin_floors.py tools/art/test_shuangjin_sites.py`: **PASS** (`18/18` OK, including six Grand Teahouse tests)
 - `quality-gates/run_gates.py art-quality --spec docs/specs/v0.2.2-technical-spec.md`: **PASS** (`AQ-1..AQ-8`, `0` findings across `1,040` deliverables)
 - `tools/art/lint_art.py --spec docs/specs/v0.2.2-technical-spec.md`: **PASS** (`11/11` offline checks PASS; `LINT-ART-08` expected SKIP until UE5 import)
-- Reloaded-FBX probes (`final/probe.json`): `70` landmark placements, `0` failing (`maxSupportErrorCm = 0.25`), `211/211` door sweep clear on `Door_01` & `Door_02`, `0` neighbor crossings, `0` baseboard gaps, `15/15` waypoints reachable across all 5 rooms.
-- Interactive Viewer self-check: `viewer/index.html` verified offline/zero-CDN, JS syntax clean via `node --check`, 100% of referenced relative images present and non-empty.
+- The full art gate and lint runs preceded the last brace adjustment. Both gates passed again on the two final FBXs with zero errors. The focused runs passed five applicable art checks and seven applicable lint checks.
+- Reloaded FBXs passed contact checks for 28 floor items, 36 tabletop props and 6 hanging fixtures (maximum error 0.25 cm). Both leaves at `Door_01` cleared 211 angular positions through 105°. The sliding panel at `Door_02` cleared 211 positions over 165 cm. No gaps appeared in the perimeter skirt samples. Eight neighboring kit bounds were clear. The 15 waypoints had floor support and standing headroom.
+- Both stair flights passed the rise and headroom checks at the center and both edges of a 204 cm path on visible and collision surfaces. Repeating the new geometry tests against the submitted FBXs reproduced the reversed eave panels, the stage landing and collision failures, and the missing lantern supports. The brace test failed on all four crossed pairs before correction and passed after re-export.
+- `assemble_shuangjin.py --plan` produced 12,083 placements with unchanged SJ022 semantic SHA-256 `6c6e72e69abc174ac4fc15b34ce6b9a9f8dfb64dc3fc696c0419794b075c57cc`.
+- The security, code quality and correctness gates passed on the changed paths with zero findings. The repository-wide code quality run also passed with 71 medium findings outside the changed files.
+- `node --check` passed. A simulated DOM exercised the five viewer tabs, including pan, zoom, baseline peek, all 42 camera and stage combinations, 12 orbit frames, 72 marker handlers and hash filtering. All 61 JPEGs decoded and all 14 production records matched the base and retained hashes and byte counts. Live browser rendering remains unverified.
+
+The heatmaps compare the bundled JPEGs at 1600 × 900 after bicubic resizing of the baseline. The changed-pixel count uses a mean absolute RGB channel difference above 6 on a 0–255 scale. The heatmap amplifies that difference by 4.5×. Resampling, JPEG compression and render noise can contribute to a change.
 
 ## Continuation note
 

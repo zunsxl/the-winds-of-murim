@@ -79,12 +79,12 @@ main { max-width: 1520px; margin: 0 auto; padding: 18px 22px 44px; }
   position: relative; width: 100%; aspect-ratio: 16/9; background: #0a0908; border: 1px solid var(--ink-3);
   border-radius: var(--radius); overflow: hidden; user-select: none; cursor: ew-resize;
 }
+.stage-wrap, .orbit-box { touch-action: none; }
 .stage-wrap.panning { cursor: grab; }
-.zoom-layer {
-  position: absolute; inset: 0; transform-origin: center center; transition: transform 0.06s ease-out;
-}
+.zoom-layer { position: absolute; inset: 0; }
 .zoom-layer img {
   position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; pointer-events: none;
+  transform: var(--view-transform, none);
 }
 .before-clip {
   position: absolute; inset: 0; overflow: hidden;
@@ -101,7 +101,7 @@ main { max-width: 1520px; margin: 0 auto; padding: 18px 22px 44px; }
   position: absolute; top: 50%; transform: translate(-50%, -50%);
   width: 36px; height: 36px; border-radius: 50%; background: var(--cinnabar); color: #fff;
   border: 2px solid var(--paper); display: grid; place-items: center; font-weight: 700; font-size: 13px;
-  box-shadow: 0 3px 14px rgba(0,0,0,0.7); pointer-events: none; z-index: 6;
+  box-shadow: 0 3px 14px rgba(0,0,0,0.7); cursor: ew-resize; z-index: 6;
 }
 .corner-tag {
   position: absolute; top: 12px; padding: 5px 10px; border-radius: 4px; font-size: 11px; font-weight: 700;
@@ -236,8 +236,8 @@ input.search {
         <button class="btn active" data-zoom="1">1×</button>
         <button class="btn" data-zoom="2">2×</button>
         <button class="btn" data-zoom="4">4×</button>
-        <button class="btn" id="btnDiff">Diff Heatmap (D)</button>
-        <input type="range" id="wipeSlider" min="0" max="100" value="50" style="width:130px;accent-color:var(--cinnabar);">
+        <button class="btn" id="btnDiff" aria-pressed="false">Diff Heatmap (D)</button>
+        <input type="range" id="wipeSlider" aria-label="Baseline visible percentage" min="0" max="100" value="50" style="width:130px;accent-color:var(--cinnabar);">
       </div>
     </div>
 
@@ -263,7 +263,7 @@ input.search {
       </div>
       <div style="text-align:right;">
         <div class="badge pass" id="camVerdict">PASS</div>
-        <div style="font-size:11px;color:var(--paper-dim);margin-top:8px;" id="camDiffStat"></div>
+        <div style="font-size:11px;color:var(--paper-dim);margin-top:8px;" id="camDiffStat" title="Mean absolute RGB channel difference on a 0–255 scale. The baseline is resized to 1600 × 900."></div>
       </div>
     </div>
 
@@ -275,7 +275,7 @@ input.search {
     <div class="toolbar">
       <div class="btn-group" id="cycleCamBtns"></div>
       <div class="btn-group">
-        <label style="font-size:12px;color:var(--paper-dim);">Stage:</label>
+        <label for="cycleSlider" style="font-size:12px;color:var(--paper-dim);">Stage</label>
         <input type="range" id="cycleSlider" min="0" max="5" value="5" style="width:180px;accent-color:var(--gold);">
         <span id="cycleStageLabel" style="font-size:12px;font-weight:700;color:var(--gold);min-width:110px;"></span>
       </div>
@@ -299,7 +299,7 @@ input.search {
       </div>
       <div class="btn-group">
         <span style="font-size:12px;color:var(--paper-dim);">Drag image or scrub:</span>
-        <input type="range" id="orbitSlider" min="0" max="11" value="0" style="width:180px;accent-color:var(--cinnabar);">
+        <input type="range" id="orbitSlider" aria-label="Orbit frame" min="0" max="11" value="0" style="width:180px;accent-color:var(--cinnabar);">
         <span id="orbitReadout" style="font-family:var(--font-mono);font-size:12px;color:var(--gold);min-width:85px;">0° (1/12)</span>
       </div>
     </div>
@@ -332,7 +332,7 @@ input.search {
         <div id="mapDetail" style="font-size:13px;color:var(--paper-dim);line-height:1.6;">
           Hover or click any placement marker or camera frustum on the Grand Teahouse floor plan.<br><br>
           <b>Footprint:</b> 2500 × 2100 cm centered at <code>(10800, -2800, 800)</code>, yaw <code>270°</code> (West-facing <code>Door_01</code> at X=9750).<br>
-          <b>Levels:</b> Z=800 (Atrium / ClothStage / Kitchen), Z=1180 (DiningGalleries), Z=1540 (Guestrooms).
+          <b>Levels:</b> Z=800 (Atrium / Kitchen), Z=839 (ClothStage), Z=1180 (DiningGalleries), Z=1540 (Guestrooms).
         </div>
         <hr style="border:0;border-top:1px solid var(--ink-3);margin:14px 0;">
         <h4 style="margin:0 0 8px;font-size:12px;text-transform:uppercase;color:var(--paper-dim);">Quick Camera Jump</h4>
@@ -351,7 +351,7 @@ input.search {
         <b style="font-family:var(--font-serif);color:var(--gold);">Modified Production Files (<code>hashes.tsv</code>)</b>
         <span style="font-size:12px;color:var(--paper-dim);margin-left:8px;" id="hashCount"></span>
       </div>
-      <input class="search" id="hashFilter" type="text" placeholder="Filter path, status, or Git/LFS...">
+      <input class="search" id="hashFilter" type="text" aria-label="Filter production hashes" placeholder="Filter path, status, or Git/LFS...">
     </div>
     <div style="overflow-x:auto;">
       <table class="audit">
@@ -370,7 +370,7 @@ input.search {
 <script id="viewer-data" type="application/json">{
   "runId": "20261217T181226Z-8124b801",
   "prTitle": "[PERSISTENT] Rebuild the Shuangjin Grand Teahouse double-height atrium, stage and entrance",
-  "status": "COMPLETE \u2014 UE5 PENDING",
+  "status": "OFFLINE VERIFIED \u00b7 UE5 PENDING",
   "clock": {
     "startUtc": "2026-12-17T18:12:26Z",
     "freezeUtc": "2026-12-17T19:42:26Z",
@@ -395,8 +395,8 @@ input.search {
       "critique": "Flat 3rd-floor wall with blank dark window hole replaced by overhanging Floor 3 carved balcony, intermediate upturned Song barrel-tile eave canopy, glazed fanlight lattice windows with folded shutters, framed signboard plaque over Door_01, and flanking bracketed lantern cages.",
       "verdict": "PASS",
       "diffStats": {
-        "meanAbsDiff": 14.63,
-        "pctChanged": 27.6
+        "meanAbsDiff": 14.84,
+        "pctChanged": 29.5
       }
     },
     {
@@ -412,11 +412,11 @@ input.search {
       "pitch": -8.8164,
       "hfov": 75.0,
       "mood": "Day 11:00 Clear",
-      "critique": "Eliminated undercut dark baseboard gaps flanking Door_01 with continuous >=24 cm dressed ashlar stone plinths & moulded timber skirt seated flush on stone flags; full 211-angle door sweep and open-doorway dry-to-street PT-19 sightline preserved.",
+      "critique": "The stone skirt closes the gaps below the west jambs. The two leaves clear the shell in 211 sampled poses. This Cycles sightline omits the leaves. Rain and snow checks remain open in UE5.",
       "verdict": "PASS",
       "diffStats": {
-        "meanAbsDiff": 5.3,
-        "pctChanged": 21.0
+        "meanAbsDiff": 5.6,
+        "pctChanged": 23.5
       }
     },
     {
@@ -435,8 +435,8 @@ input.search {
       "critique": "Soaring double-height coffered timber ceiling, indigo-backed Song key-fret valance frieze, parted brocade curtains, continuous geometric waist-railings, interrupted storytelling stage (lectern, lamp, stool, hospitality console), glazed rear fanlights, and wide 220.5 cm dark-timber grand staircase.",
       "verdict": "PASS",
       "diffStats": {
-        "meanAbsDiff": 36.83,
-        "pctChanged": 79.9
+        "meanAbsDiff": 36.89,
+        "pctChanged": 80.2
       }
     },
     {
@@ -452,11 +452,11 @@ input.search {
       "pitch": 4.0,
       "hfov": 75.0,
       "mood": "Day 11:00 Clear",
-      "critique": "Bare wood header above Door_02 replaced by framed Song lattice transom screen, fluted pilasters, dado trim, and paired bracketed warm wall lanterns; corbelled gallery rim joists frame upper DiningGalleries cleanly.",
+      "critique": "The lattice transom and paired wall lamps frame the view to the plaza. At the upper right, the knee braces seat separately in the deck. Crossing the two braces previously left a dark diamond at the joint.",
       "verdict": "PASS",
       "diffStats": {
-        "meanAbsDiff": 24.25,
-        "pctChanged": 66.3
+        "meanAbsDiff": 24.12,
+        "pctChanged": 66.2
       }
     },
     {
@@ -475,8 +475,8 @@ input.search {
       "critique": "Closed raw-sky rear window cutout with glazed fanlight lattices; replaced bare stage roof slab with coffered cornice and stepped timber crown cap (zero z-fighting); cohesive dark-timber mortised gallery balustrades with turned finials.",
       "verdict": "PASS",
       "diffStats": {
-        "meanAbsDiff": 36.86,
-        "pctChanged": 78.1
+        "meanAbsDiff": 36.85,
+        "pctChanged": 78.4
       }
     },
     {
@@ -492,11 +492,11 @@ input.search {
       "pitch": -16.0,
       "hfov": 62.0,
       "mood": "Day 11:00 Clear",
-      "critique": "Half-poured celadon tea service, pastries, and generously spaced seating frame beveled stage steps, carved geometric fretwork waist-railings, stage lectern/stool, and ascending grand staircase; F18 folding screen relocated after Cycle 3 rejection.",
+      "critique": "The tea service frames three 13 cm rises. The top tread now meets the deck without a drop, and collision reaches the finished surface of each step. The performer\u2019s stool and lectern remain visible beyond the rail.",
       "verdict": "PASS",
       "diffStats": {
-        "meanAbsDiff": 33.16,
-        "pctChanged": 75.1
+        "meanAbsDiff": 33.11,
+        "pctChanged": 75
       }
     },
     {
@@ -515,8 +515,8 @@ input.search {
       "critique": "Warm golden-amber lantern pools model the indigo stage curtains, carved key-fret valance, and dark-timber staircase against deep cool moonlit indigo night visible through the rear glazed fanlight lattices.",
       "verdict": "PASS",
       "diffStats": {
-        "meanAbsDiff": 26.98,
-        "pctChanged": 71.8
+        "meanAbsDiff": 27.12,
+        "pctChanged": 73
       }
     }
   ],
@@ -571,7 +571,7 @@ input.search {
       "label": "Final (1600\u00d7900)",
       "dir": "images/final",
       "verdict": "OFFLINE VERIFIED",
-      "summary": "High-resolution 1600\u00d7900 @ 20-sample OIDN Cycles plates from promoted Staging/ FBXs + final Bay5/Bay6 +16 cm stage-step clearance fix. Byte-identical repeat exports, all offline gates/tests PASS, zero Astra v0.2.8 drift. UE5 PENDING.",
+      "summary": "The remediated exports show outward-facing west eave panels, a flush stage landing, seated gallery braces and beam support for all six hanging lanterns. The final Cycles plates use 1600 \u00d7 900 pixels and 20 samples with OIDN. UE5 acceptance is pending.",
       "extTris": 208844,
       "intTris": 58720
     }
@@ -630,9 +630,9 @@ input.search {
         -2800,
         800
       ],
-      "anglesTested": 211,
-      "clashAngles": 0,
-      "status": "PASS"
+      "status": "PASS",
+      "posesTested": 211,
+      "clashes": 0
     },
     "door02": {
       "variant": "SlidingLattice",
@@ -641,15 +641,17 @@ input.search {
         -2800,
         800
       ],
-      "anglesTested": 211,
-      "clashAngles": 0,
-      "status": "PASS"
+      "status": "PASS",
+      "posesTested": 211,
+      "clashes": 0
     },
     "thresholdWest": {
       "maxStepCm": 0.0,
       "missingCols": 0,
       "minH16MarginCm": 4.5
-    }
+    },
+    "extInBounds": true,
+    "minNeighborGap": 274.9
   },
   "gates": [
     {
@@ -670,22 +672,22 @@ input.search {
     {
       "name": "unittest floors + sites (incl. GrandTeahouse)",
       "status": "PASS",
-      "detail": "13/13 tests OK (includes new test_grand_teahouse_atrium_and_stairs)"
+      "detail": "18/18 tests passed, including six Grand Teahouse tests on the exported geometry"
     },
     {
       "name": "run_gates.py art-quality (AQ-1..AQ-8)",
       "status": "PASS",
-      "detail": "1040 deliverables, 828 FBXs, 211 PNGs, 0 findings"
+      "detail": "Full run covered 1,040 deliverables. All five applicable checks passed again on both final FBXs with zero findings."
     },
     {
       "name": "lint_art.py (v0.2.2 technical spec)",
       "status": "PASS",
-      "detail": "11/11 offline checks PASS; LINT-ART-08 expected SKIP until UE5 import"
+      "detail": "11 offline checks passed. All seven applicable checks passed again on both final FBXs. LINT-ART-08 awaits UE5 import."
     },
     {
       "name": "Byte-identical repeat FBX export",
       "status": "PASS",
-      "detail": "Ext SHA 5980bbb7... & Int SHA 4986ba6e... identical across repeat runs"
+      "detail": "Two successive exports matched for both the exterior and interior FBXs"
     },
     {
       "name": "Astra v0.2.8 D4 & cross-district zero-drift",
@@ -699,18 +701,18 @@ input.search {
       "status": "MODIFIED",
       "storage": "Git",
       "baseBytes": 90285,
-      "retainedBytes": 93469,
+      "retainedBytes": 93890,
       "baseSHA256": "114aa27b1f6235d9c01786ab37ace6ada8de2a7bf67b3afe7e13e92864425748",
-      "retainedSHA256": "ce12c988782d52fe3f740b9d09b124be4d864f5d92c3692a6adab8eea0eab71f"
+      "retainedSHA256": "3d34ffe95c9e62df17d5affc739fc383c8f631f6a84cf0eb1b6c9f1204026eda"
     },
     {
       "path": "ArtSource/Shuangjin/CITY_PROGRESS.md",
       "status": "MODIFIED",
       "storage": "Git",
       "baseBytes": 43848,
-      "retainedBytes": 52207,
+      "retainedBytes": 52741,
       "baseSHA256": "77d74f6bfd737a9ef56e05d7f9302f1a469532679154f73856c5855cd01b120f",
-      "retainedSHA256": "d64770bff634e2fc0ce77f88b2beacbd3b0618955a64393bd5b46473fb36520d"
+      "retainedSHA256": "0d5d4bffc1c566c27c450a514400d2bc67c201b273501a0057477c15387258ea"
     },
     {
       "path": "Staging/City/Placement_D4.json",
@@ -780,27 +782,27 @@ input.search {
       "status": "MODIFIED",
       "storage": "LFS",
       "baseBytes": 6542572,
-      "retainedBytes": 6905164,
+      "retainedBytes": 6905148,
       "baseSHA256": "1060ce10e22bd291a8a057cbb0fa57a64be1a34563409dcd616825f43ed749b6",
-      "retainedSHA256": "5980bbb79bd66d128a03748b06e114df0c09ab3ee5f28adbbbf227a6bd261174"
+      "retainedSHA256": "a68215adca8587a788f9f230d77926f144caf0511ed4a993e1e2997144decfdc"
     },
     {
       "path": "Staging/Meshes/Shuangjin/Landmarks/SM_Landmark_GrandTeahouse_Int.fbx",
       "status": "MODIFIED",
       "storage": "LFS",
       "baseBytes": 1332924,
-      "retainedBytes": 1724476,
+      "retainedBytes": 1725084,
       "baseSHA256": "75be4e89c30d2ba795a01cfa6e461469f5bc61be72ba803654e39297fbc837a0",
-      "retainedSHA256": "4986ba6e95c82316c40f830eeef19b4e35299cb5053e30687845001ce780574c"
+      "retainedSHA256": "3e0fd9e24d24f040f75366914f21dce9a86d8465d4ca852938d2f5a083caa5e0"
     },
     {
       "path": "tools/art/test_shuangjin_sites.py",
       "status": "MODIFIED",
       "storage": "Git",
       "baseBytes": 18208,
-      "retainedBytes": 22698,
+      "retainedBytes": 29301,
       "baseSHA256": "3cda69858896f7bd5b641fea6a8aa7bca00344d1b571510efdb0f02252e8cc05",
-      "retainedSHA256": "b09b284e1509e94fad2fbf837bafecfc1d3e4b1f5432c5fa6ee4cd5f8a1bbffa"
+      "retainedSHA256": "91d89e74ccaa32a1c3fd4864c84c6031f0e8b8626988e80350dd9e72ea0b0637"
     },
     {
       "path": "tools/dcc/build_shuangjin_interiors.py",
@@ -816,9 +818,9 @@ input.search {
       "status": "MODIFIED",
       "storage": "Git",
       "baseBytes": 54941,
-      "retainedBytes": 77260,
+      "retainedBytes": 77425,
       "baseSHA256": "54abcc7d149831f6e40c9f04b6769c24425cd5b56af3d81c710e153e7ba7b6c8",
-      "retainedSHA256": "d0b5379a32684dba0fb96201a59def73e7102dfb98ae9503657dddccce7ef29d"
+      "retainedSHA256": "4ea4ea5fee1e2d184d9794176241f32990a36595583fb34ec5d108db43debfa8"
     }
   ],
   "markers": [
@@ -1845,11 +1847,13 @@ input.search {
   var activeTab = "split";
   var tabButtons = Array.prototype.slice.call(document.querySelectorAll("#tabNav button"));
   function setTab(name) {
+    if (activeTab === "orbit" && name !== "orbit" && orbitTimer) stopOrbit();
     activeTab = name;
     tabButtons.forEach(function(b) { b.classList.toggle("active", b.dataset.tab === name); });
     document.querySelectorAll("main .panel").forEach(function(p) {
       p.classList.toggle("active", p.id === "panel-" + name);
     });
+    if (name === "split") applyZoom();
   }
   tabButtons.forEach(function(b) {
     b.addEventListener("click", function() { setTab(b.dataset.tab); });
@@ -1876,17 +1880,26 @@ input.search {
 
   function applyWipe() {
     var pct = peeking ? 100 : wipePct;
+    var diffVisible = showDiff && !peeking;
+    imgDiff.classList.toggle("show", diffVisible);
     beforeClip.style.clipPath = "inset(0 " + (100 - pct) + "% 0 0)";
     curtainLine.style.left = pct + "%";
     curtainHandle.style.left = pct + "%";
-    curtainLine.style.display = showDiff ? "none" : "block";
-    curtainHandle.style.display = showDiff ? "none" : "grid";
+    curtainLine.style.display = showDiff || peeking ? "none" : "block";
+    curtainHandle.style.display = showDiff || peeking ? "none" : "grid";
+    document.getElementById("tagRight").hidden = showDiff || peeking || pct === 100;
+    document.getElementById("tagLeft").hidden = !diffVisible && pct === 0;
     wipeSlider.value = String(Math.round(wipePct));
-    document.getElementById("tagLeft").textContent = showDiff ? "PIXEL DIFF HEATMAP (4.5×)" : (peeking ? "PEEKING BASELINE (SPACE)" : "BASELINE (v0.2.8)");
+    document.getElementById("tagLeft").textContent = diffVisible ? "PIXEL DIFF HEATMAP (4.5×)" : (peeking ? "PEEKING BASELINE (SPACE)" : "BASELINE (v0.2.8)");
   }
 
   function applyZoom() {
-    zoomLayer.style.transform = "translate(" + panX + "px," + panY + "px) scale(" + zoom + ")";
+    // Keep the clipping edge in viewport coordinates while moving all three images together.
+    var dx = splitStage.clientWidth * (zoom - 1) / 2;
+    var dy = splitStage.clientHeight * (zoom - 1) / 2;
+    panX = Math.max(-dx, Math.min(dx, panX));
+    panY = Math.max(-dy, Math.min(dy, panY));
+    zoomLayer.style.setProperty("--view-transform", "translate(" + panX + "px," + panY + "px) scale(" + zoom + ")");
     splitStage.classList.toggle("panning", zoom > 1);
     document.querySelectorAll("[data-zoom]").forEach(function(b) {
       b.classList.toggle("active", Number(b.dataset.zoom) === zoom);
@@ -1905,7 +1918,7 @@ input.search {
     document.getElementById("camCritique").textContent = c.critique;
     document.getElementById("camVerdict").textContent = c.verdict;
     document.getElementById("camDiffStat").textContent =
-      "Pixels changed: " + c.diffStats.pctChanged + "% · Mean ΔRGB: " + c.diffStats.meanAbsDiff;
+      "Pixels with ΔRGB > 6: " + c.diffStats.pctChanged + "% · Mean ΔRGB: " + c.diffStats.meanAbsDiff;
     document.querySelectorAll(".thumb").forEach(function(el, i) {
       el.classList.toggle("active", i === camIdx);
     });
@@ -1934,31 +1947,33 @@ input.search {
   });
   function toggleDiff() {
     showDiff = !showDiff;
-    imgDiff.classList.toggle("show", showDiff);
     btnDiff.classList.toggle("active", showDiff);
+    btnDiff.setAttribute("aria-pressed", String(showDiff));
+    wipeSlider.disabled = showDiff;
     applyWipe();
   }
   btnDiff.addEventListener("click", toggleDiff);
 
   var draggingWipe = false, draggingPan = false, lastX = 0, lastY = 0;
+  function updateWipe(e) {
+    var r = zoomLayer.getBoundingClientRect();
+    wipePct = Math.max(0, Math.min(100, (e.clientX - r.left) * 100 / r.width));
+    applyWipe();
+  }
   splitStage.addEventListener("pointerdown", function(e) {
+    if (!e.isPrimary || peeking || (showDiff && zoom === 1)) return;
     splitStage.setPointerCapture(e.pointerId);
-    if (zoom > 1 && e.shiftKey || (zoom > 1 && e.button === 1)) {
-      draggingPan = true; lastX = e.clientX; lastY = e.clientY;
-    } else if (zoom > 1) {
+    if (zoom > 1 && e.target !== curtainHandle) {
       draggingPan = true; lastX = e.clientX; lastY = e.clientY;
     } else {
       draggingWipe = true;
-      var r = splitStage.getBoundingClientRect();
-      wipePct = Math.max(0, Math.min(100, ((e.clientX - r.left) / r.width) * 100));
-      applyWipe();
+      updateWipe(e);
     }
   });
   splitStage.addEventListener("pointermove", function(e) {
+    if (!e.isPrimary) return;
     if (draggingWipe) {
-      var r = splitStage.getBoundingClientRect();
-      wipePct = Math.max(0, Math.min(100, ((e.clientX - r.left) / r.width) * 100));
-      applyWipe();
+      updateWipe(e);
     } else if (draggingPan) {
       panX += e.clientX - lastX;
       panY += e.clientY - lastY;
@@ -1966,7 +1981,9 @@ input.search {
       applyZoom();
     }
   });
-  splitStage.addEventListener("pointerup", function() { draggingWipe = false; draggingPan = false; });
+  splitStage.addEventListener("lostpointercapture", function() { draggingWipe = false; draggingPan = false; });
+  window.addEventListener("resize", function() { if (activeTab === "split") applyZoom(); });
+  window.addEventListener("blur", function() { peeking = false; applyWipe(); });
 
   // --- Tab 2: Cycle Progression Scrubber ---
   var cycleCamIdx = 2;
@@ -2028,9 +2045,15 @@ input.search {
   document.getElementById("btnOrbitNext").addEventListener("click", function() { orbitIdx++; renderOrbit(); });
   orbitSlider.addEventListener("input", function() { orbitIdx = Number(orbitSlider.value); renderOrbit(); });
   var btnSpin = document.getElementById("btnOrbitSpin");
+  function stopOrbit() {
+    clearInterval(orbitTimer);
+    orbitTimer = null;
+    btnSpin.classList.remove("active");
+    btnSpin.textContent = "Auto-Spin";
+  }
   btnSpin.addEventListener("click", function() {
     if (orbitTimer) {
-      clearInterval(orbitTimer); orbitTimer = null; btnSpin.classList.remove("active"); btnSpin.textContent = "Auto-Spin";
+      stopOrbit();
     } else {
       btnSpin.classList.add("active"); btnSpin.textContent = "Stop Spin";
       orbitTimer = setInterval(function() { orbitIdx++; renderOrbit(); }, 320);
@@ -2047,12 +2070,13 @@ input.search {
     orbitIdx = orbitStartIdx + step;
     renderOrbit();
   });
-  orbitBox.addEventListener("pointerup", function() { orbitDrag = false; });
+  orbitBox.addEventListener("lostpointercapture", function() { orbitDrag = false; });
 
   // --- Tab 4: Interactive 2D Landmark Plan (SVG) ---
-  // World coordinates -> SVG: X in [8800, 12000] -> [40, 880], Y in [-4200, -1400] -> [640, 40] (North up = +Y up)
-  function wx(x) { return 40 + ((x - 8800) / 3200) * 840; }
-  function wy(y) { return 640 - ((y - (-4200)) / 2800) * 600; }
+  // Preserve distances and camera angles on both axes. North (+Y) points up.
+  var planScale = 600 / 2800;
+  function wx(x) { return 460 + (x - 10400) * planScale; }
+  function wy(y) { return 340 - (y + 2800) * planScale; }
   function svgEl(tag, attrs, text) {
     var el = document.createElementNS("http://www.w3.org/2000/svg", tag);
     Object.keys(attrs || {}).forEach(function(k) { el.setAttribute(k, String(attrs[k])); });
@@ -2080,16 +2104,17 @@ input.search {
     // Inner hall boundary (local Y = -200 -> world X = 10600)
     svg.appendChild(svgEl("line", {x1: wx(10600), y1: wy(-1550), x2: wx(10600), y2: wy(-4050), stroke: "#8a7a60", "stroke-dasharray": "5 4", "stroke-width": 1.5}));
 
-    // Named spaces (world rects from local clearBoxCm)
+    // Registered clearBoxCm rectangles, plus the approach and stair runs.
+    // At 270 degrees, world (X,Y) = (10800 + local Y, -2800 - local X).
     var rooms = [
-      {name: "Forecourt", x0: 9750, x1: 10600, y0: -4000, y1: -1600, fill: "rgba(120,120,115,0.10)"},
-      {name: "Kitchen (L0)", x0: 10280, x1: 10680, y0: -2440, y1: -2000, fill: "rgba(186,124,78,0.16)"},
-      {name: "Atrium Void (L0-L1)", x0: 10600, x1: 11450, y0: -3200, y1: -2400, fill: "rgba(126,163,142,0.14)"},
-      {name: "ClothStage (Z+39)", x0: 11050, x1: 11400, y0: -3095, y1: -2505, fill: "rgba(75,108,140,0.28)"},
-      {name: "DiningGalleries (L1)", x0: 10600, x1: 10850, y0: -3220, y1: -2380, fill: "rgba(210,166,89,0.15)"},
-      {name: "Grand Stair F1 (220.5cm)", x0: 10838, x1: 11608, y0: -3520, y1: -3280, fill: "rgba(194,75,51,0.22)"},
-      {name: "Upper Stair F2 (220.5cm)", x0: 10838, x1: 11608, y0: -2320, y1: -2080, fill: "rgba(194,75,51,0.16)"},
-      {name: "Guestrooms (L2)", x0: 10630, x1: 11130, y0: -3200, y1: -2400, fill: "rgba(150,130,180,0.08)"},
+      {name: "Forecourt", labelY: -3650, x0: 9750, x1: 10600, y0: -4000, y1: -1600, fill: "rgba(120,120,115,0.10)"},
+      {name: "Kitchen (L0)", labelY: -2090, x0: 10280, x1: 10680, y0: -2440, y1: -2000, fill: "rgba(186,124,78,0.16)"},
+      {name: "Atrium (L0-L1)", x0: 10450, x1: 11150, y0: -3250, y1: -2350, labelY: -3200, fill: "rgba(126,163,142,0.14)"},
+      {name: "ClothStage (Z+39)", x0: 11050, x1: 11390, y0: -3050, y1: -2550, labelY: -3020, fill: "rgba(75,108,140,0.28)"},
+      {name: "DiningGalleries (L1)", x0: 10380, x1: 10900, y0: -3220, y1: -2380, labelY: -3120, fill: "rgba(210,166,89,0.15)"},
+      {name: "Grand Stair F1 (220.5cm)", x0: 10838, x1: 11608, y0: -3514, y1: -3290, fill: "rgba(194,75,51,0.22)"},
+      {name: "Upper Stair F2 (220.5cm)", x0: 10838, x1: 11608, y0: -2310, y1: -2086, fill: "rgba(194,75,51,0.16)"},
+      {name: "Guestrooms (L2)", x0: 10630, x1: 11130, y0: -3200, y1: -2400, labelY: -2440, fill: "rgba(150,130,180,0.08)"},
     ];
     rooms.forEach(function(rm) {
       svg.appendChild(svgEl("rect", {
@@ -2097,7 +2122,7 @@ input.search {
         fill: rm.fill, stroke: "#4a4338", "stroke-width": 1
       }));
       svg.appendChild(svgEl("text", {
-        x: wx((rm.x0 + rm.x1) / 2), y: wy((rm.y0 + rm.y1) / 2), fill: "#d5cbb8",
+        x: wx((rm.x0 + rm.x1) / 2), y: wy(rm.labelY || (rm.y0 + rm.y1) / 2), fill: "#d5cbb8",
         "font-size": 10.5, "font-weight": 600, "text-anchor": "middle"
       }, rm.name));
     });
@@ -2131,13 +2156,15 @@ input.search {
       svg.appendChild(c);
     });
 
-    // Camera Frustum Cones (clickable!)
+    // Four cameras share the west gallery sightline. Keep each label clickable
+    // even where the day and night camera positions coincide exactly.
+    var labelRows = {CraftDetail: 208, UpperGallery: 228, AtriumReveal: 248, NightAtrium: 268};
     var jumpWrap = document.getElementById("planCamJumps");
     jumpWrap.innerHTML = "";
     DATA.cameras.forEach(function(cam, idx) {
       var cx = wx(cam.loc[0]), cy = wy(cam.loc[1]);
       var rad = cam.yaw * Math.PI / 180;
-      var half = (cam.hfov * 0.42) * Math.PI / 180;
+      var half = cam.hfov * Math.PI / 360;
       var len = 58;
       var x1 = cx + Math.cos(rad - half) * len, y1 = cy - Math.sin(rad - half) * len;
       var x2 = cx + Math.cos(rad + half) * len, y2 = cy - Math.sin(rad + half) * len;
@@ -2147,7 +2174,15 @@ input.search {
         fill: "rgba(194,75,51,0.25)", stroke: "#c24b33", "stroke-width": 1.4
       }));
       g.appendChild(svgEl("circle", {cx: cx, cy: cy, r: 5.5, fill: "#c24b33", stroke: "#ede5d2", "stroke-width": 1.5}));
-      g.appendChild(svgEl("text", {x: cx + 8, y: cy - 6, fill: "#ffdcc4", "font-size": 10.5, "font-weight": 700}, cam.id));
+      var row = labelRows[cam.id];
+      if (row) {
+        g.appendChild(svgEl("line", {x1: 420, y1: row - 4, x2: cx, y2: cy,
+          stroke: "#c24b33", "stroke-width": 1, "pointer-events": "none"}));
+      }
+      g.appendChild(svgEl("text", {
+        x: row ? 414 : cx + 8, y: row || cy - 6, "text-anchor": row ? "end" : "start",
+        fill: "#ffdcc4", "font-size": 11, "font-weight": 700
+      }, cam.id));
       g.addEventListener("click", function() {
         loadCamera(idx);
         setTab("split");
@@ -2174,16 +2209,16 @@ input.search {
   function buildAudit() {
     var bp = DATA.baselineProbe, fp = DATA.finalProbe;
     var kpis = [
-      {lbl: "Max Interior Support Error", val: fp.maxSupportErr + " cm", delta: "Baseline " + bp.maxSupportErr + " cm → 0 failing (<= 1.0 cm)"},
-      {lbl: "Grand Stair Clear Width", val: fp.f1Width + " cm", delta: "Baseline " + bp.f1Width + " cm → +26.5 cm (>= 204 cm)"},
-      {lbl: "Max Stair Rise (F1 / F2)", val: fp.f1Rise + " / " + fp.f2Rise + " cm", delta: "Baseline 17.27 / 18.00 cm (<= 18.0 cm)"},
+      {lbl: "Max Interior Support Error", val: fp.maxSupportErr + " cm", delta: "Baseline " + bp.maxSupportErr + " cm → " + fp.failingPlacements + " failing (≤ 1.0 cm)"},
+      {lbl: "Grand Stair Clear Width", val: fp.f1Width + " / " + fp.f2Width + " cm", delta: "Baseline " + bp.f1Width + " / " + bp.f2Width + " cm (≥ 204 cm)"},
+      {lbl: "Max Stair Rise (F1 / F2)", val: fp.f1Rise + " / " + fp.f2Rise + " cm", delta: "Baseline " + bp.f1Rise + " / " + bp.f2Rise + " cm (≤ 18 cm)"},
       {lbl: "Min Stair Headroom", val: fp.f1Head + " / " + fp.f2Head + " cm", delta: "Both flights >= 320 cm requirement"},
-      {lbl: "Baseboard Light-Leak Gaps", val: String(fp.perimeterGaps), delta: "Baseline " + bp.perimeterGaps + " gaps → 0 (>= 24 cm sealed skirt)"},
-      {lbl: "Door Sweep (211 angles)", val: "0 / 0 clashes", delta: "Door_01 & Door_02 PASS full-arc sweep"},
-      {lbl: "Neighbor BVH Crossings", val: String(fp.neighborCrossings), delta: "All 8 nearby D4 kits clear (>= 274.9 cm)"},
+      {lbl: "Baseboard Light-Leak Gaps", val: String(fp.perimeterGaps), delta: "Baseline " + bp.perimeterGaps + " gaps (≥ 24 cm skirt)"},
+      {lbl: "Door Sweep Clashes", val: fp.door01.clashes + " / " + fp.door02.clashes, delta: "Swing · " + fp.door01.posesTested + " angles / Slide · " + fp.door02.posesTested + " positions"},
+      {lbl: "Neighbor Bounds Overlaps", val: String(fp.neighborCrossings), delta: "8 nearby D4 kits · minimum gap " + fp.minNeighborGap + " cm"},
       {lbl: "Ext / Int Geometry", val: (fp.extTris/1000).toFixed(1) + "k / " + (fp.intTris/1000).toFixed(1) + "k", delta: "Ext +" + (fp.extTris-bp.extTris).toLocaleString() + " · Int +" + (fp.intTris-bp.intTris).toLocaleString() + " tris"},
-      {lbl: "Catalog Bounds Fit", val: fp.intInBounds ? "EXACT PASS" : "OVER", delta: "Fixed Baseline Int ±1241 → exact ±1240 cm"},
-      {lbl: "Clock & Cycles", val: DATA.clock.cyclesCompleted + " Cycles", delta: "Finished inside 120m budget (Scope Freeze 19:42Z)"},
+      {lbl: "Catalog Bounds Fit", val: fp.intInBounds && fp.extInBounds ? "PASS" : "OVER", delta: "Interior X bounds · ±1241 → ±1240 cm"},
+      {lbl: "Original review", val: DATA.clock.cyclesCompleted + " cycles", delta: "Final views refreshed after remediation"},
     ];
     var grid = document.getElementById("kpiGrid");
     kpis.forEach(function(k) {
@@ -2198,7 +2233,7 @@ input.search {
       var d = document.createElement("div");
       d.className = "gate-card";
       d.innerHTML = '<div><div class="gname">' + g.name + '</div><div class="gdet">' + g.detail + '</div></div>' +
-        '<span class="badge pass">' + g.status + '</span>';
+        '<span class="badge ' + (g.status === "PASS" ? "pass" : g.status === "FAIL" ? "fail" : "warn") + '">' + g.status + '</span>';
       gl.appendChild(d);
     });
 
