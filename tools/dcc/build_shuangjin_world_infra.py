@@ -129,7 +129,10 @@ class PortMesh:
             # Dominant plane projection bounds stretch by sqrt(3) on flat faces.
             du = max(p[u] for p in pts)-min(p[u] for p in pts)
             dv = max(p[v] for p in pts)-min(p[v] for p in pts)
-            if slot == WOOD and du > dv:
+            # Turn the long faces of the two rebuilt D4 galleries
+            # along the vertical grain of TimberWeathered.
+            if du>dv and (slot==WOOD or (slot=='TimberWrap' and self.name in
+                          ('SM_Conn_MarketArcade_06','SM_Conn_MarketArcade_08'))):
                 u,v = v,u
             elif slot == STONE and rect and dv > du:
                 # Align the long axis of the dressed stone with its atlas
@@ -660,6 +663,21 @@ def course_uv(u,v):
 RAISED_SILLS = {'BLD_D1_027','BLD_D2_064','BLD_D2_065'}
 
 
+# West-side recesses in the two streets flanking the lantern steps.
+# Street, centre station, cutback from the kerb, finished rises above
+# the kit sill in cm. Four arc intervals give a 4.2 m mouth. The inn
+# has an outward leaf and needs a level stone bed through its full arc.
+D4_RECESSES = {
+    'BLD_D4_029': ('LNK_D4_LanternStreetWest', 213, 157, ()),
+    'BLD_D4_040': ('LNK_D4_TeahouseRidgeLane', 25, 176, (14,28,42,56)),
+    'BLD_D4_044': ('LNK_D4_TeahouseRidgeLane', 103, 130, (12,24)),
+    'BLD_D4_045': ('LNK_D4_TeahouseRidgeLane', 122, 193, (12,)),
+    'BLD_D4_046': ('LNK_D4_TeahouseRidgeLane', 142, 151, (11,22,33)),
+    'BLD_D4_050': ('LNK_D4_TeahouseRidgeLane', 220, 176, (12,24,36,48)),
+    'BLD_D4_052': ('LNK_D4_TeahouseRidgeLane', 259, 151, (12,24,36)),
+}
+
+
 def front_steps(m,lot,h):
     """The long fifth-course stone runs crosswise, including oblique shopfronts."""
     x,y,z = m.row['sockets']['Sill_'+lot['id']]
@@ -678,6 +696,19 @@ def front_steps(m,lot,h):
                    top_uv=[(l,1-t),(l,1-f),(r,1-f),(r,1-t)])
         else:
             m.loft([ring(a,b,-depth),ring(a,b,0)],mat)
+    if lot['design'] in sj.LANTERN_SIDES and (not lot.get('storefrontFrame') or lot['id'] in D4_RECESSES):
+        # Keep the entire leaf above the sill. Omit the projecting
+        # toe stones that foul an open slider or the hinge of a gate.
+        step(-9,0,z-.6,312,18,32,PAVE,True)
+        step(41,0,z-.4,312,82,36,SILL,True)
+        if lot['id']=='BLD_D4_049':
+            # The road falls away across the camber here. Continue the
+            # apron over the shoulder without raising the outward leaf.
+            step(120,0,z-.7,312,76,36,SILL,True)
+        if lot['id'] in D4_RECESSES:
+            with m.frame((x,y,z),lot['yawDeg']):
+                sill_return(m,D4_RECESSES[lot['id']][3])
+        return
     if lot['id']=='LM_HarborShrine':
         # Take the forecourt all the way to the pivot. Bed the outer
         # 18 cm of timber into a stone return, inset at the jambs and
@@ -785,6 +816,14 @@ def ribbon(m,link,h):
         nearest = np.linalg.norm(xy-(x,y),axis=1).argmin()
         run = abs(distances-distances[nearest])
         inset = cut*np.clip((810-run)/570,0,1)
+    recess = np.zeros(len(xy)-1)
+    for owner,(road,station,cut,_) in D4_RECESSES.items():
+        if road!=link['id']:
+            continue
+        sill = m.row['sockets']['Sill_'+owner]
+        if int(np.linalg.norm(xy-sill[:2],axis=1).argmin())!=station or side:
+            raise ValueError(f'Check kerb returns at {owner}')
+        recess[station-2:station+2] = cut
     previous = None
     if not m.eye or stepped:
         k = len(xy)//3
@@ -796,6 +835,22 @@ def ribbon(m,link,h):
         end_station, = np.flatnonzero(np.isclose(xy[:,0], BAZAAR_SILL_X))
         if abs(z[end_station]-BAZAAR_STEPS[0][3]) > .1:
             raise ValueError("Bazaar stair foot no longer meets the centre lane")
+    fork = link['id']=='LNK_D4_TeahouseCrossSouth'
+    if fork:
+        # End just before the landing of 037. Two fitted stone aprons
+        # turn at the dining pitches and climb to Ridge Lane by 038.
+        if end_station!=44 or not stepped:
+            raise ValueError("Check Lantern Street landing stations")
+        end_station = 18
+    if link['id']=='LNK_D4_TeahouseRidgeLane':
+        # A full-width crown opposite 038. The rising hillside otherwise
+        # breaks through the far shoulder. Ease onto the existing grade
+        # on both sides. Leave the threshold at 042 above the running bed.
+        sill = m.row['sockets']['Sill_BLD_D4_042'][2]
+        if len(z)<71 or np.linalg.norm(xy[62]-(13171,-6717))>1:
+            raise ValueError("Check the crossing opposite the 038 flight")
+        z[55:58] = np.maximum(z[55:58],sill-np.array([13.,8.,3.]))
+        z[58:70] = np.maximum(z[58:70],sill-1.5)
     for j in range(end_station):
         a,b = xy[j:j+2]
         length = np.linalg.norm(b-a)
@@ -812,6 +867,11 @@ def ribbon(m,link,h):
             if j>=end_station-2:
                 heights[0] = bed
         def point(t,u,dz=0):
+            if u<0:
+                u += recess[j]
+            elif link['id']=='LNK_D4_TeahouseRidgeLane' and 198<=j+t<=202 and dz>0:
+                # Flush kerb under the outward door at 049.
+                dz *= .25
             if side*u>0:
                 u -= side*inset[j+t]
             return (*(xy[j+t]+normal[j+t]*u),heights[t]+dz)
@@ -825,6 +885,18 @@ def ribbon(m,link,h):
         start = previous if previous is not None else section_at(0)
         if previous is None:
             m.face(start[::-1],STONE)
+        elif recess[j]!=recess[j-1]:
+            # A squared return on the west side only. Close the exposed
+            # cheek between kerbs without putting a rib across the road.
+            start = section_at(0)
+            enters = recess[j]>recess[j-1]
+            wide,narrow = (previous,start) if enters else (start,previous)
+            cheek = wide[:5]+[narrow[1],narrow[0]]
+            m.face(cheek if enters else cheek[::-1],STONE)
+            # Finish the little bevel above tread level on the other
+            # side of the joint. Below it the flag already meets stone.
+            lip = narrow[1:5]
+            m.face(lip[::-1] if enters else lip,STONE)
         elif abs(m.verts[start[4]].z-heights[0])>.01:
             # Only a genuine step gets a crosswise riser. The UBX seat and
             # the level tread share its datum even when descending.
@@ -839,7 +911,8 @@ def ribbon(m,link,h):
                 # exactly at a course edge, never at an arbitrary miter.
                 base = j - j%4
                 v0,v1 = (distances[j:j+2]-distances[base])/(distances[base+4]-distances[base])
-                m.face(ids,FLAG,[course_uv(u,v) for u,v in ((0,v0),(1,v0),(1,v1),(0,v1))])
+                u0 = recess[j]/(2*edge)
+                m.face(ids,FLAG,[course_uv(u,v) for u,v in ((u0,v0),(1,v0),(1,v1),(u0,v1))])
             else:
                 m.face(ids,STONE if k else PAVE)
         previous = end
@@ -847,6 +920,18 @@ def ribbon(m,link,h):
             m.face(end,STONE)
         # Oriented UBX under this arc interval. Overlap the adjacent
         # interval slightly to keep a continuous support at miter joints.
+        if fork and j==8:
+            # The 2 cm run-out at a typical joint catches the foot on
+            # this bend. Follow the actual front arris, allowing
+            # overlap only under the next stone at the *same* height.
+            start_axis = Vector((-normal[j,1],normal[j,0],0))
+            lateral = Vector((-normal[j,0],-normal[j,1],0))
+            origin = Vector((*a,heights[0]))
+            skew = half*abs(float(normal[j+1] @ np.array(start_axis[:2])))
+            m.hulls.append([origin+start_axis*u+lateral*(s*half)+Vector((0,0,z0))
+                            for z0 in (-48,0) for u,s in
+                            ((0,-1),(length+skew+2,-1),(length+skew+2,1),(0,1))])
+            continue
         dz = heights[1]-heights[0]
         along = Vector((*forward,dz/length)).normalized()
         across = Vector((-forward[1],forward[0],0))
@@ -855,7 +940,8 @@ def ribbon(m,link,h):
         # The UBX across vector points opposite to the profile normal.
         # Fit the taper at mid-span and leave the opposite kerb fixed.
         shift = (inset[j]+inset[j+1])/4
-        center += across*(side*shift)
+        center += across*(side*shift-recess[j]/2)
+        shift += recess[j]/2
         m.hulls.append([center+along*i*(math.hypot(length,dz)/2+2)+across*k*(half-shift)+up*depth
                         for depth in (-48,0) for i,k in CORNERS])
 
@@ -1016,7 +1102,29 @@ def forecourt_flags(m,link,a,b,w,d,top,lots):
             yield max(left,l),max(lip,t),min(right,r),min(end,f),z-1.5
 
 
-def plaza(m,link,h,pits,lots):
+def shop_flags(flags,link,a,b,sw,sd,market_beds):
+    """Cap staggered joints between the two courts at shared shop doors."""
+    for l,t,r,f,bed in flags:
+        if link['id'] in ('HUB_D4_01','HUB_D4_02'):
+            x0,y0 = a+sw*(l-.5),b+sd*(t-.5)
+            x1,y1 = a+sw*(r-.5),b+sd*(f-.5)
+            if link['id']=='HUB_D4_01':
+                market_beds.setdefault(bed,[]).append((x0,y0,x1,y1))
+            else:
+                # The main court has already cut its flags to the houses.
+                # Drop duplicates. At a staggered edge keep the original
+                # full capping stone over the joint instead of hairline
+                # offcuts. Raise its finish and collision together by 4 mm.
+                covered = sum(max(0,min(x1,e)-max(x0,w))*max(0,min(y1,s)-max(y0,n))
+                              for w,n,e,s in market_beds.get(bed,()))
+                if covered>=(x1-x0)*(y1-y0)-.001:
+                    continue
+                if covered>.001:
+                    bed += .4
+        yield l,t,r,f,bed
+
+
+def plaza(m,link,h,pits,lots,market_beds):
     """Follow the finished grade. Leave canal water and planting beds exposed."""
     x,y,z = link['centerCm']
     w,d = link['halfCm']
@@ -1037,7 +1145,8 @@ def plaza(m,link,h,pits,lots):
             top = min(m.row['boundsCm'][5]-6,ground+3)
             # Clip the load-bearing slab and its top chart together.
             sw,sd = 2*w/nx,2*d/ny
-            for l,t,r,f,bed in forecourt_flags(m,link,a,b,sw,sd,top,lots):
+            flags = forecourt_flags(m,link,a,b,sw,sd,top,lots)
+            for l,t,r,f,bed in shop_flags(flags,link,a,b,sw,sd,market_beds):
                 uv = [(l,t),(r,t),(r,f),(l,f)]
                 corners = [(a+sw*(u-.5),b+sd*(v-.5)) for u,v in uv]
                 m.loft([[(u,v,bed+dz) for u,v in corners] for dz in (-49,1.5)],PAVE,
@@ -1267,7 +1376,7 @@ def street_limits(m,links,lots):
     m.box(STONE,(x,y,(low+z)/2),(107,107,z-low),1,solid=True)
 
 
-def terrace_course(m,x0,x1,y0,y1,top,index,*,along_x=True,depth=78):
+def terrace_course(m,x0,x1,y0,y1,top,index,*,along_x=True,depth=78,joint=1.8):
     """One walkable course with a single bed and a staggered dressed face."""
     w,d = x1-x0,y1-y0
     x,y = (x0+x1)/2,(y0+y1)/2
@@ -1276,7 +1385,7 @@ def terrace_course(m,x0,x1,y0,y1,top,index,*,along_x=True,depth=78):
     m.block((x,y,top-depth/2),(w+.06,d+.06,depth))
     # Bed the bevel right up to its shoulder, including where two steps
     # share an edge viewed from downhill.
-    m.box(STONE,(x,y,top-(depth+1.8)/2),(w,d,depth-1.8))
+    m.box(STONE,(x,y,top-(depth+joint)/2),(w,d,depth-joint))
     market_flags(m,x,y,top,w,d,along_x,index)
 
 
@@ -1473,8 +1582,617 @@ def work_bed(m,recipe,finish,anchor=None,rect=None):
             m.box(PAVE,(0,0,-3),(73,73,6),.85,solid=True)
 
 
+def lantern_landing(m):
+    """The crest is also the working apron of the uphill sweet shop.
+
+    Coordinates follow CONN_D4_048. The west side meets its final tread at
+    X=490. Turn the next risers along the road before climbing east again.
+    The shop leaf swings *out* 105 degrees, down to Y=60 at the tip.
+    """
+    # Each stretcher course shares a single level support. Carry the last
+    # cross stone through the skew cut beneath the shop's own sill.
+    terrace_course(m,490,1160,-197,36,97,1)
+    terrace_course(m,490,1160,36,164,90.5,2,along_x=False)
+    terrace_course(m,490,600,-264,-197,105,3)
+    terrace_course(m,600,1160,-352,-197,111,4)
+    # The street bends away from the shop here. Step the outer edge up
+    # separately, leaving the detached shop posts on their own toe stones.
+    terrace_course(m,1160,1240,-366,36,111,6,along_x=False)
+    terrace_course(m,1160,1240,36,154,102,7)
+    terrace_course(m,1240,1380,-424,40,125,8,along_x=False)
+    terrace_course(m,1240,1380,40,125,111,9)
+    terrace_course(m,1380,1474,-266,40,125,10,along_x=False)
+    terrace_course(m,1380,1474,40,125,111,11)
+    # The new access off the avenue starts clear of the crossing.
+    terrace_course(m,600,1160,-417,-352,124,12)
+    terrace_course(m,600,1160,-489,-417,136,13)
+    terrace_course(m,600,1160,-624,-489,148,14)
+
+
+# Lantern Street. The frame maker works outside between the screen and
+# the upper dining pitch. Both drying rails and the benches are fixed to
+# this street. The paper lights themselves use the district fixture kit.
+CANE = cell('ContactClamp',2,0)
+OIL = cell('ContactClamp',0,1)
+TEA_STAIN = cell('ContactClamp',0,0)
+SCORED = cell('ContactClamp',2,1)
+PALE = cell('ContactClamp',2,2)
+
+
+def lamp_platform(m):
+    """Continuous masonry bed, staggered retaining faces and a pegged deck."""
+    left,right,back,front = 78,1222,-1458,-624
+    w,d = right-left,front-back
+    x,y = (left+right)/2,(front+back)/2
+    # Dress the outside of the buried mass in courses. The hillside is
+    # highest at the east return, lowest by the back of the inn.
+    m.block((x,y,46),(w,d,204))
+    m.box(STONE,(x,y,36),(w-26,d-26,184))
+    for course in range(6):
+        z = -41+30*course
+        for side in SIDES:
+            for across,length,half in ((True,w,d/2),(False,d-28,w/2)):
+                count = round(length/105)
+                shift = (.23 if course%2 else -.23)*side
+                cuts = [0,*[(j+shift)*length/count for j in range(1,count)],length]
+                for a,b in zip(cuts,cuts[1:]):
+                    mid = (a+b-length)/2
+                    u,v = mid,side*(half-7)
+                    at = (x+u,y+v,z) if across else (x+v,y+u,z)
+                    size = (b-a,14,30) if across else (14,b-a,30)
+                    m.box(STONE,at,size,1.3)
+    # A draining stone perimeter for the two wall seats. Keep the centre
+    # dry-fitted, with end joints always falling on a sleeper line.
+    for x0,x1,y0,y1 in ((left,right,back,-1304),(left,right,-672,front),
+                        (left,218,-1304,-672),(1162,right,-1304,-672)):
+        m.box(PAVE,((x0+x1)/2,(y0+y1)/2,136),(x1-x0,y1-y0,24),1.35)
+    m.box(WOOD,(690,-988,134),(944,632,14))
+    for j in range(32):
+        y0 = -1304+j*19.75
+        stops = [218,454,926,1162] if j%2 else [218,690,1162]
+        for i,(a,b) in enumerate(zip(stops,stops[1:])):
+            def course(z,inset):
+                return [(u,v,z) for u,v in ((a+inset,y0+inset),(b-inset,y0+inset),
+                                            (b-inset,y0+19.75-inset),(a+inset,y0+19.75-inset))]
+            # UV0 runs along the grain. Advance the cut on successive boards.
+            u,v = .107*j,.21*i+.071*j
+            m.loft([course(141,0),course(147.3,.08),course(148,.44)],WOOD,
+                   top_uv=[(u+s*19.75/405,v+t*(b-a)/405) for s,t in ((0,0),(0,1),(1,1),(1,0))])
+            if j%2==0:
+                for end in (a+6,b-6):
+                    m.tube(OIL,[(end,y0+10,147.9),(end,y0+10,148.18)],1.05,8)
+    # Stone returns catch the ends of the upstairs walk. The lower stair
+    # cheek laps the old screen plinth without disturbing its pots.
+    terrace_course(m,557,600,-474,-268,107,6)
+    m.box(STONE,(598,-549,75),(4,150,116),.8,solid=True)
+    terrace_course(m,1160,1222,-624,-366,135,9)
+    terrace_course(m,1222,1240,-424,-366,124,10)
+
+
+def lamp_cap(m):
+    """A shallow grey tile cap on a working crossbar, open on both sides."""
+    def bed(t,u,dz=0):
+        return (875+311*t,-385+54*u,477+17*max(0,1-abs(u))**1.7+11*t**6+dz)
+    # The thin curved fields close against a common ridge. Box support
+    # follows the pitch, above the public path throughout.
+    for side in SIDES:
+        for i in range(4):
+            a,b = sorted((side*i/4,side*(i+1)/4))
+            m.loft([[bed(k/14,u,z) for u,z in ((a,-6),(b,-6),(b,0),(a,0))]
+                    for k in range(-14,15)],TILE)
+        for j in range(-21,22):
+            t = j/21.4
+            m.tube(TILE,[bed(t,side*i/4) for i in range(5)],3.7,8)
+            m.tube(TILE,[bed(t,side*u) for u in (.96,1.015)],4.6,10)
+            if j%2==0:
+                m.beam(WOOD,bed(t,0,-9),bed(t,side,-10),(6,8))
+        m.tube(WOOD,[bed(j/14,side*.91,-10) for j in range(-14,15)],5,8)
+        m.tube(TILE,[bed(side*.985,i/8,2) for i in range(-8,9)],5.2,12)
+    m.tube(TILE,[bed(j/16,0,1) for j in range(-16,17)],6.5,12)
+    for a,b in ((-1,-.5),(-.5,0),(0,.5),(.5,1)):
+        m.beam(WOOD,bed(0,a,-8),bed(0,b,-8),(612,10),solid=True)
+
+
+def lamp_standard(m,x,y,z,head,diameter):
+    """Chamfered stone shoe, tapered cedar, shoulder and projecting tenons."""
+    w = diameter
+    m.box(STONE,(x,y,z+8),(w+20,w+20,16),1.6,solid=True)
+    m.tube(PAVE,[(x,y,z+h) for h in (15,20,29,35,39)],
+           [w/2+k for k in (8,10,6,6,2)],16)
+    m.tube(WOOD,[(x,y,z+36),(x,y,z+58),(x,y,head)],(w*.51,w*.5,w*.45),16)
+    m.block((x,y,(z+16+head)/2),(w,w,head-z-16))
+    for h in (z+46,head-23):
+        m.tube(OIL,[(x,y,h-3),(x,y,h+3)],w*.54,16)
+    m.box(OIL,(x,y,head-6),(w+7,w+7,13),1.3)
+
+
+def lamp_gate(m):
+    """Set the lights on the outer shoulders, never under the central lintel."""
+    for x,hand in ((645,1),(1105,-1)):
+        lamp_standard(m,x,-385,124,438,28)
+        for j in range(3):
+            span = 45+27*j
+            z = 438+j*12
+            m.box(WOOD,(x,-385,z),(span,15,10),.75)
+            m.box(OIL,(x,-385,z+4),(17,span,10),.75)
+            for s in SIDES:
+                m.box(CANE,(x+s*(span/2-8),-385,z+6),(13,18,8),.6)
+                m.box(WOOD,(x,-385+s*(span/2-8),z+7),(19,14,7),.6)
+        # Cross pins, pegged knees and hanging bars. The longer lamp
+        # registers on the street arm. The square one faces into the yard.
+        for side,reach,offset,z in ((1,47,60,395),(-1,55,40,355)):
+            y = -385+side*reach
+            m.box(WOOD,(x,-385+side*reach*.5,z+5),(12,reach+14,10),.7)
+            m.beam(OIL,(x,-385,z-38),(x,y,z+4),8)
+            m.box(WOOD,(x+hand*offset/2,y,z+5),(offset+18,11,10),.7)
+            m.beam(WOOD,(x,y,z+8),(x+hand*offset*.73,y,z+26),6)
+            m.beam(OIL,(x+hand*offset*.73,y,z+26),(x,-385,z+26),6)
+            m.tube(CANE,[(x+hand*offset,y-6,z+5),(x+hand*offset,y+6,z+5)],2.4,10)
+        m.beam(WOOD,(x,-385,399),(x+hand*100,-385,468),13)
+        # Low side rail protects the shoulder and the under-lamp space.
+        rail_x = x+hand*61
+        for y,z in ((-269,111),(-529,148)):
+            lamp_standard(m,rail_x,y,z,245,14)
+            m.box(WOOD,(rail_x,y,248),(22,22,8),1)
+        m.box(WOOD,(rail_x,-399,236),(12,268,12),1.1,solid=True)
+        m.box(WOOD,(rail_x,-399,176),(8,256,8),.6)
+        for j in range(7):
+            m.box(WOOD,(rail_x,-491+31*j,205),(6,6,54))
+        m.block((rail_x,-399,191),(9,252,80))
+        # A rubbed upper edge and a shallow lozenge in each rail bay.
+        m.box(OIL,(rail_x,-399,242),(10,146,1.2),.3)
+        for y in (-473,-411,-349):
+            for sign in SIDES:
+                m.beam(CANE,(rail_x,y,205),(rail_x,y+12,205+sign*17),3.1)
+                m.beam(CANE,(rail_x,y+24,205),(rail_x,y+12,205+sign*17),3.1)
+    for z,span in ((467,570),(480,597)):
+        m.box(WOOD,(875,-385,z),(span,21,14),1.1,solid=True)
+    lamp_cap(m)
+
+
+def lamp_hoop(m,x,y,z,r,t,mat):
+    """Continuous band bent around a circular mould."""
+    def rim(i):
+        a = math.tau*i/24
+        return [(x+(r+s)*math.cos(a),y+(r+s)*math.sin(a),z+h)
+                for s,h in ((-t,-t),(-t,t),(t,t),(t,-t))]
+    # Loft the closed band without a coplanar pair of end caps.
+    loops = [m.points(rim(i)) for i in range(24)]
+    for a,b in zip(loops,loops[1:]+loops[:1]):
+        for j in range(4):
+            m.face([a[j-1],a[j],b[j],b[j-1]],mat)
+
+
+def cane_shell(m,x,y,z,r,*,paper=False):
+    """A twelve-rib shade on its setting ring, ready for the paper panels."""
+    def at(j,t,radius):
+        a = math.tau*j/12
+        return (x+radius*r*math.cos(a),y+radius*r*math.sin(a),z+t*r)
+    outline = ((.08,.58),(.28,.82),(.7,.98),(1.23,1),(1.77,.96),(2.12,.83),(2.29,.57))
+    for j in range(12):
+        m.tube(CANE,[at(j,t,q) for t,q in outline],.78,6)
+        if paper and 4<=j<=10:
+            # The first loose edge still curls away from the frame.
+            # Give the paper a physical back, including the narrow rim.
+            panels = 3 if j==4 else 1
+            def paper_edge(u,t,q):
+                lifted = .24*(1-u)**2 if j==4 else 0
+                return q+lifted*math.sin(math.pi*(t-.08)/2.21)
+            for k in range(panels):
+                a,b = k/panels,(k+1)/panels
+                m.loft([[at(j+u,t,paper_edge(u,t,q)+offset) for u,offset in
+                         ((a,-.015),(a,.002),(b,.002),(b,-.015))]
+                        for t,q in outline],PALE)
+    for t,q in (outline[0],outline[2],outline[4],outline[-1]):
+        lamp_hoop(m,x,y,z+t*r,r*q,1.1 if q>.9 else 1.7,OIL)
+    for t in (0,2.28):
+        m.tube(OIL,[(x,y,z+r*t),(x,y,z+r*(t+.14))],r*.61,16)
+    m.tube(CANE,[(x-9,y,z+2.4*r),(x-6,y,z+2.64*r),
+                 (x+6,y,z+2.64*r),(x+9,y,z+2.4*r)],.87,7)
+
+
+def frame_bench(m):
+    """Through-tenoned trestles, binding jig, papering tools and loose stock."""
+    for x in (329,623):
+        for y in (-964,-902):
+            m.box(OIL,(x,y,185),(12,12,74),.9)
+            m.box(WOOD,(x,y,152),(17,18,8),1)
+            m.beam(WOOD,(x,y,188),(x+(44 if x<400 else -44),y,221),9)
+        m.box(WOOD,(x,-933,217),(17,86,11),.8)
+        m.box(WOOD,(x,-933,169),(10,87,10),.6)
+    m.box(WOOD,(476,-933,171),(333,10,12),.8)
+    for x in (317,635):
+        m.box(CANE,(x,-933,173),(5,19,7),.45)
+    for j,mat in enumerate((WOOD,SCORED,TEA_STAIN,WOOD)):
+        y = -966+22*j
+        if mat==WOOD:
+            m.box(mat,(476,y,227),(360,22,10),.66)
+        else:
+            # A scuffed lip below the papering tools. Only the short
+            # inset at the station carries the worn atlas face.
+            a = 356+76*j
+            for x0,x1,face in ((296,a,WOOD),(a,a+131,mat),(a+131,656,WOOD)):
+                m.box(face,((x0+x1)/2,y,227),(x1-x0,22,10),.52)
+    m.block((476,-933,190),(360,88,84))
+    m.block((351,-933,265),(54,54,66))
+    m.block((497,-946,260),(45,45,56))
+    with m.frame((351,-933,232),-96):
+        cane_shell(m,0,0,0,29,paper=True)
+    cane_shell(m,497,-946,232,24)
+    # A loose ring beside its form. The other half of the bench is
+    # clear for the maker to tie off the next set of splints.
+    lamp_hoop(m,607,-917,233.1,20,1.1,CANE)
+    m.box(OIL,(607,-938,234),(3,6,4),.3)
+    # The binding left by the loose hoop is threaded through the stop.
+    m.tube(OIL,[(607,-941,234),(611,-945,232.6),(620,-944,232.6),
+                (627,-939,232.6),(636,-943,232.6),(640,-946,236)],.54,6)
+    for x in (394,402,410):
+        m.tube(CANE,[(x,-966,232.9),(x+1,-913,232.9)],.9,7)
+        m.tube(OIL,[(x+1,-913,232.9),(x+1,-904,232.9)],(.97,.27),7)
+    for z in (233.3,235.8):
+        m.tube(PALE,[(443,-969,z),(465,-969,z)],1.4,9)
+    for i in range(5):
+        m.box(CANE,(455+i*5,-931,156.89),(4,73,3),.4)
+    m.box(WOOD,(465,-931,151.7),(35,79,7.4),.6)
+    # Tied laths beside the jig, stored vertically between the two rails.
+    for y in (-1022,-1090):
+        m.tube(WOOD,[(259,y,148),(259,y,152),(259,y,201)],(19,21,25),12)
+        for z in (157,193):
+            lamp_hoop(m,259,y,z,22 if z==157 else 25,1.7,OIL)
+        for j in range(15):
+            a = j*math.tau/15
+            m.beam(CANE,(259+15*math.cos(a),y+15*math.sin(a),200),
+                   (259+25*math.cos(a),y+26*math.sin(a),271+13*(j%5)),(3.1,1.35))
+        m.block((259,y,224),(46,46,152))
+
+
+def drying_rails(m):
+    """Pair the lamp patterns and leave one empty hook above the work."""
+    for x in (274,574,880):
+        lamp_standard(m,x,-1272,148,391,18)
+        m.box(WOOD,(x,-1272,396),(26,36,12),.8)
+        for sign in SIDES:
+            if 260<x+sign*67<890:
+                m.beam(WOOD,(x,-1272,336),(x+sign*67,-1272,391),9)
+    m.box(WOOD,(577,-1272,390),(672,16,13),.9,solid=True)
+    m.box(WOOD,(577,-1272,234),(612,13,14),.8)
+    m.box(WOOD,(577,-1272,166),(612,10,12),.8)
+    m.block((577,-1264,252),(610,36,208))
+    for i in range(19):
+        m.box(WOOD,(307+30*i,-1272,200),(6,7,57))
+    for x in (368,468,574,674,774):
+        m.box(OIL,(x,-1263,389),(10,51,10),.6)
+        m.tube(CANE,[(x,-1243,394),(x,-1243,399)],2,8)
+    m.tube(CANE,[(574,-1248,385),(574,-1248,372),(575,-1244,367),
+                 (576,-1249,358),(572,-1246,344)],1.25,7)
+    # Return on the high side. Slats screen the back of the working court
+    # while leaving a view down to the dining pitch through the rails.
+    for y in (-1384,-1125,-874,-650):
+        lamp_standard(m,1188,y,148,382,19)
+        m.box(WOOD,(1188,y,387),(29,29,11),1)
+    for z in (167,245,354,379):
+        m.box(WOOD,(1188,-1017,z),(13,762,14),.85)
+    for i in range(24):
+        y = -1351+29*i
+        m.box(OIL,(1188,y,207),(7,8,69))
+        if i%2:
+            m.box(CANE,(1188,y,299),(4,5,98))
+    m.block((1188,-1017,267),(14,734,236))
+    m.box(WOOD,(1156,-896,378),(91,14,12),.75)
+    m.beam(WOOD,(1188,-896,331),(1148,-896,374),9)
+    for x in (170,1036):
+        lamp_standard(m,x,-1384,148,379,24)
+    for left,right in ((170,220),(960,1190)):
+        for z in (171,245,358):
+            m.box(WOOD,((left+right)/2,-1384,z),(right-left,13,13),.7)
+        m.block(((left+right)/2,-1384,254),(right-left,13,212))
+    for x in range(985,1171,24):
+        m.box(WOOD,(x,-1384,265),(6,7,190))
+    for z in (166,247,356):
+        m.box(OIL,(161,-1342,z),(12,88,12),.6)
+    m.block((161,-1342,257),(13,88,198))
+
+
+def lamp_finishes(m):
+    """End posts, a paper store and the shade being tested at the stair."""
+    # Bury the unpainted ends of the two courtyard walls in deep mortises.
+    # Leave the tile drip edge above the end grain.
+    def stop(x,y,span,head):
+        m.box(STONE,(x,y,173),(18,span+12,50),1.3,solid=True)
+        m.box(WOOD,(x,y,(head+198)/2),(16,span,head-198),1,solid=True)
+        for z in (204,259,head-43,head-7):
+            m.box(OIL,(x,y,z),(19,span+6,9),.7)
+        for s in SIDES:
+            m.box(WOOD,(x,y+s*(span/2-5),(head+198)/2),(19,10,head-198),.65)
+    stop(973,-1383,82,512)
+    stop(207,-1383,82,512)
+    with m.frame((148,-1308,0),90):
+        stop(0,0,72,499)
+    with m.frame((148,-632,0),90):
+        stop(0,0,72,499)
+    # A slatted screen protects cut paper and hoop stock behind the jig.
+    for y in (-1254,-1028,-802,-682):
+        m.box(WOOD,(213,y,273),(16,15,250),.85,solid=True)
+        m.box(WOOD,(213,y,399),(24,22,11),1.2)
+    for z in (158,258,366,390):
+        m.box(WOOD,(213,-966,z),(13,596,13),.65)
+    for j in range(32):
+        y = -1245+18*j
+        m.box(WOOD,(211,y,208),(6,17,93))
+        m.box(OIL,(213,y,310),(6,5,103))
+    for j in range(8):
+        y = -1241+72*j
+        for s in SIDES:
+            m.beam(CANE,(218,y,312),(218,y+31,312+s*41),4.5)
+            m.beam(CANE,(218,y+62,312),(218,y+31,312+s*41),4.5)
+    m.block((213,-966,268),(12,588,240))
+    # Stored setting hoops, short lengths of paper and a weighted pin.
+    for i,y in enumerate((-1173,-1081,-971,-869,-780)):
+        m.tube(WOOD,[(216,y,362),(248,y,362)],3,8)
+        m.tube(CANE,[(245,y,361),(245,y,370)],1.8,8)
+        if i==2:
+            m.tube(CANE,[(240,y,362),(238,y+3,331),(237,y,310)],1,7)
+            continue
+        radius = (32,26,0,30,21)[i]
+        for x in (228,234,240):
+            # The split hoop hangs from its inner edge.
+            m.tube(CANE if x==234 else OIL,
+                   [(x,y+radius*math.sin(j*math.tau/24),
+                     366-radius+radius*math.cos(j*math.tau/24)) for j in range(25)],1.3,5)
+        m.box(PALE,(234,y,366-2*radius),(17,8,4),.6)
+    # Slim fitting bench, outside the western handrail. The pale panels
+    # face the approaching customer, the unbound ribs face the worker.
+    for y in (-457,-307):
+        for x in (531,586):
+            base = 102 if x<557 else 107
+            m.box(OIL,(x,y,(base+186)/2),(10,11,186-base),.6)
+        m.box(WOOD,(557,y,178),(71,13,12),.6)
+    for j in range(4):
+        x = 531+18*j
+        if j==1:
+            m.box(SCORED,(x,-343,187),(18,105,8),.65)
+            m.box(WOOD,(x,-433.5,187),(18,76,8),.65)
+        else:
+            m.box(WOOD,(x,-381,187),(18,181,8),.65)
+    m.box(OIL,(557,-381,132),(12,160,11),.6)
+    for y in (-457,-307):
+        m.box(WOOD,(557,y,132),(63,12,11),.6)
+    m.block((558,-381,146.5),(72,181,89))
+    m.block((558,-380,227),(57,57,72))
+    with m.frame((558,-380,191),-70):
+        cane_shell(m,0,0,0,31,paper=True)
+    for y,r in ((-441,24),(-315,20)):
+        for i in range(3):
+            lamp_hoop(m,559,y,192.3+2.6*i,r-i,1.3,CANE if i!=1 else OIL)
+    # Tie the open side back into the original screen and the guard.
+    m.box(WOOD,(386,-641,200),(402,14,12),.8)
+    for x in (228,414,580):
+        m.box(OIL,(x,-641,178),(13,14,60),.7)
+    m.block((385,-641,177),(401,14,58))
+    for x in (615,1152):
+        m.box(OIL,(x,-551,200),(15,18,104),.75,solid=True)
+        m.box(WOOD,(x,-551,252),(24,27,9),1.1)
+    m.box(WOOD,(1152,-458,238),(13,206,13),.65,solid=True)
+    m.box(WOOD,(1152,-458,174),(13,206,11),.65)
+    for j in range(5):
+        m.box(WOOD,(1152,-505+j*33,206),(8,7,55),.35)
+    m.beam(OIL,(1152,-361,238),(1105,-385,238),13)
+    m.beam(OIL,(1152,-361,174),(1105,-385,174),11)
+
+
+def stock_shade(m):
+    """A slatted sunshade over the stock, open to the air on three sides."""
+    # Cut the wall-side posts into the existing screen rails. The slats
+    # slope into the yard. Their shadow picks out the hoops on the pins.
+    for y in (-1254,-1028,-802,-682):
+        m.box(WOOD,(213,y,437),(16,15,85),.9,solid=True)
+        m.beam(WOOD,(213,y,415),(299,y,480),(10,12))
+        m.beam(WOOD,(207,y,489),(417,y,475),(10,12),solid=True)
+        for x,z in ((218,489),(292,483),(403,476)):
+            m.box(OIL,(x,y,z),(12,14,14),.55)
+    for x,z in ((216,498),(315,491),(403,485)):
+        m.box(WOOD,(x,-968,z),(12,616,10),.8)
+    for j in range(48):
+        y = -1277+j*13
+        # Stagger two lengths of split bamboo above the three bearers.
+        m.beam(CANE if j%4 else WOOD,(211,y,505),(315,y,498),(10,4))
+        m.beam(CANE if j%5 else WOOD,(315,y,498),(423+2*(j%3),y,491),(10,4))
+    for x,z in ((223,505),(314,499),(396,493)):
+        for j in range(8):
+            y = -1281+78*j
+            m.tube(OIL,[(x,y,z+2),(x,y+78,z+2)],1.65,6)
+
+
+def screen_return(m):
+    """Close the end grain at the stair and tie the rail into the screen."""
+    m.box(STONE,(587,-551,99),(18,75,52),1.4,solid=True)
+    m.box(WOOD,(586,-551,253),(16,64,260),1,solid=True)
+    for z in (128,181,329,378):
+        m.box(OIL,(587,-551,z),(18,70,9),.7)
+    for y in (-579,-523):
+        m.box(WOOD,(593,y,255),(7,11,264),.7)
+    # Short, stepped return to the back of the work yard.
+    for z in (166,199,238):
+        m.box(WOOD,(605,-551,z),(26,12,12),.65)
+    for z in (173,200):
+        m.box(WOOD,(584,-615,z),(11,65,10),.45)
+    m.block((584,-615,176),(11,65,59))
+    for z in (242,355):
+        m.beam(OIL,(173,-1310,z),(209,-1363,z),14)
+    m.beam(WOOD,(170,-1310,454),(207,-1363,454),13)
+    for j in range(4):
+        m.box(WOOD,(176+8*j,-1318-11*j,331),(11,13,366),.7)
+    m.beam(WOOD,(170,-1310,495),(207,-1363,501),15)
+    # Blackened bracket ends above each shoulder. The cutout keeps a
+    # second, finer shadow under the eave without lowering the clear span.
+    for x,sign in ((645,1),(1105,-1)):
+        for side in SIDES:
+            y = -385+side*13
+            m.beam(OIL,(x,y,419),(x+sign*72,y,458),(5,9))
+            for j in range(3):
+                reach = 24+j*18
+                h = 421+j*11
+                m.box(CANE,(x+sign*reach,y,(h+463)/2),(6,6,463-h),.5)
+        for y in (-397,-373):
+            m.tube(CANE,[(x+sign*24,y,452),(x+sign*24,y+(6 if y>-385 else -6),452)],4,8)
+
+
+def frame_court(m):
+    lamp_platform(m)
+    lamp_gate(m)
+    drying_rails(m)
+    frame_bench(m)
+    lamp_finishes(m)
+    stock_shade(m)
+    screen_return(m)
+
+
+def sill_return(m,levels):
+    """Fit stone treads inside the kerb. Keep the road and kit datums."""
+    if not levels:
+        # A shallow joint with a high bed. The full sweep has to clear
+        # the flags, including the leading corner of the door.
+        terrace_course(m,-218,265,-242,-82,-.4,1,joint=.55)
+        terrace_course(m,-218,-156,-82,-42,-.4,2,joint=.55)
+        terrace_course(m,156,265,-82,-42,-.4,3,joint=.55)
+        return
+    # At 045 the door swings out. Carry the bottom landing beyond
+    # the hinge arc and turn the wider wall around the left jamb.
+    outward = len(levels)==1
+    start = 183 if outward else 82
+    if outward:
+        terrace_course(m,-156,156,-start,-82,-.4,3,joint=.4)
+    run = {1:48,2:42,3:36,4:33}[len(levels)]
+    for i,z in enumerate(levels):
+        lip = -start-i*run
+        toe = lip-run-(22 if i==len(levels)-1 else 0)
+        terrace_course(m,-156,156,toe,lip,z,i,depth=112)
+    # A dressed pair of wing walls guard the short drop from the road.
+    # Their widths differ with the local cut of the street.
+    finish = levels[-1]+21
+    rear = -start-len(levels)*run
+    returns = ((-255,-156),(156,205)) if outward else ((-205,-156),(156,255))
+    for a,b in returns:
+        mid = (a+b)/2
+        m.box(STONE,(mid,(rear-50)/2,finish/2-32),(b-a,-50-rear,finish+50),1.2,solid=True)
+        for j in range(3):
+            run = (-50-rear)/3
+            m.box(PAVE,(mid,rear+(j+.5)*run,finish-3.5),(b-a+1,run,7),.9,solid=True)
+
+
+def ridge_landing(m):
+    """Teahouse Cross South, from the last dining pitches to Ridge Lane.
+
+    In the frame of 038, positive X points downhill. Leave the long cross
+    street high on the outside of the turn. Four shallow courses descend
+    independently into the shop. The transverse headers continue beneath
+    the skew edge of Ridge Lane without raising its running surface.
+    """
+    terrace_course(m,1043,1264,-502,-19,-9,3,along_x=False)
+    terrace_course(m,723,1043,-510,-28,5,4,along_x=False)
+    for j,(a,b,z) in enumerate(((570,723,19),(395,570,33),(-395,395,47))):
+        terrace_course(m,a,b,-510,-260,z,j,along_x=False,depth=104)
+    # Set the outside shoes at kit level. Keep the wall bearers and the
+    # fitted threshold separate from the level step below the shopfront.
+    for a,b in ((-395,-156),(156,395)):
+        m.box(STONE,((a+b)/2,-61,-26),(b-a,42,51),.7,solid=True)
+    for j,(a,b,z) in enumerate(((-143,-82,1),(-182,-143,12.5),
+                                  (-221,-182,24),(-260,-221,35.5))):
+        terrace_course(m,-395,395,a,b,z,j+1)
+    # Return to the two existing trading edges. Do not raise their feet.
+    terrace_course(m,395,570,-260,-222,33,4)
+    terrace_course(m,395,570,-222,-178,23,5)
+    terrace_course(m,570,723,-260,-178,19,6)
+    terrace_course(m,395,723,-178,-130,12,7)
+    terrace_course(m,395,723,-130,36,2,8)
+    # Meet each existing stall bed below its dressed edge. Keep the
+    # legs and the bench at 026 on their original bearing surfaces.
+    terrace_course(m,63,395,-553,-510,35,9,depth=105)
+    terrace_course(m,63,395,-592,-553,22.5,10)
+    terrace_course(m,395,570,-553,-510,21,11)
+    terrace_course(m,570,723,-553,-510,11,12)
+    terrace_course(m,395,723,-617,-553,4.5,13)
+    dining_returns(m)
+
+    # Keep both ways across the corner open. The receiving course
+    # runs underneath the outer kerb of the gently curving high road.
+    treads = ((-446,-395,58.5),(-495,-446,70),(-552,-495,81.5),
+              (-586,-552,98),(-712,-586,114.5))
+    for j,(a,b,z) in enumerate(treads):
+        terrace_course(m,a,b,-510,-68,z,j+6,along_x=False,depth=156)
+    ridge_cheeks(m,treads)
+
+
+def dining_returns(m):
+    """Return beneath the awning at 017 and across to the seat at 014.
+
+    The dining stands carry their own jointed foundations. At the west
+    end of the awning, return the lower stone into the bank. A final
+    toe below the masonry leads back to the level of the study yard.
+    """
+    terrace_course(m,723,770,-553,-505,3,1)
+    terrace_course(m,697,771,-696,-553,-8,2,along_x=False)
+    terrace_course(m,770,1100,-555,-493,-10.5,3)
+    terrace_course(m,770,1063,-590,-555,-20.6,4)
+    terrace_course(m,1063,1100,-576,-555,-24,5)
+    terrace_course(m,1100,1285,-576,-469,-24,6)
+    terrace_course(m,1061,1105,-726,-576,-36.5,7,along_x=False)
+    terrace_course(m,1105,1332,-614,-576,-37.5,8)
+    terrace_course(m,1285,1332,-576,-467,-37.5,9)
+    terrace_course(m,1105,1332,-664,-614,-49,10)
+    terrace_course(m,723,1027,-38,48,-3.5,11)
+    terrace_course(m,1027,1228,-38,91,-11.5,12)
+    terrace_course(m,1228,1312,-49,71,-23.7,13)
+
+
+
+def ridge_cheeks(m,treads):
+    """Low cut-stone returns and through-tenoned rails around the drop."""
+    for y in (-496,-82):
+        for j,(a,b,z) in enumerate(treads):
+            if j==4:
+                a = -610 if y<-400 else -670
+            m.box(STONE,((a+b)/2,y,z+5),(b-a,24,12),1.2,solid=True)
+            m.box(PAVE,((a+b)/2,y,z+13),(b-a,26,7),1.1)
+        # Two different end lengths follow the tangent at the crossing.
+        seats = [(-416,75),(-516,98),(-598,131)]
+        if y>-400:
+            seats.append((-651,131))
+        for x,z in seats:
+            m.box(PAVE,(x,y,z+7),(21,23,14),1.4,solid=True)
+            m.box(WOOD,(x,y,z+47),(13,14,74),.7,solid=True)
+            m.box(OIL,(x,y,z+81),(17,19,10),.7)
+            m.box(WOOD,(x,y,z+87),(21,21,6),1.2)
+        for (x0,z0),(x1,z1) in zip(seats,seats[1:]):
+            for dz,t in ((29,8),(78,11)):
+                m.beam(WOOD,(x0,y,z0+dz),(x1,y,z1+dz),t,solid=True)
+            for j in (1,2,3):
+                x = x0+(x1-x0)*j/4
+                z = z0+(z1-z0)*j/4
+                m.box(WOOD,(x,y,z+53),(5,6,46))
+    # Open side of the shop descent. Step back from the road and
+    # close the outer end of the stair in the return post.
+    for y in (-164,-251):
+        m.box(STONE,(-405,y,70.25),(20,25,24),1.45,solid=True)
+        m.box(WOOD,(-405,y,116),(13,14,70),.7,solid=True)
+        m.box(OIL,(-405,y,150),(19,20,9),1.1)
+    for z in (99,144):
+        m.box(WOOD,(-405,-165,z),(12,192,10),.75,solid=True)
+    for j in range(9):
+        m.box(WOOD,(-405,-91-18*j,122),(6,6,45))
+    # Two short coping courses stop the high apron being mistaken
+    # for another descending aisle beside the western trade stands.
+    for x in (-315,-197,-79,39):
+        m.box(STONE,(x,-496,58),(118,25,23),1.2,solid=True)
+        m.box(PAVE,(x,-496,73),(118,28,10),1.3,solid=True)
+
+
 def lantern_fork(m):
     """Keep each cheek of the D4 turn level with its own tread."""
+    # A low dogleg for the turned frontage at 036. Take the ground up
+    # in two courses to the high flag beside the first street lamp.
+    terrace_course(m,-576,-330,-435,-318,-25,1,depth=39)
+    terrace_course(m,-590,-330,-318,-235,-12,2,depth=52)
     # The line of the lower lane bends out from beneath the flight.
     # Cover the unfinished riser ends on the downhill side.
     for a,b,z in zip(sj.FORK_EDGES,sj.FORK_EDGES[1:],sj.STAIR_LEVELS[10]):
@@ -1623,11 +2341,12 @@ def street(m,layout,h):
     links = [r for r in layout['Links'] if r['ownerId']==district]
     lots = [r for r in layout['Lots'] if r['districtId'].startswith(district+'_')]
     pits = [r['treePitBoundsCm'] for r in layout['Connectives'] if r['treePitBoundsCm']]
+    market_beds = {}
     for link in links:
         if link['kind'] in ('street','quay','alley','stair_street'):
             ribbon(m,link,h)
         elif link['kind']=='hub':
-            plaza(m,link,h,pits,[lot for lot in lots if lot['kind']=='Modular'])
+            plaza(m,link,h,pits,[lot for lot in lots if lot['kind']=='Modular'],market_beds)
     if district in ('D1','D2'):
         canal_returns(m,h,layout,district)
     terrace_returns(m,h,layout['Lots'])
@@ -1636,9 +2355,33 @@ def street(m,layout,h):
         with m.frame(canopy['centerCm'],canopy['yawDeg']):
             canal_shelter_bed(m)
     if district=='D4':
+        # H16 falls away to the east of the staggered gate. Dress the
+        # two low drum feet only. The western pair bear directly in grade.
+        gate = next(r for r in layout['Connectives'] if r['id']=='CONN_D4_004')
+        with m.frame(gate['centerCm'],gate['yawDeg']):
+            # Split the inner plinth at the drum. Its wings stop
+            # short of the full 620 cm street on the skew.
+            m.box(STONE,(0,-359,-13),(76,72,26),.65,solid=True)
+            for side in SIDES:
+                m.box(STONE,(side*74.5,-359,-13),(73,58,26),.65,solid=True)
+            m.box(STONE,(0,-478,-13),(224,54,26),1,solid=True)
+        line = next(r for r in layout['Connectives'] if r['id']=='CONN_D4_036')
+        with m.frame(line['centerCm'],line['yawDeg']):
+            line_shoes(m,376)
         turn = next(r for r in layout['Connectives'] if r['id']=='CONN_D4_048')
         with m.frame(turn['centerCm'],turn['yawDeg']):
             lantern_fork(m)
+            lantern_landing(m)
+            frame_court(m)
+        corner = next(r for r in lots if r['id']=='BLD_D4_036')
+        with m.frame(m.row['sockets']['Sill_BLD_D4_036'],corner['yawDeg']):
+            # Turn the bond across the face of the lower gallery.
+            terrace_course(m,-133,424,-273,-77,12,0,depth=40)
+            # Set a cross-stone between the post bases and the first rise.
+            terrace_course(m,133,390,-77,-52,1.75,1,depth=33)
+        shop = next(r for r in lots if r['id']=='BLD_D4_038')
+        with m.frame(m.row['sockets']['Sill_BLD_D4_038'],shop['yawDeg']):
+            ridge_landing(m)
     if district=='D6':
         gate = next(r for r in layout['Connectives'] if r['id']=='CONN_D6_006')
         with m.frame(gate['centerCm'],gate['yawDeg']):

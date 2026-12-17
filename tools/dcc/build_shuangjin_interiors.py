@@ -958,6 +958,13 @@ def exclusion_boxes(space, lot):
         start = -286 if narrow else -depth+{6:164,9:188}.get(style,128)-10
         end = 114 if narrow else depth-(122 if style==9 else 182)
         yield (-half,start,0,-half+247,end,340)
+        if lot['design'] in sj.LANTERN_STAIRS:
+            # Reserve the full turn out of the hall before the first step
+            # and the way off the upper landing. The low serving return
+            # on the loggia model fits under the last two steps.
+            landing = sj.LANTERN_STAIRS[lot['design']][1]
+            rear = end if style==9 else landing+10
+            yield (-half,front,0,-100,back if space['floor'] else rear,340)
     if not space['floor']:
         # The working screen is recessed by up to 1 m; stock cannot share
         # the stone return even if the nominal clear box extends through it.
@@ -967,7 +974,10 @@ def exclusion_boxes(space, lot):
             yield (half-245,-depth,0,half,277-depth,340)
         if style>=7:
             cut = -depth+{7:296,8:342,9:238}[style]
-            for u in (-113,149 if style==8 else half-16):
+            west = -113
+            if lot['design'] in sj.LANTERN_STAIRS:
+                west = -116 if style==9 else -128
+            for u in (west,149 if style==8 else half-16):
                 yield (u-20,cut-12,0,u+20,cut+30,340)
     elif style>=7:
         cut = -depth+{7:296,8:342,9:238}[style]
@@ -984,6 +994,136 @@ def exclusion_boxes(space, lot):
         yield (-w,front,0,w,front+180,340)
 
 
+def stair_bays(articles,design,floor,seed):
+    """Furnish the clear bays either side of the upper slide pocket.
+
+    F0/F1 are a table and seat. Put the cupboard (F3) on an open
+    wall, with the platform, console or screen in its own bay. Carry
+    supported objects in their parent frame as in all other rooms.
+    """
+    if floor and design=='SM_Kit_D4_05' and 'F3' not in articles:
+        plan = {'F0': (355,-129,-90), 'F1': (239,-104-seed%27,90),
+                'F2': (290,251,0), 'F5': (301,58,0),
+                'Stock': (172,55,0), 'Contact': (170,-170,0)}
+        return {key:list(plan[key]) for key in articles}
+    if not floor or 'F3' not in articles:
+        return
+    if design in ('SM_Kit_D4_05','SM_Kit_D4_06'):
+        # The front pair of bays share the light from the gallery.
+        plan = {'F0': (352,-112,-90), 'F1': (247,-120+seed%35,90),
+                'F3': (195,54,0), 'Stock': (301,48,-90),
+                'Contact': (183,-165,0), 'F4': (215,252,0) if design.endswith('_05') else (215,257,-90),
+                'F5': (304,285,0), 'F2': (233,251+seed%9,0)}
+    elif design=='SM_Kit_D4_07' and 'F5' not in articles:
+        # Stand stock beside the gallery table. The seat pulls out into
+        # free space even with the sliding screen fully open.
+        plan = {'F0': (282,-154,-90), 'F1': (184,-169+seed%24,90),
+                'F3': (196,54,0), 'Stock': (163,-254,0),
+                'Contact': (192,-60,0), 'F2': (222,263+seed%27,0),
+                'F4': (217,273,-90)}
+    elif design=='SM_Kit_D4_09':
+        # Keep the inner corner of the L open to the end of the wing.
+        if 'F2' in articles:
+            plan = {'F0': (330,-318,180), 'F1': (319,-211,0),
+                    'F2': (285,321+seed%23,0), 'F3': (381,-14,-90),
+                    'Stock': (147,323,90), 'Contact': (240,53,0)}
+        else:
+            plan = {'F0': (321,343,0), 'F1': (311-seed%28,244,180),
+                    'F3': (377,-214,-90), 'F4': (330,52,0),
+                    'Stock': (216,46,0), 'Contact': (302,-62,0)}
+    else:
+        return
+    return {key:list(plan[key]) for key in articles}
+
+
+def party_room(articles,floor,seed):
+    """Two rooms over the deep west flight at 003, 007, 022, 033 and 047."""
+    # Behind the upper screen each bay is only 176 cm deep. A bed
+    # belongs on the long east wall, never in front of the cupboard.
+    if not floor:
+        # Guest below the workshop at 047. The screen faces the bed.
+        plan = {'F0': (198,-46,-90), 'F1': (198,-157,0),
+                'F2': (193,270,-90), 'F5': (-211,269,90),
+                'Stock': (207,110,0), 'Contact': (181,60,0)}
+    elif 'F2' in articles:
+        plan = {'F2': (193,-150-seed%14,-90), 'F1': (202,-10,0),
+                'F0': (-195,282,90), 'Stock': (199,-316,90),
+                'F3': (208,281,-90), 'F5': (213,281,-90),
+                'Contact': (-121,272,90)}
+    else:
+        plan = {'F4': (211,-156,-90), 'F1': (202,-255,0),
+                'F3': (208,-13,-90), 'Stock': (207,-324,-90),
+                'F0': (-195,282,90), 'Contact': (-121,262+seed%21,90)}
+    return {key:list(plan[key]) for key in articles}
+
+
+def narrow_room(articles,w,back,seed):
+    """Leave the centre clear between the bed and the writing table.
+    A short cabinet faces the open end of the table, clear of the chair.
+    """
+    plan = {'F0': (w-45,36,-90), 'F1': (134,3+seed%11,90),
+            'F3': (w-97,back-31,0), 'F2': (-w+53,84+seed%9,90),
+            'F4': (-w+27,117,90), 'F5': (-w+27,72,90),
+            'Stock': (-137,-17,90), 'Contact': (-137,76,0)}
+    if 'F2' in articles:
+        plan['F5'] = (-w+81,back-21,0)
+    return {key:list(plan[key]) for key in articles}
+
+
+def inner_court_room(articles,floor,seed):
+    """Beds at the rear of the court, beyond the head of the west stair."""
+    if not floor:
+        plan = {'F0': (332,-43,-90), 'F1': (217,-62+seed%34,90),
+                'F2': (-231,323,0), 'F3': (224,357,0),
+                'F4': (377,158,-90), 'Stock': (349,332,-90),
+                'Contact': (267,138,0)}
+    elif 'F2' in articles:
+        plan = {'F0': (355,-15,-90), 'F1': (247,1+seed%6,90),
+                'F2': (223,283,0), 'F5': (380,286,-90),
+                'Stock': (151,49,0), 'Contact': (232,64,0)}
+    else:
+        plan = {'F0': (310,343,0), 'F1': (291-seed%17,240,180),
+                'F3': (373,-20,-90), 'F4': (188,-85,180),
+                'F5': (188,-85,180), 'Stock': (266,52,0),
+                'Contact': (153,20,0)}
+    return {key:list(plan[key]) for key in articles}
+
+
+def loggia_room(articles, floor, seed):
+    """The street gallery and rear partition leave two short bays.
+
+    Put the screen behind the desk, well away from the seat. Keep
+    the way off the last tread open on both floors.
+    """
+    if floor:
+        if 'F5' not in articles:
+            # Sleeping platform beside a low writing table. The stock
+            # cupboard faces the upper landing from the short back wall.
+            berths = {'F0': (252,-50,180), 'F1': (138,-50,90),
+                      'F2': (218,40,0), 'F3': (194,271,0),
+                      'Stock': (288,249,0), 'Contact': (149,222,0)}
+        else:
+            berths = {'F0': (245,-3,-90), 'F1': (161,44+seed%7,90),
+                      'F5': (309,-4,-90), 'Contact': (148,-10,0)}
+            if 'F2' in articles:
+                berths.update(F2=(205,248+seed%13,0),Stock=(181,-60,90))
+            else:
+                berths.update(F3=(179,273,0),Stock=(289,252,-90))
+    elif 'F2' in articles or 'F4' in articles:
+        # The raised front loggia stops short of the writing table.
+        # Leave the aisle to the cabinet open past the end of the seat.
+        berths = {'F0': (242,-28,-180), 'F1': (193+seed%14,68,0),
+                  'F2': (195,255,0), 'F3': (295,126,-90),
+                  'F4': (-267,268,0), 'Stock': (309,257,90),
+                  'Contact': (173,151,0)}
+    else:
+        berths = {'F0': (245,-28,-180), 'F1': (194,68,0),
+                  'F3': (188,271,0), 'F5': (304,104,-90),
+                  'Stock': (260,165,0), 'Contact': (167,150,0)}
+    return {key:list(berths[key]) for key in articles}
+
+
+
 def fit_bay(preset, space, lot, additions, catalog, seed):
     """Resolve floor berths once at build time, against this lot's actual box.
 
@@ -993,6 +1133,27 @@ def fit_bay(preset, space, lot, additions, catalog, seed):
     """
     _,front,_,w,back,_ = space['clearBoxCm']
     ground = [r for r in preset['items']+additions if r['supportId']=='Ground']
+    if lot['design'] in sj.LANTERN_SIDES:
+        articles = [r['id'] for r in ground]
+        if lot['design']=='SM_Kit_D4_03':
+            return party_room(articles,space['floor'],seed)
+        if space['id']=='BLD_D4_037_Sp_01':
+            # Give the writing table the morning light. Turn the screen
+            # against the entry bay, clear of the records and the stair.
+            study = {'F0': (369,106,-90), 'F1': (253,98,90),
+                     'F3': (327,355,0), 'F5': (390,-87,-90),
+                     'Stock': (378,229,0), 'Contact': (242,195,0)}
+            return {key:list(study[key]) for key in articles}
+        if lot['design'] in ('SM_Kit_D4_01','SM_Kit_D4_02'):
+            return narrow_room(articles,w,back,seed)
+        if lot['design']=='SM_Kit_D4_08':
+            return inner_court_room(articles,space['floor'],seed)
+        if lot['design']=='SM_Kit_D4_10':
+            fixed = loggia_room(articles,space['floor'],seed)
+        else:
+            fixed = stair_bays(articles,lot['design'],space['floor'],seed)
+        if fixed:
+            return fixed
     ground.sort(key=lambda r: (r['layer']!='Primary',r['id']=='F1'))
     occupied = list(exclusion_boxes(space,lot))
     berths = {}
@@ -1101,6 +1262,54 @@ def silk_counter():
     return items
 
 
+def lantern_counter(space,lot,seed):
+    """A side counter, working aisle, shelving and a separate sitting bay.
+
+    Give the staff room behind the serving rail. Keep each stool with its
+    table and leave space to pull it out without entering the central walk.
+    The rear bench sits beyond the high end of the west flight.
+    """
+    _,_,_,w,back,_ = space['clearBoxCm']
+    if lot['design']=='SM_Kit_D4_03':
+        # Turn the counter across the rear bay. Staff can walk in
+        # behind it from the workbench across the aisle. The tasting
+        # rail and its stool stay in view from the street.
+        return {'Counter': (180,272+seed%7,0), 'F4': (211,-99,-90),
+                'F1': (202,14,0), 'Shelves': (205,-248,-90),
+                'WorkBench': (-197,287,90)}
+    if w<320:
+        # One-storey shops have a tasting rail instead of a second table.
+        return {'Counter':(-130,-69+seed%13,90), 'Shelves':(-w+83,back-33,0),
+                'F4':(w-26,-84,-90), 'F1':(136,-60+seed%27,90),
+                'WorkBench':(w-82,back-46,0)}
+    if lot['design']=='SM_Kit_D4_10':
+        # The raised loggia cuts across the street end of the serving
+        # bay. Turn the table across the rear, keep a working passage
+        # behind the counter and a clear approach to the return.
+        return {
+            'Counter': (130+seed%7,-10,-90),
+            'Shelves': (w-30,-3,-90),
+            'Return': (-166,back-40,0),
+            'F0': (188,back-43,0),
+            'Stool0': (140,back-136,180),
+            'Stool1': (211,back-139,180),
+            'WorkBench': (w-43,147,-90),
+        }
+    pitch = {'SM_Kit_D4_05':-164, 'SM_Kit_D4_06':-153, 'SM_Kit_D4_07':-225,
+             'SM_Kit_D4_08':-238, 'SM_Kit_D4_09':-248}
+    y = pitch[lot['design']]+seed%9
+    table = (w-51-seed%11,back-105-(seed//7)%21)
+    return {
+        'Counter': (148+seed%15,y+3,-90),
+        'Shelves': (w-33,y+127,-90),
+        'Return': (w-35,y-9,-90),
+        'F0': (*table,-90),
+        'Stool0': (table[0]-99,table[1]-39,90),
+        'Stool1': (table[0]-96,table[1]+41,90),
+        'WorkBench': (-w+79+(seed//9)%18,back-42,0),
+    }
+
+
 def storefront(space, lot, catalog, seed):
     """5B street view: a stocked server under the Serving socket on the
     left, with a tea setting opposite. The open walk-in axis stays clear.
@@ -1161,7 +1370,10 @@ def storefront(space, lot, catalog, seed):
     # screen. Preserve every child in its parent's local frame, including
     # the serving kettle which drives the cooking source in assembly.
     plan = {'items':result, 'id':space['id']}
-    berths = fit_bay(plan,space,lot,[],catalog,seed)
+    if lot['design'] in sj.LANTERN_SIDES:
+        berths = lantern_counter(space,lot,seed)
+    else:
+        berths = fit_bay(plan,space,lot,[],catalog,seed)
     parents = {obj['id']:obj for obj in result}
     fitted = []
     for obj in result:

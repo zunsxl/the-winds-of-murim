@@ -84,13 +84,13 @@ def bracket(m,x,y,z,scale=1):
                             base+14*scale),(17*scale,17*scale,9*scale),1)
 
 
-def roof(m,width,depth,eave,peak,*,offset=0,across=False,hip=0):
+def roof(m,width,depth,eave,peak,*,offset=0,across=False,hip=0,shop_cut=0):
     """Paired concave tile beds with kicked corners and individually seated drip rolls."""
     half = width/2
     rise = peak-eave-26
     def point(u,v,dz=0):
         x = u*half*(1-hip*(1-abs(v)))
-        y = v*depth/2
+        y = v*(depth/2-(shop_cut if v<0 else 0))
         z = eave+rise*(1-abs(v))**1.65+(12+rise*.26*abs(v))*u**6+dz
         return (-y,x+offset,z) if across else (x,y,z)
     for side in SIDES:
@@ -971,7 +971,102 @@ def tea_veranda(m):
             m.beam(WOOD,(u,184,312),(u,158,336),6)
 
 
+def gallery_seat(m, a, b, y):
+    """Two hewn feet, a housed stretcher and boards between adjacent shafts."""
+    x = (a+b)/2
+    length = b-a-47
+    m.box(BED,(x,y,7),(length+9,47,14),1.1,solid=True)
+    for side in SIDES:
+        foot = x+side*(length/2-17)
+        m.box(PLAIN,(foot,y,28),(16,36,30),1.4,solid=True)
+        m.box(SCROLL,(foot,y,41),(21,39,7),.9)
+        m.box(WOOD,(x,y+side*10.6,48),(length,20.8,8),.98,solid=True)
+        for sign in SIDES:
+            m.tube(WOOD,[(foot,y+sign*12,z) for z in (51,52.1)],1.38,8)
+    m.box(WOOD,(x,y,34),(length-13,9,9),.9,solid=True)
+
+
+def gallery_drain(m):
+    """Collect the close eave over 047 and discharge past the last jamb."""
+    def fall(x):
+        return 411-.01*x
+    for y,z,w,h in ((-243,0,15,3),(-249,5,3,9),(-237,5,3,9)):
+        m.beam(WOOD,(-357,y,fall(-357)+z),(308,y,fall(308)+z),(w,h))
+    for x in (-345,-210,-75,60,195,296):
+        m.box(WOOD,(x,-217,fall(x)-3),(6,72,4),.65)
+        m.box(WOOD,(x,-185,fall(x)+5),(6,5,19),.72)
+    m.box(WOOD,(-355,-243,419),(4,15,10),.45)
+    # A timber lip below the outlet throws the drip clear of the columns.
+    m.box(WOOD,(317,-248,404.5),(27,24,4),.75)
+    for x in (305,329):
+        m.box(WOOD,(x,-248,409),(3,24,7),.45)
+
+
+def lantern_gallery(m):
+    """A shop opening opposite a clear bay, with seats on the flanking bays."""
+    w,d,h = m.row['spanCm']
+    ridge = m.variant==6
+    # Signed distances along the gallery. The two door axes are at
+    # -257.4 and +131.2. Keep the full two metres clear of the plinths.
+    posts = (-382,-122,108,338) if ridge else (-338,-154,6,338)
+    y0 = 181 if ridge else 193
+    open_bay = 0 if ridge else 2
+
+    # Carry the paved lane through to both ends. Recess the oak toe
+    # boards into either side of the walk on continuous sleepers.
+    # At the high end the stone rises 5.5 cm above the surveyed foot.
+    for side in SIDES:
+        foot = side*135
+        m.box(WOOD,(0,foot,3),(716,54,6))
+        m.block((0,foot,4),(736,54,8))
+        for j in (-1,0,1):
+            m.box(WOOD,(0,foot+j*18,6.8),(715,17.7,2.4),.35)
+        for end in SIDES:
+            m.box(WOOD,(end*363,foot,4),(10,54,8),.58)
+        y = side*y0
+        for x in posts:
+            column(m,x,y,14,390)
+            bracket(m,x,y,385,.73 if x==-382 else .84)
+        for i,(a,b) in enumerate(zip(posts,posts[1:])):
+            if i!=open_bay:
+                gallery_seat(m,a,b,y)
+            for x in series(a,b,round((b-a)/17))[1:-1]:
+                m.box(WOOD,(x,y,401),(5,7,29),.65)
+        for z in (384,420):
+            m.box(WOOD,(0,y,z),(790,17,18),1.5)
+        # The crosswise threshold continues through the bays to the lane.
+        x = (posts[open_bay]+posts[open_bay+1])/2
+        width = posts[open_bay+1]-posts[open_bay]-45
+        m.box(BED,(x,side*189,4),(width,54,8),.72,solid=True)
+
+    # Project the gables over their ties rather than leaving the last
+    # truss uncovered. The sheltered end panel is lime over a timber frame.
+    for x in posts:
+        m.box(WOOD,(x,0,395),(22,437,19),1.3)
+        for side in SIDES:
+            m.beam(WOOD,(x,0,h-54),(x,side*152,402),13)
+    for side in SIDES:
+        x = side*366
+        m.box(WOOD,(x,0,418),(20,420,22),1.45)
+        m.box(LIME,(x,0,437),(10,334,24),.75)
+        for y in range(-156,157,39):
+            m.box(WOOD,(x,y,437),(14,6,27),.54)
+        m.box(WOOD,(x,0,451),(15,353,8),.8)
+        m.box(WOOD,(x,0,(451+h-39)/2),(18,16,h-39-451),1.4)
+        for sign in SIDES:
+            m.beam(WOOD,(x,0,h-44),(x,sign*128,453),10)
+    # The Ridge Lane balcony projects to within 257 cm of our axis.
+    roof(m,w,d,439,h,hip=.07,shop_cut=16 if ridge else 0)
+    if ridge:
+        gallery_drain(m)
+
+
 def arcade(m):
+    m.eye = ((-710,-167,175),(40,0,228))
+    m.inside = ((-316,0,175),(172,114,352))
+    if m.variant in (6,8):
+        lantern_gallery(m)
+        return
     w,d,h = m.row['spanCm']
     n = m.variant
     bays = 3 if n==4 else 2+(n-1)%4
@@ -1017,8 +1112,6 @@ def arcade(m):
         for side in SIDES:
             m.box(WOOD,(side*368,0,2),(9,368,4),.48)
     roof(m,w,d,eave,h,hip=.34 if n>4 else .06)
-    m.eye = ((-710,-167,175),(40,0,228))
-    m.inside = ((-316,0,175),(172,114,352))
 
 
 def cloth(m,fn,phase,formal,*,horizontal=False,along_x=False,rolled=False):
