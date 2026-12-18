@@ -1491,9 +1491,16 @@ def rooms():
     occupied = defaultdict(list)
     for s in layout['Spaces']:
         lot = lots[s['buildingId']]
+        d = layout['DistrictById'][s['id']]
         layout_id = s['layout'] if lot['kind']=='Modular' else 'ABCD'[s['floor']%4]
         preset = presets[s['purpose'],layout_id]
-        app = issue(preset,s,lot,(counts,signatures),catalog,room_overrides)
+        additive = d == 2 and lot['kind'] == 'Modular' and int(lot['id'][-3:]) >= 82
+        if not additive:
+            app = issue(preset,s,lot,(counts,signatures),catalog,None)
+            if s['id'] in room_overrides:
+                app = issue(preset,s,lot,(counts,signatures),catalog,room_overrides)
+        else:
+            app = issue(preset,s,lot,(counts,signatures),catalog,room_overrides)
         items = apply_task(preset,app)
         validate(items,s,catalog,lot)
         for obj in items:
