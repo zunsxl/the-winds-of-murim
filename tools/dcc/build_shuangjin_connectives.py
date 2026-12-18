@@ -61,7 +61,7 @@ def shrine_post(m, x, y, radius, height):
 def column(m,x,y,r,height,stone=False):
     for z,a,b in ((0,1.55,1.55),(10,1.5,1.31),(20,1.25,1.25),(33,1.45,1.45)):
         m.box(PLAIN if z!=20 else SCROLL,(x,y,z+6),(2*r*a,2*r*b,12),1.7)
-    if stone and m.name=='SM_Conn_Paifang_06':
+    if stone and m.name in ('SM_Conn_Paifang_06', 'SM_Conn_Paifang_03'):
         shrine_post(m,x,y,r,height)
     elif stone:
         m.box(PLAIN,(x,y,(height+39)/2),(2*r,2*r,height-39),1.7)
@@ -344,6 +344,92 @@ def shrine_lintel(m,inner,outer):
     course(PLAIN,(0,0,945),(76,492,10),1.2)
 
 
+def customs_paifang(m, d, w, h, clear, inner, outer):
+    """Song Maritime Customs stone-and-timber civic archway (CONN_D3_003 / SM_Conn_Paifang_03).
+
+    Coursed octagonal limestone piers & drum buttresses, pierced stone cloud-scroll frieze,
+    framed central Customs plaque, stepped timber dougong brackets carrying multi-tier upturned
+    concave clay-tile eaves, and outer-pier lantern hanger arms (100% clear below z=420 cm).
+    """
+    def course(mat, center, size, bevel, solid=False):
+        thick, span, high = size
+        if solid:
+            m.block(center, size)
+        with m.frame(center, 90):
+            m.box(mat, (0, 0, 0), (span, thick, high), bevel)
+
+    # 1. Four coursed beveled octagonal limestone piers + drum buttresses
+    for side in SIDES:
+        for y, r, top in ((inner, 22, 650), (outer, 16, 565)):
+            yy = side * y
+            column(m, 0, yy, r, top, True)
+            for z in (clear + 28, top - 22):
+                m.box(SCROLL, (0, yy, z), (2 * r + 8, 2 * r + 8, 18), 1.2)
+            # Stepped base runner hitting exact X=[-140..140] and outer Y=[-540..540]
+            m.box(PLAIN, (0, yy, 10), (d, 2 * r + 12, 20), 2.2, solid=True)
+            for s in SIDES:
+                x = s * r * 2.15
+                m.box(PLAIN, (x, yy, 47), (2 * r + 3, 2 * r, 58), 2.8, solid=True)
+                m.beam(PLAIN, (x, yy, 65), (0, yy, 137), 2 * r - 3)
+                m.tube(SCROLL, [(x, yy + q * (r + 3), 70) for q in SIDES], r * 1.10, 24)
+        # Side-bay lintels & carved stone frieze between inner & outer piers
+        ym = side * (inner + outer) / 2
+        span_s = outer - inner
+        for z in (clear + 36, 548):
+            course(PLAIN, (0, ym, z), (40, span_s + 64, 24), 1.6, solid=True)
+            for face in SIDES:
+                course(SCROLL, (face * 21.5, ym, z), (3, span_s + 46, 17), 0.5)
+        course(LIME, (0, ym, (clear + 48 + 536) / 2), (18, span_s - 24, 536 - clear - 48), 0.8, solid=True)
+        for face in SIDES:
+            course(SCROLL, (face * 10.5, ym, (clear + 48 + 536) / 2), (3, span_s - 34, 46), 0.5)
+        # Stepped timber dougong & upturned clay-tile side wing roofs (Y <= 536, X <= 134, clear of inner pier)
+        for u in (-30, 30):
+            bracket(m, 0, ym + u, 560, 0.78)
+        roof(m, span_s + 72, 218, 608, 712, across=True, offset=ym, hip=0.16)
+        # Projecting timber lantern hanger arms on BOTH street faces of inner piers (strictly outside |y|<100!)
+        for face in SIDES:
+            m.box(WOOD, (face * 58, side * inner, 386), (118, 12, 12), 1.0)
+            m.beam(WOOD, (face * 20, side * inner, 332), (face * 76, side * inner, 383), 9)
+            m.box(SCROLL, (face * 24, side * inner, 382), (10, 28, 28), 1.0)
+            m.tube(WOOD, [(face * 102, side * inner, z) for z in (380, 372, 368)], (3, 2, 3), 10)
+            m.box(WOOD, (face * 102, side * inner, 366), (42, 10, 5), 0.5)
+
+    # 2. Central Ceremonial Architrave (span = 2*inner = 758 cm, 100% clear below z = 420 cm!)
+    span_c = inner * 2
+    course(PLAIN, (0, 0, 476), (48, span_c + 76, 30), 1.8, solid=True)
+    course(PLAIN, (0, 0, 626), (52, span_c + 82, 30), 1.8, solid=True)
+    for face in SIDES:
+        course(SCROLL, (face * 25.5, 0, 476), (3, span_c + 56, 20), 0.5)
+        course(SCROLL, (face * 27.5, 0, 626), (3, span_c + 62, 20), 0.5)
+    # Stepped stone cloud-bracket knees at inner corners (strictly |y| >= 230 > 100!)
+    for side in SIDES:
+        for j, ln in enumerate((128, 96, 64, 34)):
+            course(PLAIN, (0, side * (inner - ln / 2), 452 - j * 11), (34, ln, 12), 1.4)
+    # Framed central Customs inscription plaque seated into both architraves + pierced stone open fretwork bays
+    course(PLAIN, (0, 0, 551), (30, 252, 124), 1.6, solid=True)
+    for face in SIDES:
+        course(SCROLL, (face * 16.5, 0, 551), (3.5, 224, 92), 0.6)
+        course(PLAIN, (face * 18.5, 0, 551), (2.5, 196, 68), 0.5)
+    for side in SIDES:
+        # Three open pierced stone lattice bays per side between central plaque (|y|=126) & inner pier (|y|=357)
+        for k in range(3):
+            yc = side * (164 + k * 74)
+            m.box(PLAIN, (0, yc + side * 37, 551), (22, 10, 118), 1.0, solid=True)
+            for s1 in SIDES:
+                for s2 in SIDES:
+                    m.beam(PLAIN, (0, yc + s1 * 28, 551), (0, yc, 551 + s2 * 52), (12, 9))
+            m.box(SCROLL, (0, yc, 551), (18, 22, 22), 1.2)
+    # 3. Grand central Song timber dougong & concave upturned clay-tile crown roof (peak <= 845 exact!)
+    for u in series(-inner + 42, inner - 42, 6):
+        bracket(m, 0, u, 642, 0.88)
+    m.box(WOOD, (0, 0, 694), (44, span_c + 36, 22), 1.2, solid=True)
+    # Subtle plaster frieze backing between brackets (uses WeatheredPlasterClamp cleanly)
+    m.box(LIME, (0, 0, 666), (18, span_c - 30, 44), 0.8)
+    roof(m, span_c + 124, d - 16, 704, h - 1, across=True, offset=0, hip=0.16)
+    m.eye = ((-820, 45, 175), (0, 0, h * 0.43))
+    m.inside = ((-205, 0, 175), (0, 45, clear + 125))
+
+
 def paifang(m):
     d,w,h = m.row['spanCm']
     n = m.variant
@@ -351,6 +437,9 @@ def paifang(m):
     pale = n in (3,6)
     mat = PLAIN if pale else WOOD
     inner,outer = w/2-161,w/2-42
+    if n==3:
+        customs_paifang(m, d, w, h, clear, inner, outer)
+        return
     for side in SIDES:
         for y,r in ((inner,22),(outer,16)):
             y *= side
@@ -1647,9 +1736,92 @@ def shrine_facing(m, w, d):
         low = top
 
 
+def customs_causeway(m, w, d):
+    """Ceremonial Song Maritime Customs stone causeway & carved balustrade (CONN_D3_041).
+
+    Replaces the abrupt 52 cm hump-bridge with a broad 216 cm clear stepped stone
+    approach (<= 8 cm risers) flanked by cloud-scroll cheek balustrades and sculpted
+    lotus-finial newel piers hitting exact catalog bounds [-315,-123,-48..315,123,62].
+    """
+    corners = ((-1, -1), (1, -1), (1, 1), (-1, 1))
+    bottom = m.row['boundsCm'][2]  # -48
+    half_walk = d / 2 - 15  # 108 cm -> 216 cm clear walking deck
+
+    def flag_slab(x0, x1, y0, y1, bed, top, idx):
+        cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
+        rw, rd = x1 - x0, y1 - y0
+        rings = [[(cx + i * (rw / 2 - cut), cy + k * (rd / 2 - cut), h) for i, k in corners]
+                 for h, cut in ((bed, 0), (top - 1.0, 0), (top, 0.9))]
+        u = 0.37 + 0.26 * ((5 * idx) % 11) / 10
+        uv = [(u + k * (rd / 2 - 1) * 0.00185, 0.5685 - i * (rw / 2 - 1) * 0.00185) for i, k in corners]
+        m.loft(rings, PLAIN, top=FLAG, top_uv=uv)
+
+    # 1. Stepped ceremonial walking deck (+X = north HUB_D3_01, -X = south LM_CustomsHouse)
+    # Segments: (x0, x1, top_z)
+    segments = (
+        (-315, -255, -20.0),  # South step 3 -> meets 480.0 forecourt apron (world 481.0)
+        (-255, -195, -12.0),  # South step 2 (world 489.0)
+        (-195, -135,  -4.0),  # South step 1 (world 497.0)
+        (-135,   45,   4.0),  # Central ceremonial deck A (world 505.0)
+        (  45,  225,   4.0),  # Central ceremonial deck B (world 505.0)
+        ( 225,  315,  -4.0),  # North entry step -> meets HUB_D3_01 (world 497.0)
+    )
+    for idx, (x0, x1, top) in enumerate(segments):
+        cx, rw = (x0 + x1) / 2, x1 - x0
+        m.block((cx, 0, (bottom + top) / 2), (rw + 0.04, 2 * half_walk, top - bottom))
+        m.box(BED, (cx, 0, (bottom + top - 7) / 2), (rw, 2 * half_walk, top - 7 - bottom))
+        joint = (-26, 22, -14, 30, -20, 16)[idx % 6]
+        m.box(BED, (cx, joint, top - 4.0), (rw, 0.36, 6.0))
+        flag_slab(x0, x1, -half_walk, joint - 0.18, top - 7, top, idx * 2)
+        flag_slab(x0, x1, joint + 0.18, half_walk, top - 7, top, idx * 2 + 1)
+
+    # 2. Flanking carved limestone balustrade cheek walls & lotus-finial newel piers
+    # Outer face strictly at +/-123.0, X strictly in [-315, +315], peak strictly at +62.0.
+    # Cheek wall segments stop cleanly at pier faces (zero coplanar pier/wall overlap!).
+    for s in SIDES:
+        y_wall = s * (d / 2 - 7.5)  # +/-115.5, outer face at +/-123.0
+        # Cheek segments strictly between pier bodies (pier bodies occupy +/-11 cm around nx)
+        for x0, x1, rail_top, has_scroll in (
+            (-292, -255, 16.0, False),
+            (-255, -195, 24.0, False),
+            (-195, -146, 32.0, False),
+            (-124,   48, 40.0, True),
+            (  70,  225, 40.0, True),
+            ( 225,  292, 32.0, False),
+        ):
+            cx, rw = (x0 + x1) / 2, x1 - x0
+            m.block((cx, y_wall, (bottom + rail_top) / 2), (rw, 14.4, rail_top - bottom))
+            m.box(BED, (cx, y_wall, (bottom + rail_top - 9.0) / 2), (rw - 0.2, 13.0, rail_top - 9.0 - bottom))
+            m.box(PLAIN, (cx, y_wall, rail_top - 4.5), (rw, 14.2, 9.0), 0.9)
+            if has_scroll:
+                # Raised scroll-relief frieze proud of 13.0 cm dado (zero coplanar faces!)
+                for side_f in SIDES:
+                    m.box(SCROLL, (cx, y_wall + side_f * 6.9, 19.5), (rw - 4.0, 0.8, 16.0), 0.25)
+        # Four pairs of sculpted Song square newel piers with proud neck collars & lotus finials
+        # End piers at +/-303 with 24.0 cm cap -> exact +/-315.0 catalog X bound!
+        for nx in (-303, -135, 59, 303):
+            pier_top = 48.0 if abs(nx) > 200 else 50.0
+            # Pier body: 22.0 x 14.0 (strictly inset inside collar & cap -> zero z-fighting!)
+            m.box(PLAIN, (nx, y_wall, (bottom + pier_top) / 2), (22.0, 14.0, pier_top - bottom), 0.9, solid=True)
+            # Proud carved scroll neck collar: 23.2 x 14.8 (projects 0.4 cm proud on all 4 sides!)
+            m.box(SCROLL, (nx, y_wall, pier_top - 6.0), (23.2, 14.8, 7.6), 0.4)
+            # Moulded square cap: 24.0 x 15.0 (hits exact +/-123.0 Y and +/-315.0 X!)
+            m.box(PLAIN, (nx, y_wall, pier_top + 2.4), (24.0, 15.0, 4.8), 0.7)
+            # Turned lotus bud finial reaching exact Z = +62.0 on mid piers (58.0 on ends)
+            fin_top = 62.0 if abs(nx) < 200 else 58.0
+            fin_z0 = pier_top + 4.8
+            fh = fin_top - fin_z0
+            m.tube(PLAIN, [(nx, y_wall, fin_z0 + fh * t) for t in (0.0, 0.25, 0.55, 0.82, 1.0)],
+                   (5.8, 6.6, 5.4, 3.0, 1.2), 12)
+    m.eye = ((-w / 2 - 315, 28, 175), (0, 0, 32))
+
+
 def masonry(m):
     w,d,h = m.row['spanCm']
     n = m.variant
+    if n == 3:
+        customs_causeway(m, w, d)
+        return
     if n in (7,8,9):
         # Raised, inset soil covers the paving at every curb (including the
         # three hub returns). The open centre is bridged by neither coping

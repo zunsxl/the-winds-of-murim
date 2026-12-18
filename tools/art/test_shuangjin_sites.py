@@ -126,6 +126,16 @@ def teahouse_surfaces():
         yield kind, np.concatenate((outer,inner))
 
 
+def customs_surfaces():
+    """Join the registered CustomsHouse shells without mixing visible faces and collision."""
+    ext = mesh('SM_Landmark_CustomsHouse_Ext')
+    interior = mesh('SM_Landmark_CustomsHouse_Int')
+    for (kind,outer),(other,inner) in zip(triangles(ext),triangles(interior),strict=True):
+        if kind != other:
+            raise ValueError('Mismatched shell surfaces')
+        yield kind, np.concatenate((outer,inner))
+
+
 class TestShuangjinSites(unittest.TestCase):
     def test_patch_frame_fabric(self):
         name = 'SM_Trade_Domestic_03'
@@ -347,8 +357,8 @@ class TestShuangjinSites(unittest.TestCase):
 
     def test_supported_details(self):
         prefixes = ('WharfTea_', 'PierCargo_', 'QuayTea_', 'SilkBay_', 'BLD_D2_065_Sp_01_',
-                    'CustomsScale_', 'LanternFork_', 'NightMarket_', 'TailorLane_', 'TideGate_',
-                    'Pilgrim_', 'CONN_D5_031')
+                    'CustomsScale_', 'CustomsGate_', 'CustomsYard_', 'LanternFork_',
+                    'NightMarket_', 'TailorLane_', 'TideGate_', 'Pilgrim_', 'CONN_D5_031')
         seen = set()
         for d in range(1,7):
             rows = placements(d)
@@ -799,6 +809,325 @@ class TestShuangjinSites(unittest.TestCase):
                 large_plane_areas.append((pkey, round(plane_area, 1)))
         self.assertEqual(mixed_pairs, 0, f'Mixed-material coplanar Z-fighting pairs: {mixed_pairs}')
         self.assertEqual(large_plane_areas, [], f'Large coplanar Z-fighting planes (>25 cm2): {large_plane_areas}')
+
+    def test_customs_house_and_connective_solids(self):
+        """CustomsHouse shells and D3 connectives must be closed oriented solids inside catalog bounds."""
+        for name in ('SM_Landmark_CustomsHouse_Ext', 'SM_Landmark_CustomsHouse_Int',
+                     'SM_Conn_Paifang_03', 'SM_Conn_MasonryRetain_03'):
+            fbx = mesh(name)
+            v = np.asarray(fbx.render_verts_m) * 100.0
+            b = catalog()[name]['boundsCm']
+            for axis in range(3):
+                self.assertGreaterEqual(float(v[:, axis].min()), b[axis] - 0.5, f'{name} axis {axis} min')
+                self.assertLessEqual(float(v[:, axis].max()), b[axis + 3] + 0.5, f'{name} axis {axis} max')
+            self.assertEqual(list(fbx.material_names), list(catalog()[name]['slots']), name)
+            faces = np.asarray(fbx.render_polys)
+            self.assertTrue(closed_shell(faces), name)
+            a, bb, c = v[faces].transpose(1, 0, 2)
+            vols = np.bincount(component_ids(fbx), weights=(a * np.cross(bb, c)).sum(axis=1) / 6.0)
+            self.assertGreater(float(vols.min()), 0.0, f'{name}: inward solid {vols.argmin()}')
+
+    def test_customs_house_baseboards(self):
+        """Continuous >=24 cm StoneWrapDry skirt along all four interior walls, excluding Door_01."""
+        fbx = mesh('SM_Landmark_CustomsHouse_Int')
+        _, faces = next(triangles(fbx))
+        stone = faces[np.asarray(fbx.material_names)[fbx.poly_material_indices] == 'StoneWrapDry']
+        for axis, wall_c, length in ((0, 1090, 928), (1, 940, 1078)):
+            for sign in (-1, 1):
+                rotated = stone[:, :, [1 - axis, 2, axis]] * [1, 1, sign]
+                if (axis == 1) != (sign < 0):
+                    rotated = rotated[:, ::-1]
+                along = np.arange(-length, length + 1, 2)
+                if axis == 1 and sign < 0:
+                    along = along[abs(along) >= 166]
+                pts = np.array([(u, z, wall_c - 12.0) for z in (-24, 0, 24) for u in along])
+                hit = surface(rotated, pts, 12.01)
+                self.assertTrue(np.isfinite(hit).all(), f'CustomsHouse baseboard gap axis={axis} sign={sign}')
+
+    def test_customs_house_doors(self):
+        """Exact leaf-frame OBB 211-pose sweep for Door_01 (CourtyardGate) and Door_02 (SlidingLattice)."""
+        layout = sj.load_layout()
+        lot = next(l for l in layout['Lots'] if l['id'] == 'LM_CustomsHouse')
+        rows = placements(3)
+        doors = [d for d in layout['Doors'] if d['buildingId'] == lot['id']]
+        self.assertCountEqual([d['variant'] for d in doors], ['CourtyardGate', 'SlidingLattice'])
+        for kind, faces in customs_surfaces():
+            for door in doors:
+                row = rows[door['doorId']]
+                rule = layout['DoorsIndex']['variants'][door['variant']]
+                mount = sj.local_cm(row['locationCm'], lot['centerCm'], lot['yawDeg'])
+                yaw = row['yawDeg'] - lot['yawDeg']
+                leaf = mesh(row['variant'])
+                verts = np.vstack([leaf.render_verts_m, *(v for v, _ in leaf.collision_hulls.values())]) * 100.0
+                lmin, lmax = verts.min(axis=0), verts.max(axis=0)
+                y_ref = mount[1]
+                near_f = faces[
+                    (faces[:, :, 0].max(axis=1) > -260) & (faces[:, :, 0].min(axis=1) < 260)
+                    & (faces[:, :, 1].max(axis=1) > y_ref - 200) & (faces[:, :, 1].min(axis=1) < y_ref + 200)
+                    & (faces[:, :, 2].min(axis=1) < 340)
+                ]
+                for t in np.linspace(0.0, 1.0, 211):
+                    travel = t * row['hingeSign']
+                    if door['variant'] == 'SlidingLattice':
+                        poses = [(travel * rule['slideDistanceCm'], 0)]
+                    else:
+                        angle = travel * rule['openAngleDeg']
+                        poses = [(0, angle), (rule['clearWidthCm'], 180 - angle)]
+                    for offset, turn in poses:
+                        piv = np.asarray(sj.transform_cm((offset, 0, 0), mount, yaw))
+                        rad = math.radians(-(yaw + turn))
+                        c, s = math.cos(rad), math.sin(rad)
+                        rot = np.array([[c, s, 0], [-s, c, 0], [0, 0, 1]])
+                        lf = (near_f - piv) @ rot
+                        lo, hi = lf.min(axis=1), lf.max(axis=1)
+                        ov = ((lo < lmax - 0.05) & (hi > lmin + 0.05)).all(axis=1)
+                        self.assertFalse(ov.any(), f"{door['doorId']} obstructed by {kind} shell at t={t:.3f}")
+
+    def test_customs_house_stair_and_well(self):
+        """Grand staircase (>=204 cm clear, <=18 cm rise, >=320 cm headroom) and double-height weighing well."""
+        x_stair = 929.0
+        ys = np.arange(38.0, 705.1, 2.0)
+        xs = x_stair + np.array([-102.0, 0.0, 102.0])
+        pts = np.column_stack((np.repeat(xs, len(ys)), np.tile(ys, 3), np.tile(np.linspace(0.0, 380.0, len(ys)), 3)))
+        for kind, faces in customs_surfaces():
+            underside = faces[:, ::-1] * [1, 1, -1]
+            zs = surface(faces, pts, 45.0).reshape(3, -1)
+            self.assertTrue(np.isfinite(zs).all(), f'{kind}: missing CustomsHouse stair tread')
+            rises = np.diff(zs, axis=1, prepend=0.0, append=380.0)
+            self.assertGreaterEqual(float(rises.min()), -0.01)
+            self.assertLessEqual(float(rises.max()), 18.0)
+            self.assertGreaterEqual(int((rises > 2.0).sum(axis=1).min()), 20)
+            pts_c = pts.copy()
+            pts_c[:, 2] = zs.ravel() + 601.0
+            ceil_z = -surface(underside, pts_c * [1, 1, -1], 600.0)
+            self.assertGreaterEqual(float((ceil_z - zs.ravel()).min()), 320.0)
+            # Weighing well open ceiling above the double-height open bay (clear of gantry beam at y=348)
+            well_c = -surface(underside, np.array([[-465.0, 240.0, -650.0]]), 600.0)[0]
+            self.assertTrue(np.isfinite(well_c) and well_c >= 690.0, f'{kind}: blocked weighing well ceiling')
+
+    def test_customs_house_contacts(self):
+        """Every LM_CustomsHouse_Sp_* interior item must bear within 1.0 cm on floor or parent."""
+        lot = next(l for l in sj.load_layout()['Lots'] if l['id'] == 'LM_CustomsHouse')
+        _, local = next(customs_surfaces())
+        shell = world(local, dict(locationCm=lot['centerCm'], yawDeg=lot['yawDeg']))
+        d3 = placements(3)
+        checked = Counter()
+        for key, row in d3.items():
+            if not key.startswith('LM_CustomsHouse_Sp_'):
+                continue
+            pts = feet(row, 0.25)
+            if row['supportId'] == 'Ground':
+                support = shell
+                checked['floor'] += 1
+            else:
+                parent = d3[row['supportId']]
+                _, pfaces = next(triangles(mesh(parent['variant'])))
+                support = world(pfaces, parent)
+                checked['tabletop'] += 1
+            z = surface(support, pts, 10.0)
+            self.assertLessEqual(float(abs(pts[:, 2] - z).max()), 1.0, key)
+        self.assertGreaterEqual(checked['floor'], 28)
+        self.assertGreaterEqual(checked['tabletop'], 30)
+
+    def test_customs_house_enclosure_and_causeway(self):
+        """Guard against exterior/court air-holes, paifang blockage, and HUB_D3_01 causeway step regression."""
+        ext = mesh('SM_Landmark_CustomsHouse_Ext')
+        inti = mesh('SM_Landmark_CustomsHouse_Int')
+        ve = np.asarray(ext.render_verts_m) * 100.0
+        te = ve[np.asarray(ext.render_polys)]
+        loe, hie = te.min(axis=1), te.max(axis=1)
+        mats = np.asarray(ext.material_names)[ext.poly_material_indices]
+        vi = np.asarray(inti.render_verts_m) * 100.0
+        ti = vi[np.asarray(inti.render_polys)]
+        loi, hii = ti.min(axis=1), ti.max(axis=1)
+        # 1. Zero unglazed sky-holes on exterior walls & court partitions
+        for xw, ym in ((-1092.0, 350.0), (1092.0, 350.0)):
+            for zm in (190.0, 560.0):
+                cnt = int(((loe[:, 0] <= xw + 25) & (hie[:, 0] >= xw - 25) & (loe[:, 1] <= ym + 70) & (hie[:, 1] >= ym - 70) & (loe[:, 2] <= zm + 50) & (hie[:, 2] >= zm - 50)).sum())
+                self.assertGreater(cnt, 8, f'Open exterior sky-hole x={xw} z={zm}')
+        for xm in (-680.0, 680.0):
+            cnt = int(((loi[:, 0] <= xm + 70) & (hii[:, 0] >= xm - 70) & (loi[:, 1] <= -185) & (hii[:, 1] >= -215) & (loi[:, 2] <= 240) & (hii[:, 2] >= 150)).sum())
+            self.assertGreater(cnt, 20, f'Open court partition hole x={xm}')
+        # 2. Portico & upper veranda open-cage LatticeClamp lanterns present
+        for name, (x0, x1, y0, y1, z0, z1) in (
+            ('Portico_E', (-225, -190, -1025, -990, 250, 305)),
+            ('Portico_W', (190, 225, -1025, -990, 250, 305)),
+        ):
+            in_b = (loe[:, 0] >= x0) & (hie[:, 0] <= x1) & (loe[:, 1] >= y0) & (hie[:, 1] <= y1) & (loe[:, 2] >= z0) & (hie[:, 2] <= z1)
+            self.assertGreaterEqual(int((in_b & (mats == 'LatticeClamp')).sum()), 8, f'{name} missing LatticeClamp')
+        # 3. Paifang passage strictly clear below z=420 cm for |y|<100
+        pf = mesh('SM_Conn_Paifang_03')
+        for kind, pfaces in triangles(pf):
+            lo, hi = pfaces.min(axis=1), pfaces.max(axis=1)
+            self.assertFalse(((lo[:, 1] < 100.0) & (hi[:, 1] > -100.0) & (lo[:, 2] < 420.0) & (hi[:, 2] > 5.0)).any(),
+                             f'SM_Conn_Paifang_03 {kind} passage blocked')
+        # 4. HUB_D3_01 -> CONN_D3_041 -> Door_01 walkway smoothness (<=15 cm step)
+        d3 = placements(3)
+        pav = d3['Street_D3']
+        c41 = d3['CONN_D3_041']
+        lot = next(l for l in sj.load_layout()['Lots'] if l['id'] == 'LM_CustomsHouse')
+        lot_pose = dict(locationCm=lot['centerCm'], yawDeg=lot['yawDeg'])
+        heights = terrain()
+        ys = np.arange(-16800.0, -20601.0, -4.0)
+        xs = np.array([-4260.0, -4200.0, -4140.0])
+        wpts = np.column_stack((np.repeat(xs, len(ys)), np.tile(ys, 3), np.full(len(ys) * 3, 495.0)))
+        for kind, sfaces in triangles(mesh(pav['variant'])):
+            _, c41_f = [t for t in triangles(mesh(c41['variant'])) if t[0] == kind][0]
+            _, lm_f = [t for t in customs_surfaces() if t[0] == kind][0]
+            fl = landscape(heights, wpts).max(axis=0)
+            for fw in (world(sfaces, pav), world(c41_f, c41), world(lm_f, lot_pose)):
+                fl = np.maximum(fl, surface(fw, wpts, 80.0))
+            max_step = float(abs(np.diff(fl.reshape(3, -1), axis=1)).max())
+            self.assertLessEqual(max_step, 15.0, f'HUB_D3_01 causeway step {max_step:.2f} cm > 15 cm ({kind})')
+
+    def test_customs_house_remediation_guards(self):
+        """Guard against floating components, mixed-material coplanar Z-fighting, window clips, and prop overlaps."""
+        tol = 0.1
+
+        def floating_count(name, anchor_meshes=()):
+            fbx = mesh(name)
+            v = np.asarray(fbx.render_verts_m) * 100.0
+            f = np.asarray(fbx.render_polys)
+            cids = component_ids(fbx)
+            uc = np.unique(cids)
+            lo = np.array([v[f[cids == c]].min(axis=(0, 1)) for c in uc])
+            hi = np.array([v[f[cids == c]].max(axis=(0, 1)) for c in uc])
+            ext_lo, ext_hi = [], []
+            for am in anchor_meshes:
+                af = mesh(am)
+                av = np.asarray(af.render_verts_m) * 100.0
+                afp = np.asarray(af.render_polys)
+                ac = component_ids(af)
+                for c in np.unique(ac):
+                    ext_lo.append(av[afp[ac == c]].min(axis=(0, 1)))
+                    ext_hi.append(av[afp[ac == c]].max(axis=(0, 1)))
+            ext_lo = np.array(ext_lo) if ext_lo else np.empty((0, 3))
+            ext_hi = np.array(ext_hi) if ext_hi else np.empty((0, 3))
+            anchored = set()
+            for i in range(len(uc)):
+                if lo[i, 2] <= 0.5:
+                    anchored.add(i)
+                elif len(ext_lo) and np.any((ext_lo <= hi[i] + tol).all(axis=1) & (ext_hi >= lo[i] - tol).all(axis=1)):
+                    anchored.add(i)
+            visited = set(anchored)
+            q = list(anchored)
+            while q:
+                u = q.pop()
+                for j in np.flatnonzero((lo <= hi[u] + tol).all(axis=1) & (hi >= lo[u] - tol).all(axis=1)):
+                    if j not in visited:
+                        visited.add(j)
+                        q.append(j)
+            return len(uc) - len(visited)
+
+        # 1. Zero floating components in CustomsHouse Int (Ext+Int graph), CustomsHouse Ext, and Paifang_03
+        self.assertEqual(floating_count('SM_Landmark_CustomsHouse_Int', ('SM_Landmark_CustomsHouse_Ext',)), 0)
+        self.assertEqual(floating_count('SM_Landmark_CustomsHouse_Ext'), 0)
+        self.assertEqual(floating_count('SM_Conn_Paifang_03'), 0)
+
+        # 2. Mixed-material coplanar Z-fighting guard (Paifang_03 full mesh; CustomsHouse_Int crafted zones)
+        def _clip2d(subj, clip):
+            out = list(subj)
+            for k in range(len(clip)):
+                p0, p1 = clip[k], clip[(k + 1) % len(clip)]
+                ed = p1 - p0
+                inp, out = out, []
+                if not inp:
+                    break
+                s = inp[-1]
+                for e in inp:
+                    ein = ed[0] * (e[1] - p0[1]) - ed[1] * (e[0] - p0[0]) >= -1e-7
+                    sin = ed[0] * (s[1] - p0[1]) - ed[1] * (s[0] - p0[0]) >= -1e-7
+                    if ein != sin:
+                        dv = e - s
+                        den = ed[0] * dv[1] - ed[1] * dv[0]
+                        if abs(den) > 1e-12:
+                            t = ((s[0] - p0[0]) * ed[1] - (s[1] - p0[1]) * ed[0]) / den
+                            out.append(s + t * dv)
+                    if ein:
+                        out.append(e)
+                    s = e
+            return np.asarray(out) if len(out) >= 3 else np.empty((0, 2))
+
+        def mixed_coplanar_hits(fbx, tri_mask=None):
+            v = np.asarray(fbx.render_verts_m) * 100.0
+            ti = v[np.asarray(fbx.render_polys)]
+            mats = np.asarray(fbx.material_names)[fbx.poly_material_indices]
+            if tri_mask is not None:
+                ti = ti[tri_mask]
+                mats = mats[tri_mask]
+            a, b, c = ti.transpose(1, 0, 2)
+            nv = np.cross(b - a, c - a)
+            ln = np.linalg.norm(nv, axis=1)
+            ok = ln > 1e-5
+            idx_all = np.flatnonzero(ok)
+            nv = nv[ok] / ln[ok, None]
+            pd = np.einsum('ij,ij->i', nv, ti[idx_all, 0])
+            planes = {}
+            for il, idx in enumerate(idx_all):
+                key = (round(float(nv[il, 0]), 2), round(float(nv[il, 1]), 2),
+                       round(float(nv[il, 2]), 2), round(float(pd[il]) * 10) / 10.0)
+                planes.setdefault(key, []).append(int(idx))
+            hits = []
+            for pkey, idxs in planes.items():
+                if len(idxs) < 2 or len(set(mats[idxs])) < 2:
+                    continue
+                drop = int(np.argmax(np.abs(pkey[:3])))
+                ax = [k for k in range(3) if k != drop]
+                p2s, bbs = [], []
+                for idx in idxs:
+                    p2 = ti[idx][:, ax]
+                    if (p2[1, 0] - p2[0, 0]) * (p2[2, 1] - p2[0, 1]) - (p2[1, 1] - p2[0, 1]) * (p2[2, 0] - p2[0, 0]) < 0:
+                        p2 = p2[[0, 2, 1]]
+                    p2s.append(p2)
+                    bbs.append((p2.min(axis=0), p2.max(axis=0)))
+                area_m = 0.0
+                for i in range(len(idxs)):
+                    for j in range(i + 1, len(idxs)):
+                        if mats[idxs[i]] == mats[idxs[j]]:
+                            continue
+                        if (bbs[i][1][0] <= bbs[j][0][0] + 1e-3 or bbs[j][1][0] <= bbs[i][0][0] + 1e-3
+                                or bbs[i][1][1] <= bbs[j][0][1] + 1e-3 or bbs[j][1][1] <= bbs[i][0][1] + 1e-3):
+                            continue
+                        inter = _clip2d(p2s[i], p2s[j])
+                        if len(inter) >= 3:
+                            area = 0.5 * abs(float(np.dot(inter[:, 0], np.roll(inter[:, 1], -1))
+                                                   - np.dot(inter[:, 1], np.roll(inter[:, 0], -1))))
+                            if area > 1.0:
+                                area_m += area
+                if area_m > 1.0:
+                    hits.append((pkey, round(area_m, 1)))
+            return hits
+
+        self.assertEqual(mixed_coplanar_hits(mesh('SM_Conn_Paifang_03')), [], 'SM_Conn_Paifang_03 mixed coplanar')
+        inti = mesh('SM_Landmark_CustomsHouse_Int')
+        vi = np.asarray(inti.render_verts_m) * 100.0
+        ti = vi[np.asarray(inti.render_polys)]
+        lo, hi = ti.min(axis=1), ti.max(axis=1)
+        zones = (
+            ('Door_02_transom', (lo[:, 0] >= -95) & (hi[:, 0] <= 95) & (lo[:, 1] >= -226) & (hi[:, 1] <= -174) & (lo[:, 2] >= 260) & (hi[:, 2] <= 346)),
+            ('DeclarationCounters_top', (lo[:, 1] >= -95) & (hi[:, 1] <= -25) & (lo[:, 2] >= 105) & (hi[:, 2] <= 135)),
+            ('InspectionYard_skids', (lo[:, 1] >= -610) & (hi[:, 1] <= -510) & (lo[:, 2] >= 12) & (hi[:, 2] <= 95)),
+            ('WeighingScales_bales', (lo[:, 1] >= 780) & (hi[:, 1] <= 860) & (lo[:, 2] >= 0.2) & (hi[:, 2] <= 125)),
+        )
+        for zname, mask in zones:
+            with self.subTest(zone=zname):
+                self.assertEqual(mixed_coplanar_hits(inti, mask), [], f'CustomsHouse_Int {zname} coplanar Z-fighting')
+
+        # 3. HUB_D3_01 CustomsYard_* prop-vs-prop clearance check (zero solid AABB interpenetration)
+        d3 = placements(3)
+        cy = {k: r for k, r in d3.items() if k.startswith('CustomsYard_')}
+        boxes = {}
+        for k, r in cy.items():
+            wv = world(np.asarray(mesh(r['variant']).render_verts_m) * 100.0, r)
+            boxes[k] = (wv.min(axis=0), wv.max(axis=0))
+        keys = sorted(boxes)
+        for i in range(len(keys)):
+            for j in range(i + 1, len(keys)):
+                k1, k2 = keys[i], keys[j]
+                if cy[k1]['supportId'] == k2 or cy[k2]['supportId'] == k1:
+                    continue
+                ov = np.minimum(boxes[k1][1], boxes[k2][1]) - np.maximum(boxes[k1][0], boxes[k2][0])
+                self.assertFalse((ov > 0.5).all(), f'{k1} clips {k2} by {np.round(ov, 1)} cm')
 
 
 if __name__=='__main__':

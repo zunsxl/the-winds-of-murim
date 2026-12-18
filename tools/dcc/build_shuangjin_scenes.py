@@ -259,6 +259,30 @@ LANTERN_STALLS = {
     'STL_D4_025': 'Hawker S25',
 }
 
+# HUB_D3_01 Customs Weighing Yard odd stalls: bespoke maritime customs recipes
+# replacing identical Produce + cloned A2:O3,O4 square tables.
+CUSTOMS_STALLS = {
+    'STL_D3_001': 'BulkDisplay S1 F9 G12',
+    'STL_D3_003': 'Produce S3 G45 G3',
+    'STL_D3_005': 'BulkDisplay S5 F6 G19',
+    'STL_D3_007': 'Produce S7 G19 G15',
+    'STL_D3_009': 'BulkDisplay S9 G39 G41',
+    'STL_D3_011': 'Produce S11 F7 G41',
+    'STL_D3_013': 'BulkDisplay S13 F12 G25',
+    'STL_D3_015': 'Produce S15 G33 G7',
+}
+
+CUSTOMS_STOCK = {
+    'STL_D3_001': 'A5:T8,O4',
+    'STL_D3_003': 'A1:O11,C3',
+    'STL_D3_005': 'F2',
+    'STL_D3_007': 'F8',
+    'STL_D3_009': 'A6:O10,G4',
+    'STL_D3_011': 'F11',
+    'STL_D3_013': 'P5',
+    'STL_D3_015': 'A9:T4,O7',
+}
+
 # Registered span, offset along the link, companion X, lower flagstone Z.
 # Pull the eastern header back from the fixed crossing lanterns at -3100.
 BAZAAR_SHADES = (('CONN_D2_028', 0, -4510, 285.75),
@@ -311,6 +335,8 @@ def stall_task(seed, district):
         return 'Hawker '+BAZAAR_PITCHES[seed['id']][0][0]
     if seed['id'] in LANTERN_STALLS:
         return LANTERN_STALLS[seed['id']]
+    if seed['id'] in CUSTOMS_STALLS:
+        return CUSTOMS_STALLS[seed['id']]
     n = int(seed['id'][-3:])-1
     design = int(seed['design'][-2:])
     main = f'S{design}'
@@ -802,14 +828,17 @@ def back_stock(rows,links,space,catalog,heights):
             number = int(key[-3:])
             district = row['district']
             hub = links[row['hubId']]
-            settings = {1:('F3','N1','F1'), 2:('G31','G37','G41'), 3:('F2','A2:O3,O4'),
-                        4:('A2:C2,M3,C4','A1'), 5:('P1','D1'), 6:('A2:O3,G4','R1')}
-            options = settings[district]
-            stock = options[number%len(options)]
-            if district==2 and number%3==0:
-                stock = 'A2:G31,G37'
-            if district==6:
-                stock = options[(number//2)%len(options)]
+            if key in CUSTOMS_STOCK:
+                stock = CUSTOMS_STOCK[key]
+            else:
+                settings = {1:('F3','N1','F1'), 2:('G31','G37','G41'), 3:('F2','A2:O3,O4'),
+                            4:('A2:C2,M3,C4','A1'), 5:('P1','D1'), 6:('A2:O3,G4','R1')}
+                options = settings[district]
+                stock = options[number%len(options)]
+                if district==2 and number%3==0:
+                    stock = 'A2:G31,G37'
+                if district==6:
+                    stock = options[(number//2)%len(options)]
         else:
             continue
         _,items,(w,d) = compose(key+'_Stock','BackStock '+stock,catalog)

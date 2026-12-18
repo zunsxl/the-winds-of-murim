@@ -422,6 +422,7 @@ class Plan:
         self.pier_cargo()
         self.tailor_lane()
         self.customs_goods()
+        self.customs_yard()
         self.shrine_approach()
         self.lantern_fork()
         self.night_tables()
@@ -571,6 +572,30 @@ class Plan:
         place('Tickets','Trace_Document_01',(-51,-19,86),-2)
         place('Lot','Trade_Goods_01',(-39,-14,33),6)
         place('Record','Trace_Document_07',(25,-16,33),-8)
+
+    def customs_yard(self):
+        """HUB_D3_01 hanging paifang lanterns & bonded cargo queue flanking CONN_D3_041."""
+        hang = self.site_items(3,'CustomsGate','CONN_D3_003','Conn_Paifang_03')
+        for label,x in (('North',-102),('South',102)):
+            for end,y in (('West',-379),('East',379)):
+                hang(label+end,'Light_StreetLantern_05',(x,y,363.5))
+        place = self.site_items(3,'CustomsYard','CONN_D3_041','Conn_MasonryRetain_03','Street_D3')
+        # West bonded-cargo queue paused south of Astra's balance (440+ cm central axis clear, >=135 cm prop spacing!)
+        place('Handcart','Trade_Freight_32',(130,440,-12.91),-24)
+        chest = place('Chest','Trade_Freight_06',(-10,470,-12.91),14)
+        top = self.catalog[chest['variant']]['sockets']['Top']
+        place('Canvas','Trace_Textile_22',top,-6,chest)
+        place('Hamper','Trade_Freight_09',(-100,560,-12.91),-12)
+        # East waiting merchant bench & bonded cargo crates flanking CONN_D3_041 (>=135 cm separation!)
+        bench = place('Bench','Trade_Amenity_05',(-8,-430,-12.91),90)
+        place('SilkBolt','Trace_Textile_08',(-34,0,50),-5,bench)
+        place('Ledger','Trace_Document_03',(18,2,50),8,bench)
+        place('Docket','Trace_Document_04',(56,-2,50),-7,bench)
+        place('Jar','Trade_Goods_12',(-88,-415,-12.91),18)
+        place('Bales','Trade_Freight_08',(138,-485,-12.91),-14)
+        # North-west freight sled & barrel queued just north of CONN_D3_057
+        place('Sled','Trade_Freight_04',(675,535,-5.09),8)
+        place('Drum','Trade_Freight_11',(695,430,-5.09),-14)
 
     def tailor_lane(self):
         # Pots on the two gate ledges, then linen laid out opposite the

@@ -47,6 +47,83 @@ def framed_lantern(m, x, y, z, w, h, timber, paper_mat=None, inset_core=False):
     m.box(timber, x, y, z - 4, w + 4, w + 4, 4)
 
 
+def customs_wing_eaves(m, x, y, gate):
+    """Pitched Song upturned barrel-tile coping roofs & exposed rafters on CustomsHouse court wings."""
+    # Front outer masonry wings (strictly outside gatehouse roof |x| > gate)
+    for s in (-1, 1):
+        x_in = gate + 4
+        x_out = x + 22
+        span = x_out - x_in
+        n_ribs = 22
+        y_ridge = -y + 12
+        y_front = -y - 54
+        y_back = -y + 64
+        z_plate = 356.0
+        z_ridge = 414.0
+        z_eave = 360.0
+        # Timber wall plate & central ridge beam
+        m.box(WOOD, s * (x_in + x_out) / 2, y_ridge, z_plate + 1, span, 36, 10)
+        m.box(TILE, s * (x_in + x_out) / 2, y_ridge, z_ridge, span + 8, 18, 12)
+        for k in range(n_ribs + 1):
+            t = k / n_ribs
+            ux = s * (x_in + t * span)
+            edge_f = max(0.0, (t - 0.78) / 0.22)
+            lift = 16.0 * (edge_f ** 2)
+            p_r = (ux, y_ridge, z_ridge + lift * 0.35)
+            p_f = (ux, y_front, z_eave + lift)
+            p_b = (ux, y_back, z_eave + 4 + lift * 0.5)
+            if k < n_ribs:
+                t2 = (k + 1) / n_ribs
+                ux2 = s * (x_in + t2 * span)
+                edge_f2 = max(0.0, (t2 - 0.78) / 0.22)
+                lift2 = 16.0 * (edge_f2 ** 2)
+                p_r2 = (ux2, y_ridge, z_ridge + lift2 * 0.35)
+                p_f2 = (ux2, y_front, z_eave + lift2)
+                p_b2 = (ux2, y_back, z_eave + 4 + lift2 * 0.5)
+                # Front slope top ring CCW from +Z
+                top_f = [p_f, p_f2, p_r2, p_r] if s > 0 else [p_f2, p_f, p_r, p_r2]
+                m.solid(TILE, [(u, v, h - 6) for u, v, h in top_f] + top_f)
+                # Court slope top ring CCW from +Z
+                top_b = [p_r, p_r2, p_b2, p_b] if s > 0 else [p_r2, p_r, p_b, p_b2]
+                m.solid(TILE, [(u, v, h - 6) for u, v, h in top_b] + top_b)
+            barrel(m, p_r, p_f, 4.4)
+            barrel(m, p_r, p_b, 4.4)
+            if k % 2 == 0:
+                m.beam(WOOD, (ux, y_ridge - 4, z_plate + 4), (ux, y_front + 6, z_eave - 6 + lift), 6, 7)
+                m.beam(WOOD, (ux, y_ridge + 4, z_plate + 4), (ux, y_back - 6, z_eave - 2 + lift * 0.5), 6, 7)
+        # Outer gable timber verge board closing the side under the pitched coping
+        m.box(WOOD, s * (x_out - 12), y_ridge, z_plate + 10, 12, 56, 30)
+        # Side court walls & colonnade pitched barrel-tile roof (|x| = x-8, y in [-y+48..-206])
+        x_wall = s * (x - 8)
+        x_outer = s * (x + 38)
+        x_inner = s * (x - 144)
+        y0, y1 = -y + 44, -206
+        n_side = 24
+        m.box(TILE, x_wall, (y0 + y1) / 2, 398, 16, y1 - y0 + 12, 11)
+        for k in range(n_side + 1):
+            t = k / n_side
+            uy = y0 + t * (y1 - y0)
+            p_r = (x_wall, uy, 398.0)
+            p_o = (x_outer, uy, 358.0)
+            p_i = (x_inner, uy, 349.0)
+            if k < n_side:
+                t2 = (k + 1) / n_side
+                uy2 = y0 + t2 * (y1 - y0)
+                p_r2 = (x_wall, uy2, 398.0)
+                p_o2 = (x_outer, uy2, 358.0)
+                p_i2 = (x_inner, uy2, 349.0)
+                # Ensure top ring is CCW from +Z for both s=-1 and s=+1
+                top_o = [p_r, p_o, p_o2, p_r2] if s > 0 else [p_o, p_r, p_r2, p_o2]
+                m.solid(TILE, [(u, v, h - 6) for u, v, h in top_o] + top_o)
+                top_i = [p_i, p_r, p_r2, p_i2] if s > 0 else [p_r, p_i, p_i2, p_r2]
+                m.solid(TILE, [(u, v, h - 6) for u, v, h in top_i] + top_i)
+            barrel(m, p_r, p_o, 4.2)
+            barrel(m, p_r, p_i, 4.4)
+            if k % 2 == 0:
+                m.beam(WOOD, (x_wall, uy, 362), (x_outer - s * 4, uy, 352), 6, 7)
+                m.beam(WOOD, (x_wall, uy, 362), (x_inner + s * 6, uy, 343), 7, 8)
+
+
 def compound_offset(kind):
     """Both envelopes already include the offset to the stair tower."""
     return (0, 0, 0)
@@ -57,6 +134,7 @@ def perimeter(m, x, y, peak, style):
     pitch, hand, hip, gate, motif = style
     shrine = m.row['category']=='HarborShrine'
     civic = m.row['category'] in ('PortGuildhall','CustomsHouse')
+    cust = m.row['category']=='CustomsHouse'
     if shrine or civic:
         # Broad dressed landing below the fixed sill; risers stop flush at 0.
         for i in range(3):
@@ -80,14 +158,30 @@ def perimeter(m, x, y, peak, style):
             length = x-176
             with m.at(s*(x-length/2),12):
                 wall(m,length,356,round(length/215),int(hip*10),sill=159 if shrine else 94)
-                # Cap the court returns on both faces, even beyond the gate roof.
-                m.box(TILE,0,0,356,length+12,76,12,hit=True)
-                m.box(TILE,0,0,368,length+15,33,10)
+                if not cust:
+                    # Cap the court returns on both faces, even beyond the gate roof.
+                    m.box(TILE,0,0,356,length+12,76,12,hit=True)
+                    m.box(TILE,0,0,368,length+15,33,10)
+                else:
+                    # Collision plate beneath pitched Song wing coping
+                    m.box(WOOD,0,0,350,length+8,32,6,hit=True)
                 if shrine:
                     stone_frieze(m,0,-17,55,length,73)
             for u in (s*207, s*(gate-59)):
-                post(m,u,setback-33,0,363,14)
-                bracket(m,u,setback-33,361,2)
+                if cust:
+                    # Dressed octagonal stone drum column shoe + raised timber post + Lock B knee braces
+                    m.turned(STONE,u,setback-33,0,[(22,0),(22,12),(18,18),(18,34),(15,40)])
+                    post(m,u,setback-33,34,329,14)
+                    bracket(m,u,setback-33,361,2)
+                    m.beam(WOOD,(u,setback-33,296),(u-s*46,setback-33,346),8,9)
+                    # Bracketed timber lantern hanger arm + glowing open-cage Song lantern (Y >= -1021)
+                    m.box(WOOD,u,-48,304,10,30,9)
+                    m.beam(WOOD,(u,-34,272),(u,-57,304),7,7)
+                    m.box(WOOD,u,-57,294,4,4,12)
+                    framed_lantern(m,u,-57,260,22,34,WOOD)
+                else:
+                    post(m,u,setback-33,0,363,14)
+                    bracket(m,u,setback-33,361,2)
             if not (shrine or civic):
                 m.box(STONE,s*(x+160)/2,-24,-40,x-160,70,40,hit=True)
             else:
@@ -95,6 +189,20 @@ def perimeter(m, x, y, peak, style):
             m.box(motif, s*207,setback-49,305,21,3,29)
         m.box(WOOD, 0,setback-27,346,gate*2-42,24,20,hit=True)
         m.box('key',0,setback-40,347,gate*2-68,4,15)
+        if cust:
+            # Lock B Stepped-brocade civic gatehouse signboard plaque + dense dougong & exposed rafters
+            m.box(WOOD, 0, -48, 312, 250, 10, 48)
+            m.box(WOOD, 0, -51, 358, 268, 16, 7)
+            m.box(WOOD, 0, -51, 308, 268, 16, 7)
+            m.box('key', 0, -54.5, 320, 224, 3, 32)
+            for s in (-1, 1):
+                m.box(WOOD, s*130, -49, 310, 10, 16, 52)
+                m.box('wave', s*98, -56.5, 328, 22, 2, 16)
+                m.box(STONE, s*178, -24, 0, 30, 26, 42)
+            for u in (-104, 0, 104):
+                bracket(m, u, -24, 361, 2)
+            for u in range(-gate + 36, gate - 35, 52):
+                m.beam(WOOD, (u, -24, 374), (u, -64, 362), 6, 8)
         if shrine:
             stone_frieze(m,0,setback-41,318,gate*2-38,55)
             for hand in (-1,1):
@@ -130,12 +238,24 @@ def perimeter(m, x, y, peak, style):
     for s in (-1,1):
         with m.at(s*(x-8),-(y+200)/2,0,s*PI/2):
             wall(m,y-200,355,round((y-200)/198),int(hip*10),True)
-            m.box(TILE,0,0,355,y-200,52,17,hit=True)
+            if not cust:
+                m.box(TILE,0,0,355,y-200,52,17,hit=True)
             for i in range(1,4):
                 a = (y-200)*(i/4-.5)
-                post(m, a, 106,0,346)
+                if cust:
+                    m.turned(STONE,a,106,0,[(18,0),(18,12),(15,18),(15,30)])
+                    post(m, a, 106,28,318)
+                    m.beam(WOOD,(a,106,294),(a,32,344),8,9)
+                else:
+                    post(m, a, 106,0,346)
                 m.beam(WOOD,(a,0,354),(a,118,346),16,13)
-            m.box(TILE,0,73,350,y-200,138,12,hit=True)
+            if not cust:
+                m.box(TILE,0,73,350,y-200,138,12,hit=True)
+            else:
+                # Hit plate for side colonnade roof & timber eaves purlin
+                m.box(WOOD,0,106,336,y-200,18,14,hit=True)
+    if cust:
+        customs_wing_eaves(m, x, y, gate)
     # Key the shell 26 cm into the finish bed on every exposed edge.
     m.box(STONE,0,0,-40,x*2,y*2,26,hit=True)
     for sign in (-1,1):
@@ -166,12 +286,17 @@ def hall_shell(m, x, y, peak, style):
     if shrine:
         levels = [0]
     tea = m.row['category'] == 'GrandTeahouse'
+    cust = m.row['category'] == 'CustomsHouse'
+    glazed = tea or cust
     for i, z in enumerate(levels):
         height = (levels+[zmax])[i+1]-z
         with m.at(mid,y-8,z,PI):
             if tea:
-                # Close blank sky-hole behind stage on east wall with refined fanlight lattice
+                # Close blank sky-hole on rear wall with refined fanlight lattice
                 wall(m, half*2,height,round(half/112),i+2,False,shutters=True,fanlight=True)
+            elif cust:
+                # Lock C full translucent Song oiled-paper screens with folded shutters
+                wall(m, half*2,height,round(half/112),i+2,False,shutters=True,fanlight=False)
             else:
                 wall(m, half*2,height,round(half/112),i+2,True,shutters=True)
         for sign, xx in ((-1,left+8),(1,right-8)):
@@ -183,9 +308,11 @@ def hall_shell(m, x, y, peak, style):
                 m.box('wave',xx-10,-46,379,4,184,28)
             with m.at(xx,(y+begin)/2,z,sign*PI/2):
                 if tea:
-                    # Enclose all 3 floors of North/South side walls with framed Song fanlight lattice
-                    # (no air=True sky-holes; omit exterior shutters to stay strictly inside catalog X bounds).
+                    # Enclose all floors of side walls with framed Song fanlight lattice
                     wall(m,y-begin,height,round((y-begin)/213),i+1,False,fanlight=True)
+                elif cust:
+                    # Full translucent Song oiled-paper screens (zero grey ground bleeding into PT-17!)
+                    wall(m,y-begin,height,round((y-begin)/213),i+1,False,fanlight=False)
                 else:
                     wall(m,y-begin,height,round((y-begin)/213),i+1,True)
         if z:
@@ -199,6 +326,14 @@ def hall_shell(m, x, y, peak, style):
                         post(m,sign*144,0,0,height,12)
                     m.box(WOOD,0,0,height-56,314,23,56,hit=True)
                     m.box(DRY,0,-.5,-16,320,5,16,hit=True)
+                    if cust:
+                        # Framed transom, slender jamb trim & flanking lanterns over enterable Floor 1 veranda portal
+                        m.box(WOOD,0,0,height-88,308,16,12)
+                        lattice(m,0,height-76,288,20,1,y=0)
+                        for s in (-1, 1):
+                            m.box(WOOD, s*158, -14, height-130, 8, 28, 8)
+                            m.beam(WOOD, (s*158, -4, height-156), (s*158, -22, height-130), 6, 6)
+                            framed_lantern(m, s*158, -22, height-166, 20, 30, WOOD)
                 else:
                     if tea:
                         # Floor 3 west facade: warm glazed fanlight lattice with folded shutters (no gaping black hole!)
@@ -208,11 +343,22 @@ def hall_shell(m, x, y, peak, style):
         if z and i==1:
             for j in (-5,-3,-1,1,3,5):
                 u = mid+half*j*.17
-                post(m,u,-300,0,z-14,13)
-                bracket(m,u,-300,z-17,2)
+                if cust:
+                    m.turned(STONE,u,-300,0,[(20,0),(20,12),(16,18),(16,32)])
+                    post(m,u,-300,30,z-44,13)
+                    bracket(m,u,-300,z-17,3)
+                    m.beam(WOOD,(u,-300,z-68),(u,-246,z-18),8,9)
+                else:
+                    post(m,u,-300,0,z-14,13)
+                    bracket(m,u,-300,z-17,2)
             boards(m,left,right,-326,-203,z)
-            if tea:
+            if tea or cust:
                 teahouse_rail(m,mid,-317,z,half*2-20,WOOD)
+                if cust:
+                    # Corbelled balcony fascia & joists (Lock B Stepped brocade)
+                    m.box(WOOD,mid,-323,z-22,half*2-14,14,20)
+                    for u in range(int(left+48),int(right-47),80):
+                        m.box(WOOD,u,-308,z-28,10,42,10)
             else:
                 rail(m,mid,-317,z,half*2-20)
         if tea and z and i==2:
@@ -273,16 +419,29 @@ def hall_shell(m, x, y, peak, style):
                 m.box(WOOD, lx, ly, z_soffit - 18, 4, 4, 20)
                 framed_lantern(m, lx, ly, z_soffit - 52, 24, 32, WOOD)
     for s in (-1,1):
-        count_b = range(-5, 6) if (tea and s < 0) else range(-3, 4)
+        if tea and s < 0:
+            count_b, step_b = range(-5, 6), 0.17
+        elif cust and s < 0:
+            count_b, step_b = range(-4, 5), 0.22
+        else:
+            count_b, step_b = range(-3, 4), 0.31
         for j in count_b:
-            u = mid+half*j*(0.17 if (tea and s < 0) else 0.31)
+            u = mid+half*j*step_b
             v = y-10 if s>0 else -205
             bracket(m,u,v,zmax+6,3)
             m.box(motif,u,v+s*13,zmax-20,37,5,15)
-    if tea:
-        # Dense exposed rafter tails along the main west roof eave cornice (1B craft!)
-        for u in range(int(left + 32), int(right - 31), 52):
+    if tea or cust:
+        # Dense exposed rafter tails along the main front roof eave cornice (1B craft!)
+        step_r = 52 if tea else 56
+        for u in range(int(left + 32), int(right - 31), step_r):
             m.beam(WOOD, (u, -205, zmax + 22), (u, -278, zmax + 4), 7, 9)
+        if cust:
+            # Lock B stepped eave fascia & paired outer hanging eave lanterns
+            m.box(WOOD, mid, -214, zmax - 12, half*2 - 12, 14, 16)
+            for s in (-1, 1):
+                lx = mid + s * (half - 180)
+                m.box(WOOD, lx, -250, zmax - 18, 4, 4, 44)
+                framed_lantern(m, lx, -250, zmax - 52, 24, 32, WOOD, inset_core=True)
     m.box(DRY,mid,(y-200)/2,zmax,half*2,y+200,22,hit=True)
     with m.at(mid,(y-200)/2):
         roof(m,half+67,(y+200)/2+67,zmax+31,peak,hip,47)
@@ -321,8 +480,9 @@ def interior_gate(m, x, pitch, motif):
     """The slider stows to the left in a lined pocket, not a double grille."""
     shrine = m.row['category']=='HarborShrine'
     tea = m.row['category']=='GrandTeahouse'
-    if tea:
-        # Keep interior gate trim strictly inside catalog X bounds [-1240, 1240]
+    cust = m.row['category']=='CustomsHouse'
+    if tea or cust:
+        # Keep interior gate trim strictly inside catalog X bounds
         x -= 2
     with m.at(0,-200):
         portal(m,87.5,251,pitch-16,True)
@@ -346,6 +506,29 @@ def interior_gate(m, x, pitch, motif):
                 m.box(DRY, s*118, 38, 224, 10, 28, 10)
                 m.beam(DRY, (s*118, 26, 198), (s*118, 48, 224), 7, 7)
                 framed_lantern(m, s*118, 48, 196, 19, 24, DRY, PAPER)
+        if cust:
+            # CustomsHouse dual-face Door_02 craft (InspectionCourt + HallReverse):
+            # Carved Lock B stepped architrave, Song lattice transom & paired sconces on BOTH faces!
+            for side in (-1, 1):
+                m.box(DRY, 0, side*26, 250, 210, 10, 12)
+                m.box(DRY, 0, side*26, 344, 210, 10, 12)
+                m.box(PAPER, 0, side*20.5, 263, 172, 1.6, 80)
+                lattice(m, 0, 262, 168, 82, 1, y=side*24)
+                for s in (-1, 1):
+                    # Fluted jamb pilasters & framed wainscot dado on flanking plaster piers
+                    m.box(DRY, s*98, side*26, 0, 14, 12, pitch-16)
+                    m.box(DRY, s*184, side*29.5, 0, 162, 9, 24)
+                    m.box(DRY, s*184, side*30, 88, 162, 9, 10)
+                    m.box(DRY, s*184, side*30, 250, 162, 9, 10)
+                    m.box(DRY, s*184, side*30, 344, 162, 9, 12)
+                    # Paired open-cage wall sconces flanking Door_02 (strictly clear of pocket |y|<=16)
+                    m.box(DRY, s*124, side*38, 226, 10, 28, 9)
+                    m.beam(DRY, (s*124, side*26, 200), (s*124, side*48, 226), 7, 7)
+                    framed_lantern(m, s*124, side*48, 196, 19, 26, DRY, PAPER, inset_core=True)
+            # Centered carved civic inner tablet on the InspectionYard court face (Lock B framed border)
+            m.box(DRY, 0, -29.5, 284, 108, 6, 38)
+            m.box(DRY, 0, -32.2, 287, 98, 2.5, 32)
+            m.box('key', 0, -33.8, 291, 86, 2.0, 24)
         right = 114 if shrine else x
         for s in (-1,1):
             end = right if s>0 else x
@@ -360,8 +543,9 @@ def interior_gate(m, x, pitch, motif):
             m.box(DRY,s*275,0,-18,20,52,pitch+4,hit=True)
             length = end-284
             with m.at(s*(284+length/2),0):
-                wall(m,length,pitch-16,max(1,round(length/305)),2,not tea,sill=108,fanlight=tea)
-            m.box(motif,s*169,-34,244,96,4,19)
+                wall(m,length,pitch-16,max(1,round(length/305)),2,not (tea or cust),sill=108,fanlight=(tea or cust))
+            if not cust:
+                m.box(motif,s*169,-34,244,96,4,19)
         m.box(DRY,(right-x)/2,0,pitch-16,x+right,51,16,hit=True)
 
 
@@ -426,8 +610,9 @@ def teahouse_rail(m, x, y, z, length, timber=DRY, accent=False):
         if i % 2 == 0:
             m.box(timber, u, y, z + 82, 3.8, 4.2, 14)
         elif accent and i % 4 == 1:
-            # Subtle restrained carved medallion in upper frieze
-            m.box('diamond', u, y - 2.6, z + 84, 7.5, 2.0, 9.5)
+            # Subtle restrained carved medallion mounted on a vertical frieze muntin
+            m.box(timber, u, y, z + 82, 3.2, 3.6, 14)
+            m.box('diamond', u, y - 2.2, z + 84, 7.5, 2.0, 9.5)
     m.hull(x, y, z, length + 10, depth, 106)
 
 
@@ -539,6 +724,7 @@ def gallery(m, x, y, pitch, hand):
     start = 38
     end = y-232
     tea = kind=='GrandTeahouse'
+    cust = kind=='CustomsHouse'
     stair = 602 if tea else x-158
     void = {'BlackMarketDen':255,'GrandTeahouse':396,'MartialHall':525,
             'CanalWarehouse':295,'PortGuildhall':318,'CustomsHouse':220}[kind]
@@ -547,7 +733,7 @@ def gallery(m, x, y, pitch, hand):
     edge = {'BlackMarketDen':38,'GrandTeahouse':654,'MartialHall':28,
             'CanalWarehouse':-22,'PortGuildhall':-14,'CustomsHouse':-25}[kind]
     far = stair-134 if tea else stair-125
-    deck = teahouse_boards if tea else boards
+    deck = teahouse_boards if (tea or cust) else boards
     if tea:
         deck(m,-x,-void,-198,start,pitch)
         deck(m,void,x,-198,start,pitch)
@@ -567,9 +753,15 @@ def gallery(m, x, y, pitch, hand):
             deck(m,lo,hi,start,stop,pitch)
             for side in (void-6,gap+6):
                 with m.at(s*side,(start+stop)/2,pitch,PI/2):
-                    rail(m,0,0,0,stop-start)
+                    if cust:
+                        teahouse_rail(m,0,0,0,stop-start,DRY,accent=True)
+                    else:
+                        rail(m,0,0,0,stop-start)
             for v in (start-6,stop+6):
-                rail(m,s*(gap+void)/2,v,pitch,gap-void)
+                if cust:
+                    teahouse_rail(m,s*(gap+void)/2,v,pitch,gap-void,DRY,accent=True)
+                else:
+                    rail(m,s*(gap+void)/2,v,pitch,gap-void)
         else:
             deck(m,a,b,start,end,pitch)
         if edge>start:
@@ -588,6 +780,21 @@ def gallery(m, x, y, pitch, hand):
                 bracket(m, s*(void+19), v, pitch-15, 2)
                 teahouse_post(m, s*(void+19), v, pitch, 740-pitch-16, 13, DRY, shoe=False)
                 bracket(m, s*(void+19), v, 740-18, 2)
+        elif cust:
+            # Refined octagonal stone-shoe civic hall columns carrying upper gallery & trusses
+            for v in (start+22, end-22):
+                teahouse_post(m, s*(void+19), v, 0, pitch-16, 14, DRY, shoe=True)
+                bracket(m, s*(void+19), v, pitch-15, 2)
+            # Upper-floor columns framing the WeighingScales double-height open well & RecordsArchive
+            if s < 0:
+                for v in (start+22, end-112):
+                    for ux in (-void+6, -745):
+                        teahouse_post(m, ux, v, pitch, 740-pitch-22, 12, DRY, shoe=False)
+                        bracket(m, ux, v, 740-24, 2)
+            else:
+                for v in (start+22, end-22):
+                    teahouse_post(m, s*(void+19), v, pitch, 740-pitch-22, 12, DRY, shoe=False)
+                    bracket(m, s*(void+19), v, 740-24, 2)
         else:
             for v in (start+22,end-22):
                 post(m,s*(void+19),v,0,pitch-16,12,DRY)
@@ -623,11 +830,63 @@ def gallery(m, x, y, pitch, hand):
         teahouse_atrium_ceiling_and_rim(m, x, y, pitch, void, edge, far)
         with m.at(stair+140,(start+end)/2,pitch,PI/2):
             teahouse_rail(m,0,0,0,end-start,DRY)
+    elif cust:
+        with m.at(hand*stair,start,0,PI/2):
+            teahouse_grand_stair(m,end-start,pitch,220)
+        with m.at(hand*(far-8),(start+end)/2,pitch,PI/2):
+            teahouse_rail(m,0,0,0,end-start,DRY)
+        customs_ceiling_and_trusses(m, x, y, pitch, void, start, end, far)
     else:
         with m.at(hand*stair,start,0,PI/2):
             flight(m,end-start,pitch,220)
         with m.at(hand*(far-8),(start+end)/2,pitch,PI/2):
             rail(m,0,0,0,end-start)
+
+
+def customs_ceiling_and_trusses(m, x, y, pitch, void, start, end, far):
+    """Exposed Song coffered ceilings (Z=380 & Z=740) and double-height weighing-well trusses.
+
+    Strictly staggered Z layers (zero coplanar overlaps) and >= 325 cm headroom everywhere.
+    """
+    gap, stop = 731, end - 90  # WeighingScales open well: x in [-731,-220], y in [38, 615]
+    # 1. Ground-floor DeclarationCounters ceiling coffers (Z=346..364.5 seated into Z=380 deck & walls)
+    # Primary transverse girders across front hall (y = -132, -46, 38) and rear hall (y = 635, 785)
+    for v in (-132, -46, 38):
+        m.beam(DRY, (-x + 4, v, pitch - 24.5), (x - 4, v, pitch - 24.5), 18, 18)
+    for v in (635, 785):
+        m.beam(DRY, (-x + 4, v, pitch - 24.5), (far - 10, v, pitch - 24.5), 18, 18)
+    # Transverse girders across center & east-of-well DeclarationCounters (x = -215..far-10)
+    for v in (235, 435):
+        m.beam(DRY, (-void + 6, v, pitch - 24.5), (far - 10, v, pitch - 24.5), 18, 18)
+    # Longitudinal floor joists mortised into transverse girders and seated into Z=364 deck underside
+    for u in (-640, -420, -200, 0, 200, 420, 640):
+        for y0, y1 in ((-192, -140), (-124, -54), (-38, 30)):
+            m.beam(DRY, (u, y0, pitch - 20.5), (u, y1, pitch - 20.5), 11, 10)
+    for u in (-120, 40, 220, 420, 620):
+        for y0, y1 in ((46, 227), (243, 427), (443, 627), (643, 777), (793, 924)):
+            m.beam(DRY, (u, y0, pitch - 20.5), (u, y1, pitch - 20.5), 11, 10)
+    # Moulded rim fascia & corbelled joist tails framing the WeighingScales open well (Z=380 opening)
+    well_cx, well_cy = -(gap + void) / 2, (start + stop) / 2
+    well_w, well_d = gap - void, stop - start
+    for v in (start - 4, stop + 4):
+        m.box(DRY, well_cx, v, pitch - 24, well_w + 24, 22, 22)
+    for u in (-void + 4, -gap - 4):
+        m.box(DRY, u, well_cy, pitch - 24, 22, well_d + 24, 22)
+        for v in range(int(start + 36), int(stop - 20), 76):
+            m.box(DRY, u, v, pitch - 32, 32, 10, 10)
+
+    # 2. Upper-floor RecordsArchive & Double-Height Weighing Well roof framing (Z=708..738 <= 740)
+    # Heavy tie-beams spanning the hall and seating into both exterior walls (headroom = 328 cm >= 320 cm!)
+    for v in (-60, 140, 348, 560, 760):
+        m.beam(DRY, (-x + 4, v, 718), (x - 4, v, 718), 20, 20)
+    # Longitudinal purlins mortised into tie-beams (z = 725..737 overlapping tie-beam top 728, zero coplanar!)
+    for u in (-880, -640, -465, -260, -40, 200, 440, 680, 920):
+        for y0, y1 in ((-192, -68), (-52, 132), (148, 340), (356, 552), (568, 752), (768, 926)):
+            m.beam(DRY, (u, y0, 731), (u, y1, 731), 11, 12)
+    # Diagonal Song knee braces inside the double-height WeighingScales well framing the upper truss span
+    for v in (140, 348, 560):
+        m.beam(DRY, (-gap - 12, v, 650), (-gap + 68, v, 714), 10, 12)
+        m.beam(DRY, (-void + 12, v, 650), (-void - 68, v, 714), 10, 12)
 
 
 def dais(m, x, y, z, half, motif):
@@ -828,58 +1087,214 @@ def stage(m):
 
 
 def customs(m):
-    # Counter returns flank the route from declaration desk to suspended balance.
-    for sign in (-1,1):
-        m.box(DRY,sign*323,-59,0,266,61,97,hit=True)
-        m.box('key',sign*323,-91,68,256,5,18)
-        m.box(DRY,sign*323,-59,97,280,71,9)
-        for i in range(-2,3):
-            m.box(PAPER,sign*323+i*39,-59,106,30,39,2+i%2)
-            # Tied declarations with projecting seals and turned ink cups.
-            m.box(BAMBOO,sign*323+i*39,-59,108+i%2,5,39,1)
-            m.turned('lacquer',sign*323+i*39,-77,109+i%2,[(4,0),(4,2)],10)
-        m.turned('stock',sign*435,-59,106,[(9,0),(12,7),(11,10),(8,10)],16)
-    # The scale stands in an open well, visible across the declaration desk.
-    with m.at(-465,348):
-        for s in (-1,1):
-            post(m,s*172,0,0,330,13,DRY)
-            bracket(m,s*172,0,325,2)
-        m.box(DRY,0,0,320,412,32,20,hit=True)
-        m.box('wave',0,-17,321,291,4,17)
-        m.box('stock',0,0,217,9,14,106)
-        m.turned('lotus',0,0,217,[(16,0),(14,12),(9,16)],20,True)
-        m.beam('stock',(-140,0,209),(140,0,225),9,12,hit=True)
-        for s in (-1,1):
-            z = 100+s*8
-            m.turned('stock',s*117,0,z,[(19,0),(34,12),(35,15)])
+    """Bespoke Song Maritime Customs interior joinery across all 4 halls (ART-025 Lock B):
+    1) DeclarationCounters twin stepped-brocade desks, seal risers, lecterns, abacus & hall lanterns
+    2) WeighingScales double-height stone-shoed gantry, calibrated bronze balance, weight rack & cargo bay
+    3) RecordsArchive multi-bay civic archive presses with drawers, scrolls, indigo folios & gallery lanterns
+    4) InspectionYard veranda work lanterns & flanking covered cargo staging skids
+    """
+    # 1. Twin Lock B Stepped-brocade Declaration Counters (PT-17 hero focal)
+    for sign in (-1, 1):
+        cx = sign * 323
+        # Stepped dark-timber kick plinth, recessed carcass, stepped cornice & overhanging counter top
+        m.box(DRY, cx, -59, 0, 272, 65, 11)
+        m.box(DRY, cx, -59, 11, 260, 56, 82, hit=True)
+        m.box(DRY, cx, -59, 93, 274, 66, 5)
+        m.box(DRY, cx, -59, 98, 282, 72, 8, hit=True)
+        # Framed 3-bay recessed dado panelling on BOTH visitor (-Y) and clerk (+Y) faces (zero coplanar!)
+        for face in (-1, 1):
+            fy = -59 + face * 29.5
+            for s_idx in range(4):
+                ux = cx + (s_idx - 1.5) * 82
+                m.box(DRY, ux, fy, 11, 10, 4.5, 82)
+            for b_idx in (-1, 0, 1):
+                bx = cx + b_idx * 82
+                # Framed upper & lower rail mouldings + recessed dark-lacquer panel + carved wave/key emblem
+                m.box(DRY, bx, fy, 13, 70, 3.2, 7)
+                m.box(DRY, bx, fy, 70, 70, 3.2, 6)
+                m.box('key', bx, -59 + face * 29.0, 77, 68, 2.8, 13)
+                m.box(DRY, bx, -59 + face * 28.4, 22, 62, 1.8, 46)
+                m.box('lacquer', bx, -59 + face * 29.8, 38, 22, 1.6, 14)
+        # Stepped civic counter-top fittings: seal-box riser, slanted ledger lectern, abacus & bronze inkwell
+        # a) Official wax-seal & stamp riser (inner aisle end)
+        m.box(DRY, cx - sign * 88, -56, 106, 52, 36, 9)
+        m.box('lacquer', cx - sign * 88, -56, 115, 38, 26, 12)
+        m.turned('stock', cx - sign * 88, -56, 127, [(7, 0), (8, 3), (5, 7), (4, 14), (6, 17)], 12)
+        # b) Slanted manifest lectern with open bound tariff folio, binding cord & vermilion seal (clear of riser!)
+        m.box(DRY, cx, -57, 106, 64, 44, 6)
+        m.box(DRY, cx, -40, 112, 64, 10, 5)
+        m.box(PAPER, cx - 15, -62, 112, 26, 30, 2.5)
+        m.box(PAPER, cx + 15, -62, 112, 26, 30, 3.2)
+        m.box(CLOTH, cx, -62, 112, 5, 31, 3.6)
+        m.turned('lacquer', cx + 16, -72, 115.2, [(4.2, 0), (4.2, 2.2)], 10)
+        # c) Carved Song wooden abacus tray + turned bronze inkwell & brush cylinder (outer end)
+        m.box(DRY, cx + sign * 64, -64, 106, 38, 20, 4.5)
+        for bead in range(-2, 3):
+            m.box(BAMBOO, cx + sign * 64 + bead * 6.5, -64, 107.5, 2.6, 16, 2.4)
+        m.turned('stock', cx + sign * 112, -52, 106, [(10, 0), (13, 8), (11, 13), (8, 13)], 16)
+        m.box(PAPER, cx + sign * 108, -77, 106, 28, 20, 4)
+        # d) Paired ceiling-suspended framed hall lanterns over the DeclarationCounters aisle (290 cm headroom!)
+        m.box(DRY, sign * 220, 38, 326, 4, 4, 35)
+        framed_lantern(m, sign * 220, 38, 294, 22, 32, DRY, PAPER, inset_core=True)
+    # Framed Maritime Customs Tariff & Port Regulations tablets seated flush into solid
+    # west plaster bay (wy=138) and solid east plaster bay (wy=605, zero window overlap!)
+    for side, wy in ((-1, 138), (1, 605)):
+        wx = side * 1083.5
+        m.box(DRY, wx, wy, 140, 8, 104, 112)
+        m.box(DRY, wx - side * 4, wy, 248, 12, 114, 8)
+        m.box(DRY, wx - side * 4, wy, 136, 12, 114, 8)
+        m.box(PAPER, wx - side * 4.5, wy, 152, 2.5, 86, 86)
+        m.box('key', wx - side * 5.2, wy, 232, 2.2, 90, 12)
+        # Formal Song vertical tariff-column rules & cinnabar official seal chop
+        for dy_r in (-22, 0, 22):
+            m.box(DRY, wx - side * 5.8, wy + dy_r, 156, 1.4, 2.2, 72)
+        m.box('lacquer', wx - side * 6.0, wy - 32, 160, 1.8, 10, 10)
+
+    # 2. Double-Height WeighingScales Monumental Balance Gantry & Cargo Bay
+    with m.at(-465, 348):
+        for s in (-1, 1):
+            # Octagonal stone-drum-shoed civic gantry columns + 3-tier dougong + mortised diagonal knee braces
+            teahouse_post(m, s * 172, 0, 0, 330, 14, DRY, shoe=True)
+            bracket(m, s * 172, 0, 324, 3)
+            m.beam(DRY, (s * 166, 0, 264), (s * 104, 0, 324), 9, 10)
+        # Stepped Lock B gantry crossbeam with double-sided wave-scroll frieze & bronze yoke collar
+        m.box(DRY, 0, 0, 320, 416, 32, 20, hit=True)
+        m.box(DRY, 0, 0, 340, 434, 40, 8)
+        for face in (-1, 1):
+            m.box('wave', 0, face * 17.5, 322, 296, 3.2, 16)
+        # Central forged bronze suspension yoke & sculpted fulcrum boss
+        m.box('stock', 0, 0, 308, 26, 38, 16)
+        m.box('stock', 0, 0, 217, 11, 15, 94)
+        m.turned('lotus', 0, 0, 217, [(18, 0), (16, 13), (11, 18)], 20, True)
+        # Heavy calibrated bronze balance beam with graduation collars & forged end hooks
+        m.beam('stock', (-144, 0, 209), (144, 0, 225), 11, 14, hit=True)
+        for notch in (-96, -48, 48, 96):
+            nz = 217 + notch * (16 / 288)
+            m.box('lotus', notch, 0, nz - 9, 5, 16, 18)
+        for s in (-1, 1):
+            z = 100 + s * 8
+            # Forged bronze end ring + double-rimmed weighing pan + sturdy 3-way braided iron stays
+            m.turned('stock', s * 117, 0, z + 114, [(8, 0), (8, 8), (5, 12)], 12)
+            m.turned('stock', s * 117, 0, z, [(22, 0), (38, 12), (40, 17), (36, 17)], 16)
             for j in range(3):
-                a = j*2*PI/3
-                m.beam('stock',(s*117+32*math.cos(a),32*math.sin(a),z+14),(s*117,0,z+117),2,2)
-            m.hull(s*117,0,z,68,68,113)
+                a = j * 2 * PI / 3
+                m.beam('stock', (s * 117 + 36 * math.cos(a), 36 * math.sin(a), z + 15),
+                       (s * 117, 0, z + 118), 3.0, 3.0)
+            m.hull(s * 117, 0, z, 78, 78, 118)
+            if s < 0:
+                # West pan: 3 graduated turned bronze standard weights
+                for j in range(3):
+                    m.turned('stock', s * 117 + (j - 1) * 16, (j - 1) * 6, z + 17,
+                             [(8.5 - j * 1.2, 0), (8.5 - j * 1.2, 11 + j * 4), (5.5 - j * 0.8, 16 + j * 4)], 12)
+            else:
+                # East pan: tied bonded tea-and-silk cargo parcel with vermilion customs seal
+                m.box(BAMBOO, s * 117, 0, z + 17, 42, 36, 28)
+                m.box(CLOTH, s * 117, 0, z + 17, 44, 10, 29)
+                m.box(PAPER, s * 117, -19, z + 26, 14, 2, 12)
+                m.turned('lacquer', s * 117, -20.5, z + 31, [(3.5, 0), (3.5, 2)], 10)
+        # Dedicated low timber graduated bronze standard-weight rack beside west gantry column
+        with m.at(-238, 48, 0):
+            for rx in (-34, 34):
+                m.box(DRY, rx, 0, 0, 8, 34, 54, hit=True)
+            m.box(DRY, 0, 0, 14, 74, 32, 6)
+            m.box(DRY, 0, 0, 44, 78, 34, 7, hit=True)
+            for j in range(5):
+                wx = (j - 2) * 14
+                r_w = 5.6 - j * 0.45
+                h_w = 18 - j * 2.0
+                m.turned('stock', wx, 0, 51, [(r_w, 0), (r_w, h_w), (r_w * 0.65, h_w + 4)], 10)
             for j in range(3):
-                m.turned('stock' if s<0 else BAMBOO,s*117+(j-1)*13,0,z+15,
-                         [(6,0),(6,9+j*3),(4,13+j*3)],10)
-    for x in (114,357,600):
-        m.box(DRY,x,551,380,232,30,235,hit=True)
-        for z in range(394,590,49):
-            m.box(DRY,x,522,z,234,38,7,hit=True)
-            for i in range(6):
-                u = x+35*i-87
-                m.box(BAMBOO,u,523,z+7,30,31,23+5*((i+z)%3))
-                m.box(PAPER,u,507,z+12,9,2,15)
+                m.turned('stock', (j - 1) * 20, 0, 20, [(7.5, 0), (7.5, 16), (5.0, 21)], 10)
+    # Stacked stamped bonded tea/silk cargo bays along the rear south-west wall (strictly clear of furniture)
+    freight(m, -740, 820, 0, 2)
+    freight(m, -440, 820, 0, 2)
+    # Two stately double-height pendant lanterns hanging from the Z=718 upper roof tie-beams over WeighingScales
+    for vy in (140, 560):
+        m.box(DRY, -465, vy, 600, 4.5, 4.5, 112)
+        framed_lantern(m, -465, vy, 564, 28, 36, DRY, PAPER, inset_core=True)
+
+    # 3. RecordsArchive Floor 1 Multi-Bay Song Civic Archive Presses & Gallery Wall Sconces
+    for idx, x in enumerate((114, 357, 600)):
+        # Moulded kick plinth, solid carcass, side/center stiles & stepped Lock B crown cornice
+        m.box(DRY, x, 536, 380, 236, 62, 14, hit=True)
+        m.box(DRY, x, 554, 394, 230, 26, 224, hit=True)
+        for sx in (-111, 0, 111):
+            m.box(DRY, x + sx, 526, 394, 10, 46, 224)
+        m.box(DRY, x, 534, 618, 244, 68, 10, hit=True)
+        m.box(DRY, x, 530, 628, 252, 74, 6)
+        for tier, z in enumerate((394, 446, 498, 550)):
+            m.box(DRY, x, 526, z, 228, 42, 7, hit=True)
+            if tier == 0:
+                # Bottom tier: twin recessed brass-pull ledger drawers seated flush on z+7=401
+                for side in (-1, 1):
+                    m.box(DRY, x + side * 55, 514, z + 7, 98, 22, 38)
+                    m.box('stock', x + side * 55, 502.5, z + 24, 18, 3, 6)
+            elif tier == 1:
+                # Second tier: stacked cream-paper manifest folios bound with indigo brocade wraps
+                for side in (-1, 1):
+                    bx = x + side * 55
+                    for k in range(3):
+                        m.box(PAPER, bx - 22 + k * 22, 522, z + 7, 19, 32, 24 + (k + idx) % 3 * 5)
+                        m.box(CLOTH, bx - 22 + k * 22, 506, z + 15, 20, 2.5, 8)
+            elif tier == 2:
+                # Third tier: horizontal turned bamboo scroll tubes seated inside y=[507,539] on z=505
+                for side in (-1, 1):
+                    bx = x + side * 55
+                    for r_row in range(2):
+                        rz = z + 12.2 + r_row * 10.8
+                        for col in range(4):
+                            m.turned(BAMBOO, bx - 30 + col * 20, 539, rz,
+                                     [(5.5, 0), (5.5, 32)], 10, True)
+                            m.turned('stock', bx - 30 + col * 20, 508.5, rz,
+                                     [(6.0, 0), (6.0, 2.5)], 10, True)
+            else:
+                # Top tier: 2 left-bay + 2 right-bay lacquer/indigo/bamboo treaty boxes (strictly clear of sx=0 stile!)
+                for b_idx, (side, sub) in enumerate(((-1, -1), (-1, 1), (1, -1), (1, 1))):
+                    u = x + side * 55 + sub * 24
+                    h_b = 26 + ((b_idx + idx) % 3) * 8
+                    dy_b = -3 if (b_idx + idx) % 2 else 2
+                    mat_b = 'lacquer' if (b_idx + idx) % 3 == 0 else (CLOTH if (b_idx + idx) % 3 == 1 else BAMBOO)
+                    m.box(mat_b, u, 522 + dy_b, z + 7, 36, 30, h_b)
+                    m.box(PAPER, u, 506 + dy_b, z + 14, 10, 2, 14)
+    # Solid pier pilasters & gallery wall sconces bridging the bays between the 3 archive presses
+    for gx in (236, 478):
+        m.box(DRY, gx, 526, 380, 24, 46, 248)
+        m.box(DRY, gx, 502, 574, 9, 32, 8)
+        framed_lantern(m, gx, 490, 542, 19, 28, DRY, PAPER, inset_core=True)
+
+    # 4. InspectionYard Courtyard Work Lanterns & Flanking Covered Cargo Skids
+    for sign in (-1, 1):
+        # Suspended framed work lanterns under the south veranda soffit (headroom 292 cm!)
+        m.box(DRY, sign * 374, -286, 326, 4, 4, 38)
+        framed_lantern(m, sign * 374, -286, 294, 22, 32, DRY, PAPER, inset_core=True)
+        # Low timber cargo skids & stacked tea bales flanking the court flanks (strictly clear of walkway & furniture!)
+        with m.at(sign * 780, -560, 0):
+            for sx in (-66, 0, 66):
+                m.box(DRY, sx, 0, 0, 12, 88, 10, hit=True)
+            m.box(DRY, 0, 0, 10, 156, 92, 6, hit=True)
+            m.box(BAMBOO, -36, -6, 16, 62, 64, 52)
+            m.box(BAMBOO, 36, 4, 16, 62, 64, 46)
+            m.box(CLOTH, -36, -6, 68.5, 56, 58, 22)
+            for ux in (-56, -16):
+                m.box(DRY, ux, -6, 15.6, 4, 65.2, 52.9)
+            for ux in (16, 56):
+                m.box(DRY, ux, 4, 15.6, 4, 65.2, 46.9)
+            m.box(PAPER, -36, -39, 36, 14, 2, 20)
+            m.box(PAPER, 36, -29, 34, 14, 2, 20)
+            m.hull(0, 0, 0, 156, 92, 91)
 
 
 def freight(m, x, y, z, layers):
     """Stacked bamboo bales with binding hoops and tied docket slips."""
     for k in range(layers):
         for j in range(3-k):
-            with m.at(x+(j-1+k*.5)*71,y,z+59*k):
+            with m.at(x+(j-1+k*.5)*71,y,z+58*k):
                 m.box(BAMBOO,0,0,0,67,68,58)
                 for u in (-22,22):
-                    m.box(DRY,u,0,0,4,71,59)
+                    m.box(DRY,u,0,0.4,4,71,57.2)
                 m.box(PAPER,0,-35,27,15,2,23)
                 m.box('scarf',0,-36,43,17,2,4)
-    m.hull(x,y,z,211,71,layers*59)
+    m.hull(x,y,z,211,71,layers*58)
 
 
 def warehouse(m):
@@ -1244,22 +1659,22 @@ def hall_inside(m, x, y, style):
     if kind == 'HarborShrine':
         for a,b,c,d in ((-x,300,-182,y),(820,x,-182,y),(300,820,-182,80),(300,820,600,y)):
             m.box(STONE,(a+b)/2,(c+d)/2,-15,b-a,d-c,15,hit=True)
-    elif kind == 'GrandTeahouse':
+    elif kind in ('GrandTeahouse', 'CustomsHouse'):
         # Tight-jointed floorboards + continuous >=24 cm sealed baseboard skirts on all perimeter walls
         teahouse_boards(m,-x+4,x-4,-182,y-4,0,15)
         for s in (-1,1):
-            # Side walls (X = +/-1230, Y = -1036..1036): stone plinth from -38 to +26 + dark timber baseboard
+            # Side walls (X = +/-(x-10)): stone plinth from -38 to +26 + dark timber baseboard
             m.box(STONE,s*(x-12),0,-38,20,2*y-12,64)
             m.box(DRY,s*(x-20),0,24,6,2*y-20,10)
-        # Rear east wall (Y = 1028): continuous stone plinth & baseboard
+        # Rear wall (Y = y-12): continuous stone plinth & baseboard
         m.box(STONE,0,y-12,-38,2*x-12,20,64)
         m.box(DRY,0,y-20,24,2*x-20,6,10)
-        # Front west court wall flanking Door_01 (|X| > 164): sealed stone plinth & sill
+        # Front court wall flanking Door_01 (|X| > 166): sealed stone plinth & sill
         for s in (-1,1):
             seg_w = x - 166
             m.box(STONE,s*(166 + seg_w/2),-y+12,-38,seg_w,22,64)
             m.box(DRY,s*(166 + seg_w/2),-y+21,24,seg_w-4,6,10)
-        # Crosswise dressed stone threshold bed spanning Door_01 & Door_02 with zero gap (strictly inside y >= -1040)
+        # Crosswise dressed stone threshold bed spanning Door_01 with zero gap (strictly inside y >= -y)
         m.box(STONE,0,-y+14,-39,340,28,39,hit=True)
     else:
         boards(m,-x,x,-182,y,0,15)
