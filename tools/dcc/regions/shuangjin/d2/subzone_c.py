@@ -686,6 +686,7 @@ _SUBZONE_C_STALLS: Dict[str, Any] = {
     },
     "STL_D2_023": {
         "recipe": "PaddedKilnWare S23 A22",
+        "pitch": (-541, 3339, 95),
         "place_settings": {("STL_D2_023", "A22"): (("T1", -22, 4, -6), ("C2", 22, -10, 13), ("I4", 32, 14, -9))},
     },
     "STL_D2_027": {
@@ -711,10 +712,13 @@ _SUBZONE_C_STALLS: Dict[str, Any] = {
     },
     "STL_D2_047": {
         "recipe": "KilnLedgerCounter S11 A14",
+        "pitch": (4051, -7478, 185),
         "place_settings": {("STL_D2_047", "A14"): (("O3", -24, 8, -8), ("I9", 18, -12, 12), ("C8", 34, 12, -11))},
     },
     "STL_D2_051": {
         "recipe": "GlazedTeaJarTable S15 A18",
+        "pitch": (4602, -6602, 5),
+        "back_stock": "G37",
         "place_settings": {("STL_D2_051", "A18"): (("G5", -28, -8, 10), ("G11", 4, 10, -6), ("C2", 32, -10, 14))},
     },
     "STL_D2_055": {
@@ -723,6 +727,7 @@ _SUBZONE_C_STALLS: Dict[str, Any] = {
     },
     "STL_D2_059": {
         "recipe": "RoastedLeafSieves S23 A26",
+        "pitch": (-6184, -2027, 99),
         "place_settings": {("STL_D2_059", "A26"): (("G4", -24, -8, 5), ("M6", 20, 10, -8), ("C9", 36, -14, 11))},
     },
     "STL_D2_063": {
@@ -735,23 +740,28 @@ _SUBZONE_C_STALLS: Dict[str, Any] = {
     },
     "STL_D2_071": {
         "recipe": "BrocadeBoltTable S35 A6",
+        "pitch": (-5750, 2901, 282),
         "place_settings": {("STL_D2_071", "A6"): (("T8", -22, 4, -5), ("I11", 18, -10, 9), ("O8", 32, 12, -11))},
     },
     "STL_D2_075": {
         "recipe": "EastAveTeaTasting S3 A10",
+        "pitch": (2198, -3208, 81),
         "place_settings": {("STL_D2_075", "A10"): (("C4", -28, -10, -12), ("C1", -4, 10, 8), ("M8", 24, -8, -7))},
     },
     "STL_D2_079": {
         "recipe": "EastAvePorcelain S7 A14",
+        "pitch": (1140, -345, 96),
         "place_settings": {("STL_D2_079", "A14"): (("C10", -28, 8, 9), ("C14", 4, -14, -15), ("O5", 30, 10, 7))},
     },
     "STL_D2_083": {
         "recipe": "TerraceTeaCaddies S11 A18",
+        "pitch": (2845, 175, 104),
         "place_settings": {("STL_D2_083", "A18"): (("G1", -24, -8, -6), ("C24", 16, 10, 10), ("H5", 36, -12, -12))},
     },
     # 4 new additive SubZone_C stalls (STL_D2_092..095)
     "STL_D2_092": {
         "recipe": "CeladonTasting S6 G33",
+        "pitch": (-740, -160, 82),
         "place_settings": {("STL_D2_092", "S6"): (("C4", -58, -10, -14), ("C2", -18, 12, 8), ("C1", 12, -14, -6), ("M4", 54, 8, 11))},
     },
     "STL_D2_093": {
@@ -764,6 +774,7 @@ _SUBZONE_C_STALLS: Dict[str, Any] = {
     },
     "STL_D2_095": {
         "recipe": "BrocadeTrim S34 G24",
+        "pitch": (4702, 4310, 270),
         "place_settings": {("STL_D2_095", "S34"): (("T6", -48, 4, -5), ("T8", 18, -10, 9), ("I4", 58, 14, -12), ("H3", 60, -16, 8))},
     },
 }
@@ -785,6 +796,7 @@ _SUBZONE_C_SCENES: Dict[str, Any] = {
     # 3 new additive SubZone_C scenes (SCN_D2_38..40)
     "SCN_D2_38": {
         "recipe": "SimmerCeladonTea A10 P5",
+        "pitch": (-612, 913, 82),
         "place_settings": {("SCN_D2_38", "A10"): (("C10", -26, -6, -10), ("C11", 10, 10, 8), ("M6", 26, -14, -7))},
     },
     "SCN_D2_39": {
@@ -793,15 +805,29 @@ _SUBZONE_C_SCENES: Dict[str, Any] = {
     },
     "SCN_D2_40": {
         "recipe": "StretchBrocadeSieve D18 A14 P11",
+        "pitch": (4690, 4030, 90),
         "place_settings": {("SCN_D2_40", "A14"): (("T1", -18, 4, -6), ("H3", 28, -10, 13))},
     },
 }
 
 # Measured per-pitch ground Z bearings against reloaded SM_Street_D2_Connections.fbx & dual-diagonal H16.
-_SUBZONE_C_GROUND_BEARINGS: Dict[str, Tuple[float, ...]] = {
-    "SCN_D2_40": (451.09, 450.0, 450.0),
-    "STL_D2_079": (357.62, 357.62),
-    "STL_D2_092": (365.44, 358.41),
+_SUBZONE_C_GROUND_BEARINGS: Dict[str, Any] = {
+    "SCN_D2_38": (346.6875, 346.6875),
+    "SCN_D2_40": (450.375, 450.25, 450.0),
+    "STL_D2_023": (354.0, 353.5),
+    "STL_D2_047": (435.25, 436.0),
+    "STL_D2_051": (462.0, 461.1875),
+    "STL_D2_051_Stock": 457.9375,
+    "STL_D2_059": (268.0, 267.0),
+    "STL_D2_059_Stock": 266.6875,
+    "STL_D2_071": (273.0, 272.8125),
+    "STL_D2_071_Stock": 268.6875,
+    "STL_D2_075": (388.8125, 389.75),
+    "STL_D2_079": (357.625, 357.625),
+    "STL_D2_083": (412.0, 411.1875),
+    "STL_D2_083_Stock": 407.875,
+    "STL_D2_092": (365.4375, 362.0),
+    "STL_D2_095": (450.0, 450.0),
 }
 
 
@@ -830,18 +856,19 @@ def build_stall_and_scene_specs(layout: Dict[str, Any], terrain_probe: Any = Non
 def build_site_items(plan: Any) -> None:
     """Append SubZone_C crossing garlands, overhead-span lanterns, celadon steam anchors & terrace dressing."""
     # 1. Read-only frozen OverheadSpan_02 (CONN_D2_063) & OverheadSpan_08 (CONN_D2_064) header lanterns
-    #    Suspended flush against the frozen outer header beams (Z = 389 cm on _02, Z = 419 cm on _08).
+    #    Suspended flush against the frozen outer header beam undersides (Z = 389 cm on _02, Z = 419 cm on _08),
+    #    positioned clear of the diagonal knee braces and cable collars (|X| = 116 on _02, |X| = 132 on _08).
     if "CONN_D2_063" in plan.rows:
         span_n = plan.site_items(2, "TeaArcadeN", "CONN_D2_063", "Conn_OverheadSpan_02")
-        for x_tag, lx in (("W", -98.0), ("E", 98.0)):
+        for x_tag, lx in (("W", -116.0), ("E", 116.0)):
             for y_tag, ly in (("N", -266.0), ("S", 266.0)):
                 span_n(f"Lamp_{x_tag}{y_tag}", "Light_StreetLantern_05", (lx, ly, 389.0))
 
     if "CONN_D2_064" in plan.rows:
         span_s = plan.site_items(2, "TeaArcadeS", "CONN_D2_064", "Conn_OverheadSpan_08")
-        for x_tag, lx in (("W", -112.0), ("E", 112.0)):
+        for x_tag, lx in (("W", -132.0), ("E", 132.0)):
             for y_tag, ly in (("N", -266.0), ("S", 266.0)):
-                span_s(f"Lamp_{x_tag}{y_tag}", "Light_StreetLantern_01", (lx, ly, 419.0))
+                span_s(f"Lamp_{x_tag}{y_tag}", "Light_StreetLantern_06", (lx, ly, 419.0))
 
     # Open-air crossing lantern garlands spanning LNK_D2_CrossCanalEast cleanly BETWEEN CONN_D2_063 & CONN_D2_064
     # (zero cloth canopy intersection; Z = 760 cm -> lowest lantern >= 664 cm, > 315 cm clear above quay!).
@@ -867,20 +894,20 @@ def build_site_items(plan: Any) -> None:
             wall("BenchCupA", "Trace_Ceramic_01", (-18.0, 46.0, 48.0), 8)
             wall("BenchCupB", "Trace_Ceramic_09", (-12.0, 58.0, 48.0), -11)
             wall("BenchTray", "Trace_Ceramic_03", (28.0, 50.0, 48.0), 6)
-            # Seated on upper terrace flagstone walk (local Y = -45, Z = 204.0 cm, strictly X < 6600 cm!)
-            wall("TerraceJar_N", "Trade_Goods_09", (-185.0, -44.0, 204.0), -12)
-            wall("TerracePlanter_S", "Trade_Garden_05", (185.0, -44.0, 204.0), 14)
+            # Seated on upper terrace flagstone walk (local Y = -76, Z = 204.0 cm, strictly X < 6600 cm!)
+            wall("TerraceJar_N", "Trade_Goods_09", (-185.0, -76.0, 204.0), -12)
+            wall("TerracePlanter_S", "Trade_Garden_05", (185.0, -76.0, 204.0), 14)
 
     # 3. Brocade-Drying Courtyard Wall & Moon Gate (CONN_D2_066 & CONN_D2_008) shoulder lanterns
     for prefix, conn_id, lamp in (
         ("BrocadeCourt", "CONN_D2_066", "Light_StreetLantern_05"),
-        ("NorthCourtWall", "CONN_D2_008", "Light_StreetLantern_01"),
+        ("NorthCourtWall", "CONN_D2_008", "Light_StreetLantern_05"),
     ):
         if conn_id in plan.rows:
             court = plan.site_items(2, prefix, conn_id, "Conn_CourtyardWall_02")
-            # Hanging warm lanterns from dedicated shoulder hanger arms (X = +-158, Y = +41, Z = 292.5 -> bottom 229.5 cm!)
-            court("Lamp_L", lamp, (-158.0, 41.0, 292.5))
-            court("Lamp_R", lamp, (158.0, 41.0, 292.5))
+            # Hanging warm lanterns from dedicated shoulder hanger arms (X = +-158, Y = +41, Z = 292.75)
+            court("Lamp_L", lamp, (-158.0, 41.0, 292.75))
+            court("Lamp_R", lamp, (158.0, 41.0, 292.75))
 
     # 4. East Terrace Artisan Alley Crossing Lantern Garlands (spanning LNK_D2_EastTerraceLane, X = 4450)
     #    Clear headroom: garland Z = 900 -> lowest lantern >= 804 cm (well above 475 cm lane + 280 cm clear!)
@@ -900,7 +927,7 @@ def build_site_items(plan: Any) -> None:
     #    Seated flush on measured street/terrace grades with >= 20 cm clearance from tables & OverheadSpan posts.
     for anchor_id, owner_id, xyz, yaw in (
         ("SubZoneC_CeladonSteam_01", "STL_D2_092", (-715.0, -265.0, 365.44), 270),
-        ("SubZoneC_CeladonSteam_02", "SCN_D2_38", (-510.0, 865.0, 346.69), 270),
+        ("SubZoneC_CeladonSteam_02", "SCN_D2_38", (-480.0, 865.0, 355.56), 270),
         ("SubZoneC_OolongSteam_03", "BLD_D2_090", (4680.0, 325.0, 450.0), 270),
     ):
         rec = plan.add(
