@@ -2687,10 +2687,21 @@ Source files go under `Staging/`.
         playtest_dir = repo_root / "tests" / "playtest"
         if str(playtest_dir) not in sys.path:
             sys.path.insert(0, str(playtest_dir))
+        import math
         import shutil
         import run_playtests  # type: ignore
-        import numpy as np  # type: ignore
-        from PIL import Image  # type: ignore
+
+        def write_rgb_png(out_path: Path, width: int, height: int, rows: list[bytes]) -> None:
+            ihdr = struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)
+            raw = b"".join(b"\x00" + row for row in rows)
+            out_path.write_bytes(
+                b"".join([
+                    b"\x89PNG\r\n\x1a\n",
+                    _png_chunk(b"IHDR", ihdr),
+                    _png_chunk(b"IDAT", zlib.compress(raw, level=1)),
+                    _png_chunk(b"IEND", b""),
+                ])
+            )
 
         def write_meta(
             png_path: Path,
@@ -2732,17 +2743,21 @@ Source files go under `Staging/`.
 
             # 1. IHDR size exactness + strict baseline missing/SHA-256 lock + sidecar privacy
             good_png = cap_dir / "PT-01-title.png"
-            xs = (np.arange(1920, dtype=np.uint8) * 13) & 0x7F
-            ys = ((np.arange(1080, dtype=np.uint8) * 17) & 0x7F)[:, None]
-            arr = np.zeros((1080, 1920, 3), dtype=np.uint8)
-            arr[..., 0] = 60 + ((xs ^ ys) & 0x7F)
-            arr[..., 1] = 70 + (((xs * 3) + ys) & 0x7F)
-            arr[..., 2] = 80
-            Image.fromarray(arr, mode="RGB").save(good_png)
+            xs_tile = [(x * 13) & 0x7F for x in range(128)]
+            tile_rows = [
+                bytes(
+                    ch
+                    for xv in xs_tile
+                    for ch in (60 + ((xv ^ ((y * 17) & 0x7F)) & 0x7F), 70 + (((xv * 3) + ((y * 17) & 0x7F)) & 0x7F), 80)
+                )
+                for y in range(128)
+            ]
+            full_rows = [tile_rows[y & 0x7F] * 15 for y in range(1080)]
+            write_rgb_png(good_png, 1920, 1080, full_rows)
             write_meta(good_png, "PT-01", 1920, 1080)
 
             bad_ihdr = cap_dir / "PT-01-bad.png"
-            Image.fromarray(arr[:1067, :1707, :], mode="RGB").save(bad_ihdr)
+            write_rgb_png(bad_ihdr, 1707, 1067, [row[: 1707 * 3] for row in full_rows[:1067]])
             write_meta(bad_ihdr, "PT-01", 1707, 1067)
 
             script = {"schemaVersion": 1, "id": "PT-01", "kind": "Capture", "resolution": [1920, 1080], "evidence": ["PT-01-title.png"]}
@@ -2801,15 +2816,28 @@ Source files go under `Staging/`.
 
             # 2. PT-18 regional ROIs + phase correlation direction check (synthetic 200x200 motion pairs)
             h, w = 200, 200
-            yy, xx = np.mgrid[0:h, 0:w].astype(np.float64)
-            base_wave = 120.0 + 70.0 * np.sin(xx * 0.35 + yy * 0.15) * np.cos(yy * 0.25)
-            shift_wave = 120.0 + 70.0 * np.sin((xx - 4.0) * 0.35 + yy * 0.15) * np.cos(yy * 0.25)
-            img_t0 = np.stack([base_wave, base_wave, base_wave], axis=-1).clip(0, 255).astype(np.uint8)
-            img_t1_fwd = np.stack([shift_wave, shift_wave, shift_wave], axis=-1).clip(0, 255).astype(np.uint8)
-            Image.fromarray(img_t0).save(cap_dir / "PT-18-active-t0.png")
-            Image.fromarray(img_t1_fwd).save(cap_dir / "PT-18-active-t1.png")
-            Image.fromarray(img_t0).save(cap_dir / "PT-18-paused-t0.png")
-            Image.fromarray(img_t0).save(cap_dir / "PT-18-paused-t1.png")
+
+            def wave_rows(x_shift: float) -> list[bytes]:
+                rows_out: list[bytes] = []
+                for y in range(h):
+                    cos_y = math.cos(y * 0.25)
+                    row = bytearray(w * 3)
+                    pos = 0
+                    for x in range(w):
+                        v = int(max(0.0, min(255.0, 120.0 + 70.0 * math.sin((x - x_shift) * 0.35 + y * 0.15) * cos_y)))
+                        row[pos] = v
+                        row[pos + 1] = v
+                        row[pos + 2] = v
+                        pos += 3
+                    rows_out.append(bytes(row))
+                return rows_out
+
+            rows_t0 = wave_rows(0.0)
+            rows_t1_fwd = wave_rows(4.0)
+            write_rgb_png(cap_dir / "PT-18-active-t0.png", w, h, rows_t0)
+            write_rgb_png(cap_dir / "PT-18-active-t1.png", w, h, rows_t1_fwd)
+            write_rgb_png(cap_dir / "PT-18-paused-t0.png", w, h, rows_t0)
+            write_rgb_png(cap_dir / "PT-18-paused-t1.png", w, h, rows_t0)
             pt18_data = {
                 "schemaVersion": 1,
                 "id": "PT-18",
@@ -2827,12 +2855,11 @@ Source files go under `Staging/`.
             self.assertFalse(ok_rev, rev_notes)
 
             # 3. V-P1-3 sky/HUD-excluded crop luminance check
-            night_arr = np.full((100, 100, 3), 25, dtype=np.uint8)
-            night_arr[:, 45:, :] = 120  # clear water/bank contrast
-            Image.fromarray(night_arr).save(cap_dir / "PT-13-hud-night.png")
-            vista_arr = np.full((100, 100, 3), 50, dtype=np.uint8)
-            vista_arr[:42, :, :] = 135  # rear ridge distinct from mid-grove
-            Image.fromarray(vista_arr).save(cap_dir / "PT-21-summer-midday-vista.png")
+            night_row = bytes([25] * (45 * 3) + [120] * (55 * 3))  # clear water/bank contrast
+            write_rgb_png(cap_dir / "PT-13-hud-night.png", 100, 100, [night_row] * 100)
+            vista_top = bytes([135] * (100 * 3))  # rear ridge distinct from mid-grove
+            vista_bot = bytes([50] * (100 * 3))
+            write_rgb_png(cap_dir / "PT-21-summer-midday-vista.png", 100, 100, [vista_top] * 42 + [vista_bot] * 58)
             ok_vp13, vp13_notes = run_playtests.verify_vp13_crop_luminance(cap_dir)
             self.assertTrue(ok_vp13, vp13_notes)
 

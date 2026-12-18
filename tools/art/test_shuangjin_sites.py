@@ -85,23 +85,27 @@ def catalog():
     return sj.load_catalog()
 
 
-def feet(row):
+def feet(row, rim_cm=.15):
     """Return the contact rim, including the shallow bottom bevel."""
     verts = np.asarray(mesh(row['variant']).render_verts_m)*100
-    return world(np.unique(verts[verts[:,2]<verts[:,2].min()+.15],axis=0),row)
+    return world(np.unique(verts[verts[:,2]<verts[:,2].min()+rim_cm],axis=0),row)
 
 
 def placements(district):
     return {row['id']:row for row in sj.read_table(ROOT/f'Staging/City/Placement_D{district}.json')}
 
 
-def mesh_parts(fbx):
-    """Index connected triangles by shared FBX vertices, including UV seams."""
+def component_ids(fbx):
+    """Label connected triangles by shared FBX vertices, including UV seams."""
     faces = np.asarray(fbx.render_polys)
     edges = faces.ravel(),np.roll(faces,-1,axis=1).ravel()
     graph = coo_matrix((np.ones(faces.size),edges))
     _,labels = connected_components(graph,directed=False)
-    groups = labels[faces[:,0]]
+    return labels[faces[:,0]]
+
+
+def mesh_parts(fbx):
+    groups = component_ids(fbx)
     for label in np.unique(groups):
         yield np.flatnonzero(groups==label)
 
@@ -110,6 +114,16 @@ def closed_shell(faces):
     """Each edge must occur once in each direction on an oriented solid."""
     edges = Counter(edge for a,b,c in faces for edge in ((a,b),(b,c),(c,a)))
     return all(count==1 and edges[b,a]==1 for (a,b),count in edges.items())
+
+
+def teahouse_surfaces():
+    """Join the registered shells without mixing visible faces and simple collision."""
+    ext = mesh('SM_Landmark_GrandTeahouse_Ext')
+    interior = mesh('SM_Landmark_GrandTeahouse_Int')
+    for (kind,outer),(other,inner) in zip(triangles(ext),triangles(interior),strict=True):
+        if kind != other:
+            raise ValueError('Mismatched shell surfaces')
+        yield kind, np.concatenate((outer,inner))
 
 
 class TestShuangjinSites(unittest.TestCase):
@@ -364,6 +378,252 @@ class TestShuangjinSites(unittest.TestCase):
                         z = surface(faces,points,5)
                         self.assertLessEqual(float(abs(points[:,2]-z).max()),1.)
         self.assertEqual(set(prefixes),seen)
+
+    def test_grand_teahouse_solids(self):
+        """A reversed eave panel can disappear with one-sided materials."""
+        for name in ('SM_Landmark_GrandTeahouse_Ext', 'SM_Landmark_GrandTeahouse_Int'):
+            fbx = mesh(name)
+            fbx_v = np.asarray(fbx.render_verts_m)*100
+            b = catalog()[name]['boundsCm']
+            for axis in range(3):
+                self.assertGreaterEqual(float(fbx_v[:,axis].min()), b[axis]-0.5)
+                self.assertLessEqual(float(fbx_v[:,axis].max()), b[axis+3]+0.5)
+            self.assertLessEqual(float(fbx_v[:,2].min()), -24.0)
+            faces = np.asarray(fbx.render_polys)
+            self.assertTrue(closed_shell(faces), name)
+            # Sum signed tetrahedron volumes per solid. A whole-mesh sum would
+            # let the much larger roof hide inside-out panels below the balcony.
+            a, b, c = fbx_v[faces].transpose(1,0,2)
+            volumes = np.bincount(component_ids(fbx), weights=(a*np.cross(b,c)).sum(axis=1)/6)
+            self.assertGreater(float(volumes.min()), 0, f'{name}: inward solid {volumes.argmin()}')
+
+        # In the short gallery bays the paired knee braces must reach the
+        # underside of the deck without crossing at the center of the bay.
+        _, interior = next(triangles(mesh('SM_Landmark_GrandTeahouse_Int')))
+        along_x = interior[:,:,[1,2,0]]
+        for x in (-415,415):
+            for level in (380,740):
+                with self.subTest(post=x, deck=level):
+                    tips = np.array([(y,level-17,x) for y in (-8,8)])
+                    np.testing.assert_allclose(surface(along_x,tips,6),x+4.75,atol=.01)
+                    gap = np.array([(0,z,x) for z in range(level-60,level-34)])
+                    self.assertFalse(np.isfinite(surface(along_x,gap,6)).any(), 'Crossed braces')
+
+    def test_grand_teahouse_baseboards(self):
+        """Probe the stone skirt on both sides of floor level, excluding Door_01."""
+        fbx = mesh('SM_Landmark_GrandTeahouse_Int')
+        _, faces = next(triangles(fbx))
+        stone = faces[np.asarray(fbx.material_names)[fbx.poly_material_indices]=='StoneWrapDry']
+        for axis, wall, length in ((0,1240,1028), (1,1040,1228)):
+            for sign in (-1,1):
+                # Cast outward along the wall normal using the vertical ray helper.
+                # Reverse winding for the two left-handed changes of basis.
+                rotated = stone[:,:,[1-axis,2,axis]] * [1,1,sign]
+                if (axis == 1) != (sign < 0):
+                    rotated = rotated[:,::-1]
+                along = np.arange(-length,length+1,2)
+                if axis == 1 and sign < 0:
+                    along = along[abs(along)>=166]
+                points = np.array([(u,z,wall-12.) for z in (-24,0,24) for u in along])
+                hit = surface(rotated,points,12.01)
+                self.assertTrue(np.isfinite(hit).all(), f'Gap at wall {axis}, side {sign}: {points[~np.isfinite(hit)][:1]}')
+
+    def test_grand_teahouse_stage_steps(self):
+        """The three stage steps and their UBXs must lead flush onto the 39 cm deck."""
+        # Sample through the joint behind the top cap where the inset platform
+        # courses would otherwise expose a drop between the steps and the deck.
+        y = np.arange(160.5, 285, 1.)
+        points = np.array([(x,v,20.) for x in (-115,0,115) for v in y])
+        expected = 13 * np.searchsorted([171,201,231],points[:,1])
+        for kind,faces in teahouse_surfaces():
+            with self.subTest(surface=kind):
+                np.testing.assert_allclose(surface(faces,points,25),expected,atol=.01)
+
+    def test_grand_teahouse_doors(self):
+        """Sweep both hinged leaves and the sliding panel against the two shells."""
+        layout = sj.load_layout()
+        lot = next(l for l in layout['Lots'] if l['id']=='LM_GrandTeahouse')
+        rows = placements(4)
+        doors = [d for d in layout['Doors'] if d['buildingId']==lot['id']]
+        self.assertCountEqual([d['variant'] for d in doors], ['DoubleHinged','SlidingLattice'])
+        for kind, faces in teahouse_surfaces():
+            lo, hi = faces.min(axis=1), faces.max(axis=1)
+            for door in doors:
+                row = rows[door['doorId']]
+                rule = layout['DoorsIndex']['variants'][door['variant']]
+                mount = sj.local_cm(row['locationCm'],lot['centerCm'],lot['yawDeg'])
+                yaw = row['yawDeg'] - lot['yawDeg']
+                leaf = mesh(row['variant'])
+                # Include both the visible brasswork and the full collision box.
+                vertices = np.vstack([leaf.render_verts_m, *(v for v,_ in leaf.collision_hulls.values())])*100
+                bounds = []
+                for t in np.linspace(0.,1.,211):
+                    travel = t * row['hingeSign']
+                    if door['variant']=='SlidingLattice':
+                        poses = [(travel*rule['slideDistanceCm'],0)]
+                    else:
+                        angle = travel*rule['openAngleDeg']
+                        poses = [(0,angle),(rule['clearWidthCm'],180-angle)]
+                    for offset,turn in poses:
+                        pivot = sj.transform_cm((offset,0,0),mount,yaw)
+                        v = world(vertices,dict(locationCm=pivot,yawDeg=yaw+turn))
+                        bounds.append((v.min(axis=0),v.max(axis=0)))
+                # Conservative boxes suffice here: even their bounds are clear.
+                # Permit flush contact with the finished floor and the stops.
+                low, high = np.asarray(bounds).transpose(1,0,2)
+                near = ((lo<high.max(axis=0)-.001) & (hi>low.min(axis=0)+.001)).all(axis=1)
+                hits = ((lo[near]<high[:,None]-.001) & (hi[near]>low[:,None]+.001)).all(axis=2)
+                self.assertFalse(hits.any(), f"{door['doorId']} obstructed by {kind} shell")
+
+    def _check_teahouse_flight(self, faces, underside, x_center, z0, z1):
+        # Check both edges of a 204 cm clear path as well as its center.
+        ys = np.arange(38., 808.1, 2.)
+        xs = x_center + np.array([-102., 0., 102.])
+        pts = np.column_stack((np.repeat(xs,len(ys)), np.tile(ys,3),
+                               np.tile(np.linspace(z0,z1,len(ys)),3)))
+        zs = surface(faces,pts,40.).reshape(3,-1)
+        self.assertTrue(np.isfinite(zs).all(), 'Missing stair tread')
+        rises = np.diff(zs,axis=1,prepend=z0,append=z1)
+        self.assertGreaterEqual(float(rises.min()), -.01)
+        self.assertGreaterEqual(int((rises>2.).sum(axis=1).min()), 18)
+        self.assertLessEqual(float(rises.max()), 18.)
+        # Search from 1 to 1201 cm above the actual treads, ignoring the treads themselves.
+        pts[:,2] = zs.ravel()+601
+        ceiling = -surface(underside,pts*[1,1,-1],600)
+        self.assertTrue(np.isfinite(ceiling).all(), 'Missing ceiling')
+        self.assertGreaterEqual(float((ceiling-zs.ravel()).min()),320.)
+
+        # Clear width at mid-flight y = 423 cm between z_mid + 35..125 cm
+        ym = 423.0
+        zm = float(zs[1,len(ys)//2])
+        ym_tris = faces[(faces[:,:,1].min(axis=1)<=ym+2.0) & (faces[:,:,1].max(axis=1)>=ym-2.0)]
+        left_w, right_w = np.inf, np.inf
+        for tri in ym_tris:
+            pts_y = []
+            for ai, bi in ((0,1),(1,2),(2,0)):
+                pa, pb = tri[ai], tri[bi]
+                if (pa[1]-ym)*(pb[1]-ym) <= 0 and abs(pb[1]-pa[1]) > 1e-6:
+                    pts_y.append(pa + ((ym-pa[1])/(pb[1]-pa[1]))*(pb-pa))
+            if not pts_y:
+                continue
+            pts_y = np.asarray(pts_y)
+            if pts_y[:,2].max() >= zm+35.0 and pts_y[:,2].min() <= zm+125.0:
+                xlo, xhi = float(pts_y[:,0].min()), float(pts_y[:,0].max())
+                if xhi <= x_center:
+                    left_w = min(left_w, x_center-xhi)
+                elif xlo >= x_center:
+                    right_w = min(right_w, xlo-x_center)
+                else:
+                    left_w = right_w = 0.0
+        self.assertTrue(np.isfinite([left_w,right_w]).all(), 'Missing stair rail')
+        self.assertGreaterEqual(left_w + right_w, 204.0)
+
+    def test_grand_teahouse_atrium_and_stairs(self):
+        """Check both flights and the atrium on the visible mesh and simple collision."""
+        for kind, faces in teahouse_surfaces():
+            # Reflect Z and reverse winding so the highest hit is the lowest soffit.
+            underside = faces[:,::-1]*[1,1,-1]
+            for x, start, end in ((602.,0.,380.), (-602.,380.,740.)):
+                with self.subTest(surface=kind, x=x):
+                    self._check_teahouse_flight(faces, underside, x, start, end)
+            with self.subTest(surface=kind, area='atrium'):
+                ceiling = -surface(underside, np.array([[0,150,-650]]), 600)[0]
+                self.assertTrue(np.isfinite(ceiling), 'Open atrium ceiling')
+                self.assertGreaterEqual(ceiling, 690.)
+
+    def test_grand_teahouse_contacts(self):
+        """Use the actual floor, parent furniture or ceiling for every contact."""
+        lot = next(l for l in sj.load_layout()['Lots'] if l['id']=='LM_GrandTeahouse')
+        _, local = next(teahouse_surfaces())
+        shell = world(local, dict(locationCm=lot['centerCm'],yawDeg=lot['yawDeg']))
+        underside = shell[:,::-1]*[1,1,-1]
+        d4 = placements(4)
+        checked = Counter()
+        # Include the full 2.5 mm contact bevel used in the review measurements.
+        rim_cm = .25
+        for key, row in d4.items():
+            if not key.startswith('LM_GrandTeahouse_Sp_'):
+                continue
+            if catalog()[row['variant']]['pivot']=='Suspension':
+                v = world(np.asarray(mesh(row['variant']).render_verts_m)*100,row)
+                pts = v[v[:,2]>v[:,2].max()-rim_cm]*[1,1,-1]
+                support = underside
+                checked['hanging'] += 1
+            else:
+                pts = feet(row, rim_cm)
+                if row['supportId']=='Ground':
+                    support = shell
+                    checked['floor'] += 1
+                else:
+                    parent = d4[row['supportId']]
+                    _, faces = next(triangles(mesh(parent['variant'])))
+                    support = world(faces,parent)
+                    checked['tabletop'] += 1
+            z = surface(support,pts,10.)
+            self.assertLessEqual(float(abs(pts[:,2]-z).max()), 1.0, key)
+        self.assertGreaterEqual(checked['floor'], 28)
+        self.assertGreaterEqual(checked['tabletop'], 36)
+        self.assertEqual(checked['hanging'], 6)
+
+    def test_grand_teahouse_remediation_geometry(self):
+        """Guard against stage canopy coplanar overlap, eave clash, air holes, and solid lanterns."""
+        ext = mesh('SM_Landmark_GrandTeahouse_Ext')
+        inti = mesh('SM_Landmark_GrandTeahouse_Int')
+
+        # 1. ClothStage canopy coffer ceiling: zero same-normal coplanar overlaps
+        vi = np.asarray(inti.render_verts_m) * 100.0
+        ti = vi[np.asarray(inti.render_polys)]
+        lo, hi = ti.min(axis=1), ti.max(axis=1)
+        ct = ti[(lo[:,0]>=-295)&(hi[:,0]<=295)&(lo[:,1]>=325)&(hi[:,1]<=615)&(lo[:,2]>=460)&(hi[:,2]<=500)]
+        horiz = np.where((ct[:,:,2].max(axis=1) - ct[:,:,2].min(axis=1)) < 0.05)[0]
+        by_z = {}
+        for idx in horiz:
+            by_z.setdefault(round(float(ct[idx,:,2].mean()) * 20) / 20.0, []).append(idx)
+        for zkey, idxs in by_z.items():
+            sub = ct[idxs]
+            x0, x1 = sub[:,:,0].min(axis=1), sub[:,:,0].max(axis=1)
+            y0, y1 = sub[:,:,1].min(axis=1), sub[:,:,1].max(axis=1)
+            nz = np.cross(sub[:,1]-sub[:,0], sub[:,2]-sub[:,0])[:,2]
+            for i in range(len(idxs)):
+                for j in range(i+1, len(idxs)):
+                    if nz[i]*nz[j] <= 0:
+                        continue
+                    if min(x1[i],x1[j]) - max(x0[i],x0[j]) > 0.5 and min(y1[i],y1[j]) - max(y0[i],y0[j]) > 0.5:
+                        va = set(map(tuple, np.round(sub[i], 3)))
+                        vb = set(map(tuple, np.round(sub[j], 3)))
+                        self.assertGreaterEqual(len(va & vb), 2, f'Coplanar overlap on ClothStage canopy at z={zkey}')
+
+        # 2. Floor 3 intermediate eave clears balcony fascia, joists & veranda brackets
+        ve = np.asarray(ext.render_verts_m) * 100.0
+        te = ve[np.asarray(ext.render_polys)]
+        mats = np.asarray(ext.material_names)[ext.poly_material_indices]
+        loe, hie = te.min(axis=1), te.max(axis=1)
+        eave_tile = (mats=='RoofTileWrap')&(loe[:,2]>=675)&(hie[:,2]<=750)&(loe[:,1]<-325)
+        balc_wood = (mats=='TimberWrap')&(loe[:,2]>=660)&(hie[:,2]<=745)&(loe[:,1]>=-340)&(hie[:,1]<=-200)&(hie[:,1]>-335)&~(loe[:,1]<-360)
+        et_lo, et_hi = loe[eave_tile], hie[eave_tile]
+        bw_lo, bw_hi = loe[balc_wood], hie[balc_wood]
+        self.assertGreater(len(et_lo), 0)
+        overlaps = sum(1 for i in range(len(et_lo)) if ((et_lo[i]<bw_hi-0.05)&(et_hi[i]>bw_lo+0.05)).all(axis=1).any())
+        self.assertEqual(overlaps, 0, 'Floor 3 intermediate eave intersects balcony timber')
+
+        # 3. No unglazed sky-holes on North/South walls (Floors 1-3) or West court partitions
+        for xw, ym in ((-1234.0, 320.8), (1234.0, 529.2)):
+            for zm in (180.0, 560.0, 910.0):
+                cnt = int(((loe[:,0]<=xw+12)&(hie[:,0]>=xw-12)&(loe[:,1]<=ym+70)&(hie[:,1]>=ym-70)&(loe[:,2]<=zm+50)&(hie[:,2]>=zm-50)).sum())
+                self.assertGreater(cnt, 20, f'Open sky-hole on side wall x={xw} z={zm}')
+        for xm in (-761.0, 761.0):
+            cnt = int(((lo[:,0]<=xm+70)&(hi[:,0]>=xm-70)&(lo[:,1]<=-190)&(hi[:,1]>=-210)&(lo[:,2]<=240)&(hi[:,2]>=150)).sum())
+            self.assertGreater(cnt, 20, f'Open hole on west court partition x={xm}')
+
+        # 4. Exterior Door_01 & Floor 3 corner lanterns have LatticeClamp glow panels
+        for name, (x0,x1,y0,y1,z0,z1) in (
+            ('Door_01_N', (-230,-185,-1125,-1070,245,310)),
+            ('Door_01_S', (185,230,-1125,-1070,245,310)),
+            ('F3_Corner_N', (-1235,-1180,-425,-385,650,730)),
+            ('F3_Corner_S', (1180,1235,-425,-385,650,730)),
+        ):
+            in_b = (loe[:,0]>=x0)&(hie[:,0]<=x1)&(loe[:,1]>=y0)&(hie[:,1]<=y1)&(loe[:,2]>=z0)&(hie[:,2]<=z1)
+            self.assertGreaterEqual(int((in_b&(mats=='LatticeClamp')).sum()), 8, f'{name} missing LatticeClamp panels')
 
 
 if __name__=='__main__':
