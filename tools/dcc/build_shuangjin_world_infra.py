@@ -716,6 +716,11 @@ def front_steps(m,lot,h):
         step(9,0,z-.5,316,18,30.5,PAVE,True)
         step(40,0,z,320,44,31,SILL,True)
         return
+    if lot['id']=='LM_CustomsHouse':
+        # Flush dressed crosswise threshold meeting the paved D3 forecourt apron.
+        step(9,0,z-.5,316,18,30.5,PAVE,True)
+        step(40,0,z,320,44,31,SILL,True)
+        return
     if lot['id'] in RAISED_SILLS:
         # Keep the socket at the join between plank and threshold. A
         # shallow rebated lip meets the boards, with the rise outside.
@@ -2361,6 +2366,35 @@ def street(m,layout,h):
         canopy = next(r for r in layout['Connectives'] if r['id']=='CONN_D2_022')
         with m.frame(canopy['centerCm'],canopy['yawDeg']):
             canal_shelter_bed(m)
+    if district=='D3':
+        # Seat CONN_D3_003 (SM_Conn_Paifang_03) south stone pier runner (side=-1)
+        # solidly onto a dressed ashlar plinth bed (north pier sits on CustomsAvenue
+        # curb strictly outside BLD_D3_005's footprint).
+        gate = next(r for r in layout['Connectives'] if r['id']=='CONN_D3_003')
+        with m.frame(gate['centerCm'],gate['yawDeg']):
+            m.box(STONE,(0,-438.5,-18),(252,248,36),1.2,solid=True)
+        # Bridge the unpaved strip between LNK_D3_CustomsAvenue (Y=-16800) and
+        # HUB_D3_01 north mouth (Y=-17100), staying strictly between SCN_D3_06 (X<=-4650)
+        # and SCN_D3_03 / BLD_D3_007 (X>=-3390) to preserve all existing pitch contacts.
+        for idx in range(4):
+            x0 = -4600 + idx * 290
+            x1 = x0 + 290
+            cx = (x0 + x1) / 2
+            top = round(grade(h, cx, -16950) + 4.5, 2)
+            terrace_course(m, x0, x1, -17104, -16800, top, idx, along_x=True, depth=42)
+        # Close the 250 cm unpaved gap between HUB_D3_01 south edge (Y=-19300, Z=488.1)
+        # and LM_CustomsHouse north plinth (Y=-19550, Z=480.0), split cleanly around CONN_D3_041.
+        terrace_course(m, -5600, -4324, -19340, -19296, 487.5, 10, along_x=True, depth=42)
+        terrace_course(m, -4076, -2800, -19340, -19296, 487.5, 14, along_x=True, depth=42)
+        terrace_course(m, -5600, -4362, -19549, -19340, 480.0, 11, along_x=True, depth=42)
+        terrace_course(m, -4038, -2800, -19549, -19340, 480.0, 12, along_x=True, depth=42)
+        terrace_course(m, -4362, -4038, -19487, -19340, 480.0, 13, along_x=True, depth=42)
+        # Continuous sub-sill UBX bed closing the 1 cm collision seam before Door_01 (strictly Y >= -19549.5)
+        m.block((-4200, -19496, 459.5), (324, 24, 40.0))
+        # Dressed stone perimeter drip-aprons along west & east flanks of LM_CustomsHouse
+        # (strictly outside lot footprint X in [-5300..-3100] -> zero interior street intrusion!)
+        terrace_course(m, -5600, -5305, -21500, -19549, 480.0, 15, along_x=False, depth=42)
+        terrace_course(m, -3095, -2800, -21500, -19549, 482.5, 16, along_x=False, depth=42)
     if district=='D4':
         # H16 falls away to the east of the staggered gate. Dress the
         # two low drum feet only. The western pair bear directly in grade.
