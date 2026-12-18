@@ -50,7 +50,7 @@ class ShuangjinTerrain(unittest.TestCase):
         profile = self.z[504, np.array([-200, -150, -55, 32, 109, 170, 212, 232, 380]) + 504]
         self.assertTrue((np.diff(profile) > 0).all(), profile)
         lots = self.city['Lots']
-        self.assertEqual(sum(lot['kind'] != 'OpenAir' for lot in lots),340)
+        self.assertEqual(sum(lot['kind'] != 'OpenAir' for lot in lots),356)
         self.assertEqual(sum(lot['kind'] == 'OpenAir' for lot in lots),5)
         limits = np.full_like(self.z, np.inf)
         for lot in lots:
@@ -248,13 +248,13 @@ class ShuangjinTerrain(unittest.TestCase):
         decoded = (dry[..., 1].astype(float) * 256 + dry[..., 2]) * 6000 / 65535
         covered = np.zeros(decoded.shape, dtype=bool)
         self.assertNotIn('roofFootprints',self.cfg)
-        self.assertEqual(len(self.city['Cover']),375)
+        self.assertEqual(len(self.city['Cover']),394)
         owners = {r['ownerId'] for r in self.city['Cover']}
         arcades = {r['id'] for r in self.city['Connectives'] if r['subfamily']=='MarketArcade'}
         self.assertEqual(owners, {r['id'] for r in self.city['Lots']} | arcades)
-        self.assertEqual(len(arcades), 8)
+        self.assertEqual(len(arcades), 11)
         self.assertEqual(sum(l['apertureKind']=='OpenStorefront' and l['id'] in owners
-                             for l in self.city['Lots']),114)
+                             for l in self.city['Lots']),123)
         highest = np.zeros_like(decoded)
         x,y = (np.arange(2048)+0.5)*25-26400,(np.arange(2048)+0.5)*28.125-28800
         for row in self.city['Cover']:
@@ -306,11 +306,11 @@ class ShuangjinTerrain(unittest.TestCase):
 
     def test_catalog_bounds_and_pages(self):
         catalog = sj.load_catalog()
-        items,_,_ = lint_art.load_effective_contract(terrain.ROOT,terrain.ROOT/'docs/specs/v0.2.2-technical-spec.md')
-        self.assertEqual(len(items),1040)
+        items,_,_ = lint_art.load_effective_contract(terrain.ROOT,terrain.ROOT/'docs/specs/v0.2.12-technical-spec.md')
+        self.assertEqual(len(items),1041)
         models = {d.rel_path:d for d in items if d.model_rule and d.model_rule.max_span_xyz_m}
         self.assertEqual({r['mesh'] for r in catalog.values()},models.keys())
-        self.assertEqual(len(catalog),799)
+        self.assertEqual(len(catalog),800)
         self.assertEqual(sum(r['counted'] for r in catalog.values()),606)
         for row in catalog.values():
             d = models[row['mesh']]
@@ -474,6 +474,35 @@ class ShuangjinTerrain(unittest.TestCase):
         self.assertEqual(terrain.outside('Mask_InteriorDry', 2048).shape, (2048, 2048))
         self.assertEqual(terrain.outside('WaterFlowMap', 1024).shape, (1024, 1024))
 
+    def test_d2_stage3_patches_non_drift_and_water_stair_contact(self):
+        """T-TOOL-07 (v0.2.12): 4 Stage-3 D2 patches stay clamped inside D2 with 0 diff across D1/D3-D6."""
+        x, y, _, z_base, bed, wet, vx, vy, original = terrain._build_natural_base(self.cfg, self.controls)
+        z_ref, *_ = terrain._integrate_city_pass(
+            z_base, original=original, x=x, y=y, cfg=self.cfg, city=terrain._d2_baseline_city(self.city),
+            bed=bed, wet=wet, vx=vx, vy=vy, apply_d2_patches=False,
+        )
+        h16_ref = np.rint(self.cfg['u16ZeroElevation'] + z_ref * self.cfg['u16UnitsPerMeter']).astype(np.uint16)
+        h16_cur = self.maps['H16']
+        diff = h16_cur != h16_ref
+        for d in self.districts:
+            x0, x1 = int(d['minXCm']) // 100, int(d['maxXCm']) // 100
+            y0, y1 = int(d['minYCm']) // 100, int(d['maxYCm']) // 100
+            sub = diff[y0 + 504:y1 + 504, x0 + 504:x1 + 504]
+            if d['id'].startswith('D2_'):
+                self.assertGreater(int(sub.sum()), 0)
+            else:
+                self.assertEqual(int(sub.sum()), 0, f"{d['id']} H16 drifted by {int(sub.sum())} cells")
+        # Each of the 4 localized Stage-3 D2 patch zones has active terrain modifications.
+        for name, (a, b, c, d_) in terrain.D2_STAGE3_PATCH_BOUNDS.items():
+            sl = np.s_[c + 504:d_ + 505, a + 504:b + 505]
+            self.assertGreater(int(diff[sl].sum()), 0, f'{name} had zero effect')
+        # LNK_D2_WarehouseWaterStair is stamped into ContactMap using link['widthCm'].
+        contact = self.maps['ContactMap']
+        i = int((-22.0 + 504) * 2048 / 1008)
+        j = int((-71.5 + 504) * 2048 / 1008)
+        self.assertEqual(int(contact[j, i, 1]), 0)
+        self.assertEqual(int(contact[j, i, 3]), 255)
+
 
 class ShuangjinLint(unittest.TestCase):
     """Exercise LINT-ART-02..06 and LINT-ART-11 before downstream FBXs are available."""
@@ -505,7 +534,7 @@ class ShuangjinLint(unittest.TestCase):
         layout = sj.load_layout()
         catalog = sj.load_catalog()
         openings = [r for r in layout['Connectives'] if r['subfamily'] in ('MarketArcade','Paifang','OverheadSpan')]
-        self.assertEqual(len(openings), 26)
+        self.assertEqual(len(openings), 32)
         for placement in openings:
             row = catalog[placement['design']]
             link = next(l for l in layout['Links'] if l['id']==placement['linkId'])

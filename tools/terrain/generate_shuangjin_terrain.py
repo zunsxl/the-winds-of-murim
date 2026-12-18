@@ -444,7 +444,8 @@ def contact_texture(heights, city, shelter):
         for key in ('shoreACm','shoreBCm'):
             stamp(berth[key],0,0.18,0.18)
     for link in city['Links']:
-        if not link['design'].startswith('SM_Port_'):
+        is_port = link['design'].startswith('SM_Port_')
+        if not is_port and not (link['kind'] == 'stair' and link['design'] == 'None'):
             continue
         a,b = link['pointsCm']
         yaw = math.degrees(math.atan2(b[1]-a[1],b[0]-a[0]))
@@ -458,12 +459,14 @@ def contact_texture(heights, city, shelter):
             dx = axis[sl[1]][None,:]-start[0]
             dy = axis[sl[0]][:,None]-start[1]
             along = abs(dx*ux + dy*uy - length/2)-length/2
-            across = abs(dy*ux - dx*uy)-catalog[link['design']]['spanCm'][1]/200
+            half_w = catalog[link['design']]['spanCm'][1]/200 if is_port else link['widthCm']/200
+            across = abs(dy*ux - dx*uy)-half_w
             dist = np.hypot(along.clip(0), across.clip(0))
             np.minimum(obstacle[sl], dist, out=obstacle[sl])
-        for key,point in catalog[link['design']]['sockets'].items():
-            if key.startswith('Pile_'):
-                stamp(sj.transform_cm(point,a,yaw),0,0.18,0.18)
+        if is_port:
+            for key,point in catalog[link['design']]['sockets'].items():
+                if key.startswith('Pile_'):
+                    stamp(sj.transform_cm(point,a,yaw),0,0.18,0.18)
     chop = map_coordinates(shelter, np.meshgrid(axis+504,axis+504,indexing='ij'),order=1)
     # Keep a tight wavelet core while retaining the full 2 m distance fields.
     edge = np.maximum(1-smooth(shore,0,0.85),1-smooth(obstacle,0.3,1.55))
@@ -527,12 +530,108 @@ def _apply_local_relief(base, delta_m=None, weight=None, allowed_mask=None):
     return result
 
 
-def _integrate_city_terrain(z, *, original, x, y, cfg, city, bed, wet, vx, vy):
-    """Enforce port, route, foundation, landing, water, and perimeter city constraints."""
+D2_V0212_NEW_LINKS = frozenset({
+    'LNK_D2_WarehouseFreightLane',
+    'LNK_D2_EastTerraceLane',
+    'LNK_D2_SouthProduceCrossLane',
+    'LNK_D2_SouthHillsideTerraceWalk',
+    'LNK_D2_NorthBorderCartway',
+    'LNK_D2_WarehouseWaterStair',
+})
+
+D2_STAGE3_PATCH_BOUNDS = {
+    'H16_Patch_CanalJunctionMiter': (-24, -9, -74, 82),
+    'H16_Patch_WarehouseQuay': (-72, 56, -112, -86),
+    'H16_Patch_EastTerraceStep': (42, 64, -36, 118),
+    'H16_Patch_SouthHillsideTerrace': (-78, 62, 140, 158),
+}
+
+
+def _d2_baseline_city(city):
+    """Filter out additive v0.2.12 D2 rows so D1/D3-D6 stay bit-identical (DEC-136)."""
+    def is_new_numbered(row_id, prefix, start_num):
+        return row_id.startswith(prefix) and row_id[len(prefix):].isdigit() and int(row_id[len(prefix):]) >= start_num
+
+    return {
+        **city,
+        'Lots': [r for r in city['Lots'] if not is_new_numbered(r['id'], 'BLD_D2_', 82)],
+        'Links': [r for r in city['Links'] if r['id'] not in D2_V0212_NEW_LINKS],
+        'Connectives': [r for r in city['Connectives'] if not is_new_numbered(r['id'], 'CONN_D2_', 61)],
+        'Stalls': [r for r in city['Stalls'] if not is_new_numbered(r['id'], 'STL_D2_', 85)],
+        'Scenes': [r for r in city['Scenes'] if not is_new_numbered(r['id'], 'SCN_D2_', 33)],
+    }
+
+
+def _apply_d2_stage3_patches(z, x, y, wet, grade):
+    """Apply the 4 localized Stage-3 D2 H16 patches strictly inside D2 interior masks (0 PRNG draws)."""
+    z = np.array(z, copy=True)
+
+    # 1. H16_Patch_CanalJunctionMiter (X in [-24, -9] m, Y in [-74, 82] m):
+    # Smooth orthogonal bank intersection radii behind the mitered ashlar junctions
+    # while leaving the navigable channel bed untouched, and clear beneath LNK_D2_WarehouseWaterStair.
+    m1 = (x >= -24) & (x <= -9) & (y >= -74) & (y <= 82)
+    z_smooth_m1 = gaussian_filter(z, 1.35)
+    corner_w = np.zeros_like(z)
+    for cx, cy in ((-22.3, -57.6), (-11.7, -57.6), (-22.3, 65.6), (-11.7, 65.6)):
+        d = np.hypot(x - cx, y - cy)
+        corner_w = np.maximum(corner_w, 1.0 - smooth(d, 1.0, 3.8))
+    w1 = corner_w * m1 * (z > 0.25) * (wet < 0.25)
+    z = mix(z, z_smooth_m1, 0.65 * w1)
+    # Keep earthwork cleanly beneath LNK_D2_WarehouseWaterStair [-22,-74.65,3.18]->[-22,-70.50,0.40].
+    stair_box = m1 & (np.abs(x + 22.0) <= 1.8) & (y >= -74.65) & (y <= -70.5)
+    stair_t = np.clip((y + 74.65) / 4.15, 0.0, 1.0)
+    stair_ceil = 3.18 + (0.40 - 3.18) * stair_t - 0.12
+    z = np.where(stair_box & (z > stair_ceil), stair_ceil, z)
+
+    # 2. H16_Patch_WarehouseQuay (X in [-72, 56] m, Y in [-112, -86] m):
+    # Grade LM_CanalWarehouse freight court & BLD_D2_082..086 cleanly toward North Canal.
+    m2 = (x >= -72) & (x <= 56) & (y >= -112) & (y <= -86)
+    wx2 = smooth(x, -72.0, -68.0) * (1.0 - smooth(x, 52.0, 56.0))
+    wy2 = smooth(y, -112.0, -109.0) * (1.0 - smooth(y, -89.0, -86.0))
+    w2 = wx2 * wy2 * m2
+    quay_target = np.interp(x, [-72.0, -52.5, -22.0, 6.5, 24.5, 51.5, 56.0],
+                            [2.52, 2.74, 2.86, 3.53, 4.08, 4.74, 4.82])
+    z = mix(z, quay_target, 0.72 * w2)
+
+    # 3. H16_Patch_EastTerraceStep (X in [42, 64] m, Y in [-36, 118] m):
+    # Bench V5, V1, V12 & BLD_D2_090..095 into two flat Song masonry terraces toward D4.
+    m3 = (x >= 42) & (x <= 64) & (y >= -36) & (y <= 118)
+    wx3 = smooth(x, 42.0, 45.0) * (1.0 - smooth(x, 62.0, 64.0))
+    wy3 = smooth(y, -36.0, -32.0) * (1.0 - smooth(y, 114.0, 118.0))
+    w3 = wx3 * wy3 * m3
+    lower_bench = np.where(y < 72.0, 4.66, np.interp(y, [72.0, 95.0, 118.0], [4.62, 4.22, 4.48]))
+    upper_bench = np.where(y < 72.0, 5.20, np.interp(y, [72.0, 95.0, 118.0], [5.12, 4.86, 5.02]))
+    step_t = smooth(x, 56.5, 59.5)
+    terrace_target = mix(lower_bench, upper_bench, step_t)
+    # Feather up toward existing D4 slope near X = 62..64 m without touching X >= 65 m.
+    terrace_target = mix(terrace_target, z, smooth(x, 60.5, 64.0))
+    z = mix(z, terrace_target, 0.85 * w3)
+
+    # 4. H16_Patch_SouthHillsideTerrace (X in [-78, 62] m, Y in [140, 158] m):
+    # Cut a flat stone bench for LNK_D2_SouthHillsideTerraceWalk, CONN_D2_069 & CONN_D2_070.
+    m4 = (x >= -78) & (x <= 62) & (y >= 140) & (y <= 158)
+    wx4 = smooth(x, -78.0, -74.0) * (1.0 - smooth(x, 58.0, 62.0))
+    wy4_bench = smooth(y, 140.0, 143.0) * (1.0 - smooth(y, 149.5, 153.5))
+    walk_z = np.interp(x, [-72.0, -36.0, 0.0, 22.0, 56.0], [5.55, 5.55, 5.85, 6.15, 6.35])
+    z = mix(z, walk_z, 0.92 * wx4 * wy4_bench * m4)
+    # Smooth the steep transition toe between the bench (Y=150) and upper hillside (Y=158).
+    wy4_toe = smooth(y, 149.0, 151.5) * (1.0 - smooth(y, 156.0, 158.0))
+    z_toe = gaussian_filter(z, 1.4)
+    z = mix(z, z_toe, 0.60 * wx4 * wy4_toe * m4)
+
+    # Guarantee H16 stays below all paved link grades after local terrace smoothing.
+    paved_grade = np.isfinite(grade)
+    z = np.where(paved_grade, np.minimum(z, grade - 0.05), z)
+    return z
+
+
+def _integrate_city_pass(z, *, original, x, y, cfg, city, bed, wet, vx, vy, apply_d2_patches=False):
     z = np.array(z, copy=True)
     wet, vx, vy, influence, harbor = port_fields(x, y, cfg, city, wet, vx, vy)
     paving, banks, grade = paving_fields(x, y, city)
     grade_routes(z, grade)
+    if apply_d2_patches:
+        z = _apply_d2_stage3_patches(z, x, y, wet, grade)
     foundations = seat_pads(z, x, y, city)
     # Shore returns descend to the landing even where the shrine bench is high.
     for link in city['Links']:
@@ -545,12 +644,66 @@ def _integrate_city_terrain(z, *, original, x, y, cfg, city, bed, wet, vx, vy):
                 wet[sl] *= smooth(dist, 1.42, 2.3)
     # Grade after the shore returns: WaterStair_01 overlaps a lower shed.
     z = mix(z, bed, wet)
+    if apply_d2_patches:
+        # Ensure H16 stays cleanly beneath LNK_D2_WarehouseWaterStair treads
+        # [-22,-74.65,3.18] -> [-22,-70.50,0.40] even after the shore-return blend,
+        # and below paved D2 street/alley grades on both quad diagonals after lot pad feathering.
+        stair_box = (np.abs(x + 22.0) <= 2.2) & (y >= -74.65) & (y <= -70.5)
+        stair_t = np.clip((y + 74.65) / 4.15, 0.0, 1.0)
+        stair_ceil = 3.18 + (0.40 - 3.18) * stair_t - 0.20
+        z = np.where(stair_box & (z > stair_ceil), stair_ceil, z)
+        # Apply paving ceiling only on newly added v0.2.12 D2 links so baseline links stay untouched.
+        new_grade = np.full_like(x, np.inf)
+        for link in city['Links']:
+            if link['id'] not in D2_V0212_NEW_LINKS or link['kind'] not in STREETS:
+                continue
+            pts = np.asarray(link['pointsCm']) / 100
+            rad = link['widthCm'] / 200 + math.sqrt(0.5) + 1.0
+            for a_pt, b_pt in zip(pts, pts[1:]):
+                dx_l, dy_l, dz_l = b_pt - a_pt
+                sl = near_field(x[0], y[:, 0], (a_pt + b_pt) / 2, math.hypot(dx_l, dy_l) / 2 + rad)
+                u, v = x[sl] - a_pt[0], y[sl] - a_pt[1]
+                t = np.clip((u * dx_l + v * dy_l) / (dx_l * dx_l + dy_l * dy_l), 0, 1)
+                inside = np.hypot(u - t * dx_l, v - t * dy_l) <= rad
+                np.minimum(new_grade[sl], a_pt[2] + t * dz_l, out=new_grade[sl], where=inside)
+        paved_new = np.isfinite(new_grade) & ~np.isfinite(foundations) & (wet < 0.25)
+        z = np.where(paved_new, np.minimum(z, new_grade - 0.05), z)
     seat_pads(z, x, y, city, open_air=True)
     z = mix(original, z, smooth(np.minimum.reduce([x + 255, 235 - x, 280 - abs(y)]), 0, 4))
     # The outermost terrace is one vertex from the protected collar. Do not
     # let collar interpolation or adjacent boat-shed cuts bury a sill.
     np.copyto(z, foundations, where=np.isfinite(foundations))
-    return z, vx, vy, influence, harbor, paving, banks
+    return z, vx, vy, influence, harbor, paving, banks, foundations
+
+
+def _integrate_city_terrain(z, *, original, x, y, cfg, city, bed, wet, vx, vy):
+    """Enforce port, route, foundation, landing, water, and perimeter city constraints."""
+    z_ref, *_ = _integrate_city_pass(
+        z, original=original, x=x, y=y, cfg=cfg, city=_d2_baseline_city(city),
+        bed=bed, wet=wet, vx=vx, vy=vy, apply_d2_patches=False,
+    )
+    z_d2, vx, vy, influence, harbor, paving, banks, foundations = _integrate_city_pass(
+        z, original=original, x=x, y=y, cfg=cfg, city=city,
+        bed=bed, wet=wet, vx=vx, vy=vy, apply_d2_patches=True,
+    )
+    # Strictly clamp all v0.2.12 D2 earthwork & patches inside D2 interior so D1/D3-D6 have 0 H16 diff,
+    # and protect zero-drift HUB_D2_01 / SCN_D2_04 / BLD_D2_012 from BLD_D2_088/089 pad feathering.
+    d2_blend = (
+        smooth(x, -80.0, -76.0)
+        * (1.0 - smooth(x, 62.0, 65.0))
+        * smooth(y, -145.0, -141.0)
+        * (1.0 - smooth(y, 157.0, 160.0))
+    )
+    protected_hub = (
+        smooth(x, -68.0, -64.0)
+        * (1.0 - smooth(x, -24.0, -22.0))
+        * smooth(y, -21.0, -18.0)
+        * (1.0 - smooth(y, 25.0, 27.0))
+    )
+    d2_blend = d2_blend * (1.0 - protected_hub)
+    z_out = np.where(d2_blend > 0.0, mix(z_ref, z_d2, d2_blend), z_ref)
+    np.copyto(z_out, foundations, where=np.isfinite(foundations))
+    return z_out, vx, vy, influence, harbor, paving, banks
 
 
 def _derive_terrain_outputs(*, x, y, z, vx, vy, influence, harbor, paving, banks, cfg, districts, city, noise):
