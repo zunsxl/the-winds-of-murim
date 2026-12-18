@@ -446,7 +446,6 @@ def teahouse_grand_stair(m, run, rise, width=224):
         stair_cap(m, DRY, i * d - 1.5, d + 1.5, z + h, -half_w, half_w, 4.0, 0.6)
         m.hull(x, 0, z, d, width, h)
     # Recessed boarded soffit under the flight for clean underside from below
-    length = math.hypot(run, rise)
     soffit_drop = 15.0
     m.beam(DRY, (6, 0, -soffit_drop), (run - 4, 0, rise - soffit_drop), width - 16, 8)
     # Heavy outer & inner housed stringers (UV grain runs along beam!) + dark-timber balustrades
