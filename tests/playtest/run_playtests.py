@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import cmath
 import hashlib
 import json
 import math
@@ -919,6 +920,171 @@ def _compute_rgb_rmse_normalized(rgb_a, rgb_b) -> Tuple[Optional[float], str]:
     return rmse_norm, "ok"
 
 
+def _decode_png_rgb_stdlib(
+    png_path: Path,
+    norm_crop: Optional[Sequence[float]] = None,
+) -> Tuple[Tuple[int, int], Tuple[int, int], List[bytes]]:
+    """Decode an 8/16-bit PNG to 8-bit RGB scanlines using only the Python standard library."""
+    width, height, bit_depth, color_type, _, palette, decompressed = _parse_png_chunks(png_path.read_bytes())
+    samples_map = {0: 1, 2: 3, 3: 1, 4: 2, 6: 4}
+    if color_type not in samples_map or bit_depth not in {8, 16} or width <= 0 or height <= 0:
+        raise ValueError(f"Unsupported PNG format (color_type={color_type}, bit_depth={bit_depth})")
+    samples = samples_map[color_type]
+    bytes_per_sample = bit_depth // 8
+    bpp = samples * bytes_per_sample
+    rows = _unfilter_png_scanlines(decompressed, height, bpp, width * bpp)
+    if norm_crop is not None:
+        x0, y0, x1, y1 = _norm_crop_to_pixel_box((width, height), norm_crop)
+    else:
+        x0, y0, x1, y1 = 0, 0, width, height
+    rgb_rows: List[bytes] = []
+    for row in rows[y0:y1]:
+        if color_type == 2 and bit_depth == 8:
+            rgb_rows.append(row[x0 * 3 : x1 * 3])
+            continue
+        out = bytearray((x1 - x0) * 3)
+        pos = 0
+        for x in range(x0, x1):
+            base = x * bpp
+            if color_type == 3:
+                p_idx = row[base] * 3
+                out[pos : pos + 3] = palette[p_idx : p_idx + 3] if p_idx + 2 < len(palette) else b"\x00\x00\x00"
+            elif color_type in {0, 4}:
+                g = row[base]
+                out[pos] = g
+                out[pos + 1] = g
+                out[pos + 2] = g
+            elif bit_depth == 8:
+                out[pos] = row[base]
+                out[pos + 1] = row[base + 1]
+                out[pos + 2] = row[base + 2]
+            else:
+                out[pos] = row[base]
+                out[pos + 1] = row[base + 2]
+                out[pos + 2] = row[base + 4]
+            pos += 3
+        rgb_rows.append(bytes(out))
+    return (width, height), (x1 - x0, y1 - y0), rgb_rows
+
+
+def _fft_1d(vec: List[complex], inverse: bool = False) -> List[complex]:
+    n = len(vec)
+    out = list(vec)
+    j = 0
+    for i in range(1, n):
+        bit = n >> 1
+        while j & bit:
+            j ^= bit
+            bit >>= 1
+        j ^= bit
+        if i < j:
+            out[i], out[j] = out[j], out[i]
+    length = 2
+    sign = 2.0 * math.pi if inverse else -2.0 * math.pi
+    while length <= n:
+        half = length >> 1
+        w_step = cmath.exp(complex(0.0, sign / length))
+        for start in range(0, n, length):
+            w = 1.0 + 0.0j
+            for k in range(half):
+                u = out[start + k]
+                v = out[start + k + half] * w
+                out[start + k] = u + v
+                out[start + k + half] = u - v
+                w *= w_step
+        length <<= 1
+    if inverse:
+        inv_n = 1.0 / n
+        return [c * inv_n for c in out]
+    return out
+
+
+def _fft_2d(grid: List[List[complex]], inverse: bool = False) -> List[List[complex]]:
+    row_fft = [_fft_1d(row, inverse) for row in grid]
+    h = len(row_fft)
+    w = len(row_fft[0]) if h else 0
+    cols = [_fft_1d([row_fft[y][x] for y in range(h)], inverse) for x in range(w)]
+    return [[cols[x][y] for x in range(w)] for y in range(h)]
+
+
+def _subpixel_parabolic(vec_prev: float, vec_curr: float, vec_next: float) -> float:
+    denom = 2.0 * (vec_prev - 2.0 * vec_curr + vec_next)
+    if abs(denom) <= 1e-12:
+        return 0.0
+    return float(max(-0.5, min(0.5, (vec_prev - vec_next) / denom)))
+
+
+def _compute_phase_correlation_shift_stdlib(
+    png_a: Path,
+    png_b: Path,
+    norm_crop: Optional[Sequence[float]] = None,
+) -> Tuple[float, float]:
+    full_a, (w, h), rows_a = _decode_png_rgb_stdlib(png_a, norm_crop)
+    full_b, _, rows_b = _decode_png_rgb_stdlib(png_b, norm_crop)
+    if full_a != full_b:
+        raise ValueError(f"Resolution mismatch: {full_a} vs {full_b}")
+
+    def _to_lum(rows: List[bytes]) -> List[List[float]]:
+        inv = 1.0 / 255.0
+        mat: List[List[float]] = []
+        total = 0.0
+        for row in rows:
+            lrow = [
+                (0.2126 * row[i] + 0.7152 * row[i + 1] + 0.0722 * row[i + 2]) * inv
+                for i in range(0, w * 3, 3)
+            ]
+            total += sum(lrow)
+            mat.append(lrow)
+        mean = total / max(1, w * h)
+        return [[v - mean for v in lrow] for lrow in mat]
+
+    lum_a = _to_lum(rows_a)
+    lum_b = _to_lum(rows_b)
+    win_y = [0.5 - 0.5 * math.cos(2.0 * math.pi * i / (h - 1)) for i in range(h)] if h > 1 else [1.0]
+    win_x = [0.5 - 0.5 * math.cos(2.0 * math.pi * i / (w - 1)) for i in range(w)] if w > 1 else [1.0]
+    ph = 1 << max(0, h - 1).bit_length()
+    pw = 1 << max(0, w - 1).bit_length()
+
+    def _pad_windowed(lum: List[List[float]]) -> List[List[complex]]:
+        pad = [[0.0j] * pw for _ in range(ph)]
+        for y in range(h):
+            wy = win_y[y]
+            src = lum[y]
+            dst = pad[y]
+            for x in range(w):
+                dst[x] = complex(src[x] * wy * win_x[x], 0.0)
+        return pad
+
+    fa = _fft_2d(_pad_windowed(lum_a), False)
+    fb = _fft_2d(_pad_windowed(lum_b), False)
+    norm_cross: List[List[complex]] = []
+    for y in range(ph):
+        row_a = fa[y]
+        row_b = fb[y]
+        nc_row: List[complex] = []
+        for x in range(pw):
+            cross = row_b[x] * row_a[x].conjugate()
+            mag = abs(cross)
+            nc_row.append(cross / mag if mag > 1e-12 else 0.0j)
+        norm_cross.append(nc_row)
+
+    corr_c = _fft_2d(norm_cross, True)
+    corr = [[c.real for c in row] for row in corr_c]
+    peak_y, peak_x, peak_val = 0, 0, corr[0][0]
+    for y in range(ph):
+        row = corr[y]
+        for x in range(pw):
+            if row[x] > peak_val:
+                peak_val = row[x]
+                peak_y, peak_x = y, x
+
+    sub_y = _subpixel_parabolic(corr[(peak_y - 1) % ph][peak_x], corr[peak_y][peak_x], corr[(peak_y + 1) % ph][peak_x])
+    sub_x = _subpixel_parabolic(corr[peak_y][(peak_x - 1) % pw], corr[peak_y][peak_x], corr[peak_y][(peak_x + 1) % pw])
+    dx = float(peak_x if peak_x <= pw // 2 else peak_x - pw) + sub_x
+    dy = float(peak_y if peak_y <= ph // 2 else peak_y - ph) + sub_y
+    return dx, dy
+
+
 def compute_png_rmse_normalized(
     png_a: Path,
     png_b: Path,
@@ -927,7 +1093,20 @@ def compute_png_rmse_normalized(
     try:
         from PIL import Image  # type: ignore
     except ImportError:
-        return None, "Pillow unavailable"
+        try:
+            full_a, (cw, ch), rows_a = _decode_png_rgb_stdlib(png_a, norm_crop)
+            full_b, _, rows_b = _decode_png_rgb_stdlib(png_b, norm_crop)
+        except Exception as exc:  # noqa: BLE001
+            return None, f"Invalid PNG ({exc})"
+        if full_a != full_b:
+            return None, f"Resolution mismatch: {full_a} vs {full_b}"
+        sum_sq_u8 = 0
+        for row_a, row_b in zip(rows_a, rows_b):
+            for ca, cb in zip(row_a, row_b):
+                d = ca - cb
+                sum_sq_u8 += d * d
+        pixel_count = max(1, cw * ch)
+        return math.sqrt(sum_sq_u8 / (pixel_count * 3.0)) / 255.0, "ok"
 
     with Image.open(png_a) as img_a, Image.open(png_b) as img_b:
         rgb_a = img_a.convert("RGB")
@@ -947,8 +1126,11 @@ def compute_phase_correlation_shift(
     norm_crop: Optional[Sequence[float]] = None,
 ) -> Tuple[float, float]:
     """Compute sub-pixel 2D FFT phase-correlation shift (dx, dy) from image A to image B."""
-    from PIL import Image  # type: ignore
-    import numpy as np  # type: ignore
+    try:
+        from PIL import Image  # type: ignore
+        import numpy as np  # type: ignore
+    except ImportError:
+        return _compute_phase_correlation_shift_stdlib(png_a, png_b, norm_crop)
 
     with Image.open(png_a) as im_a, Image.open(png_b) as im_b:
         rgb_a = im_a.convert("RGB")
@@ -978,15 +1160,8 @@ def compute_phase_correlation_shift(
     corr = np.fft.irfft2(norm_cross, s=(h, w))
 
     peak_y, peak_x = np.unravel_index(np.argmax(corr), corr.shape)
-
-    def _subpixel(vec_prev: float, vec_curr: float, vec_next: float) -> float:
-        denom = 2.0 * (vec_prev - 2.0 * vec_curr + vec_next)
-        if abs(denom) <= 1e-12:
-            return 0.0
-        return float(max(-0.5, min(0.5, (vec_prev - vec_next) / denom)))
-
-    sub_y = _subpixel(corr[(peak_y - 1) % h, peak_x], corr[peak_y, peak_x], corr[(peak_y + 1) % h, peak_x])
-    sub_x = _subpixel(corr[peak_y, (peak_x - 1) % w], corr[peak_y, peak_x], corr[peak_y, (peak_x + 1) % w])
+    sub_y = _subpixel_parabolic(corr[(peak_y - 1) % h, peak_x], corr[peak_y, peak_x], corr[(peak_y + 1) % h, peak_x])
+    sub_x = _subpixel_parabolic(corr[peak_y, (peak_x - 1) % w], corr[peak_y, peak_x], corr[peak_y, (peak_x + 1) % w])
 
     dx = float(peak_x if peak_x <= w // 2 else peak_x - w) + sub_x
     dy = float(peak_y if peak_y <= h // 2 else peak_y - h) + sub_y
@@ -995,8 +1170,27 @@ def compute_phase_correlation_shift(
 
 def compute_crop_luminance_and_contrast(png_path: Path, norm_box: Sequence[float]) -> Tuple[float, float]:
     """Compute Rec.709 mean luminance and Michelson contrast on a normalized sky/HUD-excluded crop."""
-    from PIL import Image  # type: ignore
-    import numpy as np  # type: ignore
+    try:
+        from PIL import Image  # type: ignore
+        import numpy as np  # type: ignore
+    except ImportError:
+        _, (cw, ch), rows = _decode_png_rgb_stdlib(png_path, norm_box)
+        inv = 1.0 / 255.0
+        total = 0.0
+        l_min = 1.0
+        l_max = 0.0
+        for row in rows:
+            for i in range(0, cw * 3, 3):
+                val = (0.2126 * row[i] + 0.7152 * row[i + 1] + 0.0722 * row[i + 2]) * inv
+                total += val
+                if val < l_min:
+                    l_min = val
+                if val > l_max:
+                    l_max = val
+        count = max(1, cw * ch)
+        mean_lum = total / count
+        michelson = (l_max - l_min) / max(1e-6, l_max + l_min)
+        return mean_lum, michelson
 
     with Image.open(png_path) as im:
         rgb = im.convert("RGB")
