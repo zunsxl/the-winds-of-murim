@@ -690,25 +690,63 @@ class TestShuangjinSites(unittest.TestCase):
         cs, sn = math.cos(ang), math.sin(ang)
         bv = (bv_world - lm['locationCm']) @ np.array([[cs, sn, 0], [-sn, cs, 0], [0, 0, 1]])
         mats = np.asarray(inti.material_names)[inti.poly_material_indices]
-        drape_mask = new_mask & (mats=='HouseholdClampDry') & (lo[:,0]>=-380) & (hi[:,0]<=-260) & (lo[:,1]>=0) & (hi[:,1]<=215) & (lo[:,2]>=760) & (hi[:,2]<=980)
+        drape_mask = new_mask & (mats=='HouseholdClampDry') & (lo[:,0]>=-380) & (hi[:,0]<=-260) & (lo[:,1]>=0) & (hi[:,1]<=215) & (lo[:,2]>=760) & (hi[:,2]<=990)
+        self.assertTrue(drape_mask.any(), 'Missing canopy drapes')
         cids = component_ids(inti)
         for cid in np.unique(cids[drape_mask]):
             dm = cids == cid
             dlo, dhi = lo[dm].min(axis=0), hi[dm].max(axis=0)
             self.assertEqual(int(((bv > dlo) & (bv < dhi)).all(axis=1).sum()), 0, 'Canopy drape clips Bay0 bed')
 
-        # 6. Coplanar Z-fighting regression lock on new teahouse_kitchen_and_guestrooms geometry
-        new_idx = np.flatnonzero(new_mask)
-        a, b, c = ti[new_idx].transpose(1, 0, 2)
+        # 5b. Zero-floating-component guard across all new teahouse_kitchen_and_guestrooms geometry
+        all_cids = np.unique(cids)
+        cid_lo = {c: lo[cids == c].min(axis=0) for c in all_cids}
+        cid_hi = {c: hi[cids == c].max(axis=0) for c in all_cids}
+        new_cids = list(np.unique(cids[base_n:]))
+        new_cid_set = set(new_cids)
+        old_cids = [c for c in all_cids if c not in new_cid_set]
+        old_los = np.array([cid_lo[c] for c in old_cids])
+        old_his = np.array([cid_hi[c] for c in old_cids])
+        new_los = np.array([cid_lo[c] for c in new_cids])
+        new_his = np.array([cid_hi[c] for c in new_cids])
+        tol = 0.1
+        anchored = set()
+        for c in new_cids:
+            clo, chi = cid_lo[c], cid_hi[c]
+            if (clo[2] <= 0.5
+                    or (chi[2] >= 364.0 and clo[2] < 400.0)
+                    or chi[2] >= 1070.0
+                    or np.any((old_los <= chi + tol).all(axis=1) & (old_his >= clo - tol).all(axis=1))):
+                anchored.add(c)
+        adj = {c: [] for c in new_cids}
+        for i, c in enumerate(new_cids):
+            hits = np.flatnonzero((new_los <= new_his[i] + tol).all(axis=1) & (new_his >= new_los[i] - tol).all(axis=1))
+            for j in hits:
+                if i != j:
+                    adj[c].append(new_cids[j])
+        visited = set(anchored)
+        queue = list(anchored)
+        while queue:
+            u = queue.pop()
+            for v in adj[u]:
+                if v not in visited:
+                    visited.add(v)
+                    queue.append(v)
+        floating = [int(c) for c in new_cids if c not in visited]
+        self.assertEqual(floating, [], f'Floating new components in GrandTeahouse_Int: {floating}')
+
+        # 6. Coplanar Z-fighting regression lock (new-vs-new AND new-vs-existing interior geometry)
+        all_idx = np.arange(len(ti))
+        a, b, c = ti.transpose(1, 0, 2)
         nv = np.cross(b - a, c - a)
         ln = np.linalg.norm(nv, axis=1)
         ok = ln > 1e-5
-        new_idx, nv = new_idx[ok], nv[ok] / ln[ok, None]
-        pd = np.einsum('ij,ij->i', nv, ti[new_idx, 0])
+        all_idx, nv = all_idx[ok], nv[ok] / ln[ok, None]
+        pd = np.einsum('ij,ij->i', nv, ti[all_idx, 0])
         planes = {}
-        for il, idx in enumerate(new_idx):
+        for il, idx in enumerate(all_idx):
             key = (round(float(nv[il,0]),2), round(float(nv[il,1]),2), round(float(nv[il,2]),2), round(float(pd[il])*10)/10.0)
-            planes.setdefault(key, []).append(idx)
+            planes.setdefault(key, []).append(int(idx))
         def _clip2d(subj, clip):
             out = list(subj)
             for k in range(len(clip)):
@@ -733,7 +771,7 @@ class TestShuangjinSites(unittest.TestCase):
             return np.asarray(out) if len(out) >= 3 else np.empty((0,2))
         mixed_pairs, large_plane_areas = 0, []
         for pkey, idxs in planes.items():
-            if len(idxs) < 2:
+            if len(idxs) < 2 or not any(idx >= base_n for idx in idxs):
                 continue
             drop = int(np.argmax(np.abs(pkey[:3])))
             ax = [k for k in range(3) if k != drop]
@@ -746,6 +784,8 @@ class TestShuangjinSites(unittest.TestCase):
             plane_area = 0.0
             for i in range(len(idxs)):
                 for j in range(i+1, len(idxs)):
+                    if idxs[i] < base_n and idxs[j] < base_n:
+                        continue
                     if bbs[i][1][0]<=bbs[j][0][0]+1e-3 or bbs[j][1][0]<=bbs[i][0][0]+1e-3 or bbs[i][1][1]<=bbs[j][0][1]+1e-3 or bbs[j][1][1]<=bbs[i][0][1]+1e-3:
                         continue
                     inter = _clip2d(p2s[i], p2s[j])

@@ -1085,8 +1085,8 @@ def teahouse_kitchen_and_guestrooms(m):
         sx = 1 if px == -858 else -1
         m.beam(DRY, (px + sx * 10, -546, 268), (px + sx * 76, -546, 334), 9, 10)
         m.beam(DRY, (px, -536, 282), (px, -482, 344), 8, 9)
-    # Carved Song key-fret frieze & hanging timber lantern centered cleanly above the prep bay
-    m.box('key', kcx, ky0 - 4, 322, kw - 24, 3, 12)
+    # Carved Song key-fret frieze (seated into front eaves girder y=-560) & hanging timber lantern
+    m.box('key', kcx, ky0 - 2.5, 322, kw - 24, 4, 12)
     m.box(DRY, -675, -408, 305, 4, 4, 51.5)
     framed_lantern(m, -675, -408, 276, 22, 28, DRY, PAPER, inset_core=True)
 
@@ -1126,18 +1126,18 @@ def teahouse_kitchen_and_guestrooms(m):
     m.box(DRY, hx, hy + 18, 270, 58, 40, 7)
     m.box(DRY, hx, hy + 18, 356, 60, 42, 8.5)
 
-    # Floor-anchored & wall-backed 2-tier kitchen crockery & spice rack (shifted east to clear KitchenReverse)
-    # Vertical posts seat solidly on floor (z=0) and back flush into interior_gate wall face (y=-206).
+    # Floor-anchored & wall-backed low 2-tier kitchen crockery & spice dresser (z=0..97 stays cleanly
+    # below the west-court window sill z=99..109 and glazed fanlight z=116..285 -> zero sill Z-fighting!).
     for bx in (-780, -720, -660):
-        m.box(DRY, bx, -207, 0, 6, 8, 176, hit=True)
-    m.box(DRY, -720, -207, 176, 132, 9, 6)
-    for sz in (104, 142):
-        m.box(DRY, -720, -221, sz, 124, 20, 5)
+        m.box(DRY, bx, -207, 0, 6, 8, 97, hit=True)
+    m.box(DRY, -720, -208, 92.5, 132, 7, 5.5)
+    for sz in (50, 86):
+        m.box(DRY, -720, -220.5, sz, 124, 21, 5)
         for bx in (-780, -720, -660):
-            m.beam(DRY, (bx, -211.5, sz - 18), (bx, -228, sz - 0.5), 4.5, 5.5)
+            m.beam(DRY, (bx, -209.0, sz - 18), (bx, -228, sz + 1.0), 4.5, 5.5)
     for j in range(4):
-        m.turned('lotus', -762 + j * 28, -222, 109, [(6.5, 0), (9.5, 9), (6.5, 17)], 18)
-        m.turned('stock', -758 + j * 28, -222, 147, [(6.0, 0), (8.5, 8), (5.5, 15)], 18)
+        m.turned('lotus', -762 + j * 28, -222, 55, [(6.5, 0), (9.5, 9), (6.5, 17)], 18)
+        m.turned('stock', -758 + j * 28, -222, 91, [(6.0, 0), (8.5, 8), (5.5, 15)], 18)
 
     # --- 2. Floor 2 Guestrooms Suite Craft (z = 740..1080, ART-026 Lock B Ink & Celadon) ---
     # Exposed Song timber ceiling girders & secondary rafters (z=1062..1080 -> >= 322 cm headroom everywhere!)
@@ -1162,8 +1162,8 @@ def teahouse_kitchen_and_guestrooms(m):
             m.box(DRY, 0, 0, 84, yl, 18, 10)
             lattice(m, 0, 94, yl - 14, 160, 2)
             m.box(DRY, 0, 0, 254, yl, 18, 12)
-            m.box('key', 0, -9, 268, yl - 12, 3, 24)
-            m.box('key', 0, 9, 268, yl - 12, 3, 24)
+            m.box('key', 0, -6.5, 268, yl - 12, 3, 24)
+            m.box('key', 0, 6.5, 268, yl - 12, 3, 24)
             m.box(LIME, 0, 0, 266, yl - 8, 12, 54)
             m.box(DRY, 0, 0, 314, yl, 18, 10)
     for jy in (-4, 192):
@@ -1172,9 +1172,9 @@ def teahouse_kitchen_and_guestrooms(m):
     m.box(DRY, dx, 94, 1053, 22, 216, 12)
     with m.at(dx, 94, 1008, PI / 2):
         lattice(m, 0, 0, 178, 45, 1)
-    for jy in (-24, 212):
-        m.box(DRY, dx + 18, jy, 956, 22, 8, 8)
-        framed_lantern(m, dx + 26, jy, 926, 18, 24, DRY, PAPER, inset_core=True)
+    for jy in (-6, 194):
+        m.box(DRY, dx + 16, jy, 956, 20, 8, 8)
+        framed_lantern(m, dx + 24, jy, 926, 18, 24, DRY, PAPER, inset_core=True)
 
     # ART-026 Lock B Ink & Celadon Four-Poster Canopy Frame around reposed Bed Bay0 ([-365..-273, 18..202, 740..795])
     # Corner posts & pleated drapes sit strictly outside Bay0 AABB with zero overlap & zero coplanar z-fighting.
@@ -1185,20 +1185,20 @@ def teahouse_kitchen_and_guestrooms(m):
     for px in (bx0, bx1):
         for py in (by0, by1):
             m.box(DRY, px, py, 740, 6.5, 6.5, 250, hit=True)
-            m.box(DRY, px, py, 992.5, 9.5, 9.5, 4.5)
+            m.box(DRY, px, py, 991.0, 9.5, 9.5, 6.0)
     for py in (by0, by1):
         m.box(DRY, bcx, py, 984, bw + 6, 7, 8)
-        m.box('key', bcx, py + (3.5 if py == by1 else -3.5), 964, bw - 8, 3, 18)
+        m.box('key', bcx, py + (3.0 if py == by1 else -3.0), 964, bw - 4, 2.5, 22.5)
     for px in (bx0, bx1):
         m.box(DRY, px, bcy, 984.5, 7, bd - 7, 7)
-        m.box('key', px + (3.5 if px == bx1 else -3.5), bcy, 964, 3, bd - 8, 18)
-    # Pleated ivory bed drapes gathered strictly outside Bay0 (y <= 14.3 at headboard; x >= -270.85 at foot-east)
+        m.box('key', px + (3.0 if px == bx1 else -3.0), bcy, 964, 2.5, bd - 4, 22.5)
+    # Pleated ivory bed drapes seated cleanly into canopy top rails (z=987) and strictly outside Bay0
     for k in range(3):
-        m.box(PAPER, bx0 + 8 + k * 5.5, by0 + 4.5 + (k % 2) * 0.8, 764, 3.5, 6.0, 214)
-        m.box(PAPER, bx1 - 8 - k * 5.5, by0 + 4.5 + (k % 2) * 0.8, 764, 3.5, 6.0, 214)
-        m.box(PAPER, bx1 - 4.5 - (k % 2) * 0.6, by1 - 10 - k * 9.5, 764, 3.5, 7.0, 214)
-    # Canopy top fabric valance dust-cloth + warm hanging bedside lantern seated directly into rafter rv=116
-    m.box(PAPER, bcx, bcy, 991.5, bw - 8, bd - 8, 1.5)
+        m.box(PAPER, bx0 + 8 + k * 5.5, by0 + 4.5 + (k % 2) * 0.8, 764, 3.5, 6.0, 223)
+        m.box(PAPER, bx1 - 8 - k * 5.5, by0 + 4.5 + (k % 2) * 0.8, 764, 3.5, 6.0, 223)
+        m.box(PAPER, bx1 - 4.0 - (k % 2) * 0.5, by1 - 10 - k * 9.5, 764, 3.5, 7.0, 223)
+    # Canopy top fabric valance dust-cloth seated into all 4 top rails + hanging bedside lantern into rafter rv=116
+    m.box(PAPER, bcx, bcy, 989.5, bw - 4, bd - 4, 1.5)
     m.box(DRY, -205, 116, 1002.5, 4, 4, 71.5)
     framed_lantern(m, -205, 116, 974, 20, 26, DRY, PAPER, inset_core=True)
 
