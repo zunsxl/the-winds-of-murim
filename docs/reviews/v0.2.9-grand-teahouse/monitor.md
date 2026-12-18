@@ -6,8 +6,8 @@
 Execute on one exclusive GPU/editor worktree (syncing to `TWOM_WIN_MIRROR_DIR` first if running via WSL2):
 
 1. **`sj-import` (Delta or Full Import):** Reimport the 2 rebuilt `ART-025` landmark FBXs:
-   - `Staging/Meshes/Shuangjin/Landmarks/SM_Landmark_GrandTeahouse_Ext.fbx` (`208,844 tris`, `951 UBX`)
-   - `Staging/Meshes/Shuangjin/Landmarks/SM_Landmark_GrandTeahouse_Int.fbx` (`58,720 tris`, `257 UBX`)
+   - `Staging/Meshes/Shuangjin/Landmarks/SM_Landmark_GrandTeahouse_Ext.fbx` (`210,440 tris`, `957 UBX`)
+   - `Staging/Meshes/Shuangjin/Landmarks/SM_Landmark_GrandTeahouse_Int.fbx` (`59,476 tris`, `259 UBX`)
 2. **`sj-rebind`:** Rebind all 11 preserved material slots (exact catalog order, zero new material instances):
    - **`SM_Landmark_GrandTeahouse_Ext` (6 slots):**
      1. `TimberWrap` → `/Game/Environment/Shuangjin/Architecture/MI_SJ_Architecture_TimberWrap`
@@ -40,5 +40,5 @@ Execute on one exclusive GPU/editor worktree (syncing to `TWOM_WIN_MIRROR_DIR` f
 | `NightAtrium` (`7A`) | `(10660, -2492, 968)` | `-27.5797° / +8.2325° / 75°` | Spring Night 23:00 Clear | Warm lantern amber pools vs cool moonlit indigo contrast under Lumen GI + `DEC-128` night exposure |
 
 ## 3. Release Hold Note (`PT-15` & `AC-026`)
-- **`PT-15` Hold:** Confirm `Epic 2560×1440` (`p95 <= 16.6 ms`, `meanGpu <= 15.1 ms`, `peakDrawCalls <= 1,400`, `VRAM <= 3,584 MiB`) and `Low 1920×1080` (`p95 <= 16.6 ms`, `peakDrawCalls <= 900`, `VRAM <= 1,536 MiB`) after importing the `+29,668` combined landmark triangles (`+15,156 Ext`, `+14,512 Int`).
+- **`PT-15` Hold:** Confirm `Epic 2560×1440` (`p95 <= 16.6 ms`, `meanGpu <= 15.1 ms`, `peakDrawCalls <= 1,400`, `VRAM <= 3,584 MiB`) and `Low 1920×1080` (`p95 <= 16.6 ms`, `peakDrawCalls <= 900`, `VRAM <= 1,536 MiB`) after importing the `+32,020` combined landmark triangles (`+16,752 Ext`, `+15,268 Int`).
 - **`AC-026` Hold:** Remains `PENDING` until all eight unobstructed `Epic 2560×1440` `PT-30` Look-Lock captures are reviewed by Designer `Mode D` and independent cold `Art Reviewer` (`PROC-004`).

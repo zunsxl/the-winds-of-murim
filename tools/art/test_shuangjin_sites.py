@@ -565,6 +565,66 @@ class TestShuangjinSites(unittest.TestCase):
         self.assertGreaterEqual(checked['tabletop'], 36)
         self.assertEqual(checked['hanging'], 6)
 
+    def test_grand_teahouse_remediation_geometry(self):
+        """Guard against stage canopy coplanar overlap, eave clash, air holes, and solid lanterns."""
+        ext = mesh('SM_Landmark_GrandTeahouse_Ext')
+        inti = mesh('SM_Landmark_GrandTeahouse_Int')
+
+        # 1. ClothStage canopy coffer ceiling: zero same-normal coplanar overlaps
+        vi = np.asarray(inti.render_verts_m) * 100.0
+        ti = vi[np.asarray(inti.render_polys)]
+        lo, hi = ti.min(axis=1), ti.max(axis=1)
+        ct = ti[(lo[:,0]>=-295)&(hi[:,0]<=295)&(lo[:,1]>=325)&(hi[:,1]<=615)&(lo[:,2]>=460)&(hi[:,2]<=500)]
+        horiz = np.where((ct[:,:,2].max(axis=1) - ct[:,:,2].min(axis=1)) < 0.05)[0]
+        by_z = {}
+        for idx in horiz:
+            by_z.setdefault(round(float(ct[idx,:,2].mean()) * 20) / 20.0, []).append(idx)
+        for zkey, idxs in by_z.items():
+            sub = ct[idxs]
+            x0, x1 = sub[:,:,0].min(axis=1), sub[:,:,0].max(axis=1)
+            y0, y1 = sub[:,:,1].min(axis=1), sub[:,:,1].max(axis=1)
+            nz = np.cross(sub[:,1]-sub[:,0], sub[:,2]-sub[:,0])[:,2]
+            for i in range(len(idxs)):
+                for j in range(i+1, len(idxs)):
+                    if nz[i]*nz[j] <= 0:
+                        continue
+                    if min(x1[i],x1[j]) - max(x0[i],x0[j]) > 0.5 and min(y1[i],y1[j]) - max(y0[i],y0[j]) > 0.5:
+                        va = set(map(tuple, np.round(sub[i], 3)))
+                        vb = set(map(tuple, np.round(sub[j], 3)))
+                        self.assertGreaterEqual(len(va & vb), 2, f'Coplanar overlap on ClothStage canopy at z={zkey}')
+
+        # 2. Floor 3 intermediate eave clears balcony fascia, joists & veranda brackets
+        ve = np.asarray(ext.render_verts_m) * 100.0
+        te = ve[np.asarray(ext.render_polys)]
+        mats = np.asarray(ext.material_names)[ext.poly_material_indices]
+        loe, hie = te.min(axis=1), te.max(axis=1)
+        eave_tile = (mats=='RoofTileWrap')&(loe[:,2]>=675)&(hie[:,2]<=750)&(loe[:,1]<-325)
+        balc_wood = (mats=='TimberWrap')&(loe[:,2]>=660)&(hie[:,2]<=745)&(loe[:,1]>=-340)&(hie[:,1]<=-200)&(hie[:,1]>-335)&~(loe[:,1]<-360)
+        et_lo, et_hi = loe[eave_tile], hie[eave_tile]
+        bw_lo, bw_hi = loe[balc_wood], hie[balc_wood]
+        self.assertGreater(len(et_lo), 0)
+        overlaps = sum(1 for i in range(len(et_lo)) if ((et_lo[i]<bw_hi-0.05)&(et_hi[i]>bw_lo+0.05)).all(axis=1).any())
+        self.assertEqual(overlaps, 0, 'Floor 3 intermediate eave intersects balcony timber')
+
+        # 3. No unglazed sky-holes on North/South walls (Floors 1-3) or West court partitions
+        for xw, ym in ((-1234.0, 320.8), (1234.0, 529.2)):
+            for zm in (180.0, 560.0, 910.0):
+                cnt = int(((loe[:,0]<=xw+12)&(hie[:,0]>=xw-12)&(loe[:,1]<=ym+70)&(hie[:,1]>=ym-70)&(loe[:,2]<=zm+50)&(hie[:,2]>=zm-50)).sum())
+                self.assertGreater(cnt, 20, f'Open sky-hole on side wall x={xw} z={zm}')
+        for xm in (-761.0, 761.0):
+            cnt = int(((lo[:,0]<=xm+70)&(hi[:,0]>=xm-70)&(lo[:,1]<=-190)&(hi[:,1]>=-210)&(lo[:,2]<=240)&(hi[:,2]>=150)).sum())
+            self.assertGreater(cnt, 20, f'Open hole on west court partition x={xm}')
+
+        # 4. Exterior Door_01 & Floor 3 corner lanterns have LatticeClamp glow panels
+        for name, (x0,x1,y0,y1,z0,z1) in (
+            ('Door_01_N', (-230,-185,-1125,-1070,245,310)),
+            ('Door_01_S', (185,230,-1125,-1070,245,310)),
+            ('F3_Corner_N', (-1235,-1180,-425,-385,650,730)),
+            ('F3_Corner_S', (1180,1235,-425,-385,650,730)),
+        ):
+            in_b = (loe[:,0]>=x0)&(hie[:,0]<=x1)&(loe[:,1]>=y0)&(hie[:,1]<=y1)&(loe[:,2]>=z0)&(hie[:,2]<=z1)
+            self.assertGreaterEqual(int((in_b&(mats=='LatticeClamp')).sum()), 8, f'{name} missing LatticeClamp panels')
+
 
 if __name__=='__main__':
     unittest.main(verbosity=2)

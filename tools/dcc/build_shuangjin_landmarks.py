@@ -25,6 +25,24 @@ HALLS = {
 CLOTH = ('HouseholdClamp', .773, .268, .98, .473)
 PAPER = ('HouseholdClamp', .018, .267, .233, .48)
 BAMBOO = ('HouseholdClamp', .27, .517, .48, .735)
+LANTERN_GLOW = ('LatticeClamp', 1/16, .04, 3/16, .96)
+
+
+def framed_lantern(m, x, y, z, w, h, timber, paper_mat=None):
+    """Open timber-framed Song lantern cage with translucent paper glow core."""
+    stile = 2.6 if w >= 20 else 2.2
+    core_w = w - 4.0 if paper_mat is None else w - 3.0
+    if paper_mat is None:
+        m.box(timber, x, y, z, core_w, core_w, h,
+              finishes={2: LANTERN_GLOW, 3: LANTERN_GLOW, 4: LANTERN_GLOW, 5: LANTERN_GLOW})
+    else:
+        m.box(paper_mat, x, y, z, core_w, core_w, h)
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            m.box(timber, x + sx * (w / 2 - stile / 2), y + sy * (w / 2 - stile / 2), z, stile, stile, h)
+    m.box(timber, x, y, z + h, w + 5, w + 5, 4)
+    m.box(timber, x, y, z + h + 4, w - 2, w - 2, 2.5)
+    m.box(timber, x, y, z - 4, w + 4, w + 4, 4)
 
 
 def compound_offset(kind):
@@ -102,9 +120,7 @@ def perimeter(m, x, y, peak, style):
                     # Bracketed timber lantern hanger arms flanking Door_01 (strictly inside Y >= -1125)
                     m.box(WOOD, s*207, -46, 294, 10, 34, 10)
                     m.beam(WOOD, (s*207, -34, 262), (s*207, -58, 294), 7, 7)
-                    m.box(WOOD, s*207, -58, 260, 22, 22, 34)
-                    m.box(WOOD, s*207, -58, 294, 26, 26, 4)
-                    m.box(WOOD, s*207, -58, 256, 25, 25, 4)
+                    framed_lantern(m, s*207, -58, 258, 22, 34, WOOD)
         else:
             m.box(STONE,0,-6,-40,320,12,35,hit=True)
         with m.at(y=112 if shrine else 92):
@@ -164,7 +180,12 @@ def hall_shell(m, x, y, peak, style):
                 m.box(DRY,xx,(begin-200)/2,365,17,begin+200,95,hit=True)
                 m.box('wave',xx-10,-46,379,4,184,28)
             with m.at(xx,(y+begin)/2,z,sign*PI/2):
-                wall(m,y-begin,height,round((y-begin)/213),i+1,True)
+                if tea:
+                    # Enclose all 3 floors of North/South side walls with framed Song fanlight lattice
+                    # (no air=True sky-holes; omit exterior shutters to stay strictly inside catalog X bounds).
+                    wall(m,y-begin,height,round((y-begin)/213),i+1,False,fanlight=True)
+                else:
+                    wall(m,y-begin,height,round((y-begin)/213),i+1,True)
         if z:
             with m.at(mid,-200,z):
                 if i==1:
@@ -207,41 +228,48 @@ def hall_shell(m, x, y, peak, style):
             for u in range(int(left + 48), int(right - 47), 76):
                 m.box(WOOD, u, -310, z - 28, 10, 44, 10)
             teahouse_rail(m, mid, -314, z, half*2 - 36, WOOD)
-            # Intermediate upturned curved Song barrel-tile eave skirt projecting west from Floor 2/3 transition
-            # Slopes gently outward from y=-200, z=736 down to y=-368, z=692 with upturned corners!
+            # Continuous timber eave ledger beam mounted on fascia above veranda brackets (z=728..740 > bracket top 725)
+            m.box(WOOD, mid, -333.5, z - 12, half*2 - 20, 5, 12)
+            # Intermediate upturned curved Song barrel-tile eave skirt projecting west from eave ledger
+            # Starts strictly west of fascia (-331), joists (-332), and veranda brackets (-336) -> ZERO intersection!
             eave_span = half - 14
             n_ribs = 44
+            y_eave_back, y_eave_front = -336.5, -428.0
             for k in range(n_ribs + 1):
                 t = k / n_ribs
                 ux = mid + (2*t - 1) * eave_span
-                # Subtle corner upturn at outer 18% of span (Song flying eaves!)
+                # Subtle corner upturn at outer 22% of span (Song flying eaves!)
                 edge_f = max(0.0, (abs(2*t - 1) - 0.78) / 0.22)
-                lift_z = 26.0 * (edge_f ** 2)
-                p_back = (ux, -202, z - 4)
-                p_front = (ux, -366, z - 48 + lift_z)
+                lift_z = 24.0 * (edge_f ** 2)
+                p_back = (ux, y_eave_back, z - 2)
+                p_front = (ux, y_eave_front, z - 38 + lift_z)
                 if k < n_ribs:
                     # Curved clay tile deck segment
                     t2 = (k + 1) / n_ribs
                     ux2 = mid + (2*t2 - 1) * eave_span
                     edge_f2 = max(0.0, (abs(2*t2 - 1) - 0.78) / 0.22)
-                    lift_z2 = 26.0 * (edge_f2 ** 2)
-                    p_b2 = (ux2, -202, z - 4)
-                    p_f2 = (ux2, -366, z - 48 + lift_z2)
+                    lift_z2 = 24.0 * (edge_f2 ** 2)
+                    p_b2 = (ux2, y_eave_back, z - 2)
+                    p_f2 = (ux2, y_eave_front, z - 38 + lift_z2)
                     # Joinery.solid winds the upper ring counterclockwise from +Z.
                     # Start at the street edge (negative Y) and advance along +X.
                     top = [p_front, p_f2, p_b2, p_back]
                     m.solid(TILE, [(u, v, h - 6) for u, v, h in top] + top)
                 # Individual Song barrel-tile rib + drip roll
                 barrel(m, p_back, p_front, 5.2)
-                # Exposed eave rafter tail directly beneath every 2nd rib
+                # Exposed eave rafter tail directly beneath every 2nd rib (z >= 725 at y=-332, clear of brackets <= 724)
                 if k % 2 == 0:
-                    m.beam(WOOD, (ux, -204, z - 12), (ux, -356, z - 55 + lift_z), 7, 9)
-            # Decorative hanging eave corner lanterns on Floor 3 balcony
+                    m.beam(WOOD, (ux, y_eave_back, z - 11.5), (ux, y_eave_front + 8.0, z - 46 + lift_z), 7, 7)
+            # Decorative framed glowing corner lanterns hanging cleanly from the upturned Floor 3 eave corners
             for s in (-1, 1):
                 lx = mid + s * (eave_span - 24)
-                m.box(WOOD, lx, -342, z - 44, 5, 5, 22)
-                m.box(WOOD, lx, -342, z - 74, 24, 24, 32)
-                m.box(WOOD, lx, -342, z - 42, 30, 30, 5)
+                ly = -404.0
+                edge_l = max(0.0, ((eave_span - 24) / eave_span - 0.78) / 0.22)
+                lift_l = 24.0 * (edge_l ** 2)
+                frac_l = (ly - y_eave_back) / (y_eave_front - y_eave_back)
+                z_soffit = (z - 8.0) + frac_l * ((z - 44.0 + lift_l) - (z - 8.0))
+                m.box(WOOD, lx, ly, z_soffit - 18, 4, 4, 20)
+                framed_lantern(m, lx, ly, z_soffit - 52, 24, 32, WOOD)
     for s in (-1,1):
         count_b = range(-5, 6) if (tea and s < 0) else range(-3, 4)
         for j in count_b:
@@ -312,12 +340,10 @@ def interior_gate(m, x, pitch, motif):
                 m.box(DRY, s*184, 30, 88, 162, 10, 10)
                 m.box(DRY, s*184, 30, 250, 162, 10, 10)
                 m.box(DRY, s*184, 30, 344, 162, 10, 12)
-                # Bracketed decorative wall-lamp corbels flanking Door_02
+                # Bracketed decorative wall-lamp corbels flanking Door_02 (framed with slender corner timber stiles)
                 m.box(DRY, s*118, 38, 224, 10, 28, 10)
                 m.beam(DRY, (s*118, 26, 198), (s*118, 48, 224), 7, 7)
-                m.box(PAPER, s*118, 48, 198, 18, 18, 24)
-                m.box(DRY, s*118, 48, 222, 22, 22, 4)
-                m.box(DRY, s*118, 48, 194, 22, 22, 4)
+                framed_lantern(m, s*118, 48, 196, 19, 24, DRY, PAPER)
         right = 114 if shrine else x
         for s in (-1,1):
             end = right if s>0 else x
@@ -332,7 +358,7 @@ def interior_gate(m, x, pitch, motif):
             m.box(DRY,s*275,0,-18,20,52,pitch+4,hit=True)
             length = end-284
             with m.at(s*(284+length/2),0):
-                wall(m,length,pitch-16,max(1,round(length/305)),2,True,sill=108)
+                wall(m,length,pitch-16,max(1,round(length/305)),2,not tea,sill=108,fanlight=tea)
             m.box(motif,s*169,-34,244,96,4,19)
         m.box(DRY,(right-x)/2,0,pitch-16,x+right,51,16,hit=True)
 
@@ -775,16 +801,19 @@ def stage(m):
         m.box(DRY, sign * 268, 456.5, 470, 32, 236, 16)
         m.box(DRY, sign * 274, 456.5, 484, 42, 238, 9)
     # Recessed timber coffer beams + dark-timber deck + decorative stepped ridge frame on top (seen from UpperGallery!)
+    # Stagger Z between primary longitudinal girders (z=465..481) and segmented transverse joists (z=468..482)
+    # so ZERO faces are coplanar anywhere on the canopy ceiling!
     for u in (-160, 0, 160):
-        m.beam(DRY, (u, 338, 474), (u, 576, 474), 14, 16)
+        m.beam(DRY, (u, 337, 473), (u, 578, 473), 14, 16)
     for v in (392, 456, 520):
-        m.beam(DRY, (-252, v, 474), (252, v, 474), 14, 16)
+        for x0, x1 in ((-252, -166.5), (-153.5, -6.5), (6.5, 153.5), (166.5, 252)):
+            m.beam(DRY, (x0, v, 475), (x1, v, 475), 12, 14)
     m.box(DRY, 0, 456.5, 480, 512, 238, 5)
-    # Subtle stepped central timber crown cap & cross-ribs on top of the canopy deck
-    m.box(DRY, 0, 456.5, 485, 440, 180, 6)
-    m.box(DRY, 0, 456.5, 491, 360, 112, 5)
+    # Subtle stepped central timber crown cap & cross-ribs on top of the canopy deck (zero coplanar overlaps)
+    m.box(DRY, 0, 456.5, 484.5, 440, 180, 6.5)
+    m.box(DRY, 0, 456.5, 490.5, 360, 112, 5.5)
     for u in (-165, -55, 55, 165):
-        m.box(DRY, u, 456.5, 485, 8, 226, 7.5)
+        m.box(DRY, u, 456.5, 484.2, 8, 226, 8.3)
 
     # 6. Rear stage balustrade & clean dark-timber screen frames (zero salmon rail, zero stretched UV!)
     teahouse_rail(m, 0, 590, 39, 520, DRY, accent=True)
