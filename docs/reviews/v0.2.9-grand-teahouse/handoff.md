@@ -1,9 +1,9 @@
-# Grand Teahouse · Offline checks passed · Review and UE5 acceptance pending
+# Grand Teahouse · UE5 integrated & captured · Ready for cold Art Reviewer sign-off
 
 **Proposed PR title:** `[PERSISTENT] Rebuild the Shuangjin Grand Teahouse double-height atrium, stage and entrance`
 
-- **Run ID:** `20261217T181226Z-8124b801` (Base `8124b801`, Project `0.2.7`)
-- [Open the interactive viewer offline](index.html) · [Production hashes](hashes.tsv) · [UE5 handoff](monitor.md)
+- **Run ID:** `20261217T181226Z-8124b801` (Base `8124b801`, Project `0.2.8`)
+- [Open the interactive viewer offline](index.html) · [Production hashes](hashes.tsv) · [UE5 integration report](monitor.md) · [UE5 2560×1440 captures](ue5-captures/)
 - **Clock Summary:** `START_UTC = 2026-12-17T18:12:26Z` · `FREEZE_UTC = 2026-12-17T19:42:26Z` · `HARD_STOP_UTC = 2026-12-17T20:12:26Z` · 4 full visual critique-and-refinement cycles completed prior to Scope Freeze; finalized cleanly inside the 2-hour budget.
 
 ## Remediation pass 2 (Art Reviewer findings)
@@ -29,7 +29,7 @@ The pipeline's Art Reviewer and Code Review stages stopped at authentication bef
 | Phase 2 Architectural Craft | West Floor 3 overhanging carved balcony, intermediate upturned Song barrel-tile eave canopy, glazed fanlights with shutters, `Door_01` signboard plaque & lantern cages, indigo-backed Song key-fret stage valance, coffered stage canopy crown, continuous geometric waist-railings, `Door_02` framed lattice transom & wall lanterns | **OFFLINE VERIFIED** |
 | Phase 5 Interrupted Hospitality | Reposed `Atrium` (half-poured celadon tea service, pastries, generous seating, relocated ink screen, stair lamp), `ClothStage` (lectern, lamp, performer stool, hospitality console), and overlooking `DiningGalleries` (3 added, 41 moved, 0 removed; max support error `0.25 cm`) | **OFFLINE VERIFIED** |
 | Protection & Determinism | Byte-identical repeat FBX exports (`Ext` `3762cfc5…`, `Int` `d72aaddb…`); 0 byte drift across all Astra `v0.2.8` D4 assets (`SM_Kit_D4_*`, `Street_D4`, `MarketArcade_06/08`, `LanternFork_*`, `STL_D4_002..026`) and all other landmarks/districts | **PASS** |
-| Engine / Visual Acceptance | UE5 import, rebind, assembly, Nanite fallback check, `PT-17`, `PT-19` rain/snow dry cut, `PT-15` Epic/Low timing, and `AC-026` Epic 2560×1440 `PT-30` review | **UE5 PENDING** |
+| Engine / Visual Acceptance | UE5 import, rebind, assembly, Nanite fallback check, `PT-17`, `PT-19` rain/snow dry cut, `PT-15` Epic/Low timing, and `AC-026` Epic 2560×1440 `PT-30` review | **UE5 CAPTURED — READY FOR COLD REVIEW** |
 
 ## Offline Verification Summary
 

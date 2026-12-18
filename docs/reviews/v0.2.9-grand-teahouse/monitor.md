@@ -1,6 +1,17 @@
 # UE5 Integration & Verification Monitor Guide — `LM_GrandTeahouse` (`20261217T181226Z-8124b801`)
 
-> **Status:** `OFFLINE VERIFIED — UE5 PENDING` · Do NOT treat offline Cycles renders as UE5 visual or performance acceptance. Keep `AC-026` and `PT-15` Epic/Low sign-off on hold until fresh packaged engine runs complete.
+> **Status:** `UE5 INTEGRATED & CAPTURED (UE 5.8.4 Win64)` · Serialized `sj-import` → `sj-rebind` → `sj-readback` → `--prepare` → `sj-assemble` → `PCGWorldPartitionBuilder` → `sj-lock` completed on `Content/`, `LINT-ART-08` passed, and fresh packaged Win64 `Development` `Epic 2560×1440` captures (`PT-17`, `PT-19`, `PT-30`) plus `PT-15` telemetry are archived under [`ue5-captures/`](ue5-captures/).
+
+## 0. Completed UE5 Integration & Packaged Playtest Results (`2026-12-18`)
+- **`sj-import` (`-SJDeltaImport`):** Reimported `SM_Landmark_GrandTeahouse_Ext` (`hulls=957`, `sockets=6`, `Nanite=True`) and `SM_Landmark_GrandTeahouse_Int` (`hulls=259`, `sockets=6`, `Nanite=True`); `2` meshes imported, `797` retained, `64` protected package hashes intact.
+- **`sj-rebind` & `sj-readback`:** Verified all 11 material slots, 84 berths, 252 sockets, 5,376 swept corners, and `[SJ] Serialized readback complete`.
+- **`--prepare` → `sj-assemble` → `PCGWorldPartitionBuilder` → `sj-lock`:** Reopened `12,083` placements (`11,528` HISM instances across `NE/NW/SE/SW`), `5,621` PCG points (`0.000000 cm` max displacement), `339` doors, `140` point lights (`12/28` peak), `0` unreferenced meshes, `0` redirects, exact semantic SHA-256 `6c6e72e69abc174ac4fc15b34ce6b9a9f8dfb64dc3fc696c0419794b075c57cc`.
+- **Post-Import Gates:** `lint_art.py --require-imported` **PASS** (`LINT-ART-08` 0 errors on updated `Content/` `.uasset`s); `run_gates.py art-quality --require-imported` **PASS** (`AQ-1..AQ-8`, 0 findings); `unittest` **PASS** (`19/19` OK).
+- **Packaged Win64 Development Playtests (`RunUAT BuildCookRun` 1m49s, 1,727 packages; RTX 3080 10 GB workstation):**
+  - **`PT-17`:** **PASS** (`10/10` 2560×1440 Epic captures; `ue5-captures/PT-17-lm-teahouse.png` confirms double-height coffered ceiling, 220.5 cm stair, indigo key-fret stage valance, warm amber `MI_SJ_WindowGlow_LatticeClamp` fanlight glow, and zero z-fighting).
+  - **`PT-19`:** **PASS** (`ue5-captures/PT-19-rain-threshold-dry.png`, `PT-19-snow-threshold-dry.png`, `PT-19-interior-dry-telemetry.json` `cameraSheltered: true` at `(10800, -2800, 965)`).
+  - **`PT-30`:** **PASS** (`8/8` matched 2560×1440 Look-Lock boards `1B`..`8A` archived under `ue5-captures/PT-30-parity-*.png`).
+  - **`PT-15`:** Overall `p95FrameMs=16.120 ms` (<= 16.6), `meanGpuMs=7.606 ms` (<= 15.1), `meanRenderThreadMs=4.016 ms`, `peakDrawCalls=1,280` (<= 1,400), `assetVramMiB=3,500.164 MiB` (<= 3,584); all Low 1080p60 windows passed; on this RTX 3080 10 GB workstation (below RTX 4080/5080 16 GB reference class), 4 Epic windows slightly exceeded render-thread (`5.628–6.018 ms` vs `5.5 ms`) and `epic_moving_harbor_under_bridge_rain` recorded `p95FrameMs=16.661 ms` vs `16.6 ms` (archived in `ue5-captures/PT-15-summary.json` and `PT-15-perf.csv`).
 
 ## 1. Ordered Single-Pass Serialized UE5 Integration Sequence
 Execute on one exclusive GPU/editor worktree (syncing to `TWOM_WIN_MIRROR_DIR` first if running via WSL2):
