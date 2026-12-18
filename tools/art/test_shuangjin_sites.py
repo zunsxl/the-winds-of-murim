@@ -625,6 +625,181 @@ class TestShuangjinSites(unittest.TestCase):
             in_b = (loe[:,0]>=x0)&(hie[:,0]<=x1)&(loe[:,1]>=y0)&(hie[:,1]<=y1)&(loe[:,2]>=z0)&(hie[:,2]<=z1)
             self.assertGreaterEqual(int((in_b&(mats=='LatticeClamp')).sum()), 8, f'{name} missing LatticeClamp panels')
 
+    def test_grand_teahouse_kitchen_and_guestrooms(self):
+        """Guard Kitchen veranda shelter, Guestrooms walkway headroom, and study screen non-coplanarity."""
+        _, local_faces = next(teahouse_surfaces())
+        underside = local_faces[:,::-1]*[1,1,-1]
+        # 1. All 6 Kitchen working stations have finite overhead shelter (veranda roof <= 368 cm)
+        k_pts = np.array([[-580.,-320.,0.],[-741.,-382.,0.],[-428.,-388.,0.],
+                          [-580.,-475.,0.],[-740.,-250.,0.],[-452.,-278.,0.]])
+        k_fz = surface(local_faces, k_pts, 30.)
+        k_q = k_pts.copy(); k_q[:,2] = -(k_fz + 350.)
+        k_cz = -surface(underside, k_q, 300.)
+        self.assertTrue(np.isfinite(k_cz).all(), f'Unsheltered Kitchen probe: {k_cz}')
+        self.assertGreaterEqual(float((k_cz[:4] - k_fz[:4]).min()), 320.0)
+
+        # 2. Guestrooms arrival, portal, center & study walkways preserve >= 320 cm headroom
+        g_pts = np.array([[-420.,200.,740.],[0.,-100.,740.],[0.,80.,740.],[247.,117.,740.],[0.,260.,740.]])
+        g_fz = surface(local_faces, g_pts, 30.)
+        g_q = g_pts.copy(); g_q[:,2] = -(g_fz + 240.)
+        g_cz = -surface(underside, g_q, 200.)
+        self.assertTrue(np.isfinite(g_cz).all(), 'Missing Guestrooms ceiling')
+        self.assertGreaterEqual(float((g_cz - g_fz).min()), 320.0)
+
+        # 3. Kitchen & Guestrooms architectural geometry & placements present
+        inti = mesh('SM_Landmark_GrandTeahouse_Int')
+        vi = np.asarray(inti.render_verts_m)*100.0
+        ti = vi[np.asarray(inti.render_polys)]
+        lo, hi = ti.min(axis=1), ti.max(axis=1)
+        k_tris = int(((hi[:,0]>=-900)&(lo[:,0]<=-310)&(hi[:,1]>=-590)&(lo[:,1]<=-205)&(hi[:,2]>=5)&(lo[:,2]<=375)).sum())
+        g_tris = int(((hi[:,0]>=-460)&(lo[:,0]<=460)&(hi[:,1]>=-190)&(lo[:,1]<=360)&(hi[:,2]>=745)&(lo[:,2]<=1079)).sum())
+        self.assertGreaterEqual(k_tris, 2500)
+        self.assertGreaterEqual(g_tris, 2000)
+        d4 = placements(4)
+        self.assertGreaterEqual(sum(1 for k in d4 if k.startswith('LM_GrandTeahouse_Sp_Kitchen_')), 11)
+        self.assertGreaterEqual(sum(1 for k in d4 if k.startswith('LM_GrandTeahouse_Sp_Guestrooms_')), 13)
+
+        # 4. Attachment & non-floating guards (PR #34 art-review remediation):
+        #    - Kitchen spice rack anchored to floor (z=0) and wall face (y=-206)
+        #    - Kitchen chimney flue & veranda roof deck seated into Ext Floor 1 balcony soffit (z>=364.5)
+        #    - Guestrooms bedside lantern rod seated into overhead rafter rv=116 (z>=1072)
+        base_n = 59476
+        new_mask = np.arange(len(ti)) >= base_n
+        sr = new_mask & (hi[:,0]>=-790) & (lo[:,0]<=-650) & (hi[:,1]>=-240) & (lo[:,1]<=-200) & (hi[:,2]>=0) & (lo[:,2]<=185)
+        self.assertTrue(sr.any(), 'Missing Kitchen spice rack')
+        self.assertLessEqual(float(lo[sr,2].min()), 0.5, 'Kitchen spice rack not floor-anchored')
+        self.assertGreaterEqual(float(hi[sr,1].max()), -206.0, 'Kitchen spice rack detached from wall')
+
+        hf = new_mask & (hi[:,0]>=-565) & (lo[:,0]<=-495) & (hi[:,1]>=-250) & (lo[:,1]<=-195) & (hi[:,2]>=270)
+        self.assertTrue(hf.any(), 'Missing Kitchen chimney flue')
+        self.assertGreaterEqual(float(hi[hf,2].max()), 364.5, 'Kitchen chimney flue detached from Ext balcony soffit')
+        self.assertGreaterEqual(float(hi[hf,1].max()), -206.0, 'Kitchen chimney flue detached from partition wall')
+
+        vr = new_mask & (hi[:,0]>=-875) & (lo[:,0]<=-320) & (hi[:,1]>=-560) & (lo[:,1]<=-320) & (hi[:,2]>=355)
+        self.assertGreaterEqual(float(hi[vr,2].max()), 364.5, 'Kitchen veranda roof deck below Ext balcony soffit')
+
+        lr = new_mask & (hi[:,0]>=-210) & (lo[:,0]<=-200) & (hi[:,1]>=112) & (lo[:,1]<=120) & (hi[:,2]>=1000)
+        self.assertTrue(lr.any(), 'Missing Guestrooms bedside lantern rod')
+        self.assertGreaterEqual(float(hi[lr,2].max()), 1072.0, 'Bedside lantern rod detached from ceiling rafter')
+
+        # 5. Canopy bed drapes must not clip placed bed Bay0
+        lm = d4['SM_Landmark_GrandTeahouse_Int']
+        bed = d4['LM_GrandTeahouse_Sp_Guestrooms_Bay0']
+        bv_world = world(np.asarray(mesh(bed['variant']).render_verts_m) * 100.0, bed)
+        ang = -math.radians(lm['yawDeg'])
+        cs, sn = math.cos(ang), math.sin(ang)
+        bv = (bv_world - lm['locationCm']) @ np.array([[cs, sn, 0], [-sn, cs, 0], [0, 0, 1]])
+        mats = np.asarray(inti.material_names)[inti.poly_material_indices]
+        drape_mask = new_mask & (mats=='HouseholdClampDry') & (lo[:,0]>=-380) & (hi[:,0]<=-260) & (lo[:,1]>=0) & (hi[:,1]<=215) & (lo[:,2]>=760) & (hi[:,2]<=990)
+        self.assertTrue(drape_mask.any(), 'Missing canopy drapes')
+        cids = component_ids(inti)
+        for cid in np.unique(cids[drape_mask]):
+            dm = cids == cid
+            dlo, dhi = lo[dm].min(axis=0), hi[dm].max(axis=0)
+            self.assertEqual(int(((bv > dlo) & (bv < dhi)).all(axis=1).sum()), 0, 'Canopy drape clips Bay0 bed')
+
+        # 5b. Zero-floating-component guard across all new teahouse_kitchen_and_guestrooms geometry
+        all_cids = np.unique(cids)
+        cid_lo = {c: lo[cids == c].min(axis=0) for c in all_cids}
+        cid_hi = {c: hi[cids == c].max(axis=0) for c in all_cids}
+        new_cids = list(np.unique(cids[base_n:]))
+        new_cid_set = set(new_cids)
+        old_cids = [c for c in all_cids if c not in new_cid_set]
+        old_los = np.array([cid_lo[c] for c in old_cids])
+        old_his = np.array([cid_hi[c] for c in old_cids])
+        new_los = np.array([cid_lo[c] for c in new_cids])
+        new_his = np.array([cid_hi[c] for c in new_cids])
+        tol = 0.1
+        anchored = set()
+        for c in new_cids:
+            clo, chi = cid_lo[c], cid_hi[c]
+            if (clo[2] <= 0.5
+                    or (chi[2] >= 364.0 and clo[2] < 400.0)
+                    or chi[2] >= 1070.0
+                    or np.any((old_los <= chi + tol).all(axis=1) & (old_his >= clo - tol).all(axis=1))):
+                anchored.add(c)
+        adj = {c: [] for c in new_cids}
+        for i, c in enumerate(new_cids):
+            hits = np.flatnonzero((new_los <= new_his[i] + tol).all(axis=1) & (new_his >= new_los[i] - tol).all(axis=1))
+            for j in hits:
+                if i != j:
+                    adj[c].append(new_cids[j])
+        visited = set(anchored)
+        queue = list(anchored)
+        while queue:
+            u = queue.pop()
+            for v in adj[u]:
+                if v not in visited:
+                    visited.add(v)
+                    queue.append(v)
+        floating = [int(c) for c in new_cids if c not in visited]
+        self.assertEqual(floating, [], f'Floating new components in GrandTeahouse_Int: {floating}')
+
+        # 6. Coplanar Z-fighting regression lock (new-vs-new AND new-vs-existing interior geometry)
+        all_idx = np.arange(len(ti))
+        a, b, c = ti.transpose(1, 0, 2)
+        nv = np.cross(b - a, c - a)
+        ln = np.linalg.norm(nv, axis=1)
+        ok = ln > 1e-5
+        all_idx, nv = all_idx[ok], nv[ok] / ln[ok, None]
+        pd = np.einsum('ij,ij->i', nv, ti[all_idx, 0])
+        planes = {}
+        for il, idx in enumerate(all_idx):
+            key = (round(float(nv[il,0]),2), round(float(nv[il,1]),2), round(float(nv[il,2]),2), round(float(pd[il])*10)/10.0)
+            planes.setdefault(key, []).append(int(idx))
+        def _clip2d(subj, clip):
+            out = list(subj)
+            for k in range(len(clip)):
+                p0, p1 = clip[k], clip[(k+1)%len(clip)]
+                ed = p1 - p0
+                inp, out = out, []
+                if not inp:
+                    break
+                s = inp[-1]
+                for e in inp:
+                    ein = ed[0]*(e[1]-p0[1]) - ed[1]*(e[0]-p0[0]) >= -1e-7
+                    sin = ed[0]*(s[1]-p0[1]) - ed[1]*(s[0]-p0[0]) >= -1e-7
+                    if ein != sin:
+                        dv = e - s
+                        den = ed[0]*dv[1] - ed[1]*dv[0]
+                        if abs(den) > 1e-12:
+                            t = ((s[0]-p0[0])*ed[1] - (s[1]-p0[1])*ed[0]) / den
+                            out.append(s + t*dv)
+                    if ein:
+                        out.append(e)
+                    s = e
+            return np.asarray(out) if len(out) >= 3 else np.empty((0,2))
+        mixed_pairs, large_plane_areas = 0, []
+        for pkey, idxs in planes.items():
+            if len(idxs) < 2 or not any(idx >= base_n for idx in idxs):
+                continue
+            drop = int(np.argmax(np.abs(pkey[:3])))
+            ax = [k for k in range(3) if k != drop]
+            p2s, bbs = [], []
+            for idx in idxs:
+                p2 = ti[idx][:, ax]
+                if (p2[1,0]-p2[0,0])*(p2[2,1]-p2[0,1]) - (p2[1,1]-p2[0,1])*(p2[2,0]-p2[0,0]) < 0:
+                    p2 = p2[[0,2,1]]
+                p2s.append(p2); bbs.append((p2.min(axis=0), p2.max(axis=0)))
+            plane_area = 0.0
+            for i in range(len(idxs)):
+                for j in range(i+1, len(idxs)):
+                    if idxs[i] < base_n and idxs[j] < base_n:
+                        continue
+                    if bbs[i][1][0]<=bbs[j][0][0]+1e-3 or bbs[j][1][0]<=bbs[i][0][0]+1e-3 or bbs[i][1][1]<=bbs[j][0][1]+1e-3 or bbs[j][1][1]<=bbs[i][0][1]+1e-3:
+                        continue
+                    inter = _clip2d(p2s[i], p2s[j])
+                    if len(inter) >= 3:
+                        area = 0.5*abs(float(np.dot(inter[:,0], np.roll(inter[:,1],-1)) - np.dot(inter[:,1], np.roll(inter[:,0],-1))))
+                        if area > 1.0:
+                            plane_area += area
+                            if mats[idxs[i]] != mats[idxs[j]]:
+                                mixed_pairs += 1
+            if plane_area > 25.0:
+                large_plane_areas.append((pkey, round(plane_area, 1)))
+        self.assertEqual(mixed_pairs, 0, f'Mixed-material coplanar Z-fighting pairs: {mixed_pairs}')
+        self.assertEqual(large_plane_areas, [], f'Large coplanar Z-fighting planes (>25 cm2): {large_plane_areas}')
+
 
 if __name__=='__main__':
     unittest.main(verbosity=2)

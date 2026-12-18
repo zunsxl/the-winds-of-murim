@@ -1,0 +1,2 @@
+frames,validFrameSamples,validGpuSamples,viewportW,viewportH,backbufferW,backbufferH,screenPercentageActual,activeUpscalerRenderer,meanFrameMs,p95FrameMs,peakFrameMs,meanGameThreadMs,meanRenderThreadMs,meanGpuMs,peakDrawCalls,assetVramMiB,peakTextureVramMiB,peakRenderTargetMiB,naniteStreamingPoolMiB,rvtPoolAllocatedMiB,staticMeshGeometryMiB,residencyOverlapExcludedMiB,totalReportedAssetResidencyMiB
+39234,39234,39234,2560,1440,2560,1440,100.00,TSR,9.187,16.150,248.816,1.777,4.132,7.601,1315,3505.531,3505.531,2809.424,768.000,154.736,221.831,2964.160,1685.939
