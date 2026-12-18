@@ -157,6 +157,213 @@
       "flag": false
     },
     {
+      "op": "set_camera_pose",
+      "x": -6650.0,
+      "y": -9420.0,
+      "z": 410.0,
+      "yaw": -90.0,
+      "pitch": -4.0,
+      "subjectId": "BLD_D2_083_Door_01"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 8
+    },
+    {
+      "op": "assert_state",
+      "target": "door_open",
+      "output": "BLD_D2_083_Door_01",
+      "flag": false
+    },
+    {
+      "op": "interact_door"
+    },
+    {
+      "op": "wait_seconds",
+      "durationSec": 0.7
+    },
+    {
+      "op": "assert_state",
+      "target": "door_open",
+      "output": "BLD_D2_083_Door_01",
+      "flag": true
+    },
+    {
+      "op": "interact_door"
+    },
+    {
+      "op": "wait_seconds",
+      "durationSec": 0.7
+    },
+    {
+      "op": "assert_state",
+      "target": "door_open",
+      "output": "BLD_D2_083_Door_01",
+      "flag": false
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 4550.0,
+      "y": 850.0,
+      "z": 625.0,
+      "yaw": 0.0,
+      "pitch": -4.0,
+      "subjectId": "BLD_D2_091_Door_01"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 8
+    },
+    {
+      "op": "assert_state",
+      "target": "door_open",
+      "output": "BLD_D2_091_Door_01",
+      "flag": false
+    },
+    {
+      "op": "interact_door"
+    },
+    {
+      "op": "wait_seconds",
+      "durationSec": 0.7
+    },
+    {
+      "op": "assert_state",
+      "target": "door_open",
+      "output": "BLD_D2_091_Door_01",
+      "flag": true
+    },
+    {
+      "op": "interact_door"
+    },
+    {
+      "op": "wait_seconds",
+      "durationSec": 0.7
+    },
+    {
+      "op": "assert_state",
+      "target": "door_open",
+      "output": "BLD_D2_091_Door_01",
+      "flag": false
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -250.0,
+      "y": -12810.0,
+      "z": 500.0,
+      "yaw": -90.0,
+      "pitch": -4.0,
+      "subjectId": "BLD_D2_096_Door_01"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 8
+    },
+    {
+      "op": "assert_state",
+      "target": "door_open",
+      "output": "BLD_D2_096_Door_01",
+      "flag": false
+    },
+    {
+      "op": "interact_door"
+    },
+    {
+      "op": "wait_seconds",
+      "durationSec": 0.7
+    },
+    {
+      "op": "assert_state",
+      "target": "door_open",
+      "output": "BLD_D2_096_Door_01",
+      "flag": true
+    },
+    {
+      "op": "interact_door"
+    },
+    {
+      "op": "wait_seconds",
+      "durationSec": 0.7
+    },
+    {
+      "op": "assert_state",
+      "target": "door_open",
+      "output": "BLD_D2_096_Door_01",
+      "flag": false
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -5250.0,
+      "y": -9450.0,
+      "z": 430.0,
+      "yaw": -90.0,
+      "pitch": -4.0,
+      "subjectId": "BLD_D2_082"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 8
+    },
+    {
+      "op": "assert_ui",
+      "target": "door_prompt_visible",
+      "flag": false
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -3700.0,
+      "y": -2050.0,
+      "z": 445.0,
+      "yaw": -90.0,
+      "pitch": -4.0,
+      "subjectId": "BLD_D2_088"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 8
+    },
+    {
+      "op": "assert_ui",
+      "target": "door_prompt_visible",
+      "flag": false
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 4550.0,
+      "y": -550.0,
+      "z": 635.0,
+      "yaw": 0.0,
+      "pitch": -4.0,
+      "subjectId": "BLD_D2_090"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 8
+    },
+    {
+      "op": "assert_ui",
+      "target": "door_prompt_visible",
+      "flag": false
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 3850.0,
+      "y": 11100.0,
+      "z": 575.0,
+      "yaw": 180.0,
+      "pitch": -4.0,
+      "subjectId": "BLD_D2_094"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 8
+    },
+    {
+      "op": "assert_ui",
+      "target": "door_prompt_visible",
+      "flag": false
+    },
+    {
       "op": "sample_telemetry",
       "target": "PT-05",
       "output": "PT-05-assert.json"

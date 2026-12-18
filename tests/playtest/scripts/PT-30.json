@@ -28,6 +28,16 @@
     "PT-30-parity-6A-direct-reveal.png",
     "PT-30-parity-7A-crossing-garlands.png",
     "PT-30-parity-8A-eave-rain.png",
+    "PT-30-d2-subzone-a-day.png",
+    "PT-30-d2-subzone-b-day.png",
+    "PT-30-d2-subzone-c-day.png",
+    "PT-30-d2-subzone-d-day.png",
+    "PT-30-d2-subzone-e-day.png",
+    "PT-30-d2-subzone-a-dusk.png",
+    "PT-30-d2-subzone-b-night.png",
+    "PT-30-d2-subzone-e-night.png",
+    "PT-30-d2-protected-bazaar.png",
+    "PT-30-d2-protected-indigo.png",
     "PT-30-parity-index.json"
   ],
   "steps": [
@@ -237,6 +247,227 @@
       "boardFile": "ART-009-A.png",
       "subjectId": "D2_Rain_Quay_ROI",
       "output": "PT-30-parity-8A-eave-rain.png"
+    },
+    {
+      "op": "force_weather",
+      "speed": 0,
+      "flag": true
+    },
+    {
+      "op": "force_clock",
+      "year": 1,
+      "season": 0,
+      "day": 2,
+      "tickInDay": 19800,
+      "speed": 1,
+      "flag": true
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -4400.0,
+      "y": -1200.0,
+      "z": 455.0,
+      "yaw": -59.74,
+      "pitch": -1.45,
+      "subjectId": "D2_SubZoneA_Day_ROI"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 24
+    },
+    {
+      "op": "capture_screenshot",
+      "output": "PT-30-d2-subzone-a-day.png",
+      "subjectId": "D2_SubZoneA_Day_ROI"
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -2200.0,
+      "y": -11250.0,
+      "z": 460.0,
+      "yaw": 90.0,
+      "pitch": 0.79,
+      "subjectId": "D2_SubZoneB_Day_ROI"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 24
+    },
+    {
+      "op": "capture_screenshot",
+      "output": "PT-30-d2-subzone-b-day.png",
+      "subjectId": "D2_SubZoneB_Day_ROI"
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 4450.0,
+      "y": 1800.0,
+      "z": 635.0,
+      "yaw": 65.56,
+      "pitch": -0.47,
+      "subjectId": "D2_SubZoneC_Day_ROI"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 24
+    },
+    {
+      "op": "capture_screenshot",
+      "output": "PT-30-d2-subzone-c-day.png",
+      "subjectId": "D2_SubZoneC_Day_ROI"
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 3950.0,
+      "y": 9600.0,
+      "z": 560.0,
+      "yaw": 90.0,
+      "pitch": -0.98,
+      "subjectId": "D2_SubZoneD_Day_ROI"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 24
+    },
+    {
+      "op": "capture_screenshot",
+      "output": "PT-30-d2-subzone-d-day.png",
+      "subjectId": "D2_SubZoneD_Day_ROI"
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 800.0,
+      "y": 14650.0,
+      "z": 780.0,
+      "yaw": 0.0,
+      "pitch": -0.85,
+      "subjectId": "D2_SubZoneE_Day_ROI"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 24
+    },
+    {
+      "op": "capture_screenshot",
+      "output": "PT-30-d2-subzone-e-day.png",
+      "subjectId": "D2_SubZoneE_Day_ROI"
+    },
+    {
+      "op": "force_clock",
+      "year": 1,
+      "season": 0,
+      "day": 2,
+      "tickInDay": 33300,
+      "speed": 1,
+      "flag": true
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -4100.0,
+      "y": 2100.0,
+      "z": 460.0,
+      "yaw": 71.56,
+      "pitch": -1.56,
+      "subjectId": "D2_SubZoneA_Dusk_ROI"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 24
+    },
+    {
+      "op": "capture_screenshot",
+      "output": "PT-30-d2-subzone-a-dusk.png",
+      "subjectId": "D2_SubZoneA_Dusk_ROI"
+    },
+    {
+      "op": "force_clock",
+      "year": 1,
+      "season": 0,
+      "day": 2,
+      "tickInDay": 41400,
+      "speed": 1,
+      "flag": true
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -3900.0,
+      "y": -9350.0,
+      "z": 455.0,
+      "yaw": 180.0,
+      "pitch": 2.38,
+      "subjectId": "D2_SubZoneB_Night_ROI"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 24
+    },
+    {
+      "op": "capture_screenshot",
+      "output": "PT-30-d2-subzone-b-night.png",
+      "subjectId": "D2_SubZoneB_Night_ROI"
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 1150.0,
+      "y": 14650.0,
+      "z": 790.0,
+      "yaw": 0.0,
+      "pitch": -0.57,
+      "subjectId": "D2_SubZoneE_Night_ROI"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 24
+    },
+    {
+      "op": "capture_screenshot",
+      "output": "PT-30-d2-subzone-e-night.png",
+      "subjectId": "D2_SubZoneE_Night_ROI"
+    },
+    {
+      "op": "force_clock",
+      "year": 1,
+      "season": 0,
+      "day": 2,
+      "tickInDay": 19800,
+      "speed": 1,
+      "flag": true
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -5050.0,
+      "y": 140.0,
+      "z": 450.0,
+      "yaw": 0.0,
+      "pitch": 0.0,
+      "subjectId": "D2_Protected_Bazaar_ROI"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 24
+    },
+    {
+      "op": "capture_screenshot",
+      "output": "PT-30-d2-protected-bazaar.png",
+      "subjectId": "D2_Protected_Bazaar_ROI"
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -5500.0,
+      "y": 650.0,
+      "z": 445.0,
+      "yaw": -90.0,
+      "pitch": -0.55,
+      "subjectId": "D2_Protected_Indigo_ROI"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 24
+    },
+    {
+      "op": "capture_screenshot",
+      "output": "PT-30-d2-protected-indigo.png",
+      "subjectId": "D2_Protected_Indigo_ROI"
     },
     {
       "op": "quit_app"

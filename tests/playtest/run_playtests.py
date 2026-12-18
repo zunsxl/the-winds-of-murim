@@ -23,7 +23,12 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 _PLAYTEST_DIR = str(Path(__file__).resolve().parent)
 if _PLAYTEST_DIR not in sys.path:
     sys.path.insert(0, _PLAYTEST_DIR)
-from evidence.validators import DEFAULT_NEAR_PLANE_BLOCK_CM, PT30_PARITY_BOARDS  # noqa: E402
+from evidence.validators import (  # noqa: E402
+    DEC137_V0212_SCRIPT_IDS,
+    DEFAULT_NEAR_PLANE_BLOCK_CM,
+    PT30_PARITY_BOARDS,
+    PT30_V0212_EXTRA_D2_VIEWS,
+)
 
 DEFAULT_SCRIPTS_DIR = REPO_ROOT / "tests" / "playtest" / "scripts"
 DEFAULT_ROUTES_DIR = REPO_ROOT / "tests" / "playtest" / "routes"
@@ -225,6 +230,7 @@ HISTORICAL_V020_STANDARD_VIEWS: Tuple[str, ...] = tuple(
 
 EXPECTED_PNG_DIMENSIONS: Dict[str, Tuple[int, int]] = {
     "PT-03-low-d1-wharves.png": (1920, 1080),
+    "PT-03-low-d2-canal.png": (1920, 1080),
     "PT-03-low-d4-teahouse.png": (1920, 1080),
     "PT-13-settings-720p.png": (1280, 720),
     "PT-13-settings-graphics-720p.png": (1280, 720),
@@ -233,9 +239,14 @@ EXPECTED_PNG_DIMENSIONS: Dict[str, Tuple[int, int]] = {
     "PT-13-states.png": (1920, 1080),
 }
 COMPOSED_CAPTURE_PNGS = {"PT-13-states.png"}
-LOW_TIER_CAPTURE_PNGS = frozenset({"PT-03-low-d1-wharves.png", "PT-03-low-d4-teahouse.png"})
+LOW_TIER_CAPTURE_PNGS = frozenset({
+    "PT-03-low-d1-wharves.png",
+    "PT-03-low-d2-canal.png",
+    "PT-03-low-d4-teahouse.png",
+})
 RAIN_CAPTURE_PNGS = frozenset({
     "PT-09-rain.png",
+    "PT-09-d2-water-stairs-rain.png",
     "PT-18-active-t0.png",
     "PT-18-active-t1.png",
     "PT-18-paused-t0.png",
@@ -243,12 +254,17 @@ RAIN_CAPTURE_PNGS = frozenset({
     "PT-18-resumed-t0.png",
     "PT-18-resumed-t1.png",
     "PT-19-rain-threshold-dry.png",
+    "PT-19-d2-boatshed-rain.png",
+    "PT-19-d2-pavilion-rain.png",
 })
 SNOW_CAPTURE_PNGS = frozenset({
     "PT-09-snow.png",
+    "PT-09-d2-pavilion-snow.png",
     "PT-10-winter.png",
     "PT-13-hud-snow.png",
     "PT-19-snow-threshold-dry.png",
+    "PT-19-d2-boatshed-snow.png",
+    "PT-19-d2-pavilion-snow.png",
 })
 MIST_CAPTURE_PNGS = frozenset({"PT-09-mist.png"})
 
@@ -495,13 +511,20 @@ def run_local_perf_audit(
     return ok, errs, summary
 
 
+def _is_v0212_spec(spec_path: Optional[Path]) -> bool:
+    if spec_path is None:
+        return False
+    return "v0.2.12" in spec_path.as_posix().lower()
+
+
 def run_join_evidence_audit(
     captures_dir: Path,
     epic_report_path: Optional[Path] = None,
     low_report_path: Optional[Path] = None,
     comparator_dir: Optional[Path] = None,
+    spec_path: Optional[Path] = None,
 ) -> Tuple[bool, List[str], Dict[str, object]]:
-    """Run offline --join-evidence dual-tier + coverage + comparator audit."""
+    """Run offline --join-evidence dual-tier + coverage + PT-30/comparator audit."""
     from evidence.validators import join_dual_tier_evidence  # local package import
 
     def _load_opt_json(p: Path) -> Optional[Dict[str, object]]:
@@ -512,6 +535,7 @@ def run_join_evidence_audit(
         except (OSError, json.JSONDecodeError):
             return None
 
+    v0212_mode = _is_v0212_spec(spec_path)
     epic_rep = _load_opt_json(epic_report_path or (captures_dir / "PT-15-epic-report.json"))
     low_rep = _load_opt_json(low_report_path or (captures_dir / "PT-15-low-report.json"))
     comp_root = comparator_dir or (captures_dir / "comparator_v016")
@@ -528,7 +552,13 @@ def run_join_evidence_audit(
         records if isinstance(records, list) else [],
         comparator_manifest=comp_manifest,
         comparator_dir=comp_root,
-        require_comparator_files=True,
+        require_comparator_files=not v0212_mode,
+        require_comparator=not v0212_mode,
+        required_script_ids=DEC137_V0212_SCRIPT_IDS if v0212_mode else None,
+        pt30_captures_dir=captures_dir if v0212_mode else None,
+        pt30_references_dir=(REPO_ROOT / "docs" / "references" / "v0.2.2") if v0212_mode else None,
+        require_pt30_extra_views=v0212_mode,
+        require_pt30_images=v0212_mode,
     )
     captures_dir.mkdir(parents=True, exist_ok=True)
     out_path = captures_dir / "coverage.json"
@@ -1717,16 +1747,24 @@ def verify_evidence(
     if str(script_data.get("id", "")) == "PT-30":
         from evidence.validators import validate_pt30_parity_manifest  # local package import
 
+        parity_files = {cap for cap, _, _ in PT30_PARITY_BOARDS}
+        extra_views = [
+            str(item)
+            for item in evidence_list
+            if isinstance(item, str) and item.lower().endswith(".png") and item not in parity_files
+        ]
         parity_errs = validate_pt30_parity_manifest(
             captures_dir,
             references_dir=REPO_ROOT / "docs" / "references" / "v0.2.2",
             require_images=True,
+            expected_extra_views=extra_views or None,
         )
         if parity_errs:
             ok = False
             notes.extend(parity_errs)
         else:
-            notes.append("PT-30 parity index OK (8/8 matched boards)")
+            extra_note = f" + {len(extra_views)} D2 views" if extra_views else ""
+            notes.append(f"PT-30 parity index OK (8/8 matched boards{extra_note})")
 
     if str(script_data.get("id", "")) in {"PT-08", "PT-09", "PT-13", "PT-21"}:
         subset_crops = {
@@ -1947,26 +1985,75 @@ def _build_pt30_parity_index(
             f"<td><img src=\"{cap_file}\" alt=\"Capture {board_id}\" style=\"max-width:640px\"></td></tr>"
         )
 
+    parity_set = {cap_file for cap_file, _, _ in PT30_PARITY_BOARDS}
+    extra_candidates = list(PT30_V0212_EXTRA_D2_VIEWS)
+    for png_p in sorted(captures_dir.glob("PT-30-*.png")):
+        if png_p.name not in parity_set and png_p.name not in extra_candidates:
+            extra_candidates.append(png_p.name)
+
+    extra_views: List[Dict[str, object]] = []
+    extra_html_rows: List[str] = []
+    for extra_file in extra_candidates:
+        cap_path = captures_dir / extra_file
+        meta_path = _sidecar_path_for_png(cap_path)
+        if not cap_path.is_file() and not meta_path.is_file():
+            continue
+        meta: Dict[str, object] = {}
+        if meta_path.is_file():
+            try:
+                loaded = json.loads(meta_path.read_text(encoding="utf-8"))
+                if isinstance(loaded, dict):
+                    meta = loaded
+            except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+                meta = {}
+        extra_views.append({
+            "captureFile": extra_file,
+            "captureMetaFile": meta_path.name,
+            "captureSha256": compute_sha256(cap_path) if cap_path.is_file() else None,
+            "subjectId": meta.get("subjectId"),
+            "observedWidth": meta.get("observedBackbufferWidth", 2560),
+            "observedHeight": meta.get("observedBackbufferHeight", 1440),
+            "lensBlocked": meta.get("lensBlocked") if isinstance(meta.get("lensBlocked"), bool) else None,
+            "nearPlaneHitDistanceCm": meta.get("nearPlaneHitDistanceCm"),
+        })
+        extra_html_rows.append(
+            f"<tr><td><strong>{Path(extra_file).stem}</strong></td>"
+            f"<td><img src=\"{extra_file}\" alt=\"{extra_file}\" style=\"max-width:640px\"></td></tr>"
+        )
+
     index_payload = {
         "schemaVersion": 1,
         "checkId": "PT-30",
         "boardCount": len(PT30_PARITY_BOARDS),
+        "extraD2ViewCount": len(extra_views),
         "referencesRelDir": ref_rel_dir,
         "pairs": pairs,
+        "extraD2Views": extra_views,
     }
     captures_dir.mkdir(parents=True, exist_ok=True)
     (captures_dir / "PT-30-parity-index.json").write_text(
         json.dumps(index_payload, indent=2) + "\n",
         encoding="utf-8",
     )
+    extra_section = (
+        "<h2>v0.2.12 D2 Sub-Zone &amp; Protected-Route Views</h2>"
+        "<table border=\"1\" cellspacing=\"0\" cellpadding=\"6\">"
+        "<tr><th>View</th><th>In-Engine Epic 1440p Capture</th></tr>"
+        + "".join(extra_html_rows)
+        + "</table>"
+        if extra_html_rows
+        else ""
+    )
     html_doc = (
         "<!doctype html><html><head><meta charset=\"utf-8\">"
-        "<title>v0.2.2 PT-30 Look-Lock Parity Index</title></head><body>"
-        "<h1>v0.2.2 PT-30 Eight-Board Look-Lock Parity</h1>"
+        "<title>v0.2.12 PT-30 Look-Lock Parity &amp; D2 Review Index</title></head><body>"
+        "<h1>v0.2.12 PT-30 Eight-Board Look-Lock Parity</h1>"
         "<table border=\"1\" cellspacing=\"0\" cellpadding=\"6\">"
         "<tr><th>Board</th><th>Locked Reference</th><th>In-Engine Epic 1440p Capture</th></tr>"
         + "".join(html_rows)
-        + "</table></body></html>\n"
+        + "</table>"
+        + extra_section
+        + "</body></html>\n"
     )
     (captures_dir / "PT-30-parity-index.html").write_text(html_doc, encoding="utf-8")
 
@@ -2481,9 +2568,10 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             epic_report_path=args.epic_report,
             low_report_path=args.low_report,
             comparator_dir=args.comparator_dir,
+            spec_path=args.spec,
         )
         if ok_join:
-            print("PASS: --join-evidence dual-tier, coverage, and comparator audit succeeded.")
+            print("PASS: --join-evidence dual-tier, coverage, and parity audit succeeded.")
             return 0
         for err in join_errs:
             print(f"[FAIL] {err}", file=sys.stderr)

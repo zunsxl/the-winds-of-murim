@@ -3,11 +3,9 @@
   "id": "PT-02",
   "kind": "Assert",
   "releaseChecks": [
+    "F-02",
     "F-04",
-    "F-06",
-    "AC-002",
-    "ART-012",
-    "ART-013"
+    "AC-003"
   ],
   "resolution": [
     1920,
@@ -40,8 +38,121 @@
       "output": "Twin-Ford Wharves & Timber Docks"
     },
     {
+      "op": "pass_time",
+      "speed": 1
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -2200.0,
+      "y": -11015.0,
+      "z": 415.0,
+      "yaw": 90.0,
+      "pitch": -4.0,
+      "subjectId": "LM_CanalWarehouse_Door_01"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 8
+    },
+    {
+      "op": "interact_door"
+    },
+    {
       "op": "wait_seconds",
-      "durationSec": 1.2
+      "durationSec": 0.7
+    },
+    {
+      "op": "assert_state",
+      "target": "door_open",
+      "output": "LM_CanalWarehouse_Door_01",
+      "flag": true
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -6650.0,
+      "y": -9420.0,
+      "z": 410.0,
+      "yaw": -90.0,
+      "pitch": -4.0,
+      "subjectId": "BLD_D2_083_Door_01"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 8
+    },
+    {
+      "op": "interact_door"
+    },
+    {
+      "op": "wait_seconds",
+      "durationSec": 0.7
+    },
+    {
+      "op": "assert_state",
+      "target": "door_open",
+      "output": "BLD_D2_083_Door_01",
+      "flag": true
+    },
+    {
+      "op": "return_to_title"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 8
+    },
+    {
+      "op": "start_session"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 8
+    },
+    {
+      "op": "assert_state",
+      "target": "door_open",
+      "output": "LM_CanalWarehouse_Door_01",
+      "flag": false
+    },
+    {
+      "op": "assert_state",
+      "target": "door_open",
+      "output": "BLD_D2_083_Door_01",
+      "flag": false
+    },
+    {
+      "op": "return_to_title"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 8
+    },
+    {
+      "op": "start_session"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 8
+    },
+    {
+      "op": "assert_state",
+      "target": "paused",
+      "flag": false
+    },
+    {
+      "op": "assert_state",
+      "target": "door_open",
+      "output": "LM_CanalWarehouse_Door_01",
+      "flag": false
+    },
+    {
+      "op": "assert_state",
+      "target": "door_open",
+      "output": "BLD_D2_083_Door_01",
+      "flag": false
+    },
+    {
+      "op": "wait_seconds",
+      "durationSec": 1.0
     },
     {
       "op": "sample_telemetry",

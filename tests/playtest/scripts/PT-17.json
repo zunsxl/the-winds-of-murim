@@ -23,7 +23,21 @@
     "PT-17-lm-shrine.png",
     "PT-17-mod-shop-tea.png",
     "PT-17-mod-study-bed.png",
-    "PT-17-mod-kitchen-loft.png"
+    "PT-17-mod-kitchen-loft.png",
+    "PT-17-lm-warehouse-loading-day.png",
+    "PT-17-lm-warehouse-storage-day.png",
+    "PT-17-lm-warehouse-hoist-day.png",
+    "PT-17-lm-warehouse-upper-day.png",
+    "PT-17-mod-d2-indigo.png",
+    "PT-17-mod-d2-dumpling.png",
+    "PT-17-mod-d2-porcelain.png",
+    "PT-17-mod-d2-brocade.png",
+    "PT-17-mod-d2-noodle.png",
+    "PT-17-mod-d2-courier.png",
+    "PT-17-lm-warehouse-loading-night.png",
+    "PT-17-lm-warehouse-storage-night.png",
+    "PT-17-lm-warehouse-hoist-night.png",
+    "PT-17-lm-warehouse-upper-night.png"
   ],
   "steps": [
     {
@@ -209,6 +223,276 @@
     {
       "op": "capture_screenshot",
       "output": "PT-17-mod-kitchen-loft.png"
+    },
+    {
+      "op": "force_clock",
+      "year": 1,
+      "season": 0,
+      "day": 2,
+      "tickInDay": 19800,
+      "speed": 1,
+      "flag": true
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -2200.0,
+      "y": -10560.0,
+      "z": 430.0,
+      "yaw": 90.0,
+      "pitch": -4.0,
+      "subjectId": "LM_CanalWarehouse"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 24
+    },
+    {
+      "op": "capture_screenshot",
+      "output": "PT-17-lm-warehouse-loading-day.png",
+      "subjectId": "LM_CanalWarehouse"
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -2560.0,
+      "y": -10020.0,
+      "z": 435.0,
+      "yaw": 32.0,
+      "pitch": -1.0,
+      "subjectId": "LM_CanalWarehouse"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 24
+    },
+    {
+      "op": "capture_screenshot",
+      "output": "PT-17-lm-warehouse-storage-day.png",
+      "subjectId": "LM_CanalWarehouse"
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -1860.0,
+      "y": -9700.0,
+      "z": 440.0,
+      "yaw": 41.0,
+      "pitch": 13.0,
+      "subjectId": "LM_CanalWarehouse"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 24
+    },
+    {
+      "op": "capture_screenshot",
+      "output": "PT-17-lm-warehouse-hoist-day.png",
+      "subjectId": "LM_CanalWarehouse"
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -2560.0,
+      "y": -9880.0,
+      "z": 825.0,
+      "yaw": 26.0,
+      "pitch": -1.5,
+      "subjectId": "LM_CanalWarehouse"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 24
+    },
+    {
+      "op": "capture_screenshot",
+      "output": "PT-17-lm-warehouse-upper-day.png",
+      "subjectId": "LM_CanalWarehouse"
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -3700.0,
+      "y": -2370.0,
+      "z": 452.0,
+      "yaw": -110.0,
+      "pitch": -8.0,
+      "subjectId": "BLD_D2_088"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 24
+    },
+    {
+      "op": "capture_screenshot",
+      "output": "PT-17-mod-d2-indigo.png",
+      "subjectId": "BLD_D2_088"
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -3750.0,
+      "y": 2970.0,
+      "z": 452.0,
+      "yaw": 70.0,
+      "pitch": -8.0,
+      "subjectId": "BLD_D2_089"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 24
+    },
+    {
+      "op": "capture_screenshot",
+      "output": "PT-17-mod-d2-dumpling.png",
+      "subjectId": "BLD_D2_089"
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 5040.0,
+      "y": 850.0,
+      "z": 639.0,
+      "yaw": 12.0,
+      "pitch": -8.0,
+      "subjectId": "BLD_D2_091"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 24
+    },
+    {
+      "op": "capture_screenshot",
+      "output": "PT-17-mod-d2-porcelain.png",
+      "subjectId": "BLD_D2_091"
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 5020.0,
+      "y": 3450.0,
+      "z": 638.0,
+      "yaw": 12.0,
+      "pitch": -8.0,
+      "subjectId": "BLD_D2_092"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 24
+    },
+    {
+      "op": "capture_screenshot",
+      "output": "PT-17-mod-d2-brocade.png",
+      "subjectId": "BLD_D2_092"
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 3430.0,
+      "y": 11100.0,
+      "z": 584.0,
+      "yaw": 168.0,
+      "pitch": -8.0,
+      "subjectId": "BLD_D2_094"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 24
+    },
+    {
+      "op": "capture_screenshot",
+      "output": "PT-17-mod-d2-noodle.png",
+      "subjectId": "BLD_D2_094"
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -250.0,
+      "y": -13390.0,
+      "z": 510.0,
+      "yaw": -102.0,
+      "pitch": -8.0,
+      "subjectId": "BLD_D2_096"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 24
+    },
+    {
+      "op": "capture_screenshot",
+      "output": "PT-17-mod-d2-courier.png",
+      "subjectId": "BLD_D2_096"
+    },
+    {
+      "op": "force_clock",
+      "year": 1,
+      "season": 0,
+      "day": 2,
+      "tickInDay": 41400,
+      "speed": 1,
+      "flag": true
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -2200.0,
+      "y": -10560.0,
+      "z": 430.0,
+      "yaw": 90.0,
+      "pitch": -4.0,
+      "subjectId": "LM_CanalWarehouse"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 24
+    },
+    {
+      "op": "capture_screenshot",
+      "output": "PT-17-lm-warehouse-loading-night.png",
+      "subjectId": "LM_CanalWarehouse"
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -2560.0,
+      "y": -10020.0,
+      "z": 435.0,
+      "yaw": 32.0,
+      "pitch": -1.0,
+      "subjectId": "LM_CanalWarehouse"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 24
+    },
+    {
+      "op": "capture_screenshot",
+      "output": "PT-17-lm-warehouse-storage-night.png",
+      "subjectId": "LM_CanalWarehouse"
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -1860.0,
+      "y": -9700.0,
+      "z": 440.0,
+      "yaw": 41.0,
+      "pitch": 13.0,
+      "subjectId": "LM_CanalWarehouse"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 24
+    },
+    {
+      "op": "capture_screenshot",
+      "output": "PT-17-lm-warehouse-hoist-night.png",
+      "subjectId": "LM_CanalWarehouse"
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -2560.0,
+      "y": -9880.0,
+      "z": 825.0,
+      "yaw": 26.0,
+      "pitch": -1.5,
+      "subjectId": "LM_CanalWarehouse"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 24
+    },
+    {
+      "op": "capture_screenshot",
+      "output": "PT-17-lm-warehouse-upper-night.png",
+      "subjectId": "LM_CanalWarehouse"
     },
     {
       "op": "quit_app"
