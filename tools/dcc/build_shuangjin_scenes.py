@@ -355,7 +355,24 @@ def stall_task(seed, district):
     return f'Produce {main} G{31+n%12} G{1+n%8}'
 
 
-def compose(key, recipe, catalog):
+def _unpack_hook_spec(spec):
+    """Normalize a Wave 2 subzone stall/scene recipe (str or dict)."""
+    if spec is None:
+        return None, None, None, None, None
+    if isinstance(spec, str):
+        return spec, None, None, None, None
+    if isinstance(spec, dict):
+        return (
+            spec.get('recipe'),
+            spec.get('pitch'),
+            spec.get('place_settings'),
+            spec.get('back_stock'),
+            spec.get('ground_bearings'),
+        )
+    raise ValueError(f'Unsupported subzone recipe type: {type(spec).__name__}')
+
+
+def compose(key, recipe, catalog, extra_place_settings=None):
     """Pack stations along the curb. Hold each support at actual top Z."""
     task,*tokens = recipe.split()
     items = []
@@ -378,7 +395,11 @@ def compose(key, recipe, catalog):
         add(model,x,-y,0)
         depth = max(depth,y+ceil(d/2)+5)
         width = max(width,x+ceil(w/2)+5)
-        setting = PLACE_SETTINGS.get((key,name))
+        setting = None
+        if extra_place_settings:
+            setting = extra_place_settings.get((key, name)) or extra_place_settings.get(name)
+        if setting is None:
+            setting = PLACE_SETTINGS.get((key,name))
         if not goods and not setting:
             continue
         if not (name.startswith('S') and int(name[1:])%4==2 or
@@ -521,9 +542,12 @@ def reservations(layout,catalog):
     return space
 
 
-def pitches(seed,link,hub,size):
+def pitches(seed,link,hub,size,hook_pitch=None):
     """Walk the serving spline on both curbs. Also try rows inside plazas
     (the hub polygon need not be centered on its feeder spline)."""
+    if hook_pitch is not None:
+        x, y, yaw = hook_pitch
+        return [(0, x, y, yaw)]
     if seed['id'] in BAZAAR_PITCHES:
         _,x,y,yaw = BAZAAR_PITCHES[seed['id']][0]
         return [(0,x,y,yaw)]
@@ -532,8 +556,6 @@ def pitches(seed,link,hub,size):
     # Both must still pass the same solid, lane and grade checks in fit().
     if seed['id']=='STL_D2_036':
         return [(0,-632,8081,161)]
-    if seed['id']=='STL_D2_052':
-        return [(0,4240,8260,175)]
     x,y,_ = seed['centerCm']
     if seed['id']=='SCN_D4_12':
         # Retain the delivery on the tea-parlour side of Lantern Street.
@@ -546,6 +568,8 @@ def pitches(seed,link,hub,size):
     # First choice is the authored inward-facing row, not the tangent of
     # its feeder (perpendicular to the 4B market and many shrine stalls).
     options = []
+    if seed['id']=='STL_D2_052':
+        options.append((-1000,4240,8260,175))
     if hub:
         for advance in (0, 14, -14, 32, -32):
             for setback in (0, 24, 52, 88, 125):
@@ -605,10 +629,10 @@ def apron_height(heights,hub,x,y):
     return round(grade(heights,x,y) if top is None else top)
 
 
-def fit(seed,link,hub,size,space,heights,paving=None):
+def fit(seed,link,hub,size,space,heights,paving=None,hook_pitch=None):
     width,depth = size
     lane = seed.get('walkLaneClearCm',200)
-    for _,x,y,yaw in pitches(seed,link,hub,size):
+    for _,x,y,yaw in pitches(seed,link,hub,size,hook_pitch=hook_pitch):
         center = [x,y,0]
         solid = box(center,width,depth,yaw)
         if space.blocked(solid):
@@ -674,43 +698,74 @@ WORK_BEDS = {
 }
 
 
-def pitch_levels(key,items,datum):
+def pitch_levels(key,items,datum,bearing_overrides=None,overridden_ids=None):
     roots = [obj['id'] for obj in items if obj['supportId']=='Ground']
-    heights = street.levels(key,len(roots),datum)
+    override = (bearing_overrides or {}).get(key)
+    allow_fallback = bool(overridden_ids and key in overridden_ids)
+    heights = street.levels(key,len(roots),datum,override=override,allow_wave2_fallback=allow_fallback)
     return dict(zip(roots,heights,strict=True))
 
 
 def resolve(seed,context,space):
-    catalog,lots,links,districts,heights = context
+    if len(context) == 5:
+        catalog,lots,links,districts,heights = context
+        connectives = {}
+        hook_specs = {'stalls': {}, 'scenes': {}, 'ground_bearings': {}}
+    else:
+        catalog,lots,links,connectives,districts,heights,hook_specs = context
     key = seed['id']
     district = districts[key]
     link = links[seed['linkId']]
     if districts[link['id']]!=district or link['kind'] not in STREETS:
         raise ValueError(f'{key}: invalid serving street')
+    bearing_overrides = dict(hook_specs.get('ground_bearings') or {})
+    overridden_ids = (
+        set(hook_specs.get('stalls') or {})
+        | set(hook_specs.get('scenes') or {})
+        | {f'{k}_Stock' for k in (hook_specs.get('stalls') or {})}
+        | {f'{k}_Stock' for k in (hook_specs.get('scenes') or {})}
+    )
     if 'hubId' in seed:
         hub = links[seed['hubId']]
-        if hub['kind']!='hub' or hub['linkId']!=link['id']:
+        if hub['kind']!='hub' or districts[hub['id']]!=district:
             raise ValueError(f'{key}: invalid hub')
-        recipe = stall_task(seed,district)
+        hook_recipe, hook_pitch, hook_settings, _, hook_bearing = _unpack_hook_spec(
+            (hook_specs.get('stalls') or {}).get(key)
+        )
+        recipe = hook_recipe if hook_recipe is not None else stall_task(seed,district)
+        adjacent_use = None
     else:
         hub = None
-        lot = lots[seed['lotId']]
-        if lot['streetLinkId']!=link['id']:
-            raise ValueError(f'{key}: detached supplier')
-        recipe = WORK[district-1][int(key[-2:])-1]
-    task,items,size = compose(key,recipe,catalog)
+        supplier_id = seed['lotId']
+        lot = lots.get(supplier_id)
+        if lot is not None:
+            if lot['streetLinkId']!=link['id']:
+                raise ValueError(f'{key}: detached supplier')
+            adjacent_use = lot['use']
+        else:
+            conn = connectives.get(supplier_id)
+            if conn is None or conn['linkId']!=link['id'] or district != 2:
+                raise ValueError(f'{key}: detached supplier')
+            adjacent_use = conn['subfamily']
+        hook_recipe, hook_pitch, hook_settings, _, hook_bearing = _unpack_hook_spec(
+            (hook_specs.get('scenes') or {}).get(key)
+        )
+        recipe = hook_recipe if hook_recipe is not None else WORK[district-1][int(key[-2:])-1]
+    if hook_bearing is not None:
+        bearing_overrides[key] = hook_bearing
+    task,items,size = compose(key,recipe,catalog,extra_place_settings=hook_settings)
     # Keep the supplier and street approach while seating the tables and
     # linen racks on the same raised paving as the dining stalls.
     dining = key in LANTERN_STALLS or key in ('SCN_D4_12','SCN_D4_14','SCN_D4_15')
     paving = links['HUB_D4_01'] if dining else None
     if key in BAZAAR_PITCHES:
         paving = hub
-    anchor,yaw,lane = fit(seed,link,hub,size,space,heights,paving)
+    anchor,yaw,lane = fit(seed,link,hub,size,space,heights,paving,hook_pitch=hook_pitch)
     if key in WORK_BEDS:
         anchor[2] = WORK_BEDS[key][0]
     # The primary carries the viewpoint, canopy and steam source. The
     # packed trays can stand one tread up or down from that work surface.
-    bearings = pitch_levels(key,items,anchor[2])
+    bearings = pitch_levels(key,items,anchor[2],bearing_overrides=bearing_overrides,overridden_ids=overridden_ids)
     anchor[2] = bearings[items[0]['id']]
     for item in items:
         if item['supportId']!='Ground':
@@ -744,7 +799,7 @@ def resolve(seed,context,space):
             xs,ys,_ = zip(*corners)
             out['resolvedCanopyBoxCm'] = [min(xs),min(ys),anchor[2]+h-60,max(xs),max(ys),anchor[2]+h]
     else:
-        out['adjacentUse'] = lot['use']
+        out['adjacentUse'] = adjacent_use
     for item in items:
         world = sj.transform_cm(item['offsetCm'],anchor,yaw)
         local = sj.local_cm(world,seed['centerCm'],seed['yawDeg'])
@@ -753,7 +808,7 @@ def resolve(seed,context,space):
     return out
 
 
-def validate(rows,catalog):
+def validate(rows,catalog,bearing_overrides=None,overridden_ids=None):
     """Check publication coordinates, including rounding back into the seed frame."""
     occupied = Reservations()
     used = set()
@@ -775,7 +830,7 @@ def validate(rows,catalog):
         occupied.add(walk,aisle=True)
         # Every ground item must land at its own surveyed level. Verify
         # the primary separately, then follow the actual support graph.
-        bearings = pitch_levels(key,row['items'],origin[2])
+        bearings = pitch_levels(key,row['items'],origin[2],bearing_overrides=bearing_overrides,overridden_ids=overridden_ids)
         if bearings[row['items'][0]['id']]!=origin[2]:
             raise ValueError(f'{key}: displaced work anchor')
         levels = {}
@@ -801,13 +856,15 @@ def validate(rows,catalog):
         raise ValueError(f'Unassigned freestanding trades: {sorted(expected-used)}')
 
 
-def back_stock(rows,links,space,catalog,heights):
+def back_stock(rows,links,space,catalog,heights,hook_specs=None,bearing_overrides=None,overridden_ids=None):
     """Extend existing pitches into free shop-side space, never the public lane.
 
     Fit actual counter, seat and stock envelopes to the resolved backing strip.
     Work at the individual slab datum: using a single cart Z for a whole row
     left baskets floating at the boundary between two courses.
     """
+    hook_stalls = (hook_specs or {}).get('stalls') or {}
+    hook_scenes = (hook_specs or {}).get('scenes') or {}
     for row in rows:
         key = row['id']
         yaw = row['workYawDeg']
@@ -818,12 +875,16 @@ def back_stock(rows,links,space,catalog,heights):
             # Leave the back of the packing counter open to its attendant.
             continue
         side = 0
+        _, _, hook_settings, hook_stock, _ = _unpack_hook_spec(hook_stalls.get(key) or hook_scenes.get(key))
         if bazaar:
             stock,x,y,yaw = bazaar[1]
             hub = links[row['hubId']]
         elif dining:
             stock,side,gap = dining
             hub = links['HUB_D4_01']
+        elif hook_stock is not None:
+            stock = hook_stock
+            hub = links[row['hubId']] if 'hubId' in row else None
         elif 'hubId' in row:
             number = int(key[-3:])
             district = row['district']
@@ -841,7 +902,7 @@ def back_stock(rows,links,space,catalog,heights):
                     stock = options[(number//2)%len(options)]
         else:
             continue
-        _,items,(w,d) = compose(key+'_Stock','BackStock '+stock,catalog)
+        _,items,(w,d) = compose(key+'_Stock','BackStock '+stock,catalog,extra_place_settings=hook_settings)
         if bazaar:
             positions = [(x,y,0)]
         else:
@@ -879,7 +940,12 @@ def back_stock(rows,links,space,catalog,heights):
                 z = 2426
             elif key=='STL_D4_002':
                 z = row['workAnchorCm'][2]
-            z, = street.levels(key+'_Stock',1,z)
+            stock_key = key+'_Stock'
+            z, = street.levels(
+                stock_key, 1, z,
+                override=(bearing_overrides or {}).get(stock_key),
+                allow_wave2_fallback=bool(overridden_ids and stock_key in overridden_ids),
+            )
             origin = sj.transform_cm((0,d/2,0),(x,y,z),yaw)
             for item in items:
                 item['layer'] = 'Functional' if item['layer']=='Primary' else item['layer']
@@ -896,9 +962,23 @@ def back_stock(rows,links,space,catalog,heights):
 
 
 def plans(layout,heights):
+    from regions.shuangjin import d2 as d2_hooks
     catalog = sj.load_catalog()
-    lots,links = ({r['id']:r for r in layout[k]} for k in ('Lots','Links'))
-    context = catalog,lots,links,layout['DistrictById'],heights
+    lots,links,connectives = ({r['id']:r for r in layout[k]} for k in ('Lots','Links','Connectives'))
+    hook_specs = d2_hooks.collect_stall_and_scene_specs(layout, heights)
+    bearing_overrides = dict(hook_specs.get('ground_bearings') or {})
+    for group_name in ('stalls', 'scenes'):
+        for item_id, spec in (hook_specs.get(group_name) or {}).items():
+            _, _, _, _, item_bearing = _unpack_hook_spec(spec)
+            if item_bearing is not None:
+                bearing_overrides[item_id] = item_bearing
+    overridden_ids = (
+        set(hook_specs.get('stalls') or {})
+        | set(hook_specs.get('scenes') or {})
+        | {f'{k}_Stock' for k in (hook_specs.get('stalls') or {})}
+        | {f'{k}_Stock' for k in (hook_specs.get('scenes') or {})}
+    )
+    context = catalog,lots,links,connectives,layout['DistrictById'],heights,hook_specs
     space = reservations(layout,catalog)
     # The assembly also checks these extra feet against all published
     # pitches. Reserve them here before choosing any work area.
@@ -914,17 +994,17 @@ def plans(layout,heights):
         # The second row belongs to the cart. Reserve it before fitting
         # the next pitch so the eastern crossing keeps its existing aisle.
         if stall['id'] in BAZAAR_PITCHES:
-            back_stock([stall],links,space,catalog,heights)
+            back_stock([stall],links,space,catalog,heights,hook_specs,bearing_overrides,overridden_ids)
         stalls.append(stall)
     scenes = [resolve(s,context,space) for s in layout['Scenes']]
-    for rows,expected in ((stalls,(36,84,16,42,14,12)),(scenes,(24,32,14,24,24,12))):
+    for rows,expected in ((stalls,(36,100,16,42,14,12)),(scenes,(24,44,14,24,24,12))):
         counts = Counter(r['district'] for r in rows)
         if tuple(counts[i] for i in range(1,7))!=expected:
             raise ValueError('district coverage mismatch')
-    if len({s['hubId'] for s in stalls})!=16 or len({s['task'] for s in scenes})!=130:
+    if len({s['hubId'] for s in stalls})!=16 or len({s['task'] for s in scenes})!=142:
         raise ValueError('hub or scene coverage mismatch')
-    validate(stalls+scenes,catalog)
-    back_stock([r for r in stalls if r['id'] not in BAZAAR_PITCHES]+scenes,links,space,catalog,heights)
+    validate(stalls+scenes,catalog,bearing_overrides=bearing_overrides,overridden_ids=overridden_ids)
+    back_stock([r for r in stalls if r['id'] not in BAZAAR_PITCHES]+scenes,links,space,catalog,heights,hook_specs,bearing_overrides,overridden_ids)
     # A backing strip can disappear if a neighbouring pitch moves. Reject
     # any orphaned survey, including ones seated directly on the flags.
     selected = set(street.DIRECT) | set(street.COURSES)
@@ -933,7 +1013,7 @@ def plans(layout,heights):
         key = row['id']+'_Stock'
         if key in selected and row.get('backStock'):
             found.add(key)
-            bearings = pitch_levels(key,row['backStock'],None)
+            bearings = pitch_levels(key,row['backStock'],None,bearing_overrides=bearing_overrides,overridden_ids=overridden_ids)
             for item in row['backStock']:
                 if item['id'] in bearings and item['locationCm'][2]!=bearings[item['id']]:
                     raise ValueError(f'{key}: detached stock')

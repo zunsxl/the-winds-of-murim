@@ -2217,6 +2217,9 @@ def tower_shell(m):
 
 
 def landmark(m, layout):
+    from regions.shuangjin import d2 as d2_hooks
+    if d2_hooks.dispatch_mesh_hook(m, layout, family='Landmarks'):
+        return
     kind = m.row['category']
     if kind=='SignalTower':
         x,y,_ = m.row['sockets']['LM_BeaconDeck']
@@ -2313,4 +2316,6 @@ if __name__ == '__main__':
     if '--junctions' in sys.argv:
         junctions()
     else:
+        from regions.shuangjin import d2 as d2_hooks
+        sys.argv[:] = d2_hooks.translate_subzone_argv(sys.argv, 'Landmarks')
         run('Landmarks',landmark)

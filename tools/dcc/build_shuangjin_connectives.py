@@ -1156,8 +1156,13 @@ def arcade(m):
     if m.variant in (6,8):
         lantern_gallery(m)
         return
-    w,d,h = m.row['spanCm']
+    w, d, _ = m.row['spanCm']
+    h = m.row['boundsCm'][5]
+    low_z = m.row['boundsCm'][2]
     n = m.variant
+    if low_z < 0:
+        # Dressed Song retaining plinth skirt strictly at z <= 0 below the walk plane.
+        m.box(BED, (0, 0, low_z / 2), (w - 40, d - 40, -low_z), 2.0, solid=True)
     bays = 3 if n==4 else 2+(n-1)%4
     eave = 427 if n<=4 else 439
     for s in SIDES:
@@ -2089,10 +2094,15 @@ def civic(m):
 
 
 def build(m,layout,heights):
+    from regions.shuangjin import d2 as d2_hooks
+    if d2_hooks.dispatch_mesh_hook(m, layout, heights, family='Connectives'):
+        return
     builders = {'Paifang':paifang,'MarketArcade':arcade,'CourtyardWall':courtyard,
                 'OverheadSpan':overhead,'MasonryRetain':masonry,'CivicFocal':civic}
     builders[m.row['category']](m)
 
 
 if __name__=='__main__':
+    from regions.shuangjin import d2 as d2_hooks
+    sys.argv[:] = d2_hooks.translate_subzone_argv(sys.argv, 'Connectives')
     run(build,('Connectives',))
