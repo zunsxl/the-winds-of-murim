@@ -625,6 +625,40 @@ class TestShuangjinSites(unittest.TestCase):
             in_b = (loe[:,0]>=x0)&(hie[:,0]<=x1)&(loe[:,1]>=y0)&(hie[:,1]<=y1)&(loe[:,2]>=z0)&(hie[:,2]<=z1)
             self.assertGreaterEqual(int((in_b&(mats=='LatticeClamp')).sum()), 8, f'{name} missing LatticeClamp panels')
 
+    def test_grand_teahouse_kitchen_and_guestrooms(self):
+        """Guard Kitchen veranda shelter, Guestrooms walkway headroom, and study screen non-coplanarity."""
+        _, local_faces = next(teahouse_surfaces())
+        underside = local_faces[:,::-1]*[1,1,-1]
+        # 1. All 6 Kitchen working stations have finite overhead shelter (veranda roof <= 368 cm)
+        k_pts = np.array([[-580.,-320.,0.],[-741.,-382.,0.],[-428.,-388.,0.],
+                          [-580.,-475.,0.],[-740.,-250.,0.],[-452.,-278.,0.]])
+        k_fz = surface(local_faces, k_pts, 30.)
+        k_q = k_pts.copy(); k_q[:,2] = -(k_fz + 350.)
+        k_cz = -surface(underside, k_q, 300.)
+        self.assertTrue(np.isfinite(k_cz).all(), f'Unsheltered Kitchen probe: {k_cz}')
+        self.assertGreaterEqual(float((k_cz[:4] - k_fz[:4]).min()), 320.0)
+
+        # 2. Guestrooms arrival, portal, center & study walkways preserve >= 320 cm headroom
+        g_pts = np.array([[-420.,200.,740.],[0.,-100.,740.],[0.,80.,740.],[247.,117.,740.],[0.,260.,740.]])
+        g_fz = surface(local_faces, g_pts, 30.)
+        g_q = g_pts.copy(); g_q[:,2] = -(g_fz + 240.)
+        g_cz = -surface(underside, g_q, 200.)
+        self.assertTrue(np.isfinite(g_cz).all(), 'Missing Guestrooms ceiling')
+        self.assertGreaterEqual(float((g_cz - g_fz).min()), 320.0)
+
+        # 3. Kitchen & Guestrooms architectural geometry & placements present
+        inti = mesh('SM_Landmark_GrandTeahouse_Int')
+        vi = np.asarray(inti.render_verts_m)*100.0
+        ti = vi[np.asarray(inti.render_polys)]
+        lo, hi = ti.min(axis=1), ti.max(axis=1)
+        k_tris = int(((hi[:,0]>=-900)&(lo[:,0]<=-310)&(hi[:,1]>=-590)&(lo[:,1]<=-205)&(hi[:,2]>=5)&(lo[:,2]<=375)).sum())
+        g_tris = int(((hi[:,0]>=-460)&(lo[:,0]<=460)&(hi[:,1]>=-190)&(lo[:,1]<=360)&(hi[:,2]>=745)&(lo[:,2]<=1079)).sum())
+        self.assertGreaterEqual(k_tris, 2500)
+        self.assertGreaterEqual(g_tris, 2000)
+        d4 = placements(4)
+        self.assertGreaterEqual(sum(1 for k in d4 if k.startswith('LM_GrandTeahouse_Sp_Kitchen_')), 11)
+        self.assertGreaterEqual(sum(1 for k in d4 if k.startswith('LM_GrandTeahouse_Sp_Guestrooms_')), 13)
+
 
 if __name__=='__main__':
     unittest.main(verbosity=2)

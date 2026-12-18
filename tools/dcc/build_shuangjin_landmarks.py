@@ -1056,6 +1056,166 @@ def martial(m):
         wall(m,484,440,2,2,True)
 
 
+def teahouse_kitchen_and_guestrooms(m):
+    """D4 Grand Teahouse Kitchen shelter/hearth & Floor 2 Guestrooms suite craft (ART-026 Lock B)."""
+    # --- 1. Ground-Floor West Forecourt Kitchen Wing (x in [-872,-322], y in [-558,-228], z in [0,364]) ---
+    # Cantilevered timber veranda roof extending from existing Floor 1 balcony lip (y=-326) to y=-558.
+    # Wide unobstructed 2-column portal span (px=-858, -334) keeps KitchenPrepDetail & work aisle 100% open.
+    kx0, kx1 = -872, -322
+    ky0, ky1 = -558, -324
+    kw, kd = kx1 - kx0, ky1 - ky0
+    kcx, kcy = (kx0 + kx1) / 2.0, (ky0 + ky1) / 2.0
+    # Planked roof soffit & watertight top deck (hit=True so all 6 physical ceiling probes register >= 344 cm)
+    m.box(DRY, kcx, kcy, 354, kw, kd, 8, hit=True)
+    # Deep double-tiered front eaves girder, gutter drip edge & back ledger beam
+    m.box(DRY, kcx, ky0 + 6, 332, kw + 8, 16, 24, hit=True)
+    m.box(DRY, kcx, ky0 - 3, 344, kw + 14, 6, 12)
+    m.box(DRY, kcx, ky1 - 6, 338, kw, 14, 18)
+    # 10 exposed transverse rafters spanning back ledger to front eaves fascia
+    for i in range(10):
+        rx = kx0 + 18 + i * ((kw - 36) / 9.0)
+        m.box(DRY, rx, kcy, 344, 10, kd + 12, 10)
+    # 2 heavy corner veranda columns with octagonal stone shoes (wide 500 cm open front span!)
+    for px in (-858, -334):
+        teahouse_post(m, px, -546, 0, 332, 11.5, DRY, shoe=True)
+        bracket(m, px, -546, 328, 2)
+        sx = 1 if px == -858 else -1
+        m.beam(DRY, (px + sx * 10, -546, 268), (px + sx * 76, -546, 334), 9, 10)
+        m.beam(DRY, (px, -536, 282), (px, -482, 344), 8, 9)
+    # Carved Song key-fret frieze & hanging timber lantern centered cleanly above the prep bay
+    m.box('key', kcx, ky0 - 4, 322, kw - 24, 3, 12)
+    m.box(DRY, -675, -408, 304, 4, 4, 50)
+    framed_lantern(m, -675, -408, 276, 22, 28, DRY, PAPER)
+
+    # Dressed-stone Song double-wok cooking hearth & tapered timber-framed smoke hood (x in [-583,-477])
+    hx, hy = -530, -266
+    # Coursed ashlar masonry hearth body with recessed firewood arch & chamfered stone slab top
+    m.box(STONE, hx, hy, 0, 106, 64, 82, hit=True)
+    m.box(STONE, hx, hy - 2, 82, 114, 70, 7)
+    # Recessed firebox mouth + stacked split firewood billets on stone apron
+    m.box(DRY, hx, hy - 31, 4, 54, 6, 34)
+    for j in range(5):
+        m.turned(DRY, hx - 20 + j * 10, hy - 34, 8 + (j % 2) * 5, [(3.5, 0), (3.5, 22)], 8)
+    # Twin cast-stone wok rims & steaming clay broth pot seated on hearth deck (z=89)
+    for sx in (-25, 25):
+        m.turned(STONE, hx + sx, hy - 2, 89, [(19, 0), (21, 5), (17, 10), (14, 11)], 16)
+    m.turned('stock', hx - 25, hy - 2, 96, [(11, 0), (15, 7), (13, 15), (7, 19)], 14)
+    # Plastered splashback + moulded timber utensil bar with hanging ladles/skimmers (z=172)
+    m.box(LIME, hx, -236, 89, 104, 10, 106)
+    m.box(DRY, hx, -246, 172, 98, 5, 5)
+    for lu in (-32, -10, 12, 32):
+        m.box(DRY, hx + lu, -248, 146, 3, 3, 28)
+        m.turned(STONE, hx + lu, -248, 142, [(5.5, 0), (6.5, 3), (4, 6)], 10)
+    # Corbelled timber mantel cornice & true tapered trapezoidal smoke hood (no blocky cubes!)
+    m.box(DRY, hx, hy + 2, 194, 118, 70, 10)
+    m.box('lacquer', hx, hy - 33, 196, 114, 4, 8)
+    # Tapered plaster hood (m.solid from 106x60 at z=204 to 54x32 at z=272) + dark-timber corner ribs
+    hb0 = [(hx - 53, hy - 28, 204), (hx + 53, hy - 28, 204), (hx + 53, hy + 32, 204), (hx - 53, hy + 32, 204)]
+    ht0 = [(hx - 27, hy - 4,  272), (hx + 27, hy - 4,  272), (hx + 27, hy + 32, 272), (hx - 27, hy + 32, 272)]
+    m.solid(LIME, hb0 + ht0)
+    for p0, p1 in zip(hb0, ht0):
+        m.beam(DRY, p0, p1, 6, 6)
+    # Framed chimney flue rising cleanly from z=272 to veranda ceiling z=354
+    m.box(LIME, hx, hy + 14, 272, 50, 32, 84)
+    for cx in (-26, 26):
+        m.box(DRY, hx + cx, hy - 2, 270, 6, 6, 86)
+    m.box(DRY, hx, hy + 14, 270, 58, 38, 7)
+    m.box(DRY, hx, hy + 14, 344, 60, 40, 8)
+
+    # Open-shelved slim wall-mounted kitchen crockery & spice rack (shifted +28 cm east to clear KitchenReverse!)
+    for sz in (104, 142):
+        m.box(DRY, -732, -240, sz, 136, 22, 5)
+        for bx in (-790, -732, -674):
+            m.beam(DRY, (bx, -230, sz - 18), (bx, -248, sz), 5, 6)
+    for j in range(4):
+        m.turned('lotus', -778 + j * 31, -241, 109, [(6.5, 0), (9.5, 9), (6.5, 17)], 18)
+        m.turned('stock', -773 + j * 31, -241, 147, [(6.0, 0), (8.5, 8), (5.5, 15)], 18)
+
+    # --- 2. Floor 2 Guestrooms Suite Craft (z = 740..1080, ART-026 Lock B Ink & Celadon) ---
+    # Exposed Song timber ceiling girders & secondary rafters (z=1062..1080 -> >= 322 cm headroom everywhere!)
+    for gy in (-150, 45, 240, 435):
+        m.beam(DRY, (-455, gy, 1070), (855, gy, 1070), 18, 16)
+    for gx in (-415, -185, 45, 275, 505, 735):
+        m.beam(DRY, (gx, -186, 1072), (gx, 520, 1072), 14, 14)
+    for rv in range(-140, 500, 64):
+        m.beam(DRY, (-455, rv, 1075), (855, rv, 1075), 8, 10)
+
+    # "Behind the Screen" Suite Divider Partition along x=-42 (y=-168..356, z=740..1062)
+    # Central open framed doorway y in [-4, +192] (196 cm clear width, 254 cm door headroom!)
+    dx = -42
+    for ya, yb in ((-168, -4), (192, 356)):
+        ym, yl = (ya + yb) / 2.0, yb - ya
+        with m.at(dx, ym, 740, PI / 2):
+            m.box(DRY, 0, 0, 0, yl, 16, 18, hit=True)
+            m.box(LIME, 0, 0, 18, yl - 8, 12, 68, hit=True)
+            m.box(DRY, 0, 0, 84, yl + 4, 18, 10)
+            lattice(m, 0, 94, yl - 14, 160, 2)
+            m.box(DRY, 0, 0, 254, yl + 4, 18, 12)
+            m.box('key', 0, -9, 268, yl - 12, 3, 24)
+            m.box('key', 0, 9, 268, yl - 12, 3, 24)
+            m.box(LIME, 0, 0, 266, yl - 8, 12, 54)
+            m.box(DRY, 0, 0, 314, yl + 4, 18, 10)
+    for jy in (-4, 192):
+        m.box(DRY, dx, jy, 740, 20, 16, 322, hit=True)
+    m.box(DRY, dx, 94, 994, 22, 210, 14)
+    m.box(DRY, dx, 94, 1054, 22, 210, 10)
+    with m.at(dx, 94, 1008, PI / 2):
+        lattice(m, 0, 0, 186, 46, 1)
+    for jy in (-24, 212):
+        m.box(DRY, dx + 18, jy, 956, 22, 8, 8)
+        framed_lantern(m, dx + 26, jy, 926, 18, 24, DRY, PAPER)
+
+    # ART-026 Lock B Ink & Celadon Four-Poster Canopy Frame around reposed Bed Bay0 (x=-319, y=110)
+    # Corner posts sit strictly outside F3 [-365..-273, 18..202] and north posts stop at by1=208,
+    # keeping GuestroomsArrival (-425,245) sightline 100% unobstructed!
+    bx0, bx1 = -372, -266
+    by0, by1 = 10, 208
+    bcx, bcy = (bx0 + bx1) / 2.0, (by0 + by1) / 2.0
+    bw, bd = bx1 - bx0, by1 - by0
+    for px in (bx0, bx1):
+        for py in (by0, by1):
+            m.box(DRY, px, py, 740, 6.5, 6.5, 252, hit=True)
+            m.box(DRY, px, py, 990, 9.5, 9.5, 5)
+    for py in (by0, by1):
+        m.box(DRY, bcx, py, 984, bw + 6, 7, 8)
+        m.box('key', bcx, py + (3.5 if py == by1 else -3.5), 964, bw - 8, 3, 18)
+    for px in (bx0, bx1):
+        m.box(DRY, px, bcy, 984, 7, bd + 6, 8)
+        m.box('key', px + (3.5 if px == bx1 else -3.5), bcy, 964, 3, bd - 8, 18)
+    # Pleated ivory bed drapes gathered cleanly at the headboard (y=44) and far east foot post (x=-272)
+    for k in range(3):
+        m.box(PAPER, bx0 + 8 + k * 5, by0 + 10 + k * 2, 764, 3.5, 11, 214)
+        m.box(PAPER, bx1 - 8 - k * 5, by0 + 10 + k * 2, 764, 3.5, 11, 214)
+        m.box(PAPER, bx1 - 6, by1 - 12 - k * 5, 764, 3.5, 9, 214)
+    # Canopy top fabric valance dust-cloth + warm hanging bedside lantern
+    m.box(PAPER, bcx, bcy, 991, bw - 6, bd - 6, 2)
+    m.box(DRY, -205, 120, 1002, 4, 4, 62)
+    framed_lantern(m, -205, 120, 974, 20, 26, DRY, PAPER)
+
+    # Scholar's Study Alcove Backdrop Screen & Hanging Scroll behind Desk/Wardrobe (x=388, y=-10..300)
+    # Note: m.at(sx, 145, 740, PI/2) maps local +Y to world -X (facing the scholar's desk!).
+    # Offset horizontal rails (depth 20) proud of vertical stiles (depth 16) -> ZERO coplanar z-fighting!
+    sx = 388
+    with m.at(sx, 145, 740, PI / 2):
+        m.box(DRY, 0, 0, 0, 310, 20, 18, hit=True)
+        m.box(LIME, 0, 0, 18, 302, 12, 296, hit=True)
+        for pu in (-152, -52, 52, 152):
+            m.box(DRY, pu, 0, 18, 12, 16, 296)
+        for rz in (84, 254, 314):
+            m.box(DRY, 0, 0, rz, 314, 20, 10)
+        # Hanging Song landscape scroll mounted on desk-facing (+Y -> world -X) side!
+        m.box(PAPER, -28, 9, 126, 68, 3, 116)
+        for sz in (122, 242):
+            m.box('lacquer', -28, 10.5, sz, 78, 5, 5)
+        # Low celadon display ledge beneath scroll + paired framed study lanterns on desk-facing side
+        m.box(DRY, -28, 16, 94, 96, 16, 5)
+        for j in range(3):
+            m.turned('lotus', -58 + j * 30, 17, 99, [(5.5, 0), (8, 8), (5.5, 16)], 12)
+        for lu in (-98, 42):
+            m.box(DRY, lu, 18, 224, 8, 24, 8)
+            framed_lantern(m, lu, 28, 194, 18, 24, DRY, PAPER)
+
+
 def hall_inside(m, x, y, style):
     pitch, hand, _, _, motif = style
     kind = m.row['category']
@@ -1131,6 +1291,7 @@ def hall_inside(m, x, y, style):
             for j in range(5):
                 m.turned('lotus', -96 + j * 48, -8, 129, [(9, 0), (14, 11), (11, 22)])
                 m.turned('stock', -92 + j * 48, -8, 183, [(8, 0), (12, 10), (9, 18)])
+        teahouse_kitchen_and_guestrooms(m)
     elif kind=='CanalWarehouse':
         warehouse(m)
     elif kind=='CustomsHouse':
